@@ -12,7 +12,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(HumanoidModel.class)
 public abstract class MixinHumanoidModelParachute<T extends LivingEntity> {
 
-	@Inject(method = "setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V", at = @At("TAIL"))
+	// Forge 1.20.1 maps this generic override to m_6973_ in production.
+	@Inject(method = {"setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V",
+			"m_6973_(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V"}, at = @At("TAIL"), remap = false)
 	private void radaraddon$parachutePose(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw,
 			float headPitch, CallbackInfo ci) {
 		ParachutePose.apply((HumanoidModel<?>) (Object) this, entity, ageInTicks);

@@ -185,3 +185,61 @@
 - 产物build/release-candidates/0.1.6.2-c817f4c0d/early-warning-0.1.6.2.jar，86,391,145 bytes，SHA256 DD9434EE1C898E3B440E4F2AE118E1D7C3027CF0CEC181862570C55AB7355119；manifest/SHA256SUMS/deployment.json同目录。
 - 旧054589BCDB6EF3CC57398795F9A3561D364F59254EBE85EDA1208E0179F09676核验备份海猴radaraddon-backups/20261108-134553/early-warning-0.1.6.2.jar及atomic-old.jar；暂存/旧包无并发变化检查后2026-11-08T13:45:54.8529358+08:00 File.Replace原子覆盖，安装hash一致、mods仅一份本模组。游戏PID35920仍运行，按明确授权直接覆盖，未结束/重启进程；该进程不是新包实测。配置/存档/训练/录像未动。
 - 主376/observer6/gps3/light_lance3等不变；各端同包重启。回退完全退出后恢复上述054589BC备份。
+
+
+## 11-09 指定5cc07f4e、版本0.1.6.3（14:04）
+
+- 用户指定5cc07f4e，不使用后续整合HEAD。clean树从完整基线5cc07f4e3818b1c2dbedb933b2f95f33485051e7创建release/0.1.6.3-5cc07f4e，仅build.gradle版本0.1.6.2→0.1.6.3，源码提交7cf432c494a0d4608f3a61051962a26aa831c630；git diff确认src/main相对指定基线完全一致。未覆盖其他会话。
+- 该基线相对上次包含BSL/Oculus渲染兼容、城市修复/屋顶/道路、步兵与投弹/出兵、只读已加载区块等增量，本次不声称全部场景已验收。PERF4是本基线已合的具体修复，不代表已清除所有同步加载。
+- 13组选定专项最终均通过：test_bsl_fixed_feeds、test_bsl_optics、test_bsl_vapour_material、test_bsl_world_colors、test_bsl_world_fx、test_perf4_sync_chunk_loads、test_city_repair、test_city_roof_stairs、test_road_rd12_glue、test_siege_air_trace、test_siege_tank_rebuild、test_strike1_bomb_contract、test_pool_static_hold。两项BSL初跑缺必填参数退出2，原日志保留，补入海猴实际oculus-mc1.20.1-1.8.0.jar和shaderpacks/BSL_v8.4.zip后通过。D:/5-package-20261109-v0163-tests.json、v0163-bsl-args.json及对应日志。真实MC BufferBuilder/实际光影程序契约与GPU边界替身不等于本轮游戏视觉验证。
+- 投弹测试生成3张已跟踪预览。初始树clean，逐文件核hash保存build/test-generated-previews/20261109-v0163（含manifest），只恢复这3张自身测试输出。首轮reobf/seal通过2m25s但写入dirty=true，不发布；干净树重新完整reobfJar --offline含sealCores通过1m38s，D:/5-package-20261109-v0163-final-build.log，首轮日志亦保留。32蓝图；version0.1.6.3/commit7cf432c494a0/dirty=false、ZIP全CRC、三封存/无原文Work、mods.toml/Manifest一致通过。
+- 产物build/release-candidates/0.1.6.3-7cf432c49/early-warning-0.1.6.3.jar，86,708,024 bytes，SHA256 BB143A0BE5B7CEC9C797568018BFC0D39C338541731A1CF4ABDA83B46376C72A；manifest/SHA256SUMS/deployment.json同目录。历史未完成测试缺口未全量复审；本轮游戏/光影画面/帧时/实服运行待验，专服未同步。
+- 旧0.1.6.2/DD9434EE1C898E3B440E4F2AE118E1D7C3027CF0CEC181862570C55AB7355119核验备份海猴radaraddon-backups/20261109-140456/early-warning-0.1.6.2.jar及atomic-old.jar。暂存/旧包无并发变化检查后2026-11-09T14:04:57.4150951+08:00 File.Replace旧精确路径再重命名0.1.6.3，安装hash一致、mods仅一份本模组。当时未检出游戏进程，未结束/启动游戏，配置/存档/训练/录像未动。
+- 主协议377，其他见manifest；联机各端同包重启。回退全退后移出0.1.6.3，恢复上述DD9434EE的0.1.6.2备份，避免双版本。
+
+
+## 11-09 拉新保持0.1.6.3（19:45）
+
+- 用户本轮改为最新代码，故从clean树合入origin/integrate-20261014@26ab51396，不再锁5cc07f4e；保留版本0.1.6.3与本分支部署文档，合并源码7a771935881afb0dc929a59c948fc89dfe82add7，无冲突/另改生产源码。含CALL-1个人合同/呼叫电台、结算与迁移、STRIKE-2轰炸期间氛围防空/取消轰炸日次数限制；保留其他会话工作。
+- 四专项全PASS：test_call_radio_solo、test_strike1_bomb_contract（--no-preview避免测试改动已跟踪预览）、test_city_flak_aim、test_siege_glue。证据D:/5-package-20261109-v0163-r2-tests.json和对应日志；真实生产逻辑+API/世界替身，不等同游戏UI/存档迁移/联机验证。
+- 首次完整构建编译通过，但reobfJar启动Java子进程失败，1m43s，D:/5-package-20261109-v0163-r2-build.log；未部署失败产物，根因未知。相同源码重新reobfJar --offline --stacktrace含sealCores，1m46s成功，v0163-r2-retry-build.log。32蓝图、109警告；version0.1.6.3/commit7a771935881a/dirty=false，全ZIP CRC、三封存/无原文Work、mods.toml/Manifest一致及CampaignStrikeFlak入包通过。
+- 产物build/release-candidates/0.1.6.3-7a7719358/early-warning-0.1.6.3.jar，86,710,967 bytes，SHA256 9BD80E1BB1AAB76AD1A3C52D6EC4CD7C9CE3AAAED7716F00E2D90FCD053A9726；manifest/SHA256SUMS/deployment.json同目录。历史未完成回归缺口未全量复审；真实游戏/UI/旧公司向个人合同迁移、防空氛围与性能运行待验，专服未同步。
+- 旧BB143A0BE5B7CEC9C797568018BFC0D39C338541731A1CF4ABDA83B46376C72A核验备份海猴radaraddon-backups/20261109-194506/early-warning-0.1.6.3.jar及atomic-old.jar；暂存/旧包无并发变化检查后2026-11-09T19:45:07.0153816+08:00 File.Replace原子覆盖，安装hash一致、mods仅一份本模组。未检出游戏进程，未结束/启动游戏，配置/存档/训练/录像未动。
+- 主377等见manifest；联机各端同包重启。回退完全退出后恢复上述BB143A0B备份。
+
+
+## 11-09 0.1.6.3第三轮拉新（20:12）
+
+- 用户要求最新代码、保持0.1.6.3直接覆盖。clean树合入origin/integrate-20261014@096e7b9b1，合并源码b50e6d669b410f362bb15fd491b7a0fbd55bab11，无冲突/另改生产源码，保留部署文档及其他会话工作。增量含合同照片卡住/重拍/诊断、仅实建城目标及建造日志照片层、未知投弹人512格归属回退与动作栏计数提示；归属回退是估计规则，不宣称精确识别真实投弹者。
+- 两专项全PASS：test_call_radio_solo、test_strike1_bomb_contract（--no-preview）。D:/5-package-20261109-v0163-r3-tests.json及对应日志；生产服务端逻辑/API替身通过，真实照片渲染、炸弹计数与旧合同作废处理待游戏验证。
+- reobfJar --offline含sealCores完整通过1m39s、32蓝图、109警告，无编译错误；D:/5-package-20261109-v0163-r3-build.log。version0.1.6.3/commitb50e6d669b41/dirty=false，ZIP全CRC、三封存/无原文Work、mods.toml/Manifest一致及StrikePhotoInput入包通过。
+- 产物build/release-candidates/0.1.6.3-b50e6d669/early-warning-0.1.6.3.jar，86,716,472 bytes，SHA256 9CAE9F03FBAD561687DB174A50A43612A53F7C8B5E9F070AF0B9D99B566B4DC2；manifest/SHA256SUMS/deployment.json同目录。既有回归缺口未全量复审，专服未同步，实际游戏运行待验。
+- 旧9BD80E1BB1AAB76AD1A3C52D6EC4CD7C9CE3AAAED7716F00E2D90FCD053A9726核验备份海猴radaraddon-backups/20261109-201159/early-warning-0.1.6.3.jar及atomic-old.jar；暂存与旧包无并发变化检查后2026-11-09T20:12:00.7720152+08:00 File.Replace原子覆盖，安装hash一致、mods仅一份本模组。未检出游戏进程，未结束/启动游戏，配置/存档/训练/录像未动。
+- 主377等见manifest；联机各端同包重启。回退全退后恢复上述9BD80E1B备份。
+
+
+## 11-09 0.1.6.3第四轮重编（20:34）
+
+- 按用户要求fetch，整合线仍096e7b9b1，无新已集成提交；不擅自合未集成fix/strike-fine-wallet。clean树源码d1dc51ec6e505000ecc2d94557a0ec334729201b，版本0.1.6.3。git diff确认src/main/build.gradle相对上轮b50e6d669完全相同，无另改源码，不动其他会话。
+- reobfJar --offline含sealCores完整通过1m45s、32蓝图、109警告，无编译错误；D:/5-package-20261109-v0163-r4-build.log。version0.1.6.3/commitd1dc51ec6e50/dirty=false，ZIP全CRC、三封存/无原文Work、mods.toml/Manifest一致通过。未重复未变行为测试，沿用上轮两组通过结果及全部历史未完成缺口；实际游戏运行待验、专服未同步。
+- 产物build/release-candidates/0.1.6.3-d1dc51ec6/early-warning-0.1.6.3.jar，86,716,471 bytes，SHA256 2A9E3274D55975E67BD7ED7F535BDDAD4F61E19A1976E49A71B79267D5179C36；manifest/SHA256SUMS/deployment.json同目录。
+- 旧9CAE9F03FBAD561687DB174A50A43612A53F7C8B5E9F070AF0B9D99B566B4DC2核验备份海猴radaraddon-backups/20261109-203407/early-warning-0.1.6.3.jar及atomic-old.jar；暂存/旧包无并发变化检查后2026-11-09T20:34:08.3012437+08:00 File.Replace原子覆盖，安装hash一致、mods仅一份本模组。未检出游戏进程，未结束/启动游戏，配置/存档/训练/录像未动。
+- 主377等不变；联机各端同包重启。回退全退后恢复上述9CAE9F03备份。
+
+
+## 11-09 0.1.6.3第五轮拉新（20:58）
+
+- 用户要求拉最新、保持0.1.6.3并直接覆盖；clean树合入origin/integrate-20261014@2f9f2724c，合并源码a9ab86176c9430496dde396725ed60c975c9567a，无冲突/另改生产源码，保留其他会话。含放弃轰炸合同一键结算并支付罚款，以及船坞余额优先/背包支票补足的罚款扣款修复。
+- test_call_radio_solo原生产逻辑替身：solo regression PASS，54 checks过0失败；D:/5-package-20261109-v0163-r5-test_call_radio_solo.py.log。未变专项不重跑，不代替真实游戏钱包扣款、合同放弃、存档恢复与联机验证。
+- reobfJar --offline含sealCores完整通过1m28s、32蓝图、109警告，无编译错误；D:/5-package-20261109-v0163-r5-build.log。version0.1.6.3/commita9ab86176c94/dirty=false，ZIP全CRC、三封存/无原文Work、mods.toml/Manifest一致通过。
+- 产物build/release-candidates/0.1.6.3-a9ab86176/early-warning-0.1.6.3.jar，86,716,623 bytes，SHA256 52D602E8010E8B1AAECB68E5220E0160942F2334753AA389E64AA8EEE30B50DF；manifest/SHA256SUMS/deployment.json同目录。历史回归缺口保留，游戏运行待验、专服未同步。
+- 旧2A9E3274D55975E67BD7ED7F535BDDAD4F61E19A1976E49A71B79267D5179C36核验备份海猴radaraddon-backups/20261109-205839/early-warning-0.1.6.3.jar及atomic-old.jar；暂存与旧包无并发变化检查后2026-11-09T20:58:40.2752856+08:00 File.Replace原子覆盖，安装hash一致、mods仅一份本模组。未检出游戏进程，未结束/启动游戏，配置/存档/训练/录像未动。
+- 主377等不变；各端同包重启。回退全退后恢复上述2A9E3274备份。
+
+
+## 11-14 整合 21c4e0fb9，海猴 0.1.6.3
+
+- fetch 确认整合线与截图一致。首轮编译在 MixinHumanoidModelParachute.java:15 因 setupAnim 映射失败退出，见 D:/5-package-20261114-build.log。依据 Forge TSRG 添加开发名和 SRG m_6973_ 的同签名入口，修复提交 370d1f11e01a1dee894180cde863cfaaac7b8d8e。
+- 修正后 reobfJar --offline 含 sealCores 通过，耗时 3m39s。见 D:/5-package-20261114-fixed-build.log。版本、提交、ZIP CRC、封存及 Mixin 入口入包检查通过。
+- BSL 两项、城市维修、攻城接线、防空、空中加油规则及降落伞专项通过。city_nature、city_tram_wires、city_roof_stairs 达 180 秒上限。见 D:/5-package-20261114-tests.json 与 D:/5-package-20261114-parachute.log。游戏启动、Mixin 实际注入、视觉和专服运行待验。
+- 产物 build/release-candidates/0.1.6.3-370d1f11e/early-warning-0.1.6.3.jar，87001521 字节，SHA256 A3F2F7ACABF1B922F42531972503A19E8719F700AD650A5011D7026B7D4CDB0F。2026-11-14T18:32:21.3405651+08:00 原子覆盖海猴，安装哈希一致。旧包 52D602E8010E8B1AAECB68E5220E0160942F2334753AA389E64AA8EEE30B50DF 已核验备份于 radaraddon-backups/20261114-183220。专服未同步，联机各端需使用同一个 jar 并重启。
