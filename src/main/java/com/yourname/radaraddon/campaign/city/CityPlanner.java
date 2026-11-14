@@ -390,11 +390,11 @@ public final class CityPlanner {
      * its snapshot after a restart, and another planner would give another plan over the half-built one. Raise this whenever a
      * change alters the plan for the same snapshot and seed.
      */
-    public static final int VERSION = 43;  // CITY-37: a few lots in every town a building site (a pit, piles, walls going up, topped out) (v42: CITY-36: the land round the town as its biome has it - woods, a tree row on the road out, reeds and willows by the water, boulders, dry plants - written softly in the game; earthworks turfed and fields hedged as the land is (v41: CITY-35: every town's edge uneven, not the capital's alone (v40: CITY-34: the grade given back where nothing is built, the capital's rings round its old town only, a grid of blocks beyond out to an uneven edge (radius 300), fields round the town, a tram's span wire only on two masts (v39 and v38 made again as they were: forVersion) (v39: CITY-32: the main street wider (carriageway 13 for 9; a v38 plan is made again as it was: forVersion) (v38: PL-016 S4a: every town's air defence (2 heavy + 3 light pairs), the capital's 20 guns (7 light pairs, it had 10), the guns' muzzles in the plan (v37: CITY-30: the town's style by its ground (v36: CITY-29: the quay on two levels, a marina; v35: CITY-28: the great port's freight line off the station; v34: CITY-27: a bay's or an estuary's great port; v33: CITY-26 (in the game): the plants of ground cut or filled cleared, crane girders joined, a landmark's door along the compass; v32: CITY-26: the ground graded first, slopes run out, steps faced, shores walled and railed, more bridges; v31: CITY-24: the capital's round square, its landmark, avenues and their streets; v30: CITY-21 §11: a street making for its goal no longer circles a knoll; v29: ground made for the airport, its banks, swamps drained, leaks onto it closed; CITY-21 §10: levelled harder; CITY-23: the terminal within; CITY-22: the airport's facilities; CITY-21: the capital's airport; CITY-20: a bigger port; CITY-19: the naval base's own buildings; CITY-18: port-town buildings, roof slots closed; CITY-17: a railway station in every town; CITY-16: junctions paved, step slabs, masonry faces, radius 120; CITY-15: furnished, stairs, doors))))))
+    public static final int VERSION = 44;  // CITY-38: high buildings - the capital 4, a big town 1 - near the middle on the main street, the square and the avenues (v43: CITY-37: a few lots in every town a building site (a pit, piles, walls going up, topped out) (v42: CITY-36: the land round the town as its biome has it - woods, a tree row on the road out, reeds and willows by the water, boulders, dry plants - written softly in the game; earthworks turfed and fields hedged as the land is (v41: CITY-35: every town's edge uneven, not the capital's alone (v40: CITY-34: the grade given back where nothing is built, the capital's rings round its old town only, a grid of blocks beyond out to an uneven edge (radius 300), fields round the town, a tram's span wire only on two masts (v39 and v38 made again as they were: forVersion) (v39: CITY-32: the main street wider (carriageway 13 for 9; a v38 plan is made again as it was: forVersion) (v38: PL-016 S4a: every town's air defence (2 heavy + 3 light pairs), the capital's 20 guns (7 light pairs, it had 10), the guns' muzzles in the plan (v37: CITY-30: the town's style by its ground (v36: CITY-29: the quay on two levels, a marina; v35: CITY-28: the great port's freight line off the station; v34: CITY-27: a bay's or an estuary's great port; v33: CITY-26 (in the game): the plants of ground cut or filled cleared, crane girders joined, a landmark's door along the compass; v32: CITY-26: the ground graded first, slopes run out, steps faced, shores walled and railed, more bridges; v31: CITY-24: the capital's round square, its landmark, avenues and their streets; v30: CITY-21 §11: a street making for its goal no longer circles a knoll; v29: ground made for the airport, its banks, swamps drained, leaks onto it closed; CITY-21 §10: levelled harder; CITY-23: the terminal within; CITY-22: the airport's facilities; CITY-21: the capital's airport; CITY-20: a bigger port; CITY-19: the naval base's own buildings; CITY-18: port-town buildings, roof slots closed; CITY-17: a railway station in every town; CITY-16: junctions paved, step slabs, masonry faces, radius 120; CITY-15: furnished, stairs, doors)))))))
 
     /** CITY-32: a town planned by this version or by v39 / v38, whose plan this planner makes again exactly (forVersion). */
     public static boolean compatible(int version) {
-        return version == VERSION || version == 42 || version == 41 || version == 40 || version == 39 || version == 38;
+        return version == VERSION || version == 43 || version == 42 || version == 41 || version == 40 || version == 39 || version == 38;
     }
 
     /** CITY-32: the parameters a town planned by {@code version} was planned with (v38: the main street as wide as the others). */
@@ -416,6 +416,7 @@ public final class CityPlanner {
 
     private void run(double entry) {
         axis = entry;                                            // CITY-35: the edge reaches out along the main street
+        towers = p.version < 44 || p.mut(CityParams.MUT_NO_TOWERS) ? 0 : p.capital ? 4 : p.radius >= 150 ? 1 : 0;
         ponds();
         waterDistance();
         identity(seed);
@@ -3032,6 +3033,12 @@ public final class CityPlanner {
 
     /** Landmarks still to place: a church by the square, a park near the centre, two tram stops, factories on the outskirts. */
     private int churches = 1, parks = 1, tramStops = 2, factories = 2, factoriesWanted = 2;
+    /**
+     * CITY-38 (v44; user 11-13 "研究一下怎么做 ... 高层建筑"; research A6 21-22): the high buildings still to place - the capital 4,
+     * a big town (radius 150 and more) 1, the rest none - on the main street near the square, round the capital's square and on its
+     * avenues, in the middle of the town (towerReach).
+     */
+    private int towers;
     private final Map<String, Integer> LMWHY = new java.util.TreeMap<>(), LOTWHY = new java.util.TreeMap<>();
     private boolean fitsWater(int[] r) {
         for (int x = r[0]; x <= r[2]; x++) for (int z = r[1]; z <= r[3]; z++) if (!inside(x, z) || wet(x, z)) return true;
@@ -3049,11 +3056,13 @@ public final class CityPlanner {
         if (p.mut(CityParams.MUT_NO_LANDMARKS) || harbour) return null;
         double r = Math.hypot(st.x[i] - cx, st.z[i] - cz) / p.radius;
         if (huntR > 0) return churches > 0 && r < huntR ? CityHouses.ofKind(rng, "church") : null;
+        if (grand && towers > 0 && r < 0.45 && towerRoom(st.x[i], st.z[i])) return towerPick();   // CITY-38: round the square, on the avenues
         if (main) {
             int off = centre >= 0 ? Math.abs(i - centre) : 999;
             int pr = plazaReach();                                  // CITY-24: the round square's
             if (tramStops == 2 && off > pr + 2 && off < pr + 24) return CityHouses.ofKind(rng, "tram");
             if (tramStops == 1 && off > pr + 30) return CityHouses.ofKind(rng, "tram");
+            if (towers > 0 && off > pr + 4 && r < towerReach() && towerRoom(st.x[i], st.z[i])) return towerPick();   // CITY-38: near the middle
             if (churches > 0 && off > pr + 2 && off < pr + 50) return CityHouses.ofKind(rng, "church");
             if (!infill) return null;
         }
@@ -3062,9 +3071,39 @@ public final class CityPlanner {
         List<String> due = new ArrayList<>();
         if (infill && churches > 0 && r < 0.6) due.add("church");
         if (infill && tramStops > 0 && r < 0.5) due.add("tram");
+        if (infill && towers > 0 && r < towerReach() && towerRoom(st.x[i], st.z[i])) due.add("tower");   // CITY-38
         if (parks > 0 && r < (infill ? 0.75 : 0.6)) due.add("park");
         if (factories > 0 && r > (infill ? 0.4 : 0.5)) due.add("industry");
-        return due.isEmpty() ? null : CityHouses.ofKind(rng, due.get(Math.floorMod(i / 2, due.size())));
+        if (due.isEmpty()) return null;
+        String kind = due.get(Math.floorMod(i / 2, due.size()));
+        return kind.equals("tower") ? towerPick() : CityHouses.ofKind(rng, kind);   // CITY-38: a manner not yet in the town
+    }
+
+    /** CITY-38 (research A6 22): a high building at least TOWER_APART from the others placed. */
+    static final int TOWER_APART = 40;
+
+    /** CITY-38: a high building of a manner the town has none of yet (CityTowers.MANNERS), any once it has them all. */
+    private String towerPick() {
+        List<CityTemplates.Template> all = CityTemplates.kind("tower"), fresh = new ArrayList<>();
+        for (CityTemplates.Template t : all) {
+            String manner = t.name.substring(0, t.name.lastIndexOf('.'));
+            boolean used = false;
+            for (CityPlan.House h : plan.houses) if (h.type.contains(":" + manner + ".")) { used = true; break; }
+            if (!used) fresh.add(t);
+        }
+        List<CityTemplates.Template> from = fresh.isEmpty() ? all : fresh;
+        return CityHouses.type(from.get(rng.nextInt(from.size())));
+    }
+
+    /** CITY-38: how far out (of the radius) a high building may stand: the capital's round its square, a town's on its main street. */
+    private double towerReach() {
+        return p.capital ? 0.45 : 0.6;
+    }
+
+    private boolean towerRoom(double x, double z) {
+        for (CityPlan.House h : plan.houses)
+            if (h.type.contains(":tower.") && Math.hypot((h.rect[0] + h.rect[2]) / 2.0 - x, (h.rect[1] + h.rect[3]) / 2.0 - z) < TOWER_APART) return false;
+        return true;
     }
 
     private void placed(String type) {
@@ -3073,6 +3112,7 @@ public final class CityPlanner {
             case "park": parks--; break;
             case "tram": tramStops--; break;
             case "industry": factories--; break;
+            case "tower": towers--; break;                         // CITY-38
             case "navy": navyLeft--; navyUsed.add(CityHouses.template(type).name); break;
             default:
         }

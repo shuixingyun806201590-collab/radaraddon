@@ -42,7 +42,7 @@
 
 ## 最近结果（最多 3 条）
 - 11-12 RD-13/CITY-33已合;待合feat/terrain-bench:[真实地形台](工作经验/lessons/terrain-bench-1112.md)+[CITY-34城边](docs/ai/tasks/2026-11-12-city34-town-edge.md)规划v40(平整收回/首都半径300内圈环外圈方格/城外农田/悬空吊线就地修),实机待验
-- 11-13 待合feat/terrain-bench:[CITY-35普通城边起伏](docs/ai/tasks/2026-11-13-city35-town-edges.md)v41;[CITY-36城外自然景观](docs/ai/tasks/2026-11-14-city36-nature.md)v42(按群系,游戏端软写入不砍原生树,改了CampaignCityWork/Felling/Build+新CampaignCityClimate),离线全过,实机待验;[CITY-37工地](docs/ai/tasks/2026-11-14-city37-sites.md)v43(纯规划);接着 38 高层
+- 11-13 待合feat/terrain-bench:[CITY-35普通城边起伏](docs/ai/tasks/2026-11-13-city35-town-edges.md)v41;[CITY-36城外自然景观](docs/ai/tasks/2026-11-14-city36-nature.md)v42(按群系,游戏端软写入不砍原生树,改了CampaignCityWork/Felling/Build+新CampaignCityClimate),离线全过,实机待验;[CITY-37工地](docs/ai/tasks/2026-11-14-city37-sites.md)v43;[CITY-38高层](docs/ai/tasks/2026-11-14-city38-towers.md)v44(纯规划,首都4栋);用户11-14嫌游戏里首都太空(旧版开工),在查
 
 ## 索引
 - [经验](工作经验/INDEX.md) · [旧交接](docs/ai/ARCHIVE.md)。
