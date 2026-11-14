@@ -19,6 +19,7 @@ public final class ImmediateMeshGuard {
     private final int capacity;
     private final String name;
     private final boolean worldColor;
+    private final boolean glow;
     private boolean drawing;
 
     ImmediateMeshGuard(int capacity) {
@@ -26,22 +27,28 @@ public final class ImmediateMeshGuard {
     }
 
     public ImmediateMeshGuard(String name, int capacity) {
-        this(name, capacity, false);
+        this(name, capacity, false, false);
     }
 
     public static ImmediateMeshGuard worldColor(String name, int capacity) {
-        return new ImmediateMeshGuard(name, capacity, true);
+        return new ImmediateMeshGuard(name, capacity, true, false);
     }
 
-    private ImmediateMeshGuard(String name, int capacity, boolean worldColor) {
+    /** As {@link #worldColor}, for self-lit information (marks, outlines, beams): unlit under a known pack. */
+    public static ImmediateMeshGuard worldGlow(String name, int capacity) {
+        return new ImmediateMeshGuard(name, capacity, true, true);
+    }
+
+    private ImmediateMeshGuard(String name, int capacity, boolean worldColor, boolean glow) {
         this.name = name == null ? "mesh" : name;
         this.capacity = Math.max(256, capacity);
         this.worldColor = worldColor;
+        this.glow = glow;
         this.mesh = newBuffer();
     }
 
     private BufferBuilder newBuffer() {
-        return worldColor ? new WorldColorBuffer(capacity) : new BufferBuilder(capacity);
+        return worldColor ? new WorldColorBuffer(capacity, glow) : new BufferBuilder(capacity);
     }
 
     public boolean tryEnter() {

@@ -27,7 +27,7 @@ import org.joml.Matrix4f;
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class AirbornePgWorldRenderer {
 
-    private static final ImmediateMeshGuard MESH = ImmediateMeshGuard.worldColor("pg_world", 16384);
+    private static final ImmediateMeshGuard MESH = ImmediateMeshGuard.worldGlow("pg_world", 16384);
 
     private AirbornePgWorldRenderer() {}
 

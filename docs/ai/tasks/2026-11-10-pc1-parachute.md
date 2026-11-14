@@ -12,6 +12,13 @@
 - 不许碰：VS 物理、绳降 / 吊机爬绳的既有行为与测试、主通道（不加包）
 - 演示页（私有 artifact）：https://claude.ai/artifact/PqWE5ibi5PW4yoZHguHNNj（`tools/ai/build_parachute_demo.py` 生成；网页里的 JS 与 Java 逐数比对，见第 4 段）
 
+## 0000 11-14：滑翔伞操纵线接到手上（用户 11-14 "感觉这个滑翔伞的线那个建模有点问题有两个黑线是什么都没有连接上的"）
+- 分支 `fix/parachute-lines-smoke`（从 integrate-20261014@139eef87e 拉出），与 PC-4 r6 加烟同一分支；执行 Claude Opus 5.5，编译 / 实机 Grok 4.7。
+- 原因（已算清）：两根黑线是操纵线，终点写死在"肩线上方 0.78、外 0.36、前 0.10"的估计点；按姿势实际举手（玩家脚在伞的位置、原版模型缩放 0.9375、肩轴离脚 1.29、手臂上举 2.7 rad、外摆 0.18 rad）手在肩线上方 0.37、身前 0.25，差约 0.45 格，所以线停在手上方的空中。
+- 修法：`ParachutePose.arms()` 抽出手臂角度（姿势和渲染共用，数值不变）；`ParachuteShape.hand()`（纯）按原版玩家模型骨架（肩轴、拳端 10 px、细手臂、ModelPart 先 X 后 Z 的转法、LivingEntityRenderer 的翻转与 0.9375 缩放）算出手的位置；`ParachuteRenderer` 的操纵线改为接到这两只手（没有乘客时不画）。
+- 验证：`python tools/ai/test_paraglider_lines_smoke.py` 22/22——`hand()` 与独立按渲染链逐矩阵搭出的原版手臂在任意朝向、宽 / 细手臂下误差 < 1e-9；旧终点离真实手 > 0.3 格（就是用户看到的缝）；4 个变异全抓到；姿势数值源码核对未变。`test_parachute.py` 123/123、`test_retro_chute.py` 124/124。改动的 4 个 Java 文件只做了 javac 语法解析（本环境无 MC jar / Gradle）。
+- **待验（实机）**：滑翔伞飞行中第三人称看两根操纵线的下端落在两只举起的拳头上；左右转弯时内侧手拉下，线跟着。若其他模组（自定义玩家模型 / 动作模组）改了手臂姿势，线仍按本模组的姿势接，这时会对不上——属已知限制。
+
 ## 000 PC-3b：照实拍照片改圆伞（用户 11-12 "感觉不太行 你看看有没有其他历史图片"）
 - **参考照片**（Wikimedia Commons 上的美军公有领域照片，只在本地对照，没进仓库）：
   - "G11 Cargo Parachutes"、"HMMWV On The Way"、"Successful Drop"：G-11 集束伞吊着平台。

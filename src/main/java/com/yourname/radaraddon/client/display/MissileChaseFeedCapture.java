@@ -369,7 +369,13 @@ public final class MissileChaseFeedCapture {
 
     private static void captureAt(Minecraft mc, Vec3 camPos, Vec3 dir, float partial, @Nullable Entity hide,
                                   boolean seekerLook, float fov) {
-        if (com.yourname.radaraddon.client.ShaderPipelineCompat.skipNestedLevelRender()) return;
+        String probeFeed = seekerLook ? "missile_seeker" : "missile_chase";
+        if (com.yourname.radaraddon.client.ShaderPipelineCompat.skipNestedLevelRender()) {
+            NestedLevelProbe.skipped(probeFeed);
+            return;
+        }
+        long probeStart = NestedLevelProbe.begin();
+        boolean probeDelivered = false;
         lastFrameWasPose = false;
         float yaw = (float) (Mth.atan2(-dir.x, dir.z) * (180.0 / Math.PI));
         float pitch = (float) (Mth.atan2(-dir.y, Math.sqrt(dir.x * dir.x + dir.z * dir.z)) * (180.0 / Math.PI));
@@ -428,6 +434,7 @@ public final class MissileChaseFeedCapture {
             blitToFeed(after);
             hasFrame = true;
             frameId++;
+            probeDelivered = true;
         } catch (Throwable t) {
             System.err.println("[radaraddon] msl feed: " + t.getMessage());
         } finally {
@@ -442,6 +449,7 @@ public final class MissileChaseFeedCapture {
             applyFov = false;
             capturing = false;
             FeedCaptureGlState.forceFullRestore(mc);
+            NestedLevelProbe.end(probeFeed, probeStart, probeDelivered);
         }
     }
 

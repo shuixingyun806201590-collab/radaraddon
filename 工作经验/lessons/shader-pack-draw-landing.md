@@ -16,13 +16,15 @@
 ## 修复与无效尝试
 - 软透明世界标记：`WorldUpNormal` 按本帧视图旋转和模型视图给出“解析后是世界向上”的法线，不改程序选择。
 - 纯发光几何：经 `LightOnlyLayer.buffer(...)` 取 buffer，阴影阶段丢弃顶点；模型本体照常投影。
+- 自发光（世界标记、屏幕）：BSL 的不受光程序会把颜色放大到饱和（25% 灰显示约 80%），必须按 `PackEmissive` 反推后再送；自绘用 `ImmediateMeshGuard.worldGlow`（eyes 程序），方块实体里的屏幕用 `ScreenGlow.buffer`（信标程序，是批次里唯一不受光的）。只对包名含 bsl 的光影启用。
+- 全亮的烟粒子：光影下经 `PackSmokeLight` 改吃环境光；火焰、火花、曳光保持全亮。
 - 不要做：把标记换回 PositionColor（透明度变 50% 以上）或 PositionTexColor（低透明度被裁）；指望全亮光照图得到自发光；在方块实体批次里用 `eyes` 求自发光。
 - 误判记录：曾推断“光影下主目标深度是空的，热像会坏”，字节码证明不成立。
 
 ## 下次如何验证
 1. 新增世界内绘制先对任务卡第 2 段的落点表，确认透明度阈值和是否受光。
-2. 跑 `tools/ai/test_bsl_world_normal.py`、`test_bsl_light_layers.py` 和上轮五项（都要 `--oculus`、`--bsl` 指向安装文件）。
+2. 跑 `tools/ai/test_bsl_world_normal.py`、`test_bsl_light_layers.py`、`test_bsl_emissive.py` 和上轮五项（都要 `--oculus`、`--bsl` 指向安装文件）。
 3. 实机：BSL 开，平视与俯视同一标记亮度应一致；照明弹、CIWS 曳光不在地面投影；BSL 关画面不变。以上实机步骤尚未执行。
 
 ## 定位入口
-`client/WorldColorBuffer`、`WorldUpNormal`、`LightOnlyLayer`、`ShaderPipelineCompat`、`ImmediateMeshGuard.worldColor`。
+`client/WorldColorBuffer`、`WorldUpNormal`、`LightOnlyLayer`、`PackEmissive`、`ScreenGlow`、`ShaderPipelineCompat`、`ImmediateMeshGuard.worldColor`。

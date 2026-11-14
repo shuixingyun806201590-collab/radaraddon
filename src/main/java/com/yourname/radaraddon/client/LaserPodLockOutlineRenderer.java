@@ -20,7 +20,7 @@ import org.joml.Matrix4f;
  */
 @OnlyIn(Dist.CLIENT)
 public final class LaserPodLockOutlineRenderer {
-    private static final ImmediateMeshGuard MESH = ImmediateMeshGuard.worldColor("laser_pod_outline", 8192);
+    private static final ImmediateMeshGuard MESH = ImmediateMeshGuard.worldGlow("laser_pod_outline", 8192);
 
     private static final Minecraft mc = Minecraft.getInstance();
 

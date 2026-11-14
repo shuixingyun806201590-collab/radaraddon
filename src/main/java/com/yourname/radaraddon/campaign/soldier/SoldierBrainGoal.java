@@ -301,6 +301,14 @@ public final class SoldierBrainGoal extends Goal {
         sense.friendlyInLine = aim != null && (soldierInLine(eye, aim) || CampaignGepardGun.friendlyInLine(l, eye, aim, ship > 0 ? ship : -1L));
         // SOLDIER-2b: what this soldier sees goes into the town's memory; where it stands is searched
         if (person != null && aim != null) SiegeInfantry.sighted(s, aim.x, aim.z, l.getGameTime());
+        // GV-21 shared vision (user 11-12): what a soldier sees cues the town's defender tanks (a reported fix; they fire once they see it)
+        if (aim != null && s.town() >= 0) {
+            ServerPlayer seen = person == null || l.getServer() == null ? null : l.getServer().getPlayerList().getPlayer(person);
+            if (seen != null) com.yourname.radaraddon.campaign.siege.SiegeSightings.report(s.town(), com.yourname.radaraddon.campaign.siege.SiegeSightings.PERSON,
+                    seen.getId(), aim.x, aim.y, aim.z, l.getGameTime(), com.yourname.radaraddon.campaign.siege.SiegeSightings.SOLDIER);
+            else if (person == null && ship > 0) com.yourname.radaraddon.campaign.siege.SiegeSightings.report(s.town(), com.yourname.radaraddon.campaign.siege.SiegeSightings.HULL,
+                    ship, aim.x, aim.y, aim.z, l.getGameTime(), com.yourname.radaraddon.campaign.siege.SiegeSightings.SOLDIER);
+        }
         SiegeInfantry.visited(s);
         Vec3 threat = aim != null ? aim : lastSeen;
         boolean needCover = threat != null && !SoldierKind.antiAir(kind) && (s.recentlyHurt() || brain.gun.reloading());

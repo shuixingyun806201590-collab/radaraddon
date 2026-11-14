@@ -96,6 +96,49 @@ public final class RappelMath {
 		return new double[] {q1[0] + rx - pos[0], q1[1] - q0[1], q1[2] + rz - pos[2]};
 	}
 
+	/**
+	 * RP-1 r3 (user 11-14 "我玩家在顶端时无法W向前走上飞机只能挂在那"): climbing off at the top. The anchor hangs under
+	 * a beam outside the door, so at the rope's top the head meets the anchor while the feet are still about a block under
+	 * the door sill, and the rope pulled the player back to its line (HOLD) - forward only pushed into the hull. Now, with
+	 * the head within {@link #TOP_NEAR} of the rope's top (or above it), forward held and something to climb onto just
+	 * ahead (the client probes {@link #TOP_AHEAD} past the body, terrain and ships), the player may leave the rope's line
+	 * by up to {@link #TOP_REACH}: still on the rope (vanilla ladder climbing), they press against the hull, rise past the
+	 * anchor under the beam and step onto the deck. The grip opens only over something to stand on ({@link #topRelease}: on
+	 * the ground, or a floor within {@link #TOP_FLOOR} under the feet, off the line) - never short of the deck - and past
+	 * {@link #TOP_REACH} the player is held there ({@link #topHold}). Elsewhere, as before.
+	 */
+	public static final double TOP_NEAR = 0.6, TOP_REACH = 2.0, TOP_AHEAD = 1.7, TOP_FLOOR = 0.6;   // a deck up to ~2 blocks from the rope
+
+	/** The head ({@code headY}) at or near the rope's top ({@code topY}: the anchor's underside). */
+	public static boolean atTop(double headY, double topY) {
+		return headY >= topY - TOP_NEAR;
+	}
+
+	/** Climbing off at the top this tick: forward held, at the top, something ahead to climb onto. */
+	public static boolean topOut(boolean forward, double headY, double topY, boolean somethingAhead) {
+		return forward && somethingAhead && atTop(headY, topY);
+	}
+
+	/** Climbing off: let go - standing, or a floor within TOP_FLOOR under the feet - once off the rope's line. */
+	public static boolean topRelease(boolean onGround, boolean floorUnder, double off) {
+		return (onGround || floorUnder) && off > com.yourname.radaraddon.crane.CraneRopeClimbMath.HOLD;
+	}
+
+	/** Climbing off: the move pulling an offset (ox, oz) from the rope's line back to at most TOP_REACH: {dx, dz}. */
+	public static double[] topHold(double ox, double oz) {
+		double l = Math.sqrt(ox * ox + oz * oz);
+		if (l <= TOP_REACH || l < 1e-9) {
+			return new double[] {0.0, 0.0};
+		}
+		double k = TOP_REACH / l - 1.0;
+		return new double[] {ox * k, oz * k};
+	}
+
+	/** How far from the rope's line the grip holds: CraneRopeClimbMath.LET_GO, or {@link #TOP_REACH} + 0.2 at the top. */
+	public static double letGo(double headY, double topY) {
+		return atTop(headY, topY) ? TOP_REACH + 0.2 : com.yourname.radaraddon.crane.CraneRopeClimbMath.LET_GO;
+	}
+
 	private static double[] sub(double[] a, double[] b) {
 		return new double[] {a[0] - b[0], a[1] - b[1], a[2] - b[2]};
 	}

@@ -44,7 +44,7 @@ public class WariumSmokeShrapnelParticle extends TextureSheetParticle {
 
 	@Override
 	public int getLightColor(float partialTick) {
-		return 0xF000F0;
+		return com.yourname.radaraddon.client.PackSmokeLight.of(super.getLightColor(partialTick));
 	}
 
 	@Override

@@ -20,7 +20,7 @@ import net.minecraftforge.fml.common.Mod;
  */
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class LaserPodBeamRenderer {
-    private static final ImmediateMeshGuard MESH = ImmediateMeshGuard.worldColor("laser_pod_beam", 8192);
+    private static final ImmediateMeshGuard MESH = ImmediateMeshGuard.worldGlow("laser_pod_beam", 8192);
 
     private LaserPodBeamRenderer() {}
 

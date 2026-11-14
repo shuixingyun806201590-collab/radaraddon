@@ -48,7 +48,7 @@ public class NewtrailsmokeredParticle extends TextureSheetParticle {
 
 	@Override
 	public int getLightColor(float partialTick) {
-		return 15728880;
+		return com.yourname.radaraddon.client.PackSmokeLight.of(super.getLightColor(partialTick));
 	}
 
 	@Override

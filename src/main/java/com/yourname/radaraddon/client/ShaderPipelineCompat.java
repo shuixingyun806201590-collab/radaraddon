@@ -35,6 +35,11 @@ public final class ShaderPipelineCompat {
 	private static Object irisApi;
 	private static java.lang.reflect.Method isPackInUse;
 	private static java.lang.reflect.Method isShadowPass;
+	private static boolean packNameKnown;
+	private static java.lang.reflect.Method packName;
+	private static long emissiveChecked;
+	private static boolean emissive;
+	private static boolean packNameLogged;
 
 	private ShaderPipelineCompat() {}
 
@@ -71,6 +76,36 @@ public final class ShaderPipelineCompat {
 			return Boolean.TRUE.equals(isShadowPass.invoke(api));
 		} catch (ReflectiveOperationException e) {
 			return false;
+		}
+	}
+
+	/**
+	 * 当前光影包的不受光程序和色调映射是 {@link PackEmissive} 反推过的那一种（BSL）。
+	 * 其他光影包返回 false，自发光内容继续走受光通道。每秒重查一次，换包后跟上。
+	 */
+	public static boolean emissivePack() {
+		if (!packInUse()) return false;
+		long now = System.nanoTime();
+		if (emissiveChecked != 0L && now - emissiveChecked < 1_000_000_000L) return emissive;
+		emissiveChecked = now == 0L ? 1L : now;
+		emissive = PackEmissive.supports(currentPackName());
+		return emissive;
+	}
+
+	private static String currentPackName() {
+		try {
+			if (!packNameKnown) {
+				packNameKnown = true;
+				packName = Class.forName("net.irisshaders.iris.Iris").getMethod("getCurrentPackName");
+			}
+			return packName == null ? null : (String) packName.invoke(null);
+		} catch (ReflectiveOperationException | LinkageError e) {
+			if (packName != null || !packNameLogged) {
+				packNameLogged = true;
+				com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[Shaders] Cannot read the shader pack name; self-lit marks stay on the lit route", e);
+			}
+			packName = null;
+			return null;
 		}
 	}
 

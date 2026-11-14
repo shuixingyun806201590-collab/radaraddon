@@ -42,7 +42,7 @@ import java.util.List;
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
 public final class RadarFeedFxRenderer {
 
-    private static final ImmediateMeshGuard MESH = ImmediateMeshGuard.worldColor("feed_fx", 32768);
+    private static final ImmediateMeshGuard MESH = ImmediateMeshGuard.worldGlow("feed_fx", 32768);
     private static final float[] RGB = new float[3];
     private static long lastPrfGameTime;
     private static BlockPos lastPrfPos;

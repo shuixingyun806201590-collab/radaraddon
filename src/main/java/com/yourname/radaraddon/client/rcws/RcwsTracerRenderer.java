@@ -28,7 +28,7 @@ import net.minecraftforge.fml.common.Mod;
 public final class RcwsTracerRenderer {
 
     private static final int MAX = 512;
-    private static final ImmediateMeshGuard MESH = ImmediateMeshGuard.worldColor("rcws-tracer", 8192);
+    private static final ImmediateMeshGuard MESH = ImmediateMeshGuard.worldGlow("rcws-tracer", 8192);
     private static final List<RcwsTrace> LIVE = new ArrayList<>();
 
     private RcwsTracerRenderer() {}

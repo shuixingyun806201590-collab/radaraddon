@@ -14,7 +14,8 @@ from zipfile import ZipFile
 from test_bsl_vapour_material import CLIENT, ROOT, classpath
 
 STUB = ("package com.yourname.radaraddon.client; public class ShaderPipelineCompat { static boolean active; "
-        "public static boolean packInUse(){return active;} public static boolean shadowPass(){return false;} }")
+        "public static boolean packInUse(){return active;} public static boolean shadowPass(){return false;} "
+        "public static boolean emissivePack(){return false;} }")
 
 
 def check_pack(oculus, bsl):
@@ -43,7 +44,7 @@ def run(cp, mutate):
         out = tmp / "classes"
         out.mkdir()
         subprocess.run(["javac", "-encoding", "UTF-8", "-cp", cp, "-d", str(out), str(tmp / "ShaderPipelineCompat.java"),
-                        str(tmp / "WorldColorBuffer.java"), str(CLIENT / "WorldUpNormal.java"),
+                        str(tmp / "WorldColorBuffer.java"), str(CLIENT / "WorldUpNormal.java"), str(CLIENT / "PackEmissive.java"),
                         str(ROOT / "tools/ai/fixtures/bsl/WorldUpNormalHarness.java")], check=True)
         return subprocess.run(["java", "-cp", str(out) + os.pathsep + cp,
                                "com.yourname.radaraddon.client.WorldUpNormalHarness"],

@@ -68,7 +68,7 @@ public final class GroundTacUnit {
 		this.pilot = pilot;
 		this.tac = new GroundTactician(tacId, rules);
 		this.nav = new GroundTacNav(shipId, pilot);
-		this.gun = new GroundTacGun(gunEntry == null ? null : gunEntry.gunnery());
+		this.gun = new GroundTacGun(gunEntry == null ? null : gunEntry.gunnery(), shipId);
 		this.drivable = new GroundTacDrivable(pilot.map, pilot.rules, navBudget);
 		this.crew = new GroundTacCrew(shipId);
 		if (gunEntry != null) GroundGunRegistry.external(shipId, true);
@@ -105,6 +105,7 @@ public final class GroundTacUnit {
 			GroundTacSight sight, GroundObs[] obs, int nObs, GroundRoadGraph roads, GroundPlatoonNet net, int member, GroundPlatoon platoon, GroundTacUnit[] mates, int nMates) {
 		if (lastTick == gameTime) return true;
 		lastTick = gameTime;
+		gun.level = level;   // GV-21: the coax fires into this level
 		if (!GroundNavLink.feed(shipId, navState)) return false;
 		GroundPicture p = picture;
 		p.t = gameTime;

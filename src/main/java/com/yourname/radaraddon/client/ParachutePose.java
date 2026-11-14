@@ -19,6 +19,30 @@ public final class ParachutePose {
 		if (!(entity.getVehicle() instanceof ParachuteEntity chute) || chute.state() != ParachuteEntity.FLYING) {
 			return;
 		}
+		float[] arm = arms(chute, age);
+		boolean round = chute.kind() == ParachuteEntity.ROUND;
+		float sway = arm[3];
+		// left arm: model.leftArm is the entity's left
+		model.rightArm.xRot = arm[0];
+		model.leftArm.xRot = arm[1];
+		model.rightArm.yRot = 0.0F;
+		model.leftArm.yRot = 0.0F;
+		model.rightArm.zRot = arm[2];
+		model.leftArm.zRot = -arm[2];
+		model.rightLeg.xRot = round ? 0.04F + sway : 0.10F + sway;
+		model.leftLeg.xRot = round ? 0.04F + sway : -0.04F - sway;
+		model.rightLeg.yRot = 0.0F;
+		model.leftLeg.yRot = 0.0F;
+		model.rightLeg.zRot = round ? 0.0F : 0.03F;
+		model.leftLeg.zRot = round ? 0.0F : -0.03F;
+	}
+
+	/**
+	 * The arms under the canopy at the rider's {@code age}: {right arm xRot, left arm xRot, right arm zRot (the left's is
+	 * its negative), sway}. One place for the pose and for ParachuteRenderer, which ends the paraglider's steering lines
+	 * at these hands (ParachuteShape.hand; user 11-14 "两个黑线是什么都没有连接上的").
+	 */
+	public static float[] arms(ParachuteEntity chute, float age) {
 		float pt = age - (float) Math.floor(age);
 		float open = (float) Mth.clamp(chute.deployTicks(pt) / 10.0, 0.0, 1.0);
 		float bank = (float) chute.bank(pt) / 32.0F;                        // -1..1, + = turning left
@@ -29,18 +53,6 @@ public final class ParachutePose {
 		if (round) {
 			sway *= 0.6F;
 		}
-		// left arm: model.leftArm is the entity's left
-		model.rightArm.xRot = up + Math.max(0.0F, -bank) * 0.55F + sway;
-		model.leftArm.xRot = up + Math.max(0.0F, bank) * 0.55F - sway;
-		model.rightArm.yRot = 0.0F;
-		model.leftArm.yRot = 0.0F;
-		model.rightArm.zRot = out;
-		model.leftArm.zRot = -out;
-		model.rightLeg.xRot = round ? 0.04F + sway : 0.10F + sway;
-		model.leftLeg.xRot = round ? 0.04F + sway : -0.04F - sway;
-		model.rightLeg.yRot = 0.0F;
-		model.leftLeg.yRot = 0.0F;
-		model.rightLeg.zRot = round ? 0.0F : 0.03F;
-		model.leftLeg.zRot = round ? 0.0F : -0.03F;
+		return new float[] {up + Math.max(0.0F, -bank) * 0.55F + sway, up + Math.max(0.0F, bank) * 0.55F - sway, out, sway};
 	}
 }

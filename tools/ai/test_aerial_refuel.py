@@ -231,6 +231,41 @@ public class RefuelHarness {
         ok(!s0.connect() && !s1.connect() && !s2.connect() && s3.connect(), "R6 contact only from a full hose with no cooldown");
         RefuelReel s4 = new RefuelReel(); s4.restore(true); s4.bounce(); s4.restore(false);
         ok(s4.state() == RefuelReel.STOWED && s4.cooldown() == 0 && s4.len() == 0.0, "R6 restore clears the cooldown");
+        // user 11-14 "加满自动脱开吧": full for 2 s -> let go; a dry tanker stays attached
+        RefuelReel fr = new RefuelReel(); fr.restore(true); fr.connect(); boolean early = false;
+        for (int t = 1; t < RefuelReel.FULL_TICKS; t++) early |= fr.noteFlow(true, 100, 0);
+        ok(!early && fr.noteFlow(true, 100, 0), "F1 full for exactly " + RefuelReel.FULL_TICKS + " ticks: let go on the last one");
+        // F2 engines burning a little: still full; lumpy burn too; real filling (even slow plumbing) never
+        for (int burn : new int[] {0, 5, 9}) { RefuelReel fb = new RefuelReel(); fb.restore(true); fb.connect(); int at = -1;
+            for (int t = 0; t < 400 && at < 0; t++) if (fb.noteFlow(true, 100, burn)) at = t;
+            ok(at == RefuelReel.FULL_TICKS - 1, "F2 burning " + burn + " mB a tick: full, let go after 2 s (" + at + ")"); }
+        RefuelReel fl = new RefuelReel(); fl.restore(true); fl.connect(); int lumpy = -1;
+        for (int t = 0; t < 400 && lumpy < 0; t++) if (fl.noteFlow(true, 100, t % 10 == 0 ? 50 : 0)) lumpy = t;
+        ok(lumpy >= RefuelReel.FULL_TICKS - 1 && lumpy < RefuelReel.FULL_TICKS + 10, "F2 a lumpy burn (50 every 10 ticks): full (" + lumpy + ")");
+        for (int take : new int[] {100, 40, 10, 11}) { RefuelReel fn = new RefuelReel(); fn.restore(true); fn.connect(); boolean rel = false;
+            for (int t = 0; t < 400; t++) rel |= fn.noteFlow(true, 100, take);
+            ok(!rel, "F2 still taking " + take + " mB a tick: not full"); }
+        RefuelReel fo = new RefuelReel(); fo.restore(true); fo.connect(); boolean big = false;
+        for (int t = 0; t < 400; t++) big |= fo.noteFlow(true, 100, Integer.MAX_VALUE);
+        ok(!big, "F2 a tank answering Integer.MAX_VALUE never overflows into \"full\"");
+        RefuelReel fw = new RefuelReel(); fw.restore(true); fw.connect(); boolean early2 = false;
+        for (int t = 0; t < 60; t++) early2 |= fw.noteFlow(true, 100, 100);
+        int after = -1; for (int t = 0; t < 200 && after < 0; t++) if (fw.noteFlow(true, 100, 0)) after = t;
+        ok(!early2 && after > 25 && after < RefuelReel.FULL_TICKS, "F2 after filling, full once the last 2 s average under 10 (" + after + " ticks)");
+        RefuelReel fd = new RefuelReel(); fd.restore(true); fd.connect(); boolean dry = false;
+        for (int t = 0; t < 400; t++) dry |= fd.noteFlow(true, 0, 0);
+        ok(!dry && fd.fullTicks() == 0, "F3 the tanker has nothing to give: stays attached");
+        RefuelReel fh = new RefuelReel(); fh.restore(true); fh.connect(); boolean hold = false;
+        for (int t = 0; t < 400; t++) hold |= fh.noteFlow(false, 100, 0);
+        ok(!hold, "F4 not pushed in far enough (hold): never counts as full");
+        RefuelReel ft = new RefuelReel(); ft.restore(true); boolean trail = false;
+        for (int t = 0; t < 400; t++) trail |= ft.noteFlow(true, 100, 0);
+        ok(!trail, "F5 not attached: never");
+        fr.disconnect();
+        ok(fr.state() == RefuelReel.TRAILING && fr.cooldown() == RefuelReel.COOLDOWN && fr.fullTicks() == 0
+                && RefuelLamp.of(fr.state(), fr.cooldown(), false) == RefuelLamp.RED, "F6 let go: trailing, red for 2 s, count cleared");
+        ok(DockWindow.DROP_FULL != DockWindow.DROP_GONE && DockWindow.DROP_FULL != DockWindow.DROP_ANGLE && DockWindow.DROP_FULL >= DockWindow.DROP_GONE,
+                "F6 a reason of its own for the HUD");
     }
 
     // ---------------------------------------------------------------- docking
@@ -389,6 +424,34 @@ public class RefuelHarness {
         Tank sink = new Tank(0, 4000, 1);
         int[] o = RefuelTransfer.settle(greedy, offered(sink, 1), 100);
         ok(greedy.amount + sink.amount + o[2] == 1000 && o[3] == 50, "T6 a pod that gives 50 more than asked: the ledger follows it, overrun 50 reported");
+        // F7 a whole refuel: the probe's buffer (300) empties into the receiver's tank (700) at 40 a tick
+        Tank tp = new Tank(4000, 4000, 1), buf = new Tank(0, 300, 1); int recv = 0; RefuelReel fr = new RefuelReel(); fr.restore(true); fr.connect();
+        int firstNone = -1, released = -1; long total = 4000;
+        for (int t = 0; t < 2000 && released < 0; t++) {
+            int sd = tp.simDrain(RefuelTransfer.RATE), sf = offered(buf, 1).simFill(RefuelTransfer.RATE);   // sampled before settle
+            int[] q = RefuelTransfer.settle(tp, offered(buf, 1), RefuelTransfer.RATE);
+            if (sf == 0 && firstNone < 0) firstNone = t;
+            if (fr.noteFlow(true, sd, sf)) { released = t; fr.disconnect(); }
+            int pump = Math.min(40, Math.min(buf.amount, 700 - recv)); buf.amount -= pump; recv += pump;
+            total = tp.amount + buf.amount + recv + q[2];
+        }
+        ok(recv == 700 && buf.amount == 300 && total == 4000, "F7 the receiver ends full (700 + 300), nothing made or lost");
+        ok(firstNone >= 0 && released >= firstNone && released <= firstNone + RefuelReel.FULL_TICKS - 1 && fr.state() == RefuelReel.TRAILING,
+                "F7 let go within 2 s of it first taking nothing (" + firstNone + " -> " + released + ")");
+        // F8 the same with engines burning 3 mB a tick: the old "takes nothing for 2 s" never came; now it lets go
+        Tank tb = new Tank(4000, 4000, 1), bb = new Tank(0, 300, 1); int rb = 0, burnt = 0, lowAt = -1, relB = -1; RefuelReel frb = new RefuelReel();
+        frb.restore(true); frb.connect(); long totB = 4000;
+        for (int t = 0; t < 3000 && relB < 0; t++) {
+            int sd = tb.simDrain(RefuelTransfer.RATE), sf = offered(bb, 1).simFill(RefuelTransfer.RATE);
+            int[] q = RefuelTransfer.settle(tb, offered(bb, 1), RefuelTransfer.RATE);
+            if (sf <= 3 && lowAt < 0) lowAt = t;
+            if (frb.noteFlow(true, sd, sf)) { relB = t; frb.disconnect(); }
+            int use = Math.min(3, rb); rb -= use; burnt += use;
+            int pump = Math.min(40, Math.min(bb.amount, 700 - rb)); bb.amount -= pump; rb += pump;
+            totB = tb.amount + bb.amount + rb + burnt + q[2];
+        }
+        ok(relB >= 0 && lowAt >= 0 && relB <= lowAt + RefuelReel.FULL_TICKS && totB == 4000 && rb >= 697,
+                "F8 engines burning 3 mB a tick: still let go within 2 s of filling up (" + lowAt + " -> " + relB + "), nothing lost");
     }
 
     static void lamp() {
@@ -451,10 +514,18 @@ MUTATIONS = [
     ("no touch point", "HoseShape", "boolean addTouch = k > 0 &&", "boolean addTouch = false &&"),
     ("contact ignores cooldown", "RefuelReel", "if (state != TRAILING || cooldown > 0) {\n\t\t\treturn false;", "if (state != TRAILING) {\n\t\t\treturn false;"),
     ("green while only trailing", "RefuelLamp", "if (reelState == RefuelReel.TRAILING) {\n\t\t\treturn AMBER;", "if (reelState == RefuelReel.TRAILING) {\n\t\t\treturn transferring ? GREEN : AMBER;"),
+    ("full: no 2 s wait", "RefuelReel", "return fullTicks >= FULL_TICKS && windowSum < FULL_TRICKLE * FULL_TICKS;", "return windowSum < FULL_TRICKLE * FULL_TICKS;"),
+    ("full: a dry tanker lets go too", "RefuelReel", "if (state != CONTACT || !pushedIn || podSimDrain <= 0) {", "if (state != CONTACT || !pushedIn) {"),
+    ("full: only a dead stop counts", "RefuelReel", "&& windowSum < FULL_TRICKLE * FULL_TICKS;", "&& windowSum <= 0;"),
+    ("full: counted before pushed in", "RefuelReel", "if (state != CONTACT || !pushedIn || podSimDrain <= 0) {", "if (state != CONTACT || podSimDrain <= 0) {"),
+    ("full: window kept after letting go", "RefuelReel", "cooldown = COOLDOWN;\n\t\tclearWindow();\n\t}", "cooldown = COOLDOWN;\n\t}"),
+    ("full: old samples never leave", "RefuelReel", "windowSum += take - window[head];", "windowSum += take;"),
+    ("full: sum can overflow", "RefuelReel", "int take = Math.max(0, Math.min(probeSimFill, FULL_TRICKLE * FULL_TICKS));", "int take = Math.max(0, probeSimFill);"),
     ("contact lamp ignores cooldown", "RefuelLamp", "if (cooldown > 0) {\n\t\t\treturn RED;\n\t\t}", "if (cooldown > 0 && reelState != RefuelReel.CONTACT) {\n\t\t\treturn RED;\n\t\t}"),
 ]
 # the float let-out mutant needs its field
-EXTRA = {"float let-out": ("private int state = STOWED, units = 0, cooldown = 0;", "private int state = STOWED, units = 0, cooldown = 0; private double lenF;"),
+EXTRA = {"float let-out": ("private int state = STOWED, units = 0, cooldown = 0, fullTicks = 0;",
+                           "private int state = STOWED, units = 0, cooldown = 0, fullTicks = 0; private double lenF;"),
          "far before fast": ("	private DockWindow() {}", "	private DockWindow() {}\n\tprivate static double chordOf(double[] e, double[] p) { return HoseShape.len(HoseShape.sub(p, e)); }")}
 
 
