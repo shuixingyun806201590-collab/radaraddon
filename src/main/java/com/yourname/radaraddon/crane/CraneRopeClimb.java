@@ -157,7 +157,8 @@ public final class CraneRopeClimb {
 		int ticks = com.yourname.radaraddon.rappel.RappelMath.trailTicks(p instanceof ServerPlayer sp ? sp.latency : 0);
 		double[] feet = {p.getX(), p.getY(), p.getZ()};
 		for (com.yourname.radaraddon.rappel.RappelAnchorBlockEntity a : List.copyOf(set)) {
-			if (a.isRemoved() || a.getLevel() != p.level() || a.trailDistance(feet, ticks) > CraneRopeClimbMath.SERVER_NEAR) {
+			if (a.isRemoved() || a.getLevel() != p.level()
+					|| a.trailDistance(feet, ticks) > CraneRopeClimbMath.SERVER_NEAR && !a.trailTop(feet, p.getBbHeight(), ticks)) {   // RP-1 r3
 				continue;
 			}
 			double drop = com.yourname.radaraddon.rappel.RappelMath.DROP + a.trailDescent(ticks);

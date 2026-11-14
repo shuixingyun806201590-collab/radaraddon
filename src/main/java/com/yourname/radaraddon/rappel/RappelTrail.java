@@ -55,6 +55,27 @@ public final class RappelTrail {
 		return best;
 	}
 
+	/**
+	 * RP-1 r3, server: climbing off at the rope's top - in any of the newest {@code ticks} records the head ({@code feet} +
+	 * {@code height}) was at the top (RappelMath.atTop) and the body axis within RappelMath.TOP_REACH + 0.2 of the rope's
+	 * line, not more than a body above it. The player is still on the rope then, off its line (RappelMath.topOut).
+	 */
+	public boolean nearTop(double[] feet, double height, int ticks) {
+		int n = Math.min(Math.max(1, ticks), count);
+		double reach = RappelMath.TOP_REACH + 0.2;
+		for (int k = 0; k < n; k++) {
+			int i = Math.floorMod(head - k, TICKS);
+			if (len[i] <= 0.0 || !RappelMath.atTop(feet[1] + height, y[i]) || feet[1] > y[i] + height) {
+				continue;
+			}
+			double dx = feet[0] - x[i], dz = feet[2] - z[i];
+			if (dx * dx + dz * dz <= reach * reach) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	/** A client can get several ship transforms in one tick (network jitter): its player then drops this many ticks of it. */
 	public static final int SPAN = 3;
 
