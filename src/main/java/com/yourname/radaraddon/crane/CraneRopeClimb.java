@@ -53,6 +53,10 @@ public final class CraneRopeClimb {
 	@SuppressWarnings("unchecked")
 	private static final Set<CraneBaseBlockEntity>[] TRACKED = new Set[] {
 			Collections.newSetFromMap(new WeakHashMap<>()), Collections.newSetFromMap(new WeakHashMap<>())};
+	/** RP-1: rappel anchors with a rope hung, per side as TRACKED (weak; from the anchor's tick). */
+	@SuppressWarnings("unchecked")
+	private static final Set<com.yourname.radaraddon.rappel.RappelAnchorBlockEntity>[] RAPPEL = new Set[] {
+			Collections.newSetFromMap(new WeakHashMap<>()), Collections.newSetFromMap(new WeakHashMap<>())};
 
 	/** Server "near a rope" answer, one per tick (onClimbable is asked several times a tick), as ContraptionClimb. */
 	private static int lastId = -1;
@@ -63,6 +67,8 @@ public final class CraneRopeClimb {
 	private static final Map<Level, Long> SERVER_SEGS_TICK = new WeakHashMap<>();
 	/** Server: each player's y at the end of the last tick (review 6: falling fast past a rope still counts). */
 	private static final Map<Player, Double> LAST_Y = new WeakHashMap<>();
+	/** RP-1 r2, server: the game time each player was last counted on a rope (fall damage forgiven shortly after). */
+	private static final Map<Player, Long> ON_ROPE = new WeakHashMap<>();
 
 	/** Both sides, from the base's tick once it is assembled and live. */
 	public static void track(CraneBaseBlockEntity base) {
@@ -70,6 +76,19 @@ public final class CraneRopeClimb {
 		if (level != null) {
 			TRACKED[level.isClientSide() ? 1 : 0].add(base);
 		}
+	}
+
+	/** RP-1, both sides: a rappel anchor with a rope hung this tick (from its tick). */
+	public static void trackRappel(com.yourname.radaraddon.rappel.RappelAnchorBlockEntity anchor) {
+		Level level = anchor.getLevel();
+		if (level != null) {
+			RAPPEL[level.isClientSide() ? 1 : 0].add(anchor);
+		}
+	}
+
+	/** No crane and no rappel rope tracked on this side. */
+	private static boolean none(int side) {
+		return TRACKED[side].isEmpty() && RAPPEL[side].isEmpty();
 	}
 
 	/** Both sides, from the base's tick right after it posed its parts: the client follows a rope of this crane held. */
@@ -89,7 +108,7 @@ public final class CraneRopeClimb {
 		if (level.isClientSide()) {
 			return CraneRopeGrip.holding(p.getId(), level);
 		}
-		if (!eligible(p) || TRACKED[0].isEmpty()) {
+		if (!eligible(p) || none(0)) {
 			return false;
 		}
 		long now = level.getGameTime();
@@ -99,7 +118,8 @@ public final class CraneRopeClimb {
 		lastId = p.getId();
 		lastTick = now;
 		Double y0 = LAST_Y.get(p);
-		last = (y0 == null || p.getY() - y0 >= -CraneRopeClimbMath.SERVER_DROP) && near(p) != null;
+		CraneRopeSeg s = near(p);
+		last = s != null && (y0 == null || p.getY() - y0 >= -CraneRopeClimbMath.SERVER_DROP) || rappelNear(p, y0);
 		return last;
 	}
 
@@ -111,6 +131,9 @@ public final class CraneRopeClimb {
 		double bestD = CraneRopeClimbMath.SERVER_NEAR;
 		double[] feet = {p.getX(), p.getY(), p.getZ()};
 		for (CraneRopeSeg s : segs) {
+			if (s.rappel()) {
+				continue; // RP-1 r2: rappelNear, against where the rope hung
+			}
 			double d = CraneRopeClimbMath.toPlayer(arr(s.top), arr(s.bottom), feet)[2];
 			if (d <= bestD) {
 				bestD = d;
@@ -118,6 +141,31 @@ public final class CraneRopeClimb {
 			}
 		}
 		return best;
+	}
+
+	/**
+	 * RP-1 r2, server: the player is on a rappel rope - within SERVER_NEAR of the rope as it hung over the player's round
+	 * trip (RappelTrail: on a moving helicopter the client placed the player on the rope it saw a round trip ago; single
+	 * player has none, so the plain check failed on servers only), and not falling faster than the rappel slide plus the
+	 * rope's own drop over that time (a helicopter coming down).
+	 */
+	private static boolean rappelNear(Player p, @Nullable Double y0) {
+		Set<com.yourname.radaraddon.rappel.RappelAnchorBlockEntity> set = RAPPEL[0];
+		if (set.isEmpty()) {
+			return false;
+		}
+		int ticks = com.yourname.radaraddon.rappel.RappelMath.trailTicks(p instanceof ServerPlayer sp ? sp.latency : 0);
+		double[] feet = {p.getX(), p.getY(), p.getZ()};
+		for (com.yourname.radaraddon.rappel.RappelAnchorBlockEntity a : List.copyOf(set)) {
+			if (a.isRemoved() || a.getLevel() != p.level() || a.trailDistance(feet, ticks) > CraneRopeClimbMath.SERVER_NEAR) {
+				continue;
+			}
+			double drop = com.yourname.radaraddon.rappel.RappelMath.DROP + a.trailDescent(ticks);
+			if (y0 == null || p.getY() - y0 >= -drop) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/** Server: {@link #segments} once per level and tick. */
@@ -136,6 +184,7 @@ public final class CraneRopeClimb {
 
 	/** Every climbable rope of this side's assembled cranes in {@code level}, in world coordinates. */
 	public static void segments(Level level, List<CraneRopeSeg> out) {
+		rappels(level, out);
 		Set<CraneBaseBlockEntity> set = TRACKED[level.isClientSide() ? 1 : 0];
 		if (set.isEmpty()) {
 			return;
@@ -148,6 +197,22 @@ public final class CraneRopeClimb {
 				continue;
 			}
 			ropes(level, base, out);
+		}
+	}
+
+	/** RP-1: this side's hung rappel ropes in {@code level} (an anchor stowed or gone drops out). */
+	private static void rappels(Level level, List<CraneRopeSeg> out) {
+		Set<com.yourname.radaraddon.rappel.RappelAnchorBlockEntity> set = RAPPEL[level.isClientSide() ? 1 : 0];
+		if (set.isEmpty()) {
+			return;
+		}
+		for (com.yourname.radaraddon.rappel.RappelAnchorBlockEntity a : List.copyOf(set)) {
+			CraneRopeSeg s = a.getLevel() == level ? a.seg() : null;
+			if (s != null) {
+				out.add(s);
+			} else if (a.isRemoved() || a.length() <= 0.0) {
+				set.remove(a);
+			}
 		}
 	}
 
@@ -246,20 +311,40 @@ public final class CraneRopeClimb {
 		if (event.phase != TickEvent.Phase.END || !(event.player instanceof ServerPlayer sp)) {
 			return;
 		}
-		if (TRACKED[0].isEmpty()) {
+		if (none(0)) {
 			LAST_Y.remove(sp);
 			return;
 		}
 		if (climbing(sp)) {
 			sp.resetFallDistance();
 			ground(sp);
+			// RP-1 r2: the rope carries the player; VS must not drag the server's copy with the ship as well
+			VsPhysics.clearShipDrag(sp);
+			ON_ROPE.put(sp, sp.level().getGameTime());
 		}
 		LAST_Y.put(sp, sp.getY());
+	}
+
+	/**
+	 * RP-1 r2: a lag spike hands the server many client ticks of movement at once, all applied before the player's tick
+	 * above resets the fall - landing in that batch hurt on servers only. A player counted on a rope within
+	 * RappelMath.GRACE_TICKS server ticks takes no fall damage.
+	 */
+	@SubscribeEvent
+	public static void onFall(net.minecraftforge.event.entity.living.LivingFallEvent event) {
+		if (event.getEntity() instanceof ServerPlayer sp) {
+			Long t = ON_ROPE.get(sp);
+			if (com.yourname.radaraddon.rappel.RappelMath.forgiveFall(sp.level().getGameTime(), t == null ? Long.MIN_VALUE : t)) {
+				event.setCanceled(true);
+			}
+		}
 	}
 
 	@SubscribeEvent
 	public static void onServerStopped(ServerStoppedEvent event) {
 		TRACKED[0].clear();
+		RAPPEL[0].clear();
+		ON_ROPE.clear();
 		SERVER_SEGS.clear();
 		SERVER_SEGS_TICK.clear();
 		LAST_Y.clear();
@@ -278,6 +363,7 @@ public final class CraneRopeClimb {
 	/** Client: forget the cranes seen and any hold (logout, level unload). */
 	public static void clearClient() {
 		TRACKED[1].clear();
+		RAPPEL[1].clear();
 		CraneRopeGrip.clear();
 	}
 

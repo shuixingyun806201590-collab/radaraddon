@@ -37,6 +37,17 @@ public final class CampaignStrikeFlak {
         towns = Set.of();
     }
 
+    /**
+     * 用户 11-10“轰炸时城区防空如果目标在 400m 高度以下才会回归正常精准度 晚上则会来到 300m 才回归正常精度”：
+     * 目标离城镇地面（铺装层 ey）低于此高度（格≈米），氛围城也按原解算打；白天 400、夜里 300。
+     */
+    public static final double TRUE_BELOW_DAY = 400, TRUE_BELOW_NIGHT = 300;
+
+    /** 这一发要不要偏开：只在氛围城，且目标不低于（白天/夜里的）门槛高度时。 */
+    public static boolean scatterAt(double heightAboveTown, boolean night) {
+        return heightAboveTown >= (night ? TRUE_BELOW_NIGHT : TRUE_BELOW_DAY);
+    }
+
     public static final int OFF = 0, TRUE_AIM = 1, MOOD = 2;
 
     /**

@@ -4,7 +4,7 @@
 
 ## 定位
 - `Create SRG remap final IBE`→[构建入口](lessons/create-srg-render-build.md)；`多级转台 出盒`→[复审](lessons/tel-nest-review.md)
-- [回放/模型/交战/天空](lessons/replay-quality.md)/[补录](lessons/replay-server-feed.md)/[服录](lessons/replay-server-record.md)/[跟弹](lessons/observer-weapon-cam.md) · [GPS补绘](lessons/gps-shared-atlas.md)；[帧序](lessons/vs-render-frame-timing.md)/[音爆/BSL](lessons/sonic-boom-game-scale.md)；隐形/F3+A→[VSR-1](lessons/vs-ship-render-heal.md)
+- [回放/模型/交战/天空](lessons/replay-quality.md)/[补录](lessons/replay-server-feed.md)/[服录](lessons/replay-server-record.md)/[跟弹](lessons/observer-weapon-cam.md) · [GPS补绘](lessons/gps-shared-atlas.md)；[帧序](lessons/vs-render-frame-timing.md)/[音爆/BSL](lessons/sonic-boom-game-scale.md)/[光影落点](lessons/shader-pack-draw-landing.md)；隐形/F3+A→[VSR-1](lessons/vs-ship-render-heal.md)
 - 战役身份/增援/回收→[收据](lessons/campaign-identity.md)；`支线战区炸不掉`→[战区开关](lessons/campaign-zone-strike-off.md)；`TAOV删战役机 一船两单位`→[互不删](lessons/taov-campaign-separation.md)/[船主](lessons/campaign-hull-owner.md)；`工业维`→[维度](lessons/campaign-dimension.md)；`核弹锁节点`→[3小时](lessons/campaign-nuke-lock.md)；岸舰RWR→[链路](lessons/campaign-asm-chain.md)；`来袭`→[CZ3](lessons/cz3-herald.md)
 - `阵面朝向 收放卡住 BB动画 倾斜拼接 紫黑缺材质`→[阵面](lessons/fixed-array-modeling.md)
 - `ECS 天线 余迹`→[观测授权](lessons/ecs-observation-authority.md)/[ECS-2](lessons/ecs2-reset.md)；`友弹被拦 电台`→[IFF](lessons/iff1.md)/[台](lessons/radio-net.md)
@@ -25,7 +25,7 @@
 - `虚拟弹/扫射特效 烟预算 高度代次 ID冲突`→[特效高度](lessons/munition-fx-height.md)
 - `机炮吊舱 开一炮卡一下 CBC穿甲高爆`→[吊舱弹](lessons/gun-pod-cbc.md)
 - `CBC TAOV 炮弹消失 鱼雷 船坞 pin discard`→[弹坐标](lessons/projectile-shipyard.md)；`炮射哑弹`→[碰炸](lessons/hull-contact-fuze.md)；`巨炮没坑多方块`→[重置](lessons/naval-gun-reset.md)；`舰船AI核心 敌我 炮塔`→[SH-3](lessons/ship-ai-player-core.md)/`浮力`→[SH-4](lessons/ship-ai-buoyancy.md)
-- `车轮`→[轮](lessons/vs-wheels.md)/[抖](lessons/wheel-jitter.md)/[履带](lessons/tracks.md)/[肘](lessons/track-bogie.md)/[起落](lessons/landing-gear.md)/[弹](lessons/emals-deck.md)/[阻](lessons/arresting-gear.md)；`AI坦克 路网 桥 河城 内饰 屋顶 港池`→[GV](lessons/ground-ai.md)/[路](lessons/campaign-roads-rd3.md)/[阵地](lessons/campaign-node-villages.md)/[城件](lessons/campaign-city-fixtures.md)/[河城](lessons/city-river-towns.md)
+- `车轮`→[轮](lessons/vs-wheels.md)/[抖](lessons/wheel-jitter.md)/[履带](lessons/tracks.md)/[肘](lessons/track-bogie.md)/[起落](lessons/landing-gear.md)/[弹](lessons/emals-deck.md)/[阻](lessons/arresting-gear.md)；`AI坦克 路网 桥 河城 内饰 屋顶 港池 真实地形 城修复 城边正圆 城边起伏 弧形街 农田 悬空吊线 自然景观 群系 软写入`→[GV](lessons/ground-ai.md)/[路](lessons/campaign-roads-rd3.md)/[地形台](lessons/terrain-bench-1112.md)/[城边](lessons/city-edge-1112.md)/[自然](lessons/city-nature-1114.md)/[阵地](lessons/campaign-node-villages.md)/[城件](lessons/campaign-city-fixtures.md)/[河城](lessons/city-river-towns.md)
 - `所有船消失 industry dropShips claim 维度`→[删船](lessons/ship-dimension.md)；`box too big DISTXFORM 票`→[LOG-1](lessons/server-log-vs-box-dist.md)
 - `VarInt too big 锁定掉线 256 registerMessage 协议`→[网络容量](lessons/network-capacity.md)
 - `武器栏合并 舰空绑垂发 rackKind`→[自有kind](lessons/fleet-rack-kinds.md)

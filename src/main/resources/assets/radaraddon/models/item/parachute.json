@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "radaraddon:item/parachute",
+    "layer1": "radaraddon:item/parachute_straps"
+  }
+}

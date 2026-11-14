@@ -2159,6 +2159,8 @@ public class RadarAddonMod {
       com.yourname.radaraddon.fleet.FleetRegistry.register(bus);
       com.yourname.radaraddon.linecharge.LineChargeRegistry.register(bus);
       com.yourname.radaraddon.cannon.lance.LanceRegistry.register(bus); // LANCE-1 CBC light lance (own channel radaraddon:light_lance)
+      com.yourname.radaraddon.rappel.RappelRegistry.register(bus); // RP-1 helicopter rappel anchor
+      com.yourname.radaraddon.parachute.ParachuteRegistry.register(bus); // PC-1 parachute
       com.yourname.radaraddon.ai.ship.core.ShipCoreRegistry.register(bus); // SH-2 ship AI core block
       com.yourname.radaraddon.ai.ground.core.GroundCoreRegistry.register(bus); // GV-1 ground AI core block (PL-007)
       com.yourname.radaraddon.vehicle.ladder.BoardingLadderRegistry.register(bus);
@@ -2218,8 +2220,10 @@ public class RadarAddonMod {
                   com.yourname.radaraddon.network.CatapultNetwork.register();
                   com.yourname.radaraddon.bombsight.net.NordenNetwork.register(); // NB-1 / CCIP-1: radaraddon:bombsight (protocol in NordenNetwork)
                   com.yourname.radaraddon.eventveh.net.EventVehNetwork.register(); // PL-010: radaraddon:event protocol 1
+                  com.yourname.radaraddon.roulette.net.RouletteNetwork.register(); // ROULETTE-1: radaraddon:roulette protocol 1
                   com.yourname.radaraddon.network.TrackNetwork.register();
                   com.yourname.radaraddon.network.RotorNetwork.register();
+                  com.yourname.radaraddon.parachute.DragChuteNetwork.register(); // PC-5 r5: radaraddon:drag_chute protocol 1 (HUD drag chute key)
                   com.yourname.radaraddon.ecs2.Ecs2Network.register();
                   com.yourname.radaraddon.munition.runtime.net.MunitionNetwork.register();
                   com.yourname.radaraddon.observer.net.ObserverNetwork.register();

@@ -139,6 +139,15 @@ public final class StrikeOps {
     }
 
     private static long lastDiag;
+    /** settle 时记下接单人，tick 末尾推一次快照（地图上的目标随之消失）。 */
+    private static final java.util.Set<UUID> PUSH_LATER = new java.util.LinkedHashSet<>();
+
+    /** 用户 11-10：把电台快照（轻量，不带照片字节）推给接单人，让客户端的地图目标（Xaero）跟上；不在线就算了。 */
+    public static void pushSync(MinecraftServer server, UUID player) {
+        if (server == null || player == null) return;
+        ServerPlayer sp = server.getPlayerList().getPlayer(player);
+        if (sp != null) com.yourname.radaraddon.network.CompanyHallActionPacket.sync(sp, false);
+    }
 
     /** 目标附近一次爆炸没计入：写一行原因（每秒最多一行）。 */
     static void diagnose(ServerLevel level, double x, double z, String why) {
@@ -174,6 +183,7 @@ public final class StrikeOps {
                     c.claimed = true;
                     dirty = true;
                     notifyMembers(server, p, "§e轰炸合同「" + d.target.label() + "」作废：目标城镇并未实际建成（不罚款、不扣声望）");
+                    pushSync(server, d.acceptedBy);
                     continue;
                 }
                 if (c.active()) {
@@ -198,6 +208,11 @@ public final class StrikeOps {
                 }
             }
         }
+        if (!PUSH_LATER.isEmpty()) {
+            List<UUID> us = new ArrayList<>(PUSH_LATER);
+            PUSH_LATER.clear();
+            for (UUID u : us) pushSync(server, u);
+        }
         StrikeHooks.setActive(active);
         com.yourname.radaraddon.campaign.CampaignStrikeFlak.setTowns(towns);
         if (dirty) data.setDirty();
@@ -212,6 +227,7 @@ public final class StrikeOps {
 
     private static void settle(MinecraftServer server, CompanyProfile p, CompanyContract c, long now, boolean abandon) {
         StrikeResult r = c.strike.settle(now, abandon);
+        if (c.strike.acceptedBy != null) PUSH_LATER.add(c.strike.acceptedBy);
         c.completed = true;
         c.failed = r.grade.penalty();
         c.progress = (int) Math.round(c.strike.delivered);

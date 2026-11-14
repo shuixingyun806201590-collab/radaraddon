@@ -172,9 +172,9 @@ public final class CraneRigAssembler {
 					world.size(), glue.size(), r.turned.size(), table, counts);
 		}
 		// one part only: no luff hinge / boom tip / hook reached - most often blocks not glued to what is in front (11-04)
-		return new Outcome(table, table.size() == 1 ? (gantry ? gantryMsg("assembled_root_only", world.size()) : msg("assembled_root_only", world.size()))
-				: (gantry ? gantryMsg("assembled", table.size()) : msg("assembled", table.size())),
-				List.copyOf(glueBoxes));
+		Component done = table.size() == 1 ? (gantry ? gantryMsg("assembled_root_only", world.size()) : msg("assembled_root_only", world.size()))
+				: (gantry ? gantryMsg("assembled", table.size()) : msg("assembled", table.size()));
+		return new Outcome(table, withBooms(done, r), List.copyOf(glueBoxes));
 	}
 
 	/**
@@ -285,9 +285,24 @@ public final class CraneRigAssembler {
 		return new CraneRigLayout.Node(CraneRigLayout.PLAIN, 0);
 	}
 
+	/**
+	 * BOOM-LEN (user 11-12 "接不到 4 节以上"): the assembly message says how many sections each telescopic boom was
+	 * recognised with and how far it slides out, so a boom cut short shows at once.
+	 */
+	static Component withBooms(Component done, CraneRigLayout.Result r) {
+		net.minecraft.network.chat.MutableComponent out = done.copy();
+		for (CraneRigLayout.Part p : r.parts) {
+			if (p.kind == CraneRigLayout.SLIDE) {
+				out.append(" ").append(msg("boom", p.maxSlide, p.maxSlide));
+			}
+		}
+		return out;
+	}
+
 	static Component layoutError(CraneRigLayout.Result r, Direction facing) {
 		String at = BlockPos.of(r.errorAt).toShortString();
 		return switch (r.error) {
+			case CraneRigLayout.BOOM_TOO_LONG -> msg("boom_too_long", at, CraneRigLayout.MAX_SECTIONS);
 			case CraneRigLayout.EMPTY_JOINT -> msg("empty_joint", at);
 			case CraneRigLayout.JOINT_TAKEN -> msg("joint_taken", at);
 			case CraneRigLayout.TOO_MANY_PARTS -> msg("too_many_parts", CraneRigLayout.MAX_PARTS);

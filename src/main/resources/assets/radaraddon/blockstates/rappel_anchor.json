@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "deployed=false": {
+      "model": "radaraddon:block/rappel_anchor_stowed"
+    },
+    "deployed=true": {
+      "model": "radaraddon:block/rappel_anchor"
+    }
+  }
+}

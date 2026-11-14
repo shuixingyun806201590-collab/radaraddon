@@ -63,14 +63,33 @@ public class CityBuildCheck {
   BlockPos theirs=new BlockPos(at[0],at[1],at[2]);
   BlockState theirBlock=new Block("player:crate").defaultBlockState();
   l.world.put(theirs,theirBlock);l.owned.add(theirs.asLong());
+  // CITY-36: the land's own block (a rock) where a nature tree's trunk begins: the trunk is not begun, nor gone on with higher up
+  check(!plan.nature.isEmpty(),"the plan has nature round the town ("+plan.nature.size()+" columns)");
+  int[] foot=null;
+  for(int i=0;i<w.ox.length&&foot==null;i++){String id=plan.palette.get(w.oid[i]);if(w.soft[i]&&id.contains("_log")&&!String.valueOf(plan.get(w.ox[i],w.oy[i]-1,w.oz[i])).contains("_log"))foot=new int[]{w.ox[i],w.oy[i],w.oz[i]};}
+  check(foot!=null,"a nature tree's trunk in the plan");
+  final int[] ft=foot;
+  BlockPos footPos=new BlockPos(foot[0],foot[1],foot[2]);
+  BlockState rock=new Block("land:rock").defaultBlockState();
+  l.world.put(footPos,rock);
+  java.util.function.Function<BlockPos,BlockState> expected=q->{
+   BlockState want=state(plan.get(q.getX(),q.getY(),q.getZ()));
+   if(q.getX()==ft[0]&&q.getZ()==ft[2]&&q.getY()>=ft[1]&&CampaignCityFelling.log(want))return q.getY()==ft[1]?rock:initial(q);
+   if(plan.nature.contains(CityPlan.cell(q.getX(),q.getZ()))&&!CampaignCityWork.takes(initial(q),want))return initial(q);
+   return want;};
   int changed=0;boolean[] done={false};
   for(long c:w.byChunk.keySet()){int n;do{n=w.write(l,j,ground,c,500,i->state(plan.palette.get(i)),done,new java.util.HashSet<>());changed+=n;}while(!done[0]);}
   int[] wrong={0},journaled={0};
-  plan.forEach((x,y,z,id)->{BlockPos q=new BlockPos(x,y,z);if(q.equals(theirs))return;BlockState want=state(id),now=l.getBlockState(q);if(now!=want)wrong[0]++;if(want!=initial(q)&&j.placed.get(q.asLong())!=Block.getId(want))journaled[0]++;});
+  plan.forEach((x,y,z,id)->{BlockPos q=new BlockPos(x,y,z);if(q.equals(theirs))return;BlockState want=expected.apply(q),now=l.getBlockState(q);if(now!=want)wrong[0]++;if(want!=initial(q)&&want!=rock&&j.placed.get(q.asLong())!=Block.getId(want))journaled[0]++;});
   check(wrong[0]==0,"every planned block is in place ("+wrong[0]+" not)");
+  int[] trunk={0},softIn={0};
+  plan.forEach((x,y,z,id)->{if(x==ft[0]&&z==ft[2]&&y>ft[1]&&id.contains("_log")&&(!l.getBlockState(new BlockPos(x,y,z)).isAir()||j.placed.containsKey(new BlockPos(x,y,z).asLong())))trunk[0]++;
+   if(plan.nature.contains(CityPlan.cell(x,z))&&l.getBlockState(new BlockPos(x,y,z))==state(id)&&state(id)!=initial(new BlockPos(x,y,z)))softIn[0]++;});
+  check(l.getBlockState(footPos)==rock&&!j.placed.containsKey(footPos.asLong())&&trunk[0]==0,"CITY-36 nature written softly: the land's own block where a trunk begins stays, the trunk goes no higher ("+trunk[0]+" logs over it)");
+  check(softIn[0]>100,"CITY-36 the nature round the town written where the land is open ("+softIn[0]+" blocks)");
   check(journaled[0]==0&&j.size()==changed,"every block written is journaled ("+journaled[0]+" missing, journal "+j.size()+" vs written "+changed+")");
   check(l.getBlockState(theirs)==theirBlock&&l.ownedWrites==0&&!j.placed.containsKey(theirs.asLong()),"a block someone placed after the virtual run is left alone and not journaled");
-  int[] need={0};plan.forEach((x,y,z,id)->{BlockPos q=new BlockPos(x,y,z);if(!q.equals(theirs)&&state(id)!=initial(q))need[0]++;});
+  int[] need={0};plan.forEach((x,y,z,id)->{BlockPos q=new BlockPos(x,y,z);if(!q.equals(theirs)&&expected.apply(q)!=initial(q)&&expected.apply(q)!=rock)need[0]++;});
   check(changed==need[0],"a block already as planned is kept, not written or journaled ("+changed+" written, "+need[0]+" needed)");
   // restart: a new work from the same plan, every chunk cursor back at 0
   int before=l.writes;CampaignCityWork again=new CampaignCityWork();again.unpack(plan);int rewrote=0;
@@ -83,7 +102,7 @@ public class CityBuildCheck {
   // undo puts the ground back, leaves their block
   int guard=0;while(j2.size()>0&&guard++<10000)j2.undo(l,4096);
   int[] left={0};
-  plan.forEach((x,y,z,id)->{BlockPos q=new BlockPos(x,y,z);if(q.equals(theirs))return;if(l.getBlockState(q)!=initial(q)){if(left[0]<5)System.err.println("left "+x+","+y+","+z+" now "+l.getBlockState(q).getBlock().id+" want "+id+" initial "+initial(q).getBlock().id+" journaled "+j.placed.containsKey(q.asLong()));left[0]++;}});
+  plan.forEach((x,y,z,id)->{BlockPos q=new BlockPos(x,y,z);if(q.equals(theirs)||q.equals(footPos))return;if(l.getBlockState(q)!=initial(q)){if(left[0]<5)System.err.println("left "+x+","+y+","+z+" now "+l.getBlockState(q).getBlock().id+" want "+id+" initial "+initial(q).getBlock().id+" journaled "+j.placed.containsKey(q.asLong()));left[0]++;}});
   check(j2.size()==0&&left[0]==0,"undo restores every changed block ("+left[0]+" left)");
   check(l.getBlockState(theirs)==theirBlock,"undo leaves the block someone placed");
   System.out.println("real CityWork + RoadJournal + RoadGround checks="+count+" PASS");
@@ -107,6 +126,7 @@ def run(mutant=None):
         work = (base / 'CampaignCityWork.java').read_text()
         if mutant == 'keep': work = work.replace('if (ground.classify(ox[i], oy[i], oz[i]) == RoadGroundProbe.KEEP && !CampaignRoads.placedByRoads(l, pos, l.getBlockState(pos))) continue;', '')
         if mutant == 'rewrite': work = work.replace('if (cur == want) {', 'if (false) {')
+        if mutant == 'hard-nature': work = work.replace('if (soft[i] && cur != want) {', 'if (false) {')
         if mutant == 'journal': work = work.replace('            journal.note(pos.immutable(), cur, want);\n            if (l.setBlock(pos, want, FLAGS)) {', '            if (l.setBlock(pos, want, FLAGS)) {')
         assert mutant is None or work != (base / 'CampaignCityWork.java').read_text(), 'mutant ' + mutant + ' changed nothing: its pattern is stale'
         p = tmp / 'CampaignCityWork.java'; p.write_text(work); files.append(p)
@@ -123,13 +143,13 @@ def main():
     sys.stdout.write(r.stdout); sys.stderr.write(r.stderr)
     if r.returncode != 0: return 1
     caught = 0
-    for m, expect in (('keep', 'left alone'), ('rewrite', 'already as planned'), ('journal', 'journaled')):
+    for m, expect in (('keep', 'left alone'), ('rewrite', 'already as planned'), ('journal', 'journaled'), ('hard-nature', 'in place')):
         x = run(m)
         ok = x.returncode != 0 and expect in x.stderr
         print(('PASS' if ok else 'FAIL') + ' mutant caught: ' + m)
         caught += ok
-    print('mutants caught %d/3' % caught)
-    return 0 if caught == 3 else 1
+    print('mutants caught %d/4' % caught)
+    return 0 if caught == 4 else 1
 
 
 if __name__ == '__main__':

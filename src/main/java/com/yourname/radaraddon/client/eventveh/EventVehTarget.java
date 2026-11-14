@@ -124,6 +124,7 @@ public final class EventVehTarget {
     public static void onRenderGui(RenderGuiEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.screen != null || mc.options.hideGui || target() == null) return;
+        if (EventVehKeys.CAPTURE.isUnbound()) return;   // user 11-10: the save key is unbound by default - no hint until it is bound
         GuiGraphics g = event.getGuiGraphics();
         Font font = mc.font;
         String key = EventVehKeys.CAPTURE.getTranslatedKeyMessage().getString();

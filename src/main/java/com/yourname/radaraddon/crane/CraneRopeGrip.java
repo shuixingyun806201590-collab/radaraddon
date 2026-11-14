@@ -44,6 +44,11 @@ public final class CraneRopeGrip {
 		return holding(playerId);
 	}
 
+	/** RP-1: the rope held is a rappel anchor's. */
+	public static boolean rappel() {
+		return player >= 0 && row == CraneRopeSeg.RAPPEL_ROW;
+	}
+
 	public static boolean is(CraneRopeSeg s) {
 		return s.same(base, row, leg);
 	}

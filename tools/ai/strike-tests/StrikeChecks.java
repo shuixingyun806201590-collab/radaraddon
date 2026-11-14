@@ -175,6 +175,10 @@ public final class StrikeChecks {
         check(F.m(true, null, false, false, false, true, true) == TRUE && F.m(false, null, false, false, false, true, true) == OFF, "flak_mood_old_rules_unchanged");
         check(F.m(true, "布景城镇", true, true, false, true, true) == OFF && F.m(true, "x", true, false, false, false, true) == OFF
                 && F.m(true, "x", true, false, false, true, false) == OFF, "flak_mood_needs_untaken_guns_and_player");
+        // user 11-10: true aim below 400 above the town by day, below 300 by night
+        check(!com.yourname.radaraddon.campaign.CampaignStrikeFlak.scatterAt(399, false) && com.yourname.radaraddon.campaign.CampaignStrikeFlak.scatterAt(400, false)
+                && com.yourname.radaraddon.campaign.CampaignStrikeFlak.scatterAt(350, true) && !com.yourname.radaraddon.campaign.CampaignStrikeFlak.scatterAt(299, true)
+                && !com.yourname.radaraddon.campaign.CampaignStrikeFlak.scatterAt(350, false), "flak_mood_true_aim_below_400_day_300_night");
         com.yourname.radaraddon.campaign.CampaignStrikeFlak.setTowns(Set.of(4, 7));
         check(com.yourname.radaraddon.campaign.CampaignStrikeFlak.target(7) && !com.yourname.radaraddon.campaign.CampaignStrikeFlak.target(5)
                 && com.yourname.radaraddon.campaign.CampaignStrikeFlak.any(), "flak_mood_town_set");
@@ -549,6 +553,20 @@ public final class StrikeChecks {
         s.withPhotos = true;
         CompanySnapshot sf = CompanySnapshot.read(new FriendlyByteBuf(nbtRoundTripBuf(s::write)));
         check(Arrays.equals(sf.contracts.get(0).strike.photo, d.photo), "codec_snapshot_full_photo");
+        // user 11-10: the client keeps only open bombing contracts' targets for the Xaero map
+        CompanySnapshot map = new CompanySnapshot();
+        CompanyContract open = bombContract(StrikeContractData.start(t, 0, null));
+        CompanyContract settledC = bombContract(StrikeContractData.start(square(10), 0, null));
+        settledC.strike.settle(5, true);
+        CompanyContract claimedC = bombContract(StrikeContractData.start(square(12), 0, null));
+        claimedC.claimed = true;
+        map.contracts.addAll(List.of(open, settledC, claimedC, cargo));
+        com.yourname.radaraddon.client.StrikeTargetClient.accept(CompanySnapshot.read(new FriendlyByteBuf(nbtRoundTripBuf(map::write))));
+        check(com.yourname.radaraddon.client.StrikeTargetClient.targets().size() == 1
+                && com.yourname.radaraddon.client.StrikeTargetClient.targets().get(0).code.equals("C-4")
+                && com.yourname.radaraddon.client.StrikeTargetClient.labels().get(0).startsWith("C-4 "), "map_client_keeps_open_targets_only");
+        com.yourname.radaraddon.client.StrikeTargetClient.accept(new CompanySnapshot());
+        check(!com.yourname.radaraddon.client.StrikeTargetClient.any(), "map_client_target_gone_after_settle");
         CompanySnapshot many = new CompanySnapshot();
         for (int i = 0; i < CompanySnapshot.MAX_PHOTOS + 3; i++) many.contracts.add(bombContract(d));
         CompanySnapshot mb = CompanySnapshot.read(new FriendlyByteBuf(nbtRoundTripBuf(many::write)));

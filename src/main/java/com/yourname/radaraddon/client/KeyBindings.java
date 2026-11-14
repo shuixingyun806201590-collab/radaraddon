@@ -145,6 +145,14 @@ public class KeyBindings {
             "key.categories.radaraddon"
     );
 
+    /** PC-5 r5：机载雷达 HUD 减速伞手柄（默认 Backspace，紧挨 = 和 \ 这一排着陆键）：本机有伞开着就抛掉，否则拉出全部装好的减速伞。 */
+    public static final KeyMapping HUD_CHUTE = new KeyMapping(
+            "key.radaraddon.hud_chute",
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_BACKSPACE,
+            "key.categories.radaraddon"
+    );
+
     public static final KeyMapping HUD_FIRE = new KeyMapping(
             "key.radaraddon.hud_fire",
             InputConstants.Type.KEYSYM,
@@ -321,6 +329,7 @@ public class KeyBindings {
         event.register(HUD_PARK_BRAKE);
         event.register(HUD_CATAPULT);
         event.register(HUD_TAILHOOK);
+        event.register(HUD_CHUTE);
         event.register(HUD_FIRE);
         event.register(MANPADS_AIM);
         event.register(HUD_EW);

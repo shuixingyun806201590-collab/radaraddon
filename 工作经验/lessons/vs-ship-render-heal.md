@@ -24,3 +24,6 @@
 
 ## 定位入口
 `client/vsr/*`、`server/vsr/*`、`vsr/*`、`vs2/ShipActiveChunksReader`、`VsPhysics.activeChunks/playersWatchingShipChunk`、`mixin/embeddium/MixinEmbeddiumShipRebuildOrder`。
+
+## 相关：船体外的空船坞区块（RIG-S1，2026-11-06）
+客户端只有带船块的船坞区块；实体（如吊机部件）伸到船体外的空区块时，客户端：不 tick 它（上一刻姿态冻结、不认领）、不调它的渲染器（渲染段没建）、那里的光读 0（Flywheel 光照体积 / 自画件发黑）。不靠补发区块解决：吊机改为主人补位、根部件代画、光照体积只落在已加载区块并以回转座光兜底。详见 [RIG-S1](../../docs/ai/tasks/2026-11-06-rig-server-head-adrift.md)、TK-013 不变量 14。

@@ -142,7 +142,9 @@ public final class CampaignCityFlak {
             double[] sol = CampaignCityFlakShot.solve(m, aim.pos(), aim.velTick(), heavy);
             if (sol == null) { c[CityFlakVerdict.NO_AIR]++; continue; }
             // STRIKE-2: a bombing contract's town fires for the atmosphere - the meeting point thrown 18-45 blocks off (a few true)
-            if (MOOD.contains(g.town())) sol = CampaignStrikeFlak.scatter(sol, RNG.nextDouble(), RNG.nextDouble(), RNG.nextDouble(), RNG.nextDouble());
+            // user 11-10: below 400 blocks above the town (300 at night) the guns shoot true again
+            if (MOOD.contains(g.town()) && CampaignStrikeFlak.scatterAt(aim.pos().y - townLevel(l, g.town()), l.isNight()))
+                sol = CampaignStrikeFlak.scatter(sol, RNG.nextDouble(), RNG.nextDouble(), RNG.nextDouble(), RNG.nextDouble());
             if (!CityFlakAim.elevOk(sol[0], sol[1], sol[2])) { c[CityFlakVerdict.ANGLE]++; continue; }
             Vec3 at = m.add(sol[0], sol[1], sol[2]);
             if (CampaignGepardGun.friendlyInLine(l, m, at, aim.shipId())) { c[CityFlakVerdict.FRIENDLY]++; continue; }
@@ -210,6 +212,12 @@ public final class CampaignCityFlak {
                         MOOD.contains(slot) ? " [bombing contract: atmosphere fire, scattered aim]" : "");
             }
         }
+    }
+
+    /** The town's paved level (its ground for the strike altitude rule); sea level + 7 when unknown. */
+    private static double townLevel(ServerLevel l, int slot) {
+        CampaignCityData cd = CampaignCityData.get(l);
+        return slot >= 0 && slot < cd.ey.length && cd.ey[slot] != 0 ? cd.ey[slot] : l.getSeaLevel() + 7;
     }
 
     private static Vec3 muzzle(CityGun g) {

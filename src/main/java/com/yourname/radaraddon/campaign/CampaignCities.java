@@ -210,6 +210,7 @@ public final class CampaignCities {
         }
         if (enabled(d) && l.getGameTime() % 20 == 0) CampaignCityAnnounce.tick(l, cd);   // CITY-11: the town's name on entering it
         if (enabled(d) && l.getGameTime() % 2 == 1) CampaignCityRoofFix.tick(l, cd, l.getGameTime());   // user 11-08: roofs laid back to front
+        if (enabled(d) && l.getGameTime() % 4 == 2) CampaignCityWireFix.tick(l, cd, l.getGameTime());   // CITY-34: tram span wires hanging on nothing
         if (enabled(d)) CampaignCityRepair.tick(l, cd, l.getGameTime());   // CITY-33: towns mend themselves once everyone has left
     }
 

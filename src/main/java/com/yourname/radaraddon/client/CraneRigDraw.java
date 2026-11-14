@@ -29,9 +29,20 @@ final class CraneRigDraw {
 
 	private CraneRigDraw() {}
 
+	/**
+	 * RIG-S1 (user 11-06: black patches on a crane on a VS ship): the light used where this client has no chunk - past a
+	 * ship's hull VS sends none, and the light there reads 0. CraneRigRenderer sets it to the base's light while it draws
+	 * a crane (render thread only) and puts the open-sky default back after.
+	 */
+	static final int OPEN_SKY = LightTexture.pack(0, 15);
+	static int fallbackLight = OPEN_SKY;
+
 	/** Packed light at a world point: the brighter of its cell and the cell above (block and sky each). */
 	static int light(Level level, Vec3 at) {
 		BlockPos p = BlockPos.containing(at.x, at.y, at.z);
+		if (!level.hasChunkAt(p)) {
+			return fallbackLight;
+		}
 		int a = LevelRenderer.getLightColor(level, p), b = LevelRenderer.getLightColor(level, p.above());
 		return LightTexture.pack(Math.max(LightTexture.block(a), LightTexture.block(b)),
 				Math.max(LightTexture.sky(a), LightTexture.sky(b)));

@@ -27,6 +27,9 @@
 - 已合待验：[EV-1](docs/ai/tasks/2026-11-03-event-vehicles.md)、吊机BOOM-1–3/KD-1/[LIFT](docs/ai/tasks/2026-11-03-crane-lift.md)、CITY-6–15+RD-7（ext13、event1）；[PL-013](docs/ai/plans/PL-013-crane-flat-rig-20261104.md) RIG-0–9+P、[PL-015](docs/ai/plans/PL-015-gantry-crane-20261105.md)龙门吊GAN-1/2/4
 - RADIO/Claude：R6/RW/BP-1已合(radionet4)；CBU-AT/[GA-8b](docs/ai/tasks/2026-11-06-ga8b-cbu-release-lag.md)/[CL-OWN](docs/ai/tasks/2026-11-06-cl-own-cluster-carrier.md)已合
 - [PL-016](docs/ai/plans/PL-016-city-siege-20261106.md)S2-5(S5坦克接线)/[S8](docs/ai/tasks/2026-11-06-soldier1-siege-infantry.md)、[PERF-PHYS](docs/ai/tasks/2026-11-06-perf-ship-phys.md)已合;城防视线射线只读已加载区块(spark qShWKCxNww)
+- 伞降 / 吊机会话：PC-1–3b 降落伞/空投、[PC-4](docs/ai/tasks/2026-11-12-pc4-retro-chute.md) 火箭反推伞包 r5、[PC-5](docs/ai/tasks/2026-11-12-pc5-drag-chute.md) 战斗机减速伞 r5（单伞约 380 m / 13 s，双伞约 230 m / 7.5 s；逐帧平滑与摆动；机载 HUD Backspace 放/抛伞，通道 radaraddon:drag_chute v1）、RP-1 绳降 r2、RIG-S1/S2、[BOOM-LEN](docs/ai/tasks/2026-11-12-boom-len.md) 伸缩臂节互相附着/超 16 节报错 已合 integrate；离线测试通过，编译/实机待验（Grok 4.7）。
+- CVBG / Opus（session_01AcTM7N5CF8tNpLYrLo5bzp）：[PL-017](docs/ai/plans/PL-017-cvbg-transition-carrier-group-20261112.md) 结构↔船切换/多级/AI 航母 + [TK-016](工作经验/tech/TK-016-vs-contraption-transition.md) + [RAIL-1](docs/ai/tasks/2026-11-12-cvbg-rail1-slide-rail.md) 滑轨草稿，已合 integrate；仅文档，Fable 5.2 审卡“修后可开工”已修入，待用户拍板 PL-017 §7.1，未开编码。
+- 光影 / Fable（SHD-2）：[BSL 精进](docs/ai/tasks/2026-11-14-shd2-bsl-polish.md) `feat/shd2-bsl-polish` 已推：盘点+风险表，世界标记法线、发光层不进阴影图两项；离线替身+变异过，未编译，实机待验；后续优先级等用户反馈。
 
 ## 发布
 - 三包/协议：[记录](docs/ai/deploy-log.md)，核对[G5](docs/ai/tasks/2026-10-14-cr-g5-deployed-jar.md)。
@@ -37,7 +40,8 @@
 `RadarAddonNetwork`、`SearchRadarBlockEntity`/`AntennaBindOps`/`AntennaIndex`(PL-008)、`ShipYardOps`、`ShipYardSnapshot`、`RecycleBinScreen`、`LaserPodRackScan`、`NukeSpectacleRenderer`。
 
 ## 最近结果（最多 3 条）
-- 11-09 S4a/屋顶/RD-12/CITY-32已合;待合feat/city-slow-repair(含RD-13):[RD-13](工作经验/lessons/campaign-roads-rd13.md)跨海桥直线不限长,[CITY-33](docs/ai/tasks/2026-11-09-city33-slow-repair.md)城被炸后自修
+- 11-12 RD-13/CITY-33已合;待合feat/terrain-bench:[真实地形台](工作经验/lessons/terrain-bench-1112.md)+[CITY-34城边](docs/ai/tasks/2026-11-12-city34-town-edge.md)规划v40(平整收回/首都半径300内圈环外圈方格/城外农田/悬空吊线就地修),实机待验
+- 11-13 待合feat/terrain-bench:[CITY-35普通城边起伏](docs/ai/tasks/2026-11-13-city35-town-edges.md)v41;[CITY-36城外自然景观](docs/ai/tasks/2026-11-14-city36-nature.md)v42(按群系,游戏端软写入不砍原生树,改了CampaignCityWork/Felling/Build+新CampaignCityClimate),离线全过,实机待验;Claude 城市会话接着做 37 工地、38 高层([调研](docs/ai/research/2026-11-13-city-highrise-construction.md))
 
 ## 索引
 - [经验](工作经验/INDEX.md) · [旧交接](docs/ai/ARCHIVE.md)。

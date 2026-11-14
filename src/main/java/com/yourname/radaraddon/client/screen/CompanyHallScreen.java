@@ -72,7 +72,7 @@ public class CompanyHallScreen extends Screen {
     private int portraitX, portraitY, portraitW, portraitH;
     private int briefingX, briefingY, briefingW, briefingH;
 
-    private RadarGuiTheme.LobbySlantButton railTalk, railTech, railFactory, railNews, railContracts;
+    private RadarGuiTheme.LobbySlantButton railTalk, railTech, railFactory, railNews, railContracts, railRoulette;
     private Button btnRefresh, btnBack;
     private Button btnFund, btnFundRp, btnFundItems, btnDeliver, btnMake, btnTake, btnFactoryAll;
     private Button btnAccept, btnClaim, btnAbandon, btnNewOffers, btnPhoto, btnPhotoBig;
@@ -183,7 +183,12 @@ public class CompanyHallScreen extends Screen {
                 railX, railY + 216, 196, 46, Component.literal("合同"), "CONTRACTS",
                 false, () -> tab == Tab.CONTRACTS, "05",
                 b -> setTab(Tab.CONTRACTS)));
-        int syncY = Math.min(height - RadarGuiTheme.letterboxH(height) - 30, railY + 274);
+        // ROULETTE-1 (user 11-10): 磷光轮盘 with 米露
+        railRoulette = addRenderableWidget(new RadarGuiTheme.LobbySlantButton(
+                railX, railY + 270, 196, 46, Component.literal("轮盘"), "ROULETTE",
+                false, () -> false, "06",
+                b -> { if (minecraft != null) minecraft.setScreen(new RouletteScreen(this, hallPos)); }));
+        int syncY = Math.min(height - RadarGuiTheme.letterboxH(height) - 30, railY + 328);
         btnRefresh = addRenderableWidget(new RadarGuiTheme.LobbySlantButton(
                 railX, syncY, 196, 26, Component.literal("同步"), "SYNC",
                 false, () -> false, "",
@@ -227,6 +232,7 @@ public class CompanyHallScreen extends Screen {
         if (railFactory != null) railFactory.visible = home;
         if (railContracts != null) railContracts.visible = home;
         if (railNews != null) railNews.visible = home;   // STRIKE-1 fix: the 04 button sat over the contract page
+        if (railRoulette != null) railRoulette.visible = home;
         if (btnRefresh != null) btnRefresh.visible = home;
         if (btnBack != null) btnBack.visible = !home;
 
