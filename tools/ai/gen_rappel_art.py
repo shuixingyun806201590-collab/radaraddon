@@ -5,7 +5,8 @@ rescue / fast-rope hoist hung under a door beam:
     coiled on it - a fat coil stowed, a few turns left deployed;
   - the hoist motor (a round can with a finned body) outside one cheek, an axle cap outside the other;
   - under the drum a fairlead: a cross bar, two rollers either side of the rope and an exit eye at the bottom face,
-    where the rope leaves (RappelAnchorRenderer draws it on from the centre of the bottom face).
+    where the rope leaves (RappelAnchorRenderer draws it on from the centre of the bottom face). v3 (user 11-14 "下半截零件像
+    飘着"): the fairlead one closed piece - every part flush against the next.
 Textures: a new olive paint sheet and a wound-rope sheet; the crane's steel / plate / drum / motor / stripe / wheel sheets and the black-grey
 crane_cable reused. Every face's UV written out, hidden faces left out, zfight_lib.fix_data before writing.
 Run: python tools/ai/gen_rappel_art.py
@@ -103,16 +104,17 @@ def anchor_model(stowed):
             if d in el["faces"]:
                 el["faces"][d]["rotation"] = 90  # turns across the drum's axis
         e.append(el)
-    # fairlead under the drum: two cross bars between the cheek feet (the rope runs between them), rollers, side
-    # straps down to the exit eye at the bottom face
-    for z0, z1 in ((5.6, 7.0), (9.0, 10.4)):
-        e.append(box("fairlead bar", (3.5, 4.4, z0), (12.5, 5.4, z1), "#steel", faces=("north", "south", "up", "down")))
+    # fairlead under the drum, one closed piece (user 11-14: the old bars, rollers, straps and eye had gaps between them
+    # and read as floating): a cross plate bridging the two cheek feet flush, two side plates from it down to the bottom,
+    # the two rollers spanning between the side plates, and the exit eye a full ring closing the bottom - the rope
+    # leaves through its hole at the bottom face's centre
+    e.append(box("fairlead bar", (3.4, 4.4, 5.5), (12.6, 5.6, 10.5), "#steel", faces=("north", "south", "up", "down")))
+    for xa, xb in ((5.3, 6.3), (9.7, 10.7)):
+        e.append(box("fairlead strap", (xa, 1.4, 5.6), (xb, 4.4, 10.4), "#paint", faces=("north", "south", "east", "west")))
     for z0, z1 in ((6.0, 7.1), (8.9, 10.0)):
-        e.append(box("roller", (6.1, 2.4, z0), (9.9, 3.6, z1), "#steel", faces=("north", "south", "up", "down", "east", "west")))
-    for xa, xb in ((5.3, 6.1), (9.9, 10.7)):
-        e.append(box("fairlead strap", (xa, 0.9, 6.2), (xb, 4.4, 9.8), "#paint", faces=("north", "south", "east", "west")))
-    eye = [((6.3, 0, 6.3), (9.7, 1.4, 7.25)), ((6.3, 0, 8.75), (9.7, 1.4, 9.7)),
-           ((6.3, 0, 7.25), (7.25, 1.4, 8.75)), ((8.75, 0, 7.25), (9.7, 1.4, 8.75))]
+        e.append(box("roller", (6.3, 2.4, z0), (9.7, 3.6, z1), "#steel", faces=("north", "south", "up", "down")))
+    eye = [((5.3, 0, 5.6), (10.7, 1.4, 7.25)), ((5.3, 0, 8.75), (10.7, 1.4, 10.4)),
+           ((5.3, 0, 7.25), (7.25, 1.4, 8.75)), ((8.75, 0, 7.25), (10.7, 1.4, 8.75))]
     for a, b in eye:
         e.append(box("exit eye", a, b, "#steel", faces=("north", "south", "east", "west", "up", "down")))
     # the rope from under the coil down through the fairlead to the eye (the block entity draws it on below)
@@ -124,7 +126,7 @@ def anchor_model(stowed):
     if stowed:
         # the rope's end stopped at the eye: a ferrule
         e.append(box("rope end", (7.0, 0.1, 7.0), (9.0, 0.9, 9.0), "#steel", faces=("north", "south", "east", "west", "down")))
-    m = model(dict(TEXTURES), e, "radaraddon RP-1 rappel anchor v2 (tools/ai/gen_rappel_art.py)", ao=False)
+    m = model(dict(TEXTURES), e, "radaraddon RP-1 rappel anchor v3 (tools/ai/gen_rappel_art.py)", ao=False)
     moves, left = Z.fix_data(m)
     if left:
         raise SystemExit(f"z-fighting left in the {'stowed' if stowed else 'deployed'} model: {left}")
@@ -144,7 +146,7 @@ def main():
     (MOD / "item" / "rappel_anchor.json").write_text(
         json.dumps({"parent": "radaraddon:block/rappel_anchor_stowed"}, indent=2) + "\n", encoding="utf-8")
     (RES / "blockstates" / "rappel_anchor.json").write_text(json.dumps(blockstate(), indent=2) + "\n", encoding="utf-8")
-    print("rappel art v2 written")
+    print("rappel art v3 written")
 
 
 if __name__ == "__main__":
