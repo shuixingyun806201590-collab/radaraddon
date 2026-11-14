@@ -95,6 +95,13 @@ public final class CityTemplates {
                 ts.add(tp);
                 kinds.computeIfAbsent(kind, k -> new ArrayList<>()).add(tp);
             }
+            // CITY-38: the town's high buildings, made here (CityTowers), their states added to the palette
+            Map<String, Integer> idx = new HashMap<>();
+            for (int i = 0; i < pal.size(); i++) idx.putIfAbsent(pal.get(i), i);
+            for (Template tp : CityTowers.templates(ts.size(), st -> idx.computeIfAbsent(st, k -> { pal.add(k); return pal.size() - 1; }))) {
+                ts.add(tp);
+                kinds.computeIfAbsent(tp.kind, k -> new ArrayList<>()).add(tp);
+            }
             palette = pal;
             byKind = kinds;
             all = ts;
