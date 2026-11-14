@@ -572,7 +572,7 @@ public final class CityChecks {
                 boolean inside = true;
                 for (int l = -p.streetHalf; l <= p.streetHalf; l++) {
                     double x = st.x[i] + nx * l, z = st.z[i] + nz * l;   // CITY-34: within the capital's own edge (its bays inside the radius)
-                    if (Math.hypot(x - s.cx, z - s.cz) > Math.min(p.radius, CityPlanner.edge(p, seedOf(s0.name), s.cx, s.cz, x, z)) - 1) inside = false;
+                    if (Math.hypot(x - s.cx, z - s.cz) > Math.min(p.radius, CityPlanner.edge(p, seedOf(s0.name), s.cx, s.cz, s0.entry, x, z)) - 1) inside = false;
                 }
                 if (!inside) continue;
                 samples++;
@@ -643,7 +643,9 @@ public final class CityChecks {
         plan.forEach((x, y, z, id) -> {
             if (s.wet(x, z) && !plan.harbour.contains(CityPlan.cell(x, z)) && !plan.ponds.contains(CityPlan.cell(x, z))) { if (wet[0] < 6 && System.getenv("CITY_DEBUG") != null) System.out.println("    in water: " + x + "," + y + "," + z + " " + id + " water " + s.water(x, z) + " ground " + s.ground(x, z)); wet[0]++; }   // harbour works stand in the water; puddles are filled
             // CITY-34: the fringe's fields go on beyond the town, within CityFarms.OUT of its radius (the ground the town reads)
-            if (Math.hypot(x + 0.5 - s.cx, z + 0.5 - s.cz) > (plan.farm.contains(CityPlan.cell(x, z)) ? p.radius + CityFarms.OUT : limit) + 1.5) out[0]++;
+            double d = Math.hypot(x + 0.5 - s.cx, z + 0.5 - s.cz);
+            if (plan.farm.contains(CityPlan.cell(x, z)) ? d > p.radius + CityFarms.OUT + 1.5
+                    : d > limit + 1.5 && d > limit + Math.max(0, CityPlanner.edge(p, seedOf(s0.name), s.cx, s.cz, s0.entry, x, z) - p.radius) + 1.5) out[0]++;   // CITY-35: past its own edge's crest by as much
         });
         check(wet[0] == 0, n + ": nothing written in the sea or a river but the harbour works (" + wet[0] + " blocks)");
         // CITY-8 (user 11-03 "房子生成在河面上 ... 建筑物在河两边 不阻塞河面"): no lot stands on open water (filled puddles aside)

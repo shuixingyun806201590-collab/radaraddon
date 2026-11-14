@@ -218,6 +218,20 @@ public class CityBlastChecks {
         // building's (it comes back at 48 hours, not 24: coast 77%, riverside 75%, mc-desert 62% on 11-13) - reported
         System.out.printf("  %s fill 5-12 under the streets: %d of %d judged ground%n", s.name, fillGround, fill);
         check(fill < 1000 || fillGround * 100 >= fill * 90, s.name + ": the fill 5-12 under a street judged ground (" + fillGround + "/" + fill + ", 90% at least where it runs deep)");
+        // and of the paving under a cornice, a balcony, an awning (covered, open round it): ground - the bombs seldom hit just there
+        int underCover = 0, coverGround = 0;
+        for (Map.Entry<Long, Integer> e : plan.street.entrySet()) {
+            int x = CityPlan.cellX(e.getKey()), z = CityPlan.cellZ(e.getKey()), lev = e.getValue();
+            if (structure(s, plan, x, z) || CityRepairOpen.open(w, x, lev, z) || !CityBlastChecks.solid(w.at(x, lev, z))) continue;
+            int around = 0;
+            for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) if ((dx != 0 || dz != 0) && CityRepairOpen.open(w, x + dx, lev, z + dz)) around++;
+            if (around < 3) continue;                                  // a passage under a building is a building's
+            underCover++;
+            if (CityRepair.kind(w, x, lev, z) == CityRepair.GROUND) coverGround++;
+        }
+        System.out.printf("  %s paving under a cover, open round it: %d of %d judged ground%n", s.name, coverGround, underCover);
+        // (11-13: 80-96 % on the bench's towns; the rule's own-cover-only mutant 40-80 %)
+        check(underCover < 20 || coverGround * 100 >= underCover * 75, s.name + ": the paving under a cornice or an awning judged ground (" + coverGround + "/" + underCover + ", 75% at least where there are 20 or more)");
         // 2. bombs; each blast's blocks recorded as CampaignCityRepair does (the world still whole), then broken; water runs in
         Map<Long, Rec> recs = new HashMap<>();
         Map<Long, String> before = new HashMap<>();

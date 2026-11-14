@@ -15,7 +15,8 @@ import java.util.Set;
  * CityPlanner.RELEASE_NEAR of it (the grade is kept on beyond only where it lies 2 and more off the land: CityGrading.release) -
  * not anywhere in the disc;</li>
  * <li>the capital's outline is no circle: how far its houses reach, in 4-degree sectors round it, spreads (the middle half of the
- * sectors) by 4 % of its radius and more;</li>
+ * sectors) by 4 % of its radius and more; CITY-35 (user 11-13 "其他城市边缘也做成不规则的"): a market town's too (v41) - no more
+ * than 60 % of its sectors end within 3 blocks of the middle reach;</li>
  * <li>a tram's span wire (a chain 8 over the street) hangs from a mast at both ends - none over the square on nothing;</li>
  * <li>(user 11-12 "要么就是做一点城市边缘建筑 大农田或者农厂之类的") fields, pastures, orchards round the capital (CityFarms), on the land
  * as it lay and off the town's own ground, every crop on farmland, every ditch's water held.</li>
@@ -35,6 +36,10 @@ final class CityEdgeChecks {
             double spread = outline(plan);
             System.out.printf("  %s outline: the houses' reach by sector spreads %.3f of the radius%n", n, spread);
             CityChecks.check(spread >= 0.04, n + ": CITY-34 the capital's outline is no circle (its houses' reach by sector spreads " + String.format("%.3f", spread) + " of its radius, 0.04 at least)");
+        } else if (p.version >= 41) {
+            int[] h = hug(plan);
+            System.out.printf("  %s outline: %d of %d sectors end within 3 of the town's middle reach%n", n, h[0], h[1]);
+            CityChecks.check(h[1] == 0 || h[0] * 10 <= h[1] * 6, n + ": CITY-35 a town's outline is no circle (" + h[0] + " of " + h[1] + " 4-degree sectors end within 3 blocks of the middle reach; 60 % at most, a round town 65-90 %)");
         }
         if (p.version >= 40) {
             int[] f = farms(s0, plan);
@@ -119,6 +124,27 @@ final class CityEdgeChecks {
             }
         }
         return m;
+    }
+
+    /**
+     * CITY-35: {sectors whose farthest column the town builds on (CityPlan.footprint: its streets, lots, houses, works - not the
+     * grade's cut and fill, not its fields) lies within 3 of the middle sector's, sectors reaching past half the radius}: a town cut
+     * off at its radius (or by any circle) ends at the same reach all round.
+     */
+    static int[] hug(CityPlan plan) {
+        double[] reach = new double[90];
+        for (long c : plan.footprint) {                              // what the town builds (not the grade's earthworks, not its fields)
+            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
+            double d = Math.hypot(x - plan.cx, z - plan.cz);
+            int k = Math.floorMod((int) Math.floor(Math.toDegrees(Math.atan2(z - plan.cz, x - plan.cx)) / 4), 90);
+            if (d > reach[k]) reach[k] = d;
+        }
+        double[] r = Arrays.stream(reach).filter(v -> v > 0.5 * plan.radius).sorted().toArray();
+        if (r.length == 0) return new int[]{0, 0};
+        double mid = r[r.length / 2];
+        int near = 0;
+        for (double v : r) if (Math.abs(v - mid) <= 3) near++;
+        return new int[]{near, r.length};
     }
 
     /** The middle half's spread of how far the houses reach, by 4-degree sector (sectors reaching 0.6 of the radius), over the radius. */
