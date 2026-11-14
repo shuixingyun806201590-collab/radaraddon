@@ -30,7 +30,7 @@ import java.util.Map;
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
 public final class AiLockWarnRenderer {
 
-	private static final ImmediateMeshGuard MESH = ImmediateMeshGuard.worldColor("aiLock", 24576);
+	private static final ImmediateMeshGuard MESH = ImmediateMeshGuard.worldGlow("aiLock", 24576);
 	private static final double VIEW = 720.0;
 	private static final boolean DRAW = false;
 

@@ -82,7 +82,7 @@ public class AirborneRadarBlockEntityRenderer implements BlockEntityRenderer<Air
         float y1 = 20.0f / 16.0f;
         float z = 9.05f / 16.0f;
         Matrix4f mat = pose.last().pose();
-        VertexConsumer vc = buffers.getBuffer(RenderType.text(tex));
+        VertexConsumer vc = ScreenGlow.buffer(buffers, tex, false);
         quad(vc, mat, x0, y0, x1, y1, z, 0xFFFFFFFF, 0f, 1f, 1f, 0f, FULL_BRIGHT);
         pose.popPose();
     }

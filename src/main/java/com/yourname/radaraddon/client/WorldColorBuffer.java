@@ -23,11 +23,18 @@ import org.lwjgl.opengl.GL30;
 final class WorldColorBuffer extends BufferBuilder {
     private static final ResourceLocation WHITE = new ResourceLocation("radaraddon", "textures/misc/ds_white.png");
     private final int[] shaderTextures = new int[3], boundTextures = new int[3];
-    private boolean packed, textured;
+    private final boolean glow;
+    private boolean packed, textured, emissive;
     private float u, v;
     private final Vector3f up = new Vector3f(0f, 1f, 0f);
 
-    WorldColorBuffer(int capacity) { super(capacity); }
+    WorldColorBuffer(int capacity) { this(capacity, false); }
+
+    /** @param glow untextured batches are self-lit information (marks, beams), not lit matter (dust, smoke) */
+    WorldColorBuffer(int capacity, boolean glow) {
+        super(capacity);
+        this.glow = glow;
+    }
 
     @Override
     public void begin(VertexFormat.Mode mode, VertexFormat format) {
@@ -37,9 +44,17 @@ final class WorldColorBuffer extends BufferBuilder {
     void beginMaterial(VertexFormat.Mode mode, VertexFormat format, boolean texturePass) {
         textured = texturePass && format == DefaultVertexFormat.POSITION_TEX_COLOR;
         packed = (format == DefaultVertexFormat.POSITION_COLOR || textured) && ShaderPipelineCompat.packInUse();
+        // The pack's unlit program for marks; colours are prepared for its gain in color(). Other packs stay lit.
+        emissive = packed && glow && !textured && ShaderPipelineCompat.emissivePack();
         // The entity program lights by normal; keep it on world up whichever way the camera looks.
         if (packed) WorldUpNormal.forShader(RenderSystem.getInverseViewRotationMatrix(), RenderSystem.getModelViewMatrix(), up);
         super.begin(mode, packed ? DefaultVertexFormat.NEW_ENTITY : format);
+    }
+
+    @Override
+    public VertexConsumer color(int red, int green, int blue, int alpha) {
+        if (!emissive) return super.color(red, green, blue, alpha);
+        return super.color(PackEmissive.mark(red), PackEmissive.mark(green), PackEmissive.mark(blue), alpha);
     }
 
     @Override
@@ -92,7 +107,9 @@ final class WorldColorBuffer extends BufferBuilder {
             if (!textured) RenderSystem.setShaderTexture(0, WHITE);
             // This chooses an alpha-test-free program; unlike RenderType.entitySolid its state
             // shards do not run, so the caller keeps its blend factors and depth/write policy.
-            RenderSystem.setShader(GameRenderer::getRendertypeEntitySolidShader);
+            // Self-lit marks use the eyes shader: same layout, alpha kept above 0.0001, no scene lighting.
+            if (emissive) RenderSystem.setShader(GameRenderer::getRendertypeEyesShader);
+            else RenderSystem.setShader(GameRenderer::getRendertypeEntitySolidShader);
             BufferUploader.drawWithShader(batch);
         } finally {
             RenderSystem.setShader(() -> oldShader);

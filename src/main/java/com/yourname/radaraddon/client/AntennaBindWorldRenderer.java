@@ -25,7 +25,7 @@ import net.minecraftforge.fml.common.Mod;
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class AntennaBindWorldRenderer {
 
-    private static final ImmediateMeshGuard MESH = ImmediateMeshGuard.worldColor("ant_bind", 2048);
+    private static final ImmediateMeshGuard MESH = ImmediateMeshGuard.worldGlow("ant_bind", 2048);
 
     private AntennaBindWorldRenderer() {}
 
