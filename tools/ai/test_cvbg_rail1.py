@@ -27,6 +27,8 @@ SOURCES = [
     "transition/rail/RailPath.java",
     "transition/rail/CarriageDynamics.java",
     "transition/rail/CarriageSweep.java",
+    "transition/rail/CarriageMotion.java",
+    "transition/rail/ReleaseRetry.java",
     "transition/rail/RailPose.java",
     "transition/rail/RailCarriageFollow.java",
     "transition/rail/RailCarriageState.java",
@@ -66,8 +68,134 @@ public class Rail1Harness {
         release();
         badFlow();
         damageLedger();
+        motion();
         System.out.println("RESULT pass=" + pass + " fail=" + fail);
         System.exit(fail == 0 ? 0 : 1);
+    }
+
+    // ---- 14 step 3: CarriageMotion + truncated ends (§3.12) ------------------------------------------------------------
+    static CarriageMotion.World open() {
+        return new CarriageMotion.World() {
+            public boolean blocked(int x, int y, int z) { return false; }
+        };
+    }
+
+    static CarriageMotion.Result run(RailPath p, int[][] cells, double u, double v, double m, int drives, double vt,
+                                     CarriageMotion.World w, int ticks, List<CarriageMotion.Event> events) {
+        CarriageMotion.Result r = new CarriageMotion.Result(u, v, CarriageMotion.Event.NONE, 0);
+        for (int i = 0; i < ticks; i++) {
+            r = CarriageMotion.tick(p, 0, cells, r.u(), r.v(), m, drives, vt, 0, w);
+            events.add(r.event());
+            if (r.event() == CarriageMotion.Event.RELEASE) break;
+        }
+        return r;
+    }
+
+    static void motion() {
+        // truncated ends stop, never release; flags survive encode / decode
+        RailPath tr = new RailPath(0, 5, 100, new int[] {64,64,64,64,64,64,64,64,64,64}, new boolean[10], false, false, true, true);
+        ok(tr.endAt(110.6) == RailPath.End.STOP && tr.endAt(99.4) == RailPath.End.STOP && tr.clampToStops(111) == 110.0
+           && tr.clampToStops(99) == 100.0 && RailPath.decode(tr.encode()).equals(tr) && RailPath.decode(tr.encode()).truncatedEnd,
+           "14. truncated ends: STOP at the last known edge, flags round trip");
+        for (int k = 0; k < 4; k++) {
+            for (int axis : new int[] {0, 2}) {
+                int[] d = CarriageMotion.localDir(k, axis, 1);
+                double[] w = CraneRigMath.rotate(RailPose.yaw(k), d[0], d[1], d[2]);
+                ok(near(w[0], axis == 0 ? 1 : 0, 1e-9) && near(w[2], axis == 2 ? 1 : 0, 1e-9), "14. localDir k=" + k + " axis=" + axis);
+            }
+        }
+        int[][] bar = {{-1, 0, 0}, {0, 0, 0}, {1, 0, 0}};
+        double[] ex = CarriageMotion.extents(bar, 0, 0);
+        ok(near(ex[0], -1.5, 1e-9) && near(ex[1], 1.5, 1e-9) && near(ex[2], -0.5, 1e-9) && near(ex[3], 0.5, 1e-9),
+           "14. extents of a 3-long bar along X");
+        double[] ex1 = CarriageMotion.extents(bar, 1, 0);
+        ok(near(ex1[0], -0.5, 1e-9) && near(ex1[1], 0.5, 1e-9) && near(ex1[2], -1.5, 1e-9), "14. extents turned a quarter: across");
+
+        // 1:4 slope (one block up every 4), free, from rest mid-slope: slides down (-u), no event
+        int[] hs = new int[24];
+        for (int i = 0; i < 24; i++) hs[i] = 64 + i / 4;
+        RailPath slope = new RailPath(0, 5, 100, hs, new boolean[24], true, true);
+        List<CarriageMotion.Event> ev = new ArrayList<>();
+        CarriageMotion.Result r = run(slope, bar, 112.0, 0.0, 20000, 0, 0, open(), 20, ev);
+        ok(r.u() < 112.0 && r.v() < -0.5 && !ev.contains(CarriageMotion.Event.HIT), "14. free on 1:4: slides down (" + r.u() + ", " + r.v() + ")");
+
+        // the path's own rails never block, even when the world says every rail block is solid
+        RailPath flat = new RailPath(0, 5, 100, new int[] {64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64}, new boolean[20], false, false);
+        // at a step the rail top line runs up to half a block below the upper rail: the faces dip into it (gate-1 M3)
+        CarriageMotion.World railsSolid = new CarriageMotion.World() {
+            public boolean blocked(int x, int y, int z) { return z == 5 && x >= 100 && x < 124 && y == hs[x - 100]; }
+        };
+        ev.clear();
+        r = run(slope, bar, 103.0, 0.0, 20000, 1, 2.0, railsSolid, 80, ev);
+        ok(r.u() > 108.0 && !ev.contains(CarriageMotion.Event.HIT), "14. own rails are not obstacles: drives up the 1:4 steps (" + r.u() + ")");
+
+        // wall at x = 112 (y 65, z 5): fast hit -> stops at contact, bounces at 0.2
+        CarriageMotion.World wall = new CarriageMotion.World() {
+            public boolean blocked(int x, int y, int z) { return x == 112 && y == 65 && z == 5; }
+        };
+        ev.clear();
+        r = run(flat, bar, 105.0, 3.0, 20000, 0, 0, wall, 60, ev);
+        ok(ev.contains(CarriageMotion.Event.HIT) && r.u() + 1.5 <= 112.0 + 1e-6 && r.u() > 109.0, "14. wall: stops at contact (" + r.u() + ")");
+        CarriageMotion.Result hit = null;
+        double u = 105.0, v = 3.0;
+        for (int i = 0; i < 60 && hit == null; i++) {
+            CarriageMotion.Result t = CarriageMotion.tick(flat, 0, bar, u, v, 20000, 0, 0, 0, wall);
+            if (t.event() == CarriageMotion.Event.HIT) hit = t;
+            u = t.u(); v = t.v();
+        }
+        ok(hit != null && hit.v() < 0 && near(hit.v(), -0.2 * hit.impact(), 1e-9), "14. wall: fast impact bounces at 0.2 (" + (hit == null ? null : hit.v()) + ")");
+
+        // open end releases; buffer stops with an impact; truncated end stops
+        ev.clear();
+        r = run(flat, bar, 117.0, 3.0, 20000, 0, 0, open(), 40, ev);
+        ok(r.event() == CarriageMotion.Event.RELEASE && r.u() > 120.5, "14. open end: RELEASE past the margin (" + r.u() + ")");
+        RailPath buffered = new RailPath(0, 5, 100, new int[20], new boolean[20], false, true);
+        int[] h20 = new int[20]; java.util.Arrays.fill(h20, 64);
+        buffered = new RailPath(0, 5, 100, h20, new boolean[20], false, true);
+        CarriageMotion.Result st = null; u = 117.0; v = 3.0;
+        for (int i = 0; i < 40 && st == null; i++) {
+            CarriageMotion.Result t = CarriageMotion.tick(buffered, 0, bar, u, v, 20000, 0, 0, 0, open());
+            if (t.event() == CarriageMotion.Event.STOP) st = t;
+            u = t.u(); v = t.v();
+        }
+        ok(st != null && near(st.u(), 120.5, 1e-9) && st.v() < 0 && near(st.v(), -0.2 * st.impact(), 1e-9),
+           "14. buffer: STOP at the margin with a bounce (" + (st == null ? null : st.u() + "," + st.v()) + ")");
+        RailPath cut = new RailPath(0, 5, 100, h20, new boolean[20], false, false, false, true);
+        ev.clear();
+        r = run(cut, bar, 117.0, 3.0, 20000, 0, 0, open(), 60, ev);
+        ok(!ev.contains(CarriageMotion.Event.RELEASE) && ev.contains(CarriageMotion.Event.STOP) && r.u() <= 120.0 + 1e-9,
+           "14. truncated end: stops at the last known edge, never releases (" + r.u() + ")");
+
+        // design check H1: a drive holding the carriage against an open end tries the release once per cooldown
+        // (refused) or once at all (rolled back); meanwhile the end holds like a buffer
+        for (TransitionOutcome.Status fail : new TransitionOutcome.Status[] {TransitionOutcome.Status.REFUSED, TransitionOutcome.Status.ROLLED_BACK}) {
+            ReleaseRetry retry = new ReleaseRetry();
+            int tries = 0;
+            double uu = 118.0, vv = 2.0;
+            boolean heldInside = true;
+            for (long t = 0; t < 300; t++) {
+                CarriageMotion.Result x = CarriageMotion.tick(flat, 0, bar, uu, vv, 20000, 1, 4.0, 0, open());
+                if (x.event() == CarriageMotion.Event.RELEASE) {
+                    if (retry.mayAutoTry(t)) {
+                        tries++;
+                        retry.failed(t, fail);
+                    }
+                    x = CarriageMotion.holdAtEnd(flat, x);
+                }
+                heldInside &= x.u() <= flat.uMax() + RailPath.END_MARGIN + 1e-9;
+                uu = x.u(); vv = x.v();
+            }
+            int want = fail == TransitionOutcome.Status.REFUSED ? 2 : 1;
+            ok(tries == want && heldInside, "14. driven into an open end, release fails " + fail + ": tried " + tries + " times in 300 ticks (want " + want + "), held at the margin");
+        }
+        ok(CarriageMotion.meeting(0, 3, 1.0, 3.0005, 6, 0.0, 1e-3) && !CarriageMotion.meeting(0, 3, 0.0, 3.0005, 6, 1.0, 1e-3)
+           && CarriageMotion.meeting(10, 13, 0.0, 6, 9.9995, 1.0, 1e-3) && !CarriageMotion.meeting(0, 3, 1.0, 3.5, 6, 0.0, 1e-3),
+           "14. meeting: touching and closing in (ahead / behind), not when separating or apart");
+
+        // drive on the flat reaches the target speed
+        ev.clear();
+        r = run(flat, bar, 103.0, 0.0, 20000, 1, 2.0, open(), 60, ev);   // tau 0.5 s: 3 s = 6 tau
+        ok(near(r.v(), 2.0, 0.05), "14. one drive block: flat, 2 m/s target reached (" + r.v() + ")");
     }
 
     // ---- 1 RailPath ---------------------------------------------------------------------------------------------------
@@ -944,6 +1072,18 @@ MUTATIONS = [
      "if (!f.notRoundTrip.isEmpty()) out.add(", "if (false) out.add(", "no round-trip refusal (gate-2 H2)"),
     ("transition/rail/RailPath.java",
      "if (d == null || d.length < 5 || d[4] < 1 || d[4] > MAX_NODES) {", "if (d == null) {", "decode trusts the node count (gate-2 low)"),
+    ("transition/rail/RailPath.java",
+     "		if (truncatedEnd && u > uMax()) {\n			return End.STOP;\n		}", "", "truncated end releases (step 3 §3.12)"),
+    ("transition/rail/ReleaseRetry.java",
+     "return !manualOnly && now >= retryAt;", "return true;", "automatic release retried every tick (design check H1)"),
+    ("transition/rail/ReleaseRetry.java",
+     "		} else {\n			manualOnly = true;\n		}", "		} else {\n			retryAt = now + COOLDOWN;\n		}", "rolled-back release retried automatically (design check H1)"),
+    ("transition/rail/CarriageMotion.java",
+     "			return v > otherV;                        // the other is ahead (+u)", "			return true;", "meeting ignores the closing speed (design check M2)"),
+    ("transition/rail/CarriageMotion.java",
+     "(x, y, z) -> !path.isRailBlock(x, y, z) && world.blocked(x, y, z);", "(x, y, z) -> world.blocked(x, y, z);", "own rails block the motion (step 3)"),
+    ("transition/rail/CarriageMotion.java",
+     "			v1 = CarriageDynamics.impact(v1);\n			u1 = path.clampToStops(u1);", "			u1 = path.clampToStops(u1);", "no bounce at a buffer (step 3)"),
     ("transition/WriteOrder.java",
      "		out.sort(java.util.Comparator.comparingInt(rank));", "", "cells written in map order (gate-2 re-review R1)"),
     ("transition/ShipEligibility.java",

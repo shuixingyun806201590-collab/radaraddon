@@ -43,6 +43,16 @@ public class SlideRailDriveBlock extends SlideRailBlock {
 		return r;
 	}
 
+	/**
+	 * Does a shaft touch it (left, right or underside)? A drive block without one is a plain rail: the carriage runs
+	 * free (design check M4; "0 RPM brakes" needs a shaft standing still).
+	 */
+	public static boolean hasShaft(Level level, BlockPos pos, BlockState state) {
+		Direction a = state.getValue(AXIS) == Direction.Axis.X ? Direction.NORTH : Direction.WEST;
+		return CraneBaseFaces.shaftAt(level, pos, a) != null || CraneBaseFaces.shaftAt(level, pos, a.getOpposite()) != null
+				|| CraneBaseFaces.shaftAt(level, pos, Direction.DOWN) != null;
+	}
+
 	@Override
 	public void appendHoverText(ItemStack stack, @Nullable BlockGetter level, List<Component> tooltip, TooltipFlag flag) {
 		tooltip.add(Component.translatable("radaraddon.slide_rail_drive.tooltip").withStyle(ChatFormatting.GRAY));

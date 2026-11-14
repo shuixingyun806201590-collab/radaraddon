@@ -33,10 +33,20 @@ public final class RailPath {
 	private final int[] y;
 	private final boolean[] drive;
 	public final boolean stopAtStart, stopAtEnd;
+	/**
+	 * The scan stopped at this end without reaching the line's real end (node limit or an unloaded chunk; §3.12): the
+	 * carriage stops there instead of turning back into a ship.
+	 */
+	public final boolean truncatedStart, truncatedEnd;
 	/** Run midpoints (along) and their top heights. */
 	private final double[] runU, runH;
 
 	public RailPath(int axis, int lateral, int a0, int[] heights, boolean[] drives, boolean stopAtStart, boolean stopAtEnd) {
+		this(axis, lateral, a0, heights, drives, stopAtStart, stopAtEnd, false, false);
+	}
+
+	public RailPath(int axis, int lateral, int a0, int[] heights, boolean[] drives, boolean stopAtStart, boolean stopAtEnd,
+			boolean truncatedStart, boolean truncatedEnd) {
 		if (axis != 0 && axis != 2) {
 			throw new IllegalArgumentException("axis " + axis);
 		}
@@ -55,6 +65,8 @@ public final class RailPath {
 		this.drive = drives.clone();
 		this.stopAtStart = stopAtStart;
 		this.stopAtEnd = stopAtEnd;
+		this.truncatedStart = truncatedStart;
+		this.truncatedEnd = truncatedEnd;
 		int runs = 1;
 		for (int i = 1; i < y.length; i++) {
 			if (y[i] != y[i - 1]) {
@@ -196,6 +208,12 @@ public final class RailPath {
 
 	/** What the end does to an anchor at u: past an outer edge by more than {@link #END_MARGIN}. */
 	public End endAt(double u) {
+		if (truncatedStart && u < uMin()) {
+			return End.STOP;                         // not the line's end: the rest is unknown (§3.12)
+		}
+		if (truncatedEnd && u > uMax()) {
+			return End.STOP;
+		}
 		if (u < uMin() - END_MARGIN) {
 			return stopAtStart ? End.STOP : End.RELEASE;
 		}
@@ -207,6 +225,13 @@ public final class RailPath {
 
 	/** Allowed anchor range when an end is a stop (the anchor may not pass the margin). */
 	public double clampToStops(double u) {
+		// a truncated end holds the anchor over the last known node's outer edge (§3.12)
+		if (truncatedStart && u < uMin()) {
+			return uMin();
+		}
+		if (truncatedEnd && u > uMax()) {
+			return uMax();
+		}
 		if (stopAtStart && u < uMin() - END_MARGIN) {
 			return uMin() - END_MARGIN;
 		}
@@ -225,7 +250,7 @@ public final class RailPath {
 		out[0] = axis;
 		out[1] = lateral;
 		out[2] = a0;
-		out[3] = (stopAtStart ? 1L : 0L) | (stopAtEnd ? 2L : 0L);
+		out[3] = (stopAtStart ? 1L : 0L) | (stopAtEnd ? 2L : 0L) | (truncatedStart ? 4L : 0L) | (truncatedEnd ? 8L : 0L);
 		out[4] = y.length;
 		for (int i = 0; i < y.length; i++) {
 			out[5 + i] = y[i];
@@ -255,7 +280,8 @@ public final class RailPath {
 			dr[i] = (d[5 + n + i / 64] & (1L << (i % 64))) != 0L;
 		}
 		try {
-			return new RailPath((int) d[0], (int) d[1], (int) d[2], h, dr, (d[3] & 1L) != 0L, (d[3] & 2L) != 0L);
+			return new RailPath((int) d[0], (int) d[1], (int) d[2], h, dr, (d[3] & 1L) != 0L, (d[3] & 2L) != 0L, (d[3] & 4L) != 0L,
+					(d[3] & 8L) != 0L);
 		} catch (IllegalArgumentException e) {
 			return null;
 		}
