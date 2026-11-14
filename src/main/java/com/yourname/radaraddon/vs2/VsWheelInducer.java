@@ -358,7 +358,7 @@ public final class VsWheelInducer implements ShipForcesInducer {
 		try {
 			if (r.contacts() > 0) TrackCrushScan.offer(shipId, state, specs, solver.lastContacts(), dt, now);
 			TrackHullFace hull = hullFace;
-			if (hull != null) TrackCrushScan.offerHull(shipId, state, hull, dt, now);
+			if (hull != null) TrackCrushScan.offerHull(shipId, state, hull, dt, now, hasGiantTrack(specs));
 		} catch (RuntimeException e) {
 			logOnce("trackCrush", e);  // 候选出错不能连累这一步的车轮力
 		}
@@ -572,6 +572,12 @@ public final class VsWheelInducer implements ShipForcesInducer {
 		} catch (ReflectiveOperationException | RuntimeException ignored) {
 		}
 		return fallback;
+	}
+
+	/** GT-1 R2 这辆车装着巨型履带（车体正面的碾压候选按巨型档次判）。 */
+	private static boolean hasGiantTrack(WheelSpec[] specs) {
+		for (WheelSpec s : specs) if (s != null && s.kind() == com.yourname.radaraddon.vehicle.wheel.WheelKind.TRACK_GIANT) return true;
+		return false;
 	}
 
 	private static void logOnce(String where, Throwable t) {

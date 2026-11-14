@@ -1227,16 +1227,16 @@ public class RadarAddonMod {
       )
    );
    public static final RegistryObject<Item> TRACK_GIANT_SPROCKET_ITEM = ITEMS.register(
-      "track_giant_sprocket", () -> new BlockItem((Block)TRACK_GIANT_SPROCKET_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
+      "track_giant_sprocket", () -> new com.yourname.radaraddon.vehicle.wheel.GiantPartItem((Block)TRACK_GIANT_SPROCKET_BLOCK.get(), com.yourname.radaraddon.vehicle.wheel.GiantKind.SPROCKET, new net.minecraft.world.item.Item.Properties())
    );
    public static final RegistryObject<Item> TRACK_GIANT_IDLER_ITEM = ITEMS.register(
-      "track_giant_idler", () -> new BlockItem((Block)TRACK_GIANT_IDLER_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
+      "track_giant_idler", () -> new com.yourname.radaraddon.vehicle.wheel.GiantPartItem((Block)TRACK_GIANT_IDLER_BLOCK.get(), com.yourname.radaraddon.vehicle.wheel.GiantKind.IDLER, new net.minecraft.world.item.Item.Properties())
    );
    public static final RegistryObject<Item> TRACK_GIANT_ROAD_ITEM = ITEMS.register(
-      "track_giant_road", () -> new BlockItem((Block)TRACK_GIANT_ROAD_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
+      "track_giant_road", () -> new com.yourname.radaraddon.vehicle.wheel.GiantPartItem((Block)TRACK_GIANT_ROAD_BLOCK.get(), com.yourname.radaraddon.vehicle.wheel.GiantKind.ROAD, new net.minecraft.world.item.Item.Properties())
    );
    public static final RegistryObject<Item> TRACK_GIANT_SUSPENSION_ITEM = ITEMS.register(
-      "track_giant_suspension", () -> new BlockItem((Block)TRACK_GIANT_SUSPENSION_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
+      "track_giant_suspension", () -> new com.yourname.radaraddon.vehicle.wheel.GiantPartItem((Block)TRACK_GIANT_SUSPENSION_BLOCK.get(), com.yourname.radaraddon.vehicle.wheel.GiantKind.SUSP, new net.minecraft.world.item.Item.Properties())
    );
    public static final RegistryObject<BlockEntityType<com.yourname.radaraddon.vehicle.wheel.GiantSprocketBlockEntity>> TRACK_GIANT_SPROCKET_BE = BLOCK_ENTITIES.register(
       "track_giant_sprocket",

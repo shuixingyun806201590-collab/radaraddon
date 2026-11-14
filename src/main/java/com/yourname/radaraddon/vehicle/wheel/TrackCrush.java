@@ -120,13 +120,18 @@ public final class TrackCrush {
 	 * 厚 1–{@link #THICK_MAX} 层（天然地形只能 1 层）。
 	 */
 	public static boolean eligible(TrackCrushBlock b) {
-		return b != null && b.loaded() && !b.onShip() && !b.air() && !b.fluid() && !b.blockEntity() && b.solid() && !b.guarded()
-				&& b.hardness() >= 0.0 && b.hardness() <= HARDNESS_MAX && b.thick() >= 1 && b.thick() <= (b.terrain() ? 1 : THICK_MAX);
+		return eligible(b, TrackCrushTier.NORMAL);
 	}
 
-	/** 层数权重：单层只算磨损（0.1），双层 1、三层 3（越厚越难，涨得比层数快）。 */
+	/** 同上，GT-1 R2 按档次（巨型履带墙可以更厚）。 */
+	public static boolean eligible(TrackCrushBlock b, TrackCrushTier tier) {
+		return b != null && b.loaded() && !b.onShip() && !b.air() && !b.fluid() && !b.blockEntity() && b.solid() && !b.guarded()
+				&& b.hardness() >= 0.0 && b.hardness() <= HARDNESS_MAX && b.thick() >= 1 && b.thick() <= (b.terrain() ? 1 : tier.thickMax());
+	}
+
+	/** 层数权重：单层只算磨损（0.1），双层 1、三层 3（越厚越难，涨得比层数快）；GT-1 R2 巨型履带才碾得到的四 / 五 / 六层 6 / 10 / 15。 */
 	public static double weight(int thick) {
-		return thick <= 1 ? 0.1 : thick == 2 ? 1.0 : 3.0;
+		return thick <= 1 ? 0.1 : thick == 2 ? 1.0 : thick == 3 ? 3.0 : thick == 4 ? 6.0 : thick == 5 ? 10.0 : 15.0;
 	}
 
 	/** 前 count 格是不是都只有一层（单层墙：不要什么速度就碾）。 */
@@ -140,19 +145,29 @@ public final class TrackCrush {
 	 * × 参考车重 / 车重（夹在 {@link #MASS_MIN}–{@link #MASS_MAX}）。
 	 */
 	public static double specific(TrackCrushBlock[] up, int count, double mass) {
+		return specific(up, count, mass, TrackCrushTier.NORMAL);
+	}
+
+	/** 同上，GT-1 R2 车重上限按档次。 */
+	public static double specific(TrackCrushBlock[] up, int count, double mass, TrackCrushTier tier) {
 		boolean thin = thin(up, count);
 		double e = 0.0;
 		for (int k = 0; k < count; k++) e += up[k].hardness() * (thin ? THIN_LOSS : weight(up[k].thick()) * J_PER_KG);
-		if (!thin) e *= REF_MASS / Math.max(MASS_MIN, Math.min(MASS_MAX, mass));
+		if (!thin) e *= REF_MASS / Math.max(MASS_MIN, Math.min(tier.massMax(), mass));
 		return e;
 	}
 
 	/** 从接触那格（up[0]）往上连续合格的格数，至多 {@link #COLUMN_MAX}；null = 那一格在船顶以上（不算），到此为止。 */
 	public static int column(TrackCrushBlock[] up) {
+		return column(up, TrackCrushTier.NORMAL);
+	}
+
+	/** 同上，GT-1 R2 按档次。 */
+	public static int column(TrackCrushBlock[] up, TrackCrushTier tier) {
 		if (up == null) return 0;
 		int n = 0;
-		for (int k = 0; k < Math.min(up.length, COLUMN_MAX); k++) {
-			if (!eligible(up[k])) break;
+		for (int k = 0; k < Math.min(up.length, tier.columnMax()); k++) {
+			if (!eligible(up[k], tier)) break;
 			n++;
 		}
 		return n;
@@ -170,9 +185,14 @@ public final class TrackCrush {
 	 * u ≤ {@link #SPEED_MIN} 一律不拆。单层：过门槛就拆；两 / 三层：E = ½ m u² ≥ C = m × {@link #specific} 才拆。碾完剩 √(u² − 2C/m)。
 	 */
 	public static TrackCrushVerdict decide(double mass, double u, TrackCrushBlock[] up) {
-		int count = column(up);
+		return decide(mass, u, up, TrackCrushTier.NORMAL);
+	}
+
+	/** 同上，GT-1 R2 按档次（巨型履带：更厚的墙、更高的列、车重上限更高）。 */
+	public static TrackCrushVerdict decide(double mass, double u, TrackCrushBlock[] up, TrackCrushTier tier) {
+		int count = column(up, tier);
 		boolean moving = mass > 0 && Double.isFinite(mass) && u > SPEED_MIN && Double.isFinite(u);
-		double cost = count > 0 && mass > 0 && Double.isFinite(mass) ? specific(up, count, mass) * mass : 0.0;
+		double cost = count > 0 && mass > 0 && Double.isFinite(mass) ? specific(up, count, mass, tier) * mass : 0.0;
 		double energy = moving ? 0.5 * mass * u * u : 0.0;
 		boolean crush = moving && count > 0 && (thin(up, count) || energy >= cost);
 		return new TrackCrushVerdict(crush, count, cost, energy, crush ? remaining(u, mass, cost) : u);

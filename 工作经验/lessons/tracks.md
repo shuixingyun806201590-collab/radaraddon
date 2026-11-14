@@ -24,6 +24,8 @@
   朝向上的分量 → 28 次转到。汽车也吃反转刹车时顶墙后倒车被刹住、`car_w_tunnel` 放弃 → 只给履带（用户 11-10 说的就是履带）。
   证据：同一棵树上撤掉 / 恢复 RB-1 逐场对比（确定性，无墙钟预算的场景）。注意：GV-9 合成场景（`ledge` 等）寻路有 1 ms / tick 墙钟预算，机器忙时结果会变，
   只凭一次全量失败不能定成回归。
+- GT-1 R2（11-14，巨型履带悬挂动画一卡一卡）：渲染器直接读同步来的 `visComp`（只在收到批量视觉包那一 tick 变）→ 用基类客户端平滑 + 帧间插值的
+  `renderCompression(partial)`（普通车轮本来就这样）；新车轮类画面别再直接读 vis* 字段。
 
 ## 验证
 `test_track_sim.py --verbose`（`kerb/step1d/pit/ramp30` 为 TR-3）、`test_track_assets.py`、`art/track/animcheck.py`；改求解器 / WheelGround 后跑全部车轮类仿真。游戏内按 TR-3 卡第 6 段。

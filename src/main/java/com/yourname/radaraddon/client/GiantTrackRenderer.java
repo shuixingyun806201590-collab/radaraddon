@@ -65,7 +65,7 @@ public class GiantTrackRenderer<T extends BlockEntity> implements BlockEntityRen
 		}
 		BlockPos root = GiantParts.rootOf(be.getBlockPos(), state, kind);
 		Direction f = state.getValue(GiantParts.FACING);
-		double lift = be instanceof GiantRoadBlockEntity rb ? roadLift(rb) : 0.0;
+		double lift = be instanceof GiantRoadBlockEntity rb ? roadLift(rb, partial) : 0.0;
 		ps.pushPose();
 		frame(ps, be.getBlockPos(), f, GiantGeom.footMin(root, f, kind, f), GiantGeom.footMin(root, f, kind, GiantGeom.lateralOf(f)), root.getY());
 		drawPart(ps, vc, kind, 0, 0, 0.0, lift, light, overlay);
@@ -77,7 +77,7 @@ public class GiantTrackRenderer<T extends BlockEntity> implements BlockEntityRen
 		double[] lift = new double[l.size()];
 		boolean[] skip = new boolean[l.size()];
 		for (int i = 0; i < l.size(); i++) {
-			if (l.kinds[i] == GiantKind.ROAD && level.getBlockEntity(l.roots[i]) instanceof GiantRoadBlockEntity rb) lift[i] = roadLift(rb);
+			if (l.kinds[i] == GiantKind.ROAD && level.getBlockEntity(l.roots[i]) instanceof GiantRoadBlockEntity rb) lift[i] = roadLift(rb, partial);
 			skip[i] = l.kinds[i] == GiantKind.ROAD && dmg.wheelGone(i);
 		}
 		double belt = sp.beltPx(partial);
@@ -121,9 +121,9 @@ public class GiantTrackRenderer<T extends BlockEntity> implements BlockEntityRen
 		return (int) Math.round(90.0 + 165.0 * Math.max(0.0, Math.min(1.0, hp / TrackDamage.FULL)));
 	}
 
-	/** 负重轮比静载抬高多少 px（物理减震压缩，客户端同步值）。 */
-	private static double roadLift(GiantRoadBlockEntity rb) {
-		return (rb.compNow() - GiantGeom.STATIC_COMP) * 16.0;
+	/** 负重轮比静载抬高多少 px（物理减震压缩：客户端平滑 + 帧间插值，同普通车轮）。 */
+	private static double roadLift(GiantRoadBlockEntity rb, float partial) {
+		return (rb.compNow(partial) - GiantGeom.STATIC_COMP) * 16.0;
 	}
 
 	/** 移到画面坐标系原点（沿 d 的格坐标 along、横向格坐标 lat、高 y）、绕 y 转到 d、缩到 px。 */
