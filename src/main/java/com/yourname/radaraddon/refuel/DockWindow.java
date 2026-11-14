@@ -20,6 +20,8 @@ public final class DockWindow {
 	public static final int CAP_NONE = 0, CAP_CONTACT = 1, CAP_BOUNCE = 2;
 	public static final int HOLD = 10, TRANSFER = 11;
 	public static final int DROP_GONE = 20, DROP_FAST = 21, DROP_FAR = 22, DROP_NEAR = 23, DROP_ANGLE = 24;
+	/** Let go because the receiver is full ({@link RefuelReel#noteFlow}; user 11-14) - a reason for the HUD and the log. */
+	public static final int DROP_FULL = 25;
 
 	/** Catch radius around the drogue's axis at its mouth (blocks). */
 	public static final double R_CAPTURE = 1.2;

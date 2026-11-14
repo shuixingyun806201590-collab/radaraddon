@@ -231,6 +231,29 @@ public class RefuelHarness {
         ok(!s0.connect() && !s1.connect() && !s2.connect() && s3.connect(), "R6 contact only from a full hose with no cooldown");
         RefuelReel s4 = new RefuelReel(); s4.restore(true); s4.bounce(); s4.restore(false);
         ok(s4.state() == RefuelReel.STOWED && s4.cooldown() == 0 && s4.len() == 0.0, "R6 restore clears the cooldown");
+        // user 11-14 "加满自动脱开吧": full for 2 s -> let go; a dry tanker stays attached
+        RefuelReel fr = new RefuelReel(); fr.restore(true); fr.connect(); boolean early = false;
+        for (int t = 1; t < RefuelReel.FULL_TICKS; t++) early |= fr.noteFlow(true, 100, 0);
+        ok(!early && fr.noteFlow(true, 100, 0), "F1 full for exactly " + RefuelReel.FULL_TICKS + " ticks: let go on the last one");
+        RefuelReel fs = new RefuelReel(); fs.restore(true); fs.connect(); boolean rel = false;
+        for (int t = 0; t < 30; t++) rel |= fs.noteFlow(true, 100, 0);
+        rel |= fs.noteFlow(true, 100, 20);                                   // the receiver took a little: start again
+        for (int t = 1; t < RefuelReel.FULL_TICKS; t++) rel |= fs.noteFlow(true, 100, 0);
+        ok(!rel && fs.noteFlow(true, 100, 0), "F2 one tick of taking fuel restarts the count");
+        RefuelReel fd = new RefuelReel(); fd.restore(true); fd.connect(); boolean dry = false;
+        for (int t = 0; t < 400; t++) dry |= fd.noteFlow(true, 0, 0);
+        ok(!dry && fd.fullTicks() == 0, "F3 the tanker has nothing to give: stays attached");
+        RefuelReel fh = new RefuelReel(); fh.restore(true); fh.connect(); boolean hold = false;
+        for (int t = 0; t < 400; t++) hold |= fh.noteFlow(false, 100, 0);
+        ok(!hold, "F4 not pushed in far enough (hold): never counts as full");
+        RefuelReel ft = new RefuelReel(); ft.restore(true); boolean trail = false;
+        for (int t = 0; t < 400; t++) trail |= ft.noteFlow(true, 100, 0);
+        ok(!trail, "F5 not attached: never");
+        fr.disconnect();
+        ok(fr.state() == RefuelReel.TRAILING && fr.cooldown() == RefuelReel.COOLDOWN && fr.fullTicks() == 0
+                && RefuelLamp.of(fr.state(), fr.cooldown(), false) == RefuelLamp.RED, "F6 let go: trailing, red for 2 s, count cleared");
+        ok(DockWindow.DROP_FULL != DockWindow.DROP_GONE && DockWindow.DROP_FULL != DockWindow.DROP_ANGLE && DockWindow.DROP_FULL >= DockWindow.DROP_GONE,
+                "F6 a reason of its own for the HUD");
     }
 
     // ---------------------------------------------------------------- docking
@@ -389,6 +412,20 @@ public class RefuelHarness {
         Tank sink = new Tank(0, 4000, 1);
         int[] o = RefuelTransfer.settle(greedy, offered(sink, 1), 100);
         ok(greedy.amount + sink.amount + o[2] == 1000 && o[3] == 50, "T6 a pod that gives 50 more than asked: the ledger follows it, overrun 50 reported");
+        // F7 a whole refuel: the probe's buffer (300) empties into the receiver's tank (700) at 40 a tick
+        Tank tp = new Tank(4000, 4000, 1), buf = new Tank(0, 300, 1); int recv = 0; RefuelReel fr = new RefuelReel(); fr.restore(true); fr.connect();
+        int firstNone = -1, released = -1; long total = 4000;
+        for (int t = 0; t < 2000 && released < 0; t++) {
+            int sd = tp.simDrain(RefuelTransfer.RATE), sf = offered(buf, 1).simFill(RefuelTransfer.RATE);
+            int[] q = RefuelTransfer.settle(tp, offered(buf, 1), RefuelTransfer.RATE);
+            if (sf == 0 && firstNone < 0) firstNone = t;
+            if (fr.noteFlow(true, sd, sf)) { released = t; fr.disconnect(); }
+            int pump = Math.min(40, Math.min(buf.amount, 700 - recv)); buf.amount -= pump; recv += pump;
+            total = tp.amount + buf.amount + recv + q[2];
+        }
+        ok(recv == 700 && buf.amount == 300 && total == 4000, "F7 the receiver ends full (700 + 300), nothing made or lost");
+        ok(firstNone >= 0 && released == firstNone + RefuelReel.FULL_TICKS - 1 && fr.state() == RefuelReel.TRAILING,
+                "F7 let go 2 s after it first took nothing (" + firstNone + " -> " + released + ")");
     }
 
     static void lamp() {
@@ -451,10 +488,19 @@ MUTATIONS = [
     ("no touch point", "HoseShape", "boolean addTouch = k > 0 &&", "boolean addTouch = false &&"),
     ("contact ignores cooldown", "RefuelReel", "if (state != TRAILING || cooldown > 0) {\n\t\t\treturn false;", "if (state != TRAILING) {\n\t\t\treturn false;"),
     ("green while only trailing", "RefuelLamp", "if (reelState == RefuelReel.TRAILING) {\n\t\t\treturn AMBER;", "if (reelState == RefuelReel.TRAILING) {\n\t\t\treturn transferring ? GREEN : AMBER;"),
+    ("full: no 2 s wait", "RefuelReel", "return fullTicks >= FULL_TICKS;", "return fullTicks >= 1;"),
+    ("full: a dry tanker lets go too", "RefuelReel", "if (state != CONTACT || !pushedIn || podSimDrain <= 0 || probeSimFill > 0) {",
+     "if (state != CONTACT || !pushedIn || probeSimFill > 0) {"),
+    ("full: counted while still flowing", "RefuelReel", "if (state != CONTACT || !pushedIn || podSimDrain <= 0 || probeSimFill > 0) {",
+     "if (state != CONTACT || !pushedIn || podSimDrain <= 0) {"),
+    ("full: counted before pushed in", "RefuelReel", "if (state != CONTACT || !pushedIn || podSimDrain <= 0 || probeSimFill > 0) {",
+     "if (state != CONTACT || podSimDrain <= 0 || probeSimFill > 0) {"),
+    ("full: count kept after letting go", "RefuelReel", "cooldown = COOLDOWN;\n\t\tfullTicks = 0;\n\t}\n\n\t/**", "cooldown = COOLDOWN;\n\t}\n\n\t/**"),
     ("contact lamp ignores cooldown", "RefuelLamp", "if (cooldown > 0) {\n\t\t\treturn RED;\n\t\t}", "if (cooldown > 0 && reelState != RefuelReel.CONTACT) {\n\t\t\treturn RED;\n\t\t}"),
 ]
 # the float let-out mutant needs its field
-EXTRA = {"float let-out": ("private int state = STOWED, units = 0, cooldown = 0;", "private int state = STOWED, units = 0, cooldown = 0; private double lenF;"),
+EXTRA = {"float let-out": ("private int state = STOWED, units = 0, cooldown = 0, fullTicks = 0;",
+                           "private int state = STOWED, units = 0, cooldown = 0, fullTicks = 0; private double lenF;"),
          "far before fast": ("	private DockWindow() {}", "	private DockWindow() {}\n\tprivate static double chordOf(double[] e, double[] p) { return HoseShape.len(HoseShape.sub(p, e)); }")}
 
 

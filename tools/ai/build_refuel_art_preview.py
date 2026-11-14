@@ -530,12 +530,13 @@ button.b:disabled { opacity: .45; cursor: not-allowed; }
       <li><b>受油管（功能方块，三套通用）</b><span>装在机身上；管子 2 px，往前伸出 1 格（共 2 格长），钢喷嘴</span></li>
     </ul>
     <section class="ask">
-      <h2>已定（11-13）</h2>
+      <h2>已定</h2>
       <ol>
         <li>外观 A<span>B、C 留在页面里只作对照</span></li>
         <li>分段吊舱和单方块吊舱都做<span>"只有方块的"按单方块版本理解；如果不是这个意思，告诉我</span></li>
         <li>什么液体都能运<span>一次一种，不做燃油过滤</span></li>
         <li>软管随速度变形<span>只算管子自己，不对任何一架飞机施力</span></li>
+        <li>加满自动脱开（11-14）<span>推进去后受油机连续 2 秒一点都收不进就松开；加油机没油时仍挂着、亮琥珀灯</span></li>
       </ol>
     </section>
     <p class="note">网页示意，不是游戏截图：光照、灯的亮度以游戏为准；软管和锥套在游戏里由渲染器画（AR-4），这里是同样尺寸的示意几何。</p>
@@ -777,8 +778,9 @@ const PH = [
   { d: 2, l: 'r', t: '收起（红灯：管没放出）' }, { d: 5, l: 'r', t: '放管（红灯：正在放，约 5 秒放满 20 格）' },
   { d: 1.5, l: 'a', t: '放好（琥珀灯：可以对接）' }, { d: 4, l: 'a', t: '受油机靠上来' },
   { d: 1.5, l: 'a', t: '接近：相对速度约 1.3 格/秒' }, { d: 1.2, l: 'a', t: '咔：接住，往前顶 1 格' },
-  { d: 5, l: 'g', t: '输油（绿灯：每秒约 2 桶）' }, { d: 1.5, l: 'a', t: '退出：管子拉回拖曳位置' },
-  { d: 1.2, l: 'r', t: '脱开（红灯）' }, { d: 1.5, l: 'a', t: '琥珀灯：可以再接' }, { d: 4, l: 'r', t: '收管（红灯）' }];
+  { d: 5, l: 'g', t: '输油（绿灯：每秒约 2 桶）' }, { d: 2, l: 'a', t: '加满：停止输油（琥珀灯），满 2 秒自动脱开' },
+  { d: 2, l: 'r', t: '自动脱开（红灯：2 秒内不能再接），受油机退开' }, { d: 1.5, l: 'a', t: '琥珀灯：可以再接' },
+  { d: 4, l: 'r', t: '收管（红灯）' }];
 const TOTAL = PH.reduce((s, p) => s + p.d, 0);
 const WAIT = EXIT.clone().add(new THREE.Vector3(-1.6, -6.2, 25)), PROBE_FWD = new THREE.Vector3(0, 0, -1);
 const ease = u => u * u * (3 - 2 * u), lerpV = (a, b, u) => a.clone().lerp(b, u);
@@ -801,8 +803,8 @@ function stateAt(t, wall, full, axis) {
   else if (i === 4) st.tip = lerpV(pre, full, u);
   else if (i === 5) { st.connected = true; st.tip = lerpV(full, push, e); }
   else if (i === 6) { st.connected = true; st.tip = push.clone().add(wob.clone().multiplyScalar(Math.min(1, u * 4) * Math.min(1, (1 - u) * 4))); st.fuel = 10 * u; }
-  else if (i === 7) { st.connected = true; st.tip = lerpV(push, full, e); st.fuel = 10; }
-  else if (i === 8) { st.tip = lerpV(full, pre, e); st.fuel = 10; }
+  else if (i === 7) { st.connected = true; st.tip = push.clone(); st.fuel = 10; }
+  else if (i === 8) { st.towards = lerpV(push, full, ease(Math.min(1, u * 3))); st.tip = u < .4 ? push.clone() : lerpV(push, pre, ease((u - .4) / .6)); st.fuel = 10; }
   else if (i === 9) { st.tip = lerpV(pre, wait, e); st.fuel = 10; }
   else { st.len = HOSE_LEN * (1 - u); st.stowed = u >= 1; st.tip = wait; st.fuel = 10; }
   if (st.connected) st.end = st.tip.clone();
@@ -895,7 +897,8 @@ function frame(now) {
   const show = !s.stowed && s.len > .02;
   hose && (hose.visible = show); drogue.visible = show;
   if (show) {
-    const pts = s.connected ? shapeAttached(EXIT, s.tip, sw.v, sw.g, HOSE_LEN) : shapeFree(EXIT, sw.v, sw.g, s.len);
+    const pts = s.connected ? shapeAttached(EXIT, s.tip, sw.v, sw.g, HOSE_LEN)
+      : s.towards ? shapeAttached(EXIT, s.towards, sw.v, sw.g, HOSE_LEN) : shapeFree(EXIT, sw.v, sw.g, s.len);
     if (!s.connected) s.end = pts[HS.N];
     else s.len = EXIT.distanceTo(s.tip) + .4;
     const tan = drawHose(pts, s.len);
