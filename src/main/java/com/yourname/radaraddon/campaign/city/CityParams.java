@@ -109,13 +109,20 @@ public final class CityParams {
             /** CITY-34: a tram's span wire wherever the street goes, masts or none (over the capital's square). */
             MUT_LOOSE_SPAN = 45,
             /** CITY-34: no fields round the town (the fringe as it lay). */
-            MUT_NO_FARMS = 46;
+            MUT_NO_FARMS = 46,
+            /** CITY-36: no nature round the town; nature over the town's ground too; every town's nature temperate; earthworks in grass. */
+            MUT_NO_NATURE = 47, MUT_NATURE_ANYWHERE = 48, MUT_ONE_CLIMATE = 49, MUT_GRASS_TURF = 50;
     /**
      * The planner version the town is planned as (CityPlanner.forVersion sets an older town's): CITY-34 (v40, user 11-12 "城市边缘的
      * 过渡问题 ... 首都最明显"): the ground nothing is built on given back as it lay (the grade follows the town, not its radius), the
      * capital's edge in lobes, a tram's span wire only where both its masts stand ("电车的铁轨上放的电线莫名其妙在地标上悬空").
      */
     public int version = CityPlanner.VERSION;
+    /**
+     * CITY-36 (user 11-13 "研究一下怎么做自然景观"): the climate of the land round the town (CityNature.CLIMATES: from the biomes
+     * round its site in the game, CampaignCityClimate) - its fringe's trees, reeds, rocks, its earthworks' turf, its hedges (v42).
+     */
+    public int climate = CityNature.TEMPERATE;
     /** CITY-8: longest river a bridge crosses (water width), and how far beyond the far bank the city goes on. */
     public int bridgeSpan = 40;
     /** CITY-11: the province (the campaign zone) whose style the town takes; -1: by the map region it lies in. */
@@ -147,7 +154,7 @@ public final class CityParams {
         p.branchEvery = branchEvery; p.branchSteps = branchSteps; p.plaza = plaza; p.maxFill = maxFill; p.maxCut = maxCut;
         p.blendRadius = blendRadius; p.blendFill = blendFill; p.blendCut = blendCut; p.lampEvery = lampEvery; p.grid = grid; p.bridgeSpan = bridgeSpan; p.mutation = mutation; p.province = province; p.capital = capital;
         p.gradeSlope = gradeSlope; p.gradeStreet = gradeStreet; p.gradeRim = gradeRim; p.gradeBlend = gradeBlend;
-        p.version = version;
+        p.version = version; p.climate = climate;
         return p;
     }
 }

@@ -54,6 +54,7 @@ final class CampaignCityFelling {
         if (ops != null)
             for (int k = 1; k < ops.length; k++) {
                 int i = ops[k], col = ((w.ox[i] & 15) << 4) | (w.oz[i] & 15);
+                if (w.soft != null && w.soft[i]) continue;          // CITY-36: the land round the town keeps its trees
                 low[col] = Math.min(low[col], w.oy[i]);
                 lowest = Math.min(lowest, w.oy[i]);
             }

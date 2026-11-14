@@ -108,9 +108,8 @@ public class CityFixtureCheck {
   CampaignCityData pv=new CampaignCityData();pv.state[1]=CampaignCityData.BUILDING;
   check(pv.planner[1]==CityPlanner.VERSION&&pv.replanAllowed(1),"a new city takes the current planner version");
   pv.planner[1]=38;boolean v38=pv.replanAllowed(1);   // CITY-32: a v38 town is planned again as it was (CityPlanner.forVersion)
-  pv.planner[1]=39;boolean v39=pv.replanAllowed(1);   // CITY-34: a v39 town is made again as it was too
-  pv.planner[1]=40;boolean v40=pv.replanAllowed(1);   // CITY-35: v41 makes a v40 town again as it was
-  check(CityPlanner.VERSION==41&&v38&&v39&&v40,"CITY-32/34/35: a town begun by planner v38, v39 or v40 goes on building ("+v38+", "+v39+", "+v40+")");
+  boolean older=true;for(int ver=39;ver<CityPlanner.VERSION;ver++){pv.planner[1]=ver;older&=pv.replanAllowed(1);}   // CITY-34..36: every version from v38 up is made again as it was (forVersion)
+  check(CityPlanner.VERSION>=42&&v38&&older,"CITY-32..36: a town begun by planner v38..v"+(CityPlanner.VERSION-1)+" goes on building ("+v38+","+older+")");
   pv.planner[1]=37;boolean building2=pv.replanAllowed(1);
   pv.state[1]=CampaignCityData.BUILT;boolean built2=pv.replanAllowed(1);pv.state[1]=CampaignCityData.BUILDING;
   check(!building2&&built2,"a city begun by another planner version is not re-planned while building ("+building2+"); a built one needs no plan ("+built2+")");
