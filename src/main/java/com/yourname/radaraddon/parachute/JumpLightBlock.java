@@ -36,8 +36,9 @@ public class JumpLightBlock extends Block {
 
 	public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
 	public static final BooleanProperty GO = BooleanProperty.create("go");
-	private static final VoxelShape SOUTH = box(4, 3, 0, 12, 13, 5), NORTH = box(4, 3, 11, 12, 13, 16),
-			EAST = box(0, 3, 4, 5, 13, 12), WEST = box(11, 3, 4, 16, 13, 12);
+	/** v2: the bracket, the box and the lamps' visors (user 11-14 "灯的模型需要改"). */
+	private static final VoxelShape SOUTH = box(4, 0.5, 0, 12, 15.5, 6), NORTH = box(4, 0.5, 10, 12, 15.5, 16),
+			EAST = box(0, 0.5, 4, 6, 15.5, 12), WEST = box(10, 0.5, 4, 16, 15.5, 12);
 
 	public JumpLightBlock() {
 		super(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_GRAY).strength(1.5F, 6.0F).sound(SoundType.METAL).noOcclusion()

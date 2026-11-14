@@ -95,34 +95,45 @@ def cable_tex():
 
 
 def housing_tex():
-    """The jump light's box: olive paint, a dark rim, rivets, a light lip."""
-    o, rim, lip, rivet = hx("#4e5539"), hx("#2b2f20"), hx("#6a7350"), hx("#353a28")
+    """v2 (user 11-14 "灯的模型需要改"): flat olive paint with a faint grain - no rim lines (the faces are small and of every size,
+    a rim drawn into the sheet showed as stripes)."""
+    rnd = random.Random(47)
+    o = hx("#4e5539")
     im = Image.new("RGBA", (16, 16), o)
     px = im.load()
-    for i in range(16):
-        px[i, 0] = px[i, 15] = px[0, i] = px[15, i] = rim
-    for i in range(1, 15):
-        px[i, 1] = px[1, i] = lip
-    for (x, y) in ((3, 3), (12, 3), (3, 12), (12, 12)):
-        px[x, y] = rivet
+    for y in range(16):
+        for x in range(16):
+            px[x, y] = shade(o, 1.0 + (rnd.random() - 0.5) * 0.08)
+    return im
+
+
+def bezel_tex():
+    """The lamps' rings and visors: dark gunmetal, a lighter grain."""
+    rnd = random.Random(1943)
+    c = hx("#34372f")
+    im = Image.new("RGBA", (16, 16), c)
+    px = im.load()
+    for y in range(16):
+        for x in range(16):
+            px[x, y] = shade(c, 1.0 + (rnd.random() - 0.5) * 0.12)
     return im
 
 
 def lens_tex(colour, lit):
-    """A round lamp: a bright core, the colour round it, a darker rim; unlit, the colour dull and dark."""
+    """A lamp's glass at 1:1: the lens face shows the 4 x 4 texels 6..9 - a pixel circle (its corners the ring's gunmetal),
+    lit a hot core and a pale glint top-left in the colour, unlit the colour dull and dark with a faint glint. Elsewhere
+    the colour, darker (the lens's sides)."""
     c = hx(colour)
-    im = Image.new("RGBA", (16, 16), shade(c, 0.35))
+    ring = hx("#34372f")
+    im = Image.new("RGBA", (16, 16), shade(c, 0.6 if lit else 0.24))
     px = im.load()
-    for y in range(16):
-        for x in range(16):
-            r = ((x - 7.5) ** 2 + (y - 7.5) ** 2) ** 0.5
-            if lit:
-                k = 1.35 if r < 3 else 1.1 if r < 5.5 else 0.8 if r < 7.2 else 0.45
-            else:
-                k = 0.42 if r < 5.5 else 0.33 if r < 7.2 else 0.25
-            px[x, y] = shade(c, k)
-    if lit:
-        px[5, 5] = px[6, 5] = px[5, 6] = (255, 255, 255, 255)
+    for y in range(6, 10):
+        for x in range(6, 10):
+            corner = x in (6, 9) and y in (6, 9)
+            px[x, y] = ring if corner else shade(c, 1.0 if lit else 0.34)
+    for (x, y) in ((8, 8), (8, 7), (7, 8)):
+        px[x, y] = shade(c, 1.3) if lit else shade(c, 0.4)
+    px[7, 7] = (255, 236, 226, 255) if lit else shade(c, 0.62)
     return im
 
 
@@ -141,25 +152,43 @@ def cable_model():
     return model(t, els, "PC-6 anchor line cable (radaraddon, tools/ai/gen_t5_static_line_art.py)")
 
 
+#: v2 lamp geometry (block px): centres; a gunmetal ring of radius 3 (a 4-6-6-6-6-4 pixel circle), the lens 4 across
+LAMP_Y = {"red": 11.0, "green": 4.5}
+
+
+def lamp(name, cy, lit_tex):
+    """One signal lamp facing south: the gunmetal ring (two boxes, a pixel circle), the round lens standing a little proud of
+    it (its face the lens sheet's 4 x 4 centre at 1:1, the corners drawn in the ring's colour), a three-sided visor."""
+    sides = ("south", "east", "west", "up", "down")
+    ring = {d: "#bezel" for d in sides}
+    lens = {d: lit_tex for d in sides}
+    return [
+        box(f"{name} ring", (5.0, cy - 2.0, 3.5), (11.0, cy + 2.0, 4.0), ring, faces=sides),
+        box(f"{name} ring", (6.0, cy - 3.0, 3.5), (10.0, cy + 3.0, 4.05), ring, faces=sides),
+        box(f"{name} lamp", (6.05, cy - 1.95, 3.5), (9.95, cy + 1.95, 4.35), lens, faces=sides,
+            uv={"south": [6, 6, 10, 10], "east": [6, 7.6, 10, 8.4], "west": [6, 7.6, 10, 8.4], "up": [6, 7.6, 10, 8.4], "down": [6, 7.6, 10, 8.4]}),
+        box(f"{name} visor", (4.7, cy + 3.0, 3.5), (11.3, cy + 3.5, 6.0), ring, faces=sides),
+        box(f"{name} visor", (4.75, cy + 0.5, 3.5), (5.2, cy + 3.05, 5.4), ring, faces=sides),
+        box(f"{name} visor", (10.8, cy + 0.5, 3.5), (11.25, cy + 3.05, 5.4), ring, faces=sides),
+    ]
+
+
 def light_model(go):
+    """v2 (user 11-14 "灯的模型需要改", screenshot: the lens sheet squeezed onto a 5 x 3 face, a flat box on a big plate, two
+    flat slats for hoods): a slim olive box on a narrow wall bracket, two round signal lamps - red over green - each a
+    gunmetal ring, a round lens at 1:1 and a three-sided visor; the lit lens full bright (forge_data)."""
     red = "radaraddon:block/jump_light_red_" + ("off" if go else "on")
     green = "radaraddon:block/jump_light_green_" + ("on" if go else "off")
-    t = {"particle": "radaraddon:block/jump_light", "body": "radaraddon:block/jump_light", "red": red, "green": green}
+    t = {"particle": "radaraddon:block/jump_light", "body": "radaraddon:block/jump_light", "bezel": "radaraddon:block/jump_light_bezel",
+         "red": red, "green": green}
     els = [
-        box("wall plate", (3, 2, 0), (13, 14, 0.5), "#body", cull=("north",)),
-        box("housing", (4, 3, 0.4), (12, 13, 4.2), "#body"),
-        box("red lamp", (5.5, 8.5, 3.8), (10.5, 11.5, 4.6), {"south": "#red", "east": "#body", "west": "#body", "up": "#body", "down": "#body"},
-            faces=("south", "east", "west", "up", "down")),
-        box("green lamp", (5.5, 4.5, 3.8), (10.5, 7.5, 4.6), {"south": "#green", "east": "#body", "west": "#body", "up": "#body", "down": "#body"},
-            faces=("south", "east", "west", "up", "down")),
-        box("red hood", (5, 11.6, 3.8), (11, 12.2, 5.6), "#body", faces=("south", "east", "west", "up", "down")),
-        box("green hood", (5, 7.6, 3.8), (11, 8.2, 5.6), "#body", faces=("south", "east", "west", "up", "down")),
+        box("wall bracket", (6.5, 0.5, 0), (9.5, 15.5, 0.6), "#body", cull=("north",)),
+        box("housing", (4.0, 1.0, 0.5), (12.0, 15.0, 3.5), "#body"),
     ]
-    lit = els[2] if not go else els[3]
+    els += lamp("red", LAMP_Y["red"], "#red") + lamp("green", LAMP_Y["green"], "#green")
+    lit = next(e for e in els if e["name"] == ("green lamp" if go else "red lamp"))
     lit["faces"]["south"]["forge_data"] = {"block_light": 15, "sky_light": 15}
-    lit["faces"]["south"]["uv"] = [0, 0, 16, 16]
-    (els[3] if not go else els[2])["faces"]["south"]["uv"] = [0, 0, 16, 16]
-    return model(t, els, "PC-6 jump light (radaraddon, tools/ai/gen_t5_static_line_art.py)")
+    return model(t, els, "PC-6 jump light v2 (radaraddon, tools/ai/gen_t5_static_line_art.py)")
 
 
 def cable_blockstate():
@@ -264,6 +293,7 @@ def main():
     t5_sheet().save(RES / "textures/entity/t5_pack.png")
     cable_tex().save(RES / "textures/block/static_line_cable.png")
     housing_tex().save(RES / "textures/block/jump_light.png")
+    bezel_tex().save(RES / "textures/block/jump_light_bezel.png")
     for colour, name in (("#e0402f", "red"), ("#3fd65a", "green")):
         for lit in (True, False):
             lens_tex(colour, lit).save(RES / f"textures/block/jump_light_{name}_{'on' if lit else 'off'}.png")
