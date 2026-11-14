@@ -22,7 +22,9 @@ public final class ShipEligibility {
 	/** Our own blocks allowed besides the namespaces. */
 	public static final List<String> OWN = List.of("radaraddon:slide_rail", "radaraddon:slide_rail_drive");
 	/** Explicitly refused although in an allowed namespace (absolute position in their NBT, review N1). */
-	public static final List<String> DENY = List.of("create:belt");
+	public static final List<String> DENY = List.of("create:belt",
+			// its top-level "Source" is its display source, which the kinetic sanitizer strips (gate-2 re-review R3)
+			"create:display_link");
 
 	public enum Reason {
 		SELECTION_STALE("选中已失效（船变了、滑轨被拆或超过 30 秒），请重新选中船上的滑轨"),
@@ -56,7 +58,9 @@ public final class ShipEligibility {
 		SETTLING("还在落轨，稍等"),
 		DUPLICATE_SUSPECTED("这个结构对应的旧船仍然存在（可能是崩溃留下的两份），已拒绝变回，请管理员处理"),
 		CREATE_FAILED("建船失败（结构未改动）"),
-		CHECK_FAILED("结构自检失败（未改动）");
+		CHECK_FAILED("结构自检失败（未改动）"),
+		NOT_READY("船还没加载完成，稍后再试"),
+		RAIL_UNREADABLE("读不到这条地面滑轨线路");
 
 		public final String text;
 

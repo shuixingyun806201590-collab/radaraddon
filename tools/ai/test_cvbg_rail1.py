@@ -23,6 +23,7 @@ SOURCES = [
     "transition/InstallPort.java",
     "transition/ReleasePort.java",
     "transition/TransitionSteps.java",
+    "transition/WriteOrder.java",
     "transition/rail/RailPath.java",
     "transition/rail/CarriageDynamics.java",
     "transition/rail/CarriageSweep.java",
@@ -269,8 +270,9 @@ public class Rail1Harness {
         f = good(); f.speed = Double.NaN; ok(only(f, ShipEligibility.Reason.TOO_FAST), "4. NaN speed refused");
         ok(ShipEligibility.whitelisted("minecraft:oak_planks") && ShipEligibility.whitelisted("create:shaft")
            && ShipEligibility.whitelisted("radaraddon:slide_rail") && !ShipEligibility.whitelisted("radaraddon:ship_ai_core")
-           && !ShipEligibility.whitelisted("create:belt") && !ShipEligibility.whitelisted("valkyrienskies:ship_helm"),
-           "4. whitelist");
+           && !ShipEligibility.whitelisted("create:belt") && !ShipEligibility.whitelisted("valkyrienskies:ship_helm")
+           && !ShipEligibility.whitelisted("create:display_link"),
+           "4. whitelist (display link denied: its Source is not kinetic, re-review R3)");
     }
 
     // ---- 5 TransitionLedger -----------------------------------------------------------------------------------------
@@ -303,6 +305,13 @@ public class Rail1Harness {
         ok(!a.equals(sample(0, 30, "6", false, 2, 32.0f)), "5. furnace NBT one value changed: differs");
         ok(!a.equals(sample(0, 30, "5", false, 1, 32.0f)), "5. one glue box less: differs");
         ok(a.equals(sample(0, 30, "5", false, 2, 0.0f)), "5. kinetic Speed/Network differ: equal");
+        {
+            // re-review R1: brittle cells (wire, rails, diodes) are written after every support, order kept per group
+            List<String> cells = List.of("wire1", "stone1", "rail", "stone2", "wire2", "plank");
+            List<String> order = WriteOrder.brittleLast(cells, x -> x.startsWith("wire") || x.equals("rail"));
+            ok(order.equals(List.of("stone1", "stone2", "plank", "wire1", "rail", "wire2")),
+               "5. write order: non-brittle first, brittle last, stable (gate-2 re-review R1) " + order);
+        }
         {
             TransitionLedger cap = new TransitionLedger(); cap.blockEntity(be("create:shaft", 9, "Speed", 32.0f, "Network", 123L));
             TransitionLedger fresh = new TransitionLedger(); fresh.blockEntity(be("create:shaft", 9, "NeedsSpeedUpdate", (byte) 1));
@@ -934,6 +943,8 @@ MUTATIONS = [
      "if (!f.notRoundTrip.isEmpty()) out.add(", "if (false) out.add(", "no round-trip refusal (gate-2 H2)"),
     ("transition/rail/RailPath.java",
      "if (d == null || d.length < 5 || d[4] < 1 || d[4] > MAX_NODES) {", "if (d == null) {", "decode trusts the node count (gate-2 low)"),
+    ("transition/WriteOrder.java",
+     "			if (brittle.test(c)) {", "			if (false) {", "brittle cells written in map order (gate-2 re-review R1)"),
 ]
 
 

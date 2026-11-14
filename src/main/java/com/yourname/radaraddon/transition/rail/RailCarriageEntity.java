@@ -68,6 +68,7 @@ public class RailCarriageEntity extends AbstractContraptionEntity {
 	 * server's time sync pulls it back; the end pose equals the on-rail pose, so running ahead just waits there.
 	 */
 	private long clientSettleStart = Long.MIN_VALUE;
+	private boolean discardRetryLogged;
 	private double clientSettleT;
 
 	public RailCarriageEntity(EntityType<?> type, Level level) {
@@ -380,7 +381,14 @@ public class RailCarriageEntity extends AbstractContraptionEntity {
 			return;
 		}
 		if (released && !level().isClientSide()) {
-			discard();                                // a discard that threw last tick (gate-2 review low item): retry
+			try {
+				discard();                            // a discard that threw last tick (gate-2 review low item): retry
+			} catch (RuntimeException e) {
+				if (!discardRetryLogged) {
+					discardRetryLogged = true;
+					RadarAddonMod.LOGGER.error("[CVBG] rail carriage {}: discard keeps failing (emptied, inert)", getId(), e);
+				}
+			}
 			return;
 		}
 		super.tick();

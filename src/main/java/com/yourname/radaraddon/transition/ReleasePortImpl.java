@@ -159,7 +159,8 @@ final class ReleasePortImpl implements ReleasePort {
 		written.clear();
 		glueSpawned.clear();
 		Map<BlockPos, BlockState> wanted = new LinkedHashMap<>();
-		for (StructureBlockInfo info : c.getBlocks().values()) {
+		// brittle cells after their supports (re-review R1)
+		for (StructureBlockInfo info : ShipyardBlockWriter.placementOrder(c.getBlocks().values())) {
 			BlockPos pos = s0.offset(info.pos());
 			written.add(pos);                       // before the write: a half-written cell is cleared on rollback too
 			ShipyardBlockWriter.write(level, pos, s0, info, c.railStorage());

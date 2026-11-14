@@ -63,6 +63,11 @@ public final class InstallPortImpl implements InstallPort {
 	private ItemEntityGuard drops;
 	private final Set<BlockPos> written = new HashSet<>();
 	private final List<SuperGlueEntity> glueRespawned = new ArrayList<>();
+	/**
+	 * Cells still in the world whose storage write-back handed back (re-review R2): a vault / toolbox handler Create
+	 * took over IS the block entity's own inventory, so the carriage must forget it before it is emptied.
+	 */
+	private final Set<BlockPos> storageReturned = new HashSet<>();
 	private final String name;
 
 	InstallPortImpl(ServerLevel level, Object ship, ShipFacts facts, boolean targetClear, BlockPos anchor, List<BlockPos> cells,
@@ -156,8 +161,15 @@ public final class InstallPortImpl implements InstallPort {
 	 */
 	@Override
 	public long packetBytes() {
+		// the spawn data as the entity writes it: the structure plus the rail state and path (re-review low item)
 		CompoundTag spawn = new CompoundTag();
 		spawn.put("Contraption", capture.writeNBT(true));
+		net.minecraft.nbt.ListTag st = new net.minecraft.nbt.ListTag();
+		for (double d : state.encode()) {
+			st.add(net.minecraft.nbt.DoubleTag.valueOf(d));
+		}
+		spawn.put("RailState", st);
+		spawn.putLongArray("RailPath", state.encodePath());
 		if (com.simibubi.create.content.contraptions.ContraptionData.isTooLargeForSync(spawn)) {
 			log("spawn data too large for Create's sync (" + com.simibubi.create.content.contraptions.ContraptionData.packetSize(spawn)
 					+ ")", null);
@@ -280,10 +292,12 @@ public final class InstallPortImpl implements InstallPort {
 	public void writeBack() {
 		written.clear();
 		glueRespawned.clear();
+		storageReturned.clear();
 		RailCarriageContraption c = capture;
 		List<BlockPos> touched = new ArrayList<>();
 		Map<BlockPos, BlockState> wanted = new LinkedHashMap<>();
-		for (StructureBlockInfo info : captured.values()) {
+		// brittle cells after their supports (re-review R1)
+		for (StructureBlockInfo info : ShipyardBlockWriter.placementOrder(captured.values())) {
 			BlockPos pos = anchor.offset(info.pos());
 			MountedStorage ms = c.railStorage().itemCells().get(info.pos());
 			com.simibubi.create.content.contraptions.MountedFluidStorage mf = c.railStorage().fluidCells().get(info.pos());
@@ -295,6 +309,8 @@ public final class InstallPortImpl implements InstallPort {
 			} else if ((ms != null && ms.isValid()) || (mf != null && mf.isValid())) {
 				ShipyardBlockWriter.writeStorageOnly(level, pos, info, c.railStorage());
 				touched.add(pos);
+				storageReturned.add(info.pos());
+				c.railStorage().forget(info.pos());   // the world holds it now; emptying the carriage must not touch it
 			}
 		}
 		ShipyardBlockWriter.restoreStates(level, wanted);
@@ -330,6 +346,10 @@ public final class InstallPortImpl implements InstallPort {
 		for (StructureBlockInfo info : captured.values()) {
 			BlockPos pos = anchor.offset(info.pos());
 			if (level.getBlockState(pos).getBlock() != info.state().getBlock()) {
+				continue;
+			}
+			if (storageReturned.contains(info.pos())) {
+				drop.add(info.pos());                        // its storage went back to the world: the world keeps it
 				continue;
 			}
 			MountedStorage ms = c.railStorage().itemCells().get(info.pos());

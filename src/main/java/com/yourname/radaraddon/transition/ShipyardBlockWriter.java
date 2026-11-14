@@ -83,6 +83,12 @@ public final class ShipyardBlockWriter {
 		return tag;
 	}
 
+	/** Cells in write order: non-brittle first, brittle last (gate-2 re-review R1, Create's BlockMovementChecks.isBrittle). */
+	public static java.util.List<StructureBlockInfo> placementOrder(java.util.Collection<StructureBlockInfo> cells) {
+		return WriteOrder.brittleLast(cells,
+				i -> com.simibubi.create.content.contraptions.BlockMovementChecks.isBrittle(i.state()));
+	}
+
 	/**
 	 * Second pass after every cell of a structure is written (gate-2 review H2): a cell whose state an earlier write's
 	 * {@code onPlace} changed (redstone wire written before its power source, rail shape, hopper ENABLED...) gets its

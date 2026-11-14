@@ -37,6 +37,9 @@ public final class BlockEntityRoundTrip {
 				continue;
 			}
 			String id = String.valueOf(ForgeRegistries.BLOCKS.getKey(info.state().getBlock()));
+			if (!ShipEligibility.whitelisted(id) || bad.contains(id)) {
+				continue;                                 // refused anyway / already listed (one log line per id)
+			}
 			try {
 				String diff = diff(info, base);
 				if (diff != null) {

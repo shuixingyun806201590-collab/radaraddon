@@ -64,12 +64,12 @@ public final class ShipToCarriage {
 		}
 		if (!VS2ShipOps.deleteReady(level, ship)) {
 			// §3.5-1: the old ship must be deletable now, or nothing is touched
-			return tell(player, TransitionOutcome.refused(ShipEligibility.Reason.SELECTION_STALE));
+			return tell(player, TransitionOutcome.refused(ShipEligibility.Reason.NOT_READY));
 		}
 		RailPath path = RailPathScan.scan(level, groundRail);
 		if (path == null) {
 			return tell(player, TransitionOutcome.refused(VsPhysics.isShipyardBlock(level, groundRail)
-					? ShipEligibility.Reason.TARGET_ON_SHIP : ShipEligibility.Reason.CHECK_FAILED));
+					? ShipEligibility.Reason.TARGET_ON_SHIP : ShipEligibility.Reason.RAIL_UNREADABLE));
 		}
 		long shipId = sel.shipId();
 		BlockPos anchor = sel.shipRail().immutable();
@@ -98,7 +98,9 @@ public final class ShipToCarriage {
 			}
 		}
 		f.unloadedChunks = unloaded.size();
-		f.boxVolume = (long) (max.getX() - min.getX() + 1) * (max.getY() - min.getY() + 1) * (max.getZ() - min.getZ() + 1);
+		// the box itself (VS's max edge is exclusive, gate-2 review); the scan adds one harmless row of air
+		f.boxVolume = (long) (Math.ceil(yard.maxX) - Math.floor(yard.minX)) * (long) (Math.ceil(yard.maxY) - Math.floor(yard.minY))
+				* (long) (Math.ceil(yard.maxZ) - Math.floor(yard.minZ));
 		List<BlockPos> cells = new ArrayList<>();
 		Set<String> off = new LinkedHashSet<>(), coords = new LinkedHashSet<>();
 		if (unloaded.isEmpty() && f.boxVolume <= ShipEligibility.MAX_BOX_VOLUME) {

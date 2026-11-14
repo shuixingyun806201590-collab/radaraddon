@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：步骤①闸门 1 已过；步骤②闸门 2 结论"修后合"（§8.2），H1–H4/M1–M7/低项已修，待复审；步骤③未开工
+- 状态：步骤①闸门 1 已过；步骤②闸门 2 复审"修后合"（§8.2），遗留 R1–R3 与低项已修，待复核 R1/R2；步骤③未开工
 - 来源：策划卡 [PL-017](../plans/PL-017-cvbg-transition-carrier-group-20261112.md) P1 的第一个切片；用户 11-12 直接指定"目前先做一个东西：滑轨方块"（原话见第 1 段）
 - 执行：Claude Opus 5.5 / 高（CVBG 会话 session_01AcTM7N5CF8tNpLYrLo5bzp）；允许替代：无
 - 准入：能推送 GitHub；能跑 javac 离线测试；能用 mapped Forge/Create/VS jar 做本卡文件的类型检查（`scratchpad/mcenv/check.sh`，做不到须在第 6 段写明并降级为"仅替身编译"）
@@ -224,6 +224,13 @@
 - [ ] 逐条对照 TK-016 不变量
 
 ## 6 结果（执行者填）
+### 步骤② 闸门 2 复审返修（R1–R3 + 低项）——编译通过（类型检查），运行待验
+- R1：新纯类 `WriteOrder.brittleLast`，`ShipyardBlockWriter.placementOrder` 按 Create `BlockMovementChecks.isBrittle` 先写非脆、后写脆性格（同 Create `addBlocksToWorld` 两段）；变回 `writeShip` 与安装回滚 `writeBack` 都走；`restoreStates` 保留。
+- R2：`writeBack` 对仍在世界里的格回写存储后 `forget` 掉结构里的这格存储（保险库/工具箱的 handler 就是方块实体自己的库存），并记入 `storageReturned`；`reconcileRemainder` 对这些格判"世界保留"。
+- R3：`create:display_link` 进 `DENY`。
+- 低：丢弃重试包 try/catch、只记一次；往返探针只探白名单内的格、日志按 id 去重；`packetBytes` 拼上 `RailState`/`RailPath` 再量；`deleteReady` 拒绝改用新理由 `NOT_READY`，`path == null` 用 `RAIL_UNREADABLE`；`boxVolume` 按 AABB 本身算（上沿开区间），恰好 64³ 不再被拒。
+- 验证：`check.sh` 8 个改动文件 `errors in given files: 0`；`RESULT pass=151 fail=0`、`MUTATIONS 31/31 caught`（新增写入顺序断言与变异、显示链接拒绝断言）；`workspace.py check` PASS。
+
 ### 步骤② 闸门 2 返修（Fable 审代码"修后合"，见 §8.2）——编译通过（类型检查），运行待验
 - H1：`InstallPortImpl.captureIntoCarriage` 填充后调 `startMoving(level)`（抛异常 = 捕获失败、世界未动）。
 - H2：① `TransitionLedger.KINETIC_KEYS` 补 `NeedsSpeedUpdate/AddedStress/AddedCapacity`；② `ShipyardBlockWriter.restoreStates`：全部格写完后，状态被别格 `onPlace` 改掉的同方块格原样再写一次（变回与安装回滚写回都走）；③ 新 `BlockEntityRoundTrip`：安装前对每个非存储 BE 走写入器同一路径（共用 `prepareTag`）在另一位置（1024, y+1, 1024）脱离世界读入再存出，指纹不等或抛异常 → 新拒绝理由 `NOT_ROUND_TRIP` 并列出 id。
@@ -308,4 +315,5 @@
 - 顺带证实：VS `shipAABB` 上沿开区间（多扫一排无害）；写入船坞格后质心同步更新；VS 自动删"已加载且质量 <1e-8"的船，质量恰为 0 的未加载船永不加载。闸门 3 提醒见 §7。
 - 验收：10 完成；11 未达成（H1/H2/H3）；12 部分；12a、13a、16 运行待验；13、15 部分；移交 4 被 H1 挡住、5 静态核对通过。
 → 已全部修（§6"闸门 2 返修"），待复审。
+**闸门 2 复审（`0e2f4321`）**：同一会话，`claude-fable-5-2`。结论 **修后合**（仍未过）。H1/H3/H4/M1–M7/低项确认已修；实跑 150/0、30/30，类型检查 0 错，试合并 `adec6298` 无冲突。遗留：R1（高）写入顺序——脆性方块先于支撑块写入自毁，变回必回滚、回滚写回丢块（审查说明上轮建议的"第二遍恢复状态"本身不够）；R2（中，本轮引入）回滚 `emptyAll` 清掉仍在世界里的保险库/工具箱共享库存；R3（中/低）显示链接 `Source` 被当动能键清掉；低项 5 条。R1、R2 修后只复核这两处。→ 已修（§6"闸门 2 复审返修"），待复核。
 **闸门 3**：（待填）
