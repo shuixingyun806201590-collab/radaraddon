@@ -1,6 +1,6 @@
 # SHD-2 BSL v8.4 光影兼容精进：盘点、风险排序、首批修复
 
-- 状态：进行中（第一批已合 integrate@21c4e0fb；第二批自发光待审；第三批烟尘、第四批嵌套渲染诊断在做）
+- 状态：待审（第一批已合 integrate@21c4e0fb；第二批自发光、第三批烟、第四批嵌套渲染诊断已推；#1 的修复只写了方案，未实现）
 - 来源：用户 11-14 “修我们的 mod 对光影包的兼容，GPT 做过，需要精进，目标光影 BSL v8.4”
 - 执行：Claude Fable 5.2（云会话 SHD-2）；允许替代：无
 - 准入：能推送 GitHub；本卡执行环境无完整依赖库（`libs/` 不在仓库），不能整模组编译，不能进游戏
@@ -100,13 +100,13 @@
 
 | # | 项 | 推断的症状 | 证据 | 处置 |
 |---|---|---|---|---|
-| 1 | 导弹追踪墙屏、潜望镜墙屏离线抓帧在光影下嵌套 `renderLevel` | 推断：每次抓帧整条延迟管线加阴影图再跑一遍，掉帧；TAA 历史和曝光平滑留下镜头画面，玩家下一帧拖影或亮度跳；潜望镜分支先绑 640×360 自有目标再渲染，画面可能只有一角或是旧帧 | `MissileChaseFeedCapture.java:372,412`、`PeriscopeFeedCapture.java:415,602-631` 都只查 GUI 是否打开，没有查光影；上轮卡只写了潜望镜“实时镜像” | **等用户反馈**。影响最大但必须实机确认；改法是照上轮“借一帧世界渲染”的固定镜头做法 |
+| 1 | 导弹追踪墙屏、潜望镜墙屏离线抓帧在光影下嵌套 `renderLevel` | 推断：每次抓帧整条延迟管线加阴影图再跑一遍，掉帧；TAA 历史和曝光平滑留下镜头画面，玩家下一帧拖影或亮度跳；潜望镜分支先绑 640×360 自有目标再渲染，画面可能只有一角或是旧帧 | `MissileChaseFeedCapture.java:372,412`、`PeriscopeFeedCapture.java:415,602-631` 都只查 GUI 是否打开，没有查光影；上轮卡只写了潜望镜“实时镜像” | 第四批加了诊断（5.6），主路径未改；修复方案见 5.6，实机证实后再做 |
 | 2 | 世界标记（3.1 前两行，22 条路线）法线是相机的上方向 | 推断：白天标记、光束的亮度和冷暖随抬头低头变化，线性亮度约差 2 到 3 倍；从飞机上俯视地面标记时最明显 | 基线 `WorldColorBuffer.java:56` 写死 `normal(0, 1, 0)`，位置已乘相机旋转而模型视图是单位阵；BSL `gbuffers_entities.glsl:247,253-255,288`、`forwardLighting.glsl:77-78` | **已修**（5.1） |
 | 3 | 纯发光几何进了阴影图 | 推断：照明弹光斑（最大 11 格宽）在地面投出一块影子；CIWS 曳光、着舰灯光晕、子母弹标记同理 | `IlluminationShellRenderer.java:83-87`、`CiwsRounds.java:37`、`LandingLensRenderer.java:52`、`ClusterSubRenderer.java:55`；BSL `shadow.glsl:80-86` 只看贴图透明度；Oculus SHADOW_LIGHTNING 透明度测试关 | **已修**（5.2） |
 | 4 | 屏幕类被当成受光表面 | 推断：传感器显示屏、操作台 CRT、机载雷达屏白天过亮发白、夜里偏橙、处在影子里变暗；雷达画面颜色不准 | `SensorDisplayRenderer.java:227-315`、`ConsoleCrtRenderer.java:157`、`AirborneRadarBlockEntityRenderer.java:85`，都用 text 类型加全亮光照；方块实体批次里落到 gbuffers_block | **已修**（5.4，第二批） |
 | 5 | 世界标记整体是“受光”而不是“自发光” | 推断：标记和激光白天随日照变、夜里偏暖（白变淡橙、蓝变暗），进影子变暗 | 同 #2；`forwardLighting.glsl:93-94,121` | **已修**（5.3，第二批）：16 条信息类路线改自发光；扬尘、烟、舱体、冲击波 6 条仍受光 |
-| 6 | 全亮的烟（20 种彩色尾烟、几种黑灰烟） | 推断：蓝、青、紫、白烟偏橙或变暗，夜里发光 | `bread/` 下 Newtrailsmoke* 等 `getLightColor` 返回 15728880；BSL gbuffers_textured 受光 | 等用户反馈 |
-| 7 | 巨幅烟面与火球（核烟最大 40 格宽、Warium 烟与火、音爆扬尘约 110 格宽） | 推断：整块朝向相机的面片逐像素吃阴影图，转动视角时影子边在烟上移动；夜里发黑；远处被雾盖住 | `Nukesmoke2Particle`、`WariumLargeSmokeParticle`、`SonicDustParticle`；BSL `gbuffers_textured.glsl:157-161` | 等用户反馈 |
+| 6 | 全亮的烟（20 种彩色尾烟、几种黑灰烟） | 推断：蓝、青、紫、白烟偏橙或变暗，夜里发光 | `bread/` 下 Newtrailsmoke* 等 `getLightColor` 返回 15728880；BSL gbuffers_textured 受光 | **已修**（5.5，第三批）：26 种 |
+| 7 | 巨幅烟面与火球（核烟最大 40 格宽、Warium 烟与火、音爆扬尘约 110 格宽） | 推断：整块朝向相机的面片逐像素吃阴影图，转动视角时影子边在烟上移动；夜里发黑；远处被雾盖住 | `Nukesmoke2Particle`、`WariumLargeSmokeParticle`、`SonicDustParticle`；BSL `gbuffers_textured.glsl:157-161` | 不改：这是光影对所有粒子的统一处理，从我们这边改不了逐像素阴影；夜里发黑对烟是合理的；没有实机画面证明它“错”。其中全亮的大烟（SmokeParticle、Nukesmoke3）随 5.5 一起改了 |
 | 8 | 低透明度被 10% 阈值切断 | 推断：光矛模块镜片、充能条、热鳍片的弱发光在 10% 以下不显示，出现时是跳出来的；吊舱/潜望镜显示屏的 6% 底色消失；履带印、扫雷索、音爆水汽和扬尘淡出末段突然消失 | `LanceModuleRenderer.java:94-95,104,126`、`LaserPodLivePainter.java:37`、`PeriscopeLivePainter.java:57`、`TrackEffects.java:325`、`SonicDustParticle.java:86` | 低；等用户反馈 |
 | 9 | 实体后阶段的半透明物在延迟阶段之前 | 推断：履带印、淡出中的扫雷索的雾和 AO 按背后深度算；贴地物体影响小 | `TrackEffects.java:308`、`LineChargeClientLines.java:74,120` | 低 |
 | 10 | 僚机光电的 Embeddium 视锥替换没有区分阴影阶段 | 推断：吊舱视角下阴影地形可能被按玩家视锥裁，影子缺块 | `MixinEmbeddiumWingmanEoTerrain.java:24`；是否真的在阴影阶段被调用未核实 | 低，未证实 |
@@ -142,6 +142,20 @@
 - 贴图颜色逐顶点不可知，只能乘一个常数：0.33 接近全范围最小最大误差（中间调约亮 0.08，纯白约暗 0.09，显示刻度）。
 - 接入 10 处取 buffer：`SensorDisplayRenderer` 8 处（含边框底板、视频源、HUD 玻璃、导弹追踪画面）、`ConsoleCrtRenderer` 1 处、`AirborneRadarBlockEntityRenderer` 1 处。无光影、阴影阶段、非 BSL 光影下返回的就是原版 `text` / `textSeeThrough` 的 buffer。
 
+### 5.5 全亮的烟在光影下吃环境光（#6，第三批）
+- 证据：BSL 没有粒子专用程序，粒子落到 `gbuffers_textured`，按粒子自己的光照值受光。全亮光照图换算成方块光项是线性 (1.34, 0.93, 0.53)（回归脚本从安装包的 `BLOCKLIGHT_*` 和 `forwardLighting.glsl` 算出并断言），再叠加天空光：蓝、青、白烟偏橙或变暗，夜里像自己在发光。
+- 新增顶层类 `client/PackSmokeLight.of(worldLight)`：无光影返回全亮 15728880（原值），有光影返回所在位置的环境光。光影状态每 250 ms 重读一次。
+- 26 个烟粒子类的 `getLightColor` 改为调它：17 种 Newtrailsmoke 彩烟、Newblacktrailsmoke、Bluetrailsmokesmall、Whitetrailsmoke1、Autocannontrailsmoke2、Fireballtanshetrailsmoke、Firesurpportsmoke1、Nukesmoke3、SmokeParticle、WariumSmokeShrapnel。火焰、火花、曳光、爆炸火球、照明弹保持全亮。
+- 改后与本来就吃环境光的同族烟（Whitetrailsmoke2 等）一致；代价是夜里彩烟会变暗（和其他烟一样）。对所有光影包生效，不限 BSL：全亮光照图被当成强方块光是光影包的通行做法，但只有 BSL 是读源码核实的。
+- 明确不改（证据不足，写在风险表）：巨幅烟面的逐像素阴影（#7）；音爆扬尘和水汽淡出末段被 10% 阈值切掉（#8）——切掉时不透明度本来就只剩 10%，推断几乎看不出，只是寿命短了约两成；爆炸闪光类粒子吃环境光、夜里偏暗（原生就是如此）。
+
+### 5.6 嵌套世界渲染的诊断与修复方案（#1，第四批）
+- 诊断（已实现，不改抓帧路径）：新增 `client/display/NestedLevelProbe` 和 `NestedLevelStats`。光影开启时，对导弹追踪 / 导引头墙屏和潜望镜离线抓帧，每路每秒最多打一行 INFO，只在该秒有活动时打：
+  `[SHD2-NESTED] feed=<名> renders=<嵌套渲染次数> total_ms= max_ms= skipped=<该抓没抓的次数> stale=<渲染了但没有新画面进屏的次数> max_gap_ms=<两次出新画面的最长间隔> window_ms=`
+  feed 名：`missile_chase`、`missile_seeker`、`periscope_main`（水中/乘坐，走主目标）、`periscope_direct`（装了 Oculus 的直写分支）、`periscope_plain`。不开光影时不计时、不打日志。
+- 采证方法（给 Grok）：BSL 开，分别放一块导弹追踪墙屏和一块潜望镜墙屏，各看 30 秒，再关掉 BSL 重复（此时应没有该前缀的日志）。`grep "SHD2-NESTED"`。判读：`max_ms` 是玩家那一帧多付的时间，超过约 16 ms 就是肉眼可见的卡顿；`stale>0` 说明抓帧抛了异常；`max_gap_ms` 远大于抓帧间隔说明画面停住。同时请目视记录：墙屏画面是否只有一角或是旧画面、玩家视角是否拖影或亮度跳。**`stale` 只能发现“没有拷进屏”，发现不了“拷进去的是错画面”，后者只能目视。**
+- 修复方案（未实现）：把这两路改成上轮 `FixedFeedCapture` 的“借一帧世界渲染”——到点时把下一帧玩家世界渲染的相机换成镜头，在 HUD 之前拷走合成好的主颜色，再把上一帧玩家画面贴回，整帧只跑一遍光影管线。导弹追踪每 200–500 ms 抓一次，潜望镜每 700–2800 ms 一次，借帧会让玩家画面在那一帧停住，所以要同时限制借帧频率（建议 ≥500 ms）。实现时放在默认关闭的客户端配置开关后面，诊断日志证实问题、实机确认借帧方案无拖影后再改默认值。导引头灰度后处理改用 `WorldOpticPass` 的只写颜色做法，不再往主目标写深度。
+
 存档/网络：无改动。主通道与各独立通道协议未变。
 
 ## 6 验收（不许删改）
@@ -163,6 +177,13 @@
 9. BSL 下屏幕取到信标布局的类型，顶点为 BLOCK 布局、颜色乘系数、透明度平方、光照图与 UV 不变、带法线；灰阶显示差 < 0.10；无光影、非 BSL、阴影阶段取到的就是原版 `RenderType.text` / `textSeeThrough` 同一个实例 → 同脚本（真实 `RenderType`，已引导原版注册表）；不乘系数、阴影阶段不回原版的两个变异体必须失败。
 10. 游戏内检查项（运行待验）：BSL 开，白天、夜里、站在影子里看同一块雷达显示屏 / 操作台 CRT / 蓝图复核框 / 激光吊舱光束，亮度和颜色基本一致，不发白、不偏橙；BSL 关画面与部署前一致；换一个非 BSL 光影包，标记和屏幕仍可见（走受光通道）。
 
+第三、四批追加（11–14）：
+
+11. 无光影时 26 种烟的光照值仍是 15728880；有光影时等于所在位置的环境光（洞里、火把旁、正午露天、全亮四个取值）→ `test_bsl_smoke_light.py`（真实 `PackSmokeLight`）；光影下仍返回全亮的变异体必须失败。同脚本核对 26 个类已接入、抽查的 8 个火焰/火花/曳光类没有接入。
+12. 诊断只在光影开启时计数；每路每秒最多一行；行内次数、总耗时、最大耗时、跳过、旧帧、最大间隔与输入一致；一秒内 5000 次抓帧只出一行 → `test_bsl_nested_probe.py`（真实 `NestedLevelProbe`/`NestedLevelStats`，注入时钟和输出）；“无光影也计时”“不节流”两个变异体必须失败。
+13. 诊断没有改抓帧行为：两个抓帧类去掉探针行后，渲染、绑定、拷贝、视口、清屏、相机和恢复语句与 21c4e0fb 逐行相同 → 同脚本。
+14. 游戏内检查项（运行待验）：BSL 开，彩色尾烟颜色正常、夜里不自发光；按 5.6 的采证方法取 `SHD2-NESTED` 日志并目视墙屏。
+
 ## 7 自检
 
 - [x] 已推送，提交号见第 8 段
@@ -183,7 +204,8 @@
   - 旧五项全部通过（基线与改后各跑一遍）。
 - 编译：整模组未编译。运行：**全部运行待验**，没有任何实机画面。
 - 第二批（自发光）：`test_bsl_emissive.py` 通过。标记灰阶最大显示差 0.046，屏幕 0.090，饱和色亮通道 0.043、暗通道最多被抬高 0.252（BSL 色调映射白路径所致，未反推时更高）。四个变异体全部失败。八个脚本（新 3、旧 5）全过。整模组未编译；运行待验。
-- 没做：#1（第四批加诊断）、#6 到 #10。
+- 第三批（烟）：`test_bsl_smoke_light.py` 通过，变异体失败。第四批（诊断）：`test_bsl_nested_probe.py` 通过，两个变异体失败。十个脚本（新 5、旧 5）全过。整模组未编译；运行待验。
+- 没做：#1 的修复（只有方案和诊断）、#7 到 #11，原因见风险表“处置”列。
 - 部署影响：只改客户端渲染类，无协议变化；但从 STRIKE-1 起两端须用同一个 jar，所以仍须双端同 jar 全退再进。
 
 ## 9 风险与未知
