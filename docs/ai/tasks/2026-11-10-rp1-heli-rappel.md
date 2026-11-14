@@ -93,6 +93,18 @@
   - VS 渲染插值的实际延迟（取了 7 tick 余量）。
   - VS Addition 的 `ExtendedEntityDragger` 是否读同一份拖拽信息（本模组已有它的 Mixin，说明服务器上装着它）。
 
+## 3c 第三轮：爬到顶按 W 翻上飞机（用户 11-14 "我玩家在顶端时无法W向前走上飞机只能挂在那"）
+- 分支 `fix/rappel-anchor`（从 integrate-20261014@3f6260ad0 拉出）；执行 Claude Opus 5.5，编译 / 实机 Grok 4.7。
+- 原因（按代码推出，未实机复现）：挂架吊在舱门外横梁下，绳顶 = 挂架底面；爬到顶时头顶到挂架，脚还在门槛下约一格（门槛高于原版 0.6 的台阶高度），而爬绳每 tick 把人拉回绳线 0.3 以内，按 W 只是顶着机身爬不动，也挪不进门。
+- 修法（只加不改吊机爬绳；只对绳降绳生效）：
+  - `RappelMath`：`atTop`（头在绳顶下 0.6 内或更高）、`topOut`（按住 W + 在顶端 + 前方有东西）、`topRelease`（站住了，或脚下 0.6 内有地面，且已离开绳线 → 松手）、`topHold`（离绳线最多 `TOP_REACH = 2.0`）、`letGo`（顶端时握绳距离放宽到 2.2）。常数：`TOP_NEAR 0.6`、`TOP_AHEAD 1.7`、`TOP_FLOOR 0.6`。
+  - 客户端 `RappelClient.toppingOut`：前方探测 = 膝盖 / 腰部高度往前的射线（机身、墙）或往前方脚下探地面（爬过门槛后门洞里膝盖腰部高度是空的），都走 `WorldShipRayClip.clip`（地形 + 所有船）；`floorUnder` 探脚下 0.6。
+  - `CraneRopeClimbClient.after`：绳降绳且正在翻上去时，不再拉回绳线；脚下有地面就松手（最多落 0.6）；还没到能站的地方，最多离绳 2.0 就停住，不在半空松手。`RappelClient.posed` 的扯脱距离在顶端放宽（保留原 `LET_GO` 字样）。
+  - 服务端 `CraneRopeClimb.rappelNear` + `RappelTrail.nearTop`：翻的过程中（头在顶端、离绳线 2.2 内、不高过绳顶一个身高）仍算"在绳上"，不误判飞行 / 摔落。
+- 验证：`python tools/ai/test_rappel_topout.py` 13/13（真实类经 javac；方块世界模型：修改前按 W 永远上不去，修改后站上舱内地板并松手；面朝空处 / 绳中段 / 不按 W 照旧；甲板离绳 2.25 时停在 2.0 处不掉；服务端判定；9 个变异全抓到）。`test_rappel` 54/54、`test_rappel_mp` 19/19、`test_crane_rope_climb` 31/31（旧断言未改）。Java 只做了语法解析（本环境无 MC jar / Gradle）。
+- **待验（实机）**：挂架装在伸出舱门 1–2 格的横梁下，爬到顶面向舱门按住 W：先贴着机身往上，再跨进舱门站稳；面朝外按 W 不会飘走；动着的直升机上同样能翻进去；专用服不被踢、不摔伤。
+- 挂架模型的问题（用户 11-14 "radaraddon:rappel_anchor 模型有点问题"）：待用户说明具体哪里不对（按游戏角度渲染核对过：与设计一致，无闪烁面）。
+
 ## 4 验收
 - **`tools/ai/test_rappel.py`（53 项）**：
   - javac 跑真 `RappelMath`：绳长；7 格/秒下滑；潜行停住、前进爬升；短绳挂尾；跟随平移、绳长变化和转向；200 tick 漂移加转向中始终在绳上；服务端容许下落大于下滑速度。

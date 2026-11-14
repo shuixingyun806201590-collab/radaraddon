@@ -164,6 +164,20 @@ public final class CraneRopeClimbClient {
 			CraneRopeGrip.letGo(CraneRopeClimbMath.COOLDOWN);
 			return;
 		}
+		if (CraneRopeGrip.rappel() && RappelClient.toppingOut(p, top)) {
+			// RP-1 r3: climbing off at a rappel rope's top - no pull back to the line; over something to stand on, let go;
+			// never further than the reach (nothing to fall into short of the deck)
+			double off = Math.sqrt(ox * ox + oz * oz);
+			if (com.yourname.radaraddon.rappel.RappelMath.topRelease(p.onGround(), RappelClient.floorUnder(p), off)) {
+				CraneRopeGrip.letGo(CraneRopeClimbMath.COOLDOWN);
+				return;
+			}
+			double[] r = com.yourname.radaraddon.rappel.RappelMath.topHold(ox, oz);
+			if (r[0] != 0.0 || r[1] != 0.0) {
+				p.move(MoverType.SHULKER, new Vec3(r[0], 0.0, r[1]));
+			}
+			return;
+		}
 		double[] h = CraneRopeClimbMath.hold(ox, oz);
 		if (h[0] != 0.0 || h[1] != 0.0) {
 			p.move(MoverType.SHULKER, new Vec3(h[0], 0.0, h[1]));

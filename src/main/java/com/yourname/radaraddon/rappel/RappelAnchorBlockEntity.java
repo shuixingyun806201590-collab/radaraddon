@@ -96,6 +96,11 @@ public class RappelAnchorBlockEntity extends BlockEntity {
 		return trail.distance(feet, ticks);
 	}
 
+	/** RP-1 r3, server: climbing off at this rope's top within the last {@code ticks} ticks (RappelTrail.nearTop). */
+	public boolean trailTop(double[] feet, double height, int ticks) {
+		return trail.nearTop(feet, height, ticks);
+	}
+
 	/** RP-1 r2, server: the rope top's largest one-tick drop in the last {@code ticks} ticks (a helicopter coming down). */
 	public double trailDescent(int ticks) {
 		return trail.descent(ticks);

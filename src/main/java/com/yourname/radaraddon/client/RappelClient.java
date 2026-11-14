@@ -6,8 +6,11 @@ import com.yourname.radaraddon.crane.CraneRopeSeg;
 import com.yourname.radaraddon.rappel.RappelAnchorBlockEntity;
 import com.yourname.radaraddon.rappel.RappelMath;
 import com.yourname.radaraddon.vs2.VsPhysics;
+import com.yourname.radaraddon.vs2.WorldShipRayClip;
+import com.yourname.radaraddon.vs2.WorldShipRayHit;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
@@ -25,8 +28,8 @@ import net.minecraftforge.fml.common.Mod;
  * hanging at the rope's end ({@link RappelMath#hangLift}). Landing lets go (CraneRopeClimbClient).</li>
  * </ul>
  * Moves collide with the world (MoverType.SHULKER, as the crane rope). RP-1 r2: while any rope holds the local player,
- * VS's ship drag is cleared every tick (VsPhysics.clearShipDrag) - the rope is the only thing carrying them. Top-level
- * class.
+ * VS's ship drag is cleared every tick (VsPhysics.clearShipDrag) - the rope is the only thing carrying them. RP-1 r3:
+ * climbing off at the top ({@link #toppingOut}, RappelMath.topOut). Top-level class.
  */
 @Mod.EventBusSubscriber(modid = com.yourname.radaraddon.RadarAddonMod.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class RappelClient {
@@ -63,8 +66,9 @@ public final class RappelClient {
 		CraneRopeGrip.remember(s);
 		// the move may have touched the hull (VS then marks the ship as stood on): no drag at the end of this tick either
 		VsPhysics.clearShipDrag(p);
+		// torn off the rope: past CraneRopeClimbMath.LET_GO, or past the top-out reach at the top (RP-1 r3)
 		if (CraneRopeClimbMath.toPlayer(arr(s.top), arr(s.bottom), new double[] {p.getX(), p.getY(), p.getZ()})[2]
-				> CraneRopeClimbMath.LET_GO) {
+				> Math.max(CraneRopeClimbMath.LET_GO, RappelMath.letGo(p.getY() + p.getBbHeight(), s.top.y))) {
 			CraneRopeGrip.letGo(CraneRopeClimbMath.COOLDOWN);
 		}
 	}
@@ -98,6 +102,45 @@ public final class RappelClient {
 				p.setDeltaMovement(v.x, 0.0, v.z);
 			}
 		}
+	}
+
+	/**
+	 * RP-1 r3: the local player is climbing off at the top of the rappel rope whose top is {@code top} (RappelMath.topOut):
+	 * forward held, the head at the anchor, and terrain or a ship ahead within RappelMath.TOP_AHEAD past the body - a hull
+	 * or wall at knee or waist height, or a floor to stand on (probed down from waist height to just under the feet: once
+	 * the player has risen past the sill, the door opening ahead is empty at those heights).
+	 */
+	public static boolean toppingOut(LocalPlayer p, Vec3 top) {
+		boolean forward = p.input.forwardImpulse > 0.0F;
+		double head = p.getY() + p.getBbHeight();
+		if (!forward || !RappelMath.atTop(head, top.y)) {
+			return false;
+		}
+		float yaw = p.getYRot() * Mth.DEG_TO_RAD;
+		Vec3 f = new Vec3(-Mth.sin(yaw), 0.0, Mth.cos(yaw));
+		double reach = p.getBbWidth() * 0.5 + RappelMath.TOP_AHEAD;
+		boolean ahead = false;
+		for (double up : new double[] {0.3, 1.0}) {
+			Vec3 from = p.position().add(0.0, up, 0.0);
+			WorldShipRayHit h = WorldShipRayClip.clip(p.level(), from, from.add(f.scale(reach)), -1L);
+			if (h != null && !h.miss()) {
+				ahead = true;
+				break;
+			}
+		}
+		for (double d = p.getBbWidth() * 0.5 + 0.3; !ahead && d <= reach + 1.0E-6; d += 0.45) {
+			Vec3 from = p.position().add(f.scale(d)).add(0.0, 1.2, 0.0);
+			WorldShipRayHit h = WorldShipRayClip.clip(p.level(), from, from.add(0.0, -1.8, 0.0), -1L);
+			ahead = h != null && !h.miss();
+		}
+		return RappelMath.topOut(forward, head, top.y, ahead);
+	}
+
+	/** RP-1 r3: terrain or a ship within RappelMath.TOP_FLOOR under the local player's feet (climbing off: let go there). */
+	static boolean floorUnder(LocalPlayer p) {
+		Vec3 from = p.position().add(0.0, 0.05, 0.0);
+		WorldShipRayHit h = WorldShipRayClip.clip(p.level(), from, from.add(0.0, -0.05 - RappelMath.TOP_FLOOR, 0.0), -1L);
+		return h != null && !h.miss();
 	}
 
 	private static double[] arr(Vec3 v) {
