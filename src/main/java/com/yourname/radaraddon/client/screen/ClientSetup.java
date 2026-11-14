@@ -183,10 +183,20 @@ public class ClientSetup {
                 com.yourname.radaraddon.client.CarTireRenderer::new);
         event.registerBlockEntityRenderer(RadarAddonMod.TRACK_BE.get(),
                 com.yourname.radaraddon.client.TrackRenderer::new);
+        event.registerBlockEntityRenderer(RadarAddonMod.TRACK_BIG_END_BE.get(),
+                com.yourname.radaraddon.client.TrackBigEndRenderer::new);
+        event.registerBlockEntityRenderer(RadarAddonMod.TRACK_GIANT_SPROCKET_BE.get(),
+                com.yourname.radaraddon.client.GiantTrackRenderer::new);
+        event.registerBlockEntityRenderer(RadarAddonMod.TRACK_GIANT_ROAD_BE.get(),
+                com.yourname.radaraddon.client.GiantTrackRenderer::new);
+        event.registerBlockEntityRenderer(RadarAddonMod.TRACK_GIANT_PART_BE.get(),
+                com.yourname.radaraddon.client.GiantTrackRenderer::new);
         event.registerEntityRenderer(RadarAddonMod.THROWN_TRACK.get(),
                 com.yourname.radaraddon.client.ThrownTrackRenderer::new);
         event.registerEntityRenderer(RadarAddonMod.THROWN_WHEEL.get(),
                 com.yourname.radaraddon.client.ThrownWheelRenderer::new);
+        event.registerEntityRenderer(RadarAddonMod.GIANT_THROWN_TRACK.get(),
+                com.yourname.radaraddon.client.GiantThrownTrackRenderer::new);
         event.registerBlockEntityRenderer(RadarAddonMod.EMALS_TRACK_BE.get(),
                 com.yourname.radaraddon.client.EmalsTrackRenderer::new);
         event.registerBlockEntityRenderer(RadarAddonMod.ARREST_SHEAVE_BE.get(),

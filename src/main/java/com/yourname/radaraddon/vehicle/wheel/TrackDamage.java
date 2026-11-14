@@ -76,8 +76,13 @@ public final class TrackDamage {
 	 * {@link TrackPose#loopDy}（下移大了方块里只剩端轮 / 履带板可打）。
 	 */
 	public static int part(WheelKind kind, int type, int dy, int dz, int dropPx, double s, double y) {
+		return part(kind, type, dy, dz, dropPx, s, y, 0);
+	}
+
+	/** BE-1 同上，{@code big} = 本格这一头装着大端轮：没有小端轮可打（大轮不挨打），端格有没有负重轮按大端轮。 */
+	public static int part(WheelKind kind, int type, int dy, int dz, int dropPx, double s, double y, int big) {
 		boolean end = type == TrackPose.FRONT_END || type == TrackPose.REAR_END || type == TrackPose.SINGLE;
-		if (end) {
+		if (end && big == 0) {
 			boolean front = type == TrackPose.FRONT_END;
 			double es = type == TrackPose.SINGLE ? 0.0 : front ? dz : -dz;
 			double ey = type == TrackPose.SINGLE ? TrackPose.singleCentre(kind, 0.0) : (front ? TrackPose.idlerY(kind) : TrackPose.sprocketY(kind)) + dy;
@@ -86,7 +91,7 @@ public final class TrackDamage {
 		}
 		int drop = TrackPose.clampDrop(dropPx);
 		boolean road = type == TrackPose.MID || end && type != TrackPose.SINGLE
-				&& TrackPose.endRoad(kind, type == TrackPose.FRONT_END, TrackPose.loopDy(dy, drop), dz);
+				&& TrackPose.endRoad(kind, type == TrackPose.FRONT_END, TrackPose.loopDy(dy, drop, big), dz, big);
 		if (road && Math.hypot(s, y - (drop == 0 ? TrackPose.HUB_Y : TrackPose.HUB_Y - drop)) <= TrackPose.roadRadius(kind) * 16.0) return ROAD;
 		return BELT;
 	}

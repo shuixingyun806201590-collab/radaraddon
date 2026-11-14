@@ -20,6 +20,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import geometry as G  # noqa: E402
+import bigend as BE  # noqa: E402
 import texture as T  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools/ai"))
 import zfight_lib as ZF  # noqa: E402
@@ -259,27 +260,49 @@ def block_model(kind, variant, mirror):
 
 # ---------------- Java 物品模型（中间格：安装板 + 侧裙 + 挡泥板 + 负重轮 + 下段 4 块履带板；只用合法旋转） ----------------
 
-def to_item_model(mdl, kind, interleave=False, christie=False):
-    """interleave：IL-1 重型交错负重轮履带的物品图标（负重轮换成交错的两只单片轮 + 短梁）；christie：CH-1 克里斯蒂大胶胎负重轮。"""
+def _vv_item_cube(c):
+    """VV-1 物品图标：弹簧骨骼静止时转 −90° 朝上（建模沿 +z）——长方块绕骨骼枢轴转 90° 仍是长方块，直接换算成朝上的那块。"""
+    if c["bone"] != "vv_spring":
+        return c
+    py, pz = G.VV_SEAT_Y + G.VV_SEAT_HALF[1], 8.0
+    (x0, y0, z0), (sx, sy, sz) = c["min"], c["size"]
+    lo = [x0, py + (z0 - pz), pz - (y0 + sy - py)]
+    return dict(c, min=lo, size=[sx, sz, sy], pivot=[c["pivot"][0], lo[1] + sz / 2, lo[2] + sy / 2])
+
+
+def to_item_model(mdl, kind, interleave=False, christie=False, vvss=False):
+    """interleave：IL-1 重型交错负重轮履带的物品图标（负重轮换成交错的两只单片轮 + 短梁）；christie：CH-1 克里斯蒂大胶胎负重轮；
+    vvss：VV-1 谢尔曼 VVSS 一整组（两个辐条轮在 z ±8、挂在方块下面 VV_DROP，中间支架 / 弹簧座 / 竖弹簧 / 托带轮；两臂斜着，物品模型转不了那个角，不画）。"""
     sc = G.KINDS[kind]["item_scale"]
     cubes = []
     il = set(G.IL_BONES) - {"il_arm"}
     for c in mdl.cubes:
-        if (interleave or christie) and c["bone"] == "road":
+        if (interleave or christie or vvss) and c["bone"] == "road":
             continue
-        if c["bone"] == "ch_road" and not christie:
+        if c["bone"] == "ch_road" and not christie or (c["bone"] == "vv_road" or c["bone"] in G.VV_BONES) and not vvss:
             continue
-        if not (c["item"] or (interleave and c["bone"] in il)):
+        if not (c["item"] or (interleave and c["bone"] in il) or (vvss and c["bone"] in G.VV_BONES)):
+            continue
+        # VV-3 两臂建模水平、姿态才转到斜着指向轮心，图标里不画；支架斜边 / 托带轮支臂 / 托板斜段（任意角）物品模型转不了，只画正着的块
+        if vvss and c["bone"] in ("vv_arm_f", "vv_arm_r"):
+            continue
+        if vvss and c["bone"] in G.VV_BONES and c["rot"][0] and not any(abs(c["rot"][0] - a) < 1e-6 for a in LEGAL_ROT):
             continue
         # 履带板只有一块骨骼（整排由排尾格重复画）；物品图标在下段摆 4 块（z −6, −2, 2, 6）
-        for dz in ((-6.0, -2.0, 2.0, 6.0) if c["bone"] == "link" else (0.0,)):
+        dzs = (-6.0, -2.0, 2.0, 6.0) if c["bone"] == "link" else (0.0,)
+        if vvss and c["bone"] == "vv_road":
+            dzs = (-8.0 - G.VV_WHEEL_DZ, 8.0 + G.VV_WHEEL_DZ)   # VV-3 组内两轮各往外挪
+            c = dict(c, min=[c["min"][0], c["min"][1] - G.VV_DROP, c["min"][2]], pivot=[c["pivot"][0], c["pivot"][1] - G.VV_DROP, c["pivot"][2]])
+        elif vvss and c["bone"] in G.VV_BONES:
+            dzs, c = (-8.0,), _vv_item_cube(c)
+        for dz in dzs:
             lo = [c["min"][0] + 8, c["min"][1], c["min"][2] + 8 + dz]
             hi = [lo[j] + c["size"][j] for j in range(3)]
             cubes.append((dict(c, pivot=[c["pivot"][0], c["pivot"][1], c["pivot"][2] + dz]), lo, hi))
     ys = [v for _, lo, hi in cubes for v in (lo[1], hi[1])] + [0.0, 16.0]
     mid = (8.0, (min(ys) + max(ys)) / 2, 8.0)
     q = lambda v, j: r4(8.0 + (v - mid[j]) * sc)
-    elements = statics_java(kind, "mid", False, q)
+    elements = [] if vvss else statics_java(kind, "mid", False, q)   # VV-1 不画安装板
     for c, lo, hi in cubes:
         faces = {}
         for f in G.FACES:
@@ -311,7 +334,8 @@ def variant_for(side, front, back, skirt=True):
     return v, side == "left"
 
 
-def blockstate(kind):
+def blockstate(kind, single=None):
+    """single：所有状态都用这一个方块模型（VV-1 VVSS 的空模型）。"""
     rot = {"north": 0, "east": 90, "south": 180, "west": 270}
     out = {}
     for f in ("north", "east", "south", "west"):
@@ -321,16 +345,73 @@ def blockstate(kind):
                     for skirt in (False, True):
                         v, mirror = variant_for(side, front, back, skirt)
                         y = (rot[f] + (180 if side == "left" else 0)) % 360
-                        e = {"model": "radaraddon:block/" + model_name(kind, v, mirror)}
+                        e = {"model": "radaraddon:block/" + (single or model_name(kind, v, mirror))}
                         if y:
                             e["y"] = y
                         out[f"back={str(back).lower()},facing={f},front={str(front).lower()},side={side},skirt={str(skirt).lower()}"] = e
     return {"variants": out}
 
 
+def big_blockstate():
+    """BE-1 大端轮方块状态：朝向 × 侧，全指向空方块模型（不画静态件）。"""
+    rot = {"north": 0, "east": 90, "south": 180, "west": 270}
+    out = {}
+    for f, y in rot.items():
+        for side in ("left", "right"):
+            e = {"model": "radaraddon:block/track_big_end"}
+            if y:
+                e["y"] = y
+            out[f"facing={f},side={side}"] = e
+    return {"variants": out}
+
+
+def big_item_model(mdl, code):
+    """BE-1 大端轮物品图标：那只轮子（齿 / 辐条按物品模型不许的角，不画）+ 不转的轮毂座；居中缩放。"""
+    wheel = "big_sprocket" if code == G.BIG_SPROCKET else "big_idler"
+    cubes = [c for c in mdl.cubes if (c["bone"] == wheel and c["item"]) or c["bone"] == "big_hub"]
+    sc = 0.55
+    mid = (8.0, G.BIG_Y, 8.0)
+    q = lambda v, j: r4(8.0 + (v - mid[j]) * sc)
+    elements = []
+    for c in cubes:
+        lo = [c["min"][0] + 8, c["min"][1], c["min"][2] + 8]
+        hi = [lo[j] + c["size"][j] for j in range(3)]
+        faces = {}
+        for f in G.FACES:
+            u, v, w, h = face_uv(c, f)
+            faces[f] = {"uv": [r4(u / UV), r4(v / UV), r4((u + w) / UV), r4((v + h) / UV)], "texture": "#track"}
+        e = {"from": [q(lo[j], j) for j in range(3)], "to": [q(hi[j], j) for j in range(3)], "faces": faces}
+        if any(c["rot"]):
+            e["rotation"] = {"angle": r4(c["rot"][0]), "axis": "x",
+                             "origin": [q(c["pivot"][0] + 8, 0), q(c["pivot"][1], 1), q(c["pivot"][2] + 8, 2)]}
+        elements.append(e)
+    return {
+        "credit": "radaraddon big track end wheel (original), generated by art/track/build.py",
+        "textures": {"track": TEXTURE, "particle": TEXTURE},
+        "elements": elements,
+        "display": {
+            "gui": {"rotation": [25, 225, 0], "translation": [0, 0, 0], "scale": [0.62, 0.62, 0.62]},
+            "ground": {"translation": [0, 3, 0], "scale": [0.3, 0.3, 0.3]},
+            "fixed": {"scale": [0.6, 0.6, 0.6]},
+            "thirdperson_righthand": {"rotation": [75, 45, 0], "translation": [0, 2.5, 0], "scale": [0.375, 0.375, 0.375]},
+            "firstperson_righthand": {"rotation": [0, 45, 0], "scale": [0.4, 0.4, 0.4]},
+        },
+    }
+
+
 def loot(block):
     return {"type": "minecraft:block", "pools": [{"rolls": 1, "bonus_rolls": 0.0,
             "entries": [{"type": "minecraft:item", "name": f"radaraddon:{block}"}],
+            "conditions": [{"condition": "minecraft:survives_explosion"}]}]}
+
+
+def layered_loot(block, top):
+    """IB-1 叠层方块：掉 layers 个（同海泡菜：每层一个 set_count，按方块状态 layers 判）。"""
+    fns = [{"function": "minecraft:set_count", "count": float(k), "add": False,
+            "conditions": [{"condition": "minecraft:block_state_property", "block": f"radaraddon:{block}", "properties": {"layers": str(k)}}]}
+           for k in range(2, top + 1)]
+    return {"type": "minecraft:block", "pools": [{"rolls": 1, "bonus_rolls": 0.0,
+            "entries": [{"type": "minecraft:item", "name": f"radaraddon:{block}", "functions": fns}],
             "conditions": [{"condition": "minecraft:survives_explosion"}]}]}
 
 
@@ -389,7 +470,11 @@ def preview_payload(models, png_b64, replays, mark_b64=""):
                        "BOGIE_PIN_DZ": G.BOGIE_PIN_DZ, "BOGIE_SPRING_AT": G.BOGIE_SPRING_AT,
                        "TBAR_R": G.TBAR_R, "PLATE_TOP": G.PLATE_TOP, "PLATE_HALF": G.PLATE_HALF, "DEAD_TILT": G.DEAD_TILT,
                        "DEAD_SLIDE": G.DEAD_SLIDE, "ARM_MID_X": G.ARM_MID_X, "BOOM_MID_X": G.BOOM_MID_X,
-                       "IL_DZ": G.IL_DZ, "IL_BEAM_END": G.IL_BEAM_END, "IL_BEAM_OVER": G.IL_BEAM_OVER}}
+                       "IL_DZ": G.IL_DZ, "IL_BEAM_END": G.IL_BEAM_END, "IL_BEAM_OVER": G.IL_BEAM_OVER,
+                       "VV_DROP": G.VV_DROP, "VV_PIN_Y": G.VV_PIN_Y, "VV_PIN_DZ": G.VV_PIN_DZ, "VV_SEAT_Y": G.VV_SEAT_Y,
+                       "VV_SEAT_HALF": G.VV_SEAT_HALF[1], "VV_SEAT_GAIN": G.VV_SEAT_GAIN, "VV_SEAT_GAP": G.VV_SEAT_GAP,
+                       "VV_SEAT_LOW": G.VV_SEAT_LOW, "VV_CAP_Y": G.VV_CAP_Y, "VV_ROLLER_Y": G.VV_ROLLER_Y, "VV_ROLLER_R": G.VV_ROLLER_R, "VV_ROLLER_TOUCH": G.VV_ROLLER_TOUCH, "VVB_DROP": G.VVB_DROP, "VVB_WHEEL_R": G.VVB_WHEEL_R, "VVB_WHEEL_DY": G.VVB_WHEEL_DY, "VVB_HUB": G.VVB_HUB, "VVB_PIN_Y": G.VVB_PIN_Y, "VVB_PIN_DZ": G.VVB_PIN_DZ, "VVB_ROLLER_Y": G.VVB_ROLLER_Y, "VVB_ROLLER_R": G.VVB_ROLLER_R, "VVB_ROLLER_Z": G.VVB_ROLLER_Z, "IB_R": G.IB_R, "IB_DY": G.IB_DY, "IB_DROP": G.IB_DROP, "IB_MAX": G.IB_MAX, "IB_MIN_GAP": G.ib_min_gap(), "IB_ARM_DZ": G.IB_ARM_DZ, "IB_PIV_Y": G.IB_PIV_Y, "IB_ARM_LEN": G.ib_arm_len(), "IB_PEG_GAP": G.IB_PEG_GAP, "IB_PEG_R": G.IB_PEG_R, "IB_DAMP": G.IB_DAMP, "IB_MASS": G.IB_MASS, "IB_MASS_LAYER": G.IB_MASS_LAYER,
+                       "VV_WHEEL_R": G.VV_WHEEL_R, "VV_WHEEL_DY": G.VV_WHEEL_DY, "VV_WHEEL_DZ": G.VV_WHEEL_DZ, "VV_ROLLER_DZ": G.VV_ROLLER_DZ}}
     for kind, mdl in models.items():
         cubes = []
         for c in mdl.cubes:
@@ -411,6 +496,12 @@ def preview_payload(models, png_b64, replays, mark_b64=""):
                                               presets=[list(p) for p in G.PRESETS[kind]],
                                               speed_per_rpm=2 * math.pi * G.drive_radius(kind) / 60),
                                "bones": mdl.bones, "cubes": cubes, "statics": statics}
+    # BE-1 大端轮方块的活动件（预览在排的两头画）
+    bm = BE.build()
+    data["bigend"] = {"bones": bm.bones, "cubes": [{"bone": c["bone"], "min": [r4(v) for v in c["min"]], "size": [r4(v) for v in c["size"]],
+                                                   "rot": [r4(v) for v in c["rot"]], "pivot": [r4(v) for v in c["pivot"]],
+                                                   "uv": {f: list(face_uv(c, f)) for f in G.FACES}} for c in bm.cubes]}
+    data["consts"].update({"BIG_Y": G.BIG_Y, "BIG_DZ": G.BIG_DZ, "BIG_RHO": G.big_rho(), "BIG_RIM": BE.rim_r(), "BIG_MOUNT_DY": BE.MOUNT_DY})
     return data
 
 
@@ -456,6 +547,25 @@ def outputs():
         put_json(f"assets/radaraddon/models/item/{cb}.json", item)
         put_json(f"assets/radaraddon/blockstates/{cb}.json", blockstate(kind))
         put_json(f"data/radaraddon/loot_tables/blocks/{cb}.json", loot(cb))
+        if kind == G.VV_KIND:
+            # VV-1 谢尔曼 VVSS 重型履带：不画静态方块模型（没有安装板 / 侧裙，空模型只给破坏粒子贴图），物品图标画一整组 VVSS
+            item = to_item_model(mdl, kind, vvss=True)
+            ZF.fix_data(item)
+            items[G.VV_BLOCK] = item
+            put_json(f"assets/radaraddon/models/item/{G.VV_BLOCK}.json", item)
+            bm = {"credit": "radaraddon VVSS track (no static parts), generated by art/track/build.py", "parent": "block/block",
+                  "textures": {"track": TEXTURE, "particle": TEXTURE}, "elements": []}
+            blocks[G.VV_BLOCK] = bm
+            put_json(f"assets/radaraddon/models/block/{G.VV_BLOCK}.json", bm)
+            put_json(f"assets/radaraddon/blockstates/{G.VV_BLOCK}.json", blockstate(kind, G.VV_BLOCK))
+            put_json(f"data/radaraddon/loot_tables/blocks/{G.VV_BLOCK}.json", loot(G.VV_BLOCK))
+            # VB-1 大号谢尔曼 VVSS：同上（物品图标同小号那一整组：大号就是小号放大，图标看不出大小）
+            items[G.VVB_BLOCK] = item
+            put_json(f"assets/radaraddon/models/item/{G.VVB_BLOCK}.json", item)
+            blocks[G.VVB_BLOCK] = bm
+            put_json(f"assets/radaraddon/models/block/{G.VVB_BLOCK}.json", bm)
+            put_json(f"assets/radaraddon/blockstates/{G.VVB_BLOCK}.json", blockstate(kind, G.VVB_BLOCK))
+            put_json(f"data/radaraddon/loot_tables/blocks/{G.VVB_BLOCK}.json", loot(G.VVB_BLOCK))
         if kind == G.IL_KIND:
             # IL-1 重型交错负重轮履带：方块模型 / 方块状态同重型（静态件一样），物品图标画交错轮
             item = to_item_model(mdl, kind, interleave=True)
@@ -464,6 +574,30 @@ def outputs():
             put_json(f"assets/radaraddon/models/item/{G.IL_BLOCK}.json", item)
             put_json(f"assets/radaraddon/blockstates/{G.IL_BLOCK}.json", blockstate(kind))
             put_json(f"data/radaraddon/loot_tables/blocks/{G.IL_BLOCK}.json", loot(G.IL_BLOCK))
+            # IB-1 大号交错负重轮：不画安装板（用户「大号的轮都不要内侧的板子」：空方块模型，同 VVSS），物品图标同交错；
+            # 方块状态多一个 layers（变体键不写它 = 每层都用同一份），挖掉掉 layers 个
+            items[G.IB_BLOCK] = item
+            put_json(f"assets/radaraddon/models/item/{G.IB_BLOCK}.json", item)
+            ibm = {"credit": "radaraddon big interleaved track (no static parts), generated by art/track/build.py", "parent": "block/block",
+                   "textures": {"track": TEXTURE, "particle": TEXTURE}, "elements": []}
+            blocks[G.IB_BLOCK] = ibm
+            put_json(f"assets/radaraddon/models/block/{G.IB_BLOCK}.json", ibm)
+            put_json(f"assets/radaraddon/blockstates/{G.IB_BLOCK}.json", blockstate(kind, G.IB_BLOCK))
+            put_json(f"data/radaraddon/loot_tables/blocks/{G.IB_BLOCK}.json", layered_loot(G.IB_BLOCK, G.IB_MAX))
+    # BE-1 大诱导轮 / 大主动轮：一份 geo（两种方块共用），不画静态件（空方块模型），物品图标画那只轮子 + 轮毂座
+    bmdl = BE.build()
+    put_json("assets/radaraddon/geo/track_big_end.geo.json", to_geo(bmdl, "big_end"))
+    bbm = {"credit": "radaraddon big track end wheel (no static parts), generated by art/track/build.py", "parent": "block/block",
+           "textures": {"track": TEXTURE, "particle": TEXTURE}, "elements": []}
+    blocks["track_big_end"] = bbm
+    put_json("assets/radaraddon/models/block/track_big_end.json", bbm)
+    for code, bname in G.BIG_BLOCKS.items():
+        item = big_item_model(bmdl, code)
+        ZF.fix_data(item)
+        items[bname] = item
+        put_json(f"assets/radaraddon/models/item/{bname}.json", item)
+        put_json(f"assets/radaraddon/blockstates/{bname}.json", big_blockstate())
+        put_json(f"data/radaraddon/loot_tables/blocks/{bname}.json", loot(bname))
     put_json("assets/radaraddon/animations/track.animation.json", to_animation_json(anims))
     errs, stats = validate(models, img, items, blocks)
     replay_path = HERE / "preview/replays.json"
@@ -490,15 +624,19 @@ def game_files(files):
     return {rel: data for rel, data in files.items() if rel.startswith(GAME_PREFIXES)}
 
 
+# GT-1 巨型履带的方块状态 / 物品模型 / 战利品表 / 方块模型同前缀但不归本脚本（giant.py 与手写）：不算「不再生成」，不然 build.py 会把它们删掉
+FOREIGN_PREFIX = "track_giant_"
+
+
 def stale_game_files(files):
-    """仓库里有、这次不再生成的履带资源（比如改名前的旧模型）。"""
+    """仓库里有、这次不再生成的履带资源（比如改名前的旧模型）；巨型履带的（{FOREIGN_PREFIX}）不归本脚本，跳过。"""
     out = []
     for base in (HERE, RES):
         for pre in GAME_PREFIXES:
             folder = base / Path(pre).parent
             for p in folder.glob(Path(pre).name + "*"):
                 rel = str(p.relative_to(base)).replace("\\", "/")
-                if rel not in files:
+                if rel not in files and not p.name.startswith(FOREIGN_PREFIX):
                     out.append(p)
     return out
 

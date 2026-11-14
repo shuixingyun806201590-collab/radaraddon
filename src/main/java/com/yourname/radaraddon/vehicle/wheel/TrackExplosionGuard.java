@@ -12,7 +12,8 @@ import net.minecraftforge.fml.common.Mod;
 /**
  * TR-4 履带不吃爆炸（用户 10-29；WD-1 车轮 / 汽车轮胎 / 起落架机轮同样）：原版 / CBC 爆炸的待拆方块列表里剔除履带格（CBC 不发 Detonate 的旧版本由
  * {@code CbcExplosionHooks.afterExplodeCalculated} 调 {@link #filter}）。本模组自己的爆炸（{@code DestructionExplosion}）不在这里剔：
- * 那边逐格提交时跳过履带格，破甲射流打穿的格按破甲扣履带耐久（{@code WeaponDestructionService.commit}）。独立顶层类。
+ * 那边逐格提交时跳过履带格，破甲射流打穿的格按破甲扣履带耐久（{@code WeaponDestructionService.commit}）。GT-1 R1 巨型履带部件格也在
+ * {@link TrackArmor#isTrack} 里（拆一格整个部件就没了，永远剔掉）。独立顶层类。
  */
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID)
 public final class TrackExplosionGuard {

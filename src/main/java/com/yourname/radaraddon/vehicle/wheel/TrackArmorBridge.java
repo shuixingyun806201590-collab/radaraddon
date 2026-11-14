@@ -10,6 +10,7 @@ import net.minecraft.world.phys.Vec3;
  * {@link #cbc}，外部 Mixin 不硬引本模组实现）。顶层类，签名只用原版类型，改签名要同时改两个 Mixin。
  * WD-1：车轮 / 汽车轮胎 / 起落架机轮格并列按 {@link WheelArmor#protects} 分流（返回码同履带）；CBC 部分伤害兜底
  * {@code MixinPartialBlockDamageManager} 按类名反射 {@link #wheelProtected}。
+ * GT-1 R1：巨型履带部件格（{@link TrackArmor#isTrack} 认）没有"断带后照常拆"：穿甲 → {@link #AP_THROUGH}、别的 → {@link #IMMUNE}。
  */
 public final class TrackArmorBridge {
 	/** 不是履带格：CBC 照原样算。 */
