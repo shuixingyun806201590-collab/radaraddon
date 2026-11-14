@@ -27,6 +27,9 @@ import rbasamoyai.createbigcannons.munitions.big_cannon.propellant.BigCartridgeB
  */
 public final class GroundGunLoader {
 	public static final ResourceLocation SHOT = new ResourceLocation("createbigcannons", "ap_shot");
+	/** GV-21 (user 11-13 "打墙压制"): HE for persons and the cover they hide behind, with CBC's impact fuze in the shell's block-entity tag. */
+	public static final ResourceLocation HE_SHELL = new ResourceLocation("createbigcannons", "he_shell");
+	public static final ResourceLocation IMPACT_FUZE = new ResourceLocation("createbigcannons", "impact_fuze");
 	public static final int CARTRIDGE_POWER = 4;
 
 	private GroundGunLoader() {}
@@ -67,10 +70,17 @@ public final class GroundGunLoader {
 	/** One AP shot or one full cartridge through the QF breech; false = CBC did not take it now (cooldown, wrong order). */
 	public static boolean insert(@Nullable MountedBigCannonContraption cannon, @Nullable PitchOrientedContraptionEntity poce,
 			boolean cartridge) {
+		return insert(cannon, poce, cartridge, false);
+	}
+
+	/** GV-21: {@code he} = a fuzed HE shell instead of the AP shot (falls back to AP if CBC's HE shell or impact fuze is missing). */
+	public static boolean insert(@Nullable MountedBigCannonContraption cannon, @Nullable PitchOrientedContraptionEntity poce,
+			boolean cartridge, boolean he) {
 		if (cannon == null || poce == null || !poce.isAlive()) {
 			return false;
 		}
-		ItemStack stack = cartridge ? BigCartridgeBlockItem.getWithPower(CARTRIDGE_POWER) : shot();
+		ItemStack stack = cartridge ? BigCartridgeBlockItem.getWithPower(CARTRIDGE_POWER) : he ? heShell() : shot();
+		if (!cartridge && he && stack.isEmpty()) stack = shot();
 		if (stack.isEmpty()) {
 			return false;
 		}
@@ -80,6 +90,15 @@ public final class GroundGunLoader {
 		return left != stack;
 	}
 
+	/** A CBC HE shell with an impact fuze (BlockEntityTag.Fuze, as CBC's FuzedProjectileBlockItem reads it); empty if either is missing. */
+	private static ItemStack heShell() {
+		Item shell = ForgeRegistries.ITEMS.getValue(HE_SHELL), fuze = ForgeRegistries.ITEMS.getValue(IMPACT_FUZE);
+		if (shell == null || fuze == null || shell == net.minecraft.world.item.Items.AIR || fuze == net.minecraft.world.item.Items.AIR) return ItemStack.EMPTY;
+		ItemStack stack = new ItemStack(shell);
+		stack.getOrCreateTagElement("BlockEntityTag").put("Fuze", new ItemStack(fuze).save(new net.minecraft.nbt.CompoundTag()));
+		return stack;
+	}
+	
 	private static ItemStack shot() {
 		Item item = ForgeRegistries.ITEMS.getValue(SHOT);
 		return item == null ? ItemStack.EMPTY : new ItemStack(item);

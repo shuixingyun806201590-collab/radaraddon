@@ -53,6 +53,11 @@ public interface GroundTurretPort {
 	/** Pushes one AP shot ({@code cartridge=false}) or one full big cartridge into the breech; false = not accepted now. */
 	boolean insert(boolean cartridge);
 
+	/** GV-21: the same with the shot's kind - HE (fuzed, impact) when {@code he}, else AP; ports without HE load AP. */
+	default boolean insert(boolean cartridge, boolean he) {
+		return insert(cartridge);
+	}
+
 	/** Fires the loaded gun (CBC MountedBigCannonContraption.fireShot). True when a round left the barrel. */
 	boolean fire();
 

@@ -88,6 +88,10 @@ public final class GroundFirePos {
 				if (!GroundLos.clearAbove(sight, cx, gunY, cz, tx, ty + 0.5, tz, rules.gunClearance)) continue;
 				// GV-11: a spot whose gun line runs through smoke sees nothing (a scoot out of our own screen goes sideways out of its shadow)
 				if (sight.screened(cx, gunY, cz, tx, ty + 0.5, tz)) continue;
+				if (!depressible(sight, cx, gunY, cz, tx, ty, tz)) {
+					depressRefused++;
+					continue;
+				}
 				kept++;
 				boolean hullDown = hullCovered(sight, cx, g + rules.hullHeight, cz, tx, ty + rules.targetEye, tz);
 				if (requireHullDown && !hullDown) continue;
@@ -98,6 +102,8 @@ public final class GroundFirePos {
 				for (int k = 0; k < n; k++) {
 					if (Math.hypot(mateX[k] - cx, mateZ[k] - cz) < rules.mateSpacing) score -= rules.mateCost;
 					if (laneCost > 0.0 && inLane(cx, cz, tx, tz, mateX[k], mateZ[k], rules.fratricideLane)) score -= laneCost;
+					// GV-21 P3: nor in front of a mate's gun (its line to the same target)
+					if (laneCost > 0.0 && rules.laneBack && inLane(mateX[k], mateZ[k], tx, tz, cx, cz, rules.fratricideLane)) score -= laneCost;
 				}
 				if (!Double.isNaN(preferBearing)) {
 					double b = Math.atan2(cx - tx, cz - tz);
@@ -147,6 +153,9 @@ public final class GroundFirePos {
 		int nc = 0;
 		for (int b = 0; b < rules.approachRays; b++) {
 			double a = 2 * Math.PI * b / rules.approachRays, sx = Math.sin(a), sz = Math.cos(a);
+			boolean taken = false;   // GV-21 P3: the street a mate fights down / drives to
+			for (int k = 0; k < nAway; k++) if (Math.abs(wrap(a - away[k])) < approachAwayMin) taken = true;
+			if (taken) continue;
 			// the corridor: how far the ground stays low along this ray
 			double clear = 0.0;
 			for (double d = 2.0; d <= maxR; d += 2.0) {
@@ -167,7 +176,8 @@ public final class GroundFirePos {
 				candX[nc] = cx;
 				candZ[nc] = cz;
 				candR[nc] = d;
-				candS[nc] = -rules.approachTravelCost * travel - rules.rangeCost * Math.abs(d - rules.rangePrefer) * 0.5 - (close ? rules.closeCost : 0.0);
+				candS[nc] = -rules.approachTravelCost * travel - rules.rangeCost * Math.abs(d - rules.rangePrefer) * 0.5 - (close ? rules.closeCost : 0.0)
+						- (Double.isNaN(approachPrefer) ? 0.0 : 3.0 * Math.abs(wrap(a - approachPrefer)) / Math.PI);
 				nc++;
 			}
 		}
@@ -199,6 +209,10 @@ public final class GroundFirePos {
 			if (r > reach - 5.0) continue;
 			if (!GroundLos.clearAbove(sight, cx, gunY, cz, tx, ty + 0.5, tz, rules.gunClearance)) continue;
 			if (sight.screened(cx, gunY, cz, tx, ty + 0.5, tz)) continue;
+			if (!depressible(sight, cx, gunY, cz, tx, ty, tz)) {
+				depressRefused++;
+				continue;
+			}
 			bestX = cx;
 			bestZ = cz;
 			bestScore = candS[c];
@@ -209,6 +223,35 @@ public final class GroundFirePos {
 		return false;
 	}
 
+	/**
+	 * GV-21 P3 flank down another street: {@link #approach} leaves out the corridors within {@code approachAwayMin} of the first
+	 * {@code nAway} bearings in {@code away} (target → the leader fighting it, → the spots mates chose) and scores the rest by their bearing
+	 * off {@code approachPrefer} (−3 per π, as the ring search); NaN = no preference.
+	 */
+	public final double[] away = new double[6];
+	public int nAway;
+	public double approachPrefer = Double.NaN, approachAwayMin = Math.toRadians(45.0);
+
+	/** GV-21: spots refused because the gun could not depress (or elevate) onto the target from there. */
+	public int depressRefused;
+	
+	/**
+	 * GV-21 (bench 11-12 wenc_town: a hills town's T-72 on a street 8.5 m over the enemy at 67 m saw it and could not fire - "below
+	 * depression limit" - while it was shot four times): the gun line from a hull standing on the terrain at (x, z) lies within the gun's
+	 * pitch range relative to the hull. The hull's pitch along the target bearing is the ground's slope there (over a hull length); a
+	 * rule-free spot when {@code depressCheck} is off.
+	 */
+	public boolean depressible(GroundSight sight, double x, double gunY, double z, double tx, double ty, double tz) {
+		if (!rules.depressCheck) return true;
+		double dx = tx - x, dz = tz - z, r = Math.hypot(dx, dz);
+		if (r < 1.0) return true;
+		double ux = dx / r, uz = dz / r, half = rules.hullHalfLength;
+		double ga = sight.ground(x + ux * half, z + uz * half), gb = sight.ground(x - ux * half, z - uz * half);
+		double slope = Double.isNaN(ga) || Double.isNaN(gb) ? 0.0 : Math.toDegrees(Math.atan2(ga - gb, 2.0 * half));
+		double pitch = Math.toDegrees(Math.atan2(ty + 0.5 - gunY, r)) - slope;   // the gun's pitch relative to the hull
+		return pitch >= -rules.gunDepression && pitch <= rules.gunElevation;
+	}
+	
 	/** A point within {@code lane} of the segment a → b, strictly between the ends. */
 	public static boolean inLane(double ax, double az, double bx, double bz, double px, double pz, double lane) {
 		double dx = bx - ax, dz = bz - az, d = Math.sqrt(dx * dx + dz * dz);
