@@ -80,7 +80,7 @@ public class IlluminationShellRenderer extends BigCannonProjectileRenderer<Illum
         pose.pushPose();
         pose.mulPose(Minecraft.getInstance().gameRenderer.getMainCamera().rotation());
         Matrix4f mat = pose.last().pose();
-        VertexConsumer vc = buffer.getBuffer(RenderType.entityTranslucentEmissive(FLARE));
+        VertexConsumer vc = LightOnlyLayer.buffer(buffer, RenderType.entityTranslucentEmissive(FLARE));
         // Compact bright core only (soft particle sprite, not a concrete square)
         softQuad(vc, mat, 1.8f * pulse, 1.0f, 0.98f, 0.75f, 0.95f, fullBright);
         softQuad(vc, mat, 3.6f * pulse, 1.0f, 0.85f, 0.35f, 0.45f, fullBright);

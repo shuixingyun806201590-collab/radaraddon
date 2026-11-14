@@ -52,7 +52,7 @@ public class ClusterSubRenderer extends EntityRenderer<ClusterSubProjectile> {
         pose.pushPose();
         pose.mulPose(Minecraft.getInstance().gameRenderer.getMainCamera().rotation());
         Matrix4f mat = pose.last().pose();
-        VertexConsumer vc = buffer.getBuffer(RenderType.entityTranslucentEmissive(
+        VertexConsumer vc = LightOnlyLayer.buffer(buffer, RenderType.entityTranslucentEmissive(
                 new ResourceLocation("minecraft", "textures/particle/glow.png")));
         float h = 0.35f;
         int light = 0xF000F0;

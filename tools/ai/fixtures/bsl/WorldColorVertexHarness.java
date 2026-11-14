@@ -50,6 +50,8 @@ public final class WorldColorVertexHarness {
         }finally{batch.release();}
     }
     public static void main(String[] args) {
+        // WorldColorBuffer reads the frame's view rotation; no level frame here, so marks keep world up.
+        com.mojang.blaze3d.systems.RenderSystem.initRenderThread();
         for(boolean pack:new boolean[]{false,true}) {
             run(pack,false,VertexFormat.Mode.DEBUG_LINES);
             run(pack,false,VertexFormat.Mode.QUADS);
