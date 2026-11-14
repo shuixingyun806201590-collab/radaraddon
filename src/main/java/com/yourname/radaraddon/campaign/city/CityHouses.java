@@ -21,7 +21,7 @@ final class CityHouses {
         return CityTemplates.get(Integer.parseInt(type.substring(a, b)));
     }
 
-    private static String type(CityTemplates.Template t) {
+    static String type(CityTemplates.Template t) {
         return PREFIX + t.index + ":" + t.name;
     }
 

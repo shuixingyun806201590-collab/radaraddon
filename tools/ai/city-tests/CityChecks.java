@@ -472,6 +472,7 @@ public final class CityChecks {
         CityEdgeChecks.gates(s0, p, plan);          // CITY-34: the grade round what is built, the capital's outline no circle, tram spans held
         CityNatureChecks.gates(s0, p, plan);        // CITY-36: the land round the town as its biome has it
         CitySiteChecks.gates(s0, p, plan);          // CITY-37: the town's building sites
+        CityTowerChecks.gates(s0, p, plan);         // CITY-38: the town's high buildings
         CityPortChecks.gates(s, p, plan);            // CITY-27: a bay's or an estuary's great port
         CityFreightChecks.gates(s, p, plan);         // CITY-28: the great port's freight line off the station
         CityStyleChecks.gates(s, p, plan);           // CITY-30: the town's style by its ground
@@ -907,6 +908,7 @@ public final class CityChecks {
         }
         check(badDoor == 0, "CITY-6 every template has a two-high street door at its recorded spot (" + badDoor + " not)");
         CityInteriorChecks.templates();
+        CityTowerChecks.templates();                 // CITY-38
         check(beyond == 0, "CITY-6 nothing reaches past the pavement (" + beyond + " cells)");
         check(wide == 0, "CITY-6 terraced templates stay between their party walls (" + wide + " cells)");
         check(CityTemplates.turn("minecraft:oak_stairs[facing=north,half=bottom]", 1).equals("minecraft:oak_stairs[facing=east,half=bottom]")

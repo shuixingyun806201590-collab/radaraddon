@@ -15,6 +15,11 @@ import java.util.Set;
 public final class CarriageSweep {
 
 	public static final double INSET = 0.05, STEP = 0.25, TOLERANCE = 1.0e-9;
+	/**
+	 * Gate-3 review H1: a carriage pressed against a block (gravity or a drive pushing it every tick) is answered by one
+	 * probe this far ahead instead of a full bisection.
+	 */
+	public static final double PROBE = 1.0e-7;
 
 	/** World point of a carriage-local point at path position u (the pose). */
 	@FunctionalInterface
@@ -70,15 +75,7 @@ public final class CarriageSweep {
 
 	/** Is any leading face point inside a blocked block at path position u? */
 	public static boolean blockedAt(double u, int[][] lead, int[] dir, Pose pose, Solid solid) {
-		for (int[] c : lead) {
-			for (double[] lp : facePoints(c, dir)) {
-				double[] w = pose.world(u, lp[0], lp[1], lp[2]);
-				if (solid.blocked((int) Math.floor(w[0]), (int) Math.floor(w[1]), (int) Math.floor(w[2]))) {
-					return true;
-				}
-			}
-		}
-		return false;
+		return blockedAt(u, faces(lead, dir), pose, solid);
 	}
 
 	/** The world blocks the leading faces touch at path position u (for tests and logs). */
@@ -98,19 +95,52 @@ public final class CarriageSweep {
 	 * is blocked, to {@link #TOLERANCE}. If already blocked at u0 the carriage stays at u0.
 	 */
 	public static double contact(double u0, double u1, int[][] lead, int[] dir, Pose pose, Solid solid) {
-		if (u1 == u0 || blockedAt(u0, lead, dir, pose, solid)) {
+		return contact(u0, u1, faces(lead, dir), pose, solid);
+	}
+
+	/** Every leading cell's face points, flattened (computed once per tick and direction). */
+	public static double[][] faces(int[][] lead, int[] dir) {
+		double[][] out = new double[lead.length * 5][];
+		int k = 0;
+		for (int[] c : lead) {
+			for (double[] p : facePoints(c, dir)) {
+				out[k++] = p;
+			}
+		}
+		return out;
+	}
+
+	/** {@link #blockedAt} over precomputed face points. */
+	public static boolean blockedAt(double u, double[][] faces, Pose pose, Solid solid) {
+		for (double[] lp : faces) {
+			double[] w = pose.world(u, lp[0], lp[1], lp[2]);
+			if (solid.blocked((int) Math.floor(w[0]), (int) Math.floor(w[1]), (int) Math.floor(w[2]))) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** {@link #contact} over precomputed face points. */
+	public static double contact(double u0, double u1, double[][] faces, Pose pose, Solid solid) {
+		if (u1 == u0 || blockedAt(u0, faces, pose, solid)) {
 			return u0;
 		}
 		double span = u1 - u0;
+		// already touching (the steady state of a carriage held against a wall): one probe, no bisection
+		double probe = u0 + Math.signum(span) * Math.min(Math.abs(span), PROBE);
+		if (blockedAt(probe, faces, pose, solid)) {
+			return u0;
+		}
 		int steps = Math.max(1, (int) Math.ceil(Math.abs(span) / STEP));
 		double free = u0;
 		for (int i = 1; i <= steps; i++) {
 			double u = u0 + span * i / steps;
-			if (blockedAt(u, lead, dir, pose, solid)) {
+			if (blockedAt(u, faces, pose, solid)) {
 				double lo = free, hi = u;
 				while (Math.abs(hi - lo) > TOLERANCE) {
 					double mid = 0.5 * (lo + hi);
-					if (blockedAt(mid, lead, dir, pose, solid)) {
+					if (blockedAt(mid, faces, pose, solid)) {
 						hi = mid;
 					} else {
 						lo = mid;

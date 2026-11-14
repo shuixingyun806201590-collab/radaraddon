@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.client;
 
 import com.yourname.radaraddon.parachute.ParachuteEntity;
+import com.yourname.radaraddon.parachute.RoundShape;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
@@ -17,6 +18,7 @@ public final class ParachutePose {
 
 	public static void apply(HumanoidModel<?> model, LivingEntity entity, float age) {
 		if (!(entity.getVehicle() instanceof ParachuteEntity chute) || chute.state() != ParachuteEntity.FLYING) {
+			door(model, entity);
 			return;
 		}
 		float[] arm = arms(chute, age);
@@ -35,6 +37,49 @@ public final class ParachutePose {
 		model.leftLeg.yRot = 0.0F;
 		model.rightLeg.zRot = round ? 0.0F : 0.03F;
 		model.leftLeg.zRot = round ? 0.0F : -0.03F;
+		if (round) {
+			count(model, chute, age);
+		}
+	}
+
+	/**
+	 * PC-6 (the 1943 training film): out of the door, until the canopy bites, the jumper is bent at the waist, chin down,
+	 * both hands on the reserve on his belly, legs together ("one thousand, two thousand..."); as the T-5 fills (its
+	 * inflation on RoundShape.t5Clock) his hands go up to the risers - the grip above.
+	 */
+	static void count(HumanoidModel<?> model, ParachuteEntity chute, float age) {
+		float pt = age - (float) Math.floor(age);
+		double fill = RoundShape.inflation(RoundShape.t5Clock(chute.deployTicks(pt)));
+		float k = (float) Mth.clamp((fill - 0.3) / 0.5, 0.0, 1.0);
+		k = k * k * (3.0F - 2.0F * k);
+		if (k >= 1.0F) {
+			return;
+		}
+		model.rightArm.xRot = Mth.lerp(k, COUNT_ARM_X, model.rightArm.xRot);
+		model.leftArm.xRot = Mth.lerp(k, COUNT_ARM_X, model.leftArm.xRot);
+		model.rightArm.zRot = Mth.lerp(k, -COUNT_ARM_IN, model.rightArm.zRot);
+		model.leftArm.zRot = Mth.lerp(k, COUNT_ARM_IN, model.leftArm.zRot);
+		model.rightLeg.xRot = Mth.lerp(k, COUNT_LEG_X, model.rightLeg.xRot);
+		model.leftLeg.xRot = Mth.lerp(k, COUNT_LEG_X, model.leftLeg.xRot);
+		model.head.xRot = Mth.lerp(k, COUNT_HEAD_X, model.head.xRot);
+	}
+
+	/** The count: arms forward and down, in to the reserve; legs together a little forward; chin on the chest. */
+	static final float COUNT_ARM_X = -0.78F, COUNT_ARM_IN = 0.4F, COUNT_LEG_X = -0.38F, COUNT_HEAD_X = 0.45F;
+	/** In the door: hands flat on the outside edges of the door, arms out. */
+	static final float DOOR_ARM_X = -0.5F, DOOR_ARM_OUT = 1.2F;
+
+	/** PC-6: hooked up (StaticLineClient) and crouched, not riding: standing in the door, hands on its edges. */
+	static void door(HumanoidModel<?> model, LivingEntity entity) {
+		if (!entity.isCrouching() || entity.isPassenger() || !StaticLineClient.hooked(entity.getUUID())) {
+			return;
+		}
+		model.rightArm.xRot = DOOR_ARM_X;
+		model.leftArm.xRot = DOOR_ARM_X;
+		model.rightArm.yRot = 0.0F;
+		model.leftArm.yRot = 0.0F;
+		model.rightArm.zRot = DOOR_ARM_OUT;
+		model.leftArm.zRot = -DOOR_ARM_OUT;
 	}
 
 	/**

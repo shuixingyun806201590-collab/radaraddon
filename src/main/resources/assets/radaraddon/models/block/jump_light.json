@@ -1,0 +1,396 @@
+{
+  "credit": "PC-6 jump light (radaraddon, tools/ai/gen_t5_static_line_art.py)",
+  "parent": "minecraft:block/block",
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "particle": "radaraddon:block/jump_light",
+    "body": "radaraddon:block/jump_light",
+    "red": "radaraddon:block/jump_light_red_on",
+    "green": "radaraddon:block/jump_light_green_off"
+  },
+  "elements": [
+    {
+      "name": "wall plate",
+      "from": [
+        3,
+        2,
+        0
+      ],
+      "to": [
+        13,
+        14,
+        0.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#body",
+          "uv": [
+            3,
+            2,
+            13,
+            14
+          ],
+          "cullface": "north"
+        },
+        "south": {
+          "texture": "#body",
+          "uv": [
+            3,
+            2,
+            13,
+            14
+          ]
+        },
+        "east": {
+          "texture": "#body",
+          "uv": [
+            15.5,
+            2,
+            16,
+            14
+          ]
+        },
+        "west": {
+          "texture": "#body",
+          "uv": [
+            0,
+            2,
+            0.5,
+            14
+          ]
+        },
+        "up": {
+          "texture": "#body",
+          "uv": [
+            3,
+            0,
+            13,
+            0.5
+          ]
+        },
+        "down": {
+          "texture": "#body",
+          "uv": [
+            3,
+            15.5,
+            13,
+            16
+          ]
+        }
+      }
+    },
+    {
+      "name": "housing",
+      "from": [
+        4,
+        3,
+        0.4
+      ],
+      "to": [
+        12,
+        13,
+        4.2
+      ],
+      "faces": {
+        "north": {
+          "texture": "#body",
+          "uv": [
+            4,
+            3,
+            12,
+            13
+          ]
+        },
+        "south": {
+          "texture": "#body",
+          "uv": [
+            4,
+            3,
+            12,
+            13
+          ]
+        },
+        "east": {
+          "texture": "#body",
+          "uv": [
+            11.8,
+            3,
+            15.6,
+            13
+          ]
+        },
+        "west": {
+          "texture": "#body",
+          "uv": [
+            0.4,
+            3,
+            4.2,
+            13
+          ]
+        },
+        "up": {
+          "texture": "#body",
+          "uv": [
+            4,
+            0.4,
+            12,
+            4.2
+          ]
+        },
+        "down": {
+          "texture": "#body",
+          "uv": [
+            4,
+            11.8,
+            12,
+            15.6
+          ]
+        }
+      }
+    },
+    {
+      "name": "red lamp",
+      "from": [
+        5.5,
+        8.5,
+        3.8
+      ],
+      "to": [
+        10.5,
+        11.5,
+        4.6
+      ],
+      "faces": {
+        "south": {
+          "texture": "#red",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "forge_data": {
+            "block_light": 15,
+            "sky_light": 15
+          }
+        },
+        "east": {
+          "texture": "#body",
+          "uv": [
+            11.4,
+            4.5,
+            12.2,
+            7.5
+          ]
+        },
+        "west": {
+          "texture": "#body",
+          "uv": [
+            3.8,
+            4.5,
+            4.6,
+            7.5
+          ]
+        },
+        "up": {
+          "texture": "#body",
+          "uv": [
+            5.5,
+            3.8,
+            10.5,
+            4.6
+          ]
+        },
+        "down": {
+          "texture": "#body",
+          "uv": [
+            5.5,
+            11.4,
+            10.5,
+            12.2
+          ]
+        }
+      }
+    },
+    {
+      "name": "green lamp",
+      "from": [
+        5.5,
+        4.5,
+        3.8
+      ],
+      "to": [
+        10.5,
+        7.5,
+        4.6
+      ],
+      "faces": {
+        "south": {
+          "texture": "#green",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#body",
+          "uv": [
+            11.4,
+            8.5,
+            12.2,
+            11.5
+          ]
+        },
+        "west": {
+          "texture": "#body",
+          "uv": [
+            3.8,
+            8.5,
+            4.6,
+            11.5
+          ]
+        },
+        "up": {
+          "texture": "#body",
+          "uv": [
+            5.5,
+            3.8,
+            10.5,
+            4.6
+          ]
+        },
+        "down": {
+          "texture": "#body",
+          "uv": [
+            5.5,
+            11.4,
+            10.5,
+            12.2
+          ]
+        }
+      }
+    },
+    {
+      "name": "red hood",
+      "from": [
+        5,
+        11.6,
+        3.8
+      ],
+      "to": [
+        11,
+        12.2,
+        5.6
+      ],
+      "faces": {
+        "south": {
+          "texture": "#body",
+          "uv": [
+            5,
+            3.8000000000000007,
+            11,
+            4.4
+          ]
+        },
+        "east": {
+          "texture": "#body",
+          "uv": [
+            10.4,
+            3.8000000000000007,
+            12.2,
+            4.4
+          ]
+        },
+        "west": {
+          "texture": "#body",
+          "uv": [
+            3.8,
+            3.8000000000000007,
+            5.6,
+            4.4
+          ]
+        },
+        "up": {
+          "texture": "#body",
+          "uv": [
+            5,
+            3.8,
+            11,
+            5.6
+          ]
+        },
+        "down": {
+          "texture": "#body",
+          "uv": [
+            5,
+            10.4,
+            11,
+            12.2
+          ]
+        }
+      }
+    },
+    {
+      "name": "green hood",
+      "from": [
+        5,
+        7.6,
+        3.8
+      ],
+      "to": [
+        11,
+        8.2,
+        5.6
+      ],
+      "faces": {
+        "south": {
+          "texture": "#body",
+          "uv": [
+            5,
+            7.800000000000001,
+            11,
+            8.4
+          ]
+        },
+        "east": {
+          "texture": "#body",
+          "uv": [
+            10.4,
+            7.800000000000001,
+            12.2,
+            8.4
+          ]
+        },
+        "west": {
+          "texture": "#body",
+          "uv": [
+            3.8,
+            7.800000000000001,
+            5.6,
+            8.4
+          ]
+        },
+        "up": {
+          "texture": "#body",
+          "uv": [
+            5,
+            3.8,
+            11,
+            5.6
+          ]
+        },
+        "down": {
+          "texture": "#body",
+          "uv": [
+            5,
+            10.4,
+            11,
+            12.2
+          ]
+        }
+      }
+    }
+  ]
+}

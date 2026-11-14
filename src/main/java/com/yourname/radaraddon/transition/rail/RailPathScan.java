@@ -31,8 +31,15 @@ public final class RailPathScan {
 		Direction fwd = axis == Direction.Axis.X ? Direction.EAST : Direction.SOUTH;
 		Deque<BlockPos> line = new ArrayDeque<>();
 		line.add(start.immutable());
-		walk(level, start, fwd, axis, line, true);
-		walk(level, start, fwd.getOpposite(), axis, line, false);
+		// a window balanced around the start (§3.12): each side up to half, then the rest to whichever side still goes on
+		int half = (RailPath.MAX_NODES - 1) / 2;
+		// per side: 0 = stopped at the node limit, 1 = the line's real end, 2 = an unloaded cell
+		int[] endFwd = new int[1], endBack = new int[1];
+		walk(level, fwd, axis, line, true, half, endFwd);
+		walk(level, fwd.getOpposite(), axis, line, false, RailPath.MAX_NODES - line.size(), endBack);
+		if (endFwd[0] == 0 && line.size() < RailPath.MAX_NODES) {
+			walk(level, fwd, axis, line, true, RailPath.MAX_NODES - line.size(), endFwd);
+		}
 		int n = line.size();
 		int[] heights = new int[n];
 		boolean[] drives = new boolean[n];
@@ -53,22 +60,38 @@ public final class RailPathScan {
 		boolean stopStart = endStop(level, first), stopEnd = endStop(level, last);
 		int a0 = axis == Direction.Axis.X ? first.getX() : first.getZ();
 		int lateral = axis == Direction.Axis.X ? first.getZ() : first.getX();
-		return new RailPath(axis == Direction.Axis.X ? 0 : 2, lateral, a0, heights, drives, stopStart, stopEnd);
+		// an end the walk did not truly reach (node limit, unloaded chunk) is truncated: the carriage stops there
+		boolean truncStart = endBack[0] != 1, truncEnd = endFwd[0] != 1 || keep < n;
+		return new RailPath(axis == Direction.Axis.X ? 0 : 2, lateral, a0, heights, drives, stopStart && !truncStart, stopEnd && !truncEnd,
+				truncStart, truncEnd, endBack[0] == 2, endFwd[0] == 2 && keep == n);
 	}
 
-	private static void walk(ServerLevel level, BlockPos from, Direction dir, Direction.Axis axis, Deque<BlockPos> line, boolean forward) {
-		BlockPos at = from;
-		while (line.size() < RailPath.MAX_NODES) {
+	/**
+	 * Walk from the line's current end in {@code dir} adding at most {@code limit} nodes. {@code realEnd[0]}: 1 when it
+	 * stopped because the next cell (same height, one up, one down) is loaded and none is a rail on this axis; 2 at an
+	 * unloaded cell; 0 at the limit.
+	 */
+	private static void walk(ServerLevel level, Direction dir, Direction.Axis axis, Deque<BlockPos> line, boolean forward, int limit,
+			int[] realEnd) {
+		BlockPos at = forward ? line.peekLast() : line.peekFirst();
+		realEnd[0] = 0;
+		for (int added = 0; added < limit; added++) {
 			BlockPos next = null;
+			boolean unknown = false;
 			for (int dy : new int[] {0, 1, -1}) {
 				BlockPos c = at.relative(dir).above(dy);
 				BlockState st = LoadedBlocks.state(level, c);
-				if (st != null && st.getBlock() instanceof SlideRailBlock && st.getValue(SlideRailBlock.AXIS) == axis) {
+				if (st == null) {
+					unknown = true;
+					continue;
+				}
+				if (st.getBlock() instanceof SlideRailBlock && st.getValue(SlideRailBlock.AXIS) == axis) {
 					next = c.immutable();
 					break;
 				}
 			}
 			if (next == null) {
+				realEnd[0] = unknown ? 2 : 1;
 				return;
 			}
 			if (forward) {

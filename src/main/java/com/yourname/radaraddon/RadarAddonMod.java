@@ -2387,6 +2387,7 @@ public class RadarAddonMod {
                   com.yourname.radaraddon.network.TrackNetwork.register();
                   com.yourname.radaraddon.network.RotorNetwork.register();
                   com.yourname.radaraddon.parachute.DragChuteNetwork.register(); // PC-5 r5: radaraddon:drag_chute protocol 1 (HUD drag chute key)
+                  com.yourname.radaraddon.parachute.ParachuteNetwork.register(); // PC-6: radaraddon:parachute protocol 1 (pull the worn T-5 pack)
                   com.yourname.radaraddon.ecs2.Ecs2Network.register();
                   com.yourname.radaraddon.munition.runtime.net.MunitionNetwork.register();
                   com.yourname.radaraddon.observer.net.ObserverNetwork.register();

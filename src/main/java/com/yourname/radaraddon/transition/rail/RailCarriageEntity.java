@@ -47,6 +47,14 @@ public class RailCarriageEntity extends AbstractContraptionEntity {
 
 	private static final EntityDataAccessor<CompoundTag> STATE = SynchedEntityData.defineId(RailCarriageEntity.class,
 			EntityDataSerializers.COMPOUND_TAG);
+	/**
+	 * Motion, apart from {@code STATE} (§3.12: the path is not sent every tick): u as whole block + fraction (exact at
+	 * any coordinate), v, and the server game time of the sample.
+	 */
+	private static final EntityDataAccessor<Integer> U_BLOCK = SynchedEntityData.defineId(RailCarriageEntity.class, EntityDataSerializers.INT);
+	private static final EntityDataAccessor<Float> U_FRAC = SynchedEntityData.defineId(RailCarriageEntity.class, EntityDataSerializers.FLOAT);
+	private static final EntityDataAccessor<Float> SPEED = SynchedEntityData.defineId(RailCarriageEntity.class, EntityDataSerializers.FLOAT);
+	private static final EntityDataAccessor<Long> SAMPLE_T = SynchedEntityData.defineId(RailCarriageEntity.class, EntityDataSerializers.LONG);
 
 	private RailCarriageState state = new RailCarriageState();
 	private double[] rot = CraneRigMath.IDENTITY.clone();
@@ -70,6 +78,25 @@ public class RailCarriageEntity extends AbstractContraptionEntity {
 	private long clientSettleStart = Long.MIN_VALUE;
 	private boolean discardRetryLogged;
 	private double clientSettleT;
+	/** Client: shown path position, following the server's samples (never ahead of them). */
+	private final RailCarriageFollow follow = new RailCarriageFollow();
+	@Nullable
+	private CompoundTag lastStateTag;
+	private long lastSampleT = Long.MIN_VALUE;
+	/** Local cells and their extents at yaw k (cached; the blocks never change on the rail). */
+	@Nullable
+	private int[][] cellCache;
+	@Nullable
+	private double[] extentCache;
+	private int extentK = -1;
+	/** Automatic releases (open end, derail) under the retry rule (§3.12, design check H1). Not saved. */
+	private final ReleaseRetry retry = new ReleaseRetry();
+	private boolean derailHeld;
+	@Nullable
+	private CarriageMotion.Leads leadsCache;
+	private long lastSoundTick = Long.MIN_VALUE;
+	@Nullable
+	private CarriageToShip.Cause heldFor;
 
 	public RailCarriageEntity(EntityType<?> type, Level level) {
 		super(type, level);
@@ -98,6 +125,10 @@ public class RailCarriageEntity extends AbstractContraptionEntity {
 	protected void defineSynchedData() {
 		super.defineSynchedData();
 		entityData.define(STATE, new CompoundTag());
+		entityData.define(U_BLOCK, 0);
+		entityData.define(U_FRAC, 0.0F);
+		entityData.define(SPEED, 0.0F);
+		entityData.define(SAMPLE_T, Long.MIN_VALUE);
 	}
 
 	// ---- state -----------------------------------------------------------------------------------------------------------
@@ -181,14 +212,104 @@ public class RailCarriageEntity extends AbstractContraptionEntity {
 		entityData.set(STATE, t);
 	}
 
+	/** Server: the motion changed - sync the small fields (§3.12). */
+	void publishMotion(long now) {
+		double fl = Math.floor(state.u);
+		entityData.set(U_BLOCK, (int) fl);
+		entityData.set(U_FRAC, (float) (state.u - fl));
+		entityData.set(SPEED, (float) state.v);
+		entityData.set(SAMPLE_T, now);
+	}
+
 	private void readSynced() {
 		CompoundTag t = entityData.get(STATE);
-		if (t == null || !t.contains("d", Tag.TAG_LIST)) {
-			return;
+		if (t != null && t != lastStateTag && t.contains("d", Tag.TAG_LIST)) {
+			lastStateTag = t;
+			RailCarriageState s = decode(t.getList("d", Tag.TAG_DOUBLE), t.getLongArray("p"));
+			if (s != null) {
+				state = s;
+			}
 		}
-		RailCarriageState s = decode(t.getList("d", Tag.TAG_DOUBLE), t.getLongArray("p"));
-		if (s != null) {
-			state = s;
+		long ts = entityData.get(SAMPLE_T);
+		if (ts != Long.MIN_VALUE && ts != lastSampleT) {
+			lastSampleT = ts;
+			follow.sample(entityData.get(U_BLOCK) + (double) entityData.get(U_FRAC), entityData.get(SPEED), ts);
+		}
+	}
+
+	// ---- motion helpers (RailCarriageMotionDriver) --------------------------------------------------------------------------
+
+	/** Carriage-local cells {x, y, z} (anchor = 0,0,0). */
+	int[][] cells() {
+		if (cellCache == null) {
+			RailCarriageContraption c = railContraption();
+			if (c == null) {
+				return new int[0][];
+			}
+			int[][] out = new int[c.getBlocks().size()][];
+			int i = 0;
+			for (BlockPos p : c.getBlocks().keySet()) {
+				out[i++] = new int[] {p.getX(), p.getY(), p.getZ()};
+			}
+			cellCache = out;
+		}
+		return cellCache;
+	}
+
+	/** {@link CarriageMotion#extents} at the current yaw. */
+	double[] extents() {
+		if (extentCache == null || extentK != state.k || state.path == null) {
+			extentK = state.k;
+			extentCache = CarriageMotion.extents(cells(), state.k, state.path == null ? 0 : state.path.axis);
+		}
+		return extentCache;
+	}
+
+	/** Another carriage's collision set this carriage's motion. */
+	void setMotion(double u, double v, long now) {
+		state.u = u;
+		state.v = v;
+		publishMotion(now);
+	}
+
+	ReleaseRetry retry() {
+		return retry;
+	}
+
+	boolean derailHeld() {
+		return derailHeld;
+	}
+
+	void clearDerailHold() {
+		derailHeld = false;
+	}
+
+	/** Leading faces cache for the sweep (gate-3 review H1). */
+	CarriageMotion.Leads leads() {
+		if (leadsCache == null) {
+			leadsCache = new CarriageMotion.Leads(cells());
+		}
+		return leadsCache;
+	}
+
+	/** A derail release did not complete: frozen until a click turns it into a ship. */
+	void holdDerail() {
+		derailHeld = true;
+	}
+
+	long lastSoundTick() {
+		return lastSoundTick;
+	}
+
+	void markSound(long now) {
+		lastSoundTick = now;
+	}
+
+	/** One WARN per cause while held. */
+	void warnHeld(CarriageToShip.Cause cause, com.yourname.radaraddon.transition.TransitionOutcome o) {
+		if (heldFor != cause) {
+			heldFor = cause;
+			RailCarriageMotionDriver.warnHold(this, cause, o);
 		}
 	}
 
@@ -224,6 +345,15 @@ public class RailCarriageEntity extends AbstractContraptionEntity {
 				&& now - state.settleStart >= RailPose.SETTLE_TICKS) {
 			state.mode = RailCarriageState.ON_RAIL;
 			publish();
+			publishMotion(now);
+		}
+		if (level.isClientSide()) {
+			follow.tick();
+		} else if (state.mode == RailCarriageState.ON_RAIL && !released && pendingRelease == null
+				&& level instanceof net.minecraft.server.level.ServerLevel sl) {
+			if (!RailCarriageMotionDriver.tick(this, sl, now)) {
+				return;                               // turned back into a ship
+			}
 		}
 		applyPose(now);
 		// Create actors (drills, deployers...) do not run on a carriage (§3.5)
@@ -254,8 +384,12 @@ public class RailCarriageEntity extends AbstractContraptionEntity {
 			q = new double[] {p[3], p[4], p[5], p[6]};
 		} else {
 			RailPath path = state.path;
-			q = RailPose.onRail(state.k, path.axis, path.slope(state.u));
-			e = RailPose.entityOnRail(path.point(state.u), q);
+			double u = state.u;
+			if (level().isClientSide() && !Double.isNaN(follow.shown())) {
+				u = follow.shown();                    // the client shows the followed position (never ahead, §3.8)
+			}
+			q = RailPose.onRail(state.k, path.axis, path.slope(u));
+			e = RailPose.entityOnRail(path.point(u), q);
 		}
 		rot = CraneRigMath.normalize(q);
 		rotationState = null;

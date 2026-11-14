@@ -29,7 +29,7 @@
 - RADIO/Claude：R6/RW/BP-1已合(radionet4)；CBU-AT/[GA-8b](docs/ai/tasks/2026-11-06-ga8b-cbu-release-lag.md)/[CL-OWN](docs/ai/tasks/2026-11-06-cl-own-cluster-carrier.md)已合
 - [PL-016](docs/ai/plans/PL-016-city-siege-20261106.md)S2-5(S5坦克接线)/[S8](docs/ai/tasks/2026-11-06-soldier1-siege-infantry.md)、[PERF-PHYS](docs/ai/tasks/2026-11-06-perf-ship-phys.md)已合;城防视线射线只读已加载区块(spark qShWKCxNww)
 - 伞降 / 吊机会话：PC-1–3b 降落伞/空投、[PC-4](docs/ai/tasks/2026-11-12-pc4-retro-chute.md) 火箭反推伞包 r5、[PC-5](docs/ai/tasks/2026-11-12-pc5-drag-chute.md) 战斗机减速伞 r5（单伞约 380 m / 13 s，双伞约 230 m / 7.5 s；逐帧平滑与摆动；机载 HUD Backspace 放/抛伞，通道 radaraddon:drag_chute v1）、RP-1 绳降 r2、RIG-S1/S2、[BOOM-LEN](docs/ai/tasks/2026-11-12-boom-len.md) 伸缩臂节互相附着/超 16 节报错 已合 integrate；离线测试通过，编译/实机待验（Grok 4.7）。
-- CVBG / Opus（session_01AcTM7N5CF8tNpLYrLo5bzp）：[RAIL-1](docs/ai/tasks/2026-11-12-cvbg-rail1-slide-rail.md) 滑轨，分支 `feat/cvbg-p1-rail1`：闸门 1 已过；闸门 2 复审遗留 R1–R3 已修，待复核；未构建、未部署。**知会船坞负责人**：本分支给 `shipyard/ShipYardCaptureGuard`、`ShipYardCaptureDropEvents` 加了"被取消掉落"计数（纯新增，行为不变）。P3-1 停在待排期。
+- CVBG / Opus（session_01AcTM7N5CF8tNpLYrLo5bzp）：[RAIL-1](docs/ai/tasks/2026-11-12-cvbg-rail1-slide-rail.md) 滑轨，分支 `feat/cvbg-p1-rail1`：闸门 1、2 已过（步骤② `d6b73da9` 已按用户指示合入 integrate）；步骤③（轨上运动）闸门 3 复核遗留两处已修，待复核，过后再交整合；未构建、未部署。**知会船坞负责人**：本分支给 `shipyard/ShipYardCaptureGuard`、`ShipYardCaptureDropEvents` 加了"被取消掉落"计数（纯新增，行为不变）。P3-1 停在待排期。
 - 光影 / Fable（SHD-2）：[BSL 精进](docs/ai/tasks/2026-11-14-shd2-bsl-polish.md) `feat/shd2-bsl-polish`：第一批已合 integrate；第二批（标记与屏幕 BSL 下自发光）、第三批（全亮烟吃环境光）、第四批（墙屏嵌套渲染诊断日志 `[SHD2-NESTED]`，修复方案在卡 5.6）已推待审。离线替身+变异过，未编译，实机待验。
 
 ## 发布
@@ -42,7 +42,7 @@
 
 ## 最近结果（最多 3 条）
 - 11-12 RD-13/CITY-33已合;待合feat/terrain-bench:[真实地形台](工作经验/lessons/terrain-bench-1112.md)+[CITY-34城边](docs/ai/tasks/2026-11-12-city34-town-edge.md)规划v40(平整收回/首都半径300内圈环外圈方格/城外农田/悬空吊线就地修),实机待验
-- 11-13 待合feat/terrain-bench:[CITY-35普通城边起伏](docs/ai/tasks/2026-11-13-city35-town-edges.md)v41;[CITY-36城外自然景观](docs/ai/tasks/2026-11-14-city36-nature.md)v42(按群系,游戏端软写入不砍原生树,改了CampaignCityWork/Felling/Build+新CampaignCityClimate),离线全过,实机待验;[CITY-37工地](docs/ai/tasks/2026-11-14-city37-sites.md)v43(纯规划);接着 38 高层
+- 11-13 待合feat/terrain-bench:[CITY-35普通城边起伏](docs/ai/tasks/2026-11-13-city35-town-edges.md)v41;[CITY-36城外自然景观](docs/ai/tasks/2026-11-14-city36-nature.md)v42(按群系,游戏端软写入不砍原生树,改了CampaignCityWork/Felling/Build+新CampaignCityClimate),离线全过,实机待验;[CITY-37工地](docs/ai/tasks/2026-11-14-city37-sites.md)v43;[CITY-38高层](docs/ai/tasks/2026-11-14-city38-towers.md)v44(纯规划,首都4栋);用户11-14嫌游戏里首都太空(旧版开工),在查
 
 ## 索引
 - [经验](工作经验/INDEX.md) · [旧交接](docs/ai/ARCHIVE.md)。

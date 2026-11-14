@@ -1,0 +1,34 @@
+{
+  "variants": {
+    "facing=south,go=false": {
+      "model": "radaraddon:block/jump_light"
+    },
+    "facing=south,go=true": {
+      "model": "radaraddon:block/jump_light_go"
+    },
+    "facing=west,go=false": {
+      "model": "radaraddon:block/jump_light",
+      "y": 90
+    },
+    "facing=west,go=true": {
+      "model": "radaraddon:block/jump_light_go",
+      "y": 90
+    },
+    "facing=north,go=false": {
+      "model": "radaraddon:block/jump_light",
+      "y": 180
+    },
+    "facing=north,go=true": {
+      "model": "radaraddon:block/jump_light_go",
+      "y": 180
+    },
+    "facing=east,go=false": {
+      "model": "radaraddon:block/jump_light",
+      "y": 270
+    },
+    "facing=east,go=true": {
+      "model": "radaraddon:block/jump_light_go",
+      "y": 270
+    }
+  }
+}
