@@ -1,4 +1,4 @@
-"""AR-ART aerial refuel art review (PL-017; user 11-12 "美术方面你得给我看看"): three looks for the hose-and-drogue set,
+"""AR-ART aerial refuel art review (PL-018; user 11-12 "美术方面你得给我看看"): three looks for the hose-and-drogue set,
 shown in one 3D page for the user to pick from. Not game code, not a game screenshot; nothing here is registered.
 
 What each look draws (16 px per block, TK-ART-001: four tones per material, flat fills, geometry carries the silhouette):
@@ -11,7 +11,7 @@ What each look draws (16 px per block, TK-ART-001: four tones per material, flat
 - hose (black, banded, 20 blocks) and drogue (steel coupling, spring sheath, 24 ribs, fabric petals): procedural here;
   in the game they are drawn by the hose renderer (AR-4), not block models.
 The page: the tanker wing with the pod, the hose deploying and trailing, a receiver nose closing in, contact, push-in,
-lamps red -> amber -> green, transfer, back-off, retract (PL-017 section 3 timings); a hangar row with all three side by
+lamps red -> amber -> green, transfer, back-off, retract (PL-018 section 3 timings); a hangar row with all three side by
 side next to a 1.8-block figure and plain blocks for scale.
 Self-checks on run: every texture's colour count (clean, not dirty), every UV inside 0..16, no z-fighting faces
 (tools/ai/zfight_lib.py) - the run fails loudly if any trips.
@@ -489,7 +489,7 @@ button.b:disabled { opacity: .45; cursor: not-allowed; }
   </div>
   <aside class="panel">
     <header>
-      <p class="eyebrow">PL-017 · AR-ART 美术定稿</p>
+      <p class="eyebrow">PL-018 · AR-ART 美术定稿</p>
       <h1>软管加油外观</h1>
       <div class="stripe" aria-hidden="true"></div>
       <p class="lede">11-13 定了外观 A。吊舱按游戏比例（16 px 一格）挂在一段加油机机翼下面，自动演示放管、对接、输油、脱开、收管；拖下面的速度滑块，看软管怎样随速度变形。B、C 留作对照。</p>
@@ -772,7 +772,7 @@ figure(hangar, -1.1, HY, 1.2);
 cube(hangar, blockMat('#7f878d', '#6d757b'), 5, HY, 2); put(hangar, 'refuel_probe', 5, HY + 1, 2);
 const PROBE_TAG = new THREE.Vector3(600 + 5.5, HY + 1.7, 1.6);
 
-// ---- the demo timeline (PL-017 section 3: deploy ~5 s, closure 0.3-5 m/s, push in >= 1 block, ~2 buckets/s) ----
+// ---- the demo timeline (PL-018 section 3: deploy ~5 s, closure 0.3-5 m/s, push in >= 1 block, ~2 buckets/s) ----
 const PH = [
   { d: 2, l: 'r', t: '收起（红灯：管没放出）' }, { d: 5, l: 'r', t: '放管（红灯：正在放，约 5 秒放满 20 格）' },
   { d: 1.5, l: 'a', t: '放好（琥珀灯：可以对接）' }, { d: 4, l: 'a', t: '受油机靠上来' },

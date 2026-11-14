@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""AR-1 aerial refuel pure core (PL-017; card docs/ai/tasks/2026-11-13-ar1-refuel-core.md; user 11-13 "什么液体都能运
+"""AR-1 aerial refuel pure core (PL-018; card docs/ai/tasks/2026-11-13-ar1-refuel-core.md; user 11-13 "什么液体都能运
 而且这个东西还需要一定的物理效果 比如说根据速度 无速度就垂直").
 
 Compiles the real refuel/ classes with javac and runs a harness over every acceptance item of the card's section 4:

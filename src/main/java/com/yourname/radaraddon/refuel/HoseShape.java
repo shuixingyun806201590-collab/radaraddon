@@ -1,7 +1,7 @@
 package com.yourname.radaraddon.refuel;
 
 /**
- * AR-1 (PL-017, user 11-13 "这个东西还需要一定的物理效果 比如说根据速度 无速度就垂直"): the refuelling hose's shape from
+ * AR-1 (PL-018, user 11-13 "这个东西还需要一定的物理效果 比如说根据速度 无速度就垂直"): the refuelling hose's shape from
  * gravity and drag alone - no simulation, nothing accumulates. Pure; every vector is {@code double[3]} in the tanker's own
  * (shipyard) frame, blocks = metres, seconds; the caller turns world quantities into that frame through VsPhysics
  * (TK-015 rule 1: what is drawn from a ship block is resolved against that ship every frame).
