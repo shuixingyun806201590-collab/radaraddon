@@ -154,6 +154,7 @@ public final class CityChecks {
             if (s.name.startsWith("mc-")) sp.radius = CitySiting.radius(s, s.cx, s.cz, p.radius);
             sp.province = PROVINCE.getOrDefault(s.name, -1);   // CITY-11: every province and every kind of town among the scenes
             if (s.name.equals("capital")) { sp.radius = CityParams.CAPITAL_RADIUS; sp.capital = true; }   // CITY-21
+            sp.climate = CityNature.climate(s.name);          // CITY-36: by the scene's name (temperate but for mc-desert and the like)
             long t0 = System.nanoTime();
             CityPlan plan = CityPlanner.plan(s, sp, s.cx, s.cz, s.entry, seedOf(s.name));
             long ms = (System.nanoTime() - t0) / 1_000_000;
@@ -467,6 +468,7 @@ public final class CityChecks {
         CityFlakChecks.gates(s, p, plan);           // CITY-25: the capital's anti-aircraft positions
         CityTerrainChecks.gates(s, s0, p, plan);    // CITY-26: no cliffs in the town, the water's shore walled and railed, no plants left in the air
         CityEdgeChecks.gates(s0, p, plan);          // CITY-34: the grade round what is built, the capital's outline no circle, tram spans held
+        CityNatureChecks.gates(s0, p, plan);        // CITY-36: the land round the town as its biome has it
         CityPortChecks.gates(s, p, plan);            // CITY-27: a bay's or an estuary's great port
         CityFreightChecks.gates(s, p, plan);         // CITY-28: the great port's freight line off the station
         CityStyleChecks.gates(s, p, plan);           // CITY-30: the town's style by its ground
@@ -641,10 +643,11 @@ public final class CityChecks {
         int[] wet = {0}, out = {0};
         double limit = p.radius + p.blendRadius + 2;
         plan.forEach((x, y, z, id) -> {
-            if (s.wet(x, z) && !plan.harbour.contains(CityPlan.cell(x, z)) && !plan.ponds.contains(CityPlan.cell(x, z))) { if (wet[0] < 6 && System.getenv("CITY_DEBUG") != null) System.out.println("    in water: " + x + "," + y + "," + z + " " + id + " water " + s.water(x, z) + " ground " + s.ground(x, z)); wet[0]++; }   // harbour works stand in the water; puddles are filled
+            boolean nature = plan.nature.contains(CityPlan.cell(x, z));   // CITY-36: lily pads and weed are the water's own (CityNatureChecks)
+            if (s.wet(x, z) && !nature && !plan.harbour.contains(CityPlan.cell(x, z)) && !plan.ponds.contains(CityPlan.cell(x, z))) { if (wet[0] < 6 && System.getenv("CITY_DEBUG") != null) System.out.println("    in water: " + x + "," + y + "," + z + " " + id + " water " + s.water(x, z) + " ground " + s.ground(x, z)); wet[0]++; }   // harbour works stand in the water; puddles are filled
             // CITY-34: the fringe's fields go on beyond the town, within CityFarms.OUT of its radius (the ground the town reads)
             double d = Math.hypot(x + 0.5 - s.cx, z + 0.5 - s.cz);
-            if (plan.farm.contains(CityPlan.cell(x, z)) ? d > p.radius + CityFarms.OUT + 1.5
+            if (plan.farm.contains(CityPlan.cell(x, z)) || nature ? d > p.radius + CityFarms.OUT + 1.5   // CITY-36: the land round it as far
                     : d > limit + 1.5 && d > limit + Math.max(0, CityPlanner.edge(p, seedOf(s0.name), s.cx, s.cz, s0.entry, x, z) - p.radius) + 1.5) out[0]++;   // CITY-35: past its own edge's crest by as much
         });
         check(wet[0] == 0, n + ": nothing written in the sea or a river but the harbour works (" + wet[0] + " blocks)");
@@ -696,7 +699,7 @@ public final class CityChecks {
         int noFallback = 0;
         for (String id : plan.palette) if (!id.startsWith("minecraft:") && !CityBlocks.fallback(id).startsWith("minecraft:")) noFallback++;
         check(noFallback == 0, n + ": every Create / CBC block has a vanilla stand-in (" + noFallback + " without)");
-        check(out[0] == 0, n + ": everything inside the city (" + out[0] + " blocks beyond " + (int) limit + ", the fields beyond " + (p.radius + CityFarms.OUT) + ")");
+        check(out[0] == 0, n + ": everything inside the city (" + out[0] + " blocks beyond " + (int) limit + ", the fields and the nature round it beyond " + (p.radius + CityFarms.OUT) + ")");
         int deep = 0;
         for (CityPlan.House h : plan.houses)
             for (int x = h.rect[0]; x <= h.rect[2]; x++) for (int z = h.rect[1]; z <= h.rect[3]; z++)

@@ -288,6 +288,9 @@ final class CampaignCityBuild {
         params.capital = cd.radius[zone] >= CityParams.CAPITAL_SAVED;   // CITY-21: the capital (zone 0, sited with room for it) has the airport
         // CITY-32: a town planned by an older planner this one makes again exactly (v38: its narrower main street) is planned as it was
         if (cd.state[zone] >= CampaignCityData.BUILDING) CityPlanner.forVersion(params, cd.planner[zone]);
+        // CITY-36: the land's climate round the site (v42: its fringe's nature, its earthworks' turf, its hedges)
+        var server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+        if (params.version >= 42 && server != null) params.climate = CampaignCityClimate.at(server.overworld(), cd.x[zone], cd.z[zone], cd.radius[zone], cd.heights[zone]);
         return params;
     }
 
@@ -631,5 +634,6 @@ final class CampaignCityBuild {
         CampaignCityRoofFix.clear();
         CampaignCityWireFix.clear();
         CampaignCityRepair.clear();
+        CampaignCityClimate.clear();
     }
 }

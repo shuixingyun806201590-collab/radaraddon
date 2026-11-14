@@ -81,6 +81,16 @@ public final class CityPlan {
     public final java.util.Set<Long> footprint = new java.util.HashSet<>();
     /** CITY-34: the fringe's fields, pastures, orchards, allotments, glasshouses and farmsteads (CityFarms). */
     public final java.util.Set<Long> farm = new java.util.HashSet<>();
+    /**
+     * CITY-36: the columns of the land round the town its nature layer plants (CityNature: trees, shrubs, reeds, pads, boulders, dry
+     * plants; v42). The game writes them softly: only into air, plants and loose ground, and fells nothing there (the land's own
+     * trees stand), so a wood the town was sited by keeps its trees and the layer fills only the open ground.
+     */
+    public final java.util.Set<Long> nature = new java.util.HashSet<>();
+    /** CITY-36: what the nature layer laid by kind (CityNature.KINDS); null where it laid nothing (before v42). */
+    public int[] natureCount;
+    /** CITY-36: the turf of the town's earthworks (cut, fill, slopes; packed positions), in the land's own (v42: sand in a desert). */
+    public final java.util.Set<Long> earthTurf = new java.util.HashSet<>();
     /** CITY-25: the anti-aircraft positions {kind (CityFlak: 0 heavy, 1 light), x, z, level, the top of the gun} (PL-016 S4a: every town). */
     public final List<int[]> flak = new ArrayList<>();
     /**
@@ -233,19 +243,19 @@ public final class CityPlan {
         return (int) c;
     }
 
-    static long pack(int x, int y, int z) {
+    public static long pack(int x, int y, int z) {
         return (((long) x & 0x3FFFFFFL) << 38) | (((long) z & 0x3FFFFFFL) << 12) | (y & 0xFFFL);
     }
 
-    static int unpackX(long k) {
+    public static int unpackX(long k) {
         return (int) (k >> 38);
     }
 
-    static int unpackZ(long k) {
+    public static int unpackZ(long k) {
         return (int) (k << 26 >> 38);
     }
 
-    static int unpackY(long k) {
+    public static int unpackY(long k) {
         return (int) (k << 52 >> 52);
     }
 }

@@ -132,11 +132,18 @@ public class CityRoofChecks {
     }
 
     static CityPlan plan(CityChecks.Scene s) {
+        CityParams p = params(s);
+        return CityPlanner.plan(s, p, s.cx, s.cz, s.entry, CityChecks.seedOf(s.name));
+    }
+
+    /** A scene's town as the game sites it: its radius, province, the capital's; CITY-36: its climate by the scene's name. */
+    static CityParams params(CityChecks.Scene s) {
         CityParams p = new CityParams();
         if (s.name.startsWith("mc-")) p.radius = CitySiting.radius(s, s.cx, s.cz, p.radius);
         p.province = CityChecks.PROVINCE.getOrDefault(s.name, -1);
         if (s.name.equals("capital")) { p.radius = CityParams.CAPITAL_RADIUS; p.capital = true; }
-        return CityPlanner.plan(s, p, s.cx, s.cz, s.entry, CityChecks.seedOf(s.name));
+        p.climate = CityNature.climate(s.name);
+        return p;
     }
 
     /** {turned, bottom stairs} of a plan; with out, every bottom stair "scene x y z state turned-or-dash". */

@@ -160,7 +160,7 @@ public final class CityPlanner {
             plan.ponds.addAll(s.ponds);                          // filled by the grade: built over as land, as any puddle
             if (plan.size() == 0) return plan;
             if (p.version >= 40 && !p.mut(CityParams.MUT_NO_FARMS)) {   // CITY-34: the fringe's fields, on the ground as it now lies
-                int[] f = CityFarms.lay(plan, s, u, cx, cz, p.radius, seed, keepOff(plan));
+                int[] f = CityFarms.lay(plan, s, u, cx, cz, p.radius, seed, keepOff(plan), p.version >= 42 && !p.mut(CityParams.MUT_ONE_CLIMATE) ? p.climate : CityNature.TEMPERATE);
                 StringBuilder b = new StringBuilder("farms:");
                 for (int k = 1; k < f.length; k++) if (f[k] > 0) b.append(' ').append(CityFarms.NAMES[k]).append(' ').append(f[k]);
                 plan.log.add(b + " (" + plan.farm.size() + " columns)");
@@ -172,19 +172,45 @@ public final class CityPlanner {
                     if (l == g || l == Integer.MIN_VALUE) continue;
                     if (l < g) {
                         for (int y = l + 1; y <= g; y++) if (plan.get(x, y, z) == null) { plan.set(x, y, z, AIR); cut++; }
-                        if (plan.get(x, l, z) == null) plan.set(x, l, z, TURF);
+                        if (plan.get(x, l, z) == null) { plan.set(x, l, z, TURF); plan.earthTurf.add(CityPlan.pack(x, l, z)); }
                     } else {
                         for (int y = g + 1; y < l; y++) if (plan.get(x, y, z) == null) { plan.set(x, y, z, "minecraft:dirt"); fill++; }
-                        if (plan.get(x, l, z) == null) { plan.set(x, l, z, TURF); fill++; }
+                        if (plan.get(x, l, z) == null) { plan.set(x, l, z, TURF); plan.earthTurf.add(CityPlan.pack(x, l, z)); fill++; }
                     }
                     // what grew on the ground as it lay (grass, flowers, a tall plant's top, cane) goes with it: a hilltop cut
                     // down left its grass and flowers in the air where the ground had been (user 11-05, in the game)
                     if (!p.mut(CityParams.MUT_LEAVE_PLANTS)) clearPlants(plan, x, z, Math.min(l, g), Math.max(l, g));
                 }
+            if (p.version >= 42) nature(plan, s, u, p, cx, cz, seed);
             if (given > 0) plan.log.add("edge: " + given + " columns of the grade given back as they lay");
             plan.log.add("graded to " + p.gradeSlope + ": cut " + cut + " blocks (" + s.cutCols + " columns, deepest " + s.maxCut + "), fill " + fill + " (" + s.fillCols + " columns, highest " + s.maxFill + ")");
             return plan;
         };
+    }
+
+    /**
+     * CITY-36 (v42; user 11-13 "研究一下怎么做自然景观"): the earthworks' turf in the land's own (sand in a desert, red sand in the
+     * badlands; grass elsewhere), then the land round the town as its climate has it (CityNature), last: on the ground the town and its
+     * fields left as it lay.
+     */
+    private static void nature(CityPlan plan, CityGrading.Surface s, CityTerrain u, CityParams p, int cx, int cz, long seed) {
+        String turf = CityNature.turf(p.climate);
+        int retinted = 0;
+        if (!turf.equals(TURF) && !p.mut(CityParams.MUT_GRASS_TURF))
+            for (long k : plan.earthTurf) {
+                int x = CityPlan.unpackX(k), y = CityPlan.unpackY(k), z = CityPlan.unpackZ(k);
+                String b = plan.get(x, y, z);
+                if (b == null || !b.startsWith("minecraft:grass_block")) continue;   // paved or built over since
+                plan.set(x, y, z, turf);
+                retinted++;
+            }
+        if (retinted > 0) plan.log.add("earthworks turfed in " + turf + ": " + retinted);
+        if (p.mut(CityParams.MUT_NO_NATURE)) return;
+        int[] k = CityNature.lay(plan, s, u, p, cx, cz, seed, keepOff(plan));
+        plan.natureCount = k;
+        StringBuilder b = new StringBuilder("nature (" + CityNature.CLIMATES[p.climate] + "):");
+        for (int i = 0; i < k.length; i++) if (k[i] > 0) b.append(' ').append(CityNature.KINDS[i]).append(' ').append(k[i]);
+        plan.log.add(b + " (" + plan.nature.size() + " columns)");
     }
 
     /** CITY-34: the ground this near what is built keeps its grade (the blend's reach: the faces and slopes round it stay as made). */
@@ -349,11 +375,11 @@ public final class CityPlanner {
      * its snapshot after a restart, and another planner would give another plan over the half-built one. Raise this whenever a
      * change alters the plan for the same snapshot and seed.
      */
-    public static final int VERSION = 41;  // CITY-35: every town's edge uneven, not the capital's alone (v40: CITY-34: the grade given back where nothing is built, the capital's rings round its old town only, a grid of blocks beyond out to an uneven edge (radius 300), fields round the town, a tram's span wire only on two masts (v39 and v38 made again as they were: forVersion) (v39: CITY-32: the main street wider (carriageway 13 for 9; a v38 plan is made again as it was: forVersion) (v38: PL-016 S4a: every town's air defence (2 heavy + 3 light pairs), the capital's 20 guns (7 light pairs, it had 10), the guns' muzzles in the plan (v37: CITY-30: the town's style by its ground (v36: CITY-29: the quay on two levels, a marina; v35: CITY-28: the great port's freight line off the station; v34: CITY-27: a bay's or an estuary's great port; v33: CITY-26 (in the game): the plants of ground cut or filled cleared, crane girders joined, a landmark's door along the compass; v32: CITY-26: the ground graded first, slopes run out, steps faced, shores walled and railed, more bridges; v31: CITY-24: the capital's round square, its landmark, avenues and their streets; v30: CITY-21 §11: a street making for its goal no longer circles a knoll; v29: ground made for the airport, its banks, swamps drained, leaks onto it closed; CITY-21 §10: levelled harder; CITY-23: the terminal within; CITY-22: the airport's facilities; CITY-21: the capital's airport; CITY-20: a bigger port; CITY-19: the naval base's own buildings; CITY-18: port-town buildings, roof slots closed; CITY-17: a railway station in every town; CITY-16: junctions paved, step slabs, masonry faces, radius 120; CITY-15: furnished, stairs, doors))))
+    public static final int VERSION = 42;  // CITY-36: the land round the town as its biome has it - woods, a tree row on the road out, reeds and willows by the water, boulders, dry plants - written softly in the game; earthworks turfed and fields hedged as the land is (v41: CITY-35: every town's edge uneven, not the capital's alone (v40: CITY-34: the grade given back where nothing is built, the capital's rings round its old town only, a grid of blocks beyond out to an uneven edge (radius 300), fields round the town, a tram's span wire only on two masts (v39 and v38 made again as they were: forVersion) (v39: CITY-32: the main street wider (carriageway 13 for 9; a v38 plan is made again as it was: forVersion) (v38: PL-016 S4a: every town's air defence (2 heavy + 3 light pairs), the capital's 20 guns (7 light pairs, it had 10), the guns' muzzles in the plan (v37: CITY-30: the town's style by its ground (v36: CITY-29: the quay on two levels, a marina; v35: CITY-28: the great port's freight line off the station; v34: CITY-27: a bay's or an estuary's great port; v33: CITY-26 (in the game): the plants of ground cut or filled cleared, crane girders joined, a landmark's door along the compass; v32: CITY-26: the ground graded first, slopes run out, steps faced, shores walled and railed, more bridges; v31: CITY-24: the capital's round square, its landmark, avenues and their streets; v30: CITY-21 §11: a street making for its goal no longer circles a knoll; v29: ground made for the airport, its banks, swamps drained, leaks onto it closed; CITY-21 §10: levelled harder; CITY-23: the terminal within; CITY-22: the airport's facilities; CITY-21: the capital's airport; CITY-20: a bigger port; CITY-19: the naval base's own buildings; CITY-18: port-town buildings, roof slots closed; CITY-17: a railway station in every town; CITY-16: junctions paved, step slabs, masonry faces, radius 120; CITY-15: furnished, stairs, doors)))))
 
     /** CITY-32: a town planned by this version or by v39 / v38, whose plan this planner makes again exactly (forVersion). */
     public static boolean compatible(int version) {
-        return version == VERSION || version == 40 || version == 39 || version == 38;
+        return version == VERSION || version == 41 || version == 40 || version == 39 || version == 38;
     }
 
     /** CITY-32: the parameters a town planned by {@code version} was planned with (v38: the main street as wide as the others). */
@@ -6558,6 +6584,7 @@ public final class CityPlanner {
                 if (lo - ground > fillMax) { walls.add(new long[]{c, 1}); continue; }
                 for (int y = ground + 1; y < lo; y++) plan.set(x, y, z, "minecraft:dirt");
                 plan.set(x, lo, z, "minecraft:grass_block");
+                if (p.version >= 42) plan.earthTurf.add(CityPlan.pack(x, lo, z));   // CITY-36: in the land's turf at the end
                 if (!p.mut(CityParams.MUT_LEAVE_PLANTS)) clearPlants(plan, x, z, ground, lo);   // CITY-26: a tall plant's top over the fill
                 h.put(c, lo);
                 sloped.add(c);
@@ -6565,6 +6592,7 @@ public final class CityPlanner {
                 if (ground - hi > cutMax) { walls.add(new long[]{c, 0}); continue; }
                 for (int y = hi + 1; y <= ground; y++) plan.set(x, y, z, CityPlan.AIR);
                 plan.set(x, hi, z, "minecraft:grass_block");
+                if (p.version >= 42) plan.earthTurf.add(CityPlan.pack(x, hi, z));
                 if (!p.mut(CityParams.MUT_LEAVE_PLANTS)) clearPlants(plan, x, z, hi, ground);   // CITY-26: the grass and flowers of the slope cut away
                 h.put(c, hi);
                 sloped.add(c);

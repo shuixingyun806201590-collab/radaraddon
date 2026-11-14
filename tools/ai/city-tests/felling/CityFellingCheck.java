@@ -83,6 +83,10 @@ public final class CityFellingCheck {
         // persistent leaves round a trunk in the yard behind the house
         for (int y = GROUND + 1; y <= GROUND + 6; y++) set(5, y, 14, oakLog);
         for (int dx = -2; dx <= 2; dx++) for (int dy = 4; dy <= 7; dy++) for (int dz = -2; dz <= 2; dz++) leaves(5 + dx, GROUND + dy, 14 + dz, kept);
+        // CITY-36: an oak on the land between the house and the street, where the plan's nature layer has a fern (a nature column:
+        // written softly, felled round nothing)
+        for (int y = GROUND + 1; y <= GROUND + 12; y++) for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) set(2 + dx, y, 5 + dz, AIR);
+        oak(2, 5, 6, oakLog, oakLeaf, r);
         Map<Long, BlockState> before = new HashMap<>(world);
 
         // the plan: chunk 0,0 (street z 6..10 cleared to ground + 6, a house z 0..4 cleared inside, a house x 10..15 z 12..15 left as it
@@ -103,7 +107,12 @@ public final class CityFellingCheck {
                         for (int y = GROUND; y <= GROUND + 9; y++) if (y == GROUND || y == GROUND + 9 || wall) { plan.add(new int[]{x, y, z}); planned.put(BlockPos.asLong(x, y, z), stone); }
                     } else if (z >= 12) { plan.add(new int[]{x, GROUND, z}); planned.put(BlockPos.asLong(x, GROUND, z), grass); }
                 }
+        plan.add(new int[]{2, GROUND + 1, 5});
+        long fernAt = BlockPos.asLong(2, GROUND + 1, 5);
+        planned.put(fernAt, Blocks.FERN.defaultBlockState());
         CampaignCityWork w = new CampaignCityWork();
+        w.soft = new boolean[plan.size()];
+        w.soft[plan.size() - 1] = true;
         w.ox = new int[plan.size()]; w.oy = new int[plan.size()]; w.oz = new int[plan.size()];
         Map<Long, List<Integer>> by = new HashMap<>();
         for (int i = 0; i < plan.size(); i++) { int[] p = plan.get(i); w.ox[i] = p[0]; w.oy[i] = p[1]; w.oz[i] = p[2]; by.computeIfAbsent(ChunkPos.asLong(p[0] >> 4, p[2] >> 4), k -> new ArrayList<>()).add(i); }
@@ -112,7 +121,7 @@ public final class CityFellingCheck {
         CampaignRoadJournal j = new CampaignRoadJournal();
         long c0 = ChunkPos.asLong(0, 0), c1 = ChunkPos.asLong(1, 0);
         for (int i = 0; i < plan.size(); i++) {
-            if ((w.ox[i] >> 4) != 0) continue;
+            if ((w.ox[i] >> 4) != 0 || w.soft[i]) continue;          // a nature block does not go into the oak's trunk (CampaignCityWork.takes)
             long k = BlockPos.asLong(w.ox[i], w.oy[i], w.oz[i]);
             j.note(BlockPos.of(k), get(w.ox[i], w.oy[i], w.oz[i]), planned.get(k));
             set(w.ox[i], w.oy[i], w.oz[i], planned.get(k));
@@ -129,7 +138,7 @@ public final class CityFellingCheck {
         // no tree block over the plan's columns of the chunk
         int over = 0;
         Set<Long> cols = new HashSet<>();
-        for (long k : planned.keySet()) cols.add(ChunkPos.asLong(BlockPos.getX(k), BlockPos.getZ(k)));   // (x, z) of each plan column
+        for (long k : planned.keySet()) if (k != fernAt) cols.add(ChunkPos.asLong(BlockPos.getX(k), BlockPos.getZ(k)));   // (x, z) of each plan column (not the nature one)
         for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) for (int y = GROUND; y < 140; y++) { BlockState s = get(x, y, z); if (cols.contains(ChunkPos.asLong(x, z)) && CampaignCityFelling.part(s) && !planned.containsKey(BlockPos.asLong(x, y, z))) over++; }
         check(over == 0, "no tree block over the plan's columns (" + over + ")");
         List<Long> fl = floating(j, planned, c1), orph = orphans(j, planned, c1);
@@ -147,6 +156,9 @@ public final class CityFellingCheck {
         for (int y = GROUND + 1; y <= GROUND + 10; y++) if (get(-3, y, 8) == oakLog) trunk++;
         check(trunk == 10, "the big oak beside the street stands (" + trunk + "/10 trunk blocks)");
         check(get(-1, GROUND + 8, 8).getBlock() == Blocks.OAK_LOG && get(0, GROUND + 8, 8).isAir(), "its branch is cut where it reaches over the town's columns");
+        int nature = 0;
+        for (int y = GROUND + 1; y <= GROUND + 6; y++) if (get(2, y, 5) == oakLog) nature++;
+        check(nature == 6, "CITY-36: the oak on a nature column of the plan stands (" + nature + "/6 trunk blocks)");
         // the unwritten chunk's plan positions untouched
         int touched = 0;
         for (int i = 0; i < plan.size(); i++) if ((w.ox[i] >> 4) == 1 && get(w.ox[i], w.oy[i], w.oz[i]) != before.getOrDefault(BlockPos.asLong(w.ox[i], w.oy[i], w.oz[i]), AIR)) touched++;

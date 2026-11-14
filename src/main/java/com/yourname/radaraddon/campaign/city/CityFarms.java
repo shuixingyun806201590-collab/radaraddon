@@ -39,8 +39,12 @@ public final class CityFarms {
      * Lays the fringe: the ground as it now is ({@code s}: graded within the town, as it lay beyond), the land ({@code u}), the town
      * round (cx, cz) within radius r. Returns the parcels laid by kind (index: the kinds above).
      */
-    public static int[] lay(CityPlan plan, CityGrading.Surface s, CityTerrain u, int cx, int cz, int r, long seed, Set<Long> keepOff) {
+    public static int[] lay(CityPlan plan, CityGrading.Surface s, CityTerrain u, int cx, int cz, int r, long seed, Set<Long> keepOff, int climate) {
         int[] count = new int[NAMES.length];
+        // CITY-36 (v42): hedged in the land's own leaves (spruce in the north, acacia on the savanna); on dry land walled in its
+        // stone, no orchards; a cold land's orchards limes only (no cherry in the snow)
+        String hedge = CityNature.dry(climate) ? (climate == CityNature.BADLANDS ? "minecraft:red_sandstone_wall" : "minecraft:sandstone_wall") : CityNature.hedgeLeaves(climate);
+        boolean cold = climate == CityNature.SNOWY || climate == CityNature.TAIGA;
         int half = r + OUT + 2, n = 2 * half + 1, x0 = cx - half, z0 = cz - half;   // the town's square and the fringe beyond it
         // what is built (every column the plan writes) and the ground kept off; how far each column is from them (4-neighbour)
         int[] dist = new int[n * n];
@@ -132,10 +136,11 @@ public final class CityFarms {
             else kind = roll < 0.6 ? ARABLE : roll < 0.85 ? PASTURE : ORCHARD;
             int[] box = box(p, n);
             if (kind == GLASS && (box[2] - box[0] < 9 || box[3] - box[1] < 9)) kind = ARABLE;
+            if (kind == ORCHARD && CityNature.dry(climate)) kind = ARABLE;
             boolean ok = switch (kind) {
-                case ARABLE -> arable(plan, u, p, owner, k, n, x0, z0, rng);
+                case ARABLE -> arable(plan, u, p, owner, k, n, x0, z0, rng, hedge);
                 case PASTURE -> pasture(plan, u, p, owner, k, n, x0, z0, rng);
-                case ORCHARD -> orchard(plan, u, p, owner, k, n, x0, z0, rng);
+                case ORCHARD -> orchard(plan, u, p, owner, k, n, x0, z0, rng, hedge, cold);
                 case ALLOTMENT -> allotment(plan, u, p, owner, k, n, x0, z0, rng);
                 case GLASS -> glass(plan, u, p, owner, k, n, x0, z0, box, rng);
                 case FARMSTEAD -> farmstead(plan, u, p, owner, k, n, x0, z0, box, rng);
@@ -174,14 +179,14 @@ public final class CityFarms {
     }
 
     /** Fields in strips: crops on hydrated farmland, a ditch every ninth row along the parcel's length, a hedge round it. */
-    static boolean arable(CityPlan plan, CityTerrain u, List<Integer> p, int[] owner, int k, int n, int x0, int z0, Random rng) {
+    static boolean arable(CityPlan plan, CityTerrain u, List<Integer> p, int[] owner, int k, int n, int x0, int z0, Random rng, String hedge) {
         int[] b = box(p, n);
         boolean alongX = b[2] - b[0] >= b[3] - b[1];
         String crop = CROPS[rng.nextInt(CROPS.length)];
         int phase = rng.nextInt(9);
         for (int c : p) {
             int x = x0 + c / n, z = z0 + c % n, g = u.ground(x, z);
-            if (rim(c, owner, k, n)) { hedge(plan, x, g, z); continue; }
+            if (rim(c, owner, k, n)) { hedge(plan, x, g, z, hedge); continue; }
             int row = Math.floorMod((alongX ? z : x) + phase, 9);
             if (row == 4 && contained(u, owner, k, c, n, x, z, g)) {
                 plan.set(x, g, z, "minecraft:water[level=0]");
@@ -205,8 +210,8 @@ public final class CityFarms {
         return true;
     }
 
-    static void hedge(CityPlan plan, int x, int g, int z) {
-        plan.set(x, g + 1, z, "minecraft:oak_leaves[distance=1,persistent=true]");
+    static void hedge(CityPlan plan, int x, int g, int z, String hedge) {
+        plan.set(x, g + 1, z, hedge);
         clear(plan, x, g, z, g + 2);
     }
 
@@ -228,13 +233,14 @@ public final class CityFarms {
     }
 
     /** Fruit trees in rows on the turf, a hedge round them. */
-    static boolean orchard(CityPlan plan, CityTerrain u, List<Integer> p, int[] owner, int k, int n, int x0, int z0, Random rng) {
+    static boolean orchard(CityPlan plan, CityTerrain u, List<Integer> p, int[] owner, int k, int n, int x0, int z0, Random rng, String hedge, boolean cold) {
         int ox = rng.nextInt(5), oz = rng.nextInt(5), kind = rng.nextBoolean() ? CityIdentity.SIERKERS : CityIdentity.LINDE;
+        if (cold) kind = CityIdentity.LINDE;
         Set<Long> in = new HashSet<>();
         for (int c : p) if (!rim(c, owner, k, n)) in.add(CityPlan.cell(x0 + c / n, z0 + c % n));
         for (int c : p) {
             int x = x0 + c / n, z = z0 + c % n, g = u.ground(x, z);
-            if (rim(c, owner, k, n)) { hedge(plan, x, g, z); continue; }
+            if (rim(c, owner, k, n)) { hedge(plan, x, g, z, hedge); continue; }
             clear(plan, x, g, z, g + 1);
         }
         for (int c : p) {
