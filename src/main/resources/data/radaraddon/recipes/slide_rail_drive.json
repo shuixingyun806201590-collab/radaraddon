@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "radaraddon:slide_rail"
+    },
+    {
+      "item": "create:andesite_casing"
+    },
+    {
+      "item": "create:shaft"
+    }
+  ],
+  "result": {
+    "item": "radaraddon:slide_rail_drive",
+    "count": 1
+  }
+}

@@ -2670,5 +2670,15 @@
   "radaraddon.drag_chute.hud_deploy": "Drag chute out",
   "radaraddon.drag_chute.hud_jettison": "Drag chute jettisoned",
   "radaraddon.drag_chute.hud_spent": "Drag chute spent: repack it on the ground",
-  "radaraddon.drag_chute.hud_none": "No drag chute housing on this aircraft"
+  "radaraddon.drag_chute.hud_none": "No drag chute housing on this aircraft",
+  "block.radaraddon.slide_rail": "Slide Rail",
+  "block.radaraddon.slide_rail_drive": "Drive Slide Rail",
+  "entity.radaraddon.rail_carriage": "Rail Carriage",
+  "radaraddon.slide_rail.tooltip": "Put one under a VS ship and lay a straight line of them on the ground (the rail follows where you look when placing; one block up or down per step is a slope). Empty-hand right click the ship's rail to select it, bring the ship beside the line, then empty-hand right click a ground rail: the ship becomes a structure riding the rail. Empty-hand right click its rail again to turn it back into a ship. Wrench: buffer on/off at a line end",
+  "radaraddon.slide_rail_drive.tooltip": "A slide rail that drives: a shaft on its left, right or underside sets the carriage's speed (0 RPM brakes). Counts as one block of the line",
+  "radaraddon.slide_rail.selected": "Ship selected (30 s): empty-hand right click a ground slide rail next to it",
+  "radaraddon.slide_rail.installed": "The ship is on the slide rail",
+  "radaraddon.slide_rail.released": "The structure is a ship again",
+  "radaraddon.slide_rail.stop_on": "Buffer on: a carriage stops at this end",
+  "radaraddon.slide_rail.stop_off": "Buffer off: a carriage running off this end becomes a ship again"
 }

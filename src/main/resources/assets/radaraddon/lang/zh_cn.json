@@ -2732,5 +2732,15 @@
   "radaraddon.drag_chute.hud_deploy": "减速伞拉出",
   "radaraddon.drag_chute.hud_jettison": "减速伞已抛",
   "radaraddon.drag_chute.hud_spent": "减速伞已用过：落地后重新装伞",
-  "radaraddon.drag_chute.hud_none": "本机没有减速伞舱"
+  "radaraddon.drag_chute.hud_none": "本机没有减速伞舱",
+  "block.radaraddon.slide_rail": "滑轨",
+  "block.radaraddon.slide_rail_drive": "驱动滑轨",
+  "entity.radaraddon.rail_carriage": "滑轨结构",
+  "radaraddon.slide_rail.tooltip": "船底放一块，地面铺一条直线（钢轨顺着放置时你看的方向；每格可升降一格成坡）。空手右键船上的滑轨选中船，把船开到轨道旁，再空手右键地面滑轨：船变成骑在轨上的结构。再空手右键它的滑轨变回船。扳手：线路端头的挡车器开/关",
+  "radaraddon.slide_rail_drive.tooltip": "能驱动的滑轨：左、右或底面接传动轴即设定结构速度（0 RPM 刹车）。算作线路的一格",
+  "radaraddon.slide_rail.selected": "已选中船（30 秒）：空手右键旁边的地面滑轨",
+  "radaraddon.slide_rail.installed": "船已上滑轨",
+  "radaraddon.slide_rail.released": "结构已变回船",
+  "radaraddon.slide_rail.stop_on": "挡车器开：结构在这一端停下",
+  "radaraddon.slide_rail.stop_off": "挡车器关：结构冲出这一端会变回船"
 }

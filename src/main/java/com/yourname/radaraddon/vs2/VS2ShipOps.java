@@ -824,4 +824,129 @@ public final class VS2ShipOps {
    public static AABB getWorldAABB(Object ship) {
       return VS2ReflectionHelper.getShipAABB(ship);
    }
+   // ---- CVBG-RAIL-1: a new empty ship and its first pose (new methods only; nothing above changed) ----------------------
+
+   /**
+    * A new, empty, not-yet-loaded ship at world block {@code at}: VS {@code ServerShipWorldCore.createNewShipAtBlock(pos,
+    * false, 1.0, dimension)} - the same call VS's own assembly makes (RAIL-1 §2.1 V1/V2; {@code true} throws
+    * NotImplementedError in 2.3.0-beta.10). Its positionInShip is the centre of its new chunk claim. Null on failure
+    * (logged with the stack). Refuses campaign bases (as {@link #createShipWithBlocks}).
+    */
+   @org.jetbrains.annotations.Nullable
+   public static Object createEmptyShipAt(ServerLevel level, BlockPos at) {
+      if (level == null || at == null) return null;
+      if (com.yourname.radaraddon.campaign.CampaignBases.at(level, at) != null) return null;
+      try {
+         Object world = getShipObjectWorld(level);
+         if (world == null) return null;
+         String dim = vsDimensionId(level);
+         if (dim == null) return null;
+         Method create = null;
+         for (Method m : world.getClass().getMethods()) {
+            if ("createNewShipAtBlock".equals(m.getName()) && m.getParameterCount() == 4) {
+               create = m;
+               break;
+            }
+         }
+         if (create == null) return null;
+         return create.invoke(world, new org.joml.Vector3i(at.getX(), at.getY(), at.getZ()), false, 1.0, dim);
+      } catch (Throwable t) {
+         com.yourname.radaraddon.RadarAddonMod.LOGGER.error("[VS2ShipOps] createEmptyShipAt {} failed", at, t);
+         return null;
+      }
+   }
+
+   /** The ship's transform positionInShip (shipyard coordinates), or null. */
+   @org.jetbrains.annotations.Nullable
+   public static net.minecraft.world.phys.Vec3 positionInShip(Object ship) {
+      try {
+         Object t = ship.getClass().getMethod("getTransform").invoke(ship);
+         Object p = t.getClass().getMethod("getPositionInShip").invoke(t);
+         if (p instanceof org.joml.Vector3dc v) return new net.minecraft.world.phys.Vec3(v.x(), v.y(), v.z());
+      } catch (Throwable t) {
+         com.yourname.radaraddon.RadarAddonMod.LOGGER.error("[VS2ShipOps] positionInShip failed", t);
+      }
+      return null;
+   }
+
+   /** The ship's centre of mass in shipyard coordinates (inertia data), or null. */
+   @org.jetbrains.annotations.Nullable
+   public static net.minecraft.world.phys.Vec3 centerOfMassInShip(Object ship) {
+      try {
+         Object in = ship.getClass().getMethod("getInertiaData").invoke(ship);
+         Object c = in.getClass().getMethod("getCenterOfMassInShip").invoke(in);
+         if (c instanceof org.joml.Vector3dc v) return new net.minecraft.world.phys.Vec3(v.x(), v.y(), v.z());
+      } catch (Throwable t) {
+         com.yourname.radaraddon.RadarAddonMod.LOGGER.error("[VS2ShipOps] centerOfMassInShip failed", t);
+      }
+      return null;
+   }
+
+   /**
+    * First pose of a ship that VS has not loaded yet (RAIL-1 §2.1 V1/V4, as VS's own assembly does): transform =
+    * (posInWorld, posInShip, rotation, scale 1), previous tick transform = the same, physics velocity and omega. False
+    * on failure (logged with the stack).
+    */
+   public static boolean setUnloadedShipPose(Object ship, net.minecraft.world.phys.Vec3 posInWorld, net.minecraft.world.phys.Vec3 posInShip,
+         org.joml.Quaterniondc rot, net.minecraft.world.phys.Vec3 vel, net.minecraft.world.phys.Vec3 omega) {
+      if (ship == null || posInWorld == null || posInShip == null || rot == null || !isReasonableWorldPos(posInWorld)) return false;
+      try {
+         Class<?> impl = Class.forName("org.valkyrienskies.core.impl.game.ships.ShipTransformImpl");
+         java.lang.reflect.Constructor<?> ctor = impl.getConstructor(org.joml.Vector3dc.class, org.joml.Vector3dc.class,
+               org.joml.Quaterniondc.class, org.joml.Vector3dc.class);
+         Object t = ctor.newInstance(new org.joml.Vector3d(posInWorld.x, posInWorld.y, posInWorld.z),
+               new org.joml.Vector3d(posInShip.x, posInShip.y, posInShip.z), new org.joml.Quaterniond(rot), new org.joml.Vector3d(1, 1, 1));
+         Class<?> tIface = Class.forName("org.valkyrienskies.core.api.ships.properties.ShipTransform");
+         ship.getClass().getMethod("setTransform", tIface).invoke(ship, t);
+         ship.getClass().getMethod("updatePrevTickShipTransform").invoke(ship);
+         Object phys = ship.getClass().getMethod("getPhysicsData").invoke(ship);
+         Vec3 v = vel == null ? Vec3.ZERO : vel, w = omega == null ? Vec3.ZERO : omega;
+         phys.getClass().getMethod("setLinearVelocity", org.joml.Vector3dc.class).invoke(phys, new org.joml.Vector3d(v.x, v.y, v.z));
+         phys.getClass().getMethod("setAngularVelocity", org.joml.Vector3dc.class).invoke(phys, new org.joml.Vector3d(w.x, w.y, w.z));
+         return true;
+      } catch (Throwable t) {
+         com.yourname.radaraddon.RadarAddonMod.LOGGER.error("[VS2ShipOps] setUnloadedShipPose failed", t);
+         return false;
+      }
+   }
+
+   /**
+    * CVBG-RAIL-1: is the ship at scale 1 (transform {@code getShipToWorldScaling}, or {@code getScaling})? False when it
+    * is scaled or the scale cannot be read (logged) - callers refuse rather than guess.
+    */
+   public static boolean hasUnitScale(Object ship) {
+      if (ship == null) return false;
+      try {
+         Object t = ship.getClass().getMethod("getTransform").invoke(ship);
+         Method m = null;
+         for (String name : new String[] {"getShipToWorldScaling", "getScaling"}) {
+            try {
+               m = t.getClass().getMethod(name);
+               break;
+            } catch (NoSuchMethodException ignored) {
+               // try the next name
+            }
+         }
+         Object v = m == null ? null : m.invoke(t);
+         if (v instanceof org.joml.Vector3dc s) {
+            return Math.abs(s.x() - 1.0) < 1.0e-6 && Math.abs(s.y() - 1.0) < 1.0e-6 && Math.abs(s.z() - 1.0) < 1.0e-6;
+         }
+         com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[VS2ShipOps] hasUnitScale: no scaling on {}", t.getClass().getName());
+      } catch (Throwable e) {
+         com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[VS2ShipOps] hasUnitScale failed", e);
+      }
+      return false;
+   }
+
+   /** Give a ship a name (slug). False on failure (logged). */
+   public static boolean setShipSlug(Object ship, String slug) {
+      if (ship == null || slug == null || slug.isBlank()) return false;
+      try {
+         ship.getClass().getMethod("setSlug", String.class).invoke(ship, slug);
+         return true;
+      } catch (Throwable t) {
+         com.yourname.radaraddon.RadarAddonMod.LOGGER.error("[VS2ShipOps] setShipSlug failed", t);
+         return false;
+      }
+   }
 }

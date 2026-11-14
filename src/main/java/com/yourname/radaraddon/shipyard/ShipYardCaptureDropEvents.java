@@ -19,6 +19,7 @@ public final class ShipYardCaptureDropEvents {
         if (!ShipYardCaptureGuard.isActive()) return;
         if (event.getEntity() instanceof ItemEntity) {
             event.setCanceled(true);
+            ShipYardCaptureGuard.countCancelled();
         }
     }
 }
