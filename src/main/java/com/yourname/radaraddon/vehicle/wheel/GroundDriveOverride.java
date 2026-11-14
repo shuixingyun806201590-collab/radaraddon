@@ -116,10 +116,11 @@ public record GroundDriveOverride(double left, double right, double brake, Wheel
 			return new WheelCommand(brake, steer, deployed, WheelTuning.driveSpeed(kind, rpm), accel, extension, caster, track);
 		}
 		double align = forwardShip.normalize(o.forward).dot(o.forward);
-		if (Math.abs(align) < ALIGN_MIN) return new WheelCommand(o.brake, 0.0, deployed, Double.NaN, accel, extension, caster, track);
+		int ai = track | WheelCommand.AI_DRIVE;   // GV-21: the AI's commands skip the RB-1 reverse brake (WheelCommand.AI_DRIVE)
+		if (Math.abs(align) < ALIGN_MIN) return new WheelCommand(o.brake, 0.0, deployed, Double.NaN, accel, extension, caster, ai);
 		int side = o.sideOf(anchorShip);
 		double v = side > 0 ? o.right : side < 0 ? o.left : 0.5 * (o.left + o.right);
-		return new WheelCommand(o.brake, 0.0, deployed, Double.isFinite(v) ? Math.signum(align) * v : Double.NaN, accel, extension, caster, track);
+		return new WheelCommand(o.brake, 0.0, deployed, Double.isFinite(v) ? Math.signum(align) * v : Double.NaN, accel, extension, caster, ai);
 	}
 
 	/**
@@ -137,9 +138,10 @@ public record GroundDriveOverride(double left, double right, double brake, Wheel
 			return new WheelCommand(brake, steer, deployed, WheelTuning.driveSpeed(kind, rpm), accel, extension, caster, track);
 		}
 		double align = forwardShip.normalize(o.forward).dot(o.forward);
-		if (Math.abs(align) < ALIGN_MIN) return new WheelCommand(o.brake, 0.0, deployed, Double.NaN, accel, extension, caster, track);
+		int ai = track | WheelCommand.AI_DRIVE;   // GV-21: no RB-1 reverse brake for the AI (WheelCommand.AI_DRIVE)
+		if (Math.abs(align) < ALIGN_MIN) return new WheelCommand(o.brake, 0.0, deployed, Double.NaN, accel, extension, caster, ai);
 		int side = o.sideOf(anchorShip);
 		double sgn = Math.signum(align), v = side > 0 ? o.right : side < 0 ? o.left : 0.5 * (o.left + o.right);
-		return new WheelCommand(o.brake, sgn * o.steer, deployed, Double.isFinite(v) ? sgn * v : Double.NaN, accel, extension, caster, track);
+		return new WheelCommand(o.brake, sgn * o.steer, deployed, Double.isFinite(v) ? sgn * v : Double.NaN, accel, extension, caster, ai);
 	}
 }

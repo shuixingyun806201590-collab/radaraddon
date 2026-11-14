@@ -393,6 +393,8 @@ MUTANTS = [
      "public double staticPivotAngle = Math.toRadians(360.0);", "wenc_capital", [("wenc_capital", "navStuck")]),
     ("停着的友车挡路就一直让", "../nav/GroundLocal.java", "public int parkedYieldTicks = 120;", "public int parkedYieldTicks = 1000000;", "grp3v3_urban_s1",
      [("grp3v3_urban_s1", "yieldMax")]),
+    ("AI 车也走 RB-1 反转刹车（排行军车体相撞）", "../../../vehicle/wheel/WheelVehicleSolver.java",
+     "if ((cmd.track() & WheelCommand.AI_DRIVE) != 0) continue;", "", "tac_platoon4_march_j1", [("tac_platoon4_march_j1", "vehOverlap")]),
     ("危险区不交给寻路", "GroundTactician.java", "nav.avoid(order.avoidX, order.avoidZ, order.avoidR, order.avoidCost, order.avoidTtl);", "", "tac_break",
      [("tac_break", "avoids")]),
 ]
@@ -400,7 +402,7 @@ MUTANTS = [
 
 def sources(overrides=None):
     overrides = overrides or {}
-    files = [gv1.WHEEL / f"{n}.java" for n in gv1.PURE_WHEEL] + [gv1.GROUND / f"{n}.java" for n in gv1.PURE_GROUND]
+    files = [overrides.get(f"{n}.java", gv1.WHEEL / f"{n}.java") for n in gv1.PURE_WHEEL] + [gv1.GROUND / f"{n}.java" for n in gv1.PURE_GROUND]
     files += [overrides.get(p.name, p) for p in sorted(chain.NAV.glob("*.java"))] + [chain.BRIDGE, gv1.HULL, gv1.CAR_HULL, gv1.BENCH] + sorted(chain.HARNESS.glob("*.java")) + [chain.CHAIN] + chain.SIEGE
     files += [GUN / f"{n}.java" for n in gv3.PURE] + [FC / f"{n}.java" for n in gv3.FC_FILES]
     files += [overrides.get(p.name, p) for p in sorted(TAC.glob("*.java"))]

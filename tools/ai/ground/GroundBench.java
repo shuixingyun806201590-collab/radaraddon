@@ -1119,7 +1119,7 @@ public class GroundBench {
 			if (k.isTire()) {
 				tireN++;
 				double sgn = wf.z < 0 ? 1 : -1, wantSteer = Math.max(-1, Math.min(1, sgn * Math.max(-1, Math.min(1, st))));
-				boolean ok = Math.abs(fc.steer() - wantSteer) < 1e-12 && Math.abs(fc.brake() - ab) < 1e-12 && fc.track() == fl
+				boolean ok = Math.abs(fc.steer() - wantSteer) < 1e-12 && Math.abs(fc.brake() - ab) < 1e-12 && fc.track() == (fl | WheelCommand.AI_DRIVE)
 						&& (acc > 0 ? Math.abs(fc.driveSpeed() - sgn * v) < 1e-12 : Double.isNaN(fc.driveSpeed()));
 				if (ok) tireOk++;
 			} else if (!k.isTrack() && !base.equals(fc)) {
@@ -1192,13 +1192,14 @@ public class GroundBench {
 			if (!base.equals(GroundDriveOverride.command(stale, gt, k, anchor, wf, brake, steer, dep, rpm, acc, ext, cas, fl))) diffStale++;
 			GroundDriveOverride fresh = GroundDriveOverride.drive(3, -3, 0.0, fwd, com, gt - r.nextInt(3));
 			WheelCommand fc = GroundDriveOverride.command(fresh, gt, k, anchor, wf, brake, steer, dep, rpm, acc, ext, cas, fl);
-			// 吃覆盖的种类（独立列出，不用被测函数判）：只有履带；车轮 / 轮胎 / 起落架一律不受影响
-			boolean ground = k == WheelKind.TRACK_LIGHT || k == WheelKind.TRACK_HEAVY;
+			// 吃覆盖的种类（按种类属性判，不用被测函数 appliesTo）：所有履带（11-14 整合线新加的 VVSS / 大端轮 / 交错 / 巨型履带也是）；
+			// 车轮 / 轮胎 / 起落架一律不受影响。原来只列轻 / 重两种，新履带种类被算成"非履带受了影响"
+			boolean ground = k.isTrack();
 			if (!ground && !base.equals(fc)) diffGear++;
 			if (ground && !base.equals(fc)) freshUsed++;
 			if (k.isTrack()) {
 				flagsN++;
-				boolean ok = fc.track() == fl && ((fl & WheelCommand.TRACK_NO_DRIVE) == 0 || (!fc.driving() && fc.brake() == 0))
+				boolean ok = fc.track() == (fl | WheelCommand.AI_DRIVE) && ((fl & WheelCommand.TRACK_NO_DRIVE) == 0 || (!fc.driving() && fc.brake() == 0))
 						&& ((fl & WheelCommand.TRACK_LOST) == 0 || fc.stowed());
 				if (ok) flagsKept++;
 				if ((fl & WheelCommand.TRACK_NO_DRIVE) == 0 && acc > 0 && Math.abs(anchor.x) > 0.1) {

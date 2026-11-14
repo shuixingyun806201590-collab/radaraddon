@@ -34,6 +34,12 @@ public record WheelCommand(double brake, double steer, double deployed, double d
 	 * （{@link WheelVehicleSolver}，{@link WheelTuning#FLAT_RADIUS} 等）。轮子被打飞走现成的 {@link #TRACK_LOST}（不接地）。
 	 */
 	public static final int WHEEL_FLAT = 32;
+	/**
+	 * GV-21 地面 AI 驾驶覆盖写的命令（{@link GroundDriveOverride#command}，履带与汽车轮胎）：不走 RB-1 反转刹车
+	 * （{@link WheelVehicleSolver}）。AI 用两侧反向的目标地速做原地 / 低速转向和倒车修正，刹车走自己的 {@link #brake}；
+	 * 按刹车处理后地面 AI 台架 10 项变红（排行军车体相撞、遮挡时开火、搜残骸 60 s），关掉 RB-1 即恢复（用户 11-14 选：AI 车不走 RB-1，玩家照旧）。
+	 */
+	public static final int AI_DRIVE = 64;
 
 	public WheelCommand(double brake, double steer, double deployed, double driveSpeed, double driveAccel) {
 		this(brake, steer, deployed, driveSpeed, driveAccel, 0.0);

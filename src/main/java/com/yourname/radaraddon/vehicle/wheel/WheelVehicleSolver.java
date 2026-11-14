@@ -306,6 +306,7 @@ public final class WheelVehicleSolver {
 			if (!on[i]) continue;
 			WheelCommand cmd = specs[i].cmd();
 			if (!specs[i].kind().brakeable || !driveActive(specs[i]) || Math.abs(cmd.driveSpeed()) < 0.05) continue;
+			if ((cmd.track() & WheelCommand.AI_DRIVE) != 0) continue;   // GV-21: the ground AI's commands keep reverse drive (WheelCommand.AI_DRIVE)
 			double vl = b.pointVelocity(contact[i].point()).sub(groundVel[i]).dot(fPs[i]);
 			revBrake[i] = vl * Math.signum(cmd.driveSpeed()) < -WheelTuning.REVERSE_BRAKE_SPEED;
 		}
