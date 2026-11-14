@@ -107,8 +107,11 @@ public class StaticLineCableBlock extends BaseEntityBlock {
 			tell(sp, "radaraddon.static_line.need_pack", ChatFormatting.YELLOW);
 			return InteractionResult.CONSUME;
 		}
-		StaticLineRef was = StaticLineHooks.of(sp);
-		if (was != null && was.cable.equals(pos) && was.dim.equals(level.dimension())) {
+		if (player.isPassenger()) {
+			tell(sp, "radaraddon.static_line.seated", ChatFormatting.YELLOW);
+			return InteractionResult.CONSUME;
+		}
+		if (StaticLineHooks.onSameCable(sp, level, pos)) {
 			StaticLineHooks.unhook(sp, "radaraddon.static_line.unhooked_by_hand");
 			level.playSound(null, pos, SoundEvents.CHAIN_HIT, SoundSource.BLOCKS, 0.8F, 1.1F);
 			return InteractionResult.CONSUME;

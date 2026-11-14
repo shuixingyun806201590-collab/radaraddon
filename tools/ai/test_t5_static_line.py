@@ -355,7 +355,7 @@ def source_checks(S):
     PE = S["parachute/ParachuteEntity.java"]
     ca = body(PE, "public boolean cutAway(long gameTime) {")
     res["A9 a static-line opening with sneak held waits for a release"] = (ca.startswith("public boolean cutAway(long gameTime) {\n\t\tif (cutHeld) {")
-                                                                          and "cutLast = level().getGameTime();" in body(PE, "public void holdCutUntilReleased() {"))
+                                                                          and "cutHeldFrom = level().getGameTime();\n\t\tcutLast = cutHeldFrom;" in body(PE, "public void holdCutUntilReleased() {"))
     res["A9 pins kept: stepRound, the hand-held deploy"] = ("ParachuteMath.stepRound(flight, fwd, strafe, age);" in PE
                                                             and "ParachuteEntity.deploy(level, player, getColor(stack), kind);" in S["parachute/ParachuteItem.java"])
     IT = S["parachute/ParachuteItem.java"]
@@ -377,6 +377,22 @@ def source_checks(S):
         "e.register(ParachuteKeys.PULL)"))
     RG = S["parachute/ParachuteRegistry.java"]
     res["A9 new ids registered"] = all(f'"{x}"' in RG for x in ("static_line_cable", "jump_light"))
+    ca2 = body(PE, "public boolean cutAway(long gameTime) {")
+    res["A9 code r1: a static-line pull's hold survives the round trip (grace)"] = "gameTime - cutLast > 2 && gameTime - cutHeldFrom > CUT_GRACE" in ca2 and "CUT_GRACE = 20" in PE
+    sf = body(PE, "private void serverFlying() {")
+    res["A9 code r1: a cut-away cools the pack down"] = ("setState(CUT);\n\t\t\tcoolCutPack();" in sf and "serverRider = rider.getUUID();" in sf
+                                                       and "addCooldown(kind() == ROUND ? ParachuteRegistry.PACK.get()" in PE)
+    CB = S["parachute/StaticLineCableBlock.java"]
+    oc = body(H, "public static boolean onSameCable(")
+    res["A9 code r1: a right click anywhere on his cable unhooks; none seated"] = ("if (StaticLineHooks.onSameCable(sp, level, pos)) {" in CB and "a >= h.lo && a <= h.hi" in oc
+                                                                                 and "across == across0" in oc and "player.isPassenger()" in CB)
+    oe = body(E, "public static void onBlockClick(")
+    res["A9 code r1: the pull's block click is not used on the server"] = ("!e.getLevel().isClientSide()" in oe and "chute.age() < FRESH" in oe and "e.setCanceled(true);" in oe)
+    res["A9 code r1: worn only from the ground"] = "kind == ParachuteEntity.ROUND && player.onGround() && !player.isPassenger()" in IT
+    st = body(BE, "public static void serverTick(")
+    res["A9 code r1: a cable drops hooks the server does not hold; far players get no line"] = (
+        "StaticLineHooks.hookedTo(id, level.dimension(), pos)" in st and "snap.distanceTo(pack) > StaticLineMath.FAR" in S["client/StaticLineCableRenderer.java"])
+    res["A9 code r1: the roll's pairing cleared every frame"] = "Stage.AFTER_SKY" in LR and "PUSHED.clear();" in LR
     PO = S["client/ParachutePose.java"]
     res["A9 the pose: count while filling, door when hooked and crouched"] = ("count(model, chute, age);" in PO and "door(model, entity);" in PO
                                                                               and "StaticLineClient.hooked(entity.getUUID())" in PO)
@@ -422,8 +438,13 @@ MUTANTS = [
     ("hooks saved", "parachute/StaticLineCableBlockEntity.java", "\t@Override\n\tpublic CompoundTag getUpdateTag() {",
      "\t@Override\n\tprotected void saveAdditional(CompoundTag x) {\n\t\tsuper.saveAdditional(x);\n\t\tx.put(\"Hooks\", getUpdateTag().get(\"Hooks\"));\n\t}\n\n\t@Override\n\tpublic CompoundTag getUpdateTag() {"),
     ("pull without the cooldown", "parachute/ParachutePacks.java", " || player.getCooldowns().isOnCooldown(item)", ""),
-    ("cut-away does not wait for a release", "parachute/ParachuteEntity.java", "\t\tif (cutHeld) {\n\t\t\tif (gameTime - cutLast > 2) {",
-     "\t\tif (false) {\n\t\t\tif (gameTime - cutLast > 2) {"),
+    ("cut-away does not wait for a release", "parachute/ParachuteEntity.java", "\t\tif (cutHeld) {\n\t\t\tif (gameTime - cutLast > 2 && gameTime - cutHeldFrom > CUT_GRACE) {",
+     "\t\tif (false) {\n\t\t\tif (gameTime - cutLast > 2 && gameTime - cutHeldFrom > CUT_GRACE) {"),
+    ("the round trip taken for a release", "parachute/ParachuteEntity.java", "gameTime - cutLast > 2 && gameTime - cutHeldFrom > CUT_GRACE", "gameTime - cutLast > 2"),
+    ("no cooldown after a cut-away", "parachute/ParachuteEntity.java", "\t\t\tsetState(CUT);\n\t\t\tcoolCutPack();", "\t\t\tsetState(CUT);"),
+    ("another block of the cable hooks again", "parachute/StaticLineCableBlock.java", "if (StaticLineHooks.onSameCable(sp, level, pos)) {", "if (StaticLineHooks.onSameCable(sp, level, pos) && false) {"),
+    ("the server also uses the pull's block click", "parachute/StaticLineEvents.java", "\t\t\te.setCanceled(true);", "\t\t\te.setCanceled(false);"),
+    ("worn in the air swaps an elytra off", "parachute/ParachuteItem.java", "kind == ParachuteEntity.ROUND && player.onGround() && !player.isPassenger()", "kind == ParachuteEntity.ROUND && !canDeploy(player) && !player.isPassenger()"),
     ("opens without asking canDeploy", "parachute/StaticLineHooks.java", "belowDeck, ParachuteItem.canDeploy(p), onCableShip)", "belowDeck, true, onCableShip)"),
     ("loads the cable's chunk", "parachute/StaticLineHooks.java", "if (level.getChunkSource().getChunkNow(ref.cable.getX() >> 4, ref.cable.getZ() >> 4) == null) {",
      "if (level.getChunkSource().getChunk(ref.cable.getX() >> 4, ref.cable.getZ() >> 4, false) == null) {"),

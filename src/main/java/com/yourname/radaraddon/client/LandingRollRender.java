@@ -7,6 +7,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
 import net.minecraftforge.client.event.RenderPlayerEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -27,6 +28,14 @@ public final class LandingRollRender {
 	private LandingRollRender() {}
 
 	private static final Deque<Boolean> PUSHED = new ArrayDeque<>();
+
+	/** A new frame: forget any pairing a cancelled draw left behind (its stack is gone with its frame; Fable code r1 #6). */
+	@SubscribeEvent
+	public static void frame(RenderLevelStageEvent e) {
+		if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_SKY) {
+			PUSHED.clear();
+		}
+	}
 
 	@SubscribeEvent(priority = EventPriority.LOWEST)
 	public static void pre(RenderPlayerEvent.Pre e) {

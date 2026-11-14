@@ -71,6 +71,9 @@ public final class StaticLineCableRenderer implements BlockEntityRenderer<Static
 				continue;
 			}
 			Vec3 snap = be.snapPoint(h, pack);
+			if (snap.distanceTo(pack) > StaticLineMath.FAR) {
+				continue;
+			}
 			double sag = StaticLineMath.sag(StaticLineMath.LINE - snap.distanceTo(pack));
 			Vec3 mid = snap.add(pack).scale(0.5).add(down.scale(sag)), prev = snap;
 			for (int k = 1; k <= SEGMENTS; k++) {

@@ -141,11 +141,16 @@ public class StaticLineCableBlockEntity extends BlockEntity {
 	}
 
 	public static void serverTick(Level level, BlockPos pos, BlockState state, StaticLineCableBlockEntity be) {
-		if (!VS2ReflectionHelper.isLiveMinecraftLevel(level) || be.trails.isEmpty()) {
+		if (!VS2ReflectionHelper.isLiveMinecraftLevel(level) || be.hooks.isEmpty() && be.trails.isEmpty()) {
 			return;
 		}
 		long now = level.getGameTime();
-		if (be.trails.removeIf(t -> now - t.start > StaticLineMath.TRAIL_TICKS)) {
+		boolean changed = be.trails.removeIf(t -> now - t.start > StaticLineMath.TRAIL_TICKS);
+		// a hook the server no longer holds (its jumper let go while this chunk was not loaded): drop it (Fable code r1 #5)
+		if (now % 20 == 0) {
+			changed |= be.hooks.keySet().removeIf(id -> !StaticLineHooks.hookedTo(id, level.dimension(), pos));
+		}
+		if (changed) {
 			be.sync();
 		}
 	}

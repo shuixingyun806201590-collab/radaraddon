@@ -2674,6 +2674,7 @@
   "item.radaraddon.parachute": "降落伞包",
   "item.radaraddon.parachute.tip1": "在空中使用开伞（圆形伞兵伞，可以像皮革一样染色）",
   "item.radaraddon.parachute.tip2": "开伞后：W / S 拉前后背带微调，A / D 慢慢转向，按住潜行 1 秒割伞",
+  "radaraddon.static_line.seated": "坐着不能挂钩，先站起来",
   "item.radaraddon.parachute.tip3": "在地上使用：穿在胸甲栏（T-5 伞包）；对伞兵钢索空手右键挂钩，跳出舱门自动开伞",
   "block.radaraddon.static_line_cable": "伞兵钢索",
   "block.radaraddon.static_line_cable.tip1": "装在机舱顶上，连着放成一条；挂钩沿钢索滑动",

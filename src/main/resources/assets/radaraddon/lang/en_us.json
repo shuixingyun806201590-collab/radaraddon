@@ -2612,6 +2612,7 @@
   "item.radaraddon.parachute": "Parachute",
   "item.radaraddon.parachute.tip1": "Use in the air to pull the round canopy (dye it like leather)",
   "item.radaraddon.parachute.tip2": "Under canopy: W / S slip forward / hold with the risers, A / D turn slowly, hold sneak 1 s to cut away",
+  "radaraddon.static_line.seated": "Stand up to hook up",
   "item.radaraddon.parachute.tip3": "Use on the ground to wear it (chest slot, the T-5); empty hand on a static line cable to hook up - out of the door it opens itself",
   "block.radaraddon.static_line_cable": "Static Line Anchor Cable",
   "block.radaraddon.static_line_cable.tip1": "Goes under a cabin roof; a row of them is one cable, the snap slides along it",

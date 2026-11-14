@@ -36,7 +36,8 @@ public final class ParachuteClientSetup {
 	@SubscribeEvent
 	public static void layers(EntityRenderersEvent.AddLayers e) {
 		for (String skin : e.getSkins()) {
-			if (e.getSkin(skin) instanceof net.minecraft.client.renderer.entity.player.PlayerRenderer r) {
+			net.minecraft.client.renderer.entity.LivingEntityRenderer<?, ?> lr = e.getSkin(skin);
+			if (lr instanceof net.minecraft.client.renderer.entity.player.PlayerRenderer r) {
 				r.addLayer(new T5PackLayer(r, e.getEntityModels()));
 			}
 		}

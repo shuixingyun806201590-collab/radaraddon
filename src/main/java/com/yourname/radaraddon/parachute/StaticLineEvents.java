@@ -4,6 +4,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.event.server.ServerStoppingEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -22,6 +23,22 @@ public final class StaticLineEvents {
 			StaticLineHooks.tick(p);
 		}
 	}
+
+	/**
+	 * The client pulled the worn pack on a right click on a block (falling down a ship's side) and cancelled it there, but
+	 * vanilla still sends the click: in the first ticks under a fresh round canopy the server does not use it either
+	 * (no chest opened, no block placed; Fable code r1 #4).
+	 */
+	@SubscribeEvent
+	public static void onBlockClick(PlayerInteractEvent.RightClickBlock e) {
+		if (!e.getLevel().isClientSide() && e.getEntity().getVehicle() instanceof ParachuteEntity chute && chute.kind() == ParachuteEntity.ROUND
+				&& chute.age() < FRESH) {
+			e.setCanceled(true);
+		}
+	}
+
+	/** Ticks a canopy counts as just pulled (a block click is the pull's own). */
+	public static final int FRESH = 10;
 
 	@SubscribeEvent
 	public static void onLogout(PlayerEvent.PlayerLoggedOutEvent e) {

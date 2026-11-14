@@ -74,6 +74,12 @@ public class ParachuteEntity extends Entity implements IEntityAdditionalSpawnDat
 	private long cutFirst = Long.MIN_VALUE, cutLast = Long.MIN_VALUE;
 	/** PC-6: opened by the static line with sneak held - no cut-away until sneak has been let go once (Fable r1 #8). */
 	private boolean cutHeld;
+	/** PC-6: when that hold started (game time) - gaps in the first CUT_GRACE ticks are the round trip, not a release (Fable code r1 #1). */
+	private long cutHeldFrom;
+	/** PC-6, server: the rider of the last tick (a cut-away cools his pack down: no new canopy at once, Fable code r1 #2). */
+	@Nullable
+	private java.util.UUID serverRider;
+	public static final int CUT_GRACE = 20;
 	/** PC-6, client: the canopy's smoothed velocity (blocks a tick, for RoundShape.trail); the last rider and when (the landing roll). */
 	private double trailX, trailY, trailZ;
 	@Nullable
@@ -261,11 +267,26 @@ public class ParachuteEntity extends Entity implements IEntityAdditionalSpawnDat
 				ejectPassengers();
 			}
 			setState(CUT);
+			coolCutPack();
 			return;
 		}
+		serverRider = rider.getUUID();
 		if (age > 2 && (onGroundProbe() || stillMoves >= STILL_LANDED || isInWater() || isInLava())) {
 			land((Player) rider);
 		}
+	}
+
+	/** PC-6 (server): cut away - the jumper's packs of this kind cool down, so the next canopy is not pulled at once. */
+	private void coolCutPack() {
+		Player p = serverRider == null ? null : level().getPlayerByUUID(serverRider);
+		if (p != null) {
+			p.getCooldowns().addCooldown(kind() == ROUND ? ParachuteRegistry.PACK.get() : ParachuteRegistry.PARAGLIDER.get(), ParachuteItem.COOLDOWN);
+		}
+	}
+
+	/** PC-6: ticks since the pull, on the server (StaticLineEvents: a block click right after a pull is not also used). */
+	public int age() {
+		return age;
 	}
 
 	/** Server: something solid within GROUND_PROBE under the parachute. */
@@ -327,7 +348,7 @@ public class ParachuteEntity extends Entity implements IEntityAdditionalSpawnDat
 	/** Cut away (server): sneak held for CUT_HOLD ticks (one dismount attempt a tick while held) - true once allowed. */
 	public boolean cutAway(long gameTime) {
 		if (cutHeld) {
-			if (gameTime - cutLast > 2) {
+			if (gameTime - cutLast > 2 && gameTime - cutHeldFrom > CUT_GRACE) {
 				cutHeld = false;
 			} else {
 				cutLast = gameTime;
@@ -347,7 +368,8 @@ public class ParachuteEntity extends Entity implements IEntityAdditionalSpawnDat
 	 */
 	public void holdCutUntilReleased() {
 		cutHeld = true;
-		cutLast = level().getGameTime();
+		cutHeldFrom = level().getGameTime();
+		cutLast = cutHeldFrom;
 	}
 
 	// ---- for the renderer ------------------------------------------------------------------------------------------------

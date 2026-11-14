@@ -139,10 +139,19 @@
 - 提交：`feat/pc6-t5-static-line`（基线 integrate-20261014@20dc4267d），提交号见推送记录。
 - 做了：第 3 段全部（纯计算、穿戴、钢索与挂钩、跳伞灯与口令、独立通道、背包层、钢索渲染、T-5 伞衣、姿势、侧滚、资源）。
 - 偏离：28 片没改共用的 `GORES`（旧测试 R10 用固定片号量宽度，改了会挂），改成只给伞兵伞的 `T5_GORES` 重载；`ParachuteRenderer` 圆伞仍调 `RoundCanopyDraw.draw(…, true)`（旧测试钉了 `RoundCanopyDraw.draw(`），由它转给 `drawT5`。
-- 离线验证（编译通过 ≠ 本条）：`python tools/ai/test_t5_static_line.py` 97/97，变异 17/17；旧测试 `test_parachute` 123/123、`test_paraglider_lines_smoke` 22/22、`test_retro_chute` 124/124、`test_drag_chute` 93/93、`test_rappel` 54/54、`test_rappel_mp` 19/19、`test_rappel_topout` 13/13、`test_rappel_anchor_model` 15/15；`build_parachute_demo.py` 生成成功。回归：新测试在基线上 A0（`t5Clock` 等不存在）编译即失败。
+- 离线验证（编译通过 ≠ 本条）：`python tools/ai/test_t5_static_line.py` 109/109，变异 22/22（含代码审查 r1 的修正）；旧测试 `test_parachute` 123/123、`test_paraglider_lines_smoke` 22/22、`test_retro_chute` 124/124、`test_drag_chute` 93/93、`test_rappel` 54/54、`test_rappel_mp` 19/19、`test_rappel_topout` 13/13、`test_rappel_anchor_model` 15/15；`build_parachute_demo.py` 生成成功。回归：新测试在基线上 A0（`t5Clock` 等不存在）编译即失败。
 - 编译：本环境无 Gradle / MC jar，改动的 30 个 Java 文件只做了 javac 语法解析。**编译待整合线 `compileJava`。**
 - 运行：全部待实机（第 4 段游戏内 1–11）。
 - 美术预览（按模型方块和贴图平均色渲染，非游戏截图）：`docs/ai/previews/parachute/pc6-t5-preview.png`。
+- 代码审查 r1 后的修正（行为补充，第 3 段对应处照此理解）：
+  - 自动开伞按着潜行：开伞后 `CUT_GRACE` 20 tick 内的空档不算松开（服务端往返期间潜行会被原版清掉）。
+  - 割伞后该种伞包冷却 `COOLDOWN`（`ParachuteEntity` 进入 CUT 的服务端路径），不能立刻再开。
+  - 对同一条钢索上任意一格（同轴、同行、在挂钩的 lo..hi 内）右键都算摘钩；坐着不能挂钩（提示“先站起来”）。
+  - 服务端 `RightClickBlock`：刚开伞 10 tick 内的方块右键不在服务端执行（客户端已取消、原版仍会发包）。
+  - 钢索每 20 tick 丢掉服务端已不持有的钩；渲染器对离钢索超过 `FAR` 的玩家不画拉绳。
+  - 侧滚的成对标记每帧（AFTER_SKY）清空；名牌会跟着侧滚，属已知。
+  - 只有站在地上才会把伞包换到胸甲栏（鞘翅滑翔、水中右键不换）。
+  - `AddLayers` 先取 `LivingEntityRenderer<?, ?>` 再 `instanceof PlayerRenderer`。
 
 ## 7 风险与未知
 - 出舱时 VS 是否把飞机速度带给玩家：带了，伞在身后拖着开；没带，就竖着开。两种都不出错，只影响观感。
@@ -174,3 +183,15 @@
 - 小 18 浅边锯齿 → `BAND_FROM = 7/8`，按网格行上色。
 - 小 19 绿灯延迟、悬停方向 → 灯位缓存每 tick 读状态；“下”用 `directionToLocal`。
 - 小 20 物品栏预览跟着滚 → 有界面时跳过。
+
+### Fable 代码审查 r1（17b6be78d）：修后合；1–8 全部修正
+- 1 有延迟时自动开伞按潜行仍会割伞 → `CUT_GRACE` 宽限。
+- 2 割伞后可立刻再开 → 进入 CUT 时给该种伞包加冷却。
+- 3 对同一钢索另一格右键重新挂钩、摘不掉 → `onSameCable`。
+- 4 贴船体右键时服务端仍执行方块交互 → 服务端 `RightClickBlock` 取消（刚开伞 10 tick 内）。
+- 5 僵尸钩 → 钢索按服务端索引清理；远处不画。
+- 6 Pre 被后续监听取消时 `PUSHED` 错位 → 每帧清空。
+- 7 坐着挂钩被静默摘掉 → 拒绝并提示。
+- 8 鞘翅滑翔中右键会换下鞘翅 → 只在地上穿。
+- 9 编译关注点：`getSkin` 改为先赋给 `LivingEntityRenderer<?, ?>`；其余签名审查者逐项核对无误。
+- 新增检查与变异（A9 “code r1” 7 条、变异 5 个）全部通过；复审待整合线编译后一并看。

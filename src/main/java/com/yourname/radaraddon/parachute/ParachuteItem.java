@@ -59,7 +59,7 @@ public class ParachuteItem extends Item implements DyeableLeatherItem {
 	@Override
 	public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
 		ItemStack stack = player.getItemInHand(hand);
-		if (kind == ParachuteEntity.ROUND && !canDeploy(player) && !player.isPassenger()) {
+		if (kind == ParachuteEntity.ROUND && player.onGround() && !player.isPassenger()) {
 			return wear(level, player, stack);
 		}
 		if (!canDeploy(player)) {

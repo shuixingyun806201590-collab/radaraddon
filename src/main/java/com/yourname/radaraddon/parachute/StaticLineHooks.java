@@ -40,6 +40,36 @@ public final class StaticLineHooks {
 		return HOOKED.get(p.getUUID());
 	}
 
+	/**
+	 * Is {@code p} hooked onto the cable run {@code pos} is part of (the block he hooked or any along his run): a second
+	 * right click anywhere on it unhooks (Fable code r1 #3).
+	 */
+	public static boolean onSameCable(ServerPlayer p, net.minecraft.world.level.Level level, BlockPos pos) {
+		StaticLineRef ref = HOOKED.get(p.getUUID());
+		if (ref == null || !ref.dim.equals(level.dimension())) {
+			return false;
+		}
+		if (ref.cable.equals(pos)) {
+			return true;
+		}
+		if (!level.isLoaded(ref.cable) || !(level.getBlockEntity(ref.cable) instanceof StaticLineCableBlockEntity cable)) {
+			return false;
+		}
+		StaticLineHook h = cable.hook(p.getUUID());
+		if (h == null || ref.cable.getY() != pos.getY()) {
+			return false;
+		}
+		boolean alongX = cable.axis() == net.minecraft.core.Direction.Axis.X;
+		int a = alongX ? pos.getX() : pos.getZ(), across = alongX ? pos.getZ() : pos.getX(), across0 = alongX ? ref.cable.getZ() : ref.cable.getX();
+		return across == across0 && a >= h.lo && a <= h.hi;
+	}
+
+	/** Is {@code id} hooked onto the cable at {@code pos} in {@code dim} (a cable drops hooks the server no longer holds). */
+	public static boolean hookedTo(java.util.UUID id, net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dim, BlockPos pos) {
+		StaticLineRef ref = HOOKED.get(id);
+		return ref != null && ref.dim.equals(dim) && ref.cable.equals(pos);
+	}
+
 	/** Hook {@code p} onto {@code cable} (off any other cable first). */
 	public static void hook(ServerPlayer p, StaticLineCableBlockEntity cable) {
 		unhook(p, null);
