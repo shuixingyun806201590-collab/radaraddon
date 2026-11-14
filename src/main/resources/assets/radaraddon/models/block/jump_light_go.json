@@ -1,79 +1,80 @@
 {
-  "credit": "PC-6 jump light (radaraddon, tools/ai/gen_t5_static_line_art.py)",
+  "credit": "PC-6 jump light v2 (radaraddon, tools/ai/gen_t5_static_line_art.py)",
   "parent": "minecraft:block/block",
   "render_type": "minecraft:cutout",
   "textures": {
     "particle": "radaraddon:block/jump_light",
     "body": "radaraddon:block/jump_light",
+    "bezel": "radaraddon:block/jump_light_bezel",
     "red": "radaraddon:block/jump_light_red_off",
     "green": "radaraddon:block/jump_light_green_on"
   },
   "elements": [
     {
-      "name": "wall plate",
+      "name": "wall bracket",
       "from": [
-        3,
-        2,
+        6.5,
+        0.5,
         0
       ],
       "to": [
-        13,
-        14,
-        0.5
+        9.5,
+        15.5,
+        0.6
       ],
       "faces": {
         "north": {
           "texture": "#body",
           "uv": [
-            3,
-            2,
-            13,
-            14
+            6.5,
+            0.5,
+            9.5,
+            15.5
           ],
           "cullface": "north"
         },
         "south": {
           "texture": "#body",
           "uv": [
-            3,
-            2,
-            13,
-            14
+            6.5,
+            0.5,
+            9.5,
+            15.5
           ]
         },
         "east": {
           "texture": "#body",
           "uv": [
-            15.5,
-            2,
+            15.4,
+            0.5,
             16,
-            14
+            15.5
           ]
         },
         "west": {
           "texture": "#body",
           "uv": [
             0,
-            2,
             0.5,
-            14
+            0.6,
+            15.5
           ]
         },
         "up": {
           "texture": "#body",
           "uv": [
-            3,
+            6.5,
             0,
-            13,
-            0.5
+            9.5,
+            0.6
           ]
         },
         "down": {
           "texture": "#body",
           "uv": [
-            3,
-            15.5,
-            13,
+            6.5,
+            15.4,
+            9.5,
             16
           ]
         }
@@ -82,68 +83,188 @@
     {
       "name": "housing",
       "from": [
-        4,
-        3,
-        0.4
+        4.0,
+        1.0,
+        0.5
       ],
       "to": [
-        12,
-        13,
-        4.2
+        12.0,
+        15.0,
+        3.5
       ],
       "faces": {
         "north": {
           "texture": "#body",
           "uv": [
-            4,
-            3,
-            12,
-            13
+            4.0,
+            1.0,
+            12.0,
+            15.0
           ]
         },
         "south": {
           "texture": "#body",
           "uv": [
-            4,
-            3,
-            12,
-            13
+            4.0,
+            1.0,
+            12.0,
+            15.0
           ]
         },
         "east": {
           "texture": "#body",
           "uv": [
-            11.8,
-            3,
-            15.6,
-            13
+            12.5,
+            1.0,
+            15.5,
+            15.0
           ]
         },
         "west": {
           "texture": "#body",
           "uv": [
-            0.4,
-            3,
-            4.2,
-            13
+            0.5,
+            1.0,
+            3.5,
+            15.0
           ]
         },
         "up": {
           "texture": "#body",
           "uv": [
-            4,
-            0.4,
-            12,
-            4.2
+            4.0,
+            0.5,
+            12.0,
+            3.5
           ]
         },
         "down": {
           "texture": "#body",
           "uv": [
-            4,
-            11.8,
-            12,
-            15.6
+            4.0,
+            12.5,
+            12.0,
+            15.5
+          ]
+        }
+      }
+    },
+    {
+      "name": "red ring",
+      "from": [
+        5.0,
+        9.0,
+        3.5
+      ],
+      "to": [
+        11.0,
+        13.0,
+        4.0
+      ],
+      "faces": {
+        "south": {
+          "texture": "#bezel",
+          "uv": [
+            5.0,
+            3.0,
+            11.0,
+            7.0
+          ]
+        },
+        "east": {
+          "texture": "#bezel",
+          "uv": [
+            12.0,
+            3.0,
+            12.5,
+            7.0
+          ]
+        },
+        "west": {
+          "texture": "#bezel",
+          "uv": [
+            3.5,
+            3.0,
+            4.0,
+            7.0
+          ]
+        },
+        "up": {
+          "texture": "#bezel",
+          "uv": [
+            5.0,
+            3.5,
+            11.0,
+            4.0
+          ]
+        },
+        "down": {
+          "texture": "#bezel",
+          "uv": [
+            5.0,
+            12.0,
+            11.0,
+            12.5
+          ]
+        }
+      }
+    },
+    {
+      "name": "red ring",
+      "from": [
+        6.0,
+        8.0,
+        3.5
+      ],
+      "to": [
+        10.0,
+        14.0,
+        4.05
+      ],
+      "faces": {
+        "south": {
+          "texture": "#bezel",
+          "uv": [
+            6.0,
+            2.0,
+            10.0,
+            8.0
+          ]
+        },
+        "east": {
+          "texture": "#bezel",
+          "uv": [
+            11.95,
+            2.0,
+            12.5,
+            8.0
+          ]
+        },
+        "west": {
+          "texture": "#bezel",
+          "uv": [
+            3.5,
+            2.0,
+            4.05,
+            8.0
+          ]
+        },
+        "up": {
+          "texture": "#bezel",
+          "uv": [
+            6.0,
+            3.5,
+            10.0,
+            4.05
+          ]
+        },
+        "down": {
+          "texture": "#bezel",
+          "uv": [
+            6.0,
+            11.95,
+            10.0,
+            12.5
           ]
         }
       }
@@ -151,59 +272,359 @@
     {
       "name": "red lamp",
       "from": [
-        5.5,
-        8.5,
-        3.8
+        6.05,
+        9.05,
+        3.5
       ],
       "to": [
-        10.5,
-        11.5,
-        4.6
+        9.95,
+        12.95,
+        4.35
       ],
       "faces": {
         "south": {
           "texture": "#red",
           "uv": [
-            0,
-            0,
-            16,
-            16
+            6,
+            6,
+            10,
+            10
           ]
         },
         "east": {
-          "texture": "#body",
+          "texture": "#red",
           "uv": [
-            11.4,
-            4.5,
-            12.2,
-            7.5
+            6,
+            7.6,
+            10,
+            8.4
           ]
         },
         "west": {
-          "texture": "#body",
+          "texture": "#red",
           "uv": [
-            3.8,
-            4.5,
-            4.6,
-            7.5
+            6,
+            7.6,
+            10,
+            8.4
           ]
         },
         "up": {
-          "texture": "#body",
+          "texture": "#red",
           "uv": [
-            5.5,
-            3.8,
-            10.5,
-            4.6
+            6,
+            7.6,
+            10,
+            8.4
           ]
         },
         "down": {
-          "texture": "#body",
+          "texture": "#red",
           "uv": [
-            5.5,
-            11.4,
-            10.5,
-            12.2
+            6,
+            7.6,
+            10,
+            8.4
+          ]
+        }
+      }
+    },
+    {
+      "name": "red visor",
+      "from": [
+        4.7,
+        14.0,
+        3.5
+      ],
+      "to": [
+        11.3,
+        14.5,
+        6.0
+      ],
+      "faces": {
+        "south": {
+          "texture": "#bezel",
+          "uv": [
+            4.7,
+            1.5,
+            11.3,
+            2.0
+          ]
+        },
+        "east": {
+          "texture": "#bezel",
+          "uv": [
+            10.0,
+            1.5,
+            12.5,
+            2.0
+          ]
+        },
+        "west": {
+          "texture": "#bezel",
+          "uv": [
+            3.5,
+            1.5,
+            6.0,
+            2.0
+          ]
+        },
+        "up": {
+          "texture": "#bezel",
+          "uv": [
+            4.7,
+            3.5,
+            11.3,
+            6.0
+          ]
+        },
+        "down": {
+          "texture": "#bezel",
+          "uv": [
+            4.7,
+            10.0,
+            11.3,
+            12.5
+          ]
+        }
+      }
+    },
+    {
+      "name": "red visor",
+      "from": [
+        4.75,
+        11.5,
+        3.5
+      ],
+      "to": [
+        5.2,
+        14.05,
+        5.4
+      ],
+      "faces": {
+        "south": {
+          "texture": "#bezel",
+          "uv": [
+            4.75,
+            1.9499999999999993,
+            5.2,
+            4.5
+          ]
+        },
+        "east": {
+          "texture": "#bezel",
+          "uv": [
+            10.6,
+            1.9499999999999993,
+            12.5,
+            4.5
+          ]
+        },
+        "west": {
+          "texture": "#bezel",
+          "uv": [
+            3.5,
+            1.9499999999999993,
+            5.4,
+            4.5
+          ]
+        },
+        "up": {
+          "texture": "#bezel",
+          "uv": [
+            4.75,
+            3.5,
+            5.2,
+            5.4
+          ]
+        },
+        "down": {
+          "texture": "#bezel",
+          "uv": [
+            4.75,
+            10.6,
+            5.2,
+            12.5
+          ]
+        }
+      }
+    },
+    {
+      "name": "red visor",
+      "from": [
+        10.8,
+        11.5,
+        3.5
+      ],
+      "to": [
+        11.25,
+        14.05,
+        5.4
+      ],
+      "faces": {
+        "south": {
+          "texture": "#bezel",
+          "uv": [
+            10.8,
+            1.9499999999999993,
+            11.25,
+            4.5
+          ]
+        },
+        "east": {
+          "texture": "#bezel",
+          "uv": [
+            10.6,
+            1.9499999999999993,
+            12.5,
+            4.5
+          ]
+        },
+        "west": {
+          "texture": "#bezel",
+          "uv": [
+            3.5,
+            1.9499999999999993,
+            5.4,
+            4.5
+          ]
+        },
+        "up": {
+          "texture": "#bezel",
+          "uv": [
+            10.8,
+            3.5,
+            11.25,
+            5.4
+          ]
+        },
+        "down": {
+          "texture": "#bezel",
+          "uv": [
+            10.8,
+            10.6,
+            11.25,
+            12.5
+          ]
+        }
+      }
+    },
+    {
+      "name": "green ring",
+      "from": [
+        5.0,
+        2.5,
+        3.5
+      ],
+      "to": [
+        11.0,
+        6.5,
+        4.0
+      ],
+      "faces": {
+        "south": {
+          "texture": "#bezel",
+          "uv": [
+            5.0,
+            9.5,
+            11.0,
+            13.5
+          ]
+        },
+        "east": {
+          "texture": "#bezel",
+          "uv": [
+            12.0,
+            9.5,
+            12.5,
+            13.5
+          ]
+        },
+        "west": {
+          "texture": "#bezel",
+          "uv": [
+            3.5,
+            9.5,
+            4.0,
+            13.5
+          ]
+        },
+        "up": {
+          "texture": "#bezel",
+          "uv": [
+            5.0,
+            3.5,
+            11.0,
+            4.0
+          ]
+        },
+        "down": {
+          "texture": "#bezel",
+          "uv": [
+            5.0,
+            12.0,
+            11.0,
+            12.5
+          ]
+        }
+      }
+    },
+    {
+      "name": "green ring",
+      "from": [
+        6.0,
+        1.5,
+        3.5
+      ],
+      "to": [
+        10.0,
+        7.5,
+        4.05
+      ],
+      "faces": {
+        "south": {
+          "texture": "#bezel",
+          "uv": [
+            6.0,
+            8.5,
+            10.0,
+            14.5
+          ]
+        },
+        "east": {
+          "texture": "#bezel",
+          "uv": [
+            11.95,
+            8.5,
+            12.5,
+            14.5
+          ]
+        },
+        "west": {
+          "texture": "#bezel",
+          "uv": [
+            3.5,
+            8.5,
+            4.05,
+            14.5
+          ]
+        },
+        "up": {
+          "texture": "#bezel",
+          "uv": [
+            6.0,
+            3.5,
+            10.0,
+            4.05
+          ]
+        },
+        "down": {
+          "texture": "#bezel",
+          "uv": [
+            6.0,
+            11.95,
+            10.0,
+            12.5
           ]
         }
       }
@@ -211,23 +632,23 @@
     {
       "name": "green lamp",
       "from": [
-        5.5,
-        4.5,
-        3.8
+        6.05,
+        2.55,
+        3.5
       ],
       "to": [
-        10.5,
-        7.5,
-        4.6
+        9.95,
+        6.45,
+        4.35
       ],
       "faces": {
         "south": {
           "texture": "#green",
           "uv": [
-            0,
-            0,
-            16,
-            16
+            6,
+            6,
+            10,
+            10
           ],
           "forge_data": {
             "block_light": 15,
@@ -235,159 +656,219 @@
           }
         },
         "east": {
-          "texture": "#body",
+          "texture": "#green",
           "uv": [
-            11.4,
-            8.5,
-            12.2,
-            11.5
+            6,
+            7.6,
+            10,
+            8.4
           ]
         },
         "west": {
-          "texture": "#body",
+          "texture": "#green",
           "uv": [
-            3.8,
-            8.5,
-            4.6,
-            11.5
+            6,
+            7.6,
+            10,
+            8.4
           ]
         },
         "up": {
-          "texture": "#body",
+          "texture": "#green",
           "uv": [
-            5.5,
-            3.8,
-            10.5,
-            4.6
+            6,
+            7.6,
+            10,
+            8.4
           ]
         },
         "down": {
-          "texture": "#body",
+          "texture": "#green",
           "uv": [
-            5.5,
-            11.4,
-            10.5,
-            12.2
+            6,
+            7.6,
+            10,
+            8.4
           ]
         }
       }
     },
     {
-      "name": "red hood",
+      "name": "green visor",
       "from": [
-        5,
-        11.6,
-        3.8
+        4.7,
+        7.5,
+        3.5
       ],
       "to": [
-        11,
-        12.2,
-        5.6
+        11.3,
+        8.0,
+        6.0
       ],
       "faces": {
         "south": {
-          "texture": "#body",
+          "texture": "#bezel",
           "uv": [
-            5,
-            3.8000000000000007,
-            11,
-            4.4
+            4.7,
+            8.0,
+            11.3,
+            8.5
           ]
         },
         "east": {
-          "texture": "#body",
+          "texture": "#bezel",
           "uv": [
-            10.4,
-            3.8000000000000007,
-            12.2,
-            4.4
+            10.0,
+            8.0,
+            12.5,
+            8.5
           ]
         },
         "west": {
-          "texture": "#body",
+          "texture": "#bezel",
           "uv": [
-            3.8,
-            3.8000000000000007,
-            5.6,
-            4.4
+            3.5,
+            8.0,
+            6.0,
+            8.5
           ]
         },
         "up": {
-          "texture": "#body",
+          "texture": "#bezel",
           "uv": [
-            5,
-            3.8,
-            11,
-            5.6
+            4.7,
+            3.5,
+            11.3,
+            6.0
           ]
         },
         "down": {
-          "texture": "#body",
+          "texture": "#bezel",
           "uv": [
-            5,
-            10.4,
-            11,
-            12.2
+            4.7,
+            10.0,
+            11.3,
+            12.5
           ]
         }
       }
     },
     {
-      "name": "green hood",
+      "name": "green visor",
       "from": [
-        5,
-        7.6,
-        3.8
+        4.75,
+        5.0,
+        3.5
       ],
       "to": [
-        11,
-        8.2,
-        5.6
+        5.2,
+        7.55,
+        5.4
       ],
       "faces": {
         "south": {
-          "texture": "#body",
+          "texture": "#bezel",
           "uv": [
-            5,
-            7.800000000000001,
-            11,
-            8.4
+            4.75,
+            8.45,
+            5.2,
+            11.0
           ]
         },
         "east": {
-          "texture": "#body",
+          "texture": "#bezel",
           "uv": [
-            10.4,
-            7.800000000000001,
-            12.2,
-            8.4
+            10.6,
+            8.45,
+            12.5,
+            11.0
           ]
         },
         "west": {
-          "texture": "#body",
+          "texture": "#bezel",
           "uv": [
-            3.8,
-            7.800000000000001,
-            5.6,
-            8.4
+            3.5,
+            8.45,
+            5.4,
+            11.0
           ]
         },
         "up": {
-          "texture": "#body",
+          "texture": "#bezel",
           "uv": [
-            5,
-            3.8,
-            11,
-            5.6
+            4.75,
+            3.5,
+            5.2,
+            5.4
           ]
         },
         "down": {
-          "texture": "#body",
+          "texture": "#bezel",
           "uv": [
-            5,
-            10.4,
-            11,
-            12.2
+            4.75,
+            10.6,
+            5.2,
+            12.5
+          ]
+        }
+      }
+    },
+    {
+      "name": "green visor",
+      "from": [
+        10.8,
+        5.0,
+        3.5
+      ],
+      "to": [
+        11.25,
+        7.55,
+        5.4
+      ],
+      "faces": {
+        "south": {
+          "texture": "#bezel",
+          "uv": [
+            10.8,
+            8.45,
+            11.25,
+            11.0
+          ]
+        },
+        "east": {
+          "texture": "#bezel",
+          "uv": [
+            10.6,
+            8.45,
+            12.5,
+            11.0
+          ]
+        },
+        "west": {
+          "texture": "#bezel",
+          "uv": [
+            3.5,
+            8.45,
+            5.4,
+            11.0
+          ]
+        },
+        "up": {
+          "texture": "#bezel",
+          "uv": [
+            10.8,
+            3.5,
+            11.25,
+            5.4
+          ]
+        },
+        "down": {
+          "texture": "#bezel",
+          "uv": [
+            10.8,
+            10.6,
+            11.25,
+            12.5
           ]
         }
       }
