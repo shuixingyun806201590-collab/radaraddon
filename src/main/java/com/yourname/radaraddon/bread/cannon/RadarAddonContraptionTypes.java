@@ -36,6 +36,11 @@ public final class RadarAddonContraptionTypes {
 			new ResourceLocation("radaraddon", "crane_part").toString(),
 			com.yourname.radaraddon.crane.rig.CranePartContraption::new);
 
+	/** CVBG-RAIL-1: a ship riding a slide rail (transition.rail.RailCarriageContraption). */
+	public static final ContraptionType RAIL_CARRIAGE = ContraptionType.register(
+			new ResourceLocation("radaraddon", "rail_carriage").toString(),
+			com.yourname.radaraddon.transition.rail.RailCarriageContraption::new);
+
 	private RadarAddonContraptionTypes() {}
 
 	public static void prepare() {

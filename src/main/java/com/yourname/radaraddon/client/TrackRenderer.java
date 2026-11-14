@@ -35,7 +35,7 @@ import software.bernie.geckolib.renderer.GeoBlockRenderer;
  * {@code sprocket}（主动轮，车尾格 / 单独一格，含扳手偏移）；TR-3 扭杆 {@code road_arm / road_tbar}（拖曳臂 + 端头）、
  * {@code idler_arm / idler_tbar}（诱导轮曲柄）、{@code idler_boom}（诱导轮内侧撑臂），臂转到指向轮心并沿臂拉伸；TR-6 F 平衡肘：成组的两格
  * 不画扭杆臂，组内车头格画 {@code bogie_bracket}（支架）/ {@code bogie_arm_f}、{@code bogie_arm_r}（两臂，转到各自轮心并拉伸）/
- * {@code bogie_spring}（弹簧，随两臂张开伸缩），姿态 {@link TrackPose#bogie}；
+ * {@code bogie_spring}（弹簧，随两臂张开伸缩），姿态 {@link TrackPose#bogie}；VV-1 谢尔曼 VVSS 方块换成 {@code vv_*}（{@link TrackPose#vvss}）；
  * ③ 整圈履带：只有排尾格画，按各格当前减震与两端端轮偏移求 {@link TrackLoop} 环带，把唯一的 {@code link} 骨骼沿环带
  * 重复画 N 次（{@link #renderRecursively}），每块用它所在那一格的光照。其他格把 {@code link} 藏起来。
  * 模型按右侧履带做（外侧 +X）；左侧绕 Y 转 180°（{@link #getFacing}）。骨骼名见 {@code art/track/README.md}。
@@ -89,14 +89,21 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 		// 轮子转角按连续的行驶距离；履带板按排尾格的板相位摆（layoutLoop，TR-6 H R1 ③），主动轮跟板咬合（sprocketTurn）
 		double dist = be.wheelDistance(partialTick);
 		TrackPose p = TrackPose.of(be.kind(), be.renderCompression(partialTick), dist, be.rightSide(), front, back, be.endDy(), be.endDz(),
-				skirt(s), be.renderHydro(partialTick), be.activeDrop());
+				skirt(s), be.renderHydro(partialTick), be.activeDrop(), be.bigCode());
 		// TR-6 F 平衡肘：成组的两格不画扭杆臂；组内车头格画整组（后一格的轮心按它自己的画面减震 / 液气）
-		TrackBlockEntity mate = p.type == TrackPose.MID ? be.bogieMate() : null;
+		// VV-1 / VV-2 谢尔曼 VVSS：同一组换成大支架 + 竖弹簧 + 托带轮（TrackPose.vvss）；画面按静态配对（打坏的轮子照旧挂在组里，支架在船体上）
+		boolean vv = vvss(s);
+		// BE-1 VVSS 端格挂着大端轮（照画负重轮）也参加成组（vvMate 按 vvRange 判）
+		TrackBlockEntity mate = vv ? (p.type == TrackPose.SINGLE ? null : be.vvMate()) : p.type != TrackPose.MID ? null : be.bogieMate();
 		boolean bogieLead = mate != null && mate.rowIndex() > be.rowIndex();
 		// TU-1 A 平衡肘按本格减震（p.roadPosY 已减了下移；整组下移在 TrackBones）
 		double uF = p.roadDrop == 0.0 ? p.roadPosY : p.roadPosY + p.roadDrop;
-		double[] bg = bogieLead ? TrackPose.bogie(be.kind(), uF, TrackPose.lift(be.kind(), mate.renderCompression(partialTick),
-				mate.renderHydro(partialTick)), be.renderHydro(partialTick), mate.renderHydro(partialTick), be.rightSide()) : null;
+		double uR = bogieLead ? TrackPose.lift(be.kind(), mate.renderCompression(partialTick), mate.renderHydro(partialTick)) : 0.0;
+		// VB-1 大号 VVSS：相邻两对 = 一大组（组头格画大支架 + 两臂 + 两只大轮 + 托带轮，两只大轮 = 各对两格画面减震的平均）；凑不成的照小号
+		int bigLead = vv ? be.vvbLead() : -1;
+		double[] bg = !bogieLead || bigLead >= 0 ? null : vv ? TrackPose.vvss(be.kind(), uF, uR, be.rightSide())
+				: TrackPose.bogie(be.kind(), uF, uR, be.renderHydro(partialTick), mate.renderHydro(partialTick), be.rightSide());
+		double[] vvb = bigLead >= 0 && bigLead == be.rowIndex() ? vvbPose(be, partialTick, uF) : null;
 		// TR-4 打坏的负重轮 / 端轮：歪在轴上、焦黑；其余按耐久变暗。TR-5 打坏的负重轮搭在下段履带上（排尾格算的高）；TR-6 H 端轮掉了只剩断轴。
 		// M1 所有骨骼（含这些覆盖，臂对准画出来的轮轴）由纯 Java 的 TrackBones 算，这里逐个照搬（骨骼是同一模型共用的，每格都重设）
 		boolean roadDead = !(be.roadHp() > 0), endDead = p.type != TrackPose.MID && !(be.endHp() > 0);
@@ -104,8 +111,11 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 		endShade = shade(be.endHp());
 		// IL-1 重型交错负重轮履带（方块决定，种类仍是重型）：虎王式两排错开的双片轮，轮位按整排排（ilSlot）
 		boolean il = interleave(s);
+		// IB-1 大号交错负重轮：整排最少的层数、本格的大轮轴（ibSlot）、排尾格按本帧环带写的抬高
+		int ibL = be.ibLayers();
 		TrackBones b = TrackBones.of(be.kind(), p, be.rightSide(), mate != null, bg, roadDead, be.lostRestPx(), endDead, be.endGone(),
-				be.sprocketTurn(partialTick), il, il ? ilSlot(be) : null, christie(s));
+				be.sprocketTurn(partialTick), il, il ? ilSlot(be) : null, christie(s), vv, be.vvRollerUp(), vvb, bigLead >= 0,
+				ibL, ibL > 0 ? ibSlot(be) : null, be.ibLift());
 		for (int i = 0; i < TrackBones.NAMES.length; i++) apply(model, b, i);
 		stubBone = b.stub < 0 ? null : TrackBones.NAMES[b.stub];
 		linkCount = isReRender ? linkCount : (be.isLeader() ? layoutLoop(be, partialTick, packedLight) : 0);
@@ -181,8 +191,10 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 			return 0;
 		}
 		int dyR = be.endDy(), dzR = be.endDz();
-		// TU-1 A 负重轮整排下移 D：环带在下移了的环带系里求，端轮 dy 按 loopDy（留在方块上），摆好的板最后往下 D 画回方块系
-		int drop = be.activeDrop(), lyF = TrackPose.loopDy(dyF, drop), lyR = TrackPose.loopDy(dyR, drop);
+		// BE-1 两头的大端轮 + VV-2 VVSS 托带轮（环带选项）
+		int opts = be.loopOpts(n > 1 ? be.rowCell(0) : be);
+		// TU-1 A 负重轮整排下移 D：环带在下移了的环带系里求，端轮 dy 按 loopDy（留在方块上；大端轮跟负重轮一起下移），摆好的板最后往下 D 画回方块系
+		int drop = be.activeDrop(), lyF = TrackPose.loopDy(dyF, drop, opts & 3), lyR = TrackPose.loopDy(dyR, drop, opts >> 2 & 3);
 		// TR-3 端轮随本格减震上下（与本格 preRender 的 TrackPose 同一个 endLift），环带与轮子画在同一处
 		// TR-6 H 端轮掉了的那头：环带不绕被删掉的轮子（贴地松垂折回圆）；单独一格主动轮没了 → 没有环带（整圈跟着掉）
 		boolean skirtR = skirt(be.getBlockState());
@@ -192,28 +204,38 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 		TrackLoopCache cache = breakCell < 0 ? be.loopCache() : null;
 		boolean blend = false, exact = cache == null;
 		if (cache != null) {
+			cache.setOpts(opts);
 			blend = cache.update(kind, n, usA, usB, lyF, dzF, lyR, dzR, TrackPose.endLift(kind, dyF, usA[0], skirtF),
 					TrackPose.endLift(kind, dyF, usB[0], skirtF), TrackPose.endLift(kind, dyR, usA[n - 1], skirtR),
 					TrackPose.endLift(kind, dyR, usB[n - 1], skirtR), lost, goneF, goneR);
 			exact = cache.exact();
 		}
 		TrackLoop loop = !exact ? cache.b() : cache != null ? cache.solveExact(kind, us, lyF, dzF, lyR, dzR, liftF, liftR, lost, goneF, goneR)
-				: TrackLoop.of(kind, us, lyF, dzF, lyR, dzR, liftF, liftR, lost, goneF, goneR);
+				: TrackLoop.of(kind, us, lyF, dzF, lyR, dzR, liftF, liftR, lost, goneF, goneR, opts);
 		if (loop == null) return 0;
 		// 画环带用的各格减震：缓存的 B 是 partial 1 的输入，其余是本帧的
 		double[] usLoop = exact ? us : usB;
 		// TR-6 H 主动轮掉了：履带同样松了（同诱导轮坏：上段塌、不跟驱动张力；诱导轮掉了本来就是诱导轮坏）
 		if (goneR) idlerDead = true;
+		boolean ib = TrackLoop.ibLayers(opts) > 0;
 		for (int i = 0; i < n; i++) {
 			TrackBlockEntity c = i == n - 1 ? be : be.rowCell(i);
-			// 打坏的负重轮搭在下段履带上的轮心高：环带系 → 方块系（TU-1 A 往下 D）
-			double rest = !lost[i] ? Double.NaN : exact ? loop.rest(-16.0 * (n - 1 - i), TrackPose.contactR(kind)) : cache.rest(i, partial);
+			// 打坏的负重轮搭在下段履带上的轮心高：环带系 → 方块系（TU-1 A 往下 D）；IB-1 按大轮搭，再换回物理轮心高
+			double rest = !lost[i] ? Double.NaN : ib ? loop.rest(-16.0 * (n - 1 - i), TrackPose.IB_R + TrackPose.beltPx(kind) / 2.0) - TrackPose.IB_DY
+					: exact ? loop.rest(-16.0 * (n - 1 - i), TrackPose.contactR(kind)) : cache.rest(i, partial);
 			if (c != null) c.setLostRestPx(drop == 0 ? rest : rest - drop);
+			// VV-3 上段压在这组的托带轮上才画托带轮 + 支臂（两端端轮比悬挂高、上段从上面过就不画）
+			if (c != null && TrackLoop.vv(opts)) c.setVvRollerUp(loop.rollerUp(i));
+			// IB-1 大轮骑在格界台阶上时比本格高多少（本帧环带）
+			if (c != null && ib) {
+				double[] lf = loop.ibLift(i);
+				c.setIbLift(lf[0], lf[1]);
+			}
 		}
 		// TR-5 断带：本地断带链条在铺（挂着的跟环带、铺下的按世界坐标）→ 整条由 TrackUnwindView 摆
 		unwindDrawn = breakCell >= 0 && unwindView.layout(be, n, partial, cellLight);
 		if (unwindDrawn) return unwindView.count();
-		int count = cache != null ? cache.count() : TrackLoop.linkCount(kind, n, lyF, dzF, lyR, dzR);
+		int count = cache != null ? cache.count() : TrackLoop.linkCount(kind, n, lyF, dzF, lyR, dzR, opts);
 		if (linkY.length < count) {
 			linkY = new double[count];
 			linkZ = new double[count];
@@ -420,11 +442,43 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 		TrackBlockEntity f = n == 1 ? be : be.rowCell(0), r = n == 1 ? be : be.rowCell(n - 1);
 		int dyF = f == null ? 0 : f.endDy(), dzF = f == null ? 0 : f.endDz(), dyR = r == null ? 0 : r.endDy(), dzR = r == null ? 0 : r.endDz();
 		WheelKind kind = be.kind();
-		boolean rf = TrackPose.endRoad(kind, true, TrackPose.loopDy(dyF, drop), dzF), rb = TrackPose.endRoad(kind, false, TrackPose.loopDy(dyR, drop), dzR);
-		return TrackPose.ilLayout(kind, n, rf, rb, dzF, dzR)[i];
+		int bf = f == null ? 0 : f.bigCode(), bb = r == null ? 0 : r.bigCode();   // BE-1 两头的大端轮
+		boolean rf = TrackPose.endRoad(kind, true, TrackPose.loopDy(dyF, drop, bf), dzF, bf);
+		boolean rb = TrackPose.endRoad(kind, false, TrackPose.loopDy(dyR, drop, bb), dzR, bb);
+		return TrackPose.ilLayout(kind, n, rf, rb, dzF, dzR, bf, bb)[i];
+	}
+
+	/** IB-1 本格的大轮轴（{@link TrackPose#ibLayout}，同排尾格求环带时那份：端格 dy 按环带系 {@link TrackPose#loopDy}、dz 照扳手）。 */
+	private static double[] ibSlot(TrackBlockEntity be) {
+		int n = Math.max(1, be.rowCells()), i = Math.max(0, Math.min(n - 1, be.rowIndex())), drop = be.activeDrop();
+		TrackBlockEntity f = n == 1 ? be : be.rowCell(0), r = n == 1 ? be : be.rowCell(n - 1);
+		int dyF = f == null ? 0 : f.endDy(), dzF = f == null ? 0 : f.endDz(), dyR = r == null ? 0 : r.endDy(), dzR = r == null ? 0 : r.endDz();
+		WheelKind kind = be.kind();
+		int bf = f == null ? 0 : f.bigCode(), bb = r == null ? 0 : r.bigCode();
+		boolean rf = TrackPose.endRoad(kind, true, TrackPose.loopDy(dyF, drop, bf), dzF, bf);
+		boolean rb = TrackPose.endRoad(kind, false, TrackPose.loopDy(dyR, drop, bb), dzR, bb);
+		return TrackPose.ibLayout(kind, n, rf, rb, dzF, dzR, bf, bb)[i];
 	}
 
 	/** CH-1 本格是克里斯蒂悬挂履带（画大胶胎负重轮）。 */
+	/**
+	 * VB-1 大组组头格的 {@link TrackPose#vvb}：组里 4 格的画面减震（本格 = uF，同上按 TU-1 本格减震；后 3 格同 bogie 后一格按 TrackPose.lift）；
+	 * 后面哪格没加载 → 照本格的。
+	 */
+	private static double[] vvbPose(TrackBlockEntity be, float partialTick, double uF) {
+		double[] u = {uF, uF, uF, uF};
+		int i0 = be.rowIndex();
+		for (int k = 1; k < 4; k++) {
+			TrackBlockEntity c = be.rowCell(i0 + k);
+			if (c != null) u[k] = TrackPose.lift(be.kind(), c.renderCompression(partialTick), c.renderHydro(partialTick));
+		}
+		return TrackPose.vvb(u[0], u[1], u[2], u[3], be.rightSide());
+	}
+
+	private static boolean vvss(BlockState s) {
+		return s.getBlock() instanceof TrackBlock t && t.vvss();
+	}
+
 	private static boolean christie(BlockState s) {
 		return s.getBlock() instanceof TrackBlock t && t.christie();
 	}

@@ -449,7 +449,7 @@ public class CarTireSimProbe {
    WheelVec a = CarTireMount.anchor(10, 64, 20, new WheelVec(1, 0, 0), kind);
    out("mount_" + kind.id, "sideErr", Math.abs(a.x - 10.5 - kind.anchorSide) + Math.abs(a.z - 20.5));
    // 应力：随半径线性（扭矩 = 质量份额 × 加速度 × 半径）
-   out("stress_" + kind.id, "perR", WheelTuning.stressImpact(2500, 2.0, kind.radius) / kind.radius);
+   out("stress_" + kind.id, "perR", WheelTuning.stressImpact(kind, 2500, 2.0) / kind.radius);
    // 画面姿态：静载托架居中、压到顶夹在滑槽、弹簧上下互补
    CarTirePose s0 = CarTirePose.of(kind, kind.sag * kind.travel, 0, 0, true);
    CarTirePose s1 = CarTirePose.of(kind, kind.travel, 0, 0, true);
@@ -588,7 +588,7 @@ GATES = [
     ("direct_", "zeroFree", ">=", 1, "0 RPM = 不驱动（自由滚动）"),
     ("mount_", "hubCentre", "<=", 1e-12, "挂点高 − 静载轮心下沉 = 方块中心"),
     ("mount_", "sideErr", "<=", 1e-12, "挂点沿外侧偏 anchorSide、前后不偏"),
-    ("stress_", "perR", "range", (9.99, 10.01), "应力 = 质量份额 × 加速度 × 半径 / 500（2.5 t、2 m/s²：每 m 半径 10 SU/RPM；11-02 减半）"),
+    ("stress_", "perR", "range", (4.99, 5.01), "应力 = 质量份额 × 加速度 × 半径 / 500 × 0.5（2.5 t、2 m/s²：每 m 半径 5 SU/RPM；11-02 减半，11-10 车轮再减半）"),
     ("pose_", "static", "<=", 1e-12, "静载画面：托架居中、弹簧原长"),
     ("pose_", "clampTop", "<=", 1e-12, "压缩到顶：托架夹在滑槽顶、上弹簧压扁"),
     ("pose_", "droop", "<=", 1e-12, "离地：托架下垂 = 静载压缩"),

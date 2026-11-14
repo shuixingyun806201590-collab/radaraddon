@@ -1,0 +1,40 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "axis": "z"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_drive"
+      }
+    },
+    {
+      "when": {
+        "axis": "x"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_drive",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_buffer"
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_buffer",
+        "y": 90
+      }
+    }
+  ]
+}

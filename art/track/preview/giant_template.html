@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>巨型履带模块</title>
+<style>
+:root { --bg: #e9eaec; --panel: #f7f7f5; --ink: #222; --muted: #666; --line: #c9c9c4; --accent: #2f6db0; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #1d1f22; --panel: #2a2c30; --ink: #eee; --muted: #aaa; --line: #44464b; --accent: #7fb0e6; } }
+:root[data-theme="dark"] { --bg: #1d1f22; --panel: #2a2c30; --ink: #eee; --muted: #aaa; --line: #44464b; --accent: #7fb0e6; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 14px/1.4 system-ui, sans-serif; }
+#view { position: fixed; inset: 0; }
+#ui { position: fixed; left: 12px; top: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; max-width: calc(100vw - 48px); }
+#ui button { margin: 2px; padding: 4px 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 6px; cursor: pointer; }
+#ui button.on { border-color: var(--accent); color: var(--accent); }
+#ui .muted { color: var(--muted); font-size: 12px; margin-top: 6px; }
+</style>
+</head>
+<body>
+<div id="view"></div>
+<div id="ui">
+  <div><b>巨型履带（模块化）</b> · 部件都 4 格宽</div>
+  <div id="cells"></div>
+  <div><button id="play" class="on">行驶</button><button id="grid" class="on">部件占格</button></div>
+  <div id="dmg"></div>
+  <div class="muted">红 = 主动轮 3×3 · 蓝 = 诱导轮 3×3 · 绿 = 负重轮 2×2 · 黄 = 悬挂 2×1（每只负重轮上方必须有）<br>履带由程序按部件位置自动连上 · 拖动旋转 · 滚轮缩放<br>
+  损伤（GT-1 R1，同普通履带）：受损的板 / 轮压暗 · 板打到 0 = 断口、断了不转 · 再走 3 m 整条甩到地上 · 负重轮打坏 = 拿掉、环带不绕它</div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+const DATA = /*DATA*/null;
+const S = 1 / 16;
+const view = document.getElementById("view");
+const renderer = new THREE.WebGLRenderer({ antialias: false });
+renderer.setPixelRatio(2);
+view.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xd9dde2);
+const camera = new THREE.PerspectiveCamera(40, 1, 0.05, 500);
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8a80, 0.75));
+const sun = new THREE.DirectionalLight(0xffffff, 0.55); sun.position.set(-6, 10, 4); scene.add(sun);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshLambertMaterial({ color: 0x6f6a5f }));
+ground.rotation.x = -Math.PI / 2; ground.position.y = -0.001; scene.add(ground);
+// 贴图集（art/track/giant.py bake：每个四边形自带 uv，1 贴图像素 = 1 模型 px；v 从上往下 → flipY 关）
+const atlasImg = new Image();
+atlasImg.src = "data:image/png;base64," + DATA.atlas;
+const atlasTex = new THREE.Texture(atlasImg);
+atlasImg.onload = () => { atlasTex.needsUpdate = true; };
+atlasTex.flipY = false;
+atlasTex.magFilter = THREE.NearestFilter; atlasTex.minFilter = THREE.NearestFilter;
+const MAT = new THREE.MeshLambertMaterial({ map: atlasTex, side: THREE.DoubleSide });
+const shadeMats = {};
+function shadeMat(hp) {   // GT-1 R1 受损压暗：同 GiantTrackRenderer.shade（满 255，0 前最暗 90）
+  const v = Math.round(90 + 165 * Math.max(0, Math.min(1, hp / 100)));
+  if (v >= 255) return MAT;
+  return shadeMats[v] || (shadeMats[v] = new THREE.MeshLambertMaterial({ map: atlasTex, side: THREE.DoubleSide, color: new THREE.Color(v / 255, v / 255, v / 255) }));
+}
+function setMat(g, m) { g.traverse(o => { if (o.isMesh) o.material = m; }); }
+const DMG = { ok: "完好", hit: "中弹受损", broken: "断带", off: "甩到地上", road: "打坏负重轮" };
+let dmgMode = "ok", p0 = 0;
+function plateHp(k) {
+  if (dmgMode === "hit") return k === 10 ? 40 : k === 9 || k === 11 ? 76 : k === 30 ? 62 : 100;
+  if (dmgMode === "broken") return k === 10 ? 0 : k === 9 || k === 11 ? 52 : k === 30 ? 62 : 100;
+  return 100;
+}
+const geoCache = {};
+function geom(q) {   // 23 个数一个四边形：4 × (x, y, z, u, v) + 法线
+  const n = q.length / 23, pos = new Float32Array(n * 12), uv = new Float32Array(n * 8), nrm = new Float32Array(n * 12), idx = [];
+  for (let k = 0; k < n; k++) {
+    const o = k * 23;
+    for (let c = 0; c < 4; c++) {
+      pos.set([q[o + c * 5] * S, q[o + c * 5 + 1] * S, q[o + c * 5 + 2] * S], k * 12 + c * 3);
+      uv.set([q[o + c * 5 + 3], q[o + c * 5 + 4]], k * 8 + c * 2);
+      nrm.set([q[o + 20], q[o + 21], q[o + 22]], k * 12 + c * 3);
+    }
+    idx.push(k * 4, k * 4 + 1, k * 4 + 2, k * 4, k * 4 + 2, k * 4 + 3);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+  g.setAttribute("normal", new THREE.BufferAttribute(nrm, 3));
+  g.setIndex(idx);
+  return g;
+}
+function group(name) { const g = new THREE.Group(); g.add(new THREE.Mesh(geoCache[name] || (geoCache[name] = geom(DATA.tpl[name])), MAT)); return g; }
+let root = null, pads = [], wheels = [], rods = [], gridObj = null, cur = Object.keys(DATA.layouts)[0], s0 = 0, playing = true, showGrid = true;
+function at(els, total, s) {   // 环带上弧长 s 处：中线点 (z, y) + 切向 (tz, ty)
+  s = ((s % total) + total) % total;
+  let e = els[els.length - 1];
+  for (const x of els) if (s >= x[1] && s < x[1] + x[2]) { e = x; break; }
+  const u = Math.min(Math.max(s - e[1], 0), e[2]);
+  if (e[0] === "seg") return [e[3] + e[5] * u, e[4] + e[6] * u, e[5], e[6]];
+  const a = e[6] + u / e[5];
+  return [e[3] + e[5] * Math.cos(a), e[4] + e[5] * Math.sin(a), -Math.sin(a), Math.cos(a)];
+}
+function build(key) {
+  if (root) scene.remove(root);
+  const d = DATA.layouts[key], T = DATA.tpl;
+  root = new THREE.Group(); scene.add(root);
+  wheels = []; rods = [];
+  gridObj = new THREE.Group();
+  const gone = d.comps[d.gone];
+  for (const [ci, c] of d.comps.entries()) {
+    if (c.kind === "susp") {
+      const g = group("susp"), rod = group("susp_rod"); g.add(rod); g.position.set(0, c.y * S, c.z * S); root.add(g);
+      if (c.z === gone.z) rods.push(rod);
+    } else {
+      const g = group(c.kind); g.position.set(0, (c.y + c.fy / 2) * S, (c.z + c.fz / 2) * S); root.add(g);
+      wheels.push([g, c.kind === "road" ? 12 : 20]);
+      if (ci === d.gone) {   // GT-1 R1 演示用的那只负重轮：中弹压暗、打坏拿掉
+        g.visible = dmgMode !== "road";
+        setMat(g, shadeMat(dmgMode === "hit" ? 45 : 100));
+      }
+    }
+    const e = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(4, c.fy * S, c.fz * S)),
+      new THREE.LineBasicMaterial({ color: DATA.foot_col[c.kind] }));
+    e.position.set(2, (c.y + c.fy / 2) * S, (c.z + c.fz / 2) * S); gridObj.add(e);
+  }
+  for (const r of rods) r.position.y = dmgMode === "road" ? -0.175 * 16 * S : 0;   // 负重轮没了：活塞杆垂到底（−静载压缩）
+  pads = [];
+  const np = Math.max(4, Math.round(d.loop.len / DATA.pitch));   // 块数按静载环带（同 GiantDamage.plateCount）
+  for (let k = 0; k < np; k++) {
+    const g = group("pad"); root.add(g); pads.push(g);
+    const hp = plateHp(k); g.visible = hp > 0; setMat(g, shadeMat(hp));
+  }
+  gridObj.visible = showGrid; root.add(gridObj);
+  root.position.set(-2, 0, -d.len * S / 2);
+  controls.target.set(0, 1.6, 0);
+  if (!build.done) { camera.position.set(-11, 5, -9); build.done = true; }
+  pose(d);
+  document.querySelectorAll("#cells button").forEach(b => b.classList.toggle("on", b.dataset.n === key));
+  document.querySelectorAll("#dmg button").forEach(b => b.classList.toggle("on", b.dataset.n === dmgMode));
+}
+function pose(d) {
+  const lp = dmgMode === "road" ? d.loop_gone : d.loop;
+  const els = lp.els, total = lp.len, pitch = total / pads.length, T = 4;
+  if (dmgMode === "off") {   // 甩到地上：整条沿履带平铺在部件下面（板外面贴地，中点对着履带中间），同 GiantSprocketBlockEntity.throwBelt
+    const z0 = d.len / 2 - pads.length * DATA.pitch / 2;
+    for (let k = 0; k < pads.length; k++) { pads[k].position.set(0, T * S, (z0 + k * DATA.pitch) * S); pads[k].rotation.x = 0; }   // 下段走向（tz = 1）
+    for (const [g, r] of wheels) g.rotation.x = -s0 / r;
+    return;
+  }
+  for (let k = 0; k < pads.length; k++) {
+    const s = p0 + k * pitch, m = at(els, total, s + pitch / 2), a = at(els, total, s);
+    const nz = -m[3], ny = m[2];            // 往里（逆时针环带的左手边）
+    const g = pads[k];
+    g.position.set(0, (a[1] + ny * T / 2) * S, (a[0] + nz * T / 2) * S);
+    g.rotation.x = Math.atan2(-m[3], m[2]);
+  }
+  for (const [g, r] of wheels) g.rotation.x = -s0 / r;
+}
+const cellsDiv = document.getElementById("cells");
+for (const k of Object.keys(DATA.layouts)) {
+  const b = document.createElement("button"); b.textContent = k; b.dataset.n = k;
+  b.onclick = () => { cur = k; build(k); }; cellsDiv.appendChild(b);
+}
+const dmgDiv = document.getElementById("dmg");
+for (const k of Object.keys(DMG)) {
+  const b = document.createElement("button"); b.textContent = DMG[k]; b.dataset.n = k;
+  b.onclick = () => { dmgMode = k; build(cur); }; dmgDiv.appendChild(b);
+}
+document.getElementById("play").onclick = e => { playing = !playing; e.target.classList.toggle("on", playing); };
+document.getElementById("grid").onclick = e => { showGrid = !showGrid; gridObj.visible = showGrid; e.target.classList.toggle("on", showGrid); };
+function resize() { const w = view.clientWidth, h = view.clientHeight; renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+window.addEventListener("resize", resize); resize();
+build(cur);
+let last = performance.now();
+function frame(t) {
+  const dt = Math.min(0.05, (t - last) / 1000); last = t;
+  if (playing) { s0 += dt * 8; if (dmgMode !== "broken" && dmgMode !== "off") p0 += dt * 8; pose(DATA.layouts[cur]); }
+  controls.update(); renderer.render(scene, camera); requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+window.setView = (c, tg, s) => { camera.position.set(...c); controls.target.set(...tg); controls.update(); if (s !== undefined) { s0 = p0 = s; pose(DATA.layouts[cur]); } };
+window.setDamage = k => { dmgMode = k; build(cur); };
+window.setCells = k => { cur = String(k); build(cur); };
+window.setPlaying = v => { playing = v; };
+</script>
+</body>
+</html>

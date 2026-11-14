@@ -37,6 +37,18 @@ public final class VsPhysics {
    private VsPhysics() {
    }
 
+   /**
+    * IB-1 按方块状态给 VS 方块质量 kg（{@code mass} 返回 null = 不管，交给 VS 数据包 / 默认）：模组构造时调（VS 在注册表齐了以后才排序）。
+    * 注册失败（VS 版本不对等）只记日志，方块照默认质量。
+    */
+   public static void registerBlockMass(String id, java.util.function.Function<net.minecraft.world.level.block.state.BlockState, Double> mass) {
+      try {
+         VsBlockMass.register(id, mass);
+      } catch (Throwable t) {
+         org.slf4j.LoggerFactory.getLogger("radaraddon").warn("VS block mass provider '{}' not registered: {}", id, t.toString());
+      }
+   }
+
    /** Current VS seat or deck contact; unlike shipAt, this accepts entities in world coordinates. */
    @Nullable
    public static Object entityShip(net.minecraft.world.entity.Entity entity) {
@@ -74,6 +86,25 @@ public final class VsPhysics {
    }
 
    private static final java.util.concurrent.atomic.AtomicBoolean INERTIA_MASS_WARNED = new java.util.concurrent.atomic.AtomicBoolean();
+
+   /**
+    * CVBG-RAIL-1 (review H8): the real mass (kg) like {@link #inertiaMass}, but NaN when it cannot be read instead of
+    * falling back to {@link #mass}'s constant 100 t - for callers that must refuse rather than guess. Read only.
+    */
+   public static double inertiaMassOrNaN(@Nullable Object ship) {
+      if (ship == null) return Double.NaN;
+      try {
+         Method gi = ReflectCache.publicMethod(ship.getClass(), "getInertiaData");
+         Object in = gi == null ? null : gi.invoke(ship);
+         Method gm = in == null ? null : ReflectCache.publicMethod(in.getClass(), "getMass");
+         if (gm == null && in != null) gm = ReflectCache.publicMethod(in.getClass(), "getShipMass");
+         Object m = gm == null ? null : gm.invoke(in);
+         if (m instanceof Number n && n.doubleValue() > 0 && Double.isFinite(n.doubleValue())) return n.doubleValue();
+      } catch (ReflectiveOperationException | RuntimeException e) {
+         com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[VsPhysics] inertiaMassOrNaN unreadable on {}", ship.getClass().getName(), e);
+      }
+      return Double.NaN;
+   }
 
    /**
     * 船的真实质量 kg：VS 2.3 {@code ServerShip.getInertiaData().getMass()}。{@link #mass} 先走 {@code Ship.getMass()}——VS 2.3 没有这个方法，

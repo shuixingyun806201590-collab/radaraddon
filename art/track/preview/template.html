@@ -106,6 +106,11 @@ canvas.chart { width: 100%; height: 132px; display: block; border: 1px solid var
         <button class="btn" id="bogieBtn" aria-pressed="false">平衡肘</button>
         <button class="btn" id="ilBtn" aria-pressed="false">交错（重型新方块）</button>
         <button class="btn" id="chBtn" aria-pressed="false">克里斯蒂（新方块）</button>
+        <button class="btn" id="vvBtn" aria-pressed="false">谢尔曼 VVSS（重型新方块）</button>
+        <button class="btn" id="vvbBtn" aria-pressed="false">大号 VVSS（4 格一组）</button>
+        <button class="btn" id="ibBtn" aria-pressed="false">大号交错（点一下加一层）</button>
+        <button class="btn" id="bigFBtn" aria-pressed="false">车头：小诱导轮</button>
+        <button class="btn" id="bigRBtn" aria-pressed="false">车尾：小主动轮</button>
       </div>
       <div class="field"><label for="dyF">诱导轮 ↑</label><input type="range" id="dyF" step="1"><output id="dyFOut"></output></div>
       <div class="field"><label for="dzF">诱导轮 ←</label><input type="range" id="dzF" step="1"><output id="dzFOut"></output></div>
@@ -171,20 +176,27 @@ function P(kind) { return DATA.kinds[kind].params; }
 function suspMax(kind) { return P(kind).susp_max; }
 function susp(kind, comp) { const p = P(kind); return Math.max(-p.static * 16 - p.bogie_droop, Math.min(suspMax(kind), (comp - p.static) * 16)); }
 function singleCentre(kind, u) { const p = P(kind); return Math.min(p.y_b0 + u + p.rho_s, C.FENDER_Y - 0.8 - p.belt / 2 - p.rho_s); }
-function endRoad(kind, front, dy, dz) {
-  const p = P(kind), ey = (front ? p.y_i : p.y_s) + dy - C.HUB_Y;
-  return Math.sqrt(dz * dz + ey * ey) >= p.road_r + (front ? p.wheel_ri : p.wheel_rs) + 0.3;
+// BE-1 端轮参数按端（code 0 = 小端轮；1 大诱导轮 / 2 大主动轮；geometry.end_* / TrackPose.end* 同式）
+function endRho(kind, front, code) { const p = P(kind); return code ? C.BIG_RHO : front ? p.idler_rho : p.rho_s; }
+function endY(kind, front, code) { const p = P(kind); return code ? C.BIG_Y : front ? p.y_i : p.y_s; }
+function endDz0(code) { return code ? C.BIG_DZ : 0; }
+function endWheelR(kind, front, code) { const p = P(kind); return code ? C.BIG_RIM : front ? p.wheel_ri : p.wheel_rs; }
+function endRoad(kind, front, dy, dz, code) {
+  const p = P(kind), c = code || 0, ey = endY(kind, front, c) + dy - C.HUB_Y, ez = dz + endDz0(c);
+  return Math.sqrt(ez * ez + ey * ey) >= p.road_r + endWheelR(kind, front, c) + 0.3;
 }
 // IL-1 R2 一排的轮位 [[外排格内 z, 内排格内 z, 外排不画, 内排不画]]（geometry.il_layout / TrackPose.ilLayout 同式）：理想 = 格中心 ∓IL_DZ；
 // 两头够不着端轮那段里能放几个放几个（轮距 ≥ IL_MIN_GAP），不够就等距排满；轮位归最近的有轮格（每格最多两个），偶数个 = 外排
-function ilLayout(kind, n, rf, rb, dzf, dzr) {
+function ilLayout(kind, n, rf, rb, dzf, dzr, big) {
+  const [bf, bb] = big || [0, 0];
   const p = P(kind), out = Array.from({ length: n }, () => [0, 0, true, true]);
   const cells = [];
   for (let i = 0; i < n; i++) if (n > 1 && ((i > 0 && i < n - 1) || (i === 0 && rf) || (i === n - 1 && rb))) cells.push(i);
   if (!cells.length) return out;
   const zc = i => -16 * (n - 1 - i), ideal = [];
   for (const i of cells) ideal.push(zc(i) - C.IL_DZ, zc(i) + C.IL_DZ);
-  const first = Math.max(ideal[0], zc(0) - dzf + p.road_r + p.wheel_ri + 0.3), last = Math.min(ideal[ideal.length - 1], zc(n - 1) + dzr - p.road_r - p.wheel_rs - 0.3);
+  const first = Math.max(ideal[0], zc(0) - dzf - endDz0(bf) + p.road_r + endWheelR(kind, true, bf) + 0.3);
+  const last = Math.min(ideal[ideal.length - 1], zc(n - 1) + dzr + endDz0(bb) - p.road_r - endWheelR(kind, false, bb) - 0.3);
   let cands;
   if (first === ideal[0] && last === ideal[ideal.length - 1]) cands = [ideal];
   else if (last < first) cands = [[]];
@@ -209,28 +221,100 @@ function climb(kind, front, dy) {
   const p = P(kind), cy = (front ? p.y_i : p.y_s) + dy;
   return Math.max(1, Math.min(C.CLIMB_MAX, C.CLIMB_GAIN * (cy + p.r - C.HUB_Y) / 16));
 }
+// IB-1 大号交错负重轮（geometry.ib_bone / ib_layout 同式）：外排（偶数根）ib{L}a 装第 0 / 2 层、内排 ib{L}b 装第 1 / 3 层，1 层只有外排；
+// 轮轴在两头离端轮心（只看前后距离）≥ IB_R + 端轮外缘 + 0.3 之间等距排满（轮距 ≥ IB_MIN_GAP），归最近的有轮格（每格最多两根）
+function ibBone(layers, p) { return layers >= 1 && layers <= C.IB_MAX && p < layers ? "ib" + layers + "ab"[p] : null; }
+function ibLayout(kind, n, rf, rb, dzf, dzr, big) {
+  const [bf, bb] = big || [0, 0], out = Array.from({ length: n }, () => [0, 0, true, true]), cells = [];
+  for (let i = 0; i < n; i++) if (n > 1 && ((i > 0 && i < n - 1) || (i === 0 && rf) || (i === n - 1 && rb))) cells.push(i);
+  if (!cells.length) return out;
+  const zc = i => -16 * (n - 1 - i);
+  const first = zc(0) - dzf - endDz0(bf) + C.IB_R + endWheelR(kind, true, bf) + 0.3;
+  const last = zc(n - 1) + dzr + endDz0(bb) - C.IB_R - endWheelR(kind, false, bb) - 0.3;
+  if (last < first) return out;
+  const m = Math.min(2 * cells.length, Math.floor((last - first) / C.IB_MIN_GAP + 1e-9) + 1);
+  const pos = m === 1 ? [(first + last) / 2] : Array.from({ length: m }, (_, k) => first + k * (last - first) / (m - 1));
+  const used = {}; let j = 0;
+  pos.forEach((z, k) => {
+    while (j + 1 < cells.length && (Math.abs(z - zc(cells[j + 1])) < Math.abs(z - zc(cells[j])) || (used[cells[j]] || 0) >= 2)) j++;
+    const i = cells[j], r = k % 2;
+    used[i] = (used[i] || 0) + 1; out[i][r] = z - zc(i); out[i][2 + r] = false;
+  });
+  return out;
+}
 // TR-5 圆 = [z, y, ρ, 角色, 格号]；角色 idler / sprocket / contact（物理接地外形的圆，没有轮子）/ road（端格负重轮）/ wheel（中间格负重轮）；
 // lost[i] = 第 i 格负重轮打坏（不接地）：这格不出接地圆 / 负重轮
-function rowCircles(kind, us, fo, ro, lifts, lost) {
-  const p = P(kind), n = us.length, h = C.FLAT_HALF;
+function rowCircles(kind, us, fo, ro, lifts, lost, vv, big, vvb, ib) {
+  const p = P(kind), n = us.length, h = C.FLAT_HALF, [bf, bb] = big || [0, 0];
   if (n === 1) return [[0, singleCentre(kind, us[0]), p.rho_s, "sprocket", 0]];
-  const zc = i => -16 * (n - 1 - i), rf = endRoad(kind, true, fo[0], fo[1]), rb = endRoad(kind, false, ro[0], ro[1]), rr = p.contact_r;
+  const zc = i => -16 * (n - 1 - i), rf = endRoad(kind, true, fo[0], fo[1], bf), rb = endRoad(kind, false, ro[0], ro[1], bb), rr = p.contact_r;
   const [lf, lr] = lifts || [us[0], us[n - 1]];
-  const out = [[zc(0) - fo[1], p.y_i + fo[0] + lf, p.idler_rho, "idler", 0]];
+  const role = (front, code) => code === 1 || (code === 0 && front) ? "idler" : "sprocket";
+  const out = [[zc(0) - fo[1] - endDz0(bf), endY(kind, true, bf) + fo[0] + lf, endRho(kind, true, bf), role(true, bf), 0]];
+  // VV-2 VVSS 排：每组组内车头格后面加托带轮（船体固定，环带系高 VV_ROLLER_Y + VV_DROP；geometry.row_circles 同式）
+  // VB-1 大号 VVSS（vvb）：大组里的格不往外挪、不加小托带轮；组头格后面加大托带轮
+  const rollers = new Set(), brollers = new Set();
+  const ws = new Array(n).fill(0), uy = us.slice();   // VV-3 成组的两只轮各往外挪 VV_WHEEL_DZ，负重轮圆跟着挪
+  if (vv) { const [lo, hi] = vvRange(n, rf && bf !== 0, rb && bb !== 0);
+    for (let i = 0; i < n; i++) { const m = bogieMate(i, n, lo, hi), g = vvb ? vvbLead(i, lo, hi) : -1;
+      if (g === i) brollers.add(i);
+      if (m > i && g < 0) rollers.add(i); ws[i] = m < 0 || g >= 0 ? 0 : m > i ? -C.VV_WHEEL_DZ : C.VV_WHEEL_DZ;
+      // VB-1 大组的一对 = 一只大轮：两格的圆都按这对的平均高
+      if (g >= 0) { const a = m > i ? i : i - 1; uy[i] = (us[a] + us[a + 1]) / 2; } } }
+  const roller = i => [zc(i) + 8 + C.VV_ROLLER_DZ, C.VV_ROLLER_Y + C.VV_DROP, C.VV_ROLLER_R + p.belt / 2, "roller", i];
+  const broller = i => [zc(i) + C.VVB_ROLLER_Z, C.VVB_ROLLER_Y + C.VVB_DROP, C.VVB_ROLLER_R + p.belt / 2, "roller", i];
+  // IB-1 每根画出来的大轮轴在本格圆后面加一个大轮圆（角色 wheel：压下段、不进接地外形）
+  const ibl = ib ? ibLayout(kind, n, rf, rb, fo[1], ro[1], big) : null, ins = [];
   for (let i = 0; i < n; i++) {
-    if (lost && lost[i]) continue;
-    const y = C.HUB_Y + us[i];
-    if (i === 0) { if (rf) out.push([zc(i), y, rr, "road", i]); out.push([zc(i) + h, y, rr, "contact", i]); }
-    else if (i === n - 1) { out.push([zc(i) - h, y, rr, "contact", i]); if (rb) out.push([zc(i), y, rr, "road", i]); }
-    else out.push([zc(i) - h, y, rr, "contact", i], [zc(i), y, rr, "wheel", i], [zc(i) + h, y, rr, "contact", i]);
+    if (lost && lost[i]) { if (rollers.has(i)) out.push(roller(i)); if (brollers.has(i)) out.push(broller(i)); continue; }
+    const y = C.HUB_Y + uy[i], zs = [];
+    if (ibl) { const [oa, ob, ha, hb] = ibl[i]; if (!ha) zs.push(oa); if (!hb && ib >= 2) zs.push(ob); zs.sort((a, b) => a - b); }
+    if (i === 0) { if (rf) out.push([zc(i) + ws[i], y, rr, "road", i]); out.push([zc(i) + h, y, rr, "contact", i]); }
+    else if (i === n - 1) { out.push([zc(i) - h, y, rr, "contact", i]); if (rb) out.push([zc(i) + ws[i], y, rr, "road", i]); }
+    else { out.push([zc(i) - h, y, rr, "contact", i]); if (!zs.length) out.push([zc(i) + ws[i], y, rr, "wheel", i]); out.push([zc(i) + h, y, rr, "contact", i]); }
+    if (zs.length) ins.push([out.length, i, y, zs]);
+    if (rollers.has(i)) out.push(roller(i));
+    if (brollers.has(i)) out.push(broller(i));
   }
-  out.push([zc(n - 1) + ro[1], p.y_s + ro[0] + lr, p.rho_s, "sprocket", n - 1]);
+  out.push([zc(n - 1) + ro[1] + endDz0(bb), endY(kind, false, bb) + ro[0] + lr, endRho(kind, false, bb), role(false, bb), n - 1]);
+  if (ins.length) {   // IB-1 大轮骑在格界、旁边那格地面更高时抬到那格接地外形的峰上方 IB_PEG_GAP（geometry.row_circles 同式）
+    const R = C.IB_R + p.belt / 2, pegs = loopPegs(out);
+    for (let k = ins.length - 1; k >= 0; k--) {
+      const [at, i, y, zs] = ins[k], add = [];
+      for (const o of zs) {
+        const z = zc(i) + o; let yc = y + C.IB_DY + C.IB_PEG_GAP;
+        const Rq = R + C.IB_PEG_R;   // 峰按半径 IB_PEG_R 的小圆让开：履带过峰角最多折一点
+        for (const [pz, py] of pegs) if (Math.abs(pz - z) < Rq) yc = Math.max(yc, py - C.IB_PEG_R + Math.sqrt(Rq * Rq - (pz - z) * (pz - z)) + C.IB_PEG_GAP);
+        add.push([z, yc, R, "wheel", i]);
+      }
+      out.splice(at, 0, ...add);
+    }
+  }
+  return out;
+}
+// IB-1 每格两根大轮轴比本格高（+ IB_DY）多抬了多少 px：[[外排, 内排]]（geometry.ib_lifts 同式）
+function ibLifts(kind, cs, us, lay) {
+  const n = us.length, out = Array.from({ length: n }, () => [0, 0]);
+  for (const c of cs) {
+    if (c[3] !== "wheel" || c[2] <= P(kind).contact_r + EPS) continue;
+    const i = c[4], o = c[0] + 16 * (n - 1 - i), r = !lay[i][2] && Math.abs(o - lay[i][0]) < 1e-6 ? 0 : 1;
+    out[i][r] = c[1] - (C.HUB_Y + us[i] + C.IB_DY);
+  }
   return out;
 }
 // 压着履带的圆：诱导轮 / 主动轮 / 负重轮；端格没画负重轮时它靠里那个接地圆也压
+// IB-1 跟更大的负重轮圆（大轮）相交、前后又整个落在大圆跨度里的小 road / wheel / 接地圆不压、不画（geometry.shadowed 同式）
+function shadowed(cs) {
+  const big = cs.filter(c => c[3] === "road" || c[3] === "wheel"), out = new Set();
+  cs.forEach((c, i) => {
+    if (c[3] !== "road" && c[3] !== "wheel" && c[3] !== "contact") return;
+    for (const b of big) if (b[2] > c[2] + EPS && Math.hypot(b[0] - c[0], b[1] - c[1]) < b[2] + c[2] && Math.abs(b[0] - c[0]) + c[2] <= b[2]) { out.add(i); break; }
+  });
+  return out;
+}
 function loopPresses(cs) {
-  const wheeled = new Set(cs.filter(c => c[3] === "road" || c[3] === "wheel").map(c => c[4])), out = [];
-  cs.forEach((c, i) => { if (c[3] === "idler" || c[3] === "sprocket" || c[3] === "road" || c[3] === "wheel" || (c[3] === "contact" && !wheeled.has(c[4]))) out.push(i); });
+  const wheeled = new Set(cs.filter(c => c[3] === "road" || c[3] === "wheel").map(c => c[4])), sh = shadowed(cs), out = [];
+  cs.forEach((c, i) => { if ((c[3] === "idler" || c[3] === "sprocket" || c[3] === "road" || c[3] === "wheel" || (c[3] === "contact" && !wheeled.has(c[4]))) && !sh.has(i)) out.push(i); });
   return out;
 }
 function wrapA(a) { a = a % TWO_PI; return a < 0 ? a + TWO_PI : a; }
@@ -372,7 +456,7 @@ function loopPegs(cs) {
   const groups = [];
   cs.forEach((c, i) => { const cell = c[4]; if (groups.length && groups[groups.length - 1][0] === cell) groups[groups.length - 1][1].push(i); else groups.push([cell, [i]]); });
   const shoes = groups.map(([cell, idx]) => {
-    const sh = idx.filter(i => cs[i][3] !== "wheel"), ok = sh.some(i => cs[i][3] === "contact" || cs[i][3] === "road") && sh.length >= 2;
+    const sh = idx.filter(i => cs[i][3] !== "wheel" && cs[i][3] !== "roller"), ok = sh.some(i => cs[i][3] === "contact" || cs[i][3] === "road") && sh.length >= 2;
     return [cell, ok ? shoeChain(cs, sh) : null];
   });
   const ng = shoes.length, joined = (g, h) => g >= 0 && h >= 0 && g < ng && h < ng && shoes[g][1] !== null && shoes[h][1] !== null && shoes[h][0] === shoes[g][0] + 1;
@@ -453,7 +537,9 @@ function roundPegs(cs, ch, soft, lows) {
   for (const c of cs) if (c[3] === "contact" || c[3] === "road" || c[3] === "wheel") rho = Math.max(rho, c[2]);
   if (rho === -Infinity) rho = cs[0][2];
   const pidx = new Set(loopPresses(cs));
-  const hard = cs.filter(c => c[3] === "road" || c[3] === "wheel" || c[3] === "idler" || c[3] === "sprocket").map(c => [c[0], c[1], c[2]]);
+  const sh = shadowed(cs);   // IB-1 被大轮圆罩住的小圆不算（geometry._round_pegs 同式）
+  const ibRow = cs.some(c => c[3] === "wheel" && c[2] >= C.IB_R);
+  const hard = cs.filter((c, i) => (c[3] === "road" || c[3] === "wheel" || c[3] === "idler" || c[3] === "sprocket") && !sh.has(i)).map(c => [c[0], c[1], c[2]]);
   const pts = [], softsInit = [];
   cs.forEach((c, i) => { if (c[3] === "contact" && pidx.has(i)) { pts.push([c[0], c[1] - c[2]]); softsInit.push([c[0], c[1], c[2]]); } });
   let softs = softsInit;
@@ -496,11 +582,12 @@ function roundPegs(cs, ch, soft, lows) {
         moved = false;
         for (let i = j - 1; i <= j + 1; i++) {
           const isPeg = has && i === j;
-          if (!(0 < i && i < c2.length - 1) || !(s2[i] || isPeg)) continue;
+          const prevRev = ibRow && i === j - 1 && i > 0 && i < c2.length && c2[i][2] < 0;   // IB-1 前一个反弯圆被顶成左转也拿掉（geometry 同式）
+          if (!(0 < i && i < c2.length - 1) || !(s2[i] || isPeg || prevRev)) continue;
           const ta = gtan(c2[i - 1], c2[i]), tb = gtan(c2[i], c2[i + 1]);
           if (ta === null || tb === null) continue;
           const tu = turnA(tb - ta);
-          if ((s2[i] && tu < -1e-9) || (isPeg && tu > 1e-9)) {
+          if ((s2[i] && tu < -1e-9) || ((isPeg || prevRev) && tu > 1e-9)) {
             c2.splice(i, 1); s2.splice(i, 1);
             if (isPeg) has = false; else if (i < j) j--;
             moved = true; break;
@@ -641,9 +728,9 @@ function loopRef(lp, zref) {
   return 0;
 }
 const countCache = {};
-function linkCount(kind, n, fo, ro) {
-  const key = [kind, n, fo, ro].join();
-  if (!(key in countCache)) countCache[key] = Math.max(C.LINK_MIN, Math.floor(loop(rowCircles(kind, new Array(n).fill(0), fo, ro)).len / C.LINK_PITCH + 0.5));
+function linkCount(kind, n, fo, ro, vv, big, vvb, ib) {
+  const key = [kind, n, fo, ro, !!vv, big || [0, 0], !!vvb, ib || 0].join();
+  if (!(key in countCache)) countCache[key] = Math.max(C.LINK_MIN, Math.floor(loop(rowCircles(kind, new Array(n).fill(0), fo, ro, undefined, undefined, vv, big, vvb, ib)).len / C.LINK_PITCH + 0.5));
   return countCache[key];
 }
 // 一块履带板 [y, z, rotX]：两头的销在 s ∓ 节距/2，板朝两销连线；板心在环带上，凸弯处往里挪到两销连线中点
@@ -665,23 +752,40 @@ function linkPlace(lp, s, step, wheels, half) {
   return [y, z, Math.atan2(-cy, cz)];
 }
 // 画出来的轮子 [z, y, 画面半径]（geometry.drawn_wheels 同式；IL-1 交错 = 格中心前后 ∓IL_DZ 两只，车头格只有后那只、车尾格只有前那只）
-function drawnWheels(kind, cs, il, dzf, dzr) {
-  const p = P(kind), out = [], n = cs.reduce((m, c) => Math.max(m, c[4]), 0) + 1;
-  const lay = il ? ilLayout(kind, n, cs.some(c => c[3] === "road" && c[4] === 0), cs.some(c => c[3] === "road" && c[4] === n - 1), dzf || 0, dzr || 0) : null;
-  for (const c of cs) {
+function drawnWheels(kind, cs, il, dzf, dzr, big, vvbUs) {
+  const p = P(kind), out = [], inBig = new Set();
+  let n = cs.reduce((m, c) => Math.max(m, c[4]), 0) + 1;
+  // VB-1 大号 VVSS：大组里的格不画自己的负重轮，换成两只大轮（各对两格中点、平均高；geometry.drawn_wheels 同式）
+  if (vvbUs && vvbUs.length > 1) {
+    n = vvbUs.length;
+    const has = new Set(cs.filter(c => c[3] === "road").map(c => c[4])), [bf, bb] = big || [0, 0];
+    const [lo, hi] = vvRange(n, has.has(0) && bf !== 0, has.has(n - 1) && bb !== 0);
+    for (let i = 0; i < n; i++) {
+      const g = vvbLead(i, lo, hi);
+      if (g >= 0) inBig.add(i);
+      if (g === i) for (const a of [i, i + 2]) out.push([-16 * (n - 1 - a) + 8, C.HUB_Y + (vvbUs[a] + vvbUs[a + 1]) / 2 - C.VVB_WHEEL_DY, C.VVB_WHEEL_R]);
+    }
+  }
+  const lay = il ? ilLayout(kind, n, cs.some(c => c[3] === "road" && c[4] === 0), cs.some(c => c[3] === "road" && c[4] === n - 1), dzf || 0, dzr || 0, big) : null;
+  const sh = shadowed(cs);
+  cs.forEach((c, k) => {
+    if (sh.has(k)) return;   // IB-1 本格画的是大轮
     if (c[3] === "idler" || c[3] === "sprocket") out.push([c[0], c[1], c[2] - p.belt / 2 - 0.05]);
+    else if (c[3] === "roller") out.push([c[0], c[1], c[2] - p.belt / 2]);
+    else if ((c[3] === "road" || c[3] === "wheel") && inBig.has(c[4])) return;
+    else if (c[3] === "wheel" && c[2] > p.contact_r + EPS) out.push([c[0], c[1], C.IB_R]);   // IB-1 大轮
     else if (c[3] === "road" || c[3] === "wheel") {
-      if (!il) { out.push([c[0], c[1], p.road_r]); continue; }
+      if (!il) { out.push([c[0], c[1], p.road_r]); return; }
       const [oa, ob, ha, hb] = lay[c[4]];
       if (!ha) out.push([c[0] + oa, c[1], p.road_r]);
       if (!hb) out.push([c[0] + ob, c[1], p.road_r]);
     }
-  }
+  });
   return out;
 }
-function loopLinks(kind, us, fo, ro, d, lifts, lost, il) {
-  const n = us.length, cs = rowCircles(kind, us, fo, ro, lifts, lost), lp = loop(cs), count = linkCount(kind, n, fo, ro);
-  const ref = n > 1 ? loopRef(lp, -8 * (n - 1)) : 0, step = lp.len / count, out = [], wheels = drawnWheels(kind, cs, il, fo[1], ro[1]), half = P(kind).belt / 2;
+function loopLinks(kind, us, fo, ro, d, lifts, lost, il, vv, big, vvb, ib) {
+  const n = us.length, cs = rowCircles(kind, us, fo, ro, lifts, lost, vv, big, vvb, ib), lp = loop(cs), count = linkCount(kind, n, fo, ro, vv, big, vvb, ib);
+  const ref = n > 1 ? loopRef(lp, -8 * (n - 1)) : 0, step = lp.len / count, out = [], wheels = drawnWheels(kind, cs, il, fo[1], ro[1], big, vvb ? us : null), half = P(kind).belt / 2;
   for (let k = 0; k < count; k++) out.push(linkPlace(lp, ref + C.P0 + d * 16 + k * step, step, wheels, half));
   return out;
 }
@@ -694,11 +798,26 @@ function loopRest(lp, z, r) {
     if (s >= lp.bottom) return best;
   }
 }
+// VV-3 上段（弧长 bottom → 总长里沿 −z 走的部分）每 0.25 px 取点离圆心 (z, y) 的最近距离 − r（geometry.loop_top_gap 同式）
+function loopTopGap(lp, z, y, r) {
+  let best = Infinity;
+  for (let q = 0; ; q++) {
+    const s = Math.min(lp.len, lp.bottom + 0.25 * q), [py, pz, , tz] = loopPoint(lp, s);
+    if (tz < 0) best = Math.min(best, Math.hypot(pz - z, py - y) - r);
+    if (s >= lp.len) return best;
+  }
+}
+// VV-3 上段压在哪几组的托带轮上（组内车头格号；geometry.vv_rollers_up 同式）：两端端轮比悬挂高、上段从上面过的组不画托带轮 + 支臂
+function vvRollersUp(cs, lp) {
+  return new Set(cs.filter(c => c[3] === "roller" && loopTopGap(lp, c[0], c[1], c[2]) <= C.VV_ROLLER_TOUCH).map(c => c[4]));
+}
 // TU-1 drop = 负重轮整排下移 px（TrackPose.of 同式）：负重轮 / 摆臂 / 端头 / 支柱往下 drop，端轮 / 曲柄 / 撑臂不动，端格画不画负重轮按 dy + drop
-function pose(kind, comp, d, right, front, back, off, skirt, drop) {
+function pose(kind, comp, d, right, front, back, off, skirt, drop, bigCode) {
   const p = P(kind), type = cellType(front, back), u = susp(kind, comp), sign = right ? -1 : 1, mz = right ? 1 : -1, d16 = d * 16, dl = drop || 0;
   const [dy, dz] = off, single = type === SINGLE, lift = endLift(kind, dy, u, skirt);
-  const road = type === MID || ((type === FRONT_END || type === REAR_END) && endRoad(kind, type === FRONT_END, dy + dl, dz));
+  // BE-1 这一头装着大端轮：小端轮 / 曲柄 / 撑臂不画，端格负重轮按大端轮让开（大端轮跟负重轮一起下移）
+  const big = type === FRONT_END || type === REAR_END ? bigCode || 0 : 0, fr = type === FRONT_END && !big;
+  const road = type === MID || ((type === FRONT_END || type === REAR_END) && endRoad(kind, type === FRONT_END, big ? dy : dy + dl, dz, big));
   // TR-3 扭杆：负重轮拖曳臂（枢轴在轮前，车头格反过来）、诱导轮曲柄（装在诱导轮座上）；臂转到指向轮心并沿臂拉伸（预览不演示液气）
   const aim = (pz, py, hz, hy, len) => [Math.atan2(-(hy - py), hz - pz), Math.sqrt((hz - pz) * (hz - pz) + (hy - py) * (hy - py)) / len];
   const apz = -p.arm_len, apy = C.HUB_Y + p.arm_dy, pz = (type === FRONT_END ? -1 : 1) * mz * apz;
@@ -708,13 +827,13 @@ function pose(kind, comp, d, right, front, back, off, skirt, drop) {
   const ipz = p.idler_pivot[0], ipy = p.y_i + p.idler_pivot[1];
   const iz = seat(mz * ipz - mz * dz, -(C.PLATE_HALF - C.TBAR_R), C.PLATE_HALF - C.TBAR_R), iy = seat(ipy + dy, C.TBAR_R, C.PLATE_TOP - C.TBAR_R);
   const [ia, is] = aim(iz, iy, -mz * dz, p.y_i + dy + lift, ipz);
-  return { type, u, road: [u - dl, 0, sign * d16 / p.road_r, road], idler: [dy + lift, C.REST_Z - mz * dz, sign * d16 / (p.idler_rho - p.belt / 2), type === FRONT_END],
-           sprocket: [single ? singleCentre(kind, u) - p.y_s : dy + lift, -C.REST_Z + (single ? 0 : mz * dz), sign * d16 / p.rho_s, type === REAR_END || single],
+  return { type, u, big, road: [u - dl, 0, sign * d16 / p.road_r, road], idler: [dy + lift, C.REST_Z - mz * dz, sign * d16 / (p.idler_rho - p.belt / 2), fr],
+           sprocket: [single ? singleCentre(kind, u) - p.y_s : dy + lift, -C.REST_Z + (single ? 0 : mz * dz), sign * d16 / p.rho_s, (type === REAR_END && !big) || single],
            road_arm: [-dl, pz - apz, ra, road, rs], road_tbar: [-dl, pz - apz, ra, road],
            road_strut: [-dl, pz - apz, Math.PI / 2, false, 1], idler_strut: [iy - ipy, iz - ipz, Math.PI / 2, false, 1],
-           idler_arm: [iy - ipy, iz - ipz, ia, type === FRONT_END, is], idler_tbar: [iy - ipy, iz - ipz, ia, type === FRONT_END],
+           idler_arm: [iy - ipy, iz - ipz, ia, fr, is], idler_tbar: [iy - ipy, iz - ipz, ia, fr],
            idler_boom: (() => { const bz = -mz * C.BOOM_Z, [ba, bs] = aim(bz, p.y_i, -mz * dz, p.y_i + dy + lift, C.BOOM_Z);
-                                return [0, bz + C.BOOM_Z, ba, type === FRONT_END, bs]; })() };
+                                return [0, bz + C.BOOM_Z, ba, fr, bs]; })() };
 }
 // M1 打坏的轮子歪在轴上（TrackBones.tilt / geometry.dead_tilt 同式）：绕沿臂方向（轮心 → 臂枢轴）的轴转、上沿往外、顺轴往外滑；
 // 臂对准歪后的轮轴接点（预览的打坏负重轮不挪到履带上，照本格减震）。返回 [Δrx, rotY, rotZ, R10, R20]
@@ -723,17 +842,18 @@ function deadTilt(dz, dy) {
   const th = uz <= 0 ? C.DEAD_TILT : -C.DEAD_TILT, s = Math.sin(th), c = Math.cos(th);
   return [Math.atan2((1 - c) * uy * uz, c + (1 - c) * uz * uz), Math.asin(s * uy), Math.atan2(s * uz, c), s * uz, -s * uy];
 }
-function deadPose(kind, q, roadDead, endTilt) {
+function deadPose(kind, q, roadDead, endTilt, vvDy) {
   const p = P(kind), dxArm = p.plate + C.ARM_MID_X - p.x_c, dxBoom = p.plate + C.BOOM_MID_X - p.x_c;
   const reaim = (n, pz, py, hz, hy, len) => { const dz = hz - pz, dy = hy - py, v = q[n].slice();
     v[2] = Math.atan2(-dy, dz); if (v.length > 4) v[4] = Math.hypot(dz, dy) / len; q[n] = v; };
   const tilted = (v, t) => [v[0], v[1], v[2] + t[0], v[3], v.length > 4 ? v[4] : 1, t[1], t[2], -C.DEAD_SLIDE];
+  // VV-3 VVSS 画小一号的轮、轮心低 VV_WHEEL_DY：歪的轴、扭杆臂接点都按小轮的轮心
+  const ra = q.road_arm, pz = ra[1] - p.arm_len, py = C.HUB_Y + p.arm_dy + ra[0], hy = C.HUB_Y + q.road[0] - (vvDy || 0);
   if (roadDead) {
-    const ra = q.road_arm, pz = ra[1] - p.arm_len, py = C.HUB_Y + p.arm_dy + ra[0], hy = C.HUB_Y + q.road[0];
     const t = deadTilt(pz, py - hy);
     q.road = tilted(q.road, t);
     for (const n of ["road_arm", "road_tbar"]) reaim(n, pz, py, dxArm * t[4], hy + dxArm * t[3], p.arm_len);
-  }
+  } else if (vvDy) for (const n of ["road_arm", "road_tbar"]) reaim(n, pz, py, 0, hy, p.arm_len);
   if (endTilt && q.type === FRONT_END) {
     const ia = q.idler_arm, iz = p.idler_pivot[0] + ia[1], iy = p.y_i + p.idler_pivot[1] + ia[0];
     const hz = q.idler[1] - C.REST_Z, hy = p.y_i + q.idler[0], t = deadTilt(iz - hz, iy - hy);
@@ -745,7 +865,30 @@ function deadPose(kind, q, roadDead, endTilt) {
 }
 
 // TR-6 F 平衡肘（TrackBogie.mate / TrackPose.bogie / geometry.py 同式；预览不演示液气）：本排第 i 格的同组格；组内车头格画支架 / 两臂 / 弹簧
-function bogieMate(i, n) { if (i < 1 || i > n - 2) return -1; const j = (i - 1) % 2 === 0 ? i + 1 : i - 1; return j >= 1 && j <= n - 2 ? j : -1; }
+function bogieMate(i, n, lo, hi) {
+  lo = lo === undefined ? 1 : lo; hi = hi === undefined ? n - 2 : hi;
+  if (i < lo || i > hi) return -1; const j = (i - lo) % 2 === 0 ? i + 1 : i - 1; return j >= lo && j <= hi ? j : -1;
+}
+// VV-2 VVSS 排参加配对的格：有负重轮的格从车头两两一组（geometry.vv_range 同式；端格只有装了大端轮才参加）
+function vvRange(n, rf, rb) { return [rf ? 0 : 1, rb ? n - 1 : n - 2]; }
+// VB-1 大号 VVSS：第 i 格所在大组（lo 起每 4 格）的组头格；凑不成整 4 格 → −1（geometry.vvb_lead 同式）
+function vvbLead(i, lo, hi) { if (i < lo || i > hi) return -1; const g = lo + 4 * Math.floor((i - lo) / 4); return g + 3 <= hi ? g : -1; }
+function vvbGeo(uF, uR, mz) {
+  const pfz = mz * (24 - C.VVB_PIN_DZ), prz = mz * (24 + C.VVB_PIN_DZ);
+  const dfz = mz * 8 - pfz, dfy = C.VVB_HUB + uF - C.VVB_PIN_Y, drz = mz * 40 - prz, dry = C.VVB_HUB + uR - C.VVB_PIN_Y;
+  return [pfz, prz, dfz, dfy, Math.hypot(dfz, dfy), drz, dry, Math.hypot(drz, dry)];
+}
+// VB-1 大号 VVSS 一大组（组头格画；geometry.vvb_pose 同式）：us4 = 组里 4 格画面上移，前 / 后大轮 = 前 / 后那对的平均
+function vvbPose(kind, us4, right, roller = true) {
+  const mz = right ? 1 : -1, uf = (us4[0] + us4[1]) / 2, ur = (us4[2] + us4[3]) / 2, g0 = vvbGeo(0, 0, 1), g = vvbGeo(uf, ur, mz), sh = z => (mz - 1) * z;
+  return { vvb_bracket: [0, sh(24), 0, true],
+           vvb_arm_f: [0, g[0] - g0[0], Math.atan2(g[3], -g[2]), true, g[4] / g0[4]],
+           vvb_arm_r: [0, g[1] - g0[1], Math.atan2(-g[6], g[5]), true, g[7] / g0[7]],
+           vvb_seat: [0, sh(24), 0, roller, 1, right || !roller ? 0 : Math.PI, 0, 0],
+           vvb_roller: [0, sh(C.VVB_ROLLER_Z), 0, roller],
+           vvb_road_f: [uf, sh(8), 0, true],
+           vvb_road_r: [ur, sh(40), 0, true] };
+}
 function bogieGeo(kind, uF, uR, mz) {
   const py = C.HUB_Y + P(kind).bogie_pin_dy, pfz = mz * (8 - C.BOGIE_PIN_DZ), prz = mz * (8 + C.BOGIE_PIN_DZ);
   const dfz = 0 - pfz, dfy = C.HUB_Y + uF - py, drz = mz * 16 - prz, dry = C.HUB_Y + uR - py;
@@ -760,6 +903,25 @@ function bogiePose(kind, uF, uR, right) {
            bogie_arm_r: [g[0] - g0[0], g[2] - g0[2], Math.atan2(-g[7], g[6]), true, g[8] / g0[8]],
            bogie_spring: [g[10] - g0[10], g[9] - g0[9], Math.atan2(-sy, sz), true, Math.sqrt(sz * sz + sy * sy) / ls0],
            bogie_strut: [0, mz * 8 - 8, Math.PI / 2, false, 1] };   // TR-6 R1 液气支柱（预览不演示液气，升程 0 不画）
+}
+// VV-2 谢尔曼 VVSS（TrackPose.vvss / geometry.vvss_pose 同式；预览不演示液气）：支架在方块里不动，轮心在 HUB_Y − VV_DROP + u，两臂斜着往下指向轮心
+function vvGeo(kind, uF, uR, mz) {
+  const py = C.VV_PIN_Y, pfz = mz * (8 - C.VV_PIN_DZ), prz = mz * (8 + C.VV_PIN_DZ), hy = C.HUB_Y - C.VV_DROP - C.VV_WHEEL_DY;
+  const dfz = -mz * C.VV_WHEEL_DZ - pfz, dfy = hy + uF - py, drz = mz * (16 + C.VV_WHEEL_DZ) - prz, dry = hy + uR - py;   // 组内两轮各往外挪
+  const lf = Math.sqrt(dfz * dfz + dfy * dfy), lr = Math.sqrt(drz * drz + dry * dry);
+  const l0 = C.VV_CAP_Y - (C.VV_SEAT_Y + C.VV_SEAT_HALF);
+  const seat = C.VV_SEAT_Y + Math.max(-C.VV_SEAT_LOW, Math.min(C.VV_SEAT_GAIN * (uF + uR) / 2, l0 - C.VV_SEAT_GAP));
+  return [py, pfz, prz, dfz, dfy, lf, drz, dry, lr, seat, C.VV_CAP_Y - (seat + C.VV_SEAT_HALF)];
+}
+function vvssPose(kind, uF, uR, right, roller = true) {
+  const mz = right ? 1 : -1, g0 = vvGeo(kind, 0, 0, 1), g = vvGeo(kind, uF, uR, mz), zc = mz * 8 - 8;
+  return { vv_bracket: [0, zc, 0, true],
+           vv_arm_f: [0, g[1] - g0[1], Math.atan2(g[4], -g[3]), true, g[5] / g0[5]],
+           vv_arm_r: [0, g[2] - g0[2], Math.atan2(-g[7], g[6]), true, g[8] / g0[8]],
+           vv_seat: [0, zc, 0, roller, 1, right || !roller ? 0 : Math.PI, 0, 0],   // VV-3 托带轮支臂（左侧再转 180°，托带轮仍在后面）
+           vv_spring: [g[9] - g0[9], zc, -Math.PI / 2, true, g[10] / g0[10]],
+           vv_roller: [0, zc * (8 + C.VV_ROLLER_DZ) / 8, 0, roller],
+           bogie_strut: [0, zc, Math.PI / 2, false, 1] };
 }
 
 // ---------- 贴图 ----------
@@ -806,6 +968,46 @@ function buildStatics(kind, name, group) {
 }
 
 // ---------- 一格（GeckoLib 规则：bone = T(pos)·T(pivot)·Rx·T(−pivot)） ----------
+// BE-1 大端轮方块的骨骼（art/track/bigend.pose / TrackBigEnd.of 同式）
+function bigPose(code, frontAttached, right, dy, dz, lift, drop, dist) {
+  const mz = right ? 1 : -1, sign = right ? -1 : 1, wz = mz * (frontAttached ? -dz : dz), wy = dy + lift - drop, sy = dy - drop, spr = code === 2;
+  const rot = sign * dist * 16 / (spr ? C.BIG_RHO : C.BIG_RIM);
+  const py = C.BIG_Y - C.BIG_MOUNT_DY + sy, hy = C.BIG_Y + wy;
+  return { big_sprocket: [wy, wz, rot, spr], big_idler: [wy, wz, rot, !spr], big_hub: [wy, wz, 0, true],
+           big_arm: [sy, wz, Math.atan2(-(hy - py), 0), true, Math.abs(hy - py) / C.BIG_MOUNT_DY], big_seat: [sy, wz, 0, true] };
+}
+function buildBig(right) {
+  const k = DATA.bigend, root = new THREE.Group(), bones = {};
+  for (const b of k.bones) {
+    const g = new THREE.Group();
+    const pp = b.parent ? k.bones.find(x => x.name === b.parent).pivot : [0, 0, 0];
+    g.userData.base = new THREE.Vector3(b.pivot[0] - pp[0], b.pivot[1] - pp[1], b.pivot[2] - pp[2]);
+    g.userData.pivot = b.pivot;
+    g.position.copy(g.userData.base);
+    bones[b.name] = g;
+    (b.parent ? bones[b.parent] : root).add(g);
+  }
+  for (const c of k.cubes) {
+    const bone = bones[c.bone], pv = bone.userData.pivot, m = new THREE.Mesh(boxGeo(c.size, c.uv), MAT);
+    const ctr = [c.min[0] + c.size[0] / 2, c.min[1] + c.size[1] / 2, c.min[2] + c.size[2] / 2];
+    if (c.rot[0]) {
+      const holder = new THREE.Group();
+      holder.position.set(c.pivot[0] - pv[0], c.pivot[1] - pv[1], c.pivot[2] - pv[2]);
+      holder.rotation.x = c.rot[0] * PI / 180;
+      m.position.set(ctr[0] - c.pivot[0], ctr[1] - c.pivot[1], ctr[2] - c.pivot[2]);
+      holder.add(m); bone.add(holder);
+    } else { m.position.set(ctr[0] - pv[0], ctr[1] - pv[1], ctr[2] - pv[2]); bone.add(m); }
+  }
+  root.scale.setScalar(1 / 16);
+  return { root, bones };
+}
+function applyBig(bc, q) {
+  for (const [n, v] of Object.entries(q)) {
+    const B = bc.cell.bones[n];
+    B.position.copy(B.userData.base); B.position.y += v[0]; B.position.z += v[1];
+    B.rotation.set(v[2], 0, 0); B.scale.set(1, 1, v.length > 4 ? v[4] : 1); B.visible = v[3];
+  }
+}
 function buildCell(kind, front, back, right, skirt, withShaft) {
   const k = DATA.kinds[kind], p = k.params;
   // TU-1 下沉：行走机构骨骼挂在 gear 组下（整组往下平移），方块模型本体 / 半截轴挂在 root 上不动（同 TrackRenderer）
@@ -837,7 +1039,8 @@ function buildCell(kind, front, back, right, skirt, withShaft) {
     }
   }
   bones.link.visible = false;   // 履带板由排尾格沿环带重复画
-  buildStatics(kind, skirt ? p.block + "_" + VARIANT[cellType(front, back)] + (right ? "" : "_m") : p.block + "_bare", root);
+  // VV-1 VVSS（skirt = "none"）不画安装板 / 侧裙
+  if (skirt !== "none") buildStatics(kind, skirt ? p.block + "_" + VARIANT[cellType(front, back)] + (right ? "" : "_m") : p.block + "_bare", root);
   let shaft = null;
   if (withShaft) {
     const end = p.plate - 1, len = end + 8;
@@ -894,13 +1097,16 @@ function poseGone(i, t) {
 function applyPose(cell, q) {
   const B = cell.bones;
   const names = ["road", "idler", "sprocket", "road_arm", "road_tbar", "idler_arm", "idler_tbar", "idler_boom", "road_strut", "idler_strut",
-                 "bogie_bracket", "bogie_arm_f", "bogie_arm_r", "bogie_spring", "bogie_strut", "il_a", "il_b", "il_beam_f", "il_beam_r", "il_arm", "ch_road"];
+                 "bogie_bracket", "bogie_arm_f", "bogie_arm_r", "bogie_spring", "bogie_strut", "il_a", "il_b", "il_beam_f", "il_beam_r", "il_arm", "ch_road",
+                 "vv_bracket", "vv_arm_f", "vv_arm_r", "vv_seat", "vv_spring", "vv_roller", "vv_road",
+                 "vvb_bracket", "vvb_arm_f", "vvb_arm_r", "vvb_seat", "vvb_roller", "vvb_road_f", "vvb_road_r"].concat(IB_BONES, IB_ARM_BONES).filter(n => B[n]);
   for (const n of names) { B[n].position.copy(B[n].userData.base); B[n].rotation.set(0, 0, 0, "ZYX"); B[n].scale.set(1, 1, 1); }
   // M1 打坏歪的轮子：[…, rotY, rotZ, posX]（GeckoLib posX 取反：模型里往 −posX 挪）
   const set = (n, v) => { B[n].position.y += v[0]; B[n].position.z += v[1]; B[n].rotation.x = v[2]; B[n].visible = v[3]; if (v.length > 4) B[n].scale.z = v[4];
     if (v.length > 7) { B[n].rotation.y = v[5]; B[n].rotation.z = v[6]; B[n].position.x -= v[7]; } };
   for (const n of names) if (q[n]) set(n, q[n]); else B[n].visible = false;   // TR-6 F 平衡肘骨骼只在组内车头格摆
 }
+const IB_BONES = ["ib1a", "ib2a", "ib2b", "ib3a", "ib3b", "ib4a", "ib4b"], IB_ARM_BONES = ["ib_arm_a", "ib_arm_b", "ib_piv_a", "ib_piv_b"];
 // 一排：第 0 格在车头。右侧模型不转（车头 −Z）；左侧绕 Y 转 180°。整圈履带板挂在排尾格（最后一格）的模型空间里
 function buildRow(kind, n, right, skirt, shaftFirst) {
   const g = new THREE.Group(), cells = [];
@@ -911,30 +1117,64 @@ function buildRow(kind, n, right, skirt, shaftFirst) {
     holder.position.z = i; holder.rotation.y = right ? 0 : PI;
     g.add(holder); cells.push(c);
   }
-  return { g, cells, right, skirt, links: [], template: cells[n - 1].bones.link, leader: cells[n - 1] };
+  return { g, cells, right, skirt: skirt === "none" ? false : skirt, links: [], template: cells[n - 1].bones.link, leader: cells[n - 1] };
 }
 function offOf(c, fo, ro) { return c.type === FRONT_END ? fo : c.type === REAR_END ? ro : [0, 0]; }
 // override：TR-5 演示回放直接给的画面履带板 [[y, z, rotX], …]（离线仿真同一份 Java 摆的：上段松紧 / 断带挂着的部分），不再按环带算
 function poseRow(row, kind, comps, dist, fo, ro, dmg, override) {
+  // VV-2 VVSS 排自带负重轮下移 VV_DROP（加在 TU-1 下移上）
+  const dAll = (row.drop || 0) + (row.vvb ? C.VVB_DROP : row.vvss ? C.VV_DROP : row.ib ? C.IB_DROP : 0), nn = comps.length;
+  // BE-1 两头的大端轮（code：1 大诱导轮 / 2 大主动轮）；大端轮跟负重轮一起下移（环带系 dy 不加下移）
+  const big = nn > 1 ? [row.bigF || 0, row.bigR || 0] : [0, 0];
+  const lyF = big[0] ? fo[0] : fo[0] + dAll, lyR = big[1] ? ro[0] : ro[0] + dAll;
+  // 挂着小端轮的端格不参加 VVSS 成组；装了大端轮、有负重轮的端格参加
+  const vr = row.vvss ? vvRange(nn, !!big[0] && endRoad(kind, true, lyF, fo[1], big[0]), !!big[1] && endRoad(kind, false, lyR, ro[1], big[1])) : null;
+  // VV-3 上段压在哪几组的托带轮上（同渲染器 layoutLoop：本帧的环带），其余组不画托带轮 + 支臂
+  let up = null, ibh = null;
+  if (row.ib && nn > 1) {   // IB-1 大轮抬高（同渲染器 layoutLoop：本帧的环带圆）
+    const u0 = comps.map(c => susp(kind, c)), cs0 = rowCircles(kind, u0, [lyF, fo[1]], [lyR, ro[1]],
+      [endLift(kind, fo[0], u0[0], row.skirt), endLift(kind, ro[0], u0[nn - 1], row.skirt)], undefined, false, big, false, row.ib);
+    ibh = ibLifts(kind, cs0, u0, ibLayout(kind, nn, endRoad(kind, true, lyF, fo[1], big[0]), endRoad(kind, false, lyR, ro[1], big[1]), fo[1], ro[1], big));
+  }
+  if (row.vvss && nn > 1) {
+    const u0 = comps.map(c => susp(kind, c)), cs0 = rowCircles(kind, u0, [lyF, fo[1]], [lyR, ro[1]],
+      [endLift(kind, fo[0], u0[0], row.skirt), endLift(kind, ro[0], u0[nn - 1], row.skirt)], undefined, true, big, row.vvb);
+    up = vvRollersUp(cs0, loop(cs0));
+  }
   row.cells.forEach((c, i) => {
-    const q = pose(kind, comps[i], dist, row.right, c.front, c.back, offOf(c, fo, ro), row.skirt, row.drop);
+    const q = pose(kind, comps[i], dist, row.right, c.front, c.back, offOf(c, fo, ro), row.skirt, dAll,
+                   c.type === FRONT_END ? big[0] : c.type === REAR_END ? big[1] : 0);
     // TR-6 F 平衡肘（row.bogie）：成组的两格不画扭杆臂，组内车头格画支架 / 两臂 / 弹簧；负重轮打坏的格和它的同组格照旧独立
-    const j = row.bogie ? bogieMate(i, comps.length) : -1;
-    if (j >= 0 && !(dmg && !(dmg.road[i] > 0 && dmg.road[j] > 0))) {
+    // VV-2 VVSS：有负重轮的格从车头两两一组，不看打坏（支架 / 托带轮在船体上）
+    const j = row.vvss ? bogieMate(i, nn, vr[0], vr[1]) : row.bogie ? bogieMate(i, nn) : -1, vvPair = row.vvss ? j : -1;
+    const g = row.vvb ? vvbLead(i, vr[0], vr[1]) : -1;   // VB-1 大组组头格（−1 = 不在大组里，照小号）
+    if (j >= 0 && (row.vvss || !(dmg && !(dmg.road[i] > 0 && dmg.road[j] > 0)))) {
       q.road_arm = q.road_arm.slice(); q.road_arm[3] = false; q.road_tbar = q.road_tbar.slice(); q.road_tbar[3] = false;
-      if (j > i) {
-        Object.assign(q, bogiePose(kind, susp(kind, comps[i]), susp(kind, comps[j]), row.right));
-        // TU-1 平衡肘整组跟负重轮下移
-        if (row.drop) for (const n of ["bogie_bracket", "bogie_arm_f", "bogie_arm_r", "bogie_spring", "bogie_strut"]) if (q[n]) { q[n] = q[n].slice(); q[n][0] -= row.drop; }
+      if (g === i) {
+        Object.assign(q, vvbPose(kind, [0, 1, 2, 3].map(k => susp(kind, comps[i + k])), row.right, !up || up.has(i)));
+        const sh = dAll - C.VVB_DROP;   // 大支架不随自带的 VVB_DROP（只随玩家再加的下移）
+        for (const n of ["vvb_bracket", "vvb_arm_f", "vvb_arm_r", "vvb_seat", "vvb_roller", "vvb_road_f", "vvb_road_r"]) if (q[n][3] && sh) { q[n] = q[n].slice(); q[n][0] -= sh; }
+        for (const [n, rw] of [["vvb_road_f", C.VVB_WHEEL_R], ["vvb_road_r", C.VVB_WHEEL_R], ["vvb_roller", C.VVB_ROLLER_R]])
+          if (q[n][3]) { q[n] = q[n].slice(); q[n][2] = q.road[2] * P(kind).road_r / rw; }
+      } else if (j > i && g < 0) {
+        Object.assign(q, row.vvss ? vvssPose(kind, susp(kind, comps[i]), susp(kind, comps[j]), row.right, !up || up.has(i))
+          : bogiePose(kind, susp(kind, comps[i]), susp(kind, comps[j]), row.right));
+        // TU-1 平衡肘整组跟负重轮下移（VV-2 VVSS 支架不随自带的 VV_DROP）
+        const sh = row.vvss ? dAll - C.VV_DROP : dAll;
+        if (sh) for (const n of ["bogie_bracket", "bogie_arm_f", "bogie_arm_r", "bogie_spring", "bogie_strut", "vv_bracket", "vv_arm_f", "vv_arm_r",
+                                 "vv_seat", "vv_spring", "vv_roller"]) if (q[n]) { q[n] = q[n].slice(); q[n][0] -= sh; }
+        if (q.vv_roller) { q.vv_roller = q.vv_roller.slice(); q.vv_roller[2] = q.road[2] * P(kind).road_r / C.VV_ROLLER_R; }
       }
     }
     // TR-4 打坏的负重轮 / 端轮：歪在轴上、焦黑；其余按耐久变暗（TrackBones / TrackRenderer.shade）；TR-6 H 端轮掉了只剩断轴、不歪
     const roadHp = dmg ? dmg.road[i] : 100, endHp = dmg ? dmg.end[i] : 100, gone = !!(dmg && dmg.gone && dmg.gone[i]);
-    deadPose(kind, q, !(roadHp > 0) && !row.interleave, c.type !== MID && !(endHp > 0) && !gone);
+    const roll = q.road[2];   // VV-3 纯滚转（歪之前）
+    deadPose(kind, q, !(roadHp > 0) && !row.interleave && !row.ib, c.type !== MID && !(endHp > 0) && !gone && !q.big,
+             row.vvss && !row.interleave && !row.christie ? C.VV_WHEEL_DY : 0);
     // IL-1 交错负重轮（row.interleave，geometry.render_pose / TrackBones 同式）：负重轮拆成前后两只单片轮挂在短梁上，扭杆臂（安装板那层）接梁中点
     if (row.interleave) {
-      const n = comps.length, dl = row.drop || 0;
-      const [oa, ob, ha, hb] = ilLayout(kind, n, endRoad(kind, true, fo[0] + dl, fo[1]), endRoad(kind, false, ro[0] + dl, ro[1]), fo[1], ro[1])[i];
+      const n = comps.length, dl = dAll;
+      const [oa, ob, ha, hb] = ilLayout(kind, n, endRoad(kind, true, lyF, fo[1], big[0]), endRoad(kind, false, lyR, ro[1], big[1]), fo[1], ro[1], big)[i];
       const r = q.road, mz = row.right ? 1 : -1, va = r[3] && !ha, vb = r[3] && !hb, offs = [];
       if (va) offs.push(oa); if (vb) offs.push(ob);
       const lf = offs.length ? Math.max(1, C.IL_BEAM_OVER - Math.min(...offs)) : 1, lr = offs.length ? Math.max(1, Math.max(...offs) + C.IL_BEAM_OVER) : 1;
@@ -945,13 +1185,42 @@ function poseRow(row, kind, comps, dist, fo, ro, dmg, override) {
     }
     // CH-1 克里斯蒂悬挂履带（row.christie，TrackBones / geometry.render_pose 同式）：大胶胎负重轮照搬负重轮姿态，负重轮本身不画
     if (row.christie && !row.interleave) { q.ch_road = q.road.slice(); q.road = q.road.slice(); q.road[3] = false; }
+    // VV-1 谢尔曼 VVSS 履带（row.vvss）：谢尔曼式辐条负重轮照搬负重轮姿态，负重轮本身不画
+    // VV-3 小一号的轮按同一地速滚（只加纯滚那份）
+    if (row.vvss && !row.interleave && !row.christie) {
+      q.vv_road = q.road.slice(); q.vv_road[2] += (P(kind).road_r / C.VV_WHEEL_R - 1) * roll; q.road = q.road.slice(); q.road[3] = false;
+      if (g >= 0) q.vv_road[3] = false;   // VB-1 大组：两只大轮组头画
+      else if (vvPair >= 0) q.vv_road[1] += (vvPair > i ? -1 : 1) * (row.right ? 1 : -1) * C.VV_WHEEL_DZ;   // 成组的两只轮各往外挪
+    }
+    // IB-1 大号交错负重轮（row.ib = 整排层数，geometry.render_pose / TrackBones 同式）：ib{L}a / ib{L}b 照搬负重轮的高和滚转（按大轮放大），
+    // 挪到 ibLayout 的格内 z；每根轴一根粗拖曳臂 ib_arm_a / ib_arm_b（枢轴在轴前 IB_ARM_DZ、高 IB_PIV_Y − 玩家下移）；负重轮 / 扭杆臂 / 支柱不画
+    if (row.ib) {
+      const L = row.ib, [oa, ob, ha, hb] = ibLayout(kind, nn, endRoad(kind, true, lyF, fo[1], big[0]), endRoad(kind, false, lyR, ro[1], big[1]), fo[1], ro[1], big)[i];
+      const r = q.road, pp = P(kind), mz = row.right ? 1 : -1, va = r[3] && !ha, vb = r[3] && !hb && L >= 2, rl = roll * pp.road_r / C.IB_R;
+      for (const n of IB_BONES) q[n] = [r[0], 0, rl, false];
+      const [la, lb] = ibh ? ibh[i] : [0, 0];
+      if (va) q[ibBone(L, 0)] = [r[0] + la, mz * oa, rl, true];
+      if (vb) q[ibBone(L, 1)] = [r[0] + lb, mz * ob, rl, true];
+      const pvy = C.IB_PIV_Y - (dAll - C.IB_DROP);
+      for (const [sl, o, vis, lift] of [["a", oa, va, la], ["b", ob, vb, lb]]) {
+        const pzm = mz * (o - C.IB_ARM_DZ), dz = mz * o - pzm, dy = C.HUB_Y + r[0] + C.IB_DY + lift - pvy;
+        q["ib_arm_" + sl] = [pvy - C.IB_PIV_Y, pzm + C.IB_ARM_DZ, Math.atan2(-dy, dz), vis, Math.hypot(dz, dy) / C.IB_ARM_LEN];
+        q["ib_piv_" + sl] = [pvy - C.IB_PIV_Y, pzm + C.IB_ARM_DZ, 0, vis];
+      }
+      for (const n of ["road", "road_arm", "road_tbar", "road_strut"]) { q[n] = q[n].slice(); q[n][3] = false; }
+    }
     applyPose(c, q);
     paint(c.bones.road, shadeMat(hpShade(roadHp))); paint(c.bones.idler, shadeMat(hpShade(endHp))); paint(c.bones.sprocket, shadeMat(hpShade(endHp)));
   });
-  const us = comps.map(c => susp(kind, c)), n = us.length, dl = row.drop || 0;
+  const us = comps.map(c => susp(kind, c)), n = us.length, dl = dAll;
   // TU-1 环带在负重轮下移了的环带系里求（端轮 dy + 下移，挡泥板截按扳手 dy），画时往下 dl 回到方块系
-  let lk = override || loopLinks(kind, us, [fo[0] + dl, fo[1]], [ro[0] + dl, ro[1]], dist, [endLift(kind, fo[0], us[0], row.skirt), endLift(kind, ro[0], us[n - 1], row.skirt)],
-                                 undefined, row.interleave);
+  let lk = override || loopLinks(kind, us, [lyF, fo[1]], [lyR, ro[1]], dist, [endLift(kind, fo[0], us[0], row.skirt), endLift(kind, ro[0], us[n - 1], row.skirt)],
+                                 undefined, row.interleave, row.vvss, big, row.vvb, row.ib);
+  // BE-1 大端轮方块：轮子 / 轮毂座 / 曲柄跟端格（扳手 dy / dz、端格减震、总下移、行驶距离）
+  for (const bc of row.bigCells || []) {
+    const front = bc.front, off = front ? fo : ro, u = us[front ? 0 : n - 1];
+    applyBig(bc, bigPose(front ? big[0] : big[1], front, row.right, off[0], off[1], endLift(kind, off[0], u, row.skirt), dAll, dist));
+  }
   const shade = lk.map(q => hpShade(dmg && !override ? dmg.belt[cellOf(q[1], n)] : 100)), hide = lk.map(() => false);
   if (override) { /* 仿真已经摆好 */ }
   else if (dmg && dmg.off) lk = [];
@@ -1049,8 +1318,9 @@ function thrownChain(row, count, at) {
 
 // ---------- 场景（光照仿 MC 方块明暗：顶 1.0 / 南北 0.8 / 东西 0.6 / 底 0.5，不过曝） ----------
 const view = document.getElementById("view"), hud = document.getElementById("hud");
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+// 不开 MSAA（同 MC）、按 2 倍分辨率渲染再缩（超采样）：MSAA 会把叠层多边形内部侧面的边漏成一条条淡白细线（IB-1），游戏里没有
+const renderer = new THREE.WebGLRenderer({ antialias: false });
+renderer.setPixelRatio(2);
 view.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(40, 1, 0.05, 3000);
@@ -1067,8 +1337,10 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", themeColor
 const bench = new THREE.Group(); scene.add(bench);
 const B = { kind: "light", n: 5, right: true, demo: true, t: 0, comp: 0, shaftAngle: 0, dist: 0, row: null, ground: null, extShaft: null,
             fo: [0, 0], ro: [0, 0], skirt: true, shape: 0, dmgMode: "ok", dmg: null, cycT: 0, chain: null, sparkAt: 0, thrownDist: 0, bogie: false,
-            drop: 0, interleave: false, christie: false };
-function fitsSkirt() { return Math.max(B.n > 1 ? B.fo[0] : 0, B.n > 1 ? B.ro[0] : 0) <= P(B.kind).fender_dy; }
+            drop: 0, interleave: false, christie: false, vvss: false, vvb: false, ib: 0, bigF: 0, bigR: 0 };
+// VV-2 VVSS 自带负重轮下移（加在 TU-1 下移上）
+function dropAll() { return B.drop + (B.kind !== "heavy" ? 0 : B.vvb ? C.VVB_DROP : B.vvss ? C.VV_DROP : B.ib ? C.IB_DROP : 0); }
+function fitsSkirt() { return !(B.n > 1 && (B.bigF || B.bigR)) && Math.max(B.n > 1 ? B.fo[0] : 0, B.n > 1 ? B.ro[0] : 0) <= P(B.kind).fender_dy; }
 function syncSliders() {
   for (const [id, v] of [["dyF", B.fo[0]], ["dzF", B.fo[1]], ["dyR", B.ro[0]], ["dzR", B.ro[1]]]) {
     const el = document.getElementById(id);
@@ -1084,28 +1356,48 @@ function syncSliders() {
   document.getElementById("bogieBtn").setAttribute("aria-pressed", B.bogie);
   document.getElementById("ilBtn").setAttribute("aria-pressed", B.interleave);
   document.getElementById("chBtn").setAttribute("aria-pressed", B.christie);
+  document.getElementById("vvBtn").setAttribute("aria-pressed", B.vvss && !B.vvb);
+  document.getElementById("vvbBtn").setAttribute("aria-pressed", B.vvb);
+  document.getElementById("ibBtn").setAttribute("aria-pressed", !!B.ib);
+  document.getElementById("ibBtn").textContent = B.ib ? `大号交错 ${B.ib} 层（点一下加一层）` : "大号交错（点一下加一层）";
+  const bigName = ["小", "大诱导轮", "大主动轮"];
+  document.getElementById("bigFBtn").textContent = "车头：" + (B.bigF ? bigName[B.bigF] : "小诱导轮");
+  document.getElementById("bigRBtn").textContent = "车尾：" + (B.bigR ? bigName[B.bigR] : "小主动轮");
+  document.getElementById("bigFBtn").setAttribute("aria-pressed", !!B.bigF);
+  document.getElementById("bigRBtn").setAttribute("aria-pressed", !!B.bigR);
 }
 function showBench() {
   bench.clear();
   const p = P(B.kind);
   if (!fitsSkirt()) B.skirt = false;
-  const row = buildRow(B.kind, B.n, B.right, B.skirt, true);
-  row.bogie = B.bogie;
+  const row = buildRow(B.kind, B.n, B.right, (B.vvss || B.ib) && B.kind === "heavy" ? "none" : B.skirt, true);   // VVSS / IB-1 大号交错不画安装板（用户「大号的轮都不要内侧的板子」）
+  row.vvss = B.vvss && B.kind === "heavy";   // VV-1 只有重型 VVSS 履带这一个方块：整排强制平衡肘
+  row.vvb = row.vvss && B.vvb;   // VB-1 大号 VVSS（另一个方块，物理同 VVSS）
+  row.bogie = B.bogie || row.vvss;
   row.interleave = B.interleave && B.kind === "heavy";   // IL-1 只有重型交错负重轮履带这一个方块
   row.christie = B.christie;   // CH-1 轻 / 重型克里斯蒂悬挂履带
+  row.ib = B.kind === "heavy" ? B.ib : 0;   // IB-1 大号交错负重轮（重型新方块；整排层数）
   row.drop = B.drop;
+  // BE-1 两头的大端轮（只有重型）：排外一格画大轮方块；装着大端轮的排不装侧裙
+  row.bigF = B.kind === "heavy" && B.n > 1 ? B.bigF : 0; row.bigR = B.kind === "heavy" && B.n > 1 ? B.bigR : 0; row.bigCells = [];
+  for (const [front, code] of [[true, row.bigF], [false, row.bigR]]) {
+    if (!code) continue;
+    const cell = buildBig(B.right), holder = new THREE.Group();
+    holder.add(cell.root); holder.position.z = front ? -1 : B.n; holder.rotation.y = B.right ? 0 : PI;
+    row.g.add(holder); row.bigCells.push({ front, cell });
+  }
   bench.add(row.g);
   const ext = new THREE.Group(); ext.position.set(B.right ? -1 : 1, 0.5, 0);
   ext.add(new THREE.Mesh(new THREE.BoxGeometry(1, 0.25, 0.25), SHAFT_MAT));
   ext.add(new THREE.Mesh(new THREE.BoxGeometry(1, 0.253, 0.0625), SHAFT_DARK));
   bench.add(ext);
-  const gy = (C.HUB_Y - p.r - B.drop) / 16;
+  const gy = (C.HUB_Y - p.r - dropAll()) / 16;
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(12, 16), new THREE.MeshLambertMaterial({ color: 0x6f7476 }));
   ground.rotation.x = -PI / 2; ground.position.set(0, gy, B.n / 2); bench.add(ground);
   bench.add(new THREE.ArrowHelper(new THREE.Vector3(0, 0, -1), new THREE.Vector3(B.right ? 1.3 : -1.3, gy + 0.02, 0.6), 1.4, 0x2f6f9f, 0.3, 0.2));
   B.row = row; B.ground = ground; B.extShaft = ext; B.chain = null;
   setDamage(B.dmgMode);
-  const tall = Math.max(B.fo[0], B.ro[0]) / 16, low = B.drop / 16;
+  const tall = Math.max(B.fo[0], B.ro[0]) / 16, low = dropAll() / 16;
   camera.position.set(B.right ? 3.4 + 0.45 * B.n + tall + low : -3.4 - 0.45 * B.n - tall - low, 1.2 + tall * 0.6 - low * 0.5, B.n / 2 + 0.8 + 0.35 * B.n);
   controls.target.set(0, 0.25 + tall * 0.4 - low * 0.5, (B.n - 1) / 2);
   syncSliders();
@@ -1115,11 +1407,13 @@ function specs() {
   document.getElementById("specs").innerHTML = [
     ["接地半径 / 主动轮节圆", `${(p.r / 16).toFixed(3)} / ${(p.rho_s / 16).toFixed(3)} m`],
     ["履带宽 / 板厚 / 齿数", `${((p.x1 - p.x0) / 16).toFixed(3)} m / ${p.belt} px / ${p.teeth}`],
-    ["整圈块数", `${linkCount(B.kind, n, [B.fo[0] + B.drop, B.fo[1]], [B.ro[0] + B.drop, B.ro[1]])}`],
-    ["越障（前进 / 倒车）", n > 1 ? `${climb(B.kind, true, B.fo[0] + B.drop).toFixed(2)} / ${climb(B.kind, false, B.ro[0] + B.drop).toFixed(2)} 格` : "1.00 格"],
+    ["整圈块数", `${linkCount(B.kind, n, [B.fo[0] + dropAll(), B.fo[1]], [B.ro[0] + dropAll(), B.ro[1]], B.vvss && B.kind === "heavy", [B.bigF, B.bigR], B.vvb && B.kind === "heavy", B.kind === "heavy" ? B.ib : 0)}`],
+    ["越障（前进 / 倒车）", n > 1 ? `${climb(B.kind, true, B.fo[0] + dropAll()).toFixed(2)} / ${climb(B.kind, false, B.ro[0] + dropAll()).toFixed(2)} 格` : "1.00 格"],
     ["负重轮下移", `${B.drop} px（${(B.drop / 16).toFixed(2)} 格）`],
-    ["侧裙", B.skirt ? "装着" : fitsSkirt() ? "拆了" : `拆了（端轮高过挡泥板 ${p.fender_dy} px）`],
-    ["悬挂", B.bogie ? `平衡肘 ${Math.max(0, Math.floor((n - 2) / 2))} 组（其余扭杆独立）` : B.interleave && B.kind === "heavy" ? "交错负重轮（重型交错负重轮履带方块）"
+    ["侧裙", B.vvss && B.kind === "heavy" ? "没有（VVSS 不画安装板 / 侧裙）" : B.skirt ? "装着" : fitsSkirt() ? "拆了" : `拆了（端轮高过挡泥板 ${p.fender_dy} px）`],
+    ["悬挂", B.vvss && B.kind === "heavy" ? `谢尔曼 VVSS ${Math.max(0, Math.floor((n - 2) / 2))} 组（重型 VVSS 履带方块，整排强制成组；两端格 / 奇数剩下那格扭杆独立）`
+      : B.bogie ? `平衡肘 ${Math.max(0, Math.floor((n - 2) / 2))} 组（其余扭杆独立）` : B.interleave && B.kind === "heavy" ? "交错负重轮（重型交错负重轮履带方块）"
+      : B.ib && B.kind === "heavy" ? `大号交错 ${B.ib} 层（阻尼 ×${(1 + C.IB_DAMP * (B.ib - 1)).toFixed(2)}，每格 ${C.IB_MASS + C.IB_MASS_LAYER * (B.ib - 1)} kg）`
       : B.christie ? "克里斯蒂（断带 / 甩掉后负重轮直接驱动，抓地 × 0.7）" : "扭杆独立"],
     ["256 RPM 地速", `${(256 * p.speed_per_rpm).toFixed(1)} m/s`],
   ].map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join("");
@@ -1146,8 +1440,8 @@ function setDamage(mode) {
 function showChain(on) {
   if (B.chain) { bench.remove(B.chain); B.chain = null; }
   if (!on || !B.row) return;
-  const p = P(B.kind), sx = (B.right ? 1 : -1) * (p.x_c / 16 + 0.95), gy = (C.HUB_Y - p.r - B.drop) / 16 + p.belt / 32;
-  B.chain = thrownChain(B.row, linkCount(B.kind, B.n, [B.fo[0] + B.drop, B.fo[1]], [B.ro[0] + B.drop, B.ro[1]]), k => [sx + 0.05 * Math.sin(k * 0.4), gy, -0.5 + k * C.LINK_PITCH / 16, 0.05 * Math.cos(k * 0.4)]);
+  const p = P(B.kind), sx = (B.right ? 1 : -1) * (p.x_c / 16 + 0.95), gy = (C.HUB_Y - p.r - dropAll()) / 16 + p.belt / 32;
+  B.chain = thrownChain(B.row, linkCount(B.kind, B.n, [B.fo[0] + dropAll(), B.fo[1]], [B.ro[0] + dropAll(), B.ro[1]], B.vvss && B.kind === "heavy", [B.bigF, B.bigR], B.vvb && B.kind === "heavy", B.kind === "heavy" ? B.ib : 0), k => [sx + 0.05 * Math.sin(k * 0.4), gy, -0.5 + k * C.LINK_PITCH / 16, 0.05 * Math.cos(k * 0.4)]);
   bench.add(B.chain);
 }
 // 火花（命中 / 扳手敲击）：点精灵，自有贴图，不是原版粒子
@@ -1654,10 +1948,46 @@ document.querySelectorAll("[data-side]").forEach(b => b.onclick = () => {
 document.querySelectorAll("[data-shape]").forEach(b => b.onclick = () => {
   B.shape = +b.dataset.shape; const pr = P(B.kind).presets[B.shape]; B.fo = pr.slice(); B.ro = pr.slice();
   B.skirt = B.shape === 0 ? true : fitsSkirt() && B.skirt; rebuild(); });
-document.getElementById("skirtBtn").onclick = () => { if (!B.skirt && !fitsSkirt()) return; B.skirt = !B.skirt; rebuild(); };
-document.getElementById("bogieBtn").onclick = () => { B.bogie = !B.bogie; if (B.bogie) { B.interleave = false; B.christie = false; } rebuild(); };
-document.getElementById("ilBtn").onclick = () => { B.interleave = !B.interleave; if (B.interleave) { B.bogie = false; B.christie = false; } rebuild(); };
-document.getElementById("chBtn").onclick = () => { B.christie = !B.christie; if (B.christie) { B.bogie = false; B.interleave = false; } rebuild(); };
+document.getElementById("skirtBtn").onclick = () => { if ((B.vvss || B.ib) && B.kind === "heavy" || !B.skirt && !fitsSkirt()) return; B.skirt = !B.skirt; rebuild(); };
+document.getElementById("bogieBtn").onclick = () => { B.bogie = !B.bogie; if (B.bogie) { B.interleave = false; B.christie = false; B.vvss = false; B.vvb = false; B.ib = 0; } rebuild(); };
+document.getElementById("ilBtn").onclick = () => { B.interleave = !B.interleave; if (B.interleave) { B.bogie = false; B.christie = false; B.vvss = false; B.vvb = false; B.ib = 0; } rebuild(); };
+document.getElementById("chBtn").onclick = () => { B.christie = !B.christie; if (B.christie) { B.bogie = false; B.interleave = false; B.vvss = false; B.vvb = false; B.ib = 0; } rebuild(); };
+// BE-1 大端轮：车头 / 车尾各自循环 小端轮 → 大诱导轮 → 大主动轮（只有重型；装上就拆侧裙）
+for (const [id, key] of [["bigFBtn", "bigF"], ["bigRBtn", "bigR"]]) document.getElementById(id).onclick = () => {
+  B[key] = (B[key] + 1) % 3;
+  if (B[key] && B.kind !== "heavy") { const keep = B[key]; document.querySelector('[data-kind="heavy"]').onclick(); B[key] = keep; }
+  if (B.bigF || B.bigR) B.skirt = false;
+  rebuild();
+};
+document.getElementById("vvbBtn").onclick = () => {
+  B.vvb = !B.vvb;
+  if (B.vvb) {
+    B.vvss = true; B.bogie = false; B.interleave = false; B.christie = false; B.ib = 0;
+    if (B.kind !== "heavy") { document.querySelector('[data-kind="heavy"]').onclick(); B.vvss = true; B.vvb = true; }
+    B.skirt = false;
+  }
+  rebuild();
+};
+document.getElementById("vvBtn").onclick = () => {
+  B.vvb = false;
+  B.vvss = !B.vvss;
+  if (B.vvss) {
+    B.bogie = false; B.interleave = false; B.christie = false; B.ib = 0;
+    if (B.kind !== "heavy") { document.querySelector('[data-kind="heavy"]').onclick(); B.vvss = true; }   // 只有重型 VVSS 方块
+    B.skirt = false;   // 谢尔曼默认不装侧裙
+  }
+  rebuild();
+};
+// IB-1 大号交错：每点一下加一层（1 → 4 层，再点 = 关）
+document.getElementById("ibBtn").onclick = () => {
+  B.ib = (B.ib + 1) % (C.IB_MAX + 1);
+  if (B.ib) {
+    B.bogie = false; B.interleave = false; B.christie = false; B.vvss = false; B.vvb = false;
+    if (B.kind !== "heavy") { const keep = B.ib; document.querySelector('[data-kind="heavy"]').onclick(); B.ib = keep; }
+    B.skirt = false;
+  }
+  rebuild();
+};
 for (const id of ["dyF", "dzF", "dyR", "dzR"]) document.getElementById(id).addEventListener("input", e => {
   const v = +e.target.value, arr = id[2] === "F" ? B.fo : B.ro; arr[id[1] === "y" ? 0 : 1] = v; B.shape = -1;
   const skirtBefore = B.skirt; if (!fitsSkirt()) B.skirt = false;

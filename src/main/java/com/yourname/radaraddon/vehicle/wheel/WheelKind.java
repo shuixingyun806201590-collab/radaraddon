@@ -63,7 +63,14 @@ public enum WheelKind {
 			2.0 * Math.PI * (10.0 / (8.0 * Math.PI)) / 60.0, 2.0 / 16.0 + 0.65 * 0.30, 0.0, 1.0 / 16.0, 0.6, 10.0 / (8.0 * Math.PI)),
 	/** TR-1 重型履带：负重轮 7 px + 履带板 3 px，行程 0.4 m，履带底在方块下 8 px（离地 0.5 m），履带居中，主动轮 14 齿（≈ 14.9 m/s）；其余同 {@link #TRACK_LIGHT}。 */
 	TRACK_HEAVY("track_h", 10.0 / 16.0, 0.40, 0.35, 0.35, 0.75, 1.5, 0.0, 0.0, false, true, false, 0.0,
-			2.0 * Math.PI * (14.0 / (8.0 * Math.PI)) / 60.0, 2.0 / 16.0 + 0.65 * 0.40, 0.0, 0.0, 0.6, 14.0 / (8.0 * Math.PI));
+			2.0 * Math.PI * (14.0 / (8.0 * Math.PI)) / 60.0, 2.0 / 16.0 + 0.65 * 0.40, 0.0, 0.0, 0.6, 14.0 / (8.0 * Math.PI)),
+	/**
+	 * GT-1 巨型履带负重轮（模块化，{@link GiantRoadBlockEntity}；art/track/giant.py 同值）：接地半径 1 格（负重轮 14 px 中线 + 半个履带板），
+	 * 行程 0.5 m，静载轮心在部件底上 1 格（履带底贴部件底）；挂点在部件中心（覆盖 anchorShip，{@link #anchorY} 只作记录）；极慢：
+	 * 256 RPM = 1.5 m/s（同功率下牵引力按顶速反比，所以极大，{@link TrackGearbox}）；驱动 / 应力半径 = 主动轮节圆 22 px。
+	 */
+	TRACK_GIANT("track_g", 1.0, 0.50, 0.35, 0.45, 0.85, 1.5, 0.0, 0.0, false, true, false, 0.0,
+			1.5 / 256.0, 1.0 + 0.65 * 0.50, 0.0, 0.0, 0.6, 22.0 / 16.0);
 
 	public final String id;
 	public final double radius;
@@ -144,7 +151,7 @@ public enum WheelKind {
 	public boolean isGear() { return this != STANDARD && !isTire() && !isTrack(); }
 
 	/** TR-1 履带（轻 / 重）。 */
-	public boolean isTrack() { return this == TRACK_LIGHT || this == TRACK_HEAVY; }
+	public boolean isTrack() { return this == TRACK_LIGHT || this == TRACK_HEAVY || this == TRACK_GIANT; }
 
 	/** CT-1 汽车轮胎（三种尺寸）。 */
 	public boolean isTire() { return this == TIRE_SMALL || this == TIRE_MEDIUM || this == TIRE_LARGE; }

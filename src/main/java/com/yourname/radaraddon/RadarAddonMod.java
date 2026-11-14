@@ -887,6 +887,34 @@ public class RadarAddonMod {
             .updateInterval(20)
             .build("crane_part")
    );
+   /** CVBG-RAIL-1: slide rail (滑轨) - a VS ship's slide rail installs onto a ground line of them as a Create structure. */
+   public static final RegistryObject<Block> SLIDE_RAIL = BLOCKS.register(
+      "slide_rail", com.yourname.radaraddon.transition.rail.SlideRailBlock::new
+   );
+   public static final RegistryObject<Item> SLIDE_RAIL_ITEM = ITEMS.register(
+      "slide_rail", () -> new BlockItem((Block)SLIDE_RAIL.get(), new net.minecraft.world.item.Item.Properties())
+   );
+   /** CVBG-RAIL-1: drive slide rail (驱动滑轨) - a slide rail whose touching shaft sets the carriage's speed. */
+   public static final RegistryObject<Block> SLIDE_RAIL_DRIVE = BLOCKS.register(
+      "slide_rail_drive", com.yourname.radaraddon.transition.rail.SlideRailDriveBlock::new
+   );
+   public static final RegistryObject<Item> SLIDE_RAIL_DRIVE_ITEM = ITEMS.register(
+      "slide_rail_drive", () -> new BlockItem((Block)SLIDE_RAIL_DRIVE.get(), new net.minecraft.world.item.Item.Properties())
+   );
+   /** CVBG-RAIL-1: a ship riding a slide rail as a Create structure; poses itself every tick from its synced state. */
+   public static final RegistryObject<EntityType<com.yourname.radaraddon.transition.rail.RailCarriageEntity>> RAIL_CARRIAGE = ENTITIES.register(
+      "rail_carriage",
+      () -> Builder.<com.yourname.radaraddon.transition.rail.RailCarriageEntity>of(com.yourname.radaraddon.transition.rail.RailCarriageEntity::new, MobCategory.MISC)
+            .sized(1.0F, 1.0F)
+            .fireImmune()
+            .setShouldReceiveVelocityUpdates(false)
+            .setTrackingRange(160)
+            .setUpdateInterval(1)
+            .setCustomClientFactory((pkt, level) -> new com.yourname.radaraddon.transition.rail.RailCarriageEntity(pkt, level))
+            .clientTrackingRange(160)
+            .updateInterval(1)
+            .build("rail_carriage")
+   );
    public static final RegistryObject<Block> AIRBORNE_RADAR_BLOCK = BLOCKS.register(
       "airborne_radar", () -> new AirborneRadarBlock(Properties.of().mapColor(MapColor.COLOR_BLUE).strength(2.0F).sound(SoundType.METAL)
               .noOcclusion().isRedstoneConductor((s, g, p) -> false).isSuffocating((s, g, p) -> false)
@@ -1100,6 +1128,40 @@ public class RadarAddonMod {
          com.yourname.radaraddon.vehicle.wheel.WheelKind.TRACK_HEAVY, com.yourname.radaraddon.vehicle.wheel.TrackStyle.CHRISTIE
       )
    );
+   // VV-1 谢尔曼 VVSS 重型履带（新增 ID）：种类同重型履带，整排强制平衡肘、画成大支架 + 竖蜗卷弹簧；见 docs/ai/tasks/2026-11-10-track-vvss.md
+   public static final RegistryObject<Block> TRACK_HEAVY_VVSS_BLOCK = BLOCKS.register(
+      "track_heavy_vvss", () -> new com.yourname.radaraddon.vehicle.wheel.TrackBlock(
+         Properties.of().mapColor(MapColor.COLOR_GRAY).strength(3.0F).sound(SoundType.METAL).noOcclusion(),
+         com.yourname.radaraddon.vehicle.wheel.WheelKind.TRACK_HEAVY, com.yourname.radaraddon.vehicle.wheel.TrackStyle.VVSS
+      )
+   );
+   // VB-1 大号谢尔曼 VVSS（新增 ID）：物理同 VVSS，画面一组跨 4 格、负重轮半径 0.6 格，配 0.75 半径大端轮；见 docs/ai/tasks/2026-11-11-track-vvss-big.md
+   public static final RegistryObject<Block> TRACK_HEAVY_VVSS_BIG_BLOCK = BLOCKS.register(
+      "track_heavy_vvss_big", () -> new com.yourname.radaraddon.vehicle.wheel.TrackBlock(
+         Properties.of().mapColor(MapColor.COLOR_GRAY).strength(3.0F).sound(SoundType.METAL).noOcclusion(),
+         com.yourname.radaraddon.vehicle.wheel.WheelKind.TRACK_HEAVY, com.yourname.radaraddon.vehicle.wheel.TrackStyle.VVSS_BIG
+      )
+   );
+   // IB-1 大号交错负重轮（新增 ID）：虎式大胶胎负重轮，方块状态 layers 1–4（拿同一个方块点一下加一层，越多阻尼越大、越重）；见 docs/ai/tasks/2026-11-12-track-interleave-big.md
+   public static final RegistryObject<Block> TRACK_HEAVY_INTERLEAVE_BIG_BLOCK = BLOCKS.register(
+      "track_heavy_interleave_big", () -> new com.yourname.radaraddon.vehicle.wheel.TrackIbBlock(
+         Properties.of().mapColor(MapColor.COLOR_GRAY).strength(3.0F).sound(SoundType.METAL).noOcclusion(),
+         com.yourname.radaraddon.vehicle.wheel.WheelKind.TRACK_HEAVY
+      )
+   );
+   // BE-1 大诱导轮 / 大主动轮（新增 ID）：放在重型履带排车头格前面 / 车尾格后面，那一头换成大端轮；见 docs/ai/tasks/2026-11-10-track-big-end.md
+   public static final RegistryObject<Block> TRACK_BIG_IDLER_BLOCK = BLOCKS.register(
+      "track_big_idler", () -> new com.yourname.radaraddon.vehicle.wheel.TrackBigEndBlock(
+         Properties.of().mapColor(MapColor.COLOR_GRAY).strength(3.0F).sound(SoundType.METAL).noOcclusion(),
+         com.yourname.radaraddon.vehicle.wheel.TrackBigEnd.IDLER
+      )
+   );
+   public static final RegistryObject<Block> TRACK_BIG_SPROCKET_BLOCK = BLOCKS.register(
+      "track_big_sprocket", () -> new com.yourname.radaraddon.vehicle.wheel.TrackBigEndBlock(
+         Properties.of().mapColor(MapColor.COLOR_GRAY).strength(3.0F).sound(SoundType.METAL).noOcclusion(),
+         com.yourname.radaraddon.vehicle.wheel.TrackBigEnd.SPROCKET
+      )
+   );
    public static final RegistryObject<Item> TRACK_LIGHT_ITEM = ITEMS.register(
       "track_light", () -> new BlockItem((Block)TRACK_LIGHT_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
    );
@@ -1115,12 +1177,98 @@ public class RadarAddonMod {
    public static final RegistryObject<Item> TRACK_HEAVY_CHRISTIE_ITEM = ITEMS.register(
       "track_heavy_christie", () -> new BlockItem((Block)TRACK_HEAVY_CHRISTIE_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
    );
+   public static final RegistryObject<Item> TRACK_HEAVY_VVSS_ITEM = ITEMS.register(
+      "track_heavy_vvss", () -> new BlockItem((Block)TRACK_HEAVY_VVSS_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
+   );
+   public static final RegistryObject<Item> TRACK_HEAVY_VVSS_BIG_ITEM = ITEMS.register(
+      "track_heavy_vvss_big", () -> new BlockItem((Block)TRACK_HEAVY_VVSS_BIG_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
+   );
+   public static final RegistryObject<Item> TRACK_HEAVY_INTERLEAVE_BIG_ITEM = ITEMS.register(
+      "track_heavy_interleave_big", () -> new BlockItem((Block)TRACK_HEAVY_INTERLEAVE_BIG_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
+   );
+   public static final RegistryObject<Item> TRACK_BIG_IDLER_ITEM = ITEMS.register(
+      "track_big_idler", () -> new BlockItem((Block)TRACK_BIG_IDLER_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
+   );
+   public static final RegistryObject<Item> TRACK_BIG_SPROCKET_ITEM = ITEMS.register(
+      "track_big_sprocket", () -> new BlockItem((Block)TRACK_BIG_SPROCKET_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
+   );
+   public static final RegistryObject<BlockEntityType<com.yourname.radaraddon.vehicle.wheel.TrackBigEndBlockEntity>> TRACK_BIG_END_BE = BLOCK_ENTITIES.register(
+      "track_big_end",
+      () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(
+               (pos, state) -> new com.yourname.radaraddon.vehicle.wheel.TrackBigEndBlockEntity(RadarAddonMod.TRACK_BIG_END_BE.get(), pos, state),
+               new Block[]{(Block)TRACK_BIG_IDLER_BLOCK.get(), (Block)TRACK_BIG_SPROCKET_BLOCK.get()}
+            )
+            .build(null)
+   );
+   // GT-1 巨型履带（模块化，新增 ID）：主动轮 / 诱导轮 3×3×4、负重轮 2×2×4、悬挂 2×1×4，一个物品放下占满；摆在同一竖直面里自动识别连履带。
+   // 见 docs/ai/tasks/2026-11-12-track-giant.md
+   public static final RegistryObject<Block> TRACK_GIANT_SPROCKET_BLOCK = BLOCKS.register(
+      "track_giant_sprocket", () -> new com.yourname.radaraddon.vehicle.wheel.GiantKineticPartBlock(
+         Properties.of().mapColor(MapColor.COLOR_GRAY).strength(5.0F).sound(SoundType.METAL).noOcclusion(),
+         com.yourname.radaraddon.vehicle.wheel.GiantKind.SPROCKET
+      )
+   );
+   public static final RegistryObject<Block> TRACK_GIANT_IDLER_BLOCK = BLOCKS.register(
+      "track_giant_idler", () -> new com.yourname.radaraddon.vehicle.wheel.GiantPartBlock(
+         Properties.of().mapColor(MapColor.COLOR_GRAY).strength(5.0F).sound(SoundType.METAL).noOcclusion(),
+         com.yourname.radaraddon.vehicle.wheel.GiantKind.IDLER
+      )
+   );
+   public static final RegistryObject<Block> TRACK_GIANT_ROAD_BLOCK = BLOCKS.register(
+      "track_giant_road", () -> new com.yourname.radaraddon.vehicle.wheel.GiantKineticPartBlock(
+         Properties.of().mapColor(MapColor.COLOR_GRAY).strength(5.0F).sound(SoundType.METAL).noOcclusion(),
+         com.yourname.radaraddon.vehicle.wheel.GiantKind.ROAD
+      )
+   );
+   public static final RegistryObject<Block> TRACK_GIANT_SUSPENSION_BLOCK = BLOCKS.register(
+      "track_giant_suspension", () -> new com.yourname.radaraddon.vehicle.wheel.GiantPartBlock(
+         Properties.of().mapColor(MapColor.COLOR_GRAY).strength(5.0F).sound(SoundType.METAL).noOcclusion(),
+         com.yourname.radaraddon.vehicle.wheel.GiantKind.SUSP
+      )
+   );
+   public static final RegistryObject<Item> TRACK_GIANT_SPROCKET_ITEM = ITEMS.register(
+      "track_giant_sprocket", () -> new BlockItem((Block)TRACK_GIANT_SPROCKET_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
+   );
+   public static final RegistryObject<Item> TRACK_GIANT_IDLER_ITEM = ITEMS.register(
+      "track_giant_idler", () -> new BlockItem((Block)TRACK_GIANT_IDLER_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
+   );
+   public static final RegistryObject<Item> TRACK_GIANT_ROAD_ITEM = ITEMS.register(
+      "track_giant_road", () -> new BlockItem((Block)TRACK_GIANT_ROAD_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
+   );
+   public static final RegistryObject<Item> TRACK_GIANT_SUSPENSION_ITEM = ITEMS.register(
+      "track_giant_suspension", () -> new BlockItem((Block)TRACK_GIANT_SUSPENSION_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
+   );
+   public static final RegistryObject<BlockEntityType<com.yourname.radaraddon.vehicle.wheel.GiantSprocketBlockEntity>> TRACK_GIANT_SPROCKET_BE = BLOCK_ENTITIES.register(
+      "track_giant_sprocket",
+      () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(
+               (pos, state) -> new com.yourname.radaraddon.vehicle.wheel.GiantSprocketBlockEntity(RadarAddonMod.TRACK_GIANT_SPROCKET_BE.get(), pos, state),
+               new Block[]{(Block)TRACK_GIANT_SPROCKET_BLOCK.get()}
+            )
+            .build(null)
+   );
+   public static final RegistryObject<BlockEntityType<com.yourname.radaraddon.vehicle.wheel.GiantRoadBlockEntity>> TRACK_GIANT_ROAD_BE = BLOCK_ENTITIES.register(
+      "track_giant_road",
+      () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(
+               (pos, state) -> new com.yourname.radaraddon.vehicle.wheel.GiantRoadBlockEntity(RadarAddonMod.TRACK_GIANT_ROAD_BE.get(), pos, state),
+               new Block[]{(Block)TRACK_GIANT_ROAD_BLOCK.get()}
+            )
+            .build(null)
+   );
+   public static final RegistryObject<BlockEntityType<com.yourname.radaraddon.vehicle.wheel.GiantPartBlockEntity>> TRACK_GIANT_PART_BE = BLOCK_ENTITIES.register(
+      "track_giant_part",
+      () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(
+               com.yourname.radaraddon.vehicle.wheel.GiantPartBlockEntity::new,
+               new Block[]{(Block)TRACK_GIANT_IDLER_BLOCK.get(), (Block)TRACK_GIANT_SUSPENSION_BLOCK.get()}
+            )
+            .build(null)
+   );
    public static final RegistryObject<BlockEntityType<com.yourname.radaraddon.vehicle.wheel.TrackBlockEntity>> TRACK_BE = BLOCK_ENTITIES.register(
       "track",
       () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(
                com.yourname.radaraddon.vehicle.wheel.TrackBlockEntity::new,
                new Block[]{(Block)TRACK_LIGHT_BLOCK.get(), (Block)TRACK_HEAVY_BLOCK.get(), (Block)TRACK_HEAVY_INTERLEAVE_BLOCK.get(),
-                  (Block)TRACK_LIGHT_CHRISTIE_BLOCK.get(), (Block)TRACK_HEAVY_CHRISTIE_BLOCK.get()}
+                  (Block)TRACK_LIGHT_CHRISTIE_BLOCK.get(), (Block)TRACK_HEAVY_CHRISTIE_BLOCK.get(), (Block)TRACK_HEAVY_VVSS_BLOCK.get(),
+                  (Block)TRACK_HEAVY_VVSS_BIG_BLOCK.get(), (Block)TRACK_HEAVY_INTERLEAVE_BIG_BLOCK.get()}
             )
             .build(null)
    );
@@ -1135,6 +1283,12 @@ public class RadarAddonMod {
       "thrown_wheel",
       () -> Builder.<com.yourname.radaraddon.vehicle.wheel.ThrownWheelEntity>of(com.yourname.radaraddon.vehicle.wheel.ThrownWheelEntity::new, MobCategory.MISC)
             .sized(0.9F, 0.9F).fireImmune().noSummon().clientTrackingRange(10).updateInterval(1).build("thrown_wheel")
+   );
+   // GT-1 R1 甩到地上的巨型履带（新增实体 ID radaraddon:giant_thrown_track）：断带后车再走 3 m 整条掉到地上平铺，扳手接回去或 20 分钟后消失
+   public static final RegistryObject<EntityType<com.yourname.radaraddon.vehicle.wheel.GiantThrownTrackEntity>> GIANT_THROWN_TRACK = ENTITIES.register(
+      "giant_thrown_track",
+      () -> Builder.<com.yourname.radaraddon.vehicle.wheel.GiantThrownTrackEntity>of(com.yourname.radaraddon.vehicle.wheel.GiantThrownTrackEntity::new, MobCategory.MISC)
+            .sized(1.0F, 0.3F).fireImmune().noSummon().clientTrackingRange(10).updateInterval(200).build("giant_thrown_track")
    );
    // EM-1 电磁弹射器（新增 ID）：轨道段（起点段带方块实体 = 弹射器本体）/ 控制台（遥控面板），见 docs/ai/tasks/2026-10-27-emals-deck.md
    public static final RegistryObject<Block> EMALS_TRACK_BLOCK = BLOCKS.register(
@@ -2173,6 +2327,15 @@ public class RadarAddonMod {
       ModSounds.SOUND_EVENTS.register(bus);
       BLOCKS.register(bus);
       ITEMS.register(bus);
+      // IB-1 大号交错负重轮：VS 方块质量按叠的层数（只管这个方块，其余照 VS 数据包 / 默认）
+      com.yourname.radaraddon.vs2.VsPhysics.registerBlockMass("track_heavy_interleave_big", state ->
+            state.getBlock() instanceof com.yourname.radaraddon.vehicle.wheel.TrackIbBlock
+                  ? com.yourname.radaraddon.vehicle.wheel.TrackPose.ibMass(com.yourname.radaraddon.vehicle.wheel.TrackIbBlock.layers(state)) : null);
+      // GT-1 巨型履带部件：VS 方块质量（每格，极重）
+      for (com.yourname.radaraddon.vehicle.wheel.GiantKind gk : com.yourname.radaraddon.vehicle.wheel.GiantKind.values()) {
+         com.yourname.radaraddon.vs2.VsPhysics.registerBlockMass("track_giant_" + gk.id, state ->
+               com.yourname.radaraddon.vehicle.wheel.GiantParts.kindOf(state) == gk ? gk.massPerBlock : null);
+      }
       com.yourname.radaraddon.bread.deco.BreadDecoBlocks.BLOCKS.register(bus);
       com.yourname.radaraddon.bread.deco.BreadDecoBlocks.ITEMS.register(bus);
       com.yourname.radaraddon.industry.IndustryDim.register(bus);

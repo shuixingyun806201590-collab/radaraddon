@@ -65,9 +65,14 @@ public final class TrackPlates {
 
 	/** 静载节距 px（各格减震 0 的环长 / 块数，块数同 {@link TrackLoop#linkCount}）：相位积分用，不随减震变。 */
 	public static double restStep(WheelKind kind, int cells, int dyF, int dzF, int dyR, int dzR) {
+		return restStep(kind, cells, dyF, dzF, dyR, dzR, 0);
+	}
+
+	/** 同上，{@code opts} = 环带选项（{@link TrackLoop#opts}：两头大端轮、VVSS 托带轮进静载环带）。 */
+	public static double restStep(WheelKind kind, int cells, int dyF, int dzF, int dyR, int dzR, int opts) {
 		int c = Math.max(1, cells);
-		TrackLoop rest = TrackLoop.of(kind, new double[c], dyF, dzF, dyR, dzR);
-		return rest.length / TrackLoop.linkCount(kind, c, dyF, dzF, dyR, dzR);
+		TrackLoop rest = TrackLoop.of(kind, new double[c], dyF, dzF, dyR, dzR, 0.0, 0.0, null, opts);
+		return rest.length / TrackLoop.linkCount(kind, c, dyF, dzF, dyR, dzR, opts);
 	}
 
 	/** 履带相对车身走了 {@code meters}（前进为正：下段往车尾走，同 {@link TrackLoop#links}）：相位 += 距离 × 16 / 静载节距。 */

@@ -202,7 +202,7 @@ public final class WheelVehicleSolver {
 			WheelKind k = s.kind();
 			double w = staticLoads[i];
 			double kk = WheelTuning.springRate(w, k.sag * s.travel()) * s.tune().stiff();  // TU-1 硬度（默认 ×1 逐位同）
-			double c = WheelTuning.damping(kk, w, xdot[i] > 0 ? k.zetaCompress : k.zetaRebound);
+			double c = WheelTuning.damping(kk, w, xdot[i] > 0 ? k.zetaCompress : k.zetaRebound) * s.tune().damp();  // IB-1 层数阻尼（默认 ×1）
 			double mEff = 1.0 / colInv[3 * i];
 			double kMax = WheelTuning.SPRING_DT_CAP * mEff / (dt * dt);
 			kk = Math.min(kk, kMax);
@@ -300,11 +300,20 @@ public final class WheelVehicleSolver {
 		// ---- 刹车 / 驱动意图 ----
 		boolean anyBrake = false, anyDrive = false;
 		double drivenLoad = 0;
+		// RB-1 反转刹车：目标地速跟接地点纵向速度反向、还没慢下来 → 这一步按刹车（不进驱动分配，主循环走刹车分支）
+		boolean[] revBrake = new boolean[n];
+		for (int i = 0; i < n; i++) {
+			if (!on[i]) continue;
+			WheelCommand cmd = specs[i].cmd();
+			if (!specs[i].kind().brakeable || !driveActive(specs[i]) || Math.abs(cmd.driveSpeed()) < 0.05) continue;
+			double vl = b.pointVelocity(contact[i].point()).sub(groundVel[i]).dot(fPs[i]);
+			revBrake[i] = vl * Math.signum(cmd.driveSpeed()) < -WheelTuning.REVERSE_BRAKE_SPEED;
+		}
 		for (int i = 0; i < n; i++) {
 			if (!on[i]) continue;
 			WheelCommand cmd = specs[i].cmd();
 			if (specs[i].kind().brakeable && cmd.brake() * specs[i].tune().brake() >= WheelTuning.HOLD_BRAKE) anyBrake = true;
-			if (driveActive(specs[i])) {
+			if (driveActive(specs[i]) && !revBrake[i]) {
 				anyDrive = true;
 				drivenLoad += spring[i];
 			}
@@ -322,7 +331,8 @@ public final class WheelVehicleSolver {
 				: refDeck == null ? b.com().sub(holdAnchor) : b.com().sub(refDeck.toWorld(holdAnchor));
 		double kp = WheelTuning.HOLD_ANCHOR_OMEGA * WheelTuning.HOLD_ANCHOR_OMEGA;
 		double me = mass / contacts;
-		double[] trackDrive = trackDrive(b, specs, contact, on, spring, steer, groundVel, fwdLocal, rightLocal, fwdW, mass, drivenLoad, vF, dt);
+		double[] trackDrive = trackDrive(b, specs, contact, on, spring, steer, groundVel, fwdLocal, rightLocal, fwdW, mass, drivenLoad, vF, dt,
+				revBrake);
 
 		// ---- 轮胎 ----
 		WheelVec force = WheelVec.ZERO, torque = WheelVec.ZERO;
@@ -367,6 +377,7 @@ public final class WheelVehicleSolver {
 
 			// 纵向：刹车优先于驱动；刹车/滚阻都不越零（含重力）；驱动按法向力分配
 			double brake = s.kind().brakeable ? cmd.brake() * s.tune().brake() : 0.0;  // TU-1 刹车力
+			if (revBrake[i]) brake = Math.max(brake, WheelTuning.REVERSE_BRAKE * s.tune().brake());  // RB-1 反转刹车
 			double drive = 0, brk = 0, rr = 0;
 			boolean slide = false;
 			if (brake > 0) {
@@ -455,8 +466,8 @@ public final class WheelVehicleSolver {
 				double w = staticLoads[i], k0 = WheelTuning.springRate(w, kind.sag * specs[i].travel()) * specs[i].tune().stiff();
 				double mEff = 1.0 / colInv[3 * i], cMax = WheelTuning.DAMP_DT_CAP * mEff / dt, kMax = WheelTuning.SPRING_DT_CAP * mEff / (dt * dt);
 				double kk = Math.min(k0, kMax);
-				cc += Math.min(WheelTuning.damping(k0, w, kind.zetaCompress), cMax);
-				cr += Math.min(WheelTuning.damping(k0, w, kind.zetaRebound), cMax);
+				cc += Math.min(WheelTuning.damping(k0, w, kind.zetaCompress) * specs[i].tune().damp(), cMax);
+				cr += Math.min(WheelTuning.damping(k0, w, kind.zetaRebound) * specs[i].tune().damp(), cMax);
 				k += kk;
 				bumpAt += WheelTuning.BUMP_START * Math.min(travelEff[i], contact[i].cap());
 				gain += Math.min(WheelTuning.BUMP_GAIN, Math.max(0.0, WheelTuning.BUMP_DT_CAP * kMax / kk - 1.0));
@@ -524,7 +535,7 @@ public final class WheelVehicleSolver {
 	 */
 	private double[] trackDrive(WheelBodyState b, WheelSpec[] specs, WheelContact[] contact, boolean[] on, double[] spring,
 			double[] steer, WheelVec[] groundVel, WheelVec fwdLocal, WheelVec rightLocal, WheelVec fwdW, double mass, double drivenLoad,
-			double vF, double dt) {
+			double vF, double dt, boolean[] revBrake) {
 		int n = specs.length;
 		double[] out = null;
 		double sum = 0, load = 0, want = 0, power = 0, vTop = 0;
@@ -547,7 +558,7 @@ public final class WheelVehicleSolver {
 		double limp = sides > 1 && driving < sides ? WheelTuning.TRACK_LIMP : 1.0;
 		for (int i = 0; i < n; i++) {
 			WheelSpec s = specs[i];
-			if (!on[i] || !s.kind().isTrack() || !driveActive(s) || !(drivenLoad > 0)) continue;
+			if (!on[i] || !s.kind().isTrack() || !driveActive(s) || revBrake[i] || !(drivenLoad > 0)) continue;
 			if (out == null) {
 				out = new double[n];
 				java.util.Arrays.fill(out, Double.NaN);

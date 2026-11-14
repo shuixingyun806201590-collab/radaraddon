@@ -105,6 +105,11 @@ public final class WheelTuning {
 	 * 同时分摊质量改读真实质量 {@code VsPhysics.inertiaMass}，原来 VS 2.3 下恒按 100 t 摊）。
 	 */
 	public static final double TORQUE_PER_SU = 500.0;
+	/**
+	 * 车轮（标准车轮 / 汽车轮胎 / 起落架机轮，不含履带）应力再 × 这么多（用户 11-10「轮子也需要减半，目前的发动机根本带不动高转速的应力」）：
+	 * 车轮直驱、驱动半径 = 轮半径（汽车大胎 1.5 m），同质量同加速度比履带（主动轮半径 0.4–0.56 m）费得多。
+	 */
+	public static final double WHEEL_STRESS_SCALE = 0.5;
 	public static final double STRESS_MIN = 0.5;
 	public static final double STRESS_MAX = 256.0;
 	/** 支柱加长：最多 3 格（m），液压伸缩速度 0.5 m/s（停在地上调长短会把飞机平稳顶起/放低，不弹）。 */
@@ -121,6 +126,12 @@ public final class WheelTuning {
 	public static final double STOWED_BELOW = 0.02;
 	/** 低于此速度且在刹车（≥0.5）、没有动力 → 驻车锚点。 */
 	public static final double HOLD_SPEED = 0.6;
+	/**
+	 * RB-1 反转刹车（用户 11-10「怎么去刹车？短时间或者瞬间通入相反转速就刹车，速度接近 0 时履带就往后走」）：有驱动的可刹车轮子 / 履带格，
+	 * 传动杆给的目标地速跟这个轮子接地点现在的纵向速度反向、且这速度还 &gt; {@link #REVERSE_BRAKE_SPEED} m/s → 按刹车处理（刹车力 =
+	 * {@link #REVERSE_BRAKE} × TU-1 刹车力，同红石刹车的上限，不抱死滑行），不再按加速度档位慢慢反向加速；慢到这速度以下照常反向驱动（往后走）。
+	 */
+	public static final double REVERSE_BRAKE = 1.0, REVERSE_BRAKE_SPEED = 0.3;
 	public static final double HOLD_BRAKE = 0.5;
 	/** 驻车锚点回拉角频率 rad/s（驻车时把车拉回停车点，消除坡上蠕动）。 */
 	public static final double HOLD_ANCHOR_OMEGA = 4.0;
@@ -176,6 +187,13 @@ public final class WheelTuning {
 	/** 应力 SU/RPM：按该轮分到的质量 × 设定加速度 × 半径折成扭矩。 */
 	public static double stressImpact(double massShareKg, double accel, double radius) {
 		double torque = Math.max(0.0, massShareKg) * Math.max(0.0, accel) * Math.max(0.05, radius);
+		return clamp(torque / TORQUE_PER_SU, STRESS_MIN, STRESS_MAX);
+	}
+
+	/** 某种轮子的应力 SU/RPM（方块实体用这个）：驱动半径按种类（履带 = 主动轮）；车轮（不是履带）再 × {@link #WHEEL_STRESS_SCALE}。 */
+	public static double stressImpact(WheelKind kind, double massShareKg, double accel) {
+		double torque = Math.max(0.0, massShareKg) * Math.max(0.0, accel) * Math.max(0.05, kind.driveRadius);
+		if (!kind.isTrack()) torque *= WHEEL_STRESS_SCALE;
 		return clamp(torque / TORQUE_PER_SU, STRESS_MIN, STRESS_MAX);
 	}
 

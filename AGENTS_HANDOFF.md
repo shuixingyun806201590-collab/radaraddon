@@ -23,13 +23,13 @@
 - 本会话 / Grok 4.6：R6 已推 `origin/r6-rcws-naming` `28dc557`，已合 integrate `25854d8`，**未部署三包**。隔离 `r6-rcws-test` 用基线 jar 建档再换 R6 jar 读入，无 `laser_targeting_pod` 缺块；6a/b/d/e/f 与 VS 组装仍运行待验。EW-12 复核仍无新类加载崩溃（仅 EW-02 F3+C）。
 - G4 / 他会话：[进行中](docs/ai/tasks/2026-10-14-cr-g4-pr1-regression.md)。勿抢。
 - C8 / C9 / 破坏 EO / 工坊 V2 / 导弹红外返修：勿抢。
-- 已合待验：履带[IL-1](docs/ai/tasks/2026-11-02-track-interleave.md)+[CH-1](docs/ai/tasks/2026-11-02-track-christie.md)；GV-8–[20](docs/ai/tasks/2026-11-05-gv20-road-city-driving.md)。
+- 已合待验：履带[IL-1](docs/ai/tasks/2026-11-02-track-interleave.md)+[CH-1](docs/ai/tasks/2026-11-02-track-christie.md)（应力减半+反转刹车+[VVSS](docs/ai/tasks/2026-11-10-track-vvss.md)+[大端轮](docs/ai/tasks/2026-11-10-track-big-end.md)+[大号VVSS](docs/ai/tasks/2026-11-11-track-vvss-big.md)+[大号交错](docs/ai/tasks/2026-11-12-track-interleave-big.md)+[巨型模块+损伤](docs/ai/tasks/2026-11-12-track-giant.md)`feat/track-bigend`待合）；GV-8–[20](docs/ai/tasks/2026-11-05-gv20-road-city-driving.md)。
 - 地面 AI / Claude（session_01AcTM7NdPzJfnZQHKZMHdDT）：S5 守城坦克审查 + [GV-21](docs/ai/tasks/2026-11-12-gv21-wot-ai.md)（共享视野/并列机枪/打墙压制/火力分配+击毁共享）11-14 已合，未编译 jar、未部署，实机待验；P4（城里静态等待原地转向 / 不给停着的友车一直让路 + 实机遥测 `gv_tank`）只在 `feat/gv21-wot-ai`，未合：整合线并入履带 RB-1 反转刹车后 GV 台架 10 项变红（关 RB-1 即恢复），待用户定；整合线原有 `test_ground_chain` 4 项失败（car_w_bridge×3、陡坡变异体，新世界所致）、`test_track_sim` 47 项失败（断带/履带板，与 GV 无关）待查。
 - 已合待验：[EV-1](docs/ai/tasks/2026-11-03-event-vehicles.md)、吊机BOOM-1–3/KD-1/[LIFT](docs/ai/tasks/2026-11-03-crane-lift.md)、CITY-6–15+RD-7（ext13、event1）；[PL-013](docs/ai/plans/PL-013-crane-flat-rig-20261104.md) RIG-0–9+P、[PL-015](docs/ai/plans/PL-015-gantry-crane-20261105.md)龙门吊GAN-1/2/4
 - RADIO/Claude：R6/RW/BP-1已合(radionet4)；CBU-AT/[GA-8b](docs/ai/tasks/2026-11-06-ga8b-cbu-release-lag.md)/[CL-OWN](docs/ai/tasks/2026-11-06-cl-own-cluster-carrier.md)已合
 - [PL-016](docs/ai/plans/PL-016-city-siege-20261106.md)S2-5(S5坦克接线)/[S8](docs/ai/tasks/2026-11-06-soldier1-siege-infantry.md)、[PERF-PHYS](docs/ai/tasks/2026-11-06-perf-ship-phys.md)已合;城防视线射线只读已加载区块(spark qShWKCxNww)
 - 伞降 / 吊机会话：PC-1–3b 降落伞/空投、[PC-4](docs/ai/tasks/2026-11-12-pc4-retro-chute.md) 火箭反推伞包 r5、[PC-5](docs/ai/tasks/2026-11-12-pc5-drag-chute.md) 战斗机减速伞 r5（单伞约 380 m / 13 s，双伞约 230 m / 7.5 s；逐帧平滑与摆动；机载 HUD Backspace 放/抛伞，通道 radaraddon:drag_chute v1）、RP-1 绳降 r2、RIG-S1/S2、[BOOM-LEN](docs/ai/tasks/2026-11-12-boom-len.md) 伸缩臂节互相附着/超 16 节报错 已合 integrate；离线测试通过，编译/实机待验（Grok 4.7）。
-- CVBG / Opus（session_01AcTM7N5CF8tNpLYrLo5bzp）：[PL-017](docs/ai/plans/PL-017-cvbg-transition-carrier-group-20261112.md) 结构↔船切换/多级/AI 航母 + [TK-016](工作经验/tech/TK-016-vs-contraption-transition.md) + [RAIL-1](docs/ai/tasks/2026-11-12-cvbg-rail1-slide-rail.md) 滑轨草稿，已合 integrate；仅文档，Fable 5.2 审卡“修后可开工”已修入，待用户拍板 PL-017 §7.1，未开编码。
+- CVBG / Opus（session_01AcTM7N5CF8tNpLYrLo5bzp）：[RAIL-1](docs/ai/tasks/2026-11-12-cvbg-rail1-slide-rail.md) 滑轨，分支 `feat/cvbg-p1-rail1`：闸门 1 已过；闸门 2 复审遗留 R1–R3 已修，待复核；未构建、未部署。**知会船坞负责人**：本分支给 `shipyard/ShipYardCaptureGuard`、`ShipYardCaptureDropEvents` 加了"被取消掉落"计数（纯新增，行为不变）。P3-1 停在待排期。
 - 光影 / Fable（SHD-2）：[BSL 精进](docs/ai/tasks/2026-11-14-shd2-bsl-polish.md) `feat/shd2-bsl-polish`：第一批已合 integrate；第二批（标记与屏幕 BSL 下自发光）、第三批（全亮烟吃环境光）、第四批（墙屏嵌套渲染诊断日志 `[SHD2-NESTED]`，修复方案在卡 5.6）已推待审。离线替身+变异过，未编译，实机待验。
 
 ## 发布
@@ -42,7 +42,7 @@
 
 ## 最近结果（最多 3 条）
 - 11-12 RD-13/CITY-33已合;待合feat/terrain-bench:[真实地形台](工作经验/lessons/terrain-bench-1112.md)+[CITY-34城边](docs/ai/tasks/2026-11-12-city34-town-edge.md)规划v40(平整收回/首都半径300内圈环外圈方格/城外农田/悬空吊线就地修),实机待验
-- 11-13 待合feat/terrain-bench:[CITY-35普通城边起伏](docs/ai/tasks/2026-11-13-city35-town-edges.md)v41;[CITY-36城外自然景观](docs/ai/tasks/2026-11-14-city36-nature.md)v42(按群系,游戏端软写入不砍原生树,改了CampaignCityWork/Felling/Build+新CampaignCityClimate),离线全过,实机待验;Claude 城市会话接着做 37 工地、38 高层([调研](docs/ai/research/2026-11-13-city-highrise-construction.md))
+- 11-13 待合feat/terrain-bench:[CITY-35普通城边起伏](docs/ai/tasks/2026-11-13-city35-town-edges.md)v41;[CITY-36城外自然景观](docs/ai/tasks/2026-11-14-city36-nature.md)v42(按群系,游戏端软写入不砍原生树,改了CampaignCityWork/Felling/Build+新CampaignCityClimate),离线全过,实机待验;[CITY-37工地](docs/ai/tasks/2026-11-14-city37-sites.md)v43(纯规划);接着 38 高层
 
 ## 索引
 - [经验](工作经验/INDEX.md) · [旧交接](docs/ai/ARCHIVE.md)。
