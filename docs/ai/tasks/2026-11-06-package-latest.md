@@ -243,3 +243,11 @@
 - 修正后 reobfJar --offline 含 sealCores 通过，耗时 3m39s。见 D:/5-package-20261114-fixed-build.log。版本、提交、ZIP CRC、封存及 Mixin 入口入包检查通过。
 - BSL 两项、城市维修、攻城接线、防空、空中加油规则及降落伞专项通过。city_nature、city_tram_wires、city_roof_stairs 达 180 秒上限。见 D:/5-package-20261114-tests.json 与 D:/5-package-20261114-parachute.log。游戏启动、Mixin 实际注入、视觉和专服运行待验。
 - 产物 build/release-candidates/0.1.6.3-370d1f11e/early-warning-0.1.6.3.jar，87001521 字节，SHA256 A3F2F7ACABF1B922F42531972503A19E8719F700AD650A5011D7026B7D4CDB0F。2026-11-14T18:32:21.3405651+08:00 原子覆盖海猴，安装哈希一致。旧包 52D602E8010E8B1AAECB68E5220E0160942F2334753AA389E64AA8EEE30B50DF 已核验备份于 radaraddon-backups/20261114-183220。专服未同步，联机各端需使用同一个 jar 并重启。
+
+
+## 11-14 晚间整合 4b841ce80，海猴 0.1.6.3
+
+- 合入远程整合线 4b841ce80，构建提交 a725d22fb4ee407794413bb2b97e5f3e75ec0f77，版本 0.1.6.3。增量包括滑翔伞、索降、BSL 和 GV-21/S5 地面 AI。
+- reobfJar --offline 含 sealCores 通过，耗时 4m35s。版本、提交、ZIP CRC、封存和安装哈希核对通过。日志 D:/5-package-20261114-r2-build.log。
+- 滑翔伞绳索与烟效、索降锚点模型、绳顶攀爬三项通过。ground_chain 达 150 秒上限。证据 D:/5-package-20261114-r2-tests.json。实机待验，专服未同步。
+- 产物 build/release-candidates/0.1.6.3-a725d22fb/early-warning-0.1.6.3.jar，87045172 字节，SHA256 666B6FAFA793FDE08C01D325E9FEC98823CD7D7D8EDD8070B37E14EBD9B461F8。2026-11-14T21:00:56.9833518+08:00 原子覆盖海猴。旧包 A3F2F7ACABF1B922F42531972503A19E8719F700AD650A5011D7026B7D4CDB0F 核验备份于 radaraddon-backups/20261114-210055。联机各端同包重启。
