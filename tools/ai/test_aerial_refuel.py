@@ -107,6 +107,9 @@ public class RefuelHarness {
         double[] tip = V(1.5, -3, 21);
         double[][] at = HoseShape.attached(E, tip, level(60), DOWN, 20);
         ok(dist(at[0], E) < 1e-9 && dist(at[N], tip) < 1e-9, "S6 attached: from the exit to the probe tip");
+        double[][] fr = HoseShape.free(E, level(60), DOWN, 20); double[] off = sub(tip, fr[N]); boolean shear = true;
+        for (int i = 0; i <= N; i++) shear &= dist(at[i], add(fr[i], mul(off, (double) i / N))) < 1e-9;
+        ok(shear, "S6 attached: every point moved by its share of the end's offset");
         // lying on the ground: exit 5 above the floor, still air
         double[] ex = V(0, 5, 0);
         double[][] w = HoseShape.free(ex, V(0, 0, 0), DOWN, 20);
@@ -127,6 +130,17 @@ public class RefuelHarness {
         boolean samez = fz.length == w.length; for (int i = 0; samez && i < fz.length; i++) samez &= dist(fz[i], w[i]) == 0;
         ok(samez, "S7 floor: no horizontal direction - unchanged");
         ok(HoseShape.grounded(w, 0, 0) && !HoseShape.grounded(high, 0, 0), "S7 grounded");
+        double[][] w2 = HoseShape.free(V(0, 5.3, 0), V(0, 0, -8), DOWN, 20);
+        double[][] f2 = HoseShape.floor(w2, 2, 0.25, V(0.3, 0.7, 1));
+        double arc2 = 0; boolean apart2 = true, above2 = true; int touch = -1;
+        for (int i = 1; i < f2.length; i++) { double d = dist(f2[i], f2[i - 1]); arc2 += d; apart2 &= d > 1e-9; }
+        for (int i = 0; i < f2.length; i++) { above2 &= f2[i][1] >= 2.25 - 1e-12; if (touch < 0 && Math.abs(f2[i][1] - 2.25) < 1e-12) touch = i; }
+        boolean kept2 = touch > 0; for (int i = 0; kept2 && i < touch; i++) kept2 &= dist(f2[i], w2[i]) == 0;
+        boolean onLine = touch > 0 && w2[touch][1] < 2.25 && w2[touch - 1][1] > 2.25;   // the touch point lies inside a step
+        ok(f2.length == w2.length + 1 && Math.abs(arc2 - 20) < 1e-6, "S7b touching down inside a step: the touch point added, arc length kept (" + arc2 + ")");
+        ok(apart2 && above2 && kept2 && onLine, "S7b floor 2, radius 0.25: nothing under 2.25, no pile-up, the part above unchanged");
+        ok(HoseShape.grounded(new double[][] {V(0, 9, 0), V(0, 2.1, 0)}, 2, 0.25) && !HoseShape.grounded(new double[][] {V(0, 9, 0), V(0, 2.1, 0)}, 2, 0),
+                "S7b grounded counts the radius");
     }
 
     // ---------------------------------------------------------------- lag and swing
@@ -181,6 +195,17 @@ public class RefuelHarness {
             good &= fin(w.shapeV()) && len(w.shapeV()) <= 1.5 * 105 && Math.abs(len(w.shapeG()) - 1) < 1e-9 && fin(swEnd(w));
         }
         ok(good, "W4 1000 random ticks: bounded, finite, unit down");
+        HoseSwing nan = new HoseSwing(); nan.reset(level(60), DOWN);
+        nan.step(V(Double.NaN, 0, -60), V(0, Double.NaN, 0));
+        for (int t = 0; t < 200; t++) nan.step(level(60), DOWN);
+        ok(fin(nan.shapeV()) && dist(nan.shapeV(), level(60)) < 0.5 && dist(nan.shapeG(), DOWN) < 1e-6, "W5 one NaN tick is ignored, nothing poisoned");
+        HoseSwing hold = new HoseSwing(); hold.reset(V(0, 0, 0), DOWN); boolean held = true;
+        for (int t = 0; t < 400; t++) { hold.step(V(0, 0, 0), V(0, 0, 0)); held &= dist(hold.shapeG(), DOWN) < 1e-9; }
+        ok(held, "W6 a vanishing down (shorter than G_MIN) keeps the last direction");
+        HoseSwing ax = new HoseSwing(); ax.reset(V(0, 0, 0), V(0, 0, -1)); double[] pe = swEnd(ax); boolean axOk = true; double axMax = 0;
+        for (int t = 0; t < 600; t++) { ax.step(V(0, 0, 0), V(0, 0, 1)); double[] e = swEnd(ax); axOk &= fin(e) && fin(ax.shapeG());
+            axMax = Math.max(axMax, dist(e, pe)); pe = e; }
+        ok(axOk && axMax <= 2.0 && dist(ax.shapeG(), V(0, 0, 1)) < 1e-3, "W7 down along z flipped: turned about the spare axis, no NaN (" + axMax + ")");
     }
 
     // ---------------------------------------------------------------- the reel
@@ -201,6 +226,11 @@ public class RefuelHarness {
         ok(c.state() == RefuelReel.REELING_IN && c.cooldown() == RefuelReel.COOLDOWN, "R3 toggle in contact: let go, then reel in");
         RefuelReel z = new RefuelReel(); z.toggle(); z.tick();
         ok(z.state() == RefuelReel.PAYING_OUT, "R4 lets out with no speed at all (no 25 m/s gate)");
+        RefuelReel s0 = new RefuelReel(), s1 = new RefuelReel(), s2 = new RefuelReel(), s3 = new RefuelReel();
+        s1.toggle(); s2.restore(true); s2.bounce(); s3.restore(true);
+        ok(!s0.connect() && !s1.connect() && !s2.connect() && s3.connect(), "R6 contact only from a full hose with no cooldown");
+        RefuelReel s4 = new RefuelReel(); s4.restore(true); s4.bounce(); s4.restore(false);
+        ok(s4.state() == RefuelReel.STOWED && s4.cooldown() == 0 && s4.len() == 0.0, "R6 restore clears the cooldown");
     }
 
     // ---------------------------------------------------------------- docking
@@ -213,19 +243,21 @@ public class RefuelHarness {
         double trail = HoseShape.chord(free), closing = 1.3, dt = 0.05;
         RefuelReel reel = new RefuelReel(); reel.restore(true);
         double[] tankerW = V(0, 120, 0), tipLocal = add(m, mul(a, 5)), fwd = mul(a, -1);
-        int contactTick = -1, firstTransfer = -1, drop = -1, dropKind = 0, other = 0; boolean was = false; int phase = 0, holdTicks = 0;
+        int contactTick = -1, firstTransfer = -1, drop = -1, dropKind = 0, other = 0, crossTick = -1, holds = 0; boolean was = false; int phase = 0, holdTicks = 0;
         for (int t = 0; t < 2000 && drop < 0; t++) {
             double[] tankerW1 = add(tankerW, mul(v, dt));
             double[] move = phase == 2 ? mul(a, closing * dt) : phase == 1 && holdTicks > 0 ? V(0, 0, 0) : mul(a, -closing * dt);
             double[] tipW0 = add(tankerW, tipLocal), tipW1 = add(add(tankerW1, tipLocal), move);   // the receiver in the world
             double[] p0 = sub(tipW0, tankerW), p1 = sub(tipW1, tankerW1);                         // into the tanker's frame
             double[] vRel = phase == 2 ? mul(a, closing) : phase == 1 && holdTicks > 0 ? V(0, 0, 0) : mul(a, -closing);
+            if (crossTick < 0 && dot(sub(p1, m), a) <= 0) crossTick = t;
             if (reel.state() == RefuelReel.TRAILING) {
                 int r = cap(m, m, a, p0, p1, fwd, vRel, 7, 8, reel.state(), reel.cooldown(), false);
                 if (r == DockWindow.CAP_CONTACT) { reel.connect(); contactTick = t; phase = 1; }
                 else if (r != DockWindow.CAP_NONE) other++;
             } else if (reel.state() == RefuelReel.CONTACT) {
                 int h = DockWindow.hold(E, p1, trail, c, vRel, true, was);
+                if (h == DockWindow.HOLD && firstTransfer < 0) holds++;
                 if (h == DockWindow.TRANSFER && firstTransfer < 0) { firstTransfer = t; holdTicks = 20; }
                 if (h >= DockWindow.DROP_GONE) { drop = t; dropKind = h; }
                 was = h == DockWindow.TRANSFER;
@@ -233,8 +265,8 @@ public class RefuelHarness {
             }
             reel.tick(); tankerW = tankerW1; tipLocal = p1;
         }
-        ok(contactTick > 0 && other == 0, "D1 " + speed + " m/s: caught on the crossing tick (" + contactTick + "), no bounce");
-        ok(firstTransfer > contactTick, "D1 " + speed + " m/s: fuel once pushed in 1 block");
+        ok(contactTick > 0 && contactTick == crossTick && other == 0, "D1 " + speed + " m/s: caught on the crossing tick (" + contactTick + " / " + crossTick + "), no bounce");
+        ok(firstTransfer > contactTick && holds >= 10, "D1 " + speed + " m/s: hold while pushed in less than 1 block (" + holds + " ticks), then fuel");
         ok(dropKind == DockWindow.DROP_FAR, "D1 " + speed + " m/s: backing off pulls off (DROP_FAR), nothing else on the way (" + dropKind + ")");
     }
     static void dock() {
@@ -243,12 +275,14 @@ public class RefuelHarness {
         double[] m = free[N], a = HoseShape.axis(free, DOWN), f = mul(a, -1), in = mul(a, -1.3);
         int T = RefuelReel.TRAILING;
         // one tick straight through the mouth: 1.5 out to 1.5 in, both farther than R_CAPTURE from the coupling
-        ok(cap(m, m, a, add(m, mul(a, 1.5)), sub(m, mul(a, 1.5)), f, in, 1, 2, T, 0, false) == DockWindow.CAP_CONTACT, "D2 one tick through the mouth");
-        // the drogue swings onto a still probe
-        double[] P = add(m, V(0.2, 0, 0));
-        ok(cap(sub(P, mul(a, 0.5)), add(P, mul(a, 0.3)), a, P, P, f, in, 1, 2, T, 0, false) == DockWindow.CAP_CONTACT, "D3 the drogue swings onto a still probe");
-        // position noise: a 1.0 jump in a tick with the ships closing at 1.3 m/s; and nearly no position change
-        ok(cap(m, m, a, add(m, mul(a, 0.6)), sub(m, mul(a, 0.4)), f, in, 1, 2, T, 0, false) == DockWindow.CAP_CONTACT, "D4 noisy jump, velocities say 1.3: contact");
+        ok(cap(m, m, a, add(m, mul(a, 1.0)), sub(m, mul(a, 1.0)), f, in, 1, 2, T, 0, false) == DockWindow.CAP_CONTACT, "D2 one tick from 1 outside to 1 inside (the card's case)");
+        ok(cap(m, m, a, add(m, mul(a, 1.5)), sub(m, mul(a, 1.5)), f, in, 1, 2, T, 0, false) == DockWindow.CAP_CONTACT, "D2 one tick from 1.5 out to 1.5 in (both beyond the catch radius)");
+        // the drogue swings onto a probe that is still relative to the tanker: its own swing is the closing speed
+        double[] P = add(m, V(0.2, 0, 0)), noShips = V(0, 0, 0);
+        ok(cap(sub(P, mul(a, 0.03)), add(P, mul(a, 0.03)), a, P, P, f, noShips, 1, 2, T, 0, false) == DockWindow.CAP_CONTACT, "D3 the drogue swings onto a still probe at 1.2 m/s: contact");
+        ok(cap(sub(P, mul(a, 0.2)), add(P, mul(a, 0.2)), a, P, P, f, noShips, 1, 2, T, 0, false) == DockWindow.CAP_BOUNCE, "D3 swinging onto it at 8 m/s: bounce");
+        // position noise: a 1.7 jump in a tick with the ships closing at 1.3 m/s; and nearly no position change
+        ok(cap(m, m, a, add(m, mul(a, 1.0)), sub(m, mul(a, 0.7)), f, in, 1, 2, T, 0, false) == DockWindow.CAP_CONTACT, "D4 a 1.7 noisy jump, velocities say 1.3: contact");
         ok(cap(m, m, a, add(m, mul(a, 0.005)), sub(m, mul(a, 0.005)), f, in, 1, 2, T, 0, false) == DockWindow.CAP_CONTACT, "D4 positions barely move, velocities say 1.3: contact");
         double[] p0 = add(m, mul(a, 0.2)), p1 = sub(m, mul(a, 0.1));
         ok(cap(m, m, a, p0, p1, f, mul(a, -6), 1, 2, T, 0, false) == DockWindow.CAP_BOUNCE, "D5 6 m/s: bounce");
@@ -261,6 +295,8 @@ public class RefuelHarness {
         double[] f31 = rotX(f, Math.toRadians(31)), f29 = rotX(f, Math.toRadians(29));
         ok(cap(m, m, a, p0, p1, f31, in, 1, 2, T, 0, false) == DockWindow.CAP_NONE, "D5 probe 31 degrees off: none");
         ok(cap(m, m, a, p0, p1, f29, in, 1, 2, T, 0, false) == DockWindow.CAP_CONTACT, "D5 probe 29 degrees off: contact");
+        ok(cap(m, m, a, p0, p1, f31, mul(a, -6), 1, 2, T, 0, false) == DockWindow.CAP_NONE, "D5 31 degrees and 6 m/s: the angle is checked first (none)");
+        ok(cap(m, m, a, p0, m, f, in, 1, 2, T, 0, false) == DockWindow.CAP_CONTACT, "D5 the tip exactly on the mouth's plane counts");
         ok(cap(m, m, a, sub(m, mul(a, 0.4)), add(m, mul(a, 0.4)), f, in, 1, 2, T, 0, false) == DockWindow.CAP_NONE, "D5 through from the back: none");
         ok(cap(m, m, a, p0, p1, f, in, 5, 5, T, 0, false) == DockWindow.CAP_NONE, "D5 the same ship: none");
         ok(cap(m, m, a, p0, p1, f, in, 0, 0, T, 0, false) == DockWindow.CAP_CONTACT, "D5 two world blocks (ids 0): allowed");
@@ -287,6 +323,10 @@ public class RefuelHarness {
         ok(DockWindow.hold(E, add(E, mul(c, trail - 1)), trail, c, V(5.1, 0, 0), true, false) == DockWindow.DROP_FAST, "D7 5.1 m/s: fast");
         ok(DockWindow.hold(E, V(Double.NaN, 0, 0), trail, c, zero, true, false) == DockWindow.DROP_GONE, "D7 tip NaN: gone");
         ok(DockWindow.hold(E, add(E, mul(c, 30)), trail, c, V(9, 0, 0), false, false) == DockWindow.DROP_GONE, "D7 an end gone beats every other reason");
+        double[] off40 = rotX(c, Math.toRadians(40));
+        ok(DockWindow.hold(E, add(E, mul(c, trail + 1)), trail, c, V(6, 0, 0), true, false) == DockWindow.DROP_FAST, "D7 too fast and too far: fast first");
+        ok(DockWindow.hold(E, add(E, mul(off40, trail + 1)), trail, c, zero, true, false) == DockWindow.DROP_FAR, "D7 too far and off the line: far first");
+        ok(DockWindow.hold(E, add(E, mul(off40, 11)), trail, c, zero, true, false) == DockWindow.DROP_NEAR, "D7 too near and off the line: near first");
         // the tanker slows from 60 to 40 m/s while attached: the probe still, 1 block in on the 60 m/s line
         HoseSwing sw = new HoseSwing(); sw.reset(level(60), DOWN);
         double[] tip = add(E, mul(c, trail - 1)); boolean held = true, w = true;
@@ -300,7 +340,7 @@ public class RefuelHarness {
     }
 
     // ---------------------------------------------------------------- the transfer ledger
-    static final class Tank implements RefuelTank {
+    static class Tank implements RefuelTank {
         int amount, cap, fluid, fillShort, fillBack = -1;   // fillShort: fill takes this much less than simFill says
         Tank(int amount, int cap, int fluid) { this.amount = amount; this.cap = cap; this.fluid = fluid; }
         public int simDrain(int max) { return Math.max(0, Math.min(max, amount)); }
@@ -335,7 +375,7 @@ public class RefuelHarness {
         ok(good, "T2 1000 random ticks: pod + probe + stranded never changes, never negative or over");
         Tank a = new Tank(1000, 4000, 1), b = new Tank(0, 4000, 1); b.fillShort = 40;
         int[] r = RefuelTransfer.settle(a, offered(b, 1), 100);
-        ok(r[0] == 60 && r[1] == 40 && r[2] == 0 && a.amount + b.amount == 1000, "T3 a probe that takes less: the rest goes back to the pod");
+        ok(r[0] == 60 && r[1] == 40 && r[2] == 0 && r[3] == 0 && a.amount + b.amount == 1000, "T3 a probe that takes less: the rest goes back to the pod");
         Tank c = new Tank(1000, 4000, 1), d = new Tank(0, 4000, 1); d.fillShort = 40; c.fillBack = 0;
         r = RefuelTransfer.settle(c, offered(d, 1), 100);
         ok(r[0] == 60 && r[1] == 0 && r[2] == 40 && c.amount + d.amount + r[2] == 1000, "T4 the pod will not take it back: stranded, counted");
@@ -345,10 +385,18 @@ public class RefuelHarness {
         ok(RefuelTransfer.settle(h, offered(k, 7), 100)[0] == 100 && k.fluid == 7, "T5 an empty probe takes any fluid");
         Tank m = new Tank(1000, 4000, 7), n = new Tank(300, 4000, 7);
         ok(RefuelTransfer.settle(m, offered(n, 7), 100)[0] == 100, "T5 the same fluid: tops up");
+        Tank greedy = new Tank(1000, 4000, 1) { public int drain(int max) { int d = Math.min(amount, max + 50); amount -= d; return d; } };
+        Tank sink = new Tank(0, 4000, 1);
+        int[] o = RefuelTransfer.settle(greedy, offered(sink, 1), 100);
+        ok(greedy.amount + sink.amount + o[2] == 1000 && o[3] == 50, "T6 a pod that gives 50 more than asked: the ledger follows it, overrun 50 reported");
     }
 
     static void lamp() {
-        int R = RefuelLamp.RED, A = RefuelLamp.AMBER, G = RefuelLamp.GREEN;
+        int R = RefuelLamp.RED, A = RefuelLamp.AMBER, G = RefuelLamp.GREEN; boolean table = true;
+        for (int st = 0; st <= 4; st++) for (int cd : new int[] {0, 5}) for (boolean tr : new boolean[] {false, true}) {
+            int want = cd > 0 ? R : st == RefuelReel.TRAILING ? A : st == RefuelReel.CONTACT ? (tr ? G : A) : R;
+            table &= RefuelLamp.of(st, cd, tr) == want; }
+        ok(table, "L1 all 20 combinations of state, cooldown and flow");
         ok(RefuelLamp.of(RefuelReel.STOWED, 0, false) == R && RefuelLamp.of(RefuelReel.PAYING_OUT, 0, false) == R
                 && RefuelLamp.of(RefuelReel.REELING_IN, 0, false) == R, "L1 in / moving: red");
         ok(RefuelLamp.of(RefuelReel.TRAILING, 0, false) == A && RefuelLamp.of(RefuelReel.CONTACT, 0, false) == A, "L1 ready / attached not flowing: amber");
@@ -374,20 +422,40 @@ MUTATIONS = [
      "lenF += HoseShape.L_MAX / 100.0; units = Math.min(UNITS_FULL, (int) (lenF / HoseShape.L_MAX * UNITS_FULL));"),
     ("only the current point", "DockWindow", "if (!(h0 > 0.0 && h1 <= 0.0)) {", "if (!(h1 <= 0.0 && HoseShape.len(r1) <= R_CAPTURE)) {"),
     ("only this tick's drogue", "DockWindow", "double[] r0 = HoseShape.sub(p0, m0);", "double[] r0 = HoseShape.sub(p0, m1);"),
-    ("position difference as speed", "DockWindow", "double closure = -HoseShape.dot(vRel, a);", "double closure = (h0 - h1) / HoseSwing.DT;"),
+    ("position difference as speed", "DockWindow", "double closure = -HoseShape.dot(vr, a);", "double closure = (h0 - h1) / HoseSwing.DT;"),
     ("no cooldown", "DockWindow", "if (reelState != RefuelReel.TRAILING || cooldown > 0 || drogueGrounded) {",
      "if (reelState != RefuelReel.TRAILING || drogueGrounded) {"),
     ("no entry side", "DockWindow", "if (!(h0 > 0.0 && h1 <= 0.0)) {", "if (!((h0 > 0.0) != (h1 > 0.0))) {"),
     ("no same-ship check", "DockWindow", "if (tankerId != 0L && receiverId == tankerId) {", "if (false) {"),
-    ("no sideways bounce", "DockWindow", "if (closure > V_MAX_IN || HoseShape.len(vRel) > V_MAX_HOLD) {", "if (closure > V_MAX_IN) {"),
+    ("no sideways bounce", "DockWindow", "if (closure > V_MAX_IN || HoseShape.len(vr) > V_MAX_HOLD) {", "if (closure > V_MAX_IN) {"),
+    ("drogue swing ignored", "DockWindow", "double closure = -HoseShape.dot(vr, a);", "double closure = -HoseShape.dot(vRel, a);"),
+    ("bounce before the angle", "DockWindow", "if (!(HoseShape.angle(f, HoseShape.scale(a, -1.0)) <= ANGLE_IN)) {",
+     "if (-HoseShape.dot(vRel, a) <= V_MAX_IN && !(HoseShape.angle(f, HoseShape.scale(a, -1.0)) <= ANGLE_IN)) {"),
+    ("plane strictly crossed", "DockWindow", "if (!(h0 > 0.0 && h1 <= 0.0)) {", "if (!(h0 > 0.0 && h1 < 0.0)) {"),
+    ("far before fast", "DockWindow", "if (HoseShape.len(vRel) > V_MAX_HOLD) {\n\t\t\treturn DROP_FAST;", "if (HoseShape.len(vRel) > V_MAX_HOLD && chordOf(exit, p) <= trailChord + FAR_MARGIN) {\n\t\t\treturn DROP_FAST;"),
+    ("angle before far", "DockWindow", "if (chord > trailChord + FAR_MARGIN) {", "if (chord > trailChord + FAR_MARGIN && HoseShape.angle(e, c) <= ANGLE_HOLD) {"),
+    ("angle before near", "DockWindow", "if (chord < CHORD_MIN) {", "if (chord < CHORD_MIN && HoseShape.angle(e, c) <= ANGLE_HOLD) {"),
     ("no hysteresis", "DockWindow", "(wasTransferring ? push >= PUSH_OFF : push >= PUSH_ON)", "(push >= PUSH_ON)"),
     ("gone not first", "DockWindow", "if (!bothPresent || !HoseShape.finite(p) || !HoseShape.finite(vRel)) {\n\t\t\treturn DROP_GONE;\n\t\t}\n\t\tif (HoseShape.len(vRel) > V_MAX_HOLD) {\n\t\t\treturn DROP_FAST;\n\t\t}",
      "if (HoseShape.len(vRel) > V_MAX_HOLD) {\n\t\t\treturn DROP_FAST;\n\t\t}\n\t\tif (!bothPresent || !HoseShape.finite(p) || !HoseShape.finite(vRel)) {\n\t\t\treturn DROP_GONE;\n\t\t}"),
     ("amount ignores capacity", "RefuelTransfer", "return Math.max(0, Math.min(rate, Math.min(podSimDrain, probeSimFill)));", "return Math.max(0, rate);"),
-    ("difference not put back", "RefuelTransfer", "int returned = back > 0 ? clamp(pod.fill(back), back) : 0;", "int returned = back;"),
+    ("difference not put back", "RefuelTransfer", "int returned = back > 0 ? pod.fill(back) : 0;", "int returned = back;"),
+    ("excess clipped away", "RefuelTransfer", "int drained = pod.drain(n);", "int drained = Math.min(n, pod.drain(n));"),
+    ("NaN kept", "HoseSwing", "if (HoseShape.finite(vTarget)) {\n\t\t\tset(vGood, vTarget);\n\t\t}\n\t\tif (HoseShape.finite(gTarget)) {\n\t\t\tset(gGood, gTarget);\n\t\t}\n\t\tspring(",
+     "set(vGood, vTarget);\n\t\tset(gGood, gTarget);\n\t\tspring("),
+    ("no G_MIN hold", "HoseSwing", "double[] target = m >= G_MIN ? HoseShape.scale(g, 1.0 / m) : gDir.clone();", "double[] target = m > 1.0E-12 ? HoseShape.scale(g, 1.0 / m) : gDir.clone();"),
+    ("no spare axis", "HoseSwing", "axis = HoseShape.cross(cur, new double[] {1.0, 0.0, 0.0});", "axis = axis.clone();"),
+    ("no shear inside", "HoseShape", "p[i] = new double[] {p[i][0] + off[0] * k, p[i][1] + off[1] * k, p[i][2] + off[2] * k};", "p[i] = p[i].clone();"),
+    ("floor ignores radius", "HoseShape", "double top = floorY + radius;", "double top = floorY;"),
+    ("grounded ignores radius", "HoseShape", "return worldPts[worldPts.length - 1][1] <= floorY + radius;", "return worldPts[worldPts.length - 1][1] <= floorY;"),
+    ("no touch point", "HoseShape", "boolean addTouch = k > 0 &&", "boolean addTouch = false &&"),
+    ("contact ignores cooldown", "RefuelReel", "if (state != TRAILING || cooldown > 0) {\n\t\t\treturn false;", "if (state != TRAILING) {\n\t\t\treturn false;"),
+    ("green while only trailing", "RefuelLamp", "if (reelState == RefuelReel.TRAILING) {\n\t\t\treturn AMBER;", "if (reelState == RefuelReel.TRAILING) {\n\t\t\treturn transferring ? GREEN : AMBER;"),
+    ("contact lamp ignores cooldown", "RefuelLamp", "if (cooldown > 0) {\n\t\t\treturn RED;\n\t\t}", "if (cooldown > 0 && reelState != RefuelReel.CONTACT) {\n\t\t\treturn RED;\n\t\t}"),
 ]
 # the float let-out mutant needs its field
-EXTRA = {"float let-out": ("private int state = STOWED, units = 0, cooldown = 0;", "private int state = STOWED, units = 0, cooldown = 0; private double lenF;")}
+EXTRA = {"float let-out": ("private int state = STOWED, units = 0, cooldown = 0;", "private int state = STOWED, units = 0, cooldown = 0; private double lenF;"),
+         "far before fast": ("	private DockWindow() {}", "	private DockWindow() {}\n\tprivate static double chordOf(double[] e, double[] p) { return HoseShape.len(HoseShape.sub(p, e)); }")}
 
 
 def run(srcs):
@@ -413,8 +481,8 @@ def run(srcs):
 
 res = run(SRC)
 if res is None:
-    print("SKIP: no javac/java")
-    sys.exit(0)
+    print("NOT RUN: no javac/java - this is not a pass")
+    sys.exit(2)
 for line in res.splitlines():
     if line.startswith("FAIL") or line.startswith("compile") or line.startswith("TABLE"):
         print("  harness", line[:400])
@@ -422,13 +490,14 @@ check("HARNESS fails=0" in res, "the harness passes on the real classes (shape, 
 
 for name, typ, old, new in MUTATIONS:
     text = SRC[typ]
+    old, new = old.replace("\\n", "\n").replace("\\t", "\t"), new.replace("\\n", "\n").replace("\\t", "\t")
     if text.count(old) != 1:
         check(False, f"mutation anchor missing / not unique: {name}")
         continue
     text = text.replace(old, new, 1)
     if name in EXTRA:
         o, n = EXTRA[name]
-        text = text.replace(o, n, 1)
+        text = text.replace(o, n.replace("\\n", "\n").replace("\\t", "\t"), 1)
     out = run({**SRC, typ: text}) or ""
     caught = "HARNESS fails=0" not in out and "compile:" not in out
     first = next((ln for ln in out.splitlines() if ln.startswith("FAIL")), out[:200] if "compile:" in out else "")
@@ -442,9 +511,9 @@ for t in TYPES:
     decls = re.findall(r"^\s*(?:public\s+|private\s+|protected\s+|static\s+|final\s+)*(class|interface|enum|record)\s+\w+", s, re.M)
     kind = "interface" if t == "RefuelTank" else "class"
     check(decls == [kind], f"{t}: one top-level {kind}, nothing nested ({decls})")
-    check(re.search(rf"^public (final )?{kind} {t}\b", s, re.M) is not None, f"{t}: public top-level {kind}")
+    check(re.search(rf"^public {'final ' if kind == 'class' else ''}{kind} {t}\b", s, re.M) is not None, f"{t}: public {'final ' if kind == 'class' else ''}top-level {kind}")
     check("catch (" not in s, f"{t}: nothing caught and swallowed")
-check(not any(re.search(r"^\s*(private\s+)?static\s+(?!final)[\w\[\]<>]+\s+\w+\s*(=|;)", SRC[t], re.M) for t in TYPES), "no mutable static state")
+check(not any(re.search(r"^\s*(?:(?:public|private|protected)\s+)?static\s+(?!final\b)(?!class\b)[\w\[\]<>]+\s+\w+\s*(=|;|,)", SRC[t], re.M) for t in TYPES), "no mutable static state")
 
 # the art preview draws the same hose: its constants must be the Java ones
 PREVIEW = (ROOT / "tools/ai/build_refuel_art_preview.py").read_text(encoding="utf-8")

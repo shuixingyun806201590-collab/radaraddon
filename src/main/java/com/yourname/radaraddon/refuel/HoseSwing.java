@@ -13,7 +13,9 @@ package com.yourname.radaraddon.refuel;
  * roll swings the hose round evenly instead of flipping it 40 blocks in one tick (card review r2).</li>
  * </ul>
  * Shapes are drawn from {@link #shapeV()} and {@link #shapeG()}; call {@link #reset} when the hose is let out, the world
- * is rejoined or the ship is moved, so a jump is never fed to {@link #step}. Top-level class; no game classes.
+ * is rejoined or the ship is moved, so a jump is never fed to {@link #step}. A target that is not finite (a ship read
+ * while unloading) is ignored and the last good one kept, so one bad tick never poisons the state (code review).
+ * Top-level class; no game classes.
  */
 public final class HoseSwing {
 	public static final double DT = 0.05;
@@ -28,11 +30,21 @@ public final class HoseSwing {
 
 	private final double[] v = new double[3], vVel = new double[3];
 	private final double[] g = {0.0, -1.0, 0.0}, gVel = new double[3], gDir = {0.0, -1.0, 0.0};
+	/** The last finite targets. */
+	private final double[] vGood = new double[3], gGood = {0.0, -1.0, 0.0};
 
 	public HoseSwing() {}
 
 	/** No swing: straight to {@code vTarget} / {@code gTarget}, at rest. */
 	public void reset(double[] vTarget, double[] gTarget) {
+		if (HoseShape.finite(vTarget)) {
+			set(vGood, vTarget);
+		}
+		if (HoseShape.finite(gTarget) && HoseShape.len(gTarget) > 1.0E-9) {
+			set(gGood, gTarget);
+		}
+		vTarget = vGood;
+		gTarget = gGood;
 		set(v, vTarget);
 		set(vVel, new double[3]);
 		double m = HoseShape.len(gTarget);
@@ -43,8 +55,14 @@ public final class HoseSwing {
 
 	/** One server tick toward the current airspeed and down direction. */
 	public void step(double[] vTarget, double[] gTarget) {
-		spring(v, vVel, vTarget);
-		spring(g, gVel, gTarget);
+		if (HoseShape.finite(vTarget)) {
+			set(vGood, vTarget);
+		}
+		if (HoseShape.finite(gTarget)) {
+			set(gGood, gTarget);
+		}
+		spring(v, vVel, vGood);
+		spring(g, gVel, gGood);
 		double m = HoseShape.len(g);
 		double[] target = m >= G_MIN ? HoseShape.scale(g, 1.0 / m) : gDir.clone();
 		turnToward(gDir, target, G_TURN_MAX);

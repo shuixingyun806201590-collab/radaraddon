@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：待审（代码已推 `feat/aerial-refuel`；r3 卡经 Fable 两轮审卡通过）
+- 状态：修后合 → 已按审查修完，待复审（代码审查 Fable：修后合；修复已推 `feat/aerial-refuel`）
 - 来源：策划卡 [PL-017](../plans/PL-017-aerial-refuel-20261112.md)（第 4 段方案 A、第 6 段 AR-1、第 7 段 11-13 拍板）
 - 执行：Claude Opus 5.5 / 高；允许替代：无
 - 准入：执行者必须能推送 GitHub、本机有 `javac`（离线测试）；不需要 Gradle / 进游戏
@@ -46,7 +46,7 @@
 - **触地平铺** `static double[][] floor(double[][] worldPts, double floorY, double radius, double[] horiz)`（AR-4 / AR-3 换到世界系后调用；`horiz` = 世界水平面里的铺开方向，调用方给阻力方向的水平分量，没有水平分量时给加油机机尾方向的水平分量）：沿原形状找第一次低于 `floorY + radius` 的弧长 `s*`（段内线性插值），弧长 ≤ `s*` 的点不变，之后的点 = 触地点 + `horiz·(弧长 − s*)`、高度 = `floorY + radius`。总弧长不变，没有点重叠。`horiz` 在函数内归一化；模 < 1e-9 时原样返回、不平铺。另给 `static boolean grounded(double[][] worldPts, double floorY, double radius)`：锥套（末点）在地上 → 调用方不许对接。
 
 ### 3.2 `HoseSwing`：滞后与摆动（阻尼弹簧，固定步长）
-- 状态对象 `HoseSwing`：`double[] v, vVel, g, gVel, gDir`（本地系）。`reset(vTarget, gTarget)`：状态直接等于目标、速度清零、`gDir = normalize(gTarget)`（放管开始、重进世界时）。
+- 状态对象 `HoseSwing`：`double[] v, vVel, g, gVel, gDir`（本地系）。`reset(vTarget, gTarget)`：状态直接等于目标、速度清零、`gDir = normalize(gTarget)`（放管开始、重进世界时）。目标含 NaN / 无穷时丢弃、沿用上一拍的有效目标（代码审查：一拍 NaN 会永久污染状态）。
 - `step(vTarget, gTarget)`：每服务器 tick 一次，固定 `DT = 0.05`，对 `v`、`g` 各做一次半隐式欧拉：`vel += (−ω²(x − x*) − 2ζω·vel)·DT; x += vel·DT`。`OMEGA = 2.5`（rad/s，周期约 2.5 s）、`ZETA = 0.55`。`ω·DT = 0.125`，远在稳定区内；**不用真实时间步**（卡服只会让摆动变慢，不会发散）。
   - **平滑的是速度 `v`，不是 `d`**：`d` 跟 v² 走，低速段极敏感、高速段饱和，直接平滑 `d` 会在 60→0 时过零超调、把锥套甩到吊舱前方（审卡算出 7.9 格）；平滑 `v` 时同一突变只让锥套前摆约 1 格，符合"急停时管子惯性前甩一点"的直觉。
   - `g` 平滑后**归一化、限速再用**：`|g| ≥ G_MIN = 0.2` 时目标方向 = `g/|g|`，否则目标 = 上一拍 `gDir`；`gDir` 每拍朝目标最多转 `G_TURN_MAX = 5°`（20 格管末端约 1.75 格/拍）。目标与 `gDir` 正好反向（夹角 > 179.9°）时绕固定的垂直轴转：`gDir × (0,0,1)`，模 < 1e-6 时改用 `gDir × (1,0,0)`。横滚 180° 时管子按限速匀速转过去，不会一拍翻到另一侧、也不会除零（只靠 `G_MIN` 沿用会在 `|g|` 回到 0.2 的那一拍整根翻 40 格——r2 复审算出）。
@@ -59,7 +59,7 @@
 - `tick()`：放满 → `TRAILING`；收完 → `STOWED`；`cooldown > 0` 时递减。
 - `CONTACT` 期间 `units = 400`（卷盘保持满长；画面上的松弛由 `attached` 处理）。
 - **任何速度都能放管**（第 7 段拍板，删掉 25 m/s 门槛）。
-- `connect()`：`TRAILING` → `CONTACT`。`disconnect()`：`CONTACT` → `TRAILING`，`cooldown = COOLDOWN = 40`（2 s 内不许再接、红灯）。`bounce()`：`cooldown = COOLDOWN`（被弹开，状态不变）。
+- `connect()`：`TRAILING` → `CONTACT`。`disconnect()`：`CONTACT` → `TRAILING`，`cooldown = COOLDOWN = 40`（2 s 内不许再接、红灯）。`bounce()`：`cooldown = COOLDOWN`（被弹开，状态不变）。（登记，代码审查第 10 条：`disconnect()` 在非 `CONTACT` 时也置冷却；`restore()` 清零冷却。）
 
 ### 3.4 `DockWindow`：接住、保持、脱开
 输入全在加油机本地系；`tankerId`、`receiverId` 为船 id（0 = 不在船上，是世界里的方块）。
@@ -67,7 +67,7 @@
   1. `state != TRAILING`、`cooldown > 0`、`drogueGrounded`、`tankerId != 0 && receiverId == tankerId`（同一条船；两个都是 0 = 两个世界方块，允许）→ `NONE`。
   2. **相对轨迹穿过锥套口平面**：`r0 = p0 − m0`、`r1 = p1 − m1`，要求 `r0·a > 0 ≥ r1·a`（上一拍在口外、这一拍到了口内，从口这一侧进）；穿点 `r = r0 + t(r1 − r0)`，`t = r0·a / (r0·a − r1·a)`；穿点离轴距离 `|r − a(r·a)| ≤ R_CAPTURE = 1.2`。不满足 → `NONE`。（这样接住那一拍管尖正好在锥套接头上，推入量从 0 起算；只看当前点或只用当前锥套位置会漏掉一拍穿过去的、或锥套自己在摆的情况。）
   3. `f` 与 `−a` 夹角 > `ANGLE_IN = 30°` → `NONE`。
-  4. 接近速度 `closure = vRel·(−a)`：`< V_MIN_IN = 0.3` → `NONE`；`> V_MAX_IN = 5.0` 或 `|vRel| > V_MAX_HOLD = 5.0`（侧向掠过）→ `BOUNCE`；其余 → `CONTACT`。
+  4. 相对速度 `vr = vRel − (m1 − m0)/DT`（再减去锥套自己的摆动速度——摆动是算出来的，不带同拍噪声；代码审查第 9 条：否则锥套摆到静止的管尖上永远接不上）；接近速度 `closure = vr·(−a)`：`< V_MIN_IN = 0.3` → `NONE`；`> V_MAX_IN = 5.0` 或 `|vr| > V_MAX_HOLD = 5.0`（侧向掠过）→ `BOUNCE`；其余 → `CONTACT`。
 - 保持 `static int hold(...)`，每 tick 一次，参数：出管口 `E`、受油管尖 `p`、当前平衡形状（`free(E, v, g, L_MAX)`）的弦长 `trailChord` 与弦向 `c`（单位）、`vRel`、`bothPresent`、`wasTransferring`。返回 `HOLD = 10` / `TRANSFER = 11` / `DROP_GONE = 20` / `DROP_FAST = 21` / `DROP_FAR = 22` / `DROP_NEAR = 23` / `DROP_ANGLE = 24`。判定顺序写死：
   1. `!bothPresent` 或 `p` 含 NaN → `DROP_GONE`；
   2. `|vRel| > V_MAX_HOLD` → `DROP_FAST`；
@@ -81,7 +81,7 @@
 ### 3.5 `RefuelTransfer`、`RefuelTank`、`RefuelLamp`
 - `RefuelTank`：顶层 `public interface`，不依赖 Forge：`int simDrain(int max)`、`int drain(int max)`、`int simFill(int amount)`、`int fill(int amount)`。AR-3 用**方块自己的内部油箱**实现（不是对外的流体能力面，后者可能只出不进或带过滤）；"同一种流体"的判断由实现方在 `simFill` / `fill` 里做（受油管缓冲非空且流体不同 → 返回 0）。
 - `static int amount(int podSimDrain, int probeSimFill, int rate)` = `max(0, min(rate, podSimDrain, probeSimFill))`。
-- `static int[] settle(RefuelTank pod, RefuelTank probe, int rate)`：`n = amount(pod.simDrain(rate), probe.simFill(rate), rate)`；`drained = pod.drain(n)`；`filled = probe.fill(drained)`；`back = drained − filled`；`returned = back > 0 ? pod.fill(back) : 0`；`stranded = back − returned`。返回 `{filled, returned, stranded}`。`stranded > 0` 时调用方把它记在吊舱方块的"待退"字段（下拍先退）并打一行错误日志——**不吞、不丢**。
+- `static int[] settle(RefuelTank pod, RefuelTank probe, int rate)`：`n = amount(pod.simDrain(rate), probe.simFill(rate), rate)`；`drained = pod.drain(n)`；`filled = probe.fill(drained)`；`back = drained − filled`；`returned = back > 0 ? pod.fill(back) : 0`；`stranded = back − returned`。返回 `{filled, returned, stranded, overrun}`（代码审查第 8 条：油箱多给 / 多收不再静默钳掉，记账按油箱实际报的量走，越界量放 `overrun`，非零调用方打错误日志）。`stranded > 0` 时调用方把它记在吊舱方块的"待退"字段（下拍先退）并打一行错误日志——**不吞、不丢**。
 - 常数：`RATE = 100` mB/tick（每秒 2 桶）、`BUFFER = 4000` mB。任何流体都可以，不做燃油过滤。
 - `RefuelLamp.of(int state, int cooldown, boolean transferring)` → `OFF = 0`（留给以后）/ `RED = 1` / `AMBER = 2` / `GREEN = 3`：`STOWED` / `PAYING_OUT` / `REELING_IN` / `cooldown > 0` → 红；`TRAILING` 或 `CONTACT` 未输油 → 琥珀；`CONTACT` 且在输油 → 绿。
 
@@ -126,7 +126,7 @@
 - 游戏内检查项：无（本卡不进游戏；AR-3～AR-6 再验）。
 
 ## 5 自检（交付前逐条勾）
-- [x] 已推送，提交号：见第 6 段（`feat/aerial-refuel`）
+- [x] 已推送，提交号：4c7969cbf（首版）；审查修复见第 6 段
 - [x] 编译通过：`javac --release 17 -Xlint:all` 编 `refuel/` 七个类型，无错误无警告（测试脚本另带 harness 一起编）
 - [x] `python tools/ai/test_aerial_refuel.py`：48/48，16 个变异全部抓到
 - [x] 回归测试在旧做法上失败（变异输出见第 6 段）
@@ -140,6 +140,8 @@
 - **编译通过**：`javac --release 17 -Xlint:all`，无错误无警告。**没有** Gradle `compileJava`（本环境无离线 Gradle；本卡类不引用任何游戏类，风险低）。
 - **测试通过**：`python tools/ai/test_aerial_refuel.py` 48/48；标定表实测 0:20.00 / 10:19.89 / 25:16.71 / 40:10.25 / 60:5.14 / 105:1.73 格。
 - **变异全部抓到（16 个）**：阻力符号取反（W2 前甩 19.3 格）、去掉俯冲限幅（S5 对折）、`g` 不归一化（W3 非单位）、去掉转角限速（W3 一拍 40 格）、浮点放管（R1 第 100 拍 19.95）、只看当前点（D2）、只用这一拍锥套（D3）、位置差当速度（D2）、去掉冷却（D5）、去掉入口侧（D5 背面穿过）、去掉同船检查（D5）、去掉侧向弹开（D5）、去掉滞回（D7）、`GONE` 不先判（D7）、`amount` 不看能力（T1）、差额不退回（T3）。
+- **代码审查修复（Fable 修后合，10 条）**：①`HoseSwing` 丢弃非有限目标（W5）；②D2 补卡原文的 1 / 1 格用例，1.5 / 1.5 留给变异；③灯 20 种组合全表（L1）；④触地点落在段内、`floorY = 2`、`radius = 0.25`、带速度（S7b）；⑤`hold` / `capture` 判定顺序钉死（D5、D7）；⑥固定轴二级兜底（W7）、`G_MIN` 沿用（W6）、`attached` 中段剪切（S6）、`connect` 条件（R6）、D4 噪声改 1.7、D1 断言"穿越那一拍接住""推入不足 1 格时 `HOLD`"；⑦源码检查改严（必须 `public final class`、`public static` 可变字段也查；没有 javac 时退出码 2，不算通过）；⑧`settle` 不再钳掉越界、加 `overrun`（T6）；⑨`vRel` 减去锥套摆动速度（D3 改成真实的 1.2 m/s 摆速，8 m/s 弹开）；⑩卡面登记。审查者额外的 17 个存活变异全部加进清单并被抓到。
+- **复测**：`python tools/ai/test_aerial_refuel.py` 65/65，变异 33/33 全部抓到；`javac --release 17 -Xlint:all` 无错误无警告。
 - **执行中改的一处**：`floor` 在管子恰好于分段点触地时，触地点和第一个平铺点重合（S7 抓到）；改为两者重合时不另加触地点。
 - **游戏已验**：无（本卡不进游戏）。AR-3 起才有游戏内行为。
 
@@ -153,5 +155,6 @@
 - r1 审卡改动（Fable 12 条）：①接住改为相对轨迹穿口平面（原球形扫掠接住后下一拍即 `DROP_FAR`）；②平滑 `v` 而非 `d`，验收改现实加速；③`g` 归一化 + `G_MIN`；④俯冲限幅；⑤`settle` + `RefuelTank` + 待退记账；⑥`hold` 加 `wasTransferring`、写死顺序、`trailChord` 代替接住时记的弦长；⑦`capture` 加侧向速度、`m0/m1`、`axis` 兜底、id 为 0 的规则；⑧卷盘整数计数；⑨触地平铺保持弧长、锥套落地不许接；⑩状态与结果用 `int` 常量；⑪低速接不上写进风险；⑫补变异。
 
 ## 8 审查结论（审查者填，见 [REVIEW](../REVIEW.md)）
+- 代码审查（Fable 5.1，4c7969cbf）：**修后合**。生产代码对照第 3 段无行为错误、无阻断；跑过测试 48/48、16 个变异；试合并 integrate-20261014、integrate/all-prs-20261025 无冲突。问题 10 条（中 5、低 5）：NaN 污染、D2 数值偏离、灯未全表、`floor` 只测平凡情形、判定顺序未钉、若干兜底未测、源码检查偏松、`settle` 钳位掩盖违约、D3 输入自相矛盾（卡级）、卡面小项。执行者已全部修复（第 6 段），待复审。
 - r1 审卡（Fable 5.1）：修后通过；阻断 2 条（接住即脱开、摆动设计与验收矛盾），高 3 条，中 5 条，低 2 条；r2 已逐条改入。
 - r2 复审（Fable 5.1）：修后通过，不需第三轮；①`gDir` 转角限速（阻断：`G_MIN` 沿用只推迟翻转）②斜坡阈值 0.45 ③七个类型 ④60→40 用例前提 ⑤`horiz` 兜底 ⑥突变由 AR-3 调 `reset`——r3 已全部改入。

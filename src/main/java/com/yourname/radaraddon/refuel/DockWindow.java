@@ -7,7 +7,8 @@ package com.yourname.radaraddon.refuel;
  * <li>{@link #capture}: the probe tip's path relative to the drogue ({@code p0 - m0} to {@code p1 - m1}) crosses the
  * mouth's plane from the open side within {@link #R_CAPTURE} of the axis, the probe points into the mouth within
  * {@link #ANGLE_IN}, and the closing speed - from the two ships' velocities, never from position differences (two ships
- * read in one tick may be a physics frame apart) - is at least {@link #V_MIN_IN}; too fast or sweeping past bounces.</li>
+ * read in one tick may be a physics frame apart), plus the drogue's own swing {@code (m1 - m0) / DT} (computed, so free
+ * of that noise) - is at least {@link #V_MIN_IN}; too fast or sweeping past bounces.</li>
  * <li>{@link #hold}: in a fixed order - an end gone, too fast, pulled past the trailing length, too close, too far off the
  * hose's line - lets go; otherwise pushed in {@link #PUSH_ON} starts the fuel, below {@link #PUSH_OFF} stops it.</li>
  * </ul>
@@ -34,7 +35,8 @@ public final class DockWindow {
 	/**
 	 * @param m0 the drogue's mouth last tick, {@code m1} this tick; {@code a} its opening direction this tick
 	 * @param p0 the probe tip last tick, {@code p1} this tick; {@code f} the probe's pointing (unit)
-	 * @param vRel the receiver's velocity at the tip minus the tanker's at the drogue (from the ships, not positions)
+	 * @param vRel the receiver's velocity at the tip minus the tanker's at the drogue (from the ships, not positions);
+	 *             the drogue's swing between {@code m0} and {@code m1} is taken off here
 	 * @param tankerId the pod's ship, 0 for none; {@code receiverId} likewise - the same ship never docks with itself
 	 */
 	public static int capture(double[] m0, double[] m1, double[] a, double[] p0, double[] p1, double[] f, double[] vRel,
@@ -61,11 +63,13 @@ public final class DockWindow {
 		if (!(HoseShape.angle(f, HoseShape.scale(a, -1.0)) <= ANGLE_IN)) {
 			return CAP_NONE;
 		}
-		double closure = -HoseShape.dot(vRel, a);
+		double k = 1.0 / HoseSwing.DT;
+		double[] vr = {vRel[0] - (m1[0] - m0[0]) * k, vRel[1] - (m1[1] - m0[1]) * k, vRel[2] - (m1[2] - m0[2]) * k};
+		double closure = -HoseShape.dot(vr, a);
 		if (!(closure >= V_MIN_IN)) {
 			return CAP_NONE;
 		}
-		if (closure > V_MAX_IN || HoseShape.len(vRel) > V_MAX_HOLD) {
+		if (closure > V_MAX_IN || HoseShape.len(vr) > V_MAX_HOLD) {
 			return CAP_BOUNCE;
 		}
 		return CAP_CONTACT;
