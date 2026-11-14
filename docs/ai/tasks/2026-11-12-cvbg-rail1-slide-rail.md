@@ -226,7 +226,7 @@
 
 ## 5 自检（交付前逐条勾）
 - [x] 已推送，提交号：分支 `feat/cvbg-p1-rail1` 头（闸门 3 返修提交，`6839c6fc` 之后一个提交；以 `git ls-remote` 为准）。
-- [x] 类型检查：`bash scratchpad/mcenv/check.sh $(git diff --name-only 0509ec8e -- '*.java' | grep -v RadarAddonMod/ClientSetup/RadarAddonContraptionTypes)` → 38 个文件 `errors in given files: 0`；那 3 个文件的既有错误（缺 CBC/geckolib jar）与基线逐条相同（闸门 2/3 审查独立复现）。
+- [x] 类型检查：`bash scratchpad/mcenv/check.sh $(git diff --name-only 0509ec8e -- '*.java' | grep -v RadarAddonMod/ClientSetup/RadarAddonContraptionTypes)` → 42 个文件 `errors in given files: 0`；那 3 个文件的既有错误（缺 CBC/geckolib jar）与基线逐条相同（闸门 2/3 审查独立复现）。
 - [x] 离线测试：`python tools/ai/test_cvbg_rail1.py` → `RESULT pass=176 fail=0`。
 - [x] 变异与失败注入：`MUTATIONS 40/40 caught`；安装 400 组 / 变回 168 组全表失败注入全部守恒（两处窄例外按卡写死并断言 `ROLLBACK_FAILED`）。
 - [x] 无吞异常：所有 catch 记日志并带堆栈；唯一不记的是两个端口 `log()` 内的 `catch (RuntimeException ignored)`（日志本身失败时无处可记，约定"不抛"）。新增静态状态：`RailSelection`（登出/换维/停服清）、`PendingShipDeletes`（停服清并逐条 WARN）、`ShipYardCaptureGuard` 取消计数（ThreadLocal 单调计数，只比较差值，无需清）。
@@ -240,7 +240,7 @@
 - M1：两结构顺序挪进纯类 `CarriageMotion.lineTick`（小 id 判 `meeting` → `collide` 双方 → `tick` → 只夹位置、保留速度）；驱动器只做映射与回写。新增断言：10 t 5 m/s 撞 10 t 静止，两种实体先后顺序都只结算一次、撞后约 2 / 3 m/s、全程不重叠 + 变异。
 - M2：他线结构占格表改为扫掠第一次查询时才建。M3：带轴驱动座最后读到的转速按方块位置记在实体里，区块卸载时沿用（远处的刹车不松）。
 - 低：重扫 OK 时清 `derailHeld`；开放端不许自动试时直接按住、不重扫、仅变化时同步；`autoRelease` 兜 RuntimeException（记堆栈、按住、只许点击）；`SlideRailDriveBlock.rpm/hasShaft` 先用 `LoadedBlocks` 判邻格已加载再读轴。推力端面近似、落轨占格、8 m/s 封顶写入 §7。
-- 验证：`check.sh` 38 个文件 0 错；`RESULT pass=176 fail=0`、`MUTATIONS 40/40 caught`；`workspace.py check` PASS；§5 自检已勾。
+- 验证：`check.sh` 42 个文件 0 错；`RESULT pass=176 fail=0`、`MUTATIONS 40/40 caught`；`workspace.py check` PASS；§5 自检已勾。
 
 ### 步骤③（轨上运动）——编译通过（类型检查），运行待验
 - 新纯类：`rail/CarriageMotion`（每 tick：`CarriageDynamics.step` → `CarriageSweep` 前沿格截停（本路径滑轨不挡）→ 端点/截断；`holdAtEnd`、`meeting`、`localDir`、`extents`）、`rail/ReleaseRetry`（自动变回重试规则）。`RailPath` 加截断标志（编码第 3 位、第 4 位；`endAt`/`clampToStops` 截断端按车挡）。
