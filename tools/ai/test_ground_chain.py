@@ -39,7 +39,9 @@ W_CAR_OPEN = ["car_w_truss"]
 # 不下水；山城 h2 / h3 / h4 / h5 的种子旁导出格上没有严格平整的建车格（起点不生成）
 W_SECTOR = ["w_sector_c2", "w_sector_c4", "w_sector_c6", "w_sector_h6"]
 W_SECTOR_CLEAN = W_SECTOR
-W_SECTOR_OPEN = ["w_sector_c1", "w_sector_c3", "w_sector_h1"]
+# (11-14: the capital the integrate generator builds now has no room for a hull round sector 3 / 5 - no defender is built there and
+# no march is made; the siege checks count such sectors)
+W_SECTOR_OPEN = ["w_sector_c1", "w_sector_h1"]
 GW_DIR = None
 # 真车闭环场景与门（时限 = GV-2 场景时限 × 1.5，GroundChainBench.TIME_FACTOR）
 CAR_SCEN = ["car_flat", "car_hills_gentle", "car_craters", "car_village", "car_uturn", "car_side_goal"]
