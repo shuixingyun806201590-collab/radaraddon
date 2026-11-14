@@ -19,6 +19,7 @@ import net.minecraft.world.phys.Vec3;
  * </ul>
  * WD-1：车轮 / 汽车轮胎 / 起落架机轮格并列按 {@link WheelArmor#protects} 分流（{@link #wheelBlocks}）：轮子还在 → 不拆、穿甲扣车轮耐久；
  * 轮子早已打飞（只剩支柱）→ 照常拆。
+ * GT-1 R1：巨型履带部件格永远护住（{@link #giantBlocks}）。
  */
 public final class TrackShellScope {
 	private static Entity current;
@@ -70,6 +71,7 @@ public final class TrackShellScope {
 		BlockState cur = level.getBlockState(pos);
 		if (WheelArmor.isWheelBlock(cur)) return wheelBlocks(level, pos, next, p);
 		if (!TrackArmor.isTrack(cur) || TrackArmor.isTrack(next)) return false;
+		if (GiantArmor.isGiant(cur)) return giantBlocks(level, pos, p);
 		BlockEntity be = level.getBlockEntity(pos);
 		if (!(be instanceof TrackBlockEntity t)) return false;
 		// 同一发还在同一格上（这一发刚把履带打断）：照样护住，不让同一发接着把这一格拆掉
@@ -83,6 +85,20 @@ public final class TrackShellScope {
 			}
 			return false;
 		}
+		lastKey = key;
+		boolean big = !p.getClass().getName().toLowerCase(java.util.Locale.ROOT).contains("autocannon");
+		int round = TrackArmor.roundOf(p, big);
+		if (round >= 0) TrackArmor.hit(level, pos, p.position(), round, !big && TrackArmor.fast(p), p.getDeltaMovement().scale(20.0));
+		return true;
+	}
+
+	/**
+	 * GT-1 R1 巨型履带部件格：永远不拆（拆一格整个部件跟着没了；断带 / 甩掉以后也不拆）；穿甲弹按 {@link TrackArmor#hit} 打一次
+	 * （同一发同一格只一次；同一发横穿 4 格宽由主块按同 tick 同一点去重）。
+	 */
+	private static boolean giantBlocks(Level level, BlockPos pos, Entity p) {
+		long key = 31L * p.getId() + pos.asLong();
+		if (key == lastKey) return true;
 		lastKey = key;
 		boolean big = !p.getClass().getName().toLowerCase(java.util.Locale.ROOT).contains("autocannon");
 		int round = TrackArmor.roundOf(p, big);

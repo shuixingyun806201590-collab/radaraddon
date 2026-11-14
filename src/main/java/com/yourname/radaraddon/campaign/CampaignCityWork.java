@@ -41,6 +41,12 @@ final class CampaignCityWork {
     CityPlan plan;
     /** The plan's blocks, and per chunk {next, op indices bottom up}. */
     int[] ox, oy, oz, oid;
+    /**
+     * CITY-36: the plan's nature blocks (a column of CityPlan#nature): written softly ({@link #takes}) and felled round nothing; the
+     * columns where one was left out (a stem goes on up only on what it stands on). Not saved: a restart looks again.
+     */
+    boolean[] soft;
+    final it.unimi.dsi.fastutil.longs.LongOpenHashSet softLeft = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
     final Map<Long, int[]> byChunk = new HashMap<>();
     /** Chunks in build order (nearest a player first), refreshed every few seconds, not every tick. */
     List<Long> order = new ArrayList<>();
@@ -83,6 +89,9 @@ final class CampaignCityWork {
         Map<String, Integer> pal = new HashMap<>();
         for (int i = 0; i < p.palette.size(); i++) pal.put(p.palette.get(i), i);
         p.forEach((x, y, z, id) -> { int i = k[0]++; ox[i] = x; oy[i] = y; oz[i] = z; oid[i] = pal.get(id); });
+        soft = new boolean[n];
+        if (!p.nature.isEmpty()) for (int i = 0; i < n; i++) soft[i] = p.nature.contains(CityPlan.cell(ox[i], oz[i]));
+        softLeft.clear();
         boolean[] mod = new boolean[p.palette.size()];
         int nf = 0;
         for (int i = 0; i < mod.length; i++) mod[i] = !p.palette.get(i).startsWith("minecraft:");
@@ -143,6 +152,15 @@ final class CampaignCityWork {
         return b instanceof net.minecraft.world.level.block.CrossCollisionBlock || b instanceof net.minecraft.world.level.block.WallBlock || b instanceof net.minecraft.world.level.block.StairBlock;
     }
 
+    /**
+     * CITY-36: may a nature block go where {@code cur} is now: into air, anything that gives way (grass, water, a snow layer),
+     * plants of any kind (flowers, saplings, bushes), or the ground where it is ground itself (a reed's bank, the litter, scree);
+     * never into the land's own logs and leaves or stone a boulder would sink into, nor a block anyone placed.
+     */
+    static boolean takes(BlockState cur, BlockState want) {
+        return cur.isAir() || cur.canBeReplaced() || CampaignNatural.plant(cur) || (CampaignNatural.ground(want) && CampaignNatural.ground(cur));
+    }
+
     /* CITY-15: once the plan blocks are in, the chunk's trees come down ({@link CampaignCityFelling}); the chunk is done after them.
      * {@code finished}: the chunks already done (their plan is written, so their positions may be felled too). */
     int write(ServerLevel l, CampaignRoadJournal journal, RoadGroundProbe ground, long chunk, int budget, IntFunction<BlockState> stateOf, boolean[] done, java.util.Set<Long> finished) {
@@ -157,6 +175,13 @@ final class CampaignCityWork {
             if (ground.classify(ox[i], oy[i], oz[i]) == RoadGroundProbe.KEEP && !CampaignRoads.placedByRoads(l, pos, l.getBlockState(pos))) continue;  // someone's since
             BlockState want = stateOf.apply(oid[i]), cur = l.getBlockState(pos);
             if (want == null) continue;
+            if (soft[i] && cur != want) {
+                // CITY-36: the land's own stands - its trees, rocks and whatever else is there now; a trunk, a cane or a cactus not
+                // begun is not gone on with higher up (no piece of stem over a branch of the land's own tree)
+                long col = CityPlan.cell(ox[i], oz[i]);
+                boolean stem = CampaignCityFelling.log(want) || want.is(net.minecraft.world.level.block.Blocks.SUGAR_CANE) || want.is(net.minecraft.world.level.block.Blocks.CACTUS);
+                if ((stem && softLeft.contains(col)) || !takes(cur, want)) { softLeft.add(col); continue; }
+            }
             if (cur == want) {
                 // CITY-15: the plan's own log or leaves already standing there (an oak street tree in an oak wood) is noted as placed,
                 // so the felling after the chunk (natural tree blocks are those the journal does not hold) leaves it

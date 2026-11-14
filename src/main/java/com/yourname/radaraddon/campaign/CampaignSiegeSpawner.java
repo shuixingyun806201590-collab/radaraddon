@@ -17,11 +17,12 @@ final class CampaignSiegeSpawner implements SiegeTankSpawner {
 	public boolean spawn(SiegeTankTown town, int hold, int in) {
 		CampaignNode owner = CampaignSiegeTanks.owner(d, town.cx, town.cz);
 		if (owner == null) return false;
-		Vec3 at = new Vec3(town.seedX[in], town.sectors.zones.get(in).level + 1.0, town.seedZ[in]);
+		Vec3 at = new Vec3(town.seedX[in], town.seedY(in), town.seedZ[in]);   // 11-12 audit: a quarter's seed has no street level (was y 1)
 		CampaignUnit u = CampaignRuntime.newUnit(d, owner, CampaignKind.T72, at);
 		u.group = SiegeTankPlan.group(town.zone);
 		u.siegeSector = hold;
-		u.home = at;
+		// home = the sector it holds (11-12 audit: was its way in): with no goal posted (a reload) it patrols round the sector it holds
+		u.home = new Vec3(town.seedX[hold], town.seedY(hold), town.seedZ[hold]);
 		u.task = "PATROL";
 		d.setDirty();
 		return true;

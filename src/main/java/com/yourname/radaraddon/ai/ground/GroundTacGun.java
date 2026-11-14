@@ -9,9 +9,19 @@ import com.yourname.radaraddon.ai.ground.tac.GroundGunPort;
  */
 public final class GroundTacGun implements GroundGunPort {
 	public final GroundGunnery gunnery;
+	/** GV-21 coax: the level this tick (GroundTacUnit.tick sets it), the tank's own hull (its rounds skip it), the MG's dispersion. */
+	net.minecraft.server.level.ServerLevel level;
+	final long shipId;
+	private final java.util.Random rng;
 
 	public GroundTacGun(GroundGunnery gunnery) {
+		this(gunnery, 0L);
+	}
+
+	public GroundTacGun(GroundGunnery gunnery, long shipId) {
 		this.gunnery = gunnery;
+		this.shipId = shipId;
+		this.rng = new java.util.Random(shipId * 0x9E3779B97F4A7C15L + 77L);
 	}
 
 	@Override
@@ -47,6 +57,26 @@ public final class GroundTacGun implements GroundGunPort {
 	@Override
 	public String blockReason() {
 		return gunnery.blockReason();
+	}
+
+	@Override
+	public boolean coax(double[] worldPos, double[] velMps, double radius, double sigmaDeg, float damage, double range) {
+		return gunnery != null && GroundCoaxFire.fire(level, gunnery.muzzle(), worldPos, sigmaDeg, damage, range, shipId, rng);
+	}
+
+	@Override
+	public void loadHe(boolean he) {
+		if (gunnery != null) gunnery.loadHe(he);
+	}
+
+	@Override
+	public double[] muzzleWorld() {
+		return gunnery.muzzle();
+	}
+
+	@Override
+	public boolean limited() {
+		return gunnery.limited();
 	}
 
 	@Override

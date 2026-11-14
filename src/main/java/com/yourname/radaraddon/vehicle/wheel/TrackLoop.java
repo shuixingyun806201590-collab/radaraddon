@@ -33,7 +33,48 @@ public final class TrackLoop {
 	private static final double EPS = 1e-9, TWO_PI = 2.0 * Math.PI;
 	private static final int ARC = 0, SEG = 1;
 	/** 圆的角色（{@link #circles} 第 4 行，geometry.row_circles 同义）。 */
-	static final int IDLER = 0, SPROCKET = 1, CONTACT = 2, ROAD = 3, WHEEL = 4;
+	static final int IDLER = 0, SPROCKET = 1, CONTACT = 2, ROAD = 3, WHEEL = 4, ROLLER = 5;
+	/**
+	 * 环带选项位（{@link #opts}）：低 2 位 = 车头大端轮 code、再 2 位 = 车尾大端轮 code（BE-1 {@link TrackBigEnd}）、{@link #OPT_VV} = VV-2 VVSS 排
+	 * （托带轮）。0 = 原来的环带（逐位不变）。
+	 */
+	public static final int OPT_VV = 16;
+	/** VB-1 大号 VVSS 排（同时带 {@link #OPT_VV}）：相邻两对 = 一大组（大托带轮、组里不往外挪、画出来的轮子换成两只大轮）。 */
+	public static final int OPT_VVB = 32;
+	/**
+	 * IB-1 大号交错负重轮排：层数 − 1 放在 {@link #OPT_VV} / {@link #OPT_VVB} 那两位（大号交错不是 VVSS；渲染缓存键只给 opts 8 位），
+	 * 读 VVSS 位一律走 {@link #vv} / {@link #vvb}。
+	 */
+	public static final int OPT_IB = 64;
+
+	public static int opts(int codeF, int codeR, boolean vv) {
+		return opts(codeF, codeR, vv, false);
+	}
+
+	public static int opts(int codeF, int codeR, boolean vv, boolean vvb) {
+		return (codeF & 3) | (codeR & 3) << 2 | (vv || vvb ? OPT_VV : 0) | (vvb ? OPT_VVB : 0);
+	}
+
+	/** 同上，IB-1 {@code ib} = 大号交错负重轮排的层数（0 = 不是；是的话 VVSS 两位让给层数）。 */
+	public static int opts(int codeF, int codeR, boolean vv, boolean vvb, int ib) {
+		if (ib <= 0) return opts(codeF, codeR, vv, vvb);
+		return (codeF & 3) | (codeR & 3) << 2 | OPT_IB | (TrackPose.clampLayers(ib) - 1) << 4;
+	}
+
+	/** VV-2 VVSS 排（含 VB-1 大号）。 */
+	public static boolean vv(int opts) {
+		return (opts & OPT_IB) == 0 && (opts & OPT_VV) != 0;
+	}
+
+	/** VB-1 大号 VVSS 排。 */
+	public static boolean vvb(int opts) {
+		return vv(opts) && (opts & OPT_VVB) != 0;
+	}
+
+	/** IB-1 大号交错负重轮排的层数（0 = 不是）。 */
+	public static int ibLayers(int opts) {
+		return (opts & OPT_IB) != 0 ? (opts >> 4 & 3) + 1 : 0;
+	}
 
 	public final int cells;
 	public final double length;
@@ -46,6 +87,11 @@ public final class TrackLoop {
 	/** IL-1 同上，负重轮按交错摆（{@link #drawnWheels(WheelKind, double[][], boolean)}；交错履带方块的板让开它们）。 */
 	private double[][] wheelsIl = new double[0][];
 	private double half;
+	/** VV-3 环带里的托带轮圆 {z, y, ρ, 格号}（{@link #rollerUp}）；上段压不压在上面按需算一次。 */
+	private double[][] rollers = new double[0][];
+	private int[] rollerUp;
+	/** IB-1 每格两根大轮轴比本格高多抬了多少 px {外排, 内排}（{@link #ibLift}；不是大号交错 = 空）。 */
+	private double[][] ibLift = new double[0][];
 	/** 弧：a = 圆心 z，b = 圆心 y，c = ρ，d = 入切法角；直段：a = 起点 z，b = 起点 y，c = tz，d = ty。 */
 	private final double[] start, len, pa, pb, pc, pd;
 
@@ -90,12 +136,20 @@ public final class TrackLoop {
 
 	/** 同上，TR-5 lost[i] = 第 i 格负重轮打坏（{@link WheelCommand#TRACK_LOST}，不接地）：这格不进环带。 */
 	public static TrackLoop of(WheelKind kind, double[] us, int dyF, int dzF, int dyR, int dzR, double liftF, double liftR, boolean[] lost) {
+		return of(kind, us, dyF, dzF, dyR, dzR, liftF, liftR, lost, 0);
+	}
+
+	/** 同上，{@code opts} = 环带选项（{@link #opts}：两头大端轮、VVSS 托带轮）。 */
+	public static TrackLoop of(WheelKind kind, double[] us, int dyF, int dzF, int dyR, int dzR, double liftF, double liftR, boolean[] lost,
+			int opts) {
 		int n = Math.max(1, us.length);
-		double[][] c = circles(kind, us, dyF, dzF, dyR, dzR, liftF, liftR, lost);
+		double[][] c = circles(kind, us, dyF, dzF, dyR, dzR, liftF, liftR, lost, opts);
 		TrackLoop lp = wrap(n, c[0], c[1], c[2], c[3], c[4]);
-		lp.wheels = drawnWheels(kind, c);
-		lp.wheelsIl = drawnWheels(kind, c, true, dzF, dzR);
+		lp.wheels = drawnWheels(kind, c, false, dzF, dzR, opts & 3, opts >> 2 & 3, vvb(opts) ? us : null);
+		lp.wheelsIl = drawnWheels(kind, c, true, dzF, dzR, opts & 3, opts >> 2 & 3);
 		lp.half = TrackPose.beltPx(kind) / 2.0;
+		lp.rollers = rollerCircles(c);
+		lp.ibLift = ibLifts(kind, c, us, dyF, dzF, dyR, dzR, opts);
 		return lp;
 	}
 
@@ -105,17 +159,28 @@ public final class TrackLoop {
 	 */
 	public static TrackLoop of(WheelKind kind, double[] us, int dyF, int dzF, int dyR, int dzR, double liftF, double liftR, boolean[] lost,
 			boolean goneF, boolean goneR) {
-		if (!goneF && !goneR) return of(kind, us, dyF, dzF, dyR, dzR, liftF, liftR, lost);
+		return of(kind, us, dyF, dzF, dyR, dzR, liftF, liftR, lost, goneF, goneR, 0);
+	}
+
+	/** 同上，{@code opts} = 环带选项（{@link #opts}）。 */
+	public static TrackLoop of(WheelKind kind, double[] us, int dyF, int dzF, int dyR, int dzR, double liftF, double liftR, boolean[] lost,
+			boolean goneF, boolean goneR, int opts) {
+		if (!goneF && !goneR) return of(kind, us, dyF, dzF, dyR, dzR, liftF, liftR, lost, opts);
 		return slack(kind, us, dyF, dzF, dyR, dzR, liftF, liftR, lost, goneF ? TrackSlackEnd.reach(kind, true, dyF, dzF) : Double.NaN,
-				goneR ? TrackSlackEnd.reach(kind, false, dyR, dzR) : Double.NaN);
+				goneR ? TrackSlackEnd.reach(kind, false, dyR, dzR) : Double.NaN, opts);
 	}
 
 	/** TR-6 H：端轮圆换成离端格格中心往排外 reachF / reachR px 的折回圆（NaN = 那头端轮还在）；折回圆不算画出来的轮子。 */
 	static TrackLoop slack(WheelKind kind, double[] us, int dyF, int dzF, int dyR, int dzR, double liftF, double liftR, boolean[] lost,
 			double reachF, double reachR) {
+		return slack(kind, us, dyF, dzF, dyR, dzR, liftF, liftR, lost, reachF, reachR, 0);
+	}
+
+	static TrackLoop slack(WheelKind kind, double[] us, int dyF, int dzF, int dyR, int dzR, double liftF, double liftR, boolean[] lost,
+			double reachF, double reachR, int opts) {
 		int n = us.length;
 		if (n <= 1) return null;
-		double[][] c = circles(kind, us, dyF, dzF, dyR, dzR, liftF, liftR, lost);
+		double[][] c = circles(kind, us, dyF, dzF, dyR, dzR, liftF, liftR, lost, opts);
 		int last = c[0].length - 1;
 		double rho = TrackSlackEnd.foldRho(kind), drop = TrackSlackEnd.foldDrop(kind);
 		double[] drawn = c[3].clone();
@@ -133,9 +198,11 @@ public final class TrackLoop {
 		}
 		TrackLoop lp = wrap(n, c[0], c[1], c[2], c[3], c[4]);
 		double[][] cd = {c[0], c[1], c[2], drawn, c[4]};
-		lp.wheels = drawnWheels(kind, cd);
-		lp.wheelsIl = drawnWheels(kind, cd, true, dzF, dzR);
+		lp.wheels = drawnWheels(kind, cd, false, dzF, dzR, opts & 3, opts >> 2 & 3, vvb(opts) ? us : null);
+		lp.wheelsIl = drawnWheels(kind, cd, true, dzF, dzR, opts & 3, opts >> 2 & 3);
 		lp.half = TrackPose.beltPx(kind) / 2.0;
+		lp.rollers = rollerCircles(c);
+		lp.ibLift = ibLifts(kind, c, us, dyF, dzF, dyR, dzR, opts);
 		return lp;
 	}
 
@@ -149,6 +216,19 @@ public final class TrackLoop {
 	 * dzF / dzR = 两端端轮前后偏移。geometry.drawn_wheels 同式。
 	 */
 	static double[][] drawnWheels(WheelKind kind, double[][] c, boolean interleave, int dzF, int dzR) {
+		return drawnWheels(kind, c, interleave, dzF, dzR, 0, 0);
+	}
+
+	/** BE-1 同上，两头的大端轮 code（IL-1 交错轮位按大端轮让开）。 */
+	static double[][] drawnWheels(WheelKind kind, double[][] c, boolean interleave, int dzF, int dzR, int codeF, int codeR) {
+		return drawnWheels(kind, c, interleave, dzF, dzR, codeF, codeR, null);
+	}
+
+	/**
+	 * 同上，VB-1 {@code vvbUs} = 大号 VVSS 排各格减震 px（null = 不是）：大组里的格不画自己的负重轮，换成两只大轮（各对两格中点、平均高、
+	 * 轮心高 −{@link TrackPose#VVB_WHEEL_DY}、半径 {@link TrackPose#VVB_WHEEL_R}，放在最前面）。geometry.drawn_wheels 同式。
+	 */
+	static double[][] drawnWheels(WheelKind kind, double[][] c, boolean interleave, int dzF, int dzR, int codeF, int codeR, double[] vvbUs) {
 		int n = c[0].length, k = 0, last = 0;
 		boolean rf = false, rb = false;
 		for (int i = 0; i < n; i++) last = Math.max(last, (int) c[4][i]);
@@ -157,12 +237,31 @@ public final class TrackLoop {
 			if ((int) c[4][i] == 0) rf = true;
 			if ((int) c[4][i] == last) rb = true;
 		}
-		double[][] lay = interleave ? TrackPose.ilLayout(kind, last + 1, rf, rb, dzF, dzR) : null;
-		double[][] out = new double[2 * n][];
+		double[][] lay = interleave ? TrackPose.ilLayout(kind, last + 1, rf, rb, dzF, dzR, codeF, codeR) : null;
+		double[][] out = new double[2 * n + 4][];
 		double b = TrackPose.beltPx(kind), rr = kind.radius * 16.0 - b;
+		boolean[] inBig = null;
+		if (vvbUs != null && vvbUs.length > 1) {
+			int m = vvbUs.length;
+			inBig = new boolean[m];
+			int[] vr = TrackPose.vvRange(m, rf && codeF != 0, rb && codeR != 0);
+			for (int i = 0; i < m; i++) {
+				int g = TrackPose.vvbLead(i, vr[0], vr[1]);
+				inBig[i] = g >= 0;
+				if (g != i) continue;
+				for (int a = i; a <= i + 2; a += 2)
+					out[k++] = new double[]{-16.0 * (m - 1 - a) + 8.0, TrackPose.HUB_Y + (vvbUs[a] + vvbUs[a + 1]) / 2.0 - TrackPose.VVB_WHEEL_DY, TrackPose.VVB_WHEEL_R};
+			}
+		}
+		boolean[] sh = shadowed(c[0], c[1], c[2], c[3]);
+		double cr = TrackPose.contactR(kind);
 		for (int i = 0; i < n; i++) {
 			int ro = (int) c[3][i], cell = (int) c[4][i];
+			if (sh[i]) continue;   // IB-1 本格画的是大轮
 			if (ro == IDLER || ro == SPROCKET) out[k++] = new double[]{c[0][i], c[1][i], c[2][i] - b / 2.0 - 0.05};
+			else if (ro == ROLLER) out[k++] = new double[]{c[0][i], c[1][i], c[2][i] - b / 2.0};   // VV-2 托带轮（VB-1 大托带轮同式）
+			else if ((ro == ROAD || ro == WHEEL) && inBig != null && cell < inBig.length && inBig[cell]) continue;
+			else if (ro == WHEEL && c[2][i] > cr + EPS) out[k++] = new double[]{c[0][i], c[1][i], TrackPose.IB_R};   // IB-1 大轮
 			else if ((ro == ROAD || ro == WHEEL) && lay == null) out[k++] = new double[]{c[0][i], c[1][i], rr};
 			else if (ro == ROAD || ro == WHEEL) {
 				double[] sl = lay[cell];
@@ -175,42 +274,182 @@ public final class TrackLoop {
 
 	/** 整排履带板块数：静载（各格减震 0）环长 / 节距四舍五入，至少 {@link #LINK_MIN}。 */
 	public static int linkCount(WheelKind kind, int cells, int dyF, int dzF, int dyR, int dzR) {
-		TrackLoop rest = of(kind, new double[Math.max(1, cells)], dyF, dzF, dyR, dzR);
+		return linkCount(kind, cells, dyF, dzF, dyR, dzR, 0);
+	}
+
+	/** 同上，{@code opts} = 环带选项（{@link #opts}：两头大端轮、VVSS 托带轮进静载环带）。 */
+	public static int linkCount(WheelKind kind, int cells, int dyF, int dzF, int dyR, int dzR, int opts) {
+		int c = Math.max(1, cells);
+		TrackLoop rest = opts != 0 ? of(kind, new double[c], dyF, dzF, dyR, dzR, 0.0, 0.0, null, opts) : of(kind, new double[c], dyF, dzF, dyR, dzR);
 		return Math.max(LINK_MIN, (int) Math.floor(rest.length / TrackPose.LINK_PITCH + 0.5));
 	}
 
 	/** 环带的圆 {z[], y[], ρ[], 角色[], 格号[]}（geometry.row_circles 同序）。 */
 	static double[][] circles(WheelKind kind, double[] us, int dyF, int dzF, int dyR, int dzR, double liftF, double liftR, boolean[] lost) {
+		return circles(kind, us, dyF, dzF, dyR, dzR, liftF, liftR, lost, 0);
+	}
+
+	/**
+	 * 同上，{@code opts}（{@link #opts}）：BE-1 两头的大端轮（端圆半径 / 高 / 往排外的距离 / 角色按 {@link TrackPose#endRho} 等）；
+	 * VV-2 VVSS 排：每组（{@link TrackPose#vvRange}，挂着小端轮的端格不参加）组内车头格后面加一个托带轮圆（角色 {@link #ROLLER}，
+	 * 格界、环带系高 VV_ROLLER_Y + VV_DROP，船体固定、不随减震 / 液气；不压下段、不进接地外形，上段凸包从它上面过）。geometry.row_circles 同式。
+	 */
+	static double[][] circles(WheelKind kind, double[] us, int dyF, int dzF, int dyR, int dzR, double liftF, double liftR, boolean[] lost, int opts) {
 		int n = us.length;
+		int bf = opts & 3, bb = opts >> 2 & 3, ib = ibLayers(opts);
+		boolean vv = vv(opts), vvb = vvb(opts);
 		if (n <= 1) {
 			double u = n == 1 ? us[0] : 0.0;
 			return new double[][]{{0.0}, {TrackPose.singleCentre(kind, u)}, {TrackPose.sprocketRho(kind)}, {SPROCKET}, {0}};
 		}
 		double rr = TrackPose.contactR(kind), h = TrackPose.FLAT_HALF;
-		boolean rf = TrackPose.endRoad(kind, true, dyF, dzF), rb = TrackPose.endRoad(kind, false, dyR, dzR);
-		int m = 3 * n + 2;
+		boolean rf = TrackPose.endRoad(kind, true, dyF, dzF, bf), rb = TrackPose.endRoad(kind, false, dyR, dzR, bb);
+		int m = 5 * n + 2;
 		double[][] c = new double[5][m];
+		int[] vr = TrackPose.vvRange(n, rf && bf != 0, rb && bb != 0);
+		double ry = TrackPose.VV_ROLLER_Y + TrackPose.VV_DROP, rrho = TrackPose.VV_ROLLER_R + TrackPose.beltPx(kind) / 2.0;
+		double bry = TrackPose.VVB_ROLLER_Y + TrackPose.VVB_DROP, brho = TrackPose.VVB_ROLLER_R + TrackPose.beltPx(kind) / 2.0;
 		double zFront = -16.0 * (n - 1);
-		int k = put(c, 0, zFront - dzF, TrackPose.idlerY(kind) + dyF + liftF, TrackPose.idlerRho(kind), IDLER, 0);
+		// IB-1 大轮轴（ibLayout；1 层只有外排）：有大轮的中间格不出本格负重轮圆，大轮圆排完后按接地外形的峰抬高再插回本格圆后面
+		double[][] lay = ib > 0 ? TrackPose.ibLayout(kind, n, rf, rb, dzF, dzR, bf, bb) : null;
+		int[] insAt = new int[n], insCell = new int[n];
+		double[] insY = new double[n];
+		double[][] insZ = new double[n][];
+		int ni = 0;
+		int k = put(c, 0, zFront - dzF - TrackPose.endDz0(bf), TrackPose.endY(kind, true, bf) + dyF + liftF, TrackPose.endRho(kind, true, bf),
+				TrackPose.endIsIdler(true, bf) ? IDLER : SPROCKET, 0);
 		// 从车头到车尾：诱导轮、车头格（[格中心] + 靠里格界）、中间格（前格界、负重轮、后格界）、车尾格（靠里格界 + [格中心]）、主动轮
 		for (int i = 0; i < n; i++) {
-			if (lost != null && i < lost.length && lost[i]) continue;
-			double zc = -16.0 * (n - 1 - i), yc = TrackPose.HUB_Y + us[i];
+			// VB-1 大组（组头 g）：不加小托带轮、组头格加大托带轮；不往外挪；一对 = 一只大轮，两格的圆都按这对的平均高
+			int g = vvb ? TrackPose.vvbLead(i, vr[0], vr[1]) : -1;
+			boolean roller = vv && TrackPose.pairMate(i, vr[0], vr[1]) > i && g < 0, broller = g == i;
+			if (lost != null && i < lost.length && lost[i]) {
+				if (roller) k = put(c, k, -16.0 * (n - 1 - i) + 8.0 + TrackPose.VV_ROLLER_DZ, ry, rrho, ROLLER, i);   // 托带轮船体固定，负重轮打坏照旧
+				if (broller) k = put(c, k, -16.0 * (n - 1 - i) + TrackPose.VVB_ROLLER_Z, bry, brho, ROLLER, i);
+				continue;
+			}
+			// VV-3 成组的两只轮各往外挪 VV_WHEEL_DZ（组内车头那格往车头）：负重轮圆跟着挪，履带绕着画出来的轮子
+			int mate = vv ? TrackPose.pairMate(i, vr[0], vr[1]) : -1;
+			int a = mate > i ? i : i - 1;
+			double zc = -16.0 * (n - 1 - i), yc = TrackPose.HUB_Y + (g >= 0 ? (us[a] + us[a + 1]) / 2.0 : us[i]);
+			double ws = mate < 0 || g >= 0 ? 0.0 : mate > i ? -TrackPose.VV_WHEEL_DZ : TrackPose.VV_WHEEL_DZ;
+			double[] zs = ibAxles(lay, i, ib);
 			if (i == 0) {
-				if (rf) k = put(c, k, zc, yc, rr, ROAD, i);
+				if (rf) k = put(c, k, zc + ws, yc, rr, ROAD, i);
 				k = put(c, k, zc + h, yc, rr, CONTACT, i);
 			} else if (i == n - 1) {
 				k = put(c, k, zc - h, yc, rr, CONTACT, i);
-				if (rb) k = put(c, k, zc, yc, rr, ROAD, i);
+				if (rb) k = put(c, k, zc + ws, yc, rr, ROAD, i);
 			} else {
 				k = put(c, k, zc - h, yc, rr, CONTACT, i);
-				k = put(c, k, zc, yc, rr, WHEEL, i);
+				if (zs.length == 0) k = put(c, k, zc + ws, yc, rr, WHEEL, i);
 				k = put(c, k, zc + h, yc, rr, CONTACT, i);
 			}
+			if (zs.length > 0) {
+				insAt[ni] = k;
+				insCell[ni] = i;
+				insY[ni] = yc;
+				insZ[ni++] = zs;
+			}
+			if (roller) k = put(c, k, zc + 8.0 + TrackPose.VV_ROLLER_DZ, ry, rrho, ROLLER, i);
+			if (broller) k = put(c, k, zc + TrackPose.VVB_ROLLER_Z, bry, brho, ROLLER, i);
 		}
-		k = put(c, k, dzR, TrackPose.sprocketY(kind) + dyR + liftR, TrackPose.sprocketRho(kind), SPROCKET, n - 1);
+		k = put(c, k, dzR + TrackPose.endDz0(bb), TrackPose.endY(kind, false, bb) + dyR + liftR, TrackPose.endRho(kind, false, bb),
+				TrackPose.endIsIdler(false, bb) ? IDLER : SPROCKET, n - 1);
 		for (int r = 0; r < 5; r++) c[r] = Arrays.copyOf(c[r], k);
-		return c;
+		return ni == 0 ? c : ibInsert(kind, c, insAt, insCell, insY, insZ, ni);
+	}
+
+	/** IB-1 本格画出来的大轮轴的格内 z（从小到大；1 层没有内排）。 */
+	private static double[] ibAxles(double[][] lay, int i, int ib) {
+		if (lay == null) return new double[0];
+		double[] sl = lay[i];
+		boolean a = sl[2] == 0.0, b = sl[3] == 0.0 && ib >= 2;
+		if (a && b) return sl[0] <= sl[1] ? new double[]{sl[0], sl[1]} : new double[]{sl[1], sl[0]};
+		return a ? new double[]{sl[0]} : b ? new double[]{sl[1]} : new double[0];
+	}
+
+	/**
+	 * IB-1 把大轮圆（角色 {@link #WHEEL}，半径 IB_R + 半个履带厚）插回各格圆后面：按本格高 + IB_DY，骑在格界上、旁边那格接地外形更高时抬到
+	 * 那格地面的峰（{@link #pegs}，同环带；峰按半径 {@link TrackPose#IB_PEG_R} 的小圆让开）上方 {@link TrackPose#IB_PEG_GAP}。geometry.row_circles 同式。
+	 */
+	private static double[][] ibInsert(WheelKind kind, double[][] c, int[] insAt, int[] insCell, double[] insY, double[][] insZ, int ni) {
+		int n0 = c[0].length, add = 0;
+		for (int q = 0; q < ni; q++) add += insZ[q].length;
+		double R = TrackPose.IB_R + TrackPose.beltPx(kind) / 2.0;
+		double[][] pg = pegs(c[0], c[1], c[2], c[3], c[4]);
+		double[][] out = new double[5][n0 + add];
+		int src = 0, k = 0, cells = (int) c[4][n0 - 1] + 1;
+		for (int q = 0; q < ni; q++) {
+			while (src < insAt[q]) {
+				for (int r = 0; r < 5; r++) out[r][k] = c[r][src];
+				src++;
+				k++;
+			}
+			int i = insCell[q];
+			for (double o : insZ[q]) {
+				// 底边比本格负重轮 / 接地圆高 IB_PEG_GAP：两个压履带的圆不贴同一条线（漏斗会在它们之间来回）
+				double z = -16.0 * (cells - 1 - i) + o, yc = insY[q] + TrackPose.IB_DY + TrackPose.IB_PEG_GAP;
+				for (int p = 0; p < pg[0].length; p++) {
+					// 峰按半径 IB_PEG_R 的小圆让开（顶在峰上）：履带过峰角最多折一点，不贴着大轮陡的那段急折
+					double dz = pg[0][p] - z, rq = R + TrackPose.IB_PEG_R;
+					if (Math.abs(dz) < rq) yc = Math.max(yc, pg[1][p] - TrackPose.IB_PEG_R + Math.sqrt(rq * rq - dz * dz) + TrackPose.IB_PEG_GAP);
+				}
+				k = put(out, k, z, yc, R, WHEEL, i);
+			}
+		}
+		while (src < n0) {
+			for (int r = 0; r < 5; r++) out[r][k] = c[r][src];
+			src++;
+			k++;
+		}
+		return out;
+	}
+
+	/**
+	 * IB-1 跟更大的负重轮圆（大轮）相交、前后又整个落在大圆跨度里（|Δz| + r ≤ R）的小 road / wheel / 接地圆：不压履带、不画（只留在接地外形里）。
+	 * 这种小圆底部从大圆下面露出来时下段包络是 大 → 小 → 大，漏斗在两者之间来回；伸出大圆前后的照常压（被顶高的格靠它把下段压成圆弧）。
+	 * 这些小圆在大号交错排里本来就不画，圆全一样大的排没有。geometry.shadowed 同式。
+	 */
+	static boolean[] shadowed(double[] z, double[] y, double[] r, double[] role) {
+		int n = r.length;
+		boolean[] out = new boolean[n];
+		for (int i = 0; i < n; i++) {
+			if (role[i] != ROAD && role[i] != WHEEL && role[i] != CONTACT) continue;
+			for (int j = 0; j < n; j++) {
+				if ((role[j] == ROAD || role[j] == WHEEL) && r[j] > r[i] + EPS && Math.hypot(z[j] - z[i], y[j] - y[i]) < r[j] + r[i]
+						&& Math.abs(z[j] - z[i]) + r[i] <= r[j]) {
+					out[i] = true;
+					break;
+				}
+			}
+		}
+		return out;
+	}
+
+	/**
+	 * IB-1 每格两根大轮轴比本格高（+ IB_DY）多抬了多少 px {外排, 内排}（{@link #ibInsert} 那份；外排 / 内排按格内 z 认）。geometry.ib_lifts 同式。
+	 */
+	private static double[][] ibLifts(WheelKind kind, double[][] c, double[] us, int dyF, int dzF, int dyR, int dzR, int opts) {
+		int ib = ibLayers(opts), n = us.length;
+		if (ib == 0 || n < 2) return new double[0][];
+		int bf = opts & 3, bb = opts >> 2 & 3;
+		double[][] lay = TrackPose.ibLayout(kind, n, TrackPose.endRoad(kind, true, dyF, dzF, bf), TrackPose.endRoad(kind, false, dyR, dzR, bb), dzF, dzR, bf, bb);
+		double[][] out = new double[n][2];
+		double cr = TrackPose.contactR(kind);
+		for (int q = 0; q < c[0].length; q++) {
+			if ((int) c[3][q] != WHEEL || !(c[2][q] > cr + EPS)) continue;
+			int i = (int) c[4][q];
+			double o = c[0][q] + 16.0 * (n - 1 - i);
+			int r = lay[i][2] == 0.0 && Math.abs(o - lay[i][0]) < 1e-6 ? 0 : 1;
+			out[i][r] = c[1][q] - (TrackPose.HUB_Y + us[i] + TrackPose.IB_DY);
+		}
+		return out;
+	}
+
+	/** IB-1 第 cell 格两根大轮轴的抬高 px {外排, 内排}（不是大号交错 → {0, 0}）。 */
+	public double[] ibLift(int cell) {
+		return cell >= 0 && cell < ibLift.length ? ibLift[cell] : new double[2];
 	}
 
 	private static int put(double[][] c, int k, double z, double y, double r, int role, int cell) {
@@ -224,8 +463,14 @@ public final class TrackLoop {
 
 	/** 压着履带的圆的下标（geometry.loop_presses 同式）：诱导轮 / 主动轮 / 负重轮；端格没画负重轮时它靠里那个接地圆也压。 */
 	static int[] presses(double[] role, double[] cell) {
+		return presses(null, null, null, role, cell);
+	}
+
+	/** 同上，IB-1 {@code z / y / r} = 圆心 / 半径（跟大轮圆相交的小圆不压，{@link #shadowed}；null = 不看）。 */
+	static int[] presses(double[] z, double[] y, double[] r, double[] role, double[] cell) {
 		int n = role.length, k = 0;
 		int[] out = new int[n];
+		boolean[] sh = r == null ? null : shadowed(z, y, r, role);
 		for (int i = 0; i < n; i++) {
 			int ro = (int) role[i];
 			boolean press = ro == IDLER || ro == SPROCKET || ro == ROAD || ro == WHEEL;
@@ -233,7 +478,7 @@ public final class TrackLoop {
 				press = true;
 				for (int j = 0; j < n; j++) if (cell[j] == cell[i] && (role[j] == ROAD || role[j] == WHEEL)) press = false;
 			}
-			if (press) out[k++] = i;
+			if (press && (sh == null || !sh[i])) out[k++] = i;
 		}
 		return Arrays.copyOf(out, k);
 	}
@@ -337,7 +582,7 @@ public final class TrackLoop {
 			int k = 0;
 			boolean ok = false;
 			for (int i = gStart[g]; i < gEnd[g]; i++) {
-				if (role[i] == WHEEL) continue;
+				if (role[i] == WHEEL || role[i] == ROLLER) continue;
 				sh[k++] = i;
 				if (role[i] == CONTACT || role[i] == ROAD) ok = true;
 			}
@@ -512,7 +757,12 @@ public final class TrackLoop {
 		for (int i = 0; i < n; i++) if (role[i] == CONTACT || role[i] == ROAD || role[i] == WHEEL) rho = Math.max(rho, r[i]);
 		if (rho == Double.NEGATIVE_INFINITY) rho = r[0];
 		List<double[]> hard = new ArrayList<>(), pts = new ArrayList<>(), softs = new ArrayList<>();
-		for (int i = 0; i < n; i++) if (role[i] == ROAD || role[i] == WHEEL || role[i] == IDLER || role[i] == SPROCKET) hard.add(new double[]{z[i], y[i], r[i]});
+		// IB-1 被大轮圆罩住的小圆（shadowed：不画、不压）不算（geometry._round_pegs 同式）
+		boolean[] sh = shadowed(z, y, r, role);
+		boolean ibRow = false;   // IB-1 有大号交错大轮圆的排（TrackPegTrial 多拿掉被顶成左转的前一个反弯圆；别的排逐位不变）
+		for (int i = 0; i < n; i++) if (role[i] == WHEEL && r[i] >= TrackPose.IB_R) ibRow = true;
+		for (int i = 0; i < n; i++)
+			if ((role[i] == ROAD || role[i] == WHEEL || role[i] == IDLER || role[i] == SPROCKET) && !sh[i]) hard.add(new double[]{z[i], y[i], r[i]});
 		for (int i = 0; i < n; i++) {
 			boolean pr = false;
 			for (int p : press) if (p == i) pr = true;
@@ -557,12 +807,12 @@ public final class TrackLoop {
 			}
 			double tm = (x0 + x1) / 2.0, uz = -Math.sin(tm), uy = Math.cos(tm);
 			double rHi = pegBound(tm, pz, py, rho, hard, pts);
-			TrackPegTrial res = TrackPegTrial.run(1.0, ch, soft, softs, hard, lows, k, pz, py, uz, uy, rHi, rho);
+			TrackPegTrial res = TrackPegTrial.run(1.0, ch, soft, softs, hard, lows, k, pz, py, uz, uy, rHi, rho, ibRow);
 			if (res == null) {
 				double lo = 0.0, hi = 1.0;
 				for (int it = 0; it < 30; it++) {
 					double mid = (lo + hi) / 2.0;
-					TrackPegTrial t = TrackPegTrial.run(mid, ch, soft, softs, hard, lows, k, pz, py, uz, uy, rHi, rho);
+					TrackPegTrial t = TrackPegTrial.run(mid, ch, soft, softs, hard, lows, k, pz, py, uz, uy, rHi, rho, ibRow);
 					if (t == null) hi = mid;
 					else {
 						lo = mid;
@@ -723,7 +973,7 @@ public final class TrackLoop {
 	private static TrackLoop wrap(int cells, double[] z, double[] y, double[] r, double[] role, double[] cell) {
 		int n = z.length;
 		if (n == 1) return fullCircle(cells, z[0], y[0], r[0]);
-		int[] press = presses(role, cell);
+		int[] press = presses(z, y, r, role, cell);
 		double[][] pg = pegs(z, y, r, role, cell);
 		int np = 0;
 		for (int i : press) if (i > 0 && i < n - 1) np++;
@@ -815,6 +1065,20 @@ public final class TrackLoop {
 			if (++k == q) return i;
 		}
 		return 0;
+	}
+
+	/**
+	 * GT-1 巨型履带（模块化）：任意一组圆绕环带（px；z 沿履带从诱导轮到主动轮、y 向上；按 z 排好：第一只 = 诱导轮、最后一只 = 主动轮、
+	 * 中间 = 负重轮；art/track/giant.py → geometry.loop 同式）。
+	 */
+	public static TrackLoop ofCircles(double[] z, double[] y, double[] r) {
+		int n = z.length;
+		double[] role = new double[n], cell = new double[n];
+		for (int i = 0; i < n; i++) {
+			role[i] = i == 0 ? IDLER : i == n - 1 ? SPROCKET : ROAD;
+			cell[i] = i;
+		}
+		return wrap(n, z, y, r, role, cell);
 	}
 
 	private static TrackLoop fullCircle(int cells, double z, double y, double r) {
@@ -922,6 +1186,43 @@ public final class TrackLoop {
 			ys[k] = y;
 			zs[k] = z;
 			rots[k] = linkAngle(cy, cz);
+		}
+	}
+
+	private static double[][] rollerCircles(double[][] c) {
+		int k = 0;
+		double[][] out = new double[c[0].length][];
+		for (int i = 0; i < c[0].length; i++) if ((int) c[3][i] == ROLLER) out[k++] = new double[]{c[0][i], c[1][i], c[2][i], c[4][i]};
+		return Arrays.copyOf(out, k);
+	}
+
+	/**
+	 * VV-3 用户「上段履带跟着两端的主动轮和诱导轮走；它们低于悬挂时才画托带轮」：第 cell 格（组内车头格）那组的托带轮圆上段压在上面
+	 * （{@link #topGap} ≤ {@link TrackPose#VV_ROLLER_TOUCH}）→ 画托带轮 + 支臂；两端端轮高、上段从上面过 / 这格没有托带轮 → false。
+	 * geometry.vv_rollers_up 同式。
+	 */
+	public boolean rollerUp(int cell) {
+		if (rollerUp == null) {
+			rollerUp = new int[rollers.length];
+			for (int i = 0; i < rollers.length; i++)
+				rollerUp[i] = topGap(rollers[i][0], rollers[i][1], rollers[i][2]) <= TrackPose.VV_ROLLER_TOUCH ? 1 : 0;
+		}
+		for (int i = 0; i < rollers.length; i++) if ((int) rollers[i][3] == cell) return rollerUp[i] == 1;
+		return false;
+	}
+
+	/**
+	 * VV-3 上段（弧长 bottom → 总长里沿 −z 走的部分）每 0.25 px 取点离圆心 (z, y) 的最近距离 − r（r = 履带中心线半径）：上段压在这个圆上 → ≈ 0，
+	 * 从上面过 → 正；没有上段点 → +∞。geometry.loop_top_gap 同式。
+	 */
+	public double topGap(double z, double y, double r) {
+		double best = Double.POSITIVE_INFINITY;
+		double[] pt = new double[4];
+		for (int q = 0; ; q++) {
+			double s = Math.min(length, bottom + 0.25 * q);
+			point(s, pt);
+			if (pt[3] < 0.0) best = Math.min(best, Math.hypot(pt[1] - z, pt[0] - y) - r);
+			if (s >= length) return best;
 		}
 	}
 

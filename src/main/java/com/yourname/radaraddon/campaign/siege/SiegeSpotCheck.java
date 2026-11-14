@@ -10,19 +10,31 @@ package com.yourname.radaraddon.campaign.siege;
  * 11-06 (second report, after a world reload: five defenders built in a row on the beach by the player's spawn, one on the water, far
  * from the besieged town): a cell must also lie in one of the town's sectors, away from campaign nodes, the world spawn and players
  * ({@link #place}); a defender standing outside its town is put back on its sector's seed ({@link #inTown}).
+ * <p>
+ * 11-12 audit: the search starts where the defender stands (its way in, away from the players), then its own sector's seed, then the
+ * other seeds, enemy-held first ({@link #seedOrder}) - its own sector is where a counterattack's players are; no hull within
+ * {@link #PLAYER_KEEP} of a player or inside a VS vehicle parked in the street ({@link #VEHICLE}); the hull's square is read column by
+ * column and given up at the first column that fails ({@link #ground}, {@link #column}).
  */
 public final class SiegeSpotCheck {
     public static final int OK = 0, UNLOADED = 1, OFF_LEVEL = 2, ROOF = 3, UNEVEN = 4, BLOCKED = 5, WATER = 6, OUTSIDE = 7, NODE = 8,
-            SPAWN = 9, PLAYER = 10;
+            SPAWN = 9, PLAYER = 10, VEHICLE = 11, COVERED = 12, SEEN = 13;
     public static final String[] WHY = {"open street", "chunk not loaded", "not at street level", "roof or floor over a room",
             "uneven ground under the hull", "walls or blocks in the hull's box", "water", "outside the town's sectors",
-            "too near a campaign node", "too near the world spawn", "a player too close"};
+            "too near a campaign node", "too near the world spawn", "a player too close", "a vehicle in the hull's box", "under a roof",
+            "in a player's sight"};
     /** The floor may be this far above / below the sector's street level (a hills town's terraces; a roof stands higher). */
     public static final int LEVEL_SLACK = 4;
     /** Solid blocks needed under each column's top: ground, not a roof over a room. */
     public static final int SOLID_BELOW = 3;
+    /**
+     * A column under the hull may be this far below its floor - the highest column under it (11-12 audit: one below the centre refused
+     * every street of a hills town, graded up to 1:4; a hull spawned over a 2-block drop at one end settles; a column above the floor
+     * would stand in the hull, as on 11-06).
+     */
+    public static final int DROP = 2;
     /** No hull within this of a campaign node's centre, the world spawn, a player (metres). */
-    public static final double NODE_KEEP = 48.0, SPAWN_KEEP = 48.0, PLAYER_KEEP = 12.0;
+    public static final double NODE_KEEP = 48.0, SPAWN_KEEP = 48.0, PLAYER_KEEP = 40.0;
     /** A defender this far past its town's radius (and in no sector) is out of town: virtual, real hull (it may chase a little). */
     public static final double VIRTUAL_SLACK = 16.0, REAL_SLACK = 96.0;
 
@@ -34,15 +46,69 @@ public final class SiegeSpotCheck {
      * column of the hull's square; boxClear: nothing but air / plants / old wrecks in the hull's box over the floor; wet: fluid at the floor.
      */
     public static int verdict(boolean loaded, int floor, int street, int[] tops, boolean[] solidBelow, boolean boxClear, boolean wet) {
+        int v = ground(loaded, floor, street, wet);
+        if (v != OK) return v;
+        for (int i = 0; i < tops.length; i++) {
+            v = column(tops[i], solidBelow[i], floor);
+            if (v != OK) return v;
+        }
+        return boxClear ? OK : BLOCKED;
+    }
+
+    /** The centre cell alone: loaded, dry, at its sector's street level. */
+    public static int ground(boolean loaded, int floor, int street, boolean wet) {
         if (!loaded) return UNLOADED;
         if (wet) return WATER;
         if (Math.abs(floor - street) > LEVEL_SLACK) return OFF_LEVEL;
-        for (int i = 0; i < tops.length; i++) {
-            if (tops[i] == Integer.MIN_VALUE) return UNLOADED;
-            if (tops[i] > floor || tops[i] < floor - 1) return UNEVEN;
-            if (!solidBelow[i]) return ROOF;
+        return OK;
+    }
+
+    /** One column of the hull's square: loaded, not above the floor and at most {@link #DROP} under it, solid ground under its top. */
+    public static int column(int top, boolean solidBelow, int floor) {
+        if (top == Integer.MIN_VALUE) return UNLOADED;
+        if (top > floor || top < floor - DROP) return UNEVEN;
+        if (!solidBelow) return ROOF;
+        return OK;
+    }
+
+    /**
+     * Where a defender's spot search goes, in order, as {x0, z0, x1, z1, ...}: where it stands (ux, uz) when that is in its town - a
+     * new defender stands on its way-in seed, picked away from the players - then the seeds in {@link #seedOrder}.
+     */
+    public static double[] origins(boolean inTown, double ux, double uz, int own, int[] holder, double[] sx, double[] sz) {
+        int[] order = seedOrder(own, holder, sx, sz, ux, uz);
+        int k = 0;
+        double[] out = new double[2 * (order.length + (inTown ? 1 : 0))];
+        if (inTown) {
+            out[k++] = ux;
+            out[k++] = uz;
         }
-        return boxClear ? OK : BLOCKED;
+        for (int i : order) {
+            out[k++] = sx[i];
+            out[k++] = sz[i];
+        }
+        return out;
+    }
+
+    /**
+     * The seeds to search round after where the defender stands: its own sector's first, then the enemy-held ones ({@code holder} ==
+     * {@link SiegeCapture#FOE}) nearest (fromX, fromZ) first, then the rest nearest first. own &lt; 0: none of its own.
+     */
+    public static int[] seedOrder(int own, int[] holder, double[] sx, double[] sz, double fromX, double fromZ) {
+        int n = sx.length;
+        int[] out = new int[n];
+        double[] key = new double[n];
+        for (int i = 0; i < n; i++) {
+            int rank = i == own ? 0 : holder != null && i < holder.length && holder[i] == SiegeCapture.FOE ? 1 : 2;
+            key[i] = rank * 1.0e9 + Math.hypot(sx[i] - fromX, sz[i] - fromZ);
+            int k = i;   // insertion sort (a handful of sectors; no comparator objects on the tick path)
+            while (k > 0 && key[out[k - 1]] > key[i]) {
+                out[k] = out[k - 1];
+                k--;
+            }
+            out[k] = i;
+        }
+        return out;
     }
 
     /**

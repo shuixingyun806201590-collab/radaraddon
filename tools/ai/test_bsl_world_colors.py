@@ -21,7 +21,8 @@ RENDERERS = (
 def inventory():
     for name in RENDERERS:
         text = next(CLIENT.rglob(name+".java")).read_text(encoding="utf-8")
-        assert "ImmediateMeshGuard.worldColor(" in text, name
+        # SHD-2: self-lit marks opt in with worldGlow (same buffer, unlit under BSL); either way exactly one route.
+        assert text.count("ImmediateMeshGuard.worldColor(") + text.count("ImmediateMeshGuard.worldGlow(") == 1, name
     trail = (CLIENT/"MissileFarTrail.java").read_text(encoding="utf-8")
     assert trail.count("MESH.beginWorldTexture(")==1
     nuclear = (CLIENT/"NukeSpectacleRenderer.java").read_text(encoding="utf-8")
@@ -65,8 +66,9 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         stub=Path(tmp)/"ShaderPipelineCompat.java"
         stub.write_text("package com.yourname.radaraddon.client; public class ShaderPipelineCompat { static boolean active; "
-                        "public static boolean packInUse(){return active;} public static boolean shadowPass(){return false;} }")
-        subprocess.run(["javac","-encoding","UTF-8","-cp",cp,"-d",tmp,str(stub),str(CLIENT/"WorldColorBuffer.java"),
+                        "public static boolean packInUse(){return active;} public static boolean shadowPass(){return false;} "
+                        "public static boolean emissivePack(){return false;} }")
+        subprocess.run(["javac","-encoding","UTF-8","-cp",cp,"-d",tmp,str(stub),str(CLIENT/"WorldColorBuffer.java"),str(CLIENT/"WorldUpNormal.java"),str(CLIENT/"PackEmissive.java"),
                         str(CLIENT/"ImmediateMeshGuard.java"),str(ROOT/"tools/ai/fixtures/bsl/WorldColorVertexHarness.java")],check=True)
         subprocess.run(["java","-cp",tmp+os.pathsep+cp,"com.yourname.radaraddon.client.WorldColorVertexHarness"],check=True)
 

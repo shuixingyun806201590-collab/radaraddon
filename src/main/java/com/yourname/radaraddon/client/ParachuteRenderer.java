@@ -6,6 +6,7 @@ import com.mojang.math.Axis;
 import com.yourname.radaraddon.parachute.ParachuteEntity;
 import com.yourname.radaraddon.parachute.ParachuteShape;
 import com.yourname.radaraddon.parachute.RoundShape;
+import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -15,6 +16,7 @@ import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.LivingEntity;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 
@@ -25,7 +27,8 @@ import org.joml.Matrix4f;
  * points, normals from the surface itself, so light rolls over the airfoil instead of stepping; the intakes at the
  * nose are dark; the outer ribs close the ends. The dye colour tints a fine ripstop texture (64 px over a 2.6 block
  * chord: a finer weave than a block, still pixel art), neighbouring cells a shade apart, the underside darker. Lines
- * fan from the risers at the shoulders to the ribs, the steering lines to the hands. A landed canopy is kept off the
+ * fan from the risers at the shoulders to the ribs, the steering lines to the rider's hands - where the pose really puts
+ * them (ParachutePose.arms, ParachuteShape.hand; they used to stop in the air above). A landed canopy is kept off the
  * ground it falls onto, and settles flat on it ({@link ParachuteShape#place}). Interpolated with the partial tick
  * throughout (opening, breathing, bank, pitch, collapse).
  * Top-level class.
@@ -133,12 +136,14 @@ public final class ParachuteRenderer extends EntityRenderer<ParachuteEntity> {
 					line(vc, m, nm, riser[p[0] >= 0.0 ? 1 : 0], p, light, 0xC9C9BE);
 				}
 			}
-			// steering lines: the outer cells' trailing edges to the hands
-			if (!landed && !cut) {
+			// steering lines: the outer cells' trailing edges to the rider's hands, as the pose holds them up
+			if (!landed && !cut && e.getFirstPassenger() instanceof LivingEntity rider) {
+				float[] arm = ParachutePose.arms(e, rider.tickCount + pt);
+				boolean slim = rider instanceof AbstractClientPlayer player && "slim".equals(player.getModelName());
 				for (int side = 0; side < 2; side++) {
 					double[] cell = cells[side == 0 ? 0 : ParachuteShape.CELLS - 1];
 					double[] p = at(cell, side == 0 ? -1.0 : 1.0, 1.0, false, time, pitch, bank, collapse, drape, ground);
-					double[] hand = {(side == 0 ? -1 : 1) * 0.36, 0.78, 0.10};
+					double[] hand = side == 0 ? ParachuteShape.hand(-1, arm[0], arm[2], slim) : ParachuteShape.hand(1, arm[1], -arm[2], slim);
 					line(vc, m, nm, hand, p, light, 0x9C9C92);
 				}
 			}

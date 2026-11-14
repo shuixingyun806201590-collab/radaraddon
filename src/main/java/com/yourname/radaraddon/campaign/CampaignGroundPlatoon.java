@@ -31,6 +31,10 @@ public final class CampaignGroundPlatoon {
 	public long holdUntil = -1;
 	public int fails;
 	public int zone;
+	/** PL-016 S5: a defenders' platoon's last goal reason (logged when it changes). */
+	public String siegeWhy = "";
+	/** GV-21 shared vision: soldier sightings that cued this platoon, and its own sightings passed to the soldiers (diagnostics). */
+	public int cued, shared;
 	public double homeX, homeZ;
 	/** Live march goal (node under attack) or NaN = patrol round home. */
 	public double goalX = Double.NaN, goalZ = Double.NaN;

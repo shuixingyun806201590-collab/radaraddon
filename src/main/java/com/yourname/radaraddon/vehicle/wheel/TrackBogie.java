@@ -37,9 +37,19 @@ public final class TrackBogie {
 		return j >= 1 && j <= n - 2 ? j : -1;
 	}
 
+	/** VV-2 同上，参加配对的格 lo..hi（{@link TrackPose#vvRange}），从 lo 起两两一组（geometry.bogie_mate 同式）。 */
+	public static int mate(int i, int n, int lo, int hi) {
+		return TrackPose.pairMate(i, lo, hi);
+	}
+
 	/** 本格交给物理的平衡肘标志：组内车头那格 {@link WheelCommand#TRACK_BOGIE_FRONT}、车尾那格 REAR；不成组 / 自己或同组那格负重轮打坏 → 0。 */
 	public static int role(int i, int n, boolean lostSelf, boolean lostMate) {
-		int j = mate(i, n);
+		return role(i, n, lostSelf, lostMate, 1, n - 2);
+	}
+
+	/** VV-2 同上，参加配对的格 lo..hi。 */
+	public static int role(int i, int n, boolean lostSelf, boolean lostMate, int lo, int hi) {
+		int j = mate(i, n, lo, hi);
 		if (j < 0 || lostSelf || lostMate) return 0;
 		return j > i ? WheelCommand.TRACK_BOGIE_FRONT : WheelCommand.TRACK_BOGIE_REAR;
 	}

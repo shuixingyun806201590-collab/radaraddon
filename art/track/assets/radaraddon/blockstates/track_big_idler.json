@@ -1,0 +1,34 @@
+{
+ "variants": {
+  "facing=north,side=left": {
+   "model": "radaraddon:block/track_big_end"
+  },
+  "facing=north,side=right": {
+   "model": "radaraddon:block/track_big_end"
+  },
+  "facing=east,side=left": {
+   "model": "radaraddon:block/track_big_end",
+   "y": 90
+  },
+  "facing=east,side=right": {
+   "model": "radaraddon:block/track_big_end",
+   "y": 90
+  },
+  "facing=south,side=left": {
+   "model": "radaraddon:block/track_big_end",
+   "y": 180
+  },
+  "facing=south,side=right": {
+   "model": "radaraddon:block/track_big_end",
+   "y": 180
+  },
+  "facing=west,side=left": {
+   "model": "radaraddon:block/track_big_end",
+   "y": 270
+  },
+  "facing=west,side=right": {
+   "model": "radaraddon:block/track_big_end",
+   "y": 270
+  }
+ }
+}

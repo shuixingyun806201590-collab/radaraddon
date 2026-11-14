@@ -2,14 +2,14 @@
  "errors": [],
  "models": {
   "light": {
-   "cubes": 170,
-   "bones": 23,
-   "item_cubes": 46
+   "cubes": 369,
+   "bones": 48,
+   "item_cubes": 76
   },
   "heavy": {
-   "cubes": 178,
-   "bones": 23,
-   "item_cubes": 46
+   "cubes": 930,
+   "bones": 48,
+   "item_cubes": 76
   }
  },
  "texture": {
@@ -17,7 +17,7 @@
    64,
    64
   ],
-  "sha256": "90dc4124a628a00973ccb819f3c203f7ef8b76d1453bdca07908343c0a87324f",
+  "sha256": "01aae62ad74f9951351fd9eb581a844df8cb3c4085f897f34f225f3f085abdb5",
   "transparent_regions": []
  },
  "checks": [

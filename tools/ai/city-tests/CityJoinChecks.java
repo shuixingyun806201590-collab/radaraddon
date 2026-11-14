@@ -88,6 +88,8 @@ final class CityJoinChecks {
                 if (s.wet(qx, qz) || plan.ponds.contains(CityPlan.cell(qx, qz))) continue;
                 Integer qt = tops.get(CityPlan.cell(qx, qz));
                 int low = qt != null ? qt : surface(s, plan, qx, qz, top);
+                // CITY-35: a block standing on the neighbour (a two-level quay's kerb over its paving) covers the face that high
+                while (low + 1 < top) { String nb = plan.get(qx, low + 1, qz); if (nb == null || nb.endsWith(":air") || nb.contains("water")) break; low++; }
                 if (low > top - 2) continue;
                 for (int y = low + 1; y < top; y++) if (earth(s, plan, x, y, z)) { m[2]++; if (where.size() < 18) where.add("earth face " + x + "," + y + "," + z); }
             }

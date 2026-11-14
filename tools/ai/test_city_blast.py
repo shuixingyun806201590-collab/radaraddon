@@ -21,7 +21,7 @@ MUTANTS = {
     # no room test: thick party walls of row houses judged ground
     'no-room': ('if (w.air(x + dx, k, z + dz) && !open(w, x + dx, k, z + dz)) return BUILDING;', '{}', ['plain', 'mc-river'], "a building's"),
     # out of doors only when nothing covers the column itself: paving under cornices, balconies, awnings a building's
-    'own-cover-only': ('return open >= 3 ? GROUND : BUILDING;', 'return BUILDING;', ['hill', 'coast'], 'paving back'),
+    'own-cover-only': ('return open >= 3 ? GROUND : BUILDING;', 'return BUILDING;', ['plain', 'coast'], 'cornice'),
     # no room looked for under a block: flat roofs of slabs, tiles and a glazed band judged ground
     'no-room-under': ('public static final int ROOM_UNDER = 4;', 'public static final int ROOM_UNDER = 0;', ['mc-river', 'capital'], "a building's"),
 }

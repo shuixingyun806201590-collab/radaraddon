@@ -474,7 +474,7 @@ public final class CampaignFront {
     /** 支线结束：没打掉的战区撤掉（不给奖励），支线防空车原地报废。 */
     private static void clearSide(ServerLevel l,CampaignSavedData d,CampaignSite s){
         for(int[] z:s.side)StrikeZoneOps.endCampaignZone(l,z[0]);s.side.clear();s.sidePos.clear();s.mlrs.clear();
-        for(CampaignUnit u:new ArrayList<>(d.units.values()))if(sideVehicle(u)&&u.group==group(s)&&u.alive()){u.hp=0;CampaignBases.destroy(l,d,u);}
+        for(CampaignUnit u:new ArrayList<>(d.units.values()))if(sideVehicle(u)&&u.group==group(s)&&u.alive()){if(CampaignSiegeTanks.siege(u))continue;u.hp=0;CampaignBases.destroy(l,d,u);} // PL-016 S5: site 1000+k's group -(2000+k) is a town's defenders'
         d.setDirty();
     }
     // ---------------- 拦截核弹机支线（CZ-1，NukeMission） ----------------

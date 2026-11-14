@@ -523,16 +523,16 @@ def static_checks():
                 and be.count('"TrackDropPx"') == 2,
                 "存档：新键 TrackDropPx（int）只在非 0 时写（默认档 / 同步包逐字节同）、读时夹、老档没有 = 0"))
     out.append(("return TrackPose.extension(hydroNow, activeDrop());" in method(be, "protected double extensionNow()")
-                and "return cellType() == TrackPose.SINGLE ? 0 : dropPx;" in method(be, "public int activeDrop()"),
+                and "return cellType() == TrackPose.SINGLE ? 0 : gearDrop();" in method(be, "public int activeDrop()"),
                 "物理：extensionNow = 液气 + 负重轮下移（单独一格只有主动轮，不下移）"))
     sb = method(base, "public void tick()") + base
     out.append(("WheelVec sa = sd == 0.0 ? anchor : anchor.addScaled(down, sd);" in base and "kind.travel + extensionNow() - sd" in base
                 and "return TrackPose.dropM(activeDrop());" in method(be, "protected double sampleDrop()"),
                 "地形探针：窗口跟着下移了的轮心系（挂点沿船体下挪、深度扣掉同样多），不把车体与负重轮之间的树冠 / 悬空方块当地面；默认 0 = 原式"))
     sh, sc = method(be, "public double[] shoe()"), method(be, "public double[] shoeCaps()")
-    out.append(("TrackPose.shoe(kind, type, endDy, endDz, dropPx)" in sh and "TrackDamage.bareShoe(kind, type, ld, endDz)" in sh
-                and "TrackSlackEnd.shoe(kind, type, ld, endDz)" in sh and "TrackPose.shoeCaps(kind, type, endDy, endDz, skirt, dropPx)" in sc
-                and "TrackDamage.bareShoeCaps(kind, type, endDy, endDz, skirt, dropPx)" in sc,
+    out.append(("TrackPose.shoe(kind, type, endDy, endDz, gearDrop(), big)" in sh and "TrackDamage.bareShoe(kind, type, ld, endDz)" in sh
+                and "TrackSlackEnd.shoe(kind, type, ld, endDz)" in sh and "TrackPose.shoeCaps(kind, type, endDy, endDz, skirt, gearDrop(), big)" in sc
+                and "TrackDamage.bareShoeCaps(kind, type, endDy, endDz, skirt, gearDrop())" in sc,
                 "接地外形：端轮按环带系 dy（留在方块上），上限按扳手 dy（挡泥板在方块上）"))
     sr = method(adj, "public static void setRowDrop(Level level, BlockPos pos, int px)")
     out.append(("isLiveMinecraftLevel(level)" in sr and "TrackPose.clampDrop(px)" in sr and "for (BlockPos p : row(level, pos))" in sr and "t.setDrop(v)" in sr,
@@ -558,7 +558,7 @@ def static_checks():
                 and "oy = worldPosition.getY()" in ea and "double[] c = endHubPx();" in ea,
                 "环带系 ↔ 船坞：断带排架 / 断口提示 / 打哪块板按 gearBaseY；端轮弧断口按方块系（endHubPx 留在方块上）"))
     ul = method(be, "public TrackLoop unwindLoop(@Nullable TrackUnwind u, boolean client, float partial)")
-    out.append(("TrackPose.endLift(kind, dyF, us[0], skirtF)" in ul and "return TrackLoop.of(kind, us, lyF, dzF, lyR, endDz, liftF, liftR, lost);" in ul
+    out.append(("TrackPose.endLift(kind, dyF, us[0], skirtF)" in ul and "return TrackLoop.of(kind, us, lyF, dzF, lyR, endDz, liftF, liftR, lost, loopOpts(n > 1 ? rowCell(0) : this));" in ul
                 and "u.row(us, lost, lyF, dzF, lyR, endDz, liftF, liftR," in ul,
                 "环带（服务端 / 断带）：端轮 dy 按 loopDy、随减震上下按扳手 dy（挡泥板截）"))
     cs, tt = method(be, "public WheelVec contactShip()"), method(be, "private void throwTrack(@Nullable TrackUnwind u)")
@@ -567,8 +567,8 @@ def static_checks():
     rb = method(be, "public AABB getRenderBoundingBox()")
     out.append(("if (activeDrop() > 0) box = box.expandTowards(0, -TrackPose.dropM(activeDrop()), 0);" in rb, "剔除框：往下多扩下移量"))
     pr, ll = method(rnd, "public void preRender("), method(rnd, "private int layoutLoop(")
-    out.append(("be.renderHydro(partialTick), be.activeDrop());" in pr and "poseStack.translate" not in pr
-                and "TrackLoop.of(kind, us, lyF, dzF, lyR, dzR, liftF, liftR, lost, goneF, goneR)" in ll
+    out.append(("be.renderHydro(partialTick), be.activeDrop(), be.bigCode());" in pr and "poseStack.translate" not in pr
+                and "TrackLoop.of(kind, us, lyF, dzF, lyR, dzR, liftF, liftR, lost, goneF, goneR, opts)" in ll
                 and "restY = drop == 0 ? TrackPose.bottomY(kind) : TrackPose.bottomY(kind) + drop;" in ll
                 and "c.setLostRestPx(drop == 0 ? rest : rest - drop);" in ll,
                 "画面：负重轮那一组按 TrackPose(drop) 下移、端轮那一组不动；环带在环带系求、板往下 D 画回方块系；打坏负重轮搭履带的高换回方块系"))
@@ -579,7 +579,7 @@ def static_checks():
                 "断带画面：车上的板从环带系往下 D、铺下的板按方块系"))
     out.append(("new Vec3(p.getX() + 0.5, p.getY(), p.getZ() + 0.5)" in tw and "cell.endHubPx()" in tw,
                 "端轮打飞出生点：方块系轮心（endHubPx，留在方块上）"))
-    out.append(("TrackDamage.part(t.kind(), t.cellType(), t.endDy(), t.endDz(), t.activeDrop(), sPx, yPx)" in arm,
+    out.append(("TrackDamage.part(t.kind(), t.cellType(), t.endDy(), t.endDz(), t.activeDrop(), sPx, yPx, t.bigCode())" in arm,
                 "命中部位：负重轮圆按下移、端轮仍在方块里"))
     for lang in ("zh_cn", "en_us"):
         d = json.loads(text(LANG / f"{lang}.json"))
@@ -672,8 +672,8 @@ def art_checks(drops=(0, 1, 4, 16, 50, 200, 512)):
                 f"常量：geometry.DROP_MIN / DROP_MAX = TrackPose（{G.DROP_MIN} / {G.DROP_MAX}）"))
     tpl, idx = text(ART / "preview/template.html"), text(ART / "preview/index.html")
     out.append(('id="drop"' in tpl and "dr.max = C.DROP_MAX" in tpl and '"DROP_MAX"' in text(ART / "build.py")
-                and '"DROP_MAX":' + str(G.DROP_MAX) in idx.replace(" ", "") and "endRoad(kind, type === FRONT_END, dy + dl, dz)" in tpl
-                and "[fo[0] + dl, fo[1]], [ro[0] + dl, ro[1]]" in tpl,
+                and '"DROP_MAX":' + str(G.DROP_MAX) in idx.replace(" ", "") and "endRoad(kind, type === FRONT_END, big ? dy : dy + dl, dz, big)" in tpl
+                and "const lyF = big[0] ? fo[0] : fo[0] + dAll, lyR = big[1] ? ro[0] : ro[0] + dAll;" in tpl and "[lyF, fo[1]], [lyR, ro[1]]" in tpl,
                 "预览：负重轮下移滑条（0..DROP_MAX；负重轮那一组下移、端轮不动、环带在环带系求）"))
     worst, where, cases, worst0 = 0.0, "", 0, 0.0
     for kind in G.KINDS:

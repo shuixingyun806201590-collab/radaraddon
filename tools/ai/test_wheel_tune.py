@@ -217,8 +217,9 @@ def static_checks(repo):
                 and "return kind().isTrack() ? WheelTune.HEIGHT : WheelTune.ROWS;" in beh,
                 "面板 0..50 档：汽车胎 4 行、履带 3 行（没有高度：负重轮上下移走扳手，量程不封顶）；改哪行交方块实体落地、当前值 = 上次改的那行"))
     out.append(("behaviours.add(new WheelTuneBehaviour(this, slot));" in base and "ValueBoxTransform tuneSlot()" in base
-                and "deckId, tune()));" in base and "return t == null ? WheelTune.DEFAULT : t.tune();" in base,
-                "基类：tuneSlot 非 null 才挂数值框；每 tick 的 WheelSpec 带 tune()；不能调的种类 = 默认"))
+                and "deckId, physicsTune()));" in base and "protected WheelTune physicsTune() {\n\t\treturn tune();" in base
+                and "return t == null ? WheelTune.DEFAULT : t.tune();" in base,
+                "基类：tuneSlot 非 null 才挂数值框；每 tick 的 WheelSpec 带 physicsTune()（默认 = tune()，IB-1 大号交错按层数另乘阻尼）；不能调的种类 = 默认"))
     out.append(("protected ValueBoxTransform tuneSlot()" in track and "TrackAdjust.row(level, worldPosition)" in track
                 and "t.applyTune(t.tune().with(row, step))" in track and "if (src != null && !src.tune().equals(tune())) applyTune(src.tune());" in track
                 and "protected ValueBoxTransform tuneSlot()" in tire,

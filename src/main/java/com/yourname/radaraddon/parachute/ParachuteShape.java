@@ -121,6 +121,28 @@ public final class ParachuteShape {
 		return new double[] {0.22 * side, 0.0, -0.05};
 	}
 
+	/** The vanilla player model as PlayerRenderer draws it: scaled 0.9375, the model's origin 1.501 over the feet. */
+	static final double MODEL_SCALE = 0.9375, MODEL_LIFT = 1.501;
+
+	/**
+	 * Where a jumper's hand is, in the canopy's frame (the shoulder line {@link #SHOULDER} over the feet; +x the jumper's
+	 * left, +z ahead) - the end of the paraglider's steering line (user 11-14: the lines stopped short of the hands, in
+	 * the air above them). The rider's feet are at the canopy's position and the body faces its heading (ParachuteEntity),
+	 * so this is the vanilla arm - pivot at (-5 / +5, 2 or 2.5 when slim, 0) px, the fist's end 10 px down the arm - turned
+	 * by the pose's own {@code xRot} / {@code zRot} (ParachutePose.arms; ModelPart turns Z, Y, X) and placed as
+	 * LivingEntityRenderer does (scale -1, -1, 1 then the player's 0.9375, the model 1.501 up). {@code side} -1: the right
+	 * arm (-x), +1: the left.
+	 */
+	public static double[] hand(int side, double xRot, double zRot, boolean slim) {
+		double px = 5.0 * side / 16.0, py = (slim ? 2.5 : 2.0) / 16.0;
+		double hx = (slim ? 0.5 : 1.0) * side / 16.0, hy = 10.0 / 16.0;            // the fist's end, mid-arm, down the arm
+		double cx = Math.cos(xRot), sx = Math.sin(xRot), cz = Math.cos(zRot), sz = Math.sin(zRot);
+		double y1 = hy * cx, z1 = hy * sx;                                           // about x
+		double x2 = hx * cz - y1 * sz, y2 = hx * sz + y1 * cz;                       // then about z
+		double mx = px + x2, my = py + y2, mz = z1;
+		return new double[] {MODEL_SCALE * mx, MODEL_SCALE * (MODEL_LIFT - my) - SHOULDER, -MODEL_SCALE * mz};
+	}
+
 	/** Pitch (nose down +) then bank (+: the canopy leans to +x, the jumper's left - into a left turn) about the pivot, deg. */
 	public static double[] frame(double[] p, double pitch, double bank) {
 		double a = Math.toRadians(pitch), ca = Math.cos(a), sa = Math.sin(a);

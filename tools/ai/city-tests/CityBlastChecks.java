@@ -13,7 +13,7 @@ import java.util.Set;
 /**
  * User 11-12 ("你看还能怎么跑吧 怎么升级 用各种各样地形去测试"): CITY-33's mending run over whole towns on every kind of ground. Each
  * scene's town (synthetic and the real 1.20.1 sites in terrain/) is built on its ground as the plan says, players leave blocks of
- * their own in it, bombs fall (on houses, on streets, anywhere the town built: quays, bridges, banks), water runs into holes beside
+ * their own in it, bombs fall (on houses, on streets, anywhere the town built with a face in the open: quays, bridges, banks), water runs into holes beside
  * it, players build into some craters; then the town mends as CampaignCityRepair does - at 24 hours the ground back and scaffolding
  * up (CityRepair.scaffold), at 48 the scaffolding down and the buildings back - and is checked against the town before the bombs.
  * Streets over water and bridge decks count as structures (their paving goes back at 48 hours), not in the street figures.
@@ -184,7 +184,9 @@ public class CityBlastChecks {
         World w = new World(s, plan);
         Random r = new Random(CityChecks.seedOf(s.name) ^ 0xB0B);
         List<long[]> blocks = new ArrayList<>();
-        plan.forEach((x, y, z, st) -> { if (!st.equals(CityPlan.AIR) && !fixture(st)) blocks.add(new long[]{x, y, z}); });
+        // anywhere the town built with a face in the open - above, or beside it (a shell into a bank's side): a bomb goes off on what it
+        // hits, not inside solid fill (CITY-34's fields changed the draw, and one went off 34 down in the fill under a street in mc-jungle)
+        plan.forEach((x, y, z, st) -> { if (!st.equals(CityPlan.AIR) && !fixture(st) && (w.air(x, y + 1, z) || w.air(x + 1, y, z) || w.air(x - 1, y, z) || w.air(x, y, z + 1) || w.air(x, y, z - 1))) blocks.add(new long[]{x, y, z}); });
         Map<Long, CityPlan.House> houseAt = new HashMap<>();
         for (CityPlan.House h : plan.houses)
             for (int x = h.rect[0]; x <= h.rect[2]; x++) for (int z = h.rect[1]; z <= h.rect[3]; z++) if (h.cells == null || h.cells.contains(CityPlan.cell(x, z))) houseAt.put(col(x, z), h);
@@ -200,15 +202,59 @@ public class CityBlastChecks {
             w.set(x, y, z, PLAYER);
             player.add(key(x, y, z));
         }
+        // what kind() makes of the fill 5 to 12 under a street - a crater into a high bank reaches it, the bombs here seldom do: ground
+        int fill = 0, fillGround = 0;
+        for (Map.Entry<Long, Integer> e : plan.street.entrySet()) {
+            int x = CityPlan.cellX(e.getKey()), z = CityPlan.cellZ(e.getKey()), lev = e.getValue();
+            if (structure(s, plan, x, z)) continue;
+            for (int y = lev - 12; y <= lev - 5; y++) {
+                String st = plan.get(x, y, z);
+                if (st == null || !solid(st)) continue;               // the town's fill only, not the ground it stands on
+                fill++;
+                if (CityRepair.kind(w, x, y, z) == CityRepair.GROUND) fillGround++;
+            }
+        }
+        // gated where the fill runs deep (1000 blocks or more: the hill and real sites 96-99%); by the water a share of it is called a
+        // building's (it comes back at 48 hours, not 24: coast 77%, riverside 75%, mc-desert 62% on 11-13) - reported
+        System.out.printf("  %s fill 5-12 under the streets: %d of %d judged ground%n", s.name, fillGround, fill);
+        check(fill < 1000 || fillGround * 100 >= fill * 90, s.name + ": the fill 5-12 under a street judged ground (" + fillGround + "/" + fill + ", 90% at least where it runs deep)");
+        // and of the paving under a cornice, a balcony, an awning (covered, open round it): ground - the bombs seldom hit just there
+        int underCover = 0, coverGround = 0;
+        for (Map.Entry<Long, Integer> e : plan.street.entrySet()) {
+            int x = CityPlan.cellX(e.getKey()), z = CityPlan.cellZ(e.getKey()), lev = e.getValue();
+            if (structure(s, plan, x, z) || CityRepairOpen.open(w, x, lev, z) || !CityBlastChecks.solid(w.at(x, lev, z))) continue;
+            int around = 0;
+            for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) if ((dx != 0 || dz != 0) && CityRepairOpen.open(w, x + dx, lev, z + dz)) around++;
+            if (around < 3) continue;                                  // a passage under a building is a building's
+            underCover++;
+            if (CityRepair.kind(w, x, lev, z) == CityRepair.GROUND) coverGround++;
+        }
+        System.out.printf("  %s paving under a cover, open round it: %d of %d judged ground%n", s.name, coverGround, underCover);
+        // (11-13: 80-96 % on the bench's towns; the rule's own-cover-only mutant 40-80 %)
+        check(underCover < 20 || coverGround * 100 >= underCover * 75, s.name + ": the paving under a cornice or an awning judged ground (" + coverGround + "/" + underCover + ", 75% at least where there are 20 or more)");
         // 2. bombs; each blast's blocks recorded as CampaignCityRepair does (the world still whole), then broken; water runs in
         Map<Long, Rec> recs = new HashMap<>();
         Map<Long, String> before = new HashMap<>();
         int bombs = 60;
         Set<Long> flooded = new HashSet<>();
-        for (int b = 0; b < bombs; b++) {
+        // previews (-Dblast.dump): 14 more bombs on the 48x48 already hit hardest, its houses and streets, for the pictures
+        int[] focus = null;
+        List<CityPlan.House> focusHouses = new ArrayList<>();
+        List<Long> focusStreets = new ArrayList<>();
+        for (int b = 0; b < bombs + (DUMP != null ? 14 : 0); b++) {
             int x, y, z;
             double pick = r.nextDouble();
-            if (pick < 0.45 && !plan.houses.isEmpty()) {
+            if (b >= bombs && focus == null) {
+                focus = window(recs.keySet(), 48);
+                for (CityPlan.House h : plan.houses) if (h.rect[0] >= focus[0] && h.rect[2] < focus[0] + 48 && h.rect[1] >= focus[1] && h.rect[3] < focus[1] + 48) focusHouses.add(h);
+                for (long c : streets) if (CityPlan.cellX(c) >= focus[0] + 4 && CityPlan.cellX(c) < focus[0] + 44 && CityPlan.cellZ(c) >= focus[1] + 4 && CityPlan.cellZ(c) < focus[1] + 44) focusStreets.add(c);
+            }
+            if (b >= bombs && pick < 0.6 && !focusHouses.isEmpty()) {
+                CityPlan.House h = focusHouses.get(r.nextInt(focusHouses.size()));
+                x = h.rect[0] + r.nextInt(h.rect[2] - h.rect[0] + 1); z = h.rect[1] + r.nextInt(h.rect[3] - h.rect[1] + 1); y = h.floor + 2 + r.nextInt(Math.max(1, h.height));
+            } else if (b >= bombs && !focusStreets.isEmpty()) {
+                long c = focusStreets.get(r.nextInt(focusStreets.size())); x = CityPlan.cellX(c); z = CityPlan.cellZ(c); y = plan.street.get(c);
+            } else if (pick < 0.45 && !plan.houses.isEmpty()) {
                 CityPlan.House h = plan.houses.get(r.nextInt(plan.houses.size()));
                 x = h.rect[0] + r.nextInt(h.rect[2] - h.rect[0] + 1); z = h.rect[1] + r.nextInt(h.rect[3] - h.rect[1] + 1); y = h.floor + 1 + r.nextInt(Math.max(1, h.height + 2));
             } else if (pick < 0.8 && !streets.isEmpty()) {
@@ -270,6 +316,14 @@ public class CityBlastChecks {
                 }
             }
         }
+        // previews (-Dblast.dump=<dir>): the 48x48 bombed hardest, before the bombs and after them
+        int[] win = DUMP == null ? null : focus;
+        if (win != null) {
+            Map<Long, String> was = new HashMap<>(before);
+            for (long k : flooded) was.putIfAbsent(k, AIR);
+            dump(w, s.name + "-0-before", win, k -> was.get(k));
+            dump(w, s.name + "-1-bombed", win, k -> null);
+        }
         // 3. players build into some craters afterwards
         Set<Long> later = new HashSet<>();
         List<Long> holes = new ArrayList<>(recs.keySet());
@@ -317,9 +371,11 @@ public class CityBlastChecks {
             paving++;
             if (w.at(kx(q.pos), ky(q.pos), kz(q.pos)).equals(q.state)) pavingBack++;
         }
+        if (win != null) dump(w, s.name + "-2-day1", win, k -> null);
         // 5. 48 hours: the scaffolding down, then the buildings back
         for (long k : scaffold) if (w.at(kx(k), ky(k), kz(k)).equals(SCAFFOLD)) w.set(kx(k), ky(k), kz(k), AIR);
         for (Rec q : all) if (!q.done) { putBack(w, q); q.done = true; }
+        if (win != null) dump(w, s.name + "-3-day2", win, k -> null);
         // 6. the town against itself before the bombs
         int wrong = 0, given = 0, moved = 0, left = 0, flood = 0;
         String wrongAt = "";
@@ -400,6 +456,53 @@ public class CityBlastChecks {
     /** A street over water or a bridge cell: a structure (its paving goes back with the buildings, at 48 hours). */
     static boolean structure(CityChecks.Scene s, CityPlan plan, int x, int z) {
         return s.wet(x, z) || plan.bridge.contains(CityPlan.cell(x, z));
+    }
+
+    static final String DUMP = System.getProperty("blast.dump");
+
+    /** {x0, z0, size}: the size x size window (8-block steps) holding the most of these positions. */
+    static int[] window(java.util.Collection<Long> at, int size) {
+        Map<Long, Integer> cells = new HashMap<>();
+        for (long k : at) cells.merge(col(Math.floorDiv(kx(k), 8), Math.floorDiv(kz(k), 8)), 1, Integer::sum);
+        int best = -1, bx = 0, bz = 0, n = size / 8;
+        for (long c : cells.keySet()) {
+            int cx = (int) (c >> 32), cz = (int) c;
+            for (int ox = cx - n + 1; ox <= cx; ox++)
+                for (int oz = cz - n + 1; oz <= cz; oz++) {
+                    int sum = 0;
+                    for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) sum += cells.getOrDefault(col(ox + i, oz + j), 0);
+                    if (sum > best) { best = sum; bx = ox * 8; bz = oz * 8; }
+                }
+        }
+        return new int[]{bx, bz, size};
+    }
+
+    /** The window as "x y z state" lines for tools/ai/mc-render (gzip): the town, the ground's top layers (grass on top), water. */
+    static void dump(World w, String name, int[] win, java.util.function.LongFunction<String> over) {
+        int lo = Integer.MAX_VALUE, hi = Integer.MIN_VALUE;
+        for (int x = win[0]; x < win[0] + win[2]; x++)
+            for (int z = win[1]; z < win[1] + win[2]; z++) {
+                lo = Math.min(lo, w.s.ground(x, z) - 3);
+                hi = Math.max(hi, Math.max(w.s.ground(x, z), w.s.water(x, z)) + 40);
+            }
+        try (java.io.PrintWriter out = new java.io.PrintWriter(new java.io.OutputStreamWriter(new java.util.zip.GZIPOutputStream(new java.io.FileOutputStream(new File(DUMP, name + ".txt.gz"))), "UTF-8"))) {
+            for (int x = win[0]; x < win[0] + win[2]; x++)
+                for (int z = win[1]; z < win[1] + win[2]; z++)
+                    for (int y = lo; y <= hi; y++) {
+                        long k = key(x, y, z);
+                        String st = over.apply(k);
+                        if (st == null) st = w.at(x, y, z);
+                        String p = path(st);
+                        if (p.equals("air")) continue;
+                        if (p.equals("water")) st = "minecraft:water[level=0]";
+                        else if (p.equals("scaffolding")) st = "minecraft:scaffolding[bottom=false,distance=0,waterlogged=false]";
+                        else if (p.equals("dirt") && w.plan.get(x, y, z) == null && y == w.s.ground(x, z) && path(w.at(x, y + 1, z)).equals("air") && !w.changed.containsKey(k)) st = "minecraft:grass_block[snowy=false]";
+                        out.println(x + " " + y + " " + z + " " + st);
+                    }
+        } catch (java.io.IOException e) {
+            throw new RuntimeException(e);
+        }
+        System.out.println("  dump " + name + " window " + win[0] + "," + win[1] + " size " + win[2]);
     }
 
     /** CityRepair.restore as CampaignCityRepair calls it: the journal is the plan (its state there, or none). */

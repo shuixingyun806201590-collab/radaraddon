@@ -320,7 +320,8 @@ def contracts(root, verbose):
     entry = read(root, "network/WheelVisualEntry.java")
     client = read(root, "client/WheelVisualsClient.java")
     # WD-1 修理包语义扩到车轮 → 协议 6（只改协议值）
-    check('PROTOCOL = "6"' in net and "协议 6" in net, "履带通道协议 6 且注释记了一行")
+    # GT-1 R1 修理包语义扩到巨型履带 → 协议 7（批量视觉包 3 不变）
+    check('PROTOCOL = "7"' in net and "协议 6" in net and "协议 7" in net, "履带通道协议 7 且注释记了一行（WD-1 协议 6 那行仍在）")
     check("registerMessage(3, WheelVisualsPacket.class, WheelVisualsPacket::encode, WheelVisualsPacket::decode" in net
           and "NetworkDirection.PLAY_TO_CLIENT" in net and "registerMessage(2, TrackRepairPacket.class" in net
           and net.count("registerMessage(") == 2 and net.count("NetworkDirection.PLAY_TO_SERVER") == 1

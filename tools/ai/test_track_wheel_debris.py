@@ -793,16 +793,16 @@ def static_checks():
     now = _method(be, "public void repairRowNow()")
     out.append(("c.endGone = false;" in now and "instanceof ThrownWheelEntity w) w.discard();" in now, "/trackbreak repair 整排修好也捡回掉下的端轮"))
     shoe, flags = _method(be, "public double[] shoe()"), _method(be, "protected int trackFlags()") + _method(be, "private int goneLost(TrackBlockEntity l)")
-    out.append(("if (endGone) return TrackSlackEnd.shoe(kind, type, ld, endDz);" in shoe and "int ld = TrackPose.loopDy(endDy, dropPx);" in shoe
-                and "if (endGone) return TrackSlackEnd.shoeCaps(kind, type, TrackPose.loopDy(endDy, dropPx), endDz, skirt);" in be
-                and "| goneLost(l) | bogieRole();" in flags and "TrackSlackEnd.wheelless(kind, cellType(), TrackPose.loopDy(endDy, dropPx), endDz, bare) ? WheelCommand.TRACK_LOST : 0" in flags
-                and "if (be instanceof TrackBlockEntity t && t.endGone) return WheelTuning.STEP_ASSIST_MAX;" in be
+    out.append(("if (endGone && big == 0) return TrackSlackEnd.shoe(kind, type, ld, endDz);" in shoe and "int ld = TrackPose.loopDy(endDy, gearDrop());" in shoe
+                and "if (endGone && big == 0) return TrackSlackEnd.shoeCaps(kind, type, TrackPose.loopDy(endDy, gearDrop()), endDz, skirt);" in be
+                and "| goneLost(l) | bogieRole();" in flags and "TrackSlackEnd.wheelless(kind, cellType(), TrackPose.loopDy(endDy, gearDrop()), endDz, bare) ? WheelCommand.TRACK_LOST : 0" in flags
+                and "if (be instanceof TrackBlockEntity t && t.endGone && code == 0) return WheelTuning.STEP_ASSIST_MAX;" in be
                 and "else if (n == 1 && endGone && state == TrackDamage.OK) throwTrack(null);" in be
                 and "else if (slackMove >= TrackDamage.SLACK_THROW) throwTrack(null);" in be,
                 "H2 物理（TU-1 A′ 端轮按环带系 dy = loopDy）：端轮掉了那格的接地外形换成环带同一个折回圆、越障回到 1 格、没剩轮子的格不接地；单独一格整圈甩掉；诱导轮坏开 4 m 甩带照旧"))
     rend, bones = _text(SRC / "client/TrackRenderer.java"), _text(WHEEL / "TrackBones.java")
     # M1 断轴骨骼由 TrackBones 定（臂对准断轴那段轴，test_track_assets 按模型几何核对）
-    out.append(("if (p.type != TrackPose.MID && endGone) b.stub = front ? IDLER : SPROCKET;" in bones
+    out.append(("if (p.type != TrackPose.MID && endGone && p.big == 0) b.stub = front ? IDLER : SPROCKET;" in bones
                 and "be.endGone()," in rend and "stubBone = b.stub < 0 ? null : TrackBones.NAMES[b.stub];" in rend
                 and "public void renderCubesOfBone(" in rend and "if (!TrackAxleCubes.axle(cube)) continue;" in rend
                 and "lost, goneF, goneR);" in rend and "if (loop == null) return 0;" in rend and "if (goneR) idlerDead = true;" in rend,
@@ -848,7 +848,7 @@ def static_checks():
                 "③ 破甲射流：带射流进这一格的点（射流线从这一域原点沿方向进格处，船坞坐标）找打在哪块板上；没有射流线 / 没穿过这格（绝对区）= 格中心"))
     loop = _text(WHEEL / "TrackLoop.java")
     out.append(("public static TrackLoop of(WheelKind kind, double[] us, int dyF, int dzF, int dyR, int dzR, double liftF, double liftR, boolean[] lost,\n\t\t\tboolean goneF, boolean goneR)" in loop
-                and "if (!goneF && !goneR) return of(kind, us, dyF, dzF, dyR, dzR, liftF, liftR, lost);" in loop,
+                and "if (!goneF && !goneR) return of(kind, us, dyF, dzF, dyR, dzR, liftF, liftR, lost, opts);" in loop,
                 "TrackLoop：缺端轮是新重载，原来的环带（Python / JS 同式那几个）一字不变"))
     # 模型契约：两种履带的 idler / sprocket 骨骼各正好一块 2×2 轮轴方块（车上只画它 = 断轴；地上不画它）
     ok = True

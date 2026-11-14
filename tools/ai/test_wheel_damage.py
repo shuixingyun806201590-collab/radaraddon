@@ -481,7 +481,9 @@ def contracts(root):
     rp = read(root, "network/TrackRepairPacket.java")
     rc = read(root, "client/TrackRepairClient.java")
     ev = read(root, W + "TrackWrenchEvents.java")
-    check('PROTOCOL = "6"' in net and "协议 6（WD-1" in net and net.count("registerMessage(") == 2, "协议：履带通道 radaraddon:track 协议 6（id 2 语义扩到车轮），注释记一行，包数不变")
+    # GT-1 R1 修理包语义再扩到巨型履带 → 协议 7（WD-1 那一行注释仍在）
+    check('PROTOCOL = "7"' in net and "协议 6（WD-1" in net and "协议 7（GT-1 R1" in net and net.count("registerMessage(") == 2,
+          "协议：履带通道 radaraddon:track 协议 7（WD-1 协议 6 id 2 语义扩到车轮、GT-1 R1 再扩到巨型履带），注释各记一行，包数不变")
     check("instanceof WheelBlockEntityBase t)) return;" in rp and "TrackBlockEntity.REPAIR_REACH" in rp and "t.repairTick(p)" in rp
           and '"radaraddon.track.repair.seated"' in rp and '"radaraddon.wheel.repair.seated"' in rp,
           "修理包：服务端接受 WheelBlockEntityBase（变量名 t、REPAIR_REACH 字面保留），坐着的提示按履带 / 车轮分")

@@ -263,10 +263,102 @@ public final class GroundTacRules {
 	// ---- GV-14 aggression (user 11-03: "它老躲，打不着 / 太闷 / 不够凶") ----
 	/** Reload cover only once hurt below this health (a healthy tank stays on its spot between rounds). */
 	public double peekHp = 0.7;
+	// ---- GV-21 WoT-style duel (user 11-12: "要做到WOT坦克世界那种ai") ----
+	/**
+	 * Hit in the open with a round in the breech and the shooter in sight: answer first - its gun is reloading now (bench 11-12
+	 * wenc_town: hit at 65 m, loaded, it drove 63 m to a scoot spot at 1-2 m/s under the gun and screened its own shot with smoke; first
+	 * round 10 s later). The move (and its smoke) comes once our round is away, or after {@code answerTicks} without one.
+	 */
+	public boolean returnFire = false;
+	public int answerTicks = 40;
+	/**
+	 * The target slipped out of sight within {@code rePeekTicks} of our last clear sight of it, the gun loaded: back onto where we saw it
+	 * from (at most {@code rePeekMax} m; bench 11-12 wenc_town: braking past a corner 1.5 m it stood 3 s blind, then searched).
+	 */
+	public boolean rePeek = false;
+	public int rePeekTicks = 60;
+	public double rePeekMax = 8.0, rePeekMin = 1.5;
+	/**
+	 * Firing spots whose gun line the gun cannot reach from the hull standing on the slope there (degrees relative to the hull; the T-72's
+	 * table floor is 13-24° down, 13 over the rear deck: the shallowest; +14 up) are refused, and a spot where the gun reports its limit
+	 * is left. {@code hullHalfLength}: the slope under the hull is read over this far each side along the target bearing.
+	 */
+	public boolean depressCheck = true;
+	public double gunDepression = 13.0, gunElevation = 14.0, hullHalfLength = 4.0;
+	/** Ticks the gun may report its limit on a spot with the target in sight before the spot is given up. */
+	public int limitTicks = 20;
+	/** GV-21: leave a spot where the gun reports its limit for limitTicks (off: the spot search's depressCheck is enough; the move crossed a mate's lane). */
+	public boolean limitMove = false;
+	/** GV-21: a hit taken while backing into reload cover does not turn it into a scoot (the cover is the move). */
+	public boolean peekKeep = false;
+	/** GV-21: a round only when a clear line was confirmed within this many ticks (0 = the held sight is enough, as before). */
+	public int fireLosAge = 0;
+	/** GV-21: on a spot where the eye sees the target over a wall the gun line cannot clear: leave it after limitTicks too (with depressCheck). */
+	public boolean gunBlockMove = false;
+	/** GV-21: after a round taken into reload cover, the next one only from a standing hull (stillSpeed). */
+	public boolean peekStill = false;
+	public double peekStillSpeed = 0.3;
+	/** GV-21: the fire gate's gun line checked like the firing-spot search's (from the trunnion with gunClearance). */
+	public boolean fireLineStrict = false;
+	/** GV-21 pressure: a person in sight and in reach from where the hull stands is fought from here before a spot is searched. */
+	public boolean fightWhereSeen = true;
 	// ---- GV-15 missiles (IFV heavy RCWS) ----
 	/** Missiles in use, and the range band they are fired in (m; the RCWS lock reaches 256 blocks along the barrel). */
 	public boolean missiles;
 	public double missileMin = 50.0, missileMax = 240.0;
+	// ---- GV-21 (user 11-13 "打墙压制和并列机枪都加上") ----
+	/**
+	 * Coaxial MG ({@link GroundCoax}): on a person in sight within {@code coaxRange} m, the main gun laid within {@code coaxCone}°; bursts
+	 * of coaxBurst rounds coaxGap ticks apart, coaxPause between bursts, a coaxBelt-round belt changed in coaxReload ticks, coaxAmmo in all;
+	 * each round scattered coaxSigma° and doing coaxDamage to what it hits (a player has 20; armour applies).
+	 */
+	public boolean coax = true;
+	public double coaxRange = 350.0, coaxCone = 3.0, coaxSigma = 0.35;
+	public int coaxBurst = 8, coaxGap = 2, coaxPause = 16, coaxBelt = 250, coaxReload = 160, coaxAmmo = 2000;
+	public float coaxDamage = 5.0f;
+	/**
+	 * HE suppression: a person seen in the last {@code suppressAge} ticks who went out of sight behind cover - the gun line to its last
+	 * spot cut by the ground within {@code suppressNear} m of it (its cover, not a crest in front of us, at least suppressMinDist m out) -
+	 * gets up to {@code suppressRounds} HE rounds into that cover while the tank closes or flanks. Never at a heard or reported spot.
+	 * {@code heVsPersons}: the gun loads HE while its target is a person (AP against hulls).
+	 */
+	public boolean suppress = true, heVsPersons = true;
+	public int suppressAge = 160, suppressRounds = 2;
+	public double suppressNear = 8.0, suppressMinDist = 20.0, suppressLead = 2.0, suppressLeadMax = 6.0;
+	// ---- GV-21 P3 team play (user 11-14 "坦克之间的协同") ----
+	/**
+	 * A hull a member saw destroyed (gone in plain sight) goes over the platoon net: a mate that does not see it itself drops its track at
+	 * once instead of searching its last spot (bench grp3v3_urban: two mates searched a wreck for 25 s). Kept {@code killedTtl} ticks.
+	 */
+	public boolean shareKills = true;
+	public int killedTtl = 1200;
+	/**
+	 * Fire distribution (user 11-14 "协同"): of the armed hulls in our own sight, one no platoon mate engages scores {@code spreadBonus} -
+	 * no enemy gun fires unopposed while two of ours shoot one hull. AI-vs-AI 3v3 (with shareKills) against the old rules 20-10-2 over 32
+	 * fights (killed 75, lost 55); against three still gunners never worse, faster.
+	 */
+	public boolean spread = true;
+	public double spreadBonus = 1.0;
+	/**
+	 * Focus fire (off): a hull in our own sight that mates engage scores {@code focusBonus} per such mate (at most two). On hulls we only
+	 * know of it turned the gun away from the one in front of it (AI-vs-AI 10-19); own sight only it is a wash (16-14), and distribution
+	 * beats it 18-12.
+	 */
+	public boolean focus = false;
+	public double focusBonus = 1.0;
+	/**
+	 * A firing spot standing in a mate's line of fire to our target costs {@code laneCost} as one with a mate in our own line does. Off: no
+	 * gain against still gunners, AI-vs-AI 3v3 13-17 (lost 69 for 62 even).
+	 */
+	public boolean laneBack = false;
+	/**
+	 * The flank point at about the current range (clamped to flankRangeMin..flankRange) rather than flankRange (a town is narrower than
+	 * 250 m: the point fell outside it); no flank spot for {@code flankGiveUp} ticks → fight from an ordinary spot, no flank on that target
+	 * for {@code flankBan} ticks.
+	 */
+	public boolean flankNear = false;   // off: the town 3v3 / 3v1 got worse (the flankers drove round the block alone and were picked off)
+	public double flankRangeMin = 80.0;
+	public int flankGiveUp = 160, flankBan = 600;
 
 	/**
 	 * GV-15: the infantry fighting vehicle with the heavy autocannon RCWS (user 11-03): autocannon to 220 m (CBC 200 m/s round, 2 rounds
@@ -294,6 +386,13 @@ public final class GroundTacRules {
 		r.emptyLook = Integer.MAX_VALUE;
 		r.breakHold = 200;
 		r.scootApproachMax = 1000.0;
+		// GV-21 was trained on the T-72 (its gun table, its reload): the IFV keeps the values before it
+		r.rePeek = false;
+		r.depressCheck = false;
+		// GV-21: the IFV's autocannon is its own anti-personnel gun (no coax, no HE swap); suppression rounds stay the T-72's
+		r.coax = false;
+		r.suppress = false;
+		r.heVsPersons = false;
 		return r;
 	}
 

@@ -18,6 +18,8 @@ public final class GroundTrack {
 	/** Tick since which the target has been about still (speed under GroundTacRules.stillSpeed); -1 when moving. */
 	public long stillSince = -1;
 	public boolean shared;
+	/** GV-21 P3: the last tick a mate's fix was merged into this track (MIN = never). */
+	public long sharedTick = Long.MIN_VALUE;
 	public boolean used;
 	/** Shots this vehicle fired at it (report / replay). */
 	public int shots;
@@ -46,6 +48,7 @@ public final class GroundTrack {
 		obsTick = Long.MIN_VALUE;
 		used = false;
 		shared = false;
+		sharedTick = Long.MIN_VALUE;
 		lastSeen = Long.MIN_VALUE;
 		losTick = Long.MIN_VALUE;
 		losCheckTick = Long.MIN_VALUE;

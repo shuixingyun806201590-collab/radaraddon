@@ -27,11 +27,21 @@ NAV = SRC / "ai/ground/nav"
 BRIDGE = SRC / "ai/ground/GroundNavBridge.java"
 HARNESS = REPO / "tools/ai/ground_nav"
 CHAIN = REPO / "tools/ai/ground/GroundChainBench.java"
+# PL-016 S5: the defenders' hull cells (w_sector_*); every suite that compiles CHAIN needs these too
+SIEGE = [SRC / "campaign/siege" / f"{n}.java" for n in ("SiegeSpotPatch", "SiegeSpotSearch", "SiegeSpotCheck", "SiegeCapture")]
 
 # GV-20：真实生成器造的世界上的行军（WorldScenes）；汽车在城镇主街、钢桁架桥、隧道还到不了（卡片第 5 段，只门不翻、不下水）
 W_T72 = ["w_bridge", "w_tunnel", "w_truss", "w_fill", "w_cut", "w_town", "w_capital", "w_ring"]
 W_CAR = ["car_w_bridge", "car_w_fill", "car_w_cut", "car_w_capital", "car_w_ring", "car_w_town", "car_w_tunnel"]
 W_CAR_OPEN = ["car_w_truss"]
+# PL-016 S5（用户 11-12「坦克在城区里动弹不得」）：守城坦克从游戏同款建车格（13×13 平地方格、车头朝南）开到广场。门只设今天到得了的；
+# 首都 c1（机场区出不来，PARTIAL）、c3（窄巷擦墙 133 次、超时），山城 h1（台地与街网不连通，PARTIAL）是城镇导航的遗留项（S5 卡第 7 段），只门不翻、
+# 不下水；山城 h2 / h3 / h4 / h5 的种子旁导出格上没有严格平整的建车格（起点不生成）
+W_SECTOR = ["w_sector_c2", "w_sector_c4", "w_sector_c6", "w_sector_h6"]
+W_SECTOR_CLEAN = W_SECTOR
+# (11-14: the capital the integrate generator builds now has no room for a hull round sector 3 / 5 - no defender is built there and
+# no march is made; the siege checks count such sectors)
+W_SECTOR_OPEN = ["w_sector_c1", "w_sector_h1"]
 GW_DIR = None
 # 真车闭环场景与门（时限 = GV-2 场景时限 × 1.5，GroundChainBench.TIME_FACTOR）
 CAR_SCEN = ["car_flat", "car_hills_gentle", "car_craters", "car_village", "car_uturn", "car_side_goal"]
@@ -80,6 +90,13 @@ GATES = [
     *[(s, "deepWater", "<=", 0, "GV-20 不下深水（不从桥 / 路堤掉下去）") for s in W_T72 + W_CAR + W_CAR_OPEN],
     *[(s, "solidHits", "<=", 0, "GV-20 车体角不进墙 / 护栏 / 树（能碾的长椅、栅栏不算）") for s in W_T72 + W_CAR],
     ("car_w_cut", "time", "<=", 80.0, "GV-20 汽车按自家净距规划：长路堑 63 s（按 T-72 净距的路线要 98 s）"),
+    # ---- PL-016 S5 守城坦克：扇区建车格 → 广场 ----
+    *[(s, "arrived", ">=", 1, "S5 守城坦克开到广场") for s in W_SECTOR],
+    *[(s, "partial", "<=", 0, "S5 广场可达（不是替代终点）") for s in W_SECTOR],
+    *[(s, "failed", "<=", 0, "S5 导航未放弃") for s in W_SECTOR],
+    *[(s, "flip", "<=", 0, "S5 不翻") for s in W_SECTOR + W_SECTOR_OPEN],
+    *[(s, "deepWater", "<=", 0, "S5 不下深水") for s in W_SECTOR + W_SECTOR_OPEN],
+    *[(s, "solidHits", "<=", 0, "S5 车体角不进墙") for s in W_SECTOR_CLEAN],
 ]
 # 变异：(名字, 原文, 改成, 跑哪些场景, 期望失败的 (场景, 指标))
 MUTANTS = [
@@ -168,6 +185,7 @@ GOTO_MUTANTS = [
 def compile_and_run(javac, java, folder, mode, only=None, bridge_src=None, overrides=None):
     files = [gv1.WHEEL / f"{n}.java" for n in gv1.PURE_WHEEL] + [gv1.GROUND / f"{n}.java" for n in gv1.PURE_GROUND]
     files += sorted(NAV.glob("*.java")) + [bridge_src or BRIDGE, gv1.HULL, gv1.CAR_HULL, gv1.BENCH] + sorted(HARNESS.glob("*.java")) + [CHAIN]
+    files += SIEGE
     if overrides:   # GV-10 变异：换掉导航 / 驾驶员里的一个文件
         files = [overrides.get(f, f) for f in files]
     out_dir = Path(folder) / "classes"
@@ -206,8 +224,8 @@ def check(metrics, gates, limit_time=True):
             fails.append(f"{scen}.{key}: {shown} ({label})")
     if limit_time:
         for scen, m in metrics.items():
-            if scen in W_CAR_OPEN:
-                continue   # GV-20: open items (card section 5), gated on no flip / no deep water only
+            if scen in W_CAR_OPEN or scen in W_SECTOR_OPEN:
+                continue   # GV-20 / PL-016 S5: open items (cards), gated on no flip / no deep water only
             if "time" in m and "timeLimit" in m:
                 ok = m["time"] < m["timeLimit"] - 0.1
                 rows.append((ok, scen, "time", f"{m['time']:.1f} < {m['timeLimit']:.0f}", "时限内结束"))

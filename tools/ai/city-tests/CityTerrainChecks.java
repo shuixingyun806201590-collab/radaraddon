@@ -6,7 +6,7 @@ import java.util.*;
  * CITY-26 gates (user 11-05, the real-terrain capitals: streets and lots cut into a hill as level shelves, its face standing 20 and
  * more high: "我更希望你是把山平缓一点 然后在上面盖有坡度的街道 ... 有河有水你直接搭桥就是了 ... 如果是湖泊的话也就是围起来加上栏杆罢了"),
  * from the plan and the terrain only. Inside the town (2 short of its radius), between two neighbouring dry columns neither of
- * which is under something built (a house, a landmark, the fort, the station, the airport and its banks, a flak pit, a bridge, the harbour's
+ * which is under something built - nor both left as they lay (CITY-34) - (a house, a landmark, the fort, the station, the airport and its banks, a flak pit, a bridge, the harbour's
  * or the naval base's works): the ground's top (the column of earth, stone, masonry and paving standing on the ground below) differs by 16 at most;
  * by 10 or more in 0.3 % of the columns at most; where it differs by 4 or more the face is masonry (a retaining wall), not open
  * earth or the hill as it lay (0.05 % at most). On the shore of the town's open water each free dry column is walled and railed
@@ -61,6 +61,16 @@ final class CityTerrainChecks {
         return b;
     }
 
+    /**
+     * CITY-34: a column the town left as it lay (its grade given back: CityGrading.release) - known only with the ground as it lay;
+     * a step between two such columns is the land's own, not the town's.
+     */
+    static boolean asItLay(CityTerrain s0, CityPlan plan, int x, int z) {
+        if (s0 == null || plan.graded == null) return false;
+        int l = plan.graded.at(x, z);
+        return l == Integer.MIN_VALUE || l == s0.ground(x, z);
+    }
+
     /** Open water (a river, a lake, the sea; not a puddle the town built over). */
     static boolean water(CityChecks.Scene s, CityPlan plan, int x, int z) {
         return s.water(x, z) > s.ground(x, z) && !plan.ponds.contains(CityPlan.cell(x, z));
@@ -100,6 +110,7 @@ final class CityTerrainChecks {
                     int qx = x + d[0], qz = z + d[1];
                     long q = CityPlan.cell(qx, qz);
                     if (Math.hypot(qx - cx, qz - cz) > R || built.contains(q) || water(s, plan, qx, qz)) continue;
+                    if (asItLay(s0, plan, x, z) && asItLay(s0, plan, qx, qz)) continue;   // CITY-34: the ground the town left alone is not its face
                     int u = tops.computeIfAbsent(q, k -> top(s, plan, CityPlan.cellX(k), CityPlan.cellZ(k)));
                     int dd = Math.abs(t - u);
                     if (dd < 3) continue;
@@ -115,12 +126,14 @@ final class CityTerrainChecks {
                     }
                     if (open) { m[4]++; if (where != null && m[4] <= 4) where.add("open face " + dd + " at " + hx + "," + hz + " under " + (hx == x && hz == z ? qx + "," + qz : x + "," + z)); }
                 }
-                // the shore: a dry column beside open water
+                // the shore: a dry column beside open water (CITY-35: the town's - a shore left as it lay beyond its uneven edge is not)
+                if (asItLay(s0, plan, x, z) && !plan.footprint.isEmpty() && !plan.footprint.contains(c) && Math.hypot(x - cx, z - cz) > CityPlanner.edge(p, CityChecks.seedOf(s.name), cx, cz, s.entry, x, z)) continue;
                 int w = Integer.MIN_VALUE;
                 for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) if (water(s, plan, x + d[0], z + d[1]) && !plan.bridge.contains(CityPlan.cell(x + d[0], z + d[1]))) w = Math.max(w, s.water(x + d[0], z + d[1]));
                 if (w == Integer.MIN_VALUE) continue;
                 m[5]++;
-                boolean done = plan.embankment.contains(c) || plan.street.containsKey(c) || plan.airportBanks.containsKey(c);   // the airport's banks: its own lips and dams (TK-012)
+                boolean done = plan.embankment.contains(c) || plan.street.containsKey(c) || plan.airportBanks.containsKey(c)   // the airport's banks: its own lips and dams (TK-012)
+                        || plan.rail.contains(c) || plan.railWorks.contains(c);   // CITY-35: the freight line on its bank along the water (a bay of the uneven edge)
                 if (!done) { m[6]++; if (where != null && m[6] <= 3) where.add("open shore at " + x + "," + z + (System.getProperty("city.why") != null ? " (port water " + plan.portWater.contains(c) + ", ground " + s.ground(x, z) + ", top " + t + ", water " + w + ", block " + plan.get(x, t, z) + "/" + plan.get(x, t + 1, z) + ", emb " + plan.embankment.contains(c) + ", quay " + plan.quay.contains(c) + ", breakwater " + plan.breakwater.contains(c) + ", moles " + plan.moles.contains(c) + ", water beside " + w + ")" : "")); }
                 if (t < w) { m[7]++; if (where != null && m[7] <= 3) where.add("shore under the water at " + x + "," + z + " (" + t + " < " + w + ")"); }
             }

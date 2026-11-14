@@ -556,13 +556,23 @@ public final class PeriscopeFeedCapture {
      * @param wetSafe 玩家在水中：主 RT 抓帧前备份画面，抓完还原（直写 feed 水下易黑）
      */
     private static boolean captureOnceGpu(Minecraft mc, Slot s, float partialTick, boolean wetSafe) {
-        if (com.yourname.radaraddon.client.ShaderPipelineCompat.skipNestedLevelRender()) return false;
+        String probeFeed = wetSafe ? "periscope_main" : HAS_SHADER ? "periscope_direct" : "periscope_plain";
+        if (com.yourname.radaraddon.client.ShaderPipelineCompat.skipNestedLevelRender()) {
+            NestedLevelProbe.skipped(probeFeed);
+            return false;
+        }
         PeriscopeViewPose pose = PeriscopePoseHelper.resolve(mc.level, s.peri);
-        if (pose == null) return false;
+        if (pose == null) {
+            NestedLevelProbe.skipped(probeFeed);
+            return false;
+        }
 
         BlockPos tipBlock = BlockPos.containing(pose.tip);
         BlockPos tipAbove = BlockPos.containing(pose.tip.x, pose.tip.y + 0.12, pose.tip.z);
-        if (!mc.level.hasChunkAt(tipBlock) || !mc.level.hasChunkAt(tipAbove)) return false;
+        if (!mc.level.hasChunkAt(tipBlock) || !mc.level.hasChunkAt(tipAbove)) {
+            NestedLevelProbe.skipped(probeFeed);
+            return false;
+        }
         s.tipInWater = mc.level.getFluidState(tipBlock).is(net.minecraft.tags.FluidTags.WATER)
                 || mc.level.getFluidState(tipAbove).is(net.minecraft.tags.FluidTags.WATER);
         if (s.tipInWater != s.lastTipWater) {
@@ -575,7 +585,12 @@ public final class PeriscopeFeedCapture {
         Entity prevCam = mc.getCameraEntity();
         boolean prevHideGui = mc.options.hideGui;
         RenderTarget main = mc.getMainRenderTarget();
-        if (main == null || s.target == null) return false;
+        if (main == null || s.target == null) {
+            NestedLevelProbe.skipped(probeFeed);
+            return false;
+        }
+        long probeStart = NestedLevelProbe.begin();
+        boolean probeDelivered = false;
 
         int fullW = main.width;
         int fullH = main.height;
@@ -609,6 +624,7 @@ public final class PeriscopeFeedCapture {
                 forceCameraPose(mc, pose.tip, pose.yaw, pose.pitch);
                 mc.gameRenderer.renderLevel(partialTick, System.nanoTime(), new PoseStack());
                 blitFullToFeed(s, mc.getMainRenderTarget() != null ? mc.getMainRenderTarget() : main);
+                probeDelivered = true;
             } else if (HAS_SHADER) {
                 // 尽量直写 feed，避免污染玩家已画好的主画面
                 s.target.bindWrite(true);
@@ -620,6 +636,7 @@ public final class PeriscopeFeedCapture {
                 RenderTarget after = mc.getMainRenderTarget();
                 if (after != null && after.frameBufferId != s.target.frameBufferId) {
                     blitFullToFeed(s, after);
+                    probeDelivered = true;
                 }
             } else {
                 main.bindWrite(true);
@@ -629,6 +646,7 @@ public final class PeriscopeFeedCapture {
                 forceCameraPose(mc, pose.tip, pose.yaw, pose.pitch);
                 mc.gameRenderer.renderLevel(partialTick, System.nanoTime(), new PoseStack());
                 blitFullToFeed(s, main);
+                probeDelivered = true;
             }
             return true;
         } finally {
@@ -646,6 +664,7 @@ public final class PeriscopeFeedCapture {
                 RenderSystem.viewport(0, 0, fullW, fullH);
             }
             FeedCaptureGlState.restore(mc, FeedCaptureGlState.push(mc));
+            NestedLevelProbe.end(probeFeed, probeStart, probeDelivered);
         }
     }
 

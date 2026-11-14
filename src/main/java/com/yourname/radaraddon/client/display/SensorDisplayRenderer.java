@@ -6,6 +6,7 @@ import com.yourname.radaraddon.block.SensorDisplayBlock;
 import com.yourname.radaraddon.block.entity.SensorDisplayBlockEntity;
 import com.yourname.radaraddon.display.SensorDisplayMode;
 import com.yourname.radaraddon.display.SensorDisplayLayout;
+import com.yourname.radaraddon.client.ScreenGlow;
 import com.yourname.radaraddon.client.display.DesignatorFeedCapture;
 import com.yourname.radaraddon.client.display.MissileChaseFeedCapture;
 import com.yourname.radaraddon.client.display.OptClientSettings;
@@ -224,7 +225,7 @@ public class SensorDisplayRenderer implements BlockEntityRenderer<SensorDisplayB
 
         // Letterbox chrome
         if (!hudGlass && (side < contentW - 0.01f || side < contentH - 0.01f)) {
-            VertexConsumer chrome = buffers.getBuffer(RenderType.text(SOLID_WHITE));
+            VertexConsumer chrome = ScreenGlow.buffer(buffers, SOLID_WHITE, false);
             quad(chrome, mat, 0, 0, contentW, contentH, -0.003f,
                     0xFF010806, 0f, 0f, 1f, 1f, FULL_BRIGHT);
             quad(chrome, mat, 0, 0, contentW, contentH, -0.002f,
@@ -266,23 +267,22 @@ public class SensorDisplayRenderer implements BlockEntityRenderer<SensorDisplayB
             }
             float strip = PpiModeButtons.STRIP_U0;
             float feedW = side * strip;
-            VertexConsumer solid = buffers.getBuffer(RenderType.text(SOLID_WHITE));
+            VertexConsumer solid = ScreenGlow.buffer(buffers, SOLID_WHITE, false);
             quad(solid, mat, ox, oy, ox + side, oy + side, 0.0002f,
                     0xFF020608, 0f, 0f, 1f, 1f, FULL_BRIGHT);
             if (feed != null && OptClientSettings.quality() != OptClientSettings.Quality.OFF) {
-                VertexConsumer fv = buffers.getBuffer(RenderType.text(feed));
+                VertexConsumer fv = ScreenGlow.buffer(buffers, feed, false);
                 quad(fv, mat, ox, oy, ox + feedW, oy + side, 0.0008f,
                         0xFFFFFFFF, 0f, 1f, 1f, 0f, FULL_BRIGHT);
             }
-            VertexConsumer hv = buffers.getBuffer(RenderType.textSeeThrough(tex));
+            VertexConsumer hv = ScreenGlow.buffer(buffers, tex, true);
             quad(hv, mat, ox, oy, ox + feedW, oy + side, 0.0016f,
                     0xFFFFFFFF, 0f, 0f, strip, 1f, FULL_BRIGHT);
-            VertexConsumer keys = buffers.getBuffer(RenderType.text(tex));
+            VertexConsumer keys = ScreenGlow.buffer(buffers, tex, false);
             quad(keys, mat, ox + feedW, oy, ox + side, oy + side, 0.0018f,
                     0xFFFFFFFF, strip, 0f, 1f, 1f, FULL_BRIGHT);
         } else {
-            VertexConsumer vc = buffers.getBuffer(hudGlass
-                    ? RenderType.textSeeThrough(tex) : RenderType.text(tex));
+            VertexConsumer vc = ScreenGlow.buffer(buffers, tex, hudGlass);
             int tint = hudGlass ? 0xFFFFFFFF : 0xFFFFFFFF;
             quad(vc, mat, ox, oy, ox + side, oy + side, 0.001f,
                     tint, 0f, 0f, 1f, 1f, FULL_BRIGHT);
@@ -304,13 +304,13 @@ public class SensorDisplayRenderer implements BlockEntityRenderer<SensorDisplayB
                     float y0 = oy + v0 * side;
                     float x1 = ox + u1 * side;
                     float y1 = oy + v1 * side;
-                    VertexConsumer fv = buffers.getBuffer(
-                            RenderType.text(MissileChaseFeedCapture.textureLocation()));
+                    VertexConsumer fv = ScreenGlow.buffer(buffers,
+                            MissileChaseFeedCapture.textureLocation(), false);
                     // FBO V 翻转
                     quad(fv, mat, x0, y0, x1, y1, 0.0014f,
                             0xFFFFFFFF, 0f, 1f, 1f, 0f, FULL_BRIGHT);
                     // HUD（十字/状态）再叠回窗口区
-                    VertexConsumer hv = buffers.getBuffer(RenderType.textSeeThrough(tex));
+                    VertexConsumer hv = ScreenGlow.buffer(buffers, tex, true);
                     quad(hv, mat, x0, y0, x1, y1, 0.0017f,
                             0xFFFFFFFF, u0, v0, u1, v1, FULL_BRIGHT);
                 }

@@ -42,6 +42,8 @@ public final class TrackLoopCache {
 	private final double[][] rest = {new double[0], new double[0]};
 	private int solves, countSolves, exactSolves;
 	private boolean blend, exact;
+	/** 环带选项（{@link TrackLoop#opts}：BE-1 两头大端轮、VV-2 VVSS 托带轮）；变了缓存全作废（{@link #setOpts}）。 */
+	private int opts;
 	/**
 	 * 块数缓存（只由 kind / 格数 / 两端端轮偏移决定）。两端偏移逐个比（原来 31 进制散列：dy 有 35 档、超过 31，不同偏移会撞成同一个键，
 	 * 如 (dyF, 0, 32, dzR) 与 (dyF, 1, 1, dzR)，块数不重算）。
@@ -94,6 +96,15 @@ public final class TrackLoopCache {
 		return blend;
 	}
 
+	/** 设环带选项（每帧由排尾格给：大端轮装上 / 拆掉会变）；变了 A / B 与块数全作废。 */
+	public void setOpts(int o) {
+		if (o == opts) return;
+		opts = o;
+		valid[A] = false;
+		valid[B] = false;
+		countCells = -1;
+	}
+
 	/** 本帧输入跳得太多（{@link #JUMP_PX}）：不用 A / B，调 {@link #solveExact}。 */
 	public boolean exact() {
 		return exact;
@@ -103,7 +114,7 @@ public final class TrackLoopCache {
 	public TrackLoop solveExact(WheelKind kind, double[] usNow, int dyF, int dzF, int dyR, int dzR, double liftF, double liftR, boolean[] lost,
 			boolean goneF, boolean goneR) {
 		exactSolves++;
-		return TrackLoop.of(kind, usNow, dyF, dzF, dyR, dzR, liftF, liftR, lost, goneF, goneR);
+		return TrackLoop.of(kind, usNow, dyF, dzF, dyR, dzR, liftF, liftR, lost, goneF, goneR, opts);
 	}
 
 	/** 这一 tick 的环带（单独一格主动轮没了 = null）。 */
@@ -169,7 +180,7 @@ public final class TrackLoopCache {
 	private void ensureCount(WheelKind k, int n, int dyF, int dzF, int dyR, int dzR) {
 		int[] e = countEnds;
 		if (countKind == k && countCells == n && e[0] == dyF && e[1] == dzF && e[2] == dyR && e[3] == dzR) return;
-		count = TrackLoop.linkCount(k, n, dyF, dzF, dyR, dzR);
+		count = TrackLoop.linkCount(k, n, dyF, dzF, dyR, dzR, opts);
 		countSolves++;
 		countKind = k;
 		countCells = n;
@@ -226,7 +237,7 @@ public final class TrackLoopCache {
 		lost[s] = ll;
 		gone[s][0] = gf;
 		gone[s][1] = gr;
-		TrackLoop lp = TrackLoop.of(k, uu, dyF, dzF, dyR, dzR, liftF, liftR, ll, gf, gr);
+		TrackLoop lp = TrackLoop.of(k, uu, dyF, dzF, dyR, dzR, liftF, liftR, ll, gf, gr, opts);
 		solves++;
 		loop[s] = lp;
 		valid[s] = true;

@@ -23,7 +23,7 @@ import org.joml.Matrix4f;
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class BlueprintReviewWorldRenderer {
 
-    private static final ImmediateMeshGuard MESH = ImmediateMeshGuard.worldColor("blueprint_review", 512);
+    private static final ImmediateMeshGuard MESH = ImmediateMeshGuard.worldGlow("blueprint_review", 512);
 
     private BlueprintReviewWorldRenderer() {}
 
