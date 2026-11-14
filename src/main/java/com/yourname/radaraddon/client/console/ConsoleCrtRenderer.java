@@ -2,6 +2,7 @@ package com.yourname.radaraddon.client.console;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.yourname.radaraddon.client.ScreenGlow;
 import com.yourname.radaraddon.client.display.AScopePainter;
 import com.yourname.radaraddon.client.display.BScopePainter;
 import com.yourname.radaraddon.client.display.CrtOverlay;
@@ -154,7 +155,7 @@ public final class ConsoleCrtRenderer {
         }
         float x0 = ConsoleCrtGate.SCREEN_INSET, y0 = ConsoleCrtGate.SCREEN_INSET;
         float x1 = part.w - ConsoleCrtGate.SCREEN_INSET, y1 = part.h - ConsoleCrtGate.SCREEN_INSET;
-        VertexConsumer vc = buffers.getBuffer(RenderType.text(tex));
+        VertexConsumer vc = ScreenGlow.buffer(buffers, tex, false);
         // 画布 y 向下、面坐标 y 向上：v = 1 在底边；逆时针（从 +z 看）
         vertex(vc, mat, x0, y0, 0f, 1f);
         vertex(vc, mat, x1, y0, 1f, 1f);

@@ -44,7 +44,7 @@ import java.util.concurrent.ConcurrentHashMap;
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
 public final class AesaBeamRenderer {
 
-    private static final ImmediateMeshGuard MESH = ImmediateMeshGuard.worldColor("aesa", 8192);
+    private static final ImmediateMeshGuard MESH = ImmediateMeshGuard.worldGlow("aesa", 8192);
     private static final double NEAR_DIST = 96.0;
     private static final double FAN_LEN = 18.0;
     private static final int SEGMENTS = 14;
