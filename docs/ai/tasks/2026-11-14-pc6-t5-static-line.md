@@ -136,6 +136,13 @@
 - [ ] `git merge-tree` 与整合线无冲突
 
 ## 6 结果（执行者填）
+- 提交：`feat/pc6-t5-static-line`（基线 integrate-20261014@20dc4267d），提交号见推送记录。
+- 做了：第 3 段全部（纯计算、穿戴、钢索与挂钩、跳伞灯与口令、独立通道、背包层、钢索渲染、T-5 伞衣、姿势、侧滚、资源）。
+- 偏离：28 片没改共用的 `GORES`（旧测试 R10 用固定片号量宽度，改了会挂），改成只给伞兵伞的 `T5_GORES` 重载；`ParachuteRenderer` 圆伞仍调 `RoundCanopyDraw.draw(…, true)`（旧测试钉了 `RoundCanopyDraw.draw(`），由它转给 `drawT5`。
+- 离线验证（编译通过 ≠ 本条）：`python tools/ai/test_t5_static_line.py` 97/97，变异 17/17；旧测试 `test_parachute` 123/123、`test_paraglider_lines_smoke` 22/22、`test_retro_chute` 124/124、`test_drag_chute` 93/93、`test_rappel` 54/54、`test_rappel_mp` 19/19、`test_rappel_topout` 13/13、`test_rappel_anchor_model` 15/15；`build_parachute_demo.py` 生成成功。回归：新测试在基线上 A0（`t5Clock` 等不存在）编译即失败。
+- 编译：本环境无 Gradle / MC jar，改动的 30 个 Java 文件只做了 javac 语法解析。**编译待整合线 `compileJava`。**
+- 运行：全部待实机（第 4 段游戏内 1–11）。
+- 美术预览（按模型方块和贴图平均色渲染，非游戏截图）：`docs/ai/previews/parachute/pc6-t5-preview.png`。
 
 ## 7 风险与未知
 - 出舱时 VS 是否把飞机速度带给玩家：带了，伞在身后拖着开；没带，就竖着开。两种都不出错，只影响观感。
