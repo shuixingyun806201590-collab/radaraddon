@@ -26,6 +26,7 @@
 | 对射像 WoT：看得见打不着（俯角）、退掩体被当击毁、炮线跨路缘、步兵坦克共享视野（GV-21） | [ground-wot-duel](ground-wot-duel.md) |
 | 对人压迫：并列机枪、向藏身的墙打高爆（GV-21） | [ground-coax-suppress](ground-coax-suppress.md) |
 | 排协同：火力分配、击毁共享、不去搜残骸（GV-21 P3） | [ground-team-play](ground-team-play.md) |
+| 城里开得拉跨：广场干等（静态等待不原地转）、给停着的友车一直让路、台阶街锁低档、实机遥测文件（GV-21 P4） | [ground-city-mobility](ground-city-mobility.md) |
 | 开轮式车（汽车：不原地转、电子差速、转弯圆、倒车，GV-10） | [ground-wheeled](ground-wheeled.md) |
 | 战役接入（`/campaign config ground_ai 0` 回退静态 T-72） | [ground-campaign](ground-campaign.md) |
 | TR-6 履带重调后的再标定 | [ground-tr6-retune](ground-tr6-retune.md) |

@@ -42,6 +42,10 @@ SHARED = ["tac_shared_cross", "tac_shared_cross_off"]
 SUPPRESS = ["tac_suppress"]
 # GV-21 P3 (user 11-14 "坦克之间的协同"): a platoon of three against three still gunners (open; the town, the reports repeated every 30 s)
 TEAM = ["grp3v3_open_s1", "grp3v3_urban_s1", "grp3v3_urban_s2", "grp3v3_urban_s4"]
+# GV-21 P4: the town 3v3 against three gunners is judged on all nine seeds (P3 gated seed 1 alone; the P4 nav fixes turned it from a
+# win into a time-out and s2 / s6 from a loss / time-out into wins - one seed flips with unrelated changes). P3 baseline 7-0-2, P4 8-0-1
+URBAN9 = [f"grp3v3_urban_s{s}" for s in range(1, 10)]
+URBAN9_WINS = 7
 # GV-13 duels against a hull that dies after 4 hits (normal: 4 s reload / 4 hits kill us; hard: 3 s / 3 hits), three gunner seeds each
 DUEL = [f"tac_duel_{k}_s{s}" for k in ("open", "ridge", "urban") for s in (1, 2, 3)]
 HARD = [f"tac_hard_{k}_s{s}" for k in ("open", "ridge", "urban") for s in (1, 2, 3)]
@@ -66,12 +70,15 @@ W_ENC = [f"wenc_{b}{v}" for b in ("bridge", "tunnel", "truss", "town", "capital"
 W_ENC_OPEN = ["wenc_truss_ifv"]
 GW_DIR = None
 GATES = [
+    ("wenc_capital", "navStuck", "<=", 3, "GV-21 P4 首都遭遇不卡死（路灯在右前、楼在后、离路线 56° 低于 60° 原地转向线：每条弧线都擦角，原地等 100 s，旧 15 次卡住）"),
     ("wenc_town", "lostIdleMax", "<=", 1.0, "GV-21 城镇遭遇不在看不见处干等（已装填、3 s 内看见过、站着不动 ≤ 1 s；山城俯角：换到炮够得着的位置）"),
     ("grp3v3_urban_s1", "wreckSearch", "<=", 2.0, "GV-21 P3 击毁共享：僚车不去搜 / 接近已被击毁的目标（旧 4.3 车·秒）"),
     ("grp3v3_urban_s2", "wreckSearch", "<=", 2.0, "GV-21 P3 击毁共享：同上（旧 19.3 车·秒）"),
     ("grp3v3_urban_s4", "wreckSearch", "<=", 2.0, "GV-21 P3 烟里打掉的也算击毁（旧 74.7 车·秒：开炮那辆的航迹被友车坐标盖成共享、烟里击毁不认）"),
     ("grp3v3_open_s1", "grpWin", ">=", 1, "GV-21 P3 三车对三个固定炮手（开阔地）打赢"),
-    ("grp3v3_urban_s1", "grpWin", ">=", 1, "GV-21 P3 三车对三个固定炮手（城区）打赢"),
+    ("grp3v3_urban_s1", "yieldMax", "<=", 10.0, "GV-21 P4 僚车不给停在街上掩蔽的车长一直让路（让 6 s 后按挡路处理、绕行；旧 27 s）"),
+    ("grp3v3_urban_s6", "yieldMax", "<=", 10.0, "GV-21 P4 同上（旧 13.8 s、超时平局）"),
+    ("tm3_open_s1", "blindShots", "<=", 0, "GV-21 P3 AI 对 AI：友车报告来的目标不朝烟里打（只打自己看着进烟的）"),
     ("tac_suppress", "suppressShots", ">=", 1, "GV-21 打墙压制：刚躲到墙后的人，向他藏身的墙打高爆弹（只打亲眼看见、刚消失的）"),
     ("tac_still_1", "coaxHits", ">=", 5, "GV-21 并列机枪：300 m 外的人身上至少中 5 发"),
     ("tac_still_1", "coaxFirstT", "<=", 1.5, "GV-21 并列机枪：发现后 1.5 s 内开火（比主炮早）"),
@@ -366,8 +373,8 @@ MUTANTS = [
      [("unit", "net_trim_lost")]),
     ("烟里打掉的不算击毁", "GroundSense.java", "if (blockedNow && rules.reloadTicks > rules.shotKillTicks", "if (false && rules.reloadTicks > rules.shotKillTicks", "grp3v3_urban_s4",
      [("grp3v3_urban_s4", "wreckSearch")]),
-    ("友军报告来的目标也朝烟里打", "GroundPlanner.java", "inSmokeLately && ownSighting && t.speed()", "inSmokeLately && t.speed()", "grp3v3_urban_s2",
-     [("grp3v3_urban_s2", "blindShots")]),
+    ("友军报告来的目标也朝烟里打", "GroundPlanner.java", "inSmokeLately && ownSighting && t.speed()", "inSmokeLately && t.speed()", "tm3_open_s1",
+     [("tm3_open_s1", "blindShots")]),
     ("不打墙压制", "GroundTacRules.java", "public boolean suppress = true, heVsPersons = true;", "public boolean suppress = false, heVsPersons = true;", "tac_suppress",
      [("tac_suppress", "suppressShots")]),
     ("搜索时吞掉压制弹", "GroundPlanner.java", "o.fire = o.suppress;   // GV-21", "o.fire = false;   // GV-21", "tac_suppress", [("tac_suppress", "suppressShots")]),
@@ -382,6 +389,10 @@ MUTANTS = [
      [("mir_urban_s5", "quietMax")]),
     ("跟线限速按投影进度读（冲过短路线的弯、停在终点旁 8 m：限速 0 僵住）", "../nav/GroundRouteFollower.java",
      "double s0 = Math.max(0.0, route.length() - Math.max(remaining, toGoal));", "double s0 = progress;", "mir_urban_s3", [("mir_urban_s3", "quietMax")]),
+    ("静态等待不原地转向（首都广场路灯与楼之间干等）", "../nav/GroundLocal.java", "public double staticPivotAngle = Math.toRadians(15.0);",
+     "public double staticPivotAngle = Math.toRadians(360.0);", "wenc_capital", [("wenc_capital", "navStuck")]),
+    ("停着的友车挡路就一直让", "../nav/GroundLocal.java", "public int parkedYieldTicks = 120;", "public int parkedYieldTicks = 1000000;", "grp3v3_urban_s1",
+     [("grp3v3_urban_s1", "yieldMax")]),
     ("危险区不交给寻路", "GroundTactician.java", "nav.avoid(order.avoidX, order.avoidZ, order.avoidR, order.avoidCost, order.avoidTtl);", "", "tac_break",
      [("tac_break", "avoids")]),
 ]
@@ -474,6 +485,13 @@ def main():
         sys.exit(1)
     metrics, conv = chain.parse(out)
     rows, fails = chain.check(metrics, [g for g in GATES if args.only is None or g[0] in args.only.split(",")], limit_time=False)
+    if args.only is None:
+        wins = sum(1 for s in URBAN9 if metrics.get(s, {}).get("grpWin", 0) > 0)
+        ok = wins >= URBAN9_WINS and all(s in metrics for s in URBAN9)
+        rows.append((ok, "grp3v3_urban_s1-9", "wins", f"{wins} >= {URBAN9_WINS}",
+                     "GV-21 P3 / P4 三车对三个固定炮手（城区）九个种子胜 ≥ 7（P3 基线 7-0-2；单个种子的胜负随无关改动翻转）"))
+        if not ok:
+            fails.append(f"grp3v3_urban_s1-9 wins {wins} < {URBAN9_WINS}")
     for k, v in sorted(conv.items()):
         rows.append((v == 1, "unit", k, str(v), "单元检查"))
         if v != 1:

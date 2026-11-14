@@ -44,6 +44,19 @@ public final class GroundLocal {
 	public final GroundModel model;
 	public double horizon = 8.0, dt = 0.4, firstPhase = 2.5, lookSeconds = 1.2, lookMin = 4.0, pursuitGain = 2.0;
 	public double contactMargin = 1.0, marginGrowth = 0.25, marginCap = 3.0, friendMargin = 1.0, lowerPriorityMargin = 0.5, reverseSpeed, pivotAngle = Math.toRadians(60.0);
+	/** GV-21 P4: a tracked hull whose best choice is standing still on terrain (no traffic) turns in place toward the aim beyond this error. */
+	public double staticPivotAngle = Math.toRadians(15.0);
+	/**
+	 * GV-21 P4: yielding this many ticks to contacts that all stand still (speed and predicted motion below {@code parkedSpeed} m/s,
+	 * {@code parkedMove} m over the horizon) is a parked hull in the way, not traffic: the pilot is told it is blocked there (penalty,
+	 * replan, give up after its blocked-replan limit). City platoon: a wingman yielded 30 s to its leader parked in cover in the street.
+	 */
+	public int parkedYieldTicks = 120;
+	public double parkedSpeed = 0.3, parkedMove = 0.5;
+	private long parkedSince = -1;
+	private boolean anyMovingHit;
+	private int hitContact = -1;
+	private double parkX, parkZ, parkOwnX, parkOwnZ;
 	public double wLateral = 0.4, wHeading = 3.0, wSpeed = 0.3, wClear = 0.3, wReverse = 6.0, wStop = 4.0, wTurn = 0.3, wTruncate = 2.0, stopMargin = 1.0;
 	/** GV-10 car: extra reverse penalty per metre of distance to the aim beyond {@code carReverseFree} (short backing manoeuvres stay cheap). */
 	public double carReversePerMeter = 0.5, carReverseFree = 12.0;
@@ -96,6 +109,8 @@ public final class GroundLocal {
 	public boolean trace;
 	/** Outputs of the last decision. */
 	public boolean blocked, staticBlocked, decided;
+	/** GV-21 P4: this decision's static block is a parked hull (the pilot penalises a hull-sized area at it, as a stuck spot). */
+	public boolean blockParked;
 	public double blockX, blockZ, bestScore;
 	public int bestIndex = -1, admissible;
 	public final double[] bestX = new double[STEPS + 1], bestZ = new double[STEPS + 1];
@@ -172,8 +187,10 @@ public final class GroundLocal {
 		goal0 = hasRoute ? Math.max(dist0, follower.remaining()) : dist0;
 		blocked = false;
 		staticBlocked = false;
+		blockParked = false;
 		decided = true;
 		anyDynamicHit = false;
+		anyMovingHit = false;
 		bestIndex = -1;
 		bestScore = Double.NEGATIVE_INFINITY;
 		admissible = 0;
@@ -324,6 +341,34 @@ public final class GroundLocal {
 			// waiting for traffic (some candidate met a contact) is yielding; in a higher-priority vehicle's corridor it counts toward
 			// backing off, elsewhere (the vehicle with the right of way, or a player in the way) it is free waiting
 			boolean yield = anyDynamicHit;
+			// GV-21 P4: the best standing candidate turns in place toward the aim after firstPhase, but standing still was executed as a
+			// plain stop: a tracked hull 56° off its route (under the 60° pivot rule), a lamp post ahead-right, a building behind, every arc
+			// clipping a corner, waited 100 s in a capital square (user 11-14 "城市里面机动很拉跨"). Static wait (no traffic in any
+			// candidate): turn in place now when the corners clear the turn
+			if (!yield && !model.car() && !reverseOnly && Math.abs(v0) < 0.5 && dist0 > 1.5 && Math.abs(err) > staticPivotAngle && cap > 0.3
+					&& pivotFeasible(own.x, own.z, own.heading, aim)) {
+				intent.pivot(aim, "pivot-unwedge");
+				bestX[0] = own.x;
+				bestZ[0] = own.z;
+				bestCount = 1;
+				return;
+			}
+			if (!yield || anyMovingHit) parkedSince = -1;
+			else if (parkedSince < 0) {
+				parkedSince = tick;
+				parkOwnX = own.x;
+				parkOwnZ = own.z;
+			}
+			else if (tick - parkedSince >= parkedYieldTicks) {
+				// GV-21 P4: yielding to a parked hull does not end; hand the pilot a static block at it (it penalises the spot and replans)
+				blocked = true;
+				staticBlocked = true;
+				blockParked = true;
+				blockX = parkX;
+				blockZ = parkZ;
+				intent.stop("yield-parked", false);
+				return;
+			}
 			intent.stop(yield ? "yield" : "wait", false);
 			if (!yield) waitTicks += 2;
 			else if (nContacts > 0 && reservations != null && inPriorityCorridor(own.x, own.z)) yieldTicks += 2;
@@ -334,6 +379,8 @@ public final class GroundLocal {
 			// a creeping candidate (cm/s toward a blocked hull) is still waiting; only real motion resets the escalation
 			waitTicks = 0;
 			yieldTicks = 0;
+			// a parked-hull wait ends once the hull has really moved off (one backing decision does not reset it)
+			if (GroundNavMath.hypot(own.x - parkOwnX, own.z - parkOwnZ) > 3.0) parkedSince = -1;
 		}
 		double curvature = bestOmega / Math.max(Math.abs(v0), 1.0);
 		intent.drive(bestV, curvature, bestH1, bestV < 0.0 ? "reverse" : hasRoute ? "route" : "seek");
@@ -486,6 +533,17 @@ public final class GroundLocal {
 				hit = true;
 				dynamicHit = true;
 				anyDynamicHit = true;
+				// GV-21 P4: a contact that moves (or is predicted to) is traffic; one that stands still may be parked in the way
+				GroundContact hc = contacts[hitContact];
+				int hb = hitContact * (STEPS + 1);
+				if (trace) System.out.println(String.format(java.util.Locale.ROOT, "    hit contact id %d kind %d v %.2f predicted move %.2f", hc.id, hc.kind, GroundNavMath.hypot(hc.vx, hc.vz),
+						GroundNavMath.hypot(cpx[hb + STEPS] - cpx[hb], cpz[hb + STEPS] - cpz[hb])));
+				if (GroundNavMath.hypot(hc.vx, hc.vz) >= parkedSpeed || GroundNavMath.hypot(cpx[hb + STEPS] - cpx[hb], cpz[hb + STEPS] - cpz[hb]) > parkedMove) {
+					anyMovingHit = true;
+				} else {
+					parkX = hc.x;
+					parkZ = hc.z;
+				}
 			}
 			if (hit) {
 				collideStep = k;
@@ -575,7 +633,7 @@ public final class GroundLocal {
 		penalty += wTerrain * extraCost + wLateralMax * lateralMax;
 		double score = progress - wLateral * lateral - wHeading * hErr - wSpeed * Math.abs(vTarget - cap) + wClear * Math.min(minClear, 3.0) - penalty;
 		// after waitEscalateTicks of waiting on terrain (not traffic), backing off is the way out: reversing stops costing, waiting does
-		boolean waited = waitTicks >= waitEscalateTicks || yieldTicks >= waitEscalateTicks || reverseOnly;
+		boolean waited = waitTicks >= waitEscalateTicks || yieldTicks >= waitEscalateTicks || reverseOnly || parkedSince >= 0 && tick - parkedSince >= parkedYieldTicks;   // GV-21 P4: parked hull ahead: back out
 		if (vTarget < 0.0 && !waited) score -= wReverse;
 		// GV-10: a car does not travel backwards — reversing toward a far aim costs per metre (it turns around forward instead)
 		if (vTarget < 0.0 && !waited && model.car()) score -= carReversePerMeter * Math.max(0.0, goal0 - carReverseFree);
@@ -733,6 +791,7 @@ public final class GroundLocal {
 	 */
 	private boolean dynamicHit(double px, double pz, double ph, double x, double z, double h, int k) {
 		for (int i = 0; i < nContacts; i++) {
+			hitContact = i;
 			if (contactHit(i, x, z, h, k, touching[i])) return true;
 			if (touching[i] && friendBox(i)) {
 				// GV-7: between samples too (a reversing turn 7.4 m from a parked mate swept its nose into it between two samples)

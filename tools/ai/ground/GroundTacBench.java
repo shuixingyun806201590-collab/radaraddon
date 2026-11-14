@@ -502,12 +502,14 @@ public final class GroundTacBench {
 		}
 		// GV-21 P3 (user 11-14 "坦克之间的协同"): three T-72s against one hard gunner (a player's tank: it can shoot one at a time), against
 		// three spread 40 m apart (open, a crest in front of each side, the town), and three against three AI T-72s
-		// (the suite runs the gated ones - grp3v3_open_s1, grp3v3_urban_s1 / s2 / s4 (s4: the kill in the smoke); --train all, seeds 1..9)
+		// (the suite runs the gated ones - grp3v3_open_s1, grp3v3_urban_s1..s9 (GV-21 P4: judged on all nine; s4: the kill in the smoke),
+		// tm3_open_s1 (GV-21 P4: the AI-vs-AI fight where a mate's report fired into the smoke without the own-sighting rule); --train all)
 		for (int seed = 1; seed <= (trainSeeds ? 9 : 2); seed++) {
 			double[][] three = {{-30, 60}, {-45, 40}, {-45, 80}};
 			if (!trainSeeds) {
 				if (seed == 1) l.add(group("grp3v3_open_s1", ScenarioLib.std(), three, ScenarioLib.EAST, new double[][] {{230, 20}, {240, 60}, {230, 100}}, 1, false));
-				for (int us : seed == 1 ? new int[] {1} : new int[] {2, 4}) {
+				if (seed == 1) l.add(teamFight("tm3_open_s1", ScenarioLib.std(), three, ScenarioLib.EAST, new double[][] {{230, 60}, {245, 80}, {245, 40}}, ScenarioLib.WEST, 1));
+				for (int us : seed == 1 ? new int[] {1, 3, 5, 7, 9} : new int[] {2, 4, 6, 8}) {
 					l.add(group("grp3v3_urban_s" + us, town(), new double[][] {{55, -50}, {55, -65}, {55, -80}}, ScenarioLib.NORTH,
 							new double[][] {{185, 105}, {130, 145}, {80, 65}}, us, false));
 				}
@@ -1445,7 +1447,7 @@ public final class GroundTacBench {
 				branch = "face";
 			} else {
 				k.intent = GroundNavBridge.toDrive(in, own, pilot.arrived());
-				branch = in == null ? "nav" : "nav:" + in.why;
+				branch = in == null ? "nav" : "nav:" + in.why + String.format(Locale.ROOT, "@%.1f/tc%.1f", in.speed, cap);
 			}
 			k.intentAge = 0.0;
 		}
@@ -1560,6 +1562,8 @@ public final class GroundTacBench {
 		double ourWipeT = -1;
 		int focusShots = 0, wreckHits = 0, ownShots = 0;
 		int wreckSearchTicks = 0;   // GV-21 P3: tank-ticks spent searching for / closing on a target already destroyed
+		int[] yieldRun = new int[n];   // GV-21 P4: per tank, the current run of ticks standing yielding to traffic (nav "yield")
+		int yieldMaxTicks = 0;
 		Tgt[] proxies = new Tgt[n];
 		if (teamMode) {
 			for (int i = 0; i < n; i++) {
@@ -2132,13 +2136,37 @@ public final class GroundTacBench {
 			travelled0 += Math.abs(tanks[0].gs().speed()) * DT;   // GV-20
 			// GV-20 debugging: -Dtac.trace=scenario prints tank 0 once a second (-Dtac.every=ticks)
 			if (sc.name.equals(System.getProperty("tac.trace")) && tick % Integer.getInteger("tac.every", 20) == 0) {
-				for (int i = 0; i < (teamMode ? n : 1); i++) {
+				for (int i = 0; i < (teamMode || Boolean.getBoolean("tac.traceAll") ? n : 1); i++) {
 					GroundState g = tanks[i].gs();
-					System.err.println(String.format(Locale.ROOT, "TT %s %.2f #%d x %.2f z %.2f v %.2f yaw %.0f mode %s hp %.2f wall %.3f drv %s", sc.name, tick * DT, i, g.x(), g.z(),
-							g.speed(), Math.toDegrees(GroundNavBridge.yawToNavHeading(g.yaw())), tacs[i].memory.mode, crews[i].hp, tanks[i].wallPush,
+					System.err.println(String.format(Locale.ROOT, "TT %s %.2f #%d x %.2f z %.2f v %.2f pitch %.1f gear %d eng %.2f yaw %.0f mode %s hp %.2f wall %.3f drv %s", sc.name, tick * DT, i, g.x(), g.z(),
+							g.speed(), Math.toDegrees(g.pitch()), tanks[i].solver.gearbox().gear(), tanks[i].solver.gearbox().engine(), Math.toDegrees(GroundNavBridge.yawToNavHeading(g.yaw())), tacs[i].memory.mode, crews[i].hp, tanks[i].wallPush,
 							(tanks[i].lastOut == null ? "-" : String.valueOf(tanks[i].lastOut.status())) + " " + navs[i].branch + " | " + tacs[i].order.why.replace(' ', '_') + " brk " + String.format(Locale.ROOT, "%.1f,%.1f", tacs[i].memory.breakX, tacs[i].memory.breakZ)
-							+ " pilot " + pilots[i].mode + (pilots[i].route() == null ? " noroute" : String.format(Locale.ROOT, " st%d len %.1f prog %.1f goal %.1f,%.1f", pilots[i].route().status,
-									pilots[i].route().length(), pilots[i].follower.progress, pilots[i].route().goalX, pilots[i].route().goalZ))));
+							+ " pilot " + pilots[i].mode + (pilots[i].route() == null ? " noroute" : String.format(Locale.ROOT, " st%d len %.1f prog %.1f goal %.1f,%.1f cap %.1f capHere %.1f", pilots[i].route().status,
+									pilots[i].route().length(), pilots[i].follower.progress, pilots[i].route().goalX, pilots[i].route().goalZ, pilots[i].follower.cap,
+									pilots[i].route().capAt(pilots[i].follower.progress)))));
+				}
+			}
+			// GV-21 P4 debugging: -Dtac.local=scenario -Dtac.localFrom/To=s [-Dtac.localTank=i] turn on that tank's local-planner candidate trace (stdout)
+			if (sc.name.equals(System.getProperty("tac.local"))) {
+				double tl = tick * DT;
+				int lt = Math.min(n - 1, Integer.getInteger("tac.localTank", 0));
+				pilots[lt].local.trace = tl >= Double.parseDouble(System.getProperty("tac.localFrom", "0")) && tl < Double.parseDouble(System.getProperty("tac.localTo", "1"));
+				if (pilots[lt].local.trace && System.getProperty("tac.localMap") != null) {
+					GroundState g0 = tanks[lt].gs();
+					GroundRoute rr = pilots[lt].route();
+					if (rr != null) {
+						StringBuilder rl = new StringBuilder(String.format(Locale.ROOT, "ROUTE prog %.1f hdg %.0f:", pilots[lt].follower.progress, Math.toDegrees(g0.yaw())));
+						for (int q = 0; q < rr.n(); q++) rl.append(String.format(Locale.ROOT, " (%.1f,%.1f)", rr.x[q], rr.z[q]));
+						System.out.println(rl);
+					}
+					for (int dz = -12; dz <= 12; dz++) {
+						StringBuilder ml = new StringBuilder(String.format(Locale.ROOT, "MAP z%6.1f ", g0.z() + dz));
+						for (int dx = -12; dx <= 12; dx++) {
+							int c8 = pilots[lt].map.clear8At(g0.x() + dx, g0.z() + dz);
+							ml.append(dx == 0 && dz == 0 ? " @@" : String.format(Locale.ROOT, "%3d", Math.max(-9, Math.min(99, c8))));
+						}
+						System.out.println(ml);
+					}
 				}
 			}
 			// GV-21 P3 debugging: -Dtac.trk=scenario prints each tank's target track once a second
@@ -2196,6 +2224,9 @@ public final class GroundTacBench {
 			// metrics per tick
 			for (int i = 0; i < n; i++) {
 				GroundTactician tc = tacs[i];
+				// GV-21 P4: the longest stand of one living tank yielding (a wingman yielded 30 s to its leader parked in cover in the street)
+				yieldRun[i] = !crews[i].dead && navs[i].branch.startsWith("nav:yield@") && Math.abs(tanks[i].gs().speed()) < 0.3 ? yieldRun[i] + 1 : 0;
+				if (yieldRun[i] > yieldMaxTicks) yieldMaxTicks = yieldRun[i];
 				if (!crews[i].dead && (tc.memory.mode == GroundMode.SEARCH || tc.memory.mode == GroundMode.CLOSE)) {
 					Tgt wg = find(sc, tc.memory.targetId);
 					if (wg != null && wg.killedT >= 0 && time > wg.killedT + 2.0) wreckSearchTicks++;
@@ -2499,6 +2530,7 @@ public final class GroundTacBench {
 		out(sb, name, "ownShots", ownShots);
 		out(sb, name, "wreckHits", wreckHits);
 		out(sb, name, "wreckSearch", wreckSearchTicks * DT);
+		out(sb, name, "yieldMax", yieldMaxTicks * DT);
 		out(sb, name, "shotsAfterKill", shotsAfterKill);
 		out(sb, name, "blindShots", blindShots);
 		out(sb, name, "staleShots", staleShots);
@@ -3016,6 +3048,34 @@ public final class GroundTacBench {
 		net.merge(1, m1, 101, tr.memoryTtl);
 		GroundTrack sh = m1.track(7);
 		c(sb, "share_merge", sh != null && sh.shared && sh.x == 50 && sh.losState == GroundTrack.LOS_UNKNOWN && !sh.visible(101, tr.losHold));
+		// GV-21 P4: the telemetry line is one JSON object - a reason with quotes / a backslash / a newline escaped, no NaN, the keys there
+		{
+			GroundPicture tp0 = new GroundPicture();
+			tp0.x = 1.25;
+			tp0.z = -3.5;
+			com.yourname.radaraddon.ai.ground.tac.GroundMemory tm0 = new com.yourname.radaraddon.ai.ground.tac.GroundMemory(4);
+			GroundTrack tt0 = tm0.allocate(7, 0);
+			tt0.x = 100;
+			tm0.targetId = 7;
+			tm0.fireGate = "看不见";
+			com.yourname.radaraddon.ai.ground.tac.GroundOrder to0 = new com.yourname.radaraddon.ai.ground.tac.GroundOrder();
+			to0.why = "接敌 \"街口\" \\ 1\n2";
+			String js = com.yourname.radaraddon.ai.ground.tac.GroundTacStatusLine.json("tick", 9, "123", tp0, tm0, to0, new GroundTacRules(), 20, 1, 1, 80.0, 12.0, false, 0, 30, "", 3);
+			int depth = 0, maxDepth = 0;
+			boolean inStr = false, ok = true;
+			for (int i = 0; i < js.length(); i++) {
+				char ch = js.charAt(i);
+				if (inStr) {
+					if (ch == '\\') i++;
+					else if (ch == '"') inStr = false;
+					else if (ch < 0x20) ok = false;
+				} else if (ch == '"') inStr = true;
+				else if (ch == '{' || ch == '[') maxDepth = Math.max(maxDepth, ++depth);
+				else if (ch == '}' || ch == ']') depth--;
+			}
+			c(sb, "telemetry_line_json", ok && !inStr && depth == 0 && js.startsWith("{\"t\":\"gv_tank\"") && js.endsWith("}") && !js.contains("NaN")
+					&& js.contains("\"why\":\"接敌 \\\"街口\\\" \\\\ 1\\u000a2\"") && js.contains("\"tgt\":7") && js.contains("\"goal\":null"));
+		}
 		// GV-21 P3: a lost member (re-ranked away) leaves no engagement in the net; a destruction report drops a mate's older track, not a
 		// newer one, and an older fix is neither published nor merged again
 		{

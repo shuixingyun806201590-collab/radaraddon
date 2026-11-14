@@ -144,7 +144,7 @@ public class GroundBench {
 		boolean[] rightSide;
 		WheelVec[] hullPts;
 		WheelSpec[] specs;
-		final WheelVehicleSolver solver = new WheelVehicleSolver();
+		public final WheelVehicleSolver solver = new WheelVehicleSolver();
 		public Terrain terrain;
 		public long step;
 		long gameTime = 1000;

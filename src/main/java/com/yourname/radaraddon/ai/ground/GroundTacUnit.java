@@ -47,6 +47,10 @@ public final class GroundTacUnit {
 	/** Platoon slot (0 = leader / alone) and the follower index in the GroundPlatoon (rank − 1). */
 	public int rank;
 	public long lastTick = Long.MIN_VALUE;
+	/** GV-21 P4 telemetry: the campaign unit's contact id (log lines name it), and the last mode / rounds / hit the telemetry saw. */
+	public String label = "";
+	public com.yourname.radaraddon.ai.ground.tac.GroundMode telMode;
+	public long telShots, telHit = Long.MIN_VALUE;
 
 	/**
 	 * @param gunEntry the turret of this ship ({@code GroundGunRegistry.get / attach}); null = no turret (sense + movement only)
@@ -147,6 +151,7 @@ public final class GroundTacUnit {
 		}
 		if (platoon != null && rank > 0 && rank - 1 < platoon.detached.length) platoon.detached[rank - 1] = fighting();
 		nav.drive(navState, contacts, nContacts, navBudget, gameTime);
+		GroundTacTelemetry.sample(this, gameTime);   // GV-21 P4
 		return true;
 	}
 

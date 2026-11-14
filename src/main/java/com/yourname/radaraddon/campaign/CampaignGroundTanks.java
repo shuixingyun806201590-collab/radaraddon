@@ -920,6 +920,7 @@ public final class CampaignGroundTanks {
 		rt.pilotId = id;
 		GroundNavPilot pilot = new GroundNavPilot(id, GroundModel.T72, map, reservations);
 		rt.tac = new GroundTacUnit(sid, id, pilot, tacRules, gun, navBudget);
+		rt.tac.label = String.valueOf(u.contact);   // GV-21 P4: the id the log lines name
 		rt.tac.home(u.home.x, u.home.z);
 		rt.tac.zone = CampaignSiegeTanks.siege(u) ? CampaignSiegeTanks.roadZone(u) : CampaignRuntime.zoneOf(CampaignSavedData.get(l), u.node);
 		rt.immobile = HOLD_TASK.equals(u.task);

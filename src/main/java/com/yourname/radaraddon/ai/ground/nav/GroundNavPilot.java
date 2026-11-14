@@ -68,6 +68,8 @@ public final class GroundNavPilot {
 	private int blockedTicks, blockedReplans;
 	private double blockedProgress;
 	public int blockedReplanLimit = 4;
+	/** GV-21 P4: radius m of the penalty at a parked hull the local layer yielded to for its parkedYieldTicks. */
+	public double parkedRadius = 6.0;
 	private double plannedGoalX, plannedGoalZ;
 	private final GroundNavState own = new GroundNavState();
 	private final double[] oneX = new double[1], oneZ = new double[1];
@@ -493,7 +495,10 @@ public final class GroundNavPilot {
 				if (blockedTicks >= blockedReplanTicks) {
 					blockedTicks = 0;
 					map.invalidate(GroundNavMath.floor(local.blockX), GroundNavMath.floor(local.blockZ));
-					map.penalize(local.blockX, local.blockZ, 3.0, blockCost, tick + stuckTtl);
+					// GV-21 P4: a parked hull in the way is penalised over its whole outline, at the stuck cost (a 3 m blocked-cell penalty
+					// left the replan on the same street through it)
+					if (local.blockParked) map.penalize(local.blockX, local.blockZ, parkedRadius, stuckCost, tick + stuckTtl);
+					else map.penalize(local.blockX, local.blockZ, 3.0, blockCost, tick + stuckTtl);
 					// consecutive blocked replans without progress are a stuck vehicle: give up after blockedReplanLimit
 					if (fol != null && fol.progress > blockedProgress + 2.0) blockedReplans = 0;
 					blockedProgress = fol != null ? fol.progress : 0.0;
