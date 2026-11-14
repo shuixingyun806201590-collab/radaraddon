@@ -145,6 +145,7 @@ public final class CityChecks {
         names.clear();
         styles.clear();
         CityStyleChecks.SEEN.clear();
+        CitySiteChecks.reset();                      // CITY-37
         for (java.util.Set<String> c : java.util.List.of(towerDesigns, lightDesigns, millDesigns, waterDesigns, treeKinds)) c.clear();
         for (Scene s0 : scenes()) {
             Scene s = s0;
@@ -162,6 +163,7 @@ public final class CityChecks {
             System.out.printf("%-8s radius %3d streets %2d houses %3d blocks %7d street cells %6d  %d ms  %s%n", s.name, sp.radius, plan.streets.size(), plan.houses.size(), plan.size(), plan.street.size(), ms, String.join("; ", plan.log));
             if (previews != null) CityPreview.render(s, plan, new File(previews, "city1-" + s.name));
         }
+        if (CitySiteChecks.scenes >= 12) CitySiteChecks.across();   // CITY-37: over every scene
         if (System.getenv("CITY_ONLY") != null) return;
         // CITY-9 landmarks on round plans, and towns of their own character: the same river site with two seeds differs
         check(mills.size() >= 2 && towers.size() >= 1, "CITY-9 a windmill in 2+ scenes " + mills + ", a water tower in 1+ " + towers);
@@ -469,6 +471,7 @@ public final class CityChecks {
         CityTerrainChecks.gates(s, s0, p, plan);    // CITY-26: no cliffs in the town, the water's shore walled and railed, no plants left in the air
         CityEdgeChecks.gates(s0, p, plan);          // CITY-34: the grade round what is built, the capital's outline no circle, tram spans held
         CityNatureChecks.gates(s0, p, plan);        // CITY-36: the land round the town as its biome has it
+        CitySiteChecks.gates(s0, p, plan);          // CITY-37: the town's building sites
         CityPortChecks.gates(s, p, plan);            // CITY-27: a bay's or an estuary's great port
         CityFreightChecks.gates(s, p, plan);         // CITY-28: the great port's freight line off the station
         CityStyleChecks.gates(s, p, plan);           // CITY-30: the town's style by its ground

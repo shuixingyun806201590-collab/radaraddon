@@ -111,7 +111,9 @@ public final class CityParams {
             /** CITY-34: no fields round the town (the fringe as it lay). */
             MUT_NO_FARMS = 46,
             /** CITY-36: no nature round the town; nature over the town's ground too; every town's nature temperate; earthworks in grass. */
-            MUT_NO_NATURE = 47, MUT_NATURE_ANYWHERE = 48, MUT_ONE_CLIMATE = 49, MUT_GRASS_TURF = 50;
+            MUT_NO_NATURE = 47, MUT_NATURE_ANYWHERE = 48, MUT_ONE_CLIMATE = 49, MUT_GRASS_TURF = 50,
+            /** CITY-37: no building sites; a site's scaffold without its posts; a site's pit not shored. */
+            MUT_NO_SITES = 51, MUT_LOOSE_SCAFFOLD = 52, MUT_UNSHORED_PIT = 53;
     /**
      * The planner version the town is planned as (CityPlanner.forVersion sets an older town's): CITY-34 (v40, user 11-12 "城市边缘的
      * 过渡问题 ... 首都最明显"): the ground nothing is built on given back as it lay (the grade follows the town, not its radius), the

@@ -213,6 +213,21 @@ public final class CityPlanner {
         plan.log.add(b + " (" + plan.nature.size() + " columns)");
     }
 
+    /**
+     * CITY-37 (v43; user 11-13 "研究一下怎么做 ... 工地建筑"): a lot takes a building site instead of its house - away from the main
+     * street and the square, the harbour and the naval base, not a landmark's, in the outer 70 % of the town, big enough
+     * (CitySites.MIN_W x MIN_D): one such lot in 5 by its place, and the third of them if none has been yet (every town that has
+     * the lots has a site); 3 a town at most, the capital 6. The lots seen in {@code CityPlan.siteLots}.
+     */
+    private boolean site(int[] rect, int facing) {
+        if (p.version < 43 || !CitySites.fits(rect, facing)) return false;
+        if (plan.sites.size() >= (p.capital ? 6 : 3)) return false;
+        if (Math.hypot((rect[0] + rect[2]) / 2.0 - cx, (rect[1] + rect[3]) / 2.0 - cz) < p.radius * 0.3) return false;
+        plan.siteLots++;
+        if (p.mut(CityParams.MUT_NO_SITES)) return false;
+        return Math.floorMod(CitySites.mix(seed ^ 0x517EL, rect[0], rect[1]), 5) == 0 || (plan.sites.isEmpty() && plan.siteLots >= 3);
+    }
+
     /** CITY-34: the ground this near what is built keeps its grade (the blend's reach: the faces and slopes round it stay as made). */
     public static final int RELEASE_NEAR = 6;
 
@@ -375,11 +390,11 @@ public final class CityPlanner {
      * its snapshot after a restart, and another planner would give another plan over the half-built one. Raise this whenever a
      * change alters the plan for the same snapshot and seed.
      */
-    public static final int VERSION = 42;  // CITY-36: the land round the town as its biome has it - woods, a tree row on the road out, reeds and willows by the water, boulders, dry plants - written softly in the game; earthworks turfed and fields hedged as the land is (v41: CITY-35: every town's edge uneven, not the capital's alone (v40: CITY-34: the grade given back where nothing is built, the capital's rings round its old town only, a grid of blocks beyond out to an uneven edge (radius 300), fields round the town, a tram's span wire only on two masts (v39 and v38 made again as they were: forVersion) (v39: CITY-32: the main street wider (carriageway 13 for 9; a v38 plan is made again as it was: forVersion) (v38: PL-016 S4a: every town's air defence (2 heavy + 3 light pairs), the capital's 20 guns (7 light pairs, it had 10), the guns' muzzles in the plan (v37: CITY-30: the town's style by its ground (v36: CITY-29: the quay on two levels, a marina; v35: CITY-28: the great port's freight line off the station; v34: CITY-27: a bay's or an estuary's great port; v33: CITY-26 (in the game): the plants of ground cut or filled cleared, crane girders joined, a landmark's door along the compass; v32: CITY-26: the ground graded first, slopes run out, steps faced, shores walled and railed, more bridges; v31: CITY-24: the capital's round square, its landmark, avenues and their streets; v30: CITY-21 §11: a street making for its goal no longer circles a knoll; v29: ground made for the airport, its banks, swamps drained, leaks onto it closed; CITY-21 §10: levelled harder; CITY-23: the terminal within; CITY-22: the airport's facilities; CITY-21: the capital's airport; CITY-20: a bigger port; CITY-19: the naval base's own buildings; CITY-18: port-town buildings, roof slots closed; CITY-17: a railway station in every town; CITY-16: junctions paved, step slabs, masonry faces, radius 120; CITY-15: furnished, stairs, doors)))))
+    public static final int VERSION = 43;  // CITY-37: a few lots in every town a building site (a pit, piles, walls going up, topped out) (v42: CITY-36: the land round the town as its biome has it - woods, a tree row on the road out, reeds and willows by the water, boulders, dry plants - written softly in the game; earthworks turfed and fields hedged as the land is (v41: CITY-35: every town's edge uneven, not the capital's alone (v40: CITY-34: the grade given back where nothing is built, the capital's rings round its old town only, a grid of blocks beyond out to an uneven edge (radius 300), fields round the town, a tram's span wire only on two masts (v39 and v38 made again as they were: forVersion) (v39: CITY-32: the main street wider (carriageway 13 for 9; a v38 plan is made again as it was: forVersion) (v38: PL-016 S4a: every town's air defence (2 heavy + 3 light pairs), the capital's 20 guns (7 light pairs, it had 10), the guns' muzzles in the plan (v37: CITY-30: the town's style by its ground (v36: CITY-29: the quay on two levels, a marina; v35: CITY-28: the great port's freight line off the station; v34: CITY-27: a bay's or an estuary's great port; v33: CITY-26 (in the game): the plants of ground cut or filled cleared, crane girders joined, a landmark's door along the compass; v32: CITY-26: the ground graded first, slopes run out, steps faced, shores walled and railed, more bridges; v31: CITY-24: the capital's round square, its landmark, avenues and their streets; v30: CITY-21 §11: a street making for its goal no longer circles a knoll; v29: ground made for the airport, its banks, swamps drained, leaks onto it closed; CITY-21 §10: levelled harder; CITY-23: the terminal within; CITY-22: the airport's facilities; CITY-21: the capital's airport; CITY-20: a bigger port; CITY-19: the naval base's own buildings; CITY-18: port-town buildings, roof slots closed; CITY-17: a railway station in every town; CITY-16: junctions paved, step slabs, masonry faces, radius 120; CITY-15: furnished, stairs, doors))))))
 
     /** CITY-32: a town planned by this version or by v39 / v38, whose plan this planner makes again exactly (forVersion). */
     public static boolean compatible(int version) {
-        return version == VERSION || version == 41 || version == 40 || version == 39 || version == 38;
+        return version == VERSION || version == 42 || version == 41 || version == 40 || version == 39 || version == 38;
     }
 
     /** CITY-32: the parameters a town planned by {@code version} was planned with (v38: the main street as wide as the others). */
@@ -6088,10 +6103,17 @@ public final class CityPlanner {
                     int floor = out + 1;
                     foundation(rect, floor);
                     if (terrace) for (int x = rect[0]; x <= rect[2]; x++) for (int z = rect[1]; z <= rect[3]; z++) terraced.put(CityPlan.cell(x, z), facing);
+                    if (forced == null && !harbour && !navyStreet && !(main || grand) && site(rect, facing)) {   // CITY-37: going up here
+                        long hh = CitySites.mix(seed ^ 0x517EL, rect[0], rect[1]);
+                        int roll = (int) Math.floorMod(hh >>> 20, 100);
+                        int stage = roll < 20 ? CitySites.PIT : roll < 35 ? CitySites.PILES : roll < 75 ? CitySites.WALLS : CitySites.TOPPED;
+                        CitySites.build(plan, rect, floor, facing, stage, Math.max(2, Math.min(4, (CityHouses.template(type).h - 2) / 4)), hh, houseColours(), p);
+                    } else {
                     int height = CityHouses.build(plan, type, rect, floor, facing, rng, p.mut(CityParams.MUT_DOOR_BACK), p.mut(CityParams.MUT_NO_TURN), houseColours());
                     int[] door = CityHouses.door(type, rect, facing, p.mut(CityParams.MUT_DOOR_BACK));
                     plan.houses.add(new CityPlan.House(type, rect, floor, facing, door[0], floor + door[4], door[1], door[2], door[3], height));
                     placed(type);
+                    }
                     prevType = type;
                     onStreet.add(type);
                     // CITY-4 density: terraced houses (row, townhouse, shop) share their side walls, the rest keep a gap
