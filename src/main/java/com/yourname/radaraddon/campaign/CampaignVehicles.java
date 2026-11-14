@@ -95,7 +95,7 @@ public final class CampaignVehicles {
     static void reroll(ServerLevel l, CampaignSavedData d, CampaignNode n, CampaignUnit u) {
         java.util.Random r = new java.util.Random(u.contact * 31 + d.clock);
         java.util.List<Vec3> taken = new java.util.ArrayList<>();
-        for (CampaignUnit o : d.units.values()) if (o != u && o.node == n.id && vehicle(o.kind) && !o.retired) taken.add(o.pos);
+        for (CampaignUnit o : d.units.values()) if (o != u && o.node == n.id && vehicle(o.kind) && !o.retired && !CampaignSiegeTanks.siege(o)) taken.add(o.pos);
         double off = Math.hypot(u.pos.x - n.pos.x, u.pos.z - n.pos.z);
         Vec3 p = u.kind == CampaignKind.T72 ? spot(l, r, u.pos, 8, 80, taken, TANK_GAP)
                 : spot(l, r, n.pos, Math.max(SPREAD_MIN, off - 120), Math.min(SPREAD_MAX, off + 120), taken, VEHICLE_GAP);
@@ -114,7 +114,7 @@ public final class CampaignVehicles {
     /** Old saves: a node that never had vehicles gets its set once (destroyed ones are replaced by repairComponents). */
     static void ensure(ServerLevel l, CampaignSavedData d, CampaignNode n) {
         if (n.disabled) return;
-        for (CampaignUnit u : d.units.values()) if (u.node == n.id && vehicle(u.kind) && !u.retired) return;
+        for (CampaignUnit u : d.units.values()) if (u.node == n.id && vehicle(u.kind) && !u.retired && !CampaignSiegeTanks.siege(u)) return;   // PL-016 S5: a town defender anchored here is not the node's
         long now = l.getGameTime();
         CampaignEnsureBackoff b = ENSURE_BACKOFF.get(n.id);
         if (b != null && now < b.next()) return;
@@ -125,7 +125,7 @@ public final class CampaignVehicles {
             spotProbes = -1;
         }
         d.setDirty();
-        for (CampaignUnit u : d.units.values()) if (u.node == n.id && vehicle(u.kind) && !u.retired) { ENSURE_BACKOFF.remove(n.id); return; }
+        for (CampaignUnit u : d.units.values()) if (u.node == n.id && vehicle(u.kind) && !u.retired && !CampaignSiegeTanks.siege(u)) { ENSURE_BACKOFF.remove(n.id); return; }
         // PERF-3 (spark 10-30: 32 % of the server thread): no dry pad in the band, so add() placed nothing and the 1 Hz check
         // re-ran ~900 generator columns every second. Retry later, doubling the wait, and probe at most ENSURE_PROBES per try.
         CampaignEnsureBackoff next = CampaignEnsureBackoff.after(b, now, ENSURE_RETRY_MIN, ENSURE_RETRY_MAX);

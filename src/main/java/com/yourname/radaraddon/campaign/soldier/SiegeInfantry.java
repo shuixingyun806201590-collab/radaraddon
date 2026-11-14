@@ -267,6 +267,11 @@ public final class SiegeInfantry {
         if (s.town >= 0) search(s.town).sighting(x, z, now);
     }
 
+    /** GV-21 shared vision: a defender tank of the town sees a player at (x, z) - the town's memory takes it as a sighting. */
+    public static void reported(int town, double x, double z, long now) {
+        if (town >= 0) search(town).sighting(x, z, now);
+    }
+
     /** A soldier stands here: the search cells round it are searched. */
     static void visited(SiegeSoldier s) {
         SoldierSearch m = SEARCH.get(s.town);

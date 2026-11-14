@@ -196,7 +196,7 @@ public final class CampaignRuntime {
         return d.nodes.values().stream().anyMatch(o->o.id!=n.id&&o.zone==n.zone&&!o.disabled&&o.type.equals(n.type));
     }
     private static void convert(ServerLevel l,CampaignSavedData d,CampaignNode n,String type,Vec3 site){
-        for(CampaignUnit u:d.units.values())if(u.node==n.id&&!u.kind.mobile()&&!u.retired){u.retired=true;u.pending=new net.minecraft.nbt.CompoundTag();if(u.kind==CampaignKind.RADAR)com.yourname.radaraddon.guidance.RadiatingEmitterIndex.remove(l,net.minecraft.core.BlockPos.containing(u.pos));}
+        for(CampaignUnit u:d.units.values())if(u.node==n.id&&!u.kind.mobile()&&!u.retired&&!CampaignSiegeTanks.siege(u)){u.retired=true;u.pending=new net.minecraft.nbt.CompoundTag();if(u.kind==CampaignKind.RADAR)com.yourname.radaraddon.guidance.RadiatingEmitterIndex.remove(l,net.minecraft.core.BlockPos.containing(u.pos));}
         n.type=type;n.pos=site;n.diagnostic="";n.lockShip=0;n.lockSince=-1;n.fireWhy="";createComponents(l,d,n);d.setDirty();
         RadarAddonMod.LOGGER.info("Campaign node {} in zone {} converted to {} (zone composition)",n.id,n.zone,type);
     }
@@ -408,7 +408,7 @@ public final class CampaignRuntime {
     /** 雷达被毁：其余部件原地自毁（不给奖励），方块照常由 CampaignBases.destroy 清掉，节点随后走重建计时。 */
     static void scuttle(ServerLevel l,CampaignSavedData d,CampaignNode n){
         for(CampaignUnit u:new ArrayList<>(d.units.values())){
-            if(u.node!=n.id||u.kind.mobile()||!u.alive())continue;
+            if(u.node!=n.id||u.kind.mobile()||!u.alive()||CampaignSiegeTanks.siege(u))continue; // PL-016 S5 (11-12 audit): a town defender only anchors on the node; its radar going down blew up every one
             u.hp=0;u.pending=new net.minecraft.nbt.CompoundTag();
             net.minecraft.core.BlockPos at=net.minecraft.core.BlockPos.containing(u.pos);
             if(CampaignChunks.loaded(l,at)){
@@ -430,7 +430,7 @@ public final class CampaignRuntime {
     /** 节点在给定区/址/类型上重新起来（重建、工兵夺回据点、工兵补给点）：旧部件退役，新部件满血满弹，方块等玩家靠近再放。 */
     static void reset(ServerLevel l,CampaignSavedData d,CampaignNode n,int zone,Vec3 site,String type){
         CampaignScars.retire(l,n.id); // the old site's craters, pads and wrecks go back to the terrain it had (user 10-22)
-        for(CampaignUnit u:d.units.values())if(u.node==n.id&&!u.kind.mobile()){u.retired=true;u.pending=new net.minecraft.nbt.CompoundTag();}
+        for(CampaignUnit u:d.units.values())if(u.node==n.id&&!u.kind.mobile()&&!CampaignSiegeTanks.siege(u)){u.retired=true;u.pending=new net.minecraft.nbt.CompoundTag();} // PL-016 S5 (11-12 audit): a town defender only anchors on the node; retiring it here left its hull in the street
         StrikeZoneOps.endCampaignZone(l,n.id);
         n.zone=zone;n.pos=site;n.type=type;n.nuked=false;n.strikeHostile=null;n.strikeSeen=-1;n.diagnostic="";n.lockShip=0;n.lockSince=-1;n.seatFails=0;n.seatRetryAt=0;
         n.disabled=false;d.setDirty();n.reserve=(int)d.config.get("reserve");n.placed=false;n.placing=false;n.nextRestock=0;createComponents(l,d,n);n.nextPatrol=d.clock+d.config.ticks("patrol_min");
@@ -444,6 +444,9 @@ public final class CampaignRuntime {
     public static void engage(ServerLevel l,CampaignSavedData d,CampaignUnit u,ServerPlayer p,boolean observed){
         // Only players aboard a VS vehicle are engaged; exempt players (creative/spectator) and persons on foot get detection/HUD only (user 10-19).
         if(CampaignIntel.exempt(d,p))return;
+        // PL-016 S5 (11-12 audit): a town defender picks its own targets (ground AI); engaging it opened a battle at the node it only
+        // anchors on (kilometres away) and made that node's air defence treat the player as hostile outside its zone
+        if(CampaignSiegeTanks.siege(u))return;
         // A person on foot / in a plain boat: only helicopters take them on (user 10-20); everything else keeps to VS vehicles.
         boolean person=CampaignIntel.playerShip(p)==0;if(person&&(u.kind!=CampaignKind.HELI||!CampaignIntel.person(l,d,p)))return;
         if(u.kind==CampaignKind.BOMBER&&u.task.equals("RAID"))return; // 空袭轰炸机不改航向，护航战斗机照常迎战

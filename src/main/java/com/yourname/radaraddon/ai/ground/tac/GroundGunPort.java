@@ -20,6 +20,25 @@ public interface GroundGunPort {
 
 	String blockReason();
 
+	/** GV-21: the solution lies past the gun's elevation / depression limit from where the hull stands (it should move). */
+	/** GV-21: where the round leaves the barrel (world), null when unknown (the planner then estimates it from the ground). */
+	/** GV-21: one coaxial MG round at the aim point now (the game: a hitscan from beside the muzzle); true when it went. */
+	default boolean coax(double[] worldPos, double[] velMps, double radius, double sigmaDeg, float damage, double range) {
+		return false;
+	}
+
+	/** GV-21: the next round loaded is HE (true) or AP (false). */
+	default void loadHe(boolean he) {
+	}
+
+	default double[] muzzleWorld() {
+		return null;
+	}
+
+	default boolean limited() {
+		return false;
+	}
+
 	/** GV-14: where the barrel points now (nav heading, 0 = +Z, π/2 = +X); NaN = unknown (the gunner's sight looks along it). */
 	default double heading() {
 		return Double.NaN;

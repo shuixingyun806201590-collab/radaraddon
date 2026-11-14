@@ -35,6 +35,8 @@ public final class CampaignGroundTank {
 	/** Director time spent in this tank's tick: total ns, ticks, worst ns. */
 	public long nanos, ticks, worst;
 	public String why = "";
+	/** PL-016 S5: the origin a defender's spot search starts from on its next try (CampaignGroundTanks.siegeSpot rotates through them). */
+	public int siegeOrigin;
 
 	public CampaignGroundTank(UUID unit, long contact) {
 		this.unit = unit;

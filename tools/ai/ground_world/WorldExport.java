@@ -87,6 +87,9 @@ public final class WorldExport {
 				m.println(sb);
 			}
 			for (int[] f : plan.flak) m.println("flak " + f[0] + " " + f[1]);
+			// PL-016 S5 (11-12): the siege sectors' seeds (kind x z level), where a town's defending tanks come in and hold
+			for (com.yourname.radaraddon.campaign.siege.SiegeZone sz : com.yourname.radaraddon.campaign.siege.SiegeSeeds.of(plan))
+				m.println("seed " + sz.kind + " " + sz.x + " " + sz.z + " " + sz.level);
 		}
 		System.out.println(String.format(Locale.ROOT, "WORLD city:%s radius %d streets %d street cells %d blocks %d %s %.1f s", name, plan.radius,
 				plan.streets.size(), plan.street.size(), plan.size(), classLine(counts), (System.nanoTime() - t0) / 1e9));

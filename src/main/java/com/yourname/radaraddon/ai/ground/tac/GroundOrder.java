@@ -19,6 +19,8 @@ public final class GroundOrder {
 	public boolean fire;
 	/** GV-15: a missile at the target is wanted (vehicles in missile range, seen, lane clear); the gun port decides when it can go. */
 	public boolean missile;
+	/** GV-21: the coaxial MG on the target (a person in sight, in its range); a round at a just-hidden person's cover (HE). */
+	public boolean coax, suppress;
 	/** Firing position chosen this tick (report / replay; NaN = none). */
 	public double firePosX = Double.NaN, firePosZ = Double.NaN;
 	public boolean hullDown;
@@ -57,6 +59,8 @@ public final class GroundOrder {
 		aimId = 0;
 		fire = false;
 		missile = false;
+		coax = false;
+		suppress = false;
 		firePosX = Double.NaN;
 		firePosZ = Double.NaN;
 		hullDown = false;

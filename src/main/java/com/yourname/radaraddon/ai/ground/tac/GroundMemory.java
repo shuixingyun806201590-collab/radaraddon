@@ -165,11 +165,28 @@ public final class GroundMemory {
 	/** The firing position came from the search round the target (driving there = closing with the enemy); approaches made (report). */
 	/** GV-13 report: tracks dropped because they vanished in plain sight (destroyed). */
 	public int vanished;
+	/** GV-21 P3: the last track this crew judged destroyed and when (for the platoon net); kills mates reported that dropped our track. */
+	public long killedId, killedTick = Long.MIN_VALUE;
+	public int killsShared;
+	/** GV-21 P3 flank: since when the flank found no spot (MIN = not waiting); the target a flank gave up on, until when. */
+	public long flankWait = Long.MIN_VALUE, flankBanId, flankBanUntil = Long.MIN_VALUE;
+	public int flankGiveUps, flankStreets;
 	/** GV-13 reload cover: last round fired (tick), the turret-down spot backed into while reloading (NaN = none), cycles / ticks hidden. */
 	public long lastShotTick = Long.MIN_VALUE;
 	public double peekX = Double.NaN, peekZ = Double.NaN;
 	public long peekShot = Long.MIN_VALUE;
 	public int peeks, peekTicks;
+	/** GV-21: HE rounds into a just-hidden person's cover - this hide (its last line-of-sight tick), how many so far, all, the last tick. */
+	public long suppressEpisode = Long.MIN_VALUE, lastSuppressTick = Long.MIN_VALUE;
+	public int suppressCount, suppressShots, coaxRounds;
+	/** GV-21: where the HE goes (the hidden person's likely spot). */
+	public double suppressX, suppressY, suppressZ;
+	/** GV-21: where we last saw the target from (its id, the tick), the answer owed to a hit taken loaded, and counters. */
+	public double seenX = Double.NaN, seenZ = Double.NaN;
+	public long seenTarget, seenTick = Long.MIN_VALUE, answerHit = Long.MIN_VALUE, rePeekTick = Long.MIN_VALUE, seenLos = Long.MIN_VALUE;
+	public int rePeeks, answers, limitMoves;
+	/** GV-21: since when the gun reports its limit with the target in sight. */
+	public long limitSince = Long.MIN_VALUE;
 	public boolean firePosApproach;
 	/** GV-14: range of the approach spot from the target, and when the approach was last looked at again. */
 	public double firePosRange;

@@ -997,6 +997,10 @@ public final class GroundCampBench {
 		if (starve) budget.localPerTick = 0;
 		GroundNavMap map = new GroundNavMap(t, rules);
 		GroundTacRules tr = new GroundTacRules();
+		// GV-21 P3: the starved run is a stress test of the nav's anti-starvation, not of the tactics - with fire distribution the eight hulls
+		// split over their targets and never crowd, and the run lost its signal (the anti-starvation mutant went uncaught); it keeps the
+		// crowding fight it was written with
+		if (starve) tr.spread = false;
 		GroundSightBudget sight = new GroundSightBudget();
 		sight.raysPerTick = raysPerTick;
 		sight.coarsePerTick = cr.coarsePerTick;
