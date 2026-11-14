@@ -17,7 +17,7 @@
 | 主动轮 | `GiantKineticPartBlock` / `GiantSprocketBlockEntity`（轴线两头各一个，c 0 = 主块） | 3 × 3 × 4 | 履带中线半径 22，两片 18 齿齿圈 + 中间鼓 + 两头轮毂 |
 | 诱导轮 | `GiantPartBlock` / `GiantPartBlockEntity` | 3 × 3 × 4 | 同大，两片光轮盘（减重孔）+ 中间鼓 |
 | 负重轮 | `GiantKineticPartBlock` / `GiantRoadBlockEntity`（物理车轮） | 2 × 2 × 4 | 每侧一对窄轮，中间让导向齿；履带外表面到部件底 |
-| 悬挂 | `GiantPartBlock` / `GiantPartBlockEntity` | 2 × 1 × 4 | 每只负重轮正上方；两头液压缸（静）+ 活塞杆 / 弹簧 / 轴端座（随负重轮上下）+ 顶横梁 |
+| 悬挂 | `GiantPartBlock` / `GiantPartBlockEntity` | 2 × 1 × 4 | 每只负重轮正上方；两头液压缸（静）+ 活塞杆 / 弹簧 / 轴端座（随负重轮上下）+ 顶横梁（11-14 贴到部件顶 15.9 px：原 14 px 跟上面车体留 2 px 缝；差 0.1 px 免得跟上面方块底面共面闪） |
 履带板：宽 62、节距 8、厚 4。放置：点的那格 = 根格（part 0），沿玩家朝向往前、往上、往右铺开；放不下 → 动作栏提示；拆一格整件拆、根格掉一个物品（同 `LandingLensBlock`）。
 整块不可见（RenderShape.INVISIBLE），由根格方块实体画（`client/GiantTrackRenderer` 读 `assets/radaraddon/giant_track/*.json`，不放 models/：
 1.20 会把 models/ 下所有 json 当方块模型读）。
