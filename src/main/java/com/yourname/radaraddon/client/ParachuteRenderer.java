@@ -71,6 +71,13 @@ public final class ParachuteRenderer extends EntityRenderer<ParachuteEntity> {
 		double ground = landed ? -ParachuteShape.SHOULDER + 0.03 : Double.NEGATIVE_INFINITY;
 		int rgb = e.color();
 		if (e.kind() == ParachuteEntity.ROUND) {
+			// PC-6: the T-5's opening on the film's clock (RoundShape.t5Clock), streaming behind on its way open
+			// (RoundShape.trail) and swinging him under it once full (RoundShape.shock); 28 gores and the light skirt band
+			double since = deploy - RoundShape.T5_FULL;
+			deploy = RoundShape.t5Clock(deploy);
+			double[] tr = landed || cut ? new double[] {0.0, 0.0} : e.trail(since);
+			pitch += tr[0] + (landed || cut ? 0.0 : RoundShape.shock(since));
+			bank += tr[1];
 			// the jumper swings under it (less as it collapses); lines to the four risers, lowered with the canopy
 			double[] sw = RoundShape.swing(time, deploy);
 			double calm = 1.0 - collapse;
@@ -87,7 +94,7 @@ public final class ParachuteRenderer extends EntityRenderer<ParachuteEntity> {
 				}
 			}
 			RoundCanopyDraw.draw(buffers.getBuffer(RenderType.entityCutoutNoCull(RoundCanopyDraw.TEX)), m, nm, deploy, time, pitch + sw[0] * calm, bank + sw[1] * calm, collapse,
-					landed ? RoundShape.drape(collapse) : 0.0, ground, rgb, canopyLight, light, risers);
+					landed ? RoundShape.drape(collapse) : 0.0, ground, rgb, canopyLight, light, risers, true);
 			ms.popPose();
 			super.render(e, entityYaw, pt, ms, buffers, light);
 			return;

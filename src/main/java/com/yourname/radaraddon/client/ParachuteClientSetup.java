@@ -24,6 +24,28 @@ public final class ParachuteClientSetup {
 		e.registerEntityRenderer(ParachuteRegistry.AIRDROP.get(), AirdropCrateRenderer::new);
 		e.registerEntityRenderer(ParachuteRegistry.RETRO_CANOPY.get(), RetroCanopyRenderer::new);
 		e.registerEntityRenderer(ParachuteRegistry.DRAG_CANOPY.get(), DragCanopyRenderer::new);
+		e.registerBlockEntityRenderer(ParachuteRegistry.STATIC_LINE_CABLE_BE.get(), StaticLineCableRenderer::new);
+	}
+
+	/** PC-6: the T-5 pack worn on a player (T5PackModel), on both skins. */
+	@SubscribeEvent
+	public static void layerDefinitions(EntityRenderersEvent.RegisterLayerDefinitions e) {
+		e.registerLayerDefinition(T5PackModel.LAYER, T5PackModel::createLayer);
+	}
+
+	@SubscribeEvent
+	public static void layers(EntityRenderersEvent.AddLayers e) {
+		for (String skin : e.getSkins()) {
+			if (e.getSkin(skin) instanceof net.minecraft.client.renderer.entity.player.PlayerRenderer r) {
+				r.addLayer(new T5PackLayer(r, e.getEntityModels()));
+			}
+		}
+	}
+
+	/** PC-6: the "pull pack" key (unbound by default). */
+	@SubscribeEvent
+	public static void keys(net.minecraftforge.client.event.RegisterKeyMappingsEvent e) {
+		e.register(ParachuteKeys.PULL);
 	}
 
 	/** PC-4 r5: the retro rockets' flame, smoke and dust, each on its bread frames. */

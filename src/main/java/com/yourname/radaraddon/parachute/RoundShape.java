@@ -27,6 +27,17 @@ public final class RoundShape {
 
 	public static final int GORES = 24;
 	/**
+	 * PC-6 (user 11-14: the 101st's T-5): the paratrooper's main canopy has the 1944 canopy's 28 gores (28 ft, 28
+	 * panels); cargo canopies and the cluster keep {@link #GORES}. Every gore-indexed function has an overload taking the
+	 * gore count.
+	 */
+	public static final int T5_GORES = 28;
+	/**
+	 * PC-6: from here down to the skirt ({@code s}) a combat canopy's light band round the skirt (reference photo 01); 7/8,
+	 * the drawn grid's last row (one colour a quad).
+	 */
+	public static final double BAND_FROM = 0.875;
+	/**
 	 * Open (user 11-12 "感觉不太行", after the reference photos of G-11 / G-12 / T-10 canopies): a flat, lens-like dome -
 	 * widest above the mouth, the skirt drawn back in under it by the lines; RADIUS is the widest, CROWN the rise from
 	 * the skirt to the apex (about 0.38 of the width), LINE from the pivot to the skirt.
@@ -80,7 +91,12 @@ public final class RoundShape {
 	 * {@code deploy} ticks since the pull, {@code time} ticks (breathing), {@code collapse} 0..1. Canopy frame.
 	 */
 	public static double[] point(int gore, double u, double s, boolean outer, double deploy, double time, double collapse) {
-		double th = 2.0 * Math.PI * (gore + u) / GORES;
+		return point(GORES, gore, u, s, outer, deploy, time, collapse);
+	}
+
+	/** {@link #point} on a canopy of {@code gores} gores. */
+	public static double[] point(int gores, int gore, double u, double s, boolean outer, double deploy, double time, double collapse) {
+		double th = 2.0 * Math.PI * (gore + u) / gores;
 		double e = fill(s, deploy), fe = Math.min(1.0, e), c = smooth(clamp(collapse, 0.0, 1.0));
 		// open: the dome, each gore bulging between its seams, the skirt rising between the lines
 		double phi = VENT + (SKIRT - VENT) * s, across = Math.sin(Math.PI * u);
@@ -112,7 +128,12 @@ public final class RoundShape {
 	 * a few soft folds; the outer skin up.
 	 */
 	public static double[] flat(int gore, double u, double s, boolean outer, double ground) {
-		double th = 2.0 * Math.PI * (gore + u) / GORES, w = FLAT_W * (0.35 + 0.65 * s);
+		return flat(GORES, gore, u, s, outer, ground);
+	}
+
+	/** {@link #flat} on a canopy of {@code gores} gores. */
+	public static double[] flat(int gores, int gore, double u, double s, boolean outer, double ground) {
+		double th = 2.0 * Math.PI * (gore + u) / gores, w = FLAT_W * (0.35 + 0.65 * s);
 		double fold = 0.10 * (0.5 + 0.5 * Math.sin(th * 4.0 + s * 6.0)) * (0.3 + 0.7 * s);
 		double layer = 0.10 * (0.5 + 0.5 * Math.cos(th));
 		return new double[] {w * Math.sin(th), ground + (outer ? 0.04 : 0.02) + layer + fold, FLAT_Z + (1.0 - s) * FLAT_LEN + 0.25 * Math.cos(th) * s};
@@ -134,11 +155,17 @@ public final class RoundShape {
 	 */
 	public static double[] place(int gore, double u, double s, boolean outer, double deploy, double time, double pitch, double bank,
 			double collapse, double drape, double ground) {
-		double[] p = ParachuteShape.frame(point(gore, u, s, outer, deploy, time, collapse), pitch + collapsePitch(collapse), bank);
+		return place(GORES, gore, u, s, outer, deploy, time, pitch, bank, collapse, drape, ground);
+	}
+
+	/** {@link #place} on a canopy of {@code gores} gores. */
+	public static double[] place(int gores, int gore, double u, double s, boolean outer, double deploy, double time, double pitch, double bank,
+			double collapse, double drape, double ground) {
+		double[] p = ParachuteShape.frame(point(gores, gore, u, s, outer, deploy, time, collapse), pitch + collapsePitch(collapse), bank);
 		if (drape <= 0.0) {
 			return p;
 		}
-		double[] f = flat(gore, u, s, outer, ground);
+		double[] f = flat(gores, gore, u, s, outer, ground);
 		return new double[] {lerp(p[0], f[0], drape), lerp(p[1], f[1], drape), lerp(p[2], f[2], drape)};
 	}
 
@@ -164,9 +191,69 @@ public final class RoundShape {
 
 	/** Which riser a gore's seam line runs to: {sx, sz} by the seam's quarter. */
 	public static int[] riserOf(int gore) {
-		double th = 2.0 * Math.PI * gore / GORES;
+		return riserOf(GORES, gore);
+	}
+
+	/** {@link #riserOf} on a canopy of {@code gores} gores. */
+	public static int[] riserOf(int gores, int gore) {
+		double th = 2.0 * Math.PI * gore / gores;
 		return new int[] {Math.sin(th) >= -1e-9 ? 1 : -1, Math.cos(th) >= -1e-9 ? 1 : -1};
 	}
+
+	// ---- PC-6: the T-5's opening, as the 1943 training film shows it --------------------------------------------------------
+
+	/**
+	 * The T-5 opening on the shape's own timeline: {@code t} ticks since the static line opened the pack (or the pull) ->
+	 * the {@code deploy} ticks {@link #point} / {@link #bag} / {@link #inflation} take. The film (T.F. 31-1231): pack open
+	 * at 0.6 s after the exit, a white streamer by 0.75 s, the mouth filling from 0.9 s, mostly open by 1.1-1.5 s - so
+	 * from the pack opening: the canopy out of the pack in 3 ticks (the bag stretch, 0..6), the streamer drawn out by 6
+	 * (6..9, all the way), full by 18 (9..26), then the same pace. Continuous and increasing; negative stays negative.
+	 */
+	public static double t5Clock(double t) {
+		if (t < 0.0) {
+			return t;
+		}
+		if (t < 3.0) {
+			return t * 2.0;
+		}
+		if (t < 6.0) {
+			return 6.0 + (t - 3.0);
+		}
+		if (t < 18.0) {
+			return 9.0 + (t - 6.0) * (17.0 / 12.0);
+		}
+		return t + 8.0;
+	}
+
+	/**
+	 * The opening shock: once full, the jumper swings fore and aft under the canopy and settles - the canopy's extra
+	 * pitch (deg) {@code t} ticks after it filled: a first swing of about 10 deg, a 5 s period, gone in about 15 s.
+	 */
+	public static double shock(double t) {
+		return t <= 0.0 ? 0.0 : 13.5 * Math.exp(-t / 90.0) * Math.sin(0.0625 * t);
+	}
+
+	/**
+	 * The canopy streams behind the jumper while he still moves through the air (the film: it opens behind and above him
+	 * and swings him under it): {pitch, bank} (deg, as {@link ParachuteShape#frame} takes them) that lay the canopy's axis
+	 * along the relative wind, from the jumper's {@code fwd} / {@code side} (+ left) speed and {@code sink} (+ down),
+	 * blocks a tick in the canopy's frame; each within +-{@link #TRAIL_MAX}; moving left (+side) leans the crown right
+	 * (bank < 0). Once full it rights itself over {@link #TRAIL_FADE} ticks ({@code sinceFull}: ticks since it filled,
+	 * negative before) - steady drift and steering stay ParachuteEntity's own pitch. Hanging still: {0, 0}.
+	 */
+	public static double[] trail(double fwd, double side, double sink, double sinceFull) {
+		if (!Double.isFinite(fwd) || !Double.isFinite(side) || !Double.isFinite(sink) || !Double.isFinite(sinceFull)) {
+			return new double[] {0.0, 0.0};
+		}
+		double down = Math.max(sink, TRAIL_SINK), k = 1.0 - smooth(clamp(sinceFull / TRAIL_FADE, 0.0, 1.0));
+		double pitch = -Math.toDegrees(Math.atan2(fwd, down)), bank = -Math.toDegrees(Math.atan2(side, down));
+		return new double[] {clamp(pitch, -TRAIL_MAX, TRAIL_MAX) * k, clamp(bank, -TRAIL_MAX, TRAIL_MAX) * k};
+	}
+
+	/** The most the canopy streams over (deg) and the least sink {@link #trail} counts (blocks a tick). */
+	public static final double TRAIL_MAX = 80.0, TRAIL_SINK = 0.05, TRAIL_FADE = 10.0;
+	/** Ticks from the pack opening to the T-5 canopy full ({@link #t5Clock}(T5_FULL) = FULL_TICKS). */
+	public static final double T5_FULL = 18.0;
 
 	// ---- a cluster (a heavy airdrop: user 11-12 "多做一个物资的伞 大概就是三个伞的") ----------------------------------------
 

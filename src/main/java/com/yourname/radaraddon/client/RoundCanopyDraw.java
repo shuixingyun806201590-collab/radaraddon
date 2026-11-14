@@ -53,6 +53,72 @@ public final class RoundCanopyDraw {
 	}
 
 	/**
+	 * PC-6: {@link #draw}, or with {@code t5} the paratrooper's T-5 ({@link #drawT5}: 28 gores, the light skirt band) -
+	 * ParachuteRenderer's round canopy only.
+	 */
+	static void draw(VertexConsumer vc, Matrix4f m, Matrix3f nm, double deploy, double time, double pitch, double bank, double collapse,
+			double drape, double ground, int rgb, int light, int lineLight, double[][][] risers, boolean t5) {
+		if (t5) {
+			drawT5(vc, m, nm, deploy, time, pitch, bank, collapse, drape, ground, rgb, light, lineLight, risers);
+		} else {
+			draw(vc, m, nm, deploy, time, pitch, bank, collapse, drape, ground, rgb, light, lineLight, risers);
+		}
+	}
+
+	/** PC-6: a combat T-5's light band round the skirt (reference photo 01) - a fixed colour, not dyed. */
+	static final int BAND_RGB = 0xD6D0B6;
+
+	/**
+	 * PC-6 (user 11-14, the 101st's T-5): the paratrooper's canopy - RoundShape.T5_GORES gores, the skirt's grid row
+	 * (RoundShape.BAND_FROM, the last row) the light band in {@link #BAND_RGB}, not the dye; otherwise as {@link #draw}.
+	 * Only ParachuteRenderer's round canopy uses it: the cargo, cluster, retro and drag canopies keep {@link #draw}.
+	 */
+	static void drawT5(VertexConsumer vc, Matrix4f m, Matrix3f nm, double deploy, double time, double pitch, double bank, double collapse,
+			double drape, double ground, int rgb, int light, int lineLight, double[][][] risers) {
+		double[] bag = RoundShape.bag(deploy);
+		if (bag != null) {
+			double[] c = com.yourname.radaraddon.parachute.ParachuteShape.frame(new double[] {bag[0], bag[1], bag[2]}, pitch, bank);
+			ParachuteRenderer.box(vc, m, nm, c, bag[3], ParachuteRenderer.shade(rgb, 0.55), light);
+			for (double[][] side : risers) {
+				for (double[] r : side) {
+					ParachuteRenderer.line(vc, m, nm, r, new double[] {c[0], c[1] - bag[3] * 0.5, c[2]}, lineLight, LINE_RGB);
+				}
+			}
+		}
+		if (deploy < RoundShape.INFLATE_FROM) {
+			return;
+		}
+		int gores = RoundShape.T5_GORES;
+		for (int g = 0; g < gores; g++) {
+			int col = g % 2 == 0 ? rgb : ParachuteRenderer.shade(rgb, 0.88);
+			skin(vc, m, nm, gridT5(g, true, deploy, time, pitch, bank, collapse, drape, ground), true, col, light, BAND_RGB);
+			skin(vc, m, nm, gridT5(g, false, deploy, time, pitch, bank, collapse, drape, ground), false, ParachuteRenderer.shade(col, 0.72), light,
+					ParachuteRenderer.shade(BAND_RGB, 0.72));
+		}
+		for (int g = 0; g < gores; g++) {
+			double[] p = RoundShape.place(gores, g, 0.0, 1.0, false, deploy, time, pitch, bank, collapse, drape, ground);
+			if (p[1] < ground) {
+				p[1] = ground;
+			}
+			int[] q = RoundShape.riserOf(gores, g);
+			ParachuteRenderer.line(vc, m, nm, risers[q[0] > 0 ? 1 : 0][q[1] > 0 ? 1 : 0], p, lineLight, LINE_RGB);
+		}
+	}
+
+	static double[][][] gridT5(int g, boolean outer, double deploy, double time, double pitch, double bank, double collapse, double drape, double ground) {
+		double[][][] p = new double[U + 1][S + 1][];
+		for (int a = 0; a <= U; a++) {
+			for (int k = 0; k <= S; k++) {
+				p[a][k] = RoundShape.place(RoundShape.T5_GORES, g, (double) a / U, (double) k / S, outer, deploy, time, pitch, bank, collapse, drape, ground);
+				if (p[a][k][1] < ground) {
+					p[a][k][1] = ground;
+				}
+			}
+		}
+		return p;
+	}
+
+	/**
 	 * PC-3: a cluster of three canopies over a heavy load (origin at the middle of the load's top): each canopy's lines to
 	 * its link, the riser extensions to the confluence, the slings down to the load's top {@code corners}; landed, the
 	 * links and confluence come down with the collapse and each canopy lies in its heap.
@@ -135,6 +201,11 @@ public final class RoundCanopyDraw {
 
 	/** One skin as quads, smooth normals within the gore (outward for the outer skin); the vent band and hem darker. */
 	static void skin(VertexConsumer vc, Matrix4f m, Matrix3f nm, double[][][] p, boolean outer, int rgb, int light) {
+		skin(vc, m, nm, p, outer, rgb, light, -1);
+	}
+
+	/** {@link #skin}; {@code band} >= 0: the rows from RoundShape.BAND_FROM down in that colour (PC-6). */
+	static void skin(VertexConsumer vc, Matrix4f m, Matrix3f nm, double[][][] p, boolean outer, int rgb, int light, int band) {
 		float[][][] n = new float[U + 1][S + 1][];
 		for (int a = 0; a <= U; a++) {
 			for (int k = 0; k <= S; k++) {
@@ -146,6 +217,9 @@ public final class RoundCanopyDraw {
 		for (int a = 0; a < U; a++) {
 			for (int k = 0; k < S; k++) {
 				int col = k == 0 || k == S - 1 ? ParachuteRenderer.shade(rgb, 0.85) : rgb;
+				if (band >= 0 && (double) k / S >= RoundShape.BAND_FROM - 1e-9) {
+					col = band;
+				}
 				float u0 = ParachuteRenderer.TILE_U * a / U, u1 = ParachuteRenderer.TILE_U * (a + 1) / U;
 				float v0 = (float) k / S, v1 = (float) (k + 1) / S;
 				ParachuteRenderer.vertex(vc, m, nm, p[a][k], u0, v0, col, light, n[a][k]);

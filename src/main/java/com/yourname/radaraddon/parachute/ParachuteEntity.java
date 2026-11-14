@@ -72,6 +72,13 @@ public class ParachuteEntity extends Entity implements IEntityAdditionalSpawnDat
 	private double lerpX, lerpY, lerpZ;
 	private float lerpYaw;
 	private long cutFirst = Long.MIN_VALUE, cutLast = Long.MIN_VALUE;
+	/** PC-6: opened by the static line with sneak held - no cut-away until sneak has been let go once (Fable r1 #8). */
+	private boolean cutHeld;
+	/** PC-6, client: the canopy's smoothed velocity (blocks a tick, for RoundShape.trail); the last rider and when (the landing roll). */
+	private double trailX, trailY, trailZ;
+	@Nullable
+	private java.util.UUID lastRider;
+	private int lastRiderTick;
 	private double sink0, sink1, sink2, moveSink;
 	private int stillMoves;
 	/** How far under the parachute the server probes for ground. */
@@ -123,6 +130,13 @@ public class ParachuteEntity extends Entity implements IEntityAdditionalSpawnDat
 		super.onSyncedDataUpdated(key);
 		if (STATE.equals(key)) {
 			stateAge = 0;
+			// PC-6: a paratrooper's touchdown (not a cut-away, not into water): his landing roll, seen by every client
+			if (level().isClientSide() && state() == LANDED && kind() == ROUND && lastRider != null && tickCount - lastRiderTick <= 5
+					&& !isInWater()) {
+				java.util.UUID who = lastRider;
+				long now = level().getGameTime();
+				DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> com.yourname.radaraddon.client.LandingRoll.start(who, now));
+			}
 		}
 	}
 
@@ -176,6 +190,16 @@ public class ParachuteEntity extends Entity implements IEntityAdditionalSpawnDat
 			bank *= 0.9F;
 			if (!level().isClientSide() && stateAge > (st == LANDED ? LANDED_LIFE : CUT_LIFE)) {
 				discard();
+			}
+		}
+		if (level().isClientSide() && kind() == ROUND) {
+			trailX += (getX() - xo - trailX) * 0.3;
+			trailY += (getY() - yo - trailY) * 0.3;
+			trailZ += (getZ() - zo - trailZ) * 0.3;
+			Entity rider = getFirstPassenger();
+			if (rider != null) {
+				lastRider = rider.getUUID();
+				lastRiderTick = tickCount;
 			}
 		}
 	}
@@ -302,6 +326,14 @@ public class ParachuteEntity extends Entity implements IEntityAdditionalSpawnDat
 
 	/** Cut away (server): sneak held for CUT_HOLD ticks (one dismount attempt a tick while held) - true once allowed. */
 	public boolean cutAway(long gameTime) {
+		if (cutHeld) {
+			if (gameTime - cutLast > 2) {
+				cutHeld = false;
+			} else {
+				cutLast = gameTime;
+				return false;
+			}
+		}
 		if (gameTime - cutLast > 2) {
 			cutFirst = gameTime;
 		}
@@ -309,7 +341,26 @@ public class ParachuteEntity extends Entity implements IEntityAdditionalSpawnDat
 		return gameTime - cutFirst >= CUT_HOLD;
 	}
 
+	/**
+	 * PC-6 (server): this canopy was opened by the static line while its jumper held sneak - the hold that opened it
+	 * does not count toward cutting it away; he must let go first.
+	 */
+	public void holdCutUntilReleased() {
+		cutHeld = true;
+		cutLast = level().getGameTime();
+	}
+
 	// ---- for the renderer ------------------------------------------------------------------------------------------------
+
+	/**
+	 * PC-6: the T-5 canopy streaming behind on its way open (RoundShape.trail), from this client's smoothed velocity in
+	 * the canopy's heading frame; {@code sinceFull}: ticks since it filled (it rights itself after).
+	 */
+	public double[] trail(double sinceFull) {
+		double h = Math.toRadians(getYRot());
+		double fwd = -trailX * Math.sin(h) + trailZ * Math.cos(h), side = trailX * Math.cos(h) + trailZ * Math.sin(h);
+		return RoundShape.trail(fwd, side, -trailY, sinceFull);
+	}
 
 	/** Ticks since the pull (its opening), as the server counted them when this client first saw it, then counted on. */
 	public double deployTicks(float pt) {

@@ -1,0 +1,11 @@
+{
+  "variants": {
+    "axis=z": {
+      "model": "radaraddon:block/static_line_cable"
+    },
+    "axis=x": {
+      "model": "radaraddon:block/static_line_cable",
+      "y": 90
+    }
+  }
+}
