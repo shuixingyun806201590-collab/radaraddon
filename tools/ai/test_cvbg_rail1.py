@@ -253,6 +253,45 @@ public class Rail1Harness {
                "14. at rest on a 1:4 line cut by an unloaded chunk: stays (" + uu + "); a push still moves it (gate-3 M3)");
         }
 
+        // gate-3 round 3 M3: the brake's chunk unloads; the path learns it only at the next re-scan (0/1/5/19 ticks later)
+        for (int d : new int[] {0, 1, 5, 19}) {
+            boolean[] drv = new boolean[24]; drv[2] = true;
+            RailPath oldPath = new RailPath(0, 5, 100, hs, drv, false, false);
+            int[] hsCut = java.util.Arrays.copyOfRange(hs, 3, 24);
+            RailPath newPath = new RailPath(0, 5, 103, hsCut, new boolean[21], false, false, true, false, true, false);
+            CarriageMotion.Leads leads = new CarriageMotion.Leads(bar);
+            RailPath cur = oldPath;
+            double uu = 112.0, vv = 0.0;
+            boolean still = true;
+            for (int t = 0; t < 120; t++) {
+                final int tt = t;
+                if (t == 20 + d) cur = newPath;
+                final RailPath pp = cur;
+                CarriageMotion.DriveRead dr = CarriageMotion.readDrives(cur, new CarriageMotion.DriveProbe() {
+                    public CarriageMotion.DriveState state(int node) {
+                        return tt < 20 ? CarriageMotion.DriveState.SHAFT : CarriageMotion.DriveState.UNKNOWN;
+                    }
+                    public float rpm(int node) { return 0.0F; }
+                });
+                CarriageMotion.Result x = CarriageMotion.tick(cur, 0, leads, uu, vv, 20000, dr, 0, open());
+                uu = x.u(); vv = x.v();
+                still &= uu == 112.0 && vv == 0.0;
+            }
+            ok(still, "14. brake chunk unloads, re-scan " + d + " ticks later: the carriage at rest never starts (" + uu + ") (gate-3 round 3 M3)");
+        }
+        {
+            boolean[] drv = new boolean[24]; drv[1] = true; drv[5] = true; drv[9] = true;
+            RailPath three = new RailPath(0, 5, 100, hs, drv, false, false);
+            CarriageMotion.DriveRead dr = CarriageMotion.readDrives(three, new CarriageMotion.DriveProbe() {
+                public CarriageMotion.DriveState state(int node) {
+                    return node == 9 ? CarriageMotion.DriveState.NONE : CarriageMotion.DriveState.SHAFT;
+                }
+                public float rpm(int node) { return node == 1 ? 64.0F : -128.0F; }
+            });
+            ok(dr.drives() == 2 && !dr.unknown() && near(dr.vTarget(), CarriageDynamics.driveSpeed(-128), 1e-9),
+               "14. readDrives: shafted blocks counted, larger |RPM| wins, plain drive block ignored");
+        }
+
         // gate-3 recheck M1: 5 m/s catches a carriage still moving at 1 m/s - settled the same way whichever id is smaller
         for (boolean backSmall : new boolean[] {true, false}) {
             int[] h60 = new int[60]; java.util.Arrays.fill(h60, 64);
@@ -1172,10 +1211,13 @@ MUTATIONS = [
     ("transition/rail/CarriageMotion.java",
      "if (self.id < o.id && meeting(", "if (false && meeting(", "same-line meeting never resolved (gate-3 M1)"),
     ("transition/rail/CarriageMotion.java",
-     "if (v == 0.0 && push == 0.0 && drives == 0 && (path.unloadedStart || path.unloadedEnd)) {", "if (false) {",
+     "if (v == 0.0 && push == 0.0 && drives == 0 && (drive.unknown() || path.unloadedStart || path.unloadedEnd)) {", "if (false) {",
      "a carriage at rest starts by gravity past an unloaded chunk (gate-3 M3)"),
     ("transition/rail/CarriageMotion.java",
      "if (self.id < o.id && (ahead ? v1 > o.v : o.v > v1)) {", "if (false) {", "catching a moving carriage settled only at tick start (gate-3 M1)"),
+    ("transition/rail/CarriageMotion.java",
+     "(drive.unknown() || path.unloadedStart || path.unloadedEnd)", "(path.unloadedStart || path.unloadedEnd)",
+     "unknown drive state ignored until the re-scan (gate-3 round 3 M3)"),
     ("transition/WriteOrder.java",
      "		out.sort(java.util.Comparator.comparingInt(rank));", "", "cells written in map order (gate-2 re-review R1)"),
     ("transition/ShipEligibility.java",
