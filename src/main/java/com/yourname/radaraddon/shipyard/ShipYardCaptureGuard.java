@@ -8,6 +8,17 @@ package com.yourname.radaraddon.shipyard;
 public final class ShipYardCaptureGuard {
 
     private static final ThreadLocal<Integer> DEPTH = ThreadLocal.withInitial(() -> 0);
+    /** Item drops cancelled while active (this thread), for callers that must notice a drop (CVBG-RAIL-1). */
+    private static final ThreadLocal<long[]> CANCELLED = ThreadLocal.withInitial(() -> new long[1]);
+
+    /** Drops cancelled on this thread so far (monotonic; compare two readings). */
+    public static long cancelledDrops() {
+        return CANCELLED.get()[0];
+    }
+
+    static void countCancelled() {
+        CANCELLED.get()[0]++;
+    }
 
     private ShipYardCaptureGuard() {}
 

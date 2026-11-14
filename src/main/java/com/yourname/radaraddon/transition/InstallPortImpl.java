@@ -18,10 +18,14 @@ import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtIo;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate.StructureBlockInfo;
@@ -49,9 +53,16 @@ public final class InstallPortImpl implements InstallPort {
 	private final AABB yardBox;
 
 	private RailCarriageContraption capture;
+	/**
+	 * What was captured, never changed afterwards (gate-2 review H4): Create's removal drops entries from the
+	 * contraption's own block map when the world no longer matches (a piston head taking its base with it), so
+	 * write-back and reconcile read this copy, not the map.
+	 */
+	private final Map<BlockPos, StructureBlockInfo> captured = new LinkedHashMap<>();
 	private RailCarriageEntity entity;
 	private ItemEntityGuard drops;
 	private final Set<BlockPos> written = new HashSet<>();
+	private final List<SuperGlueEntity> glueRespawned = new ArrayList<>();
 	private final String name;
 
 	InstallPortImpl(ServerLevel level, Object ship, ShipFacts facts, boolean targetClear, BlockPos anchor, List<BlockPos> cells,
@@ -97,9 +108,23 @@ public final class InstallPortImpl implements InstallPort {
 		}
 	}
 
+	/**
+	 * The ship's cells now, with the glue counted as the carriage will hold it (review M4): the live glue entities in
+	 * the box, trimmed by Create's rule against the cells present now - so the rollback re-check counts the world again.
+	 */
 	@Override
 	public TransitionLedger ledgerSource() {
-		return LedgerReader.cells(level, cells, glue.size());
+		List<AABB> live = new ArrayList<>();
+		for (SuperGlueEntity g : level.getEntitiesOfClass(SuperGlueEntity.class, yardBox.inflate(1.0), g -> !g.isRemoved())) {
+			live.add(g.getBoundingBox().move(-anchor.getX(), -anchor.getY(), -anchor.getZ()));
+		}
+		List<BlockPos> present = new ArrayList<>();
+		for (BlockPos p : cells) {
+			if (!level.getBlockState(p).isAir()) {
+				present.add(p.subtract(anchor));
+			}
+		}
+		return LedgerReader.cells(level, cells, RailCarriageContraption.minimiseGlue(live, present).size());
 	}
 
 	@Override
@@ -112,15 +137,35 @@ public final class InstallPortImpl implements InstallPort {
 		if (!c.fillFromShipyard(level, anchor, cells, boxes)) {
 			return false;
 		}
+		// Create registers an empty movement context per actor (seats, dispensers, drills...); writeNBT would NPE on it
+		// (gate-2 review H1, as CranePartContraption). Throwing here = capture failed, the world is untouched.
+		c.startMoving(level);
+		captured.clear();
+		for (StructureBlockInfo info : c.getBlocks().values()) {
+			CompoundTag nbt = info.nbt();
+			captured.put(info.pos(), new StructureBlockInfo(info.pos(), info.state(), nbt == null ? null : nbt.copy()));
+		}
 		capture = c;
 		return true;
 	}
 
+	/**
+	 * Create's own sync check first (gate-2 review M2): {@code ContraptionData.isTooLargeForSync} on the spawn NBT -
+	 * above it Create sends an empty structure and every client loses the carriage. Then the serialized size for
+	 * {@link TransitionSteps#MAX_PACKET_BYTES}.
+	 */
 	@Override
 	public long packetBytes() {
+		CompoundTag spawn = new CompoundTag();
+		spawn.put("Contraption", capture.writeNBT(true));
+		if (com.simibubi.create.content.contraptions.ContraptionData.isTooLargeForSync(spawn)) {
+			log("spawn data too large for Create's sync (" + com.simibubi.create.content.contraptions.ContraptionData.packetSize(spawn)
+					+ ")", null);
+			return Long.MAX_VALUE;
+		}
 		try {
 			ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-			NbtIo.write(capture.writeNBT(true), new DataOutputStream(bytes));
+			NbtIo.write(spawn, new DataOutputStream(bytes));
 			return bytes.size();
 		} catch (java.io.IOException e) {
 			throw new IllegalStateException("cannot size the spawn data", e);
@@ -142,6 +187,21 @@ public final class InstallPortImpl implements InstallPort {
 		for (SuperGlueEntity g : glue) {
 			g.discard();
 		}
+		// a waterlogged cell leaves its water behind (Create, RAIL-1 §2.1 C3; review M3): the water went with the block
+		for (StructureBlockInfo info : captured.values()) {
+			if (info.state().getFluidState().isEmpty()) {
+				continue;
+			}
+			BlockPos pos = anchor.offset(info.pos());
+			BlockState now = level.getBlockState(pos);
+			if (now.getBlock() == info.state().getFluidState().createLegacyBlock().getBlock()) {
+				ShipyardBlockWriter.clear(level, pos);
+			}
+		}
+		if (capture.getBlocks().size() != captured.size()) {
+			throw new IllegalStateException("Create dropped " + (captured.size() - capture.getBlocks().size())
+					+ " cells during the removal (world changed under it)");
+		}
 	}
 
 	@Override
@@ -162,13 +222,19 @@ public final class InstallPortImpl implements InstallPort {
 
 	@Override
 	public void movePassengersToWorld() {
+		// fallback: above the carriage's starting rail centre (the ship's rail block in the world)
+		Vec3 fallback = new Vec3(state.e0[0] + 0.5, state.e0[1] + 1.5, state.e0[2] + 0.5);
 		for (SeatEntity seat : seats) {
 			List<Entity> riders = new ArrayList<>(seat.getPassengers());
 			Vec3 world = VsPhysics.pointToWorld(ship, seat.position(), false);
+			Vec3 to = world != null && !FarCoordEntityGuard.isLethalWorldPos(world.x, world.y + 0.5, world.z)
+					? world.add(0, 0.5, 0) : fallback;
 			for (Entity r : riders) {
 				r.stopRiding();
-				if (world != null && !FarCoordEntityGuard.isLethalWorldPos(world.x, world.y + 0.5, world.z)) {
-					r.teleportTo(world.x, world.y + 0.5, world.z);
+				if (!FarCoordEntityGuard.isLethalWorldPos(to.x, to.y, to.z)) {
+					r.teleportTo(to.x, to.y, to.z);
+				} else {
+					log("no safe place for passenger " + r.getName().getString() + " of seat " + seat.blockPosition().toShortString(), null);
 				}
 				VsPhysics.clearShipDrag(r);
 			}
@@ -191,9 +257,10 @@ public final class InstallPortImpl implements InstallPort {
 		return VS2ShipOps.deleteShipConfirmed(level, ship, ShipLostReason.DELETED_BY_SHIPYARD);
 	}
 
+	/** VS's ship table itself, not the per-tick cached index (review M6); unknown counts as still there. */
 	@Override
 	public boolean shipStillExists() {
-		return VsPhysics.shipById(level, shipId) != null;
+		return VS2ShipOps.shipPresence(level.getServer(), shipId) != com.yourname.radaraddon.vs2.ShipPresence.ABSENT;
 	}
 
 	@Override
@@ -212,22 +279,33 @@ public final class InstallPortImpl implements InstallPort {
 	@Override
 	public void writeBack() {
 		written.clear();
+		glueRespawned.clear();
 		RailCarriageContraption c = capture;
 		List<BlockPos> touched = new ArrayList<>();
-		for (StructureBlockInfo info : c.getBlocks().values()) {
+		Map<BlockPos, BlockState> wanted = new LinkedHashMap<>();
+		for (StructureBlockInfo info : captured.values()) {
 			BlockPos pos = anchor.offset(info.pos());
 			MountedStorage ms = c.railStorage().itemCells().get(info.pos());
+			com.simibubi.create.content.contraptions.MountedFluidStorage mf = c.railStorage().fluidCells().get(info.pos());
 			if (level.getBlockState(pos).isAir() || level.getBlockState(pos).getBlock() != info.state().getBlock()) {
+				written.add(pos);                   // before the write: a half-written cell is cleared too
 				ShipyardBlockWriter.write(level, pos, anchor, info, c.railStorage());
-				written.add(pos);
 				touched.add(pos);
-			} else if ((ms != null && ms.isValid()) || c.railStorage().fluidCells().containsKey(info.pos())) {
+				wanted.put(pos, info.state());
+			} else if ((ms != null && ms.isValid()) || (mf != null && mf.isValid())) {
 				ShipyardBlockWriter.writeStorageOnly(level, pos, info, c.railStorage());
 				touched.add(pos);
 			}
 		}
-		for (AABB box : c.glueBoxes()) {
-			level.addFreshEntity(new SuperGlueEntity(level, box.move(anchor.getX(), anchor.getY(), anchor.getZ())));
+		ShipyardBlockWriter.restoreStates(level, wanted);
+		// the glue as it was (review M4: the carriage holds Create's trimmed boxes); only the entities that are gone
+		for (SuperGlueEntity g : glue) {
+			if (g.isRemoved()) {
+				SuperGlueEntity back = new SuperGlueEntity(level, g.getBoundingBox());
+				if (level.addFreshEntity(back)) {
+					glueRespawned.add(back);
+				}
+			}
 		}
 		ShipyardBlockWriter.relight(level, touched);
 	}
@@ -239,13 +317,17 @@ public final class InstallPortImpl implements InstallPort {
 		}
 		ShipyardBlockWriter.relight(level, written);
 		written.clear();
+		for (SuperGlueEntity g : glueRespawned) {
+			g.discard();
+		}
+		glueRespawned.clear();
 	}
 
 	@Override
 	public void reconcileRemainder() {
 		RailCarriageContraption c = capture;
 		List<BlockPos> drop = new ArrayList<>();
-		for (StructureBlockInfo info : c.getBlocks().values()) {
+		for (StructureBlockInfo info : captured.values()) {
 			BlockPos pos = anchor.offset(info.pos());
 			if (level.getBlockState(pos).getBlock() != info.state().getBlock()) {
 				continue;

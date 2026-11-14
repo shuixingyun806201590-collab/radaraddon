@@ -76,11 +76,6 @@ public final class VsPhysics {
    private static final java.util.concurrent.atomic.AtomicBoolean INERTIA_MASS_WARNED = new java.util.concurrent.atomic.AtomicBoolean();
 
    /**
-    * 船的真实质量 kg：VS 2.3 {@code ServerShip.getInertiaData().getMass()}。{@link #mass} 先走 {@code Ship.getMass()}——VS 2.3 没有这个方法，
-    * 恒回默认 100000（GV-9 {@code 07ba87c1} 同一处坑）；车轮应力按它分摊就永远按 100 t 算。读不到（不是 VS 船 / API 变了）→ {@link #mass}，
-    * 第一次记日志。服务端。
-    */
-   /**
     * CVBG-RAIL-1 (review H8): the real mass (kg) like {@link #inertiaMass}, but NaN when it cannot be read instead of
     * falling back to {@link #mass}'s constant 100 t - for callers that must refuse rather than guess. Read only.
     */
@@ -99,6 +94,11 @@ public final class VsPhysics {
       return Double.NaN;
    }
 
+   /**
+    * 船的真实质量 kg：VS 2.3 {@code ServerShip.getInertiaData().getMass()}。{@link #mass} 先走 {@code Ship.getMass()}——VS 2.3 没有这个方法，
+    * 恒回默认 100000（GV-9 {@code 07ba87c1} 同一处坑）；车轮应力按它分摊就永远按 100 t 算。读不到（不是 VS 船 / API 变了）→ {@link #mass}，
+    * 第一次记日志。服务端。
+    */
    public static double inertiaMass(@Nullable Object ship) {
       if (ship == null) return mass(null);
       try {

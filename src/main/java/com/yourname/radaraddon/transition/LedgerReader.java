@@ -91,7 +91,10 @@ public final class LedgerReader {
 			BlockPos local = info.pos();
 			MountedStorage ms = items.get(local);
 			MountedFluidStorage mf = fluids.get(local);
-			if (ms != null || mf != null) {
+			// classified by what the cell was when captured (review M5): Create does not save storage it never took over,
+			// so after a reload the map alone would move such a cell to the NBT reading while the shipyard side reads it
+			// as storage. An untaken storage cell held nothing (the install ledger would have differed), so: nothing.
+			if (c.isStorageCell(local)) {
 				if (ms != null && ms.isValid()) {
 					IItemHandler h = ms.getItemHandler();
 					for (int i = 0; i < h.getSlots(); i++) {

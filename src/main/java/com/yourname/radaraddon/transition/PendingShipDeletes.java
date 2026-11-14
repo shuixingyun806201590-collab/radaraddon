@@ -17,9 +17,9 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 /**
- * CVBG-RAIL-1 §3.9-8: a new ship left empty by a failed release (or an empty shell left by a failed install
- * write-back) cannot be deleted the tick it was made - VS has not loaded it yet (§2.1 V2). It is deleted here within
- * {@link #MAX_WAIT} ticks once loaded; given up with a WARN otherwise. Cleared on server stop (a leftover empty ship is
+ * CVBG-RAIL-1 §3.9-8: an empty ship left by a failed release (when deleting it on the spot failed) or an empty shell
+ * left by a failed install write-back. Retried every tick for {@link #MAX_WAIT} ticks, loaded or not (VS deletes an
+ * unloaded ship directly; an emptied one never loads - gate-2 review M1); given up with a WARN otherwise. Cleared on server stop (a leftover empty ship is
  * logged, never guessed at). Top-level class.
  */
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
@@ -58,8 +58,11 @@ public final class PendingShipDeletes {
 			boolean done = false;
 			try {
 				Object ship = level == null ? null : VsPhysics.shipById(level, en.shipId());
-				if (level != null && ship != null && VS2ShipOps.deleteReady(level, ship)) {
+				// loaded or not: VS deletes an unloaded ship directly; an empty one never loads (gate-2 review M1)
+				if (level != null && ship != null) {
 					done = VS2ShipOps.deleteShipConfirmed(level, ship, ShipLostReason.DELETED_BY_SHIPYARD);
+				} else if (level != null && VS2ShipOps.shipPresence(server, en.shipId()) == com.yourname.radaraddon.vs2.ShipPresence.ABSENT) {
+					done = true;                      // already gone (VS removes massless loaded ships itself)
 				}
 				if (!done && level != null && level.getGameTime() > en.until()) {
 					RadarAddonMod.LOGGER.warn("[CVBG] gave up deleting empty ship #{} after {} ticks (left in the world, empty)",

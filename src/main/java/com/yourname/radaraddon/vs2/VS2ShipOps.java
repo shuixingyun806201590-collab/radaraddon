@@ -910,6 +910,34 @@ public final class VS2ShipOps {
       }
    }
 
+   /**
+    * CVBG-RAIL-1: is the ship at scale 1 (transform {@code getShipToWorldScaling}, or {@code getScaling})? False when it
+    * is scaled or the scale cannot be read (logged) - callers refuse rather than guess.
+    */
+   public static boolean hasUnitScale(Object ship) {
+      if (ship == null) return false;
+      try {
+         Object t = ship.getClass().getMethod("getTransform").invoke(ship);
+         Method m = null;
+         for (String name : new String[] {"getShipToWorldScaling", "getScaling"}) {
+            try {
+               m = t.getClass().getMethod(name);
+               break;
+            } catch (NoSuchMethodException ignored) {
+               // try the next name
+            }
+         }
+         Object v = m == null ? null : m.invoke(t);
+         if (v instanceof org.joml.Vector3dc s) {
+            return Math.abs(s.x() - 1.0) < 1.0e-6 && Math.abs(s.y() - 1.0) < 1.0e-6 && Math.abs(s.z() - 1.0) < 1.0e-6;
+         }
+         com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[VS2ShipOps] hasUnitScale: no scaling on {}", t.getClass().getName());
+      } catch (Throwable e) {
+         com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[VS2ShipOps] hasUnitScale failed", e);
+      }
+      return false;
+   }
+
    /** Give a ship a name (slug). False on failure (logged). */
    public static boolean setShipSlug(Object ship, String slug) {
       if (ship == null || slug == null || slug.isBlank()) return false;

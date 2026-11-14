@@ -25,6 +25,30 @@ public class RailStorageManager extends MountedStorageManager {
 		return fluidStorage == null ? Map.of() : Collections.unmodifiableMap(fluidStorage);
 	}
 
+	/** Empty every taken-over handler in place (no combined inventory needed). */
+	public void emptyAll() {
+		if (storage != null) {
+			for (MountedStorage ms : storage.values()) {
+				net.minecraftforge.items.IItemHandlerModifiable h = ms.isValid() ? ms.getItemHandler() : null;
+				if (h != null) {
+					for (int i = 0; i < h.getSlots(); i++) {
+						h.setStackInSlot(i, net.minecraft.world.item.ItemStack.EMPTY);
+					}
+				}
+			}
+		}
+		if (fluidStorage != null) {
+			for (MountedFluidStorage mf : fluidStorage.values()) {
+				if (mf.isValid() && mf.getFluidHandler() != null) {
+					net.minecraftforge.fluids.capability.IFluidHandler h = mf.getFluidHandler();
+					for (int t = 0; t < h.getTanks(); t++) {
+						h.drain(h.getFluidInTank(t).copy(), net.minecraftforge.fluids.capability.IFluidHandler.FluidAction.EXECUTE);
+					}
+				}
+			}
+		}
+	}
+
 	/** Drop one cell's storage (reconcile after a failed write-back: the world kept that cell). */
 	public void forget(BlockPos local) {
 		if (storage != null) {

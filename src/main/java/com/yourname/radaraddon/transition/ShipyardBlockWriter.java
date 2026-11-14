@@ -46,16 +46,10 @@ public final class ShipyardBlockWriter {
 			if (be == null) {
 				throw new IllegalStateException("no block entity for " + state + " at " + pos);
 			}
-			CompoundTag tag = info.nbt() == null ? null
-					: NbtTree.toTag(MultiblockNbt.toTarget(NbtTree.of(info.nbt()), s0.getX(), s0.getY(), s0.getZ()));
-			tag = ContraptionBlockEntitySwap.fit(info.pos(), state, tag);
+			CompoundTag tag = prepareTag(info, s0, pos);
 			CreateKineticRedeploy.beforeLoad(be);
 			chunk.addAndRegisterBlockEntity(be);
 			if (tag != null) {
-				CreateKineticRedeploy.sanitizeNbt(tag);
-				tag.putInt("x", pos.getX());
-				tag.putInt("y", pos.getY());
-				tag.putInt("z", pos.getZ());
 				be.load(tag);
 			}
 			CreateKineticRedeploy.afterLoad(be);
@@ -69,6 +63,46 @@ public final class ShipyardBlockWriter {
 			level.scheduleTick(pos, state.getBlock(), 1);
 		}
 		level.getChunkSource().blockChanged(pos);
+	}
+
+	/**
+	 * The NBT a cell's new block entity loads at {@code pos} (= {@code s0} + info.pos()): multiblock references from
+	 * contraption-local to {@code s0}-based, the contraption swap fitted, kinetic identity stripped, x/y/z set. Null if
+	 * the cell has no NBT. Shared with {@link BlockEntityRoundTrip} so the self-check is the writer's own path.
+	 */
+	static CompoundTag prepareTag(StructureBlockInfo info, BlockPos s0, BlockPos pos) {
+		CompoundTag tag = info.nbt() == null ? null
+				: NbtTree.toTag(MultiblockNbt.toTarget(NbtTree.of(info.nbt()), s0.getX(), s0.getY(), s0.getZ()));
+		tag = ContraptionBlockEntitySwap.fit(info.pos(), info.state(), tag);
+		if (tag != null) {
+			CreateKineticRedeploy.sanitizeNbt(tag);
+			tag.putInt("x", pos.getX());
+			tag.putInt("y", pos.getY());
+			tag.putInt("z", pos.getZ());
+		}
+		return tag;
+	}
+
+	/**
+	 * Second pass after every cell of a structure is written (gate-2 review H2): a cell whose state an earlier write's
+	 * {@code onPlace} changed (redstone wire written before its power source, rail shape, hopper ENABLED...) gets its
+	 * captured state again - a same-block replacement, which those {@code onPlace}s ignore; the block entity is kept.
+	 * Cells now holding another block are left for the ledger to report. Returns how many cells were restored.
+	 */
+	public static int restoreStates(ServerLevel level, java.util.Map<BlockPos, BlockState> wanted) {
+		int n = 0;
+		for (java.util.Map.Entry<BlockPos, BlockState> e : wanted.entrySet()) {
+			BlockPos pos = e.getKey();
+			BlockState want = e.getValue();
+			BlockState now = level.getBlockState(pos);
+			if (now == want || now.getBlock() != want.getBlock()) {
+				continue;
+			}
+			level.getChunkAt(pos).setBlockState(pos, want, true);
+			level.getChunkSource().blockChanged(pos);
+			n++;
+		}
+		return n;
 	}
 
 	/** A cell that is still there: only its mounted storage is copied back (InstallPort.writeBack contract). */

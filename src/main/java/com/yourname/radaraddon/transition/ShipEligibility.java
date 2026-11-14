@@ -11,6 +11,8 @@ import java.util.List;
 public final class ShipEligibility {
 
 	public static final int MAX_BLOCKS = 4096;
+	/** Largest shipyard box scanned cell by cell (64³). */
+	public static final long MAX_BOX_VOLUME = 64L * 64L * 64L;
 	public static final double MAX_DISTANCE = 8.0, MAX_SPEED = 3.0, MAX_SPIN = 30.0, MAX_TILT = 30.0;
 	/** How many off-whitelist / coordinate-reference ids the message lists. */
 	public static final int LIST = 5;
@@ -36,6 +38,9 @@ public final class ShipEligibility {
 		OFF_WHITELIST("船上有首版不支持的方块"),
 		COORDINATE_REFS("船上有记着坐标的方块（如传送带），首版不支持"),
 		TOO_MANY_BLOCKS("方块太多（上限 " + MAX_BLOCKS + "）"),
+		TOO_LARGE("船体包围盒太大（上限 " + MAX_BOX_VOLUME + " 格）"),
+		NOT_ROUND_TRIP("船上有变回船时不能原样恢复的方块，首版不支持"),
+		SCALED("船被缩放过，不能上滑轨"),
 		UNLOADED("船有区块未加载，靠近一点再试"),
 		TOO_FAST("船还在动，先停稳"),
 		SPINNING("船还在转，先停稳"),
@@ -79,7 +84,10 @@ public final class ShipEligibility {
 		if (f.foreignEntities > 0) add(out, Reason.FOREIGN_ENTITIES);
 		if (!f.offWhitelist.isEmpty()) out.add(new Refusal(Reason.OFF_WHITELIST, Reason.OFF_WHITELIST.text + "：" + list(f.offWhitelist)));
 		if (!f.coordinateRefs.isEmpty()) out.add(new Refusal(Reason.COORDINATE_REFS, Reason.COORDINATE_REFS.text + "：" + list(f.coordinateRefs)));
+		if (!f.notRoundTrip.isEmpty()) out.add(new Refusal(Reason.NOT_ROUND_TRIP, Reason.NOT_ROUND_TRIP.text + "：" + list(f.notRoundTrip)));
 		if (f.blockCount > MAX_BLOCKS) add(out, Reason.TOO_MANY_BLOCKS);
+		if (f.boxVolume > MAX_BOX_VOLUME) add(out, Reason.TOO_LARGE);
+		if (f.scaled) add(out, Reason.SCALED);
 		if (f.unloadedChunks > 0) add(out, Reason.UNLOADED);
 		if (!(f.speed <= MAX_SPEED)) add(out, Reason.TOO_FAST);
 		if (!(f.spinDegPerSec <= MAX_SPIN)) add(out, Reason.SPINNING);

@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.transition;
 
+import com.simibubi.create.content.contraptions.BlockMovementChecks;
 import com.simibubi.create.content.contraptions.actors.seat.SeatEntity;
 import com.simibubi.create.content.contraptions.glue.SuperGlueEntity;
 import com.simibubi.create.foundation.blockEntity.IMultiBlockEntityContainer;
@@ -13,6 +14,7 @@ import com.yourname.radaraddon.munitions.AiCombatMass;
 import com.yourname.radaraddon.shipyard.PlayerYardProfile;
 import com.yourname.radaraddon.shipyard.ShipYardOps;
 import com.yourname.radaraddon.shipyard.ShipYardSavedData;
+import com.yourname.radaraddon.transition.rail.RailCarriageContraption;
 import com.yourname.radaraddon.transition.rail.RailCarriageEntity;
 import com.yourname.radaraddon.transition.rail.RailCarriageState;
 import com.yourname.radaraddon.transition.rail.RailPath;
@@ -21,6 +23,7 @@ import com.yourname.radaraddon.transition.rail.RailPose;
 import com.yourname.radaraddon.transition.rail.RailSelection;
 import com.yourname.radaraddon.transition.rail.SlideRailBlock;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
+import com.yourname.radaraddon.vs2.VS2ShipOps;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import com.yourname.radaraddon.world.LoadedBlocks;
 import java.util.ArrayList;
@@ -59,11 +62,17 @@ public final class ShipToCarriage {
 				|| !(shipRail.getBlock() instanceof SlideRailBlock)) {
 			return tell(player, TransitionOutcome.refused(ShipEligibility.Reason.SELECTION_STALE));
 		}
+		if (!VS2ShipOps.deleteReady(level, ship)) {
+			// §3.5-1: the old ship must be deletable now, or nothing is touched
+			return tell(player, TransitionOutcome.refused(ShipEligibility.Reason.SELECTION_STALE));
+		}
 		RailPath path = RailPathScan.scan(level, groundRail);
 		if (path == null) {
-			return tell(player, TransitionOutcome.refused(ShipEligibility.Reason.TARGET_ON_SHIP));
+			return tell(player, TransitionOutcome.refused(VsPhysics.isShipyardBlock(level, groundRail)
+					? ShipEligibility.Reason.TARGET_ON_SHIP : ShipEligibility.Reason.CHECK_FAILED));
 		}
 		long shipId = sel.shipId();
+		BlockPos anchor = sel.shipRail().immutable();
 		AABB yard = VsPhysics.localBounds(ship);
 		if (yard == null) {
 			return tell(player, TransitionOutcome.refused(ShipEligibility.Reason.CAPTURE_FAILED));
@@ -72,6 +81,7 @@ public final class ShipToCarriage {
 		f.shipId = shipId;
 		f.name = VS2ReflectionHelper.getShipSlug(ship) == null ? "" : VS2ReflectionHelper.getShipSlug(ship);
 		f.targetOnShip = VsPhysics.isShipyardBlock(level, groundRail);
+		f.scaled = !VS2ShipOps.hasUnitScale(ship);
 
 		// ---- cells: read only, loaded chunks only ----
 		// max edge INCLUDED (as CampaignGroundTanks.findTel): whether VS's shipAABB max is inclusive is unverified, and a
@@ -88,9 +98,10 @@ public final class ShipToCarriage {
 			}
 		}
 		f.unloadedChunks = unloaded.size();
+		f.boxVolume = (long) (max.getX() - min.getX() + 1) * (max.getY() - min.getY() + 1) * (max.getZ() - min.getZ() + 1);
 		List<BlockPos> cells = new ArrayList<>();
 		Set<String> off = new LinkedHashSet<>(), coords = new LinkedHashSet<>();
-		if (unloaded.isEmpty()) {
+		if (unloaded.isEmpty() && f.boxVolume <= ShipEligibility.MAX_BOX_VOLUME) {
 			for (BlockPos p : BlockPos.betweenClosed(min, max)) {
 				BlockState st = LoadedBlocks.state(level, p);
 				if (st == null || st.isAir()) {
@@ -99,6 +110,9 @@ public final class ShipToCarriage {
 				cells.add(p.immutable());
 				String id = String.valueOf(ForgeRegistries.BLOCKS.getKey(st.getBlock()));
 				if (!ShipEligibility.whitelisted(id)) {
+					off.add(id);
+				} else if (!ShipEligibility.OWN.contains(id) && !BlockMovementChecks.isMovementAllowed(st, level, p)) {
+					// what Create itself never moves (an extended vanilla piston...: review H4) does not go on a carriage
 					off.add(id);
 				}
 				BlockEntity be = level.getBlockEntity(p);
@@ -114,6 +128,13 @@ public final class ShipToCarriage {
 		f.offWhitelist.addAll(off);
 		f.coordinateRefs.addAll(coords);
 		f.blockCount = cells.size();
+		if (!cells.isEmpty() && cells.size() <= ShipEligibility.MAX_BLOCKS) {
+			// review H2: every non-storage block entity must survive the release writer, else it could never get off
+			RailCarriageContraption probe = new RailCarriageContraption();
+			if (probe.fillFromShipyard(level, anchor, cells, List.of())) {
+				f.notRoundTrip.addAll(BlockEntityRoundTrip.failures(probe, new BlockPos(1024, anchor.getY() + 1, 1024)));
+			}
+		}
 
 		// ---- entities in the shipyard box: glue, seats and their riders allowed; anything else refuses ----
 		List<SuperGlueEntity> glue = new ArrayList<>();
@@ -164,7 +185,6 @@ public final class ShipToCarriage {
 
 		// ---- landing volume: every cell of the structure on the rail is free (own rails excepted), no other carriage ----
 		boolean clear = railCentre != null && f.unloadedChunks == 0;
-		BlockPos anchor = sel.shipRail().immutable();
 		if (clear) {
 			double[] lo = {Double.MAX_VALUE, Double.MAX_VALUE, Double.MAX_VALUE};
 			double[] hi = {-Double.MAX_VALUE, -Double.MAX_VALUE, -Double.MAX_VALUE};
@@ -187,11 +207,15 @@ public final class ShipToCarriage {
 				}
 			}
 			if (clear && !cells.isEmpty()) {
-				// the landed structure's box (cell centres ± half a block, a little more for a pitched cell's corners)
+				// other carriages: cell against cell (review low item - their bounding cubes would refuse a long ship on
+				// a parallel rail); a landed cell centre inside another carriage's cell counts
 				AABB land = new AABB(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]).inflate(0.75);
-				if (!level.getEntitiesOfClass(RailCarriageEntity.class, land.inflate(0.5),
-						other -> other.getBoundingBox().intersects(land)).isEmpty()) {
-					clear = false;
+				for (RailCarriageEntity other : level.getEntitiesOfClass(RailCarriageEntity.class, land.inflate(0.5),
+						o -> o.getBoundingBox().intersects(land))) {
+					if (overlaps(other, cells, anchor, e1, q1)) {
+						clear = false;
+						break;
+					}
 				}
 			}
 		}
@@ -224,6 +248,26 @@ public final class ShipToCarriage {
 					Math.round(f.mass / 1000.0));
 		}
 		return tell(player, o);
+	}
+
+	/** Does any cell of the landing structure fall in a cell of {@code other} (its current pose)? */
+	static boolean overlaps(RailCarriageEntity other, List<BlockPos> cells, BlockPos anchor, double[] e1, double[] q1) {
+		RailCarriageContraption oc = other.railContraption();
+		if (oc == null) {
+			return true;                              // unknown contents: be safe
+		}
+		double[] oq = other.rotation();
+		double[] inv = {oq[0], -oq[1], -oq[2], -oq[3]};
+		double ox = other.getX() + 0.5, oy = other.getY() + 0.5, oz = other.getZ() + 0.5;
+		for (BlockPos p : cells) {
+			BlockPos l = p.subtract(anchor);
+			double[] w = RailPose.carriageWorld(e1, q1, l.getX(), l.getY(), l.getZ());
+			double[] r = com.yourname.radaraddon.crane.rig.CraneRigMath.rotate(inv, w[0] - ox, w[1] - oy, w[2] - oz);
+			if (oc.getBlocks().containsKey(BlockPos.containing(Math.floor(r[0] + 0.5), Math.floor(r[1] + 0.5), Math.floor(r[2] + 0.5)))) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	static TransitionOutcome tell(ServerPlayer p, TransitionOutcome o) {

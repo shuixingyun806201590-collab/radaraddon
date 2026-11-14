@@ -30,6 +30,7 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
@@ -56,7 +57,8 @@ public class SlideRailBlock extends Block implements IWrenchable {
 	private static final VoxelShape ALONG_X = Shapes.or(BED, Block.box(0, 12, 5, 16, 16, 11));
 
 	public SlideRailBlock() {
-		this(BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(3.0F, 10.0F).sound(SoundType.METAL).noOcclusion());
+		this(BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(3.0F, 10.0F).sound(SoundType.METAL).noOcclusion()
+				.pushReaction(PushReaction.BLOCK));
 	}
 
 	protected SlideRailBlock(BlockBehaviour.Properties props) {
@@ -90,7 +92,8 @@ public class SlideRailBlock extends Block implements IWrenchable {
 	@Override
 	@SuppressWarnings("deprecation")
 	public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
-		if (!player.getItemInHand(hand).isEmpty()) {
+		// main hand only, and it must be empty (review low item: an off-hand use with an item in the main hand is not a click)
+		if (hand != InteractionHand.MAIN_HAND || !player.getMainHandItem().isEmpty()) {
 			return InteractionResult.PASS;
 		}
 		if (level.isClientSide()) {

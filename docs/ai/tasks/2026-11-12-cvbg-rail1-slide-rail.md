@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：步骤①闸门 1 已过（§8.2）；步骤②已写完、类型检查 0 错，待 Fable 闸门 2 审代码；步骤③未开工
+- 状态：步骤①闸门 1 已过；步骤②闸门 2 结论"修后合"（§8.2），H1–H4/M1–M7/低项已修，待复审；步骤③未开工
 - 来源：策划卡 [PL-017](../plans/PL-017-cvbg-transition-carrier-group-20261112.md) P1 的第一个切片；用户 11-12 直接指定"目前先做一个东西：滑轨方块"（原话见第 1 段）
 - 执行：Claude Opus 5.5 / 高（CVBG 会话 session_01AcTM7N5CF8tNpLYrLo5bzp）；允许替代：无
 - 准入：能推送 GitHub；能跑 javac 离线测试；能用 mapped Forge/Create/VS jar 做本卡文件的类型检查（`scratchpad/mcenv/check.sh`，做不到须在第 6 段写明并降级为"仅替身编译"）
@@ -224,6 +224,16 @@
 - [ ] 逐条对照 TK-016 不变量
 
 ## 6 结果（执行者填）
+### 步骤② 闸门 2 返修（Fable 审代码"修后合"，见 §8.2）——编译通过（类型检查），运行待验
+- H1：`InstallPortImpl.captureIntoCarriage` 填充后调 `startMoving(level)`（抛异常 = 捕获失败、世界未动）。
+- H2：① `TransitionLedger.KINETIC_KEYS` 补 `NeedsSpeedUpdate/AddedStress/AddedCapacity`；② `ShipyardBlockWriter.restoreStates`：全部格写完后，状态被别格 `onPlace` 改掉的同方块格原样再写一次（变回与安装回滚写回都走）；③ 新 `BlockEntityRoundTrip`：安装前对每个非存储 BE 走写入器同一路径（共用 `prepareTag`）在另一位置（1024, y+1, 1024）脱离世界读入再存出，指纹不等或抛异常 → 新拒绝理由 `NOT_ROUND_TRIP` 并列出 id。
+- H3：`ReleasePortImpl.setShipPose` 质心取 `centerOfMassInShip + 0.5` 再代入公式与 positionInShip。
+- H4：捕获时另存只读快照 `captured`，写回/对账读快照；`removeSource` 后结构表大小变了即抛 → 回滚；扫描叠加 Create `BlockMovementChecks.isMovementAllowed`（自家滑轨除外），不搬的方块按白名单外拒绝。
+- M1：变回回滚当场 `deleteShipConfirmed` 删新船（VS 能删未加载船），失败才排队；`PendingShipDeletes` 去掉"已加载"门槛，船表已无则算完成。M2：`packetBytes` 先按 Create `ContraptionData.isTooLargeForSync` 判（超 → 拒），再算字节。M3：移除后把"捕获时含水、现为水"的格静默清掉。M4：`RailCarriageContraption.minimiseGlue` 照抄 Create 裁剪规则，捕获时预裁剪；`ledgerSource` 每次按世界里现存胶实体重算（同规则）；回滚只重生已消失的原胶实体，失败清掉。M5：结构记"捕获时可作存储"的格集合（新 NBT 键 `RailStorageCells`，仅本新实体），`LedgerReader.carriage` 按它分类。M6：`shipStillExists` 改 `VS2ShipOps.shipPresence`，UNKNOWN 按还在。M7：客户端落轨进度单调不减。
+- 低：两种滑轨 `PushReaction.BLOCK`；`deleteReady` 前置拒绝（§3.5-1）；`clearAll` 直接清空各挂载 handler（不依赖合并库存）；`ShipYardCaptureGuard` 计被取消的掉落（`ShipYardCaptureDropEvents` 加一行计数），`ItemEntityGuard` 报差值；只认主手且主手空；他结构判定逐格（落点反变换进对方结构局部坐标查表）；包围盒 >64³ 拒（`TOO_LARGE`，不扫描）；变回基点 = positionInShip − 结构中心，任何不超建筑高度的结构都放得下；乘客换算失败兜底到起始轨上方；`released` 实体下 tick 重试丢弃；`RailPath.decode` 坏数据返回 null（不按未校验的节点数分配）；缩放 ≠1 拒（`SCALED`，`VS2ShipOps.hasUnitScale` 新增）；`path == null` 按位置报理由；`VsPhysics` 注释归位。写入器 `moved=true`（§3.6 原写 false）：保留，理由同审查——不触发移动方块以外的放置逻辑。
+- 验证：`check.sh` 对全部 21 个改动 Java 文件 `errors in given files: 0`；`python tools/ai/test_cvbg_rail1.py` → `RESULT pass=150 fail=0`、`MUTATIONS 30/30 caught`（新增：解码坏数据、`NeedsSpeedUpdate` 不比较、往返拒绝、64³、缩放；新变异 3 条）；`workspace.py check` PASS。
+- 仍运行待验：H1–H3 的游戏内效果（座椅船往返、带转速传动轴往返、变回不偏）、`BlockEntityRoundTrip` 对常见 Create BE 的误拒率、M7 低 TPS 表现。
+
 ### 步骤②（游戏侧：方块、结构实体、安装/变回事务、写入器、注册与资源）——编译通过（类型检查），运行待验
 - 新增 `transition/`：`ShipToCarriage`（只读收集选中/轨线/船事实/落轨位姿与体积 → `TransitionSteps.install`）、`InstallPortImpl`、`CarriageToShip`（`Cause` = CLICK/DISASSEMBLE/KILL/RAIL_END/DERAIL）、`ReleasePortImpl`、`LedgerReader`、`NbtTree`、`ShipyardBlockWriter`、`ItemEntityGuard`、`PendingShipDeletes`；`transition/rail/`：`SlideRailBlock`、`SlideRailDriveBlock`、`RailSelection`、`RailPathScan`、`RailStorageManager`、`RailCarriageContraption`、`RailCarriageLighter`、`RailCarriageEntity`；`client/RailCarriageRenderer`。只新增：`VsPhysics.inertiaMassOrNaN`，`VS2ShipOps.createEmptyShipAt/positionInShip/centerOfMassInShip/setUnloadedShipPose/setShipSlug`；`RadarAddonContraptionTypes.RAIL_CARRIAGE`。
 - 注册（只新增）：方块/物品 `slide_rail`、`slide_rail_drive`（创造栏挨着龙门吊重轨）；实体 `rail_carriage`（`clientTrackingRange` 160 区块、`updateInterval` 1，同 `crane_part` 的范围）；结构类型 `radaraddon:rail_carriage`；渲染器在 `ClientSetup`。资源：方块状态（multipart：轨 + `end_stop` 时挡车器）、模型（沿用 `crane_rail` 外形，驱动轨换安山机壳底座）、物品模型、战利品表、配方（滑轨 8 个；驱动轨 = 滑轨 + 安山机壳 + 传动轴）、中英文语言 10 条。
@@ -251,7 +261,11 @@
 - 未做：步骤②③（游戏侧类、注册、资源）；编译游戏 jar、运行验证均未做。
 
 ## 7 风险与未知
-- 步骤②新增未证项（运行待验）：VS 写入新船坞后 `centerOfMassInShip` 是否当 tick 更新——位姿公式对任意 posInShip 自洽，只要传入的 posInShip 与 COM 同一点，故不影响落位；捕获 NBT 里仍带存储方块的旧 `Items`，写回时由 `addStorageToWorld` 覆盖（槽数不同则 Create 跳过 → 指纹比对会拦下并回滚）；坐乘客由 Create `removePassenger` 放到座位处站起。
+- 闸门 2 证实（审查实测，回填）：VS 写入船坞格后质心同步更新；但物理帧按"惯量质心 +0.5"回写变换，故变回必须传 COM+0.5（原"对任意 posInShip 自洽"只在物理接管前成立，已作废）。`shipAABB` 上沿开区间。质量恰为 0 的未加载船永不加载、每 tick 一条 VS WARN → 回滚当场删。
+- `BlockEntityRoundTrip` 是脱离世界的读入/存出：读档时就要 level 的 BE 会抛异常而被拒（宁拒不错放）；误拒率运行待验。
+- 验收 13"船上有掉落物"的口径（申请澄清，未改 §4）：实体拒绝按 TK-016 8c 只扫船坞坐标，甲板上的掉落物在世界坐标、不触发拒绝；本卡按"船坞内掉落物拒绝"执行。
+- 给闸门 3：同步数据把整条路径放在一个标签里，运动时不能每 tick 发（拆出小字段）；被 256 节或未加载区块截断的端头不能当"尽头变回"；结构滑进战役基地后会变不回（需在轨上处理）。
+- 步骤②其余未证项（运行待验）：捕获 NBT 里仍带存储方块的旧 `Items`，写回时由 `addStorageToWorld` 覆盖（槽数不同则 Create 跳过 → 指纹比对会拦下并回滚）；坐乘客由 Create `removePassenger` 放到座位处站起。
 - 未加载 `ShipData` 直写位姿/速度（与 VS 自己组装同法）：速度是否被物理体采用未核实（验收 12a）；VS 是否自动删空船、船对象第几 tick 创建未核实（`PendingShipDeletes` 兜底；停服时队列丢失 → 可能残留无方块空船，记 WARN）。
 - 自有捕获不做 Create `capture` 的状态改写：传动轴的 `POWERED_SHAFT` 等原样进结构，其结构内渲染/行为未测；按钮/压力板通电态原样保存，写回后排一次方块刻复位。
 - 客户端空窗：没有交接幽灵，安装/变回瞬间预计有 1 帧以上空窗；本卡只记录，不承诺 0。
@@ -287,4 +301,11 @@
 **闸门 1（`6b63ede8`）**：会话 `session_01AcTM7NY2HPvit2tvUtCiLt`，配置/实际服务模型均为 `claude-fable-5-2`。结论 **修后合**（复审一次）。交付物核对通过（推送、基线 `0509ec8e`、范围、试合并无冲突、实跑 149/10）。逐条：1/2a–d/2f/2g/5a/7a/8/9a 完成；2e/2h/3/4/5/6/6a/7/9 部分。问题：H1 安装校验抛异常 → 整船丢；H2 回滚复核抛异常 → 两份；H3 变回 `ledgerTarget` 抛异常 → 两份；H4 客户端跟随冲过头再倒退；M1 只接 RuntimeException；M2 移除一半 + 写回失败 → 方块两份；M3 真实台阶被自家轨挡死；M4 非控制器流体罐指纹必不等；M5 删船抛异常一律当没删；M6 保管结构永远变不回；低若干；另列 9 条未捕获变异。→ 已全部修（§6"闸门 1 返修"），待复审。
 **闸门 1 复审（`6d6869da`）**：同一会话，`claude-fable-5-2`。结论 **通过**，可进步骤②。H1–H4、M1–M6、测试缺口逐条确认已修；实跑 `pass=144 fail=0`、`MUTATIONS 27/27`；全表注入与两处窄例外认可；149→144 不是放宽（逐例并入全表、验收 7 断言更严）；§3.4/§4-6 平局措辞更正不算删改验收。审查环境无 mapped jar，`check.sh` 以执行者报告为准。
 **移交闸门 2 的低项**：① 删船被拒且写回失败时保管结构旁留空壳旧船——`forgetSourceShip` 的游戏实现排队删它或至少 WARN；② 端口 `discardCarriage`/`log` 必须守"不抛异常"，否则外层 catch 会二次回滚——加"已回滚"标记或守住约定；③ 提交后迁移抛 `Error`：入口按"已提交"处理，不得再回滚；④ `RailPath.decode` 坏数据仍抛异常——实体读档兜住；⑤ `relativeForLedger` 必须真的接进两侧指纹（验收 11 实测）；⑥ 验收 4 座椅豁免、验收 5 三条取数规则按未完成项核对。
-**闸门 2/3**：（待填）
+**闸门 2（`e69a9631`）**：会话 `session_01AcTM7NU2vapw2aXueEHrf1`，配置/实际服务模型均为 `claude-fable-5-2`。结论 **修后合**（复审一次，修前不进步骤③、不交整合）。独立复现：类型检查 21 文件 0 错、既有错误集逐条相同；`144/0`、`27/27`；试合并 `integrate-20261014@3cfa2e70` 无冲突。
+- 高：H1 带 Create 执行器方块（座椅、发射器、钻头…）`writeNBT` 空指针 → 永远装不上（未调 `startMoving`）；H2 新写入动能 BE 带 `NeedsSpeedUpdate`、红石链接 `LastKnownPosition`、信标 `Levels`、`onPlace` 写入顺序改状态 → 装得上、永远变不回；H3 VS 惯量质心以方块中心为整数、物理帧用"质心 +0.5" → 变回偏半格；H4 Create 移除时会从结构表删掉"世界已不符"的格（活塞头带走底座）→ 回滚写回漏格丢方块。
+- 中：M1 质量恰为 0 的未加载船永不加载 → `PendingShipDeletes` 等不到；M2 900 KB 字节闸 ≠ Create `isTooLargeForSync`（计量约 8–9 倍）→ 客户端看不见结构；M3 含水方块留水 → 删前复查拒删 → 必回滚；M4 Create 移除时裁剪/丢弃胶框 → 计数不等、回滚丢胶；M5 无效挂载存储不存档 → 重载后两侧取数口径不对称；M6 `shipStillExists` 走每 tick 缓存；M7 落轨进度客户端自跑、低 TPS 回跳。
+- 低：滑轨缺 `PushReaction.BLOCK`；缺 `deleteReady` 前置；`clearAll` 未生成实体时空指针；`ItemEntityGuard` 在捕获守卫内恒 0；空手判定按当前手；他结构判定用整个旋转立方体；扫描无体积上限；新船 S0.y 越界；乘客无兜底位置；丢弃失败留空壳；`decode` 不校验节点数；未拒缩放船；`path == null` 理由错；`VsPhysics` 注释错位；写入器 `moved=true` 与 §3.6 不同（审查认为更好，记一笔）。
+- 顺带证实：VS `shipAABB` 上沿开区间（多扫一排无害）；写入船坞格后质心同步更新；VS 自动删"已加载且质量 <1e-8"的船，质量恰为 0 的未加载船永不加载。闸门 3 提醒见 §7。
+- 验收：10 完成；11 未达成（H1/H2/H3）；12 部分；12a、13a、16 运行待验；13、15 部分；移交 4 被 H1 挡住、5 静态核对通过。
+→ 已全部修（§6"闸门 2 返修"），待复审。
+**闸门 3**：（待填）

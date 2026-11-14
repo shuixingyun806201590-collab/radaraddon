@@ -26,7 +26,8 @@ import org.jetbrains.annotations.Nullable;
 public class SlideRailDriveBlock extends SlideRailBlock {
 
 	public SlideRailDriveBlock() {
-		super(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_ORANGE).strength(3.5F, 10.0F).sound(SoundType.METAL).noOcclusion());
+		super(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_ORANGE).strength(3.5F, 10.0F).sound(SoundType.METAL).noOcclusion()
+				.pushReaction(net.minecraft.world.level.material.PushReaction.BLOCK));
 	}
 
 	/**

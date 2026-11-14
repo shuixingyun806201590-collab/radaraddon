@@ -27,7 +27,7 @@ public final class TransitionLedger {
 	public static final Set<String> POS_KEYS = Set.of("x", "y", "z");
 	/** Create kinetic identity keys: stripped on capture and redeploy (CreateKineticRedeploy), never compared. */
 	public static final Set<String> KINETIC_KEYS = Set.of("Speed", "Network", "Source", "Overstressed", "OverStressed",
-			"Stress", "Capacity");
+			"Stress", "Capacity", "NeedsSpeedUpdate", "AddedStress", "AddedCapacity");
 
 	private final TreeMap<String, Long> blocks = new TreeMap<>();
 	private final TreeMap<String, Long> beNbt = new TreeMap<>();

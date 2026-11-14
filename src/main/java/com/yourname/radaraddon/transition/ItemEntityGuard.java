@@ -17,6 +17,8 @@ public final class ItemEntityGuard {
 	private final ServerLevel level;
 	private final AABB box;
 	private final Set<UUID> before = new HashSet<>();
+	/** Drops the shipyard capture guard cancelled before this snapshot (gate-2 review: they never reach the world). */
+	private final long cancelledBefore = com.yourname.radaraddon.shipyard.ShipYardCaptureGuard.cancelledDrops();
 
 	private ItemEntityGuard(ServerLevel level, AABB box) {
 		this.level = level;
@@ -40,10 +42,12 @@ public final class ItemEntityGuard {
 				n++;
 			}
 		}
-		if (n > 0) {
-			com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[CVBG] {}: removed {} item entities dropped during the transition (a bug)",
-					what, n, new IllegalStateException("dropped items during " + what));
+		long cancelled = com.yourname.radaraddon.shipyard.ShipYardCaptureGuard.cancelledDrops() - cancelledBefore;
+		if (n > 0 || cancelled > 0) {
+			com.yourname.radaraddon.RadarAddonMod.LOGGER.warn(
+					"[CVBG] {}: {} item drops cancelled by the capture guard, {} item entities removed - a block dropped instead of moving (a bug)",
+					what, cancelled, n, new IllegalStateException("dropped items during " + what));
 		}
-		return n;
+		return n + (int) Math.min(Integer.MAX_VALUE, cancelled);
 	}
 }

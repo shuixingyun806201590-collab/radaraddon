@@ -63,6 +63,12 @@ public class RailCarriageEntity extends AbstractContraptionEntity {
 	/** KILL / DISASSEMBLE asked while settling: run once on the rail (§3.9-1). Not saved: a restart drops it (logged). */
 	@Nullable
 	private CarriageToShip.Cause pendingRelease;
+	/**
+	 * Client: settling progress never goes back (gate-2 review M7) - below 20 TPS the client clock runs ahead and the
+	 * server's time sync pulls it back; the end pose equals the on-rail pose, so running ahead just waits there.
+	 */
+	private long clientSettleStart = Long.MIN_VALUE;
+	private double clientSettleT;
 
 	public RailCarriageEntity(EntityType<?> type, Level level) {
 		super(type, level);
@@ -234,6 +240,14 @@ public class RailCarriageEntity extends AbstractContraptionEntity {
 		double[] e, q;
 		if (state.mode == RailCarriageState.SETTLING) {
 			double t = (now - state.settleStart) / (double) RailPose.SETTLE_TICKS;
+			if (level().isClientSide()) {
+				if (clientSettleStart != state.settleStart) {
+					clientSettleStart = state.settleStart;
+					clientSettleT = 0.0;
+				}
+				t = Math.max(t, clientSettleT);
+				clientSettleT = t;
+			}
 			double[] p = RailPose.settle(state.e0, state.q0, state.e1, state.q1, t);
 			e = new double[] {p[0], p[1], p[2]};
 			q = new double[] {p[3], p[4], p[5], p[6]};
@@ -322,7 +336,8 @@ public class RailCarriageEntity extends AbstractContraptionEntity {
 	public boolean handlePlayerInteraction(Player player, BlockPos localPos, Direction side, InteractionHand hand) {
 		RailCarriageContraption c = railContraption();
 		StructureBlockInfo info = c == null ? null : c.getBlocks().get(localPos);
-		if (info != null && info.state().getBlock() instanceof SlideRailBlock && player.getItemInHand(hand).isEmpty()) {
+		if (info != null && info.state().getBlock() instanceof SlideRailBlock && hand == InteractionHand.MAIN_HAND
+				&& player.getMainHandItem().isEmpty()) {
 			if (!level().isClientSide() && player instanceof ServerPlayer sp) {
 				CarriageToShip.release(this, CarriageToShip.Cause.CLICK, sp);
 			}
@@ -362,6 +377,10 @@ public class RailCarriageEntity extends AbstractContraptionEntity {
 	@Override
 	public void tick() {
 		if (!VS2ReflectionHelper.isLiveMinecraftLevel(level())) {
+			return;
+		}
+		if (released && !level().isClientSide()) {
+			discard();                                // a discard that threw last tick (gate-2 review low item): retry
 			return;
 		}
 		super.tick();

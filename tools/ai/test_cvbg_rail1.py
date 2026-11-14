@@ -96,6 +96,25 @@ public class Rail1Harness {
         RailPath stops = new RailPath(2, -3, -7, new int[] {4,4,5}, new boolean[] {false,true,false}, true, false);
         ok(RailPath.decode(stops.encode()).equals(stops) && stops.endAt(-7.6) == RailPath.End.STOP && stops.driveCount() == 1
            && RailPath.decode(stops.encode()).isDrive(1), "1. encode round trip (axis Z, stops, drives)");
+        {
+            long[] enc = stops.encode();
+            long[] huge = enc.clone(); huge[4] = 1L << 40;
+            long[] bigN = enc.clone(); bigN[4] = 300;
+            long[] zeroN = enc.clone(); zeroN[4] = 0;
+            long[] cut = java.util.Arrays.copyOf(enc, enc.length - 1);
+            long[] longer = java.util.Arrays.copyOf(enc, enc.length + 1);
+            long[] badAxis = enc.clone(); badAxis[0] = 1;
+            long[] badStep = enc.clone(); badStep[5] = 100;
+            boolean refused;
+            try {
+                refused = RailPath.decode(huge) == null && RailPath.decode(bigN) == null && RailPath.decode(zeroN) == null
+                    && RailPath.decode(cut) == null && RailPath.decode(longer) == null && RailPath.decode(badAxis) == null
+                    && RailPath.decode(badStep) == null && RailPath.decode(new long[3]) == null && RailPath.decode(null) == null;
+            } catch (RuntimeException | OutOfMemoryError e) {
+                refused = false;
+            }
+            ok(refused, "1. decode refuses bad data (node count, length, axis, step) before allocating (gate-2 review)");
+        }
         double[] p = stops.point(-6.5);
         ok(near(p[0], -2.5, 1e-12) && near(p[2], -6.5, 1e-12), "1. Z line point");
     }
@@ -234,6 +253,11 @@ public class Rail1Harness {
         f = good(); f.coordinateRefs.add("create:belt"); ok(only(f, ShipEligibility.Reason.COORDINATE_REFS), "4. coordinate refs");
         f = good(); f.blockCount = 4097; ok(only(f, ShipEligibility.Reason.TOO_MANY_BLOCKS), "4. too many blocks");
         f = good(); f.blockCount = 4096; ok(ShipEligibility.check(f).isEmpty(), "4. 4096 blocks ok");
+        f = good(); f.notRoundTrip.add("minecraft:beacon"); ok(only(f, ShipEligibility.Reason.NOT_ROUND_TRIP)
+            && ShipEligibility.check(f).get(0).text().contains("minecraft:beacon"), "4. block entity not round-trippable: refused, listed (gate-2 H2)");
+        f = good(); f.boxVolume = ShipEligibility.MAX_BOX_VOLUME + 1; ok(only(f, ShipEligibility.Reason.TOO_LARGE), "4. box over 64^3: refused");
+        f = good(); f.boxVolume = ShipEligibility.MAX_BOX_VOLUME; ok(ShipEligibility.check(f).isEmpty(), "4. box of 64^3 ok");
+        f = good(); f.scaled = true; ok(only(f, ShipEligibility.Reason.SCALED), "4. scaled ship refused");
         f = good(); f.unloadedChunks = 1; ok(only(f, ShipEligibility.Reason.UNLOADED), "4. unloaded chunk");
         f = good(); f.speed = 3.1; ok(only(f, ShipEligibility.Reason.TOO_FAST), "4. too fast");
         f = good(); f.spinDegPerSec = 31; ok(only(f, ShipEligibility.Reason.SPINNING), "4. spinning");
@@ -279,6 +303,11 @@ public class Rail1Harness {
         ok(!a.equals(sample(0, 30, "6", false, 2, 32.0f)), "5. furnace NBT one value changed: differs");
         ok(!a.equals(sample(0, 30, "5", false, 1, 32.0f)), "5. one glue box less: differs");
         ok(a.equals(sample(0, 30, "5", false, 2, 0.0f)), "5. kinetic Speed/Network differ: equal");
+        {
+            TransitionLedger cap = new TransitionLedger(); cap.blockEntity(be("create:shaft", 9, "Speed", 32.0f, "Network", 123L));
+            TransitionLedger fresh = new TransitionLedger(); fresh.blockEntity(be("create:shaft", 9, "NeedsSpeedUpdate", (byte) 1));
+            ok(cap.equals(fresh), "5. freshly written kinetic BE (NeedsSpeedUpdate, no Speed/Network) equals the captured one (gate-2 H2)");
+        }
         ok(!a.equals(sample(0, 30, "5", true, 2, 32.0f)), "5. WATERLOGGED differs: differs");
         // ③ truth source: a storage BE contributes items only; the caller reads them from the live handler
         TransitionLedger shipSide = new TransitionLedger().block("minecraft:chest[facing=north,type=left,waterlogged=false]")
@@ -898,6 +927,13 @@ MUTATIONS = [
      "			if (still) {\n				throw t;\n			}", "			if (true) {\n				throw t;\n			}", "delete threw = not deleted (review M5)"),
     ("transition/MultiblockNbt.java",
      "out.put(CONTROLLER, pos(c[0] - cellX, c[1] - cellY, c[2] - cellZ));", "", "ledger keeps absolute Controller (review M4)"),
+    ("transition/TransitionLedger.java",
+     '"Stress", "Capacity", "NeedsSpeedUpdate", "AddedStress", "AddedCapacity");', '"Stress", "Capacity", "AddedStress", "AddedCapacity");',
+     "ledger compares NeedsSpeedUpdate (gate-2 H2)"),
+    ("transition/ShipEligibility.java",
+     "if (!f.notRoundTrip.isEmpty()) out.add(", "if (false) out.add(", "no round-trip refusal (gate-2 H2)"),
+    ("transition/rail/RailPath.java",
+     "if (d == null || d.length < 5 || d[4] < 1 || d[4] > MAX_NODES) {", "if (d == null) {", "decode trusts the node count (gate-2 low)"),
 ]
 
 

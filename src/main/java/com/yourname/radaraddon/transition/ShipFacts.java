@@ -34,7 +34,16 @@ public final class ShipFacts {
 	public final List<String> offWhitelist = new ArrayList<>();
 	/** Block ids whose BE NBT holds a position reference inside the source box that the writer cannot follow. */
 	public final List<String> coordinateRefs = new ArrayList<>();
+	/**
+	 * Block ids whose block entity does not survive the release writer's round trip unchanged (load + save at another
+	 * position): such a ship could get on the rail and never off it (gate-2 review H2).
+	 */
+	public final List<String> notRoundTrip = new ArrayList<>();
 	public int blockCount;
+	/** Cells in the shipyard box that would be scanned (scan cost bound, gate-2 review). */
+	public long boxVolume;
+	/** Ship scale is not 1 (the carriage draws blocks at scale 1). */
+	public boolean scaled;
 	public int unloadedChunks;
 	/** m/s. */
 	public double speed;

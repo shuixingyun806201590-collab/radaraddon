@@ -12,11 +12,15 @@ import com.yourname.radaraddon.transition.rail.RailPath;
 import com.yourname.radaraddon.transition.rail.RailPose;
 import com.yourname.radaraddon.vs2.VS2ShipOps;
 import com.yourname.radaraddon.vs2.VsPhysics;
+import com.yourname.radaraddon.combat.ShipLostReason;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate.StructureBlockInfo;
@@ -27,8 +31,9 @@ import org.joml.Quaterniond;
 /**
  * CVBG-RAIL-1 §3.9: the game side of a release, one step per method (order, checks and rollbacks are
  * {@link TransitionSteps}'s). A new empty VS ship is made at the carriage's anchor; every carriage cell l is written at
- * shipyard S0 + l (S0 = the new ship's positionInShip, floored) with the carriage's own writer; the ship's first pose
- * puts S0 + l exactly where the carriage drew l ({@link RailPose#releasePositionInWorld}). The carriage is only read
+ * shipyard B + l with the carriage's own writer, B = the new ship's positionInShip floored, less the structure's centre
+ * (so any structure that fits the build height fits; review low item); the ship's first pose puts B + l exactly where
+ * the carriage drew l ({@link RailPose#releasePositionInWorld}). The carriage is only read
  * until the commit empties and discards it. Server main thread; top-level class.
  */
 final class ReleasePortImpl implements ReleasePort {
@@ -44,6 +49,7 @@ final class ReleasePortImpl implements ReleasePort {
 
 	private Object ship;
 	private long newShipId = -1L;
+	/** Shipyard base B: carriage cell l goes to B + l. */
 	private BlockPos s0;
 	private ItemEntityGuard drops;
 	private final Set<BlockPos> written = new LinkedHashSet<>();
@@ -130,7 +136,19 @@ final class ReleasePortImpl implements ReleasePort {
 		if (pis == null || !Double.isFinite(pis.x) || !Double.isFinite(pis.y) || !Double.isFinite(pis.z)) {
 			throw new IllegalStateException("new ship #" + newShipId + " has no positionInShip");
 		}
-		s0 = BlockPos.containing(pis.x, pis.y, pis.z);
+		int[] lo = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE};
+		int[] hi = {Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
+		for (BlockPos l : c.getBlocks().keySet()) {
+			lo[0] = Math.min(lo[0], l.getX());
+			lo[1] = Math.min(lo[1], l.getY());
+			lo[2] = Math.min(lo[2], l.getZ());
+			hi[0] = Math.max(hi[0], l.getX());
+			hi[1] = Math.max(hi[1], l.getY());
+			hi[2] = Math.max(hi[2], l.getZ());
+		}
+		BlockPos centre = c.getBlocks().isEmpty() ? BlockPos.ZERO
+				: new BlockPos(Math.floorDiv(lo[0] + hi[0], 2), Math.floorDiv(lo[1] + hi[1], 2), Math.floorDiv(lo[2] + hi[2], 2));
+		s0 = BlockPos.containing(pis.x, pis.y, pis.z).subtract(centre);
 		AABB local = c.bounds == null ? new AABB(BlockPos.ZERO) : c.bounds;
 		drops = ItemEntityGuard.snapshot(level, local.move(s0.getX(), s0.getY(), s0.getZ()).inflate(2.0));
 		return true;
@@ -140,11 +158,15 @@ final class ReleasePortImpl implements ReleasePort {
 	public void writeShip() {
 		written.clear();
 		glueSpawned.clear();
+		Map<BlockPos, BlockState> wanted = new LinkedHashMap<>();
 		for (StructureBlockInfo info : c.getBlocks().values()) {
 			BlockPos pos = s0.offset(info.pos());
 			written.add(pos);                       // before the write: a half-written cell is cleared on rollback too
 			ShipyardBlockWriter.write(level, pos, s0, info, c.railStorage());
+			wanted.put(pos, info.state());
 		}
+		// an earlier cell's onPlace may have changed a later-written neighbour's state (review H2): restore them
+		ShipyardBlockWriter.restoreStates(level, wanted);
 		for (AABB box : c.glueBoxes()) {
 			SuperGlueEntity g = new SuperGlueEntity(level, box.move(s0.getX(), s0.getY(), s0.getZ()));
 			if (level.addFreshEntity(g)) {
@@ -159,12 +181,17 @@ final class ReleasePortImpl implements ReleasePort {
 		return LedgerReader.cells(level, written, glueSpawned.size());
 	}
 
+	/**
+	 * VS's inertia centre of mass counts a block's integer position as its centre; the physics frame writes the
+	 * transform from that value + 0.5 (gate-2 review H3, VS core) - so the shipyard point is COM + 0.5.
+	 */
 	@Override
 	public boolean setShipPose() {
-		Vec3 com = VS2ShipOps.centerOfMassInShip(ship);
-		if (com == null || !Double.isFinite(com.x) || !Double.isFinite(com.y) || !Double.isFinite(com.z)) {
+		Vec3 raw = VS2ShipOps.centerOfMassInShip(ship);
+		if (raw == null || !Double.isFinite(raw.x) || !Double.isFinite(raw.y) || !Double.isFinite(raw.z)) {
 			return false;
 		}
+		Vec3 com = raw.add(0.5, 0.5, 0.5);
 		double[] pw = RailPose.releasePositionInWorld(e, q, new double[] {com.x, com.y, com.z},
 				new int[] {s0.getX(), s0.getY(), s0.getZ()});
 		Quaterniond rot = new Quaterniond(q[1], q[2], q[3], q[0]).normalize();
@@ -184,9 +211,22 @@ final class ReleasePortImpl implements ReleasePort {
 		glueSpawned.clear();
 	}
 
+	/**
+	 * Delete the new ship now: VS deletes an unloaded ship directly, and an emptied one (mass exactly 0) never loads
+	 * (review M1). Queue it only if that fails.
+	 */
 	@Override
 	public void queueDeleteShip() {
-		if (newShipId >= 0) {
+		if (newShipId < 0) {
+			return;
+		}
+		boolean gone = false;
+		try {
+			gone = ship != null && VS2ShipOps.deleteShipConfirmed(level, ship, ShipLostReason.DELETED_BY_SHIPYARD);
+		} catch (RuntimeException e) {
+			log("deleting the new ship #" + newShipId + " threw; queued", e);
+		}
+		if (!gone) {
 			PendingShipDeletes.add(level, newShipId);
 		}
 	}

@@ -236,15 +236,29 @@ public final class RailPath {
 		return out;
 	}
 
+	/**
+	 * Null if {@code d} is not a well-formed {@link #encode} (gate-2 review: a bad save must not allocate from an unchecked
+	 * node count): 1..{@link #MAX_NODES} nodes, exact length, axis 0 / 2, steps of at most one block.
+	 */
 	public static RailPath decode(long[] d) {
+		if (d == null || d.length < 5 || d[4] < 1 || d[4] > MAX_NODES) {
+			return null;
+		}
 		int n = (int) d[4];
+		if (d.length != 5 + n + (n + 63) / 64 || (d[0] != 0 && d[0] != 2)) {
+			return null;
+		}
 		int[] h = new int[n];
 		boolean[] dr = new boolean[n];
 		for (int i = 0; i < n; i++) {
 			h[i] = (int) d[5 + i];
 			dr[i] = (d[5 + n + i / 64] & (1L << (i % 64))) != 0L;
 		}
-		return new RailPath((int) d[0], (int) d[1], (int) d[2], h, dr, (d[3] & 1L) != 0L, (d[3] & 2L) != 0L);
+		try {
+			return new RailPath((int) d[0], (int) d[1], (int) d[2], h, dr, (d[3] & 1L) != 0L, (d[3] & 2L) != 0L);
+		} catch (IllegalArgumentException e) {
+			return null;
+		}
 	}
 
 	@Override
