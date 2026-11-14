@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：步骤①闸门 1 已过；步骤②闸门 2 复审"修后合"（§8.2），遗留 R1–R3 与低项已修，待复核 R1/R2；步骤③未开工
+- 状态：步骤①闸门 1 已过；步骤②闸门 2 第 3 轮"修后合"（§8.2），N1 与低项已修，待复核 N1；步骤③未开工
 - 来源：策划卡 [PL-017](../plans/PL-017-cvbg-transition-carrier-group-20261112.md) P1 的第一个切片；用户 11-12 直接指定"目前先做一个东西：滑轨方块"（原话见第 1 段）
 - 执行：Claude Opus 5.5 / 高（CVBG 会话 session_01AcTM7N5CF8tNpLYrLo5bzp）；允许替代：无
 - 准入：能推送 GitHub；能跑 javac 离线测试；能用 mapped Forge/Create/VS jar 做本卡文件的类型检查（`scratchpad/mcenv/check.sh`，做不到须在第 6 段写明并降级为"仅替身编译"）
@@ -224,6 +224,13 @@
 - [ ] 逐条对照 TK-016 不变量
 
 ## 6 结果（执行者填）
+### 步骤② 闸门 2 第 3 轮返修（N1–N4）——编译通过（类型检查），运行待验
+- N1：`DENY` 加 `minecraft:fire`、`minecraft:soul_fire`（提示即"先灭火"）。N3：`DENY` 加 `minecraft:tnt`。
+- N2：`WriteOrder.byRank`（稳定）替换 `brittleLast`；`placementOrder` 排名：雕刻南瓜/南瓜灯 0 → 非脆性 1 → 脆性 2。
+- N4：`ShipyardBlockWriter.needsReleaseTick`：按钮/压力板、通电的侦测器与避雷针、有输出的标靶、非静止的幽匿感测体写入时排 1 刻；`restoreStates` 写回这类状态后若无计划刻也补排（未通电的侦测器不排，否则会自发脉冲）。
+- TK-016：更正"`chunk.setBlockState` 不触发 onPlace"的旧说法（事实 4、不变量 6），补写回顺序不变量与无效试法。
+- 验证：`check.sh` 改动文件 0 错；`RESULT pass=151 fail=0`、`MUTATIONS 32/32 caught`（写入顺序断言改为测 `byRank`，含南瓜；拒火/拒 TNT 断言与变异）；`workspace.py check` PASS。
+
 ### 步骤② 闸门 2 复审返修（R1–R3 + 低项）——编译通过（类型检查），运行待验
 - R1：新纯类 `WriteOrder.brittleLast`，`ShipyardBlockWriter.placementOrder` 按 Create `BlockMovementChecks.isBrittle` 先写非脆、后写脆性格（同 Create `addBlocksToWorld` 两段）；变回 `writeShip` 与安装回滚 `writeBack` 都走；`restoreStates` 保留。
 - R2：`writeBack` 对仍在世界里的格回写存储后 `forget` 掉结构里的这格存储（保险库/工具箱的 handler 就是方块实体自己的库存），并记入 `storageReturned`；`reconcileRemainder` 对这些格判"世界保留"。
@@ -316,4 +323,5 @@
 - 验收：10 完成；11 未达成（H1/H2/H3）；12 部分；12a、13a、16 运行待验；13、15 部分；移交 4 被 H1 挡住、5 静态核对通过。
 → 已全部修（§6"闸门 2 返修"），待复审。
 **闸门 2 复审（`0e2f4321`）**：同一会话，`claude-fable-5-2`。结论 **修后合**（仍未过）。H1/H3/H4/M1–M7/低项确认已修；实跑 150/0、30/30，类型检查 0 错，试合并 `adec6298` 无冲突。遗留：R1（高）写入顺序——脆性方块先于支撑块写入自毁，变回必回滚、回滚写回丢块（审查说明上轮建议的"第二遍恢复状态"本身不够）；R2（中，本轮引入）回滚 `emptyAll` 清掉仍在世界里的保险库/工具箱共享库存；R3（中/低）显示链接 `Source` 被当动能键清掉；低项 5 条。R1、R2 修后只复核这两处。→ 已修（§6"闸门 2 复审返修"），待复核。
+**闸门 2 第 3 轮（`30eb2cd3`）**：同一会话，`claude-fable-5-2`（回信卡在该会话的发信权限确认，结论从其记录读取）。结论 **修后合**：R2 ✅；R1 脆性族 ✅（实测红石线先于脚下方块 0/100）；复现 151/0、31/31，试合并 `adec6298` 无冲突。放行条件 N1（中）：火不在 Create 脆性表、过得了 `isMovementAllowed`，先于支撑写入在 `onPlace` 自毁 → 永远变回不了（45/100 位置）。低：N2 雕刻南瓜补全傀儡图样（每次回滚并在船坞留傀儡）；N3 TNT 挨着带电红石线可被重算的连接点燃；N4 `restoreStates` 写回被复位的 POWERED 却无计划刻 → 常亮；要求 TK-016 补不变量/无效试法。修完只看那一个提交。→ 已修（§6"闸门 2 第 3 轮返修"），待复核。
 **闸门 3**：（待填）

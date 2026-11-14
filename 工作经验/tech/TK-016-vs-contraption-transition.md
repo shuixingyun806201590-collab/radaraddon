@@ -17,7 +17,7 @@
 1. **没有一步互转的原生接口。** VS 只有"世界方块集 → 新船"：`VS2ShipOps.createShipWithBlocks` 反射 `ShipAssemblyKt.createNewShipWithBlocks(BlockPos, DenseBlockPosSet, ServerLevel)` ✓`R/vs2/VS2ShipOps.java:800-822`（异常只打 `getMessage`，无堆栈 ✓:818）；战役基地内任一格 → 返回 null ✓:802。Create 只有 `Contraption.addBlocksToWorld` / `AbstractContraptionEntity.disassemble`。本地无依赖 jar（无 `~/.gradle/caches`、无 `libs/`），外部方法签名只能以仓库已编译/反射的用法为证；`createNewShipAtBlock`/空船 API、VS 是否自动删空船、`relocateBlock` 签名、Create `remove()`/`discard()` 是否会再落块 **未核实**。
 2. **"船块 → 结构 → 回船块"在仓库里已有一条先例：忠诚僚机。** `LoyalWingmanLaunch.tryLaunch` 从船坞格捕获胶粘簇进 `LoyalWingmanContraption.fillFromWorld`，世界坐标生成实体，清块用 `UPDATE_SUPPRESS_DROPS|UPDATE_MOVE_BY_PISTON` ✓`R/wingman/LoyalWingmanLaunch.java:44,131-141`；回收 `placeBackOnShip` 用 `addBlocksToWorld(船坞 level, 捕获时变换)` 写回原船坞格 ✓:216-256。它的坑见"坑 1"。
 3. **任意方块集 → 自有结构实体**：`CranePartContraption.fillFromWorld` 可直接用船坞坐标，先设 `bounds=AABB(ZERO)` ✓`R/crane/rig/CranePartContraption.java:92-98`；`CraneRigAssembler.assemble` 全部捕获后统一移除 ✓`R/crane/rig/CraneRigAssembler.java:82-178`。自有结构实体用四元数存任意姿态，但 **拆回只允许单轴整 90°** ✓`R/crane/rig/CranePartEntity.java:325-342`。
-4. **整船存取先例** `FullShipIO.deployKeepItems`：静默铺块（`chunk.setBlockState`，不触发 onPlace）→ 建船 → 按船坞坐标重灌 BE → 延迟再灌 saveloads/compact BE、重接动能；建船失败把已铺块置 AIR（= 丢块路径）`R/shipyard/FullShipIO.java:265-490,313-315`。
+4. **整船存取先例** `FullShipIO.deployKeepItems`：静默铺块（`chunk.setBlockState`：不发邻居更新，**但服务端仍调 `onPlace`**——RAIL-1 闸门 2 经 Forge 字节码更正）→ 建船 → 按船坞坐标重灌 BE → 延迟再灌 saveloads/compact BE、重接动能；建船失败把已铺块置 AIR（= 丢块路径）`R/shipyard/FullShipIO.java:265-490,313-315`。
 5. **物理线程**：VS 2.3 物理线程不能读世界、不能射线；只能主线程采样、物理线程吃快照（出处 [vs-wheels](../lessons/vs-wheels.md)、PL-012 §2；主线程采样实现 ✓`R/vs2/DeckGroundSampler.java:27-45`）。`VsPhysics.mass` 恒 100 t，真实质量用 `inertiaMass` ✓`R/vs2/VsPhysics.java:72-98`。
 6. **两船之间的力**：`DeckRegistry.addReaction` 成对累加，甲板船 `VsDeckInducer` 下一步施加；反力最迟晚一步（VS 调各船 `applyForces` 顺序未知）`R/vs2/DeckRegistry.java:37-57`；快照 250 ms 过期即本步不接地 `:17,31`。
 7. **船号会被复用**：TAOV 回池后同一船号发给下一个 AI，池船还在世界里；`STATIC_HOLDS` 按船号 ✓`R/vs2/VsPhysics.java:35`，回池 `releaseHoldOnPool` 放锁；`ShipDriver.DOWN/OFF` 按船号、只在停服清 ✓`R/ai/ship/ShipDriver.java:51-52,90,210,349`（回池不清，同类隐患，未核实是否触发）。
@@ -29,7 +29,7 @@
 3. 永不用 `discard` 代替 `disassemble`/提交；结构实体在提交后丢弃前，先确认它不会再落一次块（Create remove 路径未核实，P1-0 须查）。✓`R/blueprint/BlueprintContraptionPrep.java:910-920`
 4. 涉及区块未全部加载 → 整体拒绝，不拆半台；读取一律 `LoadedBlocks` / `ExistingBlockEntities`，不同步加载。[RIG-1 审查 4/6；PERF-4]
 5. BE 按 NBT 的 `id` 建，校验与方块匹配（`ContraptionBlockEntitySwap.fit`）；动能 BE 先剥 Network/Source/Speed 再延迟重接（`CreateKineticRedeploy`），拆装包在 `ShipYardCaptureGuard`/`MixinRotationPropagatorCaptureGuard` 里，防传播 destroyBlock 掉落。[contraption-be-mismatch；create-kinetics-guard]
-6. 移除源方块用不掉落、不触发 onPlace 的标志（参照僚机 `CLEAR_FLAGS`、`placeWithBe`）。
+6. 移除源方块用不掉落的标志（参照僚机 `CLEAR_FLAGS`、`placeWithBe`）。写回目标按 Create 两段：雕刻南瓜最先、非脆性、脆性（`BlockMovementChecks.isBrittle`）最后，写完对"同方块但状态被改"的格原样再写一次；`isBrittle` 不覆盖火、TNT（首版拒绝）。[RAIL-1 闸门 2 R1/N1–N4]
 7. 战役基地内、工业维拒绝切换（与 `createShipWithBlocks` 同规则）。不新增任何玩家船尺寸上限；转换只按 Create 结构上限"拒绝转换"，不改船。
 8. 切换产生新船号：凡按船号存的状态要么迁移、要么**拒绝转换带这些状态的船**；绝不把状态挂在会被复用的船号上。已知清单（不完整，全仓按船号的表上百处）：TAOV 注册表、ai_manager `initialMass`、保险 `insuredLive`、**世界认领 `worldClaims`、未认领计时 `unclaimedSeenSince`（满 24 h 自动进公共回收站）、飞机库回收豁免 `bayProtectUntil`** ✓`R/shipyard/ShipYardSavedData.java:22-39`、IFF、静态锁、ShipDriver、战役身份。认领迁移先例 `PhysAutoRemediation:286-328`。长期做法：集中登记点 + 守卫脚本检查新增的按船号表（PL-017 身份迁移卡）。
 8a. 删船经 `deleteShipConfirmed`；`deleteShip` 对任何理由都**照常**调用 `ShipDamageEvents.lost` 与 `InsuranceHooks.onModDeleted` ✓`R/vs2/VS2ShipOps.java:92-107`，损失账本按序号与 `rank` 记录 ✓`R/combat/ShipDamageLedger.java:55-75`——用测试证明所用理由不记击沉/不发击杀；新增枚举值须写明 rank。
@@ -72,6 +72,7 @@
 - 弹射/阻拦：前轮不随动、按挂点绝对高度判离地、按瞬时力判打滑、积分项、固定计时脱钩、判钩容差 12 cm 等全部失败。[emals-deck；arresting-gear]
 - AI：拦全部回池 / 开服 `AIPool.reset` → 名额卡死；用 `VsPhysics.mass` 重设满血质量 → 2 s 判死；回池后恢复旧驾驶快照 → 污染池；照抄 TAOV 浮力常数；QoS 拦推力。[taov-campaign-separation；TK-010；ship-ai-buoyancy；perf-ship-phys]
 - 用客户端冻结 AABB 圈船区块；服务端更勤发世界坐标/客户端外推画船上效果。[vs-ship-render-heal；TK-015]
+- 以为 `LevelChunk.setBlockState` 是"静默写入"、按 HashMap 顺序写回 → 红石线/铁轨/火先于支撑写入当场自毁，南瓜补全图样生成傀儡；只补"第二遍恢复状态"不够（换了方块的格救不回）。[RAIL-1 闸门 2 R1/N1/N2]
 
 ## 坑
 1. **僚机先例自身的风险（源码风险，未实测）**：`placeBackOnShip` 里 `addBlocksToWorld` 被 `catch Throwable ignored` 吞掉后照样 `entity.discard()` → 失败即丢整机 ✓`R/wingman/LoyalWingmanLaunch.java:247-250,262`；`dest.getChunk(origin)` 可能同步加载 ✓:231。新代码不能照抄。

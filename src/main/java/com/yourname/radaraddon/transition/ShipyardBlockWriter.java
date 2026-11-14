@@ -58,8 +58,8 @@ public final class ShipyardBlockWriter {
 			}
 			be.setChanged();
 		}
-		if (state.getBlock() instanceof ButtonBlock || state.getBlock() instanceof BasePressurePlateBlock) {
-			// a powered button / plate is kept as it was; one block tick lets it release normally
+		if (needsReleaseTick(state)) {
+			// kept as it was mid-pulse; one block tick lets it release normally (round 3 N4)
 			level.scheduleTick(pos, state.getBlock(), 1);
 		}
 		level.getChunkSource().blockChanged(pos);
@@ -83,10 +83,36 @@ public final class ShipyardBlockWriter {
 		return tag;
 	}
 
-	/** Cells in write order: non-brittle first, brittle last (gate-2 re-review R1, Create's BlockMovementChecks.isBrittle). */
+	/**
+	 * Cells in write order: carved pumpkins first (round 3 N2: no golem from a pattern already complete), then the
+	 * non-brittle cells, brittle last (re-review R1, Create's BlockMovementChecks.isBrittle).
+	 */
 	public static java.util.List<StructureBlockInfo> placementOrder(java.util.Collection<StructureBlockInfo> cells) {
-		return WriteOrder.brittleLast(cells,
-				i -> com.simibubi.create.content.contraptions.BlockMovementChecks.isBrittle(i.state()));
+		return WriteOrder.byRank(cells, i -> i.state().getBlock() instanceof net.minecraft.world.level.block.CarvedPumpkinBlock ? 0
+				: com.simibubi.create.content.contraptions.BlockMovementChecks.isBrittle(i.state()) ? 2 : 1);
+	}
+
+	/**
+	 * Round 3 N4: a block saved mid-pulse (pressed button / plate, powered observer or lightning rod, target with output,
+	 * active sculk sensor) gets one block tick so it releases as it would have; an idle one gets none (an observer
+	 * ticked while unpowered would fire).
+	 */
+	static boolean needsReleaseTick(BlockState state) {
+		net.minecraft.world.level.block.Block b = state.getBlock();
+		if (b instanceof ButtonBlock || b instanceof BasePressurePlateBlock) {
+			return true;
+		}
+		if (b instanceof net.minecraft.world.level.block.ObserverBlock || b instanceof net.minecraft.world.level.block.LightningRodBlock) {
+			return state.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.POWERED);
+		}
+		if (b instanceof net.minecraft.world.level.block.TargetBlock) {
+			return state.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.POWER) > 0;
+		}
+		if (b instanceof net.minecraft.world.level.block.SculkSensorBlock) {
+			return state.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.SCULK_SENSOR_PHASE)
+					!= net.minecraft.world.level.block.state.properties.SculkSensorPhase.INACTIVE;
+		}
+		return false;
 	}
 
 	/**
@@ -105,6 +131,9 @@ public final class ShipyardBlockWriter {
 				continue;
 			}
 			level.getChunkAt(pos).setBlockState(pos, want, true);
+			if (needsReleaseTick(want) && !level.getBlockTicks().hasScheduledTick(pos, want.getBlock())) {
+				level.scheduleTick(pos, want.getBlock(), 1);      // an onPlace reset it; the restored pulse must end (N4)
+			}
 			level.getChunkSource().blockChanged(pos);
 			n++;
 		}

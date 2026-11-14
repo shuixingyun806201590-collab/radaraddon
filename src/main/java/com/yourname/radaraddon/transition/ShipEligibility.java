@@ -24,7 +24,10 @@ public final class ShipEligibility {
 	/** Explicitly refused although in an allowed namespace (absolute position in their NBT, review N1). */
 	public static final List<String> DENY = List.of("create:belt",
 			// its top-level "Source" is its display source, which the kinetic sanitizer strips (gate-2 re-review R3)
-			"create:display_link");
+			"create:display_link",
+			// gate-2 round 3: fire is not in Create's brittle list and removes itself in onPlace when written before the
+			// block under it (N1); TNT can be lit by a powered wire's connection being recomputed mid-write (N3)
+			"minecraft:fire", "minecraft:soul_fire", "minecraft:tnt");
 
 	public enum Reason {
 		SELECTION_STALE("选中已失效（船变了、滑轨被拆或超过 30 秒），请重新选中船上的滑轨"),
