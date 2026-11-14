@@ -112,7 +112,7 @@ public final class RefuelReel {
 			clearWindow();
 			return false;
 		}
-		int take = Math.max(0, probeSimFill);
+		int take = Math.max(0, Math.min(probeSimFill, FULL_TRICKLE * FULL_TICKS));   // one sample never overflows the sum
 		windowSum += take - window[head];   // a slot not yet written since the window was cleared holds 0
 		window[head] = take;
 		head = (head + 1) % FULL_TICKS;

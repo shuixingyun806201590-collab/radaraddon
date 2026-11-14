@@ -245,6 +245,9 @@ public class RefuelHarness {
         for (int take : new int[] {100, 40, 10, 11}) { RefuelReel fn = new RefuelReel(); fn.restore(true); fn.connect(); boolean rel = false;
             for (int t = 0; t < 400; t++) rel |= fn.noteFlow(true, 100, take);
             ok(!rel, "F2 still taking " + take + " mB a tick: not full"); }
+        RefuelReel fo = new RefuelReel(); fo.restore(true); fo.connect(); boolean big = false;
+        for (int t = 0; t < 400; t++) big |= fo.noteFlow(true, 100, Integer.MAX_VALUE);
+        ok(!big, "F2 a tank answering Integer.MAX_VALUE never overflows into \"full\"");
         RefuelReel fw = new RefuelReel(); fw.restore(true); fw.connect(); boolean early2 = false;
         for (int t = 0; t < 60; t++) early2 |= fw.noteFlow(true, 100, 100);
         int after = -1; for (int t = 0; t < 200 && after < 0; t++) if (fw.noteFlow(true, 100, 0)) after = t;
@@ -517,6 +520,7 @@ MUTATIONS = [
     ("full: counted before pushed in", "RefuelReel", "if (state != CONTACT || !pushedIn || podSimDrain <= 0) {", "if (state != CONTACT || podSimDrain <= 0) {"),
     ("full: window kept after letting go", "RefuelReel", "cooldown = COOLDOWN;\n\t\tclearWindow();\n\t}", "cooldown = COOLDOWN;\n\t}"),
     ("full: old samples never leave", "RefuelReel", "windowSum += take - window[head];", "windowSum += take;"),
+    ("full: sum can overflow", "RefuelReel", "int take = Math.max(0, Math.min(probeSimFill, FULL_TRICKLE * FULL_TICKS));", "int take = Math.max(0, probeSimFill);"),
     ("contact lamp ignores cooldown", "RefuelLamp", "if (cooldown > 0) {\n\t\t\treturn RED;\n\t\t}", "if (cooldown > 0 && reelState != RefuelReel.CONTACT) {\n\t\t\treturn RED;\n\t\t}"),
 ]
 # the float let-out mutant needs its field
