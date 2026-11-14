@@ -192,6 +192,52 @@ public class Rail1Harness {
            && CarriageMotion.meeting(10, 13, 0.0, 6, 9.9995, 1.0, 1e-3) && !CarriageMotion.meeting(0, 3, 1.0, 3.5, 6, 0.0, 1e-3),
            "14. meeting: touching and closing in (ahead / behind), not when separating or apart");
 
+        // gate-3 H1: held against a wall by a drive, a tick costs at most 3 x 5 x leading-cell queries (no bisection)
+        {
+            int[] q = {0};
+            CarriageMotion.World countingWall = (x, y, z) -> { q[0]++; return x == 112 && y == 65 && z == 5; };
+            CarriageMotion.Leads leads = new CarriageMotion.Leads(bar);
+            double uu = 105.0, vv = 0.0;
+            for (int i = 0; i < 80; i++) {
+                CarriageMotion.Result x = CarriageMotion.tick(flat, 0, leads, uu, vv, 20000, 1, 4.0, 0, countingWall);
+                uu = x.u(); vv = x.v();
+            }
+            int lead = CarriageSweep.leading(bar, CarriageMotion.localDir(0, 0, 1)).length;
+            int worst = 0;
+            for (int i = 0; i < 20; i++) {
+                q[0] = 0;
+                CarriageMotion.Result x = CarriageMotion.tick(flat, 0, leads, uu, vv, 20000, 1, 4.0, 0, countingWall);
+                uu = x.u(); vv = x.v();
+                worst = Math.max(worst, q[0]);
+            }
+            ok(uu + 1.5 <= 112.0 + 1e-6 && uu > 110.4 && worst <= 3 * 5 * lead,
+               "14. driven against a wall: " + worst + " world queries per tick (limit " + (3 * 5 * lead) + "), stays at contact (gate-3 H1)");
+        }
+
+        // gate-3 M1: two carriages on one line meet - one inelastic collision, either entity order, never overlapping
+        for (boolean smallFirst : new boolean[] {true, false}) {
+            CarriageMotion.Body a = new CarriageMotion.Body(1, 103.0, 5.0, 10000, -1.5, 1.5);
+            CarriageMotion.Body b = new CarriageMotion.Body(2, 112.0, 0.0, 10000, -1.5, 1.5);
+            RailPath long40 = new RailPath(0, 5, 100, new int[40], new boolean[40], true, true);
+            int[] h40 = new int[40]; java.util.Arrays.fill(h40, 64);
+            long40 = new RailPath(0, 5, 100, h40, new boolean[40], true, true);
+            boolean apart = true;
+            double maxB = 0.0;
+            for (int t = 0; t < 40; t++) {
+                for (CarriageMotion.Body me : smallFirst ? List.of(a, b) : List.of(b, a)) {
+                    CarriageMotion.Body other = me == a ? b : a;
+                    other.hit = false;
+                    CarriageMotion.Result x = CarriageMotion.lineTick(long40, 0, new CarriageMotion.Leads(bar), me, List.of(other), 0, 0, 0, open());
+                    me.u = x.u(); me.v = x.v();
+                }
+                apart &= a.u + 1.5 <= b.u - 1.5 + 1e-6;
+                maxB = Math.max(maxB, b.v);
+            }
+            ok(apart && maxB > 2.7 && maxB < 3.05 && a.v < b.v && a.v > 1.5,
+               "14. same line, 10 t at 5 m/s meets 10 t at rest (" + (smallFirst ? "small id first" : "large id first")
+               + "): pushed off at ~3 m/s, the other ~2 m/s, never overlapping (a " + a.v + ", b max " + maxB + ") (gate-3 M1)");
+        }
+
         // drive on the flat reaches the target speed
         ev.clear();
         r = run(flat, bar, 103.0, 0.0, 20000, 1, 2.0, open(), 60, ev);   // tau 0.5 s: 3 s = 6 tau
@@ -1009,8 +1055,8 @@ MUTATIONS = [
     ("transition/rail/CarriageDynamics.java",
      "double gravity = -m * G * sin;", "double gravity = m * G * sin;", "gravity sign flipped"),
     ("transition/rail/CarriageSweep.java",
-     "if (solid.blocked((int) Math.floor(w[0]), (int) Math.floor(w[1]), (int) Math.floor(w[2]))) {\n\t\t\t\t\treturn true;",
-     "if (false) {\n\t\t\t\t\treturn true;", "no leading-face scan"),
+     "if (solid.blocked((int) Math.floor(w[0]), (int) Math.floor(w[1]), (int) Math.floor(w[2]))) {\n\t\t\t\treturn true;",
+     "if (false) {\n\t\t\t\treturn true;", "no leading-face scan"),
     ("transition/ShipEligibility.java",
      "if (!(f.installDistance <= MAX_DISTANCE)) add(out, Reason.TOO_FAR);", "", "no 8-block distance check"),
     ("transition/ShipEligibility.java",
@@ -1084,6 +1130,10 @@ MUTATIONS = [
      "(x, y, z) -> !path.isRailBlock(x, y, z) && world.blocked(x, y, z);", "(x, y, z) -> world.blocked(x, y, z);", "own rails block the motion (step 3)"),
     ("transition/rail/CarriageMotion.java",
      "			v1 = CarriageDynamics.impact(v1);\n			u1 = path.clampToStops(u1);", "			u1 = path.clampToStops(u1);", "no bounce at a buffer (step 3)"),
+    ("transition/rail/CarriageSweep.java",
+     "		if (blockedAt(probe, faces, pose, solid)) {\n			return u0;\n		}", "", "pressed against a wall: full bisection every tick (gate-3 H1)"),
+    ("transition/rail/CarriageMotion.java",
+     "if (self.id < o.id && meeting(", "if (false && meeting(", "same-line meeting never resolved (gate-3 M1)"),
     ("transition/WriteOrder.java",
      "		out.sort(java.util.Comparator.comparingInt(rank));", "", "cells written in map order (gate-2 re-review R1)"),
     ("transition/ShipEligibility.java",

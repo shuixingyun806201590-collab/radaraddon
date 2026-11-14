@@ -92,6 +92,9 @@ public class RailCarriageEntity extends AbstractContraptionEntity {
 	/** Automatic releases (open end, derail) under the retry rule (§3.12, design check H1). Not saved. */
 	private final ReleaseRetry retry = new ReleaseRetry();
 	private boolean derailHeld;
+	private final java.util.Map<Long, Float> lastDrives = new java.util.HashMap<>();
+	@Nullable
+	private CarriageMotion.Leads leadsCache;
 	private long lastSoundTick = Long.MIN_VALUE;
 	@Nullable
 	private CarriageToShip.Cause heldFor;
@@ -276,6 +279,32 @@ public class RailCarriageEntity extends AbstractContraptionEntity {
 
 	boolean derailHeld() {
 		return derailHeld;
+	}
+
+	void clearDerailHold() {
+		derailHeld = false;
+	}
+
+	/** Last rpm read from a drive block with a shaft (by block pos), for when its chunk is not loaded (gate-3 M3). */
+	@Nullable
+	Float lastDrive(long pos) {
+		return lastDrives.get(pos);
+	}
+
+	void rememberDrive(long pos, @Nullable Float rpm) {
+		if (rpm == null) {
+			lastDrives.remove(pos);
+		} else {
+			lastDrives.put(pos, rpm);
+		}
+	}
+
+	/** Leading faces cache for the sweep (gate-3 review H1). */
+	CarriageMotion.Leads leads() {
+		if (leadsCache == null) {
+			leadsCache = new CarriageMotion.Leads(cells());
+		}
+		return leadsCache;
 	}
 
 	/** A derail release did not complete: frozen until a click turns it into a ship. */

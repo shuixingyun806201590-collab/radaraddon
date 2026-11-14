@@ -225,16 +225,23 @@
 16. `/kill` 结构实体、其他模组调用 `disassemble` → 变回 VS 船而非落块/消失。
 
 ## 5 自检（交付前逐条勾）
-- [ ] 已推送，提交号：
-- [ ] 类型检查（命令 + 输出末几行）
-- [ ] 离线测试全跑，通过数；失败照实写
-- [ ] 变异与失败注入（贴输出）
-- [ ] 无吞异常（catch 必须记日志 + 堆栈或说明为何安全）；新增静态状态在停服/登出/换维清理
-- [ ] 协议 / 存档键 / 注册 ID：仅新增（列出）
-- [ ] 与整合线冲突文件（`git merge-tree --write-tree origin/integrate-20261014 HEAD`）
-- [ ] 逐条对照 TK-016 不变量
+- [x] 已推送，提交号：分支 `feat/cvbg-p1-rail1` 头（闸门 3 返修提交，`6839c6fc` 之后一个提交；以 `git ls-remote` 为准）。
+- [x] 类型检查：`bash scratchpad/mcenv/check.sh $(git diff --name-only 0509ec8e -- '*.java' | grep -v RadarAddonMod/ClientSetup/RadarAddonContraptionTypes)` → 38 个文件 `errors in given files: 0`；那 3 个文件的既有错误（缺 CBC/geckolib jar）与基线逐条相同（闸门 2/3 审查独立复现）。
+- [x] 离线测试：`python tools/ai/test_cvbg_rail1.py` → `RESULT pass=176 fail=0`。
+- [x] 变异与失败注入：`MUTATIONS 40/40 caught`；安装 400 组 / 变回 168 组全表失败注入全部守恒（两处窄例外按卡写死并断言 `ROLLBACK_FAILED`）。
+- [x] 无吞异常：所有 catch 记日志并带堆栈；唯一不记的是两个端口 `log()` 内的 `catch (RuntimeException ignored)`（日志本身失败时无处可记，约定"不抛"）。新增静态状态：`RailSelection`（登出/换维/停服清）、`PendingShipDeletes`（停服清并逐条 WARN）、`ShipYardCaptureGuard` 取消计数（ThreadLocal 单调计数，只比较差值，无需清）。
+- [x] 协议 / 存档键 / 注册 ID 仅新增：方块/物品 `slide_rail`、`slide_rail_drive`；实体 `rail_carriage`；结构类型 `radaraddon:rail_carriage`；实体 NBT `RailState`、`RailPath`、`RailShipName`、`RailUnclaimedSince`、`RailBayProtect`、`RailFromShip`，结构 NBT `RailStorageCells`；实体同步字段（本实体私有）。无新包、无通道协议变更、无 SavedData 字段变更。
+- [x] 与整合线冲突：`git merge-tree --write-tree --name-only origin/integrate-20261014 HEAD` → 仅 `AGENTS_HANDOFF.md`（CVBG 行；整合时保留整合线其他行、CVBG 行取分支）。
+- [x] TK-016 不变量：1/2/3（一 tick 事务、删不掉不生成、丢弃前清空）、4（只读已加载，未加载不判脱轨）、5/6（BE 按 id、动能剥离、写回两段顺序）、7（基地/工业维拒绝）、8（船号状态迁移或拒绝）、9（`inertiaMassOrNaN`）、10（服务端权威、客户端跟随不外推）、14（`isLiveMinecraftLevel`、客户端类不进服务端路径）、15/16（不施 VS 力、不碰钉哈希 5 类）逐条对照通过；11/12/13/17–21 不涉及。
 
 ## 6 结果（执行者填）
+### 步骤③ 闸门 3 返修（H1、M1–M3 + 低项）——编译通过（类型检查），运行待验
+- H1：`CarriageSweep.contact` 未被挡时先在前方 `PROBE`=1e-7 探一次，被挡即返回（顶墙稳态不再二分）；面点按方向预算（`faces`）、`CarriageMotion.Leads` 按方向缓存；位姿每个位置只算一次（memo）。新增断言"被驱动顶墙时每 tick 世界查询 ≤ 3×5×前沿格数、停在接触点"+ 变异。
+- M1：两结构顺序挪进纯类 `CarriageMotion.lineTick`（小 id 判 `meeting` → `collide` 双方 → `tick` → 只夹位置、保留速度）；驱动器只做映射与回写。新增断言：10 t 5 m/s 撞 10 t 静止，两种实体先后顺序都只结算一次、撞后约 2 / 3 m/s、全程不重叠 + 变异。
+- M2：他线结构占格表改为扫掠第一次查询时才建。M3：带轴驱动座最后读到的转速按方块位置记在实体里，区块卸载时沿用（远处的刹车不松）。
+- 低：重扫 OK 时清 `derailHeld`；开放端不许自动试时直接按住、不重扫、仅变化时同步；`autoRelease` 兜 RuntimeException（记堆栈、按住、只许点击）；`SlideRailDriveBlock.rpm/hasShaft` 先用 `LoadedBlocks` 判邻格已加载再读轴。推力端面近似、落轨占格、8 m/s 封顶写入 §7。
+- 验证：`check.sh` 38 个文件 0 错；`RESULT pass=176 fail=0`、`MUTATIONS 40/40 caught`；`workspace.py check` PASS；§5 自检已勾。
+
 ### 步骤③（轨上运动）——编译通过（类型检查），运行待验
 - 新纯类：`rail/CarriageMotion`（每 tick：`CarriageDynamics.step` → `CarriageSweep` 前沿格截停（本路径滑轨不挡）→ 端点/截断；`holdAtEnd`、`meeting`、`localDir`、`extents`）、`rail/ReleaseRetry`（自动变回重试规则）。`RailPath` 加截断标志（编码第 3 位、第 4 位；`endAt`/`clampToStops` 截断端按车挡）。
 - 游戏侧：`rail/RailCarriageMotionDriver`（重扫/脱轨、带轴驱动座、推力、同线碰撞与他线占格、尽头当场重扫、自动变回与重试、音效限频）；`RailCarriageEntity` ON_RAIL 每 tick 调它，拆出 `U_BLOCK/U_FRAC/SPEED/SAMPLE_T` 四个小同步字段，客户端 `RailCarriageFollow` 跟随；`RailPathScan` 均衡窗口 + 截断判定；`SlideRailDriveBlock.hasShaft`。
@@ -297,6 +304,7 @@
 - 验收 13"船上有掉落物"的口径（申请澄清，未改 §4）：实体拒绝按 TK-016 8c 只扫船坞坐标，甲板上的掉落物在世界坐标、不触发拒绝；本卡按"船坞内掉落物拒绝"执行。
 - 闸门 2 第 4 轮不阻断项：脆性段红石线连接重算可能给发射器/投掷器/音符盒一个瞬时信号（不丢不刷，同 Create 拆解）；幽匿感测体、尖啸体 Create 拆装时不 `load`（Contraption.java:1116-1137），我们 `load` 后是否还响应振动待运行验证，必要时首版拒绝；上轨瞬间挂起的计划刻（延时中的中继器/火把）不随结构保存，变回后可能需手动触发一次，同 Create。
 - 给闸门 3：同步数据把整条路径放在一个标签里，运动时不能每 tick 发（拆出小字段）；被 256 节或未加载区块截断的端头不能当"尽头变回"。（原第三条"结构滑进战役基地后会变不回"前提有误，已撤：`CampaignBases.at` 是逐格查询，见 §3.12。）——均已在步骤③落实。
+- 闸门 3 记入（运行待验）：推力端面用结构整体沿轴范围、只算偏航——坡上长船推力判定偏差、尖船头旁的空气也算端面；落轨中的结构只占当前插值位置的格、不占落点，20 tick 内别的结构可开进落点；变回继承速度封顶 8 m/s（§3.9），自由下滑更快时验收 12a"相差 ≤20%"达不到，实机按此记录；驱动座区块卸载期间沿用其最后读数（若卸载期间有人拆了轴，重新加载后才更新）。
 - 步骤③设计取舍（运行待验）：玩家站在端面前看着结构就会一直推，轻结构会自己滑到尽头变回；`v` 按沿坡速度、`u` 按水平坐标推进（1:4 坡上约 3% 的差，沿用步骤①纯类口径）；同一路径碰撞由小 id 结算，大 id 先动时最多晚一 tick 结算。
 - 步骤②其余未证项（运行待验）：捕获 NBT 里仍带存储方块的旧 `Items`，写回时由 `addStorageToWorld` 覆盖（槽数不同则 Create 跳过 → 指纹比对会拦下并回滚）；坐乘客由 Create `removePassenger` 放到座位处站起。
 - 未加载 `ShipData` 直写位姿/速度（与 VS 自己组装同法）：速度是否被物理体采用未核实（验收 12a）；VS 是否自动删空船、船对象第几 tick 创建未核实（`PendingShipDeletes` 兜底；停服时队列丢失 → 可能残留无方块空船，记 WARN）。
@@ -345,4 +353,5 @@
 **闸门 2 第 3 轮（`30eb2cd3`）**：同一会话，`claude-fable-5-2`（回信卡在该会话的发信权限确认，结论从其记录读取）。结论 **修后合**：R2 ✅；R1 脆性族 ✅（实测红石线先于脚下方块 0/100）；复现 151/0、31/31，试合并 `adec6298` 无冲突。放行条件 N1（中）：火不在 Create 脆性表、过得了 `isMovementAllowed`，先于支撑写入在 `onPlace` 自毁 → 永远变回不了（45/100 位置）。低：N2 雕刻南瓜补全傀儡图样（每次回滚并在船坞留傀儡）；N3 TNT 挨着带电红石线可被重算的连接点燃；N4 `restoreStates` 写回被复位的 POWERED 却无计划刻 → 常亮；要求 TK-016 补不变量/无效试法。修完只看那一个提交。→ 已修（§6"闸门 2 第 3 轮返修"），待复核。
 **闸门 2 第 4 轮（`d6b73da9`）**：同一会话，`claude-fable-5-2`。结论 **合（闸门 2 通过）**，步骤③可开工；整合仍等闸门 3。N1–N4、TK-016 核对通过；复现 151/0、32/32；试合并 `integrate@3f6260ad` 代码无冲突，仅 `AGENTS_HANDOFF.md` CVBG 行文字冲突（整合时保留整合线 SHD-2 行、CVBG 行用分支最新）。不阻断、记入 §7：红石线重算给发射器/音符盒瞬时脉冲；幽匿感测体/尖啸体 Create 特殊处理（不 load），我们 load 后是否还响应待运行验证；挂起计划刻不随结构保存；§5 自检清单交付前勾上并贴输出。
 **步骤③设计核对（`1d01305e` 的 §3.12）**：同一会话，`claude-fable-5-2`。结论：改完 1 高 4 中再写（卡上文字级，不再送审卡，闸门 3 按改后口径核）。H1 自动变回失败无冷却 → 每 tick 烧船号/船坞认领；M1 战役基地边界前提有误（逐格查询）→ 删；M2 滑动窗口下"同一路径"不成立、小 id 静止时无人结算；M3 重扫读不到（未加载）不能判脱轨；M4 无轴驱动座应算自由滑行。低：尽头变回前当场重扫、`T` 用 LONG、客户端 tick 内取样、推力排除骑乘/旁观、音效限频、重扫错开、§3.8 注明以 §3.12 为准。→ 已全部改入 §3.12 与代码。
-**闸门 3**：（待填）
+**闸门 3（`6839c6fc`）**：同一会话，`claude-fable-5-2`。结论 **修后合**（修完只复核这四处）。复现：类型检查 0 错、173/0、38/38，试合并无代码冲突。H1 被顶在方块上时每 tick 完整二分（3540 格坡底顶墙 10.2 ms/tick，稳态持续）；M1 同线相撞不结算（截停时把速度改成对方的，`meeting` 永不成立，动量 50000 → 0）；M2 邻近结构占格表每 tick 重建；M3 刹车/驱动座区块卸载后 n=0，坡上结构溜走、开放端自动变回。低：`derailHeld` 只置不清；顶在开放端被按住时每 tick 重扫并发同步；自动变回在实体 tick 里跑需兜异常；读轴走 `shaftAt` 可能同步等区块；推力端面用整体包围且只算偏航；落轨中只占插值格；变回速度封顶 8 m/s 与验收 12a。→ 已修（§6"闸门 3 返修"），待复核。
+**闸门 3 复核**：（待填）

@@ -1,6 +1,9 @@
 package com.yourname.radaraddon.transition.rail;
 
 import com.yourname.radaraddon.crane.rig.CraneRigMath;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 /**
  * CVBG-RAIL-1 §3.3 / §3.8 / §3.12: one server tick of a carriage on its rail - {@link CarriageDynamics#step}, then the
@@ -30,6 +33,42 @@ public final class CarriageMotion {
 	/** One tick's outcome: new u, v, the event and the speed at the impact (0 if none; for the sound). */
 	public record Result(double u, double v, Event event, double impact) {}
 
+	/** Two carriages closer than this along the rail are touching (§3.12). */
+	public static final double MEET_EPS = 1.0e-3;
+
+	/** A carriage's cells with their leading face points per travel direction, computed once (gate-3 review H1). */
+	public static final class Leads {
+		final int[][] cells;
+		private final Map<Integer, double[][]> faces = new HashMap<>();
+
+		public Leads(int[][] cells) {
+			this.cells = cells;
+		}
+
+		double[][] faces(int[] dir) {
+			return faces.computeIfAbsent(dir[0] * 9 + dir[1] * 3 + dir[2],
+					key -> CarriageSweep.faces(CarriageSweep.leading(cells, dir), dir));
+		}
+	}
+
+	/** A carriage on one line for {@link #lineTick}: id, u, v, mass and its along extents [min, max] from the anchor. */
+	public static final class Body {
+		public final int id;
+		public double u, v;
+		public final double m, min, max;
+		/** {@link #v} was set by another carriage's meeting this tick. */
+		public boolean hit;
+
+		public Body(int id, double u, double v, double m, double min, double max) {
+			this.id = id;
+			this.u = u;
+			this.v = v;
+			this.m = m;
+			this.min = min;
+			this.max = max;
+		}
+	}
+
 	private CarriageMotion() {}
 
 	/**
@@ -53,6 +92,40 @@ public final class CarriageMotion {
 			return otherV > v;                        // the other is behind
 		}
 		return false;
+	}
+
+	/**
+	 * One carriage's tick with the others on its line (§3.12, gate-3 review M1): a meeting is resolved by the smaller id
+	 * for both ({@link CarriageDynamics#collide}; the other's speed is set and {@link Body#hit} marked), then
+	 * {@link #tick}, then the position is clamped at contact - the speed is kept, so the next meeting check settles it.
+	 * {@code self.u} / {@code self.v} are not changed; the result carries them.
+	 */
+	public static Result lineTick(RailPath path, int k, Leads leads, Body self, List<Body> line, int drives, double vTarget, double push,
+			World world) {
+		double impact = 0.0;
+		double v = self.v;
+		for (Body o : line) {
+			if (self.id < o.id && meeting(self.u + self.min, self.u + self.max, v, o.u + o.min, o.u + o.max, o.v, MEET_EPS)) {
+				double[] nv = CarriageDynamics.collide(self.m, v, o.m, o.v);
+				impact = Math.max(impact, Math.abs(v - o.v));
+				v = nv[0];
+				o.v = nv[1];
+				o.hit = true;
+			}
+		}
+		Result r = tick(path, k, leads, self.u, v, self.m, drives, vTarget, push, world);
+		double u1 = r.u();
+		Event ev = r.event();
+		for (Body o : line) {
+			double uc = CarriageSweep.carriageContact(self.u, u1, self.min, self.max, o.u + o.min, o.u + o.max);
+			if (uc != u1) {
+				u1 = uc;
+				if (ev == Event.NONE || ev == Event.RELEASE) {
+					ev = path.endAt(u1) == RailPath.End.RELEASE ? Event.RELEASE : Event.HIT;
+				}
+			}
+		}
+		return new Result(u1, r.v(), ev, Math.max(impact, r.impact()));
 	}
 
 	/** Carriage-local unit direction of travel toward +u ({@code sign} = 1) or -u (-1) for quarter turn k. */
@@ -96,16 +169,35 @@ public final class CarriageMotion {
 	 */
 	public static Result tick(RailPath path, int k, int[][] cells, double u, double v, double m, int drives, double vTarget, double push,
 			World world) {
+		return tick(path, k, new Leads(cells), u, v, m, drives, vTarget, push, world);
+	}
+
+	/** {@link #tick} with the leading faces cached in {@code leads}. */
+	public static Result tick(RailPath path, int k, Leads leads, double u, double v, double m, int drives, double vTarget, double push,
+			World world) {
 		double[] sc = CarriageDynamics.sinCos(path.slope(u));
 		double[] r = CarriageDynamics.step(u, v, m, sc[0], sc[1], drives, vTarget, push);
 		double u1 = r[0], v1 = r[1], impact = 0.0;
 		Event ev = Event.NONE;
 		if (u1 != u) {
 			int[] dir = localDir(k, path.axis, u1 > u ? 1 : -1);
-			int[][] lead = CarriageSweep.leading(cells, dir);
-			CarriageSweep.Pose pose = (uu, lx, ly, lz) -> world(path, k, uu, lx, ly, lz);
+			// the pose (q, E) is worked out once per position, not once per face point (gate-3 review H1)
+			double[] memo = {Double.NaN, 0, 0, 0, 1, 0, 0, 0};
+			CarriageSweep.Pose pose = (uu, lx, ly, lz) -> {
+				if (uu != memo[0]) {
+					double[] q = RailPose.onRail(k, path.axis, path.slope(uu));
+					double[] e = RailPose.entityOnRail(path.point(uu), q);
+					memo[0] = uu;
+					memo[1] = e[0];
+					memo[2] = e[1];
+					memo[3] = e[2];
+					System.arraycopy(q, 0, memo, 4, 4);
+				}
+				return RailPose.carriageWorld(new double[] {memo[1], memo[2], memo[3]}, new double[] {memo[4], memo[5], memo[6], memo[7]},
+						lx, ly, lz);
+			};
 			CarriageSweep.Solid solid = (x, y, z) -> !path.isRailBlock(x, y, z) && world.blocked(x, y, z);
-			double uc = CarriageSweep.contact(u, u1, lead, dir, pose, solid);
+			double uc = CarriageSweep.contact(u, u1, leads.faces(dir), pose, solid);
 			if (uc != u1) {
 				impact = Math.abs(v1);
 				v1 = CarriageDynamics.impact(v1);

@@ -35,11 +35,14 @@ public class SlideRailDriveBlock extends SlideRailBlock {
 	 * the underside, the larger |RPM| winning (CraneRigDrive.pick). Positive drives toward +axis.
 	 */
 	public static float rpm(Level level, BlockPos pos, BlockState state) {
-		Direction.Axis axis = state.getValue(AXIS);
-		Direction a = axis == Direction.Axis.X ? Direction.NORTH : Direction.WEST;
-		float r = CraneBaseFaces.rpm(level, pos, a);
-		r = CraneRigDrive.pick(r, CraneBaseFaces.rpm(level, pos, a.getOpposite()));
-		r = CraneRigDrive.pick(r, CraneBaseFaces.rpm(level, pos, Direction.DOWN));
+		Direction a = state.getValue(AXIS) == Direction.Axis.X ? Direction.NORTH : Direction.WEST;
+		float r = 0.0F;
+		for (Direction d : new Direction[] {a, a.getOpposite(), Direction.DOWN}) {
+			// the neighbour's chunk must already be loaded (TK-016 4; gate-3 review low): never wait on it
+			if (com.yourname.radaraddon.world.LoadedBlocks.state(level, pos.relative(d)) != null) {
+				r = CraneRigDrive.pick(r, CraneBaseFaces.rpm(level, pos, d));
+			}
+		}
 		return r;
 	}
 
@@ -49,8 +52,12 @@ public class SlideRailDriveBlock extends SlideRailBlock {
 	 */
 	public static boolean hasShaft(Level level, BlockPos pos, BlockState state) {
 		Direction a = state.getValue(AXIS) == Direction.Axis.X ? Direction.NORTH : Direction.WEST;
-		return CraneBaseFaces.shaftAt(level, pos, a) != null || CraneBaseFaces.shaftAt(level, pos, a.getOpposite()) != null
-				|| CraneBaseFaces.shaftAt(level, pos, Direction.DOWN) != null;
+		for (Direction d : new Direction[] {a, a.getOpposite(), Direction.DOWN}) {
+			if (com.yourname.radaraddon.world.LoadedBlocks.state(level, pos.relative(d)) != null && CraneBaseFaces.shaftAt(level, pos, d) != null) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	@Override

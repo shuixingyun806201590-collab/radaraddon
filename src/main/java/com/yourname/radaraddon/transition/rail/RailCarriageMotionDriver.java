@@ -31,8 +31,6 @@ public final class RailCarriageMotionDriver {
 	public static final int RESCAN_TICKS = 20;
 	/** Push reach beyond an end face (blocks); a player must face the carriage within this dot product. */
 	public static final double PUSH_REACH = 0.35, PUSH_FACING = 0.7;
-	/** Two carriages closer than this along the rail are touching. */
-	public static final double MEET_EPS = 1.0e-3;
 	static final double SOUND_IMPACT = 0.5;
 	static final int SOUND_GAP_TICKS = 10;
 
@@ -51,6 +49,7 @@ public final class RailCarriageMotionDriver {
 			if (s == Scan.DERAILED) {
 				return autoRelease(c, level, now, CarriageToShip.Cause.DERAIL);
 			}
+			c.clearDerailHold();                      // the rail is back (gate-3 review low)
 		}
 		if (c.derailHeld()) {
 			return hold(c, now);                      // a refused derail release: frozen until a click
@@ -65,63 +64,82 @@ public final class RailCarriageMotionDriver {
 			}
 			BlockPos p = RailPathScan.node(path, i);
 			BlockState bs = LoadedBlocks.state(level, p);
+			long key = p.asLong();
+			if (bs == null) {
+				// its chunk went away: keep what it last read (gate-3 review M3: a far brake must not let go)
+				Float last = c.lastDrive(key);
+				if (last != null) {
+					drives++;
+					rpm = CraneRigDrive.pick(rpm, last);
+				}
+				continue;
+			}
 			// only a drive block with a shaft drives (design check M4): unplugged, it is a plain rail
-			if (bs != null && bs.getBlock() instanceof SlideRailDriveBlock && SlideRailDriveBlock.hasShaft(level, p, bs)) {
+			if (bs.getBlock() instanceof SlideRailDriveBlock && SlideRailDriveBlock.hasShaft(level, p, bs)) {
+				float r = SlideRailDriveBlock.rpm(level, p, bs);
+				c.rememberDrive(key, r);
 				drives++;
-				rpm = CraneRigDrive.pick(rpm, SlideRailDriveBlock.rpm(level, p, bs));
+				rpm = CraneRigDrive.pick(rpm, r);
+			} else {
+				c.rememberDrive(key, null);
 			}
 		}
 		double vTarget = drives > 0 ? CarriageDynamics.driveSpeed(rpm) : 0.0;
 		double push = push(c, level, path, st);
 
 		List<RailCarriageEntity> sameLine = new ArrayList<>();
-		Set<Long> occupied = new HashSet<>();
+		List<RailCarriageEntity> offLine = new ArrayList<>();
 		for (RailCarriageEntity o : level.getEntitiesOfClass(RailCarriageEntity.class, c.getBoundingBox().inflate(8.0),
 				o -> o != c && !o.released() && o.railContraption() != null)) {
-			if (onLine(path, o)) {
-				sameLine.add(o);
-			} else {
-				occupy(o, occupied);
-			}
+			(onLine(path, o) ? sameLine : offLine).add(o);
 		}
 		double[] ex = c.extents();
-		double impact = 0.0;
+		CarriageMotion.Body self = new CarriageMotion.Body(c.getId(), st.u, st.v, st.mass, ex[0], ex[1]);
+		List<CarriageMotion.Body> bodies = new ArrayList<>();
 		for (RailCarriageEntity o : sameLine) {
-			// the smaller id resolves a meeting for both, whoever moved into whom (design check M2)
-			RailCarriageState os = o.state();
 			double[] oe = o.extents();
-			if (c.getId() < o.getId() && CarriageMotion.meeting(st.u + ex[0], st.u + ex[1], st.v, os.u + oe[0], os.u + oe[1], os.v, MEET_EPS)) {
-				double[] nv = CarriageDynamics.collide(st.mass, st.v, os.mass, os.v);
-				impact = Math.max(impact, Math.abs(st.v - os.v));
-				st.v = nv[0];
-				o.setMotion(os.u, nv[1], now);
-			}
+			bodies.add(new CarriageMotion.Body(o.getId(), o.state().u, o.state().v, o.state().mass, oe[0], oe[1]));
 		}
-
+		// other carriages' cells as solid blocks, built only if the sweep asks (gate-3 review M2)
+		Set<Long>[] occupied = new Set[1];
 		CarriageMotion.World world = (x, y, z) -> {
-			if (occupied.contains(BlockPos.asLong(x, y, z))) {
-				return true;
+			if (!offLine.isEmpty()) {
+				if (occupied[0] == null) {
+					occupied[0] = new HashSet<>();
+					for (RailCarriageEntity o : offLine) {
+						occupy(o, occupied[0]);
+					}
+				}
+				if (occupied[0].contains(BlockPos.asLong(x, y, z))) {
+					return true;
+				}
 			}
 			BlockPos pos = new BlockPos(x, y, z);
 			BlockState b = LoadedBlocks.state(level, pos);
 			return b == null || !b.getCollisionShape(level, pos).isEmpty();
 		};
-		CarriageMotion.Result r = CarriageMotion.tick(path, st.k, c.cells(), st.u, st.v, st.mass, drives, vTarget, push, world);
-		double u1 = r.u(), v1 = r.v();
-		impact = Math.max(impact, r.impact());
-		CarriageMotion.Event ev = r.event();
-		for (RailCarriageEntity o : sameLine) {
-			RailCarriageState os = o.state();
-			double[] oe = o.extents();
-			double uc = CarriageSweep.carriageContact(st.u, u1, ex[0], ex[1], os.u + oe[0], os.u + oe[1]);
-			if (uc != u1) {
-				u1 = uc;                              // touching: the smaller id settles the speeds (now or next tick)
-				v1 = os.v;
-				ev = CarriageMotion.Event.HIT;
+		CarriageMotion.Result r = CarriageMotion.lineTick(path, st.k, c.leads(), self, bodies, drives, vTarget, push, world);
+		for (int i = 0; i < bodies.size(); i++) {
+			if (bodies.get(i).hit) {
+				RailCarriageEntity o = sameLine.get(i);
+				o.setMotion(o.state().u, bodies.get(i).v, now);   // the smaller id settled the meeting for both
 			}
 		}
+		double u1 = r.u(), v1 = r.v(), impact = r.impact();
+		CarriageMotion.Event ev = r.event();
 
 		if (ev == CarriageMotion.Event.RELEASE) {
+			if (!c.retry().mayAutoTry(now)) {
+				// no automatic try allowed now: hold at the margin, no re-scan, sync only on change (gate-3 review low)
+				CarriageMotion.Result h = CarriageMotion.holdAtEnd(path, r);
+				boolean moved = h.u() != st.u || h.v() != st.v;
+				st.u = h.u();
+				st.v = h.v();
+				if (moved) {
+					c.publishMotion(now);
+				}
+				return true;
+			}
 			// the path may be up to RESCAN_TICKS old: look again before turning back into a ship (design check low)
 			Scan s = rescan(c, level, st);
 			if (s == Scan.UNKNOWN) {
@@ -136,13 +154,6 @@ public final class RailCarriageMotionDriver {
 					c.publishMotion(now);
 					return true;
 				}
-			}
-			if (!c.retry().mayAutoTry(now)) {
-				CarriageMotion.Result h = CarriageMotion.holdAtEnd(path, r);
-				st.u = h.u();
-				st.v = h.v();
-				c.publishMotion(now);
-				return true;
 			}
 			st.u = u1;
 			st.v = v1;
@@ -212,7 +223,21 @@ public final class RailCarriageMotionDriver {
 			}
 			return hold(c, now);
 		}
-		TransitionOutcome o = CarriageToShip.release(c, cause, null);
+		TransitionOutcome o;
+		try {
+			o = CarriageToShip.release(c, cause, null);
+		} catch (RuntimeException e) {
+			// outside the transaction's own handling (a pre-check threw): never a ticking-entity crash; click only
+			RadarAddonMod.LOGGER.error("[CVBG] rail carriage {}: {} release threw; holding, only a click tries again", c.getId(), cause, e);
+			o = TransitionOutcome.refused(com.yourname.radaraddon.transition.ShipEligibility.Reason.CHECK_FAILED);
+			c.retry().failed(now, TransitionOutcome.Status.ROLLBACK_FAILED);
+			c.state().v = 0.0;
+			if (cause == CarriageToShip.Cause.DERAIL) {
+				c.holdDerail();
+			}
+			c.publishMotion(now);
+			return true;
+		}
 		if (o.isOk()) {
 			return false;
 		}
