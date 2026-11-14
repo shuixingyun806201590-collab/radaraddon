@@ -95,8 +95,19 @@ public final class GroundSense {
 			boolean afterOurShot = m.lastShotTick != Long.MIN_VALUE && t.lastSeen >= m.lastShotTick && t.lastSeen - m.lastShotTick <= rules.shotKillTicks;
 			// GV-21: not when the terrain now stands between us and its last spot - we backed into reload cover after the round (bench 11-12
 			// tac_duel_urban: 4 m behind the corner the target counted as destroyed, the tank went on patrol after one round)
-			boolean gone = t.fixVisible && t.losState == GroundTrack.LOS_CLEAR || afterOurShot && !t.heard && t.losState != GroundTrack.LOS_BLOCKED;
+			// GV-21 P3: "terrain" - a line blocked by smoke (ours, or the screen it backed into) reads LOS_BLOCKED too, and a hull destroyed in the
+			// smoke was then searched by the gun that killed it (bench grp3v3_urban_s4: three hulls searched the wreck 48 s); the terrain alone
+			// tells whether we backed out of its sight
+			// (a gun whose next round comes within shotKillTicks only: the IFV's autocannon fires all the time, "after our round" says nothing, and
+			// a hull out of sight behind its own screen counted as destroyed - world encounters bridge_ifv lost 3 of 4)
+			boolean blockedNow = t.losState == GroundTrack.LOS_BLOCKED;
+			if (blockedNow && rules.reloadTicks > rules.shotKillTicks && afterOurShot && !t.heard && !t.shared && stoodStill && t.age(now) > rules.vanishTicks) {
+				blockedNow = terrainBlocked(t, now, ex, ey, ez, sight, budget);
+			}
+			boolean gone = t.fixVisible && t.losState == GroundTrack.LOS_CLEAR || afterOurShot && !t.heard && !blockedNow;
 			if (t.age(now) > rules.vanishTicks && !t.shared && gone && stoodStill) {
+				m.killedId = t.id;   // GV-21 P3: for the platoon net (read before the clear)
+				m.killedTick = now;
 				t.clear();
 				m.vanished++;
 				if (m.targetId == t.id) m.targetId = 0;
@@ -380,6 +391,12 @@ public final class GroundSense {
 		int len = rules.scanOffsets.length;
 		m.scanBearing = GroundPlanner.wrap(axis + rules.scanOffsets[Math.floorMod(m.scanIdx, len)]);
 		m.cmdLook = GroundPlanner.wrap(axis + rules.scanOffsets[Math.floorMod(m.scanIdx + 1, len)]);
+	}
+
+	/** GV-21 P3: the terrain alone (no smoke) stands between the eye and where the track was last; a spent ray quota counts as blocked. */
+	private boolean terrainBlocked(GroundTrack t, long now, double ex, double ey, double ez, GroundSight sight, GroundSightBudget budget) {
+		int v = GroundLos.check(sight.terrainOnly(), budget, ex, ey, ez, t.x, t.y + Math.max(0.5, t.radius * 0.5), t.z);
+		return v != GroundTrack.LOS_CLEAR;
 	}
 
 	private void los(GroundTrack t, long now, double ex, double ey, double ez, GroundSight sight, GroundSightBudget budget) {

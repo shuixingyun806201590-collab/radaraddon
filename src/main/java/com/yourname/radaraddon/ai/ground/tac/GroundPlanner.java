@@ -41,6 +41,8 @@ public final class GroundPlanner {
 	private final GroundTacRules rules;
 	private final GroundFirePos firePos;
 	private final double[] tp = new double[3];
+	/** GV-21 P3: mates' hulls and their chosen spots (the flank search keeps clear of both). */
+	private final double[] crowdX = new double[8], crowdZ = new double[8];
 	/** Target position when the firing position was chosen (a target that moved far invalidates it). */
 	private double fpTargetX, fpTargetZ;
 	private long lastSearchTick = Long.MIN_VALUE;
@@ -67,7 +69,7 @@ public final class GroundPlanner {
 		o.reset();
 		long prevPlan = m.lastPlanTick;
 		m.lastPlanTick = now;
-		GroundTrack t = selectTarget(p, m, now);
+		GroundTrack t = selectTarget(p, m, now, net, member);
 		if (t == null) {
 			m.clearFirePos();
 			m.flankSide = 0;
@@ -156,7 +158,10 @@ public final class GroundPlanner {
 		// smoke every sense tick); a track with no fix for vanishTicks is not in the smoke any more — bench tac_hard_open: a round into our
 		// own break-contact smoke at the wreck 5 s after the hull was destroyed
 		boolean inSmokeLately = t.losTick != Long.MIN_VALUE && now - t.losTick <= rules.smokeFireAge && t.age(now) <= rules.vanishTicks;
-		if (screenedLine && inReach && lane && inSmokeLately && t.speed() < rules.smokeFireSpeed) {
+		// (GV-21 P3: a hull WE saw go into the smoke - not one a mate's reports carried since our last sight of it: a track 15 s out of our
+		// sight, heard firing, took a round into the smoke at the sound - bench grp3v3_urban_s2, the GV-14 rule "a heard fix never lays the gun")
+		boolean ownSighting = t.sharedTick == Long.MIN_VALUE || t.losTick != Long.MIN_VALUE && t.losTick > t.sharedTick;
+		if (screenedLine && inReach && lane && inSmokeLately && ownSighting && t.speed() < rules.smokeFireSpeed) {
 			o.fire = true;
 			m.smokeFire++;
 			m.fireGate = "";
@@ -220,19 +225,30 @@ public final class GroundPlanner {
 		// ---- fight ----
 		boolean flank = false;
 		double preferBearing = Double.NaN, preferRange = rules.rangePrefer, centreX = p.x, centreZ = p.z;
-		if (net != null && p.rank > 0 && t.stillSince >= 0 && now - t.stillSince >= rules.stillTicks && net.engagedBy(t.id, member) >= 1) {
+		// GV-21 P3: a flank that found no spot for flankGiveUp ticks is off for that target for flankBan ticks
+		boolean flankBanned = rules.flankNear && m.flankBanId == t.id && m.flankBanUntil != Long.MIN_VALUE && now < m.flankBanUntil;
+		if (net != null && p.rank > 0 && t.stillSince >= 0 && now - t.stillSince >= rules.stillTicks && net.engagedBy(t.id, member) >= 1 && !flankBanned) {
 			double lx = p.leaderX, lz = p.leaderZ;
 			double bl = Math.atan2(lx - tp[0], lz - tp[2]);   // bearing target → leader
 			if (m.flankSide == 0) {
 				double cross = (tp[0] - lx) * (p.z - lz) - (tp[2] - lz) * (p.x - lx);
 				m.flankSide = cross >= 0 ? 1 : -1;
+				// GV-21 P3: the second follower takes the other side from the first (a column has them both on one side: both flanked the same way)
+				if (rules.flankNear && p.rank == 2 && net.members > 1) {
+					double c1 = (tp[0] - lx) * (net.memberZ[1] - lz) - (tp[2] - lz) * (net.memberX[1] - lx);
+					m.flankSide = c1 >= 0 ? -1 : 1;
+				}
 			}
 			preferBearing = wrap(bl + m.flankSide * rules.flankBearing);
-			preferRange = rules.flankRange;
+			// GV-21 P3: round the target at about the range we fight it from (the 250 m point lay outside a 200 m town)
+			double fr = rules.flankNear ? Math.max(rules.flankRangeMin, Math.min(rules.flankRange, r)) : rules.flankRange;
+			preferRange = fr;
 			// the rings are searched round the flank point itself: round the hull every candidate costs travel for a few degrees of bearing
-			centreX = tp[0] + Math.sin(preferBearing) * rules.flankRange;
-			centreZ = tp[2] + Math.cos(preferBearing) * rules.flankRange;
+			centreX = tp[0] + Math.sin(preferBearing) * fr;
+			centreZ = tp[2] + Math.cos(preferBearing) * fr;
 			flank = true;
+		} else {
+			m.flankWait = Long.MIN_VALUE;
 		}
 		// GV-7: within atPosRadius of the spot the hull only halts where it can fire: outside the minimum range (a hull 2 m short of a spot on
 		// the 60 m ring stood 58 m out) and with the target in sight, or once the nav has arrived on the spot itself (3.9 m short of a spot
@@ -249,7 +265,9 @@ public final class GroundPlanner {
 		boolean targetMoved = m.hasFirePos() && Math.hypot(tp[0] - fpTargetX, tp[2] - fpTargetZ) > 60.0;
 		// GV-12: closing on a spot round the target and the gun sees it from here (a street mouth): fight from here, do not drive on down the
 		// enemy's street (bench tac_urban: first shot at 78 m from the corner, then it drove on to 21 m of an armed hull)
-		if (m.firePosApproach && visible && inReach && gunLine && !p.immobile && !limitedNow) {
+		// (GV-21 P3: not a flank down another street seeing the target from the leader's street on its way round)
+		boolean leaderStreet = rules.flankNear && m.firePosFlank && m.firePosApproach && Math.abs(wrap(Math.atan2(p.x - tp[0], p.z - tp[2]) - Math.atan2(p.leaderX - tp[0], p.leaderZ - tp[2]))) < firePos.approachAwayMin;
+		if (m.firePosApproach && visible && inReach && gunLine && !p.immobile && !limitedNow && !leaderStreet) {
 			m.firePosX = p.x;
 			m.firePosZ = p.z;
 			m.firePosApproach = false;
@@ -299,7 +317,7 @@ public final class GroundPlanner {
 		// GV-14: an approach to a close spot (under rangeMin) is often chosen before the nav map has built the far corridors (candidates in
 		// unbuilt chunks count as undrivable): for its first approachRetryFor ticks look again every 2 searchRetry and take a spot that keeps
 		// the range (bench tac_urban_foot: committed to a 25 m spot 233 m round the block, a 210 m lane down the street 103 m away came up 2 s later)
-		if (m.firePosApproach && m.hasFirePos() && !atPos && !scoot && m.firePosRange < rules.rangeMin && now - m.firePosTick >= rules.searchRetry
+		if (m.firePosApproach && !(rules.flankNear && m.firePosFlank) && m.hasFirePos() && !atPos && !scoot && m.firePosRange < rules.rangeMin && now - m.firePosTick >= rules.searchRetry
 				&& now - m.firePosTick <= rules.approachRetryFor && now - m.approachRetryTick >= 2L * rules.searchRetry) {
 			m.approachRetryTick = now;
 			if (firePos.approach(sight, drv, p.x, p.z, tp[0], tp[1], tp[2], p.mateX, p.mateZ, p.mates, Double.NaN, Double.NaN, rules.scootMin)
@@ -381,6 +399,7 @@ public final class GroundPlanner {
 			boolean found = firePos.search(sight, drv, p.x, p.z, centreX, centreZ, tp[0], tp[1], tp[2], p.mateX, p.mateZ, p.mates, preferBearing, preferRange, avoidX, avoidZ, avoidR, rules.laneCost);
 			firePos.preferRangeMax = Double.POSITIVE_INFINITY;
 			if (found) {
+				if (flank) m.flankWait = Long.MIN_VALUE;
 				m.firePosX = firePos.bestX;
 				m.firePosZ = firePos.bestZ;
 				m.firePosHullDown = firePos.bestHullDown;
@@ -391,6 +410,23 @@ public final class GroundPlanner {
 				fpTargetX = tp[0];
 				fpTargetZ = tp[2];
 				event((scoot ? "scoot " : flank ? "flank " : "firepos ") + Math.round(firePos.bestRange) + " m" + (firePos.bestHullDown ? " hull-down" : ""), now);
+			} else if (flank && rules.flankNear && !scoot && flankStreet(p, m, sight, drv, net, preferBearing, now)) {
+				// GV-21 P3: no spot round the flank point (a town): down another street to the target - the far end of its street, a side street
+				event("flank approach " + Math.round(m.firePosRange) + " m from the target, " + Math.round(m.approachBest) + " m to drive", now);
+			} else if (flank && flankGiveUp(m, t, now)) {
+				// GV-21 P3: no flank spot for flankGiveUp ticks: fight from an ordinary spot (the next plan searches one at once)
+				event("flank: given up", now);
+				if (!m.hasFirePos()) {
+					if (!Double.isNaN(m.goalX)) {
+						o.halt = true;
+						m.goalX = Double.NaN;
+						m.goalZ = Double.NaN;
+					}
+					m.setMode(GroundMode.ENGAGE, now);
+					o.mode = GroundMode.ENGAGE;
+					o.why = "包抄找不到位置，改正面交战，目标 " + Math.round(r) + " m";
+					return;
+				}
 			} else if (flank && m.hasFirePos() && !scoot) {
 				// the flank rings are not built / drivable yet: keep the current position, retry after searchRetry
 				event("flank: no spot yet", now);
@@ -1112,7 +1148,7 @@ public final class GroundPlanner {
 	}
 
 	/** Nearest usable track, visible ones first, hulls before persons, own fixes before shared; the current one kept unless beaten by a margin. */
-	GroundTrack selectTarget(GroundPicture p, GroundMemory m, long now) {
+	public GroundTrack selectTarget(GroundPicture p, GroundMemory m, long now, GroundPlatoonNet net, int member) {
 		GroundTrack cur = m.target();
 		boolean searching = m.mode == GroundMode.SEARCH;   // the track being searched for outlives the memory ttl until the search ends
 		if (cur != null && cur.age(now) > cur.ttl(rules) && !searching) cur = null;
@@ -1123,6 +1159,10 @@ public final class GroundPlanner {
 			double r = Math.hypot(t.x - p.x, t.z - p.z);
 			double s = -r / 100.0 + (t.visible(now, rules.losHold) ? 3.0 : 0.0) + (t.kind == GroundTrack.VEHICLE || t.kind == GroundTrack.SHIP ? 1.0 : 0.0)
 					- (t.shared ? 1.0 : 0.0) - Math.min(5.0, t.age(now) / 200.0);
+			// GV-21 P3 (user 11-14 "坦克之间的协同"): focus fire - of the hulls in our own sight, the one mates already fight (a bonus on one we cannot
+			// see turned the gun away from the hull in front of it: AI-vs-AI 3v3, 10-19 over 32 fights)
+			if (rules.focus && net != null && t.visible(now, rules.losHold) && !t.shared) s += rules.focusBonus * Math.min(2, net.engagedBy(t.id, member));
+			if (rules.spread && net != null && t.visible(now, rules.losHold) && !t.shared && (t.kind == GroundTrack.VEHICLE || t.kind == GroundTrack.SHIP) && net.engagedBy(t.id, member) == 0) s += rules.spreadBonus;
 			if (t == cur) curScore = s;
 			if (s > bestScore) {
 				bestScore = s;
@@ -1138,6 +1178,68 @@ public final class GroundPlanner {
 			if (best != null) event("target " + best.id, now);
 		}
 		return best;
+	}
+
+	/**
+	 * GV-21 P3: the flank has found no spot since {@code flankWait}; after flankGiveUp ticks it is given up and banned on this target for
+	 * flankBan ticks (true then).
+	 */
+	private boolean flankGiveUp(GroundMemory m, GroundTrack t, long now) {
+		if (!rules.flankNear) return false;
+		if (m.flankWait == Long.MIN_VALUE) {
+			m.flankWait = now;
+			return false;
+		}
+		if (now - m.flankWait < rules.flankGiveUp) return false;
+		m.flankWait = Long.MIN_VALUE;
+		m.flankBanId = t.id;
+		m.flankBanUntil = now + rules.flankBan;
+		m.flankGiveUps++;
+		m.flankSide = 0;
+		lastSearchTick = Long.MIN_VALUE;
+		return true;
+	}
+
+	/**
+	 * GV-21 P3 (user 11-14 "分路包抄"): the approach search round the target leaving out the corridor the leader fights down (within
+	 * approachAwayMin of its bearing), the corridors nearest the flank bearing first; found → the flank spot, driven to as an approach.
+	 */
+	private boolean flankStreet(GroundPicture p, GroundMemory m, GroundSight sight, GroundDrivable drv, GroundPlatoonNet net, double prefer, long now) {
+		firePos.nAway = 0;
+		firePos.away[firePos.nAway++] = Math.atan2(p.leaderX - tp[0], p.leaderZ - tp[2]);
+		firePos.approachPrefer = prefer;
+		int nc = 0;
+		for (int k = 0; k < p.mates && nc < crowdX.length; k++) {
+			crowdX[nc] = p.mateX[k];
+			crowdZ[nc++] = p.mateZ[k];
+		}
+		for (int k = 0; k < 4 && nc < crowdX.length; k++) {
+			if (k == p.rank || Double.isNaN(net.spotX[k]) || k >= net.members) continue;
+			crowdX[nc] = net.spotX[k];
+			crowdZ[nc++] = net.spotZ[k];
+			if (firePos.nAway < firePos.away.length) firePos.away[firePos.nAway++] = Math.atan2(net.spotX[k] - tp[0], net.spotZ[k] - tp[2]);
+		}
+		boolean ok = firePos.approach(sight, drv, p.x, p.z, tp[0], tp[1], tp[2], crowdX, crowdZ, nc, Double.NaN, Double.NaN, 0.0);
+		firePos.nAway = 0;
+		firePos.approachPrefer = Double.NaN;
+		if (!ok) return false;
+		m.firePosX = firePos.bestX;
+		m.firePosZ = firePos.bestZ;
+		m.firePosHullDown = false;
+		m.firePosFlank = true;
+		m.firePosApproach = true;
+		m.firePosRange = firePos.bestRange;
+		m.approachRetryTick = now;
+		m.shotsAtPos = 0;
+		m.firePosTick = now;
+		m.approaches++;
+		m.approachBest = Math.hypot(firePos.bestX - p.x, firePos.bestZ - p.z);
+		m.approachBestTick = now;
+		m.flankWait = Long.MIN_VALUE;
+		m.flankStreets++;
+		fpTargetX = tp[0];
+		fpTargetZ = tp[2];
+		return true;
 	}
 
 	static final double MATE_SELF = 2.0;

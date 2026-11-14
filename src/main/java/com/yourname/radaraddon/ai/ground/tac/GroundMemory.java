@@ -165,6 +165,12 @@ public final class GroundMemory {
 	/** The firing position came from the search round the target (driving there = closing with the enemy); approaches made (report). */
 	/** GV-13 report: tracks dropped because they vanished in plain sight (destroyed). */
 	public int vanished;
+	/** GV-21 P3: the last track this crew judged destroyed and when (for the platoon net); kills mates reported that dropped our track. */
+	public long killedId, killedTick = Long.MIN_VALUE;
+	public int killsShared;
+	/** GV-21 P3 flank: since when the flank found no spot (MIN = not waiting); the target a flank gave up on, until when. */
+	public long flankWait = Long.MIN_VALUE, flankBanId, flankBanUntil = Long.MIN_VALUE;
+	public int flankGiveUps, flankStreets;
 	/** GV-13 reload cover: last round fired (tick), the turret-down spot backed into while reloading (NaN = none), cycles / ticks hidden. */
 	public long lastShotTick = Long.MIN_VALUE;
 	public double peekX = Double.NaN, peekZ = Double.NaN;

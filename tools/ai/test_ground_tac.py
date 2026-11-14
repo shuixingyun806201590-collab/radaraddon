@@ -40,6 +40,8 @@ URBAN = ["tac_urban", "tac_urban_j3", "tac_urban_duel", "tac_urban_foot", "tac_u
 SHARED = ["tac_shared_cross", "tac_shared_cross_off"]
 # GV-21 (user 11-13 "打墙压制和并列机枪"): a man walks behind a wall - HE into the wall
 SUPPRESS = ["tac_suppress"]
+# GV-21 P3 (user 11-14 "坦克之间的协同"): a platoon of three against three still gunners (open; the town, the reports repeated every 30 s)
+TEAM = ["grp3v3_open_s1", "grp3v3_urban_s1", "grp3v3_urban_s2", "grp3v3_urban_s4"]
 # GV-13 duels against a hull that dies after 4 hits (normal: 4 s reload / 4 hits kill us; hard: 3 s / 3 hits), three gunner seeds each
 DUEL = [f"tac_duel_{k}_s{s}" for k in ("open", "ridge", "urban") for s in (1, 2, 3)]
 HARD = [f"tac_hard_{k}_s{s}" for k in ("open", "ridge", "urban") for s in (1, 2, 3)]
@@ -56,7 +58,7 @@ MIRROR += ["mir_urban_s5"]   # GV-20: both hulls at 25 % in the town (hurtHideMa
 # GV-7: the same fights from deterministic ±0.3 m start jitters (the bench is chaotic; before GV-7 these seeds collided / parked blind)
 MARCH_J = ["tac_platoon4_march_j1", "tac_platoon4_march_j5", "tac_platoon4_march_j10"]
 SHOOTING = SINGLE + ["tac_platoon2_flank", "tac_platoon4_march", "tac_platoon2_lane"] + MARCH_J + ["tac_cover_1_j4"] + URBAN + DUEL + HARD + HARD10 + ["vis_front", "vis_behind_fire", "vis_open30", "vis_engine"] + IFV
-ALL = SHOOTING + ["tac_exempt", "tac_heli_high", "vis_behind", "vis_bush"] + CREW + BLOCKY + SHARED + SUPPRESS
+ALL = SHOOTING + ["tac_exempt", "tac_heli_high", "vis_behind", "vis_bush"] + CREW + BLOCKY + SHARED + SUPPRESS + TEAM
 # GV-20 (user 11-05 "野外道路遭遇 / 城镇遭遇 / 首都遭遇"): the GV-13 enemy tank on worlds the real generators built (-Dgw.dir); the IFV on the
 # truss bridge (stuck at its west viaduct: the generator's unlaid deck at the east joint) is an open item (card section 5)
 W_ENC = [f"wenc_{b}{v}" for b in ("bridge", "tunnel", "truss", "town", "capital") for v in ("", "_ifv")
@@ -65,6 +67,11 @@ W_ENC_OPEN = ["wenc_truss_ifv"]
 GW_DIR = None
 GATES = [
     ("wenc_town", "lostIdleMax", "<=", 1.0, "GV-21 城镇遭遇不在看不见处干等（已装填、3 s 内看见过、站着不动 ≤ 1 s；山城俯角：换到炮够得着的位置）"),
+    ("grp3v3_urban_s1", "wreckSearch", "<=", 2.0, "GV-21 P3 击毁共享：僚车不去搜 / 接近已被击毁的目标（旧 4.3 车·秒）"),
+    ("grp3v3_urban_s2", "wreckSearch", "<=", 2.0, "GV-21 P3 击毁共享：同上（旧 19.3 车·秒）"),
+    ("grp3v3_urban_s4", "wreckSearch", "<=", 2.0, "GV-21 P3 烟里打掉的也算击毁（旧 74.7 车·秒：开炮那辆的航迹被友车坐标盖成共享、烟里击毁不认）"),
+    ("grp3v3_open_s1", "grpWin", ">=", 1, "GV-21 P3 三车对三个固定炮手（开阔地）打赢"),
+    ("grp3v3_urban_s1", "grpWin", ">=", 1, "GV-21 P3 三车对三个固定炮手（城区）打赢"),
     ("tac_suppress", "suppressShots", ">=", 1, "GV-21 打墙压制：刚躲到墙后的人，向他藏身的墙打高爆弹（只打亲眼看见、刚消失的）"),
     ("tac_still_1", "coaxHits", ">=", 5, "GV-21 并列机枪：300 m 外的人身上至少中 5 发"),
     ("tac_still_1", "coaxFirstT", "<=", 1.5, "GV-21 并列机枪：发现后 1.5 s 内开火（比主炮早）"),
@@ -271,7 +278,7 @@ MUTANTS = [
      [("tac_hulldown", "hullDownFrac"), ("tac_hulldown", "hullDownEvent")]),
     ("射程表不随高差变（高地不延伸射程）", "GroundBallistics.java", "double d = Math.max(DH_MIN, Math.min(DH_MAX, dh)) - DH_MIN;", "double d = 0.0 - DH_MIN;",
      "tac_highground", [("tac_highground", "yAtFirstShot"), ("tac_highground", "firstShotT")]),
-    ("不包抄", "GroundPlanner.java", "&& net.engagedBy(t.id, member) >= 1) {", "&& false) {", "tac_platoon2_flank", [("tac_platoon2_flank", "flankSpread")]),
+    ("不包抄", "GroundPlanner.java", "&& net.engagedBy(t.id, member) >= 1 && !flankBanned) {", "&& false) {", "tac_platoon2_flank", [("tac_platoon2_flank", "flankSpread")]),
     ("不管直升机高度", "GroundSense.java", "return !(o.kind == GroundTrack.HELI && o.agl > rules.heliMaxAgl);", "return true;", "tac_heli_high",
      [("tac_heli_high", "heliTracked")]),
     ("丢失目标不搜索", "GroundPlanner.java", "if (age > lostAfter + (coverCycle ? rules.reloadTicks : 0) || empty) {", "if (false) {", "tac_lost_search", [("tac_lost_search", "searchT"), ("tac_lost_search", "searchReached")]),
@@ -350,6 +357,17 @@ MUTANTS = [
      [("tac_cover_1", "hits")]),
     ("射击位不管炮俯仰角（山城陡街看得见打不着）", "GroundFirePos.java", "\treturn pitch >= -rules.gunDepression && pitch <= rules.gunElevation;", "\treturn true;", "tac_still_1",
      [("unit", "depress_rise_refused")]),
+    ("不分配火力", "GroundPlanner.java", "if (rules.spread && net != null", "if (false && net != null", "tac_still_1", [("unit", "spread_unengaged")]),
+    ("击毁不在排内共享", "GroundTacRules.java", "public boolean shareKills = true;", "public boolean shareKills = false;", "grp3v3_urban_s2",
+     [("grp3v3_urban_s2", "wreckSearch")]),
+    ("友车坐标盖掉自己刚定位的航迹", "GroundPlatoonNet.java", "(t.lastSeen >= seen[i] || now - t.lastSeen <= OWN_FRESH)", "t.lastSeen >= seen[i]", "tac_still_1",
+     [("unit", "share_own_fresh")]),
+    ("阵亡僚车的交战一直记着", "GroundPlatoonNet.java", "for (int i = Math.max(0, n); i < 4; i++) {", "for (int i = Math.max(0, n); i < 0; i++) {", "tac_still_1",
+     [("unit", "net_trim_lost")]),
+    ("烟里打掉的不算击毁", "GroundSense.java", "if (blockedNow && rules.reloadTicks > rules.shotKillTicks", "if (false && rules.reloadTicks > rules.shotKillTicks", "grp3v3_urban_s4",
+     [("grp3v3_urban_s4", "wreckSearch")]),
+    ("友军报告来的目标也朝烟里打", "GroundPlanner.java", "inSmokeLately && ownSighting && t.speed()", "inSmokeLately && t.speed()", "grp3v3_urban_s2",
+     [("grp3v3_urban_s2", "blindShots")]),
     ("不打墙压制", "GroundTacRules.java", "public boolean suppress = true, heVsPersons = true;", "public boolean suppress = false, heVsPersons = true;", "tac_suppress",
      [("tac_suppress", "suppressShots")]),
     ("搜索时吞掉压制弹", "GroundPlanner.java", "o.fire = o.suppress;   // GV-21", "o.fire = false;   // GV-21", "tac_suppress", [("tac_suppress", "suppressShots")]),

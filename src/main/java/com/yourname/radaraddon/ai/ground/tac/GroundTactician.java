@@ -76,8 +76,10 @@ public final class GroundTactician {
 			sense.tick(memory, now, p.x, eyeY, p.z, p.heading, gun.heading(), obs, nObs, sight, budget);
 			if (net != null) {
 				net.position(member, p.x, p.z);
+				if (rules.shareKills && memory.killedTick != Long.MIN_VALUE && now - memory.killedTick <= rules.sensePeriod) net.killed(memory.killedId, memory.killedTick);
 				net.report(member, memory, now, rules.memoryTtl);
 				net.merge(member, memory, now, rules.memoryTtl);
+				if (rules.shareKills) memory.killsShared += net.forgetKilled(memory, now, rules.killedTtl);   // GV-21 P3
 			}
 			planner.plan(p, memory, order, sight, drv, roads, net, member);
 			if (net != null) net.report(member, memory, now, rules.memoryTtl);   // the mode just chosen (engaging whom) for the flank rule

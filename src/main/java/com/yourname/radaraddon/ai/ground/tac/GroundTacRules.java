@@ -325,6 +325,40 @@ public final class GroundTacRules {
 	public boolean suppress = true, heVsPersons = true;
 	public int suppressAge = 160, suppressRounds = 2;
 	public double suppressNear = 8.0, suppressMinDist = 20.0, suppressLead = 2.0, suppressLeadMax = 6.0;
+	// ---- GV-21 P3 team play (user 11-14 "坦克之间的协同") ----
+	/**
+	 * A hull a member saw destroyed (gone in plain sight) goes over the platoon net: a mate that does not see it itself drops its track at
+	 * once instead of searching its last spot (bench grp3v3_urban: two mates searched a wreck for 25 s). Kept {@code killedTtl} ticks.
+	 */
+	public boolean shareKills = true;
+	public int killedTtl = 1200;
+	/**
+	 * Fire distribution (user 11-14 "协同"): of the armed hulls in our own sight, one no platoon mate engages scores {@code spreadBonus} -
+	 * no enemy gun fires unopposed while two of ours shoot one hull. AI-vs-AI 3v3 (with shareKills) against the old rules 20-10-2 over 32
+	 * fights (killed 75, lost 55); against three still gunners never worse, faster.
+	 */
+	public boolean spread = true;
+	public double spreadBonus = 1.0;
+	/**
+	 * Focus fire (off): a hull in our own sight that mates engage scores {@code focusBonus} per such mate (at most two). On hulls we only
+	 * know of it turned the gun away from the one in front of it (AI-vs-AI 10-19); own sight only it is a wash (16-14), and distribution
+	 * beats it 18-12.
+	 */
+	public boolean focus = false;
+	public double focusBonus = 1.0;
+	/**
+	 * A firing spot standing in a mate's line of fire to our target costs {@code laneCost} as one with a mate in our own line does. Off: no
+	 * gain against still gunners, AI-vs-AI 3v3 13-17 (lost 69 for 62 even).
+	 */
+	public boolean laneBack = false;
+	/**
+	 * The flank point at about the current range (clamped to flankRangeMin..flankRange) rather than flankRange (a town is narrower than
+	 * 250 m: the point fell outside it); no flank spot for {@code flankGiveUp} ticks → fight from an ordinary spot, no flank on that target
+	 * for {@code flankBan} ticks.
+	 */
+	public boolean flankNear = false;   // off: the town 3v3 / 3v1 got worse (the flankers drove round the block alone and were picked off)
+	public double flankRangeMin = 80.0;
+	public int flankGiveUp = 160, flankBan = 600;
 
 	/**
 	 * GV-15: the infantry fighting vehicle with the heavy autocannon RCWS (user 11-03): autocannon to 220 m (CBC 200 m/s round, 2 rounds

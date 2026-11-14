@@ -192,6 +192,8 @@ public final class GroundTacBench {
 		 */
 		boolean intel = true;
 		double intelErr = 0.0;
+		/** GV-21 P3: the report repeated every intelEvery s (the campaign's running reports / the town's soldiers); 0 = once. */
+		double intelEvery;
 		/** GV-21 shared vision: a town soldier sees target 0 from shareFrom to shareTo s and reports it every tick (SiegeSightings.REPORT_ERR 4 m). */
 		double shareFrom = Double.NaN, shareTo = Double.NaN;
 		/** GV-15: the tanks are IFVs (heavy RCWS: autocannon + missiles, {@code GroundTacRules.ifv()}). */
@@ -206,6 +208,8 @@ public final class GroundTacBench {
 		int teamKillHits = 4;
 		/** GV-18: varies the guns' dispersion seeds (the AI-vs-AI duels have no scripted gunner to seed). */
 		long seed;
+		/** GV-21 P3: a platoon against scripted gunners - the run ends 2 s after one side is gone (all armed targets or all our hulls). */
+		boolean groupEnd;
 
 		Scen(String name) {
 			this.name = name;
@@ -495,6 +499,32 @@ public final class GroundTacBench {
 						ScenarioLib.EAST, seed));
 				l.add(mirror("mir_urban_x" + seed, town(), 155, 195, ScenarioLib.SOUTH, 55, -50, ScenarioLib.NORTH, seed));
 			}
+		}
+		// GV-21 P3 (user 11-14 "坦克之间的协同"): three T-72s against one hard gunner (a player's tank: it can shoot one at a time), against
+		// three spread 40 m apart (open, a crest in front of each side, the town), and three against three AI T-72s
+		// (the suite runs the gated ones - grp3v3_open_s1, grp3v3_urban_s1 / s2 / s4 (s4: the kill in the smoke); --train all, seeds 1..9)
+		for (int seed = 1; seed <= (trainSeeds ? 9 : 2); seed++) {
+			double[][] three = {{-30, 60}, {-45, 40}, {-45, 80}};
+			if (!trainSeeds) {
+				if (seed == 1) l.add(group("grp3v3_open_s1", ScenarioLib.std(), three, ScenarioLib.EAST, new double[][] {{230, 20}, {240, 60}, {230, 100}}, 1, false));
+				for (int us : seed == 1 ? new int[] {1} : new int[] {2, 4}) {
+					l.add(group("grp3v3_urban_s" + us, town(), new double[][] {{55, -50}, {55, -65}, {55, -80}}, ScenarioLib.NORTH,
+							new double[][] {{185, 105}, {130, 145}, {80, 65}}, us, false));
+				}
+				continue;
+			}
+			l.add(group("grp3v1_open_s" + seed, ScenarioLib.std(), three, ScenarioLib.EAST, new double[][] {{230, 60}}, seed, true));
+			l.add(group("grp3v3_open_s" + seed, ScenarioLib.std(), three, ScenarioLib.EAST, new double[][] {{230, 20}, {240, 60}, {230, 100}}, seed, false));
+			l.add(group("grp3v3_ridge_s" + seed, ScenarioLib.std().ridgeX(10, 1.5, 12).ridgeX(190, 1.5, 12), three, ScenarioLib.EAST,
+					new double[][] {{230, 20}, {240, 60}, {230, 100}}, seed, false));
+			l.add(group("grp3v3_urban_s" + seed, town(), new double[][] {{55, -50}, {55, -65}, {55, -80}}, ScenarioLib.NORTH,
+					new double[][] {{185, 105}, {130, 145}, {80, 65}}, seed, false));
+			// one hard gunner in a street of the town (tac_urban_duel's spot): the platoon comes in down one street
+			l.add(group("grp3v1_urban_s" + seed, town(), new double[][] {{55, -50}, {55, -65}, {55, -80}}, ScenarioLib.NORTH,
+					new double[][] {{185, 105}}, seed, true));
+			l.add(teamFight("tm3_open_s" + seed, ScenarioLib.std(), three, ScenarioLib.EAST, new double[][] {{230, 60}, {245, 80}, {245, 40}}, ScenarioLib.WEST, seed));
+			l.add(teamFight("tm3_urban_s" + seed, town(), new double[][] {{55, -50}, {105, -50}, {155, -50}}, ScenarioLib.NORTH,
+					new double[][] {{55, 195}, {105, 195}, {155, 195}}, ScenarioLib.SOUTH, seed));
 		}
 		Scen corner = urban("tac_urban_corner", foot(1, still(130, 105)), 0);
 		corner.tanks.clear();
@@ -1506,6 +1536,30 @@ public final class GroundTacBench {
 		GroundPlatoonNet net = n > 1 ? new GroundPlatoonNet() : null;
 		// GV-18: one platoon net per team (the other team is no mate: lane rule, flank pairing); each tank also a target of the other team
 		GroundPlatoonNet[] nets = teamMode ? new GroundPlatoonNet[] {null, new GroundPlatoonNet(), new GroundPlatoonNet()} : null;
+		// GV-21 P3: each side of an AI-vs-AI fight with more than one hull is a platoon (its first hull leads; GV-2 stations when idle)
+		GroundPlatoon[] teamPlat = new GroundPlatoon[3];
+		int[][] teamIdx = new int[3][];
+		double[] teamCap = {-1, -1, -1};
+		double[][] teamFx = new double[3][], teamFz = new double[3][];
+		if (teamMode) {
+			for (int tm = 1; tm <= 2; tm++) {
+				int c = 0;
+				for (int i = 0; i < n; i++) if (sc.teams[i] == tm) c++;
+				teamIdx[tm] = new int[c];
+				c = 0;
+				for (int i = 0; i < n; i++) if (sc.teams[i] == tm) teamIdx[tm][c++] = i;
+				if (teamIdx[tm].length > 1) {
+					GroundNavPilot[] f = new GroundNavPilot[teamIdx[tm].length - 1];
+					for (int k = 1; k < teamIdx[tm].length; k++) f[k - 1] = pilots[teamIdx[tm][k]];
+					teamPlat[tm] = new GroundPlatoon(pilots[teamIdx[tm][0]], f);
+					teamFx[tm] = new double[f.length];
+					teamFz[tm] = new double[f.length];
+				}
+			}
+		}
+		double ourWipeT = -1;
+		int focusShots = 0, wreckHits = 0, ownShots = 0;
+		int wreckSearchTicks = 0;   // GV-21 P3: tank-ticks spent searching for / closing on a target already destroyed
 		Tgt[] proxies = new Tgt[n];
 		if (teamMode) {
 			for (int i = 0; i < n; i++) {
@@ -1604,7 +1658,7 @@ public final class GroundTacBench {
 				ob.firedTick = g.lastFireTick;
 				if (g == sc.targets.get(0) && time >= sc.shareFrom && time <= sc.shareTo) ob.reportErr = 4.0;   // GV-21 shared vision
 				if (sc.intel) {
-					if (g.reportTick < 0) g.reportTick = tick;
+					if (g.reportTick < 0 || sc.intelEvery > 0 && tick - g.reportTick >= sc.intelEvery / DT) g.reportTick = tick;
 					if (tick - g.reportTick < 4) ob.reportErr = Math.max(0.01, sc.intelErr);   // one sense period: every tank senses once in it
 				}
 			}
@@ -1652,6 +1706,31 @@ public final class GroundTacBench {
 				platoon.update(g0.x(), g0.z(), GroundNavBridge.yawToNavHeading(g0.yaw()), g0.speed(), followerX, followerZ, budget);
 				leaderCap = platoon.suggestedCap;
 			}
+			if (teamMode) {
+				for (int tm = 1; tm <= 2; tm++) {
+					GroundPlatoon tp = teamPlat[tm];
+					if (tp == null) continue;
+					int[] ix = teamIdx[tm];
+					for (int k = 1; k < ix.length; k++) {
+						GroundState g = tanks[ix[k]].gs();
+						teamFx[tm][k - 1] = g.x();
+						teamFz[tm][k - 1] = g.z();
+						tp.detached[k - 1] = fighting(tacs[ix[k]].memory.mode) || crews[ix[k]].dead;
+					}
+					GroundState g0 = tanks[ix[0]].gs();
+					tp.update(g0.x(), g0.z(), GroundNavBridge.yawToNavHeading(g0.yaw()), g0.speed(), teamFx[tm], teamFz[tm], budget);
+					teamCap[tm] = tp.suggestedCap;
+				}
+			}
+			// GV-21 P3: a platoon re-ranks over its live hulls (the game's CampaignGroundTanks.tickPlatoon): a lost member's net slot is forgotten
+			if (teamMode || sc.platoon > 0) {
+				for (int tm = teamMode ? 1 : 0; tm <= (teamMode ? 2 : 0); tm++) {
+					int live = 0;
+					for (int j = 0; j < n; j++) if (!crews[j].dead && (!teamMode || sc.teams[j] == tm)) live++;
+					GroundPlatoonNet tn = teamMode ? nets[tm] : net;
+					if (tn != null) tn.trim(live);
+				}
+			}
 			// tactics + nav per tank
 			long tacNanos = 0;
 			for (int i = 0; i < n; i++) {
@@ -1667,14 +1746,27 @@ public final class GroundTacBench {
 				p.mates = 0;
 				p.matesEngaged = 0;
 				for (int j = 0; j < n && p.mates < 4; j++) {
-					if (j == i || teamMode && sc.teams[j] != sc.teams[i]) continue;
+					if (j == i || crews[j].dead || teamMode && sc.teams[j] != sc.teams[i]) continue;   // GV-21 P3: a wreck is no mate (as in the game)
 					GroundState g = tanks[j].gs();
 					p.mateX[p.mates] = g.x();
 					p.mateZ[p.mates] = g.z();
 					p.mates++;
 					if (fighting(tacs[j].memory.mode)) p.matesEngaged++;
 				}
-				GroundState g0 = tanks[0].gs();
+				// GV-21 P3: rank among the live hulls of its side, the side's leader (was tank 0 for every side: team 2 flanked off the enemy)
+				int lead = 0;
+				if (teamMode || sc.platoon > 0) {
+					int rk = 0;
+					lead = -1;
+					for (int j = 0; j < n; j++) {
+						if (crews[j].dead || teamMode && sc.teams[j] != sc.teams[i]) continue;
+						if (lead < 0) lead = j;
+						if (j < i) rk++;
+					}
+					if (lead < 0) lead = i;
+					p.rank = rk;
+				}
+				GroundState g0 = tanks[lead].gs();
 				p.leaderX = g0.x();
 				p.leaderZ = g0.z();
 				turrets[i].beTick(tick);
@@ -1697,7 +1789,7 @@ public final class GroundTacBench {
 					nSeen = nObsT[i];
 				}
 				long t0 = System.nanoTime();
-				tacs[i].tick(p, seen, nSeen, smokeSight, sightBudget, drv, sc.roads, teamMode ? nets[sc.teams[i]] : net, i, gunPorts[i], navs[i], crews[i]);
+				tacs[i].tick(p, seen, nSeen, smokeSight, sightBudget, drv, sc.roads, teamMode ? nets[sc.teams[i]] : net, teamMode || sc.platoon > 0 ? p.rank : i, gunPorts[i], navs[i], crews[i]);
 				tacNanos += System.nanoTime() - t0;
 				if (tacs[i].order.smoke && firstSmokeT < 0) firstSmokeT = time;
 				if (crews[i].repairedFlag) {
@@ -1713,7 +1805,7 @@ public final class GroundTacBench {
 					events.append(String.format(Locale.ROOT, "{\"t\":%.2f,\"veh\":%d,\"what\":\"track repaired\"},", time, i));
 				}
 				guns[i].tick();
-				navs[i].drive(states[i], contacts[i], n - 1, budget, i == 0 ? leaderCap : -1);
+				navs[i].drive(states[i], contacts[i], n - 1, budget, i == 0 ? leaderCap : teamMode && teamPlat[sc.teams[i]] != null && teamIdx[sc.teams[i]][0] == i ? teamCap[sc.teams[i]] : -1);
 			}
 			tickTac[tickCount++] = tacNanos / 1e6 / n;
 			// GV-11 armed targets: a hit on the nearest live tank whose turret they see (terrain and smoke)
@@ -1766,6 +1858,11 @@ public final class GroundTacBench {
 				if (md == GroundMode.REPAIR) hitsInRepair++;
 				if (coverT >= 0 && md == GroundMode.BREAK && tacs[best].memory.breakSafeSince >= 0) hitsAfterCover++;
 				if (c.dead && deadT < 0) deadT = time;
+				if (c.dead && ourWipeT < 0) {
+					boolean all = true;
+					for (int j = 0; j < n; j++) if (!crews[j].dead) all = false;
+					if (all) ourWipeT = time;
+				}
 				events.append(String.format(Locale.ROOT, "{\"t\":%.2f,\"veh\":%d,\"what\":\"HIT by %d hp %.2f\"},", time, best, g.id, c.hp));
 			}
 			// shells fired this tick: bookkeeping
@@ -1798,6 +1895,19 @@ public final class GroundTacBench {
 				if (!sh.losAtFire && !sh.suppress) blockedShots++;
 				if (target != null && sh.losAtFire && smoke.blocks(gunW[0], gunW[1] + 0.5, gunW[2], target.x, target.y, target.z)) shotsScreened++;
 				if (sh.moving) movingShots++;
+				// GV-21 P3: a round of ours (the platoon / team 1) at a target a live mate fights too (focus fire)
+				if (!teamMode || sc.teams[sh.shooter] == 1) {
+					ownShots++;
+					if (tg != null) {
+						for (int j = 0; j < n; j++) {
+							if (j == sh.shooter || crews[j].dead || teamMode && sc.teams[j] != sc.teams[sh.shooter]) continue;
+							if (tacs[j].memory.targetId == tg.id && fighting(tacs[j].memory.mode)) {
+								focusShots++;
+								break;
+							}
+						}
+					}
+				}
 				if (sh.shooter == 0) shot0 = true;
 				shots++;
 				if (teamMode) {
@@ -1915,6 +2025,11 @@ public final class GroundTacBench {
 						if (teamMode && sc.teams[j] != sc.teams[sh.shooter]) continue;   // GV-18: an enemy tank is hit through its target box
 						GroundState g = tanks[j].gs();
 						if (boxDist(qx, qy, qz, g.x(), g.y(), g.z(), g.yaw(), 4.0, 2.5, 1.4) <= 0.0) {
+							if (crews[j].dead) {   // GV-21 P3: a mate's wreck stops the round (no mate any more: the lane rule ignores it, as in the game)
+								sh.outcome = 2;
+								wreckHits++;
+								break;
+							}
 							sh.outcome = 3;
 							friendlyHits++;
 							events.append(String.format(Locale.ROOT, "{\"t\":%.2f,\"veh\":%d,\"what\":\"HIT FRIEND %d\"},", time, sh.shooter, j));
@@ -2026,6 +2141,18 @@ public final class GroundTacBench {
 									pilots[i].route().length(), pilots[i].follower.progress, pilots[i].route().goalX, pilots[i].route().goalZ))));
 				}
 			}
+			// GV-21 P3 debugging: -Dtac.trk=scenario prints each tank's target track once a second
+			if (sc.name.equals(System.getProperty("tac.trk")) && tick % Integer.getInteger("tac.trkEvery", 20) == 0) {
+				for (int i = 0; i < n; i++) {
+					GroundTrack kt = tacs[i].memory.target();
+					if (kt == null) continue;
+					System.err.println(String.format(Locale.ROOT, "TK %.2f #%d id %d age %d los %d losAge %d fixVis %b heard %b shared %b still %d v %.2f seenAge %d lastShotAge %d mode %s",
+							time, i, kt.id, kt.age(tick), kt.losState, kt.losTick == Long.MIN_VALUE ? -1 : tick - kt.losTick, kt.fixVisible, kt.heard, kt.shared, kt.stillSince,
+							kt.speed(), kt.seenTick == Long.MIN_VALUE ? -1 : tick - kt.seenTick, tacs[i].memory.lastShotTick == Long.MIN_VALUE ? -1 : tick - tacs[i].memory.lastShotTick, tacs[i].memory.mode)
+							+ String.format(Locale.ROOT, " smokeFire %d gate %s pos %.1f,%.1f trk %.1f,%.1f trueLos %b", tacs[i].memory.smokeFire, tacs[i].memory.fireGate, tanks[i].gs().x(), tanks[i].gs().z(), kt.x, kt.z,
+							trueLos(t, tanks[i].gs().x(), tanks[i].gs().y() + 2.5, tanks[i].gs().z(), kt.x, kt.y + 1.0, kt.z)));
+				}
+			}
 			// GV-20: weave legs tank 0 starts while hurt under its rules' weaveHp (GV-17: hurt, it takes the reload cover instead)
 			if (tacs[0].memory.weaves > weaves0) {
 				if (crews[0].hp < (teamMode && sc.teams[0] == 2 ? trB : tr).weaveHp) hurtWeaves++;
@@ -2051,9 +2178,28 @@ public final class GroundTacBench {
 					break;
 				}
 			}
+			if (sc.groupEnd) {
+				// GV-21 P3: one side gone - every armed target destroyed, or all our hulls
+				boolean gone = true;
+				double last = -1;
+				for (Tgt g : sc.targets) {
+					if (g.killHits <= 0 || g.fireEvery <= 0) continue;
+					if (g.killedT < 0) gone = false;
+					else last = Math.max(last, g.killedT);
+				}
+				double endAt = gone ? last : ourWipeT;
+				if (endAt >= 0 && time > endAt + 2.0) {
+					tick++;
+					break;
+				}
+			}
 			// metrics per tick
 			for (int i = 0; i < n; i++) {
 				GroundTactician tc = tacs[i];
+				if (!crews[i].dead && (tc.memory.mode == GroundMode.SEARCH || tc.memory.mode == GroundMode.CLOSE)) {
+					Tgt wg = find(sc, tc.memory.targetId);
+					if (wg != null && wg.killedT >= 0 && time > wg.killedT + 2.0) wreckSearchTicks++;
+				}
 				for (GroundTrack trk : tc.memory.tracks) {
 					if (!trk.used) continue;
 					Tgt g = find(sc, trk.id);
@@ -2310,6 +2456,49 @@ public final class GroundTacBench {
 		}
 		out(sb, name, "killT", killT);
 		out(sb, name, "outcome", killT >= 0 && (deadT < 0 || killT < deadT) ? 1 : deadT >= 0 ? -1 : 0);
+		// GV-21 P3: the platoon's (team 1's) fight - enemies destroyed, own hulls lost, hits taken, health left, when the last enemy fell, the
+		// win (all of them before all of us), the share of our rounds at a target a live mate fought too
+		int grpEnemy = 0, grpEnemyDead = 0, grpOwnDead = 0, grpHits = 0;
+		double grpKillT = -1, grpHp = 0, wipe = ourWipeT;
+		if (teamMode) {
+			for (int i = 0; i < n; i++) {
+				if (sc.teams[i] == 2) {
+					grpEnemy++;
+					if (crews[i].dead) grpEnemyDead++;
+				} else {
+					if (crews[i].dead) grpOwnDead++;
+					grpHits += crews[i].hitsTaken;
+					grpHp += crews[i].hp;
+				}
+			}
+			grpKillT = teamDeadT[2];
+			wipe = teamDeadT[1];
+		} else {
+			for (Tgt g : sc.targets) {
+				if (g.killHits <= 0 || g.fireEvery <= 0) continue;
+				grpEnemy++;
+				if (g.killedT >= 0) {
+					grpEnemyDead++;
+					grpKillT = Math.max(grpKillT, g.killedT);
+				}
+			}
+			if (grpEnemyDead < grpEnemy) grpKillT = -1;
+			for (int i = 0; i < n; i++) {
+				if (crews[i].dead) grpOwnDead++;
+				grpHits += crews[i].hitsTaken;
+				grpHp += crews[i].hp;
+			}
+		}
+		out(sb, name, "grpEnemyDead", grpEnemyDead);
+		out(sb, name, "grpOwnDead", grpOwnDead);
+		out(sb, name, "grpHitsTaken", grpHits);
+		out(sb, name, "grpHp", grpHp);
+		out(sb, name, "grpKillT", grpKillT);
+		out(sb, name, "grpWin", grpEnemy > 0 && grpKillT >= 0 && (wipe < 0 || grpKillT < wipe) ? 1 : wipe >= 0 ? -1 : 0);
+		out(sb, name, "focusFrac", ownShots > 0 ? (double) focusShots / ownShots : -1);
+		out(sb, name, "ownShots", ownShots);
+		out(sb, name, "wreckHits", wreckHits);
+		out(sb, name, "wreckSearch", wreckSearchTicks * DT);
 		out(sb, name, "shotsAfterKill", shotsAfterKill);
 		out(sb, name, "blindShots", blindShots);
 		out(sb, name, "staleShots", staleShots);
@@ -2400,6 +2589,60 @@ public final class GroundTacBench {
 		s.homeX = ax;
 		s.homeZ = az;
 		s.timeLimit = 180.0;
+		s.replay = seed == 1;
+		return s;
+	}
+
+	/**
+	 * GV-21 P3 (user 11-14 "坦克之间的协同"): a platoon of T-72s ({@code ours}: x, z each; the first leads, the rest follow with the platoon net
+	 * and GV-2 stations) against scripted GV-13 gunners at {@code theirs} (still; each fires at the nearest live hull it sees; 4 hits destroy
+	 * one; hard = 3 s reload, 85 %, 3 hits kill ours). One intel report of each at the start, as the campaign's.
+	 */
+	static Scen group(String name, SynthTerrain terrain, double[][] ours, double h, double[][] theirs, int seed, boolean hard) {
+		Scen s = new Scen(name);
+		s.terrain = terrain;
+		for (double[] o : ours) s.tank(o[0], o[1], h);
+		s.platoon = ours.length - 1;
+		for (int k = 0; k < theirs.length; k++) {
+			Tgt e = vehicle(k + 1, still(theirs[k][0], theirs[k][1]));
+			armed(e, 2.0, hard ? 60 : 80, hard ? 0.34 : 0.25);
+			e.killHits = 4;
+			e.hitP = hard ? 0.85 : 0.8;
+			e.gunner = new Random(4242L * seed + 17 + 7919L * k);
+			s.target(e);
+		}
+		s.homeX = ours[0][0];
+		s.homeZ = ours[0][1];
+		s.seed = seed;
+		s.jitter = seed;
+		s.groupEnd = true;
+		s.intelEvery = 30.0;
+		s.timeLimit = 180.0;
+		s.replay = seed == 1;
+		return s;
+	}
+
+	/** GV-21 P3: an AI-vs-AI fight of platoons - team 1 at {@code a} facing ah, team 2 at {@code b} facing bh, both under the real tactics. */
+	static Scen teamFight(String name, SynthTerrain terrain, double[][] a, double ah, double[][] b, double bh, int seed) {
+		Scen s = new Scen(name);
+		s.terrain = terrain;
+		int[] teams = new int[a.length + b.length];
+		int i = 0;
+		for (double[] o : a) {
+			s.tank(o[0], o[1], ah);
+			teams[i++] = 1;
+		}
+		for (double[] o : b) {
+			s.tank(o[0], o[1], bh);
+			teams[i++] = 2;
+		}
+		s.teams = teams;
+		s.intelErr = 15.0;
+		s.seed = seed;
+		s.jitter = seed;
+		s.homeX = a[0][0];
+		s.homeZ = a[0][1];
+		s.timeLimit = 240.0;
 		s.replay = seed == 1;
 		return s;
 	}
@@ -2773,6 +3016,133 @@ public final class GroundTacBench {
 		net.merge(1, m1, 101, tr.memoryTtl);
 		GroundTrack sh = m1.track(7);
 		c(sb, "share_merge", sh != null && sh.shared && sh.x == 50 && sh.losState == GroundTrack.LOS_UNKNOWN && !sh.visible(101, tr.losHold));
+		// GV-21 P3: a lost member (re-ranked away) leaves no engagement in the net; a destruction report drops a mate's older track, not a
+		// newer one, and an older fix is neither published nor merged again
+		{
+			GroundPlatoonNet kn = new GroundPlatoonNet();
+			kn.engaging[2] = 7;
+			kn.members = 3;
+			kn.trim(2);
+			c(sb, "net_trim_lost", kn.engagedBy(7, 0) == 0 && kn.members == 2);
+			com.yourname.radaraddon.ai.ground.tac.GroundMemory km = new com.yourname.radaraddon.ai.ground.tac.GroundMemory(4);
+			GroundTrack kOld = km.allocate(7, 100);
+			kOld.lastSeen = 100;
+			GroundTrack kNew = km.allocate(8, 100);
+			kNew.lastSeen = 130;
+			km.targetId = 7;
+			kn.killed(7, 120);
+			kn.killed(8, 120);
+			int dropped = kn.forgetKilled(km, 125, tr.killedTtl);
+			c(sb, "net_kill_shared", dropped == 1 && km.track(7) == null && km.track(8) != null && km.targetId == 0);
+			com.yourname.radaraddon.ai.ground.tac.GroundMemory km2 = new com.yourname.radaraddon.ai.ground.tac.GroundMemory(4), km3 = new com.yourname.radaraddon.ai.ground.tac.GroundMemory(4);
+			GroundTrack k2 = km2.allocate(7, 100);
+			k2.lastSeen = 110;
+			kn.report(1, km2, 126, tr.memoryTtl);
+			kn.merge(2, km3, 127, tr.memoryTtl);
+			c(sb, "net_kill_stale", km3.track(7) == null);
+			// an own fix of the last second is not overwritten by a mate's fresher one (it stays the gun's own track); an older one is
+			GroundPlatoonNet fresh = new GroundPlatoonNet();
+			com.yourname.radaraddon.ai.ground.tac.GroundMemory mA = new com.yourname.radaraddon.ai.ground.tac.GroundMemory(4), mB = new com.yourname.radaraddon.ai.ground.tac.GroundMemory(4);
+			GroundTrack ownB = mB.allocate(9, 100);
+			ownB.lastSeen = 100;
+			GroundTrack seenA = mA.allocate(9, 100);
+			seenA.lastSeen = 105;
+			seenA.x = 77;
+			fresh.report(0, mA, 106, tr.memoryTtl);
+			fresh.merge(1, mB, 110, tr.memoryTtl);
+			boolean keptOwn = !ownB.shared && ownB.lastSeen == 100;
+			fresh.merge(1, mB, 130, tr.memoryTtl);
+			c(sb, "share_own_fresh", keptOwn && ownB.shared && ownB.x == 77);
+		}
+		// GV-21 P3 focus fire: two hulls in sight at 150 and 200 m, a mate fights the far one - with focus it is ours too; without, the near one
+		{
+			GroundTacRules fr = new GroundTacRules(), f0 = new GroundTacRules();
+			fr.focus = true;
+			fr.spread = false;
+			f0.focus = false;
+			f0.spread = false;
+			GroundPlatoonNet fn = new GroundPlatoonNet();
+			fn.engaging[1] = 2;
+			fn.members = 2;
+			GroundPicture fpic = new GroundPicture();
+			fpic.t = 10;
+			long[] picks = new long[2];
+			for (int v = 0; v < 2; v++) {
+				com.yourname.radaraddon.ai.ground.tac.GroundMemory fm = new com.yourname.radaraddon.ai.ground.tac.GroundMemory(4);
+				for (int k = 1; k <= 2; k++) {
+					GroundTrack ft = fm.allocate(k, 0);
+					ft.kind = GroundTrack.VEHICLE;
+					ft.x = k == 1 ? 150 : 200;
+					ft.lastSeen = 10;
+					ft.seenTick = 10;
+					ft.losTick = 10;
+					ft.losState = GroundTrack.LOS_CLEAR;
+				}
+				GroundTrack pick = new com.yourname.radaraddon.ai.ground.tac.GroundPlanner(v == 0 ? fr : f0).selectTarget(fpic, fm, 10, fn, 0);
+				picks[v] = pick == null ? 0 : pick.id;
+			}
+			c(sb, "focus_mates_target", picks[0] == 2 && picks[1] == 1);
+			// the mate's target only reported to us (not in our sight): the hull in front of us stays our target
+			com.yourname.radaraddon.ai.ground.tac.GroundMemory fm2 = new com.yourname.radaraddon.ai.ground.tac.GroundMemory(4);
+			for (int k = 1; k <= 2; k++) {
+				GroundTrack ft = fm2.allocate(k, 0);
+				ft.kind = GroundTrack.VEHICLE;
+				ft.x = k == 1 ? 250 : 150;
+				ft.lastSeen = 10;
+				if (k == 1) {
+					ft.seenTick = 10;
+					ft.losTick = 10;
+					ft.losState = GroundTrack.LOS_CLEAR;
+				}
+			}
+			GroundPlatoonNet fn2 = new GroundPlatoonNet();
+			fn2.engaging[1] = 2;
+			fn2.engaging[2] = 2;
+			fn2.members = 3;
+			GroundTrack pick2 = new com.yourname.radaraddon.ai.ground.tac.GroundPlanner(fr).selectTarget(fpic, fm2, 10, fn2, 0);
+			c(sb, "focus_needs_sight", pick2 != null && pick2.id == 1);
+			// fire distribution: of two hulls in sight, the one no mate fights (the far one here) - with the rule; the near one without
+			GroundTacRules sr = new GroundTacRules(), s0 = new GroundTacRules();
+			sr.spread = true;
+			sr.focus = false;
+			s0.spread = false;
+			s0.focus = false;
+			long[] sp = new long[2];
+			for (int v = 0; v < 2; v++) {
+				com.yourname.radaraddon.ai.ground.tac.GroundMemory sm = new com.yourname.radaraddon.ai.ground.tac.GroundMemory(4);
+				for (int k = 1; k <= 2; k++) {
+					GroundTrack st = sm.allocate(k, 0);
+					st.kind = GroundTrack.VEHICLE;
+					st.x = k == 1 ? 150 : 200;
+					st.lastSeen = 10;
+					st.seenTick = 10;
+					st.losTick = 10;
+					st.losState = GroundTrack.LOS_CLEAR;
+				}
+				GroundPlatoonNet sn = new GroundPlatoonNet();
+				sn.engaging[1] = 1;
+				sn.members = 2;
+				GroundTrack spk = new com.yourname.radaraddon.ai.ground.tac.GroundPlanner(v == 0 ? sr : s0).selectTarget(fpic, sm, 10, sn, 0);
+				sp[v] = spk == null ? 0 : spk.id;
+			}
+			c(sb, "spread_unengaged", sp[0] == 2 && sp[1] == 1);
+		}
+		// GV-21 P3 lanes: on open ground a mate 40 m short of our spot ring stands west, the target 200 m east - with laneBack the spot is
+		// not on the mate's line to the target
+		{
+			GroundTacRules lr = new GroundTacRules(), l0 = new GroundTacRules();
+			lr.laneBack = true;
+			l0.laneBack = false;
+			SynthTerrain lt = new SynthTerrain(-100, -100, 400, 300, ScenarioLib.FORD).setHeight(-100, -100, 300, 200, 64.0);
+			Sight ls = new Sight(lt);
+			boolean[] inLane = new boolean[2];
+			for (int v = 0; v < 2; v++) {
+				com.yourname.radaraddon.ai.ground.tac.GroundFirePos lp = new com.yourname.radaraddon.ai.ground.tac.GroundFirePos(v == 0 ? lr : l0);
+				boolean ok = lp.search(ls, (qx, qz) -> true, 40, 0, 40, 0, 240, 65.5, 0, new double[] {0}, new double[] {0}, 1, Double.NaN, 200.0, Double.NaN, Double.NaN, 0, lr.laneCost);
+				inLane[v] = ok && com.yourname.radaraddon.ai.ground.tac.GroundFirePos.inLane(0, 0, 240, 0, lp.bestX, lp.bestZ, lr.fratricideLane);
+			}
+			c(sb, "lane_back_spot", !inLane[0] && inLane[1]);
+		}
 		// lane rule: a mate on the line blocks, a mate beside it does not
 		com.yourname.radaraddon.ai.ground.tac.GroundPlanner pl = new com.yourname.radaraddon.ai.ground.tac.GroundPlanner(tr);
 		GroundPicture pic = new GroundPicture();

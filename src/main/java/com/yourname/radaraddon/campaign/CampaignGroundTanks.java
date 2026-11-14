@@ -972,6 +972,9 @@ public final class CampaignGroundTanks {
 			READY[nMates] = rt;
 			MATES[nMates++] = rt.tac;   // the formation's order: every member with a pilot, in rank order
 		}
+		// GV-21 P3: ranks follow the live members; a lost member's engagement / spot in the platoon net is forgotten (it counted as a mate
+		// fighting its target for good)
+		p.net.trim(nMates);
 		for (int q = 0; q < nMates; q++) {
 			int rank = (int) ((q + gameTime) % nMates);
 			CampaignGroundTank rt = READY[rank];

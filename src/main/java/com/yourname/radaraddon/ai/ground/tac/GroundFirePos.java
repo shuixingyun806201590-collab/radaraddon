@@ -102,6 +102,8 @@ public final class GroundFirePos {
 				for (int k = 0; k < n; k++) {
 					if (Math.hypot(mateX[k] - cx, mateZ[k] - cz) < rules.mateSpacing) score -= rules.mateCost;
 					if (laneCost > 0.0 && inLane(cx, cz, tx, tz, mateX[k], mateZ[k], rules.fratricideLane)) score -= laneCost;
+					// GV-21 P3: nor in front of a mate's gun (its line to the same target)
+					if (laneCost > 0.0 && rules.laneBack && inLane(mateX[k], mateZ[k], tx, tz, cx, cz, rules.fratricideLane)) score -= laneCost;
 				}
 				if (!Double.isNaN(preferBearing)) {
 					double b = Math.atan2(cx - tx, cz - tz);
@@ -151,6 +153,9 @@ public final class GroundFirePos {
 		int nc = 0;
 		for (int b = 0; b < rules.approachRays; b++) {
 			double a = 2 * Math.PI * b / rules.approachRays, sx = Math.sin(a), sz = Math.cos(a);
+			boolean taken = false;   // GV-21 P3: the street a mate fights down / drives to
+			for (int k = 0; k < nAway; k++) if (Math.abs(wrap(a - away[k])) < approachAwayMin) taken = true;
+			if (taken) continue;
 			// the corridor: how far the ground stays low along this ray
 			double clear = 0.0;
 			for (double d = 2.0; d <= maxR; d += 2.0) {
@@ -171,7 +176,8 @@ public final class GroundFirePos {
 				candX[nc] = cx;
 				candZ[nc] = cz;
 				candR[nc] = d;
-				candS[nc] = -rules.approachTravelCost * travel - rules.rangeCost * Math.abs(d - rules.rangePrefer) * 0.5 - (close ? rules.closeCost : 0.0);
+				candS[nc] = -rules.approachTravelCost * travel - rules.rangeCost * Math.abs(d - rules.rangePrefer) * 0.5 - (close ? rules.closeCost : 0.0)
+						- (Double.isNaN(approachPrefer) ? 0.0 : 3.0 * Math.abs(wrap(a - approachPrefer)) / Math.PI);
 				nc++;
 			}
 		}
@@ -216,6 +222,15 @@ public final class GroundFirePos {
 		}
 		return false;
 	}
+
+	/**
+	 * GV-21 P3 flank down another street: {@link #approach} leaves out the corridors within {@code approachAwayMin} of the first
+	 * {@code nAway} bearings in {@code away} (target → the leader fighting it, → the spots mates chose) and scores the rest by their bearing
+	 * off {@code approachPrefer} (−3 per π, as the ring search); NaN = no preference.
+	 */
+	public final double[] away = new double[6];
+	public int nAway;
+	public double approachPrefer = Double.NaN, approachAwayMin = Math.toRadians(45.0);
 
 	/** GV-21: spots refused because the gun could not depress (or elevate) onto the target from there. */
 	public int depressRefused;
