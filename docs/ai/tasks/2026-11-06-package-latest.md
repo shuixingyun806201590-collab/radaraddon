@@ -235,3 +235,11 @@
 - 产物build/release-candidates/0.1.6.3-a9ab86176/early-warning-0.1.6.3.jar，86,716,623 bytes，SHA256 52D602E8010E8B1AAECB68E5220E0160942F2334753AA389E64AA8EEE30B50DF；manifest/SHA256SUMS/deployment.json同目录。历史回归缺口保留，游戏运行待验、专服未同步。
 - 旧2A9E3274D55975E67BD7ED7F535BDDAD4F61E19A1976E49A71B79267D5179C36核验备份海猴radaraddon-backups/20261109-205839/early-warning-0.1.6.3.jar及atomic-old.jar；暂存与旧包无并发变化检查后2026-11-09T20:58:40.2752856+08:00 File.Replace原子覆盖，安装hash一致、mods仅一份本模组。未检出游戏进程，未结束/启动游戏，配置/存档/训练/录像未动。
 - 主377等不变；各端同包重启。回退全退后恢复上述2A9E3274备份。
+
+
+## 11-14 整合 21c4e0fb9，海猴 0.1.6.3
+
+- fetch 确认整合线与截图一致。首轮编译在 MixinHumanoidModelParachute.java:15 因 setupAnim 映射失败退出，见 D:/5-package-20261114-build.log。依据 Forge TSRG 添加开发名和 SRG m_6973_ 的同签名入口，修复提交 370d1f11e01a1dee894180cde863cfaaac7b8d8e。
+- 修正后 reobfJar --offline 含 sealCores 通过，耗时 3m39s。见 D:/5-package-20261114-fixed-build.log。版本、提交、ZIP CRC、封存及 Mixin 入口入包检查通过。
+- BSL 两项、城市维修、攻城接线、防空、空中加油规则及降落伞专项通过。city_nature、city_tram_wires、city_roof_stairs 达 180 秒上限。见 D:/5-package-20261114-tests.json 与 D:/5-package-20261114-parachute.log。游戏启动、Mixin 实际注入、视觉和专服运行待验。
+- 产物 build/release-candidates/0.1.6.3-370d1f11e/early-warning-0.1.6.3.jar，87001521 字节，SHA256 A3F2F7ACABF1B922F42531972503A19E8719F700AD650A5011D7026B7D4CDB0F。2026-11-14T18:32:21.3405651+08:00 原子覆盖海猴，安装哈希一致。旧包 52D602E8010E8B1AAECB68E5220E0160942F2334753AA389E64AA8EEE30B50DF 已核验备份于 radaraddon-backups/20261114-183220。专服未同步，联机各端需使用同一个 jar 并重启。
