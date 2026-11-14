@@ -540,7 +540,7 @@ const fxTex = k => BREAD_FX[k].map(u => { const t = new THREE.TextureLoader().lo
 const FX = { flame: fxTex('flame'), smoke: fxTex('smoke') };
 FX.dust = FX.smoke;
 const fxPool = [];
-for (let i = 0; i < 900; i++) { const mat = new THREE.SpriteMaterial({ map: FX.smoke[0], transparent: true, depthWrite: false, alphaTest: 0.02, fog: true });
+for (let i = 0; i < 2000; i++) { const mat = new THREE.SpriteMaterial({ map: FX.smoke[0], transparent: true, depthWrite: false, alphaTest: 0.02, fog: true });
   const sp = new THREE.Sprite(mat); sp.visible = false; scene.add(sp); fxPool.push({ sp, live: false }); }
 const FX_WIND = [Math.cos(0.6) * 0.03, Math.sin(0.6) * 0.03];            // RetroPlumeParticle.WIND, one way in the demo
 function fxSpawn(kind, x, y, z, vx, vy, vz) {
@@ -876,19 +876,22 @@ function tankTick() {
 // of the flame tips (nozzle pairs taking turns), and once the jets reach the ground, dust blown out along it a lobe a nozzle
 const RX = { CANT: 0.5, flameSpeed: t => 0.6 + 0.6 * Math.min(1, Math.max(0, t)), reach: t => 6 + 12 * Math.min(1, Math.max(0, t)),
   smoke: t => Math.min(1, Math.max(0.15, 0.1 + 1.2 * t)),
+  extraSmoke: t => 2 + Math.round(2 * Math.min(1, Math.max(0, t))),   // r6 (user 11-14 "这个灰色的烟太少了"): as RetroExhaust.extraSmoke
   flames: t => 1 + Math.round(2 * Math.min(1, Math.max(0, t))) };
 function tankExhaust(T, h) {
   const at = tankAt(TANK.attach, T.th, S.man), cx = at[0], cy = at[1] + TANK.LIFT - 1.0, cz = at[2];
   const out = Math.sin(RX.CANT) / Math.SQRT2, down = Math.cos(RX.CANT), thr = T.throttle, speed = RX.flameSpeed(thr), R = Math.random;
   if (T.flash) { T.flash = false;                                         // ignition: a burst, a ring of smoke pushed out all round
     for (let k = 0; k < 14; k++) { const a = R() * Math.PI * 2, s = 1.4 + R() * 0.4; fxSpawn('flame', cx, cy, cz, Math.cos(a) * 0.6 * s, -0.7 * s, Math.sin(a) * 0.6 * s); }
-    for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4 + R() * 0.5, s = 0.8 + R() * 0.4; fxSpawn('smoke', cx + Math.cos(a) * 0.5, cy - 0.6, cz + Math.sin(a) * 0.5, Math.cos(a) * s, -0.3 * s, Math.sin(a) * s); } }
+    for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8 + R() * 0.5, s = 0.8 + R() * 0.4; fxSpawn('smoke', cx + Math.cos(a) * 0.5, cy - 0.6, cz + Math.sin(a) * 0.5, Math.cos(a) * s, -0.3 * s, Math.sin(a) * s); } }
   const smoke = RX.smoke(thr);
   for (let n = 0; n < 4; n++) { const sx = n % 2 === 0 ? -1 : 1, sz = n < 2 ? -1 : 1, dx = sx * out, dy = -down, dz = sz * out, nx = cx + sx * 0.2, nz = cz + sz * 0.2;
     for (let k = RX.flames(thr); k > 0; k--) { const s = speed * (0.9 + R() * 0.2), j = 0.06;
       fxSpawn('flame', nx + (R() - 0.5) * 0.1, cy, nz + (R() - 0.5) * 0.1, (dx + (R() - 0.5) * j) * s, (dy + (R() - 0.5) * j) * s, (dz + (R() - 0.5) * j) * s); }
     if (R() < smoke) { const s = 0.9 + 0.7 * speed, tip = 0.6 + 1.6 * speed + R() * s;
-      fxSpawn('smoke', nx + dx * tip, cy + dy * tip, nz + dz * tip, (dx + (R() - 0.5) * 0.35) * s, dy * s, (dz + (R() - 0.5) * 0.35) * s); } }
+      fxSpawn('smoke', nx + dx * tip, cy + dy * tip, nz + dz * tip, (dx + (R() - 0.5) * 0.35) * s, dy * s, (dz + (R() - 0.5) * 0.35) * s); }
+    for (let k = RX.extraSmoke(thr); k > 0; k--) { const s = (0.9 + 0.7 * speed) * (0.85 + 0.3 * R()), tip = 0.6 + 1.6 * speed + R() * s, w = 0.35 + 0.2 * R();
+      fxSpawn('smoke', nx + dx * tip, cy + dy * tip, nz + dz * tip, (dx + (R() - 0.5) * w) * s, dy * s, (dz + (R() - 0.5) * w) * s); } }
   const drop = cy - 0, reach = RX.reach(thr);
   if (drop > 0 && drop < reach) { const near = 1 - drop / reach;
     for (let n = 0; n < 4; n++) { if (R() > 0.35 + 0.65 * near) continue;

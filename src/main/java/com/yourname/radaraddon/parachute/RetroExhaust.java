@@ -21,6 +21,10 @@ import net.minecraft.world.phys.Vec3;
  * <li>once the jets reach the ground ({@link #reach}), dust blown out along it in a lobe per nozzle, more the nearer;</li>
  * <li>{@link #flash} at ignition: a burst of flame and a ring of smoke pushed out all round (the abort motor's lobed
  * cloud).</li>
+ * <li>r6 (user 11-14 "这个灰色的烟太少了"): on top of the chance puff, {@link #extraSmoke} more a nozzle a tick spread
+ * along the jet - five times the smoke at full thrust and more while it barely pushes, a thick column even while the
+ * canopies still hold most of the weight;
+ * the ignition ring twice as full.</li>
  * </ul>
  * Client only, from the canopies' entity tick (never the render loop), at the pack as this client draws the ship;
  * smoke and dust admitted through MissileSmokeBudget as the arsenal's rockets. No client classes (Level.addParticle).
@@ -50,6 +54,11 @@ public final class RetroExhaust {
 	/** The chance a nozzle puffs smoke a tick for a throttle: the smoke as the propellant burnt, never quite none. */
 	static double smokeChance(float throttle) {
 		return Math.min(1.0, Math.max(0.15, 0.1 + 1.2 * throttle));
+	}
+
+	/** Smoke puffs a nozzle a tick on top of the chance one (r6): 2 while it barely pushes, 4 at full. */
+	static int extraSmoke(float throttle) {
+		return 2 + (int) Math.round(2.0 * Math.min(1.0, Math.max(0.0, throttle)));
 	}
 
 	/** Flame sprites a nozzle a tick for a throttle: 1 while it barely pushes, 3 at full. */
@@ -84,6 +93,13 @@ public final class RetroExhaust {
 				spawn(level, now, e, ParachuteRegistry.RETRO_SMOKE.get(), x, y, z,
 						(dx + (r.nextDouble() - 0.5) * 0.35) * s, dy * s, (dz + (r.nextDouble() - 0.5) * 0.35) * s);
 			}
+			// r6: more of it, spread over the tick's travel down the jet and a little wider, so the column reads as one
+			for (int k = extraSmoke(thr); k > 0; k--) {
+				double s = (0.9 + 0.7 * speed) * (0.85 + 0.3 * r.nextDouble()), tip = 0.6 + 1.6 * speed + r.nextDouble() * s;
+				double w = 0.35 + 0.2 * r.nextDouble();
+				spawn(level, now, e, ParachuteRegistry.RETRO_SMOKE.get(), nx + dx * tip, ny + dy * tip, nz + dz * tip,
+						(dx + (r.nextDouble() - 0.5) * w) * s, dy * s, (dz + (r.nextDouble() - 0.5) * w) * s);
+			}
 		}
 		// the ground: each jet strikes it down its diagonal; the dust goes out along it from there, a lobe a nozzle
 		double drop = exit.y - e.groundY(), reach = reach(thr);
@@ -112,8 +128,8 @@ public final class RetroExhaust {
 			double a = r.nextDouble() * Math.PI * 2.0, s = 1.4 + r.nextDouble() * 0.4;
 			level.addParticle(ParachuteRegistry.RETRO_FLAME.get(), true, exit.x, exit.y, exit.z, Math.cos(a) * 0.6 * s, -0.7 * s, Math.sin(a) * 0.6 * s);
 		}
-		for (int k = 0; k < 8; k++) {                                        // pushed ~8 blocks out: the abort motor's lobed cloud
-			double a = k * Math.PI / 4.0 + r.nextDouble() * 0.5, s = 0.8 + r.nextDouble() * 0.4;
+		for (int k = 0; k < 16; k++) {                                       // pushed ~8 blocks out: the abort motor's lobed cloud (r6: twice as full)
+			double a = k * Math.PI / 8.0 + r.nextDouble() * 0.5, s = 0.8 + r.nextDouble() * 0.4;
 			spawn(level, now, e, ParachuteRegistry.RETRO_SMOKE.get(), exit.x + Math.cos(a) * 0.5, exit.y - 0.6, exit.z + Math.sin(a) * 0.5,
 					Math.cos(a) * s, -0.3 * s, Math.sin(a) * s);
 		}
