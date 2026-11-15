@@ -87,6 +87,9 @@ dt { color: var(--muted); } dd { margin: 0; font: 13px var(--mono); text-align: 
 
     <section aria-labelledby="h-rail">
       <h2 id="h-rail">2 · 轨上物理</h2>
+      <label><div class="lab">斜坡：台阶每 N 格升一格 <span class="val" id="gradVal">1:4</span></div>
+        <input type="range" id="grad" min="1" max="8" step="1" value="4"></label>
+      <p class="note">RAIL-2 方案预览：地面按台阶垒好、沿着铺普通滑轨，滑轨自动连成斜坡（1:1 到 1:8）；结构沿坡面走。改坡度需先让船回到 VS 船状态。</p>
       <label class="check"><input type="checkbox" id="hasDrive" checked> 轨道里有滑轨驱动座</label>
       <label class="check"><input type="checkbox" id="hasShaft" checked> 驱动座接着传动轴（拆掉轴 = 普通滑轨，自由滑行）</label>
       <label class="check"><input type="checkbox" id="driveUnloaded"> 驱动座所在区块卸载（状态未知：静止的结构不自己起动）</label>
@@ -165,24 +168,66 @@ function step(s, v, m, sin, cos, drives, vT, push) {
 }
 const impact = v => Math.abs(v) > HARD_IMPACT ? -RESTITUTION * v : 0;
 
-// The slipway: node i at x = i (rail along +X, z lateral 0); 1:4 staircase out of the sea, then flat on land.
-const HEIGHTS = [0,0,0,0, 1,1,1,1, 2,2,2,2, 3,3,3,3, 4,4,4,4,4,4,4,4,4,4];
-const DRIVE_NODE = 18, A0 = 0, U_MIN = 0, U_MAX = HEIGHTS.length, END_MARGIN = 0.5, BLEND = 0.5;
-const runU = [], runH = [];
-(function runs() { let start = 0; for (let i = 1; i <= HEIGHTS.length; i++) if (i === HEIGHTS.length || HEIGHTS[i] !== HEIGHTS[start]) { runU.push(A0 + (start + i) / 2); runH.push(HEIGHTS[start] + 1); start = i; } })();
+// The slipway (RAIL-2 preview): sea flat, three steps of N cells, a land flat; rails shape themselves into a ramp.
+let N = 4, HEIGHTS = [], SHAPES = [], EDGE = [], U_MAX = 0, TOP_START = 0, DRIVE_NODE = 0, WALL_X = 0, B_START = 0;
+const A0 = 0, U_MIN = 0, END_MARGIN = 0.5, BLEND = 0.5;
+function layout(n) {
+  const h = [];
+  for (let i = 0; i < 4; i++) h.push(0);
+  for (let st = 1; st <= 3; st++) for (let i = 0; i < n; i++) h.push(st);
+  for (let i = 0; i < 16; i++) h.push(4);
+  return h;
+}
+// RampShape: a run one block above its neighbour turns its first cells into wedges rising that block - an inner run
+// (lower before, higher after, <= 8 long) all of them, a landing as many as the step before it had (1 after a lone
+// step, i.e. 45 degrees). Mirrored for the other direction. Each cell's rail top: {left, right}.
+function rampShapes(h) {
+  const runs = []; let st = 0;
+  for (let i = 1; i <= h.length; i++) if (i === h.length || h[i] !== h[st]) { runs.push({ s: st, e: i, y: h[st], len: i - st }); st = i; }
+  const lowerPrev = r => r > 0 && runs[r - 1].y === runs[r].y - 1, lowerNext = r => r < runs.length - 1 && runs[r + 1].y === runs[r].y - 1;
+  const higherNext = r => r < runs.length - 1 && runs[r + 1].y === runs[r].y + 1, higherPrev = r => r > 0 && runs[r - 1].y === runs[r].y + 1;
+  const rampUp = r => lowerPrev(r) && higherNext(r) && runs[r].len <= 8, rampDown = r => lowerNext(r) && higherPrev(r) && runs[r].len <= 8;
+  const shape = h.map(() => null);
+  for (let r = 0; r < runs.length; r++) {
+    const R = runs[r];
+    let wl = 0, wr = 0;
+    if (lowerPrev(r)) wl = rampUp(r) ? R.len : Math.min(R.len, rampUp(r - 1) ? runs[r - 1].len : 1);
+    if (lowerNext(r)) wr = rampDown(r) ? R.len : Math.min(R.len, rampDown(r + 1) ? runs[r + 1].len : 1);
+    if (wl && wr && wl + wr > R.len) { wl = Math.floor(R.len / 2); wr = R.len - wl; if (!wl || !wr) wl = wr = 0; }
+    for (let j = 0; j < wl; j++) shape[R.s + j] = { n: wl, j, dir: 1 };
+    for (let j = 0; j < wr; j++) shape[R.e - 1 - j] = { n: wr, j, dir: -1 };
+  }
+  return shape;
+}
+function edges(h, shape) {
+  return h.map((y, i) => {
+    const c = shape[i];
+    if (!c) return [y + 1, y + 1];
+    return c.dir > 0 ? [y + c.j / c.n, y + (c.j + 1) / c.n] : [y + (c.j + 1) / c.n, y + c.j / c.n];
+  });
+}
+function setLayout(n) {
+  N = n; HEIGHTS = layout(n); SHAPES = rampShapes(HEIGHTS); EDGE = edges(HEIGHTS, SHAPES);
+  U_MAX = HEIGHTS.length; TOP_START = 4 + 3 * n; DRIVE_NODE = TOP_START + n + 1; WALL_X = TOP_START + n + 6; B_START = TOP_START + n + 3.5;
+}
+setLayout(4);
+const cellAt = u => Math.max(0, Math.min(HEIGHTS.length - 1, Math.floor(u - A0)));
 function top(u) {
-  if (u <= runU[0]) return runH[0];
-  const L = runU.length - 1; if (u >= runU[L]) return runH[L];
-  for (let r = 0; r < L; r++) if (u <= runU[r + 1]) return runH[r] + (u - runU[r]) / (runU[r + 1] - runU[r]) * (runH[r + 1] - runH[r]);
-  return runH[L];
+  if (u <= A0) return EDGE[0][0];
+  if (u >= A0 + HEIGHTS.length) return EDGE[HEIGHTS.length - 1][1];
+  const i = cellAt(u), f = u - A0 - i; return EDGE[i][0] + (EDGE[i][1] - EDGE[i][0]) * f;
 }
 function rawSlope(u) {
-  const L = runU.length - 1; if (L === 0 || u <= runU[0] || u >= runU[L]) return 0;
-  for (let r = 0; r < L; r++) if (u <= runU[r + 1]) return (runH[r + 1] - runH[r]) / (runU[r + 1] - runU[r]);
-  return 0;
+  if (u <= A0 || u >= A0 + HEIGHTS.length) return 0;
+  const i = cellAt(u); return EDGE[i][1] - EDGE[i][0];
 }
+// pitch blended within 0.5 of a cell edge where the slope changes
 function slope(u) {
-  for (const m of runU) if (Math.abs(u - m) < BLEND) { const a = rawSlope(m - BLEND), b = rawSlope(m + BLEND); return a + (u - (m - BLEND)) / (2 * BLEND) * (b - a); }
+  const b = Math.round(u);
+  if (Math.abs(u - b) < BLEND) {
+    const a = rawSlope(b - BLEND), c = rawSlope(b + BLEND);
+    if (a !== c) return a + (u - (b - BLEND)) / (2 * BLEND) * (c - a);
+  }
   return rawSlope(u);
 }
 const sinCos = k => { const n = Math.sqrt(1 + k * k); return [k / n, 1 / n]; };
@@ -230,57 +275,66 @@ function cube(parent, x, y, z, color, sx = 1, sy = 1, sz = 1) {
   const m = new THREE.Mesh(box, mat(color)); m.scale.set(sx, sy, sz); m.position.set(x, y, z);
   m.castShadow = true; m.receiveShadow = true; parent.add(m); return m;
 }
-// terrain: sea floor, shore, the staircase under the rails, land
 const WATER_Y = 1.6;
-const world = new THREE.Group(); scene.add(world);
-// terrain as instanced columns (one draw call per colour)
-const columns = new Map();
-const column = (x, z, y0, y1, color) => { if (!columns.has(color)) columns.set(color, []); columns.get(color).push([x + 0.5, (y0 + y1) / 2, z + 0.5, 1, y1 - y0, 1]); };
-for (let x = -24; x < 40; x++) for (let z = -10; z <= 10; z++) {
-  if (z === 0 && x >= 0 && x < HEIGHTS.length) continue; // the rail line draws its own column
-  if (x < 0) column(x, z, -2, 0, 0xb9a877);
-  else if (x < 16) column(x, z, -2, Math.min(3, Math.floor(x / 4)) + 1, 0xc9b98a);
-  else { column(x, z, -2, 4.8, 0x7c6a52); column(x, z, 4.8, 5, 0x6f9b4a); }
+const water = new THREE.Mesh(new THREE.PlaneGeometry(120, 40), new THREE.MeshLambertMaterial({ color: 0x2f7fb0, transparent: true, opacity: 0.62 }));
+water.rotation.x = -Math.PI / 2; water.position.set(0, WATER_Y, 0); scene.add(water);
+// the slide rails: a 12 px bed + a steel rail on top (like the mod's block); a ramp cell is a wedge with a sloped rail
+function railBlock(parent, x, y, z, isDrive) {
+  cube(parent, x + 0.5, y + 0.375, z + 0.5, isDrive ? 0x8d6b2f : 0x8a8f8c, 1, 0.75, 1);
+  cube(parent, x + 0.5, y + 0.875, z + 0.5, 0x3e4a51, 1, 0.25, 0.32);
+  if (isDrive) { cube(parent, x + 0.5, y + 0.4, z - 0.1, 0xb8862b, 0.25, 0.25, 0.6); cube(parent, x + 0.5, y + 0.4, z + 1.1, 0xb8862b, 0.25, 0.25, 0.6); }
 }
-{
+function wedgeRail(parent, x, y, z, tl, tr) {
+  // bed: a prism from the cell floor up to 0.25 under the rail top line
+  const bl = Math.max(y + 0.02, tl - 0.25), br = Math.max(y + 0.02, tr - 0.25);
+  const g = new THREE.BufferGeometry();
+  const P = [[x, y, z], [x + 1, y, z], [x + 1, br, z], [x, bl, z], [x, y, z + 1], [x + 1, y, z + 1], [x + 1, br, z + 1], [x, bl, z + 1]];
+  const F = [[0, 2, 1], [0, 3, 2], [4, 5, 6], [4, 6, 7], [0, 1, 5], [0, 5, 4], [3, 7, 6], [3, 6, 2], [0, 4, 7], [0, 7, 3], [1, 2, 6], [1, 6, 5]];
+  const pos = []; for (const f of F) for (const k of f) pos.push(...P[k]);
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals();
+  const bed = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: 0x8a8f8c, side: THREE.DoubleSide })); bed.castShadow = bed.receiveShadow = true; parent.add(bed);
+  const len = Math.hypot(1, tr - tl), head = new THREE.Mesh(box, mat(0x3e4a51));
+  head.scale.set(len, 0.25, 0.32); head.position.set(x + 0.5, (tl + tr) / 2 - 0.125, z + 0.5); head.rotation.z = Math.atan(tr - tl);
+  head.castShadow = head.receiveShadow = true; parent.add(head);
+}
+const world = new THREE.Group(); scene.add(world);
+const wallGroup = new THREE.Group(); scene.add(wallGroup); wallGroup.visible = false;
+const seaBuffer = new THREE.Group(); scene.add(seaBuffer); seaBuffer.visible = false;
+cube(seaBuffer, -0.5, 1.5, 0.5, 0xc0392b, 0.6, 2.0, 1.2); cube(seaBuffer, -0.5, 1.8, 0.5, 0xf1c40f, 0.62, 0.3, 1.22);
+const veil = new THREE.Mesh(new THREE.BoxGeometry(16, 9, 16), new THREE.MeshLambertMaterial({ color: 0x2a3033, transparent: true, opacity: 0.45, depthWrite: false }));
+veil.visible = false; scene.add(veil);
+let nodeGroups = [], shaft = null;
+function disposeGroup(g) { while (g.children.length) { const c = g.children.pop(); if (c.children && c.children.length) disposeGroup(c); if (c.geometry && c.geometry !== box) c.geometry.dispose(); } }
+function buildWorld() {
+  disposeGroup(world); disposeGroup(wallGroup);
+  // terrain: instanced columns, the rail line on its own steps; rails sit on top of the ground
+  const columns = new Map();
+  const column = (x, z, y0, y1, color) => { if (!columns.has(color)) columns.set(color, []); columns.get(color).push([x + 0.5, (y0 + y1) / 2, z + 0.5, 1, y1 - y0, 1]); };
+  for (let x = -24; x < U_MAX + 14; x++) for (let z = -10; z <= 10; z++) {
+    if (x < 0) column(x, z, -2, 0, 0xb9a877);
+    else if (x < TOP_START) column(x, z, -2, HEIGHTS[x], 0xc9b98a);
+    else { column(x, z, -2, 3.8, 0x7c6a52); column(x, z, 3.8, 4, 0x6f9b4a); }
+  }
   const dummy = new THREE.Object3D();
   for (const [color, list] of columns) {
     const im = new THREE.InstancedMesh(box, mat(color), list.length);
     list.forEach((b, i) => { dummy.position.set(b[0], b[1], b[2]); dummy.scale.set(b[3], b[4], b[5]); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); });
     im.castShadow = true; im.receiveShadow = true; world.add(im);
   }
+  nodeGroups = HEIGHTS.map((h, i) => {
+    const g = new THREE.Group(); world.add(g);
+    if (SHAPES[i]) wedgeRail(g, i, h, 0, EDGE[i][0], EDGE[i][1]); else railBlock(g, i, h, 0, i === DRIVE_NODE);
+    return g;
+  });
+  cube(world, U_MAX + 0.5, 6.0, 0.5, 0xc0392b, 0.6, 2.0, 1.2); cube(world, U_MAX + 0.5, 6.3, 0.5, 0xf1c40f, 0.62, 0.3, 1.22);
+  shaft = cube(world, DRIVE_NODE + 0.5, 4.4, 2.2, 0xd8a33a, 0.25, 0.25, 2.4);
+  for (let y = 5; y <= 7; y++) for (let z = -2; z <= 2; z++) cube(wallGroup, WALL_X + 0.5, y + 0.5, z + 0.5, 0x8c8c86);
+  veil.position.set(DRIVE_NODE + 0.5, 7, 0.5);
+  controls.target.set(U_MAX / 2 - 2, 3, 0);
 }
-const water = new THREE.Mesh(new THREE.PlaneGeometry(90, 40), new THREE.MeshLambertMaterial({ color: 0x2f7fb0, transparent: true, opacity: 0.62 }));
-water.rotation.x = -Math.PI / 2; water.position.set(-6, WATER_Y, 0); scene.add(water);
-// the slide rails: a 12 px bed + a steel rail on top (like the mod's block), staircase supports under them
-function railBlock(parent, x, y, z, isDrive) {
-  cube(parent, x + 0.5, y + 0.375, z + 0.5, isDrive ? 0x8d6b2f : 0x8a8f8c, 1, 0.75, 1);
-  cube(parent, x + 0.5, y + 0.875, z + 0.5, 0x3e4a51, 1, 0.25, 0.32);
-  if (isDrive) { cube(parent, x + 0.5, y + 0.4, z - 0.1, 0xb8862b, 0.25, 0.25, 0.6); cube(parent, x + 0.5, y + 0.4, z + 1.1, 0xb8862b, 0.25, 0.25, 0.6); }
-}
-const railGroup = new THREE.Group(); scene.add(railGroup);
-const nodeGroups = HEIGHTS.map((h, i) => { const g = new THREE.Group(); railGroup.add(g); railBlock(g, i, h, 0, i === DRIVE_NODE); return g; });
-HEIGHTS.forEach((h, i) => { for (let y = -1; y < h; y++) cube(railGroup, i + 0.5, y + 0.5, 0.5, 0x7c6a52); });
-// optional buffer on the sea end (wrench toggles END_STOP)
-const seaBuffer = new THREE.Group(); scene.add(seaBuffer);
-cube(seaBuffer, -0.5, 1.5, 0.5, 0xc0392b, 0.6, 2.0, 1.2); cube(seaBuffer, -0.5, 1.8, 0.5, 0xf1c40f, 0.62, 0.3, 1.22);
-seaBuffer.visible = false;
-// the drive block's chunk, drawn as a grey veil when unloaded
-const veil = new THREE.Mesh(new THREE.BoxGeometry(16, 9, 16), new THREE.MeshLambertMaterial({ color: 0x2a3033, transparent: true, opacity: 0.45, depthWrite: false }));
-veil.position.set(24, 7, 0.5); veil.visible = false; scene.add(veil);
-// buffer (车挡) on the land end
-cube(railGroup, U_MAX + 0.5, 6.0, 0.5, 0xc0392b, 0.6, 2.0, 1.2);
-cube(railGroup, U_MAX + 0.5, 6.3, 0.5, 0xf1c40f, 0.62, 0.3, 1.22);
-// drive shaft spinner (on the drive block's side face)
-const shaft = cube(railGroup, DRIVE_NODE + 0.5, 4.4, 2.2, 0xd8a33a, 0.25, 0.25, 2.4);
-const shaftGroup = shaft;
-// the optional stone wall across the rail on land
-const wallGroup = new THREE.Group(); scene.add(wallGroup);
-const WALL_X = 23;
-for (let y = 5; y <= 7; y++) for (let z = -2; z <= 2; z++) cube(wallGroup, WALL_X + 0.5, y + 0.5, z + 0.5, 0x8c8c86);
-wallGroup.visible = false;
 const wallSolid = (x, y, z) => (wallGroup.visible && x === WALL_X && y >= 5 && y <= 7 && z >= -2 && z <= 2)
   || (x === U_MAX && (y === 5 || y === 6) && z === 0);   // the buffer (two blocks high) on the land end
+buildWorld();
 
 // the ship: local frame = shipyard frame, the slide rail block (anchor) at local (0,0,0)
 const SHIP_CELLS = [];
@@ -423,7 +477,11 @@ function lineTick(c, o, m, push) {
   const r = step(c.u, c.v, m, sn, cs, d.drives, d.vT, push);
   let u = r.s, v = r.v;
   const hit = contact(c.u, u, c.k, c.lead);
-  if (hit !== u) { logHit(Math.abs(v), "撞墙"); u = hit; v = impact(v); }
+  if (hit !== u) {
+    const front = (u > c.u ? hit + c.ext[1] : hit + c.ext[0]);
+    logHit(Math.abs(v), wallGroup.visible && Math.abs(front - WALL_X) < 1.2 ? "撞上石墙" : front > U_MAX - 1.5 ? "撞上岸上车挡" : "撞停");
+    u = hit; v = impact(v);
+  }
   if (o) {
     const uc = carriageContact(c.u, u, c.ext[0], c.ext[1], o.u + o.ext[0], o.u + o.ext[1]);
     if (uc !== u) {
@@ -476,7 +534,7 @@ function tickVs() {
     S.q.premultiply(new THREE.Quaternion().slerp(fix, 0.06));
   }
   S.pos.addScaledVector(S.vel, DT);
-  const groundTop = S.pos.x >= 16 ? 5 : (S.pos.x >= 0 ? Math.min(3, Math.floor(S.pos.x / 4)) + 1 : 0);
+  const groundTop = S.pos.x < 0 ? 0 : top(S.pos.x);
   if (S.pos.y - 0.5 < groundTop) { S.pos.y = groundTop + 0.5; S.vel.y = Math.max(0, S.vel.y); S.vel.x *= 0.8; S.vel.z *= 0.8; }
 }
 function tick() {
@@ -516,7 +574,7 @@ $("driveUnloaded").onchange = e => { veil.visible = e.target.checked; log(e.targ
 $("seaStop").onchange = e => { seaBuffer.visible = e.target.checked; log(e.target.checked ? "海里那头装上挡车器：撞停，不变回" : "拆掉海里挡车器：滑出尽头就变回 VS 船"); };
 $("btnSecond").onclick = () => {
   if (B.present) { B.present = false; barge.visible = false; $("btnSecond").textContent = "岸上再放一个结构（10 t）"; log("移走第二个结构"); return; }
-  const u = 20.5;
+  const u = B_START;
   if (S.mode !== "vs" && S.u + S.extA[1] > u + B.ext[0]) { log("岸上那段被占着，放不下", "warn"); return; }
   Object.assign(B, { present: true, u, v: 0 }); B.q.copy(onRail(0, slope(u))); B.pos.copy(anchorOnRail(u, B.q)); B.prevPos.copy(B.pos); B.prevQ.copy(B.q);
   barge.visible = true; $("btnSecond").textContent = "移走第二个结构";
@@ -534,7 +592,18 @@ for (const [id, dir] of [["btnPushUp", 1], ["btnPushDown", -1]]) {
   const on = e => { e.preventDefault(); S.pushDir = dir; }, off = () => { S.pushDir = 0; };
   b.addEventListener("pointerdown", on); b.addEventListener("pointerup", off); b.addEventListener("pointerleave", off); b.addEventListener("pointercancel", off);
 }
+$("grad").oninput = e => {
+  const n = +e.target.value;
+  $("gradVal").textContent = "1:" + n + "（约 " + THREE.MathUtils.radToDeg(Math.atan(1 / n)).toFixed(1) + "°）";
+  if (n === N) return;
+  if (S.mode !== "vs") { e.target.value = N; $("gradVal").textContent = "1:" + N + "（约 " + THREE.MathUtils.radToDeg(Math.atan(1 / N)).toFixed(1) + "°）"; log("先把结构变回 VS 船再改坡度", "warn"); return; }
+  if (B.present) $("btnSecond").click();
+  if (S.removedNode >= 0) $("btnDerail").click();
+  setLayout(n); buildWorld();
+  log("坡度改成 1:" + n + "：台阶每 " + n + " 格升一格，滑轨自动连成斜坡", "ok");
+};
 $("rpm").dispatchEvent(new Event("input"));
+$("grad").dispatchEvent(new Event("input"));
 log("演示开始：船在海上，离滑轨约 15 格。先开近、选中，再安装。");
 
 // ---- render loop: fixed 20 Hz ticks, render interpolated between the last two ticks ----
@@ -567,7 +636,8 @@ function frame(now) {
   const onR = S.mode !== "vs";
   $("rU").textContent = onR ? S.u.toFixed(2) + " 格" : "—";
   $("rV").textContent = onR ? S.v.toFixed(2) + " m/s" : S.vel.length().toFixed(2) + " m/s";
-  $("rSlope").textContent = onR ? (slope(S.u) === 0 ? "平" : (Math.abs(slope(S.u)) >= 0.249 ? "1:4" : slope(S.u).toFixed(3))) : "—";
+  const sl = slope(S.u), raw = rawSlope(S.u);
+  $("rSlope").textContent = onR ? (sl === 0 ? "平" : (raw !== 0 && Math.abs(sl - raw) < 1e-9 ? "1:" + Math.round(1 / Math.abs(raw)) : "过渡 " + sl.toFixed(3)) + " · " + THREE.MathUtils.radToDeg(Math.atan(Math.abs(sl))).toFixed(1) + "°") : "—";
   $("rG").textContent = S.mode === "rail" ? fmtN(S.last.gravity) : "—";
   const dr = driveRead();
   $("rD").textContent = S.mode === "rail" ? (dr.drives ? fmtN(S.last.fd) : "—") : "—";
