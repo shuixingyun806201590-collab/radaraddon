@@ -1820,6 +1820,8 @@
   "block.radaraddon.track_giant_road": "Giant Track Road Wheel (2×2×4, needs a suspension on top)",
   "block.radaraddon.track_giant_suspension": "Giant Track Suspension (2×1×4, on top of a road wheel)",
   "radaraddon.track.giant.no_room": "Not enough room: this part needs %s long × %s high × %s wide (extends forward, up and to your right)",
+  "radaraddon.track.giant.size": "Takes %s long × %s high × %s wide",
+  "radaraddon.track.giant.place_hint": "Click the front / back face of a placed giant part to attach next to it (aligned, same facing, standard height); a suspension clicked on top of a road wheel sits right on it. While held, a box shows the footprint: green = fits, red = blocked",
   "radaraddon.track.skirt_big": "Rows with a big end wheel cannot fit side skirts",
   "radaraddon.track.skirt_vvss": "VVSS tracks have no side skirts or mounting plate",
   "radaraddon.track.skirt_ib": "Large interleaved tracks have no side skirts or mounting plate",

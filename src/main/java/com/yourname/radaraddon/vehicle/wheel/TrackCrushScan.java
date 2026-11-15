@@ -32,6 +32,10 @@ public final class TrackCrushScan {
 			TrackCrushCandidate hard = Double.isFinite(c.capGap())
 					? TrackCrush.candidate(b, c.capPoint(), c.capNormal(), c.capGap(), dt, nanos) : null;
 			if (main == null && hard == null) continue;
+			if (s.kind() == WheelKind.TRACK_GIANT) {   // GT-1 R2 巨型履带按巨型档次判
+				if (main != null) main = main.asGiant();
+				if (hard != null) hard = hard.asGiant();
+			}
 			if (q == null) q = TrackCrushQueue.forShip(shipId);
 			if (main != null && q.offer(main)) added++;
 			if (hard != null && q.offer(hard)) added++;
@@ -48,6 +52,11 @@ public final class TrackCrushScan {
 	 * （法线 −f）。快照过期（{@link TrackCrush#STALE_NANOS}）/ 这一点朝前 ≤ {@link TrackCrush#SPEED_MIN} 不记。返回入队几条。
 	 */
 	public static int offerHull(long shipId, WheelBodyState b, TrackHullFace face, double dt, long nanos) {
+		return offerHull(shipId, b, face, dt, nanos, false);
+	}
+
+	/** 同上，GT-1 R2 {@code giant} = 这辆车装着巨型履带：车体正面的候选也按巨型档次判。 */
+	public static int offerHull(long shipId, WheelBodyState b, TrackHullFace face, double dt, long nanos, boolean giant) {
 		if (shipId <= 0 || b == null || !(b.mass() > 0) || face == null || face.shape == null) return 0;
 		if (nanos - face.nanos > TrackCrush.STALE_NANOS || !(dt > 0)) return 0;
 		WheelVec f = face.shape.heading(b, face.front), n = f.mul(-1);
@@ -67,7 +76,7 @@ public final class TrackCrushScan {
 				int cx = (int) Math.floor(x), cy = (int) Math.floor(p.y), cz = (int) Math.floor(z);
 				if (!face.solid(cx, cy, cz)) continue;
 				if (q == null) q = TrackCrushQueue.forShip(shipId);
-				if (q.offer(new TrackCrushCandidate(cx, cy, cz, new WheelVec(x, p.y, z), n, v, vn, b.mass(), nanos))) added++;
+				if (q.offer(new TrackCrushCandidate(cx, cy, cz, new WheelVec(x, p.y, z), n, v, vn, b.mass(), nanos, giant))) added++;
 				break;
 			}
 		}

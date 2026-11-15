@@ -90,8 +90,9 @@ public final class TrackCrushPlan {
 			for (int[] b : bases) {
 				q.cool(TrackCrush.key(b[0], b[1], b[2]), tick);
 				if (!ok) continue;
-				TrackCrushBlock[] up = column(w, gone, b, d, shipTop);
-				TrackCrushVerdict v = TrackCrush.decide(c.mass(), u, up);
+				TrackCrushTier tier = c.giant() ? TrackCrushTier.GIANT : TrackCrushTier.NORMAL;   // GT-1 R2
+				TrackCrushBlock[] up = column(w, gone, b, d, shipTop, tier);
+				TrackCrushVerdict v = TrackCrush.decide(c.mass(), u, up, tier);
 				cols.add(up);
 				verdicts.add(v);
 				if (!v.crush()) ok = false;
@@ -226,10 +227,15 @@ public final class TrackCrushPlan {
 
 	/** 墙在这一高度有几层：从 (x, y, z) 起沿 d 连续挡路的格数，量到 {@link TrackCrush#THICK_MAX} + 1；中途没加载 = 按太厚算。 */
 	public static int thickness(TrackCrushWorld w, Set<Long> gone, int x, int y, int z, int[] d) {
+		return thickness(w, gone, x, y, z, d, TrackCrushTier.NORMAL);
+	}
+
+	/** 同上，GT-1 R2 量到档次的最厚 + 1。 */
+	public static int thickness(TrackCrushWorld w, Set<Long> gone, int x, int y, int z, int[] d, TrackCrushTier tier) {
 		int n = 0;
-		for (int k = 0; k <= TrackCrush.THICK_MAX; k++) {
+		for (int k = 0; k <= tier.thickMax(); k++) {
 			int cx = x + d[0] * k, cz = z + d[1] * k;
-			if (!w.loaded(cx, y, cz)) return TrackCrush.THICK_MAX + 1;
+			if (!w.loaded(cx, y, cz)) return tier.thickMax() + 1;
 			if (!solid(w, gone, cx, y, cz)) break;
 			n++;
 		}
@@ -238,14 +244,19 @@ public final class TrackCrushPlan {
 
 	/** 从墙脚 b 往上的一列方块事实：至多 {@link TrackCrush#COLUMN_MAX} 格，船世界外框顶 shipTop 以上的不算（NaN = 只看墙脚）。 */
 	public static TrackCrushBlock[] column(TrackCrushWorld w, Set<Long> gone, int[] b, int[] d, double shipTop) {
-		TrackCrushBlock[] up = new TrackCrushBlock[TrackCrush.COLUMN_MAX];
+		return column(w, gone, b, d, shipTop, TrackCrushTier.NORMAL);
+	}
+
+	/** 同上，GT-1 R2 按档次（列高 / 墙厚）。 */
+	public static TrackCrushBlock[] column(TrackCrushWorld w, Set<Long> gone, int[] b, int[] d, double shipTop, TrackCrushTier tier) {
+		TrackCrushBlock[] up = new TrackCrushBlock[tier.columnMax()];
 		for (int k = 0; k < up.length; k++) {
 			int y = b[1] + k;
 			if (k > 0 && !(y < shipTop)) break;
 			up[k] = gone.contains(TrackCrush.key(b[0], y, b[2]))
 					? new TrackCrushBlock(true, false, true, false, false, false, 0.0, 0, false, false)
-					: w.block(b[0], y, b[2], thickness(w, gone, b[0], y, b[2], d));
-			if (!TrackCrush.eligible(up[k])) break;  // 不合格这一列就到它下面为止，再往上不用读
+					: w.block(b[0], y, b[2], thickness(w, gone, b[0], y, b[2], d, tier));
+			if (!TrackCrush.eligible(up[k], tier)) break;  // 不合格这一列就到它下面为止，再往上不用读
 		}
 		return up;
 	}

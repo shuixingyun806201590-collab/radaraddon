@@ -13,9 +13,20 @@ package com.yourname.radaraddon.vehicle.wheel;
  * @param vn       朝墙速度 −v·n m/s（&gt; {@link TrackCrush#SPEED_MIN} 才会记）
  * @param mass     整车质量 kg
  * @param nanos    物理步时间（System.nanoTime）：主线程丢掉过期的（{@link TrackCrush#STALE_NANOS}）
+ * @param giant    GT-1 R2 巨型履带（或带巨型履带的车体正面）记的：按 {@link TrackCrushTier#GIANT} 判
  */
 public record TrackCrushCandidate(int x, int y, int z, WheelVec point, WheelVec normal, WheelVec velocity, double vn, double mass,
-		long nanos) {
+		long nanos, boolean giant) {
+
+	/** 普通履带（原构造，giant = false）。 */
+	public TrackCrushCandidate(int x, int y, int z, WheelVec point, WheelVec normal, WheelVec velocity, double vn, double mass, long nanos) {
+		this(x, y, z, point, normal, velocity, vn, mass, nanos, false);
+	}
+
+	/** 同一条候选标成巨型履带的。 */
+	public TrackCrushCandidate asGiant() {
+		return giant ? this : new TrackCrushCandidate(x, y, z, point, normal, velocity, vn, mass, nanos, true);
+	}
 
 	/** 去重键（{@link TrackCrush#key}，与 BlockPos.asLong 同一种打包）。 */
 	public long key() { return TrackCrush.key(x, y, z); }

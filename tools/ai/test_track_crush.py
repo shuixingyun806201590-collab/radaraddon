@@ -686,7 +686,9 @@ def static_checks():
     m = re.search(r"private WheelVec\[\] wheelsAndCatapult\(.*?\n\t}\n", ind, re.S)
     body = m.group(0) if m else ""
     out.append(("if (r.contacts() > 0) TrackCrushScan.offer(shipId, state, specs, solver.lastContacts(), dt, now);" in body
-                and "TrackHullFace hull = hullFace;" in body and "if (hull != null) TrackCrushScan.offerHull(shipId, state, hull, dt, now);" in body
+                and "TrackHullFace hull = hullFace;" in body and ("if (hull != null) TrackCrushScan.offerHull(shipId, state, hull, dt, now);" in body
+                     # GT-1 R2：装着巨型履带的车体正面按巨型档次判
+                     or "if (hull != null) TrackCrushScan.offerHull(shipId, state, hull, dt, now, hasGiantTrack(specs));" in body)
                 and "TrackCrushService" not in _strip(ind) and "destroyBlock" not in ind and ".drain()" not in ind
                 and "TrackCrushLevel" not in ind and 'logOnce("trackCrush", e);' in body
                 and "private transient volatile TrackHullFace hullFace;" in ind,
