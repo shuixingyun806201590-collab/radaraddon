@@ -251,3 +251,10 @@
 - reobfJar --offline 含 sealCores 通过，耗时 4m35s。版本、提交、ZIP CRC、封存和安装哈希核对通过。日志 D:/5-package-20261114-r2-build.log。
 - 滑翔伞绳索与烟效、索降锚点模型、绳顶攀爬三项通过。ground_chain 达 150 秒上限。证据 D:/5-package-20261114-r2-tests.json。实机待验，专服未同步。
 - 产物 build/release-candidates/0.1.6.3-a725d22fb/early-warning-0.1.6.3.jar，87045172 字节，SHA256 666B6FAFA793FDE08C01D325E9FEC98823CD7D7D8EDD8070B37E14EBD9B461F8。2026-11-14T21:00:56.9833518+08:00 原子覆盖海猴。旧包 A3F2F7ACABF1B922F42531972503A19E8719F700AD650A5011D7026B7D4CDB0F 核验备份于 radaraddon-backups/20261114-210055。联机各端同包重启。
+
+
+## 11-15 整合 21e2c3e21，海猴 0.1.6.3
+
+- 首轮因 VsBlockMass 引用的 Kotlin Triple 未进入编译类路径失败。复用固定 Gradle 8.1.1 自带的 Kotlin 1.8.10，仅加入编译类路径。修复提交 0b6b037930254aa982131a7d8cb2a6078bd4712a，包内无 Kotlin 类。
+- 重建含 sealCores 通过，2m19s，包版本、提交、CRC 和安装哈希核对通过。滑轨、T-5 和模块化履带三项专项通过。日志 D:/5-package-20261115-build.log、D:/5-package-20261115-fixed-build.log 和 D:/5-package-20261115-tests.json。
+- 产物 build/release-candidates/0.1.6.3-0b6b03793/early-warning-0.1.6.3.jar，SHA256 A2710579A90C2BB7E556682126AC58F72D7217ADB1E12A04DB394AD966B2A6AC。已原子覆盖海猴，旧包备份 radaraddon-backups/20261115-015020。履带协议 7，联机各端同包重启。实机待验，专服未同步。
