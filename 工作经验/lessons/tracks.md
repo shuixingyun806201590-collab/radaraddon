@@ -26,6 +26,10 @@
   只凭一次全量失败不能定成回归。
 - GT-1 R2（11-14，巨型履带悬挂动画一卡一卡）：渲染器直接读同步来的 `visComp`（只在收到批量视觉包那一 tick 变）→ 用基类客户端平滑 + 帧间插值的
   `renderCompression(partial)`（普通车轮本来就这样）；新车轮类画面别再直接读 vis* 字段。
+- GT-1 R3（11-15，巨型履带 1 格台阶上不去）：负重轮方块底贴地、端轮最下一排底在 1 格高；VS 船体按整格方块碰撞（`isSolid` 即整格，无半格），
+  台阶顶在方块面上，越障斜坡用不上 → 这些格在 VS 里当空气（`GiantParts.noShipCollision`），原版实体碰撞不变。运行待验。
+- GT-1 R3（11-15，巨型部件预览框≠实际位置）：VS `MixinBlockItem` 放方块时把玩家临时换到船坐标，`getStateForPlacement` 拿的是船坐标朝向，
+  `place()` 外 / 客户端是世界朝向 → 多格方块在 `place()` 里自己按船坐标定朝向，用覆盖朝向的上下文放；预览走同一个函数。
 
 ## 验证
 `test_track_sim.py --verbose`（`kerb/step1d/pit/ramp30` 为 TR-3）、`test_track_assets.py`、`art/track/animcheck.py`；改求解器 / WheelGround 后跑全部车轮类仿真。游戏内按 TR-3 卡第 6 段。
