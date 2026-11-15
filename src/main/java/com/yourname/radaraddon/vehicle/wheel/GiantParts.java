@@ -38,16 +38,8 @@ public final class GiantParts {
 	}
 
 	public static BlockPos partPos(BlockPos root, Direction f, GiantKind k, int part) {
-		return root.relative(f, k.a(part)).above(k.b(part)).relative(lateral(f), k.c(part));
-	}
-
-	/**
-	 * GT-1 R3（用户 11-15「这个坡都上不去」）：这一格在 VS 物理里当空气（不拿它跟地形碰）。负重轮静载时履带底 = 部件底，方块底正好贴地；
-	 * 端轮最下一排的底正好在 1 格高。VS 船体按整格方块碰撞，1 格台阶直接顶在这些方块的竖直面上，越障斜坡（接地外形 + 台阶辅助）根本
-	 * 用不上。这几格交给车轮物理托（同普通履带：方块悬在履带底上方）；悬挂、端轮上两排照旧碰。原版实体碰撞不变。
-	 */
-	public static boolean noShipCollision(GiantKind k, int part) {
-		return k == GiantKind.ROAD || (k.wheel() && k.b(part) == 0);
+		int[] o = GiantSnap.offset(k, f.getStepX(), f.getStepZ(), part);   // a 沿 f、b 向上、c 沿 lateral(f)（离线测试同一份）
+		return root.offset(o[0], o[1], o[2]);
 	}
 
 	public static BlockPos rootOf(BlockPos pos, BlockState state, GiantKind k) {

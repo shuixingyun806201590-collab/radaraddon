@@ -106,24 +106,15 @@ public class GiantRoadBlockEntity extends WheelBlockEntityBase {
 		return 1.9;
 	}
 
-	// ---- GT-1 R2 接地外形 / 越障（用户 11-14「爬坡能力很差」「履带还能穿模，完全没有碰撞」） ----
-	// 原来每只负重轮只是一个半径 1 格的圆：诱导轮 / 主动轮不进物理，车头一碰台阶 / 树叶就是竖直的墙、顶不上去，前头的轮子直接插进去。
-	// 照普通履带（TrackPose.shoe）：最前那只负重轮的接地外形连上诱导轮圆、最后那只连上主动轮圆（中间按圆心 / 半径线性插值 = 履带前后斜段），
-	// 中间的负重轮是 ±0.5 m 两个圆的平段；端轮圆只能压到静载（再压是硬顶：车身被抬上去 / 墙变成碾压候选）。越障高度按端轮离地。
+	// ---- GT-1 R2 接地外形 / 越障（用户 11-14「爬坡能力很差」「履带还能穿模，完全没有碰撞」；外形本身在纯类 GiantShoe，离线仿真同一份） ----
 
-	/** 端轮离负重轮中心最远多少 m 还连进外形（再远的摆法不连：地形条带太长）。 */
-	private static final double SHOE_REACH_MAX = 6.0;
-	/** 中间负重轮平段半长 m。 */
-	private static final double SHOE_FLAT = 0.5;
-	/** 越障高度上限（格）：端轮中心离地 × {@link TrackPose#CLIMB_GAIN}。 */
-	public static final double CLIMB_MAX = 2.5;
+	/** 越障高度上限（格）：同 {@link GiantShoe#CLIMB_MAX}。 */
+	public static final double CLIMB_MAX = GiantShoe.CLIMB_MAX;
 
 	@Nullable
 	private GiantLayout shoeFor;
 	private int shoeKey = Integer.MIN_VALUE;
-	@Nullable
-	private double[] shoe, shoeCaps;
-	private double shoeReach = WheelKind.TRACK_GIANT.radius, climbFwd = WheelTuning.STEP_ASSIST_MAX, climbBack = WheelTuning.STEP_ASSIST_MAX;
+	private GiantShoe shoe = GiantShoe.round(WheelKind.TRACK_GIANT);
 
 	/** 按主块的摆法 / 损伤重算（没变就不算）：甩掉履带 / 没成形 = 圆轮；端轮打坏 = 那头不连。 */
 	private void refreshShoe() {
@@ -141,81 +132,35 @@ public class GiantRoadBlockEntity extends WheelBlockEntityBase {
 		if (l == shoeFor && key == shoeKey) return;
 		shoeFor = l;
 		shoeKey = key;
-		shoe = shoeCaps = null;
-		shoeReach = kind().radius;
-		climbFwd = climbBack = WheelTuning.STEP_ASSIST_MAX;
-		if (l == null || d == null || d.state() == TrackDamage.OFF) return;
+		if (l == null || d == null || d.state() == TrackDamage.OFF) {
+			shoe = GiantShoe.round(kind());
+			return;
+		}
 		int me = -1;
-		for (int i = 0; i < l.size(); i++) if (l.kinds[i] == GiantKind.ROAD && l.roots[i].equals(worldPosition)) me = i;
-		if (me < 0) return;
-		boolean first = true, last = true;
+		boolean[] gone = new boolean[l.size()];
 		for (int i = 0; i < l.size(); i++) {
-			if (l.kinds[i] != GiantKind.ROAD || i == me) continue;
-			if (l.along[i] < l.along[me]) first = false;
-			if (l.along[i] > l.along[me]) last = false;
+			if (l.kinds[i] == GiantKind.ROAD && l.roots[i].equals(worldPosition)) me = i;
+			gone[i] = (l.kinds[i] == GiantKind.IDLER || l.kinds[i] == GiantKind.SPROCKET) && d.wheelGone(i);   // 同原式：只问端轮
 		}
-		WheelKind k = kind();
-		double cz = (l.along[me] + GiantKind.ROAD.along / 2.0) * 16.0, cy = (l.y[me] + GiantKind.ROAD.up / 2.0) * 16.0;
-		double sc = k.sag * k.travel, r = k.radius;
-		double[] idler = null, spr = null;   // {s, y, r} m，相对本轮中心；s 正 = 车头（朝诱导轮 = 画面 −z）
-		for (int i = 0; i < l.size(); i++) {
-			GiantKind ki = l.kinds[i];
-			if ((ki != GiantKind.IDLER && ki != GiantKind.SPROCKET) || d.wheelGone(i)) continue;
-			double ez = (l.along[i] + ki.along / 2.0) * 16.0, ey = (l.y[i] + ki.up / 2.0) * 16.0;
-			double[] c = {(cz - ez) / 16.0, (ey - cy) / 16.0, (ki.beltR() + GiantGeom.T / 2.0) / 16.0};
-			if (Math.abs(c[0]) + c[2] > SHOE_REACH_MAX) continue;
-			if (ki == GiantKind.IDLER) idler = c;
-			else spr = c;
-		}
-		java.util.List<double[]> cs = new java.util.ArrayList<>();   // {s, y, r, cap}
-		if (last && spr != null) cs.add(new double[]{spr[0], spr[1], spr[2], sc});
-		if (first || last) {
-			if (!last || spr == null) cs.add(new double[]{-SHOE_FLAT, 0.0, r, k.travel});
-			cs.add(new double[]{0.0, 0.0, r, k.travel});
-			if (!first || idler == null) cs.add(new double[]{SHOE_FLAT, 0.0, r, k.travel});
-		} else {
-			cs.add(new double[]{-SHOE_FLAT, 0.0, r, k.travel});
-			cs.add(new double[]{SHOE_FLAT, 0.0, r, k.travel});
-		}
-		if (first && idler != null) cs.add(new double[]{idler[0], idler[1], idler[2], sc});
-		shoe = new double[cs.size() * 3];
-		shoeCaps = new double[cs.size()];
-		for (int j = 0; j < cs.size(); j++) {
-			double[] c = cs.get(j);
-			shoe[3 * j] = c[0];
-			shoe[3 * j + 1] = c[1];
-			shoe[3 * j + 2] = c[2];
-			shoeCaps[j] = c[3];
-			shoeReach = Math.max(shoeReach, Math.abs(c[0]) + c[2]);
-		}
-		// 越障高度：整条都按诱导轮（前进）/ 主动轮（倒车）中心离负重轮底多高（同 TrackPose.climbBlocks）
-		double bottom = cy - r * 16.0;
-		for (int i = 0; i < l.size(); i++) {
-			GiantKind ki = l.kinds[i];
-			if ((ki != GiantKind.IDLER && ki != GiantKind.SPROCKET) || d.wheelGone(i)) continue;
-			double h = ((l.y[i] + ki.up / 2.0) * 16.0 - bottom) / 16.0;
-			double climb = Math.max(WheelTuning.STEP_ASSIST_MAX, Math.min(CLIMB_MAX, TrackPose.CLIMB_GAIN * h));
-			if (ki == GiantKind.IDLER) climbFwd = climb;
-			else climbBack = climb;
-		}
+		shoe = GiantShoe.of(l.kinds, l.along, l.y, gone, me, kind());
 	}
 
 	@Override
 	protected WheelGround withShoe(WheelGround g) {
 		refreshShoe();
-		return shoe == null ? g : g.withShoe(shoe, shoeCaps);
+		return shoe.shoe == null ? g : g.withShoe(shoe.shoe, shoe.caps);
 	}
 
 	@Override
 	protected double groundReach() {
 		refreshShoe();
-		return shoeReach;
+		return shoe.reach;
 	}
 
 	@Override
 	protected double stepAssistMax(double speedAlong) {
 		refreshShoe();
-		return speedAlong >= 0.0 ? climbFwd : climbBack;
+		return speedAlong >= 0.0 ? shoe.climbFwd : shoe.climbBack;
 	}
 
 	/**

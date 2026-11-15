@@ -33,6 +33,10 @@ final class VsBlockMass implements BlockStateInfoProvider {
 		this.noShipCollision = noShipCollision;
 	}
 
+	static void register(String id, Function<BlockState, Double> mass) {
+		register(id, mass, null);
+	}
+
 	static void register(String id, Function<BlockState, Double> mass, @Nullable Predicate<BlockState> noShipCollision) {
 		Registry.register(BlockStateInfo.INSTANCE.getREGISTRY(), new ResourceLocation("radaraddon", "mass_" + id), new VsBlockMass(mass, noShipCollision));
 	}

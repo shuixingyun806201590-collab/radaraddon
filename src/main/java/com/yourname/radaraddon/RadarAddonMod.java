@@ -2331,12 +2331,12 @@ public class RadarAddonMod {
       com.yourname.radaraddon.vs2.VsPhysics.registerBlockMass("track_heavy_interleave_big", state ->
             state.getBlock() instanceof com.yourname.radaraddon.vehicle.wheel.TrackIbBlock
                   ? com.yourname.radaraddon.vehicle.wheel.TrackPose.ibMass(com.yourname.radaraddon.vehicle.wheel.TrackIbBlock.layers(state)) : null);
-      // GT-1 巨型履带部件：VS 方块质量（每格，极重）；GT-1 R3 负重轮整格 / 端轮最下一排不进 VS 船体碰撞（车轮物理托着，GiantParts.noShipCollision）
+      // GT-1 巨型履带部件：VS 方块质量（每格，极重）；GT-1 R3 负重轮整格 / 端轮最下一排不进 VS 船体碰撞（车轮物理托着，GiantKind.noShipCollision）
       for (com.yourname.radaraddon.vehicle.wheel.GiantKind gk : com.yourname.radaraddon.vehicle.wheel.GiantKind.values()) {
          com.yourname.radaraddon.vs2.VsPhysics.registerBlockMass("track_giant_" + gk.id, state ->
                com.yourname.radaraddon.vehicle.wheel.GiantParts.kindOf(state) == gk ? gk.massPerBlock : null,
                state -> com.yourname.radaraddon.vehicle.wheel.GiantParts.kindOf(state) == gk
-                     && com.yourname.radaraddon.vehicle.wheel.GiantParts.noShipCollision(gk, state.getValue(com.yourname.radaraddon.vehicle.wheel.GiantParts.PART)));
+                     && gk.noShipCollision(state.getValue(com.yourname.radaraddon.vehicle.wheel.GiantParts.PART)));
       }
       com.yourname.radaraddon.bread.deco.BreadDecoBlocks.BLOCKS.register(bus);
       com.yourname.radaraddon.bread.deco.BreadDecoBlocks.ITEMS.register(bus);
