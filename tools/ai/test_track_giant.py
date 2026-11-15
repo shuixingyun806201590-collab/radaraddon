@@ -290,6 +290,14 @@ public class GiantPlaceCheck {
         "诱导轮打掉：最前负重轮不连它、前进越障退回 1 格（倒车照旧）");
     GiantShoe rd = GiantShoe.of(ks, al, y, none, -1, wk), notRoad = GiantShoe.of(ks, al, y, none, 0, wk);
     ok(rd.shoe == null && notRoad.shoe == null && rd.reach == wk.radius && rd.climbFwd == WheelTuning.STEP_ASSIST_MAX, "不在摆法里 / 不是负重轮 = 圆轮");
+    // 10 负重轮打坏 = 方块底托着（GiantShoe.skid）：三个圆 −0.5 / 0 / +0.5、半径 = 接地半径、只能压到静载；静载时圆底 = 部件方块底
+    GiantShoe sk = GiantShoe.skid(wk);
+    boolean skOk = sk.shoe.length == 9 && sk.caps.length == 3;
+    for (int j = 0; skOk && j < 3; j++) skOk = Math.abs(sk.shoe[3 * j] - (j - 1) * GiantShoe.SHOE_FLAT) < 1e-12 && sk.shoe[3 * j + 1] == 0.0
+        && sk.shoe[3 * j + 2] == wk.radius && Math.abs(sk.caps[j] - wk.sag * wk.travel) < 1e-12;
+    ok(skOk, "负重轮打坏：外形 = 整段平底三个圆、减震只能压到静载（不是纯硬底：纯硬底一侧全坏时车身弹跳）");
+    double staticHub = wk.anchorY - wk.travel + wk.sag * wk.travel;
+    ok(Math.abs(staticHub - wk.radius) < 1e-9 && Math.abs(staticHub - 1.0) < 1e-9, "负重轮打坏：压到静载时圆底 = 部件方块底（轮心在部件底上 1 格、半径 1 格）");
     System.out.println("END " + bad);
   }
 }
@@ -338,6 +346,11 @@ def place_checks(jdk):
     check("GiantSnap.offset" in parts, "GT-1 R3 GiantParts.partPos 用 GiantSnap.offset（离线检查的同一份）")
     check("gk.noShipCollision(" in mod and "registerBlockMass(\"track_giant_\"" in mod, "GT-1 R3 巨型部件 VS 碰撞格经方块信息提供器注册")
     check("getAir()" in (ROOT / "src/main/java/com/yourname/radaraddon/vs2/VsBlockMass.java").read_text(encoding="utf-8"), "GT-1 R3 VsBlockMass 命中格给 VS 空气类型")
+    road = rd("GiantRoadBlockEntity")
+    check("if (gone) f = (f & ~WheelCommand.TRACK_LOST) | WheelCommand.TRACK_NO_DRIVE;" in road and "if (destroyed) return SKID;" in road,
+          "GT-1 R3 负重轮打坏：不驱动、仍接地（方块底托着，GiantShoe.skid），不再 TRACK_LOST 不接地")
+    check("mc.player.getMainHandItem().isEmpty() && GiantPlacement.kindOf(mc.player.getOffhandItem()) != null" in prev,
+          "GT-1 R3 预览框只画右键真会放的那只手（主手拿别的东西时不画副手的框）")
     for n in ("GiantSnap", "GiantShoe"):
         body = rd(n)
         check("import net.minecraft" not in body and not re.search(r"^\s+(public |private |protected )?(static )?(final )?(class|record|enum) ", body, re.M),

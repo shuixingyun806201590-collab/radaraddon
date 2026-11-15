@@ -7,7 +7,7 @@
   两侧各采 1.9 m）；
 - 车体方块碰地（游戏里是 VS 整格方块碰撞）：每个"进 VS 碰撞"的格的底面四角是罚函数点，碰到台阶竖直面水平推开（同 test_track_sim 的方块车体）。
   "改后" = 按 GiantKind.noShipCollision 去掉负重轮格 / 端轮最下一排；"改前" = 所有巨型格都碰（复现用户的卡住）。
-场景：静置离地间隙、平地起步到 8 m/s、1 格台阶（停着起步 / 8 m/s 冲）、2 格台阶、倒车上 1 格台阶、下 1 格坎、半格台阶连上 4 级、
+场景：静置离地间隙、负重轮打坏（硬底 vs 不接地对照）静置 / 上台阶 / 梯田坡、平地起步到 8 m/s、1 格台阶（停着起步 / 8 m/s 冲）、2 格台阶、倒车上 1 格台阶、下 1 格坎、半格台阶连上 4 级、
 梯田坡（每 2 m 升 1 格 / 每 1.5 m 升 1 格，6 级；每 2 m 降 1 格下坡）。
 门：改后全部上去 / 到速、甲板不碰地；改前在 1 格台阶和梯田坡上卡住（证明仿真复现了游戏里的问题）。
 
@@ -67,6 +67,12 @@ public class GiantSimProbe {
  long step = 0;
  double rpm = 0, accel = 6.0, brake = 0;
  double minDeck = 99, minGiantSolid = 99;
+ /** 打坏的负重轮与处理方式：1 = 方块底托着（GiantShoe.skid：减震压到静载就硬顶，R3 现行）、2 = 不接地（R1 原式 TRACK_LOST，对照）。 */
+ boolean[] deadSet = new boolean[2 * ROADS];
+ int deadMode = 0;
+ boolean isDead(int i) { return deadSet[i]; }
+ void kill(int from, int to) { for (int i = from; i < to; i++) deadSet[i] = true; }
+ double minDeadBottom = 99;
  int wallSteps = 0;
 
  GiantSimProbe(boolean oldCollision, Terrain terrain) {
@@ -132,7 +138,11 @@ public class GiantSimProbe {
  /** 目标地速 v（m/s，前进为正）要的转速（同 test_track_sim：车头 −Z、轴 +X）。 */
  double rpmFor(double v) { return -v / K.speedPerRpm; }
  double driveSpeed() { return WheelTuning.driveSpeed(K, rpm * CarTireMount.driveSign(new WheelVec(1, 0, 0), new WheelVec(0, 0, -1))); }
- WheelCommand cmd() { return new WheelCommand(brake, 0, 1, driveSpeed(), accel, 0.0, Double.NaN, 0); }
+ WheelCommand cmd(int i) {
+  // 同 GiantRoadBlockEntity.trackFlags：打坏 = 不驱动（硬底）；对照 = TRACK_LOST（不接地）
+  int f = !isDead(i) ? 0 : deadMode == 1 ? WheelCommand.TRACK_NO_DRIVE : WheelCommand.TRACK_LOST;
+  return new WheelCommand(brake, 0, 1, driveSpeed(), accel, 0.0, Double.NaN, f);
+ }
  WheelHeightProbe probe() { return (x, z, top, bottom) -> { double g = terrain.h(x, z); return g >= bottom ? Math.min(g, Math.ceil(top)) : Double.NaN; }; }
 
  /** 20 Hz（同游戏 tick）重采地形条带：同 WheelBlockEntityBase.serverWheelTick + GiantRoadBlockEntity（外形 / 采样距离 / 越障高度 / 两侧 1.9 m）。 */
@@ -142,16 +152,17 @@ public class GiantSimProbe {
   for (int i = 0; i < specs.length; i++) {
    WheelVec a = b.toWorld(anchors[i]);
    double along = b.pointVelocity(a).dot(fwd);
-   GiantShoe s = shoes[i];
+   if (isDead(i) && deadMode == 2) { specs[i] = new WheelSpec(i, anchors[i], new WheelVec(0, 0, -1), K, null, cmd(i), nanos()); continue; }
+   GiantShoe s = isDead(i) && deadMode == 1 ? GiantShoe.skid(K) : shoes[i];
    WheelGround g = WheelGround.sample(probe(), a, fwd, along, s.reach, K.travel, nanos(), along >= 0 ? s.climbFwd : s.climbBack, K.isTrack(), 1.9);
-   specs[i] = new WheelSpec(i, anchors[i], new WheelVec(0, 0, -1), K, s.shoe == null ? g : g.withShoe(s.shoe, s.caps), cmd(), nanos());
+   specs[i] = new WheelSpec(i, anchors[i], new WheelVec(0, 0, -1), K, s.shoe == null ? g : g.withShoe(s.shoe, s.caps), cmd(i), nanos());
   }
  }
 
  void tick() {
   if (step % 3 == 0) refresh();
   WheelBodyState b = state();
-  for (int i = 0; i < specs.length; i++) specs[i] = specs[i].withCmd(cmd());
+  for (int i = 0; i < specs.length; i++) specs[i] = specs[i].withCmd(cmd(i));
   WheelStepResult r = solver.step(b, specs, DT, nanos());
   WheelVec contactF = r.force(), t = r.torque();
   // 方块车体（VS 整格碰撞，刚性）：踩在地上 = 同 test_track_sim 的罚函数（3 mm 静压 / 1.5 倍临界阻尼）；顶在台阶竖直面上 = 刚性约束
@@ -216,8 +227,18 @@ public class GiantSimProbe {
   WheelBodyState s2 = state();
   for (WheelVec d : deckPts) { WheelVec p = s2.toWorld(d); minDeck = Math.min(minDeck, p.y - terrain.h(p.x, p.z)); }
   for (WheelVec hp : hullPts) { if (hp.y >= BY + 3.0) continue; WheelVec p = s2.toWorld(hp); minGiantSolid = Math.min(minGiantSolid, p.y - terrain.h(p.x, p.z)); }
+  for (int d = 0; d < anchors.length; d++) {   // 打坏的负重轮部件方块底（四角 + 中点）离地
+   if (!isDead(d)) continue;
+   WheelVec c = anchors[d];
+   for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
+    WheelVec p = s2.toWorld(new WheelVec(c.x + dx * GiantKind.WIDTH / 2.0, BY, c.z + dz * GiantKind.ROAD.along / 2.0));
+    minDeadBottom = Math.min(minDeadBottom, p.y - terrain.h(p.x, p.z));
+   }
+  }
  }
 
+ /** 侧倾角（度，右侧抬高为正）。 */
+ double rollDeg() { WheelVec r = rot().apply(new WheelVec(1, 0, 0)); return Math.toDegrees(Math.asin(Math.max(-1, Math.min(1, r.y)))); }
  /** 车尾（船坞 z = LEN）世界 z。 */
  double rearZ() { return state().toWorld(new WheelVec(W / 2.0, BY, LEN)).z; }
  /** 车头（船坞 z = 0）世界 z。 */
@@ -227,11 +248,15 @@ public class GiantSimProbe {
 
  /** 往前开（v 正）/ 倒车（v 负）直到整车过了 zEnd（前进看车尾 < zEnd、倒车看车头 > zEnd）或超时。 */
  static final double zImpact = -3.0;
- static void drive(String sc, boolean old, Terrain t, double v, double zEnd, double seconds, double topY) {
+ static void drive(String sc, boolean old, Terrain t, double v, double zEnd, double seconds, double topY) { drive(sc, old, t, v, zEnd, seconds, topY, -1, 0); }
+ /** dead = 打坏左侧第 dead 只（−1 = 不打）。 */
+ static void drive(String sc, boolean old, Terrain t, double v, double zEnd, double seconds, double topY, int dead, int deadMode) {
   GiantSimProbe p = new GiantSimProbe(old, t);
+  if (dead >= 0) p.kill(dead, dead + 1);
+  p.deadMode = deadMode;
   p.rpm = 0;
   for (int i = 0; i < 120; i++) p.tick();   // 先落稳 2 s
-  p.minDeck = 99; p.minGiantSolid = 99; p.wallSteps = 0;
+  p.minDeck = 99; p.minGiantSolid = 99; p.wallSteps = 0; p.minDeadBottom = 99;
   p.rpm = p.rpmFor(v);
   if (Math.abs(v) > 5) {   // 高速冲：退到 150 m 外的平地上跑到速，到速或车头离棱 8 m 为止
    p.pos = p.pos.add(new WheelVec(0, 0, 150.0));
@@ -255,6 +280,8 @@ public class GiantSimProbe {
   out(sc, "wallSteps", p.wallSteps);
   out(sc, "vy", Math.abs(p.vel.y));
   out(sc, "vImpact", vImpact);
+  if (dead >= 0) out(sc, "deadBottom", p.minDeadBottom);
+  if (dead >= 0) out(sc, "roll", Math.abs(p.rollDeg()));
  }
 
  public static void main(String[] a) {
@@ -270,6 +297,22 @@ public class GiantSimProbe {
    out(sc, "minDeck", p.minDeck);
    out(sc, "vy", Math.abs(p.vel.y));
    out(sc, "mass_t", p.mass / 1000.0);
+  }
+  // 负重轮打坏：左侧中间一只 / 左侧 5 只全坏，静置（硬底 vs R1 原式不接地）。一只坏了别的轮子照样把刚体车身撑住；整侧坏了那一侧没东西托
+  String[] names = {"dead_rest", "deadLost_rest", "deadSide_rest", "deadSideLost_rest"};
+  for (int c = 0; c < 4; c++) {
+   GiantSimProbe p = new GiantSimProbe(false, (x, z) -> GROUND);
+   if (c < 2) p.kill(2, 3); else p.kill(0, ROADS);
+   p.deadMode = c % 2 == 0 ? 1 : 2;
+   for (int i = 0; i < 300; i++) p.tick();
+   p.minDeadBottom = 99; p.minGiantSolid = 99;
+   double vyMax = 0;
+   for (int i = 0; i < 120; i++) { p.tick(); vyMax = Math.max(vyMax, Math.abs(p.vel.y)); }
+   out(names[c], "vyMax", vyMax);
+   out(names[c], "deadBottom", p.minDeadBottom);
+   out(names[c], "minGiantSolid", p.minGiantSolid);
+   out(names[c], "vy", Math.abs(p.vel.y));
+   out(names[c], "roll", Math.abs(p.rollDeg()));
   }
   // 平地起步到 8 m/s（巨型顶速，256 RPM）
   for (int o = 0; o < 2; o++) {
@@ -292,6 +335,9 @@ public class GiantSimProbe {
    double zb = LEN + 3.0;
    drive(pre + "rstep1", old, (x, z) -> z > zb ? GROUND + 1 : GROUND, -3.0, zb + 1.0, 40, GROUND + 1);
    if (!old) {
+    // 打坏一只负重轮（硬底）照样上 1 格台阶 / 梯田坡
+    drive("dead_step1", false, (x, z) -> z < zs ? GROUND + 1 : GROUND, 3.0, zs - 1.0, 40, GROUND + 1, 2, 1);
+    drive("dead_terrace2", false, (x, z) -> { double d = zs - z; if (d < 0) return GROUND; return GROUND + Math.min(6, Math.floor(d / 2.0) + 1); }, 3.0, zs - 13.0, 60, GROUND + 6, 2, 1);
     // 8 m/s 冲 1 格台阶（先在 40 m 外的平地上跑到速）
     drive("step1fast", false, (x, z) -> z < zs ? GROUND + 1 : GROUND, 8.0, zs - 1.0, 40, GROUND + 1);
     // 下 1 格坎：车头前 3 m 地面低 1 格
@@ -316,6 +362,17 @@ GATES = [
     ("rest", "minGiantSolid", ">=", 0.9, "静置：进 VS 碰撞的巨型格（悬挂 / 端轮上两排）离地 ≥ 0.9 m（负重轮托住，方块不贴地）"),
     ("rest", "vy", "<=", 0.01, "静置：落稳不弹"),
     ("old_rest", "minGiantSolid", "<=", 0.05, "复现：改前负重轮方块底贴地（离地 ≈ 0）"),
+    ("dead_rest", "deadBottom", ">=", -0.05, "打坏一只负重轮（硬底）：静置时那一处部件方块底不陷进地"),
+    ("dead_rest", "vyMax", "<=", 0.02, "打坏一只负重轮（硬底）：静置不弹"),
+    ("deadLost_rest", "deadBottom", ">=", -0.05, "打坏一只负重轮（R1 原式不接地）也不陷：刚体车身由其余轮子撑住（对照，说明一只坏时两种做法一样）"),
+    ("deadSide_rest", "deadBottom", ">=", -0.1, "左侧 5 只负重轮全坏（硬底）：方块底托住，不陷进地"),
+    ("deadSide_rest", "roll", "<=", 2.0, "左侧 5 只负重轮全坏（硬底）：车身不歪（≤ 2°）"),
+    ("deadSide_rest", "vy", "<=", 0.01, "左侧 5 只负重轮全坏（硬底）：静置停得住、不上下弹（纯硬底会 3 Hz 弹 8 cm）"),
+    ("deadSide_rest", "vyMax", "<=", 0.02, "左侧 5 只负重轮全坏（硬底）：最后 2 s 竖直速度始终 ≤ 2 cm/s"),
+    ("deadSideLost_rest", "deadBottom", "<=", -0.3, "复现：左侧全坏 + 不接地（R1 原式）→ 那一侧沉进地里（R3 起负重轮格不进 VS 碰撞）"),
+    ("dead_step1", "done", "==", 1, "打坏一只负重轮照样上 1 格台阶"),
+    ("dead_step1", "deadBottom", ">=", -0.1, "打坏一只负重轮上台阶时硬底不陷进台阶"),
+    ("dead_terrace2", "done", "==", 1, "打坏一只负重轮照样爬上梯田坡"),
     ("flat", "vmax", ">=", 7.5, "平地起步到 8 m/s 顶速（≥ 7.5）"),
     ("step1", "done", "==", 1, "停着起步上 1 格台阶，整车过去"),
     ("step1", "minDeck", ">=", 0.5, "上 1 格台阶时甲板不碰地"),

@@ -72,11 +72,13 @@ public final class GiantPlacePreview {
 		BUFFERS.endBatch(RenderType.lines());
 	}
 
-	/** 拿着巨型部件的那只手（原版先试主手）；都不是 = null。 */
-	private static InteractionHand held(Minecraft mc) {
-		for (InteractionHand h : InteractionHand.values()) {
-			if (GiantPlacement.kindOf(mc.player.getItemInHand(h)) != null) return h;
-		}
+	/**
+	 * 右键会用哪只手放巨型部件：原版先用主手——主手拿着巨型部件 = 主手；主手空着才轮到副手。主手拿着别的东西时右键放 / 用的是它，
+	 * 不画框（GT-1 R3：原来副手有巨型部件就画，主手拿方块时框和实际放的东西对不上）。
+	 */
+	static InteractionHand held(Minecraft mc) {
+		if (GiantPlacement.kindOf(mc.player.getMainHandItem()) != null) return InteractionHand.MAIN_HAND;
+		if (mc.player.getMainHandItem().isEmpty() && GiantPlacement.kindOf(mc.player.getOffhandItem()) != null) return InteractionHand.OFF_HAND;
 		return null;
 	}
 }
