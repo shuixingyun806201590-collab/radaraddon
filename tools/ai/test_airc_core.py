@@ -1,0 +1,212 @@
+"""AIRC-1 physical air chambers, pure core (PL-019): classification into exterior / units / openings, the box-clip kernel, hydrostatics,
+equilibrium and stability.
+
+Layers, all on the real production classes of src/main/java/com/yourname/radaraddon/airc (no Minecraft types, compiled alone):
+  1. tools/ai/airc/AircCoreChecks.java: the clip kernel against an independent column integral and a 60-digit closed form; the
+     classifier against a naive re-implementation of the card's rule and brute-force invariants; hydrostatics against the wedge
+     formulas; equilibrium, GM, the free-surface correction and the angle of loll against closed forms.
+  2. Mutations of the production source: each must make the checks fail.
+  3. --bench: tools/ai/airc/AircBench.java, the budgets of the card.
+
+Run: python tools/ai/test_airc_core.py [--bench] [--no-mutations]
+"""
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+SRC = ROOT / "src/main/java/com/yourname/radaraddon/airc"
+TESTS = ROOT / "tools/ai/airc"
+PASS = FAIL = 0
+
+
+def check(ok, what):
+    global PASS, FAIL
+    if ok:
+        PASS += 1
+        print("PASS", what)
+    else:
+        FAIL += 1
+        print("FAIL", what)
+
+
+def tools():
+    home = os.environ.get("JAVA_HOME")
+    for cand in ([Path(home) / "bin"] if home else []) + [Path(p).parent for p in filter(None, [shutil.which("javac")])]:
+        for exe in ("javac", "javac.exe"):
+            if (cand / exe).exists():
+                return str(cand / exe), str(cand / exe.replace("javac", "java"))
+    return None, None
+
+
+def build(javac, out, sources, main):
+    """Compile the (possibly mutated) production sources with one test main; returns the compiler's stderr or ''."""
+    files = [str(p) for p in sources] + [str(TESTS / (main + ".java"))]
+    r = subprocess.run([javac, "-nowarn", "-encoding", "UTF-8", "--release", "17", "-d", str(out)] + files, capture_output=True, text=True)
+    return "" if r.returncode == 0 else (r.stdout + r.stderr)
+
+
+def run(java, out, main, timeout=900):
+    r = subprocess.run([java, "-Xss16m", "-cp", str(out), main], capture_output=True, text=True, timeout=timeout)
+    return r.returncode, r.stdout + r.stderr
+
+
+# (name, file, old, new): each mutation breaks one rule of the card; the checks must notice
+MUTATIONS = [
+    ("inclusion-exclusion sign", "AircClip.java",
+     "double sign = (Integer.bitCount(mask) & 1) != 0 ? -1 : 1;", "double sign = 1;"),
+    ("no nearly-level path (the closed form divides by a zero slope)", "AircClip.java",
+     "double thr = DEGENERATE * span;", "double thr = 0;"),
+    ("the upward flood may also go down", "AircSegmenter.java",
+     "if (bit == UP) {\n\t\t\t\tif (y < ny - 1) visit(i + layer, bit);\n\t\t\t} else if (y > 0) {\n\t\t\t\tvisit(i - layer, bit);\n\t\t\t}",
+     "if (y < ny - 1 && bit == UP) visit(i + layer, bit);\n\t\t\tif (y > 0) visit(i - layer, bit);"),
+    ("the exterior is not grown back by the probe's radius", "AircSegmenter.java",
+     "boolean c = (flag[i] & T2) != 0 || (lo && (flag[i - layer] & T2) != 0) || (hi && (flag[i + layer] & T2) != 0);\n\t\t\t\t// a probe position",
+     "boolean c = (flag[i] & (UP | DOWN)) == (UP | DOWN);\n\t\t\t\t// a probe position"),
+    ("the downward flood may also go up", "AircSegmenter.java",
+     "if (bit == UP) {\n\t\t\t\tif (y < ny - 1) visit(i + layer, bit);\n\t\t\t} else if (y > 0) {\n\t\t\t\tvisit(i - layer, bit);\n\t\t\t}",
+     "if (y < ny - 1) visit(i + layer, bit);\n\t\t\tif (y > 0 && bit == DOWN) visit(i - layer, bit);"),
+    ("exterior = reached by either flood instead of both", "AircSegmenter.java",
+     "if (round == 0) c = (flag[i] & both) == both || (i > base && (flag[i - 1] & both) == both) || (i < last && (flag[i + 1] & both) == both);",
+     "if (round == 0) c = (flag[i] & both) != 0 || (i > base && (flag[i - 1] & both) != 0) || (i < last && (flag[i + 1] & both) != 0);"),
+    ("the probe is 3 cells instead of 5 (one erosion round)", "AircSegmenter.java",
+     "if (++round < PROBE_RADIUS) {\n\t\t\t\tphase = P_LINE_X;", "if (++round < 1) {\n\t\t\t\tphase = P_LINE_X;"),
+    ("pockets given to the exterior whatever their open faces", "AircSegmenter.java",
+     "if (tail - compStart <= NOOK_MAX && compFaces >= tail - compStart) {", "if (tail - compStart <= NOOK_MAX) {"),
+    ("column cut: wedge moment with the wrong factor", "AircClip.java",
+     "out[slotJ] = 0.5 * sj * v - aj * sj * sj * cross / (12 * am);", "out[slotJ] = 0.5 * sj * v - aj * sj * sj * cross / (6 * am);"),
+    ("column cut: taken although the plane also crosses an end face", "AircClip.java",
+     "if (d < hy && d > hx + hz) {", "if (d < hy + hx && d > hx + hz) {"),
+    ("a mirrored axis keeps the unmirrored moment", "AircClip.java",
+     "if (nz < 0) out[MZ] = sz * v - out[MZ];", ""),
+    ("the nearly level axis ignores the plane's slope", "AircClip.java",
+     "double dd = d - (actX ? 0 : ax * px) - (actY ? 0 : ay * py) - (actZ ? 0 : az * pz);", "double dd = d - 0.5 * ((actX ? 0 : ax * sx) + (actY ? 0 : ay * sy) + (actZ ? 0 : az * sz));"),
+    ("pools: a unit joins through any opening, not only a whole face of its own", "AircTopology.java",
+     "if (p.a < 0 || p.b < 0 || p.area() != faceArea(units[u], p.axis)) continue;", "if (p.a < 0 || p.b < 0) continue;"),
+    ("pools: a connector joins every neighbour it opens into (a doorway merges its two rooms)", "AircTopology.java",
+     "if (best < 0 || units[other].volume() > units[best].volume() || (units[other].volume() == units[best].volume() && other < best)) best = other;", "join(root, u, other);"),
+    ("pools: a bay does not join its neighbour (only equal faces merge)", "AircTopology.java",
+     "if (best >= 0) join(root, u, best);", ""),
+    ("pools: equal faces do not merge", "AircTopology.java",
+     "if (p.area() == faceArea(units[other], p.axis)) {\n\t\t\t\t\tjoin(root, u, other);\n\t\t\t\t\tcontinue;\n\t\t\t\t}", ""),
+    ("water over capacity is not clamped", "AircHydro.java",
+     "if (w >= full * (1 - 1.0e-12)) {", "if (w == full) {"),
+    ("tree shortcut adds the wrong moment", "AircBvh.java",
+     "mx += mom[o];", "mx += mom[o + 1];"),
+    ("pool level solve without its bisection bracket", "AircHydro.java",
+     "eta = next > lo && next < hi ? next : 0.5 * (lo + hi);\n\t\t}\n\t\treturn 0.5 * (lo + hi);", "eta = next;\n\t\t}\n\t\treturn 0.5 * (lo + hi);"),
+    ("pool water weight solve without its bisection bracket", "AircHydro.java",
+     "eta = next > lo && next < hi ? next : 0.5 * (lo + hi);\n\t\t\t}\n\t\t\tif (level != null)", "eta = next;\n\t\t\t}\n\t\t\tif (level != null)"),
+    ("boxes of any size (a long step of the job)", "AircSegmenter.java",
+     "public static final int MAX_RUN = 64, MAX_SLAB = 2048, MAX_BOX = 8192;", "public static final int MAX_RUN = 1 << 30, MAX_SLAB = 1 << 30, MAX_BOX = 1 << 30;"),
+    ("box level solve without its bisection bracket", "AircClip.java",
+     "d = nd > lo && nd < hi ? nd : 0.5 * (lo + hi);", "d = nd;"),
+    ("water centroid frozen at the unit's centre (no free surface)", "AircHydro.java",
+     "px += bv * b.x0 + s[AircClip.MX];\n\t\t\t\t\tpy += bv * b.y0 + s[AircClip.MY];\n\t\t\t\t\tpz += bv * b.z0 + s[AircClip.MZ];",
+     "px += bv * 0.5 * (b.x0 + b.x1);\n\t\t\t\t\tpy += bv * 0.5 * (b.y0 + b.y1);\n\t\t\t\t\tpz += bv * 0.5 * (b.z0 + b.z1);"),
+    ("unit boxes grow in y without checking the whole layer", "AircSegmenter.java",
+     "for (int zz = z; zz < z1; zz++) {\n\t\t\t\t\tint row = x + nx * (zz + nz * y1);\n\t\t\t\t\tfor (int k = 0; k < x1 - x; k++) if (cell[row + k] != UNASSIGNED) break grow;",
+     "for (int zz = z; zz < z + 1; zz++) {\n\t\t\t\t\tint row = x + nx * (zz + nz * y1);\n\t\t\t\t\tfor (int k = 0; k < x1 - x; k++) if (cell[row + k] != UNASSIGNED) break grow;"),
+    ("shared openings listed from both units", "AircSegmenter.java",
+     "if (!positive && other >= 0) other = none;", ""),
+    ("pockets never given to the exterior", "AircSegmenter.java",
+     "if (tail - compStart <= NOOK_MAX && compFaces >= tail - compStart) {", "if (false) {"),
+    ("buoyancy tree skips nodes that start under water", "AircBvh.java",
+     "if (lo >= 0) continue;\n\t\t\tdouble hi", "if (lo >= -1) continue;\n\t\t\tdouble hi"),
+    ("heel sign of the pose", "AircPose.java",
+     "uz = -ct * sh;", "uz = ct * sh;"),
+    ("righting arm over the hull's mass only", "AircStability.java",
+     "return -r[1] * mass / (mass + density * flooded);", "return -r[1];"),
+    ("equilibrium accepts an unstable attitude", "AircStability.java",
+     "if (small && restoring) {", "if (small) {"),
+]
+
+
+def main():
+    javac, java = tools()
+    if not javac:
+        print("SKIP no javac")
+        return 2
+    sources = sorted(SRC.glob("*.java"))
+    check(len(sources) >= 11, "production sources present (%d files in airc/)" % len(sources))
+    bad = [p.name for p in sources if any(t in p.read_text(encoding="utf-8") for t in ("net.minecraft", "net.minecraftforge", "org.valkyrienskies", "org.joml"))]
+    check(not bad, "the core has no Minecraft / Forge / VS / JOML types %s" % bad)
+    nested = [p.name for p in sources if any(l.startswith(("\t", " ")) and (" class " in l or " interface " in l or " enum " in l or " record " in l)
+                                             and not l.strip().startswith(("*", "//")) for l in p.read_text(encoding="utf-8").splitlines())]
+    check(not nested, "top-level classes only %s" % nested)
+    statics = []
+    for p in sources:
+        for l in p.read_text(encoding="utf-8").splitlines():
+            s = l.strip()
+            if s.startswith(("private static", "static", "public static")) and "final" not in s and "(" not in s and s.endswith(";"):
+                statics.append(p.name + ": " + s)
+    check(not statics, "no static mutable state %s" % statics)
+
+    with tempfile.TemporaryDirectory(prefix="airc_core_") as tmp:
+        tmp = Path(tmp)
+        out = tmp / "base"
+        out.mkdir()
+        err = build(javac, out, sources, "AircCoreChecks")
+        check(not err, "production core + checks compile (javac --release 17)" + ("\n" + err[:2000] if err else ""))
+        if err:
+            return summary()
+        code, text = run(java, out, "AircCoreChecks")
+        for line in text.splitlines():
+            if line.startswith(("PASS", "FAIL", "INFO", "AIRC_CORE")):
+                print("  " + line)
+            elif line.strip():
+                print("  ! " + line)
+        tail = [l for l in text.splitlines() if l.startswith("AIRC_CORE")]
+        check(code == 0 and tail and tail[-1].endswith("fail=0"), "Java checks: %s" % (tail[-1] if tail else "no summary (exit %d)" % code))
+
+        if "--no-mutations" not in sys.argv:
+            for name, file, old, new in MUTATIONS:
+                text = (SRC / file).read_text(encoding="utf-8")
+                if text.count(old) != 1:
+                    check(False, "mutation '%s': its source text occurs %d times in %s (must be once)" % (name, text.count(old), file))
+                    continue
+                mdir = tmp / "mut"
+                msrc = tmp / "mutsrc"
+                for d in (mdir, msrc):
+                    shutil.rmtree(d, ignore_errors=True)
+                    d.mkdir()
+                files = []
+                for p in sources:
+                    q = msrc / p.name
+                    q.write_text(text.replace(old, new) if p.name == file else p.read_text(encoding="utf-8"), encoding="utf-8")
+                    files.append(q)
+                err = build(javac, mdir, files, "AircCoreChecks")
+                if err:
+                    check(False, "mutation '%s' does not compile: %s" % (name, err[:300]))
+                    continue
+                try:
+                    code, mtext = run(java, mdir, "AircCoreChecks", timeout=600)
+                except subprocess.TimeoutExpired:
+                    code, mtext = 1, "FAIL (timed out)"
+                first = next((l for l in mtext.splitlines() if l.startswith("FAIL") or "Exception" in l), "")
+                check(code != 0, "mutation caught: %s -> %s" % (name, first[:160] if first else "NOT CAUGHT"))
+
+        if "--bench" in sys.argv:
+            bdir = tmp / "bench"
+            bdir.mkdir()
+            err = build(javac, bdir, sources, "AircBench")
+            check(not err, "benchmark compiles" + ("\n" + err[:2000] if err else ""))
+            if not err:
+                r = subprocess.run([java, "-Xss16m", "-Xmx2g", "-cp", str(bdir), "AircBench"], capture_output=True, text=True, timeout=1800)
+                for line in (r.stdout + r.stderr).splitlines():
+                    if line.strip() and "JAVA_TOOL_OPTIONS" not in line:
+                        print("  " + line)
+                check(r.returncode == 0, "benchmark budgets met (exit %d)" % r.returncode)
+    return summary()
+
+
+def summary():
+    print("test_airc_core: %d passed, %d failed" % (PASS, FAIL))
+    return 1 if FAIL else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
