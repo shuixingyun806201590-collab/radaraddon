@@ -33,6 +33,8 @@ public final class CampaignGroundPlatoon {
 	public int zone;
 	/** PL-016 S5: a defenders' platoon's last goal reason (logged when it changes). */
 	public String siegeWhy = "";
+	/** CZ-G: a stronghold's counterattack platoon (it marches on its site zone's road net; its goal is CampaignContestGround's). */
+	public boolean contest;
 	/** GV-21 shared vision: soldier sightings that cued this platoon, and its own sightings passed to the soldiers (diagnostics). */
 	public int cued, shared;
 	public double homeX, homeZ;

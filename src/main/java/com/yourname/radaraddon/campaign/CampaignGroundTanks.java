@@ -169,7 +169,14 @@ public final class CampaignGroundTanks {
 	 * exists only during a siege and is never laid as a static block, whatever ground_ai says).
 	 */
 	public static boolean owns(CampaignSavedData d, CampaignUnit u) {
-		return u != null && u.kind == CampaignKind.T72 && (enabled(d) || CampaignSiegeTanks.siege(u));
+		return u != null && u.kind == CampaignKind.T72 && (enabled(d) || CampaignSiegeTanks.siege(u) || CampaignContestGround.contest(u));   // CZ-G: so is a stronghold's counterattack tank
+	}
+
+	/** The zone whose road net a tank marches on: a town defender's town zone, a counterattack tank's site zone (CZ-G), else its node's. */
+	private static int zoneOf(CampaignSavedData d, CampaignUnit u) {
+		if (CampaignSiegeTanks.siege(u)) return CampaignSiegeTanks.roadZone(u);
+		if (CampaignContestGround.contest(u)) return CampaignContestGround.zone(d, u);
+		return CampaignRuntime.zoneOf(d, u.node);
 	}
 
 	// ------------------------------------------------------------------ tick
@@ -178,11 +185,12 @@ public final class CampaignGroundTanks {
 	static void tick(ServerLevel l, CampaignSavedData d) {
 		if (l.dimension() != Level.OVERWORLD || !VS2ReflectionHelper.isLiveMinecraftLevel(l)) return;
 		if (d.clock % 20 == 0) CampaignSiegeTanks.tick(l, d);   // PL-016 S5: town defenders in / home, before the plan groups them
+		if (d.clock % 20 == 0) CampaignContestGround.tick(l, d);   // CZ-G: a stronghold's counterattack tanks (and squads) in / home
 		boolean all = enabled(d);
 		// PL-016 S5: a town's defenders run as ground AI under ground_ai 0 too (only the node tanks go back to static blocks). The turret
 		// breaker no longer deletes them (11-12 audit: every town tank vanished in sight after three failed turrets): those standing
 		// keep fighting, none is built while it is open (stepOwnBuilds)
-		boolean siege = CampaignSiegeTanks.any(d);
+		boolean siege = CampaignSiegeTanks.any(d) || CampaignContestGround.any(d);   // CZ-G: counterattack tanks run under ground_ai 0 too
 		if (!all) {
 			if (d.clock % 20 == 0 && nodeTanksRunning(d, siege)) revertAll(l, d, siege);
 			sweepAbandoned(l, d);   // builds cut by the switch still end later: their hulls go then
@@ -242,9 +250,12 @@ public final class CampaignGroundTanks {
 		Set<UUID> alive = new HashSet<>();
 		for (CampaignUnit u : d.units.values()) {
 			if (u.kind != CampaignKind.T72 || !u.alive()) continue;
-			if (!all && !CampaignSiegeTanks.siege(u)) continue;
+			boolean contest = CampaignContestGround.contest(u);
+			if (!all && !CampaignSiegeTanks.siege(u) && !contest) continue;
 			alive.add(u.id);
-			int key = com.yourname.radaraddon.campaign.siege.SiegeTankPlan.groupKey(u.node, u.group, u.siegeSector);
+			// CZ-G: a stronghold's counterattack tanks group by site (a negative key of their own, ContestGroundPlan.key)
+			int key = contest ? com.yourname.radaraddon.campaign.contest.ContestGroundPlan.key(com.yourname.radaraddon.campaign.contest.ContestGroundPlan.siteOf(u.group))
+					: com.yourname.radaraddon.campaign.siege.SiegeTankPlan.groupKey(u.node, u.group, u.siegeSector);
 			List<CampaignUnit> g = groups.get(key);
 			if (g == null) {
 				g = new ArrayList<>();
@@ -284,7 +295,8 @@ public final class CampaignGroundTanks {
 				rt.platoon = key;
 				rt.rank = a[2 * i + 1];
 				p.members.add(rt);
-				p.zone = CampaignSiegeTanks.siege(u) ? CampaignSiegeTanks.roadZone(u) : CampaignRuntime.zoneOf(d, u.node);
+				p.zone = zoneOf(d, u);
+				p.contest = CampaignContestGround.contest(u);
 				if (rt.rank == 0) {
 					p.homeX = u.home.x;
 					p.homeZ = u.home.z;
@@ -304,12 +316,14 @@ public final class CampaignGroundTanks {
 				if (g.getKey() < 0) {
 					CampaignUnit lead = p.members.isEmpty() ? null : d.units.get(p.members.get(0).unit);
 					String[] why = {""};
-					double[] goal = lead == null ? null : CampaignSiegeTanks.platoonGoal(lead, p.goalX, p.goalZ, why);
+					// CZ-G: a counterattack platoon goes for the players in its stronghold (CampaignContestGround), a defenders' platoon as S5
+					double[] goal = lead == null ? null : p.contest ? CampaignContestGround.platoonGoal(d, lead, p.goalX, p.goalZ, why)
+							: CampaignSiegeTanks.platoonGoal(lead, p.goalX, p.goalZ, why);
 					p.goalX = goal != null ? goal[0] : Double.NaN;
 					p.goalZ = goal != null ? goal[1] : Double.NaN;
 					if (!why[0].equals(p.siegeWhy)) {
 						p.siegeWhy = why[0];
-						RadarAddonMod.LOGGER.info("[Siege] S5 platoon {} ({} tanks, {}): {}{}", p.key, p.members.size(), p.real ? "real" : "virtual", why[0],
+						RadarAddonMod.LOGGER.info(p.contest ? "[Contest] platoon {} ({} tanks, {}): {}{}" : "[Siege] S5 platoon {} ({} tanks, {}): {}{}", p.key, p.members.size(), p.real ? "real" : "virtual", why[0],
 								goal == null ? "" : String.format(Locale.ROOT, " - goal %.0f,%.0f", goal[0], goal[1]));
 					}
 					continue;
@@ -463,7 +477,7 @@ public final class CampaignGroundTanks {
 		double gx = Double.isNaN(p.goalX) ? p.homeX : p.goalX, gz = Double.isNaN(p.goalZ) ? p.homeZ : p.goalZ;
 		if (Math.hypot(gx - lead.pos.x, gz - lead.pos.z) < 30.0 && !p.march.active()) return;
 		if (!p.march.active() || Math.hypot(p.march.goalX - gx, p.march.goalZ - gz) > 30.0) {
-			GroundRoadNet net = p.node < 0 ? null : ROADS.get(p.zone);   // PL-016 S5: in town, straight
+			GroundRoadNet net = p.node < 0 && !p.contest ? null : ROADS.get(p.zone);   // PL-016 S5: in town, straight; CZ-G: on the road net
 			p.march.plan(net == null ? null : net.graph, lead.pos.x, lead.pos.z, gx, gz, RULES);
 		}
 		p.march.advance(1.0, RULES);
@@ -922,7 +936,7 @@ public final class CampaignGroundTanks {
 		rt.tac = new GroundTacUnit(sid, id, pilot, tacRules, gun, navBudget);
 		rt.tac.label = String.valueOf(u.contact);   // GV-21 P4: the id the log lines name
 		rt.tac.home(u.home.x, u.home.z);
-		rt.tac.zone = CampaignSiegeTanks.siege(u) ? CampaignSiegeTanks.roadZone(u) : CampaignRuntime.zoneOf(CampaignSavedData.get(l), u.node);
+		rt.tac.zone = zoneOf(CampaignSavedData.get(l), u);
 		rt.immobile = HOLD_TASK.equals(u.task);
 		rt.why = "";
 	}
@@ -947,7 +961,9 @@ public final class CampaignGroundTanks {
 		formation(p);
 		// PL-016 S5 (11-12 audit): a town's defenders whose siege is over hold their fire until they leave out of the players' sight
 		CampaignUnit first = d.units.get(p.members.get(0).unit);
-		p.nObs = p.node < 0 && CampaignSiegeTanks.standDown(first) ? 0 : GroundTacSense.gather(l, p.homeX, p.homeZ, RULES.senseReach, p.obs);
+		// CZ-G: a stronghold's counterattack tanks whose wave is over hold their fire too, driving back down the road
+		p.nObs = p.node < 0 && (CampaignSiegeTanks.standDown(first) || CampaignContestGround.standDown(d, first)) ? 0
+				: GroundTacSense.gather(l, p.homeX, p.homeZ, RULES.senseReach, p.obs);
 		int sightZone = p.node < 0 && first != null ? SiegeTankPlan.zoneOf(first.group) : -1;
 		if (sightZone >= 0) cueFromSoldiers(p, sightZone, gameTime);
 		if (p.formation != null) {
@@ -1348,9 +1364,14 @@ public final class CampaignGroundTanks {
 		}
 	}
 
-	/** ground_ai 0 with node tanks still run as ground AI (keepSiege: the towns' defenders are not counted). */
+	/** A tank that stays ground AI under ground_ai 0: a town's defender (S5), a stronghold's counterattack tank (CZ-G). */
+	private static boolean kept(@Nullable CampaignUnit u) {
+		return CampaignSiegeTanks.siege(u) || CampaignContestGround.contest(u);
+	}
+
+	/** ground_ai 0 with node tanks still run as ground AI (keepSiege: the towns' defenders and counterattack tanks are not counted). */
 	private static boolean nodeTanksRunning(CampaignSavedData d, boolean keepSiege) {
-		for (CampaignGroundTank rt : TANKS.values()) if (!keepSiege || !CampaignSiegeTanks.siege(d.units.get(rt.unit))) return true;
+		for (CampaignGroundTank rt : TANKS.values()) if (!keepSiege || !kept(d.units.get(rt.unit))) return true;
 		return false;
 	}
 
@@ -1361,7 +1382,7 @@ public final class CampaignGroundTanks {
 	private static void revertAll(ServerLevel l, CampaignSavedData d, boolean keepSiege) {
 		for (CampaignGroundTank rt : new ArrayList<>(TANKS.values())) {
 			CampaignUnit u = d.units.get(rt.unit);
-			if (keepSiege && CampaignSiegeTanks.siege(u)) continue;
+			if (keepSiege && kept(u)) continue;
 			if (u != null) {
 				Object ship = u.shipId == 0 ? null : VsPhysics.shipById(l, u.shipId);
 				if (ship != null && com.yourname.radaraddon.blueprint.BlueprintIO.hasPlayerOnShip(l, ship)) continue;
