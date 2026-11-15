@@ -19,7 +19,7 @@ public final class AircEquilibrium {
 	/** Hydrostatic evaluations spent; {@link #exhausted} = the search stopped at its limit of them without an answer. */
 	public int evaluations;
 	public boolean exhausted;
-	/** The attitude found is past 80 degrees of heel: the hull lies on its side or upside down. */
+	/** The hull's up is more than 80 degrees off the world's (by heel, trim or both): it lies on its side, stands on end or is upside down. */
 	public boolean capsized;
 
 	@Override

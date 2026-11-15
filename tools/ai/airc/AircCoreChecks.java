@@ -43,6 +43,7 @@ public final class AircCoreChecks {
 		robustness();
 		roomsAndThroats();
 		shipGroundTruth();
+		AircPoolChecks.run();
 		kernelPathsAndPose();
 		capsizeAndLimits();
 		poolLevelRoundTrip();
@@ -723,7 +724,7 @@ public final class AircCoreChecks {
 
 	static boolean same(AircTopology a, AircTopology b) {
 		return Arrays.equals(a.units, b.units) && Arrays.equals(a.portals, b.portals) && Arrays.equals(a.envelope, b.envelope) && Arrays.equals(a.cellUnit, b.cellUnit)
-				&& a.solidCells == b.solidCells && a.interiorCells == b.interiorCells;
+				&& Arrays.equals(a.unitPool, b.unitPool) && a.solidCells == b.solidCells && a.interiorCells == b.interiorCells;
 	}
 
 	static void slicedEqualsWhole() {
@@ -1135,6 +1136,17 @@ public final class AircCoreChecks {
 			check(e.converged && e.stable && !e.exhausted && Math.abs(Math.abs(e.heel) - Math.PI / 2) < 1.0e-6 && Math.abs(e.trim) < 1.0e-6 && e.capsized
 					&& Math.abs(rr[0]) < 1.0e-8 && Math.abs(rr[1]) < 1.0e-8 && Math.abs(rr[2]) < 1.0e-8, "4.8 a tall narrow box " + D + " deep " + B + " wide rests on its side, level, with no torque left");
 		}
+		// a slab standing on its long edge, thin fore and aft (10 long, 30 deep, 26 wide): it falls over by trim, not by heel
+		{
+			Hull h = new Hull(10, 30, 26).fill(0, 0, 0, 10, 30, 26, true);
+			AircTopology t = AircSegmenter.run(h.grid());
+			AircStability st = new AircStability(t, new double[0], 0.25 * rho * 10 * 30 * 26, P + 5, P + 15, P + 13, rho, 0);
+			AircEquilibrium e = st.solve(null);
+			System.out.println("INFO slab 10x30x26 at a quarter of water's density: " + e);
+			// at a trim of 90 degrees heel and trim are no longer two different turns: the search does not settle there and says so
+			check(Math.abs(e.heel) < Math.toRadians(80) && Math.abs(e.trim) > Math.toRadians(80) && e.capsized,
+					"4.8 a hull that falls on its end by trim (its heel under 80 degrees) is reported capsized");
+		}
 		// ship-like boxes with any centre of gravity: an answer every time (a stable attitude, or the limit reported), within the limit
 		Random r = new Random(8);
 		int cases = 300, answered = 0, exhausted = 0, wrong = 0, maxEvals = 0, capsized = 0;
@@ -1193,6 +1205,18 @@ public final class AircCoreChecks {
 	// ---------------------------------------------------------------- bad input never becomes NaN in the forces
 
 	static void robustness() {
+		// a bitmap without the free margin (a hollow box filling the whole grid) is refused, not read past its edge
+		AircGrid tight = new AircGrid(8, 8, 8, 0, 0, 0);
+		for (int y = 0; y < 8; y++) for (int z = 0; z < 8; z++) for (int x = 0; x < 8; x++) {
+			tight.setBlock(x, y, z, x == 0 || y == 0 || z == 0 || x == 7 || y == 7 || z == 7);
+		}
+		boolean refused = false;
+		try {
+			AircSegmenter.run(tight);
+		} catch (IllegalArgumentException e) {
+			refused = true;
+		}
+		check(refused, "4.9 a bitmap with solid cells in its outer margin is refused");
 		Hull h = new Hull(13, 6, 7).shell(0, 0, 0, 13, 6, 7).fill(6, 1, 1, 7, 5, 6, true);
 		AircTopology t = AircSegmenter.run(h.grid());
 		AircForce f = new AircForce();

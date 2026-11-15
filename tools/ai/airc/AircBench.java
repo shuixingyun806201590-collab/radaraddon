@@ -10,8 +10,8 @@ import java.util.Arrays;
 
 /**
  * AIRC-1 benchmark (python tools/ai/test_airc_core.py --bench): curved warship hulls (AircTestShips) of about a million grid cells and
- * a small one; the cost of cutting them into rooms and units, and of one hydrostatic evaluation intact and with pools half full. Exits 1 when a
- * budget of the card is missed.
+ * a small one; the cost of cutting them into pools and units, and of one hydrostatic evaluation intact and with pools half full; the
+ * longest step of the job on awkward geometry. Exits 1 when a budget of the card is missed.
  */
 public final class AircBench {
 	static boolean ok = true;
@@ -24,7 +24,8 @@ public final class AircBench {
 	}
 
 	/**
-	 * {best total ns, the longest step ns, steps, the stage of that step}: 3 warm-up runs, then 9 measured. A step's time is taken as
+	 * {best total ns, the longest step ns, steps, the stage of that step, the longest step but the last and its stage, the last step}: 3
+	 * warm-up runs, then 9 measured. A step's time is taken as
 	 * its shortest over the measured runs (the same work every run: what is left is the work, not a pause of the JVM), the longest step
 	 * is the largest of those.
 	 */
@@ -58,9 +59,13 @@ public final class AircBench {
 				for (int i = 0; i < n; i++) stepMin[i] = Math.min(stepMin[i], times[i]);
 			}
 		}
-		int worst = 0;
-		for (int i = 0; i < stepMin.length; i++) if (stepMin[i] > stepMin[worst]) worst = i;
-		return new long[]{best, stepMin[worst], stepMin.length, stepPhase[worst]};
+		int worst = 0, before = 0;
+		for (int i = 0; i < stepMin.length; i++) {
+			if (stepMin[i] > stepMin[worst]) worst = i;
+			if (i < stepMin.length - 1 && stepMin[i] > stepMin[before]) before = i;
+		}
+		// the last call is the putting together of the result, one piece of work
+		return new long[]{best, stepMin[worst], stepMin.length, stepPhase[worst], stepMin[before], stepPhase[before], stepMin[stepMin.length - 1]};
 	}
 
 	/**
@@ -68,6 +73,11 @@ public final class AircBench {
 	 * hull rolling 3 degrees and pitching half a degree round it and heaving a little: every call a new pose.
 	 */
 	static double[] hydro(AircTopology t, double[] water, double draft, double heelDeg, int calls) {
+		return hydro(t, water, draft, heelDeg, calls, true);
+	}
+
+	/** The same; without the displaced volume it is the water weight alone (what a physics step runs when the buoyancy is left to the game). */
+	static double[] hydro(AircTopology t, double[] water, double draft, double heelDeg, int calls, boolean displaced) {
 		AircForce f = new AircForce();
 		double[] level = new double[t.pools()];
 		long[] ns = new long[calls];
@@ -78,7 +88,7 @@ public final class AircBench {
 				double heel = Math.toRadians(heelDeg + 3 * Math.sin(i * 0.013)), trim = Math.toRadians(3 + 0.5 * Math.sin(i * 0.007));
 				AircPose p = AircPose.ofAngles(heel, trim, 0, cx, cy, cz, 0.2 * Math.sin(i * 0.011));
 				long a = System.nanoTime();
-				AircHydro.buoyancy(t, p, f);
+				if (displaced) AircHydro.buoyancy(t, p, f);
 				if (water != null) AircHydro.floodWeight(t, water, p, level, f);
 				ns[i] = System.nanoTime() - a;
 				sink += f.dispVol + f.waterMx;
@@ -144,23 +154,46 @@ public final class AircBench {
 			double[] water = halfFull(t, count);
 			for (double heel : new double[]{0, 10, 30}) {
 				double[] wet = hydro(t, water, draft, heel, 60000);
-				if (count == 64) worstWet = Math.max(worstWet, wet[0]);
 				System.out.printf("%s: hydrostatics with %d pools half full, heel %2.0f deg: mean %.2f us, p99 %.2f us%n", name, (int) wet[3], heel, wet[0] / 1000, wet[1] / 1000);
+				if (count != 64) continue;
+				double[] alone = hydro(t, water, draft, heel, 60000, false);
+				worstWet = Math.max(worstWet, alone[0]);
+				System.out.printf("%s: water weight alone, %d pools half full, heel %2.0f deg: mean %.2f us, p99 %.2f us%n", name, (int) alone[3], heel, alone[0] / 1000, alone[1] / 1000);
 			}
 		}
 		long alloc = allocated(t, halfFull(t, 64));
 		System.out.println(name + ": 20000 evaluations allocated " + alloc + " bytes");
 		if (budgets) {
-			// the budgets are for the design scale of a million grid cells; a bigger grid gets them in proportion
+			// the whole job's budget is for the design scale of a million grid cells; a bigger grid gets it in proportion. What a tick or
+			// a physics step pays (one step of the job, one evaluation) is not scaled.
 			double scale = Math.max(1.0, g.cells() / 1.0e6);
 			String note = scale > 1 ? String.format(" x %.2f for %d cells", scale, g.cells()) : "";
 			budget(seg[0] <= 60_000_000L * scale, name + " segmentation <= 60 ms in all" + note);
 			budget(seg[1] <= 500_000L, name + " no segmentation step of " + STEP + " cells over 0.5 ms");
-			budget(worstIntact <= 20_000 * scale, name + " hydrostatics intact <= 20 us a call (mean, the worst of heel 0 / 10 / 30)" + note);
-			budget(worstWet <= 60_000 * scale, name + " water weight of 64 pools half full <= 60 us a call (mean, the worst of the three heels)" + note);
+			budget(worstIntact <= 20_000, name + " hydrostatics intact <= 20 us a call (mean, the worst of heel 0 / 10 / 30)");
+			budget(worstWet <= 60_000, name + " water weight of 64 pools half full <= 60 us a call (alone, as a physics step runs it; mean, the worst of the three heels)");
 			budget(t.units.length <= 4096, name + " at most 4096 units");
 			budget(alloc == 0, name + " the hydrostatic evaluation allocates nothing");
 		}
+	}
+
+	/** Geometry made to be awkward: the job's longest step must stay under the same half millisecond. */
+	static void awkward(String name, AircGrid g) {
+		AircTopology[] out = new AircTopology[1];
+		long[] seg = segment(g, out);
+		System.out.printf("%s: grid %d cells, interior %d, %d units, %d portals, %d pools; segmentation %.2f ms, the longest step before the last %.3f ms (stage %d); the last (putting the result together) %.3f ms%n",
+				name, g.cells(), out[0].interiorCells, out[0].units.length, out[0].portals.length, out[0].pools(), seg[0] / 1.0e6, seg[4] / 1.0e6, seg[5], seg[6] / 1.0e6);
+		budget(seg[4] <= 500_000L, name + " no segmentation step of " + STEP + " cells over 0.5 ms (but the last: one piece of work, linear in the units and portals)");
+	}
+
+	static AircGrid noise(int nx, int ny, int nz, double solid, long seed) {
+		java.util.Random r = new java.util.Random(seed);
+		AircGrid g = AircGrid.ofBounds(0, 0, 0, nx - 1, ny - 1, nz - 1);
+		for (int y = 0; y < ny; y++) for (int z = 0; z < nz; z++) for (int x = 0; x < nx; x++) {
+			boolean shell = x == 0 || y == 0 || z == 0 || x == nx - 1 || y == ny - 1 || z == nz - 1;
+			if (shell || r.nextDouble() < solid) g.setBlock(x, y, z, true);
+		}
+		return g;
 	}
 
 	public static void main(String[] args) {
@@ -168,6 +201,10 @@ public final class AircBench {
 		report("ship B (60 x 10 x 12)", AircTestShips.ship(60, 10, 12, 4).grid, 4, false);
 		report("ship A (300 x 40 x 50)", AircTestShips.ship(300, 40, 50, 12).grid, 14, true);
 		report("ship C (360 x 46 x 56, over a million cells)", AircTestShips.ship(360, 46, 56, 16).grid, 16, true);
+		awkward("crossed beams, 60 layers of 20 slots", AircPoolChecks.lattice(60, 20).grid());
+		awkward("crossed beams, 40 layers of 3 slots", AircPoolChecks.lattice(40, 3).grid());
+		awkward("noise 96 x 40 x 96, a quarter solid", noise(96, 40, 96, 0.25, 11));
+		awkward("noise 96 x 40 x 96, half solid", noise(96, 40, 96, 0.5, 12));
 		if (!ok) System.exit(1);
 	}
 }

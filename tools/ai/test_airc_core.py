@@ -8,7 +8,7 @@ Layers, all on the real production classes of src/main/java/com/yourname/radarad
   2. Mutations of the production source: each must make the checks fail.
   3. --bench: tools/ai/airc/AircBench.java, the budgets of the card.
 
-Run: python tools/ai/test_airc_core.py [--bench] [--no-mutations]
+Run: python tools/ai/test_airc_core.py [--bench] [--no-mutations] [--only <part of a mutation's name>]
 """
 import os
 import shutil
@@ -44,7 +44,9 @@ def tools():
 
 def build(javac, out, sources, main):
     """Compile the (possibly mutated) production sources with one test main; returns the compiler's stderr or ''."""
-    files = [str(p) for p in sources] + [str(TESTS / "AircTestShips.java"), str(TESTS / (main + ".java"))]
+    files = [str(p) for p in sources] + [str(TESTS / "AircTestShips.java"), str(TESTS / "AircPoolChecks.java"), str(TESTS / "AircCoreChecks.java")]
+    if main != "AircCoreChecks":
+        files.append(str(TESTS / (main + ".java")))
     r = subprocess.run([javac, "-nowarn", "-encoding", "UTF-8", "--release", "17", "-d", str(out)] + files, capture_output=True, text=True)
     return "" if r.returncode == 0 else (r.stdout + r.stderr)
 
@@ -84,19 +86,39 @@ MUTATIONS = [
      "if (nz < 0) out[MZ] = sz * v - out[MZ];", ""),
     ("the nearly level axis ignores the plane's slope", "AircClip.java",
      "double dd = d - (actX ? 0 : ax * px) - (actY ? 0 : ay * py) - (actZ ? 0 : az * pz);", "double dd = d - 0.5 * ((actX ? 0 : ax * sx) + (actY ? 0 : ay * sy) + (actZ ? 0 : az * sz));"),
-    ("a throat's cells join the smallest room they touch", "AircSegmenter.java",
-     "if (r >= 0 && (blobBest < 0 || roomVolume[r] > roomVolume[blobBest] || (roomVolume[r] == roomVolume[blobBest] && r < blobBest))) blobBest = r;",
-     "if (r >= 0 && (blobBest < 0 || roomVolume[r] < roomVolume[blobBest] || (roomVolume[r] == roomVolume[blobBest] && r < blobBest))) blobBest = r;"),
-    ("a throat need not open into a pinched space (the gap beside a pillar cuts the room)", "AircSegmenter.java",
-     "if (area[o] > 2 * v && 2 * (side == 1 ? openMinus[o] : openPlus[o]) < area[o]) return true;", "if (area[o] > 2 * v) return true;"),
-    ("a passage is not followed along its length", "AircSegmenter.java",
-     "if (area[o] >= v && area[o] <= 2 * v && opens(o, side, v, depth + 1)) return true;", ""),
-    ("no throats at all (every connected space one room)", "AircSegmenter.java",
-     "public static final int THROAT_MAX = 64;", "public static final int THROAT_MAX = 0;"),
+    ("no necks at all (every connected space one pool)", "AircSegmenter.java",
+     "public static final int NECK_MAX = 64;", "public static final int NECK_MAX = 0;"),
+    ("the sections across the last axis are not taken in (a hatch in a deck is not seen)", "AircSegmenter.java",
+     "int a = lastArea[queue[c]];\n\t\t\tif (a < sect[c]) sect[c] = (byte) a;\n\t\t}\n\t\tpos = c;\n\t\tif (c == n) {\n\t\t\tpos = 0;\n\t\t\taxisStep++;",
+     "int a = lastArea[queue[c]];\n\t\t}\n\t\tpos = c;\n\t\tif (c == n) {\n\t\t\tpos = 0;\n\t\t\taxisStep++;"),
+    ("a level's patch goes to the worst basin beside it (a doorway joins the smaller room)", "AircSegmenter.java",
+     "if (r != patchBest && better(r, patchBest)) patchBest = r;", "if (r != patchBest && (patchBest < 0 || better(patchBest, r))) patchBest = r;"),
+    ("every basin is weak (all that touch are joined: no pools)", "AircSegmenter.java",
+     "return RANK_NEED * level > bQ[r];", "return true;"),
+    ("a basin stands as a room on its width alone, however few cells (the first cut asks no volume)", "AircSegmenter.java",
+     "int q = Math.min(RANK_LEVEL * level, RANK_VOLUME * bVol[r]);", "int q = RANK_LEVEL * level;"),
+    ("an opening over the cap is kept", "AircSegmenter.java",
+     "if (t > NECK_MAX) {\n\t\t\t\ttooBig[tooBigN++] = i;\n\t\t\t\tcontinue;\n\t\t\t}", ""),
+    ("a pool need only be as wide as its opening, not one and a half times", "AircSegmenter.java",
+     "return 2 * rCert[r] >= 3 * t || 2 * rExact[r] >= 3 * t;", "return rCert[r] >= t || rExact[r] >= t;"),
+    ("a pool's width is taken from its units alone (no exact search)", "AircSegmenter.java",
+     "if (rExact[r] != -1 || 2 * rCert[r] >= 3 * t || 2 * widestPossible(r) < 3 * t) return;", "if (true) return;"),
+    ("the exact width looks along two axes only", "AircSegmenter.java",
+     "if (++wAxis == 3) {", "if (++wAxis == 2) {"),
+    ("the exact width takes a square for a box however short the run of planes", "AircSegmenter.java",
+     "int side = stackHeight[sp], face = side * Math.min(side, w - stackStart[sp]);", "int side = stackHeight[sp], face = side * side;"),
+    ("a pool too narrow for an opening joins the pool across its smallest opening", "AircSegmenter.java",
+     "if (was < 0 || t > rPartnerArea[r] ||", "if (was < 0 || t < rPartnerArea[r] ||"),
+    ("all the portals between two pools are one opening (six doors make a hole of 12)", "AircSegmenter.java",
+     "if (touching(p, portals.get(bet[parts[j]]))) gjoin(parts[i], parts[j]);", "gjoin(parts[i], parts[j]);"),
+    ("the pieces of an opening are judged one by one", "AircSegmenter.java",
+     "return positive >= 1;", "return false;"),
+    ("a bitmap without its margin is taken as it is", "AircSegmenter.java",
+     "if (x < nx && grid.solidAt(row + x)) throw new IllegalArgumentException(", "if (false) throw new IllegalArgumentException("),
+    ("capsized judged by heel alone", "AircStability.java",
+     "e.capsized = p.uy < CAPSIZED_UP;", "e.capsized = Math.abs(heel) > Math.toRadians(80);"),
     ("a box may grow from one room into the next", "AircSegmenter.java",
      "return cell[c] == UNASSIGNED && room[c] == r;", "return cell[c] == UNASSIGNED;"),
-    ("a patch that also touches a narrower one is still a throat (a cabin between two doors)", "AircSegmenter.java",
-     "if (area[o] >= v && area[o] <= 2 * v && opens(o, side, v, depth + 1)) return true;", "if (area[o] <= 2 * v && opens(o, side, v, depth + 1)) return true;"),
     ("the patches of a plane are not joined across rows", "AircSegmenter.java",
      "if (ra != rb) parent[rb] = ra;", ""),
     ("trim torque taken about the ship's own axis (nothing when the hull lies on its side)", "AircStability.java",
@@ -178,7 +200,10 @@ def main():
         check(code == 0 and tail and tail[-1].endswith("fail=0"), "Java checks: %s" % (tail[-1] if tail else "no summary (exit %d)" % code))
 
         if "--no-mutations" not in sys.argv:
+            only = sys.argv[sys.argv.index("--only") + 1] if "--only" in sys.argv else ""
             for name, file, old, new in MUTATIONS:
+                if only not in name:
+                    continue
                 text = (SRC / file).read_text(encoding="utf-8")
                 if text.count(old) != 1:
                     check(False, "mutation '%s': its source text occurs %d times in %s (must be once)" % (name, text.count(old), file))

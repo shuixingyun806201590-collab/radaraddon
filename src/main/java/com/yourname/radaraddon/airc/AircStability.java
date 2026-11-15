@@ -39,6 +39,7 @@ public final class AircStability {
 
 	/** The most hydrostatic evaluations one {@link #solve} may spend. */
 	public static final int MAX_EVALUATIONS = 6000;
+	private static final double CAPSIZED_UP = Math.cos(Math.toRadians(80));
 	private int evaluations;
 
 	/**
@@ -174,8 +175,9 @@ public final class AircStability {
 		e.heel = heel;
 		e.trim = trim;
 		e.evaluations = evaluations;
-		e.capsized = Math.abs(heel) > Math.toRadians(80);
 		AircPose p = AircPose.ofAngles(heel, trim, longAxis, cx, cy, cz, h);
+		// by heel, by trim or by both: the hull's up is more than 80 degrees off the world's
+		e.capsized = p.uy < CAPSIZED_UP;
 		AircHydro.buoyancy(t, p, f);
 		e.displaced = f.dispVol;
 		return e;
