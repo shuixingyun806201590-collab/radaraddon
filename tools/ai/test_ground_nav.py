@@ -39,7 +39,7 @@ GAME_LEVEL = SRC / "ai/ground/GroundTerrainLevel.java"
 GAME_COLUMN = SRC / "ai/ground/GroundColumnRead.java"
 CLASSIFY_FILES = ["WorldBlocks.java", "WorldVoxels.java", "WorldClassify.java", "ClassifyCheck.java"]
 CLASSIFY_DEPS = [SRC / "campaign/road/RoadDeck.java", SRC / "campaign/road/RoadMask.java", NAV / "GroundColumnFloor.java", NAV / "GroundCell.java"] + \
-    [SRC / "vehicle/wheel" / (n + ".java") for n in ("TrackCrush", "TrackCrushBlock", "TrackCrushCandidate", "TrackCrushVerdict", "WheelVec",
+    [SRC / "vehicle/wheel" / (n + ".java") for n in ("TrackCrush", "TrackCrushTier", "TrackCrushBlock", "TrackCrushCandidate", "TrackCrushVerdict", "WheelVec",
                                                      "WheelBodyState", "WheelFrame", "WheelTuning", "WheelKind")]
 CLASSIFY_MUTANTS = [
     ("隧道 / 桥面只在路面掩膜半径内取路面（2.5，GV-16 原值）", "WorldClassify.java", "deck.y(x, z, hardRadius);", "deck.y(x, z, 2.5);", "tunnel-shoulder"),

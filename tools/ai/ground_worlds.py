@@ -19,7 +19,7 @@ SRC = REPO / "src/main/java/com/yourname/radaraddon"
 WORLD = REPO / "tools/ai/ground_world"
 # road: field roads (river bridge, ridge tunnel, strait truss sea bridge, hills embankments and cuts); city: a town on real terrain, the capital
 WORLDS = ["road:river", "road:ridge", "road:strait", "road:hills", "city:mc-river-hills", "city:capital"]
-WHEEL = ["TrackCrush", "TrackCrushBlock", "TrackCrushCandidate", "TrackCrushVerdict", "WheelVec", "WheelBodyState", "WheelFrame", "WheelTuning",
+WHEEL = ["TrackCrush", "TrackCrushTier", "TrackCrushBlock", "TrackCrushCandidate", "TrackCrushVerdict", "WheelVec", "WheelBodyState", "WheelFrame", "WheelTuning",
          "WheelKind"]
 
 
