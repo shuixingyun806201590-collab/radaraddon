@@ -21,6 +21,7 @@ public final class StaticLineEvents {
 	public static void onPlayerTick(TickEvent.PlayerTickEvent e) {
 		if (e.phase == TickEvent.Phase.END && e.player instanceof ServerPlayer p) {
 			StaticLineHooks.tick(p);
+			StaticLineHooks.tickFall(p);
 		}
 	}
 
@@ -44,6 +45,7 @@ public final class StaticLineEvents {
 	public static void onLogout(PlayerEvent.PlayerLoggedOutEvent e) {
 		if (e.getEntity() instanceof ServerPlayer p) {
 			StaticLineHooks.unhook(p, null);
+			StaticLineHooks.disarm(p);
 		}
 	}
 
@@ -51,6 +53,7 @@ public final class StaticLineEvents {
 	public static void onDeath(LivingDeathEvent e) {
 		if (e.getEntity() instanceof ServerPlayer p) {
 			StaticLineHooks.unhook(p, null);
+			StaticLineHooks.disarm(p);
 		}
 	}
 
@@ -58,6 +61,7 @@ public final class StaticLineEvents {
 	public static void onDimension(PlayerEvent.PlayerChangedDimensionEvent e) {
 		if (e.getEntity() instanceof ServerPlayer p) {
 			StaticLineHooks.unhook(p, null);
+			StaticLineHooks.disarm(p);
 		}
 	}
 

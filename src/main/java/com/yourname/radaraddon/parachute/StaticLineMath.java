@@ -8,6 +8,31 @@ package com.yourname.radaraddon.parachute;
 public final class StaticLineMath {
 	private StaticLineMath() {}
 
+	/**
+	 * PC-6 r3 (user 11-15 "我希望自动开伞能等人出飞机后 下降50多格再开伞或者玩家也能自己手动开伞"): out of the door the line
+	 * only arms the pack; it opens itself once he has fallen this far below where he left (blocks) - before that he may
+	 * pull it himself (an empty hand, a block, the key) - or sooner if the ground comes within {@link #safeHeight}.
+	 */
+	public static final double FREEFALL = 50.0;
+	/** Ticks between the free fall's countdown on the action bar. */
+	public static final int COUNT_STEP = 10;
+
+	/**
+	 * The height a round canopy pulled at {@code speed} (blocks a tick, falling) needs to slow to a safe touchdown, with a
+	 * margin: ParachuteMath's opening takes about 8 + 9 x speed blocks to come under HARD_LANDING; this asks 12 + 10 x speed.
+	 */
+	public static double safeHeight(double speed) {
+		return 12.0 + 10.0 * Math.max(0.0, speed);
+	}
+
+	/**
+	 * Armed and falling: open now - {@link #FREEFALL} fallen since the door, or the ground ({@code groundBelow}, blocks;
+	 * +inf for none in reach) within {@link #safeHeight} at this {@code speed}; and free to open. Not a number: no.
+	 */
+	public static boolean opensFree(double drop, double groundBelow, double speed, boolean canDeploy) {
+		return canDeploy && (drop >= FREEFALL || groundBelow <= safeHeight(speed));
+	}
+
 	/** The static line's length, snap to pack (blocks; the T-4's 15 ft). */
 	public static final double LINE = 4.5;
 	/** This far from the cable the snap comes off whatever else (creative flight, an elytra, a teleport). */
