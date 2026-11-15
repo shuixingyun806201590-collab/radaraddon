@@ -400,11 +400,11 @@ public final class CityPlanner {
      * its snapshot after a restart, and another planner would give another plan over the half-built one. Raise this whenever a
      * change alters the plan for the same snapshot and seed.
      */
-    public static final int VERSION = 45;  // CITY-39: the ground far from every street given a street of its own (gap streets: the sectors a bay or a pond cut off the rings) (v44: CITY-38: high buildings - the capital 4, a big town 1 - near the middle on the main street, the square and the avenues (v43: CITY-37: a few lots in every town a building site (a pit, piles, walls going up, topped out) (v42: CITY-36: the land round the town as its biome has it - woods, a tree row on the road out, reeds and willows by the water, boulders, dry plants - written softly in the game; earthworks turfed and fields hedged as the land is (v41: CITY-35: every town's edge uneven, not the capital's alone (v40: CITY-34: the grade given back where nothing is built, the capital's rings round its old town only, a grid of blocks beyond out to an uneven edge (radius 300), fields round the town, a tram's span wire only on two masts (v39 and v38 made again as they were: forVersion) (v39: CITY-32: the main street wider (carriageway 13 for 9; a v38 plan is made again as it was: forVersion) (v38: PL-016 S4a: every town's air defence (2 heavy + 3 light pairs), the capital's 20 guns (7 light pairs, it had 10), the guns' muzzles in the plan (v37: CITY-30: the town's style by its ground (v36: CITY-29: the quay on two levels, a marina; v35: CITY-28: the great port's freight line off the station; v34: CITY-27: a bay's or an estuary's great port; v33: CITY-26 (in the game): the plants of ground cut or filled cleared, crane girders joined, a landmark's door along the compass; v32: CITY-26: the ground graded first, slopes run out, steps faced, shores walled and railed, more bridges; v31: CITY-24: the capital's round square, its landmark, avenues and their streets; v30: CITY-21 §11: a street making for its goal no longer circles a knoll; v29: ground made for the airport, its banks, swamps drained, leaks onto it closed; CITY-21 §10: levelled harder; CITY-23: the terminal within; CITY-22: the airport's facilities; CITY-21: the capital's airport; CITY-20: a bigger port; CITY-19: the naval base's own buildings; CITY-18: port-town buildings, roof slots closed; CITY-17: a railway station in every town; CITY-16: junctions paved, step slabs, masonry faces, radius 120; CITY-15: furnished, stairs, doors))))))))
+    public static final int VERSION = 46;  // CITY-40: the capital's grid no side street alongside another nearer than a block of two rows of houses back to back; a turned house on a diagonal front its door in a bay (v45: CITY-39: the ground far from every street given a street of its own (gap streets: the sectors a bay or a pond cut off the rings) (v44: CITY-38: high buildings - the capital 4, a big town 1 - near the middle on the main street, the square and the avenues (v43: CITY-37: a few lots in every town a building site (a pit, piles, walls going up, topped out) (v42: CITY-36: the land round the town as its biome has it - woods, a tree row on the road out, reeds and willows by the water, boulders, dry plants - written softly in the game; earthworks turfed and fields hedged as the land is (v41: CITY-35: every town's edge uneven, not the capital's alone (v40: CITY-34: the grade given back where nothing is built, the capital's rings round its old town only, a grid of blocks beyond out to an uneven edge (radius 300), fields round the town, a tram's span wire only on two masts (v39 and v38 made again as they were: forVersion) (v39: CITY-32: the main street wider (carriageway 13 for 9; a v38 plan is made again as it was: forVersion) (v38: PL-016 S4a: every town's air defence (2 heavy + 3 light pairs), the capital's 20 guns (7 light pairs, it had 10), the guns' muzzles in the plan (v37: CITY-30: the town's style by its ground (v36: CITY-29: the quay on two levels, a marina; v35: CITY-28: the great port's freight line off the station; v34: CITY-27: a bay's or an estuary's great port; v33: CITY-26 (in the game): the plants of ground cut or filled cleared, crane girders joined, a landmark's door along the compass; v32: CITY-26: the ground graded first, slopes run out, steps faced, shores walled and railed, more bridges; v31: CITY-24: the capital's round square, its landmark, avenues and their streets; v30: CITY-21 §11: a street making for its goal no longer circles a knoll; v29: ground made for the airport, its banks, swamps drained, leaks onto it closed; CITY-21 §10: levelled harder; CITY-23: the terminal within; CITY-22: the airport's facilities; CITY-21: the capital's airport; CITY-20: a bigger port; CITY-19: the naval base's own buildings; CITY-18: port-town buildings, roof slots closed; CITY-17: a railway station in every town; CITY-16: junctions paved, step slabs, masonry faces, radius 120; CITY-15: furnished, stairs, doors)))))))))
 
     /** CITY-32: a town planned by this version or by v39 / v38, whose plan this planner makes again exactly (forVersion). */
     public static boolean compatible(int version) {
-        return version == VERSION || version == 44 || version == 43 || version == 42 || version == 41 || version == 40 || version == 39 || version == 38;
+        return version == VERSION || version == 45 || version == 44 || version == 43 || version == 42 || version == 41 || version == 40 || version == 39 || version == 38;
     }
 
     /** CITY-32: the parameters a town planned by {@code version} was planned with (v38: the main street as wide as the others). */
@@ -556,7 +556,7 @@ public final class CityPlanner {
             plan.log.add("landmark misses " + LMWHY.toString().replace(";", ","));
             plan.log.add("lot misses " + LOTWHY.toString().replace(";", ","));
             plan.log.add("landmarks: church " + (1 - churches) + ", park " + (1 - parks) + ", tram stops " + (2 - tramStops) + ", factories " + (factoriesWanted - factories)
-                    + "; tram rails " + (riverTown ? tramAlong(main, hw) : tram(main, hw)) + "; corner details " + corners(hw));
+                    + "; tram rails " + (riverTown ? tramAlong(main, hw) : tram(main, hw)) + "; corner details " + corners(hw) + (p.version >= 46 ? "; door bays " + doorBays : ""));
         }
         spanBridges();
         for (Runnable r : later) r.run();
@@ -570,7 +570,7 @@ public final class CityPlanner {
         lamps(hw);
         if (gradedGround && !p.mut(CityParams.MUT_ROUGH_JOINS)) plan.log.add("steps faced " + faceSteps());   // CITY-26: last, over what every pass left
         // CITY-15: a door left against a wall (a lot cut back to its block: the back door on the next lot's wall) is walled up
-        if (!p.mut(CityParams.MUT_EMPTY_HOUSES)) plan.log.add("doors walled up " + CityInteriors.backDoors(plan, p.mut(CityParams.MUT_ROUGH_JOINS) ? null : this::g));
+        if (!p.mut(CityParams.MUT_EMPTY_HOUSES)) plan.log.add("doors walled up " + CityInteriors.backDoors(plan, p.mut(CityParams.MUT_ROUGH_JOINS) ? null : this::g, p.version >= 46));
         plan.log.add("girders turned " + girders());          // CITY-26 (user 11-05, in the game): the cranes' arms and beams lie as beams
         if (freightLine != null) plan.log.add("freight line touched up " + freightTouchUp());   // CITY-28: last, over what every pass left
         plan.log.add("junction cells ramped " + ramped);
@@ -5317,10 +5317,10 @@ public final class CityPlanner {
                         if (i < 12 || i >= main.n() - 12) break;
                         if (where != null && !where.test(i)) { prev = null; continue; }
                         CityPlan.Street b = branch(main, i, s, hw);
-                        if (b == null || !lay(b, hw)) { prev = null; continue; }
+                        if (b == null || crowded(b, hw) || !lay(b, hw)) { prev = null; continue; }
                         CityPlan.Street laid = plan.streets.get(plan.streets.size() - 1);
                         sides.add(laid);
-                        if (prev != null && !p.mut(CityParams.MUT_SPARSE)) { CityPlan.Street c = crossStreet(prev, laid, hw); if (c != null && lay(c, hw)) cross.add(plan.streets.get(plan.streets.size() - 1)); }
+                        if (prev != null && !p.mut(CityParams.MUT_SPARSE)) { CityPlan.Street c = crossStreet(prev, laid, hw); if (c != null && !crowded(c, hw) && lay(c, hw)) cross.add(plan.streets.get(plan.streets.size() - 1)); }
                         prev = laid;
                     }
                 }
@@ -5333,14 +5333,41 @@ public final class CityPlanner {
                 if (Math.abs(i - centre) < (sqR > 0 ? sqR + 6 : p.plaza + 3)) continue;   // CITY-24: the houses round the square keep their ground
                 if (where != null && !where.test(i)) { prev = null; continue; }
                 CityPlan.Street b = branch(main, i, s, hw);
-                if (b == null || !lay(b, hw)) continue;
+                if (b == null || crowded(b, hw) || !lay(b, hw)) continue;
                 CityPlan.Street laid = plan.streets.get(plan.streets.size() - 1);
                 sides.add(laid);
                 // CITY-4 blocks: a cross street joins this side street's far end to the previous one's, closing a block
-                if (prev != null && !p.mut(CityParams.MUT_SPARSE)) { CityPlan.Street c = crossStreet(prev, laid, hw); if (c != null && lay(c, hw)) cross.add(plan.streets.get(plan.streets.size() - 1)); }
+                if (prev != null && !p.mut(CityParams.MUT_SPARSE)) { CityPlan.Street c = crossStreet(prev, laid, hw); if (c != null && !crowded(c, hw) && lay(c, hw)) cross.add(plan.streets.get(plan.streets.size() - 1)); }
                 prev = laid;
             }
         }
+    }
+
+    /**
+     * CITY-40 (v46; user 11-15 "我觉得你还是要继续精进": the capital's street walls 51 % built, its outer grid's blocks a single row of
+     * houses deep - each facing one street, its back gardens on the next): the grid off the main street, off every radial and on out
+     * from the cross streets came from several combs over the same ground, their streets 17-30 apart where a block of two rows of
+     * houses back to back takes BLOCK_DEPTH. A side or cross street of a comb is not laid when, over half its length, another street
+     * runs alongside it nearer than that (centre to centre): the block stays whole, the street beside it takes houses on both sides.
+     * The capital's alone: a market town's one comb off its main street has no such overlap, and there the street dropped was the
+     * checks' coast town's way down to its shore (no quay street, no second haven, no lighthouse after it).
+     */
+    static final int BLOCK_DEPTH = 34;
+    /** CITY-40: turned houses whose door stands in a bay (the log's "door bays"). */
+    private int doorBays;
+
+    private boolean crowded(CityPlan.Street st, int hw) {
+        if (p.version < 46 || !p.capital || p.mut(CityParams.MUT_THIN_BLOCKS)) return false;
+        int w = half(st, hw) + p.pavement, near = 0, n = 0;
+        for (int i = w + 6; i < st.n() - 3; i += 3) {
+            n++;
+            boolean hit = false;
+            for (int side = -1; side <= 1 && !hit; side += 2)
+                for (int k = w + 2; k <= BLOCK_DEPTH - w && !hit; k++)
+                    if (plan.street.containsKey(CityPlan.cell((int) Math.round(st.x[i] - st.dz[i] * side * k), (int) Math.round(st.z[i] + st.dx[i] * side * k)))) hit = true;
+            if (hit) near++;
+        }
+        return n > 0 && near * 2 > n;
     }
 
     /**
@@ -5369,11 +5396,11 @@ public final class CityPlanner {
             for (int i = 6; i < cs.n() - 6 && added < cap; i += p.branchEvery) {
                 if (Math.hypot(cs.x[i] - cx, cs.z[i] - cz) > p.radius - 35) continue;   // no room for a block beyond it
                 CityPlan.Street b = river ? branch(cs, i, out, hw, Math.atan2(nz * out, nx * out), p.branchEvery / 3 + 1) : branch(cs, i, out, hw);
-                if (b == null || !lay(b, hw)) continue;
+                if (b == null || crowded(b, hw) || !lay(b, hw)) continue;
                 CityPlan.Street laid = plan.streets.get(plan.streets.size() - 1);
                 sides.add(laid);
                 added++;
-                if (prev != null) { CityPlan.Street c2 = crossStreet(prev, laid, hw); if (c2 != null && lay(c2, hw)) { cross.add(plan.streets.get(plan.streets.size() - 1)); added++; } }
+                if (prev != null) { CityPlan.Street c2 = crossStreet(prev, laid, hw); if (c2 != null && !crowded(c2, hw) && lay(c2, hw)) { cross.add(plan.streets.get(plan.streets.size() - 1)); added++; } }
                 prev = laid;
             }
         }
@@ -6581,6 +6608,34 @@ public final class CityPlanner {
                     }
                     double dd = Math.abs(f.u(x, z) - width / 2.0);
                     if (dd < best && dd < width / 2.0 - 1) { best = dd; door = c; }
+                }
+                // CITY-40 (v46): a front at about 45 degrees is a staircase of corners - no cell of it stands in a straight piece of
+                // wall, and the capital's four diagonal avenues out of its square had their street walls 17-57 % built, every turned
+                // house along them refused for its door. The door gets a bay: of a front cell with a room behind it and the wall on
+                // one side of it, the cell on the other side is taken into the house (free ground, the lot's relief), the wall straight
+                // on both sides of the door
+                if (door == Long.MIN_VALUE && p.version >= 46 && !p.mut(CityParams.MUT_CORNER_DOOR) && !p.mut(CityParams.MUT_NO_DOOR_BAY)) {
+                    long bay = Long.MIN_VALUE;
+                    for (long c : cells) {
+                        int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
+                        long o = CityPlan.cell(x + step[0], z + step[1]);
+                        if (f.v(x, z) > 1.6 || cells.contains(o)) continue;
+                        Integer ol = plan.street.get(o);
+                        if ((ol == null || Math.abs(ol - lev0) > 1) && !paved.contains(o)) continue;
+                        int ix = x - step[0], iz = z - step[1];
+                        boolean room = cells.contains(CityPlan.cell(ix, iz));
+                        for (int[] d : CityAngled.STEP) if (!cells.contains(CityPlan.cell(ix + d[0], iz + d[1]))) room = false;
+                        long a = CityPlan.cell(x + side[0], z + side[1]), b = CityPlan.cell(x - side[0], z - side[1]);
+                        boolean ha = cells.contains(a), hb = cells.contains(b);
+                        if (!room || ha == hb) continue;                // the wall on both sides already, or on neither
+                        long add = ha ? b : a;
+                        int ax = CityPlan.cellX(add), az = CityPlan.cellZ(add), gr = g(ax, az);
+                        if (!inside(ax, az) || wet(ax, az) || plan.street.containsKey(add) || lots.contains(add) || taken.contains(add)
+                                || cells.contains(CityPlan.cell(ax + step[0], az + step[1])) || gr - lev0 > p.maxCut - 1 || lev0 - gr > p.maxFill - 1) continue;
+                        double dd = Math.abs(f.u(x, z) - width / 2.0);
+                        if (dd < best && dd < width / 2.0 - 1 || dd == best && door != Long.MIN_VALUE && c < door) { best = dd; door = c; bay = add; }
+                    }
+                    if (door != Long.MIN_VALUE) { cells.add(bay); paved.remove(bay); doorBays++; }
                 }
                 if (door == Long.MIN_VALUE) { LOTWHY.merge("angled-door", 1, Integer::sum); continue; }
                 for (long q : paved) pave(q, lev0);
