@@ -29,9 +29,6 @@ import javax.annotation.Nullable;
  * {@link #fits} = 占格都能放（在世界里、可替换、没有挡着的生物 / 玩家）。
  */
 public final class GiantPlacement {
-	/** 不接着摆时点的那格在宽度方向是第几格（0..3，横向居中）。 */
-	static final int CENTRE_C = 1;
-
 	public final BlockPos root;
 	public final Direction facing;
 	public final GiantKind kind;
@@ -56,34 +53,36 @@ public final class GiantPlacement {
 		GiantKind k0 = GiantParts.kindOf(hs);
 		if (k0 != null) return attach(ctx, hitPos, hs, k0, face, k);
 		Direction f = facing(ctx);
-		BlockPos root = ctx.getClickedPos().relative(GiantParts.lateral(f), -CENTRE_C);
+		BlockPos c = ctx.getClickedPos();
+		BlockPos root = pos(GiantSnap.free(c.getX(), c.getY(), c.getZ(), f.getStepX(), f.getStepZ()));
 		return new GiantPlacement(root, f, k, false, fits(ctx, root, f, k));
 	}
 
 	private static GiantPlacement attach(BlockPlaceContext ctx, BlockPos hitPos, BlockState hs, GiantKind k0, Direction face, GiantKind k) {
 		Direction f0 = hs.getValue(GiantParts.FACING);
 		BlockPos r0 = GiantParts.rootOf(hitPos, hs, k0);
-		BlockPos stack = k == GiantKind.SUSP && k0 == GiantKind.ROAD ? r0.above(GiantKind.ROAD.up)
-				: k == GiantKind.ROAD && k0 == GiantKind.SUSP ? r0.below(GiantKind.ROAD.up) : null;
-		if (stack != null) {
+		int[] st = GiantSnap.stack(k0, r0.getX(), r0.getY(), r0.getZ(), k);
+		if (st != null) {
+			BlockPos stack = pos(st);
 			boolean ok = fits(ctx, stack, f0, k);
 			// 悬挂只压在点的那只负重轮上（挡住 = 红框，不跑去旁边悬空摆）；负重轮下面已有 = 接到旁边
 			if (ok || k == GiantKind.SUSP) return new GiantPlacement(stack, f0, k, true, ok);
 		}
-		boolean front = face == f0 || (face != f0.getOpposite() && alongFrac(ctx.getClickLocation(), hitPos, hs, k0, r0, f0) >= 0.5);
-		BlockPos at = front ? r0.relative(f0, k0.along) : r0.relative(f0, -k.along);
-		BlockPos root = new BlockPos(at.getX(), r0.getY() + dy(k0, k), at.getZ());
+		boolean front = GiantSnap.front(face == f0, face == f0.getOpposite(), alongFrac(ctx.getClickLocation(), hitPos, hs, k0, r0, f0));
+		BlockPos root = pos(GiantSnap.along(k0, f0.getStepX(), f0.getStepZ(), r0.getX(), r0.getY(), r0.getZ(), front, k));
 		return new GiantPlacement(root, f0, k, true, fits(ctx, root, f0, k));
+	}
+
+	private static BlockPos pos(int[] p) {
+		return new BlockPos(p[0], p[1], p[2]);
 	}
 
 	/** 点中的位置在那件部件沿履带的第几成（0 = 后端、1 = 前端）：点中位置不在命中格里（VS 给的世界坐标）就按命中格是第几排。 */
 	static double alongFrac(@Nullable Vec3 loc, BlockPos hitPos, BlockState hs, GiantKind k0, BlockPos r0, Direction f0) {
 		Vec3 c = Vec3.atCenterOf(hitPos);
-		if (loc != null && Math.abs(loc.x - c.x) <= 0.51 && Math.abs(loc.y - c.y) <= 0.51 && Math.abs(loc.z - c.z) <= 0.51) {
-			double t = loc.subtract(Vec3.atCenterOf(r0)).dot(Vec3.atLowerCornerOf(f0.getNormal())) + 0.5;
-			return t / k0.along;
-		}
-		return (k0.a(hs.getValue(GiantParts.PART)) + 0.5) / k0.along;
+		boolean in = loc != null && Math.abs(loc.x - c.x) <= 0.51 && Math.abs(loc.y - c.y) <= 0.51 && Math.abs(loc.z - c.z) <= 0.51;
+		double t = in ? loc.subtract(Vec3.atCenterOf(r0)).dot(Vec3.atLowerCornerOf(f0.getNormal())) + 0.5 : 0.0;
+		return GiantSnap.frac(t, in, k0.a(hs.getValue(GiantParts.PART)), k0);
 	}
 
 	/** 不接着摆时的部件朝向 = 玩家水平朝向；点在 VS 船上 = 换到船坐标里取最近的水平方向（同 VS 放方块时的换算）。 */
@@ -97,16 +96,6 @@ public final class GiantPlacement {
 		Vec3 local = VsPhysics.directionToLocal(ship, new Vec3(-Mth.sin(yaw), 0.0, Mth.cos(yaw)), ctx.getLevel().isClientSide);
 		if (local == null || local.x * local.x + local.z * local.z < 1e-6) return f;
 		return Direction.getNearest(local.x, 0.0, local.z);
-	}
-
-	/** 沿履带挨着接时新部件底比旁边那件底高几格（标准摆法：诱导轮 / 主动轮比负重轮高 1 格，悬挂压在负重轮上）。 */
-	static int dy(GiantKind beside, GiantKind k) {
-		int base = beside == GiantKind.SUSP ? -GiantKind.ROAD.up : 0;   // 挨着悬挂 = 按它下面那只负重轮
-		GiantKind b = beside == GiantKind.SUSP ? GiantKind.ROAD : beside;
-		boolean bEnd = b != GiantKind.ROAD, kEnd = k == GiantKind.SPROCKET || k == GiantKind.IDLER;
-		if (k == GiantKind.SUSP) return base + (bEnd ? -1 : 0) + GiantKind.ROAD.up;
-		if (bEnd == kEnd) return base;
-		return base + (kEnd ? 1 : -1);
 	}
 
 	/** 占格都在世界里、都可替换（与 {@link GiantParts#placement} 同一判据）、没有挡着放方块的生物 / 玩家。 */

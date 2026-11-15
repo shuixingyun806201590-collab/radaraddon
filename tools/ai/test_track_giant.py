@@ -6,6 +6,9 @@
 - 资源：网格 json（assets/radaraddon/giant_track，四边形 + 逐顶点 uv）、贴图（像素阴影）、物品图标、方块状态、物品模型、战利品表（只根格掉）、语言键；
 - GT-1 R1 损伤接线（源码契约）：巨型部件格算履带格（中弹 / 射流转 GiantArmor、爆炸 / CBC 弹丸永远护住）、负重轮物理标志、扳手修理（协议 7）、
   测试指令、甩到地上的实体注册与渲染、耐打倍数与 TrackDamage 同一套伤害。
+- GT-1 R3 放置 / VS 碰撞格 / 接地外形（生产纯类 GiantSnap / GiantKind / GiantShoe，Java 直接调）：4 个朝向 × 从车尾往前 / 从车头往后接整条
+  标准摆法，部件不重叠、沿履带无缝、横向对齐、高度标准；悬挂叠 / 负重轮塞下面；前后端判定；不接着摆横向居中；进 VS 碰撞的格离负重轮底 ≥ 2 格
+  （1 格台阶 + 1 格余量），贴地两排一律不进；接地外形端轮圆 / 平段 / 越障高度、端轮打掉那头不连。物理（爬台阶 / 梯田坡）在 test_track_giant_sim.py。
 用法：python tools/ai/test_track_giant.py [--jdk <JDK 目录>]
 """
 import importlib.util
@@ -126,6 +129,221 @@ def loop_checks(G, GT, jdk):
           f"GT-1 环带 TrackLoop.ofCircles = geometry.loop（{len(want)} 排 × 64 点，最大差 {worst:.2e}）")
 
 
+PLACE = r"""
+package com.yourname.radaraddon.vehicle.wheel;
+import java.util.*;
+public class GiantPlaceCheck {
+  static int bad = 0;
+  static void ok(boolean c, String label) { System.out.println((c ? "OK " : "BAD ") + label); if (!c) bad++; }
+  static final int[][] DIRS = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};   // 北 东 南 西（Direction.getStepX / getStepZ）
+  static final String[] DN = {"N", "E", "S", "W"};
+  static String key(int[] p) { return p[0] + "," + p[1] + "," + p[2]; }
+  static int dot(int[] p, int fx, int fz) { return p[0] * fx + p[2] * fz; }
+  /** 一件部件：种类 + 根格。 */
+  static final class Part { final GiantKind k; final int[] r; Part(GiantKind k, int[] r) { this.k = k; this.r = r; } }
+  static List<int[]> cells(Part q, int fx, int fz) {
+    List<int[]> out = new ArrayList<>();
+    for (int i = 0; i < q.k.parts(); i++) { int[] o = GiantSnap.offset(q.k, fx, fz, i); out.add(new int[]{q.r[0] + o[0], q.r[1] + o[1], q.r[2] + o[2], i}); }
+    return out;
+  }
+  /** 从车尾主动轮往前接：主动轮 → 负重轮 × n → 诱导轮，每只负重轮上叠悬挂。 */
+  static List<Part> forward(int fx, int fz, int n) {
+    List<Part> ps = new ArrayList<>();
+    Part prev = new Part(GiantKind.SPROCKET, new int[]{0, 1, 0});
+    ps.add(prev);
+    for (int i = 0; i <= n; i++) {
+      GiantKind k = i < n ? GiantKind.ROAD : GiantKind.IDLER;
+      Part q = new Part(k, GiantSnap.along(prev.k, fx, fz, prev.r[0], prev.r[1], prev.r[2], true, k));
+      ps.add(q);
+      if (k == GiantKind.ROAD) ps.add(new Part(GiantKind.SUSP, GiantSnap.stack(GiantKind.ROAD, q.r[0], q.r[1], q.r[2], GiantKind.SUSP)));
+      prev = q;
+    }
+    return ps;
+  }
+  /** 从车头诱导轮往后接（点各件的后端面）：同一条履带。 */
+  static List<Part> backward(int fx, int fz, int n, int[] idlerRoot) {
+    List<Part> ps = new ArrayList<>();
+    Part prev = new Part(GiantKind.IDLER, idlerRoot);
+    ps.add(prev);
+    for (int i = 0; i <= n; i++) {
+      GiantKind k = i < n ? GiantKind.ROAD : GiantKind.SPROCKET;
+      Part q = new Part(k, GiantSnap.along(prev.k, fx, fz, prev.r[0], prev.r[1], prev.r[2], false, k));
+      ps.add(q);
+      if (k == GiantKind.ROAD) ps.add(new Part(GiantKind.SUSP, GiantSnap.stack(GiantKind.ROAD, q.r[0], q.r[1], q.r[2], GiantKind.SUSP)));
+      prev = q;
+    }
+    return ps;
+  }
+  static Set<String> sig(List<Part> ps) { Set<String> s = new TreeSet<>(); for (Part q : ps) s.add(q.k + "@" + key(q.r)); return s; }
+
+  public static void main(String[] a) {
+    // 1 部件格偏移：根格 = 第 0 格、各格不同、a 沿朝向 / b 向上 / c 沿朝向顺时针那侧（北 → 东）
+    for (int d = 0; d < 4; d++) {
+      int fx = DIRS[d][0], fz = DIRS[d][1];
+      for (GiantKind k : GiantKind.values()) {
+        Set<String> seen = new HashSet<>();
+        boolean form = true;
+        for (int i = 0; i < k.parts(); i++) {
+          int[] o = GiantSnap.offset(k, fx, fz, i);
+          seen.add(key(o));
+          int lx = -fz, lz = fx;
+          form &= o[0] == fx * k.a(i) + lx * k.c(i) && o[1] == k.b(i) && o[2] == fz * k.a(i) + lz * k.c(i);
+        }
+        ok(seen.size() == k.parts() && key(GiantSnap.offset(k, fx, fz, 0)).equals("0,0,0") && form, "offset " + DN[d] + " " + k + "：格数 / 根格 / a·b·c 方向");
+      }
+    }
+    int[] eastOfNorth = GiantSnap.offset(GiantKind.ROAD, 0, -1, GiantKind.ROAD.part(0, 0, 1));
+    ok(eastOfNorth[0] == 1 && eastOfNorth[2] == 0, "朝北时宽度方向 = 东（同 Direction.getClockWise）");
+
+    int n = 5;
+    for (int d = 0; d < 4; d++) {
+      int fx = DIRS[d][0], fz = DIRS[d][1], lx = -fz, lz = fx;
+      List<Part> ps = forward(fx, fz, n);
+      // 2 不重叠
+      Map<String, Integer> occ = new HashMap<>();
+      boolean overlap = false;
+      for (int qi = 0; qi < ps.size(); qi++) for (int[] c : cells(ps.get(qi), fx, fz)) overlap |= occ.put(key(c), qi) != null;
+      ok(!overlap, DN[d] + " 整条标准摆法（主动轮 + 5 负重轮 + 5 悬挂 + 诱导轮）部件不重叠");
+      // 3 沿履带无缝、横向对齐、高度标准
+      boolean seam = true, lat = true, hgt = true;
+      int lat0 = ps.get(0).r[0] * lx + ps.get(0).r[2] * lz;
+      Part prev = null;
+      for (Part q : ps) {
+        lat &= q.r[0] * lx + q.r[2] * lz == lat0;
+        int want = q.k == GiantKind.ROAD ? 0 : q.k == GiantKind.SUSP ? 2 : 1;
+        hgt &= q.r[1] == want;
+        if (q.k == GiantKind.SUSP) continue;
+        if (prev != null) seam &= dot(q.r, fx, fz) == dot(prev.r, fx, fz) + prev.k.along;
+        prev = q;
+      }
+      ok(seam, DN[d] + " 沿履带一件接一件、没有缝也没有重叠");
+      ok(lat, DN[d] + " 所有部件横向对齐（同一列 4 格宽）");
+      ok(hgt, DN[d] + " 高度标准：负重轮底 0、主动轮 / 诱导轮 1、悬挂 2");
+      // 4 从车头往后接 = 同一条
+      Part idler = ps.get(ps.size() - 1);
+      ok(sig(backward(fx, fz, n, idler.r)).equals(sig(ps)), DN[d] + " 从诱导轮往后接（点后端面）= 从主动轮往前接的同一条");
+      // 5 悬挂行接悬挂 = 下一只负重轮上面；负重轮塞悬挂下面 = 原负重轮
+      Part r1 = ps.get(1), s1 = ps.get(2), r2 = ps.get(3);
+      ok(key(GiantSnap.along(GiantKind.SUSP, fx, fz, s1.r[0], s1.r[1], s1.r[2], true, GiantKind.SUSP))
+          .equals(key(GiantSnap.stack(GiantKind.ROAD, r2.r[0], r2.r[1], r2.r[2], GiantKind.SUSP))), DN[d] + " 悬挂往前接悬挂 = 正好在下一只负重轮上");
+      ok(key(GiantSnap.stack(GiantKind.SUSP, s1.r[0], s1.r[1], s1.r[2], GiantKind.ROAD)).equals(key(r1.r)), DN[d] + " 拿负重轮点悬挂 = 塞回它下面那只负重轮的位置");
+      ok(key(GiantSnap.along(GiantKind.SUSP, fx, fz, s1.r[0], s1.r[1], s1.r[2], true, GiantKind.ROAD)).equals(key(r2.r)), DN[d] + " 拿负重轮点悬挂前端 = 下一只负重轮的位置");
+      ok(GiantSnap.stack(GiantKind.ROAD, 0, 0, 0, GiantKind.ROAD) == null && GiantSnap.stack(GiantKind.IDLER, 0, 0, 0, GiantKind.SUSP) == null,
+          DN[d] + " 只有悬挂 / 负重轮互相叠，别的组合不叠");
+      // 6 不接着摆：点的那格 = 第 0 排、第 0 层、宽度第 CENTRE_C 格
+      int[] c = {7, 70, -3};
+      int[] root = GiantSnap.free(c[0], c[1], c[2], fx, fz);
+      for (GiantKind k : GiantKind.values()) {
+        int[] o = GiantSnap.offset(k, fx, fz, k.part(0, 0, GiantSnap.CENTRE_C));
+        ok(root[0] + o[0] == c[0] && root[1] + o[1] == c[1] && root[2] + o[2] == c[2], DN[d] + " " + k + " 不接着摆：点的那格在第 0 排、横向居中");
+      }
+      // 7 VS 碰撞格：进碰撞的格离负重轮底 ≥ 2 格，低于 2 格的一律不进；悬挂 / 端轮各留有碰撞格
+      boolean high = true, low = true;
+      Set<GiantKind> solid = EnumSet.noneOf(GiantKind.class);
+      for (Part q : ps) for (int[] cc : cells(q, fx, fz)) {
+        boolean sh = !q.k.noShipCollision(cc[3]);
+        if (sh) { solid.add(q.k); high &= cc[1] >= 2; } else low &= true;
+        if (cc[1] < 2) low &= !sh;
+      }
+      ok(high && low, DN[d] + " 进 VS 碰撞的巨型格底都 ≥ 负重轮底 + 2 格（1 格台阶上还有 1 格余量），底 < 2 格的都不进");
+      ok(solid.containsAll(EnumSet.of(GiantKind.SUSP, GiantKind.IDLER, GiantKind.SPROCKET)) && !solid.contains(GiantKind.ROAD),
+          DN[d] + " 悬挂 / 诱导轮 / 主动轮仍有 VS 碰撞格（侧面挡墙），负重轮整格不进");
+    }
+    // 8 前后端：点前 / 后端面就是那头；侧面 / 顶面按点中位置过半
+    ok(GiantSnap.front(true, false, 0.0) && !GiantSnap.front(false, true, 1.0) && !GiantSnap.front(false, false, 0.49) && GiantSnap.front(false, false, 0.5),
+        "前后端判定：端面优先，侧面按点中位置过半");
+    boolean rows = true;
+    for (GiantKind k : GiantKind.values()) for (int r = 0; r < k.along; r++) {
+      double inCell = GiantSnap.frac(r + 0.5, true, r, k), byRow = GiantSnap.frac(0.0, false, r, k);
+      rows &= Math.abs(inCell - byRow) < 1e-12 && (GiantSnap.front(false, false, inCell) == (2 * r + 1 >= k.along));
+    }
+    ok(rows, "点中某排中间 = 按那排算（VS 给世界坐标时的退路一致）；前半排接前头、后半排接后头");
+
+    // 9 接地外形（GiantShoe）：标准摆法（同 test_track_giant_sim）
+    GiantKind[] ks = new GiantKind[2 + 2 * n]; int[] al = new int[ks.length], y = new int[ks.length];
+    int m = 0;
+    ks[m] = GiantKind.IDLER; al[m] = 0; y[m++] = 1;
+    for (int i = 0; i < n; i++) { ks[m] = GiantKind.ROAD; al[m] = 3 + 2 * i; y[m++] = 0; }
+    ks[m] = GiantKind.SPROCKET; al[m] = 3 + 2 * n; y[m++] = 1;
+    for (int i = 0; i < n; i++) { ks[m] = GiantKind.SUSP; al[m] = 3 + 2 * i; y[m++] = 2; }
+    WheelKind wk = WheelKind.TRACK_GIANT;
+    boolean[] none = new boolean[ks.length];
+    GiantShoe fr = GiantShoe.of(ks, al, y, none, 1, wk), mid = GiantShoe.of(ks, al, y, none, 3, wk), rear = GiantShoe.of(ks, al, y, none, n, wk);
+    double endR = (GiantKind.IDLER.beltR() + GiantGeom.T / 2.0) / 16.0, sc = wk.sag * wk.travel;
+    int fl = fr.shoe.length / 3;
+    ok(fr.shoe[3 * (fl - 1)] > 0 && Math.abs(fr.shoe[3 * (fl - 1) + 2] - endR) < 1e-9 && Math.abs(fr.caps[fl - 1] - sc) < 1e-12,
+        "最前负重轮外形连诱导轮圆（车头、半径 = 端轮外缘、只压到静载）");
+    ok(Math.abs(fr.shoe[3 * (fl - 1)] - 2.5) < 1e-9 && Math.abs(fr.shoe[3 * (fl - 1) + 1] - 1.5) < 1e-9, "诱导轮圆心在最前负重轮中心前 2.5 m、高 1.5 m（标准摆法：离地 2.5 m）");
+    ok(rear.shoe[0] < 0 && Math.abs(rear.shoe[2] - endR) < 1e-9, "最后负重轮外形连主动轮圆（车尾）");
+    ok(mid.shoe.length == 6 && mid.shoe[0] == -GiantShoe.SHOE_FLAT && mid.shoe[3] == GiantShoe.SHOE_FLAT && mid.caps[0] == wk.travel,
+        "中间负重轮 = ±0.5 m 平段两个圆、能压满行程");
+    boolean sorted = true;
+    for (GiantShoe g : new GiantShoe[]{fr, mid, rear}) for (int j = 1; j < g.shoe.length / 3; j++) sorted &= g.shoe[3 * j] > g.shoe[3 * (j - 1)];
+    ok(sorted, "外形圆按从车尾到车头排（WheelGround.withShoe 要求）");
+    double climb = Math.min(GiantShoe.CLIMB_MAX, TrackPose.CLIMB_GAIN * 2.5);
+    ok(Math.abs(fr.climbFwd - climb) < 1e-9 && Math.abs(fr.climbBack - climb) < 1e-9 && Math.abs(mid.climbFwd - climb) < 1e-9,
+        "越障高度 = 0.9 × 端轮中心离地 2.5 m = 2.25 格（整条、前进 / 倒车）");
+    ok(fr.reach >= fr.shoe[3 * (fl - 1)] + endR - 1e-9, "地形条带采到诱导轮圆最前缘");
+    boolean[] goneIdler = new boolean[ks.length]; goneIdler[0] = true;
+    GiantShoe fg = GiantShoe.of(ks, al, y, goneIdler, 1, wk);
+    ok(fg.shoe[3 * (fg.shoe.length / 3 - 1)] <= GiantShoe.SHOE_FLAT + 1e-12 && fg.climbFwd == WheelTuning.STEP_ASSIST_MAX && fg.climbBack == climb,
+        "诱导轮打掉：最前负重轮不连它、前进越障退回 1 格（倒车照旧）");
+    GiantShoe rd = GiantShoe.of(ks, al, y, none, -1, wk), notRoad = GiantShoe.of(ks, al, y, none, 0, wk);
+    ok(rd.shoe == null && notRoad.shoe == null && rd.reach == wk.radius && rd.climbFwd == WheelTuning.STEP_ASSIST_MAX, "不在摆法里 / 不是负重轮 = 圆轮");
+    System.out.println("END " + bad);
+  }
+}
+"""
+
+
+def place_checks(jdk):
+    suffix = ".exe" if os.name == "nt" else ""
+    javac = str(Path(jdk) / "bin" / ("javac" + suffix)) if jdk else shutil.which("javac")
+    if not javac or not Path(javac).is_file():
+        javac = shutil.which("javac")
+    if not javac:
+        check(False, "javac available for GT-1 R3 placement checks")
+        return
+    java = str(Path(javac).with_name("java" + suffix))
+    tta = load("tta", ROOT / "tools/ai/test_track_assets.py")
+    # GiantGeom 带 Minecraft 引用：只把 GiantKind / GiantShoe 要的履带板厚 T 抄成桩（值从源码读）
+    t = re.search(r"static final double T = ([0-9.]+)", (SRC / "GiantGeom.java").read_text(encoding="utf-8")).group(1)
+    with tempfile.TemporaryDirectory(prefix="radar-giant-place-") as folder:
+        stub = Path(folder) / "GiantGeom.java"
+        stub.write_text("package com.yourname.radaraddon.vehicle.wheel;\nfinal class GiantGeom {\n static final double T = %s;\n}\n" % t, encoding="utf-8")
+        h = Path(folder) / "GiantPlaceCheck.java"
+        h.write_text(PLACE, encoding="utf-8")
+        src = [SRC / f"{x}.java" for x in list(tta.PURE) + ["GiantKind", "GiantSnap", "GiantShoe"]]
+        r = subprocess.run([javac, "-encoding", "UTF-8", "-d", folder, *map(str, src), str(stub), str(h)], capture_output=True, text=True)
+        if r.returncode != 0:
+            check(False, "GT-1 R3 放置检查编译：" + r.stderr[-800:])
+            return
+        out = subprocess.run([java, "-cp", folder, "com.yourname.radaraddon.vehicle.wheel.GiantPlaceCheck"], capture_output=True, text=True).stdout.splitlines()
+    end = [l for l in out if l.startswith("END ")]
+    check(bool(end), "GT-1 R3 放置检查跑完")
+    for l in out:
+        if l.startswith("OK "):
+            check(True, "GT-1 R3 " + l[3:])
+        elif l.startswith("BAD "):
+            check(False, "GT-1 R3 " + l[4:])
+    # 生产接线（源码契约）：放置一律走算好的根格 / 朝向；预览与服务端同一个 plan；VS 碰撞格注册
+    rd = lambda n: (SRC / f"{n}.java").read_text(encoding="utf-8")
+    item, pl, parts = rd("GiantPartItem"), rd("GiantPlacement"), rd("GiantParts")
+    prev = (ROOT / "src/main/java/com/yourname/radaraddon/client/GiantPlacePreview.java").read_text(encoding="utf-8")
+    mod = (ROOT / "src/main/java/com/yourname/radaraddon/RadarAddonMod.java").read_text(encoding="utf-8")
+    check("GiantPlacement.plan(ctx, kind)" in item and "new GiantPlaceContext(ctx, plan)" in item and "if (!plan.fits)" in item,
+          "GT-1 R3 服务端放置：同一个 plan，框红不放，一律按算好的根格 / 朝向放")
+    check("GiantPlacement.plan(new BlockPlaceContext(mc.player, hand, stack, hit), kind)" in prev, "GT-1 R3 预览框用同一份放置上下文、同一个 plan")
+    check("VsPhysics.directionToLocal" in pl and "VsPhysics.shipAt(ctx.getLevel(), ctx.getClickedPos())" in pl, "GT-1 R3 不接着摆时朝向按船坐标定")
+    check("GiantSnap.offset" in parts, "GT-1 R3 GiantParts.partPos 用 GiantSnap.offset（离线检查的同一份）")
+    check("gk.noShipCollision(" in mod and "registerBlockMass(\"track_giant_\"" in mod, "GT-1 R3 巨型部件 VS 碰撞格经方块信息提供器注册")
+    check("getAir()" in (ROOT / "src/main/java/com/yourname/radaraddon/vs2/VsBlockMass.java").read_text(encoding="utf-8"), "GT-1 R3 VsBlockMass 命中格给 VS 空气类型")
+    for n in ("GiantSnap", "GiantShoe"):
+        body = rd(n)
+        check("import net.minecraft" not in body and not re.search(r"^\s+(public |private |protected )?(static )?(final )?(class|record|enum) ", body, re.M),
+              f"{n} 纯类（不碰 Minecraft）、无嵌套类型")
+
+
 def const_checks(GT):
     kind = (SRC / "GiantKind.java").read_text(encoding="utf-8")
     geom = (SRC / "GiantGeom.java").read_text(encoding="utf-8")
@@ -218,6 +436,7 @@ def main():
     const_checks(GT)
     resource_checks(GT)
     damage_checks()
+    place_checks(jdk)
     bad = [l for ok, l in results if not ok]
     for ok, l in results:
         if not ok or "--verbose" in sys.argv:

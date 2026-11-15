@@ -48,6 +48,15 @@ public enum GiantKind {
 		return this != SUSP;
 	}
 
+	/**
+	 * GT-1 R3（用户 11-15「这个坡都上不去」）：第 part 格在 VS 物理里当空气（船体不拿它跟地形碰；原版实体碰撞 / 质量不变）。负重轮静载时
+	 * 履带底 = 部件底，方块底正好贴地；端轮最下一排的底正好 1 格高。VS 船体按整格方块碰撞，1 格台阶直接顶在这些方块的竖直面上，越障斜坡
+	 * （接地外形 + 台阶辅助）根本用不上 → 这几格交给车轮物理托（同普通履带：方块悬在履带底上方）；悬挂、端轮上两排照旧碰。
+	 */
+	public boolean noShipCollision(int part) {
+		return this == ROAD || (wheel() && b(part) == 0);
+	}
+
 	/** 履带中线半径 px（art/track/giant.py SPR_R / ROAD_R）：外表面正好到部件边。 */
 	public double beltR() {
 		return this == ROAD ? 16.0 - GiantGeom.T / 2 : this == SUSP ? 0.0 : 24.0 - GiantGeom.T / 2;
