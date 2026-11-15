@@ -31,6 +31,19 @@ public final class GiantShoe {
 		this.climbBack = climbBack;
 	}
 
+	/**
+	 * GT-1 R3 负重轮被打坏：减震只能压到静载（{@code caps} = 静载压缩），再压是硬顶——静载时圆底（轮心在部件底上 1 格、半径 1 格）正好是
+	 * 部件方块底，等于"方块底贴地托着"；±{@link #SHOE_FLAT} 两个圆 + 中间一个 = 整段平底。R3 起负重轮格不进 VS 碰撞，原来"打坏 = 不接地"时
+	 * 一侧 / 一头大片打坏会让车身在那边一直沉到悬挂碰地（离线：左侧 5 只全坏沉 1.96 m、歪 14.6°）。
+	 * 不用"纯硬底"（caps 全 0、弹簧不出力）：一侧全坏时半辆车全压在硬接触上，硬接触每步按穿深往回推，车身 3 Hz 上下弹 8 cm 停不下来
+	 * （离线复现）；硬接触只当兜底，主要还是弹簧 + 阻尼托。
+	 */
+	public static GiantShoe skid(WheelKind k) {
+		double r = k.radius, cap = k.sag * k.travel;
+		double[] shoe = {-SHOE_FLAT, 0.0, r, 0.0, 0.0, r, SHOE_FLAT, 0.0, r};
+		return new GiantShoe(shoe, new double[]{cap, cap, cap}, SHOE_FLAT + r, WheelTuning.STEP_ASSIST_MAX, WheelTuning.STEP_ASSIST_MAX);
+	}
+
 	/** 圆轮（甩掉履带 / 没成形 / 不在摆法里）。 */
 	public static GiantShoe round(WheelKind k) {
 		return new GiantShoe(null, null, k.radius, WheelTuning.STEP_ASSIST_MAX, WheelTuning.STEP_ASSIST_MAX);
