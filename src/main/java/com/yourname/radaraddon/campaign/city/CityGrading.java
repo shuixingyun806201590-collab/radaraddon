@@ -78,6 +78,17 @@ public final class CityGrading {
      * it lies.
      */
     public static Surface grade(CityTerrain t, int cx, int cz, int r, int rim, double k) {
+        return grade(t, cx, cz, r, rim, k, 0);
+    }
+
+    /**
+     * CITY-39 (v45): the depth from which a dry pit narrower than {@code 2 * pits + 1} is filled to its rim before the grade
+     * ({@link #grade}'s step 0c); a shallower one is ground as it lies.
+     */
+    public static final int PIT_DEPTH = 5;
+
+    /** As {@link #grade}, with dry pits and trenches narrower than {@code 2 * pits + 1} and PIT_DEPTH deep filled first (0: none). */
+    public static Surface grade(CityTerrain t, int cx, int cz, int r, int rim, double k, int pits) {
         int R = r + rim, n = 2 * R + 1, x0 = cx - R, z0 = cz - R;
         double[] g = new double[n * n];
         boolean[] wet = new boolean[n * n], fixed = new boolean[n * n];
@@ -127,6 +138,43 @@ public final class CityGrading {
         double[] f = open(g, wet, n, OUTLIER, true);
         f = open(f, wet, n, OUTLIER, false);
         System.arraycopy(f, 0, g, 0, g.length);
+        // 0c (CITY-39, v45; user 11-14 "这个效果不太行", an island capital half empty): a deep dry pit or trench wider than an outlier
+        // and narrower than 2 * pits + 1 - a ravine across the town, a cave's open mouth - filled to its rim (a closing over that
+        // square), where it lies PIT_DEPTH and more below it; a shallower hollow stays ground as it lies. Graded as ground, a ravine
+        // drew a cone of cut round it: the checks' bay capital, a dry ravine 10 wide and 46 deep, its ground cut 10-17 for a hundred
+        // blocks round, the main street left on a bank 6-14 over it, no lot along it
+        // - a hollow beside the water is the land going down to it (a shore, a river's bank, a valley's mouth), not a pit: the closing
+        // (water not in it) read the strip between a bay and the hill behind as one and raised the shore to the hill (the checks'
+        // mc-hills: its great port's shore left high, no quay, no pier). Only what of it lies under the water's surface beside it is
+        // filled, up to that surface (the bay capital's dry ravine runs into the bay, its floor 45 under the sea); a hollow with dry
+        // land all round is filled to its rim
+        if (pits > 0) {
+            double[] closed = open(g, wet, n, pits, false);
+            boolean[] pit = new boolean[n * n], seen2 = new boolean[n * n];
+            for (int c = 0; c < n * n; c++) pit[c] = !wet[c] && closed[c] - g[c] >= PIT_DEPTH;
+            java.util.ArrayDeque<Integer> q2 = new java.util.ArrayDeque<>();
+            for (int c0 = 0; c0 < n * n; c0++) {
+                if (!pit[c0] || seen2[c0]) continue;
+                java.util.List<Integer> comp = new java.util.ArrayList<>();
+                boolean shore = false;
+                double low = Double.MAX_VALUE;                  // the lowest water surface beside it
+                q2.add(c0); seen2[c0] = true;
+                while (!q2.isEmpty()) {
+                    int c = q2.poll();
+                    comp.add(c);
+                    int i = c / n, j = c % n;
+                    for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                        int a = i + d[0], b = j + d[1];
+                        if (a < 0 || b < 0 || a >= n || b >= n) continue;
+                        int m = a * n + b;
+                        if (wet[m]) { shore = true; low = Math.min(low, water[m]); }
+                        else if (pit[m] && !seen2[m]) { seen2[m] = true; q2.add(m); }
+                    }
+                }
+                if (!shore) for (int c : comp) g[c] = closed[c];
+                else for (int c : comp) if (g[c] < low) g[c] = Math.min(closed[c], low);
+            }
+        }
         // 1: the ring held as it lies bounds the town's ground: within k per block of every rim column (a cone from each)
         double[] hi = new double[n * n], lo = new double[n * n];
         for (int c = 0; c < n * n; c++) { hi[c] = fixed[c] && !wet[c] ? g[c] : FAR; lo[c] = fixed[c] && !wet[c] ? g[c] : -FAR; }

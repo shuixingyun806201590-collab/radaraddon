@@ -93,6 +93,8 @@ public final class CityPlan {
     public final List<CitySites.Site> sites = new ArrayList<>();
     /** CITY-37: the lots the planner found that could take a site (before the cap). */
     public int siteLots;
+    /** CITY-39: the gap streets the planner laid into ground far from every other street (v45). */
+    public int gapStreets;
     /** CITY-36: the turf of the town's earthworks (cut, fill, slopes; packed positions), in the land's own (v42: sand in a desert). */
     public final java.util.Set<Long> earthTurf = new java.util.HashSet<>();
     /** CITY-25: the anti-aircraft positions {kind (CityFlak: 0 heavy, 1 light), x, z, level, the top of the gun} (PL-016 S4a: every town). */

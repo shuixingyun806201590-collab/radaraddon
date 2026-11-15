@@ -548,7 +548,9 @@ final class CampaignCityBuild {
         for (int z = 0; z < SLOTS; z++) {
             if (cd.state[z] == CampaignCityData.NONE && !UNDO[z]) continue;   // CITY-31: the places in use only
             sb.append("城").append(z).append("（区").append(CampaignCityData.zoneOf(z)).append("）").append(' ').append(CampaignCityData.STATES[Math.min(cd.state[z], CampaignCityData.STATES.length - 1)]);
-            if (cd.sited(z)) sb.append(" @").append(cd.x[z]).append(',').append(cd.z[z]);
+            if (cd.sited(z)) sb.append(" @").append(cd.x[z]).append(',').append(cd.z[z]).append(" 半径").append(cd.radius[z]);
+            // CITY-39: the planner it is (to be) built with - a town begun under an older one keeps that one's plan (the user's 11-14 capital: v38/39)
+            if (cd.state[z] == CampaignCityData.BUILDING || cd.state[z] == CampaignCityData.BUILT) sb.append(" 规划v").append(cd.planner[z]);
             String[] who = cd.state[z] == CampaignCityData.BUILDING || cd.state[z] == CampaignCityData.BUILT ? who(cd, z) : null;
             if (who != null && !who[0].isEmpty()) sb.append(' ').append(who[0]).append('（').append(CityIdentity.zh(who[1], who[2], cd.radius[z] >= CityParams.CAPITAL_SAVED)).append('）');
             CampaignCityWork w = WORK[z];

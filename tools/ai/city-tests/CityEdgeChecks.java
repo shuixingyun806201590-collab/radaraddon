@@ -95,8 +95,10 @@ final class CityEdgeChecks {
         int[] m = new int[6];
         Set<Long> town = new HashSet<>(plan.street.keySet());
         town.addAll(plan.lots);
-        for (CityPlan.House h : plan.houses)
+        for (CityPlan.House h : plan.houses) {
+            if (h.cells != null) { town.addAll(h.cells); continue; }   // CITY-39: a turned house's own columns (its rect is only their bounds: its corners open ground)
             for (int x = h.rect[0]; x <= h.rect[2]; x++) for (int z = h.rect[1]; z <= h.rect[3]; z++) town.add(CityPlan.cell(x, z));
+        }
         if (plan.station != null) town.addAll(plan.station.zone());
         if (plan.airport != null) town.addAll(plan.airport.zone());
         town.addAll(plan.runway);
