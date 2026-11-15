@@ -29,7 +29,7 @@
 - RADIO/Claude：R6/RW/BP-1已合(radionet4)；CBU-AT/[GA-8b](docs/ai/tasks/2026-11-06-ga8b-cbu-release-lag.md)/[CL-OWN](docs/ai/tasks/2026-11-06-cl-own-cluster-carrier.md)已合
 - [PL-016](docs/ai/plans/PL-016-city-siege-20261106.md)S2-5(S5坦克接线)/[S8](docs/ai/tasks/2026-11-06-soldier1-siege-infantry.md)、[PERF-PHYS](docs/ai/tasks/2026-11-06-perf-ship-phys.md)已合;城防视线射线只读已加载区块(spark qShWKCxNww)
 - 伞降 / 吊机会话：PC-1–3b 降落伞/空投、[PC-4](docs/ai/tasks/2026-11-12-pc4-retro-chute.md) 火箭反推伞包 r5、[PC-5](docs/ai/tasks/2026-11-12-pc5-drag-chute.md) 战斗机减速伞 r5（单伞约 380 m / 13 s，双伞约 230 m / 7.5 s；逐帧平滑与摆动；机载 HUD Backspace 放/抛伞，通道 radaraddon:drag_chute v1）、RP-1 绳降 r2、RIG-S1/S2、[BOOM-LEN](docs/ai/tasks/2026-11-12-boom-len.md) 伸缩臂节互相附着/超 16 节报错 已合 integrate；离线测试通过，编译/实机待验（Grok 4.7）。
-- CVBG / Opus（session_01AcTM7N5CF8tNpLYrLo5bzp）：RAIL-1 滑轨三道闸门已过、已合 integrate（`c9114d89`），游戏内验收 11–16 待验；[RAIL-2 斜面滑轨](docs/ai/tasks/2026-11-15-cvbg-rail2-slope.md)（用户 11-15：自动成形、1:1–1:8）分支 `feat/cvbg-p1-rail2`，卡已写、待 Fable 审卡，未编码。**知会船坞负责人**：`shipyard/ShipYardCaptureGuard`、`ShipYardCaptureDropEvents` 加了"被取消掉落"计数（纯新增，行为不变）。P3-1 停在待排期。
+- CVBG / Opus（session_01AcTM7N5CF8tNpLYrLo5bzp）：RAIL-1 滑轨三道闸门已过、已合 integrate（`c9114d89`），游戏内验收 11–16 待验；[RAIL-2 斜面滑轨](docs/ai/tasks/2026-11-15-cvbg-rail2-slope.md)（用户 11-15：自动成形、1:1–1:8）分支 `feat/cvbg-p1-rail2`，审卡第1轮修后可开工（阻断1：长船过坡脚扎地→按船身支撑位姿），卡已按意见改、待复审，未编码。**知会船坞负责人**：`shipyard/ShipYardCaptureGuard`、`ShipYardCaptureDropEvents` 加了"被取消掉落"计数（纯新增，行为不变）。P3-1 停在待排期。
 - 光影 / Fable（SHD-2）：[BSL 精进](docs/ai/tasks/2026-11-14-shd2-bsl-polish.md) `feat/shd2-bsl-polish`：第一批已合 integrate；第二批（标记与屏幕 BSL 下自发光）、第三批（全亮烟吃环境光）、第四批（墙屏嵌套渲染诊断日志 `[SHD2-NESTED]`，修复方案在卡 5.6）已推待审。离线替身+变异过，未编译，实机待验。
 
 ## 发布
