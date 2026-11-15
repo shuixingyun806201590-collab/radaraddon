@@ -41,6 +41,10 @@ public final class AircCoreChecks {
 		bvhEqualsBruteForce();
 		equilibriumAndStability();
 		robustness();
+		roomsAndThroats();
+		shipGroundTruth();
+		kernelPathsAndPose();
+		capsizeAndLimits();
 		poolLevelRoundTrip();
 		System.out.println("AIRC_CORE pass=" + pass + " fail=" + fail);
 		if (fail > 0) System.exit(1);
@@ -875,6 +879,317 @@ public final class AircCoreChecks {
 		check(weightOk && worstWeight <= 1.0e-7, "4.3 the water weight of a pool (its own solve) is finite from any warm start and has the centroid of the boxes cut at the pool's level");
 	}
 
+	// ---------------------------------------------------------------- rooms: throats in every direction, a real hull
+
+	/** Openings between pools (and to the sea): {count, total area}. */
+	static int[] between(AircTopology t) {
+		int n = 0, a = 0;
+		for (AircPortal p : t.portals) if (!t.internal(p)) {
+			n++;
+			a += p.area();
+		}
+		return new int[]{n, a};
+	}
+
+	static int pool(AircTopology t, int x, int y, int z) {
+		int u = unit(t, x, y, z);
+		return u < 0 ? u : t.unitPool[u];
+	}
+
+	/** All cells of the block range are interior and of one pool: that pool, else -9. */
+	static int onePool(AircTopology t, int x0, int y0, int z0, int x1, int y1, int z1) {
+		int q = pool(t, x0, y0, z0);
+		for (int y = y0; y < y1; y++) for (int z = z0; z < z1; z++) for (int x = x0; x < x1; x++) if (pool(t, x, y, z) != q || q < 0) return -9;
+		return q;
+	}
+
+	static void roomsAndThroats() {
+		// two rooms 5 x 4 x 5 either side of a wall across x; the doorway against the side wall (z = 1), in the middle, at the ceiling
+		for (int[] door : new int[][]{{1, 1}, {3, 1}, {5, 3}}) {
+			Hull h = new Hull(13, 6, 7).shell(0, 0, 0, 13, 6, 7).fill(6, 1, 1, 7, 5, 6, true).fill(6, door[1], door[0], 7, door[1] + 2, door[0] + 1, false);
+			AircTopology t = AircSegmenter.run(h.grid());
+			int a = onePool(t, 1, 1, 1, 6, 5, 6), b = onePool(t, 7, 1, 1, 12, 5, 6);
+			int[] bt = between(t);
+			check(t.pools() == 2 && a >= 0 && b >= 0 && a != b && bt[0] == 1 && bt[1] == 2, "4.4g doorway at z=" + door[0] + " y=" + door[1] + " in a wall across x: each room one pool, one opening of area 2 between them");
+			expectInvariants("4.4g door " + door[0] + "," + door[1], h, t);
+		}
+		// the same two rooms either side of a wall across z
+		Hull hz = new Hull(7, 6, 13).shell(0, 0, 0, 7, 6, 13).fill(1, 1, 6, 6, 5, 7, true).fill(3, 1, 6, 4, 3, 7, false);
+		AircTopology tz = AircSegmenter.run(hz.grid());
+		int za = onePool(tz, 1, 1, 1, 6, 5, 6), zb = onePool(tz, 1, 1, 7, 6, 5, 12);
+		check(tz.pools() == 2 && za >= 0 && zb >= 0 && za != zb && between(tz)[0] == 1 && between(tz)[1] == 2, "4.4g doorway in a wall across z: each room one pool, one opening of area 2");
+		expectInvariants("4.4g door across z", hz, tz);
+		// two decks, a 1x1 hatch in the deck between them
+		Hull hd = new Hull(9, 10, 8).shell(0, 0, 0, 9, 10, 8).fill(1, 4, 1, 8, 5, 7, true).set(4, 4, 3, false);
+		AircTopology td = AircSegmenter.run(hd.grid());
+		int da = onePool(td, 1, 1, 1, 8, 4, 7), db = onePool(td, 1, 5, 1, 8, 9, 7);
+		check(td.pools() == 2 && da >= 0 && db >= 0 && da != db && between(td)[0] == 1 && between(td)[1] == 1, "4.4g hatch 1x1 in a deck: the two decks are two pools, one opening of area 1");
+		expectInvariants("4.4g hatch", hd, td);
+		// a room, a doorway, a small cabin (2 wide), a doorway, a room, all in a line: the cabin is a room of its own, not part of the doorways
+		Hull hk = new Hull(19, 6, 7).shell(0, 0, 0, 19, 6, 7).fill(6, 1, 1, 7, 5, 6, true).fill(10, 1, 1, 11, 5, 6, true).fill(7, 1, 1, 10, 5, 3, true).fill(7, 1, 5, 10, 5, 6, true)
+				.fill(6, 1, 3, 7, 3, 4, false).fill(10, 1, 3, 11, 3, 4, false);
+		AircTopology tk = AircSegmenter.run(hk.grid());
+		int ka = onePool(tk, 1, 1, 1, 6, 5, 6), kb = onePool(tk, 7, 1, 3, 10, 5, 5), kc = onePool(tk, 11, 1, 1, 18, 5, 6);
+		check(tk.pools() == 3 && ka >= 0 && kb >= 0 && kc >= 0 && ka != kb && kb != kc && ka != kc && between(tk)[0] == 2 && between(tk)[1] == 4,
+				"4.4g a cabin between two doorways in a line is its own pool: three pools, two openings of area 2");
+		// a wide low doorway (3 wide, 2 high) between two rooms 5 wide and 4 high: a throat of 6 cells
+		Hull hw = new Hull(13, 6, 7).shell(0, 0, 0, 13, 6, 7).fill(6, 1, 1, 7, 5, 6, true).fill(6, 1, 2, 7, 3, 5, false);
+		AircTopology tw = AircSegmenter.run(hw.grid());
+		check(tw.pools() == 2 && onePool(tw, 1, 1, 1, 6, 5, 6) >= 0 && onePool(tw, 7, 1, 1, 12, 5, 6) >= 0 && between(tw)[0] == 1 && between(tw)[1] == 6,
+				"4.4g a doorway 3 wide and 2 high: two pools, one opening of area 6");
+		// a big room and a small one: the doorway's cells belong to the big one
+		Hull hb = new Hull(13, 6, 7).shell(0, 0, 0, 13, 6, 7).fill(8, 1, 1, 9, 5, 6, true).fill(8, 1, 3, 9, 3, 4, false);
+		AircTopology tb = AircSegmenter.run(hb.grid());
+		check(tb.pools() == 2 && pool(tb, 8, 1, 3) == pool(tb, 2, 2, 2) && pool(tb, 8, 1, 3) != pool(tb, 10, 2, 2), "4.4g a doorway joins the larger of its two rooms");
+		// a passage 2 x 2 and 70 long (over the box length cap) between two rooms: still two pools, an opening of area 4
+		Hull hc = new Hull(84, 6, 7).fill(0, 0, 0, 84, 6, 7, true).fill(1, 1, 1, 6, 5, 6, false).fill(76, 1, 1, 83, 5, 6, false).fill(6, 1, 3, 76, 3, 5, false);
+		AircTopology tc = AircSegmenter.run(hc.grid());
+		int ca = onePool(tc, 1, 1, 1, 6, 5, 6), cb = onePool(tc, 76, 1, 1, 83, 5, 6);
+		check(tc.pools() == 2 && ca >= 0 && cb >= 0 && ca != cb && between(tc)[0] == 1 && between(tc)[1] == 4 && pool(tc, 40, 1, 3) == cb, "4.4g a long passage between two rooms: two pools, the passage in the larger, an opening of its cross-section");
+		expectInvariants("4.4g passage", hc, tc);
+		// a slanted room (every row one cell further along x) is one room
+		Hull hs = new Hull(22, 6, 12).fill(0, 0, 0, 22, 6, 12, true);
+		for (int row = 0; row < 8; row++) hs.fill(1 + row, 1, 2 + row, 11 + row, 5, 3 + row, false);
+		AircTopology ts = AircSegmenter.run(hs.grid());
+		check(ts.pools() == 1 && ts.units.length >= 8 && between(ts)[0] == 0, "4.4 a slanted room (8 staggered rows): " + ts.units.length + " units, one pool, no opening");
+		expectInvariants("4.4 slanted room", hs, ts);
+		// the far room half full: the same stability whichever way the hull lies
+		double[] gm = new double[2];
+		for (int lie = 0; lie < 2; lie++) {
+			Hull h = lie == 0 ? new Hull(26, 8, 12).shell(0, 0, 0, 26, 8, 12).fill(13, 1, 1, 14, 7, 11, true).fill(13, 1, 5, 14, 3, 6, false)
+					: new Hull(12, 8, 26).shell(0, 0, 0, 12, 8, 26).fill(1, 1, 13, 11, 7, 14, true).fill(5, 1, 13, 6, 3, 14, false);
+			AircTopology t = AircSegmenter.run(h.grid());
+			int far = lie == 0 ? pool(t, 20, 2, 2) : pool(t, 2, 2, 20);
+			double[] water = new double[t.pools()];
+			water[far] = 0.5 * t.poolVolume[far];
+			AircStability st = lie == 0 ? new AircStability(t, water, 1000.0 * 26 * 12 * 2, P + 13, P + 3, P + 6, 1000, 0)
+					: new AircStability(t, water, 1000.0 * 26 * 12 * 2, P + 6, P + 3, P + 13, 1000, 2);
+			AircEquilibrium e = st.solve(null);
+			gm[lie] = e.converged ? st.gm(e) : Double.NaN;
+		}
+		System.out.println("INFO two-room barge, far room half full: GM lying along x " + gm[0] + ", along z " + gm[1]);
+		check(Math.abs(gm[0] - gm[1]) <= 1.0e-6, "4.4g the same hull turned a quarter turn has the same GM (rooms do not depend on the scan direction)");
+	}
+
+	static void shipGroundTruth() {
+		AircTestShips ship = AircTestShips.ship(300, 40, 50, 12);
+		AircGrid g = ship.grid;
+		AircTopology t = AircSegmenter.run(g);
+		// the physical rooms: the interior without the doorway and hatch cells, by flood fill
+		int n = g.cells();
+		boolean[] open = new boolean[n];
+		for (int[] o : ship.openings) open[g.index(o[0] + P, o[1] + P, o[2] + P)] = true;
+		int[] roomOf = new int[n];
+		Arrays.fill(roomOf, -1);
+		int rooms = 0;
+		int[] stack = new int[n];
+		for (int s = 0; s < n; s++) {
+			if (t.cellUnit[s] < 0 || open[s] || roomOf[s] >= 0) continue;
+			int sp = 0;
+			stack[sp++] = s;
+			roomOf[s] = rooms;
+			while (sp > 0) {
+				int i = stack[--sp];
+				int x = i % g.nx, tt = i / g.nx, z = tt % g.nz, y = tt / g.nz;
+				int[] nb = {x > 0 ? i - 1 : -1, x < g.nx - 1 ? i + 1 : -1, z > 0 ? i - g.nx : -1, z < g.nz - 1 ? i + g.nx : -1, y > 0 ? i - g.nx * g.nz : -1, y < g.ny - 1 ? i + g.nx * g.nz : -1};
+				for (int j : nb) if (j >= 0 && t.cellUnit[j] >= 0 && !open[j] && roomOf[j] < 0) {
+					roomOf[j] = rooms;
+					stack[sp++] = j;
+				}
+			}
+			rooms++;
+		}
+		// every room in one pool, no pool in two rooms
+		int[] poolOfRoom = new int[rooms], roomOfPool = new int[t.pools()];
+		Arrays.fill(poolOfRoom, -1);
+		Arrays.fill(roomOfPool, -1);
+		int split = 0, merged = 0;
+		for (int i = 0; i < n; i++) {
+			if (roomOf[i] < 0) continue;
+			int q = t.unitPool[t.cellUnit[i]], r = roomOf[i];
+			if (poolOfRoom[r] < 0) poolOfRoom[r] = q;
+			else if (poolOfRoom[r] != q && poolOfRoom[r] != -2) {
+				poolOfRoom[r] = -2;
+				split++;
+			}
+			if (roomOfPool[q] < 0) roomOfPool[q] = r;
+			else if (roomOfPool[q] != r && roomOfPool[q] != -2) {
+				roomOfPool[q] = -2;
+				merged++;
+			}
+		}
+		// the openings: groups of doorway / hatch cells; each leaves one orifice of its cross-section (2 cells)
+		int groups = 0;
+		boolean[] seen = new boolean[n];
+		for (int[] o : ship.openings) {
+			int s = g.index(o[0] + P, o[1] + P, o[2] + P);
+			if (seen[s] || t.cellUnit[s] < 0) continue;
+			groups++;
+			int sp = 0;
+			stack[sp++] = s;
+			seen[s] = true;
+			while (sp > 0) {
+				int i = stack[--sp];
+				for (int j : new int[]{i - 1, i + 1, i - g.nx, i + g.nx, i - g.nx * g.nz, i + g.nx * g.nz}) if (j >= 0 && j < n && open[j] && !seen[j]) {
+					seen[j] = true;
+					stack[sp++] = j;
+				}
+			}
+		}
+		int[] bt = between(t);
+		System.out.println("INFO ship A: " + rooms + " physical rooms, " + t.pools() + " pools, " + t.units.length + " units; rooms split " + split + ", pools over two rooms " + merged
+				+ "; " + groups + " doorways and hatches, openings between pools or to the sea " + bt[0] + " of area " + bt[1]);
+		check(split == 0 && merged == 0 && t.pools() == rooms, "4.4 ship A (curved hull, 12 bulkheads, 2 decks): every physical room is exactly one pool");
+		check(bt[1] == 2 * groups, "4.4 ship A: the openings between pools add up to the doorways' and hatches' cross-sections (" + bt[1] + " = 2 x " + groups + ")");
+	}
+
+	// ---------------------------------------------------------------- kernel paths at their borders, the pose from a quaternion
+
+	static void kernelPathsAndPose() {
+		Random r = new Random(31);
+		double[] out = new double[AircClip.SLOTS], lo = new double[4], hi = new double[4];
+		// a corner cut (never a column) with one axis going nearly level: the Gauss path below the threshold, the eight-term form above
+		double jump = 0, exactErr = 0, wedge = 0;
+		for (int c = 0; c < 2000; c++) {
+			double sx = 2 + r.nextInt(30), sy = 2 + r.nextInt(30), sz = 2 + r.nextInt(30);
+			double az = 0.2 + 0.5 * r.nextDouble(), frac = 0.1 + 0.8 * r.nextDouble();
+			for (int side = 0; side < 2; side++) {
+				double tau = AircClip.DEGENERATE * (side == 0 ? 0.999 : 1.001);
+				// hx = tau * span with span ~ hy + hz + hx
+				double ay = 1, hyz = ay * sy + az * sz, hx = tau * hyz / (1 - tau), ax = hx / sx;
+				double l = Math.sqrt(ax * ax + ay * ay + az * az), nx = ax / l, ny = ay / l, nz = az / l;
+				double d = frac * (nx * sx + nz * sz);
+				AircClip.low(sx, sy, sz, nx, ny, nz, d, out);
+				double[] ref = exact(sx, sy, sz, nx, ny, nz, d);
+				double[] keep = side == 0 ? lo : hi;
+				System.arraycopy(out, 0, keep, 0, 4);
+				for (int i = 0; i < 4; i++) exactErr = Math.max(exactErr, Math.abs(out[i] - ref[i]) / Math.max(1.0e-300, Math.abs(ref[i])));
+			}
+			for (int i = 0; i < 4; i++) jump = Math.max(jump, Math.abs(hi[i] - lo[i]) / Math.max(1.0e-300, Math.abs(hi[i])));
+		}
+		System.out.println("INFO corner cuts across the nearly-level threshold: jump " + jump + " and error against the exact form " + exactErr + " (relative to the cut itself)");
+		check(jump <= 2.0e-3 && exactErr <= 1.0e-5, "4.2 a corner cut is continuous where the Gauss path hands over to the eight-term form, and both are right");
+		// the wedge through the Gauss path: a corner cut with a slope of 1e-9 .. 1e-5 along x; the centroid's shift off mid-length
+		for (double slope : new double[]{1.0e-9, 1.0e-8, 1.0e-7, 1.0e-6, 1.0e-5}) {
+			double sx = 20, sy = 10, sz = 8, ax = slope, ay = 1, az = 0.4, l = Math.sqrt(ax * ax + ay * ay + az * az);
+			double d = 0.6 * (az / l) * sz;
+			AircClip.low(sx, sy, sz, ax / l, ay / l, az / l, d, out);
+			double[] ref = exact(sx, sy, sz, ax / l, ay / l, az / l, d);
+			double got = out[1] / out[0] - sx / 2, want = ref[1] / ref[0] - sx / 2;
+			wedge = Math.max(wedge, Math.abs(got - want) / Math.abs(want));
+		}
+		System.out.println("INFO wedge through the Gauss path (slopes 1e-9 .. 1e-5): worst relative error of the centroid's shift " + wedge);
+		check(wedge <= 1.0e-4, "4.7b the nearly-level path keeps the wedge: the centroid's shift along a slope of 1e-9 is right to 1e-4");
+		// kinks of the lower-dimensional form inside the sliver of the nearly level axis
+		double kinkV = 0, kinkM = 0;
+		for (int c = 0; c < 3000; c++) {
+			double sx = 1 + r.nextInt(40), sy = 1 + r.nextInt(40), sz = 1 + r.nextInt(40);
+			double az = 0.05 + r.nextDouble(), ay = 1, ax = Math.pow(10, -9 + 5 * r.nextDouble());
+			double l = Math.sqrt(ax * ax + ay * ay + az * az), nx = ax / l, ny = ay / l, nz = az / l;
+			double hx = nx * sx, hy = ny * sy, hz = nz * sz;
+			double[] kinks = {hy, hz, hy + hz, 0};
+			double d = kinks[c % 3] + hx * r.nextDouble();
+			if (!(d > 0) || d >= hx + hy + hz) continue;
+			AircClip.low(sx, sy, sz, nx, ny, nz, d, out);
+			double[] ref = exact(sx, sy, sz, nx, ny, nz, d);
+			double full = sx * sy * sz;
+			kinkV = Math.max(kinkV, Math.abs(out[0] - ref[0]) / full);
+			kinkM = Math.max(kinkM, Math.max(Math.abs(out[1] - ref[1]) / (full * sx), Math.max(Math.abs(out[2] - ref[2]) / (full * sy), Math.abs(out[3] - ref[3]) / (full * sz))));
+		}
+		System.out.println("INFO a kink of the cut inside the nearly level sliver: volume " + kinkV + " moments " + kinkM + " of the box");
+		check(kinkV <= 1.0e-5 && kinkM <= 1.0e-5, "4.1 with a kink of the cut inside the sliver of a nearly level axis: volume and moments to 1e-5 of the box");
+		// AircPose.ofQuaternion against rotating the point
+		double worst = 0;
+		for (int c = 0; c < 2000; c++) {
+			double qx = r.nextGaussian(), qy = r.nextGaussian(), qz = r.nextGaussian(), qw = r.nextGaussian(), l = Math.sqrt(qx * qx + qy * qy + qz * qz + qw * qw);
+			qx /= l;
+			qy /= l;
+			qz /= l;
+			qw /= l;
+			double cx = r.nextDouble() * 50, cy = r.nextDouble() * 20, cz = r.nextDouble() * 30, worldY = 40 + r.nextDouble() * 40, seaY = 62.875;
+			AircPose p = AircPose.ofQuaternion(qx, qy, qz, qw, cx, cy, cz, worldY, seaY);
+			double px = r.nextDouble() * 50, py = r.nextDouble() * 20, pz = r.nextDouble() * 30;
+			// v' = v + 2 q_v x (q_v x v + w v): the world y of the rotated offset
+			double vx = px - cx, vy = py - cy, vz = pz - cz;
+			double tx = qy * vz - qz * vy + qw * vx, ty = qz * vx - qx * vz + qw * vy, tz = qx * vy - qy * vx + qw * vz;
+			double ry = vy + 2 * (qz * tx - qx * tz);
+			worst = Math.max(worst, Math.abs(p.height(px, py, pz) - (ry + worldY - seaY)));
+		}
+		check(worst <= 1.0e-10, "4.x the pose from a ship-to-world quaternion gives the world height of every hull point (worst " + worst + ")");
+	}
+
+	// ---------------------------------------------------------------- stability beyond the upright cases
+
+	static void capsizeAndLimits() {
+		final double rho = 1000;
+		// a tall narrow homogeneous box (relative density 0.25) cannot stay upright: it rests on its side, level fore and aft
+		for (int[] dims : new int[][]{{26, 12, 10}, {26, 30, 10}}) {
+			int L = dims[0], D = dims[1], B = dims[2];
+			Hull h = new Hull(L, D, B).fill(0, 0, 0, L, D, B, true);
+			AircTopology t = AircSegmenter.run(h.grid());
+			AircStability st = new AircStability(t, new double[0], 0.25 * rho * L * D * B, P + L / 2.0, P + D / 2.0, P + B / 2.0, rho, 0);
+			AircEquilibrium e = st.solve(null);
+			double[] rr = new double[3];
+			st.residual(e.height, e.heel, e.trim, rr);
+			System.out.println("INFO box " + L + "x" + D + "x" + B + " at a quarter of water's density: " + e);
+			check(e.converged && e.stable && !e.exhausted && Math.abs(Math.abs(e.heel) - Math.PI / 2) < 1.0e-6 && Math.abs(e.trim) < 1.0e-6 && e.capsized
+					&& Math.abs(rr[0]) < 1.0e-8 && Math.abs(rr[1]) < 1.0e-8 && Math.abs(rr[2]) < 1.0e-8, "4.8 a tall narrow box " + D + " deep " + B + " wide rests on its side, level, with no torque left");
+		}
+		// ship-like boxes with any centre of gravity: an answer every time (a stable attitude, or the limit reported), within the limit
+		Random r = new Random(8);
+		int cases = 300, answered = 0, exhausted = 0, wrong = 0, maxEvals = 0, capsized = 0;
+		for (int c = 0; c < cases; c++) {
+			int D = 6 + r.nextInt(8), B = (int) Math.ceil(D / 0.8) + r.nextInt(8), L = 3 * B;
+			Hull h = new Hull(L, D, B).fill(0, 0, 0, L, D, B, true);
+			AircTopology t = AircSegmenter.run(h.grid());
+			double T = D * (0.2 + 0.6 * r.nextDouble()), KG = D * r.nextDouble();
+			AircStability st = new AircStability(t, new double[0], rho * L * B * T, P + L / 2.0, P + KG, P + B / 2.0, rho, 0);
+			AircEquilibrium e = st.solve(null);
+			maxEvals = Math.max(maxEvals, e.evaluations);
+			if (e.exhausted) exhausted++;
+			else if (e.converged && e.stable) {
+				answered++;
+				if (e.capsized) capsized++;
+				double[] rr = new double[3];
+				st.residual(e.height, e.heel, e.trim, rr);
+				if (Math.abs(rr[0]) > 1.0e-7 || Math.abs(rr[1]) > 1.0e-7 || Math.abs(rr[2]) > 1.0e-7) wrong++;
+			} else wrong++;
+		}
+		System.out.println("INFO " + cases + " ship-like boxes with any centre of gravity: " + answered + " at rest (" + capsized + " of them past 80 degrees), " + exhausted
+				+ " at the evaluation limit, " + wrong + " wrong; most evaluations " + maxEvals);
+		check(wrong == 0 && exhausted == 0 && maxEvals <= AircStability.MAX_EVALUATIONS + 400, "4.8 every ship-like box gets a rest attitude with no force or torque left, within the evaluation limit");
+		// the righting arm at a large heel against a hand-made balance (the height re-solved at constant displacement)
+		int L = 24, D = 8, B = 10;
+		Hull h = new Hull(L, D, B).fill(0, 0, 0, L, D, B, true);
+		AircTopology t = AircSegmenter.run(h.grid());
+		double mass = rho * L * B * 3.0, KG = 2.5, cx = P + L / 2.0, cy = P + KG, cz = P + B / 2.0;
+		AircStability st = new AircStability(t, new double[0], mass, cx, cy, cz, rho, 0);
+		AircEquilibrium e = st.solve(null);
+		double worst = 0;
+		AircForce f = new AircForce();
+		for (double deg : new double[]{20, 35, 50, -35}) {
+			double th = Math.toRadians(deg), a = -40, b = 40;
+			for (int i = 0; i < 200; i++) {
+				double m = 0.5 * (a + b);
+				AircHydro.buoyancy(t, AircPose.ofAngles(th, 0, 0, cx, cy, cz, m), f);
+				if (rho * f.dispVol > mass) a = m;
+				else b = m;
+			}
+			AircPose p = AircPose.ofAngles(th, 0, 0, cx, cy, cz, 0.5 * (a + b));
+			AircHydro.buoyancy(t, p, f);
+			// the horizontal athwartships direction in ship axes: x cross up; the arm is the centre of buoyancy's offset along it
+			double by = f.dispMy / f.dispVol - cy, bz = f.dispMz / f.dispVol - cz;
+			double want = by * (-p.uz) + bz * p.uy;
+			worst = Math.max(worst, Math.abs(st.gz(e, th) - want));
+		}
+		check(worst <= 1.0e-8, "4.8 the righting arm at 20, 35, 50 degrees (deck edge under, bottom out) equals the balance done by hand at the same displacement (worst " + worst + ")");
+		// the reserve counts the water inside
+		Hull hc = new Hull(L, D, B).shell(0, 0, 0, L, D, B);
+		AircTopology tc = AircSegmenter.run(hc.grid());
+		AircStability sw = new AircStability(tc, new double[]{100}, mass, cx, cy, cz, rho, 0);
+		check(Math.abs(sw.reserve() - (rho * (L * D * B - 100) - mass)) < 1.0e-6, "4.8 the reserve of buoyancy is less by the water inside");
+	}
+
 	// ---------------------------------------------------------------- bad input never becomes NaN in the forces
 
 	static void robustness() {
@@ -896,7 +1211,14 @@ public final class AircCoreChecks {
 		double[] level = {Double.NaN, -1.0e30};
 		AircHydro.floodWeight(t, new double[]{10, 20}, p, level, f);
 		ok &= Math.abs(f.waterVol - 30) < 1.0e-12 && Double.isFinite(level[0]) && Double.isFinite(level[1]) && Double.isFinite(f.waterMx + f.waterMy + f.waterMz);
-		check(ok, "4.x water volumes that are NaN, negative, infinite or over capacity, arrays of another length and stale warm starts give finite, clamped results");
+		// a warm-start array shorter than the pools (a state of an older topology), and no water at all
+		for (int len = 0; len < 2; len++) {
+			AircHydro.floodWeight(t, new double[]{10, 20}, p, new double[len], f);
+			ok &= Math.abs(f.waterVol - 30) < 1.0e-12 && Double.isFinite(f.waterMx + f.waterMy + f.waterMz);
+		}
+		AircHydro.floodWeight(t, null, p, null, f);
+		ok &= f.waterVol == 0 && f.waterMx == 0 && f.waterMy == 0 && f.waterMz == 0;
+		check(ok, "4.x water volumes that are NaN, negative, infinite or over capacity, arrays of another length (water or warm starts), no array, stale warm starts: finite, clamped results");
 		for (double far : new double[]{-1.0e12, 1.0e12}) {
 			AircHydro.buoyancy(t, new AircPose(0.3, 1, -0.2, far), f);
 			ok &= Double.isFinite(f.dispVol) && (far > 0 ? f.dispVol == 0 : Math.abs(f.dispVol - t.envelopeVolume()) < 1.0e-9);

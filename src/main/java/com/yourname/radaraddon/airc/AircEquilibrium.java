@@ -16,10 +16,16 @@ public final class AircEquilibrium {
 	/** m3 displaced at the attitude. */
 	public double displaced;
 	public int iterations;
+	/** Hydrostatic evaluations spent; {@link #exhausted} = the search stopped at its limit of them without an answer. */
+	public int evaluations;
+	public boolean exhausted;
+	/** The attitude found is past 80 degrees of heel: the hull lies on its side or upside down. */
+	public boolean capsized;
 
 	@Override
 	public String toString() {
 		return "eq{floats=" + floats + " converged=" + converged + " stable=" + stable + " height=" + height + " heel=" + heel + " trim=" + trim
-				+ " reserve=" + reserve + " displaced=" + displaced + " it=" + iterations + "}";
+				+ " reserve=" + reserve + " displaced=" + displaced + " it=" + iterations + " evals=" + evaluations + (exhausted ? " exhausted" : "")
+				+ (capsized ? " capsized" : "") + "}";
 	}
 }

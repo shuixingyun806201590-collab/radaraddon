@@ -6,12 +6,10 @@ package com.yourname.radaraddon.airc;
  * {@link #envelope} / {@link #bvh} the solid and interior cells together (what displaces the sea); {@link #cellUnit} the unit of every
  * grid cell ({@link #CELL_EXTERIOR}, {@link #CELL_SOLID} or a unit index).
  * <p>
- * A pool (a compartment, 气室) is a set of units that hold one body of water with one level and one air space. Two units whose
- * shared opening is the whole face of both are one pool (nothing narrows); a unit whose opening is its own whole face but only part
- * of the neighbour's is a bay of that neighbour and joins it, and a unit that is a bay of several neighbours (a doorway's or a shell
- * hole's own cell, a passage) joins only the largest. So a room the boxing cut into pieces is one pool with the room's true free
- * surface, and the single opening left between a doorway's cell and the other room, or a hole's cell and the sea, is the one orifice
- * between them. An opening that is only part of the face on both sides separates two pools. Top-level.
+ * A pool (a compartment, 气室) is the set of units of one room: one body of water with one level, one air space. The segmenter
+ * finds the rooms cell by cell (the interior cut at its throats: doorways, hatches, shell holes, passages; each throat joins the
+ * largest room it touches) and boxes each room on its own, so no unit lies in two rooms and the opening on the far side of a
+ * doorway's cells is the one orifice between the two rooms. Top-level.
  */
 public final class AircTopology {
 	public static final int CELL_EXTERIOR = -1, CELL_SOLID = -2;
@@ -29,7 +27,8 @@ public final class AircTopology {
 	public final int[][] poolUnits;
 	public final double[] poolVolume;
 
-	public AircTopology(AircGrid grid, AircBox[] units, AircPortal[] portals, AircBox[] envelope, int[] cellUnit, int solidCells, int interiorCells) {
+	public AircTopology(AircGrid grid, AircBox[] units, AircPortal[] portals, AircBox[] envelope, int[] cellUnit, int[] unitPool, int solidCells,
+			int interiorCells) {
 		this.nx = grid.nx;
 		this.ny = grid.ny;
 		this.nz = grid.nz;
@@ -56,34 +55,10 @@ public final class AircTopology {
 			if (p.a >= 0) unitPortals[p.a][n[p.a]++] = i;
 			if (p.b >= 0) unitPortals[p.b][n[p.b]++] = i;
 		}
-		// pools. An opening that is the whole face of the units on both sides joins them (the same cross-section, nothing narrows).
-		// An opening that is the whole face of one unit only makes that unit a bay of the other: it joins it; a unit that is a bay of
-		// several neighbours is a connector between them (a doorway's cell) and joins only the largest
-		int[] root = new int[units.length];
-		for (int i = 0; i < units.length; i++) root[i] = i;
-		for (int u = 0; u < units.length; u++) {
-			int best = -1;
-			for (int pi : unitPortals[u]) {
-				AircPortal p = portals[pi];
-				if (p.a < 0 || p.b < 0 || p.area() != faceArea(units[u], p.axis)) continue;
-				int other = p.a == u ? p.b : p.a;
-				if (p.area() == faceArea(units[other], p.axis)) {
-					join(root, u, other);
-					continue;
-				}
-				if (best < 0 || units[other].volume() > units[best].volume() || (units[other].volume() == units[best].volume() && other < best)) best = other;
-			}
-			if (best >= 0) join(root, u, best);
-		}
-		unitPool = new int[units.length];
+		if (unitPool.length != units.length) throw new IllegalArgumentException("unitPool of " + unitPool.length + " for " + units.length + " units");
+		this.unitPool = unitPool;
 		int pools = 0;
-		int[] id = new int[units.length];
-		java.util.Arrays.fill(id, -1);
-		for (int u = 0; u < units.length; u++) {
-			int r = find(root, u);
-			if (id[r] < 0) id[r] = pools++;
-			unitPool[u] = id[r];
-		}
+		for (int q : unitPool) pools = Math.max(pools, q + 1);
 		int[] size = new int[pools];
 		for (int u = 0; u < units.length; u++) size[unitPool[u]]++;
 		poolUnits = new int[pools][];
@@ -95,23 +70,6 @@ public final class AircTopology {
 			poolUnits[q][size[q]++] = u;
 			poolVolume[q] += units[u].volume();
 		}
-	}
-
-	private static int faceArea(AircBox b, int axis) {
-		return axis == 0 ? b.sy() * b.sz() : axis == 1 ? b.sx() * b.sz() : b.sx() * b.sy();
-	}
-
-	private static void join(int[] root, int a, int b) {
-		int ra = find(root, a), rb = find(root, b);
-		if (ra != rb) root[Math.max(ra, rb)] = Math.min(ra, rb);
-	}
-
-	private static int find(int[] root, int i) {
-		while (root[i] != i) {
-			root[i] = root[root[i]];
-			i = root[i];
-		}
-		return i;
 	}
 
 	public int pools() {

@@ -113,12 +113,13 @@ public final class AircBvh {
 	}
 
 	/**
-	 * The envelope under the sea surface of the pose: out[VOL] and out[MX..MZ] (grid coordinates) as {@link AircClip}'s slots. Returns
+	 * The envelope under the sea surface of the pose: out[VOL] and out[MX..MZ] (grid coordinates) as {@link AircClip}'s slots, and
+	 * out[AREA] = the area of the sea surface inside the envelope (the waterplane; the slope of the volume as the hull sinks). Returns
 	 * the number of boxes that had to be cut (for the benchmarks). scratch needs {@link AircClip#SLOTS}, stack 64.
 	 */
 	public int submerged(AircPose p, double[] out, double[] scratch, int[] stack) {
 		double ux = p.ux, uy = p.uy, uz = p.uz, h0 = p.h0;
-		double v = 0, mx = 0, my = 0, mz = 0;
+		double v = 0, mx = 0, my = 0, mz = 0, area = 0;
 		int cut = 0, sp = 0;
 		if (nodes > 0) stack[sp++] = 0;
 		while (sp > 0) {
@@ -148,6 +149,7 @@ public final class AircBvh {
 				AircClip.signed(sx, sy, sz, ux, uy, uz, -blo, scratch);
 				cut++;
 				double bv = scratch[AircClip.VOL];
+				area += scratch[AircClip.AREA];
 				v += bv;
 				mx += bv * bx0 + scratch[AircClip.MX];
 				my += bv * by0 + scratch[AircClip.MY];
@@ -158,6 +160,7 @@ public final class AircBvh {
 		out[AircClip.MX] = mx;
 		out[AircClip.MY] = my;
 		out[AircClip.MZ] = mz;
+		out[AircClip.AREA] = area;
 		return cut;
 	}
 }

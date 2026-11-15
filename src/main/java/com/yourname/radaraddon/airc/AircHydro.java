@@ -16,16 +16,21 @@ public final class AircHydro {
 		out.dispMx = out.sum[AircClip.MX];
 		out.dispMy = out.sum[AircClip.MY];
 		out.dispMz = out.sum[AircClip.MZ];
+		out.waterplane = out.sum[AircClip.AREA];
 	}
 
 	/**
 	 * The water in the pools and its first moments into {@code out.water*}. {@code water[q]} = m3 in pool q (taken between 0 and the
-	 * pool's volume; NaN counts as none); {@code level} (may be null) holds each pool's water plane height above the pool's lowest
-	 * point from the last call and is updated (a warm start for the solve; 0 = none).
+	 * pool's volume; NaN counts as none; null = no water anywhere); {@code level} (may be null, or shorter than the pools: the
+	 * pools beyond it start cold) holds each pool's water plane height above the pool's lowest point from the last call and is
+	 * updated (a warm start for the solve; 0 = none).
 	 */
 	public static void floodWeight(AircTopology t, double[] water, AircPose p, double[] level, AircForce out) {
 		double v = 0, mx = 0, my = 0, mz = 0;
 		int solved = 0;
+		out.waterVol = out.waterMx = out.waterMy = out.waterMz = 0;
+		out.solvedUnits = 0;
+		if (water == null) return;
 		AircBox[] units = t.units;
 		double[] s = out.scratch;
 		double ux = p.ux, uy = p.uy, uz = p.uz;
@@ -44,7 +49,7 @@ public final class AircHydro {
 					my += bv * 0.5 * (b.y0 + b.y1);
 					mz += bv * 0.5 * (b.z0 + b.z1);
 				}
-				if (level != null) level[q] = poolTop(t, q, p) - poolBottom(t, q, p);
+				if (level != null && q < level.length) level[q] = poolTop(t, q, p) - poolBottom(t, q, p);
 				continue;
 			}
 			// the pool's span, then Newton inside a bisection bracket; each evaluation also sums the moments, so the last one is the answer
@@ -56,8 +61,9 @@ public final class AircHydro {
 				if (lo < bottom) bottom = lo;
 				if (hi > top) top = hi;
 			}
-			double lo = bottom, hi = top, tol = 1.0e-10 * full;
-			double guess = level == null ? Double.NaN : level[q] + bottom;
+			// to 1e-9 of the water: the weight is the water's own volume whatever the level, the level only places its centroid
+			double lo = bottom, hi = top, tol = 1.0e-9 * w;
+			double guess = level == null || q >= level.length ? Double.NaN : level[q] + bottom;
 			double eta = guess > lo && guess < hi ? guess : lo + (hi - lo) * (w / full);
 			double pv = 0, px = 0, py = 0, pz = 0;
 			for (int it = 0; it < 100; it++) {
@@ -67,7 +73,17 @@ public final class AircHydro {
 					AircBox b = units[i];
 					double blo = ux * (ux >= 0 ? b.x0 : b.x1) + uy * (uy >= 0 ? b.y0 : b.y1) + uz * (uz >= 0 ? b.z0 : b.z1);
 					if (eta <= blo) continue;
-					AircClip.signed(b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0, ux, uy, uz, eta - blo, s);
+					double sx = b.x1 - b.x0, sy = b.y1 - b.y0, sz = b.z1 - b.z0;
+					if (eta - blo >= Math.abs(ux) * sx + Math.abs(uy) * sy + Math.abs(uz) * sz) {
+						// wholly under the level
+						double bv = sx * sy * sz;
+						pv += bv;
+						px += bv * 0.5 * (b.x0 + b.x1);
+						py += bv * 0.5 * (b.y0 + b.y1);
+						pz += bv * 0.5 * (b.z0 + b.z1);
+						continue;
+					}
+					AircClip.signed(sx, sy, sz, ux, uy, uz, eta - blo, s);
 					double bv = s[AircClip.VOL];
 					pv += bv;
 					area += s[AircClip.AREA];
@@ -83,7 +99,7 @@ public final class AircHydro {
 				double next = area > 0 ? eta - f / area : Double.NaN;
 				eta = next > lo && next < hi ? next : 0.5 * (lo + hi);
 			}
-			if (level != null) level[q] = eta - bottom;
+			if (level != null && q < level.length) level[q] = eta - bottom;
 			solved++;
 			// the solved plane holds w to the solver's tolerance; the weight is w itself
 			double k = pv > 0 ? w / pv : 0;
@@ -144,7 +160,7 @@ public final class AircHydro {
 		double lo = poolBottom(t, pool, p), hi = poolTop(t, pool, p), full = t.poolVolume[pool];
 		if (!(volume > 0)) return lo;
 		if (volume >= full) return hi;
-		double tol = 1.0e-10 * full, span = hi - lo;
+		double tol = Math.min(1.0e-10 * full, 1.0e-9 * volume), span = hi - lo;
 		double eta = guess > lo && guess < hi ? guess : lo + span * (volume / full);
 		for (int it = 0; it < 100; it++) {
 			poolVolumeAt(t, pool, p, eta, s);

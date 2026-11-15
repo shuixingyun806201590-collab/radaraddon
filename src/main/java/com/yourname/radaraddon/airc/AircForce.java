@@ -7,6 +7,8 @@ package com.yourname.radaraddon.airc;
  */
 public final class AircForce {
 	public double dispVol, dispMx, dispMy, dispMz;
+	/** The area of the sea surface inside the envelope, m2: the displaced volume grows by this per metre the hull sinks. */
+	public double waterplane;
 	public double waterVol, waterMx, waterMy, waterMz;
 	/** Envelope boxes cut by the sea surface and pools whose water level was solved, in the last evaluation (for the benchmarks). */
 	public int cutBoxes, solvedUnits;

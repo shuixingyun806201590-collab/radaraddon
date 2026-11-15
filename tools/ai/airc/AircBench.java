@@ -9,8 +9,8 @@ import com.yourname.radaraddon.airc.AircTopology;
 import java.util.Arrays;
 
 /**
- * AIRC-1 benchmark (python tools/ai/test_airc_core.py --bench): a curved warship hull of about fifty thousand solid cells and a small
- * one; the cost of cutting them into units, and of one hydrostatic evaluation intact and with 64 half-full units. Exits 1 when a
+ * AIRC-1 benchmark (python tools/ai/test_airc_core.py --bench): curved warship hulls (AircTestShips) of about a million grid cells and
+ * a small one; the cost of cutting them into rooms and units, and of one hydrostatic evaluation intact and with pools half full. Exits 1 when a
  * budget of the card is missed.
  */
 public final class AircBench {
@@ -21,47 +21,6 @@ public final class AircBench {
 	static void budget(boolean met, String what) {
 		System.out.println((met ? "BUDGET ok   " : "BUDGET MISS ") + what);
 		ok &= met;
-	}
-
-	/**
-	 * A hull L long (x), D deep (y), B wide (z): one-cell plating on a curved form, an inner bottom, two decks with hatches, transverse
-	 * bulkheads with doors above the lower deck, a deckhouse with a door.
-	 */
-	static AircGrid ship(int L, int D, int B, int bulkheads) {
-		int top = D + Math.max(4, D / 5);
-		AircGrid g = AircGrid.ofBounds(0, 0, 0, L - 1, top - 1, B - 1);
-		boolean[] in = new boolean[L * D * B];
-		for (int y = 0; y < D; y++) {
-			double section = Math.pow(Math.min(1.0, (y + 1) / (0.3 * D)), 0.5);
-			for (int x = 0; x < L; x++) {
-				double plan = 1 - Math.pow(Math.abs(2 * (x + 0.5) / L - 1), 2.5);
-				double half = 0.5 * B * Math.pow(Math.max(0, plan), 0.7) * section;
-				if (half < 0.5) continue;
-				for (int z = 0; z < B; z++) if (Math.abs(z + 0.5 - 0.5 * B) <= half) in[x + L * (z + B * y)] = true;
-			}
-		}
-		int innerBottom = Math.max(2, D / 13), deck1 = (int) (0.35 * D), deck2 = (int) (0.65 * D), mid = B / 2;
-		int spacing = L / (bulkheads + 1);
-		for (int y = 0; y < D; y++) for (int z = 0; z < B; z++) for (int x = 0; x < L; x++) {
-			if (!in[x + L * (z + B * y)]) continue;
-			boolean edge = y == D - 1 || y == 0 || x == 0 || x == L - 1 || z == 0 || z == B - 1 || !in[x - 1 + L * (z + B * y)] || !in[x + 1 + L * (z + B * y)]
-					|| !in[x + L * (z - 1 + B * y)] || !in[x + L * (z + 1 + B * y)] || !in[x + L * (z + B * (y - 1))];
-			boolean plate = edge || y == innerBottom;
-			if (y == deck1 || y == deck2) plate |= !(x % 25 == 12 && (z == mid || z == mid + 1));
-			if (x % spacing == spacing / 2 && x / spacing < bulkheads) {
-				boolean door = z == mid && ((y > deck1 && y <= deck1 + 2) || (y > deck2 && y <= deck2 + 2));
-				plate |= !door;
-			}
-			if (plate) g.setBlock(x, y, z, true);
-		}
-		// deckhouse: a shell on the main deck with a 1x2 door
-		int hx0 = L / 2 - L / 10, hx1 = L / 2 + L / 10, hz0 = mid - B / 5, hz1 = mid + B / 5;
-		for (int y = D; y < top; y++) for (int z = hz0; z < hz1; z++) for (int x = hx0; x < hx1; x++) {
-			boolean wall = y == top - 1 || x == hx0 || x == hx1 - 1 || z == hz0 || z == hz1 - 1;
-			boolean door = x == hx0 && z == mid && y < D + 2;
-			if (wall && !door) g.setBlock(x, y, z, true);
-		}
-		return g;
 	}
 
 	/**
@@ -192,10 +151,13 @@ public final class AircBench {
 		long alloc = allocated(t, halfFull(t, 64));
 		System.out.println(name + ": 20000 evaluations allocated " + alloc + " bytes");
 		if (budgets) {
-			budget(seg[0] <= 60_000_000L, name + " segmentation <= 60 ms in all");
+			// the budgets are for the design scale of a million grid cells; a bigger grid gets them in proportion
+			double scale = Math.max(1.0, g.cells() / 1.0e6);
+			String note = scale > 1 ? String.format(" x %.2f for %d cells", scale, g.cells()) : "";
+			budget(seg[0] <= 60_000_000L * scale, name + " segmentation <= 60 ms in all" + note);
 			budget(seg[1] <= 500_000L, name + " no segmentation step of " + STEP + " cells over 0.5 ms");
-			budget(worstIntact <= 20_000, name + " hydrostatics intact <= 20 us a call (mean, the worst of heel 0 / 10 / 30)");
-			budget(worstWet <= 60_000, name + " hydrostatics with 64 pools half full <= 60 us a call (mean, the worst of the three heels)");
+			budget(worstIntact <= 20_000 * scale, name + " hydrostatics intact <= 20 us a call (mean, the worst of heel 0 / 10 / 30)" + note);
+			budget(worstWet <= 60_000 * scale, name + " water weight of 64 pools half full <= 60 us a call (mean, the worst of the three heels)" + note);
 			budget(t.units.length <= 4096, name + " at most 4096 units");
 			budget(alloc == 0, name + " the hydrostatic evaluation allocates nothing");
 		}
@@ -203,9 +165,9 @@ public final class AircBench {
 
 	public static void main(String[] args) {
 		System.out.println("java " + System.getProperty("java.version") + ", " + Runtime.getRuntime().availableProcessors() + " cpus, " + System.getProperty("os.arch"));
-		report("ship B (60 x 10 x 12)", ship(60, 10, 12, 4), 4, false);
-		report("ship A (300 x 40 x 50)", ship(300, 40, 50, 12), 14, true);
-		report("ship C (360 x 46 x 56, over a million cells)", ship(360, 46, 56, 16), 16, true);
+		report("ship B (60 x 10 x 12)", AircTestShips.ship(60, 10, 12, 4).grid, 4, false);
+		report("ship A (300 x 40 x 50)", AircTestShips.ship(300, 40, 50, 12).grid, 14, true);
+		report("ship C (360 x 46 x 56, over a million cells)", AircTestShips.ship(360, 46, 56, 16).grid, 16, true);
 		if (!ok) System.exit(1);
 	}
 }

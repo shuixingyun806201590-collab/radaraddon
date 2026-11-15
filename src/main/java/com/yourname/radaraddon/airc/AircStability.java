@@ -37,19 +37,31 @@ public final class AircStability {
 		this.flooded = w;
 	}
 
+	/** The most hydrostatic evaluations one {@link #solve} may spend. */
+	public static final int MAX_EVALUATIONS = 6000;
+	private int evaluations;
+
 	/**
-	 * r[0] = (lift - weight) / weight; r[1] = the torque about the long axis and r[2] about the other horizontal axis, as arms in
-	 * metres (torque / weight), in ship axes.
+	 * r[0] = (lift - weight) / weight; r[1], r[2] = the torques that do work on the heel and on the trim, as arms in metres (torque /
+	 * weight). The heel turns the hull about its own long axis, the trim then turns it about the other horizontal axis of the world,
+	 * so r[1] is the torque about the ship's long axis and r[2] the torque about that world axis (seen in ship axes: with the hull on
+	 * its side, the ship's own second axis is vertical and carries no torque at all).
 	 */
 	public void residual(double height, double heel, double trim, double[] r) {
+		evaluations++;
 		AircPose p = AircPose.ofAngles(heel, trim, longAxis, cx, cy, cz, height);
 		AircHydro.buoyancy(t, p, f);
 		AircHydro.floodWeight(t, water, p, level, f);
 		f.armCross(p, cx, cy, cz, arm);
-		double k = density / mass;
+		double k = density / mass, ch = Math.cos(heel), sh = Math.sin(heel);
 		r[0] = k * f.netVol() - 1;
-		r[1] = k * (longAxis == 0 ? arm[0] : arm[2]);
-		r[2] = k * (longAxis == 0 ? arm[2] : arm[0]);
+		if (longAxis == 0) {
+			r[1] = k * arm[0];
+			r[2] = k * (arm[1] * sh + arm[2] * ch);
+		} else {
+			r[1] = k * arm[2];
+			r[2] = k * (arm[0] * ch - arm[1] * sh);
+		}
 	}
 
 	/** kg the hull can still carry. */
@@ -57,7 +69,10 @@ public final class AircStability {
 		return density * (envelope - flooded) - mass;
 	}
 
-	/** The height at which lift equals weight for fixed angles (bisection; the lift only falls as the hull rises). */
+	/**
+	 * The height at which lift equals weight for fixed angles: Newton with the waterplane as the slope, inside a bisection bracket
+	 * (the lift only falls as the hull rises).
+	 */
 	public double heightFor(double heel, double trim) {
 		AircPose p = AircPose.ofAngles(heel, trim, longAxis, cx, cy, cz, 0);
 		double lo = Double.MAX_VALUE, hi = -Double.MAX_VALUE;
@@ -67,15 +82,19 @@ public final class AircStability {
 			hi = Math.max(hi, h);
 		}
 		// at a: the whole grid is under water (lift >= weight when it floats); at b: all of it above
-		double a = -hi - 1, b = -lo + 1;
+		double a = -hi - 1, b = -lo + 1, m = 0.5 * (a + b);
 		double[] r = new double[3];
-		for (int i = 0; i < 100 && b - a > 1.0e-13; i++) {
-			double m = 0.5 * (a + b);
+		for (int i = 0; i < 200 && b - a > 1.0e-13; i++) {
 			residual(m, heel, trim, r);
+			if (Math.abs(r[0]) < 1.0e-14) return m;
 			if (r[0] > 0) a = m;
 			else b = m;
+			// d r0 / d height = -density * waterplane / mass
+			double slope = density * f.waterplane / mass;
+			double next = slope > 0 ? m + r[0] / slope : Double.NaN;
+			m = next > a && next < b ? next : 0.5 * (a + b);
 		}
-		return 0.5 * (a + b);
+		return m;
 	}
 
 	/** The attitude at rest, started from upright (or from {@code guess}). */
@@ -88,7 +107,12 @@ public final class AircStability {
 		double h = heightFor(heel, trim);
 		double[] r = new double[3], rp = new double[3], rm = new double[3], k = new double[9];
 		final double dh = 1.0e-5, da = 1.0e-6;
-		for (int it = 0; it < 200; it++) {
+		evaluations = 0;
+		for (int it = 0; it < 400; it++) {
+			if (evaluations > MAX_EVALUATIONS) {
+				e.exhausted = true;
+				break;
+			}
 			e.iterations = it + 1;
 			residual(h, heel, trim, r);
 			// K = -dr/dq, the stiffness: columns height, heel, trim
@@ -114,7 +138,7 @@ public final class AircStability {
 				if (!(heelStiff > 0)) heel += (r[1] < 0 ? -1 : 1) * 0.02;
 				if (!(trimStiff > 0)) trim += (r[2] < 0 ? -1 : 1) * 0.02;
 				if (heelStiff > 0 && trimStiff > 0) heel += (r[1] < 0 ? -1 : 1) * 0.02;
-				if (Math.abs(heel) > Math.PI || Math.abs(trim) > Math.PI) break;
+				if (Math.abs(heel) > 2 * Math.PI || Math.abs(trim) > Math.PI) break;
 				h = heightFor(heel, trim);
 				continue;
 			}
@@ -145,8 +169,12 @@ public final class AircStability {
 			}
 		}
 		e.height = h;
+		// the same attitude within one turn
+		heel = Math.IEEEremainder(heel, 2 * Math.PI);
 		e.heel = heel;
 		e.trim = trim;
+		e.evaluations = evaluations;
+		e.capsized = Math.abs(heel) > Math.toRadians(80);
 		AircPose p = AircPose.ofAngles(heel, trim, longAxis, cx, cy, cz, h);
 		AircHydro.buoyancy(t, p, f);
 		e.displaced = f.dispVol;
