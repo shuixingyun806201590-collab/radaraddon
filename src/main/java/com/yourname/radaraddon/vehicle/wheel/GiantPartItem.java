@@ -15,7 +15,7 @@ import java.util.List;
 
 /**
  * GT-1 R2 巨型部件物品（用户 11-14「超级难放」）：点在已有巨型部件上 → 接着它摆（{@link GiantPlacement}：对齐 4 格宽、同朝向、标准高度、
- * 悬挂直接压到负重轮上）；别处照原来放。手里拿着时客户端画占格预览框（{@code client.GiantPlacePreview}：绿 = 放得下、红 = 有东西挡着）。
+ * 悬挂直接压到负重轮上）；别处以准星为中心往前铺开。GT-1 R3：放置位置 = 预览框（同一份计算，按船坐标定朝向）。手里拿着时客户端画占格预览框（{@code client.GiantPlacePreview}：绿 = 放得下、红 = 有东西挡着）。
  * 注册 ID 不变（原来就是这四个方块物品）。顶层类。
  */
 public class GiantPartItem extends BlockItem {
@@ -28,20 +28,16 @@ public class GiantPartItem extends BlockItem {
 
 	@Override
 	public InteractionResult place(BlockPlaceContext ctx) {
-		GiantPlacement plan = GiantPlacement.plan(ctx.getLevel(), hitPos(ctx), ctx.getClickedFace(), ctx.getClickedPos(), ctx.getHorizontalDirection(), kind);
-		if (plan.snapped && !plan.fits) {
-			// 接着摆的位置被挡：不能让原版退到旁边一格去放（会放歪），直接提示放不下
+		GiantPlacement plan = GiantPlacement.plan(ctx, kind);
+		if (!plan.fits) {
+			// 预览框红 = 这里也放不下：提示后直接不放（不让原版 / VS 换个朝向或位置重算，放到框外去）
 			if (!ctx.getLevel().isClientSide && ctx.getPlayer() != null) {
 				ctx.getPlayer().displayClientMessage(Component.translatable("radaraddon.track.giant.no_room", kind.along, kind.up, GiantKind.WIDTH), true);
 			}
 			return InteractionResult.FAIL;
 		}
-		return super.place(plan.snapped ? new GiantPlaceContext(ctx, plan) : ctx);
-	}
-
-	/** 准星点中的那格（原版放置位置是它朝点中面那一格，除非它本身可替换）。 */
-	static net.minecraft.core.BlockPos hitPos(BlockPlaceContext ctx) {
-		return ctx.replacingClickedOnBlock() ? ctx.getClickedPos() : ctx.getClickedPos().relative(ctx.getClickedFace().getOpposite());
+		// GT-1 R3：一律按算好的根格 / 朝向放（预览框 = 实际位置）
+		return super.place(new GiantPlaceContext(ctx, plan));
 	}
 
 	@Override

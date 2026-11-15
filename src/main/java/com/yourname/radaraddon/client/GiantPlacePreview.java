@@ -10,9 +10,9 @@ import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
-import net.minecraft.core.BlockPos;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -25,8 +25,8 @@ import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 
 /**
- * GT-1 R2 巨型部件放置预览（用户 11-14「超级难放」）：手里拿着巨型部件、准星对着方块时，画出放下去会占的那块（{@link GiantPlacement}，与服务端
- * 放置同一份算法）的外框：绿 = 放得下、红 = 有东西挡着；接着已有部件摆的框更亮一点。在 VS 船上按船的渲染位姿把 8 个角换到世界再画。
+ * GT-1 R2 巨型部件放置预览（用户 11-14「超级难放」）：手里拿着巨型部件、准星对着方块时，画出放下去会占的那块（{@link GiantPlacement#plan}，
+ * 与服务端放置同一份输入、同一份计算；GT-1 R3 起朝向按船坐标定，框 = 实际位置）的外框：绿 = 放得下、红 = 有东西挡着；接着已有部件摆的框更亮一点。在 VS 船上按船的渲染位姿把 8 个角换到世界再画。
  * 自有缓冲（项目约定：世界渲染不借原版的），顶层类。
  */
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT)
@@ -42,13 +42,15 @@ public final class GiantPlacePreview {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.level == null || mc.player == null || mc.options.hideGui) return;
 		if (!(mc.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK) return;
-		GiantKind kind = held(mc);
+		InteractionHand hand = held(mc);
+		if (hand == null) return;
+		ItemStack stack = mc.player.getItemInHand(hand);
+		GiantKind kind = GiantPlacement.kindOf(stack);
 		if (kind == null) return;
-		BlockPos hitPos = hit.getBlockPos();
-		BlockPos def = mc.level.getBlockState(hitPos).canBeReplaced() ? hitPos : hitPos.relative(hit.getDirection());
-		GiantPlacement plan = GiantPlacement.plan(mc.level, hitPos, hit.getDirection(), def, mc.player.getDirection(), kind);
+		// GT-1 R3：与服务端放置同一份输入（原版放置上下文）和同一份计算 → 框 = 实际放的位置
+		GiantPlacement plan = GiantPlacement.plan(new BlockPlaceContext(mc.player, hand, stack, hit), kind);
 		AABB b = plan.box().inflate(0.004);
-		Object ship = VsPhysics.shipAt(mc.level, hitPos);
+		Object ship = VsPhysics.shipAt(mc.level, plan.root);
 		Vec3[] c = new Vec3[8];
 		for (int i = 0; i < 8; i++) {
 			Vec3 p = new Vec3((i & 1) == 0 ? b.minX : b.maxX, (i & 4) == 0 ? b.minY : b.maxY, (i & 2) == 0 ? b.minZ : b.maxZ);
@@ -70,11 +72,10 @@ public final class GiantPlacePreview {
 		BUFFERS.endBatch(RenderType.lines());
 	}
 
-	private static GiantKind held(Minecraft mc) {
+	/** 拿着巨型部件的那只手（原版先试主手）；都不是 = null。 */
+	private static InteractionHand held(Minecraft mc) {
 		for (InteractionHand h : InteractionHand.values()) {
-			ItemStack s = mc.player.getItemInHand(h);
-			GiantKind k = GiantPlacement.kindOf(s);
-			if (k != null) return k;
+			if (GiantPlacement.kindOf(mc.player.getItemInHand(h)) != null) return h;
 		}
 		return null;
 	}
