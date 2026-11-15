@@ -10,9 +10,9 @@ import java.util.List;
 import java.util.Random;
 
 /**
- * AIRC-1 r4, the pools (card 4.4 g5 - g10): floor plans with a known answer, the neck rule at its thresholds, rooms that must stay
- * whole, the same hull in eight orientations, an independent brute-force check of every opening of the result, and work that stays
- * linear on awkward geometry. Run from AircCoreChecks.
+ * AIRC-1 r5, the pools (card 4.4 g5 - g12): floor plans with a known answer, the neck rule at its thresholds, rooms that must stay
+ * whole, the same hull in eight orientations, an independent brute-force check of every opening of the result, work that stays
+ * linear on awkward geometry, doorways at the ends of walls and battle damage. Run from AircCoreChecks.
  */
 final class AircPoolChecks {
 	static final int P = AircGrid.PAD;
@@ -266,9 +266,27 @@ final class AircPoolChecks {
 		return u < 0 ? u : t.unitPool[u];
 	}
 
+	/** The finished job itself (for what it tells of its two cuts). */
+	static AircSegmenter segment(Model m) {
+		AircSegmenter s = new AircSegmenter(m.grid());
+		while (!s.step(Long.MAX_VALUE)) {
+			// some stages end a call early
+		}
+		return s;
+	}
+
 	static void run() {
 		scenarios();
+		// ship A's rooms are wider than the widths are counted to: they are put together by the faces of the full width
+		AircSegmenter ship = new AircSegmenter(AircTestShips.ship(300, 40, 50, 12).grid);
+		while (!ship.step(Long.MAX_VALUE)) {
+			// some stages end a call early
+		}
+		AircCoreChecks.check(ship.firstCutPools() == ship.result().pools() && ship.secondCutJoins() == 0,
+				"4.4g4 ship A: the first cut alone gives its " + ship.result().pools() + " pools (candidates " + ship.firstCutPools() + ", joined by the second cut " + ship.secondCutJoins() + ")");
 		floorPlans();
+		sharedDoors();
+		blasts();
 		neckRule();
 		orientations();
 		oracle();
@@ -303,12 +321,13 @@ final class AircPoolChecks {
 		expect("two rooms joined by a passage with a bend", new Model(28, 6, 23).carve(1, 1, 1, 8, 5, 8).carve(8, 1, 3, 22, 3, 5).carve(20, 1, 5, 22, 3, 15).carve(16, 1, 15, 27, 5, 22), 2, 4);
 		expect("three rooms joined by a passage with a branch",
 				new Model(40, 6, 24).carve(1, 1, 1, 8, 5, 8).carve(32, 1, 1, 39, 5, 8).carve(8, 1, 3, 32, 3, 5).carve(19, 1, 5, 21, 3, 15).carve(14, 1, 15, 27, 5, 23), 3, 4, 4);
-		// a passage 2 x 3 between two rooms with a niche in its side and a notch in its ceiling, and one that steps a cell sideways
-		// halfway: still one passage, cut once
+		// a passage 2 x 3 between two rooms with a niche in its side and a notch in its ceiling: still one passage, cut once at a mouth.
+		// One that steps a cell sideways halfway is cut once too, at the step: there it is 1 x 3, its narrowest (r5; r4 cut it at a
+		// mouth of 6 and let the 3 pass inside a pool)
 		expect("a passage with a niche and a notch", new Model(36, 6, 14).carve(1, 1, 1, 8, 5, 13).carve(28, 1, 1, 35, 5, 13).carve(8, 1, 6, 28, 4, 8)
 				.carve(15, 1, 8, 16, 2, 9).carve(20, 4, 6, 21, 5, 7), 2, 6);
-		expect("a passage that steps a cell sideways halfway", new Model(36, 6, 14).carve(1, 1, 1, 8, 5, 13).carve(28, 1, 1, 35, 5, 13).carve(8, 1, 6, 18, 4, 8)
-				.carve(18, 1, 7, 28, 4, 9), 2, 6);
+		expect("a passage that steps a cell sideways halfway is cut at the step", new Model(36, 6, 14).carve(1, 1, 1, 8, 5, 13).carve(28, 1, 1, 35, 5, 13).carve(8, 1, 6, 18, 4, 8)
+				.carve(18, 1, 7, 28, 4, 9), 2, 3);
 		// small spaces behind a door: a 2 x 2 x 2 closet holds a box with a face of 4 (1.5 x the door's 2 is 3); one a cell wide does not
 		expect("a closet 2 x 2 x 2 behind a door 1 x 2", new Model(12, 6, 9).carve(1, 1, 1, 8, 5, 8).carve(9, 1, 3, 11, 3, 5).door(8, 1, 3, 9, 3, 4), 2, 2);
 		expect("a closet 1 x 2 x 2 behind a door 1 x 2 is part of the room", new Model(11, 6, 9).carve(1, 1, 1, 8, 5, 8).carve(9, 1, 3, 10, 3, 5).carve(8, 1, 3, 9, 3, 4), 1);
@@ -348,10 +367,15 @@ final class AircPoolChecks {
 		// an opening in three pieces (rows 1 x 4, each shifted by 2) is one opening of 12: too wide for rooms whose section is 12
 		expect("an opening of three shifted rows between two rooms 3 x 4 across", new Model(9, 6, 10).carve(1, 1, 1, 4, 5, 9).carve(5, 1, 1, 8, 5, 9)
 				.carve(4, 1, 1, 5, 2, 5).carve(4, 2, 3, 5, 3, 7).carve(4, 3, 5, 5, 4, 9), 1);
-		// two big rooms (smallest faces 120) and an opening round a corner post, 40 cells in each wall: one opening of 80, over the cap
-		expect("an opening of 40 cells in each of two walls, joined round the corner, is one opening of 80", new Model(28, 12, 28).carve(1, 1, 1, 13, 11, 13)
+		// a big room (smallest face 120) in the corner of a bigger space, its two walls open for 4 x 10 cells each up to the corner, the
+		// corner post gone too: the faces of the room towards the space meet along the corner, one opening of 80, over the cap
+		expect("an opening of 40 cells in each of two walls of a room, meeting round its corner, is one opening of 80", new Model(28, 12, 28).carve(1, 1, 1, 13, 11, 13)
+				.carve(14, 1, 1, 27, 11, 27).carve(1, 1, 14, 14, 11, 27).carve(13, 1, 9, 14, 11, 13).carve(9, 1, 13, 13, 11, 14), 1);
+		// the same two holes where each leads into a room of its own side (the three rooms beyond are one space): the cells in the walls'
+		// thickness go with the room they are flush with, and the two holes open apart from each other into the space beyond: two necks
+		expect("two holes of 40 round a corner post taken away, each into its own wall's far side", new Model(28, 12, 28).carve(1, 1, 1, 13, 11, 13)
 				.carve(14, 1, 1, 27, 11, 13).carve(1, 1, 14, 13, 11, 27).carve(14, 1, 16, 27, 11, 27).carve(13, 1, 16, 14, 11, 27).carve(20, 1, 13, 27, 11, 16)
-				.carve(13, 1, 9, 14, 11, 13).carve(9, 1, 13, 13, 11, 14).carve(13, 1, 13, 14, 11, 14), 1);
+				.carve(13, 1, 9, 14, 11, 13).carve(9, 1, 13, 13, 11, 14).carve(13, 1, 13, 14, 11, 14), 2, 40, 40);
 		// a slanted room (rows a cell apart): its boxes are single rows, a box 1.5 times as wide as a 3 x 2 doorway exists across them
 		Model slant = new Model(30, 6, 17);
 		for (int row = 0; row < 8; row++) slant.carve(1 + row, 1, 2 + row, 11 + row, 5, 3 + row);
@@ -377,6 +401,75 @@ final class AircPoolChecks {
 		AircCoreChecks.check(hold >= 0 && room >= 0 && hold != room && judge(side, side.pools(ts))[2] == 0,
 				"4.4g5 a room whose door opens into the corner of a hold round an island stays a pool of its own");
 		seen.add(side);
+
+		// r4 review, where the wall's own plane runs on into another space beside the doorway: a doorway in the end cell of the wall
+		// between two cabins with the passage's doorway in the junction cell; a hit under a door's threshold; a door hit wider with a
+		// dent over the wall. And two rooms that meet with no wall cell between them.
+		expect("a doorway shared by two cabins at a T of walls, the passage's doorway in the junction cell",
+				new Model(11, 5, 9).carve(1, 1, 1, 5, 4, 5).carve(6, 1, 1, 10, 4, 5).carve(1, 1, 6, 10, 4, 8).door(5, 1, 4, 6, 3, 5).door(5, 1, 5, 6, 3, 6), 3, 2, 2);
+		expect("the same with cabins 8 x 4 x 8 and a hall 12 deep",
+				new Model(19, 6, 23).carve(1, 1, 1, 9, 5, 9).carve(10, 1, 1, 18, 5, 9).carve(1, 1, 10, 18, 5, 22).door(9, 1, 8, 10, 3, 9).door(9, 1, 9, 10, 3, 10), 3, 2, 2);
+		expect("two rooms over a hold with a door between the two", new Model(13, 9, 7).carve(1, 1, 1, 12, 4, 6).carve(1, 5, 1, 6, 8, 6).carve(7, 5, 1, 12, 8, 6).door(6, 5, 3, 7, 7, 4), 3, 2);
+		expect("... and the deck cell under the door's threshold shot away",
+				new Model(13, 9, 7).carve(1, 1, 1, 12, 4, 6).carve(1, 5, 1, 6, 8, 6).carve(7, 5, 1, 12, 8, 6).door(6, 5, 3, 7, 7, 4).door(6, 4, 3, 7, 5, 4), 3, 1, 2);
+		expect("a room 3 x 2 x 3 beside a room 8 x 2 x 8, door 1 x 2", new Model(14, 5, 10).carve(1, 1, 1, 4, 3, 4).carve(5, 1, 1, 13, 3, 9).door(4, 1, 2, 5, 3, 3), 2, 2);
+		expect("... the door hit to 2 x 2 and the ceiling over the wall dented a cell deep",
+				new Model(14, 5, 10).carve(1, 1, 1, 4, 3, 4).carve(5, 1, 1, 13, 3, 9).door(4, 1, 2, 5, 3, 4).door(4, 3, 1, 5, 4, 4), 2, 4);
+		expect("two rooms 8 x 3 x 8 that meet corner to corner over 3 faces, no wall cell between them", new Model(18, 5, 17).carve(1, 1, 1, 9, 4, 9).carve(9, 1, 8, 17, 4, 16), 2, 3);
+
+		// many openings between the same two rooms (12 x 12 x 45 each): twenty holes 2 x 2 are twenty openings, each judged on its own
+		// (together they would be 80, over the cap); 64 single cells likewise; with 65 the pieces are too many to pair and are taken
+		// as one opening of 65: one pool (OPENING_PARTS)
+		Model twenty = new Model(27, 14, 47).carve(1, 1, 1, 13, 13, 46).carve(14, 1, 1, 26, 13, 46);
+		for (int k = 0; k < 20; k++) twenty.door(13, 2 + 5 * (k % 2), 2 + 4 * (k / 2), 14, 4 + 5 * (k % 2), 4 + 4 * (k / 2));
+		int[] fours = new int[20];
+		Arrays.fill(fours, 4);
+		expect("twenty holes 2 x 2 between two big rooms", twenty, 2, fours);
+		Model many = new Model(27, 14, 47).carve(1, 1, 1, 13, 13, 46).carve(14, 1, 1, 26, 13, 46);
+		for (int k = 0; k < 64; k++) many.door(13, 2 + 2 * (k % 4), 2 + 2 * (k / 4), 14, 3 + 2 * (k % 4), 3 + 2 * (k / 4));
+		int[] ones = new int[64];
+		Arrays.fill(ones, 1);
+		expect("64 single cells open between two big rooms", many, 2, ones);
+		many.door(13, 10, 2, 14, 11, 3);
+		AircCoreChecks.check(AircSegmenter.run(many.grid()).pools() == 1, "4.4g5 ... and one more: one pool");
+
+		// joins that follow from one another, one a round (r4 review): a hall along seventeen rooms; every room has a hole of 40 into
+		// the hall and one of 30 into the room before, the two meeting round the corner post; the first room's hole into the hall is
+		// 70. Once a room is one pool with the hall, the next room's two holes are one opening of 70 between the same two pools.
+		int rooms = 17, across = 1;
+		int[] from = new int[rooms], len = new int[rooms];
+		for (int i = 0; i < rooms; i++) {
+			len[i] = 14 + (rooms - 1 - i);
+			from[i] = across;
+			across += len[i] + 1;
+		}
+		Model chain = new Model(across, 12, 27).carve(1, 1, 14, across - 1, 11, 26);
+		for (int i = 0; i < rooms; i++) {
+			chain.carve(from[i], 1, 1, from[i] + len[i], 11, 13).door(from[i], 1, 13, from[i] + (i == 0 ? 7 : 4), 11, 14);
+			if (i > 0) chain.door(from[i] - 1, 1, 8, from[i], 7, 13);
+		}
+		AircSegmenter cs = segment(chain);
+		AircCoreChecks.check(cs.result().pools() == 1, "4.4g5 a hall and seventeen rooms that join one after another, a round each: one pool in the end (" + cs.secondCutRounds() + " rounds)");
+
+		// which room the cells of a doorway go to: the bigger one, wherever it lies (both rooms have their first cells on the widest
+		// faces, the smaller room's first)
+		for (int turn = 0; turn < 2; turn++) {
+			Model two = new Model(12, 6, 33).carve(1, 1, 1, 11, 5, 11).carve(1, 1, 12, 11, 5, 32).door(5, 1, 11, 6, 3, 12);
+			if (turn == 1) two = two.turned(2, false);
+			AircTopology tt = AircSegmenter.run(two.grid());
+			int doorway = turn == 0 ? poolAt(two, tt, 5, 1, 11) : poolAt(two, tt, 6, 1, 21), big = turn == 0 ? poolAt(two, tt, 5, 2, 25) : poolAt(two, tt, 6, 2, 7);
+			AircCoreChecks.check(tt.pools() == 2 && doorway == big, "4.4g5 a doorway's cells go to the bigger of its two rooms (the small room " + (turn == 0 ? "first" : "last") + " in the grid)");
+		}
+
+		// a lobby in the shape of a plus, 6 high, arms a cell wide: its cells hang together by faces 6 wide and it has 54 of them (the
+		// first cut lets it stand beside a door of 4), but its widest box is an arm, face 5: not wide enough. Doors of 4 to a small
+		// room and to a big one: it joins the bigger (the small room comes first in the grid)
+		Model plus = new Model(13, 8, 22).carve(4, 1, 1, 7, 7, 3).carve(5, 1, 4, 6, 7, 9).carve(3, 1, 6, 8, 7, 7).carve(1, 1, 10, 12, 7, 21).door(5, 1, 3, 6, 5, 4).door(5, 1, 9, 6, 5, 10);
+		AircSegmenter ps = segment(plus);
+		AircTopology tp = ps.result();
+		AircCoreChecks.check(tp.pools() == 2 && ps.firstCutPools() == 3 && poolAt(plus, tp, 5, 3, 6) == poolAt(plus, tp, 6, 3, 15) && poolAt(plus, tp, 5, 3, 2) != poolAt(plus, tp, 6, 3, 15),
+				"4.4g5 a lobby that only the exact width shows too narrow joins the bigger of the two rooms behind its equal doors (candidates " + ps.firstCutPools() + ", pools " + tp.pools() + ")");
+		seen.add(plus);
 	}
 
 	// ---------------------------------------------------------------- floor plans with a known answer
@@ -474,16 +567,18 @@ final class AircPoolChecks {
 	}
 
 	static void floorPlans() {
-		int plans = 0, right = 0, rooms = 0, doors = 0;
+		int plans = 0, right = 0, rooms = 0, doors = 0, firstCutRight = 0;
 		String first = null;
 		for (int seed = 0; seed < 300; seed++) {
 			Model m = planWithDoors(5000 + seed, 1 + seed % 2);
-			AircTopology t = AircSegmenter.run(m.grid());
+			AircSegmenter job = segment(m);
+			AircTopology t = job.result();
 			int[] pool = m.pools(t), j = judge(m, pool);
 			int doorCells = 0;
 			for (boolean d : m.door) if (d) doorCells++;
 			List<int[]> open = openings(m, pool);
 			boolean ok = j[1] == 0 && j[2] == 0 && t.pools() == j[0] && open.size() * 2 == doorCells && interPoolArea(t) == doorCells;
+			if (job.firstCutPools() == j[0] && job.secondCutJoins() == 0) firstCutRight++;
 			for (int[] o : open) ok &= o[2] == 2;
 			plans++;
 			rooms += j[0];
@@ -493,6 +588,7 @@ final class AircPoolChecks {
 		}
 		System.out.println("INFO floor plans: " + plans + " plans, " + rooms + " rooms, " + doors + " doors; right " + right + (first == null ? "" : "; first wrong " + first));
 		AircCoreChecks.check(right == plans, "4.4g6 300 floor plans with doors anywhere along the walls (corners too): every room one pool, every door one opening of area 2");
+		AircCoreChecks.check(firstCutRight == plans, "4.4g6 ... and the first cut alone gives the rooms (the doorways' cells already joined to a room, nothing left for the second cut): " + firstCutRight + " of " + plans);
 		// rooms of every shape: no pool may span a door, and what is left between pools must be necks (the oracle below)
 		int merged = 0, notNecks = 0;
 		String firstGap = null;
@@ -511,6 +607,224 @@ final class AircPoolChecks {
 				+ (firstGap == null ? "" : "; first " + firstGap));
 		AircCoreChecks.check(merged == 0, "4.4g6 200 floor plans with stretches of wall taken away (rooms of every shape): no pool reaches across a door");
 		AircCoreChecks.check(notNecks == 0, "4.4g6 ... and every opening left between two pools is a neck");
+	}
+
+	// ---------------------------------------------------------------- doorways at the ends of walls (r4 review)
+
+	/**
+	 * A floor plan with one door in every stretch of wall, and one doorway more at a T of walls: the junction cell and the end cell of
+	 * the stem behind it are opened, so the two rooms either side of the stem and the room across the bar share it. null when the plan
+	 * has no such T clear of the doors.
+	 */
+	static Model planWithSharedDoor(long seed) {
+		Random r = new Random(seed);
+		ArrayList<int[]> walls = new ArrayList<>();
+		Model m = plan(r, walls);
+		for (int[] st : stretches(m, walls)) doorIn(m, st, st[2] + r.nextInt(st[3] - st[2]));
+		ArrayList<int[]> tees = new ArrayList<>();
+		int[][] dirs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+		for (int z = 2; z < m.Z - 2; z++) for (int x = 2; x < m.X - 2; x++) {
+			if (!m.solid[m.i(x, 1, z)] || doorNear(m, x, z)) continue;
+			for (int[] d : dirs) {
+				// the stem runs from the junction (x, z) along d; the bar across it; the third room on the other side of the bar
+				int sx = x + d[0], sz = z + d[1], px = d[1], pz = d[0];
+				if (sx + d[0] < 1 || sz + d[1] < 1 || sx + d[0] >= m.X - 1 || sz + d[1] >= m.Z - 1) continue;
+				boolean bar = m.solid[m.i(x + px, 1, z + pz)] && m.solid[m.i(x - px, 1, z - pz)];
+				boolean stem = m.solid[m.i(sx, 1, sz)] && m.solid[m.i(sx + d[0], 1, sz + d[1])] && !m.solid[m.i(sx + px, 1, sz + pz)] && !m.solid[m.i(sx - px, 1, sz - pz)];
+				if (bar && stem && !m.solid[m.i(x - d[0], 1, z - d[1])]) tees.add(new int[]{x, z, sx, sz});
+			}
+		}
+		if (tees.isEmpty()) return null;
+		int[] t = tees.get(r.nextInt(tees.size()));
+		return m.door(t[0], 1, t[1], t[0] + 1, 3, t[1] + 1).door(t[2], 1, t[3], t[2] + 1, 3, t[3] + 1);
+	}
+
+	static boolean doorNear(Model m, int x, int z) {
+		for (int dz = -2; dz <= 2; dz++) for (int dx = -2; dx <= 2; dx++) {
+			int xx = x + dx, zz = z + dz;
+			if (xx >= 0 && zz >= 0 && xx < m.X && zz < m.Z && m.door[m.i(xx, 1, zz)]) return true;
+		}
+		return false;
+	}
+
+	static void sharedDoors() {
+		int plans = 0, joined = 0;
+		String first = null;
+		for (int seed = 0; seed < 400; seed++) {
+			Model m = planWithSharedDoor(61000 + seed);
+			if (m == null) continue;
+			plans++;
+			AircTopology t = AircSegmenter.run(m.grid());
+			int[] j = judge(m, m.pools(t));
+			if (j[2] > 0) {
+				joined++;
+				if (first == null) first = "seed " + seed + ": rooms " + j[0] + " pools " + t.pools();
+			}
+			if (plans <= 12) seen.add(m);
+		}
+		System.out.println("INFO doorways shared at a T of walls: " + plans + " floor plans; a pool over two rooms in " + joined + (first == null ? "" : "; first " + first));
+		AircCoreChecks.check(plans >= 150 && joined == 0, "4.4g11 floor plans with a doorway in the end cell of a wall and the junction cell behind it (" + plans + " plans): no pool reaches over two rooms");
+	}
+
+	// ---------------------------------------------------------------- battle damage (r4 review)
+
+	/** Decks of floor plans one over the other (each 4 high, a cell of deck between), doors in every stretch of wall, some hatches 1 x 1 and 2 x 2. */
+	static Model decks(long seed, int count) {
+		Random r = new Random(seed);
+		Model m = new Model(34, 5 * count + 1, 24);
+		for (int k = 0; k < count; k++) {
+			Model deck = planWithDoors(seed * 31 + k, 1);
+			for (int y = 1; y < 5; y++) for (int z = 0; z < deck.Z; z++) for (int x = 0; x < deck.X; x++) {
+				m.solid[m.i(x, 5 * k + y, z)] = deck.solid[deck.i(x, y, z)];
+				m.door[m.i(x, 5 * k + y, z)] = deck.door[deck.i(x, y, z)];
+			}
+		}
+		for (int k = 1; k < count; k++) {
+			for (int tries = 0, made = 0; tries < 200 && made < 4; tries++) {
+				int size = 1 + r.nextInt(2), x = 1 + r.nextInt(32 - size), z = 1 + r.nextInt(22 - size), y = 5 * k;
+				boolean fits = true;
+				// room floor below and above, clear of doors and of other hatches
+				for (int zz = z - 1; zz <= z + size && fits; zz++) for (int xx = x - 1; xx <= x + size && fits; xx++) {
+					fits = !m.solid[m.i(xx, y - 1, zz)] && !m.door[m.i(xx, y - 1, zz)] && !m.solid[m.i(xx, y + 1, zz)] && !m.door[m.i(xx, y + 1, zz)] && m.solid[m.i(xx, y, zz)];
+				}
+				if (!fits) continue;
+				m.door(x, y, z, x + size, y + 1, z + size);
+				made++;
+			}
+		}
+		return m;
+	}
+
+	/**
+	 * For every room of {@code room} (a number per cell, negative: none) among {@code which}: the widest flat opening onto it in the
+	 * hull m, that is the largest connected patch of open faces in one plane that has a face between a cell of the room and a cell
+	 * that is not of it. By flood, plane by plane.
+	 */
+	static HashMap<Integer, Integer> flatOpenings(Model m, int[] room, java.util.Set<Integer> which) {
+		HashMap<Integer, Integer> widest = new HashMap<>();
+		int n = m.X * m.Y * m.Z;
+		int[] step = {1, m.X * m.Z, m.X}, dim = {m.X, m.Y, m.Z};
+		int[] stack = new int[n], co = new int[3];
+		boolean[] done = new boolean[n];
+		ArrayList<Integer> patch = new ArrayList<>();
+		for (int axis = 0; axis < 3; axis++) {
+			Arrays.fill(done, false);
+			int u = (axis + 1) % 3, v = (axis + 2) % 3;
+			for (int c0 = 0; c0 < n; c0++) {
+				if (done[c0] || !faceOpen(m, c0, axis, step, dim, co)) continue;
+				patch.clear();
+				int sp = 0;
+				stack[sp++] = c0;
+				done[c0] = true;
+				while (sp > 0) {
+					int c = stack[--sp];
+					patch.add(c);
+					for (int k = 0; k < 4; k++) {
+						int w = k < 2 ? u : v, e = c + (k % 2 == 0 ? step[w] : -step[w]);
+						coords(m, c, co);
+						int at = co[w] + (k % 2 == 0 ? 1 : -1);
+						if (at < 0 || at >= dim[w] || done[e] || !faceOpen(m, e, axis, step, dim, co)) continue;
+						done[e] = true;
+						stack[sp++] = e;
+					}
+				}
+				for (int c : patch) {
+					int a = room[c], b = room[c + step[axis]];
+					if (a == b) continue;
+					if (a >= 0 && which.contains(a)) widest.merge(a, patch.size(), Math::max);
+					if (b >= 0 && which.contains(b)) widest.merge(b, patch.size(), Math::max);
+				}
+			}
+		}
+		return widest;
+	}
+
+	static void coords(Model m, int c, int[] co) {
+		co[0] = c % m.X;
+		co[2] = c / m.X % m.Z;
+		co[1] = c / m.X / m.Z;
+	}
+
+	static boolean faceOpen(Model m, int c, int axis, int[] step, int[] dim, int[] co) {
+		coords(m, c, co);
+		return co[axis] + 1 < dim[axis] && !m.solid[c] && !m.solid[c + step[axis]];
+	}
+
+	/**
+	 * A hull of decks that comes out right (every room one pool); then one hit: a cube of 1, 2 or 3 cells a side of its structure taken
+	 * away. A room stands in the damaged hull when every flat opening onto it is at most 2/3 of its width (the largest smallest-face
+	 * of a box in it): by the rule nothing can then be joined to it across one flat opening. Two rooms that both stand must not be one
+	 * pool. (Rooms that do not stand may be: a hole as wide as the room makes them one space.)
+	 */
+	static void blasts() {
+		int hits = 0, withTwoStanding = 0, standingJoined = 0, oneCell = 0, oneCellJoined = 0, anyJoined = 0, notNecks = 0;
+		String first = null;
+		for (int seed = 0; seed < 90; seed++) {
+			Model m = decks(73000 + seed, 2 + seed % 2);
+			AircTopology t0 = AircSegmenter.run(m.grid());
+			int[] pool0 = m.pools(t0), j0 = judge(m, pool0);
+			if (j0[1] != 0 || j0[2] != 0) continue;
+			if (seed < 6) seen.add(m);
+			HashMap<Integer, Integer> width0 = new HashMap<>();
+			Random r = new Random(seed);
+			for (int shot = 0; shot < 12; shot++) {
+				int size = 1 + r.nextInt(3), x = 1 + r.nextInt(m.X - 1 - size), y = 1 + r.nextInt(m.Y - 1 - size), z = 1 + r.nextInt(m.Z - 1 - size);
+				Model d = new Model(m.X, m.Y, m.Z);
+				System.arraycopy(m.solid, 0, d.solid, 0, m.solid.length);
+				System.arraycopy(m.door, 0, d.door, 0, m.door.length);
+				// the rooms as they were; the cells the hit opens belong to none
+				int[] room = pool0.clone();
+				java.util.HashSet<Integer> touched = new java.util.HashSet<>();
+				boolean opened = false;
+				for (int yy = y; yy < y + size; yy++) for (int zz = z; zz < z + size; zz++) for (int xx = x; xx < x + size; xx++) {
+					int c = d.i(xx, yy, zz);
+					if (!d.solid[c]) continue;
+					d.solid[c] = false;
+					d.door[c] = true;
+					room[c] = -5;
+					opened = true;
+				}
+				if (!opened) continue;
+				for (int yy = y; yy < y + size; yy++) for (int zz = z; zz < z + size; zz++) for (int xx = x; xx < x + size; xx++) {
+					int c = d.i(xx, yy, zz);
+					if (room[c] != -5) continue;
+					for (int e : d.neighbours(c)) if (e >= 0 && room[e] >= 0) touched.add(room[e]);
+				}
+				if (touched.size() < 2) continue;
+				hits++;
+				HashMap<Integer, Integer> flat = flatOpenings(d, room, touched);
+				java.util.HashSet<Integer> standing = new java.util.HashSet<>();
+				for (int q : touched) if (3 * flat.getOrDefault(q, 0) <= 2 * width0.computeIfAbsent(q, k -> widest(m, pool0, k))) standing.add(q);
+				AircTopology t1 = AircSegmenter.run(d.grid());
+				int[] pool1 = d.pools(t1);
+				HashMap<Integer, java.util.HashSet<Integer>> roomsOf = new HashMap<>();
+				for (int c = 0; c < room.length; c++) if (room[c] >= 0 && touched.contains(room[c]) && !m.door[c]) roomsOf.computeIfAbsent(pool1[c], k -> new java.util.HashSet<>()).add(room[c]);
+				boolean any = false, bad = false;
+				for (java.util.HashSet<Integer> rooms : roomsOf.values()) {
+					any |= rooms.size() > 1;
+					int st = 0;
+					for (int q : rooms) if (standing.contains(q)) st++;
+					bad |= st > 1;
+				}
+				if (standing.size() >= 2) withTwoStanding++;
+				if (any) anyJoined++;
+				if (size == 1) {
+					oneCell++;
+					if (any) oneCellJoined++;
+				}
+				if (bad) {
+					standingJoined++;
+					if (first == null) first = "seed " + seed + " hit " + shot + " (" + size + " a side at " + x + " " + y + " " + z + ")";
+				}
+				if (shot % 4 == 0 && necksOnly(d, pool1) != null) notNecks++;
+			}
+		}
+		System.out.println("INFO battle damage: " + hits + " hits that open a way between two or more rooms; two or more of the rooms standing in " + withTwoStanding + "; rooms made one pool in " + anyJoined
+				+ " (single cells: " + oneCellJoined + " of " + oneCell + "); two standing rooms made one pool in " + standingJoined + (first == null ? "" : "; first " + first) + "; results with an opening that is no neck " + notNecks);
+		AircCoreChecks.check(withTwoStanding >= 150 && standingJoined == 0,
+				"4.4g12 a hit of 1 to 3 cells a side in a hull of decks (" + hits + " hits): two rooms that each stand against every flat opening onto them are never made one pool");
+		AircCoreChecks.check(oneCell >= 40 && oneCellJoined == 0, "4.4g12 ... and a hit of a single cell never makes two rooms one pool (" + oneCell + " hits)");
+		AircCoreChecks.check(notNecks == 0, "4.4g12 ... and every opening left between two pools of a damaged hull is a neck");
 	}
 
 	// ---------------------------------------------------------------- the rule at its thresholds

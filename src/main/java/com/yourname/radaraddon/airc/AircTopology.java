@@ -6,10 +6,10 @@ package com.yourname.radaraddon.airc;
  * {@link #envelope} / {@link #bvh} the solid and interior cells together (what displaces the sea); {@link #cellUnit} the unit of every
  * grid cell ({@link #CELL_EXTERIOR}, {@link #CELL_SOLID} or a unit index).
  * <p>
- * A pool (a compartment, 气室) is the set of units of one room: one body of water with one level, one air space. The segmenter
- * finds the rooms cell by cell (the interior cut at its throats: doorways, hatches, shell holes, passages; each throat joins the
- * largest room it touches) and boxes each room on its own, so no unit lies in two rooms and the opening on the far side of a
- * doorway's cells is the one orifice between the two rooms. Top-level.
+ * A pool (a compartment, 气室) is one body of water with one level and one air space: the interior cut at its necks, the openings
+ * (doorways, hatches, shell holes, the mouths of passages) that both sides are wider than (see {@link AircSegmenter#NECK_MAX}). The
+ * cells of a doorway go to the bigger space beside it, and the units are boxed inside the pools, so no unit lies in two pools and
+ * the opening on the far side of a doorway's cells is the one orifice between the two. Top-level.
  */
 public final class AircTopology {
 	public static final int CELL_EXTERIOR = -1, CELL_SOLID = -2;

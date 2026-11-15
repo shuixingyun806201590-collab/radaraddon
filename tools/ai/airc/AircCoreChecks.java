@@ -880,7 +880,7 @@ public final class AircCoreChecks {
 		check(weightOk && worstWeight <= 1.0e-7, "4.3 the water weight of a pool (its own solve) is finite from any warm start and has the centroid of the boxes cut at the pool's level");
 	}
 
-	// ---------------------------------------------------------------- rooms: throats in every direction, a real hull
+	// ---------------------------------------------------------------- rooms: openings in every direction, a real hull
 
 	/** Openings between pools (and to the sea): {count, total area}. */
 	static int[] between(AircTopology t) {
@@ -933,7 +933,7 @@ public final class AircCoreChecks {
 		int ka = onePool(tk, 1, 1, 1, 6, 5, 6), kb = onePool(tk, 7, 1, 3, 10, 5, 5), kc = onePool(tk, 11, 1, 1, 18, 5, 6);
 		check(tk.pools() == 3 && ka >= 0 && kb >= 0 && kc >= 0 && ka != kb && kb != kc && ka != kc && between(tk)[0] == 2 && between(tk)[1] == 4,
 				"4.4g a cabin between two doorways in a line is its own pool: three pools, two openings of area 2");
-		// a wide low doorway (3 wide, 2 high) between two rooms 5 wide and 4 high: a throat of 6 cells
+		// a wide low doorway (3 wide, 2 high) between two rooms 5 wide and 4 high: an opening of 6 cells
 		Hull hw = new Hull(13, 6, 7).shell(0, 0, 0, 13, 6, 7).fill(6, 1, 1, 7, 5, 6, true).fill(6, 1, 2, 7, 3, 5, false);
 		AircTopology tw = AircSegmenter.run(hw.grid());
 		check(tw.pools() == 2 && onePool(tw, 1, 1, 1, 6, 5, 6) >= 0 && onePool(tw, 7, 1, 1, 12, 5, 6) >= 0 && between(tw)[0] == 1 && between(tw)[1] == 6,

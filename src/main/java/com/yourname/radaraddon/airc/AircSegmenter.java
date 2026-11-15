@@ -15,13 +15,14 @@ import java.util.Arrays;
  * too. Small interior pockets with at least as many open faces as cells (decorative grooves) are given to the exterior. Calling a cell
  * interior is always physically valid (the flow solver lets it fill and drain); the exterior only saves work.
  * <p>
- * Pools (a pool has one water level and one air space): the interior is cut where it narrows, in two steps. First a watershed of the
- * cells' sections (the section of a cell is the smallest of the three cross-sections through it) gives candidate pools: it never joins
- * two spaces across a narrowing, but may cut a room that only looks narrow somewhere. Then every opening between two candidates is
- * judged on its own: it stays only if it is a neck (see {@link #NECK_MAX}), otherwise the two are one pool. Units: the cells of each
- * candidate merged greedily into boxes (x, then z, then y; ascending y, z, x), deterministic. Openings: per unit face, the cells facing
- * another unit or the exterior, merged into rectangles. Envelope: solid and interior cells merged into boxes the same way. Top-level;
- * no state outside the instance.
+ * Pools (a pool has one water level and one air space): the interior is cut where it narrows, in two steps. First the cells are
+ * joined across the faces between them, widest faces first (the width of a face is the area of the flat opening it is part of), a
+ * face keeping two spaces apart when both stand as rooms beside it: that gives candidate pools, never joining two spaces that are
+ * both wide beside the flat opening between them, but perhaps cutting a room that only looks narrow somewhere. Then every opening
+ * between two candidates is judged on its own: it stays only if it is a neck (see {@link #NECK_MAX}), otherwise the two are one
+ * pool. Units: the cells of each candidate merged greedily into boxes (x, then z, then y; ascending y, z, x), deterministic.
+ * Openings: per unit face, the cells facing another unit or the exterior, merged into rectangles. Envelope: solid and interior
+ * cells merged into boxes the same way. Top-level; no state outside the instance.
  */
 public final class AircSegmenter {
 	public static final int NOOK_MAX = 32;
@@ -39,43 +40,54 @@ public final class AircSegmenter {
 	 * space no wider than itself (the end of a passage, the stretch of a ring between two of its corners), makes the two one pool.
 	 */
 	public static final int NECK_MAX = 64;
-	/** Sections are counted up to this (one and a half times NECK_MAX: wide enough beside any neck). */
-	public static final int SECTION_CAP = 96;
-	/** The grid the job takes at most (15 bytes a cell while it runs, and 4 for every interior cell). */
+	/** The widths of the faces between cells are counted up to this (one and a half times NECK_MAX: wide enough beside any neck). */
+	public static final int WIDTH_CAP = 96;
+	/**
+	 * The grid the job takes at most. While it runs it holds 14 bytes a cell; for every interior cell up to 12 more for the lists of
+	 * its faces and about 9 for the basins; and the patches of faces (few in a hull; at the worst, in noise, 9 bytes a face).
+	 */
 	public static final int MAX_CELLS = 1 << 24;
-	private static final short SOLID = 1, T1 = 2, T2 = 4, C3 = 8, UP = 16, DOWN = 32, EXT = 64, SEEN = 128, ENV = 256;
+	private static final short SOLID = 1, T1 = 2, T2 = 4, C3 = 8, UP = 16, DOWN = 32, EXT = 64, SEEN = 128, ENV = 256, OPEN_X = 512, OPEN_Z = 1024, OPEN_Y = 2048, FULL_X = 4096, FULL_Z = 8192, FULL_Y = 16384;
 	private static final int UNASSIGNED = -3, VISITING = -2;
 
 	private static final int P_INIT = 0, P_LINE_X = 1, P_LINE_Z = 2, P_LINE_Y = 3, P_SEED_UP = 4, P_FLOOD_UP = 5, P_SEED_DOWN = 6, P_FLOOD_DOWN = 7,
-			P_GROW_X = 8, P_GROW_Z = 9, P_GROW_Y = 10, P_NOOKS = 11, P_CELLS = 12, P_SECTIONS = 13, P_POOLS = 14, P_UNITS = 15, P_ENVELOPE = 16,
+			P_GROW_X = 8, P_GROW_Z = 9, P_GROW_Y = 10, P_NOOKS = 11, P_CELLS = 12, P_WIDTHS = 13, P_POOLS = 14, P_UNITS = 15, P_ENVELOPE = 16,
 			P_PORTALS = 17, P_REFINE = 18, P_DONE = 19;
 	/**
-	 * First cut: a basin stands as a room beside a passage of section v when at some level L >= 1.5 v it has at least 4 v cells, that is
-	 * min(8 L, 3 V) >= 12 v. The second cut asks more (a box, not a count of cells), so the first never joins what the second would keep.
+	 * First cut: a basin stands as a room beside an opening of width v when at some width L >= 1.5 v it had at least 4 v cells, that is
+	 * min(8 L, 3 V) >= 12 v. The second cut asks more (a box, not a count of cells): a basin that does not stand here could not stand
+	 * there either.
 	 */
 	private static final int RANK_LEVEL = 8, RANK_VOLUME = 3, RANK_NEED = 12;
-	/** Second cut: at most this many rounds of joining; an opening of more rectangles than OPENING_PARTS is taken as one piece. */
-	private static final int REFINE_ROUNDS = 8, OPENING_PARTS = 64;
+	/**
+	 * Second cut: at most this many rounds of joining (a join can call for the next: rooms along a hall that each become too open
+	 * once the one before has joined; past the limit the pools are left finer than the rule, which the flow can live with). The
+	 * rectangles between two pools are paired to find which hang together; more than OPENING_PARTS of them are taken as one opening.
+	 */
+	private static final int REFINE_ROUNDS = 64, OPENING_PARTS = 64;
 
 	private final AircGrid grid;
 	private final int nx, ny, nz, layer, n;
-	private final short[] flag;
-	private final int[] cell;
-	private final int[] queue;
-	/** The basin, in the end the candidate pool, of each interior cell (-1 not yet). */
-	private final int[] room;
-	/** The section of each interior cell. */
-	private final byte[] sect;
-	/** The patches of the cross-sections of one axis at a time, and the areas of the axis before. */
-	private int[] parent = new int[1024], area = new int[1024], lastArea = new int[1024];
-	private int patches, axisStep, stage;
-	/** The interior cells by section, widest first; level l is order[levelStart[l] .. levelStart[l - 1]). */
-	private int[] order;
-	private final int[] levelStart = new int[SECTION_CAP + 2], levelFill = new int[SECTION_CAP + 2];
-	private int level, sub, bk, patchBest, patchId, touched;
-	private int[] bParent = new int[256], bVol = new int[256], bQ = new int[256], bCand = new int[256], gain = new int[256], gainList = new int[256];
-	private long[] bSum = new long[256];
-	private int basins;
+	// the lists as long as the grid: each made in a call of its own, when the job starts
+	private short[] flag;
+	private int[] cell;
+	private int[] queue;
+	/** The basin, in the end the candidate pool, of each interior cell (-1: on its own so far). */
+	private int[] room;
+	/** The steps to the next cell along x, z, y; the axes are taken in this order. */
+	private final int[] stepOf;
+	/** The patches of open faces of each axis: a forest, the areas at its roots. */
+	private final int[][] parent = new int[3][1024], area = new int[3][1024];
+	private final byte[][] depth = new byte[3][1024];
+	private final int[] patches = new int[3];
+	/** The open faces of each axis by width, widest first: width l is order[k][levelStart[k][l] .. levelStart[k][l - 1]); those of the full width are not listed. */
+	private final int[][] order = new int[3][];
+	private final int[][] levelStart = new int[3][WIDTH_CAP + 2], levelFill = new int[3][WIDTH_CAP + 2];
+	private int level, sub, bk, ax;
+	/** The basins: a forest; at a root its cells, what it stands for (see standing()), the width it last grew at, the best standing basin it touches. */
+	private int[] bParent, bVol, bQ, bCand;
+	private byte[] bAt;
+	private int basins, firstCut, joined;
 	private int rooms;
 	/** The basin of each unit; in the second cut, the candidate pool. */
 	private int[] unitRooms = new int[64];
@@ -108,11 +120,7 @@ public final class AircSegmenter {
 		this.nz = grid.nz;
 		this.layer = nx * nz;
 		this.n = grid.cells();
-		this.flag = new short[n];
-		this.cell = new int[n];
-		this.queue = new int[n];
-		this.room = new int[n];
-		this.sect = new byte[n];
+		this.stepOf = new int[] {1, nx, layer};
 		// the outermost cells must come out as exterior (no interior cell on the grid's edge): AircGrid.ofBounds leaves the margin
 		for (int y = 0; y < ny; y++) {
 			for (int z = 0; z < nz; z++) {
@@ -154,10 +162,26 @@ public final class AircSegmenter {
 		return work;
 	}
 
+	/** The candidate pools the first cut left (known once the units are being made). */
+	public int firstCutPools() {
+		return firstCut;
+	}
+
+	/** How many times the second cut joined two pools, and how many rounds it took (known when done). */
+	public int secondCutJoins() {
+		return joined;
+	}
+
+	public int secondCutRounds() {
+		return rround;
+	}
+
 	/**
 	 * Does about {@code budget} cells of work (a little over: a row, a box, the pairing of one opening's pieces are not cut in the
-	 * middle); true when finished. Every stage is linear in the cells. Putting the result together at the end is one piece of work,
-	 * linear in the units and portals, and has a call to itself.
+	 * middle); true when finished. Every stage is linear in the cells. A call that makes one of the job's lists does nothing else:
+	 * the first four make the lists as long as the grid (what such a call takes is the JVM clearing the list, whatever the budget:
+	 * the job belongs on a worker thread). Putting the result together at the end is one piece of work, linear in the units and
+	 * portals, and has a call to itself.
 	 */
 	public boolean step(long budget) {
 		long left = Math.max(1, budget);
@@ -178,7 +202,7 @@ public final class AircSegmenter {
 				case P_GROW_Y -> left = growY(left);
 				case P_NOOKS -> left = nooks(left);
 				case P_CELLS -> left = cells(left);
-				case P_SECTIONS -> left = sections(left);
+				case P_WIDTHS -> left = widths(left);
 				case P_POOLS -> left = pools(left);
 				case P_UNITS -> left = boxUnits(left);
 				case P_ENVELOPE -> left = boxEnvelope(left);
@@ -203,6 +227,14 @@ public final class AircSegmenter {
 	// The line passes work a row (one y, z; all x) at a time; pos counts rows.
 
 	private long init(long left) {
+		if (room == null) {
+			if (flag == null) flag = new short[n];
+			else if (cell == null) cell = new int[n];
+			else if (queue == null) queue = new int[n];
+			else room = new int[n];
+			yield = true;
+			return left;
+		}
 		int row = pos, rows = ny * nz;
 		for (; row < rows && left > 0; row++, left -= nx) {
 			int base = row * nx;
@@ -441,9 +473,10 @@ public final class AircSegmenter {
 		}
 	}
 
-	// --- the interior cells, each with no pool yet and a section to be found ---
+	// --- the interior cells, each with no pool yet; and which of their faces are open: the face two interior cells share ---
 
 	private long cells(long left) {
+		final int mask = SOLID | EXT;
 		int c = pos;
 		for (; c < n && left > 0; c++, left--) {
 			short f = flag[c];
@@ -452,8 +485,12 @@ public final class AircSegmenter {
 			else if ((f & EXT) != 0) cell[c] = AircTopology.CELL_EXTERIOR;
 			else {
 				cell[c] = UNASSIGNED;
-				sect[c] = SECTION_CAP;
 				interiorCells++;
+				// an interior cell is never on the grid's edge (the margin is exterior)
+				if ((flag[c + 1] & mask) == 0) f |= OPEN_X;
+				if ((flag[c + nx] & mask) == 0) f |= OPEN_Z;
+				if ((flag[c + layer] & mask) == 0) f |= OPEN_Y;
+				flag[c] = f;
 			}
 		}
 		pos = c;
@@ -461,124 +498,183 @@ public final class AircSegmenter {
 		return left;
 	}
 
-	// --- sections: for an axis, every plane across it is cut into its connected patches of interior cells; the section of a cell is the
-	// smallest of its three patches' areas, counted up to SECTION_CAP. A doorway's cells have the doorway's area (their patch in the
-	// wall's plane), a passage's cells its cross-section, a room's cells the room's narrowest cross-section or more. All passes run
-	// through the cells in memory order. ---
+	// --- widths. For an axis, the open faces of every plane across it (the plane between two layers of cells) fall into connected
+	// patches; the width of a face is the area of its patch, counted up to WIDTH_CAP. The faces through a doorway have the doorway's
+	// area whatever lies beside the wall, those across a room or a passage its cross-section there. Three passes through the cells in
+	// memory order: the patches across x and z are found (joined, and their areas added up, as the faces are met); then those across
+	// y, while the faces across x and z are put in their lists by width; then the faces across y are, and the faces of the full
+	// width, which are not listed (most of a big hold's are), join the cells either side of them at once. ---
 
-	private int find(int r) {
-		while (parent[r] != r) {
-			parent[r] = parent[parent[r]];
-			r = parent[r];
+	private int find(int k, int r) {
+		final int[] p = parent[k];
+		while (p[r] != r) {
+			p[r] = p[p[r]];
+			r = p[r];
 		}
 		return r;
 	}
 
-	private void patchArrays(int need) {
-		if (parent.length >= need) return;
-		int cap = Math.max(need, parent.length * 2);
-		parent = Arrays.copyOf(parent, cap);
-		area = Arrays.copyOf(area, cap);
-	}
-
-	/** The three axes in turn (x, z, y): label the planes of one, taking in the areas of the axis before; count; then take in the last. */
-	private long sections(long left) {
-		while (left > 0 && axisStep <= 3) {
-			if (axisStep == 3) left = fold(left);
-			else if (stage == 0) left = label(left, axisStep == 0 ? 0 : axisStep == 1 ? 2 : 1);
-			else left = count(left);
+	/** Two patches (roots) of axis k into one, the shallower tree under the deeper: no chain of them grows long, whatever the geometry. */
+	private int link(int k, int a, int b) {
+		final byte[] d = depth[k];
+		if (d[a] < d[b]) {
+			int t = a;
+			a = b;
+			b = t;
 		}
-		if (axisStep > 3) {
-			axisStep = 0;
-			stage = 0;
-			next();
-		}
-		return left;
+		parent[k][b] = a;
+		area[k][a] += area[k][b];
+		if (d[a] == d[b]) d[a]++;
+		return a;
 	}
 
 	/**
-	 * queue[c] = a patch id for interior cell c: that of the cell before it in its plane (along the first of the two in-plane axes),
-	 * else a new one; joined with the patch of the cell before it along the second. An interior cell is never on the grid's edge (the
-	 * margin is exterior). The cell still holds its patch of the axis before when it is visited: that patch's area is taken in now.
+	 * Is there room for one more patch of axis k? If not, one of the axis's three lists is made twice as long, in a call of its own
+	 * (false: the call ends here).
 	 */
-	private long label(long left, int axis) {
-		// the two in-plane steps back
-		int s1 = axis == 0 ? nx : 1, s2 = axis == 1 ? nx : layer;
-		if (pos == 0) patches = 0;
-		boolean foldLast = axisStep > 0;
-		int c = pos;
-		for (; c < n && left > 0; c++, left--) {
-			if (cell[c] != UNASSIGNED) continue;
-			if (foldLast) {
-				int a = lastArea[queue[c]];
-				if (a < sect[c]) sect[c] = (byte) a;
-			}
-			int r;
-			if (cell[c - s1] == UNASSIGNED) {
-				r = queue[c - s1];
-			} else {
-				r = patches++;
-				patchArrays(patches);
-				parent[r] = r;
-				area[r] = 0;
-			}
-			queue[c] = r;
-			if (cell[c - s2] == UNASSIGNED) {
-				int ra = find(r), rb = find(queue[c - s2]);
-				if (ra != rb) parent[rb] = ra;
-			}
+	private boolean roomFor(int k) {
+		if (patches[k] < depth[k].length) return true;
+		int cap = depth[k].length * 2;
+		if (parent[k].length < cap) parent[k] = Arrays.copyOf(parent[k], cap);
+		else if (area[k].length < cap) area[k] = Arrays.copyOf(area[k], cap);
+		else depth[k] = Arrays.copyOf(depth[k], cap);
+		yield = true;
+		return false;
+	}
+
+	/**
+	 * The patch of a face of axis k: that of the face before it in its plane along one in-plane axis ({@code before}, -1: none) or
+	 * along the other ({@code other}); the two joined when they differ; a new patch when there is neither.
+	 */
+	private int labelled(int k, int before, int other) {
+		if (before < 0) {
+			before = other;
+			other = -1;
 		}
-		pos = c;
-		if (c == n) {
-			stage = 1;
-			pos = 0;
+		if (before < 0) {
+			int r = patches[k]++;
+			parent[k][r] = r;
+			area[k][r] = 1;
+			depth[k][r] = 0;
+			return r;
+		}
+		int r = find(k, before);
+		area[k][r]++;
+		if (other >= 0) {
+			int o = find(k, other);
+			if (o != r) r = link(k, r, o);
+		}
+		return r;
+	}
+
+	private long widths(long left) {
+		while (left > 0 && phase == P_WIDTHS && !yield) {
+			switch (sub) {
+				case 0 -> left = labelXZ(left);
+				case 1 -> left = tally(left, 0);
+				case 2 -> left = tally(left, 1);
+				case 3 -> lists(0);
+				case 4 -> lists(1);
+				case 5 -> left = labelY(left);
+				case 6 -> left = tally(left, 2);
+				default -> {
+					sub = 0;
+					next();
+				}
+			}
 		}
 		return left;
 	}
 
-	/** Every cell to its patch's root, and the areas. */
-	private long count(long left) {
+	/** queue[c] = the patch of the face of cell c across x, room[c] = that of its face across z. */
+	private long labelXZ(long left) {
 		int c = pos;
 		for (; c < n && left > 0; c++, left--) {
-			if (cell[c] != UNASSIGNED) continue;
-			int r = find(queue[c]);
-			queue[c] = r;
-			area[r]++;
-		}
-		pos = c;
-		if (c == n) {
-			// kept while the next axis is labelled (or for fold() after the last)
-			int[] swap = lastArea;
-			lastArea = area;
-			area = swap.length >= parent.length ? swap : new int[parent.length];
-			stage = 0;
-			pos = 0;
-			axisStep++;
-		}
-		return left;
-	}
-
-	/** The areas of the last axis. */
-	private long fold(long left) {
-		int c = pos;
-		for (; c < n && left > 0; c++, left--) {
-			if (cell[c] != UNASSIGNED) continue;
-			int a = lastArea[queue[c]];
-			if (a < sect[c]) sect[c] = (byte) a;
+			int f = flag[c];
+			if ((f & (OPEN_X | OPEN_Z)) == 0) continue;
+			if (!roomFor(0) || !roomFor(1)) break;
+			// in the plane across x the faces before this one are those of the cells a row and a layer back; across z, a cell and a layer back
+			if ((f & OPEN_X) != 0) queue[c] = labelled(0, (flag[c - nx] & OPEN_X) != 0 ? queue[c - nx] : -1, (flag[c - layer] & OPEN_X) != 0 ? queue[c - layer] : -1);
+			if ((f & OPEN_Z) != 0) room[c] = labelled(1, (flag[c - 1] & OPEN_Z) != 0 ? room[c - 1] : -1, (flag[c - layer] & OPEN_Z) != 0 ? room[c - layer] : -1);
+			left--;
 		}
 		pos = c;
 		if (c == n) {
 			pos = 0;
-			axisStep++;
+			sub = 1;
 		}
 		return left;
 	}
 
-	// --- pools, first cut: a watershed of the sections. The levels are taken widest first. The connected patches of a level's cells
-	// each go whole to the best basin they touch (one of wider cells), or start a new basin. Where two basins then touch, a weak one (not
-	// a room beside a passage of this level's section, see RANK_NEED) is joined: weak ones with each other, then with the best standing
-	// one beside them; above NECK_MAX all that touch are joined. What is left apart at the end are the candidate pools: their boundaries
-	// lie where a narrower stretch meets a wider space, which is where the geometry has an opening. ---
+	/** How many faces of axis k have each width: from the patches. Then where each width's faces start in the axis's list, widest first. */
+	private long tally(long left, int k) {
+		final int[] p = parent[k], a = area[k], count = levelStart[k];
+		int r = pos;
+		for (; r < patches[k] && left > 0; r++, left--) if (p[r] == r) count[Math.min(a[r], WIDTH_CAP)] += a[r];
+		pos = r;
+		if (r == patches[k]) {
+			int at = 0;
+			for (int l = WIDTH_CAP - 1; l >= 1; l--) {
+				int faces = count[l];
+				count[l] = levelFill[k][l] = at;
+				at += faces;
+			}
+			count[0] = at;
+			pos = 0;
+			sub++;
+		}
+		return left;
+	}
+
+	/** The list of the faces of axis k under the full width (made in a call of its own); after the last, the basins' lists. */
+	private void lists(int k) {
+		order[k] = new int[levelStart[k][0]];
+		sub++;
+		yield = true;
+	}
+
+	/**
+	 * The faces across x and z into their lists, or marked as of the full width; room[c] is given back (-1: the cell on its own).
+	 * queue[c] = the patch of the face of cell c across y.
+	 */
+	private long labelY(long left) {
+		final int[] ax = area[0], az = area[1], ox = order[0], oz = order[1], fx = levelFill[0], fz = levelFill[1];
+		int c = pos;
+		for (; c < n && left > 0; c++, left--) {
+			int f = flag[c];
+			if ((f & (OPEN_X | OPEN_Z | OPEN_Y)) == 0) continue;
+			if (!roomFor(2)) break;
+			if ((f & OPEN_X) != 0) {
+				int w = ax[find(0, queue[c])];
+				if (w >= WIDTH_CAP) f |= FULL_X;
+				else ox[fx[w]++] = c;
+			}
+			if ((f & OPEN_Z) != 0) {
+				int w = az[find(1, room[c])];
+				if (w >= WIDTH_CAP) f |= FULL_Z;
+				else oz[fz[w]++] = c;
+				room[c] = -1;
+			}
+			if ((f & OPEN_Y) != 0) queue[c] = labelled(2, (flag[c - 1] & OPEN_Y) != 0 ? queue[c - 1] : -1, (flag[c - nx] & OPEN_Y) != 0 ? queue[c - nx] : -1);
+			flag[c] = (short) f;
+			left--;
+		}
+		pos = c;
+		if (c == n) {
+			pos = 0;
+			sub = 6;
+		}
+		return left;
+	}
+
+	// --- pools, first cut. Every interior cell starts on its own. The open faces are taken a width at a time, widest first. Across a
+	// face of the width in hand two weak basins become one; then every weak basin is joined to the best standing one it touches across
+	// such a face. A basin stands at a width v when at some width L >= 1.5 v already done it had at least 4 v cells (RANK_*): the cells
+	// of a box whose smallest face is F hang together by faces at least F wide, and a box wide enough beside an opening of v (F >= 1.5 v)
+	// has at least 4 v cells. So a basin that does not stand holds no such box, and by the rule (NECK_MAX) no flat opening of this width
+	// keeps it apart. Two basins that both stand at the width of the flat opening between them are never joined here. What is left apart
+	// are the candidate pools; their boundaries are whole patches of faces. Above NECK_MAX nothing stands
+	// (RANK_LEVEL * WIDTH_CAP < RANK_NEED * (NECK_MAX + 1)). ---
 
 	private int bfind(int r) {
 		while (bParent[r] != r) {
@@ -588,312 +684,253 @@ public final class AircSegmenter {
 		return r;
 	}
 
-	private int basin() {
+	private int basin(int volume) {
 		if (basins == bParent.length) {
 			int cap = basins * 2;
 			bParent = Arrays.copyOf(bParent, cap);
 			bVol = Arrays.copyOf(bVol, cap);
 			bQ = Arrays.copyOf(bQ, cap);
 			bCand = Arrays.copyOf(bCand, cap);
-			gain = Arrays.copyOf(gain, cap);
-			gainList = Arrays.copyOf(gainList, cap);
-			bSum = Arrays.copyOf(bSum, cap);
+			bAt = Arrays.copyOf(bAt, cap);
 		}
 		int id = basins++;
+		firstCut++;
 		bParent[id] = id;
-		bVol[id] = 0;
+		bVol[id] = volume;
 		bQ[id] = 0;
-		bSum[id] = 0;
 		bCand[id] = -1;
-		gain[id] = 0;
+		bAt[id] = (byte) level;
 		return id;
 	}
 
-	/** The order of two basins: the bigger, then the wider, then the one with more wide cells; only then the number (b < 0: none yet). */
+	/** The order of two basins: the bigger; of two the same size, the one numbered first (b < 0: none yet). */
 	private boolean better(int a, int b) {
 		if (b < 0) return true;
 		if (bVol[a] != bVol[b]) return bVol[a] > bVol[b];
-		if (bQ[a] != bQ[b]) return bQ[a] > bQ[b];
-		if (bSum[a] != bSum[b]) return bSum[a] > bSum[b];
 		return a < b;
 	}
 
+	/**
+	 * What basin r stands for: the most, over the widths L at which it grew, of min(RANK_LEVEL * L, RANK_VOLUME * its cells when that
+	 * width was done). bQ holds this up to the last width before the one it last grew at (bAt); the cells it has now are those it had
+	 * when that one was done, unless that is the width in hand, which does not count yet.
+	 */
+	private int standing(int r) {
+		int at = bAt[r];
+		return at > level ? Math.max(bQ[r], Math.min(RANK_LEVEL * at, RANK_VOLUME * bVol[r])) : bQ[r];
+	}
+
+	/** Before basin r grows at the width in hand: what it stood for at the width it last grew at is settled. */
+	private void settle(int r) {
+		bQ[r] = standing(r);
+		bAt[r] = (byte) level;
+	}
+
+	/** A cell on its own is weak at every width. */
+	private boolean weak(int r) {
+		return r < 0 || RANK_NEED * level > standing(r);
+	}
+
+	/** Two basins into one, the smaller under the bigger: no chain of them grows long. A weak one's note of the best standing basin goes along. */
 	private int union(int a, int b) {
-		if (b < a) {
+		settle(a);
+		settle(b);
+		if (bVol[b] > bVol[a] || bVol[b] == bVol[a] && b < a) {
 			int t = a;
 			a = b;
 			b = t;
 		}
 		bParent[b] = a;
+		firstCut--;
 		bVol[a] += bVol[b];
-		bSum[a] += bSum[b];
 		if (bQ[b] > bQ[a]) bQ[a] = bQ[b];
+		int cb = bCand[b];
+		if (cb >= 0) {
+			int ca = bCand[a];
+			if (ca < 0 || ca != cb && better(cb, ca)) bCand[a] = cb;
+			bCand[b] = -1;
+		}
 		return a;
 	}
 
-	private boolean weak(int r) {
-		return RANK_NEED * level > bQ[r];
+	/** The basin of an interior cell; -1 while the cell is still on its own. */
+	private int basinOf(int c) {
+		int r = room[c];
+		return r < 0 ? r : bfind(r);
+	}
+
+	/** The basins a and b of cells c and d into one; the one they are now. */
+	private int unite(int c, int a, int d, int b) {
+		if (a < 0 && b < 0) return room[c] = room[d] = basin(2);
+		if (a < 0) {
+			settle(b);
+			room[c] = b;
+			bVol[b]++;
+			return b;
+		}
+		if (b < 0) {
+			settle(a);
+			room[d] = a;
+			bVol[a]++;
+			return a;
+		}
+		return a == b ? a : union(a, b);
 	}
 
 	private long pools(long left) {
-		while (left > 0 && phase == P_POOLS) {
+		while (left > 0 && phase == P_POOLS && !yield) {
 			switch (sub) {
-				case 0 -> left = levelCount(left);
-				case 1 -> left = levelOrder(left);
-				case 2 -> left = levelPatches(left);
-				case 3 -> left = levelGains(left);
-				case 4 -> left = levelMeet(left);
-				case 5 -> left = levelOffers(left);
-				case 6 -> left = levelJoin(left);
-				case 7 -> left = levelRank(left);
+				case 0 -> left = basinLists(left);
+				case 1 -> left = widest(left);
+				case 2 -> left = levelMeet(left);
+				case 3 -> left = levelJoin(left);
 				default -> left = poolsEnd(left);
 			}
 		}
 		return left;
 	}
 
-	private long levelCount(long left) {
+	/** The list of the faces across y, and the basins' (a new basin takes two cells, so half the cells are room enough; more are made if not): each in a call of its own. */
+	private long basinLists(long left) {
+		int half = interiorCells / 2 + 16;
+		switch (listing++) {
+			case 0 -> order[2] = new int[levelStart[2][0]];
+			case 1 -> bParent = new int[half];
+			case 2 -> bVol = new int[half];
+			case 3 -> bQ = new int[half];
+			case 4 -> bAt = new byte[half];
+			default -> {
+				bCand = new int[half];
+				listing = 0;
+				level = WIDTH_CAP;
+				sub = 1;
+			}
+		}
+		yield = true;
+		return left;
+	}
+
+	/**
+	 * The faces across y into their list; and the faces of the full width, of all three axes: nothing stands yet, all they join is
+	 * joined. A cell takes the basin of a cell before it (in memory order) that it shares such a face with, joining those basins when
+	 * they differ; a cell with such faces only towards cells after it starts a basin.
+	 */
+	private long widest(long left) {
+		final int[] ay = area[2], oy = order[2], fy = levelFill[2];
+		final int full = FULL_X | FULL_Z | FULL_Y;
 		int c = pos;
-		for (; c < n && left > 0; c++, left--) if (cell[c] == UNASSIGNED) levelStart[sect[c]]++;
-		pos = c;
-		if (c == n) {
-			int at = 0;
-			for (int l = SECTION_CAP; l >= 1; l--) {
-				int cells = levelStart[l];
-				levelStart[l] = levelFill[l] = at;
-				at += cells;
+		for (; c < n && left > 0; c++, left--) {
+			int f = flag[c];
+			if ((f & (SOLID | EXT)) != 0) continue;
+			if ((f & OPEN_Y) != 0) {
+				int w = ay[find(2, queue[c])];
+				if (w >= WIDTH_CAP) flag[c] = (short) (f |= FULL_Y);
+				else oy[fy[w]++] = c;
 			}
-			levelStart[0] = at;
-			order = new int[at];
-			pos = 0;
-			sub = 1;
-		}
-		return left;
-	}
-
-	private long levelOrder(long left) {
-		int c = pos;
-		for (; c < n && left > 0; c++, left--) if (cell[c] == UNASSIGNED) order[levelFill[sect[c]]++] = c;
-		pos = c;
-		if (c == n) {
-			level = SECTION_CAP;
-			enterLevel();
-		}
-		return left;
-	}
-
-	/** On to the widest level not yet done that has cells, or to the end. */
-	private void enterLevel() {
-		while (level >= 1 && levelStart[level] == levelStart[level - 1]) level--;
-		pos = 0;
-		if (level < 1) {
-			sub = 8;
-			return;
-		}
-		sub = 2;
-		bk = levelStart[level];
-		inComponent = false;
-		touched = 0;
-	}
-
-	/** The connected patches of the level's cells, each to the best basin beside it (as ranked when the level began) or a new one. */
-	private long levelPatches(long left) {
-		final int end = levelStart[level - 1];
-		while (left > 0) {
-			if (!inComponent) {
-				while (bk < end && left > 0 && room[order[bk]] != -1) {
-					bk++;
-					left--;
-				}
-				if (bk == end) {
-					sub = 3;
-					pos = 0;
-					return left;
-				}
-				if (room[order[bk]] != -1) return left;
-				int c0 = order[bk];
-				inComponent = true;
-				stage = 0;
-				head = tail = 0;
-				patchBest = -1;
-				room[c0] = VISITING;
-				queue[tail++] = c0;
+			int r = (flag[c - 1] & FULL_X) != 0 ? bfind(room[c - 1]) : -1;
+			if ((flag[c - nx] & FULL_Z) != 0) {
+				int o = bfind(room[c - nx]);
+				r = r < 0 || r == o ? o : union(r, o);
 			}
-			if (stage == 0) {
-				while (head < tail && left > 0) {
-					int i = queue[head++];
-					left -= 2;
-					gather(i - 1);
-					gather(i + 1);
-					gather(i - nx);
-					gather(i + nx);
-					gather(i - layer);
-					gather(i + layer);
-				}
-				if (head == tail) {
-					patchId = patchBest >= 0 ? patchBest : basin();
-					stage = 1;
-					head = 0;
-				}
+			if ((flag[c - layer] & FULL_Y) != 0) {
+				int o = bfind(room[c - layer]);
+				r = r < 0 || r == o ? o : union(r, o);
 			}
-			if (stage == 1) {
-				while (head < tail && left > 0) {
-					room[queue[head++]] = patchId;
-					left--;
-				}
-				if (head == tail) {
-					// counted in when the whole level is placed, so the ranking does not depend on the order of the patches
-					if (gain[patchId] == 0) gainList[touched++] = patchId;
-					gain[patchId] += tail;
-					inComponent = false;
-					stage = 0;
-				}
-			}
-		}
-		return left;
-	}
-
-	/** A neighbour of a cell of the patch being gathered: another cell of the level joins it, a placed (wider) cell offers its basin. */
-	private void gather(int j) {
-		int rj = room[j];
-		if (rj == -1) {
-			if (sect[j] == level) {
-				room[j] = VISITING;
-				queue[tail++] = j;
-			}
-		} else if (rj >= 0) {
-			int r = bfind(rj);
-			if (r != patchBest && better(r, patchBest)) patchBest = r;
-		}
-	}
-
-	private long levelGains(long left) {
-		int q = pos;
-		for (; q < touched && left > 0; q++, left--) {
-			int id = gainList[q];
-			bVol[id] += gain[id];
-			bSum[id] += (long) gain[id] * level;
-			gain[id] = 0;
-		}
-		pos = q;
-		if (q == touched) {
-			touched = 0;
-			bk = levelStart[level];
-			sub = 4;
-		}
-		return left;
-	}
-
-	/** Where basins touch at this level: above NECK_MAX all are joined; else the weak ones with each other. */
-	private long levelMeet(long left) {
-		final int end = levelStart[level - 1];
-		final boolean all = level > NECK_MAX;
-		int k = bk;
-		for (; k < end && left > 0; k++, left -= 2) {
-			int c = order[k];
-			int r = bfind(room[c]);
-			if (!all && !weak(r)) continue;
-			r = join(r, c - 1, all);
-			r = join(r, c + 1, all);
-			r = join(r, c - nx, all);
-			r = join(r, c + nx, all);
-			r = join(r, c - layer, all);
-			join(r, c + layer, all);
-		}
-		bk = k;
-		if (k == end) {
-			bk = levelStart[level];
-			tail = 0;
-			sub = all ? 7 : 5;
-		}
-		return left;
-	}
-
-	private int join(int r, int j, boolean all) {
-		int rj = room[j];
-		if (rj < 0) return r;
-		rj = bfind(rj);
-		return rj == r || !(all || weak(rj)) ? r : union(r, rj);
-	}
-
-	/** Each weak basin notes the best standing one it touches. */
-	private long levelOffers(long left) {
-		final int end = levelStart[level - 1];
-		int k = bk;
-		for (; k < end && left > 0; k++, left -= 2) {
-			int c = order[k];
-			int r = bfind(room[c]);
-			offer(r, c - 1);
-			offer(r, c + 1);
-			offer(r, c - nx);
-			offer(r, c + nx);
-			offer(r, c - layer);
-			offer(r, c + layer);
-		}
-		bk = k;
-		if (k == end) {
-			head = 0;
-			sub = 6;
-		}
-		return left;
-	}
-
-	private void offer(int ra, int j) {
-		int rj = room[j];
-		if (rj < 0) return;
-		int rb = bfind(rj);
-		if (ra == rb) return;
-		boolean wa = weak(ra), wb = weak(rb);
-		if (wa == wb) return;
-		int w = wa ? ra : rb, s = wa ? rb : ra;
-		int was = bCand[w];
-		if (was < 0) {
-			bCand[w] = s;
-			queue[tail++] = w;
-		} else if (was != s && better(s, was)) bCand[w] = s;
-	}
-
-	/** ... and is joined to it. */
-	private long levelJoin(long left) {
-		while (head < tail && left > 0) {
-			int w = queue[head++];
+			if (r >= 0) {
+				room[c] = r;
+				bVol[r]++;
+			} else if ((f & full) != 0) room[c] = basin(1);
 			left--;
-			int s = bfind(bCand[w]);
-			bCand[w] = -1;
-			int rw = bfind(w);
-			if (rw != s) union(rw, s);
 		}
-		if (head == tail) {
-			bk = levelStart[level];
-			sub = 7;
-		}
-		return left;
-	}
-
-	/** What each basin with cells of this level now stands for: its cells down to this level, as a room beside narrower passages. */
-	private long levelRank(long left) {
-		final int end = levelStart[level - 1];
-		int k = bk;
-		for (; k < end && left > 0; k++, left--) {
-			int r = bfind(room[order[k]]);
-			int q = Math.min(RANK_LEVEL * level, RANK_VOLUME * bVol[r]);
-			if (q > bQ[r]) bQ[r] = q;
-		}
-		bk = k;
-		if (k == end) {
+		pos = c;
+		if (c == n) {
 			level--;
 			enterLevel();
 		}
 		return left;
 	}
 
+	/** On to the widest width not yet done that has faces, or to the end. */
+	private void enterLevel() {
+		while (level >= 1 && levelStart[0][level] == levelStart[0][level - 1] && levelStart[1][level] == levelStart[1][level - 1]
+				&& levelStart[2][level] == levelStart[2][level - 1]) {
+			level--;
+		}
+		pos = 0;
+		if (level < 1) {
+			sub = 4;
+			return;
+		}
+		sub = 2;
+		ax = 0;
+		bk = levelStart[0][level];
+		tail = 0;
+	}
+
+	/**
+	 * Across the faces of this width: two weak basins become one; a weak one beside a standing one notes it, keeping the best. What
+	 * stands and what is weak is as the width before left it, so the order of the faces does not matter.
+	 */
+	private long levelMeet(long left) {
+		while (left > 0) {
+			while (bk == levelStart[ax][level - 1]) {
+				if (++ax == 3) {
+					head = 0;
+					sub = 3;
+					return left;
+				}
+				bk = levelStart[ax][level];
+			}
+			int c = order[ax][bk++], d = c + stepOf[ax];
+			left -= 2;
+			int a = basinOf(c), b = basinOf(d);
+			boolean wa = weak(a), wb = weak(b);
+			if (wa && wb) {
+				unite(c, a, d, b);
+				continue;
+			}
+			if (wa == wb) continue;
+			int w = wa ? a : b, s = wa ? b : a;
+			if (w < 0) w = room[wa ? c : d] = basin(1);
+			int was = bCand[w];
+			if (was < 0) {
+				bCand[w] = s;
+				queue[tail++] = w;
+			} else if (was != s && better(s, was)) bCand[w] = s;
+		}
+		return left;
+	}
+
+	/** ... and is joined to it. */
+	private long levelJoin(long left) {
+		while (head < tail && left > 0) {
+			int w = bfind(queue[head++]);
+			left--;
+			int s = bCand[w];
+			if (s < 0) continue;
+			bCand[w] = -1;
+			s = bfind(s);
+			if (w != s) union(w, s);
+		}
+		if (head == tail) {
+			level--;
+			enterLevel();
+		}
+		return left;
+	}
+
+	/** Every cell to its basin; a cell still on its own (no open face at all) is one too. */
 	private long poolsEnd(long left) {
 		int c = pos;
-		for (; c < n && left > 0; c++, left--) if (cell[c] == UNASSIGNED) room[c] = bfind(room[c]);
+		for (; c < n && left > 0; c++, left--) {
+			if (cell[c] != UNASSIGNED) continue;
+			int r = room[c];
+			room[c] = r < 0 ? basin(1) : bfind(r);
+		}
 		pos = c;
 		if (c == n) {
 			rooms = basins;
-			order = null;
+			order[0] = order[1] = order[2] = null;
 			sub = 0;
 			next();
 		}
@@ -1562,6 +1599,7 @@ public final class AircSegmenter {
 			rBounds[k + q + 3] = Math.max(rBounds[k + q + 3], rBounds[g + q + 3]);
 		}
 		merges++;
+		joined++;
 	}
 
 	/** The joins this round's judgement calls for, all from the state the round began with. */

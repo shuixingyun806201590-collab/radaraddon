@@ -23,19 +23,23 @@ public final class AircBench {
 		ok &= met;
 	}
 
+	/** The job's first calls only make its four lists as long as the grid, one a call. */
+	static final int LIST_CALLS = 4;
+
 	/**
-	 * {best total ns, the longest step ns, steps, the stage of that step, the longest step but the last and its stage, the last step}: 3
-	 * warm-up runs, then 9 measured. A step's time is taken as
-	 * its shortest over the measured runs (the same work every run: what is left is the work, not a pause of the JVM), the longest step
-	 * is the largest of those.
+	 * {best total ns (making the job included), the longest step ns, steps, the stage of that step, the longest step but the last and
+	 * its stage, the last step, the longest of the first calls that make the job's lists}: 3 warm-up runs, then 9 measured. A step's
+	 * time is taken as its shortest over the measured runs (the same work every run: what is left is the work, not a pause of the
+	 * JVM), the longest step is the largest of those. The calls that make the lists are told apart: what they take is the JVM
+	 * clearing a list as long as the grid, which no smaller budget shortens.
 	 */
 	static long[] segment(AircGrid g, AircTopology[] out) {
 		long best = Long.MAX_VALUE;
 		long[] stepMin = null;
 		int[] stepPhase = null;
 		for (int run = 0; run < 12; run++) {
-			AircSegmenter s = new AircSegmenter(g);
 			long t0 = System.nanoTime();
+			AircSegmenter s = new AircSegmenter(g);
 			int n = 0;
 			long[] times = new long[stepMin == null ? 1 << 16 : stepMin.length];
 			int[] phases = new int[times.length];
@@ -59,13 +63,18 @@ public final class AircBench {
 				for (int i = 0; i < n; i++) stepMin[i] = Math.min(stepMin[i], times[i]);
 			}
 		}
-		int worst = 0, before = 0;
+		int worst = LIST_CALLS, before = LIST_CALLS;
+		long lists = 0;
 		for (int i = 0; i < stepMin.length; i++) {
+			if (i < LIST_CALLS) {
+				lists = Math.max(lists, stepMin[i]);
+				continue;
+			}
 			if (stepMin[i] > stepMin[worst]) worst = i;
 			if (i < stepMin.length - 1 && stepMin[i] > stepMin[before]) before = i;
 		}
 		// the last call is the putting together of the result, one piece of work
-		return new long[]{best, stepMin[worst], stepMin.length, stepPhase[worst], stepMin[before], stepPhase[before], stepMin[stepMin.length - 1]};
+		return new long[]{best, stepMin[worst], stepMin.length, stepPhase[worst], stepMin[before], stepPhase[before], stepMin[stepMin.length - 1], lists};
 	}
 
 	/**
@@ -142,7 +151,8 @@ public final class AircBench {
 		System.out.println(name + ": grid " + t.nx + "x" + t.ny + "x" + t.nz + " = " + g.cells() + " cells, solid " + t.solidCells + ", interior " + t.interiorCells
 				+ ", units " + t.units.length + " in " + t.pools() + " pools (the largest pool " + biggestPool + " units), portals " + t.portals.length + " (between pools or to the sea "
 				+ between + "; to the sea " + ext + ", area " + extArea + "), envelope boxes " + t.envelope.length + ", tree nodes " + t.bvh.nodeCount());
-		System.out.printf("%s: segmentation %.2f ms in %d steps of %d cells, the longest step %.3f ms (stage %d)%n", name, seg[0] / 1.0e6, seg[2], STEP, seg[1] / 1.0e6, seg[3]);
+		System.out.printf("%s: segmentation %.2f ms (making the job included) in %d steps of %d cells, the longest step %.3f ms (stage %d); making a list as long as the grid, the longest %.3f ms%n", name, seg[0] / 1.0e6,
+				seg[2], STEP, seg[1] / 1.0e6, seg[3], seg[7] / 1.0e6);
 		double worstIntact = 0, worstWet = 0;
 		for (double heel : new double[]{0, 10, 30}) {
 			double[] intact = hydro(t, null, draft, heel, 60000);
@@ -169,7 +179,7 @@ public final class AircBench {
 			double scale = Math.max(1.0, g.cells() / 1.0e6);
 			String note = scale > 1 ? String.format(" x %.2f for %d cells", scale, g.cells()) : "";
 			budget(seg[0] <= 60_000_000L * scale, name + " segmentation <= 60 ms in all" + note);
-			budget(seg[1] <= 500_000L, name + " no segmentation step of " + STEP + " cells over 0.5 ms");
+			budget(seg[1] <= 500_000L, name + " no segmentation step of " + STEP + " cells over 0.5 ms (the " + LIST_CALLS + " calls that make the job's lists apart)");
 			budget(worstIntact <= 20_000, name + " hydrostatics intact <= 20 us a call (mean, the worst of heel 0 / 10 / 30)");
 			budget(worstWet <= 60_000, name + " water weight of 64 pools half full <= 60 us a call (alone, as a physics step runs it; mean, the worst of the three heels)");
 			budget(t.units.length <= 4096, name + " at most 4096 units");
@@ -181,9 +191,22 @@ public final class AircBench {
 	static void awkward(String name, AircGrid g) {
 		AircTopology[] out = new AircTopology[1];
 		long[] seg = segment(g, out);
-		System.out.printf("%s: grid %d cells, interior %d, %d units, %d portals, %d pools; segmentation %.2f ms, the longest step before the last %.3f ms (stage %d); the last (putting the result together) %.3f ms%n",
-				name, g.cells(), out[0].interiorCells, out[0].units.length, out[0].portals.length, out[0].pools(), seg[0] / 1.0e6, seg[4] / 1.0e6, seg[5], seg[6] / 1.0e6);
+		System.out.printf("%s: grid %d cells, interior %d, %d units, %d portals, %d pools; segmentation %.2f ms, the longest step before the last %.3f ms (stage %d); the last (putting the result together) %.3f ms; making a list, the longest %.3f ms%n",
+				name, g.cells(), out[0].interiorCells, out[0].units.length, out[0].portals.length, out[0].pools(), seg[0] / 1.0e6, seg[4] / 1.0e6, seg[5], seg[6] / 1.0e6, seg[7] / 1.0e6);
 		budget(seg[4] <= 500_000L, name + " no segmentation step of " + STEP + " cells over 0.5 ms (but the last: one piece of work, linear in the units and portals)");
+	}
+
+	/**
+	 * A room under the deck with sheets of air a cell thick hanging from it, every other cell (r4 review): in the planes across the
+	 * sheets every sheet is a strip of its own until the row where they all meet.
+	 */
+	static AircGrid sheets(int nx, int ny, int nz, int room) {
+		AircGrid g = AircGrid.ofBounds(0, 0, 0, nx - 1, ny - 1, nz - 1);
+		for (int y = 0; y < ny; y++) for (int z = 0; z < nz; z++) for (int x = 0; x < nx; x++) {
+			boolean shell = x == 0 || y == 0 || z == 0 || x == nx - 1 || y == ny - 1 || z == nz - 1;
+			if (shell || (y < ny - 1 - room && z % 2 == 0)) g.setBlock(x, y, z, true);
+		}
+		return g;
 	}
 
 	static AircGrid noise(int nx, int ny, int nz, double solid, long seed) {
@@ -205,6 +228,8 @@ public final class AircBench {
 		awkward("crossed beams, 40 layers of 3 slots", AircPoolChecks.lattice(40, 3).grid());
 		awkward("noise 96 x 40 x 96, a quarter solid", noise(96, 40, 96, 0.25, 11));
 		awkward("noise 96 x 40 x 96, half solid", noise(96, 40, 96, 0.5, 12));
+		awkward("sheets of air hanging 89 deep, 100 x 100 x 101", sheets(100, 100, 101, 9));
+		awkward("sheets of air hanging 200 deep, 40 x 212 x 101", sheets(40, 212, 101, 9));
 		if (!ok) System.exit(1);
 	}
 }
