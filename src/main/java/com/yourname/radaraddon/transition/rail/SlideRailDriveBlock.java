@@ -46,6 +46,17 @@ public class SlideRailDriveBlock extends SlideRailBlock {
 		return r;
 	}
 
+	/** Are all three shaft sides (left, right, underside) in loaded chunks? */
+	public static boolean shaftSidesLoaded(Level level, BlockPos pos, BlockState state) {
+		Direction a = state.getValue(AXIS) == Direction.Axis.X ? Direction.NORTH : Direction.WEST;
+		for (Direction d : new Direction[] {a, a.getOpposite(), Direction.DOWN}) {
+			if (com.yourname.radaraddon.world.LoadedBlocks.state(level, pos.relative(d)) == null) {
+				return false;
+			}
+		}
+		return true;
+	}
+
 	/**
 	 * Does a shaft touch it (left, right or underside)? A drive block without one is a plain rail: the carriage runs
 	 * free (design check M4; "0 RPM brakes" needs a shaft standing still).

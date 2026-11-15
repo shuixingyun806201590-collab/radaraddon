@@ -33,6 +33,53 @@ public final class CarriageMotion {
 	/** One tick's outcome: new u, v, the event and the speed at the impact (0 if none; for the sound). */
 	public record Result(double u, double v, Event event, double impact) {}
 
+	/** What one drive node of the path says this tick (§3.12, gate-3 round 3 M3). */
+	public enum DriveState {
+		/** A plain rail, or a drive block with no shaft (all its face neighbours loaded). */
+		NONE,
+		/** A drive block with a shaft. */
+		SHAFT,
+		/** Cannot tell: the node's chunk, or one of its face neighbours' chunks, is not loaded. */
+		UNKNOWN
+	}
+
+	/** Reads the drive nodes (by path index) this tick. */
+	public interface DriveProbe {
+		DriveState state(int node);
+
+		/** Shaft RPM of a {@link DriveState#SHAFT} node. */
+		float rpm(int node);
+	}
+
+	/** The path's drive this tick: shafted drive blocks, their target speed, and whether any drive node is unknown. */
+	public record DriveRead(int drives, double vTarget, boolean unknown) {}
+
+	/**
+	 * Every drive node read now - not the path's flags, which a re-scan writes up to {@link RailPath} re-scan period
+	 * later (gate-3 round 3: a brake whose chunk just unloaded must hold from that very tick). Several shafts: the larger
+	 * |RPM| wins, equal magnitudes the larger value (same rule as CraneRigDrive.pick).
+	 */
+	public static DriveRead readDrives(RailPath path, DriveProbe probe) {
+		int drives = 0;
+		float rpm = 0.0F;
+		boolean unknown = false;
+		for (int i = 0; i < path.nodes(); i++) {
+			if (!path.isDrive(i)) {
+				continue;
+			}
+			DriveState s = probe.state(i);
+			if (s == DriveState.UNKNOWN) {
+				unknown = true;
+			} else if (s == DriveState.SHAFT) {
+				drives++;
+				float r = probe.rpm(i);
+				float ar = Math.abs(rpm), ab = Math.abs(r);
+				rpm = ar != ab ? (ar > ab ? rpm : r) : Math.max(rpm, r);
+			}
+		}
+		return new DriveRead(drives, drives > 0 ? CarriageDynamics.driveSpeed(rpm) : 0.0, unknown);
+	}
+
 	/** Two carriages closer than this along the rail are touching (§3.12). */
 	public static final double MEET_EPS = 1.0e-3;
 
@@ -102,6 +149,12 @@ public final class CarriageMotion {
 	 */
 	public static Result lineTick(RailPath path, int k, Leads leads, Body self, List<Body> line, int drives, double vTarget, double push,
 			World world) {
+		return lineTick(path, k, leads, self, line, new DriveRead(drives, vTarget, false), push, world);
+	}
+
+	/** {@link #lineTick} with the drive as read this tick ({@link #readDrives}). */
+	public static Result lineTick(RailPath path, int k, Leads leads, Body self, List<Body> line, DriveRead drive, double push,
+			World world) {
 		double impact = 0.0;
 		double v = self.v;
 		for (Body o : line) {
@@ -113,7 +166,7 @@ public final class CarriageMotion {
 				o.hit = true;
 			}
 		}
-		Result r = tick(path, k, leads, self.u, v, self.m, drives, vTarget, push, world);
+		Result r = tick(path, k, leads, self.u, v, self.m, drive, push, world);
 		double u1 = r.u(), v1 = r.v();
 		Event ev = r.event();
 		for (Body o : line) {
@@ -185,9 +238,20 @@ public final class CarriageMotion {
 	/** {@link #tick} with the leading faces cached in {@code leads}. */
 	public static Result tick(RailPath path, int k, Leads leads, double u, double v, double m, int drives, double vTarget, double push,
 			World world) {
-		if (v == 0.0 && push == 0.0 && drives == 0 && (path.unloadedStart || path.unloadedEnd)) {
-			// the line runs into an unloaded chunk, which may hold its brake: at rest, it does not start by itself
-			// (gate-3 review M3 - state read per path node vanishes with the path's truncation, so no memory is kept)
+		return tick(path, k, leads, u, v, m, new DriveRead(drives, vTarget, false), push, world);
+	}
+
+	/**
+	 * {@link #tick} with the drive as read this tick. At rest, with no push and no shafted drive, a carriage whose
+	 * drive state is unknown (a drive node or its shaft side not loaded) or whose line runs into an unloaded chunk does
+	 * not start by itself - that is where its brake may be (gate-3 review M3; nothing is remembered: state read per path
+	 * node vanishes with the path's truncation).
+	 */
+	public static Result tick(RailPath path, int k, Leads leads, double u, double v, double m, DriveRead drive, double push,
+			World world) {
+		int drives = drive.drives();
+		double vTarget = drive.vTarget();
+		if (v == 0.0 && push == 0.0 && drives == 0 && (drive.unknown() || path.unloadedStart || path.unloadedEnd)) {
 			return new Result(u, 0.0, Event.NONE, 0.0);
 		}
 		double[] sc = CarriageDynamics.sinCos(path.slope(u));

@@ -1,7 +1,6 @@
 package com.yourname.radaraddon.transition.rail;
 
 import com.yourname.radaraddon.RadarAddonMod;
-import com.yourname.radaraddon.crane.rig.CraneRigDrive;
 import com.yourname.radaraddon.transition.CarriageToShip;
 import com.yourname.radaraddon.transition.TransitionOutcome;
 import com.yourname.radaraddon.world.LoadedBlocks;
@@ -56,22 +55,33 @@ public final class RailCarriageMotionDriver {
 		}
 		RailPath path = st.path;
 
-		int drives = 0;
-		float rpm = 0.0F;
-		for (int i = 0; i < path.nodes(); i++) {
-			if (!path.isDrive(i)) {
-				continue;
+		// the drive nodes read now (gate-3 round 3 M3): a node or its shaft side not loaded is UNKNOWN, and a carriage at
+		// rest does not start then; only a drive block with a shaft drives (design check M4)
+		final RailPath dp = path;
+		CarriageMotion.DriveRead drive = CarriageMotion.readDrives(path, new CarriageMotion.DriveProbe() {
+			@Override
+			public CarriageMotion.DriveState state(int node) {
+				BlockPos p = RailPathScan.node(dp, node);
+				BlockState bs = LoadedBlocks.state(level, p);
+				if (bs == null) {
+					return CarriageMotion.DriveState.UNKNOWN;
+				}
+				if (!(bs.getBlock() instanceof SlideRailDriveBlock)) {
+					return CarriageMotion.DriveState.NONE;
+				}
+				if (SlideRailDriveBlock.hasShaft(level, p, bs)) {
+					return CarriageMotion.DriveState.SHAFT;
+				}
+				return SlideRailDriveBlock.shaftSidesLoaded(level, p, bs) ? CarriageMotion.DriveState.NONE : CarriageMotion.DriveState.UNKNOWN;
 			}
-			BlockPos p = RailPathScan.node(path, i);
-			BlockState bs = LoadedBlocks.state(level, p);
-			// only a drive block with a shaft drives (design check M4): unplugged, it is a plain rail. One in an unloaded
-			// chunk is outside the path anyway after the next re-scan; CarriageMotion keeps a carriage at rest then (M3)
-			if (bs != null && bs.getBlock() instanceof SlideRailDriveBlock && SlideRailDriveBlock.hasShaft(level, p, bs)) {
-				drives++;
-				rpm = CraneRigDrive.pick(rpm, SlideRailDriveBlock.rpm(level, p, bs));
+
+			@Override
+			public float rpm(int node) {
+				BlockPos p = RailPathScan.node(dp, node);
+				BlockState bs = LoadedBlocks.state(level, p);
+				return bs == null ? 0.0F : SlideRailDriveBlock.rpm(level, p, bs);
 			}
-		}
-		double vTarget = drives > 0 ? CarriageDynamics.driveSpeed(rpm) : 0.0;
+		});
 		double push = push(c, level, path, st);
 
 		List<RailCarriageEntity> sameLine = new ArrayList<>();
@@ -105,7 +115,7 @@ public final class RailCarriageMotionDriver {
 			BlockState b = LoadedBlocks.state(level, pos);
 			return b == null || !b.getCollisionShape(level, pos).isEmpty();
 		};
-		CarriageMotion.Result r = CarriageMotion.lineTick(path, st.k, c.leads(), self, bodies, drives, vTarget, push, world);
+		CarriageMotion.Result r = CarriageMotion.lineTick(path, st.k, c.leads(), self, bodies, drive, push, world);
 		for (int i = 0; i < bodies.size(); i++) {
 			if (bodies.get(i).hit) {
 				RailCarriageEntity o = sameLine.get(i);
