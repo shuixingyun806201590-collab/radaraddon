@@ -12,10 +12,13 @@ public final class StaticLineTrail {
 	public final long start;
 	public final double snap;
 	public final Vec3 sill;
+	/** PC-6 r3: the torn-off pack cover on its end - not when the line only armed the pack (the cover goes with him). */
+	public final boolean cover;
 
-	public StaticLineTrail(long start, double snap, Vec3 sill) {
+	public StaticLineTrail(long start, double snap, Vec3 sill, boolean cover) {
 		this.start = start;
 		this.snap = snap;
 		this.sill = sill;
+		this.cover = cover;
 	}
 }

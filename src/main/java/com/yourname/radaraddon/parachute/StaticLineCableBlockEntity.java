@@ -123,10 +123,13 @@ public class StaticLineCableBlockEntity extends BlockEntity {
 		}
 	}
 
-	/** The jumper's line pulled his pack: his hook becomes a line hanging out of the door over {@code sill}. */
-	void hookToTrail(UUID id, double snap, Vec3 sill, long now) {
+	/**
+	 * The jumper is out of the door: his hook becomes a line hanging out of it over {@code sill} - with the pack's cover
+	 * on its end if the line opened the pack, without if it only armed it (PC-6 r3).
+	 */
+	void hookToTrail(UUID id, double snap, Vec3 sill, long now, boolean cover) {
 		hooks.remove(id);
-		trails.add(new StaticLineTrail(now, snap, sill));
+		trails.add(new StaticLineTrail(now, snap, sill, cover));
 		sync();
 	}
 
@@ -184,6 +187,7 @@ public class StaticLineCableBlockEntity extends BlockEntity {
 			t.putDouble("X", tr.sill.x);
 			t.putDouble("Y", tr.sill.y);
 			t.putDouble("Z", tr.sill.z);
+			t.putBoolean("C", tr.cover);
 			tl.add(t);
 		}
 		n.put("Trails", tl);
@@ -203,7 +207,8 @@ public class StaticLineCableBlockEntity extends BlockEntity {
 		trails.clear();
 		for (Tag e : n.getList("Trails", Tag.TAG_COMPOUND)) {
 			CompoundTag t = (CompoundTag) e;
-			trails.add(new StaticLineTrail(t.getLong("T"), t.getDouble("S"), new Vec3(t.getDouble("X"), t.getDouble("Y"), t.getDouble("Z"))));
+			trails.add(new StaticLineTrail(t.getLong("T"), t.getDouble("S"), new Vec3(t.getDouble("X"), t.getDouble("Y"), t.getDouble("Z")),
+					!t.contains("C") || t.getBoolean("C")));
 		}
 		if (level != null && level.isClientSide()) {
 			List<UUID> ids = new ArrayList<>(hooks.keySet());

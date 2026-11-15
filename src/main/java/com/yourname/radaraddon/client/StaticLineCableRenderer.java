@@ -127,7 +127,9 @@ public final class StaticLineCableRenderer implements BlockEntityRenderer<Static
 		Vec3 along = prev.subtract(last);
 		along = along.lengthSqr() > 1.0E-9 ? along.normalize() : wind;
 		Vec3 cs = along.cross(p1).lengthSqr() > 1.0E-6 ? along.cross(p1).normalize() : side, cn = cs.cross(along).normalize();
-		box(vc, m, nm, prev.add(along.scale(COVER_Y)), cs, along, cn, origin, light);
+		if (t.cover) {
+			box(vc, m, nm, prev.add(along.scale(COVER_Y)), cs, along, cn, origin, light);
+		}
 	}
 
 	/** The top of a player's pack, behind the left shoulder (world, this frame). */

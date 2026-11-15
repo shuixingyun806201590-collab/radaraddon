@@ -225,7 +225,7 @@ RECIPES = {
 
 LANG = {
     "zh_cn": {
-        "item.radaraddon.parachute.tip3": "在地上使用：穿在胸甲栏（T-5 伞包）；对伞兵钢索空手右键挂钩，跳出舱门自动开伞",
+        "item.radaraddon.parachute.tip3": "在地上使用：穿在胸甲栏（T-5 伞包）；对伞兵钢索空手右键挂钩，跳出舱门自由下落 50 格后自动开伞（也可随时手动开）",
         "block.radaraddon.static_line_cable": "伞兵钢索",
         "block.radaraddon.static_line_cable.tip1": "装在机舱顶上，连着放成一条；挂钩沿钢索滑动",
         "block.radaraddon.static_line_cable.tip2": "穿着降落伞包空手右键挂钩 / 摘钩；空手潜行右键收回门外的拉绳",
@@ -242,10 +242,13 @@ LANG = {
         "radaraddon.static_line.unhooked_by_hand": "已摘钩",
         "radaraddon.static_line.reeled": "拉绳已收回",
         "radaraddon.static_line.nothing_to_reel": "没有要收回的拉绳",
+        "radaraddon.static_line.exit": "已离机——自由下落 %s 格后自动开伞；随时可以手动开伞",
+        "radaraddon.static_line.freefall": "自由下落：再 %s 格自动开伞（空手右键 / 拉开伞包键 手动开伞）",
+        "radaraddon.static_line.auto_open": "自动开伞！",
         "key.radaraddon.pull_chute": "拉开伞包（穿在身上的降落伞包）",
     },
     "en_us": {
-        "item.radaraddon.parachute.tip3": "Use on the ground to wear it (chest slot, the T-5); empty hand on a static line cable to hook up - out of the door it opens itself",
+        "item.radaraddon.parachute.tip3": "Use on the ground to wear it (chest slot, the T-5); empty hand on a static line cable to hook up - out of the door it opens itself after 50 blocks of free fall (or pull it yourself)",
         "block.radaraddon.static_line_cable": "Static Line Anchor Cable",
         "block.radaraddon.static_line_cable.tip1": "Goes under a cabin roof; a row of them is one cable, the snap slides along it",
         "block.radaraddon.static_line_cable.tip2": "Wearing the parachute pack: empty hand to hook up / unhook; sneak with an empty hand to reel in used lines",
@@ -262,6 +265,9 @@ LANG = {
         "radaraddon.static_line.unhooked_by_hand": "Unhooked",
         "radaraddon.static_line.reeled": "Static lines reeled in",
         "radaraddon.static_line.nothing_to_reel": "No static lines to reel in",
+        "radaraddon.static_line.exit": "Out of the door - the pack opens itself after %s blocks of free fall; pull it yourself any time",
+        "radaraddon.static_line.freefall": "Free fall: opens itself in %s blocks (empty hand right click / the pull key to open now)",
+        "radaraddon.static_line.auto_open": "Pack opened!",
         "key.radaraddon.pull_chute": "Pull the worn parachute pack",
     },
 }

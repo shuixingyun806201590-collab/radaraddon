@@ -2,6 +2,8 @@ package com.yourname.radaraddon.parachute;
 
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.VsPhysics;
+import com.yourname.radaraddon.vs2.WorldShipRayClip;
+import com.yourname.radaraddon.vs2.WorldShipRayHit;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -34,6 +36,8 @@ public final class StaticLineHooks {
 	public static final int LIGHT_XZ = 8, LIGHT_Y = 4;
 
 	private static final Map<UUID, StaticLineRef> HOOKED = new HashMap<>();
+	/** PC-6 r3: jumpers out of the door with the pack armed (opens after FREEFALL, or near the ground). */
+	private static final Map<UUID, StaticLineFall> ARMED = new HashMap<>();
 
 	@Nullable
 	public static StaticLineRef of(ServerPlayer p) {
@@ -96,6 +100,16 @@ public final class StaticLineHooks {
 
 	public static void clear() {
 		HOOKED.clear();
+		ARMED.clear();
+	}
+
+	/** PC-6 r3: forget an armed fall (logout, death, a change of dimension). */
+	public static void disarm(ServerPlayer p) {
+		ARMED.remove(p.getUUID());
+	}
+
+	public static boolean armed(ServerPlayer p) {
+		return ARMED.containsKey(p.getUUID());
 	}
 
 	/** One tick of a hooked jumper (server, the end of his tick). */
@@ -158,14 +172,59 @@ public final class StaticLineHooks {
 		}
 		double belowDeck = ref.deck == null ? 0.0 : ref.deck.y - feet.y;
 		if (StaticLineMath.opens(dist, ref.airborne, belowDeck, ParachuteItem.canDeploy(p), onCableShip)) {
-			if (ParachutePacks.pull(p, true) != null) {
-				HOOKED.remove(p.getUUID());
-				Vec3 sill = ref.deck == null ? snap : ref.deck.add(0.0, 0.5, 0.0);
-				cable.hookToTrail(p.getUUID(), cable.along(snap), sill, level.getGameTime());
-			}
+			// out of the door: the line comes off at the door and arms the pack (PC-6 r3: it opens after a free fall)
+			HOOKED.remove(p.getUUID());
+			Vec3 sill = ref.deck == null ? snap : ref.deck.add(0.0, 0.5, 0.0);
+			cable.hookToTrail(p.getUUID(), cable.along(snap), sill, level.getGameTime(), false);
+			ARMED.put(p.getUUID(), new StaticLineFall(level.dimension(), p.getY()));
+			p.displayClientMessage(Component.translatable("radaraddon.static_line.exit", (int) StaticLineMath.FREEFALL)
+					.withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), true);
 			return;
 		}
 		commands(p, ref, level);
+	}
+
+	/**
+	 * PC-6 r3: one tick of an armed fall (server, the end of his tick): opened by hand, landed, in water or the pack off -
+	 * disarmed; FREEFALL fallen since the door, or the ground within StaticLineMath.safeHeight of his fall speed - the
+	 * pack opens itself; else the countdown on the action bar. The ground is looked for straight down his own column (a
+	 * loaded chunk: he is in it), ships' decks too.
+	 */
+	public static void tickFall(ServerPlayer p) {
+		StaticLineFall f = ARMED.get(p.getUUID());
+		if (f == null) {
+			return;
+		}
+		ServerLevel level = p.serverLevel();
+		if (!level.dimension().equals(f.dim) || p.isPassenger() || p.onGround() || p.isInWater() || p.isInLava() || !ParachutePacks.worn(p)) {
+			ARMED.remove(p.getUUID());
+			return;
+		}
+		if (!VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
+			return;
+		}
+		double y = p.getY(), speed = Math.max(0.0, f.lastY - y), drop = f.exitY - y;
+		f.lastY = y;
+		double ground = groundBelow(level, p.position(), StaticLineMath.safeHeight(speed) + 4.0);
+		if (StaticLineMath.opensFree(drop, ground, speed, ParachuteItem.canDeploy(p))) {
+			ARMED.remove(p.getUUID());
+			if (ParachutePacks.pull(p, true) != null) {
+				p.displayClientMessage(Component.translatable("radaraddon.static_line.auto_open").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD), true);
+			}
+			return;
+		}
+		long now = level.getGameTime();
+		if (now - f.lastShown >= StaticLineMath.COUNT_STEP) {
+			f.lastShown = now;
+			int left = Math.max(0, (int) Math.ceil(StaticLineMath.FREEFALL - drop));
+			p.displayClientMessage(Component.translatable("radaraddon.static_line.freefall", left).withStyle(ChatFormatting.GOLD), true);
+		}
+	}
+
+	/** Blocks down from {@code feet} to the first ground or deck within {@code range} (+inf: none). */
+	static double groundBelow(ServerLevel level, Vec3 feet, double range) {
+		WorldShipRayHit hit = WorldShipRayClip.clip(level, feet, feet.add(0.0, -range, 0.0), -1L);
+		return hit == null || hit.miss() ? Double.POSITIVE_INFINITY : feet.y - hit.location().y;
 	}
 
 	/** The jumpmaster's commands on the action bar (StaticLineMath.command), the jump lights near the cable read every tick. */
