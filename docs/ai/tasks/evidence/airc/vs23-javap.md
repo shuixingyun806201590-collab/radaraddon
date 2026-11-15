@@ -24,3 +24,13 @@ iron_block 7840、copper_block 8960、netherite_block 89680、stone 2600、deeps
 ## 未证
 - 原生浮力公式；`buoyantFactor = 0` 是否完全关闭原生浮力；此时流体阻力是否仍工作。
 - 重力常数：含 `gravity` 字样的只有混淆类与 `KrunchNativePhysicsWorld*`，数值未取到；AIRC-3 从 `VsWheelInducer` 现用口径与实机标定确认。
+
+## 实体水中判定与相机（2026-11-15 补，给“水下舱内无水”）
+来源同上（`javap -p -v` 与包内 refmap `valkyrienskies-refmap.json`、`valkyrienskies-120-common-refmap.json`）。
+- `mod/forge/mixin/feature/water_in_ships_entity/MixinEntity`（目标 `net.minecraft.world.entity.Entity`）：
+  - `getFluidStateRedirect(Level, BlockPos, Operation<FluidState>)`：MixinExtras `@WrapOperation`，包住 `Level.getFluidState(BlockPos)`（`m_6425_`）；refmap 里登记的目标方法有 `updateFluidOnEyes`（`Entity.m_20323_()V`）。
+  - `fluidHeightOverride(FluidState, BlockGetter, BlockPos, Operation<Float>)`：包住 `FluidState.getHeight`（`m_76155_`）。
+  - `afterFluidStateUpdate(CallbackInfo)`：`@Inject`，常量池里有 `HEAD`；用到 `setFluidTypeHeight(FluidType, double)`、`isPushedByFluid`、`getFluidMotionScale`、`getDeltaMovement / setDeltaMovement`（`m_20184_ / m_20256_`）。即 VS 2.3 把**船坞里的水**算进世界里实体的流体高度与推力。
+- `mod/mixin/feature/fluid_camera_fix/MixinCamera`（目标 `net.minecraft.client.Camera`）：`@WrapOperation` 包住 `getFluidInCamera`（`m_167685_()Lnet/minecraft/world/level/material/FogType;`）里的 `BlockGetter.getFluidState`。
+- VS 2.3 内置 `META-INF/jars/mixinextras-forge-0.2.0.jar`。
+- 结论（给 AIRC-3 的设计输入，未实现）：VS 2.3 只处理“船坞里有水方块”的情形，不处理“船的舱在世界的海水里应当是干的”。要做舱内无水，需要自己在 `Entity` 的流体状态更新之后、`Camera.getFluidInCamera` 返回之后改写结果；用 `@Inject`（不依赖 MixinExtras）即可与 VS 的 `@WrapOperation` 共存。Forge 的 `updateFluidHeightAndDoFluidPushing()` 无参版本与 `forgeFluidTypeHeight / forgeFluidTypeOnEyes` 的确切签名本容器没有 Forge 映射包，未取证，开 AIRC-3 卡前要取。
