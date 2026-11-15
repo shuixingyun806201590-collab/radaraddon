@@ -34,3 +34,15 @@ iron_block 7840、copper_block 8960、netherite_block 89680、stone 2600、deeps
 - `mod/mixin/feature/fluid_camera_fix/MixinCamera`（目标 `net.minecraft.client.Camera`）：`@WrapOperation` 包住 `getFluidInCamera`（`m_167685_()Lnet/minecraft/world/level/material/FogType;`）里的 `BlockGetter.getFluidState`。
 - VS 2.3 内置 `META-INF/jars/mixinextras-forge-0.2.0.jar`。
 - 结论（给 AIRC-3 的设计输入，未实现）：VS 2.3 只处理“船坞里有水方块”的情形，不处理“船的舱在世界的海水里应当是干的”。要做舱内无水，需要自己在 `Entity` 的流体状态更新之后、`Camera.getFluidInCamera` 返回之后改写结果；用 `@Inject`（不依赖 MixinExtras）即可与 VS 的 `@WrapOperation` 共存。Forge 的 `updateFluidHeightAndDoFluidPushing()` 无参版本与 `forgeFluidTypeHeight / forgeFluidTypeOnEyes` 的确切签名本容器没有 Forge 映射包，未取证，开 AIRC-3 卡前要取。
+
+## Forge 与 Oculus（2026-11-15 补，给舱内无水与水体效果）
+- Forge 1.20.1-47.2.0 userdev（`maven.minecraftforge.net/.../forge-1.20.1-47.2.0-userdev.jar`，sha1 `96baab22df9f81e97e173c6f25c7594cec23b355`），`patches/net/minecraft/world/entity/Entity.java.patch`：
+  - `m_20073_`（updateInWaterStateAndDoFluidPushing）开头 `forgeFluidTypeHeight.clear()`，再调 `m_20074_`；
+  - `m_204031_(TagKey, double)` 改为先调 `updateFluidHeightAndDoFluidPushing()`，再按 `isInFluidType(WATER_TYPE)` 返回；
+  - 新增 `public void updateFluidHeightAndDoFluidPushing(Predicate<FluidState> shouldUpdate)`（Forge 方法，不混淆），末尾对每种流体 `setFluidTypeHeight(fluidType, 高度)`；
+  - 字段 `protected Object2DoubleMap<FluidType> forgeFluidTypeHeight`、`private FluidType forgeFluidTypeOnEyes`；`m_20323_`（updateFluidOnEyes）里先置 `EMPTY_TYPE`，眼睛在流体内时置为该流体的类型。
+- Oculus 1.8.0（Modrinth，sha512 前 16 位 `1bb4ac77400d6684`，与 SHD-2 卡记录一致）：
+  - `pipeline/programs/ShaderKey` 有 `TERRAIN_SOLID / TERRAIN_CUTOUT / TERRAIN_TRANSLUCENT / MOVING_BLOCK`、`HAND_WATER_BRIGHT / HAND_WATER_DIFFUSE` 等；
+  - `vertices/BlockSensitiveBufferBuilder`：`beginBlock(short, short, int, int, int)`、`endBlock()`；`vertices/ImmediateState`：`isRenderingLevel`、`renderWithExtendedVertexFormat`；
+  - `shaderpack/materialmap/WorldRenderingSettings.INSTANCE.getBlockStateIds()`：`Object2IntMap<BlockState>`（光影包 `block.properties` 给方块状态的编号）。
+  - 推断（未证，AIRC-4 开卡前要读 Oculus 的 `MixinBufferBuilder` 与 BSL 的 `gbuffers_water` 核实）：用方块半透明层自绘的面，若经 `beginBlock` 标上“水”的编号，会被光影包按真正的水处理（折射、反射、水下吸收）。
