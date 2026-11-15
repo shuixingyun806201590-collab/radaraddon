@@ -42,7 +42,11 @@ public final class VsPhysics {
     * 注册失败（VS 版本不对等）只记日志，方块照默认质量。
     */
    public static void registerBlockMass(String id, java.util.function.Function<net.minecraft.world.level.block.state.BlockState, Double> mass) {
-      registerBlockMass(id, mass, null);
+      try {
+         VsBlockMass.register(id, mass);
+      } catch (Throwable t) {
+         org.slf4j.LoggerFactory.getLogger("radaraddon").warn("VS block mass provider '{}' not registered: {}", id, t.toString());
+      }
    }
 
    /** GT-1 R3：同上，另给 {@code noShipCollision} 命中的状态在 VS 物理里当空气（只管船体碰撞；原版实体碰撞 / 质量照旧）。 */
