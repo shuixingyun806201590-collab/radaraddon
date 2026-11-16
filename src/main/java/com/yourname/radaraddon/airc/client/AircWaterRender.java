@@ -579,7 +579,8 @@ public final class AircWaterRender {
 				}
 			}
 			// the stream: a skin from section to section, half a metre of the flowing texture a time (it tiles every metre)
-			for (int c = 0; c + 1 < count; c++) {
+			if (curtain) curtain(level, t, s, sprite, tr, tg, tb, thin);
+			for (int c = 0; c + 1 < count && !curtain; c++) {
 				double dx = s.px[c + 1] - s.px[c], dy = s.py[c + 1] - s.py[c], dz = s.pz[c + 1] - s.pz[c], length = Math.sqrt(dx * dx + dy * dy + dz * dz);
 				if (length < 1.0e-4) continue;
 				float v0 = (c & 1) * 0.5f, v1 = v0 + (float) Math.min(length, 0.5);
@@ -594,9 +595,6 @@ public final class AircWaterRender {
 					// outwards: from the section's middle to the edge's
 					double ox = 0.5 * (RING[a] + RING[b]) - s.px[c], oy = 0.5 * (RING[a + 1] + RING[b + 1]) - s.py[c], oz = 0.5 * (RING[a + 2] + RING[b + 2]) - s.pz[c], ol = Math.sqrt(ox * ox + oy * oy + oz * oz);
 					float fx = ol > 1.0e-6 ? (float) (ox / ol) : 0, fy = ol > 1.0e-6 ? (float) (oy / ol) : 1, fz = ol > 1.0e-6 ? (float) (oz / ol) : 0;
-					// (no curtain on a side of the hole where a wall stands on the floor above: no water comes from there)
-					if (curtain && AircLeakShape.solidAt(t, inverse, 0.5 * (RING[k * 3] + RING[k1 * 3]) + 0.55 * fx - 0.5 * s.nx, 0.5 * (RING[k * 3 + 1] + RING[k1 * 3 + 1]) + 0.55 * fy - 0.5 * s.ny,
-							0.5 * (RING[k * 3 + 2] + RING[k1 * 3 + 2]) + 0.55 * fz - 0.5 * s.nz)) continue;
 					put(RING[a], RING[a + 1], RING[a + 2], r0, g0, b0, fade0, sprite.getU(0), sprite.getV(v0 * 8), RING_LIGHT[c], fx, fy, fz);
 					put(RING[a2], RING[a2 + 1], RING[a2 + 2], r1, g1, b1, fade1, sprite.getU(0), sprite.getV(v1 * 8), RING_LIGHT[c + 1], fx, fy, fz);
 					put(RING[b2], RING[b2 + 1], RING[b2 + 2], r1, g1, b1, fade1, sprite.getU(u1 * 8), sprite.getV(v1 * 8), RING_LIGHT[c + 1], fx, fy, fz);
@@ -610,6 +608,69 @@ public final class AircWaterRender {
 			// (lit from just over where it lands: the place itself may be a block of the world's water, or the floor)
 			if (s.landing != 0 && s.force() > 0.25) foam(t, s, still, tr, tg, tb, light(level, s.landX, s.landY + 0.6, s.landZ), seconds + i * 1.7);
 		}
+	}
+
+	/**
+	 * The curtain round a hatch (see AircLeakShape.curtain), from the rings already made: every side of the hole in pieces of
+	 * a metre at most, each falling by itself. No piece where a wall stands on the floor above (no water comes from there),
+	 * and a piece ends where something stands in its way that is not hull: a stair, a machine. (It fell through the stairs of
+	 * a stairwell to the floor below.)
+	 */
+	private static void curtain(ClientLevel level, AircTopology t, AircLeakShape s, TextureAtlasSprite sprite, int tr, int tg, int tb, int alpha) {
+		int n = s.corners, count = s.sections;
+		for (int k = 0; k < n; k++) {
+			int k1 = (k + 1) % n, a = k * 3, b = k1 * 3;
+			double ex = RING[b] - RING[a], ey = RING[b + 1] - RING[a + 1], ez = RING[b + 2] - RING[a + 2], length = Math.sqrt(ex * ex + ey * ey + ez * ez);
+			if (length < 0.01) continue;
+			int pieces = (int) Math.min(Math.max(Math.ceil(length - 0.05), 1), 16);
+			// outwards: from the hole's middle to this side's
+			double ox = 0.5 * (RING[a] + RING[b]) - MID[0], oy = 0.5 * (RING[a + 1] + RING[b + 1]) - MID[1], oz = 0.5 * (RING[a + 2] + RING[b + 2]) - MID[2], ol = Math.sqrt(ox * ox + oy * oy + oz * oz);
+			if (ol < 1.0e-6) continue;
+			float fx = (float) (ox / ol), fy = (float) (oy / ol), fz = (float) (oz / ol);
+			for (int j = 0; j < pieces; j++) {
+				double f0 = (double) j / pieces, f1 = (double) (j + 1) / pieces, fm = 0.5 * (f0 + f1);
+				if (AircLeakShape.solidAt(t, inverse, RING[a] + ex * fm + 0.55 * fx - 0.5 * s.nx, RING[a + 1] + ey * fm + 0.55 * fy - 0.5 * s.ny, RING[a + 2] + ez * fm + 0.55 * fz - 0.5 * s.nz)) continue;
+				float u1 = (float) Math.min(length / pieces, 1.0);
+				for (int c = 0; c + 1 < count; c++) {
+					int a1 = (c * 8 + k) * 3, b1 = (c * 8 + k1) * 3, a2 = a1 + 24, b2 = b1 + 24;
+					double x0 = RING[a1] + (RING[b1] - RING[a1]) * f0, y0 = RING[a1 + 1] + (RING[b1 + 1] - RING[a1 + 1]) * f0, z0 = RING[a1 + 2] + (RING[b1 + 2] - RING[a1 + 2]) * f0;
+					double x1 = RING[a1] + (RING[b1] - RING[a1]) * f1, y1 = RING[a1 + 1] + (RING[b1 + 1] - RING[a1 + 1]) * f1, z1 = RING[a1 + 2] + (RING[b1 + 2] - RING[a1 + 2]) * f1;
+					double x2 = RING[a2] + (RING[b2] - RING[a2]) * f0, y2 = RING[a2 + 1] + (RING[b2 + 1] - RING[a2 + 1]) * f0, z2 = RING[a2 + 2] + (RING[b2 + 2] - RING[a2 + 2]) * f0;
+					double x3 = RING[a2] + (RING[b2] - RING[a2]) * f1, y3 = RING[a2 + 1] + (RING[b2 + 1] - RING[a2 + 1]) * f1, z3 = RING[a2 + 2] + (RING[b2 + 2] - RING[a2 + 2]) * f1;
+					double fall = Math.sqrt((x2 - x0) * (x2 - x0) + (y2 - y0) * (y2 - y0) + (z2 - z0) * (z2 - z0));
+					if (fall < 1.0e-4) continue;
+					float v0 = (c & 1) * 0.5f, v1 = v0 + (float) Math.min(fall, 0.5);
+					int r0 = white(tr, s.speed[c]), g0 = white(tg, s.speed[c]), b0 = white(tb, s.speed[c]), r1 = white(tr, s.speed[c + 1]), g1 = white(tg, s.speed[c + 1]), bl1 = white(tb, s.speed[c + 1]);
+					for (int side = 0; side < 2; side++) {
+						float gx = side == 0 ? fx : -fx, gy = side == 0 ? fy : -fy, gz = side == 0 ? fz : -fz;
+						if (side == 0) {
+							put(x0, y0, z0, r0, g0, b0, alpha, sprite.getU(0), sprite.getV(v0 * 8), RING_LIGHT[c], gx, gy, gz);
+							put(x2, y2, z2, r1, g1, bl1, alpha, sprite.getU(0), sprite.getV(v1 * 8), RING_LIGHT[c + 1], gx, gy, gz);
+							put(x3, y3, z3, r1, g1, bl1, alpha, sprite.getU(u1 * 8), sprite.getV(v1 * 8), RING_LIGHT[c + 1], gx, gy, gz);
+							put(x1, y1, z1, r0, g0, b0, alpha, sprite.getU(u1 * 8), sprite.getV(v0 * 8), RING_LIGHT[c], gx, gy, gz);
+						} else {
+							put(x1, y1, z1, r0, g0, b0, alpha, sprite.getU(u1 * 8), sprite.getV(v0 * 8), RING_LIGHT[c], gx, gy, gz);
+							put(x3, y3, z3, r1, g1, bl1, alpha, sprite.getU(u1 * 8), sprite.getV(v1 * 8), RING_LIGHT[c + 1], gx, gy, gz);
+							put(x2, y2, z2, r1, g1, bl1, alpha, sprite.getU(0), sprite.getV(v1 * 8), RING_LIGHT[c + 1], gx, gy, gz);
+							put(x0, y0, z0, r0, g0, b0, alpha, sprite.getU(0), sprite.getV(v0 * 8), RING_LIGHT[c], gx, gy, gz);
+						}
+					}
+					if (inTheWay(level, 0.5 * (x2 + x3), 0.5 * (y2 + y3), 0.5 * (z2 + z3))) break;
+				}
+			}
+		}
+	}
+
+	/** Something that is not air stands at a world point of a ship, with a body there (its collision shape holds the point). */
+	private static boolean inTheWay(ClientLevel level, double x, double y, double z) {
+		double lx = inverse[0] * x + inverse[1] * y + inverse[2] * z + inverse[3], ly = inverse[4] * x + inverse[5] * y + inverse[6] * z + inverse[7], lz = inverse[8] * x + inverse[9] * y + inverse[10] * z + inverse[11];
+		BlockPos at = BlockPos.containing(lx, ly, lz);
+		net.minecraft.world.level.block.state.BlockState state = level.getBlockState(at);
+		if (state.isAir()) return false;
+		net.minecraft.world.phys.shapes.VoxelShape shape = state.getCollisionShape(level, at);
+		if (shape.isEmpty()) return false;
+		for (AABB box : shape.toAabbs()) if (box.contains(lx - at.getX(), ly - at.getY(), lz - at.getZ())) return true;
+		return false;
 	}
 
 	/** A colour of the water made whiter the faster the water goes (it is broken and full of air). */
