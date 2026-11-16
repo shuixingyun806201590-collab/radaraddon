@@ -23,6 +23,7 @@ SOURCES = [
     "transition/rail/CarriageSweep.java",
     "transition/rail/CarriageMotion.java",
     "transition/rail/RailPose.java",
+    "transition/rail/RailCarriageState.java",
     "crane/rig/CraneRigMath.java",
 ]
 OLD_SOURCES = [
@@ -255,6 +256,7 @@ public class Rail2Harness {
         section("1/3/4/5 sequences", Rail2Harness::sequences);
         section("4 path", Rail2Harness::path);
         section("5 states", Rail2Harness::states);
+        section("3.2 review fixes", Rail2Harness::reviewFixes);
         section("7 window", Rail2Harness::window);
         section("6 motion", Rail2Motion::all);
         pass += Rail2Motion.pass;
@@ -354,7 +356,7 @@ public class Rail2Harness {
                     i = sp[1] + 1;
                 }
                 // collision boxes across cells (flat = rail top 1.0), steps <= 1/4 except at breaks
-                if (n <= 8) {
+                {
                     boolean bx = true;
                     for (int i = 1; i < n; i++) {
                         if (br[i]) continue;
@@ -369,7 +371,7 @@ public class Rail2Harness {
         ok(badCont == 0, "1. all " + count + " sequences (length 1-12): rail top continuous except at breaks, wedges <= 8" + (fc == null ? "" : " first " + fc));
         ok(badMirror == 0, "3. mirror over all " + count + " sequences: shape, rail top and breaks mirrored" + (fm == null ? "" : " first " + fm));
         ok(badPiece == 0, "4. " + pieces + " span pieces shaped alone = the whole line on them" + (fp == null ? "" : " first " + fp));
-        ok(badBox == 0, "5. collision boxes: steps across cells <= 0.25 (sequences up to 8)" + (fb == null ? "" : " first " + fb));
+        ok(badBox == 0, "5. collision boxes: steps across cells <= 0.25 (all sequences up to 12)" + (fb == null ? "" : " first " + fb));
         int[] ex = RampShape.shape(new int[] {0, 1, 0, 0, -1});
         ok(ex[1] == 0 && ex[2] == 0 && ex[3] == W(1, 0, -1) && ex[4] == 0, "4. 0,1,0,0,-1: right of the peak one flat + one 45 deg wedge " + Arrays.toString(ex));
     }
@@ -440,6 +442,57 @@ public class Rail2Harness {
             if (s == 0) boxes &= t[0] == 1.0 && t[3] == 1.0;
         }
         ok(boxes, "5. collision boxes: never below the rail top, at most 0.25 above, steps <= 0.25; flat = 1.0");
+    }
+
+    // ---- step-1 code review fixes (M2-M4, low 4) ----
+    static void reviewFixes() {
+        // M2: the dynamics take the support's pitch - a long carriage whose bow rests on a 1:1 ramp rolls back off it
+        int[] h = runs(0, 30, 1, 1, 2, 1, 3, 1, 4, 1, 5, 1, 6, 20);
+        RailPath p = new RailPath(0, 5, 100, h, new boolean[h.length], true, true);
+        int[][] row17 = Rail2Motion.box(-8, 8, 0, 0, 0);
+        double u = 128.0;
+        double[] sp = p.support(u, -8.5, 8.5);
+        double[] sc = CarriageDynamics.sinCos(sp[0]);
+        double[] want = CarriageDynamics.step(u, 0.0, 20000, sc[0], sc[1], 0, 0.0, 0.0);
+        CarriageMotion.Result r = CarriageMotion.tick(p, 0, row17, u, 0.0, 20000, 0, 0.0, 0.0, (x, y, z) -> false);
+        ok(p.slope(u) == 0.0 && sp[0] > 0.2 && want[1] < -0.1 && near(r.v(), want[1], 1e-12),
+           "3.2 dynamics use the support pitch: 17 long, bow on a 1:1 ramp, slope(u)=0 - rolls back (" + r.v() + " vs " + want[1] + ")");
+        // M3: Z lines and every yaw - the anchor's bottom centre sits at (lateral+0.5, h, u) / (u, h, lateral+0.5)
+        int[][] cells = Rail2Motion.box(-3, 4, 0, 1, 0);
+        boolean axes = true, leads = true;
+        for (int axis : new int[] {0, 2}) {
+            RailPath q = new RailPath(axis, 7, 100, runs(0, 6, 1, 2, 2, 2, 3, 2, 4, 10), new boolean[22], true, true);
+            CarriageMotion.Leads ld = new CarriageMotion.Leads(cells);
+            for (int k = 0; k < 4; k++) {
+                double[] ab = CarriageMotion.along(cells, k, axis);
+                leads &= Arrays.equals(ld.along(k, axis), ab);
+                for (double uu = 101.0; uu < 121.0; uu += 0.37) {
+                    double[] ps = CarriageMotion.pose(q, k, uu, ab[0], ab[1]);
+                    double[] qq = {ps[3], ps[4], ps[5], ps[6]};
+                    double[] c = RailPose.carriageWorld(new double[] {ps[0], ps[1], ps[2]}, qq, 0, 0, 0);
+                    double[] up = com.yourname.radaraddon.crane.rig.CraneRigMath.rotate(qq, 0, 0.5, 0);
+                    double[] bottom = {c[0] - up[0], c[1] - up[1], c[2] - up[2]};
+                    double hh = q.support(uu, ab[0], ab[1])[1];
+                    double[] wantB = axis == 0 ? new double[] {uu, hh, 7.5} : new double[] {7.5, hh, uu};
+                    for (int i = 0; i < 3; i++) axes &= near(bottom[i], wantB[i], 1e-9);
+                }
+            }
+        }
+        double[] a0 = CarriageMotion.along(cells, 0, 0), a1 = CarriageMotion.along(cells, 1, 0);
+        ok(axes, "3.2 pose on X and Z lines, k = 0..3: anchor bottom centre at the rail point (u along the axis, lateral + 0.5 across)");
+        ok(leads && (a0[0] != a1[0] || a0[1] != a1[1]), "3.2 Leads.along per yaw and axis (k=0 " + Arrays.toString(a0) + ", k=1 " + Arrays.toString(a1) + ")");
+        // M4: a decoded old path across a single-cell peak is cut to the anchor's piece
+        RailCarriageState s0 = new RailCarriageState();
+        s0.mode = RailCarriageState.ON_RAIL;
+        s0.u = 101.5;
+        s0.path = new RailPath(0, 5, 100, new int[] {0, 0, 0, 1, 0, 0}, new boolean[6], false, false);
+        RailCarriageState s1 = RailCarriageState.decode(s0.encode(), s0.encodePath());
+        ok(s1 != null && s1.path != null && s1.path.nodes() == 3 && s1.path.a0 == 100 && s1.path.truncatedEnd && !s1.path.unloadedEnd,
+           "4. RailCarriageState.decode cuts an old path at a single-cell peak (" + (s1 == null || s1.path == null ? "null" : s1.path.nodes()) + " nodes)");
+        // low 4: beyond the outer edges the top stays flat even when the end cell is a wedge
+        RailPath w = new RailPath(0, 5, 100, new int[] {1, 0, 0, 0, 1}, new boolean[5], false, false);
+        ok(near(w.top(99.5), w.top(100.0), 1e-12) && near(w.top(105.7), w.top(105.0), 1e-12) && w.rawSlope(105.2) == 0.0 && w.rawSlope(99.8) == 0.0
+           && Math.abs(w.rawSlope(104.5)) > 0.5 && Math.abs(w.rawSlope(100.5)) > 0.5, "4. flat beyond the outer edges, end cells wedges");
     }
 
     // ---- item 7 ----
@@ -566,6 +619,16 @@ public class Rail2Harness {
         reshape(hg, st, 34, L);
         ok(before && RampShape.w(st[11]) == 7 && compare(hg, st, L) == null,
            "7. REACH pinned: the peak's first cell, 23 from the new rail, goes from w=8 to w=7 (" + RampShape.w(st[11]) + ")");
+        // step-1 review M1: near a cut (unloaded) end nothing closer than REACH is written - the window alone would get it wrong
+        int[] whole = runs(0, 3, 1, 8, 2, 15, 1, 8, 0, 6);
+        L = whole.length;
+        hg = new Integer[L];
+        st = RampShape.shape(whole);
+        for (int i = 0; i < L; i++) hg[i] = whole[i];
+        boolean was7 = RampShape.w(st[11]) == 7;
+        reshape(hg, st, 5, 30);
+        ok(was7 && RampShape.w(st[11]) == 7 && Arrays.equals(st, RampShape.shape(whole)),
+           "7. cut end guard: line unloaded from 30, change at 5 - the peak's first cell keeps w=7 (" + RampShape.w(st[11]) + ")");
     }
 }
 """
@@ -604,6 +667,18 @@ MUTATIONS = [
     ("transition/rail/RailPath.java", [("		if (!hasBreak()) {\n			return this;", "		if (true) {\n			return this;")], "cutAt does not cut"),
     ("transition/rail/RampShape.java", [("			if (i == n || b[i]) {", "			if (i == n) {")], "whole line shaped without cutting at peaks"),
     ("transition/rail/RampShape.java", [("public static final int REACH = 23;", "public static final int REACH = 22;")], "REACH 22"),
+    ("transition/rail/RampWindow.java", [("boolean clearLow = !cutLow || i >= RampShape.REACH;", "boolean clearLow = true;"),
+                                         ("boolean clearHigh = !cutHigh || n - 1 - i >= RampShape.REACH;", "boolean clearHigh = true;")],
+     "no guard at cut window ends (step-1 review M1)"),
+    ("transition/rail/CarriageMotion.java", [("double[] sc = CarriageDynamics.sinCos(path.support(u, a, b)[0]);", "double[] sc = CarriageDynamics.sinCos(path.slope(u));")],
+     "dynamics on the anchor's slope (step-1 review M2)"),
+    ("transition/rail/CarriageMotion.java", [("double[] top = path.axis == 0 ? new double[] {u, sp[1], path.lateral + 0.5} : new double[] {path.lateral + 0.5, sp[1], u};",
+                                             "double[] top = new double[] {u, sp[1], path.lateral + 0.5};")], "pose always on an X line (step-1 review M3)"),
+    ("transition/rail/CarriageMotion.java", [("key -> CarriageMotion.along(cells, k, axis)", "key -> CarriageMotion.along(cells, 0, 0)")], "Leads.along ignores yaw and axis (step-1 review M3)"),
+    ("transition/rail/RailCarriageState.java", [("			s.path = s.path.cutAt(s.u);", "")], "decode does not cut an old path (step-1 review M4)"),
+    ("transition/rail/RailPath.java", [("		if (u >= a0 + y.length) {\n			return edgeR[y.length - 1];",
+                                        "		if (u >= a0 + y.length) {\n			return edgeR[y.length - 1] + (u - a0 - y.length) * (edgeR[y.length - 1] - edgeL[y.length - 1]);")],
+     "top beyond the end keeps the end cell's slope (step-1 review low 4)"),
 ]
 
 

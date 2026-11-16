@@ -32,8 +32,8 @@ import org.joml.Quaternionf;
 /**
  * CVBG-RAIL-1 §3.8: a ship riding a slide rail as a Create structure. It is its OWN only tick source (no owner block):
  * every tick, on both sides, the pose is computed from {@link RailCarriageState} - settling: smoothstep / slerp from the
- * ship's pose onto the rail over {@link RailPose#SETTLE_TICKS}; on the rail: {@link RailPose#onRail} at path position u
- * (step ③ moves u). The server publishes the state as synced data when it changes; vanilla movement packets are ignored
+ * ship's pose onto the rail over {@link RailPose#SETTLE_TICKS}; on the rail: {@link CarriageMotion#pose} at path position u,
+ * supported over the structure's length (RAIL-2 §3.2; step ③ moves u). The server publishes the state as synced data when it changes; vanilla movement packets are ignored
  * (the pose is the state's). One unit quaternion is the only rotation source (as CranePartEntity): render and
  * applyRotation slerp previous → current, collision uses the current one.
  * <p>Never put back into the world through Create: {@link #disassemble} and {@link #kill} turn it back into a VS ship

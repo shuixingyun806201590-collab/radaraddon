@@ -158,7 +158,10 @@ public final class RailPath {
 		return edgeR[i] - edgeL[i];
 	}
 
-	/** Slope blended linearly within ±{@link #BLEND} of every cell edge (the pose of a one-cell carriage). */
+	/**
+	 * Slope blended linearly within ±{@link #BLEND} of every cell edge - the pitch of a one-cell carriage's {@link #support};
+	 * the carriage pose itself always goes through {@link #support}.
+	 */
 	public double slope(double u) {
 		double m = a0 + Math.rint(u - a0);                 // the nearest cell edge
 		if (Math.abs(u - m) < BLEND) {
@@ -228,7 +231,7 @@ public final class RailPath {
 		return i >= 0 && i < this.y.length && this.y[i] == y;
 	}
 
-	/** World point of the rail top centre at u: {x, y, z}. */
+	/** World point of the rail top centre at u: {x, y, z} (tests and tools; the carriage pose uses {@link #support}). */
 	public double[] point(double u) {
 		double h = top(u);
 		return axis == 0 ? new double[] {u, h, lateral + 0.5} : new double[] {lateral + 0.5, h, u};
