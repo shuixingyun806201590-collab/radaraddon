@@ -21,6 +21,8 @@ final class AircLeakShape {
 	double midX, midY, midZ, area;
 	/** The unit normal of the opening towards the side the water goes to, in the world. */
 	double nx, ny, nz;
+	/** The pouring part's measures: across (level, in the opening) and the other way. */
+	double wide, tall;
 	/** The height of the lowest point of the pouring part. */
 	double lowY;
 	/** The opening lies flat (a hatch) and the water goes down through it. */
@@ -113,11 +115,18 @@ final class AircLeakShape {
 		ay /= len;
 		az /= len;
 		double bx = ny * az - nz * ay, by = nz * ax - nx * az, bz = nx * ay - ny * ax;
+		double a0 = 0, a1 = 0, u0 = 0, u1 = 0;
 		for (int k = 0; k < n; k++) {
 			double dx = wet[3 * k] - midX, dy = wet[3 * k + 1] - midY, dz = wet[3 * k + 2] - midZ;
 			along[k] = dx * ax + dy * ay + dz * az;
 			up[k] = dx * bx + dy * by + dz * bz;
+			a0 = Math.min(a0, along[k]);
+			a1 = Math.max(a1, along[k]);
+			u0 = Math.min(u0, up[k]);
+			u1 = Math.max(u1, up[k]);
 		}
+		wide = Math.max(a1 - a0, 1.0e-3);
+		tall = Math.max(u1 - u0, 1.0e-3);
 
 		// the stream: out of the opening at the speed its flow gives (through the narrowed section just behind an edge), then thrown
 		double q = Math.abs(flow), v0 = Math.min(Math.max(q / (CONTRACTION * area), 0.4), 14.0);
@@ -172,6 +181,34 @@ final class AircLeakShape {
 			add(x, y, z, vx, vy, vz, section(q, Math.sqrt(vx * vx + vy * vy + vz * vz)));
 		}
 		return sections >= 2;
+	}
+
+	/**
+	 * A hatch in a floor with only a little water running to it is not full of water: the water goes over its rim and falls
+	 * as a curtain round the hole. (Drawn as a full hatch narrowing to its stream, a flat sheet of water lay across the whole
+	 * opening with a thin column under its middle: seen in the user's game, at a stairwell.)
+	 */
+	boolean curtain() {
+		return floor && sections > 1 && scale[1] < 0.6;
+	}
+
+	/**
+	 * How much of the pouring part's width (across) and of its height (thick) the stream is drawn with at its section c. The
+	 * water fills the opening where it comes through; farther on it has only the section its flow needs at the speed it has
+	 * there, and it loses that from its smaller measure first: a sheet over a door's sill stays as wide as the door and thins
+	 * (it was shrunk alike both ways: a thin column hung from the middle of a sheet a door wide); a square hole's jet narrows
+	 * alike both ways. Then it spreads, steadily, to nearly twice that.
+	 */
+	double across(int c) {
+		if (curtain()) return 0.9;
+		if (c == 0) return 1.0;
+		return Math.pow(Math.min(Math.max(scale[c], 0.12), 1.0), 2.0 * tall / (wide + tall)) * spread(c);
+	}
+
+	double thick(int c) {
+		if (curtain()) return 0.9;
+		if (c == 0) return 1.0;
+		return Math.min(Math.max(Math.pow(Math.min(Math.max(scale[c], 0.12), 1.0), 2.0 * wide / (wide + tall)), 0.04 / tall), 1.0) * spread(c);
 	}
 
 	/**

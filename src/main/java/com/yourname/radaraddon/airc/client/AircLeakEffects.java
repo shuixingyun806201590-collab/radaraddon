@@ -79,13 +79,15 @@ final class AircLeakEffects {
 						// the stream tears at its skin: drops fly off it all along its way, outwards and onwards (from its
 						// skin, not from inside it, where the skin itself would hide them)
 						int thrown = force > 0 ? (int) Math.ceil(Math.min(48, 1 + flow * 10) * force) : 0;
-						double half = 0.56 * Math.sqrt(LEAK.area), end = LEAK.landing != 0 ? LEAK.landY - 0.02 : LEAK.py[0] - 14;
+						double end = LEAK.landing != 0 ? LEAK.landY - 0.02 : LEAK.py[0] - 14;
 						for (int d = 0; d < thrown; d++) {
 							int k = random.nextInt(n);
 							double bx = LEAK.ty[k] * LEAK.az - LEAK.tz[k] * LEAK.ay, by = LEAK.tz[k] * LEAK.ax - LEAK.tx[k] * LEAK.az, bz = LEAK.tx[k] * LEAK.ay - LEAK.ty[k] * LEAK.ax;
-							double angle = random.nextDouble() * Math.PI * 2, ca = Math.cos(angle), sa = Math.sin(angle), r = half * (k == 0 ? 1.0 : Math.min(Math.max(LEAK.scale[k], 0.12), 1.0) * AircLeakShape.spread(k)) * 1.08;
+							double angle = random.nextDouble() * Math.PI * 2, ca = Math.cos(angle), sa = Math.sin(angle), r = 1.08;
+							// (a point of the stream's skin: its section is as wide and as thick as it is drawn)
+							double ra = 0.5 * LEAK.wide * LEAK.across(k), ru = 0.5 * LEAK.tall * LEAK.thick(k);
 							double ox = ca * LEAK.ax + sa * bx, oy = ca * LEAK.ay + sa * by, oz = ca * LEAK.az + sa * bz, sp = LEAK.speed[k] * (0.75 + random.nextDouble() * 0.3), out = 0.4 + random.nextDouble() * 1.8;
-							spawn(LEAK.px[k] + ox * r, LEAK.py[k] + oy * r, LEAK.pz[k] + oz * r, LEAK.tx[k] * sp + ox * out, LEAK.ty[k] * sp + oy * out + 0.4, LEAK.tz[k] * sp + oz * out, end, 14, 0.05f + random.nextFloat() * 0.07f,
+							spawn(LEAK.px[k] + (ca * ra * LEAK.ax + sa * ru * bx) * r, LEAK.py[k] + (ca * ra * LEAK.ay + sa * ru * by) * r, LEAK.pz[k] + (ca * ra * LEAK.az + sa * ru * bz) * r, LEAK.tx[k] * sp + ox * out, LEAK.ty[k] * sp + oy * out + 0.4, LEAK.tz[k] * sp + oz * out, end, 14, 0.05f + random.nextFloat() * 0.07f,
 									light(level, v, LEAK.px[k], LEAK.py[k], LEAK.pz[k]), false);
 						}
 					}
