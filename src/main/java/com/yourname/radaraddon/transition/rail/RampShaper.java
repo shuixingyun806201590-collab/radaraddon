@@ -26,24 +26,26 @@ public final class RampShaper {
 
 	/** {@link SlideRailBlock#onPlace}: a rail placed (or turned into another rail block / axis) re-shapes its line. */
 	public static void onPlaced(BlockState state, Level level, BlockPos pos, BlockState old, boolean isMoving) {
-		if (!sameRail(old, state) && mayShape(level, pos, isMoving)) {
+		if (mayShape(level, pos, isMoving) && !sameRail(old, state)) {
 			reshapeAround((ServerLevel) level, pos);
+			reshapeNear((ServerLevel) level, pos, state.getValue(SlideRailBlock.AXIS));
 		}
 	}
 
-	/** {@link SlideRailBlock#onRemove}: a rail removed (or replaced by anything but itself on its axis) re-shapes from both neighbours. */
+	/** {@link SlideRailBlock#onRemove}: a rail removed (or replaced by anything but itself on its axis) re-shapes around it. */
 	public static void onRemoved(BlockState state, Level level, BlockPos pos, BlockState newState, boolean isMoving) {
-		if (!sameRail(state, newState) && mayShape(level, pos, isMoving)) {
-			reshapeNeighbours((ServerLevel) level, pos, state.getValue(SlideRailBlock.AXIS));
+		if (mayShape(level, pos, isMoving) && !sameRail(state, newState)) {
+			reshapeNear((ServerLevel) level, pos, state.getValue(SlideRailBlock.AXIS));
 		}
 	}
 
 	/**
-	 * Guards 1 and 2 (card review H2): a live server level (FakeLevel first), not a move (the shipyard writer, Create
-	 * assembly, release and rollback pass isMoving = true) and not at shipyard coordinates (rails on ships never shape).
+	 * Guards 1 and 2 (card review H2), in the card's order: a live server level (FakeLevel first); not a move (the shipyard
+	 * writer, Create assembly, release and rollback pass isMoving = true) and not at shipyard coordinates (rails on ships
+	 * never shape). Guard 3 ({@link #sameRail}) follows.
 	 */
 	static boolean mayShape(Level level, BlockPos pos, boolean isMoving) {
-		return !isMoving && level instanceof ServerLevel sl && VS2ReflectionHelper.isLiveMinecraftLevel(sl)
+		return level instanceof ServerLevel sl && VS2ReflectionHelper.isLiveMinecraftLevel(sl) && !isMoving
 				&& !VsPhysics.isShipyardBlock(level, pos);
 	}
 
@@ -53,18 +55,28 @@ public final class RampShaper {
 				&& a.getValue(SlideRailBlock.AXIS) == b.getValue(SlideRailBlock.AXIS);
 	}
 
-	/** A rail was removed at {@code pos} (it ran along {@code axis}): re-shape from each neighbour on its line. */
-	static void reshapeNeighbours(ServerLevel level, BlockPos pos, Direction.Axis axis) {
+	/**
+	 * Every line a rail placed or removed at {@code pos} may have re-linked (RAIL-2 step-2 review): a link is between
+	 * neighbouring columns and both ends must pick each other ({@link RailPathScan#walk}), so the rails on {@code axis} in
+	 * the two neighbouring columns within one block of {@code pos}'s height, and those in its own column within two, are
+	 * re-shaped (their windows cover every shape a changed link can reach).
+	 */
+	static void reshapeNear(ServerLevel level, BlockPos pos, Direction.Axis axis) {
 		Direction fwd = axis == Direction.Axis.X ? Direction.EAST : Direction.SOUTH;
 		for (Direction d : new Direction[] {fwd, fwd.getOpposite()}) {
 			for (int dy : new int[] {0, 1, -1}) {
-				BlockPos c = pos.relative(d).above(dy);
-				BlockState st = LoadedBlocks.state(level, c);
-				if (st != null && st.getBlock() instanceof SlideRailBlock && st.getValue(SlideRailBlock.AXIS) == axis) {
-					reshapeAround(level, c);
-					break;
-				}
+				reshapeIfRail(level, pos.relative(d).above(dy), axis);
 			}
+		}
+		for (int dy : new int[] {1, -1, 2, -2}) {
+			reshapeIfRail(level, pos.above(dy), axis);
+		}
+	}
+
+	private static void reshapeIfRail(ServerLevel level, BlockPos c, Direction.Axis axis) {
+		BlockState st = LoadedBlocks.state(level, c);
+		if (st != null && st.getBlock() instanceof SlideRailBlock && st.getValue(SlideRailBlock.AXIS) == axis) {
+			reshapeAround(level, c);
 		}
 	}
 

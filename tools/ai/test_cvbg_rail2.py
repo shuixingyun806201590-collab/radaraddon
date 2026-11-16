@@ -458,6 +458,17 @@ public class Rail2Harness {
         CarriageMotion.Result r = CarriageMotion.tick(p, 0, row17, u, 0.0, 20000, 0, 0.0, 0.0, (x, y, z) -> false);
         ok(p.slope(u) == 0.0 && sp[0] > 0.2 && want[1] < -0.1 && near(r.v(), want[1], 1e-12),
            "3.2 dynamics use the support pitch: 17 long, bow on a 1:1 ramp, slope(u)=0 - rolls back (" + r.v() + " vs " + want[1] + ")");
+        // step-2 review low 2: the tick takes the span for its own yaw and axis - Z line, k = 1, anchor off-centre
+        RailPath pz = new RailPath(2, 5, 100, h, new boolean[h.length], true, true);
+        int[][] off = Rail2Motion.box(-2, 12, 0, 0, 0);
+        double[] abz = CarriageMotion.along(off, 1, 2), ab0 = CarriageMotion.along(off, 0, 0);
+        double uz = 126.0;
+        double pz1 = pz.support(uz, abz[0], abz[1])[0], pz0 = pz.support(uz, ab0[0], ab0[1])[0];
+        double[] scz = CarriageDynamics.sinCos(pz1);
+        double[] wantz = CarriageDynamics.step(uz, 0.0, 20000, scz[0], scz[1], 0, 0.0, 0.0);
+        CarriageMotion.Result rz = CarriageMotion.tick(pz, 1, off, uz, 0.0, 20000, 0, 0.0, 0.0, (x, y, z) -> false);
+        ok(Math.abs(pz1 - pz0) > 0.05 && near(rz.v(), wantz[1], 1e-12),
+           "3.2 tick on a Z line at k=1, anchor off-centre: support over its own span (" + rz.v() + " vs " + wantz[1] + ", k=0 X pitch " + pz0 + ")");
         // M3: Z lines and every yaw - the anchor's bottom centre sits at (lateral+0.5, h, u) / (u, h, lateral+0.5)
         int[][] cells = Rail2Motion.box(-3, 4, 0, 1, 0);
         boolean axes = true, leads = true;
@@ -919,10 +930,131 @@ public class ShaperHarness {
         for (int k = 1; k < l.writes.size(); k++) once &= seen.add(Arrays.toString(l.writes.get(k)));
         int[] w4 = RampShape.shape(g);
         int changed = 0;
-        for (int i = 0; i < 40; i++) if (w4[i] != 0 && i >= 39 - RampShape.REACH) changed++;
-        ok(once && l.writes.size() - 1 == changed, "3.3 one placement: " + (l.writes.size() - 1) + " writes for " + changed + " changed rails, none twice");
+        boolean right = true;
+        for (int i = 0; i < 40; i++) {
+            int got = l.get(at(a, 100 + i, g[i])).getValue(SlideRailBlock.SLOPE);
+            if (got != 0) changed++;
+            if (i >= 39 - RampShape.REACH) right &= got == w4[i];
+        }
+        ok(once && right && l.writes.size() - 1 == changed, "3.3 one placement: " + (l.writes.size() - 1) + " writes for " + changed + " changed rails, none twice");
+        stacked(r);
+        cutEnds();
+        // step-2 review M1, its two scenes: a keel laid one above a flat ground line, a rail put under a flat line
+        for (int scene = 0; scene < 2; scene++) {
+            ServerLevel l2 = world();
+            Direction.Axis ax = Direction.Axis.X;
+            for (int i = 0; i < 20; i++) l2.setBlock(at(ax, 100 + i, 64), SlideRailBlock.RAIL.state(ax), Block.UPDATE_ALL);
+            if (scene == 0) for (int i = 6; i < 10; i++) l2.setBlock(at(ax, 100 + i, 65), SlideRailBlock.RAIL.state(ax), Block.UPDATE_ALL);
+            else l2.setBlock(at(ax, 108, 63), SlideRailBlock.RAIL.state(ax), Block.UPDATE_ALL);
+            int shaped = 0;
+            for (Map.Entry<BlockPos, BlockState> e : l2.blocks.entrySet()) if (e.getValue().getValue(SlideRailBlock.SLOPE) != 0) shaped++;
+            ok(shaped == 0, "3.3 " + (scene == 0 ? "a keel one above a flat ground line" : "a rail under a flat line") + ": every rail stays flat (" + shaped + " shaped)");
+        }
         System.out.println("RESULT pass=" + pass + " fail=" + fail);
         System.exit(fail == 0 ? 0 : 1);
+    }
+
+    /**
+     * Every loaded rail's SLOPE = the shape of its whole line (RailPathScan.walk both ways - the rule the physics follows),
+     * cells within REACH of an unloaded end of that line excepted (§3.3: never written there); and the physics path
+     * (RailPathScan.scan, cut at single-cell peaks) gives the same shape at that rail.
+     */
+    static String physics(ServerLevel l) {
+        for (Map.Entry<BlockPos, BlockState> e : new ArrayList<>(l.blocks.entrySet())) {
+            BlockPos p = e.getKey();
+            if (!(e.getValue().getBlock() instanceof SlideRailBlock) || !l.loaded.test(p)) continue;
+            Direction.Axis ax = e.getValue().getValue(SlideRailBlock.AXIS);
+            Direction fwd = ax == Direction.Axis.X ? Direction.EAST : Direction.SOUTH;
+            Deque<BlockPos> line = new ArrayDeque<>();
+            line.add(p);
+            int[] ef = new int[1], eb = new int[1];
+            RailPathScan.walk(l, fwd, ax, line, true, 1000, ef);
+            int before = line.size();
+            RailPathScan.walk(l, fwd.getOpposite(), ax, line, false, 1000, eb);
+            int i = line.size() - before;
+            int[] hh = line.stream().mapToInt(BlockPos::getY).toArray();
+            int want = RampShape.shape(hh)[i];
+            RailPath path = RailPathScan.scan(l, p);
+            int[] ph = new int[path.nodes()];
+            for (int k = 0; k < ph.length; k++) ph[k] = path.height(k);
+            int pi = (ax == Direction.Axis.X ? p.getX() : p.getZ()) - path.a0;
+            if (RampShape.shape(ph)[pi] != want) return "physics path at " + p + " " + Arrays.toString(ph) + " differs from its line " + Arrays.toString(hh);
+            if ((eb[0] == 2 && i < RampShape.REACH) || (ef[0] == 2 && hh.length - 1 - i < RampShape.REACH)) continue;
+            int got = e.getValue().getValue(SlideRailBlock.SLOPE);
+            if (got != want) return "rail " + p + " slope " + got + " but its line " + Arrays.toString(hh) + " gives " + want + " at " + i;
+        }
+        return null;
+    }
+
+    /** step-2 review M1: rails stacked in columns (two per column, one or two apart) - the blocks agree with the physics. */
+    static void stacked(Random r) {
+        int bad = 0, steps = 0;
+        String first = null;
+        for (int run = 0; run < 100 && bad == 0; run++) {
+            Direction.Axis a = run % 2 == 0 ? Direction.Axis.X : Direction.Axis.Z;
+            int n = 20 + r.nextInt(40);
+            List<BlockPos> target = new ArrayList<>();
+            int y = 64;
+            for (int i = 0; i < n; i++) {
+                if (r.nextInt(6) != 0) target.add(at(a, 100 + i, y));
+                if (r.nextInt(3) == 0) target.add(at(a, 100 + i, y + (r.nextBoolean() ? 1 : -1) * (1 + r.nextInt(2))));
+                y += r.nextInt(3) - 1;
+            }
+            ServerLevel l = world();
+            int hi = r.nextBoolean() ? n - 1 : n - 6 - r.nextInt(8);
+            l.loaded = p -> (a == Direction.Axis.X ? p.getX() : p.getZ()) - 100 <= hi;
+            List<BlockPos> order = new ArrayList<>();
+            for (BlockPos p : target) {
+                if ((a == Direction.Axis.X ? p.getX() : p.getZ()) - 100 > hi) l.blocks.put(p, SlideRailBlock.RAIL.state(a));
+                else order.add(p);
+            }
+            Collections.shuffle(order, r);
+            List<BlockPos> placed = new ArrayList<>();
+            int oi = 0;
+            while (oi < order.size() || (!placed.isEmpty() && r.nextInt(4) == 0)) {
+                if (oi < order.size() && (placed.isEmpty() || r.nextInt(5) != 0)) {
+                    BlockPos p = order.get(oi++);
+                    l.setBlock(p, SlideRailBlock.RAIL.state(a), Block.UPDATE_ALL);
+                    placed.add(p);
+                } else {
+                    BlockPos p = placed.remove(r.nextInt(placed.size()));
+                    l.setBlock(p, ServerLevel.AIR, Block.UPDATE_ALL);
+                    order.add(p);
+                }
+                steps++;
+                String err = physics(l);
+                if (err != null) { bad++; first = "run " + run + " step " + steps + ": " + err; break; }
+            }
+        }
+        System.out.println("INFO shaper: 100 stacked layouts, " + steps + " placements/removals checked against the physics scan");
+        ok(bad == 0, "3.3 stacked rails: every rail's SLOPE = the shape of the line the physics scans from it" + (first == null ? "" : " - " + first));
+    }
+
+    static int[] runs(int... hl) {
+        List<Integer> out = new ArrayList<>();
+        for (int i = 0; i < hl.length; i += 2) for (int k = 0; k < hl[i + 1]; k++) out.add(hl[i]);
+        return out.stream().mapToInt(Integer::intValue).toArray();
+    }
+
+    /** step-2 review low 1: a change at one end never rewrites cells within REACH of an unloaded far end - both ends. */
+    static void cutEnds() {
+        int[] base = runs(0, 3, 1, 8, 2, 15, 1, 8, 0, 6);
+        for (int side = 0; side < 2; side++) {
+            int[] h = base.clone();
+            if (side == 1) for (int i = 0; i < h.length / 2; i++) { int t = h[i]; h[i] = h[h.length - 1 - i]; h[h.length - 1 - i] = t; }
+            int[] whole = RampShape.shape(h);
+            int peak = side == 0 ? 11 : h.length - 1 - 11;
+            ServerLevel l = world();
+            Direction.Axis a = Direction.Axis.X;
+            l.loaded = side == 0 ? p -> p.getX() - 100 <= 33 : p -> p.getX() - 100 >= 6;
+            for (int i = 0; i < h.length; i++) l.blocks.put(at(a, 100 + i, 64 + h[i]), SlideRailBlock.RAIL.state(a).setValue(SlideRailBlock.SLOPE, whole[i]));
+            int newAt = side == 0 ? -1 : h.length;
+            l.setBlock(at(a, 100 + newAt, 64 + h[side == 0 ? 0 : h.length - 1]), SlideRailBlock.RAIL.state(a), Block.UPDATE_ALL);
+            boolean same = true;
+            for (int i = 0; i < h.length; i++) same &= l.get(at(a, 100 + i, 64 + h[i])).getValue(SlideRailBlock.SLOPE) == whole[i];
+            ok(RampShape.w(whole[peak]) == 7 && same, "3.3 " + (side == 0 ? "high" : "low") + " end unloaded 22 from the peak: a rail added at the far end rewrites nothing"
+               + " (peak w=" + RampShape.w(l.get(at(a, 100 + peak, 64 + h[peak])).getValue(SlideRailBlock.SLOPE)) + ")");
+        }
     }
 }
 """
@@ -936,7 +1068,7 @@ SHAPER_MUTATIONS = [
     ("transition/rail/RampShaper.java", [("RampWindow.writes(heights, trigger, endBack[0] != 1, endFwd[0] != 1)", "RampWindow.writes(heights, trigger, endFwd[0] != 1, endBack[0] != 1)")],
      "shaper: cut ends swapped"),
     ("transition/rail/RampShaper.java", [("int trigger = line.size() - before;", "int trigger = before - 1;")], "shaper: trigger index counted from the wrong end"),
-    ("transition/rail/RampShaper.java", [("return !isMoving && level instanceof", "return level instanceof")], "guard 2: isMoving ignored"),
+    ("transition/rail/RampShaper.java", [("isLiveMinecraftLevel(sl) && !isMoving\n", "isLiveMinecraftLevel(sl)\n")], "guard 2: isMoving ignored"),
     ("transition/rail/RampShaper.java", [("				&& !VsPhysics.isShipyardBlock(level, pos);", "				;"),
                                          ("|| VsPhysics.isShipyardBlock(level, pos)) {\n			return;", ") {\n			return;")], "guard 2: shipyard rails shaped"),
     ("transition/rail/RampShaper.java", [("&& VS2ReflectionHelper.isLiveMinecraftLevel(sl)", "")], "guard 1: dead (fake) level shaped"),
@@ -944,8 +1076,18 @@ SHAPER_MUTATIONS = [
      "guard 3: same rail re-shapes"),
     ("transition/rail/RampShaper.java", [("Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);", "Block.UPDATE_ALL);")], "shaper writes with neighbour updates"),
     ("transition/rail/RampShaper.java", [("new Direction[] {fwd, fwd.getOpposite()}", "new Direction[] {fwd}")], "removal re-shapes one side only"),
-    ("transition/rail/RampShaper.java", [("			for (int dy : new int[] {0, 1, -1}) {\n				BlockPos c = pos.relative(d).above(dy);",
-                                          "			for (int dy : new int[] {0}) {\n				BlockPos c = pos.relative(d).above(dy);")], "removal ignores neighbours one up / down"),
+    ("transition/rail/RampShaper.java", [("			for (int dy : new int[] {0, 1, -1}) {\n				reshapeIfRail(level, pos.relative(d).above(dy), axis);",
+                                          "			for (int dy : new int[] {0}) {\n				reshapeIfRail(level, pos.relative(d).above(dy), axis);")], "neighbour columns: one up / down ignored"),
+    ("transition/rail/RailPathScan.java", [("			if (!at.equals(back)) {", "			if (false) {")], "walk links one-way (step-2 review M1)"),
+    ("transition/rail/RampShaper.java", [("		for (int dy : new int[] {1, -1, 2, -2}) {", "		for (int dy : new int[] {}) {")], "own column's stacked rails not re-shaped (step-2 review M1)"),
+    ("transition/rail/RampShaper.java", [("			reshapeAround((ServerLevel) level, pos);\n			reshapeNear(", "			reshapeAround((ServerLevel) level, pos);\n			if (false) reshapeNear(")],
+     "placement re-shapes only its own line (step-2 review M1)"),
+    ("transition/rail/RampWindow.java", [("boolean clearLow = !cutLow || i >= RampShape.REACH;", "boolean clearLow = true;")], "no guard at a cut low end (step-2 review low 1)"),
+    ("transition/rail/RampWindow.java", [("!cutLow || i >= RampShape.REACH;", "!cutLow || i >= RampShape.REACH - 1;"),
+                                         ("!cutHigh || n - 1 - i >= RampShape.REACH;", "!cutHigh || n - 1 - i >= RampShape.REACH - 1;")], "cut-end guard 22 (step-2 review low 1)"),
+    ("transition/rail/RampShaper.java", [("RampWindow.writes(heights, trigger, endBack[0] != 1, endFwd[0] != 1)", "RampWindow.writes(heights, trigger, endBack[0] == 0, endFwd[0] == 0)")],
+     "shaper: an unloaded end taken for the line's real end (step-2 review low 1)"),
+    ("transition/rail/CarriageMotion.java", [("double[] ab = leads.along(k, path.axis);", "double[] ab = leads.along(0, 0);")], "tick spans at k=0 on X (step-2 review low 2)"),
 ]
 
 
@@ -1090,10 +1232,11 @@ def main() -> int:
         if missing:
             print(f"MUTATION-ANCHOR-MISSING {name} ({rel})")
             return 1
-        if rel in SHAPER_SOURCES and (rel, edits, name) in SHAPER_MUTATIONS:
-            mcode, mtext = compile_run(shaper_files({rel: mutated}), "com.yourname.radaraddon.transition.rail.ShaperHarness", name)
-        else:
+        mcode, mtext = 0, ""
+        if rel in SOURCES:
             mcode, mtext = compile_run(production_files({rel: mutated}), "com.yourname.radaraddon.transition.rail.Rail2Harness", name)
+        if rel in SHAPER_SOURCES and not (mcode != 0 and any(l.startswith("FAIL") for l in mtext.splitlines())):
+            mcode, mtext = compile_run(shaper_files({rel: mutated}), "com.yourname.radaraddon.transition.rail.ShaperHarness", name)
         fails = [l for l in mtext.splitlines() if l.startswith("FAIL")]
         if mcode != 0 and fails:
             caught += 1

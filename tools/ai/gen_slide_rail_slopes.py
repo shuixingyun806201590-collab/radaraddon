@@ -294,7 +294,7 @@ def main() -> int:
     for rel, text in files.items():
         p = ASSETS / rel
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(text, encoding="utf-8")
+        p.write_text(text, encoding="utf-8", newline="\n")   # LF on every machine (step-2 review low 4)
     print(f"wrote {len(files)} files; self-check ok")
     return 0
 
