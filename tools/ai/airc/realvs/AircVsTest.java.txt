@@ -279,21 +279,27 @@ public final class AircVsTest {
 				}
 				case 2 -> next(t, 10, "v01-outside-afloat", () -> inside(2.0, 3.3, 3.5, -90, 12));
 				case 3 -> next(t, 14, "v02-forward-cabin-dry-under-the-waterline", () -> inside(5.0, 3.2, 4.8, 180, 5));
-				case 4 -> next(t, 17, "v03-windows-at-the-waterline", () -> inside(5.6, 3.2, 1.8, 90, 14));
+				case 4 -> next(t, 17, "v03-windows-at-the-waterline", () -> inside(6.2, 3.3, 1.4, 75, 12));
 				case 5 -> {
 					if (t < 20) return;
 					shot("v04-before-the-hole");
 					// a block of the side goes, on the cabin's floor, well under the waterline
 					server.execute(() -> {
-						BlockPos pos = BlockPos.containing(origin.x + 0.5, origin.y + 1.5, origin.z + 3.5);
+						BlockPos pos = BlockPos.containing(origin.x + 0.5, origin.y + 3.5, origin.z + 3.5);
 						say("holed: " + server.overworld().getBlockState(pos).getBlock().getDescriptionId() + " at shipyard " + pos.toShortString() + " -> air");
 						server.overworld().setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
+						// and a bilge pump in the same wall two blocks along, powered from outside
+						BlockPos pump = pos.offset(0, 0, 2);
+						say("pump replaces " + server.overworld().getBlockState(pump).getBlock().getDescriptionId());
+						server.overworld().setBlock(pump, com.yourname.radaraddon.airc.game.AircRegistry.PUMP.get().defaultBlockState().setValue(com.yourname.radaraddon.airc.game.AircPumpBlock.POWERED, true), 3);
+						server.overworld().setBlock(pump.offset(-1, 0, 0), Blocks.REDSTONE_BLOCK.defaultBlockState(), 3);
+						say("pump now " + server.overworld().getBlockState(pump));
 					});
 					holed = true;
 					step++;
 				}
-				case 6 -> next(t, 22.5, "v05-jet-2s", null);
-				case 7 -> next(t, 26, "v06-jet-6s", null);
+				case 6 -> next(t, 22.5, "v05-jet-2s", () -> inside(3.4, 4.3, 5.4, 125, 30));
+				case 7 -> next(t, 26, "v06-jet-6s-close", null);
 				case 8 -> next(t, 31, "v07-forward-cabin-11s", () -> inside(12.5, 3.7, 3.5, 90, 14));
 				case 9 -> next(t, 35, "v08-after-cabin-through-the-doorway", () -> outside(-11, 7, -12));
 				case 10 -> next(t, 40, "v09-outside-20s", () -> outside(-3, 3, -14));
