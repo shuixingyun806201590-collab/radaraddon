@@ -680,8 +680,20 @@ public final class AircWorld {
 			int q = p.pool[i];
 			if (q >= 0 && q < s.water.water.length && p.water[i] >= 0) s.water.water[q] = Math.min(p.water[i], t.poolVolume[q]);
 		}
+		// where the water went one way a moment ago and goes the other way now, it is taken to its new way slowly: between two
+		// waters at nearly one height the flow turns about from one word to the next, and the stream drawn there would
+		// jump from side to side; turning about for good takes a few words more
+		float[] flow = p.flow.clone();
+		for (int i = 0; i < flow.length && i < p.portal.length; i++) {
+			for (int j = 0; j < s.flowPortal.length && j < s.flowWater.length; j++) {
+				if (s.flowPortal[j] != p.portal[i]) continue;
+				float was = s.flowWater[j];
+				if (was * flow[i] < 0) flow[i] = was + 0.35f * (flow[i] - was);
+				break;
+			}
+		}
 		s.flowPortal = p.portal;
-		s.flowWater = p.flow;
+		s.flowWater = flow;
 		s.flowGas = p.gas;
 		s.heardTick = tick;
 	}
