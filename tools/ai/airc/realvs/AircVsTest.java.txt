@@ -1,0 +1,339 @@
+package com.yourname.radaraddon.selftest;
+
+import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.airc.game.AircDry;
+import com.yourname.radaraddon.airc.game.AircShipView;
+import com.yourname.radaraddon.airc.game.AircWorld;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.server.IntegratedServer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.animal.Pig;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import org.joml.Vector3d;
+import org.valkyrienskies.core.api.ships.ServerShip;
+import org.valkyrienskies.core.util.datastructures.DenseBlockPosSet;
+import org.valkyrienskies.mod.common.assembly.ShipAssemblyKt;
+
+import java.io.PrintWriter;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Locale;
+
+/**
+ * Real-VS self-test (-Dairc.vs=1, a client with its integrated server, Valkyrien Skies 2.3.0-beta.10 installed): a wooden
+ * hull of two cabins is built in the sea and made a real VS ship with VS's own assembly; it is left to float, looked at from
+ * outside and inside, then holed under the waterline. Every second the ship's height and heel (VS's own transform), the water
+ * the air chambers hold in it and what a pig in the cabin feels are written down; screenshots are taken on the way.
+ */
+@Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
+public final class AircVsTest {
+	private static final boolean ON = System.getProperty("airc.vs") != null;
+	private static final int OX = 4, OZ = 16, NX = 15, NY = 6, NZ = 7;
+	private static PrintWriter log;
+	private static int oy, top;
+	private static volatile ServerShip ship;
+	/** The shipyard coordinates of the hull's cell (0, 0, 0). */
+	private static volatile Vector3d origin;
+	private static volatile Pig pig;
+	private static long start = -1, lastLog;
+	private static int step;
+	private static boolean finished, holed;
+	/** The camera: a place of the hull (hull cells), or a place off the ship's middle (world metres); and where it looks. */
+	private static Vec3 eyeInHull, eyeOff;
+	private static float yaw, pitch;
+	private static boolean lookAtShip;
+	private static int frames;
+
+	private AircVsTest() {
+	}
+
+	private static void say(String s) {
+		try {
+			if (log == null) log = new PrintWriter(Files.newBufferedWriter(Path.of("airc-vs.log")));
+			log.println(s);
+			log.flush();
+		} catch (Exception ignored) {
+		}
+		RadarAddonMod.LOGGER.info("[AIRC VS test] {}", s);
+	}
+
+	/** What stands in the hull's cell (i, j, k); null: air. */
+	private static BlockState hull(int i, int j, int k) {
+		boolean shell = i == 0 || i == NX - 1 || j == 0 || j == NY - 1 || k == 0 || k == NZ - 1;
+		if (shell) {
+			// a vent in the roof of the after cabin; lamps in the roof; windows in both sides, one row at the waterline and two panes under it
+			if (j == NY - 1 && i == 11 && k == 1) return null;
+			if (j == NY - 1 && k == 3 && (i == 3 || i == 11)) return Blocks.SEA_LANTERN.defaultBlockState();
+			if ((k == 0 || k == NZ - 1) && j == 3 && (i == 3 || i == 4 || i == 10 || i == 11)) return Blocks.GLASS.defaultBlockState();
+			if (k == 0 && j == 2 && (i == 3 || i == 10)) return Blocks.GLASS.defaultBlockState();
+			return Blocks.OAK_PLANKS.defaultBlockState();
+		}
+		// the bulkhead between the cabins, with a doorway
+		if (i == 7) return j <= 2 && k == 3 ? null : Blocks.SPRUCE_PLANKS.defaultBlockState();
+		return null;
+	}
+
+	private static void build(ServerLevel level) {
+		top = 200;
+		while (top > level.getMinBuildHeight() && !level.getFluidState(new BlockPos(OX, top, OZ - 4)).is(net.minecraft.tags.FluidTags.WATER)) top--;
+		oy = top - 3;
+		DenseBlockPosSet set = new DenseBlockPosSet();
+		for (int i = 0; i < NX; i++) for (int j = 0; j < NY; j++) for (int k = 0; k < NZ; k++) {
+			BlockState s = hull(i, j, k);
+			BlockPos pos = new BlockPos(OX + i, oy + j, OZ + k);
+			level.setBlock(pos, s == null ? Blocks.AIR.defaultBlockState() : s, 3);
+			if (s != null) set.add(pos.getX(), pos.getY(), pos.getZ());
+		}
+		ServerShip made = ShipAssemblyKt.createNewShipWithBlocks(new BlockPos(OX + 7, oy + 2, OZ + 3), set, level);
+		// the sea closes again where the hull stood (its blocks are in the shipyard now)
+		for (int i = 0; i < NX; i++) for (int j = 0; j < NY; j++) for (int k = 0; k < NZ; k++) {
+			if (oy + j <= top) level.setBlock(new BlockPos(OX + i, oy + j, OZ + k), Blocks.WATER.defaultBlockState(), 3);
+		}
+		made0 = made;
+		say(String.format(Locale.ROOT, "the top water block is at y %d; hull built from y %d and made VS ship %d (%s)", top, oy, made.getId(), made.getSlug()));
+	}
+
+	private static ServerShip made0;
+
+	/** The hull's place in the shipyard is the low corner of the box VS keeps of the ship's blocks (known once VS has counted them). */
+	private static void locate() {
+		ServerShip made = made0;
+		if (made == null || ship != null) return;
+		org.joml.primitives.AABBic box = made.getShipAABB();
+		if (box == null || box.maxX() - box.minX() < NX - 1) return;
+		origin = new Vector3d(box.minX(), box.minY(), box.minZ());
+		ship = made;
+		org.joml.primitives.AABBdc world = made.getWorldAABB();
+		say(String.format(Locale.ROOT, "VS's box of the ship's blocks: %d %d %d .. %d %d %d (shipyard); in the world %.1f %.1f %.1f .. %.1f %.1f %.1f; mass %.0f kg; centre of mass in the ship %s, in the world %s", box.minX(), box.minY(), box.minZ(),
+				box.maxX(), box.maxY(), box.maxZ(), world.minX(), world.minY(), world.minZ(), world.maxX(), world.maxY(), world.maxZ(), made.getInertiaData().getMass(), made.getTransform().getPositionInShip(), made.getTransform().getPositionInWorld()));
+	}
+
+	private static Vec3 toWorld(double i, double j, double k) {
+		Vector3d v = ship.getTransform().getShipToWorld().transformPosition(new Vector3d(origin.x + i, origin.y + j, origin.z + k));
+		return new Vec3(v.x, v.y, v.z);
+	}
+
+	private static void command(String c) {
+		IntegratedServer server = Minecraft.getInstance().getSingleplayerServer();
+		server.execute(() -> server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(), c));
+	}
+
+	private static void inside(double i, double j, double k, float yaw0, float pitch0) {
+		eyeInHull = new Vec3(i, j, k);
+		eyeOff = null;
+		yaw = yaw0;
+		pitch = pitch0;
+		lookAtShip = false;
+	}
+
+	private static void outside(double dx, double dy, double dz) {
+		eyeOff = new Vec3(dx, dy, dz);
+		eyeInHull = null;
+		lookAtShip = true;
+	}
+
+	/** Puts the player's eyes where the camera is to be this tick (the ship moves under it). */
+	private static void place(IntegratedServer server) {
+		if (ship == null || (eyeInHull == null && eyeOff == null)) return;
+		Vec3 at;
+		float y = yaw, p = pitch;
+		if (eyeInHull != null) at = toWorld(eyeInHull.x, eyeInHull.y, eyeInHull.z);
+		else {
+			Vec3 mid = toWorld(NX * 0.5, NY * 0.5, NZ * 0.5);
+			at = mid.add(eyeOff);
+			if (lookAtShip) {
+				double dx = mid.x - at.x, dy = mid.y - at.y, dz = mid.z - at.z;
+				y = (float) Math.toDegrees(Math.atan2(-dx, dz));
+				p = (float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)));
+			}
+		}
+		for (ServerPlayer player : server.getPlayerList().getPlayers()) player.teleportTo(server.overworld(), at.x, at.y - 1.62, at.z, y, p);
+	}
+
+	private static void status(IntegratedServer server, String label) {
+		ServerShip s = ship;
+		if (s == null) return;
+		ServerLevel level = server.overworld();
+		Vector3d up = s.getTransform().getShipToWorld().transformDirection(new Vector3d(0, 1, 0));
+		Vec3 keel = toWorld(NX * 0.5, 0, NZ * 0.5);
+		StringBuilder b = new StringBuilder(String.format(Locale.ROOT, "%s: keel y %.3f (sea %.2f), heel %.2f deg", label, keel.y, top + 8.0 / 9.0, Math.toDegrees(Math.acos(Math.min(1, up.y / up.length())))));
+		AircWorld w = AircWorld.peek(level);
+		boolean seen = false;
+		if (w != null) for (AircShipView v : w.views()) {
+			if (v.shipId != s.getId()) continue;
+			seen = true;
+			double sum = 0;
+			StringBuilder pools = new StringBuilder();
+			for (int q = 0; q < v.water.length; q++) {
+				sum += v.water[q];
+				pools.append(String.format(Locale.ROOT, " %.1f/%.0f", v.water[q], v.topology.poolVolume[q]));
+			}
+			b.append(String.format(Locale.ROOT, " | %.1f m3 of water [%s ], %d flowing, sea %.2f", sum, pools, w.flowPortals(v.shipId).length, v.seaY));
+		}
+		if (!seen) b.append(" | chambers: no view yet");
+		Pig p = pig;
+		if (p != null) b.append(String.format(Locale.ROOT, " | pig y %.2f in water %b air %d surface %.2f", p.getY(), p.isInWater(), p.getAirSupply(), AircDry.surfaceAt(level, p.getX(), p.getY() + 0.45, p.getZ())));
+		say(b.toString());
+	}
+
+	private static void shot(String name) {
+		Minecraft mc = Minecraft.getInstance();
+		Vec3 cam = mc.gameRenderer.getMainCamera().getPosition();
+		say("shot " + name + String.format(Locale.ROOT, ": camera %.2f %.2f %.2f, fog %s, chamber surface at the camera %s", cam.x, cam.y, cam.z, mc.gameRenderer.getMainCamera().getFluidInCamera(), AircDry.surfaceAt(mc.level, cam.x, cam.y, cam.z)));
+		AircWorld cw = AircWorld.peek(mc.level);
+		if (cw == null) say("  client: no chambers in this world");
+		else for (String line : cw.report()) say("  client: " + line);
+		Screenshot.grab(mc.gameDirectory, name + ".png", mc.getMainRenderTarget(), c -> {
+		});
+	}
+
+	@SubscribeEvent
+	public static void onRender(TickEvent.RenderTickEvent e) {
+		if (ON && e.phase == TickEvent.Phase.END) frames++;
+	}
+
+	@SubscribeEvent
+	public static void onTick(TickEvent.ClientTickEvent e) {
+		if (!ON || finished || e.phase != TickEvent.Phase.END) return;
+		Minecraft mc = Minecraft.getInstance();
+		try {
+			if (start < 0) {
+				if (mc.screen != null && mc.level == null) {
+					for (GuiEventListener l : mc.screen.children()) {
+						if (l instanceof Button b) {
+							String t = b.getMessage().getString();
+							if (t.contains("Know What") || t.contains("Proceed") || t.equals("Yes")) {
+								say("pressing '" + t + "' on " + mc.screen.getClass().getSimpleName());
+								b.onPress();
+								return;
+							}
+						}
+					}
+				}
+				if (mc.level == null || mc.player == null || mc.getSingleplayerServer() == null) return;
+				IntegratedServer server = mc.getSingleplayerServer();
+				say("in the world; Valkyrien Skies " + net.minecraftforge.fml.ModList.get().getModContainerById("valkyrienskies").map(c -> c.getModInfo().getVersion().toString()).orElse("MISSING"));
+				command("gamemode spectator @p");
+				command("time set noon");
+				command("gamerule doDaylightCycle false");
+				command("gamerule doMobSpawning false");
+				command("weather clear");
+				command("tp @p 11 0 10 0 30");
+				mc.options.hideGui = true;
+				start = System.currentTimeMillis() + 6000;
+				return;
+			}
+			IntegratedServer server = mc.getSingleplayerServer();
+			long now = System.currentTimeMillis();
+			double t = (now - start) / 1000.0;
+			if (t < 0) return;
+			if (step == 0) {
+				step = 1;
+				server.execute(() -> {
+					try {
+						build(server.overworld());
+					} catch (Throwable ex) {
+						say("FAIL building the ship: " + ex);
+						RadarAddonMod.LOGGER.error("[AIRC VS test]", ex);
+					}
+				});
+				outside(-11, 7, -12);
+				return;
+			}
+			if (ship == null) {
+				if (t > 20) throw new IllegalStateException("no ship after 20 s");
+				server.execute(AircVsTest::locate);
+				return;
+			}
+			server.execute(() -> place(server));
+			if (now - lastLog >= 1000) {
+				lastLog = now;
+				String label = String.format(Locale.ROOT, "t %5.1f s", t);
+				server.execute(() -> status(server, label));
+			}
+			switch (step) {
+				case 1 -> {
+					if (t < 6) return;
+					server.execute(() -> {
+						Vec3 at = toWorld(3.5, 1.05, 2.5);
+						Pig p = EntityType.PIG.create(server.overworld());
+						p.setNoAi(true);
+						p.setInvulnerable(true);
+						p.moveTo(at.x, at.y, at.z, 0, 0);
+						server.overworld().addFreshEntity(p);
+						pig = p;
+					});
+					step++;
+				}
+				case 2 -> next(t, 10, "v01-outside-afloat", () -> inside(2.0, 3.3, 3.5, -90, 12));
+				case 3 -> next(t, 14, "v02-forward-cabin-dry-under-the-waterline", () -> inside(5.0, 3.2, 4.8, 180, 5));
+				case 4 -> next(t, 17, "v03-windows-at-the-waterline", () -> inside(5.6, 3.2, 1.8, 90, 14));
+				case 5 -> {
+					if (t < 20) return;
+					shot("v04-before-the-hole");
+					// a block of the side goes, on the cabin's floor, well under the waterline
+					server.execute(() -> {
+						BlockPos pos = BlockPos.containing(origin.x + 0.5, origin.y + 1.5, origin.z + 3.5);
+						say("holed: " + server.overworld().getBlockState(pos).getBlock().getDescriptionId() + " at shipyard " + pos.toShortString() + " -> air");
+						server.overworld().setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
+					});
+					holed = true;
+					step++;
+				}
+				case 6 -> next(t, 22.5, "v05-jet-2s", null);
+				case 7 -> next(t, 26, "v06-jet-6s", null);
+				case 8 -> next(t, 31, "v07-forward-cabin-11s", () -> inside(12.5, 3.7, 3.5, 90, 14));
+				case 9 -> next(t, 35, "v08-after-cabin-through-the-doorway", () -> outside(-11, 7, -12));
+				case 10 -> next(t, 40, "v09-outside-20s", () -> outside(-3, 3, -14));
+				case 11 -> next(t, 55, "v10-outside-35s", () -> inside(12.5, 4.4, 3.5, 90, 20));
+				case 12 -> next(t, 60, "v11-after-cabin-40s", () -> outside(-11, 7, -12));
+				case 13 -> next(t, 80, "v12-outside-60s", null);
+				default -> {
+					server.execute(() -> {
+						AircWorld w = AircWorld.peek(server.overworld());
+						if (w != null) for (String line : w.report()) say("  " + line);
+						say("AIRC_VS done");
+					});
+					finished = true;
+					due = now + 1500;
+				}
+			}
+		} catch (Throwable t) {
+			say("FAIL " + t);
+			RadarAddonMod.LOGGER.error("[AIRC VS test]", t);
+			finished = true;
+			mc.stop();
+		}
+	}
+
+	private static long due;
+
+	@SubscribeEvent
+	public static void onEnd(TickEvent.ClientTickEvent e) {
+		if (ON && finished && due > 0 && e.phase == TickEvent.Phase.END && System.currentTimeMillis() > due) {
+			due = 0;
+			if (log != null) log.close();
+			Minecraft.getInstance().stop();
+		}
+	}
+
+	private static void next(double t, double at, String name, Runnable then) {
+		if (t < at || frames < 4) return;
+		shot(name);
+		if (then != null) then.run();
+		frames = 0;
+		step++;
+	}
+}

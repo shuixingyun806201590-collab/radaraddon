@@ -37,4 +37,6 @@
 ## 维护
 - `吊舱手感 甩鼠标 跟踪跳动 热像剪纸`→[吊舱](lessons/eo-tgp-feel.md)
 - `打船不破坏 低伤害 船坞坐标 copycat 到达不炸 空空打地`→[坐标](lessons/destruction-ship-coords.md)/[船](lessons/vs-weapon-damage.md)/[AAM](lessons/aam-arm.md)/[闸](lessons/terminal-cancel.md)/[舰](lessons/own-ship-guard.md)/[失导](lessons/sam-blind-radar-sync.md)
+- `气室 浮力 自由液面 稳心高 buoyantFactor 舱 破口`→[AIRC 静水](lessons/airc-hydrostatics.md)；`进水 满舱 困气 分段线性 水重 质心 allShips`→[AIRC 进水](lessons/airc-flooding-solver.md)；离线过，运行待验
+- `真VS 容器 水下干舱 流体高度表 区块到达 遮罩深度 窗外水面 常驻力 施力器`→[AIRC 真 VS 实跑](lessons/airc-real-vs-run.md)；容器真 VS 已验
 - Krunch：[计数](tech/TK-ACM-native-lifetime.md)/[快照](lessons/vs-krunch-voxel-remove.md)/[互卡](lessons/vs-collision-budget.md)；待验
