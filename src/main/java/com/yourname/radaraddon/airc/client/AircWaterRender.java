@@ -538,11 +538,13 @@ public final class AircWaterRender {
 			// a hatch in a floor with only a little water running to it is not full of water: the water goes over its rim and
 			// falls as a curtain round the hole. (Drawn as a full hatch narrowing to its stream, a flat sheet of water lay across
 			// the whole opening with a thin column under its middle: seen in the user's game, at a stairwell.)
-			boolean curtain = s.floor && s.scale[1] < 0.6;
+			boolean curtain = s.curtain();
 			int thin = curtain ? (int) (80 + 155 * Math.min(1.0, s.scale[1] / 0.6)) : 235;
+			// (water that runs into water at nearly its own height is a current on it, not a fall: drawn fainter)
+			double faint = 0.45 + 0.55 * s.force();
 			// every section's corners: the opening's shape, shrunk, set square to the way the water goes there
 			for (int c = 0; c < count; c++) {
-				double bx = s.ty[c] * s.az - s.tz[c] * s.ay, by = s.tz[c] * s.ax - s.tx[c] * s.az, bz = s.tx[c] * s.ay - s.ty[c] * s.ax, sc = s.scale[c];
+				double bx = s.ty[c] * s.az - s.tz[c] * s.ay, by = s.tz[c] * s.ax - s.tx[c] * s.az, bz = s.tx[c] * s.ay - s.ty[c] * s.ax;
 				// the stream is not a rod: it wavers, the more the farther from the opening, and its skin swells and thins
 				double sway = Math.min(c * 0.006, 0.04), wa = sway * Math.sin(seconds * 9.0 + c * 0.35 + i), wb = sway * Math.cos(seconds * 7.1 + c * 0.45 + i * 2.1);
 				double cx = s.px[c] + wa * s.ax + wb * bx, cy = s.py[c] + wa * s.ay + wb * by, cz = s.pz[c] + wa * s.az + wb * bz;
@@ -551,15 +553,15 @@ public final class AircWaterRender {
 				// ... but only as much water as really flows: the section the flow needs at the speed it has there (a trickle over
 				// a sill is a thin sheet however big the opening; drawn as wide as the opening it looked like a torrent while
 				// the room behind it took minutes to drain: seen in the user's game), widened by the spreading
-				sc = curtain ? 0.9 : c == 0 ? 1.0 : Math.min(Math.max(sc, 0.12), 1.0) * AircLeakShape.spread(c);
+				double sa = s.across(c), su = s.thick(c);
 				MID[3 * c] = cx;
 				MID[3 * c + 1] = cy;
 				MID[3 * c + 2] = cz;
 				for (int k = 0; k < n; k++) {
 					int o = (c * 8 + k) * 3;
-					RING[o] = cx + sc * (s.along[k] * s.ax + s.up[k] * bx);
-					RING[o + 1] = cy + sc * (s.along[k] * s.ay + s.up[k] * by);
-					RING[o + 2] = cz + sc * (s.along[k] * s.az + s.up[k] * bz);
+					RING[o] = cx + sa * s.along[k] * s.ax + su * s.up[k] * bx;
+					RING[o + 1] = cy + sa * s.along[k] * s.ay + su * s.up[k] * by;
+					RING[o + 2] = cz + sa * s.along[k] * s.az + su * s.up[k] * bz;
 				}
 				RING_LIGHT[c] = light(level, s.px[c], s.py[c], s.pz[c]);
 			}
@@ -583,7 +585,7 @@ public final class AircWaterRender {
 				float v0 = (c & 1) * 0.5f, v1 = v0 + (float) Math.min(length, 0.5);
 				int r0 = white(tr, s.speed[c]), g0 = white(tg, s.speed[c]), b0 = white(tb, s.speed[c]), r1 = white(tr, s.speed[c + 1]), g1 = white(tg, s.speed[c + 1]), b1 = white(tb, s.speed[c + 1]);
 				// (thinner to the eye the wider it has spread)
-				int fade0 = curtain ? thin : (int) (235 / Math.sqrt(AircLeakShape.spread(c))), fade1 = curtain ? thin : (int) (235 / Math.sqrt(AircLeakShape.spread(c + 1)));
+				int fade0 = curtain ? thin : (int) (235 * faint / Math.sqrt(AircLeakShape.spread(c))), fade1 = curtain ? thin : (int) (235 * faint / Math.sqrt(AircLeakShape.spread(c + 1)));
 				for (int k = 0; k < n; k++) {
 					int k1 = (k + 1) % n, a = (c * 8 + k) * 3, b = (c * 8 + k1) * 3, a2 = a + 24, b2 = b + 24;
 					double ex = RING[b] - RING[a], ey = RING[b + 1] - RING[a + 1], ez = RING[b + 2] - RING[a + 2];
