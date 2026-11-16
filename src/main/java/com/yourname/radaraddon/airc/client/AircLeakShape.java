@@ -23,6 +23,8 @@ final class AircLeakShape {
 	double nx, ny, nz;
 	/** The pouring part's measures: across (level, in the opening) and the other way. */
 	double wide, tall;
+	/** How deep the water it comes from stands over the opening's middle (infinite: that pool is full). */
+	double head;
 	/** The height of the lowest point of the pouring part. */
 	double lowY;
 	/** The opening lies flat (a hatch) and the water goes down through it. */
@@ -101,6 +103,7 @@ final class AircLeakShape {
 		midX = sx / sum;
 		midY = sy / sum;
 		midZ = sz / sum;
+		head = highWater - midY;
 		// the section's level axis: across the opening; for a hatch, one of the ship's own axes in it
 		ax = nz;
 		ay = 0;
@@ -187,11 +190,13 @@ final class AircLeakShape {
 
 	/**
 	 * A hatch in a floor with only a little water running to it is not full of water: the water goes over its rim and falls
-	 * as a curtain round the hole. (Drawn as a full hatch narrowing to its stream, a flat sheet of water lay across the whole
+	 * as a curtain round the hole. So it is when the flow is small for the hole, and whenever the water over the hatch is
+	 * shallow against the hatch's size (a hatch runs full only under water about half as deep as it is wide).
+	 * (Drawn as a full hatch narrowing to its stream, a flat sheet of water lay across the whole
 	 * opening with a thin column under its middle: seen in the user's game, at a stairwell.)
 	 */
 	boolean curtain() {
-		return floor && sections > 1 && scale[1] < 0.6;
+		return floor && sections > 1 && (scale[1] < 0.6 || head < 0.5 * Math.min(wide, tall));
 	}
 
 	/**

@@ -41,6 +41,8 @@ final class AircShipState {
 	boolean unsent = true, unsaved;
 	/** Per pool: a pocket of a few cells with no opening to anywhere (it holds no water). */
 	boolean[] pocket = new boolean[0];
+	/** Of every pool: the grid height of its lowest cells' floor. */
+	int[] bottom = new int[0];
 	/** The ship's inducer has been told of water weighing on it (it is told once more when the water has gone). */
 	boolean loaded;
 	/** After a failed tick the ship is left alone until then; how often it has failed since its hull was last cut. */

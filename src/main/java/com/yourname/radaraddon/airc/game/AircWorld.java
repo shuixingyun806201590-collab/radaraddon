@@ -418,6 +418,9 @@ public final class AircWorld {
 		s.topology = t;
 		s.faces = server ? new int[0] : faces(t, s.clearBlocks);
 		s.pocket = new boolean[t.pools()];
+		s.bottom = new int[t.pools()];
+		Arrays.fill(s.bottom, Integer.MAX_VALUE);
+		for (int u = 0; u < t.units.length; u++) s.bottom[t.unitPool[u]] = Math.min(s.bottom[t.unitPool[u]], t.units[u].y0);
 		for (int q = 0; q < s.pocket.length; q++) s.pocket[q] = t.poolVolume[q] <= 4.5;
 		for (AircPortal p : t.portals) {
 			if (t.internal(p)) continue;
@@ -583,7 +586,28 @@ public final class AircWorld {
 		if (micros > s.stepMicrosMax) s.stepMicrosMax = micros;
 		if (!rep.converged) s.unconverged++;
 		if (rep.changed) s.unsent = s.unsaved = true;
-		if (!rep.asleep) flows(s, t, rep);
+		// Water lying on an open hatch in the lowest floor of its pool falls through it: at a metre a second over the hatch at
+		// the least, whatever the law of the openings gives. By that law alone the last of it ran ever slower, and once the
+		// network slept it stayed: a slab of water hung in the stairwell's opening with nothing under it, and the deck above
+		// kept a skin that leaked for minutes (the user, in game). Only on a ship lying the right way up, only into a pool with
+		// room left, and not against water the law sends up through the hatch.
+		boolean fell = false;
+		for (int i = 0; pose.uy > 0.7 && i < t.portals.length && i < rep.water.length; i++) {
+			AircPortal p = t.portals[i];
+			if (p.axis != 1 || p.a < 0 || p.b < 0 || rep.water[i] > 1.0e-3) continue;
+			int below = t.unitPool[p.a], above = t.unitPool[p.b];
+			if (below == above || above >= s.bottom.length || s.bottom[above] != p.plane) continue;
+			double w = s.water.water[above], room = t.poolVolume[below] - s.water.water[below];
+			if (!(w > 0) || !(room > 1.0e-6)) continue;
+			double more = Math.min(Math.min(w, room), 1.0 * DT * p.area()) + Math.min(rep.water[i], 0) * DT;
+			if (!(more > 1.0e-9)) continue;
+			s.water.set(t, above, w - more);
+			s.water.set(t, below, s.water.water[below] + more);
+			rep.water[i] -= more / DT;
+			fell = true;
+		}
+		if (fell) s.unsent = s.unsaved = true;
+		if (!rep.asleep || fell) flows(s, t, rep);
 		// The last film of water in a pool goes of itself. By the law of the openings it never would: the thinner the sheet
 		// over a sill, the slower it runs (as its depth to the power 1.5), and what lies under the sill cannot run at all, so
 		// every flooded deck kept a skin of water that leaked on for minutes (the user, in game: "a very thin layer that leaks
