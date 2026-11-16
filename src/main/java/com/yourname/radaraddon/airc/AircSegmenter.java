@@ -15,14 +15,23 @@ import java.util.Arrays;
  * too. Small interior pockets with at least as many open faces as cells (decorative grooves) are given to the exterior. Calling a cell
  * interior is always physically valid (the flow solver lets it fill and drain); the exterior only saves work.
  * <p>
- * Pools (a pool has one water level and one air space): the interior is cut where it narrows, in two steps. First the cells are
- * joined across the faces between them, widest faces first (the width of a face is the area of the flat opening it is part of), a
- * face keeping two spaces apart when both stand as rooms beside it: that gives candidate pools, never joining two spaces that are
- * both wide beside the flat opening between them, but perhaps cutting a room that only looks narrow somewhere. Then every opening
- * between two candidates is judged on its own: it stays only if it is a neck (see {@link #NECK_MAX}), otherwise the two are one
- * pool. Units: the cells of each candidate merged greedily into boxes (x, then z, then y; ascending y, z, x), deterministic.
- * Openings: per unit face, the cells facing another unit or the exterior, merged into rectangles. Envelope: solid and interior
- * cells merged into boxes the same way. Top-level; no state outside the instance.
+ * Pools (a pool has one water level and one air space): the interior is cut where it narrows, in two steps.
+ *
+ * First cut, by thickness. A box is as thick as its smallest face; every box holds a prism (a square across one axis, run along
+ * it) just as thick, so the prisms stand for all boxes. They are taken the fattest first. A prism that holds no cell of a thicker
+ * founder is a founder's: its cells, and founders of the same thickness that share a cell with it are one founder. What a
+ * founder does not hold is a remainder, each cell labelled with the thickness of the fattest prism through it. So a room's own
+ * box founds whatever fatter box a hole next to it has opened into its corner, and the cells of a hole hang together as one
+ * remainder. Neither depends on the order of equal prisms, nor on which way the hull is turned.
+ *
+ * Second cut. The parts of the first that hang together (a founder; remainder cells of one thickness) are settled by thickness,
+ * the fattest first: a founder is a pool, a remainder is given to the pool beside it that leaves the fewest openings that are no
+ * necks, then the one it touches most. Then every opening between two pools is judged on its own: it stays only if it is a neck
+ * (see {@link #NECK_MAX}), otherwise the two are one pool, round after round.
+ *
+ * Units: the cells of each pool merged greedily into boxes (x, then z, then y; ascending y, z, x), deterministic. Openings: per
+ * unit face, the cells facing another unit or the exterior, merged into rectangles. Envelope: solid and interior cells merged
+ * into boxes the same way. Top-level; no state outside the instance.
  */
 public final class AircSegmenter {
 	public static final int NOOK_MAX = 32;
@@ -40,25 +49,28 @@ public final class AircSegmenter {
 	 * space no wider than itself (the end of a passage, the stretch of a ring between two of its corners), makes the two one pool.
 	 */
 	public static final int NECK_MAX = 64;
-	/** The widths of the faces between cells are counted up to this (one and a half times NECK_MAX: wide enough beside any neck). */
+	/** Remainder cells are labelled with their thickness up to this (one and a half times NECK_MAX: wide enough beside any neck). */
 	public static final int WIDTH_CAP = 96;
 	/**
-	 * The grid the job takes at most. While it runs it holds 14 bytes a cell; for every interior cell up to 12 more for the lists of
-	 * its faces and about 9 for the basins; and the patches of faces (few in a hull; at the worst, in noise, 9 bytes a face).
+	 * The grid the job takes at most. While it runs it holds 14 bytes a cell; 8 bytes a row of cells; 8 bytes a prism of the first
+	 * cut (a hull has a few thousand; at the worst, in noise, about one for every interior cell) and half a megabyte of counters
+	 * for them; and for the second cut about 60 bytes a unit and 12 a face between two units.
 	 */
 	public static final int MAX_CELLS = 1 << 24;
-	private static final short SOLID = 1, T1 = 2, T2 = 4, C3 = 8, UP = 16, DOWN = 32, EXT = 64, SEEN = 128, ENV = 256, OPEN_X = 512, OPEN_Z = 1024, OPEN_Y = 2048, FULL_X = 4096, FULL_Z = 8192, FULL_Y = 16384;
+	private static final short SOLID = 1, T1 = 2, T2 = 4, C3 = 8, UP = 16, DOWN = 32, EXT = 64, SEEN = 128, ENV = 256;
 	private static final int UNASSIGNED = -3, VISITING = -2;
 
 	private static final int P_INIT = 0, P_LINE_X = 1, P_LINE_Z = 2, P_LINE_Y = 3, P_SEED_UP = 4, P_FLOOD_UP = 5, P_SEED_DOWN = 6, P_FLOOD_DOWN = 7,
-			P_GROW_X = 8, P_GROW_Z = 9, P_GROW_Y = 10, P_NOOKS = 11, P_CELLS = 12, P_WIDTHS = 13, P_POOLS = 14, P_UNITS = 15, P_ENVELOPE = 16,
+			P_GROW_X = 8, P_GROW_Z = 9, P_GROW_Y = 10, P_NOOKS = 11, P_CELLS = 12, P_PRISMS = 13, P_PAINT = 14, P_UNITS = 15, P_ENVELOPE = 16,
 			P_PORTALS = 17, P_REFINE = 18, P_DONE = 19;
+	/** First cut: the side of a square and the length of a run are counted up to these (they are kept in a byte each). */
+	private static final int SIDE_CAP = 255, RUN_CAP = 255, MAX_THICK = SIDE_CAP * SIDE_CAP;
 	/**
-	 * First cut: a basin stands as a room beside an opening of width v when at some width L >= 1.5 v it had at least 4 v cells, that is
-	 * min(8 L, 3 V) >= 12 v. The second cut asks more (a box, not a count of cells): a basin that does not stand here could not stand
-	 * there either.
+	 * First cut: a founder takes back the remainder cells of boxes less than this many times as thick as itself. Without a bound
+	 * the two cells under a hatch (the remainder of the room's own fat boxes) go with the hatch to the room above; with a bound
+	 * of one and a half a cabin loses its standing to a hole blown in beside it (measured: the card's 8.7).
 	 */
-	private static final int RANK_LEVEL = 8, RANK_VOLUME = 3, RANK_NEED = 12;
+	private static final int TAKE_BACK = 3;
 	/**
 	 * Second cut: at most this many rounds of joining (a join can call for the next: rooms along a hall that each become too open
 	 * once the one before has joined; past the limit the pools are left finer than the rule, which the flow can live with). The
@@ -72,35 +84,45 @@ public final class AircSegmenter {
 	private short[] flag;
 	private int[] cell;
 	private int[] queue;
-	/** The basin, in the end the candidate pool, of each interior cell (-1: on its own so far). */
+	/** The piece of the first cut each interior cell is in (-1: none yet); after the second cut, its pool. */
 	private int[] room;
 	/** The steps to the next cell along x, z, y; the axes are taken in this order. */
 	private final int[] stepOf;
-	/** The patches of open faces of each axis: a forest, the areas at its roots. */
-	private final int[][] parent = new int[3][1024], area = new int[3][1024];
-	private final byte[][] depth = new byte[3][1024];
-	private final int[] patches = new int[3];
-	/** The open faces of each axis by width, widest first: width l is order[k][levelStart[k][l] .. levelStart[k][l - 1]); those of the full width are not listed. */
-	private final int[][] order = new int[3][];
-	private final int[][] levelStart = new int[3][WIDTH_CAP + 2], levelFill = new int[3][WIDTH_CAP + 2];
-	private int level, sub, bk, ax;
-	/** The basins: a forest; at a root its cells, what it stands for (see standing()), the width it last grew at, the best standing basin it touches. */
-	private int[] bParent, bVol, bQ, bCand;
-	private byte[] bAt;
-	private int basins, firstCut, joined;
+	// the first cut: the prisms found (the cell each is anchored at; its axis, side and run packed), their order, how many begin at
+	// each thickness; the box in hand
+	private int[] prismCell = new int[1024], prismDim = new int[1024], order;
+	private int[] valueStart;
+	/** The interior cells of each row (along x) that no piece has taken yet, and for each row the next one that still has some. */
+	private int[] rowLeft, rowNext;
+	private int prow;
+	private boolean whole;
+	private int prisms, pieces, sub;
+	private int bx0, bx1, by0, by1, bz0, bz1, brow, pv, pown, pcore, untakenLeft;
+	// the pieces of the first cut: 0 .. WIDTH_CAP are the remainder cells of that thickness, the ones after are the founders. Of
+	// a founder: how thick, which founder it has grown into, its cells, the box round them, and a box all of whose cells are its
+	private int[] pieceWidth = new int[128], pieceParent = new int[128], pieceCells = new int[128], pieceWhole = new int[128], pieceBox = new int[6 * 128], pieceCore = new int[6 * 128];
+	private int joined;
 	private int rooms;
-	/** The basin of each unit; in the second cut, the candidate pool. */
+	private boolean second;
+	// the settling: the fragment of each unit; the fragments in the order they are settled; which are settled; what a fragment
+	// touches; what lies between two pools already (a table by the pair)
+	private int[] fragOf, sOrder, sAcc, sStamp, sNear = new int[16], sGroup = new int[16], sVal, sDoom, sBig, sFace, sPart = new int[2 * OPENING_PARTS], sPartRoot = new int[2 * OPENING_PARTS], sPartArea = new int[2 * OPENING_PARTS];
+	private int[] sFirst;
+	private boolean[] sDone;
+	private long[] rKeyM, rKeyH, sKey;
+	private int statsStage, sFragments, sCross, sAt, sFrom, sEnd, sPhase, settled;
+	/** The piece of each unit; in the second cut, the candidate pool. */
 	private int[] unitRooms = new int[64];
 	private int phase, pos, head, tail, compStart, compFaces, round;
 	private boolean yield;
 	private int listing, betCount;
 	private boolean wAll;
 	// the second cut
-	private int[] rp, rCert, rExact, rPartner, rPartnerArea, rBounds, rWide, bet, grp, grpArea, chainHead, chainNext, chainCount, ask, tooBig, failed;
+	private int[] rp, rCert, rExact, rPartner, rBounds, rWide, bet, grp, grpArea, chainHead, chainNext, chainCount, ask, tooBig, failed;
 	private long[] rVol, chainKey;
 	private boolean[] rFails;
 	private int betN, askN, tooBigN, failedN, rsub, rround, merges, chainAt, wAxis, wPhase, wAt;
-	private int[] parts = new int[OPENING_PARTS], stackStart, stackHeight;
+	private int[] parts = new int[OPENING_PARTS], stackStart, stackHeight, adjStart, adjOther, adjArea;
 	private boolean inComponent;
 	private final ArrayList<AircBox> units = new ArrayList<>();
 	private final ArrayList<AircBox> envelope = new ArrayList<>();
@@ -162,9 +184,9 @@ public final class AircSegmenter {
 		return work;
 	}
 
-	/** The candidate pools the first cut left (known once the units are being made). */
+	/** The candidate pools the second cut starts its judging with: what the first cut and the settling left (known when done). */
 	public int firstCutPools() {
-		return firstCut;
+		return settled;
 	}
 
 	/** How many times the second cut joined two pools, and how many rounds it took (known when done). */
@@ -202,8 +224,8 @@ public final class AircSegmenter {
 				case P_GROW_Y -> left = growY(left);
 				case P_NOOKS -> left = nooks(left);
 				case P_CELLS -> left = cells(left);
-				case P_WIDTHS -> left = widths(left);
-				case P_POOLS -> left = pools(left);
+				case P_PRISMS -> left = prisms(left);
+				case P_PAINT -> left = paint(left);
 				case P_UNITS -> left = boxUnits(left);
 				case P_ENVELOPE -> left = boxEnvelope(left);
 				case P_PORTALS -> left = extractPortals(left);
@@ -486,11 +508,6 @@ public final class AircSegmenter {
 			else {
 				cell[c] = UNASSIGNED;
 				interiorCells++;
-				// an interior cell is never on the grid's edge (the margin is exterior)
-				if ((flag[c + 1] & mask) == 0) f |= OPEN_X;
-				if ((flag[c + nx] & mask) == 0) f |= OPEN_Z;
-				if ((flag[c + layer] & mask) == 0) f |= OPEN_Y;
-				flag[c] = f;
 			}
 		}
 		pos = c;
@@ -498,441 +515,449 @@ public final class AircSegmenter {
 		return left;
 	}
 
-	// --- widths. For an axis, the open faces of every plane across it (the plane between two layers of cells) fall into connected
-	// patches; the width of a face is the area of its patch, counted up to WIDTH_CAP. The faces through a doorway have the doorway's
-	// area whatever lies beside the wall, those across a room or a passage its cross-section there. Three passes through the cells in
-	// memory order: the patches across x and z are found (joined, and their areas added up, as the faces are met); then those across
-	// y, while the faces across x and z are put in their lists by width; then the faces across y are, and the faces of the full
-	// width, which are not listed (most of a big hold's are), join the cells either side of them at once. ---
-
-	private int find(int k, int r) {
-		final int[] p = parent[k];
-		while (p[r] != r) {
-			p[r] = p[p[r]];
-			r = p[r];
-		}
-		return r;
-	}
-
-	/** Two patches (roots) of axis k into one, the shallower tree under the deeper: no chain of them grows long, whatever the geometry. */
-	private int link(int k, int a, int b) {
-		final byte[] d = depth[k];
-		if (d[a] < d[b]) {
-			int t = a;
-			a = b;
-			b = t;
-		}
-		parent[k][b] = a;
-		area[k][a] += area[k][b];
-		if (d[a] == d[b]) d[a]++;
-		return a;
-	}
+	// --- first cut: the fattest boxes first. The thickness of an empty box is the area of its smallest face (the product of its two
+	// shorter sides): a box cannot pass through a flat opening smaller than that. Every interior cell goes to a piece of the fattest
+	// empty box that holds it: the boxes are found as square prisms (a square of side s kept open along a run of l cells is a box
+	// whose smallest face is s * min(s, l), and every box holds such a prism of its own thickness around each of its cells), listed
+	// by thickness, and each in turn, widened as far as it stays empty, takes the cells no fatter box has taken. So a piece never
+	// reaches through a hole narrower than the box it is cut from, whatever lies beside the hole. ---
 
 	/**
-	 * Is there room for one more patch of axis k? If not, one of the axis's three lists is made twice as long, in a call of its own
-	 * (false: the call ends here).
+	 * The prisms along one axis (sub / 2: 0 x, 1 z, 2 y), two passes in memory order. Forward: queue[c] = the side of the largest
+	 * open square across the axis with c at its far corner, and how many cells before c on its line along the axis have a bigger one.
+	 * Backward: how many cells after c have one at least as big; and the prism is listed, unless a cell before c on the line stands
+	 * for the same one, or a neighbour's bigger square holds it over the same run.
 	 */
-	private boolean roomFor(int k) {
-		if (patches[k] < depth[k].length) return true;
-		int cap = depth[k].length * 2;
-		if (parent[k].length < cap) parent[k] = Arrays.copyOf(parent[k], cap);
-		else if (area[k].length < cap) area[k] = Arrays.copyOf(area[k], cap);
-		else depth[k] = Arrays.copyOf(depth[k], cap);
-		yield = true;
-		return false;
-	}
-
-	/**
-	 * The patch of a face of axis k: that of the face before it in its plane along one in-plane axis ({@code before}, -1: none) or
-	 * along the other ({@code other}); the two joined when they differ; a new patch when there is neither.
-	 */
-	private int labelled(int k, int before, int other) {
-		if (before < 0) {
-			before = other;
-			other = -1;
+	private long prisms(long left) {
+		if (rowNext == null) {
+			// how many prisms there are of each thickness, and the rows' lists: each made in a call of its own
+			if (valueStart == null) valueStart = new int[MAX_THICK + 1];
+			else if (rowLeft == null) rowLeft = new int[ny * nz + 1];
+			else rowNext = new int[ny * nz + 1];
+			yield = true;
+			return left;
 		}
-		if (before < 0) {
-			int r = patches[k]++;
-			parent[k][r] = r;
-			area[k][r] = 1;
-			depth[k][r] = 0;
-			return r;
-		}
-		int r = find(k, before);
-		area[k][r]++;
-		if (other >= 0) {
-			int o = find(k, other);
-			if (o != r) r = link(k, r, o);
-		}
-		return r;
-	}
-
-	private long widths(long left) {
-		while (left > 0 && phase == P_WIDTHS && !yield) {
-			switch (sub) {
-				case 0 -> left = labelXZ(left);
-				case 1 -> left = tally(left, 0);
-				case 2 -> left = tally(left, 1);
-				case 3 -> lists(0);
-				case 4 -> lists(1);
-				case 5 -> left = labelY(left);
-				case 6 -> left = tally(left, 2);
-				default -> {
-					sub = 0;
-					next();
+		if (sub == 6) return prismOrder(left);
+		final int k = sub >> 1, sw = stepOf[k], su = k == 0 ? nx : 1, sv = k == 2 ? nx : layer;
+		final int mask = SOLID | EXT;
+		final int[] queue = this.queue;
+		final short[] flag = this.flag;
+		if ((sub & 1) == 0) {
+			int c = pos, row = c / nx, rowEnd = (row + 1) * nx;
+			final int stop = (int) Math.min(n, c + Math.max(1, left / 3));
+			for (; c < stop; c++) {
+				if (c == rowEnd) {
+					row++;
+					rowEnd += nx;
 				}
+				if ((flag[c] & mask) != 0) {
+					queue[c] = 0;
+					continue;
+				}
+				// (the first pass also counts the interior cells of each row)
+				if (k == 0) rowLeft[row]++;
+				int d = Math.min(queue[c - su] & 0xFF, Math.min(queue[c - sv] & 0xFF, queue[c - su - sv] & 0xFF)) + 1;
+				if (d > SIDE_CAP) d = SIDE_CAP;
+				int back = 0;
+				for (int p = c - sw; back < RUN_CAP;) {
+					int q = queue[p];
+					if ((q & 0xFF) <= d) break;
+					int j = ((q >>> 8) & 0xFF) + 1;
+					back += j;
+					p -= j * sw;
+				}
+				queue[c] = d | Math.min(back, RUN_CAP) << 8;
 			}
+			// (a cell costs about three: itself and the cells its run is found through, each of them passed over once by a later cell)
+			left -= 3L * (c - pos);
+			pos = c;
+			if (c == n) {
+				sub++;
+				pos = n - 1;
+			}
+			return left;
 		}
-		return left;
-	}
-
-	/** queue[c] = the patch of the face of cell c across x, room[c] = that of its face across z. */
-	private long labelXZ(long left) {
 		int c = pos;
-		for (; c < n && left > 0; c++, left--) {
-			int f = flag[c];
-			if ((f & (OPEN_X | OPEN_Z)) == 0) continue;
-			if (!roomFor(0) || !roomFor(1)) break;
-			// in the plane across x the faces before this one are those of the cells a row and a layer back; across z, a cell and a layer back
-			if ((f & OPEN_X) != 0) queue[c] = labelled(0, (flag[c - nx] & OPEN_X) != 0 ? queue[c - nx] : -1, (flag[c - layer] & OPEN_X) != 0 ? queue[c - layer] : -1);
-			if ((f & OPEN_Z) != 0) room[c] = labelled(1, (flag[c - 1] & OPEN_Z) != 0 ? room[c - 1] : -1, (flag[c - layer] & OPEN_Z) != 0 ? room[c - layer] : -1);
-			left--;
-		}
-		pos = c;
-		if (c == n) {
-			pos = 0;
-			sub = 1;
-		}
-		return left;
-	}
-
-	/** How many faces of axis k have each width: from the patches. Then where each width's faces start in the axis's list, widest first. */
-	private long tally(long left, int k) {
-		final int[] p = parent[k], a = area[k], count = levelStart[k];
-		int r = pos;
-		for (; r < patches[k] && left > 0; r++, left--) if (p[r] == r) count[Math.min(a[r], WIDTH_CAP)] += a[r];
-		pos = r;
-		if (r == patches[k]) {
-			int at = 0;
-			for (int l = WIDTH_CAP - 1; l >= 1; l--) {
-				int faces = count[l];
-				count[l] = levelFill[k][l] = at;
-				at += faces;
+		final int stop = (int) Math.max(-1, c - Math.max(1, left / 3));
+		for (; c > stop; c--) {
+			int q = queue[c], d = q & 0xFF;
+			if (d == 0) continue;
+			if (prisms == prismCell.length) {
+				// the list is made longer in a call of its own
+				prismCell = Arrays.copyOf(prismCell, prisms * 2);
+				prismDim = Arrays.copyOf(prismDim, prisms * 2);
+				yield = true;
+				break;
 			}
-			count[0] = at;
-			pos = 0;
+			int fwd = 0;
+			for (int p = c + sw; fwd < RUN_CAP;) {
+				int r = queue[p];
+				if ((r & 0xFF) < d) break;
+				int j = ((r >>> 16) & 0xFF) + 1;
+				fwd += j;
+				p += j * sw;
+			}
+			if (fwd > RUN_CAP) fwd = RUN_CAP;
+			queue[c] = q | fwd << 16;
+			int back = (q >>> 8) & 0xFF;
+			if (back < RUN_CAP && (queue[c - (back + 1) * sw] & 0xFF) == d) continue;
+			if (held(queue[c + su], d, back, fwd) || held(queue[c + sv], d, back, fwd) || held(queue[c + su + sv], d, back, fwd)) continue;
+			valueStart[d * Math.min(d, back + 1 + fwd)]++;
+			prismCell[prisms] = c;
+			prismDim[prisms++] = k | d << 2 | back << 10 | fwd << 18;
+		}
+		left -= 3L * (pos - c);
+		pos = c;
+		if (c < 0) {
 			sub++;
-		}
-		return left;
-	}
-
-	/** The list of the faces of axis k under the full width (made in a call of its own); after the last, the basins' lists. */
-	private void lists(int k) {
-		order[k] = new int[levelStart[k][0]];
-		sub++;
-		yield = true;
-	}
-
-	/**
-	 * The faces across x and z into their lists, or marked as of the full width; room[c] is given back (-1: the cell on its own).
-	 * queue[c] = the patch of the face of cell c across y.
-	 */
-	private long labelY(long left) {
-		final int[] ax = area[0], az = area[1], ox = order[0], oz = order[1], fx = levelFill[0], fz = levelFill[1];
-		int c = pos;
-		for (; c < n && left > 0; c++, left--) {
-			int f = flag[c];
-			if ((f & (OPEN_X | OPEN_Z | OPEN_Y)) == 0) continue;
-			if (!roomFor(2)) break;
-			if ((f & OPEN_X) != 0) {
-				int w = ax[find(0, queue[c])];
-				if (w >= WIDTH_CAP) f |= FULL_X;
-				else ox[fx[w]++] = c;
-			}
-			if ((f & OPEN_Z) != 0) {
-				int w = az[find(1, room[c])];
-				if (w >= WIDTH_CAP) f |= FULL_Z;
-				else oz[fz[w]++] = c;
-				room[c] = -1;
-			}
-			if ((f & OPEN_Y) != 0) queue[c] = labelled(2, (flag[c - 1] & OPEN_Y) != 0 ? queue[c - 1] : -1, (flag[c - nx] & OPEN_Y) != 0 ? queue[c - nx] : -1);
-			flag[c] = (short) f;
-			left--;
-		}
-		pos = c;
-		if (c == n) {
 			pos = 0;
-			sub = 6;
 		}
 		return left;
 	}
 
-	// --- pools, first cut. Every interior cell starts on its own. The open faces are taken a width at a time, widest first. Across a
-	// face of the width in hand two weak basins become one; then every weak basin is joined to the best standing one it touches across
-	// such a face. A basin stands at a width v when at some width L >= 1.5 v already done it had at least 4 v cells (RANK_*): the cells
-	// of a box whose smallest face is F hang together by faces at least F wide, and a box wide enough beside an opening of v (F >= 1.5 v)
-	// has at least 4 v cells. So a basin that does not stand holds no such box, and by the rule (NECK_MAX) no flat opening of this width
-	// keeps it apart. Two basins that both stand at the width of the flat opening between them are never joined here. What is left apart
-	// are the candidate pools; their boundaries are whole patches of faces. Above NECK_MAX nothing stands
-	// (RANK_LEVEL * WIDTH_CAP < RANK_NEED * (NECK_MAX + 1)). ---
+	/** Does the neighbour's square (its packed entry q) hold a prism of side d over the run back .. fwd? It is bigger over all of it. */
+	private static boolean held(int q, int d, int back, int fwd) {
+		return (q & 0xFF) > d && ((q >>> 16) & 0xFF) >= fwd && ((q >>> 8) & 0xFF) >= back;
+	}
 
-	private int bfind(int r) {
-		while (bParent[r] != r) {
-			bParent[r] = bParent[bParent[r]];
-			r = bParent[r];
+	/** How thick a prism is: the smallest face of the box it is, the side of its square times the shorter of side and run. */
+	private static int prismValue(int dim) {
+		int d = (dim >>> 2) & 0xFF;
+		return d * Math.min(d, ((dim >>> 10) & 0xFF) + 1 + ((dim >>> 18) & 0xFF));
+	}
+
+	/** The prisms in the order of their thickness, the fattest first (among equals, as they were found). */
+	private long prismOrder(long left) {
+		if (order == null) {
+			order = new int[prisms];
+			// valueStart[v] = where the prisms of thickness v begin
+			int at = 0;
+			for (int v = MAX_THICK; v >= 0; v--) {
+				int count = valueStart[v];
+				valueStart[v] = at;
+				at += count;
+			}
+			yield = true;
+			return left;
+		}
+		int i = pos;
+		for (; i < prisms && left > 0; i++, left--) order[valueStart[prismValue(prismDim[i])]++] = i;
+		pos = i;
+		if (i == prisms) {
+			valueStart = null;
+			sub = 0;
+			next();
+		}
+		return left;
+	}
+
+	/** The cells of a row from c on that no box has taken yet: the first of them (a taken cell points on along its row). */
+	private int untaken(int c) {
+		int r = c;
+		while (room[r] >= 0) r = queue[r];
+		while (room[c] >= 0) {
+			int t = queue[c];
+			queue[c] = r;
+			c = t;
 		}
 		return r;
 	}
 
-	private int basin(int volume) {
-		if (basins == bParent.length) {
-			int cap = basins * 2;
-			bParent = Arrays.copyOf(bParent, cap);
-			bVol = Arrays.copyOf(bVol, cap);
-			bQ = Arrays.copyOf(bQ, cap);
-			bCand = Arrays.copyOf(bCand, cap);
-			bAt = Arrays.copyOf(bAt, cap);
+	private int pfind(int r) {
+		while (pieceParent[r] != r) {
+			pieceParent[r] = pieceParent[pieceParent[r]];
+			r = pieceParent[r];
 		}
-		int id = basins++;
-		firstCut++;
-		bParent[id] = id;
-		bVol[id] = volume;
-		bQ[id] = 0;
-		bCand[id] = -1;
-		bAt[id] = (byte) level;
+		return r;
+	}
+
+	/** A new piece (the lists have room: the caller sees to that in a call of its own). */
+	private int newPiece(int width) {
+		int id = pieces++, o = id * 6;
+		pieceWidth[id] = width;
+		pieceParent[id] = id;
+		pieceCells[id] = 0;
+		pieceWhole[id] = 0;
+		pieceBox[o] = pieceBox[o + 1] = pieceBox[o + 2] = Integer.MAX_VALUE;
+		pieceBox[o + 3] = pieceBox[o + 4] = pieceBox[o + 5] = Integer.MIN_VALUE;
+		Arrays.fill(pieceCore, o, o + 6, 0);
 		return id;
 	}
 
-	/** The order of two basins: the bigger; of two the same size, the one numbered first (b < 0: none yet). */
-	private boolean better(int a, int b) {
-		if (b < 0) return true;
-		if (bVol[a] != bVol[b]) return bVol[a] > bVol[b];
-		return a < b;
-	}
-
-	/**
-	 * What basin r stands for: the most, over the widths L at which it grew, of min(RANK_LEVEL * L, RANK_VOLUME * its cells when that
-	 * width was done). bQ holds this up to the last width before the one it last grew at (bAt); the cells it has now are those it had
-	 * when that one was done, unless that is the width in hand, which does not count yet.
-	 */
-	private int standing(int r) {
-		int at = bAt[r];
-		return at > level ? Math.max(bQ[r], Math.min(RANK_LEVEL * at, RANK_VOLUME * bVol[r])) : bQ[r];
-	}
-
-	/** Before basin r grows at the width in hand: what it stood for at the width it last grew at is settled. */
-	private void settle(int r) {
-		bQ[r] = standing(r);
-		bAt[r] = (byte) level;
-	}
-
-	/** A cell on its own is weak at every width. */
-	private boolean weak(int r) {
-		return r < 0 || RANK_NEED * level > standing(r);
-	}
-
-	/** Two basins into one, the smaller under the bigger: no chain of them grows long. A weak one's note of the best standing basin goes along. */
-	private int union(int a, int b) {
-		settle(a);
-		settle(b);
-		if (bVol[b] > bVol[a] || bVol[b] == bVol[a] && b < a) {
-			int t = a;
-			a = b;
-			b = t;
+	/** The first row at or after r that still has cells nothing has taken (it may lie beyond the layer: the caller looks). */
+	private int nextRow(int r) {
+		int t = r;
+		while (rowNext[t] != t) t = rowNext[t];
+		while (rowNext[r] != r) {
+			int u = rowNext[r];
+			rowNext[r] = t;
+			r = u;
 		}
-		bParent[b] = a;
-		firstCut--;
-		bVol[a] += bVol[b];
-		if (bQ[b] > bQ[a]) bQ[a] = bQ[b];
-		int cb = bCand[b];
-		if (cb >= 0) {
-			int ca = bCand[a];
-			if (ca < 0 || ca != cb && better(cb, ca)) bCand[a] = cb;
-			bCand[b] = -1;
-		}
-		return a;
+		return t;
 	}
 
-	/** The basin of an interior cell; -1 while the cell is still on its own. */
-	private int basinOf(int c) {
+	/** Does the box in hand lie inside the own box of founder g? */
+	private boolean inCore(int g) {
+		int o = g * 6;
+		return bx0 >= pieceCore[o] && by0 >= pieceCore[o + 1] && bz0 >= pieceCore[o + 2] && bx1 <= pieceCore[o + 3] && by1 <= pieceCore[o + 4] && bz1 <= pieceCore[o + 5];
+	}
+
+	/** The founder cell c belongs to, or -1. */
+	private int founderAt(int c) {
 		int r = room[c];
-		return r < 0 ? r : bfind(r);
-	}
-
-	/** The basins a and b of cells c and d into one; the one they are now. */
-	private int unite(int c, int a, int d, int b) {
-		if (a < 0 && b < 0) return room[c] = room[d] = basin(2);
-		if (a < 0) {
-			settle(b);
-			room[c] = b;
-			bVol[b]++;
-			return b;
-		}
-		if (b < 0) {
-			settle(a);
-			room[d] = a;
-			bVol[a]++;
-			return a;
-		}
-		return a == b ? a : union(a, b);
-	}
-
-	private long pools(long left) {
-		while (left > 0 && phase == P_POOLS && !yield) {
-			switch (sub) {
-				case 0 -> left = basinLists(left);
-				case 1 -> left = widest(left);
-				case 2 -> left = levelMeet(left);
-				case 3 -> left = levelJoin(left);
-				default -> left = poolsEnd(left);
-			}
-		}
-		return left;
-	}
-
-	/** The list of the faces across y, and the basins' (a new basin takes two cells, so half the cells are room enough; more are made if not): each in a call of its own. */
-	private long basinLists(long left) {
-		int half = interiorCells / 2 + 16;
-		switch (listing++) {
-			case 0 -> order[2] = new int[levelStart[2][0]];
-			case 1 -> bParent = new int[half];
-			case 2 -> bVol = new int[half];
-			case 3 -> bQ = new int[half];
-			case 4 -> bAt = new byte[half];
-			default -> {
-				bCand = new int[half];
-				listing = 0;
-				level = WIDTH_CAP;
-				sub = 1;
-			}
-		}
-		yield = true;
-		return left;
+		return r > WIDTH_CAP ? pfind(r) : -1;
 	}
 
 	/**
-	 * The faces across y into their list; and the faces of the full width, of all three axes: nothing stands yet, all they join is
-	 * joined. A cell takes the basin of a cell before it (in memory order) that it shares such a face with, joining those basins when
-	 * they differ; a cell with such faces only towards cells after it starts a basin.
+	 * Each prism in turn, the fattest first. One that holds no cell of a thicker founder is a founder's: its cells become the
+	 * founder's, also those lying about as the remainder of a box less than TAKE_BACK times as thick (a room's own box takes back
+	 * the corner a hole's fatter box reached into; a doorway does not take cells from the room it leads to), and the founders of
+	 * its own thickness that it reaches are one founder with it. Of any other prism the cells nothing has taken yet become remainder cells of its thickness; so do those of a
+	 * prism one cell thick, which stands against no opening and never founds. Which founder a cell ends in, or which thickness of
+	 * remainder, does not depend on the order of the prisms of one thickness, nor on which way the hull is turned.
+	 *
+	 * A founder keeps a box all of whose cells are its own (the whole of it while it is one box, as a room is): a prism of its
+	 * thickness is only looked at outside that box, so the many equal prisms of one room cost its cells once, not once each.
 	 */
-	private long widest(long left) {
-		final int[] ay = area[2], oy = order[2], fy = levelFill[2];
-		final int full = FULL_X | FULL_Z | FULL_Y;
-		int c = pos;
-		for (; c < n && left > 0; c++, left--) {
-			int f = flag[c];
-			if ((f & (SOLID | EXT)) != 0) continue;
-			if ((f & OPEN_Y) != 0) {
-				int w = ay[find(2, queue[c])];
-				if (w >= WIDTH_CAP) flag[c] = (short) (f |= FULL_Y);
-				else oy[fy[w]++] = c;
-			}
-			int r = (flag[c - 1] & FULL_X) != 0 ? bfind(room[c - 1]) : -1;
-			if ((flag[c - nx] & FULL_Z) != 0) {
-				int o = bfind(room[c - nx]);
-				r = r < 0 || r == o ? o : union(r, o);
-			}
-			if ((flag[c - layer] & FULL_Y) != 0) {
-				int o = bfind(room[c - layer]);
-				r = r < 0 || r == o ? o : union(r, o);
-			}
-			if (r >= 0) {
-				room[c] = r;
-				bVol[r]++;
-			} else if ((f & full) != 0) room[c] = basin(1);
-			left--;
-		}
-		pos = c;
-		if (c == n) {
-			level--;
-			enterLevel();
-		}
-		return left;
-	}
-
-	/** On to the widest width not yet done that has faces, or to the end. */
-	private void enterLevel() {
-		while (level >= 1 && levelStart[0][level] == levelStart[0][level - 1] && levelStart[1][level] == levelStart[1][level - 1]
-				&& levelStart[2][level] == levelStart[2][level - 1]) {
-			level--;
-		}
-		pos = 0;
-		if (level < 1) {
-			sub = 4;
-			return;
-		}
-		sub = 2;
-		ax = 0;
-		bk = levelStart[0][level];
-		tail = 0;
-	}
-
-	/**
-	 * Across the faces of this width: two weak basins become one; a weak one beside a standing one notes it, keeping the best. What
-	 * stands and what is weak is as the width before left it, so the order of the faces does not matter.
-	 */
-	private long levelMeet(long left) {
-		while (left > 0) {
-			while (bk == levelStart[ax][level - 1]) {
-				if (++ax == 3) {
-					head = 0;
-					sub = 3;
+	private long paint(long left) {
+		if (sub == 4) {
+			// the founders that grew into another are given its number: their cells lie in the box that was round them then
+			while (left > 0) {
+				if (pos == pieces) {
+					order = null;
+					prismCell = prismDim = rowLeft = rowNext = null;
+					sub = 0;
+					next();
 					return left;
 				}
-				bk = levelStart[ax][level];
+				int g = pos, o = g * 6;
+				if (pieceParent[g] == g) {
+					pos++;
+					left--;
+					continue;
+				}
+				final int root = pfind(g), depth = pieceBox[o + 5] - pieceBox[o + 2], rows = (pieceBox[o + 4] - pieceBox[o + 1]) * depth, width = pieceBox[o + 3] - pieceBox[o];
+				for (; brow < rows && left > 0; brow++) {
+					int row = pieceBox[o] + nx * (pieceBox[o + 2] + brow % depth + nz * (pieceBox[o + 1] + brow / depth));
+					for (int q = row; q < row + width; q++) if (room[q] == g) room[q] = root;
+					left -= 1 + width;
+				}
+				if (brow < rows) return left;
+				brow = 0;
+				pos++;
 			}
-			int c = order[ax][bk++], d = c + stepOf[ax];
-			left -= 2;
-			int a = basinOf(c), b = basinOf(d);
-			boolean wa = weak(a), wb = weak(b);
-			if (wa && wb) {
-				unite(c, a, d, b);
+			return left;
+		}
+		if (pieces == 0) {
+			for (int v = 0; v <= WIDTH_CAP; v++) newPiece(v);
+			untakenLeft = interiorCells;
+			for (int r = 0; r < ny * nz; r++) rowNext[r] = rowLeft[r] > 0 ? r : r + 1;
+			rowNext[ny * nz] = ny * nz;
+			yield = true;
+			return left;
+		}
+		while (left > 0) {
+			if (sub == 0) {
+				if (pos == prisms) {
+					sub = 4;
+					pos = WIDTH_CAP + 1;
+					brow = 0;
+					yield = true;
+					return left;
+				}
+				if (pieces == pieceWidth.length) {
+					pieceWidth = Arrays.copyOf(pieceWidth, pieces * 2);
+					pieceParent = Arrays.copyOf(pieceParent, pieces * 2);
+					pieceCells = Arrays.copyOf(pieceCells, pieces * 2);
+					pieceWhole = Arrays.copyOf(pieceWhole, pieces * 2);
+					pieceBox = Arrays.copyOf(pieceBox, pieces * 12);
+					pieceCore = Arrays.copyOf(pieceCore, pieces * 12);
+					yield = true;
+					return left;
+				}
+				int i = order[pos], c0 = prismCell[i], dim = prismDim[i];
+				int k = dim & 3, d = (dim >>> 2) & 0xFF, back = (dim >>> 10) & 0xFF, fwd = (dim >>> 18) & 0xFF;
+				int x = c0 % nx, t = c0 / nx, z = t % nz, y = t / nz;
+				bx0 = x - (k == 0 ? back : d - 1);
+				bx1 = x + (k == 0 ? fwd : 0) + 1;
+				bz0 = z - (k == 1 ? back : d - 1);
+				bz1 = z + (k == 1 ? fwd : 0) + 1;
+				by0 = y - (k == 2 ? back : d - 1);
+				by1 = y + (k == 2 ? fwd : 0) + 1;
+				pv = prismValue(dim);
+				pown = pcore = prow = -1;
+				whole = true;
+				brow = 0;
+				left -= 2;
+				if (pv <= 1) sub = 3;
+				else {
+					// two corners first: most prisms lie in a founder at least as thick
+					int g0 = founderAt(c0), g1 = founderAt(bx0 + nx * (bz0 + nz * by0)), g2 = founderAt((bx0 + bx1) / 2 + nx * ((bz0 + bz1) / 2 + nz * ((by0 + by1) / 2)));
+					int thick = g0 >= 0 && pieceWidth[g0] > pv ? g0 : g1 >= 0 && pieceWidth[g1] > pv ? g1 : g2 >= 0 && pieceWidth[g2] > pv ? g2 : -1;
+					if (thick >= 0) {
+						if (inCore(thick)) {
+							// all of it lies in a thicker founder's own box: nothing left to take
+							pos++;
+							continue;
+						}
+						pcore = thick;
+						sub = 3;
+					}
+					else {
+						int g = g0 >= 0 ? g0 : g1;
+						if (g >= 0) {
+							if (inCore(g)) {
+								// all of it is that founder's already
+								pos++;
+								continue;
+							}
+							pown = pcore = g;
+						}
+						sub = 1;
+					}
+				}
+			}
+			final int depth = bz1 - bz0, rows = (by1 - by0) * depth;
+			int co = pcore * 6;
+			if (sub == 1) {
+				// any cell of a thicker founder? which founder of this thickness?
+				boolean thicker = false;
+				rowsLoop: for (; brow < rows && left > 0; brow++) {
+					int rz = bz0 + brow % depth, ry = by0 + brow / depth, row = nx * (rz + nz * ry);
+					int k0 = bx1, k1 = bx1;
+					if (pcore >= 0 && ry >= pieceCore[co + 1] && ry < pieceCore[co + 4] && rz >= pieceCore[co + 2] && rz < pieceCore[co + 5]) {
+						k0 = Math.max(bx0, Math.min(bx1, pieceCore[co]));
+						k1 = Math.max(k0, Math.min(bx1, pieceCore[co + 3]));
+					}
+					for (int part = 0; part < 2; part++) {
+						for (int q = row + (part == 0 ? bx0 : k1), to = row + (part == 0 ? k0 : bx1), seen = -1; q < to; q++) {
+							int r = room[q];
+							if (r <= WIDTH_CAP || r == seen) continue;
+							seen = r;
+							int g = pfind(r);
+							if (pieceWidth[g] > pv) {
+								thicker = true;
+								pcore = g;
+								break rowsLoop;
+							}
+							if (pown < 0) pown = g;
+						}
+					}
+					left -= 1 + (k0 - bx0) + (bx1 - k1);
+				}
+				if (thicker) {
+					sub = 3;
+					brow = 0;
+				} else if (brow == rows) {
+					if (pown < 0) pown = newPiece(pv);
+					sub = 2;
+					brow = 0;
+				} else return left;
+			}
+			if (sub == 2) {
+				for (; brow < rows && left > 0; brow++) {
+					int rz = bz0 + brow % depth, ry = by0 + brow / depth, row = nx * (rz + nz * ry);
+					int k0 = bx1, k1 = bx1;
+					if (pcore >= 0 && ry >= pieceCore[co + 1] && ry < pieceCore[co + 4] && rz >= pieceCore[co + 2] && rz < pieceCore[co + 5]) {
+						k0 = Math.max(bx0, Math.min(bx1, pieceCore[co]));
+						k1 = Math.max(k0, Math.min(bx1, pieceCore[co + 3]));
+					}
+					for (int part = 0; part < 2; part++) {
+						for (int q = row + (part == 0 ? bx0 : k1), to = row + (part == 0 ? k0 : bx1); q < to; q++) {
+							int r = room[q];
+							if (r == pown) continue;
+							if (r <= WIDTH_CAP) {
+								if (r < 0) {
+									queue[q] = q + 1;
+									untakenLeft--;
+									if (--rowLeft[rz + nz * ry] == 0) rowNext[rz + nz * ry] = rz + nz * ry + 1;
+								} else if (r >= TAKE_BACK * pv) {
+									// a remainder cell of a box TAKE_BACK times as thick as this one: it stays with that
+									whole = false;
+									continue;
+								}
+								room[q] = pown;
+								pieceCells[pown]++;
+							} else {
+								int g = pfind(r);
+								if (g != pown) {
+									// two founders of one thickness that this prism reaches both: one founder
+									pieceParent[g] = pown;
+									pieceCells[pown] += pieceCells[g];
+									pieceWhole[pown] |= pieceWhole[g];
+									int o = pown * 6, h = g * 6;
+									for (int e = 0; e < 3; e++) {
+										pieceBox[o + e] = Math.min(pieceBox[o + e], pieceBox[h + e]);
+										pieceBox[o + e + 3] = Math.max(pieceBox[o + e + 3], pieceBox[h + e + 3]);
+									}
+								}
+							}
+						}
+					}
+					left -= 1 + (k0 - bx0) + (bx1 - k1);
+				}
+				if (brow < rows) return left;
+				// (with a whole prism its own, the founder holds a box that thick)
+				if (whole) pieceWhole[pown] = 1;
+				int o = pown * 6;
+				pieceBox[o] = Math.min(pieceBox[o], bx0);
+				pieceBox[o + 1] = Math.min(pieceBox[o + 1], by0);
+				pieceBox[o + 2] = Math.min(pieceBox[o + 2], bz0);
+				pieceBox[o + 3] = Math.max(pieceBox[o + 3], bx1);
+				pieceBox[o + 4] = Math.max(pieceBox[o + 4], by1);
+				pieceBox[o + 5] = Math.max(pieceBox[o + 5], bz1);
+				long all = (long) (pieceBox[o + 3] - pieceBox[o]) * (pieceBox[o + 4] - pieceBox[o + 1]) * (pieceBox[o + 5] - pieceBox[o + 2]);
+				long core = (long) (pieceCore[o + 3] - pieceCore[o]) * (pieceCore[o + 4] - pieceCore[o + 1]) * (pieceCore[o + 5] - pieceCore[o + 2]);
+				if (pieceCells[pown] == all) System.arraycopy(pieceBox, o, pieceCore, o, 6);
+				else if (whole && (long) (bx1 - bx0) * (by1 - by0) * depth > core) {
+					// not one box any more: the largest box of its own known
+					pieceCore[o] = bx0;
+					pieceCore[o + 1] = by0;
+					pieceCore[o + 2] = bz0;
+					pieceCore[o + 3] = bx1;
+					pieceCore[o + 4] = by1;
+					pieceCore[o + 5] = bz1;
+				}
+				sub = 0;
+				pos++;
 				continue;
 			}
-			if (wa == wb) continue;
-			int w = wa ? a : b, s = wa ? b : a;
-			if (w < 0) w = room[wa ? c : d] = basin(1);
-			int was = bCand[w];
-			if (was < 0) {
-				bCand[w] = s;
-				queue[tail++] = w;
-			} else if (was != s && better(s, was)) bCand[w] = s;
-		}
-		return left;
-	}
-
-	/** ... and is joined to it. */
-	private long levelJoin(long left) {
-		while (head < tail && left > 0) {
-			int w = bfind(queue[head++]);
-			left--;
-			int s = bCand[w];
-			if (s < 0) continue;
-			bCand[w] = -1;
-			s = bfind(s);
-			if (w != s) union(w, s);
-		}
-		if (head == tail) {
-			level--;
-			enterLevel();
-		}
-		return left;
-	}
-
-	/** Every cell to its basin; a cell still on its own (no open face at all) is one too. */
-	private long poolsEnd(long left) {
-		int c = pos;
-		for (; c < n && left > 0; c++, left--) {
-			if (cell[c] != UNASSIGNED) continue;
-			int r = room[c];
-			room[c] = r < 0 ? basin(1) : bfind(r);
-		}
-		pos = c;
-		if (c == n) {
-			rooms = basins;
-			order[0] = order[1] = order[2] = null;
+			// the cells nothing has taken yet: remainder cells of this thickness (rows with none left are passed over)
+			if (untakenLeft > 0) {
+				final int label = Math.min(pv, WIDTH_CAP), layers = by1 - by0, cr = pcore * 6;
+				for (; brow < layers && left > 0; brow++, left--) {
+					final int base = nz * (by0 + brow), last = base + bz1;
+					int r = prow >= 0 ? prow : nextRow(base + bz0);
+					final boolean inY = pcore >= 0 && by0 + brow >= pieceCore[cr + 1] && by0 + brow < pieceCore[cr + 4];
+					for (; r < last && left > 0; r = nextRow(r + 1), left--) {
+						// (nothing is left to take inside the own box of the thicker founder)
+						int k0 = bx1, k1 = bx1;
+						if (inY && r - base >= pieceCore[cr + 2] && r - base < pieceCore[cr + 5]) {
+							k0 = Math.max(bx0, Math.min(bx1, pieceCore[cr]));
+							k1 = Math.max(k0, Math.min(bx1, pieceCore[cr + 3]));
+						}
+						for (int part = 0; part < 2; part++) {
+							int start = nx * r + (part == 0 ? bx0 : k1), end = nx * r + (part == 0 ? k0 : bx1);
+							if (start == end) continue;
+							for (int q = untaken(start); q < end; q = untaken(q + 1)) {
+								room[q] = label;
+								queue[q] = q + 1;
+								untakenLeft--;
+								left--;
+								if (--rowLeft[r] == 0) rowNext[r] = r + 1;
+							}
+						}
+					}
+					if (r < last) {
+						prow = r;
+						return left;
+					}
+					prow = -1;
+				}
+				if (brow < layers) return left;
+			}
 			sub = 0;
-			next();
+			pos++;
 		}
 		return left;
 	}
@@ -979,7 +1004,10 @@ public final class AircSegmenter {
 			i += x1 - x;
 		}
 		pos = i;
-		if (i >= n) next();
+		if (i >= n) {
+			next();
+			if (second) next();
+		}
 		return left;
 	}
 
@@ -1044,6 +1072,10 @@ public final class AircSegmenter {
 			pos++;
 		}
 		if (pos >= units.size()) {
+			if (second) {
+				finish();
+				return left;
+			}
 			next();
 			// the second cut starts in a call of its own
 			yield = true;
@@ -1148,8 +1180,14 @@ public final class AircSegmenter {
 				case 5 -> left = refineAsk(left);
 				case 6 -> left = refineWidths(left);
 				case 7 -> left = refineJudge(left);
-				case 8 -> left = refineJoin(left);
-				default -> finish();
+				case 8 -> left = refineAdjacent(left);
+				case 9 -> left = refinePartners(left);
+				case 10 -> left = refineJoin(left);
+				case 11 -> {
+					if (joined == 0) finish();
+					else rsub = 12;
+				}
+				default -> left = relabel(left);
 			}
 		}
 		return left;
@@ -1157,25 +1195,31 @@ public final class AircSegmenter {
 
 	/** Each candidate pool's volume, bounds, and the largest smallest-face among its units (a box it certainly contains). */
 	private long refineStats(long left) {
+		if (statsStage != 0) return settle(left);
 		int nu = units.size();
-		if (listing < 10) {
+		if (listing < 11) {
 			// the candidates are numbered afresh, in the order of their first unit: there are no more of them than units. Their lists
 			// are as long as the units are many: each is made in a call of its own.
 			switch (listing++) {
 				case 0 -> rp = new int[nu];
-				case 1 -> rVol = new long[nu];
+				case 1 -> {
+					rVol = new long[nu];
+					rKeyM = new long[nu];
+					rKeyH = new long[nu];
+				}
 				case 2 -> rCert = new int[nu];
 				case 3 -> rExact = new int[nu];
 				case 4 -> rPartner = new int[nu];
-				case 5 -> rPartnerArea = new int[nu];
+				case 5 -> {
+				}
 				case 6 -> rFails = new boolean[nu];
 				case 7 -> rBounds = new int[nu * 6];
 				case 8 -> rWide = new int[nu];
+				case 9 -> adjStart = new int[nu + 2];
 				default -> {
 					int longest = Math.max(nx, Math.max(ny, nz)) + 1;
 					stackStart = new int[longest];
 					stackHeight = new int[longest];
-					rooms = 0;
 				}
 			}
 			yield = true;
@@ -1183,43 +1227,372 @@ public final class AircSegmenter {
 		}
 		int u = pos;
 		for (; u < nu && left > 0; u++, left -= 4) {
-			// bCand is all -1 after the first cut: it holds the new number of each basin that is a candidate
-			int basin = unitRooms[u], r = bCand[basin];
-			if (r < 0) {
-				r = bCand[basin] = rooms++;
-				rp[r] = r;
-				rExact[r] = -1;
-			}
-			unitRooms[u] = r;
+			rp[u] = u;
+			rExact[u] = -1;
 			AircBox b = units.get(u);
 			int dx = b.x1 - b.x0, dy = b.y1 - b.y0, dz = b.z1 - b.z0;
-			int o = r * 6;
-			if (rVol[r] == 0) {
-				rBounds[o] = b.x0;
-				rBounds[o + 1] = b.y0;
-				rBounds[o + 2] = b.z0;
-				rBounds[o + 3] = b.x1;
-				rBounds[o + 4] = b.y1;
-				rBounds[o + 5] = b.z1;
-			} else {
-				rBounds[o] = Math.min(rBounds[o], b.x0);
-				rBounds[o + 1] = Math.min(rBounds[o + 1], b.y0);
-				rBounds[o + 2] = Math.min(rBounds[o + 2], b.z0);
-				rBounds[o + 3] = Math.max(rBounds[o + 3], b.x1);
-				rBounds[o + 4] = Math.max(rBounds[o + 4], b.y1);
-				rBounds[o + 5] = Math.max(rBounds[o + 5], b.z1);
-			}
-			rVol[r] += (long) dx * dy * dz;
-			rCert[r] = Math.max(rCert[r], Math.min(dx * dy, Math.min(dy * dz, dx * dz)));
+			int o = u * 6;
+			rBounds[o] = b.x0;
+			rBounds[o + 1] = b.y0;
+			rBounds[o + 2] = b.z0;
+			rBounds[o + 3] = b.x1;
+			rBounds[o + 4] = b.y1;
+			rBounds[o + 5] = b.z1;
+			rVol[u] = (long) dx * dy * dz;
+			long sx = 0, sz = 0, sy = 0;
+			for (int q = b.x0; q < b.x1; q++) sx += (long) (2 * q + 1 - nx) * (2 * q + 1 - nx);
+			for (int q = b.z0; q < b.z1; q++) sz += (long) (2 * q + 1 - nz) * (2 * q + 1 - nz);
+			for (int q = b.y0; q < b.y1; q++) sy += q;
+			rKeyM[u] = sx * dy * dz + sz * dx * dy;
+			rKeyH[u] = sy * dx * dz;
+			rCert[u] = Math.min(dx * dy, Math.min(dy * dz, dx * dz));
 		}
 		pos = u;
 		if (u == nu) {
-			rround = 0;
-			rsub = 1;
+			statsStage = 1;
 			pos = 0;
-			listing = 0;
 		}
 		return left;
+	}
+
+	/** The order a fragment is settled in: by thickness, the fattest first, and of one thickness the founders before the remainders. */
+	private int settleKey(int piece) {
+		return 2 * (MAX_THICK - pieceWidth[piece]) + (piece > WIDTH_CAP ? 0 : 1);
+	}
+
+	private void addBetween(int a, int b, int area) {
+		long key = a < b ? ((long) a << 32) | b : ((long) b << 32) | a;
+		int mask = sKey.length - 1, h = (int) ((key * 0x9E3779B97F4A7C15L) >>> 40) & mask;
+		while (sKey[h] != key && sKey[h] != -1) h = (h + 1) & mask;
+		sKey[h] = key;
+		sVal[h] += area;
+		// more between the two than a neck may be: they will hardly stay two pools, and what is settled later reckons with one
+		int t = sVal[h];
+		if (t > NECK_MAX || 2 * Math.min(rCert[a], rCert[b]) < 3 * t) {
+			a = dfind(a);
+			b = dfind(b);
+			if (a != b) sDoom[Math.max(a, b)] = Math.min(a, b);
+		}
+	}
+
+	private int dfind(int r) {
+		while (sDoom[r] != r) {
+			sDoom[r] = sDoom[sDoom[r]];
+			r = sDoom[r];
+		}
+		return r;
+	}
+
+	/** The area of the faces between pools a and b, as far as settled. */
+	private int between(int a, int b) {
+		long key = a < b ? ((long) a << 32) | b : ((long) b << 32) | a;
+		int mask = sKey.length - 1, h = (int) ((key * 0x9E3779B97F4A7C15L) >>> 40) & mask;
+		while (sKey[h] != key && sKey[h] != -1) h = (h + 1) & mask;
+		return sKey[h] == key ? sVal[h] : 0;
+	}
+
+	/**
+	 * The candidates of the second cut. The units of one piece of the first cut that touch are a fragment: a founder, or remainder
+	 * cells of one thickness hanging together. The fragments are settled in the order of their thickness, the fattest first, and of
+	 * one thickness the founders first. A founder is a pool, as wide as it is thick. A remainder is given to one of the pools it
+	 * touches by then (all founded by boxes at least as thick): the one that leaves the fewest openings that are no necks (an
+	 * opening left = the remainder's faces on another pool, with the faces already between the two), then the one it touches most
+	 * (what is left open is the least), then the wider, the bigger. The remainders of one thickness do not touch one another, and
+	 * all are decided from the state their thickness began with: the outcome does not depend on their order.
+	 */
+	private long settle(long left) {
+		final int nu = units.size(), np = portals.size();
+		switch (statsStage) {
+			case 1 -> {
+				int i = pos;
+				for (; i < np && left > 0; i++, left -= 4) {
+					AircPortal p = portals.get(i);
+					if (p.a >= 0 && p.b >= 0 && unitRooms[p.a] == unitRooms[p.b]) rjoin(p.a, p.b);
+				}
+				pos = i;
+				if (i == np) {
+					statsStage = 2;
+					listing = 0;
+				}
+			}
+			case 2 -> {
+				// lists as long as the units are many: each made in a call of its own
+				switch (listing++) {
+					case 0 -> fragOf = new int[nu];
+					case 1 -> sDone = new boolean[nu];
+					case 2 -> sAcc = new int[nu];
+					case 3 -> sStamp = new int[nu];
+					case 4 -> sFirst = new int[2 * (MAX_THICK + 1) + 2];
+					case 5 -> sDoom = new int[nu];
+					case 6 -> sBig = new int[nu];
+					default -> {
+						Arrays.fill(adjStart, 0);
+						sFragments = sCross = 0;
+						statsStage = 3;
+						listing = 0;
+						pos = 0;
+					}
+				}
+				yield = true;
+			}
+			case 3 -> {
+				// the fragment of every unit; how many fragments settle at each place in the order
+				int u = pos;
+				for (; u < nu && left > 0; u++, left -= 2) {
+					int f = rfind(u);
+					sDoom[u] = u;
+					fragOf[u] = f;
+					if (f == u) {
+						sFirst[settleKey(unitRooms[u]) + 2]++;
+						sFragments++;
+					}
+				}
+				pos = u;
+				if (u == nu) {
+					for (int q = 0; q + 2 < sFirst.length; q++) sFirst[q + 2] += sFirst[q + 1];
+					sOrder = new int[sFragments];
+					statsStage = 4;
+					pos = 0;
+					yield = true;
+				}
+			}
+			case 4 -> {
+				int u = pos;
+				for (; u < nu && left > 0; u++, left--) if (fragOf[u] == u) sOrder[sFirst[settleKey(unitRooms[u]) + 1]++] = u;
+				pos = u;
+				if (u == nu) {
+					statsStage = 5;
+					pos = 0;
+				}
+			}
+			case 5 -> {
+				// the faces between two fragments, counted, then listed for each of the two
+				int i = pos;
+				for (; i < np && left > 0; i++, left -= 2) {
+					AircPortal p = portals.get(i);
+					if (p.a < 0 || p.b < 0 || fragOf[p.a] == fragOf[p.b]) continue;
+					adjStart[fragOf[p.a] + 2]++;
+					adjStart[fragOf[p.b] + 2]++;
+					sCross++;
+				}
+				pos = i;
+				if (i == np) {
+					statsStage = 6;
+					listing = 0;
+				}
+			}
+			case 6 -> {
+				int size = Integer.highestOneBit(2 * sCross + 2) << 1;
+				switch (listing++) {
+					case 0 -> {
+						for (int r = 0; r < nu; r++) adjStart[r + 2] += adjStart[r + 1];
+					}
+					case 1 -> adjOther = new int[2 * sCross];
+					case 2 -> adjArea = new int[2 * sCross];
+					case 5 -> sFace = new int[2 * sCross];
+					case 3 -> {
+						sKey = new long[size];
+						Arrays.fill(sKey, -1);
+					}
+					case 4 -> sVal = new int[size];
+					default -> {
+						statsStage = 7;
+						listing = 0;
+						pos = 0;
+					}
+				}
+				yield = true;
+			}
+			case 7 -> {
+				int i = pos;
+				for (; i < np && left > 0; i++, left -= 2) {
+					AircPortal p = portals.get(i);
+					if (p.a < 0 || p.b < 0 || fragOf[p.a] == fragOf[p.b]) continue;
+					int e = adjStart[fragOf[p.a] + 1]++;
+					adjOther[e] = p.b;
+					adjArea[e] = p.area();
+					sFace[e] = i;
+					e = adjStart[fragOf[p.b] + 1]++;
+					adjOther[e] = p.a;
+					adjArea[e] = p.area();
+					sFace[e] = i;
+				}
+				pos = i;
+				if (i == np) {
+					statsStage = 8;
+					sAt = sPhase = 0;
+				}
+			}
+			case 8 -> left = settleFragments(left);
+			default -> {
+				// every unit stands for itself from here on; its candidate pool is found through rp
+				int u = pos;
+				if (u == 0) settled = 0;
+				for (; u < nu && left > 0; u++, left--) {
+					unitRooms[u] = u;
+					if (rp[u] == u) settled++;
+				}
+				pos = u;
+				if (u == nu) {
+					fragOf = sOrder = sAcc = sStamp = sVal = sFirst = sDoom = sBig = sFace = null;
+					sDone = null;
+					sKey = null;
+					statsStage = 0;
+					rooms = nu;
+					rround = 0;
+					rsub = 1;
+					pos = 0;
+					listing = 0;
+				}
+			}
+		}
+		return left;
+	}
+
+	private long settleFragments(long left) {
+		while (left > 0) {
+			if (sPhase == 0) {
+				if (sAt == sFragments) {
+					statsStage = 9;
+					pos = 0;
+					return left;
+				}
+				// the fragments of one place in the order: sFirst holds where the next place begins
+				int piece = unitRooms[sOrder[sAt]];
+				sFrom = sAt;
+				sEnd = sFirst[settleKey(piece) + 1];
+				sPhase = piece > WIDTH_CAP ? 1 : 2;
+			}
+			if (sPhase == 1) {
+				// founders: pools from the start
+				for (; sAt < sEnd && left > 0; sAt++, left -= 2) {
+					int f = sOrder[sAt];
+					if (pieceWhole[unitRooms[f]] != 0) rCert[f] = Math.max(rCert[f], pieceWidth[unitRooms[f]]);
+					for (int e = adjStart[f]; e < adjStart[f + 1]; e++, left--) {
+						int r = rfind(adjOther[e]);
+						if (sDone[r]) addBetween(f, r, adjArea[e]);
+					}
+					sDone[f] = true;
+				}
+				if (sAt == sEnd) sPhase = 0;
+			} else if (sPhase == 2) {
+				// remainders: each chooses, from the state the thickness began with
+				for (; sAt < sEnd && left > 0; sAt++) {
+					int f = sOrder[sAt], count = 0;
+					for (int e = adjStart[f]; e < adjStart[f + 1]; e++) {
+						int r = rfind(adjOther[e]);
+						if (!sDone[r]) continue;
+						if (sStamp[r] != sAt + 1) {
+							sStamp[r] = sAt + 1;
+							sAcc[r] = 0;
+							if (count == sNear.length) sNear = Arrays.copyOf(sNear, count * 2);
+							sNear[count++] = r;
+						}
+						sAcc[r] += adjArea[e];
+					}
+					// the opening the remainder would leave towards a pool: its faces on that pool that hang together, the largest
+					// such lot (two holes into one space are two openings); all of them where there are too many to pair up
+					final int from = adjStart[f], deg = adjStart[f + 1] - from;
+					for (int i = 0; i < count; i++) sBig[sNear[i]] = sAcc[sNear[i]];
+					if (count > 1 && deg <= sPart.length) {
+						for (int i = 0; i < deg; i++) {
+							sPart[i] = i;
+							sPartArea[i] = 0;
+							int r = rfind(adjOther[from + i]);
+							sPartRoot[i] = sDone[r] ? r : -1;
+						}
+						for (int i = 0; i < deg; i++) {
+							if (sPartRoot[i] < 0) continue;
+							for (int j = i + 1; j < deg; j++) {
+								if (sPartRoot[j] != sPartRoot[i]) continue;
+								int a = i, b = j;
+								while (sPart[a] != a) a = sPart[a];
+								while (sPart[b] != b) b = sPart[b];
+								if (a != b && touching(portals.get(sFace[from + i]), portals.get(sFace[from + j]))) sPart[Math.max(a, b)] = Math.min(a, b);
+							}
+						}
+						for (int i = 0; i < count; i++) sBig[sNear[i]] = 0;
+						for (int i = 0; i < deg; i++) {
+							if (sPartRoot[i] < 0) continue;
+							int a = i;
+							while (sPart[a] != a) a = sPart[a];
+							sPartArea[a] += adjArea[from + i];
+							if (sPartArea[a] > sBig[sPartRoot[i]]) sBig[sPartRoot[i]] = sPartArea[a];
+						}
+						left -= (long) deg * deg;
+					}
+					// pools with more between them than a neck may be are reckoned as one
+					if (count > sGroup.length) sGroup = new int[sNear.length];
+					for (int i = 0; i < count; i++) sGroup[i] = dfind(sNear[i]);
+					int best = -1, bestBad = 0, bestTouch = 0;
+					for (int i = 0; i < count; i++) {
+						int x = sNear[i], gx = sGroup[i], bad = 0, wx = rCert[f], touch = 0;
+						for (int j = 0; j < count; j++) if (sGroup[j] == gx) {
+							wx = Math.max(wx, rCert[sNear[j]]);
+							touch += sAcc[sNear[j]];
+						}
+						for (int j = 0; j < count; j++) {
+							int gy = sGroup[j];
+							if (gy == gx) continue;
+							boolean first = true;
+							for (int q = 0; q < j && first; q++) first = sGroup[q] != gy;
+							if (!first) continue;
+							// what would lie between the two once the remainder is x's
+							int t = 0, wy = 0;
+							for (int q = j; q < count; q++) if (sGroup[q] == gy) {
+								t += sBig[sNear[q]];
+								wy = Math.max(wy, rCert[sNear[q]]);
+								for (int e = 0; e < count; e++) if (sGroup[e] == gx) t += between(sNear[e], sNear[q]);
+							}
+							if (t > NECK_MAX || 2 * Math.min(wx, wy) < 3 * t) bad++;
+						}
+						boolean better;
+						if (best < 0) better = true;
+						else if (bad != bestBad) better = bad < bestBad;
+						else if (touch != bestTouch) better = touch > bestTouch;
+						else if (sAcc[x] != sAcc[best]) better = sAcc[x] > sAcc[best];
+						else better = larger(x, best);
+						if (better) {
+							best = x;
+							bestBad = bad;
+							bestTouch = touch;
+						}
+					}
+					rPartner[f] = best;
+					left -= 2 + (adjStart[f + 1] - adjStart[f]) + 2L * count * count * count;
+				}
+				if (sAt == sEnd) {
+					sAt = sFrom;
+					sPhase = 3;
+				}
+			} else {
+				// ... and all of them are joined
+				for (; sAt < sEnd && left > 0; sAt++, left -= 2) {
+					int f = sOrder[sAt], x = rPartner[f];
+					if (x < 0) {
+						// nothing settled beside it: a pool of its own
+						sDone[f] = true;
+						continue;
+					}
+					for (int e = adjStart[f]; e < adjStart[f + 1]; e++, left--) {
+						int r = rfind(adjOther[e]);
+						if (sDone[r] && r != x) addBetween(x, r, adjArea[e]);
+					}
+					absorb(f, x);
+				}
+				if (sAt == sEnd) sPhase = 0;
+			}
+		}
+		return left;
+	}
+
+	/** Of two pools the wider, then the bigger, then by where they lie (the same whichever way the hull is turned), then the one numbered first. */
+	private boolean larger(int x, int y) {
+		if (widthOf(x) != widthOf(y)) return widthOf(x) > widthOf(y);
+		if (rVol[x] != rVol[y]) return rVol[x] > rVol[y];
+		if (rKeyM[x] != rKeyM[y]) return rKeyM[x] < rKeyM[y];
+		if (rKeyH[x] != rKeyH[y]) return rKeyH[x] < rKeyH[y];
+		return x < y;
 	}
 
 	private int poolOf(int unit) {
@@ -1247,7 +1620,7 @@ public final class AircSegmenter {
 			}
 			listing = 1;
 		}
-		if (listing < 10) {
+		if (listing < 12) {
 			int size = Integer.highestOneBit(betCount * 2 + 2) << 1;
 			switch (listing++) {
 				case 1 -> bet = bet != null && bet.length >= betCount ? bet : new int[betCount];
@@ -1255,6 +1628,8 @@ public final class AircSegmenter {
 				case 3 -> grpArea = grpArea != null && grpArea.length >= betCount ? grpArea : new int[betCount];
 				case 4 -> chainNext = chainNext != null && chainNext.length >= betCount ? chainNext : new int[betCount];
 				case 5 -> tooBig = tooBig != null && tooBig.length >= betCount ? tooBig : new int[betCount];
+				case 9 -> adjOther = adjOther != null && adjOther.length >= 2 * betCount ? adjOther : new int[2 * betCount];
+				case 10 -> adjArea = adjArea != null && adjArea.length >= 2 * betCount ? adjArea : new int[2 * betCount];
 				case 6 -> {
 					if (chainKey == null || chainKey.length != size) chainKey = new long[size];
 					Arrays.fill(chainKey, -1);
@@ -1267,7 +1642,7 @@ public final class AircSegmenter {
 				default -> {
 					Arrays.fill(rFails, 0, rooms, false);
 					Arrays.fill(rPartner, 0, rooms, -1);
-					Arrays.fill(rPartnerArea, 0, rooms, 0);
+					Arrays.fill(adjStart, 0, rooms + 2, 0);
 					askN = tooBigN = failedN = betN = 0;
 					pos = 0;
 				}
@@ -1543,14 +1918,6 @@ public final class AircSegmenter {
 		return 2 * rCert[r] >= 3 * t || 2 * rExact[r] >= 3 * t;
 	}
 
-	private void partner(int r, int other, int t) {
-		int was = rPartner[r];
-		if (was < 0 || t > rPartnerArea[r] || (t == rPartnerArea[r] && (rVol[other] > rVol[was] || (rVol[other] == rVol[was] && other < was)))) {
-			rPartner[r] = other;
-			rPartnerArea[r] = t;
-		}
-	}
-
 	private void fail(int r) {
 		if (rFails[r]) return;
 		rFails[r] = true;
@@ -1565,8 +1932,8 @@ public final class AircSegmenter {
 			int t = grpArea[i];
 			AircPortal p = portals.get(bet[i]);
 			int ra = poolOf(p.a), rb = poolOf(p.b);
-			partner(ra, rb, t);
-			partner(rb, ra, t);
+			adjStart[ra + 2]++;
+			adjStart[rb + 2]++;
 			if (t > NECK_MAX) {
 				tooBig[tooBigN++] = i;
 				continue;
@@ -1576,11 +1943,96 @@ public final class AircSegmenter {
 		}
 		pos = i;
 		if (i == betN) {
+			// adjStart[r + 1] = where pool r's openings begin (it moves up as they are put in, and ends where r + 1's begin)
+			for (int r = 0; r < rooms; r++) adjStart[r + 2] += adjStart[r + 1];
 			rsub = 8;
 			pos = 0;
 			merges = 0;
 		}
 		return left;
+	}
+
+	/** The openings of each pool, listed: the pool across each and its area. */
+	private long refineAdjacent(long left) {
+		int i = pos;
+		for (; i < betN && left > 0; i++, left -= 4) {
+			if (grp[i] != i) continue;
+			AircPortal p = portals.get(bet[i]);
+			int ra = poolOf(p.a), rb = poolOf(p.b), t = grpArea[i];
+			int s = adjStart[ra + 1]++;
+			adjOther[s] = rb;
+			adjArea[s] = t;
+			s = adjStart[rb + 1]++;
+			adjOther[s] = ra;
+			adjArea[s] = t;
+		}
+		pos = i;
+		if (i == betN) {
+			rsub = 9;
+			pos = 0;
+		}
+		return left;
+	}
+
+	/** The widest box known in pool r. */
+	private int widthOf(int r) {
+		return Math.max(rCert[r], rExact[r]);
+	}
+
+	/**
+	 * Which pool a pool that does not stand is joined to. Of the pools across its openings: first one that leaves necks behind
+	 * (joined to it, every other opening of this pool would be a neck: that pool and the one across are both wide enough for it);
+	 * then the one across the largest opening; then the wider, the bigger, the one numbered first.
+	 */
+	private long refinePartners(long left) {
+		int i = pos;
+		for (; i < failedN && left > 0; i++) {
+			int r = failed[i], from = adjStart[r], to = adjStart[r + 1];
+			int best = -1, bestArea = 0;
+			boolean bestClean = false;
+			for (int e = from; e < to; e++) {
+				int x = adjOther[e], t = adjArea[e];
+				boolean clean = true;
+				for (int f = from; f < to && clean; f++) {
+					int y = adjOther[f], ty = adjArea[f];
+					if (y != x && (ty > NECK_MAX || !holds(x, ty) || !holds(y, ty))) clean = false;
+				}
+				boolean better;
+				if (best < 0) better = true;
+				else if (clean != bestClean) better = clean;
+				else if (t != bestArea) better = t > bestArea;
+				else if (x == best) better = false;
+				else better = larger(x, best);
+				if (better) {
+					best = x;
+					bestArea = t;
+					bestClean = clean;
+				}
+			}
+			rPartner[r] = best;
+			left -= 2 + (long) (to - from) * (to - from);
+		}
+		pos = i;
+		if (i == failedN) {
+			rsub = 10;
+			pos = 0;
+		}
+		return left;
+	}
+
+	/** Candidate f becomes part of pool x, which stays the one that stands for both. */
+	private void absorb(int f, int x) {
+		rp[f] = x;
+		rVol[x] += rVol[f];
+		rKeyM[x] += rKeyM[f];
+		rKeyH[x] += rKeyH[f];
+		rCert[x] = Math.max(rCert[x], rCert[f]);
+		int k = x * 6, g = f * 6;
+		for (int q = 0; q < 3; q++) {
+			rBounds[k + q] = Math.min(rBounds[k + q], rBounds[g + q]);
+			rBounds[k + q + 3] = Math.max(rBounds[k + q + 3], rBounds[g + q + 3]);
+		}
+		joined++;
 	}
 
 	private void rjoin(int a, int b) {
@@ -1590,6 +2042,8 @@ public final class AircSegmenter {
 		int keep = Math.min(a, b), gone = Math.max(a, b);
 		rp[gone] = keep;
 		rVol[keep] += rVol[gone];
+		rKeyM[keep] += rKeyM[gone];
+		rKeyH[keep] += rKeyH[gone];
 		// a box found in either is a box of both together
 		rCert[keep] = Math.max(Math.max(rCert[keep], rCert[gone]), Math.max(rExact[keep], rExact[gone]));
 		rExact[keep] = -1;
@@ -1629,8 +2083,32 @@ public final class AircSegmenter {
 
 	/** The pools are final; putting the result together is a step of its own (it is one piece of work, linear in the units and portals). */
 	private void refineEnd() {
-		rsub = 9;
+		rsub = 11;
 		yield = true;
+	}
+
+	/**
+	 * The second cut joined candidates: every interior cell is given its pool, and the units and the openings between them are made
+	 * again, a pool at a time (fewer and bigger boxes than the pieces gave).
+	 */
+	private long relabel(long left) {
+		int c = pos;
+		for (; c < n && left > 0; c++, left--) {
+			int unit = cell[c];
+			if (unit < 0) continue;
+			room[c] = rfind(unitRooms[unit]);
+			cell[c] = UNASSIGNED;
+		}
+		pos = c;
+		if (c == n) {
+			units.clear();
+			portals.clear();
+			second = true;
+			phase = P_UNITS;
+			pos = 0;
+			yield = true;
+		}
+		return left;
 	}
 
 	private void finish() {
