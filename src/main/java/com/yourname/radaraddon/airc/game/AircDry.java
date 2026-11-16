@@ -89,6 +89,19 @@ public final class AircDry {
 		}
 	}
 
+	/** If the world point is in a chamber: its place in the ship's own blocks into out (x y z), and true. */
+	public static boolean shipPoint(Level level, double x, double y, double z, double[] out) {
+		if (level == null) return false;
+		AircWorld w = AircWorld.peek(level);
+		if (w == null) return false;
+		for (AircShipView v : w.views()) {
+			if (v.poolAt(x, y, z) < 0) continue;
+			v.toShip(x, y, z, out);
+			return true;
+		}
+		return false;
+	}
+
 	public static double eyeSurface(Entity e) {
 		try {
 			return surfaceAt(e.level(), e.getX(), e.getEyeY(), e.getZ());
