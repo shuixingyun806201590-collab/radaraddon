@@ -339,8 +339,12 @@ public final class AircWaterRender {
 	private static void faces(ClientLevel level, AircShipView v, AircTopology t, TextureAtlasSprite sprite, int tint) {
 		int[] f = v.faces;
 		int r = tint >> 16 & 255, g = tint >> 8 & 255, b = tint & 255;
-		for (int i = 0; i + 4 < f.length; i += 5) {
+		int[] pouring = AircWorld.peek(level) == null ? new int[0] : AircWorld.peek(level).flowPortals(v.shipId);
+		faces:
+		for (int i = 0; i + 5 < f.length; i += 6) {
 			int pool = f[i + 4];
+			// an opening water is pouring through shows its stream, not a wall of standing water (seen in the user's game)
+			if (f[i + 5] >= 0) for (int open : pouring) if (open == f[i + 5]) continue faces;
 			double water = pool < 0 ? v.seaY : pool < surface.length ? surface[pool] : Double.NaN;
 			if (Double.isNaN(water) || water == Double.NEGATIVE_INFINITY) continue;
 			int side = f[i + 3], axis = side >> 1, ua = (axis + 1) % 3, va = (axis + 2) % 3;
@@ -561,7 +565,7 @@ public final class AircWaterRender {
 			if (!AircLeakEffects.MIST[i]) {
 				// a drop is a thin line of water along its flight, never a square: at least three times as long as wide
 				double fx = AircLeakEffects.X[i] - AircLeakEffects.X0[i], fy = AircLeakEffects.Y[i] - AircLeakEffects.Y0[i], fz = AircLeakEffects.Z[i] - AircLeakEffects.Z0[i], fl = Math.sqrt(fx * fx + fy * fy + fz * fz);
-				double wide = size * 0.38, half = Math.max(wide * 3, Math.min(size + fl * 0.5, 0.3));
+				double wide = size * 0.3, half = Math.max(wide * 3, Math.min(size + fl * 0.3, 0.16));
 				if (fl > 1.0e-4) {
 					ux = fx / fl * half;
 					uy = fy / fl * half;
