@@ -1,0 +1,70 @@
+#!/bin/bash
+# LIMB-1 real-game self-test mod: the real limb + crane-part sources of a checkout + the stand-ins here, compiled against
+# official-name jars (ForgeGradle's cache: forge / create / flywheel / registrate / VS), renamed to SRG with
+# ForgeAutoRenamingTool. Env: RG (work dir, see README), SRC (checkout, default: this repo), CP (classpath file, official names).
+set -e
+HERE=$(cd "$(dirname "$0")" && pwd)
+SRC=${SRC:-$(cd "$HERE/../../../.." && pwd)}
+RG=${RG:?set RG to the work dir}
+CP=${CP:-$RG/cp.txt}
+J=$SRC/src/main/java/com/yourname/radaraddon
+T=$RG/limbmod
+rm -rf $T && mkdir -p $T/out $T/jar $T/src/com/yourname/radaraddon/{bread/cannon,crane/rig,vs2,client,selftest}
+P=$T/src/com/yourname/radaraddon
+cp $HERE/RadarAddonMod.java.txt $P/RadarAddonMod.java
+cp $HERE/RadarAddonContraptionTypes.java.txt $P/bread/cannon/RadarAddonContraptionTypes.java
+for n in CraneBaseBlockEntity CraneRigProbeLog; do cp $HERE/$n.java.txt $P/crane/rig/$n.java; done
+cp $HERE/VS2ReflectionHelper.java.txt $P/vs2/VS2ReflectionHelper.java
+cp $HERE/CraneRigRenderer.java.txt $P/client/CraneRigRenderer.java
+for n in LimbClientSetup LimbGameTest; do cp $HERE/$n.java.txt $P/selftest/$n.java; done
+# CraneRigSpike: the real Params class and warnOnce, without its command / ticking
+python3 - "$J/crane/rig/CraneRigSpike.java" "$P/crane/rig/CraneRigSpike.java" <<'PY'
+import sys
+src = open(sys.argv[1], encoding="utf-8").read()
+params = src[src.index("\tpublic static final class Params {"):src.index("\t// ---- command")]
+open(sys.argv[2], "w", encoding="utf-8").write("""package com.yourname.radaraddon.crane.rig;
+
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.phys.Vec3;
+
+/** Self-test stand-in: the real spike Params (copied) and warnOnce; no command, no spike ticking. */
+public final class CraneRigSpike {
+	private static final org.slf4j.Logger LOG = com.mojang.logging.LogUtils.getLogger();
+	private static final Set<String> WARNED = ConcurrentHashMap.newKeySet();
+
+	private CraneRigSpike() {}
+
+""" + params + """	static void warnOnce(String what) {
+		if (WARNED.add(what)) {
+			LOG.warn("[crane-rig] {}", what);
+		}
+	}
+}
+""")
+PY
+REAL="$J/limb/*.java $J/crane/rig/CranePartEntity.java $J/crane/rig/CranePartOwner.java $J/crane/rig/CranePartContraption.java
+ $J/crane/rig/CranePartLighter.java $J/crane/rig/CraneRigLightMath.java $J/crane/rig/CraneRigServo.java $J/crane/rig/CraneRigFollow.java
+ $J/crane/rig/CraneRigMath.java $J/crane/rig/CraneRigLayout.java $J/crane/CraneHoistMath.java $J/crane/TelescopicBoomMath.java
+ $J/client/CranePartRenderer.java $J/client/FlwLightVolumeMove.java"
+export JAVA_TOOL_OPTIONS=
+javac -nowarn -encoding UTF-8 --release 17 -proc:none -cp "$(cat $CP)" -d $T/out $(find $T/src -name '*.java') $REAL 2>&1 | grep -v '^Note:' || true
+[ -f $T/out/com/yourname/radaraddon/selftest/LimbGameTest.class ] || { echo "COMPILE FAILED"; exit 1; }
+cp -r $T/out/* $T/jar/
+R=$SRC/src/main/resources
+mkdir -p $T/jar/META-INF $T/jar/assets/radaraddon/lang $T/jar/data/radaraddon/loot_tables/blocks
+for d in blockstates models/block models/item; do
+  mkdir -p $T/jar/assets/radaraddon/$d
+  cp -r $R/assets/radaraddon/$d/limb_* $T/jar/assets/radaraddon/$d/ 2>/dev/null || true
+done
+cp $R/data/radaraddon/loot_tables/blocks/limb_* $T/jar/data/radaraddon/loot_tables/blocks/
+cp $R/assets/radaraddon/lang/en_us.json $R/assets/radaraddon/lang/zh_cn.json $T/jar/assets/radaraddon/lang/
+cp $HERE/mods.toml.txt $T/jar/META-INF/mods.toml
+printf '{"pack":{"description":"limb self-test","pack_format":15}}\n' > $T/jar/pack.mcmeta
+(cd $T/jar && jar cf ../limbtest-official.jar .)
+java -jar $RG/server/libraries/net/minecraftforge/ForgeAutoRenamingTool/0.1.22/ForgeAutoRenamingTool-0.1.22-all.jar \
+  --input $T/limbtest-official.jar --output $T/limbtest.jar --names $RG/official2srg.tsrg \
+  $(tr ':' '\n' < $CP | grep -E 'forge-1.20.1-47.2.0_mapped|create-1.20.1|flywheel|Registrate|valkyrienskies-120' | sed 's/^/--lib /') 2>&1 | tail -1
+ls -la $T/limbtest.jar

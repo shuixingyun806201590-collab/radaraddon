@@ -1,0 +1,22 @@
+package com.yourname.radaraddon.crane.rig;
+
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockState;
+
+/** Self-test stand-in: there is no crane in the test world, so no crane base ever claims a part. */
+public class CraneBaseBlockEntity extends BlockEntity {
+	public CraneBaseBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
+		super(type, pos, state);
+	}
+
+	public boolean bind(CranePartEntity e) {
+		return false;
+	}
+
+	public int rowOf(UUID id) {
+		return -1;
+	}
+}

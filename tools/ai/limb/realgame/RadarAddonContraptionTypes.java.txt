@@ -1,0 +1,13 @@
+package com.yourname.radaraddon.bread.cannon;
+
+import com.simibubi.create.content.contraptions.ContraptionType;
+import net.minecraft.resources.ResourceLocation;
+
+/** Self-test stand-in: only the crane part type (as the real one registers it). */
+public final class RadarAddonContraptionTypes {
+	public static final ContraptionType CRANE_PART = ContraptionType.register(
+			new ResourceLocation("radaraddon", "crane_part").toString(),
+			com.yourname.radaraddon.crane.rig.CranePartContraption::new);
+
+	private RadarAddonContraptionTypes() {}
+}
