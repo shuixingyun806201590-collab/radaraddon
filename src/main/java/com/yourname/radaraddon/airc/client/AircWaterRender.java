@@ -116,6 +116,8 @@ public final class AircWaterRender {
 	 * The world height of every pool's water surface as the ship is drawn this frame (into `surface`): the level that holds the
 	 * pool's volume in the frame's pose, not the last tick's.
 	 */
+	private static boolean[] running = new boolean[0];
+
 	private static void frameSurface(AircShipView v) {
 		AircTopology t = v.topology;
 		int pools = t.pools();
@@ -135,14 +137,31 @@ public final class AircWaterRender {
 				surface[q] = s;
 				continue;
 			}
-			if (pose == null) pose = new AircPose(M[4], M[5], M[6], height);
+			if (pose == null) {
+				pose = new AircPose(M[4], M[5], M[6], height);
+				// the pools something is flowing into or out of
+				if (running.length < pools) running = new boolean[pools];
+				java.util.Arrays.fill(running, 0, pools, false);
+				AircWorld world = AircWorld.peek(Minecraft.getInstance().level);
+				if (world != null) for (int open : world.flowPortals(v.shipId)) {
+					if (open < 0 || open >= t.portals.length) continue;
+					int a = t.poolA(t.portals[open]), b = t.poolB(t.portals[open]);
+					if (a >= 0 && a < pools) running[a] = true;
+					if (b >= 0 && b < pools) running[b] = true;
+				}
+			}
 			double eta = AircHydro.poolLevel(t, q, pose, v.water[q], guess[q], SCRATCH);
 			guess[q] = eta;
 			surface[q] = eta + height;
 			// A film of water is drawn three hundredths of a block deep at least. Thinner, it lies in the floor's own depth and
 			// is not seen: a passage water runs through in a thin sheet looked dry between the room it came from and the
 			// stream it left by (seen in the user's game).
-			if (v.water[q] > 1.0e-3) surface[q] = Math.max(surface[q], AircHydro.poolBottom(t, q, pose) + height + 0.03);
+			// Water less than a centimetre deep: a film that is running (the pool has an opening something flows through) is
+			// drawn three hundredths deep, so it is seen; one that only lies there is not drawn at all. (Drawn where it lay,
+			// in the floor's own depth, it showed only where the floor's face was missing: as a square of water under a model
+			// block standing in a dry cabin, seen in the user's game.)
+			double floor = AircHydro.poolBottom(t, q, pose) + height;
+			if (surface[q] < floor + 0.01) surface[q] = q < running.length && running[q] ? floor + 0.03 : Double.NEGATIVE_INFINITY;
 		}
 	}
 
