@@ -79,6 +79,7 @@ public final class VsWheelInducer implements ShipForcesInducer {
 	private transient volatile GroundDriveOverride groundDrive;
 	private transient volatile boolean hudPark;
 	private transient volatile WheelBodyState lastState;
+	private transient volatile boolean giantTrack;
 	private transient volatile WheelStepResult lastResult;
 	/** 与 {@link #lastResult} 各数组同序的轮子 key。 */
 	private transient volatile long[] lastKeys = new long[0];
@@ -292,6 +293,9 @@ public final class VsWheelInducer implements ShipForcesInducer {
 	@Nullable
 	public WheelBodyState lastState() { return lastState; }
 
+	/** GT-1 R3 这辆车装着巨型履带（物理线程每步按车轮写；主线程 {@code TrackHullSampler} 据此推平软方块，{@code TrackFoliage}）。 */
+	public boolean giantTrack() { return giantTrack; }
+
 	@Nullable
 	public WheelStepResult lastResult() { return lastResult; }
 
@@ -353,6 +357,7 @@ public final class VsWheelInducer implements ShipForcesInducer {
 		for (int i = 0; i < specs.length; i++) keys[i] = specs[i].key();
 		lastKeys = keys;
 		lastResult = r;
+		giantTrack = hasGiantTrack(specs);   // GT-1 R3 主线程推平软方块看它（TrackFoliage）
 		// TR-6 G：履带格顶到世界地形墙面且够快 → 记碾压候选进本船队列（物理线程只入队，判定 / 拆方块 / 补速度在主线程 TrackCrushService）；
 		// G R2 车体正面（主线程采好的快照）同样只入队
 		try {

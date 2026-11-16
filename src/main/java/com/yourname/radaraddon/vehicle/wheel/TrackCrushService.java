@@ -109,7 +109,8 @@ public final class TrackCrushService {
 		double dx = imp[0], dz = imp[1];
 		Vec3 v = VsPhysics.pointVelocity(ship, new Vec3(imp[2], imp[3], imp[4]));
 		if (v == null) return;
-		double dv = TrackCrush.restore(imp[5], v.x * dx + v.z * dz, imp[6]);
+		Vec3 com = VsPhysics.linearVelocity(ship);   // GT-1 R3 重心速度：补速度不把整车推过 target（TrackCrush.restore 四参）
+		double dv = TrackCrush.restore(imp[5], v.x * dx + v.z * dz, imp[6], com == null ? Double.NaN : com.x * dx + com.z * dz);
 		if (dv != 0.0) VsPhysics.applyDeltaV(ship, new Vec3(dx * dv, 0.0, dz * dv));
 	}
 }

@@ -1,5 +1,7 @@
 package com.yourname.radaraddon.vehicle.wheel;
 
+import net.minecraft.core.BlockPos;
+
 import com.yourname.radaraddon.vs2.VsPhysics;
 import com.yourname.radaraddon.vs2.VsWheelInducer;
 import net.minecraft.server.level.ServerLevel;
@@ -46,6 +48,10 @@ public final class TrackHullSampler {
 		}
 		WheelBodyState pose = ind.lastState();
 		ind.setHullFace(shape == null || pose == null ? null : TrackHullFace.sample(shape, pose, new TrackCrushLevel(sl), System.nanoTime()));
+		// GT-1 R3 巨型履带推平软方块（树叶等，TrackFoliage）：车身贴着的 + 运动方向前方的，不看速度 / 厚度；拆法同碾压（不掉落）
+		if (shape != null && pose != null && ind.giantTrack()) {
+			for (int[] c : TrackFoliage.cells(new TrackCrushLevel(sl), shape.extent, shape.fx, shape.fz, pose)) sl.destroyBlock(new BlockPos(c[0], c[1], c[2]), false);
+		}
 	}
 
 	/** 船坞外框里有碰撞箱的方块 → 船形；太大 / 哪个区块没加载 → null。 */

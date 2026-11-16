@@ -226,4 +226,15 @@ public final class TrackCrush {
 		if (!Double.isFinite(dv) || !(u0 > 0) || !Double.isFinite(target)) return 0.0;
 		return Math.max(-u0, Math.min(target + u0, dv));
 	}
+
+	/**
+	 * GT-1 R3 同上，另给 {@code com} = 车重心沿 d 的速度：补速度（Δv &gt; 0）不能把重心速度推过 target。接触点的速度带着车身转动
+	 * （俯仰 / 偏航），点被墙顶住、重心还在走时，按点补到 target 会把整车平动多补一截；连着碾几棵树一次比一次快（用户 11-16 真实地形离线：
+	 * 728 t 巨型履带压林子，目标 5 m/s 被补到 13 m/s、车头挑起来翻车）。减速（Δv &lt; 0）照原式。
+	 */
+	public static double restore(double target, double now, double u0, double com) {
+		double dv = restore(target, now, u0);
+		if (dv > 0 && Double.isFinite(com)) dv = Math.max(0.0, Math.min(dv, target - com));
+		return dv;
+	}
 }

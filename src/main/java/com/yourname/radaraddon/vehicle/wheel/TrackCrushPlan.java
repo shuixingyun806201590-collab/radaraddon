@@ -115,6 +115,7 @@ public final class TrackCrushPlan {
 						q.cool(key, tick);
 					}
 				}
+				if (c.giant() && v.count() > 0) fell(w, gone, q, tick, b, up[v.count() - 1], v.count(), breaks);
 				spent += v.cost();
 			}
 			crushed++;
@@ -130,6 +131,31 @@ public final class TrackCrushPlan {
 			impulse = first;
 		}
 		return new TrackCrushPlan(breaks, impulse, segments, crushed, held);
+	}
+
+	/** GT-1 R3 巨型档一列拆到顶后，正上方同样的方块（同硬度、合格、不是天然地形）接着往上拆至多这么多格。 */
+	public static final int FELL_MAX = 32;
+
+	/**
+	 * GT-1 R3 巨型档"整根倒"（用户 11-16 真实地形离线：树干只拆接触那一段——车体正面在甲板高度撞断，下面那截树桩留在两排履带中间的
+	 * 车底下、上面那截悬在空中，车在不平的地上一颠甲板就挂上去，车体碾压只采车头那一面 → 卡死）：拆掉的这一列往上（最上那格 {@code top}
+	 * 之上）、往下（最下那格之下）连续同硬度、合格（{@link TrackCrush#eligible} 巨型档、厚 1 层）、非天然地形的格一起拆，各至多
+	 * {@link #FELL_MAX} 格（树干整根倒、到地面的土为止；墙同料的上下段一起塌，不留悬空 / 车底下的一截）。不另算代价。
+	 */
+	static void fell(TrackCrushWorld w, Set<Long> gone, TrackCrushQueue q, long tick, int[] b, TrackCrushBlock top, int count, List<int[]> breaks) {
+		if (top == null || top.terrain()) return;
+		for (int dir = 1; dir >= -1; dir -= 2) {
+			for (int k = 0; k < FELL_MAX; k++) {
+				int y = dir > 0 ? b[1] + count + k : b[1] - 1 - k;
+				long key = TrackCrush.key(b[0], y, b[2]);
+				if (gone.contains(key) || !w.solid(b[0], y, b[2])) break;
+				TrackCrushBlock up = w.block(b[0], y, b[2], 1);
+				if (up.terrain() || up.hardness() != top.hardness() || !TrackCrush.eligible(up, TrackCrushTier.GIANT)) break;
+				gone.add(key);
+				breaks.add(new int[]{b[0], y, b[2]});
+				q.cool(key, tick);
+			}
+		}
 	}
 
 	/** 这一格挡路（本 tick 已安排拆掉的不算）。 */
