@@ -939,6 +939,23 @@ public class ShaperHarness {
         ok(once && right && l.writes.size() - 1 == changed, "3.3 one placement: " + (l.writes.size() - 1) + " writes for " + changed + " changed rails, none twice");
         stacked(r);
         cutEnds();
+        // step-2 recheck low 2: a line ending at a one-way link (the next rail steps back to another) has a real end
+        {
+            ServerLevel l3 = world();
+            Direction.Axis ax = Direction.Axis.X;
+            int[] hs = new int[10];
+            for (int i = 0; i < 10; i++) hs[i] = 64 + i / 2;
+            l3.setBlock(at(ax, 109, 67), SlideRailBlock.RAIL.state(ax), Block.UPDATE_ALL);      // under the last rail
+            l3.setBlock(at(ax, 110, 67), SlideRailBlock.RAIL.state(ax), Block.UPDATE_ALL);      // next column, one lower
+            for (int i = 0; i < 10; i++) l3.setBlock(at(ax, 100 + i, hs[i]), SlideRailBlock.RAIL.state(ax), Block.UPDATE_ALL);
+            int[] w5 = RampShape.shape(hs);
+            boolean line = true;
+            for (int i = 0; i < 10; i++) line &= l3.get(at(ax, 100 + i, hs[i])).getValue(SlideRailBlock.SLOPE) == w5[i];
+            RailPath ps = RailPathScan.scan(l3, at(ax, 100, 64));
+            ok(line && ps.nodes() == 10 && !ps.truncatedEnd && !ps.unloadedEnd,
+               "3.3 a one-way link ends the line for real: shaped to the end, physics end not truncated (" + ps.nodes() + " nodes, truncated "
+               + ps.truncatedEnd + ")");
+        }
         // step-2 review M1, its two scenes: a keel laid one above a flat ground line, a rail put under a flat line
         for (int scene = 0; scene < 2; scene++) {
             ServerLevel l2 = world();
@@ -1079,7 +1096,9 @@ SHAPER_MUTATIONS = [
     ("transition/rail/RampShaper.java", [("			for (int dy : new int[] {0, 1, -1}) {\n				reshapeIfRail(level, pos.relative(d).above(dy), axis);",
                                           "			for (int dy : new int[] {0}) {\n				reshapeIfRail(level, pos.relative(d).above(dy), axis);")], "neighbour columns: one up / down ignored"),
     ("transition/rail/RailPathScan.java", [("			if (!at.equals(back)) {", "			if (false) {")], "walk links one-way (step-2 review M1)"),
-    ("transition/rail/RampShaper.java", [("		for (int dy : new int[] {1, -1, 2, -2}) {", "		for (int dy : new int[] {}) {")], "own column's stacked rails not re-shaped (step-2 review M1)"),
+    ("transition/rail/RampShaper.java", [("		for (int dy : new int[] {1, -1, -2}) {", "		for (int dy : new int[] {}) {")], "own column's stacked rails not re-shaped (step-2 review M1)"),
+    ("transition/rail/RailPathScan.java", [("				realEnd[0] = 1;                  // a one-way link", "				realEnd[0] = 2;                  // a one-way link")],
+     "a one-way link taken for an unloaded end (step-2 recheck low 2)"),
     ("transition/rail/RampShaper.java", [("			reshapeAround((ServerLevel) level, pos);\n			reshapeNear(", "			reshapeAround((ServerLevel) level, pos);\n			if (false) reshapeNear(")],
      "placement re-shapes only its own line (step-2 review M1)"),
     ("transition/rail/RampWindow.java", [("boolean clearLow = !cutLow || i >= RampShape.REACH;", "boolean clearLow = true;")], "no guard at a cut low end (step-2 review low 1)"),

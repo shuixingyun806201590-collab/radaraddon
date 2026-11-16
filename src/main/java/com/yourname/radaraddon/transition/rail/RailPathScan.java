@@ -92,7 +92,7 @@ public final class RailPathScan {
 			int[] backEnd = new int[1];
 			BlockPos back = step(level, next, dir.getOpposite(), axis, backEnd);
 			if (!at.equals(back)) {
-				realEnd[0] = back == null && backEnd[0] == 2 ? 2 : 1;
+				realEnd[0] = 1;                  // a one-way link: the line's real end (at is loaded, so back is never unknown)
 				return;
 			}
 			if (forward) {

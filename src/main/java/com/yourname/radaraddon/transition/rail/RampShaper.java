@@ -58,7 +58,8 @@ public final class RampShaper {
 	/**
 	 * Every line a rail placed or removed at {@code pos} may have re-linked (RAIL-2 step-2 review): a link is between
 	 * neighbouring columns and both ends must pick each other ({@link RailPathScan#walk}), so the rails on {@code axis} in
-	 * the two neighbouring columns within one block of {@code pos}'s height, and those in its own column within two, are
+	 * the two neighbouring columns within one block of {@code pos}'s height, and those in its own column one above and up to
+	 * two below (a neighbour one below {@code pos} prefers it to a rail two below; one two above is preferred to it), are
 	 * re-shaped (their windows cover every shape a changed link can reach).
 	 */
 	static void reshapeNear(ServerLevel level, BlockPos pos, Direction.Axis axis) {
@@ -68,7 +69,7 @@ public final class RampShaper {
 				reshapeIfRail(level, pos.relative(d).above(dy), axis);
 			}
 		}
-		for (int dy : new int[] {1, -1, 2, -2}) {
+		for (int dy : new int[] {1, -1, -2}) {
 			reshapeIfRail(level, pos.above(dy), axis);
 		}
 	}
