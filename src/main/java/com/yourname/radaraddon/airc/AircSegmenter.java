@@ -101,12 +101,12 @@ public final class AircSegmenter {
 	// the pieces of the first cut: 0 .. WIDTH_CAP are the remainder cells of that thickness, the ones after are the founders. Of
 	// a founder: how thick, which founder it has grown into, its cells, the box round them, and a box all of whose cells are its
 	private int[] pieceWidth = new int[128], pieceParent = new int[128], pieceCells = new int[128], pieceWhole = new int[128], pieceBox = new int[6 * 128], pieceCore = new int[6 * 128];
-	private int joined;
+	private int joined, judged;
 	private int rooms;
 	private boolean second;
 	// the settling: the fragment of each unit; the fragments in the order they are settled; which are settled; what a fragment
 	// touches; what lies between two pools already (a table by the pair)
-	private int[] fragOf, sOrder, sAcc, sStamp, sNear = new int[16], sGroup = new int[16], sVal, sDoom, sBig, sFace, sPart = new int[2 * OPENING_PARTS], sPartRoot = new int[2 * OPENING_PARTS], sPartArea = new int[2 * OPENING_PARTS];
+	private int[] fragOf, sOrder, sAcc, sStamp, sNear = new int[16], sGroup = new int[16], sVal, sDoom;
 	private int[] sFirst;
 	private boolean[] sDone;
 	private long[] rKeyM, rKeyH, sKey;
@@ -189,9 +189,9 @@ public final class AircSegmenter {
 		return settled;
 	}
 
-	/** How many times the second cut joined two pools, and how many rounds it took (known when done). */
+	/** How many times the judging of the openings joined two pools, and how many rounds it took (known when done). */
 	public int secondCutJoins() {
-		return joined;
+		return judged;
 	}
 
 	public int secondCutRounds() {
@@ -1324,7 +1324,6 @@ public final class AircSegmenter {
 					case 3 -> sStamp = new int[nu];
 					case 4 -> sFirst = new int[2 * (MAX_THICK + 1) + 2];
 					case 5 -> sDoom = new int[nu];
-					case 6 -> sBig = new int[nu];
 					default -> {
 						Arrays.fill(adjStart, 0);
 						sFragments = sCross = 0;
@@ -1389,13 +1388,12 @@ public final class AircSegmenter {
 					}
 					case 1 -> adjOther = new int[2 * sCross];
 					case 2 -> adjArea = new int[2 * sCross];
-					case 5 -> sFace = new int[2 * sCross];
 					case 3 -> {
 						sKey = new long[size];
 						Arrays.fill(sKey, -1);
 					}
-					case 4 -> sVal = new int[size];
 					default -> {
+						sVal = new int[size];
 						statsStage = 7;
 						listing = 0;
 						pos = 0;
@@ -1411,11 +1409,9 @@ public final class AircSegmenter {
 					int e = adjStart[fragOf[p.a] + 1]++;
 					adjOther[e] = p.b;
 					adjArea[e] = p.area();
-					sFace[e] = i;
 					e = adjStart[fragOf[p.b] + 1]++;
 					adjOther[e] = p.a;
 					adjArea[e] = p.area();
-					sFace[e] = i;
 				}
 				pos = i;
 				if (i == np) {
@@ -1434,7 +1430,7 @@ public final class AircSegmenter {
 				}
 				pos = u;
 				if (u == nu) {
-					fragOf = sOrder = sAcc = sStamp = sVal = sFirst = sDoom = sBig = sFace = null;
+					fragOf = sOrder = sAcc = sStamp = sVal = sFirst = sDoom = null;
 					sDone = null;
 					sKey = null;
 					statsStage = 0;
@@ -1490,37 +1486,6 @@ public final class AircSegmenter {
 						}
 						sAcc[r] += adjArea[e];
 					}
-					// the opening the remainder would leave towards a pool: its faces on that pool that hang together, the largest
-					// such lot (two holes into one space are two openings); all of them where there are too many to pair up
-					final int from = adjStart[f], deg = adjStart[f + 1] - from;
-					for (int i = 0; i < count; i++) sBig[sNear[i]] = sAcc[sNear[i]];
-					if (count > 1 && deg <= sPart.length) {
-						for (int i = 0; i < deg; i++) {
-							sPart[i] = i;
-							sPartArea[i] = 0;
-							int r = rfind(adjOther[from + i]);
-							sPartRoot[i] = sDone[r] ? r : -1;
-						}
-						for (int i = 0; i < deg; i++) {
-							if (sPartRoot[i] < 0) continue;
-							for (int j = i + 1; j < deg; j++) {
-								if (sPartRoot[j] != sPartRoot[i]) continue;
-								int a = i, b = j;
-								while (sPart[a] != a) a = sPart[a];
-								while (sPart[b] != b) b = sPart[b];
-								if (a != b && touching(portals.get(sFace[from + i]), portals.get(sFace[from + j]))) sPart[Math.max(a, b)] = Math.min(a, b);
-							}
-						}
-						for (int i = 0; i < count; i++) sBig[sNear[i]] = 0;
-						for (int i = 0; i < deg; i++) {
-							if (sPartRoot[i] < 0) continue;
-							int a = i;
-							while (sPart[a] != a) a = sPart[a];
-							sPartArea[a] += adjArea[from + i];
-							if (sPartArea[a] > sBig[sPartRoot[i]]) sBig[sPartRoot[i]] = sPartArea[a];
-						}
-						left -= (long) deg * deg;
-					}
 					// pools with more between them than a neck may be are reckoned as one
 					if (count > sGroup.length) sGroup = new int[sNear.length];
 					for (int i = 0; i < count; i++) sGroup[i] = dfind(sNear[i]);
@@ -1540,7 +1505,7 @@ public final class AircSegmenter {
 							// what would lie between the two once the remainder is x's
 							int t = 0, wy = 0;
 							for (int q = j; q < count; q++) if (sGroup[q] == gy) {
-								t += sBig[sNear[q]];
+								t += sAcc[sNear[q]];
 								wy = Math.max(wy, rCert[sNear[q]]);
 								for (int e = 0; e < count; e++) if (sGroup[e] == gx) t += between(sNear[e], sNear[q]);
 							}
@@ -2060,6 +2025,7 @@ public final class AircSegmenter {
 	private long refineJoin(long left) {
 		int total = tooBigN + failedN;
 		int i = pos;
+		final int before = joined;
 		for (; i < total && left > 0; i++, left--) {
 			if (i < tooBigN) {
 				AircPortal p = portals.get(bet[tooBig[i]]);
@@ -2069,6 +2035,7 @@ public final class AircSegmenter {
 				rjoin(r, rPartner[r]);
 			}
 		}
+		judged += joined - before;
 		pos = i;
 		if (i == total) {
 			if (merges == 0 || ++rround == REFINE_ROUNDS) {
