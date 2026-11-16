@@ -54,3 +54,5 @@
 - [TK-015](TK-015-ship-anchored-effects.md)：船上效果跟船——shipId + 船坞坐标、客户端每帧按渲染变换解析（光束跟不上高速飞机）；远射只测已加载船与地形、异步租约不同步加载；光矛首用，其余效果待迁移。
 
 - [TK-016](TK-016-vs-contraption-transition.md)：VS 船 ↔ Create 结构切换、船上的结构/船上的船、挂接脱离、AI 航母（吊机/起落架/AI 坦克/AI 船经验汇总：原子事务、守恒清单、船号身份、父先子后、交接幽灵、钉哈希 5 类）；先验卡，P1-0 待取证。
+
+- [TK-017](TK-017-real-game-test-in-container.md)：容器里跑真游戏做回归（Forge 47.2.0 + VS 2.3 + Create，xvfb 软件渲染，测试模组 = 真源码 + 替身，脚本化场景出日志和截图），以及玩家实机怎么查（`/radar_airc`、`here`、对照开关）；脚本在 `tools/ai/airc/realvs/`。
