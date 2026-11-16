@@ -476,6 +476,7 @@ public final class CityChecks {
         CityTowerChecks.gates(s0, p, plan);         // CITY-38: the town's high buildings
         CityGapChecks.gates(s0, p, plan);           // CITY-39: no ground left far from every street
         CityBlockChecks.gates(s0, p, plan);         // CITY-40: the capital's street walls, its diagonal avenues
+        CityYardChecks.gates(s0, p, plan);          // CITY-41: the yards' buildings: reached, lit, clear
         CityPortChecks.gates(s, p, plan);            // CITY-27: a bay's or an estuary's great port
         CityFreightChecks.gates(s, p, plan);         // CITY-28: the great port's freight line off the station
         CityStyleChecks.gates(s, p, plan);           // CITY-30: the town's style by its ground

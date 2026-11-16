@@ -400,11 +400,11 @@ public final class CityPlanner {
      * its snapshot after a restart, and another planner would give another plan over the half-built one. Raise this whenever a
      * change alters the plan for the same snapshot and seed.
      */
-    public static final int VERSION = 46;  // CITY-40: the capital's grid no side street alongside another nearer than a block of two rows of houses back to back; a turned house on a diagonal front its door in a bay (v45: CITY-39: the ground far from every street given a street of its own (gap streets: the sectors a bay or a pond cut off the rings) (v44: CITY-38: high buildings - the capital 4, a big town 1 - near the middle on the main street, the square and the avenues (v43: CITY-37: a few lots in every town a building site (a pit, piles, walls going up, topped out) (v42: CITY-36: the land round the town as its biome has it - woods, a tree row on the road out, reeds and willows by the water, boulders, dry plants - written softly in the game; earthworks turfed and fields hedged as the land is (v41: CITY-35: every town's edge uneven, not the capital's alone (v40: CITY-34: the grade given back where nothing is built, the capital's rings round its old town only, a grid of blocks beyond out to an uneven edge (radius 300), fields round the town, a tram's span wire only on two masts (v39 and v38 made again as they were: forVersion) (v39: CITY-32: the main street wider (carriageway 13 for 9; a v38 plan is made again as it was: forVersion) (v38: PL-016 S4a: every town's air defence (2 heavy + 3 light pairs), the capital's 20 guns (7 light pairs, it had 10), the guns' muzzles in the plan (v37: CITY-30: the town's style by its ground (v36: CITY-29: the quay on two levels, a marina; v35: CITY-28: the great port's freight line off the station; v34: CITY-27: a bay's or an estuary's great port; v33: CITY-26 (in the game): the plants of ground cut or filled cleared, crane girders joined, a landmark's door along the compass; v32: CITY-26: the ground graded first, slopes run out, steps faced, shores walled and railed, more bridges; v31: CITY-24: the capital's round square, its landmark, avenues and their streets; v30: CITY-21 §11: a street making for its goal no longer circles a knoll; v29: ground made for the airport, its banks, swamps drained, leaks onto it closed; CITY-21 §10: levelled harder; CITY-23: the terminal within; CITY-22: the airport's facilities; CITY-21: the capital's airport; CITY-20: a bigger port; CITY-19: the naval base's own buildings; CITY-18: port-town buildings, roof slots closed; CITY-17: a railway station in every town; CITY-16: junctions paved, step slabs, masonry faces, radius 120; CITY-15: furnished, stairs, doors)))))))))
+    public static final int VERSION = 47;  // CITY-41: the yards behind the houses built on - workshops, stables and storehouses, a path to each from the street (v46: CITY-40: the capital's grid no side street alongside another nearer than a block of two rows of houses back to back; a turned house on a diagonal front its door in a bay (v45: CITY-39: the ground far from every street given a street of its own (gap streets: the sectors a bay or a pond cut off the rings) (v44: CITY-38: high buildings - the capital 4, a big town 1 - near the middle on the main street, the square and the avenues (v43: CITY-37: a few lots in every town a building site (a pit, piles, walls going up, topped out) (v42: CITY-36: the land round the town as its biome has it - woods, a tree row on the road out, reeds and willows by the water, boulders, dry plants - written softly in the game; earthworks turfed and fields hedged as the land is (v41: CITY-35: every town's edge uneven, not the capital's alone (v40: CITY-34: the grade given back where nothing is built, the capital's rings round its old town only, a grid of blocks beyond out to an uneven edge (radius 300), fields round the town, a tram's span wire only on two masts (v39 and v38 made again as they were: forVersion) (v39: CITY-32: the main street wider (carriageway 13 for 9; a v38 plan is made again as it was: forVersion) (v38: PL-016 S4a: every town's air defence (2 heavy + 3 light pairs), the capital's 20 guns (7 light pairs, it had 10), the guns' muzzles in the plan (v37: CITY-30: the town's style by its ground (v36: CITY-29: the quay on two levels, a marina; v35: CITY-28: the great port's freight line off the station; v34: CITY-27: a bay's or an estuary's great port; v33: CITY-26 (in the game): the plants of ground cut or filled cleared, crane girders joined, a landmark's door along the compass; v32: CITY-26: the ground graded first, slopes run out, steps faced, shores walled and railed, more bridges; v31: CITY-24: the capital's round square, its landmark, avenues and their streets; v30: CITY-21 §11: a street making for its goal no longer circles a knoll; v29: ground made for the airport, its banks, swamps drained, leaks onto it closed; CITY-21 §10: levelled harder; CITY-23: the terminal within; CITY-22: the airport's facilities; CITY-21: the capital's airport; CITY-20: a bigger port; CITY-19: the naval base's own buildings; CITY-18: port-town buildings, roof slots closed; CITY-17: a railway station in every town; CITY-16: junctions paved, step slabs, masonry faces, radius 120; CITY-15: furnished, stairs, doors))))))))))
 
     /** CITY-32: a town planned by this version or by v39 / v38, whose plan this planner makes again exactly (forVersion). */
     public static boolean compatible(int version) {
-        return version == VERSION || version == 45 || version == 44 || version == 43 || version == 42 || version == 41 || version == 40 || version == 39 || version == 38;
+        return version == VERSION || version == 46 || version == 45 || version == 44 || version == 43 || version == 42 || version == 41 || version == 40 || version == 39 || version == 38;
     }
 
     /** CITY-32: the parameters a town planned by {@code version} was planned with (v38: the main street as wide as the others). */
@@ -558,6 +558,7 @@ public final class CityPlanner {
             plan.log.add("landmarks: church " + (1 - churches) + ", park " + (1 - parks) + ", tram stops " + (2 - tramStops) + ", factories " + (factoriesWanted - factories)
                     + "; tram rails " + (riverTown ? tramAlong(main, hw) : tram(main, hw)) + "; corner details " + corners(hw) + (p.version >= 46 ? "; door bays " + doorBays : ""));
         }
+        if (p.version >= 47 && !p.mut(CityParams.MUT_NO_YARDS) && (p.capital || p.radius >= YARD_TOWN_RADIUS)) yards();   // CITY-41: once every lot stands
         spanBridges();
         for (Runnable r : later) r.run();
         // CITY-16 (user 11-03 screenshots: "路与路之间的衔接不是很好", doors on a hill above a strip of earth and grass steps): the
@@ -1890,6 +1891,173 @@ public final class CityPlanner {
         }
         return null;
     }
+
+    /**
+     * CITY-41 (v47; user 11-16 "可以 那就照你的来" to CITY-40's offer: the blocks deeper now, their back gardens large - "可以在大院子里
+     * 放后屋或作坊"): the yards behind the houses built on, as a town block of 1900 had its Hinterhof - the workshop, the row of stables
+     * or coach houses, the storehouse with its hoist (CityYards) - in the capital and a town of YARD_TOWN_RADIUS and more, once every
+     * lot stands. A yard building stands on free ground YARD_STREET to YARD_DEEP from every street (within a block: ground farther out
+     * no street serves is CITY-39's, left to its gap streets), YARD_BACK from every house (a yard
+     * strip behind the back walls) and more than YARD_WATER from the water (its shore is walled after), YARD_GAP clear round it; its door faces a cell from which a yard path of YARD_PATH steps at most
+     * runs over the free ground (a step of a block at most from one to the next, as it lies) between the houses to a street at its
+     * level; the path is paved (a front path's paving), the building's floor a block over the path's end. Nearest the town's middle
+     * first, the kind the town has fewest of first (largest size that fits), YARDS_CAPITAL / YARDS_TOWN at most. Draws no random
+     * numbers (its choices hashed from the place).
+     */
+    public static final int YARD_STREET = 4, YARD_BACK = 2, YARD_GAP = 2, YARD_PATH = 48, YARDS_CAPITAL = 60, YARDS_TOWN = 10, YARD_TOWN_RADIUS = 150, YARD_WATER = 5, YARD_DEEP = GAP_REACH + 8;
+    private static final int[][] DIR4 = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};   // facing 0 N, 1 E, 2 S, 3 W
+
+    private void yards() {
+        int span = (int) Math.ceil(p.radius * (1 + Math.max(EDGE_OUT, TOWN_EDGE_OUT))) + 4, size = 2 * span + 1, x0 = cx - span, z0 = cz - span, n = size * size;
+        int cap = p.capital ? YARDS_CAPITAL : YARDS_TOWN, placed = 0, pathCells = 0;
+        int[] count = new int[CityYards.KINDS.length];
+        java.util.function.UnaryOperator<String> colour = p.mut(CityParams.MUT_PLAIN_GROUNDS) || p.mut(CityParams.MUT_MONOTONE) ? null
+                : st -> CityHouses.recolour(st, WALLS[wallTown], ROOFS_T[roofTown], quartzTown);
+        int[] dS = new int[n], dL = new int[n], dW = new int[n], par = new int[n], queue = new int[n], sum = new int[(size + 1) * (size + 1)];
+        yardPar = par;
+        boolean[] walk = new boolean[n];
+        int[] gr = new int[n], dWet = new int[n];
+        for (int k = 0; k < n; k++) gr[k] = g(x0 + k % size, z0 + k / size);
+        // the water kept YARD_WATER off (its shore is walled and railed after: CityShores; an eave over it wrote in the river)
+        {
+            int head = 0, tail = 0;
+            java.util.Arrays.fill(dWet, Integer.MAX_VALUE);
+            for (int k = 0; k < n; k++) { int x = x0 + k % size, z = z0 + k / size; if (wet(x, z) && t.wet(x, z) || water(x, z)) { dWet[k] = 0; queue[tail++] = k; } }
+            grid4(dWet, queue, head, tail, size, null, null, YARD_WATER + 1);
+        }
+        // the distance to a street over the land (not over the water, not to a yard path: those are paved as this goes on), YARD_DEEP
+        // at most for a yard building
+        int[] dR = new int[n];
+        {
+            int head = 0, tail = 0;
+            boolean[] dry = new boolean[n];
+            for (int k = 0; k < n; k++) dry[k] = dWet[k] != 0;
+            java.util.Arrays.fill(dR, Integer.MAX_VALUE);
+            for (int k = 0; k < n; k++) if (plan.street.containsKey(CityPlan.cell(x0 + k % size, z0 + k / size))) { dR[k] = 0; queue[tail++] = k; }
+            yardPar = null;                                      // no parents kept: a distance only
+            grid4(dR, queue, head, tail, size, dry, new int[n], YARD_DEEP + 1);
+            yardPar = par;
+        }
+        // the door-outside cells in order: nearest the middle first (ties by place)
+        Integer[] order = new Integer[n];
+        for (int k = 0; k < n; k++) order[k] = k;
+        java.util.Arrays.sort(order, java.util.Comparator.comparingDouble((Integer k) -> Math.hypot(k % size + x0 - cx, k / size + z0 - cz)).thenComparingInt(k -> k));
+        int cursor = 0;
+        while (placed < cap) {
+            // the fields: free ground to walk, distance to a street and to a lot (over the grid), a yard path's steps to a street
+            int head = 0, tail = 0;
+            java.util.Arrays.fill(dS, Integer.MAX_VALUE);
+            java.util.Arrays.fill(dL, Integer.MAX_VALUE);
+            java.util.Arrays.fill(dW, Integer.MAX_VALUE);
+            for (int k = 0; k < n; k++) {
+                int x = x0 + k % size, z = z0 + k / size;
+                long c = CityPlan.cell(x, z);
+                walk[k] = !plan.street.containsKey(c) && gapFree(x, z, c);
+                if (plan.street.containsKey(c)) { dS[k] = 0; queue[tail++] = k; }
+            }
+            grid4(dS, queue, head, tail, size, null, null, Integer.MAX_VALUE);
+            head = 0; tail = 0;
+            for (int k = 0; k < n; k++) if (lots.contains(CityPlan.cell(x0 + k % size, z0 + k / size))) { dL[k] = 0; queue[tail++] = k; }
+            grid4(dL, queue, head, tail, size, null, null, Integer.MAX_VALUE);
+            head = 0; tail = 0;
+            for (int k = 0; k < n; k++) {
+                if (!walk[k]) continue;
+                int kx = k % size, kz = k / size;
+                for (int[] d : DIR4) {
+                    Integer sl = plan.street.get(CityPlan.cell(x0 + kx + d[0], z0 + kz + d[1]));
+                    if (sl != null && Math.abs(sl - gr[k]) <= 1) { dW[k] = 0; par[k] = -1; queue[tail++] = k; break; }
+                }
+            }
+            grid4(dW, queue, head, tail, size, walk, gr, YARD_PATH);
+            // where a yard building may stand, as prefix sums (a rect tested whole at once)
+            for (int j = 0; j < size; j++)
+                for (int i = 0; i < size; i++) {
+                    int k = j * size + i;
+                    boolean site = walk[k] && dS[k] >= YARD_STREET && dR[k] <= YARD_DEEP && dL[k] >= YARD_BACK && dWet[k] > YARD_WATER;
+                    sum[(j + 1) * (size + 1) + i + 1] = (site ? 1 : 0) + sum[j * (size + 1) + i + 1] + sum[(j + 1) * (size + 1) + i] - sum[j * (size + 1) + i];
+                }
+            int got = -1;
+            int[] bestRect = null;
+            int bestKind = -1, bestFacing = -1;
+            for (; cursor < n && got < 0; cursor++) {
+                int o = order[cursor];
+                if (dW[o] == Integer.MAX_VALUE) continue;
+                int ox = o % size, oz = o / size;
+                long hh = CityYards.mix(seed ^ 0x9A4DL, ox + x0, oz + z0);
+                Integer[] kinds = {0, 1, 2};
+                final int[] cnt = count;
+                java.util.Arrays.sort(kinds, java.util.Comparator.comparingInt((Integer kk) -> cnt[kk]).thenComparingInt(kk -> Math.floorMod(kk + (int) (hh & 3), 3)));
+                search:
+                for (int fi = 0; fi < 4; fi++) {
+                    int f = (int) ((fi + (hh >>> 3)) & 3);
+                    int dx = ox - DIR4[f][0], dz = oz - DIR4[f][1];             // the door: the front wall's middle, behind the outside cell
+                    int[] a = DIR4[(f + 1) % 4];
+                    for (int kind : kinds)
+                        for (int[] wd : CityYards.SIZES[kind]) {
+                            int w = wd[0], d = wd[1], du = w / 2;
+                            int ia = dx + a[0] * (-du) - DIR4[f][0] * 0, ja = dz + a[1] * (-du);
+                            int ib = dx + a[0] * (w - 1 - du) - DIR4[f][0] * (d - 1), jb = dz + a[1] * (w - 1 - du) - DIR4[f][1] * (d - 1);
+                            int i0 = Math.min(ia, ib), i1 = Math.max(ia, ib), j0 = Math.min(ja, jb), j1 = Math.max(ja, jb);
+                            if (i0 < 0 || j0 < 0 || i1 >= size || j1 >= size) continue;
+                            int area = sum[(j1 + 1) * (size + 1) + i1 + 1] - sum[j0 * (size + 1) + i1 + 1] - sum[(j1 + 1) * (size + 1) + i0] + sum[j0 * (size + 1) + i0];
+                            if (area != (i1 - i0 + 1) * (j1 - j0 + 1)) continue;
+                            int[] rect = {i0 + x0, j0 + z0, i1 + x0, j1 + z0};
+                            if (!relief(rect, gr[o])) continue;
+                            boolean clash = false;                       // the yard path not through the building
+                            for (int q = o; q != -1 && !clash; q = par[q]) if (q % size >= i0 && q % size <= i1 && q / size >= j0 && q / size <= j1) clash = true;
+                            if (clash) continue;
+                            got = o; bestRect = rect; bestKind = kind; bestFacing = f;
+                            break search;
+                        }
+                }
+            }
+            if (got < 0) break;
+            int lev = gr[got], floor = lev + 1;
+            foundation(bestRect, floor);
+            plan.yards.add(CityYards.build(plan, bestKind, bestRect, floor, bestFacing, CityYards.mix(seed ^ 0x9A4EL, bestRect[0], bestRect[1]), colour));
+            for (int x = bestRect[0] - YARD_GAP; x <= bestRect[2] + YARD_GAP; x++)       // clear round it
+                for (int z = bestRect[1] - YARD_GAP; z <= bestRect[3] + YARD_GAP; z++) {
+                    long c = CityPlan.cell(x, z);
+                    if (!lots.contains(c) && !plan.street.containsKey(c)) taken.add(c);
+                }
+            if (!p.mut(CityParams.MUT_YARD_NO_PATH))
+                for (int q = got; q != -1; q = par[q]) {
+                    long pc = CityPlan.cell(q % size + x0, q / size + z0);
+                    if (!plan.street.containsKey(pc)) plan.yardPaths.add(pc);
+                    pave(pc, gr[q]);
+                    pathCells++;
+                }
+            count[bestKind]++;
+            placed++;
+            cursor--;                                            // the same door cell again: another facing may fit beside it
+        }
+        plan.log.add("yards: " + placed + " (" + CityYards.KINDS[0] + " " + count[0] + ", " + CityYards.KINDS[1] + " " + count[1] + ", " + CityYards.KINDS[2] + " " + count[2] + "), paths " + pathCells + " columns");
+    }
+
+    /**
+     * CITY-41: a breadth-first spread over the grid (4 ways) from the queued cells: plain distance, or (walk given) over walkable cells
+     * a block of rise at most from one to the next ({@code gr}), its parents in {@code par} - the yard path's - up to {@code max}.
+     */
+    private void grid4(int[] dist, int[] queue, int head, int tail, int size, boolean[] walk, int[] gr, int max) {
+        int[] par = walk == null ? null : yardPar;
+        while (head < tail) {
+            int k = queue[head++], kx = k % size, kz = k / size;
+            if (dist[k] >= max) continue;
+            for (int[] d : DIR4) {
+                int nx = kx + d[0], nz = kz + d[1];
+                if (nx < 0 || nz < 0 || nx >= size || nz >= size) continue;
+                int m = nz * size + nx;
+                if (dist[m] != Integer.MAX_VALUE) continue;
+                if (walk != null && (!walk[m] || Math.abs(gr[m] - gr[k]) > 1)) continue;
+                dist[m] = dist[k] + 1;
+                if (par != null) par[m] = k;
+                queue[tail++] = m;
+            }
+        }
+    }
+
+    /** CITY-41: the yard paths' parents (the grid's, shared with yards()). */
+    private int[] yardPar;
 
     /** CITY-24b: how far a street goes from the square's middle. */
     private double far(CityPlan.Street st) {
@@ -7291,7 +7459,13 @@ public final class CityPlanner {
                     add.put(q, lev);
                 }
             }
-            for (Map.Entry<Long, Integer> e : add.entrySet()) { pave(e.getKey(), e.getValue()); n++; }
+            for (Map.Entry<Long, Integer> e : add.entrySet()) {
+                long q = e.getKey();
+                for (int[] d : CityAngled.STEP)                    // CITY-41: a pocket closed beside a yard path is part of it
+                    if (plan.yardPaths.contains(CityPlan.cell(CityPlan.cellX(q) + d[0], CityPlan.cellZ(q) + d[1]))) { plan.yardPaths.add(q); break; }
+                pave(q, e.getValue());
+                n++;
+            }
             if (add.isEmpty()) break;
         }
         return n;
