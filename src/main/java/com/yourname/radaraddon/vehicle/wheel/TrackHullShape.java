@@ -27,14 +27,17 @@ public final class TrackHullShape {
 	public final int[] bounds;
 	/** 扫的那个服务端 tick。 */
 	public final long tick;
+	/** GT-1 R3 本船有碰撞箱的方块实际范围 {minX, minY, minZ, maxX, maxY, maxZ}（船坞坐标，含两端；{@link TrackFoliage} 用）。 */
+	public final int[] extent;
 
-	private TrackHullShape(int fx, int fz, double[] front, double[] rear, int[] bounds, long tick) {
+	private TrackHullShape(int fx, int fz, double[] front, double[] rear, int[] bounds, long tick, int[] extent) {
 		this.fx = fx;
 		this.fz = fz;
 		this.front = front;
 		this.rear = rear;
 		this.bounds = bounds;
 		this.tick = tick;
+		this.extent = extent;
 	}
 
 	/**
@@ -46,7 +49,12 @@ public final class TrackHullShape {
 		int sign = alongX ? fx : fz;
 		// (横向, 高度) → {最前那块沿车头的坐标, 最后那块}（按 sign × 坐标比）
 		TreeMap<Long, int[]> lines = new TreeMap<>();
+		int[] ext = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
 		for (int i = 0; i + 2 < blocks.length; i += 3) {
+			for (int k = 0; k < 3; k++) {
+				ext[k] = Math.min(ext[k], blocks[i + k]);
+				ext[k + 3] = Math.max(ext[k + 3], blocks[i + k]);
+			}
 			int a = alongX ? blocks[i] : blocks[i + 2], lat = alongX ? blocks[i + 2] : blocks[i], y = blocks[i + 1];
 			long key = ((long) lat << 32) ^ (y & 0xFFFFFFFFL);
 			int[] e = lines.get(key);
@@ -66,7 +74,7 @@ public final class TrackHullShape {
 				re.add(alongX ? new double[]{faceR, y, lat} : new double[]{lat, y, faceR});
 			}
 		}
-		return new TrackHullShape(fx, fz, flat(fr), flat(re), bounds == null ? new int[0] : bounds.clone(), tick);
+		return new TrackHullShape(fx, fz, flat(fr), flat(re), bounds == null ? new int[0] : bounds.clone(), tick, ext);
 	}
 
 	private static double[] flat(List<double[]> pts) {

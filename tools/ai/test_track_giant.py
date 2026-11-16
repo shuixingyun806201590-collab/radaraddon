@@ -298,6 +298,31 @@ public class GiantPlaceCheck {
     ok(skOk, "负重轮打坏：外形 = 整段平底三个圆、减震只能压到静载（不是纯硬底：纯硬底一侧全坏时车身弹跳）");
     double staticHub = wk.anchorY - wk.travel + wk.sag * wk.travel;
     ok(Math.abs(staticHub - wk.radius) < 1e-9 && Math.abs(staticHub - 1.0) < 1e-9, "负重轮打坏：压到静载时圆底 = 部件方块底（轮心在部件底上 1 格、半径 1 格）");
+    // 11 推平软方块（TrackFoliage）：树叶硬度是原版 float 0.2f（变 double 0.2000000030）也算软；玻璃 0.3、天然地形、方块实体、受保护的不算
+    TrackCrushBlock leaf = TrackCrushBlock.of((double) 0.2f, 1), glass = TrackCrushBlock.of(0.3, 1), dirt = TrackCrushBlock.of(0.2, 1, true);
+    TrackCrushBlock nest = new TrackCrushBlock(true, false, false, false, true, true, 0.3, 1, false, false);
+    TrackCrushBlock guarded = new TrackCrushBlock(true, false, false, false, false, true, 0.2, 1, false, true);
+    ok(TrackFoliage.soft(leaf) && !TrackFoliage.soft(glass) && !TrackFoliage.soft(dirt) && !TrackFoliage.soft(nest) && !TrackFoliage.soft(guarded),
+        "推平软方块：树叶（0.2f）算，玻璃 / 天然地形 / 方块实体 / 保护区不算");
+    ok(TrackFoliage.ahead(0.3) == 0.0 && TrackFoliage.ahead(5.0) > TrackFoliage.AHEAD_BASE && TrackFoliage.ahead(100.0) == TrackFoliage.AHEAD_MAX,
+        "推平软方块：停着只拆贴着的，开起来往前扫、封顶");
+    TrackCrushWorld allLeaves = new TrackCrushWorld() {
+      public boolean loaded(int x, int y, int z) { return true; }
+      public boolean solid(int x, int y, int z) { return true; }
+      public double top(int x, int y, int z) { return 1.0; }
+      public TrackCrushBlock block(int x, int y, int z, int thick) { return leaf; }
+    };
+    WheelBodyState still = new WheelBodyState(new WheelVec(0.5, 64.0, 0.5), new WheelVec(0.5, 64.0, 0.5), WheelFrame.IDENTITY, WheelVec.ZERO, WheelVec.ZERO, 1000.0);
+    int[] noBlocks = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
+    int[] huge = {-4000, 0, -4000, 4000, 255, 4000};
+    java.util.List<int[]> one = TrackFoliage.cells(allLeaves, new int[]{0, 64, 0, 0, 64, 0}, 1, 0, still);
+    ok(TrackFoliage.cells(allLeaves, noBlocks, 1, 0, still).isEmpty() && TrackFoliage.cells(allLeaves, huge, 1, 0, still).isEmpty()
+        && !one.isEmpty() && one.size() <= TrackFoliage.MAX_PER_TICK,
+        "推平软方块：船形没方块 / 外框过大不扫（不在主线程扫一大片）；正常船形贴着的树叶拆、每 tick 封顶");
+    // 12 碾压补速度四参：往前补不把重心补过 target；减速照原式
+    double up3 = TrackCrush.restore(7.62, 0.19, 7.66), up4 = TrackCrush.restore(7.62, 0.19, 7.66, 2.69);
+    ok(Math.abs(up3 - 7.43) < 1e-9 && Math.abs(up4 - (7.62 - 2.69)) < 1e-9 && TrackCrush.restore(2.0, 3.0, 3.0, 3.0) == TrackCrush.restore(2.0, 3.0, 3.0),
+        "碾压补速度：接触点被顶住、重心还在走时只补到 target（三参会多补 " + String.format("%.2f", 2.69 + up3 - 7.62) + " m/s）；减速同三参");
     System.out.println("END " + bad);
   }
 }
@@ -321,7 +346,9 @@ def place_checks(jdk):
         stub.write_text("package com.yourname.radaraddon.vehicle.wheel;\nfinal class GiantGeom {\n static final double T = %s;\n}\n" % t, encoding="utf-8")
         h = Path(folder) / "GiantPlaceCheck.java"
         h.write_text(PLACE, encoding="utf-8")
-        src = [SRC / f"{x}.java" for x in list(tta.PURE) + ["GiantKind", "GiantSnap", "GiantShoe"]]
+        names = list(dict.fromkeys(list(tta.PURE) + ["GiantKind", "GiantSnap", "GiantShoe", "TrackFoliage", "WheelBodyState", "TrackCrush",
+                                                     "TrackCrushTier", "TrackCrushBlock", "TrackCrushVerdict", "TrackCrushWorld", "TrackCrushCandidate"]))
+        src = [SRC / f"{x}.java" for x in names]
         r = subprocess.run([javac, "-encoding", "UTF-8", "-d", folder, *map(str, src), str(stub), str(h)], capture_output=True, text=True)
         if r.returncode != 0:
             check(False, "GT-1 R3 放置检查编译：" + r.stderr[-800:])
@@ -351,7 +378,16 @@ def place_checks(jdk):
           "GT-1 R3 负重轮打坏：不驱动、仍接地（方块底托着，GiantShoe.skid），不再 TRACK_LOST 不接地")
     check("mc.player.getMainHandItem().isEmpty() && GiantPlacement.kindOf(mc.player.getOffhandItem()) != null" in prev,
           "GT-1 R3 预览框只画右键真会放的那只手（主手拿别的东西时不画副手的框）")
-    for n in ("GiantSnap", "GiantShoe"):
+    samp = rd("TrackHullSampler")
+    ind = (ROOT / "src/main/java/com/yourname/radaraddon/vs2/VsWheelInducer.java").read_text(encoding="utf-8")
+    svc = rd("TrackCrushService")
+    check("ind.giantTrack()" in samp and "TrackFoliage.cells(new TrackCrushLevel(sl), shape.extent, shape.fx, shape.fz, pose)" in samp
+          and "sl.destroyBlock(new BlockPos(c[0], c[1], c[2]), false)" in samp and "giantTrack = hasGiantTrack(specs);" in ind,
+          "GT-1 R3 主线程推平软方块：只给装着巨型履带的车，拆法同碾压（不掉落）")
+    check("TrackCrush.restore(imp[5], v.x * dx + v.z * dz, imp[6], com == null ? Double.NaN : com.x * dx + com.z * dz)" in svc,
+          "GT-1 R3 碾压补速度给重心速度（四参，不越补越快）")
+    check("if (c.giant() && v.count() > 0) fell(" in rd("TrackCrushPlan"), "GT-1 R3 巨型档整根倒（同料上下一起拆，不留悬空 / 车底下的一截）")
+    for n in ("GiantSnap", "GiantShoe", "TrackFoliage"):
         body = rd(n)
         check("import net.minecraft" not in body and not re.search(r"^\s+(public |private |protected )?(static )?(final )?(class|record|enum) ", body, re.M),
               f"{n} 纯类（不碰 Minecraft）、无嵌套类型")
