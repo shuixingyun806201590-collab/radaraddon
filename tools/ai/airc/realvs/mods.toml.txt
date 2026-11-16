@@ -1,0 +1,14 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="self-test"
+[[mods]]
+modId="radaraddon"
+version="0.0.0-airc-selftest"
+displayName="AIRC self-test"
+description="The air chambers of radaraddon with a stand-in for Valkyrien Skies"
+[[dependencies.radaraddon]]
+modId="valkyrienskies"
+mandatory=true
+versionRange="[2.3.0-beta.10,)"
+ordering="AFTER"
+side="BOTH"
