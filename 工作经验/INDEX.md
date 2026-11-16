@@ -9,7 +9,7 @@
 - `阵面朝向 收放卡住 BB动画 倾斜拼接 紫黑缺材质`→[阵面](lessons/fixed-array-modeling.md)
 - `ECS 天线 余迹`→[观测授权](lessons/ecs-observation-authority.md)/[ECS-2](lessons/ecs2-reset.md)；`友弹被拦 电台`→[IFF](lessons/iff1.md)/[台](lessons/radio-net.md)
 - `实物弹药 实扣 断链 挂架 假发射 跨世界`→[R2武器](lessons/ds-weapon-facts.md)
-- `缺面 负缩放 开翼 挂架 红石 垂发 翻转 黑影`→[占位](lessons/fleet-model-rendering.md)；[贴图闪](lessons/zfight.md)；`操作台走线 3D部件`→[A3](lessons/console-3d-backwire.md)
+- `缺面 负缩放 开翼 挂架 红石 垂发 翻转 黑影`→[占位](lessons/fleet-model-rendering.md)；[贴图闪](lessons/zfight.md)；`透缝 孤立灰板 省面`→[封闭](lessons/block-model-closed-hull.md)；`操作台走线 3D部件`→[A3](lessons/console-3d-backwire.md)
 - `半球坑 480 限额 船心补炸 穿甲方洞 核爆拉块 接触存档`→[破坏](lessons/weapon-destruction.md)；PvP船没坑→[绝对R](lessons/absolute-destruction-radius.md)；重弹→[卡](../docs/ai/tasks/2026-10-25-heavy-bombs-ingame.md)/[UMPK](lessons/fab-umpk-glide.md)/[原创](lessons/art-bombs.md)/[六发舱缺面](lessons/kg-model-fit.md)；`5分钟才坏 卡死 rays=128`→[调度](lessons/destruction-queue-latency.md)/[防空](lessons/aadmg.md)/[射线](lessons/blast-rays.md)
 - `光电卡手 假锁 解锁误发 无人机横滚 串弹`→[光电](lessons/eo-observation-authority.md)
 - `导弹过靶 AGM回追 关车悬停`→[气动](lessons/missile-aero-energy.md)；`弹入海`→[海面](lessons/fleet-sea-level.md)；`目标点-64 抢锁`→[ONX](lessons/onx-target-point.md)
