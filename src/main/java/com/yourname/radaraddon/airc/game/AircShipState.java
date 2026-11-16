@@ -37,6 +37,8 @@ final class AircShipState {
 	/** (Long ago, but not so far back that a difference of ticks overflows.) */
 	long seaTick = -1_000_000_000L, sentTick = -1_000_000_000L, heardTick = -1_000_000_000L, savedTick;
 	boolean unsent = true, unsaved;
+	/** Per pool: a pocket of a few cells with no opening to anywhere (it holds no water). */
+	boolean[] pocket = new boolean[0];
 	/** The ship's inducer has been told of water weighing on it (it is told once more when the water has gone). */
 	boolean loaded;
 	/** After a failed tick the ship is left alone until then; how often it has failed since its hull was last cut. */
