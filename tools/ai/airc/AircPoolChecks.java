@@ -290,6 +290,7 @@ final class AircPoolChecks {
 		floorPlans();
 		sharedDoors();
 		blasts();
+		hitsKept();
 		neckRule();
 		orientations();
 		oracle();
@@ -763,6 +764,40 @@ final class AircPoolChecks {
 	 * of a box in it): by the rule nothing can then be joined to it across one flat opening. Two rooms that both stand must not be one
 	 * pool. (Rooms that do not stand may be: a hole as wide as the room makes them one space.)
 	 */
+	/**
+	 * How finely the damaged hulls are cut, as one number: 90 hulls of decks, 30 hits of 1 to 5 cells a side each, the pools left
+	 * added up. The rules of the settling (which pool a remainder is given to, what already lies between two pools, pools that
+	 * will hardly stay two) each cost pools here when broken; the number is what r6 gives as delivered, and may only go up.
+	 */
+	static void hitsKept() {
+		long pools = 0;
+		int hits = 0, notNecks = 0;
+		for (int seed = 0; seed < 90; seed++) {
+			Model m = decks(73000 + seed, 2 + seed % 2);
+			Random r = new Random(seed);
+			for (int shot = 0; shot < 30; shot++) {
+				int size = 1 + r.nextInt(5), x = 1 + r.nextInt(m.X - 1 - size), y = 1 + r.nextInt(m.Y - 1 - size), z = 1 + r.nextInt(m.Z - 1 - size);
+				Model d = new Model(m.X, m.Y, m.Z);
+				System.arraycopy(m.solid, 0, d.solid, 0, m.solid.length);
+				System.arraycopy(m.door, 0, d.door, 0, m.door.length);
+				for (int yy = y; yy < y + size; yy++) for (int zz = z; zz < z + size; zz++) for (int xx = x; xx < x + size; xx++) {
+					int c = d.i(xx, yy, zz);
+					if (d.solid[c]) {
+						d.solid[c] = false;
+						d.door[c] = true;
+					}
+				}
+				AircTopology t = AircSegmenter.run(d.grid());
+				pools += t.pools();
+				hits++;
+				if (shot % 10 == 0 && necksOnly(d, d.pools(t)) != null) notNecks++;
+			}
+		}
+		System.out.println("INFO hits kept apart: " + hits + " hits of 1 to 5 cells a side on 90 hulls, pools left in all " + pools);
+		AircCoreChecks.check(pools >= 97787, "4.4g13 " + hits + " hits of 1 to 5 cells a side: the pools left add up to at least 97787 (" + pools + ")");
+		AircCoreChecks.check(notNecks == 0, "4.4g13 ... and every opening left is a neck (every tenth hit checked by the brute-force oracle)");
+	}
+
 	static void blasts() {
 		int hits = 0, withTwoStanding = 0, standingJoined = 0, oneCell = 0, oneCellJoined = 0, anyJoined = 0, notNecks = 0;
 		String first = null;

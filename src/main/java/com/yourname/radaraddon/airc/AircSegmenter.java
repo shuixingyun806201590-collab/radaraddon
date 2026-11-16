@@ -582,10 +582,10 @@ public final class AircSegmenter {
 		for (; c > stop; c--) {
 			int q = queue[c], d = q & 0xFF;
 			if (d == 0) continue;
-			if (prisms == prismCell.length) {
-				// the list is made longer in a call of its own
-				prismCell = Arrays.copyOf(prismCell, prisms * 2);
-				prismDim = Arrays.copyOf(prismDim, prisms * 2);
+			if (prisms == prismDim.length) {
+				// the two lists are made longer each in a call of its own
+				if (prismCell.length == prisms) prismCell = Arrays.copyOf(prismCell, prisms * 2);
+				else prismDim = Arrays.copyOf(prismDim, prisms * 2);
 				yield = true;
 				break;
 			}
@@ -1261,9 +1261,9 @@ public final class AircSegmenter {
 	}
 
 	private void addBetween(int a, int b, int area) {
-		long key = a < b ? ((long) a << 32) | b : ((long) b << 32) | a;
+		long key = (a < b ? ((long) a << 32) | b : ((long) b << 32) | a) + 1;
 		int mask = sKey.length - 1, h = (int) ((key * 0x9E3779B97F4A7C15L) >>> 40) & mask;
-		while (sKey[h] != key && sKey[h] != -1) h = (h + 1) & mask;
+		while (sKey[h] != key && sKey[h] != 0) h = (h + 1) & mask;
 		sKey[h] = key;
 		sVal[h] += area;
 		// more between the two than a neck may be: they will hardly stay two pools, and what is settled later reckons with one
@@ -1285,9 +1285,9 @@ public final class AircSegmenter {
 
 	/** The area of the faces between pools a and b, as far as settled. */
 	private int between(int a, int b) {
-		long key = a < b ? ((long) a << 32) | b : ((long) b << 32) | a;
+		long key = (a < b ? ((long) a << 32) | b : ((long) b << 32) | a) + 1;
 		int mask = sKey.length - 1, h = (int) ((key * 0x9E3779B97F4A7C15L) >>> 40) & mask;
-		while (sKey[h] != key && sKey[h] != -1) h = (h + 1) & mask;
+		while (sKey[h] != key && sKey[h] != 0) h = (h + 1) & mask;
 		return sKey[h] == key ? sVal[h] : 0;
 	}
 
@@ -1388,10 +1388,7 @@ public final class AircSegmenter {
 					}
 					case 1 -> adjOther = new int[2 * sCross];
 					case 2 -> adjArea = new int[2 * sCross];
-					case 3 -> {
-						sKey = new long[size];
-						Arrays.fill(sKey, -1);
-					}
+					case 3 -> sKey = new long[size];
 					default -> {
 						sVal = new int[size];
 						statsStage = 7;

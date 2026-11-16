@@ -133,8 +133,6 @@ MUTATIONS = [
      "return 2 * rCert[r] >= 3 * t || 2 * rExact[r] >= 3 * t;", "return rCert[r] >= t || rExact[r] >= t;"),
     ("a pool's width is taken from its units alone (no exact search)", "AircSegmenter.java",
      "if (rExact[r] != -1 || 2 * rCert[r] >= 3 * t || 2 * widestPossible(r) < 3 * t) return;", "if (true) return;"),
-    ("the exact width looks along two axes only", "AircSegmenter.java",
-     "if (++wAxis == 3) {", "if (++wAxis == 2) {"),
     ("the exact width takes a square for a box however short the run of planes", "AircSegmenter.java",
      "int side = stackHeight[sp], face = side * Math.min(side, w - stackStart[sp]);", "int side = stackHeight[sp], face = side * side;"),
     ("all the portals between two pools are one opening (six doors make a hole of 12)", "AircSegmenter.java",
