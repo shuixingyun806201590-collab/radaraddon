@@ -535,9 +535,16 @@ public final class AircWaterRender {
 		for (int i = 0; i < portals.length && i < flows.length; i++) {
 			if (!s.compute(t, portals[i], flows[i], M, inverse, surface, v.seaY)) continue;
 			int n = s.corners, count = s.sections;
+			// a hatch in a floor with only a little water running to it is not full of water: the water goes over its rim and
+			// falls as a curtain round the hole. (Drawn as a full hatch narrowing to its stream, a flat sheet of water lay across
+			// the whole opening with a thin column under its middle: seen in the user's game, at a stairwell.)
+			boolean curtain = s.curtain();
+			int thin = curtain ? (int) (80 + 155 * Math.min(1.0, s.scale[1] / 0.6)) : 235;
+			// (water that runs into water at nearly its own height is a current on it, not a fall: drawn fainter)
+			double faint = 0.45 + 0.55 * s.force();
 			// every section's corners: the opening's shape, shrunk, set square to the way the water goes there
 			for (int c = 0; c < count; c++) {
-				double bx = s.ty[c] * s.az - s.tz[c] * s.ay, by = s.tz[c] * s.ax - s.tx[c] * s.az, bz = s.tx[c] * s.ay - s.ty[c] * s.ax, sc = s.scale[c];
+				double bx = s.ty[c] * s.az - s.tz[c] * s.ay, by = s.tz[c] * s.ax - s.tx[c] * s.az, bz = s.tx[c] * s.ay - s.ty[c] * s.ax;
 				// the stream is not a rod: it wavers, the more the farther from the opening, and its skin swells and thins
 				double sway = Math.min(c * 0.006, 0.04), wa = sway * Math.sin(seconds * 9.0 + c * 0.35 + i), wb = sway * Math.cos(seconds * 7.1 + c * 0.45 + i * 2.1);
 				double cx = s.px[c] + wa * s.ax + wb * bx, cy = s.py[c] + wa * s.ay + wb * by, cz = s.pz[c] + wa * s.az + wb * bz;
@@ -546,21 +553,21 @@ public final class AircWaterRender {
 				// ... but only as much water as really flows: the section the flow needs at the speed it has there (a trickle over
 				// a sill is a thin sheet however big the opening; drawn as wide as the opening it looked like a torrent while
 				// the room behind it took minutes to drain: seen in the user's game), widened by the spreading
-				sc = c == 0 ? 1.0 : Math.min(Math.max(sc, 0.12), 1.0) * AircLeakShape.spread(c);
+				double sa = s.across(c), su = s.thick(c);
 				MID[3 * c] = cx;
 				MID[3 * c + 1] = cy;
 				MID[3 * c + 2] = cz;
 				for (int k = 0; k < n; k++) {
 					int o = (c * 8 + k) * 3;
-					RING[o] = cx + sc * (s.along[k] * s.ax + s.up[k] * bx);
-					RING[o + 1] = cy + sc * (s.along[k] * s.ay + s.up[k] * by);
-					RING[o + 2] = cz + sc * (s.along[k] * s.az + s.up[k] * bz);
+					RING[o] = cx + sa * s.along[k] * s.ax + su * s.up[k] * bx;
+					RING[o + 1] = cy + sa * s.along[k] * s.ay + su * s.up[k] * by;
+					RING[o + 2] = cz + sa * s.along[k] * s.az + su * s.up[k] * bz;
 				}
 				RING_LIGHT[c] = light(level, s.px[c], s.py[c], s.pz[c]);
 			}
 			// the water standing in the opening itself, seen from both sides
 			int w0 = white(tr, s.speed[0]), w1 = white(tg, s.speed[0]), w2 = white(tb, s.speed[0]);
-			for (int k = 1; k + 1 < n; k += 2) {
+			for (int k = 1; k + 1 < n && !curtain; k += 2) {
 				int k3 = Math.min(k + 2, n - 1);
 				for (int side = 0; side < 2; side++) {
 					for (int c = 0; c < 4; c++) {
@@ -572,13 +579,14 @@ public final class AircWaterRender {
 				}
 			}
 			// the stream: a skin from section to section, half a metre of the flowing texture a time (it tiles every metre)
-			for (int c = 0; c + 1 < count; c++) {
+			if (curtain) curtain(level, t, s, sprite, tr, tg, tb, thin);
+			for (int c = 0; c + 1 < count && !curtain; c++) {
 				double dx = s.px[c + 1] - s.px[c], dy = s.py[c + 1] - s.py[c], dz = s.pz[c + 1] - s.pz[c], length = Math.sqrt(dx * dx + dy * dy + dz * dz);
 				if (length < 1.0e-4) continue;
 				float v0 = (c & 1) * 0.5f, v1 = v0 + (float) Math.min(length, 0.5);
 				int r0 = white(tr, s.speed[c]), g0 = white(tg, s.speed[c]), b0 = white(tb, s.speed[c]), r1 = white(tr, s.speed[c + 1]), g1 = white(tg, s.speed[c + 1]), b1 = white(tb, s.speed[c + 1]);
 				// (thinner to the eye the wider it has spread)
-				int fade0 = (int) (235 / Math.sqrt(AircLeakShape.spread(c))), fade1 = (int) (235 / Math.sqrt(AircLeakShape.spread(c + 1)));
+				int fade0 = curtain ? thin : (int) (235 * faint / Math.sqrt(AircLeakShape.spread(c))), fade1 = curtain ? thin : (int) (235 * faint / Math.sqrt(AircLeakShape.spread(c + 1)));
 				for (int k = 0; k < n; k++) {
 					int k1 = (k + 1) % n, a = (c * 8 + k) * 3, b = (c * 8 + k1) * 3, a2 = a + 24, b2 = b + 24;
 					double ex = RING[b] - RING[a], ey = RING[b + 1] - RING[a + 1], ez = RING[b + 2] - RING[a + 2];
@@ -598,8 +606,71 @@ public final class AircWaterRender {
 				}
 			}
 			// (lit from just over where it lands: the place itself may be a block of the world's water, or the floor)
-			if (s.landing != 0) foam(t, s, still, tr, tg, tb, light(level, s.landX, s.landY + 0.6, s.landZ), seconds + i * 1.7);
+			if (s.landing != 0 && s.force() > 0.25) foam(t, s, still, tr, tg, tb, light(level, s.landX, s.landY + 0.6, s.landZ), seconds + i * 1.7);
 		}
+	}
+
+	/**
+	 * The curtain round a hatch (see AircLeakShape.curtain), from the rings already made: every side of the hole in pieces of
+	 * a metre at most, each falling by itself. No piece where a wall stands on the floor above (no water comes from there),
+	 * and a piece ends where something stands in its way that is not hull: a stair, a machine. (It fell through the stairs of
+	 * a stairwell to the floor below.)
+	 */
+	private static void curtain(ClientLevel level, AircTopology t, AircLeakShape s, TextureAtlasSprite sprite, int tr, int tg, int tb, int alpha) {
+		int n = s.corners, count = s.sections;
+		for (int k = 0; k < n; k++) {
+			int k1 = (k + 1) % n, a = k * 3, b = k1 * 3;
+			double ex = RING[b] - RING[a], ey = RING[b + 1] - RING[a + 1], ez = RING[b + 2] - RING[a + 2], length = Math.sqrt(ex * ex + ey * ey + ez * ez);
+			if (length < 0.01) continue;
+			int pieces = (int) Math.min(Math.max(Math.ceil(length - 0.05), 1), 16);
+			// outwards: from the hole's middle to this side's
+			double ox = 0.5 * (RING[a] + RING[b]) - MID[0], oy = 0.5 * (RING[a + 1] + RING[b + 1]) - MID[1], oz = 0.5 * (RING[a + 2] + RING[b + 2]) - MID[2], ol = Math.sqrt(ox * ox + oy * oy + oz * oz);
+			if (ol < 1.0e-6) continue;
+			float fx = (float) (ox / ol), fy = (float) (oy / ol), fz = (float) (oz / ol);
+			for (int j = 0; j < pieces; j++) {
+				double f0 = (double) j / pieces, f1 = (double) (j + 1) / pieces, fm = 0.5 * (f0 + f1);
+				if (AircLeakShape.solidAt(t, inverse, RING[a] + ex * fm + 0.55 * fx - 0.5 * s.nx, RING[a + 1] + ey * fm + 0.55 * fy - 0.5 * s.ny, RING[a + 2] + ez * fm + 0.55 * fz - 0.5 * s.nz)) continue;
+				float u1 = (float) Math.min(length / pieces, 1.0);
+				for (int c = 0; c + 1 < count; c++) {
+					int a1 = (c * 8 + k) * 3, b1 = (c * 8 + k1) * 3, a2 = a1 + 24, b2 = b1 + 24;
+					double x0 = RING[a1] + (RING[b1] - RING[a1]) * f0, y0 = RING[a1 + 1] + (RING[b1 + 1] - RING[a1 + 1]) * f0, z0 = RING[a1 + 2] + (RING[b1 + 2] - RING[a1 + 2]) * f0;
+					double x1 = RING[a1] + (RING[b1] - RING[a1]) * f1, y1 = RING[a1 + 1] + (RING[b1 + 1] - RING[a1 + 1]) * f1, z1 = RING[a1 + 2] + (RING[b1 + 2] - RING[a1 + 2]) * f1;
+					double x2 = RING[a2] + (RING[b2] - RING[a2]) * f0, y2 = RING[a2 + 1] + (RING[b2 + 1] - RING[a2 + 1]) * f0, z2 = RING[a2 + 2] + (RING[b2 + 2] - RING[a2 + 2]) * f0;
+					double x3 = RING[a2] + (RING[b2] - RING[a2]) * f1, y3 = RING[a2 + 1] + (RING[b2 + 1] - RING[a2 + 1]) * f1, z3 = RING[a2 + 2] + (RING[b2 + 2] - RING[a2 + 2]) * f1;
+					double fall = Math.sqrt((x2 - x0) * (x2 - x0) + (y2 - y0) * (y2 - y0) + (z2 - z0) * (z2 - z0));
+					if (fall < 1.0e-4) continue;
+					float v0 = (c & 1) * 0.5f, v1 = v0 + (float) Math.min(fall, 0.5);
+					int r0 = white(tr, s.speed[c]), g0 = white(tg, s.speed[c]), b0 = white(tb, s.speed[c]), r1 = white(tr, s.speed[c + 1]), g1 = white(tg, s.speed[c + 1]), bl1 = white(tb, s.speed[c + 1]);
+					for (int side = 0; side < 2; side++) {
+						float gx = side == 0 ? fx : -fx, gy = side == 0 ? fy : -fy, gz = side == 0 ? fz : -fz;
+						if (side == 0) {
+							put(x0, y0, z0, r0, g0, b0, alpha, sprite.getU(0), sprite.getV(v0 * 8), RING_LIGHT[c], gx, gy, gz);
+							put(x2, y2, z2, r1, g1, bl1, alpha, sprite.getU(0), sprite.getV(v1 * 8), RING_LIGHT[c + 1], gx, gy, gz);
+							put(x3, y3, z3, r1, g1, bl1, alpha, sprite.getU(u1 * 8), sprite.getV(v1 * 8), RING_LIGHT[c + 1], gx, gy, gz);
+							put(x1, y1, z1, r0, g0, b0, alpha, sprite.getU(u1 * 8), sprite.getV(v0 * 8), RING_LIGHT[c], gx, gy, gz);
+						} else {
+							put(x1, y1, z1, r0, g0, b0, alpha, sprite.getU(u1 * 8), sprite.getV(v0 * 8), RING_LIGHT[c], gx, gy, gz);
+							put(x3, y3, z3, r1, g1, bl1, alpha, sprite.getU(u1 * 8), sprite.getV(v1 * 8), RING_LIGHT[c + 1], gx, gy, gz);
+							put(x2, y2, z2, r1, g1, bl1, alpha, sprite.getU(0), sprite.getV(v1 * 8), RING_LIGHT[c + 1], gx, gy, gz);
+							put(x0, y0, z0, r0, g0, b0, alpha, sprite.getU(0), sprite.getV(v0 * 8), RING_LIGHT[c], gx, gy, gz);
+						}
+					}
+					if (inTheWay(level, 0.5 * (x2 + x3), 0.5 * (y2 + y3), 0.5 * (z2 + z3))) break;
+				}
+			}
+		}
+	}
+
+	/** Something that is not air stands at a world point of a ship, with a body there (its collision shape holds the point). */
+	private static boolean inTheWay(ClientLevel level, double x, double y, double z) {
+		double lx = inverse[0] * x + inverse[1] * y + inverse[2] * z + inverse[3], ly = inverse[4] * x + inverse[5] * y + inverse[6] * z + inverse[7], lz = inverse[8] * x + inverse[9] * y + inverse[10] * z + inverse[11];
+		BlockPos at = BlockPos.containing(lx, ly, lz);
+		net.minecraft.world.level.block.state.BlockState state = level.getBlockState(at);
+		if (state.isAir()) return false;
+		net.minecraft.world.phys.shapes.VoxelShape shape = state.getCollisionShape(level, at);
+		if (shape.isEmpty()) return false;
+		for (AABB box : shape.toAabbs()) if (box.contains(lx - at.getX(), ly - at.getY(), lz - at.getZ())) return true;
+		return false;
 	}
 
 	/** A colour of the water made whiter the faster the water goes (it is broken and full of air). */

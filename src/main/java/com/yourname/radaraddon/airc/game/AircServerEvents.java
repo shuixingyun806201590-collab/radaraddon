@@ -90,7 +90,32 @@ public final class AircServerEvents {
 	@SubscribeEvent
 	public static void onCommands(RegisterCommandsEvent e) {
 		e.getDispatcher().register(Commands.literal("radar_airc").requires(s -> s.hasPermission(2)).executes(AircServerEvents::status)
-				.then(Commands.literal("drain").executes(AircServerEvents::drain)));
+				.then(Commands.literal("drain").executes(AircServerEvents::drain)).then(Commands.literal("here").executes(AircServerEvents::here)));
+	}
+
+	/**
+	 * /radar_airc here: what the chambers make of the place the player stands at (feet and eyes) and of the block looked at
+	 * (the point just in front of it and the point just inside it). For telling what is wrong where something looks wrong.
+	 */
+	private static int here(CommandContext<CommandSourceStack> ctx) {
+		CommandSourceStack src = ctx.getSource();
+		AircWorld w = AircWorld.peek(src.getLevel());
+		net.minecraft.world.entity.Entity e = src.getEntity();
+		if (w == null || e == null) {
+			src.sendSuccess(() -> Component.literal("[AIRC] nothing here"), false);
+			return 0;
+		}
+		String feet = w.describe(e.getX(), e.getY() + 0.1, e.getZ()), eyes = w.describe(e.getX(), e.getEyeY(), e.getZ());
+		src.sendSuccess(() -> Component.literal("[AIRC] feet: " + feet), false);
+		src.sendSuccess(() -> Component.literal("[AIRC] eyes: " + eyes), false);
+		net.minecraft.world.phys.HitResult hit = e.pick(8.0, 1.0f, false);
+		if (hit.getType() != net.minecraft.world.phys.HitResult.Type.MISS) {
+			net.minecraft.world.phys.Vec3 at = hit.getLocation(), look = e.getLookAngle();
+			String before = w.describe(at.x - look.x * 0.1, at.y - look.y * 0.1, at.z - look.z * 0.1), inside = w.describe(at.x + look.x * 0.1, at.y + look.y * 0.1, at.z + look.z * 0.1);
+			src.sendSuccess(() -> Component.literal("[AIRC] in front of what you look at: " + before), false);
+			src.sendSuccess(() -> Component.literal("[AIRC] just inside it: " + inside), false);
+		}
+		return 1;
 	}
 
 	/** /radar_airc drain: the ships of this world are emptied of their water (for trying things out, and for a ship beyond saving). */
