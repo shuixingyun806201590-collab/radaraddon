@@ -535,6 +535,11 @@ public final class AircWaterRender {
 		for (int i = 0; i < portals.length && i < flows.length; i++) {
 			if (!s.compute(t, portals[i], flows[i], M, inverse, surface, v.seaY)) continue;
 			int n = s.corners, count = s.sections;
+			// a hatch in a floor with only a little water running to it is not full of water: the water goes over its rim and
+			// falls as a curtain round the hole. (Drawn as a full hatch narrowing to its stream, a flat sheet of water lay across
+			// the whole opening with a thin column under its middle: seen in the user's game, at a stairwell.)
+			boolean curtain = s.floor && s.scale[1] < 0.6;
+			int thin = curtain ? (int) (80 + 155 * Math.min(1.0, s.scale[1] / 0.6)) : 235;
 			// every section's corners: the opening's shape, shrunk, set square to the way the water goes there
 			for (int c = 0; c < count; c++) {
 				double bx = s.ty[c] * s.az - s.tz[c] * s.ay, by = s.tz[c] * s.ax - s.tx[c] * s.az, bz = s.tx[c] * s.ay - s.ty[c] * s.ax, sc = s.scale[c];
@@ -546,7 +551,7 @@ public final class AircWaterRender {
 				// ... but only as much water as really flows: the section the flow needs at the speed it has there (a trickle over
 				// a sill is a thin sheet however big the opening; drawn as wide as the opening it looked like a torrent while
 				// the room behind it took minutes to drain: seen in the user's game), widened by the spreading
-				sc = c == 0 ? 1.0 : Math.min(Math.max(sc, 0.12), 1.0) * AircLeakShape.spread(c);
+				sc = curtain ? 0.9 : c == 0 ? 1.0 : Math.min(Math.max(sc, 0.12), 1.0) * AircLeakShape.spread(c);
 				MID[3 * c] = cx;
 				MID[3 * c + 1] = cy;
 				MID[3 * c + 2] = cz;
@@ -560,7 +565,7 @@ public final class AircWaterRender {
 			}
 			// the water standing in the opening itself, seen from both sides
 			int w0 = white(tr, s.speed[0]), w1 = white(tg, s.speed[0]), w2 = white(tb, s.speed[0]);
-			for (int k = 1; k + 1 < n; k += 2) {
+			for (int k = 1; k + 1 < n && !curtain; k += 2) {
 				int k3 = Math.min(k + 2, n - 1);
 				for (int side = 0; side < 2; side++) {
 					for (int c = 0; c < 4; c++) {
@@ -578,7 +583,7 @@ public final class AircWaterRender {
 				float v0 = (c & 1) * 0.5f, v1 = v0 + (float) Math.min(length, 0.5);
 				int r0 = white(tr, s.speed[c]), g0 = white(tg, s.speed[c]), b0 = white(tb, s.speed[c]), r1 = white(tr, s.speed[c + 1]), g1 = white(tg, s.speed[c + 1]), b1 = white(tb, s.speed[c + 1]);
 				// (thinner to the eye the wider it has spread)
-				int fade0 = (int) (235 / Math.sqrt(AircLeakShape.spread(c))), fade1 = (int) (235 / Math.sqrt(AircLeakShape.spread(c + 1)));
+				int fade0 = curtain ? thin : (int) (235 / Math.sqrt(AircLeakShape.spread(c))), fade1 = curtain ? thin : (int) (235 / Math.sqrt(AircLeakShape.spread(c + 1)));
 				for (int k = 0; k < n; k++) {
 					int k1 = (k + 1) % n, a = (c * 8 + k) * 3, b = (c * 8 + k1) * 3, a2 = a + 24, b2 = b + 24;
 					double ex = RING[b] - RING[a], ey = RING[b + 1] - RING[a + 1], ez = RING[b + 2] - RING[a + 2];
@@ -587,6 +592,9 @@ public final class AircWaterRender {
 					// outwards: from the section's middle to the edge's
 					double ox = 0.5 * (RING[a] + RING[b]) - s.px[c], oy = 0.5 * (RING[a + 1] + RING[b + 1]) - s.py[c], oz = 0.5 * (RING[a + 2] + RING[b + 2]) - s.pz[c], ol = Math.sqrt(ox * ox + oy * oy + oz * oz);
 					float fx = ol > 1.0e-6 ? (float) (ox / ol) : 0, fy = ol > 1.0e-6 ? (float) (oy / ol) : 1, fz = ol > 1.0e-6 ? (float) (oz / ol) : 0;
+					// (no curtain on a side of the hole where a wall stands on the floor above: no water comes from there)
+					if (curtain && AircLeakShape.solidAt(t, inverse, 0.5 * (RING[k * 3] + RING[k1 * 3]) + 0.55 * fx - 0.5 * s.nx, 0.5 * (RING[k * 3 + 1] + RING[k1 * 3 + 1]) + 0.55 * fy - 0.5 * s.ny,
+							0.5 * (RING[k * 3 + 2] + RING[k1 * 3 + 2]) + 0.55 * fz - 0.5 * s.nz)) continue;
 					put(RING[a], RING[a + 1], RING[a + 2], r0, g0, b0, fade0, sprite.getU(0), sprite.getV(v0 * 8), RING_LIGHT[c], fx, fy, fz);
 					put(RING[a2], RING[a2 + 1], RING[a2 + 2], r1, g1, b1, fade1, sprite.getU(0), sprite.getV(v1 * 8), RING_LIGHT[c + 1], fx, fy, fz);
 					put(RING[b2], RING[b2 + 1], RING[b2 + 2], r1, g1, b1, fade1, sprite.getU(u1 * 8), sprite.getV(v1 * 8), RING_LIGHT[c + 1], fx, fy, fz);
