@@ -1,0 +1,12 @@
+#!/bin/bash
+# compile.sh <outdir> <files...>   -- compile-check mod sources against MC 1.20.1 (official names) + Forge 47.2.0 + Mixin 0.8.5
+# env: EXTRA_CP  extra classpath entries (colon separated)
+#      CP_FILE   alternative classpath file (default: cp.txt next to this script)
+#      JAVAC_OPTS extra javac options (e.g. "-proc:none")
+set -e
+M=$(cd "$(dirname "$0")" && pwd)
+[ $# -ge 2 ] || { echo "usage: $0 <outdir> <files...>" >&2; exit 2; }
+out=$1; shift
+mkdir -p "$out"
+exec nice -n 19 javac -nowarn -encoding UTF-8 --release 17 -proc:none $JAVAC_OPTS \
+  -cp "$(cat "${CP_FILE:-$M/cp.txt}"):$EXTRA_CP" -d "$out" "$@"
