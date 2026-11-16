@@ -594,15 +594,17 @@ public final class AircWorld {
 		boolean fell = false;
 		for (int i = 0; pose.uy > 0.7 && i < t.portals.length && i < rep.water.length; i++) {
 			AircPortal p = t.portals[i];
-			if (p.axis != 1 || p.a < 0 || p.b < 0 || rep.water[i] > 1.0e-3) continue;
-			int below = t.unitPool[p.a], above = t.unitPool[p.b];
+			if (p.axis != 1 || p.b < 0 || rep.water[i] > 1.0e-3) continue;
+			// (a hatch in the ship's own bottom: only while it is clear of the sea; that water leaves the ship)
+			if (p.a < 0 && !(pose.height(0.5 * (p.u0 + p.u1), p.plane, 0.5 * (p.v0 + p.v1)) > 0.05)) continue;
+			int below = p.a < 0 ? -1 : t.unitPool[p.a], above = t.unitPool[p.b];
 			if (below == above || above >= s.bottom.length || s.bottom[above] != p.plane) continue;
-			double w = s.water.water[above], room = t.poolVolume[below] - s.water.water[below];
+			double w = s.water.water[above], room = below < 0 ? Double.MAX_VALUE : t.poolVolume[below] - s.water.water[below];
 			if (!(w > 0) || !(room > 1.0e-6)) continue;
 			double more = Math.min(Math.min(w, room), 1.0 * DT * p.area()) + Math.min(rep.water[i], 0) * DT;
 			if (!(more > 1.0e-9)) continue;
 			s.water.set(t, above, w - more);
-			s.water.set(t, below, s.water.water[below] + more);
+			if (below >= 0) s.water.set(t, below, s.water.water[below] + more);
 			rep.water[i] -= more / DT;
 			fell = true;
 		}

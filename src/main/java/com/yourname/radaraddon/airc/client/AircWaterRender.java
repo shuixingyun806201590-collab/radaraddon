@@ -246,7 +246,25 @@ public final class AircWaterRender {
 
 	// ---------------------------------------------------------------- the chambers' own water
 
+	/**
+	 * Which part of the streams is being drawn: false, the part inside the hull (with all the rest of the chambers' water,
+	 * before the world's translucent blocks); true, the part outside it, after them. Outside, the stream falls before the sea:
+	 * drawn before the sea without depth, the sea was then laid over it, and the stream looked as if it ran on under the sea's
+	 * surface, seen through it (the user's game: water pouring out of the bottom of a ship held over the sea).
+	 */
+	private static boolean outer;
+
 	static void water(RenderLevelStageEvent e) {
+		water(e, false);
+	}
+
+	/** The streams' part outside the hull: to be called once the world's translucent blocks are drawn. */
+	static void outside(RenderLevelStageEvent e) {
+		if (AircConfig.effects()) water(e, true);
+	}
+
+	private static void water(RenderLevelStageEvent e, boolean outside) {
+		outer = outside;
 		if (!AircConfig.enabled() || !AircConfig.drawWater()) return;
 		Minecraft mc = Minecraft.getInstance();
 		ClientLevel level = mc.level;
@@ -279,15 +297,15 @@ public final class AircWaterRender {
 				tint = BiomeColors.getAverageWaterColor(level, AT.set((int) Math.floor(0.5 * (v.minX + v.maxX)), (int) Math.floor(0.5 * (v.minY + v.maxY)), (int) Math.floor(0.5 * (v.minZ + v.maxZ))));
 				lit = t;
 				into = WATER;
-				surfaces(level, v, t, still, tint);
+				if (!outside) surfaces(level, v, t, still, tint);
 				// (only for a camera that is not in the sea itself: from out in the water these faces showed as pale sheets
 				// on the hull, seen in the user's game)
-				if (e.getCamera().getFluidInCamera() != net.minecraft.world.level.material.FogType.WATER) faces(level, v, t, mc.getTextureAtlas(InventoryMenu.BLOCK_ATLAS).apply(OVERLAY), tint);
+				if (!outside && e.getCamera().getFluidInCamera() != net.minecraft.world.level.material.FogType.WATER) faces(level, v, t, mc.getTextureAtlas(InventoryMenu.BLOCK_ATLAS).apply(OVERLAY), tint);
 				into = SPRAY;
 				if (AircConfig.effects()) streams(level, world, v, t, flowing, still, tint, (level.getGameTime() % 24000L + e.getPartialTick()) * 0.05);
 			}
 			into = SPRAY;
-			if (AircLeakEffects.count > 0) drops(e, still, tint);
+			if (!outside && AircLeakEffects.count > 0) drops(e, still, tint);
 		} finally {
 			into = WATER;
 			draw(type, WATER);
@@ -568,7 +586,7 @@ public final class AircWaterRender {
 			// the water standing in the opening itself, seen from both sides
 			int w0 = white(tr, s.speed[0]), w1 = white(tg, s.speed[0]), w2 = white(tb, s.speed[0]);
 			// (not a hatch's seen from above: the water over the hatch is there to be seen, and this lay in it as a pale sheet)
-			for (int k = 1; k + 1 < n && !curtain && !(s.floor && camY > s.midY); k += 2) {
+			for (int k = 1; k + 1 < n && !curtain && !outer && !(s.floor && camY > s.midY); k += 2) {
 				int k3 = Math.min(k + 2, n - 1);
 				for (int side = 0; side < 2; side++) {
 					for (int c = 0; c < 4; c++) {
@@ -583,7 +601,7 @@ public final class AircWaterRender {
 			if (curtain) curtain(level, t, s, sprite, tr, tg, tb, thin);
 			for (int c = 0; c + 1 < count && !curtain; c++) {
 				double dx = s.px[c + 1] - s.px[c], dy = s.py[c + 1] - s.py[c], dz = s.pz[c + 1] - s.pz[c], length = Math.sqrt(dx * dx + dy * dy + dz * dz);
-				if (length < 1.0e-4) continue;
+				if (length < 1.0e-4 || AircLeakShape.outsideAt(t, inverse, s.px[c] + 0.5 * dx, s.py[c] + 0.5 * dy, s.pz[c] + 0.5 * dz) != outer) continue;
 				float v0 = (c & 1) * 0.5f, v1 = v0 + (float) Math.min(length, 0.5);
 				int r0 = white(tr, s.speed[c]), g0 = white(tg, s.speed[c]), b0 = white(tb, s.speed[c]), r1 = white(tr, s.speed[c + 1]), g1 = white(tg, s.speed[c + 1]), b1 = white(tb, s.speed[c + 1]);
 				// (thinner to the eye the wider it has spread)
@@ -607,7 +625,7 @@ public final class AircWaterRender {
 				}
 			}
 			// (lit from just over where it lands: the place itself may be a block of the world's water, or the floor)
-			if (s.landing != 0 && s.force() > 0.25) foam(t, s, still, tr, tg, tb, light(level, s.landX, s.landY + 0.6, s.landZ), seconds + i * 1.7);
+			if (s.landing != 0 && s.force() > 0.25 && AircLeakShape.outsideAt(t, inverse, s.landX, s.landY + 0.1, s.landZ) == outer) foam(t, s, still, tr, tg, tb, light(level, s.landX, s.landY + 0.6, s.landZ), seconds + i * 1.7);
 		}
 	}
 
@@ -640,6 +658,11 @@ public final class AircWaterRender {
 					double x3 = RING[a2] + (RING[b2] - RING[a2]) * f1, y3 = RING[a2 + 1] + (RING[b2 + 1] - RING[a2 + 1]) * f1, z3 = RING[a2 + 2] + (RING[b2 + 2] - RING[a2 + 2]) * f1;
 					double fall = Math.sqrt((x2 - x0) * (x2 - x0) + (y2 - y0) * (y2 - y0) + (z2 - z0) * (z2 - z0));
 					if (fall < 1.0e-4) continue;
+					boolean stop = inTheWay(level, 0.5 * (x2 + x3), 0.5 * (y2 + y3), 0.5 * (z2 + z3));
+					if (AircLeakShape.outsideAt(t, inverse, 0.25 * (x0 + x1 + x2 + x3), 0.25 * (y0 + y1 + y2 + y3), 0.25 * (z0 + z1 + z2 + z3)) != outer) {
+						if (stop) break;
+						continue;
+					}
 					float v0 = (c & 1) * 0.5f, v1 = v0 + (float) Math.min(fall, 0.5);
 					int r0 = white(tr, s.speed[c]), g0 = white(tg, s.speed[c]), b0 = white(tb, s.speed[c]), r1 = white(tr, s.speed[c + 1]), g1 = white(tg, s.speed[c + 1]), bl1 = white(tb, s.speed[c + 1]);
 					for (int side = 0; side < 2; side++) {
@@ -656,7 +679,7 @@ public final class AircWaterRender {
 							put(x0, y0, z0, r0, g0, b0, alpha, sprite.getU(0), sprite.getV(v0 * 8), RING_LIGHT[c], gx, gy, gz);
 						}
 					}
-					if (inTheWay(level, 0.5 * (x2 + x3), 0.5 * (y2 + y3), 0.5 * (z2 + z3))) break;
+					if (stop) break;
 				}
 			}
 		}

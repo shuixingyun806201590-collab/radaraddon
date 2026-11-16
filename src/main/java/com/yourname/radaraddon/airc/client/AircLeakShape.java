@@ -278,6 +278,12 @@ final class AircLeakShape {
 	}
 
 	/** Is a block of the hull at this world point? */
+	/** A world point lies outside the hull (not in a pool, not in a block of the hull). */
+	static boolean outsideAt(AircTopology t, double[] inv, double x, double y, double z) {
+		return t.unitAt((int) Math.floor(inv[0] * x + inv[1] * y + inv[2] * z + inv[3]) - t.ox, (int) Math.floor(inv[4] * x + inv[5] * y + inv[6] * z + inv[7]) - t.oy,
+				(int) Math.floor(inv[8] * x + inv[9] * y + inv[10] * z + inv[11]) - t.oz) == AircTopology.CELL_EXTERIOR;
+	}
+
 	static boolean solidAt(AircTopology t, double[] inv, double x, double y, double z) {
 		return t.unitAt((int) Math.floor(inv[0] * x + inv[1] * y + inv[2] * z + inv[3]) - t.ox, (int) Math.floor(inv[4] * x + inv[5] * y + inv[6] * z + inv[7]) - t.oy,
 				(int) Math.floor(inv[8] * x + inv[9] * y + inv[10] * z + inv[11]) - t.oz) == AircTopology.CELL_SOLID;
