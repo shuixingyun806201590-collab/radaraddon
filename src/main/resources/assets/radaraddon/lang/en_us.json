@@ -2705,5 +2705,5 @@
   "radaraddon.slide_rail.stop_on": "Buffer on: a carriage stops at this end",
   "radaraddon.slide_rail.stop_off": "Buffer off: a carriage running off this end becomes a ship again",
   "block.radaraddon.airc_pump": "Bilge Pump",
-  "block.radaraddon.airc_pump.tip": "With a redstone signal: pumps the water out of the ship compartments it touches"
+  "block.radaraddon.airc_pump.tip": "Driven by a Create shaft: pumps the water out of the ship compartments it touches, faster the faster it turns"
 }

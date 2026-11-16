@@ -1,22 +1,19 @@
 {
   "type": "minecraft:crafting_shaped",
   "pattern": [
-    "IPI",
+    "ISI",
     "IBI",
-    "IRI"
+    "ISI"
   ],
   "key": {
     "I": {
       "item": "minecraft:iron_ingot"
     },
-    "P": {
-      "item": "minecraft:piston"
+    "S": {
+      "item": "create:shaft"
     },
     "B": {
       "item": "minecraft:bucket"
-    },
-    "R": {
-      "item": "minecraft:redstone"
     }
   },
   "result": {

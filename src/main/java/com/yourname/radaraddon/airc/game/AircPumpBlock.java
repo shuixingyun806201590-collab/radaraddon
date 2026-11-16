@@ -1,78 +1,56 @@
 package com.yourname.radaraddon.airc.game;
 
+import com.simibubi.create.content.kinetics.base.RotatedPillarKineticBlock;
+import com.simibubi.create.foundation.block.IBE;
 import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
-import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.StateDefinition;
-import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.material.MapColor;
 
 /**
- * AIRC: the bilge pump. A full block of a ship's hull; while it has a redstone signal it takes the water out of the chambers
- * that touch its six faces and puts it overboard (the water is simply gone from the ship), so much a second (the config's
- * pumpRate), shared between those chambers. It needs no block entity: it ticks itself while powered. Turning it on or off
- * changes only its state, not whether it holds water, so the hull is not read again.
+ * AIRC: the bilge pump. A full block of a ship's hull with a shaft through it (Create's rotation, in at either end of its
+ * axis). While it turns it takes the water out of the chambers that touch its six faces and puts it overboard (the water is
+ * simply gone from the ship): the faster it turns the more, and it loads the network it hangs on (see the block entity).
+ * It holds water out whichever way it lies and whether it turns or not, so the hull is not read again for either.
  */
-public final class AircPumpBlock extends Block {
-	public static final BooleanProperty POWERED = BlockStateProperties.POWERED;
-	private static final int EVERY = 2;
-
+public final class AircPumpBlock extends RotatedPillarKineticBlock implements IBE<AircPumpBlockEntity> {
 	public AircPumpBlock() {
 		super(BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(3.5f, 6.0f).requiresCorrectToolForDrops().sound(SoundType.METAL));
-		registerDefaultState(stateDefinition.any().setValue(POWERED, false));
 	}
 
 	@Override
-	protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-		builder.add(POWERED);
+	public boolean hasShaftTowards(LevelReader world, BlockPos pos, BlockState state, Direction face) {
+		return face.getAxis() == state.getValue(AXIS);
 	}
 
 	@Override
-	public BlockState getStateForPlacement(BlockPlaceContext ctx) {
-		return defaultBlockState().setValue(POWERED, ctx.getLevel().hasNeighborSignal(ctx.getClickedPos()));
+	public Direction.Axis getRotationAxis(BlockState state) {
+		return state.getValue(AXIS);
 	}
 
 	@Override
-	public void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moving) {
-		if (!level.isClientSide && state.getValue(POWERED)) level.scheduleTick(pos, this, EVERY);
+	public Class<AircPumpBlockEntity> getBlockEntityClass() {
+		return AircPumpBlockEntity.class;
 	}
 
 	@Override
-	public void neighborChanged(BlockState state, Level level, BlockPos pos, Block from, BlockPos fromPos, boolean moving) {
-		if (level.isClientSide) return;
-		boolean on = level.hasNeighborSignal(pos);
-		if (on == state.getValue(POWERED)) return;
-		level.setBlock(pos, state.setValue(POWERED, on), 3);
-		if (on) level.scheduleTick(pos, this, EVERY);
+	public BlockEntityType<? extends AircPumpBlockEntity> getBlockEntityType() {
+		return AircRegistry.PUMP_BE.get();
 	}
 
 	@Override
-	public void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
-		if (!state.getValue(POWERED)) return;
-		level.scheduleTick(pos, this, EVERY);
-		AircWorld world = AircWorld.peek(level);
-		if (world == null || !AircConfig.enabled()) return;
-		double took = world.pump(pos, AircConfig.pumpRate() * EVERY * 0.05);
-		if (!(took > 0)) return;
-		// it is heard and seen working only while it really moves water
-		if (level.getGameTime() % 16 < EVERY) level.playSound(null, pos, SoundEvents.BUBBLE_COLUMN_UPWARDS_AMBIENT, SoundSource.BLOCKS, 0.5f, 0.7f + random.nextFloat() * 0.2f);
-		if (random.nextInt(3) == 0) level.sendParticles(ParticleTypes.SPLASH, pos.getX() + 0.5, pos.getY() + 1.05, pos.getZ() + 0.5, 3, 0.2, 0.0, 0.2, 0.02);
+	public net.minecraft.world.level.block.entity.BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+		return new AircPumpBlockEntity(AircRegistry.PUMP_BE.get(), pos, state);
 	}
 
 	@Override
