@@ -444,7 +444,10 @@ public final class AircWaterRender {
 				double cx = s.px[c] + wa * s.ax + wb * bx, cy = s.py[c] + wa * s.ay + wb * by, cz = s.pz[c] + wa * s.az + wb * bz;
 				// the water fills the opening it comes through and spreads as it goes: the stream is as wide as the opening
 				// where it comes in and widens steadily from there (to nearly twice that), breaking up as it does
-				sc = AircLeakShape.spread(c);
+				// ... but only as much water as really flows: the section the flow needs at the speed it has there (a trickle over
+				// a sill is a thin sheet however big the opening; drawn as wide as the opening it looked like a torrent while
+				// the room behind it took minutes to drain: seen in the user's game), widened by the spreading
+				sc = c == 0 ? 1.0 : Math.min(Math.max(sc, 0.12), 1.0) * AircLeakShape.spread(c);
 				MID[3 * c] = cx;
 				MID[3 * c + 1] = cy;
 				MID[3 * c + 2] = cz;
