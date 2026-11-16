@@ -1,6 +1,6 @@
 # AIRC-3a / 4a 干舱：水下密闭舱内无水（实体不算在水里、镜头无水下雾、舱内不画海面）
 
-- 状态：**代码已写，容器内编译核对中；运行待验**（未进游戏；整模组在容器里编不了，见第 5 段）
+- 状态：**代码已写；新类在容器内编译通过；运行待验**（未进游戏；整模组在容器里编不了，见第 5 段）；代码审查待
 - 来源：策划卡 [PL-019](../plans/PL-019-airc-physical-air-chambers-20261115.md) 第 0 段“舱内干区”；用户 11-16 原话：“继续做 把airc3和airc4做完前不要停下来 其次减少测试数量 追求质量”，以及同日的问题“目前vs如果不加任何mod 世界的水会穿模到vs船舱内 这个解决了吗”
 - 执行：Claude Fable 5.2（云会话 AIRC）；允许替代：无
 - 审查：独立审查子会话（代码写完后审一次；**审卡一步按用户 11-16 “不要停下来”略过**，由代码审查一并审设计）；合线：整合会话 session_01SwoeVDMmcxhb1tnsJRg9fP；构建与实机：Grok
@@ -28,7 +28,7 @@
 
 新代码全部在 `airc/game/`（两端）与 `airc/client/`（仅客户端），都是顶层类；VS 只经 `VsPhysics`。
 
-- **水密判定** `AircWatertight`：完整方块水密；碰撞形状在三个方向里的两个方向上贯穿整格的也水密（关着的门、活板门、两侧相连的玻璃板、台阶、楼梯）；带 `OPEN = true` 的不水密。只看方块状态，按状态缓存。
+- **水密判定** `AircWatertight`：完整方块水密；关着的门、活板门、栅栏门水密（开着不水密）；贯穿整格的玻璃板 / 铁栏杆水密；至少半格厚、且在另外两个方向上贯穿整格的形状水密（台阶、楼梯、墙）。贴在一个面上的薄东西不算（舱口里的梯子、地毯、栅栏）。只看方块状态，按状态缓存。
 - **读船** `AircScan`：按 `activeChunks` 逐区块、逐 16³ 段读方块，跳过全空气的段，只读已加载的区块（缺一个就整次作废、稍后重试）；每 tick 每个世界最多读 `scanBlocksPerTick`（默认 15 万）格。读完裁成紧贴水密方块的位图。
 - **分舱** `AircJobs`：位图交给一条后台线程跑 `AircSegmenter.run`，游戏线程只在 tick 里看它做完没有（PL-019 的硬要求）。
 - **变化**：混入 `LevelChunk.setBlockState` 的返回处，按区块号查这块是不是某条已跟踪的船的（一次哈希查表，不调 VS）；是就标脏，10 tick 后整船重读。
@@ -63,7 +63,11 @@
 
 ## 6 结果
 
-（待填：编译核对输出、检查输出、实机截图）
+- **编译通过（仅新类）**：`airc/`、`airc/game/`、`airc/client/` 与 3 个混入共 29 个类，对“打了 Forge 47.2.0 补丁、官方映射名”的 Minecraft 1.20.1 jar 用 `javac --release 17` 编译无错。`RadarAddonMod`（`MOD_ID`、`LOGGER`）与 `VsPhysics`（7 个方法，签名照抄源码）用的是桩；`LoadedBlocks`、`ShaderPipelineCompat`、`PackEmissive` 用的是仓库里的真文件。整模组没有编译（容器没有 `libs/`）。
+- **混入目标核对**（在 SRG 名的 Forge 补丁 jar 上用 `javap` 查到）：`Entity.updateFluidHeightAndDoFluidPushing(Predicate)`（Forge 新增，运行时同名）、`Entity.updateFluidOnEyes` = `m_20323_`、字段 `forgeFluidTypeOnEyes`（Forge 新增）、`Camera.getFluidInCamera` = `m_167685_`、`LevelChunk.setBlockState` = `m_6978_`。
+  - 设计与卡面第 3 段的一处不同：实体身体的判定挂在 Forge 新增的 `updateFluidHeightAndDoFluidPushing(Predicate)` 开头（它的调用者已经把各流体高度清空，不运行它就是“不在任何流体里”），不需要影子字段；眼睛的判定挂在 `updateFluidOnEyes` 结尾，把 Forge 的 `forgeFluidTypeOnEyes` 改回空类型。Forge 下原版的流体字段已不再写入，所以不碰它们。
+- **检查**（`python tools/ai/test_airc_core.py`，只加了两组）：海平面截箱体的多边形面积对截取内核给出的截面积，4000 个姿态，最大误差 1.1e-11；三舱模型上海面在 1.5 / 3.5 / 5 / 8 时被海通到的舱为 000 / 100 / 110 / 111。连同 AIRC-1 的 181 项共 183 项通过。
+- **运行待验**：第 4 段第 3 条的实机检查表一条都没做。
 
 ## 8 审查结论
 

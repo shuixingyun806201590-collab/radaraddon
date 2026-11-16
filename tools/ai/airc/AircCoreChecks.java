@@ -1,3 +1,5 @@
+import com.yourname.radaraddon.airc.AircWaterline;
+import com.yourname.radaraddon.airc.AircReach;
 import com.yourname.radaraddon.airc.AircBox;
 import com.yourname.radaraddon.airc.AircBvh;
 import com.yourname.radaraddon.airc.AircClip;
@@ -44,6 +46,7 @@ public final class AircCoreChecks {
 		roomsAndThroats();
 		shipGroundTruth();
 		AircPoolChecks.run();
+		dryCabins();
 		kernelPathsAndPose();
 		capsizeAndLimits();
 		poolLevelRoundTrip();
@@ -1042,6 +1045,67 @@ public final class AircCoreChecks {
 				+ "; " + groups + " doorways and hatches, openings between pools or to the sea " + bt[0] + " of area " + bt[1]);
 		check(split == 0 && merged == 0 && t.pools() == rooms, "4.4 ship A (curved hull, 12 bulkheads, 2 decks): every physical room is exactly one pool");
 		check(bt[1] == 2 * groups, "4.4 ship A: the openings between pools add up to the doorways' and hatches' cross-sections (" + bt[1] + " = 2 x " + groups + ")");
+	}
+
+	// ---------------------------------------------------------------- AIRC-3a / 4a: the sea's plane through a box; which pools the sea reaches
+
+	static void dryCabins() {
+		// the polygon a level plane cuts from a box of a ship lying anyhow, against the clip kernel's own cut area (another method)
+		Random r = new Random(77);
+		double worst = 0;
+		int cuts = 0;
+		double[] poly = new double[18], corner = new double[24], angle = new double[6], out = new double[AircClip.SLOTS];
+		for (int k = 0; k < 4000; k++) {
+			double a = (r.nextDouble() - 0.5) * 2.4, b = (r.nextDouble() - 0.5) * 2.4, c = r.nextDouble() * 6.28;
+			// rotation = turn about y, then heel about x, then trim about z
+			double ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b), cc = Math.cos(c), sc = Math.sin(c);
+			double[][] ry = {{cc, 0, sc}, {0, 1, 0}, {-sc, 0, cc}}, rx = {{1, 0, 0}, {0, ca, -sa}, {0, sa, ca}}, rz = {{cb, -sb, 0}, {sb, cb, 0}, {0, 0, 1}};
+			double[][] m3 = mul(rz, mul(rx, ry));
+			double[] m = {m3[0][0], m3[0][1], m3[0][2], r.nextDouble() * 9, m3[1][0], m3[1][1], m3[1][2], r.nextDouble() * 9, m3[2][0], m3[2][1], m3[2][2], r.nextDouble() * 9};
+			int ox = r.nextInt(50) - 25, oy = r.nextInt(50) - 25, oz = r.nextInt(50) - 25;
+			AircBox box = new AircBox(r.nextInt(9), r.nextInt(9), r.nextInt(9), 9 + 1 + r.nextInt(8), 9 + 1 + r.nextInt(8), 9 + 1 + r.nextInt(8));
+			// a height somewhere within the box's own span
+			double px = ox + (box.x0 + box.x1) * 0.5, py = oy + (box.y0 + box.y1) * 0.5, pz = oz + (box.z0 + box.z1) * 0.5;
+			double mid = m[4] * px + m[5] * py + m[6] * pz + m[7], span = AircClip.span(box.sx(), box.sy(), box.sz(), m[4], m[5], m[6]);
+			double h = mid + (r.nextDouble() - 0.5) * span * 1.2;
+			int n = AircWaterline.cut(m, ox, oy, oz, box, h, poly, corner, angle);
+			double d = h - m[7] - (m[4] * (ox + box.x0) + m[5] * (oy + box.y0) + m[6] * (oz + box.z0));
+			// (the kernel measures the plane from the box's lowest corner along the normal)
+			d -= Math.min(0, m[4] * box.sx()) + Math.min(0, m[5] * box.sy()) + Math.min(0, m[6] * box.sz());
+			AircClip.signed(box.sx(), box.sy(), box.sz(), m[4], m[5], m[6], d, out);
+			double area = n == 0 ? 0 : AircWaterline.area(poly, n);
+			worst = Math.max(worst, Math.abs(area - out[AircClip.AREA]) / (1 + out[AircClip.AREA]));
+			if (n > 0) cuts++;
+		}
+		System.out.println("INFO sea plane through a box: " + cuts + " cuts of 4000, worst area error against the clip kernel " + worst);
+		check(cuts > 2500 && worst < 1e-9, "AIRC-3a the polygon the sea's plane cuts from a box of a ship lying anyhow has the area the clip kernel gives (4000 poses, 1e-9)");
+
+		// three rooms: a lower one with a hole in the hull's side (y 2..3), a door to its neighbour with a sill at y 4, a hatch up at y 7
+		AircPoolChecks.Model m = new AircPoolChecks.Model(20, 14, 9).carve(1, 1, 1, 9, 6, 8).carve(10, 1, 1, 19, 6, 8).carve(1, 7, 1, 19, 13, 8)
+				.door(9, 4, 4, 10, 6, 5).door(14, 6, 4, 15, 7, 5).door(0, 2, 4, 1, 3, 5);
+		AircTopology t = AircSegmenter.run(m.grid());
+		int P = AircGrid.PAD;
+		int first = t.unitPool[t.unitAt(4 + P, 3 + P, 4 + P)], second = t.unitPool[t.unitAt(14 + P, 3 + P, 4 + P)], upper = t.unitPool[t.unitAt(10 + P, 10 + P, 4 + P)];
+		double[] same = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
+		String got = "";
+		for (double sea : new double[]{1.5, 3.5, 5.0, 8.0}) {
+			double[] top = new double[t.portals.length], w = new double[3];
+			for (int i = 0; i < top.length; i++) {
+				AircPortal p = t.portals[i];
+				top[i] = p.exterior() && AircReach.lowest(t, p, AircReach.outside(p), same, w) < sea ? sea : Double.NaN;
+			}
+			boolean[] wet = AircReach.reached(t, same, top);
+			got += (wet[first] ? "1" : "0") + (wet[second] ? "1" : "0") + (wet[upper] ? "1" : "0") + " ";
+		}
+		System.out.println("INFO pools the sea reaches (lower room with the hole, its neighbour, the room above) with the sea at 1.5, 3.5, 5, 8: " + got);
+		check(t.pools() == 3 && first != second && second != upper && got.equals("000 100 110 111 "),
+				"AIRC-3a the sea reaches the holed room once the hole is under water, its neighbour once the door's sill is, the room above once the hatch is");
+	}
+
+	static double[][] mul(double[][] a, double[][] b) {
+		double[][] c = new double[3][3];
+		for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) for (int k = 0; k < 3; k++) c[i][j] += a[i][k] * b[k][j];
+		return c;
 	}
 
 	// ---------------------------------------------------------------- kernel paths at their borders, the pose from a quaternion
