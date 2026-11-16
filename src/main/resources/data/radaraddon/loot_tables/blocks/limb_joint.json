@@ -1,20 +1,21 @@
 {
-  "type": "minecraft:block",
-  "random_sequence": "radaraddon:blocks/limb_joint",
-  "pools": [
+ "type": "minecraft:block",
+ "pools": [
+  {
+   "rolls": 1.0,
+   "bonus_rolls": 0.0,
+   "entries": [
     {
-      "rolls": 1.0,
-      "conditions": [
-        {
-          "condition": "minecraft:survives_explosion"
-        }
-      ],
-      "entries": [
-        {
-          "type": "minecraft:item",
-          "name": "radaraddon:limb_joint"
-        }
-      ]
+     "type": "minecraft:item",
+     "name": "radaraddon:limb_joint"
     }
-  ]
+   ],
+   "conditions": [
+    {
+     "condition": "minecraft:survives_explosion"
+    }
+   ]
+  }
+ ],
+ "random_sequence": "radaraddon:blocks/limb_joint"
 }

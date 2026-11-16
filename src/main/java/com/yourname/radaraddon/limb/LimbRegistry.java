@@ -10,7 +10,8 @@ import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.RegistryObject;
 
 /**
- * LIMB-1 mechanical limb: new ids only (blocks / items "limb_base", "limb_joint", block entity "limb_base"). The moving
+ * LIMB-1 / LIMB-2 mechanical limb: new ids only (blocks / items "limb_base", "limb_joint", "limb_joint_2", "limb_joint_3",
+ * "limb_joint_5", block entity "limb_base"). The moving
  * segments reuse the flat crane's part entity and structure type (no new entity, channel, packet). Listed in the main tab
  * by its leftovers. Top-level class.
  */
@@ -22,6 +23,13 @@ public final class LimbRegistry {
 	public static final RegistryObject<Block> JOINT = BLOCKS.register("limb_joint", LimbJointBlock::new);
 	public static final RegistryObject<Item> BASE_ITEM = ITEMS.register("limb_base", () -> new BlockItem(BASE.get(), new Item.Properties()));
 	public static final RegistryObject<Item> JOINT_ITEM = ITEMS.register("limb_joint", () -> new BlockItem(JOINT.get(), new Item.Properties()));
+	/** LIMB-2: 2x2, 3x3, 5x5 hinges (new ids). */
+	public static final RegistryObject<Block> JOINT_2 = BLOCKS.register("limb_joint_2", LimbHinge2Block::new);
+	public static final RegistryObject<Block> JOINT_3 = BLOCKS.register("limb_joint_3", LimbHinge3Block::new);
+	public static final RegistryObject<Block> JOINT_5 = BLOCKS.register("limb_joint_5", LimbHinge5Block::new);
+	public static final RegistryObject<Item> JOINT_2_ITEM = ITEMS.register("limb_joint_2", () -> new BlockItem(JOINT_2.get(), new Item.Properties()));
+	public static final RegistryObject<Item> JOINT_3_ITEM = ITEMS.register("limb_joint_3", () -> new BlockItem(JOINT_3.get(), new Item.Properties()));
+	public static final RegistryObject<Item> JOINT_5_ITEM = ITEMS.register("limb_joint_5", () -> new BlockItem(JOINT_5.get(), new Item.Properties()));
 	public static final RegistryObject<BlockEntityType<LimbBaseBlockEntity>> BASE_BE = BES.register("limb_base",
 			() -> BlockEntityType.Builder.of((pos, state) -> new LimbBaseBlockEntity(LimbRegistry.BASE_BE.get(), pos, state), BASE.get())
 					.build(null));

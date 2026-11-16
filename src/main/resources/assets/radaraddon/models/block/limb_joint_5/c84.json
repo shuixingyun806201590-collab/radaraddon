@@ -1,0 +1,97 @@
+{
+ "parent": "block/block",
+ "textures": {
+  "body": "create:block/industrial_iron_block",
+  "hub": "create:block/brass_block",
+  "axle": "create:block/railway_casing",
+  "plate": "create:block/andesite_casing",
+  "particle": "create:block/industrial_iron_block"
+ },
+ "elements": [
+  {
+   "from": [
+    3,
+    13,
+    0
+   ],
+   "to": [
+    3,
+    15,
+    16
+   ],
+   "faces": {
+    "east": {
+     "texture": "#body"
+    }
+   }
+  },
+  {
+   "from": [
+    8,
+    13,
+    0
+   ],
+   "to": [
+    8,
+    15,
+    16
+   ],
+   "faces": {
+    "west": {
+     "texture": "#body"
+    }
+   }
+  },
+  {
+   "from": [
+    3,
+    13,
+    0
+   ],
+   "to": [
+    8,
+    13,
+    16
+   ],
+   "faces": {
+    "up": {
+     "texture": "#body"
+    }
+   }
+  },
+  {
+   "from": [
+    0,
+    15,
+    0
+   ],
+   "to": [
+    3,
+    15,
+    16
+   ],
+   "faces": {
+    "up": {
+     "texture": "#body"
+    }
+   }
+  },
+  {
+   "from": [
+    8,
+    15,
+    0
+   ],
+   "to": [
+    16,
+    15,
+    16
+   ],
+   "faces": {
+    "up": {
+     "texture": "#body"
+    }
+   }
+  }
+ ]
+}
