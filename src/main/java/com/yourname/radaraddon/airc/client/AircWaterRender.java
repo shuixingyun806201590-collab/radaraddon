@@ -317,21 +317,25 @@ public final class AircWaterRender {
 				// (the brighter of the light at the surface and just over it: a cell cut thin against a wall is not left dark)
 				int la = light(level, sx / n, y, sz / n), lb = light(level, sx / n, y + 0.6, sz / n);
 				int light = Math.max(la & 0xFFFF, lb & 0xFFFF) | Math.max(la >>> 16, lb >>> 16) << 16;
-				boolean reverse = (turn < 0) != above;
-				for (int k = 1; k + 1 < n; k += 2) {
-					CORNERS[0] = 0;
-					CORNERS[1] = k;
-					CORNERS[2] = k + 1;
-					CORNERS[3] = Math.min(k + 2, n - 1);
-					for (int c = 0; c < 4; c++) {
-						int at = CORNERS[reverse ? 3 - c : c];
-						double x = POLY[3 * at], z = POLY[3 * at + 2];
-						// where the corner lies in its cell of the ship: the texture's place
-						double lu = inverse[4 * ua] * x + inverse[4 * ua + 1] * y + inverse[4 * ua + 2] * z + inverse[4 * ua + 3] - cu;
-						double lv = inverse[4 * va] * x + inverse[4 * va + 1] * y + inverse[4 * va + 2] * z + inverse[4 * va + 3] - cv;
-						lu = lu < 0 ? 0 : lu > 1 ? 1 : lu;
-						lv = lv < 0 ? 0 : lv > 1 ? 1 : lv;
-						put(x, y, z, r, g, bl, 255, sprite.getU(lu * 16), sprite.getV(lv * 16), light, 0, ny, 0);
+				// Both ways round: whichever faces the camera is drawn, the other is culled. (Choosing one by which way the
+				// corners ran left pieces of a heeled ship's water undrawn: seen in the user's game.)
+				for (int way = 0; way < 2; way++) {
+					boolean reverse = way == 1;
+					for (int k = 1; k + 1 < n; k += 2) {
+						CORNERS[0] = 0;
+						CORNERS[1] = k;
+						CORNERS[2] = k + 1;
+						CORNERS[3] = Math.min(k + 2, n - 1);
+						for (int c = 0; c < 4; c++) {
+							int at = CORNERS[reverse ? 3 - c : c];
+							double x = POLY[3 * at], z = POLY[3 * at + 2];
+							// where the corner lies in its cell of the ship: the texture's place
+							double lu = inverse[4 * ua] * x + inverse[4 * ua + 1] * y + inverse[4 * ua + 2] * z + inverse[4 * ua + 3] - cu;
+							double lv = inverse[4 * va] * x + inverse[4 * va + 1] * y + inverse[4 * va + 2] * z + inverse[4 * va + 3] - cv;
+							lu = lu < 0 ? 0 : lu > 1 ? 1 : lu;
+							lv = lv < 0 ? 0 : lv > 1 ? 1 : lv;
+							put(x, y, z, r, g, bl, 255, sprite.getU(lu * 16), sprite.getV(lv * 16), light, 0, ny, 0);
+						}
 					}
 				}
 			}
