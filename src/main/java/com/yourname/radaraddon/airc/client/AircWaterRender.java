@@ -287,7 +287,9 @@ public final class AircWaterRender {
 					sz += POLY[3 * k + 2];
 					turn += POLY[3 * k] * POLY[3 * k1 + 2] - POLY[3 * k1] * POLY[3 * k + 2];
 				}
-				int light = light(level, sx / n, y, sz / n);
+				// (the brighter of the light at the surface and just over it: a cell cut thin against a wall is not left dark)
+				int la = light(level, sx / n, y, sz / n), lb = light(level, sx / n, y + 0.6, sz / n);
+				int light = Math.max(la & 0xFFFF, lb & 0xFFFF) | Math.max(la >>> 16, lb >>> 16) << 16;
 				boolean reverse = (turn < 0) != above;
 				for (int k = 1; k + 1 < n; k += 2) {
 					CORNERS[0] = 0;

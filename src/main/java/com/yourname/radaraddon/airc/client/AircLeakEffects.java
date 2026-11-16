@@ -128,7 +128,8 @@ final class AircLeakEffects {
 	}
 
 	private static void spawn(double x, double y, double z, double vx, double vy, double vz, double end, int life, float size, int light, boolean mist) {
-		if (count >= MOST) return;
+		// (no mist: flat squares of it read as blocks hanging in the air, in the test shots and in the user's game alike)
+		if (count >= MOST || mist) return;
 		int i = count++;
 		// (where it would have been a tick ago: a drop is drawn along its flight from its first frame on)
 		X[i] = x;
