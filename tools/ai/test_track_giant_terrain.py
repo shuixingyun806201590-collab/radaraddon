@@ -11,8 +11,10 @@
 - 碾压：生产 TrackCrushScan（履带接地 + 车体正面 TrackHullShape / TrackHullFace，巨型档）→ TrackCrushQueue → TrackCrushPlan（拆 + 补速度）；
 - 开法：南头起步往北（−Z），起步那块当空地（树清掉），目标 5 m/s，司机只把车头摆正（偏航 PD）；每条路三条车道；卡住（10 s 走不到 1 m）/
   翻车（> 50°）/ 出路即停。
-门：改后每条路至少两条车道开到头、从不翻车；没开到头的必须是真开不过去（前面是 > 2.25 格的天然山体 / 碾不动的方块），不是被树或巨型部件卡住。
-改前（所有巨型格进 VS 碰撞）只报数对照。
+门（每条路，改后）：碾压补速度不把重心补过撞墙时的速度（R3 四参）；没有车道只被树叶 / 被树（原木、蜂巢）挡住（R3 / R4 推平 / 推倒）；
+没有弹射（0.1 s 水平速率涨幅、竖直速度都 ≤ 4 m/s，R4）；停下来的车道前面是碾不动的方块或 ≥ 2.5 格的天然墙；翻车的车道车底下的地面陡过 30°
+（超出履带抓地 / 稳定的真实地形，R4）。全局：R3 前三参补速度在森林复现越补越快（对照，树干不推倒）；改后总里程 ≥ 改前 3 倍。
+改前（所有巨型格进 VS 碰撞、不推平）只报数对照。GT-1 R4：平原条带换成离出生点远的那片真平原（extract.py 文档串）。
 
 用法：python tools/ai/test_track_giant_terrain.py [--jdk <JDK>] [--verbose]
 """
@@ -66,6 +68,8 @@ public class GiantTerrainProbe {
   final double[] hard, top;
   final String[] names;
   final Set<Long> gone = new HashSet<>();
+  /** 对照（ratchet，R3 前）：树干不当树（TrackFoliage 不推倒，照碾压规则碾——三参补速度的棘轮靠碾树复现）。 */
+  boolean noTrees;
   Terrain(String path) throws IOException {
    try (DataInputStream in = new DataInputStream(new BufferedInputStream(new GZIPInputStream(new FileInputStream(path))))) {
     byte[] magic = new byte[4]; in.readFully(magic);
@@ -108,8 +112,10 @@ public class GiantTerrainProbe {
    if (gone.contains(TrackCrush.key(x, y, z)) || i == -3) return new TrackCrushBlock(true, false, true, false, false, false, 0.0, thick, false, false);
    if (i == -2) return new TrackCrushBlock(true, false, false, false, false, true, 1.5, thick, true, false);
    int f = flags[i];
-   return new TrackCrushBlock(true, false, (f & 1) != 0, (f & 4) != 0, (f & 8) != 0, (f & 2) != 0, hard[i], thick, (f & 16) != 0, false);
+   return new TrackCrushBlock(true, false, (f & 1) != 0, (f & 4) != 0, (f & 8) != 0, (f & 2) != 0, hard[i], thick, (f & 16) != 0, false, !noTrees && log(names[i]));
   }
+  /** TrackCrushBlock.tree：原版 #minecraft:logs（原木 / 木头 / 去皮 / 菌柄 / 菌核；不含蘑菇柄）+ 天然蜂巢（同 TrackCrushLevel）。 */
+  static boolean log(String n) { return (n.contains("_log") || n.contains("_wood") || n.contains("_stem") || n.contains("_hyphae")) && !n.contains("mushroom_stem") || n.startsWith("minecraft:bee_nest"); }
   /** 同 WheelLevelProbe.top：从 yTop 往下第一块有碰撞箱的方块的碰撞箱顶。 */
   double probe(double x, double z, double yTop, double yBottom) {
    int bx = (int) Math.floor(x), bz = (int) Math.floor(z);
@@ -433,6 +439,7 @@ public class GiantTerrainProbe {
  static void run(String strip, String path, int lane, boolean old, long ship) throws IOException { run(strip, path, lane, old, false, ship); }
  static void run(String strip, String path, int lane, boolean old, boolean ratchet, long ship) throws IOException {
   Terrain ter = new Terrain(path);
+  ter.noTrees = ratchet;
   double laneX = ter.ox + 4 + W / 2.0 + lane * 4;   // 32 宽：三条车道 x 中线 = 起点 + 10 / 14 / 18
   GiantTerrainProbe p = new GiantTerrainProbe(old, ter, ship);
   p.foliageOn = !old;
@@ -451,6 +458,9 @@ public class GiantTerrainProbe {
   double startF = p.frontZ(), best = 0, bestAt = 0, t = 0;
   double pitch0 = Math.abs(p.pitchDeg()), roll0 = Math.abs(p.rollDeg()), maxPitch = pitch0, maxRoll = roll0, vmax = 0, vsum = 0;
   double[] vwin = new double[30];
+  // R4 弹射：0.1 s 里水平速率涨了多少（kick；接触冲量把车推飞——撞上土坡减速不算）、竖直往上最快多少（vyMax）
+  double[] hwin = new double[6];
+  double kick = 0, vyMax = 0;
   double limit = (zFront - zEnd) / 2.0 + 30.0;
   String result = "timeout";
   int n = (int) Math.round(limit / DT);
@@ -464,6 +474,10 @@ public class GiantTerrainProbe {
    double h = Math.hypot(f.x, f.z), vh = h > 1e-6 ? (p.vel.x * f.x + p.vel.z * f.z) / h : 0.0;
    vsum += vh - vwin[i % 30]; vwin[i % 30] = vh;
    if (i >= 30 && Math.abs(p.pitchDeg()) < 35 && Math.abs(p.rollDeg()) < 35) vmax = Math.max(vmax, vsum / 30);
+   double hs = Math.hypot(p.vel.x, p.vel.z);
+   if (i >= 6) kick = Math.max(kick, hs - hwin[i % 6]);
+   hwin[i % 6] = hs;
+   vyMax = Math.max(vyMax, p.vel.y);
    maxPitch = Math.max(maxPitch, Math.abs(p.pitchDeg()));
    maxRoll = Math.max(maxRoll, Math.abs(p.rollDeg()));
    if (p.frontZ() < zEnd) { result = "done"; break; }
@@ -484,11 +498,15 @@ public class GiantTerrainProbe {
     ahead = Math.max(ahead, ter.ground((int) Math.floor(q.x), (int) Math.floor(q.z)));
    }
   }
+  // 结束时车底下地面的斜面坡度（翻车时：车压着的那片地有多陡；车宽中线 / 车头按当前位置）
+  double[] plEnd = plane(ter, p.centreX(), p.frontZ());
+  double slopeEnd = Math.toDegrees(Math.atan(Math.hypot(plEnd[1], plEnd[2])));
   System.out.println("R " + strip + " " + lane + " " + (old ? "old" : ratchet ? "ratchet" : "new") + " " + result + " prog=" + String.format("%.1f", startF - p.frontZ())
     + " of=" + String.format("%.1f", zFront - zEnd) + " t=" + String.format("%.1f", t) + " pitch=" + String.format("%.1f", maxPitch)
     + " roll=" + String.format("%.1f", maxRoll) + " crushed=" + p.crushed + " log=" + p.crushLog + " leaf=" + p.crushLeaf + " terr=" + p.crushTerrain
     + " other=" + p.crushOther + " fol=" + p.foliage + " wall=" + String.format("%.1f", p.wallTime) + " deck=" + String.format("%.2f", p.minDeck)
-    + " rise=" + String.format("%.1f", ahead - ground) + " hard=" + p.hard + " vmax=" + String.format("%.2f", vmax) + " over=" + String.format("%.2f", p.restoreOver) + " why=" + why);
+    + " rise=" + String.format("%.1f", ahead - ground) + " hard=" + p.hard + " vmax=" + String.format("%.2f", vmax) + " over=" + String.format("%.2f", p.restoreOver) + " kick=" + String.format("%.2f", kick) + " vy=" + String.format("%.2f", vyMax)
+    + " slope=" + String.format("%.1f", slopeEnd) + " why=" + why);
   TrackCrushQueue.forget(ship);
  }
 
@@ -569,6 +587,22 @@ def main():
                  and int(x.get("hard", "0")) == 0]
         check(not leafy, f"{s}：改后没有一条车道是只被树叶挡住的（TrackFoliage 推平）"
               + ("" if not leafy else "：" + "; ".join(f"车道 {x['lane']} {x['why']}" for x in leafy)))
+        # R4：没有一条车道是被树（原木 / 树叶 / 蜂巢）挡住的——树干碰到车身就推倒（TrackFoliage.trunk）
+        treeish = lambda w: (not w) or any(t in w for t in ("_log", "_wood", "leaves", "bee_nest", "_stem"))
+        trees = [x for x in new if x["res"] == "stuck" and x["why"] != "-" and all(treeish(w) for w in x["why"].split(","))]
+        check(not trees, f"{s}：改后没有一条车道被树挡住（树干 / 蜂巢碰到车身整棵推倒）"
+              + ("" if not trees else "：" + "; ".join(f"车道 {x['lane']} {x['why']}" for x in trees)))
+        # R4：没有弹射——0.1 s 里水平速率涨不过 4 m/s（碾压后补速度至多把撞墙前的车速还回去 ≈ 3）、竖直往上不过 4 m/s（5 m/s 爬 45° 坡 3.5）
+        kicks = [x for x in new if float(x.get("kick", "0")) > 4.0 or float(x.get("vy", "0")) > 4.0]
+        check(not kicks, f"{s}：改后没有弹射（0.1 s 水平速率涨幅最多 {max(float(x.get('kick', '0')) for x in new):.2f} m/s、竖直最快 "
+              f"{max(float(x.get('vy', '0')) for x in new):.2f} m/s，都 ≤ 4）")
+        # R4：停下来的车道前面确实是开不过去的（碾不动的方块 / ≥ 2.5 格的天然墙），翻车的车道车底下的地面确实陡过履带抓得住的坡（≥ 30°）
+        bad_stop = [x for x in new if x["res"] == "stuck" and int(x.get("hard", "0")) == 0 and float(x["rise"]) < 2.5]
+        check(not bad_stop, f"{s}：停下来的车道前面都是碾不动的方块或 ≥ 2.5 格的天然墙"
+              + ("" if not bad_stop else "：" + "; ".join(f"车道 {x['lane']} 前方高 {x['rise']} 卡因 {x['why']}" for x in bad_stop)))
+        bad_flip = [x for x in new if x["res"] == "flip" and float(x.get("slope", "0")) < 30.0]
+        check(not bad_flip, f"{s}：翻车的车道车底下的地面都陡过 30°（超出履带抓地 / 稳定的真实地形）"
+              + ("" if not bad_flip else "：" + "; ".join(f"车道 {x['lane']} 坡 {x['slope']}°" for x in bad_flip)))
         done = sum(1 for x in new if x["res"] == "done")
         od = sum(1 for x in old if x["res"] == "done")
         print(f"  {s:16s} 改后到头 {done}/{len(new)}、里程 {sum(float(x['prog']) for x in new):.0f} m；改前到头 {od}/{len(old)}、里程 {sum(float(x['prog']) for x in old):.0f} m")
@@ -576,7 +610,7 @@ def main():
             if args.verbose or x["res"] != "done":
                 print(f"    [{x['var']} 车道{x['lane']} {x['res']} {x['prog']}/{x['of']} m 最高 {x.get('vmax', '?')} m/s 俯仰 {x['pitch']}° 侧倾 {x['roll']}°"
                       f" 碾 {x['crushed']} 段（木 {x['log']} 叶 {x['leaf']} 土石 {x['terr']}）推平 {x.get('fol', '0')} 格 顶墙 {x['wall']} s"
-                      f" 卡因 {x['why']} 前方高 {x['rise']} 碾不动 {x.get('hard', '0')}]")
+                      f" 卡因 {x['why']} 前方高 {x['rise']} 碾不动 {x.get('hard', '0')} 弹 {x.get('kick', '?')}/{x.get('vy', '?')} 车底坡 {x.get('slope', '?')}°]")
     rat = [x for x in rows if x["var"] == "ratchet" and x["res"] != "nostart"]
     if rat:
         rv = max(float(x["vmax"]) for x in rat)

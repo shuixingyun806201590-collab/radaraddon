@@ -78,6 +78,28 @@ public final class TrackCrushPlan {
 			for (int[] b : segment(w, gone, cell, c.point().y, d, shape, pose)) if (judged.add(TrackCrush.key(b[0], b[1], b[2]))) bases.add(b);
 			if (bases.isEmpty()) continue;  // 同一段这一 tick 已经判过
 			segments++;
+			if (c.giant()) {
+				// GT-1 R4 巨型档：墙脚是天然地形、碾不动（两层以上的土坡 / 台阶）的那几列是地面，不是墙——车轮接地去爬，不算进这一段、也不一票否决
+				// 整段（离线真实地形：一侧履带前面是 1–2 格土坡、甲板 / 另一侧前面是一棵树，整段被土坡否决、车停住以后不再有碾压候选，永远卡住）；
+				// 土坡顶上立着的墙 / 树（这一列往上第一格朝车露着的非天然地形）照常当墙脚判。有地面列时不补速度（车还顶着土坡）。
+				List<int[]> walls = new ArrayList<>(bases.size());
+				for (int[] b : bases) {
+					TrackCrushBlock base = w.block(b[0], b[1], b[2], thickness(w, gone, b[0], b[1], b[2], d, TrackCrushTier.GIANT));
+					if (!base.terrain() || TrackCrush.eligible(base, TrackCrushTier.GIANT)) {
+						walls.add(b);
+						continue;
+					}
+					held = true;
+					for (int y = b[1] + 1; y < shipTop && y <= b[1] + TrackCrushTier.GIANT.columnMax(); y++) {
+						if (!solid(w, gone, b[0], y, b[2])) break;
+						if (w.block(b[0], y, b[2], 1).terrain()) continue;
+						if (!solid(w, gone, b[0] - d[0], y, b[2] - d[1]) && judged.add(TrackCrush.key(b[0], y, b[2]))) walls.add(new int[]{b[0], y, b[2]});
+						break;
+					}
+				}
+				bases = walls;
+				if (bases.isEmpty()) continue;
+			}
 			boolean cooling = false;
 			for (int[] b : bases) cooling |= q.cooling(TrackCrush.key(b[0], b[1], b[2]), tick);
 			if (cooling) {
@@ -133,8 +155,8 @@ public final class TrackCrushPlan {
 		return new TrackCrushPlan(breaks, impulse, segments, crushed, held);
 	}
 
-	/** GT-1 R3 巨型档一列拆到顶后，正上方同样的方块（同硬度、合格、不是天然地形）接着往上拆至多这么多格。 */
-	public static final int FELL_MAX = 32;
+	/** GT-1 R3 巨型档一列拆到顶后，正上方同样的方块（同硬度、合格、不是天然地形）接着往上拆至多这么多格（R4 起常量在 {@link TrackCrush#FELL_MAX}）。 */
+	public static final int FELL_MAX = TrackCrush.FELL_MAX;
 
 	/**
 	 * GT-1 R3 巨型档"整根倒"（用户 11-16 真实地形离线：树干只拆接触那一段——车体正面在甲板高度撞断，下面那截树桩留在两排履带中间的

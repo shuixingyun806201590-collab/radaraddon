@@ -7,7 +7,9 @@ Regenerate (needs the network once for the official server jar, and the Forge-ma
   3. javac -cp <mc classpath> BlockProps.java; python extract.py <world/region> <server.jar> "java -cp .:<mc classpath> BlockProps" <out>
      name:x:z:72 ... (the AREA lines gen.py printed).
 Each strip: 32 wide (x) x up to 144 long (z, the sim drives -Z), water <= 8 %, fewest cliff steps (uphill > 2 blocks driving -Z), most tree
-columns. File: gzip of 'GTR1', origin x y z, size nx ny nz (big-endian ints), palette (UTF name, flags air|solid<<1|fluid<<2|
+columns + relief; a spec ending in ':flat' takes the least relief, then most trees. GT-1 R4 plains: the plains nearest spawn (-144, 176)
+sits at a mountain foot (40-block relief, no start site), so plains.bin.gz comes from `gen.py ... plains@-1200:-1200 72` (AREA plains -784 -880)
+and `plains:-784:-880:72:flat` (ground 51-71, 2 cliff steps). File: gzip of 'GTR1', origin x y z, size nx ny nz (big-endian ints), palette (UTF name, flags air|solid<<1|fluid<<2|
 blockEntity<<3|terrain<<4, hardness, collision top - vanilla values from BlockProps, terrain = TrackCrushLevel.terrain tags from the
 jar's data), then nx*ny*nz palette bytes, index (y * nz + z) * nx + x.
 """
@@ -66,11 +68,13 @@ AIRY = ('minecraft:air', 'minecraft:cave_air', 'minecraft:void_air')
 
 def main():
     region, server_jar, props_cmd, outdir = sys.argv[1:5]
-    specs = [s.split(':') for s in sys.argv[5:]]   # name:cx:cz:half
+    specs = [s.split(':') for s in sys.argv[5:]]   # name:cx:cz:half[:flat]
     terrain = tags(server_jar)
     os.makedirs(outdir, exist_ok=True)
     W, L = 32, 144
-    for name, cx, cz, half in specs:
+    for spec in specs:
+        name, cx, cz, half = spec[:4]
+        flat = len(spec) > 4 and spec[4] == 'flat'
         cx, cz, half = int(cx), int(cz), int(half)
         x0, z0, x1, z1 = cx - half, cz - half, cx + half, cz + half
         area = load_area(region, x0, z0, x1, z1)
@@ -111,7 +115,8 @@ def main():
                         prev = c[0]
                     if not ok: break
                 if not ok or not hs or water > 0.08 * len(hs): continue
-                key = (-cliffs, trees + (max(hs) - min(hs)))
+                # default: relief counts as interest (forest / hills); flat (plains): least relief first, then trees
+                key = (-cliffs, -(max(hs) - min(hs)), trees) if flat else (-cliffs, trees + (max(hs) - min(hs)))
                 if best is None or key > best[0]: best = (key, sx, sz, trees, min(hs), max(hs), cliffs, water, L)
         if best is None: print('NOSTRIP', name); continue
         _, sx, sz, trees, hmin, hmax, cliffs, water, L = best

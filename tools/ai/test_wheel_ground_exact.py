@@ -20,7 +20,7 @@ import sys
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
 
-FROZEN_SHA256 = "801cfdc98098e8ccc36ee12e1359ec76deb02d3efd8a647b5729421834cd31e7"  # 10-31 跟进 7919b304 的 closest 窗口夹法（基线同改一行）
+FROZEN_SHA256 = "df4135ea2beec796924a1574f1c53ef38106fa2917d88c21d310a3d06ab29028"  # 10-31 跟进 7919b304 的 closest 窗口夹法；11-16 跟进 GT-1 R4 heightAt 只在条带外延伸 + 接地处没算出当没接地（基线同改）
 PKG = "com.yourname.radaraddon.vehicle.wheel"
 
 # (名字, 生产源码里要替换的原文（必须恰出现一次）, 故意写错的替换)
@@ -37,10 +37,12 @@ MUTANTS = [
     ("跳线段：水平间隙漏了左侧", "bx < s ? s - bx : 0.0;", "bx < s ? s - ax : 0.0;"),
     ("必清捷径：忘了 jam", "cy - yHi - rr + jam > -tol", "cy - yHi - rr > -tol"),
     ("必清捷径：不看 s / cy 是否有限（NaN 位姿）", "if (!inside && Double.isFinite(s) && Double.isFinite(cy) && cy - yHi", "if (!inside && cy - yHi"),
-    ("必清捷径：不看圆心是否在地下", "if (!inside && Double.isFinite(s)", "if (Double.isFinite(s)"),
+    # GT-1 R4 起删掉"必清捷径：不看圆心是否在地下"（!inside → 去掉）：heightAt 不再在没地面那段水平延伸后，圆心在地下 ⇒ 正下方有线段、最近距离
+    # ≤ heightAt − cy ≤ yHi − cy，捷径条件成立时原式也必清，!inside 在数学上冗余——等价变异，任何输入都抓不到（R4 前靠延伸段的假"地下"抓到 33 处）
     ("必清捷径：不留浮点余量", "-tol + (1e-9 + 1e-12 * (Math.abs(cy)", "-tol + (0.0 * (Math.abs(cy)"),
     ("左半漏掉窗口里最早的一条线段", "if (k - 1 < from) break;", "if (k - 1 < from + 1) break;"),
-    ("heightAt 末采样点算错", "int first = firstFin, last = lastFin;", "int first = firstFin, last = Math.max(0, lastFin - 1);"),
+    ("heightAt 末采样点算错", "return Double.isFinite(heights[n - 1]) ? heights[n - 1] : Double.NEGATIVE_INFINITY;",
+     "return Double.isFinite(heights[n - 1]) ? heights[Math.max(0, n - 2)] : Double.NEGATIVE_INFINITY;"),
 ]
 
 

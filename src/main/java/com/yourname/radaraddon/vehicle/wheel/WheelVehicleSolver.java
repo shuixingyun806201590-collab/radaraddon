@@ -250,6 +250,9 @@ public final class WheelVehicleSolver {
 			WheelVec rel = b.pointVelocity(cp).sub(groundVel[i]);
 			double vn = -rel.dot(cn);
 			double need = (g < 0 ? (1.0 - WheelTuning.HARD_BETA) * g : 0.0) - (g - vn * dt);
+			// GT-1 R4 巨型履带：已压进深度的推出（β 那份）封 HARD_PUSH_MAX m/s（其他车轮 / 不封时上式逐位不变）
+			if (specs[i].kind() == WheelKind.TRACK_GIANT && g < 0 && -WheelTuning.HARD_BETA * g > WheelTuning.HARD_PUSH_MAX * dt)
+				need = WheelTuning.HARD_PUSH_MAX * dt + vn * dt;
 			double fall = -rel.dot(up) * Math.max(0.0, cn.dot(up));
 			if (!(need > 0) && !(g < WheelTuning.HARD_SEESAW_GAP) && !(g > 0 && fall > 0)) continue;
 			WheelVec ha = b.armShip(cp, cn), iha = b.applyInvInertia(ha);

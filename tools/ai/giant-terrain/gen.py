@@ -1,4 +1,5 @@
-"""Drive a vanilla 1.20.1 dedicated server: locate biomes, forceload an area around each, save, stop. Prints 'AREA biome x z'."""
+"""Drive a vanilla 1.20.1 dedicated server: locate biomes, forceload an area around each, save, stop. Prints 'AREA biome x z'.
+A biome written as name@x:z is located from that point instead of spawn (GT-1 R4: the nearest plains to spawn sits at a mountain foot)."""
 import subprocess, sys, time, re, os, threading, queue
 srv, java = sys.argv[1], sys.argv[2]
 biomes = sys.argv[3].split(',')
@@ -18,8 +19,13 @@ def cmd(c):
     p.stdin.write(c + '\n'); p.stdin.flush()
 wait(r'Done \(')
 areas = []
-for b in biomes:
-    cmd(f'locate biome minecraft:{b}')
+for spec in biomes:
+    b, _, at = spec.partition('@')
+    if at:
+        ax, az = at.split(':')
+        cmd(f'execute positioned {ax} 64 {az} run locate biome minecraft:{b}')
+    else:
+        cmd(f'locate biome minecraft:{b}')
     m, l = wait(r'The nearest minecraft:\S+ is at \[(-?\d+), (~|-?\d+), (-?\d+)\]|Could not find', 300)
     if not m or m.group(1) is None:
         print('NOBIOME', b, flush=True); continue

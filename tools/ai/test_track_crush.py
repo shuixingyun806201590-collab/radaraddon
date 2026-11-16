@@ -407,6 +407,24 @@ public class CrushProbe {
    holds &= pl.breaks.isEmpty() && pl.held && pl.impulse == null;
   }
   check(holds, "G R2 车前一段墙里夹一格黑曜石 / 箱子（方块实体）/ 保护区 / 船上的方块：8 m/s 整段都不拆（不在两边开洞）");
+  // GT-1 R4 巨型档：一段墙里有一列墙脚是两层天然泥土（土坡）→ 那列是地面不是墙：普通档整段不拆（原式不变）；巨型档其余各列照拆、
+  // 土坡顶上那格砖也当墙脚拆，车还顶着土坡不补速度
+  TrackCrushPlan[] slope = new TrackCrushPlan[2];
+  for (int g = 0; g < 2; g++) {
+   MiniWorld ws = wall(1, 1.5, false);
+   ws.special.put(TrackCrush.key(0, 63, ws.wz), TrackCrushBlock.of(0.5, 1, true));
+   ws.special.put(TrackCrush.key(0, 63, ws.wz - 1), TrackCrushBlock.of(0.5, 1, true));
+   TrackCrushQueue.clearAll();
+   WheelBodyState pose = hullPose(ws, 0.05, 4.0);
+   TrackCrushScan.offerHull(5, pose, TrackHullFace.sample(SHAPE5, pose, ws, 1000L), 1 / 60.0, 1000L, g == 1);
+   TrackCrushQueue q = TrackCrushQueue.forShip(5);
+   slope[g] = TrackCrushPlan.plan(ws, q, 100, q.drain(), 1000L, 65.15, SHAPE5, pose);
+  }
+  boolean dirtKept = true, brickOnDirt = false;
+  for (int[] bk : slope[1].breaks) { dirtKept &= !(bk[0] == 0 && bk[1] == 63); brickOnDirt |= bk[0] == 0 && bk[1] == 64; }
+  check(slope[0].breaks.isEmpty() && slope[0].held && slope[1].breaks.size() == 11 && dirtKept && brickOnDirt && slope[1].held && slope[1].impulse == null,
+    "GT-1 R4 车前一段墙里有一列墙脚是土坡：普通档整段不拆（原式）；巨型档其余 5 列 + 土坡顶上那格砖照拆（11 格）、土坡留着、不补速度");
+  TrackCrushQueue.clearAll();
   // 履带先撞上（只有左履带那一列的候选）→ 车体前那几列同一段一起判
   TrackCrushQueue.clearAll();
   MiniWorld wt = wall(1, 1.5, false);
