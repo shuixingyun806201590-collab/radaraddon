@@ -1,0 +1,218 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "create:block/andesite_casing",
+    "pin": "create:block/axis",
+    "pin_end": "create:block/axis_top",
+    "cheek": "create:block/andesite_casing"
+  },
+  "elements": [
+    {
+      "name": "pin",
+      "from": [
+        0,
+        4,
+        4
+      ],
+      "to": [
+        16,
+        12,
+        12
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            4,
+            16,
+            12
+          ],
+          "texture": "#pin"
+        },
+        "south": {
+          "uv": [
+            0,
+            4,
+            16,
+            12
+          ],
+          "texture": "#pin"
+        },
+        "east": {
+          "uv": [
+            4,
+            4,
+            12,
+            12
+          ],
+          "texture": "#pin_end"
+        },
+        "west": {
+          "uv": [
+            4,
+            4,
+            12,
+            12
+          ],
+          "texture": "#pin_end"
+        },
+        "up": {
+          "uv": [
+            0,
+            4,
+            16,
+            12
+          ],
+          "texture": "#pin"
+        },
+        "down": {
+          "uv": [
+            0,
+            4,
+            16,
+            12
+          ],
+          "texture": "#pin"
+        }
+      }
+    },
+    {
+      "name": "cheek_front",
+      "from": [
+        4,
+        3,
+        0
+      ],
+      "to": [
+        12,
+        13,
+        6
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            4,
+            3,
+            12,
+            13
+          ],
+          "texture": "#cheek"
+        },
+        "south": {
+          "uv": [
+            4,
+            3,
+            12,
+            13
+          ],
+          "texture": "#cheek"
+        },
+        "east": {
+          "uv": [
+            0,
+            3,
+            6,
+            13
+          ],
+          "texture": "#cheek"
+        },
+        "west": {
+          "uv": [
+            0,
+            3,
+            6,
+            13
+          ],
+          "texture": "#cheek"
+        },
+        "up": {
+          "uv": [
+            4,
+            0,
+            12,
+            6
+          ],
+          "texture": "#cheek"
+        },
+        "down": {
+          "uv": [
+            4,
+            0,
+            12,
+            6
+          ],
+          "texture": "#cheek"
+        }
+      }
+    },
+    {
+      "name": "cheek_back",
+      "from": [
+        4,
+        3,
+        10
+      ],
+      "to": [
+        12,
+        13,
+        16
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            4,
+            3,
+            12,
+            13
+          ],
+          "texture": "#cheek"
+        },
+        "south": {
+          "uv": [
+            4,
+            3,
+            12,
+            13
+          ],
+          "texture": "#cheek"
+        },
+        "east": {
+          "uv": [
+            10,
+            3,
+            16,
+            13
+          ],
+          "texture": "#cheek"
+        },
+        "west": {
+          "uv": [
+            10,
+            3,
+            16,
+            13
+          ],
+          "texture": "#cheek"
+        },
+        "up": {
+          "uv": [
+            4,
+            10,
+            12,
+            16
+          ],
+          "texture": "#cheek"
+        },
+        "down": {
+          "uv": [
+            4,
+            10,
+            12,
+            16
+          ],
+          "texture": "#cheek"
+        }
+      }
+    }
+  ]
+}

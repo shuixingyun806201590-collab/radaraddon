@@ -1,0 +1,11 @@
+{
+  "variants": {
+    "axis=z": {
+      "model": "radaraddon:block/limb_joint"
+    },
+    "axis=x": {
+      "model": "radaraddon:block/limb_joint",
+      "y": 90
+    }
+  }
+}

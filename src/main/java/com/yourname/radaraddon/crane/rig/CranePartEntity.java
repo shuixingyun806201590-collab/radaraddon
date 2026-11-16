@@ -214,7 +214,7 @@ public class CranePartEntity extends AbstractContraptionEntity {
 
 	/**
 	 * RIG-1, both sides, every tick (as Create's controlled structures find their bearing): the owner's block entity is
-	 * asked to take this part. Its chunk loaded but no crane base there (or one that does not list this part): an orphan -
+	 * asked to take this part (the crane base; LIMB-1: or any {@link CranePartOwner}). Its chunk loaded but no crane base there (or one that does not list this part): an orphan -
 	 * the server puts its blocks back at rest instead of dropping them.
 	 */
 	private void claimOwner() {
@@ -227,6 +227,10 @@ public class CranePartEntity extends AbstractContraptionEntity {
 				claimLogged = true;
 				CraneRigProbeLog.claimed(owner, base.rowOf(getUUID()), getUUID(), getId(), level.isClientSide());
 			}
+			return;
+		}
+		// LIMB-1: another owner of these parts (the limb base) claims the same way
+		if (level.getBlockEntity(owner) instanceof CranePartOwner other && other.bindPart(this)) {
 			return;
 		}
 		if (!level.isClientSide() && isAlive()) {

@@ -2767,5 +2767,17 @@
   "radaraddon.slide_rail.stop_on": "挡车器开：结构在这一端停下",
   "radaraddon.slide_rail.stop_off": "挡车器关：结构冲出这一端会变回船",
   "block.radaraddon.airc_pump": "舱底泵",
-  "block.radaraddon.airc_pump.tip": "由机械动力传动杆驱动：把与它相邻的船舱里的水抽出船外，转得越快抽得越快"
+  "block.radaraddon.airc_pump.tip": "由机械动力传动杆驱动：把与它相邻的船舱里的水抽出船外，转得越快抽得越快",
+  "block.radaraddon.limb_base": "机械肢基座",
+  "block.radaraddon.limb_joint": "机械肢关节",
+  "message.radaraddon.limb_base.assembled": "机械肢已组装：%s 个关节。顶面红石向上弯，后面或底面红石向下弯，左 / 右面红石向那边偏。再空手右键伸直并拆回",
+  "message.radaraddon.limb_base.disassembled": "机械肢已拆回",
+  "message.radaraddon.limb_base.no_joint": "基座前方（%s）没有机械肢关节：在它前面一排放方块和关节",
+  "message.radaraddon.limb_base.joint_axis": "%s 处的关节横着放了：拆掉重新顺着肢体方向放",
+  "message.radaraddon.limb_base.too_many_joints": "关节太多：最多 %s 个",
+  "message.radaraddon.limb_base.too_long": "机械肢太长：基座前方最多 %s 格",
+  "message.radaraddon.limb_base.capture_failed": "%s 那一段的方块取不下来",
+  "message.radaraddon.limb_base.parts_missing": "有几段在没加载的区块里（%s）：走近一点再试",
+  "message.radaraddon.limb_base.internal_error": "出错了（见日志），没有改动",
+  "message.radaraddon.limb_base.empty_hand": "空手右键机械肢基座来组装或拆回"
 }

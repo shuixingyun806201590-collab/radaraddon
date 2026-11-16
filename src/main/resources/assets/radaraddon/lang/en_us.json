@@ -2705,5 +2705,17 @@
   "radaraddon.slide_rail.stop_on": "Buffer on: a carriage stops at this end",
   "radaraddon.slide_rail.stop_off": "Buffer off: a carriage running off this end becomes a ship again",
   "block.radaraddon.airc_pump": "Bilge Pump",
-  "block.radaraddon.airc_pump.tip": "Driven by a Create shaft: pumps the water out of the ship compartments it touches, faster the faster it turns"
+  "block.radaraddon.airc_pump.tip": "Driven by a Create shaft: pumps the water out of the ship compartments it touches, faster the faster it turns",
+  "block.radaraddon.limb_base": "Limb Base",
+  "block.radaraddon.limb_joint": "Limb Joint",
+  "message.radaraddon.limb_base.assembled": "Limb assembled: %s joints. Redstone on the top bends them up, on the back or bottom down; on the left / right turns them sideways. Right click with an empty hand again to straighten and put it back",
+  "message.radaraddon.limb_base.disassembled": "Limb put back",
+  "message.radaraddon.limb_base.no_joint": "No limb joint in front of the base (%s): build blocks and limb joints in a row in front of it",
+  "message.radaraddon.limb_base.joint_axis": "The limb joint at %s is turned across the limb: break it and place it again facing along the limb",
+  "message.radaraddon.limb_base.too_many_joints": "Too many joints: at most %s",
+  "message.radaraddon.limb_base.too_long": "The limb is too long: at most %s blocks in front of the base",
+  "message.radaraddon.limb_base.capture_failed": "Could not take the blocks of the segment at %s",
+  "message.radaraddon.limb_base.parts_missing": "Some segments are in unloaded chunks (%s): come closer and try again",
+  "message.radaraddon.limb_base.internal_error": "Something went wrong (see the log); nothing was changed",
+  "message.radaraddon.limb_base.empty_hand": "Right click the limb base with an empty hand to assemble or put back"
 }
