@@ -52,7 +52,7 @@ public final class AircWatertight {
 			if (block instanceof FenceBlock || block instanceof FenceGateBlock || block instanceof WallBlock || state.is(Blocks.IRON_BARS) || block instanceof net.minecraft.world.level.block.LadderBlock) return false;
 			boolean shuts = block instanceof DoorBlock || block instanceof TrapDoorBlock;
 			if (state.hasProperty(BlockStateProperties.OPEN) && state.getValue(BlockStateProperties.OPEN)) return false;
-			boolean thin = shuts || block instanceof IronBarsBlock;
+			boolean thin = shuts || block instanceof IronBarsBlock || plating(block);
 			List<AABB> boxes = shape.toAabbs();
 			for (int axis = 0; axis < 3; axis++) if (closes(boxes, axis, thin ? 0 : THICK)) return true;
 			return false;
@@ -60,6 +60,21 @@ public final class AircWatertight {
 			// a block that cannot tell its shape without its world: taken as it blocks motion
 			return state.blocksMotion();
 		}
+	}
+
+	/**
+	 * Is the block one of the copycat family (Create's own, Copycats+, Copyfoxies)? Those are what hulls are plated with:
+	 * boards and flat panes a sixteenth thick, slopes that taper to nothing. They hold water whenever they cover their cell's
+	 * whole section, however thin (probed in a server with Create 0.5.1.j and Copycats 2.2.1: by the general bound a board
+	 * held water in none of its 128 states). Not the family's ladders, buttons, plates, fences, walls, shafts and pipes.
+	 */
+	private static boolean plating(Block block) {
+		net.minecraft.resources.ResourceLocation id = net.minecraftforge.registries.ForgeRegistries.BLOCKS.getKey(block);
+		if (id == null) return false;
+		String ns = id.getNamespace(), path = id.getPath();
+		if (!(ns.equals("copycats") || ns.equals("copyfoxies") || path.contains("copycat") || path.contains("copyfox"))) return false;
+		for (String not : new String[]{"ladder", "button", "pressure_plate", "fence", "wall", "shaft", "pipe", "ghost", "bars"}) if (path.contains(not)) return false;
+		return true;
 	}
 
 	/** Does the shape cover the cell seen along the axis: every one of 16 lines through the cell meets it, over at least `thick`? */
