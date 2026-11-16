@@ -86,7 +86,9 @@ public final class AircScan {
 							net.minecraft.world.level.block.state.BlockState block = section.getBlockState(x, y, z);
 							if (!rule.solid(block)) continue;
 							int gx = baseX + x, gy = baseY + y, gz = baseZ + z;
-							if (clear != null && !block.canOcclude() && clear.size() < 3 * MOST_CLEAR) {
+							// (glass and panes only: a model block that happens not to occlude, a radio set, a door, got a box of water drawn
+							// round it where it stood in a flooded cabin: seen in the user's game)
+							if (clear != null && clear.size() < 3 * MOST_CLEAR && (block.getBlock() instanceof net.minecraft.world.level.block.AbstractGlassBlock || block.getBlock() instanceof net.minecraft.world.level.block.IronBarsBlock)) {
 								clear.add(cx * 16 + x);
 								clear.add((minSection + sectionAt) * 16 + y);
 								clear.add(cz * 16 + z);
