@@ -6,6 +6,8 @@
     "refmap": "mixins.radaraddon.refmap.json",
     "plugin": "com.yourname.radaraddon.mixin.RadarMixinPlugin",
     "mixins": [
+        "MixinEntityAircDry",
+        "MixinLevelChunkAircChange",
         "create.MixinContraptionCampaign",
         "MixinDestructionBlockRevision",
         "MixinTrackShellGuard",
@@ -156,6 +158,7 @@
         "MixinServerLevelCallbacksLadderParts"
     ],
     "client": [
+        "client.MixinCameraAircDry",
         "cbc.MixinAutocannonImpactVisual",
         "cbc.MixinFlakImpactVisual",
         "cbc.MixinPitchOrientedRecoilAnim",
