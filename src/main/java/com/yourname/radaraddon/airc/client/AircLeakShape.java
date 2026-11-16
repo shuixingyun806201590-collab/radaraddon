@@ -51,6 +51,8 @@ final class AircLeakShape {
 		int from = flow > 0 ? p.a : p.b, to = flow > 0 ? p.b : p.a;
 		double sign = flow > 0 ? 1 : -1;
 		double highWater = from < 0 ? seaY : surface[t.unitPool[from]];
+		// (the water it comes from is not a water it can land on: see waterAt)
+		int source = from < 0 ? -1 : t.unitPool[from];
 		double lowWater = to < 0 ? seaY : surface[t.unitPool[to]];
 		if (Double.isNaN(highWater)) return false;
 		if (Double.isNaN(lowWater)) lowWater = Double.NEGATIVE_INFINITY;
@@ -141,13 +143,13 @@ final class AircLeakShape {
 			// (3.2 m/s: what half a metre's fall gives. A slow stream took a second to a step and fell five metres in it: water
 			// through a long low gap went straight from the gap to the floor in one piece, flat against the wall, unseen)
 			double x1 = x + vx * dt, y1 = y + vy * dt - 0.5 * GRAVITY * dt * dt, z1 = z + vz * dt;
-			double water = waterAt(t, inv, surface, seaY, x1, y1, z1);
+			double water = waterAt(t, inv, surface, seaY, source, x1, y1, z1);
 			if (Double.isNaN(water)) {
 				// a wall or a floor: how far along this step it is met
 				double lo = 0, hi = 1;
 				for (int i = 0; i < 4; i++) {
 					double f = 0.5 * (lo + hi);
-					if (Double.isNaN(waterAt(t, inv, surface, seaY, x + vx * dt * f, y + (vy * dt - 0.5 * GRAVITY * dt * dt) * f, z + vz * dt * f))) hi = f;
+					if (Double.isNaN(waterAt(t, inv, surface, seaY, source, x + vx * dt * f, y + (vy * dt - 0.5 * GRAVITY * dt * dt) * f, z + vz * dt * f))) hi = f;
 					else lo = f;
 				}
 				x += vx * dt * lo;
@@ -251,15 +253,18 @@ final class AircLeakShape {
 
 	/**
 	 * At a world point: NaN when a block of the hull is there; otherwise the height of the water that rules there (the pool's
-	 * the point is in, or the sea's outside the hull; negative infinity: none).
+	 * the point is in, or the sea's outside the hull; negative infinity: none). The water the stream comes from (pool `source`,
+	 * -1: the sea) counts as none: the stream begins a little on that side of its opening, under that water, and a slow one
+	 * had not left it after its first step, so it "landed" on the very water it came from: a sheet across the hatch with
+	 * spray on it and no stream below (seen in the user's game, at a stairwell with ankle-deep water above).
 	 */
-	private static double waterAt(AircTopology t, double[] inv, double[] surface, double seaY, double x, double y, double z) {
+	private static double waterAt(AircTopology t, double[] inv, double[] surface, double seaY, int source, double x, double y, double z) {
 		int gx = (int) Math.floor(inv[0] * x + inv[1] * y + inv[2] * z + inv[3]) - t.ox, gy = (int) Math.floor(inv[4] * x + inv[5] * y + inv[6] * z + inv[7]) - t.oy,
 				gz = (int) Math.floor(inv[8] * x + inv[9] * y + inv[10] * z + inv[11]) - t.oz;
 		int u = t.unitAt(gx, gy, gz);
-		if (u >= 0) return surface[t.unitPool[u]];
+		if (u >= 0) return t.unitPool[u] == source ? Double.NEGATIVE_INFINITY : surface[t.unitPool[u]];
 		if (u == AircTopology.CELL_SOLID) return Double.NaN;
-		return Double.isNaN(seaY) ? Double.NEGATIVE_INFINITY : seaY;
+		return source == -1 || Double.isNaN(seaY) ? Double.NEGATIVE_INFINITY : seaY;
 	}
 
 	/** How wide the stream is drawn at its section c, as a share of the opening's size: the opening's own at the opening, widening half a metre's step at a time to nearly twice that. */

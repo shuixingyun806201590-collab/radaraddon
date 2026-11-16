@@ -567,7 +567,8 @@ public final class AircWaterRender {
 			}
 			// the water standing in the opening itself, seen from both sides
 			int w0 = white(tr, s.speed[0]), w1 = white(tg, s.speed[0]), w2 = white(tb, s.speed[0]);
-			for (int k = 1; k + 1 < n && !curtain; k += 2) {
+			// (not a hatch's seen from above: the water over the hatch is there to be seen, and this lay in it as a pale sheet)
+			for (int k = 1; k + 1 < n && !curtain && !(s.floor && camY > s.midY); k += 2) {
 				int k3 = Math.min(k + 2, n - 1);
 				for (int side = 0; side < 2; side++) {
 					for (int c = 0; c < 4; c++) {
