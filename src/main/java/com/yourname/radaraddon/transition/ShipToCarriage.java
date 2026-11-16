@@ -14,6 +14,7 @@ import com.yourname.radaraddon.munitions.AiCombatMass;
 import com.yourname.radaraddon.shipyard.PlayerYardProfile;
 import com.yourname.radaraddon.shipyard.ShipYardOps;
 import com.yourname.radaraddon.shipyard.ShipYardSavedData;
+import com.yourname.radaraddon.transition.rail.CarriageMotion;
 import com.yourname.radaraddon.transition.rail.RailCarriageContraption;
 import com.yourname.radaraddon.transition.rail.RailCarriageEntity;
 import com.yourname.radaraddon.transition.rail.RailCarriageState;
@@ -178,8 +179,16 @@ public final class ShipToCarriage {
 		int localAxis = shipRail.getValue(SlideRailBlock.AXIS) == Direction.Axis.X ? 0 : 2;
 		int k = RailPose.chooseK(q0, localAxis, path.axis);
 		double u = (path.axis == 0 ? groundRail.getX() : groundRail.getZ()) + 0.5;
-		double[] q1 = RailPose.onRail(Math.max(0, k), path.axis, path.slope(u));
-		double[] e1 = RailPose.entityOnRail(path.point(u), q1);
+		// the landing pose supported over the structure's whole length (RAIL-2 §3.2, card review B1)
+		int[][] local = new int[cells.size()][];
+		for (int i = 0; i < local.length; i++) {
+			BlockPos l = cells.get(i).subtract(anchor);
+			local[i] = new int[] {l.getX(), l.getY(), l.getZ()};
+		}
+		double[] ab = CarriageMotion.along(local, Math.max(0, k), path.axis);
+		double[] pose = CarriageMotion.pose(path, Math.max(0, k), u, ab[0], ab[1]);
+		double[] q1 = {pose[3], pose[4], pose[5], pose[6]};
+		double[] e1 = {pose[0], pose[1], pose[2]};
 		f.installDistance = railCentre == null ? Double.MAX_VALUE
 				: railCentre.distanceTo(new Vec3(e1[0] + 0.5, e1[1] + 0.5, e1[2] + 0.5));
 		f.mass = VsPhysics.inertiaMassOrNaN(ship);

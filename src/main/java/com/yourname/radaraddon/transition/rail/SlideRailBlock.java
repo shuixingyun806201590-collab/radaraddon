@@ -21,6 +21,7 @@ import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -29,6 +30,7 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
+import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.phys.BlockHitResult;
@@ -47,14 +49,35 @@ import org.jetbrains.annotations.Nullable;
  *       ship again) - wrench only, so it is never toggled by mistake.</li>
  * </ul>
  * Shape as the gantry rail (a 12 px bed and a rail along {@link #AXIS}). No block entity. Top-level class.
+ * <p>CVBG-RAIL-2 §3.3: {@link #SLOPE} is the rail's wedge ({@link RampShape#stateIndex}; 0 = flat), set by
+ * {@link RampShaper} when a rail of the line is placed or removed; a wedge collides as four steps along the rail
+ * ({@link RampShape#boxTops}).
  */
 public class SlideRailBlock extends Block implements IWrenchable {
 	public static final EnumProperty<Direction.Axis> AXIS = BlockStateProperties.HORIZONTAL_AXIS;
 	public static final BooleanProperty END_STOP = BooleanProperty.create("end_stop");
+	/** RAIL-2 §3.3: 0 = flat, 1..72 = wedge (w, j, dir) by {@link RampShape#stateIndex}. */
+	public static final IntegerProperty SLOPE = IntegerProperty.create("slope", 0, RampShape.MAX_STATE);
 
 	private static final VoxelShape BED = Block.box(0, 0, 0, 16, 12, 16);
 	private static final VoxelShape ALONG_Z = Shapes.or(BED, Block.box(5, 12, 0, 11, 16, 16));
 	private static final VoxelShape ALONG_X = Shapes.or(BED, Block.box(0, 12, 5, 16, 16, 11));
+	/** Wedge shapes per [axis X = 0 / Z = 1][slope]: four full-width steps along +u at {@link RampShape#boxTops}. */
+	private static final VoxelShape[][] WEDGES = new VoxelShape[2][RampShape.MAX_STATE + 1];
+
+	static {
+		for (int s = 1; s <= RampShape.MAX_STATE; s++) {
+			double[] tops = RampShape.boxTops(s);
+			VoxelShape x = Shapes.empty(), z = Shapes.empty();
+			for (int q = 0; q < 4; q++) {
+				double top = 16.0 * tops[q];
+				x = Shapes.or(x, Block.box(4 * q, 0, 0, 4 * q + 4, top, 16));
+				z = Shapes.or(z, Block.box(0, 0, 4 * q, 16, top, 4 * q + 4));
+			}
+			WEDGES[0][s] = x.optimize();
+			WEDGES[1][s] = z.optimize();
+		}
+	}
 
 	public SlideRailBlock() {
 		this(BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(3.0F, 10.0F).sound(SoundType.METAL).noOcclusion()
@@ -63,18 +86,23 @@ public class SlideRailBlock extends Block implements IWrenchable {
 
 	protected SlideRailBlock(BlockBehaviour.Properties props) {
 		super(props);
-		registerDefaultState(stateDefinition.any().setValue(AXIS, Direction.Axis.Z).setValue(END_STOP, false));
+		registerDefaultState(stateDefinition.any().setValue(AXIS, Direction.Axis.Z).setValue(END_STOP, false).setValue(SLOPE, 0));
 	}
 
 	@Override
 	@SuppressWarnings("deprecation")
 	public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-		return state.getValue(AXIS) == Direction.Axis.X ? ALONG_X : ALONG_Z;
+		boolean x = state.getValue(AXIS) == Direction.Axis.X;
+		int s = state.getValue(SLOPE);
+		if (s != 0) {
+			return WEDGES[x ? 0 : 1][s];
+		}
+		return x ? ALONG_X : ALONG_Z;
 	}
 
 	@Override
 	protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-		builder.add(AXIS, END_STOP);
+		builder.add(AXIS, END_STOP, SLOPE);
 	}
 
 	/** Along where the placing player looks. */
@@ -83,10 +111,34 @@ public class SlideRailBlock extends Block implements IWrenchable {
 		return defaultBlockState().setValue(AXIS, ctx.getHorizontalDirection().getAxis());
 	}
 
+	/** A turned or mirrored rail is flat until its line next re-shapes (RAIL-2 §3.3: the wedge's direction would be wrong). */
 	@Override
 	public BlockState rotate(BlockState state, Rotation rotation) {
-		return rotation == Rotation.CLOCKWISE_90 || rotation == Rotation.COUNTERCLOCKWISE_90
+		BlockState s = rotation == Rotation.CLOCKWISE_90 || rotation == Rotation.COUNTERCLOCKWISE_90
 				? state.setValue(AXIS, state.getValue(AXIS) == Direction.Axis.X ? Direction.Axis.Z : Direction.Axis.X) : state;
+		return rotation == Rotation.NONE ? s : s.setValue(SLOPE, 0);
+	}
+
+	@Override
+	@SuppressWarnings("deprecation")
+	public BlockState mirror(BlockState state, Mirror mirror) {
+		return mirror == Mirror.NONE ? state : state.setValue(SLOPE, 0);
+	}
+
+	/** RAIL-2 §3.3: a rail placed (or turned into another rail block / axis) re-shapes its line - behind the three guards. */
+	@Override
+	@SuppressWarnings("deprecation")
+	public void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean isMoving) {
+		super.onPlace(state, level, pos, old, isMoving);
+		RampShaper.onPlaced(state, level, pos, old, isMoving);
+	}
+
+	/** RAIL-2 §3.3: a rail removed (or replaced by anything but itself on the same axis) re-shapes from both neighbours. */
+	@Override
+	@SuppressWarnings("deprecation")
+	public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean isMoving) {
+		super.onRemove(state, level, pos, newState, isMoving);
+		RampShaper.onRemoved(state, level, pos, newState, isMoving);
 	}
 
 	@Override

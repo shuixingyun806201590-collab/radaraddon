@@ -7,10 +7,10 @@ import java.util.Arrays;
  * lateral block coordinate; node i sits at along-coordinate {@code a0 + i}, block height {@code y[i]}; neighbours differ
  * by at most one block in height. The path parameter {@code u} is the world along-coordinate (blocks), from the first
  * node's outer edge {@code a0} to the last node's outer edge {@code a0 + n}.
- * <p>Height of the rail top: a "run" is a maximal sequence of nodes at one height; its midpoint (along) carries that
- * height + 1; the top is linear between consecutive run midpoints and flat beyond the first / last (a 1:4 staircase
- * gives a constant 0.25 slope). Pitch blends linearly within ±0.5 block of each midpoint where the slope changes.
- * Pure; top-level class.
+ * <p>Height of the rail top (CVBG-RAIL-2 §3.2): per node, from {@link RampShape} - a flat rail's top is its height + 1,
+ * a wedge's top runs straight across its cell; linear inside a cell, flat beyond the outer edges (a 1:4 staircase gives
+ * a constant 0.25 slope). {@link #slope} blends linearly within ±0.5 block of each cell edge where the slope changes;
+ * a carriage's pose comes from {@link #support} over its whole length. Pure; top-level class.
  */
 public final class RailPath {
 
@@ -43,8 +43,8 @@ public final class RailPath {
 	 * (gate-3 review M3).
 	 */
 	public final boolean unloadedStart, unloadedEnd;
-	/** Run midpoints (along) and their top heights. */
-	private final double[] runU, runH;
+	/** Rail top at the -u and +u edge of every node (§3.2). */
+	private final double[] edgeL, edgeR;
 
 	public RailPath(int axis, int lateral, int a0, int[] heights, boolean[] drives, boolean stopAtStart, boolean stopAtEnd) {
 		this(axis, lateral, a0, heights, drives, stopAtStart, stopAtEnd, false, false);
@@ -80,23 +80,9 @@ public final class RailPath {
 		this.truncatedEnd = truncatedEnd || unloadedEnd;
 		this.unloadedStart = unloadedStart;
 		this.unloadedEnd = unloadedEnd;
-		int runs = 1;
-		for (int i = 1; i < y.length; i++) {
-			if (y[i] != y[i - 1]) {
-				runs++;
-			}
-		}
-		runU = new double[runs];
-		runH = new double[runs];
-		int r = 0, start = 0;
-		for (int i = 1; i <= y.length; i++) {
-			if (i == y.length || y[i] != y[start]) {
-				runU[r] = a0 + (start + i) * 0.5;
-				runH[r] = y[start] + 1.0;
-				r++;
-				start = i;
-			}
-		}
+		double[][] e = RampShape.edgeLine(y);
+		edgeL = e[0];
+		edgeR = e[1];
 	}
 
 	/**
@@ -150,54 +136,91 @@ public final class RailPath {
 		return Math.max(0, Math.min(y.length - 1, i));
 	}
 
-	/** Rail top height at u. */
+	/** Rail top height at u (a cell edge belongs to the cell on its +u side). */
 	public double top(double u) {
-		if (u <= runU[0]) {
-			return runH[0];
+		if (u <= a0) {
+			return edgeL[0];
 		}
-		int last = runU.length - 1;
-		if (u >= runU[last]) {
-			return runH[last];
+		if (u >= a0 + y.length) {
+			return edgeR[y.length - 1];
 		}
-		for (int r = 0; r < last; r++) {
-			if (u <= runU[r + 1]) {
-				double t = (u - runU[r]) / (runU[r + 1] - runU[r]);
-				return runH[r] + t * (runH[r + 1] - runH[r]);
-			}
-		}
-		return runH[last];
+		int i = (int) Math.floor(u - a0);
+		double t = u - a0 - i;
+		return edgeL[i] + t * (edgeR[i] - edgeL[i]);
 	}
 
-	/** Slope (rise per block along +u) of the segment containing u, no blending. */
+	/** Slope (rise per block along +u) of the cell containing u, no blending; 0 beyond the outer edges. */
 	public double rawSlope(double u) {
-		int last = runU.length - 1;
-		if (last == 0 || u <= runU[0] || u >= runU[last]) {
+		if (u < a0 || u >= a0 + y.length) {
 			return 0.0;
 		}
-		for (int r = 0; r < last; r++) {
-			if (u <= runU[r + 1]) {
-				return (runH[r + 1] - runH[r]) / (runU[r + 1] - runU[r]);
-			}
-		}
-		return 0.0;
+		int i = (int) Math.floor(u - a0);
+		return edgeR[i] - edgeL[i];
 	}
 
-	/** Slope used for the pose: blended linearly within ±{@link #BLEND} of every run midpoint. */
+	/**
+	 * Slope blended linearly within ±{@link #BLEND} of every cell edge - the pitch of a one-cell carriage's {@link #support};
+	 * the carriage pose itself always goes through {@link #support}.
+	 */
 	public double slope(double u) {
-		for (double m : runU) {
-			if (Math.abs(u - m) < BLEND) {
-				double before = rawSlope(m - BLEND), after = rawSlope(m + BLEND);
-				double t = (u - (m - BLEND)) / (2.0 * BLEND);
-				return before + t * (after - before);
-			}
+		double m = a0 + Math.rint(u - a0);                 // the nearest cell edge
+		if (Math.abs(u - m) < BLEND) {
+			double before = rawSlope(m - BLEND), after = rawSlope(m + BLEND);
+			double t = (u - (m - BLEND)) / (2.0 * BLEND);
+			return before + t * (after - before);
 		}
 		return rawSlope(u);
 	}
 
 	/**
+	 * A carriage's support on the rail (§3.2, card review B1): with the anchor at u and the carriage spanning [u + a,
+	 * u + b] along the rail ({@link CarriageMotion#extents}, a < b), the pitch is the chord of the rail top over that span
+	 * and the anchor's rail height the lowest at which the line through it with that pitch stays on or above the rail top
+	 * everywhere over the span (the top is piecewise linear: checking the span's ends and every cell edge inside is
+	 * enough). Returns {pitch, height}. For a one-cell carriage the pitch is {@link #slope}.
+	 */
+	public double[] support(double u, double a, double b) {
+		double lo = u + a, hi = u + b;
+		double p = (top(hi) - top(lo)) / (hi - lo);
+		double h = Math.max(top(lo) - p * (lo - u), top(hi) - p * (hi - u));
+		int m0 = Math.max(0, (int) Math.ceil(lo - a0)), m1 = Math.min(y.length, (int) Math.floor(hi - a0));
+		for (int m = m0; m <= m1; m++) {
+			double s = a0 + m;
+			if (m < y.length) {
+				h = Math.max(h, edgeL[m] - p * (s - u));
+			}
+			if (m > 0) {
+				h = Math.max(h, edgeR[m - 1] - p * (s - u));   // both sides of an edge: a decoded path may still jump
+			}
+		}
+		return new double[] {p, h};
+	}
+
+	/** Does the rail top jump somewhere (a single-cell peak, §3.2)? */
+	public boolean hasBreak() {
+		return RampShape.hasBreak(y);
+	}
+
+	/**
+	 * This path cut to the piece holding the anchor at u (§3.2, card review M3): a path read from an old save may cross a
+	 * single-cell peak; the cut ends are truncated (a buffer that does not keep a carriage from starting). Unchanged when
+	 * there is no break.
+	 */
+	public RailPath cutAt(double u) {
+		if (!hasBreak()) {
+			return this;
+		}
+		int[] sp = RampShape.span(y, nodeAt(u));
+		int lo = sp[0], hi = sp[1];
+		boolean cutS = lo > 0, cutE = hi < y.length - 1;
+		return new RailPath(axis, lateral, a0 + lo, Arrays.copyOfRange(y, lo, hi + 1), Arrays.copyOfRange(drive, lo, hi + 1),
+				stopAtStart && !cutS, stopAtEnd && !cutE, truncatedStart || cutS, truncatedEnd || cutE, unloadedStart && !cutS,
+				unloadedEnd && !cutE);
+	}
+
+	/**
 	 * Is block (x, y, z) one of this path's own rails? The carriage rides on them, so the sweep never counts them as
-	 * obstacles - the rail top line runs through run midpoints, up to half a block below the upper rail at a step
-	 * (gate-1 review M3).
+	 * obstacles (gate-1 review M3; kept with the RAIL-2 support pose, which never dips below the rail top).
 	 */
 	public boolean isRailBlock(int x, int y, int z) {
 		int along = axis == 0 ? x : z, across = axis == 0 ? z : x;
@@ -208,7 +231,7 @@ public final class RailPath {
 		return i >= 0 && i < this.y.length && this.y[i] == y;
 	}
 
-	/** World point of the rail top centre at u: {x, y, z}. */
+	/** World point of the rail top centre at u: {x, y, z} (tests and tools; the carriage pose uses {@link #support}). */
 	public double[] point(double u) {
 		double h = top(u);
 		return axis == 0 ? new double[] {u, h, lateral + 0.5} : new double[] {lateral + 0.5, h, u};

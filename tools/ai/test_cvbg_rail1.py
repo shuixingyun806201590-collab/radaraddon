@@ -25,6 +25,7 @@ SOURCES = [
     "transition/TransitionSteps.java",
     "transition/WriteOrder.java",
     "transition/rail/RailPath.java",
+    "transition/rail/RampShape.java",
     "transition/rail/CarriageDynamics.java",
     "transition/rail/CarriageSweep.java",
     "transition/rail/CarriageMotion.java",
@@ -329,11 +330,13 @@ public class Rail1Harness {
         for (double u = 100; u <= 110; u += 0.1) allFlat &= flat.slope(u) == 0.0 && flat.top(u) == 1.0;
         ok(allFlat, "1. flat 10 nodes: slope 0, top 1");
         RailPath st = line(0,0,0,0,1,1,1,1,2,2,2,2);
-        ok(near(st.rawSlope(104.0), 0.25, 1e-9) && near(st.slope(104.0), 0.25, 1e-9) && near(st.slope(107.9), 0.25, 1e-9),
-           "1. 1:4 staircase: middle slope 0.25 (" + st.slope(104.0) + ")");
-        ok(near(st.top(106.0), 2.0, 1e-9) && near(st.top(104.0), 1.5, 1e-9), "1. staircase top through run midpoints");
-        ok(near(st.slope(102.0), 0.125, 1e-9) && near(st.slope(101.75), 0.0625, 1e-9) && st.slope(101.4) == 0.0,
-           "1. pitch blends linearly within 0.5 of a slope change (" + st.slope(102.0) + ")");
+        // RAIL-2 card §4-10: the three rail-top assertions rewritten for the per-cell wedge line (cells 4..11 one 1:4 ramp)
+        ok(near(st.rawSlope(104.0), 0.25, 1e-9) && near(st.slope(105.0), 0.25, 1e-9) && near(st.slope(107.9), 0.25, 1e-9),
+           "1. 1:4 staircase: wedge slope 0.25 (" + st.slope(105.0) + ")");
+        ok(near(st.top(104.0), 1.0, 1e-9) && near(st.top(106.0), 1.5, 1e-9) && near(st.top(110.0), 2.5, 1e-9) && near(st.top(102.0), 1.0, 1e-9),
+           "1. staircase top runs straight along the wedges");
+        ok(near(st.slope(104.0), 0.125, 1e-9) && near(st.slope(103.75), 0.0625, 1e-9) && st.slope(103.4) == 0.0,
+           "1. pitch blends linearly within 0.5 of a slope change (" + st.slope(104.0) + ")");
         ok(st.isRailBlock(104, 1, 5) && !st.isRailBlock(104, 0, 5) && !st.isRailBlock(104, 1, 6) && !st.isRailBlock(112, 2, 5),
            "1. isRailBlock: own rails only");
         boolean threw = false;

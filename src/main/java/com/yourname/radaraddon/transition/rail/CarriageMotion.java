@@ -83,10 +83,14 @@ public final class CarriageMotion {
 	/** Two carriages closer than this along the rail are touching (§3.12). */
 	public static final double MEET_EPS = 1.0e-3;
 
-	/** A carriage's cells with their leading face points per travel direction, computed once (gate-3 review H1). */
+	/**
+	 * A carriage's cells with their leading face points per travel direction and their along extents per yaw, computed
+	 * once (gate-3 review H1; RAIL-2 §3.2).
+	 */
 	public static final class Leads {
 		final int[][] cells;
 		private final Map<Integer, double[][]> faces = new HashMap<>();
+		private final Map<Integer, double[]> spans = new HashMap<>();
 
 		public Leads(int[][] cells) {
 			this.cells = cells;
@@ -95,6 +99,11 @@ public final class CarriageMotion {
 		double[][] faces(int[] dir) {
 			return faces.computeIfAbsent(dir[0] * 9 + dir[1] * 3 + dir[2],
 					key -> CarriageSweep.faces(CarriageSweep.leading(cells, dir), dir));
+		}
+
+		/** {@link #along} at yaw k on an {@code axis} line. */
+		public double[] along(int k, int axis) {
+			return spans.computeIfAbsent(Math.floorMod(k, 4) * 4 + axis, key -> CarriageMotion.along(cells, k, axis));
 		}
 	}
 
@@ -199,11 +208,35 @@ public final class CarriageMotion {
 		return new int[] {(int) Math.round(d[0]), 0, (int) Math.round(d[2])};
 	}
 
-	/** World centre of local cell (lx, ly, lz) with the anchor at path position u. */
-	public static double[] world(RailPath path, int k, double u, double lx, double ly, double lz) {
-		double[] q = RailPose.onRail(k, path.axis, path.slope(u));
-		double[] e = RailPose.entityOnRail(path.point(u), q);
-		return RailPose.carriageWorld(e, q, lx, ly, lz);
+	/**
+	 * The carriage's span along the rail from the anchor, {a, b} = {@link #extents} [0], [1] (each cell ± 0.5); a
+	 * carriage with no cells (the client before the structure arrives) counts as its anchor cell, {-0.5, 0.5}.
+	 */
+	public static double[] along(int[][] cells, int k, int axis) {
+		if (cells == null || cells.length == 0) {
+			return new double[] {-0.5, 0.5};
+		}
+		double[] ex = extents(cells, k, axis);
+		return new double[] {ex[0], ex[1]};
+	}
+
+	/**
+	 * The carriage's pose with the anchor at u (RAIL-2 §3.2, card review B1): supported over its span [u + a, u + b]
+	 * ({@link RailPath#support}). Returns {ex, ey, ez, qw, qx, qy, qz, pitch}: E, q as {@link RailPose}, and the pitch
+	 * (rise per block) the dynamics use too.
+	 */
+	public static double[] pose(RailPath path, int k, double u, double a, double b) {
+		double[] sp = path.support(u, a, b);
+		double[] q = RailPose.onRail(k, path.axis, sp[0]);
+		double[] top = path.axis == 0 ? new double[] {u, sp[1], path.lateral + 0.5} : new double[] {path.lateral + 0.5, sp[1], u};
+		double[] e = RailPose.entityOnRail(top, q);
+		return new double[] {e[0], e[1], e[2], q[0], q[1], q[2], q[3], sp[0]};
+	}
+
+	/** World centre of local cell (lx, ly, lz) with the anchor at path position u, the carriage spanning [a, b]. */
+	public static double[] world(RailPath path, int k, double u, double a, double b, double lx, double ly, double lz) {
+		double[] p = pose(path, k, u, a, b);
+		return RailPose.carriageWorld(new double[] {p[0], p[1], p[2]}, new double[] {p[3], p[4], p[5], p[6]}, lx, ly, lz);
 	}
 
 	/**
@@ -245,7 +278,8 @@ public final class CarriageMotion {
 	 * {@link #tick} with the drive as read this tick. At rest, with no push and no shafted drive, a carriage whose
 	 * drive state is unknown (a drive node or its shaft side not loaded) or whose line runs into an unloaded chunk does
 	 * not start by itself - that is where its brake may be (gate-3 review M3; nothing is remembered: state read per path
-	 * node vanishes with the path's truncation).
+	 * node vanishes with the path's truncation). The slope is the pitch of the carriage's support (RAIL-2 §3.2) and v the
+	 * speed along it: u (horizontal) advances by v·cosθ·dt (card review M4).
 	 */
 	public static Result tick(RailPath path, int k, Leads leads, double u, double v, double m, DriveRead drive, double push,
 			World world) {
@@ -254,9 +288,11 @@ public final class CarriageMotion {
 		if (v == 0.0 && push == 0.0 && drives == 0 && (drive.unknown() || path.unloadedStart || path.unloadedEnd)) {
 			return new Result(u, 0.0, Event.NONE, 0.0);
 		}
-		double[] sc = CarriageDynamics.sinCos(path.slope(u));
+		double[] ab = leads.along(k, path.axis);
+		double a = ab[0], b = ab[1];
+		double[] sc = CarriageDynamics.sinCos(path.support(u, a, b)[0]);
 		double[] r = CarriageDynamics.step(u, v, m, sc[0], sc[1], drives, vTarget, push);
-		double u1 = r[0], v1 = r[1], impact = 0.0;
+		double u1 = u + (r[0] - u) * sc[1], v1 = r[1], impact = 0.0;
 		Event ev = Event.NONE;
 		if (u1 != u) {
 			int[] dir = localDir(k, path.axis, u1 > u ? 1 : -1);
@@ -264,13 +300,9 @@ public final class CarriageMotion {
 			double[] memo = {Double.NaN, 0, 0, 0, 1, 0, 0, 0};
 			CarriageSweep.Pose pose = (uu, lx, ly, lz) -> {
 				if (uu != memo[0]) {
-					double[] q = RailPose.onRail(k, path.axis, path.slope(uu));
-					double[] e = RailPose.entityOnRail(path.point(uu), q);
+					double[] p = pose(path, k, uu, a, b);
 					memo[0] = uu;
-					memo[1] = e[0];
-					memo[2] = e[1];
-					memo[3] = e[2];
-					System.arraycopy(q, 0, memo, 4, 4);
+					System.arraycopy(p, 0, memo, 1, 7);
 				}
 				return RailPose.carriageWorld(new double[] {memo[1], memo[2], memo[3]}, new double[] {memo[4], memo[5], memo[6], memo[7]},
 						lx, ly, lz);
