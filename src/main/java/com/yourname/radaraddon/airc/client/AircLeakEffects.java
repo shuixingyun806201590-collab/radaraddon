@@ -37,17 +37,22 @@ final class AircLeakEffects {
 	static final boolean[] MIST = new boolean[MOST];
 	static int count;
 	private static long ticks;
+	private static final it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<double[]> BEFORE = new it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<>();
+	private static double[] shipNow, shipBefore;
 
 	private AircLeakEffects() {
 	}
 
 	static void forget() {
+		BEFORE.clear();
 		count = 0;
 	}
 
 	static void tick(ClientLevel level, AircWorld world) {
 		ticks++;
 		move();
+		// (ships that are gone are forgotten now and then)
+		if (ticks % 1200 == 0) BEFORE.clear();
 		if (!AircConfig.effects()) {
 			count = 0;
 			return;
@@ -57,6 +62,9 @@ final class AircLeakEffects {
 		RandomSource random = level.random;
 		double loudest = 0, lx = 0, ly = 0, lz = 0;
 		for (AircShipView v : world.views()) {
+			// where the ship was a tick ago: its drops are thrown with the ship's own motion on top of the water's
+			shipNow = v.toShip;
+			shipBefore = BEFORE.put(v.shipId, v.toWorld);
 			if (cam.x < v.minX - NEAR || cam.x > v.maxX + NEAR || cam.y < v.minY - NEAR || cam.y > v.maxY + NEAR || cam.z < v.minZ - NEAR || cam.z > v.maxZ + NEAR) continue;
 			AircTopology t = v.topology;
 			int[] portals = world.flowPortals(v.shipId);
@@ -69,14 +77,14 @@ final class AircLeakEffects {
 					{
 						// the stream tears at its skin: drops fly off it all along its way, outwards and onwards (from its
 						// skin, not from inside it, where the skin itself would hide them)
-						int thrown = (int) Math.min(48, 10 + flow * 8);
+						int thrown = (int) Math.min(48, 1 + flow * 10);
 						double half = 0.56 * Math.sqrt(LEAK.area), end = LEAK.landing != 0 ? LEAK.landY - 0.02 : LEAK.py[0] - 14;
 						for (int d = 0; d < thrown; d++) {
 							int k = random.nextInt(n);
 							double bx = LEAK.ty[k] * LEAK.az - LEAK.tz[k] * LEAK.ay, by = LEAK.tz[k] * LEAK.ax - LEAK.tx[k] * LEAK.az, bz = LEAK.tx[k] * LEAK.ay - LEAK.ty[k] * LEAK.ax;
-							double angle = random.nextDouble() * Math.PI * 2, ca = Math.cos(angle), sa = Math.sin(angle), r = half * AircLeakShape.spread(k) * 1.08;
+							double angle = random.nextDouble() * Math.PI * 2, ca = Math.cos(angle), sa = Math.sin(angle), r = half * (k == 0 ? 1.0 : Math.min(Math.max(LEAK.scale[k], 0.12), 1.0) * AircLeakShape.spread(k)) * 1.08;
 							double ox = ca * LEAK.ax + sa * bx, oy = ca * LEAK.ay + sa * by, oz = ca * LEAK.az + sa * bz, sp = LEAK.speed[k] * (0.75 + random.nextDouble() * 0.3), out = 0.4 + random.nextDouble() * 1.8;
-							spawn(LEAK.px[k] + ox * r, LEAK.py[k] + oy * r, LEAK.pz[k] + oz * r, LEAK.tx[k] * sp + ox * out, LEAK.ty[k] * sp + oy * out + 0.4, LEAK.tz[k] * sp + oz * out, end, 30, 0.05f + random.nextFloat() * 0.07f,
+							spawn(LEAK.px[k] + ox * r, LEAK.py[k] + oy * r, LEAK.pz[k] + oz * r, LEAK.tx[k] * sp + ox * out, LEAK.ty[k] * sp + oy * out + 0.4, LEAK.tz[k] * sp + oz * out, end, 14, 0.05f + random.nextFloat() * 0.07f,
 									light(level, v, LEAK.px[k], LEAK.py[k], LEAK.pz[k]), false);
 						}
 					}
@@ -128,7 +136,21 @@ final class AircLeakEffects {
 	}
 
 	private static void spawn(double x, double y, double z, double vx, double vy, double vz, double end, int life, float size, int light, boolean mist) {
-		if (count >= MOST) return;
+		// (no mist: flat squares of it read as blocks hanging in the air, in the test shots and in the user's game alike)
+		if (count >= MOST || mist) return;
+		if (shipNow != null) {
+			// A drop leaves the ship with the ship's speed at that place (the place's shift since the last tick). Without it a
+			// moving ship left its spray hanging in the world behind it (seen in the user's game: drops flying about a ship under
+			// way). No word of the last tick, or a jump (the ship was moved by hand): no drop.
+			if (shipBefore == null) return;
+			final double[] a = shipNow, b = shipBefore;
+			double lx = a[0] * x + a[1] * y + a[2] * z + a[3], ly = a[4] * x + a[5] * y + a[6] * z + a[7], lz = a[8] * x + a[9] * y + a[10] * z + a[11];
+			double sx = (x - (b[0] * lx + b[1] * ly + b[2] * lz + b[3])) / DT, sy = (y - (b[4] * lx + b[5] * ly + b[6] * lz + b[7])) / DT, sz = (z - (b[8] * lx + b[9] * ly + b[10] * lz + b[11])) / DT;
+			if (!(sx * sx + sy * sy + sz * sz < 60.0 * 60.0)) return;
+			vx += sx;
+			vy += sy;
+			vz += sz;
+		}
 		int i = count++;
 		// (where it would have been a tick ago: a drop is drawn along its flight from its first frame on)
 		X[i] = x;
@@ -185,10 +207,13 @@ final class AircLeakEffects {
 		}
 	}
 
-	/** The light where a world point lies in the ship (the ship's own blocks hold it, not the sea round it). */
+	/** The light at a world point: the ship's own inside its hull, the world's outside it. */
 	private static int light(ClientLevel level, AircShipView v, double x, double y, double z) {
 		final double[] m = v.toShip;
-		return LevelRenderer.getLightColor(level, AT.set((int) Math.floor(m[0] * x + m[1] * y + m[2] * z + m[3]), (int) Math.floor(m[4] * x + m[5] * y + m[6] * z + m[7]), (int) Math.floor(m[8] * x + m[9] * y + m[10] * z + m[11])));
+		int lx = (int) Math.floor(m[0] * x + m[1] * y + m[2] * z + m[3]), ly = (int) Math.floor(m[4] * x + m[5] * y + m[6] * z + m[7]), lz = (int) Math.floor(m[8] * x + m[9] * y + m[10] * z + m[11]);
+		AircTopology t = v.topology;
+		if (t.unitAt(lx - t.ox, ly - t.oy, lz - t.oz) < 0) return LevelRenderer.getLightColor(level, AT.set((int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z)));
+		return LevelRenderer.getLightColor(level, AT.set(lx, ly, lz));
 	}
 
 	/** Air going up through an opening against the water: bubbles from a point of the opening. */

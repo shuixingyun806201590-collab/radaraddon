@@ -407,7 +407,7 @@ public final class AircWorld {
 	 */
 	private static int[] faces(AircTopology t, int[] clear) {
 		it.unimi.dsi.fastutil.ints.IntArrayList out = new it.unimi.dsi.fastutil.ints.IntArrayList();
-		final int most = 5 * 2 * AircScan.MOST_CLEAR;
+		final int most = 6 * 2 * AircScan.MOST_CLEAR;
 		if (clear != null) for (int i = 0; i + 2 < clear.length && out.size() < most; i += 3) {
 			int x = clear[i] - t.ox, y = clear[i + 1] - t.oy, z = clear[i + 2] - t.oz;
 			if (t.unitAt(x, y, z) != AircTopology.CELL_SOLID) continue;
@@ -419,9 +419,11 @@ public final class AircWorld {
 				out.add(z);
 				out.add(side);
 				out.add(u >= 0 ? t.unitPool[u] : -1);
+				out.add(-1);
 			}
 		}
-		for (AircPortal p : t.portals) {
+		for (int index = 0; index < t.portals.length; index++) {
+			AircPortal p = t.portals[index];
 			if (!p.exterior() || out.size() >= most) continue;
 			// the cell on the inside, and its side that looks out
 			boolean insideIsB = p.a < 0;
@@ -432,6 +434,7 @@ public final class AircWorld {
 				out.add(p.axis == 2 ? along : v);
 				out.add(side);
 				out.add(-1);
+				out.add(index);
 			}
 		}
 		return out.toIntArray();

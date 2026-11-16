@@ -24,7 +24,7 @@ public abstract class MixinCameraAircDry {
 			AircDry.hookSeen(4);
 			ClientLevel level = Minecraft.getInstance().level;
 			Vec3 at = ((Camera) (Object) this).getPosition();
-			double surface = AircDry.surfaceAt(level, at.x, at.y, at.z);
+			double surface = AircDry.surfaceAtFrame(level, at.x, at.y, at.z);
 			if (Double.isNaN(surface)) return;
 			FogType now = cir.getReturnValue();
 			if (at.y < surface) {

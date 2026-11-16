@@ -119,11 +119,16 @@ final class AircLeakShape {
 
 		// the stream: out of the opening at the speed its flow gives (through the narrowed section just behind an edge), then thrown
 		double q = Math.abs(flow), v0 = Math.min(Math.max(q / (CONTRACTION * area), 0.4), 14.0);
-		double x = midX + nx * 0.03, y = midY + ny * 0.03, z = midZ + nz * 0.03, vx = nx * v0, vy = ny * v0, vz = nz * v0;
+		// (it begins a little on the side the water comes from, so that it overlaps the water standing there: begun a little
+		// on the far side, a slit of the hull's edge showed between the two, seen in the user's game)
+		double x = midX - nx * 0.04, y = midY - ny * 0.04, z = midZ - nz * 0.04, vx = nx * v0, vy = ny * v0, vz = nz * v0;
 		add(x, y, z, vx, vy, vz, 1.0);
 		boolean slid = false;
 		for (int step = 1; step < MOST - 1; step++) {
-			double v = Math.sqrt(vx * vx + vy * vy + vz * vz), dt = STEP / Math.max(v, 0.5);
+			// (longer steps the farther it has gone: water poured from a ship high over the sea still reaches the sea)
+			double v = Math.sqrt(vx * vx + vy * vy + vz * vz), dt = (step < 16 ? STEP : step < 32 ? 2 * STEP : 4 * STEP) / Math.max(v, 3.2);
+			// (3.2 m/s: what half a metre's fall gives. A slow stream took a second to a step and fell five metres in it: water
+			// through a long low gap went straight from the gap to the floor in one piece, flat against the wall, unseen)
 			double x1 = x + vx * dt, y1 = y + vy * dt - 0.5 * GRAVITY * dt * dt, z1 = z + vz * dt;
 			double water = waterAt(t, inv, surface, seaY, x1, y1, z1);
 			if (Double.isNaN(water)) {
