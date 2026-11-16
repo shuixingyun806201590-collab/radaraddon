@@ -27,10 +27,17 @@ public final class AircShipView {
 	 * outside: the world's water has no face there (it knows nothing of the ship), so it is drawn.
 	 */
 	public final int[] faces;
+	/**
+	 * Client: the cells of the grid (x y z each) whose block holds water out without filling its cell: a shut door, a slab, a
+	 * panel. They are hull to the chambers, a whole cell each; the water of the room beside one is drawn on into the near
+	 * half of its cell, up to the block itself (else a strip of dry floor lay along every shut door of a flooded room).
+	 */
+	public final int[] part;
 	public final double minX, minY, minZ, maxX, maxY, maxZ;
 
-	public AircShipView(long shipId, AircTopology topology, double[] surfaceY, double[] water, double[] toShip, double[] toWorld, double seaY, int[] faces) {
+	public AircShipView(long shipId, AircTopology topology, double[] surfaceY, double[] water, double[] toShip, double[] toWorld, double seaY, int[] faces, int[] part) {
 		this.faces = faces;
+		this.part = part;
 		this.shipId = shipId;
 		this.topology = topology;
 		this.surfaceY = surfaceY;

@@ -379,6 +379,54 @@ public final class AircWaterRender {
 				}
 			}
 		}
+		// the water of a room, drawn on into the near half of the cell of a block beside it that does not fill its cell (a
+		// shut door, a slab on edge, a panel); the block itself hides what of it lies behind it
+		int[] part = v.part;
+		for (int i = 0; i + 2 < part.length; i += 3) {
+			int gx = part[i], gy = part[i + 1], gz = part[i + 2];
+			if (t.unitAt(gx, gy, gz) != AircTopology.CELL_SOLID) continue;
+			boolean drawn = false;
+			for (int pass = 0; pass < 3 && !drawn; pass++) {
+				int axis = pass == 0 ? 0 : pass == 1 ? 2 : 1;
+				for (int d = -1; d <= 1; d += 2) {
+					int near = t.unitAt(gx + (axis == 0 ? d : 0), gy + (axis == 1 ? d : 0), gz + (axis == 2 ? d : 0));
+					if (near < 0) continue;
+					double y = surface[t.unitPool[near]];
+					if (Double.isInfinite(y) || (!Double.isNaN(v.seaY) && Math.abs(y - v.seaY) < LEVEL_WITH_SEA)) continue;
+					double lo = d < 0 ? 0.0 : 0.5, hi = lo + 0.5;
+					double x0 = t.ox + gx + (axis == 0 ? lo : 0), y0 = t.oy + gy + (axis == 1 ? lo : 0), z0 = t.oz + gz + (axis == 2 ? lo : 0);
+					double x1 = t.ox + gx + (axis == 0 ? hi : 1), y1 = t.oy + gy + (axis == 1 ? hi : 1), z1 = t.oz + gz + (axis == 2 ? hi : 1);
+					int n = AircWaterline.cut(M, x0, y0, z0, x1, y1, z1, y, POLY, CORNER, ANGLE);
+					if (n < 3) continue;
+					drawn = true;
+					double sx = 0, sz = 0;
+					for (int k = 0; k < n; k++) {
+						sx += POLY[3 * k];
+						sz += POLY[3 * k + 2];
+					}
+					// (lit as the room's water beside it is)
+					int light = light(level, sx / n - M[axis] * d * 0.75, y + 0.3, sz / n - M[8 + axis] * d * 0.75);
+					double cu = (ua == 0 ? t.ox + gx : ua == 1 ? t.oy + gy : t.oz + gz), cv = (va == 0 ? t.ox + gx : va == 1 ? t.oy + gy : t.oz + gz);
+					for (int way = 0; way < 2; way++) {
+						for (int k = 1; k + 1 < n; k += 2) {
+							CORNERS[0] = 0;
+							CORNERS[1] = k;
+							CORNERS[2] = k + 1;
+							CORNERS[3] = Math.min(k + 2, n - 1);
+							for (int c = 0; c < 4; c++) {
+								int at = CORNERS[way == 1 ? 3 - c : c];
+								double x = POLY[3 * at], z = POLY[3 * at + 2];
+								double lu = inverse[4 * ua] * x + inverse[4 * ua + 1] * y + inverse[4 * ua + 2] * z + inverse[4 * ua + 3] - cu;
+								double lv = inverse[4 * va] * x + inverse[4 * va + 1] * y + inverse[4 * va + 2] * z + inverse[4 * va + 3] - cv;
+								lu = lu < 0 ? 0 : lu > 1 ? 1 : lu;
+								lv = lv < 0 ? 0 : lv > 1 ? 1 : lv;
+								put(x, y, z, r, g, bl, 255, sprite.getU(lu * 16), sprite.getV(lv * 16), light, 0, way == 0 ? 1 : -1, 0);
+							}
+						}
+					}
+				}
+			}
+		}
 	}
 
 	/**

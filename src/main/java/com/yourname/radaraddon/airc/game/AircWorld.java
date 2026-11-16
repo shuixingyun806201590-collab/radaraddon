@@ -348,6 +348,7 @@ public final class AircWorld {
 		switch (state) {
 			case AircScan.DONE -> {
 				s.clearBlocks = s.scan.clear();
+				s.partBlocks = s.scan.part();
 				s.cutting = AircJobs.cut(s.scan.grid(), s.topology);
 				s.scan = null;
 				s.note = "cutting";
@@ -391,6 +392,16 @@ public final class AircWorld {
 			if (b >= 0) s.pocket[b] = false;
 		}
 		s.clearBlocks = null;
+		if (server || s.partBlocks == null) s.part = new int[0];
+		else {
+			s.part = s.partBlocks.clone();
+			for (int i = 0; i + 2 < s.part.length; i += 3) {
+				s.part[i] -= t.ox;
+				s.part[i + 1] -= t.oy;
+				s.part[i + 2] -= t.oz;
+			}
+		}
+		s.partBlocks = null;
 		s.signature = signature(t);
 		// the client keeps what it had until the server speaks of the new pools (and has nothing until it has spoken once)
 		s.water = server || before != null ? now : null;
@@ -521,7 +532,7 @@ public final class AircWorld {
 				surface[q] = eta + height;
 			}
 		}
-		s.view = new AircShipView(s.shipId, t, surface, held, inverse, m, s.seaY, s.faces);
+		s.view = new AircShipView(s.shipId, t, surface, held, inverse, m, s.seaY, s.faces, s.part);
 	}
 
 	/** One tick of the ship's flooding, the weight of its water, and what is sent and written down. */
