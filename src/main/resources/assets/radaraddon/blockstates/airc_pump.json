@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "powered=false": {
+      "model": "radaraddon:block/airc_pump"
+    },
+    "powered=true": {
+      "model": "radaraddon:block/airc_pump_on"
+    }
+  }
+}

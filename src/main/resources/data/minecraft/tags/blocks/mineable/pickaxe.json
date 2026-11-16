@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
+    "radaraddon:airc_pump",
     "radaraddon:heli_ircm_pod",
     "radaraddon:heli_ircm_wingtip_left",
     "radaraddon:heli_ircm_wingtip_right",

@@ -2765,5 +2765,7 @@
   "radaraddon.slide_rail.installed": "船已上滑轨",
   "radaraddon.slide_rail.released": "结构已变回船",
   "radaraddon.slide_rail.stop_on": "挡车器开：结构在这一端停下",
-  "radaraddon.slide_rail.stop_off": "挡车器关：结构冲出这一端会变回船"
+  "radaraddon.slide_rail.stop_off": "挡车器关：结构冲出这一端会变回船",
+  "block.radaraddon.airc_pump": "舱底泵",
+  "block.radaraddon.airc_pump.tip": "接红石信号后：把与它相邻的船舱里的水抽出船外"
 }

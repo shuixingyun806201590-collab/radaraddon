@@ -190,6 +190,32 @@ public final class AircWorld {
 		return "no ship's chambers here";
 	}
 
+	/**
+	 * The bilge pump at a block of a ship (shipyard coordinates): takes up to `most` m3 out of the pools that touch the block's
+	 * six faces, the first that has water first. The water leaves the ship. Returns how much was taken.
+	 */
+	public double pump(BlockPos pos, double most) {
+		for (AircShipState s : ships.values()) {
+			AircTopology t = s.topology;
+			if (t == null || s.water == null) continue;
+			int gx = pos.getX() - t.ox, gy = pos.getY() - t.oy, gz = pos.getZ() - t.oz;
+			if (gx < 0 || gy < 0 || gz < 0 || gx >= t.nx || gy >= t.ny || gz >= t.nz) continue;
+			double took = 0;
+			for (int side = 0; side < 6 && took < most; side++) {
+				int u = t.unitAt(gx + (side == 0 ? -1 : side == 1 ? 1 : 0), gy + (side == 2 ? -1 : side == 3 ? 1 : 0), gz + (side == 4 ? -1 : side == 5 ? 1 : 0));
+				if (u < 0) continue;
+				int q = t.unitPool[u];
+				double w = s.water.water[q], part = Math.min(w, most - took);
+				if (!(part > 0)) continue;
+				s.water.set(t, q, w - part);
+				took += part;
+			}
+			if (took > 0) s.unsent = s.unsaved = true;
+			return took;
+		}
+		return 0;
+	}
+
 	/** Lines for the debug command. */
 	public List<String> report() {
 		List<String> out = new ArrayList<>();

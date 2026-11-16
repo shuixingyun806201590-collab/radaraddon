@@ -15,6 +15,7 @@ public class RadarAddonMod {
 	public RadarAddonMod() {
 		ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, AircConfig.SPEC, AircConfig.FILE);
 		AircNetwork.register();
+		com.yourname.radaraddon.airc.game.AircRegistry.register(net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext.get().getModEventBus());
 		LOGGER.info("[AIRC self-test] mod constructed");
 	}
 }
