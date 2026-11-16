@@ -127,7 +127,11 @@ public final class CityParams {
             /** CITY-41: no yard buildings. */
             MUT_NO_YARDS = 59,
             /** CITY-41: the yard buildings without their paths to the street. */
-            MUT_YARD_NO_PATH = 60;
+            MUT_YARD_NO_PATH = 60,
+            /** CITY-42: no big buildings (department stores, blocks of flats, mill). */
+            MUT_NO_GRAND = 61,
+            /** CITY-42: the department store not kept to a corner (no crossing looked for, its round always at u = 0). */
+            MUT_GRAND_NO_CORNER = 62;
     /**
      * The planner version the town is planned as (CityPlanner.forVersion sets an older town's): CITY-34 (v40, user 11-12 "城市边缘的
      * 过渡问题 ... 首都最明显"): the ground nothing is built on given back as it lay (the grade follows the town, not its radius), the
