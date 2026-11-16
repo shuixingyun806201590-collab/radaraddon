@@ -292,3 +292,10 @@
 
 - 拉取确认整合线仍为 86cc3d632。构建提交 2c4a108c0a0ebffc5659a18e82ed46e8d96201f4，与前轮发行源码一致，沿用气舱核心检查。离线 reobfJar 和 sealCores 通过，2m22s。见 D:/5-package-20261116-r4-build.log。
 - 产物 build/release-candidates/0.1.6.4-2c4a108c0/early-warning-0.1.6.4.jar，SHA256 CB3332C58D536A8DD3E9C61624CE91A0BDB62C924F6A3FD4E407BC356177F73A。版本、提交、CRC、封存和安装哈希通过。已原子覆盖海猴，备份 radaraddon-backups/20261116-204124。游戏待验，专服未同步。
+
+
+## 11-16 整合 bec0f75f2，海猴 0.1.6.4
+
+- 远程整合线与截图一致，构建提交 22a795a7f75c791d8e2134ef0553cae4082d9e4a。离线 reobfJar 和 sealCores 通过，2m26s，日志 D:/5-package-20261116-r5-build.log。版本、提交、CRC、封存和安装哈希通过。
+- 楼梯井水幕截断、门口换向平滑需游戏场景验证。本轮验证部署包，专服未同步。
+- 产物 build/release-candidates/0.1.6.4-22a795a7f/early-warning-0.1.6.4.jar，SHA256 8292C4C546154061C098FE08FC0B5AC023FCC6981570A6383E6E863116AC38CA。已原子覆盖海猴，旧包备份 radaraddon-backups/20261116-214621。
