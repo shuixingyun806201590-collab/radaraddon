@@ -1,8 +1,0 @@
-{
-  "parent": "minecraft:block/cube_bottom_top",
-  "textures": {
-    "top": "radaraddon:block/airc_pump_top",
-    "bottom": "radaraddon:block/airc_pump_top",
-    "side": "radaraddon:block/airc_pump_side_on"
-  }
-}

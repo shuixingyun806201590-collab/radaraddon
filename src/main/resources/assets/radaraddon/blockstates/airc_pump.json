@@ -1,10 +1,16 @@
 {
   "variants": {
-    "powered=false": {
+    "axis=y": {
       "model": "radaraddon:block/airc_pump"
     },
-    "powered=true": {
-      "model": "radaraddon:block/airc_pump_on"
+    "axis=z": {
+      "model": "radaraddon:block/airc_pump",
+      "x": 90
+    },
+    "axis=x": {
+      "model": "radaraddon:block/airc_pump",
+      "x": 90,
+      "y": 90
     }
   }
 }

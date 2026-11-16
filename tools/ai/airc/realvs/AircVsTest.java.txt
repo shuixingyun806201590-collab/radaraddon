@@ -50,6 +50,7 @@ public final class AircVsTest {
 	private static long start = -1, lastLog;
 	private static int step;
 	private static boolean finished, holed;
+	private static BlockPos pumpAt;
 	/** The camera: a place of the hull (hull cells), or a place off the ship's middle (world metres); and where it looks. */
 	private static Vec3 eyeInHull, eyeOff;
 	private static float yaw, pitch;
@@ -183,6 +184,8 @@ public final class AircVsTest {
 			b.append(String.format(Locale.ROOT, " | %.1f m3 of water [%s ], %d flowing, sea %.2f", sum, pools, w.flowPortals(v.shipId).length, v.seaY));
 		}
 		if (!seen) b.append(" | chambers: no view yet");
+		if (pumpAt != null && server != null && server.overworld().getBlockEntity(pumpAt) instanceof com.yourname.radaraddon.airc.game.AircPumpBlockEntity pump)
+			b.append(String.format(Locale.ROOT, " | pump %.0f rpm, load %.0f", pump.getSpeed(), pump.calculateStressApplied()));
 		Pig p = pig;
 		if (p != null) b.append(String.format(Locale.ROOT, " | pig y %.2f in water %b air %d surface %.2f", p.getY(), p.isInWater(), p.getAirSupply(), AircDry.surfaceAt(level, p.getX(), p.getY() + 0.45, p.getZ())));
 		say(b.toString());
@@ -288,12 +291,12 @@ public final class AircVsTest {
 						BlockPos pos = BlockPos.containing(origin.x + 0.5, origin.y + 3.5, origin.z + 3.5);
 						say("holed: " + server.overworld().getBlockState(pos).getBlock().getDescriptionId() + " at shipyard " + pos.toShortString() + " -> air");
 						server.overworld().setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
-						// and a bilge pump in the same wall two blocks along, powered from outside
-						BlockPos pump = pos.offset(0, 0, 2);
-						say("pump replaces " + server.overworld().getBlockState(pump).getBlock().getDescriptionId());
-						server.overworld().setBlock(pump, com.yourname.radaraddon.airc.game.AircRegistry.PUMP.get().defaultBlockState().setValue(com.yourname.radaraddon.airc.game.AircPumpBlock.POWERED, true), 3);
-						server.overworld().setBlock(pump.offset(-1, 0, 0), Blocks.REDSTONE_BLOCK.defaultBlockState(), 3);
-						say("pump now " + server.overworld().getBlockState(pump));
+						// and a bilge pump in the same wall two blocks along, its shaft through the wall, a creative motor outside on it
+						pumpAt = pos.offset(0, 0, 2);
+						say("pump replaces " + server.overworld().getBlockState(pumpAt).getBlock().getDescriptionId());
+						server.overworld().setBlock(pumpAt, com.yourname.radaraddon.airc.game.AircRegistry.PUMP.get().defaultBlockState().setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.AXIS, net.minecraft.core.Direction.Axis.X), 3);
+						server.overworld().setBlock(pumpAt.offset(-1, 0, 0), net.minecraftforge.registries.ForgeRegistries.BLOCKS.getValue(new net.minecraft.resources.ResourceLocation("create", "creative_motor")).defaultBlockState().setValue(com.simibubi.create.content.kinetics.motor.CreativeMotorBlock.FACING, net.minecraft.core.Direction.EAST), 3);
+						say("pump now " + server.overworld().getBlockState(pumpAt) + ", motor " + server.overworld().getBlockState(pumpAt.offset(-1, 0, 0)));
 					});
 					holed = true;
 					step++;
