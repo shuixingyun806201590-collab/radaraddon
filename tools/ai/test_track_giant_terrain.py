@@ -15,6 +15,11 @@
 没有弹射（0.1 s 水平速率涨幅、竖直速度都 ≤ 4 m/s，R4）；停下来的车道前面是碾不动的方块或 ≥ 2.5 格的天然墙；翻车的车道车底下的地面陡过 30°
 （超出履带抓地 / 稳定的真实地形，R4）。全局：R3 前三参补速度在森林复现越补越快（对照，树干不推倒）；改后总里程 ≥ 改前 3 倍。
 改前（所有巨型格进 VS 碰撞、不推平）只报数对照。GT-1 R4：平原条带换成离出生点远的那片真平原（extract.py 文档串）。
+GT-1 R5 玩家开法（route_*.bin.gz，同一片世界 96 格宽）：直线车道停下 / 翻车的地方（热带草原 14–18 格高的台地墙、针叶林斜切车道的 10–17 格断崖、
+风袭丘陵立着的废弃传送门黑曜石门框 + 9 格石砖塔 + 岩浆池）任何车都直线过不去；玩家会看着地形绕开。规划：车身中心每 2 m 一排往北、每排横移
+≤ 2 格，车身下天然地面斜面（去坑重拟）坡度 ≤ 25°（找不到放宽到 28 / 31°）、凸出 ≤ 2.25 格、没有巨型档碾不动的东西 / 岩浆、深水 ≤ 1 / 10；
+司机盯前方 10 m 的路线点按偏差要偏航角速度、两侧履带差速去追（不加摆正车头的假力矩），起步前拉红石刹车。门：每片规划得出、开到头、离路线 ≤ 3 m、
+无弹射、补速度不超；至少一片转过 20°。
 
 用法：python tools/ai/test_track_giant_terrain.py [--jdk <JDK>] [--verbose]
 """
@@ -36,6 +41,8 @@ import test_track_crush  # noqa: E402
 
 PURE = list(dict.fromkeys(list(test_track_sim.PURE) + ["GiantKind", "GiantShoe", "TrackFoliage"] + list(test_track_crush.CRUSH)))
 STRIPS = ["forest", "plains", "taiga", "savanna", "windswept_hills", "meadow"]
+# GT-1 R5 玩家开法：同一片世界切 96 格宽的图（extract.py box 模式；森林 112 长对齐原条带，其余 144），按地形图规划路线、两侧履带差速跟线
+ROUTES = ["route_" + s for s in STRIPS]
 
 SOURCE = r'''
 package com.yourname.radaraddon.vehicle.wheel;
@@ -162,6 +169,12 @@ public class GiantTerrainProbe {
  boolean foliageOn;
  /** 对照：R3 前的三参补速度。 */
  boolean ratchet;
+ /** GT-1 R5 玩家开法：按地形图规划好的路线（车身中心每 ROW m 一排、从南往北；pathX = 每排中心世界 x，pathZ0 = 第一排中心世界 z），
+  *  两侧履带差速跟线（司机不再给车身加摆正车头的假力矩 / 偏航阻尼：转向全靠生产求解器里两侧履带的速度差）。 */
+ boolean route;
+ double[] pathX;
+ double pathZ0, steerDv = 0, vCmd = 0, turnMax = 0, xtrack = 0;
+ static final double ROW = 2.0, LOOK = 10.0;
  /** 补完重心速度最多比撞墙时的朝墙速度快多少 m/s（R3：≤ 0）。 */
  double restoreOver = -1e9;
  double wallTime = 0, minDeck = 99;
@@ -233,6 +246,136 @@ public class GiantTerrainProbe {
  double rpmFor(double v) { return -v / K.speedPerRpm; }
  double driveSpeed() { return WheelTuning.driveSpeed(K, rpm * CarTireMount.driveSign(new WheelVec(1, 0, 0), new WheelVec(0, 0, -1))); }
  WheelCommand cmd() { return new WheelCommand(0, 0, 1, driveSpeed(), accel, 0.0, Double.NaN, 0); }
+ /** GT-1 R5：玩家开法两侧履带各给一个目标地速（左 = 前 ROADS 只：车头朝 −z 时 +x 是右）；直线车道照旧一个转速。
+  *  起步前（rpm = 0）拉着红石刹车停在坡上（0 RPM 在生产里是自由滚动，驻车靠刹车）。 */
+ WheelCommand cmd(int i) {
+  if (!route) return cmd();
+  if (rpm == 0) return new WheelCommand(1, 0, 1, Double.NaN, 0, 0.0, Double.NaN, 0);
+  return new WheelCommand(0, 0, 1, vCmd + (i < ROADS ? steerDv : -steerDv), accel, 0.0, Double.NaN, 0);
+ }
+
+ /** 路线上世界 z 处的中心 x（排间线性插值，两头按端点）。 */
+ double pathAt(double z) {
+  double r = (pathZ0 - z) / ROW;
+  if (r <= 0) return pathX[0];
+  if (r >= pathX.length - 1) return pathX[pathX.length - 1];
+  int i = (int) Math.floor(r);
+  double f = r - i;
+  return pathX[i] * (1 - f) + pathX[i + 1] * f;
+ }
+
+ /** 玩家：盯着车身中心前 LOOK m 的路线点，按偏差要一个偏航角速度（≤ 0.3 rad/s），两侧履带差速去追；偏得多 / 车头朝下的陡坡就慢下来。 */
+ void steer() {
+  WheelVec c = world(W / 2.0, BY, LEN / 2.0);
+  double tz = c.z - LOOK, want = Math.atan2(pathAt(tz) - c.x, LOOK), e = want - yaw();
+  while (e > Math.PI) e -= 2 * Math.PI;
+  while (e < -Math.PI) e += 2 * Math.PI;
+  double rate = -omega.y;   // 偏航角速度（右转为正，同 yaw()）
+  double rd = Math.max(-0.3, Math.min(0.3, 1.2 * e));
+  steerDv = Math.max(-2.5, Math.min(2.5, 4.0 * rd + 6.0 * (rd - rate)));
+  double v = 5.0 * Math.max(0.4, 1.0 - Math.abs(e) / 0.8);
+  if (pitchDeg() < -15) v = Math.min(v, 3.0);
+  vCmd = v;
+  turnMax = Math.max(turnMax, Math.abs(yaw()));
+  xtrack = Math.max(xtrack, Math.abs(c.x - pathAt(c.z)));
+ }
+
+ /**
+  * GT-1 R5 路线规划（像玩家选路）：车身中心每 ROW m 一排、往北，每排横移 ≤ 2 格（偏航 ≤ 45°），起步排可在南头 40 m 内挑。
+  * 能走 = 车身（含转过一点角度，18 × 20 格）下面天然地面的斜面（去掉坑重拟）坡度 ≤ maxDeg、凸出斜面 ≤ 2.25 格（越障高度；坑跨得过去），
+  * 没有巨型档碾不动的非天然方块（树 / 软方块不算：推平推倒）、不进岩浆、深过 1 格的水不到车底的 1 / 10（小水坑跨得过去）；代价 = 距离 + 坡度 + 起伏 + 横移 + 晚起步。
+  * 返回 {第一排中心世界 z, 每排中心世界 x...}；找不到 = null。
+  */
+ static double[] plan(Terrain t, double maxDeg) {
+  final int nx = t.nx, nz = t.nz, HW = 9, HL = 10;
+  double[] top = new double[nx * nz];
+  boolean[] bad = new boolean[nx * nz], wet = new boolean[nx * nz];
+  for (int x = 0; x < nx; x++) for (int z = 0; z < nz; z++) {
+   int wx = t.ox + x, wz = t.oz + z, water = 0;
+   double g = t.oy;
+   boolean ob = false;
+   for (int y = t.oy + t.ny - 1; y >= t.oy - 1; y--) {
+    TrackCrushBlock b = t.block(wx, y, wz, 1);
+    String n = t.name(wx, y, wz);
+    if (b.fluid()) { if (n.contains("lava")) ob = true; water++; }
+    if (!b.solid()) continue;
+    if (b.terrain()) { g = y + t.top(wx, y, wz); break; }
+    if (Terrain.tree(n) || TrackFoliage.soft(b)) continue;
+    if (!TrackCrush.eligible(b, TrackCrushTier.GIANT)) ob = true;
+   }
+   top[z * nx + x] = g;
+   bad[z * nx + x] = ob;
+   wet[z * nx + x] = water >= 2;
+  }
+  double tan = Math.tan(Math.toRadians(maxDeg)), INF = 1e18;
+  double[] cost = new double[nx * nz];
+  Arrays.fill(cost, INF);
+  for (int cx = HW; cx < nx - HW; cx++) for (int cz = HL; cz < nz - HL; cz++) {
+   int n = 0, wn = 0;
+   boolean ok = true;
+   for (int x = cx - HW; x < cx + HW && ok; x++) for (int z = cz - HL; z < cz + HL; z++) {
+    if (bad[z * nx + x]) { ok = false; break; }
+    if (wet[z * nx + x]) wn++;
+    n++;
+   }
+   if (!ok || wn > n / 10) continue;
+   // 履带搁在高处：斜面按最小二乘拟合，再去掉低于斜面 1 格以上的坑（和水面）重拟两次；坡度 = 斜面，越障 = 凸出斜面多少
+   double a0 = 0, b0 = 0, c0 = 0, dev = 0;
+   for (int it = 0; it < 3; it++) {
+    double s1 = 0, sx = 0, sz = 0, sg = 0, sxx = 0, szz = 0, sxz = 0, sxg = 0, szg = 0;
+    for (int x = cx - HW; x < cx + HW; x++) for (int z = cz - HL; z < cz + HL; z++) {
+     double lx = x + 0.5 - cx, lz = z + 0.5 - cz, g = top[z * nx + x];
+     if (wet[z * nx + x] || it > 0 && g < a0 + b0 * lx + c0 * lz - 1.0) continue;
+     s1++; sx += lx; sz += lz; sg += g; sxx += lx * lx; szz += lz * lz; sxz += lx * lz; sxg += lx * g; szg += lz * g;
+    }
+    // 3 × 3 正规方程（克拉默）：[s1 sx sz; sx sxx sxz; sz sxz szz] · (a b c) = (sg sxg szg)
+    double det = s1 * (sxx * szz - sxz * sxz) - sx * (sx * szz - sxz * sz) + sz * (sx * sxz - sxx * sz);
+    if (Math.abs(det) < 1e-9) break;
+    a0 = (sg * (sxx * szz - sxz * sxz) - sx * (sxg * szz - sxz * szg) + sz * (sxg * sxz - sxx * szg)) / det;
+    b0 = (s1 * (sxg * szz - szg * sxz) - sg * (sx * szz - sxz * sz) + sz * (sx * szg - sxg * sz)) / det;
+    c0 = (s1 * (sxx * szg - sxz * sxg) - sx * (sx * szg - sxg * sz) + sg * (sx * sxz - sxx * sz)) / det;
+   }
+   for (int x = cx - HW; x < cx + HW; x++) for (int z = cz - HL; z < cz + HL; z++)
+    if (!wet[z * nx + x]) dev = Math.max(dev, top[z * nx + x] - (a0 + b0 * (x + 0.5 - cx) + c0 * (z + 0.5 - cz)));
+   double sl = Math.hypot(b0, c0);
+   if (sl > tan || dev > 2.25) continue;
+   cost[cz * nx + cx] = 1.0 + 6.0 * sl * sl + 0.3 * dev;
+  }
+  // 排：中心 z（格内坐标）从南头 nz − 1 − HL 往北每 ROW 一排，到车头过终点线（车头 = 中心 − LEN / 2 < 3）
+  int rows = 0;
+  while (nz - 1 - HL - (int) ROW * rows > LEN / 2 + 2 && nz - 1 - HL - (int) ROW * rows >= HL) rows++;
+  double[][] d = new double[rows][nx];
+  int[][] from = new int[rows][nx];
+  for (int r = 0; r < rows; r++) {
+   int cz = nz - 1 - HL - (int) ROW * r;
+   for (int x = 0; x < nx; x++) {
+    d[r][x] = INF; from[r][x] = -1;
+    double c = cost[cz * nx + x];
+    if (c >= INF) continue;
+    if (r < 20) d[r][x] = c + 5.0 * r;   // 南头 40 m 内都可以起步（晚起步罚）
+    if (r > 0) for (int dx = -2; dx <= 2; dx++) {
+     int px = x - dx;
+     if (px < 0 || px >= nx || d[r - 1][px] >= INF) continue;
+     double v = d[r - 1][px] + c + 0.5 * dx * dx;
+     if (v < d[r][x]) { d[r][x] = v; from[r][x] = px; }
+    }
+   }
+  }
+  int bx = -1;
+  for (int x = 0; x < nx; x++) if (d[rows - 1][x] < INF && (bx < 0 || d[rows - 1][x] < d[rows - 1][bx])) bx = x;
+  if (bx < 0) return null;
+  int[] xs = new int[rows];
+  int r0 = rows - 1;
+  for (int r = rows - 1, x = bx; ; r--) { xs[r] = x; r0 = r; if (from[r][x] < 0) break; x = from[r][x]; }
+  double[] out = new double[1 + rows - r0];
+  out[0] = t.oz + (nz - 1 - HL - (int) ROW * r0) + 0.5;
+  for (int r = r0; r < rows; r++) {
+   double sum = 0; int k = 0;
+   for (int j = Math.max(r0, r - 2); j <= Math.min(rows - 1, r + 2); j++) { sum += xs[j]; k++; }
+   out[1 + r - r0] = t.ox + sum / k + 0.5;
+  }
+  return out;
+ }
  WheelVec world(double x, double y, double z) { return state().toWorld(new WheelVec(x, y, z)); }
 
  /** 车底下（世界 x = laneX ± W/2、z = zFront .. zFront + LEN）地面的最小二乘斜面 g = a + b·x + c·z（局部坐标）：{a, b, c, 最大偏差}。 */
@@ -284,18 +427,19 @@ public class GiantTerrainProbe {
    double along = b.pointVelocity(a).dot(fwd);
    GiantShoe s = shoes[i];
    WheelGround g = WheelGround.sample(terrain::probe, a, fwd, along, s.reach, K.travel, nanos(), along >= 0 ? s.climbFwd : s.climbBack, K.isTrack(), 1.9);
-   specs[i] = new WheelSpec(i, anchors[i], new WheelVec(0, 0, -1), K, s.shoe == null ? g : g.withShoe(s.shoe, s.caps), cmd(), nanos());
+   specs[i] = new WheelSpec(i, anchors[i], new WheelVec(0, 0, -1), K, s.shoe == null ? g : g.withShoe(s.shoe, s.caps), cmd(i), nanos());
   }
  }
 
  void tick() {
+  if (route && rpm != 0) steer();
   if (step % 3 == 0) {
    long tick = step / 3;
    refresh();
    crushTick(tick);
   }
   WheelBodyState b = state();
-  for (int i = 0; i < specs.length; i++) specs[i] = specs[i].withCmd(cmd());
+  for (int i = 0; i < specs.length; i++) specs[i] = specs[i].withCmd(cmd(i));
   WheelStepResult r = solver.step(b, specs, DT, nanos());
   // 物理线程：履带接地 / 车体正面的碾压候选（同 VsWheelInducer：本步接地 + 主线程上一 tick 采的车体正面，巨型档）
   TrackCrushScan.offer(ship, b, specs, solver.lastContacts(), DT, nanos());
@@ -330,11 +474,13 @@ public class GiantTerrainProbe {
    }
   }
   if (!walls.isEmpty()) wallTime += DT;
-  t = t.add(new WheelVec(0, -4.0 * iy * omega.y, 0));
-  double e = yaw() - headHold;
-  if (e > Math.PI) e -= 2 * Math.PI;
-  if (e < -Math.PI) e += 2 * Math.PI;
-  t = t.add(new WheelVec(0, iy * (8.0 * e - 3.0 * omega.y), 0));   // 司机：把车头摆正
+  if (!route) {   // 直线车道：司机把车头摆正（偏航 PD）；玩家开法（R5）不加，转向全靠履带差速
+   t = t.add(new WheelVec(0, -4.0 * iy * omega.y, 0));
+   double e = yaw() - headHold;
+   if (e > Math.PI) e -= 2 * Math.PI;
+   if (e < -Math.PI) e += 2 * Math.PI;
+   t = t.add(new WheelVec(0, iy * (8.0 * e - 3.0 * omega.y), 0));
+  }
   WheelVec total = contactF.add(new WheelVec(0, -mass * WheelTuning.G, 0));
   WheelFrame m = rot();
   WheelVec wb = m.unapply(omega);
@@ -440,20 +586,35 @@ public class GiantTerrainProbe {
  static void run(String strip, String path, int lane, boolean old, boolean ratchet, long ship) throws IOException {
   Terrain ter = new Terrain(path);
   ter.noTrees = ratchet;
+  boolean route = lane < 0;   // GT-1 R5 玩家开法（route_*.bin.gz 宽地图）
   double laneX = ter.ox + 4 + W / 2.0 + lane * 4;   // 32 宽：三条车道 x 中线 = 起点 + 10 / 14 / 18
   GiantTerrainProbe p = new GiantTerrainProbe(old, ter, ship);
   p.foliageOn = !old;
   p.ratchet = ratchet;
   // 起步点：从南头往北找第一处脚下地面接近一个斜面（偏差 ≤ 1.5 格、坡 ≤ 25°）的地方（玩家在那儿造车）；找不到 = 这条车道不跑
-  double zEnd = ter.oz + 3.0, zFront = Double.NaN;
-  for (double zf = ter.oz + ter.nz - 1 - LEN - 1.0; zf > zEnd + 20; zf -= 1.0) {
-   double[] pl = plane(ter, laneX, zf);
-   if (pl[3] <= 1.5 && Math.hypot(pl[1], pl[2]) <= Math.tan(Math.toRadians(25))) { zFront = zf; break; }
+  double zEnd = ter.oz + 3.0, zFront = Double.NaN, planDeg = 0;
+  String var = route ? "route" : old ? "old" : ratchet ? "ratchet" : "new";
+  if (route) {
+   // 玩家开法：先按地形图规划（坡度 25° 找不到就放宽到 28 / 31°），起步 = 路线第一排
+   double[] pl = null;
+   for (double deg : new double[]{25, 28, 31}) { pl = plan(ter, deg); planDeg = deg; if (pl != null) break; }
+   if (pl != null) {
+    p.route = true;
+    p.pathZ0 = pl[0];
+    p.pathX = Arrays.copyOfRange(pl, 1, pl.length);
+    laneX = p.pathX[0];
+    zFront = p.pathZ0 - LEN / 2.0;
+   }
+  } else {
+   for (double zf = ter.oz + ter.nz - 1 - LEN - 1.0; zf > zEnd + 20; zf -= 1.0) {
+    double[] pl = plane(ter, laneX, zf);
+    if (pl[3] <= 1.5 && Math.hypot(pl[1], pl[2]) <= Math.tan(Math.toRadians(25))) { zFront = zf; break; }
+   }
   }
-  if (Double.isNaN(zFront)) { System.out.println("R " + strip + " " + lane + " " + (old ? "old" : ratchet ? "ratchet" : "new") + " nostart prog=0 of=0 t=0 pitch=0 roll=0 crushed=0 log=0 leaf=0 terr=0 other=0 wall=0 deck=0 rise=0 why=-"); return; }
+  if (Double.isNaN(zFront)) { System.out.println("R " + strip + " " + lane + " " + var + " nostart prog=0 of=0 t=0 pitch=0 roll=0 crushed=0 log=0 leaf=0 terr=0 other=0 wall=0 deck=0 rise=0 why=-"); return; }
   p.place(laneX, zFront);
-  for (int i = 0; i < 180; i++) p.tick();   // 落稳 3 s
-  p.wallTime = 0; p.minDeck = 99;
+  for (int i = 0; i < 180; i++) p.tick();   // 落稳 3 s（玩家开法：两侧目标地速 0）
+  p.wallTime = 0; p.minDeck = 99; p.turnMax = 0; p.xtrack = 0;
   p.rpm = p.rpmFor(5.0);
   double startF = p.frontZ(), best = 0, bestAt = 0, t = 0;
   double pitch0 = Math.abs(p.pitchDeg()), roll0 = Math.abs(p.rollDeg()), maxPitch = pitch0, maxRoll = roll0, vmax = 0, vsum = 0;
@@ -501,12 +662,13 @@ public class GiantTerrainProbe {
   // 结束时车底下地面的斜面坡度（翻车时：车压着的那片地有多陡；车宽中线 / 车头按当前位置）
   double[] plEnd = plane(ter, p.centreX(), p.frontZ());
   double slopeEnd = Math.toDegrees(Math.atan(Math.hypot(plEnd[1], plEnd[2])));
-  System.out.println("R " + strip + " " + lane + " " + (old ? "old" : ratchet ? "ratchet" : "new") + " " + result + " prog=" + String.format("%.1f", startF - p.frontZ())
+  System.out.println("R " + strip + " " + lane + " " + var + " " + result + " prog=" + String.format("%.1f", startF - p.frontZ())
     + " of=" + String.format("%.1f", zFront - zEnd) + " t=" + String.format("%.1f", t) + " pitch=" + String.format("%.1f", maxPitch)
     + " roll=" + String.format("%.1f", maxRoll) + " crushed=" + p.crushed + " log=" + p.crushLog + " leaf=" + p.crushLeaf + " terr=" + p.crushTerrain
     + " other=" + p.crushOther + " fol=" + p.foliage + " wall=" + String.format("%.1f", p.wallTime) + " deck=" + String.format("%.2f", p.minDeck)
     + " rise=" + String.format("%.1f", ahead - ground) + " hard=" + p.hard + " vmax=" + String.format("%.2f", vmax) + " over=" + String.format("%.2f", p.restoreOver) + " kick=" + String.format("%.2f", kick) + " vy=" + String.format("%.2f", vyMax)
-    + " slope=" + String.format("%.1f", slopeEnd) + " why=" + why);
+    + " slope=" + String.format("%.1f", slopeEnd) + " turn=" + String.format("%.1f", Math.toDegrees(p.turnMax)) + " xtrack=" + String.format("%.2f", p.xtrack)
+    + " plan=" + String.format("%.0f", planDeg) + (route ? " px=" + String.format("%.0f..%.0f", Arrays.stream(p.pathX).min().getAsDouble(), Arrays.stream(p.pathX).max().getAsDouble()) : "") + " why=" + why);
   TrackCrushQueue.forget(ship);
  }
 
@@ -515,6 +677,7 @@ public class GiantTerrainProbe {
   long ship = 7000;
   for (int k = 1; k < a.length; k++) {
    String strip = a[k], path = dir + "/" + strip + ".bin.gz";
+   if (strip.startsWith("route_")) { run(strip, path, -1, false, false, ship++); continue; }
    for (int o = 0; o < 2; o++) for (int lane = 0; lane < 3; lane++) run(strip, path, lane, o == 1, ship++);
    if (strip.equals("forest")) for (int lane = 0; lane < 3; lane++) run(strip, path, lane, false, true, ship++);
   }
@@ -537,7 +700,7 @@ def main():
     if not javac:
         ap.error("No javac found; supply --jdk pointing to JDK 17 or newer")
     java = str(Path(javac).with_name("java" + suffix))
-    strips = args.strips or STRIPS
+    strips = args.strips or STRIPS + ROUTES
     t = re.search(r"static final double T = ([0-9.]+)", (SRC / "GiantGeom.java").read_text(encoding="utf-8")).group(1)
     with tempfile.TemporaryDirectory(prefix="radar-giant-terrain-") as folder:
         stub = Path(folder) / "GiantGeom.java"
@@ -571,7 +734,7 @@ def main():
         results.append((bool(ok), label))
 
     tot_new = tot_old = 0.0
-    for s in strips:
+    for s in [x for x in strips if not x.startswith("route_")]:
         new = [x for x in rows if x["strip"] == s and x["var"] == "new" and x["res"] != "nostart"]
         old = [x for x in rows if x["strip"] == s and x["var"] == "old" and x["res"] != "nostart"]
         if not new:
@@ -611,12 +774,30 @@ def main():
                 print(f"    [{x['var']} 车道{x['lane']} {x['res']} {x['prog']}/{x['of']} m 最高 {x.get('vmax', '?')} m/s 俯仰 {x['pitch']}° 侧倾 {x['roll']}°"
                       f" 碾 {x['crushed']} 段（木 {x['log']} 叶 {x['leaf']} 土石 {x['terr']}）推平 {x.get('fol', '0')} 格 顶墙 {x['wall']} s"
                       f" 卡因 {x['why']} 前方高 {x['rise']} 碾不动 {x.get('hard', '0')} 弹 {x.get('kick', '?')}/{x.get('vy', '?')} 车底坡 {x.get('slope', '?')}°]")
+    # GT-1 R5 玩家开法：直线车道停在台地墙 / 断崖边 / 废弃传送门前是真过不去；像玩家那样看着地形图选路、两侧履带差速转向绕开，每片都要开到头
+    routes = [x for x in rows if x["var"] == "route"]
+    for x in routes:
+        s = x["strip"]
+        check(x["res"] != "nostart", f"{s}：按地形图规划得出路线（坡度上限 {x.get('plan', '?')}°）")
+        if x["res"] == "nostart":
+            continue
+        check(x["res"] == "done", f"{s}：玩家开法开到头（{x['res']} {x['prog']}/{x['of']} m，用时 {x['t']} s，路线 x {x.get('px', '?')}）"
+              + ("" if x["res"] == "done" else f"：卡因 {x['why']} 前方高 {x['rise']} 俯仰 {x['pitch']}° 侧倾 {x['roll']}°"))
+        check(float(x["xtrack"]) <= 3.0, f"{s}：两侧履带差速跟得上路线（车身中心离路线最多 {x['xtrack']} m ≤ 3；最大偏航 {x['turn']}°）")
+        check(float(x["kick"]) <= 4.0 and float(x["vy"]) <= 4.0, f"{s}：玩家开法没有弹射（0.1 s 水平速率涨幅 {x['kick']}、竖直最快 {x['vy']} m/s，都 ≤ 4）")
+        check(float(x.get("over", "-1")) <= 0.01, f"{s}：玩家开法碾压补速度不把重心补过撞墙时的速度")
+        print(f"  {s:22s} 玩家开法 {x['res']} {x['prog']}/{x['of']} m {x['t']} s 最大偏航 {x['turn']}° 离线 {x['xtrack']} m 俯仰 {x['pitch']}° 侧倾 {x['roll']}°"
+              f" 推平 {x.get('fol', '0')} 格 碾 {x['crushed']} 段 路线 x {x.get('px', '?')}（坡度上限 {x.get('plan', '?')}°）")
+    if routes:
+        tm = max(float(x.get("turn", "0")) for x in routes if x["res"] != "nostart")
+        check(tm >= 20.0, f"玩家开法真的在转向（最大偏航 {tm:.1f}° ≥ 20°：转向全靠两侧履带速度差，没有摆正车头的假力矩）")
     rat = [x for x in rows if x["var"] == "ratchet" and x["res"] != "nostart"]
     if rat:
         rv = max(float(x["vmax"]) for x in rat)
         ro = max(float(x["over"]) for x in rat)
         check(ro > 1.0 and rv > 8.5, f"复现（森林，R3 前三参补速度）：补完重心比撞墙时快 {ro:.1f} m/s、0.5 s 平均车速冲到 {rv:.1f} m/s（目标 5、顶速 8）——越补越快")
-    check(tot_new >= 3 * tot_old, f"改后总里程 {tot_new:.0f} m ≥ 改前 {tot_old:.0f} m 的 3 倍（负重轮不进 VS 碰撞 + 推平树叶 + 整根倒）")
+    if tot_old > 0:
+        check(tot_new >= 3 * tot_old, f"改后总里程 {tot_new:.0f} m ≥ 改前 {tot_old:.0f} m 的 3 倍（负重轮不进 VS 碰撞 + 推平树叶 + 整根倒）")
     bad = [l for ok, l in results if not ok]
     for ok, l in results:
         print(("PASS " if ok else "FAIL ") + l)

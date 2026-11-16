@@ -9,7 +9,8 @@ Regenerate (needs the network once for the official server jar, and the Forge-ma
 Each strip: 32 wide (x) x up to 144 long (z, the sim drives -Z), water <= 8 %, fewest cliff steps (uphill > 2 blocks driving -Z), most tree
 columns + relief; a spec ending in ':flat' takes the least relief, then most trees. GT-1 R4 plains: the plains nearest spawn (-144, 176)
 sits at a mountain foot (40-block relief, no start site), so plains.bin.gz comes from `gen.py ... plains@-1200:-1200 72` (AREA plains -784 -880)
-and `plains:-784:-880:72:flat` (ground 51-71, 2 cliff steps). File: gzip of 'GTR1', origin x y z, size nx ny nz (big-endian ints), palette (UTF name, flags air|solid<<1|fluid<<2|
+and `plains:-784:-880:72:flat` (ground 51-71, 2 cliff steps). GT-1 R5 route areas (`route_<name>.bin.gz`, 96 x 144, a player-driven route
+around what a straight lane cannot pass): `route_<name>:<sx>:<sz>:96:144:box` with the boxes listed in test_track_giant_terrain.py ROUTES. File: gzip of 'GTR1', origin x y z, size nx ny nz (big-endian ints), palette (UTF name, flags air|solid<<1|fluid<<2|
 blockEntity<<3|terrain<<4, hardness, collision top - vanilla values from BlockProps, terrain = TrackCrushLevel.terrain tags from the
 jar's data), then nx*ny*nz palette bytes, index (y * nz + z) * nx + x.
 """
@@ -71,12 +72,18 @@ def main():
     specs = [s.split(':') for s in sys.argv[5:]]   # name:cx:cz:half[:flat]
     terrain = tags(server_jar)
     os.makedirs(outdir, exist_ok=True)
-    W, L = 32, 144
     for spec in specs:
-        name, cx, cz, half = spec[:4]
-        flat = len(spec) > 4 and spec[4] == 'flat'
-        cx, cz, half = int(cx), int(cz), int(half)
-        x0, z0, x1, z1 = cx - half, cz - half, cx + half, cz + half
+        box = spec[-1] == 'box'
+        if box:   # GT-1 R5 route areas: name:sx:sz:W:L:box = exactly that box (x sx..sx+W-1, z sz..sz+L-1)
+            name, bx, bz, bw, bl = spec[0], *map(int, spec[1:5])
+            x0, z0, x1, z1 = bx, bz, bx + bw - 1, bz + bl - 1
+            flat = False
+        else:
+            name, cx, cz, half = spec[:4]
+            flat = len(spec) > 4 and spec[4] == 'flat'
+            cx, cz, half = int(cx), int(cz), int(half)
+            x0, z0, x1, z1 = cx - half, cz - half, cx + half, cz + half
+        W = bw if box else 32
         area = load_area(region, x0, z0, x1, z1)
         if not area: print('EMPTY', name); continue
         # columns: surface (top non-air, non-fluid-only) and tree/water flags
@@ -99,6 +106,10 @@ def main():
                 cols[(x, z)] = col(x, z)
         # pick the strip (W wide along x, L long along z): water <= 5 %, fewest cliff steps (uphill > 2 blocks while driving -Z), then most trees
         best = None
+        if box:
+            hs = [c[0] for c in cols.values() if c is not None]
+            if len(hs) < len(cols): print('HOLES', name, len(cols) - len(hs)); continue
+            best = (None, x0, z0, 0, min(hs), max(hs), 0, 0, bl)
         for L in (144, 112, 96):
           if best is not None: break
           zs_options = list(range(z0, z1 - L + 2, 8)) or [z0]
