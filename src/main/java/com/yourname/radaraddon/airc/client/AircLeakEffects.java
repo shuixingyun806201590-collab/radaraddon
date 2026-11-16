@@ -7,6 +7,8 @@ import com.yourname.radaraddon.airc.game.AircShipView;
 import com.yourname.radaraddon.airc.game.AircWorld;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -14,20 +16,42 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * AIRC-4: the spray where pouring water lands, the bubbles where air escapes through an opening against the water, and the
- * sound of it. Once a client tick, for the ships near the camera; the amounts follow the flow the server sent.
+ * AIRC-4: the spray of pouring water (thrown up where a stream lands, torn off a fast jet on its way), the bubbles where air
+ * escapes through an opening against the water, and the sound of it. Once a client tick, for the ships near the camera; the
+ * amounts follow the flow the server sent.
+ *
+ * The spray is this class's own drops, not the game's particles: they are drawn with the chambers' water, before the sea's
+ * surface is masked, so they are seen in a hold under the waterline from a deck above it (the game's particles come after the
+ * mask and would be hidden there). A fixed number of them in plain arrays; nothing is allocated while they fly.
  */
 final class AircLeakEffects {
-	private static final double NEAR = 72.0;
+	static final int MOST = 768;
+	private static final double NEAR = 72.0, GRAVITY = 14.0, DT = 0.05;
 	private static final AircLeakShape LEAK = new AircLeakShape();
+	private static final BlockPos.MutableBlockPos AT = new BlockPos.MutableBlockPos();
+	/** The drops: where they are and were a tick ago, how they move, the height they die at, age and life in ticks, size, light, and whether a drop is mist. */
+	static final double[] X = new double[MOST], Y = new double[MOST], Z = new double[MOST], X0 = new double[MOST], Y0 = new double[MOST], Z0 = new double[MOST];
+	private static final double[] VX = new double[MOST], VY = new double[MOST], VZ = new double[MOST], END = new double[MOST];
+	static final float[] AGE = new float[MOST], LIFE = new float[MOST], SIZE = new float[MOST];
+	static final int[] LIGHT = new int[MOST];
+	static final boolean[] MIST = new boolean[MOST];
+	static int count;
 	private static long ticks;
 
 	private AircLeakEffects() {
 	}
 
+	static void forget() {
+		count = 0;
+	}
+
 	static void tick(ClientLevel level, AircWorld world) {
 		ticks++;
-		if (!AircConfig.effects()) return;
+		move();
+		if (!AircConfig.effects()) {
+			count = 0;
+			return;
+		}
 		Minecraft mc = Minecraft.getInstance();
 		Vec3 cam = mc.gameRenderer.getMainCamera().getPosition();
 		RandomSource random = level.random;
@@ -40,38 +64,108 @@ final class AircLeakEffects {
 			byte[] gas = world.flowGas(v.shipId);
 			for (int i = 0; i < portals.length && i < flows.length; i++) {
 				double flow = Math.abs(flows[i]);
-				if (LEAK.compute(t, portals[i], flows[i], v.toWorld, v.surfaceY, v.seaY)) {
-					// where it lands: under the middle of the pouring part's lower edge (or of the hatch)
-					double x = 0, z = 0;
-					int n = LEAK.corners, used = 0;
-					for (int k = 0; k < n; k++) {
-						if (!LEAK.floor && LEAK.wet[3 * k + 1] > LEAK.lowY + 0.3) continue;
-						x += LEAK.wet[3 * k];
-						z += LEAK.wet[3 * k + 2];
-						used++;
-					}
-					if (used > 0 && LEAK.landY < LEAK.lowY - 0.05) {
-						x = x / used + LEAK.nx * 0.2;
-						z = z / used + LEAK.nz * 0.2;
-						int drops = (int) Math.min(6, 1 + flow * 2);
+				if (LEAK.compute(t, portals[i], flows[i], v.toWorld, v.toShip, v.surfaceY, v.seaY)) {
+					int n = LEAK.sections;
+					if (LEAK.landing != 0) {
+						double x = LEAK.landX, y = LEAK.landY, z = LEAK.landZ, hit = LEAK.landSpeed;
+						int light = light(level, v, x, y + 0.3, z);
+						// thrown up and outwards, the harder the faster it lands; carried on a little the way the stream was going
+						int drops = (int) Math.min(7, 1 + flow * 2.5);
+						double spread = 0.25 + 0.35 * LEAK.scale[n - 1] * Math.sqrt(LEAK.area), kick = Math.min(1.0 + 0.45 * hit, 6.0);
 						for (int d = 0; d < drops; d++) {
-							level.addParticle(ParticleTypes.SPLASH, x + (random.nextDouble() - 0.5) * 0.9, LEAK.landY + 0.05, z + (random.nextDouble() - 0.5) * 0.9, (random.nextDouble() - 0.5) * 0.3, 0.1 + random.nextDouble() * 0.2,
-									(random.nextDouble() - 0.5) * 0.3);
+							double angle = random.nextDouble() * Math.PI * 2, out = (0.3 + random.nextDouble()) * kick * 0.45, r = random.nextDouble() * spread;
+							spawn(x + Math.cos(angle) * r, y + 0.05, z + Math.sin(angle) * r, Math.cos(angle) * out + LEAK.landVx * 0.25, (0.35 + random.nextDouble() * 0.65) * kick, Math.sin(angle) * out + LEAK.landVz * 0.25, y - 0.02,
+									8 + random.nextInt(9), 0.045f + random.nextFloat() * 0.06f, light, false);
 						}
-						if (flow > loudest) {
-							loudest = flow;
+						if (hit > 3.5 && flow > 0.3 && random.nextInt(2) == 0) {
+							double angle = random.nextDouble() * Math.PI * 2;
+							spawn(x + Math.cos(angle) * spread * 0.6, y + 0.15, z + Math.sin(angle) * spread * 0.6, Math.cos(angle) * 0.5, 0.5 + random.nextDouble() * 0.5, Math.sin(angle) * 0.5, Double.NEGATIVE_INFINITY, 14 + random.nextInt(10),
+									0.28f + random.nextFloat() * 0.25f, light, true);
+						}
+						if (LEAK.landing == 1 && random.nextInt(3) == 0) level.addParticle(ParticleTypes.BUBBLE, x + (random.nextDouble() - 0.5) * spread, y - 0.3 - random.nextDouble() * 0.5, z + (random.nextDouble() - 0.5) * spread, 0, 0.05, 0);
+						double loud = flow * (0.4 + 0.15 * hit);
+						if (loud > loudest) {
+							loudest = loud;
 							lx = x;
-							ly = LEAK.landY;
+							ly = y;
 							lz = z;
 						}
+					}
+					// a fast jet tears: drops fly off it along its way
+					if (LEAK.speed[0] > 4 && n > 2 && random.nextInt(2) == 0) {
+						int k = 1 + random.nextInt(n - 2);
+						double v0 = LEAK.speed[k] * 0.8;
+						spawn(LEAK.px[k], LEAK.py[k], LEAK.pz[k], LEAK.tx[k] * v0 + (random.nextDouble() - 0.5) * 1.6, LEAK.ty[k] * v0 + random.nextDouble() * 1.2, LEAK.tz[k] * v0 + (random.nextDouble() - 0.5) * 1.6,
+								LEAK.landing != 0 ? LEAK.landY - 0.02 : LEAK.py[k] - 12, 10 + random.nextInt(8), 0.04f + random.nextFloat() * 0.05f, light(level, v, LEAK.px[k], LEAK.py[k], LEAK.pz[k]), false);
 					}
 				}
 				if (i < gas.length && gas[i] != 0 && portals[i] >= 0 && portals[i] < t.portals.length && random.nextInt(2) == 0) bubbles(level, v, t, t.portals[portals[i]], random);
 			}
 		}
-		if (loudest > 0.05 && ticks % 14 == 0 && cam.distanceToSqr(lx, ly, lz) < 40 * 40) {
-			level.playLocalSound(lx, ly, lz, SoundEvents.WATER_AMBIENT, SoundSource.AMBIENT, (float) Math.min(1.0, 0.25 + loudest * 0.2), 0.8f + random.nextFloat() * 0.4f, false);
+		if (loudest > 0.05 && cam.distanceToSqr(lx, ly, lz) < 40 * 40) {
+			if (ticks % 14 == 0) level.playLocalSound(lx, ly, lz, SoundEvents.WATER_AMBIENT, SoundSource.AMBIENT, (float) Math.min(1.0, 0.25 + loudest * 0.2), 0.8f + random.nextFloat() * 0.4f, false);
+			if (loudest > 1.5 && ticks % 23 == 0) level.playLocalSound(lx, ly, lz, SoundEvents.GENERIC_SPLASH, SoundSource.AMBIENT, (float) Math.min(0.5, 0.1 + loudest * 0.05), 0.6f + random.nextFloat() * 0.3f, false);
 		}
+	}
+
+	private static void spawn(double x, double y, double z, double vx, double vy, double vz, double end, int life, float size, int light, boolean mist) {
+		if (count >= MOST) return;
+		int i = count++;
+		X[i] = X0[i] = x;
+		Y[i] = Y0[i] = y;
+		Z[i] = Z0[i] = z;
+		VX[i] = vx;
+		VY[i] = vy;
+		VZ[i] = vz;
+		END[i] = end;
+		AGE[i] = 0;
+		LIFE[i] = life;
+		SIZE[i] = size;
+		LIGHT[i] = light;
+		MIST[i] = mist;
+	}
+
+	/** A tick of flight for every drop; those that have lived their time or fallen back to where they came from go (the last takes the place). */
+	private static void move() {
+		for (int i = 0; i < count; i++) {
+			X0[i] = X[i];
+			Y0[i] = Y[i];
+			Z0[i] = Z[i];
+			if (MIST[i]) {
+				// hangs and spreads
+				VX[i] *= 0.9;
+				VY[i] *= 0.9;
+				VZ[i] *= 0.9;
+			} else VY[i] -= GRAVITY * DT;
+			X[i] += VX[i] * DT;
+			Y[i] += VY[i] * DT;
+			Z[i] += VZ[i] * DT;
+			if (++AGE[i] >= LIFE[i] || (VY[i] < 0 && Y[i] < END[i])) {
+				int last = --count;
+				X[i] = X[last];
+				Y[i] = Y[last];
+				Z[i] = Z[last];
+				X0[i] = X0[last];
+				Y0[i] = Y0[last];
+				Z0[i] = Z0[last];
+				VX[i] = VX[last];
+				VY[i] = VY[last];
+				VZ[i] = VZ[last];
+				END[i] = END[last];
+				AGE[i] = AGE[last];
+				LIFE[i] = LIFE[last];
+				SIZE[i] = SIZE[last];
+				LIGHT[i] = LIGHT[last];
+				MIST[i] = MIST[last];
+				i--;
+			}
+		}
+	}
+
+	/** The light where a world point lies in the ship (the ship's own blocks hold it, not the sea round it). */
+	private static int light(ClientLevel level, AircShipView v, double x, double y, double z) {
+		final double[] m = v.toShip;
+		return LevelRenderer.getLightColor(level, AT.set((int) Math.floor(m[0] * x + m[1] * y + m[2] * z + m[3]), (int) Math.floor(m[4] * x + m[5] * y + m[6] * z + m[7]), (int) Math.floor(m[8] * x + m[9] * y + m[10] * z + m[11])));
 	}
 
 	/** Air going up through an opening against the water: bubbles from a point of the opening. */

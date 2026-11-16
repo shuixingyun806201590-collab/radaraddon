@@ -215,6 +215,8 @@ MUTATIONS = [
      "corner[3 * c] = m[0] * lx + m[1] * ly + m[2] * lz + m[3];", "corner[3 * c] = m[0] * lx + m[1] * ly + m[2] * lz;"),
     ("4: the cut polygon's corners are not put in order round it", "AircWaterline.java",
      "for (; j >= 0 && angle[j] > a; j--) {", "for (; j >= 0 && angle[j] > a + 9; j--) {"),
+    ("2b: a hull cut anew has its gas back at one atmosphere (a pocket under the sea floods a little more at every recut)", "AircCarry.java",
+     "a[newPool[i]] += Math.max(from.air[oldPool[i]], 0) * share;", "a[newPool[i]] += (old.poolVolume[oldPool[i]] - from.volume(old, oldPool[i])) * share;"),
     ("2b: the water carried into a hull's new pools ignores how the grid moved", "AircCarry.java",
      "final int dx = neu.ox - old.ox, dy = neu.oy - old.oy, dz = neu.oz - old.oz;", "final int dx = 0, dy = neu.oy - old.oy, dz = neu.oz - old.oz;"),
 ]

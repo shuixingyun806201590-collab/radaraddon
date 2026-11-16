@@ -8,8 +8,10 @@ import com.yourname.radaraddon.airc.AircParams;
 import com.yourname.radaraddon.airc.AircPortal;
 import com.yourname.radaraddon.airc.AircPose;
 import com.yourname.radaraddon.airc.AircState;
+import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.airc.AircTopology;
 import com.yourname.radaraddon.vs2.VsPhysics;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -44,9 +46,17 @@ public final class AircWorld {
 	 * goes on believing the last message.
 	 */
 	private static final int FIND_EVERY = 20, SEA_EVERY = 10, SETTLE_TICKS = 10, SETTLE_MOST = 100, RETRY_TICKS = 40, SEND_EVERY = 2, SEND_IDLE = 20, SAVE_EVERY = 100, HEARD_FOR = 100;
+	/** Ticks: a ship whose tick failed is left alone this long; between two weedings of the saved water; a client that hears of another cut reads its hull again at most this often. */
+	private static final int BROKEN_FOR = 800, WEED_EVERY = 1200, REREAD_EVERY = 200;
 	private static final double DT = 0.05, GRAVITY = 10.0, DENSITY = 1000.0, SEND_RANGE = 192.0, NO_SEA = -1.0e7;
+	/** The worlds last asked for, one of each side: the entity hooks ask thousands of times a tick, nearly always for the same one. */
+	private static volatile AircWorld lastServer, lastClient;
 
 	private final boolean server;
+	private final java.lang.ref.WeakReference<Level> level;
+	/** Ships whose hulls went back to the AI pool: what was kept under their ids goes (any thread adds, the world's own takes). */
+	private final java.util.concurrent.ConcurrentLinkedQueue<Long> pooled = new java.util.concurrent.ConcurrentLinkedQueue<>();
+	private final LongOpenHashSet missing = new LongOpenHashSet();
 	private final Long2ObjectOpenHashMap<AircShipState> ships = new Long2ObjectOpenHashMap<>();
 	private final Long2ObjectOpenHashMap<AircShipState> byChunk = new Long2ObjectOpenHashMap<>();
 	private final AircWatertight rule = new AircWatertight();
@@ -55,33 +65,68 @@ public final class AircWorld {
 	private AircParams params;
 	private long tick;
 
-	private AircWorld(boolean server) {
-		this.server = server;
+	private AircWorld(Level level) {
+		this.server = level instanceof ServerLevel;
+		this.level = new java.lang.ref.WeakReference<>(level);
 	}
 
 	public static AircWorld of(Level level) {
 		synchronized (WORLDS) {
-			return WORLDS.computeIfAbsent(level, l -> new AircWorld(l instanceof ServerLevel));
+			return WORLDS.computeIfAbsent(level, AircWorld::new);
 		}
 	}
 
 	/** The world's chambers if it has any yet (no new entry is made: for the queries). */
 	public static AircWorld peek(Level level) {
+		if (level == null) return null;
+		AircWorld w = level.isClientSide ? lastClient : lastServer;
+		if (w != null && w.level.get() == level) return w;
 		synchronized (WORLDS) {
-			return WORLDS.get(level);
+			w = WORLDS.get(level);
 		}
+		if (w != null) {
+			if (level.isClientSide) lastClient = w;
+			else lastServer = w;
+		}
+		return w;
 	}
 
 	public static void drop(Level level) {
 		synchronized (WORLDS) {
 			WORLDS.remove(level);
 		}
+		lastServer = lastClient = null;
 	}
 
 	public static void dropAll() {
 		synchronized (WORLDS) {
 			WORLDS.clear();
 		}
+		lastServer = lastClient = null;
+	}
+
+	/**
+	 * The hull of this ship went back to the AI pool: its id will be another ship's. The water kept under it, in memory and
+	 * written down, goes (from any thread; each world acts on it in its own next tick).
+	 */
+	public static void shipPooled(long shipId) {
+		if (shipId <= 0) return;
+		synchronized (WORLDS) {
+			for (AircWorld w : WORLDS.values()) if (w.server) w.pooled.add(shipId);
+		}
+	}
+
+	/** Every ship of this world is emptied of its water (the command). */
+	public int drain() {
+		int n = 0;
+		for (AircShipState s : ships.values()) {
+			if (s.topology == null || s.water == null || !(s.water.totalWater(s.topology) > 0)) continue;
+			s.water = AircState.dry(s.topology);
+			s.flow = server ? new AircFlow() : null;
+			s.unsent = s.unsaved = true;
+			n++;
+		}
+		return n;
 	}
 
 	public AircShipView[] views() {
@@ -133,6 +178,7 @@ public final class AircWorld {
 			out.add(b.append("; ").append(s.note).toString());
 		}
 		if (out.isEmpty()) out.add("no ships");
+		out.add(AircDry.hooksSeen());
 		return out;
 	}
 
@@ -142,22 +188,54 @@ public final class AircWorld {
 			if (views.length != 0) fail();
 			return;
 		}
+		for (Long id; (id = pooled.poll()) != null;) {
+			AircShipState s = ships.get(id.longValue());
+			if (s != null) empty(s, "hull went back to the pool");
+			if (level instanceof ServerLevel sl) AircSaved.of(sl).put(id, null);
+		}
 		if (tick % FIND_EVERY == 1) find(level);
 		long budget = AircConfig.scanBlocks();
 		for (AircShipState s : ships.values()) {
+			if (tick < s.brokenUntilTick) continue;
 			try {
 				budget = work(level, s, budget);
 				place(level, s);
 			} catch (RuntimeException e) {
+				// said aloud (with where it came from) the first times, then left alone a while: the hull is read afresh after that
+				if (s.failures++ < 3) RadarAddonMod.LOGGER.error("[AIRC] ship {} failed ({}); its chambers rest for {} s", s.shipId, s.note, BROKEN_FOR / 20, e);
 				s.note = "failed: " + e;
 				s.scan = null;
 				s.cutting = null;
 				s.view = null;
+				s.flow = server ? new AircFlow() : null;
 				s.dirty = true;
-				s.nextTryTick = tick + 20L * RETRY_TICKS;
+				s.dirtyTick = s.firstDirtyTick = tick;
+				s.brokenUntilTick = tick + BROKEN_FOR;
 			}
 		}
 		publish();
+	}
+
+	/** The ship has no chambers and no water any more, until its hull has been read again. */
+	private void empty(AircShipState s, String why) {
+		s.scan = null;
+		s.cutting = null;
+		s.topology = null;
+		s.water = null;
+		s.flow = null;
+		s.view = null;
+		s.unsaved = false;
+		s.dirty = true;
+		s.dirtyTick = s.firstDirtyTick = tick;
+		s.note = why;
+		unload(s);
+	}
+
+	/** No water weighs on the ship any more. */
+	private void unload(AircShipState s) {
+		if (!s.loaded) return;
+		s.loaded = false;
+		if (server && s.ship != null) VsPhysics.floodLoad(s.ship, 0, 0, 0, 0);
 	}
 
 	/** Writes down the water of every ship that has changed since it was last written (the server is about to save or stop). */
@@ -200,10 +278,31 @@ public final class AircWorld {
 			synchronized (byChunk) {
 				for (long c : s.chunks) if (byChunk.get(c) == s) byChunk.remove(c);
 			}
-			// the ship has gone (unloaded): what it holds is written down for when it comes back
+			// the ship has gone (unloaded, or to another dimension): what it holds is written down for when it is met again
 			if (server && s.unsaved && level instanceof ServerLevel sl) save(sl, s);
 			it.remove();
 		}
+		if (server && tick % WEED_EVERY == 1 && !all.isEmpty() && level instanceof ServerLevel sl) weed(sl, all);
+	}
+
+	/** Water written down for ships that are no more (twice running not among the ships the game knows) is struck out. */
+	private void weed(ServerLevel level, List<Object> all) {
+		AircSaved saved = AircSaved.of(level);
+		long[] ids = saved.shipIds();
+		if (ids.length == 0) {
+			missing.clear();
+			return;
+		}
+		LongOpenHashSet known = new LongOpenHashSet(all.size());
+		for (Object ship : all) known.add(VsPhysics.shipId(ship));
+		LongOpenHashSet now = new LongOpenHashSet();
+		for (long id : ids) {
+			if (known.contains(id)) continue;
+			if (missing.contains(id)) saved.put(id, null);
+			else now.add(id);
+		}
+		missing.clear();
+		missing.addAll(now);
 	}
 
 	/** The reading and cutting of one hull; returns what is left of the tick's budget. */
@@ -214,14 +313,19 @@ public final class AircWorld {
 			try {
 				cut = s.cutting.join();
 			} catch (RuntimeException e) {
+				if (s.failures++ < 3) RadarAddonMod.LOGGER.error("[AIRC] cutting the hull of ship {} failed", s.shipId, e);
 				s.note = "cut failed: " + e.getCause();
 				s.dirty = true;
 				s.nextTryTick = tick + 20L * RETRY_TICKS;
 			}
 			s.cutting = null;
 			s.lastJobMillis = (System.nanoTime() - s.jobStartNanos) / 1_000_000L;
-			// a hull that changed while it was cut is read again; but one that keeps changing still gets pools now and then
-			if (cut != null && cut.topology != null && (!s.changedDuringJob || s.restarts >= 3)) adopt(level, s, cut);
+			// a hull that changed while it was cut is read again; but one that keeps changing (under fire) still gets pools: the
+			// third reading running is taken as it is, and the next reading mends what it missed
+			if (cut != null && cut.topology != null) {
+				if (!s.changedDuringJob || s.restarts >= 3) adopt(level, s, cut);
+				else s.restarts++;
+			}
 			return budget;
 		}
 		if (s.scan == null) {
@@ -243,6 +347,7 @@ public final class AircWorld {
 		budget -= Math.min(budget, AircConfig.scanBlocks());
 		switch (state) {
 			case AircScan.DONE -> {
+				s.clearBlocks = s.scan.clear();
 				s.cutting = AircJobs.cut(s.scan.grid(), s.topology);
 				s.scan = null;
 				s.note = "cutting";
@@ -254,11 +359,12 @@ public final class AircWorld {
 				s.note = "chunks not loaded";
 			}
 			case AircScan.EMPTY, AircScan.TOO_BIG -> {
-				s.scan = null;
-				s.topology = null;
-				s.water = null;
-				s.view = null;
-				s.note = state == AircScan.EMPTY ? "no watertight blocks" : "hull over the cell limit";
+				empty(s, state == AircScan.EMPTY ? "no watertight blocks" : "hull over the cell limit");
+				// (a hull with nothing in it is looked at again now and then: on a client its blocks may simply not have come yet;
+				// one too big is not, until it changes)
+				s.dirty = state == AircScan.EMPTY;
+				s.nextTryTick = tick + REREAD_EVERY;
+				if (level instanceof ServerLevel sl) AircSaved.of(sl).put(s.shipId, null);
 			}
 			default -> s.note = "reading";
 		}
@@ -270,8 +376,13 @@ public final class AircWorld {
 		AircTopology t = cut.topology, was = s.topology;
 		AircState before = s.water, now = AircState.dry(t);
 		if (before != null && was != null && cut.before == was && cut.carry != null) cut.carry.apply(was, before, t, now);
-		else if (server && level instanceof ServerLevel sl) restore(sl, s, t, now);
+		else if (server && level instanceof ServerLevel sl) {
+			handOver(sl, s.shipId);
+			restore(sl, s, t, now);
+		}
 		s.topology = t;
+		s.faces = server ? new int[0] : faces(t, s.clearBlocks);
+		s.clearBlocks = null;
 		s.signature = signature(t);
 		// the client keeps what it had until the server speaks of the new pools (and has nothing until it has spoken once)
 		s.water = server || before != null ? now : null;
@@ -284,9 +395,59 @@ public final class AircWorld {
 		s.flowGas = new byte[0];
 		s.view = null;
 		s.restarts = 0;
+		s.failures = 0;
 		s.unsent = true;
 		s.unsaved = server && before != null;
 		s.note = "ok";
+	}
+
+	/**
+	 * The faces water is seen through (see {@link AircShipView#faces}): every side of a see-through watertight block that
+	 * looks on a room or on the outside, and every cell face of an opening to the outside.
+	 */
+	private static int[] faces(AircTopology t, int[] clear) {
+		it.unimi.dsi.fastutil.ints.IntArrayList out = new it.unimi.dsi.fastutil.ints.IntArrayList();
+		final int most = 5 * 2 * AircScan.MOST_CLEAR;
+		if (clear != null) for (int i = 0; i + 2 < clear.length && out.size() < most; i += 3) {
+			int x = clear[i] - t.ox, y = clear[i + 1] - t.oy, z = clear[i + 2] - t.oz;
+			if (t.unitAt(x, y, z) != AircTopology.CELL_SOLID) continue;
+			for (int side = 0; side < 6; side++) {
+				int d = (side & 1) == 0 ? -1 : 1, u = t.unitAt(x + (side >> 1 == 0 ? d : 0), y + (side >> 1 == 1 ? d : 0), z + (side >> 1 == 2 ? d : 0));
+				if (u == AircTopology.CELL_SOLID) continue;
+				out.add(x);
+				out.add(y);
+				out.add(z);
+				out.add(side);
+				out.add(u >= 0 ? t.unitPool[u] : -1);
+			}
+		}
+		for (AircPortal p : t.portals) {
+			if (!p.exterior() || out.size() >= most) continue;
+			// the cell on the inside, and its side that looks out
+			boolean insideIsB = p.a < 0;
+			int along = insideIsB ? p.plane : p.plane - 1, side = 2 * p.axis + (insideIsB ? 0 : 1);
+			for (int u = p.u0; u < p.u1; u++) for (int v = p.v0; v < p.v1 && out.size() < most; v++) {
+				out.add(p.axis == 0 ? along : u);
+				out.add(p.axis == 1 ? along : p.axis == 0 ? u : v);
+				out.add(p.axis == 2 ? along : v);
+				out.add(side);
+				out.add(-1);
+			}
+		}
+		return out.toIntArray();
+	}
+
+	/** A chunk has come (again) to this side: if a ship's blocks are in it, the ship's hull is read again. */
+	public void chunkArrived(int chunkX, int chunkZ) {
+		AircShipState s;
+		synchronized (byChunk) {
+			s = byChunk.get(ChunkPos.asLong(chunkX, chunkZ));
+		}
+		if (s == null) return;
+		if (!s.dirty) s.firstDirtyTick = tick;
+		s.dirty = true;
+		s.changedDuringJob = true;
+		s.dirtyTick = tick;
 	}
 
 	/** A number for a cut of a hull: two sides that cut the same blocks get the same. */
@@ -349,7 +510,7 @@ public final class AircWorld {
 				surface[q] = eta + height;
 			}
 		}
-		s.view = new AircShipView(s.shipId, t, surface, held, inverse, m, s.seaY);
+		s.view = new AircShipView(s.shipId, t, surface, held, inverse, m, s.seaY, s.faces);
 	}
 
 	/** One tick of the ship's flooding, the weight of its water, and what is sent and written down. */
@@ -369,21 +530,13 @@ public final class AircWorld {
 		if (!rep.asleep) flows(s, t, rep);
 
 		double factor = AircConfig.waterWeight();
-		// (a ship someone holds still is not pushed: putting a torque on it would wake it)
-		if (factor > 0 && !VsPhysics.isStaticHeld(s.shipId) && s.water.totalWater(t) > 1.0e-3) {
-			// the water lies to the low side as the ship lies now: its weight at its own centroid, about the ship's centre of mass
+		if (factor > 0 && s.water.totalWater(t) > 1.0e-3) {
+			// the water lies to the low side as the ship lies now; its weight and where its centroid is in the ship are told to the
+			// ship's own inducer, which puts them on the ship every physics step (and leaves a static ship alone)
 			AircHydro.floodWeight(t, s.water.water, pose, s.weightLevel, s.force);
 			double v = s.force.waterVol;
-			Vec3 centre = VsPhysics.massCentre(s.ship);
-			if (v > 0 && centre != null) {
-				double lx = s.force.waterMx / v + t.ox, ly = s.force.waterMy / v + t.oy, lz = s.force.waterMz / v + t.oz;
-				double wx = m[0] * lx + m[1] * ly + m[2] * lz + m[3], wz = m[8] * lx + m[9] * ly + m[10] * lz + m[11];
-				double weight = DENSITY * GRAVITY * v * factor;
-				VsPhysics.applyForce(s.ship, new Vec3(0, -weight, 0));
-				// r x F with F straight down
-				VsPhysics.applyTorque(s.ship, new Vec3((wz - centre.z) * weight, 0, -(wx - centre.x) * weight));
-			}
-		}
+			if (v > 0) s.loaded = VsPhysics.floodLoad(s.ship, DENSITY * GRAVITY * v * factor, s.force.waterMx / v + t.ox, s.force.waterMy / v + t.oy, s.force.waterMz / v + t.oz);
+		} else unload(s);
 		if ((s.unsent && tick - s.sentTick >= SEND_EVERY) || tick - s.sentTick >= SEND_IDLE) send(level, s, t, m);
 		if (s.unsaved && tick - s.savedTick >= SAVE_EVERY && level instanceof ServerLevel sl) save(sl, s);
 	}
@@ -437,6 +590,12 @@ public final class AircWorld {
 	/** The client: the server's newest word of this ship, when it is of the same cut of the hull. */
 	private void listen(AircShipState s, AircTopology t) {
 		AircWaterPacket p = AircInbox.peek(s.shipId);
+		if (p != null && p.signature != s.signature && !s.dirty && s.scan == null && s.cutting == null && tick - s.rereadTick >= REREAD_EVERY) {
+			// the server speaks of another cut of this hull than the one made here: the hull is read again (now and then)
+			s.rereadTick = tick;
+			s.dirty = true;
+			s.dirtyTick = s.firstDirtyTick = tick;
+		}
 		if (p == null || p.signature != s.signature) return;
 		AircInbox.take(s.shipId, p);
 		if (s.water == null) s.water = AircState.dry(t);
@@ -472,31 +631,68 @@ public final class AircWorld {
 		s.unsaved = false;
 		AircTopology t = s.topology;
 		if (t == null || s.water == null) return;
+		// the pools that are not simply dry rooms of air at one atmosphere: with water, or with their gas squeezed or thinned
 		int n = 0;
-		for (int q = 0; q < t.pools(); q++) if (s.water.water[q] > 1.0e-4) n++;
+		for (int q = 0; q < t.pools(); q++) if (worthSaving(t, s.water, q)) n++;
 		int[] cells = new int[3 * n];
-		float[] water = new float[n];
+		double[] water = new double[n], air = new double[n];
 		for (int q = 0, k = 0; q < t.pools(); q++) {
-			if (!(s.water.water[q] > 1.0e-4)) continue;
+			if (!worthSaving(t, s.water, q)) continue;
 			AircBox b = t.units[t.poolUnits[q][0]];
 			cells[3 * k] = b.x0 + t.ox;
 			cells[3 * k + 1] = b.y0 + t.oy;
 			cells[3 * k + 2] = b.z0 + t.oz;
-			water[k++] = (float) s.water.volume(t, q);
+			water[k] = s.water.volume(t, q);
+			air[k++] = Math.max(s.water.air[q], 0);
 		}
-		AircSaved.of(level).put(s.shipId, n == 0 ? null : new AircSavedShip(cells, water));
+		AircSaved.of(level).put(s.shipId, n == 0 ? null : new AircSavedShip(cells, water, air));
 	}
 
-	/** The water the ship held when it was last written down, into the pools its cells are in now. */
+	private static boolean worthSaving(AircTopology t, AircState st, int q) {
+		return st.water[q] > 1.0e-4 || Math.abs(st.air[q] - t.poolVolume[q]) > 1.0e-3 * t.poolVolume[q];
+	}
+
+	/**
+	 * The ship is met in this world: if another world of this server still holds it (it changed dimension a moment ago), that
+	 * one writes its water down now and lets go of it.
+	 */
+	private void handOver(ServerLevel here, long shipId) {
+		List<Map.Entry<Level, AircWorld>> others;
+		synchronized (WORLDS) {
+			others = new ArrayList<>(WORLDS.entrySet());
+		}
+		for (Map.Entry<Level, AircWorld> e : others) {
+			AircWorld w = e.getValue();
+			if (w == this || !w.server || !(e.getKey() instanceof ServerLevel there)) continue;
+			AircShipState s = w.ships.get(shipId);
+			if (s == null || s.water == null) continue;
+			w.save(there, s);
+			w.empty(s, "gone to another dimension");
+		}
+	}
+
+	/** What the ship held when it was last written down, into the pools its cells are in now. */
 	private static void restore(ServerLevel level, AircShipState s, AircTopology t, AircState now) {
 		AircSavedShip saved = AircSaved.of(level).get(s.shipId);
 		if (saved == null) return;
+		int pools = t.pools();
+		double[] water = new double[pools], air = new double[pools];
+		boolean[] met = new boolean[pools];
 		for (int k = 0; k < saved.water.length; k++) {
 			int u = t.unitAt(saved.cells[3 * k] - t.ox, saved.cells[3 * k + 1] - t.oy, saved.cells[3 * k + 2] - t.oz);
-			if (u < 0 || !(saved.water[k] > 0)) continue;
+			if (u < 0 || !(saved.water[k] >= 0)) continue;
 			int q = t.unitPool[u];
-			now.set(t, q, now.water[q] + saved.water[k]);
+			met[q] = true;
+			water[q] += saved.water[k];
+			air[q] += saved.air != null && saved.air[k] >= 0 ? saved.air[k] : Double.NaN;
 		}
+		for (int q = 0; q < pools; q++) {
+			if (!met[q]) continue;
+			now.set(t, q, water[q]);
+			// its gas as it was (squeezed in a pocket under the sea, say); when none was written down, one atmosphere
+			if (!Double.isNaN(air[q])) now.air[q] = Math.min(air[q], 50 * t.poolVolume[q]);
+		}
+		now.touch();
 	}
 
 	/** The world box of the grid's eight corners, into out (min x y z, max x y z). */

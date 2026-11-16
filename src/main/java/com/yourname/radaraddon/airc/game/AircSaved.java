@@ -8,15 +8,17 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.saveddata.SavedData;
 
 /**
- * AIRC-3: the water inside the ships of one world, kept with the world (data/radaraddon_airc.dat of that dimension), so a
- * flooded ship is still flooded after a restart. A new file of its own; nothing existing is changed.
+ * AIRC-3: the water (and the gas over it) inside the ships of one server, kept with the overworld
+ * (data/radaraddon_airc.dat), so a flooded ship is still flooded after a restart. One file for all dimensions, by the ship's
+ * id: a ship that goes to another dimension is the same ship there. A new file of its own; nothing existing is changed.
  */
 public final class AircSaved extends SavedData {
 	private static final String NAME = "radaraddon_airc";
+	private static final int VERSION = 2;
 	private final Long2ObjectOpenHashMap<AircSavedShip> ships = new Long2ObjectOpenHashMap<>();
 
 	public static AircSaved of(ServerLevel level) {
-		return level.getDataStorage().computeIfAbsent(AircSaved::load, AircSaved::new, NAME);
+		return level.getServer().overworld().getDataStorage().computeIfAbsent(AircSaved::load, AircSaved::new, NAME);
 	}
 
 	public AircSavedShip get(long shipId) {
@@ -39,14 +41,19 @@ public final class AircSaved extends SavedData {
 
 	private static AircSaved load(CompoundTag tag) {
 		AircSaved out = new AircSaved();
+		// (a file of a later version than this one is read as far as it is understood)
 		ListTag list = tag.getList("Ships", Tag.TAG_COMPOUND);
 		for (int i = 0; i < list.size(); i++) {
 			CompoundTag t = list.getCompound(i);
-			int[] cells = t.getIntArray("Cells"), bits = t.getIntArray("Water");
+			int[] cells = t.getIntArray("Cells");
+			long[] bits = t.getLongArray("Water"), gas = t.getLongArray("Air");
 			if (bits.length == 0 || cells.length != 3 * bits.length) continue;
-			float[] water = new float[bits.length];
-			for (int k = 0; k < bits.length; k++) water[k] = Float.intBitsToFloat(bits[k]);
-			out.ships.put(t.getLong("Id"), new AircSavedShip(cells, water));
+			double[] water = new double[bits.length], air = gas.length == bits.length ? new double[bits.length] : null;
+			for (int k = 0; k < bits.length; k++) {
+				water[k] = Double.longBitsToDouble(bits[k]);
+				if (air != null) air[k] = Double.longBitsToDouble(gas[k]);
+			}
+			out.ships.put(t.getLong("Id"), new AircSavedShip(cells, water, air));
 		}
 		return out;
 	}
@@ -59,11 +66,17 @@ public final class AircSaved extends SavedData {
 			CompoundTag t = new CompoundTag();
 			t.putLong("Id", e.getLongKey());
 			t.putIntArray("Cells", s.cells);
-			int[] bits = new int[s.water.length];
-			for (int k = 0; k < bits.length; k++) bits[k] = Float.floatToIntBits(s.water[k]);
-			t.putIntArray("Water", bits);
+			long[] bits = new long[s.water.length];
+			for (int k = 0; k < bits.length; k++) bits[k] = Double.doubleToLongBits(s.water[k]);
+			t.putLongArray("Water", bits);
+			if (s.air != null) {
+				long[] gas = new long[s.air.length];
+				for (int k = 0; k < gas.length; k++) gas[k] = Double.doubleToLongBits(s.air[k]);
+				t.putLongArray("Air", gas);
+			}
 			list.add(t);
 		}
+		tag.putInt("Version", VERSION);
 		tag.put("Ships", list);
 		return tag;
 	}

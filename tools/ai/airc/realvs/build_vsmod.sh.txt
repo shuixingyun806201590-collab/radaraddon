@@ -1,0 +1,14 @@
+#!/bin/bash
+# builds the real-VS self-test mod: the real air-chamber sources + the real flood inducer + an adapter onto the VS API
+set -e
+export JAVA_TOOL_OPTIONS=
+S=$SCRATCH
+R=$S/wt/src/main/java/com/yourname/radaraddon
+T=$S/run/vsmod
+rm -rf $T/out $T/jar && mkdir -p $T/jar
+EXTRA_CP="$S/vsjar/x:$(ls $S/vsjar/cp/*.jar | tr '\n' ':')$S/vsjar/kff" $S/mcdev/compile.sh $T/out $(find $T/src -name "*.java") $R/vs2/VsFloodInducer.java $R/world/LoadedBlocks.java $R/client/ShaderPipelineCompat.java $R/client/PackEmissive.java $R/airc/*.java $R/airc/game/*.java $R/airc/client/*.java $R/mixin/MixinEntityAircDry.java $R/mixin/MixinLevelChunkAircChange.java $R/mixin/client/MixinCameraAircDry.java 2>&1 | grep -v "^Note:" || true
+cp -r $T/out/* $T/jar/ && cp -r $T/res/* $T/jar/
+printf 'Manifest-Version: 1.0\nMixinConfigs: mixins.radaraddon.json\n' > $T/manifest.txt
+(cd $T/jar && jar cfm ../aircvs-official.jar ../manifest.txt . )
+java -jar $S/run/server/libraries/net/minecraftforge/ForgeAutoRenamingTool/0.1.22/ForgeAutoRenamingTool-0.1.22-all.jar --input $T/aircvs-official.jar --output $T/aircvs.jar --names $S/run/official2srg.tsrg --lib $S/mcdev/mc-forge-official.jar 2>&1 | tail -2
+ls -la $T/aircvs.jar

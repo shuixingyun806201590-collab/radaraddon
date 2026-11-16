@@ -22,13 +22,15 @@ public abstract class MixinLevelChunkAircChange {
 			"m_6978_(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Z)Lnet/minecraft/world/level/block/state/BlockState;"}, at = @At("RETURN"), remap = false, require = 0)
 	private void radaraddon$aircBlockChanged(BlockPos pos, BlockState state, boolean moved, CallbackInfoReturnable<BlockState> cir) {
 		try {
+			com.yourname.radaraddon.airc.game.AircDry.hookSeen(8);
 			BlockState before = cir.getReturnValue();
 			if (before == null || before == state) return;
 			Level level = ((LevelChunk) (Object) this).getLevel();
 			AircWorld world = AircWorld.peek(level);
 			if (world != null) world.blockChanged(pos, before, state);
-		} catch (Throwable ignored) {
+		} catch (Throwable t) {
 			// never break a block change
+			com.yourname.radaraddon.airc.game.AircDry.hookFailed("block change", t);
 		}
 	}
 }

@@ -19,7 +19,7 @@
 8. **`tick - Long.MIN_VALUE` 会溢出成负数**。“上次时间”初值取 `Long.MIN_VALUE`，`tick - last >= N` 永远不成立（表现为从不发包、从不采样）。初值取 -1e9。
 
 ## 接线时查到的事实
-- `VsPhysics.allShips` 是全部存档船（含未加载、别的维度）；`worldPos` 是船坞包围盒中心，不是质心（质心用新增的 `massCentre`）。
+- `VsPhysics.allShips` 是全部存档船（含未加载、别的维度）；`worldPos` 是船坞包围盒中心，不是质心（水重的力矩臂在物理线程用 `ShipTransform.getPositionInShip` 算，见 [真 VS 实跑](airc-real-vs-run.md)）。
 - `LevelEvent.Save` 在 `ServerLevel.save` 末尾才发，那时 `SavedData` 已写完；要提前写（定时 + `ServerStoppingEvent`）。
 - Forge 的 `Entity` 把“在什么流体里”存在 `forgeFluidTypeHeight`（protected）和 `forgeFluidTypeOnEyes`（private）；原版的两个字段不再写。
 - 气泡粒子（`BubbleParticle`）所在的世界格不是水就立刻消失：舱在海面以上时看不到气泡。

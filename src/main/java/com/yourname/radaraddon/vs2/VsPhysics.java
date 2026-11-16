@@ -133,12 +133,6 @@ public final class VsPhysics {
       return ship == null ? null : VS2ReflectionHelper.getShipPos(ship);
    }
 
-   /** The ship's centre of mass in the world (the position of its tick transform), or null. AIRC: the arm of the weight of the water inside. */
-   @Nullable
-   public static Vec3 massCentre(@Nullable Object ship) {
-      return ship == null ? null : VS2ReflectionHelper.getRawPositionInWorld(ship);
-   }
-
    public static org.joml.Quaterniond rotation(Object ship){
       Object rotation=ship==null?null:VS2ShipOps.currentRotation(ship);return rotation instanceof org.joml.Quaterniondc q?new org.joml.Quaterniond(q):new org.joml.Quaterniond();
    }
@@ -320,6 +314,13 @@ public final class VsPhysics {
     * held. Same class of bug as GV-12 / MS-ID (state kept under a pooled id).
     */
    public static boolean releaseHoldOnPool(long shipId) {
+      if (shipId > 0L) for (java.util.function.LongConsumer l : POOLED) {
+         try {
+            l.accept(shipId);
+         } catch (RuntimeException e) {
+            com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[VsPhysics] a listener of ship {} going back to the pool failed", shipId, e);
+         }
+      }
       if (shipId <= 0L || !STATIC_HOLDS.remove(shipId)) return false;
       com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[VsPhysics] ship {} went back to TAOV's pool under a static hold: hold released (the next AI on this id may move)", shipId);
       return true;
@@ -463,6 +464,28 @@ public final class VsPhysics {
 
    public static void applyTorque(@Nullable Object ship, Vec3 torque) {
       applyTorque(ship, null, torque);
+   }
+
+   private static final java.util.List<java.util.function.LongConsumer> POOLED = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+   /**
+    * AIRC: told of every hull that goes back to TAOV's AI pool (its id is handed to the next AI spawned, so whatever is kept under
+    * the id must go: here the water in its chambers). Called where {@link #releaseHoldOnPool} is, on that thread.
+    */
+   public static void onShipPooled(java.util.function.LongConsumer listener) {
+      if (listener != null) POOLED.add(listener);
+   }
+
+   /**
+    * AIRC-3: the water inside the ship's chambers weighs `weightNewtons` and its centroid lies at (x, y, z) of the shipyard; said
+    * once a tick while there is water, and with no weight when it has gone. Put on the ship every physics step by its own inducer
+    * (VsFloodInducer): added to whatever else pushes the ship, never waking one that is static. False: the ship is not loaded.
+    */
+   public static boolean floodLoad(@Nullable Object ship, double weightNewtons, double x, double y, double z) {
+      VsFloodInducer f = weightNewtons > 0 ? VsFloodInducer.getOrCreate(ship) : VsFloodInducer.peek(ship);
+      if (f == null) return false;
+      f.load(weightNewtons, x, y, z);
+      return true;
    }
 
    /**

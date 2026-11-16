@@ -437,8 +437,23 @@ public final class AircFlowChecks {
 		com.yourname.radaraddon.airc.AircCarry.between(t2, t3).apply(t2, s2, t3, s3);
 		int a3 = t3.unitPool[t3.unitAt(2 - t3.ox, 2 - t3.oy, 2 - t3.oz)], b3 = t3.unitPool[t3.unitAt(10 - t3.ox, 2 - t3.oy, 2 - t3.oz)], c3 = t3.unitPool[t3.unitAt(-3 - t3.ox, 2 - t3.oy, 2 - t3.oz)];
 		boolean moved = t3.pools() == 3 && t3.ox != t2.ox && Math.abs(s3.water[a3] - 50.0) < 1.0e-9 && Math.abs(s3.water[b3] - 10.0) < 1.0e-9 && s3.water[c3] == 0;
-		check(joined && shared && moved, "2b.1 a hull cut anew keeps its water: two rooms joined hold the sum (" + String.format("%.1f", s1.water[0]) + "), a room split shares it by the cells (" + String.format("%.1f / %.1f", split.water[a], split.water[b])
-				+ "), a hull grown by a room keeps each room's own");
+		// the gas goes over as the water does: a pocket squeezed to 1.6 atmospheres is one still when the hull has grown by a
+		// room elsewhere (the new room's own air at one atmosphere), and a room at 2 atmospheres split in two is two at 2
+		AircState tight = AircState.dry(t2);
+		tight.set(t2, a, 50.0);
+		tight.air[a] = 1.6 * (t2.poolVolume[a] - 50.0);
+		AircState grown = AircState.dry(t3);
+		com.yourname.radaraddon.airc.AircCarry.between(t2, t3).apply(t2, tight, t3, grown);
+		AircState dense = AircState.dry(t1);
+		dense.set(t1, 0, 130.0);
+		dense.air[0] = 2.0 * (t1.poolVolume[0] - 130.0);
+		AircState halves = AircState.dry(t2);
+		com.yourname.radaraddon.airc.AircCarry.between(t1, t2).apply(t1, dense, t2, halves);
+		boolean squeezed = Math.abs(grown.air[a3] - tight.air[a]) < 1.0e-9 && Math.abs(grown.air[c3] - t3.poolVolume[c3]) < 1.0e-9 && Math.abs(halves.air[a] - 2.0 * (t2.poolVolume[a] - halves.water[a])) < 1.0e-9
+				&& Math.abs(halves.air[b] - 2.0 * (t2.poolVolume[b] - halves.water[b])) < 1.0e-9;
+		check(joined && shared && moved && squeezed, "2b.1 a hull cut anew keeps its water: two rooms joined hold the sum (" + String.format("%.1f", s1.water[0]) + "), a room split shares it by the cells (" + String.format("%.1f / %.1f", split.water[a], split.water[b])
+				+ "), a hull grown by a room keeps each room's own; and its gas: a pocket at 1.6 atm stays at " + String.format("%.3f", grown.air[a3] / (t3.poolVolume[a3] - grown.water[a3])) + ", a room at 2 atm split gives two at "
+				+ String.format("%.3f", halves.air[a] / (t2.poolVolume[a] - halves.water[a])));
 	}
 
 	static AircTopology holed(long seed, Random r, int decks) {

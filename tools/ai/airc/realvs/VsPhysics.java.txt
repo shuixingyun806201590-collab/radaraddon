@@ -1,0 +1,82 @@
+package com.yourname.radaraddon.vs2;
+
+import it.unimi.dsi.fastutil.longs.LongArrayList;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3d;
+import org.valkyrienskies.core.api.ships.ClientShip;
+import org.valkyrienskies.core.api.ships.LoadedShip;
+import org.valkyrienskies.core.api.ships.Ship;
+import org.valkyrienskies.core.api.ships.properties.ShipTransform;
+import org.valkyrienskies.core.apigame.world.ShipWorldCore;
+import org.valkyrienskies.mod.common.VSGameUtilsKt;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.concurrent.CopyOnWriteArrayList;
+
+/**
+ * Real-VS self-test: the facade's signatures the air chambers use, answered with Valkyrien Skies' own API (the real facade
+ * does the same through its reflection helper). The flood inducer is the repository's own class, unchanged.
+ */
+public final class VsPhysics {
+	public static List<Object> allShips(Level level) {
+		List<Object> out = new ArrayList<>();
+		for (Ship s : VSGameUtilsKt.getAllShips(level)) out.add(s);
+		return out;
+	}
+
+	public static long shipId(Object ship) {
+		return ship instanceof Ship s ? s.getId() : 0;
+	}
+
+	public static boolean isLiveLevel(Level level) {
+		return level != null;
+	}
+
+	public static Object loadedShipById(Level level, long id) {
+		ShipWorldCore w = VSGameUtilsKt.getShipObjectWorld(level);
+		if (w == null) return null;
+		LoadedShip s = w.getLoadedShips().getById(id);
+		return s != null && Objects.equals(s.getChunkClaimDimension(), VSGameUtilsKt.getDimensionId(level)) ? s : null;
+	}
+
+	private static ShipTransform transform(Object ship, boolean render) {
+		return render && ship instanceof ClientShip c ? c.getRenderTransform() : ((Ship) ship).getTransform();
+	}
+
+	public static Vec3 pointToWorld(Object ship, Vec3 local, boolean render) {
+		Vector3d v = transform(ship, render).getShipToWorld().transformPosition(new Vector3d(local.x, local.y, local.z));
+		return new Vec3(v.x, v.y, v.z);
+	}
+
+	public static Vec3 pointToLocal(Object ship, Vec3 world, boolean render) {
+		Vector3d v = transform(ship, render).getWorldToShip().transformPosition(new Vector3d(world.x, world.y, world.z));
+		return new Vec3(v.x, v.y, v.z);
+	}
+
+	public static long[] activeChunks(Object ship) {
+		LongArrayList list = new LongArrayList();
+		((Ship) ship).getActiveChunksSet().forEach((x, z) -> list.add(ChunkPos.asLong(x, z)));
+		return list.toLongArray();
+	}
+
+	public static boolean knownElsewhere(Level level, Object ship) {
+		return !Objects.equals(((Ship) ship).getChunkClaimDimension(), VSGameUtilsKt.getDimensionId(level));
+	}
+
+	public static boolean floodLoad(Object ship, double weightNewtons, double x, double y, double z) {
+		VsFloodInducer f = weightNewtons > 0 ? VsFloodInducer.getOrCreate(ship) : VsFloodInducer.peek(ship);
+		if (f == null) return false;
+		f.load(weightNewtons, x, y, z);
+		return true;
+	}
+
+	private static final List<java.util.function.LongConsumer> POOLED = new CopyOnWriteArrayList<>();
+
+	public static void onShipPooled(java.util.function.LongConsumer listener) {
+		POOLED.add(listener);
+	}
+}

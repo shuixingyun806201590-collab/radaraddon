@@ -26,36 +26,52 @@ import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.inventory.InventoryMenu;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
+import org.joml.Matrix3f;
 import org.joml.Matrix4f;
+import org.joml.Vector3f;
 
 /**
  * AIRC-4: what is seen of the water in ships' chambers.
  *
- * Before the translucent pass: the sea's surface is not drawn inside chambers whose own water stands lower. The world's water
+ * The sea's surface is not drawn inside chambers whose own water stands lower. The world's water
  * is one sheet that knows nothing of ships, so it cuts through every hull that lies across the waterline; depth alone is
  * written on the part of that sheet's plane inside such chambers, a hair's breadth on the camera's side of it, and the sheet
  * fails the depth test there. (Skipped under a shader pack: its water is not drawn in this pass.)
  *
- * After the translucent blocks: each chamber's own water, a level surface cut out of the chamber's boxes at the height that
- * holds its volume as the ship is drawn this frame (so it stays level while the ship rolls, and runs to the low side), tiled
- * with the game's water texture cell by cell of the ship; and the water pouring through openings: the sheet standing in the
- * opening and its fall to the water or the floor below.
+ * Before that mask, in the same stage (after the solid world and the block entities, before the world's translucent blocks;
+ * were it after the mask, a hold's water under the sea's plane would be hidden from a deck above it): each chamber's own
+ * water, a level surface cut out of the chamber's boxes at the height that holds its volume as the ship is drawn this frame
+ * (so it stays level while the ship rolls, and runs to the low side), tiled with the game's water texture cell by cell of the
+ * ship and lit cell by cell with the ship's own light; the water pouring through openings (a stream thrown from the opening,
+ * see {@link AircLeakShape}), the foam where it lands, and its spray ({@link AircLeakEffects}).
  *
- * Its own buffers; nothing is allocated per box in a frame.
+ * Its own buffers; nothing is allocated per box in a frame. Ships out of sight or far off are passed over, and a surface is
+ * drawn on the one side the camera is on.
  */
 public final class AircWaterRender {
 	/** The mask lies this far from the sea's surface, towards the camera; chambers whose water is this near it are left alone. */
 	private static final double OFFSET = 0.004, LEVEL_WITH_SEA = 0.02;
-	private static final ResourceLocation STILL = new ResourceLocation("block/water_still"), FLOWING = new ResourceLocation("block/water_flow");
+	/** Ships farther than this from the camera are not drawn. */
+	private static final double FAR = 160.0;
+	private static final ResourceLocation STILL = new ResourceLocation("block/water_still"), FLOWING = new ResourceLocation("block/water_flow"), OVERLAY = new ResourceLocation("block/water_overlay");
+	private static final double[] FACE = new double[12], CUT = new double[24];
 	private static final BufferBuilder MASK = new BufferBuilder(1 << 14), WATER = new BufferBuilder(1 << 16);
 	private static final double[] CORNER = new double[24], POLY = new double[18], ANGLE = new double[6], M = new double[12], SCRATCH = new double[8];
 	private static final Long2ObjectOpenHashMap<double[]> GUESS = new Long2ObjectOpenHashMap<>();
 	private static final AircLeakShape LEAK = new AircLeakShape();
 	private static final BlockPos.MutableBlockPos AT = new BlockPos.MutableBlockPos();
+	private static final double[] RING = new double[AircLeakShape.MOST * 24];
+	private static final int[] RING_LIGHT = new int[AircLeakShape.MOST];
+	private static final int[] CORNERS = new int[4];
 	private static double[] surface = new double[0];
 	private static double[] inverse;
+	// the frame in hand
+	private static Matrix4f pose;
+	private static Matrix3f normal;
+	private static double camX, camY, camZ;
 
 	private AircWaterRender() {
 	}
@@ -137,7 +153,7 @@ public final class AircWaterRender {
 		boolean any = false;
 		for (AircShipView v : views) {
 			double sea = v.seaY;
-			if (Double.isNaN(sea) || v.minY > sea || v.maxY < sea) continue;
+			if (Double.isNaN(sea) || v.minY > sea || v.maxY < sea || !inSight(e, v, cam)) continue;
 			if (!frameMap(level, v)) continue;
 			frameSurface(v);
 			double plane = cam.y >= sea ? sea + OFFSET : sea - OFFSET;
@@ -172,6 +188,12 @@ public final class AircWaterRender {
 		}
 	}
 
+	/** Is the ship near enough and in the camera's view? */
+	private static boolean inSight(RenderLevelStageEvent e, AircShipView v, Vec3 cam) {
+		if (cam.x < v.minX - FAR || cam.x > v.maxX + FAR || cam.y < v.minY - FAR || cam.y > v.maxY + FAR || cam.z < v.minZ - FAR || cam.z > v.maxZ + FAR) return false;
+		return e.getFrustum() == null || e.getFrustum().isVisible(new AABB(v.minX - 2, v.minY - 2, v.minZ - 2, v.maxX + 2, v.maxY + 2, v.maxZ + 2));
+	}
+
 	// ---------------------------------------------------------------- the chambers' own water
 
 	static void water(RenderLevelStageEvent e) {
@@ -182,18 +204,23 @@ public final class AircWaterRender {
 		AircWorld world = AircWorld.peek(level);
 		if (world == null) return;
 		AircShipView[] views = world.views();
-		if (views.length == 0) return;
+		if (views.length == 0 && AircLeakEffects.count == 0) return;
 		Vec3 cam = e.getCamera().getPosition();
-		Matrix4f pose = e.getPoseStack().last().pose();
+		pose = e.getPoseStack().last().pose();
+		normal = e.getPoseStack().last().normal();
+		camX = cam.x;
+		camY = cam.y;
+		camZ = cam.z;
 		TextureAtlasSprite still = mc.getTextureAtlas(InventoryMenu.BLOCK_ATLAS).apply(STILL), flowing = mc.getTextureAtlas(InventoryMenu.BLOCK_ATLAS).apply(FLOWING);
 		RenderType type = RenderType.translucent();
 		boolean any = false;
+		int tint = 0x3F76E4;
 		for (AircShipView v : views) {
 			AircTopology t = v.topology;
 			int[] flowing0 = world.flowPortals(v.shipId);
-			boolean wet = flowing0.length > 0;
+			boolean wet = flowing0.length > 0 || v.faces.length > 0;
 			for (int q = 0; q < t.pools() && !wet; q++) wet = v.surfaceY[q] != Double.NEGATIVE_INFINITY && v.surfaceY[q] != Double.POSITIVE_INFINITY;
-			if (!wet || !frameMap(level, v)) continue;
+			if (!wet || !inSight(e, v, cam) || !frameMap(level, v)) continue;
 			inverse = AircWorld.inverse(M);
 			if (inverse == null) continue;
 			frameSurface(v);
@@ -201,19 +228,35 @@ public final class AircWaterRender {
 				WATER.begin(type.mode(), type.format());
 				any = true;
 			}
-			int tint = BiomeColors.getAverageWaterColor(level, AT.set((int) Math.floor(0.5 * (v.minX + v.maxX)), (int) Math.floor(0.5 * (v.minY + v.maxY)), (int) Math.floor(0.5 * (v.minZ + v.maxZ))));
-			surfaces(level, v, t, pose, cam, still, tint);
-			if (AircConfig.effects()) falls(level, world, v, t, pose, cam, flowing, tint);
+			tint = BiomeColors.getAverageWaterColor(level, AT.set((int) Math.floor(0.5 * (v.minX + v.maxX)), (int) Math.floor(0.5 * (v.minY + v.maxY)), (int) Math.floor(0.5 * (v.minZ + v.maxZ))));
+			surfaces(level, v, t, still, tint);
+			faces(level, v, t, mc.getTextureAtlas(InventoryMenu.BLOCK_ATLAS).apply(OVERLAY), tint);
+			if (AircConfig.effects()) streams(level, world, v, t, flowing, still, tint, (level.getGameTime() % 24000L + e.getPartialTick()) * 0.05);
+		}
+		if (AircLeakEffects.count > 0) {
+			if (!any) {
+				WATER.begin(type.mode(), type.format());
+				any = true;
+			}
+			drops(e, still, tint);
 		}
 		if (!any) return;
 		type.end(WATER, RenderSystem.getVertexSorting());
 	}
 
-	/** Each wet pool's surface: its boxes cut at its level, a column of the ship at a time (the texture is laid by the ship's cells). */
-	private static void surfaces(ClientLevel level, AircShipView v, AircTopology t, Matrix4f pose, Vec3 cam, TextureAtlasSprite sprite, int tint) {
+	private static void put(double x, double y, double z, int r, int g, int b, int a, float u, float v, int light, float nx, float ny, float nz) {
+		WATER.vertex(pose, (float) (x - camX), (float) (y - camY), (float) (z - camZ)).color(r, g, b, a).uv(u, v).uv2(light).normal(normal, nx, ny, nz).endVertex();
+	}
+
+	/**
+	 * Each wet pool's surface: its boxes cut at its level, a column of the ship at a time (the texture is laid, and the light
+	 * taken, by the ship's cells). Seen from one side only: from over it, or from under it.
+	 */
+	private static void surfaces(ClientLevel level, AircShipView v, AircTopology t, TextureAtlasSprite sprite, int tint) {
 		// the ship's axis that stands most upright now: the columns run along it
 		int up = Math.abs(M[4]) >= Math.abs(M[5]) && Math.abs(M[4]) >= Math.abs(M[6]) ? 0 : Math.abs(M[5]) >= Math.abs(M[6]) ? 1 : 2;
 		int ua = up == 0 ? 1 : 0, va = up == 2 ? 1 : 2;
+		int r = tint >> 16 & 255, g = tint >> 8 & 255, bl = tint & 255;
 		for (int u = 0; u < t.units.length; u++) {
 			int q = t.unitPool[u];
 			double y = surface[q];
@@ -222,7 +265,8 @@ public final class AircWaterRender {
 			if (!Double.isNaN(v.seaY) && Math.abs(y - v.seaY) < LEVEL_WITH_SEA) continue;
 			AircBox b = t.units[u];
 			if (AircWaterline.cut(M, t.ox, t.oy, t.oz, b, y, POLY, CORNER, ANGLE) < 3) continue;
-			int light = light(level, POLY[0], y + 0.05, POLY[2]);
+			boolean above = camY >= y;
+			float ny = above ? 1 : -1;
 			int a0 = ua == 0 ? b.x0 : ua == 1 ? b.y0 : b.z0, a1 = ua == 0 ? b.x1 : ua == 1 ? b.y1 : b.z1;
 			int c0 = va == 0 ? b.x0 : va == 1 ? b.y0 : b.z0, c1 = va == 0 ? b.x1 : va == 1 ? b.y1 : b.z1;
 			for (int i = a0; i < a1; i++) for (int j = c0; j < c1; j++) {
@@ -231,30 +275,116 @@ public final class AircWaterRender {
 				int n = AircWaterline.cut(M, x0, y0, z0, x1, y1, z1, y, POLY, CORNER, ANGLE);
 				if (n < 3) continue;
 				double cu = (ua == 0 ? t.ox : ua == 1 ? t.oy : t.oz) + i, cv = (va == 0 ? t.ox : va == 1 ? t.oy : t.oz) + j;
-				for (int k = 1; k + 1 < n; k++) {
-					// both faces: the surface is seen from under it too
-					top(pose, cam, 0, y, sprite, tint, light, ua, va, cu, cv, 1);
-					top(pose, cam, k, y, sprite, tint, light, ua, va, cu, cv, 1);
-					top(pose, cam, k + 1, y, sprite, tint, light, ua, va, cu, cv, 1);
-					top(pose, cam, k + 1, y, sprite, tint, light, ua, va, cu, cv, 1);
-					top(pose, cam, k + 1, y, sprite, tint, light, ua, va, cu, cv, -1);
-					top(pose, cam, k + 1, y, sprite, tint, light, ua, va, cu, cv, -1);
-					top(pose, cam, k, y, sprite, tint, light, ua, va, cu, cv, -1);
-					top(pose, cam, 0, y, sprite, tint, light, ua, va, cu, cv, -1);
+				// its middle (the light is the ship's there) and which way round its corners run
+				double sx = 0, sz = 0, turn = 0;
+				for (int k = 0; k < n; k++) {
+					int k1 = (k + 1) % n;
+					sx += POLY[3 * k];
+					sz += POLY[3 * k + 2];
+					turn += POLY[3 * k] * POLY[3 * k1 + 2] - POLY[3 * k1] * POLY[3 * k + 2];
+				}
+				int light = light(level, sx / n, y, sz / n);
+				boolean reverse = (turn < 0) != above;
+				for (int k = 1; k + 1 < n; k += 2) {
+					CORNERS[0] = 0;
+					CORNERS[1] = k;
+					CORNERS[2] = k + 1;
+					CORNERS[3] = Math.min(k + 2, n - 1);
+					for (int c = 0; c < 4; c++) {
+						int at = CORNERS[reverse ? 3 - c : c];
+						double x = POLY[3 * at], z = POLY[3 * at + 2];
+						// where the corner lies in its cell of the ship: the texture's place
+						double lu = inverse[4 * ua] * x + inverse[4 * ua + 1] * y + inverse[4 * ua + 2] * z + inverse[4 * ua + 3] - cu;
+						double lv = inverse[4 * va] * x + inverse[4 * va + 1] * y + inverse[4 * va + 2] * z + inverse[4 * va + 3] - cv;
+						lu = lu < 0 ? 0 : lu > 1 ? 1 : lu;
+						lv = lv < 0 ? 0 : lv > 1 ? 1 : lv;
+						put(x, y, z, r, g, bl, 255, sprite.getU(lu * 16), sprite.getV(lv * 16), light, 0, ny, 0);
+					}
 				}
 			}
 		}
 	}
 
-	private static void top(Matrix4f pose, Vec3 cam, int k, double y, TextureAtlasSprite sprite, int tint, int light, int ua, int va, double cu, double cv, int normal) {
-		double x = POLY[3 * k], z = POLY[3 * k + 2];
-		// where the corner lies in its cell of the ship: the texture's place
-		double lu = inverse[4 * ua] * x + inverse[4 * ua + 1] * y + inverse[4 * ua + 2] * z + inverse[4 * ua + 3] - cu;
-		double lv = inverse[4 * va] * x + inverse[4 * va + 1] * y + inverse[4 * va + 2] * z + inverse[4 * va + 3] - cv;
-		lu = lu < 0 ? 0 : lu > 1 ? 1 : lu;
-		lv = lv < 0 ? 0 : lv > 1 ? 1 : lv;
-		WATER.vertex(pose, (float) (x - cam.x), (float) (y - cam.y), (float) (z - cam.z)).color(tint >> 16 & 255, tint >> 8 & 255, tint & 255, 255).uv(sprite.getU(lu * 16), sprite.getV(lv * 16)).uv2(light).normal(0, normal, 0)
-				.endVertex();
+	/**
+	 * The water seen through the hull: behind every pane of glass (or other see-through watertight block) and in every
+	 * opening to the outside, the face of the water beyond (the sea, or the water of the room on the other side) up to where
+	 * that water stands, turned towards the viewer on the dry side, as the game itself draws water against glass. The world's
+	 * water has no face there (its neighbours are all water), and without this a window under the waterline looks out on air.
+	 */
+	private static void faces(ClientLevel level, AircShipView v, AircTopology t, TextureAtlasSprite sprite, int tint) {
+		int[] f = v.faces;
+		int r = tint >> 16 & 255, g = tint >> 8 & 255, b = tint & 255;
+		for (int i = 0; i + 4 < f.length; i += 5) {
+			int pool = f[i + 4];
+			double water = pool < 0 ? v.seaY : pool < surface.length ? surface[pool] : Double.NaN;
+			if (Double.isNaN(water) || water == Double.NEGATIVE_INFINITY) continue;
+			int side = f[i + 3], axis = side >> 1, ua = (axis + 1) % 3, va = (axis + 2) % 3;
+			boolean positive = (side & 1) == 1;
+			// the face, a hair's breadth on the water's side; its corners run so that it faces back into the cell
+			double plane = f[i + axis] + (positive ? 1.004 : -0.004);
+			double low = Double.POSITIVE_INFINITY;
+			for (int c = 0; c < 4; c++) {
+				int corner = positive ? 3 - c : c;
+				double pu = f[i + ua] + (corner == 1 || corner == 2 ? 1 : 0), pv = f[i + va] + (corner >= 2 ? 1 : 0);
+				double lx = (axis == 0 ? plane : ua == 0 ? pu : pv) + t.ox, ly = (axis == 1 ? plane : ua == 1 ? pu : pv) + t.oy, lz = (axis == 2 ? plane : ua == 2 ? pu : pv) + t.oz;
+				FACE[3 * c] = M[0] * lx + M[1] * ly + M[2] * lz + M[3];
+				FACE[3 * c + 1] = M[4] * lx + M[5] * ly + M[6] * lz + M[7];
+				FACE[3 * c + 2] = M[8] * lx + M[9] * ly + M[10] * lz + M[11];
+				low = Math.min(low, FACE[3 * c + 1]);
+			}
+			if (low >= water) continue;
+			int n = under(FACE, 4, CUT, water);
+			if (n < 3) continue;
+			// the light of the water there: the world's for the sea, the ship's for a room
+			double mx = 0, my = 0, mz = 0;
+			for (int k = 0; k < n; k++) {
+				mx += CUT[3 * k];
+				my += CUT[3 * k + 1];
+				mz += CUT[3 * k + 2];
+			}
+			double out = positive ? 0.5 : -0.5, ox = M[axis] * out, oy = M[4 + axis] * out, oz = M[8 + axis] * out;
+			int light = pool < 0 ? LevelRenderer.getLightColor(level, AT.set((int) Math.floor(mx / n + ox), (int) Math.floor(my / n + oy), (int) Math.floor(mz / n + oz))) : light(level, mx / n + ox, my / n + oy, mz / n + oz);
+			float nx = (float) (positive ? -M[axis] : M[axis]), ny = (float) (positive ? -M[4 + axis] : M[4 + axis]), nz = (float) (positive ? -M[8 + axis] : M[8 + axis]);
+			for (int k = 1; k + 1 < n; k += 2) {
+				for (int c = 0; c < 4; c++) {
+					int at = c == 0 ? 0 : c == 1 ? k : c == 2 ? k + 1 : Math.min(k + 2, n - 1);
+					double x = CUT[3 * at], y = CUT[3 * at + 1], z = CUT[3 * at + 2];
+					// where the corner lies on the block's face: the texture's place (upright faces have the texture's top upwards)
+					double fu = inverse[4 * ua] * x + inverse[4 * ua + 1] * y + inverse[4 * ua + 2] * z + inverse[4 * ua + 3] - t.ox * (ua == 0 ? 1 : 0) - t.oy * (ua == 1 ? 1 : 0) - t.oz * (ua == 2 ? 1 : 0) - f[i + ua];
+					double fv = inverse[4 * va] * x + inverse[4 * va + 1] * y + inverse[4 * va + 2] * z + inverse[4 * va + 3] - t.ox * (va == 0 ? 1 : 0) - t.oy * (va == 1 ? 1 : 0) - t.oz * (va == 2 ? 1 : 0) - f[i + va];
+					fu = fu < 0 ? 0 : fu > 1 ? 1 : fu;
+					fv = fv < 0 ? 0 : fv > 1 ? 1 : fv;
+					double tu = ua == 1 ? fv : fu, tv = ua == 1 ? 1 - fu : va == 1 ? 1 - fv : fv;
+					put(x, y, z, r, g, b, 255, sprite.getU(tu * 16), sprite.getV(tv * 16), light, nx, ny, nz);
+				}
+			}
+		}
+	}
+
+	/** Keeps of a polygon (x y z a corner) the part under the height y; returns its corners (eight at most). */
+	private static int under(double[] in, int n, double[] out, double y) {
+		if (y == Double.POSITIVE_INFINITY) {
+			System.arraycopy(in, 0, out, 0, 3 * n);
+			return n;
+		}
+		int count = 0;
+		for (int k = 0; k < n && count < 8; k++) {
+			int j = (k + 1) % n;
+			double ya = in[3 * k + 1], yb = in[3 * j + 1];
+			boolean ia = ya <= y, ib = yb <= y;
+			if (ia) {
+				out[3 * count] = in[3 * k];
+				out[3 * count + 1] = ya;
+				out[3 * count++ + 2] = in[3 * k + 2];
+			}
+			if (ia != ib && count < 8) {
+				double q = (y - ya) / (yb - ya);
+				out[3 * count] = in[3 * k] + q * (in[3 * j] - in[3 * k]);
+				out[3 * count + 1] = y;
+				out[3 * count++ + 2] = in[3 * k + 2] + q * (in[3 * j + 2] - in[3 * k + 2]);
+			}
+		}
+		return count;
 	}
 
 	/** The light where a world point lies in the ship (the ship's own blocks hold it, not the sea round it). */
@@ -263,100 +393,124 @@ public final class AircWaterRender {
 		return LevelRenderer.getLightColor(level, AT.set((int) Math.floor(lx), (int) Math.floor(ly), (int) Math.floor(lz)));
 	}
 
-	/** The water pouring through openings: the sheet in the opening, and its fall. */
-	private static void falls(ClientLevel level, AircWorld world, AircShipView v, AircTopology t, Matrix4f pose, Vec3 cam, TextureAtlasSprite sprite, int tint) {
+	/** The water pouring through openings: for each a stream from the opening to where it lands, and the foam there. */
+	private static void streams(ClientLevel level, AircWorld world, AircShipView v, AircTopology t, TextureAtlasSprite sprite, TextureAtlasSprite still, int tint, double seconds) {
 		int[] portals = world.flowPortals(v.shipId);
 		float[] flows = world.flowWater(v.shipId);
-		// lighter than the standing water: it is broken and full of air
-		int r = Math.min(255, (tint >> 16 & 255) + 60), g = Math.min(255, (tint >> 8 & 255) + 60), b = Math.min(255, (tint & 255) + 40);
+		int tr = tint >> 16 & 255, tg = tint >> 8 & 255, tb = tint & 255;
+		final AircLeakShape s = LEAK;
 		for (int i = 0; i < portals.length && i < flows.length; i++) {
-			if (!LEAK.compute(t, portals[i], flows[i], M, surface, v.seaY)) continue;
-			int light = LevelRenderer.getLightColor(level, AT.set(LEAK.cellX, LEAK.cellY, LEAK.cellZ));
-			double[] w = LEAK.wet;
-			int n = LEAK.corners;
-			// a little way into the side the water goes to, clear of the wall
-			double ox = LEAK.nx * 0.06, oy = LEAK.ny * 0.06, oz = LEAK.nz * 0.06;
-			double top = Double.NEGATIVE_INFINITY, low = LEAK.lowY;
-			for (int k = 0; k < n; k++) top = Math.max(top, w[3 * k + 1]);
-			double span = Math.max(top - low, 1.0e-3);
-			if (!LEAK.floor) {
-				// the sheet standing in the opening
-				for (int k = 1; k + 1 < n; k++) {
-					for (int side = 0; side < 2; side++) {
-						int a = side == 0 ? k : k + 1, c = side == 0 ? k + 1 : k;
-						flow(pose, cam, w[0] + ox, w[1] + oy, w[2] + oz, sprite, r, g, b, light, 0, (top - w[1]) / span);
-						flow(pose, cam, w[3 * a] + ox, w[3 * a + 1] + oy, w[3 * a + 2] + oz, sprite, r, g, b, light, a == k ? 0.5 : 1, (top - w[3 * a + 1]) / span);
-						flow(pose, cam, w[3 * c] + ox, w[3 * c + 1] + oy, w[3 * c + 2] + oz, sprite, r, g, b, light, c == k ? 0.5 : 1, (top - w[3 * c + 1]) / span);
-						flow(pose, cam, w[3 * c] + ox, w[3 * c + 1] + oy, w[3 * c + 2] + oz, sprite, r, g, b, light, c == k ? 0.5 : 1, (top - w[3 * c + 1]) / span);
-					}
-				}
-			}
-			if (!(LEAK.landY < low - 0.02)) continue;
-			if (LEAK.floor) {
-				// a column under the hatch, drawn in towards its middle the less water there is for the hatch's size
-				double mx = 0, my = 0, mz = 0, area = 0;
+			if (!s.compute(t, portals[i], flows[i], M, inverse, surface, v.seaY)) continue;
+			int n = s.corners, count = s.sections;
+			// every section's corners: the opening's shape, shrunk, set square to the way the water goes there
+			for (int c = 0; c < count; c++) {
+				double bx = s.ty[c] * s.az - s.tz[c] * s.ay, by = s.tz[c] * s.ax - s.tx[c] * s.az, bz = s.tx[c] * s.ay - s.ty[c] * s.ax, sc = s.scale[c];
 				for (int k = 0; k < n; k++) {
-					int j = (k + 1) % n;
-					mx += w[3 * k];
-					my += w[3 * k + 1];
-					mz += w[3 * k + 2];
-					area += w[3 * k] * w[3 * j + 2] - w[3 * j] * w[3 * k + 2];
+					int o = (c * 8 + k) * 3;
+					RING[o] = s.px[c] + sc * (s.along[k] * s.ax + s.up[k] * bx);
+					RING[o + 1] = s.py[c] + sc * (s.along[k] * s.ay + s.up[k] * by);
+					RING[o + 2] = s.pz[c] + sc * (s.along[k] * s.az + s.up[k] * bz);
 				}
-				mx /= n;
-				my /= n;
-				mz /= n;
-				area = Math.abs(area) * 0.5;
-				double full = Math.abs(flows[i]) / Math.max(area * 3.0, 1.0e-3), shrink = Math.sqrt(Math.min(Math.max(full, 0.08), 1.0));
-				for (int k = 0; k < n; k++) {
-					int j = (k + 1) % n;
-					curtain(pose, cam, mx + (w[3 * k] - mx) * shrink, my + (w[3 * k + 1] - my) * shrink, mz + (w[3 * k + 2] - mz) * shrink, mx + (w[3 * j] - mx) * shrink, my + (w[3 * j + 1] - my) * shrink,
-							mz + (w[3 * j + 2] - mz) * shrink, LEAK.landY, sprite, r, g, b, light);
-				}
-			} else {
-				// from the sheet's lower edge: its two lowest corners
-				int first = 0, second = -1;
-				for (int k = 1; k < n; k++) if (w[3 * k + 1] < w[3 * first + 1]) first = k;
-				for (int k = 0; k < n; k++) if (k != first && (second < 0 || w[3 * k + 1] < w[3 * second + 1])) second = k;
-				curtain(pose, cam, w[3 * first] + ox, w[3 * first + 1], w[3 * first + 2] + oz, w[3 * second] + ox, Math.min(w[3 * second + 1], w[3 * first + 1] + 0.25), w[3 * second + 2] + oz, LEAK.landY, sprite, r, g, b, light);
+				RING_LIGHT[c] = light(level, s.px[c], s.py[c], s.pz[c]);
 			}
-		}
-	}
-
-	/** A sheet of falling water from the edge a-b straight down to the height `land`, a metre of texture a time, seen from both sides. */
-	private static void curtain(Matrix4f pose, Vec3 cam, double ax, double ay, double az, double bx, double by, double bz, double land, TextureAtlasSprite sprite, int r, int g, int b, int light) {
-		double width = Math.sqrt((bx - ax) * (bx - ax) + (bz - az) * (bz - az));
-		if (width < 1.0e-3) return;
-		int across = Math.max(1, (int) Math.ceil(width - 1.0e-6));
-		for (int i = 0; i < across; i++) {
-			double f0 = i / (double) across, f1 = (i + 1) / (double) across;
-			double x0 = ax + (bx - ax) * f0, z0 = az + (bz - az) * f0, y0 = ay + (by - ay) * f0, x1 = ax + (bx - ax) * f1, z1 = az + (bz - az) * f1, y1 = ay + (by - ay) * f1;
-			double u1 = Math.min(1.0, width / across);
-			for (double t0 = 0; t0 < 64; t0 += 1) {
-				double ya0 = y0 - t0, yb0 = y1 - t0, ya1 = Math.max(ya0 - 1, land), yb1 = Math.max(yb0 - 1, land);
-				if (ya0 <= land && yb0 <= land) break;
-				ya0 = Math.max(ya0, land);
-				yb0 = Math.max(yb0, land);
-				double va = ya0 - ya1, vb = yb0 - yb1;
+			// the water standing in the opening itself, seen from both sides
+			int w0 = white(tr, s.speed[0]), w1 = white(tg, s.speed[0]), w2 = white(tb, s.speed[0]);
+			for (int k = 1; k + 1 < n; k += 2) {
+				int k3 = Math.min(k + 2, n - 1);
 				for (int side = 0; side < 2; side++) {
-					if (side == 0) {
-						flow(pose, cam, x0, ya0, z0, sprite, r, g, b, light, 0, 0);
-						flow(pose, cam, x0, ya1, z0, sprite, r, g, b, light, 0, va);
-						flow(pose, cam, x1, yb1, z1, sprite, r, g, b, light, u1, vb);
-						flow(pose, cam, x1, yb0, z1, sprite, r, g, b, light, u1, 0);
-					} else {
-						flow(pose, cam, x1, yb0, z1, sprite, r, g, b, light, u1, 0);
-						flow(pose, cam, x1, yb1, z1, sprite, r, g, b, light, u1, vb);
-						flow(pose, cam, x0, ya1, z0, sprite, r, g, b, light, 0, va);
-						flow(pose, cam, x0, ya0, z0, sprite, r, g, b, light, 0, 0);
+					for (int c = 0; c < 4; c++) {
+						int at = c == 0 ? 0 : c == 1 ? k : c == 2 ? k + 1 : k3;
+						if (side == 1) at = c == 0 ? k3 : c == 1 ? k + 1 : c == 2 ? k : 0;
+						float u = (float) Math.min(Math.max(s.along[at] + 0.5, 0), 1), w = (float) Math.min(Math.max(0.5 - s.up[at], 0), 1);
+						put(RING[3 * at], RING[3 * at + 1], RING[3 * at + 2], w0, w1, w2, 215, sprite.getU(u * 8), sprite.getV(w * 8), RING_LIGHT[0], (float) (side == 0 ? s.nx : -s.nx), (float) (side == 0 ? s.ny : -s.ny), (float) (side == 0 ? s.nz : -s.nz));
 					}
 				}
 			}
+			// the stream: a skin from section to section, half a metre of the flowing texture a time (it tiles every metre)
+			for (int c = 0; c + 1 < count; c++) {
+				double dx = s.px[c + 1] - s.px[c], dy = s.py[c + 1] - s.py[c], dz = s.pz[c + 1] - s.pz[c], length = Math.sqrt(dx * dx + dy * dy + dz * dz);
+				if (length < 1.0e-4) continue;
+				float v0 = (c & 1) * 0.5f, v1 = v0 + (float) Math.min(length, 0.5);
+				int r0 = white(tr, s.speed[c]), g0 = white(tg, s.speed[c]), b0 = white(tb, s.speed[c]), r1 = white(tr, s.speed[c + 1]), g1 = white(tg, s.speed[c + 1]), b1 = white(tb, s.speed[c + 1]);
+				for (int k = 0; k < n; k++) {
+					int k1 = (k + 1) % n, a = (c * 8 + k) * 3, b = (c * 8 + k1) * 3, a2 = a + 24, b2 = b + 24;
+					double ex = RING[b] - RING[a], ey = RING[b + 1] - RING[a + 1], ez = RING[b + 2] - RING[a + 2];
+					float u1 = (float) Math.min(Math.sqrt(ex * ex + ey * ey + ez * ez), 1.0);
+					if (u1 < 0.01f) continue;
+					// outwards: from the section's middle to the edge's
+					double ox = 0.5 * (RING[a] + RING[b]) - s.px[c], oy = 0.5 * (RING[a + 1] + RING[b + 1]) - s.py[c], oz = 0.5 * (RING[a + 2] + RING[b + 2]) - s.pz[c], ol = Math.sqrt(ox * ox + oy * oy + oz * oz);
+					float fx = ol > 1.0e-6 ? (float) (ox / ol) : 0, fy = ol > 1.0e-6 ? (float) (oy / ol) : 1, fz = ol > 1.0e-6 ? (float) (oz / ol) : 0;
+					put(RING[a], RING[a + 1], RING[a + 2], r0, g0, b0, 205, sprite.getU(0), sprite.getV(v0 * 8), RING_LIGHT[c], fx, fy, fz);
+					put(RING[a2], RING[a2 + 1], RING[a2 + 2], r1, g1, b1, 205, sprite.getU(0), sprite.getV(v1 * 8), RING_LIGHT[c + 1], fx, fy, fz);
+					put(RING[b2], RING[b2 + 1], RING[b2 + 2], r1, g1, b1, 205, sprite.getU(u1 * 8), sprite.getV(v1 * 8), RING_LIGHT[c + 1], fx, fy, fz);
+					put(RING[b], RING[b + 1], RING[b + 2], r0, g0, b0, 205, sprite.getU(u1 * 8), sprite.getV(v0 * 8), RING_LIGHT[c], fx, fy, fz);
+					put(RING[b], RING[b + 1], RING[b + 2], r0, g0, b0, 205, sprite.getU(u1 * 8), sprite.getV(v0 * 8), RING_LIGHT[c], -fx, -fy, -fz);
+					put(RING[b2], RING[b2 + 1], RING[b2 + 2], r1, g1, b1, 205, sprite.getU(u1 * 8), sprite.getV(v1 * 8), RING_LIGHT[c + 1], -fx, -fy, -fz);
+					put(RING[a2], RING[a2 + 1], RING[a2 + 2], r1, g1, b1, 205, sprite.getU(0), sprite.getV(v1 * 8), RING_LIGHT[c + 1], -fx, -fy, -fz);
+					put(RING[a], RING[a + 1], RING[a + 2], r0, g0, b0, 205, sprite.getU(0), sprite.getV(v0 * 8), RING_LIGHT[c], -fx, -fy, -fz);
+				}
+			}
+			if (s.landing != 0) foam(t, s, still, tr, tg, tb, RING_LIGHT[count - 1], seconds + i * 1.7);
 		}
 	}
 
-	/** A corner of flowing water; u, v in metres (the flowing texture is two blocks wide: half of it a metre). */
-	private static void flow(Matrix4f pose, Vec3 cam, double x, double y, double z, TextureAtlasSprite sprite, int r, int g, int b, int light, double u, double v) {
-		WATER.vertex(pose, (float) (x - cam.x), (float) (y - cam.y), (float) (z - cam.z)).color(r, g, b, 235).uv(sprite.getU(Math.min(Math.max(u, 0), 1) * 8), sprite.getV(Math.min(Math.max(v, 0), 1) * 8)).uv2(light)
-				.normal((float) LEAK.nx, (float) LEAK.ny, (float) LEAK.nz).endVertex();
+	/** A colour of the water made whiter the faster the water goes (it is broken and full of air). */
+	private static int white(int c, double speed) {
+		double w = Math.min(Math.max(0.28 + speed * 0.05, 0.28), 0.75);
+		return (int) (c + (255 - c) * w);
+	}
+
+	/** Where a stream lands: a patch of white water round the place, fading outwards, kept out of the walls; it breathes a little. */
+	private static void foam(AircTopology t, AircLeakShape s, TextureAtlasSprite sprite, int tr, int tg, int tb, int light, double seconds) {
+		boolean onWater = s.landing == 1;
+		double radius = Math.min(Math.max(0.35 + 0.6 * s.scale[s.sections - 1] * Math.sqrt(s.area) + 0.1 * s.landSpeed, 0.5), 2.6) * (onWater ? 1.0 : 0.75) * (1 + 0.07 * Math.sin(seconds * 9.0));
+		double y = s.landY + (onWater ? 0.012 : 0.02);
+		int centre = onWater ? 185 : 120, r = (tr + 3 * 255) / 4, g = (tg + 3 * 255) / 4, b = (tb + 3 * 255) / 4;
+		boolean above = camY >= y;
+		float ny = above ? 1 : -1, mu = sprite.getU(8), mv = sprite.getV(8);
+		double px = 0, pz = 0;
+		for (int k = 0; k <= 8; k++) {
+			double angle = (k % 8) * Math.PI / 4 + seconds * 0.6, cos = Math.cos(angle), sin = Math.sin(angle), reach = radius * (0.85 + 0.15 * Math.sin(seconds * 5.0 + k * 2.4));
+			if (AircLeakShape.solidAt(t, inverse, s.landX + cos * reach, y + 0.1, s.landZ + sin * reach)) {
+				reach *= 0.5;
+				if (AircLeakShape.solidAt(t, inverse, s.landX + cos * reach, y + 0.1, s.landZ + sin * reach)) reach = 0.12;
+			}
+			double x = s.landX + cos * reach, z = s.landZ + sin * reach;
+			if (k > 0) {
+				// a three-cornered piece from the middle (white) to two points of the rim (clear); the other way round from under
+				double ax = above ? px : x, az = above ? pz : z, bx = above ? x : px, bz = above ? z : pz;
+				put(s.landX, y, s.landZ, r, g, b, centre, mu, mv, light, 0, ny, 0);
+				put(bx, y, bz, r, g, b, 0, sprite.getU(8 + 8 * (bx - s.landX) / 2.6), sprite.getV(8 + 8 * (bz - s.landZ) / 2.6), light, 0, ny, 0);
+				put(ax, y, az, r, g, b, 0, sprite.getU(8 + 8 * (ax - s.landX) / 2.6), sprite.getV(8 + 8 * (az - s.landZ) / 2.6), light, 0, ny, 0);
+				put(ax, y, az, r, g, b, 0, sprite.getU(8 + 8 * (ax - s.landX) / 2.6), sprite.getV(8 + 8 * (az - s.landZ) / 2.6), light, 0, ny, 0);
+			}
+			px = x;
+			pz = z;
+		}
+	}
+
+	/** The spray: every drop a small square turned to the camera, where it is between the last tick and this. */
+	private static void drops(RenderLevelStageEvent e, TextureAtlasSprite sprite, int tint) {
+		Vector3f left = e.getCamera().getLeftVector(), up = e.getCamera().getUpVector(), look = e.getCamera().getLookVector();
+		float partial = e.getPartialTick();
+		int r = ((tint >> 16 & 255) + 2 * 255) / 3, g = ((tint >> 8 & 255) + 2 * 255) / 3, b = ((tint & 255) + 2 * 255) / 3;
+		float u0 = sprite.getU(6), u1 = sprite.getU(8), v0 = sprite.getV(6), v1 = sprite.getV(8);
+		for (int i = 0; i < AircLeakEffects.count; i++) {
+			double x = AircLeakEffects.X0[i] + (AircLeakEffects.X[i] - AircLeakEffects.X0[i]) * partial, y = AircLeakEffects.Y0[i] + (AircLeakEffects.Y[i] - AircLeakEffects.Y0[i]) * partial,
+					z = AircLeakEffects.Z0[i] + (AircLeakEffects.Z[i] - AircLeakEffects.Z0[i]) * partial;
+			float age = Math.min((AircLeakEffects.AGE[i] + partial) / AircLeakEffects.LIFE[i], 1), size = AircLeakEffects.SIZE[i];
+			int alpha;
+			if (AircLeakEffects.MIST[i]) {
+				size *= 1 + 1.5f * age;
+				alpha = (int) (60 * (1 - age) * Math.min(age * 6, 1));
+			} else alpha = (int) (235 * Math.min((1 - age) * 2.5f, 1));
+			if (alpha <= 2) continue;
+			int rr = AircLeakEffects.MIST[i] ? 255 : r, gg = AircLeakEffects.MIST[i] ? 255 : g, bb = AircLeakEffects.MIST[i] ? 255 : b, light = AircLeakEffects.LIGHT[i];
+			double lx = left.x() * size, ly = left.y() * size, lz = left.z() * size, ux = up.x() * size, uy = up.y() * size, uz = up.z() * size;
+			put(x - lx - ux, y - ly - uy, z - lz - uz, rr, gg, bb, alpha, u1, v1, light, -look.x(), -look.y(), -look.z());
+			put(x - lx + ux, y - ly + uy, z - lz + uz, rr, gg, bb, alpha, u1, v0, light, -look.x(), -look.y(), -look.z());
+			put(x + lx + ux, y + ly + uy, z + lz + uz, rr, gg, bb, alpha, u0, v0, light, -look.x(), -look.y(), -look.z());
+			put(x + lx - ux, y + ly - uy, z + lz - uz, rr, gg, bb, alpha, u0, v1, light, -look.x(), -look.y(), -look.z());
+		}
 	}
 }

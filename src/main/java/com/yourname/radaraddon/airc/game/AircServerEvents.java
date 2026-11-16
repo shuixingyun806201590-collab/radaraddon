@@ -18,6 +18,11 @@ import net.minecraftforge.fml.common.Mod;
 public final class AircServerEvents {
 	private static boolean failed;
 
+	static {
+		// a hull that goes back to TAOV's AI pool gives its id to the next AI: the water kept under the id goes with it
+		com.yourname.radaraddon.vs2.VsPhysics.onShipPooled(AircWorld::shipPooled);
+	}
+
 	private AircServerEvents() {
 	}
 
@@ -48,12 +53,18 @@ public final class AircServerEvents {
 		try {
 			if (failed || e.getSpawnType() != net.minecraft.world.entity.MobSpawnType.NATURAL || !(e.getLevel() instanceof ServerLevel level)) return;
 			double surface = AircDry.surfaceAt(level, e.getX(), e.getY() + 0.5, e.getZ());
-			if (!Double.isNaN(surface) && e.getY() + 0.5 >= surface && !level.getFluidState(net.minecraft.core.BlockPos.containing(e.getX(), e.getY(), e.getZ())).isEmpty()) {
+			if (!Double.isNaN(surface) && e.getY() + 0.5 >= surface && wet(level, net.minecraft.core.BlockPos.containing(e.getX(), e.getY(), e.getZ()))) {
 				e.setResult(net.minecraftforge.eventbus.api.Event.Result.DENY);
 			}
 		} catch (Throwable ignored) {
 			// spawning goes on as the game would have it
 		}
+	}
+
+	/** Is there a fluid at this block, if its chunk is loaded (a spawn check must not load one)? */
+	private static boolean wet(ServerLevel level, net.minecraft.core.BlockPos pos) {
+		net.minecraft.world.level.block.state.BlockState state = com.yourname.radaraddon.world.LoadedBlocks.state(level, pos);
+		return state != null && !state.getFluidState().isEmpty();
 	}
 
 	/** Before the worlds are saved for the last time: what the ships hold is written down. */
@@ -78,7 +89,17 @@ public final class AircServerEvents {
 
 	@SubscribeEvent
 	public static void onCommands(RegisterCommandsEvent e) {
-		e.getDispatcher().register(Commands.literal("radar_airc").requires(s -> s.hasPermission(2)).executes(AircServerEvents::status));
+		e.getDispatcher().register(Commands.literal("radar_airc").requires(s -> s.hasPermission(2)).executes(AircServerEvents::status)
+				.then(Commands.literal("drain").executes(AircServerEvents::drain)));
+	}
+
+	/** /radar_airc drain: the ships of this world are emptied of their water (for trying things out, and for a ship beyond saving). */
+	private static int drain(CommandContext<CommandSourceStack> ctx) {
+		CommandSourceStack src = ctx.getSource();
+		AircWorld w = AircWorld.peek(src.getLevel());
+		int n = w == null ? 0 : w.drain();
+		src.sendSuccess(() -> Component.literal("[AIRC] " + n + " ships emptied of their water"), true);
+		return n;
 	}
 
 	private static int status(CommandContext<CommandSourceStack> ctx) {

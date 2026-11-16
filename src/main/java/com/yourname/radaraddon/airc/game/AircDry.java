@@ -12,7 +12,29 @@ import net.minecraft.world.level.block.state.BlockState;
  * the world has air there. Safe from any thread; costs a few comparisons when no ship is near.
  */
 public final class AircDry {
+	private static final java.util.concurrent.atomic.AtomicInteger FAILURES = new java.util.concurrent.atomic.AtomicInteger();
+	private static volatile int hooks;
+
 	private AircDry() {
+	}
+
+	/**
+	 * A hook into the game has run (1 the body's water, 2 the eyes', 4 the camera's, 8 block changes). They are put in without
+	 * being required, so that a game version that lacks one starts all the same; this tells which are really there
+	 * (/radar_airc shows it).
+	 */
+	public static void hookSeen(int which) {
+		if ((hooks & which) == 0) hooks |= which;
+	}
+
+	public static String hooksSeen() {
+		int h = hooks;
+		return "hooks run so far: body " + ((h & 1) != 0 ? "yes" : "no") + ", eyes " + ((h & 2) != 0 ? "yes" : "no") + ", block changes " + ((h & 8) != 0 ? "yes" : "no") + ", camera " + ((h & 4) != 0 ? "yes" : "no (client only)");
+	}
+
+	/** A hook failed: swallowed (the game goes on as it would without the chambers), but said aloud the first few times. */
+	public static void hookFailed(String where, Throwable t) {
+		if (FAILURES.getAndIncrement() < 5) com.yourname.radaraddon.RadarAddonMod.LOGGER.error("[AIRC] the {} hook failed", where, t);
 	}
 
 	/**
@@ -30,14 +52,13 @@ public final class AircDry {
 		return Double.NaN;
 	}
 
-	/** The same for the body of an entity: the middle of its box, else its feet, else its eyes. */
+	/**
+	 * The same for the body of an entity: where the middle of its box is. (Not its feet or its eyes as well: someone standing
+	 * on a hatch from outside, feet in the hatch's cell, is outside.)
+	 */
 	public static double bodySurface(Entity e) {
 		try {
-			Level level = e.level();
-			double s = surfaceAt(level, e.getX(), e.getY() + e.getBbHeight() * 0.5, e.getZ());
-			if (Double.isNaN(s)) s = surfaceAt(level, e.getX(), e.getY() + 0.1, e.getZ());
-			if (Double.isNaN(s)) s = surfaceAt(level, e.getX(), e.getEyeY(), e.getZ());
-			return s;
+			return surfaceAt(e.level(), e.getX(), e.getY() + e.getBbHeight() * 0.5, e.getZ());
 		} catch (RuntimeException ex) {
 			return Double.NaN;
 		}

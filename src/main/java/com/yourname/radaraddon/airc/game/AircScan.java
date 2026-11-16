@@ -21,12 +21,16 @@ public final class AircScan {
 	private final int minCx, minCz, sizeX, sizeZ, minSection, sections;
 	private final long maxCells;
 	private BitSet solid;
+	/** Blocks that hold water out and can be seen through (glass, a door): shipyard x y z of each, when asked for (the client draws the water behind them). */
+	private final it.unimi.dsi.fastutil.ints.IntArrayList clear;
+	static final int MOST_CLEAR = 8192;
 	private int chunkAt, sectionAt, state = WORKING;
 	private int x0 = Integer.MAX_VALUE, y0 = Integer.MAX_VALUE, z0 = Integer.MAX_VALUE, x1 = Integer.MIN_VALUE, y1 = Integer.MIN_VALUE, z1 = Integer.MIN_VALUE;
 	private AircGrid grid;
 
 	public AircScan(Level level, long[] chunks, long maxCells) {
 		this.chunks = chunks;
+		this.clear = level.isClientSide ? new it.unimi.dsi.fastutil.ints.IntArrayList() : null;
 		this.maxCells = Math.min(maxCells, AircSegmenter.MAX_CELLS);
 		int ax = Integer.MAX_VALUE, az = Integer.MAX_VALUE, bx = Integer.MIN_VALUE, bz = Integer.MIN_VALUE;
 		for (long c : chunks) {
@@ -56,6 +60,11 @@ public final class AircScan {
 		return grid;
 	}
 
+	/** The see-through watertight blocks found (x y z of each), or null when they were not asked for. */
+	public int[] clear() {
+		return clear == null ? null : clear.toIntArray();
+	}
+
 	/** Goes on for about so many blocks; returns the state. */
 	public int step(Level level, AircWatertight rule, long budget) {
 		if (state != WORKING) return state;
@@ -74,8 +83,14 @@ public final class AircScan {
 				for (int y = 0; y < 16; y++) {
 					for (int z = 0; z < 16; z++) {
 						for (int x = 0; x < 16; x++) {
-							if (!rule.solid(section.getBlockState(x, y, z))) continue;
+							net.minecraft.world.level.block.state.BlockState block = section.getBlockState(x, y, z);
+							if (!rule.solid(block)) continue;
 							int gx = baseX + x, gy = baseY + y, gz = baseZ + z;
+							if (clear != null && !block.canOcclude() && clear.size() < 3 * MOST_CLEAR) {
+								clear.add(cx * 16 + x);
+								clear.add((minSection + sectionAt) * 16 + y);
+								clear.add(cz * 16 + z);
+							}
 							solid.set(gx + sizeX * (gz + sizeZ * gy));
 							if (gx < x0) x0 = gx;
 							if (gx > x1) x1 = gx;

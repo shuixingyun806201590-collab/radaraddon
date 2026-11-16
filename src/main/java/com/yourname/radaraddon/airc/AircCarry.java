@@ -92,15 +92,31 @@ public final class AircCarry {
 		return (int) (h >>> 40) & (size - 1);
 	}
 
-	/** Fills `to` (a state of the new pools) from the water `from` holds in the old ones; the room left is air at one atmosphere. */
+	/**
+	 * Fills `to` (a state of the new pools) from what `from` holds in the old ones. Water and gas both go over by the share of
+	 * the cells: a pool that keeps its cells keeps its water, its gas and so its pressure (a diving bell stays a diving bell
+	 * when a door somewhere on board is shut), and one that loses cells loses water and gas alike. Cells that were in no pool
+	 * before (a block was broken) come with gas at the pressure of the pool they join.
+	 */
 	public void apply(AircTopology old, AircState from, AircTopology neu, AircState to) {
-		double[] w = to.water;
+		double[] w = to.water, a = to.air;
+		double[] kept = new double[w.length];
 		java.util.Arrays.fill(w, 0);
-		for (int i = 0; i < count; i++) w[newPool[i]] += from.volume(old, oldPool[i]) * shared[i] / old.poolVolume[oldPool[i]];
+		java.util.Arrays.fill(a, 0);
+		for (int i = 0; i < count; i++) {
+			double share = shared[i] / old.poolVolume[oldPool[i]];
+			w[newPool[i]] += from.volume(old, oldPool[i]) * share;
+			a[newPool[i]] += Math.max(from.air[oldPool[i]], 0) * share;
+			kept[newPool[i]] += shared[i];
+		}
 		for (int q = 0; q < w.length; q++) {
-			double cap = neu.poolVolume[q];
+			double cap = neu.poolVolume[q], fresh = Math.max(cap - kept[q], 0), room = kept[q] - w[q];
+			// the pressure of what came over (with the solver's own floor, so a full pool reads one atmosphere)
+			double floor = 1.0e-6 * cap, pressure = room > -floor ? (a[q] + floor) / (Math.max(room, 0) + floor) : 1;
+			if (!(pressure > 0.05)) pressure = 0.05;
+			if (pressure > 50) pressure = 50;
+			a[q] += fresh * pressure;
 			if (w[q] > cap) w[q] = cap;
-			to.air[q] = cap - w[q];
 		}
 		to.touch();
 	}

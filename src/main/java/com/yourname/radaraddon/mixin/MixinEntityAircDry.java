@@ -35,16 +35,26 @@ public abstract class MixinEntityAircDry {
 	private void radaraddon$aircBody(java.util.function.Predicate<?> shouldUpdate, CallbackInfo ci) {
 		try {
 			Entity self = (Entity) (Object) this;
+			AircDry.hookSeen(1);
 			double surface = AircDry.bodySurface(self);
 			if (Double.isNaN(surface)) return;
+			// What is in the table already is not the chamber's: Valkyrien Skies writes there, at the head of the caller, the
+			// fluids it finds round the entity in nearby ships and in the world itself, and the world's sea stands where the
+			// cabin is (seen with a real VS ship: a pig on the floor of a dry cabin under the waterline was "in water"). So the
+			// table is emptied; only a fluid block of the ship itself where the entity is (a tank on board) is left as found.
+			if (!this.forgeFluidTypeHeight.isEmpty() && !AircDry.shipFluidAt(self.level(), self.getX(), self.getY() + 0.1, self.getZ())
+					&& !AircDry.shipFluidAt(self.level(), self.getX(), self.getY() + self.getBbHeight() * 0.5, self.getZ())) this.forgeFluidTypeHeight.clear();
 			double depth = surface - self.getY();
 			if (depth > 0) {
 				FluidType water = ForgeMod.WATER_TYPE.get();
-				if (depth > this.forgeFluidTypeHeight.getDouble(water)) this.forgeFluidTypeHeight.put(water, Math.min(depth, 1.0e6));
+				// (no deeper than the game itself would say: the entity's height and the block over it)
+				depth = Math.min(depth, self.getBbHeight() + 1.0);
+				if (depth > this.forgeFluidTypeHeight.getDouble(water)) this.forgeFluidTypeHeight.put(water, depth);
 			}
 			ci.cancel();
-		} catch (Throwable ignored) {
+		} catch (Throwable t) {
 			// the air chambers must never break an entity's tick
+			AircDry.hookFailed("body", t);
 		}
 	}
 
@@ -52,13 +62,15 @@ public abstract class MixinEntityAircDry {
 	private void radaraddon$aircEyes(CallbackInfo ci) {
 		try {
 			Entity self = (Entity) (Object) this;
+			AircDry.hookSeen(2);
 			double surface = AircDry.eyeSurface(self);
 			if (Double.isNaN(surface)) return;
 			FluidType empty = ForgeMod.EMPTY_TYPE.get();
 			if (self.getEyeY() - 0.11111111F < surface) {
 				if (this.forgeFluidTypeOnEyes == empty) this.forgeFluidTypeOnEyes = ForgeMod.WATER_TYPE.get();
 			} else if (this.forgeFluidTypeOnEyes != empty && !AircDry.shipFluidAt(self.level(), self.getX(), self.getEyeY(), self.getZ())) this.forgeFluidTypeOnEyes = empty;
-		} catch (Throwable ignored) {
+		} catch (Throwable t) {
+			AircDry.hookFailed("eyes", t);
 		}
 	}
 }

@@ -21,6 +21,7 @@ public abstract class MixinCameraAircDry {
 	@Inject(method = {"getFluidInCamera()Lnet/minecraft/world/level/material/FogType;", "m_167685_()Lnet/minecraft/world/level/material/FogType;"}, at = @At("RETURN"), cancellable = true, remap = false, require = 0)
 	private void radaraddon$aircCamera(CallbackInfoReturnable<FogType> cir) {
 		try {
+			AircDry.hookSeen(4);
 			ClientLevel level = Minecraft.getInstance().level;
 			Vec3 at = ((Camera) (Object) this).getPosition();
 			double surface = AircDry.surfaceAt(level, at.x, at.y, at.z);
@@ -29,7 +30,8 @@ public abstract class MixinCameraAircDry {
 			if (at.y < surface) {
 				if (now == FogType.NONE) cir.setReturnValue(FogType.WATER);
 			} else if (now != FogType.NONE && !AircDry.shipFluidAt(level, at.x, at.y, at.z)) cir.setReturnValue(FogType.NONE);
-		} catch (Throwable ignored) {
+		} catch (Throwable t) {
+			AircDry.hookFailed("camera", t);
 		}
 	}
 }
