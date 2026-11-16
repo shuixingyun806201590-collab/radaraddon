@@ -280,7 +280,9 @@ public final class AircWaterRender {
 				lit = t;
 				into = WATER;
 				surfaces(level, v, t, still, tint);
-				faces(level, v, t, mc.getTextureAtlas(InventoryMenu.BLOCK_ATLAS).apply(OVERLAY), tint);
+				// (only for a camera that is not in the sea itself: from out in the water these faces showed as pale sheets
+				// on the hull, seen in the user's game)
+				if (e.getCamera().getFluidInCamera() != net.minecraft.world.level.material.FogType.WATER) faces(level, v, t, mc.getTextureAtlas(InventoryMenu.BLOCK_ATLAS).apply(OVERLAY), tint);
 				into = SPRAY;
 				if (AircConfig.effects()) streams(level, world, v, t, flowing, still, tint, (level.getGameTime() % 24000L + e.getPartialTick()) * 0.05);
 			}

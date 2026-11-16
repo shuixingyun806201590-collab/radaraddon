@@ -531,6 +531,17 @@ public final class AircWorld {
 		if (!rep.converged) s.unconverged++;
 		if (rep.changed) s.unsent = s.unsaved = true;
 		if (!rep.asleep) flows(s, t, rep);
+		// The last film of water in a pool goes of itself. By the law of the openings it never would: the thinner the sheet
+		// over a sill, the slower it runs (as its depth to the power 1.5), and what lies under the sill cannot run at all, so
+		// every flooded deck kept a skin of water that leaked on for minutes (the user, in game: "a very thin layer that leaks
+		// and leaks and is never gone"). Under two thousandths of the pool's volume (a quarter of a cubic metre at most) a
+		// tenth of it is taken away each tick. This water is not accounted for anywhere: it is simply gone.
+		for (int q = 0; q < t.pools(); q++) {
+			double w = s.water.water[q];
+			if (!(w > 0) || w >= Math.min(0.002 * t.poolVolume[q], 0.25)) continue;
+			s.water.set(t, q, w < 1.0e-3 ? 0 : w * 0.9);
+			s.unsent = s.unsaved = true;
+		}
 
 		double factor = AircConfig.waterWeight();
 		if (factor > 0 && s.water.totalWater(t) > 1.0e-3) {
