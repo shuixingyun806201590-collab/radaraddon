@@ -21,14 +21,16 @@ import java.util.List;
 /**
  * AIRC-3: is a block of a hull watertight (a solid cell of the air-chamber bitmap)? A full cube is (a barrel stays one while
  * someone looks into it). Otherwise the block must close its cell across one direction: seen along that direction its shape
- * covers the whole cell, and it is at least half a block thick there (a slab, stairs, a chest), or it is one of the thin things
- * that are meant to close a cell: a door or trapdoor that is shut (open, it is not: shutting a door seals the compartment behind
- * it) or a pane of glass. Railings do not hold water: fences, their gates, walls and iron bars; nor do thin things lying against
- * a face (a ladder in a hatchway, a carpet). The answer depends on the block state alone and is remembered per state; one
+ * covers the whole cell, and it is at least three sixteenths thick there (a slab, stairs, a chest, a panel: Create's copycat
+ * panels and other mods' plating were taken for holes while the bound was half a block, seen in the user's game), or it is a
+ * pane of glass (thinner still). A door or trapdoor holds water when shut (open, it does not: shutting a door seals the
+ * compartment behind it). Railings do not hold water: fences, their gates, walls and iron bars; nor do a ladder in a hatchway
+ * or the thinnest things lying against a face (a carpet, a layer of snow, a repeater). The answer depends on the block state alone and is remembered per state; one
  * instance belongs to one thread.
  */
 public final class AircWatertight {
-	private static final double THICK = 0.5;
+	/** A block closes its cell when it covers the cell's whole section and is at least this thick there: three sixteenths, a panel. */
+	private static final double THICK = 0.18;
 	private static final int LINES = 4;
 	private final Reference2ByteOpenHashMap<BlockState> known = new Reference2ByteOpenHashMap<>();
 
@@ -47,7 +49,7 @@ public final class AircWatertight {
 			if (shape.isEmpty()) return false;
 			if (Block.isShapeFullBlock(shape)) return true;
 			Block block = state.getBlock();
-			if (block instanceof FenceBlock || block instanceof FenceGateBlock || block instanceof WallBlock || state.is(Blocks.IRON_BARS)) return false;
+			if (block instanceof FenceBlock || block instanceof FenceGateBlock || block instanceof WallBlock || state.is(Blocks.IRON_BARS) || block instanceof net.minecraft.world.level.block.LadderBlock) return false;
 			boolean shuts = block instanceof DoorBlock || block instanceof TrapDoorBlock;
 			if (state.hasProperty(BlockStateProperties.OPEN) && state.getValue(BlockStateProperties.OPEN)) return false;
 			boolean thin = shuts || block instanceof IronBarsBlock;
