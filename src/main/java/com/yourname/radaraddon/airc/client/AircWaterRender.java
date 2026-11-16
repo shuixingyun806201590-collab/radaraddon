@@ -139,6 +139,10 @@ public final class AircWaterRender {
 			double eta = AircHydro.poolLevel(t, q, pose, v.water[q], guess[q], SCRATCH);
 			guess[q] = eta;
 			surface[q] = eta + height;
+			// A film of water is drawn three hundredths of a block deep at least. Thinner, it lies in the floor's own depth and
+			// is not seen: a passage water runs through in a thin sheet looked dry between the room it came from and the
+			// stream it left by (seen in the user's game).
+			if (v.water[q] > 1.0e-3) surface[q] = Math.max(surface[q], AircHydro.poolBottom(t, q, pose) + height + 0.03);
 		}
 	}
 
