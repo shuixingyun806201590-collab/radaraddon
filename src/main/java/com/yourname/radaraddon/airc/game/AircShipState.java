@@ -20,6 +20,8 @@ final class AircShipState {
 	AircScan scan;
 	/** The see-through watertight blocks of the reading being cut, and the faces the sea (or a room's water) shows through, of the cut in use (client). */
 	int[] clearBlocks, faces = new int[0];
+	/** Client: the reading's watertight blocks that do not fill their cells; and, of the cut in use, their cells of the grid (x y z each). */
+	int[] partBlocks, part = new int[0];
 	CompletableFuture<AircCut> cutting;
 	AircTopology topology;
 	int signature;
@@ -37,6 +39,8 @@ final class AircShipState {
 	/** (Long ago, but not so far back that a difference of ticks overflows.) */
 	long seaTick = -1_000_000_000L, sentTick = -1_000_000_000L, heardTick = -1_000_000_000L, savedTick;
 	boolean unsent = true, unsaved;
+	/** Per pool: a pocket of a few cells with no opening to anywhere (it holds no water). */
+	boolean[] pocket = new boolean[0];
 	/** The ship's inducer has been told of water weighing on it (it is told once more when the water has gone). */
 	boolean loaded;
 	/** After a failed tick the ship is left alone until then; how often it has failed since its hull was last cut. */

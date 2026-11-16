@@ -1,0 +1,65 @@
+package com.yourname.radaraddon.selftest;
+
+import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.airc.game.AircWatertight;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.EmptyBlockGetter;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import net.minecraftforge.event.server.ServerStartedEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.registries.ForgeRegistries;
+
+import java.io.PrintWriter;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Locale;
+
+/** Probe (-Dairc.probe=1): for the blocks of some mods, how many of their states hold water by the air chambers' rule, and their shapes. */
+@Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+public final class AircProbe {
+	@SubscribeEvent
+	public static void onStarted(ServerStartedEvent e) {
+		if (System.getProperty("airc.probe") == null) return;
+		try (PrintWriter out = new PrintWriter(Files.newBufferedWriter(Path.of("airc-probe.log")))) {
+			AircWatertight rule = new AircWatertight();
+			for (Block block : ForgeRegistries.BLOCKS) {
+				ResourceLocation id = ForgeRegistries.BLOCKS.getKey(block);
+				String ns = id.getNamespace(), path = id.getPath();
+				boolean wanted = ns.equals("copycats") || ns.equals("copyfoxies") || (ns.equals("create") && path.contains("copycat"))
+						|| (ns.equals("minecraft") && (path.equals("oak_slab") || path.equals("oak_door") || path.equals("iron_door") || path.equals("oak_trapdoor") || path.equals("oak_stairs") || path.equals("glass_pane")));
+				if (!wanted) continue;
+				int solid = 0, total = 0, threw = 0;
+				String firstNot = "", firstYes = "";
+				for (BlockState state : block.getStateDefinition().getPossibleStates()) {
+					total++;
+					boolean s = rule.solid(state);
+					String shape;
+					try {
+						VoxelShape v = state.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
+						if (v.isEmpty()) shape = "empty";
+						else {
+							AABB b = v.bounds();
+							shape = String.format(Locale.ROOT, "%d boxes in %.2f %.2f %.2f .. %.2f %.2f %.2f", v.toAabbs().size(), b.minX, b.minY, b.minZ, b.maxX, b.maxY, b.maxZ);
+						}
+					} catch (RuntimeException ex) {
+						threw++;
+						shape = "threw " + ex.getClass().getSimpleName();
+					}
+					if (s) {
+						solid++;
+						if (firstYes.isEmpty()) firstYes = state.toString().replace("Block{" + id + "}", "") + " " + shape;
+					} else if (firstNot.isEmpty()) firstNot = state.toString().replace("Block{" + id + "}", "") + " " + shape;
+				}
+				out.println(String.format(Locale.ROOT, "%s: %d of %d states hold water; shape threw %d; class %s | first that does: %s | first that does not: %s", id, solid, total, threw, block.getClass().getSimpleName(), firstYes, firstNot));
+			}
+		} catch (Exception ex) {
+			RadarAddonMod.LOGGER.error("[AIRC probe]", ex);
+		}
+		e.getServer().halt(false);
+	}
+}

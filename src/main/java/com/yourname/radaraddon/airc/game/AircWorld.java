@@ -348,6 +348,7 @@ public final class AircWorld {
 		switch (state) {
 			case AircScan.DONE -> {
 				s.clearBlocks = s.scan.clear();
+				s.partBlocks = s.scan.part();
 				s.cutting = AircJobs.cut(s.scan.grid(), s.topology);
 				s.scan = null;
 				s.note = "cutting";
@@ -382,7 +383,25 @@ public final class AircWorld {
 		}
 		s.topology = t;
 		s.faces = server ? new int[0] : faces(t, s.clearBlocks);
+		s.pocket = new boolean[t.pools()];
+		for (int q = 0; q < s.pocket.length; q++) s.pocket[q] = t.poolVolume[q] <= 4.5;
+		for (AircPortal p : t.portals) {
+			if (t.internal(p)) continue;
+			int a = t.poolA(p), b = t.poolB(p);
+			if (a >= 0) s.pocket[a] = false;
+			if (b >= 0) s.pocket[b] = false;
+		}
 		s.clearBlocks = null;
+		if (server || s.partBlocks == null) s.part = new int[0];
+		else {
+			s.part = s.partBlocks.clone();
+			for (int i = 0; i + 2 < s.part.length; i += 3) {
+				s.part[i] -= t.ox;
+				s.part[i + 1] -= t.oy;
+				s.part[i + 2] -= t.oz;
+			}
+		}
+		s.partBlocks = null;
 		s.signature = signature(t);
 		// the client keeps what it had until the server speaks of the new pools (and has nothing until it has spoken once)
 		s.water = server || before != null ? now : null;
@@ -513,7 +532,7 @@ public final class AircWorld {
 				surface[q] = eta + height;
 			}
 		}
-		s.view = new AircShipView(s.shipId, t, surface, held, inverse, m, s.seaY, s.faces);
+		s.view = new AircShipView(s.shipId, t, surface, held, inverse, m, s.seaY, s.faces, s.part);
 	}
 
 	/** One tick of the ship's flooding, the weight of its water, and what is sent and written down. */
@@ -531,6 +550,26 @@ public final class AircWorld {
 		if (!rep.converged) s.unconverged++;
 		if (rep.changed) s.unsent = s.unsaved = true;
 		if (!rep.asleep) flows(s, t, rep);
+		// The last film of water in a pool goes of itself. By the law of the openings it never would: the thinner the sheet
+		// over a sill, the slower it runs (as its depth to the power 1.5), and what lies under the sill cannot run at all, so
+		// every flooded deck kept a skin of water that leaked on for minutes (the user, in game: "a very thin layer that leaks
+		// and leaks and is never gone"). Under two thousandths of the pool's volume (a quarter of a cubic metre at most) a
+		// tenth of it is taken away each tick. This water is not accounted for anywhere: it is simply gone.
+		for (int q = 0; q < t.pools(); q++) {
+			double w = s.water.water[q];
+			if (!(w > 0)) continue;
+			// (a pocket of a few cells with no opening at all, shut in between blocks standing in a room: whatever water
+			// it was given when the room was cut anew can never leave it, and showed as a square of water round a seat or a
+			// radio set in a dry cabin, seen in the user's game. It holds none.)
+			if (q < s.pocket.length && s.pocket[q]) {
+				s.water.set(t, q, 0);
+				s.unsent = s.unsaved = true;
+				continue;
+			}
+			if (w >= Math.min(0.002 * t.poolVolume[q], 0.25)) continue;
+			s.water.set(t, q, w < 1.0e-3 ? 0 : w * 0.9);
+			s.unsent = s.unsaved = true;
+		}
 
 		double factor = AircConfig.waterWeight();
 		if (factor > 0 && s.water.totalWater(t) > 1.0e-3) {

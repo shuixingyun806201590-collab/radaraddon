@@ -116,6 +116,8 @@ public final class AircWaterRender {
 	 * The world height of every pool's water surface as the ship is drawn this frame (into `surface`): the level that holds the
 	 * pool's volume in the frame's pose, not the last tick's.
 	 */
+	private static boolean[] running = new boolean[0];
+
 	private static void frameSurface(AircShipView v) {
 		AircTopology t = v.topology;
 		int pools = t.pools();
@@ -135,14 +137,31 @@ public final class AircWaterRender {
 				surface[q] = s;
 				continue;
 			}
-			if (pose == null) pose = new AircPose(M[4], M[5], M[6], height);
+			if (pose == null) {
+				pose = new AircPose(M[4], M[5], M[6], height);
+				// the pools something is flowing into or out of
+				if (running.length < pools) running = new boolean[pools];
+				java.util.Arrays.fill(running, 0, pools, false);
+				AircWorld world = AircWorld.peek(Minecraft.getInstance().level);
+				if (world != null) for (int open : world.flowPortals(v.shipId)) {
+					if (open < 0 || open >= t.portals.length) continue;
+					int a = t.poolA(t.portals[open]), b = t.poolB(t.portals[open]);
+					if (a >= 0 && a < pools) running[a] = true;
+					if (b >= 0 && b < pools) running[b] = true;
+				}
+			}
 			double eta = AircHydro.poolLevel(t, q, pose, v.water[q], guess[q], SCRATCH);
 			guess[q] = eta;
 			surface[q] = eta + height;
 			// A film of water is drawn three hundredths of a block deep at least. Thinner, it lies in the floor's own depth and
 			// is not seen: a passage water runs through in a thin sheet looked dry between the room it came from and the
 			// stream it left by (seen in the user's game).
-			if (v.water[q] > 1.0e-3) surface[q] = Math.max(surface[q], AircHydro.poolBottom(t, q, pose) + height + 0.03);
+			// Water less than a centimetre deep: a film that is running (the pool has an opening something flows through) is
+			// drawn three hundredths deep, so it is seen; one that only lies there is not drawn at all. (Drawn where it lay,
+			// in the floor's own depth, it showed only where the floor's face was missing: as a square of water under a model
+			// block standing in a dry cabin, seen in the user's game.)
+			double floor = AircHydro.poolBottom(t, q, pose) + height;
+			if (surface[q] < floor + 0.01) surface[q] = q < running.length && running[q] ? floor + 0.03 : Double.NEGATIVE_INFINITY;
 		}
 	}
 
@@ -168,7 +187,11 @@ public final class AircWaterRender {
 			double plane = cam.y >= sea ? sea + OFFSET : sea - OFFSET;
 			AircTopology t = v.topology;
 			for (int u = 0; u < t.units.length; u++) {
-				if (surface[t.unitPool[u]] >= sea - LEVEL_WITH_SEA) continue;
+				// The sea's sheet is taken out of every chamber whose own water does not stand at the sea's level: lower, and
+				// also higher (a hull lifted or heeled with water left in it: the sea's sheet lay in the cabin as a second
+				// water under the cabin's own, seen in the user's game). A chamber full to its top keeps it.
+				double own = surface[t.unitPool[u]];
+				if (own == Double.POSITIVE_INFINITY || Math.abs(own - sea) < LEVEL_WITH_SEA) continue;
 				int n = AircWaterline.cut(M, t.ox, t.oy, t.oz, t.units[u], sea, POLY, CORNER, ANGLE);
 				if (n < 3) continue;
 				if (!any) {
@@ -176,6 +199,24 @@ public final class AircWaterRender {
 					any = true;
 				}
 				// a fan round the first corner
+				for (int k = 1; k + 1 < n; k++) {
+					MASK.vertex(pose, (float) (POLY[0] - cam.x), (float) (plane - cam.y), (float) (POLY[2] - cam.z)).endVertex();
+					MASK.vertex(pose, (float) (POLY[3 * k] - cam.x), (float) (plane - cam.y), (float) (POLY[3 * k + 2] - cam.z)).endVertex();
+					MASK.vertex(pose, (float) (POLY[3 * k + 3] - cam.x), (float) (plane - cam.y), (float) (POLY[3 * k + 5] - cam.z)).endVertex();
+				}
+			}
+			// ... and out of the hull's see-through blocks themselves (a pane of glass at the waterline is no chamber, and the
+			// sea's sheet lay inside it: seen in the user's game)
+			int[] f = v.faces;
+			for (int i = 0; i + 5 < f.length; i += 6) {
+				if (f[i + 5] >= 0 || (i >= 6 && f[i] == f[i - 6] && f[i + 1] == f[i - 5] && f[i + 2] == f[i - 4])) continue;
+				double x0 = t.ox + f[i], y0 = t.oy + f[i + 1], z0 = t.oz + f[i + 2];
+				int n = AircWaterline.cut(M, x0, y0, z0, x0 + 1, y0 + 1, z0 + 1, sea, POLY, CORNER, ANGLE);
+				if (n < 3) continue;
+				if (!any) {
+					MASK.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION);
+					any = true;
+				}
 				for (int k = 1; k + 1 < n; k++) {
 					MASK.vertex(pose, (float) (POLY[0] - cam.x), (float) (plane - cam.y), (float) (POLY[2] - cam.z)).endVertex();
 					MASK.vertex(pose, (float) (POLY[3 * k] - cam.x), (float) (plane - cam.y), (float) (POLY[3 * k + 2] - cam.z)).endVertex();
@@ -239,7 +280,9 @@ public final class AircWaterRender {
 				lit = t;
 				into = WATER;
 				surfaces(level, v, t, still, tint);
-				faces(level, v, t, mc.getTextureAtlas(InventoryMenu.BLOCK_ATLAS).apply(OVERLAY), tint);
+				// (only for a camera that is not in the sea itself: from out in the water these faces showed as pale sheets
+				// on the hull, seen in the user's game)
+				if (e.getCamera().getFluidInCamera() != net.minecraft.world.level.material.FogType.WATER) faces(level, v, t, mc.getTextureAtlas(InventoryMenu.BLOCK_ATLAS).apply(OVERLAY), tint);
 				into = SPRAY;
 				if (AircConfig.effects()) streams(level, world, v, t, flowing, still, tint, (level.getGameTime() % 24000L + e.getPartialTick()) * 0.05);
 			}
@@ -313,21 +356,73 @@ public final class AircWaterRender {
 				// (the brighter of the light at the surface and just over it: a cell cut thin against a wall is not left dark)
 				int la = light(level, sx / n, y, sz / n), lb = light(level, sx / n, y + 0.6, sz / n);
 				int light = Math.max(la & 0xFFFF, lb & 0xFFFF) | Math.max(la >>> 16, lb >>> 16) << 16;
-				boolean reverse = (turn < 0) != above;
-				for (int k = 1; k + 1 < n; k += 2) {
-					CORNERS[0] = 0;
-					CORNERS[1] = k;
-					CORNERS[2] = k + 1;
-					CORNERS[3] = Math.min(k + 2, n - 1);
-					for (int c = 0; c < 4; c++) {
-						int at = CORNERS[reverse ? 3 - c : c];
-						double x = POLY[3 * at], z = POLY[3 * at + 2];
-						// where the corner lies in its cell of the ship: the texture's place
-						double lu = inverse[4 * ua] * x + inverse[4 * ua + 1] * y + inverse[4 * ua + 2] * z + inverse[4 * ua + 3] - cu;
-						double lv = inverse[4 * va] * x + inverse[4 * va + 1] * y + inverse[4 * va + 2] * z + inverse[4 * va + 3] - cv;
-						lu = lu < 0 ? 0 : lu > 1 ? 1 : lu;
-						lv = lv < 0 ? 0 : lv > 1 ? 1 : lv;
-						put(x, y, z, r, g, bl, 255, sprite.getU(lu * 16), sprite.getV(lv * 16), light, 0, ny, 0);
+				// Both ways round: whichever faces the camera is drawn, the other is culled. (Choosing one by which way the
+				// corners ran left pieces of a heeled ship's water undrawn: seen in the user's game.)
+				for (int way = 0; way < 2; way++) {
+					boolean reverse = way == 1;
+					for (int k = 1; k + 1 < n; k += 2) {
+						CORNERS[0] = 0;
+						CORNERS[1] = k;
+						CORNERS[2] = k + 1;
+						CORNERS[3] = Math.min(k + 2, n - 1);
+						for (int c = 0; c < 4; c++) {
+							int at = CORNERS[reverse ? 3 - c : c];
+							double x = POLY[3 * at], z = POLY[3 * at + 2];
+							// where the corner lies in its cell of the ship: the texture's place
+							double lu = inverse[4 * ua] * x + inverse[4 * ua + 1] * y + inverse[4 * ua + 2] * z + inverse[4 * ua + 3] - cu;
+							double lv = inverse[4 * va] * x + inverse[4 * va + 1] * y + inverse[4 * va + 2] * z + inverse[4 * va + 3] - cv;
+							lu = lu < 0 ? 0 : lu > 1 ? 1 : lu;
+							lv = lv < 0 ? 0 : lv > 1 ? 1 : lv;
+							put(x, y, z, r, g, bl, 255, sprite.getU(lu * 16), sprite.getV(lv * 16), light, 0, ny, 0);
+						}
+					}
+				}
+			}
+		}
+		// the water of a room, drawn on into the near half of the cell of a block beside it that does not fill its cell (a
+		// shut door, a slab on edge, a panel); the block itself hides what of it lies behind it
+		int[] part = v.part;
+		for (int i = 0; i + 2 < part.length; i += 3) {
+			int gx = part[i], gy = part[i + 1], gz = part[i + 2];
+			if (t.unitAt(gx, gy, gz) != AircTopology.CELL_SOLID) continue;
+			boolean drawn = false;
+			for (int pass = 0; pass < 3 && !drawn; pass++) {
+				int axis = pass == 0 ? 0 : pass == 1 ? 2 : 1;
+				for (int d = -1; d <= 1; d += 2) {
+					int near = t.unitAt(gx + (axis == 0 ? d : 0), gy + (axis == 1 ? d : 0), gz + (axis == 2 ? d : 0));
+					if (near < 0) continue;
+					double y = surface[t.unitPool[near]];
+					if (Double.isInfinite(y) || (!Double.isNaN(v.seaY) && Math.abs(y - v.seaY) < LEVEL_WITH_SEA)) continue;
+					double lo = d < 0 ? 0.0 : 0.5, hi = lo + 0.5;
+					double x0 = t.ox + gx + (axis == 0 ? lo : 0), y0 = t.oy + gy + (axis == 1 ? lo : 0), z0 = t.oz + gz + (axis == 2 ? lo : 0);
+					double x1 = t.ox + gx + (axis == 0 ? hi : 1), y1 = t.oy + gy + (axis == 1 ? hi : 1), z1 = t.oz + gz + (axis == 2 ? hi : 1);
+					int n = AircWaterline.cut(M, x0, y0, z0, x1, y1, z1, y, POLY, CORNER, ANGLE);
+					if (n < 3) continue;
+					drawn = true;
+					double sx = 0, sz = 0;
+					for (int k = 0; k < n; k++) {
+						sx += POLY[3 * k];
+						sz += POLY[3 * k + 2];
+					}
+					// (lit as the room's water beside it is)
+					int light = light(level, sx / n - M[axis] * d * 0.75, y + 0.3, sz / n - M[8 + axis] * d * 0.75);
+					double cu = (ua == 0 ? t.ox + gx : ua == 1 ? t.oy + gy : t.oz + gz), cv = (va == 0 ? t.ox + gx : va == 1 ? t.oy + gy : t.oz + gz);
+					for (int way = 0; way < 2; way++) {
+						for (int k = 1; k + 1 < n; k += 2) {
+							CORNERS[0] = 0;
+							CORNERS[1] = k;
+							CORNERS[2] = k + 1;
+							CORNERS[3] = Math.min(k + 2, n - 1);
+							for (int c = 0; c < 4; c++) {
+								int at = CORNERS[way == 1 ? 3 - c : c];
+								double x = POLY[3 * at], z = POLY[3 * at + 2];
+								double lu = inverse[4 * ua] * x + inverse[4 * ua + 1] * y + inverse[4 * ua + 2] * z + inverse[4 * ua + 3] - cu;
+								double lv = inverse[4 * va] * x + inverse[4 * va + 1] * y + inverse[4 * va + 2] * z + inverse[4 * va + 3] - cv;
+								lu = lu < 0 ? 0 : lu > 1 ? 1 : lu;
+								lv = lv < 0 ? 0 : lv > 1 ? 1 : lv;
+								put(x, y, z, r, g, bl, 255, sprite.getU(lu * 16), sprite.getV(lv * 16), light, 0, way == 0 ? 1 : -1, 0);
+							}
+						}
 					}
 				}
 			}

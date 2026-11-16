@@ -161,6 +161,7 @@
     "client": [
         "client.MixinCameraAircDry",
         "client.MixinParticleEngineAircDry",
+        "client.MixinParticleAircLight",
         "client.MixinEntityRendererAircLight",
         "cbc.MixinAutocannonImpactVisual",
         "cbc.MixinFlakImpactVisual",

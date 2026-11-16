@@ -27,10 +27,17 @@ public final class AircShipView {
 	 * outside: the world's water has no face there (it knows nothing of the ship), so it is drawn.
 	 */
 	public final int[] faces;
+	/**
+	 * Client: the cells of the grid (x y z each) whose block holds water out without filling its cell: a shut door, a slab, a
+	 * panel. They are hull to the chambers, a whole cell each; the water of the room beside one is drawn on into the near
+	 * half of its cell, up to the block itself (else a strip of dry floor lay along every shut door of a flooded room).
+	 */
+	public final int[] part;
 	public final double minX, minY, minZ, maxX, maxY, maxZ;
 
-	public AircShipView(long shipId, AircTopology topology, double[] surfaceY, double[] water, double[] toShip, double[] toWorld, double seaY, int[] faces) {
+	public AircShipView(long shipId, AircTopology topology, double[] surfaceY, double[] water, double[] toShip, double[] toWorld, double seaY, int[] faces, int[] part) {
 		this.faces = faces;
+		this.part = part;
 		this.shipId = shipId;
 		this.topology = topology;
 		this.surfaceY = surfaceY;
@@ -82,6 +89,12 @@ public final class AircShipView {
 		int q = poolOfCell(lx - fx < 0.5 ? gx - 1 : gx + 1, gy, gz);
 		if (q < 0) q = poolOfCell(gx, ly - fy < 0.5 ? gy - 1 : gy + 1, gz);
 		if (q < 0) q = poolOfCell(gx, gy, lz - fz < 0.5 ? gz - 1 : gz + 1);
+		// ... and failing those, the pool on any other side. A step of a stair between two decks stands in a cell with hull on
+		// the three nearer sides; with no chamber found there the world's water ruled, and under the waterline that is the sea:
+		// someone on the stairs was slowed as if wading (seen in the user's game).
+		if (q < 0) q = poolOfCell(lx - fx < 0.5 ? gx + 1 : gx - 1, gy, gz);
+		if (q < 0) q = poolOfCell(gx, ly - fy < 0.5 ? gy + 1 : gy - 1, gz);
+		if (q < 0) q = poolOfCell(gx, gy, lz - fz < 0.5 ? gz + 1 : gz - 1);
 		return q;
 	}
 

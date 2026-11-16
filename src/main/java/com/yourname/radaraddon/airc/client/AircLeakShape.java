@@ -44,7 +44,7 @@ final class AircLeakShape {
 	boolean compute(AircTopology t, int portal, float flow, double[] m, double[] inv, double[] surface, double seaY) {
 		sections = 0;
 		landing = 0;
-		if (portal < 0 || portal >= t.portals.length || !(Math.abs(flow) > 0.02f)) return false;
+		if (portal < 0 || portal >= t.portals.length || !(Math.abs(flow) > 0.004f)) return false;
 		AircPortal p = t.portals[portal];
 		int from = flow > 0 ? p.a : p.b, to = flow > 0 ? p.b : p.a;
 		double sign = flow > 0 ? 1 : -1;
@@ -77,7 +77,9 @@ final class AircLeakShape {
 			low = Math.min(low, wet[3 * k + 1]);
 			high = Math.max(high, wet[3 * k + 1]);
 		}
-		if (!floor && high - low < 0.01) return false;
+		// (a step of a few millimetres between two waters is still drawn: left out, the edge of the floor showed as a slit
+		// between a room's water and the lower water of the passage it runs into)
+		if (!floor && high - low < 0.002) return false;
 		lowY = low;
 		// its area and its middle (a fan round the first corner)
 		double sx = 0, sy = 0, sz = 0, sum = 0;
