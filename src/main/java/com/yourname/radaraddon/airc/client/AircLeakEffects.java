@@ -74,7 +74,7 @@ final class AircLeakEffects {
 						for (int d = 0; d < thrown; d++) {
 							int k = random.nextInt(n);
 							double bx = LEAK.ty[k] * LEAK.az - LEAK.tz[k] * LEAK.ay, by = LEAK.tz[k] * LEAK.ax - LEAK.tx[k] * LEAK.az, bz = LEAK.tx[k] * LEAK.ay - LEAK.ty[k] * LEAK.ax;
-							double angle = random.nextDouble() * Math.PI * 2, ca = Math.cos(angle), sa = Math.sin(angle), r = half * Math.max(LEAK.scale[k], 0.7) * 1.08;
+							double angle = random.nextDouble() * Math.PI * 2, ca = Math.cos(angle), sa = Math.sin(angle), r = half * AircLeakShape.spread(k) * 1.08;
 							double ox = ca * LEAK.ax + sa * bx, oy = ca * LEAK.ay + sa * by, oz = ca * LEAK.az + sa * bz, sp = LEAK.speed[k] * (0.75 + random.nextDouble() * 0.3), out = 0.4 + random.nextDouble() * 1.8;
 							spawn(LEAK.px[k] + ox * r, LEAK.py[k] + oy * r, LEAK.pz[k] + oz * r, LEAK.tx[k] * sp + ox * out, LEAK.ty[k] * sp + oy * out + 0.4, LEAK.tz[k] * sp + oz * out, end, 30, 0.05f + random.nextFloat() * 0.07f,
 									light(level, v, LEAK.px[k], LEAK.py[k], LEAK.pz[k]), false);
