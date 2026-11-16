@@ -2318,6 +2318,7 @@ public class RadarAddonMod {
       com.yourname.radaraddon.ai.ship.core.ShipCoreRegistry.register(bus); // SH-2 ship AI core block
       com.yourname.radaraddon.ai.ground.core.GroundCoreRegistry.register(bus); // GV-1 ground AI core block (PL-007)
       com.yourname.radaraddon.vehicle.ladder.BoardingLadderRegistry.register(bus);
+      com.yourname.radaraddon.airc.game.AircRegistry.register(bus); // AIRC: bilge pump (new ids: airc_pump)
       com.yourname.radaraddon.munitions.heavy.HeavyBombRegistry.register(bus);
       com.yourname.radaraddon.munitions.kg.KgBombRegistry.register(bus);
       com.yourname.radaraddon.antimissile.AmRegistry.register(bus);
