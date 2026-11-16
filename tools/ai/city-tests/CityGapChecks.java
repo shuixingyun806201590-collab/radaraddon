@@ -59,7 +59,8 @@ final class CityGapChecks {
         for (int k = 0; k < size * size; k++) {
             int x = x0 + k % size, z = z0 + k / size;
             long c = CityPlan.cell(x, z);
-            if (plan.street.containsKey(c)) { dist[k] = 0; queue[tail++] = k; land[k] = true; continue; }
+            // CITY-41: a yard path is a way on foot into the block, not a street: not reached from, but ground of a patch
+            if (plan.street.containsKey(c) && !plan.yardPaths.contains(c)) { dist[k] = 0; queue[tail++] = k; land[k] = true; continue; }
             land[k] = (s.water(x, z) <= s.ground(x, z) || plan.ponds.contains(c)) && !works.contains(c);   // the land as it lay (not ground made over the water)
         }
         while (head < tail) {
