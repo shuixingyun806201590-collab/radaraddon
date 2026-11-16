@@ -382,6 +382,14 @@ public final class AircWorld {
 		}
 		s.topology = t;
 		s.faces = server ? new int[0] : faces(t, s.clearBlocks);
+		s.pocket = new boolean[t.pools()];
+		for (int q = 0; q < s.pocket.length; q++) s.pocket[q] = t.poolVolume[q] <= 4.5;
+		for (AircPortal p : t.portals) {
+			if (t.internal(p)) continue;
+			int a = t.poolA(p), b = t.poolB(p);
+			if (a >= 0) s.pocket[a] = false;
+			if (b >= 0) s.pocket[b] = false;
+		}
 		s.clearBlocks = null;
 		s.signature = signature(t);
 		// the client keeps what it had until the server speaks of the new pools (and has nothing until it has spoken once)
@@ -538,7 +546,16 @@ public final class AircWorld {
 		// tenth of it is taken away each tick. This water is not accounted for anywhere: it is simply gone.
 		for (int q = 0; q < t.pools(); q++) {
 			double w = s.water.water[q];
-			if (!(w > 0) || w >= Math.min(0.002 * t.poolVolume[q], 0.25)) continue;
+			if (!(w > 0)) continue;
+			// (a pocket of a few cells with no opening at all, shut in between blocks standing in a room: whatever water
+			// it was given when the room was cut anew can never leave it, and showed as a square of water round a seat or a
+			// radio set in a dry cabin, seen in the user's game. It holds none.)
+			if (q < s.pocket.length && s.pocket[q]) {
+				s.water.set(t, q, 0);
+				s.unsent = s.unsaved = true;
+				continue;
+			}
+			if (w >= Math.min(0.002 * t.poolVolume[q], 0.25)) continue;
 			s.water.set(t, q, w < 1.0e-3 ? 0 : w * 0.9);
 			s.unsent = s.unsaved = true;
 		}
