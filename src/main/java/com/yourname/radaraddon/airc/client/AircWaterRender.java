@@ -58,13 +58,16 @@ public final class AircWaterRender {
 	private static final double FAR = 160.0;
 	private static final ResourceLocation STILL = new ResourceLocation("block/water_still"), FLOWING = new ResourceLocation("block/water_flow"), OVERLAY = new ResourceLocation("block/water_overlay");
 	private static final double[] FACE = new double[12], CUT = new double[24];
-	private static final BufferBuilder MASK = new BufferBuilder(1 << 14), WATER = new BufferBuilder(1 << 16);
+	private static final BufferBuilder MASK = new BufferBuilder(1 << 14), WATER = new BufferBuilder(1 << 16), SPRAY = new BufferBuilder(1 << 16);
+	/** The buffer in hand: the standing water (surfaces, faces) first, then what lies on and over it (streams, foam, drops), each sorted in itself. A translucent face writes depth even where it is clear, so foam drawn before the surface under it would cut a hole in the water. */
+	private static BufferBuilder into = WATER;
 	private static final double[] CORNER = new double[24], POLY = new double[18], ANGLE = new double[6], M = new double[12], SCRATCH = new double[8];
 	private static final Long2ObjectOpenHashMap<double[]> GUESS = new Long2ObjectOpenHashMap<>();
 	private static final AircLeakShape LEAK = new AircLeakShape();
 	private static final BlockPos.MutableBlockPos AT = new BlockPos.MutableBlockPos();
 	private static final double[] RING = new double[AircLeakShape.MOST * 24];
 	private static final int[] RING_LIGHT = new int[AircLeakShape.MOST];
+	private static final double[] MID = new double[AircLeakShape.MOST * 3];
 	private static final int[] CORNERS = new int[4];
 	private static double[] surface = new double[0];
 	private static double[] inverse;
@@ -213,39 +216,37 @@ public final class AircWaterRender {
 		camZ = cam.z;
 		TextureAtlasSprite still = mc.getTextureAtlas(InventoryMenu.BLOCK_ATLAS).apply(STILL), flowing = mc.getTextureAtlas(InventoryMenu.BLOCK_ATLAS).apply(FLOWING);
 		RenderType type = RenderType.translucent();
-		boolean any = false;
 		int tint = 0x3F76E4;
-		for (AircShipView v : views) {
-			AircTopology t = v.topology;
-			int[] flowing0 = world.flowPortals(v.shipId);
-			boolean wet = flowing0.length > 0 || v.faces.length > 0;
-			for (int q = 0; q < t.pools() && !wet; q++) wet = v.surfaceY[q] != Double.NEGATIVE_INFINITY && v.surfaceY[q] != Double.POSITIVE_INFINITY;
-			if (!wet || !inSight(e, v, cam) || !frameMap(level, v)) continue;
-			inverse = AircWorld.inverse(M);
-			if (inverse == null) continue;
-			frameSurface(v);
-			if (!any) {
-				WATER.begin(type.mode(), type.format());
-				any = true;
+		WATER.begin(type.mode(), type.format());
+		SPRAY.begin(type.mode(), type.format());
+		try {
+			for (AircShipView v : views) {
+				AircTopology t = v.topology;
+				int[] flowing0 = world.flowPortals(v.shipId);
+				boolean wet = flowing0.length > 0 || v.faces.length > 0;
+				for (int q = 0; q < t.pools() && !wet; q++) wet = v.surfaceY[q] != Double.NEGATIVE_INFINITY && v.surfaceY[q] != Double.POSITIVE_INFINITY;
+				if (!wet || !inSight(e, v, cam) || !frameMap(level, v)) continue;
+				inverse = AircWorld.inverse(M);
+				if (inverse == null) continue;
+				frameSurface(v);
+				tint = BiomeColors.getAverageWaterColor(level, AT.set((int) Math.floor(0.5 * (v.minX + v.maxX)), (int) Math.floor(0.5 * (v.minY + v.maxY)), (int) Math.floor(0.5 * (v.minZ + v.maxZ))));
+				into = WATER;
+				surfaces(level, v, t, still, tint);
+				faces(level, v, t, mc.getTextureAtlas(InventoryMenu.BLOCK_ATLAS).apply(OVERLAY), tint);
+				into = SPRAY;
+				if (AircConfig.effects()) streams(level, world, v, t, flowing, still, tint, (level.getGameTime() % 24000L + e.getPartialTick()) * 0.05);
 			}
-			tint = BiomeColors.getAverageWaterColor(level, AT.set((int) Math.floor(0.5 * (v.minX + v.maxX)), (int) Math.floor(0.5 * (v.minY + v.maxY)), (int) Math.floor(0.5 * (v.minZ + v.maxZ))));
-			surfaces(level, v, t, still, tint);
-			faces(level, v, t, mc.getTextureAtlas(InventoryMenu.BLOCK_ATLAS).apply(OVERLAY), tint);
-			if (AircConfig.effects()) streams(level, world, v, t, flowing, still, tint, (level.getGameTime() % 24000L + e.getPartialTick()) * 0.05);
+			into = SPRAY;
+			if (AircLeakEffects.count > 0) drops(e, still, tint);
+		} finally {
+			into = WATER;
+			type.end(WATER, RenderSystem.getVertexSorting());
+			type.end(SPRAY, RenderSystem.getVertexSorting());
 		}
-		if (AircLeakEffects.count > 0) {
-			if (!any) {
-				WATER.begin(type.mode(), type.format());
-				any = true;
-			}
-			drops(e, still, tint);
-		}
-		if (!any) return;
-		type.end(WATER, RenderSystem.getVertexSorting());
 	}
 
 	private static void put(double x, double y, double z, int r, int g, int b, int a, float u, float v, int light, float nx, float ny, float nz) {
-		WATER.vertex(pose, (float) (x - camX), (float) (y - camY), (float) (z - camZ)).color(r, g, b, a).uv(u, v).uv2(light).normal(normal, nx, ny, nz).endVertex();
+		into.vertex(pose, (float) (x - camX), (float) (y - camY), (float) (z - camZ)).color(r, g, b, a).uv(u, v).uv2(light).normal(normal, nx, ny, nz).endVertex();
 	}
 
 	/**
@@ -405,11 +406,18 @@ public final class AircWaterRender {
 			// every section's corners: the opening's shape, shrunk, set square to the way the water goes there
 			for (int c = 0; c < count; c++) {
 				double bx = s.ty[c] * s.az - s.tz[c] * s.ay, by = s.tz[c] * s.ax - s.tx[c] * s.az, bz = s.tx[c] * s.ay - s.ty[c] * s.ax, sc = s.scale[c];
+				// the stream is not a rod: it wavers, the more the farther from the opening, and its skin swells and thins
+				double sway = Math.min(c * 0.012, 0.09), wa = sway * Math.sin(seconds * 11.0 + c * 0.9 + i), wb = sway * Math.cos(seconds * 8.3 + c * 1.3 + i * 2.1);
+				double cx = s.px[c] + wa * s.ax + wb * bx, cy = s.py[c] + wa * s.ay + wb * by, cz = s.pz[c] + wa * s.az + wb * bz;
+				if (c > 0) sc *= 1.0 + 0.10 * Math.sin(seconds * 14.0 - c * 1.7 + i);
+				MID[3 * c] = cx;
+				MID[3 * c + 1] = cy;
+				MID[3 * c + 2] = cz;
 				for (int k = 0; k < n; k++) {
 					int o = (c * 8 + k) * 3;
-					RING[o] = s.px[c] + sc * (s.along[k] * s.ax + s.up[k] * bx);
-					RING[o + 1] = s.py[c] + sc * (s.along[k] * s.ay + s.up[k] * by);
-					RING[o + 2] = s.pz[c] + sc * (s.along[k] * s.az + s.up[k] * bz);
+					RING[o] = cx + sc * (s.along[k] * s.ax + s.up[k] * bx);
+					RING[o + 1] = cy + sc * (s.along[k] * s.ay + s.up[k] * by);
+					RING[o + 2] = cz + sc * (s.along[k] * s.az + s.up[k] * bz);
 				}
 				RING_LIGHT[c] = light(level, s.px[c], s.py[c], s.pz[c]);
 			}
@@ -422,7 +430,7 @@ public final class AircWaterRender {
 						int at = c == 0 ? 0 : c == 1 ? k : c == 2 ? k + 1 : k3;
 						if (side == 1) at = c == 0 ? k3 : c == 1 ? k + 1 : c == 2 ? k : 0;
 						float u = (float) Math.min(Math.max(s.along[at] + 0.5, 0), 1), w = (float) Math.min(Math.max(0.5 - s.up[at], 0), 1);
-						put(RING[3 * at], RING[3 * at + 1], RING[3 * at + 2], w0, w1, w2, 215, sprite.getU(u * 8), sprite.getV(w * 8), RING_LIGHT[0], (float) (side == 0 ? s.nx : -s.nx), (float) (side == 0 ? s.ny : -s.ny), (float) (side == 0 ? s.nz : -s.nz));
+						put(RING[3 * at], RING[3 * at + 1], RING[3 * at + 2], w0, w1, w2, 235, sprite.getU(u * 8), sprite.getV(w * 8), RING_LIGHT[0], (float) (side == 0 ? s.nx : -s.nx), (float) (side == 0 ? s.ny : -s.ny), (float) (side == 0 ? s.nz : -s.nz));
 					}
 				}
 			}
@@ -440,14 +448,14 @@ public final class AircWaterRender {
 					// outwards: from the section's middle to the edge's
 					double ox = 0.5 * (RING[a] + RING[b]) - s.px[c], oy = 0.5 * (RING[a + 1] + RING[b + 1]) - s.py[c], oz = 0.5 * (RING[a + 2] + RING[b + 2]) - s.pz[c], ol = Math.sqrt(ox * ox + oy * oy + oz * oz);
 					float fx = ol > 1.0e-6 ? (float) (ox / ol) : 0, fy = ol > 1.0e-6 ? (float) (oy / ol) : 1, fz = ol > 1.0e-6 ? (float) (oz / ol) : 0;
-					put(RING[a], RING[a + 1], RING[a + 2], r0, g0, b0, 205, sprite.getU(0), sprite.getV(v0 * 8), RING_LIGHT[c], fx, fy, fz);
-					put(RING[a2], RING[a2 + 1], RING[a2 + 2], r1, g1, b1, 205, sprite.getU(0), sprite.getV(v1 * 8), RING_LIGHT[c + 1], fx, fy, fz);
-					put(RING[b2], RING[b2 + 1], RING[b2 + 2], r1, g1, b1, 205, sprite.getU(u1 * 8), sprite.getV(v1 * 8), RING_LIGHT[c + 1], fx, fy, fz);
-					put(RING[b], RING[b + 1], RING[b + 2], r0, g0, b0, 205, sprite.getU(u1 * 8), sprite.getV(v0 * 8), RING_LIGHT[c], fx, fy, fz);
-					put(RING[b], RING[b + 1], RING[b + 2], r0, g0, b0, 205, sprite.getU(u1 * 8), sprite.getV(v0 * 8), RING_LIGHT[c], -fx, -fy, -fz);
-					put(RING[b2], RING[b2 + 1], RING[b2 + 2], r1, g1, b1, 205, sprite.getU(u1 * 8), sprite.getV(v1 * 8), RING_LIGHT[c + 1], -fx, -fy, -fz);
-					put(RING[a2], RING[a2 + 1], RING[a2 + 2], r1, g1, b1, 205, sprite.getU(0), sprite.getV(v1 * 8), RING_LIGHT[c + 1], -fx, -fy, -fz);
-					put(RING[a], RING[a + 1], RING[a + 2], r0, g0, b0, 205, sprite.getU(0), sprite.getV(v0 * 8), RING_LIGHT[c], -fx, -fy, -fz);
+					put(RING[a], RING[a + 1], RING[a + 2], r0, g0, b0, 232, sprite.getU(0), sprite.getV(v0 * 8), RING_LIGHT[c], fx, fy, fz);
+					put(RING[a2], RING[a2 + 1], RING[a2 + 2], r1, g1, b1, 232, sprite.getU(0), sprite.getV(v1 * 8), RING_LIGHT[c + 1], fx, fy, fz);
+					put(RING[b2], RING[b2 + 1], RING[b2 + 2], r1, g1, b1, 232, sprite.getU(u1 * 8), sprite.getV(v1 * 8), RING_LIGHT[c + 1], fx, fy, fz);
+					put(RING[b], RING[b + 1], RING[b + 2], r0, g0, b0, 232, sprite.getU(u1 * 8), sprite.getV(v0 * 8), RING_LIGHT[c], fx, fy, fz);
+					put(RING[b], RING[b + 1], RING[b + 2], r0, g0, b0, 232, sprite.getU(u1 * 8), sprite.getV(v0 * 8), RING_LIGHT[c], -fx, -fy, -fz);
+					put(RING[b2], RING[b2 + 1], RING[b2 + 2], r1, g1, b1, 232, sprite.getU(u1 * 8), sprite.getV(v1 * 8), RING_LIGHT[c + 1], -fx, -fy, -fz);
+					put(RING[a2], RING[a2 + 1], RING[a2 + 2], r1, g1, b1, 232, sprite.getU(0), sprite.getV(v1 * 8), RING_LIGHT[c + 1], -fx, -fy, -fz);
+					put(RING[a], RING[a + 1], RING[a + 2], r0, g0, b0, 232, sprite.getU(0), sprite.getV(v0 * 8), RING_LIGHT[c], -fx, -fy, -fz);
 				}
 			}
 			if (s.landing != 0) foam(t, s, still, tr, tg, tb, RING_LIGHT[count - 1], seconds + i * 1.7);
@@ -456,7 +464,7 @@ public final class AircWaterRender {
 
 	/** A colour of the water made whiter the faster the water goes (it is broken and full of air). */
 	private static int white(int c, double speed) {
-		double w = Math.min(Math.max(0.28 + speed * 0.05, 0.28), 0.75);
+		double w = Math.min(Math.max(0.12 + speed * 0.035, 0.12), 0.5);
 		return (int) (c + (255 - c) * w);
 	}
 
@@ -476,6 +484,16 @@ public final class AircWaterRender {
 				if (AircLeakShape.solidAt(t, inverse, s.landX + cos * reach, y + 0.1, s.landZ + sin * reach)) reach = 0.12;
 			}
 			double x = s.landX + cos * reach, z = s.landZ + sin * reach;
+			if (onWater && above) for (int ring = 0; ring < 3; ring++) {
+				// rings running out over the water from where it lands, fading as they go
+				double phase = (seconds * 0.9 + ring / 3.0) % 1.0, r0 = radius * (0.6 + 2.6 * phase), r1 = r0 + 0.22, next = (k + 1) * Math.PI / 4 + seconds * 0.6;
+				if (k == 8 || AircLeakShape.solidAt(t, inverse, s.landX + cos * r1, y + 0.1, s.landZ + sin * r1) || AircLeakShape.solidAt(t, inverse, s.landX + Math.cos(next) * r1, y + 0.1, s.landZ + Math.sin(next) * r1)) continue;
+				int fade = (int) (150 * (1 - phase) * Math.min(phase * 5, 1));
+				put(s.landX + cos * r0, y, s.landZ + sin * r0, 255, 255, 255, fade, mu, mv, light, 0, 1, 0);
+				put(s.landX + cos * r1, y, s.landZ + sin * r1, 255, 255, 255, 0, mu, mv, light, 0, 1, 0);
+				put(s.landX + Math.cos(next) * r1, y, s.landZ + Math.sin(next) * r1, 255, 255, 255, 0, mu, mv, light, 0, 1, 0);
+				put(s.landX + Math.cos(next) * r0, y, s.landZ + Math.sin(next) * r0, 255, 255, 255, fade, mu, mv, light, 0, 1, 0);
+			}
 			if (k > 0) {
 				// a three-cornered piece from the middle (white) to two points of the rim (clear); the other way round from under
 				double ax = above ? px : x, az = above ? pz : z, bx = above ? x : px, bz = above ? z : pz;
@@ -501,12 +519,22 @@ public final class AircWaterRender {
 			float age = Math.min((AircLeakEffects.AGE[i] + partial) / AircLeakEffects.LIFE[i], 1), size = AircLeakEffects.SIZE[i];
 			int alpha;
 			if (AircLeakEffects.MIST[i]) {
-				size *= 1 + 1.5f * age;
-				alpha = (int) (60 * (1 - age) * Math.min(age * 6, 1));
+				size *= 1 + 1.2f * age;
+				alpha = (int) (120 * (1 - age) * Math.min(age * 6, 1));
 			} else alpha = (int) (235 * Math.min((1 - age) * 2.5f, 1));
 			if (alpha <= 2) continue;
 			int rr = AircLeakEffects.MIST[i] ? 255 : r, gg = AircLeakEffects.MIST[i] ? 255 : g, bb = AircLeakEffects.MIST[i] ? 255 : b, light = AircLeakEffects.LIGHT[i];
 			double lx = left.x() * size, ly = left.y() * size, lz = left.z() * size, ux = up.x() * size, uy = up.y() * size, uz = up.z() * size;
+			if (!AircLeakEffects.MIST[i]) {
+				// a drop is drawn out along its flight
+				double fx = AircLeakEffects.X[i] - AircLeakEffects.X0[i], fy = AircLeakEffects.Y[i] - AircLeakEffects.Y0[i], fz = AircLeakEffects.Z[i] - AircLeakEffects.Z0[i], fl = Math.sqrt(fx * fx + fy * fy + fz * fz);
+				if (fl > 0.02) {
+					double stretch = (size + Math.min(fl * 0.45, 0.22)) / fl;
+					ux = fx * stretch;
+					uy = fy * stretch;
+					uz = fz * stretch;
+				}
+			}
 			put(x - lx - ux, y - ly - uy, z - lz - uz, rr, gg, bb, alpha, u1, v1, light, -look.x(), -look.y(), -look.z());
 			put(x - lx + ux, y - ly + uy, z - lz + uz, rr, gg, bb, alpha, u1, v0, light, -look.x(), -look.y(), -look.z());
 			put(x + lx + ux, y + ly + uy, z + lz + uz, rr, gg, bb, alpha, u0, v0, light, -look.x(), -look.y(), -look.z());

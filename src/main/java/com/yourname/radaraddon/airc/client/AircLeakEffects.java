@@ -70,17 +70,17 @@ final class AircLeakEffects {
 						double x = LEAK.landX, y = LEAK.landY, z = LEAK.landZ, hit = LEAK.landSpeed;
 						int light = light(level, v, x, y + 0.3, z);
 						// thrown up and outwards, the harder the faster it lands; carried on a little the way the stream was going
-						int drops = (int) Math.min(7, 1 + flow * 2.5);
+						int drops = (int) Math.min(12, 2 + flow * 4);
 						double spread = 0.25 + 0.35 * LEAK.scale[n - 1] * Math.sqrt(LEAK.area), kick = Math.min(1.0 + 0.45 * hit, 6.0);
 						for (int d = 0; d < drops; d++) {
 							double angle = random.nextDouble() * Math.PI * 2, out = (0.3 + random.nextDouble()) * kick * 0.45, r = random.nextDouble() * spread;
 							spawn(x + Math.cos(angle) * r, y + 0.05, z + Math.sin(angle) * r, Math.cos(angle) * out + LEAK.landVx * 0.25, (0.35 + random.nextDouble() * 0.65) * kick, Math.sin(angle) * out + LEAK.landVz * 0.25, y - 0.02,
 									8 + random.nextInt(9), 0.045f + random.nextFloat() * 0.06f, light, false);
 						}
-						if (hit > 3.5 && flow > 0.3 && random.nextInt(2) == 0) {
+						for (int puff = hit > 6 ? 4 : 2; puff > 0 && hit > 2.0 && flow > 0.15; puff--) {
 							double angle = random.nextDouble() * Math.PI * 2;
 							spawn(x + Math.cos(angle) * spread * 0.6, y + 0.15, z + Math.sin(angle) * spread * 0.6, Math.cos(angle) * 0.5, 0.5 + random.nextDouble() * 0.5, Math.sin(angle) * 0.5, Double.NEGATIVE_INFINITY, 14 + random.nextInt(10),
-									0.28f + random.nextFloat() * 0.25f, light, true);
+									0.09f + random.nextFloat() * 0.10f, light, true);
 						}
 						if (LEAK.landing == 1 && random.nextInt(3) == 0) level.addParticle(ParticleTypes.BUBBLE, x + (random.nextDouble() - 0.5) * spread, y - 0.3 - random.nextDouble() * 0.5, z + (random.nextDouble() - 0.5) * spread, 0, 0.05, 0);
 						double loud = flow * (0.4 + 0.15 * hit);
@@ -92,7 +92,12 @@ final class AircLeakEffects {
 						}
 					}
 					// a fast jet tears: drops fly off it along its way
-					if (LEAK.speed[0] > 4 && n > 2 && random.nextInt(2) == 0) {
+					if (LEAK.speed[0] > 5 && random.nextInt(3) == 0) {
+						// and a breath of mist where it bursts in
+						spawn(LEAK.px[0] + LEAK.nx * 0.4, LEAK.py[0], LEAK.pz[0] + LEAK.nz * 0.4, LEAK.nx * 1.5 + (random.nextDouble() - 0.5), 0.3 + random.nextDouble() * 0.6, LEAK.nz * 1.5 + (random.nextDouble() - 0.5), Double.NEGATIVE_INFINITY,
+								12 + random.nextInt(8), 0.08f + random.nextFloat() * 0.08f, light(level, v, LEAK.px[0] + LEAK.nx * 0.5, LEAK.py[0], LEAK.pz[0] + LEAK.nz * 0.5), true);
+					}
+					if (LEAK.speed[0] > 3 && n > 2) {
 						int k = 1 + random.nextInt(n - 2);
 						double v0 = LEAK.speed[k] * 0.8;
 						spawn(LEAK.px[k], LEAK.py[k], LEAK.pz[k], LEAK.tx[k] * v0 + (random.nextDouble() - 0.5) * 1.6, LEAK.ty[k] * v0 + random.nextDouble() * 1.2, LEAK.tz[k] * v0 + (random.nextDouble() - 0.5) * 1.6,
