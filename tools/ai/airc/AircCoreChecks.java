@@ -47,6 +47,7 @@ public final class AircCoreChecks {
 		shipGroundTruth();
 		AircPoolChecks.run();
 		dryCabins();
+		AircFlowChecks.run();
 		kernelPathsAndPose();
 		capsizeAndLimits();
 		poolLevelRoundTrip();

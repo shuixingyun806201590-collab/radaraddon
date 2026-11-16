@@ -7,6 +7,7 @@ import com.yourname.radaraddon.airc.AircSegmenter;
 import com.yourname.radaraddon.airc.AircTopology;
 
 import java.util.Arrays;
+import java.util.Locale;
 
 /**
  * AIRC-1 benchmark (python tools/ai/test_airc_core.py --bench): curved warship hulls (AircTestShips) of about a million grid cells and
@@ -230,6 +231,89 @@ public final class AircBench {
 		awkward("noise 96 x 40 x 96, half solid", noise(96, 40, 96, 0.5, 12));
 		awkward("sheets of air hanging 89 deep, 100 x 100 x 101", sheets(100, 100, 101, 9));
 		awkward("sheets of air hanging 200 deep, 40 x 212 x 101", sheets(40, 212, 101, 9));
+		flooding("ship A", AircTestShips.ship(300, 40, 50, 12).grid, 6);
+		flooding("ship C", AircTestShips.ship(360, 46, 56, 16).grid, 10);
 		if (!ok) System.exit(1);
+	}
+
+	/**
+	 * AIRC-2a: a hull holed below the waterline in `holes` places along its side, settling by the head and rolling as it floods,
+	 * the 60 s it takes most of its rooms to fill; and the same hull sound (a step then does no work).
+	 */
+	static void flooding(String name, AircGrid sound, int holes) {
+		AircTopology[] out = new AircTopology[1];
+		AircGrid g = sound.copy();
+		// a hole 2 x 2 through the plating low on one side, at even stations: the cells of a column from the side inwards until air
+		for (int k = 0; k < holes; k++) {
+			int x = AircGrid.PAD + (g.nx - 2 * AircGrid.PAD) * (2 * k + 1) / (2 * holes);
+			for (int y = AircGrid.PAD + 4; y < AircGrid.PAD + 6; y++) for (int dx = 0; dx < 2; dx++) {
+				boolean plating = false;
+				for (int z = 0; z < g.nz / 2; z++) {
+					if (g.solid(x + dx, y, z)) {
+						plating = true;
+						g.set(x + dx, y, z, false);
+					} else if (plating) break;
+				}
+			}
+		}
+		AircSegmenter seg = new AircSegmenter(g);
+		while (!seg.step(Long.MAX_VALUE)) {
+			// some stages end a call early
+		}
+		AircTopology t = seg.result();
+		AircSegmenter seg0 = new AircSegmenter(sound);
+		while (!seg0.step(Long.MAX_VALUE)) {
+			// some stages end a call early
+		}
+		AircTopology t0 = seg0.result();
+		com.yourname.radaraddon.airc.AircParams par = com.yourname.radaraddon.airc.AircParams.of(10.0, 60.0);
+		com.yourname.radaraddon.airc.AircFlowReport rep = new com.yourname.radaraddon.airc.AircFlowReport();
+		long best = Long.MAX_VALUE, worstStep = 0, soundNs = Long.MAX_VALUE;
+		int unknowns = 0, active = 0, mostSolves = 0;
+		long solves = 0;
+		double filled = 0;
+		boolean converged = true;
+		final int steps = 1200;
+		long[] stepMin = new long[steps];
+		Arrays.fill(stepMin, Long.MAX_VALUE);
+		for (int run = 0; run < 7; run++) {
+			com.yourname.radaraddon.airc.AircState st = com.yourname.radaraddon.airc.AircState.dry(t);
+			com.yourname.radaraddon.airc.AircFlow flow = new com.yourname.radaraddon.airc.AircFlow();
+			long total = 0;
+			for (int s = 0; s < steps; s++) {
+				double time = s * 0.05;
+				AircPose pose = AircPose.ofAngles(0.12 * Math.sin(time * 2 * Math.PI / 9.0), 0.0004 * time, 0, t.nx * 0.5, t.ny * 0.5, t.nz * 0.5, t.ny * 0.5 - AircGrid.PAD - 9 - 0.05 * time);
+				long a = System.nanoTime();
+				flow.step(t, st, pose, par, 0.05, rep);
+				long ns = System.nanoTime() - a;
+				total += ns;
+				stepMin[s] = Math.min(stepMin[s], ns);
+				if (run == 0) {
+					unknowns = Math.max(unknowns, rep.unknowns);
+					active = Math.max(active, rep.active);
+					mostSolves = Math.max(mostSolves, rep.solves);
+					solves += rep.solves;
+					converged &= rep.converged;
+				}
+			}
+			if (run == 0) filled = st.totalWater(t) / t.bvh.totalVolume();
+			if (run >= 2) best = Math.min(best, total);
+			com.yourname.radaraddon.airc.AircState st0 = com.yourname.radaraddon.airc.AircState.dry(t0);
+			com.yourname.radaraddon.airc.AircFlow flow0 = new com.yourname.radaraddon.airc.AircFlow();
+			long a = System.nanoTime();
+			for (int s = 0; s < steps; s++) {
+				double time = s * 0.05;
+				flow0.step(t0, st0, AircPose.ofAngles(0.12 * Math.sin(time * 2 * Math.PI / 9.0), 0, 0, t.nx * 0.5, t.ny * 0.5, t.nz * 0.5, t.ny * 0.5 - AircGrid.PAD - 9), par, 0.05, rep);
+			}
+			if (run >= 2) soundNs = Math.min(soundNs, System.nanoTime() - a);
+		}
+		for (long ns : stepMin) worstStep = Math.max(worstStep, ns);
+		System.out.printf(Locale.ROOT, "%s flooding through %d holes: %d pools, up to %d openings flowing and %d unknowns, %.2f solves a step (at most %d), %.0f%% of the hull full of water after 60 s%n", name, holes, t.pools(), active, unknowns,
+				solves / (double) steps, mostSolves, 100 * filled);
+		System.out.printf(Locale.ROOT, "   a step %.1f us on average, the longest %.1f us; the sound hull %.2f us a step%n", best / 1.0e3 / steps, worstStep / 1.0e3, soundNs / 1.0e3 / steps);
+		budget(converged, name + " flooding: every step converges");
+		budget(best / 1.0e3 / steps <= 300, name + " flooding: a step <= 300 us on average");
+		budget(worstStep / 1.0e3 <= 1500, name + " flooding: the longest step <= 1.5 ms");
+		budget(soundNs / 1.0e3 / steps <= 2.0, name + " sound: a step <= 2 us");
 	}
 }

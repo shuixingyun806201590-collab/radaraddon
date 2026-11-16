@@ -5,6 +5,8 @@ Layers, all on the real production classes of src/main/java/com/yourname/radarad
   1. tools/ai/airc/AircCoreChecks.java: the clip kernel against an independent column integral and a 60-digit closed form; the
      classifier against a naive re-implementation of the card's rule and brute-force invariants; hydrostatics against the wedge
      formulas; equilibrium, GM, the free-surface correction and the angle of loll against closed forms.
+     tools/ai/airc/AircFlowChecks.java (AIRC-2a, run from the same main): the flooding network against closed forms (an orifice,
+     Boyle's law, a chain of full rooms), the leak from an upper cabin into a lower one, and real segmented hulls with holes.
   2. Mutations of the production source: each must make the checks fail.
   3. --bench: tools/ai/airc/AircBench.java, the budgets of the card.
 
@@ -44,7 +46,7 @@ def tools():
 
 def build(javac, out, sources, main):
     """Compile the (possibly mutated) production sources with one test main; returns the compiler's stderr or ''."""
-    files = [str(p) for p in sources] + [str(TESTS / "AircTestShips.java"), str(TESTS / "AircPoolChecks.java"), str(TESTS / "AircCoreChecks.java")]
+    files = [str(p) for p in sources] + [str(TESTS / "AircTestShips.java"), str(TESTS / "AircPoolChecks.java"), str(TESTS / "AircFlowChecks.java"), str(TESTS / "AircCoreChecks.java")]
     if main != "AircCoreChecks":
         files.append(str(TESTS / (main + ".java")))
     r = subprocess.run([javac, "-nowarn", "-encoding", "UTF-8", "--release", "17", "-d", str(out)] + files, capture_output=True, text=True)
@@ -183,6 +185,31 @@ MUTATIONS = [
      "return -r[1] * mass / (mass + density * flooded);", "return -r[1];"),
     ("equilibrium accepts an unstable attitude", "AircStability.java",
      "if (small && restoring) {", "if (small) {"),
+    # ---- AIRC-2a: the flooding network (tools/ai/airc/AircFlowChecks.java) ----
+    ("2a: the drowned band takes the whole opening's area", "AircFlow.java",
+     "k0 * shape.areaBetween(lo, m1) / Math.sqrt(", "k0 * shape.area / Math.sqrt("),
+    ("2a: a full pool has no head over its top", "AircFlow.java",
+     "z0[q] = mode[q] == FULL ? top[q] + (vol0[q] / cap[q] - 1.0) / par.slot : phase[q];", "z0[q] = phase[q];"),
+    ("2a: a squeezed gas is left on its tangent", "AircFlow.java",
+     "if (changed == 0 && sysGroups > 0) changed = refine(par, dt, lk, rep);", "if (changed == 0 && sysGroups < 0) changed = refine(par, dt, lk, rep);"),
+    ("2a: trapped air does not seep away", "AircFlow.java",
+     "lk = Double.isInfinite(par.airLeakSeconds) ? 0 : dt / par.airLeakSeconds;", "lk = 0;"),
+    ("2a: an opening under the sea lets the air out", "AircFlow.java",
+     "fHi[f] >= Math.max(phase[q], 0)", "fHi[f] >= phase[q]"),
+    ("2a: the banded elimination leaves the gas columns out", "AircFlow.java",
+     "for (int j = n1; j < m; j++) a[r * m + j] -= f * a[c * m + j];", ""),
+    ("2a: trapped gas starts every step at one atmosphere", "AircFlow.java",
+     "gP0[k] = (gN0[k] + gEps[k]) / (gVa0[k] + gEps[k]);", "gP0[k] = 1.0;"),
+    ("2a: the jet's neutral height forgets the gas pressure", "AircFlow.java",
+     "double neutral = wH - gP;", "double neutral = wH;"),
+    ("2a: pieces of the level table flatter than the sliver are kept", "AircFlow.java",
+     "int gone = j + 1 < cnt - 1 ? j + 1 : j;", "if (true) break;\n\t\t\tint gone = j + 1 < cnt - 1 ? j + 1 : j;"),
+    ("2a: the line walk starts after eight solves, settled or not", "AircFlow.java",
+     "if (changed == 0) unsettled = 0;\n\t\t\telse unsettled++;", "unsettled++;"),
+    ("2a: the root sum drops the slope of the area", "AircPortalFlow.java",
+     "sum += (2.0 / 3.0) * alpha * (pow15(x1) - pow15(x0)) - (2.0 / 5.0) * k * (pow25(x1) - pow25(x0));", "sum += (2.0 / 3.0) * alpha * (pow15(x1) - pow15(x0));"),
+    ("2a: the level is solved to a loose tolerance", "AircFlow.java",
+     "boolean done = Math.abs(next - eta) <= 1.0e-13;", "boolean done = Math.abs(next - eta) <= 1.0e-6;"),
 ]
 
 
