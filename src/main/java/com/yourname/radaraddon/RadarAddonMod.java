@@ -2347,6 +2347,11 @@ public class RadarAddonMod {
       com.yourname.radaraddon.deadlystrike.DsFigurineLuckyAura.EFFECTS.register(bus);
       CREATIVE_MODE_TABS.register(bus);
       MianbaosModernwarfareMod.hook(bus);
+      // AIRC-3a: the switches of the air chambers (config/radaraddon-airc.toml, both sides).
+      net.minecraftforge.fml.ModLoadingContext.get().registerConfig(
+         net.minecraftforge.fml.config.ModConfig.Type.COMMON,
+         com.yourname.radaraddon.airc.game.AircConfig.SPEC,
+         com.yourname.radaraddon.airc.game.AircConfig.FILE);
       // PL-014 D3: per-world server switches for tactical radio / Milu support (serverconfig/radaraddon-radio-server.toml).
       net.minecraftforge.fml.ModLoadingContext.get().registerConfig(
          net.minecraftforge.fml.config.ModConfig.Type.SERVER,
