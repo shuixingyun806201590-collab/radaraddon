@@ -156,6 +156,40 @@ public final class AircWorld {
 		s.dirtyTick = tick;
 	}
 
+	/**
+	 * For the debug command: what the chambers make of a world point. Which ship, which cell of its grid, whether that cell is
+	 * hull, outside or a pool; and of the pool: its size, its water, where its surface stands, how many openings it has.
+	 */
+	public String describe(double x, double y, double z) {
+		for (AircShipState s : ships.values()) {
+			AircShipView v = s.view;
+			AircTopology t = s.topology;
+			if (v == null || t == null || x < v.minX || x > v.maxX || y < v.minY || y > v.maxY || z < v.minZ || z > v.maxZ) continue;
+			double[] l = new double[3];
+			v.toShip(x, y, z, l);
+			int gx = (int) Math.floor(l[0]) - t.ox, gy = (int) Math.floor(l[1]) - t.oy, gz = (int) Math.floor(l[2]) - t.oz;
+			int u = t.unitAt(gx, gy, gz);
+			String cell = String.format(java.util.Locale.ROOT, "ship %d, shipyard block %d %d %d: ", s.shipId, gx + t.ox, gy + t.oy, gz + t.oz);
+			if (u == AircTopology.CELL_SOLID) {
+				int q = v.poolAt(x, y, z);
+				return cell + "hull (a block that holds water out)" + (q < 0 ? "; no pool beside it" : "; counted to pool " + q);
+			}
+			if (u < 0) return cell + "outside the hull";
+			int q = t.unitPool[u], openings = 0, outside = 0;
+			for (AircPortal p : t.portals) {
+				if (t.internal(p)) continue;
+				int a = t.poolA(p), b = t.poolB(p);
+				if (a != q && b != q) continue;
+				openings++;
+				if (a < 0 || b < 0) outside++;
+			}
+			return cell + String.format(java.util.Locale.ROOT, "pool %d of %d, %.0f m3, %.3f m3 of water, surface at y %s (you asked at y %.2f), %d openings (%d to the outside)%s", q, t.pools(), t.poolVolume[q],
+					s.water == null ? Double.NaN : s.water.volume(t, q), Double.isInfinite(v.surfaceY[q]) ? (v.surfaceY[q] > 0 ? "full" : "none") : String.format(java.util.Locale.ROOT, "%.2f", v.surfaceY[q]), y, openings, outside,
+					q < s.pocket.length && s.pocket[q] ? ", a shut-in pocket" : "");
+		}
+		return "no ship's chambers here";
+	}
+
 	/** Lines for the debug command. */
 	public List<String> report() {
 		List<String> out = new ArrayList<>();
