@@ -74,6 +74,28 @@ public final class VsPhysics {
 		return true;
 	}
 
+   /**
+    * AIRC: the dry room of the ship's chambers under the sea lifts it with `lift` newtons at (x, y, z) of the shipyard (see
+    * VsFloodInducer.lift for the rest); said once a tick, and with `most` 0 when there is none. False: the ship is not loaded.
+    */
+   public static boolean airLift(Object ship, double lift, double x, double y, double z, double perMetre, double height, double most) {
+      VsFloodInducer f = most > 0 ? VsFloodInducer.getOrCreate(ship) : VsFloodInducer.peek(ship);
+      if (f == null) return false;
+      f.lift(lift, x, y, z, perMetre, height, most);
+      return true;
+   }
+
+	public static double mass(Object ship) {
+		try {
+			Object in = ship.getClass().getMethod("getInertiaData").invoke(ship);
+			java.lang.reflect.Method gm;
+			try { gm = in.getClass().getMethod("getMass"); } catch (NoSuchMethodException e) { gm = in.getClass().getMethod("getShipMass"); }
+			return ((Number) gm.invoke(in)).doubleValue();
+		} catch (Throwable t) {
+			return 100000.0;
+		}
+	}
+
 	private static final List<java.util.function.LongConsumer> POOLED = new CopyOnWriteArrayList<>();
 
 	public static void onShipPooled(java.util.function.LongConsumer listener) {

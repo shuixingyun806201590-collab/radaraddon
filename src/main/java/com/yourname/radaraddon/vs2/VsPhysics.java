@@ -499,6 +499,17 @@ public final class VsPhysics {
    }
 
    /**
+    * AIRC: the dry room of the ship's chambers under the sea lifts it with `lift` newtons at (x, y, z) of the shipyard (see
+    * VsFloodInducer.lift for the rest); said once a tick, and with `most` 0 when there is none. False: the ship is not loaded.
+    */
+   public static boolean airLift(@Nullable Object ship, double lift, double x, double y, double z, double perMetre, double height, double most) {
+      VsFloodInducer f = most > 0 ? VsFloodInducer.getOrCreate(ship) : VsFloodInducer.peek(ship);
+      if (f == null) return false;
+      f.lift(lift, x, y, z, perMetre, height, most);
+      return true;
+   }
+
+   /**
     * 车轮物理控制器（VW-0）：物理线程逐子步施力，不进存档。非 LoadedServerShip 返回 null。
     * 车轮/履带/起落架业务只经此取得，不另开反射。
     */

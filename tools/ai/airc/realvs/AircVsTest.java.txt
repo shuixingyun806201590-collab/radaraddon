@@ -288,15 +288,9 @@ public final class AircVsTest {
 					shot("v04-before-the-hole");
 					// a block of the side goes, on the cabin's floor, well under the waterline
 					server.execute(() -> {
-						BlockPos pos = BlockPos.containing(origin.x + 0.5, origin.y + 3.5, origin.z + 3.5);
+						BlockPos pos = BlockPos.containing(origin.x + 0.5, origin.y + 1.5, origin.z + 3.5);
 						say("holed: " + server.overworld().getBlockState(pos).getBlock().getDescriptionId() + " at shipyard " + pos.toShortString() + " -> air");
 						server.overworld().setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
-						// and a bilge pump in the same wall two blocks along, its shaft through the wall, a creative motor outside on it
-						pumpAt = pos.offset(0, 0, 2);
-						say("pump replaces " + server.overworld().getBlockState(pumpAt).getBlock().getDescriptionId());
-						server.overworld().setBlock(pumpAt, com.yourname.radaraddon.airc.game.AircRegistry.PUMP.get().defaultBlockState().setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.AXIS, net.minecraft.core.Direction.Axis.X), 3);
-						server.overworld().setBlock(pumpAt.offset(-1, 0, 0), net.minecraftforge.registries.ForgeRegistries.BLOCKS.getValue(new net.minecraft.resources.ResourceLocation("create", "creative_motor")).defaultBlockState().setValue(com.simibubi.create.content.kinetics.motor.CreativeMotorBlock.FACING, net.minecraft.core.Direction.EAST), 3);
-						say("pump now " + server.overworld().getBlockState(pumpAt) + ", motor " + server.overworld().getBlockState(pumpAt.offset(-1, 0, 0)));
 					});
 					holed = true;
 					step++;
