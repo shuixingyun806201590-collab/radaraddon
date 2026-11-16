@@ -11,9 +11,10 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * AIRC-3a: every change of a block goes through here on both sides (placing, breaking, explosions, pistons, contraptions,
+ * AIRC-3: every change of a block goes through here on both sides (placing, breaking, explosions, pistons, contraptions,
  * doors opening), which the Forge block events do not all see. The air chambers only look the chunk up in their own table of
- * tracked ships' chunks; for any other chunk that is all it costs.
+ * tracked ships' chunks (for any other chunk that is all it costs), and care only for a change between a block that holds
+ * water out and one that does not.
  */
 @Mixin(LevelChunk.class)
 public abstract class MixinLevelChunkAircChange {
@@ -21,10 +22,11 @@ public abstract class MixinLevelChunkAircChange {
 			"m_6978_(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Z)Lnet/minecraft/world/level/block/state/BlockState;"}, at = @At("RETURN"), remap = false, require = 0)
 	private void radaraddon$aircBlockChanged(BlockPos pos, BlockState state, boolean moved, CallbackInfoReturnable<BlockState> cir) {
 		try {
-			if (cir.getReturnValue() == null) return;
+			BlockState before = cir.getReturnValue();
+			if (before == null || before == state) return;
 			Level level = ((LevelChunk) (Object) this).getLevel();
 			AircWorld world = AircWorld.peek(level);
-			if (world != null) world.blockChanged(pos);
+			if (world != null) world.blockChanged(pos, before, state);
 		} catch (Throwable ignored) {
 			// never break a block change
 		}

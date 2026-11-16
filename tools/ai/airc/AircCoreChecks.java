@@ -1,5 +1,4 @@
 import com.yourname.radaraddon.airc.AircWaterline;
-import com.yourname.radaraddon.airc.AircReach;
 import com.yourname.radaraddon.airc.AircBox;
 import com.yourname.radaraddon.airc.AircBvh;
 import com.yourname.radaraddon.airc.AircClip;
@@ -1053,7 +1052,7 @@ public final class AircCoreChecks {
 	static void dryCabins() {
 		// the polygon a level plane cuts from a box of a ship lying anyhow, against the clip kernel's own cut area (another method)
 		Random r = new Random(77);
-		double worst = 0;
+		double worst = 0, off = 0;
 		int cuts = 0;
 		double[] poly = new double[18], corner = new double[24], angle = new double[6], out = new double[AircClip.SLOTS];
 		for (int k = 0; k < 4000; k++) {
@@ -1077,30 +1076,20 @@ public final class AircCoreChecks {
 			double area = n == 0 ? 0 : AircWaterline.area(poly, n);
 			worst = Math.max(worst, Math.abs(area - out[AircClip.AREA]) / (1 + out[AircClip.AREA]));
 			if (n > 0) cuts++;
-		}
-		System.out.println("INFO sea plane through a box: " + cuts + " cuts of 4000, worst area error against the clip kernel " + worst);
-		check(cuts > 2500 && worst < 1e-9, "AIRC-3a the polygon the sea's plane cuts from a box of a ship lying anyhow has the area the clip kernel gives (4000 poses, 1e-9)");
-
-		// three rooms: a lower one with a hole in the hull's side (y 2..3), a door to its neighbour with a sill at y 4, a hatch up at y 7
-		AircPoolChecks.Model m = new AircPoolChecks.Model(20, 14, 9).carve(1, 1, 1, 9, 6, 8).carve(10, 1, 1, 19, 6, 8).carve(1, 7, 1, 19, 13, 8)
-				.door(9, 4, 4, 10, 6, 5).door(14, 6, 4, 15, 7, 5).door(0, 2, 4, 1, 3, 5);
-		AircTopology t = AircSegmenter.run(m.grid());
-		int P = AircGrid.PAD;
-		int first = t.unitPool[t.unitAt(4 + P, 3 + P, 4 + P)], second = t.unitPool[t.unitAt(14 + P, 3 + P, 4 + P)], upper = t.unitPool[t.unitAt(10 + P, 10 + P, 4 + P)];
-		double[] same = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
-		String got = "";
-		for (double sea : new double[]{1.5, 3.5, 5.0, 8.0}) {
-			double[] top = new double[t.portals.length], w = new double[3];
-			for (int i = 0; i < top.length; i++) {
-				AircPortal p = t.portals[i];
-				top[i] = p.exterior() && AircReach.lowest(t, p, AircReach.outside(p), same, w) < sea ? sea : Double.NaN;
+			// every corner where it belongs: on the plane, and (taken back into the ship: the map is a rotation and a shift) on
+			// an edge of the box, that is on two of its faces and within the third pair
+			for (int v = 0; v < n; v++) {
+				double wx = poly[3 * v] - m[3], wy = poly[3 * v + 1] - m[7], wz = poly[3 * v + 2] - m[11];
+				double lx = m[0] * wx + m[4] * wy + m[8] * wz - ox, ly = m[1] * wx + m[5] * wy + m[9] * wz - oy, lz = m[2] * wx + m[6] * wy + m[10] * wz - oz;
+				double fx = Math.min(Math.abs(lx - box.x0), Math.abs(lx - box.x1)), fy = Math.min(Math.abs(ly - box.y0), Math.abs(ly - box.y1)), fz = Math.min(Math.abs(lz - box.z0), Math.abs(lz - box.z1));
+				double outside = Math.max(Math.max(Math.max(box.x0 - lx, lx - box.x1), Math.max(box.y0 - ly, ly - box.y1)), Math.max(box.z0 - lz, lz - box.z1));
+				// the two smallest of the three distances to a pair of faces
+				double twoFaces = Math.max(Math.min(fx, fy), Math.min(Math.max(fx, fy), fz));
+				off = Math.max(off, Math.max(Math.abs(poly[3 * v + 1] - h), Math.max(twoFaces, outside)));
 			}
-			boolean[] wet = AircReach.reached(t, same, top);
-			got += (wet[first] ? "1" : "0") + (wet[second] ? "1" : "0") + (wet[upper] ? "1" : "0") + " ";
 		}
-		System.out.println("INFO pools the sea reaches (lower room with the hole, its neighbour, the room above) with the sea at 1.5, 3.5, 5, 8: " + got);
-		check(t.pools() == 3 && first != second && second != upper && got.equals("000 100 110 111 "),
-				"AIRC-3a the sea reaches the holed room once the hole is under water, its neighbour once the door's sill is, the room above once the hatch is");
+		System.out.println("INFO a level plane through a box: " + cuts + " cuts of 4000, worst area error against the clip kernel " + worst + ", corners off the plane or off the box's edges by at most " + off);
+		check(cuts > 2500 && worst < 1e-9 && off < 1e-9, "AIRC-4 the polygon a level plane cuts from a box of a ship lying anyhow has the area the clip kernel gives, and each corner of it lies on the plane and on an edge of the box (4000 poses, 1e-9)");
 	}
 
 	static double[][] mul(double[][] a, double[][] b) {

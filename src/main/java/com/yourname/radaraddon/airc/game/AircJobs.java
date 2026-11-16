@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.airc.game;
 
+import com.yourname.radaraddon.airc.AircCarry;
 import com.yourname.radaraddon.airc.AircGrid;
 import com.yourname.radaraddon.airc.AircSegmenter;
 import com.yourname.radaraddon.airc.AircTopology;
@@ -30,8 +31,12 @@ public final class AircJobs {
 		return pool;
 	}
 
-	public static CompletableFuture<AircTopology> cut(AircGrid grid) {
-		return CompletableFuture.supplyAsync(() -> AircSegmenter.run(grid), pool());
+	/** Cuts the hull into pools; `before` (may be null) is the cut the hull has now, whose water the new pools are to take over. */
+	public static CompletableFuture<AircCut> cut(AircGrid grid, AircTopology before) {
+		return CompletableFuture.supplyAsync(() -> {
+			AircTopology t = AircSegmenter.run(grid);
+			return new AircCut(t, before, before == null || t == null ? null : AircCarry.between(before, t));
+		}, pool());
 	}
 
 	public static synchronized void shutdown() {

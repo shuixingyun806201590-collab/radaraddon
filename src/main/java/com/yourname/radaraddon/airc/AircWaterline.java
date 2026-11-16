@@ -14,9 +14,14 @@ public final class AircWaterline {
 	 * and 6. Returns the number of corners: 0 when the plane misses the box or only touches it.
 	 */
 	public static int cut(double[] m, int ox, int oy, int oz, AircBox b, double h, double[] poly, double[] corner, double[] angle) {
+		return cut(m, ox + b.x0, oy + b.y0, oz + b.z0, ox + b.x1, oy + b.y1, oz + b.z1, h, poly, corner, angle);
+	}
+
+	/** The same for a box given by its two corners in shipyard coordinates (a column of a box, a part of an opening). */
+	public static int cut(double[] m, double x0, double y0, double z0, double x1, double y1, double z1, double h, double[] poly, double[] corner, double[] angle) {
 		double lo = Double.POSITIVE_INFINITY, hi = Double.NEGATIVE_INFINITY;
 		for (int c = 0; c < 8; c++) {
-			double lx = ox + ((c & 1) == 0 ? b.x0 : b.x1), ly = oy + ((c & 2) == 0 ? b.y0 : b.y1), lz = oz + ((c & 4) == 0 ? b.z0 : b.z1);
+			double lx = (c & 1) == 0 ? x0 : x1, ly = (c & 2) == 0 ? y0 : y1, lz = (c & 4) == 0 ? z0 : z1;
 			double wy = m[4] * lx + m[5] * ly + m[6] * lz + m[7];
 			corner[3 * c] = m[0] * lx + m[1] * ly + m[2] * lz + m[3];
 			corner[3 * c + 1] = wy;

@@ -96,6 +96,7 @@ public final class AircFlowChecks {
 		emptiedPocket();
 		upperToLower();
 		starved();
+		recut();
 		realHulls();
 	}
 
@@ -401,6 +402,43 @@ public final class AircFlowChecks {
 		check(ok && given > 20 && worst < 1.0e-9 && Math.abs(end[0] - end[1]) < 1.0e-2,
 				"2a.7 a step cut short (2 solves at most; " + given + " steps were) goes part of the way: water in = water held to " + String.format("%.1e", worst) + " m3, and the hull ends as full as when given all it asks (" + String.format("%.4f", end[0]) + " / "
 						+ String.format("%.4f", end[1]) + " m3)");
+	}
+
+	/** A hull cut into pools anew keeps its water: a wall taken out joins two rooms' water, a wall put in shares a room's water by the cells. */
+	static void recut() {
+		AircPoolChecks.Model two = new AircPoolChecks.Model(15, 6, 7);
+		two.carve(1, 1, 1, 7, 5, 6).carve(8, 1, 1, 14, 5, 6);
+		AircTopology t2 = AircPoolChecks.segment(two).result();
+		int a = AircPoolChecks.poolAt(two, t2, 2, 2, 2), b = AircPoolChecks.poolAt(two, t2, 10, 2, 2);
+		AircState s2 = AircState.dry(t2);
+		s2.set(t2, a, 50.0);
+		s2.set(t2, b, 10.0);
+		AircPoolChecks.Model one = new AircPoolChecks.Model(15, 6, 7);
+		one.carve(1, 1, 1, 14, 5, 6);
+		AircTopology t1 = AircPoolChecks.segment(one).result();
+		AircState s1 = AircState.dry(t1);
+		com.yourname.radaraddon.airc.AircCarry.between(t2, t1).apply(t2, s2, t1, s1);
+		boolean joined = t2.pools() == 2 && t1.pools() == 1 && Math.abs(s1.water[0] - 60.0) < 1.0e-9 && Math.abs(s1.air[0] - (t1.poolVolume[0] - 60.0)) < 1.0e-9;
+		// and back: the one room of 260 cells with 130 m3 in it, split by the wall into two of 120 cells
+		AircState full = AircState.dry(t1);
+		full.set(t1, 0, 130.0);
+		AircState split = AircState.dry(t2);
+		com.yourname.radaraddon.airc.AircCarry.between(t1, t2).apply(t1, full, t2, split);
+		boolean shared = Math.abs(split.water[a] - 60.0) < 1.0e-9 && Math.abs(split.water[b] - 60.0) < 1.0e-9;
+		// a hull whose box of blocks grew on the low side (a room added before the first): its grid starts elsewhere, and the
+		// cells are matched by where they are, not by their numbers
+		AircGrid g = AircGrid.ofBounds(-6, 0, 0, 14, 5, 6);
+		for (int x = -6; x <= 14; x++) for (int y = 0; y <= 5; y++) for (int z = 0; z <= 6; z++) {
+			boolean room = y >= 1 && y <= 4 && z >= 1 && z <= 5 && (x >= 1 && x <= 6 || x >= 8 && x <= 13 || x >= -5 && x <= -1);
+			g.setBlock(x, y, z, !room);
+		}
+		AircTopology t3 = com.yourname.radaraddon.airc.AircSegmenter.run(g);
+		AircState s3 = AircState.dry(t3);
+		com.yourname.radaraddon.airc.AircCarry.between(t2, t3).apply(t2, s2, t3, s3);
+		int a3 = t3.unitPool[t3.unitAt(2 - t3.ox, 2 - t3.oy, 2 - t3.oz)], b3 = t3.unitPool[t3.unitAt(10 - t3.ox, 2 - t3.oy, 2 - t3.oz)], c3 = t3.unitPool[t3.unitAt(-3 - t3.ox, 2 - t3.oy, 2 - t3.oz)];
+		boolean moved = t3.pools() == 3 && t3.ox != t2.ox && Math.abs(s3.water[a3] - 50.0) < 1.0e-9 && Math.abs(s3.water[b3] - 10.0) < 1.0e-9 && s3.water[c3] == 0;
+		check(joined && shared && moved, "2b.1 a hull cut anew keeps its water: two rooms joined hold the sum (" + String.format("%.1f", s1.water[0]) + "), a room split shares it by the cells (" + String.format("%.1f / %.1f", split.water[a], split.water[b])
+				+ "), a hull grown by a room keeps each room's own");
 	}
 
 	static AircTopology holed(long seed, Random r, int decks) {

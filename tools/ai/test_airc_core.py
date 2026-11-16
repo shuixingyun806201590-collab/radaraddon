@@ -210,6 +210,13 @@ MUTATIONS = [
      "sum += (2.0 / 3.0) * alpha * (pow15(x1) - pow15(x0)) - (2.0 / 5.0) * k * (pow25(x1) - pow25(x0));", "sum += (2.0 / 3.0) * alpha * (pow15(x1) - pow15(x0));"),
     ("2a: the level is solved to a loose tolerance", "AircFlow.java",
      "boolean done = Math.abs(next - eta) <= 1.0e-13;", "boolean done = Math.abs(next - eta) <= 1.0e-6;"),
+    # ---- AIRC-4: the cut of a level plane through a box (what draws the water's surface) ----
+    ("4: the cut polygon loses the ship's shift along x", "AircWaterline.java",
+     "corner[3 * c] = m[0] * lx + m[1] * ly + m[2] * lz + m[3];", "corner[3 * c] = m[0] * lx + m[1] * ly + m[2] * lz;"),
+    ("4: the cut polygon's corners are not put in order round it", "AircWaterline.java",
+     "for (; j >= 0 && angle[j] > a; j--) {", "for (; j >= 0 && angle[j] > a + 9; j--) {"),
+    ("2b: the water carried into a hull's new pools ignores how the grid moved", "AircCarry.java",
+     "final int dx = neu.ox - old.ox, dy = neu.oy - old.oy, dz = neu.oz - old.oz;", "final int dx = 0, dy = neu.oy - old.oy, dz = neu.oz - old.oz;"),
 ]
 
 

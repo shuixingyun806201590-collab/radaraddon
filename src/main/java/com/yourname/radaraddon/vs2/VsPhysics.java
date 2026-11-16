@@ -133,6 +133,12 @@ public final class VsPhysics {
       return ship == null ? null : VS2ReflectionHelper.getShipPos(ship);
    }
 
+   /** The ship's centre of mass in the world (the position of its tick transform), or null. AIRC: the arm of the weight of the water inside. */
+   @Nullable
+   public static Vec3 massCentre(@Nullable Object ship) {
+      return ship == null ? null : VS2ReflectionHelper.getRawPositionInWorld(ship);
+   }
+
    public static org.joml.Quaterniond rotation(Object ship){
       Object rotation=ship==null?null:VS2ShipOps.currentRotation(ship);return rotation instanceof org.joml.Quaterniondc q?new org.joml.Quaterniond(q):new org.joml.Quaterniond();
    }

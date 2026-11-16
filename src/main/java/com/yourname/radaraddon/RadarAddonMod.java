@@ -2391,6 +2391,7 @@ public class RadarAddonMod {
                   com.yourname.radaraddon.roulette.net.RouletteNetwork.register(); // ROULETTE-1: radaraddon:roulette protocol 1
                   com.yourname.radaraddon.network.TrackNetwork.register();
                   com.yourname.radaraddon.network.RotorNetwork.register();
+                  com.yourname.radaraddon.airc.game.AircNetwork.register(); // AIRC-3: radaraddon:airc protocol 1 (the water in ships' pools, server to client)
                   com.yourname.radaraddon.parachute.DragChuteNetwork.register(); // PC-5 r5: radaraddon:drag_chute protocol 1 (HUD drag chute key)
                   com.yourname.radaraddon.parachute.ParachuteNetwork.register(); // PC-6: radaraddon:parachute protocol 1 (pull the worn T-5 pack)
                   com.yourname.radaraddon.ecs2.Ecs2Network.register();

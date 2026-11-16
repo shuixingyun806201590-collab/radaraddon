@@ -1,5 +1,9 @@
 package com.yourname.radaraddon.airc.game;
 
+import com.yourname.radaraddon.airc.AircFlow;
+import com.yourname.radaraddon.airc.AircFlowReport;
+import com.yourname.radaraddon.airc.AircForce;
+import com.yourname.radaraddon.airc.AircState;
 import com.yourname.radaraddon.airc.AircTopology;
 
 import java.util.concurrent.CompletableFuture;
@@ -9,16 +13,34 @@ final class AircShipState {
 	final long shipId;
 	Object ship;
 	long[] chunks = new long[0];
-	long seenTick, dirtyTick, builtTick = Long.MIN_VALUE, nextTryTick;
-	/** The blocks changed since the scan in hand began (it is thrown away and begun again). */
+	long seenTick, dirtyTick, firstDirtyTick, nextTryTick;
+	/** The hull's blocks changed since it was last read; and since the reading in hand began (that one is begun again). */
 	boolean dirty = true, changedDuringJob;
+	int restarts;
 	AircScan scan;
-	CompletableFuture<AircTopology> cutting;
+	CompletableFuture<AircCut> cutting;
 	AircTopology topology;
-	boolean[] flooded;
+	int signature;
 	AircShipView view;
 	String note = "new";
 	long jobStartNanos, lastJobMillis;
+
+	// the water (the server computes it; the client is told)
+	AircState water;
+	AircFlow flow;
+	final AircFlowReport report = new AircFlowReport();
+	final AircForce force = new AircForce();
+	double[] guess = new double[0], weightLevel = new double[0];
+	double seaY = Double.NaN;
+	/** (Long ago, but not so far back that a difference of ticks overflows.) */
+	long seaTick = -1_000_000_000L, sentTick = -1_000_000_000L, heardTick = -1_000_000_000L, savedTick;
+	boolean unsent = true, unsaved;
+	/** The openings water or gas is passing through, as the server last said (client) or the last step found (server). */
+	int[] flowPortal = new int[0];
+	float[] flowWater = new float[0];
+	byte[] flowGas = new byte[0];
+	double stepMicros, stepMicrosMax;
+	int unconverged;
 
 	AircShipState(long shipId) {
 		this.shipId = shipId;

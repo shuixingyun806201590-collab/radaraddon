@@ -28,6 +28,8 @@ public final class AircServerEvents {
 			AircWorld.of(level).tick(level);
 		} catch (Throwable t) {
 			failed = true;
+			// nothing stale is left for the entity hooks to read
+			AircWorld.dropAll();
 			RadarAddonMod.LOGGER.error("[AIRC] server tick failed; air chambers are off until the server restarts", t);
 		}
 	}
@@ -35,6 +37,36 @@ public final class AircServerEvents {
 	@SubscribeEvent
 	public static void onLevelUnload(LevelEvent.Unload e) {
 		if (e.getLevel() instanceof ServerLevel level) AircWorld.drop(level);
+	}
+
+	/**
+	 * The world's water still lies where a ship's dry cabin is, and the game would let fish and the drowned spawn in it. Nothing
+	 * spawns by itself at a place a chamber keeps dry.
+	 */
+	@SubscribeEvent
+	public static void onSpawnPlace(net.minecraftforge.event.entity.living.MobSpawnEvent.PositionCheck e) {
+		try {
+			if (failed || e.getSpawnType() != net.minecraft.world.entity.MobSpawnType.NATURAL || !(e.getLevel() instanceof ServerLevel level)) return;
+			double surface = AircDry.surfaceAt(level, e.getX(), e.getY() + 0.5, e.getZ());
+			if (!Double.isNaN(surface) && e.getY() + 0.5 >= surface && !level.getFluidState(net.minecraft.core.BlockPos.containing(e.getX(), e.getY(), e.getZ())).isEmpty()) {
+				e.setResult(net.minecraftforge.eventbus.api.Event.Result.DENY);
+			}
+		} catch (Throwable ignored) {
+			// spawning goes on as the game would have it
+		}
+	}
+
+	/** Before the worlds are saved for the last time: what the ships hold is written down. */
+	@SubscribeEvent
+	public static void onServerStopping(net.minecraftforge.event.server.ServerStoppingEvent e) {
+		try {
+			for (ServerLevel level : e.getServer().getAllLevels()) {
+				AircWorld w = AircWorld.peek(level);
+				if (w != null) w.flush(level);
+			}
+		} catch (Throwable t) {
+			RadarAddonMod.LOGGER.error("[AIRC] writing down the ships' water failed", t);
+		}
 	}
 
 	@SubscribeEvent

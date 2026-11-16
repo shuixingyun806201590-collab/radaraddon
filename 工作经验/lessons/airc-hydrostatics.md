@@ -1,6 +1,6 @@
 # 物理气室（AIRC）：VS 2.3 没有气室，浮力只有一个系数；舱室划分与静水力核心的六个坑
 
-- 状态：离线核心通过（AIRC-1 r6，181 项检查 + 58 条变异 + 基准），待复审；未接游戏，运行待验
+- 状态：离线核心通过（AIRC-1 r6），待复审；进水求解与接线见 [进水](airc-flooding-solver.md)，运行待验
 - 适用范围：`airc/`（纯计算，无 MC 类型）；VS 2.3.0-beta.10；2026-11-15
 - 检索词：气室 浮力 进水 自由液面 稳心高 GM 横倾 buoyantFactor 舱 pool 分舱 颈 面宽 截取 容斥 死区 探头 破口 loll
 - 来源：[PL-019](../../docs/ai/plans/PL-019-airc-physical-air-chambers-20261115.md)、[AIRC-1](../../docs/ai/tasks/2026-11-15-airc1-core-hydrostatics.md)、[VS 取证](../../docs/ai/tasks/evidence/airc/vs23-javap.md)；`python tools/ai/test_airc_core.py [--bench]`
