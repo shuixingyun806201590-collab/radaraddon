@@ -168,7 +168,11 @@ public final class AircWaterRender {
 			double plane = cam.y >= sea ? sea + OFFSET : sea - OFFSET;
 			AircTopology t = v.topology;
 			for (int u = 0; u < t.units.length; u++) {
-				if (surface[t.unitPool[u]] >= sea - LEVEL_WITH_SEA) continue;
+				// The sea's sheet is taken out of every chamber whose own water does not stand at the sea's level: lower, and
+				// also higher (a hull lifted or heeled with water left in it: the sea's sheet lay in the cabin as a second
+				// water under the cabin's own, seen in the user's game). A chamber full to its top keeps it.
+				double own = surface[t.unitPool[u]];
+				if (own == Double.POSITIVE_INFINITY || Math.abs(own - sea) < LEVEL_WITH_SEA) continue;
 				int n = AircWaterline.cut(M, t.ox, t.oy, t.oz, t.units[u], sea, POLY, CORNER, ANGLE);
 				if (n < 3) continue;
 				if (!any) {
