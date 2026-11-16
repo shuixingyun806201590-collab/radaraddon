@@ -197,6 +197,7 @@ REVIEWED = {
     'munitions/big_cannon/NavalShellTrail.java': 'NavalShellTrailGate reflects into it on the client only; not preloaded',
     'wingman/LoyalWingmanEntity.java': 'PoseStack only on an @OnlyIn(Dist.CLIENT) method',
     'crane/rig/CranePartEntity.java': 'PoseStack only on the @OnlyIn(Dist.CLIENT) applyLocalTransforms (RIG-0, as the wingman)',
+    'transition/rail/RailCarriageEntity.java': 'PoseStack only on the @OnlyIn(Dist.CLIENT) applyLocalTransforms (CVBG RAIL-1, as the crane part)',
 }
 
 
