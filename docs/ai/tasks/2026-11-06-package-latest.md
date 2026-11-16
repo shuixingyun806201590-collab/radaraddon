@@ -272,3 +272,10 @@
 - 合入截图对应的最新整合线 1acd7cd62，版本提交 df78046badb5714254462d906169a4c95fcefa66。离线 reobfJar 和 sealCores 通过，3m10s。包版本、提交、CRC 和安装哈希均通过。
 - 地面争夺、巨型履带与履带地形三组通过，airc_core 达 150 秒上限。日志 D:/5-package-20261116-build.log 和 D:/5-package-20261116-tests.json。游戏待验，专服未同步。
 - 产物 build/release-candidates/0.1.6.4-df78046ba/early-warning-0.1.6.4.jar，SHA256 0FEAE6372FC963324151C192C40FBEF392AC9947F753C6BC2E875DC35154F106。海猴旧 0.1.6.3 核验备份于 radaraddon-backups/20261116-162857，原子替换后以新版文件名安装。联机各端同包重启。
+
+
+## 11-16 整合 fe003024f，海猴 0.1.6.4
+
+- 合入 fe003024f，构建提交 ebf2d8cb4da6a7fad66f123b84c393f9082c8372。离线 reobfJar 和 sealCores 通过，2m26s。版本、CRC 与安装哈希核对通过。
+- 气舱核心以 --no-mutations 运行并通过，核心 Java 201 项通过。变异和游戏实测待验。日志 D:/5-package-20261116-r2-build.log 与 D:/5-package-20261116-r2-airc.log。
+- 产物 build/release-candidates/0.1.6.4-ebf2d8cb4/early-warning-0.1.6.4.jar，SHA256 1794816192DC62C39A7706399BBD72985221F32F63A18C0B7975931DBAE4C2F9。原子覆盖海猴，旧包备份 radaraddon-backups/20261116-171452。专服未同步。
