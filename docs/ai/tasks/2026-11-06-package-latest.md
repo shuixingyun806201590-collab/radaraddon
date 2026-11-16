@@ -286,3 +286,9 @@
 - 构建提交 6d643e50fd16679c2cecdce5f8e7d75a54ab1da0。离线 reobfJar 和 sealCores 通过，5m17s。版本、提交、CRC、封存及安装哈希核对通过。
 - 气舱核心 --no-mutations 通过，Java 核心 201 项通过。边界表现、舱门水面和性能待游戏验证。日志 D:/5-package-20261116-r3-build.log 与 D:/5-package-20261116-r3-airc.log。
 - 产物 build/release-candidates/0.1.6.4-6d643e50/early-warning-0.1.6.4.jar，SHA256 F3B01974572608FBD2AB45A62332F8C73DBCB970B5F1977748E58ED029B30FC2。原子覆盖海猴，旧包备份 radaraddon-backups/20261116-183214。专服未同步。
+
+
+## 11-16 重建 0.1.6.4
+
+- 拉取确认整合线仍为 86cc3d632。构建提交 2c4a108c0a0ebffc5659a18e82ed46e8d96201f4，与前轮发行源码一致，沿用气舱核心检查。离线 reobfJar 和 sealCores 通过，2m22s。见 D:/5-package-20261116-r4-build.log。
+- 产物 build/release-candidates/0.1.6.4-2c4a108c0/early-warning-0.1.6.4.jar，SHA256 CB3332C58D536A8DD3E9C61624CE91A0BDB62C924F6A3FD4E407BC356177F73A。版本、提交、CRC、封存和安装哈希通过。已原子覆盖海猴，备份 radaraddon-backups/20261116-204124。游戏待验，专服未同步。
