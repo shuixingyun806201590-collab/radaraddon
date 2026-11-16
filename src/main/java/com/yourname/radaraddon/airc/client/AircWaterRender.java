@@ -495,7 +495,8 @@ public final class AircWaterRender {
 					put(RING[a], RING[a + 1], RING[a + 2], r0, g0, b0, fade0, sprite.getU(0), sprite.getV(v0 * 8), RING_LIGHT[c], -fx, -fy, -fz);
 				}
 			}
-			if (s.landing != 0) foam(t, s, still, tr, tg, tb, RING_LIGHT[count - 1], seconds + i * 1.7);
+			// (lit from just over where it lands: the place itself may be a block of the world's water, or the floor)
+			if (s.landing != 0) foam(t, s, still, tr, tg, tb, light(level, s.landX, s.landY + 0.6, s.landZ), seconds + i * 1.7);
 		}
 	}
 
