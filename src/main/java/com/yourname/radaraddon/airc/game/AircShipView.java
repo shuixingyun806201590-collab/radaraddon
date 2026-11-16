@@ -67,7 +67,11 @@ public final class AircShipView {
 	public int poolAt(double x, double y, double z) {
 		if (x < minX || x > maxX || y < minY || y > maxY || z < minZ || z > maxZ) return -1;
 		final double[] m = toShip;
-		double lx = m[0] * x + m[1] * y + m[2] * z + m[3], ly = m[4] * x + m[5] * y + m[6] * z + m[7], lz = m[8] * x + m[9] * y + m[10] * z + m[11];
+		return poolAtShip(m[0] * x + m[1] * y + m[2] * z + m[3], m[4] * x + m[5] * y + m[6] * z + m[7], m[8] * x + m[9] * y + m[10] * z + m[11]);
+	}
+
+	/** The same for a point given in the shipyard's own coordinates (whoever has the ship's place of this very frame asks so). */
+	public int poolAtShip(double lx, double ly, double lz) {
 		double fx = Math.floor(lx), fy = Math.floor(ly), fz = Math.floor(lz);
 		int gx = (int) fx - topology.ox, gy = (int) fy - topology.oy, gz = (int) fz - topology.oz;
 		if (gx < 1 || gy < 1 || gz < 1 || gx >= topology.nx - 1 || gy >= topology.ny - 1 || gz >= topology.nz - 1) return -1;

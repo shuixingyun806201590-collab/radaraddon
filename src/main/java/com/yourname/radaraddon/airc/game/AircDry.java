@@ -53,6 +53,25 @@ public final class AircDry {
 	}
 
 	/**
+	 * The same for the camera: with the ship where it is drawn in this frame, not where the last tick left it. A ship under
+	 * way is drawn up to a tick ahead of that, and a camera crossing its hull was for a frame on the wrong side of it (the
+	 * sea's fog and surface flashing on the way in and out: seen in the user's game).
+	 */
+	public static double surfaceAtFrame(Level level, double x, double y, double z) {
+		if (level == null) return Double.NaN;
+		AircWorld w = AircWorld.peek(level);
+		if (w == null) return Double.NaN;
+		for (AircShipView v : w.views()) {
+			if (x < v.minX - 2 || x > v.maxX + 2 || y < v.minY - 2 || y > v.maxY + 2 || z < v.minZ - 2 || z > v.maxZ + 2) continue;
+			Object ship = com.yourname.radaraddon.vs2.VsPhysics.loadedShipById(level, v.shipId);
+			net.minecraft.world.phys.Vec3 local = ship == null ? null : com.yourname.radaraddon.vs2.VsPhysics.pointToLocal(ship, new net.minecraft.world.phys.Vec3(x, y, z), true);
+			int q = local == null ? v.poolAt(x, y, z) : v.poolAtShip(local.x, local.y, local.z);
+			if (q >= 0) return v.surfaceY[q];
+		}
+		return Double.NaN;
+	}
+
+	/**
 	 * The same for the body of an entity: where the middle of its box is; if that is in no chamber, where its feet are, then
 	 * its eyes. (The middle alone was tried: stepping down into a dry cabin, the feet are in the cabin a moment before the
 	 * middle is, the game finds the world's water at them, and the entity splashes into water that is not there: seen in the
