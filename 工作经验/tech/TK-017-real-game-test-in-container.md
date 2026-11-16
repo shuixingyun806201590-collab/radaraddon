@@ -29,6 +29,7 @@
 - `/radar_airc here`：脚下、眼睛、准星所指方块前后各一点算什么（船壳 / 舱外 / 第几舱、容积、水量、水面高度、开口数），以及所指方块的全名、状态、是否算水密。**画面不对先要这几行，再改代码。**
 - `/radar_airc drain`：清空所有舱的水。
 - 掉帧：日志里 `[AIRC] drawing the chambers' water took … ms a frame`（均值 > 1 ms 才打）；物理卡顿用 `/spark profiler start --thread *`。
+- spark 报告自己能读：`curl -sSL -o r.bin https://spark-usercontent.lucko.me/<链接末尾的码>`，再 `python3 tools/ai/spark_report.py r.bin "radaraddon.airc,Airc,airc" "Render thread,Server thread,Physics"`，按线程给出本模组占比和最热的自身耗时（网页的 `?raw=1` 只有元数据）。要全线程数据，用户须用 `--thread *` 采样。
 - 对照开关（`config/radaraddon-airc.toml`）：`waterWeight = 0`、`chamberBuoyancy = false`、`leakEffects = false`、`drawWater = false`，逐个关来定位是哪一部分。
 
 ## 不变量
