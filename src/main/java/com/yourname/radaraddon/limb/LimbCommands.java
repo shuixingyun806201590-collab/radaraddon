@@ -1,0 +1,122 @@
+package com.yourname.radaraddon.limb;
+
+import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.DoubleArgumentType;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.yourname.radaraddon.crane.rig.CraneRigServo;
+import java.util.Locale;
+import javax.annotation.Nullable;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraftforge.event.RegisterCommandsEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+/**
+ * LIMB-1 test controls (controls are not decided yet, user 11-16): {@code /radar_limb} on the limb base the player looks
+ * at (8 blocks; on a ship the hit is in shipyard coordinates, VS2's Level.clip):
+ * <ul>
+ *   <li>{@code joints} - every joint's pitch / yaw value and target;</li>
+ *   <li>{@code joint <j> <pitch> [yaw]} - one joint (0 = the one nearest the base), degrees;</li>
+ *   <li>{@code all <pitch> [yaw]} - every joint;</li>
+ *   <li>{@code speed <deg/s>} - every joint's speed.</li>
+ * </ul>
+ * Operators only. Top-level class.
+ */
+@Mod.EventBusSubscriber(modid = "radaraddon")
+public final class LimbCommands {
+	private LimbCommands() {}
+
+	@SubscribeEvent
+	public static void onRegisterCommands(RegisterCommandsEvent event) {
+		register(event.getDispatcher());
+	}
+
+	static void register(CommandDispatcher<CommandSourceStack> d) {
+		d.register(Commands.literal("radar_limb").requires(s -> s.hasPermission(2))
+				.then(Commands.literal("joints").executes(LimbCommands::joints))
+				.then(Commands.literal("joint")
+						.then(Commands.argument("j", IntegerArgumentType.integer(0, LimbChain.MAX_JOINTS - 1))
+								.then(Commands.argument("pitch", DoubleArgumentType.doubleArg(-180.0, 180.0))
+										.executes(c -> joint(c, Double.NaN))
+										.then(Commands.argument("yaw", DoubleArgumentType.doubleArg(-180.0, 180.0))
+												.executes(c -> joint(c, DoubleArgumentType.getDouble(c, "yaw")))))))
+				.then(Commands.literal("all")
+						.then(Commands.argument("pitch", DoubleArgumentType.doubleArg(-180.0, 180.0))
+								.executes(c -> all(c, Double.NaN))
+								.then(Commands.argument("yaw", DoubleArgumentType.doubleArg(-180.0, 180.0))
+										.executes(c -> all(c, DoubleArgumentType.getDouble(c, "yaw"))))))
+				.then(Commands.literal("speed")
+						.then(Commands.argument("dps", DoubleArgumentType.doubleArg(0.0, 360.0)).executes(LimbCommands::speed))));
+	}
+
+	@Nullable
+	static LimbBaseBlockEntity lookedAt(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
+		ServerPlayer player = c.getSource().getPlayerOrException();
+		HitResult hit = player.pick(8.0, 1.0F, false);
+		if (!(hit instanceof BlockHitResult bh) || hit.getType() != HitResult.Type.BLOCK
+				|| !(player.level().getBlockEntity(bh.getBlockPos()) instanceof LimbBaseBlockEntity base)) {
+			c.getSource().sendFailure(Component.literal("[limb] not looking at a limb base (8 blocks)"));
+			return null;
+		}
+		if (!base.assembled()) {
+			c.getSource().sendFailure(Component.literal("[limb] this limb base is not assembled"));
+			return null;
+		}
+		return base;
+	}
+
+	static int joints(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
+		LimbBaseBlockEntity base = lookedAt(c);
+		CraneRigServo s = base == null ? null : base.servo();
+		if (s == null) {
+			return 0;
+		}
+		StringBuilder sb = new StringBuilder("[limb] base " + base.getBlockPos().toShortString() + ":");
+		for (int j = 0; 2 * j + 1 < s.size(); j++) {
+			sb.append(String.format(Locale.ROOT, "\n joint %d pitch %.1f -> %.1f, yaw %.1f -> %.1f, %.0f deg/s", j, s.value(2 * j),
+					s.target(2 * j), s.value(2 * j + 1), s.target(2 * j + 1), s.speed(2 * j)));
+		}
+		String text = sb.toString();
+		c.getSource().sendSuccess(() -> Component.literal(text), false);
+		return s.size() / 2;
+	}
+
+	static int joint(CommandContext<CommandSourceStack> c, double yaw) throws CommandSyntaxException {
+		LimbBaseBlockEntity base = lookedAt(c);
+		if (base == null) {
+			return 0;
+		}
+		int j = IntegerArgumentType.getInteger(c, "j");
+		if (!base.setJoint(j, DoubleArgumentType.getDouble(c, "pitch"), yaw)) {
+			c.getSource().sendFailure(Component.literal("[limb] no joint " + j + " (this limb has " + base.jointCount() + ")"));
+			return 0;
+		}
+		return joints(c);
+	}
+
+	static int all(CommandContext<CommandSourceStack> c, double yaw) throws CommandSyntaxException {
+		LimbBaseBlockEntity base = lookedAt(c);
+		if (base == null || !base.setAll(DoubleArgumentType.getDouble(c, "pitch"), yaw)) {
+			return 0;
+		}
+		return joints(c);
+	}
+
+	static int speed(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
+		LimbBaseBlockEntity base = lookedAt(c);
+		if (base == null) {
+			return 0;
+		}
+		double v = base.setSpeed(DoubleArgumentType.getDouble(c, "dps"));
+		String text = String.format(Locale.ROOT, "[limb] speed %.1f deg/s", v);
+		c.getSource().sendSuccess(() -> Component.literal(text), true);
+		return 1;
+	}
+}
