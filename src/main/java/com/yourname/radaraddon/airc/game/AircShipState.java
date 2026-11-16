@@ -45,6 +45,11 @@ final class AircShipState {
 	int[] bottom = new int[0];
 	/** The ship's inducer has been told of water weighing on it (it is told once more when the water has gone). */
 	boolean loaded;
+	/** The chambers' lift: the holder, whether the ship has been told one, tonnes for every m3 of dry room under the sea, and when that was last reckoned. */
+	final com.yourname.radaraddon.airc.AircLift lift = new com.yourname.radaraddon.airc.AircLift();
+	boolean lifted;
+	double liftDensity;
+	long liftTick = Long.MIN_VALUE / 2;
 	/** After a failed tick the ship is left alone until then; how often it has failed since its hull was last cut. */
 	long brokenUntilTick, rereadTick = -1_000_000_000L;
 	int failures;
