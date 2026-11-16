@@ -71,6 +71,8 @@ public final class AircWaterRender {
 	private static final int[] CORNERS = new int[4];
 	private static double[] surface = new double[0];
 	private static double[] inverse;
+	/** The ship whose water is being drawn (for the light: inside its hull or outside it). */
+	private static AircTopology lit;
 	// the frame in hand
 	private static Matrix4f pose;
 	private static Matrix3f normal;
@@ -230,6 +232,7 @@ public final class AircWaterRender {
 				if (inverse == null) continue;
 				frameSurface(v);
 				tint = BiomeColors.getAverageWaterColor(level, AT.set((int) Math.floor(0.5 * (v.minX + v.maxX)), (int) Math.floor(0.5 * (v.minY + v.maxY)), (int) Math.floor(0.5 * (v.minZ + v.maxZ))));
+				lit = t;
 				into = WATER;
 				surfaces(level, v, t, still, tint);
 				faces(level, v, t, mc.getTextureAtlas(InventoryMenu.BLOCK_ATLAS).apply(OVERLAY), tint);
@@ -388,9 +391,14 @@ public final class AircWaterRender {
 		return count;
 	}
 
-	/** The light where a world point lies in the ship (the ship's own blocks hold it, not the sea round it). */
+	/**
+	 * The light at a world point: inside the hull the ship's own (its blocks hold it, not the sea round it); outside the hull
+	 * the world's (water pouring out of a ship in daylight was lit with the dark of the shipyard: seen in game).
+	 */
 	private static int light(ClientLevel level, double x, double y, double z) {
 		double lx = inverse[0] * x + inverse[1] * y + inverse[2] * z + inverse[3], ly = inverse[4] * x + inverse[5] * y + inverse[6] * z + inverse[7], lz = inverse[8] * x + inverse[9] * y + inverse[10] * z + inverse[11];
+		AircTopology t = lit;
+		if (t != null && t.unitAt((int) Math.floor(lx) - t.ox, (int) Math.floor(ly) - t.oy, (int) Math.floor(lz) - t.oz) < 0) return LevelRenderer.getLightColor(level, AT.set((int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z)));
 		return LevelRenderer.getLightColor(level, AT.set((int) Math.floor(lx), (int) Math.floor(ly), (int) Math.floor(lz)));
 	}
 
@@ -407,11 +415,11 @@ public final class AircWaterRender {
 			for (int c = 0; c < count; c++) {
 				double bx = s.ty[c] * s.az - s.tz[c] * s.ay, by = s.tz[c] * s.ax - s.tx[c] * s.az, bz = s.tx[c] * s.ay - s.ty[c] * s.ax, sc = s.scale[c];
 				// the stream is not a rod: it wavers, the more the farther from the opening, and its skin swells and thins
-				double sway = Math.min(c * 0.012, 0.09), wa = sway * Math.sin(seconds * 11.0 + c * 0.9 + i), wb = sway * Math.cos(seconds * 8.3 + c * 1.3 + i * 2.1);
+				double sway = Math.min(c * 0.006, 0.04), wa = sway * Math.sin(seconds * 9.0 + c * 0.35 + i), wb = sway * Math.cos(seconds * 7.1 + c * 0.45 + i * 2.1);
 				double cx = s.px[c] + wa * s.ax + wb * bx, cy = s.py[c] + wa * s.ay + wb * by, cz = s.pz[c] + wa * s.az + wb * bz;
 				// the water fills the opening it comes through and spreads as it goes: the stream is as wide as the opening
 				// where it comes in and widens steadily from there (to nearly twice that), breaking up as it does
-				sc = AircLeakShape.spread(c) * (c > 0 ? 1.0 + 0.06 * Math.sin(seconds * 14.0 - c * 1.7 + i) : 1.0);
+				sc = AircLeakShape.spread(c);
 				MID[3 * c] = cx;
 				MID[3 * c + 1] = cy;
 				MID[3 * c + 2] = cz;

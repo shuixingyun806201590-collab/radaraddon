@@ -185,10 +185,13 @@ final class AircLeakEffects {
 		}
 	}
 
-	/** The light where a world point lies in the ship (the ship's own blocks hold it, not the sea round it). */
+	/** The light at a world point: the ship's own inside its hull, the world's outside it. */
 	private static int light(ClientLevel level, AircShipView v, double x, double y, double z) {
 		final double[] m = v.toShip;
-		return LevelRenderer.getLightColor(level, AT.set((int) Math.floor(m[0] * x + m[1] * y + m[2] * z + m[3]), (int) Math.floor(m[4] * x + m[5] * y + m[6] * z + m[7]), (int) Math.floor(m[8] * x + m[9] * y + m[10] * z + m[11])));
+		int lx = (int) Math.floor(m[0] * x + m[1] * y + m[2] * z + m[3]), ly = (int) Math.floor(m[4] * x + m[5] * y + m[6] * z + m[7]), lz = (int) Math.floor(m[8] * x + m[9] * y + m[10] * z + m[11]);
+		AircTopology t = v.topology;
+		if (t.unitAt(lx - t.ox, ly - t.oy, lz - t.oz) < 0) return LevelRenderer.getLightColor(level, AT.set((int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z)));
+		return LevelRenderer.getLightColor(level, AT.set(lx, ly, lz));
 	}
 
 	/** Air going up through an opening against the water: bubbles from a point of the opening. */
