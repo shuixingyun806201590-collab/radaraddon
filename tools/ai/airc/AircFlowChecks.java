@@ -96,6 +96,7 @@ public final class AircFlowChecks {
 		emptiedPocket();
 		upperToLower();
 		starved();
+		steadyInflow();
 		recut();
 		realHulls();
 	}
@@ -402,6 +403,46 @@ public final class AircFlowChecks {
 		check(ok && given > 20 && worst < 1.0e-9 && Math.abs(end[0] - end[1]) < 1.0e-2,
 				"2a.7 a step cut short (2 solves at most; " + given + " steps were) goes part of the way: water in = water held to " + String.format("%.1e", worst) + " m3, and the hull ends as full as when given all it asks (" + String.format("%.4f", end[0]) + " / "
 						+ String.format("%.4f", end[1]) + " m3)");
+	}
+
+	/**
+	 * Three rooms one over another, all airtight but for a 2 x 2 hole in the middle one's side: the middle room fills, the
+	 * air of the lower one bubbles up through it into the upper one. The inflow from the sea must go on evenly: not jump
+	 * from step to step (r4 did: the gas came into the full middle room, made a pocket there at the wrong pressure, and left
+	 * it in one step, every three steps).
+	 */
+	static void steadyInflow() {
+		Net n = new Net();
+		int a = n.room(23, -12, -10), c = n.room(16, -16, -12), b = n.room(18, -10, -6);
+		AircTopology t = n.door(a, -1, 2, -12, -10).hatch(c, a, 1, -12).hatch(a, b, 4, -10).build();
+		AircParams par = AircParams.of(10.0, Double.POSITIVE_INFINITY);
+		AircState st = AircState.dry(t);
+		AircFlow f = new AircFlow();
+		AircFlowReport rep = new AircFlowReport();
+		AircPose pose = upright(0);
+		double q1 = 0, q2 = 0, in = 0, worstJump = 0;
+		int zigzag = 0, mostSolves = 0;
+		boolean ok = true;
+		for (int s = 0; s < 4000; s++) {
+			f.step(t, st, pose, par, 0.05, rep);
+			ok &= rep.converged;
+			mostSolves = Math.max(mostSolves, rep.solves);
+			double q0 = (rep.seaIn - rep.seaOut) / 0.05;
+			in += rep.seaIn - rep.seaOut;
+			if (s >= 2) {
+				double d1 = q0 - q1, d2 = q1 - q2, big = Math.max(Math.abs(q0), Math.max(Math.abs(q1), Math.abs(q2)));
+				if (d1 * d2 < 0 && Math.abs(d1) > 0.2 * big && Math.abs(d2) > 0.2 * big && big > 0.05) {
+					zigzag++;
+					worstJump = Math.max(worstJump, Math.abs(d1));
+				}
+			}
+			q2 = q1;
+			q1 = q0;
+		}
+		// (all three rooms end full but for the air squeezed under the upper one's ceiling)
+		check(ok && zigzag == 0 && mostSolves <= 6 && Math.abs(in - st.totalWater(t)) < 1.0e-6 * in && st.volume(t, a) + st.volume(t, c) > 105,
+				"2a.9 a room filling while the air of the room under it bubbles up through it: the sea's inflow never jumps from step to step (" + zigzag + " zigzag steps of 4000, the worst " + String.format("%.2f", worstJump) + " m3/s; "
+						+ mostSolves + " solves at most; " + String.format("%.2f m3 in, %.2f held: %.2f / %.2f / %.2f", in, st.totalWater(t), st.volume(t, a), st.volume(t, c), st.volume(t, b)) + ")");
 	}
 
 	/** A hull cut into pools anew keeps its water: a wall taken out joins two rooms' water, a wall put in shares a room's water by the cells. */

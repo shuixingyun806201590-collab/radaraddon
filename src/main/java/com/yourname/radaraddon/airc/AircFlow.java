@@ -26,6 +26,13 @@ public final class AircFlow {
 	private int pools, flows;
 	private int[] fPortal = new int[0], fA, fB;
 	private double[] fHi;
+	/**
+	 * Gas that comes into a full pool does not stay in it when the pool has an opening at its top that leads up (or out):
+	 * it goes on through. Per pool: the pool the gas given to it ends in (itself: it stays; -1: the outside), found each step
+	 * from where the highest opening of every full pool leads.
+	 */
+	private int[] thru, exitTo;
+	private double[] exitHi;
 	private boolean[] rose;
 	private double[] ratio, guess, guessVol, guessArea, unitLo, unitReach;
 	private byte[] jetLast, swapLast;
@@ -93,6 +100,9 @@ public final class AircFlow {
 		fA = new int[n];
 		fB = new int[n];
 		fHi = new double[n];
+		thru = new int[t.pools()];
+		exitTo = new int[t.pools()];
+		exitHi = new double[t.pools()];
 		n = 0;
 		for (int i = 0; i < t.portals.length; i++) {
 			AircPortal p = t.portals[i];
@@ -226,6 +236,8 @@ public final class AircFlow {
 			double v = water[q] > 0 ? water[q] : 0;
 			vol0[q] = v;
 			parent[q] = q;
+			exitTo[q] = q;
+			exitHi[q] = Double.NEGATIVE_INFINITY;
 			vented[q] = false;
 			col[q] = -1;
 			dv[q] = 0;
@@ -248,6 +260,15 @@ public final class AircFlow {
 			shape.set(p, pose, par.band);
 			fHi[f] = shape.hi;
 			int a = fA[f], b = fB[f];
+			// a full pool's way up for gas: its opening that reaches highest, if that is at its top and leads higher or out
+			if (a >= 0 && mode[a] == FULL && shape.hi >= top[a] - par.band && shape.hi > exitHi[a] && (b < 0 || top[b] > top[a] + par.band)) {
+				exitHi[a] = shape.hi;
+				exitTo[a] = b;
+			}
+			if (b >= 0 && mode[b] == FULL && shape.hi >= top[b] - par.band && shape.hi > exitHi[b] && (a < 0 || top[a] > top[b] + par.band)) {
+				exitHi[b] = shape.hi;
+				exitTo[b] = a;
+			}
 			if (a >= 0 && b >= 0 && gasVol[a] > 0 && gasVol[b] > 0 && shape.hi >= Math.max(phase[a], phase[b])) {
 				int ra = find(a), rb = find(b);
 				if (ra != rb) parent[rb] = ra;
@@ -257,6 +278,12 @@ public final class AircFlow {
 			int a = fA[f], b = fB[f];
 			int q = b < 0 ? a : a < 0 ? b : -1;
 			if (q >= 0 && gasVol[q] > 0 && fHi[f] >= Math.max(phase[q], 0)) vented[find(q)] = true;
+		}
+		for (int q = 0; q < n; q++) {
+			int r = exitTo[q];
+			// (each step of the way leads to a pool whose top is higher: it ends)
+			while (r >= 0 && r != q && exitTo[r] != r) r = exitTo[r];
+			thru[q] = r;
 		}
 		int groups = 0;
 		for (int q = 0; q < n; q++) {
@@ -312,10 +339,12 @@ public final class AircFlow {
 			double za = a < 0 ? 0 : z0[a], zb = b < 0 ? 0 : z0[b];
 			AircPortal p = t.portals[fPortal[f]];
 			double low = AircPortalFlow.lowest(p, pose);
-			if (!(za > low || zb > low)) continue;
+			// (a pool without water is no side to pour from, whatever rounding makes of its level against the opening's foot)
+			boolean wa = a < 0 || vol0[a] > 0, wb = b < 0 || vol0[b] > 0;
+			if (!((wa && za > low) || (wb && zb > low))) continue;
 			shape.set(p, pose, par.band);
 			double lo = shape.lo, hi = shape.hi;
-			if (!(za > lo || zb > lo)) continue;
+			if (!((wa && za > lo) || (wb && zb > lo))) continue;
 			int before = elems;
 			double ha = a < 0 ? 0 : head0[a], hb = b < 0 ? 0 : head0[b];
 			double pa = a < 0 ? 0 : pg0[a], pb = b < 0 ? 0 : pg0[b];
@@ -405,6 +434,13 @@ public final class AircFlow {
 			if (b >= 0 && col[b] < 0) {
 				col[b] = actives;
 				actPool[actives++] = b;
+			}
+			// the pool the element's gas ends in has its pocket's pressure among the unknowns too
+			byte kind = eKind[e];
+			int g = kind == GAS ? gasTo(b) : kind == SWAP ? gasTo(a) : -1;
+			if (g >= 0 && col[g] < 0) {
+				col[g] = actives;
+				actPool[actives++] = g;
 			}
 		}
 		order();
@@ -814,6 +850,11 @@ public final class AircFlow {
 		return eKind[e] == SWAP && eBr[e] == 1 ? eC1[e] : eC[e];
 	}
 
+	/** Where gas given to pool q ends (see {@link #thru}); the outside stays the outside. */
+	private int gasTo(int q) {
+		return q < 0 ? q : thru[q];
+	}
+
 	private int colPg(int q) {
 		if (q < 0) return -1;
 		int k = kOf[q];
@@ -937,7 +978,7 @@ public final class AircFlow {
 			if (kind == GAS || kind == SWAP) {
 				// gas: a bubble element from src to dst, an exchange from dst (below) to src (above); the amount is the volume
 				// times the pressure of where it leaves
-				int ga = kind == GAS ? a : b, gb = kind == GAS ? b : a;
+				int ga = kind == GAS ? a : b, gb = gasTo(kind == GAS ? b : a);
 				double psrc = ga < 0 ? 1.0 : pg0[ga] / atm + 1.0;
 				put(colPg(ga), c * psrc);
 				put(colPg(gb), -c * psrc);
@@ -1193,7 +1234,7 @@ public final class AircFlow {
 			byte kind = eKind[e];
 			if (!eOn[e] || (kind != GAS && kind != SWAP)) continue;
 			double f = coef(e) * Math.max(drive(e, pt), 0.0);
-			int ga = kind == GAS ? eSrc[e] : eDst[e], gb = kind == GAS ? eDst[e] : eSrc[e];
+			int ga = kind == GAS ? eSrc[e] : eDst[e], gb = gasTo(kind == GAS ? eDst[e] : eSrc[e]);
 			double amount = dt * f * (ga < 0 ? 1.0 : pg0[ga] / atm + 1.0);
 			if (ga >= 0 && kOf[ga] >= 0) gDn[kOf[ga]] -= amount;
 			if (gb >= 0 && kOf[gb] >= 0) gDn[kOf[gb]] += amount;
@@ -1227,9 +1268,11 @@ public final class AircFlow {
 			if (gVac[k] || gRefined[k] >= par.maxRefines) continue;
 			double room = gVnew[k], vae = gVa0[k] + gEps[k], vEnd = vae + room;
 			double pm = y[actives + g] / atm + 1.0, nEnd = gN0[k] + gEps[k] + gDn[k];
-			// only a gas that is squeezed (one that expands is on its tangent, which is never softer than the gas), and only
-			// one that still has gas: of a pocket that bubbled itself empty in this step the law says nothing
-			if (!(room < 0) || !(nEnd > 0)) continue;
+			// only a gas that is squeezed, or one that gas comes into at a pressure above the one it is solved with (a pocket
+			// just forming under the sea: its room grows, but at the pressure of the water round it, not at the one it began
+			// with); one that simply expands is on its tangent, which is never softer than the gas. And only one that still has
+			// gas: of a pocket that bubbled itself empty in this step the law says nothing
+			if (!(room < 0 || (gDn[k] > 0 && pm > gPhat[k])) || !(nEnd > 0)) continue;
 			double pt = vEnd > 0 ? Math.max((nEnd + lk * vEnd) / ((1.0 + lk) * vEnd), 0.0) : gPhi[k];
 			if (!(Math.abs(pt - pm) * atm > Math.max(par.refineHead, par.refineShare * Math.abs(pm - gP0[k]) * atm))) continue;
 			double next = Math.min(pt, gPhi[k]);
@@ -1289,7 +1332,8 @@ public final class AircFlow {
 				for (int i = 0; i < actives; i++) {
 					int q = actPool[i];
 					double room = cap[q] * (1.0 + par.slot * 1.0e4) - vol0[q];
-					if (dv[q] < -vol0[q]) scale = Math.min(scale, vol0[q] / -dv[q]);
+					// (an overdraft within rounding is no reason to hold the whole hull back: the clamp below takes it)
+					if (dv[q] < -vol0[q] - 1.0e-9 * cap[q]) scale = Math.min(scale, vol0[q] / -dv[q]);
 					else if (dv[q] > room) scale = Math.min(scale, Math.max(room, 0.0) / dv[q]);
 					dv[q] = 0;
 				}
@@ -1314,7 +1358,7 @@ public final class AircFlow {
 					if (kind == SWAP && eOn[e]) swapLast[fl] = eBr[e];
 				}
 				if (kind == GAS || kind == SWAP) {
-					int ga = kind == GAS ? a : b, gb = kind == GAS ? b : a;
+					int ga = kind == GAS ? a : b, gb = gasTo(kind == GAS ? b : a);
 					double amount = dt * f * (ga < 0 ? 1.0 : pg0[ga] / atm + 1.0);
 					if (ga == fA[fl]) rep.gasAB[pi] += f;
 					else rep.gasBA[pi] += f;
