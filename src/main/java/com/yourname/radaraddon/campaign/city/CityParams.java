@@ -119,7 +119,11 @@ public final class CityParams {
             /** CITY-39: no gap streets (the ground far from every street left as it is). */
             MUT_NO_GAP_STREETS = 55,
             /** CITY-39: a ravine graded as ground (its cone of cut round it), not filled first. */
-            MUT_RAVINE_CONE = 56;
+            MUT_RAVINE_CONE = 56,
+            /** CITY-40: side streets laid however near another runs alongside (blocks a single row of houses deep). */
+            MUT_THIN_BLOCKS = 57,
+            /** CITY-40: no door bay on a turned house's staircase front (a diagonal street's houses refused). */
+            MUT_NO_DOOR_BAY = 58;
     /**
      * The planner version the town is planned as (CityPlanner.forVersion sets an older town's): CITY-34 (v40, user 11-12 "城市边缘的
      * 过渡问题 ... 首都最明显"): the ground nothing is built on given back as it lay (the grade follows the town, not its radius), the

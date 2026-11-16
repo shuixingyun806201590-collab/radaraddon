@@ -331,6 +331,15 @@ public final class CityInteriors {
      * door. Returns the doors walled up.
      */
     static int backDoors(CityPlan plan, java.util.function.IntBinaryOperator ground) {
+        return backDoors(plan, ground, false);
+    }
+
+    /**
+     * As {@link #backDoors(CityPlan, java.util.function.IntBinaryOperator)}; {@code high} (CITY-40, v46): a back door whose outside
+     * ground (graded: the grade's turf is written after the plan, where it writes nothing) stands at its threshold or above is walled
+     * up too - the checks' capital: a garden door one block under a graded bank, no way out through it.
+     */
+    static int backDoors(CityPlan plan, java.util.function.IntBinaryOperator ground, boolean high) {
         Set<Long> street = new HashSet<>();
         for (CityPlan.House h : plan.houses) street.add(key(h.doorX, h.doorY, h.doorZ));
         List<int[]> doors = new ArrayList<>();
@@ -352,6 +361,7 @@ public final class CityInteriors {
                 // CITY-16 (user 11-03 screenshot: a back door on a hill high over the street below): nothing to step out onto, the
                 // ground two or more below the threshold
                 if (ground != null && !under(plan, ground, ax, p[1] - 1, az) && !under(plan, ground, ax, p[1] - 2, az)) blocked = true;
+                if (high && ground != null && plan.get(ax, p[1], az) == null && ground.applyAsInt(ax, az) >= p[1]) blocked = true;
             }
             if (!blocked) continue;
             int[] lat = STEP[(f + 1) % 4];
