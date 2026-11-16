@@ -69,6 +69,12 @@ public final class AircClientEvents {
 	public static void onRenderStage(RenderLevelStageEvent e) {
 		if (failed) return;
 		try {
+			if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
+				long began = System.nanoTime();
+				AircWaterRender.outside(e);
+				drawNanos += System.nanoTime() - began;
+				return;
+			}
 			if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) return;
 			// the chambers' own water first, then the mask: the mask writes depth on the sea's plane, and a chamber's water
 			// that lies under that plane would fail against it if it came after (seen in the first run in a real client: looking
