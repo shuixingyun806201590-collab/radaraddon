@@ -123,7 +123,10 @@ final class AircLeakShape {
 		add(x, y, z, vx, vy, vz, 1.0);
 		boolean slid = false;
 		for (int step = 1; step < MOST - 1; step++) {
-			double v = Math.sqrt(vx * vx + vy * vy + vz * vz), dt = STEP / Math.max(v, 0.5);
+			// (longer steps the farther it has gone: water poured from a ship high over the sea still reaches the sea)
+			double v = Math.sqrt(vx * vx + vy * vy + vz * vz), dt = (step < 16 ? STEP : step < 32 ? 2 * STEP : 4 * STEP) / Math.max(v, 3.2);
+			// (3.2 m/s: what half a metre's fall gives. A slow stream took a second to a step and fell five metres in it: water
+			// through a long low gap went straight from the gap to the floor in one piece, flat against the wall, unseen)
 			double x1 = x + vx * dt, y1 = y + vy * dt - 0.5 * GRAVITY * dt * dt, z1 = z + vz * dt;
 			double water = waterAt(t, inv, surface, seaY, x1, y1, z1);
 			if (Double.isNaN(water)) {

@@ -71,6 +71,8 @@ public final class AircWaterRender {
 	private static final int[] CORNERS = new int[4];
 	private static double[] surface = new double[0];
 	private static double[] inverse;
+	/** The ship whose water is being drawn (for the light: inside its hull or outside it). */
+	private static AircTopology lit;
 	// the frame in hand
 	private static Matrix4f pose;
 	private static Matrix3f normal;
@@ -230,6 +232,7 @@ public final class AircWaterRender {
 				if (inverse == null) continue;
 				frameSurface(v);
 				tint = BiomeColors.getAverageWaterColor(level, AT.set((int) Math.floor(0.5 * (v.minX + v.maxX)), (int) Math.floor(0.5 * (v.minY + v.maxY)), (int) Math.floor(0.5 * (v.minZ + v.maxZ))));
+				lit = t;
 				into = WATER;
 				surfaces(level, v, t, still, tint);
 				faces(level, v, t, mc.getTextureAtlas(InventoryMenu.BLOCK_ATLAS).apply(OVERLAY), tint);
@@ -240,8 +243,27 @@ public final class AircWaterRender {
 			if (AircLeakEffects.count > 0) drops(e, still, tint);
 		} finally {
 			into = WATER;
-			type.end(WATER, RenderSystem.getVertexSorting());
-			type.end(SPRAY, RenderSystem.getVertexSorting());
+			draw(type, WATER);
+			draw(type, SPRAY);
+		}
+	}
+
+	/**
+	 * Draws one of the buffers as the game's translucent blocks are drawn, but without writing depth. This water comes before
+	 * the world's own translucent blocks; had it written depth, every such block behind it would have failed against it and
+	 * vanished (seen in the user's game: blocks whose models are drawn in the translucent layer showed only the water's surface
+	 * where they stood under it).
+	 */
+	private static void draw(RenderType type, BufferBuilder buffer) {
+		buffer.setQuadSorting(RenderSystem.getVertexSorting());
+		BufferBuilder.RenderedBuffer built = buffer.end();
+		type.setupRenderState();
+		try {
+			RenderSystem.depthMask(false);
+			BufferUploader.drawWithShader(built);
+		} finally {
+			RenderSystem.depthMask(true);
+			type.clearRenderState();
 		}
 	}
 
@@ -284,7 +306,9 @@ public final class AircWaterRender {
 					sz += POLY[3 * k + 2];
 					turn += POLY[3 * k] * POLY[3 * k1 + 2] - POLY[3 * k1] * POLY[3 * k + 2];
 				}
-				int light = light(level, sx / n, y, sz / n);
+				// (the brighter of the light at the surface and just over it: a cell cut thin against a wall is not left dark)
+				int la = light(level, sx / n, y, sz / n), lb = light(level, sx / n, y + 0.6, sz / n);
+				int light = Math.max(la & 0xFFFF, lb & 0xFFFF) | Math.max(la >>> 16, lb >>> 16) << 16;
 				boolean reverse = (turn < 0) != above;
 				for (int k = 1; k + 1 < n; k += 2) {
 					CORNERS[0] = 0;
@@ -315,8 +339,12 @@ public final class AircWaterRender {
 	private static void faces(ClientLevel level, AircShipView v, AircTopology t, TextureAtlasSprite sprite, int tint) {
 		int[] f = v.faces;
 		int r = tint >> 16 & 255, g = tint >> 8 & 255, b = tint & 255;
-		for (int i = 0; i + 4 < f.length; i += 5) {
+		int[] pouring = AircWorld.peek(level) == null ? new int[0] : AircWorld.peek(level).flowPortals(v.shipId);
+		faces:
+		for (int i = 0; i + 5 < f.length; i += 6) {
 			int pool = f[i + 4];
+			// an opening water is pouring through shows its stream, not a wall of standing water (seen in the user's game)
+			if (f[i + 5] >= 0) for (int open : pouring) if (open == f[i + 5]) continue faces;
 			double water = pool < 0 ? v.seaY : pool < surface.length ? surface[pool] : Double.NaN;
 			if (Double.isNaN(water) || water == Double.NEGATIVE_INFINITY) continue;
 			int side = f[i + 3], axis = side >> 1, ua = (axis + 1) % 3, va = (axis + 2) % 3;
@@ -388,9 +416,14 @@ public final class AircWaterRender {
 		return count;
 	}
 
-	/** The light where a world point lies in the ship (the ship's own blocks hold it, not the sea round it). */
+	/**
+	 * The light at a world point: inside the hull the ship's own (its blocks hold it, not the sea round it); outside the hull
+	 * the world's (water pouring out of a ship in daylight was lit with the dark of the shipyard: seen in game).
+	 */
 	private static int light(ClientLevel level, double x, double y, double z) {
 		double lx = inverse[0] * x + inverse[1] * y + inverse[2] * z + inverse[3], ly = inverse[4] * x + inverse[5] * y + inverse[6] * z + inverse[7], lz = inverse[8] * x + inverse[9] * y + inverse[10] * z + inverse[11];
+		AircTopology t = lit;
+		if (t != null && t.unitAt((int) Math.floor(lx) - t.ox, (int) Math.floor(ly) - t.oy, (int) Math.floor(lz) - t.oz) < 0) return LevelRenderer.getLightColor(level, AT.set((int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z)));
 		return LevelRenderer.getLightColor(level, AT.set((int) Math.floor(lx), (int) Math.floor(ly), (int) Math.floor(lz)));
 	}
 
@@ -407,11 +440,11 @@ public final class AircWaterRender {
 			for (int c = 0; c < count; c++) {
 				double bx = s.ty[c] * s.az - s.tz[c] * s.ay, by = s.tz[c] * s.ax - s.tx[c] * s.az, bz = s.tx[c] * s.ay - s.ty[c] * s.ax, sc = s.scale[c];
 				// the stream is not a rod: it wavers, the more the farther from the opening, and its skin swells and thins
-				double sway = Math.min(c * 0.012, 0.09), wa = sway * Math.sin(seconds * 11.0 + c * 0.9 + i), wb = sway * Math.cos(seconds * 8.3 + c * 1.3 + i * 2.1);
+				double sway = Math.min(c * 0.006, 0.04), wa = sway * Math.sin(seconds * 9.0 + c * 0.35 + i), wb = sway * Math.cos(seconds * 7.1 + c * 0.45 + i * 2.1);
 				double cx = s.px[c] + wa * s.ax + wb * bx, cy = s.py[c] + wa * s.ay + wb * by, cz = s.pz[c] + wa * s.az + wb * bz;
 				// the water fills the opening it comes through and spreads as it goes: the stream is as wide as the opening
 				// where it comes in and widens steadily from there (to nearly twice that), breaking up as it does
-				sc = AircLeakShape.spread(c) * (c > 0 ? 1.0 + 0.06 * Math.sin(seconds * 14.0 - c * 1.7 + i) : 1.0);
+				sc = AircLeakShape.spread(c);
 				MID[3 * c] = cx;
 				MID[3 * c + 1] = cy;
 				MID[3 * c + 2] = cz;
@@ -462,7 +495,8 @@ public final class AircWaterRender {
 					put(RING[a], RING[a + 1], RING[a + 2], r0, g0, b0, fade0, sprite.getU(0), sprite.getV(v0 * 8), RING_LIGHT[c], -fx, -fy, -fz);
 				}
 			}
-			if (s.landing != 0) foam(t, s, still, tr, tg, tb, RING_LIGHT[count - 1], seconds + i * 1.7);
+			// (lit from just over where it lands: the place itself may be a block of the world's water, or the floor)
+			if (s.landing != 0) foam(t, s, still, tr, tg, tb, light(level, s.landX, s.landY + 0.6, s.landZ), seconds + i * 1.7);
 		}
 	}
 
@@ -475,9 +509,9 @@ public final class AircWaterRender {
 	/** Where a stream lands: a patch of white water round the place, fading outwards, kept out of the walls; it breathes a little. */
 	private static void foam(AircTopology t, AircLeakShape s, TextureAtlasSprite sprite, int tr, int tg, int tb, int light, double seconds) {
 		boolean onWater = s.landing == 1;
-		double radius = Math.min(Math.max(0.6 + 0.9 * Math.sqrt(s.area) + 0.12 * s.landSpeed, 0.8), 3.0) * (onWater ? 1.0 : 0.75) * (1 + 0.07 * Math.sin(seconds * 9.0));
+		double radius = Math.min(Math.max(0.4 + 0.5 * Math.sqrt(s.area) + 0.05 * s.landSpeed, 0.5), 1.5) * (onWater ? 1.0 : 0.75) * (1 + 0.07 * Math.sin(seconds * 9.0));
 		double y = s.landY + (onWater ? 0.012 : 0.02);
-		int centre = onWater ? 235 : 150, r = (tr + 3 * 255) / 4, g = (tg + 3 * 255) / 4, b = (tb + 3 * 255) / 4;
+		int centre = onWater ? 105 : 60, r = (tr + 3 * 255) / 4, g = (tg + 3 * 255) / 4, b = (tb + 3 * 255) / 4;
 		boolean above = camY >= y;
 		float ny = above ? 1 : -1, mu = sprite.getU(8), mv = sprite.getV(8);
 		double px = 0, pz = 0;
@@ -492,7 +526,7 @@ public final class AircWaterRender {
 				// rings running out over the water from where it lands, fading as they go
 				double phase = (seconds * 0.9 + ring / 3.0) % 1.0, r0 = radius * (0.6 + 2.6 * phase), r1 = r0 + 0.22, next = (k + 1) * Math.PI / 4 + seconds * 0.6;
 				if (k == 8 || AircLeakShape.solidAt(t, inverse, s.landX + cos * r1, y + 0.1, s.landZ + sin * r1) || AircLeakShape.solidAt(t, inverse, s.landX + Math.cos(next) * r1, y + 0.1, s.landZ + Math.sin(next) * r1)) continue;
-				int fade = (int) (150 * (1 - phase) * Math.min(phase * 5, 1));
+				int fade = (int) (80 * (1 - phase) * Math.min(phase * 5, 1));
 				put(s.landX + cos * r0, y, s.landZ + sin * r0, 255, 255, 255, fade, mu, mv, light, 0, 1, 0);
 				put(s.landX + cos * r1, y, s.landZ + sin * r1, 255, 255, 255, 0, mu, mv, light, 0, 1, 0);
 				put(s.landX + Math.cos(next) * r1, y, s.landZ + Math.sin(next) * r1, 255, 255, 255, 0, mu, mv, light, 0, 1, 0);
@@ -532,7 +566,7 @@ public final class AircWaterRender {
 			if (!AircLeakEffects.MIST[i]) {
 				// a drop is a thin line of water along its flight, never a square: at least three times as long as wide
 				double fx = AircLeakEffects.X[i] - AircLeakEffects.X0[i], fy = AircLeakEffects.Y[i] - AircLeakEffects.Y0[i], fz = AircLeakEffects.Z[i] - AircLeakEffects.Z0[i], fl = Math.sqrt(fx * fx + fy * fy + fz * fz);
-				double wide = size * 0.38, half = Math.max(wide * 3, Math.min(size + fl * 0.5, 0.3));
+				double wide = size * 0.3, half = Math.max(wide * 3, Math.min(size + fl * 0.3, 0.16));
 				if (fl > 1.0e-4) {
 					ux = fx / fl * half;
 					uy = fy / fl * half;
