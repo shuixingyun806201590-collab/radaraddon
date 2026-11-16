@@ -2,11 +2,13 @@ package com.yourname.radaraddon.campaign.soldier;
 
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.campaign.CampaignCitySiege;
+import com.yourname.radaraddon.campaign.CampaignContestGround;
 import com.yourname.radaraddon.campaign.CampaignIntel;
 import com.yourname.radaraddon.campaign.CampaignKind;
 import com.yourname.radaraddon.campaign.CampaignSavedData;
 import com.yourname.radaraddon.campaign.CampaignSiegeInfantryOrder;
 import com.yourname.radaraddon.campaign.CampaignUnit;
+import com.yourname.radaraddon.campaign.contest.ContestGroundPlan;
 import com.yourname.radaraddon.campaign.siege.SiegeSectors;
 import com.yourname.radaraddon.campaign.siege.SiegeTally;
 import com.yourname.radaraddon.campaign.siege.SiegeZone;
@@ -107,8 +109,9 @@ public final class SiegeInfantry {
         return enabled && !BY_TOWN.isEmpty();
     }
 
-    /** The soldier's town is still under siege with city_siege on. */
+    /** The soldier's town is still under siege with city_siege on; CZ-G: a stronghold's soldier, while its wave is being fought. */
     static boolean wanted(ServerLevel l, SiegeSoldier s) {
+        if (ContestGroundPlan.isSoldierKey(s.town())) return CampaignContestGround.wantsSoldiers(l, ContestGroundPlan.siteOfSoldier(s.town()));
         return enabled && s.town() >= 0 && CampaignCitySiege.besieged(s.town());
     }
 
@@ -475,7 +478,7 @@ public final class SiegeInfantry {
      * every player but within reach, not on a ship.
      */
     /** Why spawn tries were turned down (log line when a squad finds no place). */
-    static final String[] WHY = {"outside sector", "chunk not loaded", "player within " + (int) SPAWN_MIN, "no player within " + (int) REACH,
+    public static final String[] WHY = {"outside sector", "chunk not loaded", "player within " + (int) SPAWN_MIN, "no player within " + (int) REACH,
             "no floor", "on a ship", "no way out", "flood budget"};
     /** SOLDIER-2: reach floods (SoldierReach) one spawn search may run. */
     static final int FLOODS = 12;
@@ -619,6 +622,71 @@ public final class SiegeInfantry {
                 + "（0 步枪 1 机枪 2 精确射手 3 肩扛防空 4 火箭筒；城内现有 " + alive(town) + "）";
     }
 
+    // ---------------- CZ-G: a stronghold's counterattack infantry ----------------
+
+    /**
+     * CZ-G (user 11-15: "把坦克和步兵接到据点争夺里面 大概是从据点连接的公路上刷出来"): one squad of a stronghold's counterattack under the
+     * soldier key {@code key} (ContestGroundPlan.soldierKey) at the first of the road points (xs, ys = the road's first free block, zs;
+     * n of them, best first) that is in a loaded chunk, standable (a block up or two down), off ships, at least SPAWN_FAR (then
+     * SPAWN_MIN) from every player but within REACH of one, and leads out into the open; its members go for (goalX, goalZ). Kinds as a
+     * siege squad of {@code count} (SoldierRoster.squad: an MG, a shoulder SAM when someone flies, an RPG when players drive).
+     * Returns the squad number, -1 when none spawned; why (WHY.length) counts the points turned down.
+     */
+    public static int spawnContest(ServerLevel l, int key, int[] xs, int[] ys, int[] zs, int n, double goalX, double goalZ, int count, int[] why) {
+        if (SoldierContent.SOLDIER == null || !VS2ReflectionHelper.isLiveMinecraftLevel(l)) return -1;
+        CampaignSavedData d = CampaignSavedData.get(l);
+        List<ServerPlayer> near = new ArrayList<>();
+        boolean flying = false, vehicles = false;
+        for (ServerPlayer p : SoldierPlayers.of(l)) {
+            if (CampaignIntel.exempt(d, p)) continue;
+            if (Math.hypot(p.getX() - goalX, p.getZ() - goalZ) > IN_TOWN + REACH) continue;
+            near.add(p);
+            if (CampaignIntel.airborne(l, p)) flying = true;
+            else if (CampaignIntel.playerShip(p) != 0) vehicles = true;
+        }
+        int players = 0;
+        for (ServerPlayer p : near) if (Math.hypot(p.getX() - goalX, p.getZ() - goalZ) <= IN_TOWN) players++;
+        int[] kinds = SoldierRoster.squad(count, players, alive(key), flying, vehicles);
+        if (kinds.length == 0 || near.isEmpty()) return -1;
+        SoldierWorld w = new SoldierWorld(l);
+        long now = l.getGameTime();
+        int[] floods = {0};
+        BlockPos at = null;
+        search:
+        for (double far : new double[]{SPAWN_FAR, SPAWN_MIN}) {
+            for (int i = 0; i < n; i++) {
+                int x = xs[i], z = zs[i];
+                if (l.getChunkSource().getChunkNow(x >> 4, z >> 4) == null) { why[1]++; continue; }
+                double nearest = Double.MAX_VALUE;
+                for (ServerPlayer p : near) nearest = Math.min(nearest, Math.hypot(p.getX() - x, p.getZ() - z));
+                if (nearest < far) { why[2]++; continue; }
+                if (nearest > REACH) { why[3]++; continue; }
+                int floorY = Integer.MIN_VALUE;
+                for (int y = ys[i] + 1; y >= ys[i] - 2; y--) if (w.standable(x, y, z)) { floorY = y; break; }
+                if (floorY == Integer.MIN_VALUE) { why[4]++; continue; }
+                BlockPos p = new BlockPos(x, floorY, z);
+                if (VS2ReflectionHelper.getShipManagingPos(l, p) != null) { why[5]++; continue; }
+                int res = reach(w, now, p, floods, why);
+                if (res < 0) break search;   // out of floods / budget this second: the caller tries again
+                if (res == 1) { at = p; break search; }
+            }
+        }
+        if (at == null) return -1;
+        CampaignSiegeInfantryOrder o = new CampaignSiegeInfantryOrder(key, 0, kinds.length, -1, goalX, goalZ, d.clock);
+        int squad = ++squads, made = 0;
+        for (int i = 0; i < kinds.length; i++) if (spawn(l, o, kinds[i], squad, i, kinds.length, at)) made++;
+        RadarAddonMod.LOGGER.info("[Contest] site {} infantry squad {}: {} of {} spawned {} on the road at {} -> {} {} ({} alive)", ContestGroundPlan.siteOfSoldier(key),
+                squad, made, kinds.length, java.util.Arrays.toString(kinds), at.toShortString(), (int) goalX, (int) goalZ, alive(key));
+        return made > 0 ? squad : -1;
+    }
+
+    /** CZ-G: soldiers of squad {@code squad} alive under key {@code key}. */
+    public static int aliveInSquad(int key, int squad) {
+        int n = 0;
+        for (SiegeSoldier s : of(key)) if (s.isAlive() && s.squad == squad) n++;
+        return n;
+    }
+
     // ---------------- clearing ----------------
 
     /** Discards every soldier of the town (taken, siege over, town gone) and forgets it. */
@@ -636,9 +704,9 @@ public final class SiegeInfantry {
         RadarAddonMod.LOGGER.info("[Siege] town {} infantry cleared ({} soldiers)", town, n);
     }
 
-    /** Every town (city_siege switched off). */
+    /** Every town (city_siege switched off). CZ-G: a stronghold's soldiers stay (they do not depend on city_siege). */
     public static void clearAll() {
-        for (Integer town : new ArrayList<>(BY_TOWN.keySet())) clear(town);
+        for (Integer town : new ArrayList<>(BY_TOWN.keySet())) if (!ContestGroundPlan.isSoldierKey(town)) clear(town);
         SECTORS.clear();
         WAITING.clear();
     }

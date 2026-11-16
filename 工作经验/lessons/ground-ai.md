@@ -29,6 +29,7 @@
 | 城里开得拉跨：广场干等（静态等待不原地转）、给停着的友车一直让路、台阶街锁低档、实机遥测文件（GV-21 P4） | [ground-city-mobility](ground-city-mobility.md) |
 | 开轮式车（汽车：不原地转、电子差速、转弯圆、倒车，GV-10） | [ground-wheeled](ground-wheeled.md) |
 | 战役接入（`/campaign config ground_ai 0` 回退静态 T-72） | [ground-campaign](ground-campaign.md) |
+| 据点争夺地面反攻：坦克 / 步兵从据点的公路上来、冷却、停火走远消失（CZ-G） | [contest-ground](contest-ground.md) |
 | TR-6 履带重调后的再标定 | [ground-tr6-retune](ground-tr6-retune.md) |
 | 路网 / 桥（RD-1） | [campaign-roads](campaign-roads.md) |
 
