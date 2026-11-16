@@ -409,9 +409,9 @@ public final class AircWaterRender {
 				// the stream is not a rod: it wavers, the more the farther from the opening, and its skin swells and thins
 				double sway = Math.min(c * 0.012, 0.09), wa = sway * Math.sin(seconds * 11.0 + c * 0.9 + i), wb = sway * Math.cos(seconds * 8.3 + c * 1.3 + i * 2.1);
 				double cx = s.px[c] + wa * s.ax + wb * bx, cy = s.py[c] + wa * s.ay + wb * by, cz = s.pz[c] + wa * s.az + wb * bz;
-				// the water fills the opening it comes through and stays a full body on its way: narrowed a little behind the
-				// edge, never to less than seven tenths (a square metre of hole is a square metre of water coming in)
-				if (c > 0) sc = Math.max(sc, 0.7) * (1.0 + 0.06 * Math.sin(seconds * 14.0 - c * 1.7 + i));
+				// the water fills the opening it comes through and spreads as it goes: the stream is as wide as the opening
+				// where it comes in and widens steadily from there (to nearly twice that), breaking up as it does
+				sc = AircLeakShape.spread(c) * (c > 0 ? 1.0 + 0.06 * Math.sin(seconds * 14.0 - c * 1.7 + i) : 1.0);
 				MID[3 * c] = cx;
 				MID[3 * c + 1] = cy;
 				MID[3 * c + 2] = cz;
@@ -442,6 +442,8 @@ public final class AircWaterRender {
 				if (length < 1.0e-4) continue;
 				float v0 = (c & 1) * 0.5f, v1 = v0 + (float) Math.min(length, 0.5);
 				int r0 = white(tr, s.speed[c]), g0 = white(tg, s.speed[c]), b0 = white(tb, s.speed[c]), r1 = white(tr, s.speed[c + 1]), g1 = white(tg, s.speed[c + 1]), b1 = white(tb, s.speed[c + 1]);
+				// (thinner to the eye the wider it has spread)
+				int fade0 = (int) (235 / Math.sqrt(AircLeakShape.spread(c))), fade1 = (int) (235 / Math.sqrt(AircLeakShape.spread(c + 1)));
 				for (int k = 0; k < n; k++) {
 					int k1 = (k + 1) % n, a = (c * 8 + k) * 3, b = (c * 8 + k1) * 3, a2 = a + 24, b2 = b + 24;
 					double ex = RING[b] - RING[a], ey = RING[b + 1] - RING[a + 1], ez = RING[b + 2] - RING[a + 2];
@@ -450,14 +452,14 @@ public final class AircWaterRender {
 					// outwards: from the section's middle to the edge's
 					double ox = 0.5 * (RING[a] + RING[b]) - s.px[c], oy = 0.5 * (RING[a + 1] + RING[b + 1]) - s.py[c], oz = 0.5 * (RING[a + 2] + RING[b + 2]) - s.pz[c], ol = Math.sqrt(ox * ox + oy * oy + oz * oz);
 					float fx = ol > 1.0e-6 ? (float) (ox / ol) : 0, fy = ol > 1.0e-6 ? (float) (oy / ol) : 1, fz = ol > 1.0e-6 ? (float) (oz / ol) : 0;
-					put(RING[a], RING[a + 1], RING[a + 2], r0, g0, b0, 235, sprite.getU(0), sprite.getV(v0 * 8), RING_LIGHT[c], fx, fy, fz);
-					put(RING[a2], RING[a2 + 1], RING[a2 + 2], r1, g1, b1, 235, sprite.getU(0), sprite.getV(v1 * 8), RING_LIGHT[c + 1], fx, fy, fz);
-					put(RING[b2], RING[b2 + 1], RING[b2 + 2], r1, g1, b1, 235, sprite.getU(u1 * 8), sprite.getV(v1 * 8), RING_LIGHT[c + 1], fx, fy, fz);
-					put(RING[b], RING[b + 1], RING[b + 2], r0, g0, b0, 235, sprite.getU(u1 * 8), sprite.getV(v0 * 8), RING_LIGHT[c], fx, fy, fz);
-					put(RING[b], RING[b + 1], RING[b + 2], r0, g0, b0, 235, sprite.getU(u1 * 8), sprite.getV(v0 * 8), RING_LIGHT[c], -fx, -fy, -fz);
-					put(RING[b2], RING[b2 + 1], RING[b2 + 2], r1, g1, b1, 235, sprite.getU(u1 * 8), sprite.getV(v1 * 8), RING_LIGHT[c + 1], -fx, -fy, -fz);
-					put(RING[a2], RING[a2 + 1], RING[a2 + 2], r1, g1, b1, 235, sprite.getU(0), sprite.getV(v1 * 8), RING_LIGHT[c + 1], -fx, -fy, -fz);
-					put(RING[a], RING[a + 1], RING[a + 2], r0, g0, b0, 235, sprite.getU(0), sprite.getV(v0 * 8), RING_LIGHT[c], -fx, -fy, -fz);
+					put(RING[a], RING[a + 1], RING[a + 2], r0, g0, b0, fade0, sprite.getU(0), sprite.getV(v0 * 8), RING_LIGHT[c], fx, fy, fz);
+					put(RING[a2], RING[a2 + 1], RING[a2 + 2], r1, g1, b1, fade1, sprite.getU(0), sprite.getV(v1 * 8), RING_LIGHT[c + 1], fx, fy, fz);
+					put(RING[b2], RING[b2 + 1], RING[b2 + 2], r1, g1, b1, fade1, sprite.getU(u1 * 8), sprite.getV(v1 * 8), RING_LIGHT[c + 1], fx, fy, fz);
+					put(RING[b], RING[b + 1], RING[b + 2], r0, g0, b0, fade0, sprite.getU(u1 * 8), sprite.getV(v0 * 8), RING_LIGHT[c], fx, fy, fz);
+					put(RING[b], RING[b + 1], RING[b + 2], r0, g0, b0, fade0, sprite.getU(u1 * 8), sprite.getV(v0 * 8), RING_LIGHT[c], -fx, -fy, -fz);
+					put(RING[b2], RING[b2 + 1], RING[b2 + 2], r1, g1, b1, fade1, sprite.getU(u1 * 8), sprite.getV(v1 * 8), RING_LIGHT[c + 1], -fx, -fy, -fz);
+					put(RING[a2], RING[a2 + 1], RING[a2 + 2], r1, g1, b1, fade1, sprite.getU(0), sprite.getV(v1 * 8), RING_LIGHT[c + 1], -fx, -fy, -fz);
+					put(RING[a], RING[a + 1], RING[a + 2], r0, g0, b0, fade0, sprite.getU(0), sprite.getV(v0 * 8), RING_LIGHT[c], -fx, -fy, -fz);
 				}
 			}
 			if (s.landing != 0) foam(t, s, still, tr, tg, tb, RING_LIGHT[count - 1], seconds + i * 1.7);
@@ -473,9 +475,9 @@ public final class AircWaterRender {
 	/** Where a stream lands: a patch of white water round the place, fading outwards, kept out of the walls; it breathes a little. */
 	private static void foam(AircTopology t, AircLeakShape s, TextureAtlasSprite sprite, int tr, int tg, int tb, int light, double seconds) {
 		boolean onWater = s.landing == 1;
-		double radius = Math.min(Math.max(0.35 + 0.6 * s.scale[s.sections - 1] * Math.sqrt(s.area) + 0.1 * s.landSpeed, 0.5), 2.6) * (onWater ? 1.0 : 0.75) * (1 + 0.07 * Math.sin(seconds * 9.0));
+		double radius = Math.min(Math.max(0.6 + 0.9 * Math.sqrt(s.area) + 0.12 * s.landSpeed, 0.8), 3.0) * (onWater ? 1.0 : 0.75) * (1 + 0.07 * Math.sin(seconds * 9.0));
 		double y = s.landY + (onWater ? 0.012 : 0.02);
-		int centre = onWater ? 185 : 120, r = (tr + 3 * 255) / 4, g = (tg + 3 * 255) / 4, b = (tb + 3 * 255) / 4;
+		int centre = onWater ? 235 : 150, r = (tr + 3 * 255) / 4, g = (tg + 3 * 255) / 4, b = (tb + 3 * 255) / 4;
 		boolean above = camY >= y;
 		float ny = above ? 1 : -1, mu = sprite.getU(8), mv = sprite.getV(8);
 		double px = 0, pz = 0;
@@ -528,19 +530,39 @@ public final class AircWaterRender {
 			int rr = AircLeakEffects.MIST[i] ? 255 : r, gg = AircLeakEffects.MIST[i] ? 255 : g, bb = AircLeakEffects.MIST[i] ? 255 : b, light = AircLeakEffects.LIGHT[i];
 			double lx = left.x() * size, ly = left.y() * size, lz = left.z() * size, ux = up.x() * size, uy = up.y() * size, uz = up.z() * size;
 			if (!AircLeakEffects.MIST[i]) {
-				// a drop is drawn out along its flight
+				// a drop is a thin line of water along its flight, never a square: at least three times as long as wide
 				double fx = AircLeakEffects.X[i] - AircLeakEffects.X0[i], fy = AircLeakEffects.Y[i] - AircLeakEffects.Y0[i], fz = AircLeakEffects.Z[i] - AircLeakEffects.Z0[i], fl = Math.sqrt(fx * fx + fy * fy + fz * fz);
-				if (fl > 0.02) {
-					double stretch = (size + Math.min(fl * 0.45, 0.22)) / fl;
-					ux = fx * stretch;
-					uy = fy * stretch;
-					uz = fz * stretch;
+				double wide = size * 0.38, half = Math.max(wide * 3, Math.min(size + fl * 0.5, 0.3));
+				if (fl > 1.0e-4) {
+					ux = fx / fl * half;
+					uy = fy / fl * half;
+					uz = fz / fl * half;
+					// across: square to the flight and to the line of sight
+					double cx = uy * look.z() - uz * look.y(), cy = uz * look.x() - ux * look.z(), cz = ux * look.y() - uy * look.x(), cl = Math.sqrt(cx * cx + cy * cy + cz * cz);
+					if (cl > 1.0e-6) {
+						lx = cx / cl * wide;
+						ly = cy / cl * wide;
+						lz = cz / cl * wide;
+					}
+				} else {
+					lx *= 0.38;
+					ly *= 0.38;
+					lz *= 0.38;
+					ux *= 1.2;
+					uy *= 1.2;
+					uz *= 1.2;
 				}
 			}
 			put(x - lx - ux, y - ly - uy, z - lz - uz, rr, gg, bb, alpha, u1, v1, light, -look.x(), -look.y(), -look.z());
 			put(x - lx + ux, y - ly + uy, z - lz + uz, rr, gg, bb, alpha, u1, v0, light, -look.x(), -look.y(), -look.z());
 			put(x + lx + ux, y + ly + uy, z + lz + uz, rr, gg, bb, alpha, u0, v0, light, -look.x(), -look.y(), -look.z());
 			put(x + lx - ux, y + ly - uy, z + lz - uz, rr, gg, bb, alpha, u0, v1, light, -look.x(), -look.y(), -look.z());
+			if (!AircLeakEffects.MIST[i]) {
+				put(x + lx - ux, y + ly - uy, z + lz - uz, rr, gg, bb, alpha, u0, v1, light, -look.x(), -look.y(), -look.z());
+				put(x + lx + ux, y + ly + uy, z + lz + uz, rr, gg, bb, alpha, u0, v0, light, -look.x(), -look.y(), -look.z());
+				put(x - lx + ux, y - ly + uy, z - lz + uz, rr, gg, bb, alpha, u1, v0, light, -look.x(), -look.y(), -look.z());
+				put(x - lx - ux, y - ly - uy, z - lz - uz, rr, gg, bb, alpha, u1, v1, light, -look.x(), -look.y(), -look.z());
+			}
 		}
 	}
 }

@@ -67,22 +67,24 @@ final class AircLeakEffects {
 				if (LEAK.compute(t, portals[i], flows[i], v.toWorld, v.toShip, v.surfaceY, v.seaY)) {
 					int n = LEAK.sections;
 					{
-						// the stream itself is mostly this: drops thrown from all over the pouring part of the opening, the way it goes
-						int thrown = (int) Math.min(60, 24 + flow * 10);
-						double wide = 0.42 * Math.sqrt(LEAK.area), bx = LEAK.ny * LEAK.az - LEAK.nz * LEAK.ay, by = LEAK.nz * LEAK.ax - LEAK.nx * LEAK.az, bz = LEAK.nx * LEAK.ay - LEAK.ny * LEAK.ax;
-						double end = LEAK.landing != 0 ? LEAK.landY - 0.02 : LEAK.py[0] - 14;
-						int light = light(level, v, LEAK.px[0] + LEAK.nx * 0.5, LEAK.py[0], LEAK.pz[0] + LEAK.nz * 0.5);
+						// the stream tears at its skin: drops fly off it all along its way, outwards and onwards (from its
+						// skin, not from inside it, where the skin itself would hide them)
+						int thrown = (int) Math.min(48, 10 + flow * 8);
+						double half = 0.56 * Math.sqrt(LEAK.area), end = LEAK.landing != 0 ? LEAK.landY - 0.02 : LEAK.py[0] - 14;
 						for (int d = 0; d < thrown; d++) {
-							double a = (random.nextDouble() - 0.5) * 2 * wide, b = (random.nextDouble() - 0.5) * 2 * wide, sp = LEAK.speed[0] * (0.8 + random.nextDouble() * 0.3), back = random.nextDouble() * 0.05 * sp;
-							spawn(LEAK.px[0] + a * LEAK.ax + b * bx + LEAK.nx * back, LEAK.py[0] + a * LEAK.ay + b * by + LEAK.ny * back, LEAK.pz[0] + a * LEAK.az + b * bz + LEAK.nz * back, LEAK.nx * sp + (random.nextDouble() - 0.5) * 0.9,
-									LEAK.ny * sp + (random.nextDouble() - 0.5) * 0.9, LEAK.nz * sp + (random.nextDouble() - 0.5) * 0.9, end, 40, 0.07f + random.nextFloat() * 0.08f, light, false);
+							int k = random.nextInt(n);
+							double bx = LEAK.ty[k] * LEAK.az - LEAK.tz[k] * LEAK.ay, by = LEAK.tz[k] * LEAK.ax - LEAK.tx[k] * LEAK.az, bz = LEAK.tx[k] * LEAK.ay - LEAK.ty[k] * LEAK.ax;
+							double angle = random.nextDouble() * Math.PI * 2, ca = Math.cos(angle), sa = Math.sin(angle), r = half * AircLeakShape.spread(k) * 1.08;
+							double ox = ca * LEAK.ax + sa * bx, oy = ca * LEAK.ay + sa * by, oz = ca * LEAK.az + sa * bz, sp = LEAK.speed[k] * (0.75 + random.nextDouble() * 0.3), out = 0.4 + random.nextDouble() * 1.8;
+							spawn(LEAK.px[k] + ox * r, LEAK.py[k] + oy * r, LEAK.pz[k] + oz * r, LEAK.tx[k] * sp + ox * out, LEAK.ty[k] * sp + oy * out + 0.4, LEAK.tz[k] * sp + oz * out, end, 30, 0.05f + random.nextFloat() * 0.07f,
+									light(level, v, LEAK.px[k], LEAK.py[k], LEAK.pz[k]), false);
 						}
 					}
 					if (LEAK.landing != 0) {
 						double x = LEAK.landX, y = LEAK.landY, z = LEAK.landZ, hit = LEAK.landSpeed;
 						int light = light(level, v, x, y + 0.3, z);
 						// thrown up and outwards, the harder the faster it lands; carried on a little the way the stream was going
-						int drops = (int) Math.min(12, 2 + flow * 4);
+						int drops = (int) Math.min(28, 6 + flow * 6);
 						double spread = 0.25 + 0.35 * LEAK.scale[n - 1] * Math.sqrt(LEAK.area), kick = Math.min(1.0 + 0.45 * hit, 6.0);
 						for (int d = 0; d < drops; d++) {
 							double angle = random.nextDouble() * Math.PI * 2, out = (0.3 + random.nextDouble()) * kick * 0.45, r = random.nextDouble() * spread;
@@ -128,9 +130,13 @@ final class AircLeakEffects {
 	private static void spawn(double x, double y, double z, double vx, double vy, double vz, double end, int life, float size, int light, boolean mist) {
 		if (count >= MOST) return;
 		int i = count++;
-		X[i] = X0[i] = x;
-		Y[i] = Y0[i] = y;
-		Z[i] = Z0[i] = z;
+		// (where it would have been a tick ago: a drop is drawn along its flight from its first frame on)
+		X[i] = x;
+		Y[i] = y;
+		Z[i] = z;
+		X0[i] = x - vx * DT;
+		Y0[i] = y - vy * DT;
+		Z0[i] = z - vz * DT;
 		VX[i] = vx;
 		VY[i] = vy;
 		VZ[i] = vz;

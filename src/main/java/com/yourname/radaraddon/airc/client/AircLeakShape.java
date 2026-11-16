@@ -209,6 +209,11 @@ final class AircLeakShape {
 		return Double.isNaN(seaY) ? Double.NEGATIVE_INFINITY : seaY;
 	}
 
+	/** How wide the stream is drawn at its section c, as a share of the opening's size: the opening's own at the opening, widening half a metre's step at a time to nearly twice that. */
+	static double spread(int c) {
+		return 1.0 + Math.min(c * 0.11, 0.9);
+	}
+
 	/** Is a block of the hull at this world point? */
 	static boolean solidAt(AircTopology t, double[] inv, double x, double y, double z) {
 		return t.unitAt((int) Math.floor(inv[0] * x + inv[1] * y + inv[2] * z + inv[3]) - t.ox, (int) Math.floor(inv[4] * x + inv[5] * y + inv[6] * z + inv[7]) - t.oy,
