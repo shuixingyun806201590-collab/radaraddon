@@ -55,6 +55,25 @@ public final class AircWatertight {
 			boolean thin = shuts || block instanceof IronBarsBlock || plating(block);
 			List<AABB> boxes = shape.toAabbs();
 			for (int axis = 0; axis < 3; axis++) if (closes(boxes, axis, thin ? 0 : THICK)) return true;
+			// Plating of other shapes: the variable cubes, slopes and prisms of the copycat family that hulls and bulwarks are
+			// built of fill only a part of their cell and cover its section in no direction, so each was an opening (the user,
+			// in game, twice: "still not fitted to the copycat blocks"). Such a block holds water when it reaches from side to
+			// side of its cell in two directions at least: a slope, a wedge, a slab-like piece do; a step, a beam, a post or a
+			// small cube in a corner do not.
+			if (plating(block)) {
+				double[] lo = { 1, 1, 1 }, hi = { 0, 0, 0 };
+				for (AABB b : boxes) {
+					lo[0] = Math.min(lo[0], b.minX);
+					lo[1] = Math.min(lo[1], b.minY);
+					lo[2] = Math.min(lo[2], b.minZ);
+					hi[0] = Math.max(hi[0], b.maxX);
+					hi[1] = Math.max(hi[1], b.maxY);
+					hi[2] = Math.max(hi[2], b.maxZ);
+				}
+				int across = 0;
+				for (int axis = 0; axis < 3; axis++) if (lo[axis] <= 0.01 && hi[axis] >= 0.99) across++;
+				return across >= 2;
+			}
 			return false;
 		} catch (RuntimeException e) {
 			// a block that cannot tell its shape without its world: taken as it blocks motion
