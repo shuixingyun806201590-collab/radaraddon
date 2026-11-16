@@ -111,6 +111,12 @@ public final class AircServerEvents {
 		net.minecraft.world.phys.HitResult hit = e.pick(8.0, 1.0f, false);
 		if (hit.getType() != net.minecraft.world.phys.HitResult.Type.MISS) {
 			net.minecraft.world.phys.Vec3 at = hit.getLocation(), look = e.getLookAngle();
+			if (hit instanceof net.minecraft.world.phys.BlockHitResult bh) {
+				// which block it is and whether it holds water by the rule: what is needed to tell why a plate leaks
+				net.minecraft.world.level.block.state.BlockState state = src.getLevel().getBlockState(bh.getBlockPos());
+				String what = state.toString() + (new AircWatertight().solid(state) ? ": holds water" : ": does NOT hold water (taken for an opening)");
+				src.sendSuccess(() -> Component.literal("[AIRC] the block: " + what), false);
+			}
 			String before = w.describe(at.x - look.x * 0.1, at.y - look.y * 0.1, at.z - look.z * 0.1), inside = w.describe(at.x + look.x * 0.1, at.y + look.y * 0.1, at.z + look.z * 0.1);
 			src.sendSuccess(() -> Component.literal("[AIRC] in front of what you look at: " + before), false);
 			src.sendSuccess(() -> Component.literal("[AIRC] just inside it: " + inside), false);
