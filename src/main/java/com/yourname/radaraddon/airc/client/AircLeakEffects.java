@@ -130,9 +130,13 @@ final class AircLeakEffects {
 	private static void spawn(double x, double y, double z, double vx, double vy, double vz, double end, int life, float size, int light, boolean mist) {
 		if (count >= MOST) return;
 		int i = count++;
-		X[i] = X0[i] = x;
-		Y[i] = Y0[i] = y;
-		Z[i] = Z0[i] = z;
+		// (where it would have been a tick ago: a drop is drawn along its flight from its first frame on)
+		X[i] = x;
+		Y[i] = y;
+		Z[i] = z;
+		X0[i] = x - vx * DT;
+		Y0[i] = y - vy * DT;
+		Z0[i] = z - vz * DT;
 		VX[i] = vx;
 		VY[i] = vy;
 		VZ[i] = vz;

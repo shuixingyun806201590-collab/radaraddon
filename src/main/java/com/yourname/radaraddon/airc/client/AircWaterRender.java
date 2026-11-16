@@ -528,19 +528,39 @@ public final class AircWaterRender {
 			int rr = AircLeakEffects.MIST[i] ? 255 : r, gg = AircLeakEffects.MIST[i] ? 255 : g, bb = AircLeakEffects.MIST[i] ? 255 : b, light = AircLeakEffects.LIGHT[i];
 			double lx = left.x() * size, ly = left.y() * size, lz = left.z() * size, ux = up.x() * size, uy = up.y() * size, uz = up.z() * size;
 			if (!AircLeakEffects.MIST[i]) {
-				// a drop is drawn out along its flight
+				// a drop is a thin line of water along its flight, never a square: at least three times as long as wide
 				double fx = AircLeakEffects.X[i] - AircLeakEffects.X0[i], fy = AircLeakEffects.Y[i] - AircLeakEffects.Y0[i], fz = AircLeakEffects.Z[i] - AircLeakEffects.Z0[i], fl = Math.sqrt(fx * fx + fy * fy + fz * fz);
-				if (fl > 0.02) {
-					double stretch = (size + Math.min(fl * 0.45, 0.22)) / fl;
-					ux = fx * stretch;
-					uy = fy * stretch;
-					uz = fz * stretch;
+				double wide = size * 0.38, half = Math.max(wide * 3, Math.min(size + fl * 0.5, 0.3));
+				if (fl > 1.0e-4) {
+					ux = fx / fl * half;
+					uy = fy / fl * half;
+					uz = fz / fl * half;
+					// across: square to the flight and to the line of sight
+					double cx = uy * look.z() - uz * look.y(), cy = uz * look.x() - ux * look.z(), cz = ux * look.y() - uy * look.x(), cl = Math.sqrt(cx * cx + cy * cy + cz * cz);
+					if (cl > 1.0e-6) {
+						lx = cx / cl * wide;
+						ly = cy / cl * wide;
+						lz = cz / cl * wide;
+					}
+				} else {
+					lx *= 0.38;
+					ly *= 0.38;
+					lz *= 0.38;
+					ux *= 1.2;
+					uy *= 1.2;
+					uz *= 1.2;
 				}
 			}
 			put(x - lx - ux, y - ly - uy, z - lz - uz, rr, gg, bb, alpha, u1, v1, light, -look.x(), -look.y(), -look.z());
 			put(x - lx + ux, y - ly + uy, z - lz + uz, rr, gg, bb, alpha, u1, v0, light, -look.x(), -look.y(), -look.z());
 			put(x + lx + ux, y + ly + uy, z + lz + uz, rr, gg, bb, alpha, u0, v0, light, -look.x(), -look.y(), -look.z());
 			put(x + lx - ux, y + ly - uy, z + lz - uz, rr, gg, bb, alpha, u0, v1, light, -look.x(), -look.y(), -look.z());
+			if (!AircLeakEffects.MIST[i]) {
+				put(x + lx - ux, y + ly - uy, z + lz - uz, rr, gg, bb, alpha, u0, v1, light, -look.x(), -look.y(), -look.z());
+				put(x + lx + ux, y + ly + uy, z + lz + uz, rr, gg, bb, alpha, u0, v0, light, -look.x(), -look.y(), -look.z());
+				put(x - lx + ux, y - ly + uy, z - lz + uz, rr, gg, bb, alpha, u1, v0, light, -look.x(), -look.y(), -look.z());
+				put(x - lx - ux, y - ly - uy, z - lz - uz, rr, gg, bb, alpha, u1, v1, light, -look.x(), -look.y(), -look.z());
+			}
 		}
 	}
 }
