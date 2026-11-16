@@ -159,6 +159,7 @@
     ],
     "client": [
         "client.MixinCameraAircDry",
+        "client.MixinParticleEngineAircDry",
         "cbc.MixinAutocannonImpactVisual",
         "cbc.MixinFlakImpactVisual",
         "cbc.MixinPitchOrientedRecoilAnim",

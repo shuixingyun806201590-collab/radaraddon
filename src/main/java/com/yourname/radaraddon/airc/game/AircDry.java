@@ -53,12 +53,18 @@ public final class AircDry {
 	}
 
 	/**
-	 * The same for the body of an entity: where the middle of its box is. (Not its feet or its eyes as well: someone standing
-	 * on a hatch from outside, feet in the hatch's cell, is outside.)
+	 * The same for the body of an entity: where the middle of its box is; if that is in no chamber, where its feet are, then
+	 * its eyes. (The middle alone was tried: stepping down into a dry cabin, the feet are in the cabin a moment before the
+	 * middle is, the game finds the world's water at them, and the entity splashes into water that is not there: seen in the
+	 * user's game.)
 	 */
 	public static double bodySurface(Entity e) {
 		try {
-			return surfaceAt(e.level(), e.getX(), e.getY() + e.getBbHeight() * 0.5, e.getZ());
+			Level level = e.level();
+			double s = surfaceAt(level, e.getX(), e.getY() + e.getBbHeight() * 0.5, e.getZ());
+			if (Double.isNaN(s)) s = surfaceAt(level, e.getX(), e.getY() + 0.1, e.getZ());
+			if (Double.isNaN(s)) s = surfaceAt(level, e.getX(), e.getEyeY(), e.getZ());
+			return s;
 		} catch (RuntimeException ex) {
 			return Double.NaN;
 		}
