@@ -20,6 +20,8 @@ final class AircShipState {
 	AircScan scan;
 	/** The see-through watertight blocks of the reading being cut, and the faces the sea (or a room's water) shows through, of the cut in use (client). */
 	int[] clearBlocks, faces = new int[0];
+	/** Client: the reading's watertight blocks that do not fill their cells; and, of the cut in use, their cells of the grid (x y z each). */
+	int[] partBlocks, part = new int[0];
 	CompletableFuture<AircCut> cutting;
 	AircTopology topology;
 	int signature;

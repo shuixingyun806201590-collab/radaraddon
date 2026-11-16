@@ -24,6 +24,8 @@ public final class AircScan {
 	/** Blocks that hold water out and can be seen through (glass, a door): shipyard x y z of each, when asked for (the client draws the water behind them). */
 	private final it.unimi.dsi.fastutil.ints.IntArrayList clear;
 	static final int MOST_CLEAR = 8192;
+	/** Blocks that hold water out but do not fill their cell (a shut door, a slab, a panel): shipyard x y z of each, when asked for (the client draws the water of the room beside them up to them). */
+	private final it.unimi.dsi.fastutil.ints.IntArrayList part;
 	private int chunkAt, sectionAt, state = WORKING;
 	private int x0 = Integer.MAX_VALUE, y0 = Integer.MAX_VALUE, z0 = Integer.MAX_VALUE, x1 = Integer.MIN_VALUE, y1 = Integer.MIN_VALUE, z1 = Integer.MIN_VALUE;
 	private AircGrid grid;
@@ -31,6 +33,7 @@ public final class AircScan {
 	public AircScan(Level level, long[] chunks, long maxCells) {
 		this.chunks = chunks;
 		this.clear = level.isClientSide ? new it.unimi.dsi.fastutil.ints.IntArrayList() : null;
+		this.part = level.isClientSide ? new it.unimi.dsi.fastutil.ints.IntArrayList() : null;
 		this.maxCells = Math.min(maxCells, AircSegmenter.MAX_CELLS);
 		int ax = Integer.MAX_VALUE, az = Integer.MAX_VALUE, bx = Integer.MIN_VALUE, bz = Integer.MIN_VALUE;
 		for (long c : chunks) {
@@ -65,6 +68,19 @@ public final class AircScan {
 		return clear == null ? null : clear.toIntArray();
 	}
 
+	/** The watertight blocks that do not fill their cells (x y z of each), or null when they were not asked for. */
+	public int[] part() {
+		return part == null ? null : part.toIntArray();
+	}
+
+	private static boolean fills(net.minecraft.world.level.block.state.BlockState block) {
+		try {
+			return block.isCollisionShapeFullBlock(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, net.minecraft.core.BlockPos.ZERO);
+		} catch (RuntimeException e) {
+			return true;
+		}
+	}
+
 	/** Goes on for about so many blocks; returns the state. */
 	public int step(Level level, AircWatertight rule, long budget) {
 		if (state != WORKING) return state;
@@ -86,6 +102,11 @@ public final class AircScan {
 							net.minecraft.world.level.block.state.BlockState block = section.getBlockState(x, y, z);
 							if (!rule.solid(block)) continue;
 							int gx = baseX + x, gy = baseY + y, gz = baseZ + z;
+							if (part != null && part.size() < 3 * MOST_CLEAR && !fills(block)) {
+								part.add(cx * 16 + x);
+								part.add((minSection + sectionAt) * 16 + y);
+								part.add(cz * 16 + z);
+							}
 							// (glass and panes only: a model block that happens not to occlude, a radio set, a door, got a box of water drawn
 							// round it where it stood in a flooded cabin: seen in the user's game)
 							if (clear != null && clear.size() < 3 * MOST_CLEAR && (block.getBlock() instanceof net.minecraft.world.level.block.AbstractGlassBlock || block.getBlock() instanceof net.minecraft.world.level.block.IronBarsBlock)) {

@@ -15,6 +15,8 @@ import net.minecraftforge.fml.common.Mod;
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class AircClientEvents {
 	private static boolean failed;
+	private static long drawNanos;
+	private static int drawFrames;
 
 	private AircClientEvents() {
 	}
@@ -71,8 +73,17 @@ public final class AircClientEvents {
 			// the chambers' own water first, then the mask: the mask writes depth on the sea's plane, and a chamber's water
 			// that lies under that plane would fail against it if it came after (seen in the first run in a real client: looking
 			// down a hatch, the flooded hold showed no water)
+			long began = System.nanoTime();
 			AircWaterRender.water(e);
 			AircWaterRender.mask(e);
+			// said in the log when it is slow, so a drop in frames can be laid at this door or not
+			drawNanos += System.nanoTime() - began;
+			if (++drawFrames >= 600) {
+				double each = drawNanos / 1.0e6 / drawFrames;
+				if (each > 1.0) RadarAddonMod.LOGGER.info("[AIRC] drawing the chambers' water took {} ms a frame over the last {} frames ({} drops in the air)", String.format(java.util.Locale.ROOT, "%.2f", each), drawFrames, AircLeakEffects.count);
+				drawNanos = 0;
+				drawFrames = 0;
+			}
 		} catch (Throwable t) {
 			failed = true;
 			RadarAddonMod.LOGGER.error("[AIRC] drawing the chambers' water failed; switched off on this client until it restarts", t);
