@@ -243,8 +243,27 @@ public final class AircWaterRender {
 			if (AircLeakEffects.count > 0) drops(e, still, tint);
 		} finally {
 			into = WATER;
-			type.end(WATER, RenderSystem.getVertexSorting());
-			type.end(SPRAY, RenderSystem.getVertexSorting());
+			draw(type, WATER);
+			draw(type, SPRAY);
+		}
+	}
+
+	/**
+	 * Draws one of the buffers as the game's translucent blocks are drawn, but without writing depth. This water comes before
+	 * the world's own translucent blocks; had it written depth, every such block behind it would have failed against it and
+	 * vanished (seen in the user's game: blocks whose models are drawn in the translucent layer showed only the water's surface
+	 * where they stood under it).
+	 */
+	private static void draw(RenderType type, BufferBuilder buffer) {
+		buffer.setQuadSorting(RenderSystem.getVertexSorting());
+		BufferBuilder.RenderedBuffer built = buffer.end();
+		type.setupRenderState();
+		try {
+			RenderSystem.depthMask(false);
+			BufferUploader.drawWithShader(built);
+		} finally {
+			RenderSystem.depthMask(true);
+			type.clearRenderState();
 		}
 	}
 

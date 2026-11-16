@@ -51,6 +51,8 @@ final class AircLeakEffects {
 	static void tick(ClientLevel level, AircWorld world) {
 		ticks++;
 		move();
+		// (ships that are gone are forgotten now and then)
+		if (ticks % 1200 == 0) BEFORE.clear();
 		if (!AircConfig.effects()) {
 			count = 0;
 			return;
