@@ -1,0 +1,14 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="self-test"
+[[mods]]
+modId="radaraddon"
+version="0.0.0-limb-selftest"
+displayName="LIMB-1 self-test"
+description="radaraddon's mechanical limb (real sources) with stand-ins for the rest of the mod"
+[[dependencies.radaraddon]]
+modId="create"
+mandatory=true
+versionRange="[0.5.1,)"
+ordering="AFTER"
+side="BOTH"

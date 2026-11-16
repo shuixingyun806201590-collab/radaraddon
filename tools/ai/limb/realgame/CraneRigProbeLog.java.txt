@@ -1,0 +1,19 @@
+package com.yourname.radaraddon.crane.rig;
+
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+
+/** Self-test stand-in: the crane's probe log, off (as by default). */
+public final class CraneRigProbeLog {
+	private CraneRigProbeLog() {}
+
+	public static boolean on() {
+		return false;
+	}
+
+	public static void line(String topic, BlockPos base, String text) {}
+
+	public static void claimed(BlockPos base, int row, UUID part, int entityId, boolean client) {}
+
+	public static void orphan(BlockPos owner, int entityId) {}
+}

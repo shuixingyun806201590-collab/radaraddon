@@ -1,0 +1,697 @@
+package com.yourname.radaraddon.selftest;
+
+import com.simibubi.create.content.contraptions.Contraption;
+import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.crane.rig.CranePartEntity;
+import com.yourname.radaraddon.crane.rig.CraneRigServo;
+import com.yourname.radaraddon.limb.LimbBaseBlock;
+import com.yourname.radaraddon.limb.LimbBaseBlockEntity;
+import com.yourname.radaraddon.limb.LimbJointBlock;
+import com.yourname.radaraddon.limb.LimbRegistry;
+import java.io.PrintWriter;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.server.IntegratedServer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import org.valkyrienskies.core.api.ships.ServerShip;
+import org.valkyrienskies.core.util.datastructures.DenseBlockPosSet;
+import org.valkyrienskies.mod.common.assembly.ShipAssemblyKt;
+
+/**
+ * LIMB-1 real-game self-test (-Dlimb.test=1; a client with its integrated server, Create 0.5.1.j and Valkyrien Skies
+ * 2.3.0-beta.10 installed). Four fingers (base, then block / joint / block / joint / block / joint / block), one per
+ * facing, are built in a superflat world and driven through the base block entity's own API (the one the command and the
+ * redstone use): assemble, curl up, bend down, sideways both ways, redstone, mixed joints, put back while bent, the base
+ * broken while bent; then one finger on a real VS ship. After every move each block of every part is located with
+ * Create's own transform (AbstractContraptionEntity.toGlobalVector) and compared with an independent forward kinematics
+ * (rotation matrices from the user-level spec: +pitch lifts the tip, +yaw turns it right); the client's parts are compared
+ * with the server's. Results: limb-test.log in the game directory, screenshots in screenshots/.
+ */
+@Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
+public final class LimbGameTest {
+	private static final boolean ON = System.getProperty("limb.test") != null;
+	private static final Direction[] DIRS = {Direction.EAST, Direction.SOUTH, Direction.WEST, Direction.NORTH};
+	private static final int[] JOINTS = {2, 4, 6};
+	private static final int CELLS = 7;
+	private static final Block[] SEG = {Blocks.WHITE_CONCRETE, Blocks.ORANGE_CONCRETE, Blocks.LIME_CONCRETE, Blocks.LIGHT_BLUE_CONCRETE};
+	/** Tolerance (blocks) of a block centre against the spec. */
+	private static final double TOL = 0.02;
+	private static PrintWriter log;
+	private static int y0;
+	private static final BlockPos[] bases = new BlockPos[5];
+	private static final Map<BlockPos, BlockState[]> built = new HashMap<>();
+	private static volatile ServerShip ship;
+	private static volatile BlockPos shipBase;
+	private static BlockPos shipBuiltAt;
+	private static long start = -1;
+	private static int step;
+	private static boolean finished;
+	private static int pass, fail;
+	private static Vec3 eye, look;
+
+	private LimbGameTest() {}
+
+	private static synchronized void say(String s) {
+		try {
+			if (log == null) {
+				log = new PrintWriter(Files.newBufferedWriter(Path.of("limb-test.log")));
+			}
+			log.println(s);
+			log.flush();
+		} catch (Exception ignored) {
+		}
+		RadarAddonMod.LOGGER.info("[LIMB test] {}", s);
+	}
+
+	private static synchronized void check(boolean ok, String what) {
+		if (ok) {
+			pass++;
+		} else {
+			fail++;
+		}
+		say((ok ? "PASS " : "FAIL ") + what);
+	}
+
+	// ---- building -----------------------------------------------------------------------------------------------------
+
+	private static BlockState cell(Direction d, int k) {
+		if (k == 2 || k == 4 || k == 6) {
+			return LimbRegistry.JOINT.get().defaultBlockState().setValue(LimbJointBlock.AXIS, d.getAxis());
+		}
+		return SEG[(k - 1) / 2].defaultBlockState();
+	}
+
+	private static void buildFinger(ServerLevel level, BlockPos base, Direction d) {
+		level.setBlock(base, LimbRegistry.BASE.get().defaultBlockState().setValue(LimbBaseBlock.FACING, d), 3);
+		BlockState[] states = new BlockState[CELLS + 1];
+		for (int k = 1; k <= CELLS; k++) {
+			states[k] = cell(d, k);
+			level.setBlock(base.relative(d, k), states[k], 3);
+		}
+		level.setBlock(base.relative(d, CELLS + 1), Blocks.AIR.defaultBlockState(), 3);
+		built.put(base.immutable(), states);
+	}
+
+	private static void buildGround(ServerLevel level) {
+		y0 = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, 0, 0) + 6;
+		for (int i = 0; i < 4; i++) {
+			Direction d = DIRS[i];
+			bases[i] = new BlockPos(0, y0, 0).relative(d, 2);
+			buildFinger(level, bases[i], d);
+		}
+		say("built 4 fingers around 0 " + y0 + " 0 (bases at 2 blocks out, each pointing away from the middle)");
+	}
+
+	// ---- driving (server thread) ----------------------------------------------------------------------------------------
+
+	private static LimbBaseBlockEntity be(ServerLevel level, BlockPos p) {
+		return p != null && level.getBlockEntity(p) instanceof LimbBaseBlockEntity b ? b : null;
+	}
+
+	private static ServerPlayer player(IntegratedServer server) {
+		return server.getPlayerList().getPlayers().get(0);
+	}
+
+	private static void toggle(IntegratedServer server, BlockPos p) {
+		LimbBaseBlockEntity b = be(server.overworld(), p);
+		if (b == null) {
+			check(false, "a limb base block entity at " + p.toShortString());
+			return;
+		}
+		b.requestToggle(player(server));
+	}
+
+	private static void all(IntegratedServer server, int from, int to, double pitch, double yaw) {
+		for (int i = from; i < to; i++) {
+			LimbBaseBlockEntity b = be(server.overworld(), bases[i]);
+			check(b != null && b.setAll(pitch, yaw), String.format(Locale.ROOT, "%s finger: all joints -> pitch %.0f, yaw %s", DIRS[i % 4], pitch,
+					Double.isNaN(yaw) ? "unchanged" : String.format(Locale.ROOT, "%.0f", yaw)));
+		}
+	}
+
+	private static List<CranePartEntity> parts(Level level, BlockPos base) {
+		AABB box = new AABB(base).inflate(12.0);
+		List<CranePartEntity> out = new ArrayList<>(level.getEntitiesOfClass(CranePartEntity.class, box, e -> base.equals(e.owner())));
+		out.sort((a, b) -> Double.compare(a.position().distanceToSqr(Vec3.atCenterOf(base)), b.position().distanceToSqr(Vec3.atCenterOf(base))));
+		return out;
+	}
+
+	// ---- the spec, independently: rotation matrices ------------------------------------------------------------------------
+
+	private static double[][] rot(double ax, double ay, double az, double deg) {
+		double a = Math.toRadians(deg), c = Math.cos(a), s = Math.sin(a), t = 1 - c;
+		return new double[][] {{t * ax * ax + c, t * ax * ay - s * az, t * ax * az + s * ay},
+				{t * ax * ay + s * az, t * ay * ay + c, t * ay * az - s * ax},
+				{t * ax * az - s * ay, t * ay * az + s * ax, t * az * az + c}};
+	}
+
+	private static double[][] mul(double[][] a, double[][] b) {
+		double[][] r = new double[3][3];
+		for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) for (int k = 0; k < 3; k++) r[i][j] += a[i][k] * b[k][j];
+		return r;
+	}
+
+	private static double[] apply(double[][] m, double x, double y, double z) {
+		return new double[] {m[0][0] * x + m[0][1] * y + m[0][2] * z, m[1][0] * x + m[1][1] * y + m[1][2] * z, m[2][0] * x + m[2][1] * y + m[2][2] * z};
+	}
+
+	/** World centre of cell k (1..7) of the finger at {@code base} for joint angles {pitch0, yaw0, pitch1, yaw1, ...}. */
+	private static Vec3 spec(BlockPos base, Direction d, double[] v, int k) {
+		double fx = d.getStepX(), fz = d.getStepZ();
+		double sx = -fz, sz = fx;   // right = f x up
+		Vec3 c = Vec3.atCenterOf(base);
+		if (k < JOINTS[0]) {
+			return c.add(fx * k, 0, fz * k);
+		}
+		double[][] r = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
+		double px = c.x + fx * JOINTS[0], py = c.y, pz = c.z + fz * JOINTS[0];
+		int j = 0;
+		while (true) {
+			r = mul(r, mul(rot(0, 1, 0, -v[2 * j + 1]), rot(sx, 0, sz, v[2 * j])));
+			int next = j + 1 < JOINTS.length ? JOINTS[j + 1] : Integer.MAX_VALUE;
+			if (k < next) {
+				double[] o = apply(r, fx * (k - JOINTS[j]), 0, fz * (k - JOINTS[j]));
+				return new Vec3(px + o[0], py + o[1], pz + o[2]);
+			}
+			double[] o = apply(r, fx * (next - JOINTS[j]), 0, fz * (next - JOINTS[j]));
+			px += o[0];
+			py += o[1];
+			pz += o[2];
+			j++;
+		}
+	}
+
+	/** Every block of every part where Create draws / collides it vs the spec; the servo must have arrived at {@code want}. */
+	private static void pose(IntegratedServer server, Level level, int i, BlockPos base, double[] want, String label) {
+		Direction d = DIRS[i % 4];
+		LimbBaseBlockEntity b = be((ServerLevel) level, base);
+		CraneRigServo s = b == null ? null : b.servo();
+		if (s == null) {
+			check(false, label + ": " + d + " finger assembled with a servo");
+			return;
+		}
+		double worst = 0;
+		for (int r = 0; r < s.size(); r++) {
+			worst = Math.max(worst, Math.abs(s.value(r) - want[r]));
+		}
+		check(worst < 1e-6 && !s.moving(), String.format(Locale.ROOT, "%s: %s finger's joints arrived (worst %.4f deg off)", label, d, worst));
+		List<CranePartEntity> ps = parts(level, base);
+		check(ps.size() == 3, label + ": " + d + " finger has 3 moving parts (" + ps.size() + ")");
+		double err = 0;
+		int blocks = 0;
+		String worstAt = "";
+		for (CranePartEntity e : ps) {
+			Contraption c = e.getContraption();
+			if (c == null) {
+				check(false, label + ": part " + e.getId() + " has its structure");
+				continue;
+			}
+			BlockPos pivot = BlockPos.containing(e.position().add(0.5, 0.5, 0.5)); // only to know which joint (anchor = pivot - 0.5)
+			int jointCell = -1;
+			for (int j : JOINTS) {
+				// the part's rest anchor is base + j * f; find it by its contraption anchor
+				if (c.anchor.equals(base.relative(d, j))) {
+					jointCell = j;
+				}
+			}
+			if (jointCell < 0) {
+				check(false, label + ": part " + e.getId() + " anchor " + c.anchor.toShortString() + " is one of the joints (pivot now " + pivot.toShortString() + ")");
+				continue;
+			}
+			for (BlockPos local : c.getBlocks().keySet()) {
+				int k = jointCell + local.getX() * d.getStepX() + local.getZ() * d.getStepZ();
+				Vec3 got = e.toGlobalVector(Vec3.atCenterOf(local), 1.0F);
+				Vec3 exp = spec(base, d, want, k);
+				double dd = got.distanceTo(exp);
+				blocks++;
+				if (dd > err) {
+					err = dd;
+					worstAt = String.format(Locale.ROOT, "cell %d at %.3f %.3f %.3f, spec %.3f %.3f %.3f", k, got.x, got.y, got.z, exp.x, exp.y, exp.z);
+				}
+			}
+		}
+		check(blocks == 6 && err < TOL, String.format(Locale.ROOT, "%s: %s finger's %d moving blocks where the spec puts them (worst %.4f: %s)", label, d, blocks, err, worstAt));
+		Vec3 tip = spec(base, d, want, CELLS);
+		say(String.format(Locale.ROOT, "  %s %s tip centre %.2f %.2f %.2f (base centre %.1f %.1f %.1f)", label, d, tip.x, tip.y, tip.z, base.getX() + 0.5, base.getY() + 0.5, base.getZ() + 0.5));
+	}
+
+	private static double[] vals(double pitch, double yaw) {
+		double[] v = new double[6];
+		for (int j = 0; j < 3; j++) {
+			v[2 * j] = pitch;
+			v[2 * j + 1] = yaw;
+		}
+		return v;
+	}
+
+	private static void poseAll(IntegratedServer server, int from, int to, double[] want, String label) {
+		for (int i = from; i < to; i++) {
+			pose(server, server.overworld(), i, bases[i], want, label);
+		}
+	}
+
+	/** After a put-back: every cell holds what was built there, no part is left. */
+	private static void restored(Level level, BlockPos base, Direction d, String label) {
+		BlockState[] states = built.get(base);
+		int ok = 0;
+		StringBuilder bad = new StringBuilder();
+		for (int k = 1; k <= CELLS; k++) {
+			BlockState now = level.getBlockState(base.relative(d, k));
+			if (now == states[k]) {
+				ok++;
+			} else {
+				bad.append(" cell ").append(k).append(": ").append(now);
+			}
+		}
+		check(ok == CELLS, label + ": " + d + " finger's 7 cells hold what was built" + bad);
+		List<CranePartEntity> left = parts(level, base);
+		check(left.isEmpty(), label + ": no part entity of it is left (" + left.size() + ")");
+	}
+
+	// ---- client ---------------------------------------------------------------------------------------------------------------
+
+	/** The client's parts against the server's (same UUID): position and rotation, once the joints have stopped. */
+	private static void clientMatches(IntegratedServer server, BlockPos around, String label) {
+		Minecraft mc = Minecraft.getInstance();
+		Map<UUID, CranePartEntity> client = new HashMap<>();
+		for (Entity e : mc.level.entitiesForRendering()) {
+			if (e instanceof CranePartEntity p) {
+				client.put(p.getUUID(), p);
+			}
+		}
+		server.execute(() -> {
+			double dp = 0, dq = 0;
+			int n = 0, missing = 0;
+			for (CranePartEntity s : server.overworld().getEntitiesOfClass(CranePartEntity.class, new AABB(around).inflate(64), e -> e.owner() != null)) {
+				CranePartEntity c = client.get(s.getUUID());
+				if (c == null) {
+					missing++;
+					continue;
+				}
+				n++;
+				dp = Math.max(dp, c.position().distanceTo(s.position()));
+				double[] a = c.rotation(), b = s.rotation();
+				double dot = Math.abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]);
+				dq = Math.max(dq, Math.toDegrees(2 * Math.acos(Math.min(1.0, dot))));
+			}
+			check(n > 0 && missing == 0 && dp < 1e-3 && dq < 0.05, String.format(Locale.ROOT,
+					"%s: client parts match the server's (%d parts, %d missing on the client, worst %.5f blocks / %.4f deg)", label, n, missing, dp, dq));
+		});
+	}
+
+	private static void shot(String name) {
+		Minecraft mc = Minecraft.getInstance();
+		Vec3 cam = mc.gameRenderer.getMainCamera().getPosition();
+		say(String.format(Locale.ROOT, "shot %s: camera %.1f %.1f %.1f", name, cam.x, cam.y, cam.z));
+		Screenshot.grab(mc.gameDirectory, name + ".png", mc.getMainRenderTarget(), c -> {});
+	}
+
+	private static void camera(double ex, double ey, double ez, double lx, double ly, double lz) {
+		eye = new Vec3(ex, ey, ez);
+		look = new Vec3(lx, ly, lz);
+	}
+
+	private static void place(IntegratedServer server) {
+		if (eye == null) {
+			return;
+		}
+		double dx = look.x - eye.x, dy = look.y - eye.y, dz = look.z - eye.z;
+		float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+		float pitch = (float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)));
+		for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+			p.teleportTo(server.overworld(), eye.x, eye.y - 1.62, eye.z, yaw, pitch);
+		}
+	}
+
+	private static void command(IntegratedServer server, String c) {
+		server.execute(() -> server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(), c));
+	}
+
+	// ---- ship -----------------------------------------------------------------------------------------------------------------
+
+	private static void buildShip(ServerLevel level) {
+		int gy = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, 0, 24);
+		BlockPos p0 = new BlockPos(-3, gy, 22);
+		DenseBlockPosSet set = new DenseBlockPosSet();
+		for (int x = 0; x < 5; x++) for (int z = 0; z < 5; z++) {
+			BlockPos p = p0.offset(x, 0, z);
+			level.setBlock(p, Blocks.IRON_BLOCK.defaultBlockState(), 3);
+			set.add(p.getX(), p.getY(), p.getZ());
+		}
+		BlockPos base = p0.offset(4, 1, 2);
+		buildFinger(level, base, Direction.EAST);
+		set.add(base.getX(), base.getY(), base.getZ());
+		for (int k = 1; k <= CELLS; k++) {
+			BlockPos p = base.relative(Direction.EAST, k);
+			set.add(p.getX(), p.getY(), p.getZ());
+		}
+		shipBuiltAt = base;
+		ship = ShipAssemblyKt.createNewShipWithBlocks(p0.offset(2, 0, 2), set, level);
+		say("ship " + ship.getId() + " made from a 5x5 iron deck with an east finger whose base was at " + base.toShortString());
+	}
+
+	private static void findShipBase(ServerLevel level) {
+		ServerShip s = ship;
+		if (s == null || shipBase != null) {
+			return;
+		}
+		org.joml.primitives.AABBic box = s.getShipAABB();
+		if (box == null) {
+			return;
+		}
+		for (int x = box.minX(); x <= box.maxX(); x++) for (int y = box.minY(); y <= box.maxY(); y++) for (int z = box.minZ(); z <= box.maxZ(); z++) {
+			BlockPos p = new BlockPos(x, y, z);
+			if (level.getBlockEntity(p) instanceof LimbBaseBlockEntity) {
+				shipBase = p;
+				bases[4] = p;
+				BlockState[] states = built.get(shipBuiltAt);
+				built.put(p, states);
+				say("the ship's limb base is at shipyard " + p.toShortString());
+				return;
+			}
+		}
+	}
+
+	private static Vec3 shipToWorld(Vec3 v) {
+		org.joml.Vector3d w = ship.getTransform().getShipToWorld().transformPosition(new org.joml.Vector3d(v.x, v.y, v.z));
+		return new Vec3(w.x, w.y, w.z);
+	}
+
+	// ---- the run -------------------------------------------------------------------------------------------------------------
+
+	private static boolean at(double t, double when) {
+		return t >= when;
+	}
+
+	@SubscribeEvent
+	public static void onTick(TickEvent.ClientTickEvent e) {
+		if (!ON || finished || e.phase != TickEvent.Phase.END) {
+			return;
+		}
+		Minecraft mc = Minecraft.getInstance();
+		try {
+			if (start < 0) {
+				if (mc.screen != null && mc.level == null) {
+					for (GuiEventListener l : mc.screen.children()) {
+						if (l instanceof Button b) {
+							String t = b.getMessage().getString();
+							if (t.contains("Know What") || t.contains("Proceed") || t.equals("Yes")) {
+								say("pressing '" + t + "' on " + mc.screen.getClass().getSimpleName());
+								b.onPress();
+								return;
+							}
+						}
+					}
+				}
+				if (mc.level == null || mc.player == null || mc.getSingleplayerServer() == null) {
+					return;
+				}
+				IntegratedServer server = mc.getSingleplayerServer();
+				say("in the world; Create " + net.minecraftforge.fml.ModList.get().getModContainerById("create").map(c -> c.getModInfo().getVersion().toString()).orElse("MISSING")
+						+ ", Valkyrien Skies " + net.minecraftforge.fml.ModList.get().getModContainerById("valkyrienskies").map(c -> c.getModInfo().getVersion().toString()).orElse("MISSING"));
+				command(server, "gamemode spectator @p");
+				command(server, "time set noon");
+				command(server, "gamerule doDaylightCycle false");
+				command(server, "weather clear");
+				command(server, "tp @p 0 -50 -14 0 20");
+				mc.options.hideGui = true;
+				start = System.currentTimeMillis() + 6000;
+				return;
+			}
+			IntegratedServer server = mc.getSingleplayerServer();
+			double t = (System.currentTimeMillis() - start) / 1000.0;
+			if (t < 0) {
+				return;
+			}
+			server.execute(() -> place(server));
+			switch (step) {
+				case 0 -> {
+					server.execute(() -> buildGround(server.overworld()));
+					int gy = mc.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, 0, 0) + 6;
+					camera(9.5, gy + 9, -11.5, 0.5, gy, 0.5);
+					step++;
+				}
+				case 1 -> {
+					if (!at(t, 3)) return;
+					shot("01-built");
+					server.execute(() -> {
+						for (int i = 0; i < 4; i++) toggle(server, bases[i]);
+					});
+					step++;
+				}
+				case 2 -> {
+					if (!at(t, 4)) return;
+					server.execute(() -> {
+						ServerLevel level = server.overworld();
+						for (int i = 0; i < 4; i++) {
+							Direction d = DIRS[i];
+							LimbBaseBlockEntity b = be(level, bases[i]);
+							check(b != null && b.assembled() && b.jointCount() == 3, d + " finger assembled with 3 joints");
+							int air = 0;
+							for (int k = 2; k <= CELLS; k++) if (level.getBlockState(bases[i].relative(d, k)).isAir()) air++;
+							check(air == 6, d + " finger: the 6 cells from the first joint on left the world (" + air + ")");
+							check(level.getBlockState(bases[i].relative(d, 1)) == built.get(bases[i])[1], d + " finger: segment 0 (cell 1) stays in the world");
+						}
+						poseAll(server, 0, 4, vals(0, 0), "assembled at rest");
+					});
+					step++;
+				}
+				case 3 -> {
+					if (!at(t, 5)) return;
+					shot("02-assembled");
+					clientMatches(server, new BlockPos(0, y0, 0), "assembled at rest");
+					server.execute(() -> all(server, 0, 4, 60, Double.NaN));
+					step++;
+				}
+				case 4 -> {
+					if (!at(t, 8)) return;
+					server.execute(() -> poseAll(server, 0, 4, vals(60, 0), "curl up 60"));
+					clientMatches(server, new BlockPos(0, y0, 0), "curl up 60");
+					shot("03-curl-up-60");
+					camera(bases[0].getX() + 3.5, y0 + 2.5, -9.5, bases[0].getX() + 3.5, y0 + 1.5, 0.5);
+					step++;
+				}
+				case 5 -> {
+					if (!at(t, 9.5)) return;
+					shot("04-curl-up-60-side");
+					server.execute(() -> all(server, 0, 4, -60, Double.NaN));
+					step++;
+				}
+				case 6 -> {
+					if (!at(t, 13)) return;
+					server.execute(() -> poseAll(server, 0, 4, vals(-60, 0), "bend down 60"));
+					clientMatches(server, new BlockPos(0, y0, 0), "bend down 60");
+					shot("05-down-60-side");
+					server.execute(() -> all(server, 0, 4, 0, 20));
+					camera(0.5, y0 + 16, 0.6, 0.5, y0, 0.5);
+					step++;
+				}
+				case 7 -> {
+					if (!at(t, 16)) return;
+					server.execute(() -> poseAll(server, 0, 4, vals(0, 20), "yaw right 20"));
+					clientMatches(server, new BlockPos(0, y0, 0), "yaw right 20");
+					shot("06-yaw-right-20-top");
+					server.execute(() -> all(server, 0, 4, 0, -20));
+					step++;
+				}
+				case 8 -> {
+					if (!at(t, 19)) return;
+					server.execute(() -> poseAll(server, 0, 4, vals(0, -20), "yaw left 20"));
+					clientMatches(server, new BlockPos(0, y0, 0), "yaw left 20");
+					shot("07-yaw-left-20-top");
+					server.execute(() -> {
+						all(server, 0, 4, 0, 0);
+					});
+					camera(9.5, y0 + 9, -11.5, 0.5, y0, 0.5);
+					step++;
+				}
+				case 9 -> {
+					if (!at(t, 21)) return;
+					// redstone: a redstone block on top of every base (top face = up, full strength = +60 per joint)
+					server.execute(() -> {
+						for (int i = 0; i < 4; i++) server.overworld().setBlock(bases[i].above(), Blocks.REDSTONE_BLOCK.defaultBlockState(), 3);
+					});
+					step++;
+				}
+				case 10 -> {
+					if (!at(t, 24)) return;
+					server.execute(() -> poseAll(server, 0, 4, vals(60, 0), "redstone on top (15)"));
+					shot("08-redstone-top");
+					// off the top, a redstone block behind every base (back = down)
+					server.execute(() -> {
+						for (int i = 0; i < 4; i++) {
+							server.overworld().setBlock(bases[i].above(), Blocks.AIR.defaultBlockState(), 3);
+							server.overworld().setBlock(bases[i].relative(DIRS[i].getOpposite()), Blocks.REDSTONE_BLOCK.defaultBlockState(), 3);
+						}
+					});
+					step++;
+				}
+				case 11 -> {
+					if (!at(t, 28)) return;
+					server.execute(() -> poseAll(server, 0, 4, vals(-60, 0), "redstone behind (15)"));
+					server.execute(() -> {
+						for (int i = 0; i < 4; i++) server.overworld().setBlock(bases[i].relative(DIRS[i].getOpposite()), Blocks.AIR.defaultBlockState(), 3);
+					});
+					step++;
+				}
+				case 12 -> {
+					if (!at(t, 31)) return;
+					server.execute(() -> poseAll(server, 0, 4, vals(0, 0), "redstone removed"));
+					// mixed joints (the command's per-joint call)
+					server.execute(() -> {
+						for (int i = 0; i < 4; i++) {
+							LimbBaseBlockEntity b = be(server.overworld(), bases[i]);
+							boolean ok = b != null && b.setJoint(0, 90, Double.NaN) && b.setJoint(1, -45, 10) && b.setJoint(2, 30, -15)
+									&& !b.setJoint(3, 10, Double.NaN);
+							check(ok, DIRS[i] + " finger: per-joint targets set, joint 3 refused");
+						}
+					});
+					step++;
+				}
+				case 13 -> {
+					if (!at(t, 34)) return;
+					server.execute(() -> poseAll(server, 0, 4, new double[] {90, 0, -45, 10, 30, -15}, "mixed joints"));
+					clientMatches(server, new BlockPos(0, y0, 0), "mixed joints");
+					shot("09-mixed");
+					server.execute(() -> all(server, 0, 4, 45, 0));
+					step++;
+				}
+				case 14 -> {
+					if (!at(t, 36)) return;
+					// put back while bent: snapped to the rest pose first
+					server.execute(() -> {
+						for (int i = 0; i < 4; i++) toggle(server, bases[i]);
+					});
+					step++;
+				}
+				case 15 -> {
+					if (!at(t, 37)) return;
+					server.execute(() -> {
+						for (int i = 0; i < 4; i++) {
+							LimbBaseBlockEntity b = be(server.overworld(), bases[i]);
+							check(b != null && !b.assembled(), DIRS[i] + " finger put back (base says not assembled)");
+							restored(server.overworld(), bases[i], DIRS[i], "put back while bent 45");
+						}
+					});
+					shot("10-put-back");
+					server.execute(() -> toggle(server, bases[0]));
+					step++;
+				}
+				case 16 -> {
+					if (!at(t, 38)) return;
+					server.execute(() -> all(server, 0, 1, 50, 10));
+					step++;
+				}
+				case 17 -> {
+					if (!at(t, 41)) return;
+					server.execute(() -> poseAll(server, 0, 1, vals(50, 10), "reassembled"));
+					server.execute(() -> server.overworld().destroyBlock(bases[0], false));
+					step++;
+				}
+				case 18 -> {
+					if (!at(t, 42)) return;
+					server.execute(() -> {
+						BlockState[] states = built.get(bases[0]);
+						ServerLevel level = server.overworld();
+						int ok = 0;
+						for (int k = 1; k <= CELLS; k++) if (level.getBlockState(bases[0].relative(DIRS[0], k)) == states[k]) ok++;
+						check(ok == CELLS, "base broken while bent: the EAST finger's cells hold what was built (" + ok + "/7)");
+						check(parts(level, bases[0]).isEmpty(), "base broken while bent: no part entity left");
+					});
+					shot("11-base-broken");
+					server.execute(() -> buildShip(server.overworld()));
+					camera(-9.5, y0 + 4, 14.5, 4.5, y0 - 5, 25.5);
+					step++;
+				}
+				case 19 -> {
+					if (shipBase == null) {
+						if (t > 60) throw new IllegalStateException("no limb base found on the ship after 18 s");
+						server.execute(() -> findShipBase(server.overworld()));
+						return;
+					}
+					server.execute(() -> toggle(server, shipBase));
+					step++;
+				}
+				case 20 -> {
+					if (!at(t, 46)) return;
+					server.execute(() -> {
+						LimbBaseBlockEntity b = be(server.overworld(), shipBase);
+						check(b != null && b.assembled(), "ship finger assembled");
+						check(parts(server.overworld(), shipBase).size() == 3, "ship finger: 3 parts in the shipyard");
+						all(server, 4, 5, 60, 15);
+					});
+					step++;
+				}
+				case 21 -> {
+					if (!at(t, 49)) return;
+					server.execute(() -> {
+						pose(server, server.overworld(), 4, shipBase, vals(60, 15), "ship curl 60 / yaw 15 (shipyard)");
+						Vec3 w = shipToWorld(Vec3.atCenterOf(shipBase));
+						say(String.format(Locale.ROOT, "  ship base in the world %.2f %.2f %.2f", w.x, w.y, w.z));
+						Vec3 cam = w.add(-7, 4, -8);
+						camera(cam.x, cam.y, cam.z, w.x + 3, w.y + 1, w.z);
+					});
+					step++;
+				}
+				case 22 -> {
+					if (!at(t, 51)) return;
+					shot("12-ship-curl");
+					clientMatches(server, shipBase, "ship curl");
+					server.execute(() -> toggle(server, shipBase));
+					step++;
+				}
+				case 23 -> {
+					if (!at(t, 52.5)) return;
+					server.execute(() -> restored(server.overworld(), shipBase, Direction.EAST, "ship finger put back"));
+					shot("13-ship-put-back");
+					step++;
+				}
+				default -> {
+					if (!at(t, 54)) return;
+					say(String.format(Locale.ROOT, "LIMB_TEST done: %d pass, %d fail", pass, fail));
+					finished = true;
+					due = System.currentTimeMillis() + 2000;
+				}
+			}
+		} catch (Throwable ex) {
+			say("FAIL exception " + ex);
+			RadarAddonMod.LOGGER.error("[LIMB test]", ex);
+			finished = true;
+			due = System.currentTimeMillis() + 1000;
+		}
+	}
+
+	private static long due;
+
+	@SubscribeEvent
+	public static void onEnd(TickEvent.ClientTickEvent e) {
+		if (ON && finished && due > 0 && e.phase == TickEvent.Phase.END && System.currentTimeMillis() > due) {
+			due = 0;
+			Minecraft.getInstance().stop();
+		}
+	}
+}

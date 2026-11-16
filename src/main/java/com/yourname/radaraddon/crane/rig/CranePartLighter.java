@@ -56,7 +56,10 @@ public final class CranePartLighter extends NonStationaryLighter<CranePartContra
 
 	/**
 	 * As NonStationaryLighter, without its volume early-out (the box is kept under the limit above): the grown box is
-	 * compared with the new one at Create's tolerance of 2 (RIG-7 review 1) and moved only when it changed.
+	 * compared with the new one at Create's tolerance of 2 (RIG-7 review 1) and moved only when it changed. This box
+	 * changes size with the pose (and the loaded-chunk cut), which Flywheel's volume cannot follow by itself: the move is
+	 * wrapped in FlwLightVolumeMove, which re-allocates the texture when the size changed (LIMB-1 real-game run: parts
+	 * went black with a GL_INVALID_VALUE every frame).
 	 */
 	@Override
 	public boolean tickLightListener() {
@@ -66,7 +69,13 @@ public final class CranePartLighter extends NonStationaryLighter<CranePartContra
 		}
 		bounds.assign(next);
 		growBoundsForEdgeData(bounds);
-		lightVolume.move(bounds);
+		int[] was = com.yourname.radaraddon.client.FlwLightVolumeMove.bind(lightVolume);
+		try {
+			lightVolume.move(bounds);
+			com.yourname.radaraddon.client.FlwLightVolumeMove.fit(lightVolume, was);
+		} finally {
+			com.yourname.radaraddon.client.FlwLightVolumeMove.unbind(lightVolume, was);
+		}
 		return true;
 	}
 }

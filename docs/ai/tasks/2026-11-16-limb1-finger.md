@@ -1,6 +1,6 @@
 # LIMB-1 机械肢原型：手指（3 关节 4 段，上下弯 + 小幅左右）
 
-- 状态：**待审**（`feat/mech-limb` 已推；离线测试过，全源 javac 与 integrate 基线同错误数，limb 文件 0 错；**整模组未 gradle 编译，实机待验**）
+- 状态：**待审**（`feat/mech-limb` 已推；离线测试过；**容器真客户端已验**（Forge 47.2.0 + Create 0.5.1.j + VS 2.3.0-beta.10，181 项，第 6 段），期间查出并修了吊机部件共用的发黑 bug；整模组未 gradle 编译，用户整合包运行待验）
 - 来源：用户 11-16 原话：“你先大概做一条 大概是手指结构就行 也就是3个关节 4段（每段一个方块）要能上下弯曲 也能支持小幅度左右动”；“我暂时还没想好怎么操控 或者说之后的计划是有个总控制方块能编程行走幅度或者直接识别然后进行自动适配之类的”
 - 执行：Claude Opus 5.5（履带会话）；允许替代：无
 - 准入：推送 GitHub
@@ -8,7 +8,7 @@
 - 基线：`origin/integrate-20261014@4c28a9ed7` ｜ 分支名：`feat/mech-limb`
 - 部署：本卡不部署
 - 相关技术卡：[TK-013](../../../工作经验/tech/TK-013-crane-flat-rig.md)（扁平吊机部件实体；不变量 1 姿态、2 组装、3 伺服与同步、4 拆回、9 光照、10 不加通道照用）
-- 共享文件（各一处）：`RadarAddonMod`（构造器一行 `LimbRegistry.register(bus)`）、`crane/rig/CranePartEntity.claimOwner`（吊机认领之后加 3 行：`CranePartOwner` 认领）、`en_us` / `zh_cn`（只追加）、`tags/blocks/mineable/pickaxe.json`（追加两项）
+- 共享文件（各一处）：`RadarAddonMod`（构造器一行 `LimbRegistry.register(bus)`）、`crane/rig/CranePartEntity.claimOwner`（吊机认领之后加 3 行：`CranePartOwner` 认领）、`crane/rig/CranePartLighter.tickLightListener`（移动包进 `FlwLightVolumeMove`，第 6 段）、`en_us` / `zh_cn`（只追加）、`tags/blocks/mineable/pickaxe.json`（追加两项）
 - 不许碰：吊机行为与存档、VS 物理、网络通道、既有 Registry ID / NBT
 
 ## 1 目标与玩家可见结果
@@ -49,6 +49,7 @@
   - 变异 6 个（偏航号反、关节在世界系转而非父段系、下一转心不随父段转、间距从底座量、俯仰绕前轴、不夹限位）全部被抓。
   - 接线：部件认领顺序（先吊机）、tick 顺序、同步条件、先捕获再移除、拆回从末端开始、底座被拆强制放回、指令权限。
   - 顶层类、资源 JSON、关节模型 = 碰撞形状、镐子标签、中英文键对齐。
+- （追加，真机后）`test_limb` 现为 63 项：多出部件光照移动的两条接线检查（bind → move → fit、finally unbind；只在尺寸变化时按 RG8 重建纹理）。
 - 吊机回归：`test_crane_rig` 35、`test_crane_rig_assembly` 56、`test_crane_rig_ship` 41、`test_crane_rig_probes` 42、`test_crane_rig_follow` 20 全过。
 - 游戏内检查项（交整合）：
   1. 四个朝向各搭一根手指，组装、`/radar_limb all 60` 握拳、`all -60` 反弯、`all 0 20` 右偏，画面与碰撞一致，拆回原样。
@@ -61,14 +62,17 @@
 
 - [x] 已推送：`feat/mech-limb`（提交号见交接 / 通知）
 - [x] 全源 javac（强制流程）：3851 个错误 = integrate 基线，逐文件相同；limb 新文件 0 错。**gradle 未跑**
-- [x] `test_limb` 61/61；吊机五套全过
+- [x] `test_limb` 63/63；吊机五套 + `test_crane_rig_fixes` 41 全过；真机 181/181、GL 错误 0
 - [x] `test_log1_server_log` 2 项失败（`RailCarriageEntity`）、`test_ground_campaign` 1 项（新注册行，合线后消失）：前者在干净 integrate 上同样失败，与本卡无关
 - [x] 无吞异常：组装 / 拆回抛异常记 ERROR 全栈并提示失败（TK-013 不变量 2 写法）
 - [x] 协议未改；存档键、注册 ID 只新增（见第 3 段）
 
 ## 6 结果
 
-- 编译：全源 javac 与基线同错误数（容器无完整 Forge 构建）。测试：见第 4 段。**运行待验**。
+- 编译：全源 javac 与基线同错误数（容器无完整 Forge 构建）。测试：见第 4 段。
+- **容器真客户端已验**（AIRC 的办法，`tools/ai/limb/realgame/`）：真 limb + 吊机部件源码 + 替身编成测试模组，装进真 Forge 47.2.0 + Create 0.5.1.j + VS 2.3.0-beta.10 客户端（xvfb 软件渲染）。四个朝向各一根手指 + 一条真 VS 船上一根：组装、抬 / 下弯 60、左右偏 20、顶面 / 背面红石、各关节不同角度、弯着放回、弯着拆底座、船上组装弯曲放回。每步用 Create 自己的变换逐块比独立正运动学（容差 0.02 格，实测 0.0000）、客户端逐个比服务端（0 差）、放回逐格比对：**181 项全过**。游戏内检查项 1、2、4 对应部分已在容器里验过；3（重进存档）、5（功能方块）未跑。
+- **真机查出的 bug（已修）**：东、北两根手指一弯就整根发黑，`latest.log` 每帧 `GL_INVALID_VALUE in glTexSubImage3D(xoffset 0 + width 16 > 8)`。根因：Flywheel 0.6.11 的光照体积换大盒子后不重建 3D 纹理；吊机部件光盒（RIG-7 / RIG-S1）尺寸随姿态变。修法：新 `client/FlwLightVolumeMove`，`CranePartLighter` 的移动前后绑定纹理、尺寸变了按 Flywheel 同格式重建（原 `lightVolume.move(bounds)` 行保留）。修后同场景 GL 错误 0、全部正常着色。**吊机部件同样受益**（吊臂回转后发黑多半是这个）。[经验](../../../工作经验/lessons/flywheel-light-volume-grow.md)
+- 同写法未改：`transition/rail/RailCarriageLighter`（CVBG 的文件），已告知整合会话。
 
 ## 7 风险与未知
 

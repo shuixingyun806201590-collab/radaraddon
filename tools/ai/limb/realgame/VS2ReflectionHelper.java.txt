@@ -1,0 +1,20 @@
+package com.yourname.radaraddon.vs2;
+
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
+
+/** Self-test stand-in: the one method the limb and the crane part use, copied from the real class. */
+public final class VS2ReflectionHelper {
+	private VS2ReflectionHelper() {}
+
+	public static boolean isLiveMinecraftLevel(Level level) {
+		if (level == null) {
+			return false;
+		}
+		if (level instanceof ServerLevel) {
+			return true;
+		}
+		String n = level.getClass().getName();
+		return "net.minecraft.client.multiplayer.ClientLevel".equals(n);
+	}
+}

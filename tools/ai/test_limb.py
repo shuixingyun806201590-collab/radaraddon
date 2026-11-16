@@ -295,6 +295,19 @@ def main():
           "base block: removal through Create's IBE, click toggles next tick, redstone in a block tick")
     check('register("limb_base"' in reg and 'register("limb_joint"' in reg and "LimbRegistry.register(bus)" in mod, "registry: new ids only, registered on the mod bus")
     check('Commands.literal("radar_limb").requires(s -> s.hasPermission(2))' in cmd and "player.pick(8.0, 1.0F, false)" in cmd, "debug command: operators, the looked-at base")
+    # real-game run 11-16: parts went black (Flywheel 0.6.11 never re-allocates a light volume's texture when its box grows)
+    lit, flw = rd("crane/rig/CranePartLighter.java"), rd("client/FlwLightVolumeMove.java")
+    tl = lit[lit.index("public boolean tickLightListener() {"):]
+    tl = tl[:tl.index("\n\t}\n")]
+    check(tl.index("growBoundsForEdgeData(bounds);") < tl.index("FlwLightVolumeMove.bind(lightVolume)") < tl.index("lightVolume.move(bounds);")
+          < tl.index("FlwLightVolumeMove.fit(lightVolume, was)") < tl.index("} finally {") < tl.index("FlwLightVolumeMove.unbind(lightVolume, was)"),
+          "part lighter: the move is wrapped in bind -> move -> fit, unbind in a finally (the texture follows the box's size)")
+    fit = flw[flw.index("public static void fit("):]
+    fit = fit[:fit.index("\n\t}\n")]
+    check("GL12.glTexImage3D(GL12.GL_TEXTURE_3D, 0, GL30.GL_RG8, nx, ny, nz, 0, GL30.GL_RG, GL11.GL_UNSIGNED_BYTE, (ByteBuffer) null);" in fit
+          and "if (nx != was[0] || ny != was[1] || nz != was[2])" in fit
+          and "volume.bind();" in flw and "volume.unbind();" in flw and "GlTextureUnit.fromGlEnum(was[3]).makeActive();" in flw,
+          "light texture re-allocated only when the size changed, in Flywheel's own format (RG8 / RG / unsigned byte); texture unit restored")
     # top-level types only
     for f in sorted((J / "limb").glob("*.java")) + [J / "crane/rig/CranePartOwner.java"]:
         body = re.sub(r"//.*|/\*.*?\*/|\"(?:\\.|[^\"])*\"", "", f.read_text(encoding="utf-8"), flags=re.S)

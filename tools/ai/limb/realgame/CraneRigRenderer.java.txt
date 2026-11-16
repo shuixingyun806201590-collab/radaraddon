@@ -1,0 +1,17 @@
+package com.yourname.radaraddon.client;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.yourname.radaraddon.crane.rig.CranePartEntity;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.world.phys.AABB;
+
+/** Self-test stand-in: what the real one does for a part no crane base lists (a limb's): nothing extra. */
+public final class CraneRigRenderer {
+	private CraneRigRenderer() {}
+
+	public static AABB cullBox(CranePartEntity part) {
+		return null;
+	}
+
+	public static void render(CranePartEntity part, float pt, PoseStack ms, MultiBufferSource buffers) {}
+}
