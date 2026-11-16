@@ -174,6 +174,15 @@ final class AircLeakShape {
 		return sections >= 2;
 	}
 
+	/**
+	 * How hard the stream lands, 0 to 1, by how far it fell: water that runs over a sill onto a floor or a water at nearly the
+	 * sill's own height does not splash (it did: a burst of spray stood in every doorway two wet rooms shared, seen in the
+	 * user's game); from half a metre up it splashes in full. A stream that lands nowhere in sight: 1.
+	 */
+	double force() {
+		return landing == 0 ? 1.0 : Math.min(Math.max((lowY - landY - 0.1) / 0.4, 0.0), 1.0);
+	}
+
 	/** How much of the opening's size a stream of q m3/s has left at speed v. */
 	private double section(double q, double v) {
 		return Math.min(Math.max(Math.sqrt(q / (Math.max(v, 0.1) * area)), 0.1), 1.0);

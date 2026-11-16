@@ -74,10 +74,11 @@ final class AircLeakEffects {
 				double flow = Math.abs(flows[i]);
 				if (LEAK.compute(t, portals[i], flows[i], v.toWorld, v.toShip, v.surfaceY, v.seaY)) {
 					int n = LEAK.sections;
+					double force = LEAK.force();
 					{
 						// the stream tears at its skin: drops fly off it all along its way, outwards and onwards (from its
 						// skin, not from inside it, where the skin itself would hide them)
-						int thrown = (int) Math.min(48, 1 + flow * 10);
+						int thrown = force > 0 ? (int) Math.ceil(Math.min(48, 1 + flow * 10) * force) : 0;
 						double half = 0.56 * Math.sqrt(LEAK.area), end = LEAK.landing != 0 ? LEAK.landY - 0.02 : LEAK.py[0] - 14;
 						for (int d = 0; d < thrown; d++) {
 							int k = random.nextInt(n);
@@ -88,11 +89,11 @@ final class AircLeakEffects {
 									light(level, v, LEAK.px[k], LEAK.py[k], LEAK.pz[k]), false);
 						}
 					}
-					if (LEAK.landing != 0) {
+					if (LEAK.landing != 0 && force > 0) {
 						double x = LEAK.landX, y = LEAK.landY, z = LEAK.landZ, hit = LEAK.landSpeed;
 						int light = light(level, v, x, y + 0.3, z);
 						// thrown up and outwards, the harder the faster it lands; carried on a little the way the stream was going
-						int drops = (int) Math.min(28, 6 + flow * 6);
+						int drops = (int) Math.ceil(Math.min(28, 6 + flow * 6) * force);
 						double spread = 0.25 + 0.35 * LEAK.scale[n - 1] * Math.sqrt(LEAK.area), kick = Math.min(1.0 + 0.45 * hit, 6.0);
 						for (int d = 0; d < drops; d++) {
 							double angle = random.nextDouble() * Math.PI * 2, out = (0.3 + random.nextDouble()) * kick * 0.45, r = random.nextDouble() * spread;
@@ -105,7 +106,7 @@ final class AircLeakEffects {
 									0.09f + random.nextFloat() * 0.10f, light, true);
 						}
 						if (LEAK.landing == 1 && random.nextInt(3) == 0) level.addParticle(ParticleTypes.BUBBLE, x + (random.nextDouble() - 0.5) * spread, y - 0.3 - random.nextDouble() * 0.5, z + (random.nextDouble() - 0.5) * spread, 0, 0.05, 0);
-						double loud = flow * (0.4 + 0.15 * hit);
+						double loud = flow * (0.4 + 0.15 * hit) * force;
 						if (loud > loudest) {
 							loudest = loud;
 							lx = x;

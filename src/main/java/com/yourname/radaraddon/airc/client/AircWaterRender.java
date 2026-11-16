@@ -606,7 +606,7 @@ public final class AircWaterRender {
 				}
 			}
 			// (lit from just over where it lands: the place itself may be a block of the world's water, or the floor)
-			if (s.landing != 0) foam(t, s, still, tr, tg, tb, light(level, s.landX, s.landY + 0.6, s.landZ), seconds + i * 1.7);
+			if (s.landing != 0 && s.force() > 0.25) foam(t, s, still, tr, tg, tb, light(level, s.landX, s.landY + 0.6, s.landZ), seconds + i * 1.7);
 		}
 	}
 
