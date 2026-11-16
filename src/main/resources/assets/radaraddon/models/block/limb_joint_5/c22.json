@@ -1,0 +1,131 @@
+{
+ "parent": "block/block",
+ "textures": {
+  "body": "create:block/industrial_iron_block",
+  "hub": "create:block/brass_block",
+  "axle": "create:block/railway_casing",
+  "plate": "create:block/andesite_casing",
+  "particle": "create:block/industrial_iron_block"
+ },
+ "elements": [
+  {
+   "from": [
+    5,
+    0,
+    2
+   ],
+   "to": [
+    5,
+    16,
+    16
+   ],
+   "faces": {
+    "west": {
+     "texture": "#body"
+    }
+   }
+  },
+  {
+   "from": [
+    5,
+    2,
+    1
+   ],
+   "to": [
+    5,
+    14,
+    2
+   ],
+   "faces": {
+    "west": {
+     "texture": "#body"
+    }
+   }
+  },
+  {
+   "from": [
+    5,
+    14,
+    1
+   ],
+   "to": [
+    16,
+    14,
+    2
+   ],
+   "faces": {
+    "up": {
+     "texture": "#body"
+    }
+   }
+  },
+  {
+   "from": [
+    5,
+    2,
+    1
+   ],
+   "to": [
+    16,
+    2,
+    2
+   ],
+   "faces": {
+    "down": {
+     "texture": "#body"
+    }
+   }
+  },
+  {
+   "from": [
+    5,
+    2,
+    1
+   ],
+   "to": [
+    16,
+    14,
+    1
+   ],
+   "faces": {
+    "north": {
+     "texture": "#body"
+    }
+   }
+  },
+  {
+   "from": [
+    5,
+    0,
+    2
+   ],
+   "to": [
+    16,
+    2,
+    2
+   ],
+   "faces": {
+    "north": {
+     "texture": "#body"
+    }
+   }
+  },
+  {
+   "from": [
+    5,
+    14,
+    2
+   ],
+   "to": [
+    16,
+    16,
+    2
+   ],
+   "faces": {
+    "north": {
+     "texture": "#body"
+    }
+   }
+  }
+ ]
+}

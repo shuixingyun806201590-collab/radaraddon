@@ -30,8 +30,8 @@ import org.slf4j.Logger;
 
 /**
  * LIMB-1 limb base block entity: the one tick source of a limb (as the flat crane's base, TK-013). Holds the part table
- * (one {@link CranePartEntity} per moving segment, owned through {@link CranePartOwner}), each joint's distance from the
- * base and the joint table ({@link LimbJoints}: pitch / yaw rows in the crane's servo). Every tick, after the entities
+ * (one {@link CranePartEntity} per moving segment, owned through {@link CranePartOwner}), each hinge ({k0, a0, b0, n},
+ * LimbChain#hinges; NBT row keys K / A / B / N, a LIMB-1 row has only K: a 1x1 on the line) and the joint table ({@link LimbJoints}: pitch / yaw rows in the crane's servo). Every tick, after the entities
  * ticked, on both sides: servo step (the client follows the server's progress, {@link CraneRigFollow}) → forward
  * kinematics ({@link LimbKinematics}) → every part posed. Server-authoritative; synced with this block entity's own
  * update packet (no channel, no new packet) on a command / redstone change, every {@link #SYNC_TICKS} while moving and
@@ -49,7 +49,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 	static final double REBIND_REACH = 16.0;
 
 	private final List<UUID> parts = new ArrayList<>();
-	private int[] joints = new int[0];
+	private int[][] hinges = new int[0][];
 	private boolean assembled;
 	@Nullable
 	private CraneRigServo servo;
@@ -82,7 +82,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 	}
 
 	public int jointCount() {
-		return joints.length;
+		return hinges.length;
 	}
 
 	@Nullable
@@ -126,7 +126,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		}
 		LimbAssembly o;
 		try {
-			o = assembled ? LimbAssembler.disassemble(sl, worldPosition, facing(), parts, joints, boundNow(), false)
+			o = assembled ? LimbAssembler.disassemble(sl, worldPosition, facing(), parts, hinges, boundNow(), false)
 					: LimbAssembler.assemble(sl, worldPosition, facing());
 		} catch (RuntimeException e) {
 			// a throw here must not take the server down with the click; logged in full
@@ -139,9 +139,9 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 			} else {
 				parts.clear();
 				parts.addAll(o.parts);
-				joints = o.joints.clone();
+				hinges = o.hinges.clone();
 				assembled = !parts.isEmpty();
-				servo = LimbJoints.fresh(joints.length);
+				servo = LimbJoints.fresh(hinges.length);
 				bound.clear();
 				applyRedstone();
 			}
@@ -156,7 +156,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 
 	private void clearTable() {
 		parts.clear();
-		joints = new int[0];
+		hinges = new int[0][];
 		assembled = false;
 		servo = null;
 		follow = null;
@@ -169,7 +169,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		super.remove();
 		if (level instanceof ServerLevel sl && assembled && VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
 			try {
-				LimbAssembler.disassemble(sl, worldPosition, facing(), parts, joints, boundNow(), true);
+				LimbAssembler.disassemble(sl, worldPosition, facing(), parts, hinges, boundNow(), true);
 			} catch (RuntimeException e) {
 				LOG.error("[limb] putting back (base broken) at {} failed", worldPosition.toShortString(), e);
 			}
@@ -264,7 +264,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 			toggleBy = null;
 		}
 		CraneRigServo s = servo;
-		if (!assembled || s == null || s.size() != 2 * joints.length) {
+		if (!assembled || s == null || s.size() != 2 * hinges.length) {
 			return;
 		}
 		// after the entities ticked (both sides): servo, then the kinematics, then every claimed part
@@ -275,7 +275,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		} else {
 			s.step();
 		}
-		double[][] pose = LimbKinematics.solve(facing().get2DDataValue(), joints, s.values());
+		double[][] pose = LimbKinematics.solve(facing().get2DDataValue(), hinges, s.values());
 		rebind(pose);
 		for (int i = 0; i < parts.size() && i < pose.length; i++) {
 			WeakReference<CranePartEntity> ref = bound.get(parts.get(i));
@@ -346,10 +346,13 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		}
 		compound.putBoolean(NBT_ASSEMBLED, assembled);
 		ListTag rows = new ListTag();
-		for (int i = 0; i < parts.size() && i < joints.length; i++) {
+		for (int i = 0; i < parts.size() && i < hinges.length; i++) {
 			CompoundTag t = new CompoundTag();
 			t.putUUID("Id", parts.get(i));
-			t.putInt("K", joints[i]);
+			t.putInt("K", hinges[i][0]);
+			t.putInt("A", hinges[i][1]);
+			t.putInt("B", hinges[i][2]);
+			t.putInt("N", hinges[i][3]);
 			rows.add(t);
 		}
 		compound.put(NBT_PARTS, rows);
@@ -376,16 +379,16 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		List<UUID> before = new ArrayList<>(parts);
 		parts.clear();
 		ListTag rows = compound.contains(NBT_PARTS, Tag.TAG_LIST) ? compound.getList(NBT_PARTS, Tag.TAG_COMPOUND) : new ListTag();
-		int[] ks = new int[rows.size()];
-		int n = 0;
+		List<int[]> hs = new ArrayList<>();
 		for (int i = 0; i < rows.size(); i++) {
 			CompoundTag t = rows.getCompound(i);
-			if (t.hasUUID("Id") && t.getInt("K") > 0) {
+			int size = t.contains("N", Tag.TAG_INT) ? t.getInt("N") : 1;
+			if (t.hasUUID("Id") && t.getInt("K") > 0 && LimbHingeShape.isSize(size)) {
 				parts.add(t.getUUID("Id"));
-				ks[n++] = t.getInt("K");
+				hs.add(new int[] {t.getInt("K"), t.getInt("A"), t.getInt("B"), size});
 			}
 		}
-		joints = Arrays.copyOf(ks, n);
+		hinges = hs.toArray(new int[0][]);
 		assembled = compound.getBoolean(NBT_ASSEMBLED) && !parts.isEmpty();
 		bound.keySet().removeIf(id -> !parts.contains(id));
 		if (!clientPacket && compound.contains(NBT_REDSTONE, Tag.TAG_INT_ARRAY)) {
@@ -397,7 +400,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 			follow = null;
 			return;
 		}
-		CraneRigServo got = LimbJoints.fresh(joints.length);
+		CraneRigServo got = LimbJoints.fresh(hinges.length);
 		ListTag l = compound.contains(NBT_JOINTS, Tag.TAG_LIST) ? compound.getList(NBT_JOINTS, Tag.TAG_COMPOUND) : new ListTag();
 		for (int i = 0; i < got.size() && i < l.size(); i++) {
 			CompoundTag t = l.getCompound(i);

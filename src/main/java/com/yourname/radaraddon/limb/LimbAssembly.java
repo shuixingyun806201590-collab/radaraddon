@@ -6,18 +6,18 @@ import javax.annotation.Nullable;
 import net.minecraft.network.chat.Component;
 
 /**
- * LIMB-1 what an assembly / putting back did: on success the part table (one part entity per moving segment, in order)
- * and each joint's distance from the base; always what to tell the player. Top-level class (server tick data).
+ * LIMB-1 / LIMB-2 what an assembly / putting back did: on success the part table (one part entity per moving segment, in
+ * order) and each hinge ({k0, a0, b0, n}, LimbChain#hinges); always what to tell the player. Top-level class (server tick data).
  */
 public final class LimbAssembly {
 	@Nullable
 	public final List<UUID> parts;
-	public final int[] joints;
+	public final int[][] hinges;
 	public final Component message;
 
-	LimbAssembly(@Nullable List<UUID> parts, int[] joints, Component message) {
+	LimbAssembly(@Nullable List<UUID> parts, int[][] hinges, Component message) {
 		this.parts = parts;
-		this.joints = joints;
+		this.hinges = hinges;
 		this.message = message;
 	}
 
@@ -26,6 +26,6 @@ public final class LimbAssembly {
 	}
 
 	static LimbAssembly failed(Component message) {
-		return new LimbAssembly(null, new int[0], message);
+		return new LimbAssembly(null, new int[0][], message);
 	}
 }

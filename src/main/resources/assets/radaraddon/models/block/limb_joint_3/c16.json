@@ -1,0 +1,1028 @@
+{
+ "parent": "block/block",
+ "textures": {
+  "body": "create:block/industrial_iron_block",
+  "hub": "create:block/brass_block",
+  "axle": "create:block/railway_casing",
+  "plate": "create:block/andesite_casing",
+  "particle": "create:block/industrial_iron_block"
+ },
+ "elements": [
+  {
+   "from": [
+    0,
+    3,
+    6
+   ],
+   "to": [
+    0,
+    13,
+    10
+   ],
+   "faces": {
+    "west": {
+     "texture": "#axle",
+     "cullface": "west"
+    }
+   }
+  },
+  {
+   "from": [
+    0,
+    4,
+    4
+   ],
+   "to": [
+    0,
+    12,
+    6
+   ],
+   "faces": {
+    "west": {
+     "texture": "#axle",
+     "cullface": "west"
+    }
+   }
+  },
+  {
+   "from": [
+    0,
+    4,
+    10
+   ],
+   "to": [
+    0,
+    12,
+    12
+   ],
+   "faces": {
+    "west": {
+     "texture": "#axle",
+     "cullface": "west"
+    }
+   }
+  },
+  {
+   "from": [
+    0,
+    6,
+    3
+   ],
+   "to": [
+    0,
+    10,
+    4
+   ],
+   "faces": {
+    "west": {
+     "texture": "#axle",
+     "cullface": "west"
+    }
+   }
+  },
+  {
+   "from": [
+    0,
+    6,
+    12
+   ],
+   "to": [
+    0,
+    10,
+    13
+   ],
+   "faces": {
+    "west": {
+     "texture": "#axle",
+     "cullface": "west"
+    }
+   }
+  },
+  {
+   "from": [
+    2,
+    0,
+    1
+   ],
+   "to": [
+    2,
+    16,
+    3
+   ],
+   "faces": {
+    "west": {
+     "texture": "#hub"
+    }
+   }
+  },
+  {
+   "from": [
+    2,
+    0,
+    3
+   ],
+   "to": [
+    2,
+    6,
+    4
+   ],
+   "faces": {
+    "west": {
+     "texture": "#hub"
+    }
+   }
+  },
+  {
+   "from": [
+    2,
+    0,
+    4
+   ],
+   "to": [
+    2,
+    4,
+    6
+   ],
+   "faces": {
+    "west": {
+     "texture": "#hub"
+    }
+   }
+  },
+  {
+   "from": [
+    2,
+    0,
+    6
+   ],
+   "to": [
+    2,
+    3,
+    15
+   ],
+   "faces": {
+    "west": {
+     "texture": "#hub"
+    }
+   }
+  },
+  {
+   "from": [
+    2,
+    1,
+    0
+   ],
+   "to": [
+    2,
+    15,
+    1
+   ],
+   "faces": {
+    "west": {
+     "texture": "#hub"
+    }
+   }
+  },
+  {
+   "from": [
+    2,
+    1,
+    15
+   ],
+   "to": [
+    2,
+    15,
+    16
+   ],
+   "faces": {
+    "west": {
+     "texture": "#hub"
+    }
+   }
+  },
+  {
+   "from": [
+    2,
+    3,
+    10
+   ],
+   "to": [
+    2,
+    4,
+    15
+   ],
+   "faces": {
+    "west": {
+     "texture": "#hub"
+    }
+   }
+  },
+  {
+   "from": [
+    2,
+    4,
+    12
+   ],
+   "to": [
+    2,
+    6,
+    15
+   ],
+   "faces": {
+    "west": {
+     "texture": "#hub"
+    }
+   }
+  },
+  {
+   "from": [
+    2,
+    6,
+    13
+   ],
+   "to": [
+    2,
+    16,
+    15
+   ],
+   "faces": {
+    "west": {
+     "texture": "#hub"
+    }
+   }
+  },
+  {
+   "from": [
+    2,
+    10,
+    3
+   ],
+   "to": [
+    2,
+    16,
+    4
+   ],
+   "faces": {
+    "west": {
+     "texture": "#hub"
+    }
+   }
+  },
+  {
+   "from": [
+    2,
+    10,
+    12
+   ],
+   "to": [
+    2,
+    16,
+    13
+   ],
+   "faces": {
+    "west": {
+     "texture": "#hub"
+    }
+   }
+  },
+  {
+   "from": [
+    2,
+    12,
+    4
+   ],
+   "to": [
+    2,
+    16,
+    6
+   ],
+   "faces": {
+    "west": {
+     "texture": "#hub"
+    }
+   }
+  },
+  {
+   "from": [
+    2,
+    12,
+    10
+   ],
+   "to": [
+    2,
+    16,
+    12
+   ],
+   "faces": {
+    "west": {
+     "texture": "#hub"
+    }
+   }
+  },
+  {
+   "from": [
+    2,
+    13,
+    6
+   ],
+   "to": [
+    2,
+    16,
+    10
+   ],
+   "faces": {
+    "west": {
+     "texture": "#hub"
+    }
+   }
+  },
+  {
+   "from": [
+    4,
+    0,
+    0
+   ],
+   "to": [
+    4,
+    1,
+    1
+   ],
+   "faces": {
+    "west": {
+     "texture": "#body"
+    }
+   }
+  },
+  {
+   "from": [
+    4,
+    0,
+    15
+   ],
+   "to": [
+    4,
+    1,
+    16
+   ],
+   "faces": {
+    "west": {
+     "texture": "#body"
+    }
+   }
+  },
+  {
+   "from": [
+    4,
+    15,
+    0
+   ],
+   "to": [
+    4,
+    16,
+    1
+   ],
+   "faces": {
+    "west": {
+     "texture": "#body"
+    }
+   }
+  },
+  {
+   "from": [
+    4,
+    15,
+    15
+   ],
+   "to": [
+    4,
+    16,
+    16
+   ],
+   "faces": {
+    "west": {
+     "texture": "#body"
+    }
+   }
+  },
+  {
+   "from": [
+    0,
+    10,
+    3
+   ],
+   "to": [
+    2,
+    10,
+    4
+   ],
+   "faces": {
+    "up": {
+     "texture": "#axle"
+    }
+   }
+  },
+  {
+   "from": [
+    0,
+    10,
+    12
+   ],
+   "to": [
+    2,
+    10,
+    13
+   ],
+   "faces": {
+    "up": {
+     "texture": "#axle"
+    }
+   }
+  },
+  {
+   "from": [
+    0,
+    12,
+    4
+   ],
+   "to": [
+    2,
+    12,
+    6
+   ],
+   "faces": {
+    "up": {
+     "texture": "#axle"
+    }
+   }
+  },
+  {
+   "from": [
+    0,
+    12,
+    10
+   ],
+   "to": [
+    2,
+    12,
+    12
+   ],
+   "faces": {
+    "up": {
+     "texture": "#axle"
+    }
+   }
+  },
+  {
+   "from": [
+    0,
+    13,
+    6
+   ],
+   "to": [
+    2,
+    13,
+    10
+   ],
+   "faces": {
+    "up": {
+     "texture": "#axle"
+    }
+   }
+  },
+  {
+   "from": [
+    2,
+    15,
+    0
+   ],
+   "to": [
+    4,
+    15,
+    1
+   ],
+   "faces": {
+    "up": {
+     "texture": "#hub"
+    }
+   }
+  },
+  {
+   "from": [
+    2,
+    15,
+    15
+   ],
+   "to": [
+    4,
+    15,
+    16
+   ],
+   "faces": {
+    "up": {
+     "texture": "#hub"
+    }
+   }
+  },
+  {
+   "from": [
+    2,
+    16,
+    1
+   ],
+   "to": [
+    4,
+    16,
+    3
+   ],
+   "faces": {
+    "up": {
+     "texture": "#hub",
+     "cullface": "up"
+    }
+   }
+  },
+  {
+   "from": [
+    2,
+    16,
+    13
+   ],
+   "to": [
+    4,
+    16,
+    15
+   ],
+   "faces": {
+    "up": {
+     "texture": "#hub",
+     "cullface": "up"
+    }
+   }
+  },
+  {
+   "from": [
+    2,
+    0,
+    1
+   ],
+   "to": [
+    4,
+    0,
+    3
+   ],
+   "faces": {
+    "down": {
+     "texture": "#hub",
+     "cullface": "down"
+    }
+   }
+  },
+  {
+   "from": [
+    2,
+    0,
+    13
+   ],
+   "to": [
+    4,
+    0,
+    15
+   ],
+   "faces": {
+    "down": {
+     "texture": "#hub",
+     "cullface": "down"
+    }
+   }
+  },
+  {
+   "from": [
+    2,
+    1,
+    0
+   ],
+   "to": [
+    4,
+    1,
+    1
+   ],
+   "faces": {
+    "down": {
+     "texture": "#hub"
+    }
+   }
+  },
+  {
+   "from": [
+    2,
+    1,
+    15
+   ],
+   "to": [
+    4,
+    1,
+    16
+   ],
+   "faces": {
+    "down": {
+     "texture": "#hub"
+    }
+   }
+  },
+  {
+   "from": [
+    0,
+    3,
+    6
+   ],
+   "to": [
+    2,
+    3,
+    10
+   ],
+   "faces": {
+    "down": {
+     "texture": "#axle"
+    }
+   }
+  },
+  {
+   "from": [
+    0,
+    4,
+    4
+   ],
+   "to": [
+    2,
+    4,
+    6
+   ],
+   "faces": {
+    "down": {
+     "texture": "#axle"
+    }
+   }
+  },
+  {
+   "from": [
+    0,
+    4,
+    10
+   ],
+   "to": [
+    2,
+    4,
+    12
+   ],
+   "faces": {
+    "down": {
+     "texture": "#axle"
+    }
+   }
+  },
+  {
+   "from": [
+    0,
+    6,
+    3
+   ],
+   "to": [
+    2,
+    6,
+    4
+   ],
+   "faces": {
+    "down": {
+     "texture": "#axle"
+    }
+   }
+  },
+  {
+   "from": [
+    0,
+    6,
+    12
+   ],
+   "to": [
+    2,
+    6,
+    13
+   ],
+   "faces": {
+    "down": {
+     "texture": "#axle"
+    }
+   }
+  },
+  {
+   "from": [
+    0,
+    3,
+    10
+   ],
+   "to": [
+    2,
+    4,
+    10
+   ],
+   "faces": {
+    "south": {
+     "texture": "#axle"
+    }
+   }
+  },
+  {
+   "from": [
+    0,
+    12,
+    10
+   ],
+   "to": [
+    2,
+    13,
+    10
+   ],
+   "faces": {
+    "south": {
+     "texture": "#axle"
+    }
+   }
+  },
+  {
+   "from": [
+    0,
+    4,
+    12
+   ],
+   "to": [
+    2,
+    6,
+    12
+   ],
+   "faces": {
+    "south": {
+     "texture": "#axle"
+    }
+   }
+  },
+  {
+   "from": [
+    0,
+    10,
+    12
+   ],
+   "to": [
+    2,
+    12,
+    12
+   ],
+   "faces": {
+    "south": {
+     "texture": "#axle"
+    }
+   }
+  },
+  {
+   "from": [
+    0,
+    6,
+    13
+   ],
+   "to": [
+    2,
+    10,
+    13
+   ],
+   "faces": {
+    "south": {
+     "texture": "#axle"
+    }
+   }
+  },
+  {
+   "from": [
+    2,
+    0,
+    15
+   ],
+   "to": [
+    4,
+    1,
+    15
+   ],
+   "faces": {
+    "south": {
+     "texture": "#hub"
+    }
+   }
+  },
+  {
+   "from": [
+    2,
+    15,
+    15
+   ],
+   "to": [
+    4,
+    16,
+    15
+   ],
+   "faces": {
+    "south": {
+     "texture": "#hub"
+    }
+   }
+  },
+  {
+   "from": [
+    2,
+    1,
+    16
+   ],
+   "to": [
+    4,
+    3,
+    16
+   ],
+   "faces": {
+    "south": {
+     "texture": "#hub",
+     "cullface": "south"
+    }
+   }
+  },
+  {
+   "from": [
+    2,
+    13,
+    16
+   ],
+   "to": [
+    4,
+    15,
+    16
+   ],
+   "faces": {
+    "south": {
+     "texture": "#hub",
+     "cullface": "south"
+    }
+   }
+  },
+  {
+   "from": [
+    2,
+    1,
+    0
+   ],
+   "to": [
+    4,
+    3,
+    0
+   ],
+   "faces": {
+    "north": {
+     "texture": "#hub",
+     "cullface": "north"
+    }
+   }
+  },
+  {
+   "from": [
+    2,
+    13,
+    0
+   ],
+   "to": [
+    4,
+    15,
+    0
+   ],
+   "faces": {
+    "north": {
+     "texture": "#hub",
+     "cullface": "north"
+    }
+   }
+  },
+  {
+   "from": [
+    2,
+    0,
+    1
+   ],
+   "to": [
+    4,
+    1,
+    1
+   ],
+   "faces": {
+    "north": {
+     "texture": "#hub"
+    }
+   }
+  },
+  {
+   "from": [
+    2,
+    15,
+    1
+   ],
+   "to": [
+    4,
+    16,
+    1
+   ],
+   "faces": {
+    "north": {
+     "texture": "#hub"
+    }
+   }
+  },
+  {
+   "from": [
+    0,
+    6,
+    3
+   ],
+   "to": [
+    2,
+    10,
+    3
+   ],
+   "faces": {
+    "north": {
+     "texture": "#axle"
+    }
+   }
+  },
+  {
+   "from": [
+    0,
+    4,
+    4
+   ],
+   "to": [
+    2,
+    6,
+    4
+   ],
+   "faces": {
+    "north": {
+     "texture": "#axle"
+    }
+   }
+  },
+  {
+   "from": [
+    0,
+    10,
+    4
+   ],
+   "to": [
+    2,
+    12,
+    4
+   ],
+   "faces": {
+    "north": {
+     "texture": "#axle"
+    }
+   }
+  },
+  {
+   "from": [
+    0,
+    3,
+    6
+   ],
+   "to": [
+    2,
+    4,
+    6
+   ],
+   "faces": {
+    "north": {
+     "texture": "#axle"
+    }
+   }
+  },
+  {
+   "from": [
+    0,
+    12,
+    6
+   ],
+   "to": [
+    2,
+    13,
+    6
+   ],
+   "faces": {
+    "north": {
+     "texture": "#axle"
+    }
+   }
+  }
+ ]
+}

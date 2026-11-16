@@ -1,0 +1,28 @@
+{
+ "type": "minecraft:block",
+ "pools": [
+  {
+   "rolls": 1.0,
+   "bonus_rolls": 0.0,
+   "entries": [
+    {
+     "type": "minecraft:item",
+     "name": "radaraddon:limb_joint_5"
+    }
+   ],
+   "conditions": [
+    {
+     "condition": "minecraft:survives_explosion"
+    },
+    {
+     "condition": "minecraft:block_state_property",
+     "block": "radaraddon:limb_joint_5",
+     "properties": {
+      "cell": "0"
+     }
+    }
+   ]
+  }
+ ],
+ "random_sequence": "radaraddon:blocks/limb_joint_5"
+}

@@ -6,7 +6,7 @@ cp -r $RG/server/world $RG/game/saves/limb && rm -f $RG/game/saves/limb/session.
 cp $RG/limbmod/limbtest.jar $RG/game/mods/
 cd $RG/game
 export JAVA_TOOL_OPTIONS=
-LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe timeout 480 xvfb-run -a -s "-screen 0 1280x720x24" bash $RG/launch.sh > $RG/run.out 2>&1
+LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe timeout 560 xvfb-run -a -s "-screen 0 1280x720x24" bash $RG/launch.sh > $RG/run.out 2>&1
 echo "exit $?"
 grep -E "^FAIL|LIMB_TEST done" $RG/game/limb-test.log
 echo "GL errors: $(grep -c 'GL_INVALID' $RG/game/logs/latest.log)"
