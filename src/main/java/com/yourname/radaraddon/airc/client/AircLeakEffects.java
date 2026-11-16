@@ -25,8 +25,8 @@ import net.minecraft.world.phys.Vec3;
  * mask and would be hidden there). A fixed number of them in plain arrays; nothing is allocated while they fly.
  */
 final class AircLeakEffects {
-	static final int MOST = 768;
-	private static final double NEAR = 72.0, GRAVITY = 14.0, DT = 0.05;
+	static final int MOST = 4096;
+	private static final double NEAR = 72.0, GRAVITY = 10.0, DT = 0.05;
 	private static final AircLeakShape LEAK = new AircLeakShape();
 	private static final BlockPos.MutableBlockPos AT = new BlockPos.MutableBlockPos();
 	/** The drops: where they are and were a tick ago, how they move, the height they die at, age and life in ticks, size, light, and whether a drop is mist. */
@@ -66,6 +66,18 @@ final class AircLeakEffects {
 				double flow = Math.abs(flows[i]);
 				if (LEAK.compute(t, portals[i], flows[i], v.toWorld, v.toShip, v.surfaceY, v.seaY)) {
 					int n = LEAK.sections;
+					{
+						// the stream itself is mostly this: drops thrown from all over the pouring part of the opening, the way it goes
+						int thrown = (int) Math.min(60, 24 + flow * 10);
+						double wide = 0.42 * Math.sqrt(LEAK.area), bx = LEAK.ny * LEAK.az - LEAK.nz * LEAK.ay, by = LEAK.nz * LEAK.ax - LEAK.nx * LEAK.az, bz = LEAK.nx * LEAK.ay - LEAK.ny * LEAK.ax;
+						double end = LEAK.landing != 0 ? LEAK.landY - 0.02 : LEAK.py[0] - 14;
+						int light = light(level, v, LEAK.px[0] + LEAK.nx * 0.5, LEAK.py[0], LEAK.pz[0] + LEAK.nz * 0.5);
+						for (int d = 0; d < thrown; d++) {
+							double a = (random.nextDouble() - 0.5) * 2 * wide, b = (random.nextDouble() - 0.5) * 2 * wide, sp = LEAK.speed[0] * (0.8 + random.nextDouble() * 0.3), back = random.nextDouble() * 0.05 * sp;
+							spawn(LEAK.px[0] + a * LEAK.ax + b * bx + LEAK.nx * back, LEAK.py[0] + a * LEAK.ay + b * by + LEAK.ny * back, LEAK.pz[0] + a * LEAK.az + b * bz + LEAK.nz * back, LEAK.nx * sp + (random.nextDouble() - 0.5) * 0.9,
+									LEAK.ny * sp + (random.nextDouble() - 0.5) * 0.9, LEAK.nz * sp + (random.nextDouble() - 0.5) * 0.9, end, 40, 0.07f + random.nextFloat() * 0.08f, light, false);
+						}
+					}
 					if (LEAK.landing != 0) {
 						double x = LEAK.landX, y = LEAK.landY, z = LEAK.landZ, hit = LEAK.landSpeed;
 						int light = light(level, v, x, y + 0.3, z);
