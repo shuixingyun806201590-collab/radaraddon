@@ -299,3 +299,10 @@
 - 远程整合线与截图一致，构建提交 22a795a7f75c791d8e2134ef0553cae4082d9e4a。离线 reobfJar 和 sealCores 通过，2m26s，日志 D:/5-package-20261116-r5-build.log。版本、提交、CRC、封存和安装哈希通过。
 - 楼梯井水幕截断、门口换向平滑需游戏场景验证。本轮验证部署包，专服未同步。
 - 产物 build/release-candidates/0.1.6.4-22a795a7f/early-warning-0.1.6.4.jar，SHA256 8292C4C546154061C098FE08FC0B5AC023FCC6981570A6383E6E863116AC38CA。已原子覆盖海猴，旧包备份 radaraddon-backups/20261116-214621。
+
+
+## 11-16 整合 284fa8514，海猴 0.1.6.4
+
+- 构建提交 33df12c41acc500d49dc1f55de7e68c673fa952a。离线 reobfJar 和 sealCores 通过，2m26s，日志 D:/5-package-20261116-r6-build.log。版本、提交、CRC、封存和安装哈希通过。
+- 增量为底舱盖排水和船外水流绘制。气舱纯核心与测试脚本无变动，本轮验证构建和安装，游戏接线和画面待实测，专服未同步。
+- 产物 build/release-candidates/0.1.6.4-33df12c41/early-warning-0.1.6.4.jar，SHA256 78D706F3EBE2F834DE7DFC2E26338771A01ED3018484C1F261CFA59903A4BA34。已原子覆盖海猴，旧包备份 radaraddon-backups/20261116-220735。
