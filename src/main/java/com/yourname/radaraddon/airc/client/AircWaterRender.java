@@ -409,8 +409,9 @@ public final class AircWaterRender {
 				// the stream is not a rod: it wavers, the more the farther from the opening, and its skin swells and thins
 				double sway = Math.min(c * 0.012, 0.09), wa = sway * Math.sin(seconds * 11.0 + c * 0.9 + i), wb = sway * Math.cos(seconds * 8.3 + c * 1.3 + i * 2.1);
 				double cx = s.px[c] + wa * s.ax + wb * bx, cy = s.py[c] + wa * s.ay + wb * by, cz = s.pz[c] + wa * s.az + wb * bz;
-				// (a thin heart only: most of the stream is its drops)
-				if (c > 0) sc *= 0.45 * (1.0 + 0.10 * Math.sin(seconds * 14.0 - c * 1.7 + i));
+				// the water fills the opening it comes through and stays a full body on its way: narrowed a little behind the
+				// edge, never to less than seven tenths (a square metre of hole is a square metre of water coming in)
+				if (c > 0) sc = Math.max(sc, 0.7) * (1.0 + 0.06 * Math.sin(seconds * 14.0 - c * 1.7 + i));
 				MID[3 * c] = cx;
 				MID[3 * c + 1] = cy;
 				MID[3 * c + 2] = cz;
@@ -449,14 +450,14 @@ public final class AircWaterRender {
 					// outwards: from the section's middle to the edge's
 					double ox = 0.5 * (RING[a] + RING[b]) - s.px[c], oy = 0.5 * (RING[a + 1] + RING[b + 1]) - s.py[c], oz = 0.5 * (RING[a + 2] + RING[b + 2]) - s.pz[c], ol = Math.sqrt(ox * ox + oy * oy + oz * oz);
 					float fx = ol > 1.0e-6 ? (float) (ox / ol) : 0, fy = ol > 1.0e-6 ? (float) (oy / ol) : 1, fz = ol > 1.0e-6 ? (float) (oz / ol) : 0;
-					put(RING[a], RING[a + 1], RING[a + 2], r0, g0, b0, 190, sprite.getU(0), sprite.getV(v0 * 8), RING_LIGHT[c], fx, fy, fz);
-					put(RING[a2], RING[a2 + 1], RING[a2 + 2], r1, g1, b1, 190, sprite.getU(0), sprite.getV(v1 * 8), RING_LIGHT[c + 1], fx, fy, fz);
-					put(RING[b2], RING[b2 + 1], RING[b2 + 2], r1, g1, b1, 190, sprite.getU(u1 * 8), sprite.getV(v1 * 8), RING_LIGHT[c + 1], fx, fy, fz);
-					put(RING[b], RING[b + 1], RING[b + 2], r0, g0, b0, 190, sprite.getU(u1 * 8), sprite.getV(v0 * 8), RING_LIGHT[c], fx, fy, fz);
-					put(RING[b], RING[b + 1], RING[b + 2], r0, g0, b0, 190, sprite.getU(u1 * 8), sprite.getV(v0 * 8), RING_LIGHT[c], -fx, -fy, -fz);
-					put(RING[b2], RING[b2 + 1], RING[b2 + 2], r1, g1, b1, 190, sprite.getU(u1 * 8), sprite.getV(v1 * 8), RING_LIGHT[c + 1], -fx, -fy, -fz);
-					put(RING[a2], RING[a2 + 1], RING[a2 + 2], r1, g1, b1, 190, sprite.getU(0), sprite.getV(v1 * 8), RING_LIGHT[c + 1], -fx, -fy, -fz);
-					put(RING[a], RING[a + 1], RING[a + 2], r0, g0, b0, 190, sprite.getU(0), sprite.getV(v0 * 8), RING_LIGHT[c], -fx, -fy, -fz);
+					put(RING[a], RING[a + 1], RING[a + 2], r0, g0, b0, 235, sprite.getU(0), sprite.getV(v0 * 8), RING_LIGHT[c], fx, fy, fz);
+					put(RING[a2], RING[a2 + 1], RING[a2 + 2], r1, g1, b1, 235, sprite.getU(0), sprite.getV(v1 * 8), RING_LIGHT[c + 1], fx, fy, fz);
+					put(RING[b2], RING[b2 + 1], RING[b2 + 2], r1, g1, b1, 235, sprite.getU(u1 * 8), sprite.getV(v1 * 8), RING_LIGHT[c + 1], fx, fy, fz);
+					put(RING[b], RING[b + 1], RING[b + 2], r0, g0, b0, 235, sprite.getU(u1 * 8), sprite.getV(v0 * 8), RING_LIGHT[c], fx, fy, fz);
+					put(RING[b], RING[b + 1], RING[b + 2], r0, g0, b0, 235, sprite.getU(u1 * 8), sprite.getV(v0 * 8), RING_LIGHT[c], -fx, -fy, -fz);
+					put(RING[b2], RING[b2 + 1], RING[b2 + 2], r1, g1, b1, 235, sprite.getU(u1 * 8), sprite.getV(v1 * 8), RING_LIGHT[c + 1], -fx, -fy, -fz);
+					put(RING[a2], RING[a2 + 1], RING[a2 + 2], r1, g1, b1, 235, sprite.getU(0), sprite.getV(v1 * 8), RING_LIGHT[c + 1], -fx, -fy, -fz);
+					put(RING[a], RING[a + 1], RING[a + 2], r0, g0, b0, 235, sprite.getU(0), sprite.getV(v0 * 8), RING_LIGHT[c], -fx, -fy, -fz);
 				}
 			}
 			if (s.landing != 0) foam(t, s, still, tr, tg, tb, RING_LIGHT[count - 1], seconds + i * 1.7);
