@@ -205,6 +205,24 @@ public final class AircWaterRender {
 					MASK.vertex(pose, (float) (POLY[3 * k + 3] - cam.x), (float) (plane - cam.y), (float) (POLY[3 * k + 5] - cam.z)).endVertex();
 				}
 			}
+			// ... and out of the hull's see-through blocks themselves (a pane of glass at the waterline is no chamber, and the
+			// sea's sheet lay inside it: seen in the user's game)
+			int[] f = v.faces;
+			for (int i = 0; i + 5 < f.length; i += 6) {
+				if (f[i + 5] >= 0 || (i >= 6 && f[i] == f[i - 6] && f[i + 1] == f[i - 5] && f[i + 2] == f[i - 4])) continue;
+				double x0 = t.ox + f[i], y0 = t.oy + f[i + 1], z0 = t.oz + f[i + 2];
+				int n = AircWaterline.cut(M, x0, y0, z0, x0 + 1, y0 + 1, z0 + 1, sea, POLY, CORNER, ANGLE);
+				if (n < 3) continue;
+				if (!any) {
+					MASK.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION);
+					any = true;
+				}
+				for (int k = 1; k + 1 < n; k++) {
+					MASK.vertex(pose, (float) (POLY[0] - cam.x), (float) (plane - cam.y), (float) (POLY[2] - cam.z)).endVertex();
+					MASK.vertex(pose, (float) (POLY[3 * k] - cam.x), (float) (plane - cam.y), (float) (POLY[3 * k + 2] - cam.z)).endVertex();
+					MASK.vertex(pose, (float) (POLY[3 * k + 3] - cam.x), (float) (plane - cam.y), (float) (POLY[3 * k + 5] - cam.z)).endVertex();
+				}
+			}
 		}
 		if (!any) return;
 		RenderSystem.setShader(GameRenderer::getPositionShader);
