@@ -1,5 +1,7 @@
 package com.yourname.radaraddon.vehicle.wheel;
 
+import com.yourname.radaraddon.network.WheelVisualEntry;
+import com.yourname.radaraddon.vs2.VsWheelInducer;
 import java.util.Objects;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
@@ -16,6 +18,8 @@ import net.minecraft.world.phys.AABB;
  * GT-1 R1：履带损伤标志由主块按整条的损伤推下来（{@link #trackFlags}：断带 / 主动轮坏 = 不驱动不刹车，甩掉 = 光负重轮，本轮打坏 = 不承重；
  * GT-1 R3 起本轮打坏 = 不驱动、减震压到静载就硬顶（部件方块底托着）），
  * 不存盘（主块头一次识别时重推）。
+ * GT-1 R6：本条领头负重轮（摆法里第一只，{@link #gearboxLead}）把车轮控制器的变速箱快照同步给客户端（同普通履带排尾格
+ * {@code TrackBlockEntity#syncGearbox}），主块在客户端按它出发动机 / 履带 / 换档声和驾驶 HUD（{@code client.TrackDriveFx#tickGiant}）。
  */
 public class GiantRoadBlockEntity extends WheelBlockEntityBase {
 	@Nullable
@@ -30,6 +34,13 @@ public class GiantRoadBlockEntity extends WheelBlockEntityBase {
 	 * 改成不驱动、减震只能压到静载、再压是硬顶（{@link GiantShoe#skid}：静载时圆底 = 部件方块底），同 R3 前方块底贴地托着。
 	 */
 	private boolean destroyed;
+	/** GT-1 R6 变速箱快照（服务端从车轮控制器读、客户端是同步来的）；默认同普通履带排尾格。 */
+	private int gear = 1;
+	private boolean shifting;
+	private double engine = TrackGearbox.IDLE, load, sentEngine, sentLoad;
+	private int gearSyncCd;
+	/** 服务端：本轮是本条领头负重轮（只有它同步变速箱）；刚当上还没同步过一次。 */
+	private boolean gearLead, gearFresh;
 
 	public GiantRoadBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
 		super(type, pos, state);
@@ -54,8 +65,27 @@ public class GiantRoadBlockEntity extends WheelBlockEntityBase {
 			giantFlags = 0;
 			destroyed = false;
 		}
+		GiantSprocketBlockEntity sp = sprocketBe();
+		setGearLead(sp != null && firstRoad(sp.layout()));
 		sendData();
 		setChanged();
+	}
+
+	/** 本轮是不是摆法里第一只负重轮（客户端主块按同一只取变速箱快照）。 */
+	private boolean firstRoad(@Nullable GiantLayout l) {
+		if (l == null) return false;
+		for (int i = 0; i < l.size(); i++) if (l.kinds[i] == GiantKind.ROAD) return l.roots[i].equals(worldPosition);
+		return false;
+	}
+
+	private void setGearLead(boolean lead) {
+		if (lead && !gearLead) gearFresh = true;
+		gearLead = lead;
+	}
+
+	/** 服务端：本轮是本条领头负重轮（同步变速箱快照的那只）。 */
+	public boolean gearboxLead() {
+		return gearLead;
 	}
 
 	@Nullable
@@ -67,12 +97,71 @@ public class GiantRoadBlockEntity extends WheelBlockEntityBase {
 	@Override
 	public void tick() {
 		super.tick();
-		if (level == null || level.isClientSide || sprocket == null || --checkCd > 0) return;
+		if (level == null || level.isClientSide) return;
+		if (sprocket != null && gearLead) syncGearbox();
+		if (sprocket == null || --checkCd > 0) return;
 		checkCd = 40;
 		GiantSprocketBlockEntity sp = sprocketBe();
 		GiantLayout l = sp == null ? null : sp.layout();
-		if (l == null || !l.contains(worldPosition)) assign(null, null);   // 主块没了 / 这条履带不再算本轮
+		if (l == null || !l.contains(worldPosition)) {
+			assign(null, null);   // 主块没了 / 这条履带不再算本轮
+			return;
+		}
+		setGearLead(firstRoad(l));   // 摆法变了（前面又接了一只负重轮）领头跟着换
 	}
+
+	/**
+	 * GT-1 R6 领头负重轮（服务端）：从车轮控制器读变速箱快照，换档 / 刚当上领头立刻同步、转速 / 负荷变化大时最多每 5 tick 同步一次
+	 * （同 {@code TrackBlockEntity#syncGearbox}）。
+	 */
+	private void syncGearbox() {
+		VsWheelInducer ind = boundInducer();
+		if (ind == null) return;
+		double[] g = ind.gearboxState();
+		int ng = (int) g[0];
+		boolean ns = g[1] > 0.5;
+		engine = g[2];
+		load = g[3];
+		boolean changed = ng != gear || ns != shifting || gearFresh;
+		gear = ng;
+		shifting = ns;
+		if (gearSyncCd > 0) gearSyncCd--;
+		if (changed || gearSyncCd == 0 && (Math.abs(engine - sentEngine) > 0.06 || Math.abs(load - sentLoad) > 0.15)) {
+			sentEngine = engine;
+			sentLoad = load;
+			gearSyncCd = 5;
+			gearFresh = false;
+			queueVisualSync();
+		}
+	}
+
+	@Override
+	protected void fillTrackVisuals(WheelVisualEntry e) {
+		if (!gearLead) return;
+		e.hasGearbox = true;
+		e.trackGear = gear;
+		e.shifting = shifting;
+		e.engine = engine;
+		e.load = load;
+	}
+
+	@Override
+	protected void applyTrackEntry(WheelVisualEntry e) {
+		if (e.hasGearbox) applyClientGearbox(e.trackGear, e.shifting, e.engine, e.load);
+	}
+
+	private void applyClientGearbox(int g, boolean sh, double en, double ld) {
+		gear = g;
+		shifting = sh;
+		engine = en;
+		load = ld;
+	}
+
+	/** 客户端：同步来的变速箱快照（领头负重轮才有；声音 / HUD）。 */
+	public int gear() { return gear; }
+	public boolean shifting() { return shifting; }
+	public double engine() { return engine; }
+	public double load() { return load; }
 
 	/**
 	 * GT-1 R1 主块推损伤标志（服务端；变了才唤醒船，好让物理马上按新的标志走）。GT-1 R3：本轮打坏（{@link WheelCommand#TRACK_LOST}）
@@ -208,6 +297,12 @@ public class GiantRoadBlockEntity extends WheelBlockEntityBase {
 		super.write(tag, clientPacket);
 		if (sprocket != null) tag.putLong("GiantSprocket", sprocket.asLong());
 		if (front != null) tag.putByte("GiantFront", (byte) front.get2DDataValue());
+		if (clientPacket && gearLead) {   // GT-1 R6 只进客户端包，不存盘
+			tag.putInt("GiantGear", gear);
+			tag.putBoolean("GiantShift", shifting);
+			tag.putFloat("GiantEngine", (float) engine);
+			tag.putFloat("GiantLoad", (float) load);
+		}
 	}
 
 	@Override
@@ -215,5 +310,8 @@ public class GiantRoadBlockEntity extends WheelBlockEntityBase {
 		super.read(tag, clientPacket);
 		sprocket = tag.contains("GiantSprocket") ? BlockPos.of(tag.getLong("GiantSprocket")) : null;
 		front = tag.contains("GiantFront") ? Direction.from2DDataValue(tag.getByte("GiantFront")) : null;
+		if (clientPacket && tag.contains("GiantGear")) {
+			applyClientGearbox(tag.getInt("GiantGear"), tag.getBoolean("GiantShift"), tag.getFloat("GiantEngine"), tag.getFloat("GiantLoad"));
+		}
 	}
 }

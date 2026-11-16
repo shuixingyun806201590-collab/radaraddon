@@ -25,6 +25,8 @@ public final class TrackDriveState {
 	public boolean shifting;
 	/** 有一排是重型履带（履带声用轴心国那套；只置不清，排的种类不会变，避免一 tick 里先报轻排时声音来回换）。 */
 	public boolean heavy;
+	/** GT-1 R6 这辆车有巨型履带（用重型那套录音、整体压低音调；只置不清，同 {@link #heavy}）。 */
+	public boolean giant;
 	public double engine = 0.25, load, speed;
 	/** 竖直颠簸（各格减震变化），镜头抖动用；换档一晃 / 中弹的脉冲（每 tick 衰减）。 */
 	public double rough, shiftKick, hitPulse;
@@ -44,30 +46,10 @@ public final class TrackDriveState {
 
 	/** 一排的排尾格报到：同一 tick 里多排取最大（档位 / 转速 / 负荷 / 地速同一台变速箱，各排一样）。 */
 	void report(TrackBlockEntity lead, long tick, Vec3 world, double roughRow) {
-		if (frame != tick) {
-			frame = tick;
-			rough = 0;
-			speed = 0;
-			hasLeft = hasRight = false;
-		}
-		seen = tick;
-		if (firstSeen == Long.MIN_VALUE) firstSeen = tick;
-		anchor = world;
-		int g = lead.gear();
-		if (g != gear) {
-			prevGear = gear;
-			gear = g;
-			gearChangedAt = tick;
-			shiftKick = 1.0;
-		}
-		shifting = lead.shifting();
+		begin(tick, world, lead.gear(), lead.shifting(), lead.engine(), lead.load());
 		if (lead.kind() == WheelKind.TRACK_HEAVY) heavy = true;
-		engine = lead.engine();
-		load = lead.load();
 		speed = Math.max(speed, Math.abs(lead.rowBelt()));
-		rough = Math.max(rough, roughRow);
-		if (speed > TrackBeltSpeed.MOVING) movingAt = tick;
-		if (speed > 0.3 || load > 0.02 || engine > TrackGearbox.IDLE + 0.02) activeAt = tick;
+		moved(tick, roughRow);
 		int state = lead.rowState();
 		double worst = 1.0;
 		boolean drive = true;
@@ -82,7 +64,54 @@ public final class TrackDriveState {
 		}
 		// TR-6 H R1 ③ 履带耐久按块记：这一侧 = 最差那块
 		worst = Math.min(worst, lead.plateWorst() / TrackDamage.FULL);
-		if (lead.rightSide()) {
+		side(lead.rightSide(), state, drive, worst);
+	}
+
+	/**
+	 * GT-1 R6 一条巨型履带（主动轮主块）报到：变速箱快照来自它的领头负重轮（同普通履带排尾格的口径），地速 = 负重轮平均滚动线速度，
+	 * 状态 / 能不能驱动 / 最差耐久 0..1 按整条的 {@code GiantDamage}，左右按它在车身中线哪一侧。
+	 */
+	void reportGiant(long tick, Vec3 world, double roughRow, int g, boolean sh, double en, double ld, double belt, boolean right, int state,
+			boolean drive, double worst) {
+		begin(tick, world, g, sh, en, ld);
+		heavy = true;
+		giant = true;
+		speed = Math.max(speed, Math.abs(belt));
+		moved(tick, roughRow);
+		side(right, state, drive, worst);
+	}
+
+	/** 同一 tick 里头一个报到的清掉上一 tick 的地速 / 颠簸 / 两侧；档位 / 转速 / 负荷同一台变速箱，各排一样。 */
+	private void begin(long tick, Vec3 world, int g, boolean sh, double en, double ld) {
+		if (frame != tick) {
+			frame = tick;
+			rough = 0;
+			speed = 0;
+			hasLeft = hasRight = false;
+		}
+		seen = tick;
+		if (firstSeen == Long.MIN_VALUE) firstSeen = tick;
+		anchor = world;
+		if (g != gear) {
+			prevGear = gear;
+			gear = g;
+			gearChangedAt = tick;
+			shiftKick = 1.0;
+		}
+		shifting = sh;
+		engine = en;
+		load = ld;
+	}
+
+	/** 地速已取最大之后：颠簸取最大，在走 / 有人在开的时刻。 */
+	private void moved(long tick, double roughRow) {
+		rough = Math.max(rough, roughRow);
+		if (speed > TrackBeltSpeed.MOVING) movingAt = tick;
+		if (speed > 0.3 || load > 0.02 || engine > TrackGearbox.IDLE + 0.02) activeAt = tick;
+	}
+
+	private void side(boolean right, int state, boolean drive, double worst) {
+		if (right) {
 			hasRight = true;
 			rightState = state;
 			rightDrive = drive;
