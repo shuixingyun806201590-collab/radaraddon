@@ -89,7 +89,7 @@ dt { color: var(--muted); } dd { margin: 0; font: 13px var(--mono); text-align: 
       <h2 id="h-rail">2 · 轨上物理</h2>
       <label><div class="lab">斜坡：台阶每 N 格升一格 <span class="val" id="gradVal">1:4</span></div>
         <input type="range" id="grad" min="1" max="8" step="1" value="4"></label>
-      <p class="note">RAIL-2 方案预览：地面按台阶垒好、沿着铺普通滑轨，滑轨自动连成斜坡（1:1 到 1:8）；结构沿坡面走。改坡度需先让船回到 VS 船状态。</p>
+      <p class="note">RAIL-2：地面按台阶垒好、沿着铺普通滑轨，滑轨自动连成楔形斜坡（1:1 到 1:8）；结构按整条船身支撑在轨面上（坡脚、坡顶船身架起，船头不扎地），坡上按沿坡速度前进。改坡度需先让船回到 VS 船状态。</p>
       <label class="check"><input type="checkbox" id="hasDrive" checked> 轨道里有滑轨驱动座</label>
       <label class="check"><input type="checkbox" id="hasShaft" checked> 驱动座接着传动轴（拆掉轴 = 普通滑轨，自由滑行）</label>
       <label class="check"><input type="checkbox" id="driveUnloaded"> 驱动座所在区块卸载（状态未知：静止的结构不自己起动）</label>
@@ -238,6 +238,24 @@ const yawQ = k => new THREE.Quaternion().setFromAxisAngle(Y, Math.PI / 2 * ((k %
 const pitchQ = k => new THREE.Quaternion().setFromAxisAngle(Z, Math.atan(k));
 const onRail = (k, sl) => pitchQ(sl).multiply(yawQ(k));
 function anchorOnRail(u, q) { return new THREE.Vector3(u, top(u), 0.5).add(new THREE.Vector3(0, 0.5, 0).applyQuaternion(q)); }
+// RAIL-2 §3.2 RailPath.support: pitch = chord of the rail top over the carriage's span, the anchor lifted so that line
+// never dips below the rail top (a long hull rides over the foot of a ramp instead of nosing into it)
+function support(u, ext) {
+  const lo = u + ext[0], hi = u + ext[1];
+  const p = (top(hi) - top(lo)) / (hi - lo);
+  let h = Math.max(top(lo) - p * (lo - u), top(hi) - p * (hi - u));
+  for (let m = Math.max(0, Math.ceil(lo - A0)); m <= Math.min(HEIGHTS.length, Math.floor(hi - A0)); m++) {
+    const s = A0 + m;
+    if (m < HEIGHTS.length) h = Math.max(h, EDGE[m][0] - p * (s - u));
+    if (m > 0) h = Math.max(h, EDGE[m - 1][1] - p * (s - u));
+  }
+  return { p, h };
+}
+// CarriageMotion.pose
+function poseAt(u, k, ext) {
+  const s = support(u, ext), q = onRail(k, s.p);
+  return { q, pos: new THREE.Vector3(u, s.h, 0.5).add(new THREE.Vector3(0, 0.5, 0).applyQuaternion(q)), p: s.p, lift: s.h - top(u) };
+}
 function chooseK(q0) {
   let best = -1, bestA = 1e9;
   for (let k = 0; k < 4; k++) {
@@ -395,7 +413,7 @@ function log(msg, kind) {
 const fmtN = f => (Math.abs(f) >= 1000 ? (f / 1000).toFixed(1) + " kN" : f.toFixed(0) + " N");
 
 function shipRailCentre() { return S.pos.clone(); }
-function landingPoint() { const q = onRail(chooseK(S.q), slope(LANDING_U)); return anchorOnRail(LANDING_U, q); }
+function landingPoint() { const k = chooseK(S.q); return poseAt(LANDING_U, k, extents(A_CELLS, k)).pos; }
 function tiltDeg(q) { const up = Y.clone().applyQuaternion(q); return THREE.MathUtils.radToDeg(Math.acos(Math.max(-1, Math.min(1, up.y)))); }
 
 // ---- install / release (ShipEligibility checks + TransitionSteps outcome, condensed) ----
@@ -412,15 +430,15 @@ function install() {
   S.k = chooseK(S.q); S.extA = extents(A_CELLS, S.k);
   if (S.removedNode >= 0 && S.removedNode <= 4) { log("拒绝：落点那段滑轨被拆了，先补回", "warn"); return; }
   if (B.present && LANDING_U + S.extA[1] > B.u + B.ext[0]) { log("拒绝：落轨位置有另一个结构挡着", "warn"); return; }
-  const q1 = onRail(S.k, slope(LANDING_U));
-  S.settle = { t0: S.tick, p0: S.pos.clone(), q0: S.q.clone(), p1: anchorOnRail(LANDING_U, q1), q1 };
+  const land = poseAt(LANDING_U, S.k, S.extA), q1 = land.q;
+  S.settle = { t0: S.tick, p0: S.pos.clone(), q0: S.q.clone(), p1: land.pos, q1 };
   S.mode = "settle"; S.u = LANDING_U; S.v = 0; S.vel.set(0, 0, 0);
   log("账本比对相等（方块 " + BLOCKS + "、箱内物品 " + CHEST_ITEMS + "）→ 提交：VS 船删掉，机械动力结构生成，1 秒落轨", "ok");
 }
 function release(cause) {
   if (S.mode === "settle") { log("还在落轨，稍等", "warn"); return; }
   if (S.mode !== "rail") { log("现在是 VS 船，不在轨上", "warn"); return; }
-  const sl = slope(S.u), [sn, cs] = sinCos(sl), vr = Math.max(-8, Math.min(8, S.v));
+  const sl = support(S.u, S.extA).p, [sn, cs] = sinCos(sl), vr = Math.max(-8, Math.min(8, S.v));
   S.vel.set(vr * cs, vr * sn, 0);
   S.mode = "vs";
   const why = cause === "end" ? "滑出敞开的尽头" : cause === "derail" ? "重扫发现锚点下没有滑轨（脱轨）" : "点了船上的滑轨";
@@ -429,21 +447,21 @@ function release(cause) {
 
 // ---- per-tick simulation (20 Hz, like the server) ----
 // leading faces swept against the world (CarriageSweep); the path's own rails never block
-function blockedAt(u, dir, k, lead) {
-  const q = onRail(k, slope(u)), a = anchorOnRail(u, q), ls = k === 2 ? -dir : dir, cells = ls > 0 ? lead.plus : lead.minus;
+function blockedAt(u, dir, k, lead, ext) {
+  const ps = poseAt(u, k, ext), q = ps.q, a = ps.pos, ls = k === 2 ? -dir : dir, cells = ls > 0 ? lead.plus : lead.minus;
   for (const c of cells) for (const [oy, oz] of [[0,0],[-0.45,-0.45],[0.45,-0.45],[-0.45,0.45],[0.45,0.45]]) {
     const p = new THREE.Vector3(c[0] + 0.5 * ls, c[1] + oy, c[2] + oz).applyQuaternion(q).add(a);
     if (wallSolid(Math.floor(p.x), Math.floor(p.y), Math.floor(p.z))) return true;
   }
   return false;
 }
-function contact(u0, u1, k, lead) {
-  const dir = Math.sign(u1 - u0); if (!dir || blockedAt(u0, dir, k, lead)) return u0;
-  if (blockedAt(u0 + dir * Math.min(Math.abs(u1 - u0), 1e-7), dir, k, lead)) return u0;   // already touching: no bisection (gate-3 H1)
+function contact(u0, u1, k, lead, ext) {
+  const dir = Math.sign(u1 - u0); if (!dir || blockedAt(u0, dir, k, lead, ext)) return u0;
+  if (blockedAt(u0 + dir * Math.min(Math.abs(u1 - u0), 1e-7), dir, k, lead, ext)) return u0;   // already touching: no bisection (gate-3 H1)
   const n = Math.max(1, Math.ceil(Math.abs(u1 - u0) / 0.25)); let free = u0;
   for (let i = 1; i <= n; i++) {
     const u = u0 + (u1 - u0) * i / n;
-    if (blockedAt(u, dir, k, lead)) { let lo = free, hi = u; while (Math.abs(hi - lo) > 1e-6) { const m = (lo + hi) / 2; if (blockedAt(m, dir, k, lead)) hi = m; else lo = m; } return lo; }
+    if (blockedAt(u, dir, k, lead, ext)) { let lo = free, hi = u; while (Math.abs(hi - lo) > 1e-6) { const m = (lo + hi) / 2; if (blockedAt(m, dir, k, lead, ext)) hi = m; else lo = m; } return lo; }
     free = u;
   }
   return u1;
@@ -473,10 +491,10 @@ function lineTick(c, o, m, push) {
     const nv = collide(m, c.v, x.m, x.v); logHit(Math.abs(c.v - x.v), "两结构相撞"); c.v = nv[0]; x.v = nv[1];
   }
   if (c.v === 0 && push === 0 && d.drives === 0 && d.unknown) return { u: c.u, v: 0, held: true, d, gravity: 0, fd: 0 };
-  const sl = slope(c.u), [sn, cs] = sinCos(sl);
+  const sl = support(c.u, c.ext).p, [sn, cs] = sinCos(sl);           // dynamics on the hull's support pitch
   const r = step(c.u, c.v, m, sn, cs, d.drives, d.vT, push);
-  let u = r.s, v = r.v;
-  const hit = contact(c.u, u, c.k, c.lead);
+  let u = c.u + (r.s - c.u) * cs, v = r.v;                           // v is along the slope: u advances v·cosθ·dt
+  const hit = contact(c.u, u, c.k, c.lead, c.ext);
   if (hit !== u) {
     const front = (u > c.u ? hit + c.ext[1] : hit + c.ext[0]);
     logHit(Math.abs(v), wallGroup.visible && Math.abs(front - WALL_X) < 1.2 ? "撞上石墙" : front > U_MAX - 1.5 ? "撞上岸上车挡" : "撞停");
@@ -510,7 +528,7 @@ function tickRail() {
   const r = lineTick(carA, B.present ? B : null, carA.m, push);
   S.u = r.u; S.v = r.v; S.last = { gravity: r.gravity, fd: r.fd, push, d: r.d, held: !!r.held };
   if (r.end) { release("end"); return; }
-  const q = onRail(S.k, slope(S.u)); S.q.copy(q); S.pos.copy(anchorOnRail(S.u, q));
+  const ps = poseAt(S.u, S.k, S.extA); S.q.copy(ps.q); S.pos.copy(ps.pos);
 }
 function tickB() {
   if (!B.present) return;
@@ -518,7 +536,7 @@ function tickB() {
   const r = lineTick(B, S.mode === "rail" ? carA : null, B.m, 0);
   B.u = r.u; B.v = r.v;
   if (r.end) { B.present = false; barge.visible = false; log("第二个结构滑出敞开的尽头，变回 VS 船（演示里直接移走）", "ok"); return; }
-  B.q.copy(onRail(0, slope(B.u))); B.pos.copy(anchorOnRail(B.u, B.q));
+  const pb = poseAt(B.u, 0, B.ext); B.q.copy(pb.q); B.pos.copy(pb.pos);
 }
 function tickVs() {
   // a stand-in for VS physics: gravity, buoyancy and water drag, ground on land
@@ -576,7 +594,7 @@ $("btnSecond").onclick = () => {
   if (B.present) { B.present = false; barge.visible = false; $("btnSecond").textContent = "岸上再放一个结构（10 t）"; log("移走第二个结构"); return; }
   const u = B_START;
   if (S.mode !== "vs" && S.u + S.extA[1] > u + B.ext[0]) { log("岸上那段被占着，放不下", "warn"); return; }
-  Object.assign(B, { present: true, u, v: 0 }); B.q.copy(onRail(0, slope(u))); B.pos.copy(anchorOnRail(u, B.q)); B.prevPos.copy(B.pos); B.prevQ.copy(B.q);
+  Object.assign(B, { present: true, u, v: 0 }); const pb = poseAt(u, 0, B.ext); B.q.copy(pb.q); B.pos.copy(pb.pos); B.prevPos.copy(B.pos); B.prevQ.copy(B.q);
   barge.visible = true; $("btnSecond").textContent = "移走第二个结构";
   log("岸上放了第二个结构（10 t）。把船开上去、驱动座调正转，就能看它们相撞", "ok");
 };
@@ -636,8 +654,9 @@ function frame(now) {
   const onR = S.mode !== "vs";
   $("rU").textContent = onR ? S.u.toFixed(2) + " 格" : "—";
   $("rV").textContent = onR ? S.v.toFixed(2) + " m/s" : S.vel.length().toFixed(2) + " m/s";
-  const sl = slope(S.u), raw = rawSlope(S.u);
-  $("rSlope").textContent = onR ? (sl === 0 ? "平" : (raw !== 0 && Math.abs(sl - raw) < 1e-9 ? "1:" + Math.round(1 / Math.abs(raw)) : "过渡 " + sl.toFixed(3)) + " · " + THREE.MathUtils.radToDeg(Math.atan(Math.abs(sl))).toFixed(1) + "°") : "—";
+  const sup = onR ? poseAt(S.u, S.k, S.extA) : null, sl = sup ? sup.p : 0, raw = rawSlope(S.u);
+  $("rSlope").textContent = onR ? (Math.abs(sl) < 1e-9 ? "平" : (raw !== 0 && Math.abs(sl - raw) < 1e-9 ? "1:" + Math.round(1 / Math.abs(raw)) : "过渡 " + sl.toFixed(3)) + " · " + THREE.MathUtils.radToDeg(Math.atan(Math.abs(sl))).toFixed(1) + "°"
+    + (sup.lift > 0.02 ? " · 船身架起 " + sup.lift.toFixed(2) + " 格" : "")) : "—";
   $("rG").textContent = S.mode === "rail" ? fmtN(S.last.gravity) : "—";
   const dr = driveRead();
   $("rD").textContent = S.mode === "rail" ? (dr.drives ? fmtN(S.last.fd) : "—") : "—";
