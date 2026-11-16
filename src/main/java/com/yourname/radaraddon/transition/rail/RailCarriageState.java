@@ -70,6 +70,9 @@ public final class RailCarriageState {
 		s.mass = d[i++];
 		s.localAxis = (int) d[i++];
 		s.path = pathData == null || pathData.length < 5 ? null : RailPath.decode(pathData);
+		if (s.path != null && Double.isFinite(s.u)) {
+			s.path = s.path.cutAt(s.u);          // an old path across a single-cell peak (RAIL-2 §3.2, card review M3)
+		}
 		return s;
 	}
 

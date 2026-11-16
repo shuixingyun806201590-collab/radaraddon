@@ -74,7 +74,7 @@ final class ReleasePortImpl implements ReleasePort {
 		}
 		double v = Math.max(-CarriageDynamics.V_DRIVE_MAX, Math.min(CarriageDynamics.V_DRIVE_MAX, st.v));
 		double[] t = path.tangent();
-		double s = path.slope(st.u);
+		double s = entity.railPitch();
 		Vec3 dir = new Vec3(t[0], s, t[2]).normalize();
 		return dir.scale(v);
 	}

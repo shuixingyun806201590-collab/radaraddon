@@ -284,6 +284,28 @@ public class RailCarriageEntity extends AbstractContraptionEntity {
 		derailHeld = false;
 	}
 
+	/**
+	 * The carriage's span along the rail at the current yaw (RAIL-2 §3.2); before the structure has arrived (client) the
+	 * anchor cell, without caching that.
+	 */
+	double[] along() {
+		int axis = state.path == null ? 0 : state.path.axis;
+		if (cellCache == null && cells().length == 0) {
+			return CarriageMotion.along(null, state.k, axis);
+		}
+		return leads().along(state.k, axis);
+	}
+
+	/** Pitch (rise per block along +u) of the carriage's support on the rail now; 0 off the rail (RAIL-2 §3.2). */
+	public double railPitch() {
+		RailPath path = state.path;
+		if (path == null || !Double.isFinite(state.u)) {
+			return 0.0;
+		}
+		double[] ab = along();
+		return path.support(state.u, ab[0], ab[1])[0];
+	}
+
 	/** Leading faces cache for the sweep (gate-3 review H1). */
 	CarriageMotion.Leads leads() {
 		if (leadsCache == null) {
@@ -388,8 +410,10 @@ public class RailCarriageEntity extends AbstractContraptionEntity {
 			if (level().isClientSide() && !Double.isNaN(follow.shown())) {
 				u = follow.shown();                    // the client shows the followed position (never ahead, §3.8)
 			}
-			q = RailPose.onRail(state.k, path.axis, path.slope(u));
-			e = RailPose.entityOnRail(path.point(u), q);
+			double[] ab = along();
+			double[] p = CarriageMotion.pose(path, state.k, u, ab[0], ab[1]);
+			e = new double[] {p[0], p[1], p[2]};
+			q = new double[] {p[3], p[4], p[5], p[6]};
 		}
 		rot = CraneRigMath.normalize(q);
 		rotationState = null;

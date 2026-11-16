@@ -57,13 +57,38 @@ public final class RailPathScan {
 			heights = java.util.Arrays.copyOf(heights, keep);
 			drives = java.util.Arrays.copyOf(drives, keep);
 		}
+		// RAIL-2 §3.2 (card review M3): the rail top jumps at a single-cell peak - keep the piece holding the start, its cut
+		// ends act as buffers (truncated, not unloaded)
+		int si = Math.min(keep - 1, indexOf(line, start));
+		int[] sp = RampShape.span(heights, si);
+		int lo = sp[0], hi = sp[1];
+		boolean cutS = lo > 0, cutE = hi < keep - 1;
+		if (cutS || cutE) {
+			heights = java.util.Arrays.copyOfRange(heights, lo, hi + 1);
+			drives = java.util.Arrays.copyOfRange(drives, lo, hi + 1);
+			java.util.List<BlockPos> nodes = new java.util.ArrayList<>(line);
+			first = nodes.get(lo);
+			last = nodes.get(hi);
+		}
 		boolean stopStart = endStop(level, first), stopEnd = endStop(level, last);
 		int a0 = axis == Direction.Axis.X ? first.getX() : first.getZ();
 		int lateral = axis == Direction.Axis.X ? first.getZ() : first.getX();
 		// an end the walk did not truly reach (node limit, unloaded chunk) is truncated: the carriage stops there
-		boolean truncStart = endBack[0] != 1, truncEnd = endFwd[0] != 1 || keep < n;
+		boolean truncStart = endBack[0] != 1 || cutS, truncEnd = endFwd[0] != 1 || keep < n || cutE;
 		return new RailPath(axis == Direction.Axis.X ? 0 : 2, lateral, a0, heights, drives, stopStart && !truncStart, stopEnd && !truncEnd,
-				truncStart, truncEnd, endBack[0] == 2, endFwd[0] == 2 && keep == n);
+				truncStart, truncEnd, endBack[0] == 2 && !cutS, endFwd[0] == 2 && keep == n && !cutE);
+	}
+
+	/** Index of {@code p} in the walked line (0 if absent). */
+	private static int indexOf(Deque<BlockPos> line, BlockPos p) {
+		int i = 0;
+		for (BlockPos q : line) {
+			if (q.equals(p)) {
+				return i;
+			}
+			i++;
+		}
+		return 0;
 	}
 
 	/**

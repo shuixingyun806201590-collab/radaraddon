@@ -130,7 +130,13 @@
 - [ ] `ReleasePortImpl` 的 diff 只有 `:77` 一个表达式
 
 ## 6 结果（执行者填）
-（未开工）
+### 6.1 步骤 1：纯类 + 运动接线（编译通过、离线已验；游戏内运行待验）
+- 新增：`rail/RampShape`（成形、`breaks`/`span`、`stateIndex`、`edges`/`edgeLine`、`boxTops`、`REACH = 23`）、`rail/RampWindow`（`HALF = 46`、`writes`）。
+- 改：`RailPath`（逐格轨面线、`support`、`hasBreak`、`cutAt`；`encode/decode` 不变）；`CarriageMotion`（`along`、`pose`、`world` 改按支撑；`tick` 用支撑俯仰 + `du = v·cosθ·DT`；`Leads` 按 k 缓存沿轨范围）；`RailCarriageEntity`（摆位走 `CarriageMotion.pose`，新增 `along()`、公开 `railPitch()`；无方块表时按锚点格且不缓存）；`ShipToCarriage`（安装落点按待装结构的 cells 支撑）；`ReleasePortImpl`（仅 `:77` 一个表达式 → `entity.railPitch()`）；`RailPathScan`（`span` 切断，切端 truncated、非 unloaded）；`RailCarriageState.decode`（`cutAt(u)`）。
+- 离线：`python3 tools/ai/test_cvbg_rail2.py` → `RESULT pass=139 fail=0`；覆盖 265720 条序列 / 826686 个切段（验收 1/3/4）、2000 条随机线 291683 步放拆（验收 7）；验收 6 在 `7fcb9349` 旧码上 `pass=59 fail=33`（例：`8 long row on 1:1 drives up: hit=true`、`runs down: depth=0.76`）；`MUTATIONS 14/14 caught`（卡 §4-8 全部 12 条 + "whole line shaped without cutting""REACH 22"）。
+- RAIL-1：`test_cvbg_rail1.py` 只改 `:332-336` 三条（SOURCES 加 `RampShape.java`，否则编译不过）→ `pass=185 fail=0`、`MUTATIONS 43/43`。
+- 类型检查：上述 9 个 Java 文件 `check.sh` → `errors in given files: 0`。
+- **申请（验收 3 措辞）**：§3.1 的 j "从低侧数"，镜像后 j 不变、dir 取反、两端轨面高互换（测试按此核）；验收 3 原文"j → w−1−j"是按 −u 侧数的说法，几何上是同一性质，请审代码时确认。
 
 ## 7 风险与未知
 - OBJ 方块模型的渲染开销、斜面明暗与光照（AO）未实测（运行待验）；不行就退回"每格 4 级小台阶"的 JSON 模型（视觉仍是细台阶，物理不变）。
