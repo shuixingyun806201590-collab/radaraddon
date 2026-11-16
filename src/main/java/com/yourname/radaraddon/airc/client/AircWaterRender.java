@@ -473,9 +473,9 @@ public final class AircWaterRender {
 	/** Where a stream lands: a patch of white water round the place, fading outwards, kept out of the walls; it breathes a little. */
 	private static void foam(AircTopology t, AircLeakShape s, TextureAtlasSprite sprite, int tr, int tg, int tb, int light, double seconds) {
 		boolean onWater = s.landing == 1;
-		double radius = Math.min(Math.max(0.35 + 0.6 * s.scale[s.sections - 1] * Math.sqrt(s.area) + 0.1 * s.landSpeed, 0.5), 2.6) * (onWater ? 1.0 : 0.75) * (1 + 0.07 * Math.sin(seconds * 9.0));
+		double radius = Math.min(Math.max(0.6 + 0.9 * Math.sqrt(s.area) + 0.12 * s.landSpeed, 0.8), 3.0) * (onWater ? 1.0 : 0.75) * (1 + 0.07 * Math.sin(seconds * 9.0));
 		double y = s.landY + (onWater ? 0.012 : 0.02);
-		int centre = onWater ? 185 : 120, r = (tr + 3 * 255) / 4, g = (tg + 3 * 255) / 4, b = (tb + 3 * 255) / 4;
+		int centre = onWater ? 235 : 150, r = (tr + 3 * 255) / 4, g = (tg + 3 * 255) / 4, b = (tb + 3 * 255) / 4;
 		boolean above = camY >= y;
 		float ny = above ? 1 : -1, mu = sprite.getU(8), mv = sprite.getV(8);
 		double px = 0, pz = 0;
