@@ -513,6 +513,31 @@ def damage_checks():
               f"{n} 无嵌套类型（顶层类约束）")
 
 
+def sound_checks():
+    """GT-1 R6（用户 11-16「巨型履带好像没加音效」）：巨型履带接上普通履带那套发动机 / 履带 / 换档声、驾驶 HUD、镜头抖动（client.TrackDriveFx）。"""
+    rd = lambda n: (SRC / f"{n}.java").read_text(encoding="utf-8")
+    cl = lambda n: (ROOT / f"src/main/java/com/yourname/radaraddon/client/{n}.java").read_text(encoding="utf-8")
+    sp, rb, fx, ds, ls = rd("GiantSprocketBlockEntity"), rd("GiantRoadBlockEntity"), cl("TrackDriveFx"), cl("TrackDriveState"), cl("TrackLoopSound")
+    ct = sp[sp.index("private void clientTick() {"):]
+    ct = ct[:ct.index("\n\t}\n")]
+    check("if (layout == null) return;" in ct and "com.yourname.radaraddon.client.TrackDriveFx.tickGiant(this);" in ct
+          and ct.index("if (layout == null) return;") < ct.index("TrackDriveFx.tickGiant(this)"),
+          "GT-1 R6 主动轮主块（客户端、成形了才）每 tick 报到 TrackDriveFx.tickGiant")
+    check("double[] g = ind.gearboxState();" in rb and "if (sprocket != null && gearLead) syncGearbox();" in rb
+          and "if (!gearLead) return;\n\t\te.hasGearbox = true;" in rb and "if (e.hasGearbox) applyClientGearbox(" in rb
+          and "if (clientPacket && gearLead) {" in rb and "for (int i = 0; i < l.size(); i++) if (l.kinds[i] == GiantKind.ROAD) return l.roots[i].equals(worldPosition);" in rb,
+          "GT-1 R6 领头负重轮（摆法里第一只）把车轮控制器的变速箱快照同步给客户端（批同步 + 客户端包，不存盘）")
+    gt = fx[fx.index("public static void tickGiant(GiantSprocketBlockEntity master) {"):]
+    gt = gt[:gt.index("\n\t}\n")]
+    check("!VS2ReflectionHelper.isLiveMinecraftLevel(level)" in gt and "if (lead == null) lead = rb;" in gt and "st.reportGiant(" in gt
+          and fx.count("reported(mc, level, st, world, before);") == 2 and "(st.giant ? GIANT_PITCH : 1.0f)" in fx,
+          "GT-1 R6 TrackDriveFx.tickGiant：只在真世界、取第一只负重轮的变速箱快照（同服务端领头）、跟普通履带同一段放声 / 换档声")
+    check("heavy = true;\n\t\tgiant = true;" in ds and "if (state.giant) pit *= TrackDriveFx.GIANT_PITCH;" in ls and "GIANT_PITCH = 0.8f" in fx,
+          "GT-1 R6 巨型履带用重型那套录音、音调整体 × 0.8")
+    check("com.yourname.radaraddon.client.TrackDriveFx.hit(level, worldPosition);" in sp and "seenHp = -1;" in sp,
+          "GT-1 R6 同步来的耐久掉了 = 中弹镜头抖（摆法变了不算）")
+
+
 def main():
     jdk = None
     if "--jdk" in sys.argv:
@@ -523,6 +548,7 @@ def main():
     const_checks(GT)
     resource_checks(GT)
     damage_checks()
+    sound_checks()
     place_checks(jdk)
     bad = [l for ok, l in results if not ok]
     for ok, l in results:

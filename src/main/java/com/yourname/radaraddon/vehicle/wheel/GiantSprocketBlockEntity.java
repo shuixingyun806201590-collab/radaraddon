@@ -71,6 +71,8 @@ public class GiantSprocketBlockEntity extends KineticBlockEntity {
 	/** 客户端：画面板相位（块，不取模）/ 上一 tick / 同步来还没跟上的差。 */
 	private double visPhase, lastVisPhase, phaseErr;
 	private boolean phaseInit;
+	/** GT-1 R6 客户端：上次同步来的总耐久（板 + 轮；断了 / 甩掉再扣一份）；掉了 = 中弹，坐车的人镜头抖一下（同普通履带）。 */
+	private double seenHp = -1;
 
 	public GiantSprocketBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
 		super(type, pos, state);
@@ -527,6 +529,8 @@ public class GiantSprocketBlockEntity extends KineticBlockEntity {
 		lastBeltPx = beltPx;
 		lastVisPhase = visPhase;
 		if (layout == null) return;
+		// GT-1 R6 发动机 / 履带 / 换档声、驾驶 HUD、镜头抖动（同普通履带；用户 11-16「巨型履带好像没加音效」）
+		com.yourname.radaraddon.client.TrackDriveFx.tickGiant(this);
 		// 履带相对车身的速度 = 负重轮的滚动线速度（m/s，前进为正：下段往主动轮那头走 = 环带弧长增加）
 		double v = meanRoll();
 		beltPx += v * 16.0 / 20.0;
@@ -551,6 +555,14 @@ public class GiantSprocketBlockEntity extends KineticBlockEntity {
 		} else {
 			phaseErr = err;
 		}
+	}
+
+	/** 总耐久（板 + 摆法里各部件；断了 / 甩掉再扣一份）：只用来看同步来的耐久掉没掉。 */
+	private double clientHp() {
+		double h = damage.state() == TrackDamage.OK ? 0.0 : -TrackDamage.FULL * (damage.state() == TrackDamage.OFF ? 2 : 1);
+		for (int k = 0; k < damage.plates(); k++) h += damage.plateHp(k);
+		if (layout != null) for (int i = 0; i < layout.size(); i++) h += damage.wheelHp(i);
+		return h;
 	}
 
 	/** 卸载 / 拆掉（SmartBlockEntity.setRemoved 是 final，走 invalidate）：客户端注销整条画的登记。 */
@@ -587,6 +599,7 @@ public class GiantSprocketBlockEntity extends KineticBlockEntity {
 		reason = tag.getByte("GiantWhy");
 		if (!Objects.equals(next, layout)) {
 			layout = next;
+			seenHp = -1;   // 摆法变了（拆 / 加部件）耐久总数跟着变，不算中弹
 			if (level != null && level.isClientSide) {
 				GiantClientIndex.unregister(worldPosition);
 				indexed = false;
@@ -599,6 +612,11 @@ public class GiantSprocketBlockEntity extends KineticBlockEntity {
 			repairNeed = tag.getFloat("GiantRepairNeed");
 			repairKind = tag.getByte("GiantRepairKind");
 			followPhase();
+			double hp = clientHp();
+			if (seenHp >= 0 && hp < seenHp - 1e-6 && level != null && level.isClientSide) {
+				com.yourname.radaraddon.client.TrackDriveFx.hit(level, worldPosition);
+			}
+			seenHp = hp;
 		}
 	}
 }

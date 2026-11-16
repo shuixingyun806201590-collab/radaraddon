@@ -3,7 +3,7 @@
 - 状态：离线仿真 / 编译已过；游戏待验
 - 适用范围：`vehicle/wheel/Giant*`、`TrackFoliage`、`TrackCrushPlan`、`TrackCrush.restore`、`WheelGround.heightAt`、硬接触；VS2 2.3.0-beta.10；2026-11-16
 - 检索词：巨型履带 树叶 树干 蜂巢 推土 残桩 碾压 补速度 棘轮 真实地形 float 硬度 弹飞 翻车 陡坎 NaN 世界原点 力臂 预览框 台阶
-- 来源：[GT-1](../../docs/ai/tasks/2026-11-12-track-giant.md) §7–§10；普通履带 → [履带](tracks.md)
+- 来源：[GT-1](../../docs/ai/tasks/2026-11-12-track-giant.md) §7–§11；普通履带 → [履带](tracks.md)
 
 ## 事实与根因
 - R2 悬挂动画卡：渲染器直接读同步的 `visComp` → 用 `renderCompression(partial)`。R3 台阶上不去：负重轮 / 端轮底排 VS 整格碰撞 → `GiantKind.noShipCollision`。
@@ -29,6 +29,8 @@
 - R5 用高度图复查直线停下的三处：热带草原 14–18 格、约 75° 的台地墙；针叶林斜切车道的 10–17 格断崖（右半边悬空翻）；风袭丘陵立着的废弃传送门
   （5 格黑曜石门框 + 9 格石砖塔 + 岩浆池）——直线谁都过不去。同一片世界切 96 格宽，按地形图规划 + 两侧履带差速跟线（不加摆正车头的假力矩），
   6 片全开到头（离线 ≤ 1.5 m、转向 15–31°）；去掉差速的变异红 4 项。0 RPM = 自由滚动，离线起步不拉刹车会在 23° 坡上溜到 6 m/s。
+
+- R6 没声音 / HUD：客户端反馈只认普通履带排尾格报到 `TrackDriveFx` → 新车轮种类要自己报到 + 同步变速箱快照。
 
 ## 下次如何验证
 `test_track_giant_terrain.py`（75 门，含玩家开法）、`test_track_giant.py`、`test_track_crush.py`、`test_track_giant_sim.py`；改 `WheelGround` / 硬接触后跑全部车轮仿真。
