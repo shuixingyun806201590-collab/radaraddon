@@ -9,7 +9,8 @@
     ring and the riser shackle; twin_drag_chute, the Su-27's tail-cone container, wider and lower, two doors side by side.
     Spent, the doors swung open on dark, empty bays.
 Textures (user 11-12 "贴图不要做的太脏": clean flat colours, only the structure drawn): new canopy, shell, door, rim
-and bay sheets.
+and bay sheets; r6 (user 11-16 "模型贴图有问题") the twin's own narrow door sheet, fasteners on the shell, a closed
+housing (tools/ai/test_drag_chute_model.py).
 Every face's UV written out, hidden faces left out, zfight_lib.fix_data before writing.
 Run: python tools/ai/gen_drag_chute_art.py
 """
@@ -81,13 +82,22 @@ def cross_tex():
 
 
 def shell_tex():
-    """The housing's panels: clean light aircraft grey, a one-pixel panel line round the edge."""
-    edge, fill = hx("#8f949a"), hx("#b9bdc2")
+    """The housing's panels: clean light aircraft grey, a one-pixel panel line round the edge and a row of flush fasteners
+    two pixels in (r2, user 11-16 "模型贴图有问题": every big face maps the whole sheet, so each panel shows its frame)."""
+    edge, fill, rivet = hx("#8f949a"), hx("#b9bdc2"), hx("#aeb2b7")
     im = Image.new("RGBA", (16, 16), fill)
     px = im.load()
     for i in range(16):
         px[i, 0] = px[0, i] = px[i, 15] = px[15, i] = edge
+    for k in RIVETS:
+        px[k, 2] = px[k, 13] = px[2, k] = px[13, k] = rivet
     return im
+
+
+# where the shell's fasteners sit along its edges (2 px in); SHELL_PLAIN, a patch of the sheet with none of them, for thin faces
+RIVETS = (2, 6, 9, 13)
+SHELL_PLAIN = [4, 4, 12, 12]
+FULL = [0, 0, 16, 16]
 
 
 def door_tex():
@@ -99,6 +109,25 @@ def door_tex():
         for x in range(16):
             r = max(abs(x - 7.5), abs(y - 7.5))
             px[x, y] = d0 if r > 6.5 else RED if r > 4.5 else WHITE if r > 3.5 else d1 if r > 1.5 else plate
+    return im
+
+
+# the twin's doors are 5.2 x 7.6: their sheet draws the door 6 x 8 at TWIN_DOOR, mapped nearly 1:1 (the 16 x 16 door sheet
+# squeezed onto them drew the ring thick at the sides, thin at top and bottom)
+TWIN_DOOR = [5, 4, 11, 12]
+
+
+def twin_door_tex():
+    """The twin's narrow aft door, 6 x 8 at TWIN_DOOR: a red ring, a white line inside it, a dark field, the plain centre
+    plate (the riser shackle in front of it). The rest of the sheet the door's dark grey."""
+    d1, plate = hx("#3d4248"), hx("#7d838a")
+    im = Image.new("RGBA", (16, 16), d1)
+    px = im.load()
+    u0, v0, u1, v1 = TWIN_DOOR
+    for y in range(v0, v1):
+        for x in range(u0, u1):
+            r = min(x - u0, u1 - 1 - x, y - v0, v1 - 1 - y)
+            px[x, y] = RED if r == 0 else WHITE if r == 1 else plate if 3 <= y - v0 <= 4 else d1
     return im
 
 
@@ -133,13 +162,18 @@ def rim(e, x0, y0, x1, y1, z0=14.5, z1=15.5):
 
 
 def housing(spent, twin=False):
-    """One door (12 x 12 body), or the twin (14 x 10 body, two doors side by side, a divider between)."""
+    """One door (12 x 12 body), or the twin (14 x 10 body, two doors side by side, a divider between).
+    r2 (user 11-16 "模型贴图有问题", screenshot: a lone grey slab, the world seen through the housing): the body had no fore
+    face - the fore cap, a pixel smaller all round, left a one-pixel slot into the hollow body; now the body's fore face
+    rings the cap. Every big shell face maps the whole panel sheet (its frame and fasteners show; the old UVs cut the panel
+    line off, flat grey), thin ones a plain patch. Every UV inside 0..16 (a door leaf's top and bottom ran past the sheet
+    into its neighbours on the atlas)."""
     e = []
     x0, y0, x1, y1 = (1, 3, 15, 13) if twin else (2, 2, 14, 14)
-    e.append(box("body", (x0, y0, 3), (x1, y1, 14.5), "#shell", faces=("east", "west", "up", "down"),
-                 uv={d: [x0, y0, x1, 13.5] if d in ("east", "west") else [x0, 2, x1, 13.5] for d in ("east", "west", "up", "down")}))
+    e.append(box("body", (x0, y0, 3), (x1, y1, 14.5), "#shell", faces=("north", "east", "west", "up", "down"),
+                 uv={d: FULL for d in ("north", "east", "west", "up", "down")}))
     e.append(box("fore cap", (x0 + 1, y0 + 1, 1), (x1 - 1, y1 - 1, 3), "#shell", faces=("north", "east", "west", "up", "down"),
-                 uv={"north": [x0 + 1, y0 + 1, x1 - 1, y1 - 1], **{d: [3, 1, 13, 3] for d in ("east", "west", "up", "down")}}))
+                 uv={"north": FULL, **{d: SHELL_PLAIN for d in ("east", "west", "up", "down")}}))
     w = 1.2
     rim(e, x0, y0, x1, y0 + w)
     rim(e, x0, y1 - w, x1, y1)
@@ -149,21 +183,27 @@ def housing(spent, twin=False):
     doors = [(x0 + w, mid - 0.6), (mid + 0.6, x1 - w)] if twin else [(x0 + w, x1 - w)]
     if twin:
         rim(e, mid - 0.6, y0 + w, mid + 0.6, y1 - w)
+    paint = TWIN_DOOR if twin else [0.8, 0.8, 15.2, 15.2]
     for i, (a, b) in enumerate(doors):
         c = (a + b) / 2
         if not spent:
-            e.append(box("door", (a, y0 + w, 14.5), (b, y1 - w, 15.2), "#door", faces=("south",), uv={"south": [0.8, 0.8, 15.2, 15.2]}))
+            e.append(box("door", (a, y0 + w, 14.5), (b, y1 - w, 15.2), "#door", faces=("south",), uv={"south": paint}))
             e.append(box("shackle", (c - 0.8, 7.2, 15.2), (c + 0.8, 8.8, 16), "#steel", faces=("south", "east", "west", "up", "down")))
         else:
             e.append(box("empty bay", (a, y0 + w, 13.6), (b, y1 - w, 14.5), "#soot", faces=("south",), uv={"south": [3, 3, 13, 13]}))
-            # the door leaf swung out aft on its outer hinge
+            # the door leaf swung out aft on its outer hinge: its painted face outward, the bare steel of its inside to the
+            # housing, steel edges all round (the fore edge too - open, it showed the leaf hollow)
             outer = i == 0
             lx = (x0 - 1.0, x0 - 0.2) if outer else (x1 + 0.2, x1 + 1.0)
-            span = b - a
-            e.append(box("door leaf", (lx[0], y0 + w, 14.6), (lx[1], y1 - w, 14.6 + span), "#door", faces=("east", "west", "south", "up", "down"),
-                         uv={"east": [0, 0.8, min(16, span), 15.2], "west": [16 - min(16, span), 0.8, 16, 15.2]}))
+            span, h = b - a, (y1 - w) - (y0 + w)
+            out, inside = ("west", "east") if outer else ("east", "west")
+            edge = {"up": [0, 0, 0.8, span], "down": [0, 0, 0.8, span], "north": [0, 0, 0.8, h], "south": [0, 0, 0.8, h]}
+            e.append(box("door leaf", (lx[0], y0 + w, 14.6), (lx[1], y1 - w, 14.6 + span),
+                         {out: "#door", inside: "#steel", **{d: "#steel" for d in edge}},
+                         faces=("north", "south", "east", "west", "up", "down"), uv={out: paint, inside: FULL, **edge}))
     name = ("twin " if twin else "") + ("spent" if spent else "packed")
-    m = model(dict(TEXTURES), e, "radaraddon PC-5 drag chute housing (tools/ai/gen_drag_chute_art.py)", ao=False)
+    textures = dict(TEXTURES, door=R + "drag_chute_door_twin") if twin else dict(TEXTURES)
+    m = model(textures, e, "radaraddon PC-5 drag chute housing (tools/ai/gen_drag_chute_art.py)", ao=False)
     moves, left = Z.fix_data(m)
     if left:
         raise SystemExit(f"z-fighting left in the {name} model: {left}")
@@ -189,6 +229,7 @@ def main():
     cross_tex().save(TEX / "entity/drag_canopy_cross.png")
     shell_tex().save(TEX / "block/drag_chute_shell.png")
     door_tex().save(TEX / "block/drag_chute_door.png")
+    twin_door_tex().save(TEX / "block/drag_chute_door_twin.png")
     rim_tex().save(TEX / "block/drag_chute_rim.png")
     bay_tex().save(TEX / "block/drag_chute_bay.png")
     for name, twin in (("drag_chute", False), ("twin_drag_chute", True)):
