@@ -508,9 +508,9 @@ public final class AircWaterRender {
 	/** Where a stream lands: a patch of white water round the place, fading outwards, kept out of the walls; it breathes a little. */
 	private static void foam(AircTopology t, AircLeakShape s, TextureAtlasSprite sprite, int tr, int tg, int tb, int light, double seconds) {
 		boolean onWater = s.landing == 1;
-		double radius = Math.min(Math.max(0.6 + 0.9 * Math.sqrt(s.area) + 0.12 * s.landSpeed, 0.8), 3.0) * (onWater ? 1.0 : 0.75) * (1 + 0.07 * Math.sin(seconds * 9.0));
+		double radius = Math.min(Math.max(0.4 + 0.5 * Math.sqrt(s.area) + 0.05 * s.landSpeed, 0.5), 1.5) * (onWater ? 1.0 : 0.75) * (1 + 0.07 * Math.sin(seconds * 9.0));
 		double y = s.landY + (onWater ? 0.012 : 0.02);
-		int centre = onWater ? 235 : 150, r = (tr + 3 * 255) / 4, g = (tg + 3 * 255) / 4, b = (tb + 3 * 255) / 4;
+		int centre = onWater ? 105 : 60, r = (tr + 3 * 255) / 4, g = (tg + 3 * 255) / 4, b = (tb + 3 * 255) / 4;
 		boolean above = camY >= y;
 		float ny = above ? 1 : -1, mu = sprite.getU(8), mv = sprite.getV(8);
 		double px = 0, pz = 0;
@@ -525,7 +525,7 @@ public final class AircWaterRender {
 				// rings running out over the water from where it lands, fading as they go
 				double phase = (seconds * 0.9 + ring / 3.0) % 1.0, r0 = radius * (0.6 + 2.6 * phase), r1 = r0 + 0.22, next = (k + 1) * Math.PI / 4 + seconds * 0.6;
 				if (k == 8 || AircLeakShape.solidAt(t, inverse, s.landX + cos * r1, y + 0.1, s.landZ + sin * r1) || AircLeakShape.solidAt(t, inverse, s.landX + Math.cos(next) * r1, y + 0.1, s.landZ + Math.sin(next) * r1)) continue;
-				int fade = (int) (150 * (1 - phase) * Math.min(phase * 5, 1));
+				int fade = (int) (80 * (1 - phase) * Math.min(phase * 5, 1));
 				put(s.landX + cos * r0, y, s.landZ + sin * r0, 255, 255, 255, fade, mu, mv, light, 0, 1, 0);
 				put(s.landX + cos * r1, y, s.landZ + sin * r1, 255, 255, 255, 0, mu, mv, light, 0, 1, 0);
 				put(s.landX + Math.cos(next) * r1, y, s.landZ + Math.sin(next) * r1, 255, 255, 255, 0, mu, mv, light, 0, 1, 0);
