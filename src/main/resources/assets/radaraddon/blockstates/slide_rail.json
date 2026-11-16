@@ -2,7 +2,8 @@
   "multipart": [
     {
       "when": {
-        "axis": "z"
+        "axis": "z",
+        "slope": "0"
       },
       "apply": {
         "model": "radaraddon:block/slide_rail"
@@ -10,7 +11,8 @@
     },
     {
       "when": {
-        "axis": "x"
+        "axis": "x",
+        "slope": "0"
       },
       "apply": {
         "model": "radaraddon:block/slide_rail",
@@ -20,7 +22,8 @@
     {
       "when": {
         "end_stop": "true",
-        "axis": "z"
+        "axis": "z",
+        "slope": "0"
       },
       "apply": {
         "model": "radaraddon:block/slide_rail_buffer"
@@ -29,10 +32,2963 @@
     {
       "when": {
         "end_stop": "true",
-        "axis": "x"
+        "axis": "x",
+        "slope": "0"
       },
       "apply": {
         "model": "radaraddon:block/slide_rail_buffer",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "1"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w1_j0"
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "1"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w1_j0"
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "1"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w1_j0",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "1"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w1_j0",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "37"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w1_j0",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "37"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w1_j0",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "37"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w1_j0",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "37"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w1_j0",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "2"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w2_j0"
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "2"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w2_j0"
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "2"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w2_j0",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "2"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w2_j0",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "38"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w2_j0",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "38"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w2_j0",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "38"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w2_j0",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "38"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w2_j0",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "3"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w2_j1"
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "3"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w2_j1"
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "3"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w2_j1",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "3"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w2_j1",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "39"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w2_j1",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "39"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w2_j1",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "39"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w2_j1",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "39"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w2_j1",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "4"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w3_j0"
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "4"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w3_j0"
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "4"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w3_j0",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "4"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w3_j0",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "40"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w3_j0",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "40"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w3_j0",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "40"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w3_j0",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "40"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w3_j0",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "5"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w3_j1"
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "5"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w3_j1"
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "5"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w3_j1",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "5"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w3_j1",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "41"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w3_j1",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "41"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w3_j1",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "41"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w3_j1",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "41"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w3_j1",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "6"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w3_j2"
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "6"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w3_j2"
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "6"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w3_j2",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "6"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w3_j2",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "42"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w3_j2",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "42"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w3_j2",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "42"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w3_j2",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "42"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w3_j2",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "7"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w4_j0"
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "7"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w4_j0"
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "7"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w4_j0",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "7"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w4_j0",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "43"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w4_j0",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "43"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w4_j0",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "43"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w4_j0",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "43"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w4_j0",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "8"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w4_j1"
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "8"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w4_j1"
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "8"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w4_j1",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "8"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w4_j1",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "44"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w4_j1",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "44"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w4_j1",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "44"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w4_j1",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "44"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w4_j1",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "9"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w4_j2"
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "9"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w4_j2"
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "9"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w4_j2",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "9"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w4_j2",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "45"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w4_j2",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "45"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w4_j2",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "45"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w4_j2",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "45"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w4_j2",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "10"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w4_j3"
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "10"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w4_j3"
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "10"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w4_j3",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "10"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w4_j3",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "46"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w4_j3",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "46"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w4_j3",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "46"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w4_j3",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "46"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w4_j3",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "11"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w5_j0"
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "11"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w5_j0"
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "11"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w5_j0",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "11"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w5_j0",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "47"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w5_j0",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "47"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w5_j0",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "47"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w5_j0",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "47"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w5_j0",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "12"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w5_j1"
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "12"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w5_j1"
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "12"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w5_j1",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "12"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w5_j1",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "48"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w5_j1",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "48"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w5_j1",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "48"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w5_j1",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "48"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w5_j1",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "13"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w5_j2"
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "13"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w5_j2"
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "13"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w5_j2",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "13"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w5_j2",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "49"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w5_j2",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "49"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w5_j2",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "49"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w5_j2",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "49"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w5_j2",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "14"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w5_j3"
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "14"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w5_j3"
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "14"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w5_j3",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "14"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w5_j3",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "50"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w5_j3",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "50"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w5_j3",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "50"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w5_j3",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "50"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w5_j3",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "15"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w5_j4"
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "15"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w5_j4"
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "15"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w5_j4",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "15"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w5_j4",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "51"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w5_j4",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "51"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w5_j4",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "51"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w5_j4",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "51"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w5_j4",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "16"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w6_j0"
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "16"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w6_j0"
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "16"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w6_j0",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "16"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w6_j0",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "52"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w6_j0",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "52"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w6_j0",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "52"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w6_j0",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "52"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w6_j0",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "17"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w6_j1"
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "17"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w6_j1"
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "17"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w6_j1",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "17"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w6_j1",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "53"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w6_j1",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "53"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w6_j1",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "53"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w6_j1",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "53"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w6_j1",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "18"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w6_j2"
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "18"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w6_j2"
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "18"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w6_j2",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "18"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w6_j2",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "54"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w6_j2",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "54"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w6_j2",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "54"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w6_j2",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "54"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w6_j2",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "19"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w6_j3"
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "19"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w6_j3"
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "19"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w6_j3",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "19"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w6_j3",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "55"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w6_j3",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "55"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w6_j3",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "55"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w6_j3",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "55"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w6_j3",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "20"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w6_j4"
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "20"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w6_j4"
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "20"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w6_j4",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "20"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w6_j4",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "56"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w6_j4",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "56"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w6_j4",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "56"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w6_j4",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "56"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w6_j4",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "21"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w6_j5"
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "21"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w6_j5"
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "21"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w6_j5",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "21"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w6_j5",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "57"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w6_j5",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "57"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w6_j5",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "57"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w6_j5",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "57"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w6_j5",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "22"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w7_j0"
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "22"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w7_j0"
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "22"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w7_j0",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "22"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w7_j0",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "58"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w7_j0",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "58"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w7_j0",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "58"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w7_j0",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "58"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w7_j0",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "23"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w7_j1"
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "23"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w7_j1"
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "23"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w7_j1",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "23"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w7_j1",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "59"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w7_j1",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "59"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w7_j1",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "59"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w7_j1",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "59"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w7_j1",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "24"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w7_j2"
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "24"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w7_j2"
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "24"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w7_j2",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "24"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w7_j2",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "60"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w7_j2",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "60"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w7_j2",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "60"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w7_j2",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "60"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w7_j2",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "25"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w7_j3"
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "25"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w7_j3"
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "25"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w7_j3",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "25"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w7_j3",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "61"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w7_j3",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "61"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w7_j3",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "61"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w7_j3",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "61"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w7_j3",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "26"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w7_j4"
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "26"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w7_j4"
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "26"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w7_j4",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "26"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w7_j4",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "62"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w7_j4",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "62"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w7_j4",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "62"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w7_j4",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "62"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w7_j4",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "27"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w7_j5"
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "27"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w7_j5"
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "27"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w7_j5",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "27"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w7_j5",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "63"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w7_j5",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "63"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w7_j5",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "63"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w7_j5",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "63"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w7_j5",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "28"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w7_j6"
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "28"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w7_j6"
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "28"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w7_j6",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "28"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w7_j6",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "64"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w7_j6",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "64"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w7_j6",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "64"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w7_j6",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "64"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w7_j6",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "29"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w8_j0"
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "29"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w8_j0"
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "29"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w8_j0",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "29"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w8_j0",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "65"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w8_j0",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "65"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w8_j0",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "65"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w8_j0",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "65"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w8_j0",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "30"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w8_j1"
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "30"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w8_j1"
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "30"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w8_j1",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "30"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w8_j1",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "66"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w8_j1",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "66"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w8_j1",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "66"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w8_j1",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "66"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w8_j1",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "31"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w8_j2"
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "31"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w8_j2"
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "31"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w8_j2",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "31"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w8_j2",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "67"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w8_j2",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "67"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w8_j2",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "67"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w8_j2",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "67"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w8_j2",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "32"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w8_j3"
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "32"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w8_j3"
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "32"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w8_j3",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "32"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w8_j3",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "68"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w8_j3",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "68"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w8_j3",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "68"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w8_j3",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "68"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w8_j3",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "33"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w8_j4"
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "33"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w8_j4"
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "33"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w8_j4",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "33"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w8_j4",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "69"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w8_j4",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "69"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w8_j4",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "69"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w8_j4",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "69"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w8_j4",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "34"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w8_j5"
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "34"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w8_j5"
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "34"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w8_j5",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "34"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w8_j5",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "70"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w8_j5",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "70"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w8_j5",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "70"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w8_j5",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "70"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w8_j5",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "35"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w8_j6"
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "35"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w8_j6"
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "35"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w8_j6",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "35"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w8_j6",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "71"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w8_j6",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "71"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w8_j6",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "71"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w8_j6",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "71"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w8_j6",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "36"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w8_j7"
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "36"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w8_j7"
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "36"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w8_j7",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "36"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w8_j7",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "slope": "72"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w8_j7",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "z",
+        "slope": "72"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w8_j7",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "slope": "72"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/w8_j7",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "end_stop": "true",
+        "axis": "x",
+        "slope": "72"
+      },
+      "apply": {
+        "model": "radaraddon:block/slide_rail_slope/buffer_w8_j7",
         "y": 90
       }
     }

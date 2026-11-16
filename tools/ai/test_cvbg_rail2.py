@@ -6,6 +6,7 @@ midpoint line, single-point pose) and must fail there. Mutations of the producti
 Usage: python tools/ai/test_cvbg_rail2.py            (all checks, old-code run, mutations)
        python tools/ai/test_cvbg_rail2.py --no-mutate
 """
+import json
 import shutil
 import subprocess
 import sys
@@ -682,13 +683,341 @@ MUTATIONS = [
 ]
 
 
+# ---- step 2: the shaper with its three guards, through stub Minecraft classes (real RampShaper / RailPathScan.walk) ----
+SHAPER_SOURCES = [
+    "transition/rail/RampShaper.java",
+    "transition/rail/RailPathScan.java",
+    "transition/rail/RailPath.java",
+    "transition/rail/RampShape.java",
+    "transition/rail/RampWindow.java",
+]
+STUBS = {
+    "@org/jetbrains/annotations/Nullable.java": "package org.jetbrains.annotations; import java.lang.annotation.*; @Retention(RetentionPolicy.CLASS) @Target({ElementType.METHOD, ElementType.PARAMETER, ElementType.FIELD, ElementType.TYPE_USE, ElementType.LOCAL_VARIABLE}) public @interface Nullable {}",
+    "@net/minecraft/core/Direction.java": """package net.minecraft.core;
+public enum Direction { NORTH(0, -1), SOUTH(0, 1), WEST(-1, 0), EAST(1, 0);
+  public final int dx, dz; Direction(int dx, int dz) { this.dx = dx; this.dz = dz; }
+  public Direction getOpposite() { return switch (this) { case NORTH -> SOUTH; case SOUTH -> NORTH; case WEST -> EAST; case EAST -> WEST; }; }
+  public enum Axis { X, Y, Z } }""",
+    "@net/minecraft/core/BlockPos.java": """package net.minecraft.core;
+public final class BlockPos { private final int x, y, z;
+  public BlockPos(int x, int y, int z) { this.x = x; this.y = y; this.z = z; }
+  public int getX() { return x; } public int getY() { return y; } public int getZ() { return z; }
+  public BlockPos relative(Direction d) { return new BlockPos(x + d.dx, y, z + d.dz); }
+  public BlockPos above(int n) { return new BlockPos(x, y + n, z); }
+  public BlockPos immutable() { return this; }
+  @Override public boolean equals(Object o) { return o instanceof BlockPos b && b.x == x && b.y == y && b.z == z; }
+  @Override public int hashCode() { return (x * 31 + y) * 31 + z; }
+  @Override public String toString() { return "(" + x + "," + y + "," + z + ")"; } }""",
+    "@net/minecraft/world/level/block/state/properties/Property.java": "package net.minecraft.world.level.block.state.properties; public class Property<T> { public final String name; public Property(String n) { name = n; } }",
+    "@net/minecraft/world/level/block/state/BlockState.java": """package net.minecraft.world.level.block.state;
+import java.util.*; import net.minecraft.world.level.block.Block; import net.minecraft.world.level.block.state.properties.Property;
+public final class BlockState { private final Block block; private final Map<Property<?>, Object> values;
+  public BlockState(Block b, Map<Property<?>, Object> v) { block = b; values = new HashMap<>(v); }
+  public Block getBlock() { return block; }
+  @SuppressWarnings("unchecked") public <T> T getValue(Property<T> p) { Object v = values.get(p); if (v == null) throw new IllegalArgumentException(p.name); return (T) v; }
+  public <T> BlockState setValue(Property<T> p, T v) { if (!values.containsKey(p)) throw new IllegalArgumentException(p.name); Map<Property<?>, Object> m = new HashMap<>(values); m.put(p, v); return new BlockState(block, m); }
+  @Override public boolean equals(Object o) { return o instanceof BlockState s && s.block == block && s.values.equals(values); }
+  @Override public int hashCode() { return block.hashCode() * 31 + values.hashCode(); } }""",
+    "@net/minecraft/world/level/block/Block.java": "package net.minecraft.world.level.block; public class Block { public static final int UPDATE_NEIGHBORS = 1, UPDATE_CLIENTS = 2, UPDATE_ALL = 3, UPDATE_KNOWN_SHAPE = 16, UPDATE_MOVE_BY_PISTON = 64; }",
+    "@net/minecraft/world/level/Level.java": "package net.minecraft.world.level; public abstract class Level {}",
+    "@net/minecraft/server/level/ServerLevel.java": """package net.minecraft.server.level;
+import java.util.*; import java.util.function.Predicate; import net.minecraft.core.BlockPos; import net.minecraft.world.level.Level; import net.minecraft.world.level.block.Block; import net.minecraft.world.level.block.state.BlockState;
+/** A world of block states; setBlock calls the hook like LevelChunk.setBlockState (old onRemove, then new onPlace, isMoving = flag 64). */
+public class ServerLevel extends Level {
+  public static final BlockState AIR = new BlockState(new Block(), Map.of());
+  public final Map<BlockPos, BlockState> blocks = new HashMap<>();
+  public Predicate<BlockPos> loaded = p -> true;
+  public final List<int[]> writes = new ArrayList<>();
+  public interface Hook { void changed(BlockPos p, BlockState old, BlockState now, boolean moving); }
+  public Hook hook;
+  public BlockState get(BlockPos p) { return blocks.getOrDefault(p, AIR); }
+  public boolean setBlock(BlockPos p, BlockState s, int flags) {
+    writes.add(new int[] {p.getX(), p.getY(), p.getZ(), flags});
+    BlockState old = get(p);
+    if (s == AIR) blocks.remove(p); else blocks.put(p, s);
+    if (hook != null && !old.equals(s)) hook.changed(p, old, s, (flags & Block.UPDATE_MOVE_BY_PISTON) != 0);
+    return true; } }""",
+    "@com/yourname/radaraddon/world/LoadedBlocks.java": """package com.yourname.radaraddon.world;
+import net.minecraft.core.BlockPos; import net.minecraft.server.level.ServerLevel; import net.minecraft.world.level.Level; import net.minecraft.world.level.block.state.BlockState;
+public final class LoadedBlocks { public static BlockState state(Level l, BlockPos p) { ServerLevel s = (ServerLevel) l; return s.loaded.test(p) ? s.get(p) : null; } }""",
+    "@com/yourname/radaraddon/vs2/VsPhysics.java": """package com.yourname.radaraddon.vs2;
+import java.util.function.Predicate; import net.minecraft.core.BlockPos; import net.minecraft.world.level.Level;
+public final class VsPhysics { public static Predicate<BlockPos> shipyard = p -> false; public static boolean isShipyardBlock(Level l, BlockPos p) { return shipyard.test(p); } }""",
+    "@com/yourname/radaraddon/vs2/VS2ReflectionHelper.java": """package com.yourname.radaraddon.vs2;
+import net.minecraft.world.level.Level;
+public final class VS2ReflectionHelper { public static boolean live = true; public static boolean isLiveMinecraftLevel(Level l) { return live; } }""",
+    "transition/rail/SlideRailBlock.java": """package com.yourname.radaraddon.transition.rail;
+import java.util.Map; import net.minecraft.core.Direction; import net.minecraft.world.level.block.Block; import net.minecraft.world.level.block.state.BlockState; import net.minecraft.world.level.block.state.properties.Property;
+/** Stub: the real block's properties; onPlace / onRemove call RampShaper.onPlaced / onRemoved (ServerLevel's hook does that here). */
+public class SlideRailBlock extends Block {
+  public static final Property<Direction.Axis> AXIS = new Property<>("axis");
+  public static final Property<Boolean> END_STOP = new Property<>("end_stop");
+  public static final Property<Integer> SLOPE = new Property<>("slope");
+  public static final SlideRailBlock RAIL = new SlideRailBlock();
+  public BlockState state(Direction.Axis a) { return new BlockState(this, Map.of(AXIS, a, END_STOP, false, SLOPE, 0)); } }""",
+    "transition/rail/SlideRailDriveBlock.java": """package com.yourname.radaraddon.transition.rail;
+public class SlideRailDriveBlock extends SlideRailBlock { public static final SlideRailDriveBlock DRIVE = new SlideRailDriveBlock(); }""",
+}
+
+SHAPER = r"""
+package com.yourname.radaraddon.transition.rail;
+
+import com.yourname.radaraddon.vs2.*;
+import java.util.*;
+import net.minecraft.core.*;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+
+public class ShaperHarness {
+    static int pass = 0, fail = 0;
+    static void ok(boolean c, String m) { if (c) pass++; else { fail++; System.out.println("FAIL " + m); } }
+    static final int LAT = 7;
+
+    static ServerLevel world() {
+        ServerLevel l = new ServerLevel();
+        l.hook = (p, old, now, moving) -> {
+            if (old.getBlock() instanceof SlideRailBlock) RampShaper.onRemoved(old, l, p, now, moving);
+            if (now.getBlock() instanceof SlideRailBlock) RampShaper.onPlaced(now, l, p, old, moving);
+        };
+        VsPhysics.shipyard = p -> false;
+        VS2ReflectionHelper.live = true;
+        return l;
+    }
+
+    static BlockPos at(Direction.Axis a, int along, int y) { return a == Direction.Axis.X ? new BlockPos(along, y, LAT) : new BlockPos(LAT, y, along); }
+
+    /** Random single line (steps of at most one), runs of 1..16. */
+    static int[] profile(Random r, int n) {
+        int[] h = new int[n];
+        int y = 64, i = 0;
+        while (i < n) {
+            int len = r.nextBoolean() ? 1 + r.nextInt(8) : 1 + r.nextInt(16);
+            for (int k = 0; k < len && i < n; k++) h[i++] = y;
+            y += r.nextInt(4) == 0 ? (r.nextBoolean() ? 1 : -1) : (r.nextInt(3) == 0 ? -1 : 1);
+        }
+        return h;
+    }
+
+    /** null if every loaded rail's SLOPE equals its contiguous piece's whole-line shape (REACH from the unloaded edge excepted). */
+    static String compare(ServerLevel l, Direction.Axis a, int[] h, boolean[] present, int lo, int hi) {
+        int n = h.length;
+        for (int x = 0; x < n; ) {
+            if (!present[x]) { x++; continue; }
+            int e = x;
+            while (e + 1 < n && present[e + 1]) e++;
+            int[] want = RampShape.shape(Arrays.copyOfRange(h, x, e + 1));
+            boolean crossLo = x <= lo, crossHi = e >= hi;
+            for (int i = x; i <= e; i++) {
+                if (i < lo || i > hi) continue;
+                if ((crossLo && i < lo + RampShape.REACH) || (crossHi && i > hi - RampShape.REACH)) continue;
+                int got = l.get(at(a, 100 + i, h[i])).getValue(SlideRailBlock.SLOPE);
+                if (got != want[i - x]) return a + " cell " + i + " slope " + got + " want " + want[i - x];
+            }
+            x = e + 1;
+        }
+        return null;
+    }
+
+    public static void main(String[] args) {
+        Random r = new Random(1116);
+        int bad = 0, steps = 0;
+        String first = null;
+        boolean flags = true;
+        for (int run = 0; run < 300 && bad == 0; run++) {
+            Direction.Axis a = run % 2 == 0 ? Direction.Axis.X : Direction.Axis.Z;
+            int n = 30 + r.nextInt(90);
+            int[] h = profile(r, n);
+            int kind = r.nextInt(3);                  // 0 all loaded, 1 low side unloaded, 2 high side unloaded
+            int lo = kind == 1 ? 5 + r.nextInt(10) : 0, hi = kind == 2 ? n - 6 - r.nextInt(10) : n - 1;
+            ServerLevel l = world();
+            l.loaded = p -> { int al = (a == Direction.Axis.X ? p.getX() : p.getZ()) - 100; return al >= lo && al <= hi; };
+            boolean[] present = new boolean[n];
+            for (int i = 0; i < n; i++) if (i < lo || i > hi) { l.blocks.put(at(a, 100 + i, h[i]), SlideRailBlock.RAIL.state(a)); present[i] = true; }
+            List<Integer> order = new ArrayList<>();
+            for (int i = lo; i <= hi; i++) order.add(i);
+            if (r.nextBoolean()) Collections.shuffle(order, r);
+            List<Integer> placed = new ArrayList<>();
+            int oi = 0;
+            while (oi < order.size() || (!placed.isEmpty() && r.nextInt(4) == 0)) {
+                int before = l.writes.size();
+                if (oi < order.size() && (placed.isEmpty() || r.nextInt(5) != 0)) {
+                    int i = order.get(oi++);
+                    BlockState st = (r.nextInt(6) == 0 ? (SlideRailBlock) SlideRailDriveBlock.DRIVE : SlideRailBlock.RAIL).state(a);
+                    l.setBlock(at(a, 100 + i, h[i]), st, Block.UPDATE_ALL);
+                    present[i] = true;
+                    placed.add(i);
+                } else {
+                    int i = placed.remove(r.nextInt(placed.size()));
+                    l.setBlock(at(a, 100 + i, h[i]), ServerLevel.AIR, Block.UPDATE_ALL);
+                    present[i] = false;
+                    order.add(i);
+                }
+                for (int w = before + 1; w < l.writes.size(); w++) flags &= l.writes.get(w)[3] == (Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+                steps++;
+                String err = compare(l, a, h, present, lo, hi);
+                if (err != null) { bad++; first = "run " + run + " step " + steps + ": " + err; }
+                if (bad > 0) break;
+            }
+        }
+        System.out.println("INFO shaper: 300 lines (X and Z, unloaded ends), " + steps + " placements/removals");
+        ok(bad == 0, "3.3 shaper in a world: rails = whole-line shape after every placement / removal" + (first == null ? "" : " - " + first));
+        ok(flags, "3.3 shaper writes only with UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE");
+
+        // guards: an old save's flat 1:2 line; each action either re-shapes it or must not
+        int[] h = {64, 64, 64, 65, 65, 66, 66, 67, 67, 67, 67, 67};
+        int[] want = RampShape.shape(h);
+        String[] names = {"place (control)", "remove (control)", "drive replaces rail (control)", "dead level", "isMoving", "shipyard", "buffer toggle", "SLOPE rewrite"};
+        boolean[] shouldShape = {true, true, true, false, false, false, false, false};
+        for (int c = 0; c < names.length; c++) {
+            ServerLevel l = world();
+            Direction.Axis a = Direction.Axis.X;
+            for (int i = 0; i < h.length - 1; i++) l.blocks.put(at(a, 100 + i, h[i]), SlideRailBlock.RAIL.state(a));
+            BlockPos last = at(a, 100 + h.length - 1, h[h.length - 1]), mid = at(a, 104, h[4]);
+            if (c != 1) l.blocks.put(last, SlideRailBlock.RAIL.state(a));
+            switch (c) {
+                case 0 -> { l.blocks.remove(last); l.setBlock(last, SlideRailBlock.RAIL.state(a), Block.UPDATE_ALL); }
+                case 1 -> { l.blocks.put(last, SlideRailBlock.RAIL.state(a)); l.setBlock(last, ServerLevel.AIR, Block.UPDATE_ALL); }
+                case 2 -> l.setBlock(mid, SlideRailDriveBlock.DRIVE.state(a), Block.UPDATE_ALL);
+                case 3 -> { VS2ReflectionHelper.live = false; l.blocks.remove(last); l.setBlock(last, SlideRailBlock.RAIL.state(a), Block.UPDATE_ALL); }
+                case 4 -> { l.blocks.remove(last); l.setBlock(last, SlideRailBlock.RAIL.state(a), Block.UPDATE_ALL | Block.UPDATE_MOVE_BY_PISTON); }
+                case 5 -> { VsPhysics.shipyard = p -> true; l.blocks.remove(last); l.setBlock(last, SlideRailBlock.RAIL.state(a), Block.UPDATE_ALL); }
+                case 6 -> l.setBlock(mid, l.get(mid).setValue(SlideRailBlock.END_STOP, true), Block.UPDATE_ALL);
+                default -> l.setBlock(mid, l.get(mid).setValue(SlideRailBlock.SLOPE, 3), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+            }
+            int shaped = 0;
+            for (int i = 0; i < h.length - 1; i++) {
+                if (i == 4 && c >= 6) continue;
+                if (l.get(at(a, 100 + i, h[i])).getValue(SlideRailBlock.SLOPE) != 0) shaped++;
+            }
+            boolean full = true;
+            int upto = c == 1 ? h.length - 1 : h.length;
+            int[] w2 = RampShape.shape(Arrays.copyOf(h, upto));
+            for (int i = 0; i < upto; i++) full &= l.get(at(a, 100 + i, h[i])).getValue(SlideRailBlock.SLOPE) == w2[i];
+            ok(shouldShape[c] ? full : shaped == 0, "3.3 guard: " + names[c] + (shouldShape[c] ? " re-shapes the line" : " re-shapes nothing")
+               + " (shaped " + shaped + ")");
+        }
+        // a rail turned in place (same block, other axis): the old line re-shapes without it
+        ServerLevel l = world();
+        Direction.Axis a = Direction.Axis.Z;
+        for (int i = 0; i < h.length; i++) l.blocks.put(at(a, 100 + i, h[i]), SlideRailBlock.RAIL.state(a));
+        BlockPos end = at(a, 100 + h.length - 1, h[h.length - 1]);
+        l.setBlock(end, SlideRailBlock.RAIL.state(Direction.Axis.X), Block.UPDATE_ALL);
+        int[] w3 = RampShape.shape(Arrays.copyOf(h, h.length - 1));
+        boolean turned = true;
+        for (int i = 0; i < h.length - 1; i++) turned &= l.get(at(a, 100 + i, h[i])).getValue(SlideRailBlock.SLOPE) == w3[i];
+        ok(turned, "3.3 a rail turned to the other axis leaves the line, which re-shapes");
+        // one placement: each changed rail written once, no re-entry
+        l = world();
+        a = Direction.Axis.X;
+        int[] g = new int[40];
+        for (int i = 0; i < 40; i++) g[i] = 64 + i / 2;
+        for (int i = 0; i < 39; i++) l.blocks.put(at(a, 100 + i, g[i]), SlideRailBlock.RAIL.state(a));
+        l.setBlock(at(a, 139, g[39]), SlideRailBlock.RAIL.state(a), Block.UPDATE_ALL);
+        Set<String> seen = new HashSet<>();
+        boolean once = true;
+        for (int k = 1; k < l.writes.size(); k++) once &= seen.add(Arrays.toString(l.writes.get(k)));
+        int[] w4 = RampShape.shape(g);
+        int changed = 0;
+        for (int i = 0; i < 40; i++) if (w4[i] != 0 && i >= 39 - RampShape.REACH) changed++;
+        ok(once && l.writes.size() - 1 == changed, "3.3 one placement: " + (l.writes.size() - 1) + " writes for " + changed + " changed rails, none twice");
+        System.out.println("RESULT pass=" + pass + " fail=" + fail);
+        System.exit(fail == 0 ? 0 : 1);
+    }
+}
+"""
+
+STATES = r"""
+package com.yourname.radaraddon.transition.rail;
+public class StateTable { public static void main(String[] a) { for (int s = 0; s <= RampShape.MAX_STATE; s++) System.out.println(s + " " + RampShape.w(s) + " " + RampShape.j(s) + " " + RampShape.dir(s)); } }
+"""
+
+SHAPER_MUTATIONS = [
+    ("transition/rail/RampShaper.java", [("RampWindow.writes(heights, trigger, endBack[0] != 1, endFwd[0] != 1)", "RampWindow.writes(heights, trigger, endFwd[0] != 1, endBack[0] != 1)")],
+     "shaper: cut ends swapped"),
+    ("transition/rail/RampShaper.java", [("int trigger = line.size() - before;", "int trigger = before - 1;")], "shaper: trigger index counted from the wrong end"),
+    ("transition/rail/RampShaper.java", [("return !isMoving && level instanceof", "return level instanceof")], "guard 2: isMoving ignored"),
+    ("transition/rail/RampShaper.java", [("				&& !VsPhysics.isShipyardBlock(level, pos);", "				;"),
+                                         ("|| VsPhysics.isShipyardBlock(level, pos)) {\n			return;", ") {\n			return;")], "guard 2: shipyard rails shaped"),
+    ("transition/rail/RampShaper.java", [("&& VS2ReflectionHelper.isLiveMinecraftLevel(sl)", "")], "guard 1: dead (fake) level shaped"),
+    ("transition/rail/RampShaper.java", [("		return a.getBlock() == b.getBlock() && a.getBlock() instanceof SlideRailBlock", "		return false && a.getBlock() instanceof SlideRailBlock")],
+     "guard 3: same rail re-shapes"),
+    ("transition/rail/RampShaper.java", [("Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);", "Block.UPDATE_ALL);")], "shaper writes with neighbour updates"),
+    ("transition/rail/RampShaper.java", [("new Direction[] {fwd, fwd.getOpposite()}", "new Direction[] {fwd}")], "removal re-shapes one side only"),
+    ("transition/rail/RampShaper.java", [("			for (int dy : new int[] {0, 1, -1}) {\n				BlockPos c = pos.relative(d).above(dy);",
+                                          "			for (int dy : new int[] {0}) {\n				BlockPos c = pos.relative(d).above(dy);")], "removal ignores neighbours one up / down"),
+]
+
+
+def shaper_files(overrides: dict | None = None) -> dict:
+    files = {rel: (J / rel).read_text(encoding="utf-8") for rel in SHAPER_SOURCES}
+    if overrides:
+        files.update({k: v for k, v in overrides.items() if k in files})
+    files.update(STUBS)
+    files["transition/rail/ShaperHarness.java"] = SHAPER
+    return files
+
+
+def model_check() -> list:
+    """Blockstates and models: generator output on disk, each SLOPE mapped to its (w, j) model turned for its axis / dir."""
+    errs = []
+    g = subprocess.run([sys.executable, str(ROOT / "tools/ai/gen_slide_rail_slopes.py"), "--check"], capture_output=True, text=True)
+    if g.returncode != 0:
+        errs.append("generator --check: " + g.stdout.strip()[-300:])
+    code, text = compile_run({"transition/rail/RampShape.java": (J / "transition/rail/RampShape.java").read_text(encoding="utf-8"),
+                              "transition/rail/StateTable.java": STATES}, "com.yourname.radaraddon.transition.rail.StateTable", "states")
+    if code != 0:
+        return errs + ["state table: " + text[-300:]]
+    table = {}
+    for line in text.splitlines():
+        p = line.split()
+        if len(p) == 4 and p[0].isdigit():
+            table[int(p[0])] = (int(p[1]), int(p[2]), int(p[3]))
+    assets = ROOT / "src/main/resources/assets/radaraddon"
+    rot = {("z", 1): 0, ("z", -1): 180, ("x", 1): 270, ("x", -1): 90}
+    for rail, folder in (("slide_rail", "slide_rail_slope"), ("slide_rail_drive", "slide_rail_drive_slope")):
+        bs = json.loads((assets / f"blockstates/{rail}.json").read_text(encoding="utf-8"))
+        seen = set()
+        for part in bs["multipart"]:
+            wh, ap = part["when"], part["apply"]
+            s = int(wh.get("slope", "-1"))
+            model = ap["model"].split(":", 1)[1]
+            if not (assets / "models" / (model + ".json")).exists():
+                errs.append(f"{rail}: missing model {model}")
+            if s < 0:
+                errs.append(f"{rail}: part without slope {wh}")
+                continue
+            w, j, d = table[s]
+            y = ap.get("y", 0)
+            buffer = wh.get("end_stop") == "true"
+            if s == 0:
+                want = ("radaraddon:block/slide_rail_buffer" if buffer else f"radaraddon:block/{rail}", 90 if wh["axis"] == "x" else 0)
+            else:
+                want = (f"radaraddon:block/slide_rail_slope/buffer_w{w}_j{j}" if buffer else f"radaraddon:block/{folder}/w{w}_j{j}", rot[(wh["axis"], d)])
+            if (ap["model"], y) != want:
+                errs.append(f"{rail} slope {s} axis {wh['axis']} buffer {buffer}: {ap['model']} y{y}, want {want}")
+            seen.add((s, wh["axis"], buffer))
+        if len(seen) != (RAMP_STATES + 1) * 2 * 2:
+            errs.append(f"{rail}: {len(seen)} (slope, axis, buffer) parts, want {(RAMP_STATES + 1) * 4}")
+        for w in range(1, 9):
+            for j in range(w):
+                m = json.loads((assets / f"models/block/{folder}/w{w}_j{j}.json").read_text(encoding="utf-8"))
+                obj = m["model"].split(":", 1)[1]
+                if m.get("loader") != "forge:obj" or not (assets / obj).exists():
+                    errs.append(f"{folder}/w{w}_j{j}: loader / obj {obj}")
+    return errs
+
+
+RAMP_STATES = 72
+
+
 def compile_run(files: dict, main: str, label: str) -> tuple[int, str]:
     """files: relative path under com/yourname/radaraddon -> text."""
     tmp = Path(tempfile.mkdtemp(prefix="cvbg_rail2_"))
     try:
         paths = []
         for rel, text in files.items():
-            dst = tmp / "src/com/yourname/radaraddon" / rel
+            dst = (tmp / "src" / rel[1:]) if rel.startswith("@") else (tmp / "src/com/yourname/radaraddon" / rel)
             dst.parent.mkdir(parents=True, exist_ok=True)
             dst.write_text(text, encoding="utf-8")
             paths.append(str(dst))
@@ -735,10 +1064,21 @@ def main() -> int:
     print(f"OLD-CODE ({BASE}) item 6: {res[0] if res else ''}; {len(ofails)} failing, e.g.")
     for l in ofails[:6]:
         print("  " + l[:200])
+    scode, stext = compile_run(shaper_files(), "com.yourname.radaraddon.transition.rail.ShaperHarness", "shaper")
+    print("\n".join(l for l in stext.splitlines() if not l.startswith("Picked up")).strip())
+    if scode != 0:
+        print("SHAPER FAILED")
+        return 1
+    merrs = model_check()
+    for e in merrs[:20]:
+        print("MODEL", e)
+    print(f"MODELS {'ok' if not merrs else str(len(merrs)) + ' problems'}: generator output current, every SLOPE on its (w, j) model and turn")
+    if merrs:
+        return 1
     if "--no-mutate" in sys.argv:
         return 0
     caught = 0
-    for rel, edits, name in MUTATIONS:
+    for rel, edits, name in MUTATIONS + SHAPER_MUTATIONS:
         src = (J / rel).read_text(encoding="utf-8")
         mutated = src
         missing = False
@@ -750,15 +1090,19 @@ def main() -> int:
         if missing:
             print(f"MUTATION-ANCHOR-MISSING {name} ({rel})")
             return 1
-        mcode, mtext = compile_run(production_files({rel: mutated}), "com.yourname.radaraddon.transition.rail.Rail2Harness", name)
+        if rel in SHAPER_SOURCES and (rel, edits, name) in SHAPER_MUTATIONS:
+            mcode, mtext = compile_run(shaper_files({rel: mutated}), "com.yourname.radaraddon.transition.rail.ShaperHarness", name)
+        else:
+            mcode, mtext = compile_run(production_files({rel: mutated}), "com.yourname.radaraddon.transition.rail.Rail2Harness", name)
         fails = [l for l in mtext.splitlines() if l.startswith("FAIL")]
         if mcode != 0 and fails:
             caught += 1
             print(f"MUTATION caught: {name} -> {fails[0][:150]}")
         else:
             print(f"MUTATION NOT CAUGHT: {name}" + (" (did not compile)" if "COMPILE" in mtext else ""))
-    print(f"MUTATIONS {caught}/{len(MUTATIONS)} caught")
-    return 0 if caught == len(MUTATIONS) else 1
+    total = len(MUTATIONS) + len(SHAPER_MUTATIONS)
+    print(f"MUTATIONS {caught}/{total} caught")
+    return 0 if caught == total else 1
 
 
 if __name__ == "__main__":

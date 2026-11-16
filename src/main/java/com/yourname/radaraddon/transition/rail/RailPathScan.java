@@ -74,7 +74,7 @@ public final class RailPathScan {
 	 * stopped because the next cell (same height, one up, one down) is loaded and none is a rail on this axis; 2 at an
 	 * unloaded cell; 0 at the limit.
 	 */
-	private static void walk(ServerLevel level, Direction dir, Direction.Axis axis, Deque<BlockPos> line, boolean forward, int limit,
+	static void walk(ServerLevel level, Direction dir, Direction.Axis axis, Deque<BlockPos> line, boolean forward, int limit,
 			int[] realEnd) {
 		BlockPos at = forward ? line.peekLast() : line.peekFirst();
 		realEnd[0] = 0;

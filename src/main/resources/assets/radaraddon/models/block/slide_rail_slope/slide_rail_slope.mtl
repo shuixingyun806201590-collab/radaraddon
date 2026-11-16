@@ -1,0 +1,16 @@
+newmtl bed
+Kd 1 1 1
+d 1
+map_Kd #bed
+newmtl head
+Kd 1 1 1
+d 1
+map_Kd #head
+newmtl plate
+Kd 1 1 1
+d 1
+map_Kd #plate
+newmtl web
+Kd 1 1 1
+d 1
+map_Kd #web

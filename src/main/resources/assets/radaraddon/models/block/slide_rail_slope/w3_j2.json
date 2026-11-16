@@ -1,0 +1,16 @@
+{
+  "parent": "minecraft:block/block",
+  "loader": "forge:obj",
+  "model": "radaraddon:models/block/slide_rail_slope/w3_j2.obj",
+  "automatic_culling": false,
+  "flip_v": false,
+  "shade_quads": true,
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "particle": "radaraddon:block/crane_rail_bed",
+    "bed": "radaraddon:block/crane_rail_bed",
+    "plate": "radaraddon:block/crane_rail_plate",
+    "head": "radaraddon:block/crane_rail_head",
+    "web": "radaraddon:block/crane_rail_web"
+  }
+}

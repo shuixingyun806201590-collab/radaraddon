@@ -139,6 +139,15 @@
 - 步骤 1 审代码（§8.3）修补：补断言与变异 6 条（截断端防护、动力学用支撑俯仰、Z 线与 k=0..3 锚点底心、`Leads.along` 按 yaw/轴、`decode` 切段、端外平延于楔端）；跨格盒顶枚举到长度 12；`RailPathScan` 改为构造整条路径后调 `cutAt`（去掉重复的切段逻辑）；更新 `RailCarriageEntity`、`RailPath` 过时注释。复跑 `test_cvbg_rail2.py` → `pass=145 fail=0`、旧码验收 6 `fail=33`、`MUTATIONS 20/20`。
 - **申请（验收 3 措辞）**：§3.1 的 j "从低侧数"，镜像后 j 不变、dir 取反、两端轨面高互换（测试按此核）；验收 3 原文"j → w−1−j"是按 −u 侧数的说法，几何上是同一性质，请审代码时确认。
 
+### 6.2 步骤 2：方块状态、自动成形、模型、碰撞、物品说明（编译通过、离线已验；游戏内运行待验）
+- `SlideRailBlock`：`SLOPE`（`IntegerProperty` 0..72，默认 0）；楔格碰撞/选取 = 4 个全宽阶梯盒（`RampShape.boxTops`，按 [轴][SLOPE] 预算缓存），平格原形状不变；`rotate`（非 NONE）/ `mirror`（非 NONE）清 `SLOPE`；`onPlace`/`onRemove` 先 `super` 再调 `RampShaper.onPlaced`/`onRemoved`。驱动座继承，不另加属性。
+- `RampShaper`：`onPlaced`（本格）/ `onRemoved`（沿轴两侧邻格，各按同高、上一格、下一格找同轴滑轨）；三条防护按卡 §3.3 顺序：`sameRail`（同方块同轴不触发）→ `mayShape`（`!isMoving` + `ServerLevel` + `isLiveMinecraftLevel` + 非船坞）；`reshapeAround` 用 `RailPathScan.walk`（改为包内可见，与物理同一走线规则）两向各读 `RampWindow.HALF` 格，截断端 = 走到上限或未加载，调 `RampWindow.writes`，只写 `SLOPE` 不同的格，flags = `UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE`。
+- 模型：`tools/ai/gen_slide_rail_slopes.py` 生成 147 个文件——36 个 OBJ 楔（`models/block/slide_rail_slope/w{w}_j{j}.obj`，材质 `#bed/#plate/#web/#head` 由模型 JSON 填，Forge 47.2.0 `ObjModel$ModelMesh` 经 `UnbakedGeometryHelper.resolveDirtyMaterial` 解析 `#` 引用，字节码已核）+ 1 个 `.mtl`；滑轨/驱动座各 36 个 `forge:obj` 模型 JSON；36 个楔顶车挡 JSON；两份 multipart 方块状态（SLOPE=0 走原平模型；楔按 Z+ 0 / Z− 180 / X+ 270 / X− 90 转 y）。脚本自检四朝向高端与轨面线一致、几何不出格、轨头顶面在轨面线上；`--check` 重跑逐字节一致。离线渲染 1:1、1:2、1:4 三段（matplotlib，草稿区）轨面连续；每段坡起点处底座按卡裁在格内、露出下方地面。
+- 物品说明（中英）：滑轨加"台阶每 1–8 格升一格会自动连成斜坡；单独一级或间隔 ≥ 9 格只成 45° 短坡"；驱动滑轨加"单驱动座在 45° 上最多刹住 29 t"。
+- 离线：`test_cvbg_rail2.py` 新增桩世界测试（真实 `RampShaper` + `RailPathScan.walk`，桩 `ServerLevel` 按 `LevelChunk.setBlockState` 顺序回调 onRemove/onPlace、`isMoving` = flag 64）：300 条线（X/Z、两端各种未加载）34685 步逐格放/拆（含驱动座替换）每步后 = 整线成形；写入 flags 恒为 18；防护 8 例（放/拆/驱动座替换三个正例必成形，死世界/isMoving/船坞/挡车器切换/SLOPE 自写五个反例一格不动）；换轴离线；一次放置每格最多写一次、无重入。模型检查：生成物为最新、72 个 SLOPE × 2 轴 × 车挡与否逐一映射到 Java `RampShape` 的 (w, j, dir) 与转角、引用的模型/OBJ 都存在。结果 `pass=145+12 fail=0`、`MODELS ok`、`MUTATIONS 29/29`（新增 9 条：截断端对调、触发下标、三条防护各一、写入带邻格更新、拆除只看一侧、拆除不看上下格）。
+- 类型检查：12 个 Java 文件 `check.sh` → `errors in given files: 0`；`test_cvbg_rail1.py` → `pass=185 fail=0`、`MUTATIONS 43/43`。
+- 未做（运行待验）：OBJ 斜面明暗/AO、实际观感；碰撞手感（验收 13）；验收 11–15 全部游戏内项。
+
 ## 7 风险与未知
 - OBJ 方块模型的渲染开销、斜面明暗与光照（AO）未实测（运行待验）；不行就退回"每格 4 级小台阶"的 JSON 模型（视觉仍是细台阶，物理不变）。
 - 支撑位姿用结构全部格的沿轨范围（含上层建筑）；船头上层建筑伸出船底时，坡脚处会比只看船底抬得早一点（偏保守，不扎地）。
