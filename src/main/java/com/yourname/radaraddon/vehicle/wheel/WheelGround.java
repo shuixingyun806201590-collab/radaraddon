@@ -656,6 +656,13 @@ public final class WheelGround {
 		}
 		double[] at = new double[6];
 		shoeGap(anchor, strut, up, f, lo, at, travel, nb);
+		// GT-1 R4 兜底：接地处没算出来 / 不是有限值（原来接地点落在世界原点，满压缩弹簧力按到原点的力臂出力矩）→ 当没接地
+		if (!Double.isFinite(at[5]) || !Double.isFinite(at[0]) || !Double.isFinite(at[1]) || !Double.isFinite(at[2])) return WheelContact.MISS;
+		if (cat != null && !(capGap > Double.NEGATIVE_INFINITY)) {
+			capGap = Double.POSITIVE_INFINITY;
+			capPoint = WheelVec.ZERO;
+			capNormal = WheelVec.UP;
+		}
 		WheelVec centre = new WheelVec(at[0], at[1], at[2]);
 		double ns = at[3], ny = at[4];
 		WheelVec n = new WheelVec(dx * ns, ny, dz * ns).normalize(WheelVec.UP);
@@ -744,6 +751,8 @@ public final class WheelGround {
 			at[3] = nl > 1e-9 ? sns / nl : 0.0;
 			at[4] = nl > 1e-9 ? sny / nl : 1.0;
 			at[5] = sr / sw;
+		} else if (at != null) {
+			at[5] = Double.NaN;   // GT-1 R4 没有一个圆算出接地处（间隙全是非有限值）：调用方不能拿 at 当接地点（原来留着 0 = 世界原点）
 		}
 		return best;
 	}
@@ -806,13 +815,20 @@ public final class WheelGround {
 		return d - radius;
 	}
 
-	/** 剖面在 s 处的高度（线性插值，两端水平延伸；全空返回 −∞）。 */
+	/**
+	 * 剖面在 s 处的高度（线性插值，条带两端以外水平延伸；没有地面的采样点之间 / 全空返回 −∞）。
+	 * <p>
+	 * GT-1 R4 原来按"第一个 / 最后一个有地面的采样点"水平延伸：条带开头 / 末尾一段没地面（探针窗口里找不到，陡坎外 / 悬崖下）时那一段被当成
+	 * 那一头的高度，轮子悬在陡坎外就算"埋在地里"（间隙 −∞），外形各圆都没算出接地处、接地点留在世界原点 (0, 0, 0)，满压缩的弹簧力按到
+	 * 原点的力臂出力矩（离线真实地形：热带草原崖边 728 t 的车被抛到 10 m/s、翻车；车离原点越远越大）。现在只在条带数组两端以外延伸（GV-9
+	 * 车开出条带），条带里没地面的那段一律 −∞（不算埋进去）。
+	 */
 	double heightAt(double s) {
-		int first = firstFin, last = lastFin;
+		int first = firstFin;
 		if (first < 0) return Double.NEGATIVE_INFINITY;
-		double sf = s0 + first * SPACING, sl = s0 + last * SPACING;
-		if (s <= sf) return heights[first];
-		if (s >= sl) return heights[last];
+		int n = heights.length;
+		if (s <= s0) return Double.isFinite(heights[0]) ? heights[0] : Double.NEGATIVE_INFINITY;
+		if (s >= s0 + (n - 1) * SPACING) return Double.isFinite(heights[n - 1]) ? heights[n - 1] : Double.NEGATIVE_INFINITY;
 		double u = (s - s0) / SPACING;
 		int k = (int) Math.floor(u);
 		k = Math.max(0, Math.min(heights.length - 2, k));

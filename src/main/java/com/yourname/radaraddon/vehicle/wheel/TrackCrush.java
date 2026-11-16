@@ -56,6 +56,8 @@ public final class TrackCrush {
 	 * 只是提前一步记下（同一个朝墙速度）。
 	 */
 	public static final double HULL_LEAD = 0.08;
+	/** GT-1 R3 / R4 巨型档整根倒（{@link TrackCrushPlan#fell}、{@link TrackFoliage} 推倒树干）上下各至多拆几格。 */
+	public static final int FELL_MAX = 32;
 	/** 找墙朝车那一层：从接触那格往车那边退几格起看、往前看几格（{@link #firstFace}）。 */
 	public static final int FACE_BACK = 2, FACE_AHEAD = 1;
 

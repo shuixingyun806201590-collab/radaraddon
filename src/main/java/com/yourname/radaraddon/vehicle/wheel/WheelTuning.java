@@ -86,6 +86,13 @@ public final class WheelTuning {
 	public static final int HARD_ITERATIONS = 12;
 	/** TR-6 H R2 落地刹车曲线：按力上限的这么多（留余量给 HARD_RELAX 和别处的力）算能刹住的减速度。 */
 	public static final double HARD_BRAKE_FRAC = 0.8;
+	/**
+	 * GT-1 R4 巨型履带硬接触推出已压进深度的速度上限 m/s（{@link #HARD_BETA} 那一份；刹住接近速度的那份不封）。巨型负重轮 / 端轮最下排不进 VS
+	 * 碰撞，地形条带一刷新可能凭空冒出深压入（离线真实地形：树干擦着巨型履带外缘、剖面里冒出一根柱子压进履带外形 0.7–1.8 m），原来按一半深度
+	 * 一步推出 = 几十 m/s，硬接触封顶 60 倍静载连推十几步，728 t 的车被弹到 9–11 m/s / 顶翻（对照：不推倒树时俯仰峰值 35° → 17°）。只给巨型履带：
+	 * 普通重型履带主动轮打飞过台阶等场景正常压进 3 cm 以上，封了以后断带链条几项门超 1 mm（test_track_sim），其他车轮逐位不变。
+	 */
+	public static final double HARD_PUSH_MAX = 1.0;
 	/** TR-3 履带爬坡补力只算"能爬的面"：接地法线与竖直夹角 ≤ 60°（cos 60° = 0.5）；更陡的是墙面，不补。 */
 	public static final double TRACK_CLIMB_NORMAL_UP = 0.5;
 	/** TR-2 履带急刹：满刹（红石 15）且一步停不住 = 履带抱死在地上滑，纵向只剩动摩擦（静摩擦 × 0.85），画面履带停转。 */

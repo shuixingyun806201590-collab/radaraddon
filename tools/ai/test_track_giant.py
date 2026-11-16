@@ -323,6 +323,36 @@ public class GiantPlaceCheck {
     double up3 = TrackCrush.restore(7.62, 0.19, 7.66), up4 = TrackCrush.restore(7.62, 0.19, 7.66, 2.69);
     ok(Math.abs(up3 - 7.43) < 1e-9 && Math.abs(up4 - (7.62 - 2.69)) < 1e-9 && TrackCrush.restore(2.0, 3.0, 3.0, 3.0) == TrackCrush.restore(2.0, 3.0, 3.0),
         "碾压补速度：接触点被顶住、重心还在走时只补到 target（三参会多补 " + String.format("%.2f", 2.69 + up3 - 7.62) + " m/s）；减速同三参");
+    // 13 GT-1 R4 推倒树：树干（#logs）/ 天然蜂巢（带方块实体）碰到车身盒整棵推倒（连同上下连续的树干）；箱子、保护区、天然地形不算；往前扫的那段不推树
+    TrackCrushBlock log = new TrackCrushBlock(true, false, false, false, false, true, 2.0, 1, false, false, true);
+    TrackCrushBlock beeNest = new TrackCrushBlock(true, false, false, false, true, true, 0.3, 1, false, false, true);
+    TrackCrushBlock chest = new TrackCrushBlock(true, false, false, false, true, true, 2.5, 1, false, false);
+    TrackCrushBlock guardedLog = new TrackCrushBlock(true, false, false, false, false, true, 2.0, 1, false, true, true);
+    ok(TrackFoliage.trunk(log) && TrackFoliage.trunk(beeNest) && !TrackFoliage.trunk(chest) && !TrackFoliage.trunk(guardedLog) && !TrackFoliage.trunk(dirt)
+        && !TrackFoliage.trunk(leaf) && !new TrackCrushBlock(true, false, false, false, false, true, 1.5, 1, false, false).tree(),
+        "推倒树：树干 / 天然蜂巢算，箱子（方块实体）/ 保护区 / 天然地形 / 树叶不算（树叶走软方块）；原十项构造 = 不是树");
+    // 车身 1 格（船坞 (0,64,0)，位姿同世界）；x = 1 那一列 y 60–75 是树干（碰着车身盒）、x = 3 那一列（车身盒外、在往前扫的那段里）也是树干
+    TrackCrushWorld forest = new TrackCrushWorld() {
+      boolean trunkAt(int x, int y, int z) { return z == 0 && (x == 1 || x == 3) && y >= 60 && y <= 75; }
+      public boolean loaded(int x, int y, int z) { return true; }
+      public boolean solid(int x, int y, int z) { return trunkAt(x, y, z); }
+      public double top(int x, int y, int z) { return trunkAt(x, y, z) ? 1.0 : 0.0; }
+      public TrackCrushBlock block(int x, int y, int z, int thick) { return trunkAt(x, y, z) ? log : new TrackCrushBlock(true, false, true, false, false, false, 0.0, 1, false, false); }
+    };
+    WheelBodyState moving = new WheelBodyState(new WheelVec(0.5, 64.5, 0.5), new WheelVec(0.5, 64.5, 0.5), WheelFrame.IDENTITY, new WheelVec(5.0, 0, 0), WheelVec.ZERO, 1000.0);
+    java.util.List<int[]> felled = TrackFoliage.cells(forest, new int[]{0, 64, 0, 0, 64, 0}, 1, 0, moving);
+    boolean col1 = felled.size() == 16, none3 = true;
+    for (int[] c : felled) { col1 &= c[0] == 1 && c[2] == 0; none3 &= c[0] != 3; }
+    ok(col1 && none3, "推倒树：碰着车身盒的那棵整根推倒（16 格，上下连续的树干一起）；只在往前扫那段里的树不提前推（照碾压规则）");
+    // 14 GT-1 R4 条带开头一段没地面（陡坎外）：那段不算埋进地里（原来按第一个有地面的采样点水平延伸，接地点落在世界原点、满压缩）
+    double[] hs = new double[33];
+    for (int i = 0; i < hs.length; i++) hs[i] = i < 20 ? Double.NaN : 70.0;
+    WheelGround cliff = new WheelGround(0, 0, 0, -1, -4.0, hs, 0L, new double[]{-0.5, 0.0, 1.0, 0.5, 0.0, 1.0}, null, 0.0, new double[]{0.5, 0.5});
+    WheelContact over = cliff.contact(new WheelVec(0.5, 66.0, 0.0), new WheelVec(0, -1, 0), new WheelVec(0, 0, -1), 0.5, 1.0);
+    WheelGround tail = new WheelGround(0, 0, 0, -1, -4.0, hs, 0L, null);
+    ok(cliff.heightAt(0.0) == Double.NEGATIVE_INFINITY && tail.heightAt(-5.0) == Double.NEGATIVE_INFINITY && tail.heightAt(5.0) == 70.0 && tail.heightAt(10.0) == 70.0
+        && !over.hit(),
+        "条带开头一段没地面：那段高度 −∞（不按第一个有地面的点延伸），悬在陡坎外的外形不接地（原来接地点在世界原点、满压缩）");
     System.out.println("END " + bad);
   }
 }
@@ -347,7 +377,8 @@ def place_checks(jdk):
         h = Path(folder) / "GiantPlaceCheck.java"
         h.write_text(PLACE, encoding="utf-8")
         names = list(dict.fromkeys(list(tta.PURE) + ["GiantKind", "GiantSnap", "GiantShoe", "TrackFoliage", "WheelBodyState", "TrackCrush",
-                                                     "TrackCrushTier", "TrackCrushBlock", "TrackCrushVerdict", "TrackCrushWorld", "TrackCrushCandidate"]))
+                                                     "TrackCrushTier", "TrackCrushBlock", "TrackCrushVerdict", "TrackCrushWorld", "TrackCrushCandidate",
+                                                     "WheelGround", "WheelContact", "WheelHeightProbe", "WheelColumnMemo"]))
         src = [SRC / f"{x}.java" for x in names]
         r = subprocess.run([javac, "-encoding", "UTF-8", "-d", folder, *map(str, src), str(stub), str(h)], capture_output=True, text=True)
         if r.returncode != 0:
@@ -387,6 +418,13 @@ def place_checks(jdk):
     check("TrackCrush.restore(imp[5], v.x * dx + v.z * dz, imp[6], com == null ? Double.NaN : com.x * dx + com.z * dz)" in svc,
           "GT-1 R3 碾压补速度给重心速度（四参，不越补越快）")
     check("if (c.giant() && v.count() > 0) fell(" in rd("TrackCrushPlan"), "GT-1 R3 巨型档整根倒（同料上下一起拆，不留悬空 / 车底下的一截）")
+    lvl, plan, solver, tun = rd("TrackCrushLevel"), rd("TrackCrushPlan"), rd("WheelVehicleSolver"), rd("WheelTuning")
+    check("st.is(BlockTags.LOGS) || st.is(Blocks.BEE_NEST)" in lvl, "GT-1 R4 树 = 原版 #logs + 天然蜂巢（TrackCrushLevel 读世界）")
+    check("if (!base.terrain() || TrackCrush.eligible(base, TrackCrushTier.GIANT)) {" in plan,
+          "GT-1 R4 巨型档：墙脚是碾不动的天然地形的那几列是地面，不否决整段（不补速度）")
+    check("if (specs[i].kind() == WheelKind.TRACK_GIANT && g < 0 && -WheelTuning.HARD_BETA * g > WheelTuning.HARD_PUSH_MAX * dt)" in solver
+          and "need = WheelTuning.HARD_PUSH_MAX * dt + vn * dt;" in solver and "HARD_PUSH_MAX = 1.0;" in tun,
+          "GT-1 R4 巨型履带硬接触推出已压进深度封 1 m/s（其他车轮逐位同原式）")
     for n in ("GiantSnap", "GiantShoe", "TrackFoliage"):
         body = rd(n)
         check("import net.minecraft" not in body and not re.search(r"^\s+(public |private |protected )?(static )?(final )?(class|record|enum) ", body, re.M),

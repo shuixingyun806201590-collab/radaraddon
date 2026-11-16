@@ -60,7 +60,7 @@ public final class TrackCrushLevel implements TrackCrushWorld {
 		boolean air = st.isAir();
 		boolean solid = !air && !st.getCollisionShape(level, p).isEmpty();
 		return new TrackCrushBlock(true, VsPhysics.shipAt(level, p) != null, air, !st.getFluidState().isEmpty(), st.hasBlockEntity(), solid,
-				st.getDestroySpeed(level, p), thick, terrain(st), guarded(p));
+				st.getDestroySpeed(level, p), thick, terrain(st), guarded(p), st.is(BlockTags.LOGS) || st.is(Blocks.BEE_NEST));
 	}
 
 	/** TR-6 G R1 天然地形方块（土堆 / 山坡的料）：泥土类、沙、天然石头（含深板岩 / 下界岩）、菌岩、砂砾、黏土、泥巴、雪块、灵魂沙土、末地石、方解石。 */

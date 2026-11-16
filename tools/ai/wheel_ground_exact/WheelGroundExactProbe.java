@@ -465,6 +465,9 @@ public class WheelGroundExactProbe {
 			if (r.nextInt(120) == 0) tr = Double.NaN;
 			checkContact(g, b, variant, anchor, strut, variant >= 2 ? (r.nextInt(25) == 0 ? null : fwd) : null, tr, radius, droop, tag);
 			if (track && r.nextInt(2) == 0) checkPredicate(r, g, b, anchor, strut, fwd, travel, -radius + r.nextDouble() * (travel + droop + radius), tag);
+			// GT-1 R4：NaN 位姿（挂点 x 是 NaN）且整个外形高过剖面最高点——"必清捷径"不看 s 是否有限就会放行（原式间隙是 NaN = 没清）。
+			// 原来靠 heightAt 在没地面那段水平延伸碰巧造出这类差异；R4 起 heightAt 只在条带外延伸，这里专门造
+			if (track && r.nextInt(4) == 0) checkPredicate(r, g, b, new WheelVec(Double.NaN, base + 40.0, az), strut, fwd, travel, -radius, tag + "/nanHigh");
 			if (g.sides != null && track && r.nextInt(3) == 0) {
 				// 侧剖面自己的 contactLine（contactWide 里三条剖面各调一次）也直接对拍
 				WheelVec right = fwd.cross(strut.mul(-1.0)).normalize(new WheelVec(-g.dz, 0, g.dx));

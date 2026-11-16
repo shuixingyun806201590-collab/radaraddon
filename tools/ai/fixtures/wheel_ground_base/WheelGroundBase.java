@@ -582,6 +582,13 @@ public final class WheelGroundBase {
 		}
 		double[] at = new double[6];
 		shoeGap(anchor, strut, up, f, lo, at, travel);
+		// 跟进 GT-1 R4：接地处没算出来 / 非有限 → 当没接地；压到底那处间隙 −∞ → 不报（同生产 WheelGround.contactLine）
+		if (!Double.isFinite(at[5]) || !Double.isFinite(at[0]) || !Double.isFinite(at[1]) || !Double.isFinite(at[2])) return WheelContact.MISS;
+		if (cat != null && !(capGap > Double.NEGATIVE_INFINITY)) {
+			capGap = Double.POSITIVE_INFINITY;
+			capPoint = WheelVec.ZERO;
+			capNormal = WheelVec.UP;
+		}
 		WheelVec centre = new WheelVec(at[0], at[1], at[2]);
 		double ns = at[3], ny = at[4];
 		WheelVec n = new WheelVec(dx * ns, ny, dz * ns).normalize(WheelVec.UP);
@@ -669,6 +676,8 @@ public final class WheelGroundBase {
 			at[3] = nl > 1e-9 ? sns / nl : 0.0;
 			at[4] = nl > 1e-9 ? sny / nl : 1.0;
 			at[5] = sr / sw;
+		} else if (at != null) {
+			at[5] = Double.NaN;   // 跟进 GT-1 R4：没有一个圆算出接地处（同生产）
 		}
 		return best;
 	}
@@ -694,9 +703,10 @@ public final class WheelGroundBase {
 			}
 		}
 		if (first < 0) return Double.NEGATIVE_INFINITY;
-		double sf = s0 + first * SPACING, sl = s0 + last * SPACING;
-		if (s <= sf) return heights[first];
-		if (s >= sl) return heights[last];
+		// 跟进 GT-1 R4（陡坎外接地点落在世界原点）：只在条带数组两端以外水平延伸，条带里没地面的那段 −∞（与生产 WheelGround.heightAt 同式）
+		int n = heights.length;
+		if (s <= s0) return Double.isFinite(heights[0]) ? heights[0] : Double.NEGATIVE_INFINITY;
+		if (s >= s0 + (n - 1) * SPACING) return Double.isFinite(heights[n - 1]) ? heights[n - 1] : Double.NEGATIVE_INFINITY;
 		double u = (s - s0) / SPACING;
 		int k = (int) Math.floor(u);
 		k = Math.max(0, Math.min(heights.length - 2, k));

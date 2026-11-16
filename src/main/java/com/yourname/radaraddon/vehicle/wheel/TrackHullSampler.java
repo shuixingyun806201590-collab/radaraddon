@@ -48,7 +48,7 @@ public final class TrackHullSampler {
 		}
 		WheelBodyState pose = ind.lastState();
 		ind.setHullFace(shape == null || pose == null ? null : TrackHullFace.sample(shape, pose, new TrackCrushLevel(sl), System.nanoTime()));
-		// GT-1 R3 巨型履带推平软方块（树叶等，TrackFoliage）：车身贴着的 + 运动方向前方的，不看速度 / 厚度；拆法同碾压（不掉落）
+		// GT-1 R3 巨型履带推平软方块（树叶等，TrackFoliage）：车身贴着的 + 运动方向前方的，不看速度 / 厚度；R4 碰到车身的树整棵推倒；拆法同碾压（不掉落）
 		if (shape != null && pose != null && ind.giantTrack()) {
 			for (int[] c : TrackFoliage.cells(new TrackCrushLevel(sl), shape.extent, shape.fx, shape.fz, pose)) sl.destroyBlock(new BlockPos(c[0], c[1], c[2]), false);
 		}
