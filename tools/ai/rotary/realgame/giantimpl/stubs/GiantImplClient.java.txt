@@ -14,6 +14,7 @@ public final class GiantImplClient {
     static String last = "";
     static int shotIn = -1, stopIn = -1;
     static boolean s2, s3;
+    static int s4 = -1;
 
     private GiantImplClient() {}
 
@@ -30,14 +31,26 @@ public final class GiantImplClient {
         if (shotIn > 0 && --shotIn == 0 && !cam.isEmpty())
             Screenshot.grab(mc.gameDirectory, "giant-" + cam + ".png", mc.getMainRenderTarget(), c -> GiantImplTest.say("shot " + cam));
         if (Boolean.getBoolean("giant.probe")) GiantAngleProbe.tick(mc);
+        if (!GiantImplTest.MOUNT && !GiantImplTest.PHASE2 && (GiantImplTest.tick == 255 || GiantImplTest.tick == 330) && GiantImplTest.tick != s4) {
+            s4 = GiantImplTest.tick;                                          // S4: firing loop while rounds come, gone after
+            GiantCasingBlockEntity m = mc.level.getBlockEntity(GiantImplTest.O) instanceof GiantCasingBlockEntity b ? b : null;
+            boolean firing = GiantImplTest.tick == 255;
+            boolean ok = m != null && (firing ? m.clientFireSound instanceof com.yourname.radaraddon.cannon.giant.client.GiantFireSound : m.clientFireSound == null)
+                    && com.yourname.radaraddon.cannon.giant.client.GiantSounds.burstHold(30, 8) == 8
+                    && com.yourname.radaraddon.cannon.giant.client.GiantSounds.burstHold(30, 2) == 32;
+            GiantImplTest.check(ok, firing ? "S4 firing loop on while the rounds come" : "S4 firing loop ended after the trigger went off",
+                    "loop " + (m == null || m.clientFireSound == null ? "none" : m.clientFireSound.getClass().getSimpleName()) + ", last round at "
+                            + (m == null ? "-" : m.clientLastShot) + ", rotor " + (m == null ? "-" : m.clientRpm));
+        }
         if (GiantImplTest.tick == 20 && !s3) {                               // S3: ROT-1 burst sounds resolve on the client
             s3 = true;
             StringBuilder miss = new StringBuilder();
-            for (String n : new String[]{"rotary_cannon_burst_start", "rotary_cannon_burst_loop", "rotary_cannon_burst_stop", "rotary_giant_spin"}) {
+            for (String n : new String[]{"rotary_cannon_burst_start", "rotary_cannon_burst_loop", "rotary_cannon_burst_stop", "rotary_giant_spin",
+                    "rotary_giant_spin_start", "rotary_giant_spin_stop", "rotary_giant_fire_start", "rotary_giant_fire_loop", "rotary_giant_fire_end"}) {
                 var ev = mc.getSoundManager().getSoundEvent(new net.minecraft.resources.ResourceLocation("radaraddon", n));
                 if (ev == null || ev.getSound(net.minecraft.util.RandomSource.create()) == net.minecraft.client.sounds.SoundManager.EMPTY_SOUND) miss.append(n).append(' ');
             }
-            GiantImplTest.check(miss.length() == 0, "S3 ROT-1 burst sounds and the giant's resolve on the client", miss.length() == 0 ? "all 4" : "missing " + miss);
+            GiantImplTest.check(miss.length() == 0, "S3 ROT-1 burst sounds and the giant's (GAU-8) resolve on the client", miss.length() == 0 ? "all 9" : "missing " + miss);
         }
         if (!GiantImplTest.MOUNT && !GiantImplTest.PHASE2 && GiantImplTest.tick == 250 && !s2) {      // S2: rotor loop at full speed
             s2 = true;

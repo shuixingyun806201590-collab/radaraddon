@@ -52,6 +52,10 @@ public class GiantCasingBlockEntity extends BlockEntity implements ITransformabl
     /** Client only: the loaded mask last seen (-1 = not yet; a new bit = a shell fed) and the rotor loop playing for this gun. */
     public int clientMask = -1;
     public Object clientSound;
+    /** Client only: rotor speed last tick (NaN = not yet), game time of the newest round seen (-1 = none), the firing loop. */
+    public float clientRpm = Float.NaN;
+    public long clientLastShot = -1;
+    public Object clientFireSound;
 
     public GiantCasingBlockEntity(BlockPos pos, BlockState state) {
         super(GiantRegistry.CASING_BE.get(), pos, state);

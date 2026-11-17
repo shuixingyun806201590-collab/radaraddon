@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """ROT-2b giant rotary cannon sounds, synthesised here (original, CC0; nothing sampled).
 
-  spin  2.0 s seamless loop: low machine hum, gear whine, 8 bolt clacks per loop (= 4/s at 30 rpm, pitch 1.0; the
-        game plays it at pitch 0.5 + 0.5 * rpm / 30 and volume rpm / 30, so spin-up / run-down follow the rotor)
+  spin  (no longer installed: the rotor loop is War Thunder's GAU-8 rotor since 11-17, tools/ai/rotary/install_gau8_sounds.py;
+        kept here for reference) 2.0 s seamless loop: hum, gear whine, 8 bolt clacks per loop
   feed  0.35 s: a shell dropping into the column (thud + short metal ring + the tray latch)
   dry   0.20 s: the firing pin falling on an empty column (only once the magazine is empty)
 The firing report itself stays CBC's big-cannon sound. Mono (positional). Needs numpy and ffmpeg with libvorbis.
@@ -93,7 +93,7 @@ def dry():
     return 0.8 * s / np.abs(s).max()
 
 
-SOUNDS = {'spin': spin, 'feed': feed, 'dry': dry}
+SOUNDS = {'feed': feed, 'dry': dry}                     # spin: see the docstring
 
 
 def write_ogg(samples, path):
@@ -117,8 +117,6 @@ def main():
         s = fn()
         write_ogg(s, OUT / f'{name}.ogg')
         print(f'{name}: {len(s) / SR:.2f} s, peak {np.abs(s).max():.2f}, rms {np.sqrt((s ** 2).mean()):.3f}')
-    a = spin()                                              # loop seam check: end -> start jump vs. typical step
-    print('spin seam jump %.4f, median step %.4f' % (abs(a[0] - a[-1]), np.median(np.abs(np.diff(a)))))
 
 
 if __name__ == '__main__':
