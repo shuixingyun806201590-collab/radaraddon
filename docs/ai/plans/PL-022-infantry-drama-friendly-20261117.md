@@ -155,7 +155,7 @@
    - NPC 用单独的伤害表；
    - 友方的弹不带 `CampaignSource` 标记（否则敌兵免伤，`CampaignBases` 也会把它当战役自己的弹）；
    - "射线上有己方就不开火"要包括主人和所有玩家。
-3. **友伤**：友方兵不伤玩家。主人误伤自己的兵怎么处理，写卡时问用户。
+3. **友伤**：友方兵不伤玩家。玩家（含主人）打到友方兵时**照常受伤**，不免疫、不减半（用户 11-17 拍板）。
 4. **情报**：友方兵不写城镇记忆 `SiegeInfantry.sighted`，也不报给 GV-21 共享视野 `SiegeSightings`。`campaign/siege` 归 SIEGE 会话，接口变更要通知它。重构 `SiegeInfantry` 时不改坏 CZ-G 的反攻分支，验收里要跑 `test_siege_*`。
 5. **玩家位置**（TK-004）：只经 `CampaignIntel.playerPos` 或 `CrewSeats.worldPos` 拿，并且过 `inWorld`。主人坐在船上时跟随进入原地待命，不朝主人坐标寻路。准星指到的方块如果是船坞坐标，先换成世界坐标，换不了就拒绝。
 6. **绕开停放船体**（TK-019）：地面寻路遇到停放的 VS 船体时，用 `HullDetour` 绕行。

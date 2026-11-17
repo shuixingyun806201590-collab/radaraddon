@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的接口已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：草稿（PL-022 审卡 M9 / M10 已改；协议 a/b 与 CREW 会话待定）；等 SOLDIER-4D2 和 PA-1 都合线后开工
+- 状态：草稿（PL-022 审卡 M9 / M10 已改；协议与 CREW 会话已定 a）；等 SOLDIER-4D2 和 PA-1 都合线后开工
 - 来源：策划卡 [PL-022](../plans/PL-022-infantry-drama-friendly-20261117.md)（用户 11-17 拍板：方案 B，4E 给 CREW 会话）
 - 执行：CREW 会话（session_01AcTM7PVjPjDZbNL42FkLrE），Claude Opus 5.5 / 高；允许替代：无
 - 准入：能推送 GitHub；能跑 `test_ground_campaign` 和 crew 的离线检查
@@ -49,9 +49,15 @@
 - **大机舱**：用 PA-1 的 `ParaBoarding` 载体。
 - **命令轮**：`CrewWheel` + `CrewWheelModel`；通道 `radaraddon:crew` 协议 "1"，`CrewOrderPacket` 的 op 1–5 由 `CrewCommandOps` 校验。
 
-**待定（soldier 会话已把命令清单发给 CREW 会话）**：
-1. 新操作码"进攻指点"（6）和"清房 / 清战壕"（7）：选 a（协议升到 2）还是 b（不升，服务端按实体类型分派，旧端按范围检查丢弃）。定下后改下面第 5 条。
-2. 下面第 1、3、4 条的 `CrewOwned` / `CrewCallables`：如果 `CrewKinds.isCrew` 加一类就能覆盖"认人"和"叫人"，就不新增这两个类，以 CREW 会话的结构为准。必须保证的只有一条：**友方兵只分到 ROLE_OTHER 座**。
+**已定（CREW 会话 11-17 回复）**：
+1. **协议选 a**：`radaraddon:crew` 从 "1" 升到 "2"。包字段不变，只新增两个操作码：op 6 进攻指点（带 pos）、op 7 清房 / 清战壕（带 pos）。`CrewCommandOps` 按实体类型分派；乘员收到 6/7 时丢弃并记日志。`CrewNetwork` 注释和 TK-018 #14 由 CREW 会话在本卡里改。
+2. **"友方兵只分 ROLE_OTHER"目前不成立，由本卡补上**：
+   - 现状：`CrewSeatAssign.assign` 按驾驶 → 炮手 → 车长 → 其他的顺序给最近的人分座，不看这个人能坐哪种座。
+   - 补法：`CrewAssignCrew` 加"允许的座位角色"掩码，旧构造等于全部允许；`assign` 跳过不允许的组合。
+   - 掩码由 `CrewKinds.allowedRoles(entity)` 给：CrewMember 和 TAOV 乘员全部允许，友方兵只允许 ROLE_OTHER（运兵座 `troop_seat`）。
+   - `CrewKinds.isCrew` 加一类友方兵；`CrewOwned` / `CrewCallables` 是否新增，以 CREW 会话的结构为准。
+3. **已知，待用户定**：P1 乘员现在也会坐运兵座（ROLE_OTHER 对所有人开放）。是否限制等用户决定，不在本卡改。
+4. 大机舱（运兵船、运输机机舱）走 `ParaBoarding` 载体，那条路径本来就只认 `troop_seat`。
 
 文件范围：`crew/CrewOwned`（新增）、`crew/CrewCallables`（新增）、`crew/CrewBoarding`、`crew/CrewCommandOps`、`crew/CrewCommandRules`、`crew/CrewOrderPacket`、`crew/CrewNetwork`、`para/ParaBoarding`、`para/ParaEvents`。这些都归 CREW 会话。soldier 会话那一侧（实体实现接口、注册叫人来源、大脑让出）在 4D2 里做。
 
@@ -71,7 +77,7 @@
 5. **命令轮**：
    - 友方兵出现在同一个命令轮里，用已有的操作码：跟随、驻守、指点、下车、解散。
    - 客户端对"主人是自己"的友方兵打开命令轮，主人字段由 4D2 的实体同步数据提供。
-   - "进攻此点""清这栋房"两个新操作码加进 `CrewCommandRules`，crew 通道协议 1→2，写进 TK-018 和 `CrewNetwork` 注释。服务端对非友方兵收到这两个操作码一律拒绝。
+   - 新操作码 6（进攻指点）、7（清房 / 清战壕）加进 `CrewCommandRules`；crew 通道协议 1→2，写进 TK-018 #14 和 `CrewNetwork` 注释。服务端只对友方兵执行这两个操作码，其他实体收到一律丢弃并记日志。
 6. **坐着不作战，读档对账**：
    - 坐运兵座或骑载体期间，士兵大脑整个让出（4D2：`canUse` 判 `CrewOrders.has(uuid)`、座位、载体）。
    - 读档后照 PA-1 的载体规则对账：找不到登机单就按 PA-1 3.2-6 回落到世界点，不复制。
@@ -79,6 +85,7 @@
 7. 明确不做：坐在车上开火、伞降和绳降（PC/RP 卡）、驾驶和炮手席位。
 
 ## 4 验收（不许删改）
+- 分座（离线测试 + 变异）：友方兵 + 空驾驶座 + 空运兵座 → 只进运兵座；只有驾驶座空 → 不分座、提示。
 - 反例：车上只有驾驶、炮手、车长座时，友方兵不上车，提示"没有座位"；三职座的预约没被动过。
 - 协议：crew 通道协议是 2；旧客户端（协议 1）连接时被握手拒绝，不会解析错包。
 - 回归测试：一个非 `CrewMember` 的 `CrewOwned` 测试替身，在旧代码上 `allOff` 不会让它下车（失败），新代码上会。测试调用真实的 `CrewBoarding` 规则类，不靠 grep。
