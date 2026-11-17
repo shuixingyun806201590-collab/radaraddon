@@ -1,0 +1,13 @@
+package com.yourname.radaraddon.bread.init;
+
+import net.minecraft.core.particles.ParticleType;
+import net.minecraft.core.particles.SimpleParticleType;
+import net.minecraftforge.registries.DeferredRegister;
+import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraftforge.registries.RegistryObject;
+
+/** LANCE self-test stand-in: only the bread white smoke the lance uses (same id as the real registry). */
+public class MianbaosModernwarfareModParticleTypes {
+	public static final DeferredRegister<ParticleType<?>> REGISTRY = DeferredRegister.create(ForgeRegistries.PARTICLE_TYPES, "radaraddon");
+	public static final RegistryObject<SimpleParticleType> WHITETRAILSMOKE_1 = REGISTRY.register("whitetrailsmoke_1", () -> new SimpleParticleType(true));
+}

@@ -1,0 +1,76 @@
+package com.yourname.radaraddon.selftest;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.MapColor;
+import net.minecraftforge.common.capabilities.Capability;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
+import net.minecraftforge.common.util.LazyOptional;
+import net.minecraftforge.energy.EnergyStorage;
+import net.minecraftforge.energy.IEnergyStorage;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.registries.DeferredRegister;
+import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraftforge.registries.RegistryObject;
+
+/** LANCE self-test only: a passive FE battery block (like a creative battery that does not push) next to the CBC mount. */
+public final class TestBattery {
+	public static final DeferredRegister<net.minecraft.world.level.block.Block> BLOCKS = DeferredRegister.create(ForgeRegistries.BLOCKS, "radaraddon");
+	public static final DeferredRegister<BlockEntityType<?>> BES = DeferredRegister.create(ForgeRegistries.BLOCK_ENTITY_TYPES, "radaraddon");
+	public static final RegistryObject<Block> BLOCK = BLOCKS.register("test_battery", BatteryBlock::new);
+	@SuppressWarnings("unchecked")
+	public static final RegistryObject<BlockEntityType<BatteryBE>> BE = BES.register("test_battery", () -> {
+		BlockEntityType<BatteryBE>[] box = new BlockEntityType[1];
+		box[0] = BlockEntityType.Builder.of((p, s) -> new BatteryBE(box[0], p, s), BLOCK.get()).build(null);
+		return box[0];
+	});
+
+	private TestBattery() {}
+
+	public static void register(IEventBus bus) {
+		BLOCKS.register(bus);
+		BES.register(bus);
+	}
+
+	public static final class BatteryBlock extends Block implements EntityBlock {
+		public BatteryBlock() {
+			super(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_LIGHT_GREEN).strength(-1f, 3600000f));
+		}
+
+		@Override
+		public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+			return new BatteryBE(BE.get(), pos, state);
+		}
+	}
+
+	public static final class Store extends EnergyStorage {
+		public Store() { super(50_000_000, 0, 1_000_000, 0); }
+		public void set(int e) { energy = Math.max(0, Math.min(capacity, e)); }
+	}
+
+	public static final class BatteryBE extends BlockEntity {
+		public final Store store = new Store();
+		private final LazyOptional<IEnergyStorage> lazy = LazyOptional.of(() -> store);
+
+		public BatteryBE(BlockEntityType<?> type, BlockPos pos, BlockState state) {
+			super(type, pos, state);
+		}
+
+		@Override
+		public <T> LazyOptional<T> getCapability(Capability<T> cap, Direction side) {
+			return cap == ForgeCapabilities.ENERGY ? lazy.cast() : super.getCapability(cap, side);
+		}
+
+		@Override
+		public void invalidateCaps() {
+			super.invalidateCaps();
+			lazy.invalidate();
+		}
+	}
+}

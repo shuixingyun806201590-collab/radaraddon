@@ -1,0 +1,8 @@
+package com.yourname.radaraddon.client;
+
+/** LANCE self-test stand-in: no shader-pack smoke light adjustment. */
+public final class PackSmokeLight {
+	private PackSmokeLight() {}
+
+	public static int of(int light) { return light; }
+}

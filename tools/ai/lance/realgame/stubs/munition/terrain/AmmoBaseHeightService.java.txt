@@ -1,0 +1,18 @@
+package com.yourname.radaraddon.munition.terrain;
+
+import net.minecraft.server.level.ServerLevel;
+
+/** LANCE self-test stand-in: the base-height service is off (AmmoChunkLeases only drains/prepares it when enabled). */
+public final class AmmoBaseHeightService {
+	private AmmoBaseHeightService() {}
+
+	static void drain(ServerLevel level) {}
+
+	static boolean enabled() {
+		return false;
+	}
+
+	static void prepare(ServerLevel level) {}
+
+	static void setEnabled(boolean on) {}
+}
