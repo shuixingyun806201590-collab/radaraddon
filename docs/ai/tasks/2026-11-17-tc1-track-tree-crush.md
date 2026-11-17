@@ -112,7 +112,7 @@ u > 0.5 m/s 且 E ≥ C 才倒；粗细 > 4（普通）/ 16（巨型）永不倒
 - 游戏内检查项（交整合卡清单）：VS 坦克真车开进原版森林（细树 / 粗树 / 林子连片）、擦边倒向、光影包下倒树可见、多人另一玩家中途进视距看到同一角度、专用服。
 
 ## 5 自检
-- [x] 已推送，提交号：见第 6 段末（`feat/track-tree-crush`）
+- [x] 已推送，提交号：`ead00025f`（`feat/track-tree-crush`；本行所在的卡片补记提交在其后）
 - [x] 编译：`vehicle/tree/**` 对真 Forge 47.2.0 官方名类路径 javac 0 错（容器台架 `compile.sh`）；改动的 `TrackCrushPlan/Service/Level`、`TrackHullSampler`、
   `RadarAddonMod` 用全源码 `-sourcepath` javac：共 12481 错（容器缺 CBC / VS / Create 等 jar），**逐文件与基线 `b76003c7d` 完全相同**，改动文件 0 错
 - [x] 测试：`test_track_tree.py` 104/104、`test_track_crush.py` 157/157、`test_track_giant.py` 163/163、`test_track_giant_terrain.py` 75/75、
