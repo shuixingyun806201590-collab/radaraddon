@@ -61,6 +61,30 @@ public final class LimbPose {
 		return jumping ? LimbJoints.SERVO_SPRINT : moving && gap < SETTLED_GAP ? PITCH_SERVO : LimbGait.STAND_SPEED;
 	}
 
+	/**
+	 * R3e: standing up, an arched leg folds its ankle first: while the ankle is more than this (deg) from its target, hip
+	 * and knee hold where they are ({@link #foldFirst}).
+	 */
+	public static final double ARCH_FOLD_FIRST = 40.0;
+
+	/**
+	 * R3e: an arched leg standing ({@code values} / {@code targets}: {pitch, yaw, ...} per joint) folds its ankle before its
+	 * hip and knee move: every joint at the stand's speed, the hip and knee were there long before the ankle (132° of it
+	 * from straight), the leg half folded reached past the stand and threw the body up (offline from lying 6.12 for a 5.13
+	 * stand, real client 6.03; joints arriving together 5.97 - straight in joint space the foot still passes 6.0 under the
+	 * hip; hip and knee from the ankle within 40°: 5.25, standing in 5 s; within 20°: 5.18 but the body sank back to 3.6
+	 * while the ankle folded on, 9 s; within 60°: 5.81). Other legs (and a jump) as ever.
+	 */
+	public static void foldFirst(LimbLeg leg, double[] values, double[] targets) {
+		if (leg == null || !leg.arch() || values == null || targets == null || values.length < 5 || targets.length < 5) {
+			return;
+		}
+		if (Math.abs(targets[4] - values[4]) > ARCH_FOLD_FIRST) {
+			targets[0] = values[0];
+			targets[2] = values[2];
+		}
+	}
+
 	/** The largest gap (deg) between {@code values} and {@code targets} (as many as both have). */
 	public static double gap(double[] values, double[] targets) {
 		double g = 0.0;
@@ -161,19 +185,20 @@ public final class LimbPose {
 	 */
 	public static double pitchMax(double[] footAlong, LimbLeg[] legs, boolean walking) {
 		double lo = Double.POSITIVE_INFINITY, hi = Double.NEGATIVE_INFINITY, range = Double.POSITIVE_INFINITY;
+		double room = walking ? LimbAdapt.LIFT_ROOM : PITCH_ROOM;
 		for (int i = 0; i < footAlong.length && i < legs.length; i++) {
 			if (!Double.isFinite(footAlong[i]) || legs[i] == null) {
 				continue;
 			}
 			lo = Math.min(lo, footAlong[i]);
 			hi = Math.max(hi, footAlong[i]);
-			range = Math.min(range, LimbAdapt.REACH * legs[i].length() - LimbAdapt.hMin(legs[i]));
+			range = Math.min(range, LimbAdapt.slopeRoom(legs[i], room));   // R3e: about where it stands
 		}
-		double span = hi - lo, room = walking ? LimbAdapt.LIFT_ROOM : PITCH_ROOM;
+		double span = hi - lo;
 		if (!(span > 2.0 * LimbWalkPlan.MIDDLE) || !Double.isFinite(range)) {
 			return 0.0;
 		}
-		return Math.min(walking ? PITCH_WALK_CAP : PITCH_CAP, Math.toDegrees(Math.atan(Math.max(0.0, range - room) / span)));
+		return Math.min(walking ? PITCH_WALK_CAP : PITCH_CAP, Math.toDegrees(Math.atan(Math.max(0.0, range) / span)));
 	}
 
 	// ---- jump ------------------------------------------------------------------------------------------------------------
@@ -182,6 +207,13 @@ public final class LimbPose {
 	public static final int CROUCH = 1, PUSH = 2, AIR = 3;
 	/** The rise (blocks: the body above its stand at the top) asked by default, at least, at most. */
 	public static final double JUMP_DEFAULT = 1.5, JUMP_MIN = 0.3, JUMP_MAX = 2.0;
+	/**
+	 * R3e: the push stretches the legs at most this share of the rise asked, the rest is flight: a leg with room to spare
+	 * stretched all of it and hardly left the ground (offline an arched 2/3/5 leg, 4.1 from its stand to its reach: asked
+	 * 1.5, it rose 4.1, 0.15 s in the air, and stood on at the top). A plain leg's reach is under it (a 6-block leg: 0.52
+	 * of 1.0 - 2.0 asked).
+	 */
+	public static final double JUMP_UP_SHARE = 0.55;
 	/**
 	 * The push's acceleration (m/s²): planned, at most (a short stroke pushes harder, up to this - every foot's share then
 	 * stays under LimbFootContact#PEAK); the crouch's at most (down, cosine: the feet stay loaded); how far above its fold a
@@ -208,13 +240,13 @@ public final class LimbPose {
 	 * A jump rising {@code rise} blocks above the stand (at its top): {crouch (offset from every leg's own height, ≤ 0), push end
 	 * (offset, ≥ 0), take-off speed (m/s), push acceleration (m/s²), crouch ticks, push ticks, predicted air ticks, the rise
 	 * it makes}. {@code lo} / {@code hi}: how far every leg may go below / above its own height now (the tightest leg's).
-	 * The push ends with every leg stretched as far as {@code hi} allows; the take-off speed makes up the rest of the rise
-	 * (at least {@link #V_MIN}); the crouch is as deep as the push needs at {@link #JUMP_ACCEL} (no deeper than {@code lo};
+	 * The push ends with every leg stretched as far as {@code hi} allows - R3e: at most {@link #JUMP_UP_SHARE} of the rise;
+	 * the take-off speed makes up the rest of the rise (at least {@link #V_MIN}); the crouch is as deep as the push needs at {@link #JUMP_ACCEL} (no deeper than {@code lo};
 	 * a shorter stroke pushes harder, up to {@link #JUMP_ACCEL_MAX}, then the jump is lower).
 	 */
 	public static double[] jumpPlan(double rise, double lo, double hi) {
-		double up = Math.max(0.0, Double.isFinite(hi) ? hi : 0.0), down = Math.min(0.0, Double.isFinite(lo) ? lo : 0.0);
 		double r = Math.max(JUMP_MIN, Math.min(JUMP_MAX, Double.isFinite(rise) ? rise : JUMP_DEFAULT));
+		double up = Math.max(0.0, Math.min(JUMP_UP_SHARE * r, Double.isFinite(hi) ? hi : 0.0)), down = Math.min(0.0, Double.isFinite(lo) ? lo : 0.0);
 		double v = Math.max(V_MIN, Math.sqrt(2.0 * G * Math.max(0.0, r - up))), stroke = up - down;
 		double a = JUMP_ACCEL, s = v * v / (2.0 * a);
 		if (s > stroke) {

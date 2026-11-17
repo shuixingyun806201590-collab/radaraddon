@@ -229,7 +229,7 @@ public final class LimbAdapt {
 				hi = Math.max(hi, along[i]);
 			}
 		}
-		double span = Math.abs(slope) * (hi - lo), room = REACH * leg.length() - hMin(leg) - LIFT_ROOM;
+		double span = Math.abs(slope) * (hi - lo), room = slopeRoom(leg, LIFT_ROOM);
 		double follow = span > 1.0e-6 ? Math.max(0.0, Math.min(1.0, 1.0 - Math.max(0.0, room) / span)) : 0.0;
 		double p = Double.isFinite(pitch) ? pitch : 0.0;
 		double[] pl = {ma, mg, follow * slope + p, 0.0, p};
@@ -315,14 +315,38 @@ public final class LimbAdapt {
 		return Math.max(hMin(leg), Math.min(hMax(leg), h));
 	}
 
-	/** The leg's shortest height: {@link #H_MIN} of it, never more folded than its knee allows. */
+	/**
+	 * The leg's shortest height: {@link #H_MIN} of it, never more folded than its knee allows (R3e: nor an arched leg
+	 * above its band, LimbLeg#foldLimit).
+	 */
 	public static double hMin(LimbLeg leg) {
+		if (leg.arch()) {
+			// R3e: H_MIN of the size it walks as, within its own band (minReach is knee and ankle bent alike, not how it folds)
+			return Math.max(H_MIN * leg.size(), leg.foldLimit());
+		}
 		return Math.max(H_MIN * leg.length(), leg.minReach() + FOLD_MARGIN);
 	}
 
-	/** The leg's longest height. */
+	/** The leg's longest height (R3e: an arched leg's no deeper than its band, LimbLeg#reachLimit). */
 	public static double hMax(LimbLeg leg) {
-		return H_MAX * leg.length();
+		return Math.min(H_MAX * leg.length(), leg.reachLimit());
+	}
+
+	/**
+	 * R3e: the height (blocks) between its farthest-apart feet the legs take up while the body stays level, {@code room}
+	 * kept: from the deepest reach ({@link #reachMax}) to the fold ({@link #hMin}); a leg standing nearer its fold than its
+	 * reach takes the slope about where it stands - the body crouches but never rises - so at most twice its fold room
+	 * (offline an arched 2/3/5 leg, standing 2.3 over its fold and 3.1 under its reach, stayed level up a 27° slope, its
+	 * front legs folded flat with no lift left, and stalled at the third step).
+	 */
+	public static double slopeRoom(LimbLeg leg, double room) {
+		double lo = hMin(leg), hi = reachMax(leg), h = leg.standHeight(), r = hi - lo - room;
+		return h - lo < hi - h ? Math.min(r, 2.0 * (h - lo - room)) : r;
+	}
+
+	/** R3e: the deepest a leg reaches before the body crouches: {@link #REACH} of its length, an arched leg's band at most. */
+	public static double reachMax(LimbLeg leg) {
+		return Math.min(REACH * leg.length(), leg.reachLimit());
 	}
 
 	/**
@@ -366,7 +390,7 @@ public final class LimbAdapt {
 		if (!Double.isFinite(deep)) {
 			return 0.0;
 		}
-		return Math.max(0.0, Math.min(hMax(leg) - hMin(leg), hNom + deep - REACH * leg.length()));
+		return Math.max(0.0, Math.min(hMax(leg) - hMin(leg), hNom + deep - reachMax(leg)));
 	}
 
 	/** Ground samples along a swing's path, between its lift-off and its landing (fractions k / (n + 1), k = 1..n). */

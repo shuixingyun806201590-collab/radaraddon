@@ -118,7 +118,7 @@ public final class LimbChain {
 					}
 				}
 			}
-			hinges.add(new int[] {k, a0, b0, n});
+			hinges.add(new int[] {k, a0, b0, n, h.length > 4 ? h[4] : 0});   // R3e: [4] wide-angle joint
 			int next = -1;
 			for (int s = k + n; ; s++) {
 				int lk = c.kind(s, 0, 0);

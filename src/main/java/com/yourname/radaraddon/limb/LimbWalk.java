@@ -49,7 +49,7 @@ public final class LimbWalk {
 					continue;
 				}
 				for (BlockEntity be : chunk.getBlockEntities().values()) {
-					if (be instanceof LimbBaseBlockEntity b && b.assembled() && b.leg() != null && box.contains(b.getBlockPos().getCenter())
+					if (be instanceof LimbBaseBlockEntity b && b.assembled() && b.leg() != null && b.legUsable() && box.contains(b.getBlockPos().getCenter())
 							&& VsPhysics.shipId(VsPhysics.shipAt(level, b.getBlockPos())) == id) {
 						out.add(b);
 					}
@@ -206,6 +206,20 @@ public final class LimbWalk {
 		return legs.isEmpty() ? none(level, pos) : "[limb] " + n + " legs stopping";
 	}
 
+	/**
+	 * LIMB-4 calls this (server) after the leg whose base is at {@code pos} became unusable (LimbDamage#usable): the walk's
+	 * other legs stop and stand on what is left (re-planning the walk on the rest: LIMB-3 R3e). A leg left standing or lying
+	 * changes nothing.
+	 */
+	public static String legLost(ServerLevel level, BlockPos pos) {
+		List<LimbBaseBlockEntity> legs = legs(level, pos);
+		boolean walking = false;
+		for (LimbBaseBlockEntity b : legs) {
+			walking |= b.walking();
+		}
+		return walking ? stop(level, legs.get(0).getBlockPos()) : "[limb] " + legs.size() + " legs left";
+	}
+
 	/** Every leg's joints back to 0; the feet come off when there (the body goes down on its belly). */
 	public static String relax(ServerLevel level, BlockPos pos) {
 		List<LimbBaseBlockEntity> legs = legs(level, pos);
@@ -280,7 +294,7 @@ public final class LimbWalk {
 			}
 			double h = b.heightNow();
 			lo = Math.max(lo, LimbAdapt.hMin(l) + LimbPose.CROUCH_MARGIN - h);
-			hi = Math.min(hi, LimbAdapt.REACH * l.length() - h);
+			hi = Math.min(hi, LimbAdapt.reachMax(l) - h);
 		}
 		double[] p = LimbPose.jumpPlanOf(LimbPose.jumpPlan(rise, lo, hi));
 		if (p == null) {
