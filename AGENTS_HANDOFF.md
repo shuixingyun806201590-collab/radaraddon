@@ -35,6 +35,7 @@
 
 - 机械肢 / Claude 履带会话：[LIMB-1](docs/ai/tasks/2026-11-16-limb1-finger.md)+[LIMB-2](docs/ai/tasks/2026-11-16-limb2-hinges.md)+[LIMB-3 步行机](docs/ai/tasks/2026-11-17-limb3-walker.md)（R3a、R3b 80 km/h、R3c 俯仰/跳跃、R3d-1 任意搭法 4/6/8/N 足已推；余项：侧向腿、双足/三足、坑与墙）`feat/mech-limb` 待合；共享文件改动见各卡头（吊机行为不变）。容器真机已验。
 - CREW/Opus：[P1卡](docs/ai/tasks/2026-11-17-crew-p1-npc.md)已合 integrate；共享:`VsPhysics`删船监听(只加)、mixins json 1行
+- GRP-1 钩锁炮 / Claude（session_01AcTM7PBK7ujiyuffYrC6zX）：[卡](docs/ai/tasks/2026-11-17-grp1-grapple-cannon.md) `feat/grapple-cannon`@3bbf25187，A 期审过，B-a 首审中；共享：RadarAddonMod、NavalCbcBridge、VsPhysics、WeaponFlightChunkSupport、mixin/cbc/MixinBigCannonNavalMunition（钩弹装填）、chunkload_weapons.json、lang。
 
 ## 发布
 - 三包/协议：[记录](docs/ai/deploy-log.md)，核对[G5](docs/ai/tasks/2026-10-14-cr-g5-deployed-jar.md)。
