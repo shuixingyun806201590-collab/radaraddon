@@ -66,7 +66,7 @@ public final class LimbCommands {
 				.then(Commands.literal("turn")
 						.then(Commands.argument("degps", DoubleArgumentType.doubleArg(-90.0, 90.0)).executes(c -> walker(c, "turn"))))
 				.then(Commands.literal("walk")
-						.then(Commands.argument("mps", DoubleArgumentType.doubleArg(0.05, 5.0))
+						.then(Commands.argument("mps", DoubleArgumentType.doubleArg(0.05, 30.0))
 								.executes(c -> walker(c, "trot"))
 								.then(Commands.argument("pattern", StringArgumentType.word())
 										.suggests((c, b) -> b.suggest("trot").suggest("crawl").buildFuture())

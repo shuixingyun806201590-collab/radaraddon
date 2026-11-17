@@ -73,6 +73,18 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 	static final double CTL_SETTLED_EPS = 1.0e-4;
 	/** Ground is looked for from this far above the foot centre down to this far below it (blocks). */
 	static final double GROUND_UP = 1.0, GROUND_DOWN = 3.0;
+	/**
+	 * R3b: how long (s) the ship's physics may run ahead of / behind the server's pose of it: a walker at v m/s publishes a
+	 * foot grid reaching 1 + v · this columns out (at most {@link #GRID_REACH_MAX}; 1 = R2's 3 x 3 up to 10 m/s).
+	 */
+	static final double GRID_LEAD_SECONDS = 0.1;
+	static final int GRID_REACH_MAX = 4;
+
+	/** R3b: the foot grid's reach (columns) for a walk at {@code speed} m/s. */
+	static int gridReach(double speed) {
+		double v = Double.isFinite(speed) ? Math.abs(speed) : 0.0;
+		return Math.max(1, Math.min(GRID_REACH_MAX, 1 + (int) Math.floor(v * GRID_LEAD_SECONDS)));
+	}
 	/** The server sends the joints at least this often (ticks) while one moves (CraneRigFollow assumes ≤ its CAP_TICKS). */
 	static final int SYNC_TICKS = 20;
 	/** Unclaimed parts are looked up this often (ticks), the client within this far of where the part should be (RIG-S1). */
@@ -509,7 +521,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 			ctl.apply(g);
 		}
 		double[] t = LimbGait.targets(g, ticks, stopTicks, l, hinges.length);
-		double speed = pattern == LimbGait.STAND ? LimbGait.STAND_SPEED : LimbGait.WALK_SPEED;
+		double speed = pattern == LimbGait.STAND ? LimbGait.STAND_SPEED : LimbGait.walkSpeed(g, l);   // R3b: a sprint's servos faster
 		for (int i = 0; i < s.size(); i++) {
 			s.setSpeed(i, speed);
 			s.setTarget(i, i < t.length ? t[i] : 0.0);
@@ -620,10 +632,12 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		footPrev = now;
 		int cx = (int) Math.floor(w.x), cz = (int) Math.floor(w.z);
 		WheelLevelProbe probe = new WheelLevelProbe(sl);
-		double[] tops = new double[9];
-		for (int dz = -1; dz <= 1; dz++) {
-			for (int dx = -1; dx <= 1; dx++) {
-				tops[(dz + 1) * 3 + dx + 1] = probe.top(cx + dx + 0.5, cz + dz + 0.5, w.y + GROUND_UP, w.y - GROUND_DOWN);
+		// R3b: a fast walker's grid reaches further: the physics sees the ship up to GRID_LEAD_SECONDS on (LimbFootSpec#reach)
+		int reach = gridReach(gait != LimbGait.OFF ? gaitSpeed : 0.0), side = 2 * reach + 1;
+		double[] tops = new double[side * side];
+		for (int dz = -reach; dz <= reach; dz++) {
+			for (int dx = -reach; dx <= reach; dx++) {
+				tops[(dz + reach) * side + dx + reach] = probe.top(cx + dx + 0.5, cz + dz + 0.5, w.y + GROUND_UP, w.y - GROUND_DOWN);
 			}
 		}
 		ind.putFoot(new LimbFootSpec(worldPosition.asLong(), prev, now, LimbLeg.RADIUS, cx, cz, tops, System.nanoTime(), groundRef,

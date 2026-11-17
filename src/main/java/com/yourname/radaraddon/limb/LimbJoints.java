@@ -19,15 +19,36 @@ public final class LimbJoints {
 	/**
 	 * LIMB-3 R2: a limb joint's top speed (deg/s; the crane's servo stops at 180). R3: 600 - over the walk plan's
 	 * {@link #PLAN_SPEED}, room for what the ground asks on top of the gait (lifting over an obstacle, a foot link going
-	 * upright; offline on terrain variants 95% through at 600, 91% at 500, 76% at 400 with the R3 posture).
+	 * upright; offline on terrain variants 95% through at 600, 91% at 500, 76% at 400 with the R3 posture). A walk's
+	 * servos run at this ({@link #servoSpeed}); R3b the sprint up to {@link #SERVO_SPRINT}.
 	 */
 	public static final double SPEED_MAX = 600.0;
+	/**
+	 * R3b (user 11-17 「他最快必须跑到80km/h」): the joints of a full sprint, planned / servo (deg/s) - a 2/2/2 leg at
+	 * 23 m/s (stride 0.75 of the leg, duty 0.5, a 0.38 s cycle, LimbGait#sprint) plans 1600. The servo table's cap
+	 * ({@link #fresh}) is SERVO_SPRINT; walks below the sprint keep {@link #SPEED_MAX}.
+	 */
+	public static final double PLAN_SPRINT = 1600.0, SERVO_SPRINT = 2000.0;
 	/**
 	 * LIMB-3 R2/R3: the joint speed (deg/s) a walk is planned for (LimbGait#JOINT_TICK_MAX; a three-link leg at 5 m/s needs
 	 * 400 with its foot under the hip - at 360 the plan stopped at 4.8 m/s; R3 with the foot out 360 makes 5.0, 330 4.83,
 	 * offline) - below {@link #SPEED_MAX} so the servos keep up with the ground.
 	 */
 	public static final double PLAN_SPEED = 400.0;
+
+	/** R3b: the joint speed (deg/s) a walk is planned for, {@code sprint} 0..1 of the way into the sprint (LimbGait#sprint). */
+	public static double planSpeed(double sprint) {
+		return PLAN_SPEED + (PLAN_SPRINT - PLAN_SPEED) * clamp01(sprint);
+	}
+
+	/** R3b: a walking joint's servo speed (deg/s), {@code sprint} 0..1 of the way into the sprint. */
+	public static double servoSpeed(double sprint) {
+		return SPEED_MAX + (SERVO_SPRINT - SPEED_MAX) * clamp01(sprint);
+	}
+
+	private static double clamp01(double x) {
+		return Double.isFinite(x) ? Math.max(0.0, Math.min(1.0, x)) : 0.0;
+	}
 
 	private LimbJoints() {}
 
@@ -36,7 +57,7 @@ public final class LimbJoints {
 		int[] kinds = new int[2 * joints];
 		java.util.Arrays.fill(kinds, CraneRigLayout.ROOT);
 		CraneRigServo s = new CraneRigServo(kinds, new int[0]);
-		s.setAngleSpeedMax(SPEED_MAX);
+		s.setAngleSpeedMax(SERVO_SPRINT);
 		limit(s);
 		return s;
 	}

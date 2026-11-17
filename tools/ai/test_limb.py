@@ -595,10 +595,10 @@ def main():
     check("LimbLeg.footCell(chain.cells.get(last), chain.hinges[last])" in asm, "assembly finds the foot: the tip cell of the last segment")
     gt = base[base.index("private void gaitTargets("):]
     gt = gt[:gt.index("\n\t}\n")]
-    check("now < gaitStart || gaitStop >= 0L && LimbGait.stopped(stopTicks, gaitRamp)" in gt and "LimbGait.STAND_SPEED : LimbGait.WALK_SPEED" in gt
+    check("now < gaitStart || gaitStop >= 0L && LimbGait.stopped(stopTicks, gaitRamp)" in gt and "LimbGait.STAND_SPEED : LimbGait.walkSpeed(g, l)" in gt
           and "if (server && gaitStop >= 0L)" in gt and 'g.contains("A", Tag.TAG_DOUBLE) ? g.getDouble("A") : gaitCycle' in base,
           "gait: standing until the shared start tick, slowing down over a cycle after a stop (then the server ends the walk); 20 / 180 deg/s "
-          "(R2: over the walk's ramp, LimbGait#rampTicks - an R1 walk without the key keeps its cycle; the walking speed 400 deg/s)")
+          "(R2: over the walk's ramp, LimbGait#rampTicks - an R1 walk without the key keeps its cycle; the walking speed 400 deg/s; R3b: a sprint's servos faster, LimbGait#walkSpeed)")
     check("if (assembled && servo != null && gait == LimbGait.OFF)" in base and base.count("endGait();") >= 3,
           "redstone does not fight a gait; a manual joint / all / speed command ends it (the feet stay)")
     w3 = base[base.index("protected void write("):base.index("protected void read(")]
@@ -675,6 +675,17 @@ def main():
           "R3 walk start waits for the legs to reach the walk's own stand (feet out, foot links upright)")
     check("ctl.asked = heading.rate != 0.0;" in base and base.index("ctl.asked = heading.rate != 0.0;") < base.index("ctl.steer(g);"),
           "R3 client steers with the server's tight-turn allowance (a turn asked)")
+    # ---- R3b (user 11-17 「他最快必须跑到80km/h」) wiring ----
+    check('Commands.argument("mps", DoubleArgumentType.doubleArg(0.05, 30.0))' in cm3,
+          "R3b walk command takes up to 30 m/s (the plan stops where the joints keep up; 80 km/h = 22.2)")
+    check("LimbGait.walkSpeed(g, l)" in base and "s.setAngleSpeedMax(SERVO_SPRINT);" in rd("limb/LimbJoints.java"),
+          "R3b a sprint's servos run faster (both sides from the synced gait; the servo table allows the sprint's speed)")
+    fi3 = rd("vs2/VsFootInducer.java")
+    check("int[] col = LimbFootSpec.windowAt(s.cx, s.cz, p[0], p[2]);" in fi3 and "s.window(col[0], col[1])" in fi3
+          and "int reach = gridReach(gait != LimbGait.OFF ? gaitSpeed : 0.0), side = 2 * reach + 1;" in base
+          and "1 + (int) Math.floor(v * GRID_LEAD_SECONDS)" in base,
+          "R3b feet physics: a fast walker publishes a wider ground grid, the physics takes the 3 x 3 around the foot's own column "
+          "when it is off the centre's (the physics sees the ship further on than the server's pose; up to 10 m/s the R2 3 x 3)")
     pr3 = rd("limb/LimbGroundProbe.java")
     check("LimbLegControl.outAt(g, ramp)" in pr3 and "LimbAdapt.planeAt(pl, LimbLegControl.footAlong(g))" in pr3,
           "R3 ground probe samples the landing with the foot out from under the hip, the slope at the foot's place")

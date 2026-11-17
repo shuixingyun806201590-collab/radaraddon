@@ -60,6 +60,16 @@ public final class LimbGait {
 	 * off the ground). 0.8: the diagonal alone 0.48 s, four feet down 60% of the cycle.
 	 */
 	public static final double DUTY_SLOW = 0.8, Q_CREEP = 0.05, Q_CREEP_FULL = 0.025;
+	/**
+	 * R3b (user 11-17 「他最快必须跑到80km/h」): the sprint, blended in from {@link #Q_RUN} legs per second (just over R1's
+	 * 5 m/s top on a 6-block leg: every walk up to it keeps its plan) to {@link #Q_SPRINT} (its top: 24 m/s on 6-block
+	 * legs): the longest stride up to {@link #STRIDE_SPRINT} of the leg, the joints planned up to LimbJoints#PLAN_SPRINT,
+	 * the speed changing at {@link #ACCEL_SPRINT} above the run. The trot keeps {@link #DUTY_FAST}: real client, a flying
+	 * trot (0.4) at 23 m/s leaned up to 8.5° where it came up to speed, at 0.5 2-3° (offline both ran). The stride alone at
+	 * a long cycle made 5 m/s a 1.6 s lope (R1: 0.4 of the leg pitched the body 7-9°), hence the cycle shortens first (R1)
+	 * and the stride grows only past the run.
+	 */
+	public static final double Q_RUN = 0.85, Q_SPRINT = 4.0, STRIDE_SPRINT = 0.75, ACCEL_SPRINT = 3.0;
 	/** Share of the swing at lift-off / at landing the foot stands still in the ground's frame (only rises / sinks). */
 	public static final double HOLD = 0.12, HOLD_LAND = 0.2;
 	/** R2: the swing's lift profile, sin<sup>p</sup>(π·s): plain, over an obstacle (LimbAdapt#lift). */
@@ -81,7 +91,7 @@ public final class LimbGait {
 	public static final double ACCEL = 1.5;
 	/** Ticks a walk waits after the legs could stand (the body stops bouncing). */
 	public static final int SETTLE_TICKS = 20;
-	/** Joint speeds (deg/s): standing / settling, walking. */
+	/** Joint speeds (deg/s): standing / settling, walking (R3b: a sprint's servos faster, {@link #walkSpeed}). */
 	public static final double STAND_SPEED = 20.0, WALK_SPEED = LimbJoints.SPEED_MAX;
 
 	private LimbGait() {}
@@ -105,6 +115,29 @@ public final class LimbGait {
 		double a = Math.max(0.0, Math.min(1.0, (q - Q_SLOW) / (Q_FAST - Q_SLOW)));
 		double c = Math.max(0.0, Math.min(1.0, (Q_CREEP - q) / (Q_CREEP - Q_CREEP_FULL)));
 		return duty(pattern) + (DUTY_FAST - duty(pattern)) * a + (DUTY_SLOW - duty(pattern)) * c;
+	}
+
+	/** R3b: how far (0..1) a walk at {@code speed} m/s on legs {@code leg} long is into the sprint ({@link #Q_RUN} .. {@link #Q_SPRINT}). */
+	public static double sprint(double speed, double leg) {
+		if (!(leg > 0.0) || !Double.isFinite(speed)) {
+			return 0.0;
+		}
+		return Math.max(0.0, Math.min(1.0, (Math.abs(speed) / leg - Q_RUN) / (Q_SPRINT - Q_RUN)));
+	}
+
+	/** R3b: the longest stride (share of the leg) of a walk at {@code speed} on legs {@code leg} long. */
+	public static double strideMax(double speed, double leg) {
+		return STRIDE_MAX + (STRIDE_SPRINT - STRIDE_MAX) * sprint(speed, leg);
+	}
+
+	/** R3b: the most a joint target may move in a tick (degrees) in the plan of a walk at {@code speed} on legs {@code leg} long. */
+	public static double jointTickMax(double speed, double leg) {
+		return 0.9 * LimbJoints.planSpeed(sprint(speed, leg)) / 20.0;
+	}
+
+	/** R3b: the servo speed (deg/s) of a walking leg {@code leg} long in gait {@code g}: {@link #WALK_SPEED}, a sprint's faster. */
+	public static double walkSpeed(LimbGaitParams g, LimbLeg leg) {
+		return LimbJoints.servoSpeed(leg == null ? 0.0 : sprint(g.speed, leg.length()));
 	}
 
 	/** Phase offset of a leg: {@code front} = ahead of the legs' middle, {@code right} = right of it. */
@@ -220,6 +253,18 @@ public final class LimbGait {
 	/** R2: ticks a walk at {@code speed} (m/s) with this cycle takes to start / stop: a cycle, or what {@link #ACCEL} allows. */
 	public static double rampTicks(double cycleTicks, double speed) {
 		return Math.max(cycleTicks, Double.isFinite(speed) ? 20.0 * Math.abs(speed) / ACCEL : 0.0);
+	}
+
+	/**
+	 * R3b: as above on legs {@code leg} long: up to the run ({@link #Q_RUN} legs per second) at {@link #ACCEL}, the rest at
+	 * {@link #ACCEL_SPRINT} (23 m/s on 6-block legs: 9 s, not 15). The same below the run.
+	 */
+	public static double rampTicks(double cycleTicks, double speed, double leg) {
+		if (!(leg > 0.0) || !Double.isFinite(speed)) {
+			return rampTicks(cycleTicks, speed);
+		}
+		double v = Math.abs(speed), run = Math.min(v, Q_RUN * leg);
+		return Math.max(cycleTicks, 20.0 * (run / ACCEL + (v - run) / ACCEL_SPRINT));
 	}
 
 	/**
