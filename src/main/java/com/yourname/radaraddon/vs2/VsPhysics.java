@@ -535,6 +535,20 @@ public final class VsPhysics {
       return true;
    }
 
+   /**
+    * LIMB-3：步行机脚掌的接地力（VsFootInducer，物理线程逐子步施力，不进存档）。机械肢腿只经此取得。非 LoadedServerShip 返回 null。
+    */
+   @Nullable
+   public static VsFootInducer footController(@Nullable Object ship) {
+      return VsFootInducer.getOrCreate(ship);
+   }
+
+   /** 只查不建。 */
+   @Nullable
+   public static VsFootInducer footControllerIfPresent(@Nullable Object ship) {
+      return VsFootInducer.peek(ship);
+   }
+
    /** EM-1：让这艘船发布甲板快照、接收反作用力（弹射器轨道所在船 / 有飞机站上来的船）。 */
    @Nullable
    public static VsDeckInducer deckController(@Nullable Object ship) {

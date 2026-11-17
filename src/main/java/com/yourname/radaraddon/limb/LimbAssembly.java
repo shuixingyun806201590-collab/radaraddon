@@ -7,17 +7,21 @@ import net.minecraft.network.chat.Component;
 
 /**
  * LIMB-1 / LIMB-2 what an assembly / putting back did: on success the part table (one part entity per moving segment, in
- * order) and each hinge ({k0, a0, b0, n}, LimbChain#hinges); always what to tell the player. Top-level class (server tick data).
+ * order), each hinge ({k0, a0, b0, n}, LimbChain#hinges) and the foot cell ({k, a, b}, LIMB-3 {@link LimbLeg#footCell});
+ * always what to tell the player. Top-level class (server tick data).
  */
 public final class LimbAssembly {
 	@Nullable
 	public final List<UUID> parts;
 	public final int[][] hinges;
+	@Nullable
+	public final int[] foot;
 	public final Component message;
 
-	LimbAssembly(@Nullable List<UUID> parts, int[][] hinges, Component message) {
+	LimbAssembly(@Nullable List<UUID> parts, int[][] hinges, @Nullable int[] foot, Component message) {
 		this.parts = parts;
 		this.hinges = hinges;
+		this.foot = foot;
 		this.message = message;
 	}
 
@@ -26,6 +30,6 @@ public final class LimbAssembly {
 	}
 
 	static LimbAssembly failed(Component message) {
-		return new LimbAssembly(null, new int[0][], message);
+		return new LimbAssembly(null, new int[0][], null, message);
 	}
 }

@@ -568,6 +568,62 @@ def main():
           and "if (nx != was[0] || ny != was[1] || nz != was[2])" in fit
           and "volume.bind();" in flw and "volume.unbind();" in flw and "GlTextureUnit.fromGlEnum(was[3]).makeActive();" in flw,
           "light texture re-allocated only when the size changed, in Flywheel's own format (RG8 / RG / unsigned byte); texture unit restored")
+    # ---- LIMB-3 test walker (user 11-17) wiring; the walk itself: tools/ai/test_limb_walk.py ----
+    tk3 = base[base.index("public void tick() {"):]
+    tk3 = tk3[:tk3.index("\n\t}\n")]
+    check(tk3.index("gaitTargets(s, level.getGameTime(), !client);") < tk3.index("f.tick(s);") < tk3.index("s.step();")
+          and "if (client && f != null && gait == LimbGait.OFF)" in tk3,
+          "walker tick: the gait's targets from this level's game time on both sides before the servo steps; the client "
+          "follows packets only when no gait runs (same game time, same targets)")
+    srv = tk3[tk3.index("if (!client) {"):]
+    check(srv.index("publishFoot(sl, s);") < srv.index("relaxing && !s.moving()") and tk3.index("e.setPose(") < tk3.index("publishFoot(sl, s);"),
+          "walker tick (server): the foot goes to the ship's physics after the parts are posed; relaxed legs take their feet off once still")
+    pf = base[base.index("private void publishFoot("):]
+    pf = pf[:pf.index("\n\t}\n")]
+    check("VsPhysics.shipAt(sl, worldPosition)" in pf and "VsPhysics.footController(ship)" in pf and "VsPhysics.pointToWorld(ship," in pf
+          and ", false)" in pf and "new WheelLevelProbe(sl)" in pf and "System.nanoTime()" in pf and "dropFoot(sl);" in pf
+          and "VsPhysics.wake(ship)" in pf and "getGameTime() % 20L == 0L" in pf,
+          "foot published through VsPhysics only (simulation transform), ground from loaded chunks on the main thread (WheelLevelProbe), "
+          "stamped; not on a ship -> taken off; a walking / rising walker kept awake once a second")
+    tg = base[base.index("private void toggle("):]
+    tg = tg[:tg.index("\n\t}\n")]
+    rm3 = base[base.index("public void remove() {"):]
+    rm3 = rm3[:rm3.index("\n\t}\n")]
+    check(tg.index("dropFoot(sl);") < tg.index("clearTable();") and rm3.index("dropFoot(sl);") < rm3.index("LimbAssembler.disassemble(")
+          and "foot = o.foot == null ? null : o.foot.clone();" in tg,
+          "foot taken off the physics before putting back / when the base breaks; foot cell kept from the assembly")
+    check("LimbLeg.footCell(chain.cells.get(last), chain.hinges[last])" in asm, "assembly finds the foot: the tip cell of the last segment")
+    gt = base[base.index("private void gaitTargets("):]
+    gt = gt[:gt.index("\n\t}\n")]
+    check("now < gaitStart || gaitStop >= 0L && LimbGait.stopped(stopTicks, gaitCycle)" in gt and "LimbGait.STAND_SPEED : LimbGait.WALK_SPEED" in gt
+          and "if (server && gaitStop >= 0L)" in gt,
+          "gait: standing until the shared start tick, slowing down over a cycle after a stop (then the server ends the walk); 20 / 180 deg/s")
+    check("if (assembled && servo != null && gait == LimbGait.OFF)" in base and base.count("endGait();") >= 3,
+          "redstone does not fight a gait; a manual joint / all / speed command ends it (the feet stay)")
+    w3 = base[base.index("protected void write("):base.index("protected void read(")]
+    r3 = base[base.index("protected void read("):]
+    check('NBT_FOOT = "LimbFoot", NBT_GAIT = "LimbGait"' in base and "compound.putIntArray(NBT_FOOT, foot);" in w3
+          and "compound.put(NBT_GAIT, g);" in w3 and w3.index("compound.put(NBT_GAIT, g);") > w3.index("if (!clientPacket) {")
+          and "if (!clientPacket) {\n\t\t\tcompound.put(NBT_GAIT" not in w3 and "compound.contains(NBT_GAIT, Tag.TAG_COMPOUND)" in r3,
+          "leg / gait saved under new keys only (LimbFoot, LimbGait) and sent in the client packet (the client runs the same gait)")
+    lw = rd("limb/LimbWalk.java")
+    wk = lw[lw.index("public static String walk("):lw.index("public static String stop(")]
+    check(wk.index("LimbGait.startDelay(") < wk.index("long start = now + delay;") < wk.index("beginGait(pattern, start,")
+          and "if (b.walking())" in wk and "VsPhysics.shipId(VsPhysics.shipAt(level, b.getBlockPos())) == id" in lw,
+          "walk: one plan, every leg on the same ship, one start tick for all (when the slowest could stand); not while walking")
+    fi = (J / "vs2/VsFootInducer.java").read_text(encoding="utf-8")
+    vp = (J / "vs2/VsPhysics.java").read_text(encoding="utf-8")
+    users = [f.name for f in J.rglob("*.java") if "VsFootInducer.getOrCreate(" in f.read_text(encoding="utf-8") or "VsFootInducer.peek(" in f.read_text(encoding="utf-8")]
+    check("return VsFootInducer.getOrCreate(ship);" in vp and "return VsFootInducer.peek(ship);" in vp and users == ["VsPhysics.java"],
+          f"foot physics only through VsPhysics.footController / footControllerIfPresent - {users}")
+    ap = fi[fi.index("private void step(PhysShip physShip) {"):]
+    check("if (physShip.isStatic())" in fi and "> LimbFootSpec.STALE_NANOS" in ap and "t[0] += dt;" in ap and "s.at(t[0])" in ap
+          and "LimbFootContact.effMass(mass, invI, r," in ap and "LimbFootContact.gains(mass, Math.max(1, n - 1))" in ap
+          and "physShip.applyInvariantForce(" in ap and "physShip.applyInvariantTorque(" in ap and "VsWheelInducer.physicsDt(now)" in ap,
+          "feet physics: none on a frozen ship, stale feet dropped, each foot moved in physics time, effective masses at the foot, "
+          "force and torque about the centre of mass, VS's real step length")
+    cm3 = rd("limb/LimbCommands.java")
+    check(all(f'Commands.literal("{x}")' in cm3 for x in ("stand", "stop", "relax", "legs", "walk")), "walker commands: stand / walk / stop / relax / legs")
     # top-level types only
     for f in sorted((J / "limb").glob("*.java")) + [J / "crane/rig/CranePartOwner.java"]:
         body = re.sub(r"//.*|/\*.*?\*/|\"(?:\\.|[^\"])*\"", "", f.read_text(encoding="utf-8"), flags=re.S)
