@@ -20,7 +20,7 @@ MUTANTS = [
     ("soldier/SoldierRoster.java", "int n = Math.min(SoldierSquads.size(count, players), SoldierSquads.room(alive));", "int n = SoldierSquads.size(count, players);", "queue"),
     ("soldier/SoldierBrain.java", "if (s.yieldTank) return YIELD;", "", "brain"),
     ("soldier/SoldierBrain.java", "lockT >= SoldierKind.VERBA_LOCK", "true", "brain"),
-    ("soldier/SoldierBrain.java", "!s.friendlyInLine && ", "", "brain"),
+    ("soldier/SoldierBrain.java", "SoldierDuel.mayFire(s.stoppedTicks) && !s.friendlyInLine && ", "SoldierDuel.mayFire(s.stoppedTicks) && ", "brain"),
     ("soldier/SoldierShot.java", "bodyAt <= blockAt", "true", "shot"),
     ("soldier/SoldierRoster.java", "if (i != target && holder[i] == FOE && t && touch[target][i]) out.add(i);", "", "queue"),
     ("soldier/SoldierRoster.java", "if (t && holder[target] == FOE) { out.add(target); return out; }", "", "queue"),
@@ -38,7 +38,7 @@ MUTANTS = [
     # SOLDIER-4A
     ("soldier/SoldierPose.java", "return pose >= HOLD && pose <= LAST ? pose : HOLD;", "return pose >= HOLD && pose <= RELOAD ? pose : HOLD;", "soldier4a"),
     ("soldier/SoldierBrain.java", "if (s.duck != SoldierThreats.NONE && !s.seen) return DUCK;", "if (s.duck != SoldierThreats.NONE && !s.target) return DUCK;", "soldier4a"),
-    ("soldier/SoldierBrain.java", "!s.friendlyInLine && s.mayShoot && gun.ready()", "!s.friendlyInLine && gun.ready()", "soldier4a"),
+    ("soldier/SoldierBrain.java", "mayFire(s.stoppedTicks) && !s.friendlyInLine && s.mayShoot && gun.ready()", "mayFire(s.stoppedTicks) && !s.friendlyInLine && gun.ready()", "soldier4a"),
     ("soldier/SoldierShout.java", "if (reply(line)) return true;", "", "soldier4a"),
     ("soldier/SoldierDuck.java", "until = Math.min(first + MAX, Math.max(until, now + BLAST_HOLD));", "until = now + BLAST_HOLD;", "soldier4a"),
     ("soldier/SoldierThreats.java", "return dx * dx + dy * dy + dz * dz <= BLAST_RANGE * BLAST_RANGE;", "return dx * dx + dz * dz <= BLAST_RANGE * BLAST_RANGE;", "soldier4a"),

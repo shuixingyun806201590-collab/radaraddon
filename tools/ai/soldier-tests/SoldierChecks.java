@@ -1220,7 +1220,11 @@ public final class SoldierChecks {
         check(bw.wantsShot(sw), "4a: ready and seen: shot ray");
         SoldierSense nothing = new SoldierSense();
         check(!bw.wantsShot(nothing), "4a: ready, nothing seen, no suppression: no shot ray");
-        check(!new SoldierBrain(SoldierKind.RPG).wantsShot(sw) && !new SoldierBrain(SoldierKind.VERBA).wantsShot(sw), "4a: launchers cast no shot ray");
+        for (int kind : new int[]{SoldierKind.RPG, SoldierKind.VERBA}) {
+            SoldierBrain bl = new SoldierBrain(kind);
+            bl.gun.raised = SoldierKind.RAISE;
+            check(bl.gun.ready() && !bl.wantsShot(sw), "4a: launchers cast no shot ray (ready, target seen) kind " + kind);
+        }
         check(SoldierPose.frame(SoldierPose.AIM, SoldierPose.AIM, 1, 0, 0)[1] == SoldierPose.SHOULDERED, "4a: fallback sign (aim after aim) does not re-raise");
     }
 
