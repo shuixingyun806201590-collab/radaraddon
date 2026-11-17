@@ -104,7 +104,6 @@ public final class LimbWalk {
 				default -> "[limb] no legs";
 			};
 		}
-		LimbWalkPlan stand = plan(legs, LimbGait.STAND, 0.0, walkFacing);
 		long now = level.getGameTime();
 		int delay = 0;
 		for (int i = 0; i < legs.size(); i++) {
@@ -114,8 +113,10 @@ public final class LimbWalk {
 			if (s == null || leg == null) {
 				return none(level, pos);
 			}
-			double[] t = LimbGait.targets(LimbGait.STAND, 0, -1, Double.POSITIVE_INFINITY, 0, 1, stand.stride, stand.lift, stand.height[i], leg,
-					b.jointCount());
+			// where the legs stand before the start (R3: the walk's own stand - feet out, foot links upright)
+			LimbGaitParams g = plan.params(i);
+			g.pattern = LimbGait.STAND;
+			double[] t = LimbGait.targets(g, 0, -1, leg, b.jointCount());
 			delay = Math.max(delay, LimbGait.startDelay(s.values(), t, LimbGait.STAND_SPEED));
 		}
 		long start = now + delay;

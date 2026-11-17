@@ -52,6 +52,14 @@ public final class LimbGait {
 	public static final double MIN_CYCLE = 1.6;
 	/** R1: the fast trot's duty, and the speeds (legs per second) it blends in between. */
 	public static final double DUTY_FAST = 0.5, Q_SLOW = 0.2, Q_FAST = 0.35;
+	/**
+	 * R3: the slow trot's duty (a walking trot: all four feet down most of the cycle), blended in from {@link #Q_CREEP}
+	 * legs per second down to {@link #Q_CREEP_FULL}. At 0.65 only the diagonal pair stands 70% of the cycle: real client
+	 * at 0.1 m/s (2.4 s cycle, 0.84 s on the diagonal), the body rolled about the diagonal, the landing legs could push
+	 * at most LimbAdapt#PRESS into the ground and kept the roll, and it grew cycle by cycle to 10-15° (one side's feet
+	 * off the ground). 0.8: the diagonal alone 0.48 s, four feet down 60% of the cycle.
+	 */
+	public static final double DUTY_SLOW = 0.8, Q_CREEP = 0.05, Q_CREEP_FULL = 0.025;
 	/** Share of the swing at lift-off / at landing the foot stands still in the ground's frame (only rises / sinks). */
 	public static final double HOLD = 0.12, HOLD_LAND = 0.2;
 	/** R2: the swing's lift profile, sin<sup>p</sup>(π·s): plain, over an obstacle (LimbAdapt#lift). */
@@ -63,8 +71,8 @@ public final class LimbGait {
 	public static final double STRIDE_MAX = 0.3;
 	/** Extra lift (share of LIFT) a fully fast trot takes: more clearance for the swinging feet. */
 	public static final double LIFT_FAST = 0.5;
-	/** Most a joint target may move in one tick (degrees): WALK_SPEED / 20 per tick, kept a tenth below. */
-	public static final double JOINT_TICK_MAX = 0.9 * LimbJoints.SPEED_MAX / 20.0;
+	/** Most a joint target may move in one tick (degrees) in a walk's plan: the planned joint speed / 20 per tick, kept a tenth below. */
+	public static final double JOINT_TICK_MAX = 0.9 * LimbJoints.PLAN_SPEED / 20.0;
 	/**
 	 * R2: the most a walk speeds up / slows down (m/s²): the stride grows over {@link #rampTicks} - at least a cycle, longer
 	 * when fast (offline at 5 m/s: grown over one 0.72 s cycle the body pitched 12° and yawed 8° and overshot to 7 m/s;
@@ -86,14 +94,17 @@ public final class LimbGait {
 	 * R1: the trot's duty by speed - {@link #duty(int)} (0.65) up to {@link #Q_SLOW} legs per second, down to
 	 * {@link #DUTY_FAST} from {@link #Q_FAST} on (a flying trot: only the diagonal pair down, the swing gets half the cycle,
 	 * so the same joints follow a cycle ~1.85 times faster; offline the top speed went from 1.8 m/s at 0.65 to 3 m/s; at
-	 * 0.3 m/s duty 0.5 rocked 7.5°, hence only when fast). Other patterns: their own duty.
+	 * 0.3 m/s duty 0.5 rocked 7.5°, hence only when fast). R3: up to {@link #DUTY_SLOW} when slow. Other patterns: their
+	 * own duty.
 	 */
 	public static double duty(int pattern, double speed, double leg) {
 		if (pattern != TROT || !(leg > 0.0) || !Double.isFinite(speed)) {
 			return duty(pattern);
 		}
-		double a = Math.max(0.0, Math.min(1.0, (speed / leg - Q_SLOW) / (Q_FAST - Q_SLOW)));
-		return duty(pattern) + (DUTY_FAST - duty(pattern)) * a;
+		double q = speed / leg;
+		double a = Math.max(0.0, Math.min(1.0, (q - Q_SLOW) / (Q_FAST - Q_SLOW)));
+		double c = Math.max(0.0, Math.min(1.0, (Q_CREEP - q) / (Q_CREEP - Q_CREEP_FULL)));
+		return duty(pattern) + (DUTY_FAST - duty(pattern)) * a + (DUTY_SLOW - duty(pattern)) * c;
 	}
 
 	/** Phase offset of a leg: {@code front} = ahead of the legs' middle, {@code right} = right of it. */
@@ -235,6 +246,8 @@ public final class LimbGait {
 		g.stride = stride;
 		g.lift = lift;
 		g.height = height;
+		g.upright = 0.0;   // R2's leg: knee and ankle bent alike, the foot under the hip
+		g.uprightStand = 0.0;
 		return targets(g, ticks, stopTicks, leg, joints);
 	}
 
@@ -250,7 +263,17 @@ public final class LimbGait {
 		double[] f = foot(walking ? g.pattern : STAND, g.duty, c, g.stride * ramp, g.lift * ramp, g.height, walking ? g.heightFrom : Double.NaN,
 				g.liftPower, walking ? g.shift * ramp + lean : 0.0, walking ? g.shiftFrom * ramp + lean : 0.0);
 		f[0] *= g.dir < 0 ? -1.0 : 1.0;
-		double[] a = leg.joints(f[0], f[1]);
+		// R3: the foot out from under the hip (every pattern), the foot link's posture going from the stand's to the walk's over the ramp
+		f[0] += Double.isFinite(g.out) ? g.out : 0.0;
+		// never quite straight: a target past REACH_TARGET of the leg comes in along its line from the hip (the knee turns
+		// fastest as the leg straightens - offline a foot out from under the hip stood at 5.7 of a 6 leg, the knee jumping 0 to 56°)
+		double d = Math.hypot(f[0], f[1]), dMax = REACH_TARGET * leg.length();
+		if (d > dMax) {
+			f[0] *= dMax / d;
+			f[1] *= dMax / d;
+		}
+		double swing = walking ? ((c % 1.0 + 1.0) % 1.0 - g.duty) / (1.0 - g.duty) : Double.NaN;
+		double[] a = leg.joints(f[0], f[1], tucked(posture(g, walking, ramp), swing, g.lift * ramp, g.liftPower));
 		double[] out = new double[2 * Math.max(1, joints)];
 		out[0] = a[0];
 		out[1] = walking ? LimbKinematics.clamp(g.yaw * ramp, LimbKinematics.YAW_MAX) : 0.0;
@@ -264,16 +287,63 @@ public final class LimbGait {
 	}
 
 	/**
+	 * R3: a swinging foot tucks its link back toward knee and ankle bent alike as it rises (the posture times
+	 * 1 − min(1, lift / TUCK)·(how far up it is, 0..1, the swing's own lift profile)): back where it was at lift-off and
+	 * touch-down, folded as it rises over an obstacle (a sin¹ swing rises at once) - an
+	 * upright foot link folds slowly (offline over a 1.6 lift: 870 deg/s upright 0.8, 360 tucked at posture 0.6).
+	 */
+	public static final double TUCK = 1.5;
+
+	/** R3: the farthest a foot target lies from the hip (share of the leg's length). */
+	public static final double REACH_TARGET = 0.97;
+
+	/** R3: the foot link's posture this tick (LimbLeg#joints): the stand's, going to the walk's over the ramp. */
+	public static double posture(LimbGaitParams g, boolean walking, double ramp) {
+		double st = Double.isFinite(g.uprightStand) ? g.uprightStand : 0.0, w = Double.isFinite(g.upright) ? g.upright : 0.0;
+		return walking ? st + (w - st) * Math.max(0.0, Math.min(1.0, ramp)) : st;
+	}
+
+	/**
+	 * R3: {@link #posture} tucked by a swing at {@code swing} (0..1 of it; NaN / outside = standing on the foot), lift
+	 * {@code lift}, its profile's {@code power} ({@link #LIFT_POWER} / {@link #LIFT_POWER_OBSTACLE}, as {@link #foot}).
+	 */
+	public static double tucked(double posture, double swing, double lift, double power) {
+		if (!(swing > 0.0 && swing < 1.0) || !(lift > 0.0)) {
+			return posture;
+		}
+		double up = Math.pow(Math.max(0.0, Math.sin(Math.PI * swing)), 0.5 * (power > 0.0 ? power : LIFT_POWER));
+		return posture * (1.0 - Math.min(1.0, lift / TUCK) * up);
+	}
+
+	/**
 	 * Largest change of any joint target from one tick to the next over a whole cycle of full stride (degrees), sampled
 	 * every quarter tick: what the servo has to follow at this cycle.
 	 */
 	public static double jointStep(int pattern, double duty, double cycleTicks, double stride, double lift, double height, LimbLeg leg) {
+		return jointStep(pattern, duty, cycleTicks, stride, lift, height, leg, 0.0, 0.0);
+	}
+
+	/** R3: as above, the foot {@code out} from under the hip, the walk's posture {@code upright} (LimbGaitParams). */
+	public static double jointStep(int pattern, double duty, double cycleTicks, double stride, double lift, double height, LimbLeg leg, double out,
+			double upright) {
+		LimbGaitParams g = new LimbGaitParams();
+		g.pattern = pattern;
+		g.duty = duty;
+		g.cycleTicks = cycleTicks;
+		g.rampTicks = cycleTicks;
+		g.dir = 1;
+		g.stride = stride;
+		g.lift = lift;
+		g.height = height;
+		g.out = out;
+		g.upright = upright;
+		g.uprightStand = upright;
 		double worst = 0.0;
 		double[] prev = null;
 		int n = (int) Math.ceil(cycleTicks * 4) + 4;
 		for (int i = 0; i <= n; i++) {
 			double t = i * 0.25;
-			double[] a = targets(pattern, duty, t + 4.0 * cycleTicks, -1, cycleTicks, 0.0, 1, stride, lift, height, leg, leg.joints());
+			double[] a = targets(g, t + 4.0 * cycleTicks, -1, leg, leg.joints());
 			if (prev != null) {
 				for (int r = 0; r < a.length; r += 2) {
 					worst = Math.max(worst, Math.abs(a[r] - prev[r]) * 4.0);

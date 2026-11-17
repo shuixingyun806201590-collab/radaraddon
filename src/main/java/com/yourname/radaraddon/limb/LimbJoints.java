@@ -17,10 +17,17 @@ public final class LimbJoints {
 	/** Bend per joint at full redstone (three joints: a finger curled half way round). */
 	public static final double CURL_PER_JOINT = 60.0;
 	/**
-	 * LIMB-3 R2: a limb joint's top speed (deg/s; the crane's servo stops at 180): a fast walk swings the legs this fast
-	 * (a three-link leg at 5 m/s needs 400: at 360 its plan stopped at 4.8 m/s, offline).
+	 * LIMB-3 R2: a limb joint's top speed (deg/s; the crane's servo stops at 180). R3: 600 - over the walk plan's
+	 * {@link #PLAN_SPEED}, room for what the ground asks on top of the gait (lifting over an obstacle, a foot link going
+	 * upright; offline on terrain variants 95% through at 600, 91% at 500, 76% at 400 with the R3 posture).
 	 */
-	public static final double SPEED_MAX = 400.0;
+	public static final double SPEED_MAX = 600.0;
+	/**
+	 * LIMB-3 R2/R3: the joint speed (deg/s) a walk is planned for (LimbGait#JOINT_TICK_MAX; a three-link leg at 5 m/s needs
+	 * 400 with its foot under the hip - at 360 the plan stopped at 4.8 m/s; R3 with the foot out 360 makes 5.0, 330 4.83,
+	 * offline) - below {@link #SPEED_MAX} so the servos keep up with the ground.
+	 */
+	public static final double PLAN_SPEED = 400.0;
 
 	private LimbJoints() {}
 

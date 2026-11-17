@@ -135,6 +135,9 @@ public class WalkSim {
   for (int i = 0; i < n; i++) for (int k = 0; k < 3; k++) hipC[k] += hips[i][k] / n;
   LimbWalkPlan standPlan = LimbWalkPlan.of(LimbGait.STAND, 0, 2, F2, hips, leg);
   if (!plan.ok() || !standPlan.ok()) throw new IllegalStateException("plan " + plan.error + " leg " + plan.errorLeg);
+  // R3: each foot's place along the walk (its hip's, out from under it) - the slope fit, the foot specs
+  double[] footAlong = new double[n];
+  for (int i = 0; i < n; i++) footAlong[i] = LimbLegControl.footAlong(plan.params(i));
   // body state: COM position (world), rotation q (body -> world), v, w (world)
   double[] com = {W / 2.0, 1.0, D / 2.0};               // body-frame COM
   double[] q = CraneRigMath.IDENTITY.clone();
@@ -164,6 +167,7 @@ public class WalkSim {
   java.util.Arrays.fill(footLoad, Double.NaN);
   java.util.Arrays.fill(groundRef, Double.NaN);
   double maxTilt = 0, minH = 1e9, maxH = -1e9, maxSlip = 0, bellyHits = 0, maxLag = 0, minAbove = 1e9, maxTiltAll = 0;
+  double footTilt = 0;   // R3: a standing foot link's largest angle off straight down (degrees, three-link legs)
   double startZ = pos[2], startX = pos[0], heading0 = Double.NaN, headingNow = 0, turned = 0;
   // the turn as the base block entities ask it (LimbHeading: turn / straight on, from where the ship is then)
   LimbHeading hd = new LimbHeading();
@@ -197,7 +201,7 @@ public class WalkSim {
    if (straightAsked) overshoot = Math.max(overshoot, Math.signum(turnCmd) * (turned - yawAsk));
    double target = tk >= walkFrom ? hd.target(tk, headingNow) : headingNow;
    // the legs' ground plane (as VsFootInducer#groundPlane: each leg's last ground, where it sampled it, body frame)
-   double[] pl = LimbAdapt.plane(plan.along, groundRef, n, leg[0]);
+   double[] pl = LimbAdapt.plane(footAlong, groundRef, n, leg[0]);
    double[] upW = CraneRigMath.rotate(q, 0, 1, 0);
    double upY = Math.max(0.3, upW[1]);
    for (int i = 0; i < n; i++) {
@@ -220,12 +224,13 @@ public class WalkSim {
     // where the foot will be in the body frame (below the hip by its height: a tilted body puts it off the hip's column),
     // with its foothold (LimbAdapt#foothold); the footholds' ground along the path around the plain landing
     double hLand = Double.isFinite(ctl[i].height) ? ctl[i].height : hNom;
-    double[] lb = {hips[i][0] + lh[1] * ramp, hips[i][1] - hLand, hips[i][2] - lh[0] * ramp};   // walk frame: forward = -z, right = +x
+    double[] o = LimbLegControl.outAt(g, ramp);   // R3: the foot out from under the hip (not scaled by the ramp)
+    double[] lb = {hips[i][0] + lh[1] * ramp + o[1], hips[i][1] - hLand, hips[i][2] - lh[0] * ramp - o[0]};   // walk frame: forward = -z, right = +x
     double[] lw = toWorld(q, pos, com, lb);
     lw[0] += v[0] * ph[2]; lw[2] += v[2] * ph[2];
     for (int k = 0; k < LimbAdapt.HOLD_SAMPLES; k++) {
      double d = LimbAdapt.holdAt(k);
-     double[] hb = toWorld(q, pos, com, new double[] {hips[i][0] + (land[1] + lh[3] * d) * ramp, hips[i][1] - hLand, hips[i][2] - (land[0] + lh[2] * d) * ramp});
+     double[] hb = toWorld(q, pos, com, new double[] {hips[i][0] + (land[1] + lh[3] * d) * ramp + o[1], hips[i][1] - hLand, hips[i][2] - (land[0] + lh[2] * d) * ramp - o[0]});
      gr.hold[k] = ground(hb[0] + v[0] * ph[2], hb[2] + v[2] * ph[2]);
     }
     double gLand = ground(lw[0], lw[2]), gMax = Double.NEGATIVE_INFINITY;
@@ -247,7 +252,7 @@ public class WalkSim {
      gr.path[k] = (yk - gk - LimbLeg.RADIUS) / upY;
     }
     gr.slope = LimbAdapt.planeSlope(pl);
-    gr.ground(gNow, gLand).legs(LimbAdapt.planeRef(pl), LimbAdapt.planeAt(pl, plan.along[i]), LimbAdapt.planeDeep(pl), cw[1] - hw[1])
+    gr.ground(gNow, gLand).legs(LimbAdapt.planeRef(pl), LimbAdapt.planeAt(pl, footAlong[i]), LimbAdapt.planeDeep(pl), cw[1] - hw[1])
       .reach((yNow - gNow - LimbLeg.RADIUS) / upY, (yLand - gLand - LimbLeg.RADIUS) / upY);
     gr.load = footLoad[i] / (mass * 9.81 / n);
     ctl[i].terrain(g, swing, swing ? (ph[0] - g.duty) / (1.0 - g.duty) : 0.0, gr, hNom, baseLift, leg[i]);
@@ -260,12 +265,17 @@ public class WalkSim {
     servo[i].step();
     if (pat != LimbGait.STAND) for (int r = 0; r < servo[i].size(); r++) maxLag = Math.max(maxLag, Math.abs(servo[i].value(r) - t[r]));
     footNow[i] = footBody(servo[i], i);
+    if (leg[i].threeLink() && !swing && tk > 60 && (pat == LimbGait.STAND || tk > walkFrom + 2 * cycle)) {
+     double ft = leg[i].rest3 + Math.toRadians(servo[i].value(0) + servo[i].value(2) + servo[i].value(4)) + Math.PI / 2;
+     ft = Math.atan2(Math.sin(ft), Math.cos(ft));
+     footTilt = Math.max(footTilt, Math.abs(Math.toDegrees(ft)));
+    }
     // publish (the base block entity: foot now, the ground sampled under where the foot is in the world now)
     double[] fn = toWorld(q, pos, com, footNow[i]);
     int cx = (int) Math.floor(fn[0]), cz = (int) Math.floor(fn[2]);
     double[] gg = new double[9];
     for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) gg[(dz + 1) * 3 + dx + 1] = ground(cx + dx + 0.5, cz + dz + 0.5);
-    spec[i] = new LimbFootSpec(i, footPrev[i], footNow[i], LimbLeg.RADIUS, cx, cz, gg, 0L, groundRef[i], plan.along[i]);
+    spec[i] = new LimbFootSpec(i, footPrev[i], footNow[i], LimbLeg.RADIUS, cx, cz, gg, 0L, groundRef[i], footAlong[i]);
    }
    for (int sub = 0; sub < 3; sub++) {
     double ts = (sub + 1) * DT;
@@ -332,9 +342,9 @@ public class WalkSim {
   double yaw = Double.isNaN(heading0) ? 0 : turned;
   System.out.print(trace);
   double walked = startZ - pos[2];
-  System.out.println(String.format(java.util.Locale.ROOT, "R %s %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f", mode, walked, pos[0] - startX,
+  System.out.println(String.format(java.util.Locale.ROOT, "R %s %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f", mode, walked, pos[0] - startX,
     yaw, maxTilt, minH, maxH, maxSlip, bellyHits, Double.isNaN(zAtStop) ? 0 : zAtStop - pos[2], cycle / 20.0,
-    walkFrom == Integer.MAX_VALUE ? 0 : (ticks - walkFrom) / 20.0, plan.speed, maxLag, minAbove, maxTiltAll, yawAsk, overshoot));
+    walkFrom == Integer.MAX_VALUE ? 0 : (ticks - walkFrom) / 20.0, plan.speed, maxLag, minAbove, maxTiltAll, yawAsk, overshoot, footTilt));
  }
 
  static double[] toWorld(double[] q, double[] pos, double[] com, double[] p) {
@@ -352,7 +362,9 @@ public class WalkSim {
  }
 
  static double[] standTargets(LimbWalkPlan stand, int i, LimbLeg leg) {
-  return LimbGait.targets(LimbGait.STAND, 0, -1, Double.POSITIVE_INFINITY, 0, 1, stand.stride, stand.lift, stand.height[i], leg, HINGES.length);
+  LimbGaitParams g = stand.params(i);   // R3: the stand's posture (feet out, foot links upright)
+  g.pattern = LimbGait.STAND;
+  return LimbGait.targets(g, 0, -1, leg, HINGES.length);
  }
 }
 '''
@@ -437,12 +449,13 @@ public class WalkUnit {
     && Math.abs(p08.lift - 0.6) < 1e-9 && Math.abs(p15.speed - 1.5) < 1e-9 && Math.abs(p15.cycleTicks - 32) < 1e-9 && p15.stride > 1.2
     && Math.abs(p25.speed - 2.5) < 1e-9 && p25.cycleTicks < 32 && Math.abs(p25.lift - 0.9) < 1e-9, "plan_by_speed",
     p08.cycleTicks + " " + p15.stride + " " + p25.cycleTicks + " " + p25.lift);
-  // the trot's duty: 0.65 slow, 0.5 fast, in between monotonic; the crawl keeps its own
+  // the trot's duty: 0.65 walking, 0.5 fast, R3 0.8 when slow (a walking trot), in between monotonic; the crawl keeps its own
   double prevD = 1;
   boolean mono = true;
   for (double v = 0.1; v < 4; v += 0.1) { double d = LimbGait.duty(LimbGait.TROT, v, 6); mono &= d <= prevD + 1e-12; prevD = d; }
   u(mono && LimbGait.duty(LimbGait.TROT, 0.5, 6) == 0.65 && LimbGait.duty(LimbGait.TROT, 3.0, 6) == LimbGait.DUTY_FAST
-    && LimbGait.duty(LimbGait.CRAWL, 3.0, 6) == 0.8, "duty_by_speed", "");
+    && LimbGait.duty(LimbGait.CRAWL, 3.0, 6) == 0.8 && LimbGait.duty(LimbGait.TROT, 0.1, 6) == LimbGait.DUTY_SLOW
+    && LimbGait.duty(LimbGait.CRAWL, 0.1, 6) == 0.8, "duty_by_speed", "");
   // one hip a block higher / one leg longer: every foot on one plane, each reachable
   double[][] hi = {{-0.5, 2.5, 0.5}, {5.5, 1.5, 0.5}, {-0.5, 1.5, 7.5}, {5.5, 1.5, 7.5}};
   LimbWalkPlan lv = LimbWalkPlan.of(LimbGait.TROT, 0.8, 2, f, hi, new double[] {6, 7, 6, 6});
@@ -547,7 +560,7 @@ def run(javac, java, args):
     r = [l for l in out.stdout.splitlines() if l.startswith("R ")]
     f = r[-1].split()
     keys = ["walked", "drift", "yaw", "tilt", "minH", "maxH", "slip", "belly", "afterStop", "cycle", "walkSecs", "planSpeed", "lag", "minAbove", "tiltAll",
-            "yawAsk", "overshoot"]
+            "yawAsk", "overshoot", "footTilt"]
     return dict(zip(keys, [float(x) for x in f[2:]])), out.stdout
 
 
@@ -562,17 +575,25 @@ MUTANTS = [
     # R1 (user 11-17 「能否让他跑的更快」)
     ("landing foot not at ground speed (eased to a stop against the body)", "limb/LimbGait.java",
      "double m = -stride * (1.0 - duty) / duty, x;", "double m = 0.0, x;", ["run", "fast"]),
-    ("trot duty not lowered when fast", "limb/LimbGait.java", "return duty(pattern) + (DUTY_FAST - duty(pattern)) * a;", "return duty(pattern);",
+    ("trot duty not lowered when fast", "limb/LimbGait.java", "return duty(pattern) + (DUTY_FAST - duty(pattern)) * a + (DUTY_SLOW - duty(pattern)) * c;",
+     "return duty(pattern) + (DUTY_SLOW - duty(pattern)) * c;",
      ["run"]),
     ("no joint-speed limit on the cycle (the servo falls behind)", "limb/LimbWalkPlan.java", "double t = Math.max(6.0, from);", "double t = from; if (t > 0) return t;",
      ["overspeed"]),
     # R2 (user 11-17 「5m/s ... 转向 爬坡 越过障碍 下坡 森林复杂地形」)
-    ("limb joints at 360 deg/s (a three-link leg plans under 5 m/s)", "limb/LimbJoints.java", "SPEED_MAX = 400.0;", "SPEED_MAX = 360.0;", ["run3"]),
+    # R3 (user 11-17 「前肢总是好像跪在台阶或者地上」)
+    ("foot links left to knee and ankle bent alike (kneeling)", "limb/LimbWalkPlan.java", "UPRIGHT = 0.45,", "UPRIGHT = 0.0,",
+     ["walk3", "stand3"]),
+    ("slow walks as slow long steps (no cycle cap)", "limb/LimbWalkPlan.java", "MAX_CYCLE = 2.4;", "MAX_CYCLE = 300.0;", ["slowwalk3", "slowcrawl3"]),
+    ("no tight turns (an asked turn only as tight as the corners' path allows)", "limb/LimbAdapt.java", "SPIN = 12.0,", "SPIN = 0.0,",
+     ["tightturn"]),
+    # (R3: the foot out from under the hip turns the hip less a stride - 360 deg/s plans 5.0, 330 plans 4.83)
+    ("limb joints planned at 330 deg/s (a three-link leg plans under 5 m/s)", "limb/LimbJoints.java", "PLAN_SPEED = 400.0;", "PLAN_SPEED = 330.0;", ["run3"]),
     ("no foothold choice (feet come down on a step's edge)", "limb/LimbLegControl.java", "shift = LimbAdapt.foothold(gr.hold, gr.now);", "shift = 0.0;",
-     ["steep", "hill", "hillslow", "hillfast"]),
+     ["steep", "hill", "hillslow", "hillfast", "variants"]),
     # (at 1.0 m/s on the forest floor it only stumbles - 0.74 of the speed, tilt 19; at 1.3 it rolls over)
     ("swing not raised over obstacles", "limb/LimbAdapt.java", "		if (plain <= baseLift) {", "		if (true) {",
-     ["logs", "forest", "hill", "forestfast"]),
+     ["logs", "forest", "hill", "forestfast", "variants"]),
     ("standing legs held to the blocks' heights only (not to their ground as it is)", "limb/LimbAdapt.java",
      "		if (Double.isFinite(reach)) {\n			h = Math.max(h, reach - SLACK);\n		}\n		return press(h, reach, leg);", "		return press(h, Double.NaN, leg);",
      ["hill", "logs", "forest", "hillslow", "hillfast", "forestfast"]),
@@ -584,7 +605,7 @@ MUTANTS = [
     ("the turn rate winds up past what the legs make", "limb/LimbLegControl.java", "\t\tomega = f[1];\n", "", ["turnstop"]),
 ]
 SPEED = {"trot": 0.8, "crawl": 0.5, "slowcrawl": 0.3, "slow": 0.3, "heavy": 0.8, "risewalk": 0.8, "fast": 2.0, "run": 5.0, "run3": 5.0,
-         "overspeed": 8.0, "steep": 1.0, "turn3": 1.5, "turnrough": 1.0, "turnstop": 1.5, "hill": 1.0, "hillslow": 0.8, "hillfast": 1.6, "logs": 1.0, "rough": 1.0,
+         "overspeed": 8.0, "steep": 1.0, "turn3": 1.5, "turnrough": 1.0, "turnstop": 1.5, "walk3": 1.0, "slowwalk3": 0.1, "slowcrawl3": 0.1, "slowturn": 0.2, "tightturn": 0.5, "hill": 1.0, "hillslow": 0.8, "hillfast": 1.6, "logs": 1.0, "rough": 1.0,
          "forest": 1.0, "forestfast": 1.3}
 TERRAIN = ("hill", "hillslow", "hillfast", "logs", "rough", "forest", "forestfast", "steep")
 # 1:2 stairs (terrain=steep) at 1.0 m/s: offline the walker crosses them but rolls up to ~13 deg once and scrapes a step with a
@@ -596,6 +617,9 @@ TURN = {"turn3": (15.0, 5.0), "turnrough": (12.0, 10.0)}   # asked deg/s from se
 # on from second; the most it may turn on past where it was when asked (deg), and how near that it ends up
 TURNSTOP = {"turnstop": (15.0, 5.0, 13.0)}
 OVERSHOOT, SETTLE = 4.5, 3.0
+# R3 (user 11-17 「前肢总是好像跪在台阶或者地上」): a standing foot link at most this far off straight down, standing and
+# walking 1 m/s on the flat (R3: 22.6 at the stand height, a stride's ends; R2 knee and ankle bent alike: 41; offline 2/2/2)
+FOOT_TILT = 26.0
 TOP_SPEED = 2.2   # R1: the full-speed trot must plan and make at least this (LIMB-3: 1.15 cap, 0.73 made)
 
 
@@ -610,6 +634,38 @@ def terrain_ok(s, name):
     belly = STEEP_BELLY if name == "steep" else 0
     return (v > 0.7 * SPEED[name] and s["belly"] <= belly and s["minAbove"] > 2.0 and s["tiltAll"] < 25.0
             and abs(s["drift"]) < 0.15 * max(1.0, s["walked"]) and abs(s["yaw"]) < 15.0)
+
+
+# R3: terrain variants - the single cases above pass or fail on a hair (offline the same walker went 37 of 42 and 96 of 140
+# on variants); each terrain at 5 speeds (x0.85..1.15) and 4 masses (30-51 t) through the terrain gates, at least this share
+# (R3: 133 of 140; R2 129; no foothold choice 111, no obstacle lift 123, standing legs not to the ground 26)
+VARIANTS_MIN = 0.91
+VARIANT_TERRAINS = (("hill", 75, 1.0), ("hill", 90, 0.8), ("logs", 60, 1.0), ("forest", 60, 1.0), ("forest", 50, 1.3), ("rough", 60, 1.0),
+                    ("steep", 60, 1.0))
+
+
+def variants(javac, java):
+    """{passed, total, failed (terrain@speed: count)} of the terrain variants (OUT's build), four at a time."""
+    from concurrent.futures import ThreadPoolExecutor
+    cs = [(t, b, round(b * f, 3), m, secs) for t, secs, b in VARIANT_TERRAINS for f in (0.85, 0.925, 1.0, 1.075, 1.15)
+          for m in (30000, 37000, 44000, 51000)]
+
+    def one(c):
+        t, b, v, m, secs = c
+        res, _ = run(javac, java, ["standwalk", "2", str(v), str(m), str(secs), "legs3", "terrain=" + t])
+        if res is None:
+            return False
+        got = res["walked"] / res["walkSecs"] if res["walkSecs"] > 0 else 0.0
+        belly = STEEP_BELLY if t == "steep" else 0
+        return (got > 0.7 * v and res["belly"] <= belly and res["minAbove"] > 2.0 and res["tiltAll"] < 25.0
+                and abs(res["drift"]) < 0.15 * max(1.0, res["walked"]) and abs(res["yaw"]) < 15.0)
+    with ThreadPoolExecutor(max_workers=4) as ex:
+        ok = list(ex.map(one, cs))
+    failed = {}
+    for c, k in zip(cs, ok):
+        if not k:
+            failed[f"{c[0]}@{c[1]}"] = failed.get(f"{c[0]}@{c[1]}", 0) + 1
+    return sum(ok), len(ok), failed
 
 
 def turn_ok(s, name):
@@ -630,6 +686,32 @@ def stop_ok(s, name):
             and s["belly"] == 0 and s["tiltAll"] < 8.0 and s["minAbove"] > 2.0 and s["lag"] < 1.0 and s["slip"] < 4.0)
 
 
+POSTURE = ("stand3", "walk3")
+# R3: slow walks and turns - {name: (least turn in its walk (deg), 0 = straight)}: up, level, belly clear, under way. Offline
+# a 0.1 m/s walk's cycle ran 15 s and it rolled over (R2 too); 0.5 m/s turning 15 deg/s asked: R2 63.6 deg in 27 s, R3 99.9
+AGILE = {"slowwalk3": 0.0, "slowcrawl3": 0.0, "slowturn": 30.0, "tightturn": 85.0}
+
+
+def agile_ok(s, name):
+    """R3: slow / tight: up and level (tilt < 8), belly clear, the body over 4 blocks up, it went forward (a third of the
+    asked speed at least), it turned as much as AGILE says (the way asked), straight walks straight."""
+    least = AGILE[name]
+    v = s["walked"] / s["walkSecs"] if s["walkSecs"] > 0 else 0.0
+    ok = s["tiltAll"] < 8.0 and s["belly"] == 0 and s["minAbove"] > 4.0 and v > SPEED[name] / 3.0
+    return ok and (s["yaw"] >= least if least > 0 else abs(s["yaw"]) < 10.0 and abs(s["drift"]) < 1.0)
+
+
+def posture_ok(s, name, stand_h):
+    """R3: the foot links stand at most FOOT_TILT off straight down, level, belly clear; walk3 walks as any walk."""
+    ok = 0.0 < s["footTilt"] < FOOT_TILT and s["tilt"] < 8.0 and s["belly"] == 0
+    if name == "walk3":
+        speed = SPEED[name]
+        v = s["walked"] / s["walkSecs"] if s["walkSecs"] > 0 else 0.0
+        ok = (ok and 0.6 * speed < v < 1.3 * speed and s["minH"] > stand_h - 1.0 and abs(s["drift"]) < 0.15 * max(1.0, s["walked"])
+              and abs(s["yaw"]) < 10.0 and s["lag"] < 1.0 and s["slip"] < 4.0)
+    return ok
+
+
 def walking_ok(s, name, stand_h):
     """The walking gates in one: about the planned speed (= asked below the cap), level, up, straight; R1: the joints keep
     up (servo lag < 1 deg), no braking touchdowns (foot slip < 4 m/s), the full-speed trot fast; R2: the three-link
@@ -640,6 +722,10 @@ def walking_ok(s, name, stand_h):
         return turn_ok(s, name)
     if name in TURNSTOP:
         return stop_ok(s, name)
+    if name in POSTURE:
+        return posture_ok(s, name, stand_h)
+    if name in AGILE:
+        return agile_ok(s, name)
     speed = SPEED[name]
     if name == "run3" and s["planSpeed"] < 4.95:
         return False
@@ -697,6 +783,14 @@ def main():
             "risewalk": ["standwalk", "2", "0.8", "40000", "26", "lying"],
             # R2: the three-link walker (hip, knee, ankle) - 5 m/s, turning, slopes up and down, obstacles, forest floor
             "run3": ["standwalk", "2", "5.0", "40000", "23", "legs3"],
+            # R3: three-link legs standing and walking 1 m/s on the flat - the foot links nearly upright (not kneeling)
+            "stand3": ["standwalk", "1", "0.8", "40000", "4", "legs3"],
+            "walk3": ["standwalk", "2", "1.0", "40000", "25", "legs3"],
+            # R3 (「机动性肯定是还需要更敏捷的」): slow walks keep their footing; tight turns at walking pace
+            "slowwalk3": ["standwalk", "2", "0.1", "40000", "30", "legs3"],
+            "slowcrawl3": ["standwalk", "3", "0.1", "40000", "30", "legs3"],
+            "slowturn": ["standwalk", "2", "0.2", "40000", "30", "legs3", "turn=15@3"],
+            "tightturn": ["standwalk", "2", "0.5", "40000", "30", "legs3", "turn=15@3"],
             "overspeed": ["standwalk", "2", "8.0", "40000", "23", "legs3"],
             "steep": ["standwalk", "2", "1.0", "40000", "60", "legs3", "terrain=steep"],
             "turn3": ["standwalk", "2", "1.5", "40000", "40", "legs3", "turn=15@5"],
@@ -748,6 +842,14 @@ def main():
         for name in TURN:
             s = R[name]
             check(turn_ok(s, name), f"R2 {name}: turns {TURN[name][0]} deg/s asked from {TURN[name][1]} s: at least a third of it, up and level - {s}")
+        for name in AGILE:
+            s = R[name]
+            check(agile_ok(s, name), f"R3 {name}: {' '.join(cases[name][1:3] + cases[name][5:])} - up and level, under way"
+                  + (f", turned at least {AGILE[name]} deg" if AGILE[name] else ", straight") + f" - {s}")
+        for name in POSTURE:
+            s = R[name]
+            check(posture_ok(s, name, stand_h), f"R3 {name}: the foot links stand upright-ish, not kneeling (at most {FOOT_TILT} deg off straight down: "
+                  f"{s['footTilt']:.1f}) - {s}")
         for name in TURNSTOP:
             s = R[name]
             check(stop_ok(s, name), f"R2 {name}: {TURNSTOP[name][0]} deg/s from {TURNSTOP[name][1]} s, straight on from {TURNSTOP[name][2]} s: "
@@ -755,6 +857,9 @@ def main():
         for name in TERRAIN:
             s = R[name]
             check(terrain_ok(s, name), f"R2 {name}: crosses the {' '.join(cases[name][5:])} course at {SPEED[name]} m/s, never down, tilt < 25 deg - {s}")
+        vp, vn, vf = variants(javac, java)
+        check(vp >= VARIANTS_MIN * vn, f"R3 terrain variants (7 courses x 5 speeds x 4 masses): {vp}/{vn} through, at least "
+              f"{VARIANTS_MIN:.0%} - failed {vf}")
         s = R["stop"]
         check(abs(s["afterStop"]) < 0.8 * s["cycle"], f"stop: slows down over one cycle and stands (within speed x cycle) - {s}")
         s = R["risewalk"]
@@ -784,6 +889,10 @@ def main():
                 for name in names:
                     if caught:
                         break
+                    if name == "variants":
+                        vp, vn, vf = variants(javac, java)
+                        caught, why = vp < VARIANTS_MIN * vn, f"variants {vp}/{vn}"
+                        continue
                     res, _ = run(javac, java, cases[name])
                     if res is None or not walking_ok(res, name, stand_h):
                         caught, why = True, f"{name}: {res}"

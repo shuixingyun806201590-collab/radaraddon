@@ -31,6 +31,14 @@ public final class LimbGaitParams {
 	public double lean;
 	/** Turning (the plan's): body speed (m/s), this hip from the hips' centroid (walk frame), the farthest hip, stride cap. */
 	public double speed, along, side, reachAlong, reachSide, strideMax;
+	/**
+	 * R3 (user 11-17 「前肢总是好像跪在台阶或者地上」): the foot stands this far out from under the hip along the leg's
+	 * facing (blocks, every pattern, standing too: LimbLeg#standOut), and the walk's foot-link posture (LimbLeg#joints:
+	 * 1 upright, 0 knee and ankle bent alike) - standing is upright; a walk goes to this over its ramp.
+	 */
+	public double out, upright = 1.0;
+	/** R3: the standing posture (LimbLeg#joints; 1 upright): before a walk's start, after its stop, the stand. */
+	public double uprightStand = 1.0;
 
 	public LimbGaitParams copy() {
 		LimbGaitParams c = new LimbGaitParams();
@@ -55,6 +63,9 @@ public final class LimbGaitParams {
 		c.reachAlong = reachAlong;
 		c.reachSide = reachSide;
 		c.strideMax = strideMax;
+		c.out = out;
+		c.upright = upright;
+		c.uprightStand = uprightStand;
 		return c;
 	}
 }

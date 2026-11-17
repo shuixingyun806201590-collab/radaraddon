@@ -33,7 +33,7 @@
 - 光影 / Fable（SHD-2）：[BSL 精进](docs/ai/tasks/2026-11-14-shd2-bsl-polish.md) `feat/shd2-bsl-polish`：第一批已合 integrate；第二批（标记与屏幕 BSL 下自发光）、第三批（全亮烟吃环境光）、第四批（墙屏嵌套渲染诊断日志 `[SHD2-NESTED]`，修复方案在卡 5.6）已推待审。离线替身+变异过，未编译，实机待验。
 - 物理气室 / Fable（AIRC，session_01AcTM7RwTmU4xiUJQxVQZV1）：[PL-019](docs/ai/plans/PL-019-airc-physical-air-chambers-20261115.md)，分支 `feat/airc-p1`，**用户 11-16 免复审、授权本会话自己合线（“改完了就推上去自己合线”）**。[AIRC-1](docs/ai/tasks/2026-11-15-airc1-core-hydrostatics.md) r6 复审“修后合”，4 条中等未修（8.8）；[AIRC-2a](docs/ai/tasks/2026-11-15-airc2a-flooding-network.md) r5 振荡已修、未复审（8.8）；[AIRC-3 / 4](docs/ai/tasks/2026-11-16-airc3a-dry-cabins.md) r3：r2 审查意见已处置，**容器内真 Forge + 真 VS 2.3.0-beta.10 跑过真船**（[经验](工作经验/lessons/airc-real-vs-run.md)），整合包**运行待验**、整模组未编译。共享文件：`RadarAddonMod`（配置一段、通道一行）、mixins json 三项、`VsPhysics`（`floodLoad`、`onShipPooled`，`releaseHoldOnPool` 开头通知）；新增 `vs2/VsFloodInducer`、通道 `radaraddon:airc` 协议 1、存档 `radaraddon_airc`。
 
-- 机械肢 / Claude 履带会话：[LIMB-1 手指](docs/ai/tasks/2026-11-16-limb1-finger.md)+[LIMB-2 铰链](docs/ai/tasks/2026-11-16-limb2-hinges.md)+[LIMB-3 四足步行机](docs/ai/tasks/2026-11-17-limb3-walker.md)（R2 5 m/s/转向/地形已推；R3 进行中）`feat/mech-limb` 已推待合；共享：`RadarAddonMod` 一行、`CranePartEntity.claimOwner` 3 行、`CranePartLighter`、`VsPhysics` 两方法、`CraneRigServo` 单伺服角速上限（吊机不变）。容器真机已验。
+- 机械肢 / Claude 履带会话：[LIMB-1 手指](docs/ai/tasks/2026-11-16-limb1-finger.md)+[LIMB-2 铰链](docs/ai/tasks/2026-11-16-limb2-hinges.md)+[LIMB-3 四足步行机](docs/ai/tasks/2026-11-17-limb3-walker.md)（R3a 不跪地/机动已推；R3 余项进行中）`feat/mech-limb` 已推待合；共享：`RadarAddonMod` 一行、`CranePartEntity.claimOwner` 3 行、`CranePartLighter`、`VsPhysics` 两方法、`CraneRigServo` 单伺服角速上限（吊机不变）。容器真机已验。
 
 ## 发布
 - 三包/协议：[记录](docs/ai/deploy-log.md)，核对[G5](docs/ai/tasks/2026-10-14-cr-g5-deployed-jar.md)。
