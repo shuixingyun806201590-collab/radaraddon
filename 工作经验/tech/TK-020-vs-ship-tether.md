@@ -1,7 +1,7 @@
 # TK-020 VS 船与船（或船与地）之间的绳：拉力怎么算、在哪算、怎么画
 
-- 状态：方法卡（钩锁炮 GRP 首用，先验，代码待写）｜首次：2026-11-17
-- 关键词：钩锁炮 拖船 系留 绳 拉力 单向约束 阻尼 弹簧振荡 拉翻 穿模 两船对拉 轻的动 DeckRegistry addReaction inducer 物理子步 applyForce 100 ms 保持 inertiaMass 质心 renderTransform ShipAnchor
+- 状态：方法卡（钩锁炮 GRP 首用，先验，代码待写；11-17 按 GRP-1 审卡 r1 修订）｜首次：2026-11-17
+- 关键词：钩锁炮 拖船 系留 绳 拉力 单向约束 阻尼 弹簧振荡 拉翻 穿模 两船对拉 轻的动 DeckRegistry addReaction inducer 物理子步 超拉放绳 打滑 渐减 分摊 逆惯量快照 applyForce 100 ms 保持 inertiaMass 质心 renderTransform ShipAnchor
 - 牵涉模块：`vs2/VsPhysics`、`vs2/facade/ForceBus`、`vs2/RadarShipForceInducer`、`vs2/DeckRegistry` + `VsDeckInducer`、吊机起吊（`CraneLoadStep` / `CraneRopeMath`，参照不改）、`vs2/ShipAnchor*`（TK-015）
 - 相关：[TK-016](TK-016-vs-contraption-transition.md) 不变量 15–17、[TK-013 吊机](TK-013-crane-flat-rig.md) 不变量 7、[TK-015](TK-015-ship-anchored-effects.md)、[TK-017](TK-017-real-game-test-in-container.md)、LIFT 卡 `docs/ai/tasks/2026-11-03-crane-lift.md`、GAN-4 `docs/ai/tasks/2026-11-05-gan4-tandem-lift.md`
 
@@ -42,20 +42,33 @@
    - 链接 3 s 过期：250 ms 会在每次卡顿时掉货（`CraneLoadRegistry:15-19`）。
    - 同一个载荷挂两根以上绳：张力相加，刚度升高 √2 倍；离线测过 8 根，60 Hz 下仍稳（GAN-4）。
 9. 画线（TK-015 规则 1）：
-   - 船上的点按"船号 + 船坞坐标"发（`ShipAnchorCodec`），客户端每帧用渲染变换解析；
+   - 船上的点按"船号 + 船坞坐标"发（`ShipAnchorCodec`），客户端每帧用渲染变换解析；实体位置靠追踪包插值，船动时落后几 tick，不能当锚点；
    - 吊机吊索画法：`client/CraneCableRenderer.java:246-297`；弯垂用客户端 Verlet 链 `crane/CraneRopeSim`；
-   - 在 `renderLevel` 里读渲染姿态，从方块实体渲染器画，渲染框不设上限。
+   - 吊机从方块实体渲染器画；组装后的 CBC 炮是 Create 结构实体，没有可用的方块实体渲染器，改在 `RenderLevelStageEvent` 里用自有 buffer 画。
+10. `DeckRegistry` 的快照不带逆惯量：来自钉住的 `VsDeckInducer.readBody`，用的是 6 参构造（`VsDeckInducer.java:63-75`）；带逆惯量的只有车轮那份（`VsWheelInducer.java:477-478`，`invInertia` 反射读）。`VsDeckInducer` 在本船静止时把取走的反作用力丢掉（`:54`）。偏心横拉时对端点质量会被高估约 4 倍，刚度、阻尼同步偏大，延迟一步的阻尼项 2ζω·dt 可从 0.6 变成 2.4 而发散（GRP-1 审卡 r1）。
 
 ## 不变量（钩锁炮及以后的系留绳都适用）
 1. 绳的拉力只在**自有的物理线程 inducer** 里每个子步算并施加，主线程只登记不可变链接。不碰钉了哈希的 5 个类，也不改 `CraneRopeMath` 的常数和 `DeckRegistry` 的语义（它们喂给被钉住的吊机）。
-2. 每根绳只由一端计算：钩头所在的船算；另一端是船就经 `DeckRegistry.addReaction` 给 −F，是地面就当无穷重、不给反作用力。两端在同一条船上，拒绝。
-3. 只拉不推：伸长量 s ≤ 0 时张力为 0。阻尼只在绷紧时有。任何封顶都对力、力矩、反作用力同比例缩放。
+2. 每根绳只由一端计算，主线程每 tick 定：
+   - 一端"固定" = 地面，或 `VsPhysics.wake` 返回 false，或 VS 报 static；固定端当无穷重、不给反作用力，世界点由主线程给；
+   - 默认钩头所在的船算；钩头那端固定就改由另一端算；两端都固定不施力；两端在同一条船上，拒绝；
+   - 两端的船都挂自有 inducer：各自发布**带逆惯量**的快照、收自己的反作用力累加（不经 `DeckRegistry` 的快照和累加，事实 10）；只调用 `DeckRegistry.link` 防 QoS 冻结一边。
+3. 只拉不推：伸长量 s ≤ 0 时张力为 0。阻尼只在绷紧时有。张力加横向阻尼的合力按矢量封顶；任何封顶都对力、力矩、反作用力同比例缩放。
+   - 超拉放绳（无状态）：有效绳长 `Leff = max(L, d − Tcap/k)`，主线程采用回报的 `Leff`。外力拉开时伸长量不超过 `Tcap/k`，撤力后不会橡皮筋式弹回。
+   - 收绳最后几格渐减：绳不能推，接近速度只能靠水阻降，收绳速度要先降（`K_SLOW ≤ 1/τ水阻`）。
+   - 同一条船上有 n 根绳：刚度、阻尼、封顶都除以 n，本船合力再封顶一次。
 4. 等效质量包含转动：`1/m_点 = 1/m + (r×n)·I⁻¹·(r×n)`，两端合成 `mEff = 1/(1/mA点 + 1/mB点)`。频率限制在 `ω·dt ≤ 0.3`（dt 用 `physicsDt`）。不含转动的话，偏心锚点在显式积分下会发散。
 5. 对方的快照不新鲜、又不是静止船时，这一子步不施力（放手），绝不把船坞坐标当世界坐标。
-6. 主线程的绞盘收绳在张力达到上限时暂停（看物理线程回报的张力），不让伸长量越攒越多后像橡皮筋一样弹回。
-7. 每根绳每 tick 主线程不调 `shipAt`、`pointToWorld(…, false)`、不缓存 applier 的 `applyForce`；按缓存的船号 `loadedShipById` 取船。
-8. 船被删除（`onShipDeleting`）、被池化复用（`onShipPooled`）、找不到时立即撤链；主线程停止发布后 3 s 过期；停服时清空。
-9. 画线用渲染变换、在方块实体渲染器里画；绳长、锚点有变化才同步（收绳中约每 4 tick 一次），不在客户端外推。
+6. 主线程的绞盘收绳在张力达到上限时暂停（看物理线程回报的张力），回报超过 250 ms 也暂停（计算船静止、卸载或快照过期时回报是旧值），不让伸长量越攒越多后像橡皮筋一样弹回。
+7. 每根绳每 tick 主线程不调 `shipAt`、`pointToWorld(…, false)`（每次 4 次反射）、不缓存 applier 的 `applyForce`；按缓存的船号 `loadedShipById` 取船。距离优先用物理回报，回报过期时每 20 tick 自己算一次。
+8. 船被删除（`onShipDeleting`，在调用线程上触发，监听器只入并发队列）、被池化复用（`onShipPooled`）、找不到时立即撤链；主线程停止发布后 3 s 过期；停服时清空所有表。
+9. 画线用渲染变换每帧解析两端、自有 buffer、不在客户端外推；同步间隔按功能定（不写死），但要有心跳或追踪补发，客户端条目超时删除。
+
+## 无效设计（审卡发现，未实做）
+- 对端用 `DeckRegistry` 快照算转动等效质量：快照没有逆惯量（事实 10）。
+- 绞盘匀速收到最小长度就停：绳不能推，两船以收绳速度相撞。
+- 只靠"张力到上限时暂停绞盘"防橡皮筋：防不了外力拉开攒下的伸长量。
+- 多根绳各自按单绳调参：刚度、阻尼相加，n ≥ 2 时 ω 取上限就超稳定界。
 
 ## 无效试法（不得重复）
 - 主线程每 tick `applyForce` 当弹簧：100 ms 保持加替换语义，力按 20 Hz 一档一档跳，两端不对称，硬绳振荡（事实 2）。

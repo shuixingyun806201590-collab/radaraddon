@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：草稿（待 Fable 审卡）
+- 状态：r2（按 Fable 审卡 r1 的 24 条修订，处理表见 §9；待复审）
 - 来源：用户 11-17 在本会话直接拍板（下面"用户原话 / 决定"），整合会话（`session_01SwoeVDMmcxhb1tnsJRg9fP`）转来需求。
 - 执行：Claude Opus 5.5（本会话 CR-1，`session_01AcTM7PBK7ujiyuffYrC6zX`）；允许替代：无
 - 准入：
@@ -19,11 +19,12 @@
   - [TK-017](../../../工作经验/tech/TK-017-real-game-test-in-container.md)。
 - 不许碰：
   - 钉了哈希的 5 个物理侧类（`CraneLoadRegistry` / `CraneLoadLink` / `CraneLoadStep` / `VsCraneLoadInducer` / `VsDeckInducer`）；
-  - `CraneRopeMath` 的常数与 `DeckRegistry` 的语义；
-  - CBC、CBCMS、TAOV 里的 mixin 不硬引用 radaraddon 的类；
+  - `CraneRopeMath` 的常数与 `DeckRegistry` 的语义（本卡只调用 `DeckRegistry.link`）；
+  - CBC、CBCMS、TAOV 里的 mixin 不硬引用 radaraddon 的类；不新增 mixin；
   - 已有的 Registry ID、存档键；主通道；
-  - 不给 CBC 弹丸 pin、discard 来"修坐标"，不给它们加 `WorldEntityHandler`；
+  - 不给 CBC 弹丸 pin、discard 来"修坐标"，不给它们加 `WorldEntityHandler`。例外：锚定后的钩头每 tick 按锚点重算位置，是状态切换（同落地舱），不算修坐标；
   - 不改玩家船尺寸上限。
+- 会改的共享文件（交接里登记）：`RadarAddonMod`（注册、通道）、`cannon/naval/NavalCbcBridge`（绑定、装填规则）、`cannon/naval/NavalCannonIds`（装填规则）、`vs2/VsPhysics`（`tetherController` 入口）、`WeaponFlightChunkSupport`（`isStuck` 认锚定钩头，B-a）、`data/radaraddon/tags/entity_types/chunkload_weapons.json`、语言文件。
 
 ## 1 目标与玩家可见结果
 用户原话（整合会话转述）："做一个东西，钩锁炮。这个东西类似于捕鲸枪，差不多就是能发射出去后能钩中目标 VS 实体，然后会开始慢慢回收绳子，直到把目标或者自己拉到靠近位置。这个有点困难，而且要做好优化。"
@@ -38,12 +39,15 @@
 7. 用户 11-17 追加确认："钩弹像 CBC 弹药一样装进炮闩""AI 船第一版不会用钩锁炮"。
    - 钩弹发射即消耗，取下、断开、落空时钩头丢失；
    - 性能目标（未答，按推荐）为每根绳主线程每 tick ≤ 0.02 ms。
+8. 审卡 r1 后待用户定（B 期才用到，不挡 A 期；先按推荐写）：
+   - 钩头入水：推荐"入水那一 tick 没打到船就算落空"，不钩海床，避免把自己的船往海底拉；
+   - 开火动静：推荐"像捕鲸炮"，声音和冲击波按小装药算，不用满功率大炮的动静（见 §3.2）。
 
 进游戏看到的：
 1. 把窄管炮身和绞盘炮闩拼在 CBC 炮座上，装入钩弹，像 CBC 炮一样瞄准，红石开火。
 2. 钩头拖着绳飞出去，射程 500 m。
 3. 钩中船或地形就扎住不动，绳立刻开始收；两船中轻的那条被拉过来，钩在地上就把自己拉过去。
-4. 收到 6 格停住保持。绳绷紧时是直的，松的时候往下垂。
+4. 最后几格收绳变慢，收到 6 格停住保持。绳绷紧时是直的，松的时候往下垂。被外力拉开时绞盘打滑放绳，撤力后不会弹回来。
 5. 断开的三种情况都会断；被钩的一方可以用剪刀取下钩头；己方蹲下右键炮座就能松开。
 
 ## 2 已证事实（文件:行号；CBC 部分读 5.8.2 官方 jar 的字节码，仓库实际编译用 `libs/createbigcannons-5.8.3edited.jar`，标"(5.8.2)"的执行时须用 `javap` 核对 5.8.3edited）
@@ -53,25 +57,31 @@
   - 沿朝向轴两头走，邻格只有满足两条才并入：`getCannonMaterialInLevel` 是同一个材质对象（按对象比较），双方方块实体都是 `IBigCannonBlockEntity` 且对应面 `isConnectedTo`；
   - 一头必须封闭、一头开口，长度不超过 `getMaxCannonLength()`；
   - 组装成功会记下 `initialOrientation`、`startPos`（炮闩前第一格）、`anchor`（炮座上那格，局部原点）、`cannonMaterial`。
+  - 程序搭炮（测试）要逐块调 `BigCannonBlock.onPlace`（[TK-013 CBC](../../../工作经验/tech/TK-013-cbc-cannons.md) :20-22）。
 - 自定义材质不用 mixin：
   - `BigCannonMaterial.register(ResourceLocation, BigCannonMaterialProperties)` 是公开方法；
   - 没有数据包条目时用代码里的默认值；
-  - `fromName` 遇到未知名字会抛异常，客户端同步属性时也会调它，所以要**在两端、建方块之前**的静态初始化里注册。
+  - `fromName` 遇到未知名字会抛异常，客户端同步属性时也会调它，所以两端都要在建方块之前注册；
+  - 材质表是普通 `HashMap`，Forge 并行构造模组时与 CBC 自己的静态初始化并发写会出错，所以**只在方块注册的 supplier 里首次引用** `GrappleMaterial`，不在模组构造器里碰。
   - 可调的属性：`minimumVelocityPerBarrel`、`weight`、`maxSafePropellantStress`、`failureMode`、`connectsInSurvival`、`isWeldable`、`weldDamage`、`weldStressPenalty`、`minimumSpread`、`spreadReductionPerBarrel`。
 - 现成的基类：
   - 炮管 `BigCannonTubeBlock(props, material, Supplier<CannonCastShape>, visual[, collision])`；
   - 封闭端 `BigCannonEndBlock(props, material)`；
   - 炮闩 `ScrewBreechBlock` 和 `QuickfiringBreechBlock`。只有速射炮闩能在组装状态下装填（TK-013 :44）。
+  - `QuickfiringBreechBlock.onWrenched` 会把方块换成构造参数里的"滑动炮闩"并送一个 `CBCItems.QUICKFIRING_MECHANISM`，可反复刷物品。
+  - CBC 的炮闩渲染器按 `CBCBlockPartials.breechblockFor` 的 `getOrDefault` 取模型，自己的方块会回落到铸铁闩块加 Create 传动轴。
   - `BigCannonBlock.getCannonContraption()` 本身就返回 `MountedBigCannonContraption`，所以 `cannon_mount` 直接认。
 - 仓库先例：
   - `cannon/naval/NavalCannonTubeBlock.java:23-99`、`NavalScrewBreechBlock.java:25-105`，光矛的 `LanceModuleBlock`；
   - 它们都复用 STEEL 材质，因此需要 `MixinCannonBehaviorNavalJoin` 防止和 CBC 原件混接；
   - 方块实体用 `RadarAddonMod.java:433-455`、`LanceRegistry.java:54` 里的 box 写法注册。
   - 本卡用自己的材质，CBC 自己就会拒绝混接，不需要那个 mixin。
+  - 装填限制已有钩子：`mixin/cbc/MixinBigCannonNavalMunition.java:34` 在 `canLoadBlock` 头部问 `NavalCbcBridge`（巨炮弹只进巨炮），本卡在桥里扩规则，不改 mixin。
 - 开火（`fireShot`）：
   - 红石上升沿或 `POCE.tryFiringShot()` 触发；没有冷却；
   - 从 `startPos` 沿炮膛走：推进剂算装药，`ProjectileBlock.getProjectile` 生成弹丸，再 `chargesUsed += projectile.addedChargePower()`；
-  - **出膛速度（格/tick）= 装药数**；
+  - **出膛速度（格/tick）= 装药数**；弹在第一格、无药时 `chargesUsed = added_charge_power`，不卡膛、不炸膛（只在发射药分支判超压），最小速度为 0 时 `mayGetStuck` 恒为 false；
+  - 音量和冲击波按 `chargesUsed / 16` 算，飞行中带大炮烟迹和呼啸声；
   - 生成点是最后一格炮膛的中心，方向 = `normalize(P − toGlobalVector(原点))`，由 `toGlobalVector(local, pt)` 算出；
   - 不叠加炮座或船的速度（TK-013 :84）；
   - 炮在 VS 船上时，这套坐标是**船坞坐标**。
@@ -82,114 +92,147 @@
   4. 区块重载后，炮实体 tick 之前 `mount.getContraption()` 是 null（TK-013 :26,:111），所以要另存炮实体 UUID 和炮座坐标。
 - 新弹种（5.8.2）：
   - 实体继承 `AbstractBigCannonProjectile`，方块继承 `InertProjectileBlock`，物品用 `ProjectileBlockItem`；
-  - 属性在通用初始化里 `MunitionPropertiesHandler.registerProjectileHandler(type, INERT_BIG_CANNON_PROJECTILE)`（`RadarAddonMod.java:2442`）登记，加 `data/radaraddon/munition_properties/projectiles/<id>.json`（照抄 `naval_landing_pod.json`）；
-  - 弹丸可以靠 `added_charge_power` 自带速度。
-  - 模板：`NavalApShotProjectile`（最简单）、`NavalLandingPodProjectile`（落地后留着不走：`:286-303` 落地后跳过 `super.tick()`，`:647-713` 处理碰撞，`:726-778` 自己存盘）。
+  - 属性在通用初始化里 `MunitionPropertiesHandler.registerProjectileHandler(type, INERT_BIG_CANNON_PROJECTILE)`（`RadarAddonMod.java:2442`）登记，加 `data/radaraddon/munition_properties/projectiles/<id>.json`；
+  - 靠 `added_charge_power` 自带速度在仓库里没有先例（落地舱该值是 0，`src/main/resources/data/radaraddon/munition_properties/projectiles/naval_landing_pod.json`），但上面的 `fireShot` 读法确认可行；落地舱的 `deflection` 是 0.20，照抄会打水漂。
+  - 模板：`NavalApShotProjectile`（最简单）、`munitions/big_cannon/NavalLandingPodProjectile`（落地后留着不走：`:286-303` 落地后跳过 `super.tick()`，`:647-713` 处理碰撞，`:726-778` 自己存盘）。
 - 弹丸 tick（`AbstractCannonProjectile.tick`）：
   - 服务端所在区块没加载就整拍跳过；
   - 速度与重力：`v += −v̂·min(drag·|v|, |v|) + (0, g, 0)`；**飞行中没有射程或寿命上限**；
+  - **两端都调 `clipAndDamage`**，覆写的 `calculateBlockPenetration` 在客户端也会执行；
   - 落地后速度清零：脚下没东西就往下掉；`canLingerInGround` 不为 true 的话，**400 tick 后被丢弃**；
-  - 每 tick 都会调 RitchiesProjectileLib 的强加载（仓库实测 RPL 同步加载会卡 1.1–1.4 s，`WeaponFlightChunkSupport.java:36-37`）；
-  - 加进 `radaraddon:chunkload_weapons` 标签后，飞行期间走异步票（`WeaponFlightChunkSupport.java:426-520`），但对卡住的弹丸只认 `AbstractArrow`，会一直持票。
+  - CBC 自己的 tick 和 `fireShot` 末尾每 tick 调 RitchiesProjectileLib 的强加载（仓库实测同步加载会卡 1.1–1.4 s，`WeaponFlightChunkSupport.java:36-37`），标签拦不住。
+- 区块票（`WeaponFlightChunkSupport`）：
+  - 加进 `radaraddon:chunkload_weapons` 标签只是多一张异步预加载票（`:426-520`）；
+  - `tickLevel` 每 tick 对活着、带标签、不 `isStuck` 的实体重新 `pulse`（`:180-189`），`isStuck` 只认 `AbstractArrow`（`:360-373`），所以锚定的钩头会一直持票；
+  - 区块卸载时 `onLeave` 保留票并把区块拉回来（`:100-121`），与"卸载即断"矛盾。
 - 撞击：
-  - 方块命中来自 `Level.clip`，VS 已经让它能打到船，船上命中返回船坞坐标的方块位置（`NavalLandingPodProjectile.java:690-710`）；
+  - 方块命中来自 `Level.clip`，VS 已经让它能打到船（只打得到**已加载**的船），船上命中返回船坞坐标的方块位置（`NavalLandingPodProjectile.java:690-710`）；
   - 覆写 `calculateBlockPenetration` 返回 `STOP,false` 就能停下；
   - 覆写时不调 `super` 会绕过仓库挂在它头部的 mixin（`MixinAbstractBigCannonProjectile`、本舰穿过 `MixinOwnCannonDestruction`），所以要自己调 `OwnShipCbcBridge.transparent`。
-- 开火时挂钩子：`MixinMountedBigCannonFire` 对 `shoot` 的 `@Redirect` 会调 `NavalCbcBridge.onProjectileShot(sl, poce, cannon, proj, vel)`（`:99-144`），发生在 `addFreshEntity` 之前，是绑定"钩头 ↔ 炮"的地方。这是 radaraddon 自己的代码，不改 mixin。
+- 开火时挂钩子：`mixin/cbc/MixinMountedBigCannonFire.java:99-144` 对 `shoot` 的 `@Redirect` 调 `NavalCbcBridge.onProjectileShot`（`NavalCbcBridge.java:57-65`），发生在 `addFreshEntity` 之前、`stampLaunch` 之后，是绑定"钩头 ↔ 炮"的地方。重定向是 `require = 0`，桥里抛出的异常会被吞；5.8.3edited 对不上或钩头由 `/summon` 生成时，就是一个没有绳的钩头。
 
-### 2.2 VS 船间施力（见 TK-020 事实 1–9）
+### 2.2 VS 船间施力（见 TK-020 事实 1–10）
 - 绳的弹簧必须在自有 inducer 里每个物理子步算；主线程的 `applyForce` 会保持 100 ms 且是替换语义。
-- 成对的力走 `DeckRegistry.addReaction`；快照不新鲜时反作用力会被丢掉。
-- 质量用 `inertiaMass` / `massOf`；质心用 `centerOfMassInShip`。
-- 参照：起吊绳 `CraneRopeMath` 的张力式，以及双机抬吊 GAN-4 的稳定性数据。
+- `DeckRegistry` 的快照来自钉住的 `VsDeckInducer.readBody`，**不带逆惯量**（`VsDeckInducer.java:63-75`）；`VsDeckInducer` 在本船静止时把取走的反作用力丢掉（`:54`）。所以本卡两端都挂自己的 inducer，发布带逆惯量的快照、收自己的反作用力，只调用 `DeckRegistry.link` 防 QoS 冻结一边。
+- 质量用 `inertiaMass` / `massOf`；质心用 `centerOfMassInShip`；逆惯量用 `VsWheelInducer.invInertia`（包内，反射，约每秒读一次）。
+- `VsPhysics.wake` 对手动冻结、非法隔离、外部静态锁返回 false（`VsPhysics.java:402-418`），即"不应施力"。
+- `VsPhysics.onShipDeleting` 在调用线程上触发（`VsPhysics.java:495-497`），监听器只能往并发队列里放。
+- `VsPhysics.pointToWorld(…, false)` 每次 4 次反射（`VsPhysics.java:252-267`），主线程不每 tick 每绳调。
+- 参照：起吊绳 `CraneRopeMath` 的张力式，以及双机抬吊 GAN-4 的稳定性数据（8 根、ζ = 0.8，不能直接套到本卡）。
 
 ### 2.3 画线、同步、区块
 - 画线：
-  - 船锚点用 `ShipAnchorCodec` 发，客户端每帧用渲染变换解析（TK-015 规则 1）；
+  - 船锚点用 `ShipAnchorCodec` 发，客户端每帧用渲染变换解析（TK-015 规则 1）；实体位置靠追踪包插值，船动时落后几 tick，不能当锚定点用；
   - 在 `renderLevel` 里读渲染姿态；
-  - 炮的模型由 Create 结构实体画，炮口点客户端可以用 `poce.toGlobalVector(muzzleLocal, pt)` 自己算。
+  - 组装后的炮是 Create 结构实体，没有可用的方块实体渲染器；炮口点客户端可以用 `poce.toGlobalVector(muzzleLocal, pt)` 自己算。
 - 远处地形：
   - 只读已加载区块，`getChunkNow` 判空在前；
   - 需要时用 `AmmoChunkLeases` 异步租约，每件武器不超过 24 列，续租后释放（TK-015 规则 2）。
 - 现有专用通道（不是主通道）的先例：`radaraddon:parachute` 协议 1（`ParachuteNetwork`）。
 
 ## 3 设计（定死）
-分三期交付，同一分支，每期推送后交审：
-- **A 期**：绳的物理（`TetherMath`、`TetherStep`、inducer、主线程管理器），加一个调试指令。在容器真 VS 里先把两船对拉跑稳。
-- **B 期**：炮和钩弹（CBC 材质、方块、弹丸、开火绑定、取下、松开），加美术，美术先给用户看预览图。
+分四期交付，同一分支，每期推送后交审：
+- **A 期**：绳的物理（`TetherMath`、`TetherStep`、inducer、注册表、主线程管理器），加调试指令。离线和容器真 VS 里两船对拉跑稳。
+- **B-a 期**：材质、方块、弹丸、装填规则、开火绑定、锚定、断开。
+- **B-b 期**：剪刀取下、松开、美术（预览图先给用户看）。
 - **C 期**：同步和画线。
 
 ### 3.1 绳的物理（A 期；包 `com.yourname.radaraddon.grapple`，物理侧放 `vs2`，都是顶层类）
-- **`TetherMath`**（纯）：
-  - 张力 `T = clamp(mEff·ω²·s + 2ζ·mEff·ω·ṡ, 0, Tmax)`，只在 s > 0 时；ζ = 1.0。
+- **`TetherMath`**（纯，常数都在这里）：
+  - 张力 `T = clamp(k·s + c·ṡ, 0, Tcap)`，只在 s > 0 时；`k = mEff·ω²/n`，`c = 2ζ·mEff·ω/n`，ζ = 1.0，n 是分摊数（下面）。
   - ω 取 2π·1.0 和 `0.3/dt` 中较小的一个。
-  - 等效质量含转动：`1/m点 = 1/m + (r×n)·I⁻¹·(r×n)`；地面一端那一项取 0。
-  - 横向摆动阻尼：0.1 倍临界，只在绷紧时。
-  - 轻的那端加速度封顶 `A_MAX = 3 g`。任何封顶都把力、力矩、反作用力同比例缩放。
-  - 绞盘：`nextLength(L, Lmin, rate, stalled)`。
-  - 断开判定：`breaks(distance)`，distance > 550 断。
-  - 张力档位：`TMAX_KN = {50, 100, 200, 400}`（kN），默认第 2 档（100 kN）。按船的质量量级（10 t 到 1000 t）定，执行时可按真 VS 实测调一次并写进 §6。
+  - 等效质量含转动：`1/m点 = 1/m + (r×d)·I⁻¹·(r×d)`（d 是绳方向，r 从质心到锚点），两端合成 `mEff = 1/(1/mA点 + 1/mB点)`，固定端那一项取 0。读不到逆惯量的一端只按平动算，并把 ω 再减半。
+  - 横向摆动阻尼：0.1 倍临界（同样除以 n），只在绷紧时。
+  - **封顶**：`Tcap = min(Tmax, A_MAX·m轻) / n`，m轻 = 两端平动质量中较小的（固定端算无穷）；`A_MAX = 1 g` 起，A3 实测再定。张力加横向阻尼的**合力按矢量**封顶到 Tcap；任何封顶都把力、力矩、反作用力同比例缩放。
+  - **超拉放绳**（无状态）：有效绳长 `Leff = max(L, d − Tcap/k)`。外力把两船拉开时绳在物理侧滑出，伸长量不超过 `Tcap/k`，撤力后没有攒下的弹性能，不会橡皮筋式弹回。主线程每 tick 采用回报里的 `Leff`。
+  - **绞盘**：`rate(L) = clamp(K_SLOW·(L − 6), 0.1, 2)` 格/秒，`K_SLOW = 0.25 /s` 起（最后 8 格渐减）；A3 量出 VS 水阻时间常数 τ 后取 `K_SLOW ≤ 1/τ`，写进 §6。绳只拉不推，接近速度只能靠水阻降下来，所以收绳速度必须先降。`nextLength(L, rate, stalled, Leff)`：暂停时不收；结果不小于 6，不小于回报的 `Leff`。
+  - **分摊数** `n = max(本船上的绳数, 对端船上的绳数)`，固定端不计，至少 1。
+  - 断开判定：`breaks(d)`，d > 550 断。
+  - 张力档位：`TMAX_KN = {50, 100, 200, 400}`（kN），默认第 2 档。这是占位值：A3 先量三条典型船（小艇、中型船、大船）的质量，再定档位表写进 §6。
 - **`TetherStep`**（纯，不碰 VS 类）：
-  - 输入：本船刚体（位置、四元数、质心、速度、角速度、质量、逆惯量），以及另一端（船的快照，或固定的世界点）；
-  - 输出：这一子步的 F、作用点、反作用力、张力和距离；
+  - 输入：本船刚体（`WheelBodyState`，含逆惯量）、本船锚点（船坞），另一端（带逆惯量的船快照加船坞点，或固定世界点加速度），L、Tmax、n、绳长外推时长；
+  - 输出：本船力和力矩、反作用力和作用点（另一端是船时）、张力、距离、`Leff`；
   - 离线用双刚体模拟器跑。
 - **`vs2/TetherLink`**（不可变）：
-  - 字段：绳 id、本船船坞锚点、另一端（船号 + 船坞点，或世界点）、绳长 L、`Lmin = 6`、收绳速度、`Tmax`、`nanoTime`。
-  - **`vs2/TetherRegistry`**（`ConcurrentHashMap`，按船号再按绳 id）：链接 3 s 过期；回报行为不可变，含张力、距离、时间。
-- **`vs2/VsTetherInducer`**：照 `VsCraneLoadInducer` 的写法 `getOrCreate`。每个子步：
-  - 读本船刚体一次，逆惯量约每秒缓存一次；
-  - 每条链接找另一端：
-    - 对方船：快照新鲜才用；
-    - 地面：用世界点；
-    - 对方船快照过期且不是静止船：这一子步不施力；
-  - 绳长外推不超过 0.1 s；
-  - 用 `TetherStep` 算出 F，施力和力矩，`DeckRegistry.addReaction`，`link`，再写回报行；
-  - `isStatic()` 时跳过；数值不有限就丢；外层 `catch Throwable` 只记前 5 次。
-- **谁来算**：
-  - 钩在船上：钩头所在的船算，炮那一端给反作用力（炮在船上）或当固定点（炮在地上）；
-  - 钩在地形上、炮在船上：炮船算，另一端是固定世界点；
-  - 两端都不在船上：不施力（只画线）；
+  - 字段：绳 id、计算船号、本船船坞锚点、另一端（船号 + 船坞点 + 主线程算的世界点；或固定世界点）、`otherFixed`、绳长 L、收绳速度、Tmax、n、`nanoTime`。
+- **`vs2/TetherRegistry`**（都是 `ConcurrentHashMap`）：
+  - 链接：按计算船号再按绳 id，3 s 过期；
+  - 刚体快照：按船号，带逆惯量，超过 250 ms 不用；
+  - 反作用力累加：按船号，对端快照新鲜时才加；
+  - 回报：按绳 id，不可变，含张力、距离、`Leff`、两端世界点、物理步耗时、`nanoTime`；
+  - 停服清空。
+- **`vs2/VsTetherInducer`**：照 `VsCraneLoadInducer` 的写法 `getOrCreate`，入口 `VsPhysics.tetherController(ship)`。绳两端的船都挂（主线程每 tick `getOrCreate`）。每个子步：
+  1. 读本船刚体一次（逆惯量约每秒读一次缓存），发布快照；
+  2. 取走本船的反作用力累加；本船 `isStatic()` 就丢掉并返回；
+  3. 对本船算的每条链接：
+     - 另一端固定：用世界点，不给反作用力；
+     - 另一端是船、快照新鲜：用快照，给反作用力，`DeckRegistry.link` 两船；
+     - 另一端是船、快照过期：这一子步不施力；
+  4. 本船合力再按 `A_MAX·m本船` 封顶（照 `CraneLoadStep.java:101-109`），反作用力同比例缩；
+  5. 施力和力矩，写回报行；数值不有限就丢；外层 `catch Throwable` 只记前 5 次；子步长用 `VsWheelInducer.physicsDt`。
+- **谁来算**（主线程每 tick 定，写进链接）：
+  - 一端"固定" = 地面，或 `VsPhysics.wake(船)` 返回 false，或 VS 报 static；
+  - 默认由钩头所在的船算，炮那一端是船就给反作用力，固定就当固定点；
+  - 钩头那端固定：改由炮船算，钩头那端当固定世界点；
+  - 两端都固定：不施力（只画线）；
   - 两端在同一条船上：拒绝挂上。
+  - 固定点的世界坐标：地形就是命中点；静止船上的点在变成固定时和之后每 20 tick 用 `pointToWorld(…, false)` 算一次。
 - **`GrappleTethers`**（主线程管理器，`@Mod.EventBusSubscriber`）：
   - 在服务端 `LevelTickEvent` END、先查 live 后，每根绳做这些：
     1. 按缓存的 UUID 和船号取炮实体和船（`loadedShipById`），不调 `shipAt`；
-    2. 绞盘：张力 ≥ 0.95·Tmax 时暂停，否则每 tick 收 0.1 格（2 格/秒），直到 6 格；
-    3. 发布 `TetherLink`；给另一端的船挂 `deckController`；`wake` 算的那条船；
-    4. 断开检查：物理回报的距离 > 550；船在 `onShipDeleting`、`onShipPooled` 或找不到；钩住的方块被打掉；炮被拆、被移除或卸载；
-       - 方块检查：每 20 tick 一次，并且只读已加载区块；另外订阅方块破坏和爆炸事件，按坐标表 O(1) 查到对应的绳。
+    2. 处理删除、池化事件队列（监听器只入队）；
+    3. 绞盘：回报超过 250 ms 或张力 ≥ 0.95·Tcap 就暂停；否则 `L = nextLength(…)`；回报新鲜时采用 `Leff`；
+    4. 定计算方，发布 `TetherLink`；两端的船 `getOrCreate` inducer、`wake`；
+    5. 断开检查：
+       - 距离 > 550：回报新鲜用回报的距离，否则每 20 tick 主线程自己算一次；
+       - 船被删除、被池化或找不到；
+       - 钩住的方块"被打掉" = 变成空气或没有碰撞箱：每 20 tick 轮询一次（只读已加载区块），这是准绳；方块破坏和爆炸事件只按坐标表 O(1) 标脏，下一 tick 复查后再断；
+       - 炮被拆、被移除或卸载。
   - 全服上限 64 根：到了上限，新发射的钩头不挂绳，直接丢弃，并给开火的人一行提示。
-  - 停服时清空。
-  - 绳不跨重启：钩头实体 `shouldBeSaved = false`，钩头或目标船所在区块卸载就算"卸载即断"（用户决定 4）。
-- **调试指令**（A 期验收用，OP）：`/radar_grapple tether <船A> <船B>` 在两船质心各挂一端；`/radar_grapple clear`、`/radar_grapple list` 列出张力、距离和 ms。
+  - 停服时清空（连同 `TetherRegistry`）。
+  - 绳不跨重启：钩头 `shouldBeSaved = false`；钩头或目标船所在区块卸载就算"卸载即断"（用户决定 4）。
+- **调试指令**（A 期验收用，OP）：
+  - `/radar_grapple tether <船A> <船B>` 在两船质心各挂一端；`tether <船> ground <x y z>` 挂到地面点；
+  - `/radar_grapple set <绳> length|tmax <值>`；
+  - `/radar_grapple clear`、`/radar_grapple list`（张力、距离、`Leff`、主线程和物理步耗时的均值和最大值）。
 
-### 3.2 炮与钩弹（B 期；包 `com.yourname.radaraddon.grapple`）
-- **材质** `GrappleMaterial`：在两端的静态初始化里、建方块之前注册 `radaraddon:grapple`。
-  - 属性：`connectsInSurvival = true`、`isWeldable = false`、`weight = 2`、`minimumVelocityPerBarrel = 0`（不会因为没装药卡膛）、`maxSafePropellantStress = 4`。不推荐装推进剂；装了也按 CBC 规则算。
+### 3.2 炮与钩弹（B-a、B-b 期；包 `com.yourname.radaraddon.grapple`）
+- **材质** `GrappleMaterial`：在方块注册的 supplier 里首次引用时注册 `radaraddon:grapple`，两端都走同一条路径。
+  - 属性：`connectsInSurvival = true`、`isWeldable = false`、`weight = 2`、`minimumVelocityPerBarrel = 0`、`maxSafePropellantStress = 4`。
 - **方块**：
   - `grapple_barrel`：窄管，继承 `BigCannonTubeBlock`，`CannonCastShape.VERY_SMALL`，窄的视觉形；
-  - `grapple_breech`：绞盘炮闩，继承 `QuickfiringBreechBlock`，组装后也能装弹。方块状态加 `power`（0–3）对应 `TMAX_KN`；没组装时蹲下空手右键循环档位并提示；组装后从结构方块表里读。
+  - `grapple_breech`：绞盘炮闩，继承 `QuickfiringBreechBlock`，组装后也能装弹。
+    - 方块状态加 `power`（0–3）对应 `TMAX_KN`；没组装时蹲下空手右键循环档位并提示；组装后从结构方块表里读。
+    - 覆写 `onWrenched`、`onSneakWrenched` 返回 PASS：扳手不换方块、不出物品。
+    - 自己注册方块实体渲染器，画闩块的开合状态（自己的局部模型）。
   - 两者的方块实体用 box 写法注册，物品用 `BigCannonBlockItem`。
+- **装填规则**（在 `NavalCbcBridge` / `NavalCannonIds` 里扩，经已有的 `canLoadBlock` 钩子）：钩弹只进钩锁炮；钩锁炮只收钩弹，不收推进剂和其他弹。`bind` 再核对炮的材质是 `radaraddon:grapple`，不是就丢弃钩头。
 - **钩弹**：
   - 方块 `grapple_hook` 继承 `InertProjectileBlock`；物品 `ProjectileBlockItem`；实体 `grapple_hook` 继承 `AbstractBigCannonProjectile`。
-  - 属性 JSON：`added_charge_power = 20`（20 格/tick）、`gravity = −0.02`、`drag = 0.002`（线性）、`can_squib = false`、`entity_damage = 0`、`penetration = 0`。
-  - 登记 INERT 处理器，加进 `chunkload_weapons` 标签，飞行中用异步票。
-- **钩弹的行为**：
-  - 飞行：交给 CBC 的 tick。离炮口超过 500 格就算落空，钩头丢弃，绳收回（只是画面效果）。
-  - 撞击：覆写 `calculateBlockPenetration`：
+  - 属性 JSON：`added_charge_power = 4`（只决定开火的声音和冲击波，待用户定）、`gravity = −0.02`、`drag = 0.002`（线性）、`deflection = 0`、`can_squib = false`、`entity_damage = 0`、`penetration = 0`。
+  - 钩弹覆写 `shoot`，把出膛速度定为 20 格/tick（射程靠它，不靠装药数）。
+  - 登记 INERT 处理器，加进 `chunkload_weapons` 标签，飞行中用异步票。`WeaponFlightChunkSupport.isStuck` 认锚定的钩头（问 `GrappleHookProjectile.anchored()`），`onLeave` 对锚定的钩头不保留票。飞行中 CBC 自己的 RPL 强加载照旧（所有 CBC 弹都这样），锚定后不再调 `super.tick()`，RPL 也停。
+- **钩弹的行为**（命中、锚定、绑定都只在服务端）：
+  - 飞行：交给 CBC 的 tick。离炮口超过 500 格就算落空，钩头丢弃，绳收回（只是画面效果）。目标船没加载时打不到，按落空处理。
+  - 入水：入水那一 tick 没打到船就算落空（待用户定）。
+  - 撞击：覆写 `calculateBlockPenetration`，客户端直接返回 `STOP,false` 不做别的：
     - 先调 `OwnShipCbcBridge.transparent`，打到本舰就穿过；
-    - 否则锚定，记下命中方块、船号（`VsPhysics.shipAt(level, 命中方块)`，船上是船坞坐标）、命中点（局部），返回 `STOP,false`；
+    - 否则锚定，记下命中方块、船号（`VsPhysics.shipAt(level, 命中方块)`，只在命中这一次调；船上是船坞坐标）、命中点（局部），返回 `STOP,false`；
     - 打到实体返回 false（第一版只钩船和地形）。
-  - 锚定后：`canLingerInGround = true`；`tick` 只做 `baseTick()`，位置按锚点重算；没有重力；离开 `chunkload_weapons` 的票；`shouldBeSaved = false`。
+  - 锚定后：`canLingerInGround = true`；`tick` 只做 `baseTick()`，位置按锚点重算；没有重力；`shouldBeSaved = false`。锚定状态（船号、船坞点）用同步数据发给客户端。
+  - 第一个服务端 tick 发现没被绑定，就自毁（`/summon`、开火重定向对不上等情况）。
 - **绑定**：在 `NavalCbcBridge.onProjectileShot` 里，弹丸是 `GrappleHookProjectile` 就调 `GrappleTethers.bind(proj, poce, cannon)`。
+  - `bind` 自己 `catch` 并记日志，不靠 mixin 吞；
   - 记下：炮实体 UUID、炮座坐标、炮所在船号、炮口局部点、档位。
   - 一门炮一根绳：已有绳就先松开旧的。
-  - `bind` 失败（上限、两端同船等）就丢弃钩头。
-- **取下**（被钩的一方）：
+  - `bind` 失败（上限、材质不对、两端同船等）就丢弃钩头。
+- **开火动静**（待用户定）：按推荐，`added_charge_power = 4` 时声音和冲击波是小装药档；飞行中的大炮烟迹和呼啸声在钩弹里关掉。
+- **取下**（被钩的一方，B-b）：
   - 拿剪刀右键钩头实体，或右键钩住的那格方块；
   - 同一个人连续按住满 60 tick（中断超过 6 tick 就重新计），钩头取下、绳断；
   - 动作栏显示进度。不限阵营。
-- **松开**（己方）：蹲下空手右键炮座方块，或拆炮；绳断，钩头丢失。
-- **美术**：生成器 `tools/ai/gen_grapple_art.py`，做炮管、绞盘炮闩、钩弹（方块形和飞行形，四爪）、绳的贴图。
+- **松开**（己方，B-b）：蹲下空手右键炮座方块，或拆炮；绳断，钩头丢失。
+- **美术**（B-b）：生成器 `tools/ai/gen_grapple_art.py`，做炮管、绞盘炮闩（含开合的闩块局部模型）、钩弹（方块形和飞行形，四爪）、绳的贴图。
   - 外形参考 CBCMS 窄炮的比例，不复制资源；
   - **出预览图先给用户看**，用户点头再定稿。
 
@@ -199,12 +242,13 @@
   - 炮端：炮实体 id 加炮口局部点，再加一个 `ShipAnchorCodec` 兜底点；
   - 钩端：`ShipAnchorCodec`；
   - 绳长、状态（飞行中 / 收绳 / 保持 / 断开）。
-  - 发送时机：挂上、状态变化、断开时；收绳中每 10 tick 一次。发给追踪炮或钩头的玩家，加上 512 格内的玩家（射程 500 m）。
+  - 发送时机：挂上、状态变化、断开时；收绳中每 10 tick 一次；保持中每 40 tick 一次心跳；玩家开始追踪炮实体或钩头时补发。发给追踪炮或钩头的玩家，加上 512 格内的玩家（射程 500 m）。
 - **客户端**：`GrappleClient` 存表，`GrappleRopeRenderer` 在 `RenderLevelStageEvent`（AFTER_TRANSLUCENT_BLOCKS 或 AFTER_ENTITIES）用自有 buffer 画。
   - 炮口：有炮实体时用 `toGlobalVector(muzzleLocal, pt)`，在船上再套渲染变换；没有就用兜底点。
-  - 钩头：有钩头实体时用它的位置，否则用锚点解析。
+  - 钩头：飞行中用钩头实体的位置；锚定后绳端和钩头模型都按 `ShipAnchor` 每帧用渲染变换解析，不用实体位置。
   - 下垂：松弛量 = 绳长 − 两端距离；下垂深度 = `StaticLineMath.sag` 式的 0.45·松弛，最多 20 格；绷紧时画直线。
   - 绳长在两次包之间做线性插值，不外推。
+  - 条目 5 秒没收到包就删；登出和换维度时清空 `GrappleClient`。
   - 视锥按包围盒剔除；超过 600 格不画。
 - 飞行中的钩头：CBC 的弹丸渲染器加上我们的钩头模型；绳从炮口拉到钩头实体。
 
@@ -213,66 +257,88 @@
   - 方块：`grapple_barrel`、`grapple_breech`、`grapple_hook`；
   - 物品：同名三个；
   - 实体：`grapple_hook`；
+  - 方块实体类型：`grapple_barrel`、`grapple_breech`；
   - CBC 材质 `radaraddon:grapple`。
 - 新通道 `radaraddon:grapple` 协议 1；主通道不动。
 - 存档：炮闩的 `power` 是方块状态；绳和钩头不存盘（卸载即断）；方块实体按 CBC 规则存，不加新键。
-- 配方：B 期写，用铁、Create 部件和 CBC 部件的常规配比，交整合时可再调。
+- 配方：B-a 写，用铁、Create 部件和 CBC 部件的常规配比，交整合时可再调。
 
 ### 3.5 明确不做
 - 钩生物和玩家（用户：后续）；
 - AI 船使用；
-- 按拉力断绳（用户没选）；
+- 按拉力断绳（用户没选）；绞盘打滑放绳不算断；
 - 绳的物理碰撞（绳穿过方块不会挂住）；
 - 收放的按键控制（用户只要自动收）；
 - 跨重启保留绳；
 - 改 CBC 的弹道、炸膛规则或其他弹种。
 
-## 4 验收（不许删改；要改先在卡上申请）
-新测试 `tools/ai/test_grapple.py`：纯类用 javac 测试工具跑真类，胶水代码用源码检查加变异。
-- **A1 物理（纯，`TetherMath` / `TetherStep` 加离线双刚体模拟，含转动）**：
-  - 质量比 1:10、1:1、10:1，锚点偏心：从 60 格收到 6 格并保持，误差 < 0.5 格；
-  - 轻的那端位移和重的那端之比与质量反比，误差 10% 以内；
-  - 不会推：两端距离 < 绳长时张力为 0；
-  - 不振荡发散：保持阶段能量单调不增，或者峰峰值逐周期减小；
-  - 不翻船：偏心锚点时角速度有上限；
-  - 封顶时力和反作用力同比例；
-  - 张力到上限时绞盘暂停；
-  - 一端是地面（无穷重）也能工作；
-  - 对方快照过期时这一步不施力；
-  - 绳长外推不超过 0.1 s；
-  - 断开判定 > 550；
-  - 输入是 NaN 时不施力。
+## 4 验收（r2 按审卡 r1 第 17 条补了判据和反例；之后不许删改，要改先在卡上申请）
+新测试 `tools/ai/test_grapple.py`：纯类用 javac 测试工具跑真类，胶水代码用源码检查加变异。离线模拟器：两个刚体（盒子转动惯量），船有线性水阻（τ = 3 s，平动和转动）和扶正力矩，物理步 dt 可设，反作用力按真实顺序晚一步。
+- **A1 物理（纯，`TetherMath` / `TetherStep` 加离线双刚体模拟）**：
+  1. 质量比 1:10、1:1、10:1，dt = 1/60：从 60 格收到 6 格；到 6 格时接近速度 ≤ 0.3 格/秒；之后 30 s 内距离在 [5, 6.5]；
+  2. 质心锚点、无水阻、绳从绷紧开始：两船质心位移之比与质量反比，误差 10% 以内；
+  3. 偏心锚点（离质心 3 格，高 2 格）、轻船 10 t：全程无 NaN，角速度 < 3 rad/s，横倾 < 30°；保持阶段 30 s 末角速度 < 0.05 rad/s；
+  4. 不会推：两端距离 < 绳长时张力为 0；
+  5. 不振荡发散：保持阶段距离的峰峰值逐周期减小，或末 10 s 峰峰值 < 0.2 格；
+  6. 封顶：合力 ≤ Tcap，力、力矩、反作用力同比例；
+  7. 超拉放绳：外力把两船拉开 50 格后撤力，之后接近速度 ≤ 收绳速度 + 0.5 格/秒；
+  8. 绞盘暂停：张力 ≥ 0.95·Tcap 时不收；回报超过 250 ms 时不收；
+  9. 渐减：`rate` 在 L ≥ 14 时为 2，L = 6 附近为 0.1；
+  10. 分摊：同一条轻船挂 4 根和 8 根绳，dt = 1/60 下第 1、5 条照样通过，本船合力 ≤ `A_MAX·m`；
+  11. 步长：dt = 1/60、1/30、1/20 第 1、5 条照样通过；
+  12. 一端是地面（无穷重），以及一端是静止船（固定点）：被拉的船照第 1 条通过，固定端不收反作用力；
+  13. 钩头那端静止时改由炮船算，炮船被拉过去；
+  14. 对端快照过期且不固定：这一步不施力；
+  15. 绳长外推不超过 0.1 s；
+  16. 断开判定 > 550；
+  17. 输入是 NaN 时不施力。
 - **A2 源码**：
-  - inducer 的写法（`getOrCreate`、`isStatic` 跳过、数值有限检查、`catch Throwable` 只记前 5 次、`physicsDt`）；
-  - 不碰那 5 个钉住的类；
-  - 主线程不调 `shipAt`、`pointToWorld(…, false)`、不缓存 applier 的 `applyForce`；
-  - 三个船的事件（删除、池化、找不到）都撤链；
-  - 上限 64；停服清空；先查 live；只读已加载区块。
-- **A3 真 VS（容器，TK-017）**：
-  - 场景：海面上两条船，重船约 10 倍于轻船，用调试指令挂绳，从 40 格以上收到 6 格并保持 30 秒；
-  - 逐 tick 日志：距离、张力、两船位移比、角速度；
-  - 截图；
-  - 每根绳主线程的 ms 和物理步的 µs（`System.nanoTime` 包住，`/radar_grapple list` 打出均值和最大值），给出 64 根绳时的估算；
-  - 另做三种情况：船在高速运动时挂上；把一条船删掉，绳立即断；距离超过 550 时断（调试指令把绳长设大以后拉远）。
+  - inducer 的写法（`getOrCreate`、`isStatic` 时丢掉反作用力并返回、数值有限检查、`catch Throwable` 只记前 5 次、`physicsDt`、逆惯量缓存）；两端都挂；
+  - 不碰那 5 个钉住的类；只调用 `DeckRegistry.link`；
+  - 主线程不调 `shipAt`、不每 tick 调 `pointToWorld(…, false)`、不调不缓存 applier 的 `applyForce`；
+  - 删除、池化事件只入并发队列，三个船的情况（删除、池化、找不到）都撤链；
+  - 计算方由 `wake` / static 决定；采用回报的 `Leff`；回报过期暂停绞盘；
+  - 上限 64；停服清空（两个表）；先查 live；只读已加载区块。
+- **A3 真 VS（容器，TK-017；判据先写后跑）**：
+  - 先量：三条典型船的质量；轻船松手滑行时速度衰减的时间常数 τ。据此定 `K_SLOW`、`A_MAX`、档位表，写进 §6。
+  - 主场景：海面上两条船，重船约 10 倍于轻船，用调试指令挂绳，从 40 格以上收到 6 格并保持 30 秒。判据：
+    - 到 6 格时接近速度 ≤ 0.5 格/秒；
+    - 保持 30 秒内距离 6 ± 0.5，末 10 秒峰峰值 < 0.2 格；
+    - 横倾 < 10°；全程无 NaN；
+    - 两船位移比与质量反比，误差 25% 以内（真 VS 有水阻，放宽）；
+    - 逐 tick 日志：距离、张力、两船位移、角速度；截图两张。
+  - 耗时：每根绳主线程均值 ≤ 0.02 ms、最大 ≤ 0.2 ms；物理步每根绳均值 ≤ 20 µs（`System.nanoTime` 包住，`/radar_grapple list` 打出均值和最大值），给出 64 根时的估算。
+  - 另做四种情况：
+    - 船在 15 格/秒运动时挂上：无 NaN，横倾 < 30°，两船速度有界；
+    - 把一条船删掉：2 tick 内绳断；
+    - 距离超过 550：1 tick 内断（调试指令把绳长设大以后拉远）；
+    - 两船开引擎对拉（或调试推力）把绳拉长 20 格以上再撤力：接近速度 ≤ 2.5 格/秒。
 - **B1 CBC（源码 + 容器真游戏）**：
   - 炮管、炮闩拼到 CBC 炮座上能组装，和 CBC 原件不混接；
-  - 装入钩弹，红石开火，出膛速度约 20 格/tick；
-  - 钩中船后锚住，跟着船动；钩中地形后锚住；
-  - 400 tick 后不会被丢弃；锚住以后不再强加载区块；
-  - 落空超过 500 格丢弃；
+  - 钩弹装不进 CBC 原炮；钩锁炮装不进 CBC 的弹和推进剂；
+  - 扳手对炮闩：方块不变、不出物品；
+  - 装入钩弹，红石开火，出膛速度 20 ± 1 格/tick；
+  - 钩中船后锚住，船移动 10 秒钩头与锚点的偏差 < 0.1 格；钩中地形后锚住；
+  - 第 600 tick 仍在（不被 400 tick 丢弃）；锚定后 2 tick 内 `WeaponFlightChunkSupport` 不再跟踪它；
+  - 落空超过 500 格丢弃；目标船没加载时落空且不报错；入水按 §1 第 8 条；
   - 打到本舰会穿过；
-  - 一门炮再次开火时旧绳先松开；到上限时不挂绳；
-  - 剪刀按住 3 秒能取下；蹲下右键炮座能松开；钩住的那格被打掉就断；目标船被删除就断。
-- **B2 美术**：生成器可重跑；z-fight 检查干净；预览图给用户看过，并记下用户的反馈。
+  - 命中、锚定、绑定的代码只在服务端跑（源码检查）；没被绑定的钩头第一个服务端 tick 自毁；
+  - 一门炮再次开火时旧绳先松开；到上限时不挂绳并提示；
+  - 钩住的那格被打掉，20 tick 内断；目标船被删除，2 tick 内断。
+  - 容器真游戏要带真的 `MixinMountedBigCannonFire` 和 `NavalCbcBridge`；带不了就写明，并标"绑定路径运行待验"。
+- **B2（B-b）**：
+  - 剪刀按住 3 秒能取下，中断超过 6 tick 重新计；蹲下空手右键炮座能松开；
+  - 美术：生成器可重跑；z-fight 检查干净；预览图给用户看过，并记下用户的反馈。
 - **C1 同步与画线**：
   - 新通道协议 1，主通道不动，包是顶层类；
-  - 客户端每帧用渲染变换解析，不外推；
+  - 客户端每帧用渲染变换解析，锚定后不用实体位置，不外推；
   - 松弛时下垂，绷紧时是直线；
+  - 后进入范围的玩家 40 tick 内看到绳；5 秒没包的条目被删；登出、换维度清空；
   - 600 格外不画；
   - 容器真游戏截图：两船之间的绳跟着船动。
 - **G 通用**：
   - 回归测试在基线上失败；
-  - 列出的变异全部抓到（至少覆盖张力式、等效质量去掉转动、单向约束、同比例缩放、绞盘暂停、过期放手、断开、上限、事件撤链、锚定期丢弃）；
+  - 列出的变异全部抓到，至少覆盖：张力式、等效质量去掉转动、单向约束、同比例缩放、矢量封顶、绞盘暂停、去掉渐减、去掉超拉放绳、去掉分摊、过期放手、计算方切换、断开、上限、事件撤链、锚定期丢弃、装填规则、扳手；
   - 已有测试原样通过（吊机起吊、双机抬吊、TK-015 光矛，以及 CBC 相关的测试）；
   - 容器编译通过：CBC 5.8.2 / Create / VS 的真 jar 加替身；与 5.8.3edited 的差别写明。
 - 游戏内检查项（交整合）：
@@ -288,17 +354,47 @@
 - [ ] 回归测试在基线上失败
 - [ ] 无吞异常（物理侧 `catch Throwable` 只记录，计入 TK-020 的写法）；静态表停服清空
 - [ ] 协议 / 存档 / 注册：只新增 §3.4 列出的
-- [ ] 与整合线冲突的文件
+- [ ] 与整合线冲突的文件；共享文件已在交接登记
 - [ ] 没有违反 TK-020、TK-016 15–17、TK-015 的不变量
 
 ## 6 结果（执行者填）
 
 ## 7 风险与未知
-- 5.8.3edited 和 5.8.2 的差别：开火 `shoot` 的重定向目标、`addUntouchableEntity`、落地 400 tick 的常数。执行时先核对。
+- 5.8.3edited 和 5.8.2 的差别：开火 `shoot` 的重定向目标、`addUntouchableEntity`、落地 400 tick 的常数、`QuickfiringBreechBlock` 的构造参数。执行时先核对。
 - VS 的 `Level.clip` 命中位置是不是世界坐标（落地舱按"是"处理，TK-013 写的是未证实）。
 - 从运动中的船上开火，钩头会不会继承船速，在船坞空间还是世界空间飞。
-- 张力档位的数值要按真 VS 里常见船的质量实测调一次。
-- 反作用力可能晚一个子步（TK-020 事实 7），高频时会有小幅抖动。离线和真 VS 都要看保持阶段。
-- 射程 500 m 时，对方船可能在客户端没有加载，画线要能退回到兜底点。
+- 张力档位、`A_MAX`、`K_SLOW` 要按真 VS 实测调一次（A3）。重船（mEff 1000 t）的刚度约 4×10⁷ N/m，几毫米伸长就到上限，基本一直在饱和区，这是预期。
+- 反作用力晚一个子步（TK-020 事实 7），高频时会有小幅抖动。离线和真 VS 都要看保持阶段。
+- 射程 500 m 时，对方船可能在客户端没有加载，画线要能退回到兜底点；在服务端没加载的船打不到（按落空），写进玩家说明。
+- TK-017 的测试模组还没有带 mixin 的先例，B1 的绑定路径可能只能源码检查加"运行待验"。
 
 ## 8 审查结论（审查者填，见 [REVIEW](../REVIEW.md)）
+- r1（Fable，11-17）：修后可做；9 条阻断/高、10 条中、5 条低。执行者按 §9 处理，待复审。
+
+## 9 审卡 r1 处理表
+| # | 处理 | 位置 |
+|---|---|---|
+| 1 静止船整根绳没力 | 主线程按 `wake`/static 每 tick 定计算方，链接同时带船号、船坞点和世界点 | §3.1 谁来算；A1-12、13 |
+| 2 对端拿不到转动惯量 | 两端都挂 `VsTetherInducer`，发布带逆惯量的自有快照、收自有反作用力；读不到时 ω 减半 | §2.2、§3.1；TK-020 事实 10、不变量 2 |
+| 3 收到 6 格不减速 | 绞盘最后 8 格渐减，`K_SLOW ≤ 1/τ`；验收改为到达速度和区间 | §3.1 绞盘；A1-1、9；A3 |
+| 4 橡皮筋回弹 | 无状态超拉放绳 `Leff = max(L, d − Tcap/k)` | §3.1；A1-7；A3 |
+| 5 多绳不归一 | 分摊数 n，k、c、Tcap 除以 n，本船合力再封顶 | §3.1；A1-10 |
+| 6 锚定后持票 | 加标签 + 改 `isStuck` / `onLeave` 认锚定钩头，共享文件登记；RPL 说法更正 | §2.1、§3.2；B1 |
+| 7 混装 | 经已有 `canLoadBlock` 钩子扩规则；`bind` 核对材质 | §3.2；B1 |
+| 8 扳手刷物品 | 覆写 `onWrenched` / `onSneakWrenched` | §3.2；B1 |
+| 9 TK-020 不变量 9 矛盾 | 改 TK-020：渲染变换每帧解析、自有 buffer、不外推，不写死同步间隔 | TK-020 |
+| 10 回报过期还在收 | 回报 > 250 ms 暂停；距离检查回退主线程每 20 tick 自算 | §3.1；A1-8 |
+| 11 横向阻尼没封顶 | 合力按矢量封顶到 Tcap | §3.1；A1-6 |
+| 12 客户端跑命中、未绑定 | 命中/锚定/绑定只在服务端；锚定状态同步；`bind` 自己记日志；未绑定自毁 | §3.2；B1 |
+| 13 锚定后用实体位置 | 锚定后绳端和钩头模型按 `ShipAnchor` 解析 | §3.3；C1 |
+| 14 后来者看不到绳 | 保持期 40 tick 心跳、开始追踪时补发、5 秒过期、登出换维度清空 | §3.3；C1 |
+| 15 目标船未加载 | 按落空，不报错；写进风险和玩家说明 | §3.2、§7；B1 |
+| 16 满功率开火动静 | `added_charge_power = 4` + `shoot` 定速 20；待用户定 | §1-8、§3.2 |
+| 17 判据不足 | A1 加数字和反例 17 条；A3、B1、C1 加判据；变异清单扩充 | §4 |
+| 18 A_MAX、档位 | A_MAX 先 1 g；档位为占位值，A3 量三条船再定 | §3.1、§7 |
+| 19 入水打水漂 | `deflection = 0`；入水未中船按落空（待用户定） | §1-8、§3.2 |
+| 20 事实更正 | 自带速度、行号、落地舱位置已改 | §2.1 |
+| 21 材质注册时机 | 只在方块注册 supplier 里首次引用 | §2.1、§3.2 |
+| 22 炮闩渲染 | 自己注册渲染器画开合 | §3.2 |
+| 23 事件线程和语义 | 删除只入队；爆炸只标脏；"打掉"= 空气或无碰撞箱，20 tick 轮询为准 | §3.1 |
+| 24 文档 | TK-020 进技术卡索引；`TetherRegistry` 停服清空；`VsPhysics.tetherController`；共享文件清单 | 卡头、§3.1 |
