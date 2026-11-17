@@ -188,10 +188,32 @@ public final class CrewBoarding {
     static boolean leaveByRoute(ServerLevel level, CrewSeatEntity se, CrewMember m, BlockPos seat, ServerPlayer owner) {
         if (!(vehicleSpeed(level, seat) <= CrewRules.BOARD_MAX_SPEED)) return false;
         CrewRoutes.Plan p = CrewRoutes.plan(level, m, seat, true, null);
+        long now = level.getGameTime();
+        if (p.run() == null && p.retry()) {
+            // code review C4: out of route searches this tick (more than ROUTES_PER_TICK leaving at once) -> plan next tick, still
+            // seated; the order exists now so the line-up counts him
+            CrewOrder o = new CrewOrder(level.dimension(), seat, owner.getUUID(), now);
+            o.exit = true;
+            o.state = CrewBoardState.EXIT;
+            CrewOrders.put(m.getUUID(), o);
+            CrewRoutes.deferExit(m.getUUID(), level.dimension(), seat);
+            CrewSeats.log("%s leaving seat %s: route search next tick", m.getStringUUID(), seat.toShortString());
+            return true;
+        }
         if (p.run() == null) {
             CrewSeats.log("%s leaving seat %s: no hull route (%s), the P1 way", m.getStringUUID(), seat.toShortString(), p.why());
             return false;
         }
+        if (!standUp(level, m, seat, p.run())) return false;
+        CrewOrder o = new CrewOrder(level.dimension(), seat, owner.getUUID(), now);
+        o.exit = true;
+        o.state = CrewBoardState.EXIT;
+        CrewOrders.put(m.getUUID(), o);
+        return true;
+    }
+
+    /** Stand up in the seat's cell, carried, on the planned leaving run (started). False: no seat point (run aborted). */
+    static boolean standUp(ServerLevel level, PathfinderMob m, BlockPos seat, CrewRouteRun run) {
         Vec3 at = CrewSeats.blockWorld(level, seat);
         if (at == null) {
             CrewRoutes.abort(level, m, "no seat point");
@@ -203,19 +225,14 @@ public final class CrewBoarding {
             // stay in the seat's cell, carried (no collision): the first move out of the seat is scripted (no room to stand up
             // under a 1-high roof)
             m.noPhysics = true;
-            p.run().physicsOff = true;
+            run.physicsOff = true;
             m.teleportTo(at.x, at.y - 0.5, at.z);
         } finally {
             CrewSeats.releasing = false;
         }
-        com.yourname.radaraddon.hullwalk.mc.HullDrag.markOnShip(m, p.run().shipId);
-        long now = level.getGameTime();
-        CrewOrder o = new CrewOrder(level.dimension(), seat, owner.getUUID(), now);
-        o.exit = true;
-        o.state = CrewBoardState.EXIT;
-        CrewOrders.put(m.getUUID(), o);
-        p.run().started = true;
-        p.run().lastProgress = now;
+        com.yourname.radaraddon.hullwalk.mc.HullDrag.markOnShip(m, run.shipId);
+        run.started = true;
+        run.lastProgress = level.getGameTime();
         CrewSeats.log("%s stands up from seat %s to leave by the hull route", m.getStringUUID(), seat.toShortString());
         return true;
     }

@@ -1,11 +1,15 @@
 #!/bin/bash
-# build the crew test jar from the P1b checkout (crew, hullwalk) + PA-1 worktree (para) for the shared test mod
-W=/tmp/claude-0/-home-user-radaraddon/98683cb5-a104-5fe3-bc48-a40250506a74/scratchpad/realgame
-R=/home/user/radaraddon/src/main/java/com/yourname/radaraddon
-P=/tmp/claude-0/-home-user-radaraddon/98683cb5-a104-5fe3-bc48-a40250506a74/scratchpad/pa1wt/src/main/java/com/yourname/radaraddon
-cd $W && rm -f testmods/crew.jar && MIXIN_CONFIGS=mixins.crewtest.json bash build_mod.sh testmods/crew testmods/crew.jar \
+# Build the crew test jar for the TK-017 container bench (code review 8.2: no session paths - set the three roots yourself).
+#   BENCH : the bench directory (holds build_mod.sh, testmods/crew/ with the driver CrewP1bTest.java + resources, taovstub/)
+#   REPO  : this repository's checkout (crew, hullwalk: the branch under test)
+#   PA1   : a checkout of feat/para-p1-board (para/*: ParaRules etc. the crew glue reads), e.g. a git worktree
+# usage: BENCH=... REPO=... PA1=... bash build_p1b.sh   -> prints compile errors (none = OK) and the jar size
+: "${BENCH:?set BENCH}" "${REPO:?set REPO}" "${PA1:?set PA1}"
+R=$REPO/src/main/java/com/yourname/radaraddon
+P=$PA1/src/main/java/com/yourname/radaraddon
+cd "$BENCH" && rm -f testmods/crew.jar && MIXIN_CONFIGS=mixins.crewtest.json bash build_mod.sh testmods/crew testmods/crew.jar \
   $(find $R/crew $R/hullwalk -name '*.java') $(find $P/para -name '*.java') $R/world/LoadedBlocks.java $R/mixin/vs/MixinVsServerDeleteShip.java \
   $R/campaign/soldier/SoldierKind.java $R/campaign/soldier/SoldierPose.java $R/campaign/soldier/SoldierLod.java $R/fleet/client/SamNode.java \
-  $R/fleet/client/SamTrack.java $(find $W/taovstub -name '*.java') 2>&1 | grep -E "error|COMPILE|warning: \[" -A3 | head -30
+  $R/fleet/client/SamTrack.java $(find "$BENCH/taovstub" -name '*.java') 2>&1 | grep -E "error|COMPILE|warning: \[" -A3 | head -30
 zip -q -d testmods/crew.jar 'com/verr1/*'
 ls -la testmods/crew.jar

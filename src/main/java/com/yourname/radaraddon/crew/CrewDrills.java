@@ -152,7 +152,19 @@ public final class CrewDrills {
         IN.clear();
         OUT.clear();
         LAST_REPORT.clear();
+        FRONT.clear();
     }
+
+    /** Code review C8 (TK-018 #1): a deleted / pooled ship keeps no drill. Server thread (from the route tick END). */
+    static void shipGone(long shipId) {
+        IN.remove(shipId);
+        OUT.remove(shipId);
+        FRONT.remove(shipId);
+    }
+
+    /** C7: the vehicle's front, worked out once per ship and {@link #FRONT_TTL} ticks (it scans the ship's block entities). */
+    private static final Map<Long, Object[]> FRONT = new HashMap<>();
+    static final long FRONT_TTL = 40;
 
     // ------------------------------------------------------------------ the line
 
@@ -161,6 +173,16 @@ public final class CrewDrills {
     static Vec3 forward(ServerLevel level, BlockPos seat) {
         Object ship = VsPhysics.shipAt(level, seat);
         if (ship == null) return null;
+        long id = VsPhysics.shipId(ship), now = level.getGameTime();
+        Object[] c = FRONT.get(id);
+        if (c != null && now - (Long) c[0] < FRONT_TTL) return (Vec3) c[1];
+        Vec3 f = computeForward(level, seat, ship);
+        FRONT.put(id, new Object[]{now, f});
+        return f;
+    }
+
+    @Nullable
+    private static Vec3 computeForward(ServerLevel level, BlockPos seat, Object ship) {
         Direction face = null;
         for (BlockPos p : CrewBoarding.vehicleSeats(level, seat)) {
             BlockState s = level.getBlockState(p);

@@ -6,6 +6,7 @@ import com.yourname.radaraddon.hullwalk.ShipRoute;
 import com.yourname.radaraddon.hullwalk.ShipRouteOptions;
 import com.yourname.radaraddon.hullwalk.ShipRouteStep;
 import com.yourname.radaraddon.hullwalk.HullDoors;
+import com.yourname.radaraddon.hullwalk.HullLocks;
 import com.yourname.radaraddon.hullwalk.mc.HullDoorOps;
 import com.yourname.radaraddon.hullwalk.mc.HullDrag;
 import com.yourname.radaraddon.hullwalk.mc.HullSnapshot;
@@ -59,6 +60,12 @@ public final class CrewRoutes {
     private static final Map<UUID, ResourceKey<Level>> DIMS = new HashMap<>();
     private static final Set<Long> GONE = Collections.synchronizedSet(new HashSet<>());
     private static int budget;
+    /** Code review C4: crew still seated whose leaving route waits for next tick's search budget (seat, dimension). */
+    private static final Map<UUID, Object[]> DEFERRED = new LinkedHashMap<>();
+
+    static void deferExit(UUID crew, ResourceKey<Level> dim, BlockPos seat) {
+        DEFERRED.put(crew, new Object[]{dim, seat.immutable()});
+    }
 
     @Nullable
     public static CrewRouteRun get(UUID crew) {
@@ -126,6 +133,7 @@ public final class CrewRoutes {
             if (d.length > 0) doors.put(k, d);
         }
         CrewRouteRun run = new CrewRouteRun(mob.getUUID(), id, st.snap, r, exit, seat, doors, now);
+        run.locks = HullLocks.locks(c, r, exit);
         for (long[] d : doors.values()) for (long k : d) st.doors.willPass(mob.getStringUUID(), k);
         RUNS.put(mob.getUUID(), run);
         DIMS.put(mob.getUUID(), level.dimension());
@@ -138,7 +146,7 @@ public final class CrewRoutes {
         if (budget >= ParaRules.ROUTES_PER_TICK) return new Plan(null, "search budget", true);
         ShipRouteStep at = old.current();
         int replans = old.replans + 1;
-        abort(level, mob, "re-plan");
+        abort(level, mob, "re-plan", false);
         Plan p = plan(level, mob, old.seat, old.exit, new int[]{at.x, at.y, at.z});
         if (p.run() != null) {
             p.run().replans = replans;
@@ -150,7 +158,8 @@ public final class CrewRoutes {
     @Nullable
     static ShipState state(ServerLevel level, Object ship, long id, long now, boolean fresh) {
         ShipState st = SHIPS.get(id);
-        if (st == null || fresh || now - st.at > SNAP_TTL) {
+        // code review C7: a re-plan re-reads the hull at most once per ship and tick
+        if (st == null || fresh && st.at != now || now - st.at > SNAP_TTL) {
             HullSnapshot snap = HullSnapshot.take(level, ship, true);   // CREW-P1c: crews open their iron hatches too
             if (snap == null) return null;
             if (st == null) {
@@ -163,21 +172,32 @@ public final class CrewRoutes {
         return st;
     }
 
-    /** Door / hatch cells a move passes: the body's two cells at the target, and for hatch moves the whole column. */
+    /** Door / hatch cells a move passes (pure: {@link HullLocks#doorCells}). */
     static long[] doorCells(ShipCells c, ShipRouteStep a, ShipRouteStep b) {
-        List<Long> out = new ArrayList<>();
-        int y0 = Math.min(a.y, b.y), y1 = Math.max(a.y, b.y) + 1;
-        boolean column = b.action == ShipRoute.HATCH_DOWN || b.action == ShipRoute.HATCH_UP;
-        for (int y = column ? y0 : b.y; y <= (column ? y1 : b.y + 1); y++) {
-            char ch = c.at(b.x, y, b.z);
-            if (ch != ShipCells.DOOR && ch != ShipCells.TRAPDOOR) continue;
-            int yy = ch == ShipCells.DOOR && c.at(b.x, y - 1, b.z) == ShipCells.DOOR ? y - 1 : y;   // a door by its lower half
-            long k = ShipCells.key(b.x, yy, b.z);
-            if (!out.contains(k)) out.add(k);
+        return HullLocks.doorCells(c, a, b);
+    }
+
+    /** C1: somebody else holds the entry of this run (its first cell on the hull): wait at the queue point, not on the station. */
+    static boolean entryTaken(CrewRouteRun run) {
+        ShipState st = SHIPS.get(run.shipId);
+        long[] w = run.locks.get(1);
+        if (st == null || w == null) return false;
+        for (long k : w) {
+            UUID h = st.locks.get(k);
+            if (h != null && !h.equals(run.crew)) {
+                if (!run.queued) CrewSeats.log("%s waits at the queue point beside the station for %s", run.crew, h);
+                return true;
+            }
         }
-        long[] r = new long[out.size()];
-        for (int i = 0; i < r.length; i++) r[i] = out.get(i);
-        return r;
+        return false;
+    }
+
+    /** C1: start / stop waiting (the boarding goal and {@link #step} share it). */
+    static void setQueued(CrewRouteRun r, boolean q, long now) {
+        if (q && r.queueSince < 0) r.queueSince = now;
+        if (!q && r.queued) r.lastProgress = now;            // the wait does not count as being stuck afterwards
+        if (!q) r.queueSince = -1;
+        r.queued = q;
     }
 
     // ------------------------------------------------------------------ positions
@@ -211,6 +231,7 @@ public final class CrewRoutes {
 
     public static void tickEnd(MinecraftServer server) {
         budget = 0;
+        if (!DEFERRED.isEmpty()) leaveDeferred(server);
         if (!GONE.isEmpty()) {
             Set<Long> gone;
             synchronized (GONE) {
@@ -221,15 +242,18 @@ public final class CrewRoutes {
                 ServerLevel l = server.getLevel(DIMS.get(r.crew));
                 Entity e = l == null ? null : l.getEntity(r.crew);
                 if (e instanceof PathfinderMob m) abort(l, m, "ship gone");
-                else drop(r);
+                else drop(r, l);
             }
-            for (long id : gone) SHIPS.remove(id);
+            for (long id : gone) {
+                SHIPS.remove(id);
+                CrewDrills.shipGone(id);                         // code review C8: no drill kept for a deleted ship
+            }
         }
         for (CrewRouteRun r : new ArrayList<>(RUNS.values())) {
             ServerLevel level = server.getLevel(DIMS.get(r.crew));
             Entity e = level == null ? null : level.getEntity(r.crew);
             if (!(e instanceof PathfinderMob mob) || !mob.isAlive() || mob.isRemoved()) {
-                drop(r);
+                drop(r, level);
                 continue;
             }
             Object ship = VsPhysics.loadedShipById(level, r.shipId);
@@ -255,6 +279,28 @@ public final class CrewRoutes {
         SHIPS.entrySet().removeIf(en -> now - en.getValue().at > SNAP_TTL && RUNS.values().stream().noneMatch(r -> r.shipId == en.getKey()));
     }
 
+    /** C4: plan the leaving routes that had no search budget; still none -> next tick; no route at all -> the P1 way. */
+    @SuppressWarnings("unchecked")
+    private static void leaveDeferred(MinecraftServer server) {
+        for (Map.Entry<UUID, Object[]> en : new ArrayList<>(DEFERRED.entrySet())) {
+            ServerLevel l = server.getLevel((ResourceKey<Level>) en.getValue()[0]);
+            BlockPos seat = (BlockPos) en.getValue()[1];
+            Entity e = l == null ? null : l.getEntity(en.getKey());
+            CrewOrder o = CrewOrders.get(en.getKey());
+            if (!(e instanceof CrewMember m) || o == null || !o.exit || !(m.getVehicle() instanceof CrewSeatEntity se)) {
+                DEFERRED.remove(en.getKey());
+                continue;
+            }
+            Plan p = plan(l, m, seat, true, null);
+            if (p.run() == null && p.retry()) continue;
+            DEFERRED.remove(en.getKey());
+            if (p.run() != null && CrewBoarding.standUp(l, m, seat, p.run())) continue;
+            CrewSeats.log("%s leaving seat %s (deferred): no hull route (%s), the P1 way", m.getStringUUID(), seat.toShortString(), p.why());
+            CrewBoarding.end(l, m, null);
+            CrewSeats.standOne(l, se, m);
+        }
+    }
+
     static void step(ServerLevel level, PathfinderMob mob, CrewRouteRun r, Object ship) {
         long now = level.getGameTime();
         ShipState st = SHIPS.get(r.shipId);
@@ -268,6 +314,12 @@ public final class CrewRoutes {
         }
         ShipRouteStep a = r.route.get(r.i - 1), b = r.route.get(r.i);
         boolean last = r.i == r.route.size() - 1;
+        // code review C3 (TK-019 #3): not onto a vehicle that drives off - wait at the station until it stands
+        if (!r.exit && r.i <= 1 && r.scriptTick < 0 && !(CrewBoarding.vehicleSpeed(level, r.seat) <= CrewRules.BOARD_MAX_SPEED)) {
+            mob.getNavigation().stop();
+            r.lastProgress = now;
+            return;
+        }
         // getting in: the last step is the seat - a level move means "sit from here"; a hatch move drops into it first
         if (!r.exit && last && b.action != ShipRoute.HATCH_DOWN && r.scriptTick < 0) {
             r.atGoal = true;
@@ -275,14 +327,13 @@ public final class CrewRoutes {
         }
         // one at a time through the entry and each door / hatch (R3)
         if (r.scriptTick < 0 && !acquire(st, r, r.i)) {
-            r.queued = true;
-            r.lastProgress = now;
+            setQueued(r, true, now);                         // C1: bounded - CrewRules.queueHolds (no lastProgress refresh)
             mob.getNavigation().stop();
             Vec3 here = world(ship, r.snap, a.x + 0.5, a.y, a.z + 0.5);
             if (here != null) mob.getMoveControl().setWantedPosition(here.x, here.y, here.z, 0.6);
             return;
         }
-        r.queued = false;
+        setQueued(r, false, now);
         if (r.scriptTick < 0 && r.best == Double.POSITIVE_INFINITY) {
             // K6: re-read the cells about to be entered; something solid there now -> stuck (re-plan)
             boolean seatGoal = last && !r.exit;                 // the seat cell (and the roof over it) is the goal itself
@@ -330,6 +381,9 @@ public final class CrewRoutes {
      */
     static boolean needsScript(ServerLevel level, CrewRouteRun r, Object ship, ShipRouteStep a, ShipRouteStep b) {
         if (ShipRoute.scripted(b.action)) return true;
+        // container door3 / truck runs 11-17: a step up into a doorway under the roof edge - the jump knocks the head on the edge
+        // and never gets up (a re-plan each time) -> carried, a one-cell climb
+        if (b.action == ShipRoute.STEP_UP && (r.snap.cells.blocks(b.x, b.y + 2, b.z) || r.snap.cells.blocks(a.x, a.y + 2, a.z))) return true;
         if (r.exit && r.i == 1) return true;
         if (b.action == ShipRoute.DROP) return true;                // 3.6: every jump off the hull is a crouch-jump-land (no fall damage)
         if (r.snap.cells.at(a.x, a.y - 1, a.z) == ShipCells.TRAPDOOR) {
@@ -342,7 +396,7 @@ public final class CrewRoutes {
     /** Which carried move a route step is (CREW-P1b 3.6 key frames). */
     static int moveOf(CrewRouteRun r, ShipRouteStep a, ShipRouteStep b) {
         switch (b.action) {
-            case ShipRoute.VAULT: return CrewMoves.CLIMB;
+            case ShipRoute.VAULT: case ShipRoute.STEP_UP: return CrewMoves.CLIMB;
             case ShipRoute.HATCH_DOWN: return CrewMoves.HATCH_DOWN;
             case ShipRoute.HATCH_UP: return CrewMoves.HATCH_UP;
             case ShipRoute.DROP: return CrewMoves.JUMP_DOWN;
@@ -364,6 +418,13 @@ public final class CrewRoutes {
             r.physicsOff = true;
             mob.noPhysics = true;
             mob.getNavigation().stop();
+            r.endLift = 0;
+            // code review C5: getting out, the last move ends on the real ground beside the hull (it may be a cell higher / lower)
+            if (r.exit && r.i == r.route.size() - 1) {
+                Vec3 tw = world(ship, r.snap, b.x + 0.5, b.y, b.z + 0.5);
+                Vec3 g = tw == null ? null : CrewSeats.stand(level, tw.x, tw.y, tw.z);
+                if (g != null && Math.abs(g.y - tw.y) <= 1.2) r.endLift = g.y - tw.y;
+            }
         }
         r.scriptTick++;
         double t = Math.min(1, r.scriptTick / (double) r.scriptLen);
@@ -380,6 +441,7 @@ public final class CrewRoutes {
         double ly = r.scriptFrom[1] + f[1] + residual * t;
         if (mob instanceof CrewMember m) m.setRouteAct((byte) f[2]);
         Vec3 w = world(ship, r.snap, lx, ly, lz);
+        if (w != null && r.endLift != 0) w = w.add(0, r.endLift * t, 0);
         if (w != null) {
             mob.setPos(w.x, w.y, w.z);
             mob.setDeltaMovement(Vec3.ZERO);
@@ -424,7 +486,12 @@ public final class CrewRoutes {
         r.scriptTick = -1;
         mob.noPhysics = false;
         mob.setDeltaMovement(Vec3.ZERO);
-        HullDrag.markOnShip(mob, r.shipId);
+        // code review C8: tell VS "stands on this ship" only while still on (or in) its hull, not once on the ground / ship gone
+        if (mob.level() instanceof ServerLevel sl) {
+            Object ship = VsPhysics.loadedShipById(sl, r.shipId);
+            AABB box = ship == null ? null : VsPhysics.worldBounds(ship);
+            if (box != null && box.inflate(0.5, 0.5, 0.5).contains(mob.position())) HullDrag.markOnShip(mob, r.shipId);
+        }
         if (mob instanceof CrewMember m) m.setRouteAct(CrewMember.ACT_NONE);
     }
 
@@ -435,29 +502,28 @@ public final class CrewRoutes {
         r.lastProgress = level.getGameTime();
         int here = r.i - 1;
         for (int k = 1; k <= here; k++) {
-            boolean hatch = r.route.get(k).action == ShipRoute.HATCH_DOWN || r.route.get(k).action == ShipRoute.HATCH_UP;
+            boolean hatch = HullLocks.hatchMove(r.route.get(k).action);
             if (here < k + (hatch ? 0 : 1)) continue;
             long[] doors = r.doorCells.remove(k);
             if (doors != null) for (long d : doors) {
-                release(st, r, d);
                 if (st.doors.passed(mob.getStringUUID(), d, occupied(level, ship, r.snap, d))) closeDoor(level, r.snap, d);
             }
-            if (k == 1 && !r.exit) release(st, r, ShipCells.key(r.route.get(1).x, r.route.get(1).y, r.route.get(1).z));
         }
+        // C1: let go of what no later step needs (a hatch is held until its landing cell is left / the seat taken)
+        for (long k : HullLocks.release(r.held, r.locks, here)) release(st, r, k);
         if (r.exit && r.i >= r.route.size()) r.atGoal = true;
     }
 
     static boolean acquire(ShipState st, CrewRouteRun r, int k) {
         List<Long> want = new ArrayList<>();
-        long[] d = r.doorCells.get(k);
+        long[] d = r.locks.get(k);
         if (d != null) for (long x : d) want.add(x);
-        if (k == 1 && !r.exit) {
-            ShipRouteStep b = r.route.get(1);
-            want.add(ShipCells.key(b.x, b.y, b.z));
-        }
         for (long w : want) {
             UUID h = st.locks.get(w);
-            if (h != null && !h.equals(r.crew)) return false;
+            if (h != null && !h.equals(r.crew)) {
+                if (!r.queued) CrewSeats.log("%s waits at step %d/%d for %s (cell %s)", r.crew, r.i, r.route.size() - 1, h, yard(r.snap, w).toShortString());
+                return false;
+            }
         }
         for (long w : want) {
             st.locks.put(w, r.crew);
@@ -510,28 +576,41 @@ public final class CrewRoutes {
     /** Ends {@code mob}'s run, whatever the reason: physics back, VS told it stands on the ship, queue and doors let go, never
      *  left in shipyard coordinates. Safe to call when there is no run. */
     public static void abort(ServerLevel level, PathfinderMob mob, String why) {
+        abort(level, mob, why, true);
+    }
+
+    /**
+     * {@code rescue}: code review C2 - a run that ends with the crew member still in / on the hull and not seated (seat taken by a
+     * player, owner gone, order released, stopped mid-move) sets him down beside the vehicle (the P1 landing) instead of leaving
+     * him under a 1-high roof with the hatch open. A re-plan keeps him where he is.
+     */
+    static void abort(ServerLevel level, PathfinderMob mob, String why, boolean rescue) {
         CrewRouteRun r = RUNS.remove(mob.getUUID());
         DIMS.remove(mob.getUUID());
         if (r == null) return;
+        boolean onVehicle = !mob.isPassenger() && (r.physicsOff || r.onHull());
         physicsOn(mob, r);
+        // set down first, then settle the doors: standing in the hatch he would keep it open (C2)
+        if (rescue && onVehicle || !CrewRules.inWorld(mob.getX(), mob.getZ())) CrewBoarding.landBeside(level, mob, r.seat);
         ShipState st = SHIPS.get(r.shipId);
         if (st != null) {
             for (long k : new ArrayList<>(r.held)) release(st, r, k);
             Object ship = VsPhysics.loadedShipById(level, r.shipId);
             for (long d : st.doors.exit(mob.getStringUUID(), k -> ship != null && occupied(level, ship, r.snap, k))) closeDoor(level, r.snap, d);
         }
-        if (!CrewRules.inWorld(mob.getX(), mob.getZ())) CrewBoarding.landBeside(level, mob, r.seat);
-        CrewSeats.log("%s route ended (%s) at %s", mob.getStringUUID(), why, r);
+        CrewSeats.log("%s route ended (%s) at %s%s", mob.getStringUUID(), why, r, rescue && onVehicle ? ", set down beside the vehicle" : "");
     }
 
-    /** The crew member is gone: only the bookkeeping. */
-    static void drop(CrewRouteRun r) {
+    /** The crew member is gone (died / unloaded): the bookkeeping, and the doors only he still had to pass close (C6, R7). */
+    static void drop(CrewRouteRun r, @Nullable ServerLevel level) {
         RUNS.remove(r.crew);
         DIMS.remove(r.crew);
         ShipState st = SHIPS.get(r.shipId);
         if (st == null) return;
         for (long k : new ArrayList<>(r.held)) release(st, r, k);
-        st.doors.exit(r.crew.toString(), k -> false);
+        Object ship = level == null ? null : VsPhysics.loadedShipById(level, r.shipId);
+        for (long d : st.doors.exit(r.crew.toString(), k -> ship != null && occupied(level, ship, r.snap, k)))
+            if (level != null) closeDoor(level, r.snap, d);
     }
 
     /** VS deleting / TAOV pooling a ship (any thread): handled at the next tick END (N3). */
@@ -544,10 +623,16 @@ public final class CrewRoutes {
         for (CrewRouteRun r : new ArrayList<>(RUNS.values())) {
             ServerLevel l = server == null ? null : server.getLevel(DIMS.get(r.crew));
             Entity e = l == null ? null : l.getEntity(r.crew);
-            if (e instanceof PathfinderMob m) physicsOn(m, r);
+            if (e instanceof PathfinderMob m) {
+                boolean onVehicle = !m.isPassenger() && (r.physicsOff || r.onHull());
+                physicsOn(m, r);
+                // code review C2: stopping the server mid-move must not save him inside the hull (no order after the restart)
+                if (onVehicle && l != null) CrewBoarding.landBeside(l, m, r.seat);
+            }
         }
         RUNS.clear();
         DIMS.clear();
+        DEFERRED.clear();
         SHIPS.clear();
         GONE.clear();
     }

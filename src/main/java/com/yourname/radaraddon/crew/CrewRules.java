@@ -68,6 +68,16 @@ public final class CrewRules {
     // ---- CREW-P1b (card 3.2): boarding / leaving along a hull route
     /** No progress for this long (not counting waiting in a queue) = stuck (R10). */
     public static final long STUCK_TICKS = 40;
+    /** Code review C1: waiting in a queue (for an entry / door / hatch, or beside a taken station) counts as progress this long
+     *  at most; then it is being stuck (two parties waiting on each other's door never time out otherwise). */
+    public static final long QUEUE_MAX_TICKS = 200;
+    /** The queue point beside a taken station, this far out from it (card 3.2). */
+    public static final double QUEUE_BACK = 1.5;
+
+    /** Still a fair wait: queued since {@code since} (-1 = not queued). */
+    public static boolean queueHolds(long now, long since) {
+        return since >= 0 && now - since < QUEUE_MAX_TICKS;
+    }
     /** Re-plans allowed before falling back (direct board within reach, or give up / land at the dismount point). */
     public static final int MAX_REPLANS = 1;
     /** Seat reservation renewal while an order makes progress (R6). */

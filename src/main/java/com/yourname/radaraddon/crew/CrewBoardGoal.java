@@ -80,7 +80,11 @@ public class CrewBoardGoal extends Goal {
         if (o.state == CrewBoardState.WALK && run != null) {
             o.approach = CrewRoutes.stationWorld(level, run);
             o.approachFound = o.approach != null;
-            if (o.approach != null && me != null)
+            // code review C1: somebody else is going up this way -> wait at the queue point 1.5 m out, not on the station
+            boolean taken = CrewRoutes.entryTaken(run);
+            CrewRoutes.setQueued(run, taken, now);
+            if (taken && o.approach != null) o.approach = queuePoint(level, run, o.approach);
+            if (o.approach != null && me != null && !taken)
                 atStation = Math.hypot(o.approach.x - me.x, o.approach.z - me.z) <= 0.8 && Math.abs(o.approach.y - me.y) <= 1.2;
         } else if (o.state == CrewBoardState.WALK && now >= o.nextApproach) {
             o.approach = CrewBoarding.approach(level, o);
@@ -118,7 +122,7 @@ public class CrewBoardGoal extends Goal {
             // R10: progress = getting nearer the station / approach point
             double d = me.distanceTo(o.approach);
             // close to the station but jostled by the crew beside it: not stuck (the walk timeout still applies)
-            if (o.state == CrewBoardState.WALK && run != null && horiz < 2.0) o.lastProgress = now;
+            if (o.state == CrewBoardState.WALK && run != null && !run.queued() && horiz < 2.0) o.lastProgress = now;
             if (o.state == CrewBoardState.WALK && d < o.best - 0.5) {
                 o.best = d;
                 o.lastProgress = now;
@@ -139,7 +143,8 @@ public class CrewBoardGoal extends Goal {
         CrewBoardIn in = new CrewBoardIn(now, o.since, horiz, height, toSeat, CrewBoarding.vehicleSpeed(level, o.seat),
                 mine, ownerOk(level), owner != null && CrewFollowGoal.onShip(owner),
                 o.exit || CrewBoarding.seatLoaded(level, o.seat), mob.isAlive(), o.approachFound, seatFree,
-                onRoute && run != null ? run.lastProgress() : o.lastProgress, run != null && run.queued(),
+                onRoute && run != null ? run.lastProgress() : o.lastProgress,
+                run != null && run.queued() && CrewRules.queueHolds(now, run.queueSince),   // C1: a bounded wait
                 Math.max(o.replans, run == null ? 0 : run.replans),
                 onRoute ? run != null : run != null && atStation, o.onHull, run != null && run.atGoal(),
                 run != null, atSlot, groupReady);
@@ -313,6 +318,18 @@ public class CrewBoardGoal extends Goal {
         // approach point on a block edge (container demo 11-17: 2/3 seated after 10 s, the third 1.49-1.52 m away).
         Path path = mob.getNavigation().createPath(BlockPos.containing(goal), 0);
         if (path != null) mob.getNavigation().moveTo(path, speed);
+    }
+
+    /** C1: {@link CrewRules#QUEUE_BACK} out from the station, away from the hull (standable ground), or the station itself. */
+    private static Vec3 queuePoint(ServerLevel level, CrewRouteRun run, Vec3 station) {
+        net.minecraft.world.phys.AABB box = CrewRoutes.shipBox(level, run);
+        if (box == null) return station;
+        Vec3 c = box.getCenter();
+        Vec3 out = new Vec3(station.x - c.x, 0, station.z - c.z);
+        if (out.lengthSqr() < 1e-6) return station;
+        Vec3 q = station.add(out.normalize().scale(CrewRules.QUEUE_BACK));
+        Vec3 g = CrewSeats.stand(level, q.x, station.y, q.z);
+        return g != null && Math.abs(g.y - station.y) <= 1.1 ? g : station;
     }
 
     /** Ours: the owner is online, in this dimension and alive. TAOV crew: no owner (TAOV has none) -> always true. */

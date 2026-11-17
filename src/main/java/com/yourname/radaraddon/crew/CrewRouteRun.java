@@ -27,6 +27,12 @@ public final class CrewRouteRun {
     final Map<Integer, long[]> doorCells;
     /** Cells this run holds (entry queue, R3). */
     final Set<Long> held = new HashSet<>();
+    /** Code review C1: cells to hold for each step ({@link com.yourname.radaraddon.hullwalk.HullLocks#locks}). */
+    Map<Integer, long[]> locks = java.util.Collections.emptyMap();
+    /** C1: waiting (for a lock / at the queue point beside a taken station) since this tick; -1 = not waiting. */
+    long queueSince = -1;
+    /** C5: getting out, the last move lands on the real ground (world height difference to the station cell, applied over it). */
+    double endLift;
 
     /** Index of the step being entered; the crew member stands on step i-1. */
     int i = 1;

@@ -37,7 +37,7 @@ public final class HullDrag {
                 ok = true;
             } catch (ClassNotFoundException ex) {
                 ok = false;
-            } catch (Throwable ex) {
+            } catch (ReflectiveOperationException | RuntimeException ex) {
                 ok = false;
                 com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[hullwalk] VS entity dragging API not found; mobs standing up on a moving hull may slide", ex);
             }
@@ -50,7 +50,7 @@ public final class HullDrag {
             setTicks.invoke(d, 0);
             if (setMounted != null) setMounted.invoke(d, false);
             return true;
-        } catch (Throwable ex) {
+        } catch (ReflectiveOperationException | RuntimeException ex) {
             ok = false;
             com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[hullwalk] marking a mob as standing on ship {} failed", shipId, ex);
             return false;
