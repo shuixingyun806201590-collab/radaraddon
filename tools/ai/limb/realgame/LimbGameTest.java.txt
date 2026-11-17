@@ -620,9 +620,15 @@ public final class LimbGameTest {
 		org.joml.Vector3d up = q.transform(new org.joml.Vector3d(0, 1, 0)), fw = q.transform(new org.joml.Vector3d(0, 0, -1));
 		double tilt = Math.toDegrees(Math.acos(Math.max(-1, Math.min(1, up.y))));
 		double heading = Math.toDegrees(Math.atan2(fw.x, -fw.z));
+		org.joml.Vector3d rt = q.transform(new org.joml.Vector3d(1, 0, 0));
+		double pitch = Math.toDegrees(Math.asin(Math.max(-1, Math.min(1, fw.y)))), roll = Math.toDegrees(Math.asin(Math.max(-1, Math.min(1, rt.y))));
+		double[] before = WS.isEmpty() ? null : WS.get(WS.size() - 1);
+		double v = before == null || t - before[0] <= 0 ? 0 : Math.hypot(c.x() - before[1], c.z() - before[3]) / (t - before[0]);
 		WS.add(new double[] {t, c.x(), c.y(), c.z(), tilt, heading});
-		wLegSample(Minecraft.getInstance().getSingleplayerServer().overworld(), t, tilt);
-		double under = wCourseBuilt ? wCourseH((int) Math.floor(c.x()), (int) Math.floor(c.z())) : 0;
+		wLegSample(Minecraft.getInstance().getSingleplayerServer().overworld(), t, String.format(Locale.ROOT, "%.1f p %.1f r %.1f v %.1f h %.2f", tilt,
+				pitch, roll, v, c.y() - wGround));
+		int ux = (int) Math.floor(c.x());
+		double under = wCourseBuilt && Math.abs(ux - wCx) <= 7 ? wCourseH(ux, (int) Math.floor(c.z())) : 0;
 		if (c.y() - wGround - under > 6.0 || c.y() - wGround - under < 0.5) {
 			// odd sample (over the ground under it, R2: the course): everything VS says about the ship at this moment
 			org.joml.Vector3dc ps = s.getTransform().getPositionInShip();
@@ -690,6 +696,10 @@ public final class LimbGameTest {
 	private static double wHead0;
 	// R3: the tight turn and the slow walk
 	private static double wHead1, wTight, wTightTurn, wTightDone, wSlow, wStop6;
+	// R3b: the sprint (m/s asked; the ramp, s: LimbGait#rampTicks on the test walker's 6-block legs)
+	private static final double SPRINT_ASK = 23.0, SPRINT_RAMP = 9.2;
+	private static final boolean SPRINT_ONLY = "1".equals(System.getenv("LIMB_W_SPRINT"));
+	private static double wSprint, wStop7;
 
 	/** R3: the walker's legs' foot links, the largest angle off straight down (degrees) - the server's joints. */
 	private static double wFootTilt(ServerLevel level) {
@@ -791,7 +801,9 @@ public final class LimbGameTest {
 		synchronized (WS) {
 			for (double[] r : WS) {
 				if (r[0] < t0 || r[0] > t1) continue;
-				lowest = Math.min(lowest, r[2] - wGround - wCourseH((int) Math.floor(r[1]), (int) Math.floor(r[3])));
+				// R3b: the course's ground only where it is built (x within 7 of its centre; LIMB_W_SPRINT: none)
+				int cx = (int) Math.floor(r[1]);
+				lowest = Math.min(lowest, r[2] - wGround - (wCourseBuilt && Math.abs(cx - wCx) <= 7 ? wCourseH(cx, (int) Math.floor(r[3])) : 0));
 				tilt = Math.max(tilt, r[4]);
 				highest = Math.max(highest, r[2] - wGround);
 			}
@@ -799,14 +811,14 @@ public final class LimbGameTest {
 		return new double[] {lowest, tilt, highest};
 	}
 
-	/** R3: per-leg rows while wLegFrom <= t <= wLegTo (server thread): t, tilt, then per leg load kN / ctl height / foot y. */
+	/** R3: per-leg rows while wLegFrom <= t <= wLegTo (server thread): t, the pose (tilt, pitch, roll, speed, height), then per leg load kN / ctl height / foot y. */
 	private static final List<String> WLEGLOG = new ArrayList<>();
 	private static volatile double wLegFrom = 1e9, wLegTo = -1e9;
-	private static java.lang.reflect.Field wCtlField;
+	private static java.lang.reflect.Field wCtlField, wGroundField;
 
-	private static void wLegSample(ServerLevel level, double t, double tilt) {
+	private static void wLegSample(ServerLevel level, double t, String pose) {
 		if (t < wLegFrom || t > wLegTo) return;
-		StringBuilder b = new StringBuilder(String.format(Locale.ROOT, "%.2f %.1f |", t - wLegFrom, tilt));
+		StringBuilder b = new StringBuilder(String.format(Locale.ROOT, "%.2f %s |", t - wLegFrom, pose));
 		for (int i = 0; i < 4; i++) {
 			LimbBaseBlockEntity e = be(level, WBASE[i]);
 			if (e == null) { b.append(" -"); continue; }
@@ -820,8 +832,21 @@ public final class LimbGameTest {
 			}
 			double[] f = e.footNow();
 			b.append(String.format(Locale.ROOT, " %.0f/%.2f/%.2f", l == null ? -1 : l[0] / 1000.0, h, f == null ? Double.NaN : f[1]));
+			if (i == 2) {
+				// R3b diagnosis: the left hind leg's ground as the control saw it (ref plane deep now land below reachNow reachLand)
+				try {
+					if (wGroundField == null) { wGroundField = LimbBaseBlockEntity.class.getDeclaredField("ground"); wGroundField.setAccessible(true); }
+					com.yourname.radaraddon.limb.LimbGround g = (com.yourname.radaraddon.limb.LimbGround) wGroundField.get(e);
+					b.append(String.format(Locale.ROOT, " [ref %.2f pl %.2f deep %.2f now %.2f land %.2f below %.2f rN %.2f rL %.2f]", g.ref, g.plane, g.deep,
+							g.now, g.land, g.below, g.reachNow, g.reachLand));
+				} catch (ReflectiveOperationException x) {
+					throw new IllegalStateException(x);
+				}
+			}
 		}
-		WLEGLOG.add(b.toString());
+		synchronized (WLEGLOG) {
+			WLEGLOG.add(b.toString());
+		}
 	}
 
 	/** R3: the walker's pose from t0 to t1 every step seconds ("dt tilt heading height"), for a check that fails. */
@@ -896,6 +921,9 @@ public final class LimbGameTest {
 					wLoads(level, "standing", true);
 				});
 				shot("W-02-standing");
+				if (SPRINT_ONLY) {
+					sub = 33;   // R3b: straight on to the sprint (the driver steps to 34)
+				}
 			}
 			case 4 -> {
 				if (!wait(t, 0.5)) return true;
@@ -1206,8 +1234,10 @@ public final class LimbGameTest {
 					boolean ok = moved > 1.0 && c[1] < 8.0 && c[0] > 3.5;
 					if (!ok) {
 						say("W slow walk series (s:tilt/heading/height):" + wSeries(wSlow - 6.0, wSlow + 22.0, 0.25));
-						say("W slow walk legs (s tilt | per leg kN/ctl height/foot y), " + WLEGLOG.size() + " rows:");
-						for (String row : WLEGLOG) say("WL " + row);
+						synchronized (WLEGLOG) {
+							say("W slow walk legs (s pose | per leg kN/ctl height/foot y), " + WLEGLOG.size() + " rows:");
+							for (String row : WLEGLOG) say("WL " + row);
+						}
 					}
 					check(ok, String.format(Locale.ROOT, "W R3 slow walk at 0.1 m/s: under way, up and level (%.2f m in 20 s, tilt %.1f; offline "
 							+ "a 15 s cycle rolled it over, the real client's duty-0.65 trot rolled 10-15°)", moved, c[1]));
@@ -1222,9 +1252,67 @@ public final class LimbGameTest {
 					double[][] sp = wSpan(wStop6 + 5.0, wStop6 + 6.0);
 					double moved = sp == null ? 99 : Math.hypot(sp[1][1] - sp[0][1], sp[1][3] - sp[0][3]);
 					check(moved < 0.15, String.format(Locale.ROOT, "W R3 stopped after the slow walk (%.2f m in the last second)", moved));
-					wLoads(level, "at the end", true);
+					wLoads(level, "after the slow walk", true);
 				});
 				shot("W-R3-15-stopped");
+			}
+			// ---- R3b (user 11-17 「他最快必须跑到80km/h」): the sprint, on the flat east of the course (LIMB_W_SPRINT=1: right
+			// after standing up, north) ----
+			case 34 -> {
+				if (!wait(t, 2.0)) return true;
+				server.execute(() -> say("W sprint: " + LimbWalk.walk(level, WBASE[0], SPRINT_ASK, LimbGait.TROT)));
+				wSprint = t;
+				synchronized (WLEGLOG) {
+					WLEGLOG.clear();
+				}
+				wLegFrom = t;
+				wLegTo = t + 2 * SPRINT_RAMP + 16.0;
+			}
+			case 35 -> {
+				// up to speed (the ramp: 5 m/s at 1.5 m/s², the rest at 3; the start waits for the stand), then the last 8 s of 10 at it
+				if (!wait(t, SPRINT_RAMP + 10.0)) return true;
+				server.execute(() -> {
+					double[][] sp = wSpan(t - 8.0, t);
+					double v = sp == null ? 0 : Math.hypot(sp[1][1] - sp[0][1], sp[1][3] - sp[0][3]) / (sp[1][0] - sp[0][0]);
+					double[] c = wCourseSpan(t - 8.0, t), all = wCourseSpan(wSprint, t);
+					double worstAt = 0, worst = -1;
+					synchronized (WS) {
+						for (double[] r : WS) {
+							if (r[0] >= wSprint && r[0] <= t && r[4] > worst) {
+								worst = r[4];
+								worstAt = r[0] - wSprint;
+							}
+						}
+					}
+					say(String.format(Locale.ROOT, "W sprint: %.2f m/s (%.1f km/h) over the last 8 s; max tilt %.1f (%.1f since the start, %.1f s in), "
+							+ "lowest %.2f over the ground", v, v * 3.6, c[1], all[1], worstAt, all[0]));
+					boolean ok = v * 3.6 >= 80.0 && all[1] < 10.0 && all[0] > 3.5;
+					if (!ok) {
+						synchronized (WLEGLOG) {
+							say("W sprint legs (s pose | per leg kN/ctl height/foot y), " + WLEGLOG.size() + " rows:");
+							for (String row : WLEGLOG) say("WL " + row);
+						}
+					}
+					check(ok, String.format(Locale.ROOT, "W R3b sprint: at least 80 km/h "
+							+ "(%.1f km/h over 8 s; R2 18 km/h), up and level (tilt %.1f, lowest %.2f over the ground)", v * 3.6, all[1], all[0]));
+					say("W stop: " + LimbWalk.stop(level, WBASE[0]));
+				});
+				shot("W-R3b-16-sprint");
+				wStop7 = t;
+			}
+			case 36 -> {
+				if (!wait(t, SPRINT_RAMP + 4.0)) return true;
+				server.execute(() -> {
+					double[][] sp = wSpan(t - 1.0, t), run = wSpan(wStop7, t);
+					double moved = sp == null ? 99 : Math.hypot(sp[1][1] - sp[0][1], sp[1][3] - sp[0][3]);
+					double way = run == null ? 0 : Math.hypot(run[1][1] - run[0][1], run[1][3] - run[0][3]);
+					double[] c = wCourseSpan(wStop7, t);
+					say(String.format(Locale.ROOT, "W sprint stop: %.1f m to a stand, max tilt %.1f", way, c[1]));
+					check(moved < 0.15 && c[1] < 10.0, String.format(Locale.ROOT, "W R3b stopped from the sprint (%.2f m in the last second; "
+							+ "%.1f m to a stand, tilt %.1f)", moved, way, c[1]));
+					wLoads(level, "at the end", true);
+				});
+				shot("W-R3b-17-stopped");
 			}
 			default -> {
 				return false;

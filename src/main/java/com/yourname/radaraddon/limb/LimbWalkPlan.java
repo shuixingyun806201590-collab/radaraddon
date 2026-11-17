@@ -63,13 +63,13 @@ public final class LimbWalkPlan {
 	private final int pattern;
 
 	private LimbWalkPlan(int error, int errorLeg, int pattern, double stride, double lift, double cycleTicks, double speed, double duty,
-			double[] phase, double[] height, int[] dir, double[] along, double[] side, double strideMax, double[] out, double upright) {
+			double[] phase, double[] height, int[] dir, double[] along, double[] side, double strideMax, double[] out, double upright, double leg) {
 		this.pattern = pattern;
 		this.out = out;
 		this.upright = upright;
 		this.strideMax = strideMax;
 		this.duty = duty;
-		this.rampTicks = LimbGait.rampTicks(cycleTicks, speed);
+		this.rampTicks = LimbGait.rampTicks(cycleTicks, speed, leg);
 		this.along = along;
 		this.side = side;
 		this.error = error;
@@ -131,7 +131,7 @@ public final class LimbWalkPlan {
 		double[] alongs = new double[n], sides = new double[n];
 		if (!walking) {
 			return new LimbWalkPlan(OK, -1, pattern, stride, lift, Double.POSITIVE_INFINITY, 0.0, LimbGait.duty(pattern), phase, height, dir,
-					alongs, sides, LimbGait.STRIDE_MAX * shortest, out, UPRIGHT);
+					alongs, sides, LimbGait.STRIDE_MAX * shortest, out, UPRIGHT, shortest);
 		}
 		double[] f = LimbKinematics.forward(walkFacing2d), r = LimbKinematics.right(walkFacing2d);
 		int corners = 0;
@@ -156,7 +156,13 @@ public final class LimbWalkPlan {
 			return fail(CORNERS, -1);
 		}
 		double v = Math.max(SPEED_MIN, Double.isFinite(speed) ? speed : SPEED_MIN);
+		if (pattern == LimbGait.TROT) {
+			v = Math.min(v, LimbGait.Q_SPRINT * shortest);   // R3b: the sprint's top (24 m/s on 6-block legs; real client to 23)
+		}
 		double duty = LimbGait.duty(pattern, v, shortest), comfort = LimbGait.MIN_CYCLE * 20.0;
+		// R3b: past the run a trot sprints - longer strides, faster joints (LimbGait#sprint); up to the run nothing changes
+		double strideMax = (pattern == LimbGait.TROT ? LimbGait.strideMax(v, shortest) : LimbGait.STRIDE_MAX) * shortest;
+		double tickMax = pattern == LimbGait.TROT ? LimbGait.jointTickMax(v, shortest) : LimbGait.JOINT_TICK_MAX;
 		double fast = pattern == LimbGait.TROT ? (LimbGait.duty(pattern) - duty) / (LimbGait.duty(pattern) - LimbGait.DUTY_FAST) : 0.0;
 		lift *= 1.0 + LimbGait.LIFT_FAST * Math.max(0.0, Math.min(1.0, fast));
 		double cycle = stride / (duty * v) * 20.0;
@@ -166,13 +172,13 @@ public final class LimbWalkPlan {
 			stride = v * duty * MAX_CYCLE;
 		}
 		if (cycle < comfort) {
-			stride = Math.min(LimbGait.STRIDE_MAX * shortest, v * duty * comfort / 20.0);
+			stride = Math.min(strideMax, v * duty * comfort / 20.0);
 			cycle = stride / (duty * v) * 20.0;
 		}
 		double upright = upright(v);
-		cycle = Math.max(cycle, leastCycle(pattern, duty, cycle, stride, lift, height, legs, out, upright));
+		cycle = Math.max(cycle, leastCycle(pattern, duty, cycle, stride, lift, height, legs, out, upright, tickMax));
 		return new LimbWalkPlan(OK, -1, pattern, stride, lift, cycle, stride / (duty * cycle / 20.0), duty, phase, height, dir, alongs, sides,
-				LimbGait.STRIDE_MAX * shortest, out, upright);
+				strideMax, out, upright, shortest);
 	}
 
 	/** R3: the foot-link posture of a walk at {@code v} m/s (UPRIGHT up to UPRIGHT_SLOW, 0 from UPRIGHT_FAST). */
@@ -213,11 +219,17 @@ public final class LimbWalkPlan {
 	 */
 	static double leastCycle(int pattern, double duty, double from, double stride, double lift, double[] height, LimbLeg[] legs, double[] out,
 			double upright) {
+		return leastCycle(pattern, duty, from, stride, lift, height, legs, out, upright, LimbGait.JOINT_TICK_MAX);
+	}
+
+	/** R3b: as above, no joint target moving more than {@code tickMax} degrees in a tick (a sprint plans faster joints). */
+	static double leastCycle(int pattern, double duty, double from, double stride, double lift, double[] height, LimbLeg[] legs, double[] out,
+			double upright, double tickMax) {
 		double t = Math.max(6.0, from);
 		for (; t < 400.0; t += 0.5) {
 			boolean ok = true;
 			for (int i = 0; i < legs.length && ok; i++) {
-				ok = LimbGait.jointStep(pattern, duty, t, stride, lift, height[i], legs[i], out[i], upright) <= LimbGait.JOINT_TICK_MAX;
+				ok = LimbGait.jointStep(pattern, duty, t, stride, lift, height[i], legs[i], out[i], upright) <= tickMax;
 			}
 			if (ok) {
 				return t;
@@ -228,6 +240,6 @@ public final class LimbWalkPlan {
 
 	private static LimbWalkPlan fail(int error, int leg) {
 		return new LimbWalkPlan(error, leg, LimbGait.OFF, 0, 0, Double.POSITIVE_INFINITY, 0, 0, new double[0], new double[0], new int[0],
-				new double[0], new double[0], 0.0, new double[0], UPRIGHT);
+				new double[0], new double[0], 0.0, new double[0], UPRIGHT, 0.0);
 	}
 }

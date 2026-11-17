@@ -191,7 +191,10 @@ public final class VsFootInducer implements ShipForcesInducer {
 			double mN = LimbFootContact.effMass(mass, invI, r, 0, 1, 0);
 			double mT = Math.min(LimbFootContact.effMass(mass, invI, r, 1, 0, 0), LimbFootContact.effMass(mass, invI, r, 0, 0, 1));
 			double[] a = anchors.computeIfAbsent(s.key, k -> new double[3]);
-			double[] f = LimbFootContact.step(p, v3, s.cx, s.cz, s.tops(), s.radius, gains, mN, mT, dt, a);
+			// R3b: the physics sees the ship further on than the server did: a fast foot off its grid's centre 3 x 3 takes the
+			// 3 x 3 around its own column (LimbFootSpec#reach)
+			int[] col = LimbFootSpec.windowAt(s.cx, s.cz, p[0], p[2]);
+			double[] f = LimbFootContact.step(p, v3, col[0], col[1], s.window(col[0], col[1]), s.radius, gains, mN, mT, dt, a);
 			if (!(Double.isFinite(f[0]) && Double.isFinite(f[1]) && Double.isFinite(f[2]))) {
 				logOnce("force", new IllegalStateException("foot " + s.key + " force not finite"));
 				continue;
