@@ -36,7 +36,7 @@
 - 机械肢 / Claude 履带会话：[LIMB-1](docs/ai/tasks/2026-11-16-limb1-finger.md)+[LIMB-2](docs/ai/tasks/2026-11-16-limb2-hinges.md)+[LIMB-3 步行机](docs/ai/tasks/2026-11-17-limb3-walker.md)（R3a、R3b 80 km/h、R3c 俯仰/跳跃已推；余项：任意搭法多足/双足、坑与墙）`feat/mech-limb` 待合；共享文件改动见各卡头（吊机行为不变）。容器真机已验。
 - CREW/Opus：[P1卡](docs/ai/tasks/2026-11-17-crew-p1-npc.md)已合 integrate；共享:`VsPhysics`删船监听(只加)、mixins json 1行
 - CREW/Opus PA-1 伞兵登机：[卡](docs/ai/tasks/2026-11-17-para-p1-board.md) `feat/para-p1-board` 进行中；owner `para/*`、`para/client/*`；共享：`CrewContent:66` 追加 1 实参、语言文件、`troop_seat`/`paratrooper` 方块状态·模型·贴图（只加）。
-- CREW/Opus P1b 乘员上下车寻路：[卡](docs/ai/tasks/2026-11-17-crew-p1b-board-route.md) `feat/crew-p1b-board-route` 审卡中；共享 `hullwalk/*`（与 PA-1 共用，只加）；改 `crew/CrewBoardGoal·CrewBoardState·CrewBoarding·CrewMember·client/CrewMemberModel`。
+- CREW/Opus P1b 乘员上下车寻路：[卡](docs/ai/tasks/2026-11-17-crew-p1b-board-route.md) `feat/crew-p1b-board-route` 进行中；共享 `hullwalk/*`、`hullwalk/mc/*`（与 PA-1 共用）、`VsPhysics`（只加）；改 `crew/` 下卡 3.3 所列文件。
 
 ## 发布
 - 三包/协议：[记录](docs/ai/deploy-log.md)，核对[G5](docs/ai/tasks/2026-10-14-cr-g5-deployed-jar.md)。

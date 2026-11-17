@@ -2,15 +2,15 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段架构已定；第 4 段验收由卡头审查者逐条核对，开工后不许删改。
 
-- 状态：审卡完成 = **修后开工**（§8：R1–R4 四条【高】改进卡里并复核后才开工；未开工）
-- 来源：用户 11-17：“被车体挡住或者被活板门 / 门挡住的话需要你来做一个寻路，做到车组上下车的效果……npc 要学会跳跃，并找到活板门之类的功能方块，然后像玩家一样打开门然后入座，可能还会关门”；同日拍板：车体 2–3 格高时用**攀爬动作**上去；本卡与伞兵 PA-1 **两张一起推进**。P1 录屏发现（11-17）：停放的 VS 车体挡住原版寻路直线，乘员顶住不动，等 20 s 超时兜底才上座。审卡 PA-1 K3：P1“全员上车”会把运兵座当“其他”座分给乘员。
+- 状态：进行中（审卡“修后开工”R1–R17 已改进卡 = 修订 1；用户 11-17“那就开始做就行”→ 直接开工，R1–R4 复核并入代码审查）
+- 来源：用户 11-17：“被车体挡住或者被活板门 / 门挡住的话需要你来做一个寻路，做到车组上下车的效果……npc 要学会跳跃，并找到活板门之类的功能方块，然后像玩家一样打开门然后入座，可能还会关门”；同日拍板：车体 2–3 格高时用**攀爬动作**上去；本卡与伞兵 PA-1 **两张一起推进**。P1 录屏发现（11-17）：停放的 VS 车体挡住原版寻路直线，乘员顶住不动，等 20 s 超时兜底才上座。审卡 PA-1 K3：P1“全员上车”会把运兵座当“其他”座分给乘员。用户 11-17 回复“那就开始做就行”= 同意 1.5（坦克乘员不坐运兵座）并开工。
 - 执行：CREW 会话（Claude Opus 5.5 / 高）；允许替代：无
 - 准入：推送 GitHub ✅；TK-017 容器真 Forge 47.2.0 + VS 2.3.0-beta.10 + Create 0.5.1.j ✅（测试模组）；整模组编译 ❌ → Grok
 - 审查：Fable 子会话（审卡 + 审代码，B 档：每刻逻辑 / 船坞坐标 / 改已合入的 `crew/*` 行为）
-- 基线：`feat/para-p1-board@300a84147`（= `integrate-20261014@937f30bc2` + PA-0 文档 + 共享纯类 `hullwalk/*` + `para/ParaRules`，均纯类无注册）｜分支：`feat/crew-p1b-board-route`。与 PA-1 谁先合线都行；`hullwalk/*` 两边只加不改语义，改动先在本卡登记。
+- 基线：`feat/para-p1-board@300a84147`（= `integrate-20261014@937f30bc2` + PA-0 文档 + 共享纯类 `hullwalk/*` + `para/ParaRules`，均纯类无注册）｜分支：`feat/crew-p1b-board-route`。共享 MC 胶水 `hullwalk/mc/*`（R4）**由本卡写**，以单独提交 cherry-pick 到 PA-1 分支，PA-1 删掉自己的 `para/ParaSnapshot`、`ParaDoors` 改用它；两边文件逐字相同，谁先合线都行。
 - 部署：本卡不部署；合线后由 Grok 构建部署
 - 相关技术卡：TK-018（乘员不变量）、TK-019（VS 机身上走，不变量 1–7）、TK-004、TK-017
-- 不许碰：`parachute/*`、`para/*`（PA-1 在做）；VS 物理线程类；已有 Registry ID / NBT / SavedData；主通道；P1 已定的“座位没了乘员死、装船 / 删船不死”机制
+- 不许碰：`parachute/*`、`para/*`（PA-1 在做）；`VsPhysics` 只加拖拽信息入口（共享文件，只加）；VS 物理线程类；已有 Registry ID / NBT / SavedData；主通道；P1 已定的“座位没了乘员死、装船 / 删船不死”机制
 
 ## 1 玩家可见结果
 1. 下令上车：乘员从任意一侧走来。车体挡路 → 绕车走（不再顶着车体）；1 格台阶 → 跳上去；车体 2–3 格高 → 播放攀爬动作爬上车顶；走到舱盖（木活板门）或车门（木门）前 → 像玩家一样打开 → 钻进去 / 走进去 → 坐到自己的座位上 → 最后一个经过的人把原本关着的舱盖 / 车门关上。
@@ -20,7 +20,7 @@
 5. 坦克乘员不再被分到运兵座（只认驾驶 / 炮手 / 车长三种座位方块）。
 
 ## 2 已证事实（基线 `937f30bc2` 行号）
-- P1 登车：`CrewBoardGoal.tick` :45–117：WALK 走到 `CrewBoarding.approach`（包围盒外 2 m，`CrewApproach`）→ CLIMB（停 10 t）→ `CrewSeats.sit`（直接骑上座椅实体）；状态机纯类 `CrewBoardState.step` :20，状态 `FOLLOW/IDLE/WALK/CLIMB/SEATED` :10；超时 `WALK_TIMEOUT_TICKS = 400`、直登半径 `DIRECT_BOARD_RADIUS = 8`（`CrewRules` :28–29）。下车 `CrewBoarding.allOff` :110 → `CrewSeats.eject` :230，落点由 `CrewSeatEntity.getDismountLocationForPassenger` :152 给世界点。座位收集 `CrewBoarding.vehicleSeats` :37（收船上全部座位 BE）。
+- P1 登车：`CrewBoardGoal.tick` :43–109：WALK 走到 `CrewBoarding.approach`（包围盒外 2 m，`CrewApproach`）→ CLIMB（停 10 t）→ `CrewSeats.sit`（直接骑上座椅实体）；状态机纯类 `CrewBoardState.step` :20，状态 `FOLLOW/IDLE/WALK/CLIMB/SEATED` :10；超时 `WALK_TIMEOUT_TICKS = 400`、直登半径 `DIRECT_BOARD_RADIUS = 8`（`CrewRules` :28–29）。下车 `CrewBoarding.allOff` :110 → `CrewSeats.standOne` :178（逐人落 `dismountPoint`），落点由 `CrewSeatEntity.getDismountLocationForPassenger` :152 给世界点。座位收集 `CrewBoarding.vehicleSeats` :37（收船上全部座位 BE）。
 - 共享纯类（`feat/para-p1-board@300a84147`）：`hullwalk/ShipCells`（`# D T L S H .`）、`ShipRoute`（A*：机舱内有地板的格、1 格台阶、梯、门 / 活板门 `opens`、节点上限）、`ShipEntries`、`HullDetour`（加宽包围盒四角绕行）；`tools/ai/para/test_para_route.py` 90/90、变异 15/15。
 - TK-019：原版寻路在停放的机身上不可用；**自己的转向**在停放机身上能走进尾门 / 侧门（我们按船坞坐标 `DoorBlock.setOpen` 开门）/ 爬梯（PA-0 `para-ground-steer.txt`：3.4 s / 2.5 s / 1.9 s，录屏 11-17）；换算坐标在刻 END 用当前变换（不变量 2）；> 1 m/s 不上不下（不变量 3）。
 - 停放（≤ 1 m/s）时真走没有客户端拖影问题（拖影 ∝ 速度，TK-019 已证 8）；所以乘员上下车用**真走**（像玩家，有跳跃物理），不用伞兵的隐形载体。
@@ -31,44 +31,65 @@
 - `ShipRouteOptions`（顶层）：`exterior`（允许走车顶 / 炮塔顶这类无顶格，乘员 = true，伞兵 = false）、`maxVault`（攀爬最高格数，乘员 3，伞兵 0）、`maxDrop`（向下跳 / 落最多格数，乘员 3，伞兵 1）、`hatchClimb`（无梯的舱口可竖直钻过，乘员 true）。`ShipRoute.find(cells, from, goal, maxNodes)` 保持原语义（= 伞兵默认选项），新增重载 `find(cells, from, goal, maxNodes, opts)`。
 - `ShipRoute` 新动作：`VAULT`（水平邻格上 2..maxVault 格，攀爬动画；要求起点上方 k+1 格都不碰撞）、`DROP`（水平邻格下 2..maxDrop 格；落点上方空）、`HATCH_UP` / `HATCH_DOWN`（竖直穿过木活板门所在格，至多 2 格，舱口无梯）。`STEP_UP` = 跳。
 - `ShipEntries.boardingPoints(cells, groundY, opts)`：车旁地面站点（船本地，`groundY` = 车体最低格所在的地面层）——车外地面上、与车体可站格（车顶或车内）水平相邻且高差 ≤ `maxVault` 的格；MC 侧再按世界地面校正 ±1 格。
-- `HullDoors`（顶层，纯）：门 / 舱盖账本：记录“开之前是否关着”、哪些乘员的剩余路线还要经过它；最后一个经过的人离开门所在格（身体两格都出去）后，若原本关着 → 关。原本开着的不动。
-### 3.2 胶水（`crew`，改已合入的行为，限定在下列文件）
+- `HullDoors`（顶层，纯）：门 / 舱盖账本：记录“开之前是否关着”、哪些乘员的剩余路线还要经过它；最后一个经过的人离开门所在格（身体两格都出去）后，若原本关着 → 关。原本开着的不动。**乘员退出**（直登 / 死亡 / 单结束，R7）：从待过名单移除；名单空且门格无人 → 关原本关着的。
+- **入座可达（R1）**：路线终点不是座位格，而是“入座点”：① 与座位水平相邻、脚下有地板的可站格（站定 → `sit`）；② **舱口入座**：座位正上方 1–2 格内有木活板门 `T`、其间格子不碰撞 → 终点 = 活板门上方那格（站在合着的舱盖上），动作 `HATCH_DOWN` = 开舱盖 → 脚本下落 → 直接 `sit`；③ 舱口落点邻座：`HATCH_DOWN` 落到车内可站格，再与座位水平相邻 → `sit`。乘员选项下合着的 `T` 可当地板站（`floor` 认 `#` 与 `T`）。座位离任何入座点 ≥ 2 格 → 无解 → 旧流程。
+- **代价（R16）**：`VAULT` / `DROP` k 格代价 `1 + 0.75k`（≥ 启发式 0.75 × 曼哈顿），`HATCH_DOWN` / `HATCH_UP` 每格 1（合计 ≥ 0.75 × 格数），`STEP_UP` 1.5；纯测试验证最短。
+- **多起点 / 多终点**：上车 A* 以全部车旁站点为起点（初始代价 = 乘员到站点世界距离 × 0.5），终点集 = 该座位的入座点；下车以座位 / 入座点为起点、全部站点为终点。
+- **座位过滤（R15）**：`CrewRules.crewSeatBlock(id)` 纯函数（只认三种乘员座方块 id），`vehicleSeats` 与地面座位分支都用它。
+### 3.15 共享 MC 胶水（`hullwalk/mc/*`，R4、R14）
+- `HullSnapshot`：只读已加载船坞方块 → `ShipCells`；体积上限 `MAX_CELLS = 400000`（超限 → null → 旧流程，R9）；分类：`DoorBlock` / `TrapDoorBlock` 且可徒手开（门 `type().canOpenByHand()`，活板门 `BlockTags.WOODEN_TRAPDOORS`）**且注册名在 `minecraft:` 下** → `D` / `T`，其余门（含 Create 滑动门）→ `#`；梯 `L`；乘员座 / 运兵座（`CrewSeatBlock`）`S`；整格 `#`；非整格 `H`；无碰撞 `.`。
+- `HullDoorOps`：按船坞坐标开 / 关（`setOpen` / `OPEN` 属性 + 声音 + 游戏事件）。
+- `HullDrag`：把生物的 VS 拖拽信息设为“刚站在这条船上”（`setLastShipStoodOn` / `setTicksSinceStoodOnShip(0)` / `setMountedToEntity(false)`，TK-019 1b），起身与脚本移动结束当刻调用。不调 `clearShipDrag`（TK-019 不变量 5）。
+- `HullUp`：船的上方向与世界上方向夹角；> 15° → 不走路线（R11）。
+### 3.2 胶水（`crew`，改已合入的行为，限定在 3.3 文件范围）
 - `CrewBoardGoal`：WALK 段改三步（同 PA-1 K2）：原版寻路到 `HullDetour` 给的包围盒外绕行角点 → 到对准站点的一侧后用自己的直线转向（刻 END 算方向）走到 `boardingPoints` 中离座位路线最短的站点 → 进入新状态 `ROUTE`：沿 `ShipRoute`（乘员选项）真走：每刻 END 把下一格中心（船本地）用当前变换换世界点给 `MoveControl.setWantedPosition`；`STEP_UP` 时 `getJumpControl().jump()`；`VAULT` / `HATCH_UP` / `HATCH_DOWN` 为脚本移动（10–16 t，`noPhysics` + 每刻 `setPos` 世界点，结束还原并补拖拽信息 `setLastShipStoodOn`，TK-019 1b）；进门 / 舱盖格前按船坞坐标开（`DoorBlock.setOpen` / `TrapDoorBlock` 设 `OPEN`，船坞坐标）；到座位邻格 → `CrewSeats.sit`；之后按 `HullDoors` 关门。
-- `CrewBoardState`（纯）：新增 `ROUTE` 状态与输入“路线进度（已走格数、上次进展刻）”：40 t 无进展 → 重算（`A_REPLAN`）；第二次 → `DIRECT_BOARD_RADIUS` 内直登，否则放弃提示。车速 > 1 m/s：WALK 等待（原样）；ROUTE 中已在车上 → 直登（人已在车上，避免被甩下）。无路线（无站点 / A* 无解 / 超节点）→ 回到 P1 旧流程（走到 `approach` → CLIMB → 直登）。
-- `CrewBoarding`：`vehicleSeats` 只收方块是 `SEAT_DRIVER / SEAT_GUNNER / SEAT_COMMANDER` 的座位 BE（K3）；`allOff` 改为下车路线：起身站到座位邻格 → 反向路线到最近站点 → 关门 → 待命；车速 > 1 m/s 或无路线 → 原 `eject` 落点（原样）。
+- `CrewBoardState`（纯）：新增 `ROUTE` 与 `EXIT` 状态、输入“上次进展刻 / 是否在排队等待 / 路线是否可用”：
+  - 无进展规则（R10）：WALK 与 ROUTE 都按 40 t 无进展判卡住（**排队等待不算**，R3）→ 第一次 `A_REPLAN`，第二次 → `DIRECT_BOARD_RADIUS` 内直登，否则放弃提示。
+  - 车速 > 1 m/s：WALK 停下等待（**新增**，P1 原来只在 CLIMB 判车速）；ROUTE 中人已在车上 → 直登。
+  - 无路线（无站点 / A* 无解 / 超节点 / 快照超限 / 车倾斜 > 15°）→ P1 旧流程（走到 `approach` → CLIMB → 直登）并记日志原因。
+  - 有进展时重置 `since` 并续预约（R6，每 200 t 续一次，同 PA-1）。
+  - `EXIT`（R2）：下车单独立于登车（`CrewOrder.exit = true`，无座位预约也不 `A_RELEASE`）；40 t 无进展 / 无路线 / 车速 > 1 m/s / 车被删 → 落 `dismountPoint`（= P1 行为）；下车期间不 FOLLOW，`CrewOrders.purge` 跳过有进展的单。
+- 次序（R3）：同一个入口（舱盖 / 门 / 站点）同一时刻只放一人进入“站点 → 入座点”段，其余在站点外 1.5 格排队（K7 同做法）；发车按路线长度降序（最里面先走）。
+- 驱动（R13）：`CrewEvents.onServerTick` END 段遍历登车 / 下车单：用当前变换把下一格中心换世界点，`setWantedPosition`；跳 / 攀 / 落的脚本移动也在这里推进。`CrewBoardGoal` 只占 MOVE / JUMP 标志并执行状态动作。
+- 还原（R8）：单一入口 `CrewRouteRun.abort(mob)`：还原 `noPhysics`、写拖拽信息、通知门账本“退出”、坐标不在世界（|x|、|z| ≥ 2.7e7）→ 落 `dismountPoint`；`CrewBoarding.end`、`Goal.stop()`、乘员死亡、换维度、停服、删船 / 回池都调它。
+- 高度复核（R11、R12）：`VAULT` / `DROP` 在 MC 侧按世界高差复核；`DROP` 世界高差 > 3.0 m → 改脚本下降（不掉血）。
+- 新类：`crew/CrewRouteRun`（每名乘员一份的路线执行状态，内存）、`crew/CrewRoutes`（快照缓存：每条船一份，该船最后一张单结束即丢，最长 600 t；每刻搜索 ≤ `ParaRules.ROUTES_PER_TICK` 条，节点 ≤ `ParaRules.ROUTE_NODES`，只读引用）。
+- `CrewBoarding`：`vehicleSeats` 只收 `CrewRules.crewSeatBlock` 认的座位 BE（K3 / R15）；`allOff` 改为给每人发下车单（R2）：起身（照 `standOne` 置 `releasing`，自己定位到入座点，当刻写拖拽信息）→ 路线到最近站点 → 关门 → 待命；车速 > 1 m/s 或无路线 → 原 `standOne` 落点（原样）。`playerUse` 换座（`CrewSeats` :157–169）仍用 `standOne` 瞬时让座。
 - `CrewMember`：新同步字段（`SynchedEntityData` 一个 byte，不存档）= 当前动作（走 / 攀爬 / 钻舱口）；`client/CrewMemberModel` 按它摆手臂（攀爬：双臂上举交替）。TAOV 乘员（桥接）走同一套路线，无攀爬动画（只移动）。
 - 快照：每条船每次上 / 下车令拍一份 `ShipCells`（只读已加载船坞方块：整格 → `#`，木门 / 木活板门 → `D` / `T`，梯 → `L`，三种乘员座 / 运兵座 → `S`，其它有碰撞非整格 → `H`），全班共用；每走进下一格前重读该格与门（同 PA-1 K6）。
 ### 3.3 存档 / 网络
 - 不加 Registry ID / NBT 键 / SavedData / 包。同步字段只在内存。登车中途存档 → P1 原规则（瞬时状态读回 FOLLOW）；门保持当时状态（不补关）。
+- 文件范围（R5）：`crew/CrewBoardGoal`、`CrewBoardState`、`CrewBoardIn`、`CrewBoardOut`、`CrewBoarding`、`CrewOrder`、`CrewOrders`、`CrewRules`、`CrewEvents`、`CrewContent`（:38–39 旁加清理注册）、`CrewMember`、`client/CrewMemberModel`、新 `CrewRouteRun`、`CrewRoutes`；`hullwalk/*`、`hullwalk/mc/*`；`vs2/VsPhysics`（只加）；`tools/ai/test_crew_rules.py`、`tools/ai/para/test_para_route.py`（或 `tools/ai/hullwalk/`）。
 ### 3.4 实现顺序
 1. 纯类扩展 + 离线测试 + 变异（与 PA-1 测试同一套脚本或 `tools/ai/hullwalk/`）。
 2. 容器小样：一辆“坦克”VS 车体（车顶高 2 格、炮塔顶舱盖下面是两个座位、车体前上方驾驶员舱盖），一名乘员从车尾另一侧上车 → 坐下 → 关舱盖；客户端看攀爬 / 钻舱口动作。不过就停手改卡。
 3. 完整胶水、下车、渲染；容器场景 + 录屏。
 ### 3.5 明确不做
-车辆行驶中跳上跳下；破门 / 铁门（当墙）；别的模组的门；舱盖以外的“钻窗”；伞兵（PA-1）；P2–P4 操纵。
+车辆行驶中跳上跳下；破门 / 铁门（当墙）；别的模组的门（含 Create 滑动门，当墙）；舱盖以外的“钻窗”；伞兵（PA-1）；P2–P4 操纵。
+- 已知限制（R17）：用半砖 / 楼梯 / copycat 做的外壳不可站 → 无站点 → 旧流程；装饰用的木活板门会被当成舱盖打开。列入游戏内检查。
 
 ## 4 验收（开工后不许删改）
-1. 纯类离线测试：攀爬 ≤ 3 格可上、4 格不可上；1 格台阶为 `STEP_UP`；车顶（无顶格）在乘员选项下可走、伞兵选项下不可走；炮塔顶舱盖 `HATCH_DOWN` 进车内并 `opens`；从车内 `HATCH_UP` 出来；`DROP` ≤ 3；车旁站点在四周都有（被挡的一侧没有）；`HullDoors`：原本关着且最后一人经过才关、原本开着不关、还有人要经过不关。原有 90 项仍全过。
+1. 纯类离线测试：攀爬 ≤ 3 格可上、4 格不可上；1 格台阶为 `STEP_UP`；车顶（无顶格）在乘员选项下可走、伞兵选项下不可走；炮塔顶舱盖 `HATCH_DOWN` 进车内并 `opens`；从车内 `HATCH_UP` 出来；`DROP` ≤ 3；车旁站点在四周都有（被挡的一侧没有）；`HullDoors`：原本关着且最后一人经过才关、原本开着不关、还有人要经过不关、**待过的人退出后关**（R7）；**入座（R1）**：净高 1 格车内，座位在舱盖正下（舱口入座）/ 在舱口落点邻格（落下后入座）/ 离任何入座点 ≥ 2 格（无解）三例；**代价最短**（R16）；`CrewBoardState`：`EXIT`、排队等待不算无进展、WALK 无进展、有进展续期（R2/R3/R6/R10）；`crewSeatBlock` 过滤（R15）。原有 90 项与 P1 87 项仍全过。
 2. 变异 ≥ 6 个关键变异各被抓住（例：攀爬无上限、攀爬不看头顶、舱口不开、门一过就关、原本开着也关、车顶对伞兵可走、`vehicleSeats` 收运兵座 / 其它座）。
 3. 回归：P1 录屏场景（乘员在停放车体另一侧）在旧代码上要 > 20 s 或顶住车体，新代码 ≤ 10 s 坐下（日志对比）。
 4. 容器编译（真 Forge/VS/Create 类路径）贴命令与末几行；整模组编译由 Grok 合线前做。
-5. 容器场景（脚本驱动、逐秒日志 + 录屏带字幕）：坦克车体（车顶 2 格高、炮塔顶舱盖 + 驾驶员舱盖、三座）→ 3 名乘员刷在车的另一侧 → 上车 → 3/3 坐下，日志逐人给出段落（绕行 / 攀爬 / 开舱盖 / 钻入 / 入座 / 关舱盖）与用时；结束时舱盖都关着。
-6. 同车 `allOff` → 3 人都开舱盖钻出、关上、下车站在车旁（世界坐标，不在船坞）；舱盖都关着。
+5. 容器场景（脚本驱动、逐秒日志 + 录屏带字幕）：坦克车体（车体 3 格高：地板 y0、车内净高 1 格 y1、车顶 y2 带舱盖，站上车顶要攀 3 格；炮塔顶舱盖下方正对车长座、炮手座在其落点邻格；驾驶员舱盖在前方正对驾驶座）→ 3 名乘员刷在车的另一侧 → 上车 → 3/3 **经路线**坐下（日志无直登 / 回落；等待者未触发重算），日志逐人给出段落（绕行 / 攀爬 / 开舱盖 / 钻入 / 入座 / 关舱盖）与用时；结束时舱盖都关着、三人满血、坐标都在世界内。
+6. 同车 `allOff` → 3 人都**经路线**开舱盖钻出、关上、下车站在车旁（世界坐标，不在船坞；日志无回落）；舱盖都关着；三人满血。
 7. 侧门车（木门、车内一座）：开门进去坐下、关门；下车开门出来、关门。
 8. 封闭车厢（无门无舱盖）：走旧流程直接上座（日志写原因），与 P1 行为一致。
-9. 上车途中把路线上的格子堵死 → 40 t 内重算；再堵 → 直登或提示，不卡 20 s。
+9. 上车途中把路线上的格子堵死 → 40 t 内重算；再堵 → 直登或提示，不卡 20 s；结束时舱盖关着（R7）。
 10. 乘员坐着时座位方块被打掉 → 死；装船 / 删船不死（P1 机制抽 1 例，不回退）。
 11. 不改已有 Registry ID / NBT / SavedData / 通道；`parachute/*`、`para/*` 零改动（`git diff` 证明）；P1 测试 `tools/ai/test_crew_rules.py` 仍全过（状态机新增项另加测试）。
-- 游戏内检查项（整合包运行待验）：真实坦克模型（用户包里的车）上车下车；TAOV 乘员走同一路线；Create 车门（当墙，应走旧流程）。
+- 游戏内检查项（整合包运行待验）：真实坦克模型（用户包里的车）上车下车；TAOV 乘员走同一路线；半砖 / copycat 外壳（应走旧流程）；装饰活板门。Create 滑动门当墙：容器有 Create，能做就并入验收 8 的变体。
 
 ## 5 自检（交付前逐条勾）
 - [ ] 已推送，提交号：
 - [ ] 纯类测试 + 变异通过数；回归旧 / 新对比
 - [ ] 容器编译、场景日志、录屏路径
-- [ ] 脚本移动结束必还原 `noPhysics` 并补拖拽信息；任何路径下乘员坐标 |x|、|z| < 2.7e7
+- [ ] 所有结束路径（R8 列表）都经 `CrewRouteRun.abort`：还原 `noPhysics`、补拖拽信息、门账本退出；任何路径下乘员坐标 |x|、|z| < 2.7e7
 - [ ] 无吞异常；新增静态状态（快照、门账本）停服 / 删船 / 回池清理
 - [ ] TK-018、TK-019 不变量逐条对照
-- [ ] 开工前在交接登记共享文件：`hullwalk/*`（与 PA-1 共用）、`crew/CrewBoardGoal / CrewBoardState / CrewBoarding / CrewMember / client/CrewMemberModel`
+- [ ] 开工前在交接登记共享文件：`hullwalk/*`、`hullwalk/mc/*`（与 PA-1 共用）、`vs2/VsPhysics`（只加）与 3.3 文件范围
 
 ## 6 结果（执行者填）
 
