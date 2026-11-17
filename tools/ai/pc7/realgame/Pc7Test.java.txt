@@ -1,0 +1,227 @@
+package com.yourname.radaraddon.selftest;
+
+import com.yourname.radaraddon.parachute.*;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.monster.Zombie;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+import java.io.File;
+import java.io.FileWriter;
+import java.io.PrintWriter;
+import java.util.UUID;
+
+/**
+ * PC-7 A11b driver (-Dpc7.test=true): two zombies wearing the T-5 hooked onto static line cables over 80-block towers.
+ * A jumps; B jumps and is unloaded and read back (its NBT) in mid free fall. Logs every tick of the jump, the
+ * ParachuteLandEvents, the jump light query and the drop run's green; asks Pc7TestClient for screenshots.
+ */
+@Mod.EventBusSubscriber(modid = "radaraddon")
+public final class Pc7Test {
+	static final boolean ON = Boolean.getBoolean("pc7.test");
+	static PrintWriter out;
+	static int t = -1, ground, openA = -1, endT = -1;
+	static UUID aId, bId;
+	static BlockPos baseA, baseB, cableA, cableB;
+	static boolean reloaded, landedA, landedB;
+	static double exitB = Double.NaN;
+	public static volatile String shot;
+	public static volatile boolean done;
+
+	static void log(String s) {
+		System.out.println("[PC7] " + s);
+		if (out != null) {
+			out.println(s);
+			out.flush();
+		}
+	}
+
+	@SubscribeEvent
+	public static void onLand(ParachuteLandEvent e) {
+		if (!ON) {
+			return;
+		}
+		log(String.format("t=%d EVENT outcome=%s damage=%.2f at=(%.1f,%.2f,%.1f) jumper=%s alive=%s", t, e.outcome == ParachuteEntity.LANDED ? "LANDED" : "CUT",
+				e.damage, e.at.x, e.at.y, e.at.z, e.jumperId, e.jumper != null && e.jumper.isAlive()));
+		if (aId.equals(e.jumperId)) {
+			landedA = e.outcome == ParachuteEntity.LANDED;
+		}
+		if (bId.equals(e.jumperId)) {
+			landedB = e.outcome == ParachuteEntity.LANDED;
+		}
+	}
+
+	@SubscribeEvent
+	public static void onServerTick(TickEvent.ServerTickEvent e) {
+		if (!ON || e.phase != TickEvent.Phase.END || done) {
+			return;
+		}
+		MinecraftServer s = e.getServer();
+		if (s.getPlayerList().getPlayers().isEmpty()) {
+			return;
+		}
+		t++;
+		try {
+			step(s, s.overworld(), s.getPlayerList().getPlayers().get(0));
+		} catch (Throwable x) {
+			log("EXCEPTION " + x);
+			x.printStackTrace();
+			done = true;
+		}
+	}
+
+	static Zombie zombie(ServerLevel l, BlockPos base, boolean pack) {
+		Zombie z = EntityType.ZOMBIE.create(l);
+		z.moveTo(base.getX() + 0.5, base.getY() + 1, base.getZ() + 0.5, 90, 0);
+		if (pack) {
+			z.setItemSlot(EquipmentSlot.CHEST, new ItemStack(ParachuteRegistry.PACK.get()));
+		}
+		z.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.LEATHER_HELMET));
+		z.setPersistenceRequired();
+		l.addFreshEntity(z);
+		return z;
+	}
+
+	static void tower(ServerLevel l, BlockPos base, boolean on) {
+		l.setBlockAndUpdate(base, on ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState());
+		for (BlockPos g : new BlockPos[] {base.offset(1, 1, 0), base.offset(-1, 1, 0), base.offset(0, 1, 1), base.offset(0, 1, -1)}) {
+			l.setBlockAndUpdate(g, on ? Blocks.GLASS.defaultBlockState() : Blocks.AIR.defaultBlockState());
+		}
+	}
+
+	static String state(ServerLevel l, UUID id) {
+		Entity e = l.getEntity(id);
+		if (!(e instanceof LivingEntity m)) {
+			return "gone";
+		}
+		String v = m.getVehicle() instanceof ParachuteEntity c ? String.format("chute(state=%d dyFeet=%.3f)", c.state(), m.getY() - c.getY()) : "none";
+		CompoundTag tag = m.getPersistentData().getCompound(NpcParachutes.TAG);
+		return String.format("y=%.2f vy=%.3f hooked=%s armed=%s vehicle=%s phase=%d hp=%.1f", m.getY(), m.getDeltaMovement().y,
+				NpcParachutes.hooked(m), NpcParachutes.armed(m), v, tag.getInt("Phase"), m.getHealth());
+	}
+
+	static void step(MinecraftServer s, ServerLevel l, ServerPlayer p) throws Exception {
+		if (t == 20) {
+			out = new PrintWriter(new FileWriter(new File(s.getServerDirectory(), "pc7-run.log")));
+			p.setGameMode(GameType.CREATIVE);
+			l.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, s);
+			l.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, s);
+			l.setDayTime(18000);
+			ground = l.getHeight(Heightmap.Types.MOTION_BLOCKING, 0, 0);
+			baseA = new BlockPos(0, ground + 80, 0);
+			baseB = new BlockPos(16, ground + 80, 0);
+			cableA = baseA.above(3);
+			cableB = baseB.above(3);
+			for (BlockPos base : new BlockPos[] {baseA, baseB}) {
+				tower(l, base, true);
+				for (int dx = -3; dx <= 3; dx++) {
+					l.setBlockAndUpdate(base.offset(dx, 3, 0), ParachuteRegistry.STATIC_LINE_CABLE.get().defaultBlockState()
+							.setValue(StaticLineCableBlock.AXIS, net.minecraft.core.Direction.Axis.X));
+				}
+			}
+			l.setBlockAndUpdate(baseA.offset(1, 3, 1), ParachuteRegistry.JUMP_LIGHT.get().defaultBlockState());
+			aId = zombie(l, baseA, true).getUUID();
+			bId = zombie(l, baseB, true).getUUID();
+			p.teleportTo(l, 8.5, ground + 84, 12, 180, 15);
+			p.getAbilities().flying = true;
+			p.onUpdateAbilities();
+			log("ground " + ground + " towers at y " + baseA.getY() + " cables at y " + cableA.getY());
+		}
+		if (t < 20) {
+			return;
+		}
+		if (t == 30) {
+			Zombie bare = zombie(l, baseA.offset(0, 0, 3), false);
+			boolean refused = !NpcParachutes.hook(bare, (StaticLineCableBlockEntity) l.getBlockEntity(cableA));
+			bare.discard();
+			boolean ha = NpcParachutes.hook((LivingEntity) l.getEntity(aId), (StaticLineCableBlockEntity) l.getBlockEntity(cableA));
+			boolean hb = NpcParachutes.hook((LivingEntity) l.getEntity(bId), (StaticLineCableBlockEntity) l.getBlockEntity(cableB));
+			log("t=30 hook A " + ha + " B " + hb + " (no pack refused: " + refused + ")");
+		}
+		if (t == 60) {
+			int before = StaticLineHooks.light(l, cableA);
+			NpcParachutes.greenLight(l, cableA, true);
+			int after = StaticLineHooks.light(l, cableA);
+			boolean go = l.getBlockState(baseA.offset(1, 3, 1)).getValue(JumpLightBlock.GO);
+			log("t=60 light A before " + before + " after greenLight " + after + " GO=" + go + " (0 none 1 red 2 green); no light at B: " + StaticLineHooks.light(l, cableB));
+		}
+		if (t == 70) {
+			NpcParachutes.greenLight(l, cableA, false);
+			log("t=70 light A after greenLight(false) " + StaticLineHooks.light(l, cableA));
+			shot = "pc7-1-hooked";
+		}
+		if (t == 76) {
+			Entity a = l.getEntity(aId);
+			p.teleportTo(l, a.getX() + 2.6, a.getY() + 1.3, a.getZ() + 1.2, 115, 12);
+		}
+		if (t == 84) {
+			shot = "pc7-1b-pack";
+		}
+		if (t >= 30 && t < 100 && t % 10 == 0) {
+			log("t=" + t + " A " + state(l, aId) + " | B " + state(l, bId));
+		}
+		if (t == 100) {
+			tower(l, baseA, false);
+			tower(l, baseB, false);
+			log("t=100 towers taken away");
+		}
+		if (t > 100 && endT < 0) {
+			Entity a = l.getEntity(aId), b = l.getEntity(bId);
+			if (t % 2 == 0 || t < 130) {
+				log("t=" + t + " A " + state(l, aId) + " | B " + state(l, bId));
+			}
+			if (b instanceof LivingEntity bm && NpcParachutes.armed(bm) && Double.isNaN(exitB)) {
+				exitB = bm.getY();
+			}
+			if (!reloaded && b instanceof LivingEntity bm && NpcParachutes.armed(bm) && bm.getY() < exitB - 20) {
+				CompoundTag tag = new CompoundTag();
+				bm.save(tag);
+				bm.remove(Entity.RemovalReason.UNLOADED_TO_CHUNK);
+				log("t=" + t + " B unloaded (tables: armed=" + NpcParachutes.armed(bm) + "), saved phase " + tag.getCompound("ForgeData").getCompound(NpcParachutes.TAG));
+				Entity nb = EntityType.loadEntityRecursive(tag, l, x -> x);
+				l.addFreshEntity(nb);
+				log("t=" + t + " B read back: armed=" + NpcParachutes.armed((LivingEntity) nb) + " " + state(l, bId));
+				reloaded = true;
+			}
+			if (a instanceof LivingEntity am && am.getVehicle() instanceof ParachuteEntity && openA < 0) {
+				openA = t;
+			}
+			if (a != null && (t % 20 == 0 || openA > 0 && t == openA + 22)) {
+				boolean near = openA > 0 && t >= openA + 20;
+				p.teleportTo(l, a.getX() + (near ? 3.5 : 6), a.getY() + (near ? 0.8 : 1.5), a.getZ() + (near ? 3.5 : 6), 135, near ? -25 : 8);
+			}
+			if (openA > 0 && t == openA + 30) {
+				shot = "pc7-2-canopy";
+			}
+			if (landedA && landedB || t > 2400) {
+				endT = t;
+				log("t=" + t + " RESULT landedA=" + landedA + " landedB=" + landedB + " reloaded=" + reloaded + " A " + state(l, aId) + " | B " + state(l, bId));
+				if (a != null) {
+					p.teleportTo(l, a.getX() + 5, a.getY() + 1.5, a.getZ() + 5, 135, 15);
+				}
+			}
+		}
+		if (endT > 0 && t == endT + 20) {
+			shot = "pc7-3-landed";
+		}
+		if (endT > 0 && t == endT + 60) {
+			log("t=" + t + " done");
+			done = true;
+		}
+	}
+}

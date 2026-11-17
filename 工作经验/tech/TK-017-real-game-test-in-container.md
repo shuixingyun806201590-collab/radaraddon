@@ -1,6 +1,6 @@
 # TK-017 容器里跑真游戏（Forge + VS 2.3 + Create）做回归，以及玩家实机怎么查
 
-- 状态：可用（方法卡，不是故障卡）｜首次：2026-11-16｜最近更新：2026-11-16｜耗时：搭建约 1 轮，之后每轮 7 分钟
+- 状态：可用（方法卡，不是故障卡）｜首次：2026-11-16｜最近更新：2026-11-17｜耗时：搭建约 1 轮，之后每轮 7 分钟
 - 关键词：容器 实机 真 VS 真游戏 xvfb llvmpipe 软件渲染 离线启动 quickPlaySingleplayer 测试模组 替身 selftest AircVsTest build_vsmod launch-vs ForgeAutoRenamingTool official2srg 截图 libs 缺失 编不过 运行已验 `/radar_airc`
 - 牵涉模块：`tools/ai/airc/realvs/`（脚本与逐步说明）、任何想在合线前自己跑一遍的模块
 - 相关任务卡 / 经验：[AIRC-3a](../../docs/ai/tasks/2026-11-16-airc3a-dry-cabins.md)、[airc-real-vs-run](../lessons/airc-real-vs-run.md)
@@ -23,6 +23,11 @@
 3. `build_vsmod.sh`：javac（官方名）→ 打包 → ForgeAutoRenamingTool 改 SRG；只看输出里有没有 `error`。
 4. 运行：重拷存档并删 `session.lock` → `LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe timeout 420 xvfb-run -a -s "-screen 0 1280x720x24" bash launch-vs.sh > run.out 2>&1`。
 5. 看结果：日志里的逐秒数值（判据事先写好，例如“凿洞后水量逐秒升、龙骨逐秒降”）+ 截图逐张看。改了驱动就把它拷回 `tools/ai/airc/realvs/*.txt`。
+
+## 不带 VS 的单模块：编译与真游戏（PC-7，11-17 跑通）
+- 做法：伞降包的真源码，其余模组类用替身。详见 `tools/ai/pc7/realgame/README.md`。准备约 10 分钟，每轮约 2 分钟。
+- 坑一：只把 MC 改成官方名还不够编译，还要把 Forge 的 `META-INF/accesstransformer.cfg` 应用到 jar 上（`ApplyAt.java`，ASM 实现）。否则 `BlockEntitySupplier` 等仍是私有的，基线代码就编不过。
+- 坑二：Forge 安装器不下原版库（例如 joml）。要先从 piston-meta 取 `1.20.1.json`，再跑 `fetch.py`。
 
 ## 容器里自己采 spark（11-17 跑通）
 - Modrinth 下 `spark-1.10.53-forge.jar` 放进 `mods/`；启动命令加 `-Dairc.spark=true`（`Boolean.getBoolean` 只认 `true`，写 `=1` 无效）。

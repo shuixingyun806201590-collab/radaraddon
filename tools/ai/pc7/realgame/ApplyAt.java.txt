@@ -1,0 +1,70 @@
+import org.objectweb.asm.*;
+import java.io.*;
+import java.nio.file.*;
+import java.util.*;
+import java.util.zip.*;
+
+/** Applies Forge's accesstransformer.cfg (SRG member names, mapped to official names) to an official-name jar, for compiling. */
+public class ApplyAt {
+    record Rule(String access, boolean unfinal) {}
+    static final Map<String, Rule> CLASSES = new HashMap<>(), MEMBERS = new HashMap<>();
+
+    public static void main(String[] a) throws Exception {
+        // srg -> official from official2srg.tsrg (class lines unindented; member lines: "\tofficial desc srg" or "\tofficial srg")
+        Map<String, String> srg2off = new HashMap<>();
+        for (String l : Files.readAllLines(Path.of(a[1]))) {
+            if (!l.startsWith("\t")) continue;
+            String[] p = l.trim().split(" ");
+            srg2off.put(p[p.length - 1], p[0]);
+        }
+        for (String l : Files.readAllLines(Path.of(a[2]))) {
+            int h = l.indexOf('#'); if (h >= 0) l = l.substring(0, h);
+            l = l.trim(); if (l.isEmpty()) continue;
+            String[] p = l.split("\\s+");
+            String mod = p[0]; boolean unf = mod.endsWith("-f"); String acc = mod.replace("-f", "").replace("+f", "");
+            String cls = p[1].replace('.', '/');
+            if (p.length == 2) { CLASSES.put(cls, new Rule(acc, unf)); continue; }
+            String m = p[2]; int par = m.indexOf('(');
+            String name = par < 0 ? m : m.substring(0, par), desc = par < 0 ? "" : m.substring(par);
+            String off = srg2off.getOrDefault(name, name);
+            MEMBERS.put(cls + "." + off + desc, new Rule(acc, unf));
+            if (par >= 0) MEMBERS.put(cls + "." + off + desc, new Rule(acc, unf));
+        }
+        int n = 0;
+        try (ZipInputStream in = new ZipInputStream(new FileInputStream(a[0])); ZipOutputStream out = new ZipOutputStream(new FileOutputStream(a[3]))) {
+            ZipEntry e;
+            while ((e = in.getNextEntry()) != null) {
+                byte[] b = in.readAllBytes();
+                if (e.getName().endsWith(".class")) {
+                    ClassReader cr = new ClassReader(b);
+                    ClassWriter cw = new ClassWriter(0);
+                    String self = cr.getClassName();
+                    cr.accept(new ClassVisitor(Opcodes.ASM9, cw) {
+                        public void visit(int v, int acc, String name, String sig, String sup, String[] itf) { super.visit(v, cls(name, acc), name, sig, sup, itf); }
+                        public void visitInnerClass(String name, String outer, String inner, int acc) { super.visitInnerClass(name, outer, inner, cls(name, acc)); }
+                        public FieldVisitor visitField(int acc, String name, String desc, String sig, Object val) { return super.visitField(mem(self + "." + name, acc), name, desc, sig, val); }
+                        public MethodVisitor visitMethod(int acc, String name, String desc, String sig, String[] ex) { return super.visitMethod(mem(self + "." + name + desc, acc), name, desc, sig, ex); }
+                    }, 0);
+                    b = cw.toByteArray();
+                    n++;
+                }
+                out.putNextEntry(new ZipEntry(e.getName()));
+                out.write(b);
+                out.closeEntry();
+            }
+        }
+        System.out.println("classes " + n + " rules " + CLASSES.size() + "/" + MEMBERS.size());
+    }
+
+    static int widen(int acc, Rule r) {
+        int a = acc & ~(Opcodes.ACC_PUBLIC | Opcodes.ACC_PROTECTED | Opcodes.ACC_PRIVATE);
+        int cur = (acc & Opcodes.ACC_PUBLIC) != 0 ? 3 : (acc & Opcodes.ACC_PROTECTED) != 0 ? 2 : (acc & Opcodes.ACC_PRIVATE) != 0 ? 0 : 1;
+        int want = switch (r.access) { case "public" -> 3; case "protected" -> 2; case "default" -> 1; default -> 0; };
+        int lvl = Math.max(cur, want);
+        a |= lvl == 3 ? Opcodes.ACC_PUBLIC : lvl == 2 ? Opcodes.ACC_PROTECTED : lvl == 0 ? Opcodes.ACC_PRIVATE : 0;
+        if (r.unfinal) a &= ~Opcodes.ACC_FINAL;
+        return a;
+    }
+    static int cls(String name, int acc) { Rule r = CLASSES.get(name); return r == null ? acc : widen(acc, r); }
+    static int mem(String key, int acc) { Rule r = MEMBERS.get(key); return r == null ? acc : widen(acc, r); }
+}

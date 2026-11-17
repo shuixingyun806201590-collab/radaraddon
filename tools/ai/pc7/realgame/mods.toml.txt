@@ -1,0 +1,8 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="self-test"
+[[mods]]
+modId="radaraddon"
+version="0.0.0-pc7-selftest"
+displayName="PC-7 self-test"
+description="The parachute package of radaraddon with stand-ins for the rest of the mod"
