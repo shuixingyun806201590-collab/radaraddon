@@ -1,0 +1,8 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="self-test"
+[[mods]]
+modId="radaraddon"
+version="0.0.0-city-selftest"
+displayName="City self-test"
+description="The town planner of radaraddon written into a real world"
