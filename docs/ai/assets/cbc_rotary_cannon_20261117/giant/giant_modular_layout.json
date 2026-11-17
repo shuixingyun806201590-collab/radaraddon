@@ -1,124 +1,98 @@
 {
-  "status": "ART ONLY (ROT-2a). No mount, registration, assembly, feed, firing or heat in the game yet.",
-  "scale": "ROT-1 x3: cross-section 3x3 blocks; drive motor, lamp and feed chute stand above the 3x3 like the normal gun's do above its block",
-  "axis": "forward -Z; bore axis through the centre block of each 3x3x3 module",
+  "status": "ART ONLY (ROT-2a, second direction). No mount, registration, assembly, feed, firing or heat in the game yet.",
+  "design": "exposed-machinery heavy-industrial, independent of ROT-1 (user 11-17)",
+  "axis": "forward -Z; bore axis through the centre of the 3x3 cross-section",
   "chain_rear_to_front": [
-    "drum (closed end, 3 blocks)",
-    "receiver (trunnion module, 3x3x3)",
-    "barrel segment x N (3 blocks each, repeatable)",
-    "muzzle (open end, 3 blocks)"
+    "breech (frame, cage, drive, feeder; 3x3x4)",
+    "barrel segment x N (3x3x3, repeatable)",
+    "muzzle (3x3x3)"
   ],
-  "module_local": "each OBJ is in its own 3x3x3 module frame (0..3), pivot (1.5,1.5,1.5) = bore axis",
-  "rotor": "all rotor_* parts turn together about the bore axis; six barrels",
-  "feed_belt": "10 big rounds in the chute, pitch 0.39; wrap points hidden in the feeder and drum housings as on ROT-1",
+  "module_local": "each OBJ is in its own module frame (x 0..3, y 0..3, z 0..length), bore axis at x=y=1.5",
+  "rotor": "7 barrels; every rotor_* part turns together about the bore axis; visually periodic every 51.429 deg",
+  "drive": "ring gear 28 teeth on the cage, pinion 7 teeth bottom right (pinion angle = -4 x rotor)",
+  "feeder": "3-slot sprocket top left, angle = -2.3333 x rotor (one round per barrel)",
   "fire_point": {
     "offset_from_bore_axis_blocks": [
       0.0,
-      -0.81
+      -0.85
     ],
     "muzzle_module_local_front": [
       1.5,
-      0.69,
+      0.65,
       0.0
     ]
   },
   "ammo": {
-    "round": "case 0.78 long, 0.30 thick (ROT-1 round x3); item giant_ammo_item.obj (one round + link, item-local 0..1)",
-    "ground_belt_link": "giant_belt_link.obj (round axis = local X, travel = local Z, centred), one link every 0.39 block",
-    "ammo_box": "same rotary_ammo_box block; a 2x2 big outlet (4 quarter models, game_json/) instead of the 1-block port",
-    "drum_inlet_mouth_drum_module_local": [
-      0.2925,
-      0.075,
-      1.215
-    ]
+    "round": "case 0.30 x 0.72 (+0.22 tip); item giant_ammo_item.obj",
+    "ground_belt_link": "giant_belt_link.obj (round axis = local X, travel = local Z, centred), pitch 0.36",
+    "belt_entry": "over the guide roller at the top left of the breech (rel. axis x -1.33, y +1.33), rounds lying along Z",
+    "ammo_box": "same rotary_ammo_box block; a 2x2 big outlet (4 quarter models in game_json/)"
   },
-  "mount": "not modelled this round (user 11-17: gun body only). Trunnion caps on both sides are the future mount interface.",
+  "mount": "not modelled this round; trunnion bosses on both side frames (rel. axis y 0, z 0) are the interface",
   "modules": {
-    "receiver": {
+    "breech": {
       "moving": {
-        "rotor_receiver": {
-          "obj": "giant_receiver_rotor_receiver.obj",
+        "rotor_breech": {
+          "obj": "giant_breech_rotor_breech.obj",
           "pivot_module_local": [
             1.5,
             1.5,
             1.5
           ]
         },
-        "feed_belt": {
-          "obj": "giant_receiver_feed_belt.obj",
+        "pinion": {
+          "obj": "giant_breech_pinion.obj",
           "pivot_module_local": [
-            1.5,
-            3.3,
+            2.48995,
+            0.51005,
+            3.11
+          ]
+        },
+        "feeder_sprocket": {
+          "obj": "giant_breech_feeder_sprocket.obj",
+          "pivot_module_local": [
+            0.45,
+            2.55,
             1.5
           ]
         },
-        "clear_lever": {
-          "obj": "giant_receiver_clear_lever.obj",
+        "handwheel": {
+          "obj": "giant_breech_handwheel.obj",
           "pivot_module_local": [
-            1.5,
-            3.21,
-            2.52
+            2.3,
+            0.78,
+            3.97
           ]
         },
         "lamp_glow": {
-          "obj": "giant_receiver_lamp_glow.obj",
+          "obj": "giant_breech_lamp_glow.obj",
           "pivot_module_local": [
-            2.25,
-            4.11,
-            2.1
+            2.575,
+            3.025,
+            0.1
           ]
         }
       },
-      "static": "giant_receiver_static.obj",
+      "bolts": "7 bolt_k groups are inside rotor_breech and also slide along Z by 0.45 x sin(angular position): fully forward at the bottom (firing) position",
+      "static": "giant_breech_static.obj",
       "translation_blocks": [
         1.5,
-        -1.0,
+        -0.0,
         1.5
       ],
       "bounds_module_local": [
         [
-          0.03,
-          -0.06,
-          -0.12
-        ],
-        [
-          2.97,
-          4.2,
-          4.5
-        ]
-      ],
-      "parts": 51
-    },
-    "drum": {
-      "moving": {
-        "gauge_needle": {
-          "obj": "giant_drum_gauge_needle.obj",
-          "pivot_module_local": [
-            0.009,
-            1.5,
-            1.215
-          ]
-        }
-      },
-      "static": "giant_drum_static.obj",
-      "translation_blocks": [
-        1.5,
-        -1.0,
-        -1.5
-      ],
-      "bounds_module_local": [
-        [
-          0.003,
           0.0,
+          0.05,
           0.0
         ],
         [
-          2.94,
-          3.63,
-          3.24
+          3.0,
+          3.07,
+          4.15
         ]
       ],
-      "parts": 14
+      "parts": 119
     },
     "barrel": {
       "moving": {
@@ -131,25 +105,24 @@
           ]
         }
       },
-      "static": "giant_barrel_static.obj",
       "translation_blocks": [
         1.5,
-        -1.0,
+        -0.0,
         4.5
       ],
       "bounds_module_local": [
         [
-          0.15,
-          0.331,
+          0.405,
+          0.38,
           0.0
         ],
         [
-          2.85,
-          2.669,
+          2.595,
+          2.62,
           3.0
         ]
       ],
-      "parts": 8
+      "parts": 16
     },
     "muzzle": {
       "moving": {
@@ -162,25 +135,24 @@
           ]
         }
       },
-      "static": "giant_muzzle_static.obj",
       "translation_blocks": [
         1.5,
-        -1.0,
+        -0.0,
         10.5
       ],
       "bounds_module_local": [
         [
-          0.09,
-          0.279,
+          0.394,
+          0.38,
           0.0
         ],
         [
-          2.91,
-          2.721,
+          2.606,
+          2.62,
           3.0
         ]
       ],
-      "parts": 7
+      "parts": 24
     }
   },
   "textures": {

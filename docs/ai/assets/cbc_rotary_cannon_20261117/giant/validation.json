@@ -1,35 +1,49 @@
 {
-  "contacts_checked": 44,
+  "contacts_checked": 80,
   "bounds_blocks": [
     [
-      -1.497,
-      0.94,
+      -1.5,
+      0.05,
       -10.5
     ],
     [
-      1.47,
-      5.215,
-      4.74
+      1.5,
+      3.075,
+      2.65
     ]
   ],
   "size_blocks": [
-    2.967,
-    4.275,
-    15.24
+    3.0,
+    3.025,
+    13.15
   ],
-  "half_width_blocks": 1.497,
-  "core_cross_section_y": [
-    1.0,
-    4.63
+  "inside_3x3": true,
+  "rotor_to_fixed_min_gap_blocks": [
+    0.03,
+    "front_bearing_4",
+    -1.48
   ],
-  "top_fittings_above_3x3_blocks": 1.215,
+  "feeder_to_rotor_gap_blocks": 0.067,
+  "gear_mesh": {
+    "centre_distance": 1.4,
+    "pitch_radius_sum": 1.4000000000000001,
+    "ratio": 4.0,
+    "tip_to_root_clearance": [
+      0.02,
+      0.02
+    ]
+  },
+  "demo_loop_visual_max_offset_px": 0.8,
   "barrel_seam_max_offset_blocks": 0.0,
-  "feed_rounds_stay_in_chute": true,
-  "parts": 59,
+  "bolt_front_z_at_bottom_and_top": [
+    -1.33,
+    -0.43
+  ],
+  "pinion_gear_tooth_centre_collisions": 0,
+  "parts": 176,
   "clips": [
     "fire",
     "spin_up",
-    "jam_clear",
     "demonstration"
   ]
 }
