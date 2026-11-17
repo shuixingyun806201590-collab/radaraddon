@@ -168,6 +168,8 @@ public final class SiegeInfantry {
             return;
         }
         tanks = lanes(l, d);
+        // SOLDIER-4A: spark baseline helper - the peak rays per tick over the last second (debug switch only)
+        if (SiegeSoldier.DEBUG) RadarAddonMod.LOGGER.info("[Soldier] rays peak/tick {} (budget {}), soldiers {}", SoldierPathBudget.peakRays(), SoldierPathBudget.RAYS_PER_TICK, countAlive());
         List<CampaignSiegeInfantryOrder> dropped = new ArrayList<>();
         int spawned = 0;
         for (CampaignSiegeInfantryOrder o : SoldierRoster.take(CampaignCitySiege.infantryOrders, d.clock, SoldierRoster.ORDER_TTL, dropped)) {
@@ -320,6 +322,12 @@ public final class SiegeInfantry {
             if (d <= best) { best = d; near = o; }
         }
         if (near != null && q.shout(SoldierShout.MAN_DOWN, now)) near.shout(SoldierShout.MAN_DOWN, now);
+    }
+
+    static int countAlive() {
+        int n = 0;
+        for (Set<SiegeSoldier> set : BY_TOWN.values()) for (SiegeSoldier s : set) if (s.isAlive()) n++;
+        return n;
     }
 
     /** SOLDIER-4A: any soldier alive (threat events return at once otherwise). */

@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：已审（r2 复审有条件通过，N1–N6 已改，代码审查时核对）；难度项用户 11-17 已拍板（见第 7 段）
+- 状态：待审（代码 r1 已推，未编译；离线测试过；游戏内运行待验）；难度项用户 11-17 已拍板（见第 7 段）
 - 来源：策划卡 [PL-022](../plans/PL-022-infantry-drama-friendly-20261117.md)：第 3 段 #1 #3 #5 #9 #11（只剩喊话）#14 #15，以及通用约定
 - 执行：soldier 会话（session_01AcTM7NHRCTVq31fGTHdZyN），Claude Opus 5.5 / 高；允许替代：无
 - 准入：能推送 GitHub；能跑 `tools/ai/test_soldier_rules.py`；按 TK-017 能在容器里起真游戏。做不到的部分交整合会话或用户转派，不自己派。
@@ -231,6 +231,26 @@
 - [ ] 没有违反 TK-001 / TK-004 / TK-017 的不变量；没有改 mixin
 
 ## 6 结果（执行者填）
+**r1 实现（soldier 会话，11-17，`feat/soldier-3`）**。分三类写：编译、离线测试、游戏内运行。
+- **做了**：
+  - 3.1 喊话：`SoldierShout`、`DATA_SHOUT`、字幕（普通模式、32 格）、原版音效（`HOSTILE`）、中英文翻译键。
+  - 3.2 姿态：7 个新姿态、`fallback`、`flat`、`still`；渲染器只认已有资源，其余画降级姿态（卧倒贴地，蹲姿压到 0.8）。
+  - 3.3 威胁：`SoldierThreats` / `SoldierDuck`（顶层类）、`SoldierThreatEvents`（Detonate + CBC 兜底 1 行，爆心先过 `BlastWorldPoint`，三维距离，跳过战役自己的弹）、空中威胁（`pickAir` range 64 + 自算离地高度过滤）、`SoldierRoof`（找有顶格子，从泛洪配额扣）、DUCK 状态。
+  - 3.4 小队动作：#1 MOVING/COVERING 应答、FLANK/IN_POSITION、#3 步枪压制、#5 CONTACT（同时打手势）/RELOAD/MAN_DOWN；#11 只喊话。
+  - 3.5 射线配额：看目标整次取，开火前预取；`NPC_CANDIDATES = 4`。
+  - 3.6：变异体 9、16 的锚点修好，新增 7 个 soldier4a 变异体；新建 `tools/ai/soldier/realgame/`（README + `scenario-4a.txt`）。
+  - 开发开关 `-Dradaraddon.soldier.debug=true`：打 shout、blast、每秒射线峰值三类日志。
+- **射线调用点**：
+  - 看目标：每个候选一条 `clear` 射线，加上 `CampaignGepardGun.friendlyInLine` 一条。已计入 `lookRays`：玩家数 + 2；发射器类 2。
+  - 开火：`SoldierFire.shoot` 每发一条 `WorldShipRayClip`，已在开火前预取。
+  - 未计入：RPG 轰击旧位置时的那一条 `clear`（每 100 tick 至多 1 条），`SoldierFire.seek` 不打射线。
+  - 取了没用上的比例：待实跑（开火前预取的条件是枪已就绪，且有目标或最后位置）。
+- **编译**：未编译。容器里没有 Gradle，也没有完整模组的类路径。士兵包依赖战役、围城、VS 射线等几十个类，TK-017 的"真源码 + 替身"做法要写的替身量接近整个模组，所以容器实跑没做，场景和判据写进了 `tools/ai/soldier/realgame/`。
+- **离线测试**：
+  - `python tools/ai/test_soldier_rules.py`：15571 项通过、0 失败；28 个变异体全部被杀（含修好的 9、16 和新增的 21–27）；S8 前的基线合同照常失败。
+  - 回归：旧 `SoldierPose`（b76003c7）上 `clamp(7) = 0 FAIL`，新代码 `= 7 PASS`。
+  - SIEGE：`test_siege_air_entry` / `air_trace` / `glue` / `hud_cache` 全过；`test_siege_rules` 见下一行。
+- **游戏内运行**：待验。需要能构建完整 jar 的机器按 `tools/ai/soldier/realgame/README.md` 跑：喊话、TNT、CBC 走哪个分支、低空飞机、spark 改动前后各 3 次。`RAYS_PER_TICK` 先保持 48，按实跑的 P95 再定。
 
 ## 7 风险与未知
 - **难度变化（用户 11-17 已拍板）**：#3 同意，#11 震惊否决（已删），DUCK 同意。
