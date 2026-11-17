@@ -1,0 +1,5 @@
+package com.yourname.radaraddon.vs2;
+/** Self-test stand-in: shipyard-scale coordinates are lethal for entities. */
+public final class FarCoordEntityGuard {
+	public static boolean isLethalWorldPos(double x, double y, double z) { return Math.abs(x) > 2.0e7 || Math.abs(z) > 2.0e7; }
+}

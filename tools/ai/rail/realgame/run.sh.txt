@@ -1,0 +1,36 @@
+#!/bin/bash
+# one real-game run: fresh copy of the generated world, our own Xvfb :99 (recorded with ffmpeg), software GL. Env: RG.
+RG=${RG:?}
+cd $RG/game
+rm -rf saves/rail screenshots rail-test.log logs/latest.log
+mkdir -p saves && cp -r $RG/server/world saves/rail && rm -f saves/rail/session.lock
+cp $RG/railmod/railtest.jar mods/
+cat > options.txt <<'OPT'
+version:3465
+onboardAccessibility:false
+tutorialStep:none
+skipMultiplayerWarning:true
+joinedFirstServer:true
+renderDistance:8
+simulationDistance:8
+maxFps:30
+graphicsMode:0
+renderClouds:"false"
+pauseOnLostFocus:false
+narrator:0
+soundCategory_master:0.0
+fov:0.25
+guiScale:2
+OPT
+export JAVA_TOOL_OPTIONS=
+Xvfb :99 -screen 0 1280x720x24 -nolisten tcp > $RG/xvfb.log 2>&1 &
+XPID=$!
+sleep 2
+ffmpeg -y -loglevel error -f x11grab -video_size 1280x720 -framerate 10 -i :99 -c:v libx264 -preset veryfast -crf 26 -pix_fmt yuv420p $RG/raw.mp4 > $RG/ffmpeg.log 2>&1 &
+FPID=$!
+date +%s.%N > $RG/rec_start
+DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe timeout ${RAIL_TIMEOUT:-600} bash $RG/launch.sh > $RG/run.out 2>&1
+echo "exit $?"
+kill -INT $FPID; sleep 3; kill $XPID 2>/dev/null
+grep -E "PASS|FAIL|RAIL_TEST done" $RG/game/rail-test.log
+echo "GL errors: $(grep -c 'GL_INVALID' $RG/game/logs/latest.log 2>/dev/null)"

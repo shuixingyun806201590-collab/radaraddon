@@ -1,0 +1,6 @@
+package com.yourname.radaraddon.blueprint;
+/** Self-test stand-in: no ControlCraft companions. */
+public final class BlueprintControlCraft {
+	public static boolean isReferencedAsCompanion(net.minecraft.server.MinecraftServer server, long shipId) { return false; }
+	public static java.util.Set<Long> discoverCompanionShipIds(net.minecraft.server.level.ServerLevel l, net.minecraft.world.phys.AABB a, long id) { return java.util.Set.of(); }
+}

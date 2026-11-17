@@ -1,0 +1,3 @@
+package com.yourname.radaraddon.debug;
+/** Self-test stand-in. */
+public final class SessionCrashProbe { public static void emit(String hyp, String loc, String msg, String data) {} }

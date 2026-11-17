@@ -1,0 +1,79 @@
+package com.yourname.radaraddon.vs2;
+
+import javax.annotation.Nullable;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3d;
+import org.joml.Vector3dc;
+import org.valkyrienskies.core.api.ships.ServerShip;
+import org.valkyrienskies.core.api.ships.Ship;
+import org.valkyrienskies.mod.common.VSGameUtilsKt;
+
+/**
+ * RAIL real-game self-test stand-in: the VsPhysics methods the rail / transition sources and the real VS2ShipOps call,
+ * against Valkyrien Skies 2.3's API. No forces (the rail applies none), no static holds, no QoS.
+ */
+public final class VsPhysics {
+	private VsPhysics() {}
+
+	@Nullable
+	public static Object shipAt(Level level, BlockPos pos) { return VS2ReflectionHelper.getLoadedShipManagingPos(level, pos); }
+
+	public static long shipId(@Nullable Object ship) { return ship == null ? 0L : VS2ReflectionHelper.getShipId(ship); }
+
+	@Nullable
+	public static Object shipById(Level level, long id) {
+		return VS2ReflectionHelper.isLiveMinecraftLevel(level) && id > 0 ? VS2ReflectionHelper.getShipById(level, id) : null;
+	}
+
+	public static boolean isShipyardBlock(Level level, BlockPos pos) { return pos != null && VSGameUtilsKt.isBlockInShipyard(level, pos); }
+
+	@Nullable
+	public static AABB localBounds(Object ship) { return ship == null ? null : VS2ReflectionHelper.getShipyardAABB(ship); }
+
+	@Nullable
+	public static Vec3 pointToWorld(Object ship, Vec3 local, boolean render) {
+		if (!(ship instanceof Ship s) || local == null) return null;
+		Vector3d w = s.getTransform().getShipToWorld().transformPosition(new Vector3d(local.x, local.y, local.z));
+		return new Vec3(w.x, w.y, w.z);
+	}
+
+	public static org.joml.Quaterniond rotation(Object ship) {
+		return ship instanceof Ship s ? new org.joml.Quaterniond(s.getTransform().getShipToWorldRotation()) : new org.joml.Quaterniond();
+	}
+
+	public static Vec3 linearVelocity(@Nullable Object ship) {
+		if (!(ship instanceof Ship s)) return Vec3.ZERO;
+		Vector3dc v = s.getVelocity();
+		return new Vec3(v.x(), v.y(), v.z());
+	}
+
+	public static Vec3 angularVelocity(@Nullable Object ship) {
+		if (!(ship instanceof Ship s)) return Vec3.ZERO;
+		Vector3dc w = s.getOmega();
+		return new Vec3(w.x(), w.y(), w.z());
+	}
+
+	public static double inertiaMassOrNaN(@Nullable Object ship) {
+		if (!(ship instanceof ServerShip s)) return Double.NaN;
+		double m = s.getInertiaData().getMass();
+		return m > 0 && Double.isFinite(m) ? m : Double.NaN;
+	}
+
+	public static boolean isStaticHeld(long shipId) { return false; }
+
+	public static boolean clearShipDrag(net.minecraft.world.entity.Entity e) { return false; }
+
+	@Nullable
+	public static String shipDimension(@Nullable Object ship) { return ship instanceof Ship s ? s.getChunkClaimDimension() : null; }
+
+	@Nullable
+	public static String levelDimension(@Nullable Level level) { return level == null ? null : VSGameUtilsKt.getDimensionId(level); }
+
+	public static boolean knownElsewhere(@Nullable Level level, @Nullable Object ship) {
+		String a = shipDimension(ship), b = levelDimension(level);
+		return a != null && b != null && !a.equals(b);
+	}
+}

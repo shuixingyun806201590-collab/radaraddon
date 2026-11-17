@@ -1,0 +1,19 @@
+package com.yourname.radaraddon.selftest;
+
+import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.client.RailCarriageRenderer;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.EntityRenderersEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+/** As the real ClientSetup: the rail carriage's renderer. */
+@Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
+public final class RailClientSetup {
+	private RailClientSetup() {}
+
+	@SubscribeEvent
+	public static void renderers(EntityRenderersEvent.RegisterRenderers e) {
+		e.registerEntityRenderer(RadarAddonMod.RAIL_CARRIAGE.get(), RailCarriageRenderer::new);
+	}
+}
