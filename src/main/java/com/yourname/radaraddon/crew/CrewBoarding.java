@@ -1,0 +1,187 @@
+package com.yourname.radaraddon.crew;
+
+import com.yourname.radaraddon.vs2.VsPhysics;
+import com.yourname.radaraddon.world.ExistingBlockEntities;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * CREW-P1 card 3.2-3/4/5/6: the "all aboard" / "all off" commands and the world reads the boarding goal needs. Rules are in
+ * {@link CrewSeatAssign} / {@link CrewBoardState} / {@link CrewApproach}; positions go through {@link CrewSeats#worldPos}
+ * (TK-004). Loaded chunks only. Server thread only. Top-level.
+ */
+public final class CrewBoarding {
+    private CrewBoarding() {}
+
+    /** Ground "vehicle": seats not on a ship within this box around the clicked seat (card r2 review 12c). */
+    static final int GROUND_BOX = 16;
+    /** Our crew this close (world metres) to the clicked seat answer an "all aboard". */
+    static final double CALL_RADIUS = 64;
+
+    // ------------------------------------------------------------------ vehicle reads
+
+    /** All crew seats of the vehicle the seat at {@code pos} belongs to (ship: its shipyard box; ground: 16-block box). */
+    public static List<BlockPos> vehicleSeats(ServerLevel level, BlockPos pos) {
+        List<BlockPos> out = new ArrayList<>();
+        Object ship = VsPhysics.shipAt(level, pos);
+        if (ship != null) {
+            AABB b = VsPhysics.localBounds(ship);
+            if (b == null) return out;
+            ExistingBlockEntities.forEachBox(level, (int) Math.floor(b.minX), (int) Math.floor(b.minY), (int) Math.floor(b.minZ),
+                    (int) Math.floor(b.maxX), (int) Math.floor(b.maxY), (int) Math.floor(b.maxZ), be -> {
+                        if (be instanceof CrewSeatBlockEntity) out.add(be.getBlockPos().immutable());
+                    });
+        } else {
+            ExistingBlockEntities.forEachBox(level, pos.getX() - GROUND_BOX, pos.getY() - GROUND_BOX, pos.getZ() - GROUND_BOX,
+                    pos.getX() + GROUND_BOX, pos.getY() + GROUND_BOX, pos.getZ() + GROUND_BOX, be -> {
+                        if (be instanceof CrewSeatBlockEntity && VsPhysics.shipAt(level, be.getBlockPos()) == null) out.add(be.getBlockPos().immutable());
+                    });
+        }
+        return out;
+    }
+
+    /** The vehicle's world box: the ship's, or the seat block's own for a ground seat. */
+    @Nullable
+    static AABB vehicleBox(ServerLevel level, BlockPos seat) {
+        Object ship = VsPhysics.shipAt(level, seat);
+        if (ship != null) return VsPhysics.worldBounds(ship);
+        Vec3 c = CrewSeats.blockWorld(level, seat);
+        return c == null ? null : new AABB(c.x - 0.5, c.y - 0.5, c.z - 0.5, c.x + 0.5, c.y + 0.5, c.z + 0.5);
+    }
+
+    static double vehicleSpeed(ServerLevel level, BlockPos seat) {
+        Object ship = VsPhysics.shipAt(level, seat);
+        return ship == null ? 0 : VsPhysics.linearVelocity(ship).length();
+    }
+
+    static int role(ServerLevel level, BlockPos seat) {
+        return level.getBlockState(seat).getBlock() instanceof CrewSeatBlock b ? b.role() : CrewSeatAssign.ROLE_OTHER;
+    }
+
+    // ------------------------------------------------------------------ commands
+
+    /**
+     * "All aboard": {@code crew} (ours following the player, or TAOV crew from the NPC tool) are spread over the free seats of the
+     * vehicle the clicked seat belongs to. Returns how many got a seat.
+     */
+    public static int board(ServerLevel level, BlockPos clicked, List<? extends PathfinderMob> crew, @Nullable ServerPlayer issuer) {
+        List<BlockPos> seats = vehicleSeats(level, clicked);
+        long now = level.getGameTime();
+        List<CrewAssignSeat> s = new ArrayList<>();
+        for (BlockPos p : seats) {
+            CrewSeatBlockEntity be = CrewSeats.seatBe(level, p);
+            CrewSeatEntity se = CrewSeats.seatEntityAt(level, p);
+            Vec3 w = CrewSeats.blockWorld(level, p);
+            s.add(new CrewAssignSeat(role(level, p), p.getX(), p.getY(), p.getZ(), CrewSeats.arr(w),
+                    se != null && !se.getPassengers().isEmpty(), be == null ? null : be.reservedBy(), be == null ? 0 : be.reservedUntil()));
+        }
+        List<CrewAssignCrew> c = new ArrayList<>();
+        for (PathfinderMob m : crew) {
+            Vec3 w = CrewSeats.worldPos(m);
+            if (w != null && m.isAlive() && !(m.getVehicle() instanceof CrewSeatEntity)) c.add(new CrewAssignCrew(m.getUUID(), CrewSeats.arr(w)));
+        }
+        int n = 0;
+        for (CrewAssignPick pick : CrewSeatAssign.assign(s, c, now)) {
+            BlockPos seat = seats.get(pick.seat());
+            CrewSeatBlockEntity be = CrewSeats.seatBe(level, seat);
+            if (be == null) continue;
+            be.reserve(pick.crew(), now + CrewRules.RESERVATION_TICKS);
+            CrewOrders.put(pick.crew(), new CrewOrder(level.dimension(), seat, issuer == null ? null : issuer.getUUID(), now));
+            n++;
+        }
+        CrewSeats.log("board: %d seat(s) on the vehicle, %d crew called, %d sent", seats.size(), c.size(), n);
+        return n;
+    }
+
+    /** "All off" for the player's own crew on the vehicle of the clicked seat. Returns how many got off. */
+    public static int allOff(ServerLevel level, BlockPos clicked, ServerPlayer owner) {
+        int n = 0;
+        for (BlockPos p : vehicleSeats(level, clicked)) {
+            CrewSeatEntity se = CrewSeats.seatEntityAt(level, p);
+            if (se == null) continue;
+            for (Entity e : new ArrayList<>(se.getPassengers())) {
+                if (e instanceof CrewMember m && owner.getUUID().equals(m.owner())) {
+                    if (CrewSeats.standOne(level, se, m)) n++;
+                    else owner.displayClientMessage(Component.translatable("crew.radaraddon.no_spot", m.getDisplayName()), false);
+                }
+            }
+        }
+        return n;
+    }
+
+    /** True if the player has one of their own crew seated on the vehicle of the clicked seat. */
+    public static boolean hasOwnSeated(ServerLevel level, BlockPos clicked, ServerPlayer owner) {
+        for (BlockPos p : vehicleSeats(level, clicked)) {
+            CrewSeatEntity se = CrewSeats.seatEntityAt(level, p);
+            if (se != null) for (Entity e : se.getPassengers()) if (e instanceof CrewMember m && owner.getUUID().equals(m.owner())) return true;
+        }
+        return false;
+    }
+
+    /** The player's own crew in this level, alive, not seated, within {@link #CALL_RADIUS} world metres of {@code near}. */
+    public static List<CrewMember> callable(ServerLevel level, ServerPlayer owner, Vec3 near) {
+        List<CrewMember> out = new ArrayList<>();
+        for (UUID id : CrewRoster.get(level.getServer()).crewOf(owner.getUUID())) {
+            Entity e = level.getEntity(id);
+            if (!(e instanceof CrewMember m) || !m.isAlive() || m.isPassenger()) continue;
+            Vec3 w = CrewSeats.worldPos(m);
+            if (w != null && near != null && w.distanceTo(near) <= CALL_RADIUS) out.add(m);
+        }
+        return out;
+    }
+
+    // ------------------------------------------------------------------ order bookkeeping
+
+    static boolean reservationMine(ServerLevel level, CrewOrder o, UUID crew) {
+        CrewSeatBlockEntity be = CrewSeats.seatBe(level, o.seat);
+        return be != null && crew.equals(be.reservedBy()) && be.reservedUntil() > level.getGameTime();
+    }
+
+    /** Ends an order: frees the reservation if it is still this crew member's, tells the issuer why when there is a reason key. */
+    static void end(ServerLevel level, LivingEntity crew, @Nullable String reasonKey) {
+        CrewOrder o = CrewOrders.get(crew.getUUID());
+        CrewOrders.remove(crew.getUUID());
+        if (o == null) return;
+        CrewSeatBlockEntity be = CrewSeats.seatBe(level, o.seat);
+        if (be != null && crew.getUUID().equals(be.reservedBy())) be.reserve(null, 0);
+        ServerPlayer p = reasonKey == null || o.issuer == null ? null : level.getServer().getPlayerList().getPlayer(o.issuer);
+        if (p != null) p.displayClientMessage(Component.translatable(reasonKey, crew.getDisplayName()), false);
+    }
+
+    /** A standable world point beside the vehicle for the order's seat (nearest edge, then the four fallbacks); null if none. */
+    @Nullable
+    static Vec3 approach(ServerLevel level, CrewOrder o) {
+        AABB box = vehicleBox(level, o.seat);
+        Vec3 sw = CrewSeats.blockWorld(level, o.seat);
+        if (box == null || sw == null) return null;
+        double[] mn = {box.minX, box.minY, box.minZ}, mx = {box.maxX, box.maxY, box.maxZ};
+        double[] ap = CrewApproach.approach(mn, mx, CrewSeats.arr(sw));
+        Vec3 v = ap == null ? null : CrewSeats.stand(level, ap[0], box.minY, ap[1]);
+        if (v != null) return v;
+        double[][] cs = CrewApproach.candidates(mn, mx);
+        if (cs != null) for (double[] c : cs) {
+            v = CrewSeats.stand(level, c[0], box.minY, c[1]);
+            if (v != null) return v;
+        }
+        return null;
+    }
+
+    /** Does a block entity exist for the seat (loaded)? */
+    static boolean seatLoaded(ServerLevel level, BlockPos seat) {
+        BlockEntity be = ExistingBlockEntities.get(level, seat);
+        return be instanceof CrewSeatBlockEntity;
+    }
+}

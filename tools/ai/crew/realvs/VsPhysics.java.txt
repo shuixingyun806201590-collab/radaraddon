@@ -56,6 +56,12 @@ public final class VsPhysics {
     public static void onShipPooled(java.util.function.LongConsumer l) {
     }
 
+    public static AABB localBounds(Object ship) {
+        if (!(ship instanceof Ship s) || s.getShipAABB() == null) return null;
+        org.joml.primitives.AABBic b = s.getShipAABB();
+        return new AABB(b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ());
+    }
+
     public static Vec3 linearVelocity(Object ship) {
         if (!(ship instanceof Ship s)) return Vec3.ZERO;
         Vector3dc v = s.getVelocity();

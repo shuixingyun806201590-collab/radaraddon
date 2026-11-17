@@ -1,0 +1,13 @@
+// CREW-P1 compile-only stand-in (decompiled TAOV 0.7.21 entities/npcs/crew/BaseCrewNpc.java:
+//  "public class BaseCrewNpc extends TaovBaseNpc"). See TaovBaseNpc.java.txt.
+package com.verr1.taov.entities.npcs.crew;
+
+import com.verr1.taov.entities.npcs.TaovBaseNpc;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.Level;
+
+public class BaseCrewNpc extends TaovBaseNpc {
+    public BaseCrewNpc(EntityType<? extends TaovBaseNpc> entity, Level level) {
+        super(entity, level);
+    }
+}

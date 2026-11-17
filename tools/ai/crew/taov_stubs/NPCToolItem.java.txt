@@ -1,0 +1,20 @@
+// CREW-P1 compile-only stand-in (decompiled TAOV 0.7.21 items/npc_tool/NPCToolItem.java:
+//  "public class NPCToolItem extends Item" ; "public static List<UUID> getUUIDs(ItemStack stack)" ; NBT list "SelectedNPCs").
+package com.verr1.taov.items.npc_tool;
+
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+public class NPCToolItem extends Item {
+    public NPCToolItem(Properties props) {
+        super(props);
+    }
+
+    public static List<UUID> getUUIDs(ItemStack stack) {
+        return new ArrayList<>();
+    }
+}

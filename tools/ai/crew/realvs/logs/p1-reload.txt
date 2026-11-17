@@ -1,0 +1,3 @@
+CREWP1 9) after reload: roster 2; Crew 1@seat-28669941, -59, 12290051 Crew 3@seat-28669942, -59, 12290052; crew entities not on the roster: 0; player seated=true
+CREWP1 END
+: [CREW] TAOV not loaded: crew bridge not installed

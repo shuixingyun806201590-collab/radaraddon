@@ -270,6 +270,34 @@ def run(src_dir, label):
         shutil.rmtree(out, ignore_errors=True)
 
 
+RESEARCH = "origin/research/taov-controlcraft-ai-20261025"
+DECOMP = "docs/ai/reference/decompiled/taov-0.7.21/src/com/verr1/taov/"
+# (stub file, decompiled file, regex that must match the decompiled source) - card 9b "stub consistency"
+STUB_SIGS = [
+    ("TaovBaseNpc.java.txt", "entities/npcs/TaovBaseNpc.java", r"public class TaovBaseNpc extends PathfinderMob"),
+    ("TaovBaseNpc.java.txt", "entities/npcs/TaovBaseNpc.java", r"public boolean isWorking\b"),
+    ("TaovBaseNpc.java.txt", "entities/npcs/TaovBaseNpc.java", r"public void getUp\(Level \w+\)"),
+    ("BaseCrewNpc.java.txt", "entities/npcs/crew/BaseCrewNpc.java", r"public class BaseCrewNpc extends TaovBaseNpc"),
+    ("BaseCrewNpc.java.txt", "entities/npcs/crew/BaseCrewNpc.java", r"this\.f_21345_\.m_25352_"),
+    ("NPCToolItem.java.txt", "items/npc_tool/NPCToolItem.java", r"public static List<UUID> getUUIDs\(ItemStack \w+\)"),
+    ("NPCToolItem.java.txt", "items/npc_tool/NPCToolItem.java", r'"SelectedNPCs"'),
+]
+
+
+def stub_consistency():
+    """Card 9b: every signature the stubs claim exists in the decompiled TAOV 0.7.21 (research branch). SKIP if not fetchable."""
+    ok, bad = 0, []
+    for stub, dec, rx in STUB_SIGS:
+        r = subprocess.run(["git", "-C", ROOT, "show", RESEARCH + ":" + DECOMP + dec], capture_output=True, text=True)
+        if r.returncode != 0:
+            return "SKIP (research branch not fetched: git fetch origin research/taov-controlcraft-ai-20261025)"
+        if re.search(rx, r.stdout):
+            ok += 1
+        else:
+            bad.append(stub + " <- " + dec + " /" + rx + "/")
+    return f"PASS {ok}/{len(STUB_SIGS)}" if not bad else "FAIL " + "; ".join(bad)
+
+
 def source_contract():
     bad = []
     for name in sorted(os.listdir(PKG)):
@@ -320,6 +348,9 @@ def main():
     print(text)
     bad = source_contract()
     print("SOURCE crew/ imports com.verr1 outside CrewTaovBridge: " + (", ".join(bad) if bad else "none"))
+    stubs = stub_consistency()
+    print("STUBS TAOV stand-ins vs decompiled 0.7.21: " + stubs)
+    bad = bad or stubs.startswith("FAIL")
     sys.exit(0 if good and not bad else 1)
 
 

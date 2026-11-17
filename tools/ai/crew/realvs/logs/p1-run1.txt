@@ -1,0 +1,51 @@
+CREWP1 S5) recruited 3 (roster 3)
+CREWP1 S5) all aboard (ground): sent 3
+CREWP1 S5) seated after 16 s: 3/3
+CREWP1 S6) assembled the deck into a VS ship
+CREWP1 S6) seated on the ship: 3/3
+CREWP1 S6) all off: 3
+CREWP1 S6) after all off: 0/3 positions (2.6,-60.0,3.6) (7.2,-60.0,6.0) (0.6,-60.0,3.4)
+CREWP1 S6) all aboard (ship): sent 3
+CREWP1 S6) seated on the ship after 19 s: 3/3
+CREWP1 8e) crew stopRiding() by itself -> still seated: true
+CREWP1 8j) player used the driver's seat: player seated=true, driver order=true
+CREWP1 8j) after 10 s: 3/3 player seated=true
+CREWP1 S7) setting the gunner's seat -28669943, -59, 12290051 to air
+CREWP1 S7) gunner alive=false, roster 2
+CREWP1 S7) outside crew hit for 20: alive=false, roster 2
+CREWP1 9) before save: 2/3 roster 2
+CREWP1 END
+: [CREW] TAOV not loaded: crew bridge not installed
+: [CREW] recruited 6e019c68-e92b-4a49-be2d-e64833bf7092 for Tester
+: [CREW] recruited cfd78f51-18fb-4a69-b08c-ef1c791c8777 for Tester
+: [CREW] recruited aa44eabe-c286-4953-963f-01815aca7078 for Tester
+: [CREW] board: 4 seat(s) on the vehicle, 3 crew called, 3 sent
+: [CREW] aa44eabe-c286-4953-963f-01815aca7078 at the vehicle side for seat 9, -59, 3: walked there
+: [CREW] cfd78f51-18fb-4a69-b08c-ef1c791c8777 at the vehicle side for seat 10, -59, 3: walked there
+: [CREW] 6e019c68-e92b-4a49-be2d-e64833bf7092 at the vehicle side for seat 10, -59, 4: walked there
+: [CREW] sat aa44eabe-c286-4953-963f-01815aca7078 on seat 745c1edc-0a1a-48c6-82c1-27ee55bbcfc0 at 9, -59, 3
+: [CREW] sat cfd78f51-18fb-4a69-b08c-ef1c791c8777 on seat c03dfc3d-4e9c-4e14-8aa7-c274d4dc5855 at 10, -59, 3
+: [CREW] sat 6e019c68-e92b-4a49-be2d-e64833bf7092 on seat 3159fe82-6dd6-47e3-8641-57b605e4cfa9 at 10, -59, 4
+: [CREW] seat 3159fe82-6dd6-47e3-8641-57b605e4cfa9 moved 10, -59, 4 -> -28669942, -59, 12290052, riders follow (1)
+: [CREW] seat c03dfc3d-4e9c-4e14-8aa7-c274d4dc5855 moved 10, -59, 3 -> -28669942, -59, 12290051, riders follow (1)
+: [CREW] seat 745c1edc-0a1a-48c6-82c1-27ee55bbcfc0 moved 9, -59, 3 -> -28669943, -59, 12290051, riders follow (1)
+: [CREW] aa44eabe-c286-4953-963f-01815aca7078 got off seat 745c1edc-0a1a-48c6-82c1-27ee55bbcfc0 at (6.0, -60.0, 3.5)
+: [CREW] cfd78f51-18fb-4a69-b08c-ef1c791c8777 got off seat c03dfc3d-4e9c-4e14-8aa7-c274d4dc5855 at (10.5, -60.0, 7.0)
+: [CREW] 6e019c68-e92b-4a49-be2d-e64833bf7092 got off seat 3159fe82-6dd6-47e3-8641-57b605e4cfa9 at (10.5, -60.0, 7.0)
+: [CREW] board: 4 seat(s) on the vehicle, 3 crew called, 3 sent
+: [CREW] cfd78f51-18fb-4a69-b08c-ef1c791c8777 at the vehicle side for seat -28669943, -59, 12290051: walked there
+: [CREW] sat cfd78f51-18fb-4a69-b08c-ef1c791c8777 on seat 745c1edc-0a1a-48c6-82c1-27ee55bbcfc0 at -28669943, -59, 12290051
+: [CREW] 6e019c68-e92b-4a49-be2d-e64833bf7092 at the vehicle side for seat -28669942, -59, 12290051: walked there
+: [CREW] sat 6e019c68-e92b-4a49-be2d-e64833bf7092 on seat c03dfc3d-4e9c-4e14-8aa7-c274d4dc5855 at -28669942, -59, 12290051
+: [CREW] aa44eabe-c286-4953-963f-01815aca7078 at the vehicle side for seat -28669942, -59, 12290052: walked there
+: [CREW] sat aa44eabe-c286-4953-963f-01815aca7078 on seat 3159fe82-6dd6-47e3-8641-57b605e4cfa9 at -28669942, -59, 12290052
+: [CREW] 6e019c68-e92b-4a49-be2d-e64833bf7092 got off seat c03dfc3d-4e9c-4e14-8aa7-c274d4dc5855 at (10.5, -60.0, 7.0)
+: [CREW] sat 00000000-0000-0000-0000-000000000001 on seat c03dfc3d-4e9c-4e14-8aa7-c274d4dc5855 at -28669942, -59, 12290051
+: [CREW] board: 4 seat(s) on the vehicle, 1 crew called, 1 sent
+: [CREW] 6e019c68-e92b-4a49-be2d-e64833bf7092 at the vehicle side for seat -28669941, -59, 12290051: walked there
+: [CREW] sat 6e019c68-e92b-4a49-be2d-e64833bf7092 on seat 67b3e086-ed68-418d-a3fd-50d97d3cad94 at -28669941, -59, 12290051
+: [CREW] seat 745c1edc-0a1a-48c6-82c1-27ee55bbcfc0 missing at -28669943, -59, 12290051 (miss 1)
+: [CREW] rider cfd78f51-18fb-4a69-b08c-ef1c791c8777 dies: seat 745c1edc-0a1a-48c6-82c1-27ee55bbcfc0 gone (seat gone, 2 checks)
+: [CREW] crew cfd78f51-18fb-4a69-b08c-ef1c791c8777 died (genericKill)
+: [CREW] recruited 2322a96e-74d0-48aa-9741-87ef04d6e2c4 for Tester
+: [CREW] crew 2322a96e-74d0-48aa-9741-87ef04d6e2c4 died (player)

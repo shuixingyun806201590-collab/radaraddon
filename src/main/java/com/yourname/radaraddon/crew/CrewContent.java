@@ -7,6 +7,7 @@ import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraftforge.event.entity.EntityAttributeCreationEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
@@ -14,14 +15,16 @@ import net.minecraftforge.registries.RegisterEvent;
 
 /**
  * CREW-P1 registration (card 3.4): all IDs new and additive - blocks/items {@code crew_seat_driver / _gunner / _commander},
- * block entity {@code crew_seat}, entity {@code crew_seat}. Self-contained like ConsoleSeatContent (does not touch
- * RadarAddonMod's DeferredRegisters). The crew member entity and roster item come with step 3. Top-level.
+ * item {@code crew_roster}, block entity {@code crew_seat}, entities {@code crew_seat} and {@code crew_member}. Self-contained like
+ * ConsoleSeatContent (does not touch RadarAddonMod's DeferredRegisters). Top-level.
  */
 @Mod.EventBusSubscriber(modid = "radaraddon", bus = Mod.EventBusSubscriber.Bus.MOD)
 public final class CrewContent {
     public static CrewSeatBlock SEAT_DRIVER, SEAT_GUNNER, SEAT_COMMANDER;
     public static BlockEntityType<CrewSeatBlockEntity> SEAT_BE;
     public static EntityType<CrewSeatEntity> SEAT_ENTITY;
+    public static EntityType<CrewMember> CREW_MEMBER;
+    public static CrewRosterItem ROSTER;
 
     private CrewContent() {}
 
@@ -34,6 +37,12 @@ public final class CrewContent {
     public static void setup(FMLCommonSetupEvent e) {
         com.yourname.radaraddon.vs2.VsPhysics.onShipDeleting(CrewSeats::shipDeleting);
         com.yourname.radaraddon.vs2.VsPhysics.onShipPooled(CrewSeats::shipPooled);
+        e.enqueueWork(CrewTaovInstall::tryInstall);
+    }
+
+    @SubscribeEvent
+    public static void attributes(EntityAttributeCreationEvent e) {
+        if (CREW_MEMBER != null) e.put(CREW_MEMBER, CrewMember.attributes().build());
     }
 
     @SubscribeEvent
@@ -50,6 +59,8 @@ public final class CrewContent {
             h.register(id("crew_seat_driver"), new BlockItem(SEAT_DRIVER, new Item.Properties()));
             h.register(id("crew_seat_gunner"), new BlockItem(SEAT_GUNNER, new Item.Properties()));
             h.register(id("crew_seat_commander"), new BlockItem(SEAT_COMMANDER, new Item.Properties()));
+            ROSTER = new CrewRosterItem(new Item.Properties().stacksTo(1));
+            h.register(id("crew_roster"), ROSTER);
         });
         e.register(Registries.BLOCK_ENTITY_TYPE, h -> {
             SEAT_BE = BlockEntityType.Builder.of(CrewSeatBlockEntity::new, SEAT_DRIVER, SEAT_GUNNER, SEAT_COMMANDER).build(null);
@@ -60,6 +71,9 @@ public final class CrewContent {
                     .sized(0.1F, 0.1F).noSummon().fireImmune().clientTrackingRange(10).updateInterval(20)
                     .build("radaraddon:crew_seat");
             h.register(id("crew_seat"), SEAT_ENTITY);
+            CREW_MEMBER = EntityType.Builder.<CrewMember>of(CrewMember::new, MobCategory.MISC)
+                    .sized(0.6F, 1.95F).clientTrackingRange(10).updateInterval(3).build("radaraddon:crew_member");
+            h.register(id("crew_member"), CREW_MEMBER);
         });
     }
 }

@@ -7,3 +7,6 @@
 - 场景：A 地面三把乘员座 + 玩家座装成 VS 船；8d 炮手头顶实心石头 + 对照村民（不坐、头在石头里）；B 方块逐个 `relocateBlock` 回世界原位后同 tick `deleteShip`；C 把驾驶座设成空气；D 剩余甲板再装船后直接 `deleteShip`（不放回方块）。
 
 - r4.1（3.3b）：测试模组还要带 `mixin/vs/MixinVsServerDeleteShip.java` 真源码和 `mixins.crewtest.json`（构建时 `MIXIN_CONFIGS=mixins.crewtest.json`）。时机开关 `-Dcrew.del=end|start|cmd`，关钩子 `-Dcrew.nohook=true`；判定 `python3 judge.py crew-vs.log latest.log`。`logs/` 存了 6 轮的摘录（END×3、START、命令、关钩子）。
+
+- 第 3 步（`CrewP1Test`，`-Dcrew.p1=run1` 然后 `-Dcrew.p1=reload` 用 `run_keep.sh` 读同一存档）：编译时另加真 `campaign/soldier/SoldierKind|SoldierPose|SoldierLod.java`、这里的 `SamModels` 替身、`tools/ai/crew/taov_stubs/*.java.txt`（去后缀放进 `com/verr1/...`）；**打包后 `zip -d crew.jar 'com/verr1/*'`**，运行时不带 TAOV 替身类，才验得了“无 TAOV 不加载 TAOV 类”。
+- 已知测试环境问题：测试驱动 halt 后客户端有时不退出，跑满 timeout（服务端日志已有 `All dimensions are saved`，存档有效）。

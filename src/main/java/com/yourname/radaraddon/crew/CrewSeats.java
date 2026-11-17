@@ -103,14 +103,51 @@ public final class CrewSeats {
         return ok;
     }
 
-    /** Right click with an empty hand: the player sits if the seat is free (P1 keeps the player-swaps-crew rule for step 3). */
+    /**
+     * Right click with an empty hand (card 3.2-6): free seat -> the player sits. Own crew member on it -> it gets up (to a safe
+     * world point) and is sent to another free seat of the vehicle (or follows), the player sits. Someone else's crew, a TAOV crew
+     * NPC (no owner: use the NPC tool) or a player on it -> refused.
+     */
     public static void playerUse(ServerLevel level, BlockPos pos, ServerPlayer player) {
         CrewSeatEntity seat = seatEntityAt(level, pos);
-        if (seat != null && !seat.getPassengers().isEmpty()) {
-            player.displayClientMessage(Component.translatable("crew.radaraddon.seat_taken"), true);
+        Entity occupant = seat == null || seat.getPassengers().isEmpty() ? null : seat.getPassengers().get(0);
+        if (occupant == null) {
+            sit(level, pos, player);
             return;
         }
-        sit(level, pos, player);
+        if (occupant instanceof CrewMember m && player.getUUID().equals(m.owner())) {
+            if (!standOne(level, seat, m)) {
+                player.displayClientMessage(Component.translatable("crew.radaraddon.no_spot", m.getDisplayName()), true);
+                return;
+            }
+            sit(level, pos, player);
+            CrewBoarding.board(level, pos, java.util.List.of(m), player);
+            return;
+        }
+        player.displayClientMessage(Component.translatable(CrewKinds.isTaovCrew(occupant) ? "crew.radaraddon.seat_taken_taov"
+                : "crew.radaraddon.seat_taken"), true);
+    }
+
+    /** One rider off, alive, at a safe world point beside the vehicle; false (stays seated) when there is none. */
+    public static boolean standOne(ServerLevel level, CrewSeatEntity seat, Entity rider) {
+        Vec3 at = rider instanceof LivingEntity le ? dismountPoint(level, seat, le) : null;
+        if (at == null) {
+            Vec3 sw = seat.seatPos == null ? null : blockWorld(level, seat.seatPos);
+            if (sw != null) for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {2, 0}, {-2, 0}, {0, 2}, {0, -2}}) {
+                at = stand(level, sw.x + d[0], sw.y, sw.z + d[1]);
+                if (at != null) break;
+            }
+        }
+        if (at == null) return false;
+        releasing = true;
+        try {
+            rider.stopRiding();
+            rider.teleportTo(at.x, at.y, at.z);
+        } finally {
+            releasing = false;
+        }
+        log("%s got off seat %s at (%.1f, %.1f, %.1f)", rider.getStringUUID(), seat.seatId, at.x, at.y, at.z);
+        return true;
     }
 
     // ------------------------------------------------------------------ the seat going away
