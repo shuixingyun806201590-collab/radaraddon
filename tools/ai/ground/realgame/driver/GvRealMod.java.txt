@@ -1,0 +1,19 @@
+package gvreal;
+
+import net.minecraftforge.fml.common.Mod;
+
+/**
+ * GV-RG test driver (docs/ai/tasks/2026-11-17-gvrg-real-game-tanks.md): runs the timed steps of gvreal/scenario.txt in the game
+ * directory (or -Dgvreal.scenario=path) - server commands, player / camera placement, screenshots, the end - and writes gvreal.log
+ * once a second. Depends on Forge and vanilla only (Valkyrien Skies read by reflection), so it never has to follow radaraddon's
+ * code. Inert unless -Dgvreal=true. Never part of any pack.
+ */
+@Mod(GvRealMod.ID)
+public final class GvRealMod {
+    public static final String ID = "gvreal";
+    public static final boolean ON = Boolean.getBoolean("gvreal");
+
+    public GvRealMod() {
+        if (ON) GvRealLog.say("gvreal driver loaded; scenario " + GvRealScenario.path());
+    }
+}

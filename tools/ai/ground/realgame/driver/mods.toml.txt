@@ -1,0 +1,20 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="test only"
+[[mods]]
+modId="gvreal"
+version="1.0.0"
+displayName="GV-RG test driver"
+description="Runs a timed scenario in a container test game (tools/ai/ground/realgame); never part of a pack"
+[[dependencies.gvreal]]
+modId="forge"
+mandatory=true
+versionRange="[47,)"
+ordering="NONE"
+side="BOTH"
+[[dependencies.gvreal]]
+modId="valkyrienskies"
+mandatory=false
+versionRange="[2.3.0-beta.10,)"
+ordering="AFTER"
+side="BOTH"
