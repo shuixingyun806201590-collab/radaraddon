@@ -1,0 +1,15 @@
+#!/bin/bash
+# TC-1 真机台架打包：真源码 vehicle/tree（含 client）+ 主类替身 + 驱动 → 测试模组 jar（官方名编译，改回 SRG）。
+# 用法：RG=/path/to/harness bash tools/ai/tree-tests/realgame/build.sh.txt   （RG 照 tools/ai/limb/realgame/README.md 搭好，只要 Forge）
+set -e
+ROOT=$(cd "$(dirname "$0")/../../../.." && pwd)
+HERE=$ROOT/tools/ai/tree-tests/realgame
+W=$RG/treemod
+rm -rf $W && mkdir -p $W/src/com/yourname/radaraddon $W/res/META-INF $W/classes
+cp $HERE/TreeTestMod.java.txt $W/src/com/yourname/radaraddon/TreeTestMod.java
+cp $HERE/TreeGameTest.java.txt $W/src/com/yourname/radaraddon/TreeGameTest.java
+cp $HERE/mods.toml.txt $W/res/META-INF/mods.toml
+echo '{"pack":{"description":"tc1","pack_format":15}}' > $W/res/pack.mcmeta
+$RG/compile.sh $W/classes $(find $ROOT/src/main/java/com/yourname/radaraddon/vehicle/tree -name '*.java') $(find $W/src -name '*.java')
+$RG/build_mod.sh $W/classes $W/res $RG/game/mods/tc1-tree.jar
+echo "built $RG/game/mods/tc1-tree.jar"

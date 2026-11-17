@@ -1,0 +1,23 @@
+#!/bin/bash
+# TC-1 真机一轮：新拷超平坦世界、Xvfb :99 + llvmpipe 软件渲染、ffmpeg 全程录屏（$RG/tree-run.mp4）、客户端 -Dtree.test=1。
+# env：TREE_SCENES（默认 SHOW,RELOAD,PERF）、TIMEOUT（秒，默认 900）。结果：$RG/game/tree-test.log、$RG/game/screenshots/、$RG/run.out
+RG=${RG:?set RG}
+rm -rf $RG/game/saves/tree $RG/game/tree-test.log $RG/game/screenshots
+mkdir -p $RG/game/saves
+cp -r $RG/world-pristine $RG/game/saves/tree && rm -f $RG/game/saves/tree/session.lock
+unset JAVA_TOOL_OPTIONS
+Xvfb :99 -screen 0 1280x720x24 >/dev/null 2>&1 &
+XPID=$!
+sleep 2
+export DISPLAY=:99
+REC0=$(date +%s%3N)
+ffmpeg -loglevel error -y -f x11grab -framerate 20 -video_size 1280x720 -i :99 -c:v libx264 -preset ultrafast -pix_fmt yuv420p $RG/tree-run.mp4 &
+FPID=$!
+echo "rec_start $REC0" > $RG/rec.txt
+export JVM_EXTRA="-Dtree.test=1 -Dtree.log=$RG/game/tree-test.log -Dtree.scenes=${TREE_SCENES:-SHOW,RELOAD,PERF}"
+START=$(date +%s)
+LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe timeout ${TIMEOUT:-900} bash $RG/launch.sh > $RG/run.out 2>&1
+rc=$?
+kill -INT $FPID; wait $FPID 2>/dev/null
+kill $XPID
+echo "exit $rc after $(( $(date +%s) - START )) s"
