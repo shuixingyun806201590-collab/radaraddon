@@ -1,0 +1,90 @@
+package com.yourname.radaraddon.selftest;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+/** Container drivers' one client-side hook (top-level): screenshots for the demo, closes the client when a driver is done. */
+@Mod.EventBusSubscriber(modid = "radaraddon", value = Dist.CLIENT)
+public final class CrewTestClient {
+    private CrewTestClient() {}
+
+    // ---- PA-0 F3 client probe: per rendered frame, each walker's render position in ship coordinates
+    private static int probePhase = -2;
+    private static final double[] cLat = new double[3], cVert = new double[3], cJump = new double[3], lastX = {Double.NaN, Double.NaN, Double.NaN};
+    private static int frames;
+
+    public static synchronized String probeSummary() {
+        return String.format(java.util.Locale.ROOT, "frames=%d lateral(a,b,c)=(%.2f,%.2f,%.2f) vertical=(%.2f,%.2f,%.2f) maxFrameJumpAlong=(%.2f,%.2f,%.2f)",
+                frames, cLat[0], cLat[1], cLat[2], cVert[0], cVert[1], cVert[2], cJump[0], cJump[1], cJump[2]);
+    }
+
+    @SubscribeEvent
+    public static void onRenderStage(net.minecraftforge.client.event.RenderLevelStageEvent e) {
+        if (!ParaSpikeTest.on() || e.getStage() != net.minecraftforge.client.event.RenderLevelStageEvent.Stage.AFTER_ENTITIES) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || ParaSpikeTest.shipyardO == null || ParaSpikeTest.shipId < 0) return;
+        org.valkyrienskies.core.api.ships.ClientShip ship = null;
+        for (var s : org.valkyrienskies.mod.common.VSGameUtilsKt.getShipObjectWorld(mc.level).getLoadedShips())
+            if (s.getId() == ParaSpikeTest.shipId) ship = s;
+        if (ship == null) return;
+        synchronized (CrewTestClient.class) {
+            if (probePhase != ParaSpikeTest.phaseNo) {
+                probePhase = ParaSpikeTest.phaseNo;
+                java.util.Arrays.fill(cLat, 0); java.util.Arrays.fill(cVert, 0); java.util.Arrays.fill(cJump, 0); java.util.Arrays.fill(lastX, Double.NaN);
+                frames = 0;
+            }
+            frames++;
+            float pt = e.getPartialTick();
+            net.minecraft.core.BlockPos so = ParaSpikeTest.shipyardO;
+            for (int i = 0; i < 3; i++) {
+                net.minecraft.world.entity.Entity en = mc.level.getEntity(ParaSpikeTest.probeIds[i]);
+                if (en == null) continue;
+                net.minecraft.world.phys.Vec3 p = en.getPosition(pt);
+                org.joml.Vector3d l;
+                if (org.valkyrienskies.mod.common.VSGameUtilsKt.isBlockInShipyard(mc.level, p))
+                    l = new org.joml.Vector3d(p.x - so.getX(), p.y - so.getY(), p.z - so.getZ());
+                else l = ship.getRenderTransform().getWorldToShip().transformPosition(new org.joml.Vector3d(p.x, p.y, p.z)).sub(so.getX(), so.getY(), so.getZ());
+                if (l.x < 0.5 || l.x > ParaSpikeTest.DOOR_X + 0.6) { lastX[i] = Double.NaN; continue; }
+                cLat[i] = Math.max(cLat[i], Math.abs(l.z - (ParaSpikeTest.LANE_Z[i] + 0.5)));
+                cVert[i] = Math.max(cVert[i], Math.abs(l.y - 1.0));
+                if (!Double.isNaN(lastX[i])) cJump[i] = Math.max(cJump[i], Math.abs(l.x - lastX[i]));
+                lastX[i] = l.x;
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public static void onClientTick(TickEvent.ClientTickEvent e) {
+        if (e.phase != TickEvent.Phase.END) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (CrewDemoTest.on()) {
+            mc.options.hideGui = true;
+            String name = CrewDemoTest.shot;
+            if (name != null) {
+                CrewDemoTest.shot = null;
+                Screenshot.grab(mc.gameDirectory, name + ".png", mc.getMainRenderTarget(), c -> CrewDemoTest.say("shot " + name + ": " + c.getString()));
+            }
+        }
+        if (ParaGroundTest.on()) {
+            mc.options.hideGui = true;
+            String name = ParaGroundTest.shot;
+            if (name != null) {
+                ParaGroundTest.shot = null;
+                Screenshot.grab(mc.gameDirectory, name + ".png", mc.getMainRenderTarget(), c -> { });
+            }
+        }
+        if (ParaSpikeTest.on()) {
+            mc.options.hideGui = true;
+            String name = ParaSpikeTest.shot;
+            if (name != null) {
+                ParaSpikeTest.shot = null;
+                Screenshot.grab(mc.gameDirectory, name + ".png", mc.getMainRenderTarget(), c -> { });
+            }
+        }
+        if (CrewVsTest.stopped || CrewP1Test.stopped || CrewDemoTest.stopped || CrewReviewTest.stopped || ParaSpikeTest.stopped) mc.stop();
+    }
+}

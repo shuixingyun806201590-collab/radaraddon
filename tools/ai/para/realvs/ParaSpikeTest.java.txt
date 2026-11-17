@@ -1,0 +1,385 @@
+package com.yourname.radaraddon.selftest;
+
+import com.yourname.radaraddon.crew.CrewContent;
+import com.yourname.radaraddon.crew.CrewMember;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.pathfinder.Path;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.living.LivingHurtEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import org.joml.Matrix4dc;
+import org.joml.Vector3d;
+import org.valkyrienskies.core.api.ships.LoadedServerShip;
+import org.valkyrienskies.core.api.ships.ServerShip;
+import org.valkyrienskies.core.util.datastructures.DenseBlockPosSet;
+import org.valkyrienskies.mod.common.VSGameUtilsKt;
+import org.valkyrienskies.mod.common.assembly.ShipAssemblyKt;
+import org.valkyrienskies.mod.common.util.IEntityDraggingInformationProvider;
+
+import java.io.FileWriter;
+import java.io.IOException;
+import java.util.Locale;
+
+/**
+ * PA-0 S2 + S6 (card 3; -Dpara.spike=fly -Dpara.att=level|oblique|turn|pitch). A glass cabin 13 long with three 1-wide lanes
+ * (a: vanilla pathfinding re-planned every 10 t; b: own route, direction computed in ship coordinates; c: rider on an
+ * invisible armour stand moved in shipyard coordinates) and an observer lane for the player. Flown by ParaFlyInducer at
+ * 0 / 10 / 30 / 60 m/s; each phase spawns fresh walkers at the nose and walks them to the tail door; lane b then steps out
+ * (S6: clear VS drag in odd phases, keep it in even ones) and is logged for 40 t. Per-tick deviation in ship coordinates,
+ * health, hurts; per-second lines; screenshots by CrewTestClient.
+ */
+@Mod.EventBusSubscriber(modid = "radaraddon")
+public final class ParaSpikeTest {
+    private ParaSpikeTest() {}
+
+    static volatile boolean stopped;
+    static volatile String shot;
+    static volatile long shipId = -1;
+    /** walkers' entity ids for the client deviation probe (lane a, b, c rider); -1 = none */
+    static final int[] probeIds = {-1, -1, -1};
+    static volatile int phaseNo = -1;
+    static long t0 = -1;
+    static BlockPos o;                 // world origin of the hull as built (nose-left-floor corner)
+    static BlockPos shipyardO;         // the same corner in the shipyard after assembly
+    static LoadedServerShip ship;
+    static ParaFlyInducer fly;
+    static double[] SPEEDS = {0, 10, 30, 60};
+    static final int[] LANE_Z = {1, 3, 5};
+    static final int OBS_Z = 7, LEN = 13, DOOR_X = 12;
+    /** armour stand passenger offset: rider feet sit this far above the stand -> stand lowered so the rider stands on the floor */
+    static final double CARRIER_DROP = 1.48;
+    static int phase = -1;
+    static long phaseStart, walkStart, exitStart = -1, spawnedAt = -1, atSpeedAt = -1;
+    static CrewMember[] walker = new CrewMember[3];
+    static ArmorStand carrier;
+    static double carrierX;
+    static final double[] maxLat = new double[3], maxVert = new double[3];
+    static final float[] minHp = new float[3];
+    static final long[] reached = new long[3];
+    static final boolean[] leftShip = new boolean[3];
+    static String att;
+
+    static boolean on() {
+        return "fly".equals(System.getProperty("para.spike"));
+    }
+
+    @SubscribeEvent
+    public static void onHurt(LivingHurtEvent e) {
+        if (!on()) return;
+        for (int i = 0; i < 3; i++) if (walker[i] == e.getEntity()) say(String.format(Locale.ROOT, "HURT lane %c %s %.1f", 'a' + i, e.getSource().getMsgId(), e.getAmount()));
+    }
+
+    @SubscribeEvent
+    public static void onServerTick(TickEvent.ServerTickEvent e) {
+        if (!on() || stopped || e.phase != TickEvent.Phase.END) return;
+        MinecraftServer server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+        if (server == null || server.getPlayerList().getPlayers().isEmpty()) return;
+        ServerLevel level = server.overworld();
+        ServerPlayer player = server.getPlayerList().getPlayers().get(0);
+        if (t0 < 0) t0 = level.getGameTime();
+        long t = level.getGameTime() - t0;
+        try {
+            step(level, player, t);
+        } catch (Throwable ex) {
+            say("EXCEPTION t=" + t + ": " + ex);
+            for (StackTraceElement s : ex.getStackTrace()) say("   at " + s);
+            stopped = true;
+            server.halt(false);
+        }
+    }
+
+    static BlockState glass() {
+        return Blocks.GLASS.defaultBlockState();
+    }
+
+    static void step(ServerLevel level, ServerPlayer player, long t) throws Exception {
+        if (t == 20) {
+            att = System.getProperty("para.att", "level");
+            String sp = System.getProperty("para.speeds");
+            if (sp != null) SPEEDS = java.util.Arrays.stream(sp.split(",")).mapToDouble(Double::parseDouble).toArray();
+            level.setDayTime(5000);
+            player.setGameMode(GameType.CREATIVE);
+            int x = (int) Math.floor(player.getX()) + 4, z = (int) Math.floor(player.getZ()) - 4;
+            o = new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) + 30, z);
+            DenseBlockPosSet set = new DenseBlockPosSet();
+            for (int i = 0; i < LEN; i++) for (int k = 0; k <= OBS_Z + 1; k++) {
+                put(level, set, o.offset(i, 0, k), Blocks.SPRUCE_PLANKS.defaultBlockState());
+                put(level, set, o.offset(i, 4, k), glass());                                   // roof
+                boolean wall = k % 2 == 0;                                                    // 0,2,4,6,8 walls
+                for (int y = 1; y <= 3; y++) {
+                    if (wall) put(level, set, o.offset(i, y, k), glass());
+                    else if (i == 0) put(level, set, o.offset(i, y, k), glass());               // nose closed
+                }
+            }
+            // tail door: lanes open at x = LEN - 1 (floor ends there; one more step is air)
+            for (int k : LANE_Z) for (int y = 1; y <= 3; y++) level.setBlock(o.offset(LEN - 1, y, k), Blocks.AIR.defaultBlockState(), 3);
+            // observer lane closed at the tail
+            for (int y = 1; y <= 3; y++) put(level, set, o.offset(LEN - 1, y, OBS_Z), glass());
+            player.getAbilities().flying = false;
+            player.onUpdateAbilities();
+            player.teleportTo(level, o.getX() + 9.5, o.getY() + 1, o.getZ() + OBS_Z + 0.5, 180f, 20f);
+            say("built hull at " + o.toShortString() + " att=" + att);
+            ServerShip made = ShipAssemblyKt.createNewShipWithBlocks(o.offset(6, 0, 4), set, level);
+            shipId = made.getId();
+            say("assembled ship " + shipId);
+        }
+        if (t == 30) {
+            ship = loaded(level);
+            if (ship == null) throw new IllegalStateException("no loaded ship");
+            // nose-left-floor corner in the shipyard: the world corner mapped through the transform
+            Vector3d sy = ship.getTransform().getWorldToShip().transformPosition(new Vector3d(o.getX() + 0.5, o.getY() + 0.5, o.getZ() + 0.5));
+            var box = ship.getShipAABB();   // shipyard block bounds: min corner = the hull's nose-left-floor corner as built
+            shipyardO = new BlockPos(box.minX(), box.minY(), box.minZ());
+            if (!level.getBlockState(shipyardO).is(Blocks.SPRUCE_PLANKS)) throw new IllegalStateException("corner " + shipyardO.toShortString() + " is " + level.getBlockState(shipyardO));
+            say("corner from ship AABB " + shipyardO.toShortString() + " (transform guess " + BlockPos.containing(sy.x, sy.y, sy.z).toShortString() + ")");
+            fly = new ParaFlyInducer();
+            fly.holdY = ship.getTransform().getPositionInWorld().y();
+            ship.saveAttachment(ParaFlyInducer.class, fly);
+            say("inducer attached; shipyard corner " + shipyardO.toShortString() + " block there " + level.getBlockState(shipyardO).getBlock());
+            Vec3 obs = w(1.2, 1.05, OBS_Z + 0.5);
+            player.teleportTo(level, obs.x, obs.y, obs.z, -125f, 30f);   // nose of the observer lane, looking aft and down across the lanes
+        }
+        if (t < 40 || ship == null) return;
+        if (phase < 0 || phaseDone(level, t)) {
+            phase++;
+            if (phase >= SPEEDS.length) {
+                say("END");
+                stopped = true;
+                level.getServer().halt(false);
+                return;
+            }
+            fly.speed = 0;                                    // hover first: walkers board a still plane (as in real use)
+            fly.yawDeg = att.equals("oblique") ? 30 : 0;
+            fly.pitchDeg = 0;
+            phaseStart = t;
+            walkStart = -1;
+            exitStart = -1;
+            spawnedAt = -1;
+            atSpeedAt = -1;
+            for (CrewMember m : walker) if (m != null) m.discard();
+            if (carrier != null) carrier.discard();
+            walker = new CrewMember[3];
+            carrier = null;
+            say(String.format(Locale.ROOT, "PHASE %d speed %.0f att %s (hover, board, accelerate, walk)", phase, SPEEDS[phase], att));
+        }
+        if (att.equals("turn") && atSpeedAt >= 0 && SPEEDS[phase] > 0) fly.yawDeg += 6.0 / 20.0;       // 6 deg/s once at speed
+        double v = ship.getVelocity().length();
+        if (spawnedAt < 0 && v < 0.5 && t - phaseStart > 20) {
+            spawnWalkers(level);
+            spawnedAt = t;
+        }
+        if (spawnedAt >= 0 && t - spawnedAt == 40) {
+            fly.speed = SPEEDS[phase];
+            fly.pitchDeg = att.equals("pitch") ? 10 : 0;
+            say(String.format(Locale.ROOT, "  accelerating with walkers standing: %s | %s | %s", lane(0), lane(1), lane(2)));
+        }
+        if (spawnedAt >= 0 && t - spawnedAt > 40 && atSpeedAt < 0 && (Math.abs(v - SPEEDS[phase]) < 1.0 || t - spawnedAt > 500)) {
+            atSpeedAt = t;
+            say(String.format(Locale.ROOT, "  at speed v=%.1f after %.1f s; standing walkers: %s | %s | %s", v, (t - spawnedAt - 40) / 20.0, lane(0), lane(1), lane(2)));
+        }
+        if (walkStart < 0 && atSpeedAt >= 0 && t - atSpeedAt >= 40) startWalk(level, t);
+        if (spawnedAt >= 0 && walkStart < 0) measure(t);
+        if (walkStart >= 0) tickWalk(level, player, t);
+        if (t % 20 == 0 && carrier != null && walker[2] != null) say(String.format(Locale.ROOT, "  c-dbg carrier=%s yard=%b removed=%b | rider=%s yard=%b riding=%b",
+                fmt(carrier.position()), VSGameUtilsKt.isBlockInShipyard(level, carrier.position()), carrier.isRemoved(), fmt(walker[2].position()),
+                VSGameUtilsKt.isBlockInShipyard(level, walker[2].position()), walker[2].getVehicle() == carrier));
+        if (t % 20 == 0) say(String.format(Locale.ROOT, "t=%d phase %d ship v=%.1f y=%.1f yaw=%.0f | %s | %s | %s", t, phase, v,
+                ship.getTransform().getPositionInWorld().y(), fly.yawDeg, lane(0), lane(1), lane(2)));
+    }
+
+    static LoadedServerShip loaded(ServerLevel level) {
+        for (var s : VSGameUtilsKt.getShipObjectWorld(level).getLoadedShips()) if (s.getId() == shipId) return s;
+        return null;
+    }
+
+    /** ship-local (relative to the nose-left-floor corner, block units) -> world, with the current transform */
+    static Vec3 w(double lx, double ly, double lz) {
+        Vector3d p = ship.getTransform().getShipToWorld().transformPosition(new Vector3d(shipyardO.getX() + lx, shipyardO.getY() + ly, shipyardO.getZ() + lz));
+        return new Vec3(p.x, p.y, p.z);
+    }
+
+    /** world -> ship-local relative to the corner; prev = the transform the entity's position still belongs to (card R3) */
+    static Vector3d local(Vec3 world, boolean prev) {
+        Matrix4dc m = (prev ? ship.getPrevTickTransform() : ship.getTransform()).getWorldToShip();
+        Vector3d p = m.transformPosition(new Vector3d(world.x, world.y, world.z));
+        return p.sub(shipyardO.getX(), shipyardO.getY(), shipyardO.getZ());
+    }
+
+    static void spawnWalkers(ServerLevel level) {
+        for (int i = 0; i < 2; i++) {
+            CrewMember m = CrewContent.CREW_MEMBER.create(level);
+            Vec3 p = w(1.5, 1.0, LANE_Z[i] + 0.5);
+            m.moveTo(p.x, p.y, p.z, 0, 0);
+            level.addFreshEntity(m);
+            walker[i] = m;
+            probeIds[i] = m.getId();
+        }
+        // lane c: armour stand in shipyard coordinates carries the walker
+        carrier = EntityType.ARMOR_STAND.create(level);
+        carrier.setInvisible(true);
+        carrier.setNoGravity(true);
+        carrierX = 1.5;
+        carrier.moveTo(shipyardO.getX() + carrierX, shipyardO.getY() + 1.0 - CARRIER_DROP, shipyardO.getZ() + LANE_Z[2] + 0.5, 0, 0);
+        level.addFreshEntity(carrier);
+        CrewMember c = CrewContent.CREW_MEMBER.create(level);
+        c.moveTo(carrier.getX(), carrier.getY(), carrier.getZ(), 0, 0);
+        level.addFreshEntity(c);
+        c.startRiding(carrier, true);
+        walker[2] = c;
+        probeIds[2] = c.getId();
+        for (int i = 0; i < 3; i++) {
+            maxLat[i] = 0;
+            maxVert[i] = 0;
+            minHp[i] = 20;
+            reached[i] = -1;
+            leftShip[i] = false;
+        }
+        say("  walkers boarded the hovering plane");
+    }
+
+    static void startWalk(ServerLevel level, long t) {
+        walkStart = t;
+        phaseNo = phase;
+        say(String.format(Locale.ROOT, "WALK phase %d start: %s | %s | %s", phase, lane(0), lane(1), lane(2)));
+        shot = "para-fly-" + att + "-" + (int) SPEEDS[phase] + "-a";
+    }
+
+    static void tickWalk(ServerLevel level, ServerPlayer player, long t) {
+        long dt = t - walkStart;
+        // (a) vanilla: re-plan every 10 t to the door cell's current world position
+        CrewMember a = walker[0];
+        if (a != null && reached[0] < 0 && dt % 10 == 0) {
+            Vec3 door = w(DOOR_X + 0.5, 1.0, LANE_Z[0] + 0.5);
+            Path p = a.getNavigation().createPath(BlockPos.containing(door), 0);
+            if (p != null) a.getNavigation().moveTo(p, 1.0);
+            if (dt % 40 == 0) say("  a path " + (p == null ? "null" : p.getNodeCount() + " nodes, reaches=" + p.canReach() + " end=" + p.getEndNode()));
+        }
+        // (b) own route along the lane; direction in ship coordinates, turned back to world
+        CrewMember b = walker[1];
+        if (b != null && exitStart < 0) {
+            Vector3d lb = localOf(b);
+            double goalX = reached[1] >= 0 ? DOOR_X + 2.5 : DOOR_X + 0.5;            // past the door = step out (S6)
+            Vector3d dirLocal = new Vector3d(goalX - lb.x, 0, LANE_Z[1] + 0.5 - lb.z);
+            if (dirLocal.length() > 0.05) {
+                dirLocal.normalize();
+                Vector3d dirWorld = ship.getTransform().getShipToWorldRotation().transform(new Vector3d(dirLocal));
+                b.getMoveControl().setWantedPosition(b.getX() + dirWorld.x * 2, b.getY(), b.getZ() + dirWorld.z * 2, 1.0);
+            }
+        }
+        // (c) carrier walks the lane in shipyard coordinates at 0.15 b/t
+        if (carrier != null && carrier.isAlive() && reached[2] < 0) {
+            carrierX = Math.min(DOOR_X + 0.5, carrierX + 0.15);
+            carrier.setPos(shipyardO.getX() + carrierX, shipyardO.getY() + 1.0 - CARRIER_DROP, shipyardO.getZ() + LANE_Z[2] + 0.5);
+        }
+        measure(t);
+        CrewMember b0 = walker[1];
+        if (b0 != null && reached[1] >= 0 && exitStart == -1) {
+            exitStart = -2;
+            b0.getMoveControl().setWantedPosition(b0.getX(), b0.getY(), b0.getZ(), 0);
+        }
+        // S6: lane b walks out of the door; log 40 t after it leaves the floor
+        if (b != null && reached[1] >= 0) {
+            Vector3d lb = localOf(b);
+            if (exitStart == -2) {
+                Vector3d dirWorld = ship.getTransform().getShipToWorldRotation().transform(new Vector3d(1, 0, 0));
+                b.getMoveControl().setWantedPosition(b.getX() + dirWorld.x * 2, b.getY(), b.getZ() + dirWorld.z * 2, 1.0);
+                if (lb.x > LEN - 0.2) {
+                    exitStart = t;
+                    boolean clear = phase % 2 == 1;
+                    if (clear && b instanceof IEntityDraggingInformationProvider pr) {
+                        pr.getDraggingInformation().setLastShipStoodOn(null);
+                        pr.getDraggingInformation().setAddedMovementLastTick(new Vector3d());
+                        pr.getDraggingInformation().setAddedYawRotLastTick(0.0);
+                    }
+                    say(String.format(Locale.ROOT, "S6 lane b out of the door (drag %s) at local x=%.2f y=%.2f; ship v=%s", clear ? "CLEARED" : "kept",
+                            lb.x, lb.y, fmt(new Vec3(ship.getVelocity().x(), ship.getVelocity().y(), ship.getVelocity().z()))));
+                }
+            } else if (exitStart >= 0 && t - exitStart <= 40) {
+                Vec3 dv = b.getDeltaMovement().scale(20);
+                say(String.format(Locale.ROOT, "S6 +%d t: b world v=(%.1f,%.1f,%.1f) m/s, local=(%.2f,%.2f,%.2f), onGround=%b", t - exitStart, dv.x, dv.y, dv.z,
+                        lb.x, lb.y, lb.z, b.onGround()));
+            }
+        }
+        if (dt >= 10 && dt <= 70 && dt % (Boolean.getBoolean("para.film") ? 2 : 5) == 0) {
+            if (SPEEDS[phase] == 30 || SPEEDS[phase] == 60 || att.equals("level")) shot = String.format(Locale.ROOT, "para-fly-%s-%d-%03d", att, (int) SPEEDS[phase], dt);
+        }
+    }
+
+    static void measure(long t) {
+        for (int i = 0; i < 3; i++) {
+            CrewMember m = walker[i];
+            if (m == null) continue;
+            Vector3d l = localOf(m);
+            boolean inside = l.x > 0.5 && l.x < LEN && l.y > 0 && l.y < 4.5 && l.z > 0 && l.z < OBS_Z + 1;
+            if (!inside && reached[i] < 0) leftShip[i] = true;
+            if (inside && (reached[i] < 0 || i != 1)) {
+                maxLat[i] = Math.max(maxLat[i], Math.abs(l.z - (LANE_Z[i] + 0.5)));
+                maxVert[i] = Math.max(maxVert[i], Math.abs(l.y - 1.0));
+            }
+            minHp[i] = Math.min(minHp[i], m.getHealth());
+            if (walkStart >= 0 && reached[i] < 0 && inside && l.x >= DOOR_X) {
+                reached[i] = t;
+                say(String.format(Locale.ROOT, "  lane %c reached the door after %.1f s", 'a' + i, (t - walkStart) / 20.0));
+            }
+        }
+    }
+
+    static boolean phaseDone(ServerLevel level, long t) {
+        if (walkStart < 0) return false;
+        boolean done = (reached[0] >= 0 || t - walkStart > 400) && reached[2] >= 0 && (exitStart >= 0 && t - exitStart > 40 || t - walkStart > 400);
+        if (done) {
+            for (int i = 0; i < 3; i++) say(String.format(Locale.ROOT, "RESULT att=%s speed=%.0f lane %c: reached=%s in %.1f s, leftShip=%b, maxLateral=%.2f, maxVertical=%.2f, minHp=%.1f",
+                    att, SPEEDS[phase], 'a' + i, reached[i] >= 0, reached[i] < 0 ? -1 : (reached[i] - walkStart) / 20.0, leftShip[i], maxLat[i], maxVert[i], minHp[i]));
+            say("RESULT client probe phase " + phase + ": " + CrewTestClient.probeSummary() + "; inducer NaN skips " + fly.nanSkips);
+        }
+        return done;
+    }
+
+    /** ship-local of any walker: shipyard position directly; world position through the transform it belongs to (prev, card R3) */
+    static Vector3d localOf(Entity m) {
+        Vec3 p = m.position();
+        if (!com.yourname.radaraddon.crew.CrewRules.inWorld(p.x, p.z)) return new Vector3d(p.x - shipyardO.getX(), p.y - shipyardO.getY(), p.z - shipyardO.getZ());
+        return local(p, Boolean.getBoolean("para.prev"));
+    }
+
+    static Vec3 worldOfShipyard(Vec3 sy) {
+        Vector3d p = ship.getTransform().getShipToWorld().transformPosition(new Vector3d(sy.x, sy.y, sy.z));
+        return new Vec3(p.x, p.y, p.z);
+    }
+
+    static String lane(int i) {
+        CrewMember m = walker[i];
+        if (m == null) return (char) ('a' + i) + ":-";
+        Vector3d l = localOf(m);
+        return String.format(Locale.ROOT, "%c: local(%.1f,%.2f,%.2f) hp %.0f walk %.2f", 'a' + i, l.x, l.y, l.z, m.getHealth(), m.walkAnimation.speed());
+    }
+
+    static void put(ServerLevel level, DenseBlockPosSet set, BlockPos p, BlockState s) {
+        level.setBlock(p, s, 3);
+        set.add(p.getX(), p.getY(), p.getZ());
+    }
+
+    static String fmt(Vec3 v) {
+        return String.format(Locale.ROOT, "(%.1f,%.1f,%.1f)", v.x, v.y, v.z);
+    }
+
+    static void say(String s) {
+        com.yourname.radaraddon.RadarAddonMod.LOGGER.info("PARA " + s);
+        try (FileWriter f = new FileWriter("para-spike.log", true)) {
+            f.write("PARA " + s + "\n");
+        } catch (IOException ignored) {
+        }
+    }
+}
