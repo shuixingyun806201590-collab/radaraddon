@@ -214,6 +214,20 @@ public final class LimbWalkPlan {
 	}
 
 	/**
+	 * R3c: a stand's gait {@code stand} in the frame of a walk plan's {@code frame} (the same leg's): its direction and its
+	 * hip's place along / across the walk, the farthest feet - the body's nose is that walk's forward (a pitch, the legs'
+	 * ground plane, the levelling against the hips' centroid). Returns {@code stand}.
+	 */
+	public static LimbGaitParams framed(LimbGaitParams stand, LimbGaitParams frame) {
+		stand.dir = frame.dir;
+		stand.along = frame.along;
+		stand.side = frame.side;
+		stand.reachAlong = frame.reachAlong;
+		stand.reachSide = frame.reachSide;
+		return stand;
+	}
+
+	/**
 	 * Shortest cycle (ticks, from {@code from} up, half-tick steps) every leg's joints can follow at this stride: no joint
 	 * target moves more than {@link LimbGait#JOINT_TICK_MAX} in a tick.
 	 */

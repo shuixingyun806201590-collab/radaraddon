@@ -31,6 +31,10 @@ import net.minecraftforge.fml.common.Mod;
  *   <li>LIMB-3 test walker, every leg on the looked-at base's VS ship ({@link LimbWalk}): {@code stand},
  *       {@code walk <m/s> [trot|crawl]} (toward where the looked-at base faces), {@code stop}, {@code relax} (lie down,
  *       feet off), {@code legs} (each leg's gait and load).</li>
+ *   <li>R3c (user 11-17 「做跳跃和车身前俯后仰和前仰后俯」): {@code pitch <deg>} (the body's pitch, + nose up, held; 0 =
+ *       level; the nose: the walking direction, standing the looked-at base's facing), {@code rock down [deg]} (前俯后仰:
+ *       nose down, then up, then back), {@code rock up [deg]} (前仰后俯), {@code jump [rise]} (from standing; the body
+ *       rises that many blocks above its stand).</li>
  * </ul>
  * Operators only. Top-level class.
  */
@@ -63,6 +67,18 @@ public final class LimbCommands {
 				.then(Commands.literal("stop").executes(c -> walker(c, "stop")))
 				.then(Commands.literal("relax").executes(c -> walker(c, "relax")))
 				.then(Commands.literal("legs").executes(c -> walker(c, "legs")))
+				.then(Commands.literal("pitch")
+						.then(Commands.argument("deg", DoubleArgumentType.doubleArg(-90.0, 90.0)).executes(c -> walker(c, "pitch"))))
+				.then(Commands.literal("rock")
+						.then(Commands.literal("down").executes(c -> rock(c, LimbPose.ROCK_DOWN, LimbPose.ROCK_DEFAULT))
+								.then(Commands.argument("deg", DoubleArgumentType.doubleArg(1.0, 90.0))
+										.executes(c -> rock(c, LimbPose.ROCK_DOWN, DoubleArgumentType.getDouble(c, "deg")))))
+						.then(Commands.literal("up").executes(c -> rock(c, LimbPose.ROCK_UP, LimbPose.ROCK_DEFAULT))
+								.then(Commands.argument("deg", DoubleArgumentType.doubleArg(1.0, 90.0))
+										.executes(c -> rock(c, LimbPose.ROCK_UP, DoubleArgumentType.getDouble(c, "deg"))))))
+				.then(Commands.literal("jump").executes(c -> jump(c, LimbPose.JUMP_DEFAULT))
+						.then(Commands.argument("rise", DoubleArgumentType.doubleArg(LimbPose.JUMP_MIN, LimbPose.JUMP_MAX))
+								.executes(c -> jump(c, DoubleArgumentType.getDouble(c, "rise")))))
 				.then(Commands.literal("turn")
 						.then(Commands.argument("degps", DoubleArgumentType.doubleArg(-90.0, 90.0)).executes(c -> walker(c, "turn"))))
 				.then(Commands.literal("walk")
@@ -138,10 +154,33 @@ public final class LimbCommands {
 			case "relax" -> LimbWalk.relax(level, base.getBlockPos());
 			case "legs" -> LimbWalk.status(level, base.getBlockPos());
 			case "turn" -> LimbWalk.turn(level, base.getBlockPos(), DoubleArgumentType.getDouble(c, "degps"));
+			case "pitch" -> LimbWalk.pose(level, base.getBlockPos(), LimbPose.HOLD, DoubleArgumentType.getDouble(c, "deg"));
 			case "trot", "crawl" -> LimbWalk.walk(level, base.getBlockPos(), DoubleArgumentType.getDouble(c, "mps"),
 					"crawl".equals(what) ? LimbGait.CRAWL : LimbGait.TROT);
 			default -> "[limb] unknown pattern '" + what + "': trot or crawl";
 		};
+		c.getSource().sendSuccess(() -> Component.literal(text), false);
+		return 1;
+	}
+
+	/** R3c: rock the body {@code deg} each way (LimbPose ROCK_DOWN 前俯后仰 / ROCK_UP 前仰后俯). */
+	static int rock(CommandContext<CommandSourceStack> c, int kind, double deg) throws CommandSyntaxException {
+		LimbBaseBlockEntity base = lookedAt(c);
+		if (base == null || !(base.getLevel() instanceof ServerLevel level)) {
+			return 0;
+		}
+		String text = LimbWalk.pose(level, base.getBlockPos(), kind, deg);
+		c.getSource().sendSuccess(() -> Component.literal(text), false);
+		return 1;
+	}
+
+	/** R3c: every leg jumps (the body rises {@code rise} blocks above its stand). */
+	static int jump(CommandContext<CommandSourceStack> c, double rise) throws CommandSyntaxException {
+		LimbBaseBlockEntity base = lookedAt(c);
+		if (base == null || !(base.getLevel() instanceof ServerLevel level)) {
+			return 0;
+		}
+		String text = LimbWalk.jump(level, base.getBlockPos(), rise);
 		c.getSource().sendSuccess(() -> Component.literal(text), false);
 		return 1;
 	}

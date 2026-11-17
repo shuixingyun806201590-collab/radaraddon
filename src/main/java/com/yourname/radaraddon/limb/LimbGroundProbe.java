@@ -48,6 +48,13 @@ public final class LimbGroundProbe {
 	 */
 	public double sample(Object ship, BlockPos base, int facing2d, LimbLeg leg, LimbGaitParams g, LimbLegControl ctl, double[] foot, double ramp,
 			boolean swing, double secondsLeft, double hNom, @Nullable VsFootInducer feet, LimbGround gr) {
+		return sample(ship, base, facing2d, leg, g, ctl, foot, ramp, swing, secondsLeft, hNom, feet, 0.0, gr);
+	}
+
+	/** R3c: as above with the body pitched {@code pitch} (slope per block forward, + nose up; LimbPose#slope) on the legs' plane. */
+	public double sample(Object ship, BlockPos base, int facing2d, LimbLeg leg, LimbGaitParams g, LimbLegControl ctl, double[] foot, double ramp,
+			boolean swing, double secondsLeft, double hNom, @Nullable VsFootInducer feet, double pitch, LimbGround gr) {
+		gr.pitch = Double.isFinite(pitch) ? pitch : 0.0;
 		Vec3 upW = VsPhysics.directionToWorld(ship, new Vec3(0, 1, 0), false);
 		Vec3 fw = VsPhysics.pointToWorld(ship, new Vec3(foot[0], foot[1], foot[2]), false);
 		if (upW == null || fw == null || !Double.isFinite(fw.y)) {
@@ -101,9 +108,10 @@ public final class LimbGroundProbe {
 		}
 		// the slope the body follows, this hip against the hips' centroid
 		double[][] ga = feet == null ? null : feet.groundAlong();
-		double[] pl = ga == null || ga[0].length == 0 ? null : LimbAdapt.plane(ga[0], ga[1], ga[0].length, leg);
+		double[] pl = ga == null || ga[0].length == 0 ? null : LimbAdapt.plane(ga[0], ga[1], ga[0].length, leg, LimbPose.planeSlope(gr.pitch));
 		Vec3 cw = toWorld(ship, hx, hy, hz, fx, fz, rx, rz, -g.along, -g.side, 0.0);
 		gr.slope = LimbAdapt.planeSlope(pl);
+		gr.planeHip = LimbAdapt.planeAt(pl, LimbLegControl.footAlong(g), g.along);   // R3c: the levelling holds the hip to the pitch
 		gr.ground(gNow, gLand).legs(LimbAdapt.planeRef(pl), LimbAdapt.planeAt(pl, LimbLegControl.footAlong(g)), LimbAdapt.planeDeep(pl), cw == null ? 0.0 : cw.y - hw.y);
 		Vec3 yn = VsPhysics.pointToWorld(ship, new Vec3(foot[0], hy, foot[2]), false);
 		Vec3 yl = toWorld(ship, hx, hy, hz, fx, fz, rx, rz, lh[0] * ramp + o[0], lh[1] * ramp + o[1], 0.0);
@@ -136,6 +144,7 @@ public final class LimbGroundProbe {
 	private static void clear(LimbGround gr) {
 		gr.ground(Double.NaN, Double.NaN).legs(Double.NaN, Double.NaN, Double.NaN, 0.0).reach(Double.NaN, Double.NaN);
 		gr.slope = 0.0;
+		gr.planeHip = Double.NaN;
 		java.util.Arrays.fill(gr.path, Double.NaN);
 		java.util.Arrays.fill(gr.hold, Double.NaN);
 	}

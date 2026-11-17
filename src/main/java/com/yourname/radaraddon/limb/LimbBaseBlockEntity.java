@@ -121,6 +121,17 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 	private double gaitRamp = Double.POSITIVE_INFINITY, gaitSpeed, gaitAlong, gaitSide, gaitReachAlong, gaitReachSide, gaitStrideMax;
 	// R3: the foot out from under the hip, the walk's and the stand's foot-link posture (LimbGaitParams#out / upright / uprightStand)
 	private double gaitOut, gaitUpright, gaitUprightStand;
+	// R3c (user 11-17 「做跳跃和车身前俯后仰和前仰后俯」): the body's pitch move (LimbPose kind, the game time it started, the
+	// pitch it started from, its amplitude / target; every leg of the ship the same) and a jump (its start, -1 none; its plan;
+	// this leg's height then; this leg's landing not over yet)
+	private int poseKind = LimbPose.NONE;
+	private long poseStart;
+	private double poseFrom, poseAmp;
+	private long jumpStart = -1L;
+	@Nullable
+	private double[] jumpPlan;
+	private double jumpBase;
+	private boolean jumping;
 	/** R2 turn: the rate asked and the heading the walk should have (saved with the gait: T, Q, T0). */
 	private final LimbHeading heading = new LimbHeading();
 	/** R2: this leg's control (server: computed every tick; client: the server's last results). */
@@ -285,6 +296,8 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		feet = relaxing = false;
 		gaitStop = -1L;
 		footPrev = null;
+		endJump();
+		poseKind = LimbPose.NONE;
 	}
 
 	/** Broken (Create calls this only when not unloading the chunk): the parts go back into the world. */
@@ -420,6 +433,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		gaitUprightStand = g.uprightStand;
 		heading.reset(start);
 		ctl.omega = 0.0;
+		endJump();
 		if (mode == LimbGait.STAND) {
 			ctl.reset();
 		}
@@ -474,6 +488,8 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		gait = LimbGait.OFF;
 		gaitStop = -1L;
 		relaxing = feet;
+		endJump();
+		poseKind = LimbPose.NONE;
 		for (int i = 0; i < s.size(); i++) {
 			s.setSpeed(i, LimbGait.STAND_SPEED);
 			s.setTarget(i, 0.0);
@@ -487,6 +503,108 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		gait = LimbGait.OFF;
 		gaitStop = -1L;
 		relaxing = false;
+		endJump();
+		poseKind = LimbPose.NONE;
+	}
+
+	// ---- R3c body moves (LimbWalk sets the same on every leg of a ship in one tick) ---------------------------------------
+
+	/** R3c: the body's pitch (deg, + nose up) at game time {@code now}: the move's (LimbPose#pitch); none: level. */
+	public double pitchAt(long now) {
+		double p = poseKind == LimbPose.NONE ? 0.0 : LimbPose.pitch(poseKind, now - poseStart, poseFrom, poseAmp);
+		return Double.isFinite(p) ? p : 0.0;
+	}
+
+	/**
+	 * R3c: a pitch move ({@code kind}: LimbPose HOLD to {@code amp}, ROCK_DOWN / ROCK_UP {@code amp} each way) from the pitch
+	 * the body is at at {@code now}. Standing or walking on its feet only; false otherwise.
+	 */
+	public boolean setPose(int kind, double amp, long now) {
+		if (!assembled || leg() == null || !feet || gait == LimbGait.OFF || relaxing) {
+			return false;
+		}
+		poseFrom = pitchAt(now);
+		poseKind = kind;
+		poseStart = now;
+		poseAmp = Double.isFinite(amp) ? amp : 0.0;
+		commanded();
+		return true;
+	}
+
+	/** R3c: the pitch the body holds once its move is over. */
+	public double pitchHeld() {
+		return poseKind == LimbPose.NONE ? 0.0 : LimbPose.held(poseKind, poseFrom, poseAmp);
+	}
+
+	/** R3c: a pitch move under way at {@code now} (and a second after, the legs catching up): the standing servos run faster. */
+	private boolean poseMoving(long now) {
+		double len = poseKind == LimbPose.NONE ? 0.0 : LimbPose.moveLength(poseKind, poseFrom, poseAmp);
+		return len > 0.0 && now - poseStart <= len + 20.0;
+	}
+
+	/** R3c: the joints are within LimbPose#SETTLED_GAP of their targets (a jump starts only from a settled stand). */
+	public boolean settled() {
+		CraneRigServo s = servo;
+		if (s == null) {
+			return false;
+		}
+		double[] t = new double[s.size()];
+		for (int i = 0; i < t.length; i++) {
+			t[i] = s.target(i);
+		}
+		return LimbPose.gap(s.values(), t) < LimbPose.SETTLED_GAP;
+	}
+
+	/** R3c: the foot's place along the walk from the hips' centroid (LimbLegControl#footAlong of this leg's gait). */
+	public double footAlong() {
+		return gaitAlong + (gaitDir < 0 ? -gaitOut : gaitOut);
+	}
+
+	/**
+	 * R3c: a standing leg takes the frame of a walk plan's leg {@code frame} (LimbWalkPlan#framed: the nose that walk's
+	 * forward, the hips' places along / across it), keeping what it stands on. False while walking (the walk's frame).
+	 */
+	public boolean frame(LimbGaitParams frame) {
+		if (walking() || gait == LimbGait.OFF) {
+			return false;
+		}
+		gaitDir = frame.dir < 0 ? -1 : 1;
+		gaitAlong = frame.along;
+		gaitSide = frame.side;
+		gaitReachAlong = frame.reachAlong;
+		gaitReachSide = frame.reachSide;
+		return true;
+	}
+
+	/** R3c: this leg's height now (hip to foot centre: the control's, else the plan's) - where a jump starts from. */
+	public double heightNow() {
+		return Double.isFinite(ctl.height) ? ctl.height : gaitHeight;
+	}
+
+	/** R3c: a jump with {@code plan} (LimbPose#jumpPlan) from game time {@code now}: standing on its feet only; false otherwise. */
+	public boolean beginJump(double[] plan, long now) {
+		double[] p = LimbPose.jumpPlanOf(plan);
+		if (p == null || !assembled || leg() == null || !feet || relaxing || gait != LimbGait.STAND || jumping) {
+			return false;
+		}
+		jumpPlan = p;
+		jumpStart = now;
+		jumpBase = heightNow();
+		jumping = true;
+		ctl.jumpStart();
+		commanded();
+		return true;
+	}
+
+	/** R3c: this leg is jumping (its landing not over yet). */
+	public boolean jumping() {
+		return jumping;
+	}
+
+	private void endJump() {
+		jumping = false;
+		jumpStart = -1L;
+		jumpPlan = null;
 	}
 
 	/**
@@ -521,7 +639,8 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 			ctl.apply(g);
 		}
 		double[] t = LimbGait.targets(g, ticks, stopTicks, l, hinges.length);
-		double speed = pattern == LimbGait.STAND ? LimbGait.STAND_SPEED : LimbGait.walkSpeed(g, l);   // R3b: a sprint's servos faster
+		// R3b: a sprint's servos faster; R3c: a jump's as a sprint's, a pitch move's faster than the stand's
+		double speed = pattern == LimbGait.STAND ? LimbPose.standServo(jumping, poseMoving(now), LimbPose.gap(s.values(), t)) : LimbGait.walkSpeed(g, l);
 		for (int i = 0; i < s.size(); i++) {
 			s.setSpeed(i, speed);
 			s.setTarget(i, i < t.length ? t[i] : 0.0);
@@ -560,6 +679,12 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 	private void control(ServerLevel sl, LimbGaitParams g, LimbLeg l, long now, double ticks, double stopTicks, boolean walkingNow) {
 		Object ship = VsPhysics.shipAt(sl, worldPosition);
 		double hNom = g.height, baseLift = g.lift;
+		double[] jp = jumping && !walkingNow ? jumpPlan : null;
+		if (jumping && (jp == null || now - jumpStart >= LimbPose.jumpEnd(jp))) {
+			endJump();   // over whatever happened (LimbPose#jumpEnd), or a walk began
+			commanded();
+			jp = null;
+		}
 		int f2 = facing().get2DDataValue();
 		double ramp = walkingNow ? LimbGait.ramp(ticks, stopTicks, g.rampTicks) : 0.0;
 		if (walkingNow && ship != null) {
@@ -582,8 +707,21 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 			ctl.apply(g);
 			return;
 		}
+		ground.reachBand = poseMoving(now) ? LimbPose.REACH_BAND : 0.0;   // R3c: a pitch move moves the body by position
 		groundRef = new LimbGroundProbe(sl).sample(ship, worldPosition, f2, l, g, ctl, foot, ramp, swing, ph[2], hNom,
-				VsPhysics.footControllerIfPresent(ship), ground);
+				VsPhysics.footControllerIfPresent(ship), LimbPose.slope(pitchAt(now)), ground);
+		if (jp != null) {
+			// R3c: the jump's heights from where this leg stood, the landing giving way as the body comes down (LimbLegControl#jump)
+			double tj = now - jumpStart;
+			Vec3 vel = VsPhysics.linearVelocity(ship);
+			boolean over = ctl.jump(g, jumpBase + LimbPose.jumpOffset(jp, tj), LimbPose.jumpPhase(jp, tj) == LimbPose.AIR, ground.reachNow,
+					vel == null ? Double.NaN : vel.y, LimbPose.FALL_SHARE * jp[LimbPose.J_V], l);
+			if (over) {
+				endJump();
+				commanded();
+			}
+			return;
+		}
 		ctl.terrain(g, swing, swing ? (ph[0] - g.duty) / (1.0 - g.duty) : 0.0, ground, hNom, baseLift, l);
 	}
 
@@ -595,7 +733,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 
 	/** R2, server: the control's results as sent to the client. */
 	private double[] ctlNow() {
-		return new double[] {ctl.omega, ctl.height, ctl.heightFrom, ctl.lift, ctl.liftPower, ctl.shift, ctl.shiftFrom, ctl.lean};
+		return new double[] {ctl.omega, ctl.height, ctl.heightFrom, ctl.lift, ctl.liftPower, ctl.shift, ctl.shiftFrom, ctl.lean, ctl.pitchLean, ctl.pitch};
 	}
 
 	/** R2, server: the client needs the control's results again (changed by more than CTL_EPS since last sent). */
@@ -722,7 +860,9 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 			}
 			boolean moving = s.moving();
 			ctlAge++;
-			if (gait != LimbGait.OFF && (ctlAge >= CTL_SYNC_TICKS && ctlChanged(CTL_EPS, 0.2)
+			// R3c: a jump / a pitch move changes the legs' heights fast - the client's legs follow every tick while it lasts
+			int every = jumping || poseMoving(level.getGameTime()) ? 1 : CTL_SYNC_TICKS;
+			if (gait != LimbGait.OFF && (ctlAge >= every && ctlChanged(CTL_EPS, 0.2)
 					|| ctlAge >= CTL_SETTLE_TICKS && ctlChanged(CTL_SETTLED_EPS, CTL_SETTLED_EPS))) {
 				// R2: the client runs the same gait with the control's results (heights, lift, foothold, turn) from here
 				ctlAge = 0;
@@ -839,6 +979,19 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 			g.putDouble("O", gaitOut);
 			g.putDouble("UW", gaitUpright);
 			g.putDouble("US", gaitUprightStand);
+			// R3c (add-only keys): the pitch move, the jump
+			g.putInt("PK", poseKind);
+			g.putLong("PT", poseStart);
+			g.putDouble("PF", poseFrom);
+			g.putDouble("PA", poseAmp);
+			g.putBoolean("JA", jumping);
+			g.putLong("JT", jumpStart);
+			g.putDouble("JB", jumpBase);
+			if (jumpPlan != null) {
+				for (int i = 0; i < jumpPlan.length; i++) {
+					g.putDouble("JP" + i, jumpPlan[i]);
+				}
+			}
 			g.putDouble("T", heading.rate);
 			g.putLong("T0", heading.from);
 			g.putDouble("Q", heading.ref);
@@ -846,7 +999,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 			if (clientPacket) {
 				double[] c = ctlNow();
 				CompoundTag k = new CompoundTag();
-				String[] keys = {"W", "H", "F", "L", "P", "S", "S0", "N"};
+				String[] keys = {"W", "H", "F", "L", "P", "S", "S0", "N", "PL", "PI"};   // R3c: PL, PI (add-only)
 				for (int i = 0; i < keys.length; i++) {
 					k.putDouble(keys[i], c[i]);
 				}
@@ -909,6 +1062,23 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		gaitOut = finite(g, "O");
 		gaitUpright = finite(g, "UW");
 		gaitUprightStand = finite(g, "US");
+		// R3c keys (absent: level, no jump)
+		int pk = g == null ? LimbPose.NONE : g.getInt("PK");
+		poseKind = pk >= LimbPose.NONE && pk <= LimbPose.ROCK_UP ? pk : LimbPose.NONE;
+		poseStart = g == null ? 0L : g.getLong("PT");
+		poseFrom = finite(g, "PF");
+		poseAmp = finite(g, "PA");
+		double[] jpRead = new double[8];
+		for (int i = 0; i < jpRead.length; i++) {
+			jpRead[i] = g != null && g.contains("JP" + i, Tag.TAG_DOUBLE) ? g.getDouble("JP" + i) : Double.NaN;
+		}
+		jumpPlan = LimbPose.jumpPlanOf(jpRead);
+		jumping = g != null && g.getBoolean("JA") && jumpPlan != null && gait == LimbGait.STAND;
+		jumpStart = jumping && g.contains("JT", Tag.TAG_LONG) ? g.getLong("JT") : -1L;
+		jumpBase = finite(g, "JB");
+		if (!jumping || jumpStart < 0L || !(jumpBase > 0.0)) {
+			endJump();
+		}
 		double rate = g == null ? 0.0 : g.getDouble("T");
 		heading.rate = Double.isFinite(rate) ? rate : 0.0;
 		heading.from = g == null ? 0L : g.getLong("T0");
@@ -924,6 +1094,8 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 			ctl.shift = Double.isFinite(num(k, "S")) ? num(k, "S") : 0.0;
 			ctl.shiftFrom = Double.isFinite(num(k, "S0")) ? num(k, "S0") : 0.0;
 			ctl.lean = Double.isFinite(num(k, "N")) ? num(k, "N") : 0.0;
+			ctl.pitchLean = Double.isFinite(num(k, "PL")) ? num(k, "PL") : 0.0;
+			ctl.pitch = Double.isFinite(num(k, "PI")) ? num(k, "PI") : 0.0;
 			if (!Double.isFinite(ctl.omega)) {
 				ctl.omega = 0.0;
 			}

@@ -16,6 +16,15 @@ public final class LimbGround {
 	public double below;
 	/** The slope the body follows (per block forward, LimbAdapt#plane; 0 = level). */
 	public double slope;
+	/** R3c: the body's pitch asked (slope per block forward, + nose up, LimbPose#slope; 0 = level). */
+	public double pitch;
+	/** R3c: the plane's height at this leg's hip (LimbAdapt#planeAt(double[], double, double); NaN = {@link #plane}). */
+	public double planeHip = Double.NaN;
+	/**
+	 * R3c: how much wider (blocks) a standing leg's band around its reach is (LimbAdapt#stand: SLACK above, PRESS into its
+	 * ground; 0 = as always) - LimbPose#REACH_BAND during a pitch move.
+	 */
+	public double reachBand;
 	/** This foot's load last tick: normal force over the ship's weight / legs (NaN = unknown). */
 	public double load = Double.NaN;
 	/** Reach to the ground under the foot now, where it will land. */

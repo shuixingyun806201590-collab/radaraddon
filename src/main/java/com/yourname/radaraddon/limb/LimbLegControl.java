@@ -23,6 +23,12 @@ public final class LimbLegControl {
 	public double shift, shiftFrom;
 	/** Every foot's lean along the walk (LimbAdapt#lean), changing at most LimbAdapt#LEAN_RATE. */
 	public double lean;
+	/** R3c: every foot's move along the walk against the body's pitch (LimbPose#lean); the pitch (slope, LimbGaitParams#pitch). */
+	public double pitchLean, pitch;
+	/** R3c: the hip yaw last tick (LimbAdapt#YAW_RATE; NaN = none yet). */
+	private double yawWas = Double.NaN;
+	/** R3c, a jump (server): the body came down after the push (FALL_SHARE of the take-off speed); this foot touched since. */
+	private boolean jumpFell, jumpTouched;
 	/** Swing phase after which the foothold no longer moves (the foot is on its way down). */
 	public static final double HOLD_FREEZE = 0.5;
 	private boolean swing;
@@ -58,6 +64,7 @@ public final class LimbLegControl {
 	public void steer(LimbGaitParams g) {
 		if (!(g.speed > 0.0 && g.strideMax > 0.0 && g.cycleTicks > 0.0 && Double.isFinite(g.cycleTicks))) {
 			g.yaw = 0.0;   // no walk speed / stride cap known (an R1 gait): the plan's stride, straight
+			yawWas = 0.0;
 			return;
 		}
 		double uMax = g.strideMax / (g.duty * g.cycleTicks / 20.0);
@@ -65,9 +72,12 @@ public final class LimbLegControl {
 		// the turn rate stays what the legs make (no wind-up past it: a turn asked faster than the walk allows stops when asked)
 		omega = f[1];
 		// the foot's place turns the body (R3: out from under the hip)
-		double[] s = LimbAdapt.steer(f[0], f[1], footAlong(g), g.side, g.duty, g.cycleTicks, g.strideMax);
+		// R3c: from where the foot is (out from the hip, against the pitch), the yaw turning at most LimbAdapt#YAW_RATE
+		double[] s = LimbAdapt.steer(f[0], f[1], footAlong(g) + (Double.isFinite(pitchLean) ? pitchLean : 0.0), g.side, g.duty, g.cycleTicks,
+				g.strideMax, yawWas);
 		g.stride = s[0];
 		g.yaw = s[1];
+		yawWas = s[1];
 	}
 
 	/**
@@ -114,15 +124,16 @@ public final class LimbLegControl {
 
 	/** As above; {@code swingPhase} 0..1 through the swing (the foothold is chosen in its first half). */
 	public void terrain(LimbGaitParams g, boolean inSwing, double swingPhase, LimbGround gr, double hNom, double baseLift, LimbLeg leg) {
+		double reachNow = gr.reachNow, reachLand = gr.reachLand;
 		if (!inSwing) {
-			double want = LimbAdapt.height(hNom, gr.ref, gr.plane, gr.deep, gr.now, leg, gr.below, Double.NaN);
+			double want = LimbAdapt.height(hNom, gr.ref, gr.plane, gr.planeHip, gr.deep, gr.now, leg, gr.below, Double.NaN);
 			if (Double.isFinite(height)) {
 				double step = LimbAdapt.STANCE_RATE / 20.0;
 				want = height + Math.max(-step, Math.min(step, want - height));
 			}
-			height = LimbAdapt.stand(want, gr.reachNow, leg);
+			height = LimbAdapt.stand(want, reachNow, gr.reachBand, leg);   // R3c: a pitch move's band wider (LimbPose#REACH_BAND)
 			lastStanceHeight = height;
-			lastStanceReach = gr.reachNow;
+			lastStanceReach = reachNow;
 			lift = baseLift;
 			liftPower = LimbGait.LIFT_POWER;
 		} else {
@@ -135,18 +146,61 @@ public final class LimbLegControl {
 				shift = LimbAdapt.foothold(gr.hold, gr.now);
 			}
 			boolean landKnown = Double.isFinite(gr.land);
-			height = LimbAdapt.height(hNom, gr.ref, gr.plane, gr.deep, landKnown ? gr.land : gr.now, leg, gr.below,
-					landKnown ? gr.reachLand : gr.reachNow);
+			height = LimbAdapt.height(hNom, gr.ref, gr.plane, gr.planeHip, gr.deep, landKnown ? gr.land : gr.now, leg, gr.below,
+					landKnown ? reachLand : reachNow);
 			double from = Double.isFinite(heightFrom) ? heightFrom : height;
-			double[] l = LimbAdapt.lift(baseLift, from, height, reachFrom, gr.reachLand, gr.path, leg);
+			double[] l = LimbAdapt.lift(baseLift, from, height, reachFrom, reachLand, gr.path, leg);
 			lift = l[0];
 			liftPower = l[1];
 		}
 		// the centre of mass over the feet: a body following a slope up has its feet ahead of it (LimbAdapt#lean)
 		double want = LimbAdapt.lean(hNom, gr.slope);
 		lean += Math.max(-LimbAdapt.LEAN_RATE / 20.0, Math.min(LimbAdapt.LEAN_RATE / 20.0, want - lean));
+		// R3c: the feet stay where they stand while the body pitches (the pitch itself is eased, LimbPose#pitch) - each leg
+		// by its own height (real client: by the nominal one the shortened front legs' feet were pushed on, the hind legs'
+		// held back, and the body slid 0.45 over two pitch moves)
+		pitchLean = LimbPose.lean(Double.isFinite(height) ? height : hNom, gr.pitch);
+		pitch = Double.isFinite(gr.pitch) ? gr.pitch : 0.0;
 		swing = inSwing;
 		apply(g);
+	}
+
+	/** R3c: a jump begins (server, every leg the same tick): nothing fell or touched yet. */
+	public void jumpStart() {
+		jumpFell = jumpTouched = false;
+	}
+
+	/**
+	 * R3c, server: a jumping leg's height this tick - {@code h}, its height when the jump was asked plus LimbPose#jumpOffset.
+	 * After the push ({@code landing}): never longer than last tick's, nor more than LimbPose#PRESS_LAND past where its
+	 * foot would rest on its ground ({@code reach}, LimbGround#reachNow): the leg gives way as the body comes down on it -
+	 * its share of the body's weight at most LimbFootContact#PEAK times, the foot never driven past
+	 * LimbFootContact#MAX_DEPTH into the ground. {@code vy}: the body's vertical velocity (m/s), {@code fall}: the speed
+	 * (m/s, > 0) at which it counts as coming down. Returns true when the landing is over for this leg (it touched after the
+	 * body came down, and the body comes down no faster than LimbPose#SETTLE_VY): the stand takes over from this height.
+	 */
+	public boolean jump(LimbGaitParams g, double h, boolean landing, double reach, double vy, double fall, LimbLeg leg) {
+		double hh = h;
+		if (landing) {
+			if (Double.isFinite(vy) && vy < -fall) {
+				jumpFell = true;
+			}
+			if (Double.isFinite(height)) {
+				hh = Math.min(hh, height);
+			}
+			double lead = Double.isFinite(vy) ? Math.min(0.0, vy) * LimbPose.LAND_LEAD : 0.0;
+			if (Double.isFinite(reach) && reach + LimbPose.PRESS_LAND + lead < hh) {
+				hh = reach + LimbPose.PRESS_LAND + lead;
+				jumpTouched |= jumpFell;
+			}
+		}
+		height = Math.max(LimbAdapt.hMin(leg), Math.min(LimbAdapt.hMax(leg), hh));
+		lastStanceHeight = height;
+		lastStanceReach = reach;
+		heightFrom = Double.NaN;
+		swing = false;
+		apply(g);
+		return landing && jumpFell && jumpTouched && Double.isFinite(vy) && vy >= -LimbPose.SETTLE_VY;
 	}
 
 	/** Puts the kept control into {@code g} (the client: from the server's last values). */
@@ -162,6 +216,8 @@ public final class LimbLegControl {
 		g.shift = Double.isFinite(shift) ? shift : 0.0;
 		g.shiftFrom = Double.isFinite(shiftFrom) ? shiftFrom : g.shift;
 		g.lean = Double.isFinite(lean) ? lean : 0.0;
+		g.pitchLean = Double.isFinite(pitchLean) ? pitchLean : 0.0;
+		g.pitch = Double.isFinite(pitch) ? pitch : 0.0;
 	}
 
 	/** Forget the terrain (flat again: standing still, a new walk). */
@@ -169,6 +225,9 @@ public final class LimbLegControl {
 		height = heightFrom = lift = Double.NaN;
 		liftPower = LimbGait.LIFT_POWER;
 		shift = shiftFrom = lean = 0.0;
+		pitchLean = pitch = 0.0;
+		yawWas = Double.NaN;
+		jumpFell = jumpTouched = false;
 		asked = false;
 		lastStanceHeight = Double.NaN;
 		swing = false;

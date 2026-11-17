@@ -595,7 +595,8 @@ def main():
     check("LimbLeg.footCell(chain.cells.get(last), chain.hinges[last])" in asm, "assembly finds the foot: the tip cell of the last segment")
     gt = base[base.index("private void gaitTargets("):]
     gt = gt[:gt.index("\n\t}\n")]
-    check("now < gaitStart || gaitStop >= 0L && LimbGait.stopped(stopTicks, gaitRamp)" in gt and "LimbGait.STAND_SPEED : LimbGait.walkSpeed(g, l)" in gt
+    check("now < gaitStart || gaitStop >= 0L && LimbGait.stopped(stopTicks, gaitRamp)" in gt
+          and ("LimbGait.STAND_SPEED : LimbGait.walkSpeed(g, l)" in gt or "LimbPose.standServo(jumping, poseMoving(now), LimbPose.gap(s.values(), t)) : LimbGait.walkSpeed(g, l)" in gt)
           and "if (server && gaitStop >= 0L)" in gt and 'g.contains("A", Tag.TAG_DOUBLE) ? g.getDouble("A") : gaitCycle' in base,
           "gait: standing until the shared start tick, slowing down over a cycle after a stop (then the server ends the walk); 20 / 180 deg/s "
           "(R2: over the walk's ramp, LimbGait#rampTicks - an R1 walk without the key keeps its cycle; the walking speed 400 deg/s; R3b: a sprint's servos faster, LimbGait#walkSpeed)")
@@ -649,7 +650,8 @@ def main():
     gp3 = rd("limb/LimbGroundProbe.java")
     check("new WheelLevelProbe(level)" in gp3 and gp3.count("VsPhysics.pointToWorld(ship,") >= 3 and "VsPhysics.linearVelocity(ship)" in gp3
           and "VsPhysics.directionToWorld(ship, new Vec3(0, 1, 0), false)" in gp3 and "feet.groundAlong()" in gp3
-          and "LimbAdapt.plane(ga[0], ga[1], ga[0].length, leg)" in gp3 and "org.valkyrienskies" not in gp3
+          and ("LimbAdapt.plane(ga[0], ga[1], ga[0].length, leg)" in gp3 or "LimbAdapt.plane(ga[0], ga[1], ga[0].length, leg, LimbPose.planeSlope(gr.pitch))" in gp3)
+          and "org.valkyrienskies" not in gp3
           and ", true)" not in gp3.replace("Double.isFinite", ""),
           "R2 ground probe: loaded blocks (WheelLevelProbe), the ship only through VsPhysics (simulation transform), the legs' slope from the "
           "ship's feet (VsFootInducer#groundAlong)")
@@ -659,7 +661,9 @@ def main():
           "R2 NBT add-only: the ramp / speed / hip place / turn as new keys in LimbGait (R1 keys unchanged), the control results (LimbCtl) "
           "only in the client packet")
     tk3b = base[base.index("public void tick() {"):]
-    check("gait != LimbGait.OFF && (ctlAge >= CTL_SYNC_TICKS && ctlChanged(CTL_EPS, 0.2)" in tk3b
+    # (R3c: every tick during a jump / a pitch move, else CTL_SYNC_TICKS - the R3c check below)
+    check(("gait != LimbGait.OFF && (ctlAge >= CTL_SYNC_TICKS && ctlChanged(CTL_EPS, 0.2)" in tk3b
+           or "gait != LimbGait.OFF && (ctlAge >= every && ctlChanged(CTL_EPS, 0.2)" in tk3b and "? 1 : CTL_SYNC_TICKS;" in tk3b)
           and "|| ctlAge >= CTL_SETTLE_TICKS && ctlChanged(CTL_SETTLED_EPS, CTL_SETTLED_EPS)))" in tk3b
           and "static final int CTL_SYNC_TICKS = 2;" in base,
           "R2 control results to the client at most every 2 ticks while they change, and once more within 10 ticks of settling")
@@ -692,6 +696,40 @@ def main():
     check('Commands.literal("turn")' in cm3 and "LimbWalk.turn(level, base.getBlockPos()," in cm3 and "b.setTurn(degPerSecond, now)" in lw
           and "!heading.ask(degPerSecond, now)" in base,
           "R2 walker command: turn <deg/s> (every walking leg of the ship; a new rate turns from the ship's heading then, LimbHeading#ask)")
+    # ---- R3c (user 11-17 「做跳跃和车身前俯后仰和前仰后俯」) wiring ----
+    check(all(f'Commands.literal("{k}")' in cm3 for k in ("pitch", "rock", "jump", "down", "up")) and "LimbWalk.pose(level, base.getBlockPos(), LimbPose.HOLD," in cm3
+          and "LimbWalk.pose(level, base.getBlockPos(), kind, deg)" in cm3 and "LimbWalk.jump(level, base.getBlockPos(), rise)" in cm3,
+          "R3c walker commands: pitch <deg>, rock down|up [deg] (前俯后仰 / 前仰后俯), jump [rise] (every leg of the ship)")
+    check(all(f'g.putInt("{k}",' in w3 or f'g.putLong("{k}",' in w3 or f'g.putDouble("{k}",' in w3 or f'g.putBoolean("{k}",' in w3
+              for k in ("PK", "PT", "PF", "PA", "JA", "JT", "JB")) and 'g.putDouble("JP" + i, jumpPlan[i]);' in w3
+          and 'String[] keys = {"W", "H", "F", "L", "P", "S", "S0", "N", "PL", "PI"};' in w3
+          and 'ctl.pitchLean = Double.isFinite(num(k, "PL"))' in r3 and 'ctl.pitch = Double.isFinite(num(k, "PI"))' in r3
+          and "jumpPlan = LimbPose.jumpPlanOf(jpRead);" in r3,
+          "R3c NBT add-only: the pitch move and the jump in LimbGait (absent: level, no jump), the pitch's lean / slope in the client's "
+          "control keys (the client's legs as the server's)")
+    ct3 = base[base.index("private void control("):]
+    ct3 = ct3[:ct3.index("\n\t}\n")]
+    check("LimbPose.slope(pitchAt(now)), ground);" in ct3 and "ctl.jump(g, jumpBase + LimbPose.jumpOffset(jp, tj)" in ct3
+          and "VsPhysics.linearVelocity(ship)" in ct3 and ct3.index("ctl.jump(") < ct3.index("ctl.terrain(")
+          and "now - jumpStart >= LimbPose.jumpEnd(jp)" in ct3,
+          "R3c server control: the pitch on the legs' plane (the probe), a jumping leg's heights from its stand plus the jump's offset, "
+          "the landing giving way by the ship's own fall (VsPhysics), over at the latest at the jump's end")
+    check("LimbAdapt.plane(ga[0], ga[1], ga[0].length, leg, LimbPose.planeSlope(gr.pitch));" in pr3 and "gr.planeHip = LimbAdapt.planeAt(pl, LimbLegControl.footAlong(g), g.along);" in pr3
+          and "gr.planeHip = Double.NaN;" in pr3,
+          "R3c ground probe: the pitch on the legs' plane, the levelling held to it at the hip")
+    tk3 = base[base.index("public void tick() {"):]
+    tk3 = tk3[:tk3.index("\n\t}\n")]
+    check("int every = jumping || poseMoving(level.getGameTime()) ? 1 : CTL_SYNC_TICKS;" in tk3 and "ctlAge >= every && ctlChanged(CTL_EPS, 0.2)" in tk3,
+          "R3c a jump / a pitch move sends the control's heights every tick (the client's legs follow the server's)")
+    for fn in ("public boolean relax()", "private void endGait()", "private void clearTable()", "public boolean beginGait(int mode, long start, LimbGaitParams g)"):
+        body = base[base.index(fn):]
+        body = body[:body.index("\n\t}\n")]
+        check("endJump();" in body, f"R3c {fn.split('(')[0].split()[-1]} ends a jump (no leg left jumping on its own)")
+    check("LimbWalkPlan.framed(g, frame.params(i));" in lw3 and "plan(legs, LimbGait.TROT, LimbWalkPlan.SPEED_MIN, from.facing().get2DDataValue())" in lw3
+          and "legs.get(i).frame(frame.params(i));" in lw3 and "if (!b.settled()) {" in lw3 and "b.gait() != LimbGait.STAND" in lw3
+          and "legs.get(i).setPose(LimbPose.HOLD, Math.signum(held) * most, now);" in lw3 and lw3.count("if (b.jumping()) {") >= 3,
+          "R3c LimbWalk: standing in the frame of the looked-at base (the body's nose), a jump only from a settled stand, a held pitch "
+          "clamped when a walk starts, no stand / walk / pose while jumping")
     # top-level types only
     for f in sorted((J / "limb").glob("*.java")) + [J / "crane/rig/CranePartOwner.java"]:
         body = re.sub(r"//.*|/\*.*?\*/|\"(?:\\.|[^\"])*\"", "", f.read_text(encoding="utf-8"), flags=re.S)
