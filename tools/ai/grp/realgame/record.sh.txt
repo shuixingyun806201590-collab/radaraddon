@@ -1,0 +1,15 @@
+#!/bin/bash
+# GRP-1 A3 recording run: fresh sea world, the client under Xvfb :98, ffmpeg grabbing the screen at 10 fps the whole time
+S=$(cd "$(dirname "$0")/.." && pwd); C=$S/client; G=$C/game-grpb
+cp $S/grpb/grpb.jar $G/mods/grpb.jar
+rm -rf $G/saves/grpsea $C/grp-cannon.log $G/screenshots $G/logs $C/grp-b1-raw.mp4
+cp -r $G/saves/grpsea-clean $G/saves/grpsea && rm -f $G/saves/grpsea/session.lock
+export JAVA_TOOL_OPTIONS= LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe
+cd $C
+timeout 1700 xvfb-run -n 98 -s "-screen 0 1280x720x24" bash -c '
+  date +%s%3N > rec-start.txt
+  ffmpeg -loglevel error -y -f x11grab -video_size 1280x720 -framerate 10 -i $DISPLAY -c:v libx264 -preset veryfast -crf 26 -pix_fmt yuv420p grp-b1-raw.mp4 &
+  FF=$!
+  bash launch-grpb.sh > game-grpb/run.out 2>&1
+  kill -INT $FF; wait $FF'
+echo "exit $?"

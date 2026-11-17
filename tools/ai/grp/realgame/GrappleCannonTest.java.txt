@@ -1,0 +1,525 @@
+package com.yourname.radaraddon.selftest;
+
+import com.simibubi.create.content.contraptions.Contraption;
+import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.grapple.GrappleBreechBlock;
+import com.yourname.radaraddon.grapple.GrappleHookProjectile;
+import com.yourname.radaraddon.grapple.GrappleTether;
+import com.yourname.radaraddon.grapple.GrappleTethers;
+import com.yourname.radaraddon.vs2.TetherRegistry;
+import com.yourname.radaraddon.vs2.TetherReport;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import java.io.PrintWriter;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.EntityJoinLevelEvent;
+import net.minecraftforge.event.entity.EntityLeaveLevelEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.registries.ForgeRegistries;
+import org.joml.Vector3dc;
+import org.valkyrienskies.core.api.ships.ServerShip;
+import org.valkyrienskies.core.util.datastructures.DenseBlockPosSet;
+import org.valkyrienskies.mod.common.VSGameUtilsKt;
+import org.valkyrienskies.mod.common.assembly.ShipAssemblyKt;
+import rbasamoyai.createbigcannons.cannon_control.cannon_mount.CannonMountBlock;
+import rbasamoyai.createbigcannons.cannon_control.cannon_mount.CannonMountBlockEntity;
+import rbasamoyai.createbigcannons.cannon_control.contraption.MountedBigCannonContraption;
+import rbasamoyai.createbigcannons.cannon_control.contraption.PitchOrientedContraptionEntity;
+import rbasamoyai.createbigcannons.cannons.big_cannons.BigCannonBlock;
+import rbasamoyai.createbigcannons.cannons.big_cannons.IBigCannonBlockEntity;
+import rbasamoyai.createbigcannons.cannons.big_cannons.breeches.quickfiring_breech.QuickfiringBreechBlock;
+import rbasamoyai.createbigcannons.cannons.big_cannons.breeches.quickfiring_breech.QuickfiringBreechBlockEntity;
+
+/**
+ * GRP-1 B1 real-game driver ({@code -Dgrp.cannon=true}, client + integrated server, a flat sea): grapple cannons on CBC
+ * cannon mounts on a stone pad, assembled and fired by redstone blocks on the mounts' assembly / fire faces (CBC's own
+ * scheduled-tick path), the real CBC fire and loading mixins, the stand-in bridge with the real grapple calls.
+ * C1 east at a plank ship 40 m off, loaded by hand through its quick-firing breech (open, hook in, close: CBC's
+ * onInteractWhileAssembled with the test player); hook the ship, reel it in to 6 m - the camera follows. C2 west at a
+ * stone wall (terrain anchor, then the hooked block knocked out), C3 north 3 degrees up (out to the miss range), C4
+ * south 10 degrees down (water): C2..C4 loaded in the world before assembly. Loading rules and the wrench checked too.
+ * Results to grp-cannon.log with PASS / FAIL lines.
+ */
+@Mod.EventBusSubscriber(modid = "radaraddon")
+public final class GrappleCannonTest {
+	private static final boolean ON = Boolean.getBoolean("grp.cannon");
+	private static final int START = 300;
+	private static PrintWriter out;
+	private static int tick, top, fails, checks;
+	private static final List<String> VERDICTS = new ArrayList<>();
+	private static final Map<String, BlockPos> MOUNTS = new LinkedHashMap<>();
+	private static final Map<String, Direction> DIRS = new HashMap<>();
+	private static final Map<UUID, String> HOOKS = new HashMap<>();
+	private static final Map<String, String> OUTCOME = new LinkedHashMap<>();
+	private static final Map<String, Double> SPEED = new HashMap<>();
+	private static String firing;
+	private static ServerShip target, raft;
+	private static BlockPos wallBlock;
+	private static int deleteTick = -1, knockTick = -1, c1Ready = -1, c1Fired = -1, c1AnchorTick = -1, c1Arrive = -1;
+	private static int handStep, handWait, refireAt = -1, refireChecked = -1, knockLetGo = -1;
+	private static boolean handLoaded, refire, refireOk;
+	private static long firstRope = -1;
+	private static int c1HookLeft = -1;
+	private static double raftX0 = Double.NaN, raftPulled;
+	private static double maxAnchorErr, arrival = Double.NaN, prevD = Double.NaN, startX = Double.NaN;
+	private static long prevN;
+
+	private static void say(String s) {
+		System.out.println("[GrpCannon] " + s);
+		if (out != null) { out.println(String.format(Locale.ROOT, "%6d %d %s", tick, System.currentTimeMillis(), s)); out.flush(); }
+	}
+
+	private static void verdict(boolean ok, String what) {
+		checks++;
+		if (!ok) fails++;
+		String line = (ok ? "PASS " : "FAIL ") + what;
+		VERDICTS.add(line);
+		say(line);
+	}
+
+	@SubscribeEvent
+	public static void onJoin(EntityJoinLevelEvent e) {
+		if (!ON || e.getLevel().isClientSide() || !(e.getEntity() instanceof GrappleHookProjectile h)) return;
+		String name = firing == null ? "?" : firing;
+		HOOKS.put(h.getUUID(), name);
+		SPEED.put(name, h.getDeltaMovement().length());
+		say(String.format(Locale.ROOT, "%s's hook joined at (%.2f, %.2f, %.2f), velocity (%.2f, %.2f, %.2f) = %.3f blocks/tick", name,
+				h.getX(), h.getY(), h.getZ(), h.getDeltaMovement().x, h.getDeltaMovement().y, h.getDeltaMovement().z, h.getDeltaMovement().length()));
+	}
+
+	@SubscribeEvent
+	public static void onLeave(EntityLeaveLevelEvent e) {
+		if (!ON || e.getLevel().isClientSide() || !(e.getEntity() instanceof GrappleHookProjectile h)) return;
+		String name = HOOKS.getOrDefault(h.getUUID(), "?");
+		if (!OUTCOME.containsKey(name)) OUTCOME.put(name, "gone without anchoring at " + h.blockPosition() + " (" + h.getRemovalReason() + ")");
+		if (name.equals("C1") && c1HookLeft < 0) c1HookLeft = tick;
+		say(name + "'s hook left the level at " + h.blockPosition() + ", anchored " + h.anchored() + ", reason " + h.getRemovalReason());
+	}
+
+	@SubscribeEvent
+	public static void onServerTick(TickEvent.ServerTickEvent e) {
+		if (!ON || e.phase != TickEvent.Phase.END) return;
+		MinecraftServer server = e.getServer();
+		if (server.getPlayerList().getPlayers().isEmpty() && tick >= 0) return;
+		tick++;
+		try {
+			if (out == null) out = new PrintWriter(Files.newBufferedWriter(Path.of("grp-cannon.log")));
+			run(server, server.overworld());
+		} catch (Throwable t) {
+			say("driver error: " + t);
+			t.printStackTrace();
+			finish();
+		}
+	}
+
+	private static Block cbc(String id) {
+		return ForgeRegistries.BLOCKS.getValue(new ResourceLocation("createbigcannons", id));
+	}
+
+	private static void put(ServerLevel level, BlockPos p, BlockState s) {
+		level.setBlock(p, s, 3);
+		if (s.getBlock() instanceof BigCannonBlock) BigCannonBlock.onPlace(level, p);   // TK-013: building by code
+	}
+
+	private static void run(MinecraftServer server, ServerLevel level) throws Exception {
+		if (tick < 0) return;
+		int t = tick - START;
+		camera(server, level);
+		if (t > 0 && tick % 2 == 0) ropeParticles(level);
+		if (t == 0) build(level);
+		if (t == 40) loadAndCheck(level);
+		if (t == 50) findRaftMount(level);
+		if (t == 60) for (String n : MOUNTS.keySet()) redstone(level, n, false, true);       // assembly face
+		if (t == 70) for (String n : MOUNTS.keySet()) say(n + " assembled: " + (poce(level, MOUNTS.get(n)) != null) + assemblyError(level, n));
+		if (t == 72 && MOUNTS.containsKey("C5") && poce(level, MOUNTS.get("C5")) == null
+				&& level.getBlockEntity(MOUNTS.get("C5")) instanceof CannonMountBlockEntity cm5) {
+			cm5.onRedstoneUpdate(true, false, false, false, 0);     // shipyard: the mount's own redstone entry, as its block tick would
+			say("C5 assembled through the mount's redstone entry: " + (poce(level, MOUNTS.get("C5")) != null) + assemblyError(level, "C5"));
+		}
+		if (t >= 76 && t < 96) { closeUp = t < 86 ? 1 : 2; if (t == 84) GrappleVsClient.SHOT = "grp-art-breech"; if (t == 94) GrappleVsClient.SHOT = "grp-art-muzzle"; }
+		if (t == 96) closeUp = 0;
+		if (t == 75) aim(level);
+		if (t >= 80 && c1Ready < 0) handLoadC1(server, level);
+		if (c1Ready > 0 && tick == c1Ready + 20 && !refire) GrappleVsClient.SHOT = "grp-b1-before";
+		if (c1Ready > 0 && tick == c1Ready + 40) {
+			if (refire) { refireAt = tick; fire(level, "C1"); } else { fire(level, "C1"); c1Fired = tick; }
+		}
+		if (c1Fired > 0 && tick == c1Fired + 3) GrappleVsClient.SHOT = "grp-b1-hooked";
+		if (c1Fired > 0 && tick == c1Fired + 20) fire(level, "C2");
+		if (c1Fired > 0 && tick == c1Fired + 30) fire(level, "C3");
+		if (c1Fired > 0 && tick == c1Fired + 40) fire(level, "C4");
+		if (c1Fired > 0 && tick == c1Fired + 50) {
+			fire(level, "C5");
+			if (MOUNTS.containsKey("C5") && level.getBlockEntity(MOUNTS.get("C5")) instanceof CannonMountBlockEntity cm5) {
+				cm5.onRedstoneUpdate(true, true, true, false, 15);  // shipyard: through the mount's redstone entry (no block tick there)
+			}
+		}
+		if (c1Fired > 0) observe(level);
+		if (c1Fired > 0 && tick == c1Fired + 600 && wallBlock != null) {
+			level.setBlock(wallBlock, Blocks.AIR.defaultBlockState(), 3);
+			knockTick = tick;
+			say("C5's hooked wall block " + wallBlock + " knocked out");
+		}
+		if (knockTick > 0 && knockLetGo < 0 && GrappleTethers.all().stream().noneMatch(r -> r.shipB <= 0)) {
+			knockLetGo = tick - knockTick;
+			say("C5's rope let go " + knockLetGo + " ticks after the knock-out");
+		}
+		if (c1Arrive > 0 && tick == c1Arrive + 200) GrappleVsClient.SHOT = "grp-b1-held";
+		// one cannon, one rope: load C1 again by hand and fire - the old rope lets go first, a new one takes the ship
+		if (c1Arrive > 0 && tick == c1Arrive + 220) {
+			firstRope = GrappleTethers.all().stream().filter(r -> target != null && r.shipB == target.getId()).mapToLong(r -> r.id).findFirst().orElse(-1);
+			refire = true; handStep = 0; handWait = 0; c1Ready = -1;
+			say("C1 reloading for a second shot; rope on the ship now " + firstRope);
+		}
+		if (refireAt > 0 && tick == refireAt + 10) {
+			List<GrappleTether> on = GrappleTethers.all().stream().filter(r -> target != null && r.shipB == target.getId()).toList();
+			refireOk = firstRope > 0 && GrappleTethers.get(firstRope) == null && on.size() == 1 && on.get(0).id != firstRope;
+			refireChecked = tick;
+			say("C1 second shot: old rope " + firstRope + " present " + (GrappleTethers.get(firstRope) != null) + ", ropes on the ship " + on.size()
+					+ (on.isEmpty() ? "" : " (id " + on.get(0).id + ")"));
+		}
+		if (refireChecked > 0 && tick == refireChecked + 100 && target != null) {
+			VsPhysics.shipDeleting(target);
+			VSGameUtilsKt.getShipObjectWorld(level).deleteShip(target);
+			deleteTick = tick;
+			say("target ship deleted");
+		}
+		if (t == 3000 || (deleteTick > 0 && tick - deleteTick > 60)) finish();
+	}
+
+	private static void build(ServerLevel level) {
+		top = 200;
+		while (top > level.getMinBuildHeight() && !level.getFluidState(new BlockPos(0, top, 0)).is(net.minecraft.tags.FluidTags.WATER)) top--;
+		int y = top;                                                           // a stone pad flush with the sea
+		for (int x = -6; x <= 6; x++) for (int z = -6; z <= 6; z++) level.setBlock(new BlockPos(x, y, z), Blocks.STONE.defaultBlockState(), 3);
+		Block mount = cbc("cannon_mount");
+		// {name, x, z, firing direction = mount facing (CBC: the mount faces along the barrel; fire face = facing, assembly face = opposite)}
+		Object[][] plan = {{"C1", 0, -4, Direction.EAST, Direction.EAST}, {"C2", 0, 4, Direction.WEST, Direction.WEST},
+				{"C3", -4, 0, Direction.NORTH, Direction.NORTH}, {"C4", 4, 0, Direction.SOUTH, Direction.SOUTH}};
+		for (Object[] c : plan) {
+			BlockPos m = new BlockPos((int) c[1], y + 1, (int) c[2]);
+			Direction d = (Direction) c[3];
+			level.setBlock(m, mount.defaultBlockState().setValue(CannonMountBlock.HORIZONTAL_FACING, (Direction) c[4]), 3);
+			MOUNTS.put((String) c[0], m);
+			DIRS.put((String) c[0], d);
+			BlockPos a = m.above(2);                                           // CBC assembles the cannon two blocks above the mount
+			put(level, a.relative(d.getOpposite()), RadarAddonMod.GRAPPLE_BREECH_BLOCK.get().defaultBlockState().setValue(BlockStateProperties.FACING, d));
+			for (int i = 0; i < 3; i++) put(level, a.relative(d, i), RadarAddonMod.GRAPPLE_BARREL_BLOCK.get().defaultBlockState().setValue(BlockStateProperties.FACING, d));
+		}
+		// C1's target: a plank ship 40 m east, 12 long along the pull so a hook near its top does not tip it far (6 tall: it floats
+		// about a third under, the level hook meets its side); C2's: a stone wall 30 m west
+		DenseBlockPosSet set = new DenseBlockPosSet();
+		for (int i = 0; i < 12; i++) for (int j = 0; j < 8; j++) for (int k = 0; k < 6; k++) {
+			BlockPos p = new BlockPos(40 + i, top + 1 + j, -7 + k);
+			level.setBlock(p, Blocks.OAK_PLANKS.defaultBlockState(), 3);
+			set.add(p.getX(), p.getY(), p.getZ());
+		}
+		target = ShipAssemblyKt.createNewShipWithBlocks(new BlockPos(46, top + 4, -4), set, level);
+		for (int j = 0; j < 10; j++) for (int k = 0; k < 15; k++) level.setBlock(new BlockPos(-30, top + 1 + j, k), Blocks.STONE.defaultBlockState(), 3);
+		// C5: a grapple cannon on a raft (a VS ship) 14 m from the wall, loaded before the raft is made; it hooks the wall and hauls itself over
+		DenseBlockPosSet rs = new DenseBlockPosSet();
+		for (int x = -18; x <= -10; x++) for (int z = 6; z <= 12; z++) for (int yy = 1; yy <= 2; yy++) {
+			BlockPos p = new BlockPos(x, top + yy, z);
+			level.setBlock(p, Blocks.OAK_PLANKS.defaultBlockState(), 3);
+			rs.add(p.getX(), p.getY(), p.getZ());
+		}
+		raft = ShipAssemblyKt.createNewShipWithBlocks(new BlockPos(-14, top + 2, 9), rs, level);
+		say("raft " + raft.getId() + " made; C5 is built on it, in its shipyard, at t 50");
+		// C3's 500 m flight north: forced chunks stand in for the mod's async flight tickets (WeaponFlightChunkSupport, not in this jar)
+		for (int cz = 0; cz >= -34; cz--) level.setChunkForced(-1, cz, true);
+		say("sea surface " + top + "; pad, four grapple cannons on CBC mounts, target ship " + target.getId() + ", stone wall at x -30");
+	}
+
+	/** C5 built on the raft as a player would: mount and cannon placed in the raft's shipyard, on its deck. */
+	private static void findRaftMount(ServerLevel level) {
+		org.joml.primitives.AABBic box = raft == null ? null : raft.getShipAABB();
+		if (box == null) { say("raft has no shipyard box yet"); return; }
+		// the deck's middle (the box is the planks, 9 x 2 x 7): the mount on it, the cannon two above, firing west
+		BlockPos m5 = new BlockPos((box.minX() + box.maxX()) / 2, box.maxY() + 1, (box.minZ() + box.maxZ()) / 2), a5 = m5.above(2);
+		if (!level.getBlockState(m5.below()).is(Blocks.OAK_PLANKS)) m5 = new BlockPos(m5.getX(), box.maxY(), m5.getZ());
+		a5 = m5.above(2);
+		level.setBlock(m5, cbc("cannon_mount").defaultBlockState().setValue(CannonMountBlock.HORIZONTAL_FACING, Direction.WEST), 3);
+		put(level, a5.east(), RadarAddonMod.GRAPPLE_BREECH_BLOCK.get().defaultBlockState().setValue(BlockStateProperties.FACING, Direction.WEST));
+		for (int i = 0; i < 3; i++) put(level, a5.west(i), RadarAddonMod.GRAPPLE_BARREL_BLOCK.get().defaultBlockState().setValue(BlockStateProperties.FACING, Direction.WEST));
+		if (level.getBlockEntity(a5) instanceof IBigCannonBlockEntity cbe) cbe.cannonBehavior().loadBlock(info(a5, hook(Direction.WEST)));
+		MOUNTS.put("C5", m5);
+		DIRS.put("C5", Direction.WEST);
+		say("C5 built on the raft at shipyard " + m5 + " (deck below: " + level.getBlockState(m5.below()) + "; box " + box + ")");
+	}
+
+	private static StructureTemplate.StructureBlockInfo info(BlockPos at, BlockState s) {
+		return new StructureTemplate.StructureBlockInfo(at, s, null);
+	}
+
+	private static BlockState hook(Direction d) {
+		return RadarAddonMod.GRAPPLE_HOOK_BLOCK.get().defaultBlockState().setValue(BlockStateProperties.FACING, d);
+	}
+
+	private static void loadAndCheck(ServerLevel level) {
+		// loading rules on C1's first barrel (in the world, before assembly) and on a loose CBC cast-iron barrel
+		BlockPos b1 = MOUNTS.get("C1").above(2);
+		BlockState shot = cbc("solid_shot").defaultBlockState().setValue(BlockStateProperties.FACING, Direction.EAST);
+		BlockState powder = cbc("powder_charge").defaultBlockState();
+		if (powder.hasProperty(BlockStateProperties.FACING)) powder = powder.setValue(BlockStateProperties.FACING, Direction.EAST);
+		if (powder.hasProperty(BlockStateProperties.AXIS)) powder = powder.setValue(BlockStateProperties.AXIS, Direction.Axis.X);
+		if (level.getBlockEntity(b1) instanceof IBigCannonBlockEntity cbe) {
+			boolean h = cbe.cannonBehavior().canLoadBlock(info(b1, hook(Direction.EAST))), s = cbe.cannonBehavior().canLoadBlock(info(b1, shot)),
+					p = cbe.cannonBehavior().canLoadBlock(info(b1, powder));
+			verdict(h && !s && !p, String.format(Locale.ROOT, "B1 grapple barrel loads the hook %b, a CBC solid shot %b, powder %b (want true / false / false)", h, s, p));
+		} else verdict(false, "B1 grapple barrel has no cannon block entity: " + level.getBlockEntity(b1));
+		BlockPos cast = new BlockPos(6, top + 2, 6);
+		put(level, cast, cbc("cast_iron_cannon_barrel").defaultBlockState().setValue(BlockStateProperties.FACING, Direction.EAST));
+		if (level.getBlockEntity(cast) instanceof IBigCannonBlockEntity cbe) {
+			boolean h = cbe.cannonBehavior().canLoadBlock(info(cast, hook(Direction.EAST)));
+			verdict(!h, "B1 a CBC cast-iron barrel refuses the hook (real loading mixin + bridge): refuses " + !h);
+		} else verdict(false, "B1 no CBC cast-iron barrel block entity");
+		BlockPos loose = new BlockPos(6, top + 2, -6);
+		BlockState breech = RadarAddonMod.GRAPPLE_BREECH_BLOCK.get().defaultBlockState();
+		level.setBlock(loose, breech, 3);
+		InteractionResult r = ((GrappleBreechBlock) breech.getBlock()).onWrenched(breech, null);
+		verdict(r == InteractionResult.PASS && level.getBlockState(loose).getBlock() instanceof GrappleBreechBlock, "B1 wrench on the breech: " + r + ", block unchanged");
+		// C2..C4: a hook in each first barrel, in the world; C1 is loaded by hand once assembled
+		for (String n : List.of("C2", "C3", "C4")) {
+			BlockPos a = MOUNTS.get(n).above(2);
+			if (level.getBlockEntity(a) instanceof IBigCannonBlockEntity cbe) cbe.cannonBehavior().loadBlock(info(a, hook(DIRS.get(n))));
+		}
+		say("C2..C4 loaded in the world");
+	}
+
+	/** A redstone block on the mount's assembly face (assembly) or fire face (fire); CBC picks it up on its scheduled tick. */
+	private static void redstone(ServerLevel level, String name, boolean fire, boolean on) {
+		BlockPos m = MOUNTS.get(name);
+		if (m == null || !level.getBlockState(m).hasProperty(CannonMountBlock.HORIZONTAL_FACING)) { say(name + ": no mount at " + m); return; }
+		Direction f = level.getBlockState(m).getValue(CannonMountBlock.HORIZONTAL_FACING);
+		BlockPos p = m.relative(fire ? f : f.getOpposite());
+		level.setBlock(p, on ? Blocks.REDSTONE_BLOCK.defaultBlockState() : Blocks.AIR.defaultBlockState(), 3);
+	}
+
+	private static String assemblyError(ServerLevel level, String name) {
+		return level.getBlockEntity(MOUNTS.get(name)) instanceof CannonMountBlockEntity cm && cm.getLastAssemblyException() != null
+				? " - " + cm.getLastAssemblyException().getMessage() : "";
+	}
+
+	private static PitchOrientedContraptionEntity poce(ServerLevel level, BlockPos mount) {
+		if (!(level.getBlockEntity(mount) instanceof CannonMountBlockEntity cm)) return null;
+		try {
+			java.lang.reflect.Field f = CannonMountBlockEntity.class.getDeclaredField("mountedContraption");
+			f.setAccessible(true);
+			return (PitchOrientedContraptionEntity) f.get(cm);
+		} catch (ReflectiveOperationException e) {
+			say("mountedContraption not reachable: " + e);
+			return null;
+		}
+	}
+
+	/** C1 by hand through the quick-firing breech: empty hand opens it, the hook item loads, empty hand closes it. */
+	private static void handLoadC1(MinecraftServer server, ServerLevel level) {
+		PitchOrientedContraptionEntity p = poce(level, MOUNTS.get("C1"));
+		ServerPlayer pl = server.getPlayerList().getPlayers().get(0);
+		if (p == null || !(p.getContraption() instanceof MountedBigCannonContraption c)) {
+			if (++handWait > 60) { say("C1 never assembled"); c1Ready = tick; }
+			return;
+		}
+		Direction o = p.getInitialOrientation();
+		BlockPos bpos = c.getStartPos().relative(o.getOpposite());
+		StructureTemplate.StructureBlockInfo info = c.getBlocks().get(bpos);
+		BlockEntity be = c.presentBlockEntities.get(bpos);
+		if (info == null || !(info.state().getBlock() instanceof QuickfiringBreechBlock qf) || !(be instanceof QuickfiringBreechBlockEntity qbe)) {
+			say("C1 has no quick-firing breech at local " + bpos + ": " + info);
+			c1Ready = tick;
+			return;
+		}
+		if (++handWait > 200) { say("C1 hand loading stuck at step " + handStep); c1Ready = tick; return; }
+		switch (handStep) {
+			case 0 -> {
+				pl.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+				boolean r = qf.onInteractWhileAssembled(pl, bpos, o.getOpposite(), InteractionHand.MAIN_HAND, level, (Contraption) c, be, info, p);
+				say("C1 breech: empty hand -> " + r + ", opening");
+				handStep = 1;
+			}
+			case 1 -> {
+				if (!qbe.isOpen()) return;
+				ItemStack stack = new ItemStack(RadarAddonMod.GRAPPLE_HOOK_ITEM.get(), 3);
+				pl.setItemInHand(InteractionHand.MAIN_HAND, stack);
+				boolean r = qf.onInteractWhileAssembled(pl, bpos, o.getOpposite(), InteractionHand.MAIN_HAND, level, (Contraption) c, be, info, p);
+				BlockEntity first = c.presentBlockEntities.get(c.getStartPos());
+				BlockState held = first instanceof IBigCannonBlockEntity cbe ? cbe.cannonBehavior().block().state() : null;
+				handLoaded = held != null && held.getBlock() == RadarAddonMod.GRAPPLE_HOOK_BLOCK.get();
+				say("C1 breech open, hook item in hand -> " + r + "; first barrel now holds " + held + "; stack left " + pl.getMainHandItem().getCount());
+				pl.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+				handStep = 2;
+			}
+			case 2 -> {
+				boolean r = qf.onInteractWhileAssembled(pl, bpos, o.getOpposite(), InteractionHand.MAIN_HAND, level, (Contraption) c, be, info, p);
+				say("C1 breech: empty hand -> " + r + ", closing");
+				handStep = 3;
+			}
+			case 3 -> {
+				if (qbe.getOpenProgress() > 0) return;
+				verdict(handLoaded, "B1 C1 loaded by hand through its quick-firing breech (open, hook in, close)");
+				c1Ready = tick;
+			}
+			default -> { }
+		}
+	}
+
+	/** C3 up 3 degrees (out to the miss range), C4 down 10 degrees (into the water), well before they fire. */
+	private static void aim(ServerLevel level) {
+		if (level.getBlockEntity(MOUNTS.get("C3")) instanceof CannonMountBlockEntity c3) c3.setPitch(3.0F);
+		if (level.getBlockEntity(MOUNTS.get("C4")) instanceof CannonMountBlockEntity c4) c4.setPitch(-10.0F);
+		// C1 3 degrees down: 2 blocks low at 40 m, mid-hull on a ship still bobbing after it was dropped in
+		if (level.getBlockEntity(MOUNTS.get("C1")) instanceof CannonMountBlockEntity c1) c1.setPitch(-3.0F);
+		say("C1 / C3 / C4 pitched");
+	}
+
+	private static void fire(ServerLevel level, String name) {
+		firing = name;
+		int before = GrappleTethers.count();
+		redstone(level, name, true, true);                                     // CBC fires on its scheduled tick
+		say(name + " redstone on the fire face (ropes before " + before + ")");
+	}
+
+	private static Vec3 pos(ServerShip s) {
+		Vector3dc v = s.getTransform().getPositionInWorld();
+		return new Vec3(v.x(), v.y(), v.z());
+	}
+
+	private static void observe(ServerLevel level) {
+		if (tick == c1Fired + 60) for (String n : MOUNTS.keySet()) redstone(level, n, true, false);
+		for (Entity e : level.getAllEntities()) {
+			if (!(e instanceof GrappleHookProjectile h) || !h.anchored()) continue;
+			String name = HOOKS.getOrDefault(h.getUUID(), "?");
+			if (!OUTCOME.containsKey(name)) {
+				OUTCOME.put(name, h.anchorShip() > 0 ? "anchored on ship " + h.anchorShip() : "anchored on terrain at " + h.anchorPoint());
+				say(name + "'s hook " + OUTCOME.get(name) + " (world " + h.position() + ")");
+				if (name.equals("C1")) c1AnchorTick = tick;
+				if (h.anchorShip() == 0) {
+					Vec3 a = h.anchorPoint();
+					wallBlock = BlockPos.containing(a.x - 0.01, a.y, a.z);           // the face point sits on the wall's east face
+					if (level.getBlockState(wallBlock).isAir()) wallBlock = BlockPos.containing(a.x + 0.01, a.y, a.z);
+					say(name + "'s hooked block " + wallBlock + " = " + level.getBlockState(wallBlock));
+				}
+			}
+			if (h.anchorShip() > 0 && target != null && h.anchorShip() == target.getId()) {
+				Vec3 w = VsPhysics.pointToWorld(target, h.anchorPoint(), false);
+				if (w != null) maxAnchorErr = Math.max(maxAnchorErr, w.distanceTo(h.position()));
+			}
+		}
+		if (target != null && deleteTick < 0 && Double.isNaN(startX)) startX = pos(target).x;
+		if (raft != null) {
+			double rx = pos(raft).x;
+			if (Double.isNaN(raftX0)) raftX0 = rx;
+			raftPulled = Math.max(raftPulled, raftX0 - rx);
+			if (tick % 100 == 0) say(String.format(Locale.ROOT, "raft at %s, pulled %.2f m west so far", pos(raft), raftPulled));
+		}
+		for (GrappleTether t : GrappleTethers.all()) {
+			if (t.shipB <= 0 || target == null || t.shipB != target.getId()) continue;
+			TetherReport r = TetherRegistry.reportOf(t.id);
+			if (r == null) continue;
+			if (r.nanos() != prevN && !Double.isNaN(prevD) && c1Arrive < 0 && t.length <= 6.0 + 1e-9) {
+				arrival = (prevD - r.distance()) / ((r.nanos() - prevN) / 1e9);
+				c1Arrive = tick;
+				say(String.format(Locale.ROOT, "C1 rope reeled to 6, approach %.3f m/s", arrival));
+			}
+			if (r.nanos() != prevN) { prevD = r.distance(); prevN = r.nanos(); }
+			if (tick % 40 == 0) say(String.format(Locale.ROOT, "C1 rope d %.2f L %.2f T %.2f kN, ship at %s", r.distance(), t.length, r.tension() / 1000, pos(target)));
+		}
+	}
+
+	private static int closeUp;
+
+	private static void camera(MinecraftServer server, ServerLevel level) {
+		if (closeUp > 0) {                                                     // art check: C1 up close, breech then muzzle
+			Vec3 eye = closeUp == 1 ? new Vec3(-2.2, top + 4.6, -1.6) : new Vec3(4.8, top + 4.2, -1.4);
+			Vec3 at = closeUp == 1 ? new Vec3(0.3, top + 3.5, -3.6) : new Vec3(3.2, top + 3.5, -3.6);
+			double dx = at.x - eye.x, dy = at.y - eye.y, dz = at.z - eye.z;
+			float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz)), pitch = (float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)));
+			for (ServerPlayer p : server.getPlayerList().getPlayers()) p.teleportTo(level, eye.x, eye.y - 1.62, eye.z, yaw, pitch);
+			return;
+		}
+		Vec3 a = new Vec3(2, top + 3.5, -4), b = target == null || deleteTick > 0 ? new Vec3(46, top + 2, -4) : pos(target);
+		if (b.distanceTo(a) > 80) b = new Vec3(46, top + 2, -4);
+		Vec3 mid = a.add(b).scale(0.5);
+		double span = Math.max(12, b.distanceTo(a));
+		Vec3 eye = mid.add(0, 0.35 * span + 4, 0.55 * span + 8);              // from the south: east on the right
+		double dx = mid.x - eye.x, dy = mid.y - eye.y, dz = mid.z - eye.z;
+		float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz)), pitch = (float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)));
+		for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+			if (p.gameMode.getGameModeForPlayer() != GameType.SPECTATOR) p.setGameMode(GameType.SPECTATOR);
+			p.teleportTo(level, eye.x, eye.y - 1.62, eye.z, yaw, pitch);
+		}
+	}
+
+	/** Test-only stand-in for the phase C rope: dust from the cannon end to the hook, from the rope state. */
+	private static void ropeParticles(ServerLevel level) {
+		net.minecraft.core.particles.DustParticleOptions dust = new net.minecraft.core.particles.DustParticleOptions(new org.joml.Vector3f(0.85f, 0.65f, 0.3f), 1.2f);
+		for (GrappleTether t : GrappleTethers.all()) {
+			TetherReport r = TetherRegistry.reportOf(t.id);
+			Vec3 a, b;
+			if (r != null) { a = new Vec3(r.ax(), r.ay(), r.az()); b = new Vec3(r.bx(), r.by(), r.bz()); }
+			else if (t.shipA <= 0 && t.shipB <= 0) { a = new Vec3(t.localA.x, t.localA.y, t.localA.z); b = new Vec3(t.localB.x, t.localB.y, t.localB.z); }
+			else continue;
+			double len = a.distanceTo(b);
+			if (!(len > 0) || len > 120) continue;
+			int n = (int) Math.ceil(len / 0.4);
+			for (int i = 0; i <= n; i++) {
+				Vec3 p = a.lerp(b, i / (double) n);
+				for (ServerPlayer pl : level.players()) level.sendParticles(pl, dust, true, p.x, p.y, p.z, 1, 0, 0, 0, 0);
+			}
+		}
+	}
+
+	private static void finish() {
+		if (tick < 0) return;
+		say("---- results ----");
+		for (Map.Entry<String, String> o : OUTCOME.entrySet()) say("outcome " + o.getKey() + ": " + o.getValue());
+		double v1 = SPEED.getOrDefault("C1", -1.0);
+		verdict(v1 > 19 && v1 < 21, String.format(Locale.ROOT, "B1 C1 muzzle speed %.3f blocks/tick (20 +- 1, fixed - no powder)", v1));
+		verdict(OUTCOME.getOrDefault("C1", "").startsWith("anchored on ship"), "B1 C1's hook anchored on the ship: " + OUTCOME.get("C1"));
+		verdict(c1AnchorTick > 0 && maxAnchorErr < 0.1, String.format(Locale.ROOT, "B1 the anchored hook rides the ship (max %.3f m off its anchor)", maxAnchorErr));
+		verdict(c1Arrive > 0, String.format(Locale.ROOT, "B1 the ship was reeled in to 6 m (approach %.3f m/s; ship x %.1f at the shot)", arrival, startX));
+		int life = (c1HookLeft < 0 ? tick : c1HookLeft) - c1AnchorTick;
+		verdict(c1AnchorTick > 0 && life > 600, "B1 C1's first hook still anchored past 600 ticks (CBC drops a projectile 400 ticks in ground): " + life + " ticks");
+		verdict(OUTCOME.getOrDefault("C2", "").startsWith("gone without"), "B1 C2 on land at the wall: refused (nothing can move), hook dropped: " + OUTCOME.get("C2"));
+		verdict(OUTCOME.getOrDefault("C5", "").startsWith("anchored on terrain"), "B1 C5 (on a raft) hooked the wall - terrain anchor: " + OUTCOME.get("C5"));
+		verdict(raftPulled > 3, String.format(Locale.ROOT, "B1 the raft hauled itself toward the wall (%.2f m)", raftPulled));
+		verdict(knockLetGo >= 0 && knockLetGo <= 20, "B1 knocking out the hooked wall block let go of C5's rope within 20 ticks (" + knockLetGo + ")");
+		verdict(refireOk, "B1 firing C1 again let go of the old rope first, one rope per cannon");
+		boolean shipRope = GrappleTethers.all().stream().anyMatch(t -> target != null && t.shipB == target.getId());
+		verdict(deleteTick > 0 && !shipRope, "B1 deleting the hooked ship let go of C1's rope");
+		verdict(OUTCOME.getOrDefault("C3", "").startsWith("gone without"), "B1 C3 (3 degrees up) missed: " + OUTCOME.get("C3"));
+		verdict(OUTCOME.getOrDefault("C4", "").startsWith("gone without"), "B1 C4 (10 degrees down, water) missed: " + OUTCOME.get("C4"));
+		verdict(GrappleTethers.count() == 0, "B1 no rope left at the end: " + GrappleTethers.count());
+		say("SUMMARY fails=" + fails + " of " + checks);
+		for (String v : VERDICTS) say(v);
+		tick = Integer.MIN_VALUE;
+		GrappleVsClient.DONE = true;
+	}
+}

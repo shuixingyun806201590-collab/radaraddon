@@ -54,6 +54,12 @@ public final class VsPhysics {
 		return s != null && Objects.equals(s.getChunkClaimDimension(), VSGameUtilsKt.getDimensionId(level)) ? s : null;
 	}
 
+	/** The ship whose shipyard holds {@code pos} (null: the world). */
+	@Nullable
+	public static Object shipAt(Level level, net.minecraft.core.BlockPos pos) {
+		return level == null || pos == null ? null : VSGameUtilsKt.getShipManagingPos(level, pos);
+	}
+
 	public static boolean wake(@Nullable Object ship) {
 		return ship instanceof ServerShip s && !s.isStatic();
 	}

@@ -1,0 +1,26 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="self-test"
+[[mods]]
+modId="radaraddon"
+version="0.0.0-grp-b1-selftest"
+displayName="GRP-1 grapple cannon self-test"
+description="The grapple cannon classes of radaraddon on real CBC + Valkyrien Skies"
+[[dependencies.radaraddon]]
+modId="valkyrienskies"
+mandatory=true
+versionRange="[2.3.0-beta.10,)"
+ordering="AFTER"
+side="BOTH"
+[[dependencies.radaraddon]]
+modId="create"
+mandatory=true
+versionRange="[0.5.1,)"
+ordering="AFTER"
+side="BOTH"
+[[dependencies.radaraddon]]
+modId="createbigcannons"
+mandatory=true
+versionRange="[5.8,)"
+ordering="AFTER"
+side="BOTH"

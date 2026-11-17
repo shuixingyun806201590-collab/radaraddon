@@ -2,6 +2,12 @@
 
 `tools/ai/test_grapple.py` 只跑离线模拟。这里的材料把**绳的真源码**放进真 Forge 47.2.0 + VS 2.3.0-beta.10 里，用木板船在平海上对拉。搭环境照 [TK-017](../../../../工作经验/tech/TK-017-real-game-test-in-container.md) 和 [AIRC realvs](../../airc/realvs/README.md)。
 
+**B 期起**：`grapple/*.java` 依赖 CBC，本目录的 `build.sh` 单独编不过了，A3 改用 [`../realgame/`](../realgame/README.md) 的 jar，只加 `-Dgrp.vs=true` 跑。本目录的驱动已是合并后的版本：
+- 进世界 15 秒（`START = 300`）才造船，VS 要等地形和水；
+- 船没浮在水面时判为 INVALID，不计入结果；
+- P1 俯拍录帧；
+- 用粒子画绳。
+
 文件都带 `.txt` 后缀：它们要 Minecraft / VS 才能编译，加后缀是为了不被仓库里别的脚本当源码扫到。用时去掉后缀、按包名放好。
 
 | 文件 | 放到 | 作用 |

@@ -1,0 +1,28 @@
+#!/bin/bash
+# GRP-1 B1: the real grapple sources + the two real CBC mixins + test stand-ins + driver, official names, renamed to SRG
+set -e
+S=$(cd "$(dirname "$0")/.." && pwd); T=$S/grpb
+R=/home/user/radaraddon/src/main/java; J=$R/com/yourname/radaraddon; RES=/home/user/radaraddon/src/main/resources
+export JAVA_TOOL_OPTIONS=
+cd $S
+CP="$(cat $T/cp.txt)"
+rm -rf $T/out $T/jar && mkdir -p $T/out $T/jar
+javac -nowarn -encoding UTF-8 --release 17 -proc:none -cp "$CP" -sourcepath "$T/src:$R" -d $T/out $(find $T/src -name "*.java") \
+  $J/grapple/*.java $J/vs2/Tether*.java $J/vs2/VsTetherInducer.java \
+  $J/mixin/cbc/MixinMountedBigCannonFire.java $J/mixin/cbc/MixinBigCannonNavalMunition.java 2>&1 | grep -v "^Note:" || true
+test -f $T/out/com/yourname/radaraddon/selftest/GrappleCannonTest.class
+cp -r $T/out/* $T/jar/ && cp -r $T/res/* $T/jar/
+# the grapple assets and data from the repository
+(cd $RES && find assets/radaraddon data/radaraddon -iname '*grapple*' -type f) | while read f; do mkdir -p "$T/jar/$(dirname $f)"; cp "$RES/$f" "$T/jar/$f"; done
+mkdir -p $T/jar/assets/radaraddon/lang
+for l in en_us zh_cn; do python3 - "$RES/assets/radaraddon/lang/$l.json" "$T/jar/assets/radaraddon/lang/$l.json" <<'PY'
+import json, sys
+src = json.load(open(sys.argv[1], encoding="utf-8"))
+json.dump({k: v for k, v in src.items() if "grapple" in k}, open(sys.argv[2], "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+PY
+done
+(cd $T/jar && jar cfm ../grpb-official.jar ../MANIFEST.MF . )
+LIBS=""; for j in $S/mc-forge-official.jar $S/mods/*.jar $S/createjars/*.jar $S/cbcjars/*.jar; do LIBS="$LIBS --lib $j"; done
+java -jar $S/client/libraries/net/minecraftforge/ForgeAutoRenamingTool/0.1.22/ForgeAutoRenamingTool-0.1.22-all.jar --input $T/grpb-official.jar --output $T/grpb.jar \
+  --names $S/official2srg.tsrg $LIBS 2>&1 | tail -1
+ls -la $T/grpb.jar

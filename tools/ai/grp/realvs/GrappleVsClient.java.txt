@@ -48,6 +48,19 @@ public final class GrappleVsClient {
 		String shot = SHOT;
 		if (shot != null) {
 			SHOT = null;
+			try {
+				var w = org.valkyrienskies.mod.common.VSGameUtilsKt.getShipObjectWorld(mc.level);
+				StringBuilder s = new StringBuilder("[GrpVs] client sees ").append(w.getLoadedShips().size()).append(" ships;");
+				for (var ship : w.getLoadedShips()) {
+					var p = ship.getRenderTransform().getPositionInWorld();
+					s.append(String.format(java.util.Locale.ROOT, " %d@(%.1f,%.1f,%.1f)", ship.getId(), p.x(), p.y(), p.z()));
+				}
+				var cam = mc.gameRenderer.getMainCamera().getPosition();
+				s.append(String.format(java.util.Locale.ROOT, " camera (%.1f,%.1f,%.1f) fluid %s", cam.x, cam.y, cam.z, mc.gameRenderer.getMainCamera().getFluidInCamera()));
+				System.out.println(s);
+			} catch (Throwable t) {
+				System.out.println("[GrpVs] client ship list failed: " + t);
+			}
 			Screenshot.grab(mc.gameDirectory, shot + ".png", mc.getMainRenderTarget(), c -> System.out.println("[GrpVs] screenshot " + c.getString()));
 		}
 		if (DONE && quitAt == 0) quitAt = System.currentTimeMillis() + 3000;
