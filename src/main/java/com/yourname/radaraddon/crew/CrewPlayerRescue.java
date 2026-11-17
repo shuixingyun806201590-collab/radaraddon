@@ -19,9 +19,7 @@ import java.util.UUID;
 public final class CrewPlayerRescue {
     private CrewPlayerRescue() {}
 
-    private record Last(net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dim, Vec3 at) {}
-
-    private static final Map<UUID, Last> LAST = new HashMap<>();
+    private static final Map<UUID, CrewPlayerLast> LAST = new HashMap<>();
 
     static void tick(MinecraftServer server) {
         if (server.getTickCount() % CrewRules.SEAT_CHECK_INTERVAL != 0) return;
@@ -29,10 +27,10 @@ public final class CrewPlayerRescue {
             ServerLevel level = p.serverLevel();
             if (p.getVehicle() instanceof CrewSeatEntity) {
                 Vec3 w = CrewSeats.worldPos(p);
-                if (w != null) LAST.put(p.getUUID(), new Last(level.dimension(), w));
+                if (w != null) LAST.put(p.getUUID(), new CrewPlayerLast(level.dimension(), w));
                 continue;
             }
-            Last last = LAST.get(p.getUUID());
+            CrewPlayerLast last = LAST.get(p.getUUID());
             if (last == null) continue;
             boolean stranded = !CrewRules.inWorld(p.getX(), p.getZ()) && VsPhysics.shipAt(level, p.blockPosition()) == null;
             if (!stranded) {

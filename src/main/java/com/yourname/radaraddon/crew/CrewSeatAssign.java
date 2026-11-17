@@ -19,21 +19,12 @@ public final class CrewSeatAssign {
 
     public static final int ROLE_DRIVER = 0, ROLE_GUNNER = 1, ROLE_COMMANDER = 2, ROLE_OTHER = 3;
 
-    /** A seat as the assigner sees it. pos = world point (for distance); block = block coordinates (for ordering). */
-    public record Seat(int role, int bx, int by, int bz, double[] pos, boolean occupied, UUID reservedBy, long reservedUntil) {}
-
-    /** A crew member: id and world position. */
-    public record Crew(UUID id, double[] pos) {}
-
-    /** Result: seat index in the input list -> crew id. */
-    public record Pick(int seat, UUID crew) {}
-
-    public static boolean reservationLive(Seat s, long now) {
+    public static boolean reservationLive(CrewAssignSeat s, long now) {
         return s.reservedBy() != null && s.reservedUntil() > now;
     }
 
-    public static List<Pick> assign(List<Seat> seats, List<Crew> crew, long now) {
-        List<Pick> out = new ArrayList<>();
+    public static List<CrewAssignPick> assign(List<CrewAssignSeat> seats, List<CrewAssignCrew> crew, long now) {
+        List<CrewAssignPick> out = new ArrayList<>();
         if (seats == null || crew == null || seats.isEmpty() || crew.isEmpty()) return out;
         Integer[] order = new Integer[seats.size()];
         for (int i = 0; i < order.length; i++) order[i] = i;
@@ -41,21 +32,21 @@ public final class CrewSeatAssign {
                 .thenComparingInt(i -> seats.get(i).bx()).thenComparingInt(i -> seats.get(i).by()).thenComparingInt(i -> seats.get(i).bz()));
         Set<UUID> given = new HashSet<>();
         Set<UUID> inGroup = new HashSet<>();
-        for (Crew c : crew) inGroup.add(c.id());
+        for (CrewAssignCrew c : crew) inGroup.add(c.id());
         // a live reservation held by someone in this group stays theirs (they are already walking there)
         for (int i : order) {
-            Seat s = seats.get(i);
+            CrewAssignSeat s = seats.get(i);
             if (!s.occupied() && reservationLive(s, now) && inGroup.contains(s.reservedBy()) && !given.contains(s.reservedBy())) {
                 given.add(s.reservedBy());
-                out.add(new Pick(i, s.reservedBy()));
+                out.add(new CrewAssignPick(i, s.reservedBy()));
             }
         }
         for (int i : order) {
-            Seat s = seats.get(i);
+            CrewAssignSeat s = seats.get(i);
             if (s.occupied() || reservationLive(s, now)) continue;
-            Crew best = null;
+            CrewAssignCrew best = null;
             double bestD = Double.POSITIVE_INFINITY;
-            for (Crew c : crew) {
+            for (CrewAssignCrew c : crew) {
                 if (given.contains(c.id())) continue;
                 double d = (s.pos() != null && c.pos() != null) ? CrewRules.dist(s.pos(), c.pos()) : Double.MAX_VALUE;
                 if (d < bestD || (d == bestD && best != null && c.id().compareTo(best.id()) < 0)) {
@@ -65,7 +56,7 @@ public final class CrewSeatAssign {
             }
             if (best == null) break;
             given.add(best.id());
-            out.add(new Pick(i, best.id()));
+            out.add(new CrewAssignPick(i, best.id()));
         }
         return out;
     }

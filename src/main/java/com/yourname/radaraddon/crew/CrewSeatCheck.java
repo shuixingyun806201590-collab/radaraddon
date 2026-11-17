@@ -22,28 +22,22 @@ public final class CrewSeatCheck {
     public static final int PRESENT = 0, ABSENT = 1, UNLOADED = 2, ORPHAN = 3;
     public static final int KEEP = 0, MOVE = 1, MISS = 2, DIE = 3, STAND = 4, WAIT = 5;
 
-    /** A same-id seat found loaded elsewhere: its world point and whether a seat entity already sits on it. */
-    public record Candidate(double[] world, boolean taken) {}
-
-    /** action; target = candidate index for MOVE; misses = the new consecutive miss count; goneAt = new ship-gone tick (-1 none). */
-    public record Result(int action, int target, int misses, long goneAt) {}
-
     /** Without the ship-gone state (no deletion seen). */
-    public static Result check(int footing, List<Candidate> candidates, double[] reference, double threshold, int misses) {
+    public static CrewSeatVerdict check(int footing, List<CrewSeatCandidate> candidates, double[] reference, double threshold, int misses) {
         return check(footing, candidates, reference, threshold, misses, 0, -1);
     }
 
-    public static Result check(int footing, List<Candidate> candidates, double[] reference, double threshold, int misses,
+    public static CrewSeatVerdict check(int footing, List<CrewSeatCandidate> candidates, double[] reference, double threshold, int misses,
                                long now, long goneAt) {
         if (footing == ORPHAN && goneAt < 0) goneAt = now;
         boolean gone = goneAt >= 0;
-        if (footing == PRESENT) return new Result(KEEP, -1, 0, -1);
-        if (footing == UNLOADED && !gone) return new Result(KEEP, -1, misses, -1);
+        if (footing == PRESENT) return new CrewSeatVerdict(KEEP, -1, 0, -1);
+        if (footing == UNLOADED && !gone) return new CrewSeatVerdict(KEEP, -1, misses, -1);
         int best = -1;
         double bestD = Double.POSITIVE_INFINITY;
         if (candidates != null && CrewRules.inWorld(reference)) {
             for (int i = 0; i < candidates.size(); i++) {
-                Candidate c = candidates.get(i);
+                CrewSeatCandidate c = candidates.get(i);
                 if (c == null || c.taken() || !CrewRules.inWorld(c.world())) continue;
                 double d = CrewRules.dist(c.world(), reference);
                 if (d <= threshold && d < bestD) {
@@ -52,12 +46,12 @@ public final class CrewSeatCheck {
                 }
             }
         }
-        if (best >= 0) return new Result(MOVE, best, 0, -1);
+        if (best >= 0) return new CrewSeatVerdict(MOVE, best, 0, -1);
         if (gone) {
-            if (now - goneAt < CrewRules.SHIP_GONE_GRACE_TICKS) return new Result(WAIT, -1, 0, goneAt);
-            return new Result(STAND, -1, 0, goneAt);
+            if (now - goneAt < CrewRules.SHIP_GONE_GRACE_TICKS) return new CrewSeatVerdict(WAIT, -1, 0, goneAt);
+            return new CrewSeatVerdict(STAND, -1, 0, goneAt);
         }
         int m = misses + 1;
-        return new Result(m >= CrewRules.SEAT_MISSES_TO_DIE ? DIE : MISS, -1, m, -1);
+        return new CrewSeatVerdict(m >= CrewRules.SEAT_MISSES_TO_DIE ? DIE : MISS, -1, m, -1);
     }
 }

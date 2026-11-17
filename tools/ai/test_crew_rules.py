@@ -17,7 +17,9 @@ import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 PKG = os.path.join(ROOT, "src", "main", "java", "com", "yourname", "radaraddon", "crew")
-REAL = ["CrewRules.java", "CrewApproach.java", "CrewSeatAssign.java", "CrewBoardState.java", "CrewSeatCheck.java"]
+REAL = ["CrewRules.java", "CrewApproach.java", "CrewSeatAssign.java", "CrewBoardState.java", "CrewSeatCheck.java",
+        "CrewSeatCandidate.java", "CrewSeatVerdict.java", "CrewAssignSeat.java", "CrewAssignCrew.java", "CrewAssignPick.java",
+        "CrewBoardIn.java", "CrewBoardOut.java"]
 
 HARNESS = r'''
 import com.yourname.radaraddon.crew.*;
@@ -30,11 +32,11 @@ public class CrewChecks {
   static UUID u(int i){ return new UUID(0, i); }
   static double[] p(double x, double y, double z){ return new double[]{x, y, z}; }
 
-  static CrewBoardState.In in(long now, long since, double horiz, double h, double toSeat, double speed, boolean mine,
+  static CrewBoardIn in(long now, long since, double horiz, double h, double toSeat, double speed, boolean mine,
                               boolean ownerOk, boolean onShip, boolean loaded, boolean alive, boolean found, boolean free){
-    return new CrewBoardState.In(now, since, horiz, h, toSeat, speed, mine, ownerOk, onShip, loaded, alive, found, free);
+    return new CrewBoardIn(now, since, horiz, h, toSeat, speed, mine, ownerOk, onShip, loaded, alive, found, free);
   }
-  static CrewBoardState.In walk(long now, double horiz, double toSeat){ return in(now, 0, horiz, 0, toSeat, 0, true, true, false, true, true, true, true); }
+  static CrewBoardIn walk(long now, double horiz, double toSeat){ return in(now, 0, horiz, 0, toSeat, 0, true, true, false, true, true, true, true); }
 
   public static void main(String[] a){
     // ---------------- CrewRules
@@ -74,53 +76,53 @@ public class CrewChecks {
 
     // ---------------- CrewSeatAssign
     long now = 1000;
-    List<CrewSeatAssign.Seat> seats = new ArrayList<>();
-    seats.add(new CrewSeatAssign.Seat(CrewSeatAssign.ROLE_COMMANDER, 2, 66, 2, p(2, 66, 2), false, null, 0));
-    seats.add(new CrewSeatAssign.Seat(CrewSeatAssign.ROLE_DRIVER, 1, 65, 5, p(1, 65, 5), false, null, 0));
-    seats.add(new CrewSeatAssign.Seat(CrewSeatAssign.ROLE_GUNNER, 3, 66, 3, p(3, 66, 3), false, null, 0));
-    List<CrewSeatAssign.Crew> crew = new ArrayList<>();
-    crew.add(new CrewSeatAssign.Crew(u(1), p(10, 64, 10)));
-    crew.add(new CrewSeatAssign.Crew(u(2), p(1, 64, 8)));
-    crew.add(new CrewSeatAssign.Crew(u(3), p(20, 64, 20)));
-    List<CrewSeatAssign.Pick> picks = CrewSeatAssign.assign(seats, crew, now);
+    List<CrewAssignSeat> seats = new ArrayList<>();
+    seats.add(new CrewAssignSeat(CrewSeatAssign.ROLE_COMMANDER, 2, 66, 2, p(2, 66, 2), false, null, 0));
+    seats.add(new CrewAssignSeat(CrewSeatAssign.ROLE_DRIVER, 1, 65, 5, p(1, 65, 5), false, null, 0));
+    seats.add(new CrewAssignSeat(CrewSeatAssign.ROLE_GUNNER, 3, 66, 3, p(3, 66, 3), false, null, 0));
+    List<CrewAssignCrew> crew = new ArrayList<>();
+    crew.add(new CrewAssignCrew(u(1), p(10, 64, 10)));
+    crew.add(new CrewAssignCrew(u(2), p(1, 64, 8)));
+    crew.add(new CrewAssignCrew(u(3), p(20, 64, 20)));
+    List<CrewAssignPick> picks = CrewSeatAssign.assign(seats, crew, now);
     ok(picks.size() == 3, "3 seats 3 crew -> 3 picks");
     ok(picks.get(0).seat() == 1 && picks.get(0).crew().equals(u(2)), "driver first, nearest crew");
     ok(picks.get(1).seat() == 2 && picks.get(2).seat() == 0, "order driver -> gunner -> commander");
-    Set<UUID> once = new HashSet<>(); boolean dup = false; for (CrewSeatAssign.Pick k : picks) dup |= !once.add(k.crew());
+    Set<UUID> once = new HashSet<>(); boolean dup = false; for (CrewAssignPick k : picks) dup |= !once.add(k.crew());
     ok(!dup, "one crew member never gets two seats");
-    List<CrewSeatAssign.Pick> p2 = CrewSeatAssign.assign(seats, crew, now);
+    List<CrewAssignPick> p2 = CrewSeatAssign.assign(seats, crew, now);
     ok(p2.equals(picks), "deterministic");
     // two crew, three seats -> only the first two seats in order
-    List<CrewSeatAssign.Pick> few = CrewSeatAssign.assign(seats, crew.subList(0, 2), now);
+    List<CrewAssignPick> few = CrewSeatAssign.assign(seats, crew.subList(0, 2), now);
     ok(few.size() == 2 && few.get(0).seat() == 1 && few.get(1).seat() == 2, "fewer crew than seats: fill in order, no dup");
-    once.clear(); dup = false; for (CrewSeatAssign.Pick k : few) dup |= !once.add(k.crew());
+    once.clear(); dup = false; for (CrewAssignPick k : few) dup |= !once.add(k.crew());
     ok(!dup, "fewer crew: no dup");
     // occupied and live reservation skipped; expired reservation reusable
-    List<CrewSeatAssign.Seat> s2 = new ArrayList<>();
-    s2.add(new CrewSeatAssign.Seat(CrewSeatAssign.ROLE_DRIVER, 1, 65, 5, p(1, 65, 5), true, null, 0));
-    s2.add(new CrewSeatAssign.Seat(CrewSeatAssign.ROLE_GUNNER, 3, 66, 3, p(3, 66, 3), false, u(99), now + 100));
-    s2.add(new CrewSeatAssign.Seat(CrewSeatAssign.ROLE_COMMANDER, 2, 66, 2, p(2, 66, 2), false, u(98), now - 1));
-    List<CrewSeatAssign.Pick> p3 = CrewSeatAssign.assign(s2, crew, now);
+    List<CrewAssignSeat> s2 = new ArrayList<>();
+    s2.add(new CrewAssignSeat(CrewSeatAssign.ROLE_DRIVER, 1, 65, 5, p(1, 65, 5), true, null, 0));
+    s2.add(new CrewAssignSeat(CrewSeatAssign.ROLE_GUNNER, 3, 66, 3, p(3, 66, 3), false, u(99), now + 100));
+    s2.add(new CrewAssignSeat(CrewSeatAssign.ROLE_COMMANDER, 2, 66, 2, p(2, 66, 2), false, u(98), now - 1));
+    List<CrewAssignPick> p3 = CrewSeatAssign.assign(s2, crew, now);
     ok(p3.size() == 1 && p3.get(0).seat() == 2, "occupied + live reservation skipped, expired reservation reused");
     // our member already holding a live reservation keeps it, is not given another
-    List<CrewSeatAssign.Seat> s3 = new ArrayList<>();
-    s3.add(new CrewSeatAssign.Seat(CrewSeatAssign.ROLE_DRIVER, 1, 65, 5, p(1, 65, 5), false, null, 0));
-    s3.add(new CrewSeatAssign.Seat(CrewSeatAssign.ROLE_GUNNER, 3, 66, 3, p(3, 66, 3), false, u(2), now + 100));
-    List<CrewSeatAssign.Pick> p4 = CrewSeatAssign.assign(s3, crew, now);
+    List<CrewAssignSeat> s3 = new ArrayList<>();
+    s3.add(new CrewAssignSeat(CrewSeatAssign.ROLE_DRIVER, 1, 65, 5, p(1, 65, 5), false, null, 0));
+    s3.add(new CrewAssignSeat(CrewSeatAssign.ROLE_GUNNER, 3, 66, 3, p(3, 66, 3), false, u(2), now + 100));
+    List<CrewAssignPick> p4 = CrewSeatAssign.assign(s3, crew, now);
     boolean keeps = false, other = false;
-    for (CrewSeatAssign.Pick k : p4) { if (k.seat() == 1 && k.crew().equals(u(2))) keeps = true; if (k.seat() == 0 && k.crew().equals(u(2))) other = true; }
+    for (CrewAssignPick k : p4) { if (k.seat() == 1 && k.crew().equals(u(2))) keeps = true; if (k.seat() == 0 && k.crew().equals(u(2))) other = true; }
     ok(keeps && !other && p4.size() == 2, "reservation holder in group keeps its seat, not given a second");
     // 9d: our crew + TAOV crew (just more ids) boarding together never share a seat
-    List<CrewSeatAssign.Crew> mixed = new ArrayList<>(crew);
-    mixed.add(new CrewSeatAssign.Crew(new UUID(7, 7), p(2, 64, 3)));
-    List<CrewSeatAssign.Pick> p5 = CrewSeatAssign.assign(seats, mixed, now);
+    List<CrewAssignCrew> mixed = new ArrayList<>(crew);
+    mixed.add(new CrewAssignCrew(new UUID(7, 7), p(2, 64, 3)));
+    List<CrewAssignPick> p5 = CrewSeatAssign.assign(seats, mixed, now);
     Set<Integer> seatOnce = new HashSet<>(); once.clear(); dup = false;
-    for (CrewSeatAssign.Pick k : p5) dup |= !once.add(k.crew()) | !seatOnce.add(k.seat());
+    for (CrewAssignPick k : p5) dup |= !once.add(k.crew()) | !seatOnce.add(k.seat());
     ok(p5.size() == 3 && !dup, "mixed groups: no seat or crew used twice");
     ok(CrewSeatAssign.assign(seats, List.of(), now).isEmpty() && CrewSeatAssign.assign(List.of(), crew, now).isEmpty(), "empty inputs");
 
     // ---------------- CrewBoardState
-    CrewBoardState.Out o;
+    CrewBoardOut o;
     o = CrewBoardState.step(CrewBoardState.WALK, walk(10, 5, 9));
     ok(o.state() == CrewBoardState.WALK && o.action() == CrewBoardState.A_MOVE, "walking");
     o = CrewBoardState.step(CrewBoardState.WALK, walk(10, 1.2, 9));
@@ -168,8 +170,8 @@ public class CrewChecks {
 
     // ---------------- CrewSeatCheck (8f)
     double[] ref = p(100, 65, 100);
-    List<CrewSeatCheck.Candidate> none = List.of();
-    CrewSeatCheck.Result r;
+    List<CrewSeatCandidate> none = List.of();
+    CrewSeatVerdict r;
     r = CrewSeatCheck.check(CrewSeatCheck.PRESENT, none, ref, 3, 1);
     ok(r.action() == CrewSeatCheck.KEEP && r.misses() == 0, "present -> keep, misses reset");
     r = CrewSeatCheck.check(CrewSeatCheck.UNLOADED, none, ref, 3, 1);
@@ -178,23 +180,23 @@ public class CrewChecks {
     ok(r.action() == CrewSeatCheck.MISS && r.misses() == 1, "one miss does not kill");
     r = CrewSeatCheck.check(CrewSeatCheck.ABSENT, none, ref, 3, 1);
     ok(r.action() == CrewSeatCheck.DIE && r.misses() == 2, "second miss in a row kills");
-    List<CrewSeatCheck.Candidate> cand = List.of(new CrewSeatCheck.Candidate(p(101, 65, 100.5), false));
+    List<CrewSeatCandidate> cand = List.of(new CrewSeatCandidate(p(101, 65, 100.5), false));
     r = CrewSeatCheck.check(CrewSeatCheck.ABSENT, cand, ref, 3, 1);
     ok(r.action() == CrewSeatCheck.MOVE && r.target() == 0 && r.misses() == 0, "same id seat 1.1 m away (VS assembly) -> move there");
-    List<CrewSeatCheck.Candidate> far = List.of(new CrewSeatCheck.Candidate(p(110, 65, 100), false));
+    List<CrewSeatCandidate> far = List.of(new CrewSeatCandidate(p(110, 65, 100), false));
     r = CrewSeatCheck.check(CrewSeatCheck.ABSENT, far, ref, 3, 0);
     ok(r.action() == CrewSeatCheck.MISS, "same id seat 10 m away (blueprint copy) -> not ours");
     r = CrewSeatCheck.check(CrewSeatCheck.ABSENT, far, ref, CrewRules.relocateThreshold(10, 20), 0);
     ok(r.action() == CrewSeatCheck.MOVE, "ship disassembled while driving 10 m/s, ref 1 s old -> threshold covers it");
-    List<CrewSeatCheck.Candidate> twins = List.of(new CrewSeatCheck.Candidate(p(100.5, 65, 100), true),
-                                                  new CrewSeatCheck.Candidate(p(101.5, 65, 100), false));
+    List<CrewSeatCandidate> twins = List.of(new CrewSeatCandidate(p(100.5, 65, 100), true),
+                                                  new CrewSeatCandidate(p(101.5, 65, 100), false));
     r = CrewSeatCheck.check(CrewSeatCheck.ABSENT, twins, ref, 3, 0);
     ok(r.action() == CrewSeatCheck.MOVE && r.target() == 1, "same-id twin already holding a seat entity is skipped");
-    List<CrewSeatCheck.Candidate> two = List.of(new CrewSeatCheck.Candidate(p(102.5, 65, 100), false),
-                                                new CrewSeatCheck.Candidate(p(100.5, 65, 100), false));
+    List<CrewSeatCandidate> two = List.of(new CrewSeatCandidate(p(102.5, 65, 100), false),
+                                                new CrewSeatCandidate(p(100.5, 65, 100), false));
     r = CrewSeatCheck.check(CrewSeatCheck.ABSENT, two, ref, 3, 0);
     ok(r.action() == CrewSeatCheck.MOVE && r.target() == 1, "nearest candidate chosen");
-    r = CrewSeatCheck.check(CrewSeatCheck.ABSENT, List.of(new CrewSeatCheck.Candidate(p(28_700_000, 65, 100), false)), ref, 1e9, 0);
+    r = CrewSeatCheck.check(CrewSeatCheck.ABSENT, List.of(new CrewSeatCandidate(p(28_700_000, 65, 100), false)), ref, 1e9, 0);
     ok(r.action() == CrewSeatCheck.MISS, "shipyard candidate point never matched");
     r = CrewSeatCheck.check(CrewSeatCheck.ABSENT, cand, p(28_700_000, 65, 100), 1e9, 0);
     ok(r.action() == CrewSeatCheck.MISS, "shipyard reference never matched");
@@ -227,19 +229,19 @@ public class CrewChecks {
 
 # (name, file, old, new): each must make some check fail
 MUTATIONS = [
-    ("no-speed-gate", "CrewBoardState.java", "if (!(in.speed() <= CrewRules.BOARD_MAX_SPEED)) return new Out(CLIMB, A_WAIT_STOP, true);", ""),
+    ("no-speed-gate", "CrewBoardState.java", "if (!(in.speed() <= CrewRules.BOARD_MAX_SPEED)) return new CrewBoardOut(CLIMB, A_WAIT_STOP, true);", ""),
     ("reservation-ignores-expiry", "CrewSeatAssign.java", "return s.reservedBy() != null && s.reservedUntil() > now;", "return s.reservedBy() != null;"),
     ("crew-may-take-two-seats", "CrewSeatAssign.java", "if (given.contains(c.id())) continue;", ""),
-    ("direct-board-ignores-distance", "CrewBoardState.java", "if (in.toSeat() <= CrewRules.DIRECT_BOARD_RADIUS) return new Out(CLIMB, A_NONE, true);", "return new Out(CLIMB, A_NONE, true);"),
+    ("direct-board-ignores-distance", "CrewBoardState.java", "if (in.toSeat() <= CrewRules.DIRECT_BOARD_RADIUS) return new CrewBoardOut(CLIMB, A_NONE, true);", "return new CrewBoardOut(CLIMB, A_NONE, true);"),
     ("approach-not-widened", "CrewApproach.java", "public static double[] approach(double[] min, double[] max, double[] seat) {\n        if (!CrewRules.inWorld(min) || !CrewRules.inWorld(max) || !CrewRules.inWorld(seat)) return null;\n        double m = CrewRules.APPROACH_MARGIN;",
      "public static double[] approach(double[] min, double[] max, double[] seat) {\n        if (!CrewRules.inWorld(min) || !CrewRules.inWorld(max) || !CrewRules.inWorld(seat)) return null;\n        double m = 0;"),
-    ("unloaded-counts-as-miss", "CrewSeatCheck.java", "if (footing == UNLOADED && !gone) return new Result(KEEP, -1, misses, -1);", ""),
+    ("unloaded-counts-as-miss", "CrewSeatCheck.java", "if (footing == UNLOADED && !gone) return new CrewSeatVerdict(KEEP, -1, misses, -1);", ""),
     ("no-relocate-threshold", "CrewSeatCheck.java", "if (d <= threshold && d < bestD) {", "if (d < bestD) {"),
-    ("climb-instant", "CrewBoardState.java", "if (in.now() - in.since() < CrewRules.CLIMB_TICKS) return new Out(CLIMB, A_NONE, false);", ""),
+    ("climb-instant", "CrewBoardState.java", "if (in.now() - in.since() < CrewRules.CLIMB_TICKS) return new CrewBoardOut(CLIMB, A_NONE, false);", ""),
     ("orphan-not-gone", "CrewSeatCheck.java", "if (footing == ORPHAN && goneAt < 0) goneAt = now;", ""),
-    ("no-grace", "CrewSeatCheck.java", "if (now - goneAt < CrewRules.SHIP_GONE_GRACE_TICKS) return new Result(WAIT, -1, 0, goneAt);", ""),
+    ("no-grace", "CrewSeatCheck.java", "if (now - goneAt < CrewRules.SHIP_GONE_GRACE_TICKS) return new CrewSeatVerdict(WAIT, -1, 0, goneAt);", ""),
     ("gone-counts-misses", "CrewSeatCheck.java", "        if (gone) {\n", "        if (gone && misses < 0) {\n"),
-    ("gone-unloaded-waits-forever", "CrewSeatCheck.java", "if (footing == UNLOADED && !gone) return new Result(KEEP, -1, misses, -1);", "if (footing == UNLOADED) return new Result(KEEP, -1, misses, goneAt);"),
+    ("gone-unloaded-waits-forever", "CrewSeatCheck.java", "if (footing == UNLOADED && !gone) return new CrewSeatVerdict(KEEP, -1, misses, -1);", "if (footing == UNLOADED) return new CrewSeatVerdict(KEEP, -1, misses, goneAt);"),
     ("one-miss-kills", "CrewRules.java", "SEAT_MISSES_TO_DIE = 2;", "SEAT_MISSES_TO_DIE = 1;"),
     ("taken-twin-allowed", "CrewSeatCheck.java", "if (c == null || c.taken() || !CrewRules.inWorld(c.world())) continue;", "if (c == null || !CrewRules.inWorld(c.world())) continue;"),
     ("transient-state-saved", "CrewBoardState.java", "return saved == IDLE ? IDLE : FOLLOW;", "return saved;"),

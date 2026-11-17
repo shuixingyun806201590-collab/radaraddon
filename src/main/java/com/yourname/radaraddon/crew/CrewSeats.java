@@ -277,15 +277,15 @@ public final class CrewSeats {
             threshold = CrewRules.relocateThreshold(seat.lastSpeed, now - seat.lastTick);
         }
         List<BlockPos> where = new ArrayList<>();
-        List<CrewSeatCheck.Candidate> cands = new ArrayList<>();
-        for (CrewSeatIndex.Where w : CrewSeatIndex.find(seat.seatId)) {
+        List<CrewSeatCandidate> cands = new ArrayList<>();
+        for (CrewSeatWhere w : CrewSeatIndex.find(seat.seatId)) {
             if (!w.dim().equals(level.dimension()) || w.pos().equals(seat.seatPos)) continue;
             Vec3 cw = blockWorld(level, w.pos());
             CrewSeatEntity other = seatEntityAt(level, w.pos());
             where.add(w.pos());
-            cands.add(new CrewSeatCheck.Candidate(arr(cw), other != null && other != seat));
+            cands.add(new CrewSeatCandidate(arr(cw), other != null && other != seat));
         }
-        CrewSeatCheck.Result r = CrewSeatCheck.check(foot, cands, ref, threshold, seat.misses, now, seat.goneAt);
+        CrewSeatVerdict r = CrewSeatCheck.check(foot, cands, ref, threshold, seat.misses, now, seat.goneAt);
         if ((seat.goneAt >= 0 || r.goneAt() >= 0) && r.action() != CrewSeatCheck.WAIT) {
             log("seat %s ship-gone check: footing %d, %d candidate(s), action %d", seat.seatId, foot, cands.size(), r.action());
         }

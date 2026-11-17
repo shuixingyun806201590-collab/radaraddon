@@ -19,27 +19,25 @@ import java.util.UUID;
 public final class CrewSeatIndex {
     private CrewSeatIndex() {}
 
-    public record Where(ResourceKey<Level> dim, BlockPos pos) {}
-
-    private static final Map<UUID, List<Where>> BY_ID = new HashMap<>();
+    private static final Map<UUID, List<CrewSeatWhere>> BY_ID = new HashMap<>();
 
     public static void add(UUID id, ResourceKey<Level> dim, BlockPos pos) {
         if (id == null || dim == null || pos == null) return;
-        List<Where> l = BY_ID.computeIfAbsent(id, k -> new ArrayList<>(2));
-        Where w = new Where(dim, pos.immutable());
+        List<CrewSeatWhere> l = BY_ID.computeIfAbsent(id, k -> new ArrayList<>(2));
+        CrewSeatWhere w = new CrewSeatWhere(dim, pos.immutable());
         if (!l.contains(w)) l.add(w);
     }
 
     public static void remove(UUID id, ResourceKey<Level> dim, BlockPos pos) {
         if (id == null || dim == null || pos == null) return;
-        List<Where> l = BY_ID.get(id);
+        List<CrewSeatWhere> l = BY_ID.get(id);
         if (l == null) return;
-        l.remove(new Where(dim, pos));
+        l.remove(new CrewSeatWhere(dim, pos));
         if (l.isEmpty()) BY_ID.remove(id);
     }
 
-    public static List<Where> find(UUID id) {
-        List<Where> l = id == null ? null : BY_ID.get(id);
+    public static List<CrewSeatWhere> find(UUID id) {
+        List<CrewSeatWhere> l = id == null ? null : BY_ID.get(id);
         return l == null ? List.of() : List.copyOf(l);
     }
 
@@ -54,7 +52,7 @@ public final class CrewSeatIndex {
 
     public static int size() {
         int n = 0;
-        for (List<Where> l : BY_ID.values()) n += l.size();
+        for (List<CrewSeatWhere> l : BY_ID.values()) n += l.size();
         return n;
     }
 }
