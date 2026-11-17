@@ -79,6 +79,7 @@
         "cbc.MixinCannonTorpedoNetPenetration",
         "cbc.MixinCreateBigCannonsHandleCustomExplosion",
         "cbc.MixinCannonMountRackAssembly",
+        "cbc.MixinCannonMountGiantAssembly",
         "cbc.MixinFixedCannonMountRackAssembly",
         "cbc.MixinPocTelNestController",
         "cbc.MixinCannonMountPointInsert",

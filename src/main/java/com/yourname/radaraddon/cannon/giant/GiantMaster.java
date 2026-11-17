@@ -39,7 +39,7 @@ public final class GiantMaster {
         if (level.isClientSide) {
             be.prevAngle = be.angle;
             be.angle = wrap(be.angle + be.rpm * 0.3f);
-            com.yourname.radaraddon.cannon.giant.client.GiantClientHooks.tick(level, pos, be);
+            com.yourname.radaraddon.cannon.giant.client.GiantClientHooks.tick(level, be.layout.frame(pos), be, null);
             return;
         }
         if (level instanceof ServerLevel sl && VS2ReflectionHelper.isLiveMinecraftLevel(level)) server(sl, pos, be);
@@ -68,27 +68,12 @@ public final class GiantMaster {
         float target = mismatch ? 0 : Mth.clamp(shaft / GiantRules.GEAR_RATIO, -GiantRules.ROTOR_MAX_RPM, GiantRules.ROTOR_MAX_RPM);
         be.mismatch = mismatch;
         be.jam = mismatch;
-        float step = SPIN / 20f;
-        be.rpm += Mth.clamp(target - be.rpm, -step, step);
-        float prev = be.angle;
-        be.angle = wrap(be.angle + be.rpm * 0.3f);
         if (be.redstone < 0 || level.getGameTime() % 10 == 0) be.redstone = signal(level, f) ? 1 : 0;
         if (--be.magazineAge <= 0) {
             be.magazine = magazine(level, f, lay);
             be.magazineAge = 20;
         }
-        boolean trigger = be.redstone > 0;
-        if (trigger && be.rpm != 0) {
-            float unwrapped = prev + be.rpm * 0.3f;
-            int feed = lay.feedDeg(), fire = feed + 180;
-            for (GiantColumn c : lay.columns) {
-                float a0 = GiantRules.SLOT_DEG[c.slot()] + prev, a1 = GiantRules.SLOT_DEG[c.slot()] + unwrapped;
-                if (crossed(a0, a1, fire) && !be.loaded[c.slot()].isEmpty()) {
-                    if (shoot(level, f, be, c, fire)) be.loaded[c.slot()] = ItemStack.EMPTY;
-                }
-                if (crossed(a0, a1, feed) && be.loaded[c.slot()].isEmpty()) be.loaded[c.slot()] = take(level, be);
-            }
-        }
+        step(be, f, target, be.redstone > 0, new GiantWorldHost(level, be));
         int mask = be.loadedMask();
         if (Math.abs(be.rpm - be.sentRpm) > 1f || (be.sentRpm != 0 && be.rpm == 0) || mask != be.sentMask || ++be.syncAge >= 40
                 || Float.isNaN(be.sentRpm)) {
@@ -99,6 +84,38 @@ public final class GiantMaster {
             BlockState s = level.getBlockState(pos);
             level.sendBlockUpdated(pos, s, s, Block.UPDATE_CLIENTS);
         }
+    }
+
+    /**
+     * One tick of the rotor, wherever the gun is (placed blocks or a mount's contraption): rpm toward target (SPIN rpm/s);
+     * with the trigger on, a loaded column passing the firing point fires, an empty one passing the feeder takes a shell.
+     * Returns true when something was fed or fired (the caller syncs).
+     */
+    public static boolean step(GiantCasingBlockEntity be, GiantFrame f, float target, boolean trigger, GiantHost host) {
+        GiantLayout lay = be.layout;
+        float stepRpm = SPIN / 20f;
+        be.rpm += Mth.clamp(target - be.rpm, -stepRpm, stepRpm);
+        float prev = be.angle;
+        be.angle = wrap(be.angle + be.rpm * 0.3f);
+        if (!trigger || be.rpm == 0) return false;
+        boolean changed = false;
+        float unwrapped = prev + be.rpm * 0.3f;
+        int feed = lay.feedDeg(), fire = feed + 180;
+        for (GiantColumn c : lay.columns) {
+            float a0 = GiantRules.SLOT_DEG[c.slot()] + prev, a1 = GiantRules.SLOT_DEG[c.slot()] + unwrapped;
+            if (crossed(a0, a1, fire) && !be.loaded[c.slot()].isEmpty()
+                    && host.fire(muzzle(f, c, fire), f.forwardVec(), be.loaded[c.slot()])) {
+                be.loaded[c.slot()] = ItemStack.EMPTY;
+                be.shots++;
+                host.shot(c.slot());
+                changed = true;
+            }
+            if (crossed(a0, a1, feed) && be.loaded[c.slot()].isEmpty()) {
+                be.loaded[c.slot()] = host.takeShell();
+                changed |= !be.loaded[c.slot()].isEmpty();
+            }
+        }
+        return changed;
     }
 
     /** True when an angle phi (deg) lies in (min(a0,a1), max(a0,a1)]: the column swept past it this tick. */
@@ -112,23 +129,6 @@ public final class GiantMaster {
     public static Vec3 muzzle(GiantFrame f, GiantColumn c, double deg) {
         double a = Math.toRadians(deg);
         return f.point(RB * Math.cos(a), RB * Math.sin(a), -c.length() - 0.6);
-    }
-
-    static boolean shoot(ServerLevel level, GiantFrame f, GiantCasingBlockEntity be, GiantColumn c, int fireDeg) {
-        Vec3 m = muzzle(f, c, fireDeg);
-        if (!GiantShells.fire(level, be.loaded[c.slot()], m, f.forwardVec(), SPREAD)) return false;
-        be.shots++;
-        level.blockEvent(be.getBlockPos(), be.getBlockState().getBlock(), GiantCasingBlockEntity.EVENT_SHOT, c.slot());
-        return true;
-    }
-
-    static ItemStack take(ServerLevel level, GiantCasingBlockEntity be) {
-        for (BlockPos p : be.magazine) {
-            if (!level.isLoaded(p) || !(level.getBlockEntity(p) instanceof GiantAmmoBoxBlockEntity box)) continue;
-            ItemStack s = box.takeOne();
-            if (!s.isEmpty()) return s;
-        }
-        return ItemStack.EMPTY;
     }
 
     static boolean signal(Level level, GiantFrame f) {

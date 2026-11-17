@@ -83,7 +83,8 @@ public class GiantAmmoBoxBlock extends Block implements EntityBlock {
 
     @Override
     public void onRemove(BlockState s, Level level, BlockPos pos, BlockState ns, boolean moving) {
-        if (!s.is(ns.getBlock()) && level.getBlockEntity(pos) instanceof GiantAmmoBoxBlockEntity box) box.dropAll();
+        // moving = a contraption / piston carries it (the shells go with it): dropping them here would duplicate them
+        if (!s.is(ns.getBlock()) && !moving && level.getBlockEntity(pos) instanceof GiantAmmoBoxBlockEntity box) box.dropAll();
         super.onRemove(s, level, pos, ns, moving);
     }
 

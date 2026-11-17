@@ -64,6 +64,7 @@ public final class GiantRegistry {
         ITEMS.register(bus);
         BES.register(bus);
         MinecraftForge.EVENT_BUS.register(GiantEvents.class);
+        GiantContraptionTypes.prepare();   // P2: radaraddon:mounted_giant_rotary_cannon (CBC mount), before any world loads
     }
     // 创造栏：RadarAddonCreativeTabs.appendLeftovers 自动收 radaraddon:* 新物品。
 }

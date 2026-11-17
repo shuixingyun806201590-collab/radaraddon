@@ -1,5 +1,7 @@
 package com.yourname.radaraddon.cannon.giant;
 
+import com.simibubi.create.content.contraptions.ITransformableBlockEntity;
+import com.simibubi.create.content.contraptions.StructureTransform;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -23,7 +25,7 @@ import java.util.List;
  * data goes to clients through the vanilla block-entity update packet (no mod channel); each shot is a block event
  * ({@link #EVENT_SHOT}, param = slot) for the client effects. Top-level class.
  */
-public class GiantCasingBlockEntity extends BlockEntity {
+public class GiantCasingBlockEntity extends BlockEntity implements ITransformableBlockEntity {
     public static final int EVENT_SHOT = 1;
 
     /** Offset to the master, or null when not formed. Zero on the master itself. */
@@ -113,7 +115,7 @@ public class GiantCasingBlockEntity extends BlockEntity {
     @Override
     public void load(CompoundTag tag) {
         super.load(tag);
-        readShared(tag, false);
+        readShared(tag, level != null && level.isClientSide);   // a CBC contraption update loads the client copy too
     }
 
     private void writeShared(CompoundTag tag, boolean client) {
@@ -156,6 +158,19 @@ public class GiantCasingBlockEntity extends BlockEntity {
         if (d >= 180f) d -= 360f;
         if (d < -180f) d += 360f;
         return d;
+    }
+
+    /**
+     * Put down by a contraption turned about Y (a bearing; CBC's mount always puts the gun back unturned): the master offset and
+     * the facing turn with it, the rest of the layout is gun-local. Mirrored or laid on its side the grid no longer fits: left
+     * as it was (P3: unform with the shells kept).
+     */
+    @Override
+    public void transform(StructureTransform t) {
+        if (!GiantMoved.turnsAboutY(t)) return;
+        if (master != null) master = GiantMoved.turn(t, master);
+        if (layout != null) layout = layout.withForward(t.rotateFacing(layout.forward));
+        setChanged();
     }
 
     @Override

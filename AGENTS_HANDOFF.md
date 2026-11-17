@@ -35,7 +35,7 @@
 
 - 机械肢 / Claude 履带会话：[LIMB-1 手指](docs/ai/tasks/2026-11-16-limb1-finger.md)+[LIMB-2 铰链](docs/ai/tasks/2026-11-16-limb2-hinges.md)+[LIMB-3 四足步行机](docs/ai/tasks/2026-11-17-limb3-walker.md)（R2 5 m/s/转向/地形已推；R3 进行中）`feat/mech-limb` 已推待合；共享：`RadarAddonMod` 一行、`CranePartEntity.claimOwner` 3 行、`CranePartLighter`、`VsPhysics` 两方法、`CraneRigServo` 单伺服角速上限（吊机不变）。容器真机已验。
 
-- ROT-2b 巨型转管机炮 / Claude（session_01AcTM7RjSDSZTMqMEwsj7fz）：[卡](docs/ai/tasks/2026-11-17-rot2b-giant-rotary-impl.md) P1 单独搭接轴 `feat/rotary-cannon` 已推【未 Gradle】；容器真游戏 12/12（CBCMS 替身）；共享只追加：`RadarAddonMod` 一行、lang、pickaxe 标签。未部署；P2 炮座/TAOV 待做。
+- ROT-2b 巨型转管机炮 / Claude（session_01AcTM7RjSDSZTMqMEwsj7fz）：[卡](docs/ai/tasks/2026-11-17-rot2b-giant-rotary-impl.md) P1 单独搭 + P2 CBC 炮座/TAOV 开火补弹 `feat/rotary-cannon` 已推【未 Gradle】；容器真游戏 P1 12/12、P2 12/12（CBCMS 替身）；共享只追加：`RadarAddonMod` 一行、lang、pickaxe 标签、mixins 一项、`MountReload` 4 行、TAOV 名单一项。未部署；TAOV 实机待验。
 
 ## 发布
 - 三包/协议：[记录](docs/ai/deploy-log.md)，核对[G5](docs/ai/tasks/2026-10-14-cr-g5-deployed-jar.md)。

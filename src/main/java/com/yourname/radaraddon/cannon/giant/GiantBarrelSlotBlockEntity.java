@@ -1,5 +1,7 @@
 package com.yourname.radaraddon.cannon.giant;
 
+import com.simibubi.create.content.contraptions.ITransformableBlockEntity;
+import com.simibubi.create.content.contraptions.StructureTransform;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
@@ -10,7 +12,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 
 /** ROT-2b: the barrel block this placeholder stands for (state + its block-entity data) and the master offset. Top-level class. */
-public class GiantBarrelSlotBlockEntity extends BlockEntity {
+public class GiantBarrelSlotBlockEntity extends BlockEntity implements ITransformableBlockEntity {
     BlockState original = Blocks.AIR.defaultBlockState();
     @Nullable
     CompoundTag originalData;
@@ -25,6 +27,15 @@ public class GiantBarrelSlotBlockEntity extends BlockEntity {
     @Nullable
     BlockPos masterPos() {
         return master == null ? null : worldPosition.offset(master);
+    }
+
+    /** Turned about Y by a contraption: the master offset and the barrel it gives back turn with it. */
+    @Override
+    public void transform(StructureTransform t) {
+        if (!GiantMoved.turnsAboutY(t)) return;
+        if (master != null) master = GiantMoved.turn(t, master);
+        original = t.apply(original);
+        setChanged();
     }
 
     @Override

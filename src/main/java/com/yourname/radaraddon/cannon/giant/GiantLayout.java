@@ -41,6 +41,11 @@ public final class GiantLayout {
         this.mounted = mounted;
     }
 
+    /** The same gun facing another way (everything else is gun-local). */
+    public GiantLayout withForward(Direction f) {
+        return f == forward ? this : new GiantLayout(f, feeder, drives, adapterZ, spine, clamps, columns, mounted);
+    }
+
     public GiantFrame frame(BlockPos master) {
         return new GiantFrame(master, forward);
     }

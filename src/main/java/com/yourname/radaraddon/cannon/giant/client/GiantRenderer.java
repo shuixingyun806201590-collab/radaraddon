@@ -121,7 +121,7 @@ public class GiantRenderer implements BlockEntityRenderer<GiantCasingBlockEntity
             ps.popPose();
         }
         ps.popPose();
-        GiantFlash.draw(be, lay, ps, buf, pt, yaw);
+        GiantFlash.draw(be, lay, ps, buf, pt);
         ps.popPose();
     }
 

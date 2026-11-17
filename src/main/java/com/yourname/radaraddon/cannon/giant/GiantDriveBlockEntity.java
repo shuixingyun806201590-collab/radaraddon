@@ -1,5 +1,7 @@
 package com.yourname.radaraddon.cannon.giant;
 
+import com.simibubi.create.content.contraptions.ITransformableBlockEntity;
+import com.simibubi.create.content.contraptions.StructureTransform;
 import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -12,7 +14,7 @@ import org.jetbrains.annotations.Nullable;
  * overstressed or not connected). Stress impact per rpm like a mechanical press (heavy machine). Remembers its master as an
  * offset (so a moved gun stays whole). Top-level class.
  */
-public class GiantDriveBlockEntity extends KineticBlockEntity {
+public class GiantDriveBlockEntity extends KineticBlockEntity implements ITransformableBlockEntity {
     /** Create stress impact (SU per rpm) of one power input. */
     public static final float STRESS = 16f;
     /** Offset to the master casing, or null when not formed. */
@@ -32,6 +34,14 @@ public class GiantDriveBlockEntity extends KineticBlockEntity {
     public float calculateStressApplied() {
         this.lastStressApplied = STRESS;
         return STRESS;
+    }
+
+    /** Turned about Y by a contraption: the master offset turns with it. */
+    @Override
+    public void transform(StructureTransform t) {
+        if (!GiantMoved.turnsAboutY(t) || master == null) return;
+        master = GiantMoved.turn(t, master);
+        setChanged();
     }
 
     void redstoneDirty() {

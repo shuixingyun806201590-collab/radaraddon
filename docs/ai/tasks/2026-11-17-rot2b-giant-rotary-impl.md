@@ -1,7 +1,7 @@
 # ROT-2b 巨型转管机炮游戏实现（单独搭接轴 / CBC 火炮底座 / TAOV 结构炮塔）
 
-- 状态：P1 已推（容器真游戏 12 + 3 项过；未 Gradle 编译）；P2 未开始
-- 来源：用户 11-17 看完第 9 轮两种用法后说“开始实现”。设计与规则见 [ROT 卡](2026-11-17-rot1-rotary-cannon.md) §第九轮、`docs/ai/assets/cbc_rotary_cannon_20261117/giant/README_CN.md`、`kit_rules.json`。
+- 状态：P1、P2（CBC 火炮底座 + TAOV 开火 / 补弹）已推；容器真游戏 P1 12 + 3、P2 10 + 2 项过；未 Gradle 编译
+- 来源：用户 11-17 看完第 9 轮两种用法后说“开始实现”；又说用的炮和炮弹（CBCMS 炮管、标准炮弹）在包里很早就有了。设计与规则见 [ROT 卡](2026-11-17-rot1-rotary-cannon.md) §第九轮、`docs/ai/assets/cbc_rotary_cannon_20261117/giant/README_CN.md`、`kit_rules.json`。
 - 执行：Claude Opus 5.5（本会话）
   - 准入：能推 GitHub；容器有 TK-017 真游戏（Forge 47.2.0 + Create 0.5.1.j + CBC 5.8.2 + VS 2.3）；
   - 没有 Gradle 依赖（无 `libs/`），也没有 1.20.1 版 CBCMS：容器测试用替身方块和替身炮弹，只证明我们自己的代码路径。
@@ -34,6 +34,7 @@
   - `rotary_ammo_box`（弹药库，ROT-1 普通版也用这个 ID）。
 - 只有方块：`rotary_giant_barrel_slot`（成型后 CBCMS 炮管的占位，存原方块状态）。
 - 方块实体：`rotary_giant_casing`、`rotary_giant_drive`、`rotary_giant_barrel_slot`、`rotary_ammo_box`。
+- P2 Create 装配体类型：`radaraddon:mounted_giant_rotary_cannon`（`GiantContraptionTypes`，在 `GiantRegistry.register` 里登记）。
 
 ## 3 验收（P1；容器替身跑过算“运行已验（容器）”，CBCMS 真炮弹仍是运行待验）
 1. 放满 36 格外壳 + 主轴 + 炮管 + 供弹器 + 后面接轴的动力输入 → 成型；少东西 → 提示和 `kit_rules.json` 同一句话。
@@ -43,6 +44,15 @@
 5. 存档重进：成型状态、弹药库里的弹、已装进炮膛的弹都在。
 6. 画面：成型后炮管在圆上、四角斜 45°，转子转，闭锁机前后走（截图逐张看）。
 7. Java 规则和美术脚本的 Python 规则对同一批示例给出同样的提示（离线对照）。
+
+## 3b 验收（P2，写在跑之前；容器 CBC 5.8.2 真炮座 + CBCMS 替身）
+1. 炮座横着放（和炮管不同轴）→ 不装，提示转 90°（CBC 自己静默）。
+2. 炮座朝向对、背面给红石 → 整门炮（成型格 + 弹药库）成一个装配体，世界里不剩方块、不掉东西。
+3. 正面给红石 → 不接轴也自己转到 45 rpm，按列开火，一发一弹，炮座上的弹药库按“打出 + 装进炮膛”减少；水平时弹朝炮口方向。
+4. 底座俯仰 +30° → 弹朝上约 30°，从抬高的炮口出。
+5. 停火（炮里和弹药库都留弹）、撤背面红石 → 炮原样落回、仍成型、弹数不变；再给红石能再装。
+6. TAOV 火控器那样同一刻 15→0 的脉冲 → 从静止打一段点射（4 发）后停；TAOV 补弹调用 → 弹进炮座上的弹药库，模拟和实际一致，装配体里存的方块数据同步（拆下不丢）。
+7. 炮在炮座上存档重进 → 仍在炮座上，方块数、炮膛和弹药库弹数不变，还能开火（提交前补的）。
 
 ## 4 进度
 ### P1（11-17）
@@ -71,3 +81,39 @@ P1 已知未做：
 - 供弹器里等待的那发不画；
 - 弹药库没有 GUI（右键装、潜行取、漏斗 / 漏斗口可用）；
 - 没有配方。
+
+### P2（11-17）
+- 炮座：`mixin/cbc/MixinCannonMountGiantAssembly`（`getContraption` RETURN，认炮座接口）→ `MountedGiantContraption`：
+  - 从接口收整门成型炮 + 弹药库，锚在接口，CBC 绕接口中心俯仰；
+  - 转子 / 供弹 / 击发和单独搭共用 `GiantMaster.step`，经 `GiantHost` 分两种：`GiantWorldHost`（世界里）、`GiantMountHost`（装配体里取弹；炮口和方向经装配体实体转到世界，在 VS 船上再走 `VsPhysics`）；
+  - 底座正面红石按住连射；上升沿 / `fireShot` / TAOV 脉冲 = 4 发点射（冷炮约 1.6 s 出第一发；原想的 20 刻点射模拟出 0 发，已改）；
+  - 主外壳、弹药库的方块实体在装配体两端都有，装填 / 开火后 `writeAndSyncSingleBlockData` 写回并发客户端（不加包）。
+- 客户端：
+  - 炮口焰的相机从当前姿态矩阵的逆推（世界、炮座、VS 船通用）；
+  - CBC 粒子经装配体实体转到世界；
+  - 装配体客户端按“炮膛里的弹没了”认开火。
+- 方块实体 `ITransformableBlockEntity`：别的 Create 装置绕 Y 转着放下时转 master 偏移、朝向、占位炮管；镜像 / 侧放不处理（P3）。CBC 炮座拆炮总是原朝向放回。
+- 装配时先查炮座朝向和炮管同轴，不同轴给提示。
+- TAOV（不硬引本模组类）：`MixinCannonMountRackControl` 的本模组装配体名单加一项（可自动控制、散布、射程估计、补弹）；`MountReload.insertAtMountImpl` 遇到巨炮走 `insertShells`。
+- 共享文件只追加：
+  - `mixins.radaraddon.json` 一项；
+  - `MountReload` 4 行；
+  - `MixinCannonMountRackControl` 名单一项。
+
+| 验收 | 结果 |
+|---|---|
+| P2 1–6 | 容器真游戏（`GIANT_MOUNT=1`）10/10 PASS：<br>• 横放提示“炮座朝向和炮管不在一条轴上”；<br>• 装上 76 块（含 11 个弹药库），不掉东西；<br>• 不接轴 45 rpm；15 发 = 造 15 发；弹药库 44 → 25（15 + 4）；平射方向 y 0.00、z −1.00；<br>• +30° 时 y 0.50，出膛高 2.97 格；<br>• 拆下炮里 4 发、弹药库 10 发不变，24 个炮管占位、接口都在；再装 76 块；<br>• 脉冲 4 发后停；补 6 发：模拟 / 实际都剩 0，6 → 12，装配体方块数据里也是 12。<br>截图、录像看过：炮在炮座上照样画转子、炮管、炮口焰；俯仰时焰和烟沿炮膛（`giant/ingame_p2_mount.png`、`.mp4`） |
+| P2 7 | 第二次运行读第一次存下的世界 2/2 PASS：76 块、炮膛 4 发、弹药库 12 发不变；一个脉冲打 4 发；截图照样画在炮座上 |
+| P1 回归 | 同一套改动下 P1 12/12、重载 3/3 仍过；单独搭的炮口焰、烟截图正常 |
+
+P2 仍是运行待验：
+- 整合包 Gradle 编译：`MountReload`、`MixinCannonMountRackControl` 的改动容器里没编（依赖全项目）；
+- TAOV 实机：结构炮塔里装、火控器脉冲、AI 控制、补弹（容器没有 TAOV）；
+- VS 船上的炮座：`VsPhysics` 换算；
+- 有转速的底座：76 块 × 2.5 的重量会不会压爆应力；
+- 包里的 CBC 5.8.3edited、多人、光影。
+
+P2 已知未做：
+- 粘在炮身上的方块不跟炮走；
+- 镜像 / 侧放落地不处理；
+- 倒挂炮座不支持（接口只在炮下面）。

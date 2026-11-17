@@ -1,5 +1,7 @@
 package com.yourname.radaraddon.cannon.giant;
 
+import com.simibubi.create.content.contraptions.AbstractContraptionEntity;
+import com.simibubi.create.content.contraptions.AssemblyException;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
@@ -19,6 +21,8 @@ import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.registries.ForgeRegistries;
+import rbasamoyai.createbigcannons.cannon_control.ControlPitchContraption;
+import rbasamoyai.createbigcannons.cannon_control.contraption.PitchOrientedContraptionEntity;
 
 import java.io.FileWriter;
 import java.io.IOException;
@@ -26,7 +30,10 @@ import java.io.PrintWriter;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 
 /**
  * ROT-2b container real-game driver (-Dgiant.test=true). Builds a giant rotary cannon facing north the way a player would
@@ -39,13 +46,31 @@ import java.util.List;
  *  P5 a second motor at another speed on the other power input -> rotor stops (mismatch); removed -> spins again.
  *  P6 breaking one barrel placeholder -> unformed, the other 23 barrels back as CBCMS blocks, the broken one dropped as its
  *     item, the shells in the loader dropped; placing a barrel there again -> formed again.
+ * With -Dgiant.mount=true instead (P2, CBC cannon mount; the same gun 2 blocks higher, the mount adapter under (0,-2,2), a
+ * real createbigcannons:cannon_mount under that, worked by redstone the way a player does):
+ *  M0 a mount facing east (across the barrels) -> not assembled, the message says to turn it.
+ *  M1 mount facing north + assembly signal -> the whole gun (cells + magazine) is one contraption; nothing left in the world,
+ *     no items dropped.
+ *  M2 fire signal -> the rotor spins up without a shaft (45 rpm), rounds fired, one CBCMS round each, magazine in the
+ *     contraption down by shots + loaded; rounds go north, level.
+ *  M3 mount pitched to +30 -> rounds go up at ~30 deg, from higher up than the level muzzles.
+ *  M4 fire off (shells left), assembly off -> the gun stands again where it was, formed, with the shells it had (loader +
+ *     magazine, both non-empty).
+ *  M5 assembly on again -> assembles again.
+ *  M6 a fire pulse as TAOV's controller sends it (15 then 0 in the same tick) -> exactly a short burst (BURST_ROUNDS) from a
+ *     stopped rotor, then nothing.
+ *  R2 (second run, GIANT_MOUNT=1 GIANT_RELOAD=1): the world saved with the gun on the mount -> still on the mount, same blocks,
+ *     same shells (loader + magazine); a fire pulse still fires a burst.
+ *  M7 TAOV-style reload (MountedGiantContraption.insertShells, what MountReload calls): 6 shells -> simulate and the real
+ *     insert agree, the magazine on the mount grows by min(6, free), and the carried block data match (kept on disassembly).
  * Writes giant-test.log in the game directory; the client probe takes the screenshots and stops the game.
  */
 @Mod.EventBusSubscriber(modid = "radaraddon")
 public final class GiantImplTest {
     static final boolean ON = Boolean.getBoolean("giant.test");
     static final int G = -19;                     // first air above the flat world's grass
-    static final BlockPos O = new BlockPos(0, G + 2, 0);
+    static final boolean MOUNT = Boolean.getBoolean("giant.mount");
+    static final BlockPos O = new BlockPos(0, G + (MOUNT ? 4 : 2), 0);
     static final GiantFrame F = new GiantFrame(O, Direction.NORTH);
     public static volatile String camera = "";
     public static volatile boolean finished;
@@ -104,7 +129,12 @@ public final class GiantImplTest {
 
     static void step(ServerLevel sl, ServerPlayer p) throws Exception {
         if (PHASE2) {
-            reload(sl, p);
+            if (MOUNT) mountReload(sl, p);
+            else reload(sl, p);
+            return;
+        }
+        if (MOUNT) {
+            mount(sl, p);
             return;
         }
         if (tick == 0) {
@@ -266,6 +296,273 @@ public final class GiantImplTest {
             say("GIANT_TEST reload done: " + (RESULTS.size() - fails) + " pass, " + fails + " fail");
             finished = true;
         }
+    }
+
+    // ---------------------------------------------------------------- P2: on a CBC cannon mount
+    static final BlockPos MP = F.pos(0, GiantRules.MOUNT_CY, 2);
+    static int mShots0, mMade0, mMag0, mExpectBlocks, mLoadedOff, mMagOff, mShotsOff, mShots6;
+    static final Set<UUID> SEEN = new HashSet<>();
+    static double levelSum, levelN, levelZ, pitchSum, pitchN, pitchY, levelY;
+
+    static void mount(ServerLevel sl, ServerPlayer p) throws Exception {
+        if (tick == 0) {
+            p.setGameMode(GameType.CREATIVE);
+            p.getAbilities().flying = true;
+            p.onUpdateAbilities();
+            sl.setDayTime(6000);
+            sl.setWeatherParameters(6000, 0, false, false);
+            sl.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DOMOBSPAWNING).set(false, sl.getServer());
+            for (var ent : sl.getEntities((net.minecraft.world.entity.Entity) null, new AABB(O).inflate(64), x -> !(x instanceof ServerPlayer))) ent.discard();
+            look(p, F.point(9, 3, -6), F.point(0, -2, 0));
+        }
+        if (at(1)) {
+            build(sl);
+            put(sl, new GiantCell(0, -1, 0), GiantRegistry.CASING.get().defaultBlockState());
+            sl.setBlock(F.pos(0, -1, 0), GiantCasingBlock.joined(GiantRegistry.CASING.get().defaultBlockState(), sl, F.pos(0, -1, 0)), Block.UPDATE_ALL);
+            put(sl, new GiantCell(0, GiantRules.ADAPTER_CY, 2), GiantRegistry.ADAPTER.get().defaultBlockState());
+            // the mount first (no shaft: the rules want either a shaft or a mount), turned across the barrels for M0
+            sl.setBlock(MP, block("createbigcannons:cannon_mount").defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.EAST),
+                    Block.UPDATE_ALL);
+            GiantForming.tryForm(sl, O, p);
+            GiantCasingBlockEntity m = master(sl);
+            mExpectBlocks = m == null ? -1 : m.layout().cells().size() + 11;
+            GiantScanResult r = GiantScan.scan(sl, O);
+            say("formed " + formed(sl) + " adapterZ " + (m == null ? "-" : m.layout().adapterZ) + "; contraption should hold " + mExpectBlocks + " blocks"
+                    + (r == null ? "; scan null" : "; errors " + r.rules().errors() + " warnings " + r.rules().warnings()));
+        }
+        if (at(2)) {
+            String msg = "";
+            try {
+                Method a = method(sl.getBlockEntity(MP).getClass(), "assemble");
+                a.invoke(sl.getBlockEntity(MP));
+                msg = "(no exception)";
+            } catch (java.lang.reflect.InvocationTargetException ex) {
+                msg = ex.getCause() instanceof AssemblyException ae ? ae.component.getString() : String.valueOf(ex.getCause());
+            }
+            check(contraption(sl) == null && formed(sl) && msg.contains("不在一条轴上"), "M0 mount across the barrels -> not assembled, told to turn it",
+                    "message: " + msg + "; still formed in the world " + formed(sl));
+            sl.setBlock(MP, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+            sl.setBlock(MP, block("createbigcannons:cannon_mount").defaultBlockState(), Block.UPDATE_ALL);
+        }
+        if (at(3)) {
+            say("mount " + sl.getBlockState(MP) + "; assembly signal on (redstone block behind it)");
+            sl.setBlock(MP.south(), Blocks.REDSTONE_BLOCK.defaultBlockState(), Block.UPDATE_ALL);
+        }
+        if (at(4.5)) {
+            MountedGiantContraption c = contraption(sl);
+            int left = 0;
+            for (BlockPos q : BlockPos.betweenClosed(F.pos(-2, -2, -4), F.pos(2, 3, 5)))
+                if (!sl.getBlockState(q).isAir() && !q.equals(MP) && !q.equals(MP.south())) left++;
+            int items = sl.getEntitiesOfClass(ItemEntity.class, new AABB(O).inflate(16)).size();
+            check(c != null && c.getBlocks().size() == mExpectBlocks && c.master() != null && left == 0 && items == 0,
+                    "M1 mount + assembly signal -> the whole gun and magazine on the mount", "contraption " + (c == null ? "none" : c.getBlocks().size() + " blocks, master "
+                            + (c.master() != null) + ", magazine boxes " + c.magazineLocal.size()) + "; blocks left in the world " + left + "; items dropped " + items);
+            cam(p, "m1_on_mount", F.point(9, 2, -5), F.point(0, -1.5, 0));
+        }
+        if (at(5.5)) {
+            MountedGiantContraption c = contraption(sl);
+            mShots0 = c.master().shots;
+            mMade0 = stub("made");
+            mMag0 = mountMagazine(c);
+            say("fire signal on (redstone block in front of the mount); magazine " + mMag0);
+            sl.setBlock(MP.north(), Blocks.REDSTONE_BLOCK.defaultBlockState(), Block.UPDATE_ALL);
+        }
+        if (tick > 110 && tick % 10 == 0 && tick < 330) {
+            MountedGiantContraption c = contraption(sl);
+            GiantCasingBlockEntity m = c == null ? null : c.master();
+            if (m != null) say("mounted: rpm " + m.rpm + " shots " + m.shots + " loaded " + Integer.toBinaryString(m.loadedMask()) + " magazine " + mountMagazine(c)
+                    + " made " + stub("made"));
+        }
+        if (tick > 140 && tick <= 190) sample(sl, false);
+        if (at(8)) cam(p, "m2_mounted_firing", F.point(10, 1, -7), F.point(0, -1, -2));
+        if (at(9.5)) {
+            MountedGiantContraption c = contraption(sl);
+            GiantCasingBlockEntity m = c.master();
+            int shots = m.shots - mShots0, made = stub("made") - mMade0, mag = mountMagazine(c), loaded = Integer.bitCount(m.loadedMask());
+            check(Math.abs(m.rpm) > 44f && shots > 0 && made == shots, "M2 fire signal -> spins up without a shaft, one CBCMS round per shot",
+                    "rotor " + m.rpm + ", shots " + shots + ", rounds made " + made);
+            check(mMag0 - mag == shots + loaded, "M2 magazine on the mount down by shots + shells in the loader",
+                    mMag0 + " -> " + mag + " (shots " + shots + ", in loader " + loaded + ")");
+            double y = levelSum / Math.max(1, levelN), z = levelZ / Math.max(1, levelN);
+            check(levelN > 0 && z < -0.95 && Math.abs(y) < 0.1, "M2 level gun -> rounds go north, level", "rounds seen " + (int) levelN
+                    + ", mean direction y " + String.format("%.3f", y) + " z " + String.format("%.3f", z));
+            setPitch(sl, 30f);
+            say("mount pitched to +30");
+        }
+        if (tick > 195 && tick <= 240) sample(sl, true);
+        if (at(11.2)) cam(p, "m3_pitched_firing", F.point(12, 0, 1), F.point(0, 1, -3));
+        if (at(12)) {                                               // fire off with shells left in the loader and the magazine
+            double y = pitchSum / Math.max(1, pitchN), sy = pitchY / Math.max(1, pitchN), ly = levelY / Math.max(1, levelN);
+            check(pitchN > 0 && y > 0.4 && y < 0.6 && sy > ly + 1.5, "M3 pitched +30 -> rounds go up ~30 deg from the raised muzzles",
+                    "rounds seen " + (int) pitchN + ", mean direction y " + String.format("%.3f", y) + " (sin 30 = 0.5), mean spawn height "
+                            + String.format("%.2f", sy) + " vs level " + String.format("%.2f", ly));
+            sl.setBlock(MP.north(), Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+        }
+        if (at(14)) {
+            MountedGiantContraption c = contraption(sl);
+            GiantCasingBlockEntity m = c.master();
+            mShotsOff = m.shots;
+            mLoadedOff = Integer.bitCount(m.loadedMask());
+            mMagOff = mountMagazine(c);
+            say("fire off; on the mount: loaded " + mLoadedOff + ", magazine " + mMagOff + "; assembly signal off");
+            sl.setBlock(MP.south(), Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+        }
+        if (at(15.5)) {
+            GiantCasingBlockEntity m = master(sl);
+            int slots = 0;
+            for (int z = -1; z >= -3; z--)
+                for (int[] s : GiantRules.SLOTS) if (sl.getBlockState(F.pos(s[0], s[1], z)).getBlock() instanceof GiantBarrelSlotBlock) slots++;
+            int items = sl.getEntitiesOfClass(ItemEntity.class, new AABB(O).inflate(16)).size();
+            boolean adapter = sl.getBlockState(F.pos(0, GiantRules.ADAPTER_CY, 2)).getBlock() instanceof GiantAdapterBlock;
+            check(contraption(sl) == null && formed(sl) && m != null && mLoadedOff > 0 && mMagOff > 0 && Integer.bitCount(m.loadedMask()) == mLoadedOff && magazine(sl) == mMagOff
+                            && slots == 24 && adapter && items == 0,
+                    "M4 fire off + assembly off -> the gun stands again, formed, same shells", "formed " + formed(sl) + ", loaded "
+                            + (m == null ? -1 : Integer.bitCount(m.loadedMask())) + "/" + mLoadedOff + ", magazine " + magazine(sl) + "/" + mMagOff
+                            + ", placeholders " + slots + ", adapter " + adapter + ", items " + items);
+            cam(p, "m4_back_on_the_ground", F.point(9, 2, -5), F.point(0, -1.5, 0));
+            sl.setBlock(MP.south(), Blocks.REDSTONE_BLOCK.defaultBlockState(), Block.UPDATE_ALL);
+        }
+        if (at(17)) {
+            MountedGiantContraption c = contraption(sl);
+            check(c != null && c.getBlocks().size() == mExpectBlocks, "M5 assembly on again -> assembles again", c == null ? "none" : c.getBlocks().size() + " blocks");
+        }
+        if (at(17.5)) {
+            MountedGiantContraption c = contraption(sl);
+            mShots6 = c.master().shots;
+            Object mount = sl.getBlockEntity(MP);
+            c.onRedstoneUpdate(sl, entity(sl), true, 15, (ControlPitchContraption) mount);
+            c.onRedstoneUpdate(sl, entity(sl), true, 0, (ControlPitchContraption) mount);
+            say("fire pulse 15 -> 0 in one tick (TAOV CannonControllerBlockEntity.triggerFire); rotor " + c.master().rpm);
+        }
+        if (at(21.5)) {
+            MountedGiantContraption c = contraption(sl);
+            int shots = c.master().shots - mShots6;
+            check(shots == MountedGiantContraption.BURST_ROUNDS && !c.firing, "M6 one fire pulse -> a short burst, then stops",
+                    shots + " rounds (burst " + MountedGiantContraption.BURST_ROUNDS + "), rotor now " + c.master().rpm);
+            int before = mountMagazine(c), free = 11 * GiantAmmoBoxBlockEntity.CAPACITY - before;
+            ItemStack six = new ItemStack(block("cbcmoreshells:normal_he_shell"), 6);
+            int sim = c.insertShells(entity(sl), six.copy(), true).getCount();
+            int real = c.insertShells(entity(sl), six.copy(), false).getCount();
+            int after = mountMagazine(c), inInfo = 0;
+            for (BlockPos q : c.magazineLocal) {
+                var info = c.getBlocks().get(q);
+                if (info != null && info.nbt() != null) inInfo += info.nbt().getCompound("Shells").getList("Items", 10).size();
+            }
+            check(sim == real && real == Math.max(0, 6 - free) && after == before + Math.min(6, free) && inInfo == after,
+                    "M7 reload into the mounted magazine (what TAOV's reload calls)", "free " + free + ", left simulate " + sim + " / real " + real
+                            + ", magazine " + before + " -> " + after + ", in the carried block data " + inInfo);
+        }
+        if (at(22.5)) {
+            String saved = mountState(sl);
+            try (PrintWriter w = new PrintWriter(new FileWriter("giant-mount-phase1.txt", false))) {
+                w.println(saved);
+            }
+            say("state before saving (on the mount): " + saved);
+            int fails = 0;
+            for (String r : RESULTS) if (r.startsWith("FAIL")) fails++;
+            say("GIANT_TEST mount done: " + (RESULTS.size() - fails) + " pass, " + fails + " fail");
+            finished = true;
+        }
+    }
+
+    static String mountState(ServerLevel sl) throws Exception {
+        MountedGiantContraption c = contraption(sl);
+        GiantCasingBlockEntity m = c == null ? null : c.master();
+        return "blocks=" + (c == null ? -1 : c.getBlocks().size()) + " loaded=" + (m == null ? -1 : Integer.bitCount(m.loadedMask()))
+                + " magazine=" + (c == null ? -1 : mountMagazine(c));
+    }
+
+    /** GIANT_MOUNT=1 GIANT_RELOAD=1: the world saved with the gun on the mount, loaded again. */
+    static void mountReload(ServerLevel sl, ServerPlayer p) throws Exception {
+        if (tick == 0) look(p, F.point(9, 2, -5), F.point(0, -1.5, 0));
+        if (tick == 60) {
+            String before = java.nio.file.Files.readString(java.nio.file.Path.of("giant-mount-phase1.txt")).trim(), now = mountState(sl);
+            check(before.equals(now) && !before.contains("loaded=0") && !before.contains("magazine=0") && !before.contains("=-1"),
+                    "R2 saved on the mount and loaded again: same gun, same shells", "before " + before + " | after " + now);
+            MountedGiantContraption c = contraption(sl);
+            if (c != null && c.master() != null) {
+                mShots6 = c.master().shots;
+                Object mount = sl.getBlockEntity(MP);
+                c.onRedstoneUpdate(sl, entity(sl), true, 15, (ControlPitchContraption) mount);
+                c.onRedstoneUpdate(sl, entity(sl), true, 0, (ControlPitchContraption) mount);
+            }
+            cam(p, "m5_reloaded_on_mount", F.point(9, 2, -5), F.point(0, -1.5, 0));
+        }
+        if (tick == 150) {
+            MountedGiantContraption c = contraption(sl);
+            int shots = c == null || c.master() == null ? -1 : c.master().shots - mShots6;
+            check(shots == MountedGiantContraption.BURST_ROUNDS, "R2 fires after the reload", shots + " rounds from one pulse");
+        }
+        if (tick == 170) {
+            int fails = 0;
+            for (String r : RESULTS) if (r.startsWith("FAIL")) fails++;
+            say("GIANT_TEST mount reload done: " + (RESULTS.size() - fails) + " pass, " + fails + " fail");
+            finished = true;
+        }
+    }
+
+    /** Rounds spawned since the last call: mean direction and spawn height. */
+    static void sample(ServerLevel sl, boolean pitched) {
+        for (net.minecraft.world.entity.Entity e : sl.getEntities((net.minecraft.world.entity.Entity) null, new AABB(O).inflate(48),
+                x -> x.getClass().getSimpleName().equals("StubShellProjectile"))) {
+            if (!SEEN.add(e.getUUID()) || e.tickCount > 1) continue;
+            Vec3 d = e.getDeltaMovement().normalize();
+            if (pitched) {
+                pitchSum += d.y;
+                pitchY += e.getY();
+                pitchN++;
+            } else {
+                levelSum += d.y;
+                levelZ += d.z;
+                levelY += e.getY();
+                levelN++;
+            }
+        }
+    }
+
+    static PitchOrientedContraptionEntity entity(ServerLevel sl) throws Exception {
+        Object be = sl.getBlockEntity(MP);
+        return be == null ? null : (PitchOrientedContraptionEntity) field(be.getClass(), "mountedContraption").get(be);
+    }
+
+    static MountedGiantContraption contraption(ServerLevel sl) throws Exception {
+        Object be = sl.getBlockEntity(MP);
+        if (be == null) return null;
+        Field f = field(be.getClass(), "mountedContraption");
+        Object e = f.get(be);
+        return e instanceof AbstractContraptionEntity ace && ace.getContraption() instanceof MountedGiantContraption c ? c : null;
+    }
+
+    static int mountMagazine(MountedGiantContraption c) {
+        int n = 0;
+        for (BlockPos q : c.magazineLocal) if (c.presentBlockEntities.get(q) instanceof GiantAmmoBoxBlockEntity b) n += b.count();
+        return n;
+    }
+
+    static void setPitch(ServerLevel sl, float deg) throws Exception {
+        Object be = sl.getBlockEntity(MP);
+        be.getClass().getMethod("setPitch", float.class).invoke(be, deg);
+    }
+
+    static Field field(Class<?> k, String name) {
+        for (; k != null; k = k.getSuperclass())
+            try {
+                Field f = k.getDeclaredField(name);
+                f.setAccessible(true);
+                return f;
+            } catch (NoSuchFieldException ignored) {
+            }
+        throw new IllegalStateException("no field " + name);
+    }
+
+    static Method method(Class<?> k, String name) {
+        for (; k != null; k = k.getSuperclass())
+            for (Method m : k.getDeclaredMethods())
+                if (m.getName().equals(name) && m.getParameterCount() == 0) {
+                    m.setAccessible(true);
+                    return m;
+                }
+        throw new IllegalStateException("no method " + name);
     }
 
     static void build(ServerLevel sl) {

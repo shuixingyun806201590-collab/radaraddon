@@ -6,12 +6,10 @@ import com.yourname.radaraddon.cannon.giant.GiantCasingBlockEntity;
 import com.yourname.radaraddon.cannon.giant.GiantColumn;
 import com.yourname.radaraddon.cannon.giant.GiantLayout;
 import com.yourname.radaraddon.cannon.giant.GiantMaster;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
@@ -21,7 +19,8 @@ import org.joml.Vector3f;
  * ROT-2b muzzle effects we draw ourselves (as approved in the showcase, user 11-17): per round a pixel star flash, a flame
  * tongue and a glow, fading over 0.12 s, and a shock ring expanding across the bore. Textures in
  * {@code textures/fx/rotary_giant/} (tools/ai/rotary/realgame/fx_textures.py.txt + the ring formula). Called by
- * {@link GiantRenderer} in the gun's axis frame (already turned to the gun's facing). Top-level class (render).
+ * {@link GiantRenderer} in the gun's axis frame (already turned to the gun's facing; on a CBC mount Create's contraption
+ * renderer has turned it with the mount too). Top-level class (render).
  */
 public final class GiantFlash {
     static final ResourceLocation[] FLASH = new ResourceLocation[4];
@@ -39,15 +38,15 @@ public final class GiantFlash {
         return new ResourceLocation("radaraddon", "textures/fx/rotary_giant/" + n + ".png");
     }
 
-    static void draw(GiantCasingBlockEntity be, GiantLayout lay, PoseStack ps, MultiBufferSource buf, float pt, float yawDeg) {
+    static void draw(GiantCasingBlockEntity be, GiantLayout lay, PoseStack ps, MultiBufferSource buf, float pt) {
         if (be.getLevel() == null || be.recentShots.isEmpty()) return;
-        Minecraft mc = Minecraft.getInstance();
         long now = be.getLevel().getGameTime();
-        Vec3 camWorld = mc.gameRenderer.getMainCamera().getPosition();
-        Vec3 rel = camWorld.subtract(Vec3.atCenterOf(be.getBlockPos()));
-        double yr = Math.toRadians(yawDeg);                       // world -> gun axis frame (undo the renderer's yaw)
-        Vector3f cp = new Vector3f((float) (rel.x * Math.cos(yr) - rel.z * Math.sin(yr)), (float) rel.y, (float) (rel.x * Math.sin(yr) + rel.z * Math.cos(yr)));
-        Quaternionf cam = new Quaternionf().rotationY((float) -yr).mul(mc.getEntityRenderDispatcher().cameraOrientation());
+        // The camera in the gun's axis frame: the pose maps this frame to view space (camera at the origin, looking down -z),
+        // whatever turned it on the way (the gun's facing, a CBC mount's yaw / pitch, a VS ship), so its inverse brings the
+        // camera's position and axes back here.
+        Matrix4f inv = new Matrix4f(ps.last().pose()).invert();
+        Vector3f cp = inv.transformPosition(new Vector3f());
+        Quaternionf cam = inv.getNormalizedRotation(new Quaternionf());
         int fire = lay.feedDeg() + 180;
         double a = Math.toRadians(fire);
         Vector3f dir = new Vector3f(0, 0, -1);

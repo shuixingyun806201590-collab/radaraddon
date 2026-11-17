@@ -186,14 +186,12 @@ CBCMS_JAR=<cbcmoreshells jar> CBC_JAR=<createbigcannons jar> CREATE_JAR=<create 
 - **弹药库方块**：沿用普通版弹药箱 `rotary_ammo_box` 的模型和贴图（`../game_json/` 的 multipart，见上一级 README），这里不另导出；炮身上的弹药库不显示顶部出弹口。
 
 ## 没做 / 待定
-- 游戏里实现（ROT-2b，未开始）。炮座模式的路线，照项目里已有的写法：
-  - `MixinCannonMountRackAssembly` 在 `CannonMountBlockEntity.getContraption` 的 RETURN 认炮座接口，返回自己的 `AbstractMountedCannonContraption`；
-  - 它从接口出发收整门成型的炮，包括 CBCMS 炮管、弹药库和粘在炮上的方块；
-  - TAOV 的补弹 / 散布钩子沿用 `MixinCannonMountRackControl` 的写法（不能硬引本模组类）。
-  - 要实机验的：成型装弹机的方块实体在装配体里能不能照样画转子；整门炮的“重量”给多少才不把底座应力压爆；装不上时给提示（CBC 自己是静默的）。
+- 游戏里实现见 [ROT-2b 卡](../../../tasks/2026-11-17-rot2b-giant-rotary-impl.md)：P1 单独搭、P2 CBC 火炮底座 + TAOV 开火 / 补弹已做，容器真游戏测过（`ingame_p1_test.*`、`ingame_p2_mount.*`）。还没做：
+  - 粘在炮身上的其它方块不跟炮走（TAOV 炮塔外壳由 companion 带，不受影响）；
+  - 整门炮给底座的“重量”（方块数 × 2.5）没在有转速的底座上验过应力。
 - 单独搭的成型 / 组装：成型的触发方式；拆装掉落；成型时炮管从格子正中挪到圆上、四角转 45° 怎么呈现。
 - 弹药库怎么装弹（右键、漏斗 / 漏斗口、动力臂）；每块 4 发是否够用，要不要做大容量版本；和普通版弹药箱是同一个方块还是另起一个“标准炮弹弹药库”。
 - 射速 / 威力是否沿用 CBCMS 细 / 宽 / 超宽的差别（它的说明：细炮快但弱、超宽强但慢）。
 - CBCMS 模型尺寸按 1.21.1 版 3.0.7 做；包里 1.20.1 版 0.3.7（编译用 0.2.23）要用实际 jar 重跑一次对照。
 - 装弹机长度固定 4 格。动力定为 Create 传动轴（第 9 轮）；转子 45 rpm 封顶、红石当扳机是这轮的默认，可以改。
-- 未做：钢架方块；Blockbench 图形界面往返；游戏内渲染。
+- 未做：钢架方块；Blockbench 图形界面往返。

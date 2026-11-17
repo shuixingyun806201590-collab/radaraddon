@@ -1,13 +1,13 @@
 #!/bin/bash
 # One ROT-2b container real-game run (TK-017): fresh copy of the flat world, own Xvfb :97, software GL; the driver
 # (-Dgiant.test=true) builds, forms, drives, fires, jams, breaks and re-forms the gun; screenshots giant-*.png.
-# Env: RG. Optional GIANT_VIDEO=1 records $RG/giantimpl.mp4.
+# Env: RG. Optional GIANT_VIDEO=1 records $RG/giantimpl.mp4; GIANT_MOUNT=1 runs the CBC cannon mount scenario (M0-M5) instead.
 RG=${RG:?}
 cd $RG/game
 if [ -n "$GIANT_RELOAD" ]; then              # second run on the world the first run saved
   rm -rf screenshots giant-test.log logs/latest.log; rm -f saves/giant/session.lock
 else
-  rm -rf saves/giant screenshots giant-test.log giant-cbcms.log giant-phase1.txt logs/latest.log
+  rm -rf saves/giant screenshots giant-test.log giant-cbcms.log giant-phase1.txt giant-mount-phase1.txt logs/latest.log
   mkdir -p saves && cp -r $RG/server/world saves/giant && rm -f saves/giant/session.lock
 fi
 mkdir -p $RG/mods-off && for m in mods/*.jar; do case $m in *create-*|*createbigcannons*|*kotlinforforge*|*valkyrienskies*) ;; *) mv $m $RG/mods-off/;; esac; done
@@ -30,6 +30,7 @@ fov:0.25
 guiScale:2
 OPT
 RELOAD=; [ -n "$GIANT_RELOAD" ] && RELOAD=" -Dgiant.reload=true"
+[ -n "$GIANT_MOUNT" ] && RELOAD="$RELOAD -Dgiant.mount=true"
 sed -e "s/-Dlance.test=true/-Dgiant.test=true$RELOAD/" -e 's/-Dlance.end=[^ ]*//' -e 's/quickPlaySingleplayer lance/quickPlaySingleplayer giant/' $RG/launch.sh > $RG/launch-giant.sh
 export JAVA_TOOL_OPTIONS=
 Xvfb :97 -screen 0 1280x720x24 -nolisten tcp > $RG/xvfb.log 2>&1 &

@@ -5,7 +5,8 @@
 #     CBCMS_JAR (3.0.7, read only, container only);
 #  2. giantimpl.jar (modid radaraddon): the REAL sources of src/main/java/com/yourname/radaraddon/cannon/giant/** and
 #     compat/cbcms/CbcMsGiantShell + CbcMsDualProps, the real resources (blockstates, models, textures, loot tables, lang),
-#     plus stubs/*.java.txt (mod class, VS2ReflectionHelper / CbcMsDualCannonProbe stand-ins, the scripted driver).
+#     plus stubs/*.java.txt (mod class, VS2ReflectionHelper / VsPhysics / CbcMsDualCannonProbe stand-ins, the scripted driver);
+#     P2: the real mixin/cbc/MixinCannonMountGiantAssembly with its own mixins.radaraddon.json (manifest MixinConfigs).
 # Env: RG (TK-017 workdir), CBCMS_JAR; optional REPO. Output: $T/giantimpl.jar, $T/cbcms-stub.jar (SRG names).
 set -e
 export JAVA_TOOL_OPTIONS=
@@ -87,6 +88,7 @@ SRC=$REPO/src/main/java/com/yourname/radaraddon
 mkdir -p $T/src/real
 cp -r $SRC/cannon/giant $T/src/real/
 mkdir -p $T/src/real/compat && cp $SRC/compat/cbcms/CbcMsGiantShell.java $SRC/compat/cbcms/CbcMsDualProps.java $T/src/real/compat/
+mkdir -p $T/src/real/mixin && cp $SRC/mixin/cbc/MixinCannonMountGiantAssembly.java $T/src/real/mixin/
 for f in $HERE/stubs/*.java.txt; do cp $f $T/src/$(basename $f .txt); done
 $J/javac --release 17 -nowarn -encoding UTF-8 -proc:none -cp "$CP:$T/stub/out" -d $T/out $(find $T/src -name "*.java") 2>&1 | grep -v "^Note:" || true
 test -f $T/out/com/yourname/radaraddon/cannon/giant/GiantMaster.class
@@ -126,6 +128,8 @@ ordering="BEFORE"
 side="BOTH"
 TOML
 printf '{"pack":{"description":"giant impl test","pack_format":15}}' > $T/jar/pack.mcmeta
-(cd $T/jar && $J/jar cf ../giantimpl-official.jar .)
+cp $HERE/mixins.radaraddon.json.txt $T/jar/mixins.radaraddon.json
+printf 'Manifest-Version: 1.0\nMixinConfigs: mixins.radaraddon.json\n' > $T/manifest.txt
+(cd $T/jar && $J/jar cfm ../giantimpl-official.jar ../manifest.txt .)
 $FART --input $T/giantimpl-official.jar --output $T/giantimpl.jar --names $RG/official2srg.tsrg --lib $RG/mcdev/mc-forge-official.jar --lib $T/cbcms-stub-official.jar $LIBS 2>&1 | tail -1
 ls -la $T/giantimpl.jar $T/cbcms-stub.jar
