@@ -1,0 +1,52 @@
+package com.yourname.radaraddon.grapple;
+
+import com.yourname.radaraddon.vehicle.wheel.WheelVec;
+import javax.annotation.Nullable;
+
+/**
+ * GRP-1: one grapple rope as the server's main thread keeps it (main thread only, never saved - ropes do not outlive a
+ * restart, user decision 4). End A is the cannon's end, end B the hook's; each is a ship id plus its shipyard point, or
+ * ship 0 plus a world point (ground). Winch state, which ship computes it now, cached world points of fixed ship ends,
+ * and timing for {@code /radar_grapple list}. Top-level class.
+ */
+public final class GrappleTether {
+	public final long id;
+	public final String dimension;
+	public final long shipA;
+	public final WheelVec localA;
+	public final long shipB;
+	public final WheelVec localB;
+	public final String kind;
+	public double length;
+	public double speed;
+	public double tmax;
+	public double distance;
+	/** Ship whose physics computes the rope now (0: nobody / handover gap). */
+	public long computeShip;
+	@Nullable
+	public WheelVec worldA, worldB;
+	public boolean wasFixedA, wasFixedB;
+	public boolean log;
+	/** Main-thread cost (ns) and the physics step's cost (µs) seen in reports: sums, counts, maxima. */
+	public long mainNsSum, mainNsMax, mainCount;
+	public double physUsSum, physUsMax;
+	public long physCount, lastReportNanos;
+
+	public GrappleTether(long id, String dimension, long shipA, WheelVec localA, long shipB, WheelVec localB, double length,
+			double tmax, String kind) {
+		this.id = id;
+		this.dimension = dimension;
+		this.shipA = shipA;
+		this.localA = localA;
+		this.shipB = shipB;
+		this.localB = localB;
+		this.length = length;
+		this.distance = length;
+		this.tmax = tmax;
+		this.kind = kind;
+	}
+
+	public boolean touches(long ship) {
+		return ship > 0 && (shipA == ship || shipB == ship);
+	}
+}

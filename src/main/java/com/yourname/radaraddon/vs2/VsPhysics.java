@@ -358,8 +358,8 @@ public final class VsPhysics {
       return ids;
    }
 
-   /** VS 侧当前是否 static（读不到按 false）。 */
-   static boolean isStaticNow(@Nullable Object ship) {
+   /** VS 侧当前是否 static（读不到按 false）。GRP-1 钩锁绳用它判"固定端"，故公开。 */
+   public static boolean isStaticNow(@Nullable Object ship) {
       if (ship == null) return false;
       Method m = ReflectCache.publicMethod(ship.getClass(), "isStatic");
       if (m == null) return false;
@@ -613,6 +613,12 @@ public final class VsPhysics {
    @Nullable
    public static VsDeckInducer deckController(@Nullable Object ship) {
       return VsDeckInducer.getOrCreate(ship);
+   }
+
+   /** GRP-1：钩锁绳两端的船挂这个（发布带逆惯量的快照、收反作用力、算分给本船的绳）；业务代码只经此取得。 */
+   @Nullable
+   public static VsTetherInducer tetherController(@Nullable Object ship) {
+      return VsTetherInducer.getOrCreate(ship);
    }
 
    /** SH-2：舰船 AI 一体核心的舵机物理（VsHelmInducer，物理线程）；舰船 AI 只经此取得。 */
