@@ -81,6 +81,16 @@ public final class VsPhysics {
 		}
 	}
 
+	/** LIMB-4: a world point in the shipyard (the simulation transform's inverse; LimbArmor's shot line into the ship). */
+	@Nullable
+	public static Vec3 pointToLocal(Object ship, Vec3 world, boolean render) {
+		if (!(ship instanceof Ship s) || world == null) {
+			return null;
+		}
+		org.joml.Vector3d l = s.getTransform().getWorldToShip().transformPosition(new org.joml.Vector3d(world.x, world.y, world.z));
+		return new Vec3(l.x, l.y, l.z);
+	}
+
 	public static boolean wake(@Nullable Object ship) {
 		return ship != null;
 	}
