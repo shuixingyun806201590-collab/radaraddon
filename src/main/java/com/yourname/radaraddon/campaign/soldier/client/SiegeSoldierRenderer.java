@@ -30,7 +30,7 @@ import net.minecraft.util.Mth;
  */
 public final class SiegeSoldierRenderer extends EntityRenderer<SiegeSoldier> {
     /** Soldier models present in the resources (set on each resource reload). */
-    static final java.util.Set<String> AVAILABLE = new java.util.HashSet<>();
+    static final boolean[][] AVAILABLE = new boolean[SoldierKind.COUNT][SoldierPose.LAST + 1];
 
     public SiegeSoldierRenderer(EntityRendererProvider.Context context) {
         super(context);
@@ -38,14 +38,14 @@ public final class SiegeSoldierRenderer extends EntityRenderer<SiegeSoldier> {
         // built on every resource (re)load: say whether the soldier art is there, and start parsing it off the render thread
         java.util.List<String> missing = new java.util.ArrayList<>();
         int found = 0, extra = 0;
-        AVAILABLE.clear();
+        for (boolean[] row : AVAILABLE) java.util.Arrays.fill(row, false);
         for (int k = 0; k < SoldierKind.COUNT; k++)
             for (int p = SoldierPose.HOLD; p <= SoldierPose.LAST; p++) {
                 String id = SoldierKind.model(k, p);
                 if (SoldierKind.launcher(k) && p == SoldierPose.RELOAD) continue;   // launchers show hold for reload
                 boolean json = context.getResourceManager().getResource(new ResourceLocation("radaraddon", "sam_models/" + id + ".json")).isPresent();
                 boolean png = context.getResourceManager().getResource(SamModels.texture(id)).isPresent();
-                if (json && png) { AVAILABLE.add(id); SamModels.ready(id); if (p <= SoldierPose.RELOAD) found++; else extra++; }
+                if (json && png) { AVAILABLE[k][p] = true; SamModels.ready(id); if (p <= SoldierPose.RELOAD) found++; else extra++; }
                 // SOLDIER-4A: a new pose without art is not an error (drawn as its fallback) and is never loaded
                 else if (p <= SoldierPose.RELOAD) missing.add(id + (json ? "" : " json") + (png ? "" : " png"));
             }
@@ -88,7 +88,7 @@ public final class SiegeSoldierRenderer extends EntityRenderer<SiegeSoldier> {
         int kind = soldier.kind();
         float since = soldier.tickCount - soldier.clientChanged() + partial;
         int want = soldier.clientPose(), before = soldier.clientBefore();
-        boolean own = AVAILABLE.contains(SoldierKind.model(kind, want));
+        boolean own = AVAILABLE[SoldierKind.clamp(kind)][SoldierPose.clamp(want)];
         int drawPose = own ? want : SoldierPose.fallback(want);
         boolean still = soldier.walkAnimation.speed() < 0.01f;
         float[] f = SoldierPose.frame(drawPose, own ? before : SoldierPose.fallback(before), since, soldier.tickCount + partial,
@@ -102,8 +102,10 @@ public final class SiegeSoldierRenderer extends EntityRenderer<SiegeSoldier> {
             pose.mulPose(Axis.ZP.rotationDegrees(Math.min(1f, d) * 90f));
         }
         if (!own && SoldierPose.flat(want)) {
-            // fallback prone: lay the standing model face down, centred on the collision box, lowest point on the ground
-            pose.translate(0, 0.25, 0.95);
+            // fallback prone: lay the standing model face down, centred on the collision box; lifted by the body's front depth
+            // (head front about 0.375 ahead of the feet) so the body rests on the ground; the held weapon reaches further and dips
+            // into it - the real prone art (SOLDIER-4F) fixes that
+            pose.translate(0, 0.4, 0.95);
             pose.mulPose(Axis.XP.rotationDegrees(-90f));
         } else if (!own && want == SoldierPose.CROUCH) {
             pose.scale(1f, 0.8f, 1f);

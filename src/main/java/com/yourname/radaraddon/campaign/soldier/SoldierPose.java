@@ -65,7 +65,8 @@ public final class SoldierPose {
         before = clamp(before);
         since = Math.max(0, since);
         // SOLDIER-4A: back to aim from a hand sign / throw: the weapon never came down - straight to shouldered
-        if (pose == AIM && (before == SIGNAL || before == THROW)) return new float[]{AIM, SHOULDERED};
+        // (AIM after AIM only happens in the renderer's fallback for SIGNAL / THROW: same rule)
+        if (pose == AIM && (before == SIGNAL || before == THROW || before == AIM)) return new float[]{AIM, SHOULDERED};
         if (pose == AIM) return new float[]{AIM, since < RAISE_END ? since : SHOULDERED};
         if (before == AIM) {
             float lower = pose == RELOAD ? LOWER_FAST : LOWER;

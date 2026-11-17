@@ -19,6 +19,8 @@ public final class SoldierDuck {
     /** A blast at x, y, z. Returns true when this started a new duck (the squad calls ARTY). */
     public boolean blast(long now, double bx, double by, double bz) {
         boolean fresh = !active(now) || kind != BLAST;
+        // a blast taking over an aircraft duck: the aircraft cool-down still starts from that duck (no fresh 400 after the blast)
+        if (fresh && active(now) && kind == AIR) airCoolUntil = Math.max(airCoolUntil, Math.max(until, now + BLAST_HOLD) + AIR_COOLDOWN);
         if (fresh) { kind = BLAST; first = now; serial++; x = bx; y = by; z = bz; }
         until = Math.min(first + MAX, Math.max(until, now + BLAST_HOLD));
         return fresh;

@@ -82,6 +82,35 @@ public final class SoldierShout {
         return now;
     }
 
+    /**
+     * The line a state change calls for (SOLDIER-4A #1 #5 #9): moving up - the flank (odd member) "flanking", the others
+     * "moving"; a reload with a squad mate within 8 blocks. NONE otherwise.
+     */
+    public static int forState(int before, int after, int member, boolean mateWithin8) {
+        if (after == SoldierBrain.ADVANCE && before != SoldierBrain.ADVANCE) return member % 2 == 1 ? FLANK : MOVING;
+        if (after == SoldierBrain.RELOAD && before != SoldierBrain.RELOAD && mateWithin8) return RELOAD;
+        return NONE;
+    }
+
+    /** The answer a line gets from the nearest covering squad mate (MOVING -> COVERING), or NONE. */
+    public static int answer(int line) {
+        return line == MOVING ? COVERING : NONE;
+    }
+
+    /** The flanker reached its spot (within 2 blocks): "in position". */
+    public static boolean inPosition(int member, double distToSpot) {
+        return member % 2 == 1 && distToSpot <= 2;
+    }
+
+    /** Index of the nearest distance within range (the squad mate who calls "man down", 24 blocks), or -1. */
+    public static int nearestWithin(double[] dist, double range) {
+        int best = -1;
+        for (int i = 0; i < dist.length; i++) if (dist[i] <= range && (best < 0 || dist[i] < dist[best])) best = i;
+        return best;
+    }
+
+    public static final double MAN_DOWN_RANGE = 24, RELOAD_MATE = 8;
+
     public static long[] fresh() {
         long[] u = new long[COUNT];
         java.util.Arrays.fill(u, Long.MIN_VALUE / 2);

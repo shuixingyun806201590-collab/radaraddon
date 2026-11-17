@@ -36,8 +36,27 @@ public final class SoldierThreats {
         return dx * dx + dy * dy + dz * dz <= BLAST_RANGE * BLAST_RANGE;
     }
 
-    public static boolean airQualifies(double horizontal, double agl, boolean campaignOwn) {
-        return !campaignOwn && horizontal <= AIR_RANGE && agl >= MIN_AGL && agl < MAX_AGL;
+    /** Campaign hulls never reach here (CampaignCiws.pickAir skips them). */
+    public static boolean airQualifies(double horizontal, double agl) {
+        return horizontal <= AIR_RANGE && agl >= MIN_AGL && agl < MAX_AGL;
+    }
+
+    /** The campaign's own fire does not make its soldiers duck: a soldier's round / missile, or one stamped CampaignSource. */
+    public static boolean ownSource(boolean fromSoldier, boolean stampedCampaign) {
+        return fromSoldier || stampedCampaign;
+    }
+
+    /** Does this soldier follow its squad's duck: the shoulder SAM not for aircraft; one hit directly (not by a blast) leaves it. */
+    public static boolean follows(int duckKind, boolean antiAir, boolean leftByHit) {
+        return duckKind != NONE && !(duckKind == AIR && antiAir) && !leftByHit;
+    }
+
+    public static final int PHASE_PRONE = 0, PHASE_RUN = 1, PHASE_STAY = 2;
+
+    /** Blast duck phase for a soldier: flat for proneLen ticks, then running to cover for RUN ticks, then staying put. */
+    public static int phase(long sinceStart, int proneLen) {
+        if (sinceStart < proneLen) return PHASE_PRONE;
+        return sinceStart - proneLen <= RUN ? PHASE_RUN : PHASE_STAY;
     }
 
     public static int prone(Random rng) {

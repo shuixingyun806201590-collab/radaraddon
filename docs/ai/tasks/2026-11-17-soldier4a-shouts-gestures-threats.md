@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：待审（代码 r1 已推，未编译；离线测试过；游戏内运行待验）；难度项用户 11-17 已拍板（见第 7 段）
+- 状态：待复审（代码 r2 按审查修完，未编译；离线测试过；游戏内运行待验）；难度项用户 11-17 已拍板（见第 7 段）
 - 来源：策划卡 [PL-022](../plans/PL-022-infantry-drama-friendly-20261117.md)：第 3 段 #1 #3 #5 #9 #11（只剩喊话）#14 #15，以及通用约定
 - 执行：soldier 会话（session_01AcTM7NHRCTVq31fGTHdZyN），Claude Opus 5.5 / 高；允许替代：无
 - 准入：能推送 GitHub；能跑 `tools/ai/test_soldier_rules.py`；按 TK-017 能在容器里起真游戏。做不到的部分交整合会话或用户转派，不自己派。
@@ -252,6 +252,31 @@
   - SIEGE：`test_siege_air_entry` / `air_trace` / `glue` / `hud_cache` / `rules` / `tanks`（4503 项）全过。`test_siege_tank_rebuild` 编译失败（`CampaignGroundTanks` 找不到 `CampaignContestGround`），在基线 b76003c7 上一样失败，是已有问题、与本卡无关，已报整合会话。
 - **游戏内运行**：待验。需要能构建完整 jar 的机器按 `tools/ai/soldier/realgame/README.md` 跑：喊话、TNT、CBC 走哪个分支、低空飞机、spark 改动前后各 3 次。`RAYS_PER_TICK` 先保持 48，按实跑的 P95 再定。
 
+**r2（按代码审查修，11-17）**：
+- 高 1：`SoldierSense.seen = (aim != null)`，DUCK 改按 `!seen` 判断。RPG 兵只有要轰的旧位置 `shellAt` 时仍会躲。
+- 高 2：`overwatch` 改成"对面组确实有人在 ADVANCE"（`SoldierSquad.bounding` / `overwatch`，ADVANCE 中每 tick 刷新）。压制时如果正在守角就留在 ANGLE 开火，不再顶掉守角状态。
+- 中 3：`overwatch` / `seenFresh` 挪到 `duel()` 之后再算，补枪传来的位置当 tick 不算亲眼看到。
+- 中 4：`SoldierBrain.wantsShot`：只有枪手、枪已就绪、并且看得见目标或正在压制时才预取开火射线；在 tick 开头、看目标之前取。
+- 中 5：卧倒降级画法抬高到 0.4（头部前沿约 0.375），身体贴地。枪会插进地面，由 4F 的卧倒美术解决。
+- 中 6：判断抽成纯函数并补测试：
+  - `SoldierShout.forState` / `answer` / `inPosition` / `nearestWithin`；
+  - `SoldierThreats.follows` / `phase` / `ownSource`；
+  - 删掉恒为 false 的 `campaignOwn` 参数（`pickAir` 本来就跳过战役自己的船）。
+  
+  仍只在胶水层的：看目标推迟时 `nextLook` 不推进（代码是 `if (now >= nextLook && ray(...))`）、#11 走 `down()` 路径。#11 没有射速字段可以改，以常量测试代替。
+- 低 7：直接命中要求有来源实体，摔伤、着火、仙人掌不算。
+- 低 8：看目标的射线数只数射程内的玩家，上限 `RAYS_PER_TICK`。
+- 低 9：CBC 兜底分支的调用包了 try/catch，异常记 warn。
+- 低 10：爆炸日志带来源标签 `via detonate|cbc-fallback`。
+- 低 11：炮击接管空中 DUCK 时照常记空中冷却。
+- 低 12：压制前检查射线上有没有自己人（`soldierInLine`，纯计算，不打射线）。
+- 低 13：
+  - COVER 移动改回 WALK；
+  - 降级画法里"AIM 接 AIM"不重新举枪；
+  - 渲染器改用 `boolean[兵种][姿态]` 查表；
+  - IN_POSITION 跑不跑得到要实跑确认，记入游戏内检查项。
+- 测试：15590 项通过、0 失败；新增 4 个变异体，结果见下一行。
+
 ## 7 风险与未知
 - **难度变化（用户 11-17 已拍板）**：#3 同意，#11 震惊否决（已删），DUCK 同意。
   1. #3 步枪压制：盲射已知位置，跳过反应时间。限制条件是亲眼看到、100 tick 以内、枪已举起、只在队友跃进时打。用户同意。
@@ -262,6 +287,10 @@
 - 爆炸弹体上的 `CampaignSource` 标记，在 Detonate 事件里不一定拿得到（爆炸源可能为空）。拿不到时，本镇自己 RPG 火箭的爆炸也会让班卧倒，冷却兜底。
 
 ## 8 审查结论（审查者填，见 [REVIEW](../REVIEW.md)）
+- **代码审查 r1**（Opus 5.5 / 高 子会话，11-17）：修后合。2 条高、4 条中、7 条低，r2 已逐条改，见第 6 段 r2。审查者自己确认：
+  - `test_soldier_rules`：15571 项、28 个变异体全过；
+  - SIEGE 测试除 `tank_rebuild` 外全过，`tank_rebuild` 在基线上也编译失败；
+  - 与整合线只有 `AGENTS_HANDOFF.md` 冲突。
 - r1（Opus 5.5 / 最高 子会话，11-17）：退回。M1–M12 已在 r2 改：
   - 无人机声音判定删掉，只认 VS 空中船；
   - CBC 只走兜底分支，爆心换世界坐标，用三维距离；

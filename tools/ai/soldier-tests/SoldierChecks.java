@@ -1061,9 +1061,9 @@ public final class SoldierChecks {
         check(SoldierThreats.blastHits(24, 0, 0) && !SoldierThreats.blastHits(25, 0, 0), "4a: blast 24 hits, 25 does not");
         check(!SoldierThreats.blastHits(0, 30, 0), "4a: an air burst 30 overhead does not");
         // aircraft rule
-        check(SoldierThreats.airQualifies(48, 6, false) && SoldierThreats.airQualifies(10, 39, false), "4a: low close aircraft qualifies");
-        check(!SoldierThreats.airQualifies(49, 20, false) && !SoldierThreats.airQualifies(10, 5, false) && !SoldierThreats.airQualifies(10, 40, false)
-                && !SoldierThreats.airQualifies(10, 20, true), "4a: far / parked / high / campaign-own do not");
+        check(SoldierThreats.airQualifies(48, 6) && SoldierThreats.airQualifies(10, 39), "4a: low close aircraft qualifies");
+        check(!SoldierThreats.airQualifies(49, 20) && !SoldierThreats.airQualifies(10, 5) && !SoldierThreats.airQualifies(10, 40), "4a: far / parked / high do not");
+        check(SoldierThreats.ownSource(true, false) && SoldierThreats.ownSource(false, true) && !SoldierThreats.ownSource(false, false), "4a: the campaign's own rounds do not count");
         // duck: blast idempotent, cap, aircraft cooldown, blast overrides aircraft
         SoldierDuck d = new SoldierDuck();
         check(d.blast(100, 1, 2, 3) && d.kind == SoldierThreats.BLAST && d.until == 100 + SoldierThreats.BLAST_HOLD, "4a: blast starts a duck");
@@ -1103,14 +1103,19 @@ public final class SoldierChecks {
         check(br.state == SoldierBrain.DUCK, "4a: duck > reload (reload runs on meanwhile)");
         sn.target = true;
         br.step(sn, rng);
+        check(br.state == SoldierBrain.DUCK, "4a: only an RPG's old spot (target, nothing seen) -> still ducking");
+        sn.seen = true;
+        br.step(sn, rng);
         check(br.state == SoldierBrain.RELOAD, "4a: target in sight while reloading -> normal choice (reload)");
         SoldierBrain br2 = new SoldierBrain(SoldierKind.RIFLE);
         SoldierSense s2 = new SoldierSense();
         s2.duck = SoldierThreats.AIR;
         s2.target = true;
+        s2.seen = true;
         br2.step(s2, rng);
         check(br2.state == SoldierBrain.ENGAGE, "4a: target in sight under an aircraft -> fights on");
         s2.target = false;
+        s2.seen = false;
         s2.duckSpot = true;
         br2.step(s2, rng);
         check(br2.state == SoldierBrain.DUCK && br2.go == SoldierBrain.GO_DUCK && br2.pose == SoldierPose.CROUCH, "4a: aircraft: crouch-walks to a roof");
@@ -1179,6 +1184,44 @@ public final class SoldierChecks {
         check(q.shout(SoldierShout.CONTACT, 100) && !q.shout(SoldierShout.RELOAD, 120) && q.shout(SoldierShout.COVERING, 121), "4a: squad call rate");
         q.lastContact = 0;
         check(q.freshContact(201) && !q.freshContact(200), "4a: contact call after 200 quiet ticks");
+
+        // review fixes: state call-outs, answers, man down, ducking rules, real bounding, shot rays
+        check(SoldierShout.forState(SoldierBrain.ENGAGE, SoldierBrain.ADVANCE, 2, false) == SoldierShout.MOVING
+                && SoldierShout.answer(SoldierShout.MOVING) == SoldierShout.COVERING, "4a: even member moving up: 'moving', answered 'covering'");
+        check(SoldierShout.forState(SoldierBrain.ENGAGE, SoldierBrain.ADVANCE, 1, false) == SoldierShout.FLANK
+                && SoldierShout.answer(SoldierShout.FLANK) == SoldierShout.NONE, "4a: odd member moving up: 'flanking', no answer");
+        check(SoldierShout.forState(SoldierBrain.ADVANCE, SoldierBrain.ADVANCE, 2, true) == SoldierShout.NONE, "4a: no repeat while still moving up");
+        check(SoldierShout.inPosition(1, 2) && !SoldierShout.inPosition(1, 2.1) && !SoldierShout.inPosition(2, 0), "4a: 'in position' for the flanker within 2");
+        check(SoldierShout.forState(SoldierBrain.ENGAGE, SoldierBrain.RELOAD, 0, true) == SoldierShout.RELOAD
+                && SoldierShout.forState(SoldierBrain.ENGAGE, SoldierBrain.RELOAD, 0, false) == SoldierShout.NONE, "4a: 'reloading' only with a mate within 8");
+        check(SoldierShout.nearestWithin(new double[]{30, 12, 5, 24}, 24) == 2 && SoldierShout.nearestWithin(new double[]{25, 30}, 24) == -1, "4a: man down: the nearest within 24");
+        check(SoldierThreats.follows(SoldierThreats.AIR, false, false) && !SoldierThreats.follows(SoldierThreats.AIR, true, false)
+                && SoldierThreats.follows(SoldierThreats.BLAST, true, false), "4a: the shoulder SAM does not duck for aircraft (it does for blasts)");
+        check(!SoldierThreats.follows(SoldierThreats.BLAST, false, true) && !SoldierThreats.follows(SoldierThreats.NONE, false, false), "4a: a direct hit leaves the duck");
+        check(SoldierThreats.phase(0, 60) == SoldierThreats.PHASE_PRONE && SoldierThreats.phase(59, 60) == SoldierThreats.PHASE_PRONE
+                && SoldierThreats.phase(60, 60) == SoldierThreats.PHASE_RUN && SoldierThreats.phase(120, 60) == SoldierThreats.PHASE_RUN
+                && SoldierThreats.phase(121, 60) == SoldierThreats.PHASE_STAY, "4a: blast phases: flat, run 60 to cover, stay");
+        SoldierDuck ab = new SoldierDuck();
+        ab.air(0);
+        ab.blast(50, 0, 0, 0);
+        ab.expire(1000);
+        check(!ab.air(300) && !ab.air(500), "4a: a blast over an aircraft duck keeps the aircraft cool-down");
+        SoldierSquad qs = new SoldierSquad(2, 0, 0, 0, 0);
+        check(!qs.overwatch(0, 100) && !qs.overwatch(1, 100), "4a: nobody moving up: no overwatch");
+        qs.bounding(1, 100);
+        check(qs.overwatch(0, 101) && qs.overwatch(2, 102) && !qs.overwatch(3, 101) && !qs.overwatch(0, 103), "4a: overwatch only for the other team while a mate really bounds");
+        SoldierBrain bw = new SoldierBrain(SoldierKind.RIFLE);
+        SoldierSense sw = new SoldierSense();
+        check(!bw.wantsShot(sw), "4a: weapon down: no shot ray");
+        sw.target = true;
+        sw.seen = true;
+        for (int k = 0; k < SoldierKind.RAISE + 1; k++) bw.step(sw, rng);
+        while (!bw.gun.ready()) bw.step(sw, rng);
+        check(bw.wantsShot(sw), "4a: ready and seen: shot ray");
+        SoldierSense nothing = new SoldierSense();
+        check(!bw.wantsShot(nothing), "4a: ready, nothing seen, no suppression: no shot ray");
+        check(!new SoldierBrain(SoldierKind.RPG).wantsShot(sw) && !new SoldierBrain(SoldierKind.VERBA).wantsShot(sw), "4a: launchers cast no shot ray");
+        check(SoldierPose.frame(SoldierPose.AIM, SoldierPose.AIM, 1, 0, 0)[1] == SoldierPose.SHOULDERED, "4a: fallback sign (aim after aim) does not re-raise");
     }
 
     /** Ticks a rifleman through a lost target with the given conditions; {rounds fired, suppression starts}. */
@@ -1187,11 +1230,13 @@ public final class SoldierChecks {
         SoldierBrain b = new SoldierBrain(kind);
         SoldierSense s = new SoldierSense();
         s.target = true;
+        s.seen = true;
         for (int k = 0; k < SoldierKind.RAISE + 2; k++) b.step(s, rng);
         if (!raised) b.gun.reload();
         while (b.gun.reloading() && raised) b.step(s, rng);
         int before = b.gun.fired, starts = 0;
         s.target = false;
+        s.seen = false;
         s.overwatch = overwatch;
         s.seenFresh = fresh;
         for (int k = 0; k < ticks; k++) {

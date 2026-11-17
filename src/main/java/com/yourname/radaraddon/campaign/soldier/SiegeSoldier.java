@@ -168,7 +168,8 @@ public final class SiegeSoldier extends PathfinderMob {
         if (friendly(source)) return false;
         boolean hit = super.hurt(source, amount);
         if (hit) lastHurt = tickCount;
-        if (hit && !source.is(net.minecraft.tags.DamageTypeTags.IS_EXPLOSION)) lastDirectHit = tickCount;
+        // SOLDIER-4A: "hit directly" = by someone (a shot, a blade), not a blast, a fall, fire or a cactus
+        if (hit && !source.is(net.minecraft.tags.DamageTypeTags.IS_EXPLOSION) && (source.getEntity() != null || source.getDirectEntity() != null)) lastDirectHit = tickCount;
         return hit;
     }
 

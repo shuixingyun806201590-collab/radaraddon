@@ -35,6 +35,8 @@ public final class SoldierSense {
     /** SOLDIER-3: the peek the goal picked (SoldierDuel NONE / SHOULDER / WIDE), its spot reached, back at where it started. */
     public int peek;
     public boolean atPeek, atOrigin = true;
+    /** SOLDIER-4A: a target is actually in sight (aim) - not just an RPG soldier's old spot to shell (target may be true for that). */
+    public boolean seen;
     /** SOLDIER-4A: the squad's duck (SoldierThreats NONE / AIR / BLAST; NONE when this soldier is exempt or was hit directly). */
     public int duck;
     /** SOLDIER-4A: still flat after the blast; a ducking spot (roof / cover) is known, and reached. */

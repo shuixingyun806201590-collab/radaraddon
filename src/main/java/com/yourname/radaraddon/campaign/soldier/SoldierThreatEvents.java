@@ -34,25 +34,25 @@ public final class SoldierThreatEvents {
         if (!(e.getLevel() instanceof ServerLevel l)) return;
         Explosion x = e.getExplosion();
         if (x == null) return;
-        blast(l, x.getPosition(), x.getExploder());
+        blast(l, x.getPosition(), x.getExploder(), "detonate");
     }
 
     /** CBC fallback (an explosion without Detonate). */
     public static void blast(Level level, Explosion x) {
-        if (level instanceof ServerLevel l && x != null) blast(l, x.getPosition(), x.getExploder());
+        if (level instanceof ServerLevel l && x != null) blast(l, x.getPosition(), x.getExploder(), "cbc-fallback");
     }
 
-    static void blast(ServerLevel l, Vec3 at, Entity source) {
+    static void blast(ServerLevel l, Vec3 at, Entity source, String via) {
         if (l.dimension() != Level.OVERWORLD || !VS2ReflectionHelper.isLiveMinecraftLevel(l) || !SiegeInfantry.anyAlive()) return;
         if (own(source)) return;
         Vec3 w = BlastWorldPoint.worldOrNull(l, at);
         if (w == null || l.getChunkSource().getChunkNow(Mth.floor(w.x) >> 4, Mth.floor(w.z) >> 4) == null) return;
-        SiegeInfantry.blast(l, w, l.getGameTime());
+        SiegeInfantry.blast(l, w, l.getGameTime(), via);
     }
 
     /** The campaign's own fire: a soldier, or a round stamped CampaignSource. */
     static boolean own(Entity e) {
-        return e != null && (e instanceof SiegeSoldier || e.getPersistentData().contains("CampaignSource"));
+        return e != null && SoldierThreats.ownSource(e instanceof SiegeSoldier, e.getPersistentData().contains("CampaignSource"));
     }
 
     /** Each second for a squad with members: a player hull low and close over its leader starts / extends the aircraft duck. */
@@ -70,7 +70,7 @@ public final class SoldierThreatEvents {
             var c = l.getChunkSource().getChunkNow(Mth.floor(cx) >> 4, Mth.floor(cz) >> 4);
             if (c == null) return false;
             double ground = c.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Mth.floor(cx) & 15, Mth.floor(cz) & 15) + 1;
-            return SoldierThreats.airQualifies(Math.hypot(aim.pos().x - lx, aim.pos().z - lz), box.minY - ground, false);
+            return SoldierThreats.airQualifies(Math.hypot(aim.pos().x - lx, aim.pos().z - lz), box.minY - ground);
         });
         if (a != null && q.duck.air(now)) SiegeInfantry.call(q, members, lead, SoldierShout.DRONE, now);
     }

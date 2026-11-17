@@ -28,6 +28,20 @@ public final class SoldierSquad {
     public final java.util.List<double[]> duckTaken = new java.util.ArrayList<>();
     public int duckTakenSerial = -1;
 
+    /** SOLDIER-4A #3: a member of this team is actually moving up (ADVANCE) - refreshed by that member every tick. */
+    public long boundingUntil = Long.MIN_VALUE / 2;
+    public int boundTeam = -1;
+
+    public void bounding(int member, long now) {
+        boundingUntil = now + 2;
+        boundTeam = team(member);
+    }
+
+    /** This member covers a squad mate of the other team who is moving up right now. */
+    public boolean overwatch(int member, long now) {
+        return now <= boundingUntil && boundTeam >= 0 && team(member) != boundTeam;
+    }
+
     /** May the squad call this line now; if so records it. */
     public boolean shout(int line, long now) {
         if (!SoldierShout.allow(shoutLast, shoutUrgent, now, line)) return false;

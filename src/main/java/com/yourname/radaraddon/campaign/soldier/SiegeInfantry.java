@@ -314,14 +314,12 @@ public final class SiegeInfantry {
         q.tradeAt = now;
         if (killer instanceof ServerPlayer) sighted(s, at.x, at.z, now);
         // SOLDIER-4A #5 / #11: the nearest squad mate within 24 blocks calls "man down" (no slower fire: user 11-17)
-        SiegeSoldier near = null;
-        double best = 24;
-        for (SiegeSoldier o : of(s.town)) {
-            if (o == s || !o.isAlive() || o.squad != s.squad) continue;
-            double d = o.distanceTo(s);
-            if (d <= best) { best = d; near = o; }
-        }
-        if (near != null && q.shout(SoldierShout.MAN_DOWN, now)) near.shout(SoldierShout.MAN_DOWN, now);
+        List<SiegeSoldier> mates = new ArrayList<>();
+        for (SiegeSoldier o : of(s.town)) if (o != s && o.isAlive() && o.squad == s.squad) mates.add(o);
+        double[] dist = new double[mates.size()];
+        for (int i = 0; i < dist.length; i++) dist[i] = mates.get(i).distanceTo(s);
+        int i = SoldierShout.nearestWithin(dist, SoldierShout.MAN_DOWN_RANGE);
+        if (i >= 0 && q.shout(SoldierShout.MAN_DOWN, now)) mates.get(i).shout(SoldierShout.MAN_DOWN, now);
     }
 
     static int countAlive() {
@@ -337,7 +335,7 @@ public final class SiegeInfantry {
     }
 
     /** SOLDIER-4A #15: a blast at a world point: every squad with a living member within 24 blocks (3-D) ducks; its leader calls ARTY. */
-    static void blast(ServerLevel l, net.minecraft.world.phys.Vec3 w, long now) {
+    static void blast(ServerLevel l, net.minecraft.world.phys.Vec3 w, long now, String via) {
         Map<Integer, List<SiegeSoldier>> hit = new HashMap<>();
         for (Set<SiegeSoldier> set : BY_TOWN.values())
             for (SiegeSoldier s : set)
@@ -346,7 +344,7 @@ public final class SiegeInfantry {
             SoldierSquad q = SQUADS.get(e.getKey());
             if (q == null) continue;
             boolean fresh = q.duck.blast(now, w.x, w.y, w.z);
-            if (SiegeSoldier.DEBUG) RadarAddonMod.LOGGER.info("[Soldier] blast at {} {} {} -> squad {} duck until {} (fresh {})", (int) w.x, (int) w.y, (int) w.z, q.id, q.duck.until, fresh);
+            if (SiegeSoldier.DEBUG) RadarAddonMod.LOGGER.info("[Soldier] blast at {} {} {} via {} -> squad {} duck until {} (fresh {})", (int) w.x, (int) w.y, (int) w.z, via, q.id, q.duck.until, fresh);
             if (fresh) call(q, e.getValue(), null, SoldierShout.ARTY, now);
         }
     }

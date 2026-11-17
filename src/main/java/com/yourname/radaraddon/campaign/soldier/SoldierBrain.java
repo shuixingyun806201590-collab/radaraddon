@@ -96,11 +96,25 @@ public final class SoldierBrain {
                 break;
             }
             case RELOAD: pose = SoldierPose.RELOAD; go = s.hurt && !s.inCover && s.coverNear ? GO_COVER : GO_NONE; break;
-            case COVER: pose = s.moving ? SoldierPose.RUSH : SoldierPose.CROUCH; go = GO_COVER; coverT++; break;
+            case COVER: pose = s.moving ? SoldierPose.WALK : SoldierPose.CROUCH; go = GO_COVER; coverT++; break;
             case ADVANCE: pose = SoldierPose.RUSH; go = GO_TACTIC; advanceT++; break;
             case HUNT: pose = SoldierPose.WALK; go = GO_SEARCH; huntT++; break;
             case PATROL: pose = SoldierPose.WALK; go = GO_PATROL; patrolT++; break;
-            case ANGLE: pose = SoldierPose.AIM; go = GO_NONE; angleT++; break;
+            case ANGLE: {
+                pose = SoldierPose.AIM;
+                go = GO_NONE;
+                angleT++;
+                // SOLDIER-4A #3: holding the angle while a squad mate bounds - suppress from it (the stance the player reads stays)
+                if (sup && supLeft > 0 && !s.friendlyInLine && s.mayShoot && gun.ready()) {
+                    suppress = true;
+                    gun.fire(rng);
+                    fire = true;
+                    supLeft--;
+                    suppressStart = !supFired;
+                    supFired = true;
+                }
+                break;
+            }
             case PEEK: pose = SoldierPose.AIM; go = GO_PEEK; peekT++; break;
             case RETURN: pose = SoldierPose.CROUCH; go = GO_RETURN; returnT++; break;
             case ENGAGE: {
@@ -145,7 +159,7 @@ public final class SoldierBrain {
     private int choose(SoldierSense s) {
         if (s.yieldTank) return YIELD;
         // SOLDIER-4A: a squad duck (aircraft / blast) - only while nothing is in sight: a soldier who sees a target fights on
-        if (s.duck != SoldierThreats.NONE && !s.target) return DUCK;
+        if (s.duck != SoldierThreats.NONE && !s.seen) return DUCK;
         if (gun.reloading()) return RELOAD;
         boolean anti = SoldierKind.antiAir(kind), launcher = SoldierKind.launcher(kind);
         if (s.target) {
@@ -159,13 +173,15 @@ public final class SoldierBrain {
             if (!anti && state == ENGAGE && engageT >= repositionAt && s.coverNear && coverRest == 0) return COVER;
             return ENGAGE;
         }
-        if (suppressing() || rifleSup || (state == ENGAGE || state == ADVANCE) && lost < AIM_HOLD) return ENGAGE;
+        if (suppressing() || (state == ENGAGE || state == ADVANCE) && lost < AIM_HOLD) return ENGAGE;
         // SOLDIER-3 (CS2): hold the angle from cover for a moment; then peek - a shoulder look or a wide swing - and come back
         if (state == PEEK && peekT < SoldierDuel.PEEK_RUN && !(s.atPeek && peekType == SoldierDuel.SHOULDER && peekT >= SoldierDuel.SHOULDER_LOOK)) return PEEK;
         if (state == PEEK && peekType == SoldierDuel.SHOULDER) return RETURN;
         if (state == RETURN && returnT < COVER_RUN && !s.atOrigin) return RETURN;
         boolean angleOk = !anti && s.searchPoint && s.inCover && lost < SoldierDuel.ANGLE_MAX + AIM_HOLD;
         if (angleOk && (state == ENGAGE || state == ANGLE && angleT < SoldierDuel.ANGLE_MAX || state == RETURN)) return ANGLE;
+        if (rifleSup && state == ANGLE) return ANGLE;
+        if (rifleSup) return ENGAGE;
         if (!launcher && s.peek != SoldierDuel.NONE && peekRest == 0 && lost < SoldierDuel.PEEK_WINDOW) { peekType = s.peek; return PEEK; }
         if (gun.low()) { gun.reload(); return RELOAD; }
         // lost the target: go and look where it was last seen, then get on with the objective
@@ -180,6 +196,15 @@ public final class SoldierBrain {
     /** The MG fires on at the last seen point for a moment after the target ducks. */
     private boolean suppressing() {
         return kind == SoldierKind.LMG && lost > 0 && lost <= SUPPRESS && gun.shouldered();
+    }
+
+    /**
+     * SOLDIER-4A: will this soldier want a shot's ray this tick (a gunner with the weapon ready and a target in sight, or
+     * suppressing). Launchers cast no shot ray. The goal takes the ray before anything else this tick.
+     */
+    public boolean wantsShot(SoldierSense s) {
+        if (SoldierKind.launcher(kind) || !gun.ready()) return false;
+        return s.seen || suppressing() || rifleSuppress(s);
     }
 
     /** SOLDIER-4A #3: a rifleman covering a bounding squad mate, weapon up, the target gone but seen with its own eyes lately. */
