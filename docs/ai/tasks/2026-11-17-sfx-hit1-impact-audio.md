@@ -190,4 +190,39 @@ MC 适配类：
 - 新通道使未更新客户端连不上服务器（与其他独立通道一致），部署须双端同 jar 全退再进。
 
 ## 8 审查结论（审查者填，见 [REVIEW](../REVIEW.md)）
-- 审查模型：（待填，计划 Claude Opus 5.5 `claude-opus-5-5` 子会话）
+- 审查模型：Claude Opus 5.5（`claude-opus-5-5`），卡审（编码前），11-17
+- 结论：**修后可开工**。架构方向可行（独立通道、服务端合并节流、客户端分层/延迟、纯类台架），但第 3 段有 3 处会**重复发声**、1 处**漏发声 + 静音**、2 处行号/语义错误需先改卡；必改项（M1–M7）改完由本审查者复审一次（只看第 3 段改动）再开工。第 4 段未改动。
+- 核对方式：基线 `git merge-base origin/feat/sfx-hit-1 origin/integrate-20261014` = `733533d6` ✔；仓库源码逐行核对；CBC 自行从 Modrinth 下载 `createbigcannons-5.8.2-mc.1.20.1-forge.jar`（sha256 `66455fe5…190c9e`，与卡一致）用 CFR 0.152 反编译核对。
+
+### 8.1 已证事实核对
+- 属实：2.2 `clipAndDamage` 调用 :308、`calculateBlockPenetration` :183、结果 :209（PENETRATE 仅服务端）、hit effect 包 :224、大炮弹飞越 :119–133、机炮结果仅 BOUNCE/STOP :208、`onImpactFluid` :372（服务端发包 :401）、`BlockHitEffect.playEffect` :88 / `sound.playSound` :95、`CBCSoundEvents` :36–56；2.4 `MixinAbstractBigCannonProjectile` HEAD :43 / RETURN :125 及其早退分支；`NavalApImpact` :50/:97/:114/:137/:148/:164/:176/:263；`NavalFuzedShellProjectile`:69、`NavalApShotProjectile`:46、`NavalGunFx.splash`:87；`GroundTurretArmor`:55/:127；`CampaignCbcHits`:30；`RcwsRoundService`:182/:201/:213（`WorldShipRayHit.location` 与世界坐标 `p0` 直接比距离，可认定为世界坐标）；`SoldierFire`:61/:87/:111；主通道 377 / ext 13；`ModSounds` 111、`MianbaosModernwarfareModSounds` 49、`sounds.json` 168、`sounds/` 143；`NavalGunFxKinds` :28–33；`GroundGunLoader`:29。
+- 有误（改卡时一并修正）：
+  - `MixinAbstractAutocannonProjectile`：实际 :27 HEAD（enter）、**:37 RETURN**、**:47 HEAD 可取消**；卡写“:27/:37 HEAD、:47 RETURN”，第 3.2 条 2 写“RETURN :47”错。
+  - 2.2“:147 服务端给弹道 3 格内玩家放机炮 flyby”：实为**客户端**（:132 `isClientSide && enableAutocannonFlybySounds`，:150 AABB 扩 3，:158 `playSound(player,…)`）。
+  - 2.2“:251 STOP 时”：实为 `!blockBroken` 分支（STOP 或未破块的 BOUNCE 都放）。
+  - `NavalGunFxClient` 的 `GENERIC_SPLASH` 在 :270（:268 是 `}`）；`GroundTurretArmor` 跳弹声在 :103（:100 是 `ricochets++`）。
+  - 2.4 表“舰炮 AP 弹 … 是 `AbstractBigCannonProjectile` 子类，第 1 条对它要跳过”前提错：`NavalApShellProjectile.java:24`、`NavalApShotProjectile.java:61` **重写** `calculateBlockPenetration` 且不调 super，基类混入对它们根本不执行（同理 `NavalNukeShellProjectile`:53、`NavalLandingPodProjectile`:669、CBCMS `AbstractCannonTorpedoProjectile`）。
+
+### 8.2 必改（场景 → 错误 → 修法｜严重度）
+- **M1** CBC 机炮 AP/防空弹命中 → 现有 `MixinAutocannonImpactVisual`（client，HEAD 可取消）对 `createbigcannons:ap_autocannon/flak_autocannon` 取消 `playEffect` 并在 `client/StrafeImpactFx.java:66` 自己重放 CBC impact/deflect 声 → 第 10 条对 :95 的 `@Redirect` 永远不执行，CBC 声 + 我们的声**双响**（最常见的机炮连射场景）→ 第 10 条补：`StrafeImpactFx.block` :66 走同一静音判定（判定放纯类，台架覆盖）。｜高
+- **M2** 舰炮 HE/AP 入水 → `NavalFuzedShellProjectile`:75、`NavalApShotProjectile`:52 都 `return super.onImpactFluid(...)` → 第 3 条 RETURN 混入照报 SURFACE/WATER，同时第 5 条客户端把 `GENERIC_SPLASH` 换成 `hit_surface_large_water_*` → **双响**，与“服务端不再另报”矛盾 → 二选一：第 3 条对已由 `NavalGunFx.splash` 处理的弹（`instanceof` 我们的 Naval 弹基类/实体命名空间 `radaraddon`）跳过；或删第 5 条替换改由第 3 条统一出声。卡里写死一种。｜高
+- **M3** 重写 `calculateBlockPenetration` 的弹（我们的舰炮 AP/核弹/登陆舱、CBCMS 鱼雷、可能的 CBCMS 双联/其他附属）→ 第 1/2 条基类混入不执行，无我们的命中声；而第 10 条按命名空间 `createbigcannons/cbcmoreshells/radaraddon` 静音 CBC 原声 → 这些弹命中**完全无声**（第 7 段“覆盖了的不响”低估为缺声，实为静音）→ 推荐改挂点：在 `AbstractCannonProjectile.clipAndDamage` :308 对 `calculateBlockPenetration` 调用点做 `@Redirect`（仓库无 MixinExtras；现无其他混入改该调用点）读**最终**结果，一处覆盖所有子类；本舰穿过/履带等不报的分支在 HEAD 早退处给实体置一个 `@Unique` 瞬态标志，调用点读后清除；舰炮 AP 的 PLUG/RICOCHET/SHATTER 细分若需要，由 `NavalApImpact` 同样置标志而不是另报（第 4 条改成“只标注，不发送”，避免一发两报）。若坚持逐类挂钩，则第 10 条静音必须收窄到“已确认会上报”的实体类型白名单，并列出名单。｜高
+- **M4** 机炮 HEAD 早退（战役部件 STOP :57、履带 :64、弹药库 STOP :81/:97）→ `cir.setReturnValue` 后 RETURN :37 不执行 → 第 2 条“同上”未写清哪些报 → 照第 1 条逐条写明（战役/弹药库 → NONPEN/SURFACE，履带 → 不报）；“调用前后变空气”须在 HEAD 把调用前状态存进 `@Unique` 字段，并写明该字段在早退分支也要清。M3 采用调用点挂钩则一并解决。｜中
+- **M5** 本模组大炮弹撞受保护方块 → `MixinOwnCannonDestruction`（common 列表第 18 行，RETURN :26 可取消）会把 PENETRATE 改写为 STOP；它与第 1 条 RETURN 的执行先后无保证 → 可能报 PENETRATE 而实际停弹 → 用 M3 调用点读最终值，或把上报放到该混入改写之后，卡里写死。｜中
+- **M6** 客户端 `hitSfx.enabled=false` → 第 5/6/9 条已在服务端/客户端删掉原声（`GENERIC_SPLASH`、`ANVIL_LAND`、`MUSKET_FLY_BY`），服务端不知道客户端配置 → 关闭后这些命中**无声**，验收 4.6“完全回到原声”做不到；第 10 条/M1 静音也须受 `enabled` 控制 → 改成：服务端照常发我们的事件（不再直接 `playSound` 原声），客户端 `enabled=false` 时按事件播放原版回退声；静音判定 = `enabled && replaceCbcHitSounds`。｜中
+- **M7** 第 6 条地面炮塔 → `PENETRATE|NONPEN` 判据未定义，且 HE 弹（`GroundTurretArmor` :96 `he`）会同时有爆炸 → 写死：大口径非 HE → PENETRATE，小口径 → NONPEN，HE → 不报。｜中
+
+### 8.3 建议（不阻断开工）
+- L1 `onImpactFluid` 对岩浆也触发（`LiquidBlock`），`HitSfxProbe` 遇非水流体 → 不报。
+- L2 第 9 条步兵：仅 `!musket` 时上报（:103 musket 接管时自带命中效果），与飞越规则一致。
+- L3 TK-012：舰炮 AP 走重写方法，不经 HEAD 本舰穿过分支；无论 M3 选哪种，上报前须对本舰/本组船块不报（复用 `OwnShipCbcBridge.transparent` 或 HEAD 标志）。
+- L4 `HitSfxClientGate` 的“每弹每听者一次飞越”表要随实体移除/客户端换世界/登出清理并设上限；服务端船坞→世界换算失败的事件直接丢弃，不以 2.8e7 坐标发包（float 精度也不够）。
+- L5 网络包条目若用 record/数据类，按 AGENTS 用顶层类。
+- L6 声速口径不一致：延迟用 17 格/刻（舰炮先例），飞越亚/超音速界用 5 格/刻（TK-008）；卡里注明是有意取舍，或请用户定。
+- L7 第 4 段未覆盖 `delayTicks` 与 M1/M2 去重；执行者在台架/4.5 日志里**额外**加断言（不改第 4 段）：`delayTicks` 边界、静音判定纯类、同一发入水/机炮命中客户端只出一个声源（日志计数）。
+- L8 RCWS 机炮逻辑弹 `RcwsShellFlight.impact` :131/:154 已放 `GENERIC_EXPLODE`，第 8 条再叠 MEDIUM 命中声可接受，但卡里写明是有意叠加。
+- 版权：仓库为 private；按用户要求本地制作、不入库原包，与 naval_audio 先例一致，分发与否由用户定。
+
+### 8.4 第 4 段验收评估
+- 4.1–4.4 可证明、可离线测；4.2 变异集合合理。4.5 依赖 TK-017 环境，未做到须写“运行待验”。4.6 为人工项。
+- 缺口：M1/M2 双响与 M3 静音只有 4.6 人工能发现，按 L7 补自动证据。
