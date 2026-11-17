@@ -1,5 +1,8 @@
 package com.yourname.radaraddon.limb;
 
+import com.yourname.radaraddon.limb.damage.LimbDebrisEntity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
@@ -33,6 +36,11 @@ public final class LimbRegistry {
 	public static final RegistryObject<BlockEntityType<LimbBaseBlockEntity>> BASE_BE = BES.register("limb_base",
 			() -> BlockEntityType.Builder.of((pos, state) -> new LimbBaseBlockEntity(LimbRegistry.BASE_BE.get(), pos, state), BASE.get())
 					.build(null));
+	// LIMB-4: broken-off leg parts falling to the ground (new id; not saved, no drops)
+	public static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(ForgeRegistries.ENTITY_TYPES, "radaraddon");
+	public static final RegistryObject<EntityType<LimbDebrisEntity>> DEBRIS = ENTITIES.register("limb_debris",
+			() -> EntityType.Builder.<LimbDebrisEntity>of(LimbDebrisEntity::new, MobCategory.MISC).sized(1.0F, 1.0F).clientTrackingRange(8)
+					.updateInterval(1).build("radaraddon:limb_debris"));
 
 	private LimbRegistry() {}
 
@@ -40,5 +48,6 @@ public final class LimbRegistry {
 		BLOCKS.register(bus);
 		ITEMS.register(bus);
 		BES.register(bus);
+		ENTITIES.register(bus);   // LIMB-4
 	}
 }

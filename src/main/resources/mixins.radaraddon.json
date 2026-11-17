@@ -76,6 +76,7 @@
         "cbc.MixinAbstractCannonProjectileMunition",
         "cbc.MixinAbstractCannonProjectileTorpedoNet",
         "cbc.MixinAbstractCannonProjectileTurretArmor",
+        "cbc.MixinAbstractCannonProjectileLimbArmor",
         "cbc.MixinCannonTorpedoNetPenetration",
         "cbc.MixinCreateBigCannonsHandleCustomExplosion",
         "cbc.MixinCannonMountRackAssembly",

@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的分工与接口已定；第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：进行中（外观方向用户 11-17 基本认可；损毁规则沿用 TR-4；待做游戏内资产与损毁）
+- 状态：进行中（外观方向用户 11-17 基本认可；损毁代码已推送：编译通过、离线通过、**实机待验**；待做实机场景 X 与游戏内铰链资产）
 - 来源：用户 11-17 原话：“那就尝试额外做一个关节方块 其次就是你再开一个复制会话 这个会话会辅助你制作外观模型和受伤损毁和之前的履带类似。你主要是来做步行机的控制部分”；参考图：2D 机甲游戏“百足之虫”的多足步行机（灰色桁架腿段、橙色管线、圆形关节盖、脚掌）
 - 执行：Claude Opus 5.5（用户指定的复制会话）；允许替代：无
 - 准入：能推送 GitHub；能跑容器真客户端（`tools/ai/limb/realgame/`，见其 README）；无 `libs/` → 编译证据用全源 javac 与基线比对
@@ -27,6 +27,15 @@
 - 可动但要最小：`LimbBaseBlockEntity`（只在需要时加命中 / 修复入口的一两个方法，标 `// LIMB-4`；状态放 `LimbDamage`）；`LimbRegistry`（只追加）；`tools/ai/limb/realgame/LimbGameTest.java.txt`（只在文件末尾加新场景 `X` 和一个分派分支）；`tools/ai/test_limb.py`（追加检查）；部件实体渲染 `crane/rig/CraneRigRenderer` 等（吊机外观不变）。
 - 打坏一条腿时：先改 `LimbDamage` 状态并同步客户端，再调用 `LimbWalk.legLost(level, basePos)`（服务端）。修好后不需要通知控制（下次 `walk` 自动包含它）。
 - 明确不做：控制 / 步态 / 物理（LIMB-3）；部署；合整合线。
+
+### 3.1 损毁细节（执行者 11-17，用户已定沿用 TR-4）
+- 状态：每段活动部件（第 j 个铰链带的那段，= 部件实体 j）一个耐久 0..100；最小的打穿段号 = 断点 b（−1 = 完好）。纯逻辑 `limb/damage/LimbDamageCore`（无游戏类，离线台跑），`LimbDamage` 包 NBT（键 `LimbDamage` 只在有损伤时写：`Hp` 浮点表、`Broken`、`Lost` = 断点及以后各段部件实体的存档 NBT，修复时原样放回）。
+- 伤害数值照 `TrackDamage`：大炮穿甲 120（一发打断）、机炮穿甲 38 / 脱壳 45（三发）、破甲射流 120；弹种认法 `TrackArmor.roundOf`（认不出 = 不伤）。爆炸 / 破片 / 机枪：部件实体 `hurt` 恒 false、方块不在世界，本来就不伤。
+- 命中：新 Mixin `MixinAbstractCannonProjectileLimbArmor`（CBC `onClip` HEAD，同 `...TurretArmor` 写法：按类名反射 `limb.damage.LimbArmor#tryHitClip`，不硬引本模组；失败只记一次错误日志、不吞）→ `LimbArmor.tryHitClip(弹, a, b)`：登记表里的已组装腿（`LimbDamage#tick` 每 tick 自登记，弱引用）→ 腿在船上时把线段换到船坞（`VsPhysics.pointToLocal`）→ 线段换到各部件实体的局部（Create `toLocalVector`）后与每个方块的单位格求交，取最近的；同一弹同一段只记一次。穿甲：扣血、弹照常穿过（返回 false，同履带）。破甲射流：`WeaponDestructionService.submit` 里有射流（penetration > 0 且有方向）的请求加一行 `LimbArmor.heat`（沿射流 min(`DestructionJob.JET_RANGE`, 爆炸半径) 格同法求交，// LIMB-4）。
+- 打坏（服务端）：断点 b 及以后各段：存 NBT → 按当前世界位置生成 `LimbDebrisEntity`（新实体 `radaraddon:limb_debris`，只画方块、带初速和自转落地、不掉物品、不存档、30 s 后消失）→ 丢弃部件实体 → `sendData` 同步 → `LimbWalk.legLost(level, 底座)`。
+- 修理：拿 Create 扳手对着底座按住右键（原版按住每 4 tick 一次 `use`）累计 8 s（中断 > 1 s 清零）；条件：玩家不在骑乘、该步行机没在走；修好 = 耐久回满、被打掉的段按存档 NBT 放回（同 UUID，底座照常认领摆位），不耗材料。动作条提示进度 + 敲击声 / 火花。断着的腿不能拆回（空手右键提示先修）；底座被拆时先放回再拆，方块不丢。
+- 受损外观：客户端每段耐久 < 60 冒烟、< 30 间歇火花（`LimbDamage#tick` 客户端分支，在该段部件实体的位置）；命中时服务端发火花 / 金属撞击声。裂纹贴图留后续。
+- 共享文件最小改动（都标 // LIMB-4）：`LimbBaseBlockEntity`（tick 开头一行 `damage.tick(this)`、断腿不许拆 / 拆前放回、`boundParts()` 访问器、断腿不再向物理发脚（`publishFoot` 条件加 `damage.usable()`）、客户端包去掉 `Lost`）；`LimbBaseBlock#use`（扳手分支）；`LimbRegistry`（只追加实体注册）；`mixins.radaraddon.json`（一行）；`WeaponDestructionService.submit`（一行）。
 
 ## 4 验收（不许删改；要改先在卡上申请）
 - 外观：给用户 2–3 套风格方案（截图 / 网页预览，像履带的 JS 预览），用户挑定后做全套；每个模型无 z-fighting（`tools/ai` 现有检查或同法），实机截图里姿态正确（组装、站立、走路中）。
@@ -77,6 +86,11 @@
 - 11-17 用户（大角度铰链截图）：“这个还要加一个大液压杆”；随后“缩小角度就行”。第十二版：大角度铰链中间平面加主缸（缸筒 r 2.6、缸盖 2.9、杆 1.3；缸筒 19.5 + 杆 20 px），缸底销在上一段后下方 (−22, −22) px（两条支架从底座往后伸到上一段后约 0.9 格），杆端销在连杆圆孔端朝前伸出 9.5 px 的摇臂（两片）。数值搜索（缸底位置 × 摇臂长 × 摇臂角）：单根缸全程单调、杆身离销轴 ≥ 5.4 px（圆孔端 3.2 + 杆 1.3 + 余量）在 −30–150° / 0–150° 都无解（180° 行程必经过销轴或过死点）；0–130° 可行（130° 端离死点 5°，缸长 21.7–38.4 px），20–150° 要缸底在关节后 2 格。按用户“缩小角度”取 **0–130°**（保留伸直 = 组装姿态）。检查端点补齐：大角度 45 姿态（含 130°）穿模 0、闪烁 0；普通铰链 305 姿态 0 / 0。**需控制会话把 limb_joint_wide 的俯仰范围定为 0–130°**（已发消息）。
 - 11-17 用户：“不是加在这里”，选“沿长连杆内侧（下面）走”。第十三版：直接内侧缸（缸底在底座前、杆端在连杆内侧）数值搜索只到约 0–100°（折进去缸被压短）；改**铲斗连杆**：缸底销在连杆内侧 (s 35.9, o 8.3)，杆端 = 摇杆（销在连杆内侧 (−5.2, 3.7)，长 12.55）与狗骨头（销在上一段销座 (−20.9, −3.7)，长 11.59）的交点。连续罚分优化（穿模 / 单调 / 伸缩比 / 传动角）：0–130° 罚分 0，传动角 ≥ 53°，缸长 29.2–53.1 px（缸筒 25.8 + 杆 27.5）；135° 差一点。去掉原后方主缸、前伸摇臂、近膝正面装甲。检查：大角度 45 姿态、普通 305 姿态穿模 0 / 闪烁 0。范围仍 0–130°。
 - 11-17 用户：“基本满意了”（第十三版 `art/limb/preview/hinge.html` @4aff4b53 定为外观方向）。下一步：按此做游戏内资产（普通 1x1 + 2x2 / 3x3 / 5x5 放大、大角度 1×1×4、脚掌；组装后客户端按关节角分两半画 + 缸 / 曲柄 / 连杆随动），以及损毁（TR-4 规则）。
+- 11-17 损毁（用户“先做受伤损毁”）按 §3.1 实现（未实机）：
+  - 新文件 `limb/damage/`：`LimbDamageCore`（纯）、`LimbArmor` / `LimbArmorHit`（命中）、`LimbDamageEvents`（打坏 / 修复 / 受损外观）、`LimbDebrisEntity` / `LimbDebrisRenderer` / `LimbDamageClient`（掉落残骸）；`mixin/cbc/MixinAbstractCannonProjectileLimbArmor`；`LimbDamage` 由存根改为实装（NBT 键 `LimbDamage` 下 `Hp` / `Broken` / `Lost`，只在受损时写）；新实体 ID `radaraddon:limb_debris`；中英文 7 条。
+  - 共享文件（都标 LIMB-4）：`LimbBaseBlockEntity`、`LimbBaseBlock#use`（扳手分支在空手规则前）、`LimbRegistry`、`mixins.radaraddon.json`、`WeaponDestructionService.submit`。
+  - 验证：`tools/ai/test_limb_damage.py` 39/39（核心规则 + 8 个变异全抓 + 接线源码检查）；`test_limb.py` 144/144、`test_limb_walk.py` 155/155；全源 javac（`-XDshould-stop.ifError=FLOW`，含流分析）与基线同为 1557 个缺依赖错误，本卡文件 0 个；CBC 5.8.2 `onClip(ProjectileContext, Vec3, Vec3)` 用 javap 核对。**运行待验**（实机场景 X 未做）。
+  - 已知局限：断腿自身的步态（残段关节）仍由控制会话的 `legLost` 处理，本卡只断开其脚与物理的接触；我们自己的穿甲路径（`NavalApImpact`、RCWS）尚未接腿。
 
 ## 7 风险与未知
 - 部件实体的命中路径（见第 2 段）。

@@ -2785,5 +2785,12 @@
   "message.radaraddon.limb_base.capture_failed": "%s 那一段的方块取不下来",
   "message.radaraddon.limb_base.parts_missing": "有几段在没加载的区块里（%s）：走近一点再试",
   "message.radaraddon.limb_base.internal_error": "出错了（见日志），没有改动",
-  "message.radaraddon.limb_base.empty_hand": "空手右键机械肢基座来组装或拆回"
+  "message.radaraddon.limb_base.empty_hand": "空手右键机械肢基座来组装或拆回",
+  "message.radaraddon.limb_base.broken": "这条腿已损毁：先用机械动力扳手按住基座修好",
+  "message.radaraddon.limb_base.repair_whole": "这条腿没有损伤",
+  "message.radaraddon.limb_base.repair_riding": "先下来再修腿",
+  "message.radaraddon.limb_base.repair_walking": "先让步行机停下再修腿",
+  "message.radaraddon.limb_base.repairing": "正在修腿：%s%%",
+  "message.radaraddon.limb_base.repaired": "腿已修好",
+  "entity.radaraddon.limb_debris": "腿部残骸"
 }

@@ -117,6 +117,14 @@ public class LimbBaseBlock extends Block implements IBE<LimbBaseBlockEntity> {
 		if (player.isShiftKeyDown()) {
 			return InteractionResult.PASS;
 		}
+		// LIMB-4: a Create wrench held on a damaged leg's base repairs it (no materials, TR-4); the game repeats it while held
+		if (com.yourname.radaraddon.block.SensorDisplayWrench.isWrench(player.getItemInHand(hand))
+				&& level.getBlockEntity(pos) instanceof LimbBaseBlockEntity be && be.damage().core().damaged()) {
+			if (!level.isClientSide()) {
+				com.yourname.radaraddon.limb.damage.LimbDamageEvents.repairUse(be, player);
+			}
+			return InteractionResult.sidedSuccess(level.isClientSide());
+		}
 		if (!player.getItemInHand(hand).isEmpty()) {
 			if (hand == InteractionHand.MAIN_HAND && !level.isClientSide() && !(player.getItemInHand(hand).getItem() instanceof BlockItem)) {
 				player.displayClientMessage(Component.translatable("message.radaraddon.limb_base.empty_hand"), true);

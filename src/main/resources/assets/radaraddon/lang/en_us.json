@@ -2723,5 +2723,12 @@
   "message.radaraddon.limb_base.capture_failed": "Could not take the blocks of the segment at %s",
   "message.radaraddon.limb_base.parts_missing": "Some segments are in unloaded chunks (%s): come closer and try again",
   "message.radaraddon.limb_base.internal_error": "Something went wrong (see the log); nothing was changed",
-  "message.radaraddon.limb_base.empty_hand": "Right click the limb base with an empty hand to assemble or put back"
+  "message.radaraddon.limb_base.empty_hand": "Right click the limb base with an empty hand to assemble or put back",
+  "message.radaraddon.limb_base.broken": "This leg is broken: repair it first (hold a Create wrench on its base)",
+  "message.radaraddon.limb_base.repair_whole": "This leg is not damaged",
+  "message.radaraddon.limb_base.repair_riding": "Get off first to repair the leg",
+  "message.radaraddon.limb_base.repair_walking": "Stop the walker first to repair the leg",
+  "message.radaraddon.limb_base.repairing": "Repairing the leg: %s%%",
+  "message.radaraddon.limb_base.repaired": "Leg repaired",
+  "entity.radaraddon.limb_debris": "Leg Debris"
 }
