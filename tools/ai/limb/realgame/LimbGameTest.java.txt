@@ -2358,8 +2358,8 @@ public final class LimbGameTest {
 						sub++;
 					}
 				}
-				case 15 -> {
-					// LIMB-4: X, leg damage (LIMB_SCENES=X; needs CBC 5.8.x in mods/)
+				case 16 -> {
+					// LIMB-4: X, leg damage (LIMB_SCENES=X; needs CBC 5.8.x in mods/); after N's 13..15
 					if (!SCENES.contains("X") || !xScene(server, t, sub)) {
 						sub = 0;
 						step++;
@@ -2518,12 +2518,15 @@ public final class LimbGameTest {
 		}
 		switch (s) {
 			case 0 -> {
+				// the player (camera) goes there first so its chunks load and tick; the height of an unloaded column is the world's bottom
+				camera(300 - 11, ground + 7.5, -6, 302, ground + 1.5, 3);
+				if (!wait(t, 2.0)) return true;
 				server.execute(() -> {
 					java.util.Arrays.fill(WBASE, null);
+					level.getChunk(300 >> 4, 0);
 					wGround = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, 300, 0);
 					buildWalker(level, new BlockPos(300, wGround, 0));
 				});
-				camera(300 - 11, wGround + 7.5, -6, 302, wGround + 1.5, 3);
 			}
 			case 1 -> {
 				if (!wait(t, 3.0)) return true;
