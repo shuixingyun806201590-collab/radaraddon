@@ -2,150 +2,253 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：草稿（待审卡）
-- 来源：策划卡 [PL-022](../plans/PL-022-infantry-drama-friendly-20261117.md)：第 3 段 #1 #3 #5 #9 #11 #14 #15，以及通用约定（姿态、喊话、预算、规模）
+- 状态：r2（r1 审卡退回 M1–M12 已改，待复审）；M4、M5 的难度取值待用户确认（见第 7 段）
+- 来源：策划卡 [PL-022](../plans/PL-022-infantry-drama-friendly-20261117.md)：第 3 段 #1 #3 #5 #9 #11 #14 #15，以及通用约定
 - 执行：soldier 会话（session_01AcTM7NHRCTVq31fGTHdZyN），Claude Opus 5.5 / 高；允许替代：无
-- 准入：能推送 GitHub；能跑 `tools/ai/test_soldier_rules.py`（javac 离线）；按 TK-017 能在容器里起真游戏。起不来时找 Grok 4.7 在本机采基线并实跑，卡上写明。
-- 审查：审卡用 Claude Opus 5.5 / 最高 子会话（Fable 额度用完，待整合会话确认）；代码审查用 Claude Opus 5.5 / 高 子会话。审查者不是执行会话。
+- 准入：能推送 GitHub；能跑 `tools/ai/test_soldier_rules.py`；按 TK-017 能在容器里起真游戏。做不到的部分交整合会话或用户转派，不自己派。
+- 审查：审卡和代码审查都用 Claude Opus 5.5 子会话（审卡最高强度、代码高强度），不是执行会话。
 - 基线：`origin/integrate-20261014@b76003c7` ｜ 分支名：`feat/soldier-3`
 - 部署：本卡不部署；合线后由 Grok 4.6 部署
-- 相关技术卡：[TK-017](../../../工作经验/tech/TK-017-real-game-test-in-container.md)（容器实跑、spark）、[TK-004](../../../工作经验/tech/TK-004-campaign-seated-player-position.md)（船坞坐标）
+- 相关技术卡：
+  - [TK-017](../../../工作经验/tech/TK-017-real-game-test-in-container.md)：容器实跑、spark
+  - [TK-004](../../../工作经验/tech/TK-004-campaign-seated-player-position.md)：船坞坐标
+  - [TK-001](../../../工作经验/tech/TK-001-vs-shipyard-blast.md)：爆心可能是船坞坐标
+- 文件范围：
+  - `campaign/soldier/*`
+  - 共享（只加不改）：
+    - `strike/CbcExplosionHooks.java`：兜底分支里加 1 行调用；
+    - `assets/radaraddon/lang/zh_cn.json`、`en_us.json`：只加键；
+    - 新目录 `tools/ai/soldier/realgame/`。
+
+  已在交接登记。
 - 不许碰：
-  - Registry ID、NBT、SavedData、主通道。
-  - `campaign/siege/*`：属于 SIEGE 会话。只调用已有接口；需要新接口时先提给 SIEGE 会话。
-  - `crew/*`、`hullwalk/*`、`para*/*`。
-  - 伤害数值：用户 11-09 定过"保持现在的难度"。本卡只有 #11 的"震惊"短暂降低射速。
+  - Registry ID、NBT、SavedData、主通道；
+  - `campaign/siege/*`、`crew/*`、`hullwalk/*`、`para*/*`；
+  - 所有 mixin（AGENTS：外部 Mixin 不直接引用本模组实现）；
+  - 伤害、射程、精度数值。难度变化只有第 7 段列的那几处，等用户确认。
 
 ## 1 目标与玩家可见结果
 敌兵看起来像受过训练的步兵：
-- **喊话**：发现敌人、跃进、换弹、包抄、队友阵亡时，头顶冒出短字幕（"前面有人！""掩护我！""换弹！""左边包过去！""倒了一个！"）。
-- **手势**：跃进的人压低身子冲刺，喊话的人举手示意。
-- **无人机**：头顶有无人机或听到无人机声时，喊"无人机！"，各自分散躲到屋檐、树冠下，蹲下或趴下不动。
-- **炮击**：附近有爆炸时全班卧倒，过一会儿再散开找掩体。
+- **喊话**：发现敌人、跃进、换弹、包抄、队友阵亡时，头顶冒出短字幕（"前面有人！""掩护我！""换弹！""左边包过去！""倒了一个！"），同时配一个原版短音效。
+- **姿态**：跃进的人压低身子冲刺，发现敌人的人举手示意。
+- **空中威胁**：头顶有低空飞行的 VS 船体时，士兵喊"无人机！"，各自分散躲到屋檐或树冠下，但看见地面敌人仍会还击。
+- **炮击**：附近有爆炸时，全班卧倒片刻再散开找掩体。
 
-## 2 已证事实（文件:行号，基线 b76003c7）
+## 2 已证事实（基线 b76003c7；r1 审卡核实）
 - **姿态**：
-  - `SoldierPose.java:11` 只有 HOLD/WALK/AIM/RELOAD = 0–3；`clamp`（`:22-24`）把其他值压回 HOLD。
-  - `SiegeSoldier.java:28-29` 用 `DATA_KIND`、`DATA_POSE` 两个 byte 同步（原版实体数据，不是网络包）；`:96` 只在变化时 `set`；`:123` 客户端收到姿态变化时记下切换时刻。
-  - 渲染器 `client/SiegeSoldierRenderer.java:72-74`：模型没解析完就画 hold。
-- **大脑**：`SoldierBrain.java:16` 有状态 MOVE…RETURN；`choose`（`:74`）每 tick 重选；`SoldierBrainGoal`（552 行）负责感知、看目标、开火、寻路。
-- **小队**：`SoldierSquad.mayMove` 做交替跃进（PL-022 审卡已核实）；包抄是奇数序号去侧面掩体点（`SoldierBrainGoal.tacticSpot`）；阵亡上报走 `SiegeInfantry.down`（`SiegeSoldier.die` `:135`）。
-- **听觉**：`SoldierHearing.java:22-50`：
-  - 只收玩家实体发出的声音，或玩家 3 格内的定点声音；音量 ≥0.8；每秒最多 1 次；
-  - 结果只写进城镇的搜索图。
-- **无人机声音**：模组有声音 `radaraddon:drone_fly`、`drone_engine`、`drone_serching`、`drone_alerm`（`sounds.json`；`bread/init/MianbaosModernwarfareModSounds.java:52`）。另有 `helirotor`（`init/ModSounds.java:84`）。
-- **爆炸**：
-  - 原版 `Level.explode` 会发 Forge `ExplosionEvent`；
-  - CBC 自定义爆炸已有钩子 `mixin/cbc/MixinCreateBigCannonsHandleCustomExplosion.java`；
-  - `campaign/CampaignCityFlak.java`、`CampaignGroundTanks.java` 已在用 `ExplosionEvent`。
-- **预算**：`SoldierPathBudget.java:10-12` 有寻路 4、泛洪 2000、掩体 3 三种配额，没有射线配额；`look()`（`:56`）按距离调看目标的频率。
-- **离线测试**：`tools/ai/test_soldier_rules.py:15-36` 的变异体 9（`SoldierRoster`）、16（`SoldierKind.DAMAGE` 只写了 4 项，现在有 5 项）锚点已失效（CZ-G 卡:68）。
-- **spark**：TK-017 §"容器里自己采 spark"（`spark-1.10.53-forge.jar`、`-Dairc.spark=true`、`tools/ai/spark_report.py`）。
+  - `SoldierPose.java:11` 只有 0–3；`clamp`（`:21-23`）把别的值压回 HOLD。
+  - `SiegeSoldier.java:28-29` 有两个同步 byte：`DATA_KIND`、`DATA_POSE`。`SiegeSoldier` 是 final 类，同步数据按类编号，追加一项不影响别的实体。`:72-73` 定义默认值；`:96` 只在姿态变化时 set；`:123` 客户端记下切换时刻。
+  - 渲染器 `client/SiegeSoldierRenderer.java:72-74`：模型没解析完就画 hold；模型原点在脚底（`:21`）；碰撞箱 0.6×1.95（`SoldierContent.java:30`）。
+  - `SamModels.java:60-63`：每缺一个模型就记一条警告。
+- **大脑**：
+  - `SoldierBrain.java:16` 是状态表；`NAMES`（`:18`）只有 12 项。
+  - 状态选择顺序：YIELD（`:126`）之后紧接 RELOAD（`:127`），COVER 只在看得到目标时进（`:131-137`）。
+  - 一进入非瞄准状态，举枪进度就清零（`:76`、`SoldierGun.java:25`）。
+  - 压制射击跳过反应时间（`:95`）；子弹在 `step` 里就扣掉（`:96-99`）。
+- **`SoldierBrainGoal`**：
+  - 下次看目标的时间在看之前就推进了（`:112-114`）；开火射线每发一条（`:171-186`，`SoldierFire.java:69`）。
+  - 掩体点只在有威胁点、而且受伤或在换弹时才找（`:313-318`）；找不到掩体点时原地不动（`:480-482`）。
+  - 补枪窗口是 60 tick、24 格（`:200`）。
+- **小队**：
+  - 交替跃进 `SoldierSquad.mayMove`；奇数序号去侧翼站位点（`tacticSpot`）；阵亡上报走 `SiegeInfantry.down`（`:305`）。
+  - CZ-G 反攻班的班级数据每秒会被删掉（`SiegeInfantry.java:330`）。
+  - `SiegeInfantry.enabledNow()` 只在 city_siege 开着时为真（`:108-110`）。
+- **城镇记忆**：包括"听到的"声音，最长保留 1200 tick（`SoldierSearch.java:17-24,33-37`）。
+- **空中威胁的来源（r1 M1 查清）**：
+  - bread 包里没有无人机实体。`drone_*` 声音只注册了、全仓没有地方播放；`drone_engine` 连 SoundEvent 都没注册。
+  - `helirotor` 只在客户端循环播放（`client/HeliRotorLoopSound.java`）。
+  - 结论：**目前没有服务端的无人机声源**，声音判定本卡不接。
+  - `CampaignCiws.pickAir` 只遍历 VS 船（`:66-75`），有带过滤条件的重载（`:66`）；离地超过 6 格才算空中（`:70`）。
+- **爆炸（r1 M2 查清）**：
+  - CBC 5.8.3 本身会发 `ExplosionEvent.Detonate`；`strike/CbcExplosionHooks.java:29-36,40-48` 只在没收到 Detonate 时走兜底分支。
+  - CBC 高爆弹的 `ShellExplosion` 不发 Detonate，只能从兜底分支拿到（`MixinAbstractBigCannonProjectile.java:30`）。
+  - 本模组一枚弹会发多次 Detonate（`WeaponDestruction.java:44,49`）；破坏服务按每个船域各发一次，爆心是船坞坐标（`WeaponDestructionService.java:484-490`）。
+  - `destruction/BlastWorldPoint.worldOrNull`（`:18`）负责把爆心换成世界坐标。
+  - 爆炸半径在 1.20.1 里是私有字段。
+- **命令**：`/campaign siege soldiers [n]` 的 n 最多 6（`SoldierCommands.java:26`）；一个镇最多 24 个兵（`SiegeInfantry.java:595-597`）。
+- **LOD**：LOD 0 是 20 格以内（`SoldierLod.java:11`）。
+- **离线检查**：15287 项全过；变异体 9、16 的锚点失效（9 号对应的源码已改成 `SoldierRoster.java:84` 的写法，16 号对应的伤害表现在有 5 项，`SoldierKind.java:24`），其余 19 个都被杀。
+- **spark**：见 TK-017 §"容器里自己采 spark"。
 
 ## 3 设计（定死）
-### 3.1 新增和修改（全部顶层类，包 `campaign.soldier`，客户端在 `campaign.soldier.client`）
+### 3.1 喊话
 - **`SoldierShout`（纯）**：
-  - 台词编号：CONTACT、MOVING（掩护我）、COVERING（掩护你）、RELOAD、SUPPRESS、FLANK、IN_POSITION、MAN_DOWN、DRONE、ARTY；预留 GRENADE、SMOKE、CLEAR、FALL_BACK 给 4B/4C。
-  - `encode(line, tick)` = `(line << 24) | (tick & 0xFFFFFF)`；`decode`。
-  - `SoldierSquad` 记 `lastShout`，每班 60 tick 内只喊一句；MAN_DOWN、DRONE、ARTY 优先，不受间隔限制。
-  - 每句字幕显示 40 tick。
+  - 台词 0 = 无台词，也是默认值。1–10 依次为 CONTACT、MOVING（掩护我）、COVERING（掩护你）、RELOAD、SUPPRESS、FLANK、IN_POSITION、MAN_DOWN、DRONE、ARTY。11–14 预留给 4B/4C：GRENADE、SMOKE、CLEAR、FALL_BACK。
+  - `encode(line, tick)` = `(line << 24) | (tick & 0xFFFFFF)`。
+  - `showing(code, clientTick)`：差值按 2^24 取模，容许客户端时钟落后最多 10 tick，显示 40 tick。
+  - 限频 `allow(squadLast, now, line)`：
+    - 每班 60 tick 内只说一句；
+    - 应答句（COVERING、IN_POSITION）不受限频；
+    - MAN_DOWN、DRONE、ARTY 不受限频，但每班每种 200 tick 内只喊一次。
+  - 规则都写在这个纯类里。
 - **`SiegeSoldier`**：
-  - 新增 `DATA_SHOUT`（int，定义在现有两项之后）和 `shout(line, now)`。
-  - 不存档：士兵本来 `shouldBeSaved=false`。
-  - 这是实体同步数据，不是网络协议，两端同一个 jar 即可。
+  - 在现有两项之后追加 `DATA_SHOUT`（int，默认 0），加 `shout(line, now)`。
+  - 不存档，是实体同步数据，两端必须是同一个 jar。
+- **字幕**：
+  - 渲染器在身体变换之外另开一组变换，在头顶 2.3 格处、面向相机，用普通模式画（`Font.DisplayMode.NORMAL`，会被墙挡住，**不透墙**）。
+  - 只按距离截断：32 格内才画，跟 LOD 无关。
+- **音效**：每句台词配一个原版短音效，不用人声：
+  - CONTACT、SUPPRESS、FLANK：`ARMOR_EQUIP_GENERIC`；
+  - MAN_DOWN：`PLAYER_HURT`；
+  - DRONE、ARTY：`NOTE_BLOCK_HAT`；
+  - 其余不配。
+
+  音量 0.6，在服务端用 `playSound` 发（原版音效包，不是我们的通道）。
+- **语言文件**：zh_cn / en_us 加 `radaraddon.soldier.shout.<line>`。
+
+### 3.2 姿态
 - **`SoldierPose`**：
-  - 新增 SIGNAL=4、CROUCH=5、RUSH=6、PRONE=7、THROW=8、DRAG=9、DOWNED=10；`clamp` 收到 0–10。
+  - 新增 SIGNAL=4、CROUCH=5、RUSH=6、PRONE=7、THROW=8、DRAG=9、DOWNED=10；`clamp` 收 0–10。
   - `fallback(pose)`：SIGNAL、THROW → AIM；CROUCH、RUSH、DRAG → WALK；PRONE、DOWNED → HOLD。
-  - `frame` 的播放方式：
-    - SIGNAL 播一次，20 tick；
-    - CROUCH、RUSH、DRAG 按步幅循环（步长分别为 WALK 的 1.25、0.75、1.5 倍）；
-    - PRONE 先趴下 12 tick 再保持；THROW 播一次，18 tick；DOWNED 保持。
-  - 本卡只用到 SIGNAL、CROUCH、RUSH、PRONE；THROW、DRAG、DOWNED 留给 4B、4C。
-- **`SoldierKind.model`**：新姿态的模型名是 `soldier_<kind>_<pose>`，与 4F 的命名一致。
-- **渲染器 `SiegeSoldierRenderer`**：
-  - 新姿态的模型没有或还没解析完时，画 `fallback` 姿态。降级到 HOLD 的 PRONE 和 DOWNED 整体绕 X 轴放倒 90°，并压到地面高度；降级到 WALK 的 CROUCH 整体压低到 0.8。
-  - 字幕：32 格内、40 tick 内，在头顶 2.3 格处画翻译后的台词，画法同原版名牌（`Font.drawInBatch`，带背景）。超出 `SoldierLod` 的 LOD 0 级别不画。
-- **语言文件**：zh_cn / en_us 加 `radaraddon.soldier.shout.<line>`，只加键。
-- **`SoldierThreats`（纯规则）+ `SoldierThreatEvents`（MC 胶水，`@EventBusSubscriber`）**：
-  - **无人机**：满足以下任一条件即触发。
-    - 班长在每秒一次的班级刷新里查：48 格水平距离内有空中接触，且离地高度 < 40 格。离地高度用已加载区块的地表高度。复用 `CampaignCiws.pickAir` 的数据，只由班长查，结果全班共享。
-    - `PlayLevelSoundEvent` 里的声音在 `THREAT_DRONE` 列表中（`radaraddon:drone_fly`、`drone_engine`、`drone_serching`、`helirotor`），发生在 48 格内。声音位置不在世界范围内（船坞坐标）时，先用 VS 换成世界坐标（同 TK-004 的做法），换不了就丢弃。
-    
-    触发后全班喊 DRONE 一次，进入新状态 DUCK。
-  - **炮击**：Forge `ExplosionEvent.Detonate`（只收已加载区块）和 CBC 自定义爆炸钩子，都调用 `SoldierThreatEvents.blast(level, pos, power)`。离爆点 24 格内的班喊 ARTY，进入 DUCK：先卧倒（PRONE）40–80 tick，再找掩体。同一班 200 tick 内不重复触发。
-- **`SoldierBrain`**：新增状态 DUCK = 12。
-  - 优先级：高于 ENGAGE，低于 YIELD（给坦克让路）。防空兵（verba）遇到无人机威胁时不进 DUCK，照常交战。
-  - 无人机威胁：在 64 格泛洪内（从 `FLOOD_PER_TICK` 扣）找最近的**有顶格**（`SoldierGround.open` 为假），或头顶是树叶的格子。离已认领这类格子的队友 ≥5 格。走到后 CROUCH 不动 100–200 tick；期间不开火，除非被直接打中。
-  - 炮击：原地 PRONE 40–80 tick，然后转 COVER。
-  - 威胁持续：每次再触发就续时，最多 400 tick，之后回原状态。
-- **交替跃进 #1**：`mayMove` 批准某人跃进时，这个人喊 MOVING，并在跃进期间用 RUSH 姿态；同班离他最近的、正在掩护的人喊 COVERING。
-- **步枪压制 #3**：有队友在跃进，而自己在掩护且看不到目标时，步枪兵每 30 tick 朝城镇最后已知位置打一个 3 发点射。走现有机枪压制的路径；判定用 `SoldierShot`，伤害不变。第一次压制喊 SUPPRESS。
+  - 片长与 4F 卡一致：SIGNAL 20 tick 播一次；CROUCH 一步 16 tick、RUSH 10 tick、DRAG 20 tick，按步幅循环；PRONE 趴下 12 tick 后保持；THROW 18 tick 播一次；DOWNED 保持。
+  - `frame` 加参数 `still`：CROUCH 静止时停在第 0 帧。
+- **渲染器**：
+  - 只预加载已经存在的新姿态模型（先查资源是否存在），缺的不报 MISSING、不去加载，直接走降级画法。
+  - 降级画法：PRONE、DOWNED **绕碰撞箱中心**放倒 90°，保证身体落在碰撞箱附近；CROUCH 压低到 0.8。
+  - **碰撞箱不变**，所以难度不变。4F 的卧倒美术也按这个原则做。
+- **姿态怎么用**：
+  - SIGNAL 只改画面，不延后开火；打完手势回到瞄准时直接用举枪后的帧，不重播举枪。
+  - RUSH：跃进时用。
+  - CROUCH：COVER 状态静止、PEEK 退回时用。ANGLE（守角）保持举枪，不换成蹲姿：那是 SOLDIER-3 给玩家的提示。
+  - PRONE：炮击时用。
+
+### 3.3 威胁反应（`SoldierThreats` 纯规则 + `SoldierThreatEvents` MC 胶水）
+- **事件入口**：回调一进来依次判断：是 `ServerLevel`、`isLiveMinecraftLevel`、是主世界、`SiegeInfantry` 里有活着的士兵。不满足就立即返回。
+- **只写班级状态**：回调直接写班的状态，不用威胁表。用 `SiegeInfantry` 的班级表找出受影响的班，写进 `SoldierSquad.duckUntil`、`duckKind`、`duckAt`（爆心）。士兵在自己的大脑 tick 里读班的状态，所以和实体 tick 的先后无关。
+  - CZ-G 反攻班的班级数据每秒会被删掉，这些班不响应威胁，第 7 段记录。
+- **炮击**：
+  - 来源：Forge `ExplosionEvent.Detonate`，以及 `CbcExplosionHooks.afterExplodeCalculated` 的兜底分支（只在这里加 1 行调用，mixin 不动）。
+  - 爆心先过 `BlastWorldPoint.worldOrNull`，换不成世界坐标就丢掉（TK-001）。
+  - 按三维距离判断 24 格；不读爆炸半径，`blast(level, pos)` 不带 power 参数。
+  - 战役自己的来源不算：带 `CampaignSource` 标记的弹，以及本镇士兵自己的 RPG 火箭。弹体上能识别出这个标记时就跳过。
+  - 重复调用结果不变：`until = max(until, now + 60)`，从首次触发起最多 400 tick。同一班 200 tick 内只喊一次 ARTY。
+- **空中威胁**：
+  - 班长（班里序号最小的活人）在每秒一次的班级刷新里，用 `pickAir` 的过滤重载找候选：水平距离 ≤48 格、离地 ≥6 且 <40 格、不是战役自己的船。
+  - 有候选就进入 DUCK：`until = max(until, now + 140)`，从首次触发起最多 400 tick，之后这个班冷却 400 tick，不再因空中威胁进入 DUCK。
+- **`SoldierBrain`**：
+  - 新状态 DUCK = 12，`NAMES` 补上。
+  - 插入位置：YIELD 之后、RELOAD 之前。看得见地面目标而且枪已举起时，**照常进 ENGAGE 还击**；DUCK 只在没有可见地面目标时生效，所以不影响还击。
+  - 被非爆炸的直接命中时立即退出 DUCK。
+  - 防空兵遇到空中威胁时不进 DUCK。
+- **DUCK 里做什么**：
+  - 空中威胁：在 64 格泛洪内（从 `FLOOD_PER_TICK` 扣，约半径 5 格）找最近的有顶格子（`SoldierGround.open` 为假，高度图已把树叶算进去），离已认领这类格子的队友 ≥5 格。到达后蹲下不动。找不到就原地蹲下。
+  - 炮击：原地 PRONE 40–80 tick（纯类给随机数），然后以爆心为威胁点找一次掩体（从掩体配额扣），找到就去，找不到就留在原地蹲着。
+  - 威胁过期后回到正常的状态选择。
+
+### 3.4 小队动作
+- **交替跃进 #1**：
+  - `mayMove` 批准某人跃进时，偶数序号喊 MOVING；奇数序号去侧翼时喊 FLANK、到达时喊 IN_POSITION，不喊 MOVING。
+  - 同班离跃进者最近、正在掩护的人回一句 COVERING（应答句，不受限频）。
+  - 跃进期间用 RUSH 姿态。
+- **步枪压制 #3（难度变化，待用户确认，见第 7 段）**：
+  - 条件：有队友在跃进；自己在掩护、枪已举起、目标不可见；自己的 `lastSeen` 不超过 100 tick 且是亲眼看到的。
+  - 打法：每 30 tick 朝 `lastSeen` 打一个 3 发点射；节奏放进纯类 `SoldierBrain`；判定用 `SoldierShot`，伤害不变。
+  - 第一次压制时喊 SUPPRESS。
 - **状态喊话 #5**：
-  - 班里 200 tick 内第一次看到目标，喊 CONTACT（同时 SIGNAL 姿态）；
-  - 进入 RELOAD 且 8 格内有队友，喊 RELOAD；
-  - 队友阵亡（`SiegeInfantry.down`），24 格内的同班人喊 MAN_DOWN。
-- **包抄 #9**：奇数序号出发去侧面掩体点时喊 FLANK，到达时喊 IN_POSITION。不改火力。
-- **震惊 #11**：MAN_DOWN 后，同班 24 格内的人 60 tick 内射击间隔 ×2。
-- **CROUCH 用在哪**：COVER 和 ANGLE 状态静止时；PEEK 退回时。
-- **射线配额**：
-  - `SoldierPathBudget` 加 `ray(now)`，`RAYS_PER_TICK` 初值 48，以 spark 基线为准，卡上写最终值；
-  - `SoldierBrainGoal` 的看目标、开火判定都先取配额，取不到就推到下一 tick；
-  - 加常量 `NPC_CANDIDATES = 4`，4D1 用。
-- **离线测试**：修好变异体 9、16 的锚点。
+  - 班里 200 tick 内第一次看到目标时喊 CONTACT，同时打手势（SIGNAL）；
+  - 进入 RELOAD 且 8 格内有队友时喊 RELOAD；
+  - 队友阵亡时，24 格内的同班人喊 MAN_DOWN。
+- **包抄 #9**：只加喊话。PL-022 #9 写的"就位后正面组才火力全开"**本卡有意不做**：它会改变难度，也和补枪窗口冲突。
+- **震惊 #11**：MAN_DOWN 后，同班 24 格内的人 60 tick 内射击间隔 ×2。补枪也在这个窗口里，所以补枪会变成半速，第 7 段记录。
 
-### 3.2 线程与时机
+### 3.5 射线配额（r1 M6）
+- `SoldierPathBudget.ray(now, n)`：一次取 n 条，不够就整次失败，不会只取一半。
+- **开火**：在 `brain.step` 之前按本 tick 要开的发数取配额，结果写进 `SoldierSense.mayShoot`。没取到就不开火，子弹、冷却、点射计数都不动，下一 tick 再试。
+- **看目标**：一次看目标所需的射线条数在开头一次取够。取不到就整次推迟，下次看目标的时间不推进。
+- 开火先取，看目标后取。
+- `RAYS_PER_TICK` 初值 48：基线估算 1 个玩家约每 tick 7 条，4 个玩家约 26 条。最终值看 spark 基线里每 tick 实际用量的 P95 再加 50% 余量，写进第 6 段。
+- 射线调用点全部列进第 6 段，包括 `SoldierFire.seek` 有没有打视线射线。
+- 加常量 `NPC_CANDIDATES = 4`，给 4D1 用。
+
+### 3.6 离线检查与容器脚本
+- 修好变异体 9、16 的锚点。
+- 新建 `tools/ai/soldier/realgame/`：替身和驱动都用 `.txt` 后缀（TK-017），加 README。场景脚本至少有：刷满一个镇的兵（24 个，`soldiers 6` 连刷 4 次）、TNT 爆炸、spark 采样。4B–4D 复用这个目录。
+
+### 3.7 线程、清理与不做
 - 全部在服务端主线程。
-- 事件回调只登记威胁（每维度一个小表，tick 末清掉过期项），不直接改士兵；士兵在自己的大脑 tick 里读。
-- 停服、卸载世界时清空静态表（并入 `SiegeInfantry.clearAll` / `unload`）。
-
-### 3.3 不做
-- 人声（没有授权音源）、手雷和烟幕（4B）、清房（4C）、友方（4D）。
-- 无人机本身的伤害和击落。
-- 改伤害、射程、精度。
+- 新增的静态状态在 `SiegeInfantry.unload` 和停服时清空。不放进 `clearAll`：那是关 city_siege 时调用的。
+- 威胁规则只用基本类型和顶层类。
+- 不做：
+  - 人声；
+  - 无人机声音判定（目前没有服务端声源）；
+  - 手雷、烟、清房、友方；
+  - 改伤害、射程、精度；
+  - #9 的火力门控。
 
 ## 4 验收（不许删改）
-- **回归**：新姿态 `clamp(PRONE) == PRONE`，旧代码返回 HOLD，测试失败；交付时贴旧代码上的失败输出。
-- **喊话规则**（`SoldierChecks` 新段 soldier4a，调用真实的 `SoldierShout`）：
+- **回归**：测试写成 `SoldierPose.clamp(7) == 7`，旧代码返回 0，失败；交付时贴旧代码上的失败输出。
+- **喊话**（`SoldierChecks` 新段 soldier4a，调用真实的纯类）：
   - 60 tick 内同班第二句普通台词被压下；
-  - MAN_DOWN、DRONE、ARTY 不被压；
-  - `encode` / `decode` 往返一致，tick 回绕（24 位）后仍能判断显示期。
-- **姿态**：每个新姿态的 `frame` 都有输出且时长对；`fallback` 映射正确；PRONE 趴下后停在最后一帧。
-- **威胁规则**（`SoldierThreats`）：
-  - 无人机：48 格内低空接触触发，49 格或离地 41 格不触发；
-  - 炮击：24 格内触发，25 格不触发；200 tick 内重复爆炸不再触发，但续时；
-  - 防空兵不进 DUCK；
-  - 续时最长 400 tick。
-- **大脑**：DUCK 的优先级（YIELD > DUCK > ENGAGE）；DUCK 期间不开火，被打中时除外。
+  - 应答句不被压；
+  - MAN_DOWN、DRONE、ARTY 不受 60 tick 限频，但同种 200 tick 内只喊一次；
+  - `showing` 在回绕处、客户端落后 5 tick 时都判断正确；台词 0 不显示；
+  - #1：偶数序号喊 MOVING 并得到 COVERING 应答；奇数序号喊 FLANK、到达时喊 IN_POSITION。
+  - #5：CONTACT、RELOAD（8 格内有队友才喊）、MAN_DOWN（24 格内）各有一条正例和一条反例。
+- **姿态**：每个新姿态的 `frame` 都按上面的片长输出；`fallback` 映射正确；PRONE 停在最后一帧；CROUCH 静止时停在第 0 帧。
+- **威胁规则**：
+  - 炮击：24 格内触发，25 格不触发；头顶 30 格的空爆不触发（三维距离）；`CampaignSource` 标记的不触发；重复调用 `until` 不变（只取最大值）；从首次触发起最多 400 tick；200 tick 内只喊一次。
+  - 空中威胁：48 格内且离地 6–39 格触发；49 格、离地 5 格、离地 40 格不触发；战役自己的船不触发；400 tick 上限后冷却 400 tick。
+  - 防空兵不进 DUCK。
+- **大脑**：
+  - 状态顺序 YIELD > DUCK > RELOAD；
+  - 在 DUCK 中看得见地面目标时进 ENGAGE；
+  - 非爆炸直接命中时退出 DUCK；
+  - 炮击 PRONE 结束后以爆心为威胁点找掩体。
+- **压制 #3**：满足全部条件才打；`lastSeen` 超过 100 tick、枪没举起、听到的声音都不打；每 30 tick 一个 3 发点射。
+- **震惊 #11**：同班 24 格内恰好 60 tick 射击间隔 ×2；25 格外、或第 61 tick 恢复正常。
 - **认领间距**：两名队友的躲避点间距 ≥5 格（替身网格）。
-- **配额**：`RAYS_PER_TICK` 用完后当 tick 不再出射线；下一 tick 恢复。
-- **旧检查**：`test_soldier_rules.py` 全部通过；变异体全部被杀，包括修好的 9 和 16。贴通过数。
-- **SIEGE 回归**：`test_siege_*` 全过（碰了 `SiegeInfantry.down` 的调用方）。
-- **spark 基线**（TK-017 容器）：同一场景（`/campaign siege soldiers 33` 加 1 个玩家，60 s）分别采改动前、改动后的服务端线程占比，写进第 6 段；改动后增量 ≤ 改动前的 10%。
+- **射线配额**：配额用完时当 tick 不开火，**子弹数和冷却不变**；看目标整次推迟，下次看目标的时间不推进；下一 tick 恢复。
+- **旧检查**：`test_soldier_rules.py` 全过，变异体全部被杀，包括修好的 9、16。贴通过数。
+- **SIEGE 回归**：`test_siege_*` 全过。
+- **spark 基线**（TK-017 容器）：
+  - 场景：同一张世界、同一个玩家站位、随机种子固定、24 个兵、跑 60 s，改动前后各跑 2 次。
+  - 口径：只统计服务端线程里 `campaign.soldier` 包下的帧占比，取两次的平均；替身代码的耗时不算。
+  - 要求：改动后 ≤ 改动前 ×1.10，并记下每 tick 射线用量的 P95。
 - **TK-017 实跑**：
-  - 截图或日志：刷兵后 10 s 内至少 2 条喊话（服务端日志 `[Soldier] shout`，开发开关下才打）；
-  - `/summon` 一个 TNT 在班旁爆炸后全班进入 PRONE；
-  - 截图里能看到字幕。
+  - 开发开关 `-Dradaraddon.soldier.debug=true` 打开后，服务端日志有 `[Soldier] shout <line>`；刷兵后 10 s 内至少 2 条。
+  - 在离最近的兵 12–20 格处 `/summon` 一个 TNT：日志里全班进入 DUCK/PRONE，而且只登记一次。
+  - 用 CBC 高爆弹打一次：日志里只登记一次（走兜底分支）。
+  - 截图能看到字幕，换个角度隔墙看不到。
 - **游戏内检查项**（交整合卡清单）：
   - 敌班接触后能看到喊话字幕和冲刺姿态；
-  - 无人机飞近时士兵躲到屋檐或树下；
-  - 炮击时卧倒；
-  - 33 兵同屏时帧率与改前相近。
+  - 低空 VS 飞行器靠近时，士兵躲到屋檐或树下，但仍会还击地面上的玩家；
+  - 炮击时卧倒，卧倒的兵打得中；
+  - 24 兵同屏时帧率与改前相近。
 
 ## 5 自检（交付前逐条勾）
 - [ ] 已推送，提交号：
 - [ ] 编译：容器 TK-017 测试模组编译 ｜ 未编译（写明）
 - [ ] 相关测试全跑，各自通过数；失败照实写
 - [ ] 回归测试在旧代码上失败（贴输出）
-- [ ] 无吞异常；新增静态状态在停服、换存档时清理
+- [ ] 无吞异常；新增静态状态在 `unload` 和停服时清理
 - [ ] 协议 / 存档键 / 注册 ID：未改（只加实体同步数据 `DATA_SHOUT`）
 - [ ] 与整合线冲突文件（`git merge-tree --write-tree origin/integrate-20261014 HEAD`）
-- [ ] 没有违反 TK-004 / TK-017 的不变量
+- [ ] 没有违反 TK-001 / TK-004 / TK-017 的不变量；没有改 mixin
 
 ## 6 结果（执行者填）
 
 ## 7 风险与未知
-- 字幕在 33 兵同屏时会不会太吵：每班 60 tick 一句，最多约 11 个班，屏上同时最多约 5 条。太吵就把间隔调大。
-- 模组无人机实体（bread 包）是不是 `CampaignCiws.pickAir` 能看到的"空中接触"，开工时先查。看不到的话，只靠声音判定，并在卡上写明。
-- 炮击触发会不会被 RPG 兵自己的火箭触发：会。这是真实表现（友军炮火同样要卧倒），只要冷却到位就行。
+- **难度变化（待用户确认，r1 M4 / M5）**：
+  1. #3 步枪压制：盲射已知位置，跳过反应时间。限制条件是亲眼看到、100 tick 以内、枪已举起、只在队友跃进时打。默认开启，用户不同意就删掉。
+  2. #11 震惊：队友阵亡后同班 60 tick 半速开火（让玩家更容易，补枪也会变成半速）。
+  3. DUCK：看得见地面目标时照常还击；空中威胁有上限和冷却，不会被一条悬停的小船压住不还手。炮击会让没看到玩家的兵卧倒 2–4 s。
+- 一个镇最多 24 个兵，同时最多约 4–6 个班。每班 60 tick 一句，加上不受限频的 MAN_DOWN、DRONE、ARTY，屏上同时最多约 6–8 条字幕。太吵就把间隔调大。
+- CZ-G 反攻班的班级数据每秒会被删掉，这些班不响应威胁；`enabledNow` 为假（city_siege 关）时整套不生效。
+- 爆炸弹体上的 `CampaignSource` 标记，在 Detonate 事件里不一定拿得到（爆炸源可能为空）。拿不到时，本镇自己 RPG 火箭的爆炸也会让班卧倒，冷却兜底。
 
 ## 8 审查结论（审查者填，见 [REVIEW](../REVIEW.md)）
+- r1（Opus 5.5 / 最高 子会话，11-17）：退回。M1–M12 已在 r2 改：
+  - 无人机声音判定删掉，只认 VS 空中船；
+  - CBC 只走兜底分支，爆心换世界坐标，用三维距离；
+  - 威胁直接写班级状态；
+  - DUCK 期间照常还击，加上限和冷却；
+  - 压制只打自己的 `lastSeen`；
+  - 射线配额整次取，没取到不开火也不扣弹；
+  - 字幕只画 32 格内、不透墙、台词 0 表示无；
+  - 应答句不受限频；
+  - DUCK 的状态插入位置写明、`NAMES` 补上；
+  - 验收用合法命令，写明 spark 口径和 TNT 距离；
+  - 补上容器脚本目录、原版音效，记下 #9 的有意偏离，登记共享文件；
+  - 卧倒画法绕碰撞箱中心放倒。
+
+  建议 1–10 已采纳。
