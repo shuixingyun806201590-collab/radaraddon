@@ -1,49 +1,80 @@
-{
-  "contacts_checked": 80,
-  "bounds_blocks": [
-    [
-      -1.5,
-      0.05,
-      -10.5
-    ],
-    [
-      1.5,
-      3.075,
-      2.65
-    ]
-  ],
-  "size_blocks": [
-    3.0,
-    3.025,
-    13.15
-  ],
-  "inside_3x3": true,
-  "rotor_to_fixed_min_gap_blocks": [
-    0.03,
-    "front_bearing_4",
-    -1.48
-  ],
-  "feeder_to_rotor_gap_blocks": 0.067,
-  "gear_mesh": {
-    "centre_distance": 1.4,
-    "pitch_radius_sum": 1.4000000000000001,
-    "ratio": 4.0,
-    "tip_to_root_clearance": [
+[
+  {
+    "build": "A",
+    "blocks": 20,
+    "rule_errors": [],
+    "rule_warnings": [],
+    "rotor_to_fixed_min_gap_blocks": [
       0.02,
-      0.02
-    ]
+      "drive_bearing@0,0,D:front_l",
+      0.58
+    ],
+    "gear_mesh": {
+      "centre_distance": 0.45,
+      "pitch_sum": 0.44999999999999996,
+      "tip_root_clearance": [
+        0.02,
+        0.01
+      ]
+    },
+    "bolt_front_z_at_bottom": -0.36,
+    "size_blocks": [
+      4.45,
+      3.0,
+      4.0
+    ],
+    "parts": 178
   },
-  "demo_loop_visual_max_offset_px": 0.8,
-  "barrel_seam_max_offset_blocks": 0.0,
-  "bolt_front_z_at_bottom_and_top": [
-    -1.33,
-    -0.43
-  ],
-  "pinion_gear_tooth_centre_collisions": 0,
-  "parts": 176,
-  "clips": [
-    "fire",
-    "spin_up",
-    "demonstration"
-  ]
-}
+  {
+    "build": "B",
+    "blocks": 62,
+    "rule_errors": [],
+    "rule_warnings": [],
+    "rotor_to_fixed_min_gap_blocks": [
+      0.02,
+      "drive_bearing@0,0,D:front_l",
+      0.58
+    ],
+    "gear_mesh": {
+      "centre_distance": 0.45,
+      "pitch_sum": 0.44999999999999996,
+      "tip_root_clearance": [
+        0.02,
+        0.01
+      ]
+    },
+    "bolt_front_z_at_bottom": -0.36,
+    "size_blocks": [
+      4.9,
+      3.0,
+      8.0
+    ],
+    "parts": 302
+  },
+  {
+    "build": "C",
+    "blocks": 26,
+    "rule_errors": [],
+    "rule_warnings": [],
+    "rotor_to_fixed_min_gap_blocks": [
+      0.02,
+      "drive_bearing@0,0,D:front_l",
+      0.58
+    ],
+    "gear_mesh": {
+      "centre_distance": 0.45,
+      "pitch_sum": 0.44999999999999996,
+      "tip_root_clearance": [
+        0.02,
+        0.01
+      ]
+    },
+    "bolt_front_z_at_bottom": -0.36,
+    "size_blocks": [
+      4.45,
+      3.0,
+      9.0
+    ],
+    "parts": 178
+  }
+]

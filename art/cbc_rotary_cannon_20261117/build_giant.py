@@ -1,5 +1,8 @@
 """Giant rotary cannon (ROT-2, art only), second direction: an exposed-machinery heavy-industrial design of its own.
 
+SUPERSEDED (user 11-17: players should build it block by block): build_giant_kit.py imports this file for its palette,
+painters, mesh helpers, ammo and big outlet; running this file still makes the prefab, into giant/prefab_v2/.
+
 User 11-17: "再做一个巨型的这个" (3x3 cross-section, gun body only this round, big-calibre dedicated ammo, same ammo box
 scaled up); then, on the plan to scale ROT-1 up 3x: "巨型的得换个设计思路" -> exposed machinery, heavy industrial, a
 completely independent design (not a scaled ROT-1).  The scaled round-1 picture is kept as rejected_v1_scaled_up.png.
@@ -31,7 +34,7 @@ sys.path.insert(0, str(HERE))
 import build_rotary as R                 # noqa: E402  (shared toolkit: mesh helpers, painters, renderer, exporters, ammo box)
 
 s = R.s
-OUT = R.ROOT / 'docs/ai/assets/cbc_rotary_cannon_20261117/giant'
+OUT = R.ROOT / 'docs/ai/assets/cbc_rotary_cannon_20261117/giant/prefab_v2'   # superseded by build_giant_kit.py (player-built); kept as library + look reference
 GSIZE = 2048                             # atlas at 16 texels per block for a 3x3x13 machine
 R.OUT = OUT
 s.SIZE = GSIZE
@@ -709,9 +712,8 @@ def previews(m, full, d, heat, quick):
 
 def main():
     if OUT.exists():                                     # round-1 (scaled ROT-1) outputs are replaced; its picture is kept once
-        keep = OUT / 'rejected_v1_scaled_up.png'
         for p in OUT.iterdir():
-            if p.name not in (keep.name, 'README_CN.md'):
+            if p.name != 'README_CN.md':
                 shutil.rmtree(p) if p.is_dir() else p.unlink()
     OUT.mkdir(parents=True, exist_ok=True)
     quick = '--quick' in sys.argv
