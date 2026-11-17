@@ -18,21 +18,32 @@ final class VSpeedVs {
 	private VSpeedVs() {
 	}
 
+	static boolean known(ServerLevel level, int cx, int cz) {
+		try {
+			if (!knownTried) line0(level);
+			return known != null && ((Map<?, ?>) known.get(level)).containsKey(new net.minecraft.world.level.ChunkPos(cx, cz));
+		} catch (Exception e) {
+			return false;
+		}
+	}
+
+	private static void line0(ServerLevel level) {
+		knownTried = true;
+		for (Class<?> c = level.getClass(); c != null && known == null; c = c.getSuperclass()) {
+			for (Field f : c.getDeclaredFields()) {
+				if (f.getName().endsWith("knownChunks")) {
+					f.setAccessible(true);
+					known = f;
+				}
+			}
+		}
+	}
+
 	static String line(MinecraftServer server, ServerLevel level) {
 		VSPipeline p = VSGameUtilsKt.getVsPipeline(server);
 		int cols = -1, sections = -1;
 		try {
-			if (!knownTried) {
-				knownTried = true;
-				for (Class<?> c = level.getClass(); c != null && known == null; c = c.getSuperclass()) {
-					for (Field f : c.getDeclaredFields()) {
-						if (f.getName().endsWith("knownChunks")) {
-							f.setAccessible(true);
-							known = f;
-						}
-					}
-				}
-			}
+			if (!knownTried) line0(level);
 			if (known != null) {
 				Map<?, ?> m = (Map<?, ?>) known.get(level);
 				cols = m.size();

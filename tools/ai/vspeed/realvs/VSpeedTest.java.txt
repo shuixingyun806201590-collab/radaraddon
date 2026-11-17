@@ -59,10 +59,16 @@ public final class VSpeedTest {
 	static final int VD = Integer.getInteger("vspeed.vd", 10);
 	static final double ALT = Double.parseDouble(System.getProperty("vspeed.alt", "200"));
 	static final boolean SPARK = Boolean.getBoolean("vspeed.spark");
-	static final int SETTLE = 12;
+	static final int SETTLE = 15;
+	static final int[] SIZE = java.util.Arrays.stream(System.getProperty("vspeed.size", "5x3x3").split("x")).mapToInt(Integer::parseInt).toArray();
 
 	static final AtomicInteger LOADS = new AtomicInteger(), NEW = new AtomicInteger(), UNLOADS = new AtomicInteger();
 	static final TicketType<ChunkPos> BENCH = TicketType.create("vspeed_bench", Comparator.comparingLong(ChunkPos::toLong));
+	/** Bench prototype of option A: one FULL-level ticket per chunk on the path ahead (refreshed, expires by itself). */
+	static final TicketType<ChunkPos> LEAD = TicketType.create("vspeed_lead", Comparator.comparingLong(ChunkPos::toLong), 40);
+	static final double LEAD_S = Double.parseDouble(System.getProperty("vspeed.lead", "0"));
+	static final int LEAD_W = Integer.getInteger("vspeed.leadW", 1);
+	private static long tickNo;
 
 	private static PrintWriter log;
 	private static long t0Wall = -1, secStart, tickStartNs;
@@ -76,6 +82,9 @@ public final class VSpeedTest {
 	private static final List<double[]> sources = new ArrayList<>();
 	private static final List<ChunkPos> ticketAt = new ArrayList<>();
 	static volatile boolean exitClient;
+	private static int stableSecs;
+	private static int aheadFullMin = 99, aheadVsMin = 99;
+	static double lastSign = 1;
 
 	private VSpeedTest() {
 	}
@@ -124,8 +133,8 @@ public final class VSpeedTest {
 		if (t0Wall < 0) {
 			t0Wall = now;
 			secStart = now;
-			say(String.format(Locale.ROOT, "start mode %s speed %.0f leg %d s hold %d s extra %d vd %d alt %.0f vs %s", MODE, SPEED, LEG, HOLD, EXTRA, VD,
-					ALT, ModList.get().isLoaded("valkyrienskies")));
+			say(String.format(Locale.ROOT, "start mode %s speed %.0f leg %d s hold %d s extra %d vd %d alt %.0f size %s lead %.1f s w %d gov %s bake %d vs %s", MODE, SPEED, LEG, HOLD, EXTRA, VD,
+					ALT, System.getProperty("vspeed.size", "5x3x3"), LEAD_S, LEAD_W, GOV, BAKE_TICKS, ModList.get().isLoaded("valkyrienskies")));
 		}
 		ticksThisSec++;
 		tickSumNs += dur;
@@ -135,6 +144,7 @@ public final class VSpeedTest {
 		// the integrated server follows the client's (small) render distance; the bench wants the server's VD
 		cache.setViewDistance(VD);
 		step(server, level, player, wall);
+		if ((phase == 1 || phase == 3) && !sources.isEmpty()) horizon(level, phase == 1 ? 1 : -1);
 		if (now - secStart >= 1_000_000_000L) {
 			sec++;
 			report(server, level, player, (now - secStart) / 1e9);
@@ -152,7 +162,7 @@ public final class VSpeedTest {
 					player.setGameMode(GameType.CREATIVE);
 					player.getAbilities().flying = true;
 					player.onUpdateAbilities();
-					pos0 = new double[]{player.getX(), player.getZ()};
+					pos0 = new double[]{Double.parseDouble(System.getProperty("vspeed.x", "96")), Double.parseDouble(System.getProperty("vspeed.z", "-32"))};
 					for (int i = 0; i <= EXTRA; i++) {
 						double a = 2 * Math.PI * i / (EXTRA + 1);
 						sources.add(new double[]{pos0[0], pos0[1], Math.cos(a), Math.sin(a)});
@@ -161,7 +171,11 @@ public final class VSpeedTest {
 					if ("ship".equals(MODE)) VSpeedShip.build(level, sources);
 					player.teleportTo(level, pos0[0], ALT + 3, pos0[1], -90f, 10f);
 				}
-				if (wall >= SETTLE && pos0 != null && ("tp".equals(MODE) || VSpeedShip.ready())) {
+				boolean held = pos0 != null && ("tp".equals(MODE) || VSpeedShip.ready());
+				if (pos0 != null) player.teleportTo(level, pos0[0], ALT + 3, pos0[1], -90f, 10f);
+				// start once the spawn area has settled: 3 s in a row with nothing waiting to become FULL and ~20 TPS
+				if (held && wall >= SETTLE && (stableSecs >= 3 || wall >= 90)) {
+					say(String.format(Locale.ROOT, "settled after %.1f s (stable %d s)", wall, stableSecs));
 					begin(server, 1, wall, "out over fresh terrain (+heading)");
 				}
 			}
@@ -169,10 +183,15 @@ public final class VSpeedTest {
 				double sign = phase == 1 ? 1 : -1;
 				if ("ship".equals(MODE)) VSpeedShip.target(SPEED * sign);
 				move(level, player, wall, sign);
-				if (wall - legStartWall >= LEG) {
+				// BACK stops where OUT started, so that all of it is over terrain generated on the way out
+				double[] s0 = sources.get(0);
+				boolean home = phase == 3 && (s0[0] - pos0[0]) * s0[2] + (s0[1] - pos0[1]) * s0[3] <= 0;
+				if (wall - legStartWall >= LEG || home) {
 					if (phase == 1) begin(server, 2, wall, "hold");
-					else begin(server, 4, wall, "end");
+					else begin(server, 4, wall, home ? "end (back at the start)" : "end");
 				}
+				if (LEAD_S > 0 && tickNo++ % 5 == 0) lead(level, sign);
+				if (GOV && "ship".equals(MODE)) govern(level, sign);
 			}
 			case 2 -> {
 				if ("ship".equals(MODE)) VSpeedShip.target(0);
@@ -232,6 +251,82 @@ public final class VSpeedTest {
 		}
 	}
 
+	/** Option A prototype: tickets on every chunk of a lane (half-width LEAD_W chunks) from the source to LEAD_S seconds ahead. */
+	private static void lead(ServerLevel level, double sign) {
+		int added = 0;
+		for (double[] s : sources) {
+			double hx = s[2] * sign, hz = s[3] * sign;
+			int n = (int) Math.ceil(SPEED * LEAD_S / 16.0);
+			for (int k = 0; k <= n; k++) {
+				for (int l = -LEAD_W; l <= LEAD_W; l++) {
+					double x = s[0] + hx * 16 * k - hz * 16 * l, z = s[1] + hz * 16 * k + hx * 16 * l;
+					ChunkPos cp = new ChunkPos(((int) Math.floor(x)) >> 4, ((int) Math.floor(z)) >> 4);
+					level.getChunkSource().addRegionTicket(LEAD, cp, 0, cp);
+					added++;
+				}
+			}
+		}
+		leadAdds += added;
+	}
+
+	static int leadAdds;
+
+	/** Option E prototype: the physics thread caps the ship's speed so that it can stop before the first chunk that is not ready. */
+	static final boolean GOV = Boolean.getBoolean("vspeed.gov");
+	static final int BAKE_TICKS = Integer.getInteger("vspeed.bake", 10);
+	private static final it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap FIRST_KNOWN = new it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap();
+
+	/** Lane readiness for ship i: FULL, known to VS, and known for at least BAKE_TICKS (VS bakes it on its own threads after that). */
+	private static void govern(ServerLevel level, double sign) {
+		long now = level.getGameTime();
+		for (int i = 0; i < sources.size(); i++) {
+			double[] s = sources.get(i);
+			double hx = s[2] * sign, hz = s[3] * sign;
+			double sEnd = Double.NaN;
+			for (int k = 0; k <= 64 && Double.isNaN(sEnd); k++) {
+				for (int l = -LEAD_W; l <= LEAD_W; l++) {
+					double x = s[0] + hx * 16 * k - hz * 16 * l, z = s[1] + hz * 16 * k + hx * 16 * l;
+					int cx = ((int) Math.floor(x)) >> 4, cz = ((int) Math.floor(z)) >> 4;
+					long key = ChunkPos.asLong(cx, cz);
+					boolean ready = level.getChunkSource().getChunkNow(cx, cz) != null && VSpeedVs.known(level, cx, cz);
+					if (ready) {
+						if (!FIRST_KNOWN.containsKey(key)) FIRST_KNOWN.put(key, now);
+						ready = now - FIRST_KNOWN.get(key) >= BAKE_TICKS;
+					} else FIRST_KNOWN.remove(key);
+					if (!ready) {
+						// the near edge of this chunk, along the heading (headings are axis-aligned in the bench)
+						double edge = hx > 0.5 ? cx * 16 : hx < -0.5 ? (cx + 1) * 16 : hz > 0.5 ? cz * 16 : (cz + 1) * 16;
+						sEnd = (Math.abs(hx) > 0.5 ? hx : hz) * edge;
+						break;
+					}
+				}
+			}
+			VSpeedShip.limit(i, hx, hz, Double.isNaN(sEnd) ? Double.POSITIVE_INFINITY : sEnd);
+		}
+		if (FIRST_KNOWN.size() > 20000) FIRST_KNOWN.clear();
+	}
+
+	/** How many chunks straight ahead of source 0 are FULL, and how many VS has in its terrain (consecutive, from the source's own chunk). */
+	private static void horizon(ServerLevel level, double sign) {
+		double[] s = sources.get(0);
+		int full = 0, vs = 0;
+		boolean vsOn = ModList.get().isLoaded("valkyrienskies");
+		boolean fullRun = true, vsRun = true;
+		for (int k = 0; k <= 20 && (fullRun || vsRun); k++) {
+			int cx = ((int) Math.floor(s[0] + s[2] * sign * 16 * k)) >> 4, cz = ((int) Math.floor(s[1] + s[3] * sign * 16 * k)) >> 4;
+			if (fullRun) {
+				if (level.getChunkSource().getChunkNow(cx, cz) != null) full++;
+				else fullRun = false;
+			}
+			if (vsRun) {
+				if (vsOn && VSpeedVs.known(level, cx, cz)) vs++;
+				else vsRun = false;
+			}
+		}
+		aheadFullMin = Math.min(aheadFullMin, full);
+		aheadVsMin = Math.min(aheadVsMin, vs);
+	}
+
 	// ---- per-second report ----------------------------------------------------------------------------------------
 
 	private static Method getDistanceManager, getChunks;
@@ -265,11 +360,15 @@ public final class VSpeedTest {
 			byType.put("ERR " + ex, 1);
 		}
 		double mean = ticksThisSec == 0 ? 0 : tickSumNs / 1e6 / ticksThisSec;
+		stableSecs = pendingFull == 0 && ticksThisSec / secs >= 18 ? stableSecs + 1 : 0;
 		String vs = ModList.get().isLoaded("valkyrienskies") ? VSpeedVs.line(server, level) : "vs -";
 		String ship = "ship".equals(MODE) ? VSpeedShip.line(level) : "";
 		Runtime rt = Runtime.getRuntime();
-		say(String.format(Locale.ROOT, "S %d ph %d tps %.1f mspt %.1f max %.0f | load %d new %d unload %d loaded %d holders %d pendFull %d | %s | px %.0f pz %.0f | %s | tickets %s | heap %d",
-				sec, phase, ticksThisSec / secs, mean, tickMaxNs / 1e6, LOADS.getAndSet(0), NEW.getAndSet(0), UNLOADS.getAndSet(0), cache.getLoadedChunksCount(), holders, pendingFull,
+		String ahead = aheadFullMin == 99 ? "ahead -" : "aheadFull " + aheadFullMin + " aheadVs " + aheadVsMin;
+		aheadFullMin = 99;
+		aheadVsMin = 99;
+		say(String.format(Locale.ROOT, "S %d t %.1f ph %d tps %.1f mspt %.1f max %.0f | %s | load %d new %d unload %d loaded %d holders %d pendFull %d | %s | px %.0f pz %.0f | %s | tickets %s | heap %d",
+				sec, (System.nanoTime() - t0Wall) / 1e9, phase, ticksThisSec / secs, mean, tickMaxNs / 1e6, ahead, LOADS.getAndSet(0), NEW.getAndSet(0), UNLOADS.getAndSet(0), cache.getLoadedChunksCount(), holders, pendingFull,
 				vs, player.getX(), player.getZ(), ship, byType, (rt.totalMemory() - rt.freeMemory()) >> 20));
 	}
 }

@@ -29,7 +29,15 @@
 3. 物理步 `shadow/Aq.a(Vector3dc, double, boolean)`（= tickPhysics）开头排空游戏帧队列 `c`（每帧含地形更新，`b(Aj)` 为每个更新建队列项并向烘焙池提交任务）；烘好的块在 `future.isDone()` 时才 `insertChunkReturnOld`，不阻塞。
 4. 待实测判定的两条路径：(a) CPU 争用（世界生成 worker、烘焙线程、主线程、客户端区块网格把核占满）；(b) 每个物理步要处理 / 插入 / 删除的地形更新过多。另一隐患：烘焙积压时高速船前方地形尚未进物理 → 可能穿地。
 
-### 2.3 相关不变量与无效试法（抄自经验 / 技术卡）
+### 2.3 实测：高速船被“未加载 = 实心”的墙挡住（容器真 VS，`tools/ai/vspeed/realvs`）
+1. Krunch 原生库 `libKrunchJni64.so` 含 `getUnloadedLodSolidBlockState()`：物理里**没进来的地形区块按实心方块处理**（防掉出世界），所以不会穿地，而是撞墙。
+2. 冒烟 `smoke-ship250`：目标 250 m/s 的 5×3×3 铁船在 x = 300.6、317.6、336.1、350.2、381.3、397.3、430.3…… 处一再被清速（驱动逐物理步记录 `drop 250 → 0`），船头正好压在区块边界 x = 304、320、352、384、400、432 上。服务器此时 MSPT 13–24、TPS 20，**不是服务器卡**，是物理前方没有地形。
+3. 基线 `b1-ship250`（40 s 出航 / 40 s 回程）：出航有效速度 **21.0 m/s**、撞墙 168 次；回程 43.5 m/s、195 次；前方已进 VS 的连续区块平均 0.8 / 0.9 个，最小 0；物理步频 59/s 不降；MSPT 22.4 / 19.8（p95 30 / 37）。
+4. spark（OUT 段 20 s，`--thread *`）：`Worker-Main` ×3 累计 23.6 s CPU，97% 在 `ChunkStatus` 生成（噪声、含水层）；VS 烘焙线程（`Ax$a$b.call` → Krunch）1.2 s；服务端线程 5.6 s（28%），其中 `LevelChunk.m_62812_`（新块转 FULL 的后处理）在回程段 28%、`ChunkSerializer.write`（卸载存盘）8%、VS `postTick` 约 8%；物理线程大半在空转等时钟。
+5. 原版玩家视距票被节流（反编译 Forge 47.2.0 打过补丁的官方名 jar）：`DistanceManager` 构造 `new ChunkTaskPriorityQueueSorter(..., 4)`；`DistanceManager$PlayerTicketTracker.onLevelChange` 经 `ticketThrottlerInput` 才 `addTicket(PLAYER)`；`ChunkTaskPriorityQueue.pop()` 在 `acquired.size() >= maxTasks(4)` 时不放行，区块到 FULL 后才经 `ticketsToRelease` 释放。即**整个维度同时最多 4 个玩家区块在途**，与核数无关；吞吐 = 4 / 单块到 FULL 的延迟。实测飞行中玩家票从 441 张掉到 34–257 张，`new` 只有 11–14 块/s，而生成线程并未吃满。区域票（`addRegionTicket`）不经这个节流。
+6. 用户整合包有 C2ME notickvd（经验 chunk-ticket-census）。c2meF 0.2.0+alpha.12 反编译：`PlayerNoTickDistanceMap` 用 `c2me_no_tick_vd` 票、逐块挂（每块都进票表 → VS 全部转成物理地形），并发上限 `noTickViewDistance.maxConcurrentChunkLoads` = `GLOBAL_EXECUTOR_PARALLELISM + 1`（随核数）。多核服务器上生成吞吐更高，主线程每块的 FULL 后处理、读盘、VS 体素转换随之增加 → 这是“服务器 TPS 降”的候选路径，待 C2ME 对照组证实（6.2）。
+
+### 2.4 相关不变量与无效试法（抄自经验 / 技术卡）
 - PERF-4：`hasChunk/hasChunkAt/isLoaded` 只看票等级，挡不住同步加载；服务端主线程读块走 `getChunkNow`（`world/LoadedBlocks`）。UNKNOWN 票里混着普通读，只看“未 FULL”那列。
 - ai-terrain-tickets：VS 只给票表里有键的区块装物理地形，区域票只把中心一块放进票表；新块转 FULL 时的流体后处理占 22%，**地形票不能再往前多生成区块**；放弃过 3 s / 1.5 km 走廊（多生成大量区块）。
 - walker-sprint：服务端姿态与物理线程姿态有时间差，速度 × 时差超过一格就读不到地面；离线复现不了，必须真 VS。
@@ -37,14 +45,40 @@
 - TK-017：容器“运行已验”须写明容器；对照实验一次只改一个量；判据先写后跑；单轮差异大至少 3 轮。
 - 已查技术卡索引，无直接覆盖本问题的卡。
 
-## 3 设计（基线出来后定死；以下为候选与判据）
-候选（每项先对照基线测收益再选）：
-- A 航迹前方分帧异步预加载 / 预生成（有每 tick 预算，只用异步 `getChunkFuture`，不同步等）
-- B 限制高速物体请求的票半径与寿命（只限本模组自己的票）
-- C 碰撞 / 地形查询对未就绪区块降级（当空气或沿用上一帧），写明安全边界
-- D 同步加载改异步 / 排队
-- E 速度与区块就绪联动的软限速（玩家可见提示）
-任何改变 VS 行为的 Mixin 先在本段论证（目标方法、注入点、门控、开关、失效回退）。
+## 3 设计（参数待原型实测后定死，见 6.3）
+
+### 3.0 方案取舍（依据第 2 段与 6.2 / 6.3 数据）
+| 方案 | 结论 | 理由 |
+|---|---|---|
+| A 航迹走廊票（逐块、不经原版 4 块节流、按 MSPT 余量限每 tick 新票数） | **采用** | 船撞墙是因为前方区块没进物理；原版玩家票同时只放 4 块，区域票不受限。AI 机已有同类 `AiTerrainChunks`（长度 ≤256 m），玩家船没有。 |
+| E 就绪软限速（物理线程按“到第一个未就绪区块边界的距离”限速，玩家看到提示） | **采用** | 撞“未加载 = 实心”墙是硬清速；tp 对照证明载体真按 250 m/s 走时原版服务器 TPS 掉到 0.4–0.7。限速把两种坏结果都变成平滑可预期的上限。 |
+| B 收紧本模组高速物体的票 | 本卡不做 | 容器场景里本模组的票不在场；交用户实机 `/radar_chunks` 普查后另卡。 |
+| C 未就绪区块当空气 / 沿用上一帧 | **否决** | “未加载 = 实心”在 Krunch 原生库里，改成空气等于让船穿地掉出世界；本模组自己的查询已不等块（PERF-4）。 |
+| D 同步改异步 | 不另做 | 带船模式下主线程无同步等块（spark：`managedBlock` 全在 `waitUntilNextTick`）；tp 模式的 `Entity.setPosRaw → getChunk` 同步等块由 E 消除（船到不了未就绪区块，玩家也到不了）。 |
+
+### 3.1 新增类（全部顶层类，包 `com.yourname.radaraddon.vs2`）
+- `OverspeedMath`（纯函数，无 MC 类型，离线可测）：
+  - `long[] lane(x, z, vx, vz, halfWidth, leadSeconds, minAhead, maxAhead, max)`：船所在区块起，沿水平速度方向、横向覆盖船半宽 + 1 区块余量、长 `clamp(v·lead, minAhead, maxAhead)` 的区块，近的在前。
+  - `double horizon(...)`：沿速度方向每 4 m 采样船宽范围内的区块，第一个未就绪处的沿向坐标减一个采样步（保守）。
+  - `double allowed(room, decel)` = `sqrt(2·decel·max(0, room))`；`int budget(base, msptAvg)` = `base · clamp((45 − mspt)/20, 0, 1)`。
+- `OverspeedGuard`（服务端，`@Mod.EventBusSubscriber`；`ServerTickEvent` END；`LevelEvent.Unload` / `ServerStoppedEvent` 清理）：
+  - 每 tick 对每个有 VS 船的 `ServerLevel`：`VsPhysics.allShips` → 水平速度 ≥ `onSpeed` 的船；静止 / 慢船清限速、不挂票。
+  - 走廊票：类型 `radaraddon_vs_lane`（寿命 40 tick，重挂续期），每块一张半径 0 票（每块都进票表，VS 才转成物理地形）；每 5 tick 刷新；全局新票数 / tick ≤ `budget`；跳过船坞区块（`VS2ReflectionHelper.chunkRegionTouchesShipyard`，VS #1563）。
+  - 就绪：区块 `getChunkNow != null` 且有本类走廊票，且两者同时成立已满 `bakeTicks`（覆盖 VS 下一次 `postTick` 转换 + 烘焙线程）。
+  - 发布：`VsPhysics.speedLimit(ship, ux, uz, sEnd, frontOffset)`，`sEnd` 是世界坐标里沿 `u` 的标量，物理线程用当步位置自己算剩余距离，服务器卡住时仍有效。
+  - 提示：限速生效时，船世界包围盒内的玩家每秒一条动作栏“前方地形加载中 · 限速 N m/s”（语言键，中英）。
+  - 状态：`/radar_overspeed`（权限 2）列出各快船的速度、允许速度、就绪距离、走廊票数、本秒新票、MSPT。
+- `VsOverspeedInducer`（物理线程，`ShipForcesInducer`，`setAttachment`，不存档）：`v·u > allowed + 0.5` 时施加 `−m·min((v·u − allowed)/dt, aMax)·u`；`physShip.isStatic()` 跳过；速度 / 质量用 `VsWheelInducer.kinematics / massOf`（只调用，不改那个类）；异常记一次日志后本步跳过（不吞成静默）。
+- `OverspeedConfig`（`config/radaraddon-overspeed.toml`，COMMON）：`enabled`、`onSpeed`、`laneSeconds`、`laneMaxAhead`、`laneMaxPerShip`、`ticketsPerTick`、`msptSoft`、`decel`、`margin`、`bakeTicks`、`notice`。
+
+### 3.2 线程与数据流
+服务端线程（tick 末）算走廊、挂票、判就绪、写 `sEnd` → `VsOverspeedInducer` 的 volatile 字段 → VS 物理线程每步读、限速。不加 Mixin，不改 VS 行为本身（只是本模组对船施力，走 `VsPhysics`）。
+
+### 3.3 存档 / 网络 / 注册
+不改存档、NBT、SavedData、注册 ID、网络协议（提示用原版动作栏消息）。新增 1 个票类型、1 个配置文件、1 条命令、语言键。
+
+### 3.4 明确不做
+不改原版 / C2ME 的玩家视距加载；不改 VS / Krunch；不改钉哈希的 5 个物理类；不提高船尺寸上限；不加预生成命令（写进经验，推荐服务器用预生成）。
 
 ## 4 验收（基线后填数，填后不许删改）
 待基线。
@@ -58,8 +92,27 @@
 驱动：`tools/ai/vspeed/realvs/`（`VSpeedTest` / `VSpeedShip` / `VSpeedVs` / `VSpeedClient`）。默认地形 seed 12345，服务端 VD = 模拟距离 = 10（客户端渲染距离 2，只为不让软件渲染吃 CPU）。每轮：出生点 12 s 稳定 → OUT：沿 +X 飞新地形 40 s → 悬停 8 s → BACK：沿 −X 飞回同一条已生成地形 40 s → 结束 18 s。每秒一行 `vspeed.log`；OUT、BACK 各一份 spark（`--thread *`）。
 模式：`tp` 玩家按墙钟匀速移动（不装 VS 时 = 原版对照）；`ship` 5×3×3 铁块 VS 船由测试自有施力器保持速度，玩家每 tick 跟船。压力：`extra=K` 再加 K 个负载源（船 + 视距区域票），航向均分圆周。
 
-### 6.2 基线
-待采。
+### 6.2 基线（第 1 轮，每格 1 轮；`results/b1-*`，汇总 `summarize.py.txt`，出航 = 新地形 40 s，回程 = 回到起点为止）
+| 场景 | 段 | 有效速度 m/s | 撞墙次数 | 前方进 VS 区块（均 / 最小） | TPS（均 / 最小） | MSPT 均 / p95 / 最大 | 新生成块/s | 物理步/s（均 / 最小） | 最长步间隔 ms |
+|---|---|---|---|---|---|---|---|---|---|
+| ship 100 | 出航 | 29.5 | 213 | 1.0 / 1 | 20.0 / 19.1 | 17.7 / 24.4 / 82 | 16.5 | 59.9 / 56 | 59 |
+| ship 250 | 出航 | **21.0** | 168 | 0.8 / 0 | 20.0 / 18.5 | 22.4 / 30.0 / 129 | 11.2 | 59.0 / 55 | 61 |
+| ship 250 | 回程 | 43.5 | 195 | 0.9 / 0 | 20.0 / 18.7 | 19.8 / 36.5 / 102 | 13.8 | 59.3 / 52 | 90 |
+| ship 400 | 出航 | 32.1 | 247 | 0.6 / 0 | 20.0 / 18.9 | 17.0 / 21.6 / 83 | 17.9 | 59.4 / 56 | 62 |
+| ship 400 | 回程（已生成） | 88.1 | 78 | 0.6 / 0 | 19.8 / 17.0 | 26.6 / 31.7 / 167 | 14.3 | 59.2 / 54 | 72 |
+| ship 250 大船 15×5×9 | 出航 | 27.4 | 220 | 1.0 / 1 | 20.0 / 19.1 | 19.0 / 24.9 / 73 | 15.8 | 59.2 / 56 | 115 |
+| ship 250 大船 | 回程（已生成） | 72.5 | 59 | 1.0 / 1 | 19.9 / 19.3 | 27.2 / 32.2 / 84 | 12.0 | 59.9 / 57 | 52 |
+| ship 250 + 2 个视距区域票负载源 | 出航 | 1.0 | 13 | 1.1 / 1 | 20.0 / 18.7 | 26.8 / 37.6 / 174 | 16.1（待 FULL 714） | 58.8 / 54 | 136 |
+| tp 100（玩家无船，墙钟匀速） | 出航 | 101.6 | — | — | **0.7 / 0.4** | **579 / 1084 / 1274** | 14.8 | — | — |
+| tp 250 | 出航 | 按设定 | — | — | **0.7 / 0.3** | **455 / 699 / 850** | 4.6 | — | — |
+| tp 250 不装 VS | 出航 | 按设定 | — | — | **0.4 / 0.2** | **1146 / 3043 / 3043** | 33.4 | — | — |
+| tp 400 | 出航 | 按设定 | — | — | 0.5 / 0.3 | 668 / 1304 / 1306 | 16.5 | — | — |
+
+读法：
+1. 带船时服务器不卡（MSPT ≤ 27），**船被“未加载 = 实心”墙挡住**：目标 100 / 250 / 400 m/s，新地形上实际只有 21–32 m/s，每 40 s 撞墙 168–247 次；已生成地形上 43–88 m/s，仍撞墙。速度越高撞得越多、越狠（用户说的“越快越卡”）。
+2. 载体真按设定速度走（tp），**原版自己就崩**：100–400 m/s 都掉到 TPS < 1，不装 VS 也一样。spark（tp 250）服务端线程：`ChunkMap.processUnloads → ChunkSerializer.write` 34%（卸载存盘在主线程）、`Entity.setPosRaw → ServerChunkCache.getChunk → managedBlock` 29%（Forge 补丁：实体进到未加载区块就同步加载）、`DistanceManager.runAllUpdates` 21%。
+3. 物理步频在所有带船场景都是 59 / s 左右（最小 52），容器里**没有复现“物理 TPS 降”**；VS 的 phys TPS 读数 57–58。用户看到的“物理变慢”在容器里对应的是撞墙清速。用户实机是否另有物理线程降速，待用户 `spark --thread *`。
+4. 其他负载源（AI 假玩家、大半径区域票）会挤占同一个生成队列：加 2 个视距区域票后船几乎不动（待 FULL 714 块）。
 
 ## 7 风险与未知
 - 容器 4 核、软件渲染客户端与服务端同进程；绝对数字只在本容器内比较，改动前后同场景对照。

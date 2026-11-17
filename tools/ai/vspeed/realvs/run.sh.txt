@@ -1,6 +1,6 @@
 #!/bin/bash
 # VSPEED-1 bench: one run. Usage: run.sh <tag> <mode tp|ship> <speed m/s> [vs|novs] [extra]
-# Env: RG, LEG (s, default 40), VD (default 10), SPARK (true/false, default true), RUN_TIMEOUT (s, default 600)
+# Env: RG, SIZE (ship LxHxW, default 5x3x3), LEG (s, default 40), VD (default 10), SPARK (true/false, default true), RUN_TIMEOUT (s, default 600)
 # Results: $RG/results/<tag>/{vspeed.log, out.txt, *.sparkprofile, latest.log}
 RG=${RG:-/home/user/rg}
 TAG=$1; MODE=$2; SPEED=$3; VSON=${4:-vs}; EXTRA=${5:-0}
@@ -10,7 +10,9 @@ pgrep -f "net.minecraftforge.bootstrap\|cpw.mods.bootstraplauncher" >/dev/null &
 # mods: bench + spark + Create always; VS + KFF only for vs runs
 rm -f $G/mods/*.jar
 cp $RG/jars/spark-1.10.53-forge.jar $RG/jars/create-1.20.1-0.5.1.j.jar $RG/vspeed/vspeed.jar $G/mods/
-[ "$VSON" = vs ] && cp $RG/jars/valkyrienskies-120-2.3.0-beta.10.jar $RG/jars/kotlinforforge-4.11.0-all.jar $G/mods/
+case $VSON in vs|vsc2me) cp $RG/jars/valkyrienskies-120-2.3.0-beta.10.jar $RG/jars/kotlinforforge-4.11.0-all.jar $G/mods/;; esac
+[ "$VSON" = vsc2me ] && cp $RG/jars/c2meF-0.2.0-alpha.12-all.jar $G/mods/
+bash $RG/fresh-world.sh >/dev/null   # (also restores options.txt: edit options after it)
 # client: small render distance (software rendering must not eat the server's CPU), server VD set by the driver
 python3 - "$G/options.txt" <<'EOF'
 import sys
@@ -24,10 +26,9 @@ for i, l in enumerate(lines):
 lines += [k + ':' + v for k, v in want.items() if k not in seen]
 open(p, 'w').write('\n'.join(lines) + '\n')
 EOF
-bash $RG/fresh-world.sh >/dev/null
 rm -rf $G/config/spark/*.sparkprofile $G/vspeed.log
 T0=$(date +%s)
-EXTRA_JVM="-Dvspeed.mode=$MODE -Dvspeed.speed=$SPEED -Dvspeed.leg=${LEG:-40} -Dvspeed.vd=${VD:-10} -Dvspeed.extra=$EXTRA -Dvspeed.spark=${SPARK:-true}" \
+EXTRA_JVM="-Dvspeed.mode=$MODE -Dvspeed.speed=$SPEED -Dvspeed.leg=${LEG:-40} -Dvspeed.vd=${VD:-10} -Dvspeed.extra=$EXTRA -Dvspeed.spark=${SPARK:-true} -Dvspeed.size=${SIZE:-5x3x3} -Dvspeed.lead=${LEAD_S:-0} -Dvspeed.leadW=${LEAD_W:-1} -Dvspeed.gov=${GOV:-false} -Dvspeed.bake=${BAKE:-10}" \
 LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe timeout ${RUN_TIMEOUT:-600} xvfb-run -a -s "-screen 0 1280x720x24" bash $RG/launch.sh > $OUT/out.txt 2>&1
 echo "run $TAG exit $? after $(( $(date +%s) - T0 )) s"
 cp $G/vspeed.log $OUT/ 2>/dev/null; cp $G/config/spark/*.sparkprofile $OUT/ 2>/dev/null; cp $G/logs/latest.log $OUT/ 2>/dev/null

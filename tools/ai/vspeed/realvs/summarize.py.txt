@@ -12,17 +12,27 @@ NUM = re.compile(r'(\w+) (-?[\d.]+)')
 
 def parse(path):
     rows = []
+    drops = {}
+    ph = 0
     for line in open(path, encoding='utf-8', errors='replace'):
+        m0 = re.match(r'phase (\d+) at', line)
+        if m0:
+            ph = int(m0.group(1))
+        if line.startswith('ship0 drop'):
+            drops[ph] = drops.get(ph, 0) + 1
         if not line.startswith('S '):
             continue
         r = {}
         head = line.split(' | tickets ')[0]
-        m = re.match(r'S (\d+) ph (\d+) tps ([\d.]+) mspt ([\d.]+) max ([\d.]+)', head)
+        m = re.match(r'S (\d+) (?:t [\d.]+ )?ph (\d+) tps ([\d.]+) mspt ([\d.]+) max ([\d.]+)', head)
+        mt = re.match(r'S \d+ t ([\d.]+) ', head)
+        if mt:
+            r['t'] = float(mt.group(1))
         if not m:
             continue
         r['s'], r['ph'] = int(m.group(1)), int(m.group(2))
         r['tps'], r['mspt'], r['max'] = float(m.group(3)), float(m.group(4)), float(m.group(5))
-        for k in ('load', 'new', 'unload', 'loaded', 'holders', 'pendFull', 'physTps', 'voxels', 'vsCols', 'vsSections', 'physSteps', 'heap'):
+        for k in ('load', 'new', 'unload', 'loaded', 'holders', 'pendFull', 'physTps', 'voxels', 'vsCols', 'vsSections', 'physSteps', 'limited', 'heap'):
             mm = re.search(r'\b' + k + r' (-?[\d.]+)', line)
             if mm:
                 r[k] = float(mm.group(1))
@@ -36,7 +46,16 @@ def parse(path):
         for name in ('player', 'vspeed_bench', 'unknown', 'forced'):
             mm = re.search(r'\b' + name + r'=(\d+)', t)
             r['t_' + name] = int(mm.group(1)) if mm else 0
+        for k in ('aheadFull', 'aheadVs'):
+            mm = re.search(r'\b' + k + r' (\d+)', line)
+            if mm:
+                r[k] = int(mm.group(1))
+        mm = re.search(r'px (-?[\d.]+) pz (-?[\d.]+)', line)
+        if mm:
+            r['px'], r['pz'] = float(mm.group(1)), float(mm.group(2))
         rows.append(r)
+    for r in rows:
+        r['_drops'] = drops
     return rows
 
 
@@ -62,31 +81,44 @@ def summary(rows, ph):
         'load': st.mean(g('load')), 'new': st.mean(g('new')), 'pendFull': max(g('pendFull')), 'loaded': max(g('loaded')),
         'player': max(g('t_player')), 'bench': max(g('t_vspeed_bench')), 'unknown': max(g('t_unknown')),
     }
+    if len(seg) > 1 and 'px' in seg[0]:
+        d = ((seg[-1]['px'] - seg[0]['px']) ** 2 + (seg[-1]['pz'] - seg[0]['pz']) ** 2) ** 0.5
+        dt = (seg[-1]['t'] - seg[0]['t']) if 't' in seg[0] else (len(seg) - 1)
+        out['vEff'] = d / dt if dt > 0 else float('nan')
+    if g('aheadFull'):
+        out.update(aheadFull=st.mean(g('aheadFull')), aheadVs=st.mean(g('aheadVs')), aheadVsMin=min(g('aheadVs')))
+    out['drops'] = seg[0]['_drops'].get(ph, 0)
     if g('physSteps'):
         out.update(steps=st.mean(g('physSteps')), stepsMin=min(g('physSteps')), gap=max(g('gap')), v=st.mean(g('v')))
+        if g('limited'):
+            out['limited'] = sum(g('limited')) / max(1, sum(g('physSteps')))
     if g('physTps'):
         out.update(physTps=st.mean(g('physTps')), voxels=g('voxels')[-1], sections=g('vsSections')[-1])
     return out
 
 
-COLS = ['n', 'tps', 'tpsMin', 'mspt', 'mspt95', 'msptMax', 'load', 'new', 'pendFull', 'loaded', 'steps', 'stepsMin', 'gap', 'v', 'physTps', 'voxels',
+COLS = ['n', 'vEff', 'drops', 'aheadFull', 'aheadVs', 'aheadVsMin', 'tps', 'tpsMin', 'mspt', 'mspt95', 'msptMax', 'load', 'new', 'pendFull', 'loaded', 'steps', 'stepsMin', 'gap', 'v', 'limited', 'physTps', 'voxels',
         'sections', 'player', 'bench', 'unknown']
 
 
 def main(args):
-    print('run\tphase\t' + '\t'.join(COLS))
+    """Transposed table: one column per run and leg, one row per measure."""
+    cols = []
     for a in args:
         p = os.path.join(a, 'vspeed.log') if os.path.isdir(a) else a
         if not os.path.exists(p):
-            print(f'{a}\t(no log)')
             continue
         rows = parse(p)
+        tag = os.path.basename(os.path.dirname(os.path.abspath(p)))
         for ph, name in ((1, 'OUT'), (3, 'BACK')):
             s = summary(rows, ph)
-            if s is None:
-                print(f'{os.path.basename(os.path.dirname(p)) or p}\t{name}\t(no rows)')
-                continue
-            print(f'{os.path.basename(os.path.dirname(p)) or p}\t{name}\t' + '\t'.join(fmt(s.get(c), 0 if c in ('n', 'loaded', 'pendFull', 'voxels', 'sections', 'player', 'bench', 'unknown') else 1) for c in COLS))
+            if s is not None:
+                cols.append((tag + ':' + name, s))
+    w = max([12] + [len(c[0]) for c in cols]) + 1
+    print('measure'.ljust(12) + ''.join(c[0].rjust(w) for c in cols))
+    for k in COLS:
+        d = 0 if k in ('n', 'drops', 'aheadVsMin', 'loaded', 'pendFull', 'voxels', 'sections', 'player', 'bench', 'unknown') else 1
+        print(k.ljust(12) + ''.join(fmt(c[1].get(k), d).rjust(w) for c in cols))
 
 
 if __name__ == '__main__':

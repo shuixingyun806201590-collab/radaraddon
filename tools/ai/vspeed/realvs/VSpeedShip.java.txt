@@ -32,10 +32,17 @@ final class VSpeedShip {
 		volatile int steps;
 		volatile long lastNs, maxGapNs;
 		volatile double vx, vy, vz;
+		double prevAlong;
+		/** Option E prototype: heading (ux, uz) and the coordinate along it of the first chunk edge that is not ready. */
+		volatile double ux, uz, sEnd = Double.POSITIVE_INFINITY;
+		volatile int limitedSteps;
+		final double halfLen;
+		final java.util.concurrent.ConcurrentLinkedQueue<String> events = new java.util.concurrent.ConcurrentLinkedQueue<>();
 
-		Hold(double dx, double dz) {
+		Hold(double dx, double dz, double halfLen) {
 			this.dx = dx;
 			this.dz = dz;
+			this.halfLen = halfLen;
 		}
 
 		@Override
@@ -46,13 +53,30 @@ final class VSpeedShip {
 			steps++;
 			if (!(ps instanceof PhysShipImpl p) || ps.isStatic()) return;
 			Vector3dc v = p.getPoseVel().getVel();
+			double along = (v.x() * dx + v.z() * dz) * Math.signum(speed);
+			if (prevAlong - along > 20 && Math.abs(speed) > 1) {
+				Vector3dc at = ps.getTransform().getPositionInWorld();
+				if (events.size() < 200) events.add(String.format(Locale.ROOT, "drop %.1f -> %.1f m/s at %.1f %.1f %.1f (step %d)", prevAlong, along, at.x(), at.y(), at.z(), steps));
+			}
+			prevAlong = along;
 			Vector3dc w = p.getPoseVel().getOmega();
 			vx = v.x();
 			vy = v.y();
 			vz = v.z();
 			double m = p.getInertia().getShipMass();
+			double want = speed;
+			if (Double.isFinite(sEnd) && Math.abs(speed) > 1) {
+				Vector3dc at = ps.getTransform().getPositionInWorld();
+				double front = at.x() * ux + at.z() * uz + halfLen;
+				double room = sEnd - front - 4.0;
+				double allow = Math.sqrt(2 * 30.0 * Math.max(0, room));
+				if (allow < Math.abs(speed)) {
+					want = Math.signum(speed) * allow;
+					limitedSteps++;
+				}
+			}
 			double k = 0.3 * 60.0;
-			Vector3d f = new Vector3d((dx * speed - v.x()) * k, (0 - v.y()) * k + 10.0, (dz * speed - v.z()) * k).mul(m);
+			Vector3d f = new Vector3d((dx * want - v.x()) * k, (0 - v.y()) * k + 10.0, (dz * want - v.z()) * k).mul(m);
 			ps.applyInvariantForce(f);
 			Matrix3dc inertia = p.getInertia().getMomentOfInertiaTensor();
 			Vector3d tq = inertia.transform(new Vector3d(w)).mul(-k);
@@ -71,16 +95,17 @@ final class VSpeedShip {
 		lvl = level;
 		for (int i = 0; i < sources.size(); i++) {
 			double[] s = sources.get(i);
-			int x0 = (int) Math.floor(s[0]) + 8, y0 = (int) VSpeedTest.ALT, z0 = (int) Math.floor(s[1]) + 12 * i;
+			int[] d = VSpeedTest.SIZE;
+			int x0 = (int) Math.floor(s[0]) + 8, y0 = (int) VSpeedTest.ALT, z0 = (int) Math.floor(s[1]) + (d[2] + 8) * i;
 			DenseBlockPosSet set = new DenseBlockPosSet();
-			for (int a = 0; a < 5; a++) for (int b = 0; b < 3; b++) for (int c = 0; c < 3; c++) {
+			for (int a = 0; a < d[0]; a++) for (int b = 0; b < d[1]; b++) for (int c = 0; c < d[2]; c++) {
 				BlockPos p = new BlockPos(x0 + a, y0 + b, z0 + c);
 				level.setBlock(p, Blocks.IRON_BLOCK.defaultBlockState(), 3);
 				set.add(p.getX(), p.getY(), p.getZ());
 			}
-			ServerShip ship = ShipAssemblyKt.createNewShipWithBlocks(new BlockPos(x0 + 2, y0 + 1, z0 + 1), set, level);
+			ServerShip ship = ShipAssemblyKt.createNewShipWithBlocks(new BlockPos(x0 + d[0] / 2, y0 + d[1] / 2, z0 + d[2] / 2), set, level);
 			made.add(ship);
-			holds.add(new Hold(s[2], s[3]));
+			holds.add(new Hold(s[2], s[3], d[0] / 2.0));
 			VSpeedTest.say(String.format(Locale.ROOT, "ship %d: VS id %d at %d %d %d heading %.2f %.2f", i, ship.getId(), x0, y0, z0, s[2], s[3]));
 		}
 	}
@@ -100,6 +125,14 @@ final class VSpeedShip {
 		for (Hold h : holds) h.speed = signedSpeed;
 	}
 
+	static void limit(int i, double ux, double uz, double sEnd) {
+		if (i >= holds.size()) return;
+		Hold h = holds.get(i);
+		h.ux = ux;
+		h.uz = uz;
+		h.sEnd = sEnd;
+	}
+
 	static double[] pos(int i) {
 		if (i >= made.size()) return null;
 		Vector3dc p = made.get(i).getTransform().getPositionInWorld();
@@ -111,8 +144,11 @@ final class VSpeedShip {
 		Hold h = holds.get(0);
 		int steps = h.steps;
 		h.steps = 0;
+		int limited = h.limitedSteps;
+		h.limitedSteps = 0;
 		long gap = h.maxGapNs;
 		h.maxGapNs = 0;
+		for (String ev; (ev = h.events.poll()) != null; ) VSpeedTest.say("ship0 " + ev);
 		Vector3dc p = made.get(0).getTransform().getPositionInWorld();
 		BlockPos b = BlockPos.containing(p.x(), p.y(), p.z());
 		LevelChunk c = level.getChunkSource().getChunkNow(b.getX() >> 4, b.getZ() >> 4);
@@ -120,7 +156,7 @@ final class VSpeedShip {
 		int others = 0;
 		for (int i = 1; i < holds.size(); i++) others += holds.get(i).steps;
 		for (int i = 1; i < holds.size(); i++) holds.get(i).steps = 0;
-		return String.format(Locale.ROOT, "ship x %.0f y %.1f z %.0f v %.1f %.1f %.1f physSteps %d maxGap %.0f ms others %d ground %s", p.x(), p.y(), p.z(), h.vx, h.vy, h.vz, steps,
+		return String.format(Locale.ROOT, "ship x %.0f y %.1f z %.0f v %.1f %.1f %.1f physSteps %d limited %d maxGap %.0f ms others %d ground %s", p.x(), p.y(), p.z(), h.vx, h.vy, h.vz, steps, limited,
 				gap / 1e6, others, ground);
 	}
 }
