@@ -205,3 +205,51 @@ TK-019：1 ✓（机身内只走自己的路线）；2 ✓（刻 END，载体不
 - K4 ✓ 载体重写下客落点为世界点、3.2-6 加删船 / 回池 / 拆回方块、验收 13 逐刻断言。
   - N3【低】3.1 `ParaEvents` 写“挂 `GroundShipReset.pooled`”——那是地面 AI 的共享类，不该为此去改。P1 的做法是注册监听：`VsPhysics.onShipDeleting(...)` 与 `VsPhysics.onShipPooled(...)`（`CrewContent:38–39`），`para` 照此注册，不动任何共享文件。回池回调不一定在服务端主线程（P1 用 `POOLED_LATER` 队列转到刻 END 再处理，`CrewSeats:315–329`），`para` 同样排队。
 - 提醒（不算问题）：`CrewSeats.sit` 会先让伞兵下载体（落到 K4 给的世界点）再上座，`unboard` 起身同理；这一两刻的切换也要落在验收 5 / 6 的客户端探针窗口内，别只统计“机身段中段”。
+
+### 8.7 代码审查（Opus 5.5 审查子会话，2026-11-17；审的版本 `39d9bade2`，对 `integrate-20261014@a614559e3`）
+**结论：修后合。** 无阻断。中 4 条（R1–R4）须执行者（CREW 会话）修，修完交本审查复核 R1–R4 即可；低 3 条可随修或留卡。状态：编译——容器测试模组编译（执行者报告，命令未贴），`src/main` 整模组编译未做（→ Grok）；离线已验——本审查复跑；容器已验——执行者报告 + 录像，本环境无 TK-017 容器未复跑；待验——见 4 段游戏内检查项与 T-5 不掉落。
+
+**8.7.1 交付物 / 范围（本审查实跑）**
+- 分支已推送，头 `39d9bade2`；`937f30bc2` 是祖先；与 `origin/integrate-20261014` 的 merge-base = `a614559e3`（已合入 integrate）；`git merge-tree --write-tree origin/integrate-20261014 HEAD` 无冲突。
+- 对 merge-base 的 diff 只有 `para/*`、`tools/ai/para/*`、资源、本卡与 `crew/CrewContent.java`（+3/−1：`SEAT_BE` 有效方块表追加 `ParaContent.TROOP_SEAT`，ID `crew_seat` 不变）。`crew/*` 其余、`hullwalk/*`、`parachute/*`、`vs2/*`（含钉死的物理线程类）、`network/*` 零改动。语言文件 JSON 有效、无重复键（en 2787 / zh 2849）。
+- `para/*` 无 `org.valkyrienskies` / JOML 直引，VS 全经 `VsPhysics`；无 `catch`；扫描只走 `ExistingBlockEntities` / `HullSnapshot` / `LoadedBlocks`（`CrewSeats.stand`）。
+- 验收 4 段与 8.6 复核时（`2af7cb898`）比，只按 N1 在 9 追加“区块卸载”一例（加严，审卡要求），未删改。
+
+**8.7.2 测试复跑与变异**
+- `test_para_route.py` **135/135**；`--mutate` **36/36** 杀死；`--only=mid-ladder`（旧写法）134/135，失败“climbs the ladder to the upper deck”（验收 3 回归成立）；`test_para_exits.py` 14/14；`test_crew_rules.py` **206/206**（含层契约；TAOV 桩对照 SKIP：研究分支未取）。P1b / P2 的 hullwalk 路线用例（tank commander / gunner / shared hatch）在 `test_para_route` 内全过。CREW 容器场景（P1/P1b/P2 真 VS）本环境无 Forge/VS jar，未复跑——`crew/*` 仅 1 实参改动，风险低。
+- 审查自加变异（`ParaRules`，同一测试台）：去掉存活上限、存活上限差一、`inWorld` 恒真、间隔不看 `CARRIER_GAP`、世界段永不超时、爬梯用走路速度 → **6/6 杀死**；`STATION_DROP` 改回 1.1 / 改成 5.0 → **2/2 存活**（该常量只在 MC 胶水里用，无离线覆盖，见 L1）。
+
+**8.7.3 验收逐条**
+| # | 判定 | 证据 |
+|---|---|---|
+| 1 | 完成（离线已验） | 本审查复跑 135/135 |
+| 2 | 完成 | 36/36（卡写 15，已增）+ 审查 6/8 |
+| 3 | 完成 | mid-ladder 旧写法 134/135 |
+| 4 | 部分 | 容器测试模组编译只在卡里写“已验”，命令与末几行未贴（R4）；整模组 → Grok |
+| 5 | 完成（容器已验，报告） | 6.3 main、`video/pa1-board-main.mp4`；驱动日志未入库（R4） |
+| 6 | 完成（容器已验，报告） | 6.3；同上 |
+| 7 | 完成（容器已验，报告） | 6.3 |
+| 8a/8b | 完成（容器已验，报告） | `video/pa1-board-taxi.mp4` |
+| 9 | 部分 | 人数守恒、无重复 UUID、坐着的仍坐着已报告；孤儿载体回落落在“载体当时的世界点”（机舱地板），不是 3.2-6 的“坐回空运兵座 / 最近入口外站点”（R3）；save / reload / unload 日志未入库（R4） |
+| 10 | 完成 | 8.7.1 的 diff |
+| 11 | 部分 | 代码核对：根节点 `requires(hasPermission(2))`（`ParaCommands:35`）、`spawnCode` <1 / >16 / 存活+n>64 拒（`ParaRules:38–43`，变异杀死）、计数 = 各维已加载伞兵（`ParaCommands:45–50`，`status` 写明）、`clear` 只比 `owner()`（:122）、停服清 `ORDERS`/`GONE`/`CARRIERS`（`ParaEvents:299`、`ParaCarrierTicker:249`）；T-5 不掉落仅 `setDropChance(CHEST,0)`（`ParatrooperEntity:174`）未实测（运行待验）；limits 日志未入库（R4） |
+| 12 | 完成（容器已验，报告） | `video/pa1-board-steal.mp4`；释放预约有漏洞（R1），不影响本项判定 |
+| 13 | 完成（容器已验，报告） | `video/pa1-board-delete.mp4` |
+| 14 | 完成 | 离线用例 + 6.3 |
+| 游戏内检查项 | 待验 | 登机梯、别的模组的门、TAOV 机身、多人抢座、12° 俯仰 |
+
+**8.7.4 问题（场景 → 错误结果 → 修法）**
+- **R1【中】结束路径不释放座位预约（K3 / TK-018 #3）。** `reserve(level, seat, null, 0)` 在 `ParaBoarding:107` 有守卫“预约人不在 `ORDERS` 里就不动”，而 `end()`（:566 先 `ORDERS.remove` 再 :567 释放）与 `forget()`（:610–611，死亡 / `clear`）都是先删单再释放 → 守卫命中、预约**留着**。场景：登机途中格子堵死、世界段超时、主人下线、伞兵死亡或被 `clear` → 该运兵座被一个已不存在的登机单占到 600 t 后才过期；这 30 s 内别人的 `board`（`seatFree`）和 P1 乘员上车（`CrewSeatAssign` 认预约）都分不到它。修：守卫改成“只释放预约人 == 本伞兵的”（`reserve` 传入 trooper UUID 比对），或所有路径先释放再删单；加一条容器断言：失败 / 死亡 / clear 后该座 `reservedBy == null`。
+- **R2【中】下机最后一步不查船速（TK-019 不变量 3）。** `unboard` 只在开始时拒绝 > 1 m/s（:214）；`carry()` 下机到站（:425–431）直接 `stopRiding`。场景：`unboard` 后飞行员起飞 / 滑行加速，载体走到车外站点时飞机已在空中 → 伞兵在空中下载体、PA-1 无伞挂钩 → 摔死或掉在跑道外。修：到站时 `linearVelocity > MAX_BOARD_SPEED` 就站在载体上等（`ACT_STAND`，同世界段等待），或倒回座位；加一条容器场景（下机途中滑行 / 起飞）。
+- **R3【中】孤儿载体回落与 3.2-6 不符（验收 9“按 3.2-6 回落”只部分满足）。** `ParaCarrierTicker:233 → release()`（:238–246）把乘客放在载体**当前**世界点（机舱内）即结束；3.2-6 写的是“船还在 → 就近坐回本机空运兵座，没有就落该船最近入口的外站点”。场景：读档 / 区块重载后伞兵站在机舱过道里，状态 FOLLOW、跟随目标在机外 → 原版寻路在机身上不可用（TK-019 已证 2），人卡在舱里；若此时飞机在飞（滑行起飞后存档），按 TK-019 1b 未写拖拽信息的站立者会被往机尾推、可能掉出。另 `ParaBoarding:594` 日志说“留给孤儿检查”，但 `release()` 已把载体删了，若 `land == null` 人就留在船坞坐标、再无检查（极少触发，`lastWorld` 一般已有）。修：孤儿分支船还在时走与 `end()` 相同的落点（复用 `stations()` / 外站点 + `CrewSeats.stand`，能坐回空运兵座更好）；`land == null` 时不要删载体（保留到下次 / 船出现），并改日志。
+- **R4【中】证据未入库。** `.gitignore:55 **/*.log` 吞掉了 `tools/ai/para/logs/pa1-board-{main,delete,steal,limits,save,reload,unload,taxi}*.log`，仓库里只有 4 段录像；验收 9、11 无任何入库证据，验收 4 未贴编译命令与末几行。修：日志改 `.txt` 或 `git add -f` 入库（可截 `[PARA]` 行与断言行），6.3 补容器编译命令与末几行。
+- **L1【低】`STATION_DROP` 1.1 → 1.6 的语义（审查重点 5）。** 判定在 `ParaBoarding:120`：`w.y − g.y ≤ 1.6 且 g.y − w.y ≤ 0.6`，`g` 来自 `CrewSeats.stand`（只读已加载，先查脚下 0 / −1 再 +1 / −2…）。整格对齐时与 1.1 相同：1 格深坑原本就收、2 格深仍拒；新收的只有落差 (1.1, 1.6] 的情形（机身被托起 0.1–0.6、或带小数的站点高度）。后果：上机时载体把人瞬间抬起 ≤ 1.6（K8 式跳变，6.3 已披露）；下机时从 ≤ 1.6 落下，无摔伤（需 > 3），下机是先下载体再受重力，**不会卡在半空**；坑最深 1.6 格，伞兵可跳出，**不会困在坑里**。可接受。建议：判定提成 `ParaRules` 纯函数并加离线用例（现 1.1 / 5.0 两个变异都存活）；下机落点像 `end()` 一样过 `CrewSeats.stand`，避免已有的“站点脚在方块上部 ≤ 0.6”时下到方块里。
+- **L2【低】世界段转向在 `Goal.tick`（实体刻）里算，不在刻 END（卡 3.2-2b / TK-019 不变量 2）。** 只在船速 ≤ 1 m/s 时生效、只用世界坐标 + 当前包围盒，偏差 ≤ 0.05 格/刻，实际无害；把这一取舍写进 6.3。
+- **L3【低】客户端“既不是世界点也不是船坞点”的帧被渲染器隐藏（`ParatrooperRenderer.inconsistent`）。** 已披露、未知根因、探针单独计数，符合“不写成定论”；根因留在本卡未决项，不得据此关闭。
+
+**8.7.5 审查重点核对**
+1. 人数守恒：载体存档（未覆盖 `shouldBeSaved`）、乘客随根写盘；卸载只摘表（`ParaBoarding:246–250`、`ParaCarrierTicker:219–223`），不碰实体（N1 ✓）；孤儿 40 t 宽限 ✓；落点见 R3。NBT：`troop_seat` 复用 `crew_seat` BE（`CrewResv`/`CrewResvUntil` 不变）；新键只有 `ParaOwner`、`ParaState`、`ParaLastWorld` ✓。
+2. 路线：只读已加载 ✓；载体移动在服务端刻 END（`ParaEvents` HIGH 驱动、`ParaCarrierTicker` 随后记世界点）✓；`setPos` 不 `teleportTo` ✓；VS 只经 `VsPhysics` ✓；物理线程类未动 ✓。
+3. 共享文件：`CrewContent` 只加 1 实参 ✓（注册顺序 K13 ✓）；`crew/*`、`hullwalk/*` 零改动，测试全过 ✓。
+4. 指令权限 ✓（见 11）。
+5. `STATION_DROP` 见 L1：不落坑、不悬空。
