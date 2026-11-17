@@ -47,6 +47,7 @@ for sub in ('blockstates', 'models/block/rotary_ammo_box', 'models/item', 'textu
 (a / 'blockstates/rotary_showcase.json').write_text('{"variants":{"":{"model":"minecraft:block/air"}}}')
 print('resources ok')
 PY
+python3 $HERE/fx_textures.py.txt $T/jar/assets/radaraddon/textures/fx $REPO && rm -f $T/jar/assets/radaraddon/textures/fx/_fx_sheet.png
 cat > $T/jar/META-INF/mods.toml <<'TOML'
 modLoader="javafml"
 loaderVersion="[47,)"

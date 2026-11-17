@@ -38,11 +38,9 @@ public class ShowcaseRenderer implements BlockEntityRenderer<ShowcaseBlockEntity
 		VertexConsumer cut = buf.getBuffer(Sheets.cutoutBlockSheet());
 		int n = RotaryShowState.SEGMENTS;
 		ps.pushPose();
-		ps.translate(0.5, 1.5, 0.5);                           // CBC pitch pivot: mount + 2.5, this block is mount + 1
-		ps.mulPose(Axis.YP.rotationDegrees((float) s.yaw));
-		ps.mulPose(Axis.XP.rotationDegrees((float) s.pitch));
-		ps.translate(-0.5, -0.5, -0.5);                        // receiver (trunnion) block local origin
-		Matrix4f gun = new Matrix4f(ps.last().pose());
+		Matrix4f gm = gunAt(t);
+		ps.last().pose().mul(gm);
+		ps.last().normal().mul(new Matrix3f(gm));
 		model(ps, cut, st, "receiver_static", lt);
 		rotor(ps, cut, st, "receiver_rotor_receiver", s.rotor, lt);
 		ps.pushPose();
@@ -61,21 +59,37 @@ public class ShowcaseRenderer implements BlockEntityRenderer<ShowcaseBlockEntity
 		model(ps, cut, st, "drum_static", lt);
 		model(ps, cut, st, "drum_gauge_needle", lt);
 		ps.popPose();
-		String hv = s.heat > 0.66 ? "_hot" : s.heat > 0.33 ? "_warm" : "";
-		int bl = s.heat > 0.66 ? Math.max(lt, 0xA000A0) : lt;
-		for (int i = 0; i < n; i++) {
+		// Barrels: base atlas always; warm and hot atlases as translucent overlays whose strength grows towards the
+		// muzzle (per module) and whose light rises with heat, so the red reads as glowing metal, not paint.
+		VertexConsumer glow = buf.getBuffer(Sheets.translucentCullBlockSheet());
+		for (int k = 0; k <= n; k++) {
+			String part = k < n ? "barrel_rotor_segment_0" : "muzzle_rotor_muzzle";
 			ps.pushPose();
-			ps.translate(0, 0, -1 - i);
-			rotor(ps, cut, st, "barrel_rotor_segment_0" + hv, s.rotor, bl);
+			ps.translate(0, 0, -1 - k);
+			rotor(ps, cut, st, part, s.rotor, lt);
+			double h = s.heat * Math.pow((k + 1) / (double) (n + 1), 1.6);      // heat concentrates towards the muzzle
+			float warm = (float) (0.6 * Math.min(1, h * 1.5)), hot = (float) Math.max(0, Math.min(1, (h - 0.35) * 1.7));
+			if (warm > 0.02) rotor(ps, new AlphaConsumer(glow, warm), st, part + "_warm", s.rotor, lift(lt, 0.5 * h));
+			if (hot > 0.02) rotor(ps, new AlphaConsumer(glow, hot), st, part + "_hot", s.rotor, 0xF000F0);   // glowing, not painted
 			ps.popPose();
 		}
-		ps.pushPose();
-		ps.translate(0, 0, -1 - n);
-		rotor(ps, cut, st, "muzzle_rotor_muzzle" + hv, s.rotor, bl);
-		if (s.firing) fx(ps, buf, lvl.getGameTime(), t);
 		ps.popPose();
-		ps.popPose();
-		belt(ps, cut, st, be.getBlockPos(), gun, s.belt, lt);
+		belt(ps, cut, st, be.getBlockPos(), gm, s.belt, lt);
+		var cam = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+		BlockPos bp = be.getBlockPos();
+		RotaryShowFx.draw(ps, buf, t, lvl.getGameTime(), cam.subtract(bp.getX(), bp.getY(), bp.getZ()), lt, n);
+	}
+
+	/** Receiver block frame in this BE's frame at time t: CBC pitch pivot = mount + 2.5 (this block is mount + 1). */
+	static Matrix4f gunAt(double t) {
+		RotaryShowTimeline s = RotaryShowTimeline.at(t);
+		return new Matrix4f().translate(0.5f, 1.5f, 0.5f).rotate(Axis.YP.rotationDegrees((float) s.yaw))
+				.rotate(Axis.XP.rotationDegrees((float) s.pitch)).translate(-0.5f, -0.5f, -0.5f);
+	}
+
+	static int lift(int light, double f) {
+		int b = net.minecraft.client.renderer.LightTexture.block(light), sky = net.minecraft.client.renderer.LightTexture.sky(light);
+		return net.minecraft.client.renderer.LightTexture.pack(Math.max(b, (int) Math.round(15 * Math.min(1, f))), sky);
 	}
 
 	void rotor(PoseStack ps, VertexConsumer vc, BlockState st, String part, double deg, int light) {
@@ -94,42 +108,11 @@ public class ShowcaseRenderer implements BlockEntityRenderer<ShowcaseBlockEntity
 		mc.getBlockRenderer().getModelRenderer().renderModel(ps.last(), vc, st, m, 1f, 1f, 1f, light, OverlayTexture.NO_OVERLAY, ModelData.EMPTY, null);
 	}
 
-	/** Muzzle flash and tracers from the bottom barrel (muzzle block local, forward -Z), additive. */
-	void fx(PoseStack ps, MultiBufferSource buf, long tick, double t) {
-		VertexConsumer v = buf.getBuffer(RenderType.lightning());
-		Matrix4f m = ps.last().pose();
-		float x = FIRE[0], y = FIRE[1], z = FIRE[2] - 0.03f;
-		float r = (tick % 2 == 0) ? 0.42f : 0.28f;
-		quad(v, m, x - r, y, z, x, y + r, z, x + r, y, z, x, y - r, z, 1f, 0.95f, 0.7f, 0.9f);        // star face
-		float l = r * 2.2f;
-		quad(v, m, x - r * 0.5f, y, z, x + r * 0.5f, y, z, x, y, z - l, x, y, z - l, 1f, 0.8f, 0.4f, 0.8f); // cone, horizontal
-		quad(v, m, x, y - r * 0.5f, z, x, y + r * 0.5f, z, x, y, z - l, x, y, z - l, 1f, 0.8f, 0.4f, 0.8f); // cone, vertical
-		for (int k = 0; k < 5; k++) {                                   // every 4th round is a tracer: 60 blocks/s
-			float d = (float) ((t * 60.0 + k * 7.0) % 35.0) + 0.6f;
-			float w = 0.05f;
-			quad(v, m, x - w, y, -d, x + w, y, -d, x + w, y, -d - 1.4f, x - w, y, -d - 1.4f, 1f, 0.85f, 0.45f, 1f);
-			quad(v, m, x, y - w, -d, x, y + w, -d, x, y + w, -d - 1.4f, x, y - w, -d - 1.4f, 1f, 0.85f, 0.45f, 1f);
-		}
-	}
-
-	static void quad(VertexConsumer v, Matrix4f m, float x0, float y0, float z0, float x1, float y1, float z1, float x2, float y2, float z2,
-			float x3, float y3, float z3, float r, float g, float b, float a) {
-		v.vertex(m, x0, y0, z0).color(r, g, b, a).endVertex();
-		v.vertex(m, x1, y1, z1).color(r, g, b, a).endVertex();
-		v.vertex(m, x2, y2, z2).color(r, g, b, a).endVertex();
-		v.vertex(m, x3, y3, z3).color(r, g, b, a).endVertex();
-		v.vertex(m, x3, y3, z3).color(r, g, b, a).endVertex();      // back side
-		v.vertex(m, x2, y2, z2).color(r, g, b, a).endVertex();
-		v.vertex(m, x1, y1, z1).color(r, g, b, a).endVertex();
-		v.vertex(m, x0, y0, z0).color(r, g, b, a).endVertex();
-	}
-
 	/** Ground belt: leaves the port straight up, sags, enters the drum inlet against its mouth direction; one link per 0.13. */
 	void belt(PoseStack ps, VertexConsumer vc, BlockState st, BlockPos self, Matrix4f gun, double advance, int light) {
 		BlockPos port = RotaryShowState.port;
 		if (port == null) return;
-		Matrix4f inv = new Matrix4f(ps.last().pose()).invert();
-		Matrix4f gunLocal = new Matrix4f(inv).mul(gun);                // receiver frame expressed in this BE's frame
+		Matrix4f gunLocal = gun;                                       // receiver frame in this BE's frame
 		Vector3f p3 = gunLocal.transformPosition(new Vector3f(INLET[0], INLET[1], INLET[2] + 1f));
 		Vector3f out = gunLocal.transformDirection(new Vector3f(-0.45f, -1f, 0f)).normalize();
 		Vector3f p0 = new Vector3f(port.getX() - self.getX() + 0.5f, port.getY() - self.getY() + 1.03f, port.getZ() - self.getZ() + 0.5f);
