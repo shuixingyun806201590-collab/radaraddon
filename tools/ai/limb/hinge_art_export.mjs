@@ -18,6 +18,7 @@ const api = new Function(src + '\nreturn { CFG, LAYER, YAWCYL, YAWBARREL, YAWROD
 const keep = els => els.filter(e => e.m !== 'block').map(e => {
   const o = { f: e.f.map(v => +v.toFixed(4)), t: e.t.map(v => +v.toFixed(4)), m: e.m, n: e.n || '' };
   if (e.r) o.r = { axis: e.r.axis, a: e.r.a, o: e.r.o.map(v => +v.toFixed(4)) };
+  if (e.flat) o.flat = true;   // a round part: plain faces
   return o;
 });
 const out = { source: 'art/limb/preview/hinge.html', layer: api.LAYER, kinds: {} };

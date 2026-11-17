@@ -101,6 +101,12 @@
   - 真 bug：残骸重力从来没累积（`move` 不改速度），残骸往上飘；新加的“单腿立柱”检查抓到（箱底离地 9.83），修好后为 0.00。经验见 [腿损毁](../../../工作经验/lessons/walker-leg-damage.md)。
   - 控制问题（已报 LIMB-3）：地面平整时，四足断一条腿后 2～4 s 内被剩下三条腿推翻成底朝天（3/3 次）；原检查窗口漏判，已改为从断腿看到修好。
   - 单腿展示（`LIMB_X_LONE=1`）4/4 过：打断、两段贴地摆平、扳手修好。整车段 24 过 5 不过，5 项全是翻车及其后果。
+- 11-17 用户：“趁早把刚做完的铰链推上去吧”。LIMB-3 同意改 `test_limb.py` 两条模型检查的适用范围（LIMB-2 卡已追加变更行）。第一步只做 1x1 普通铰链 `limb_joint`：
+  - 数据：`tools/ai/limb/hinge_art_export.mjs` 从预览原样导出零件 → `assets/radaraddon/limb/hinge_art.json`；贴图 `tools/ai/limb/hinge_textures.py`（预览配色、两圈斜边嵌板，游戏里按面大小九宫格切）。
+  - 位姿：纯类 `limb/art/LimbHingePose`（预览 `hingeRig()` / `pose()` 的 Java 版），与预览在 three.js r128 上算出的 8 个姿态 × 12 个刚体逐个一致（误差 < 1e-6，`tools/ai/limb/hinge_pose_fixture.json`），5 个变异全抓。
+  - 未组装：加载器 `radaraddon:limb_hinge` 烘焙静止外观（`LimbHingeGeometry` / `LimbHingeModel`）；碰撞仍是 D 形。组装后：方块模型在装配体（Flywheel 虚拟世界）里不出面，由 `LimbHingeRender` 按关节插值角画（叉耳 / 缸筒跟上一段，连杆 / 曲柄跟下一段），腿的第一段统一画整条腿（同吊机 RIG-S1），`CranePartRenderer` 两处一行钩子（// LIMB-4）。
+  - 检查：`tools/ai/test_limb_art.py` 35/35（位姿对预览、静止模型在 −16..32 px、俯仰 −90..90 每 15° × 偏航 3 档共 39 个姿态无穿模、两端与静止无闪烁、接线）。全源 javac 与基线同为 1545，新代码 0 错。
+  - 实机（场景 X 第 9 轮截图）：整车站立时各关节按角度显示机构；单腿未组装时方块显示静止外观。待用户看效果。宽角关节、2x2/3x3/5x5 仍是占位（宽角关节要按 ±150° 并加偏航摇篮重新设计）。
 
 ## 7 风险与未知
 - 部件实体的命中路径（见第 2 段）。

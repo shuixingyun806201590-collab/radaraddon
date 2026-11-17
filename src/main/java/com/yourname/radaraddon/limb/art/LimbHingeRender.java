@@ -1,0 +1,144 @@
+package com.yourname.radaraddon.limb.art;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.yourname.radaraddon.crane.rig.CranePartEntity;
+import com.yourname.radaraddon.crane.rig.CraneRigServo;
+import com.yourname.radaraddon.limb.LimbBaseBlockEntity;
+import com.yourname.radaraddon.limb.LimbHingeBlock;
+import java.util.List;
+import java.util.Map;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.renderer.texture.TextureAtlas;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
+import net.minecraft.world.inventory.InventoryMenu;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix3f;
+import org.joml.Matrix4f;
+
+/**
+ * LIMB-4 (client): an assembled leg's 1x1 hinges, drawn per joint angle - the hinge block itself draws nothing inside the
+ * contraption ({@link LimbHingeModel}). Each hinge belongs to the part it turns (its child: the block sits in that part, at
+ * its pivot cell); its bodies are drawn in that part's frame with {@link LimbHingePose#inChild} - the link and crank as they
+ * are, the clevis, cradle and the cylinders' barrels taken back by the joint's own angles (CraneRigServo, interpolated), so
+ * they stand with the previous part. As the crane's extras (RIG-S1: a ship chunk with no blocks has no render section),
+ * the leg's first part draws every hinge of its leg. Top-level class.
+ */
+public final class LimbHingeRender {
+	private LimbHingeRender() {}
+
+	/** From CranePartRenderer#render (after the structure): the hinges of the leg whose first part this is. */
+	public static void render(CranePartEntity part, float pt, PoseStack ms, MultiBufferSource buffers, int light) {
+		LimbBaseBlockEntity be = base(part);
+		if (be == null) {
+			return;
+		}
+		List<CranePartEntity> parts = be.boundParts();
+		CraneRigServo servo = be.servo();
+		LimbHingeArt art = LimbHingeArt.get("std");
+		if (parts.isEmpty() || parts.get(0) != part || servo == null || art == null) {
+			return;
+		}
+		Vec3 origin = new Vec3(Mth.lerp(pt, part.xo, part.getX()), Mth.lerp(pt, part.yo, part.getY()), Mth.lerp(pt, part.zo, part.getZ()));
+		TextureAtlas atlas = Minecraft.getInstance().getModelManager().getAtlas(InventoryMenu.BLOCK_ATLAS);
+		VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(InventoryMenu.BLOCK_ATLAS));
+		Matrix4f pose = ms.last().pose();
+		Matrix3f normal = ms.last().normal();
+		for (int j = 0; j < parts.size() && 2 * j + 1 < servo.size(); j++) {
+			CranePartEntity p = parts.get(j);
+			BlockState hinge = p == null ? null : hingeOf(p);
+			if (hinge == null) {
+				continue;
+			}
+			double[][] rel = art.pose.inChild(servo.value(2 * j, pt), servo.value(2 * j + 1, pt));
+			double[] g = LimbHingePose.mul(partFrame(p, pt, origin), LimbHingePose.mul(facingTurn(hinge), LimbHingePose.toModel()));
+			for (int i = 0; i < LimbHingePose.COUNT; i++) {
+				if (rel[i] != null) {
+					draw(vc, pose, normal, LimbHingePose.mul(g, rel[i]), art.bodies.get(i), atlas, light);
+				}
+			}
+		}
+	}
+
+	/** The leg's base when {@code part} is one of its parts (client), else null. */
+	static LimbBaseBlockEntity base(CranePartEntity part) {
+		BlockPos owner = part.owner();
+		if (owner == null || part.level() == null || !(part.level().getBlockEntity(owner) instanceof LimbBaseBlockEntity be) || !be.assembled()) {
+			return null;
+		}
+		return be;
+	}
+
+	/** The part's own 1x1 standard hinge (not the wide joint: its look is still to come), or null. */
+	static BlockState hingeOf(CranePartEntity p) {
+		if (p.getContraption() == null) {
+			return null;
+		}
+		for (Map.Entry<BlockPos, StructureTemplate.StructureBlockInfo> e : p.getContraption().getBlocks().entrySet()) {
+			BlockState s = e.getValue().state();
+			if (s.getBlock() instanceof LimbHingeBlock h && h.size() == 1 && !h.wide() && e.getKey().equals(BlockPos.ZERO)) {
+				return s;
+			}
+		}
+		return null;
+	}
+
+	/** Part-local blocks from the pivot cell's centre (0.5, 0.5, 0.5) → render space from {@code origin}, at {@code pt}. */
+	static double[] partFrame(CranePartEntity p, float pt, Vec3 origin) {
+		Vec3 c = new Vec3(0.5, 0.5, 0.5);
+		Vec3 o = p.renderPoint(c, pt).subtract(origin);
+		Vec3 x = p.renderPoint(c.add(1, 0, 0), pt).subtract(origin).subtract(o);
+		Vec3 y = p.renderPoint(c.add(0, 1, 0), pt).subtract(origin).subtract(o);
+		Vec3 z = p.renderPoint(c.add(0, 0, 1), pt).subtract(origin).subtract(o);
+		return new double[] {x.x, x.y, x.z, 0, y.x, y.y, y.z, 0, z.x, z.y, z.z, 0, o.x, o.y, o.z, 1};
+	}
+
+	/** The block state's turn of the south-authored model (its blockstate {@code y}: clockwise seen from above). */
+	static double[] facingTurn(BlockState s) {
+		Direction f = LimbHingeBlock.facing(s);
+		int y = f == Direction.WEST ? 90 : f == Direction.NORTH ? 180 : f == Direction.EAST ? 270 : 0;
+		return LimbHingePose.rotY(-Math.toRadians(y));
+	}
+
+	private static void draw(VertexConsumer vc, Matrix4f pose, Matrix3f normal, double[] m, List<LimbHingeQuad> quads, TextureAtlas atlas, int light) {
+		for (LimbHingeQuad q : quads) {
+			TextureAtlasSprite sprite = atlas.getSprite(new ResourceLocation("radaraddon", "block/limb/" + q.tile));
+			double[] n = LimbHingePose.applyDir(m, q.normal[0], q.normal[1], q.normal[2]);
+			for (int k = 0; k < 4; k++) {
+				double[] v = LimbHingePose.apply(m, q.pos[3 * k], q.pos[3 * k + 1], q.pos[3 * k + 2]);
+				vc.vertex(pose, (float) v[0], (float) v[1], (float) v[2]).color(255, 255, 255, 255)
+						.uv(sprite.getU(q.uv[2 * k]), sprite.getV(q.uv[2 * k + 1])).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light)
+						.normal(normal, (float) n[0], (float) n[1], (float) n[2]).endVertex();
+			}
+		}
+	}
+
+	/** The cull box of a leg's first part: every part of the leg (it draws their hinges); null for anything else. */
+	public static AABB cullBox(CranePartEntity part) {
+		LimbBaseBlockEntity be = base(part);
+		if (be == null) {
+			return null;
+		}
+		List<CranePartEntity> parts = be.boundParts();
+		if (parts.isEmpty() || parts.get(0) != part) {
+			return null;
+		}
+		AABB box = part.getBoundingBox();
+		for (CranePartEntity p : parts) {
+			if (p != null) {
+				box = box.minmax(p.getBoundingBox());
+			}
+		}
+		return box;
+	}
+}

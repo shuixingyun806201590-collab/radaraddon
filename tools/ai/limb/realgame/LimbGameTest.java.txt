@@ -2780,6 +2780,7 @@ public final class LimbGameTest {
 			}
 			case 16 -> {
 				if (!wait(t, 1.5)) return true;
+				shot("X-06b-lone-built");   // the hinge blocks as placed (their block model)
 				server.execute(() -> toggle(server, xLone));
 			}
 			case 17 -> {
@@ -2824,10 +2825,11 @@ public final class LimbGameTest {
 					ServerPlayer pl = player(server);
 					pl.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(
 							new net.minecraft.resources.ResourceLocation("create", "wrench"))));
-					xRepaired = false;
-					xUses = 0;
 				});
 				shot("X-08-lone-broken");
+				// reset here, on the client thread the repair loop reads them on (the walker's repair left them set)
+				xRepaired = false;
+				xUses = 0;
 				xRepairFrom = -1;
 			}
 			case 20 -> {

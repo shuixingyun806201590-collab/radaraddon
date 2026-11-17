@@ -6,6 +6,10 @@ Each cell is voxelised at 1 px; only faces between a solid voxel and an empty on
 inner faces and nothing coplanar between neighbouring cells), merged into rectangles and written as zero-thickness
 elements. Models are authored facing south (+z = toward the tip, the limb's right = -x); the blockstates turn them.
 
+LIMB-4 (user 11-17 「趁早把刚做完的铰链推上去吧」): the 1x1 hinge's block model is the approved look instead
+(art/limb/preview/hinge.html; the radaraddon:limb_hinge loader bakes it, tools/ai/test_limb_art.py checks it); its collision /
+outline shape stays this D (LimbHingeShape, the material() below). The bigger hinges and the wide joint keep the voxel look.
+
     python tools/ai/limb/hinge_models.py          # writes into src/main/resources
     python tools/ai/limb/hinge_models.py --check  # exits 1 if a written file differs
 """
@@ -19,6 +23,9 @@ SIZES = (1, 2, 3, 5)
 TEX = {"body": "create:block/industrial_iron_block", "hub": "create:block/brass_block", "axle": "create:block/railway_casing",
        "plate": "create:block/andesite_casing"}
 FACING_Y = {"south": 0, "west": 90, "north": 180, "east": 270}
+# LIMB-4: the 1x1 hinge's model - the approved look, baked by the radaraddon:limb_hinge loader (limb/art/LimbHingeGeometry)
+HINGE_ART = {"parent": "minecraft:block/block", "loader": "radaraddon:limb_hinge", "kind": "std",
+             "textures": {"particle": "radaraddon:block/limb/plate"}}
 # R3e (LIMB-3): the wide-angle joint - the 1x1 hinge's shape, copper hubs (placeholder; its own look: LIMB-4)
 WIDE_ID = "limb_joint_wide"
 WIDE_TEX = dict(TEX, hub="create:block/copper_casing")
@@ -183,7 +190,11 @@ def files():
         variants = {}
         for cell in range(n ** 3):
             name = bid if n == 1 else f"{bid}/c{cell}"
-            out[f"assets/radaraddon/models/block/{name}.json"] = model(mesh(cell_local(n, cell), n, shift=8 if n % 2 == 0 else 0))
+            if n == 1:
+                # LIMB-4: the approved look (loader), the collision stays the D
+                out[f"assets/radaraddon/models/block/{name}.json"] = HINGE_ART
+            else:
+                out[f"assets/radaraddon/models/block/{name}.json"] = model(mesh(cell_local(n, cell), n, shift=8 if n % 2 == 0 else 0))
             for facing, y in FACING_Y.items():
                 key = f"facing={facing}" if n == 1 else f"cell={cell},facing={facing}"
                 v = {"model": f"radaraddon:block/{name}"}
@@ -239,7 +250,7 @@ def main():
         for rel in bad[:10]:
             print("differs:", rel)
         return 1 if bad else 0
-    counts = {n: sum(len(o["elements"]) for r, o in out.items() if r.startswith(f"assets/radaraddon/models/block/{block_id(n)}")) for n in SIZES}
+    counts = {n: sum(len(o.get("elements", [])) for r, o in out.items() if r.startswith(f"assets/radaraddon/models/block/{block_id(n)}")) for n in SIZES}
     print("wrote", len(out), "files; elements per size", counts)
     return 0
 

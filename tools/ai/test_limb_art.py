@@ -1,0 +1,410 @@
+#!/usr/bin/env python3
+"""LIMB-4 in-game hinge look (user 11-17 「趁早把刚做完的铰链推上去吧」; approved art/limb/preview/hinge.html @4aff4b53).
+
+- The part data the game reads (assets/radaraddon/limb/hinge_art.json) is what the preview defines
+  (node tools/ai/limb/hinge_art_export.mjs, when node is there).
+- The real LimbHingePose (pure) through javac gives the preview's own body matrices (tools/ai/limb/hinge_pose_fixture.json:
+  the preview's hingeRig() / pose() on three.js r128) at every fixture pose. Mutants must be caught.
+- The loader models (radaraddon:limb_hinge) stay inside Minecraft's -16..32 px: every vertex at rest and over the joint's
+  range; between bodies no box sinks into another past the preview's tolerance (rigid groups, the preview's own pairs allowed)
+  and no two faces of different bodies lie on each other (flicker) - the preview's checks, here on the game's matrices.
+- Source wiring: loader registered (client, top-level), the model hidden inside contraptions and drawn per joint angle,
+  textures present.
+Run: python tools/ai/test_limb_art.py [--jdk <JDK>]
+"""
+import json
+import math
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+J = ROOT / "src/main/java/com/yourname/radaraddon"
+RES = ROOT / "src/main/resources"
+POSE = "limb/art/LimbHingePose.java"
+ART = RES / "assets/radaraddon/limb/hinge_art.json"
+FIX = ROOT / "tools/ai/limb/hinge_pose_fixture.json"
+PASS = FAIL = 0
+
+
+def check(cond, msg):
+    global PASS, FAIL
+    if cond:
+        PASS += 1
+    else:
+        FAIL += 1
+        print("FAIL", msg)
+
+
+def harness(art, poses):
+    c = art["kinds"]["std"]["cfg"]
+    ya = art["kinds"]["std"].get("yawCyl", [])
+    arr = lambda v: "new double[] {" + ", ".join(repr(float(x)) for x in v) + "}"
+    a = "new double[][] {" + ", ".join(arr(k["A"]) for k in ya) + "}"
+    b = "new double[][] {" + ", ".join(arr(k["B"]) for k in ya) + "}"
+    lines = [f'  p({x!r}, {y!r});' for x, y in poses]
+    return f'''
+package com.yourname.radaraddon.limb.art;
+public final class LimbArtHarness {{
+ static final LimbHingePose H = new LimbHingePose({arr(c["F"])}, {float(c["rM"])!r}, {float(c["phi0"])!r}, {float(c["rod"])!r}, {a}, {b}, {float(art["kinds"]["std"].get("yawRodLen", 0))!r});
+ static void p(double pitch, double yaw) {{
+  double[][] m = H.bodies(pitch, yaw);
+  StringBuilder s = new StringBuilder("M " + pitch + " " + yaw + " " + H.cylinderLength(pitch));
+  for (int i = 0; i < LimbHingePose.COUNT; i++) {{
+   s.append(" ").append(LimbHingePose.NAMES[i]);
+   for (double v : m[i]) s.append(",").append(v);
+  }}
+  System.out.println(s);
+  double[][] c = H.inChild(pitch, yaw);
+  double[] back = LimbHingePose.mul(m[LimbHingePose.L], c[LimbHingePose.F]);
+  double e = 0; for (int i = 0; i < 16; i++) e = Math.max(e, Math.abs(back[i] - m[LimbHingePose.F][i]));
+  System.out.println("C " + pitch + " " + yaw + " " + e);
+ }}
+ public static void main(String[] a) {{
+{chr(10).join(lines)}
+ }}
+}}
+'''
+
+
+def run(javac, java, src, art, poses):
+    with tempfile.TemporaryDirectory(prefix="radar-limb-art-") as d:
+        files = []
+        for rel, text in ((POSE, src), ("limb/art/LimbArtHarness.java", harness(art, poses))):
+            p = Path(d, "src", rel)
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(text, encoding="utf-8")
+            files.append(str(p))
+        out = Path(d, "out")
+        r = subprocess.run([javac, "-encoding", "UTF-8", "-nowarn", "-d", str(out), *files], capture_output=True, text=True)
+        if r.returncode:
+            return None, r.stdout + r.stderr
+        r = subprocess.run([java, "-cp", str(out), "com.yourname.radaraddon.limb.art.LimbArtHarness"], capture_output=True, text=True)
+        if r.returncode:
+            return None, r.stdout + r.stderr
+        return r.stdout, ""
+
+
+def parse(out):
+    M, C = {}, {}
+    for line in out.splitlines():
+        f = line.split()
+        if f[0] == "M":
+            key = (float(f[1]), float(f[2]))
+            bodies = {}
+            for tok in f[4:]:
+                name, *vals = tok.split(",")
+                bodies[name] = [float(v) for v in vals]
+            M[key] = (float(f[3]), bodies)
+        elif f[0] == "C":
+            C[(float(f[1]), float(f[2]))] = float(f[3])
+    return M, C
+
+
+def compare(M, fixture):
+    """Worst difference between the Java matrices and the preview's (three.js), and the cylinder lengths."""
+    worst, where = 0.0, ""
+    for p in fixture:
+        key = (float(p["pitch"]), float(p["yaw"]))
+        if key not in M:
+            return 1e9, f"pose {key} missing"
+        length, bodies = M[key]
+        if abs(length - p["cylLen"]) > worst:
+            worst, where = abs(length - p["cylLen"]), f"cylinder length at {key}"
+        for name, ref in p["m"].items():
+            got = bodies.get(name)
+            if got is None:
+                return 1e9, f"{name} missing at {key}"
+            d = max(abs(a - b) for a, b in zip(got, ref))
+            if d > worst:
+                worst, where = d, f"{name} at {key}"
+    return worst, where
+
+
+# ---- the preview's own checks (art/limb/preview/hinge.html checkRig / zfight), on the game's matrices ----
+ALLOW = {frozenset(p.split("|")) for p in ("pinP|dogbone", "pinR|rocker", "pinK|dogbone", "pinK|bigRod", "pinC|bigBarrel", "bigBarrel|bigRod",
+                                           "mainPin|cheek", "pinF|barrel", "pinM|rod", "barrel|rod", "yawPinA|ybarrel", "yawPinB|yrod",
+                                           "ybarrel|yrod", "cradle|saddle")}
+EPS = 0.1 / 16
+# the preview's rigid bodies: the crank is keyed on the pin end, one body with the link (its group sits in the link's)
+RIGID = {"LEVER": "L"}
+BODY_KEYS = [("P", "parent"), ("F", "fork"), ("L", "link"), ("LEVER", "lever"), ("BARREL_L", ("barrel", "-1")), ("BARREL_R", ("barrel", "1")),
+             ("ROD_L", ("rod", "-1")), ("ROD_R", ("rod", "1")), ("YB0", "yawBarrel"), ("YR0", "yawRod"), ("YB1", "yawBarrel"), ("YR1", "yawRod")]
+
+
+def mat_apply(m, v):
+    return [m[0] * v[0] + m[4] * v[1] + m[8] * v[2] + m[12], m[1] * v[0] + m[5] * v[1] + m[9] * v[2] + m[13], m[2] * v[0] + m[6] * v[1] + m[10] * v[2] + m[14]]
+
+
+def mat_dir(m, v):
+    return [m[0] * v[0] + m[4] * v[1] + m[8] * v[2], m[1] * v[0] + m[5] * v[1] + m[9] * v[2], m[2] * v[0] + m[6] * v[1] + m[10] * v[2]]
+
+
+def elem_rot(e):
+    """The element's own turn: (origin in blocks, 3x3 columns) - three.js rotation[axis] = a."""
+    if "r" not in e:
+        return None
+    a = math.radians(e["r"]["a"])
+    c, s = math.cos(a), math.sin(a)
+    ax = e["r"]["axis"]
+    cols = {"x": [[1, 0, 0], [0, c, s], [0, -s, c]], "y": [[c, 0, -s], [0, 1, 0], [s, 0, c]], "z": [[c, s, 0], [-s, c, 0], [0, 0, 1]]}[ax]
+    return [(v - 8) / 16 for v in e["r"]["o"]], cols
+
+
+def obb(e, m):
+    """Center, 3 unit axes, half sizes (blocks) of element e in body matrix m."""
+    c = [((e["f"][k] + e["t"][k]) / 2 - 8) / 16 for k in range(3)]
+    axes = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
+    r = elem_rot(e)
+    if r:
+        o, cols = r
+        d = [c[k] - o[k] for k in range(3)]
+        c = [o[k] + cols[0][k] * d[0] + cols[1][k] * d[1] + cols[2][k] * d[2] for k in range(3)]
+        axes = cols
+    cw = mat_apply(m, c)
+    aw = [mat_dir(m, a) for a in axes]
+    aw = [[x / math.sqrt(sum(y * y for y in a)) for x in a] for a in aw]
+    return cw, aw, [(e["t"][k] - e["f"][k]) / 32 for k in range(3)]
+
+
+def dot(a, b):
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+
+
+def cross(a, b):
+    return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+
+
+def depth(A, B):
+    T = [B[0][k] - A[0][k] for k in range(3)]
+    axes = list(A[1]) + list(B[1])
+    for a in A[1]:
+        for b in B[1]:
+            x = cross(a, b)
+            n = dot(x, x)
+            if n > 1e-9:
+                n = math.sqrt(n)
+                axes.append([x[0] / n, x[1] / n, x[2] / n])
+    best = math.inf
+    for L in axes:
+        ra = sum(A[2][k] * abs(dot(A[1][k], L)) for k in range(3))
+        rb = sum(B[2][k] * abs(dot(B[1][k], L)) for k in range(3))
+        o = ra + rb - abs(dot(T, L))
+        best = min(best, o)
+        if best <= 0:
+            return best
+    return best
+
+
+def parts(art):
+    """Every element per body, with the players' blocks the preview checks against (the previous one in P, the next in L)."""
+    k = art["kinds"]["std"]
+    out = []
+    for body, key in BODY_KEYS:
+        els = k[key[0]][key[1]] if isinstance(key, tuple) else k.get(key, [])
+        for e in els:
+            out.append((body, e))
+    out.append(("P", {"f": [0.1, -15.9, 0.1], "t": [15.9, -0.1, 15.9], "m": "block", "n": "parentBlock"}))
+    out.append(("L", {"f": [0.1, 16.1, 0.1], "t": [15.9, 31.9, 15.9], "m": "block", "n": "childBlock"}))
+    return out
+
+
+def clipping(art, mats):
+    """{pair: (count, worst px)} of boxes of different bodies sunk into each other past 0.1 px (the preview's checkRig)."""
+    hits = {}
+    ps = parts(art)
+    for key, bodies in mats.items():
+        boxes = [(b, e, obb(e, bodies[b])) for b, e in ps]
+        for i in range(len(boxes)):
+            for j in range(i + 1, len(boxes)):
+                bi, ei, A = boxes[i]
+                bj, ej, B = boxes[j]
+                if RIGID.get(bi, bi) == RIGID.get(bj, bj) or frozenset((ei["n"], ej["n"])) in ALLOW:
+                    continue
+                if math.dist(A[0], B[0]) > 2.5:
+                    continue
+                d = depth(A, B)
+                if d > EPS:
+                    k2 = " x ".join(sorted((ei["n"], ej["n"])))
+                    n, w = hits.get(k2, (0, 0.0))
+                    hits[k2] = (n + 1, max(w, d * 16))
+    return hits
+
+
+PLANE_EPS, AREA_MIN, COVER_EPS = 2e-3 / 16, 1e-3 / 256, 0.02 / 16
+
+
+def inside(q, b):
+    d = [q[k] - b[0][k] for k in range(3)]
+    return all(abs(dot(d, b[1][k])) < b[2][k] - 1e-7 for k in range(3))
+
+
+def clip(poly, nx, ny, lim):
+    out = []
+    for i in range(len(poly)):
+        a, b = poly[i], poly[(i + 1) % len(poly)]
+        da, db = nx * a[0] + ny * a[1] - lim, nx * b[0] + ny * b[1] - lim
+        if da <= 0:
+            out.append(a)
+        if (da < 0) != (db < 0):
+            t = da / (da - db)
+            out.append([a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])])
+    return out
+
+
+def zfight(art, bodies):
+    """Faces of different boxes in one plane, facing one way, overlapping and not hidden (the preview's zfight)."""
+    boxes = [(e, obb(e, bodies[b])) for b, e in parts(art)]
+    faces = []
+    for bi, (e, b) in enumerate(boxes):
+        for k in range(3):
+            for sgn in (1, -1):
+                u, v = (k + 1) % 3, (k + 2) % 3
+                n = [b[1][k][q] * sgn for q in range(3)]
+                p = [b[0][q] + b[1][k][q] * sgn * b[2][k] for q in range(3)]
+                faces.append((bi, e, b, n, p, dot(n, p), b[1][u], b[1][v], b[2][u], b[2][v]))
+    hits = {}
+    for i in range(len(faces)):
+        Ai, Ae, Ab, An, Ap, Ad, AU, AV, Ahu, Ahv = faces[i]
+        for j in range(i + 1, len(faces)):
+            Bi, Be, Bb, Bn, Bp, Bd, BU, BV, Bhu, Bhv = faces[j]
+            if Ai == Bi or dot(An, Bn) < 1 - 1e-6 or abs(Ad - Bd) > PLANE_EPS:
+                continue
+            if math.dist(Ap, Bp) > Ahu + Ahv + Bhu + Bhv:
+                continue
+            poly = []
+            for su, sv in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+                c = [Bp[q] + BU[q] * su * Bhu + BV[q] * sv * Bhv - Ap[q] for q in range(3)]
+                poly.append([dot(c, AU), dot(c, AV)])
+            for nx, ny, lim in ((1, 0, Ahu), (-1, 0, Ahu), (0, 1, Ahv), (0, -1, Ahv)):
+                poly = clip(poly, nx, ny, lim)
+                if not poly:
+                    break
+            if len(poly) < 3:
+                continue
+            area = sum(poly[q][0] * poly[(q + 1) % len(poly)][1] - poly[(q + 1) % len(poly)][0] * poly[q][1] for q in range(len(poly)))
+            if abs(area) / 2 < AREA_MIN:
+                continue
+            cx, cy = sum(p[0] for p in poly) / len(poly), sum(p[1] for p in poly) / len(poly)
+            samples = [(cx, cy)] + [(cx + (x - cx) * 0.8, cy + (y - cy) * 0.8) for x, y in poly]
+            shown = False
+            for x, y in samples:
+                q = [Ap[r] + AU[r] * x + AV[r] * y + An[r] * COVER_EPS for r in range(3)]
+                if not any(o is not Ab and o is not Bb and inside(q, o) for _, o in boxes):
+                    shown = True
+                    break
+            if shown:
+                k2 = " / ".join(sorted((Ae["n"], Be["n"])))
+                hits[k2] = hits.get(k2, 0) + 1
+    return hits
+
+
+MUTANTS = [
+    ("m[F] = rotZ(yw);", "m[F] = rotZ(-yw);", "yaw the wrong way"),
+    ("m[LEVER] = mul(m[L], rotX(Math.toRadians(phi0)));", "m[LEVER] = mul(m[F], rotX(Math.toRadians(phi0)));", "crank not turned with the link"),
+    ("double phi = Math.toRadians(phi0) + th;", "double phi = Math.toRadians(phi0) - th;", "crank pin the wrong way"),
+    ("double[] rodM = mul(translate(addScaled(mp, d, -rod)), rotQ(q));", "double[] rodM = mul(translate(mp), rotQ(q));", "rod not set back by its length"),
+    ("w = r;", "w = -r;", "short arc reversed"),
+]
+
+
+def main():
+    jdk = None
+    if "--jdk" in sys.argv:
+        jdk = sys.argv[sys.argv.index("--jdk") + 1]
+    jdk = jdk or os.environ.get("JAVA_HOME")
+    javac = str(Path(jdk) / "bin" / "javac") if jdk else shutil.which("javac")
+    if not javac or not Path(javac).exists():
+        javac = shutil.which("javac")
+    java = str(Path(javac).with_name("java"))
+
+    check(ART.exists(), f"{ART.relative_to(ROOT)} present")
+    art = json.loads(ART.read_text(encoding="utf-8"))
+    node = shutil.which("node")
+    if node:
+        r = subprocess.run([node, str(ROOT / "tools/ai/limb/hinge_art_export.mjs")], capture_output=True, text=True)
+        check(r.returncode == 0 and json.loads(r.stdout) == art, "hinge_art.json is the preview's part data (node tools/ai/limb/hinge_art_export.mjs)")
+    else:
+        print("note: node not found - hinge_art.json not compared with the preview (run where node is)")
+    fixture = json.loads(FIX.read_text(encoding="utf-8"))["kinds"]["std"]["poses"]
+    poses = [(float(p["pitch"]), float(p["yaw"])) for p in fixture]
+    src = (J / POSE).read_text(encoding="utf-8")
+    check(not re.search(r"^import\s", src, flags=re.M), "LimbHingePose imports nothing (pure)")
+    out, err = run(javac, java, src, art, poses)
+    check(out is not None, "pose harness compiles and runs" + ("" if out else "\n" + err[-2000:]))
+    if out is None:
+        print(f"limb art: {PASS}/{PASS + FAIL} checks passed")
+        return 1
+    M, C = parse(out)
+    worst, where = compare(M, fixture)
+    check(worst < 1e-6, f"LimbHingePose = the preview's hingeRig()/pose() on three.js: every body at {len(fixture)} poses (worst {worst:.2e} {where})")
+    check(max(C.values()) < 1e-9, "inChild: the bodies relative to the link, carried back by the link, are the root ones")
+    for old, new, what in MUTANTS:
+        if old not in src:
+            check(False, f"mutant anchor missing ({what})")
+            continue
+        mo, _ = run(javac, java, src.replace(old, new, 1), art, poses)
+        caught = mo is None or compare(parse(mo)[0], fixture)[0] > 1e-6
+        check(caught, f"mutant caught: {what}")
+    # the block model at rest stays inside what Minecraft allows a model (-16..32 px)
+    rest = M[(0.0, 0.0)][1]
+    lo, hi = 1e9, -1e9
+    for b_, e in parts(art):
+        if e["m"] == "block":
+            continue
+        c, ax, h = obb(e, rest[b_])
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                for sz in (-1, 1):
+                    p = [c[k] + ax[0][k] * sx * h[0] + ax[1][k] * sy * h[1] + ax[2][k] * sz * h[2] for k in range(3)]
+                    lo, hi = min(lo, *p), max(hi, *p)
+    check(lo * 16 + 8 >= -16 - 1e-6 and hi * 16 + 8 <= 32 + 1e-6, f"the block model at rest stays inside -16..32 px ({lo * 16 + 8:.2f}..{hi * 16 + 8:.2f})")
+    # clipping between bodies over the joint's range (pitch -90..90 every 15, yaw -20 / 0 / 20) and flicker at the ends
+    sweep = [(float(p), float(y)) for p in range(-90, 91, 15) for y in (-20, 0, 20)]
+    so, err = run(javac, java, src, art, sweep)
+    check(so is not None, "sweep harness runs" + ("" if so else ": " + err[-500:]))
+    if so:
+        SM = parse(so)[0]
+        mats = {k: v[1] for k, v in SM.items()}
+        hits = clipping(art, mats)
+        check(not hits, f"no clipping between bodies at {len(mats)} poses (the preview's checkRig, on the game's matrices)"
+              + ("" if not hits else ": " + "; ".join(f"{k} {n}x {w:.2f}px" for k, (n, w) in sorted(hits.items())[:6])))
+        zh = {}
+        for key in ((-90.0, 0.0), (0.0, 0.0), (90.0, 20.0)):
+            for k2, n in zfight(art, mats[key]).items():
+                zh[f"{k2} ({key[0]:.0f}/{key[1]:.0f})"] = n
+        check(not zh, "no flicker (coplanar overlapping faces of different boxes) at the limits and at rest (the preview's zfight)"
+              + ("" if not zh else ": " + "; ".join(list(zh)[:6])))
+    # textures, models, wiring
+    tex = subprocess.run([sys.executable, str(ROOT / "tools/ai/limb/hinge_textures.py"), "--check"], capture_output=True, text=True)
+    check(tex.returncode == 0, "hinge textures are what tools/ai/limb/hinge_textures.py writes")
+    jm = json.loads((RES / "assets/radaraddon/models/block/limb_joint.json").read_text(encoding="utf-8"))
+    check(jm.get("loader") == "radaraddon:limb_hinge" and jm.get("kind") == "std", "limb_joint's block model is the approved look (radaraddon:limb_hinge, std)")
+    wm = json.loads((RES / "assets/radaraddon/models/block/limb_joint_wide.json").read_text(encoding="utf-8"))
+    check("loader" not in wm, "the wide joint keeps its placeholder until its own look is approved")
+    rd = lambda rel: (J / rel).read_text(encoding="utf-8")
+    loader, model, render, cpr = rd("limb/art/LimbHingeLoader.java"), rd("limb/art/LimbHingeModel.java"), rd("limb/art/LimbHingeRender.java"), rd("client/CranePartRenderer.java")
+    check('event.register("limb_hinge", new LimbHingeLoader())' in loader and "Dist.CLIENT" in loader and "Bus.MOD" in loader,
+          "loader registered on the client's mod bus")
+    check("data.derive().with(IN_CONTRAPTION, true)" in model and "VirtualRenderWorld" in model and "Boolean.TRUE.equals(data.get(IN_CONTRAPTION))" in model,
+          "inside a contraption the block model draws nothing (the hinge is drawn per joint angle)")
+    check("art.pose.inChild(servo.value(2 * j, pt), servo.value(2 * j + 1, pt))" in render and "parts.get(0) != part" in render,
+          "assembled: each hinge drawn from its joint's interpolated angles, by the leg's first part")
+    check("LimbHingeRender.render(entity, partialTicks, ms, buffers, overlay);   // LIMB-4" in cpr and "LimbHingeRender.cullBox(entity);   // LIMB-4" in cpr,
+          "CranePartRenderer: the hinge drawing and the first part's cull box (LIMB-4 hooks)")
+    for f in sorted((J / "limb/art").glob("*.java")):
+        body = re.sub(r"//[^\n]*|/\*.*?\*/|\"(?:\\.|[^\"\n])*\"", "", f.read_text(encoding="utf-8"), flags=re.S)
+        types = re.findall(r"\b(class|interface|record|enum)\s+\w+", body)
+        check(len(types) == 1 and not re.search(r"new\s+\w+(<[^>]*>)?\s*\([^;{()]*\)\s*\{", body), f"{f.name}: one top-level type")
+    for t in ("LimbHingePose", "LimbHingeMesh", "LimbHingeBox", "LimbHingeQuad"):
+        check(not re.search(r"^import\s+net\.", rd(f"limb/art/{t}.java"), flags=re.M), f"{t} is pure (no game classes)")
+    print(f"limb art: {PASS}/{PASS + FAIL} checks passed")
+    return 1 if FAIL else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

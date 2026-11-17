@@ -112,7 +112,7 @@ REAL="$J/limb/*.java $J/vs2/VsFootInducer.java $J/vs2/ReflectCache.java $J/vehic
  $J/crane/rig/CranePartLighter.java $J/crane/rig/CraneRigLightMath.java $J/crane/rig/CraneRigServo.java $J/crane/rig/CraneRigFollow.java
  $J/crane/rig/CraneRigMath.java $J/crane/rig/CraneRigLayout.java $J/crane/CraneHoistMath.java $J/crane/TelescopicBoomMath.java
  $J/client/CranePartRenderer.java $J/client/FlwLightVolumeMove.java
- $J/limb/damage/*.java $J/block/SensorDisplayWrench.java $J/mixin/cbc/MixinAbstractCannonProjectileLimbArmor.java"   # LIMB-4 (CBC on CP)
+ $J/limb/damage/*.java $J/limb/art/*.java $J/block/SensorDisplayWrench.java $J/mixin/cbc/MixinAbstractCannonProjectileLimbArmor.java"   # LIMB-4 (CBC on CP)
 export JAVA_TOOL_OPTIONS=
 javac -nowarn -encoding UTF-8 --release 17 -proc:none -cp "$(cat $CP)" -d $T/out $(find $T/src -name '*.java') $REAL 2>&1 | grep -v '^Note:' || true
 [ -f $T/out/com/yourname/radaraddon/selftest/LimbGameTest.class ] || { echo "COMPILE FAILED"; exit 1; }
@@ -124,6 +124,10 @@ for d in blockstates models/block models/item; do
   cp -r $R/assets/radaraddon/$d/limb_* $T/jar/assets/radaraddon/$d/ 2>/dev/null || true
 done
 cp $R/data/radaraddon/loot_tables/blocks/limb_* $T/jar/data/radaraddon/loot_tables/blocks/
+# LIMB-4: the hinge's look (textures, the part data the model loader reads)
+mkdir -p $T/jar/assets/radaraddon/textures/block
+cp -r $R/assets/radaraddon/textures/block/limb $T/jar/assets/radaraddon/textures/block/
+cp -r $R/assets/radaraddon/limb $T/jar/assets/radaraddon/
 cp $R/assets/radaraddon/lang/en_us.json $R/assets/radaraddon/lang/zh_cn.json $T/jar/assets/radaraddon/lang/
 cp $HERE/mods.toml.txt $T/jar/META-INF/mods.toml
 # LIMB-4: the CBC leg armour hook (not required: without CBC in mods/ it is skipped, scene X needs CBC 5.8.x there)
