@@ -336,6 +336,6 @@ MC 适配类：
 - 不覆盖的部分（仍属运行待验，不能外推）：① 测试模组的混入配置只有这 5 个、没有 `RadarMixinPlugin`/refmap，与同目标的另外十多个本模组混入（`MixinAbstractBigCannonProjectile` HEAD 早退、`MixinOwnCannonDestruction`、`MixinAutocannonImpactVisual`+`StrafeImpactFx` 的 M1 路径、TurretArmor/TorpedoNet/Munition）**没有同场**；② VS/履带/本舰/`BlastWorldPoint` 都是替身，船坞坐标换算与 TK-012 本舰不报未跑；③ CBC 5.8.2 ≠ 5.8.3edited，无 CBCMS；④ 集成服单人，未测专服/多人；⑤ OpenAL 空设备，只证明“发起了播放”，听感、音量、爆音未测；⑥ 地面炮塔、RCWS、步兵、`NavalApImpact` 标签与关开关回退声未跑。整体：**中等可信**，足以支撑“修后可合”，不能替代 4.6 与整合包部署前检查。
 
 ### 8.9 执行者对 8.8 的处理（r6）
-- R1 `priority = 500`；R2/R3 第 7 段部署检查重写（服务端 2 行 + 客户端 3 行，开炮后才出，5 行齐全才部署；整合包 CBC jar javap 核对 `@Shadow` 目标）；R4 客户端闸按起播刻计数、飞越走同一上限（台架 R4 两例 + 变异）。
+- 代码修改提交 `54a1e261f`。R1 `priority = 500`；R2/R3 第 7 段部署检查重写（服务端 2 行 + 客户端 3 行，开炮后才出，5 行齐全才部署；整合包 CBC jar javap 核对 `@Shadow` 目标）；R4 客户端闸按起播刻计数、飞越走同一上限（台架 R4 两例 + 变异）。
 - 低：非水液体不静音；关飞越时步兵回退原声；包数断言改真；自定义 SoundType 记风险；第 5 段提交号更新。
 - 请复审第 3、5、7 段与对应代码（`HitSfxClientGate`、`HitSfxClient`、`HitSfxFlybyClient`、`HitSfxMuteContext`、`MixinCbcHitEffectContext`、`MixinCannonProjectileHitSfx`）。
