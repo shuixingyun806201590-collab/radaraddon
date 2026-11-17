@@ -30,6 +30,20 @@ public final class CrewMemberModel extends HumanoidModel<CrewMember> {
         super(root);
     }
 
+    /** CREW-P1b: climbing onto a hull / through a hatch - both arms up, reaching hand over hand. */
+    @Override
+    public void setupAnim(CrewMember m, float limbSwing, float limbSwingAmount, float age, float headYaw, float headPitch) {
+        super.setupAnim(m, limbSwing, limbSwingAmount, age, headYaw, headPitch);
+        if (m.routeAct() != CrewMember.ACT_CLIMB) return;
+        float swing = net.minecraft.util.Mth.sin(age * 0.6F) * 0.35F;
+        rightArm.xRot = -2.7F + swing;
+        leftArm.xRot = -2.7F - swing;
+        rightArm.zRot = 0.1F;
+        leftArm.zRot = -0.1F;
+        rightLeg.xRot = -swing * 0.8F;
+        leftLeg.xRot = swing * 0.8F;
+    }
+
     public static LayerDefinition createLayer() {
         MeshDefinition mesh = new MeshDefinition();
         PartDefinition root = mesh.getRoot();

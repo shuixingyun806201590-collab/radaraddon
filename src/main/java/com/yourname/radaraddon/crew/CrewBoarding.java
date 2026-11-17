@@ -42,15 +42,20 @@ public final class CrewBoarding {
             if (b == null) return out;
             ExistingBlockEntities.forEachBox(level, (int) Math.floor(b.minX), (int) Math.floor(b.minY), (int) Math.floor(b.minZ),
                     (int) Math.floor(b.maxX), (int) Math.floor(b.maxY), (int) Math.floor(b.maxZ), be -> {
-                        if (be instanceof CrewSeatBlockEntity) out.add(be.getBlockPos().immutable());
+                        if (be instanceof CrewSeatBlockEntity && crewSeat(level, be.getBlockPos())) out.add(be.getBlockPos().immutable());
                     });
         } else {
             ExistingBlockEntities.forEachBox(level, pos.getX() - GROUND_BOX, pos.getY() - GROUND_BOX, pos.getZ() - GROUND_BOX,
                     pos.getX() + GROUND_BOX, pos.getY() + GROUND_BOX, pos.getZ() + GROUND_BOX, be -> {
-                        if (be instanceof CrewSeatBlockEntity && VsPhysics.shipAt(level, be.getBlockPos()) == null) out.add(be.getBlockPos().immutable());
+                        if (be instanceof CrewSeatBlockEntity && crewSeat(level, be.getBlockPos()) && VsPhysics.shipAt(level, be.getBlockPos()) == null) out.add(be.getBlockPos().immutable());
                     });
         }
         return out;
+    }
+
+    /** CREW-P1b R15 / K3: only the three crew seat blocks (never a troop seat or anything else sharing the block entity). */
+    static boolean crewSeat(ServerLevel level, BlockPos p) {
+        return CrewRules.crewSeatBlock(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(level.getBlockState(p).getBlock()).toString());
     }
 
     /** The vehicle's world box: the ship's, or the seat block's own for a ground seat. */
@@ -114,12 +119,52 @@ public final class CrewBoarding {
             if (se == null) continue;
             for (Entity e : new ArrayList<>(se.getPassengers())) {
                 if (e instanceof CrewMember m && owner.getUUID().equals(m.owner())) {
-                    if (CrewSeats.standOne(level, se, m)) n++;
+                    if (leaveByRoute(level, se, m, p, owner)) n++;
+                    else if (CrewSeats.standOne(level, se, m)) n++;
                     else owner.displayClientMessage(Component.translatable("crew.radaraddon.no_spot", m.getDisplayName()), false);
                 }
             }
         }
         return n;
+    }
+
+    /**
+     * CREW-P1b (R2): get off along the hull route - stand up in the seat's cell (the seat entity would land it beside the vehicle),
+     * then a leaving order walks it out (open the hatch, climb out, close it, down). False: no route / moving -> the P1 way.
+     */
+    static boolean leaveByRoute(ServerLevel level, CrewSeatEntity se, CrewMember m, BlockPos seat, ServerPlayer owner) {
+        if (!(vehicleSpeed(level, seat) <= CrewRules.BOARD_MAX_SPEED)) return false;
+        CrewRoutes.Plan p = CrewRoutes.plan(level, m, seat, true, null);
+        if (p.run() == null) {
+            CrewSeats.log("%s leaving seat %s: no hull route (%s), the P1 way", m.getStringUUID(), seat.toShortString(), p.why());
+            return false;
+        }
+        Vec3 at = CrewSeats.blockWorld(level, seat);
+        if (at == null) {
+            CrewRoutes.abort(level, m, "no seat point");
+            return false;
+        }
+        CrewSeats.releasing = true;
+        try {
+            m.stopRiding();
+            // stay in the seat's cell, carried (no collision): the first move out of the seat is scripted (no room to stand up
+            // under a 1-high roof)
+            m.noPhysics = true;
+            p.run().physicsOff = true;
+            m.teleportTo(at.x, at.y - 0.5, at.z);
+        } finally {
+            CrewSeats.releasing = false;
+        }
+        com.yourname.radaraddon.hullwalk.mc.HullDrag.markOnShip(m, p.run().shipId);
+        long now = level.getGameTime();
+        CrewOrder o = new CrewOrder(level.dimension(), seat, owner.getUUID(), now);
+        o.exit = true;
+        o.state = CrewBoardState.EXIT;
+        CrewOrders.put(m.getUUID(), o);
+        p.run().started = true;
+        p.run().lastProgress = now;
+        CrewSeats.log("%s stands up from seat %s to leave by the hull route", m.getStringUUID(), seat.toShortString());
+        return true;
     }
 
     /** True if the player has one of their own crew seated on the vehicle of the clicked seat. */
@@ -154,6 +199,7 @@ public final class CrewBoarding {
 
     /** Ends an order: frees the reservation if it is still this crew member's, tells the issuer why when there is a reason key. */
     static void end(ServerLevel level, LivingEntity crew, @Nullable String reasonKey) {
+        if (crew instanceof PathfinderMob pm) CrewRoutes.abort(level, pm, "order ended");   // CREW-P1b R8: the one way out
         CrewOrder o = CrewOrders.get(crew.getUUID());
         CrewOrders.remove(crew.getUUID());
         if (o == null) return;
@@ -179,6 +225,24 @@ public final class CrewBoarding {
             if (v != null) return v;
         }
         return null;
+    }
+
+    /** CREW-P1b (R8): put {@code mob} on standable world ground beside the vehicle of {@code seat} (the P1 landing). */
+    static void landBeside(ServerLevel level, LivingEntity mob, BlockPos seat) {
+        AABB box = vehicleBox(level, seat);
+        Vec3 sw = CrewSeats.blockWorld(level, seat);
+        Vec3 at = null;
+        if (box != null && sw != null) {
+            double[] mn = {box.minX, box.minY, box.minZ}, mx = {box.maxX, box.maxY, box.maxZ};
+            double[] ap = CrewApproach.approach(mn, mx, CrewSeats.arr(sw));
+            if (ap != null) at = CrewSeats.stand(level, ap[0], box.minY, ap[1]);
+            double[][] cs = CrewApproach.candidates(mn, mx);
+            if (at == null && cs != null) for (double[] c : cs) if ((at = CrewSeats.stand(level, c[0], box.minY, c[1])) != null) break;
+        }
+        if (at != null) {
+            mob.teleportTo(at.x, at.y, at.z);
+            CrewSeats.log("%s set down beside the vehicle at (%.1f, %.1f, %.1f)", mob.getStringUUID(), at.x, at.y, at.z);
+        }
     }
 
     /** Does a block entity exist for the seat (loaded)? */

@@ -49,8 +49,9 @@ public final class CrewBoardState {
                 if (!(in.speed() <= CrewRules.BOARD_MAX_SPEED)) return new CrewBoardOut(WALK, A_WAIT, false);
                 return new CrewBoardOut(ROUTE, A_START_ROUTE, true);
             }
+            // P1's arrival beside the vehicle only without a hull route (with one, the station is the goal)
             boolean arrived = in.horiz() <= CrewRules.ARRIVE_HORIZONTAL && Math.abs(in.height()) <= CrewRules.ARRIVE_HEIGHT;
-            if (arrived) return new CrewBoardOut(CLIMB, A_NONE, true);
+            if (arrived && !in.routePlanned()) return new CrewBoardOut(CLIMB, A_NONE, true);
             // CREW-P1b (R10): stuck on the way (blocked by a hull, a fence) -> re-plan once, then board directly or give up
             if (stuck(in)) {
                 if (in.replans() < CrewRules.MAX_REPLANS) return new CrewBoardOut(WALK, A_REPLAN, false);

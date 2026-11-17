@@ -156,7 +156,7 @@ public final class ShipRoute {
                 if (c.passable(nx, y + 1, nz) && enterable(c, o, nx, y - 1, nz, goals))
                     relax(c, open, g, came, pos, k, gn, nx, y - 1, nz, STEP_DOWN, COST_STEP, false, goalCells);
                 for (int v = 2; v <= o.maxVault; v++)
-                    if (clearNoHatch(c, x, z, y + 2, y + v + 1) && clearNoHatch(c, nx, nz, y + v + 1, y + v + 1)
+                    if (clearNoHatch(c, x, z, y + 1, y + v + 1) && clearNoHatch(c, nx, nz, y + v + 1, y + v + 1)
                             && c.at(nx, y + v, nz) != ShipCells.TRAPDOOR && enterable(c, o, nx, y + v, nz, goals))
                         relax(c, open, g, came, pos, k, gn, nx, y + v, nz, VAULT, 1 + 0.75 * v, false, goalCells);
                 for (int v = 2; v <= o.maxDrop; v++)

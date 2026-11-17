@@ -24,11 +24,21 @@ public final class CrewOrder {
     public boolean approachFound = true;
     public long nextApproach;
     public long nextPath;
+    /** CREW-P1b: a leaving order (R2: no seat reservation); no hull route for this seat -> the P1 way; when to plan next. */
+    public boolean exit, noRoute;
+    public long nextRoute;
+    /** CREW-P1b (R10 / R6): last tick of progress on the way to the station / approach, best distance so far, re-plans,
+     *  last reservation renewal. */
+    public long lastProgress, lastRenew;
+    public double best = Double.POSITIVE_INFINITY;
+    public int replans;
 
     public CrewOrder(ResourceKey<Level> dim, BlockPos seat, @Nullable UUID issuer, long now) {
         this.dim = dim;
         this.seat = seat.immutable();
         this.issuer = issuer;
         this.since = now;
+        this.lastProgress = now;
+        this.lastRenew = now;
     }
 }

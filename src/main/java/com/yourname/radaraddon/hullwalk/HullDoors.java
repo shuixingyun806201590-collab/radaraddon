@@ -45,10 +45,16 @@ public final class HullDoors {
     public List<Long> exit(String who, LongPredicate occupied) {
         List<Long> close = new ArrayList<>();
         for (Map.Entry<Long, Door> e : new ArrayList<>(doors.entrySet())) {
-            if (!e.getValue().pending.remove(who)) continue;
-            if (settle(e.getKey(), e.getValue(), occupied != null && occupied.test(e.getKey()))) close.add(e.getKey());
+            e.getValue().pending.remove(who);
+            // also a door passed while somebody still stood in it: nobody left to pass -> settle it now
+            if (e.getValue().pending.isEmpty() && settle(e.getKey(), e.getValue(), occupied != null && occupied.test(e.getKey()))) close.add(e.getKey());
         }
         return close;
+    }
+
+    /** Doors nobody will pass any more and nobody stands in: to close now (a periodic sweep; "who" = nobody). */
+    public List<Long> sweep(LongPredicate occupied) {
+        return exit("", occupied);
     }
 
     private boolean settle(long cell, Door d, boolean occupied) {

@@ -37,6 +37,9 @@ public final class CrewContent {
     public static void setup(FMLCommonSetupEvent e) {
         com.yourname.radaraddon.vs2.VsPhysics.onShipDeleting(CrewSeats::shipDeleting);
         com.yourname.radaraddon.vs2.VsPhysics.onShipPooled(CrewSeats::shipPooled);
+        // CREW-P1b (R8 / N3): runs on a deleted / pooled ship end at the next tick END
+        com.yourname.radaraddon.vs2.VsPhysics.onShipDeleting(s -> CrewRoutes.shipGone(com.yourname.radaraddon.vs2.VsPhysics.shipId(s)));
+        com.yourname.radaraddon.vs2.VsPhysics.onShipPooled(CrewRoutes::shipGone);
         e.enqueueWork(CrewTaovInstall::tryInstall);
     }
 

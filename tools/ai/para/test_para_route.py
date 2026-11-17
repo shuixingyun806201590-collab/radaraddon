@@ -253,6 +253,16 @@ public class RouteChecks {
     ok(out != null && out.get(1).action == ShipRoute.HATCH_UP && out.get(1).opens, "leaving: up out of the hatch from the seat");
     ok(out != null && out.get(out.size() - 1).action == ShipRoute.DROP && out.get(out.size() - 1).y == 0, "leaving: drops off the roof to a station");
     ok(ShipRoute.search(tall, fromSeat, null, stT, N, CR) == null, "leaving a 4-high tank: no 4-cell drop");
+    List<int[]> fromGun = new ArrayList<>(); fromGun.add(c(3, 1, 1));
+    var outG = ShipRoute.search(t, fromGun, null, st, N, CR);
+    System.out.println("tank gunner -> out: " + show(outG));
+    boolean upHatch = false, vaultFromUnderHatch = false;
+    if (outG != null) for (int i = 1; i < outG.size(); i++) {
+      if (outG.get(i).action == ShipRoute.HATCH_UP && outG.get(i).x == 3 && outG.get(i).z == 2) upHatch = true;
+      if (outG.get(i).action == ShipRoute.VAULT && outG.get(i - 1).x == 3 && outG.get(i - 1).z == 2 && outG.get(i - 1).y == 1) vaultFromUnderHatch = true;
+    }
+    ok(upHatch && !vaultFromUnderHatch, "leaving the gunner's seat: up through the hatch, never a climb past it");
+
     // a crew seat with a roof right above is still reachable horizontally (crew slide in), not for a standing paratrooper
     ok(ShipRoute.search(t, st, null, ShipRoute.seatGoal(c(3, 1, 1)), N, new ShipRouteOptions(true, 3, 3, true, true)) == null, "seat under the roof needs the crew's no-headroom rule");
     // side-door vehicle (truck): oak door in the side, one seat inside, 2-high interior; crew walk in through the door
@@ -278,6 +288,11 @@ public class RouteChecks {
     ok(!d2.passed("a", dk, false), "doors: it was open before -> left open");
     HullDoors d3 = new HullDoors(); d3.willPass("a", dk); d3.willPass("b", dk); d3.opening(dk, true);
     ok(!d3.passed("a", dk, false) && d3.exit("b", q -> false).contains(dk), "doors: the last pending one stops early -> close (R7)");
+    HullDoors d5 = new HullDoors(); d5.willPass("a", dk); d5.opening(dk, true);
+    ok(!d5.passed("a", dk, true), "doors: passed while standing in it -> stays open for now");
+    ok(d5.exit("a", q -> false).contains(dk), "doors: that one sits down / ends -> the door is settled and closes (R7)");
+    HullDoors d6 = new HullDoors(); d6.willPass("a", dk); d6.opening(dk, true); d6.passed("a", dk, true);
+    ok(d6.sweep(q -> true).isEmpty() && d6.sweep(q -> false).contains(dk), "doors: the sweep closes it once nobody stands in it");
     HullDoors d4 = new HullDoors(); d4.willPass("a", dk); d4.opening(dk, true); d4.opening(dk, false);
     ok(d4.passed("a", dk, false), "doors: the first opener's 'was closed' counts");
 
@@ -314,13 +329,15 @@ MUTATIONS = [
     ("p1b-drop-4", "ShipRouteOptions.java", "CREW = new ShipRouteOptions(true, 3, 3, true, false);", "CREW = new ShipRouteOptions(true, 3, 4, true, false);"),
     ("p1b-para-walks-roof", "ShipRouteOptions.java", "PARA = new ShipRouteOptions(false, 0, 0, false, true);", "PARA = new ShipRouteOptions(true, 0, 0, false, true);"),
     ("p1b-crew-seat-needs-headroom", "ShipRouteOptions.java", "CREW = new ShipRouteOptions(true, 3, 3, true, false);", "CREW = new ShipRouteOptions(true, 3, 3, true, true);"),
-    ("p1b-vault-no-headroom", "ShipRoute.java", "if (clearNoHatch(c, x, z, y + 2, y + v + 1) && clearNoHatch", "if (clearNoHatch"),
+    ("p1b-vault-no-headroom", "ShipRoute.java", "if (clearNoHatch(c, x, z, y + 1, y + v + 1) && clearNoHatch", "if (clearNoHatch"),
+    ("p1b-vault-past-hatch", "ShipRoute.java", "if (clearNoHatch(c, x, z, y + 1, y + v + 1) &&", "if (clearNoHatch(c, x, z, y + 2, y + v + 1) &&"),
     ("p1b-drop-through-hatch", "ShipRoute.java", "if (clearNoHatch(c, nx, nz, y - v + 1, y + 1) && enterable(c, o, nx, y - v, nz, goals))", "if (enterable(c, o, nx, y - v, nz, goals))"),
     ("p1b-hatch-not-opened", "ShipRoute.java", "relax(c, open, g, came, pos, k, gn, x, ty, z, HATCH_DOWN, y - ty, true, goalCells);", "relax(c, open, g, came, pos, k, gn, x, ty, z, HATCH_DOWN, y - ty, false, goalCells);"),
     ("p1b-no-hatch-up", "ShipRoute.java", "relax(c, open, g, came, pos, k, gn, x, ty, z, HATCH_UP, ty - y, true, goalCells);", ""),
     ("p1b-door-closes-at-once", "HullDoors.java", "if (!d.pending.isEmpty() || occupied) return false;", "if (occupied) return false;"),
     ("p1b-door-closes-open-door", "HullDoors.java", "return Boolean.TRUE.equals(d.wasClosed);", "return true;"),
-    ("p1b-exit-keeps-door-open", "HullDoors.java", "if (settle(e.getKey(), e.getValue(), occupied != null && occupied.test(e.getKey()))) close.add(e.getKey());", ""),
+    ("p1b-exit-keeps-door-open", "HullDoors.java", "if (e.getValue().pending.isEmpty() && settle(e.getKey(), e.getValue(), occupied != null && occupied.test(e.getKey()))) close.add(e.getKey());", ""),
+    ("p1b-exit-ignores-passed-doors", "HullDoors.java", "            e.getValue().pending.remove(who);\n            // also", "            if (!e.getValue().pending.remove(who)) continue;\n            // also"),
     ("p1b-last-opener-wins", "HullDoors.java", "if (d.wasClosed == null) d.wasClosed = wasClosed;", "d.wasClosed = wasClosed;"),
     ("p1b-station-on-hull", "ShipEntries.java", "|| ShipRoute.floorAt(c, o, x, groundY - 1, z)) continue;", ") continue;"),
     ("no-node-budget", "ShipRoute.java", "if (++expanded > maxNodes) return null;", ""),
