@@ -4,14 +4,17 @@ import com.yourname.radaraddon.crane.rig.CranePartEntity;
 import com.yourname.radaraddon.limb.LimbRegistry;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
@@ -32,11 +35,19 @@ import java.util.Map;
  * LIMB-4 (§3.1): a broken-off leg part falling to the ground ({@code radaraddon:limb_debris}). It only shows the part's blocks
  * (turned as the part was, in world coordinates even when the walker is a ship), falls, tumbles, settles and goes after
  * {@link #LIFE} ticks. No item drops, not saved (the leg keeps the real part for its repair). Rotation is simulated the same
- * way on both sides from the spawn data; the position is the server's. Top-level class.
+ * way on both sides from the spawn data; the position is the server's.
+ * <p>
+ * 11-17 (user 「怎么感觉奇奇怪怪的」, real game: the debris lay half in the ground): the entity's position is the bottom of its
+ * box and the box is the turned shape's own extent ({@link #getDimensions}), so it rests on the ground; once down it settles
+ * to the nearest square orientation (blocks lie flat, as a fallen leg would), and it tumbles off with the hit. Top-level class.
  */
 public class LimbDebrisEntity extends Entity implements IEntityAdditionalSpawnData {
 	public static final int LIFE = 600;
 	static final double GRAVITY = 0.04;
+	/** Ticks a landed piece takes to settle flat (slerp share per tick). */
+	static final float SETTLE = 0.25F;
+	/** The 24 square orientations (built once). */
+	private static final Quaternionf[] SQUARE = squareTurns();
 
 	final List<BlockState> states = new ArrayList<>();
 	/** Block centres relative to the entity, in the debris' own (unturned) frame. */
@@ -44,6 +55,8 @@ public class LimbDebrisEntity extends Entity implements IEntityAdditionalSpawnDa
 	final Quaternionf rot = new Quaternionf(), prevRot = new Quaternionf();
 	final Vector3f spin = new Vector3f();
 	private int age;
+	/** The turned shape's half extents (x, y, z) - the box ({@link #getDimensions}) and where the blocks are drawn. */
+	private float hx = 0.5F, hy = 0.5F, hz = 0.5F;
 
 	public LimbDebrisEntity(EntityType<?> type, Level level) {
 		super(type, level);
@@ -78,9 +91,14 @@ public class LimbDebrisEntity extends Entity implements IEntityAdditionalSpawnDa
 			e.states.add(b.getValue().state());
 			e.offsets.add(Vec3.atCenterOf(b.getKey()).subtract(mean));
 		}
-		e.setPos(origin.x, origin.y, origin.z);
-		e.setDeltaMovement(kick.add((sl.random.nextDouble() - 0.5) * 0.1, 0.15, (sl.random.nextDouble() - 0.5) * 0.1));
-		e.spin.set((sl.random.nextFloat() - 0.5F) * 0.2F, (sl.random.nextFloat() - 0.5F) * 0.1F, (sl.random.nextFloat() - 0.5F) * 0.2F);
+		e.extent();
+		e.setPos(origin.x, origin.y - e.hy, origin.z);   // the box's bottom: the blocks stay where they were
+		e.setDeltaMovement(kick.add((sl.random.nextDouble() - 0.5) * 0.12, 0.18 + sl.random.nextDouble() * 0.08, (sl.random.nextDouble() - 0.5) * 0.12));
+		// tumbling over the way it was pushed: about the horizontal axis across the kick, plus a little of everything
+		Vec3 across = kick.lengthSqr() < 1.0e-9 ? new Vec3(1, 0, 0) : new Vec3(kick.z, 0, -kick.x).normalize();
+		float roll = 0.18F + sl.random.nextFloat() * 0.12F;
+		e.spin.set((float) across.x * roll + (sl.random.nextFloat() - 0.5F) * 0.08F, (sl.random.nextFloat() - 0.5F) * 0.1F,
+				(float) across.z * roll + (sl.random.nextFloat() - 0.5F) * 0.08F);
 		sl.addFreshEntity(e);
 	}
 
@@ -94,7 +112,7 @@ public class LimbDebrisEntity extends Entity implements IEntityAdditionalSpawnDa
 	public void tick() {
 		super.tick();
 		prevRot.set(rot);
-		if (!level().isClientSide() && ++age > LIFE) {
+		if (++age > LIFE && !level().isClientSide()) {
 			discard();
 			return;
 		}
@@ -102,13 +120,86 @@ public class LimbDebrisEntity extends Entity implements IEntityAdditionalSpawnDa
 		move(MoverType.SELF, v);
 		v = getDeltaMovement();
 		if (onGround()) {
-			setDeltaMovement(v.x * 0.6, Math.max(0.0, v.y), v.z * 0.6);
-			spin.mul(0.7F);
+			setDeltaMovement(v.x * 0.5, Math.max(0.0, v.y), v.z * 0.5);
+			spin.mul(0.5F);
+			rot.slerp(nearestSquare(rot), SETTLE);   // lie down flat
 		} else {
 			setDeltaMovement(v.scale(0.98));
-			spin.mul(0.98F);
+			spin.mul(0.99F);
+			rot.rotateLocalX(spin.x).rotateLocalY(spin.y).rotateLocalZ(spin.z);
 		}
-		rot.rotateXYZ(spin.x, spin.y, spin.z);
+		rot.normalize();
+		float ox = hx, oy = hy, oz = hz;
+		extent();
+		if (Math.abs(ox - hx) + Math.abs(oy - hy) + Math.abs(oz - hz) > 0.02F) {
+			refreshDimensions();
+		}
+		if (level().isClientSide() && age < 80 && random.nextInt(age < 20 ? 2 : 5) == 0) {
+			// a little smoke off the torn end while it falls and just after
+			level().addParticle(ParticleTypes.SMOKE, getX() + (random.nextDouble() - 0.5) * hx, getY() + hy * 2 * random.nextDouble(),
+					getZ() + (random.nextDouble() - 0.5) * hz, 0.0, 0.03, 0.0);
+		}
+	}
+
+	/** The turned shape's half extents (the block cubes' corners, turned). */
+	private void extent() {
+		float ax = 0.0F, ay = 0.0F, az = 0.0F;
+		Vector3f c = new Vector3f();
+		for (Vec3 o : offsets) {
+			for (int k = 0; k < 8; k++) {
+				c.set((float) o.x + ((k & 1) == 0 ? -0.5F : 0.5F), (float) o.y + ((k & 2) == 0 ? -0.5F : 0.5F), (float) o.z + ((k & 4) == 0 ? -0.5F : 0.5F));
+				rot.transform(c);
+				ax = Math.max(ax, Math.abs(c.x));
+				ay = Math.max(ay, Math.abs(c.y));
+				az = Math.max(az, Math.abs(c.z));
+			}
+		}
+		hx = Math.max(0.25F, ax);
+		hy = Math.max(0.25F, ay);
+		hz = Math.max(0.25F, az);
+	}
+
+	@Override
+	public EntityDimensions getDimensions(Pose pose) {
+		return EntityDimensions.scalable(2.0F * Math.max(hx, hz), 2.0F * hy);
+	}
+
+	/** Half the turned shape's height: the blocks are drawn this far over the entity's position (its box's bottom). */
+	public float halfHeight() {
+		return hy;
+	}
+
+	/** The square orientation nearest to {@code q}. */
+	static Quaternionf nearestSquare(Quaternionf q) {
+		Quaternionf best = SQUARE[0];
+		float bd = -1.0F;
+		for (Quaternionf s : SQUARE) {
+			float d = Math.abs(s.dot(q));
+			if (d > bd) {
+				bd = d;
+				best = s;
+			}
+		}
+		return new Quaternionf(best);   // slerp takes the short way whatever the sign
+	}
+
+	private static Quaternionf[] squareTurns() {
+		List<Quaternionf> out = new ArrayList<>();
+		for (int a = 0; a < 4; a++) {
+			for (int b = 0; b < 4; b++) {
+				for (int c = 0; c < 4; c++) {
+					Quaternionf q = new Quaternionf().rotateXYZ(a * (float) Math.PI / 2, b * (float) Math.PI / 2, c * (float) Math.PI / 2);
+					boolean seen = false;
+					for (Quaternionf s : out) {
+						seen |= Math.abs(Math.abs(s.dot(q)) - 1.0F) < 1.0e-4F;
+					}
+					if (!seen) {
+						out.add(q);
+					}
+				}
+			}
+		}
+		return out.toArray(new Quaternionf[0]);
 	}
 
 	public List<BlockState> states() {
@@ -182,5 +273,7 @@ public class LimbDebrisEntity extends Entity implements IEntityAdditionalSpawnDa
 		rot.set(buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readFloat());
 		prevRot.set(rot);
 		spin.set(buf.readFloat(), buf.readFloat(), buf.readFloat());
+		extent();
+		refreshDimensions();
 	}
 }

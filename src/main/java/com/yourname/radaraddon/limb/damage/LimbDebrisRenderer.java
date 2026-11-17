@@ -23,6 +23,7 @@ public class LimbDebrisRenderer extends EntityRenderer<LimbDebrisEntity> {
 	public void render(LimbDebrisEntity e, float yaw, float partialTicks, PoseStack pose, MultiBufferSource buffers, int light) {
 		BlockRenderDispatcher blocks = Minecraft.getInstance().getBlockRenderer();
 		pose.pushPose();
+		pose.translate(0.0, e.halfHeight(), 0.0);   // the position is the box's bottom
 		pose.mulPose(e.rotation(partialTicks));
 		for (int i = 0; i < e.states().size(); i++) {
 			BlockState s = e.states().get(i);

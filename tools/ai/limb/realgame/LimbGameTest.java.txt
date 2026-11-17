@@ -2513,7 +2513,7 @@ public final class LimbGameTest {
 			double[] r = wLastSample();
 			if (r != null) {
 				// from the north-west, on the front left leg (LF)
-				camera(r[1] - 10, wGround + 6.5, r[3] - 11, r[1] - 2.5, wGround + 2.0, r[3] - 3.0);
+				camera(r[1] - 9, wGround + 5.5, r[3] - 9.5, r[1] - 2.5, wGround + 2.0, r[3] - 3.0);
 			}
 		}
 		switch (s) {
@@ -2522,6 +2522,10 @@ public final class LimbGameTest {
 				camera(300 - 11, ground + 7.5, -6, 302, ground + 1.5, 3);
 				if (!wait(t, 2.0)) return true;
 				server.execute(() -> {
+					// the test rounds dig no craters under the feet (they did: the stand after the repair was on a hole)
+					rbasamoyai.createbigcannons.config.CBCConfigs.SERVER.munitions.damageRestriction.set(
+							rbasamoyai.createbigcannons.config.CBCCfgMunitions.GriefState.NO_DAMAGE);
+					rbasamoyai.createbigcannons.config.CBCConfigs.SERVER.munitions.projectilesCanBounce.set(false);
 					java.util.Arrays.fill(WBASE, null);
 					level.getChunk(300 >> 4, 0);
 					wGround = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, 300, 0);
