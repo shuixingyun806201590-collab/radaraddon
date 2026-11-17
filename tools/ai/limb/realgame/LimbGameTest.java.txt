@@ -2527,7 +2527,12 @@ public final class LimbGameTest {
 			server.execute(() -> wSample(t));
 			double[] r = wLastSample();
 			Vec3 k = xFocus;
-			if (s >= 15) {
+			if (s >= 23) {
+				// the 2x2 / 3x3 / 5x5 limbs (base x 340, z 40 / 52 / 68, in the air, reaching east): one at a time from the south
+				int kb = Math.max(0, xBigFocus), n = BIG_N[kb];
+				double mx = 340 + 1 + (n + 1) + n / 2.0, cy = wGround + 8 + n / 2.0, z = BIG_Z[kb] + n / 2.0;
+				camera(mx + 0.5, cy + 0.6 * n + 1.5, z + 2.6 * n + 4.5, mx, cy - 0.3 * n, z);
+			} else if (s >= 15) {
 				// the lone leg on its pillar (330, 20, reaching east to 337), from the south-east: the leg up top, where its
 				// pieces land below it
 				camera(339.5, wGround + 6.0, 31.0, 334.0, wGround + 3.0, 21.0);
@@ -2543,6 +2548,10 @@ public final class LimbGameTest {
 			case 0 -> {
 				if (X_LONE_ONLY && s == 0) {
 					sub = 14;   // LIMB_X_LONE=1: straight on to the lone leg (the driver steps to 15)
+					return true;
+				}
+				if (X_BIG_ONLY && s == 0) {
+					sub = 22;   // LIMB_X_BIG=1: straight on to the big hinges (the driver steps to 23)
 					return true;
 				}
 				// the player (camera) goes there first so its chunks load and tick; the height of an unloaded column is the world's bottom
@@ -2853,7 +2862,52 @@ public final class LimbGameTest {
 				if (!wait(t, 2.0)) return true;
 				shot("X-09-lone-repaired");
 			}
+			// ---- the 2x2 / 3x3 / 5x5 hinges' look (user 11-17 「开始做2x2 3x3 5x5」): as placed, then assembled and bent ----
 			case 22 -> {
+				if (!wait(t, 1.0)) return true;
+			}
+			case 23 -> {
+				if (!wait(t, 2.0)) return true;
+				server.execute(() -> {
+					level.getChunk(340 >> 4, 52 >> 4);
+					int g = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, 340, 52);
+					wGround = g;
+					xBig[0] = build(level, new BlockPos(340, g + 8, 40), Direction.EAST, new int[] {2, 2, 2}, new int[] {1, 1, 1}, 1);
+					xBig[1] = build(level, new BlockPos(340, g + 8, 52), Direction.EAST, new int[] {3, 3, 3}, new int[] {1, 1, 1}, 1);
+					xBig[2] = build(level, new BlockPos(340, g + 8, 68), Direction.EAST, new int[] {5, 5, 5}, new int[] {1, 1, 1}, 1);
+					say("X big hinges built: 2x2 / 3x3 / 5x5 limbs at 340 " + (g + 8) + " z 40 / 52 / 68, east");
+				});
+			}
+			case 24, 25, 26 -> {
+				// as placed: each one close up
+				xBigFocus = s - 24;
+				if (!wait(t, s == 24 ? 3.0 : 1.2)) return true;
+				shot("X-10-big-built-" + BIG_N[s - 24] + "x" + BIG_N[s - 24]);
+				if (s == 26) {
+					server.execute(() -> {
+						for (int i : xBig) toggle(server, i);
+					});
+				}
+			}
+			case 27 -> {
+				if (!wait(t, 2.5)) return true;
+				server.execute(() -> {
+					int ok = 0;
+					for (int i : xBig) {
+						LimbBaseBlockEntity b = be(level, baseOf(i));
+						if (b != null && b.assembled()) ok++;
+					}
+					check(ok == 3, "X big hinges: the 2x2, 3x3 and 5x5 limbs assembled (" + ok + ")");
+					for (int i : xBig) command(server, i, new double[] {35, 10, -45, 0, 30, -10});
+				});
+			}
+			case 28, 29, 30 -> {
+				// assembled and bent: each one close up
+				xBigFocus = s - 28;
+				if (!wait(t, s == 28 ? 4.0 : 1.2)) return true;
+				shot("X-11-big-bent-" + BIG_N[s - 28] + "x" + BIG_N[s - 28]);
+			}
+			case 31 -> {
 				if (!wait(t, 1.0)) return true;
 				return false;
 			}
@@ -2866,5 +2920,9 @@ public final class LimbGameTest {
 
 	private static int xLone = -1, xLoneGround;
 	private static final boolean X_LONE_ONLY = "1".equals(System.getenv("LIMB_X_LONE"));
+	private static final boolean X_BIG_ONLY = "1".equals(System.getenv("LIMB_X_BIG"));
+	private static final int[] xBig = new int[3];
+	private static final int[] BIG_N = {2, 3, 5}, BIG_Z = {40, 52, 68};
+	private static volatile int xBigFocus = -1;
 	private static volatile Vec3 xLoneKnee;
 }

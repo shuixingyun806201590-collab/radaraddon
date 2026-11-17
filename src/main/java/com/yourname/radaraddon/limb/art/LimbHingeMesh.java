@@ -115,6 +115,101 @@ public final class LimbHingeMesh {
 		}
 	}
 
+	/**
+	 * The hinge at rest in a south-authored model's frame (blocks from the pivot): every body's quads ({@code bodies}, by
+	 * LimbHingePose index) moved by its matrix ({@code mats}, null = none) and turned by {@link LimbHingePose#toModel}.
+	 */
+	public static List<LimbHingeQuad> restModel(List<List<LimbHingeQuad>> bodies, double[][] mats) {
+		List<LimbHingeQuad> out = new ArrayList<>();
+		double[] toModel = LimbHingePose.toModel();
+		for (int i = 0; i < mats.length && i < bodies.size(); i++) {
+			if (mats[i] == null) {
+				continue;
+			}
+			double[] g = LimbHingePose.mul(toModel, mats[i]);
+			for (LimbHingeQuad q : bodies.get(i)) {
+				double[] pos = new double[12];
+				for (int k = 0; k < 4; k++) {
+					double[] v = LimbHingePose.apply(g, q.pos[3 * k], q.pos[3 * k + 1], q.pos[3 * k + 2]);
+					System.arraycopy(v, 0, pos, 3 * k, 3);
+				}
+				out.add(new LimbHingeQuad(pos, q.uv, LimbHingePose.applyDir(g, q.normal[0], q.normal[1], q.normal[2]), q.tile));
+			}
+		}
+		return out;
+	}
+
+	/**
+	 * What cell {@code cell} of an {@code n} x {@code n} x {@code n} hinge's model draws (LIMB-4, user 11-17 「开始做2x2 3x3
+	 * 5x5」): the rest model ({@link #restModel}) scaled {@code n} times about the pivot (the cube's centre); for {@code n > 1}
+	 * every quad cut into pieces of at most a block and each piece given to the cell its centre lies in (nearest cell for
+	 * what lies outside the cube), so each cell's model stays near its own block (Minecraft culls and lights it there).
+	 * Positions in that cell's model (blocks, 0..1 = the cell, south-authored: the cell (ik, ia, ib) is LimbHingeShape's;
+	 * along a runs model −x, as tools/ai/limb/hinge_models.py#cell_local).
+	 */
+	public static List<LimbHingeQuad> cellQuads(List<LimbHingeQuad> rest, int n, int cell) {
+		int ik = cell / (n * n), ia = (cell / n) % n, ib = cell % n;
+		List<LimbHingeQuad> out = new ArrayList<>();
+		for (LimbHingeQuad q : rest) {
+			double[] p = new double[12];
+			for (int k = 0; k < 12; k++) {
+				p[k] = q.pos[k] * n;
+			}
+			int su = 1, sv = 1;
+			if (n > 1) {
+				su = Math.max(1, (int) Math.ceil(dist(p, 0, 3) - 1.0e-9));
+				sv = Math.max(1, (int) Math.ceil(dist(p, 0, 1) - 1.0e-9));
+			}
+			for (int i = 0; i < su; i++) {
+				for (int j = 0; j < sv; j++) {
+					double[][] st = {{(double) i / su, (double) j / sv}, {(double) i / su, (double) (j + 1) / sv},
+							{(double) (i + 1) / su, (double) (j + 1) / sv}, {(double) (i + 1) / su, (double) j / sv}};
+					double[] pos = new double[12], uv = new double[8];
+					double cx = 0, cy = 0, cz = 0;
+					for (int k = 0; k < 4; k++) {
+						double s = st[k][0], t = st[k][1];
+						// bilinear over the quad: corner 0 -> 3 along u (s), 0 -> 1 along v (t)
+						for (int d = 0; d < 3; d++) {
+							pos[3 * k + d] = lerp2(p[d], p[9 + d], p[3 + d], p[6 + d], s, t);
+						}
+						uv[2 * k] = lerp2(q.uv[0], q.uv[6], q.uv[2], q.uv[4], s, t);
+						uv[2 * k + 1] = lerp2(q.uv[1], q.uv[7], q.uv[3], q.uv[5], s, t);
+						cx += pos[3 * k] / 4;
+						cy += pos[3 * k + 1] / 4;
+						cz += pos[3 * k + 2] / 4;
+					}
+					// hinge-space (a along the pin, b up, k along the limb; 0..n) of the centre: the cell it falls in
+					double a = n / 2.0 - cx, b = n / 2.0 + cy, kk = n / 2.0 + cz;
+					int ca = clamp((int) Math.floor(a), n), cb = clamp((int) Math.floor(b), n), ck = clamp((int) Math.floor(kk), n);
+					if (ca != ia || cb != ib || ck != ik) {
+						continue;
+					}
+					for (int k = 0; k < 4; k++) {
+						pos[3 * k] = ia + 1.0 - n / 2.0 + pos[3 * k];
+						pos[3 * k + 1] = n / 2.0 + pos[3 * k + 1] - ib;
+						pos[3 * k + 2] = n / 2.0 + pos[3 * k + 2] - ik;
+					}
+					out.add(new LimbHingeQuad(pos, uv, q.normal, q.tile));
+				}
+			}
+		}
+		return out;
+	}
+
+	private static double dist(double[] p, int a, int b) {
+		double dx = p[3 * b] - p[3 * a], dy = p[3 * b + 1] - p[3 * a + 1], dz = p[3 * b + 2] - p[3 * a + 2];
+		return Math.sqrt(dx * dx + dy * dy + dz * dz);
+	}
+
+	/** Bilinear: c0 at (0, 0), c3 at (1, 0), c1 at (0, 1), c2 at (1, 1). */
+	private static double lerp2(double c0, double c3, double c1, double c2, double s, double t) {
+		return (1 - s) * (1 - t) * c0 + s * (1 - t) * c3 + (1 - s) * t * c1 + s * t * c2;
+	}
+
+	private static int clamp(int v, int n) {
+		return Math.max(0, Math.min(n - 1, v));
+	}
+
 	/** Cuts along a panel face's side of {@code len} px: the two rings at each end, the middle in pieces of at most 12. */
 	static double[] cuts(double len) {
 		List<Double> c = new ArrayList<>();

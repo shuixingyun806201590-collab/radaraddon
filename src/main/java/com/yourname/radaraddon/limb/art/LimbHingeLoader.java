@@ -10,7 +10,7 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 /**
- * LIMB-4 (client): the {@code radaraddon:limb_hinge} model loader ({@code {"loader": "radaraddon:limb_hinge", "kind": "std"}};
+ * LIMB-4 (client): the {@code radaraddon:limb_hinge} model loader ({@code {"loader": "radaraddon:limb_hinge", "kind": "std", "size": n, "cell": c}};
  * written by tools/ai/limb/hinge_models.py). Reloads the hinge data with the models. Top-level class (mod bus).
  */
 @Mod.EventBusSubscriber(modid = "radaraddon", bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
@@ -23,6 +23,6 @@ public final class LimbHingeLoader implements IGeometryLoader<LimbHingeGeometry>
 	@Override
 	public LimbHingeGeometry read(JsonObject json, JsonDeserializationContext context) {
 		LimbHingeArt.reload();
-		return new LimbHingeGeometry(GsonHelper.getAsString(json, "kind", "std"));
+		return new LimbHingeGeometry(GsonHelper.getAsString(json, "kind", "std"), GsonHelper.getAsInt(json, "size", 1), GsonHelper.getAsInt(json, "cell", 0));
 	}
 }

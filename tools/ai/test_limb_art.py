@@ -303,6 +303,76 @@ def zfight(art, bodies):
     return hits
 
 
+def cell_harness(art):
+    """Java source: the std hinge's boxes (from hinge_art.json), at rest, shared among the cells of every size."""
+    k = art["kinds"]["std"]
+    def box(e):
+        r = e.get("r")
+        arr = lambda v: "new double[] {" + ", ".join(repr(float(x)) for x in v) + "}"
+        return (f'new LimbHingeBox({arr(e["f"])}, {arr(e["t"])}, \'{r["axis"] if r else "0"}\', {float(r["a"]) if r else 0.0!r}, '
+                f'{arr(r["o"] if r else [8, 8, 8])}, "{e["m"]}", {"true" if e.get("flat") else "false"}, "{e.get("n", "")}")')
+    bodies = []
+    for _, key in BODY_KEYS:
+        els = k[key[0]][key[1]] if isinstance(key, tuple) else k.get(key, [])
+        bodies.append("java.util.List.of(" + ", ".join(box(e) for e in els) + ")")
+    c = k["cfg"]
+    ya = k.get("yawCyl", [])
+    arr = lambda v: "new double[] {" + ", ".join(repr(float(x)) for x in v) + "}"
+    a = "new double[][] {" + ", ".join(arr(x["A"]) for x in ya) + "}"
+    b = "new double[][] {" + ", ".join(arr(x["B"]) for x in ya) + "}"
+    lines = "\n".join(f"  java.util.List<LimbHingeBox> b{i} = {src};" for i, src in enumerate(bodies))
+    return f"""
+package com.yourname.radaraddon.limb.art;
+public final class LimbCellHarness {{
+ static double area(LimbHingeQuad q) {{
+  double[] p = q.pos; double[] u = {{p[9] - p[0], p[10] - p[1], p[11] - p[2]}}, v = {{p[3] - p[0], p[4] - p[1], p[5] - p[2]}};
+  double x = u[1] * v[2] - u[2] * v[1], y = u[2] * v[0] - u[0] * v[2], z = u[0] * v[1] - u[1] * v[0];
+  return Math.sqrt(x * x + y * y + z * z);
+ }}
+ public static void main(String[] args) {{
+{lines}
+  java.util.List<java.util.List<LimbHingeQuad>> bodies = new java.util.ArrayList<>();
+  for (java.util.List<LimbHingeBox> l : java.util.List.of({", ".join(f"b{i}" for i in range(len(bodies)))})) bodies.add(LimbHingeMesh.quads(l));
+  LimbHingePose h = new LimbHingePose({arr(c["F"])}, {float(c["rM"])!r}, {float(c["phi0"])!r}, {float(c["rod"])!r}, {a}, {b}, {float(k.get("yawRodLen", 0))!r});
+  java.util.List<LimbHingeQuad> rest = LimbHingeMesh.restModel(bodies, h.bodies(0, 0));
+  double restArea = 0; for (LimbHingeQuad q : rest) restArea += area(q);
+  System.out.println("R " + rest.size() + " " + restArea);
+  for (int n : new int[] {{1, 2, 3, 5}}) {{
+   double total = 0; int count = 0;
+   for (int c = 0; c < n * n * n; c++) {{
+    double lo = 1e9, hi = -1e9;
+    for (LimbHingeQuad q : LimbHingeMesh.cellQuads(rest, n, c)) {{
+     total += area(q); count++;
+     for (double v : q.pos) {{ lo = Math.min(lo, v); hi = Math.max(hi, v); }}
+    }}
+    System.out.println("C " + n + " " + c + " " + lo + " " + hi);
+   }}
+   System.out.println("T " + n + " " + count + " " + total);
+  }}
+ }}
+}}
+"""
+
+
+def run_cells(javac, java, art):
+    with tempfile.TemporaryDirectory(prefix="radar-limb-cell-") as d:
+        files = []
+        for rel in ("LimbHingePose", "LimbHingeMesh", "LimbHingeBox", "LimbHingeQuad"):
+            p = Path(d, "src", f"limb/art/{rel}.java")
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text((J / f"limb/art/{rel}.java").read_text(encoding="utf-8"), encoding="utf-8")
+            files.append(str(p))
+        p = Path(d, "src", "limb/art/LimbCellHarness.java")
+        p.write_text(cell_harness(art), encoding="utf-8")
+        files.append(str(p))
+        out = Path(d, "out")
+        r = subprocess.run([javac, "-encoding", "UTF-8", "-nowarn", "-d", str(out), *files], capture_output=True, text=True)
+        if r.returncode:
+            return None, r.stdout + r.stderr
+        r = subprocess.run([java, "-cp", str(out), "com.yourname.radaraddon.limb.art.LimbCellHarness"], capture_output=True, text=True)
+        return (r.stdout, "") if r.returncode == 0 else (None, r.stdout + r.stderr)
+
+
 MUTANTS = [
     ("m[F] = rotZ(yw);", "m[F] = rotZ(-yw);", "yaw the wrong way"),
     ("m[LEVER] = mul(m[L], rotX(Math.toRadians(phi0)));", "m[LEVER] = mul(m[F], rotX(Math.toRadians(phi0)));", "crank not turned with the link"),
@@ -379,6 +449,35 @@ def main():
                 zh[f"{k2} ({key[0]:.0f}/{key[1]:.0f})"] = n
         check(not zh, "no flicker (coplanar overlapping faces of different boxes) at the limits and at rest (the preview's zfight)"
               + ("" if not zh else ": " + "; ".join(list(zh)[:6])))
+    # every size: each cell's model near its own block (inside -16..32 px), together exactly the scaled whole (user 11-17
+    # 「开始做2x2 3x3 5x5」)
+    co, err = run_cells(javac, java, art)
+    check(co is not None, "cell harness compiles and runs" + ("" if co else ": " + err[-800:]))
+    if co:
+        rest_area, bad, totals = 0.0, [], {}
+        for line in co.splitlines():
+            f = line.split()
+            if f[0] == "R":
+                rest_area = float(f[2])
+            elif f[0] == "C":
+                n_, c_, lo_, hi_ = int(f[1]), int(f[2]), float(f[3]), float(f[4])
+                # 1x1: Minecraft's model range; bigger: the design scaled n times reaches past the cube (the brackets behind
+                # the pin 1.3 n blocks) - each cell's share within 8 blocks of its block (Sodium / Embeddium's section range)
+                lim = (-16, 32) if n_ == 1 else (-8 * 16, 9 * 16)
+                if lo_ < 1e8 and (lo_ * 16 < lim[0] - 1e-6 or hi_ * 16 > lim[1] + 1e-6):
+                    bad.append(f"{n_}x{n_} cell {c_}: {lo_ * 16:.1f}..{hi_ * 16:.1f} px")
+            elif f[0] == "T":
+                totals[int(f[1])] = float(f[3])
+        check(not bad, "each cell's model: 1x1 inside -16..32 px, bigger within 8 blocks of its block" + ("" if not bad else ": " + "; ".join(bad[:4])))
+        off = {n_: t / (rest_area * n_ * n_) for n_, t in totals.items()}
+        check(len(off) == 4 and all(abs(v - 1) < 1e-9 for v in off.values()),
+              f"every hinge size: the cells' shares add up to exactly the whole, scaled (area ratio {off})")
+    for n_, bid in ((1, "limb_joint"), (2, "limb_joint_2"), (3, "limb_joint_3"), (5, "limb_joint_5")):
+        ok_ = True
+        for c_ in range(n_ ** 3):
+            mm = json.loads((RES / f"assets/radaraddon/models/block/{bid if n_ == 1 else bid + '/c' + str(c_)}.json").read_text(encoding="utf-8"))
+            ok_ &= mm.get("loader") == "radaraddon:limb_hinge" and mm.get("size", 1) == n_ and mm.get("cell", 0) == c_
+        check(ok_, f"{bid}: every cell's model is the approved look's share (loader, size {n_}, its cell)")
     # textures, models, wiring
     tex = subprocess.run([sys.executable, str(ROOT / "tools/ai/limb/hinge_textures.py"), "--check"], capture_output=True, text=True)
     check(tex.returncode == 0, "hinge textures are what tools/ai/limb/hinge_textures.py writes")
@@ -392,8 +491,9 @@ def main():
           "loader registered on the client's mod bus")
     check("data.derive().with(IN_CONTRAPTION, true)" in model and "VirtualRenderWorld" in model and "Boolean.TRUE.equals(data.get(IN_CONTRAPTION))" in model,
           "inside a contraption the block model draws nothing (the hinge is drawn per joint angle)")
-    check("art.pose.inChild(servo.value(2 * j, pt), servo.value(2 * j + 1, pt))" in render and "parts.get(0) != part" in render,
-          "assembled: each hinge drawn from its joint's interpolated angles, by the leg's first part")
+    check("art.pose.inChild(servo.value(2 * j, pt), servo.value(2 * j + 1, pt))" in render and "parts.get(0) != part" in render
+          and "partFrame(p, pt, origin, pivot(p))" in render and "scale(n)" in render,
+          "assembled: each hinge (any size, about its cube's centre) drawn from its joint's interpolated angles, by the leg's first part")
     check("LimbHingeRender.render(entity, partialTicks, ms, buffers, overlay);   // LIMB-4" in cpr and "LimbHingeRender.cullBox(entity);   // LIMB-4" in cpr,
           "CranePartRenderer: the hinge drawing and the first part's cull box (LIMB-4 hooks)")
     for f in sorted((J / "limb/art").glob("*.java")):

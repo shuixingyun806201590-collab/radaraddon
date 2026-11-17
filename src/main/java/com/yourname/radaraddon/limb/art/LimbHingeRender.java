@@ -27,7 +27,7 @@ import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 
 /**
- * LIMB-4 (client): an assembled leg's 1x1 hinges, drawn per joint angle - the hinge block itself draws nothing inside the
+ * LIMB-4 (client): an assembled leg's standard hinges (any size), drawn per joint angle - the hinge block itself draws nothing inside the
  * contraption ({@link LimbHingeModel}). Each hinge belongs to the part it turns (its child: the block sits in that part, at
  * its pivot cell); its bodies are drawn in that part's frame with {@link LimbHingePose#inChild} - the link and crank as they
  * are, the clevis, cradle and the cylinders' barrels taken back by the joint's own angles (CraneRigServo, interpolated), so
@@ -60,8 +60,11 @@ public final class LimbHingeRender {
 			if (hinge == null) {
 				continue;
 			}
+			int n = ((LimbHingeBlock) hinge.getBlock()).size();
 			double[][] rel = art.pose.inChild(servo.value(2 * j, pt), servo.value(2 * j + 1, pt));
-			double[] g = LimbHingePose.mul(partFrame(p, pt, origin), LimbHingePose.mul(facingTurn(hinge), LimbHingePose.toModel()));
+			// part frame at the pivot (the hinge cube's centre), the block state's turn, the hinge's size, the preview's frame
+			double[] g = LimbHingePose.mul(partFrame(p, pt, origin, pivot(p)), LimbHingePose.mul(facingTurn(hinge),
+					LimbHingePose.mul(scale(n), LimbHingePose.toModel())));
 			for (int i = 0; i < LimbHingePose.COUNT; i++) {
 				if (rel[i] != null) {
 					draw(vc, pose, normal, LimbHingePose.mul(g, rel[i]), art.bodies.get(i), atlas, light);
@@ -79,23 +82,41 @@ public final class LimbHingeRender {
 		return be;
 	}
 
-	/** The part's own 1x1 standard hinge (not the wide joint: its look is still to come), or null. */
+	/** The part's own standard hinge, any size (not the wide joint: its look is still to come), or null. */
 	static BlockState hingeOf(CranePartEntity p) {
 		if (p.getContraption() == null) {
 			return null;
 		}
 		for (Map.Entry<BlockPos, StructureTemplate.StructureBlockInfo> e : p.getContraption().getBlocks().entrySet()) {
 			BlockState s = e.getValue().state();
-			if (s.getBlock() instanceof LimbHingeBlock h && h.size() == 1 && !h.wide() && e.getKey().equals(BlockPos.ZERO)) {
+			if (s.getBlock() instanceof LimbHingeBlock h && !h.wide()) {
 				return s;
 			}
 		}
 		return null;
 	}
 
-	/** Part-local blocks from the pivot cell's centre (0.5, 0.5, 0.5) → render space from {@code origin}, at {@code pt}. */
-	static double[] partFrame(CranePartEntity p, float pt, Vec3 origin) {
-		Vec3 c = new Vec3(0.5, 0.5, 0.5);
+	/** The hinge's pivot in the part (blocks): the centre of its cells (the n-cube's centre). */
+	static Vec3 pivot(CranePartEntity p) {
+		double x = 0, y = 0, z = 0;
+		int c = 0;
+		for (Map.Entry<BlockPos, StructureTemplate.StructureBlockInfo> e : p.getContraption().getBlocks().entrySet()) {
+			if (e.getValue().state().getBlock() instanceof LimbHingeBlock h && !h.wide()) {
+				x += e.getKey().getX() + 0.5;
+				y += e.getKey().getY() + 0.5;
+				z += e.getKey().getZ() + 0.5;
+				c++;
+			}
+		}
+		return c == 0 ? new Vec3(0.5, 0.5, 0.5) : new Vec3(x / c, y / c, z / c);
+	}
+
+	static double[] scale(int n) {
+		return new double[] {n, 0, 0, 0, 0, n, 0, 0, 0, 0, n, 0, 0, 0, 0, 1};
+	}
+
+	/** Part-local blocks from {@code c} (the pivot) → render space from {@code origin}, at {@code pt}. */
+	static double[] partFrame(CranePartEntity p, float pt, Vec3 origin, Vec3 c) {
 		Vec3 o = p.renderPoint(c, pt).subtract(origin);
 		Vec3 x = p.renderPoint(c.add(1, 0, 0), pt).subtract(origin).subtract(o);
 		Vec3 y = p.renderPoint(c.add(0, 1, 0), pt).subtract(origin).subtract(o);

@@ -24,14 +24,19 @@ import org.joml.Vector4f;
 
 /**
  * LIMB-4 (client): bakes the approved hinge at rest into quads - {@link LimbHingeArt}'s bodies at pitch 0 / yaw 0, the preview's
- * frame turned into the south-authored model's ({@link LimbHingePose#toModel}), then the block state's own turn (the
- * blockstate's {@code y}) about the cell's centre. Top-level class.
+ * frame turned into the south-authored model's ({@link LimbHingePose#toModel}), scaled to the hinge's size and shared out
+ * among its cells ({@link LimbHingeMesh#cellQuads}), then the block state's own turn (the blockstate's {@code y}) about the
+ * cell's centre. Top-level class.
  */
 public final class LimbHingeGeometry implements IUnbakedGeometry<LimbHingeGeometry> {
 	private final String kind;
+	/** Hinge size (cells across) and which of its cells this model is (LimbHingeShape's index). */
+	private final int size, cell;
 
-	public LimbHingeGeometry(String kind) {
+	public LimbHingeGeometry(String kind, int size, int cell) {
 		this.kind = kind;
+		this.size = Math.max(1, size);
+		this.cell = cell;
 	}
 
 	@Override
@@ -41,19 +46,13 @@ public final class LimbHingeGeometry implements IUnbakedGeometry<LimbHingeGeomet
 		LimbHingeArt art = LimbHingeArt.get(kind);
 		List<BakedQuad> quads = new ArrayList<>();
 		if (art != null) {
-			double[][] m = art.pose.bodies(0.0, 0.0);
-			double[] toModel = LimbHingePose.toModel();
+			// at rest, in the south-authored model, the cell's own share (n x n x n hinges: LimbHingeMesh#cellQuads)
+			List<LimbHingeQuad> mine = LimbHingeMesh.cellQuads(LimbHingeMesh.restModel(art.bodies, art.pose.bodies(0.0, 0.0)), size, cell);
 			Transformation turn = state.getRotation();
 			Matrix4f rot = turn.getMatrix();
 			Matrix3f nrot = turn.getNormalMatrix();
-			for (int i = 0; i < LimbHingePose.COUNT; i++) {
-				if (m[i] == null) {
-					continue;
-				}
-				double[] g = LimbHingePose.mul(toModel, m[i]);
-				for (LimbHingeQuad q : art.bodies.get(i)) {
-					quads.add(bake(q, g, rot, nrot, sprites.apply(tile(q.tile))));
-				}
+			for (LimbHingeQuad q : mine) {
+				quads.add(bake(q, rot, nrot, sprites.apply(tile(q.tile))));
 			}
 		}
 		return new LimbHingeModel(quads, particle, context.getTransforms());
@@ -63,9 +62,9 @@ public final class LimbHingeGeometry implements IUnbakedGeometry<LimbHingeGeomet
 		return new Material(InventoryMenu.BLOCK_ATLAS, new ResourceLocation("radaraddon", "block/limb/" + t));
 	}
 
-	private static BakedQuad bake(LimbHingeQuad q, double[] g, Matrix4f rot, Matrix3f nrot, TextureAtlasSprite sprite) {
-		double[] nn = LimbHingePose.applyDir(g, q.normal[0], q.normal[1], q.normal[2]);
-		Vector3f n = nrot.transform(new Vector3f((float) nn[0], (float) nn[1], (float) nn[2])).normalize();
+	/** A quad of the cell's model (blocks 0..1) turned by the block state about the cell's centre. */
+	private static BakedQuad bake(LimbHingeQuad q, Matrix4f rot, Matrix3f nrot, TextureAtlasSprite sprite) {
+		Vector3f n = nrot.transform(new Vector3f((float) q.normal[0], (float) q.normal[1], (float) q.normal[2])).normalize();
 		QuadBakingVertexConsumer.Buffered b = new QuadBakingVertexConsumer.Buffered();
 		b.setSprite(sprite);
 		b.setDirection(Direction.getNearest(n.x, n.y, n.z));
@@ -73,9 +72,8 @@ public final class LimbHingeGeometry implements IUnbakedGeometry<LimbHingeGeomet
 		b.setTintIndex(-1);
 		b.setHasAmbientOcclusion(false);
 		for (int k = 0; k < 4; k++) {
-			double[] p = LimbHingePose.apply(g, q.pos[3 * k], q.pos[3 * k + 1], q.pos[3 * k + 2]);
-			// the model's cell: blocks 0..1, the pivot at its centre; the state's turn about that centre
-			Vector4f v = rot.transform(new Vector4f((float) p[0], (float) p[1], (float) p[2], 1.0F));
+			// the state's turn about the cell's centre
+			Vector4f v = rot.transform(new Vector4f((float) q.pos[3 * k] - 0.5F, (float) q.pos[3 * k + 1] - 0.5F, (float) q.pos[3 * k + 2] - 0.5F, 1.0F));
 			b.vertex(v.x + 0.5, v.y + 0.5, v.z + 0.5);
 			b.color(255, 255, 255, 255);
 			b.uv(sprite.getU(q.uv[2 * k]), sprite.getV(q.uv[2 * k + 1]));

@@ -6,9 +6,10 @@ Each cell is voxelised at 1 px; only faces between a solid voxel and an empty on
 inner faces and nothing coplanar between neighbouring cells), merged into rectangles and written as zero-thickness
 elements. Models are authored facing south (+z = toward the tip, the limb's right = -x); the blockstates turn them.
 
-LIMB-4 (user 11-17 「趁早把刚做完的铰链推上去吧」): the 1x1 hinge's block model is the approved look instead
-(art/limb/preview/hinge.html; the radaraddon:limb_hinge loader bakes it, tools/ai/test_limb_art.py checks it); its collision /
-outline shape stays this D (LimbHingeShape, the material() below). The bigger hinges and the wide joint keep the voxel look.
+LIMB-4 (user 11-17 「趁早把刚做完的铰链推上去吧」「开始做2x2 3x3 5x5」): every standard hinge's block model is the approved look
+instead (art/limb/preview/hinge.html, scaled to the size; the radaraddon:limb_hinge loader bakes it per cell,
+tools/ai/test_limb_art.py checks it); the collision / outline shape stays this D (LimbHingeShape, the material() below). The
+wide joint keeps the voxel look until its own is approved.
 
     python tools/ai/limb/hinge_models.py          # writes into src/main/resources
     python tools/ai/limb/hinge_models.py --check  # exits 1 if a written file differs
@@ -190,11 +191,8 @@ def files():
         variants = {}
         for cell in range(n ** 3):
             name = bid if n == 1 else f"{bid}/c{cell}"
-            if n == 1:
-                # LIMB-4: the approved look (loader), the collision stays the D
-                out[f"assets/radaraddon/models/block/{name}.json"] = HINGE_ART
-            else:
-                out[f"assets/radaraddon/models/block/{name}.json"] = model(mesh(cell_local(n, cell), n, shift=8 if n % 2 == 0 else 0))
+            # LIMB-4: the approved look (loader; each cell draws its share, user 11-17 「开始做2x2 3x3 5x5」), the collision stays the D
+            out[f"assets/radaraddon/models/block/{name}.json"] = HINGE_ART if n == 1 else dict(HINGE_ART, size=n, cell=cell)
             for facing, y in FACING_Y.items():
                 key = f"facing={facing}" if n == 1 else f"cell={cell},facing={facing}"
                 v = {"model": f"radaraddon:block/{name}"}
@@ -202,7 +200,8 @@ def files():
                     v["y"] = y
                 variants[key] = v
         out[f"assets/radaraddon/blockstates/{bid}.json"] = {"variants": variants}
-        item = model(mesh(item_local(n), n)) if n > 1 else {"parent": f"radaraddon:block/{bid}"}
+        # LIMB-4: every size's item shows the approved look at one block (the 1x1 model)
+        item = {"parent": f"radaraddon:block/{block_id(1)}"} if n > 1 else {"parent": f"radaraddon:block/{bid}"}
         out[f"assets/radaraddon/models/item/{bid}.json"] = item
         entry = {"type": "minecraft:item", "name": f"radaraddon:{bid}"}
         pool = {"rolls": 1.0, "bonus_rolls": 0.0, "entries": [entry], "conditions": [{"condition": "minecraft:survives_explosion"}]}
