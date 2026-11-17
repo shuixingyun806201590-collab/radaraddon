@@ -23,7 +23,7 @@
     ]
   },
   "ground_belt": {
-    "ammo_box": "rotary_ammo_box: full block, multipart (north/south/east/west/up/down connected + port), 26 parts; game_json/ holds blockstate, models, 16x16 textures",
+    "ammo_box": "rotary_ammo_box: full block, multipart (north/south/east/west/up/down connected + port), 54 parts; game_json/ holds blockstate, models, 16x16 textures",
     "ammo_box_rules": "touching boxes form one crate (seamless faces, frame only on exposed edges); one box per group shows the port and feeds the belt; port exit box-local [0.5, 1.03, 0.5]",
     "drum_inlet_mouth_drum_local": [
       0.0975,

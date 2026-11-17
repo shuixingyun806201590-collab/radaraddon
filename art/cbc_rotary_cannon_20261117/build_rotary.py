@@ -70,12 +70,13 @@ NOVAR = ('barrel', 'bore', 'brass', 'tip', 'link', 'lamp', 'lamp_lit', 'dial', '
 PANELLED = ('cast', 'armor', 'hatch', 'ammo')
 
 
-CRATE_STYLE = os.environ.get('ROT_CRATE_STYLE', 'I')
+CRATE_STYLE = os.environ.get('ROT_CRATE_STYLE', 'J')
 # Colours sampled from CBC's own autocannon ammo container (5.8.2 textures): warm olive steps + brass. Green/yellow only.
 CP = {'d0': (40, 45, 6), 'd1': (48, 53, 9), 'd2': (55, 62, 13), 'd3': (64, 71, 22), 'd4': (69, 76, 21), 'm1': (80, 86, 42),
       'm2': (92, 96, 55), 'm3': (98, 102, 62), 'm4': (106, 112, 70), 'b0': (161, 122, 46), 'b1': (193, 149, 62), 'b2': (211, 172, 74),
       'b3': (234, 206, 103)}
 RIM_PX = {'A': 2, 'B': 3, 'C': 3, 'D': 2, 'E': 2, 'F': 0, 'G': 0, 'H': 3, 'I': 2, 'J': 2}
+J_BEAD = 'd4'                         # J frame outer edge = face colour: the edge keeps only its dark seam, no light line
 NO_YELLOW = ('I', 'J')                # user 11-17: "尝试之前的方案然后去除黄线" (E / D without any yellow line)
 NO_FRAME = ('F', 'G')                 # user 11-17: "主要是边框的线条，内部的线条还行"
 
@@ -137,10 +138,11 @@ def paint_crate_d(style, w, h, P):
             d.line((0, y + 1, w - 1, y + 1), fill=P['d4'])
     elif style == 'crate_bottom':
         im = Image.new('RGBA', (w, h), P['d1'])
-    elif style == 'crate_rim':                              # 2 px frame: lit bead outside, shadow inside
+    elif style == 'crate_rim':                              # 2 px frame: bead outside, shadow inside
         im = Image.new('RGBA', (w, h), P['m2'])
         d = ImageDraw.Draw(im)
-        for i, k in enumerate(['m4', 'd1']):
+        bead = J_BEAD if CRATE_STYLE == 'J' else 'm4'        # J: user 11-17 dislikes the bright line on the corner edges
+        for i, k in enumerate([bead, 'd1']):
             L(i, 2, i, h - 3, k)
             L(0, i, w - 1, i, k)
         for i, k in enumerate(['d2', 'd0']):
