@@ -215,12 +215,12 @@ public final class AircBench {
 			}
 		}
 		// What the lift adds, side by side on a machine whose speed wanders (a shared one's does, by a third from one minute to
-		// the next: the same code's mean above moves by more than the lift costs): eleven rounds of 6000 calls each way, taken
+		// the next: the same code's mean above moves by more than the lift costs): twenty-one rounds of 6000 calls each way, taken
 		// in turns; of every round the difference, and of those the middle one. And a tick that reckons the lift anew, alone.
 		for (double heel : new double[]{0, 10, 30}) {
 			double[] water = halfFull(t, 64);
-			double[] alone = new double[11], with = new double[11], added = new double[11];
-			for (int r = 0; r < 11; r++) {
+			double[] alone = new double[21], with = new double[21], added = new double[21];
+			for (int r = 0; r < 21; r++) {
 				alone[r] = hydro(t, water, draft, heel, 6000, false, 0)[0];
 				with[r] = hydro(t, water, draft, heel, 6000, false, 1)[0];
 				added[r] = with[r] - alone[r];
@@ -228,11 +228,11 @@ public final class AircBench {
 			Arrays.sort(alone);
 			Arrays.sort(with);
 			Arrays.sort(added);
-			worstAdded = Math.max(worstAdded, added[5]);
+			worstAdded = Math.max(worstAdded, added[10]);
 			double[] anew = hydro(t, water, draft, heel, 20000, false, 3);
 			worstReckoning = Math.max(worstReckoning, anew[4]);
-			System.out.printf("%s: in turns, eleven rounds each, heel %2.0f: water weight alone best %.2f us, middle %.2f us; with the chambers' lift best %.2f us, middle %.2f us; the lift adds (middle of the rounds' differences) %.2f us, between %.2f and %.2f; a tick that reckons the lift anew: mean %.2f us, p99 %.2f us, the worst %.2f us%n",
-					name, heel, alone[0] / 1000, alone[5] / 1000, with[0] / 1000, with[5] / 1000, added[5] / 1000, added[0] / 1000, added[10] / 1000, anew[0] / 1000, anew[1] / 1000, anew[4] / 1000);
+			System.out.printf("%s: in turns, twenty-one rounds each, heel %2.0f: water weight alone best %.2f us, middle %.2f us; with the chambers' lift best %.2f us, middle %.2f us; the lift adds, of the rounds' differences: least %.2f, quarter %.2f, middle %.2f, three quarters %.2f, most %.2f us; a tick that reckons the lift anew: mean %.2f us, p99 %.2f us, the worst %.2f us%n",
+					name, heel, alone[0] / 1000, alone[10] / 1000, with[0] / 1000, with[10] / 1000, added[0] / 1000, added[5] / 1000, added[10] / 1000, added[15] / 1000, added[20] / 1000, anew[0] / 1000, anew[1] / 1000, anew[4] / 1000);
 		}
 		long alloc = allocated(t, halfFull(t, 64));
 		System.out.println(name + ": 20000 evaluations allocated " + alloc + " bytes");
@@ -245,8 +245,8 @@ public final class AircBench {
 			double k = 0.5 * (kBefore + machine("after " + name + "'s hydrostatics"));
 			System.out.printf("%s: budgets by the machine: segmentation k = %.3f, hydrostatics k = %.3f (the mean of before and after)%n", name, kSeg, k);
 			budget(seg[0] <= 60_000_000L * scale * kSeg, name + String.format(" segmentation <= 60 ms x k %.3f = %.1f ms in all", kSeg, 60 * scale * kSeg) + note);
-			budget(seg[1] <= 500_000L, name + " no segmentation step of " + STEP + " cells over 0.5 ms (the " + LIST_CALLS + " calls that make the job's lists apart)");
-			budget(worstIntact <= 20_000, name + " hydrostatics intact <= 20 us a call (mean, the worst of heel 0 / 10 / 30)");
+			budget(seg[1] <= 500_000L * kSeg, name + String.format(" no segmentation step of " + STEP + " cells over 0.5 ms x k %.3f = %.3f ms (the " + LIST_CALLS + " calls that make the job's lists apart): %.3f ms", kSeg, 0.5 * kSeg, seg[1] / 1.0e6));
+			budget(worstIntact <= 20_000 * k, name + String.format(" hydrostatics intact <= 20 us x k %.3f = %.1f us a call (mean, the worst of heel 0 / 10 / 30: %.2f us)", k, 20 * k, worstIntact / 1000));
 			budget(worstWet <= 60_000 * k, name + String.format(" water weight of 64 pools half full <= 60 us x k %.3f = %.1f us a call (alone; mean, the worst of the three heels: %.2f us)", k, 60 * k, worstWet / 1000));
 			budget(worstLift <= 60_000 * k, name + String.format(" water weight and the chambers' lift of 64 pools half full <= 60 us x k %.3f = %.1f us (as a tick of the game runs them; mean, the worst of the three heels: %.2f us)", k, 60 * k, worstLift / 1000));
 			budget(worstAdded <= 6_000, name + String.format(" the chambers' lift adds <= 6 us to the water weight (in turns, the middle difference, the worst of the three heels: %.2f us)", worstAdded / 1000));
@@ -258,11 +258,12 @@ public final class AircBench {
 
 	/** Geometry made to be awkward: the job's longest step must stay under the same half millisecond. */
 	static void awkward(String name, AircGrid g) {
+		double k = machine("before " + name);
 		AircTopology[] out = new AircTopology[1];
 		long[] seg = segment(g, out);
 		System.out.printf("%s: grid %d cells, interior %d, %d units, %d portals, %d pools; segmentation %.2f ms, the longest step before the last %.3f ms (stage %d); the last (putting the result together) %.3f ms; making a list, the longest %.3f ms%n",
 				name, g.cells(), out[0].interiorCells, out[0].units.length, out[0].portals.length, out[0].pools(), seg[0] / 1.0e6, seg[4] / 1.0e6, seg[5], seg[6] / 1.0e6, seg[7] / 1.0e6);
-		budget(seg[4] <= 500_000L, name + " no segmentation step of " + STEP + " cells over 0.5 ms (but the last: one piece of work, linear in the units and portals)");
+		budget(seg[4] <= 500_000L * k, name + String.format(" no segmentation step of " + STEP + " cells over 0.5 ms x k %.3f = %.3f ms (but the last: one piece of work, linear in the units and portals): %.3f ms", k, 0.5 * k, seg[4] / 1.0e6));
 	}
 
 	/**
@@ -309,6 +310,7 @@ public final class AircBench {
 	 * the 60 s it takes most of its rooms to fill; and the same hull sound (a step then does no work).
 	 */
 	static void flooding(String name, AircGrid sound, int holes) {
+		double kBefore = machine("before " + name + "'s flooding");
 		AircTopology[] out = new AircTopology[1];
 		AircGrid g = sound.copy();
 		// a hole 2 x 2 through the plating low on one side, at even stations: the cells of a column from the side inwards until air
@@ -380,8 +382,9 @@ public final class AircBench {
 				solves / (double) steps, mostSolves, 100 * filled);
 		System.out.printf(Locale.ROOT, "   a step %.1f us on average, the longest %.1f us; the sound hull %.2f us a step%n", best / 1.0e3 / steps, worstStep / 1.0e3, soundNs / 1.0e3 / steps);
 		budget(converged, name + " flooding: every step converges");
-		budget(best / 1.0e3 / steps <= 300, name + " flooding: a step <= 300 us on average");
-		budget(worstStep / 1.0e3 <= 1500, name + " flooding: the longest step <= 1.5 ms");
-		budget(soundNs / 1.0e3 / steps <= 2.0, name + " sound: a step <= 2 us");
+		double k = 0.5 * (kBefore + machine("after " + name + "'s flooding"));
+		budget(best / 1.0e3 / steps <= 300 * k, name + String.format(" flooding: a step <= 300 us x k %.3f = %.0f us on average: %.1f us", k, 300 * k, best / 1.0e3 / steps));
+		budget(worstStep / 1.0e3 <= 1500 * k, name + String.format(" flooding: the longest step <= 1.5 ms x k %.3f = %.2f ms: %.2f ms", k, 1.5 * k, worstStep / 1.0e6));
+		budget(soundNs / 1.0e3 / steps <= 2.0 * k, name + String.format(" sound: a step <= 2 us x k %.3f = %.2f us: %.2f us", k, 2 * k, soundNs / 1.0e3 / steps));
 	}
 }
