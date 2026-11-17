@@ -1,0 +1,13 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="test"
+[[mods]]
+modId="radaraddon"
+version="0.0.1"
+displayName="radaraddon SFX-HIT-1 test build"
+[[dependencies.radaraddon]]
+modId="createbigcannons"
+mandatory=true
+versionRange="[5.0,)"
+ordering="AFTER"
+side="BOTH"

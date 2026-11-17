@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：草稿（待审）
+- 状态：进行中（审查“修后可开工”，M1–M8 已改；用户 11-17“修就行”，免复审开工）
 - 来源：用户 11-17 原话“做一下我们 mod 的实弹武器和 CBC 和其他 CBC 附属模组的实弹武器命中装甲的音效，主要是跳弹和击穿装甲的音效，还有炮弹飞越等等音效，且基本上要使用 GPT 给的网站拿取音效。”整合会话 session_01SwoeVDMmcxhb1tnsJRg9fP 派发。
 - 执行：Claude Opus 5.5（`claude-opus-5-5`，本会话 SFX-HIT）；允许替代：无
 - 准入：能推送 GitHub、能在容器里离线编译纯类并跑 python 台架；Forge 全量编译与部署归 Grok
@@ -178,6 +178,16 @@ MC 适配类：
 ### 3.5 明确不做
 - 不改任何穿深/跳弹/弹速计算，不改 CBC 配置；不碰履带音效；不做实体（生物）命中声；不做 HE 爆炸声（已有舰炮/航弹体系）；不加主通道包；不删 CBC 的 `shell_flying`/机炮 flyby。
 
+### 3.7 编码时修订（r4，执行者记，第 4 段不变）
+- 音频 3.3：输出 216 个（预算 ≤240）：每事件 3 变体，仅近层跳弹/击穿 4 变体；源文件实用 141 个。表里“同源/远=中”的事件在 `sound_events.json` 里指向同一组文件（不重复存）。
+- 响度：瞬态组（小/中口径超音速啪声、小/中口径材质命中、小口径未击穿）目标再低 3 dB——峰值因数约 20 dB，压到 -20 LUFS 需 24 dB 限幅，会毁掉“啪”；客户端 `HitSfxRules.transientGroup` 用增益补回。测量：积分响度，尾部补 2 s 静音（<400 ms 的短片段也能测，静音块被 -70 LUFS 门限排除）。限幅：4 倍过采样 `alimiter`，上限 -4/-5/-6 dBFS 逐档，选第一档同时满足峰值 ≤ -2.6 dBFS 与 ±1 LU 的。`-fflags +bitexact`，两次构建逐字节一致。
+- 播放：客户端自算增益（层级 × 线性衰减），`SimpleSoundInstance` 用 `Attenuation.NONE` 定位播放（避免原版线性衰减叠加）；声音事件用可变距离注册（`HitSfxSounds`，独立 DeferredRegister，`ModSounds` 不动）。
+- 包：`HitSfxEvent` 增加 `origin`（0 通用 / 1 地面炮塔 / 2 步兵）字节，客户端关开关时据此回退原声；坐标为 double。
+- 地面炮塔：HE 命中仍在服务端放原 `ANVIL_LAND`（爆炸就是它的声音，关开关也不缺声）；只有非 HE 走事件。
+- 跳过的格子：履带/车轮格（`TrackArmor.isTrack`、`WheelArmor.isWheelBlock`，不带副作用）与本舰（新加的无副作用 `OwnShipCbcBridge.isOwnHull`；`transparent` 改为调用它，行为不变）由 Bridge 自己判断，**现有 HEAD 早退混入一行未改**；战役部件/弹药库按材质照常报。已断带的履带格 CBC 照常打掉时也不响（小缺口）。
+- 飞越：本机炮口附近（弹龄 <3 刻）不判，免得自己开炮听到“啪”。RCWS 机枪逻辑弹的客户端飞越**未做**（3.1 写的 `RcwsTracerRenderer` 接入留待后续）；入水跳弹音量 ×0.8 **未做**（包里没有音量字段）；服务端配置 `hitSfx.maxEventsPerTick` **未做**（常量 48）。
+- 混入成员名：织进同一目标类的混入，`@Unique` 静态字段同名会串用——真游戏里入水桥接因此静默失效，已改为每个混入独有前缀，台架加源码检查（经验 `工作经验/lessons/mixin-unique-static-clash.md`）。
+
 ## 4 验收（不许删改）
 1. 离线台架 `tools/ai/test_hit_sfx.py` 编译真实纯类 `HitSfxRules`/`HitSfxThrottle`/`HitSfxClientGate`/枚举，断言：
    a. 材质：METAL/ANVIL/sparkTag → STEEL；WOOD/STEM/logOrPlanks → WOOD；GRASS/GRAVEL/SAND/MUD/SNOW → EARTH；水 → WATER；STONE/DEEPSLATE/未知 → CONCRETE。
@@ -194,14 +204,14 @@ MC 适配类：
 6. 游戏内检查项（交整合卡）：小/中/大口径跳弹听得出差别；击穿有撕裂+碎片、未击穿是闷响；近/中/远三处各听一次；飞越近处有“啪”；机炮连射无爆音、无掉帧；关 `hitSfx.enabled` 后完全回到原声；CBC 原有 impact 声在 `replaceCbcHitSounds=true` 时不再叠加。
 
 ## 5 自检（交付前逐条勾）
-- [ ] 已推送，提交号：
-- [ ] 编译：纯类 javac 通过；Forge 全量编译待 Grok（写明）
-- [ ] 相关测试全跑，各自通过数；失败照实写
-- [ ] 回归测试在旧代码上失败（贴输出）
-- [ ] 无吞异常；节流器静态状态在停服/卸载 level 时清理
-- [ ] 协议：新通道 hitsfx=1；主通道/ext 未改；存档键/注册 ID 只新增 SoundEvent
-- [ ] 与整合线冲突文件（`git merge-tree --write-tree origin/integrate-20261014 HEAD`）
-- [ ] 不违反 2.5 不变量（船坞坐标转换、本舰不报、不 pin）
+- [x] 已推送，提交号：见第 6 段“编码交付”行
+- [ ] 编译：Forge 全量编译待 Grok（容器无 `libs/`）。已做：新代码 39 个类对 MC 1.20.1 官方名 + Forge 47.2.0 + CBC 5.8.2 + Create 0.5.1.j 编译通过；全树 javac（缺 VS/TAOV/5.8.3edited 等 jar，5783 个无关错误）中，落在本次新增行和新文件上的错误 0 个。
+- [x] 相关测试全跑：`test_hit_sfx.py` 178/178 + 源码约束 ok；`--mutate` 17/17 杀死；`verify_hit_audio.py` PASS（216 文件、3.78 MB、81 事件）；`workspace.py check` PASS。
+- [x] 回归在旧代码上失败：`--only=bounce-maps` → `FAIL 1b steel bounce`、`FAIL L7 tag default`；混入同名字段：临时改回同名，源码检查报 `shares ['radar$hsfxHitLooked']`，改回后 ok。
+- [x] 无吞异常：桥接失败记一次 WARN 带堆栈后停用；节流器/单弹闸在 `ServerStoppedEvent`、`LevelEvent.Unload` 清；客户端闸登出清。
+- [x] 协议/存档/注册：新通道 `radaraddon:hitsfx`=1；主通道 377/251、ext 13 未改；无 NBT/SavedData；只新增 81 个 SoundEvent ID。
+- [x] 与整合线冲突：`merge-tree` 对 `origin/integrate-20261014@b76003c7d` 只有 `AGENTS_HANDOFF.md`（交接行，合线时保留两边）。
+- [x] 不变量：船坞坐标经 `BlastWorldPoint.worldOrNull` 换算，失败丢弃；本舰不报；不 pin/discard；只读已加载方块。
 
 ## 6 结果（执行者填）
 - 第一批（11-17）：只交本卡 + 下载可行性（2.1）。未编码、未处理音频。
@@ -209,6 +219,17 @@ MC 适配类：
 - r2（11-17，审查 `review/sfx-hit-1-card`@ee29a0a58“修后可开工”后改卡）：M1 → 3.2-10 `StrafeImpactFx`:66 走 `HitSfxMute`；M2 → 3.2-3 为唯一入水出声源、3.2-5 原声只做回退；M3/M4/M5 → 3.2-1 改为 `clipAndDamage` 调用点单一 `@Redirect` 读最终结果 + `HitSfxCallTag`（早退逐条写明、舰炮 AP 只写标签）；M6 → 3.2-11 客户端回退表 `HitSfxFallback`；M7 → 3.2-6 判据写死。L1 仅水；L2 仅非 musket；L3 Bridge 再查 `OwnShipCbcBridge.transparent`；L4 飞越表上限与清理、换算失败丢弃、坐标改 double；L5 包条目用顶层类；L6 3.1 写明声速取舍；L8 3.2-8 写明有意叠加。2.2/2.4 按 8.1 更正行号与“:147 服务端”误述。第 4 段未改（1g 为审前追加，见第二批）。
 - L7 落实计划（不改第 4 段，额外加）：台架另测 `delayTicks` 边界、`HitSfxMute` 真值表、`HitSfxFallback` 表、`HitSfxCallTag` 读后清空；4.5 真游戏日志统计“同一发入水/机炮命中，客户端声源数 = 1”（CBC 原声计数为 0）。
 - r3（11-17，审查 8.5 @112c41c11：a5076050 上的复核，未含 r2）：M8 → 3.2-10 备用路径改为 `playBlockHitEffect` HEAD/RETURN 写/清 `HitSfxMuteContext` + Redirect 备用类内全部 9 处 `playAt`；`HitSfxShotGate` 键改（维度, 实体 id）并在停服/卸载清。M1–M7 已在 r2（03fba3d62）处理；8.5 提到的“备用路径静音但我们没报”由 3.2-1 单一挂点覆盖（草/土/石/水命中都经 `clipAndDamage` 调用点或 `onImpactFluid`）。
+
+- **编码交付（11-17，用户“修就行”免复审开工）**：
+  - 编译通过：仅限上面第 5 段所述范围；**Forge 全量 `reobfJar` 未做**。
+  - 测试通过：离线台架、变异、资源校验（第 5 段）。
+  - 运行已验（容器真游戏，Forge 47.2.0 + Create 0.5.1.j + **CBC 5.8.2**，测试模组 = 真 sfx 代码 + 替身，`tools/ai/sfx_hit/realgame/hitsfx/`，证据 `docs/ai/tasks/evidence/sfx-hit1-game-{on,off}-20261117.txt`）：
+    - 开：服务端上报 RICOCHET 37、PENETRATE 147、NONPEN 553、SURFACE EARTH 611 / WATER 5 / WOOD 10 / CONCRETE 10；客户端实播我们的 390 个、21 种事件，含 `flyby_large_super_near`、`flyby_medium_super_near`；单弹闸挡掉 104 次；服务端每刻合并后峰值 18 条（≤48），客户端每刻新起声音峰值 14（≤16）；CBC 自带命中声（`projectile_impact`/`projectile_splash`/`wood_splinters`/数据驱动 `netherite_block.break`）0 次，客户端静音 805 次。
+    - 关（`enabled=false`）：我们的声音 0；CBC 原声回来（`projectile_impact` 54、`projectile_splash` 4、`wood_splinters` 10、`netherite_block.break` 753）。
+    - 首轮真游戏查出并修了混入同名字段串用（见 3.7）。
+  - 运行待验：整合包 CBC 5.8.3edited / CBCMS 0.2.23 下混入是否命中；VS 船上命中（船坞坐标换算）；地面炮塔、RCWS 机枪、步兵三处的事件与关开关回退声；舰炮 AP 标签（`NavalApImpact`）；实际听感、音量平衡、多玩家专服；CBC 服务端方块破坏声与新声叠加（开时仍有 grass/metal/stone break 共 ~127 次）。
+  - 未做：RCWS 机枪逻辑弹客户端飞越、入水跳弹 ×0.8、服务端每刻上限配置（见 3.7）。
+  - 需要两端同一个 jar（新通道），双端全退再进；存档无需迁移。
 
 ## 7 风险与未知
 - 版权：素材为商业游戏提取资产，仅按用户要求本地制作；只入库处理后的少量 ogg 与来源记录，不入库原包。是否可随整合包分发由用户决定。
@@ -267,3 +288,6 @@ MC 适配类：
 - `HitSfxShotGate` 方向正确（压掉一发弹连跳的 SURFACE）。建议：键用（维度, 实体 id）——实体 id 只在单个 level 内唯一；`ServerStoppedEvent`/`LevelEvent.Unload` 同 `HitSfxThrottle` 一起清（5 段自检“静态状态清理”要覆盖到它）。｜低
 - **M8 新增必改**：第 10 条对 `BackupBlockHitEffects` 的静音“按实体命名空间”**做不到**——`backupSolidEffect`(:36)/`backupFluidEffect`(:47) 参数里没有 `EntityType`（只有 `ProjectileHitEffect`）；唯一调用方 `CBCClientHandlers.playBlockHitEffect`（5.8.2 反编译 :179，:196/:198 调备用、:201 调 `playEffect`）手里才有 `pkt.entityType()`。修法：对 `CBCClientHandlers.playBlockHitEffect` 做 HEAD 记下 `pkt.entityType()` 到客户端线程的 `@Unique` 静态、RETURN 清掉，备用路径的 Redirect 读它判定；或直接在该方法里 Redirect 两个 `backup*` 调用。另：`backupFluidEffect` 里 `playAt` 还有 :105/:113/:121（`HOT_PROJECTILE_SPLASH`），卡里只列到 :97，改成“该方法内全部 `playAt`”。｜中
 - M1 在 a5076050 后仍成立（`StrafeImpactFx` :66 重放声不经任何 Redirect）；M3 的“静音但我们没报”问题同样扩到备用路径（草/土/石/水），改法同 M3。
+
+### 8.6 开工依据（执行者记）
+- 用户 11-17 原话“修就行”：M1–M8 按 r2/r3 修完即开工，不再复审卡（审查会话已通知停止）。代码交付后的代码审查另按 REVIEW 进行。

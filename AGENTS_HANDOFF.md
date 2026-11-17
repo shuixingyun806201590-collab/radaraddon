@@ -35,7 +35,7 @@
 - 物理气室 / Fable（AIRC，session_01AcTM7RwTmU4xiUJQxVQZV1）：分支 `feat/airc-p1`，用户 11-16 免复审、授权本会话自己合线。状态、共享文件清单、逐条运行待验都在 [AIRC-3 卡](docs/ai/tasks/2026-11-16-airc3a-dry-cabins.md)（含舱底泵 `airc_pump`、气室浮力）；容器真 VS 已验部分场景（[TK-017](工作经验/tech/TK-017-real-game-test-in-container.md)），整合包运行待验。
 
 - 机械肢 / Claude 履带会话：[LIMB-1](docs/ai/tasks/2026-11-16-limb1-finger.md)+[LIMB-2](docs/ai/tasks/2026-11-16-limb2-hinges.md)+[LIMB-3 步行机](docs/ai/tasks/2026-11-17-limb3-walker.md)（R3a、R3b 80 km/h、R3c 俯仰/跳跃、R3d-1 任意搭法 4/6/8/N 足已推；余项：侧向腿、双足/三足、坑与墙）`feat/mech-limb` 待合；共享文件改动见各卡头（吊机行为不变）。容器真机已验。
-- SFX-HIT / Opus：[SFX-HIT-1 卡](docs/ai/tasks/2026-11-17-sfx-hit1-impact-audio.md) `feat/sfx-hit-1` 待审；命中/跳弹/击穿/飞越音效，S44 v2.2 可下；将改：mixin/cbc、NavalApImpact、GroundTurretArmor、RcwsRoundService、SoldierFire、NavalGunFxClient、ModSounds、sounds.json；新通道 hitsfx=1。
+- SFX-HIT / Opus：[SFX-HIT-1](docs/ai/tasks/2026-11-17-sfx-hit1-impact-audio.md) `feat/sfx-hit-1` 已推待合（未编译 Forge）：命中/跳弹/击穿/飞越音效 216 ogg，新通道 hitsfx=1；容器真游戏已验（CBC 5.8.2），整合包待验；改共享见卡头。
 - CREW/Opus：[P1卡](docs/ai/tasks/2026-11-17-crew-p1-npc.md)已合 integrate；共享:`VsPhysics`删船监听(只加)、mixins json 1行
 
 ## 发布

@@ -10,3 +10,8 @@
 - 模组：`create-1.20.1-0.5.1.j.jar`、`createbigcannons-5.8.2-mc.1.20.1-forge.jar`（Modrinth）。
 
 运行：`launch.py` 输出里加 `-Dsfx.probe=true`（`Boolean.getBoolean` 只认 `true`；可选 `-Dsfx.mute=true` 静音 CBC 命中声），存档用服务端生成的超平坦世界；`ALSOFT_DRIVERS=null` 让 OpenAL 用空设备，`PlaySoundEvent` 才会触发。约 4 分钟自动退出，结果在启动目录 `sfxprobe.log`。
+
+## 生产代码实跑（`hitsfx/`，11-17）
+
+测试模组 = **真** `sfx/hit/*`、`client/HitSfxClient|HitSfxFlybyClient|HitSfxClientConfig`、5 个 `mixin/cbc/*HitSfx*|*SfxMute|*HitEffectContext`、`network/SafeClientDispatch`，加 `hitsfx/` 里的替身（主类只注册音效/通道/客户端配置；`VS2ReflectionHelper`、`BlastWorldPoint`、`TrackArmor`、`WheelArmor`、`OwnShipCbcBridge` 无 VS 版本）和驱动 `HitSfxTestDriver`（`-Dsfx.test=true`，可选 `-Dsfx.only=E` 只打水面道）。资源 = `sounds.json` 里 `hit_*`/`flyby_*` 条目 + `sounds/hit/*.ogg`。`mods.toml` 版本号必须是数字（`sfxhit-test` 会被 Forge 拒）。
+运行加 `-Dradaraddon.hitsfx.log=true`，结果用 `hitsfx/analyze.py <run.out>` 汇总；关开关的对照在 `game/config/radaraddon-hitsfx-client.toml` 设 `enabled = false`。

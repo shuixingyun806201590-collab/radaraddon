@@ -2327,6 +2327,7 @@ public class RadarAddonMod {
       com.yourname.radaraddon.limb.LimbRegistry.register(bus); // LIMB-1 mechanical limb (new ids: limb_base, limb_joint)
       ModParticles.PARTICLE_TYPES.register(bus);
       ModSounds.SOUND_EVENTS.register(bus);
+      com.yourname.radaraddon.sfx.hit.HitSfxSounds.SOUND_EVENTS.register(bus); // SFX-HIT-1: 81 new hit / flyby sound ids
       BLOCKS.register(bus);
       ITEMS.register(bus);
       // IB-1 大号交错负重轮：VS 方块质量按叠的层数（只管这个方块，其余照 VS 数据包 / 默认）
@@ -2374,6 +2375,10 @@ public class RadarAddonMod {
             net.minecraftforge.fml.config.ModConfig.Type.CLIENT,
             com.yourname.radaraddon.client.vsr.ShipRenderHealConfig.SPEC,
             com.yourname.radaraddon.client.vsr.ShipRenderHealConfig.FILE);
+         net.minecraftforge.fml.ModLoadingContext.get().registerConfig(
+            net.minecraftforge.fml.config.ModConfig.Type.CLIENT,
+            com.yourname.radaraddon.client.HitSfxClientConfig.SPEC,
+            com.yourname.radaraddon.client.HitSfxClientConfig.FILE); // SFX-HIT-1
       }
       com.yourname.radaraddon.vs2.RadarShipForceInducer.register();
       bus.addListener((net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent event) -> event.enqueueWork(
@@ -2387,6 +2392,7 @@ public class RadarAddonMod {
                   com.yourname.radaraddon.compat.create.RadarCreateMovement.boot();
                   RadarAddonNetwork.register();
                   com.yourname.radaraddon.network.RcwsNetwork.register();
+                  com.yourname.radaraddon.sfx.hit.HitSfxNetwork.register(); // SFX-HIT-1: radaraddon:hitsfx protocol 1
                   com.yourname.radaraddon.network.RadioNetChannel.register(); // PL-014 R2/D7: radaraddon:radionet (protocol in RadioNetChannel)
                   com.yourname.radaraddon.network.ExtNetwork.register();
                   com.yourname.radaraddon.network.CatapultNetwork.register();
