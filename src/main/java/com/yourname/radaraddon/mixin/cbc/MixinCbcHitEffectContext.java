@@ -25,7 +25,10 @@ public abstract class MixinCbcHitEffectContext {
         if (!radar$hsfxCtxLook()) return;
         try {
             ResourceLocation id = pkt == null || pkt.entityType() == null ? null : BuiltInRegistries.ENTITY_TYPE.getKey(pkt.entityType());
-            radar$hsfxCtxEnter.invoke(null, id == null ? null : id.getNamespace());
+            net.minecraft.world.level.block.state.BlockState bs = pkt == null ? null : pkt.blockState();
+            boolean otherLiquid = bs != null && bs.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock
+                    && !bs.getFluidState().is(net.minecraft.tags.FluidTags.WATER);
+            radar$hsfxCtxEnter.invoke(null, id == null ? null : id.getNamespace(), !otherLiquid);
         } catch (ReflectiveOperationException | RuntimeException ex) {
             radar$hsfxCtxWarn(ex);
         }
@@ -49,7 +52,7 @@ public abstract class MixinCbcHitEffectContext {
             try {
                 Object mod = net.minecraftforge.fml.ModList.get().getModContainerById("radaraddon").orElseThrow().getMod();
                 Class<?> c = Class.forName("com.yourname.radaraddon.sfx.hit.HitSfxMuteContext", true, mod.getClass().getClassLoader());
-                radar$hsfxCtxEnter = c.getMethod("enter", String.class);
+                radar$hsfxCtxEnter = c.getMethod("enter", String.class, boolean.class);
                 radar$hsfxCtxExit = c.getMethod("exit");
             } catch (ReflectiveOperationException | RuntimeException ex) {
                 radar$hsfxCtxWarn(ex);

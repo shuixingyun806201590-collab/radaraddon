@@ -48,6 +48,7 @@ public final class HitSfxFlybyClient {
             HitSfxKind kind = HitSfxRules.flybyKind(speed);
             HitSfxLayer layer = HitSfxRules.layer(kind, cal, d);
             if (layer == HitSfxLayer.NONE || !HitSfxClient.GATE.firstFlyby(en.getId())) continue;
+            if (!HitSfxClient.GATE.allowPlay(kind, b.x, b.y, b.z, mc.level.getGameTime())) continue;   // R4: flybys share the per-tick cap
             HitSfxClient.play(mc, HitSfxRules.eventName(kind, cal, HitSfxMaterial.STEEL, layer), kind, cal, d, 1, b.x, b.y, b.z, 0);
         }
     }

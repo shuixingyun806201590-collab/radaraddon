@@ -125,6 +125,10 @@ public class HitSfxChecks {
     ok(!g.allowPlay(HitSfxKind.RICOCHET, 2, 2, 2, 201) && !g.allowPlay(HitSfxKind.RICOCHET, 2, 2, 2, 203), "1f same cell within 3 ticks no");
     ok(g.allowPlay(HitSfxKind.RICOCHET, 2, 2, 2, 204), "1f 4th tick plays");
     ok(g.allowPlay(HitSfxKind.PENETRATE, 2, 2, 2, 204), "1f other kind same cell plays");
+    g.clear(); played = 0;
+    for (int i = 0; i < 30; i++) if (g.allowPlay(HitSfxKind.NONPEN, i * 10, 0, 0, 500)) played++;   // received over many ticks, all start at 500
+    ok(played == 16, "R4 delayed hits starting in one tick capped at 16 (got " + played + ")");
+    ok(g.allowPlay(HitSfxKind.NONPEN, 999, 0, 0, 501), "R4 next tick has room");
     ok(g.firstFlyby(7) && !g.firstFlyby(7) && g.firstFlyby(8), "1f flyby once per round");
     for (int i = 0; i < 1000; i++) g.firstFlyby(1000 + i);
     ok(g.flybyTableSize() <= HitSfxClientGate.FLYBY_CAP, "L4 flyby table capped");
@@ -151,8 +155,9 @@ public class HitSfxChecks {
     ok(HitSfxMute.cbcHitSound(true, true, "createbigcannons") && HitSfxMute.cbcHitSound(true, true, "cbcmoreshells") && HitSfxMute.cbcHitSound(true, true, "radaraddon"), "L7 mute ours");
     ok(!HitSfxMute.cbcHitSound(false, true, "createbigcannons") && !HitSfxMute.cbcHitSound(true, false, "createbigcannons"), "L7 mute needs enabled && replace");
     ok(!HitSfxMute.cbcHitSound(true, true, "othermod") && !HitSfxMute.cbcHitSound(true, true, null), "L7 mute other / unknown no");
-    HitSfxMuteContext.enter("createbigcannons"); ok("createbigcannons".equals(HitSfxMuteContext.namespace()), "M8 context set");
-    HitSfxMuteContext.exit(); ok(HitSfxMuteContext.namespace() == null, "M8 context cleared");
+    HitSfxMuteContext.enter("createbigcannons", true); ok("createbigcannons".equals(HitSfxMuteContext.namespace()) && HitSfxMuteContext.replaced(), "M8 context set");
+    HitSfxMuteContext.exit(); ok(HitSfxMuteContext.namespace() == null && !HitSfxMuteContext.replaced(), "M8 context cleared");
+    HitSfxMuteContext.enter("createbigcannons", false); ok(!HitSfxMuteContext.replaced(), "8.8 non-water liquid not replaced"); HitSfxMuteContext.exit();
     // L7 fallback table
     HitSfxFallbackSound fs = HitSfxFallback.of(HitSfxEvent.ORIGIN_TURRET, HitSfxKind.RICOCHET);
     ok(fs != null && fs.id.equals("minecraft:block.anvil.land") && fs.volume == 3.0f && fs.pitch == 1.7f, "L7 fallback turret ricochet");
@@ -176,6 +181,7 @@ MUTATIONS = [
     ("throttle-priority-reversed", "HitSfxThrottle.java", "all.sort(Comparator.comparingInt(HitSfxEvent::priority).reversed());", "all.sort(Comparator.comparingInt(HitSfxEvent::priority));"),
     ("client-gate-window-2", "HitSfxClientGate.java", "CELL_QUIET_TICKS = 3;", "CELL_QUIET_TICKS = 2;"),
     ("client-gate-cap-17", "HitSfxClientGate.java", "MAX_PLAY_PER_TICK = 16;", "MAX_PLAY_PER_TICK = 17;"),
+    ("client-gate-counts-receive-tick", "HitSfxClientGate.java", "int n = playedAt.getOrDefault(playTick, 0);", "int n = 0;"),
     ("shot-gate-no-speed", "HitSfxShotGate.java", "if (speedBlocksPerTick < MIN_SURFACE_SPEED) return false;", ""),
     ("shot-gate-key-no-dimension", "HitSfxShotGate.java", 'return dimension + "#" + entityId;', 'return "#" + entityId;'),
     ("autocannon-never-pen", "HitSfxRules.java", "if (kineticRound && cbc == HitSfxOutcome.STOP && blockWasSolid && blockNowAir) return HitSfxOutcome.PENETRATE;", ""),
@@ -241,8 +247,8 @@ def source_contract():
     if not re.search(r'PROTOCOL(?:_VERSION)?\s*=\s*"377"', main):
         out.append("main protocol changed")
     regs = len(re.findall(r"\bregisterMessage\s*\(|\.messageBuilder\s*\(", main))
-    if "registerMessage" in main and regs and regs != len(re.findall(r"\bregisterMessage\s*\(|\.messageBuilder\s*\(", main)):
-        out.append("main count?")
+    if regs != 251:
+        out.append("main channel message registrations %d != 251" % regs)
     ext = read("network/ExtNetwork.java")
     if 'PROTOCOL = "13"' not in ext:
         out.append("ext protocol changed")
