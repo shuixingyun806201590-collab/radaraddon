@@ -207,6 +207,7 @@ MC 适配类：
 
 ## 8 审查结论（审查者填，见 [REVIEW](../REVIEW.md)）
 - 审查模型：Claude Opus 5.5（`claude-opus-5-5`），卡审（编码前），11-17
+- 版本：首审基于 `15f55ab2`；执行者随后推 `a5076050`（加 2.6 实测、`HitSfxShotGate`、第 10 条补 `BackupBlockHitEffects`、验收 1g），本段已按 `a5076050` 复核并补 8.5。**a5076050 未处理 M1–M7，结论不变。**
 - 结论：**修后可开工**。架构方向可行（独立通道、服务端合并节流、客户端分层/延迟、纯类台架），但第 3 段有 3 处会**重复发声**、1 处**漏发声 + 静音**、2 处行号/语义错误需先改卡；必改项（M1–M7）改完由本审查者复审一次（只看第 3 段改动）再开工。第 4 段未改动。
 - 核对方式：基线 `git merge-base origin/feat/sfx-hit-1 origin/integrate-20261014` = `733533d6` ✔；仓库源码逐行核对；CBC 自行从 Modrinth 下载 `createbigcannons-5.8.2-mc.1.20.1-forge.jar`（sha256 `66455fe5…190c9e`，与卡一致）用 CFR 0.152 反编译核对。
 
@@ -242,3 +243,10 @@ MC 适配类：
 ### 8.4 第 4 段验收评估
 - 4.1–4.4 可证明、可离线测；4.2 变异集合合理。4.5 依赖 TK-017 环境，未做到须写“运行待验”。4.6 为人工项。
 - 缺口：M1/M2 双响与 M3 静音只有 4.6 人工能发现，按 L7 补自动证据。
+
+### 8.5 对 a5076050 增量的复核
+- 2.6 取证：探针与日志已入库（`tools/ai/sfx_hit/realgame/`、`evidence/sfx-hit1-probe-20261117.txt`），与反编译一致（客户端也跑 `calculateBlockPenetration`、:227 `blockBroken` 与 BOUNCE 无关、机炮无 PENETRATE）。接受为“CBC 行为运行已验（5.8.2）”。
+- 1g 为审前**追加**、未删改原验收，接受。
+- `HitSfxShotGate` 方向正确（压掉一发弹连跳的 SURFACE）。建议：键用（维度, 实体 id）——实体 id 只在单个 level 内唯一；`ServerStoppedEvent`/`LevelEvent.Unload` 同 `HitSfxThrottle` 一起清（5 段自检“静态状态清理”要覆盖到它）。｜低
+- **M8 新增必改**：第 10 条对 `BackupBlockHitEffects` 的静音“按实体命名空间”**做不到**——`backupSolidEffect`(:36)/`backupFluidEffect`(:47) 参数里没有 `EntityType`（只有 `ProjectileHitEffect`）；唯一调用方 `CBCClientHandlers.playBlockHitEffect`（5.8.2 反编译 :179，:196/:198 调备用、:201 调 `playEffect`）手里才有 `pkt.entityType()`。修法：对 `CBCClientHandlers.playBlockHitEffect` 做 HEAD 记下 `pkt.entityType()` 到客户端线程的 `@Unique` 静态、RETURN 清掉，备用路径的 Redirect 读它判定；或直接在该方法里 Redirect 两个 `backup*` 调用。另：`backupFluidEffect` 里 `playAt` 还有 :105/:113/:121（`HOT_PROJECTILE_SPLASH`），卡里只列到 :97，改成“该方法内全部 `playAt`”。｜中
+- M1 在 a5076050 后仍成立（`StrafeImpactFx` :66 重放声不经任何 Redirect）；M3 的“静音但我们没报”问题同样扩到备用路径（草/土/石/水），改法同 M3。
