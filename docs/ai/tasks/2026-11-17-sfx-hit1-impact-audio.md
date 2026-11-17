@@ -137,7 +137,7 @@ MC 适配类：
     - `client/StrafeImpactFx.block` :66（`MixinAutocannonImpactVisual` 取消 `playEffect` 后自己重放 CBC 声的那一行）也先问 `HitSfxMute`（M1）。
     第 1 条覆盖所有 `AbstractCannonProjectile` 子类后，被静音的弹都会有我们的声（M3 的“静音无声”不再出现）。CBC `shell_flying` 与机炮 flyby **保留**；`hitSfx.flyby=false` 只关我们的飞越。
 11. **关闭开关（M6）**：服务端不读客户端配置，照常发事件，并且不再直接 `playSound` 被替换的原声（第 5/6/9 条）。客户端 `HitSfxClient` 在 `enabled=false` 时按事件播放原版回退声：入水 → `GENERIC_SPLASH`（HE 4.0/0.55，AP 2.5/0.8，与原值一致）；地面炮塔跳弹/命中 → `ANVIL_LAND`（3.0/1.7、4.0/0.55）；步兵飞越 → `MUSKET_FLY_BY`；其余事件（新增的命中声）不播。第 10 条静音同样受 `enabled` 控制，所以关闭后 CBC 原声恢复。回退表放纯类 `HitSfxFallback`，台架覆盖。
-12. 所有混入：目标类不存在时由 `RadarMixinPlugin` 已有逻辑处理；新混入只引 CBC 类，调用我们的类一律反射（`MixinAutocannonImpactVisual` 同款）；5 个新混入全部 `require = 0`（审查 N2：整合包 5.8.3edited 未核，失配不能崩服），首次触发时记一行 `[HITSFX] … active`；部署前检查见第 7 段。
+12. 所有混入：目标类不存在时由 `RadarMixinPlugin` 已有逻辑处理；新混入只引 CBC 类，调用我们的类一律反射（`MixinAutocannonImpactVisual` 同款）；5 个新混入的注入点全部 `require = 0`（审查 N2：注入点失配时不生效、不崩服），首次触发时记一行 `[HITSFX] … active`；但 `@Shadow calculateBlockPenetration` 不受 require 管，签名变了仍会崩溃（审查 R3），所以部署前必须先做第 7 段的 javap 核对。
 13. 坐标（L4）：船坞 → 世界换算失败的事件直接丢弃，不以船坞坐标发包；包内坐标用 double（世界坐标 ±3e7 内 float 精度不够，r1 写 float 改掉）。
 
 ### 3.3 音效清单（全部来自 Squad 44 v2.2 包；路径前缀省略 `Squad 44 (v2.2) Sound, VO and Music/`）
@@ -240,7 +240,7 @@ MC 适配类：
      `javap -p -cp <cbc.jar> rbasamoyai.createbigcannons.munitions.AbstractCannonProjectile | grep -E "calculateBlockPenetration|onImpactFluid|clipAndDamage"` → 应有 `ImpactResult calculateBlockPenetration(ProjectileContext, BlockState, BlockHitResult)`、`boolean onImpactFluid(ProjectileContext, BlockState, FluidState, Vec3, BlockHitResult)`、`void clipAndDamage()`；
      `javap -c -p -cp <cbc.jar> rbasamoyai.createbigcannons.munitions.AbstractCannonProjectile | sed -n '/void clipAndDamage/,/^$/p' | grep -c calculateBlockPenetration` → `1`；
      `javap -c -cp <cbc.jar> rbasamoyai.createbigcannons.block_hit_effects.BlockHitEffect | grep 'HitSound.playSound'`、`… BackupBlockHitEffects | grep -c 'SoundEntry.playAt'`（5.8.2 为 9）、`javap -p -cp <cbc.jar> rbasamoyai.createbigcannons.network.CBCClientHandlers | grep playBlockHitEffect` 都在。
-  2. 进游戏**开一发炮打方块、一发打水**后看日志（R2）：**服务端**日志 2 行 `[HITSFX] call-site redirect clipAndDamage active`、`[HITSFX] water inject onImpactFluid active`；**客户端**日志 3 行 `… mute redirect BlockHitEffect.playEffect active`、`… mute redirect BackupBlockHitEffects active`、`… context inject CBCClientHandlers.playBlockHitEffect active`（单人存档两者在同一个 latest.log）。**5 行齐全才部署**：只挂上一部分时会出现“CBC 原声被静音却没有替代声”或“舰炮入水无声”。缺行时整合会话决定：撤包或在客户端配置里关 `replaceCbcHitSounds`。
+  2. 进游戏**开一发炮打方块、一发打水**后看日志（R2）：**服务端**日志 2 行 `[HITSFX] call-site redirect clipAndDamage active`、`[HITSFX] water inject onImpactFluid active`；**客户端**日志 3 行 `… mute redirect BlockHitEffect.playEffect active`、`… mute redirect BackupBlockHitEffects active`、`… context inject CBCClientHandlers.playBlockHitEffect active`（单人存档两者在同一个 latest.log）。**5 行齐全才部署**：只挂上一部分时会出现“CBC 原声被静音却没有替代声”或“舰炮入水无声”。缺行时整合会话决定：撤包，或在客户端配置里关开关——只缺客户端静音/上下文那几行时关 `replaceCbcHitSounds` 即可；缺服务端 `onImpactFluid` 或 `clipAndDamage` 行时要关 `hitSfx.enabled`（否则舰炮入水、命中会没声，因为原声已改为仅关闭时回退）。
 - CBCMS 0.2.23 的 `AbstractDualCannonProjectile` 父类未核（云端只有 0.1.0）；若不继承 `AbstractBigCannonProjectile`/`AbstractAutocannonProjectile`，其命中声缺失（入水仍由第 3 条覆盖，若继承 `AbstractCannonProjectile`）。
 - 整合包里其他 CBC 附属（CBC Nukes、Modern Warfare 等）是否存在未核；只要继承 CBC 基类且不覆盖 `calculateBlockPenetration` 就自动覆盖，覆盖了的不响。
 - CBC 机炮 PENETRATE 只能用“调用前后方块是否变空气”推断，部分块（`PartialBlockDamageManager` 累积伤害）不会立刻破，记 NONPEN 属可接受偏差。
