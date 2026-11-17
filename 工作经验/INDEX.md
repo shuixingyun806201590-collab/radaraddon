@@ -47,5 +47,6 @@
 - `步行机 冲刺 80km/h 高速翻车 地面格子 物理线程姿态时差 离线复现不了 物理步抖动`→[步行机高速](lessons/walker-sprint.md)；离线、容器真客户端已验
 - `步行机 俯仰 前俯后仰 前仰后俯 跳跃 落地弹跳 按脚按髋 低头砸脚 慢走偏航翻转 滞后姿态 站立限幅`→[步行机俯仰/跳跃](lessons/walker-pitch-jump.md)；离线、容器真客户端已验
 - `多足 六足 八足 任意搭建 支撑余量 质心 三脚架 镜像成对 VS质心+0.5 多脚摩擦叠加 停下滑行 转向率爬升`→[任意搭建多足](lessons/walker-any-build.md)；离线、容器真客户端已验
+- `步行机 腿受伤 损毁 CBC打不中部件实体 onClip 自家火力 炮口 残骸漂浮 move不保留速度 半截埋地 断腿翻车`→[腿损毁](lessons/walker-leg-damage.md)；容器真客户端已验
 - `拱腿 大角度关节 蜘蛛腿 逆解连续 膝反弯 高度带 转弯绕脚 脚站在髋外 坡上余量 跳跃推程`→[拱腿步行](lessons/walker-arch-leg.md)；离线已验
 - Krunch：[计数](tech/TK-ACM-native-lifetime.md)/[快照](lessons/vs-krunch-voxel-remove.md)/[互卡](lessons/vs-collision-budget.md)；待验
