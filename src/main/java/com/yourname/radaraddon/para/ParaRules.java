@@ -21,6 +21,11 @@ public final class ParaRules {
     public static final long GAP_WAIT_MAX = 200;
     /** queue points along an entry's outward normal (K7), arrival radius at a station, margin around the hull (K2). */
     public static final double QUEUE_STEP = 1.5, ARRIVE = 1.0, DETOUR_MARGIN = 2.0;
+    /**
+     * An outside station counts if the ground is at most this far under its feet (a floor up on landing gear / a hovering
+     * hull: container taxi run 11-17, the floor 0.15 off the ground left no station at 1.1); the carrier lifts him the rest.
+     */
+    public static final double STATION_DROP = 1.6;
     /** world leg time limit, counting only ticks while the plane is not moving (K9). */
     public static final long WORLD_LEG_TICKS = 600;
     /** above this speed (m/s) nobody gets on or off, the world leg waits (TK-019 invariant 3). */

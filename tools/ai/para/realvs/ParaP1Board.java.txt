@@ -97,6 +97,11 @@ public final class ParaP1Board {
             switch (mode()) {
                 case "delete" -> delete(level, player, t);
                 case "steal" -> steal(level, player, t);
+                case "limits" -> limits(level, player, t);
+                case "save" -> save(level, player, t);
+                case "reload" -> reload(level, player, t);
+                case "unload" -> unload(level, player, t);
+                case "taxi" -> taxi(level, player, t);
                 default -> main(level, player, t);
             }
         } catch (Throwable ex) {
@@ -165,6 +170,7 @@ public final class ParaP1Board {
 
     // ------------------------------------------------------------------ shared steps
     static void common(ServerLevel level, ServerPlayer player, long t) {
+        if ("reload".equals(mode())) return;                                  // the saved world already has everything
         if (t == 20) {
             level.setDayTime(5000);
             level.setWeatherParameters(6000, 0, false, false);
@@ -429,6 +435,210 @@ public final class ParaP1Board {
             say("END steal");
             stop(level.getServer());
         }
+    }
+
+    // ------------------------------------------------------------------ save / reload / unload (acc. 9)
+    static String census(ServerLevel level) {
+        int n = 0, seated = 0, carrier = 0, foot = 0, out = 0;
+        java.util.Set<UUID> ids = new java.util.HashSet<>();
+        int dup = 0;
+        for (Entity e : level.getAllEntities()) {
+            if (!(e instanceof ParatrooperEntity tr) || !tr.isAlive()) continue;
+            n++;
+            if (!ids.add(tr.getUUID())) dup++;
+            if (tr.getVehicle() instanceof CrewSeatEntity) seated++;
+            else if (tr.getVehicle() instanceof ParaCarrierEntity) carrier++;
+            else {
+                foot++;
+                if (!ParaRules.inWorld(tr.getX(), tr.getZ())) out++;
+            }
+        }
+        return String.format(Locale.ROOT, "troopers %d (seated %d, on carriers %d, on foot %d, on foot in shipyard %d, duplicate UUIDs %d), carriers %d, orders %d",
+                n, seated, carrier, foot, out, dup, ParaCarrierTicker.size(), ParaBoarding.size());
+    }
+
+    static void save(ServerLevel level, ServerPlayer player, long t) {
+        if (t == 60) board(level, player, t);
+        if (t > 60 && t % 20 == 0) camera(player, level);
+        if (phase == 0 && boardAt >= 0 && seated(level) >= 2 && ParaCarrierTicker.size() >= 2) {
+            phase = 1;
+            say("BEFORE SAVE " + census(level));
+            cap("验收 9：有人已坐下、有人在载体上时存档退出：" + census(level));
+            stop(level.getServer());
+        }
+        if (phase == 0 && t > 60 + 20 * 60) {
+            say("save: never had 2 seated and 2 on carriers at once; " + census(level));
+            stop(level.getServer());
+        }
+    }
+
+    static void reload(ServerLevel level, ServerPlayer player, long t) {
+        if (t == 2 || t == 10 || t == 30 || t == 60 || t == 100) {
+            say("AFTER LOAD t=" + t + " " + census(level));
+            for (Entity e : level.getAllEntities()) if (e instanceof ParatrooperEntity tr) {
+                Vec3 w = wpos(tr);
+                say(String.format(Locale.ROOT, "  %s at (%.1f, %.1f, %.1f) vehicle %s world (%.1f, %.1f, %.1f)", tr.getStringUUID().substring(0, 8),
+                        tr.getX(), tr.getY(), tr.getZ(), tr.getVehicle() == null ? "none" : tr.getVehicle().getType().toShortString(),
+                        w == null ? 0 : w.x, w == null ? 0 : w.y, w == null ? 0 : w.z));
+            }
+        }
+        if (t == 100) cap("读档后 100 刻：" + census(level));
+        if (t == 120) {
+            say("END reload");
+            stop(level.getServer());
+        }
+    }
+
+    static Vec3 home;
+    static long farCheckAt;
+
+    static void unload(ServerLevel level, ServerPlayer player, long t) {
+        if (t == 60) board(level, player, t);
+        if (phase == 0 && boardAt >= 0 && ParaCarrierTicker.size() >= 2) {
+            phase = 1;
+            phaseAt = t;
+            home = player.position();
+            say("BEFORE LEAVING " + census(level));
+            player.getAbilities().flying = true;
+            player.onUpdateAbilities();
+            player.teleportTo(level, home.x + 2000, home.y + 40, home.z, 0f, 0f);
+            cap("验收 9 另一例：登机途中玩家走远 2000 格（机舱区块卸载）再回来");
+        }
+        if (phase == 1 && t == phaseAt + 200) {
+            say("AWAY " + census(level));
+            for (Entity e : level.getAllEntities()) if (e instanceof ParatrooperEntity tr)
+                say(String.format(Locale.ROOT, "  away: %s at (%.1f, %.1f, %.1f), player at (%.1f, %.1f, %.1f)", tr.getStringUUID().substring(0, 8),
+                        tr.getX(), tr.getY(), tr.getZ(), player.getX(), player.getY(), player.getZ()));
+            player.teleportTo(level, home.x, home.y + 10, home.z, 0f, 40f);
+            phase = 2;
+            phaseAt = t;
+        }
+        if (phase == 2 && (t == phaseAt + 20 || t == phaseAt + 80 || t == phaseAt + 160)) {
+            say("BACK t+" + (t - phaseAt) + " " + census(level));
+            if (t == phaseAt + 160) {
+                for (Entity e : level.getAllEntities()) if (e instanceof ParatrooperEntity tr)
+                    say(String.format(Locale.ROOT, "  back: %s at (%.1f, %.1f, %.1f) vehicle %s", tr.getStringUUID().substring(0, 8), tr.getX(), tr.getY(), tr.getZ(),
+                            tr.getVehicle() == null ? "none" : tr.getVehicle().getType().toShortString()));
+                // the one that followed the player out there: is it still there (one copy), not lost?
+                player.teleportTo(level, home.x + 2000, home.y + 40, home.z, 0f, 0f);
+                farCheckAt = t;
+            }
+        }
+        if (phase == 2 && farCheckAt > 0 && t == farCheckAt + 60) {
+            say("FAR AGAIN " + census(level));
+            for (Entity e : level.getAllEntities()) if (e instanceof ParatrooperEntity tr)
+                say(String.format(Locale.ROOT, "  far: %s at (%.1f, %.1f, %.1f)", tr.getStringUUID().substring(0, 8), tr.getX(), tr.getY(), tr.getZ()));
+            {
+                cap("回来 8 秒后：" + census(level));
+                say("END unload");
+                stop(level.getServer());
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ taxi (acc. 8b then 8a)
+    static ParaTaxiInducer taxiInd;
+    static int carriersWhileTaxiing;
+    static long taxi2At = -1;
+
+    static void taxi(ServerLevel level, ServerPlayer player, long t) {
+        if (t == 55) {
+            taxiInd = new ParaTaxiInducer();
+            ((ServerShip) ship(level)).saveAttachment(ParaTaxiInducer.class, taxiInd);
+            taxiInd.speed = 2.5;
+            say("8b: taxiing at 2.5 m/s");
+        }
+        if (t == 75) {
+            board(level, player, t);
+            cap("验收 8b：飞机以 2.5 m/s 滑行时下 board → 世界段等待（不上载体、不计时）");
+        }
+        if (t > 60 && t % 20 == 0 && phase < 3) camera(player, level);
+        if (phase == 0 && t > 75 && t <= 75 + 200) carriersWhileTaxiing = Math.max(carriersWhileTaxiing, ParaCarrierTicker.size());
+        if (phase == 0 && t == 75 + 200) {
+            say(String.format(Locale.ROOT, "8b: after 10 s of taxiing (speed %.2f): carriers seen %d, orders %d, seated %d", taxiInd.lastSpeed, carriersWhileTaxiing, ParaBoarding.size(), seated(level)));
+            cap(String.format(Locale.ROOT, "滑行 10 s：上过载体 %d 人（应 0）、登机单 %d（都在等）", carriersWhileTaxiing, ParaBoarding.size()));
+            taxiInd.speed = 0;
+            phase = 1;
+            phaseAt = t;
+            cap("停车 → 伞兵继续上机");
+        }
+        if (phase == 1 && ParaCarrierTicker.size() >= 2) {
+            taxiInd.speed = 2.5;
+            phase = 2;
+            taxi2At = t;
+            say(String.format(Locale.ROOT, "8a: %d on carriers in the cabin, taxiing again at 2.5 m/s", ParaCarrierTicker.size()));
+            cap("验收 8a：已有人在机身段后飞机又滑行 2.5 m/s → 全部坐下，不掉出机舱");
+        }
+        if (phase == 2 && (seated(level) == 6 || t - taxi2At > 20 * 90)) {
+            phase = 3;
+            String pr = CrewTestClient.boardSummary();
+            say(String.format(Locale.ROOT, "TAXI seated %d/6 %.1f s after taxiing again (speed %.2f); client probe %s; breach %b; orders %d carriers %d",
+                    seated(level), (t - taxi2At) / 20.0, taxiInd.lastSpeed, pr, worldBreach, ParaBoarding.size(), ParaCarrierTicker.size()));
+            cap(String.format(Locale.ROOT, "滑行中 %d/6 坐下；客户端：%s；越界 %b", seated(level), pr, worldBreach));
+            taxiInd.speed = 0;
+            phaseAt = t;
+        }
+        if (phase == 3 && t == phaseAt + 40) {
+            say("END taxi");
+            stop(level.getServer());
+        }
+    }
+
+    // ------------------------------------------------------------------ limits (acc. 11)
+    static int alive(ServerLevel level) {
+        return troops(level).size();
+    }
+
+    static void limits(ServerLevel level, ServerPlayer player, long t) {
+        if (t == 60) {
+            int a0 = alive(level);
+            int r17 = ParaCommands.spawn(player, 17);
+            say("spawn 17 -> " + r17 + " (alive " + a0 + " -> " + alive(level) + ")");
+            int before = alive(level);
+            int rc = level.getServer().getCommands().performPrefixedCommand(player.createCommandSourceStack().withPermission(0), "radar_para spawn 1");
+            say("non-admin '/radar_para spawn 1' -> result " + rc + ", alive " + before + " -> " + alive(level));
+            cap(String.format(Locale.ROOT, "验收 11：spawn 17 → %d（应 0，被拒）；非管理员 spawn 1 → 存活 %d → %d（应不变）", r17, before, alive(level)));
+        }
+        if (t == 70) {
+            int a = alive(level);
+            int s1 = ParaCommands.spawn(player, 16), s2 = ParaCommands.spawn(player, 16), s3 = ParaCommands.spawn(player, 16);
+            int full = ParaCommands.spawn(player, 16);
+            int fit = ParaCommands.spawn(player, 64 - alive(level));
+            say(String.format(Locale.ROOT, "fill: %d + %d + %d + %d (16 more refused when full: %d) + fit %d -> alive %d", a, s1, s2, s3, full, fit, alive(level)));
+            int over = ParaCommands.spawn(player, 1);
+            say("at 64 alive: spawn 1 -> " + over);
+            cap(String.format(Locale.ROOT, "全服存活上限：刷到 %d 后再刷 1 → %d（应 0）；计数口径 = 已加载伞兵", alive(level), over));
+        }
+        if (t == 80) {
+            // three of them belong to someone else: clear removes only the caller's own
+            UUID other = UUID.randomUUID();
+            int k = 0;
+            for (ParatrooperEntity tr : troops(level)) if (k++ < 3) tr.setOwner(other);
+            int n = ParaCommands.clear(player);
+            int left = alive(level);
+            int othersLeft = 0;
+            for (ParatrooperEntity tr : troops(level)) if (other.equals(tr.owner())) othersLeft++;
+            say("clear by the player -> removed " + n + ", left " + left + " (others' " + othersLeft + ")");
+            cap(String.format(Locale.ROOT, "clear 只清自己的：清掉 %d，剩 %d（都是别人的 %d）", n, left, othersLeft));
+            for (ParatrooperEntity tr : troops(level)) tr.discard();
+        }
+        if (t == 90) {
+            int n = ParaCommands.spawn(player, 6);
+            say("spawn 6 for the stop check -> " + n);
+        }
+        if (t == 100) board(level, player, t);
+        if (t > 100 && phase == 0 && ParaCarrierTicker.size() >= 2) {
+            phase = 1;
+            say(String.format(Locale.ROOT, "stopping the server mid-boarding: orders %d, carriers %d", ParaBoarding.size(), ParaCarrierTicker.size()));
+            cap("停服时登机单 / 载体表应清空（看日志 AFTER STOP 行）");
+            stop(level.getServer());
+        }
+    }
+
+    @SubscribeEvent(priority = net.minecraftforge.eventbus.api.EventPriority.LOWEST)
+    public static void afterStop(net.minecraftforge.event.server.ServerStoppedEvent e) {
+        if (!on()) return;
+        say(String.format(Locale.ROOT, "AFTER STOP orders %d carriers %d", ParaBoarding.size(), ParaCarrierTicker.size()));
     }
 
     static void cap(String s) {

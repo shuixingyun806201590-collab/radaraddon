@@ -117,7 +117,7 @@ public final class ParaBoarding {
             Vec3 w = world(ship, snap, s[0] + 0.5, s[1], s[2] + 0.5);
             if (w == null || !ParaRules.inWorld(w.x, w.z)) continue;
             Vec3 g = CrewSeats.stand(level, w.x, w.y, w.z);
-            boolean ok = g != null && w.y - g.y <= 1.1 && g.y - w.y <= 0.6;
+            boolean ok = g != null && w.y - g.y <= ParaRules.STATION_DROP && g.y - w.y <= 0.6;
             if (ok) out.add(s);
             log("entry (%d,%d,%d) station (%d,%d,%d) world (%.1f, %.1f, %.1f) ground %s: %s", en.x, en.y, en.z, s[0], s[1], s[2], w.x, w.y, w.z,
                     g == null ? "none" : String.format(java.util.Locale.ROOT, "%.1f", g.y), ok ? "ok" : "no");
@@ -377,7 +377,7 @@ public final class ParaBoarding {
         Vec3 sw = stationWorld(o, ship);
         if (sw == null || moving || q > 0 || entryBusy) return;
         Vec3 me = t.position();
-        if (Math.hypot(sw.x - me.x, sw.z - me.z) <= ParaRules.ARRIVE && Math.abs(sw.y - me.y) <= 1.5) startCarrier(level, t, o, ship, now);
+        if (Math.hypot(sw.x - me.x, sw.z - me.z) <= ParaRules.ARRIVE && Math.abs(sw.y - me.y) <= ParaRules.STATION_DROP + 0.4) startCarrier(level, t, o, ship, now);
     }
 
     /** On the carrier at the route's first cell (the station boarding, the seat leaving). */
