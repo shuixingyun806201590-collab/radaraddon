@@ -3,6 +3,8 @@
 # (-Dgiant.test=true) builds, forms, drives, fires, jams, breaks and re-forms the gun; screenshots giant-*.png.
 # Env: RG. Optional GIANT_VIDEO=1 records $RG/giantimpl.mp4; GIANT_MOUNT=1 runs the CBC cannon mount scenario (M0-M7) instead;
 # GIANT_PROBE=1 logs barrel / round angles as the client draws them (mount scenario).
+# GIANT_AUDIO=1: the game's sound goes to $RG/giant_audio.wav (OpenAL Soft's wave-file output, real time; the container has no
+# sound card), master volume on; the video start time goes to $RG/video_start.txt so mux_audio.sh can line the two up.
 RG=${RG:?}
 cd $RG/game
 if [ -n "$GIANT_RELOAD" ]; then              # second run on the world the first run saved
@@ -30,18 +32,25 @@ soundCategory_master:0.0
 fov:0.25
 guiScale:2
 OPT
+[ -n "$GIANT_AUDIO" ] && sed -i "s/^soundCategory_master:.*/soundCategory_master:1.0/" options.txt
 RELOAD=; [ -n "$GIANT_RELOAD" ] && RELOAD=" -Dgiant.reload=true"
 [ -n "$GIANT_MOUNT" ] && RELOAD="$RELOAD -Dgiant.mount=true"
 [ -n "$GIANT_PROBE" ] && RELOAD="$RELOAD -Dgiant.probe=true"     # angles to giant-angles.log (GiantAngleProbe)
 [ -n "$GIANT_LAYOUT" ] && RELOAD="$RELOAD -Dgiant.layout=$GIANT_LAYOUT"   # side_back: feeder on the side, magazine side + behind
 sed -e "s/-Dlance.test=true/-Dgiant.test=true$RELOAD/" -e 's/-Dlance.end=[^ ]*//' -e 's/quickPlaySingleplayer lance/quickPlaySingleplayer giant/' $RG/launch.sh > $RG/launch-giant.sh
 export JAVA_TOOL_OPTIONS=
+if [ -n "$GIANT_AUDIO" ]; then
+  printf '[general]\ndrivers = wave\n[wave]\nfile = %s\n' "$RG/giant_audio.wav" > $RG/alsoft.conf
+  export ALSOFT_CONF=$RG/alsoft.conf
+  rm -f $RG/giant_audio.wav
+fi
 Xvfb :97 -screen 0 1280x720x24 -nolisten tcp > $RG/xvfb.log 2>&1 &
 XPID=$!
 sleep 2
 if [ -n "$GIANT_VIDEO" ]; then
   ffmpeg -y -loglevel error -f x11grab -video_size 1280x720 -framerate 10 -i :97 -c:v libx264 -preset veryfast -crf 26 -pix_fmt yuv420p $RG/giantimpl.mp4 > $RG/ffmpeg.log 2>&1 &
   FPID=$!
+  date '+%H:%M:%S.%N' > $RG/video_start.txt
 fi
 DISPLAY=:97 LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe timeout ${GIANT_TIMEOUT:-480} bash $RG/launch-giant.sh > $RG/run.out 2>&1
 echo "exit $?"

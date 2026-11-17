@@ -58,5 +58,9 @@ GIANT_RELOAD=1 bash tools/ai/rotary/realgame/giantimpl/run.sh.txt   # 接着读�
 GIANT_MOUNT=1 bash tools/ai/rotary/realgame/giantimpl/run.sh.txt    # P2 CBC 火炮底座（M0–M7）
 GIANT_MOUNT=1 GIANT_RELOAD=1 bash tools/ai/rotary/realgame/giantimpl/run.sh.txt   # 接着读（R2）
 GIANT_MOUNT=1 GIANT_PROBE=1 bash tools/ai/rotary/realgame/giantimpl/run.sh.txt    # 另写 giant-angles.log：客户端画的炮管 / 弹头 / 航迹仰角
+GIANT_MOUNT=1 GIANT_VIDEO=1 GIANT_AUDIO=1 bash tools/ai/rotary/realgame/giantimpl/run.sh.txt   # 连声音一起录
+```
+容器没有声卡。`GIANT_AUDIO=1` 让游戏用 OpenAL Soft 的“写 wav 文件”输出（`ALSOFT_CONF`，`drivers = wave`，按实时速度写），主音量开到 1，声音写到 `$RG/giant_audio.wav`；录像开始时间记在 `$RG/video_start.txt`。合成：声音相对录像的偏移 = `latest.log` 里 `OpenAL initialized on device Wave File Writer` 的时间 − 录像开始时间（11-17 实测 25.69 s，第一声炮响比画面闪光晚约 0.2 s，用 25.6 s），`ffmpeg -i 录像 -itsoffset 偏移 -i giant_audio.wav -map 0:v -map 1:a`。
+```
 ```
 运行时会把 `mods/` 里别的测试 jar（如 `giantshow.jar`）先挪开，跑完放回。跑的时候别改 `run.sh.txt`：bash 边跑边读脚本，改了收尾会出错（挪开的 jar 回不来、录像不收尾），要改先复制一份再跑。
