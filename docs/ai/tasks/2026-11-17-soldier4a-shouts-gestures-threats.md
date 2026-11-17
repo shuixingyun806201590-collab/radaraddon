@@ -249,7 +249,7 @@
 - **离线测试**：
   - `python tools/ai/test_soldier_rules.py`：15571 项通过、0 失败；28 个变异体全部被杀（含修好的 9、16 和新增的 21–27）；S8 前的基线合同照常失败。
   - 回归：旧 `SoldierPose`（b76003c7）上 `clamp(7) = 0 FAIL`，新代码 `= 7 PASS`。
-  - SIEGE：`test_siege_air_entry` / `air_trace` / `glue` / `hud_cache` / `rules` 全过。`test_siege_tank_rebuild` 编译失败（`CampaignGroundTanks` 找不到 `CampaignContestGround`），在基线 b76003c7 上一样失败，是已有问题、与本卡无关，已报整合会话。
+  - SIEGE：`test_siege_air_entry` / `air_trace` / `glue` / `hud_cache` / `rules` / `tanks`（4503 项）全过。`test_siege_tank_rebuild` 编译失败（`CampaignGroundTanks` 找不到 `CampaignContestGround`），在基线 b76003c7 上一样失败，是已有问题、与本卡无关，已报整合会话。
 - **游戏内运行**：待验。需要能构建完整 jar 的机器按 `tools/ai/soldier/realgame/README.md` 跑：喊话、TNT、CBC 走哪个分支、低空飞机、spark 改动前后各 3 次。`RAYS_PER_TICK` 先保持 48，按实跑的 P95 再定。
 
 ## 7 风险与未知
