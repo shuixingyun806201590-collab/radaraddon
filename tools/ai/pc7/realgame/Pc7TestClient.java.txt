@@ -1,0 +1,34 @@
+package com.yourname.radaraddon.selftest;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+/** PC-7 A11b: screenshots the driver asks for; quits when it is done. */
+@Mod.EventBusSubscriber(modid = "radaraddon", value = Dist.CLIENT)
+public final class Pc7TestClient {
+	static int quitIn = -1;
+
+	@SubscribeEvent
+	public static void onClientTick(TickEvent.ClientTickEvent e) {
+		if (!Pc7Test.ON || e.phase != TickEvent.Phase.END) {
+			return;
+		}
+		Minecraft mc = Minecraft.getInstance();
+		mc.options.hideGui = true;
+		String s = Pc7Test.shot;
+		if (s != null && mc.level != null) {
+			Pc7Test.shot = null;
+			Screenshot.grab(mc.gameDirectory, s + ".png", mc.getMainRenderTarget(), m -> System.out.println("[PC7] screenshot " + m.getString()));
+		}
+		if (Pc7Test.done && quitIn < 0) {
+			quitIn = 40;
+		}
+		if (quitIn > 0 && --quitIn == 0) {
+			mc.stop();
+		}
+	}
+}

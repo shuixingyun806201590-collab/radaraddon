@@ -51,6 +51,11 @@ public final class StaticLineMath {
 	/** What a jump light near the cable shows: none, red, green. */
 	public static final int LIGHT_NONE = 0, LIGHT_RED = 1, LIGHT_GREEN = 2;
 
+	/** PC-7: the lights round a cable, one more read: any green - green; else any light - red; none - none. */
+	public static int lightWith(int sofar, boolean green) {
+		return green || sofar == LIGHT_GREEN ? LIGHT_GREEN : LIGHT_RED;
+	}
+
 	/** Where the snap rides on the cable: the jumper's coordinate along it, kept between its ends {@code lo}..{@code hi}. */
 	public static double snap(double lo, double hi, double x) {
 		if (!Double.isFinite(x)) {

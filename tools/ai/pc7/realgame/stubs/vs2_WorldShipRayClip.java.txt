@@ -1,0 +1,10 @@
+package com.yourname.radaraddon.vs2;
+import net.minecraft.world.level.ClipContext; import net.minecraft.world.level.Level; import net.minecraft.world.phys.BlockHitResult; import net.minecraft.world.phys.HitResult; import net.minecraft.world.phys.Vec3;
+/** PC-7 compile/run stub: world blocks only (no ships), through vanilla clip. */
+public class WorldShipRayClip {
+    public static BlockHitResult clipFluid(Level level, Vec3 from, Vec3 to) { return level.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.ANY, null)); }
+    public static WorldShipRayHit clip(Level level, Vec3 from, Vec3 to, long skipShipId) {
+        BlockHitResult h = level.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, null));
+        return h.getType() == HitResult.Type.MISS ? new WorldShipRayHit(to, WorldShipRayKind.MISS, -1L, null) : new WorldShipRayHit(h.getLocation(), WorldShipRayKind.BLOCK, -1L, h.getBlockPos());
+    }
+}

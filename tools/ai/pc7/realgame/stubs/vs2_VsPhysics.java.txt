@@ -1,0 +1,28 @@
+package com.yourname.radaraddon.vs2;
+import net.minecraft.core.BlockPos; import net.minecraft.world.level.Level; import net.minecraft.world.phys.AABB; import net.minecraft.world.phys.Vec3; import javax.annotation.Nullable;
+/** PC-7 compile stub: the members the parachute code calls, same signatures, no VS. */
+public class VsPhysics {
+   @Nullable public static Object entityShip(net.minecraft.world.entity.Entity entity) { return null; }
+   @Nullable public static Object shipAt(Level level, BlockPos pos) { return null; }
+   public static long shipId(@Nullable Object ship) { return -1L; }
+   public static double inertiaMass(@Nullable Object ship) { return 0; }
+   public static Vec3 worldPos(@Nullable Object ship) { return null; }
+   public static boolean isLiveLevel(Level level) { return true; }
+   public static AABB worldBounds(Object ship) { return null; }
+   public static boolean isShipyardBlock(Level level, BlockPos pos) { return false; }
+   public static AABB localBounds(Object ship) { return null; }
+   public static Vec3 linearVelocity(@Nullable Object ship) { return Vec3.ZERO; }
+   public static Vec3 angularVelocity(@Nullable Object ship) { return Vec3.ZERO; }
+   public static boolean clearShipDrag(net.minecraft.world.entity.Entity e) { return false; }
+   public static Vec3 pointVelocity(Object ship, Vec3 worldPoint) { return Vec3.ZERO; }
+   @Nullable public static Vec3 pointToWorld(Object ship, Vec3 local, boolean render) { return local; }
+   @Nullable public static Vec3 pointToLocal(Object ship, Vec3 world, boolean render) { return world; }
+   @Nullable public static Vec3 directionToWorld(Object ship, Vec3 local, boolean render) { return local; }
+   @Nullable public static Vec3 directionToLocal(Object ship, Vec3 world, boolean render) { return world; }
+   public static boolean wake(@Nullable Object ship) { return false; }
+   public static Object attachApplier(@Nullable Object ship) { return null; }
+   public static void applyForce(@Nullable Object ship, Vec3 forceNewtons) {}
+   public static void applyForce(@Nullable Object ship, @Nullable Object applier, Vec3 forceNewtons) {}
+   public static void applyTorque(@Nullable Object ship, @Nullable Object applier, Vec3 torque) {}
+   public static void applyTorque(@Nullable Object ship, Vec3 torque) {}
+}

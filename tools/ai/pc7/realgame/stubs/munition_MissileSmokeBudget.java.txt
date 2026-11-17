@@ -1,0 +1,5 @@
+package com.yourname.radaraddon.munition;
+public class MissileSmokeBudget {
+    public static boolean tryReserve(Object level, long tick, int emitterId, double x, double y, double z, int count, int lifetime) { return true; }
+    public static boolean tryReserve(Object level, long tick, java.util.UUID emitterId, double x, double y, double z, int count, int lifetime) { return true; }
+}
