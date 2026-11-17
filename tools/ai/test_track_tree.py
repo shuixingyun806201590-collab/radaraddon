@@ -53,6 +53,7 @@ def static_checks(crush):
                 "判定（TrackCrushPlan / TreeScan）只读世界接口、不写方块"))
     svc = (SRC / "vehicle/wheel/TrackCrushService.java").read_text(encoding="utf-8")
     fs = (tree / "TreeFellService.java").read_text(encoding="utf-8")
+    out.append(("TreeFellService.cellAllowance(tick)" in svc and "budget[1] -= s.size();" in plan and "CELLS_PER_TICK = 300" in fs, "审查 L2：判定按剩余格数认树、认了扣整棵，预算 300 格（≈ 6 ms）"))
     out.append(("TreeFellService.allowance(tick)" in svc and "TreeFellService.start(level, f.shape()" in svc and "CampaignScars.noteBreak(level, p, st)" in svc,
                 "主线程 TrackCrushService：判定带全服推树预算、照 plan.fells 推树、拆前记战役疤"))
     out.append(("FLAGS_SURFACE" in fs and "FLAGS_INNER" in fs and "Block.UPDATE_KNOWN_SHAPE" in fs and "level.addFreshEntity(e)" in fs

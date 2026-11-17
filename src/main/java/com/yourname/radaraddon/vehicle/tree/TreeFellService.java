@@ -26,17 +26,19 @@ import net.minecraftforge.fml.common.Mod;
  * 藤蔓照原版脱落；RD-3 第七轮：清树叶不通知邻格会留悬空树冠）。树里面的格不做邻居更新，大树省掉几万次无用更新。含水树叶（红树林）留下水；
  * 蜂巢先放出蜜蜂。
  * <p>
- * 预算：每服务端 tick 至多 {@link #FELLS_PER_TICK} 棵、{@link #CELLS_PER_TICK} 格（大片林子一 tick 推不完的下一 tick 再推，车在那之前
- * 被树挡一下）。{@link #allowance} 给判定方（{@code TrackCrushPlan}）用。
+ * 预算：每服务端 tick 至多 {@link #FELLS_PER_TICK} 棵、约 {@link #CELLS_PER_TICK} 格（大片林子一 tick 推不完的下一 tick 再推，车在那之前
+ * 被树挡一下）。{@link #allowance} / {@link #cellAllowance} 给判定方（{@code TrackCrushPlan}）用。
  */
 @Mod.EventBusSubscriber(modid = "radaraddon")
 public final class TreeFellService {
 	public static final int FELLS_PER_TICK = 4;
 	/**
-	 * 每 tick 格数预算（真机实测拿方块 + 生成约 0.023 ms / 格：1500 格 ≈ 3.5 ms）。超过后这一 tick 不再给新的树（{@link #allowance} = 0）；
-	 * 已经判定好的那棵照推（一 tick 至多超出一棵），不会出现"判定说倒了、执行时不倒"。
+	 * 每 tick 格数预算。真机分项（400 棵林子、平均每棵 74 格）：识别 0.49 + 拿方块 0.61 + 生成 0.43 ms / 棵 ≈ 0.02 ms / 格 → 300 格 ≈ 6 ms。
+	 * 判定方（{@code TrackCrushPlan} 按 {@link #cellAllowance}、巨型 {@link #fellAt} 按 {@link #allowance}）在预算 &gt; 0 时才认下一棵、认完扣掉整棵格数，
+	 * 所以每个判定方一 tick 至多超出一棵（一棵大树本身超预算时也照推，不会永远推不动）；{@link #start} 只按棵数拒。
+	 * （审查 L2：原 12000 格 ≈ 240 ms、1500 格 ≈ 30 ms，注释里的估算算错了。）
 	 */
-	public static final int CELLS_PER_TICK = 1500;
+	public static final int CELLS_PER_TICK = 300;
 	/** 树里面的格：只同步客户端（2）+ 不做形状更新（16）。外表面：3（通知邻居 + 同步客户端）。 */
 	public static final int FLAGS_INNER = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE, FLAGS_SURFACE = Block.UPDATE_ALL;
 
@@ -59,6 +61,12 @@ public final class TreeFellService {
 	public static synchronized int allowance(long tick) {
 		roll(tick);
 		return cellsThisTick >= CELLS_PER_TICK ? 0 : Math.max(0, FELLS_PER_TICK - fellsThisTick);
+	}
+
+	/** 这一 tick 还剩多少格预算（≤ 0 = 不再认新的树）。 */
+	public static synchronized int cellAllowance(long tick) {
+		roll(tick);
+		return CELLS_PER_TICK - cellsThisTick;
 	}
 
 	private static void roll(long tick) {

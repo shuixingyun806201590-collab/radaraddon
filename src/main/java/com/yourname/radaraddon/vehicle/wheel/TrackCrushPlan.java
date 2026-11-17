@@ -77,12 +77,21 @@ public final class TrackCrushPlan {
 		return plan(w, q, tick, list, nowNanos, shipTop, shape, pose, TREES_PER_PLAN);
 	}
 
-	/** 同上，TC-1 {@code treeBudget} = 这次至多认几棵树（全服每 tick 预算）。 */
+	/** 同上，TC-1 {@code treeBudget} = 这次至多认几棵树（全服每 tick 预算），格数不限。 */
 	public static TrackCrushPlan plan(TrackCrushWorld w, TrackCrushQueue q, long tick, List<TrackCrushCandidate> list, long nowNanos,
 			double shipTop, TrackHullShape shape, WheelBodyState pose, int treeBudget) {
+		return plan(w, q, tick, list, nowNanos, shipTop, shape, pose, treeBudget, Integer.MAX_VALUE);
+	}
+
+	/**
+	 * 同上，TC-1 审查 L2 再加 {@code cellBudget} = 这次还能推多少格（{@code TreeFellService.cellAllowance}）：剩余 &gt; 0 才认下一棵，认了扣掉整棵格数
+	 * （一次至多超出一棵）。
+	 */
+	public static TrackCrushPlan plan(TrackCrushWorld w, TrackCrushQueue q, long tick, List<TrackCrushCandidate> list, long nowNanos,
+			double shipTop, TrackHullShape shape, WheelBodyState pose, int treeBudget, int cellBudget) {
 		List<int[]> breaks = new ArrayList<>();
 		List<TreeFall> fells = new ArrayList<>();
-		int[] trees = {treeBudget};
+		int[] trees = {treeBudget, cellBudget};
 		if (w == null || q == null || list == null || list.isEmpty()) return new TrackCrushPlan(breaks, null, 0, 0, false);
 		List<double[]> order = new ArrayList<>(list.size());
 		for (int i = 0; i < list.size(); i++) {
@@ -221,7 +230,7 @@ public final class TrackCrushPlan {
 		if (gone.contains(TrackCrush.key(b[0], b[1], b[2])) || tw.part(b[0], b[1], b[2]) != TreePart.LOG) return TREE_WALL;
 		long key = TrackCrush.key(b[0], b[1], b[2]);
 		if (q.cooling(key, tick)) return TREE_HELD;
-		if (budget[0] <= 0) return TREE_HELD;   // 这一 tick 全服推树预算用完：下一 tick 再判（不冷却）
+		if (budget[0] <= 0 || budget[1] <= 0) return TREE_HELD;   // 这一 tick 全服推树预算（棵数 / 格数）用完：下一 tick 再判（不冷却）
 		TreeShape s = TreeScan.scan(tw, b[0], b[1], b[2], c.giant() ? TreeLimits.GIANT : TreeLimits.NORMAL);
 		if (s.status == TreeShape.NOT_NATURAL || s.status == TreeShape.NOT_LOG) return TREE_WALL;
 		budget[0]--;
@@ -239,6 +248,7 @@ public final class TrackCrushPlan {
 		for (int i = 0; i + 3 < s.cells.length; i += 4) gone.add(TrackCrush.key(s.cells[i], s.cells[i + 1], s.cells[i + 2]));
 		double push = TreeFell.omega0(ut, TreeFell.minSpeed(s, c.mass(), tier.massMax()));
 		fells.add(new TreeFall(s, dir[0], dir[1], push, ut, verdict.cost(), c.giant()));
+		budget[1] -= s.size();
 		return TREE_FELL;
 	}
 

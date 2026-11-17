@@ -95,7 +95,8 @@ public final class TrackCrushService {
 		VsWheelInducer ind = VsPhysics.wheelControllerIfPresent(ship);
 		// G R2：判定 / 墙段 / 冷却都在纯 Java 的 TrackCrushPlan（离线仿真同一份），这里只照着拆
 		TrackCrushPlan plan = TrackCrushPlan.plan(new TrackCrushLevel(level), q, tick, list, System.nanoTime(), box == null ? Double.NaN : box.maxY,
-				ind == null ? null : ind.hullShape(), ind == null ? null : ind.lastState(), TreeFellService.allowance(tick));
+				ind == null ? null : ind.hullShape(), ind == null ? null : ind.lastState(), TreeFellService.allowance(tick),
+				TreeFellService.cellAllowance(tick));
 		for (int[] c : plan.breaks) {
 			BlockPos p = new BlockPos(c[0], c[1], c[2]);
 			CampaignScars.noteBreak(level, p, level.getBlockState(p));

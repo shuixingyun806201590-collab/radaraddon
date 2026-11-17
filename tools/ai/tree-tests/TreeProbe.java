@@ -366,6 +366,17 @@ public class TreeProbe {
 		TrackCrushPlan p8b = TrackCrushPlan.plan(w8, q8, 101, three, 1_000_000_000L, 4.0, null, null, 2);
 		check(p8b.fells.size() == 1, "P8 下一 tick 第三棵照推（没被冷却）");
 		TrackCrushQueue.forget(ship);
+		// 审查 L2：格数预算——剩余 > 0 才认下一棵，认了扣整棵（一次至多超一棵）
+		TreeTestWorld w10 = TreeTestWorld.flat(60);
+		w10.oak(-6, 1, 5, 5);
+		w10.oak(0, 1, 5, 5);
+		w10.oak(6, 1, 5, 5);
+		TrackCrushQueue q10 = TrackCrushQueue.forShip(ship);
+		TrackCrushPlan p10 = TrackCrushPlan.plan(w10, q10, 100, three, 1_000_000_000L, 4.0, null, null, 3, 10);
+		check(p10.fells.size() == 1 && p10.held, "P10 格数预算 10（不到一棵）：照推第一棵、后两棵这一 tick 顶着（fells " + p10.fells.size() + "）");
+		TrackCrushPlan p10b = TrackCrushPlan.plan(w10, q10, 101, three, 1_000_000_000L, 4.0, null, null, 3, 0);
+		check(p10b.fells.isEmpty() && p10b.breaks.isEmpty(), "P10 格数预算 0：一棵也不认、也不拆树干");
+		TrackCrushQueue.forget(ship);
 		// 审查 H1：贴着树冠的原木栅栏照碾墙（基线行为），不当成推不倒的树
 		TreeTestWorld w9 = TreeTestWorld.flat(40);
 		w9.oak(-3, 1, 7, 5);
