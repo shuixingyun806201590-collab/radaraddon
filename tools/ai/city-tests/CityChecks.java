@@ -125,6 +125,13 @@ public final class CityChecks {
     /** The towns' seed (dev: CITY_SEED gives another town on the same site). */
     static final long SEED = System.getenv("CITY_SEED") != null ? Long.parseLong(System.getenv("CITY_SEED")) : 1234;
     /** A scene's town's seed: the capital its own (as zone 0 has in the campaign, so it is not the plain town's twin), the rest SEED. */
+    /**
+     * CITY-46: CITY_VERSION=N plans every scene as planner version N laid it (0: the current). A rule the current geometry makes
+     * hold by itself is checked where it still decides: v51's blocks are as wide as the department store, flanked by side streets
+     * on both hands, so its corner rule (mutation 62) is caught on the v50 capital.
+     */
+    static final int PLAN_VERSION = Integer.parseInt(System.getenv().getOrDefault("CITY_VERSION", "0"));
+
     static long seedOf(String scene) {
         return scene.equals("capital") ? SEED ^ 0xC17L : SEED;
     }
@@ -156,6 +163,7 @@ public final class CityChecks {
             sp.province = PROVINCE.getOrDefault(s.name, -1);   // CITY-11: every province and every kind of town among the scenes
             if (s.name.equals("capital")) { sp.radius = CityParams.CAPITAL_RADIUS; sp.capital = true; }   // CITY-21
             sp.climate = CityNature.climate(s.name);          // CITY-36: by the scene's name (temperate but for mc-desert and the like)
+            if (PLAN_VERSION > 0) CityPlanner.forVersion(sp, PLAN_VERSION);   // CITY-46: the scenes as an older planner laid them
             long t0 = System.nanoTime();
             CityPlan plan = CityPlanner.plan(s, sp, s.cx, s.cz, s.entry, seedOf(s.name));
             long ms = (System.nanoTime() - t0) / 1_000_000;
