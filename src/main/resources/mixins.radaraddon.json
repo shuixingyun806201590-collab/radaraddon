@@ -62,6 +62,7 @@
         "vs.MixinShipAssemblerItemIndustry",
         "vs.MixinShipCreatorItemIndustry",
         "vs.MixinQueryableShipDataRemoveSafe",
+        "vs.MixinVsServerDeleteShip",
         "vs.MixinGameTickForceApplier",
         "vs.MixinKrunchQueuedSnapshot",
         "vs.MixinKrunchVoxelChunkCloseSafe",

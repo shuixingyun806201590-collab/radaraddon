@@ -1,0 +1,106 @@
+package com.yourname.radaraddon.crew;
+
+/**
+ * CREW-P1: every number of the crew NPC system in one place (PL-020 Q3/Q4 recommendations; the user has not fixed them one by one,
+ * changing a value means changing it here only). Pure: no Minecraft types, so the offline harness compiles it as is.
+ */
+public final class CrewRules {
+    private CrewRules() {}
+
+    /** Recruiting: one crew member per player every 30 s, at most 6 alive per player. */
+    public static final long RECRUIT_COOLDOWN_TICKS = 600;
+    public static final int MAX_CREW_PER_PLAYER = 6;
+
+    /** Code review 2: what happens to an owned crew member entering a world. The entity is the truth (TK-018 #0). */
+    public static final int JOIN_KEEP = 0, JOIN_READD = 1, JOIN_REMOVE = 2;
+
+    /**
+     * On the roster -> keep. Dismissed while unloaded -> remove. Otherwise the roster lost it (saved before the roster, server
+     * crashed): back onto the roster if the owner has room, else removed (the cap holds).
+     */
+    public static int joinVerdict(boolean onRoster, boolean dismissed, int rosterCount) {
+        if (dismissed) return JOIN_REMOVE;
+        if (onRoster) return JOIN_KEEP;
+        return rosterCount < MAX_CREW_PER_PLAYER ? JOIN_READD : JOIN_REMOVE;
+    }
+
+    /** Boarding: walk to the vehicle side for at most 20 s; then board directly if within 8 m of the seat, else give up. */
+    public static final long WALK_TIMEOUT_TICKS = 400;
+    public static final double DIRECT_BOARD_RADIUS = 8.0;
+    /** A seat reservation lives 30 s. */
+    public static final long RESERVATION_TICKS = 600;
+    /** No boarding while the vehicle moves faster than this (m/s). */
+    public static final double BOARD_MAX_SPEED = 1.0;
+    /** Pause at the vehicle side before sitting (the "climb"). */
+    public static final long CLIMB_TICKS = 10;
+    /** Arrived at the approach point: horizontal distance and height difference. */
+    public static final double ARRIVE_HORIZONTAL = 1.5;
+    public static final double ARRIVE_HEIGHT = 2.0;
+    /** The approach point sits this far outside the vehicle's world box. */
+    public static final double APPROACH_MARGIN = 2.0;
+
+    /** Following the owner. */
+    public static final double FOLLOW_STOP = 3.0;
+    public static final double FOLLOW_START = 6.0;
+    public static final double FOLLOW_TELEPORT = 32.0;
+
+    /** TAOV crew picked by the NPC tool: only within their own follow range (BaseCrewNpc FOLLOW_RANGE 32). */
+    public static final double TAOV_PICK_RADIUS = 32.0;
+
+    /** Seat entity: self check every 20 t; two consecutive misses kill the rider; an empty seat entity goes after 100 t. */
+    public static final int SEAT_CHECK_INTERVAL = 20;
+    public static final int SEAT_MISSES_TO_DIE = 2;
+    /** Code review 1: after the seat block left its cell (moving=false), the seat entity probes every tick this long. */
+    public static final int SEAT_PROBE_TICKS = 10;
+    public static final int EMPTY_SEAT_DISCARD_TICKS = 100;
+    /** Relocation: a same-id seat counts as "this seat, moved" only this close (plus how far the vehicle could have gone). */
+    public static final double RELOCATE_BASE = 3.0;
+    /**
+     * After the ship under a seat is deleted (VS deleteShip hook, or the polling fallback noticing it): this long the seat waits
+     * for a same-id seat to appear in the world (a disassembly putting the blocks back) without counting misses; then the riders
+     * get off alive (card 3.3b; nobody dies because a ship was deleted).
+     */
+    public static final long SHIP_GONE_GRACE_TICKS = 40;
+
+    /** Same bound as CampaignIntel.inWorld (package-private there): beyond it a point is a shipyard point. */
+    public static final double WORLD_LIMIT = 2.7e7;
+
+    /** Damage a seated crew member ignores (vanilla damage type paths); everything else, genericKill included, goes through. */
+    private static final String[] SEATED_IMMUNE = {"in_wall", "cramming", "fall", "fly_into_wall"};
+
+    public static final int RECRUIT_OK = 0, RECRUIT_COOLDOWN = 1, RECRUIT_FULL = 2;
+
+    public static int recruitCode(long now, long lastRecruit, int alive) {
+        if (alive >= MAX_CREW_PER_PLAYER) return RECRUIT_FULL;
+        if (lastRecruit > 0 && now - lastRecruit < RECRUIT_COOLDOWN_TICKS && now >= lastRecruit) return RECRUIT_COOLDOWN;
+        return RECRUIT_OK;
+    }
+
+    public static boolean inWorld(double x, double z) {
+        return Double.isFinite(x) && Double.isFinite(z) && Math.abs(x) < WORLD_LIMIT && Math.abs(z) < WORLD_LIMIT;
+    }
+
+    public static boolean inWorld(double[] p) {
+        return p != null && p.length >= 3 && Double.isFinite(p[1]) && inWorld(p[0], p[2]);
+    }
+
+    /** "minecraft:in_wall" or "in_wall". */
+    public static boolean immuneWhileSeated(String damageTypeId) {
+        if (damageTypeId == null) return false;
+        String path = damageTypeId.startsWith("minecraft:") ? damageTypeId.substring(10) : damageTypeId;
+        for (String s : SEATED_IMMUNE) if (s.equals(path)) return true;
+        return false;
+    }
+
+    /** How far a moved seat may be from the reference point: 3 m plus how far the vehicle went since the reference was taken. */
+    public static double relocateThreshold(double lastSpeed, long ticksSinceReference) {
+        double v = Double.isFinite(lastSpeed) ? Math.max(0, lastSpeed) : 0;
+        long t = Math.max(0, ticksSinceReference);
+        return RELOCATE_BASE + v * t / 20.0;
+    }
+
+    public static double dist(double[] a, double[] b) {
+        double dx = a[0] - b[0], dy = a[1] - b[1], dz = a[2] - b[2];
+        return Math.sqrt(dx * dx + dy * dy + dz * dz);
+    }
+}

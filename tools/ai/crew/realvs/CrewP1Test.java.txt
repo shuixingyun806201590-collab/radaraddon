@@ -1,0 +1,229 @@
+package com.yourname.radaraddon.selftest;
+
+import com.yourname.radaraddon.crew.CrewBoarding;
+import com.yourname.radaraddon.crew.CrewContent;
+import com.yourname.radaraddon.crew.CrewMember;
+import com.yourname.radaraddon.crew.CrewOrders;
+import com.yourname.radaraddon.crew.CrewRecruit;
+import com.yourname.radaraddon.crew.CrewRoster;
+import com.yourname.radaraddon.crew.CrewSeatEntity;
+import com.yourname.radaraddon.crew.CrewSeats;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import org.valkyrienskies.core.util.datastructures.DenseBlockPosSet;
+import org.valkyrienskies.mod.common.assembly.ShipAssemblyKt;
+
+import java.io.FileWriter;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * CREW-P1 card 3.6-3 container scenarios (acceptance 5, 6, 7, 8e, 8j, 9), -Dcrew.p1=run1 | reload. Real crew code, real VS.
+ * run1: deck of 4 seats 10 blocks from the player; recruit 3 (cooldown cleared by reflection between recruits = time passing);
+ *   S5 all aboard on the ground; S6 assemble into a ship, all off, all aboard again; 8e crew stopRiding() by itself is refused;
+ *   8j the player takes the driver's seat (driver moves to the free 4th seat); S7 a seat set to air on the ship kills its rider;
+ *   a 4th crew member recruited and hit for 20 dies outside; the server saves and halts with the rest seated.
+ * reload: same world loaded again: report who is seated / following and the roster.
+ */
+@Mod.EventBusSubscriber(modid = "radaraddon")
+public final class CrewP1Test {
+    private CrewP1Test() {}
+
+    static volatile boolean stopped;
+    static long t0 = -1;
+    static BlockPos o;
+    static final List<BlockPos> deck = new ArrayList<>();
+    static final List<CrewMember> crew = new ArrayList<>();
+
+    @SubscribeEvent
+    public static void onServerTick(TickEvent.ServerTickEvent e) {
+        String mode = System.getProperty("crew.p1");
+        if (mode == null || stopped || e.phase != TickEvent.Phase.END) return;
+        MinecraftServer server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+        if (server == null || server.getPlayerList().getPlayers().isEmpty()) return;
+        ServerLevel level = server.overworld();
+        ServerPlayer player = server.getPlayerList().getPlayers().get(0);
+        if (t0 < 0) t0 = level.getGameTime();
+        long t = level.getGameTime() - t0;
+        try {
+            if (mode.equals("reload")) reload(level, player, t, server);
+            else run1(level, player, t, server);
+        } catch (Throwable ex) {
+            say("EXCEPTION t=" + t + ": " + ex);
+            for (StackTraceElement s : ex.getStackTrace()) say("   at " + s);
+            stopped = true;
+            server.halt(false);
+        }
+    }
+
+    static void run1(ServerLevel level, ServerPlayer player, long t, MinecraftServer server) throws Exception {
+        if (t == 40) {
+            int x = (int) Math.floor(player.getX()) + 10, z = (int) Math.floor(player.getZ());
+            o = new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z), z);
+            for (int i = 0; i < 5; i++) for (int k = 0; k < 3; k++) put(level, o.offset(i, 0, k), Blocks.OAK_PLANKS.defaultBlockState());
+            put(level, o.offset(1, 1, 1), CrewContent.SEAT_DRIVER.defaultBlockState());
+            put(level, o.offset(2, 1, 1), CrewContent.SEAT_GUNNER.defaultBlockState());
+            put(level, o.offset(3, 1, 1), CrewContent.SEAT_COMMANDER.defaultBlockState());
+            put(level, o.offset(2, 1, 2), CrewContent.SEAT_COMMANDER.defaultBlockState());
+            for (int i = 0; i < 3; i++) {
+                clearCooldown(server, player);
+                CrewRecruit.recruit(level, player);
+            }
+            for (UUID id : CrewRoster.get(server).crewOf(player.getUUID())) if (level.getEntity(id) instanceof CrewMember m) crew.add(m);
+            say("S5) recruited " + crew.size() + " (roster " + CrewRoster.get(server).count(player.getUUID()) + ")");
+        }
+        if (t == 80) say("S5) all aboard (ground): sent " + CrewBoarding.board(level, o.offset(1, 1, 1), CrewBoarding.callable(level, player, Vec3.atCenterOf(o)), player));
+        if (t == 400) {
+            say("S5) seated after 16 s: " + seated());
+            DenseBlockPosSet set = new DenseBlockPosSet();
+            for (BlockPos p : deck) set.add(p.getX(), p.getY(), p.getZ());
+            ShipAssemblyKt.createNewShipWithBlocks(o.offset(2, 1, 1), set, level);
+            say("S6) assembled the deck into a VS ship");
+        }
+        if (t == 480) {
+            say("S6) seated on the ship: " + seated());
+            BlockPos any = seatOf(crew.get(0));
+            say("S6) all off: " + (any == null ? "no seat" : CrewBoarding.allOff(level, any, player)));
+        }
+        if (t == 520) {
+            say("S6) after all off: " + seated() + " positions " + where());
+            BlockPos s = shipSeat(level);
+            say("S6) all aboard (ship): sent " + (s == null ? 0 : CrewBoarding.board(level, s, CrewBoarding.callable(level, player, CrewSeats.blockWorld(level, s)), player)));
+        }
+        if (t == 900) {
+            say("S6) seated on the ship after 19 s: " + seated());
+            CrewMember m = crew.get(1);
+            m.stopRiding();
+            say("8e) crew stopRiding() by itself -> still seated: " + (m.getVehicle() instanceof CrewSeatEntity));
+            BlockPos ds = seatOf(crew.get(0));
+            if (ds != null) {
+                CrewSeats.playerUse(level, ds, player);
+                say("8j) player used the driver's seat: player seated=" + (player.getVehicle() instanceof CrewSeatEntity) + ", driver order=" + CrewOrders.has(crew.get(0).getUUID()));
+            }
+        }
+        if (t == 1100) {
+            say("8j) after 10 s: " + seated() + " player seated=" + (player.getVehicle() instanceof CrewSeatEntity));
+            BlockPos gs = seatOf(crew.get(1));
+            say("S7) setting the gunner's seat " + (gs == null ? "?" : gs.toShortString()) + " to air");
+            if (gs != null) level.setBlock(gs, Blocks.AIR.defaultBlockState(), 3);
+        }
+        if (t == 1180) {
+            say("S7) gunner alive=" + crew.get(1).isAlive() + ", roster " + CrewRoster.get(server).count(player.getUUID()));
+            clearCooldown(server, player);
+            CrewRecruit.recruit(level, player);
+            CrewMember extra = null;
+            for (UUID id : CrewRoster.get(server).crewOf(player.getUUID())) if (level.getEntity(id) instanceof CrewMember m && !crew.contains(m)) extra = m;
+            if (extra != null) {
+                extra.hurt(level.damageSources().playerAttack(player), 20f);
+                say("S7) outside crew hit for 20: alive=" + extra.isAlive() + ", roster " + CrewRoster.get(server).count(player.getUUID()));
+            }
+        }
+        if (t >= 40 && t % 40 == 0) say(String.format(Locale.ROOT, "t=%d %s orders=%d", t, states(), CrewOrders.size()));
+        if (t == 1260) {
+            say("9) before save: " + seated() + " roster " + CrewRoster.get(server).count(player.getUUID()));
+            say("END");
+            stopped = true;
+            server.halt(false);
+        }
+    }
+
+    static void reload(ServerLevel level, ServerPlayer player, long t, MinecraftServer server) {
+        if (t == 100) {
+            List<UUID> ids = CrewRoster.get(server).crewOf(player.getUUID());
+            StringBuilder sb = new StringBuilder("9) after reload: roster " + ids.size() + ";");
+            for (UUID id : ids) {
+                Entity e = level.getEntity(id);
+                sb.append(' ').append(e instanceof CrewMember m ? m.getDisplayName().getString() + (m.getVehicle() instanceof CrewSeatEntity s ? "@seat" + s.seatPos().toShortString() : "@free") : id + "@notLoaded");
+            }
+            int stray = 0;
+            for (Entity e : level.getAllEntities()) if (e instanceof CrewMember m && !ids.contains(m.getUUID())) stray++;
+            sb.append("; crew entities not on the roster: ").append(stray).append("; player seated=").append(player.getVehicle() instanceof CrewSeatEntity);
+            say(sb.toString());
+        }
+        if (t == 140) {
+            say("END");
+            stopped = true;
+            server.halt(false);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    static void clearCooldown(MinecraftServer server, ServerPlayer player) throws Exception {
+        java.lang.reflect.Field f = CrewRoster.class.getDeclaredField("lastRecruit");
+        f.setAccessible(true);
+        ((Map<UUID, Long>) f.get(CrewRoster.get(server))).put(player.getUUID(), 0L);
+    }
+
+    static void put(ServerLevel level, BlockPos p, BlockState s) {
+        level.setBlock(p, s, 3);
+        deck.add(p.immutable());
+    }
+
+    static BlockPos seatOf(CrewMember m) {
+        return m.getVehicle() instanceof CrewSeatEntity s ? s.seatPos() : null;
+    }
+
+    static BlockPos shipSeat(ServerLevel level) {
+        for (Entity e : level.getAllEntities()) if (e instanceof CrewSeatEntity s && s.seatPos() != null && !s.isRemoved()) return s.seatPos();
+        for (CrewMember m : crew) if (seatOf(m) != null) return seatOf(m);
+        return null;
+    }
+
+    static String seated() {
+        int n = 0;
+        for (CrewMember m : crew) if (m.isAlive() && m.getVehicle() instanceof CrewSeatEntity) n++;
+        return n + "/" + crew.size();
+    }
+
+    static String where() {
+        StringBuilder sb = new StringBuilder();
+        for (CrewMember m : crew) {
+            Vec3 w = CrewSeats.worldPos(m);
+            sb.append(w == null ? "null " : String.format(Locale.ROOT, "(%.1f,%.1f,%.1f) ", w.x, w.y, w.z));
+        }
+        return sb.toString().trim();
+    }
+
+    static String states() {
+        StringBuilder sb = new StringBuilder();
+        for (CrewMember m : crew) {
+            int s = CrewOrders.has(m.getUUID()) ? CrewOrders.get(m.getUUID()).state : m.crewState();
+            sb.append(m.getDisplayName().getString()).append('=').append(m.isAlive() ? s : -1).append(' ');
+        }
+        return sb.toString().trim();
+    }
+
+    static void say(String s) {
+        com.yourname.radaraddon.RadarAddonMod.LOGGER.info("CREWP1 " + s);
+        try (FileWriter f = new FileWriter("crew-p1.log", true)) {
+            f.write("CREWP1 " + s + "\n");
+        } catch (IOException ignored) {
+        }
+    }
+
+    @Mod.EventBusSubscriber(modid = "radaraddon", value = Dist.CLIENT)
+    public static final class Client {
+        private Client() {}
+
+        @SubscribeEvent
+        public static void onClientTick(TickEvent.ClientTickEvent e) {
+            if (e.phase == TickEvent.Phase.END && stopped) Minecraft.getInstance().stop();
+        }
+    }
+}

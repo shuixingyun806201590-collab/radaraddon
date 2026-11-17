@@ -1,0 +1,28 @@
+#!/bin/bash
+# build_mod.sh <mod src dir> <out.jar> [extra .java files...]
+#   <mod src dir>/java/**.java       compiled with official (Mojang) names against mcdev/cp.txt (MC+Forge 47.2.0, Create 0.5.1.j,
+#                                     Flywheel, Registrate, VS 2.3.0-beta.10 + its libs, KFF 4.11.0)
+#   <mod src dir>/resources/**       copied into the jar as is; must hold META-INF/mods.toml (and pack.mcmeta)
+#   extra .java files                 e.g. real sources from a checkout, compiled together with the mod
+# env: MIXIN_CONFIGS  value for the manifest's MixinConfigs (e.g. mixins.radaraddon.json), default none
+#      EXTRA_CP       extra compile classpath entries (colon separated)
+# Output: <out.jar> renamed official -> SRG with ForgeAutoRenamingTool (the names the runtime uses); copy it into game/mods/.
+set -e
+W=$(cd "$(dirname "$0")" && pwd)
+SRC=$(cd "${1:?mod src dir}" && pwd); OUT=${2:?out jar}; shift 2
+[ -f "$SRC/resources/META-INF/mods.toml" ] || { echo "missing $SRC/resources/META-INF/mods.toml" >&2; exit 2; }
+unset JAVA_TOOL_OPTIONS
+CP=$(cat $W/mcdev/cp.txt)
+T=$(mktemp -d "$W/build/tmp.XXXXXX" 2>/dev/null || { mkdir -p "$W/build"; mktemp -d "$W/build/tmp.XXXXXX"; })
+mkdir -p $T/classes $T/jar
+javac -nowarn -encoding UTF-8 --release 17 -proc:none -cp "$CP${EXTRA_CP:+:$EXTRA_CP}" -d $T/classes $(find "$SRC/java" -name '*.java') "$@" 2>&1 | grep -v '^Note:' || true
+[ -n "$(find $T/classes -name '*.class' -print -quit)" ] || { echo "COMPILE FAILED"; exit 1; }
+cp -r $T/classes/. $T/jar/ && cp -r "$SRC/resources/." $T/jar/
+printf 'Manifest-Version: 1.0\n' > $T/manifest.txt
+[ -n "$MIXIN_CONFIGS" ] && printf 'MixinConfigs: %s\n' "$MIXIN_CONFIGS" >> $T/manifest.txt
+(cd $T/jar && jar cfm ../official.jar ../manifest.txt .)
+java -jar $W/client/libraries/net/minecraftforge/ForgeAutoRenamingTool/0.1.22/ForgeAutoRenamingTool-0.1.22-all.jar \
+  --input $T/official.jar --output "$OUT" --names $W/mcdev/official2srg.tsrg \
+  $(echo "$CP${EXTRA_CP:+:$EXTRA_CP}" | tr ':' '\n' | sed 's/^/--lib /') --log $T/art.log > /dev/null
+rm -rf $T
+ls -la "$OUT"

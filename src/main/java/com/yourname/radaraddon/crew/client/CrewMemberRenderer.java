@@ -1,0 +1,45 @@
+package com.yourname.radaraddon.crew.client;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.yourname.radaraddon.crew.CrewMember;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.entity.HumanoidMobRenderer;
+import net.minecraft.resources.ResourceLocation;
+
+/**
+ * CREW-P1: draws our crew member with its own model ({@link CrewMemberModel}) and art, the face being the game's villager head
+ * ({@link CrewVillagerHeadLayer}). Walking, head look, hurt flash and the
+ * death fall come from the vanilla humanoid renderer; seated uses the vanilla riding pose (thighs forward, arms out to the
+ * controls). Client only. Top-level.
+ */
+public final class CrewMemberRenderer extends HumanoidMobRenderer<CrewMember, CrewMemberModel> {
+    static final ResourceLocation TEXTURE = new ResourceLocation("radaraddon", "textures/entity/crew_member.png");
+    /**
+     * Seated, the rider's feet are 0.5 above the seat block (seat entity 0.35 + ride offset 0.15), the cushion top is 6/16 and
+     * the riding pose keeps the hips 0.75 above the feet: lowered 0.85 the hips rest on the cushion.
+     */
+    static final float SEATED_DROP = 0.85f;
+
+    public CrewMemberRenderer(EntityRendererProvider.Context context) {
+        super(context, new CrewMemberModel(context.bakeLayer(CrewMemberModel.LAYER)), 0.5f);
+        addLayer(new CrewVillagerHeadLayer(this, context.bakeLayer(CrewMemberModel.VILLAGER_HEAD)));
+    }
+
+    @Override
+    public ResourceLocation getTextureLocation(CrewMember m) {
+        return TEXTURE;
+    }
+
+    @Override
+    public void render(CrewMember m, float yaw, float partial, PoseStack pose, MultiBufferSource buffers, int light) {
+        if (!(m.getVehicle() instanceof com.yourname.radaraddon.crew.CrewSeatEntity)) {   // boats / carts: vanilla height
+            super.render(m, yaw, partial, pose, buffers, light);
+            return;
+        }
+        pose.pushPose();
+        pose.translate(0, -SEATED_DROP, 0);
+        super.render(m, yaw, partial, pose, buffers, light);
+        pose.popPose();
+    }
+}

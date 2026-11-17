@@ -478,6 +478,56 @@ public final class VsPhysics {
 
    private static final java.util.List<java.util.function.LongConsumer> POOLED = new java.util.concurrent.CopyOnWriteArrayList<>();
 
+   private static final java.util.List<java.util.function.Consumer<Object>> DELETING = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+   /**
+    * CREW-P1 (card 3.3b): told of every server ship VS is about to delete, while it still exists (transform and claim usable).
+    * Called by MixinVsServerDeleteShip at the HEAD of VS's ShipObjectServerWorld.deleteShip, on whatever thread called it.
+    */
+   public static void onShipDeleting(java.util.function.Consumer<Object> listener) {
+      if (listener != null) DELETING.add(listener);
+   }
+
+   private static volatile Boolean deleteHookInstalled;
+
+   /**
+    * CREW-P1 code review 4: true when MixinVsServerDeleteShip's handler was merged into VS's ship world (Mixin keeps the handler
+    * name as a suffix). Looked up once by reflection; false when VS is absent or the class differs - callers then keep polling.
+    */
+   public static boolean deleteHookInstalled() {
+      Boolean b = deleteHookInstalled;
+      if (b != null) return b;
+      boolean found = false;
+      try {
+         Class<?> c = Class.forName("org.valkyrienskies.core.impl.game.ships.ShipObjectServerWorld", false, VsPhysics.class.getClassLoader());
+         for (java.lang.reflect.Method m : c.getDeclaredMethods()) {
+            if (m.getName().endsWith("radar$beforeDelete")) {
+               found = true;
+               break;
+            }
+         }
+      } catch (ClassNotFoundException e) {
+         com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[VsPhysics] VS ship world class not present: no ship-delete hook");
+      } catch (ReflectiveOperationException | LinkageError e) {
+         com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[VsPhysics] cannot look for the ship-delete hook", e);
+      }
+      com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[VsPhysics] ship-delete hook installed: {}", found);
+      deleteHookInstalled = found;
+      return found;
+   }
+
+   /** CREW-P1: the hook's entry. Listener failures are logged with their stack and never stop VS deleting the ship. */
+   public static void shipDeleting(@Nullable Object ship) {
+      if (ship == null) return;
+      for (java.util.function.Consumer<Object> l : DELETING) {
+         try {
+            l.accept(ship);
+         } catch (RuntimeException e) {
+            com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[VsPhysics] a listener of ship {} being deleted failed", shipId(ship), e);
+         }
+      }
+   }
+
    /**
     * AIRC: told of every hull that goes back to TAOV's AI pool (its id is handed to the next AI spawned, so whatever is kept under
     * the id must go: here the water in its chambers). Called where {@link #releaseHoldOnPool} is, on that thread.

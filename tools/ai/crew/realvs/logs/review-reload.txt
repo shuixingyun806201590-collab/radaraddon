@@ -1,0 +1,37 @@
+# review reload (-Dcrew.review=reload, same save)
+CREWREV 2) after reload: roster 4 [ef615e09-e0df-498c-ac0d-6777810858d7, 8c642c26-aa62-411c-957a-9150958e5350, 107d98bf-9978-4c95-a656-a17e04301665, a5f582dd-fc33-47c9-b1dc-c1c407305e02]; our crew entities loaded 4: ef615e09-e0df-498c-ac0d-6777810858d7 8c642c26-aa62-411c-957a-9150958e5350 a5f582dd-fc33-47c9-b1dc-c1c407305e02 107d98bf-9978-4c95-a656-a17e04301665
+CREWREV 5) player sent to minecraft:the_nether
+CREWREV 5) in minecraft:the_nether: running /radar_crew dismiss all
+CREWREV 5) after dismiss all from the nether: roster 0, our crew entities left in the overworld 0
+CREWREV END
+
+[17Nov2026 05:45:06.754] [main/WARN] [mixin/]: Error loading class: rbasamoyai/createbigcannons/munitions/AbstractCannonProjectile (java.lang.ClassNotFoundException: rbasamoyai.createbigcannons.munitions.AbstractCannonProjectile)
+[17Nov2026 05:45:06.755] [main/WARN] [mixin/]: Error loading class: rbasamoyai/createbigcannons/utils/CBCUtils (java.lang.ClassNotFoundException: rbasamoyai.createbigcannons.utils.CBCUtils)
+[17Nov2026 05:45:06.756] [main/WARN] [mixin/]: Error loading class: rbasamoyai/createbigcannons/cannon_control/fixed_cannon_mount/FixedCannonMountBlockEntity$FixedCannonMountScrollValueBehaviour (java.lang.ClassNotFoundException: rbasamoyai.createbigcannons.cannon_control.fixed_cannon_mount.FixedCannonMountBlockEntity$FixedCannonMountScrollValueBehaviour)
+[17Nov2026 05:45:06.757] [main/WARN] [mixin/]: Error loading class: rbasamoyai/createbigcannons/cannon_control/contraption/PitchOrientedContraptionEntity (java.lang.ClassNotFoundException: rbasamoyai.createbigcannons.cannon_control.contraption.PitchOrientedContraptionEntity)
+[17Nov2026 05:45:06.758] [main/WARN] [mixin/]: Error loading class: rbasamoyai/createbigcannons/network/ServerboundSetFixedCannonMountValuePacket (java.lang.ClassNotFoundException: rbasamoyai.createbigcannons.network.ServerboundSetFixedCannonMountValuePacket)
+[17Nov2026 05:45:06.758] [main/WARN] [mixin/]: Error loading class: dev/ftb/mods/ftbchunks/data/ClaimedChunkManagerImpl (java.lang.ClassNotFoundException: dev.ftb.mods.ftbchunks.data.ClaimedChunkManagerImpl)
+[17Nov2026 05:45:06.759] [main/WARN] [mixin/]: Error loading class: com/jamieswhiteshirt/reachentityattributes/ReachEntityAttributes (java.lang.ClassNotFoundException: com.jamieswhiteshirt.reachentityattributes.ReachEntityAttributes)
+[17Nov2026 05:45:06.771] [main/WARN] [mixin/]: Error loading class: li/cil/tis3d/common/entity/InfraredPacketEntity (java.lang.ClassNotFoundException: li.cil.tis3d.common.entity.InfraredPacketEntity)
+[17Nov2026 05:45:06.836] [main/WARN] [mixin/]: Error loading class: com/sonicether/soundphysics/SoundPhysics (java.lang.ClassNotFoundException: com.sonicether.soundphysics.SoundPhysics)
+[17Nov2026 05:45:06.837] [main/WARN] [mixin/]: Error loading class: li/cil/tis3d/client/renderer/block/entity/CasingBlockEntityRenderer (java.lang.ClassNotFoundException: li.cil.tis3d.client.renderer.block.entity.CasingBlockEntityRenderer)
+[17Nov2026 05:45:06.838] [main/WARN] [mixin/]: Error loading class: li/cil/tis3d/client/renderer/RenderContextImpl (java.lang.ClassNotFoundException: li.cil.tis3d.client.renderer.RenderContextImpl)
+[17Nov2026 05:45:06.846] [main/WARN] [mixin/]: Error loading class: blusunrize/immersiveengineering/common/gui/BlockEntityInventory (java.lang.ClassNotFoundException: blusunrize.immersiveengineering.common.gui.BlockEntityInventory)
+[17Nov2026 05:45:06.847] [main/WARN] [mixin/]: Error loading class: net/dries007/tfc/world/TFCChunkGenerator (java.lang.ClassNotFoundException: net.dries007.tfc.world.TFCChunkGenerator)
+[17Nov2026 05:45:06.848] [main/WARN] [mixin/]: Error loading class: cofh/core/block/entity/TileCoFH (java.lang.ClassNotFoundException: cofh.core.block.entity.TileCoFH)
+[17Nov2026 05:45:06.848] [main/WARN] [mixin/]: Error loading class: dev/su5ed/mffs/util/FrequencyGrid (java.lang.ClassNotFoundException: dev.su5ed.mffs.util.FrequencyGrid)
+[17Nov2026 05:45:06.849] [main/WARN] [mixin/]: Error loading class: dev/su5ed/mffs/network/ClientPacketHandler (java.lang.ClassNotFoundException: dev.su5ed.mffs.network.ClientPacketHandler)
+[17Nov2026 05:45:06.849] [main/WARN] [mixin/]: Error loading class: me/desht/modularrouters/container/RouterMenu (java.lang.ClassNotFoundException: me.desht.modularrouters.container.RouterMenu)
+[17Nov2026 05:45:06.855] [main/WARN] [mixin/]: Error loading class: me/jellysquid/mods/sodium/client/render/chunk/RenderSectionManager (java.lang.ClassNotFoundException: me.jellysquid.mods.sodium.client.render.chunk.RenderSectionManager)
+[17Nov2026 05:45:18.452] [Render thread/INFO] [radaraddon/]: [CREW] TAOV not loaded: crew bridge not installed
+java.lang.IllegalStateException: Failed to open OpenAL device
+[17Nov2026 05:45:30.223] [Server thread/INFO] [radaraddon/]: [CREW] crew fe62971d-3cb4-4ed6-96db-c6a763e6626e dismissed (or over the cap): removed on load
+[17Nov2026 05:45:30.224] [Server thread/INFO] [radaraddon/]: [CREW] crew a5f582dd-fc33-47c9-b1dc-c1c407305e02 was missing from its owner's roster: put back
+[17Nov2026 05:45:30.386] [Server thread/INFO] [radaraddon/]: [VsPhysics] ship-delete hook installed: true
+[17Nov2026 05:45:36.689] [Server thread/INFO] [radaraddon/]: CREWREV 2) after reload: roster 4 [ef615e09-e0df-498c-ac0d-6777810858d7, 8c642c26-aa62-411c-957a-9150958e5350, 107d98bf-9978-4c95-a656-a17e04301665, a5f582dd-fc33-47c9-b1dc-c1c407305e02]; our crew entities loaded 4: ef615e09-e0df-498c-ac0d-6777810858d7 8c642c26-aa62-411c-957a-9150958e5350 a5f582dd-fc33-47c9-b1dc-c1c407305e02 107d98bf-997
+[17Nov2026 05:45:37.911] [Render thread/INFO] [net.minecraft.client.gui.components.ChatComponent/]: [System] [CHAT] Tester has made the advancement [We Need to Go Deeper]
+[17Nov2026 05:45:39.382] [Server thread/INFO] [radaraddon/]: CREWREV 5) player sent to minecraft:the_nether
+[17Nov2026 05:45:43.203] [Server thread/INFO] [radaraddon/]: CREWREV 5) in minecraft:the_nether: running /radar_crew dismiss all
+[17Nov2026 05:45:43.258] [Render thread/INFO] [net.minecraft.client.gui.components.ChatComponent/]: [System] [CHAT] [crew] dismissed 4
+[17Nov2026 05:45:44.206] [Server thread/INFO] [radaraddon/]: CREWREV 5) after dismiss all from the nether: roster 0, our crew entities left in the overworld 0
+[17Nov2026 05:45:44.208] [Server thread/INFO] [radaraddon/]: CREWREV END

@@ -1,0 +1,20 @@
+// CREW-P1 compile-only stand-in. Signatures copied from the decompiled TAOV 0.7.21
+// (origin/research/taov-controlcraft-ai-20261025: docs/ai/reference/decompiled/taov-0.7.21/src/com/verr1/taov/entities/npcs/TaovBaseNpc.java:
+//  "public class TaovBaseNpc extends PathfinderMob" ; "public boolean isWorking = false;" ; "public void getUp(Level level)").
+// Never shipped; only used to type-check CrewTaovBridge in the container. Real compile: Grok against the real TAOV jar (card 9e).
+package com.verr1.taov.entities.npcs;
+
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.level.Level;
+
+public class TaovBaseNpc extends PathfinderMob {
+    public boolean isWorking = false;
+
+    public TaovBaseNpc(EntityType<? extends TaovBaseNpc> entity, Level level) {
+        super(entity, level);
+    }
+
+    public void getUp(Level level) {
+    }
+}

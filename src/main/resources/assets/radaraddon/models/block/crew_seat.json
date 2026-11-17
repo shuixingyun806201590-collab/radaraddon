@@ -1,0 +1,596 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "#frame"
+  },
+  "elements": [
+    {
+      "from": [
+        3,
+        0,
+        3
+      ],
+      "to": [
+        13,
+        1,
+        13
+      ],
+      "faces": {
+        "north": {
+          "texture": "#frame",
+          "uv": [
+            3,
+            15,
+            13,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#frame",
+          "uv": [
+            3,
+            15,
+            13,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#frame",
+          "uv": [
+            3,
+            15,
+            13,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#frame",
+          "uv": [
+            3,
+            15,
+            13,
+            16
+          ]
+        },
+        "up": {
+          "texture": "#frame",
+          "uv": [
+            3,
+            3,
+            13,
+            13
+          ]
+        },
+        "down": {
+          "texture": "#frame",
+          "uv": [
+            3,
+            3,
+            13,
+            13
+          ]
+        }
+      },
+      "name": "base plate"
+    },
+    {
+      "from": [
+        6.5,
+        1,
+        6.5
+      ],
+      "to": [
+        9.5,
+        3,
+        9.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#frame",
+          "uv": [
+            6.5,
+            13,
+            9.5,
+            15
+          ]
+        },
+        "south": {
+          "texture": "#frame",
+          "uv": [
+            6.5,
+            13,
+            9.5,
+            15
+          ]
+        },
+        "east": {
+          "texture": "#frame",
+          "uv": [
+            6.5,
+            13,
+            9.5,
+            15
+          ]
+        },
+        "west": {
+          "texture": "#frame",
+          "uv": [
+            6.5,
+            13,
+            9.5,
+            15
+          ]
+        }
+      },
+      "name": "pedestal"
+    },
+    {
+      "from": [
+        2,
+        3,
+        1.5
+      ],
+      "to": [
+        14,
+        4,
+        12
+      ],
+      "faces": {
+        "north": {
+          "texture": "#frame",
+          "uv": [
+            2,
+            12,
+            14,
+            13
+          ]
+        },
+        "south": {
+          "texture": "#frame",
+          "uv": [
+            2,
+            12,
+            14,
+            13
+          ]
+        },
+        "east": {
+          "texture": "#frame",
+          "uv": [
+            4,
+            12,
+            14.5,
+            13
+          ]
+        },
+        "west": {
+          "texture": "#frame",
+          "uv": [
+            1.5,
+            12,
+            12,
+            13
+          ]
+        },
+        "up": {
+          "texture": "#frame",
+          "uv": [
+            2,
+            1.5,
+            14,
+            12
+          ]
+        },
+        "down": {
+          "texture": "#frame",
+          "uv": [
+            2,
+            4,
+            14,
+            14.5
+          ]
+        }
+      },
+      "name": "seat pan"
+    },
+    {
+      "from": [
+        2.5,
+        4,
+        1.5
+      ],
+      "to": [
+        13.5,
+        6,
+        11.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#pad",
+          "uv": [
+            2.5,
+            10,
+            13.5,
+            12
+          ]
+        },
+        "south": {
+          "texture": "#pad",
+          "uv": [
+            2.5,
+            10,
+            13.5,
+            12
+          ]
+        },
+        "east": {
+          "texture": "#pad",
+          "uv": [
+            4.5,
+            10,
+            14.5,
+            12
+          ]
+        },
+        "west": {
+          "texture": "#pad",
+          "uv": [
+            1.5,
+            10,
+            11.5,
+            12
+          ]
+        },
+        "up": {
+          "texture": "#pad",
+          "uv": [
+            2.5,
+            1.5,
+            13.5,
+            11.5
+          ]
+        },
+        "down": {
+          "texture": "#pad",
+          "uv": [
+            2.5,
+            4.5,
+            13.5,
+            14.5
+          ]
+        }
+      },
+      "name": "cushion"
+    },
+    {
+      "from": [
+        2.5,
+        4.2,
+        1.3
+      ],
+      "to": [
+        13.5,
+        5,
+        1.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#mark",
+          "uv": [
+            2.5,
+            11,
+            13.5,
+            11.8
+          ]
+        }
+      },
+      "name": "cushion stripe"
+    },
+    {
+      "from": [
+        2,
+        4,
+        2
+      ],
+      "to": [
+        3.5,
+        7,
+        11.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#pad",
+          "uv": [
+            12.5,
+            9,
+            14,
+            12
+          ]
+        },
+        "south": {
+          "texture": "#pad",
+          "uv": [
+            2,
+            9,
+            3.5,
+            12
+          ]
+        },
+        "east": {
+          "texture": "#pad",
+          "uv": [
+            4.5,
+            9,
+            14,
+            12
+          ]
+        },
+        "west": {
+          "texture": "#pad",
+          "uv": [
+            2,
+            9,
+            11.5,
+            12
+          ]
+        },
+        "up": {
+          "texture": "#pad",
+          "uv": [
+            2,
+            2,
+            3.5,
+            11.5
+          ]
+        },
+        "down": {
+          "texture": "#pad",
+          "uv": [
+            2,
+            4.5,
+            3.5,
+            14
+          ]
+        }
+      },
+      "name": "bolster right"
+    },
+    {
+      "from": [
+        12.5,
+        4,
+        2
+      ],
+      "to": [
+        14,
+        7,
+        11.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#pad",
+          "uv": [
+            2,
+            9,
+            3.5,
+            12
+          ]
+        },
+        "south": {
+          "texture": "#pad",
+          "uv": [
+            12.5,
+            9,
+            14,
+            12
+          ]
+        },
+        "east": {
+          "texture": "#pad",
+          "uv": [
+            4.5,
+            9,
+            14,
+            12
+          ]
+        },
+        "west": {
+          "texture": "#pad",
+          "uv": [
+            2,
+            9,
+            11.5,
+            12
+          ]
+        },
+        "up": {
+          "texture": "#pad",
+          "uv": [
+            12.5,
+            2,
+            14,
+            11.5
+          ]
+        },
+        "down": {
+          "texture": "#pad",
+          "uv": [
+            12.5,
+            4.5,
+            14,
+            14
+          ]
+        }
+      },
+      "name": "bolster left"
+    },
+    {
+      "from": [
+        2,
+        4,
+        12
+      ],
+      "to": [
+        14,
+        15,
+        13.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#frame",
+          "uv": [
+            2,
+            1,
+            14,
+            12
+          ]
+        },
+        "south": {
+          "texture": "#frame",
+          "uv": [
+            2,
+            1,
+            14,
+            12
+          ]
+        },
+        "east": {
+          "texture": "#frame",
+          "uv": [
+            2.5,
+            1,
+            4,
+            12
+          ]
+        },
+        "west": {
+          "texture": "#frame",
+          "uv": [
+            12,
+            1,
+            13.5,
+            12
+          ]
+        },
+        "up": {
+          "texture": "#frame",
+          "uv": [
+            2,
+            12,
+            14,
+            13.5
+          ]
+        },
+        "down": {
+          "texture": "#frame",
+          "uv": [
+            2,
+            2.5,
+            14,
+            4
+          ]
+        }
+      },
+      "name": "back frame"
+    },
+    {
+      "from": [
+        3,
+        6,
+        11
+      ],
+      "to": [
+        13,
+        14,
+        12
+      ],
+      "faces": {
+        "north": {
+          "texture": "#pad",
+          "uv": [
+            3,
+            2,
+            13,
+            10
+          ]
+        },
+        "east": {
+          "texture": "#pad",
+          "uv": [
+            4,
+            2,
+            5,
+            10
+          ]
+        },
+        "west": {
+          "texture": "#pad",
+          "uv": [
+            11,
+            2,
+            12,
+            10
+          ]
+        },
+        "up": {
+          "texture": "#pad",
+          "uv": [
+            3,
+            11,
+            13,
+            12
+          ]
+        }
+      },
+      "name": "back pad"
+    },
+    {
+      "from": [
+        3,
+        12.5,
+        10.9
+      ],
+      "to": [
+        13,
+        13.5,
+        11
+      ],
+      "faces": {
+        "north": {
+          "texture": "#mark",
+          "uv": [
+            3,
+            2.5,
+            13,
+            3.5
+          ]
+        }
+      },
+      "name": "back stripe"
+    },
+    {
+      "from": [
+        5.5,
+        7,
+        13.5
+      ],
+      "to": [
+        10.5,
+        12,
+        13.6
+      ],
+      "faces": {
+        "south": {
+          "texture": "#mark",
+          "uv": [
+            5.5,
+            4,
+            10.5,
+            9
+          ]
+        }
+      },
+      "name": "role badge"
+    }
+  ]
+}
