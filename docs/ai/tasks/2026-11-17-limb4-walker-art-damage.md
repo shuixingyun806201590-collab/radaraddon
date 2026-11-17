@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的分工与接口已定；第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：草稿（待执行会话开工）
+- 状态：进行中（11-17 执行会话开工：风格方案已出、命中路径已查清，等用户挑风格 / 确认损毁规则）
 - 来源：用户 11-17 原话：“那就尝试额外做一个关节方块 其次就是你再开一个复制会话 这个会话会辅助你制作外观模型和受伤损毁和之前的履带类似。你主要是来做步行机的控制部分”；参考图：2D 机甲游戏“百足之虫”的多足步行机（灰色桁架腿段、橙色管线、圆形关节盖、脚掌）
 - 执行：Claude Opus 5.5（用户指定的复制会话）；允许替代：无
 - 准入：能推送 GitHub；能跑容器真客户端（`tools/ai/limb/realgame/`，见其 README）；无 `libs/` → 编译证据用全源 javac 与基线比对
@@ -46,6 +46,11 @@
 
 ## 7 风险与未知
 - 部件实体的命中路径（见第 2 段）。
+  - **结论（执行者 11-17，反编译 CBC 5.8.2 / Create 0.5.1.j / VS 2.3.0-beta.10，仓库用 5.8.3edited，未实机）：现在 CBC 炮弹打不中组装后的腿，直接穿过去。**
+    1. 方块路径：`AbstractCannonProjectile.clipAndDamage` 每段用 `level.clip`（VS 钩子让它能打到船上方块）；腿的方块已被部件实体收走，不在世界 / 船坞里 → 打不到。
+    2. 实体路径：同一循环里 `level.getEntities(this, 本段扫过的 AABB)` + `canHitEntity`。两道都过不去：① 腿在船上组装时底座在船坞坐标，部件实体就生在船坞里（`LimbAssembler` 用船坞 `BlockPos` 当锚点）；VS 的 `get_entities/MixinLevel` 只把**船坞**查询框换到世界，不反过来，世界里的炮弹查不到船坞里的实体；② 即使查到，Create `AbstractContraptionEntity.isPickable()` 恒 false、`hurt()` 恒 false，`Projectile.canHitEntity` 直接拒。
+    3. 能用的入口：`AbstractCannonProjectile.onClip(ctx, start, end)` 每段飞行都调，已有先例 `MixinAbstractCannonProjectileTurretArmor` → `GroundTurretArmor.tryHitClip`（Create 装配体炮塔，按类名反射，不硬引本模组）。拟照此加 `limb/damage/LimbArmor.tryHitClip(Entity, Vec3, Vec3)`：找世界框与线段相交的步行机船（`VsPhysics`），线段换到船坞，再对各条腿的部件实体逐块求交（用部件实体自己的局部变换）；穿甲命中 → 扣血、弹丸照常穿过（返回 false，同履带）；非穿甲不伤。新 Mixin 还是单独一个 `onClip` HEAD 钩子，或并入现有的，待定（审查者意见优先）。
+    4. 另两条路也要接：我们自己的穿甲（`NavalApImpact`、RCWS）和破甲射流（`WarheadPenetration` / `WeaponDestruction`）都是对方块施加，腿不在方块里，需在各自入口加一次同样的线段求交。爆炸 / 破片：部件实体 `hurt` 恒 false、方块不在世界，本来就不伤（沿用 TR-4 规则时正好满足）。
 - 与 LIMB-3 同改 `LimbBaseBlockEntity` / `LimbRegistry` / 实机测试架：小改、标注、勤 merge。
 
 ## 8 审查结论
