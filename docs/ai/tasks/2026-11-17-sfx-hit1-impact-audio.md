@@ -76,6 +76,17 @@
 - TK-013：CBC 行号以 5.8.2 反编译为准，包内 5.8.3edited 差异未核。
 - 无效试法：无（新功能）。
 
+### 2.6 容器真游戏取证（11-17，编码前；只验 CBC 行为，不含本卡生产代码）
+环境：Forge 47.2.0 + Create 0.5.1.j + CBC 5.8.2（Modrinth），xvfb + llvmpipe，`ALSOFT_DRIVERS=null`（OpenAL 空设备，`PlaySoundEvent` 正常触发）。探针模组与脚本在 `tools/ai/sfx_hit/realgame/`，日志摘录在 `docs/ai/tasks/evidence/sfx-hit1-probe-20261117.txt`。场景：超平坦，生成 CBC 弹实体直接给速度（质量由构造器按 `durabilityMass` 设，同真实开炮）；A 1 格铁墙正射 v=8、B 4 格铁墙 v=4、C 铁地板 8° 掠射 ×10、D 土墙、E 水面 6° ×5、F 机炮 5 发/刻 ×20 刻打铁、G 机枪弹打木板、H 石墙、I 机炮弹从观察者 3 格外飞过。
+- 三种结果都实测到（服务端）：大炮弹 PENETRATE 58、STOP 20、BOUNCE 52；机炮弹 STOP 100、BOUNCE 124、**无 PENETRATE**（STOP 后方块变空气 35 次，可据此推断机炮击穿）。入水 5/5 `bounced=true`。
+- **客户端也跑 `calculateBlockPenetration` 和 `onImpactFluid`，结果与服务端不同**（客户端大炮弹 STOP 31/BOUNCE 18、0 次 PENETRATE；入水 2 true / 3 false）→ 只能以服务端结果发声（3.2 已如此）。
+- **BOUNCE 也会打碎方块**（大炮弹 `BOUNCE broke` 15 次，对应反编译 :227 `blockBroken` 与 outcome 无关）→ BOUNCE 一律记 RICOCHET，不看 broke。
+- **一发弹会连报很多次**：A 道 1 发 AP 击穿铁墙后贴地连跳 8 次（grass BOUNCE），C/E 道每发 4–6 次；F 道 100 发机炮弹 → 213 个服务端事件，其中 115 次是跳过草地。
+- 每刻服务端事件峰值 9（F 道 5 发/刻），50 刻满载里 5–9 条/刻。
+- 材质：原版泥土/砂土/灰化土的 `SoundType` 是 **GRAVEL**、草方块 GRASS、基岩 STONE、铁块 METAL、木板 WOOD → 3.1 的映射成立（GRAVEL→EARTH）。
+- **CBC 命中声有两条路**：铁块走 `BlockHitEffect.playEffect`→`HitSound.playSound`（实测 `block.netherite_block.break` 81 次、木板 `wood_splinters` 10 次，Redirect 目标在 5.8.2 存在且命中）；没有命中效果数据的方块（草、土、石、水）走 `BackupBlockHitEffects.backupSolidEffect` :43 `PROJECTILE_IMPACT.playAt`（54 次）和 `backupFluidEffect` :65/:81/:89 `PROJECTILE_SPLASH.playAt`（5 次）。另有服务端 STOP 分支的方块破坏声（grass/stone/metal.break 共 47 次）。
+- 飞越：CBC `shell_flying` 每发大炮弹都在客户端放（18 次，最远一次听者距弹道 45 格，声源在弹道中点、距听者 75 格）；机炮 `autocannon_round_flyby` 只在 3 格内放（1 次）。客户端用实体 `xo→当前位置` 线段算最近距离可行：瞄准离观察者 3 格的机炮弹测得 `closest=3.01`。
+
 ## 3 设计（定死）
 
 ### 3.1 包与类（全部顶层类，包 `com.yourname.radaraddon.sfx.hit`）
@@ -90,6 +101,7 @@
   - `layer(kind, caliber, distance)` → NEAR/MID/FAR/NONE；`gain(kind, caliber, distance)`；`delayTicks(distance)` = `round(distance / 17)`（与舰炮同口径）。听距：SMALL 近 <24 / 中 <64 / 远 <128；MEDIUM 近 <48 / 中 <160 / 远 <320；LARGE 近 <96 / 中 <320 / 远 <640；超过远界 NONE。
   - `flyby(px,py,pz, x0..z1, speedBlocksPerTick, caliber)`：线段到听者最近距离 d 与是否在本刻经过垂足；`speed ≥ 5` 格/刻（TK-008 声速）→ FLYBY_SUPER，否则 FLYBY_SUB；d 界：SMALL 近 <3 / 中 <8 / 远 <16，MEDIUM 4/12/24，LARGE 6/20/48；超出 → 不响。
 - `HitSfxThrottle`：每 tick 合并器。键 = (kind, material, caliber, ⌊x/2⌋, ⌊y/2⌋, ⌊z/2⌋)，同键合并为一条并累计 `count`（上限 255）；每 tick 最多保留 `MAX_EVENTS_PER_TICK = 48` 条，超出按优先级（LARGE > MEDIUM > SMALL，PENETRATE > RICOCHET > NONPEN > SURFACE）丢弃低者；`drain()` 返回本刻列表并清空。
+- `HitSfxShotGate`（纯，11-17 实测后加，见 2.6“一发弹连报”）：按弹实体 id 记上次发声刻；同一弹 RICOCHET/PENETRATE/NONPEN 之后 3 刻内的 SURFACE 不报（和 CBC 自己的 `localSoundCooldown=3` 一致），同一弹 SURFACE 之间也隔 3 刻；弹速 < 1 格/刻的 SURFACE 不报；表在弹移除或 8 秒未见时清掉。
 - `HitSfxClientGate`（纯）：客户端每 tick 最多播放 `MAX_PLAY_PER_TICK = 16` 条；同 (kind, 格子 4×4×4) 3 tick 内只播一次；同一弹实体对同一听者只响一次飞越。
 
 MC 适配类：
@@ -111,7 +123,7 @@ MC 适配类：
 7. 战役船体：`CampaignCbcHits.kinetic` 不另报（第 1、2 条已在方块层报过）。
 8. RCWS 机枪：`RcwsRoundService.finish` 方块/船分支 :213 报 SMALL（MG）/MEDIUM（CANNON 逻辑弹）；命中点用 `WorldShipRayHit.location`（已是世界坐标，审查须核对）。
 9. 步兵：`SoldierFire.shoot` HULL/BLOCK 报 SMALL；`flyby()` :111 的 `MUSKET_FLY_BY` 换成 `flyby_small_super_*`（攻城兵枪弹超音速），musket 模组接管时不变。
-10. CBC 自带命中声去重：新增客户端混入 `MixinBlockHitEffectSfxMute` 对 `BlockHitEffect.playEffect` 内 `HitSound.playSound` 调用（:95）做 `@Redirect`：当客户端配置 `hitSfx.replaceCbcHitSounds=true`（默认 true）且实体类型命名空间是 `createbigcannons`/`cbcmoreshells`/`radaraddon` 时不播，否则照播。粒子不动。CBC 的 `shell_flying` 与机炮 flyby **保留**（远距来袭哨音），我们只加近距 crack/whoosh；`hitSfx.flyby=false` 可关我们的飞越。
+10. CBC 自带命中声去重（11-17 实测有两条路，见 2.6）：新增客户端混入 `MixinBlockHitEffectSfxMute` 对 `BlockHitEffect.playEffect` 内 `HitSound.playSound` 调用（:95）做 `@Redirect`，另一个 `MixinBackupHitEffectSfxMute` 对 `BackupBlockHitEffects.backupSolidEffect` 的 `PROJECTILE_IMPACT.playAt`（:43）和 `backupFluidEffect` 的 `PROJECTILE_SPLASH`/`HOT_PROJECTILE_SPLASH.playAt`（:65/:73/:81/:89/:97）做同样处理：当客户端配置 `hitSfx.replaceCbcHitSounds=true`（默认 true）且实体类型命名空间是 `createbigcannons`/`cbcmoreshells`/`radaraddon` 时不播，否则照播。粒子不动。CBC 的 `shell_flying` 与机炮 flyby **保留**（远距来袭哨音），我们只加近距 crack/whoosh；`hitSfx.flyby=false` 可关我们的飞越。
 11. 所有混入：目标类不存在时由 `RadarMixinPlugin` 已有逻辑处理；新混入只引 CBC 类（CBC 在 mods.toml 可选，但现有 `.cbc.` 混入已无条件启用，本卡不改变该现状），调用我们的类一律反射。
 
 ### 3.3 音效清单（全部来自 Squad 44 v2.2 包；路径前缀省略 `Squad 44 (v2.2) Sound, VO and Music/`）
@@ -160,6 +172,7 @@ MC 适配类：
    d. 飞越：亚/超音速以 5 格/刻为界；最近距离超过远界不响；弹已远离（垂足在线段起点之前）不响。
    e. 节流：同格同刻 100 次命中 → 1 条 count=100；200 个不同格 → 输出恰为 48 条且全部是最高优先级者；drain 后为空。
    f. 客户端闸：一刻 40 条 → 播 16；同格 3 刻内二次 → 不播；第 4 刻 → 播。
+   g. （审前 11-17 追加，按 2.6 实测）单弹闸：同一弹 PENETRATE 后 1–3 刻内的 SURFACE 不报、第 4 刻报；弹速 0.9 格/刻的 SURFACE 不报、1.1 报；另一弹不受影响。
 2. `--mutate` 至少 8 个变异（材质表一项、BOUNCE↔STOP 映射、分层边界 `<`↔`<=`、声速阈值、节流键去掉 y、上限 48→49、优先级反序、客户端闸窗口 3→2）全部被杀；`--only=` 演示回归在旧（变异）代码上失败。
 3. 资源台架 `tools/ai/verify_hit_audio.py`：manifest 每项输出文件存在且 sha256 一致；全部单声道 44.1 kHz；首 20 ms 不是静音（已裁静音）；峰值 ≤ −2.5 dBFS；integrated LUFS 在目标 ±1.5；`sounds.json` 每个新事件的文件都存在、每事件 ≥3 变体、每个 `ModSounds` 新注册名都在 `sounds.json`；没有改动旧条目（与基线 diff 比对）。
 4. 源码约束（台架里检查，作补充而非唯一证据）：`mixin/` 下新代码不 `import com.yourname.radaraddon`；`RadarAddonNetwork` 包数仍 251、协议仍 377；`ExtNetwork` 协议仍 13；`hitsfx` 通道协议 `"1"`。
@@ -178,6 +191,7 @@ MC 适配类：
 
 ## 6 结果（执行者填）
 - 第一批（11-17）：只交本卡 + 下载可行性（2.1）。未编码、未处理音频。
+- 第二批（11-17，用户要求“模拟游戏环境测试”）：容器真游戏探针跑通 CBC 5.8.2 命中/入水/飞越/自带命中声取证（2.6），据此加 `HitSfxShotGate`、去重补 `BackupBlockHitEffects`、验收 1g。仍未编码；这是 CBC 行为“运行已验”，本卡音效本身全部“运行待验”。
 
 ## 7 风险与未知
 - 版权：素材为商业游戏提取资产，仅按用户要求本地制作；只入库处理后的少量 ogg 与来源记录，不入库原包。是否可随整合包分发由用户决定。
@@ -186,7 +200,9 @@ MC 适配类：
 - 整合包里其他 CBC 附属（CBC Nukes、Modern Warfare 等）是否存在未核；只要继承 CBC 基类且不覆盖 `calculateBlockPenetration` 就自动覆盖，覆盖了的不响。
 - CBC 机炮 PENETRATE 只能用“调用前后方块是否变空气”推断，部分块（`PartialBlockDamageManager` 累积伤害）不会立刻破，记 NONPEN 属可接受偏差。
 - 客户端飞越用实体 `xo→当前` 线段，客户端插值与服务端位置差 1 刻；高速弹（>40 格/刻）段长，近距判定仍成立但时机可能早/晚 1 刻。
-- 每刻 48/24/16 上限为估计值，需真游戏统计再调。
+- 每刻 48/24/16 上限为估计值；11-17 实测单门机炮 5 发/刻峰值 9 事件/刻，多门齐射与真实射速（≤15 档）待统计。
+- CBC 服务端 STOP 分支自己放方块破坏声（`AbstractBigCannonProjectile` :251，实测 47 次），本卡不去掉，可能与 NONPEN/SURFACE 叠加，听感待验。
+- 2.6 取证用 CBC 5.8.2，整合包 5.8.3edited 行为未核。
 - 新通道使未更新客户端连不上服务器（与其他独立通道一致），部署须双端同 jar 全退再进。
 
 ## 8 审查结论（审查者填，见 [REVIEW](../REVIEW.md)）
