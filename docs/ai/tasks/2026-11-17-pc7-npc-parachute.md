@@ -397,6 +397,26 @@
   - 停服时自动灯按红石重读；
   - 整合包整模组编译。
 
+### PA-2 前置 P1：`hookAtDoor`（11-17，CREW 请求，用户同意由本会话做；分支 `feat/pc7-hook-at-door`，基线 integrate@a614559e3）
+- 原因（PA-2 卡 §0，用户 11-17 选方案 A：伞兵在门口挂钩）：伞兵到门口才下 CREW 的载体，服务端看不见他脚下的 VS 甲板。用 `hook` 挂上后：
+  - `ref.deck` 为空，`belowDeck` 为 0，静力绳永不解锁；
+  - 掉到离钢索 32 格时摘钩，不开伞；
+  - `onShipAt` 从没设过，`leaveAircraft` 不走。
+- 加了 `NpcParachutes.hookAtDoor(mob, cable, sillLocal)`：
+  - 条件、副作用同 `hook`，另外设三个字段：
+    - `ref.deck = sillLocal`：门槛上的脚点，钢索那一帧的坐标——钢索在船上用船本地坐标，否则用世界坐标，与 `tickHooked` 一致；
+    - `ref.onShipAt = 当前刻`；
+    - `ref.airborne = 0`。
+  - 玩家、门槛点为空或不是有限数时，返回 false，什么都不改。玩家走 PC-6，有自己的甲板记录。
+  - `hook`、`tickHooked` 一字未改，之后全由 `tickHooked` 接手：出舱 → `leaveAircraft` → 离船 → 解锁 → 静力绳开伞。
+- 测试 `tools/ai/test_pa2_hook_at_door.py` 11/11：
+  - 纯规则（javac 跑真类）：从门外一格往下掉。门口挂钩的第 9 tick 解锁；普通挂钩永不解锁，第 28 tick 在 32 格处摘钩；
+  - 源码检查：先拒绝再挂钩、三条记录、`hook` 和 `tickHooked` 与基线相同；
+  - 变异 5/5；
+  - `test_pc7_npc_parachute.py --quick --compile`：79/79，含 A11a 真 MC 1.20.1 + Forge 47.2.0 编译；
+  - 在基线代码上跑：新检查 FAIL。
+- 运行待验：PA-2 在 VS 机身门口的真游戏流程（CREW 的 PA-2 验收）。
+
 ## 7 风险与未知
 - 【待证，Fable #3】VS 的 `ticksSinceStoodOnShip` 在 LevelTick END 时是否已经累加：已用 `SHIP_GRACE` 缓解。A11 日志打出 `onCableShip` 和 `dist`；游戏内检查"机舱里站 10 秒不掉钩"。
 - 【待证】`pointVelocity` 的单位按每秒算（除以 20）；PA-0 的 S6 会测清拖拽与不清拖拽两种，数据回来再核。

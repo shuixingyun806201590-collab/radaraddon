@@ -77,6 +77,33 @@ public final class NpcParachutes {
 		return true;
 	}
 
+	/**
+	 * PA-2 (user 11-17, plan A): hook {@code mob} at the jump door. CREW's carrier has just set him down on the sill,
+	 * where the server cannot see the VS deck under him. Then CREW puts him one block out of the door, and tickHooked
+	 * takes it from there: he leaves the aircraft (VS drag cleared, the aircraft's speed taken), arms once off the ship,
+	 * and the static line opens the canopy.
+	 * <p>
+	 * Same conditions and effects as {@link #hook}, plus the deck he stood on: {@code sillLocal}, his feet on the sill in
+	 * the cable's frame (ship-local when the cable is on a ship, world otherwise - tickHooked's frame). He counts as on
+	 * the cable's ship this tick, and not airborne. Without that note his deck stays unknown, belowDeck is 0, the line
+	 * never arms, and he comes off it 32 blocks down with no canopy.
+	 * <p>
+	 * False and nothing changed: whatever {@link #hook} refuses, a player (PC-6 keeps a player's own deck), or a
+	 * sill point that is not finite.
+	 */
+	public static boolean hookAtDoor(LivingEntity mob, StaticLineCableBlockEntity cable, Vec3 sillLocal) {
+		if (mob instanceof Player || sillLocal == null
+				|| !Double.isFinite(sillLocal.x) || !Double.isFinite(sillLocal.y) || !Double.isFinite(sillLocal.z)
+				|| !hook(mob, cable)) {
+			return false;
+		}
+		StaticLineRef ref = HOOKED.get(mob.getUUID());
+		ref.deck = sillLocal;
+		ref.onShipAt = ((ServerLevel) mob.level()).getGameTime();
+		ref.airborne = 0;
+		return true;
+	}
+
 	/** Take {@code mob} off his cable (and his armed fall, and his saved phase). A player: StaticLineHooks.unhook. */
 	public static void unhook(LivingEntity mob) {
 		if (mob instanceof ServerPlayer p) {
