@@ -101,7 +101,7 @@
   - `layer(kind, caliber, distance)` → NEAR/MID/FAR/NONE；`gain(kind, caliber, distance)`；`delayTicks(distance)` = `round(distance / 17)`（与舰炮同口径）。听距：SMALL 近 <24 / 中 <64 / 远 <128；MEDIUM 近 <48 / 中 <160 / 远 <320；LARGE 近 <96 / 中 <320 / 远 <640；超过远界 NONE。
   - `flyby(px,py,pz, x0..z1, speedBlocksPerTick, caliber)`：线段到听者最近距离 d 与是否在本刻经过垂足；`speed ≥ 5` 格/刻（TK-008 声速）→ FLYBY_SUPER，否则 FLYBY_SUB；d 界：SMALL 近 <3 / 中 <8 / 远 <16，MEDIUM 4/12/24，LARGE 6/20/48；超出 → 不响。
 - `HitSfxThrottle`：每 tick 合并器。键 = (kind, material, caliber, ⌊x/2⌋, ⌊y/2⌋, ⌊z/2⌋)，同键合并为一条并累计 `count`（上限 255）；每 tick 最多保留 `MAX_EVENTS_PER_TICK = 48` 条，超出按优先级（LARGE > MEDIUM > SMALL，PENETRATE > RICOCHET > NONPEN > SURFACE）丢弃低者；`drain()` 返回本刻列表并清空。
-- `HitSfxShotGate`（纯，11-17 实测后加，见 2.6“一发弹连报”）：按弹实体 id 记上次发声刻；同一弹 RICOCHET/PENETRATE/NONPEN 之后 3 刻内的 SURFACE 不报（和 CBC 自己的 `localSoundCooldown=3` 一致），同一弹 SURFACE 之间也隔 3 刻；弹速 < 1 格/刻的 SURFACE 不报；表在弹移除或 8 秒未见时清掉。
+- `HitSfxShotGate`（纯，11-17 实测后加，见 2.6“一发弹连报”）：按（维度, 弹实体 id）记上次发声刻（r3 按 8.5）；同一弹 RICOCHET/PENETRATE/NONPEN 之后 3 刻内的 SURFACE 不报（和 CBC 自己的 `localSoundCooldown=3` 一致），同一弹 SURFACE 之间也隔 3 刻；弹速 < 1 格/刻的 SURFACE 不报；表在弹移除或 8 秒未见时清掉，停服与卸载 level 时整表清空。
 - `HitSfxClientGate`（纯）：客户端每 tick 最多播放 `MAX_PLAY_PER_TICK = 16` 条；同 (kind, 格子 4×4×4) 3 tick 内只播一次；同一弹实体对同一听者只响一次飞越（表上限 512，实体移除、换世界、登出时清；L4）。
 - 声速取舍（L6）：远处声音延迟沿用舰炮先例 17 格/刻（与已上线舰炮声一致），飞越亚/超音速界用 TK-008 的 5 格/刻（用户定的“音速”）；有意不同，用户要统一时只改常量。
 
@@ -133,7 +133,7 @@ MC 适配类：
 9. 步兵（L2）：`SoldierFire.shoot` HULL/BLOCK 报 SMALL，仅 `!musket`（:103 musket 接管时它自带全部效果）；`flyby()` :111 不再在服务端直接放 `MUSKET_FLY_BY`，改为对 3 格内玩家发 FLYBY_SUPER/SMALL 事件，客户端 `enabled=false` 时回退 `MUSKET_FLY_BY`。
 10. **CBC 自带命中声去重（M1/M6）**：静音判定集中在纯类 `HitSfxMute.cbcHitSound(enabled, replaceCbcHitSounds, entityNamespace)` = `enabled && replace && ns ∈ {createbigcannons, cbcmoreshells, radaraddon}`，三处使用：
     - `MixinBlockHitEffectSfxMute`：`@Redirect` `BlockHitEffect.playEffect` 内 `HitSound.playSound`（:95；11-17 真游戏已证目标存在并命中）；
-    - `MixinBackupHitEffectSfxMute`：`@Redirect` `BackupBlockHitEffects.backupSolidEffect` 的 `PROJECTILE_IMPACT.playAt`（:43）与 `backupFluidEffect` 的 `PROJECTILE_SPLASH`/`HOT_PROJECTILE_SPLASH.playAt`（:65/:73/:81/:89/:97）；
+    - 备用路径（M8，r3）：`BackupBlockHitEffects.backupSolidEffect/backupFluidEffect` 参数里没有实体类型（5.8.2 :36/:47），实体类型只在调用方 `CBCClientHandlers.playBlockHitEffect`（:179）的 `pkt.entityType()` 里有。`MixinCbcHitEffectContext` 在该方法 HEAD 把实体命名空间写进客户端线程单槽 `HitSfxMuteContext`（纯，渲染线程专用），RETURN 清空；`MixinBackupHitEffectSfxMute` 用不带 ordinal 的 `@Redirect` 改写这两个方法里**全部** `AllSoundEvents.SoundEntry.playAt` 调用（5.8.2 共 :43/:65/:73/:81/:89/:97/:105/:113/:121 九处），读单槽，判 `HitSfxMute`；单槽为空（被别的路径调用）→ 不静音。粒子不动。
     - `client/StrafeImpactFx.block` :66（`MixinAutocannonImpactVisual` 取消 `playEffect` 后自己重放 CBC 声的那一行）也先问 `HitSfxMute`（M1）。
     第 1 条覆盖所有 `AbstractCannonProjectile` 子类后，被静音的弹都会有我们的声（M3 的“静音无声”不再出现）。CBC `shell_flying` 与机炮 flyby **保留**；`hitSfx.flyby=false` 只关我们的飞越。
 11. **关闭开关（M6）**：服务端不读客户端配置，照常发事件，并且不再直接 `playSound` 被替换的原声（第 5/6/9 条）。客户端 `HitSfxClient` 在 `enabled=false` 时按事件播放原版回退声：入水 → `GENERIC_SPLASH`（HE 4.0/0.55，AP 2.5/0.8，与原值一致）；地面炮塔跳弹/命中 → `ANVIL_LAND`（3.0/1.7、4.0/0.55）；步兵飞越 → `MUSKET_FLY_BY`；其余事件（新增的命中声）不播。第 10 条静音同样受 `enabled` 控制，所以关闭后 CBC 原声恢复。回退表放纯类 `HitSfxFallback`，台架覆盖。
@@ -208,6 +208,7 @@ MC 适配类：
 - 第二批（11-17，用户要求“模拟游戏环境测试”）：容器真游戏探针跑通 CBC 5.8.2 命中/入水/飞越/自带命中声取证（2.6），据此加 `HitSfxShotGate`、去重补 `BackupBlockHitEffects`、验收 1g。仍未编码；这是 CBC 行为“运行已验”，本卡音效本身全部“运行待验”。
 - r2（11-17，审查 `review/sfx-hit-1-card`@ee29a0a58“修后可开工”后改卡）：M1 → 3.2-10 `StrafeImpactFx`:66 走 `HitSfxMute`；M2 → 3.2-3 为唯一入水出声源、3.2-5 原声只做回退；M3/M4/M5 → 3.2-1 改为 `clipAndDamage` 调用点单一 `@Redirect` 读最终结果 + `HitSfxCallTag`（早退逐条写明、舰炮 AP 只写标签）；M6 → 3.2-11 客户端回退表 `HitSfxFallback`；M7 → 3.2-6 判据写死。L1 仅水；L2 仅非 musket；L3 Bridge 再查 `OwnShipCbcBridge.transparent`；L4 飞越表上限与清理、换算失败丢弃、坐标改 double；L5 包条目用顶层类；L6 3.1 写明声速取舍；L8 3.2-8 写明有意叠加。2.2/2.4 按 8.1 更正行号与“:147 服务端”误述。第 4 段未改（1g 为审前追加，见第二批）。
 - L7 落实计划（不改第 4 段，额外加）：台架另测 `delayTicks` 边界、`HitSfxMute` 真值表、`HitSfxFallback` 表、`HitSfxCallTag` 读后清空；4.5 真游戏日志统计“同一发入水/机炮命中，客户端声源数 = 1”（CBC 原声计数为 0）。
+- r3（11-17，审查 8.5 @112c41c11：a5076050 上的复核，未含 r2）：M8 → 3.2-10 备用路径改为 `playBlockHitEffect` HEAD/RETURN 写/清 `HitSfxMuteContext` + Redirect 备用类内全部 9 处 `playAt`；`HitSfxShotGate` 键改（维度, 实体 id）并在停服/卸载清。M1–M7 已在 r2（03fba3d62）处理；8.5 提到的“备用路径静音但我们没报”由 3.2-1 单一挂点覆盖（草/土/石/水命中都经 `clipAndDamage` 调用点或 `onImpactFluid`）。
 
 ## 7 风险与未知
 - 版权：素材为商业游戏提取资产，仅按用户要求本地制作；只入库处理后的少量 ogg 与来源记录，不入库原包。是否可随整合包分发由用户决定。
@@ -223,6 +224,7 @@ MC 适配类：
 
 ## 8 审查结论（审查者填，见 [REVIEW](../REVIEW.md)）
 - 审查模型：Claude Opus 5.5（`claude-opus-5-5`），卡审（编码前），11-17
+- 版本：首审基于 `15f55ab2`；执行者随后推 `a5076050`（加 2.6 实测、`HitSfxShotGate`、第 10 条补 `BackupBlockHitEffects`、验收 1g），本段已按 `a5076050` 复核并补 8.5。**a5076050 未处理 M1–M7，结论不变。**
 - 结论：**修后可开工**。架构方向可行（独立通道、服务端合并节流、客户端分层/延迟、纯类台架），但第 3 段有 3 处会**重复发声**、1 处**漏发声 + 静音**、2 处行号/语义错误需先改卡；必改项（M1–M7）改完由本审查者复审一次（只看第 3 段改动）再开工。第 4 段未改动。
 - 核对方式：基线 `git merge-base origin/feat/sfx-hit-1 origin/integrate-20261014` = `733533d6` ✔；仓库源码逐行核对；CBC 自行从 Modrinth 下载 `createbigcannons-5.8.2-mc.1.20.1-forge.jar`（sha256 `66455fe5…190c9e`，与卡一致）用 CFR 0.152 反编译核对。
 
@@ -258,3 +260,10 @@ MC 适配类：
 ### 8.4 第 4 段验收评估
 - 4.1–4.4 可证明、可离线测；4.2 变异集合合理。4.5 依赖 TK-017 环境，未做到须写“运行待验”。4.6 为人工项。
 - 缺口：M1/M2 双响与 M3 静音只有 4.6 人工能发现，按 L7 补自动证据。
+
+### 8.5 对 a5076050 增量的复核
+- 2.6 取证：探针与日志已入库（`tools/ai/sfx_hit/realgame/`、`evidence/sfx-hit1-probe-20261117.txt`），与反编译一致（客户端也跑 `calculateBlockPenetration`、:227 `blockBroken` 与 BOUNCE 无关、机炮无 PENETRATE）。接受为“CBC 行为运行已验（5.8.2）”。
+- 1g 为审前**追加**、未删改原验收，接受。
+- `HitSfxShotGate` 方向正确（压掉一发弹连跳的 SURFACE）。建议：键用（维度, 实体 id）——实体 id 只在单个 level 内唯一；`ServerStoppedEvent`/`LevelEvent.Unload` 同 `HitSfxThrottle` 一起清（5 段自检“静态状态清理”要覆盖到它）。｜低
+- **M8 新增必改**：第 10 条对 `BackupBlockHitEffects` 的静音“按实体命名空间”**做不到**——`backupSolidEffect`(:36)/`backupFluidEffect`(:47) 参数里没有 `EntityType`（只有 `ProjectileHitEffect`）；唯一调用方 `CBCClientHandlers.playBlockHitEffect`（5.8.2 反编译 :179，:196/:198 调备用、:201 调 `playEffect`）手里才有 `pkt.entityType()`。修法：对 `CBCClientHandlers.playBlockHitEffect` 做 HEAD 记下 `pkt.entityType()` 到客户端线程的 `@Unique` 静态、RETURN 清掉，备用路径的 Redirect 读它判定；或直接在该方法里 Redirect 两个 `backup*` 调用。另：`backupFluidEffect` 里 `playAt` 还有 :105/:113/:121（`HOT_PROJECTILE_SPLASH`），卡里只列到 :97，改成“该方法内全部 `playAt`”。｜中
+- M1 在 a5076050 后仍成立（`StrafeImpactFx` :66 重放声不经任何 Redirect）；M3 的“静音但我们没报”问题同样扩到备用路径（草/土/石/水），改法同 M3。
