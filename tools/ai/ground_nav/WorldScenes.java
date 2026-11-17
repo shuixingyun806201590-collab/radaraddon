@@ -124,4 +124,112 @@ final class WorldScenes {
 		}
 		return l;
 	}
+
+	/** GV-RG: the TK-020 reference towns (CITY-46; exported as "city-" + name by {@code ground_worlds.py --refs}). */
+	static final String[] TOWN_REFS = {"plain", "hill", "coast", "riverside", "valley", "mc-river", "mc-river-hills", "mc-hills", "mc-coast", "bay",
+			"estuary", "capital"};
+
+	/**
+	 * GV-RG town tour (user 11-17: AI vehicles in every reference town): per exported reference town, "tour_" + name + "_in" from sample 12
+	 * of its main street (where the road arrives) to the street sample nearest its centre, and "_x" from there across the town to the street
+	 * sample farthest from the entry (same street level, 5 samples off a street's ends, 20 inside the town's radius). Every start and goal
+	 * has a T-72's room ({@link #roomy}: TK-020 "站得下", centre 4.25 m off any hard column, and level ground). Time limit 60 s + 2 s
+	 * a metre of straight line (a scorecard, not a race). {@code car}: the wheeled IFV's twins ("car_" prefix). Towns not exported, or not
+	 * in {@code -Dtour.towns=a,b} when set, are left out (each scenario loads its whole town: one town a JVM keeps the memory down).
+	 */
+	static List<Scenario> tours(boolean car) {
+		List<Scenario> l = new ArrayList<>();
+		String pre = car ? "car_" : "";
+		String only = System.getProperty("tour.towns");
+		for (String t : TOWN_REFS) {
+			String w = "city-" + t;
+			if (!WorldGrid.has(w) || only != null && !java.util.Arrays.asList(only.split(",")).contains(t)) continue;
+			List<WorldGrid.Street> st = WorldGrid.streets(w);
+			double[] c = WorldGrid.city(w);
+			if (st.isEmpty() || c == null) continue;
+			SynthTerrain probe = WorldGrid.load(w, ScenarioLib.FORD);
+			probe.computeHardDist();
+			WorldGrid.Street main = st.get(0);
+			int from = Math.min(12, main.n() - 1);
+			while (from < main.n() - 1 && !roomy(probe, main.x[from] + 0.5, main.z[from] + 0.5)) from++;
+			int[] mid = nearestSample(st, c[0], c[1], Integer.MIN_VALUE, probe);
+			if (mid == null) continue;
+			WorldGrid.Street ms = st.get(mid[0]);
+			l.add(fromStreet(pre + "tour_" + t + "_in", w, main, from, ms.x[mid[1]] + 0.5, ms.z[mid[1]] + 0.5));
+			int[] far = farthestSample(st, main.x[from], main.z[from], c[0], c[1], c[2] - 20, ms.level[mid[1]], probe);
+			if (far == null) continue;
+			WorldGrid.Street fs = st.get(far[0]);
+			l.add(fromStreet(pre + "tour_" + t + "_x", w, ms, mid[1], fs.x[far[1]] + 0.5, fs.z[far[1]] + 0.5));
+		}
+		return l;
+	}
+
+	/** A march from sample i of a street (heading along it) to (gx, gz), on the whole exported world. */
+	static Scenario fromStreet(String name, String world, WorldGrid.Street s, int i, double gx, double gz) {
+		Scenario sc = new Scenario(name);
+		sc.terrain = WorldGrid.load(world, ScenarioLib.FORD);
+		sc.vehicle(s.x[i] + 0.5, s.z[i] + 0.5, heading(s.x, s.z, i), gx, gz);
+		sc.timeLimit = 60 + 2.0 * Math.hypot(gx - s.x[i] - 0.5, gz - s.z[i] - 0.5);
+		sc.maxRatio = -1;
+		sc.minClear = -1;
+		sc.note = world + " street sample " + s.x[i] + "," + s.z[i] + " -> " + (int) gx + "," + (int) gz;
+		return sc;
+	}
+
+	/** A T-72's room (m from its centre to the nearest hard column): GV-2's clearance 3.75 + half a cell, as CityTankChecks (TK-020). */
+	static final double ROOM = 4.25;
+
+	/**
+	 * Whether a T-72 has room at (x, z): {@link #ROOM} off any hard column, and no column within ROOM more than 1.5 m above or below the
+	 * spot's own (the capital's square statue is exported as open ground 21 m high on the avenue's centreline; a hull started against it is
+	 * lifted onto it by the bench's ground contact - not a start a tank is ever put at).
+	 */
+	static boolean roomy(SynthTerrain t, double x, double z) {
+		if (t.clearance(x, z) < ROOM) return false;
+		int bx = (int) Math.floor(x), bz = (int) Math.floor(z), r = (int) Math.ceil(ROOM);
+		if (!t.inside(bx, bz)) return false;
+		double h0 = t.hgt[t.idx(bx, bz)];
+		for (int dz = -r; dz <= r; dz++)
+			for (int dx = -r; dx <= r; dx++) {
+				if (dx * dx + dz * dz > ROOM * ROOM || !t.inside(bx + dx, bz + dz)) continue;
+				if (Math.abs(t.hgt[t.idx(bx + dx, bz + dz)] - h0) > 1.5) return false;
+			}
+		return true;
+	}
+
+	/** {street index, sample index} of the roomy sample nearest (x, z), 5 samples off the street's ends ({@code level}: any when MIN_VALUE). */
+	static int[] nearestSample(List<WorldGrid.Street> st, double x, double z, int level, SynthTerrain probe) {
+		int[] best = null;
+		double bd = Double.POSITIVE_INFINITY;
+		for (int k = 0; k < st.size(); k++) {
+			WorldGrid.Street s = st.get(k);
+			for (int i = 5; i < s.n() - 5; i++) {
+				if (level != Integer.MIN_VALUE && s.level[i] != level || !roomy(probe, s.x[i] + 0.5, s.z[i] + 0.5)) continue;
+				double d = Math.hypot(s.x[i] - x, s.z[i] - z);
+				if (d < bd) {
+					bd = d;
+					best = new int[] {k, i};
+				}
+			}
+		}
+		return best;
+	}
+
+	/** {street, sample} farthest from (x, z) among roomy samples on {@code level}, within {@code r} of (cx, cz), 5 off the ends; null none. */
+	static int[] farthestSample(List<WorldGrid.Street> st, double x, double z, double cx, double cz, double r, int level, SynthTerrain probe) {
+		int[] best = null;
+		double bd = -1;
+		for (int k = 0; k < st.size(); k++) {
+			WorldGrid.Street s = st.get(k);
+			for (int i = 5; i < s.n() - 5; i++) {
+				if (s.level[i] != level || Math.hypot(s.x[i] - cx, s.z[i] - cz) > r || !roomy(probe, s.x[i] + 0.5, s.z[i] + 0.5)) continue;
+				double d = Math.hypot(s.x[i] - x, s.z[i] - z);
+				if (d > bd) {
+					bd = d;
+					best = new int[] {k, i};
+				}
+			}
+		}
+		return best;
+	}
 }

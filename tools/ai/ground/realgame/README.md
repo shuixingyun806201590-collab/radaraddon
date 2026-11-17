@@ -35,6 +35,9 @@ JVM 开关：`GV_PROPS="-Dfoo=bar" run.sh …`。Java：`GV_JAVA=/usr/lib/jvm/ja
 
 判据（`judge.py` 顶部有全表）：`ready`、`status N`、`screenshots N`、`end`、`no_crash`、`mod ID`、`cmd_ok 文字`、`cmd_says 文字`、`ships N`、`moved 米`、`speed m/s`、`telemetry N`、`tanks N`、`fired N`、`hit N`、`mode 名字`。`python3 judge.py --selftest` 自测（含反例）。
 
+## 离线城镇巡游（TK-020 的 12 个参考城）
+`python tools/ai/test_ground_towns.py [--towns plain,hill] [--gate]`：每城 T-72 和轮式步战车各跑"进城到中心"与"穿城到最远街"两段（真履带 / 汽车台架 + GV-2 导航），出记分表；`--gate` 时不到达、放弃、替代终点、撞墙、翻车、下深水即失败。城用本树的规划器导出（v51 要 `feat/terrain-bench` 的规划）。
+
 ## 测试地图（给建城会话）
 一张图 = **Forge 1.20.1 存档目录打成 zip**（含 `level.dat`、`region/`；原版方块即可，地形 / 城镇 / 公路照游戏生成或写入的样子）+ 同名 `.json`：
 ```json

@@ -62,6 +62,11 @@
 - 第 1 步（11-17）：`tools/ai/ground/realgame/` 搭好——`setup.sh`（从零装 Forge 47.2.0 客户端 / 服务端、原版库 3652 个文件、公开模组 VS 2.3.0-beta.10 / KFF 4.11.0 / Create 0.5.1.j / CBC 5.8.2 / geckolib 4.7.4、官方名类路径、SRG 映射 80654 个成员、平地图），`build_driver.sh`、驱动 `gvreal`（7 个类）、`run.sh`、`judge.py`（自测含反例 OK）、`scenarios/s0_smoke.txt`。
 - S0 运行已验（容器）：真 VS / Create / CBC 客户端进图、命令、摆人、相机标记、5 张截图、自己存盘退出，判据 9/9，一轮 70 秒。
 - 未做：真模组 jar（等用户私有仓库的 `libs/`）；S1–S3（等 TAOV 链 jar 与地图）。
+- 第 2 步（11-17，离线）：城市会话给了 [TK-020](../../../工作经验/tech/TK-020-town-nav-refs.md) 12 个参考城（`feat/terrain-bench@bf59e5467`，规划 v51 宽街），离线导出格网不是存档。加了城镇巡游 `tools/ai/test_ground_towns.py`（`WorldScenes.tours`，`GroundChainBench tours`）：每城 T-72 与轮式步战车各两段——主街进城到离中心最近的街（`_in`）、再穿城到最远的街（`_x`），起终点要有坦克站位（中心离硬格 ≥ 4.25 m、4.25 m 内高差 ≤ 1.5 m）。整轮约 1 分钟（4 核）。
+  - v51 结果：**T-72 24/24 到达**，0 撞墙 0 翻；**轮式车 18/24**：进城 12/12，穿城失败 6 段——hill、mc-river（撞墙 182）、mc-river-hills（撞墙 28）、mc-hills、mc-coast、capital（翻车）。轮式车穿城是下一步改进的靶子。
+  - 发现：首都中心广场的雕像在导出格网里是 95–105 m 高的"开阔地"（不是硬格），正压在大道中心线上；车贴着它起步，台架地面接触会把车体托上去翻车。巡游起点已避开；是否该按硬格导出交城市会话定。
+  - 发现：整合线 `b76003c7d` 上 `test_ground_chain` / `test_ground_tac` 编不过（CREW-P2 让共用 `GroundBench` 用到 `crew` 纯类，只给 `test_ground_campaign` 补了编译表）；本分支两处编译表补上 `PURE_CREW`。
+  - 回归（本分支 vs `b76003c7d` + 同一行编译修补，逐行相同）：`test_ground_chain` 8 / 391 失败（`car_w_bridge` ×3、`car_w_town` ×3、`w_sector_c2 solidHits 4`、陡坡偏航变异体）；`test_ground_tac` 2 / 1084 失败（`wenc_town lostIdleMax 2.45`、"静态等待不原地转向"变异体没抓到——`wenc_capital` 现在不卡了）。都是整合线原有，本卡未改其编译的游戏类。
 
 ## 7 风险与未知
 - TAOV 链 jar 什么时候到不由本卡定；到之前只能验到 S0。
