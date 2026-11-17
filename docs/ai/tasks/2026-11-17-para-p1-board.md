@@ -108,6 +108,7 @@
 - walk（`logs/pa1-spike-walk.txt`）：快照 505 格，`y=1,z=3` 一行 `#__#L___H__#_D_` 与搭建一致；A 尾门外站点 → 开橡木尾门 → 绕隔墙 → 下层座位 4.6 s 坐下；B 再爬梯、开活板门舱口、上层座位 8.0 s 坐下；路线搜索 5.7 / 6.8 ms。客户端探针：骑载体期间画到机舱外 A 0/51、B 0/135、C 0/47 帧（首次录制 C 有 1/80，重录为 0，归入第 3 步复测）。
 - reload（`logs/pa1-spike-reload.txt`，同一存档）：**K1 过**——读档后村民 3、载体 1，C 仍骑在载体上；**K4 / N1 过**——无人驱动，40 刻后 `[PARA] ... released ... orphan`，C 落在世界坐标 (11.5, -59.0, 4.5)（机舱地板），`inWorld=true`；A、B 仍坐着。
 - 结论：3.4-2 小样通过，按方案 (a) 继续第 3 步。
+- 11-17 共享胶水（CREW-P1b R4）：快照与开门改用共享 `hullwalk/mc/HullSnapshot`、`HullDoorOps`（只认原版木门 / 木活板门，别的模组的门当墙），本分支删掉 `para/ParaSnapshot`、`ParaDoors`；共享提交从 `feat/crew-p1b-board-route@58d4a6830` cherry-pick。
 
 ## 7 风险与未知
 - 载体乘客的走路动作要在渲染器里由载体同步数据驱动；原版骑乘会把腿摆成坐姿，需在 `setupAnim` 前覆盖 `riding`（不影响 PC-7 的悬挂姿势：挂伞时不骑载体）。

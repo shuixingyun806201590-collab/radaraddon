@@ -8,9 +8,9 @@ import com.yourname.radaraddon.hullwalk.ShipRouteStep;
 import com.yourname.radaraddon.para.ParaCarrierEntity;
 import com.yourname.radaraddon.para.ParaCarrierTicker;
 import com.yourname.radaraddon.para.ParaContent;
-import com.yourname.radaraddon.para.ParaDoors;
+import com.yourname.radaraddon.hullwalk.mc.HullDoorOps;
 import com.yourname.radaraddon.para.ParaRules;
-import com.yourname.radaraddon.para.ParaSnapshot;
+import com.yourname.radaraddon.hullwalk.mc.HullSnapshot;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.MinecraftServer;
@@ -45,7 +45,7 @@ import java.util.Locale;
 
 /**
  * PA-1 step 2 container spike (-Dpara.p1=walk | reload). The acceptance-5 cabin (glass so the camera sees in) as a parked VS
- * ship; production ParaSnapshot / ShipRoute / ParaCarrierEntity / ParaDoors carry stand-in riders (vanilla villagers, no AI):
+ * ship; production HullSnapshot / ShipRoute / ParaCarrierEntity / ParaDoors carry stand-in riders (vanilla villagers, no AI):
  *   walk  : A tail station -> lower seat (6,1,1); B tail station -> upper seat (1,5,1) over the ladder + trapdoor hatch; both sit
  *           (CrewSeats.sit). Then C is put on a carrier in the cabin, kept driven, and the server saves and stops (K1).
  *   reload: same save: is C still on its carrier after loading? Nobody drives it -> after the grace it is set down at a world
@@ -63,7 +63,7 @@ public final class ParaP1Spike {
     static final int[] probeIds = {-1, -1, -1};
     static long t0 = -1;
     static BlockPos o;
-    static ParaSnapshot snap;
+    static HullSnapshot snap;
     static final List<Walker> walkers = new ArrayList<>();
 
     static final class Walker {
@@ -179,7 +179,7 @@ public final class ParaP1Spike {
         }
         if (t == 40) {
             Object s = ship(level);
-            snap = ParaSnapshot.take(level, s);
+            snap = HullSnapshot.take(level, s);
             if (snap == null) throw new IllegalStateException("no snapshot");
             // find the cabin corner (floor min) inside the snapshot: the plank at min x/z with glass above
             ShipCells c = snap.cells;
@@ -291,7 +291,7 @@ public final class ParaP1Spike {
                 BlockPos p = snap.yard(b.x, b.y + dy, b.z);
                 char c = snap.cells.at(b.x, b.y + dy, b.z);
                 if (c == ShipCells.DOOR || c == ShipCells.TRAPDOOR) {
-                    boolean open = ParaDoors.open(level, p);
+                    boolean open = HullDoorOps.set(level, p, true);
                     say(String.format(Locale.ROOT, "%s opens %s at %s: %b", w.name, c == 'D' ? "door" : "trapdoor", p.toShortString(), open));
                     if (c == 'T') cap(w.name + " 推开舱口的木活板门");
                     if (c == 'D' && dy == 0) cap(w.name + " 打开橡木尾门");
