@@ -2,20 +2,25 @@
   {
     "build": "A",
     "blocks": 57,
+    "feed_angle_deg": 90,
+    "fire_angle_deg": 270,
     "rule_errors": [],
     "rule_warnings": [],
     "rotor_to_fixed_min_gap_blocks": [
-      0.038,
-      "receiver@frame:cam_front_31",
-      0.54
+      0.034,
+      "receiver@frame:cam_front_8",
+      "receiver@cage:tie_rod_1"
     ],
     "envelope": {
       "max_abs_x_y_blocks": 1.5,
       "rear_z": 3.506,
       "loader_rear_face_z": 3.5,
-      "rotor_sweep_radius": 1.44
+      "rotor_sweep_radius": 1.48
     },
-    "barrel_min_gap_blocks": 0.207,
+    "barrels_min_gap_blocks": 0.188,
+    "chambers_min_gap_blocks": 0.038,
+    "bolt_heads_min_gap_blocks": 0.164,
+    "column_axis_offset_max_blocks": 0.0,
     "gear_mesh": {
       "ring_gear_teeth": 32,
       "pinion_teeth": 8,
@@ -25,35 +30,47 @@
         0.024
       ]
     },
+    "shell_z_at_feed": [
+      0.499,
+      1.499
+    ],
+    "shell_z_at_fire": [
+      -0.5,
+      0.5
+    ],
+    "bolt_rear_z_max": 2.5,
+    "roller_off_groove_centre_max_blocks": 0.001,
     "pinion_tooth_inside_ring_tooth": 0,
     "pinion_to_ring_tooth_centroid_min": 0.116,
-    "bolt_front_z_at_bottom": -0.36,
-    "bolt_rear_z_max": 2.64,
-    "roller_off_groove_centre_max_blocks": 0.002,
     "size_blocks": [
-      4.45,
-      3.0,
+      4.0,
+      3.96,
       6.01
     ],
-    "parts": 252
+    "parts": 311
   },
   {
     "build": "B",
-    "blocks": 85,
+    "blocks": 84,
+    "feed_angle_deg": 90,
+    "fire_angle_deg": 270,
     "rule_errors": [],
     "rule_warnings": [],
     "rotor_to_fixed_min_gap_blocks": [
-      0.038,
-      "receiver@frame:cam_front_31",
-      0.54
+      0.034,
+      "receiver@frame:cam_front_8",
+      "receiver@cage:tie_rod_1"
     ],
     "envelope": {
       "max_abs_x_y_blocks": 1.5,
       "rear_z": 3.506,
       "loader_rear_face_z": 3.5,
-      "rotor_sweep_radius": 1.442
+      "rotor_sweep_radius": 1.48
     },
-    "barrel_min_gap_blocks": 0.082,
+    "barrels_min_gap_blocks": 0.038,
+    "chambers_min_gap_blocks": 0.038,
+    "bolt_heads_min_gap_blocks": 0.164,
+    "column_axis_offset_max_blocks": 0.0,
     "gear_mesh": {
       "ring_gear_teeth": 32,
       "pinion_teeth": 8,
@@ -63,35 +80,47 @@
         0.024
       ]
     },
+    "shell_z_at_feed": [
+      0.499,
+      1.499
+    ],
+    "shell_z_at_fire": [
+      -0.5,
+      0.5
+    ],
+    "bolt_rear_z_max": 2.5,
+    "roller_off_groove_centre_max_blocks": 0.001,
     "pinion_tooth_inside_ring_tooth": 0,
     "pinion_to_ring_tooth_centroid_min": 0.116,
-    "bolt_front_z_at_bottom": -0.36,
-    "bolt_rear_z_max": 2.64,
-    "roller_off_groove_centre_max_blocks": 0.002,
     "size_blocks": [
-      4.9,
-      3.0,
+      4.0,
+      3.96,
       9.01
     ],
-    "parts": 351
+    "parts": 397
   },
   {
     "build": "C",
     "blocks": 69,
+    "feed_angle_deg": 0,
+    "fire_angle_deg": 180,
     "rule_errors": [],
     "rule_warnings": [],
     "rotor_to_fixed_min_gap_blocks": [
-      0.038,
-      "receiver@frame:cam_front_31",
-      0.54
+      0.034,
+      "receiver@frame:cam_front_8",
+      "receiver@cage:tie_rod_1"
     ],
     "envelope": {
       "max_abs_x_y_blocks": 1.5,
       "rear_z": 3.506,
       "loader_rear_face_z": 3.5,
-      "rotor_sweep_radius": 1.44
+      "rotor_sweep_radius": 1.48
     },
-    "barrel_min_gap_blocks": 0.625,
+    "barrels_min_gap_blocks": 0.745,
+    "chambers_min_gap_blocks": 0.495,
+    "bolt_heads_min_gap_blocks": 0.6,
+    "column_axis_offset_max_blocks": 0.0,
     "gear_mesh": {
       "ring_gear_teeth": 32,
       "pinion_teeth": 8,
@@ -101,16 +130,23 @@
         0.024
       ]
     },
+    "shell_z_at_feed": [
+      0.5,
+      1.5
+    ],
+    "shell_z_at_fire": [
+      -0.499,
+      0.501
+    ],
+    "bolt_rear_z_max": 2.499,
+    "roller_off_groove_centre_max_blocks": 0.001,
     "pinion_tooth_inside_ring_tooth": 0,
     "pinion_to_ring_tooth_centroid_min": 0.116,
-    "bolt_front_z_at_bottom": -0.36,
-    "bolt_rear_z_max": 2.64,
-    "roller_off_groove_centre_max_blocks": 0.002,
     "size_blocks": [
-      4.45,
+      4.46,
       3.0,
       10.01
     ],
-    "parts": 273
+    "parts": 316
   }
 ]

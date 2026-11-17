@@ -3,27 +3,30 @@
 User 11-17 rounds (full history in docs/ai/assets/cbc_rotary_cannon_20261117/giant/README_CN.md):
   1-3  scaled-up ROT-1 and the prefab gun rejected -> player-built kit: barrel count, length and part positions are the
        player's, rotor cross-section 3x3, only the giant gun
-  4    loader ("装弹机") = 3x3x4 multiblock of 36 casings; bronze rails and barrels painted flat
-  5    drive behind the loader (3x3x2, exposed ring gears, 1x1x2 power inputs) -> "额 不要向外凸出 最好做进3x3x4里面"
-  6    (this file) the drive lives inside the 3x3x4: one 32-tooth ring gear on the rear of the cage; power inputs replace
-       rear-layer corner casings (pinion on the cell centre, flush shaft port in the rear plate).  Barrels are CBCMS
-       steel single-cannon barrels placed as real blocks ("要不炮管换成cbcms的标准钢制炮管吧", "不是cbc本体的"), up to 8
-       ("做成8管的"): formed, each barrel is drawn on a circle r 1.0 at its slot angle, so the corner ones move 0.29 inward.
+  4    loader ("装弹机") = 3x3x4 multiblock of 36 casings
+  5    drive behind the loader -> "额 不要向外凸出 最好做进3x3x4里面"
+  6    drive inside the 3x3x4; CBCMS steel single-cannon barrels ("不是cbc本体的"), 8 of them ("做成8管的")
+  7    (this file) "倾斜方向的4个炮管斜着45度更好；装弹机构没有适配；炮弹使用的是cbcms的标准炮弹":
+       - every barrel turned to its slot angle (the diagonal ones 45 deg), all on one circle r 1.12;
+       - the loader is a rotary breech for CBCMS standard shells (8 px square, 1 block long, no propellant, no case):
+         per column a 10 px chamber in the loader's front layer, a tray, an 8 px bolt with a stroke of exactly one
+         shell (1.0); the shell is rammed from the feed station (bolt fully back) into the chamber (fire, opposite side);
+         nothing is extracted, so there is no case chute;
+       - cam groove on a fixed drum in the middle (rollers point inward) -- the outside is full of chambers / bolts;
+       - one feeder, in the middle cell of one loader face, layer z 1 (where a retracted shell lies); the cam is phased
+         so the bolts are fully back at that face; it takes a belt of standard shells from the ammo box.
 
 Grid (gun-local, forward = -Z, one cell = one block, rotor axis through cell column (0,0)):
-  z = 0..3     loader: 36 cells = receiver casings; any of the 4 corners of the rear layer (z 3) may be a power input
-               instead.  Formed: open frame, wavy cam groove, one long bolt per barrel column, case trough, rotating cage
-               with the ring gear at its rear, corner pinions + motors, flush rear plate (bearing, shaft ports, lamp).
-  z = -1..-n   spine (or clamp spine) at the centre; CBCMS steel single-cannon barrels (thin 6 px / wide 8 px / large
-               10 px) in any of the 8 cells around it.  Formed, barrels sit on a circle r 1.0 (edge cells: their own cell
-               centre; corner cells: pulled in from 1.41, axis-aligned as placed) -- a barrel left on a corner cell centre
-               would sweep out of the 3x3.
-  outside the loader: feeders and trunnion bosses on any face, any of its 4 layers.
-Nothing but feeders / trunnions leaves the 3x3 cross-section or the back of the loader (checked in validate()).
+  z = 0..3     loader: 36 cells = casings; any of the 4 corners of the rear layer (z 3) may be a power input instead.
+  z = -1..-n   spine (or clamp spine) at the centre; CBCMS steel single-cannon barrels (thin 6 / wide 8 / large 10 px)
+               in any of the 8 cells around it.  Formed, each is drawn on the circle r 1.12 at its slot angle, turned to
+               that angle (8 large barrels: 0.04 apart, sweep r 1.47).
+  outside the loader: one feeder (middle cell of a face, z 1); trunnion bosses anywhere else on the outside.
+Nothing but the feeder / trunnions leaves the 3x3 cross-section or the back of the loader (checked in validate()).
 
 Run:  CBCMS_JAR=... python -X utf8 art/cbc_rotary_cannon_20261117/build_giant_kit.py [--quick]
-      CBCMS_JAR = a cbcmoreshells jar that has the single-cannon barrels; read only, for the barrel models and preview
-      textures.  Those textures are blanked in every exported atlas (in game the CBCMS blocks render themselves).
+      CBCMS_JAR = a cbcmoreshells jar with the single-cannon barrels and standard shells; read only (models + preview
+      textures).  Those textures are blanked in every exported atlas (in game the CBCMS blocks / items render themselves).
 Output: docs/ai/assets/cbc_rotary_cannon_20261117/giant/
 """
 from pathlib import Path
@@ -33,7 +36,7 @@ from PIL import Image, ImageDraw
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-import build_giant as G                  # noqa: E402  (palette, painters, mesh helpers, ammo, big outlet, compositing)
+import build_giant as G                  # noqa: E402  (palette, painters, mesh helpers, big outlet, compositing)
 
 R, s = G.R, G.s
 OUT = R.ROOT / 'docs/ai/assets/cbc_rotary_cannon_20261117/giant'
@@ -42,9 +45,9 @@ G.AXG = AXG = 2.5                        # cells cy = -2..2 sit at y 0..5
 P, ngon, zprism, rect_at, box = G.P, G.ngon, G.zprism, G.rect_at, G.box
 CBCMS_JAR = Path(os.environ.get('CBCMS_JAR', 'D:/5/libs/cbcmoreshells-0.2.23.jar'))
 
-# ---------------------------------------------------------------- materials (round 4: bronze rails painted clean)
+# ---------------------------------------------------------------- materials
 G.GPAL.update({'g_fins': ('#3c4248', '#59626a', '#262a2e'), 'g_bronze_flat': ('#94703f', '#b38c55', '#6b4f28'),
-               'g_case': ('#4a4741', '#77716a', '#2b2926')})
+               'g_case': ('#4a4741', '#77716a', '#2b2926'), 'g_chamber': ('#4b5157', '#737b82', '#2b3034')})
 R.PAL.update(G.GPAL)
 R.NOVAR = tuple(R.NOVAR) + ('g_fins', 'g_bronze_flat')
 _gp = G.gpaint
@@ -56,7 +59,7 @@ def kpaint(style, w, h, p):
         return paint_case(name[7:], w, h)
     if name.startswith('g_port_'):
         return paint_port(name[7:], w, h)
-    if name not in ('g_fins', 'g_sleeve', 'g_bronze', 'g_bronze_flat'):
+    if name not in ('g_fins', 'g_sleeve', 'g_bronze', 'g_bronze_flat', 'g_chamber'):
         return _gp(style, w, h, p)
     c, hi, lo = (R.px(x) for x in G.GPAL[name])
     base = R.mix(c, hi, .2) if var == 'up' else R.mix(c, lo, .45) if var == 'down' else c
@@ -71,6 +74,10 @@ def kpaint(style, w, h, p):
         for a in range(2, L - 1, 4):
             d.line(((a, 0, a, h - 1) if long_x else (0, a, w - 1, a)), fill=R.mix(c, lo, .55))
             d.line(((a + 1, 0, a + 1, h - 1) if long_x else (0, a + 1, w - 1, a + 1)), fill=R.mix(c, hi, .30))
+        return im
+    if name == 'g_chamber' and L >= 12:    # chamber: plain, one reinforcing band near the rear (like a breech ring)
+        for a in (L - 4, L - 3):
+            d.line(((a, 0, a, h - 1) if long_x else (0, a, w - 1, a)), fill=R.mix(c, hi, .35) if a == L - 4 else R.mix(c, lo, .5))
         return im
     if name in ('g_sleeve', 'g_bronze') and C >= 5:   # one lit lip, one contact line, nothing else
         line(0, R.mix(base, hi, .45))
@@ -123,32 +130,31 @@ CORNERS = [(1, 1), (-1, 1), (-1, -1), (1, -1)]
 BARRELS = {'barrel_thin': ('steel_single_cannon_barrel', '细钢单管炮管', 6),     # CBCMS ids, names, square section (px)
            'barrel_wide': ('wide_steel_single_cannon_barrel', '宽钢单管炮管', 8),
            'barrel_large': ('large_steel_single_cannon_barrel', '超宽钢单管炮管', 10)}
-RB = 1.0                                  # formed barrel / bolt circle (= edge cell centre; corner barrels pulled in)
-SPINE, DISC, FR = .20, 1.28, 1.34         # spine apothem, cage front disc, inner edge of the fixed frame rings
-CLAMP = 1.44                              # clamp disc circumradius (16-gon): sweep stays inside the 3x3
-CAM = (1.20, 1.34)                        # cam groove rails (radial band)
+SHELL = ('normal_he_shell', '标准高爆弹')   # CBCMS standard shell used in the previews (all standard shells share the model)
+SH = .25                                  # standard shell half width (8 px); length 1 block
+RB = 1.12                                 # column circle: barrels, chambers, bolts, shells (8 large barrels just fit)
+CH = .3125                                # chamber half width (10 px, the widest barrel; holds the 8 px shell)
+SPINE, DISC, FR = .20, 1.48, 1.43         # spine apothem; cage front disc / clamp disc circumradius; inner edge of fixed rings
 RL = 4                                    # loader length (blocks): z cells 0..3
-A = .80                                   # bolt stroke amplitude: front face z = BOLT_C + A sin(angle)
-BOLT_C = .44                              # -> -0.36 at the bottom (in battery, against the front disc), 1.24 at the top
-BOLT_LEN, ROLLER_AT, ROLLER_R = 1.40, .85, 1.25
-GZ = RL - .5 - .64                        # ring gear plane (z 2.78..2.94), right behind the bolts' rearmost point 2.64
-GEAR = dict(n=32, pitch=1.131, root=1.04, tip=1.19, half=.08, w=(.065, .03))   # on the cage
-PIN = dict(n=8, pitch=.283, root=.19, tip=.35, w=(.06, .028))                  # power-input pinion (4:1)
+A, BOLT_C = .50, 1.0                      # bolt head front z = BOLT_C + A cos(angle - feed angle): 1.5 at the feeder, 0.5 at fire
+BOLT_LEN, ROLLER_AT = 1.0, .55            # bolt length behind the head front; roller position behind the head front
+BH, BBH = .26, .22                        # bolt head / body half widths (the shell is 0.25)
+DRUM, CAM, ROLLER_IN = .46, (.44, .66), .60   # fixed cam drum, its groove rails (radial band), roller inner end
+TIE_R = .74                               # cage tie rods (between the columns)
+GZ = RL - .5 - .64                        # ring gear plane (z 2.78..2.94), behind the bolts' rearmost point 2.50
+GEAR = dict(n=32, pitch=1.131, root=1.04, tip=1.19, half=.08, w=(.065, .03), inner=.56)   # annulus on the cage
+PIN = dict(n=8, pitch=.283, root=.19, tip=.35, w=(.06, .028))                             # power-input pinion (4:1)
 CD = math.hypot(1, 1)                     # pinion on the corner cell centre
 assert abs(GEAR['pitch'] + PIN['pitch'] - CD) < 1e-3
-FEED_PITCH = G.FEED_PITCH
+FEEDS = {(2, 0, 1): 0, (0, 2, 1): 90, (-2, 0, 1): 180, (0, -2, 1): 270}   # feeder cell -> feed angle (bolts fully back)
+SHELL_PITCH = .56
 OUTSIDE = {(x, y) for x in (-2, 2) for y in (-1, 0, 1)} | {(x, y) for y in (-2, 2) for x in (-1, 0, 1)}
 PORT_TILES = set()
 
 
-def cam_z(theta):
-    """Groove centre at angle theta = roller centre of a bolt standing there."""
-    return BOLT_C + ROLLER_AT + A * math.sin(theta)
-
-
-def slot_xy(cx, cy):
-    th = math.radians(SLOTS[(cx, cy)])
-    return RB * math.cos(th), RB * math.sin(th)
+def cam_z(theta, feed_deg):
+    """Groove centre at angle theta (rad) = roller centre of a bolt standing there."""
+    return BOLT_C + ROLLER_AT + A * math.cos(theta - math.radians(feed_deg))
 
 
 def rot2(x, y, deg):
@@ -161,23 +167,32 @@ def rbox(m, name, x0, y0, z0, x1, y1, z1, g, style, deg, faces=None):
     return box(m, name, min(xs), min(ys), z0, max(xs), max(ys), z1, g, style, faces)
 
 
+def slot_xy(cx, cy):
+    th = math.radians(SLOTS[(cx, cy)])
+    return RB * math.cos(th), RB * math.sin(th)
+
+
+def ccw(poly):
+    c = np.mean(poly, axis=0)
+    return sorted(poly, key=lambda q: math.atan2(q[1] - c[1], q[0] - c[0]))
+
+
 # ---------------------------------------------------------------- builds (what a player placed: (type, cx, cy, z))
-def build(name, title, slots, length, kind, clamps=(), motors=((1, 1),), feeders=((-2, 1, 2),), trunnions=((-2, 0, 1), (2, 0, 1))):
+def build(name, title, slots, length, kind, clamps=(), motors=((1, 1),), feeder=(0, 2, 1), trunnions=((-2, 0, 2), (2, 0, 2))):
     """motors: rear-layer corners holding a power input instead of a casing."""
     blocks = [('power_input' if (x, y) in motors and z == RL - 1 else 'receiver_casing', x, y, z)
               for x in (-1, 0, 1) for y in (-1, 0, 1) for z in range(RL)]
     for i in range(1, length + 1):
         blocks.append(('clamp_spine' if i in clamps else 'spine', 0, 0, -i))
         blocks += [(kind, *sl, -i) for sl in slots]
-    blocks += [('feeder', *c) for c in feeders] + [('trunnion', *c) for c in trunnions]
+    blocks += [('feeder', *feeder)] + [('trunnion', *c) for c in trunnions]
     return dict(name=name, title=title, kind=kind, blocks=blocks)
 
 
 BUILDS = [build('A', '8 管 · 2 节 · 宽管', list(SLOTS), 2, 'barrel_wide', clamps={2}),
-          build('B', '8 管 · 5 节 · 超宽管 · 重型', list(SLOTS), 5, 'barrel_large', clamps={2, 4, 5}, motors=CORNERS,
-                feeders=((-2, 1, 2), (2, 1, 2))),
-          build('C', '4 管 · 6 节 · 细管', [(1, 0), (0, 1), (-1, 0), (0, -1)], 6, 'barrel_thin', clamps={2, 4, 6},
-                motors=((1, 1), (-1, -1)), feeders=((2, -1, 0),))]
+          build('B', '8 管 · 5 节 · 超宽管 · 重型', list(SLOTS), 5, 'barrel_large', clamps={2, 4, 5}, motors=CORNERS),
+          build('C', '4 管 · 6 节 · 细管 · 侧面供弹', [(1, 1), (-1, 1), (-1, -1), (1, -1)], 6, 'barrel_thin', clamps={2, 4, 6},
+                motors=((1, 1), (-1, -1)), feeder=(2, 0, 1), trunnions=((-2, 0, 2), (2, 0, 2)))]
 
 
 # ---------------------------------------------------------------- placement rules (what the game would check)
@@ -193,13 +208,21 @@ def check_build(blocks):
     for cx, cy, z in inputs:
         if (cx, cy) not in CORNERS or z != RL - 1:
             err.append(f'动力输入 ({cx},{cy},{z}) 只能放在装弹机最后一层的 4 个角上')
+    feeders = [c for c, t in at.items() if t == 'feeder']
+    if not feeders:
+        err.append('需要一个供弹器（装弹机某一面正中、第 2 层）')
+    elif len(feeders) > 1:
+        err.append(f'只能有一个供弹器（现在 {len(feeders)} 个）：闭锁机只在一个方向退到底')
+    for c in feeders:
+        if c not in FEEDS:
+            err.append(f'供弹器 {c} 要放在装弹机某一面正中、第 2 层（z=1）：那里正对闭锁机退到底时炮弹躺的位置')
     n = 0
     while at.get((0, 0, -n - 1)) in ('spine', 'clamp_spine'):
         n += 1
     cols = []
     for (cx, cy, z), t in at.items():
-        if t in ('feeder', 'trunnion') and not ((cx, cy) in OUTSIDE and 0 <= z < RL):
-            err.append(f'{"供弹器" if t == "feeder" else "耳轴座"} ({cx},{cy},{z}) 要贴在机匣外侧')
+        if t == 'trunnion' and not ((cx, cy) in OUTSIDE and 0 <= z < RL):
+            err.append(f'耳轴座 ({cx},{cy},{z}) 要贴在机匣外侧')
         if t not in BARRELS:
             continue
         if z > -1 or (cx, cy) not in SLOTS:
@@ -221,8 +244,6 @@ def check_build(blocks):
         warn.append('炮管分布不对称：转子偏重')
     if len({t for _, t in cols}) > 1:
         warn.append('各列炮管粗细不同')
-    if not any(t == 'feeder' for t in at.values()):
-        err.append('至少一个供弹器（贴在机匣外侧）')
     run = 0
     for i in range(1, n + 1):
         run = 0 if at.get((0, 0, -i)) == 'clamp_spine' else run + 1
@@ -260,14 +281,15 @@ def casing_scene(m, cells, ports=(), tag='receiver_casing'):
     return res
 
 
-# ---------------------------------------------------------------- CBCMS barrels (their block model, read from the jar)
+# ---------------------------------------------------------------- CBCMS blocks (their models / textures, read from the jar)
 _CBCMS = {}
 
 
-def cbcms_model(kind):
-    if kind not in _CBCMS:
+def cbcms_model(name):
+    """Model JSON with parents resolved; each face gets '_key' (atlas key of its texture)."""
+    if name not in _CBCMS:
         with zipfile.ZipFile(CBCMS_JAR) as z:
-            d = R.cbc_json(z, f'assets/cbcmoreshells/models/block/{BARRELS[kind][0]}.json')
+            d = R.cbc_json(z, f'assets/cbcmoreshells/models/block/{name}.json')
             for e in d['elements']:
                 for info in e['faces'].values():
                     tex = info['texture']
@@ -280,34 +302,58 @@ def cbcms_model(kind):
                         R.SOURCES[tp] = hashlib.sha256(raw).hexdigest()
                         R.TEXTURES['cbc:' + tp] = Image.open(io.BytesIO(raw)).convert('RGBA')
                     info['_key'] = 'cbc:' + tp
-        _CBCMS[kind] = d
-    return _CBCMS[kind]
+        _CBCMS[name] = d
+    return _CBCMS[name]
 
 
-def cbcms_barrel(m, name, kind, cx, cy, z, group):
-    """The CBCMS block model as placed facing north (its own model frame = ours: no rotation), centred on (cx, cy)."""
-    for i, e in enumerate(cbcms_model(kind)['elements']):
-        off = np.array([cx - .5, AXG + cy - .5, z - .5])
-        lo, hi = np.array(e['from']) / 16 + off, np.array(e['to']) / 16 + off
-        cube = m.box(f'{name}:cbcms_{i}', lo, hi, group, 'iron')
-        x, y0, z0 = lo * 16
-        X, Y, Z = hi * 16
-        cube['type'] = 'mesh'
-        cube['origin'] = [0, 0, 0]
-        cube['vertices'] = {str(k): list(q) for k, q in enumerate([(x, y0, z0), (X, y0, z0), (X, Y, z0), (x, Y, z0),
-                                                                   (x, y0, Z), (X, y0, Z), (X, Y, Z), (x, Y, Z)])}
-        mapped = {}
-        for face, info in e['faces'].items():
-            im = R.TEXTURES[info['_key']]
-            u, v, U, V = m.atlas.tile(info['_key'], *im.size)
-            q = info.get('uv', [0, 0, 16, 16])
-            uv4 = [u + q[0] / 16 * im.width, v + q[1] / 16 * im.height, u + q[2] / 16 * im.width, v + q[3] / 16 * im.height]
-            keys = list(map(str, s.core.FACES[face]))
-            uv = s.uvcoords({'faces': {face: uv4}}, face)
-            shift = info.get('rotation', 0) // 90
-            uv = uv[shift:] + uv[:shift]
-            mapped[face] = {'vertices': keys, 'uv': dict(zip(keys, uv)), 'texture': 0}
-        cube['faces'] = mapped
+def tex_cuboid(m, name, centre, axes, half, faces, group):
+    """Cuboid at `centre` (blocks) with unit axes (e1, e2, e3) (right-handed) and half sizes (h1, h2, h3), textured
+    from texture rects: faces = {'n3': (key, rect), 'p3': (key, rect), 'side': (key, rect)}; rect = (u0, v0, u1, v1) in
+    texture pixels.  On the four long faces the texture's v runs along e3 (v0 at the -e3 end), on the ends along e2."""
+    e1, e2, e3 = (np.asarray(a, float) for a in axes)
+    sg = [(-1, -1, -1), (1, -1, -1), (1, 1, -1), (-1, 1, -1), (-1, -1, 1), (1, -1, 1), (1, 1, 1), (-1, 1, 1)]
+    loc = np.array(sg, float)
+    world = np.array(centre, float) + (loc * half) @ np.stack([e1, e2, e3])
+    cube = m.box(name, world.min(0), world.max(0), group, 'iron')
+    cube['type'] = 'mesh'
+    cube['origin'] = [0, 0, 0]
+    cube['vertices'] = {str(k): list(q * 16) for k, q in enumerate(world)}
+    plane = {'north': ('n3', 0, 1), 'south': ('p3', 0, 1), 'east': ('side', 1, 2), 'west': ('side', 1, 2), 'up': ('side', 0, 2), 'down': ('side', 0, 2)}
+    mapped = {}
+    for face, (which, ua, va) in plane.items():
+        key, (u0, v0, u1, v1) = faces[which]
+        im = R.TEXTURES[key]
+        U, V, _, _ = m.atlas.tile(key, *im.size)
+        keys = list(map(str, s.core.FACES[face]))
+        uv = {}
+        for kk in keys:
+            a, b = (loc[int(kk), ua] + 1) / 2, (loc[int(kk), va] + 1) / 2
+            uv[kk] = [U + (u0 + a * (u1 - u0)) / 16 * im.width, V + (v0 + b * (v1 - v0)) / 16 * im.height]
+        mapped[face] = {'vertices': keys, 'uv': uv, 'texture': 0}
+    cube['faces'] = mapped
+
+
+def radial_axes(deg):
+    a = math.radians(deg)
+    return (math.cos(a), math.sin(a), 0), (-math.sin(a), math.cos(a), 0), (0, 0, 1)
+
+
+def cbcms_barrel(m, name, kind, x, y, z, deg, group):
+    """CBCMS barrel block as placed facing north, centred on (x, y), turned by deg about its own axis."""
+    e = cbcms_model(BARRELS[kind][0])['elements'][0]
+    f = e['faces']
+    h = (np.array(e['to']) - np.array(e['from'])) / 32
+    tex_cuboid(m, f'{name}:cbcms_0', (x, AXG + y, z), radial_axes(deg), h,
+               {'n3': (f['north']['_key'], f['north']['uv']), 'p3': (f['south']['_key'], f['south']['uv']),
+                'side': (f['east']['_key'], f['east']['uv'])}, group)
+
+
+def cbcms_shell(m, name, centre, axes, group, kind=SHELL[0]):
+    """CBCMS standard shell (block model: 8 px square, 1 block long) with its nose toward -e3."""
+    f = cbcms_model(kind)['elements'][0]['faces']
+    tex_cuboid(m, name, centre, axes, (SH, SH, .5),
+               {'n3': (f['up']['_key'], f['up']['uv']), 'p3': (f['down']['_key'], f['down']['uv']),
+                'side': (f['north']['_key'], f['north']['uv'])}, group)
 
 
 def public_image(img, atlas):
@@ -338,11 +384,6 @@ def gear_teeth(m, prefix, spec, cx, cy, g, phase_deg):
         zprism(m, f'{prefix}_{i}', [P(*q) for q in pts], GZ - GEAR['half'] + .01, GZ + GEAR['half'] - .01, g, 'g_steel')
 
 
-def clamp(m, k, z, rotor):
-    """Clamp spine: one disc through which every barrel of that layer passes (any count, any width)."""
-    zprism(m, f'{k}:clamp', ngon(16, CLAMP, 0, 0, math.pi / 16), z - .36, z - .20, rotor, 'g_steel', 'g_disc')
-
-
 def add_build(b, samples=False):
     m = s.Model()
     m.atlas = R.Atlas()
@@ -350,7 +391,7 @@ def add_build(b, samples=False):
     fixed = m.group('fixed', gun, origin=(0, AXG, 0))
     rotor = m.group('rotor', gun, origin=(0, AXG, 0))
     at = {(cx, cy, z): t for t, cx, cy, z in b['blocks']}
-    meta = dict(bolts=[], pinions=[], sprockets=[], barrels=0)
+    meta = dict(bolts=[], pinions=[], sprockets=[], barrels=0, feed_deg=90)
     for t, cx, cy, z in b['blocks']:
         k = bid(t, cx, cy, z)
         if t in ('spine', 'clamp_spine'):
@@ -358,49 +399,69 @@ def add_build(b, samples=False):
             zprism(m, f'{k}:spine', ngon(12, SPINE), z - (.38 if front else .5), z + .5, rotor, 'g_steel')
             if front:
                 zprism(m, f'{k}:nut', ngon(6, .28), z - .5, z - .38, rotor, 'g_iron')
-            if t == 'clamp_spine':
-                clamp(m, k, z, rotor)
+            if t == 'clamp_spine':          # one clamp disc that every barrel of this layer passes through
+                zprism(m, f'{k}:clamp', ngon(16, DISC, 0, 0, math.pi / 16), z - .36, z - .20, rotor, 'g_steel', 'g_disc')
         elif t in BARRELS:
-            cbcms_barrel(m, k, t, *slot_xy(cx, cy), z, rotor)
-        elif t == 'feeder':
-            deg = 0 if cx == -2 else 180 if cx == 2 else 270 if cy == 2 else 90
-            off = rot2(cx, cy, -deg)[1]
-            plate = [P(*rot2(x, off + y, deg)) for x, y in [(-2.45, -.45), (-1.5, -.45), (-1.5, .45), (-2.20, .45), (-2.45, .20)]]
-            zprism(m, f'{k}:plate_front', plate, z - .46, z - .40, fixed, 'g_iron')
-            zprism(m, f'{k}:plate_rear', plate, z + .40, z + .46, fixed, 'g_iron')
-            sc = rot2(-2.0, off, deg)
-            zprism(m, f'{k}:roller', ngon(8, .07, *rot2(-2.30, off + .28, deg)), z - .40, z + .40, fixed, 'g_steel')
-            rbox(m, f'{k}:tray', -1.78, off - .34, z - .38, -1.5, off - .28, z + .38, fixed, 'g_steel', deg)
-            sg = m.group(f'sprocket_{cx}_{cy}_{z}', fixed, origin=(sc[0], AXG + sc[1], z))
-            zprism(m, f'{k}:shaft', ngon(8, .06, *sc), z - .40, z + .40, sg, 'g_steel')
-            zprism(m, f'{k}:wheel_rear', ngon(6, .30, *sc), z - .36, z - .32, sg, 'g_steel')
-            zprism(m, f'{k}:wheel_front', ngon(6, .30, *sc), z + .06, z + .10, sg, 'g_steel')
-            for j in range(3):
-                a = math.pi / 2 + 2 * math.pi * j / 3
-                zprism(m, f'{k}:round_{j}', rect_at(a, .21, .12, .12, *sc), z - .32, z + .20, sg, 'brass')
-                cc = np.array(sc) + .21 * np.array([math.cos(a), math.sin(a)])
-                tip = [(cc[0] + dx, AXG + cc[1] + dy, z + zz) for zz, r in [(.20, .11), (.38, .03)] for dx, dy in [(-r, -r), (r, -r), (r, r), (-r, r)]]
-                R.vmesh(m, f'{k}:round_{j}_tip', tip, [[3, 2, 1, 0], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]], sg, 'tip')
-            meta['sprockets'].append(f'sprocket_{cx}_{cy}_{z}')
+            cbcms_barrel(m, k, t, *slot_xy(cx, cy), z, SLOTS[(cx, cy)], rotor)
+        elif t == 'feeder' and (cx, cy, z) in FEEDS:
+            meta['feed_deg'] = FEEDS[(cx, cy, z)]
+            feeder(m, k, z, FEEDS[(cx, cy, z)], fixed)
         elif t == 'trunnion':
-            deg = 0 if cx < 0 else 180
-            rbox(m, f'{k}:plate', -1.62, -.45, z - .45, -1.5, .45, z + .45, fixed, 'g_iron', deg)
-            xa, xb = sorted([rot2(-1.62, 0, deg)[0], rot2(-2.0, 0, deg)[0]])
+            nx, ny = (int(np.sign(cx)) if abs(cx) == 2 else 0), (int(np.sign(cy)) if abs(cy) == 2 else 0)   # outward normal
+            deg = math.degrees(math.atan2(-ny, -nx))             # local -x = outward
+            ux = nx
+            ly = rot2(0, 1, deg)
+            off = cx * ly[0] + cy * ly[1]                        # position along the face
+            rbox(m, f'{k}:plate', -1.62, off - .45, z - .45, -1.5, off + .45, z + .45, fixed, 'g_iron', deg)
             r = .30 / math.cos(math.pi / 8)
-            poly = [(AXG + cy + r * math.cos(math.pi / 8 + q * math.pi / 4), z + r * math.sin(math.pi / 8 + q * math.pi / 4)) for q in range(8)]
-            R.prism(m, f'{k}:boss', poly, [xa, xb], 0, fixed, 'g_bronze', 'g_bronze')
-    if not check_build(b['blocks'])[0]:            # formed loader (all 36 cells present)
-        cols = sorted({(cx, cy) for t, cx, cy, z in b['blocks'] if t in BARRELS and z == -1})
+            c = np.array(rot2(-1.81, off, deg))
+            if abs(ux) == 1:                                     # boss along x
+                poly = [(AXG + c[1] + r * math.cos(math.pi / 8 + q * math.pi / 4), z + r * math.sin(math.pi / 8 + q * math.pi / 4)) for q in range(8)]
+                R.prism(m, f'{k}:boss', poly, sorted([c[0] - .19, c[0] + .19]), 0, fixed, 'g_bronze', 'g_bronze')
+            else:                                                # boss along y
+                poly = [(c[0] + r * math.cos(math.pi / 8 + q * math.pi / 4), z + r * math.sin(math.pi / 8 + q * math.pi / 4)) for q in range(8)]
+                R.prism(m, f'{k}:boss', poly, sorted([AXG + c[1] - .19, AXG + c[1] + .19]), 1, fixed, 'g_bronze', 'g_bronze')
+    if not check_build(b['blocks'])[0]:            # formed loader
+        cols = sorted({(cx, cy): t for t, cx, cy, z in b['blocks'] if t in BARRELS and z == -1}.items())
         meta['barrels'] = len(cols)
         motors = sorted((cx, cy) for t, cx, cy, z in b['blocks'] if t == 'power_input')
-        receiver(m, fixed, rotor, cols, motors, meta)
+        receiver(m, fixed, rotor, [c for c, _ in cols], motors, meta)
         for cx, cy in motors:
             power_input(m, bid('power_input', cx, cy, RL - 1), cx, cy, fixed, meta)
-    if samples:                                    # loose CBCMS barrels for the kit sheet (own root, not part of the gun)
+    if samples:                                    # loose CBCMS blocks for the kit sheet (own roots, not part of the gun)
         sg = m.group('samples', origin=(0, 0, 0))
         for i, kind in enumerate(BARRELS):
-            cbcms_barrel(m, f'sample_{kind}', kind, 20 + 2 * i, 0, 0, sg)
+            cbcms_barrel(m, f'sample_{kind}', kind, 20 + 2 * i, -AXG + .5, 0, 0, sg)
+        ag = m.group('ammo_item', origin=(0, 0, 0))
+        for i in range(3):                         # three standard shells in a short belt (item preview)
+            belt_link(m, f'ammo_{i}', np.array([26.5, .5, .5 + (i - 1) * SHELL_PITCH]), ag)
+    lg = m.group('belt_link', origin=(0, 0, 0))
+    belt_link(m, 'blink', np.zeros(3), lg)
     return m, meta
+
+
+def belt_link(m, name, c, g):
+    """One belt link: a CBCMS standard shell (link-local x = shell axis, nose at -x) held by two steel clips that
+    overlap the next link (pitch SHELL_PITCH along link-local z)."""
+    cbcms_shell(m, f'{name}:cbcms_shell', c, ((0, 1, 0), (0, 0, 1), (1, 0, 0)), g)
+    for j, x in enumerate((-.30, .30)):
+        R.box(m, f'{name}:clip_{j}', c + [x - .035, -SH - .03, -SHELL_PITCH / 2 + .01], c + [x + .035, SH + .03, SHELL_PITCH / 2 - .01], g, 'link')
+
+
+def feeder(m, k, z, deg, fixed):
+    """Feeder in the middle cell of one loader face, layer z 1: the belt comes in from outside, the waiting shell lies
+    on two cradle rails right above the feed station; the side walls run on into the loader as a chute (stopping
+    outside the rotor's sweep).  The bolt below is fully back here, so the shell drops onto the passing tray."""
+    L = lambda u, v: rot2(u, v, deg)
+    for sd in (-1, 1):
+        nm = 'l' if sd < 0 else 'r'
+        rbox(m, f'{k}:wall_{nm}', 1.45, sd * .32 - .02, z - .48, 2.46, sd * .32 + .02, z + .48, fixed, 'g_iron', deg)
+        zprism(m, f'{k}:cradle_{nm}', ngon(8, .03, *L(1.78, sd * .19)), z - .48, z + .48, fixed, 'g_steel')
+        for ez in (-1, 1):                         # cradle brackets to the walls, below the waiting shell
+            ya, yb = sorted([sd * .19, sd * .32])
+            rbox(m, f'{k}:bracket_{nm}_{"f" if ez < 0 else "b"}', 1.72, ya, z + ez * .44 - .04, 1.79, yb, z + ez * .44 + .04, fixed, 'g_iron', deg)
+    rbox(m, f'{k}:stripper', 2.38, -.30, z - .10, 2.44, .30, z + .10, fixed, 'g_bronze', deg)
+    cbcms_shell(m, f'{k}:cbcms_shell', (*map(float, np.add(L(2.06, 0), (0, AXG))), z), radial_axes(deg), fixed)
 
 
 def power_input(m, k, cx, cy, fixed, meta):
@@ -424,23 +485,25 @@ def power_input(m, k, cx, cy, fixed, meta):
 
 
 def receiver(m, fixed, rotor, cols, motors, meta):
-    """Formed 3x3x4 loader: fixed open frame + wavy cam groove + case trough + flush rear plate; rotating cage (front
-    disc, tie rods, spine, ring gear at the rear) with one long bolt per column."""
+    """Formed 3x3x4 loader = rotary breech for CBCMS standard shells.
+    Rotor (cage): front disc + hub, 8 tie rods, ring gear at the rear; per barrel column a 10 px chamber (front layer),
+    a tray (two rails, z 0.5..2.5), an 8 px bolt with an inward roller, and the shell it is ramming.
+    Fixed: corner posts, front corner gussets, two rings behind the feed opening, cam drum in the middle with the
+    groove rails (bolts fully back at the feed angle), flush rear plate (drum cap, shaft ports, lamp)."""
     k, z0, z1 = 'receiver', -.5, RL - .5
-    zm = (z0 + z1) / 2
+    fd = meta['feed_deg']
     for sx in (-1, 1):
         for sy in (-1, 1):
             xa, xb = sorted([sx * 1.30, sx * 1.5])
             ya, yb = sorted([sy * 1.30, sy * 1.5])
             box(m, f'{k}@frame:post_{sx}_{sy}', xa, ya, z0, xb, yb, z1 - .08, fixed, 'g_iron')
-            th = math.atan2(sy, sx)
-            c = cam_z(th)
-            zprism(m, f'{k}@frame:cam_bracket_{sx}_{sy}', rect_at(th, (CAM[1] - .02 + 1.84) / 2, (1.84 - CAM[1] + .02) / 2, .06), c - .09, c + .09, fixed, 'g_iron')
-    for ring, (za, zb) in (('front', (z0 + .04, z0 + .14)), ('mid', (zm - .05, zm + .05))):
+            gus = ccw([(sx * 1.5, sy * 1.5), (sx * 1.5, sy * .65), (sx * .65, sy * 1.5)])
+            zprism(m, f'{k}@frame:gusset_{sx}_{sy}', [P(*q) for q in gus], z0, z0 + .10, fixed, 'g_iron')
+    for ring, (za, zb) in (('ring_a', (1.55, 1.65)), ('ring_b', (2.45, 2.55))):
         for nm, (x0, y0, x1, y1) in [('t', (-FR, FR, FR, 1.5)), ('b', (-FR, -1.5, FR, -FR)), ('l', (-1.5, -FR, -FR, FR)), ('r', (FR, -FR, 1.5, FR))]:
             box(m, f'{k}@frame:{ring}_{nm}', x0, y0, za, x1, y1, zb, fixed, 'g_iron')
     holes = {(0, 0): .20, **{c: .16 for c in motors}}                 # rear plate: one tile per cell, holes for the
-    for x in (-1, 0, 1):                                              # bearing cap and the shaft ports (all flush)
+    for x in (-1, 0, 1):                                              # drum cap and the shaft ports (all flush)
         for y in (-1, 0, 1):
             x0, x1, y0, y1 = x - .5, x + .5, y - .5, y + .5
             if (x, y) not in holes:
@@ -449,61 +512,83 @@ def receiver(m, fixed, rotor, cols, motors, meta):
             h = holes[(x, y)]
             for nm, (a0, b0, a1, b1) in [('t', (x0, y + h, x1, y1)), ('b', (x0, y0, x1, y - h)), ('l', (x0, y - h, x - h, y + h)), ('r', (x + h, y - h, x1, y + h))]:
                 box(m, f'{k}@frame:rear_{x}_{y}_{nm}', a0, b0, z1 - .08, a1, b1, z1, fixed, 'g_iron')
-    zprism(m, f'{k}@frame:rear_bearing', ngon(12, .42), z1 - .44, z1 - .08, fixed, 'g_iron')
-    zprism(m, f'{k}@frame:rear_cap', ngon(12, .19), z1 - .08, z1 - .005, fixed, 'g_bronze')
+    zprism(m, f'{k}@frame:drum', ngon(16, DRUM), .70, z1 - .08, fixed, 'g_iron')
+    zprism(m, f'{k}@frame:drum_cap', ngon(12, .19), z1 - .08, z1 - .005, fixed, 'g_bronze')
     box(m, f'{k}@frame:lamp_lens', -.09, 1.16, z1 - .03, .09, 1.34, z1 + .004, fixed, 'lamp')     # warning lamp, flush
     lit = m.group('lamp_glow', fixed, origin=(0, AXG + 1.25, z1))
     box(m, 'lamp_lit', -.095, 1.155, z1 - .035, .095, 1.345, z1 + .006, lit, 'lamp_lit')
-    box(m, f'{k}@frame:case_trough', -.40, -1.48, z0 + .14, .40, -1.38, zm - .05, fixed, 'g_iron', faces={'down': 'hole'})
-    nseg = 48                                      # cam: two thin bronze rails following the groove (bolt rollers run between);
-    hexa = [[3, 2, 1, 0], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]]   # each segment's ends follow the
-    for j in range(nseg):                                                                        # wave, so the rail is one smooth band
+    nseg = 48                                      # cam groove on the drum: two bronze rails, the rollers run between
+    hexa = [[3, 2, 1, 0], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]]
+    for j in range(nseg):
         a0, a1 = 2 * math.pi * j / nseg, 2 * math.pi * (j + 1) / nseg
         for side, (d0, d1) in (('front', (-.09, -.05)), ('back', (.05, .09))):
-            v = [(r * math.cos(a), AXG + r * math.sin(a), cam_z(a) + dz) for dz in (d0, d1) for r, a in [(CAM[0], a0), (CAM[1], a0), (CAM[1], a1), (CAM[0], a1)]]
+            v = [(r * math.cos(a), AXG + r * math.sin(a), cam_z(a, fd) + dz) for dz in (d0, d1) for r, a in [(CAM[0], a0), (CAM[1], a0), (CAM[1], a1), (CAM[0], a1)]]
             R.vmesh(m, f'{k}@frame:cam_{side}_{j}', v, hexa, fixed, 'g_bronze_flat')
-    zprism(m, f'{k}@cage:front_disc', ngon(16, DISC, 0, 0, math.pi / 16), z0, z0 + .10, rotor, 'g_steel', 'g_disc')
-    zprism(m, f'{k}@cage:spine', ngon(12, SPINE), z0 + .10, z1 - .20, rotor, 'g_steel')
+    zprism(m, f'{k}@cage:front_disc', ngon(16, DISC, 0, 0, math.pi / 16), z0 + .05, z0 + .15, rotor, 'g_steel', 'g_disc')
+    zprism(m, f'{k}@cage:hub', ngon(12, .30), z0 + .15, .62, rotor, 'g_steel')
     for j in range(8):
         a = math.radians(22.5 + 45 * j)
-        zprism(m, f'{k}@cage:tie_rod_{j}', ngon(8, .05, .80 * math.cos(a), .80 * math.sin(a)), z0 + .10, GZ - GEAR['half'], rotor, 'g_steel')
-    zprism(m, f'{k}@cage:gear', ngon(32, GEAR['root'], 0, 0, math.pi / 32), GZ - GEAR['half'], GZ + GEAR['half'], rotor, 'g_steel', 'g_disc')
+        zprism(m, f'{k}@cage:tie_rod_{j}', ngon(8, .05, TIE_R * math.cos(a), TIE_R * math.sin(a)), z0 + .15, GZ - GEAR['half'], rotor, 'g_steel')
+    G.annulus(m, f'{k}@cage:gear', GEAR['n'], GEAR['inner'], GEAR['root'], GZ - GEAR['half'], GZ + GEAR['half'], rotor, 'g_steel')
     gear_teeth(m, f'{k}@cage:gear_tooth', GEAR, 0, 0, rotor, -180 / GEAR['n'])    # gaps face the four corner pinions
     for cx, cy in cols:
         th = math.radians(SLOTS[(cx, cy)])
+        c = np.array(slot_xy(cx, cy))
+        tn = np.array([-math.sin(th), math.cos(th)])
+        zprism(m, f'column@{cx},{cy}:chamber', rect_at(th, RB, CH, CH), z0, .5, rotor, 'g_chamber')
+        for sd in (-1, 1):
+            zprism(m, f'column@{cx},{cy}:rail_{"l" if sd < 0 else "r"}', rect_at(th, RB, .20, .02, *(tn * sd * .29)), .5, 2.5, rotor, 'g_iron')
         bg = m.group(f'bolt_{cx}_{cy}', rotor, origin=(0, AXG, 0))
-        zf = BOLT_C
-        zprism(m, f'bolt@{cx},{cy}:body', rect_at(th, RB, .13, .13), zf + .10, zf + BOLT_LEN, bg, 'g_bolt')
-        zprism(m, f'bolt@{cx},{cy}:head', rect_at(th, RB, .15, .15), zf, zf + .10, bg, 'g_steel')
-        zprism(m, f'bolt@{cx},{cy}:roller', rect_at(th, (RB + .13 + ROLLER_R) / 2, (ROLLER_R - RB - .13) / 2, .05), zf + ROLLER_AT - .05, zf + ROLLER_AT + .05, bg, 'g_bronze')
-        meta['bolts'].append((f'bolt_{cx}_{cy}', th, f'bolt@{cx},{cy}:body'))
+        zf = BOLT_C                                 # rest pose: mid stroke; the clip moves it by A cos(angle - feed)
+        zprism(m, f'bolt@{cx},{cy}:head', rect_at(th, RB, BH, BH), zf, zf + .10, bg, 'g_steel')
+        zprism(m, f'bolt@{cx},{cy}:body', rect_at(th, RB, BBH, BBH), zf + .10, zf + BOLT_LEN, bg, 'g_bolt')
+        zprism(m, f'bolt@{cx},{cy}:roller', rect_at(th, (ROLLER_IN + RB - BBH) / 2, (RB - BBH - ROLLER_IN) / 2, .05), zf + ROLLER_AT - .05, zf + ROLLER_AT + .05, bg, 'g_bronze')
+        sg = m.group(f'shell_{cx}_{cy}', bg, origin=(c[0], AXG + c[1], zf - .5))
+        cbcms_shell(m, f'shell@{cx},{cy}:cbcms_shell', (c[0], AXG + c[1], zf - .5), radial_axes(SLOTS[(cx, cy)]), sg)
+        meta['bolts'].append((f'bolt_{cx}_{cy}', th, f'bolt@{cx},{cy}:body', f'shell_{cx}_{cy}'))
 
 
 # ---------------------------------------------------------------- animation
 W = 360.0
 
 
-def motion(d, meta):
-    gname, th, ename = meta['bolts'][0]
+def rotor_sign(d, meta):
+    gname, th, ename, _ = meta['bolts'][0]
     a = s.rig.clip(d, '_sg', 1, {'rotor': {'rotation': [(0, [0, 0, 30])]}})
     c = next(e for e in s.scene(d, a, 0) if e['name'] == ename)['_points'].mean(0) / 16
     d['animations'].remove(a)
     turned = math.degrees(math.atan2(c[1] - AXG, c[0])) - math.degrees(th)
-    sign = 1 if abs(((turned - 30) + 180) % 360 - 180) < 2 else -1
+    return 1 if abs(((turned - 30) + 180) % 360 - 180) < 2 else -1
+
+
+def progress(th_deg, t, sign, fd):
+    """Degrees travelled since the feed station (0 = at the feeder, 180 = at the firing position)."""
+    return (sign * (th_deg - fd) + W * t) % 360
+
+
+def motion(d, meta):
+    sign = meta['sign'] = rotor_sign(d, meta)
+    fd = meta['feed_deg']
     T = 3 * 360 / W
     times = np.round(np.arange(0, T + 1e-9, .02), 4)
     ang = lambda t: W * t
     ch = {'rotor': {'rotation': [(float(t), [0, 0, ang(t)]) for t in times]}}
-    for gname, th, _ in meta['bolts']:
-        ch[gname] = {'position': [(float(t), [0, 0, A * math.sin(th + math.radians(sign * ang(t))) * 16]) for t in times]}
+    for gname, th, _, shell in meta['bolts']:
+        thd = math.degrees(th)
+        ch[gname] = {'position': [(float(t), [0, 0, A * math.cos(math.radians(thd + sign * ang(t) - fd)) * 16]) for t in times]}
+        edges = sorted({0.0, T} | {round(tb + e, 6) for k in range(-1, 8) for p in (0, 180)
+                                     for tb in [((p - sign * (thd - fd)) % 360 + 360 * k) / W] if 0 < tb < T for e in (-1e-4, 1e-4)})
+        ch[shell] = {'scale': [(float(t), [1.0] * 3 if progress(thd, t, sign, fd) < 180 else [.001] * 3) for t in edges]}
     for p in meta['pinions']:
         ch[p] = {'rotation': [(float(t), [0, 0, -ang(t) * GEAR['n'] / PIN['n']]) for t in times]}
-    for sp in meta['sprockets']:
-        ch[sp] = {'rotation': [(float(t), [0, 0, -ang(t) * meta['barrels'] / 3]) for t in times]}
     ch['lamp_glow'] = {'scale': [(0, [.001] * 3)]}
     clip = s.rig.clip(d, 'fire', T, ch)
     clip['loop'] = 'loop'
     return clip
+
+
+def pose(d):
+    return dict(clip=next(a for a in d['animations'] if a['name'] == 'fire'), t=0)
 
 
 # ---------------------------------------------------------------- validation
@@ -511,8 +596,35 @@ def radial(p, cx=0., cy=0.):
     return np.hypot(p[:, 0] - cx, p[:, 1] - AXG - cy)
 
 
+def rinterval(e):
+    """z range and radial range [rmin, rmax] of an element (blocks); rmin 0 if it covers the axis."""
+    p = R.edge_points(e)
+    r = radial(p)
+    lo, hi = p[:, :2].min(0), p[:, :2].max(0)
+    covers = lo[0] < 0 < hi[0] and lo[1] < AXG < hi[1]
+    return p[:, 2].min(), p[:, 2].max(), 0.0 if covers else float(r.min()), float(r.max())
+
+
+def hull2(points):
+    q = np.unique(np.round(points[:, :2] / 16, 6), axis=0)
+    c = q.mean(0)
+    return q[np.argsort(np.arctan2(q[:, 1] - c[1], q[:, 0] - c[0]))]
+
+
+def sat_gap(A_, B_):
+    """Largest separation of two convex polygons along their edge normals (> 0: apart)."""
+    best = -np.inf
+    for poly in (A_, B_):
+        for i in range(len(poly)):
+            e = poly[(i + 1) % len(poly)] - poly[i]
+            n = np.array([-e[1], e[0]]) / np.linalg.norm(e)
+            pa, pb = A_ @ n, B_ @ n
+            best = max(best, pb.min() - pa.max(), pa.min() - pb.max())
+    return best
+
+
 def validate(b, d, meta):
-    rep = {'build': b['name'], 'blocks': len(b['blocks'])}
+    rep = {'build': b['name'], 'blocks': len(b['blocks']), 'feed_angle_deg': meta['feed_deg'], 'fire_angle_deg': (meta['feed_deg'] + 180) % 360}
     err, warn = check_build(b['blocks'])
     rep['rule_errors'], rep['rule_warnings'] = err, warn
     assert not err, err
@@ -520,41 +632,45 @@ def validate(b, d, meta):
     groups = {g['name']: g for g in s.rig.groups(d['outliner'])}
     ids = lambda g: {c for x in s.rig.groups([g]) for c in x['children'] if isinstance(c, str)}
     rot_ids = ids(groups['rotor'])
-    spin = set().union(*[ids(groups[p]) for p in meta['pinions'] + meta['sprockets']] or [set()])
-    rotor = [e for e in sc if e['uuid'] in rot_ids]
-    fixed = [e for e in sc if e['uuid'] not in rot_ids and e['uuid'] not in spin and e['name'] != 'lamp_lit']
-    zr = np.array([[(e['_points'][:, 2] / 16).min(), (e['_points'][:, 2] / 16).max(), radial(e['_points'] / 16).max(), ':roller' in e['name']] for e in rotor])
-    worst = []
-    for e in fixed:
-        p = R.edge_points(e)
-        inside = (zr[None, :, 0] < p[:, 2:3] - 1e-3) & (zr[None, :, 1] > p[:, 2:3] + 1e-3)
-        if ':cam_front' in e['name'] or ':cam_back' in e['name']:
-            inside &= zr[None, :, 3] == 0              # bolt rollers run between the cam rails by design
-        rmax = np.where(inside, zr[None, :, 2], 0).max(axis=1)
-        gap = np.where(rmax > 0, radial(p) - rmax, np.inf)
-        j = int(np.argmin(gap))
-        if np.isfinite(gap[j]):
-            worst.append((float(gap[j]), e['name'], round(float(p[j, 2]), 2)))
-    worst.sort()
-    rep['rotor_to_fixed_min_gap_blocks'] = [round(worst[0][0], 3), worst[0][1], worst[0][2]]
-    assert worst[0][0] > .005, worst[:3]
+    spin = set().union(*[ids(groups[p]) for p in meta['pinions']] or [set()])
+    rotor = [(e['name'], rinterval(e)) for e in sc if e['uuid'] in rot_ids]
+    fixed = [(e['name'], rinterval(e)) for e in sc if e['uuid'] not in rot_ids and e['uuid'] not in spin and e['name'] != 'lamp_lit']
+    worst = (9.0, '', '')
+    for fn, (fz0, fz1, fr0, fr1) in fixed:
+        for rn, (rz0, rz1, rr0, rr1) in rotor:
+            if rz1 <= fz0 + 1e-3 or rz0 >= fz1 - 1e-3:
+                continue
+            if ':roller' in rn and (':cam_front' in fn or ':cam_back' in fn):
+                continue                                # bolt rollers run between the cam rails by design
+            gap = max(fr0 - rr1, rr0 - fr1)
+            if gap < worst[0]:
+                worst = (gap, fn, rn)
+    rep['rotor_to_fixed_min_gap_blocks'] = [round(worst[0], 3), worst[1], worst[2]]
+    assert worst[0] > .005, worst
     body = [e for e in sc if not e['name'].startswith(('feeder@', 'trunnion@'))]       # "不要向外凸出"
     pts = np.concatenate([e['_points'] for e in body]) / 16
-    rot_pts = np.concatenate([e['_points'] for e in rotor]) / 16
+    rot_pts = np.concatenate([e['_points'] for e in sc if e['uuid'] in rot_ids]) / 16
     rep['envelope'] = {'max_abs_x_y_blocks': round(float(max(np.abs(pts[:, 0]).max(), np.abs(pts[:, 1] - AXG).max())), 3),
                        'rear_z': round(float(pts[:, 2].max()), 3), 'loader_rear_face_z': RL - .5,
                        'rotor_sweep_radius': round(float(radial(rot_pts).max()), 3)}
     assert rep['envelope']['max_abs_x_y_blocks'] <= 1.5 + 1e-3 and rep['envelope']['rear_z'] <= RL - .5 + .01, rep['envelope']
     assert rep['envelope']['rotor_sweep_radius'] < 1.5, rep['envelope']
-    boxes = {}                                                   # formed barrels: square sections must not touch
-    for e in sc:
-        if ':cbcms_' in e['name'] and e['name'].endswith(',-1:cbcms_0'):
-            q = e['_points'][:, :2] / 16
-            boxes[e['name']] = (q.min(0), q.max(0))
-    gaps = [float(np.max(np.maximum(lb - ha, la - hb)))          # largest per-axis separation of the two squares
-            for i, (la, ha) in enumerate(boxes.values()) for j, (lb, hb) in enumerate(boxes.values()) if i < j]
-    rep['barrel_min_gap_blocks'] = round(min(gaps), 3)
-    assert min(gaps) > 0, gaps
+    for label, pick in (('barrels', lambda q: q.endswith(',-1:cbcms_0')), ('chambers', lambda q: q.endswith(':chamber')),
+                        ('bolt_heads', lambda q: q.endswith(':head') and q.startswith('bolt@'))):
+        polys = [hull2(e['_points']) for e in sc if pick(e['name'])]
+        gaps = [sat_gap(p, q) for i, p in enumerate(polys) for q in polys[i + 1:]]
+        rep[f'{label}_min_gap_blocks'] = round(min(gaps), 3)
+        assert min(gaps) > 0, (label, min(gaps))
+    off = 0.0                                                   # barrel, chamber, bolt and shell of a column share one axis
+    byname = {e['name']: e for e in sc}
+    for gname, th, ename, shell in meta['bolts']:
+        key = ename.split('@')[1].split(':')[0]
+        want = np.array([*slot_xy(*map(int, key.split(','))), ]) + [0, AXG]
+        bar = next(q for q in byname if q.endswith(f'@{key},-1:cbcms_0'))
+        for q in (f'column@{key}:chamber', f'bolt@{key}:head', f'shell@{key}:cbcms_shell', bar):
+            off = max(off, float(np.linalg.norm(byname[q]['_points'][:, :2].mean(0) / 16 - want)))
+    rep['column_axis_offset_max_blocks'] = round(off, 4)
+    assert off < 1e-3, off
     rep['gear_mesh'] = {'ring_gear_teeth': GEAR['n'], 'pinion_teeth': PIN['n'], 'centre_distance': round(CD, 3),
                         'tip_root_clearance': [round(CD - GEAR['tip'] - PIN['root'], 3), round(CD - PIN['tip'] - GEAR['root'], 3)]}
     assert min(rep['gear_mesh']['tip_root_clearance']) > 0
@@ -563,18 +679,35 @@ def validate(b, d, meta):
     s1 = {e['name']: e['_points'] for e in s.scene(d, fire, fire['length'])}
     moved = [q for q in s0 if not np.allclose(s0[q], s1[q], atol=2e-3)]
     assert not moved, moved[:4]
-    fronts, roll, rear = [], 0.0, -9.0
+    fd, sign = meta['feed_deg'], meta['sign']
+    roll, rear, shells = 0.0, -9.0, {}
     for t in np.linspace(0, fire['length'], 49):
         st = {e['name']: e['_points'] / 16 for e in s.scene(d, fire, t)}
-        for gname, th, ename in meta['bolts']:
-            body_, head = st[ename], st[ename.replace(':body', ':head')]
+        for gname, th, ename, shell in meta['bolts']:
+            body_ = st[ename]
             rear = max(rear, float(body_[:, 2].max()))
-            assert head[:, 2].min() >= -.40 - 1e-3 and body_[:, 2].max() <= GZ - .20 + 1e-3, (ename, t)
+            assert body_[:, 2].max() <= GZ - .20 + 1e-3, (ename, t)
             ang = math.atan2(body_[:, 1].mean() - AXG, body_[:, 0].mean())
-            if abs(((math.degrees(ang) + 90) + 180) % 360 - 180) < 6:
-                fronts.append(float(head[:, 2].min()))
             rl = st[ename.replace(':body', ':roller')]
-            roll = max(roll, abs(rl[:, 2].mean() - cam_z(ang)))   # roller stays centred in the groove
+            roll = max(roll, abs(rl[:, 2].mean() - cam_z(ang, fd)))   # roller stays centred in the groove
+    for gname, th, ename, shell in meta['bolts']:                      # the shell at the feeder and at the firing point
+        thd = math.degrees(th)
+        for p, where in ((1.0, 'feed'), (179.0, 'fire')):
+            t = ((p - sign * (thd - fd)) % 360) / W
+            st = {e['name']: e['_points'] / 16 for e in s.scene(d, fire, t)}
+            sh = st[ename.replace('bolt@', 'shell@').replace(':body', ':cbcms_shell')]
+            ch_ = st[ename.replace('bolt@', 'column@').replace(':body', ':chamber')]
+            shells.setdefault(where, []).append([round(float(sh[:, 2].min()), 3), round(float(sh[:, 2].max()), 3)])
+            if where == 'fire':                                         # whole shell inside the chamber, bolt in battery
+                assert sh[:, 2].min() >= ch_[:, 2].min() - .01 and sh[:, 2].max() <= ch_[:, 2].max() + .01, (shell, sh[:, 2].min(), sh[:, 2].max())
+                assert abs(st[ename.replace(':body', ':head')][:, 2].min() - ch_[:, 2].max()) < .01
+            else:                                                       # clear of the chamber, in the feeder's layer
+                assert sh[:, 2].min() >= ch_[:, 2].max() - .01 and sh[:, 2].max() <= 1.5 + .01, (shell, sh[:, 2].min())
+    rep['shell_z_at_feed'] = shells['feed'][0]
+    rep['shell_z_at_fire'] = shells['fire'][0]
+    rep['bolt_rear_z_max'] = round(rear, 3)
+    rep['roller_off_groove_centre_max_blocks'] = round(roll, 3)
+    assert roll < .03, roll
     hits, near = 0, 9.0
     for t in np.linspace(0, fire['length'], 37):
         st = {e['name']: e['_points'] / 16 for e in s.scene(d, fire, t)}
@@ -587,11 +720,6 @@ def validate(b, d, meta):
     rep['pinion_tooth_inside_ring_tooth'] = hits
     rep['pinion_to_ring_tooth_centroid_min'] = round(near, 3)
     assert hits == 0, hits
-    rep['bolt_front_z_at_bottom'] = round(min(fronts), 3)
-    rep['bolt_rear_z_max'] = round(rear, 3)
-    assert abs(min(fronts) + .36) < .015, fronts[:3]
-    rep['roller_off_groove_centre_max_blocks'] = round(roll, 3)
-    assert roll < .03, roll
     allp = np.concatenate([e['_points'] for e in sc]) / 16
     rep['size_blocks'] = (allp.max(0) - allp.min(0)).round(2).tolist()
     rep['parts'] = len(sc)
@@ -599,29 +727,38 @@ def validate(b, d, meta):
 
 
 # ---------------------------------------------------------------- exports
-def export_blocks(b, d):
+def export_blocks(b, d, full):
     """OBJs in each block's own cell frame (cell min corner = origin; parts may overhang).  The formed loader is in the
-    3x3x4 multiblock frame (min corner = origin).  Barrels are CBCMS blocks: not exported."""
+    3x3x4 multiblock frame (min corner = origin).  CBCMS barrels / shells are not exported (their blocks render)."""
     at = {(cx, cy, z): t for t, cx, cy, z in b['blocks']}
+    ours = lambda e: 'cbcms' not in e['name']
     picks = {'power_input': (1, 1, RL - 1), 'spine': (0, 0, -1), 'clamp_spine': (0, 0, -2), 'spine_front': (0, 0, -5),
-             'feeder': (-2, 1, 2), 'trunnion': (-2, 0, 1)}
+             'feeder': (0, 2, 1), 'trunnion': (-2, 0, 2)}
     files = {}
     for name, (cx, cy, z) in picks.items():
         prefix = bid(at[(cx, cy, z)], cx, cy, z) + ':'
-        part = R.subset(d, lambda e, p=prefix: e['name'].startswith(p))
+        part = R.subset(d, lambda e, p=prefix: e['name'].startswith(p) and ours(e))
         part['animations'] = []
         R.obj(R.translated(part, [-(cx - .5), -(AXG + cy - .5), -(z - .5)]), f'kit_{name}', 'giant_rotary_cannon_kit')
         files[name] = f'kit_{name}.obj'
     mb = [1.5, -(AXG - 1.5), .5]
     for name, keep in [('receiver_formed_frame', lambda e: e['name'].startswith('receiver@frame') or e['name'] == 'lamp_lit'),
                        ('receiver_formed_cage', lambda e: e['name'].startswith('receiver@cage')),
+                       ('receiver_column', lambda e: e['name'].startswith('column@0,-1:')),
                        ('receiver_bolt', lambda e: e['name'].startswith('bolt@0,-1:'))]:
         part = R.subset(d, keep)
         part['animations'] = []
         R.obj(R.translated(part, mb), f'kit_{name}', 'giant_rotary_cannon_kit')
         files[name] = f'kit_{name}.obj (3x3x4 multiblock frame)'
+    part = R.subset(R.only(full, ('belt_link',)), ours)
+    part['animations'] = []
+    R.obj(part, 'kit_belt_clip', 'giant_rotary_cannon_kit')
+    files['belt_clip'] = 'kit_belt_clip.obj (two clips of one link, link frame: x = shell axis, z = along the belt)'
     files['power_input'] += ' (rear-layer corner cell; formed look: pinion + motor, shaft end flush with the rear face)'
-    files['clamp_spine'] += f' (clamp disc, 16-gon r {CLAMP})'
+    files['clamp_spine'] += f' (clamp disc, 16-gon r {DISC})'
+    files['receiver_column'] += '; per barrel column at slot (0,-1): chamber + tray rails; other slots = turned about the axis'
+    files['receiver_bolt'] += '; at mid stroke (z 1.0); moves by 0.5 cos(angle - feed angle)'
+    files['feeder'] += ' (top-face feeder; walls, cradle, stripper; the waiting shell is the CBCMS block model)'
     return files
 
 
@@ -652,31 +789,39 @@ def motor_cells(b):
     return [(cx, cy, z) for t, cx, cy, z in b['blocks'] if t == 'power_input']
 
 
+LOADER = ('receiver@', 'bolt@', 'column@', 'shell@', 'power_input@')
+
+
 def kit_sheet(m, d, b, full):
     tex = m.atlas.image
     at = {(cx, cy, z): t for t, cx, cy, z in b['blocks']}
     sub = lambda cell: R.subset(d, lambda e, p=bid(at[cell], *cell) + ':': e['name'].startswith(p))
-    loader = R.subset(d, lambda e: e['name'].startswith(('receiver@', 'bolt@', 'power_input@')) or e['name'] == 'lamp_lit')
+    loader = R.subset(d, lambda e: e['name'].startswith(LOADER) or e['name'] == 'lamp_lit')
     sample = lambda kind: R.subset(full, lambda e, p=f'sample_{kind}:': e['name'].startswith(p))
+    column = R.subset(d, lambda e: e['name'].startswith(('column@0,1:', 'bolt@0,1:', 'shell@0,1:')))   # the column at the feeder
     corner = (1, 1, RL - 1)
     front, back = [1, .7, -1.1], [1, .7, 1.1]
     panels = [(None, casing_scene(m, [(0, 0, 0)]), front, '机匣外壳（单块）', '放满 3×3×4 = 36 格成型'),
               (None, casing_scene(m, [corner], [corner]), back, '动力输入（单块，未成型）', '外壳一样，后面有齐平的轴口'),
               (sub(corner), [], front, '动力输入（成型后）', '后层角上：小齿轮 + 电机，轴口在后板上'),
-              (loader, [], front, '装弹机（成型后）', '3×3×4：闭锁机、凸轮槽、齿圈、电机都在里面'),
-              (sub((0, 0, -1)), [], front, '主轴', '中心一列，一格一节'),
-              (sub((0, 0, -2)), [], front, '管箍主轴', '放在哪节由你定；一片箍盘穿过这一节所有炮管'),
+              (loader, [], front, '装弹机（成型后）', '每列：炮腔 + 托弹槽 + 闭锁机'),
+              (sub((0, 0, -2)), [], front, '主轴 / 管箍主轴', '中心一列一格一节；管箍是一片箍盘'),
+              (sub((0, 2, 1)), [], front, '供弹器', '装弹机某一面正中、第 2 层；只放一个'),
               (sample('barrel_thin'), [], front, 'CBCMS 细钢单管炮管', '6 像素见方；主轴周围 8 格都能放'),
               (sample('barrel_wide'), [], front, 'CBCMS 宽钢单管炮管', '8 像素见方'),
               (sample('barrel_large'), [], front, 'CBCMS 超宽钢单管炮管', '10 像素见方'),
-              (sub((-2, 1, 2)), [], front, '供弹器', '贴机匣外侧任意一面、任意一层'),
-              (sub((-2, 0, 1)), [], front, '耳轴座', '贴机匣外侧，以后接炮座'),
-              (R.only(full, ('giant_ammo',)), [], front, '大口径专用弹', '弹壳 0.30 × 0.72；同款弹药箱 2×2 大出弹口供弹')]
-    sheet = Image.new('RGB', (6 * 360, 2 * 440))
+              (R.only(full, ('ammo_item',)), [], [1, .8, -.7], 'CBCMS 标准炮弹（弹链）', '8 像素见方、1 格长；三种炮管通用'),
+              (sub((-2, 0, 2)), [], front, '耳轴座', '贴机匣外侧，以后接炮座'),
+              (column, [], [1, .5, -.6], '装弹机里的一列（自动）', '供弹位：炮腔 + 托弹槽上的炮弹 + 闭锁机')]
+    sheet = Image.new('RGB', (6 * 360, 2 * 440), (232, 236, 238))
     empty = {'elements': [], 'outliner': [], 'animations': [], 'textures': d['textures']}
-    cell = lambda cx: np.array([[x, y, z] for x in (cx - .5, cx + .5) for y in (AXG - .5, AXG + .5) for z in (-.5, .5)]) * 16
+    cell = lambda cx: np.array([[x, y, z] for x in (cx - .5, cx + .5) for y in (0, 1) for z in (-.5, .5)]) * 16
     for i, (part, extra, view, title, sub_) in enumerate(panels):
+        if not title:
+            continue
         kw = {'bounds': cell(20 + 2 * (i - 6))} if 6 <= i <= 8 else {}          # the three barrels at one scale (one block)
+        if part is not None and (part is loader or part is column):
+            kw.update(pose(d))
         im = R.render(part if part is not None else empty, tex, view, (360, 360), extra=extra, **kw)
         sheet.paste(R.caption(im, title, sub_), ((i % 6) * 360, (i // 6) * 440))
     sheet.save(OUT / 'kit_blocks.png')
@@ -689,72 +834,119 @@ def build_steps(m, d, b):
     allp = np.concatenate([e['_points'] for e in s.scene(d)] + [e['_points'] for e in casing])
     pick = lambda types: R.subset(d, lambda e, ty=types: e['name'].split('@')[0] in ty or (e['name'] == 'lamp_lit' and 'receiver' in ty))
     empty = {'elements': [], 'outliner': [], 'animations': [], 'textures': d['textures']}
-    loader = ('receiver', 'bolt', 'power_input')
+    loader = ('receiver', 'bolt', 'column', 'shell', 'power_input')
     steps = [('① 放满 3×3×4（后层角上放动力输入）', empty, casing),
-             ('② 成型：装弹机（齿圈、电机都在里面）', pick(loader), []),
+             ('② 成型：装弹机（炮腔、闭锁机、齿圈都在里面）', pick(loader), []),
              ('③ 中心放主轴，周围 8 格放 CBCMS 钢管', pick(loader + ('spine', 'clamp_spine') + tuple(BARRELS)), []),
-             ('④ 外侧装供弹器、耳轴座，组装后转起来', d, [])]
+             ('④ 装供弹器、耳轴座，接弹链，组装后转起来', d, [])]
     row = Image.new('RGB', (4 * 520, 520))
     for i, (title, part, extra) in enumerate(steps):
-        im = R.render(part, tex, [1, .6, .5], (520, 440), extra=extra, bounds=allp)
+        im = R.render(part, tex, [1, .6, .5], (520, 440), extra=extra, bounds=allp, **pose(d))
         row.paste(R.caption(im, title, b['title']), (i * 520, 0))
     row.save(OUT / 'build_steps.png')
-    cut = R.subset(d, lambda e: (e['name'].startswith(('receiver@', 'bolt@', 'power_input@')) and not e['name'].startswith('receiver@cage:front')
-                                 and ':front_' not in e['name']))
+    cut = R.subset(d, lambda e: e['name'].startswith(LOADER) and not e['name'].startswith((
+        'receiver@frame:gusset', 'receiver@frame:ring_', 'receiver@frame:post', 'receiver@frame:rear', 'receiver@frame:lamp', 'receiver@frame:drum_cap')))
     both = Image.new('RGB', (1600, 680))
     both.paste(R.caption(R.render(empty, tex, [1, .6, -.9], (800, 600), extra=casing),
                          '放满 36 格（未成型）', '像弹药箱一样拼成一个大箱，外框线只在外露的棱上；后层角上的动力输入外观相同'), (0, 0))
-    both.paste(R.caption(R.render(cut, tex, [1, .6, -.9], (800, 600)), '成型后：装弹机（去掉前面一圈看内部）',
-                         '每列炮管一根长闭锁机，滚轮在青铜双导轨的波形槽里走；最后一层是齿圈和角上的电机'), (800, 0))
+    both.paste(R.caption(R.render(cut, tex, [.8, .55, .9], (800, 600), **pose(d)), '成型后：装弹机（去掉后板和框架，从后面看）',
+                         '每列：炮腔（最前）→ 托弹槽 → 闭锁机；顶部那列在供弹位，底部那列在击发位；中间是固定凸轮鼓'), (800, 0))
     both.save(OUT / 'receiver_multiblock.png')
+
+
+def loading_cycle(d, meta, b):
+    """One barrel column at three points of its turn, each rotated back to the feeder's side so the same camera sees it
+    side-on; the cam groove is rotated with it (so the part of the groove under the roller is the one shown)."""
+    fire = pose(d)['clip']
+    fd, sign = meta['feed_deg'], meta['sign']
+    key = next(c for c, a in SLOTS.items() if a == fd)
+    kind = b['kind']
+    tex_ = None
+    phases = [(0, '① 供弹位：闭锁机退到底', '供弹器把一发标准炮弹放上托弹槽，炮弹前端离炮腔还有一点'),
+              (90, '② 转过 90°：推进一半', '凸轮槽带着滚轮往前，闭锁机把炮弹往炮腔里推'),
+              (179, '③ 转到对面：击发位', '炮弹整发在炮腔里，闭锁机顶住炮腔后端击发；不退弹壳')]
+    prefixes = (f'column@{key[0]},{key[1]}:', f'bolt@{key[0]},{key[1]}:', f'shell@{key[0]},{key[1]}:', f'{kind}@{key[0]},{key[1]},-1:',
+                'receiver@frame:drum', 'receiver@frame:cam_')
+    sets = []
+    for p, title, sub_ in phases:
+        t = ((p - sign * (SLOTS[key] - fd)) % 360) / W
+        phi = math.radians(-sign * p)                       # rotate the column back to the feed angle
+        rm = np.array([[math.cos(phi), -math.sin(phi)], [math.sin(phi), math.cos(phi)]])
+        els = []
+        for e in s.scene(d, fire, t):
+            if not (e['name'].startswith(prefixes) or (p == 0 and e['name'].startswith('feeder@'))):
+                continue
+            q = dict(e)
+            pts = e['_points'].copy()
+            xy = pts[:, :2] / 16 - [0, AXG]
+            if not e['name'].startswith('feeder@'):
+                xy = xy @ rm.T
+            pts[:, :2] = (xy + [0, AXG]) * 16
+            q['_points'] = pts
+            els.append(q)
+        sets.append((els, title, sub_))
+    bounds = np.concatenate([e['_points'] for els, _, _ in sets for e in els])
+    view = [-math.sin(math.radians(fd)) * 1.0 + .25, math.cos(math.radians(fd)) + .35, -.35]
+    strip = Image.new('RGB', (1500, 560))
+    empty = {'elements': [], 'outliner': [], 'animations': [], 'textures': d['textures']}
+    for i, (els, title, sub_) in enumerate(sets):
+        strip.paste(R.caption(R.render(empty, LOADING_TEX[0], view, (500, 480), extra=els, bounds=bounds), title, sub_), (i * 500, 0))
+    strip.save(OUT / 'loading_cycle.png')
+
+
+LOADING_TEX = [None]
 
 
 def previews(models, quick):
     panels = []
     for b, m, d, meta, full in models:
         tex = m.atlas.image
-        R.caption(R.render(d, tex, [1, .55, -1.15], (900, 620), extra=stand(m)), f'玩家搭的巨型转管机炮 · {b["title"]}',
-                  f'{len(b["blocks"])} 个方块（含装弹机 36 格）· 炮管是 CBCMS {BARRELS[b["kind"]][1]} · 灰色底座只是占位').save(OUT / f'build_{b["name"]}.png')
-        panels.append(R.caption(R.render(d, tex, [1, .55, -1.15], (600, 440), extra=stand(m)), b['title'], f'{len(b["blocks"])} 个方块'))
+        R.caption(R.render(d, tex, [1, .55, -1.15], (900, 620), extra=stand(m), **pose(d)), f'玩家搭的巨型转管机炮 · {b["title"]}',
+                  f'{len(b["blocks"])} 个方块（含装弹机 36 格）· 炮管 CBCMS {BARRELS[b["kind"]][1]} · 弹 CBCMS 标准炮弹 · 灰色底座只是占位').save(OUT / f'build_{b["name"]}.png')
+        panels.append(R.caption(R.render(d, tex, [1, .55, -1.15], (600, 440), extra=stand(m), **pose(d)), b['title'], f'{len(b["blocks"])} 个方块'))
     sheet = Image.new('RGB', (1800, panels[0].height))
     for i, p in enumerate(panels):
         sheet.paste(p, (i * 600, 0))
     sheet.save(OUT / 'builds_compared.png')
     b, m, d, meta, full = models[1]
     tex = m.atlas.image
-    R.caption(R.render(d, tex, [-.9, .75, .9], (1200, 820), extra=stand(m)), '后上方：后板齐平，没有东西凸出',
-              '四个角是动力输入（轴口齐平在后板上，从后面接 Create 传动轴或 FE），中间是后轴承，上方是警示灯').save(OUT / 'build_B_rear.png')
-    inner = R.subset(d, lambda e: e['name'].startswith(('receiver@cage:gear', 'power_input@', 'receiver@frame:rear', 'receiver@frame:lamp'))
-                     or e['name'] == 'lamp_lit')
-    R.caption(R.render(inner, tex, [.7, .6, -1.0], (1200, 820)), '驱动在装弹机最后一层里（剖开看）',
-              '转子后端一圈 32 齿齿圈；四个角的动力输入各带一个 8 齿小齿轮（4:1），电机藏在角上，全在 3×3×4 以内').save(OUT / 'drive_inside.png')
+    LOADING_TEX[0] = tex
+    R.caption(R.render(d, tex, [-.9, .75, .9], (1200, 820), extra=stand(m), **pose(d)), '后上方：后板齐平；从开窗框看进去，每根炮管后面都有对应的闭锁机',
+              '供弹器在顶面正中第 2 层（闭锁机在这里退到底）；四个角是动力输入，轴口齐平在后板上').save(OUT / 'build_B_rear.png')
+    inner = R.subset(d, lambda e: e['name'].startswith(('receiver@cage:gear', 'power_input@', 'receiver@frame:rear', 'receiver@frame:lamp',
+                                                           'receiver@frame:drum')) or e['name'] == 'lamp_lit')
+    R.caption(R.render(inner, tex, [.7, .6, -1.0], (1200, 820), **pose(d)), '驱动在装弹机最后一层里（剖开看）',
+              '转子后端一圈 32 齿齿圈；四个角的动力输入各带一个 8 齿小齿轮（4:1）；中间固定的凸轮鼓穿过齿圈固定在后板上').save(OUT / 'drive_inside.png')
+    loading_cycle(d, meta, b)
     kit_sheet(m, d, b, full)
     build_steps(models[0][1], models[0][2], models[0][0])
     b, m, d, meta, full = models[0]
     tex = m.atlas.image
-    boxes = [(x, y, z) for x in (-9, -8, -7) for y in (0, 1) for z in (1, 2)]
-    crates = R.crate_scene(m, boxes, (99, 99, 99)) + G.port_big_scene(m, (-8, 2, 1))
-    sc = s.scene(d)
-    pts, arc = R.belt_path(np.array([-7.0, 2.03, 2.0]), np.array([-2.30, AXG + 1.30, 2.0]), np.array([-.6, .8, 0.]), R.keepout(sc))
-    belt = R.belt_boxes(s.scene(R.only(full, ('belt_link',))), R.belt_frames(pts, arc, 0.0, FEED_PITCH))
-    R.caption(R.render(d, tex, [-1, .6, -.8], (1200, 820), extra=crates + belt + stand(m)), '供弹：同款弹药箱 2×2 大出弹口 → 供弹器',
-              '弹链从箱顶出来接到装弹机侧面的供弹器（导辊 → 拨弹轮）').save(OUT / 'feed.png')
+    boxes = [(x, y, z) for x in (-9, -8, -7) for y in (0, 1) for z in (0, 1)]
+    crates = R.crate_scene(m, boxes, (99, 99, 99)) + G.port_big_scene(m, (-8, 2, 0))
+    sc = s.scene(d, pose(d)['clip'], 0)
+    fx, fy = rot2(2.75, 0, meta['feed_deg'])
+    out3 = np.array([*rot2(1, 0, meta['feed_deg']), 0.])
+    pts, arc = R.belt_path(np.array([-7.0, 2.03, 1.0]), np.array([fx, AXG + fy, 1.0]), out3, R.keepout(sc))
+    belt = R.belt_boxes(s.scene(R.only(full, ('belt_link',))), R.belt_frames(pts, arc, 0.0, SHELL_PITCH))
+    R.caption(R.render(d, tex, [-1, .6, -.8], (1200, 820), extra=crates + belt + stand(m), **pose(d)), '供弹：同款弹药箱 2×2 大出弹口 → CBCMS 标准炮弹弹链 → 供弹器',
+              '弹链从箱顶出来接到装弹机顶面的供弹器；弹链节只是两道钢卡子，炮弹本身就是 CBCMS 的标准炮弹').save(OUT / 'feed.png')
     if quick:
         return
     b, m, d, meta, full = models[1]
     tex = m.atlas.image
-    fire = next(a for a in d['animations'] if a['name'] == 'fire')
+    fire = pose(d)['clip']
     bounds = np.concatenate([e['_points'] for e in s.scene(d)])
     frames = []
     for t in np.arange(0, 1.0, .04):
-        im = R.render_fx(d, tex, [.9, .6, -.9], (900, 600), fire, t, bounds=bounds, heat=0, extra=stand(m))
-        frames.append(R.caption(im, f'组装后整体转动 · {b["title"]}', '主轴、CBCMS 炮管、闭锁机、齿圈一起转；闭锁机在装弹机里往复；角上小齿轮带动齿圈'))
+        im = R.render_fx(d, tex, [.75, 1.0, .55], (900, 600), fire, t, bounds=bounds, heat=0, extra=stand(m))   # from above: top window
+        frames.append(R.caption(im, f'组装后整体转动 · {b["title"]}', '炮弹在顶部供弹位放上托弹槽，转半圈被闭锁机推进炮腔，在底部击发；不退弹壳'))
     frames[0].save(OUT / 'animation.gif', save_all=True, append_images=frames[1:], duration=60, loop=0, optimize=True)
 
 
 def main():
     keep = {'README_CN.md', 'rejected_v1_scaled_up.png', 'v2_prefab_reference.png', 'v3_kit_receiver_3x3x1.png', 'v4_drive_1x1.png',
-            'v5_drive_3x3x2_own_barrels.png'}
+            'v5_drive_3x3x2_own_barrels.png', 'v6_axis_aligned_no_shells.png'}
     if not CBCMS_JAR.exists():
         sys.exit(f'CBCMS_JAR not found: {CBCMS_JAR} (set CBCMS_JAR to a cbcmoreshells jar with the single-cannon barrels)')
     if OUT.exists():
@@ -766,8 +958,6 @@ def main():
     models, reports = [], []
     for b in BUILDS:
         m, meta = add_build(b, samples=b['name'] == 'B')
-        G.belt_link(m)
-        G.ammo_item(m)
         full = copy.deepcopy(m.data(f'giant_kit_{b["name"]}'))
         d = R.only(full, ('gun',))
         motion(d, meta)
@@ -778,9 +968,7 @@ def main():
             casing_scene(m, [(x, y, z) for x in (-1, 0, 1) for y in (-1, 0, 1) for z in range(RL)], motor_cells(b))   # tiles into the atlas
             case_tex = export_casing_textures(m)
             n_port = G.export_port_big_json(m)
-            files = export_blocks(b, d)
-            for root, name in [('giant_ammo', 'giant_ammo_item'), ('belt_link', 'giant_belt_link')]:
-                R.obj(R.only(full, (root,)), name, 'giant_rotary_cannon_kit')
+            files = export_blocks(b, d, full)
             buf = io.BytesIO()
             public_image(m.atlas.image, m.atlas).save(buf, 'PNG')
             saved = copy.deepcopy(d)
@@ -788,46 +976,45 @@ def main():
             R.save(m, saved, 'giant_kit_build_B')
     b, m, d, meta, full = models[1]
     public_image(m.atlas.image, m.atlas).save(OUT / 'giant_rotary_cannon_kit.png')
-    hh = G.heat_textures(m.atlas)
-    public_image(hh['heat_warm'], m.atlas).save(OUT / 'giant_rotary_cannon_kit_heat_warm.png')
-    public_image(hh['heat_hot'], m.atlas).save(OUT / 'giant_rotary_cannon_kit_heat_hot.png')
     R.mask(m.atlas, ('lamp_lit',)).save(OUT / 'giant_rotary_cannon_kit_emissive.png')
     (OUT / 'cbcms_reference.json').write_text(json.dumps({
-        'cbcms_jar': CBCMS_JAR.name, 'note': 'barrel models and preview textures read from this jar; the textures are blanked in every '
-        'exported atlas / bbmodel (in game the CBCMS barrel blocks render themselves)',
-        'files_sha256': {k: v for k, v in sorted(R.SOURCES.items()) if 'cbcmoreshells' in k}}, ensure_ascii=False, indent=2), encoding='utf-8')
-    bad = build('X', '错误示例', [(1, 0), (0, -1)], 2, 'barrel_wide', motors=())
+        'cbcms_jar': CBCMS_JAR.name, 'note': 'barrel / standard shell models and preview textures read from this jar; the textures are '
+        'blanked in every exported atlas / bbmodel (in game the CBCMS blocks render themselves)',
+        'files_sha256': {k: v for k, v in sorted(R.SOURCES.items()) if 'cbcmoreshells' in k or 'projectile' in k}}, ensure_ascii=False, indent=2), encoding='utf-8')
+    bad = build('X', '错误示例', [(1, 0), (0, -1), (1, 1)], 2, 'barrel_wide', motors=(), feeder=(-2, 1, 2))
     bad['blocks'] = ([x for x in bad['blocks'] if x[:4] not in (('receiver_casing', 0, 1, 3), ('receiver_casing', 0, 1, 1))]
-                     + [('power_input', 0, 1, 1), ('barrel_wide', 2, 0, -1), ('barrel_thin', 0, -1, -2)])
+                     + [('power_input', 0, 1, 1), ('barrel_wide', 2, 0, -1), ('barrel_thin', 0, -1, -2), ('feeder', 0, 2, 1)])
     errs, warns = check_build(bad['blocks'])
     (OUT / 'kit_rules.json').write_text(json.dumps({
-        'status': 'ART + PLACEMENT RULES ONLY (ROT-2a round 6). Nothing is registered in the game yet.',
+        'status': 'ART + PLACEMENT RULES ONLY (ROT-2a round 7). Nothing is registered in the game yet.',
         'grid': 'gun-local, forward -Z, one cell = one block; rotor axis through cell column (0,0); z 0..3 = loader, z -1..-n = barrels; '
-                'nothing but feeders / trunnions leaves the 3x3 cross-section or the loader\'s rear face',
+                'nothing but the feeder / trunnions leaves the 3x3 cross-section or the loader\'s rear face',
+        'ammunition': f'CBCMS standard shells (cbcmoreshells:normal_*; block model 8 px square, 1 block long; no propellant, no case). '
+                      f'Belt: one shell per link, link = two steel clips, pitch {SHELL_PITCH}',
         'blocks': {'receiver_casing': '36 cells of the 3x3x4 loader (z 0..3), any of the 4 rear-layer corners may be a power input instead; '
-                                      'unformed they join like the ammo box (frame strip only on the group\'s exposed edges, textures in '
-                                      'game_json/textures/block/rotary_giant_casing); formed they show the loader',
-                   'loader (formed)': f'open frame (posts, front / middle rings), wavy cam groove (two bronze rails, r {CAM[0]}..{CAM[1]}), case trough, '
-                                      'flush rear plate (bearing cap, shaft ports, warning lamp); rotating cage (front disc, 8 tie rods, spine, '
-                                      f'{GEAR["n"]}-tooth ring gear at z {GZ - GEAR["half"]:.2f}..{GZ + GEAR["half"]:.2f}) and one bolt per barrel column, '
-                                      f'bolt 1.4 long, stroke {2 * A:.1f}, forward (in battery) at the bottom firing position',
+                                      'unformed they join like the ammo box (textures in game_json/textures/block/rotary_giant_casing); formed: the loader',
+                   'loader (formed)': f'rotary breech. Per barrel column (on the circle r {RB}, turned to the slot angle): a 10 px chamber in the '
+                                      f'front layer (z -0.5..0.5), a tray (z 0.5..2.5), an 8 px bolt whose head front is at {BOLT_C} + {A} cos(angle - '
+                                      'feed angle): 1.5 at the feeder (a 1-block shell lies in front of it, clear of the chamber), 0.5 opposite '
+                                      '(shell fully in the chamber = firing position). Cam groove on a fixed drum in the middle (rollers point '
+                                      f'inward). Cage: front disc, 8 tie rods, {GEAR["n"]}-tooth ring gear at z {GZ - GEAR["half"]:.2f}..{GZ + GEAR["half"]:.2f}. '
+                                      'Fixed: corner posts, front corner gussets, two rings behind the feed opening, flush rear plate. No case chute',
                    'power_input': f'a rear-layer corner cell of the loader (replaces that casing; 1..4): {PIN["n"]}-tooth pinion on the cell centre '
-                                  f'({GEAR["n"] // PIN["n"]}:1 on the ring gear), motor / gearbox housing behind it, shaft end flush in the rear face '
-                                  '(Create shaft or FE from behind); unformed it looks like a casing with a shaft port on its rear face',
-                   'spine / clamp_spine': f'centre column in front of the loader, one per layer; a clamp spine adds a clamp disc (r {CLAMP}) '
-                                          'that every barrel of that layer passes through',
+                                  f'({GEAR["n"] // PIN["n"]}:1 on the ring gear), motor / gearbox housing behind it, shaft end flush in the rear face',
+                   'spine / clamp_spine': f'centre column in front of the loader, one per layer; a clamp spine adds a clamp disc (r {DISC})',
                    'barrels': {k: f'cbcmoreshells:{v[0]} ({v[1]}, {v[2]} px square), placed facing north' for k, v in BARRELS.items()},
-                   'barrel slots': 'the 8 cells around the spine (2..8 columns). Formed, every barrel is drawn on a circle r 1.0 at its slot '
-                                   'angle, axis-aligned as placed: edge barrels stay on their cell centre, corner barrels move 0.29 inward '
-                                   'along x and y (left on the corner cell centre they would sweep out of the 3x3). 8 large barrels sweep r 1.44',
-                   'feeder': 'any cell touching the loader from outside (12 positions x 4 layers); takes the ammo box belt; 1+',
-                   'trunnion': 'cells touching the loader from outside; mount interface (mount not designed yet)'},
+                   'barrel slots': f'the 8 cells around the spine (2..8 columns). Formed, every barrel is drawn on the circle r {RB} at its slot '
+                                   'angle and turned to it (diagonal ones 45 deg), in line with its chamber and bolt',
+                   'feeder': 'exactly one, in the middle cell of one loader face at layer z 1 (4 choices); the formed loader phases its cam so the '
+                             'bolts are fully back at that face; firing happens on the opposite face',
+                   'trunnion': 'cells touching the loader from outside (not the feeder cell); mount interface (mount not designed yet)'},
         'slots_deg': {f'{q[0]},{q[1]}': v for q, v in SLOTS.items()},
-        'auto_by_neighbours': {'spine_nut': 'spine with no spine in front',
-                               'bolts': 'one per barrel column, drawn by the formed loader', 'shaft ports': 'rear plate hole per power input'},
+        'feeder_cells': {f'{q[0]},{q[1]},{q[2]}': f'feed {v} deg, fire {(v + 180) % 360} deg' for q, v in FEEDS.items()},
+        'auto_by_neighbours': {'spine_nut': 'spine with no spine in front', 'columns': 'chamber + tray + bolt per barrel column',
+                               'shaft ports': 'rear plate hole per power input'},
         'rules': ['the 3x3x4 loader must be completely filled (casings, power inputs in rear-layer corners)', '>= 1 power input, only in '
-                  'rear-layer corners', 'barrels only in the 8 slots around the spine; each column starts right in front of the loader, '
-                  'is continuous, one width, not longer than the spine', '>= 2 barrel columns', '>= 1 feeder touching the loader from outside',
+                  'rear-layer corners', 'exactly one feeder, middle cell of a loader face, layer z 1', 'barrels only in the 8 slots around the '
+                  'spine; each column starts right in front of the loader, is continuous, one width, not longer than the spine', '>= 2 barrel columns',
                   'warnings: unbalanced barrel layout; mixed widths; 4 layers in a row without a clamp spine'],
         'exported': files, 'casing_textures': case_tex,
         'example_invalid_build_messages': {'errors': errs, 'warnings': warns}, 'big_outlet': f'{n_port} quarter models in game_json/',

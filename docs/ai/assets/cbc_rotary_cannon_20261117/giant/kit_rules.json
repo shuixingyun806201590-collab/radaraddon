@@ -1,19 +1,20 @@
 {
-  "status": "ART + PLACEMENT RULES ONLY (ROT-2a round 6). Nothing is registered in the game yet.",
-  "grid": "gun-local, forward -Z, one cell = one block; rotor axis through cell column (0,0); z 0..3 = loader, z -1..-n = barrels; nothing but feeders / trunnions leaves the 3x3 cross-section or the loader's rear face",
+  "status": "ART + PLACEMENT RULES ONLY (ROT-2a round 7). Nothing is registered in the game yet.",
+  "grid": "gun-local, forward -Z, one cell = one block; rotor axis through cell column (0,0); z 0..3 = loader, z -1..-n = barrels; nothing but the feeder / trunnions leaves the 3x3 cross-section or the loader's rear face",
+  "ammunition": "CBCMS standard shells (cbcmoreshells:normal_*; block model 8 px square, 1 block long; no propellant, no case). Belt: one shell per link, link = two steel clips, pitch 0.56",
   "blocks": {
-    "receiver_casing": "36 cells of the 3x3x4 loader (z 0..3), any of the 4 rear-layer corners may be a power input instead; unformed they join like the ammo box (frame strip only on the group's exposed edges, textures in game_json/textures/block/rotary_giant_casing); formed they show the loader",
-    "loader (formed)": "open frame (posts, front / middle rings), wavy cam groove (two bronze rails, r 1.2..1.34), case trough, flush rear plate (bearing cap, shaft ports, warning lamp); rotating cage (front disc, 8 tie rods, spine, 32-tooth ring gear at z 2.78..2.94) and one bolt per barrel column, bolt 1.4 long, stroke 1.6, forward (in battery) at the bottom firing position",
-    "power_input": "a rear-layer corner cell of the loader (replaces that casing; 1..4): 8-tooth pinion on the cell centre (4:1 on the ring gear), motor / gearbox housing behind it, shaft end flush in the rear face (Create shaft or FE from behind); unformed it looks like a casing with a shaft port on its rear face",
-    "spine / clamp_spine": "centre column in front of the loader, one per layer; a clamp spine adds a clamp disc (r 1.44) that every barrel of that layer passes through",
+    "receiver_casing": "36 cells of the 3x3x4 loader (z 0..3), any of the 4 rear-layer corners may be a power input instead; unformed they join like the ammo box (textures in game_json/textures/block/rotary_giant_casing); formed: the loader",
+    "loader (formed)": "rotary breech. Per barrel column (on the circle r 1.12, turned to the slot angle): a 10 px chamber in the front layer (z -0.5..0.5), a tray (z 0.5..2.5), an 8 px bolt whose head front is at 1.0 + 0.5 cos(angle - feed angle): 1.5 at the feeder (a 1-block shell lies in front of it, clear of the chamber), 0.5 opposite (shell fully in the chamber = firing position). Cam groove on a fixed drum in the middle (rollers point inward). Cage: front disc, 8 tie rods, 32-tooth ring gear at z 2.78..2.94. Fixed: corner posts, front corner gussets, two rings behind the feed opening, flush rear plate. No case chute",
+    "power_input": "a rear-layer corner cell of the loader (replaces that casing; 1..4): 8-tooth pinion on the cell centre (4:1 on the ring gear), motor / gearbox housing behind it, shaft end flush in the rear face",
+    "spine / clamp_spine": "centre column in front of the loader, one per layer; a clamp spine adds a clamp disc (r 1.48)",
     "barrels": {
       "barrel_thin": "cbcmoreshells:steel_single_cannon_barrel (细钢单管炮管, 6 px square), placed facing north",
       "barrel_wide": "cbcmoreshells:wide_steel_single_cannon_barrel (宽钢单管炮管, 8 px square), placed facing north",
       "barrel_large": "cbcmoreshells:large_steel_single_cannon_barrel (超宽钢单管炮管, 10 px square), placed facing north"
     },
-    "barrel slots": "the 8 cells around the spine (2..8 columns). Formed, every barrel is drawn on a circle r 1.0 at its slot angle, axis-aligned as placed: edge barrels stay on their cell centre, corner barrels move 0.29 inward along x and y (left on the corner cell centre they would sweep out of the 3x3). 8 large barrels sweep r 1.44",
-    "feeder": "any cell touching the loader from outside (12 positions x 4 layers); takes the ammo box belt; 1+",
-    "trunnion": "cells touching the loader from outside; mount interface (mount not designed yet)"
+    "barrel slots": "the 8 cells around the spine (2..8 columns). Formed, every barrel is drawn on the circle r 1.12 at its slot angle and turned to it (diagonal ones 45 deg), in line with its chamber and bolt",
+    "feeder": "exactly one, in the middle cell of one loader face at layer z 1 (4 choices); the formed loader phases its cam so the bolts are fully back at that face; firing happens on the opposite face",
+    "trunnion": "cells touching the loader from outside (not the feeder cell); mount interface (mount not designed yet)"
   },
   "slots_deg": {
     "1,0": 0,
@@ -25,29 +26,37 @@
     "0,-1": 270,
     "1,-1": 315
   },
+  "feeder_cells": {
+    "2,0,1": "feed 0 deg, fire 180 deg",
+    "0,2,1": "feed 90 deg, fire 270 deg",
+    "-2,0,1": "feed 180 deg, fire 0 deg",
+    "0,-2,1": "feed 270 deg, fire 90 deg"
+  },
   "auto_by_neighbours": {
     "spine_nut": "spine with no spine in front",
-    "bolts": "one per barrel column, drawn by the formed loader",
+    "columns": "chamber + tray + bolt per barrel column",
     "shaft ports": "rear plate hole per power input"
   },
   "rules": [
     "the 3x3x4 loader must be completely filled (casings, power inputs in rear-layer corners)",
     ">= 1 power input, only in rear-layer corners",
+    "exactly one feeder, middle cell of a loader face, layer z 1",
     "barrels only in the 8 slots around the spine; each column starts right in front of the loader, is continuous, one width, not longer than the spine",
     ">= 2 barrel columns",
-    ">= 1 feeder touching the loader from outside",
     "warnings: unbalanced barrel layout; mixed widths; 4 layers in a row without a clamp spine"
   ],
   "exported": {
     "power_input": "kit_power_input.obj (rear-layer corner cell; formed look: pinion + motor, shaft end flush with the rear face)",
     "spine": "kit_spine.obj",
-    "clamp_spine": "kit_clamp_spine.obj (clamp disc, 16-gon r 1.44)",
+    "clamp_spine": "kit_clamp_spine.obj (clamp disc, 16-gon r 1.48)",
     "spine_front": "kit_spine_front.obj",
-    "feeder": "kit_feeder.obj",
+    "feeder": "kit_feeder.obj (top-face feeder; walls, cradle, stripper; the waiting shell is the CBCMS block model)",
     "trunnion": "kit_trunnion.obj",
     "receiver_formed_frame": "kit_receiver_formed_frame.obj (3x3x4 multiblock frame)",
     "receiver_formed_cage": "kit_receiver_formed_cage.obj (3x3x4 multiblock frame)",
-    "receiver_bolt": "kit_receiver_bolt.obj (3x3x4 multiblock frame)"
+    "receiver_column": "kit_receiver_column.obj (3x3x4 multiblock frame); per barrel column at slot (0,-1): chamber + tray rails; other slots = turned about the axis",
+    "receiver_bolt": "kit_receiver_bolt.obj (3x3x4 multiblock frame); at mid stroke (z 1.0); moves by 0.5 cos(angle - feed angle)",
+    "belt_clip": "kit_belt_clip.obj (two clips of one link, link frame: x = shell axis, z = along the belt)"
   },
   "casing_textures": [
     "case_0.png",
@@ -75,6 +84,8 @@
     "errors": [
       "机匣外壳没放满 3×3×4（还缺 1 块），装弹机不成型",
       "动力输入 (0,1,1) 只能放在装弹机最后一层的 4 个角上",
+      "只能有一个供弹器（现在 2 个）：闭锁机只在一个方向退到底",
+      "供弹器 (-2, 1, 2) 要放在装弹机某一面正中、第 2 层（z=1）：那里正对闭锁机退到底时炮弹躺的位置",
       "炮管 (0,-1) 一列要同一种粗细（第 2 节是细钢单管炮管，后一节是宽钢单管炮管）",
       "炮管 (2,0,-1) 只能放在机匣前方、主轴周围 8 个槽位"
     ],
@@ -94,11 +105,11 @@
       "name": "B",
       "title": "8 管 · 5 节 · 超宽管 · 重型",
       "barrel": "large_steel_single_cannon_barrel",
-      "blocks": 85
+      "blocks": 84
     },
     {
       "name": "C",
-      "title": "4 管 · 6 节 · 细管",
+      "title": "4 管 · 6 节 · 细管 · 侧面供弹",
       "barrel": "steel_single_cannon_barrel",
       "blocks": 69
     }
