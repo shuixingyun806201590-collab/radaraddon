@@ -1,0 +1,14 @@
+package com.yourname.radaraddon;
+
+import net.minecraftforge.fml.common.Mod;
+
+/** Self-test stand-in for the real mod class: the city's planner needs nothing of it but a name and a logger. */
+@Mod(RadarAddonMod.MOD_ID)
+public class RadarAddonMod {
+    public static final String MOD_ID = "radaraddon";
+    public static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger("radaraddon");
+
+    public RadarAddonMod() {
+        LOGGER.info("[CITY real] self-test mod constructed");
+    }
+}

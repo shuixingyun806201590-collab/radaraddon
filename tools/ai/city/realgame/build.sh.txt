@@ -1,0 +1,13 @@
+#!/bin/bash
+# builds the city self-test mod: the repo's planner (campaign/city, campaign/rail) + the stand-in mod class + the driver
+set -e
+export JAVA_TOOL_OPTIONS=
+S=${SCRATCH:?set SCRATCH to your work dir}
+R=${REPO:-$(git rev-parse --show-toplevel)}/src/main/java/com/yourname/radaraddon
+M=$S/rg/citymod
+rm -rf $M/out $M/jar && mkdir -p $M/out $M/jar
+$S/rg/mcdev/compile.sh $M/out $(find $M/src -name "*.java") $R/campaign/city/*.java $R/campaign/rail/*.java 2>&1 | grep -v "^Note:" || true
+cp -r $M/out/* $M/jar/ && cp -r $M/res/* $M/jar/
+(cd $M/jar && jar cf ../city-official.jar . )
+java -jar $S/rg/client/libraries/net/minecraftforge/ForgeAutoRenamingTool/0.1.22/ForgeAutoRenamingTool-0.1.22-all.jar --input $M/city-official.jar --output $M/city-selftest.jar --names $S/rg/official2srg.tsrg --lib $S/rg/mcdev/mc-forge-official.jar 2>&1 | tail -1
+ls -la $M/city-selftest.jar
