@@ -15,7 +15,7 @@ public abstract class MixinBlockHitEffectSfxMute {
     @Unique private static Method radar$hsfxMuteMute;
     @Unique private static boolean radar$hsfxMuteLooked, radar$hsfxMuteWarned;
 
-    @Redirect(method = "playEffect", remap = false, at = @At(value = "INVOKE", remap = false,
+    @Redirect(require = 0, method = "playEffect", remap = false, at = @At(value = "INVOKE", remap = false,
             target = "Lrbasamoyai/createbigcannons/block_hit_effects/BlockHitEffect$HitSound;playSound(Lnet/minecraft/world/level/Level;DDDDDDLrbasamoyai/createbigcannons/block_hit_effects/ProjectileHitEffect;)V"))
     private void radar$hsfxMuteMaybePlay(BlockHitEffect.HitSound sound, Level level, double x, double y, double z, double dx, double dy, double dz,
                                  ProjectileHitEffect effect) {
@@ -27,6 +27,7 @@ public abstract class MixinBlockHitEffectSfxMute {
         try {
             if (!radar$hsfxMuteLooked) {
                 radar$hsfxMuteLooked = true;
+                org.slf4j.LoggerFactory.getLogger("radaraddon").info("[HITSFX] mute redirect BlockHitEffect.playEffect active (SFX-HIT-1; require = 0: absent line = not applied on this CBC)");
                 Object mod = net.minecraftforge.fml.ModList.get().getModContainerById("radaraddon").orElseThrow().getMod();
                 radar$hsfxMuteMute = Class.forName("com.yourname.radaraddon.client.HitSfxClient", true, mod.getClass().getClassLoader())
                         .getMethod("muteCbcHitSoundInContext");

@@ -20,7 +20,7 @@ public abstract class MixinCbcHitEffectContext {
     @Unique private static Method radar$hsfxCtxEnter, radar$hsfxCtxExit;
     @Unique private static boolean radar$hsfxCtxLooked, radar$hsfxCtxWarned;
 
-    @Inject(method = "playBlockHitEffect", at = @At("HEAD"), remap = false)
+    @Inject(require = 0, method = "playBlockHitEffect", at = @At("HEAD"), remap = false)
     private static void radar$hsfxCtxEnter(ClientboundPlayBlockHitEffectPacket pkt, CallbackInfo ci) {
         if (!radar$hsfxCtxLook()) return;
         try {
@@ -31,7 +31,7 @@ public abstract class MixinCbcHitEffectContext {
         }
     }
 
-    @Inject(method = "playBlockHitEffect", at = @At("RETURN"), remap = false)
+    @Inject(require = 0, method = "playBlockHitEffect", at = @At("RETURN"), remap = false)
     private static void radar$hsfxCtxExit(ClientboundPlayBlockHitEffectPacket pkt, CallbackInfo ci) {
         if (!radar$hsfxCtxLook()) return;
         try {
@@ -45,6 +45,7 @@ public abstract class MixinCbcHitEffectContext {
     private static boolean radar$hsfxCtxLook() {
         if (!radar$hsfxCtxLooked) {
             radar$hsfxCtxLooked = true;
+            org.slf4j.LoggerFactory.getLogger("radaraddon").info("[HITSFX] context inject CBCClientHandlers.playBlockHitEffect active (SFX-HIT-1; require = 0: absent line = not applied on this CBC)");
             try {
                 Object mod = net.minecraftforge.fml.ModList.get().getModContainerById("radaraddon").orElseThrow().getMod();
                 Class<?> c = Class.forName("com.yourname.radaraddon.sfx.hit.HitSfxMuteContext", true, mod.getClass().getClassLoader());

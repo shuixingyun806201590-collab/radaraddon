@@ -19,7 +19,7 @@ public abstract class MixinCannonProjectileHitSfxFluid {
     @Unique private static Method radar$hsfxFluidFluid;
     @Unique private static boolean radar$hsfxFluidLooked, radar$hsfxFluidWarned;
 
-    @Inject(method = "onImpactFluid", at = @At("RETURN"), remap = false)
+    @Inject(require = 0, method = "onImpactFluid", at = @At("RETURN"), remap = false)
     private void radar$hsfxFluidWaterSfx(ProjectileContext ctx, BlockState state, FluidState fluid, Vec3 at, BlockHitResult hit,
                                 CallbackInfoReturnable<Boolean> cir) {
         AbstractCannonProjectile self = (AbstractCannonProjectile) (Object) this;
@@ -27,6 +27,7 @@ public abstract class MixinCannonProjectileHitSfxFluid {
         try {
             if (!radar$hsfxFluidLooked) {
                 radar$hsfxFluidLooked = true;
+                org.slf4j.LoggerFactory.getLogger("radaraddon").info("[HITSFX] water inject onImpactFluid active (SFX-HIT-1; require = 0: absent line = not applied on this CBC)");
                 Object mod = net.minecraftforge.fml.ModList.get().getModContainerById("radaraddon").orElseThrow().getMod();
                 radar$hsfxFluidFluid = Class.forName("com.yourname.radaraddon.sfx.hit.HitSfxBridge", true, mod.getClass().getClassLoader())
                         .getMethod("cbcFluid", Object.class, Object.class, Object.class, boolean.class);

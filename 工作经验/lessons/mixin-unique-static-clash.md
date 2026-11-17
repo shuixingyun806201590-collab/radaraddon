@@ -17,3 +17,9 @@ SFX-HIT-1 的入水音效：单独打水面道 5/5 上报；整套场景（先�
 
 ## 待查（未证实，不是定论）
 - 旧的 `MixinAbstractCannonProjectileMunition` 与 `MixinAbstractCannonProjectileTorpedoNet` 同在 `AbstractCannonProjectile` 上，共用 `radar$resolved`/`radar$resolve`/`radar$cl`：按上面的机制，后解析的那个可能永远拿不到方法（弹打弹空爆 / 鱼雷网其一静默失效）。需真游戏复测。
+
+### 怎么验证（给后续任务）
+1. 按 TK-017 / `tools/ai/sfx_hit/realgame/` 起容器真游戏（CBC 5.8.2；CBCMS 用整合包同版本 jar）。
+2. 在两个混入的 `radar$resolve` 里各加一行一次性 INFO（解析成功 / 方法是否 null）。
+3. 场景两种顺序各跑一次：先让 CBC 弹打弹（弹打弹空爆走 Munition），再打 CBCMS 鱼雷网；反过来再跑。
+4. 判据：两行 INFO 都出现且方法非 null = 没串用；只出现先触发的那一行、后者功能静默失效 = 串用，按本条规则改名。

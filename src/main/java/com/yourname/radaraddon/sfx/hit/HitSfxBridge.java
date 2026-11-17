@@ -49,11 +49,13 @@ public final class HitSfxBridge {
 			}
 			HitSfxMaterial material = HitSfxProbe.material(s);
 			HitSfxOutcome o = HitSfxOutcome.of(outcome);
-			boolean autocannon = e instanceof AbstractAutocannonProjectile;
-			if (autocannon) {
+			if (e instanceof AbstractAutocannonProjectile) {
+				// N1: the penetration inference is for kinetic autocannon rounds only (see HitSfxRules.autocannonOutcome)
+				boolean kinetic = e instanceof rbasamoyai.createbigcannons.munitions.autocannon.ap_round.APAutocannonProjectile
+						|| e instanceof rbasamoyai.createbigcannons.munitions.autocannon.bullet.MachineGunProjectile;
 				BlockState b = before instanceof BlockState bs ? bs : null;
 				boolean nowAir = level.isLoaded(pos) && level.getBlockState(pos).isAir();
-				o = HitSfxRules.autocannonOutcome(o, b != null && !b.isAir(), nowAir);
+				o = HitSfxRules.autocannonOutcome(o, kinetic, b != null && !b.isAir(), nowAir);
 			}
 			HitSfxKind kind = HitSfxCallTag.take(o, material);
 			if (kind == null) return;

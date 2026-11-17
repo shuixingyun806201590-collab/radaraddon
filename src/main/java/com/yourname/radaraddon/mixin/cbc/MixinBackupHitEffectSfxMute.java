@@ -14,7 +14,7 @@ public abstract class MixinBackupHitEffectSfxMute {
     @Unique private static Method radar$hsfxBackupMute;
     @Unique private static boolean radar$hsfxBackupLooked, radar$hsfxBackupWarned;
 
-    @Redirect(method = {"backupSolidEffect", "backupFluidEffect"}, remap = false, at = @At(value = "INVOKE", remap = false,
+    @Redirect(require = 0, method = {"backupSolidEffect", "backupFluidEffect"}, remap = false, at = @At(value = "INVOKE", remap = false,
             target = "Lcom/simibubi/create/AllSoundEvents$SoundEntry;playAt(Lnet/minecraft/world/level/Level;DDDFFZ)V"))
     private static void radar$hsfxBackupMaybePlay(com.simibubi.create.AllSoundEvents.SoundEntry sound, Level level, double x, double y, double z,
                                         float volume, float pitch, boolean fade) {
@@ -26,6 +26,7 @@ public abstract class MixinBackupHitEffectSfxMute {
         try {
             if (!radar$hsfxBackupLooked) {
                 radar$hsfxBackupLooked = true;
+                org.slf4j.LoggerFactory.getLogger("radaraddon").info("[HITSFX] mute redirect BackupBlockHitEffects active (SFX-HIT-1; require = 0: absent line = not applied on this CBC)");
                 Object mod = net.minecraftforge.fml.ModList.get().getModContainerById("radaraddon").orElseThrow().getMod();
                 radar$hsfxBackupMute = Class.forName("com.yourname.radaraddon.client.HitSfxClient", true, mod.getClass().getClassLoader())
                         .getMethod("muteCbcHitSoundInContext");

@@ -51,9 +51,10 @@ public class HitSfxChecks {
     for (HitSfxMaterial m : new HitSfxMaterial[]{HitSfxMaterial.WOOD, HitSfxMaterial.EARTH, HitSfxMaterial.WATER, HitSfxMaterial.CONCRETE})
       for (HitSfxOutcome o : HitSfxOutcome.values()) ok(HitSfxRules.kind(o, m) == HitSfxKind.SURFACE, "1b " + m + " " + o + " surface");
     ok(HitSfxOutcome.of("BOUNCE") == HitSfxOutcome.BOUNCE && HitSfxOutcome.of("PENETRATE") == HitSfxOutcome.PENETRATE && HitSfxOutcome.of("x") == HitSfxOutcome.STOP, "1b CBC names");
-    ok(HitSfxRules.autocannonOutcome(HitSfxOutcome.STOP, true, true) == HitSfxOutcome.PENETRATE, "1b autocannon broke = pen");
-    ok(HitSfxRules.autocannonOutcome(HitSfxOutcome.STOP, true, false) == HitSfxOutcome.STOP, "1b autocannon intact = stop");
-    ok(HitSfxRules.autocannonOutcome(HitSfxOutcome.BOUNCE, true, true) == HitSfxOutcome.BOUNCE, "1b autocannon bounce stays");
+    ok(HitSfxRules.autocannonOutcome(HitSfxOutcome.STOP, true, true, true) == HitSfxOutcome.PENETRATE, "1b autocannon broke = pen");
+    ok(HitSfxRules.autocannonOutcome(HitSfxOutcome.STOP, true, true, false) == HitSfxOutcome.STOP, "1b autocannon intact = stop");
+    ok(HitSfxRules.autocannonOutcome(HitSfxOutcome.BOUNCE, true, true, true) == HitSfxOutcome.BOUNCE, "1b autocannon bounce stays");
+    ok(HitSfxRules.autocannonOutcome(HitSfxOutcome.STOP, false, true, true) == HitSfxOutcome.STOP, "N1 fuzed (flak) block gone = still stop");
     ok(HitSfxRules.cbcCaliber(true, false) == HitSfxCaliber.LARGE && HitSfxRules.cbcCaliber(false, false) == HitSfxCaliber.MEDIUM
        && HitSfxRules.cbcCaliber(false, true) == HitSfxCaliber.SMALL, "1b calibre classes");
     // 1c layers both sides of every bound, gain never increases with distance
@@ -177,7 +178,8 @@ MUTATIONS = [
     ("client-gate-cap-17", "HitSfxClientGate.java", "MAX_PLAY_PER_TICK = 16;", "MAX_PLAY_PER_TICK = 17;"),
     ("shot-gate-no-speed", "HitSfxShotGate.java", "if (speedBlocksPerTick < MIN_SURFACE_SPEED) return false;", ""),
     ("shot-gate-key-no-dimension", "HitSfxShotGate.java", 'return dimension + "#" + entityId;', 'return "#" + entityId;'),
-    ("autocannon-never-pen", "HitSfxRules.java", "if (cbc == HitSfxOutcome.STOP && blockWasSolid && blockNowAir) return HitSfxOutcome.PENETRATE;", ""),
+    ("autocannon-never-pen", "HitSfxRules.java", "if (kineticRound && cbc == HitSfxOutcome.STOP && blockWasSolid && blockNowAir) return HitSfxOutcome.PENETRATE;", ""),
+    ("fuzed-autocannon-counts-as-pen", "HitSfxRules.java", "if (kineticRound && cbc == HitSfxOutcome.STOP", "if (cbc == HitSfxOutcome.STOP"),
     ("gain-grows-with-distance", "HitSfxRules.java", "double fall = 1.0 - distance / maxRange(kind, c);", "double fall = distance / maxRange(kind, c);"),
     ("delay-wrong-speed", "HitSfxRules.java", "DELAY_BLOCKS_PER_TICK = 17.0;", "DELAY_BLOCKS_PER_TICK = 20.0;"),
     ("calltag-not-cleared", "HitSfxCallTag.java", "\t\t} finally {\n\t\t\tclear();\n\t\t}", "\t\t} finally {\n\t\t}"),

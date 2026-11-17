@@ -27,7 +27,7 @@ public abstract class MixinCannonProjectileHitSfx {
     @Shadow(remap = false)
     protected abstract AbstractCannonProjectile.ImpactResult calculateBlockPenetration(ProjectileContext ctx, BlockState state, BlockHitResult hit);
 
-    @Redirect(method = "clipAndDamage", remap = false, at = @At(value = "INVOKE", remap = false,
+    @Redirect(require = 0, method = "clipAndDamage", remap = false, at = @At(value = "INVOKE", remap = false,
             target = "Lrbasamoyai/createbigcannons/munitions/AbstractCannonProjectile;calculateBlockPenetration(Lrbasamoyai/createbigcannons/munitions/ProjectileContext;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/phys/BlockHitResult;)Lrbasamoyai/createbigcannons/munitions/AbstractCannonProjectile$ImpactResult;"))
     private AbstractCannonProjectile.ImpactResult radar$hsfxHitHitSfx(AbstractCannonProjectile self, ProjectileContext ctx, BlockState state, BlockHitResult hit) {
         Level level = self.level();
@@ -58,6 +58,7 @@ public abstract class MixinCannonProjectileHitSfx {
     private static boolean radar$hsfxHitBridge() {
         if (!radar$hsfxHitLooked) {
             radar$hsfxHitLooked = true;
+            org.slf4j.LoggerFactory.getLogger("radaraddon").info("[HITSFX] call-site redirect clipAndDamage active (SFX-HIT-1; require = 0: absent line = not applied on this CBC)");
             try {
                 Object mod = net.minecraftforge.fml.ModList.get().getModContainerById("radaraddon").orElseThrow().getMod();
                 Class<?> c = Class.forName("com.yourname.radaraddon.sfx.hit.HitSfxBridge", true, mod.getClass().getClassLoader());

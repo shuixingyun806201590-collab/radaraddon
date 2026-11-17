@@ -47,9 +47,12 @@ public final class HitSfxRules {
 		}
 	}
 
-	/** CBC autocannon never returns PENETRATE: STOP + the block turned to air = penetration (card 2.6). */
-	public static HitSfxOutcome autocannonOutcome(HitSfxOutcome cbc, boolean blockWasSolid, boolean blockNowAir) {
-		if (cbc == HitSfxOutcome.STOP && blockWasSolid && blockNowAir) return HitSfxOutcome.PENETRATE;
+	/**
+	 * CBC autocannon never returns PENETRATE: STOP + the block turned to air = penetration (card 2.6), but only for kinetic
+	 * rounds (AP autocannon, machine gun); fuzed rounds (flak) detonate in the same call and may blow the block away (review N1).
+	 */
+	public static HitSfxOutcome autocannonOutcome(HitSfxOutcome cbc, boolean kineticRound, boolean blockWasSolid, boolean blockNowAir) {
+		if (kineticRound && cbc == HitSfxOutcome.STOP && blockWasSolid && blockNowAir) return HitSfxOutcome.PENETRATE;
 		return cbc;
 	}
 
