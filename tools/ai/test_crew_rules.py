@@ -311,7 +311,8 @@ public class CrewChecks {
     ok(CrewBoardState.step(CrewBoardState.FORM_OUT, fm(1000, 1000, false, false, false)).action() == CrewBoardState.A_MOVE, "drill out: running to the line");
     ok(near(CrewRules.formOffset(0, 3), 1.1) && near(CrewRules.formOffset(2, 3), -1.1) && near(CrewRules.formOffset(0, 1), 0), "drill: places 1.1 m apart, commander on the right flank");
     double[] c0 = CrewMoves.frame(CrewMoves.CLIMB, 0, 3), c1 = CrewMoves.frame(CrewMoves.CLIMB, 1, 3), cm = CrewMoves.frame(CrewMoves.CLIMB, 0.5, 3);
-    ok(near(c0[0], 0) && near(c0[1], 0) && c0[2] == CrewMoves.P_REACH, "climb starts at the foot, hands up on the rails");
+    // P1c (card 3, item 5/6): the climb starts with a foot up on the track / fender (was: hands up on the rails)
+    ok(near(c0[0], 0) && near(c0[1], 0) && c0[2] == CrewMoves.P_STEP, "climb starts at the foot, a foot going up on the track (P1c)");
     ok(near(c1[0], 1) && near(c1[1], 3) && c1[2] == CrewMoves.P_KNEEL, "climb ends on the roof cell, a knee down");
     ok(cm[1] > 1.5 && cm[1] < 3 && cm[0] < 0.35 && cm[2] == CrewMoves.P_PULL, "climb half way: pulling up, still at the hull side");
     double[] hd = CrewMoves.frame(CrewMoves.HATCH_DOWN, 0.45, 2), he = CrewMoves.frame(CrewMoves.HATCH_DOWN, 1, 2);
@@ -320,7 +321,38 @@ public class CrewChecks {
     ok(near(hu[1], 1) && hu[2] == CrewMoves.P_RIM_PUSH && near(hs[1], 1.55) && hs[2] == CrewMoves.P_RIM_SIT && near(hz[1], 2), "hatch up: shoulders out, on the rim, out");
     double[] jp = CrewMoves.frame(CrewMoves.JUMP_DOWN, 0.45, 3), jl = CrewMoves.frame(CrewMoves.JUMP_DOWN, 1, 3);
     ok(jp[1] > 0 && jp[2] == CrewMoves.P_JUMP && near(jl[1], -3) && near(jl[0], 1) && jl[2] == CrewMoves.P_KNEEL, "jump down: up and out, land crouched");
-    ok(CrewMoves.ticks(CrewMoves.CLIMB, 3) == 23 && CrewMoves.ticks(CrewMoves.HATCH_DOWN, 2) == 20, "move lengths");
+    ok(CrewMoves.ticks(CrewMoves.CLIMB, 3) == 27 && CrewMoves.ticks(CrewMoves.HATCH_DOWN, 2) == 24 && CrewMoves.ticks(CrewMoves.HATCH_UP, 2) == 22, "move lengths (P1c: two-stage climb, hatch closed from inside)");
+
+    // ---------------- CREW-P1c
+    double[] pc_s1 = CrewMoves.frame(CrewMoves.CLIMB, 0.25, 3), pc_s2 = CrewMoves.frame(CrewMoves.CLIMB, 0.42, 3), pc_s3 = CrewMoves.frame(CrewMoves.CLIMB, 0.25, 2);
+    ok(near(pc_s1[1], 1) && pc_s1[2] == CrewMoves.P_STEP && pc_s1[0] < 0.2, "P1c climb stage 1: a foot up on the track, 1 cell up, still at the hull side");
+    ok(near(pc_s2[1], 2.4) && pc_s2[2] == CrewMoves.P_REACH && near(pc_s3[1], 1) && pc_s3[2] == CrewMoves.P_STEP, "P1c climb stage 2: hands on the rails (k - 0.6); a 2-high hull too");
+    double[] pc_r1 = CrewMoves.frame(CrewMoves.CLIMB, 0.25, 1);
+    ok(pc_r1[2] == CrewMoves.P_REACH && pc_r1[1] < 1, "P1c climb of 1 cell: one stage (no foot step)");
+    double pc_od = CrewMoves.hatchOpenAt(CrewMoves.HATCH_DOWN), pc_ou = CrewMoves.hatchOpenAt(CrewMoves.HATCH_UP);
+    ok(near(pc_od, 0.08) && near(pc_ou, 0.048), "P1c hatch opens 40% into the hand-on-hatch section");
+    double[] pc_fo = CrewMoves.frame(CrewMoves.HATCH_DOWN, pc_od, 2), pc_fu = CrewMoves.frame(CrewMoves.HATCH_UP, pc_ou, 2);
+    ok(pc_fo[2] == CrewMoves.P_HATCH && near(pc_fo[1], 0) && pc_fu[2] == CrewMoves.P_HATCH && near(pc_fu[1], 0), "P1c hatch opens with the hand up, before the body moves");
+    ok(pc_od > 0.05 && pc_ou > 0.04 && CrewMoves.hatchOpenAt(CrewMoves.CLIMB) < 0 && CrewMoves.hatchOpenAt(CrewMoves.JUMP_DOWN) < 0, "P1c only hatch moves open late (not a cell ahead)");
+    double[] pc_hc = CrewMoves.frame(CrewMoves.HATCH_DOWN, 0.95, 2);
+    ok(pc_hc[2] == CrewMoves.P_HATCH && near(pc_hc[1], -2), "P1c inside: reach up and pull the hatch shut");
+    int[] pc_ranks = {0, 1, 2, 3};   // commander, gunner, driver, other
+    ok(CrewRules.mountPos(2) < CrewRules.mountPos(1) && CrewRules.mountPos(1) < CrewRules.mountPos(0) && CrewRules.mountPos(0) < CrewRules.mountPos(3), "P1c mount order: driver, gunner, commander, others");
+    ok(CrewRules.mountDelay(0) == 0 && CrewRules.mountDelay(1) == 10 && CrewRules.mountDelay(2) == 20 && CrewRules.mountDelay(4) == 40 && CrewRules.mountDelay(-1) == 0, "P1c mount 10 t apart");
+    boolean pc_inRange = true, pc_sameAgain = true; double pc_lo = 9, pc_hi = 0; int pc_dlo = 99, pc_dhi = -1; Set<Integer> pc_ds = new HashSet<>();
+    Random pc_rnd = new Random(7);
+    for (int i = 0; i < 2000; i++) {
+      long b = pc_rnd.nextLong();
+      double pc_sp = CrewRules.personalSpeed(b); int pc_dl = CrewRules.personalDelay(b);
+      if (pc_sp < 0.9 || pc_sp > 1.1 || pc_dl < 0 || pc_dl > 8) pc_inRange = false;
+      if (pc_sp != CrewRules.personalSpeed(b) || pc_dl != CrewRules.personalDelay(b)) pc_sameAgain = false;
+      pc_lo = Math.min(pc_lo, pc_sp); pc_hi = Math.max(pc_hi, pc_sp); pc_ds.add(pc_dl);
+    }
+    ok(pc_inRange, "P1c personal speed 0.9..1.1, reaction 0..8 t");
+    ok(pc_sameAgain, "P1c personal values are the same for the same man");
+    ok(pc_lo < 0.92 && pc_hi > 1.08 && pc_ds.size() == 9, "P1c personal values differ between men (whole range used)");
+    ok(CrewRules.personalSpeed(0L) != CrewRules.personalSpeed(1L) || CrewRules.personalDelay(0L) != CrewRules.personalDelay(1L), "P1c neighbouring ids differ");
+    ok(CrewRules.MOUNT_GAP > 8, "P1c mount gap larger than the reaction spread (order kept)");
 
     ok(CrewRules.crewSeatBlock("radaraddon:crew_seat_driver") && CrewRules.crewSeatBlock("radaraddon:crew_seat_gunner") && CrewRules.crewSeatBlock("radaraddon:crew_seat_commander"), "P1b: the three crew seats count (R15)");
     ok(!CrewRules.crewSeatBlock("radaraddon:troop_seat") && !CrewRules.crewSeatBlock("radaraddon:console_seat") && !CrewRules.crewSeatBlock(null), "P1b: troop seats / others do not count (K3 / R15)");
@@ -369,7 +401,15 @@ MUTATIONS = [
     ("drill-stuck-blocks-line", "CrewBoardState.java", "if (in.atSlot() || stuck(in)) return new CrewBoardOut(FORM_IN, A_ATTENTION, false);", "if (in.atSlot()) return new CrewBoardOut(FORM_IN, A_ATTENTION, false);"),
     ("drill-out-no-hold", "CrewBoardState.java", "if (in.now() - in.lastProgress() >= CrewRules.FORM_HOLD_TICKS) return new CrewBoardOut(rest, A_FORM_DONE, true);", "return new CrewBoardOut(rest, A_FORM_DONE, true);"),
     ("drill-commander-left-flank", "CrewRules.java", "return ((n - 1) / 2.0 - k) * FORM_SPACING;", "return (k - (n - 1) / 2.0) * FORM_SPACING;"),
-    ("climb-no-pull-phase", "CrewMoves.java", "{0.7, 0.35, k, P_PULL}", "{0.7, 0.35, k, P_REACH}"),
+    ("climb-no-pull-phase", "CrewMoves.java", "{0.7, 0.45, k, P_PULL}", "{0.7, 0.45, k, P_REACH}"),
+    ("p1c-climb-one-stage", "CrewMoves.java", "if (k >= 2) return", "if (k >= 99) return"),
+    ("p1c-hatch-opens-a-cell-ahead", "CrewMoves.java", "for (int i = 1; i < f.length; i++) if (f[i][3] == P_HATCH) return 0.4 * f[i][0];", ""),
+    ("p1c-no-close-from-inside", "CrewMoves.java", "{0.82, 0, -k, P_REACH}, {1, 0, -k, P_HATCH}", "{1, 0, -k, P_REACH}"),
+    ("p1c-commander-mounts-first", "CrewRules.java", "return rank == 2 ? 0 : rank == 1 ? 1 : rank == 0 ? 2 : 3;", "return rank;"),
+    ("p1c-mount-all-at-once", "CrewRules.java", "return MOUNT_GAP * Math.max(0, n);", "return 0;"),
+    ("p1c-speed-unbounded", "CrewRules.java", "return 0.9 + 0.2 * unit(bits, 1);", "return 0.8 + 0.4 * unit(bits, 1);"),
+    ("p1c-delay-unbounded", "CrewRules.java", "return (int) Math.min(8, Math.floor(unit(bits, 2) * 9));", "return (int) Math.floor(unit(bits, 2) * 12);"),
+    ("p1c-everybody-alike", "CrewRules.java", "long z = bits + salt * 0x9E3779B97F4A7C15L;", "long z = salt * 0x9E3779B97F4A7C15L;"),
     ("hatch-no-rim-sit", "CrewMoves.java", "{0.45, 0, -0.55, P_RIM_SIT}", "{0.45, 0, -0.55 * k, P_REACH}"),
     ("jump-no-arc", "CrewMoves.java", "{0.45, 0.35, 0.3, P_JUMP}", "{0.45, 0.35, -0.3 * k, P_JUMP}"),
     ("p1b-queue-counts-as-stuck", "CrewBoardState.java", "return !in.queued() && in.now() - in.lastProgress() >= CrewRules.STUCK_TICKS;", "return in.now() - in.lastProgress() >= CrewRules.STUCK_TICKS;"),

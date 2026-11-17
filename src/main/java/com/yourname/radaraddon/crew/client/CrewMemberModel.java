@@ -34,7 +34,9 @@ public final class CrewMemberModel extends HumanoidModel<CrewMember> {
     /**
      * CREW-P1b 3.6 poses (user 11-17: Soviet crew drill): reach up for the grab rails (hand over hand), pull up (arms down, knees
      * tucked), kneel on the roof, sit on the hatch rim (legs in), push up out of the hatch, jump, attention (arms straight down,
-     * still), a hand on the hatch. Vanilla walking / looking / riding otherwise.
+     * still), a hand on the hatch. CREW-P1c: a foot up on the track / fender with the hands going for the rails; looking down at
+     * the hands while pulling up (the body leans in: {@link CrewMemberRenderer}); the salute (right hand to the helmet's brim).
+     * Vanilla walking / looking / riding otherwise.
      */
     @Override
     public void setupAnim(CrewMember m, float limbSwing, float limbSwingAmount, float age, float headYaw, float headPitch) {
@@ -49,6 +51,24 @@ public final class CrewMemberModel extends HumanoidModel<CrewMember> {
             case CrewMoves.P_PULL -> {
                 arms(-1.5F, -1.5F, 0.25F);
                 legs(-1.2F, -0.5F);
+                head.xRot = 0.55F;
+                hat.copyFrom(head);
+            }
+            case CrewMoves.P_STEP -> {
+                arms(-1.9F, -1.6F, 0.15F);
+                legs(-1.3F, 0.25F);
+                head.xRot = 0.35F;
+                hat.copyFrom(head);
+            }
+            case CrewMoves.P_SALUTE -> {
+                if (limbSwingAmount < 0.05F) {
+                    arms(0F, 0F, 0.04F);
+                    rightArm.xRot = -2.35F;
+                    rightArm.yRot = -0.6F;
+                    legs(0F, 0F);
+                    head.xRot = 0F;
+                    hat.xRot = 0F;
+                }
             }
             case CrewMoves.P_KNEEL -> {
                 arms(-0.5F, -0.3F, 0.15F);

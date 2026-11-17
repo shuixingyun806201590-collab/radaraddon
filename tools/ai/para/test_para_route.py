@@ -22,7 +22,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 SRC = os.path.join(ROOT, "src", "main", "java", "com", "yourname", "radaraddon")
 PKG = SRC  # files below are relative to the mod package root
 REAL = ["hullwalk/ShipCells.java", "hullwalk/ShipRoute.java", "hullwalk/ShipRouteStep.java", "hullwalk/ShipEntries.java",
-        "hullwalk/ShipEntry.java", "hullwalk/HullDetour.java", "hullwalk/ShipRouteOptions.java", "hullwalk/HullDoors.java", "para/ParaRules.java"]
+        "hullwalk/ShipEntry.java", "hullwalk/HullDetour.java", "hullwalk/ShipRouteOptions.java", "hullwalk/HullDoors.java", "hullwalk/HullDoorKind.java", "para/ParaRules.java"]
 HULL = os.path.join(HERE, "hull-ground.txt")
 
 HARNESS = r'''
@@ -296,6 +296,27 @@ public class RouteChecks {
     HullDoors d4 = new HullDoors(); d4.willPass("a", dk); d4.opening(dk, true); d4.opening(dk, false);
     ok(d4.passed("a", dk, false), "doors: the first opener's 'was closed' counts");
 
+    // ---- CREW-P1c item 1: iron hatches open for crew only (vanilla only)
+    ok(HullDoorKind.code(false, true, false, true, true) == ShipCells.TRAPDOOR && HullDoorKind.code(true, true, false, true, true) == ShipCells.DOOR, "P1c: iron trapdoor / door is a hatch / door for crew");
+    ok(HullDoorKind.code(false, true, false, true, false) == ShipCells.SOLID && HullDoorKind.code(true, true, false, true, false) == ShipCells.SOLID, "P1c: iron trapdoor / door is a wall for paratroopers");
+    ok(HullDoorKind.code(false, true, true, false, false) == ShipCells.TRAPDOOR && HullDoorKind.code(false, true, true, false, true) == ShipCells.TRAPDOOR, "P1c: wooden hatch opens for both");
+    ok(HullDoorKind.code(true, false, false, true, true) == ShipCells.SOLID && HullDoorKind.code(true, false, true, false, true) == ShipCells.SOLID, "P1c: other mods' doors stay walls (even 'wooden' / 'iron')");
+    ok(HullDoorKind.code(false, true, false, false, true) == ShipCells.SOLID, "P1c: a vanilla trapdoor neither wooden nor iron stays a wall");
+    // a 3-high hull (1-high interior) with an iron roof hatch: the crew get in through it, paratroopers find no way in
+    ShipCells ir = new ShipCells(), ip = new ShipCells();
+    for (int x = 0; x <= 4; x++) for (int z = 0; z <= 2; z++) for (int y = 0; y <= 2; y++) {
+      boolean shell = y == 0 || y == 2 || x == 0 || x == 4 || z == 0 || z == 2;
+      if (!shell) continue;
+      boolean ih = x == 2 && y == 2 && z == 1;
+      ir.put(x, y, z, ih ? HullDoorKind.code(false, true, false, true, true) : '#');
+      ip.put(x, y, z, ih ? HullDoorKind.code(false, true, false, true, false) : '#');
+    }
+    ir.put(2, 1, 1, 'S'); ip.put(2, 1, 1, 'S');
+    var ironIn = ShipRoute.search(ir, ShipEntries.boardingPoints(ir, 0, CR), null, ShipRoute.seatGoal(c(2, 1, 1)), N, CR);
+    var ironPara = ShipRoute.search(ip, ShipEntries.boardingPoints(ip, 0, PA), null, ShipRoute.seatGoal(c(2, 1, 1)), N, PA);
+    ok(ironIn != null && ironIn.get(ironIn.size() - 1).action == ShipRoute.HATCH_DOWN, "P1c: crew climb up and in through the iron hatch");
+    ok(ironPara == null, "P1c: paratroopers: the iron hatch is a wall (no way in)");
+
     // ================= rules (acceptance 11 boundaries)
     ok(ParaRules.spawnCode(16, 0) == ParaRules.SPAWN_OK, "spawn 16 ok");
     ok(ParaRules.spawnCode(17, 0) == ParaRules.SPAWN_TOO_MANY, "spawn 17 refused");
@@ -314,6 +335,9 @@ public class RouteChecks {
 
 # (name, file, old, new): each must make some check fail
 MUTATIONS = [
+    ("p1c-iron-for-everybody", "HullDoorKind.java", "return wooden || crew && iron;", "return wooden || iron;"),
+    ("p1c-iron-never", "HullDoorKind.java", "return wooden || crew && iron;", "return wooden;"),
+    ("p1c-other-mods-open", "HullDoorKind.java", "if (!vanilla) return false;", ""),
     ("door-is-wall", "ShipCells.java", "return c == SOLID || c == HALF || c == SEAT;", "return c == SOLID || c == HALF || c == SEAT || c == DOOR;"),
     ("ladder-not-vertical", "ShipRoute.java", "relax(c, open, g, came, pos, k, gn, x, y + 1, z, CLIMB_UP, COST_CLIMB, false, goalCells);", ""),
     ("step-two-high", "ShipRoute.java", "for (int v = 2; v <= o.maxVault; v++)", "for (int v = 2; v <= Math.max(2, o.maxVault); v++)"),

@@ -113,16 +113,21 @@ public final class CrewBoarding {
             n++;
         }
         // CREW-P1b 3.6 "К машине!": several crew to a ship -> line up in front of it first (commander on the right flank)
-        if (sent.size() > 1) lineUp(level, clicked, sent, who, true);
+        if (sent.size() > 1) lineUp(level, clicked, sent, who, true, issuer == null ? null : issuer.getUUID());
         CrewSeats.log("board: %d seat(s) on the vehicle, %d crew called, %d sent", seats.size(), c.size(), n);
         return n;
     }
 
-    /** Line places by role (commander, gunner, driver, others); boarding: start the drill (FORM_IN). */
-    static void lineUp(ServerLevel level, BlockPos clicked, List<CrewOrder> orders, List<UUID> who, boolean boarding) {
+    /**
+     * Line places by role (commander, gunner, driver, others); boarding: start the drill (FORM_IN), each man after his own
+     * reaction time, and the mounting order (CREW-P1c: driver first, commander last, {@link CrewRules#MOUNT_GAP} apart).
+     */
+    static void lineUp(ServerLevel level, BlockPos clicked, List<CrewOrder> orders, List<UUID> who, boolean boarding, @Nullable UUID issuer) {
         Integer[] idx = new Integer[orders.size()];
         for (int i = 0; i < idx.length; i++) idx[i] = i;
-        java.util.Arrays.sort(idx, java.util.Comparator.comparingInt(i -> rank(role(level, orders.get(i).seat))));
+        int[] ranks = new int[idx.length];
+        for (int i = 0; i < idx.length; i++) ranks[i] = rank(role(level, orders.get(i).seat));
+        java.util.Arrays.sort(idx, java.util.Comparator.comparingInt(i -> ranks[i]));
         List<UUID> sorted = new ArrayList<>();
         for (int k = 0; k < idx.length; k++) {
             CrewOrder o = orders.get(idx[k]);
@@ -130,7 +135,21 @@ public final class CrewBoarding {
             o.formN = idx.length;
             sorted.add(who.get(idx[k]));
         }
-        if (boarding && CrewDrills.startIn(level, clicked, sorted)) for (CrewOrder o : orders) o.state = CrewBoardState.FORM_IN;
+        if (!boarding) {
+            CrewDrills.startOut(level, clicked, sorted, issuer);
+            return;
+        }
+        Integer[] mount = idx.clone();
+        java.util.Arrays.sort(mount, java.util.Comparator.comparingInt(i -> CrewRules.mountPos(ranks[i])));
+        long now = level.getGameTime();
+        for (int n = 0; n < mount.length; n++) {
+            UUID u = who.get(mount[n]);
+            long bits = u.getMostSignificantBits() ^ u.getLeastSignificantBits();
+            CrewOrder o = orders.get(mount[n]);
+            o.mountDelay = CrewRules.mountDelay(n) + CrewRules.personalDelay(bits);
+            o.holdUntil = now + CrewRules.personalDelay(bits);           // "К машине!": everybody reacts a little differently
+        }
+        if (CrewDrills.startIn(level, clicked, sorted, issuer)) for (CrewOrder o : orders) o.state = CrewBoardState.FORM_IN;
     }
 
     /** Line order: commander on the right flank, then gunner, driver, anybody else. */
@@ -158,7 +177,7 @@ public final class CrewBoarding {
                 }
             }
         }
-        if (!leaving.isEmpty()) lineUp(level, clicked, leaving, leavingWho, false);
+        if (!leaving.isEmpty()) lineUp(level, clicked, leaving, leavingWho, false, owner.getUUID());
         return n;
     }
 

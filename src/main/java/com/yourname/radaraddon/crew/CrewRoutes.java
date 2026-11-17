@@ -151,7 +151,7 @@ public final class CrewRoutes {
     static ShipState state(ServerLevel level, Object ship, long id, long now, boolean fresh) {
         ShipState st = SHIPS.get(id);
         if (st == null || fresh || now - st.at > SNAP_TTL) {
-            HullSnapshot snap = HullSnapshot.take(level, ship);
+            HullSnapshot snap = HullSnapshot.take(level, ship, true);   // CREW-P1c: crews open their iron hatches too
             if (snap == null) return null;
             if (st == null) {
                 st = new ShipState();
@@ -295,7 +295,10 @@ public final class CrewRoutes {
                 return;
             }
             long[] doors = r.doorCells.get(r.i);
-            if (doors != null) for (long k : doors) openDoor(level, st, r, k);
+            // CREW-P1c: a hatch opens when the hand reaches it in the hatch move, a door just before stepping through
+            boolean hatchMove = b.action == ShipRoute.HATCH_DOWN || b.action == ShipRoute.HATCH_UP;
+            if (doors != null && hatchMove) r.pendingOpen = doors;
+            else if (doors != null) for (long k : doors) openDoor(level, st, r, k);
         }
         Vec3 target = world(ship, r.snap, b.x + 0.5, b.y, b.z + 0.5);
         if (target == null) {
@@ -306,7 +309,7 @@ public final class CrewRoutes {
             script(level, mob, r, ship, a, b);
             return;
         }
-        mob.getMoveControl().setWantedPosition(target.x, target.y, target.z, 1.0);
+        mob.getMoveControl().setWantedPosition(target.x, target.y, target.z, CrewRules.personalSpeed(bits(mob)));
         Vec3 me = mob.position();
         double horiz = Math.hypot(target.x - me.x, target.z - me.z);
         if (b.action == ShipRoute.STEP_UP && horiz < 1.3 && me.y < target.y - 0.3 && mob.onGround()) mob.getJumpControl().jump();
@@ -330,7 +333,7 @@ public final class CrewRoutes {
         if (r.exit && r.i == 1) return true;
         if (b.action == ShipRoute.DROP) return true;                // 3.6: every jump off the hull is a crouch-jump-land (no fall damage)
         if (r.snap.cells.at(a.x, a.y - 1, a.z) == ShipCells.TRAPDOOR) {
-            Boolean open = HullDoorOps.isOpen(level, r.snap.yard(a.x, a.y - 1, a.z));
+            Boolean open = HullDoorOps.isOpen(level, r.snap.yard(a.x, a.y - 1, a.z), r.snap.crew);
             return Boolean.TRUE.equals(open);
         }
         return false;
@@ -364,6 +367,11 @@ public final class CrewRoutes {
         }
         r.scriptTick++;
         double t = Math.min(1, r.scriptTick / (double) r.scriptLen);
+        if (r.pendingOpen != null && t >= CrewMoves.hatchOpenAt(move)) {
+            ShipState st0 = SHIPS.get(r.shipId);
+            if (st0 != null) for (long cell : r.pendingOpen) openDoor(level, st0, r, cell);
+            r.pendingOpen = null;
+        }
         double[] f = CrewMoves.frame(move, t, k);
         double tx = b.x + 0.5, ty = b.y, tz = b.z + 0.5;
         double endDy = CrewMoves.frame(move, 1, k)[1];
@@ -465,15 +473,20 @@ public final class CrewRoutes {
 
     static void openDoor(ServerLevel level, ShipState st, CrewRouteRun r, long k) {
         BlockPos p = yard(r.snap, k);
-        Boolean open = HullDoorOps.isOpen(level, p);
+        Boolean open = HullDoorOps.isOpen(level, p, r.snap.crew);
         if (open == null) return;
         st.doors.opening(k, !open);
-        if (!open && HullDoorOps.set(level, p, true)) CrewSeats.log("%s opened %s", r.crew, p.toShortString());
+        if (!open && HullDoorOps.set(level, p, true, r.snap.crew)) CrewSeats.log("%s opened %s", r.crew, p.toShortString());
     }
 
     static void closeDoor(ServerLevel level, HullSnapshot snap, long k) {
         BlockPos p = yard(snap, k);
-        if (HullDoorOps.set(level, p, false)) CrewSeats.log("closed %s behind the crew", p.toShortString());
+        if (HullDoorOps.set(level, p, false, snap.crew)) CrewSeats.log("closed %s behind the crew", p.toShortString());
+    }
+
+    /** CREW-P1c: the bits a man's personal speed / reaction come from. */
+    static long bits(Entity e) {
+        return e.getUUID().getMostSignificantBits() ^ e.getUUID().getLeastSignificantBits();
     }
 
     static BlockPos yard(HullSnapshot snap, long key) {

@@ -38,6 +38,8 @@ public final class CrewRouteRun {
     int scriptTick = -1, scriptLen;
     double[] scriptFrom;
     boolean physicsOff;
+    /** CREW-P1c: the hatch of the current hatch move, opened once the hand is up ({@link CrewMoves#hatchOpenAt}). */
+    long[] pendingOpen;
 
     CrewRouteRun(UUID crew, long shipId, HullSnapshot snap, List<ShipRouteStep> route, boolean exit, BlockPos seat,
                  Map<Integer, long[]> doorCells, long now) {

@@ -92,6 +92,44 @@ public final class CrewRules {
         return ((n - 1) / 2.0 - k) * FORM_SPACING;
     }
 
+    // ---- CREW-P1c: mounting order, reports, salute, everybody a little different
+    /** "По местам!": one after another, this many ticks apart (driver first, then gunner, commander last). */
+    public static final long MOUNT_GAP = 10;
+    /** The issuer this close to a man in line (m): he salutes. */
+    public static final double SALUTE_DIST = 4.0;
+    /** The same report for the same vehicle is not repeated within this many ticks (no chat flood). */
+    public static final long REPORT_REPEAT_TICKS = 200;
+
+    /** Mounting position by line rank ({@code CrewBoarding.rank}: 0 commander, 1 gunner, 2 driver, 3 others): the driver mounts
+     *  first, the commander after his crew, anybody else last. */
+    public static int mountPos(int rank) {
+        return rank == 2 ? 0 : rank == 1 ? 1 : rank == 0 ? 2 : 3;
+    }
+
+    /** Ticks after "По местам!" the {@code n}-th (0-based, in mount order) starts to mount. */
+    public static long mountDelay(int n) {
+        return MOUNT_GAP * Math.max(0, n);
+    }
+
+    /** A stable 0..1 from a UUID's bits (splitmix finaliser; salt separates independent draws). */
+    static double unit(long bits, long salt) {
+        long z = bits + salt * 0x9E3779B97F4A7C15L;
+        z = (z ^ (z >>> 30)) * 0xBF58476D1CE4E5B9L;
+        z = (z ^ (z >>> 27)) * 0x94D049BB133111EBL;
+        z ^= z >>> 31;
+        return (z >>> 11) * 0x1.0p-53;
+    }
+
+    /** Personal running speed factor 0.9..1.1, the same for one man every time ({@code bits}: UUID most ^ least). */
+    public static double personalSpeed(long bits) {
+        return 0.9 + 0.2 * unit(bits, 1);
+    }
+
+    /** Personal reaction to an order, 0..8 ticks, the same for one man every time. */
+    public static int personalDelay(long bits) {
+        return (int) Math.min(8, Math.floor(unit(bits, 2) * 9));
+    }
+
     /** R15: crew boarding only takes the three crew seat blocks (never troop seats or anything else). */
     public static boolean crewSeatBlock(String blockId) {
         return "radaraddon:crew_seat_driver".equals(blockId) || "radaraddon:crew_seat_gunner".equals(blockId)

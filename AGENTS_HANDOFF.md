@@ -37,6 +37,7 @@
 - CREW/Opus：[P1卡](docs/ai/tasks/2026-11-17-crew-p1-npc.md)已合 integrate；共享:`VsPhysics`删船监听(只加)、mixins json 1行
 - CREW/Opus PA-1 伞兵登机：[卡](docs/ai/tasks/2026-11-17-para-p1-board.md) `feat/para-p1-board` 进行中；owner `para/*`、`para/client/*`；共享：`CrewContent:66` 追加 1 实参、语言文件、`troop_seat`/`paratrooper` 方块状态·模型·贴图（只加）。
 - CREW/Opus P1b 乘员上下车寻路：[卡](docs/ai/tasks/2026-11-17-crew-p1b-board-route.md) `feat/crew-p1b-board-route` 进行中；共享 `hullwalk/*`、`hullwalk/mc/*`（与 PA-1 共用）、`VsPhysics`（只加）；改 `crew/` 下卡 3.3 所列文件。
+- CREW/Opus P1c 车组细化：[卡](docs/ai/tasks/2026-11-17-crew-p1c-drill.md) `feat/crew-p1c-drill` 进行中（基于 P1b）；共享 `hullwalk/mc/*`（只加方法）、语言文件（只加键）。
 
 ## 发布
 - 三包/协议：[记录](docs/ai/deploy-log.md)，核对[G5](docs/ai/tasks/2026-10-14-cr-g5-deployed-jar.md)。

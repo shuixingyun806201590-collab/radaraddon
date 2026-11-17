@@ -31,6 +31,17 @@ public final class CrewMemberRenderer extends HumanoidMobRenderer<CrewMember, Cr
         return TEXTURE;
     }
 
+    /** CREW-P1c: the body leans in towards the hull while climbing (forward = negative about the body's X axis, at the feet). */
+    @Override
+    protected void setupRotations(CrewMember m, PoseStack pose, float age, float yaw, float partial) {
+        super.setupRotations(m, pose, age, yaw, partial);
+        if (m.isPassenger()) return;
+        byte a = m.routeAct();
+        float lean = a == com.yourname.radaraddon.crew.CrewMoves.P_PULL ? -22F
+                : a == com.yourname.radaraddon.crew.CrewMoves.P_REACH || a == com.yourname.radaraddon.crew.CrewMoves.P_STEP ? -10F : 0F;
+        if (lean != 0F) pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees(lean));
+    }
+
     @Override
     public void render(CrewMember m, float yaw, float partial, PoseStack pose, MultiBufferSource buffers, int light) {
         if (!(m.getVehicle() instanceof com.yourname.radaraddon.crew.CrewSeatEntity)) {   // boats / carts: vanilla height

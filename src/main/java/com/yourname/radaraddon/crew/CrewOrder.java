@@ -37,6 +37,8 @@ public final class CrewOrder {
     /** CREW-P1b 3.6: place k of n in the line in front of the vehicle; reached it (the hold counts from then). */
     public int formK, formN;
     public boolean formArrived;
+    /** CREW-P1c: stand still until this tick (reaction / mounting order); ticks after "По местам!" this man starts to mount. */
+    public long holdUntil, mountDelay;
 
     public CrewOrder(ResourceKey<Level> dim, BlockPos seat, @Nullable UUID issuer, long now) {
         this.dim = dim;

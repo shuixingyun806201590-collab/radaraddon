@@ -50,6 +50,20 @@ public class CrewBoardGoal extends Goal {
             CrewBoarding.end(level, mob, "crew.radaraddon.board_failed");
             return;
         }
+        // CREW-P1c: reaction time / mounting order - stand still (at attention after "По местам!") until it is this man's turn
+        if (o.holdUntil > 0 && (o.state == CrewBoardState.FORM_IN || o.state == CrewBoardState.WALK)) {
+            if (now < o.holdUntil) {
+                mob.getNavigation().stop();
+                o.since = now;
+                o.lastProgress = now;
+                return;
+            }
+            o.holdUntil = 0;
+            if (o.state == CrewBoardState.WALK) {
+                if (mob instanceof CrewMember m && (m.routeAct() == CrewMoves.P_ATTENTION || m.routeAct() == CrewMoves.P_SALUTE)) m.setRouteAct(CrewMoves.P_NONE);
+                CrewSeats.log("%s mount start seat %s", mob.getStringUUID(), o.seat.toShortString());
+            }
+        }
         // CREW-P1b: plan a hull route once (getting in); none -> the P1 way (walk beside the vehicle, climb = sit directly)
         CrewRouteRun run = CrewRoutes.get(mob.getUUID());
         if (!o.exit && o.state == CrewBoardState.WALK && run == null && !o.noRoute && now >= o.nextRoute) {
@@ -145,7 +159,7 @@ public class CrewBoardGoal extends Goal {
                 // regression 11-17: re-aimed every 10 t, a crew member crept at a tenth of its speed); paths re-planned every 10 t
                 if (o.approach != null) {
                     boolean repath = now >= o.nextPath;
-                    if (mob instanceof CrewMember m && m.routeAct() == CrewMoves.P_ATTENTION) m.setRouteAct(CrewMoves.P_NONE);
+                    if (mob instanceof CrewMember m && (m.routeAct() == CrewMoves.P_ATTENTION || m.routeAct() == CrewMoves.P_SALUTE)) m.setRouteAct(CrewMoves.P_NONE);
                     moveTowards(level, o, run, me, repath);
                     if (repath) o.nextPath = now + 10;
                 }
@@ -184,6 +198,8 @@ public class CrewBoardGoal extends Goal {
                 // sit first, then end the run: a seated rider no longer counts as standing in the hatch, so it closes behind
                 boolean sat = CrewSeats.sit(level, o.seat, mob);
                 CrewRoutes.abort(level, mob, sat ? "seated" : "seat taken");
+                if (sat) CrewDrills.seated(level, o.seat, mob.getUUID());       // P1c: the last one -> "crew ready"
+
                 CrewBoarding.end(level, mob, sat ? null : "crew.radaraddon.board_taken");
                 if (mob instanceof CrewMember m) m.setCrewState(CrewBoardState.FOLLOW);
                 return;
@@ -204,12 +220,14 @@ public class CrewBoardGoal extends Goal {
             }
             case CrewBoardState.A_ATTENTION -> {
                 mob.getNavigation().stop();
-                float yaw = CrewDrills.yaw(level, o.seat);
+                // P1c: face the player who gave the order (the vehicle's front when he is not here); salute him when he is close
+                float yaw = CrewDrills.facing(level, o, me);
                 mob.setYRot(yaw);
                 mob.setYBodyRot(yaw);
                 mob.setYHeadRot(yaw);
-                if (mob instanceof CrewMember m) m.setRouteAct(CrewMoves.P_ATTENTION);
+                if (mob instanceof CrewMember m) m.setRouteAct(CrewDrills.salute(level, o, me) ? CrewMoves.P_SALUTE : CrewMoves.P_ATTENTION);
                 if (before == CrewBoardState.FORM_IN) CrewDrills.arrived(level, o.seat, mob.getUUID());
+                else if (before == CrewBoardState.FORM_OUT) CrewDrills.arrivedOut(level, o.seat, mob.getUUID());
             }
             case CrewBoardState.A_FORM_DONE -> {
                 if (mob instanceof CrewMember m) m.setRouteAct(CrewMoves.P_NONE);
@@ -237,12 +255,13 @@ public class CrewBoardGoal extends Goal {
         }
         if (out.state() == CrewBoardState.CLIMB) mob.getNavigation().stop();
         if (before == CrewBoardState.FORM_IN && out.state() == CrewBoardState.WALK) {      // "По местам!"
-            if (mob instanceof CrewMember m) m.setRouteAct(CrewMoves.P_NONE);
             o.best = Double.POSITIVE_INFINITY;
             o.lastProgress = now;
             o.nextRoute = now;
             o.formArrived = false;
-            CrewSeats.log("%s: po mestam - mounting seat %s", mob.getStringUUID(), o.seat.toShortString());
+            // P1c: one after another (driver first, commander last): stand at attention until this man's turn
+            o.holdUntil = now + Math.max(1, o.mountDelay);
+            CrewSeats.log("%s: po mestam - mounting seat %s in %d t", mob.getStringUUID(), o.seat.toShortString(), o.mountDelay);
         }
         o.state = out.state() == CrewBoardState.SEATED ? o.state : out.state();
         if ((o.state == CrewBoardState.WALK || o.state == CrewBoardState.FORM_IN || o.state == CrewBoardState.FORM_OUT) && o.approach != null
@@ -257,7 +276,7 @@ public class CrewBoardGoal extends Goal {
     private void moveTowards(ServerLevel level, CrewOrder o, @Nullable CrewRouteRun run, @Nullable Vec3 me, boolean repath) {
         Vec3 goal = o.approach;
         boolean drill = o.state == CrewBoardState.FORM_IN || o.state == CrewBoardState.FORM_OUT;
-        double speed = run != null || drill ? CrewRules.RUN_SPEED : 1.0;
+        double speed = (run != null || drill ? CrewRules.RUN_SPEED : 1.0) * CrewRules.personalSpeed(CrewRoutes.bits(mob));   // P1c
         Object hull = drill ? com.yourname.radaraddon.vs2.VsPhysics.shipAt(level, o.seat) : null;
         net.minecraft.world.phys.AABB box = null;
         if ((run != null || hull != null) && me != null) {
