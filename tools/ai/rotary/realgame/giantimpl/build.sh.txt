@@ -1,0 +1,131 @@
+#!/bin/bash
+# ROT-2b container real-game test (TK-017): builds two mods into $RG/giantimplmod:
+#  1. cbcms-stub.jar (modid cbcmoreshells): stand-ins with CBCMS's ids, class names and models for the steel single-cannon
+#     barrels and normal_he_shell (no 1.20.1 CBCMS with standard shells is downloadable); models / textures read from
+#     CBCMS_JAR (3.0.7, read only, container only);
+#  2. giantimpl.jar (modid radaraddon): the REAL sources of src/main/java/com/yourname/radaraddon/cannon/giant/** and
+#     compat/cbcms/CbcMsGiantShell + CbcMsDualProps, the real resources (blockstates, models, textures, loot tables, lang),
+#     plus stubs/*.java.txt (mod class, VS2ReflectionHelper / CbcMsDualCannonProbe stand-ins, the scripted driver).
+# Env: RG (TK-017 workdir), CBCMS_JAR; optional REPO. Output: $T/giantimpl.jar, $T/cbcms-stub.jar (SRG names).
+set -e
+export JAVA_TOOL_OPTIONS=
+RG=${RG:?}
+REPO=${REPO:-$(cd "$(dirname "$0")/../../../../.." && pwd)}
+HERE=$REPO/tools/ai/rotary/realgame/giantimpl
+J=/usr/lib/jvm/java-17-openjdk-amd64/bin
+T=$RG/giantimplmod
+rm -rf $T && mkdir -p $T/stub/src $T/stub/out $T/stub/jar/META-INF $T/src $T/out $T/jar/META-INF
+FML=$(find $RG/client/libraries -name "fmlcore-*.jar" -o -name "javafmllanguage-*.jar" -o -name "jsr305-*.jar" -o -name "lowcodelanguage-*.jar" | tr '\n' ':')
+CP="$RG/mcdev/mc-forge-open.jar:$(cat $RG/cp.txt | tr ':' '\n' | grep -v mc-forge-official | tr '\n' ':')$FML$(cat $RG/modcp.txt)"
+LIBS=""; for m in $RG/game/mods/*.jar; do case $m in *lancetest*|*rotaryshow*|*giantshow*|*giantimpl*|*cbcms-stub*) ;; *) LIBS="$LIBS --lib $m";; esac; done
+FART="$J/java -jar $RG/server/libraries/net/minecraftforge/ForgeAutoRenamingTool/0.1.22/ForgeAutoRenamingTool-0.1.22-all.jar"
+
+# JetBrains @Nullable / @NotNull: compile-only stand-ins (the real build gets them from Forge's dev dependencies)
+mkdir -p $T/anno/src/org/jetbrains/annotations $T/anno/out
+for f in $HERE/anno/*.java.txt; do cp $f $T/anno/src/org/jetbrains/annotations/$(basename $f .txt); done
+$J/javac --release 17 -nowarn -d $T/anno/out $T/anno/src/org/jetbrains/annotations/*.java
+CP="$CP:$T/anno/out"
+
+# ---- 1. CBCMS stand-in
+P=$T/stub/src/com/cainiao1053/cbcmoreshells/munitions/dual_cannon
+mkdir -p $P
+for f in $HERE/cbcmsstub/*.java.txt; do cp $f $P/$(basename $f .txt); done
+$J/javac --release 17 -nowarn -encoding UTF-8 -proc:none -cp "$CP" -d $T/stub/out $(find $T/stub/src -name "*.java") 2>&1 | grep -v "^Note:" || true
+test -f $T/stub/out/com/cainiao1053/cbcmoreshells/munitions/dual_cannon/CbcmsStubMod.class
+cp -r $T/stub/out/* $T/stub/jar/
+python3 -I -X utf8 - "$CBCMS_JAR" $T/stub/jar <<'PY'
+import sys, json, zipfile
+from pathlib import Path
+jar, out = sys.argv[1], Path(sys.argv[2])
+z = zipfile.ZipFile(jar)
+ids = ['steel_single_cannon_barrel', 'wide_steel_single_cannon_barrel', 'large_steel_single_cannon_barrel', 'normal_he_shell']
+todo = []
+for i in ids:
+    for n in (f'assets/cbcmoreshells/blockstates/{i}.json', f'assets/cbcmoreshells/models/item/{i}.json'):
+        if n in z.namelist():
+            todo.append(n)
+done, tex = set(), set()
+while todo:
+    n = todo.pop()
+    if n in done or n not in z.namelist():
+        continue
+    done.add(n)
+    d = json.loads(z.read(n))
+    for v in (d.get('variants') or {}).values():
+        for m in (v if isinstance(v, list) else [v]):
+            ns, p = m['model'].split(':')
+            todo.append(f'assets/{ns}/models/{p}.json')
+    if 'parent' in d and ':' in d['parent'] and d['parent'].startswith('cbcmoreshells:'):
+        ns, p = d['parent'].split(':')
+        todo.append(f'assets/{ns}/models/{p}.json')
+    for t in (d.get('textures') or {}).values():
+        if isinstance(t, str) and t.startswith('cbcmoreshells:'):
+            ns, p = t.split(':')
+            tex.add(f'assets/{ns}/textures/{p}.png')
+for n in sorted(done | tex):
+    if n in z.namelist():
+        (out / n).parent.mkdir(parents=True, exist_ok=True)
+        (out / n).write_bytes(z.read(n))
+print('cbcms stand-in assets', len(done), 'json', len(tex), 'textures')
+PY
+cat > $T/stub/jar/META-INF/mods.toml <<'TOML'
+modLoader="javafml"
+loaderVersion="[47,)"
+license="self-test"
+[[mods]]
+modId="cbcmoreshells"
+version="0.0.0-container-stand-in"
+displayName="CBCMS stand-in (container test only)"
+description="Barrels and a standard shell with CBCMS ids, for the ROT-2b container test"
+TOML
+printf '{"pack":{"description":"cbcms stand-in","pack_format":15}}' > $T/stub/jar/pack.mcmeta
+(cd $T/stub/jar && $J/jar cf ../../cbcms-stub-official.jar .)
+$FART --input $T/cbcms-stub-official.jar --output $T/cbcms-stub.jar --names $RG/official2srg.tsrg --lib $RG/mcdev/mc-forge-official.jar $LIBS 2>&1 | tail -1
+
+# ---- 2. the real giant cannon package
+SRC=$REPO/src/main/java/com/yourname/radaraddon
+mkdir -p $T/src/real
+cp -r $SRC/cannon/giant $T/src/real/
+mkdir -p $T/src/real/compat && cp $SRC/compat/cbcms/CbcMsGiantShell.java $SRC/compat/cbcms/CbcMsDualProps.java $T/src/real/compat/
+for f in $HERE/stubs/*.java.txt; do cp $f $T/src/$(basename $f .txt); done
+$J/javac --release 17 -nowarn -encoding UTF-8 -proc:none -cp "$CP:$T/stub/out" -d $T/out $(find $T/src -name "*.java") 2>&1 | grep -v "^Note:" || true
+test -f $T/out/com/yourname/radaraddon/cannon/giant/GiantMaster.class
+cp -r $T/out/* $T/jar/
+R=$REPO/src/main/resources
+mkdir -p $T/jar/assets/radaraddon $T/jar/data/radaraddon/loot_tables/blocks $T/jar/data/minecraft/tags/blocks/mineable
+cp -r $R/assets/radaraddon/blockstates $T/jar/assets/radaraddon/ 2>/dev/null || true
+find $T/jar/assets/radaraddon/blockstates -type f ! -name "rotary_*" -delete
+mkdir -p $T/jar/assets/radaraddon/models/block $T/jar/assets/radaraddon/models/item $T/jar/assets/radaraddon/textures/block $T/jar/assets/radaraddon/lang
+cp -r $R/assets/radaraddon/models/block/rotary_giant $R/assets/radaraddon/models/block/rotary_ammo_box $T/jar/assets/radaraddon/models/block/
+cp $R/assets/radaraddon/models/item/rotary_* $T/jar/assets/radaraddon/models/item/ 2>/dev/null || true
+cp -r $R/assets/radaraddon/textures/block/rotary_giant $R/assets/radaraddon/textures/block/rotary_ammo_box $T/jar/assets/radaraddon/textures/block/
+mkdir -p $T/jar/assets/radaraddon/textures/fx && cp -r $R/assets/radaraddon/textures/fx/rotary_giant $T/jar/assets/radaraddon/textures/fx/
+python3 -I - $R/assets/radaraddon/lang $T/jar/assets/radaraddon/lang <<'PY'
+import sys, json
+from pathlib import Path
+for lang in ('zh_cn', 'en_us'):
+    d = json.loads((Path(sys.argv[1]) / f'{lang}.json').read_text(encoding='utf-8'))
+    (Path(sys.argv[2]) / f'{lang}.json').write_text(json.dumps({k: v for k, v in d.items() if 'rotary_' in k}, ensure_ascii=False), encoding='utf-8')
+PY
+cp $R/data/radaraddon/loot_tables/blocks/rotary_* $T/jar/data/radaraddon/loot_tables/blocks/
+printf '{"replace":false,"values":["radaraddon:rotary_giant_casing","radaraddon:rotary_giant_drive","radaraddon:rotary_giant_spine","radaraddon:rotary_giant_clamp_spine","radaraddon:rotary_giant_feeder","radaraddon:rotary_giant_mount_adapter","radaraddon:rotary_ammo_box","radaraddon:rotary_giant_barrel_slot"]}' > $T/jar/data/minecraft/tags/blocks/mineable/pickaxe.json
+cat > $T/jar/META-INF/mods.toml <<'TOML'
+modLoader="javafml"
+loaderVersion="[47,)"
+license="self-test"
+[[mods]]
+modId="radaraddon"
+version="0.0.0-giant-impl-test"
+displayName="ROT-2b giant rotary cannon (container test)"
+description="The real cannon/giant package with stand-ins, for the TK-017 container test"
+[[dependencies.radaraddon]]
+modId="cbcmoreshells"
+mandatory=true
+versionRange="[0,)"
+ordering="BEFORE"
+side="BOTH"
+TOML
+printf '{"pack":{"description":"giant impl test","pack_format":15}}' > $T/jar/pack.mcmeta
+(cd $T/jar && $J/jar cf ../giantimpl-official.jar .)
+$FART --input $T/giantimpl-official.jar --output $T/giantimpl.jar --names $RG/official2srg.tsrg --lib $RG/mcdev/mc-forge-official.jar --lib $T/cbcms-stub-official.jar $LIBS 2>&1 | tail -1
+ls -la $T/giantimpl.jar $T/cbcms-stub.jar

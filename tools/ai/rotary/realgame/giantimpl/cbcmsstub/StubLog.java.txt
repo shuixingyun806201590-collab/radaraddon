@@ -1,0 +1,21 @@
+package com.cainiao1053.cbcmoreshells.munitions.dual_cannon;
+
+import java.io.FileWriter;
+import java.io.IOException;
+import java.io.PrintWriter;
+
+/** Container stand-in: what the fake CBCMS saw (giant-cbcms.log in the game directory). */
+public final class StubLog {
+    static PrintWriter out;
+    public static int made, fuzed;
+
+    private StubLog() {}
+
+    public static synchronized void say(String s) {
+        try {
+            if (out == null) out = new PrintWriter(new FileWriter("giant-cbcms.log", false), true);
+            out.println(s);
+        } catch (IOException ignored) {
+        }
+    }
+}

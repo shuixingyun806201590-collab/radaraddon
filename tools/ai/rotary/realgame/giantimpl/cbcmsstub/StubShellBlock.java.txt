@@ -1,0 +1,28 @@
+package com.cainiao1053.cbcmoreshells.munitions.dual_cannon;
+
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+
+/** Container stand-in for cbcmoreshells:normal_he_shell: makes its round from the item, noting whether it carries a fuze. */
+public class StubShellBlock extends DualCannonProjectileBlock<StubShellProjectile> {
+    public StubShellBlock(Properties p) {
+        super(p);
+    }
+
+    @Override
+    public EntityType<? extends StubShellProjectile> getAssociatedEntityType() {
+        return CbcmsStubMod.SHELL_ENTITY.get();
+    }
+
+    public StubShellProjectile getProjectile(Level level, ItemStack stack) {
+        StubShellProjectile p = CbcmsStubMod.SHELL_ENTITY.get().create(level);
+        CompoundTag t = stack.getTag();
+        boolean fuze = t != null && t.getCompound("BlockEntityTag").contains("Fuze");
+        StubLog.made++;
+        if (fuze) StubLog.fuzed++;
+        StubLog.say("getProjectile from item " + stack + (fuze ? " with fuze " + t.getCompound("BlockEntityTag").getCompound("Fuze") : " (no fuze)"));
+        return p;
+    }
+}

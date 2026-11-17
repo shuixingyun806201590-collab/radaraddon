@@ -177,6 +177,12 @@ CBCMS_JAR=<cbcmoreshells jar> CBC_JAR=<createbigcannons jar> CREATE_JAR=<create 
 - **外壳贴图**：`game_json/textures/block/rotary_giant_casing/`（16 张拼接 + 4 张带轴口的 `port_*.png`）。
 - **主贴图**：`giant_rotary_cannon_kit.png`（2048，每格 16 像素）和 `_emissive`。我们自己的炮管没有了，发热贴图也去掉了。
 - **工程**：`giant_kit_build_B.bbmodel`。
+- **游戏资源（ROT-2b，`export_game`）**：直接写进 `src/main/resources/assets/radaraddon/`：
+  - 成型零件 `models/block/rotary_giant/formed_*`：炮轴坐标系，炮朝北，主轴过原点，装弹机前排中心格在原点；
+  - 未成型方块模型、外壳 / 动力输入的拼接面和方块状态；
+  - 贴图集 `textures/block/rotary_giant/kit.png`（CBCMS 格子灰掉）。
+
+  渲染器要的数字见 `game_parts.json`。游戏实现见 [ROT-2b 卡](../../../tasks/2026-11-17-rot2b-giant-rotary-impl.md)。
 - **弹药库方块**：沿用普通版弹药箱 `rotary_ammo_box` 的模型和贴图（`../game_json/` 的 multipart，见上一级 README），这里不另导出；炮身上的弹药库不显示顶部出弹口。
 
 ## 没做 / 待定

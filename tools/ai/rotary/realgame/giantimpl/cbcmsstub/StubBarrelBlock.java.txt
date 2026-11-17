@@ -1,0 +1,26 @@
+package com.cainiao1053.cbcmoreshells.munitions.dual_cannon;
+
+import net.minecraft.core.Direction;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.DirectionalBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+
+/** Container stand-in for the CBCMS steel single-cannon barrels (same ids, FACING, CBCMS's own models). */
+public class StubBarrelBlock extends DirectionalBlock {
+    public StubBarrelBlock(Properties p) {
+        super(p);
+        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH));
+    }
+
+    @Override
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> b) {
+        b.add(FACING);
+    }
+
+    @Override
+    public BlockState getStateForPlacement(BlockPlaceContext ctx) {
+        return defaultBlockState().setValue(FACING, ctx.getHorizontalDirection());
+    }
+}

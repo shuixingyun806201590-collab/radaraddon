@@ -1,0 +1,33 @@
+package com.yourname.radaraddon.cannon.giant;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+/** ROT-2b container test client: a screenshot 0.6 s after each camera change the driver asks for; stops the game at the end. */
+@Mod.EventBusSubscriber(modid = "radaraddon", value = Dist.CLIENT)
+public final class GiantImplClient {
+    static String last = "";
+    static int shotIn = -1, stopIn = -1;
+
+    private GiantImplClient() {}
+
+    @SubscribeEvent
+    public static void tick(TickEvent.ClientTickEvent e) {
+        if (!GiantImplTest.ON || e.phase != TickEvent.Phase.END) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) return;
+        String cam = GiantImplTest.camera;
+        if (!cam.equals(last)) {
+            last = cam;
+            shotIn = 8;
+        }
+        if (shotIn > 0 && --shotIn == 0 && !cam.isEmpty())
+            Screenshot.grab(mc.gameDirectory, "giant-" + cam + ".png", mc.getMainRenderTarget(), c -> GiantImplTest.say("shot " + cam));
+        if (GiantImplTest.finished && stopIn < 0) stopIn = 30;
+        if (stopIn > 0 && --stopIn == 0) mc.stop();
+    }
+}

@@ -2723,5 +2723,13 @@
   "message.radaraddon.limb_base.capture_failed": "Could not take the blocks of the segment at %s",
   "message.radaraddon.limb_base.parts_missing": "Some segments are in unloaded chunks (%s): come closer and try again",
   "message.radaraddon.limb_base.internal_error": "Something went wrong (see the log); nothing was changed",
-  "message.radaraddon.limb_base.empty_hand": "Right click the limb base with an empty hand to assemble or put back"
+  "message.radaraddon.limb_base.empty_hand": "Right click the limb base with an empty hand to assemble or put back",
+  "block.radaraddon.rotary_giant_casing": "Giant Rotary Cannon Casing",
+  "block.radaraddon.rotary_giant_drive": "Giant Rotary Cannon Power Input",
+  "block.radaraddon.rotary_giant_spine": "Giant Rotary Cannon Spine",
+  "block.radaraddon.rotary_giant_clamp_spine": "Giant Rotary Cannon Clamp Spine",
+  "block.radaraddon.rotary_giant_feeder": "Giant Rotary Cannon Feeder",
+  "block.radaraddon.rotary_giant_mount_adapter": "Giant Rotary Cannon Mount Adapter",
+  "block.radaraddon.rotary_ammo_box": "Rotary Cannon Ammo Box",
+  "block.radaraddon.rotary_giant_barrel_slot": "Giant Rotary Cannon Barrel (formed)"
 }

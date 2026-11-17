@@ -24,6 +24,14 @@
     "radaraddon:limb_joint",
     "radaraddon:limb_joint_2",
     "radaraddon:limb_joint_3",
-    "radaraddon:limb_joint_5"
+    "radaraddon:limb_joint_5",
+    "radaraddon:rotary_giant_casing",
+    "radaraddon:rotary_giant_drive",
+    "radaraddon:rotary_giant_spine",
+    "radaraddon:rotary_giant_clamp_spine",
+    "radaraddon:rotary_giant_feeder",
+    "radaraddon:rotary_giant_mount_adapter",
+    "radaraddon:rotary_ammo_box",
+    "radaraddon:rotary_giant_barrel_slot"
   ]
 }

@@ -1341,10 +1341,188 @@ def previews(pm, reports, quick):
     frames[0].save(OUT / 'animation.gif', save_all=True, append_images=frames[1:], duration=60, loop=0, optimize=True)
 
 
+# ---------------------------------------------------------------- game assets (ROT-2b)
+GAME = R.ROOT / 'src/main/resources/assets/radaraddon'
+GTEX = 'radaraddon:block/rotary_giant/kit'
+
+
+def write_obj(els, name, xf):
+    """OBJ from scene elements (points in blocks after xf), sharing kit.mtl; plus its forge:obj model JSON.  Same vertex /
+    uv conventions as R.obj (the showcase rendered these correctly in the real game)."""
+    mdir = GAME / 'models/block/rotary_giant'
+    mdir.mkdir(parents=True, exist_ok=True)
+    lines = ['mtllib radaraddon:models/block/rotary_giant/kit.mtl', 'usemtl surface']
+    idx = 1
+    for e in els:
+        lines.append('o ' + e['name'].replace(' ', '_'))
+        for key, face in e.get('face_indices', s.core.FACES).items():
+            if key not in e['faces']:
+                continue
+            pts = xf(e['_points'][list(face)] / 16)
+            uv = s.uvcoords(e, key)
+            lines += ['v ' + ' '.join(f'{v:.6f}' for v in q) for q in pts]
+            lines += [f'vt {u / R.ATLAS_SIZE:.7f} {1 - v / R.ATLAS_SIZE:.7f}' for u, v in uv]
+            for tri in R.triangles((pts * 16).tolist()):
+                lines.append('f ' + ' '.join(f'{idx + j}/{idx + j}' for j in tri))
+            idx += len(face)
+    (mdir / f'{name}.obj').write_text('\n'.join(lines) + '\n', encoding='utf-8')
+    (mdir / f'{name}.json').write_text(json.dumps({
+        'parent': 'minecraft:block/block', 'loader': 'forge:obj', 'model': f'radaraddon:models/block/rotary_giant/{name}.obj',
+        'automatic_culling': False, 'flip_v': True, 'shade_quads': True, 'render_type': 'minecraft:cutout',
+        'textures': {'tex': GTEX, 'particle': GTEX}}, indent=1), encoding='utf-8')
+    return name
+
+
+def rot_z(deg, cx=0.0, cy=0.0):
+    a = math.radians(deg)
+    m = np.array([[math.cos(a), -math.sin(a)], [math.sin(a), math.cos(a)]])
+
+    def f(p):
+        q = p.copy()
+        q[:, :2] = (p[:, :2] - [cx, cy]) @ m.T + [cx, cy]
+        return q
+    return f
+
+
+def shift(dx, dy, dz):
+    return lambda p: p + [dx, dy, dz]
+
+
+def export_game(models):
+    """Everything the game needs, written into src/main/resources/assets/radaraddon (ROT-2b):
+    formed parts (rendered by the loader's block entity) in the AXIS frame: gun facing north, x right, y up, rotor axis
+    along z through (0, 0), the loader's front-centre cell (0,0,0) centred on the origin; unformed block models in their
+    cell frame (min corner = origin, gun facing north); the kit atlas (CBCMS tiles grey); casing / power-input faces;
+    blockstates and item models.  Returns the numbers the renderer hardcodes (GiantParts.java)."""
+    byname = {b['name']: (b, d) for b, m, d, meta, full in models}
+    (bB, dB), (bC, dC) = byname['B'], byname['C']
+    mB = next(m for b, m, *_ in models if b['name'] == 'B')
+    scB, scC = s.scene(dB), s.scene(dC)
+    axis = shift(0, -AXG, 0)
+    pick = lambda sc, f: [e for e in sc if f(e['name'])]
+    corner = lambda n, x, y: n == f'receiver@frame:rear_{x}_{y}' or n.startswith(f'receiver@frame:rear_{x}_{y}_')
+    is_corner = lambda n: any(corner(n, x, y) for x in (-1, 1) for y in (-1, 1))
+    groups = {g['name']: g for g in s.rig.groups(dB['outliner'])}
+    pin = {c for x in s.rig.groups([groups['pinion_1_1']]) for c in x['children'] if isinstance(c, str)}
+    for sides_mask in range(16):                                   # all casing / power-input face tiles before anything is saved
+        sides = ''.join(sd for i, sd in enumerate('BLRT') if sides_mask >> i & 1) or '0'
+        for kind in ('case', 'port'):
+            mB.atlas.tile(f'g_{kind}_' + sides, 16, 16)
+    out = {}
+    out['frame'] = write_obj(pick(scB, lambda n: (n.startswith('receiver@frame') and not is_corner(n)) or n == 'lamp_lit'), 'formed_frame', axis)
+    out['rear_port'] = write_obj(pick(scB, lambda n: corner(n, 1, 1)), 'formed_rear_port', axis)
+    out['rear_plain'] = write_obj(pick(scC, lambda n: corner(n, 1, -1)), 'formed_rear_plain', lambda p: rot_z(90)(axis(p)))
+    drive = [e for e in scB if e['name'].startswith('power_input@1,1,3:')]
+    out['drive_fixed'] = write_obj([e for e in drive if e['uuid'] not in pin], 'formed_drive_fixed', axis)
+    out['drive_pinion'] = write_obj([e for e in drive if e['uuid'] in pin], 'formed_drive_pinion', axis)
+    out['cage'] = write_obj(pick(scB, lambda n: n.startswith('receiver@cage')), 'formed_cage', axis)
+    out['column'] = write_obj(pick(scB, lambda n: n.startswith('column@0,-1:')), 'formed_column', axis)
+    bolt = pick(scB, lambda n: n.startswith('bolt@0,-1:'))
+    out['bolt'] = write_obj(bolt, 'formed_bolt', axis)
+    head = next(e for e in bolt if e['name'] == 'bolt@0,-1:head')
+    out['spine_mid'] = write_obj(pick(scB, lambda n: n == 'spine@0,0,-1:spine'), 'formed_spine_mid', lambda p: axis(p) + [0, 0, 1])
+    out['spine_front'] = write_obj(pick(scB, lambda n: n in ('clamp_spine@0,0,-5:spine', 'clamp_spine@0,0,-5:nut')), 'formed_spine_front',
+                                   lambda p: axis(p) + [0, 0, 5])
+    out['clamp_disc'] = write_obj(pick(scB, lambda n: n == 'clamp_spine@0,0,-2:clamp'), 'formed_clamp_disc', lambda p: axis(p) + [0, 0, 2])
+    cell = lambda cx, cy, z: shift(-(cx - .5), -(AXG + cy - .5), -(z - .5))
+    write_obj(pick(scB, lambda n: n == 'spine@0,0,-1:spine'), 'spine', cell(0, 0, -1))
+    write_obj(pick(scB, lambda n: n in ('clamp_spine@0,0,-2:spine', 'clamp_spine@0,0,-2:clamp')), 'clamp_spine', cell(0, 0, -2))
+    feeder = pick(scB, lambda n: n.startswith('feeder@0,2,1:') and 'cbcms' not in n)
+    write_obj(feeder, 'feeder_top', cell(0, 2, 1))
+    write_obj(feeder, 'feeder_side', lambda p: rot_z(-90, .5, .5)(cell(0, 2, 1)(p)))
+    write_obj(pick(scB, lambda n: n.startswith('mount_adapter@0,-2,2:')), 'mount_adapter', cell(0, ADAPTER_CY, 2))
+    mdir = GAME / 'models/block/rotary_giant'
+    (mdir / 'kit.mtl').write_text('newmtl surface\nKd 1 1 1\nd 1\nmap_Kd #tex\n')
+    tdir = GAME / 'textures/block/rotary_giant'
+    (tdir / 'casing').mkdir(parents=True, exist_ok=True)
+    public_image(mB.atlas.image, mB.atlas).save(tdir / 'kit.png')
+    for sides_mask in range(16):                                   # casing / power-input faces, every exposed-edge combination
+        sides = ''.join(sd for i, sd in enumerate('BLRT') if sides_mask >> i & 1) or '0'
+        for kind in ('case', 'port'):
+            u, v, _, _ = mB.atlas.tile(f'g_{kind}_' + sides, 16, 16)
+            mB.atlas.image.crop((u, v, u + 16, v + 16)).save(tdir / 'casing' / f'{kind}_{sides.lower()}.png')
+    casing_blockstates()
+    simple = {'rotary_giant_spine': 'spine', 'rotary_giant_clamp_spine': 'clamp_spine'}
+    bs = GAME / 'blockstates'
+    for block, model in simple.items():
+        (bs / f'{block}.json').write_text(json.dumps({'variants': {
+            'axis=z,formed=false': {'model': f'radaraddon:block/rotary_giant/{model}'},
+            'axis=x,formed=false': {'model': f'radaraddon:block/rotary_giant/{model}', 'y': 90},
+            'axis=z,formed=true': {'model': 'radaraddon:block/rotary_giant/empty'},
+            'axis=x,formed=true': {'model': 'radaraddon:block/rotary_giant/empty'}}}, indent=1))
+    feed = {}
+    for ax in ('x', 'z'):
+        y = 90 if ax == 'x' else 0
+        feed[f'axis={ax},facing=up'] = {'model': 'radaraddon:block/rotary_giant/feeder_top', **({'y': y} if y else {})}
+        feed[f'axis={ax},facing=down'] = {'model': 'radaraddon:block/rotary_giant/feeder_top', 'x': 180, **({'y': y} if y else {})}
+        for f, yy in (('east', 0), ('south', 90), ('west', 180), ('north', 270)):
+            feed[f'axis={ax},facing={f}'] = {'model': 'radaraddon:block/rotary_giant/feeder_side', **({'y': yy} if yy else {})}
+    (bs / 'rotary_giant_feeder.json').write_text(json.dumps({'variants': feed}, indent=1))
+    (bs / 'rotary_giant_mount_adapter.json').write_text(json.dumps({'variants': {
+        'axis=z': {'model': 'radaraddon:block/rotary_giant/mount_adapter'},
+        'axis=x': {'model': 'radaraddon:block/rotary_giant/mount_adapter', 'y': 90}}}, indent=1))
+    (bs / 'rotary_giant_barrel_slot.json').write_text(json.dumps({'variants': {'': {'model': 'radaraddon:block/rotary_giant/empty'}}}))
+    (mdir / 'empty.json').write_text(json.dumps({'textures': {'particle': 'radaraddon:block/rotary_giant/casing/case_blrt'}, 'elements': []}))
+    idir = GAME / 'models/item'
+    for item, model in (('rotary_giant_spine', 'spine'), ('rotary_giant_clamp_spine', 'clamp_spine'), ('rotary_giant_feeder', 'feeder_top'),
+                        ('rotary_giant_mount_adapter', 'mount_adapter')):
+        (idir / f'{item}.json').write_text(json.dumps({'parent': f'radaraddon:block/rotary_giant/{model}'}))
+    for item, face in (('rotary_giant_casing', 'case_blrt'), ('rotary_giant_drive', 'port_blrt')):
+        (mdir / f'{item}_item.json').write_text(json.dumps({'parent': 'minecraft:block/cube', 'textures': {
+            'particle': 'radaraddon:block/rotary_giant/casing/case_blrt', 'down': 'radaraddon:block/rotary_giant/casing/case_blrt',
+            'up': 'radaraddon:block/rotary_giant/casing/case_blrt', 'east': 'radaraddon:block/rotary_giant/casing/case_blrt',
+            'west': 'radaraddon:block/rotary_giant/casing/case_blrt', 'north': f'radaraddon:block/rotary_giant/casing/{face}',
+            'south': 'radaraddon:block/rotary_giant/casing/case_blrt'}}))
+        (idir / f'{item}.json').write_text(json.dumps({'parent': f'radaraddon:block/rotary_giant/{item}_item'}))
+    src = OUT.parent / 'game_json'                                   # the ammo box: ROT-1's multipart, as is
+    for sub in ('blockstates', 'models', 'textures'):
+        for f in (src / sub).rglob('*'):
+            if f.is_file():
+                dst = GAME / f.relative_to(src)
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy(f, dst)
+    nums = {'bolt_head_front_z_exported': round(float(head['_points'][:, 2].min() / 16), 4), 'BOLT_C': BOLT_C, 'A': A,
+            'RB': RB, 'GZ': GZ, 'CD': round(CD, 4), 'PIN_ratio': GEAR['n'] / PIN['n'], 'frame_feed_deg': 90,
+            'rear_corner_deg': 45, 'drive_corner': [1, 1], 'spine_cells': 'mid/front at cell z 0, clamp disc at cell z 0'}
+    (OUT / 'game_parts.json').write_text(json.dumps({'parts': out, 'numbers': nums}, indent=1))
+    return nums
+
+
+def casing_blockstates():
+    """Unformed casing / power input: ammo-box style multipart (frame strip only on exposed edges); formed: nothing (the
+    loader's renderer draws the formed gun).  The power input's FACING face (its rear) carries the shaft port."""
+    bs, mdir = GAME / 'blockstates', GAME / 'models/block/rotary_giant/casing'
+    mdir.mkdir(parents=True, exist_ok=True)
+    letter = {'top': 'T', 'bottom': 'B', 'left': 'L', 'right': 'R'}
+    for block in ('rotary_giant_casing', 'rotary_giant_drive'):
+        parts = []
+        for face in ('north', 'south', 'east', 'west', 'up', 'down'):
+            edges = R.FACE_SIDE[face]
+            for mask in range(16):
+                exposed = {e for i, e in enumerate(sorted(edges)) if mask >> i & 1}
+                sides = (''.join(sorted(letter[edges[e]] for e in exposed)) or '0').lower()
+                when = {'formed': 'false', face: 'false', **{e: 'false' if e in exposed else 'true' for e in edges}}
+                ports = (False, True) if block == 'rotary_giant_drive' and face in ('north', 'south', 'east', 'west') else (False,)
+                for port in ports:
+                    tex = f'{"port" if port else "case"}_{sides}'
+                    mname = f'{face}_{tex}'
+                    (mdir / f'{mname}.json').write_text(json.dumps({
+                        'parent': 'minecraft:block/block', 'textures': {'t': f'radaraddon:block/rotary_giant/casing/{tex}',
+                                                                        'particle': 'radaraddon:block/rotary_giant/casing/case_blrt'},
+                        'elements': [{'from': [0, 0, 0], 'to': [16, 16, 16], 'faces': {face: {'uv': [0, 0, 16, 16], 'texture': '#t', 'cullface': face}}}]}))
+                    w = dict(when)
+                    if block == 'rotary_giant_drive' and face in ('north', 'south', 'east', 'west'):
+                        others = '|'.join(f for f in ('north', 'south', 'east', 'west') if f != face)
+                        w['facing'] = face if port else others
+                    parts.append({'when': w, 'apply': {'model': f'radaraddon:block/rotary_giant/casing/{mname}'}})
+        (bs / f'{block}.json').write_text(json.dumps({'multipart': parts}, indent=1))
+
+
 def main():
     keep = {'README_CN.md', 'rejected_v1_scaled_up.png', 'v2_prefab_reference.png', 'v3_kit_receiver_3x3x1.png', 'v4_drive_1x1.png',
             'v5_drive_3x3x2_own_barrels.png', 'v6_axis_aligned_no_shells.png',
-            'realgame_showcase.mp4', 'realgame_showcase_frames.png'}          # recorded by tools/ai/rotary/realgame/giant
+            'realgame_showcase.mp4', 'realgame_showcase_frames.png',          # recorded by tools/ai/rotary/realgame/giant
+            'ingame_p1_test.mp4', 'ingame_p1_test.png'}                       # ROT-2b real code, tools/ai/rotary/realgame/giantimpl
     if not CBCMS_JAR.exists():
         sys.exit(f'CBCMS_JAR not found: {CBCMS_JAR} (set CBCMS_JAR to a cbcmoreshells jar with the single-cannon barrels)')
     if OUT.exists():
@@ -1470,6 +1648,7 @@ def main():
     print(json.dumps(reports, ensure_ascii=False))
     print('invalid example ->', errs, warns)
     print('no shaft ->', no_shaft, '\nbad mount ->', bad_mount)
+    print('game parts', export_game(models))
     previews(pm, reports, quick)
     (OUT / 'preview_reference.json').write_text(json.dumps({
         'cbc_jar': R.CBC_JAR.name, 'create_jar': R.CREATE_JAR.name,

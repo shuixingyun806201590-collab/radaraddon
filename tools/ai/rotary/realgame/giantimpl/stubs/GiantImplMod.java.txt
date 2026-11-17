@@ -1,0 +1,13 @@
+package com.yourname.radaraddon.selftest;
+
+import com.yourname.radaraddon.cannon.giant.GiantRegistry;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+
+/** Container test mod: the real ROT-2b giant rotary cannon package (cannon/giant/**) registered on its own. */
+@Mod("radaraddon")
+public final class GiantImplMod {
+    public GiantImplMod() {
+        GiantRegistry.register(FMLJavaModLoadingContext.get().getModEventBus());
+    }
+}

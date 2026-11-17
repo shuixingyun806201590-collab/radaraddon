@@ -1,0 +1,13 @@
+{
+ "parent": "minecraft:block/block",
+ "loader": "forge:obj",
+ "model": "radaraddon:models/block/rotary_giant/mount_adapter.obj",
+ "automatic_culling": false,
+ "flip_v": true,
+ "shade_quads": true,
+ "render_type": "minecraft:cutout",
+ "textures": {
+  "tex": "radaraddon:block/rotary_giant/kit",
+  "particle": "radaraddon:block/rotary_giant/kit"
+ }
+}

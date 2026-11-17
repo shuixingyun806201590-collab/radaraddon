@@ -2785,5 +2785,13 @@
   "message.radaraddon.limb_base.capture_failed": "%s 那一段的方块取不下来",
   "message.radaraddon.limb_base.parts_missing": "有几段在没加载的区块里（%s）：走近一点再试",
   "message.radaraddon.limb_base.internal_error": "出错了（见日志），没有改动",
-  "message.radaraddon.limb_base.empty_hand": "空手右键机械肢基座来组装或拆回"
+  "message.radaraddon.limb_base.empty_hand": "空手右键机械肢基座来组装或拆回",
+  "block.radaraddon.rotary_giant_casing": "巨型转管机炮机匣外壳",
+  "block.radaraddon.rotary_giant_drive": "巨型转管机炮动力输入",
+  "block.radaraddon.rotary_giant_spine": "巨型转管机炮主轴",
+  "block.radaraddon.rotary_giant_clamp_spine": "巨型转管机炮管箍主轴",
+  "block.radaraddon.rotary_giant_feeder": "巨型转管机炮供弹器",
+  "block.radaraddon.rotary_giant_mount_adapter": "巨型转管机炮炮座接口",
+  "block.radaraddon.rotary_ammo_box": "转管炮弹药箱",
+  "block.radaraddon.rotary_giant_barrel_slot": "巨型转管机炮炮管（成型）"
 }

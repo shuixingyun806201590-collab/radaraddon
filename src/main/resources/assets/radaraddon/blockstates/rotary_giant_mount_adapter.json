@@ -1,0 +1,11 @@
+{
+ "variants": {
+  "axis=z": {
+   "model": "radaraddon:block/rotary_giant/mount_adapter"
+  },
+  "axis=x": {
+   "model": "radaraddon:block/rotary_giant/mount_adapter",
+   "y": 90
+  }
+ }
+}
