@@ -1,0 +1,276 @@
+package com.yourname.radaraddon.crew;
+
+import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import com.yourname.radaraddon.world.ExistingBlockEntities;
+import com.yourname.radaraddon.world.LoadedBlocks;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * CREW-P1: server-side seat glue (card 3.1 / 3.2 / 3.3). All rules live in the pure classes ({@link CrewSeatCheck},
+ * {@link CrewApproach}, {@link CrewRules}); this class only reads the world (loaded chunks only), converts shipyard points to
+ * world points (TK-004 / TK-018 #10) and carries out the result. Server thread only. Top-level.
+ */
+public final class CrewSeats {
+    private CrewSeats() {}
+
+    /** Seat entity sits this far above the seat block's bottom (rider's feet land on the 0.5 seat top). */
+    static final double SEAT_ENTITY_Y = 0.35;
+
+    // ------------------------------------------------------------------ coordinates
+
+    /** An entity's world position: shipyard positions go through the ship (simulation transform); null if not a world point. */
+    @Nullable
+    public static Vec3 worldPos(@Nullable Entity e) {
+        if (e == null) return null;
+        Vec3 p = e.position();
+        if (CrewRules.inWorld(p.x, p.z)) return p;
+        Object ship = VsPhysics.shipAt(e.level(), e.blockPosition());
+        Vec3 w = ship == null ? null : VsPhysics.pointToWorld(ship, p, false);
+        return w != null && CrewRules.inWorld(w.x, w.z) ? w : null;
+    }
+
+    /** A block's centre as a world point (through its ship when it is on one); null if not convertible. */
+    @Nullable
+    public static Vec3 blockWorld(ServerLevel level, BlockPos pos) {
+        Vec3 c = Vec3.atCenterOf(pos);
+        if (CrewRules.inWorld(c.x, c.z)) return c;
+        Object ship = VsPhysics.shipAt(level, pos);
+        Vec3 w = ship == null ? null : VsPhysics.pointToWorld(ship, c, false);
+        return w != null && CrewRules.inWorld(w.x, w.z) ? w : null;
+    }
+
+    static double[] arr(Vec3 v) {
+        return v == null ? null : new double[]{v.x, v.y, v.z};
+    }
+
+    // ------------------------------------------------------------------ seat entity lookup / sitting
+
+    @Nullable
+    public static CrewSeatEntity seatEntityAt(ServerLevel level, BlockPos pos) {
+        for (CrewSeatEntity s : level.getEntitiesOfClass(CrewSeatEntity.class, new AABB(pos).inflate(0.5))) {
+            if (!s.isRemoved() && pos.equals(s.seatPos())) return s;
+        }
+        return null;
+    }
+
+    @Nullable
+    static CrewSeatBlockEntity seatBe(ServerLevel level, BlockPos pos) {
+        BlockEntity be = ExistingBlockEntities.get(level, pos);
+        return be instanceof CrewSeatBlockEntity c ? c : null;
+    }
+
+    /** Puts {@code rider} on the seat at {@code pos}. False if no seat there or it is taken. */
+    public static boolean sit(ServerLevel level, BlockPos pos, LivingEntity rider) {
+        CrewSeatBlockEntity be = seatBe(level, pos);
+        if (be == null || rider == null || !rider.isAlive()) return false;
+        CrewSeatEntity seat = seatEntityAt(level, pos);
+        if (seat != null && !seat.getPassengers().isEmpty()) return false;
+        if (seat == null) {
+            seat = new CrewSeatEntity(CrewContent.SEAT_ENTITY, level);
+            seat.setPos(pos.getX() + 0.5, pos.getY() + SEAT_ENTITY_Y, pos.getZ() + 0.5);
+            seat.bind(be.seatId(), pos);
+            remember(level, seat);
+            if (!level.addFreshEntity(seat)) return false;
+        }
+        if (rider.isPassenger()) rider.stopRiding();
+        boolean ok = rider.startRiding(seat, true);
+        if (ok) log("sat %s on seat %s at %s", rider.getStringUUID(), be.seatId(), pos.toShortString());
+        return ok;
+    }
+
+    /** Right click with an empty hand: the player sits if the seat is free (P1 keeps the player-swaps-crew rule for step 3). */
+    public static void playerUse(ServerLevel level, BlockPos pos, ServerPlayer player) {
+        CrewSeatEntity seat = seatEntityAt(level, pos);
+        if (seat != null && !seat.getPassengers().isEmpty()) {
+            player.displayClientMessage(Component.translatable("crew.radaraddon.seat_taken"), true);
+            return;
+        }
+        sit(level, pos, player);
+    }
+
+    // ------------------------------------------------------------------ the seat going away
+
+    /** Fast path (player broke it / explosion): riders die (players only get off). */
+    public static void seatDestroyed(ServerLevel level, BlockPos pos, String why) {
+        CrewSeatEntity seat = seatEntityAt(level, pos);
+        if (seat != null) killRiders(level, seat, why);
+    }
+
+    /** Create contraption carried the seat away (isMoving=true): riders get off alive, at a world point. */
+    public static void seatCarriedAway(ServerLevel level, BlockPos pos) {
+        CrewSeatEntity seat = seatEntityAt(level, pos);
+        if (seat == null) return;
+        log("seat at %s carried away by a contraption: riders get off", pos.toShortString());
+        seat.ejectPassengers();
+        seat.discard();
+    }
+
+    static void killRiders(ServerLevel level, CrewSeatEntity seat, String why) {
+        for (Entity p : new ArrayList<>(seat.getPassengers())) {
+            if (p instanceof Player) {
+                p.stopRiding();
+            } else if (p instanceof LivingEntity le) {
+                log("rider %s dies: seat %s gone (%s)", le.getStringUUID(), seat.seatId(), why);
+                le.hurt(level.damageSources().genericKill(), Float.MAX_VALUE);
+                if (le.isPassenger()) le.stopRiding();
+            }
+        }
+        seat.discard();
+    }
+
+    // ------------------------------------------------------------------ seat entity tick (card 3.3)
+
+    static void tickSeatEntity(ServerLevel level, CrewSeatEntity seat) {
+        if (!VS2ReflectionHelper.isLiveMinecraftLevel(level)) return;
+        if (seat.seatId == null || seat.seatPos == null) {
+            seat.ejectPassengers();
+            seat.discard();
+            return;
+        }
+        if (seat.getPassengers().isEmpty()) {
+            if (++seat.emptyTicks >= CrewRules.EMPTY_SEAT_DISCARD_TICKS) seat.discard();
+            return;
+        }
+        seat.emptyTicks = 0;
+        if ((seat.tickCount + (seat.getId() & 15)) % CrewRules.SEAT_CHECK_INTERVAL == 0) checkSeat(level, seat);
+    }
+
+    static int footing(ServerLevel level, CrewSeatEntity seat) {
+        BlockState st = LoadedBlocks.state(level, seat.seatPos);
+        if (st == null) return CrewSeatCheck.UNLOADED;
+        if (!(st.getBlock() instanceof CrewSeatBlock)) return CrewSeatCheck.ABSENT;
+        BlockEntity be = ExistingBlockEntities.get(level, seat.seatPos);
+        if (be == null) return CrewSeatCheck.UNLOADED;
+        return be instanceof CrewSeatBlockEntity c && c.seatId().equals(seat.seatId) ? CrewSeatCheck.PRESENT : CrewSeatCheck.ABSENT;
+    }
+
+    static void checkSeat(ServerLevel level, CrewSeatEntity seat) {
+        int foot = footing(level, seat);
+        long now = level.getGameTime();
+        if (foot == CrewSeatCheck.PRESENT) {
+            remember(level, seat);
+            seat.misses = 0;
+            return;
+        }
+        if (foot == CrewSeatCheck.UNLOADED) return;
+        // reference: where the seat entity is right now if that is a world point (ground, or ship still there), else last known
+        Vec3 nowWorld = worldPos(seat);
+        double[] ref;
+        double threshold;
+        if (nowWorld != null) {
+            ref = arr(nowWorld);
+            threshold = CrewRules.relocateThreshold(0, 0);
+        } else {
+            ref = seat.lastWorld;
+            threshold = CrewRules.relocateThreshold(seat.lastSpeed, now - seat.lastTick);
+        }
+        List<BlockPos> where = new ArrayList<>();
+        List<CrewSeatCheck.Candidate> cands = new ArrayList<>();
+        for (CrewSeatIndex.Where w : CrewSeatIndex.find(seat.seatId)) {
+            if (!w.dim().equals(level.dimension()) || w.pos().equals(seat.seatPos)) continue;
+            Vec3 cw = blockWorld(level, w.pos());
+            CrewSeatEntity other = seatEntityAt(level, w.pos());
+            where.add(w.pos());
+            cands.add(new CrewSeatCheck.Candidate(arr(cw), other != null && other != seat));
+        }
+        CrewSeatCheck.Result r = CrewSeatCheck.check(foot, cands, ref, threshold, seat.misses);
+        seat.misses = r.misses();
+        switch (r.action()) {
+            case CrewSeatCheck.MOVE -> moveTo(level, seat, where.get(r.target()));
+            case CrewSeatCheck.MISS -> log("seat %s missing at %s (miss %d)", seat.seatId, seat.seatPos.toShortString(), r.misses());
+            case CrewSeatCheck.DIE -> killRiders(level, seat, "seat gone, " + r.misses() + " checks");
+            default -> { }
+        }
+    }
+
+    static void moveTo(ServerLevel level, CrewSeatEntity seat, BlockPos to) {
+        BlockPos from = seat.seatPos;
+        seat.bind(seat.seatId, to);
+        seat.teleportTo(to.getX() + 0.5, to.getY() + SEAT_ENTITY_Y, to.getZ() + 0.5);
+        remember(level, seat);
+        log("seat %s moved %s -> %s, riders follow (%d)", seat.seatId, from == null ? "?" : from.toShortString(), to.toShortString(),
+                seat.getPassengers().size());
+    }
+
+    /** Last known world point / speed / tick, for when the ship the seat was on is gone (disassembled while moving). */
+    static void remember(ServerLevel level, CrewSeatEntity seat) {
+        Vec3 w = seat.seatPos != null ? blockWorld(level, seat.seatPos) : worldPos(seat);
+        if (w == null) return;
+        seat.lastWorld = arr(w);
+        Object ship = seat.seatPos != null ? VsPhysics.shipAt(level, seat.seatPos) : null;
+        seat.lastSpeed = ship == null ? 0 : VsPhysics.linearVelocity(ship).length();
+        seat.lastTick = level.getGameTime();
+    }
+
+    // ------------------------------------------------------------------ getting off (card 3.2-5, r3 review B)
+
+    /** World point beside the vehicle for a rider getting off; null = let vanilla decide (seat on the ground). */
+    @Nullable
+    static Vec3 dismountPoint(ServerLevel level, CrewSeatEntity seat, LivingEntity rider) {
+        if (seat.seatPos == null) return null;
+        Object ship = VsPhysics.shipAt(level, seat.seatPos);
+        if (ship == null) return null;
+        Vec3 sw = blockWorld(level, seat.seatPos);
+        AABB box = VsPhysics.worldBounds(ship);
+        if (sw == null) return null;
+        if (box != null) {
+            double[] mn = {box.minX, box.minY, box.minZ}, mx = {box.maxX, box.maxY, box.maxZ};
+            double[] ap = CrewApproach.approach(mn, mx, arr(sw));
+            Vec3 v = ap == null ? null : stand(level, ap[0], box.minY, ap[1]);
+            if (v != null) return v;
+            double[][] cs = CrewApproach.candidates(mn, mx);
+            if (cs != null) for (double[] c : cs) {
+                v = stand(level, c[0], box.minY, c[1]);
+                if (v != null) return v;
+            }
+        }
+        return new Vec3(sw.x, sw.y + 0.6, sw.z);
+    }
+
+    /** Standable world point at (x, z) within 4 blocks of y: solid below, two clear blocks, no fluid. Loaded chunks only. */
+    @Nullable
+    public static Vec3 stand(ServerLevel level, double x, double y, double z) {
+        if (!CrewRules.inWorld(x, z)) return null;
+        BlockPos base = BlockPos.containing(x, y, z);
+        for (int i = 0; i <= 8; i++) {
+            int dy = (i & 1) == 0 ? i / 2 : -(i + 1) / 2;
+            BlockPos feet = base.above(dy);
+            BlockState below = LoadedBlocks.state(level, feet.below());
+            BlockState f = LoadedBlocks.state(level, feet);
+            BlockState h = LoadedBlocks.state(level, feet.above());
+            if (below == null || f == null || h == null) continue;
+            boolean solid = below.isFaceSturdy(level, feet.below(), Direction.UP);
+            boolean clear = f.getCollisionShape(level, feet).isEmpty() && h.getCollisionShape(level, feet.above()).isEmpty()
+                    && f.getFluidState().isEmpty() && h.getFluidState().isEmpty();
+            if (solid && clear) return new Vec3(x, feet.getY(), z);
+        }
+        return null;
+    }
+
+    static void log(String fmt, Object... args) {
+        com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[CREW] " + String.format(fmt, args));
+    }
+
+    @Nullable
+    public static UUID seatIdAt(ServerLevel level, BlockPos pos) {
+        CrewSeatBlockEntity be = seatBe(level, pos);
+        return be == null ? null : be.seatId();
+    }
+}
