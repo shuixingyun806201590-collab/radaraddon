@@ -387,6 +387,8 @@ public final class RailGameTest {
 				run(server, "gamerule doMobSpawning false");
 				run(server, "weather clear");
 				mc.options.hideGui = true;
+				mc.getEntityRenderDispatcher().setRenderHitBoxes(true);       // F3+B: entity hitboxes (user 11-17)
+				say("F3+B on: entity hitboxes shown " + mc.getEntityRenderDispatcher().shouldRenderHitBoxes());
 				G = mc.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, X0, 0);
 				say("ground (first air) y " + G + ", wall clock at start " + start);
 				caption("真实游戏（Forge 1.20.1 + Create 0.5.1.j + Valkyrien Skies 2.3）· RAIL-2 斜面滑轨实测");
