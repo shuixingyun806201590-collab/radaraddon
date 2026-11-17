@@ -6,6 +6,14 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeMap;
+import com.yourname.radaraddon.vehicle.tree.TreeFall;
+import com.yourname.radaraddon.vehicle.tree.TreeFell;
+import com.yourname.radaraddon.vehicle.tree.TreeLimits;
+import com.yourname.radaraddon.vehicle.tree.TreePart;
+import com.yourname.radaraddon.vehicle.tree.TreeScan;
+import com.yourname.radaraddon.vehicle.tree.TreeShape;
+import com.yourname.radaraddon.vehicle.tree.TreeVerdict;
+import com.yourname.radaraddon.vehicle.tree.TreeWorld;
 
 /**
  * TR-6 G / G R1 / G R2 服务端主线程一艘船一 tick 的碾压安排（纯 Java：方块事实走 {@link TrackCrushWorld}，冷却记在
@@ -19,6 +27,11 @@ import java.util.TreeMap;
  *       （太厚 / 天然土堆 / 黑曜石 / 方块实体 / 保护区 / 冷却中还立着）就整段都不拆（用户 10-30：两边碾开中间推不倒没有意义）；</li>
  *   <li>拆掉的总代价 ΣC 从最快那段扣速度 √(u² − 2ΣC/m)（扣光就停）；还有一段没拆动就不补速度（车还被它顶着）。</li>
  * </ol>
+ * TC-1 碾树（用户 11-17）：世界实现了 {@link TreeWorld}（游戏里 {@link TrackCrushLevel}）时，墙脚是树干的那一列不当墙判：
+ * {@link TreeScan} 认整棵树（天然树叶够数才算树；原木墙 / 原木房子照旧当墙），{@link TreeFell#decide} 按粗细 / 树干格数 / 车重 / 朝树速度判，
+ * 推得倒就记进 {@link #fells}（整棵树进 gone，同一 tick 别的段不再碰它），代价一起从车速里扣；推不倒的树当这一段还被顶着（不拆半截树干）。
+ * 每次至多认 {@code treeBudget} 棵（{@code TreeFellService.allowance}：全服每 tick 预算），没轮到的这一 tick 不判、不冷却。
+ * 离线测试的世界不实现 {@link TreeWorld} 时行为与 TC-1 前逐位相同。
  */
 public final class TrackCrushPlan {
 	/**
@@ -37,8 +50,17 @@ public final class TrackCrushPlan {
 	public final int segments, crushed;
 	/** 有一段没拆动。 */
 	public final boolean held;
+	/** TC-1 本 tick 要推倒的树（{@code TreeFellService.start} 照着推）。 */
+	public final List<TreeFall> fells;
+	/** TC-1 每次判定默认至多认几棵树（没给预算时）。 */
+	public static final int TREES_PER_PLAN = 3;
 
 	private TrackCrushPlan(List<int[]> breaks, double[] impulse, int segments, int crushed, boolean held) {
+		this(breaks, impulse, segments, crushed, held, new ArrayList<>());
+	}
+
+	private TrackCrushPlan(List<int[]> breaks, double[] impulse, int segments, int crushed, boolean held, List<TreeFall> fells) {
+		this.fells = Collections.unmodifiableList(fells);
 		this.breaks = Collections.unmodifiableList(breaks);
 		this.impulse = impulse;
 		this.segments = segments;
@@ -52,7 +74,15 @@ public final class TrackCrushPlan {
 	 */
 	public static TrackCrushPlan plan(TrackCrushWorld w, TrackCrushQueue q, long tick, List<TrackCrushCandidate> list, long nowNanos,
 			double shipTop, TrackHullShape shape, WheelBodyState pose) {
+		return plan(w, q, tick, list, nowNanos, shipTop, shape, pose, TREES_PER_PLAN);
+	}
+
+	/** 同上，TC-1 {@code treeBudget} = 这次至多认几棵树（全服每 tick 预算）。 */
+	public static TrackCrushPlan plan(TrackCrushWorld w, TrackCrushQueue q, long tick, List<TrackCrushCandidate> list, long nowNanos,
+			double shipTop, TrackHullShape shape, WheelBodyState pose, int treeBudget) {
 		List<int[]> breaks = new ArrayList<>();
+		List<TreeFall> fells = new ArrayList<>();
+		int[] trees = {treeBudget};
 		if (w == null || q == null || list == null || list.isEmpty()) return new TrackCrushPlan(breaks, null, 0, 0, false);
 		List<double[]> order = new ArrayList<>(list.size());
 		for (int i = 0; i < list.size(); i++) {
@@ -78,6 +108,29 @@ public final class TrackCrushPlan {
 			for (int[] b : segment(w, gone, cell, c.point().y, d, shape, pose)) if (judged.add(TrackCrush.key(b[0], b[1], b[2]))) bases.add(b);
 			if (bases.isEmpty()) continue;  // 同一段这一 tick 已经判过
 			segments++;
+			if (w instanceof TreeWorld tw) {
+				// TC-1 碾树：墙脚是天然树的树干的那几列交给 TreeScan / TreeFell，不当墙判（不拆半截树干、不一票否决同段的墙）
+				List<int[]> walls = new ArrayList<>(bases.size());
+				int felled = 0;
+				boolean treeHeld = false;
+				for (int[] b : bases) {
+					int r = tree(tw, w, gone, q, tick, c, u, b, trees, fells);
+					if (r == TREE_WALL) walls.add(b);
+					else if (r == TREE_FELL) felled++;
+					else treeHeld = true;
+				}
+				if (felled > 0) {
+					for (TreeFall f : fells.subList(fells.size() - felled, fells.size())) spent += f.cost();
+					crushed++;
+					if (first == null) {
+						first = new double[]{d[0], d[1], c.point().x, c.point().y, c.point().z, 0.0, u};
+						mass = c.mass();
+					}
+				}
+				held |= treeHeld;
+				bases = walls;
+				if (bases.isEmpty()) continue;
+			}
 			if (c.giant()) {
 				// GT-1 R4 巨型档：墙脚是天然地形、碾不动（两层以上的土坡 / 台阶）的那几列是地面，不是墙——车轮接地去爬，不算进这一段、也不一票否决
 				// 整段（离线真实地形：一侧履带前面是 1–2 格土坡、甲板 / 另一侧前面是一棵树，整段被土坡否决、车停住以后不再有碾压候选，永远卡住）；
@@ -152,7 +205,41 @@ public final class TrackCrushPlan {
 			first[5] = TrackCrush.remaining(first[6], mass, spent);
 			impulse = first;
 		}
-		return new TrackCrushPlan(breaks, impulse, segments, crushed, held);
+		return new TrackCrushPlan(breaks, impulse, segments, crushed, held, fells);
+	}
+
+	/** TC-1 {@link #tree} 的结果：这一列不是树（照墙判）/ 推倒 / 推不倒或没轮到（当还顶着）。 */
+	public static final int TREE_WALL = 0, TREE_FELL = 1, TREE_HELD = 2;
+
+	/**
+	 * TC-1 墙脚 b 是不是一棵天然树的树干、推不推得倒。不是树干 / 不是天然树（原木墙）→ {@link #TREE_WALL}；推倒 → 整棵进 gone、记进
+	 * fells、返回 {@link #TREE_FELL}；推不倒（太粗 / 太慢 / 受保护 / 半棵没加载 / 太大）/ 预算用完 / 冷却中 → {@link #TREE_HELD}。
+	 * 倒向：接触点速度 + 接触点相对树干中心的横向偏移（{@link TreeFell#direction}）；朝树速度取接触点速度沿倒向的分量（不超过墙判的 u）。
+	 */
+	static int tree(TreeWorld tw, TrackCrushWorld w, Set<Long> gone, TrackCrushQueue q, long tick, TrackCrushCandidate c, double u, int[] b,
+			int[] budget, List<TreeFall> fells) {
+		if (gone.contains(TrackCrush.key(b[0], b[1], b[2])) || tw.part(b[0], b[1], b[2]) != TreePart.LOG) return TREE_WALL;
+		long key = TrackCrush.key(b[0], b[1], b[2]);
+		if (q.cooling(key, tick)) return TREE_HELD;
+		if (budget[0] <= 0) return TREE_HELD;   // 这一 tick 全服推树预算用完：下一 tick 再判（不冷却）
+		TreeShape s = TreeScan.scan(tw, b[0], b[1], b[2], c.giant() ? TreeLimits.GIANT : TreeLimits.NORMAL);
+		if (s.status == TreeShape.NOT_NATURAL || s.status == TreeShape.NOT_LOG) return TREE_WALL;
+		budget[0]--;
+		q.cool(key, tick);
+		if (!s.ok()) return TREE_HELD;
+		for (int i = 0; i + 3 < s.cells.length; i += 4) if (gone.contains(TrackCrush.key(s.cells[i], s.cells[i + 1], s.cells[i + 2]))) return TREE_HELD;
+		WheelVec v = c.velocity();
+		double[] dir = TreeFell.direction(v.x, v.z, c.point().x, c.point().z, s.cx, s.cz);
+		if (dir == null) return TREE_HELD;
+		double ut = Math.min(u, Math.max(0.0, v.x * dir[0] + v.z * dir[1]));
+		TrackCrushTier tier = c.giant() ? TrackCrushTier.GIANT : TrackCrushTier.NORMAL;
+		int girthMax = c.giant() ? TreeFell.GIRTH_MAX_GIANT : TreeFell.GIRTH_MAX;
+		TreeVerdict verdict = TreeFell.decide(s, c.mass(), ut, tier.massMax(), girthMax);
+		if (!verdict.fell()) return TREE_HELD;
+		for (int i = 0; i + 3 < s.cells.length; i += 4) gone.add(TrackCrush.key(s.cells[i], s.cells[i + 1], s.cells[i + 2]));
+		double push = TreeFell.omega0(ut, TreeFell.minSpeed(s, c.mass(), tier.massMax()));
+		fells.add(new TreeFall(s, dir[0], dir[1], push, ut, verdict.cost(), c.giant()));
+		return TREE_FELL;
 	}
 
 	/** GT-1 R3 巨型档一列拆到顶后，正上方同样的方块（同硬度、合格、不是天然地形）接着往上拆至多这么多格（R4 起常量在 {@link TrackCrush#FELL_MAX}）。 */

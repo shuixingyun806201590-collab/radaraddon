@@ -2315,6 +2315,7 @@ public class RadarAddonMod {
       com.yourname.radaraddon.cannon.lance.LanceRegistry.register(bus); // LANCE-1 CBC light lance (own channel radaraddon:light_lance)
       com.yourname.radaraddon.rappel.RappelRegistry.register(bus); // RP-1 helicopter rappel anchor
       com.yourname.radaraddon.parachute.ParachuteRegistry.register(bus); // PC-1 parachute
+      com.yourname.radaraddon.vehicle.tree.TreeFallRegistry.register(bus); // TC-1 falling tree entity (new id: falling_tree)
       com.yourname.radaraddon.ai.ship.core.ShipCoreRegistry.register(bus); // SH-2 ship AI core block
       com.yourname.radaraddon.ai.ground.core.GroundCoreRegistry.register(bus); // GV-1 ground AI core block (PL-007)
       com.yourname.radaraddon.vehicle.ladder.BoardingLadderRegistry.register(bus);

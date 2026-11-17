@@ -4,6 +4,8 @@ import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.campaign.CampaignScars;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import com.yourname.radaraddon.vs2.VsWheelInducer;
+import com.yourname.radaraddon.vehicle.tree.TreeFall;
+import com.yourname.radaraddon.vehicle.tree.TreeFellService;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
@@ -23,6 +25,7 @@ import net.minecraftforge.fml.common.Mod;
  * 车体正面）取空，交纯 Java {@link TrackCrushPlan}（方块事实走 {@link TrackCrushLevel}：只读已加载区块，FakeLevel 先 isLiveLevel；
  * 墙段 / 判定 / 冷却都在里面）安排，这里照着整段 {@code level.destroyBlock(pos, false)}（不掉落、原版破碎粒子 / 声音、照常通知邻居），
  * 下一 tick 再沿墙面法线给车补一次速度（{@link VsPhysics#applyDeltaV}）。船卸载（在哪个维度都找不到）/ 停服整个清掉。
+ * TC-1 碾树：判定里认出的整棵树交 {@code vehicle.tree.TreeFellService.start}（同一 tick 拿掉 + 生成倒下的树实体，全服每 tick 有预算）。
  * <p>
  * 为什么不用 {@code destruction.DestructionBreaker}：它是爆炸批量写（包内可见，故意不通知邻居、等整坑挖完再 settle），这里一次只有
  * 车前一段墙、要照常通知邻居（墙上的火把掉、上面的沙子落）。项目破坏服务的保护照用（{@link TrackCrushLevel}：CBC 禁止方块破坏 /
@@ -92,11 +95,15 @@ public final class TrackCrushService {
 		VsWheelInducer ind = VsPhysics.wheelControllerIfPresent(ship);
 		// G R2：判定 / 墙段 / 冷却都在纯 Java 的 TrackCrushPlan（离线仿真同一份），这里只照着拆
 		TrackCrushPlan plan = TrackCrushPlan.plan(new TrackCrushLevel(level), q, tick, list, System.nanoTime(), box == null ? Double.NaN : box.maxY,
-				ind == null ? null : ind.hullShape(), ind == null ? null : ind.lastState());
+				ind == null ? null : ind.hullShape(), ind == null ? null : ind.lastState(), TreeFellService.allowance(tick));
 		for (int[] c : plan.breaks) {
 			BlockPos p = new BlockPos(c[0], c[1], c[2]);
 			CampaignScars.noteBreak(level, p, level.getBlockState(p));
 			level.destroyBlock(p, false);
+		}
+		// TC-1 碾树：整棵树同一 tick 拿掉、换成一个倒下的树实体（拆前同样记战役疤）
+		for (TreeFall f : plan.fells) {
+			TreeFellService.start(level, f.shape(), new double[]{f.dirX(), f.dirZ()}, f.push(), tick, (p, st) -> CampaignScars.noteBreak(level, p, st));
 		}
 		if (plan.crushed == 0) return;
 		// 地形变了：本船所有车轮下一 tick 重采条带（静止的也采）

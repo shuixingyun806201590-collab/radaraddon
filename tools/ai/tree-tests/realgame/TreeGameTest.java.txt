@@ -1,0 +1,539 @@
+package com.yourname.radaraddon;
+
+import com.yourname.radaraddon.vehicle.tree.FallingTreeEntity;
+import com.yourname.radaraddon.vehicle.tree.TreeFellService;
+import com.yourname.radaraddon.vehicle.tree.TreeLevel;
+import com.yourname.radaraddon.vehicle.tree.TreeLimits;
+import com.yourname.radaraddon.vehicle.tree.TreePart;
+import com.yourname.radaraddon.vehicle.tree.TreeScan;
+import com.yourname.radaraddon.vehicle.tree.TreeShape;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.GenericDirtMessageScreen;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.data.worldgen.features.TreeFeatures;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.item.FallingBlockEntity;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.feature.ConfiguredFeature;
+import net.minecraft.world.phys.AABB;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+/**
+ * TC-1 真机驱动（-Dtree.test=1）。超平坦世界里用原版树特征种树，"车"（一个方块展示实体 + 前脸接触判定）沿车道开过去，碰到树干就走
+ * 生产的 {@code TreeFellService.fellAt}（识别 + 判定 + 推倒，同碾压判定一份纯 Java）。
+ * <ul>
+ *   <li>SHOW：车道 A 细树（橡 / 白桦 / 云杉 / 大橡 / 金合欢）20 t 4 m/s；车道 B 粗树（深色橡木 / 巨云杉 / 丛林巨树）20 t 3 m/s 先被挡住，
+ *       换 60 t 6 m/s 再推倒。录像段。</li>
+ *   <li>RELOAD：倒到一半存档退出、重进世界：实体接着倒、结算后原木（世界 + 掉落物）= 原来的树干格数，不丢不复制。</li>
+ *   <li>PERF：同样的 400 棵林子三块，4 辆车 10 m/s 同时开过：本模组（一树一实体）/ 逐格下落方块实体（FallingTree 的 FALL_BLOCK 做法）/
+ *       瞬间拆成掉落物（MTS / Superb Warfare 做法）各量一次服务端 tick 耗时与客户端帧率。</li>
+ * </ul>
+ * 结果写 game/tree-test.log；截图 game/screenshots/；录像时间点写 TIMES 行（墙钟毫秒）。
+ */
+@Mod.EventBusSubscriber(modid = "radaraddon")
+public final class TreeGameTest {
+	static final boolean ON = "1".equals(System.getProperty("tree.test")) || Boolean.getBoolean("tree.test");
+	static final String ONLY = System.getProperty("tree.scenes", "SHOW,RELOAD,PERF");
+	static final Path LOG = Path.of(System.getProperty("tree.log", "tree-test.log"));
+	static int pass, fail;
+
+	static void log(String s) {
+		System.out.println("[TREE] " + s);
+		try {
+			Files.writeString(LOG, s + "\n", StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+		} catch (Exception e) {
+			e.printStackTrace();
+		}
+	}
+
+	static void check(boolean ok, String label) {
+		if (ok) pass++;
+		else fail++;
+		log((ok ? "PASS " : "FAIL ") + label);
+	}
+
+	static String f(double v) { return String.format(Locale.ROOT, "%.2f", v); }
+
+	// ---------------- 车 ----------------
+	/** 一辆"车"：宽 3、长 5、高 2 的方块展示实体，沿 +z 开；前脸碰到树干走 fellAt，推不倒就停下（被挡住）。 */
+	static final class Tank {
+		final String tag;
+		final int x0;
+		double z, speed, mass;
+		final int ground;
+		boolean blocked;
+		String mode = "ours";
+		int fells;
+		String lastReason = "";
+		Entity body;
+
+		Tank(String tag, int x0, double z, int ground, double speed, double mass) {
+			this.tag = tag;
+			this.x0 = x0;
+			this.z = z;
+			this.ground = ground;
+			this.speed = speed;
+			this.mass = mass;
+		}
+	}
+
+	static final List<Tank> tanks = new ArrayList<>();
+	/** 服务端 tick 耗时（ns），按阶段记。 */
+	static final List<Long> tickNs = new ArrayList<>();
+	static long tickStart;
+	static boolean recordTicks;
+	static int maxFalling;
+
+	static void spawnBody(ServerLevel l, Tank t) {
+		String cmd = String.format(Locale.ROOT, "summon block_display %d %d %.2f {block_state:{Name:\"minecraft:green_terracotta\"},"
+				+ "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[3f,2f,5f]},Tags:[\"%s\"]}",
+				t.x0, t.ground + 1, t.z, t.tag);
+		l.getServer().getCommands().performPrefixedCommand(l.getServer().createCommandSourceStack().withSuppressedOutput(), cmd);
+		for (Entity e : l.getEntities(EntityType.BLOCK_DISPLAY, e -> e.getTags().contains(t.tag))) t.body = e;
+	}
+
+	static void stepTank(ServerLevel l, Tank t, long tick) {
+		if (t.blocked || t.speed <= 0) return;
+		double front = t.z + 5.0, next = front + t.speed * 0.05;
+		for (int x = t.x0; x < t.x0 + 3 && !t.blocked; x++) {
+			for (int y = t.ground + 1; y <= t.ground + 2 && !t.blocked; y++) {
+				for (int z = (int) Math.floor(front); z <= (int) Math.floor(next); z++) {
+					BlockPos p = new BlockPos(x, y, z);
+					BlockState st = l.getBlockState(p);
+					if (!st.is(BlockTags.LOGS)) continue;
+					String r = hit(l, t, p, x + 0.5, front, tick);
+					t.lastReason = r;
+					if (r.startsWith("fell")) {
+						t.fells++;
+						continue;
+					}
+					if (r.equals("budget")) {   // 这一 tick 全服预算满：车等一下
+						next = front;
+						break;
+					}
+					// 不是天然树（原木墙 / 逐格下落后落回地面的原木）：游戏里走碾墙规则，台架里车直接开过去
+					if (r.equals("not_natural") || r.equals("not_log")) continue;
+					t.blocked = true;
+					log("tank " + t.tag + " blocked at z " + f(front) + " by " + st.getBlock().getName().getString() + " (" + r + ") mass " + t.mass + " speed " + t.speed);
+				}
+			}
+		}
+		if (!t.blocked) t.z = next - 5.0;
+		if (t.body != null) t.body.teleportTo(t.x0, t.ground + 1, t.z);
+	}
+
+	/** 按模式推树：ours = 生产 fellAt；perblock = 认树后逐格 FallingBlockEntity；instant = 认树后逐格 destroyBlock(掉落)。 */
+	static String hit(ServerLevel l, Tank t, BlockPos p, double px, double pz, long tick) {
+		if (t.mode.equals("ours")) return TreeFellService.fellAt(l, p, 0.0, t.speed, px, pz, t.mass, false, null, null, tick);
+		TreeShape s = TreeScan.scan(new TreeLevel(l, null), p.getX(), p.getY(), p.getZ(), TreeLimits.NORMAL);
+		if (!s.ok()) return TreeShape.statusName(s.status);
+		for (int i = 0; i + 3 < s.cells.length; i += 4) {
+			BlockPos b = new BlockPos(s.cells[i], s.cells[i + 1], s.cells[i + 2]);
+			if (t.mode.equals("perblock")) FallingBlockEntity.fall(l, b, l.getBlockState(b));
+			else l.destroyBlock(b, true);
+		}
+		return "fell " + s.logs;
+	}
+
+	// ---------------- 种树 ----------------
+	static int plant(ServerLevel l, ResourceKey<ConfiguredFeature<?, ?>> key, int x, int z, long seed) {
+		ConfiguredFeature<?, ?> f = l.registryAccess().registryOrThrow(Registries.CONFIGURED_FEATURE).get(key);
+		int g = l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+		for (int k = 0; k < 6; k++) if (f.place(l, l.getChunkSource().getGenerator(), RandomSource.create(seed + k * 7919L), new BlockPos(x, g, z))) return 1;
+		return 0;
+	}
+
+	static int countLogs(ServerLevel l, AABB box) {
+		int n = 0;
+		for (BlockPos p : BlockPos.betweenClosed((int) box.minX, (int) box.minY, (int) box.minZ, (int) box.maxX, (int) box.maxY, (int) box.maxZ))
+			if (l.getBlockState(p).is(BlockTags.LOGS)) n++;
+		return n;
+	}
+
+	static int countLogItems(ServerLevel l, AABB box) {
+		int n = 0;
+		for (ItemEntity it : l.getEntitiesOfClass(ItemEntity.class, box)) if (it.getItem().is(ItemTags.LOGS)) n += it.getItem().getCount();
+		return n;
+	}
+
+	static int falling(ServerLevel l) {
+		int n = 0;
+		for (Entity e : l.getAllEntities()) if (e instanceof FallingTreeEntity || e instanceof FallingBlockEntity) n++;
+		return n;
+	}
+
+	// ---------------- 服务端 tick ----------------
+	@SubscribeEvent
+	public static void serverTick(TickEvent.ServerTickEvent e) {
+		if (!ON) return;
+		if (e.phase == TickEvent.Phase.START) {
+			tickStart = System.nanoTime();
+			return;
+		}
+		MinecraftServer server = e.getServer();
+		ServerLevel l = server.overworld();
+		long tick = server.getTickCount();
+		synchronized (tanks) {
+			for (Tank t : tanks) stepTank(l, t, tick);
+		}
+		if (recordTicks) {
+			synchronized (tickNs) {
+				tickNs.add(System.nanoTime() - tickStart);
+			}
+			if (tick % 5 == 0) maxFalling = Math.max(maxFalling, falling(l));
+		}
+	}
+
+	// ---------------- 客户端状态机 ----------------
+	static int ct, phaseStart;
+	static String phase = "WAIT";
+	static int reloadTreeLogs = -1, reloadAgeBefore = -1;
+	static AABB reloadBox;
+	static final List<Integer> fps = new ArrayList<>();
+	static int ground = -61;
+
+	static void go(String p) {
+		phase = p;
+		phaseStart = ct;
+		log("phase " + p + " t=" + System.currentTimeMillis());
+	}
+
+	static int since() { return ct - phaseStart; }
+
+	static void server(Minecraft mc, java.util.function.Consumer<ServerLevel> job) {
+		MinecraftServer s = mc.getSingleplayerServer();
+		if (s != null) s.execute(() -> job.accept(s.overworld()));
+	}
+
+	static void cmd(ServerLevel l, String c) {
+		l.getServer().getCommands().performPrefixedCommand(l.getServer().createCommandSourceStack().withSuppressedOutput(), c);
+	}
+
+	static void cam(Minecraft mc, double x, double y, double z, float yaw, float pitch) {
+		server(mc, l -> {
+			ServerPlayer p = l.getServer().getPlayerList().getPlayers().isEmpty() ? null : l.getServer().getPlayerList().getPlayers().get(0);
+			if (p != null) p.teleportTo(l, x, y, z, yaw, pitch);
+		});
+	}
+
+	static void shot(Minecraft mc, String name) {
+		Screenshot.grab(mc.gameDirectory, name + ".png", mc.getMainRenderTarget(), m -> {});
+	}
+
+	static boolean want(String s) { return ONLY.contains(s); }
+
+	@SubscribeEvent
+	public static void clientTick(TickEvent.ClientTickEvent e) {
+		if (!ON || e.phase != TickEvent.Phase.END) return;
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.level == null || mc.player == null) return;
+		ct++;
+		if (ct % 20 == 0) fps.add(mc.getFps());
+		switch (phase) {
+			case "WAIT" -> {
+				if (ct > 60) {
+					mc.options.hideGui = true;
+					server(mc, l -> {
+						cmd(l, "time set 1000");
+						cmd(l, "gamerule doDaylightCycle false");
+						cmd(l, "gamerule doWeatherCycle false");
+						cmd(l, "gamemode spectator @a");
+						ground = l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, 0, 0) - 1;
+						log("ground y " + ground);
+					});
+					go(want("SHOW") ? "SHOW_BUILD" : want("RELOAD") ? "RELOAD_BUILD" : "PERF_BUILD");
+				}
+			}
+			case "SHOW_BUILD" -> {
+				if (since() == 1) server(mc, l -> {
+					int a = 0;
+					a += plant(l, TreeFeatures.OAK, 1, 16, 1);
+					a += plant(l, TreeFeatures.BIRCH, 2, 23, 2);
+					a += plant(l, TreeFeatures.SPRUCE, 0, 30, 3);
+					a += plant(l, TreeFeatures.FANCY_OAK, 1, 38, 4);
+					a += plant(l, TreeFeatures.ACACIA, 2, 47, 5);
+					a += plant(l, TreeFeatures.OAK, 0, 54, 6);
+					int b = 0;
+					b += plant(l, TreeFeatures.DARK_OAK, 13, 20, 7);
+					b += plant(l, TreeFeatures.MEGA_SPRUCE, 13, 34, 8);
+					b += plant(l, TreeFeatures.MEGA_JUNGLE_TREE, 13, 50, 9);
+					log("show planted thin " + a + "/6 big " + b + "/3");
+					check(a == 6 && b == 3, "SHOW 原版树特征种下 6 棵细树 + 3 棵粗树");
+				});
+				if (since() == 40) {
+					cam(mc, -24, ground + 11, 33, -90f, 18f);
+					go("SHOW_DRIVE");
+					log("TIMES show_start " + System.currentTimeMillis());
+					server(mc, l -> {
+						Tank a = new Tank("tank_a", 0, 4, ground, 4.0, 20000);
+						Tank b = new Tank("tank_b", 12, 4, ground, 3.0, 20000);
+						spawnBody(l, a);
+						spawnBody(l, b);
+						synchronized (tanks) {
+							tanks.add(a);
+							tanks.add(b);
+						}
+					});
+				}
+			}
+			case "SHOW_DRIVE" -> {
+				Tank a = tanks.size() > 0 ? tanks.get(0) : null, b = tanks.size() > 1 ? tanks.get(1) : null;
+				if (since() == 50 || since() == 90 || since() == 140 || since() == 200 || since() == 260) shot(mc, "show_" + since());
+				if (b != null && b.blocked && b.mass < 50000 && since() > 60) {
+					log("SHOW tank_b blocked (" + b.lastReason + ") -> heavier 60 t, 6 m/s");
+					check(b.lastReason.equals("not_enough_energy") || b.lastReason.equals("too_slow"), "SHOW 20 t 3 m/s 推不倒深色橡木（" + b.lastReason + "）");
+					server(mc, l -> {
+						b.mass = 60000;
+						b.speed = 6.0;
+						b.z -= 3.0;   // 退一点再冲
+						b.blocked = false;
+					});
+				}
+				if (since() == 330) {
+					log("TIMES show_end " + System.currentTimeMillis());
+					check(a != null && a.fells == 6 && !a.blocked, "SHOW 车道 A 20 t 4 m/s：6 棵细树全倒（" + (a == null ? -1 : a.fells) + "）");
+					check(b != null && b.fells == 3, "SHOW 车道 B 换 60 t 6 m/s：3 棵粗树全倒（" + (b == null ? -1 : b.fells) + "，" + (b == null ? "" : b.lastReason) + "）");
+					server(mc, l -> {
+						int left = countLogs(l, new AABB(-4, ground + 1, 8, 20, ground + 40, 70));
+						int items = countLogItems(l, new AABB(-20, ground - 2, 0, 40, ground + 40, 90));
+						int trees = 0;
+						for (Entity en : l.getAllEntities()) if (en instanceof FallingTreeEntity) trees++;
+						log("SHOW after: logs standing " + left + " log items " + items + " falling entities " + trees);
+						check(left == 0 && trees == 0 && items > 0, "SHOW 结束：车道上无残留原木 / 悬空树、倒树实体都已结算成掉落物（原木掉落 " + items + "）");
+						synchronized (tanks) {
+							for (Tank t : tanks) if (t.body != null) t.body.discard();
+							tanks.clear();
+						}
+					});
+					go(want("RELOAD") ? "RELOAD_BUILD" : want("PERF") ? "PERF_BUILD" : "DONE");
+				}
+			}
+			case "RELOAD_BUILD" -> {
+				if (since() == 1) server(mc, l -> {
+					int x = -80, z = -80;
+					plant(l, TreeFeatures.MEGA_SPRUCE, x, z, 42);
+					reloadBox = new AABB(x - 30, ground - 3, z - 30, x + 30, ground + 40, z + 30);
+					reloadTreeLogs = countLogs(l, reloadBox);
+					log("RELOAD tree logs " + reloadTreeLogs);
+				});
+				if (since() == 20) cam(mc, -80 - 22, ground + 10, -80 - 4, -80f, 15f);
+				if (since() == 40) server(mc, l -> {
+					BlockPos hit = new BlockPos(-80, ground + 1, -80);
+					String r = TreeFellService.fellAt(l, hit, 0.0, 6.0, -79.5, -80.05, 60000, false, null, null, l.getServer().getTickCount());
+					log("RELOAD fell " + r);
+				});
+				if (since() == 52) server(mc, l -> {
+					for (Entity en : l.getAllEntities()) if (en instanceof FallingTreeEntity ft) {
+						reloadAgeBefore = ft.age();
+						int snap = 0;
+						for (int i = 0; i < ft.cellCount(); i++) if (ft.part(i) == TreePart.LOG) snap++;
+						int world = countLogs(l, reloadBox);
+						log("RELOAD before save: age " + ft.age() + " land " + ft.landTick() + " snapshot logs " + snap + " world logs " + world);
+						check(snap + world == reloadTreeLogs && ft.landTick() < 0, "RELOAD 倒到一半：快照原木 " + snap + " + 世界原木 " + world + " = 原来 " + reloadTreeLogs);
+					}
+				});
+				if (since() == 56) {
+					shot(mc, "reload_before");
+					log("RELOAD save & quit");
+					mc.level.disconnect();
+					mc.clearLevel(new GenericDirtMessageScreen(Component.literal("saving")));
+					go("RELOAD_REJOIN");
+				}
+			}
+			default -> {}
+		}
+	}
+
+	/** 退回标题后重进世界（clientTick 在没有世界时不跑：单独挂在 RenderTick 上）。 */
+	@SubscribeEvent
+	public static void renderTick(TickEvent.RenderTickEvent e) {
+		if (!ON || e.phase != TickEvent.Phase.END) return;
+		Minecraft mc = Minecraft.getInstance();
+		if (phase.equals("RELOAD_REJOIN") && mc.level == null && mc.getSingleplayerServer() == null && !(mc.screen instanceof net.minecraft.client.gui.screens.LevelLoadingScreen)) {
+			go("RELOAD_LOADING");
+			log("RELOAD reopening world");
+			mc.createWorldOpenFlows().loadLevel(new TitleScreen(), "tree");
+		}
+		if (phase.equals("RELOAD_LOADING") && mc.level != null && mc.player != null) {
+			go("RELOAD_CHECK");
+		}
+		if (phase.equals("RELOAD_CHECK")) reloadCheck(mc);
+		if (phase.startsWith("PERF")) perf(mc);
+		if (phase.equals("DONE")) done(mc);
+	}
+
+	static int rcStep = 0;
+	static long rcT0;
+
+	static void reloadCheck(Minecraft mc) {
+		if (rcStep == 0) {
+			rcT0 = System.currentTimeMillis();
+			rcStep = 1;
+			mc.options.hideGui = true;
+		}
+		long dt = System.currentTimeMillis() - rcT0;
+		if (rcStep == 1 && dt > 500) {
+			rcStep = 2;
+			server(mc, l -> {
+				int found = 0;
+				l.getChunkAt(new BlockPos(-80, ground, -80));   // 台架：确保那一格区块已载入（实体随区块载入）
+				for (Entity en : l.getAllEntities()) if (en instanceof FallingTreeEntity ft) {
+					found++;
+					log("RELOAD after rejoin: age " + ft.age() + " land " + ft.landTick());
+					check(ft.age() >= reloadAgeBefore, "RELOAD 重进后实体接着倒（age " + ft.age() + " ≥ 存档前 " + reloadAgeBefore + "）");
+				}
+				check(found == 1, "RELOAD 重进后倒下的树实体还在且只有一个（" + found + "）");
+			});
+			shot(mc, "reload_after");
+		}
+		if (rcStep == 2 && dt > 16000) {
+			rcStep = 3;
+			server(mc, l -> {
+				int world = countLogs(l, reloadBox), items = countLogItems(l, reloadBox), left = 0;
+				for (Entity en : l.getAllEntities()) if (en instanceof FallingTreeEntity) left++;
+				log("RELOAD settled: world logs " + world + " log items " + items + " entities " + left);
+				check(left == 0 && world + items == reloadTreeLogs, "RELOAD 结算后 世界原木 " + world + " + 掉落原木 " + items + " = 原来 " + reloadTreeLogs + "（不丢不复制）");
+			});
+			phase = want("PERF") ? "PERF_BUILD" : "DONE";
+			phaseStart = ct;
+			pStep = 0;
+		}
+	}
+
+	// ---------------- 性能 ----------------
+	static int pStep = 0;
+	static long pT0;
+	static final String[] MODES = {"ours", "perblock", "instant"};
+	static final int[] FIELD_X = {120, 260, 400};
+	static int mode = 0;
+	static int fpsMark, shots;
+
+	static void perf(Minecraft mc) {
+		long now = System.currentTimeMillis();
+		if (pStep == 0) {
+			pStep = 1;
+			pT0 = now;
+			mc.options.hideGui = true;
+			int fx = FIELD_X[mode];
+			cam(mc, fx + 10, ground + 26, -26, -20f, 38f);
+			server(mc, l -> {
+				int n = 0;
+				ResourceKey<ConfiguredFeature<?, ?>>[] kinds = new ResourceKey[]{TreeFeatures.OAK, TreeFeatures.BIRCH, TreeFeatures.SPRUCE, TreeFeatures.FANCY_OAK};
+				for (int i = 0; i < 20; i++) for (int j = 0; j < 20; j++) {
+					int x = fx + i * 3 + (j % 2), z = j * 3;
+					n += plant(l, kinds[(i * 7 + j * 3) % kinds.length], x, z, 1000 + i * 31 + j);
+				}
+				log("PERF field " + MODES[mode] + " planted " + n + "/400 at x " + fx);
+			});
+		}
+		if (pStep == 1 && now - pT0 > 8000) {   // 林子种好、区块渲染跟上后量 6 s 空闲基线
+			pStep = 2;
+			pT0 = now;
+			synchronized (tickNs) {
+				tickNs.clear();
+			}
+			fpsMark = fps.size();
+			recordTicks = true;
+		}
+		if (pStep == 2 && now - pT0 > 6000) {
+			pStep = 3;
+			pT0 = now;
+			report("idle " + MODES[mode]);
+			fpsMark = fps.size();
+			int fx = FIELD_X[mode];
+			server(mc, l -> {
+				synchronized (tanks) {
+					for (int k = 0; k < 4; k++) {
+						Tank t = new Tank("perf_" + k, fx + k * 15, -10, ground, 10.0, 40000);
+						t.mode = MODES[mode];
+						spawnBody(l, t);
+						tanks.add(t);
+					}
+				}
+			});
+			if (mode == 0) log("TIMES perf_start " + now);
+		}
+		if (pStep == 3 && shots < (now - pT0) / 4000 && shots < 3) {
+			shots++;
+			shot(mc, "perf_" + MODES[mode] + "_" + shots * 4);
+		}
+		if (pStep == 3 && now - pT0 > 15000) {
+			if (mode == 0) log("TIMES perf_end " + now);
+			int fellsTotal = 0;
+			synchronized (tanks) {
+				for (Tank t : tanks) fellsTotal += t.fells;
+			}
+			report("crush " + MODES[mode] + " fells " + fellsTotal + " maxFallingEntities " + maxFalling);
+			recordTicks = false;
+			maxFalling = 0;
+			server(mc, l -> {
+				synchronized (tanks) {
+					for (Tank t : tanks) if (t.body != null) t.body.discard();
+					tanks.clear();
+				}
+			});
+			mode++;
+			pStep = 0;
+			shots = 0;
+			if (mode >= MODES.length) {
+				phase = "DONE";
+			}
+		}
+	}
+
+	static void report(String what) {
+		long[] a;
+		synchronized (tickNs) {
+			a = tickNs.stream().mapToLong(Long::longValue).toArray();
+			tickNs.clear();
+		}
+		java.util.Arrays.sort(a);
+		double avg = a.length == 0 ? 0 : java.util.Arrays.stream(a).average().orElse(0) / 1e6;
+		double p95 = a.length == 0 ? 0 : a[(int) (a.length * 0.95)] / 1e6, max = a.length == 0 ? 0 : a[a.length - 1] / 1e6;
+		List<Integer> fs = fps.subList(Math.min(fpsMark, fps.size()), fps.size());
+		double favg = fs.stream().mapToInt(Integer::intValue).average().orElse(0);
+		int fmin = fs.stream().mapToInt(Integer::intValue).min().orElse(0);
+		long[] st = TreeFellService.stats();
+		long rn = com.yourname.radaraddon.vehicle.tree.client.FallingTreeRenderer.statNanos, rc = com.yourname.radaraddon.vehicle.tree.client.FallingTreeRenderer.statCalls;
+		long rq = com.yourname.radaraddon.vehicle.tree.client.FallingTreeRenderer.statQuads;
+		com.yourname.radaraddon.vehicle.tree.client.FallingTreeRenderer.statNanos = 0;
+		com.yourname.radaraddon.vehicle.tree.client.FallingTreeRenderer.statCalls = 0;
+		com.yourname.radaraddon.vehicle.tree.client.FallingTreeRenderer.statQuads = 0;
+		int frames = fs.stream().mapToInt(Integer::intValue).sum();
+		log("PERF " + what + " ticks " + a.length + " mspt avg " + f(avg) + " p95 " + f(p95) + " max " + f(max) + " | fps avg " + f(favg) + " min " + fmin
+				+ " | treeRender calls " + rc + " msTotal " + f(rn / 1e6) + " msPerFrame " + f(frames == 0 ? 0 : rn / 1e6 / frames) + " quadsPerCall " + (rc == 0 ? 0 : rq / rc)
+				+ " | fellService fells " + st[0] + " cells " + st[1] + " msTotal " + f(st[2] / 1e6) + " settled " + st[3]);
+	}
+
+	static boolean finished;
+
+	static void done(Minecraft mc) {
+		if (finished) return;
+		finished = true;
+		log("TREE_TEST done: " + pass + " pass, " + fail + " fail");
+		mc.stop();
+	}
+}

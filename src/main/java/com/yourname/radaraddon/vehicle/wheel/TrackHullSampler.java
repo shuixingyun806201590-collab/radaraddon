@@ -50,8 +50,35 @@ public final class TrackHullSampler {
 		ind.setHullFace(shape == null || pose == null ? null : TrackHullFace.sample(shape, pose, new TrackCrushLevel(sl), System.nanoTime()));
 		// GT-1 R3 巨型履带推平软方块（树叶等，TrackFoliage）：车身贴着的 + 运动方向前方的，不看速度 / 厚度；R4 碰到车身的树整棵推倒；拆法同碾压（不掉落）
 		if (shape != null && pose != null && ind.giantTrack()) {
-			for (int[] c : TrackFoliage.cells(new TrackCrushLevel(sl), shape.extent, shape.fx, shape.fz, pose)) sl.destroyBlock(new BlockPos(c[0], c[1], c[2]), false);
+			TrackCrushLevel lv = new TrackCrushLevel(sl);
+			java.util.List<int[]> cells = TrackFoliage.cells(new TrackCrushLevel(sl), shape.extent, shape.fx, shape.fz, pose);
+			// TC-1：树干 / 天然树叶先交倒树（整棵带动画倒下，树冠随树走），倒不了 / 不是天然树的照 R3 / R4 原样拆
+			long tick = sl.getServer().getTickCount();
+			for (int pass = 0; pass < 2; pass++) {
+				for (int[] c : cells) {
+					int part = lv.part(c[0], c[1], c[2]);
+					// 第一遍只看树干；第二遍不再碰树干（第一遍倒不了的已经照原样拆了，还在的是预算满了、下一 tick 再推）
+					if ((pass == 0) != (part == com.yourname.radaraddon.vehicle.tree.TreePart.LOG)) continue;
+					if (part == com.yourname.radaraddon.vehicle.tree.TreePart.NONE) continue;  // 前面推倒的树已经带走了
+					if (pass == 0 || part == com.yourname.radaraddon.vehicle.tree.TreePart.LEAF) {
+						int[] trunk = part == com.yourname.radaraddon.vehicle.tree.TreePart.LOG ? c
+								: com.yourname.radaraddon.vehicle.tree.TreeScan.trunkOf(lv, c[0], c[1], c[2]);
+						if (trunk != null && fellGiant(sl, lv, pose, trunk, tick)) continue;
+						if (lv.part(c[0], c[1], c[2]) == com.yourname.radaraddon.vehicle.tree.TreePart.NONE) continue;
+					}
+					sl.destroyBlock(new BlockPos(c[0], c[1], c[2]), false);
+				}
+			}
 		}
+	}
+
+	/** TC-1 巨型履带推树：车重心速度为推向、碰到那格为接触点；推倒了（或预算用完、这一 tick 先留着）→ true。 */
+	static boolean fellGiant(ServerLevel sl, TrackCrushLevel lv, WheelBodyState pose, int[] trunk, long tick) {
+		WheelVec v = pose.vel();
+		String r = com.yourname.radaraddon.vehicle.tree.TreeFellService.fellAt(sl, new BlockPos(trunk[0], trunk[1], trunk[2]), v.x, v.z,
+				trunk[0] + 0.5, trunk[2] + 0.5, pose.mass(), true, lv::guardedOrShip,
+				(p, st) -> com.yourname.radaraddon.campaign.CampaignScars.noteBreak(sl, p, st), tick);
+		return r.startsWith("fell") || r.equals("budget");
 	}
 
 	/** 船坞外框里有碰撞箱的方块 → 船形；太大 / 哪个区块没加载 → null。 */

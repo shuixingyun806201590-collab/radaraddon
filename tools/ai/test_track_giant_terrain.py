@@ -707,7 +707,7 @@ def main():
         stub.write_text("package com.yourname.radaraddon.vehicle.wheel;\nfinal class GiantGeom {\n static final double T = %s;\n}\n" % t, encoding="utf-8")
         h = Path(folder) / "GiantTerrainProbe.java"
         h.write_text(SOURCE, encoding="utf-8")
-        r = subprocess.run([javac, "-encoding", "UTF-8", "-nowarn", "-d", folder, *[str(SRC / f"{n}.java") for n in PURE], str(stub), str(h)],
+        r = subprocess.run([javac, "-encoding", "UTF-8", "-nowarn", "-d", folder, *[str(SRC / f"{n}.java") for n in PURE], *map(str, test_track_crush.TREE_SOURCES), str(stub), str(h)],
                            capture_output=True, text=True)
         if r.returncode != 0:
             print(r.stdout + r.stderr)
