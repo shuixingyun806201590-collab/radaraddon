@@ -1,0 +1,44 @@
+package com.yourname.radaraddon.para;
+
+import com.yourname.radaraddon.crew.CrewRules;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.living.LivingAttackEvent;
+import net.minecraftforge.event.entity.living.LivingDeathEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+/**
+ * PA-1 forge-bus events: boarding orders driven at server tick END (after entity ticks, so a carrier is moved after VS moved
+ * the plane - same as CREW routes); the environmental-damage guard while riding a carrier through the cabin (a hull block
+ * brushing the head would otherwise suffocate him: the crew seat guard does not cover the carrier); death ends an order;
+ * stop clears the memory-only orders. Top-level.
+ */
+@Mod.EventBusSubscriber(modid = "radaraddon", bus = Mod.EventBusSubscriber.Bus.FORGE)
+public final class ParaEvents {
+    private ParaEvents() {}
+
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public static void onServerTick(TickEvent.ServerTickEvent e) {
+        if (e.phase == TickEvent.Phase.END) ParaBoarding.tickEnd(e.getServer());
+    }
+
+    @SubscribeEvent
+    public static void onAttack(LivingAttackEvent e) {
+        if (!(e.getEntity().getVehicle() instanceof ParaCarrierEntity)) return;
+        String type = e.getSource().typeHolder().unwrapKey().map(k -> k.location().toString()).orElse(null);
+        if (CrewRules.immuneWhileSeated(type)) e.setCanceled(true);
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onDeath(LivingDeathEvent e) {
+        if (e.getEntity() instanceof ParatrooperEntity t && t.level() instanceof ServerLevel level) ParaBoarding.forget(level, t.getUUID());
+    }
+
+    @SubscribeEvent
+    public static void onStopped(ServerStoppedEvent e) {
+        ParaBoarding.clear();
+    }
+}

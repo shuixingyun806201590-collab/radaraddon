@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：可开工（Fable 复核 K1–K4 ✓，§8.6；N1–N3 文字更正已改，代码审查时核）
+- 状态：第 3 步进行中——实体 / 运兵座 / 指令 / 渲染已做，容器验收 5、6、7、12、13、14 已验；8、9、11（容器部分）待跑（§6.3）
 - 来源：策划卡 [PL-021](../plans/PL-021-paratrooper-npc-20261117.md)（7.0–7.4 已拍板：D-A2 另做兵种、D-A5 全用指令、D-A6 外观自己画、D-A7 无玩家上限、D-A11 走不进不上机只提示、D-A12 机舱内载体 + 走路动画）；小样 [PA-0](2026-11-17-para-p0-spike.md)、技术卡 [TK-019](../../../工作经验/tech/TK-019-npc-walk-on-vs-hull.md)
 - 执行：CREW 会话（Claude Opus 5.5 / 高）；允许替代：无
 - 准入：推送 GitHub ✅；TK-017 容器真 Forge 47.2.0 + VS 2.3.0-beta.10 + Create 0.5.1.j ✅（测试模组）；整模组编译 ❌ → Grok
@@ -109,6 +109,24 @@
 - reload（`logs/pa1-spike-reload.txt`，同一存档）：**K1 过**——读档后村民 3、载体 1，C 仍骑在载体上；**K4 / N1 过**——无人驱动，40 刻后 `[PARA] ... released ... orphan`，C 落在世界坐标 (11.5, -59.0, 4.5)（机舱地板），`inWorld=true`；A、B 仍坐着。
 - 结论：3.4-2 小样通过，按方案 (a) 继续第 3 步。
 - 11-17 共享胶水（CREW-P1b R4）：快照与开门改用共享 `hullwalk/mc/HullSnapshot`、`HullDoorOps`（只认原版木门 / 木活板门，别的模组的门当墙），本分支删掉 `para/ParaSnapshot`、`ParaDoors`；共享提交从 `feat/crew-p1b-board-route@58d4a6830` cherry-pick。
+
+### 6.3 第 3 步：实体 / 运兵座 / 指令 / 渲染 + 容器场景（容器真游戏已验 5、6、7、12、13、14；8、9、11 部分待验；整模组编译 → Grok）
+- 新类（全顶层）：`para/ParatrooperEntity`（`PathfinderMob`，NBT 新键 `ParaOwner` / `ParaState`；胸甲栏按 ID `radaraddon:parachute` 取 T-5，不编译期引用 `parachute/*`；掉落率 0）、`ParaFollowGoal`（世界点跟随 6 / 3 / 32 m，骑乘或登机中不跟）、`ParaBoardGoal`（世界段：包围盒加宽绕行角点 + 近机身 12 m 内直线转向，远处原版寻路）、`ParaBoarding`（登 / 下机单、分刻规划、载体驱动、回落）、`ParaOrder`、`ParaEvents`（刻 END 驱动；骑载体期间环境伤害免疫同座位规则；死亡丢单；停服清表）、`ParaCommands`（`/radar_para spawn|board|unboard|status|clear`，权限 2）；客户端 `ParatrooperModel` / `ParatrooperRenderer` / `ParaVillagerHeadLayer`，贴图生成 `tools/ai/para/gen_paratrooper_texture.py`（钢盔 + 帽檐 + 下颏带、跳伞服斜口袋、网带弹袋、侧袋裤、系带伞兵靴；T-5 走 PC-7 `T5PackHumanoidLayer`）。
+- 新 ID / 资源（只加）：方块 + 物品 `radaraddon:troop_seat`（`CrewSeatBlock(ROLE_OTHER)`，长椅式模型、帆布贴图、掉落表），实体 `radaraddon:paratrooper`；语言键 19 条（`para.radaraddon.*`、方块 / 实体名）。`CrewContent` 只在 `SEAT_BE` 有效方块里追加 `TROOP_SEAT`（K15）。协议 / 通道未改；`parachute/*` 零改动。
+- 设计内的实现取舍（照卡 3.2，写明以便审查）：
+  - 下机路线 = 登机路线倒走（动作取反）：容器首跑上层两人“机舱里走不到”——正向搜索从上层地板走不进梯顶活板门格；登机方向已证可走，倒走必可走。
+  - K7 间隔：在**目标格**量与前车距离（不是量自己）；已在迈步的载体占住它要进的格（两条路线汇合不同时起步）；同距时“正在离开我目标格的那辆”算前车，否则先上载体者先走；外站点 / 起身座位 1.5 格内有载体就等；等前车上限 `ParaRules.GAP_WAIT_MAX` = 200 t（只防迎面互等，触发时记日志）。
+  - K4：载体生成即记世界点（容器：删船时载体才 1 刻、`ParaLastWorld` 还空，伞兵留在船坞坐标）；登机单另记最后世界点，`end()` 收尾时仍在船坞坐标的一律落到该点。
+  - 客户端：上载体时世界点 → 船坞点跳几千万格，载体 `positionRider` 同步旧坐标、伞兵 `lerpTo` 远跳直接到位；另有约 1/600 帧客户端位置既不是世界点也不是船坞点（x≈1.7e6，根因未查明），渲染器在“离载体船坞点与世界点都 > 16 格”时不画该帧，探针单独计数（未知根因，不写成定论）。
+- 容器场景（驱动 `tools/ai/para/realvs/ParaP1Board.java.txt`，`-Dpara.board=main|delete|steal`；日志 `tools/ai/para/logs/pa1-board-*.log`（驱动）/ `*-server.log`（`[PARA]` 行）；截图 `tools/ai/para/realvs/pa1_trooper_front.png` / `_side.png` / `pa1_seated.png`；录像 `tools/ai/para/realvs/video/pa1-board-{main,delete,steal}.mp4`）：
+  - 验收 5（main）：机舱 6 运兵座（下 4 上 2）、转角、橡木尾门、敞开侧门、梯 + 木活板门、地板半砖；`spawn 6` 刷在离尾门最远一侧 → `board` 6 人全出发 → **6/6 坐下 13.3 s**（各人 5.6–13.3 s，上层两人经爬梯开舱口）；机身段任意两人最小间距 **1.60**（登机段）；同时在载体上最多 4 人；客户端探针：载体上 500–660 帧，画到机舱外 **0** 帧（不一致帧见上）；逐刻 |x|、|z| < 2.7e7 无越界。
+  - 验收 6：`unboard` → 5/5（第 6 人已在验收 7 死）**全部站到机外，8.6 s**，上层两人倒走爬梯下来；下机段最小间距 1.41（在座位上等着起身的人旁边斜着走过，不是前后车）；之后两处门口内侧砌石头再 `board` → 5 人全部“机舱里走不到座位，不上机”，登机单 0、载体 0。
+  - 验收 7：坐着时把 (9,1,1) 运兵座设空气 → 该伞兵死（P1 机制：座椅实体 20 t 查一次、连续 2 次不在判死）；其余仍坐着。
+  - 验收 12（steal，5 人 6 座）：第一批在路上再 `board` → 派出 0（不重复分座）；一个村民先坐上被预约的 (6,1,1) → 那名伞兵在座位前 `sit` 失败 → **改派**到 (9,1,1) 坐下（`seat taken: re-routed`）；6 人 6 座版（上一跑）无空座 → 下机提示“座位被占、没有别的空运兵座”。都不留在载体上。
+  - 验收 13（delete）：机身段 2 个载体时删船 → 6 人全活、全在世界点、登机单 0、载体 0，逐刻断言无越界（修前首跑有一人留在船坞坐标，见上 K4）。
+  - 验收 14：路线全部绕开地板半砖 (8,1,3)；木活板门舱口在路线上被打开并通过。
+  - 离线：`test_para_route.py` **135/135**、`test_crew_rules.py` 206/206（含层契约、TAOV 桩 7/7）。
+- 待验 / 未做：验收 8（滑行中）、9（存档退出再进 / 区块卸载）本步未跑；验收 11 只在代码与离线规则层（`spawnCode` 已测），容器未跑 `spawn 17` / 非管理员。T-5 背包在测试台用空壳层（测试台不带 `parachute/*`），整模组才画。游戏内检查项照第 4 段。
 
 ## 7 风险与未知
 - 载体乘客的走路动作要在渲染器里由载体同步数据驱动；原版骑乘会把腿摆成坐姿，需在 `setupAnim` 前覆盖 `riding`（不影响 PC-7 的悬挂姿势：挂伞时不骑载体）。

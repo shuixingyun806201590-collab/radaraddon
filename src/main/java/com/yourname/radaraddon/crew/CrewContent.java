@@ -67,7 +67,9 @@ public final class CrewContent {
             h.register(id("crew_roster"), ROSTER);
         });
         e.register(Registries.BLOCK_ENTITY_TYPE, h -> {
-            SEAT_BE = BlockEntityType.Builder.of(CrewSeatBlockEntity::new, SEAT_DRIVER, SEAT_GUNNER, SEAT_COMMANDER).build(null);
+            // PA-1 (card 3.1, the one allowed change to crew/*): the troop seat shares this block entity type (same id)
+            SEAT_BE = BlockEntityType.Builder.of(CrewSeatBlockEntity::new, SEAT_DRIVER, SEAT_GUNNER, SEAT_COMMANDER,
+                    com.yourname.radaraddon.para.ParaContent.TROOP_SEAT).build(null);
             h.register(id("crew_seat"), SEAT_BE);
         });
         e.register(Registries.ENTITY_TYPE, h -> {

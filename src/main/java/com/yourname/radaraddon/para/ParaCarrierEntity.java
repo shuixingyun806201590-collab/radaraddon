@@ -66,7 +66,7 @@ public class ParaCarrierEntity extends Entity {
         return lastWorld == null ? null : lastWorld.clone();
     }
 
-    void rememberWorld(Vec3 w) {
+    public void rememberWorld(Vec3 w) {
         if (w != null && ParaRules.inWorld(w.x, w.z)) lastWorld = new double[]{w.x, w.y, w.z};
     }
 
@@ -97,6 +97,21 @@ public class ParaCarrierEntity extends Entity {
         return 0;
     }
 
+    /**
+     * Getting on, the rider jumps from a world point to the carrier's shipyard point (millions of blocks): his old position
+     * must jump with him or the client draws one frame lerped half way between the two (container probe 11-17: one frame
+     * 2.9e6 blocks off).
+     */
+    @Override
+    protected void positionRider(Entity passenger, Entity.MoveFunction move) {
+        super.positionRider(passenger, move);
+        if (passenger.position().distanceToSqr(passenger.xOld, passenger.yOld, passenger.zOld) > 256) {
+            passenger.xo = passenger.xOld = passenger.getX();
+            passenger.yo = passenger.yOld = passenger.getY();
+            passenger.zo = passenger.zOld = passenger.getZ();
+        }
+    }
+
     @Override
     protected boolean canAddPassenger(Entity passenger) {
         return getPassengers().isEmpty();
@@ -124,6 +139,12 @@ public class ParaCarrierEntity extends Entity {
 
     @Override
     public boolean hurt(DamageSource source, float amount) {
+        return false;
+    }
+
+    /** The rider walks / climbs on it through the cabin: never the vanilla sitting pose. */
+    @Override
+    public boolean shouldRiderSit() {
         return false;
     }
 

@@ -17,6 +17,8 @@ public final class ParaRules {
     public static final int ROUTE_NODES = 20000, ROUTES_PER_TICK = 4;
     /** carrier speed in cells per tick on the level and on a ladder; gap kept to the carrier ahead (K7). */
     public static final double CARRIER_SPEED = 0.15, CLIMB_SPEED = 0.1, CARRIER_GAP = 1.5;
+    /** K7: longest wait behind a carrier before going on anyway (two carriers meeting head-on must not lock up). */
+    public static final long GAP_WAIT_MAX = 200;
     /** queue points along an entry's outward normal (K7), arrival radius at a station, margin around the hull (K2). */
     public static final double QUEUE_STEP = 1.5, ARRIVE = 1.0, DETOUR_MARGIN = 2.0;
     /** world leg time limit, counting only ticks while the plane is not moving (K9). */
