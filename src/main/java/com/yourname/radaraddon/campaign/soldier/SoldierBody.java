@@ -1,0 +1,41 @@
+package com.yourname.radaraddon.campaign.soldier;
+
+import net.minecraft.world.entity.PathfinderMob;
+
+/**
+ * SOLDIER-4D1 (PL-022): a soldier as the brain, the guns and the damage rules see it - whichever entity it is (SiegeSoldier now,
+ * the player's soldier in SOLDIER-4D2). Kind, side, squad and member are read each time (the goal is built in the Mob's
+ * constructor, before a spawn sets them). Top-level (project rule).
+ */
+public interface SoldierBody {
+    PathfinderMob mob();
+
+    int kind();
+
+    /** SoldierSide ENEMY / FRIENDLY. */
+    int side();
+
+    int squad();
+
+    int member();
+
+    boolean hasGoal();
+
+    double goalX();
+
+    double goalZ();
+
+    boolean recentlyHurt();
+
+    boolean hitDirectlySince(int ticks);
+
+    void shout(int line, long now);
+
+    void setSoldierPose(int pose);
+
+    /** CampaignSource value its rounds carry; 0 = none (SoldierSide.stamp). */
+    long stamp();
+
+    /** Who it belongs to: squads, memory, the way out of a tank's path, sightings (SiegeGroup for the campaign's soldiers). */
+    SoldierGroup group();
+}

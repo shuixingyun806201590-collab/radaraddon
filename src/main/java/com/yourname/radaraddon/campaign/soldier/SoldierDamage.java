@@ -30,7 +30,8 @@ public final class SoldierDamage {
     private SoldierDamage() {}
 
     /** The soldier's damage source for a player; the vanilla mob attack if the data pack entry is missing (logged once). */
-    public static DamageSource source(ServerLevel l, SiegeSoldier s) {
+    public static DamageSource source(ServerLevel l, SoldierBody soldier) {
+        var s = soldier.mob();
         var reg = l.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolder(SHOT);
         if (reg.isPresent()) return new DamageSource(reg.get(), s);
         if (!warned) { warned = true; RadarAddonMod.LOGGER.warn("[Siege] damage type {} missing: soldier rounds fall back to mob attack (armour counts)", SHOT.location()); }
@@ -46,7 +47,8 @@ public final class SoldierDamage {
     public static void attack(LivingAttackEvent e) {
         if (!(e.getEntity() instanceof Player p) || !(p.level() instanceof ServerLevel l)) return;
         DamageSource d = e.getSource();
-        if (isShot(d) || !(d.getEntity() instanceof SiegeSoldier s) || FarCoordEntityGuard.isForgeFakePlayer(p)) return;
+        // SOLDIER-4D1: the player table is the campaign's (ENEMY) soldiers' only; the player's own soldiers come with SOLDIER-4D2
+        if (isShot(d) || !(d.getEntity() instanceof SoldierBody s) || s.side() != SoldierSide.ENEMY || FarCoordEntityGuard.isForgeFakePlayer(p)) return;
         Entity direct = d.getDirectEntity();
         if (direct == null || !direct.getClass().getName().startsWith("ewewukek.musketmod")) return;
         e.setCanceled(true);

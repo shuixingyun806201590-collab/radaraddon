@@ -52,17 +52,18 @@ public final class SoldierThreatEvents {
 
     /** The campaign's own fire: a soldier, or a round stamped CampaignSource. */
     static boolean own(Entity e) {
-        return e != null && SoldierThreats.ownSource(e instanceof SiegeSoldier, e.getPersistentData().contains("CampaignSource"));
+        // SOLDIER-4D1: SoldierSide.own for the campaign's (ENEMY) listeners - a soldier of ours, or a stamped round, as before
+        return e != null && SoldierSide.own(SoldierSide.ENEMY, e instanceof SoldierBody b ? b.side() : SoldierSide.NONE, e.getPersistentData().contains("CampaignSource"));
     }
 
     /** Each second for a squad with members: a player hull low and close over its leader starts / extends the aircraft duck. */
-    static void air(ServerLevel l, SoldierSquad q, Collection<SiegeSoldier> members, long now) {
+    static void air(ServerLevel l, SoldierSquad q, Collection<? extends SoldierBody> members, long now) {
         q.duck.expire(now);
-        SiegeSoldier lead = null;
-        for (SiegeSoldier s : members) if (s.isAlive() && (lead == null || s.member < lead.member)) lead = s;
+        SoldierBody lead = null;
+        for (SoldierBody s : members) if (s.mob().isAlive() && (lead == null || s.member() < lead.member())) lead = s;
         if (lead == null || now < q.duck.airCoolUntil && q.duck.kind != SoldierThreats.AIR) return;
-        double lx = lead.getX(), lz = lead.getZ();
-        var a = CampaignCiws.pickAir(l, lead.getEyePosition(), 0L, SoldierThreats.AIR_PICK, aim -> {
+        double lx = lead.mob().getX(), lz = lead.mob().getZ();
+        var a = CampaignCiws.pickAir(l, lead.mob().getEyePosition(), 0L, SoldierThreats.AIR_PICK, aim -> {
             Object raw = VS2ReflectionHelper.getLoadedShipById(l, aim.shipId());
             AABB box = raw == null ? null : VS2ReflectionHelper.getShipAABB(raw);
             if (box == null || !Double.isFinite(box.minY)) return false;

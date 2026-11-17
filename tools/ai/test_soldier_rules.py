@@ -10,7 +10,7 @@ PKG = "src/main/java/com/yourname/radaraddon/campaign"
 PURE = ["SoldierKind", "SoldierPose", "SoldierGun", "SoldierShot", "SoldierContact", "SoldierTargets", "SoldierSense", "SoldierBrain",
         "SoldierGround", "SoldierCover", "SoldierYield", "SoldierPathBudget", "SoldierSquads", "SoldierRoster",
         "SoldierReach", "SoldierObjective", "SoldierSquad", "SoldierStuck", "SoldierSearch", "SoldierPatrol", "SoldierDuel", "SoldierRocket",
-        "SoldierShout", "SoldierThreats", "SoldierDuck", "SoldierRoof"]
+        "SoldierShout", "SoldierThreats", "SoldierDuck", "SoldierRoof", "SoldierSide"]
 
 # (file under campaign/, old text, new text, section that must fail)
 MUTANTS = [
@@ -47,6 +47,12 @@ MUTANTS = [
     ("soldier/SoldierSquad.java", "return now <= boundingUntil && boundTeam >= 0 && team(member) != boundTeam;", "return now <= boundingUntil;", "soldier4a"),
     ("soldier/SoldierThreats.java", "!(duckKind == AIR && antiAir)", "true", "soldier4a"),
     ("soldier/SoldierShout.java", "return line == MOVING ? COVERING : NONE;", "return NONE;", "soldier4a"),
+    # SOLDIER-4D1
+    ("soldier/SoldierSide.java", "if (targetSide == FRIENDLY) return sourceSide == FRIENDLY;", "if (targetSide == FRIENDLY) return sourceSide == ENEMY || stamped;", "soldier4d1"),
+    ("soldier/SoldierSide.java", "if (listenerSide == ENEMY) return sourceSide == ENEMY || stamped;", "if (listenerSide == ENEMY) return sourceSide == ENEMY;", "soldier4d1"),
+    ("soldier/SoldierSide.java", "return side == ENEMY ? SOURCE - Math.max(0, town) : 0L;", "return SOURCE - Math.max(0, town);", "soldier4d1"),
+    ("soldier/SiegeGroup.java", "return SiegeInfantry.searchOf(of(b).town());", "return SiegeInfantry.search(of(b).town());", "soldier4d1"),
+    ("soldier/SiegeSoldier.java", "return SoldierSide.immune(SoldierSide.ENEMY, from, stamped);", "return stamped;", "soldier4d1"),
 ]
 
 

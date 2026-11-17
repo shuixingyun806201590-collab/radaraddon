@@ -21,7 +21,7 @@ import java.lang.reflect.Method;
  * Only names Musket Mod itself defines are reflected (its constructor, setVelocity, damage, setDropReduction, setPelletCount, Config,
  * MusketMod.sendSmokeEffect); vanilla calls go through the vanilla types so they stay remapped. Its damage for a non-player owner
  * is scaled by Config.mobDamageMultiplier (0.5 by default): the soldier's damage is divided by it so the balance stays
- * SoldierKind.DAMAGE at the muzzle. Friendly rounds never hurt another soldier (SiegeSoldier.friendly: the owner is a soldier).
+ * SoldierKind.DAMAGE at the muzzle. Friendly rounds never hurt another soldier (SiegeSoldier.friendly / SoldierSide.immune: the owner is a soldier of the side).
  * Server thread. Top-level.
  */
 public final class SoldierMusket {
@@ -62,7 +62,8 @@ public final class SoldierMusket {
      * Fires one Musket Mod bullet from {@code from} along {@code dir} (unit, already scattered) carrying {@code dmg} at the muzzle;
      * plays its musket shot and smoke. False when it could not (the caller falls back to its own round).
      */
-    static boolean fire(ServerLevel l, SiegeSoldier s, Vec3 from, Vec3 dir, float dmg, float volume, float pitch) {
+    static boolean fire(ServerLevel l, SoldierBody soldier, Vec3 from, Vec3 dir, float dmg, float volume, float pitch) {
+        var s = soldier.mob();
         if (!on()) return false;
         try {
             Entity b = (Entity) ctor.newInstance(l);
@@ -73,7 +74,7 @@ public final class SoldierMusket {
             damage.setFloat(b, mul > 0.05f ? dmg / mul : dmg);
             setDropReduction.invoke(b, 0f);
             setPelletCount.invoke(b, 1);
-            b.getPersistentData().putLong("CampaignSource", SoldierFire.SOURCE - Math.max(0, s.town()));
+            if (soldier.stamp() != 0) b.getPersistentData().putLong("CampaignSource", soldier.stamp());
             if (!l.addFreshEntity(b)) return false;
             l.playSound(null, from.x, from.y, from.z, com.yourname.radaraddon.bread.init.MianbaosModernwarfareModSounds.MUSKET_FIRE.get(), SoundSource.HOSTILE, volume, pitch);
             smoke.invoke(null, l, from, dir);

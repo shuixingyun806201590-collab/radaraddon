@@ -39,29 +39,31 @@ import java.util.Random;
  */
 public final class SoldierFire {
     /** Campaign-side stamp on the soldier's missile (CampaignCombat / CampaignBases never intercept a stamped round; resolves to no unit). */
-    static final long SOURCE = -870000L;
+    static final long SOURCE = SoldierSide.SOURCE;
     private static final long SEEKER_RACK = 0x534f4c4449455200L;   // "SOLDIER"
     static final float[] PITCH = {1.25f, 1.0f, 0.7f, 1.0f, 1.0f}, VOLUME = {1.6f, 2.0f, 2.6f, 2.0f, 2.0f};
 
     private SoldierFire() {}
 
     /** Muzzle point: eye height less a little, a little ahead along the aim. */
-    static Vec3 muzzle(SiegeSoldier s, Vec3 aim) {
+    static Vec3 muzzle(SoldierBody soldier, Vec3 aim) {
+        var s = soldier.mob();
         Vec3 eye = s.getEyePosition().subtract(0, 0.25, 0);
         Vec3 d = aim.subtract(eye);
         return d.lengthSqr() < 1e-6 ? eye : eye.add(d.normalize().scale(0.7));
     }
 
     /** One round from a gunner at the aim point. Returns what it met (SoldierShot.MISS/BODY/BLOCK/HULL). */
-    static int shoot(ServerLevel l, SiegeSoldier s, Vec3 aim, boolean walking, Random rng) {
-        return shoot(l, s, aim, walking, Integer.MAX_VALUE, rng);
+    static int shoot(ServerLevel l, SoldierBody soldier, Vec3 aim, boolean walking, Random rng) {
+        return shoot(l, soldier, aim, walking, Integer.MAX_VALUE, rng);
     }
 
     /** onTarget: ticks since this target was first seen (SOLDIER-2: the first second is looser, no instant lock). */
-    static int shoot(ServerLevel l, SiegeSoldier s, Vec3 aim, boolean walking, int onTarget, Random rng) {
-        int kind = s.kind();
+    static int shoot(ServerLevel l, SoldierBody soldier, Vec3 aim, boolean walking, int onTarget, Random rng) {
+        var s = soldier.mob();
+        int kind = soldier.kind();
         if (SoldierKind.launcher(kind) || !VS2ReflectionHelper.isLiveMinecraftLevel(l)) return SoldierShot.MISS;
-        Vec3 from = muzzle(s, aim);
+        Vec3 from = muzzle(soldier, aim);
         double range = SoldierKind.RANGE[kind];
         double[] d = SoldierShot.scatter(new double[]{from.x, from.y, from.z}, new double[]{aim.x, aim.y, aim.z}, SoldierShot.sigma(kind, walking, from.distanceTo(aim), onTarget), rng);
         Vec3 dir = new Vec3(d[0], d[1], d[2]);
@@ -82,13 +84,13 @@ public final class SoldierFire {
         float volume = VOLUME[kind], pitch = PITCH[kind] * (0.95f + rng.nextFloat() * 0.1f);
         // user 11-06: Musket Mod installed -> its bullet carries the round (bodies, blocks, fly-by and hit sounds); a VS hull's chip
         // stays ours (its bullet does not touch ship blocks the way RcwsGuns.chipSoft does)
-        boolean musket = SoldierMusket.fire(l, s, from, dir, SoldierKind.DAMAGE[kind], volume, pitch);
+        boolean musket = SoldierMusket.fire(l, soldier, from, dir, SoldierKind.DAMAGE[kind], volume, pitch);
         Vec3 at;
         switch (met) {
             case SoldierShot.BODY:
                 at = from.add(dir.scale(bodyAt));
                 // SOLDIER-2: players take the armour-ignoring player table (SoldierDamage); a Musket Mod bullet is turned into it there
-                if (!musket) body.hurt(SoldierDamage.source(l, s), SoldierKind.PLAYER_DAMAGE[kind]);
+                if (!musket) body.hurt(SoldierDamage.source(l, soldier), SoldierKind.PLAYER_DAMAGE[kind]);
                 break;
             case SoldierShot.HULL:
                 at = hit.location();
@@ -136,7 +138,8 @@ public final class SoldierFire {
     }
 
     /** The shoulder SAM's seeker looking at the aircraft: true when it holds that hull (IR capture of the same ship, fresh). */
-    static IrCue seek(ServerLevel l, SiegeSoldier s, Vec3 aim, long ship) {
+    static IrCue seek(ServerLevel l, SoldierBody soldier, Vec3 aim, long ship) {
+        var s = soldier.mob();
         Vec3 eye = s.getEyePosition();
         Vec3 bore = aim.subtract(eye);
         if (bore.lengthSqr() < 1e-6 || ship <= 0) return null;
@@ -148,7 +151,8 @@ public final class SoldierFire {
     }
 
     /** Launches one man-portable IR missile at the cued aircraft (as ManpadsLauncherOps.tryFire does for a player). */
-    static boolean launch(ServerLevel l, SiegeSoldier s, Vec3 aim, IrCue cue) {
+    static boolean launch(ServerLevel l, SoldierBody soldier, Vec3 aim, IrCue cue) {
+        var s = soldier.mob();
         if (cue == null || !VS2ReflectionHelper.isLiveMinecraftLevel(l)) return false;
         Vec3 eye = s.getEyePosition();
         Vec3 look = aim.subtract(eye);
@@ -164,7 +168,7 @@ public final class SoldierFire {
         arrow.shoot(look.x, look.y, look.z, 2.0F, 0.0F);
         AaLauncherAmmo.tagMissile(arrow, 1);
         arrow.getPersistentData().putBoolean(ManpadsLauncherOps.NBT_MANPADS, true);
-        arrow.getPersistentData().putLong("CampaignSource", SOURCE - Math.max(0, s.town()));
+        if (soldier.stamp() != 0) arrow.getPersistentData().putLong("CampaignSource", soldier.stamp());
         IrSeekerFlight.cue(arrow, cue);
         if (!l.addFreshEntity(arrow)) return false;
         l.playSound(null, from.x, from.y, from.z, MianbaosModernwarfareModSounds.ROCKET_LAUNCHER.get(), SoundSource.HOSTILE, 2.0F, 0.6F);
@@ -177,7 +181,8 @@ public final class SoldierFire {
      * block damage), led and lifted by SoldierRocket, scattered SoldierRocket.SPREAD_DEG, stamped CampaignSource (soldiers and
      * the campaign's interceptors leave it alone). velTick: the vehicle's velocity, blocks a tick.
      */
-    static boolean rocket(ServerLevel l, SiegeSoldier s, Vec3 aim, Vec3 velTick, Random rng) {
+    static boolean rocket(ServerLevel l, SoldierBody soldier, Vec3 aim, Vec3 velTick, Random rng) {
+        var s = soldier.mob();
         if (!VS2ReflectionHelper.isLiveMinecraftLevel(l)) return false;
         Vec3 eye = s.getEyePosition();
         Vec3 look = aim.subtract(eye);
@@ -193,7 +198,7 @@ public final class SoldierFire {
         r.setPos(from.x, from.y, from.z);
         r.shoot(d[0], d[1], d[2], (float) SoldierRocket.SPEED, 0f);
         r.setSilent(true);
-        r.getPersistentData().putLong("CampaignSource", SOURCE - Math.max(0, s.town()));
+        if (soldier.stamp() != 0) r.getPersistentData().putLong("CampaignSource", soldier.stamp());
         if (!l.addFreshEntity(r)) return false;
         l.playSound(null, from.x, from.y, from.z, MianbaosModernwarfareModSounds.ROCKET_LAUNCHER.get(), SoundSource.HOSTILE, 2.5F, 0.8F);
         Vec3 dir = new Vec3(d[0], d[1], d[2]);

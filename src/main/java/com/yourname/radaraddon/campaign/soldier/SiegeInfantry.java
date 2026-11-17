@@ -350,8 +350,8 @@ public final class SiegeInfantry {
     }
 
     /** SOLDIER-4A: the squad calls a line (rate-checked) through one member - who, else its leader. */
-    static void call(SoldierSquad q, java.util.Collection<SiegeSoldier> members, SiegeSoldier who, int line, long now) {
-        if (who == null) for (SiegeSoldier s : members) if (s.isAlive() && (who == null || s.member < who.member)) who = s;
+    static void call(SoldierSquad q, java.util.Collection<? extends SoldierBody> members, SoldierBody who, int line, long now) {
+        if (who == null) for (SoldierBody s : members) if (s.mob().isAlive() && (who == null || s.member() < who.member())) who = s;
         if (who != null && q.shout(line, now)) who.shout(line, now);
     }
 
