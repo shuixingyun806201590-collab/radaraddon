@@ -1,127 +1,275 @@
-# SOLDIER-4D1 士兵"身体 + 阵营 + 所属"抽象（只重构，行为不变）
+# SOLDIER-4D1 士兵"身体 + 阵营 + 所属组"抽象（只重构，行为不变）
 
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：草稿（待审卡）
-- 来源：策划卡 [PL-022](../plans/PL-022-infantry-drama-friendly-20261117.md) 第 6 段 4D1；审卡 M5 / M13（"阵营参数化"实际是三条链路的重写，先单独抽一层）
+- 状态：r2（审卡 r1 有条件通过，M1–M10 已改，S1–S11 已采纳）；可以开工
+- 来源：策划卡 [PL-022](../plans/PL-022-infantry-drama-friendly-20261117.md) 第 6 段 4D1；审卡 M5 / M13（"阵营参数化"实际要重写三条链路，先单独抽一层）
 - 执行：soldier 会话（session_01AcTM7NHRCTVq31fGTHdZyN），Claude Opus 5.5 / 高；允许替代：无
-- 准入：能推送 GitHub；能跑 `tools/ai/test_soldier_rules.py` 和 `test_siege_*`
+- 准入：能推送 GitHub；能跑 `tools/ai/test_soldier_rules.py`、`test_siege_*` 和本卡的等价检查脚本
 - 审查：审卡用 Claude Opus 5.5 / 最高 子会话；代码审查用 Claude Opus 5.5 / 最高 子会话（PL-022：碰友伤链路）。审查者不是执行会话。
 - 基线：`origin/integrate-20261014@52fbe4d6f`（含 4A）｜分支名：`feat/soldier-3`
 - 部署：本卡不部署；合线后由 Grok 4.6 部署
-- 相关技术卡：已查 [技术卡索引](../../../工作经验/tech/INDEX.md)，本卡不碰坐标、船体、协议、存档，无直接命中。TK-004 / TK-018 / TK-019 留给 4D2 / 4E。
-- 文件范围：只动 `campaign/soldier/*`。
+- 相关技术卡：已查[索引](../../../工作经验/tech/INDEX.md)。本卡不碰坐标、船体、协议、存档。TK-004 有一处基线偏差（第 7 段），本卡按"行为不变"不修。
+- 文件范围：
+  - `campaign/soldier/*`
+  - `tools/ai/soldier-tests/SoldierChecks.java`（新段 soldier4d1）
+  - `tools/ai/test_soldier_rules.py`（PURE 加 `SoldierSide`，MUTANTS 加条目）
+  - 新增 `tools/ai/soldier/equiv_4d1.py`
 - 不许碰：
-  - Registry ID、NBT、SavedData、网络。
-  - `campaign/siege/*`（SIEGE 会话）、`ai/ground/*`（GV-21 会话）、`crew/*`。
-  - 任何数值和行为。本卡只重构。
+  - Registry ID、NBT、SavedData、网络；
+  - `campaign/siege/*`（SIEGE 会话）、`ai/ground/*`（GV-21 会话）、`crew/*`；
+  - 任何数值和行为；
+  - 包外调用者用到的 public 签名（见 2.4）。
 
 ## 1 目标与玩家可见结果
-玩家看不出任何变化。为 4D2 的友方步兵铺路：大脑、开火、伤害、威胁反应不再写死"战役敌兵"，改成通过三个接口问：
-- 我是哪个**身体**；
-- 我属于哪个**阵营**；
-- 我的**所属**是谁：给我小队、记忆、让路信息，听我报告看到了什么。
+玩家看不出任何变化。这张卡为 4D2 的友方步兵铺路：大脑、开火、伤害、威胁反应不再写死"战役敌兵"，改成通过三样东西去问：
+- **身体**：`SoldierBody`；
+- **阵营**：`SoldierSide`，一组纯函数；
+- **所属组**：`SoldierGroup`，提供小队、记忆、让路信息，并接收报告。
 
-## 2 已证事实（基线 52fbe4d6f）
-- `SiegeSoldier` 是 final 类（`SiegeSoldier.java:27`），只有一个 goal `SoldierBrainGoal`（`:84`）。
-- **`SoldierBrainGoal` 直接认 `SiegeSoldier` 的地方**：
-  - 字段 `s`（`:47`）、构造（`:82`）；
-  - 遍历同镇队友：`SiegeInfantry.of(s.town())`（`:265`、`:490`、`:567`）；
-  - 用到 `s.town()`、`s.squad`、`s.member`、`s.goalX/goalZ/hasGoal`、`s.kind()`、`s.recentlyHurt()`、`s.hitDirectlySince()`、`s.shout()`、`s.setSoldierPose()`，共约 30 处。
-- **`SoldierBrainGoal` 对城镇 / 围城的直接调用**：
-  - `SiegeInfantry.aside`、`squad`、`searchSpot`、`visited`、`searchOf`、`sighted`、`relocate`；
-  - `SiegeSightings.report`：给 GV-21 共享视野报点；
-  - `CampaignIntel.exempt` / `playerShip`：玩家免战和坐船判断，两个阵营都该用，保留。
-- **`SoldierFire`**：`muzzle`、`shoot`、`seek`、`launch`、`rocket` 都收 `SiegeSoldier`（`:49-180`）。火箭和 Verba 弹盖 `CampaignSource` 戳，值为 `SOURCE - town`（`:167`、`:196`）。
-- **`SoldierMusket.fire`**（`:65`）收 `SiegeSoldier`，弹也盖戳（`:76`）。
-- **`SoldierDamage`**：`source(l, SiegeSoldier)`（`:33`）用玩家专用伤害类型 `soldier_shot`；`attack`（`:49`）按 `instanceof SiegeSoldier` 改写 Musket 命中。
-- **`SiegeSoldier.friendly`**（`:177` 起）：来源是 `SiegeSoldier`，或弹上有 `CampaignSource` 戳，就免伤。
-- **`SoldierThreatEvents.own`**（`:55`）按 `instanceof SiegeSoldier` 判"自己人的爆炸"；`air`（`:59-62`）收 `Collection<SiegeSoldier>`。
-- **`SiegeInfantry`**：44 处，属于"敌方所属"本身，本卡不拆，只让它实现所属接口。
-- **外部**：`ai/ground/GroundCoaxFire.java:53` 用 `!(e instanceof SiegeSoldier)` 让战役坦克的同轴机枪不打战役步兵。这个文件归 GV-21，本卡不改；4D2 加友方兵时，必须让同轴机枪会打友方兵，这条写进 4D2 的接口通知。
-- **离线测试**：基线 15595 项全过，32 个变异体全部被杀；`SoldierSiegeSim` 的 SIM_GATES 输出是可以逐行比对的固定数字（种子固定）。
+名字有讲究：不叫 owner，因为 4E 的 `CrewOwned.owner()` 已经占用这个名字，指的是"主人"。
+
+## 2 已证事实（基线 52fbe4d6f；审卡 r1 已逐条核实）
+### 2.1 `SiegeSoldier`
+- 是 final 类（`SiegeSoldier.java:27`）。
+- `registerGoals` 在 Mob 构造器里调用（`:82-85`），这时 `town` 和 `kind` 还没写入，要到刷兵时才写（`SiegeInfantry.java:507-510`）。所以 goal 在构造时只能缓存 `mob()` 和 `group()`。
+- 包私有方法有 4 个：`setSoldierPose`（`:99`）、`shout`（`:105`）、`hitDirectlySince`（`:121`）、`recentlyHurt`（`:142`）。实现接口方法必须是 public。
+- `friendly`（`:177-182`）就是基线公式 `fromSoldier || stamped`。
+
+### 2.2 `SoldierBrainGoal`（684 行，约 39 处直接用到 `SiegeSoldier`）
+- **身体和小队**：
+  - 字段 `s`（`:47`）、构造（`:82`）。
+  - 遍历同镇队友：`SiegeInfantry.of(s.town())`，在 `:265`、`:490`、`:567`。
+  - 班号过滤：`o.squad != s.squad`（`:491`）。
+- **城镇调用**：
+  - `SiegeInfantry.aside` / `squad` / `searchSpot` / `visited` / `searchOf`（`:258`，只读）/ `relocate`；
+  - 报点块 `:326-334`：
+    - 城镇记忆：`person != null` 就写，不管查没查到玩家（`:326`）；
+    - 报人：查到玩家才报 PERSON（`:329-331`）；
+    - 报船：只在 `person == null && ship > 0` 时报 HULL；
+    - 两种报点都要求 `town >= 0`；
+    - 报完之后照旧调 `visited`。
+- **留在 BrainGoal 的敌方视角调用**，本卡不动，4D2 再按阵营分：
+  - `CampaignCiws.pickGround` / `pickAir`（`:287`、`:290`、`:301`）；
+  - `CampaignIntel.exempt` / `playerShip`（`:294`、`:298`），选目标时的过滤；
+  - `CampaignGepardGun.friendlyInLine`（`:324`）。
+- **最近玩家** `nearestPlayer`（`:577-584`）用原始的 `p.getX()` / `p.getZ()`，决定睡眠（`:114`）、看目标周期（`:123`）和重新寻路（`:645`）。
+- 随机数用实体 UUID 做种（`:107`），所以新旧 jar 实跑对比只能算统计旁证。
+
+### 2.3 开火、伤害、威胁
+- **`SoldierFire`**：`muzzle` / `shoot` / `seek` / `launch` / `rocket` 都收 `SiegeSoldier`（`:49-180`）。盖戳值是 `SOURCE - max(0, town)`（`:167`、`:196`）。
+- **`SoldierMusket.fire`**（`:65`）同样盖戳（`:76`）；`:68` 已有一个局部变量叫 `b`。
+- **`SoldierDamage.source(l, SiegeSoldier)`**（`:33`）；`attack`（`:49`）按 `instanceof SiegeSoldier` 改写 Musket 命中。
+- **`SoldierThreatEvents`**：
+  - `own()`（`:55`）用的是基线公式 `fromSoldier || stamped`（`SoldierThreats.java:45-47`）；
+  - `air()`（`:59-62`）收 `Collection<SiegeSoldier>`；`:65` 只挑玩家飞机。
+- **盖戳的判断**：读的是 `getPersistentData().contains("CampaignSource")`（`SiegeSoldier.java:181`、`SoldierThreatEvents.java:55`）。所以值写 0 也算"有戳"。
+- **不是士兵、但也盖戳的来源**：
+  - 战役炮弹 `CampaignShell.java:192`；
+  - Gepard 弹 `CampaignGepardGun.java:52`；
+  - 战役车辆的箭 `CampaignVehicles.java:194`。
+
+### 2.4 包外调用者（这些 public 签名本卡冻结不改）
+- **GV-21**：`ai/ground/GroundCoaxFire.java:52-54` 只排除 `SiegeSoldier`。因为它是 final 类，友方兵是另一个类，现在就会被打到，不需要 GV-21 改。风险在于 GV-21 改成"只要实现 `SoldierBody` 就排除"，那样友方兵反而被豁免了。
+- **CZ-G**：`campaign/CampaignContestGround.java:10/135/229/244-250` 调 `SiegeInfantry.clear` / `aliveInSquad` / `spawnContest` / `WHY`。
+- `campaign/CampaignGroundTanks.java:1076` 调 `SiegeInfantry.reported`。
+- `strike/CbcExplosionHooks.java:53` 调 `SoldierThreatEvents.blast(Level, Explosion)`。
+- 包内不动的类：`SoldierSource`、`SoldierCommands`、`SoldierHearing`、渲染器、`SoldierContent`。
+
+### 2.5 离线测试覆盖不到胶水层（审卡 M1）
+- `test_soldier_rules.py` 只编译 PURE 列表里的纯类（`:10-13`、`:57-59`）。
+- 下面这些不编译、不执行，只被 `contract()` 的 grep 读一读（`SoldierChecks.java:952-1009`）：`SiegeSoldier`、`SoldierBrainGoal`、`SoldierFire`、`SoldierMusket`、`SoldierDamage`、`SoldierThreatEvents`、`SiegeInfantry`。
+- SIM_GATES 只跑 `SoldierSiegeSim`，而它不碰本卡改的任何文件。
+- 所以 15595 项、32 个变异体、SIM_GATES 只能证明"没有连带改坏别处"，证明不了行为不变。
 
 ## 3 设计（定死）
-### 3.1 新增（全部顶层类，包 `campaign.soldier`）
-- **`SoldierSide`（纯）**：
-  - 常量 `ENEMY = 0`（战役一方）、`FRIENDLY = 1`（玩家一方）。
-  - `hostile(a, b)`：两方不同就互为敌人。
-  - `immune(targetSide, sourceSide, stamped)`：同阵营免伤；盖了 `CampaignSource` 戳的弹只对 ENEMY 免伤。
-- **`SoldierBody`（接口）**：大脑、开火、伤害只通过它看身体。
+### 3.1 新增（全部是顶层类，包 `campaign.soldier`）
+- **`SoldierSide`（纯，全部规则都在这里）**：
+  - `ENEMY = 0`、`FRIENDLY = 1`、`NONE = -1`（来源不是士兵，包括玩家）。
+  - `hostile(a, b)`：两边都是士兵阵营且不同时为真；任何一方是 NONE 时为假。"敌兵打玩家、友方兵永远不打玩家"在 4D2 单独写成规则，不把玩家当成 FRIENDLY。
+  - `immune(targetSide, sourceSide, stamped)`，对所有输入都有定义：
+    - 目标是 ENEMY：`sourceSide == ENEMY || stamped`，逐格等于基线公式。
+    - 目标是 FRIENDLY：`sourceSide == FRIENDLY`，戳不起作用，所以战役炮火照样伤友方兵（钉住 4D2）。
+    - 目标是 NONE：false。
+  - `own(listenerSide, sourceSide, stamped)`：听到爆炸时，"这是不是自己人的"。听者是 ENEMY 时逐格等于基线 `fromSoldier || stamped`；听者是 FRIENDLY 时为 `sourceSide == FRIENDLY`。
+  - `stamp(side, town)`：ENEMY 返回 `SoldierFire.SOURCE - max(0, town)`（恒为负数），其余返回 0。调用方只在 `stamp != 0` 时才写戳。
+- **`SoldierBody`（接口）**：
   - `PathfinderMob mob()`
-  - `int kind()`、`int side()`、`int member()`
+  - `int kind()`、`int side()`、`int squad()`、`int member()`
   - `boolean hasGoal()`、`double goalX()`、`double goalZ()`
   - `boolean recentlyHurt()`、`boolean hitDirectlySince(int ticks)`
   - `void shout(int line, long now)`、`void setSoldierPose(int pose)`
-  - `SoldierOwner owner()`：返回这个身体的所属。
-  - `long stamp()`：弹要盖的 `CampaignSource` 值，0 表示不盖。敌兵返回 `SoldierFire.SOURCE - max(0, town)`，与基线相同。
-- **`SoldierOwner`（接口）**：原来对 `SiegeInfantry` 的静态调用，全部改成调它。
+  - `long stamp()`
+  - `SoldierGroup group()`
+- **`SoldierGroup`（接口）**，原来对 `SiegeInfantry` 的静态调用全部改走它：
   - `SoldierSquad squad(SoldierBody b)`
-  - `Collection<? extends SoldierBody> mates(SoldierBody b)`：同所属，敌方就是同镇；调用方自己按班过滤。
-  - `double[] aside(SoldierBody b)`：给坦克让路。
-  - `Vec3 searchSpot(SoldierBody b, long now)`、`void visited(SoldierBody b)`、`SoldierSearch search(SoldierBody b)`
-  - `void sighted(SoldierBody b, Vec3 at, Entity seenPlayerOrNull, long shipOrZero, long now)`：敌方实现写城镇记忆，并报给 GV-21 共享视野；4D2 的友方实现什么都不做（PL-022 4D 定死要求第 4 条）。
+  - `Collection<? extends SoldierBody> mates(SoldierBody b)`：同一个组。敌方就是同镇，直接返回视图，不复制，里面包含自己；调用方自己按 `squad()` 过滤。
+  - `double[] aside(SoldierBody b)`
+  - `Vec3 searchSpot(SoldierBody b, long now)`、`void visited(SoldierBody b)`
+  - `SoldierSearch searchOf(SoldierBody b)`：**只读**，等于 `SiegeInfantry.searchOf`，不新建记忆。
+  - `void sighted(SoldierBody b, Vec3 aim, UUID personOrNull, long shipOrZero, long now)`：调用条件写死为 `aim != null`。敌方实现原样照抄 2.2 那三条规则（查玩家放在实现里面），4D2 的友方实现是空方法。
   - `boolean relocate(ServerLevel l, SoldierBody b)`
-- **`SiegeOwner`**：敌方所属的实现。单例，全部转调 `SiegeInfantry` 现有的静态方法，代码搬过去，行为一字不变。
+  - `boolean friendInLine(SoldierBody b, Vec3 eye, Vec3 aim)`：敌方实现就是现有的 `soldierInLine`，原样搬过去，`mates` 加班内过滤。
+  - `double referenceDistance(SoldierBody b, ServerLevel l)`：敌方实现就是现有的 `nearestPlayer`，原样搬过去，偏差也原样保留，见第 7 段。
+  - `default boolean mayThink(SoldierBody b) { return true; }`：给 4E 用，坐着时大脑让出。
+- **`SiegeGroup implements SoldierGroup`**：无状态单例 `INSTANCE`，内部用 `(SiegeSoldier) b` 强转，不往 `SoldierBody` 里加 `town()`。每个方法都只是一行转调：
+  - `squad` → `SiegeInfantry.squad`
+  - `mates` → `SiegeInfantry.of(town)`
+  - `aside` → `SiegeInfantry.aside`
+  - `searchSpot` → `SiegeInfantry.searchSpot`
+  - `visited` → `SiegeInfantry.visited`
+  - `searchOf` → `SiegeInfantry.searchOf`
+  - `relocate` → `SiegeInfantry.relocate`
+
+  例外是 `sighted`、`friendInLine`、`referenceDistance` 三个，它们是从 BrainGoal 原样搬来的代码块。
 
 ### 3.2 修改
 - **`SiegeSoldier`**：
-  - `implements SoldierBody`；`side()` 返回 ENEMY；`owner()` 返回 `SiegeOwner.INSTANCE`；`goalX()` 等是现有字段的 getter。
-  - `friendly(source)` 改成：来源实体（或直接实体）是 `SoldierBody` 时用 `SoldierSide.immune(ENEMY, 来源阵营, 有戳)`；否则只看戳。只有敌兵存在时结果和基线相同。
+  - `implements SoldierBody`。
+  - 2.1 列的 4 个方法改成 public。
+  - 新增 getter：`squad()` / `member()` / `goalX()` / `goalZ()` / `hasGoal()`。
+  - `side()` 返回 ENEMY；`group()` 返回 `SiegeGroup.INSTANCE`；`stamp()` 返回 `SoldierSide.stamp(ENEMY, town)`。
+  - `friendly(source)` 只做适配：来源实体或直接实体是 `SoldierBody` 时取它的阵营，否则阵营是 NONE；有戳看 `contains("CampaignSource")`；最后返回 `SoldierSide.immune(ENEMY, 阵营, 有戳)`。
 - **`SoldierBrainGoal`**：
-  - 构造参数和字段改成 `SoldierBody`。用到 Mob 的地方（导航、看向、位置、跳跃）走 `body.mob()`，或在构造时缓存一个 `PathfinderMob m`。
-  - 所有 `SiegeInfantry.*` 调用和 `SiegeSightings.report` 都换成 `body.owner().*`。
-  - 遍历队友改用 `owner().mates(body)`。
-  - **不得再 import 或引用 `SiegeSoldier` / `SiegeInfantry` / `SiegeSightings`**，验收里有 grep 检查。
-- **`SoldierFire`、`SoldierMusket`**：参数改成 `SoldierBody`。按 `stamp()` 盖 `CampaignSource` 戳，值为 0 时不盖；只有敌兵存在时与基线相同。
+  - 字段改成 `SoldierBody body` 和 `PathfinderMob m`，`m` 在构造时缓存。
+  - `kind`、`member`、`stamp` 每次现读，不缓存。
+  - 所有 `SiegeInfantry.*` 和 `SiegeSightings.*` 调用都改走 `body.group()`。
+  - `soldierInLine` 换成 `group().friendInLine`，`nearestPlayer` 换成 `group().referenceDistance`。
+  - `canUse` 增加 `body.group().mayThink(body)`。
+  - **代码里**（注释不算）不得再出现 `SiegeSoldier`、`SiegeInfantry`、`SiegeSightings`。
+- **`SoldierFire`、`SoldierMusket`**：
+  - 参数改成 `SoldierBody`，参数名用 `body`，避开 Musket 里已有的局部变量 `b`。
+  - 只在 `body.stamp() != 0` 时写戳，值是 `stamp()`。
 - **`SoldierDamage`**：
   - `source(l, SoldierBody)`。
-  - `attack` 改认 `d.getEntity() instanceof SoldierBody b && b.side() == ENEMY`：玩家专用伤害表现在只给敌兵用，友方兵打玩家的规则在 4D2 定（友方兵不打玩家）。
+  - `attack` 改认 `getEntity() instanceof SoldierBody sb && sb.side() == ENEMY`。友方 Musket 弹打到玩家时怎么处理，4D2 再定（取消伤害）。
 - **`SoldierThreatEvents`**：
-  - `own()` 改成"来源是 `SoldierBody` 且阵营是 ENEMY，或有戳"，即 `SoldierThreats.ownSource` 的输入按阵营算。
+  - `own()` 改成适配 `SoldierSide.own(ENEMY, 来源阵营, 有戳)`。
   - `air()` 的参数改成 `Collection<? extends SoldierBody>`。
-- **`SiegeInfantry`**：只改签名，适配新接口（例如 `call` 收 `SoldierBody`），逻辑不动。
-- 渲染器、`SoldierContent`、注册不动。
+  - `blast(Level, Explosion)` 签名不变。
+- **`SiegeInfantry`**：
+  - 只改包内方法的签名，例如 `call` 改收 `SoldierBody`。
+  - 2.4 列出的 public 方法签名不变，逻辑不动。
 
 ### 3.3 不做
-- 新实体、友方行为、NPC 之间互相当目标（4D2 做）。
-- 改 `GroundCoaxFire`：4D2 时通知 GV-21。
+- 新实体、NPC 之间互相当目标、友方行为、寻路优先级、听觉：都是 4D2 的事。
+- 修 TK-004 的偏差（第 7 段）。
 - 改任何常量或数值。
+- 改 `GroundCoaxFire`。
+
+### 3.4 4D2 接缝清单（本卡不做，给 4D2 写卡用）
+| 4D2 需要 | 现状 | 4D2 做法 |
+|---|---|---|
+| 选 NPC 目标 | `look()` 写死"玩家 + 玩家载具" | 组提供 NPC 候选（最近 `NPC_CANDIDATES = 4` 个），或按阵营建静态索引（卸载世界时清掉） |
+| 被打、不伤玩家 | `SoldierFire:75-91` 只遍历玩家碰撞箱，用玩家伤害表 | 遍历 NPC 碰撞箱，NPC 用单独的伤害表；友方 Musket 弹打到玩家时取消这次伤害 |
+| 威胁反应 | `own` 按 ENEMY 判；`air` 只挑玩家飞机 | 听者阵营由身体给出；友方兵的空中威胁另定 |
+| 寻路配额 | `take` 没有优先级 | 离主人超过 12 格的跟随优先 |
+| 听觉 | 玩家 3 格内的枪声算成玩家发出的 | 决定友方兵开的枪算不算 |
+| 主人位置当目标点 | `hasGoal` / `goalX` / `goalZ` 只读快照 | 组定时写快照：坐标用 `CampaignIntel.playerPos` 取并过 `inWorld`；主人坐船时 `hasGoal = false` |
 
 ## 4 验收（不许删改）
-- **行为不变（主证据）**：
-  - `test_soldier_rules.py` 通过数 ≥ 基线 15595，0 失败。
-  - 32 个原有变异体全部被杀；锚点因签名变化失效的，改成等价的新写法，不许删。
-  - `SoldierSiegeSim` 的 SIM_GATES 输出与基线**逐行相同**。交付时贴两次输出的 diff，应为空。
-- **SIEGE 回归**：`test_siege_air_entry` / `air_trace` / `glue` / `hud_cache` / `rules` / `tanks` 全过（`tank_rebuild` 是已知的老问题，除外）。
-- **新纯类测试**（SoldierChecks 新段 soldier4d1）：
-  - `SoldierSide.hostile`：同方 false、异方 true。
-  - `immune`：ENEMY 打 ENEMY 免伤；FRIENDLY 打 ENEMY 不免；ENEMY 打 FRIENDLY 不免；带戳的弹打 ENEMY 免、打 FRIENDLY 不免。
-- **合同测试（源码检查，作为补充）**：
-  - `SoldierBrainGoal.java` 不含 `SiegeSoldier`、`SiegeInfantry`、`SiegeSightings`；
-  - `SoldierFire` / `SoldierMusket` / `SoldierDamage` 的公开方法参数是 `SoldierBody`；
-  - `SiegeSoldier` 实现 `SoldierBody`。
-- **回归测试**（旧代码上必须失败）：`SoldierSide.immune(FRIENDLY, ENEMY, false) == false`。旧代码没有这个类，编不过即算失败；同时用一条合同检查（`SoldierBrainGoal` 不含 `SiegeInfantry`）在旧代码上失败作为第二证据。
-- **新增变异体**：把 `immune` 改成"总是免伤"，应被杀；把 `friendly()` 里的阵营判断去掉，应被杀。
-- **编译**：容器里编不了。卡上写"未编译"，交整合会话构建。
+### 4.1 主证据：行为不变（审卡 M1）
+1. **反向替换等价检查** `tools/ai/soldier/equiv_4d1.py`：
+   - 读一张写死的替换表，例如：
+     - `body.goalX()` → `s.goalX`
+     - `m.getNavigation()` → `s.getNavigation()`
+     - `body.group().mates(body)` → `SiegeInfantry.of(s.town())`
+     - `body.group().squad(body)` → `SiegeInfantry.squad(s)`
+     - ……
+   - 把新文件反向替换，去掉 import、注释和空白后，和 `git show 52fbe4d6f:<文件>` 按同样规则规整后的结果比对。
+   - 只允许白名单里的块不同。白名单写在脚本里，每块都有理由：
+     - 字段和构造；
+     - 报点块，搬到了 `SiegeGroup.sighted`；
+     - `soldierInLine` / `nearestPlayer`，搬到了 `SiegeGroup`；
+     - `canUse` 多出来的 `mayThink`；
+     - `friendly` / `own` 的适配；
+     - 盖戳的写法。
+   - 覆盖的文件：`SoldierBrainGoal`、`SoldierFire`、`SoldierMusket`、`SoldierDamage`、`SoldierThreatEvents`、`SiegeSoldier`、`SiegeInfantry`。
+   - 搬到 `SiegeGroup` 的三块，也要用同样的规整方法和旧代码块比对。
+   - 脚本输出"比对通过 / 第几行不同"，审查者能重跑。
+2. **纯函数真值表**（`SoldierChecks` 新段 soldier4d1）：
+   - `immune`、`own` 在三种阵营 × 三种阵营 × 有戳/无戳全部 18 格上：目标或听者是 ENEMY 时，逐格等于基线 `fromSoldier || stamped`（其中 fromSoldier = 来源是 ENEMY）。
+   - 钉住 4D2：
+     - `immune(FRIENDLY, NONE, true) == false`：战役炮火能伤友方兵；
+     - `immune(FRIENDLY, NONE, false) == false`：玩家打友方兵照常受伤；
+     - `immune(FRIENDLY, FRIENDLY, false) == true`。
+   - `hostile`：遇到 NONE 时为 false，同阵营为 false，不同阵营为 true。
+   - `stamp`：`stamp(ENEMY, t) == SOURCE - max(0, t)` 且小于 0；`stamp(FRIENDLY, t) == 0`。
+3. **转调合同**（源码检查）：
+   - `SiegeGroup` 的 7 个转调方法各自只有一行，转调到上面写的那个 `SiegeInfantry` 方法；
+   - `searchOf` 转调的不是 `search(`。
+
+### 4.2 旁证：没有连带改坏
+- `test_soldier_rules.py` 通过数 ≥ 15595，0 失败。
+- 32 个原有变异体全部被杀。锚点因签名变化失效的，改成等价的新写法，不许删。
+- `SoldierChecks.java:1008` 的旧合同检查（看是否调了 `soldierInLine`）等价迁移成"`friendInLine` 存在，且 `SiegeGroup` 里有 `soldierInLine` 的逻辑"，不许删。
+- SIM_GATES 输出与基线逐行相同。
+- SIEGE：`test_siege_air_entry` / `air_trace` / `glue` / `hud_cache` / `rules` 全过；`tanks` 加 `--no-mutants`。跑完执行 `git checkout -- docs/ai/previews/pl016/`，并删掉新生成的 `sectors-bay.png`、`sectors-estuary.png`。`tank_rebuild` 是已知老问题，除外。
+
+### 4.3 回归与变异
+- **回归**：对"目标 FRIENDLY、来源 ENEMY、无戳"，旧公式判免伤，新的 `immune` 判不免。测试里同时写出旧公式，断言两者不同。不靠"旧代码编不过"来算失败。
+- **新变异体**（都打在 `SoldierSide` 上）：
+  - `immune` 去掉 FRIENDLY 分支，改成恒等于旧公式；
+  - `own` 去掉 `stamped`；
+  - `stamp` 对 FRIENDLY 返回非 0；
+  - `searchOf` 改成转调 `search`（合同检查杀）。
+- **合同**：
+  - `SoldierBrainGoal`、`SoldierThreatEvents` 的代码部分（去掉注释后）不含 `SiegeSightings`；
+  - `SoldierBrainGoal` 不含 `SiegeSoldier`、`SiegeInfantry`；
+  - `SiegeSoldier` 实现 `SoldierBody`，2.1 的 4 个方法是 public；
+  - `SoldierFire` / `SoldierMusket` / `SoldierDamage` 收 `SoldierBody`；
+  - 2.4 列出的 public 签名都还在。
+
+### 4.4 编译与游戏内
+- **编译**：容器里编不了，卡上写"未编译"，交整合会话构建。第 7 段列了编译风险清单。
 - **游戏内检查项**（交整合卡清单）：
-  - 4A 的实跑场景再跑一次，表现与 4A 相同：喊话、躲避、压制、射击；
-  - 敌兵之间仍然互不伤害；RPG 和 Verba 弹不会误伤自家。
+  - 4A 的实跑场景再跑一次，表现和 4A 相同；
+  - 装和不装 Musket Mod 各跑一次；
+  - CZ-G 反攻兵跑一轮；
+  - 坦克同轴机枪仍然不打战役兵；
+  - 敌兵之间互不伤害，RPG 和 Verba 弹不误伤自家；
+  - "坐车进城，RPG 兵开不开火"：新旧 jar 对照，两边应该一样。
 
 ## 5 自检（交付前逐条勾）
 - [ ] 已推送，提交号：
 - [ ] 编译：未编译（写明）
-- [ ] 相关测试全跑，各自通过数；SIM_GATES 逐行 diff 为空
-- [ ] 回归测试在旧代码上失败（贴输出）
-- [ ] 无吞异常；没有新增静态状态（`SiegeOwner` 无状态）
-- [ ] 协议 / 存档键 / 注册 ID：未改
+- [ ] `equiv_4d1.py` 比对通过（贴输出）；真值表、转调合同测试通过
+- [ ] 旁证：各项测试通过数，SIM_GATES 逐行 diff 为空，预览图已还原
+- [ ] 回归测试：新旧公式断言不同（贴输出）
+- [ ] 无吞异常；没有新增静态状态（`SiegeGroup` 无状态）
+- [ ] 协议 / 存档键 / 注册 ID：未改；2.4 的 public 签名未改
 - [ ] 与整合线冲突文件（`git merge-tree --write-tree origin/integrate-20261014 HEAD`）
-- [ ] `SoldierBrainGoal` 不再引用 `SiegeSoldier` / `SiegeInfantry` / `SiegeSightings`
+- [ ] **接口通知**（PL-022：签名一定下就通知）：
+  - GV-21：`SoldierBody` / `SoldierSide` 的签名；同轴机枪继续按 `SiegeSoldier` 排除，或者改成"实现 `SoldierBody` 且 `side()==ENEMY`"，**不能只判是否实现 `SoldierBody`**；
+  - SIEGE：报点路径改走 `SiegeGroup.sighted`，规则不变。
 
 ## 6 结果（执行者填）
 
 ## 7 风险与未知
-- `SoldierBrainGoal` 有 600 多行，改签名时容易漏掉一两处，比如 `s.getNavigation()` 换成 `m.getNavigation()`。靠 SIM_GATES 逐行对比和合同 grep 兜底；真正的编译要等整合会话。
-- `SoldierOwner` 的方法在每个兵、每 tick 都会通过接口调用一次，JIT 会内联掉，开销可以忽略。
+- **编译风险清单**（容器里编不了，审查时逐项看）：
+  - `isAlive` / `position` / `distanceTo` / `getNavigation` 等都改走 `m` 或 `.mob()`；
+  - `mates` / `air` / `call` 的通配符泛型；
+  - Musket 里的局部变量 `b`；
+  - 4 个方法改成 public；
+  - 接口里的 `default` 方法。
+- **TK-004 基线偏差（不是本卡引入，按"行为不变"不修）**：
+  - `nearestPlayer`（`SoldierBrainGoal.java:581`）用的是原始坐标，坐在座椅上的玩家在船坞坐标。推断：附近只有坐 VS 载具的玩家时，所有兵都会进入睡眠，RPG 兵和防空兵根本不会去看目标。
+  - 刷兵时判断附近玩家也是同样写法（`SiegeInfantry.java:223/228/562`）。
+  - 这是推断，运行待验，见游戏内检查最后一项。
+  - 建议单开一张 bug 卡，因为修了会改变敌兵行为，需要用户点头。
+- `SoldierGroup` 的方法每兵每 tick 都通过接口调用一次。只有一个实现时 JIT 会内联掉，开销远小于 HashMap 查找和射线。
 
 ## 8 审查结论（审查者填，见 [REVIEW](../REVIEW.md)）
+- **审卡 r1**（Opus 5.5 / 最高 子会话，11-17）：有条件通过。必须改 M1–M10，r2 已全部改：
+  - M1：原定主证据证明不了行为不变，改为反向替换等价检查、真值表、转调合同三项；
+  - M2：`owner()` 和 `CrewOwned.owner()` 撞名，改名为 `group()`；
+  - M3：接口加 `squad()`；
+  - M4：4 个方法改 public；
+  - M5：写明 `searchOf` 只读；
+  - M6：`sighted` 的三条规则写死；
+  - M7：`immune` / `own` 加 NONE 阵营，做成对所有输入都有定义的纯函数；
+  - M8：包外调用者的 public 签名冻结；
+  - M9：同轴机枪的通知写正，接口通知放进自检；
+  - M10：文件范围补上 tools。
+
+  S1–S11 已采纳，其中 S1 落成 3.4 接缝清单，S2 落成第 7 段，S11 落成 4.2。按审卡人的意见，可以直接开工，不再整轮审卡。
