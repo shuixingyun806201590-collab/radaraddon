@@ -631,7 +631,7 @@ def main():
     check("LimbGait.targets(g, ticks, stopTicks, l, hinges.length)" in gt and "g.duty = gaitDuty;" in pm3 and "LimbGaitParams g = params(pattern);" in gt
           and 'g.putDouble("U", gaitDuty);' in w3 and 'g.contains("U", Tag.TAG_DOUBLE)' in r3
           and "beginGait(pattern, start, plan.params(i));" in wk and "g.duty = duty;" in wp3
-          and "LimbWalkPlan.of(pattern, speed, walkFacing, facing, hips, geometry)" in lw,
+          and "LimbWalkPlan.of(pattern, speed, walkFacing, facing, hips, geometry" in lw,   # (R3d: then the centre of mass)
           "R1: the trot's duty by speed goes with the gait to every leg (new key U inside LimbGait), the plan sees each leg's own "
           "geometry (its joints' speed limit)")
     cm3 = rd("limb/LimbCommands.java")
@@ -730,6 +730,21 @@ def main():
           and "legs.get(i).setPose(LimbPose.HOLD, Math.signum(held) * most, now);" in lw3 and lw3.count("if (b.jumping()) {") >= 3,
           "R3c LimbWalk: standing in the frame of the looked-at base (the body's nose), a jump only from a settled stand, a held pitch "
           "clamped when a walk starts, no stand / walk / pose while jumping")
+    # ---- R3d (user 11-17 「做双足和4足6足8足和更多足的 … 玩家无论怎么搭建 系统自动自适应控制」) wiring ----
+    vsp = rd("vs2/VsPhysics.java")
+    check("VsPhysics.centerOfMassInShip(VsPhysics.shipAt(sl, legs.get(0).getBlockPos()))" in lw3
+          and "LimbWalkPlan.of(pattern, speed, walkFacing, facing, hips, geometry, com == null ? null : new double[] {com.x, com.z});" in lw3
+          and "VS2ShipOps.centerOfMassInShip(ship)" in vsp,
+          "R3d LimbWalk: the gait's support around the ship's own centre of mass (VS inertia data through VsPhysics; unknown: the hips' centroid)")
+    check(all(f"case LimbWalkPlan.{k} ->" in lw3 for k in ("FEW_LEGS", "UNSTABLE")) and "gaitName(plan)" in lw3
+          and "frame.error == LimbWalkPlan.UNSTABLE" in lw3,
+          "R3d LimbWalk: says why a build cannot walk (fewer than four legs, the mass outside the feet), the gait it chose; a stand warns of a tip")
+    pl3 = rd("limb/LimbWalkPlan.java")
+    check("LimbSupport.alternate(fx, fy, LimbGait.DUTY_FAST, 0.0)" in pl3 and "LimbSupport.wave(fx, fy, duty, stride, together)" in pl3
+          and "LimbSupport.together(fx, fy)" in pl3 and "still < STAND_MIN" in pl3 and "fail(FEW_LEGS, -1)" in pl3,
+          "R3d LimbWalkPlan: any four or more legs - two groups by turns when they hold the body, else a crawl (mirror pairs or one at a time)")
+    fi4 = rd("vs2/VsFootInducer.java")
+    check("LimbFootContact.gains(mass, Math.max(1, n - 1))" in fi4, "R3d foot contact gains by the legs on the ground (n - 1), as the offline walker")
     # top-level types only
     for f in sorted((J / "limb").glob("*.java")) + [J / "crane/rig/CranePartOwner.java"]:
         body = re.sub(r"//.*|/\*.*?\*/|\"(?:\\.|[^\"])*\"", "", f.read_text(encoding="utf-8"), flags=re.S)

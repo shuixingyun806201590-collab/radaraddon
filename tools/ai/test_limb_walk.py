@@ -21,7 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 J = ROOT / "src/main/java/com/yourname/radaraddon"
 PURE = ["limb/LimbGait.java", "limb/LimbFootContact.java", "limb/LimbLeg.java", "limb/LimbWalkPlan.java", "limb/LimbFootSpec.java",
-        "limb/LimbGaitParams.java", "limb/LimbPose.java", "limb/LimbAdapt.java", "limb/LimbLegControl.java", "limb/LimbGround.java", "limb/LimbHeading.java", "limb/LimbKinematics.java", "limb/LimbJoints.java", "limb/LimbChain.java",
+        "limb/LimbGaitParams.java", "limb/LimbPose.java", "limb/LimbSupport.java", "limb/LimbAdapt.java", "limb/LimbLegControl.java", "limb/LimbGround.java", "limb/LimbHeading.java", "limb/LimbKinematics.java", "limb/LimbJoints.java", "limb/LimbChain.java",
         "limb/LimbCells.java", "limb/LimbLineCells.java", "limb/LimbHingeShape.java", "crane/rig/CraneRigMath.java",
         "crane/rig/CraneRigServo.java", "crane/rig/CraneRigLayout.java", "crane/CraneHoistMath.java", "crane/TelescopicBoomMath.java"]
 PASS = FAIL = 0
@@ -108,12 +108,14 @@ public class WalkSim {
   mass = Double.parseDouble(a[3]);
   double seconds = Double.parseDouble(a[4]);
   boolean lying = false;
+  String layout = "four";
   double turnCmd = 0, turnAt = Double.POSITIVE_INFINITY, straightAt = Double.POSITIVE_INFINITY;
   double stopSec = Double.NaN, steadySec = 0;   // R3b: stop at this second of the run; the speed over its last steadySec
   // R3c: a pitch move (LimbPose kind, amplitude deg) at second poseSec; a jump rising jumpRise at jumpSec; the control
   // sees the body as it was lag physics steps ago (the server's pose behind the ship's physics)
   int poseKind = LimbPose.NONE; double poseAmp = 0, poseSec = Double.NaN, jumpRise = Double.NaN, jumpSec = Double.NaN;
   int lag = 0;
+  boolean noSteerArg = false;
   for (int k = 5; k < a.length; k++) {
    if (a[k].equals("lying")) lying = true;
    else if (a[k].equals("legs3")) HINGES = new int[][] {{1, 0, 0, 1}, {3, 0, 0, 1}, {5, 0, 0, 1}};
@@ -131,10 +133,33 @@ public class WalkSim {
    }
    else if (a[k].startsWith("jump=")) { String[] p = a[k].substring(5).split("@"); jumpRise = Double.parseDouble(p[0]); jumpSec = Double.parseDouble(p[1]); }
    else if (a[k].startsWith("lag=")) lag = Integer.parseInt(a[k].substring(4));
+   else if (a[k].startsWith("layout=")) layout = a[k].substring(7);
+   else if (a[k].equals("nosteer")) noSteerArg = true;   // R3d: no heading hold, no turning (as WALK_NOSTEER)
   }
   BASES = new double[][] {{-1, 1, 1}, {W, 1, 1}, {-1, 1, D - 2}, {W, 1, D - 2}};   // LF, RF, LH, RH: hips at z 0.5 / D - 0.5
+  // R3d (「做双足和4足6足8足和更多足的」): other walkers - the body longer, legs along each side (front ones face north, hind
+  // ones south), a tail leg, a leg on the centre line
+  switch (layout) {
+   case "hex" -> { D = 12; BASES = new double[][] {{-1, 1, 1}, {W, 1, 1}, {-1, 1, 5}, {W, 1, 5}, {-1, 1, D - 2}, {W, 1, D - 2}}; F2 = new int[] {2, 2, 2, 2, 0, 0}; }
+   case "hexmid" -> { D = 12; BASES = new double[][] {{-1, 1, 1}, {W, 1, 1}, {-1, 1, 5}, {W, 1, 5}, {-1, 1, D - 2}, {W, 1, D - 2}}; F2 = new int[] {2, 2, 0, 0, 0, 0}; }
+   case "oct" -> { D = 16; BASES = new double[][] {{-1, 1, 1}, {W, 1, 1}, {-1, 1, 5}, {W, 1, 5}, {-1, 1, 9}, {W, 1, 9}, {-1, 1, D - 2}, {W, 1, D - 2}};
+    F2 = new int[] {2, 2, 2, 2, 0, 0, 0, 0}; }
+   case "five" -> { BASES = new double[][] {{-1, 1, 1}, {W, 1, 1}, {-1, 1, D - 2}, {W, 1, D - 2}, {2, 1, D}}; F2 = new int[] {2, 2, 0, 0, 0}; }
+   case "mid" -> { BASES = new double[][] {{-1, 1, 1}, {W, 1, 1}, {-1, 1, D - 2}, {2, 1, D}}; F2 = new int[] {2, 2, 0, 0}; }
+   case "oneside" -> { BASES = new double[][] {{-1, 1, 1}, {-1, 1, 3}, {-1, 1, 5}, {-1, 1, D - 2}}; F2 = new int[] {2, 2, 0, 0}; }   // every leg on the left
+   case "narrow" -> { BASES = new double[][] {{1, 1, -1}, {3, 1, -1}, {1, 1, D}, {3, 1, D}}; F2 = new int[] {2, 2, 0, 0}; }        // legs at the ends, 2 apart
+   case "front" -> { D = 10; BASES = new double[][] {{-1, 1, 1}, {W, 1, 1}, {-1, 1, 5}, {W, 1, 5}}; F2 = new int[] {2, 2, 0, 0}; }   // legs on the front half: the mass behind them
+   case "wide" -> { BASES = new double[][] {{-1, 1, 1}, {W, 1, 1}, {-1, 1, D - 2}, {W, 1, D - 2}, {-1, 1, 3}, {W, 1, 3}, {-1, 1, 4}, {W, 1, 4}};
+    F2 = new int[] {2, 2, 0, 0, 2, 2, 0, 0}; }                                                                                         // eight legs on a short body
+   // R3d real-game builds (LimbGameTest scene N): the inner legs a block further out (straight out they would run through
+   // the outer legs' bases)
+   case "hexgame" -> { D = 12; BASES = new double[][] {{-1, 1, 1}, {W, 1, 1}, {-2, 1, 5}, {W + 1, 1, 5}, {-1, 1, D - 2}, {W, 1, D - 2}}; F2 = new int[] {2, 2, 2, 2, 0, 0}; }
+   case "octgame" -> { D = 16; BASES = new double[][] {{-1, 1, 1}, {W, 1, 1}, {-2, 1, 5}, {W + 1, 1, 5}, {-2, 1, 9}, {W + 1, 1, 9}, {-1, 1, D - 2}, {W, 1, D - 2}};
+    F2 = new int[] {2, 2, 2, 2, 0, 0, 0, 0}; }
+   default -> { }
+  }
   // the legs as the base block entities see them, the plan as the walk command makes it (walking north)
-  int n = 4;
+  int n = BASES.length;
   LimbLeg[] leg = new LimbLeg[n];
   double[][] hips = new double[n][];
   CraneRigServo[] servo = new CraneRigServo[n];
@@ -147,13 +172,22 @@ public class WalkSim {
    for (int r = 0; r < servo[i].size(); r++) servo[i].setSpeed(r, 180.0);
    ctl[i] = new LimbLegControl();
   }
-  LimbWalkPlan plan = LimbWalkPlan.of(pattern, speed, 2, F2, hips, leg);
+  // R3d: the body's centre of mass (a box: its middle) for the gait's support
+  LimbWalkPlan plan = LimbWalkPlan.of(pattern, speed, 2, F2, hips, leg, new double[] {W / 2.0, D / 2.0});
   double[] hipC = new double[3];
   for (int i = 0; i < n; i++) for (int k = 0; k < 3; k++) hipC[k] += hips[i][k] / n;
   LimbWalkPlan standPlan = LimbWalkPlan.of(LimbGait.STAND, 0, 2, F2, hips, leg);
   if (!plan.ok() || !standPlan.ok()) throw new IllegalStateException("plan " + plan.error + " leg " + plan.errorLeg);
+  // (experiments: WALK_PHASES=p0,p1,... forces the phases)
+  if (System.getenv("WALK_PHASES") != null) {
+   String[] ps = System.getenv("WALK_PHASES").split(",");
+   for (int i = 0; i < n && i < ps.length; i++) plan.phase[i] = Double.parseDouble(ps[i]);
+  }
+  // R3d: the gait the plan chose for this layout (support margin, two groups taking turns / one leg at a time, phases)
+  System.out.println(String.format(java.util.Locale.ROOT, "G %.4f %d %d %d %d %.4f %s", plan.support, plan.alternating ? 1 : 0, plan.groupSize, plan.fellBack ? 1 : 0, n,
+    plan.duty, java.util.Arrays.toString(plan.phase).replace(" ", "")));
   // R3c: the stand in the walk's frame (as LimbWalk#stand: the nose the way the looked-at base faces; a stand-only run: a trot's)
-  LimbWalkPlan frame = pattern == LimbGait.STAND ? LimbWalkPlan.of(LimbGait.TROT, speed, 2, F2, hips, leg) : plan;
+  LimbWalkPlan frame = pattern == LimbGait.STAND ? LimbWalkPlan.of(LimbGait.TROT, speed, 2, F2, hips, leg, new double[] {W / 2.0, D / 2.0}) : plan;
   LimbGaitParams[] stand = new LimbGaitParams[n];
   for (int i = 0; i < n; i++) stand[i] = LimbWalkPlan.framed(standPlan.params(i), frame.params(i));
   // R3: each foot's place along the walk (its hip's, out from under it) - the slope fit, the foot specs
@@ -168,7 +202,7 @@ public class WalkSim {
   double cycle = plan.cycleTicks;
   double[][] footPrev = new double[n][], footNow = new double[n][];
   double[][] anchor = new double[n][3];
-  double[] gains = LimbFootContact.gains(mass, 3);
+  double[] gains = LimbFootContact.gains(mass, Math.max(1, n - 1));   // as VsFootInducer (R3d: four legs 3, as ever)
   double[] pos;
   if (lying) {
    // belly on the ground (body bottom y 0 at world 0), legs straight out (rest)
@@ -201,7 +235,7 @@ public class WalkSim {
   int steadyFrom = steadySec > 0 ? ticks - (int) Math.round(steadySec * 20) : Integer.MAX_VALUE;
   double[] posSteady = null;
   double zAtStop = Double.NaN;
-  boolean tracing = System.getenv("WALK_TRACE") != null, slipTrace = System.getenv("WALK_SLIP") != null;
+  boolean tracing = System.getenv("WALK_TRACE") != null, slipTrace = System.getenv("WALK_SLIP") != null, noSteer = noSteerArg || System.getenv("WALK_NOSTEER") != null;
   StringBuilder trace = new StringBuilder();
   // R3c: the pitch move and the jump (as the base block entities run them), what they made
   int poseTick = Double.isFinite(poseSec) ? (int) Math.round(poseSec * 20) : Integer.MAX_VALUE, poseStart = -1;
@@ -273,7 +307,7 @@ public class WalkSim {
     double hNom = g.height, baseLift = g.lift;
     double since = tk - walkFrom, stopT = tk >= stopAt ? tk - stopAt : -1;
     double ramp = walking ? LimbGait.ramp(since, stopT, g.rampTicks) : 0.0;
-    if (walking) {
+    if (walking && !noSteer) {
      ctl[i].turn(hd.rate, target, headingNow);
      ctl[i].steer(g);
     }
@@ -364,7 +398,8 @@ public class WalkSim {
      double[] vr = CraneRigMath.rotate(q, vb[0], vb[1], vb[2]);
      double[] vw = {v[0] + w[1] * r[2] - w[2] * r[1] + vr[0], v[1] + w[2] * r[0] - w[0] * r[2] + vr[1], v[2] + w[0] * r[1] - w[1] * r[0] + vr[2]};
      double mN = LimbFootContact.effMass(mass, invI, r, 0, 1, 0);
-     double mT = Math.min(LimbFootContact.effMass(mass, invI, r, 1, 0, 0), LimbFootContact.effMass(mass, invI, r, 0, 0, 1));
+     double mT = Math.min(LimbFootContact.effMass(mass, invI, r, 1, 0, 0), LimbFootContact.effMass(mass, invI, r, 0, 0, 1))
+       / LimbFootContact.frictionShare(n);   // R3d: as VsFootInducer (four legs: 1)
      double[] f = LimbFootContact.step(pw, vw, spec[i].cx, spec[i].cz, spec[i].tops(), spec[i].radius, gains, mN, mT, DT, anchor[i]);
      footLoad[i] = sub == 0 ? f[1] / 3 : footLoad[i] + f[1] / 3;
      if (jumpFrom >= 0) maxDepth = Math.max(maxDepth, ground(pw[0], pw[2]) - (pw[1] - LimbLeg.RADIUS));
@@ -533,9 +568,14 @@ public class WalkUnit {
     && back.phase[0] != back.phase[1], "plan_walk_back", java.util.Arrays.toString(back.phase));
   u(LimbWalkPlan.of(LimbGait.TROT, 0.8, 1, f, hips, len).error == LimbWalkPlan.SIDEWAYS, "plan_sideways", "");
   double[][] mid = {{-0.5, 1.5, 0.5}, {5.5, 1.5, 0.5}, {-0.5, 1.5, 7.5}, {1.5, 1.5, 7.5}};   // centroid x 1.5: the last hip on the centre line
-  u(LimbWalkPlan.of(LimbGait.TROT, 0.8, 2, f, mid, len).error == LimbWalkPlan.MIDDLE_LEG, "plan_middle", "");
+  // (R3d, superseded: a hip on a centre line is no longer refused - the gait comes from where the feet stand around the
+  // centre of mass: this one's diagonals miss it, the trot lifts one leg at a time instead)
+  LimbWalkPlan pMid = LimbWalkPlan.of(LimbGait.TROT, 0.8, 2, f, mid, len);
+  u(pMid.ok() && pMid.error != LimbWalkPlan.MIDDLE_LEG && pMid.fellBack && !pMid.alternating, "plan_middle",
+    pMid.error + " " + java.util.Arrays.toString(pMid.phase) + " " + pMid.support);
   double[][] tri = {{-0.5, 1.5, 0.5}, {5.5, 1.5, 0.5}, {-0.5, 1.5, 7.5}};
-  u(LimbWalkPlan.of(LimbGait.TROT, 0.8, 2, new int[] {2, 2, 0}, tri, new double[] {6, 6, 6}).error == LimbWalkPlan.CORNERS, "plan_corners", "");
+  // (R3d, superseded: three legs - FEW_LEGS, two and three stand only on a moving balance, not yet)
+  u(LimbWalkPlan.of(LimbGait.TROT, 0.8, 2, new int[] {2, 2, 0}, tri, new double[] {6, 6, 6}).error == LimbWalkPlan.FEW_LEGS, "plan_corners", "");
   u(LimbWalkPlan.of(LimbGait.STAND, 0, 2, new int[] {2, 2, 0}, tri, new double[] {6, 6, 6}).ok(), "plan_stand_any", "");
   // R1: the top speed is where the joints stop keeping up - the cycle sits on the joint limit, half a tick less breaks it.
   // R3b: the top is the full sprint's now (9 m/s used to be past it): 40 m/s asked, the sprint's stride / joints, duty 0.5
@@ -751,6 +791,70 @@ public class WalkUnit {
   boolean st1 = jc.jump(jg, 5.5, true, 5.2, -0.1, 2.0, t3b);          // stopped: over, never longer
   u(!up1 && hUp == 5.5 && !dn1 && Math.abs(hDn - (5.0 + LimbPose.PRESS_LAND - 4.0 * LimbPose.LAND_LEAD)) < 1e-9 && st1 && jc.height == hDn && jg.height == hDn,
     "jump_landing", hUp + " " + hDn + " " + jc.height);
+  // R3d (user 11-17 「做双足和4足6足8足和更多足的 … 玩家无论怎么搭建 系统自动自适应控制」): any number of legs, anywhere
+  {
+   double[] qx = {1, 1, -1, -1}, qy = {-1, 1, -1, 1};
+   double mIn = LimbSupport.margin(qx, qy, null, 0, 0), mOut = LimbSupport.margin(qx, qy, null, 3, 0);
+   double mLine = LimbSupport.margin(new double[] {1, -1}, new double[] {-1, 1}, null, 0.5, 0.5), mOn = LimbSupport.margin(new double[] {1, -1}, new double[] {-1, 1}, null, 0, 0);
+   u(Math.abs(mIn - 1) < 1e-9 && Math.abs(mOut + 2) < 1e-9 && Math.abs(mLine + Math.sqrt(0.5)) < 1e-9 && Math.abs(mOn) < 1e-9
+     && LimbSupport.margin(qx, qy, new boolean[4], 0, 0) == Double.NEGATIVE_INFINITY, "support_margin", mIn + " " + mOut + " " + mLine + " " + mOn);
+   // a hexapod (LF RF LM RM LH RH, the mass at the origin) trots on tripods, an octopod on four and four
+   double[] hx = {5, 5, 1, 1, -6, -6}, hy = {-3, 3, -3, 3, -3, 3};
+   double[] ox = {7, 7, 3, 3, -1, -1, -7, -7}, oy = {-3, 3, -3, 3, -3, 3, -3, 3};
+   double[] tri3 = LimbSupport.alternate(hx, hy, LimbGait.DUTY_FAST, 0.0), tet = LimbSupport.alternate(ox, oy, LimbGait.DUTY_FAST, 0.0);
+   u(tri3 != null && tri3[0] == tri3[3] && tri3[0] == tri3[4] && tri3[1] == tri3[2] && tri3[1] == tri3[5] && tri3[0] != tri3[1] && tri3[6] > 0
+     && tet != null && java.util.Arrays.stream(tet, 0, 8).filter(p0 -> p0 == 0.0).count() == 4 && tet[8] > 0,
+     "support_tripod_tetrapod", java.util.Arrays.toString(tri3) + " " + java.util.Arrays.toString(tet));
+   // mirror pairs: an octopod's crawl lifts them two at a time; a hexapod's hind pair up leaves the mass behind its feet - one
+   // at a time; a tail leg has no mirror; four legs one at a time
+   int[] mo = LimbSupport.mirror(ox, oy);
+   double[] fx5 = {3, 3, -3, -3, -4}, fy5 = {-3, 3, -3, 3, 0};
+   u(mo[0] == 1 && mo[1] == 0 && mo[6] == 7 && LimbSupport.together(ox, oy) == 2 && LimbSupport.together(hx, hy) == 1 && LimbSupport.mirror(fx5, fy5)[4] == -1
+     && LimbSupport.together(fx5, fy5) == 1 && LimbSupport.together(qx, qy) == 1, "support_pairs", java.util.Arrays.toString(mo));
+   // one at a time: every leg its own turn, the mass inside the feet down all cycle long
+   double[] wv = LimbSupport.wave(hx, hy, LimbGait.waveDuty(6, 1), 0.0);
+   java.util.Set<Double> turnsOf = new java.util.HashSet<>();
+   for (int k = 0; k < 6; k++) turnsOf.add(wv[k]);
+   u(turnsOf.size() == 6 && wv[6] > 0, "wave_hexapod", java.util.Arrays.toString(wv));
+   u(LimbGait.waveDuty(4, 1) == 0.8 && Math.abs(LimbGait.waveDuty(6, 1) - (1 - 0.8 / 6)) < 1e-12 && Math.abs(LimbGait.waveDuty(6, 2) - (1 - 0.8 / 3)) < 1e-12
+     && Math.abs(LimbGait.waveDuty(8, 2) - 0.8) < 1e-12 && LimbGait.waveTurns(5, 2) == 3, "wave_duty", "");
+   // plans: hips of a hexapod / octopod walking north (front legs face north, hind legs south; mass in the middle)
+   double[][] hh = {{-0.5, 1.5, 0.5}, {5.5, 1.5, 0.5}, {-0.5, 1.5, 4.5}, {5.5, 1.5, 4.5}, {-0.5, 1.5, 10.5}, {5.5, 1.5, 10.5}};
+   int[] hf = {2, 2, 2, 2, 0, 0};
+   double[] l6 = {6, 6, 6, 6, 6, 6};
+   LimbWalkPlan ht = LimbWalkPlan.of(LimbGait.TROT, 1.0, 2, hf, hh, l6), hc = LimbWalkPlan.of(LimbGait.CRAWL, 0.5, 2, hf, hh, l6);
+   u(ht.ok() && ht.alternating && ht.groupSize == 3 && !ht.fellBack && hc.ok() && !hc.alternating && hc.groupSize == 1
+     && Math.abs(hc.duty - LimbGait.waveDuty(6, 1)) < 1e-12, "plan_hexapod", java.util.Arrays.toString(ht.phase) + " " + java.util.Arrays.toString(hc.phase));
+   double[][] oh = new double[8][];
+   int[] of2 = new int[8];
+   for (int i = 0; i < 8; i++) { oh[i] = new double[] {i % 2 == 0 ? -0.5 : 5.5, 1.5, 0.5 + 4 * (i / 2)}; of2[i] = i < 4 ? 2 : 0; }
+   LimbWalkPlan oc = LimbWalkPlan.of(LimbGait.CRAWL, 0.5, 2, of2, oh, new double[] {6, 6, 6, 6, 6, 6, 6, 6});
+   boolean paired = oc.ok();
+   for (int i = 0; paired && i < 8; i += 2) paired &= oc.phase[i] == oc.phase[i + 1];
+   u(paired && oc.groupSize == 2 && Math.abs(oc.duty - 0.8) < 1e-12, "plan_octopod", java.util.Arrays.toString(oc.phase));
+   // every leg on one side: the mass outside the feet - no walk (and the margin for the chat)
+   double[][] one = {{-0.5, 1.5, 0.5}, {-0.5, 1.5, 2.5}, {-0.5, 1.5, 4.5}, {-0.5, 1.5, 7.5}};
+   LimbWalkPlan po = LimbWalkPlan.of(LimbGait.TROT, 0.8, 2, f, one, legs6, new double[] {2.5, 4.0});
+   u(po.error == LimbWalkPlan.UNSTABLE && po.support < LimbWalkPlan.STAND_MIN, "plan_one_side", po.error + " " + po.support);
+   // the four corners, the mass at the hind legs' line: their diagonals miss it - one leg at a time
+   LimbWalkPlan pBack = LimbWalkPlan.of(LimbGait.TROT, 0.8, 2, f, hips, legs6, new double[] {2.5, 6.0});
+   LimbWalkPlan mid0 = LimbWalkPlan.of(LimbGait.TROT, 0.8, 2, f, hips, legs6, new double[] {2.5, 4.0});
+   u(pBack.ok() && pBack.fellBack && !pBack.alternating && mid0.ok() && mid0.alternating && mid0.phase[0] == 0.0 && mid0.phase[1] == 0.5, "plan_mass",
+     java.util.Arrays.toString(pBack.phase) + " " + pBack.support);
+   // a long walker's turn rate changes slower (the test quadruped's as ever); a released turn winds down at that rate
+   u(LimbAdapt.turnSlew(Double.NaN) == LimbAdapt.TURN_SLEW && LimbAdapt.turnSlew(5.1) == LimbAdapt.TURN_SLEW
+     && Math.abs(LimbAdapt.turnSlew(2 * LimbAdapt.TURN_REACH) - LimbAdapt.TURN_SLEW * Math.pow(0.5, LimbAdapt.TURN_REACH_POW)) < 1e-12, "turn_slew", "");
+   LimbLegControl tc = new LimbLegControl();
+   LimbGaitParams tg = new LimbGaitParams();
+   tg.speed = 1.5; tg.strideMax = 1.8; tg.duty = 0.6; tg.cycleTicks = 30; tg.reachAlong = 8.4; tg.reachSide = 3.0; tg.stride = 1.0; tg.dir = 1;
+   for (int k = 0; k < 400; k++) { tc.turn(15.0, 0.0, 0.0); tc.steer(tg); }
+   double w1 = tc.omega;
+   tc.turn(0.0, 0.0, 0.0);
+   tc.steer(tg);
+   double w2 = tc.omega, hold = LimbAdapt.fit(1.5, 15.0, 8.4, 3.0, 1.8 / (0.6 * 1.5), false)[1];
+   u(w1 > hold + 2 && w2 < w1 && w2 >= w1 - LimbAdapt.turnSlew(Math.hypot(8.4, 3.0)) - 1e-9, "turn_unwind", w1 + " -> " + w2 + " (hold " + hold + ")");
+  }
+
  }
 }
 '''
@@ -765,6 +869,11 @@ def run(javac, java, args):
     keys = ["walked", "drift", "yaw", "tilt", "minH", "maxH", "slip", "belly", "afterStop", "cycle", "walkSecs", "planSpeed", "lag", "minAbove", "tiltAll",
             "yawAsk", "overshoot", "footTilt", "vSteady", "vEnd"]
     res = dict(zip(keys, [float(x) for x in f[2:]]))
+    g = [l for l in out.stdout.splitlines() if l.startswith("G ")]
+    if g:
+        gf = g[-1].split()
+        res.update(support=float(gf[1]), alternating=int(gf[2]), groupSize=int(gf[3]), fellBack=int(gf[4]), legs=int(gf[5]), duty=float(gf[6]),
+                   phases=gf[7])
     p = [l for l in out.stdout.splitlines() if l.startswith("P ")]
     if p:
         pk = ["pMin", "pMax", "tMin", "tMax", "pitchAsk", "rollMax", "pMean", "rise", "air", "depth", "jumpTilt", "jumpDrift", "endRise",
@@ -831,6 +940,14 @@ MUTANTS = [
     ("the landing reads the reach a tick late (no lead)", "limb/LimbPose.java", "LAND_LEAD = 0.05;", "LAND_LEAD = 0.0;", ["jumplag", "jump", "jumphigh"]),
     ("a pitch move's legs held to their stale reaches (no wider band)", "limb/LimbPose.java", "REACH_BAND = 0.35;", "REACH_BAND = 0.0;",
      ["rocklag", "pitchlag"]),
+    # R3d (user 11-17 「做双足和4足6足8足和更多足的 … 无论怎么搭建 系统自动自适应控制」)
+    ("the gait's support reckoned around the hips' centroid, not the mass", "limb/LimbWalkPlan.java",
+     "ca = (com[0] - cx) * f[0] + (com[1] - cz) * f[2];", "ca = 0.0;", ["mid", "front", "five"]),
+    ("every crawl one leg at a time (no mirror pairs)", "limb/LimbSupport.java", "return w != null && w[n] >= PAIR_MIN ? 2 : 1;", "return 1;",
+     ["octcrawl", "wide", "octtight"]),
+    ("a released turn cut at once to the heading hold's rate", "limb/LimbLegControl.java", "uMax, asked || unwinding);", "uMax, asked);", ["octstop"]),
+    ("a long walker's turn rate changes as fast as the quadruped's", "limb/LimbAdapt.java", "TURN_REACH_POW = 1.0;", "TURN_REACH_POW = 0.0;",
+     ["octcrawlturn", "octtight"]),
 ]
 SPEED = {"pitchwalk": 2.0, "pitchslow": 0.1, "pitchrun": 5.0, "rockwalk": 1.0, "trot": 0.8, "crawl": 0.5, "slowcrawl": 0.3, "slow": 0.3, "heavy": 0.8, "risewalk": 0.8, "fast": 2.0, "run": 5.0, "run3": 5.0,
          "overspeed": 30.0, "sprint": 23.0, "sprintstop": 23.0, "steep": 1.0, "turn3": 1.5, "turnrough": 1.0, "turnstop": 1.5, "walk3": 1.0, "slowwalk3": 0.1, "slowcrawl3": 0.1, "slowturn": 0.2, "tightturn": 0.5, "hill": 1.0, "hillslow": 0.8, "hillfast": 1.6, "logs": 1.0, "rough": 1.0,
@@ -1013,6 +1130,49 @@ def jump_ok(s, name):
             and s["belly"] == 0 and abs(s["endRise"]) < 0.2 and s["minAbove"] > 2.0)
 
 
+# R3d: {name: ((alternating, lifting with the first, fell back from a trot), gate, what)} - gate "walk" (plain_ok), "slow"
+# (straight, under way: AGILE's), ("turn", least deg, slip gated), ("tight", least deg: the corners slip by design, as
+# tightturn), ("stop", least deg before straight on, most on past it). Offline (friction shared, LimbFootContact#frictionShare):
+# hex 1 m/s tripod tilt 0.7, 3 m/s 0.6; hex crawl one at a time; oct / wide crawl in mirror pairs (yaw 0.00); five trots
+# 2 + 3; mid falls back to a crawl (tilt 7.3); hex turn 86 deg, oct 83; oct crawl turning slid its feet 4.4 m/s with the
+# quadruped's turn rate change, 3.0 with LimbAdapt#turnSlew; oct stop: 38 turned, on 4.4 past (2.2 at the quadruped's rate
+# change, feet 3.5 m/s, tilt 2.3)
+LEGS = {"hex": ((1, 3, 0), "walk", "trots on tripods"), "hexrun": ((1, 3, 0), "walk", "trots on tripods at 3 m/s"),
+        "hexcrawl": ((0, 1, 0), "walk", "crawls one leg at a time"), "hexmid": ((1, 3, 0), "walk", "middle legs facing back: tripods"),
+        "hexslow": ((1, 3, 0), "slow", "0.1 m/s: under way, within 15 deg of straight"), "oct": ((1, 4, 0), "walk", "trots four and four"),
+        "octcrawl": ((0, 2, 0), "walk", "crawls in mirror pairs"), "wide": ((0, 2, 0), "walk", "eight legs on a short body: pairs"),
+        "five": ((1, 2, 0), "walk", "trots two and three"), "mid": ((0, 1, 1), "walk", "a leg on the centre line: crawls instead"),
+        "front": ((0, 1, 0), "walk", "legs on the front half: crawls"), "hexturn": ((1, 3, 0), ("turn", 60.0), "turns at least 60 deg"),
+        "octturn": ((1, 4, 0), ("turn", 70.0), "turns at least 70 deg"), "octtight": ((1, 4, 0), ("turn", 80.0), "0.5 m/s, turns at least 80 deg, the feet slip < 4 (the turn's start)"),
+        "octcrawlturn": ((0, 2, 0), ("turn", 60.0), "crawling, turns at least 60 deg, the feet slip < 4"),
+        "octstop": ((1, 4, 0), ("stop", 35.0, 6.0), "turns at least 35 deg, then straight on: on at most 6 past")}
+SPEED.update({"hex": 1.0, "hexrun": 3.0, "hexcrawl": 0.5, "hexmid": 1.0, "hexslow": 0.1, "oct": 1.0, "octcrawl": 0.5, "wide": 0.5, "five": 1.0,
+              "mid": 0.5, "front": 0.5, "hexturn": 1.0, "octturn": 1.0, "octtight": 0.5, "octcrawlturn": 0.5, "octstop": 1.5})
+
+
+def legs_ok(s, name, stand_h):
+    """R3d: the gait LEGS expects (alternating, group size, fell back), then its gate - up, level (tilt < 8), belly clear,
+    over 4 blocks up, the joints keep up, under way (a third of the speed; turning a fifth)."""
+    gait, gate = LEGS[name][0], LEGS[name][1]
+    if (s.get("alternating"), s.get("groupSize"), s.get("fellBack")) != gait:
+        return False
+    if gate == "walk":
+        return plain_ok(s, name, stand_h)
+    v = s["walked"] / s["walkSecs"] if s["walkSecs"] > 0 else 0.0
+    # under way: a third of the speed; turning a fifth (a turn slows the walk - the outer legs' strides, LimbAdapt#fit)
+    ok = s["tiltAll"] < 8.0 and s["belly"] == 0 and s["minAbove"] > 4.0 and s["lag"] < 1.0 and v > SPEED[name] / (3.0 if gate == "slow" else 5.0)
+    if gate == "slow":
+        # (0.1 m/s on a long walker: the heading hold turns at most tan(PATH_MAX) v / (reach along + tan reach side) - 0.4 deg/s
+        # for the hexapod (the quadruped 0.57) - and the walk wanders about as fast either way: offline 26 s, the same walk
+        # with a turn rate forced to 0 / +-0.2 / +-0.4 deg/s ended -3.5 / +6.5 / -4.4 / +6.6 / -9.6 / +4.2 deg; card 13)
+        return ok and abs(s["yaw"]) < 15.0 and abs(s["drift"]) < 1.0
+    if gate[0] == "turn":
+        return ok and s["yaw"] >= gate[1] and s["slip"] < 4.0
+    if gate[0] == "tight":
+        return ok and s["yaw"] >= gate[1]
+    return ok and s["yawAsk"] >= gate[1] and s["overshoot"] < gate[2] and abs(s["yaw"] - s["yawAsk"]) < SETTLE and s["slip"] < 4.0
+
+
 def walking_ok(s, name, stand_h):
     """The walking gates in one: about the planned speed (= asked below the cap), level, up, straight; R1: the joints keep
     up (servo lag < 1 deg), no braking touchdowns (foot slip < 4 m/s), the full-speed trot fast; R2: the three-link
@@ -1033,6 +1193,13 @@ def walking_ok(s, name, stand_h):
         return rock_ok(s, name)
     if name in JUMPS:
         return jump_ok(s, name)
+    if name in LEGS:
+        return legs_ok(s, name, stand_h)
+    return plain_ok(s, name, stand_h)
+
+
+def plain_ok(s, name, stand_h):
+    """A walk on the flat: about the planned speed, level, up, straight, the joints keep up, no braking touchdowns."""
     speed = SPEED[name]
     if name == "run3" and s["planSpeed"] < 4.95:
         return False
@@ -1130,6 +1297,25 @@ def main():
             "jumpheavy": ["standwalk", "1", "0.8", "200000", "12", "legs3", "jump=1.5@3"],
             "jumppitched": ["standwalk", "1", "0.8", "40000", "14", "legs3", "pitch=-10@2", "jump=1.5@5"],
             "jump2": ["standwalk", "1", "0.8", "40000", "12", "jump=1.0@3"],
+            # R3d (user 11-17 「做双足和4足6足8足和更多足的 … 玩家无论怎么搭建 系统自动自适应控制」): six, eight, five legs,
+            # legs off the corners, a leg on the centre line - the gait chosen from where the feet stand (the mass per leg as
+            # the test quadruped's)
+            "hex": ["standwalk", "2", "1.0", "60000", "25", "legs3", "layout=hex"],
+            "hexrun": ["standwalk", "2", "3.0", "60000", "25", "legs3", "layout=hex"],
+            "hexcrawl": ["standwalk", "3", "0.5", "60000", "25", "legs3", "layout=hex"],
+            "hexmid": ["standwalk", "2", "1.0", "60000", "25", "legs3", "layout=hexmid"],
+            "hexslow": ["standwalk", "2", "0.1", "60000", "30", "legs3", "layout=hex"],
+            "oct": ["standwalk", "2", "1.0", "80000", "25", "legs3", "layout=oct"],
+            "octcrawl": ["standwalk", "3", "0.5", "80000", "25", "legs3", "layout=oct"],
+            "wide": ["standwalk", "3", "0.5", "60000", "25", "legs3", "layout=wide"],
+            "five": ["standwalk", "2", "1.0", "45000", "25", "legs3", "layout=five"],
+            "mid": ["standwalk", "2", "0.5", "40000", "25", "legs3", "layout=mid"],
+            "front": ["standwalk", "3", "0.5", "40000", "25", "legs3", "layout=front"],
+            "hexturn": ["standwalk", "2", "1.0", "60000", "30", "legs3", "layout=hex", "turn=15@3"],
+            "octturn": ["standwalk", "2", "1.0", "80000", "30", "legs3", "layout=oct", "turn=15@3"],
+            "octtight": ["standwalk", "2", "0.5", "80000", "30", "legs3", "layout=oct", "turn=15@3"],
+            "octcrawlturn": ["standwalk", "3", "0.5", "80000", "30", "legs3", "layout=oct", "turn=15@3"],
+            "octstop": ["standwalk", "2", "1.5", "80000", "30", "legs3", "layout=oct", "turn=15@3", "straight=13"],
         }
         CASE_ARGS.update(cases)
         R = {}
@@ -1205,6 +1391,10 @@ def main():
             s = R[name]
             check(jump_ok(s, name), f"R3c {name}: {' '.join(cases[name][3:4] + cases[name][5:])} - rises {s['rise']:.2f} of {s['planRise']:.2f}, "
                   f"{s['air']:.2f} s in the air, lands level where it stood, feet {s['depth']:.2f} deep at most, stands again - {s}")
+        for name in LEGS:
+            s = R[name]
+            check(legs_ok(s, name, stand_h), f"R3d {name}: {' '.join(cases[name][1:3] + cases[name][5:])} - {LEGS[name][2]} "
+                  f"(phases {s.get('phases')}, support {s.get('support', float('nan')):.2f}) - {s}")
         vp, vn, vf = variants(javac, java)
         check(vp >= VARIANTS_MIN * vn, f"R3 terrain variants (7 courses x 5 speeds x 4 masses): {vp}/{vn} through, at least "
               f"{VARIANTS_MIN:.0%} - failed {vf}")

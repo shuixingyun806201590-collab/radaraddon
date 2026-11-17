@@ -27,6 +27,14 @@ public final class LimbLegControl {
 	public double pitchLean, pitch;
 	/** R3c: the hip yaw last tick (LimbAdapt#YAW_RATE; NaN = none yet). */
 	private double yawWas = Double.NaN;
+	/** R3d: the walk's farthest foot from the hips' centroid (blocks), as the last {@link #steer} saw it; NaN unknown. */
+	private double reach = Double.NaN;
+	/**
+	 * R3d: an asked turn released, its rate not yet back to the heading hold's: the fit still allows the asked turn's
+	 * rate (offline a 1.5 m/s octopod let go of a 15 deg/s turn: cut to the hold's 3 deg/s in a tick, the hips yawed back
+	 * and the feet slid 9.3 m/s; winding down 2.8).
+	 */
+	private boolean unwinding;
 	/** R3c, a jump (server): the body came down after the push (FALL_SHARE of the take-off speed); this foot touched since. */
 	private boolean jumpFell, jumpTouched;
 	/** Swing phase after which the foothold no longer moves (the foot is on its way down). */
@@ -49,12 +57,15 @@ public final class LimbLegControl {
 
 	/**
 	 * The turn rate this tick: {@code cmd} deg/s asked, held toward the {@code target} heading from {@code heading}
-	 * (LimbAdapt#turnRate), changing at most {@link LimbAdapt#TURN_SLEW} from the last tick.
+	 * (LimbAdapt#turnRate), changing at most {@link LimbAdapt#TURN_SLEW} from the last tick (R3d: less on a longer walker,
+	 * LimbAdapt#turnSlew).
 	 */
 	public void turn(double cmd, double target, double heading) {
 		asked = cmd != 0.0 && Double.isFinite(cmd);
-		double want = LimbAdapt.turnRate(cmd, target, heading);
-		omega += Math.max(-LimbAdapt.TURN_SLEW, Math.min(LimbAdapt.TURN_SLEW, want - omega));
+		double want = LimbAdapt.turnRate(cmd, target, heading), slew = LimbAdapt.turnSlew(reach);
+		omega += Math.max(-slew, Math.min(slew, want - omega));
+		// R3d: a released turn winds down at the slew (not cut at once to what the heading hold may turn, LimbAdapt#fit)
+		unwinding = asked || unwinding && Math.abs(omega - want) > 1.0e-9;
 	}
 
 	/**
@@ -68,7 +79,8 @@ public final class LimbLegControl {
 			return;
 		}
 		double uMax = g.strideMax / (g.duty * g.cycleTicks / 20.0);
-		double[] f = LimbAdapt.fit(g.speed, omega, g.reachAlong, g.reachSide, uMax, asked);
+		reach = Math.hypot(g.reachAlong, g.reachSide);
+		double[] f = LimbAdapt.fit(g.speed, omega, g.reachAlong, g.reachSide, uMax, asked || unwinding);
 		// the turn rate stays what the legs make (no wind-up past it: a turn asked faster than the walk allows stops when asked)
 		omega = f[1];
 		// the foot's place turns the body (R3: out from under the hip)
@@ -228,7 +240,7 @@ public final class LimbLegControl {
 		pitchLean = pitch = 0.0;
 		yawWas = Double.NaN;
 		jumpFell = jumpTouched = false;
-		asked = false;
+		asked = unwinding = false;
 		lastStanceHeight = Double.NaN;
 		swing = false;
 		lastStanceReach = reachFrom = Double.NaN;

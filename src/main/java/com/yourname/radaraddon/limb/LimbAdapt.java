@@ -50,6 +50,11 @@ public final class LimbAdapt {
 	/** The turn rate changes at most this much per tick (deg/s): a leg's yaw and stride follow a smooth turn. */
 	public static final double TURN_SLEW = 1.0;
 	/**
+	 * R3d: up to this reach (blocks: the farthest foot from the hips' centroid, the test quadruped's 5.1) the turn rate
+	 * changes {@link #TURN_SLEW} a tick; further out as (TURN_REACH / reach)^{@link #TURN_REACH_POW} of it.
+	 */
+	public static final double TURN_REACH = 5.2, TURN_REACH_POW = 1.0;
+	/**
 	 * Most a corner's ground may run off the walking direction (degrees) in a turn: the hip yaw takes {@link LimbKinematics#YAW_MAX}
 	 * of it, the rest slips (offline at 1.5 m/s, 15°/s, corners ~50° off: tilt 7–14°, slip 6–9 m/s). Sets the tightest turn
 	 * (radius about reachAlong / tan + reachSide): the walker turns while it walks, not on the spot.
@@ -130,6 +135,16 @@ public final class LimbAdapt {
 			v = Math.max(0.0, Math.min(v, room));
 		}
 		return new double[] {v, Math.toDegrees(w)};
+	}
+
+	/**
+	 * R3d: how much the turn rate may change a tick (deg/s) on a walker whose farthest foot is {@code reach} blocks from the
+	 * hips' centroid (NaN / unknown: {@link #TURN_SLEW}). A far foot's yaw follows the turn rate times its reach over the
+	 * speed: offline a 0.5 m/s octopod crawl (reach 8.9) starting a 15 deg/s turn yawed its hind hips past YAW_RATE and slid
+	 * its loaded feet 4.4 m/s (a hexapod 4.7); slewing as 5.2 / reach: 3.0 (2.8).
+	 */
+	public static double turnSlew(double reach) {
+		return Double.isFinite(reach) && reach > TURN_REACH ? TURN_SLEW * Math.pow(TURN_REACH / reach, TURN_REACH_POW) : TURN_SLEW;
 	}
 
 	/** The target heading pulled back to at most {@link #LEAD_MAX} ahead of / behind {@code heading}: the correction (degrees). */
