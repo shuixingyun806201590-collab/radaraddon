@@ -24,8 +24,8 @@ public final class GiantRules {
     public static final int ADAPTER_CY = -2, MOUNT_CY = -4;
     /** Shaft : rotor (8-tooth pinion on the 32-tooth ring gear). */
     public static final int GEAR_RATIO = 4;
-    /** Rotor cap (rpm): 8 barrels x 45 rpm = 6 rounds/s. */
-    public static final float ROTOR_MAX_RPM = 45f;
+    /** Rotor cap (rpm): 8 barrels x 30 rpm = 4 rounds/s (user 11-17: at most about 4 rounds a second; was 45 = 6/s). */
+    public static final float ROTOR_MAX_RPM = 30f;
 
     public static final String CASING = "receiver_casing", INPUT = "power_input", SPINE = "spine", CLAMP = "clamp_spine",
             FEEDER = "feeder", MAGAZINE = "magazine", ADAPTER = "mount_adapter", SHAFT = "shaft", MOUNT = "cbc_mount",

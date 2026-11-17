@@ -40,7 +40,7 @@ import java.util.UUID;
  * (8 large barrels x 3, spine 3 with a clamp, top feeder, 11-block magazine with 44 shells, power inputs at (1,1) and
  * (-1,1), a creative motor behind (1,1)), then checks, with criteria written down before the run:
  *  P1 not formed with one casing missing (and the message says so); formed when it is placed.
- *  P2 motor 180 rpm -> rotor 45 rpm (4:1); motor 256 rpm -> still 45 (cap).
+ *  P2 motor 100 rpm -> rotor 25 rpm (4:1); motor 256 rpm -> capped at ROTOR_MAX_RPM (30 = 4 rounds/s, user 11-17).
  *  P3 redstone on the loader -> rounds fired, one CBCMS round per shot, fuzes handed over, magazine down by shots + loaded.
  *  P4 redstone off -> no more rounds.
  *  P5 a second motor at another speed on the other power input -> rotor stops (mismatch); removed -> spins again.
@@ -51,7 +51,7 @@ import java.util.UUID;
  *  M0 a mount facing east (across the barrels) -> not assembled, the message says to turn it.
  *  M1 mount facing north + assembly signal -> the whole gun (cells + magazine) is one contraption; nothing left in the world,
  *     no items dropped.
- *  M2 fire signal -> the rotor spins up without a shaft (45 rpm), rounds fired, one CBCMS round each, magazine in the
+ *  M2 fire signal -> the rotor spins up without a shaft (to the cap), rounds fired, one CBCMS round each, magazine in the
  *     contraption down by shots + loaded; rounds go north, level.
  *  M3 mount pitched to +30 -> rounds go up at ~30 deg, from higher up than the level muzzles.
  *  M4 fire off (shells left), assembly off -> the gun stands again where it was, formed, with the shells it had (loader +
@@ -77,7 +77,7 @@ public final class GiantImplTest {
     static int tick;
     static PrintWriter out;
     static final List<String> RESULTS = new ArrayList<>();
-    static float rpmAt180 = -1, rpmAt256 = -1, rpmJam = -1, rpmAfterJam = -1;
+    static float rpmAt100 = -1, rpmAt256 = -1, rpmJam = -1, rpmAfterJam = -1;
     static int shotsAtOff, magBefore, magAtOff, loadedAtOff;
     static String firstError = "";
 
@@ -149,7 +149,7 @@ public final class GiantImplTest {
         }
         if (at(1)) {
             build(sl);
-            motor(sl, new GiantCell(1, 1, GiantRules.RL), 180);
+            motor(sl, new GiantCell(1, 1, GiantRules.RL), 100);
             GiantForming.tryForm(sl, F.pos(0, 0, 0), p);
             GiantScanResult r = GiantScan.scan(sl, F.pos(0, 0, 0));
             firstError = r == null || r.rules().errors().isEmpty() ? "" : r.rules().errors().get(0);
@@ -168,14 +168,15 @@ public final class GiantImplTest {
         }
         if (at(4) || at(5) || at(6) || at(7)) say("rpm " + master(sl).rpm + " angle " + master(sl).angle + " drive speed " + driveSpeed(sl, 0));
         if (at(7)) {
-            rpmAt180 = master(sl).rpm;
-            check(Math.abs(Math.abs(rpmAt180) - 45f) < 1f, "P2 shaft 180 rpm -> rotor 45 rpm", "rotor " + rpmAt180 + " (drive " + driveSpeed(sl, 0) + ")");
+            rpmAt100 = master(sl).rpm;
+            check(Math.abs(Math.abs(rpmAt100) - 25f) < 1f, "P2 shaft 100 rpm -> rotor 25 rpm (4:1)", "rotor " + rpmAt100 + " (drive " + driveSpeed(sl, 0) + ")");
             motor(sl, new GiantCell(1, 1, GiantRules.RL), 256);
             cam(p, "3_spinning", F.point(-6.5, 4, 8), F.point(0, 0, 2));
         }
         if (at(9.5)) {
             rpmAt256 = master(sl).rpm;
-            check(Math.abs(rpmAt256) <= 45.01f && Math.abs(rpmAt256) > 44f, "P2 shaft 256 rpm -> still 45 (cap)", "rotor " + rpmAt256 + " (drive " + driveSpeed(sl, 0) + ")");
+            check(Math.abs(rpmAt256) <= GiantRules.ROTOR_MAX_RPM + .01f && Math.abs(rpmAt256) > GiantRules.ROTOR_MAX_RPM - 1f,
+                    "P2 shaft 256 rpm -> capped at " + GiantRules.ROTOR_MAX_RPM + " (4 rounds/s with 8 barrels)", "rotor " + rpmAt256 + " (drive " + driveSpeed(sl, 0) + ")");
             magBefore = magazine(sl);
             sl.setBlock(F.pos(2, 0, 3), Blocks.REDSTONE_BLOCK.defaultBlockState(), Block.UPDATE_ALL);
             say("trigger on; magazine " + magBefore + " shells; stub made " + stub("made"));
@@ -216,7 +217,7 @@ public final class GiantImplTest {
         }
         if (at(24)) {
             rpmAfterJam = master(sl).rpm;
-            check(Math.abs(rpmAfterJam) > 40f, "P5 second motor removed -> spins again", "rotor " + rpmAfterJam);
+            check(Math.abs(rpmAfterJam) > GiantRules.ROTOR_MAX_RPM - 1f, "P5 second motor removed -> spins again", "rotor " + rpmAfterJam);
             sl.setBlock(F.pos(2, 0, 3), Blocks.REDSTONE_BLOCK.defaultBlockState(), Block.UPDATE_ALL);
         }
         if (at(26)) {
@@ -284,7 +285,7 @@ public final class GiantImplTest {
                     + (m == null ? -1 : Integer.bitCount(m.loadedMask())) + " magazine=" + magazine(sl);
             check(before.equals(now) && !before.contains("loaded=0") && !before.contains("magazine=0"), "R1 saved and loaded again: same gun, same shells",
                     "before " + before + " | after " + now);
-            check(m != null && Math.abs(m.rpm) > 40f, "R1 still driven after the reload", "rotor " + (m == null ? "-" : m.rpm));
+            check(m != null && Math.abs(m.rpm) > GiantRules.ROTOR_MAX_RPM - 1f, "R1 still driven after the reload", "rotor " + (m == null ? "-" : m.rpm));
             BlockState slot = sl.getBlockState(F.pos(1, 0, -2));
             check(slot.getBlock() instanceof GiantBarrelSlotBlock && sl.getBlockEntity(F.pos(1, 0, -2)) instanceof GiantBarrelSlotBlockEntity be
                     && GiantIds.barrelKind(be.original) == 2, "R1 barrel placeholders keep their CBCMS barrel", String.valueOf(slot));
@@ -379,7 +380,7 @@ public final class GiantImplTest {
             MountedGiantContraption c = contraption(sl);
             GiantCasingBlockEntity m = c.master();
             int shots = m.shots - mShots0, made = stub("made") - mMade0, mag = mountMagazine(c), loaded = Integer.bitCount(m.loadedMask());
-            check(Math.abs(m.rpm) > 44f && shots > 0 && made == shots, "M2 fire signal -> spins up without a shaft, one CBCMS round per shot",
+            check(Math.abs(m.rpm) > GiantRules.ROTOR_MAX_RPM - 1f && shots > 0 && made == shots, "M2 fire signal -> spins up without a shaft, one CBCMS round per shot",
                     "rotor " + m.rpm + ", shots " + shots + ", rounds made " + made);
             check(mMag0 - mag == shots + loaded, "M2 magazine on the mount down by shots + shells in the loader",
                     mMag0 + " -> " + mag + " (shots " + shots + ", in loader " + loaded + ")");

@@ -169,7 +169,7 @@ FEEDS = {(2, 0, 1): 0, (0, 2, 1): 90, (-2, 0, 1): 180, (0, -2, 1): 270}   # feed
 MAG_CAP = 4                               # standard shells per magazine block (2x2, each 1 block long along the gun axis)
 ADAPTER_CY, MOUNT_CY = -2, -4             # mount adapter under the bottom-centre column; CBC cannon_mount two cells below it
 GEAR_RATIO = GEAR['n'] // PIN['n']        # shaft rpm / rotor rpm
-ROTOR_MAX_RPM = 45                        # 8 barrels x 45 rpm = 6 rounds/s (the showcase rate; "是炮，不是机枪")
+ROTOR_MAX_RPM = 30                        # 8 barrels x 30 rpm = 4 rounds/s (user 11-17: 每秒最多 4 发左右; was 45 = 6/s)
 WORLD = ('shaft', 'cbc_mount', 'taov_companion')   # placed by the player but not part of the gun
 PORT_TILES = set()
 

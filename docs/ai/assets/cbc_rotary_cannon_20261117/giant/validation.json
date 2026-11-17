@@ -63,9 +63,9 @@
         ]
       ],
       "shaft_to_rotor": "4:1",
-      "rotor_cap_rpm": 45,
-      "shaft_rpm_at_cap": 180,
-      "rounds_per_s_at_cap": 6.0,
+      "rotor_cap_rpm": 30,
+      "shaft_rpm_at_cap": 120,
+      "rounds_per_s_at_cap": 4.0,
       "power_inputs": 1
     }
   },
@@ -224,9 +224,9 @@
         ]
       ],
       "shaft_to_rotor": "4:1",
-      "rotor_cap_rpm": 45,
-      "shaft_rpm_at_cap": 180,
-      "rounds_per_s_at_cap": 3.0,
+      "rotor_cap_rpm": 30,
+      "shaft_rpm_at_cap": 120,
+      "rounds_per_s_at_cap": 2.0,
       "power_inputs": 2
     }
   },
@@ -309,9 +309,9 @@
         ]
       ],
       "shaft_to_rotor": "4:1",
-      "rotor_cap_rpm": 45,
-      "shaft_rpm_at_cap": 180,
-      "rounds_per_s_at_cap": 6.0,
+      "rotor_cap_rpm": 30,
+      "shaft_rpm_at_cap": 120,
+      "rounds_per_s_at_cap": 4.0,
       "power_inputs": 4
     }
   },
