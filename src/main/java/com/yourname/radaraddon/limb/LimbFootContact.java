@@ -40,6 +40,18 @@ public final class LimbFootContact {
 
 	private LimbFootContact() {}
 
+	/**
+	 * R3d: what one of {@code feet} feet's friction takes of the body: its effective mass (mT) divided by this. Each foot's
+	 * friction ({@link #KAPPA_V}, {@link #KAPPA_P}) corrects the slip of the whole body at that point as if it held it
+	 * alone - tuned on four legs (1 up to four feet); n feet down correct n times that a physics step (six: 1.8 of the
+	 * slip; eight 2.4). Real client: a hexapod standing after a walk rocked front to back (the front feet's load and the
+	 * hind feet's took turns every few ticks) and slid 0.4 m/s along its heading, an octopod 0.3; offline (the body's
+	 * velocity read within the same step) it held.
+	 */
+	public static double frictionShare(int feet) {
+		return Math.max(1.0, (feet - 1) / 3.0);
+	}
+
 	/** {k, c, maxN} for a foot of a body of mass m standing on {@code support} feet. */
 	public static double[] gains(double mass, int support) {
 		int n = Math.max(1, support);

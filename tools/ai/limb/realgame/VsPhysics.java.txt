@@ -12,6 +12,7 @@ import org.valkyrienskies.mod.common.VSGameUtilsKt;
  * Self-test stand-in: the VsPhysics methods the limb uses, on VS's own API instead of the real class's reflection
  * (same meaning: the loaded ship first, the simulation transform, the shipyard box). No QoS in the test world: wake does
  * nothing. R2: directionToWorld / linearVelocity (the walker's heading and ground sampling). footController / footControllerIfPresent are the real ones' one-liners.
+ * R3d: centerOfMassInShip (the gait's support around the mass).
  */
 public final class VsPhysics {
 	private VsPhysics() {}
@@ -63,6 +64,21 @@ public final class VsPhysics {
 		}
 		org.joml.primitives.AABBic b = s.getShipAABB();
 		return new AABB(b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ());
+	}
+
+	/** R3d: the ship's centre of mass as a shipyard point (inertia data + 0.5, as the real one); null unknown. */
+	@Nullable
+	public static Vec3 centerOfMassInShip(@Nullable Object ship) {
+		if (ship == null) {
+			return null;
+		}
+		try {
+			Object in = ship.getClass().getMethod("getInertiaData").invoke(ship);
+			Object c = in.getClass().getMethod("getCenterOfMassInShip").invoke(in);
+			return c instanceof org.joml.Vector3dc v ? new Vec3(v.x() + 0.5, v.y() + 0.5, v.z() + 0.5) : null;
+		} catch (ReflectiveOperationException | RuntimeException e) {
+			throw new IllegalStateException("centre of mass of " + ship, e);
+		}
 	}
 
 	public static boolean wake(@Nullable Object ship) {

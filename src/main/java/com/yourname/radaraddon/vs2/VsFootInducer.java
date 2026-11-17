@@ -170,6 +170,7 @@ public final class VsFootInducer implements ShipForcesInducer {
 		double dt = VsWheelInducer.physicsDt(now);
 		double[] invI = worldInvInertia(VsWheelInducer.invInertia(physShip), q);
 		double[] gains = LimbFootContact.gains(mass, Math.max(1, n - 1));
+		double share = LimbFootContact.frictionShare(n);   // R3d: n feet's friction together (four legs: 1)
 		Vector3d tmp = new Vector3d();
 		double fx = 0, fy = 0, fz = 0, tx = 0, ty = 0, tz = 0;
 		for (int i = 0; i < n; i++) {
@@ -189,7 +190,7 @@ public final class VsFootInducer implements ShipForcesInducer {
 			double[] v3 = {v.x() + w.y() * r[2] - w.z() * r[1] + tmp.x, v.y() + w.z() * r[0] - w.x() * r[2] + tmp.y,
 					v.z() + w.x() * r[1] - w.y() * r[0] + tmp.z};
 			double mN = LimbFootContact.effMass(mass, invI, r, 0, 1, 0);
-			double mT = Math.min(LimbFootContact.effMass(mass, invI, r, 1, 0, 0), LimbFootContact.effMass(mass, invI, r, 0, 0, 1));
+			double mT = Math.min(LimbFootContact.effMass(mass, invI, r, 1, 0, 0), LimbFootContact.effMass(mass, invI, r, 0, 0, 1)) / share;
 			double[] a = anchors.computeIfAbsent(s.key, k -> new double[3]);
 			// R3b: the physics sees the ship further on than the server did: a fast foot off its grid's centre 3 x 3 takes the
 			// 3 x 3 around its own column (LimbFootSpec#reach)

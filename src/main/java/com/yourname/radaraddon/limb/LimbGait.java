@@ -100,6 +100,20 @@ public final class LimbGait {
 		return pattern == CRAWL ? 0.8 : 0.65;
 	}
 
+	/** R3d: the number of turns in a crawl's cycle on {@code legs} legs lifting {@code together} at a time (LimbSupport#together). */
+	public static int waveTurns(int legs, int together) {
+		int k = Math.max(1, together);
+		return (Math.max(1, legs) + k - 1) / k;
+	}
+
+	/**
+	 * R3d: a crawl's duty on {@code legs} legs lifting {@code together} at a time - each turn's legs up for 0.8 of the turn:
+	 * 1 − 0.8 / turns (four legs: {@link #duty(int)}'s 0.8; six one at a time 0.87, in mirror pairs 0.73; eight in pairs 0.8).
+	 */
+	public static double waveDuty(int legs, int together) {
+		return legs <= 4 ? duty(CRAWL) : 1.0 - 0.8 / waveTurns(legs, together);
+	}
+
 	/**
 	 * R1: the trot's duty by speed - {@link #duty(int)} (0.65) up to {@link #Q_SLOW} legs per second, down to
 	 * {@link #DUTY_FAST} from {@link #Q_FAST} on (a flying trot: only the diagonal pair down, the swing gets half the cycle,
