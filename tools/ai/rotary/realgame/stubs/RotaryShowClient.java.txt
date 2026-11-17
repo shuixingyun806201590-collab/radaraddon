@@ -1,0 +1,25 @@
+package com.yourname.radaraddon.rotaryshow;
+
+import net.minecraft.resources.ResourceLocation;
+import net.minecraftforge.client.event.EntityRenderersEvent;
+import net.minecraftforge.client.event.ModelEvent;
+
+public final class RotaryShowClient {
+	static final String[] PARTS = {"receiver_static", "receiver_rotor_receiver", "receiver_feed_belt", "receiver_clear_lever", "receiver_lamp_glow",
+			"drum_static", "drum_gauge_needle", "barrel_rotor_segment_0", "barrel_rotor_segment_0_warm", "barrel_rotor_segment_0_hot",
+			"muzzle_rotor_muzzle", "muzzle_rotor_muzzle_warm", "muzzle_rotor_muzzle_hot", "belt_link"};
+
+	private RotaryShowClient() {}
+
+	static ResourceLocation id(String part) {
+		return new ResourceLocation("radaraddon", "rotary/" + part);
+	}
+
+	public static void models(ModelEvent.RegisterAdditional e) {
+		for (String p : PARTS) e.register(id(p));
+	}
+
+	public static void renderers(EntityRenderersEvent.RegisterRenderers e) {
+		e.registerBlockEntityRenderer(RotaryShowMod.SHOWCASE_BE.get(), ctx -> new ShowcaseRenderer());
+	}
+}

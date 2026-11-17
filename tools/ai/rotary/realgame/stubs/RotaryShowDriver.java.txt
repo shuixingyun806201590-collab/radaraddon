@@ -1,0 +1,135 @@
+package com.yourname.radaraddon.rotaryshow;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.Property;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.registries.ForgeRegistries;
+
+/** Builds the scene (CBC mount + showcase, ammo box groups) and flies the camera along a scripted path for the recording. */
+@Mod.EventBusSubscriber(modid = "radaraddon")
+public final class RotaryShowDriver {
+	static final int G = -19;                                 // first air above the flat world's grass
+	static int serverTicks;
+
+	private RotaryShowDriver() {}
+
+	@SubscribeEvent
+	public static void server(TickEvent.ServerTickEvent e) {
+		if (e.phase != TickEvent.Phase.END || RotaryShowState.start >= 0) return;
+		MinecraftServer srv = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+		ServerLevel sl = srv.overworld();
+		if (sl.players().isEmpty() || ++serverTicks < 60) return;
+		ServerPlayer p = sl.players().get(0);
+		p.setGameMode(GameType.SPECTATOR);
+		sl.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, srv);
+		sl.setDayTime(5000);
+		sl.setWeatherParameters(6000, 0, false, false);
+		BlockPos mount = new BlockPos(0, G, 0);
+		Block cbcMount = ForgeRegistries.BLOCKS.getValue(new ResourceLocation("createbigcannons", "cannon_mount"));
+		BlockState ms = cbcMount.defaultBlockState();
+		for (Property<?> prop : ms.getProperties()) {
+			if (prop.getName().equals("facing")) ms = with(ms, prop, Direction.NORTH);
+			if (prop.getName().equals("vertical_direction")) ms = with(ms, prop, Direction.DOWN);
+		}
+		sl.setBlock(mount, ms, 3);
+		sl.setBlock(mount.above(), RotaryShowMod.SHOWCASE.get().defaultBlockState(), 3);
+		// Feeding group beside the gun (2x2 + one stacked at the back), port on the box nearest the gun.
+		int[][] feed = {{-3, 0, 1}, {-2, 0, 1}, {-3, 0, 2}, {-2, 0, 2}, {-3, 1, 2}};
+		BlockPos port = new BlockPos(-2, G, 1);
+		place(sl, feed, port);
+		// Display groups: single, 1x3, 2x2x2, 3x2x2.
+		place(sl, new int[][]{{8, 0, -4}}, new BlockPos(8, G, -4));
+		place(sl, new int[][]{{8, 0, -1}, {9, 0, -1}, {10, 0, -1}}, new BlockPos(9, G, -1));
+		place(sl, cube(8, 0, 2, 2, 2, 2), new BlockPos(9, G + 1, 2));
+		place(sl, cube(8, 0, 6, 3, 2, 2), new BlockPos(10, G + 1, 6));
+		RotaryShowState.mount = mount;
+		RotaryShowState.port = port;
+		RotaryShowState.start = sl.getGameTime();
+		com.mojang.logging.LogUtils.getLogger().info("[ROT-show] scene built at tick {}", RotaryShowState.start);
+	}
+
+	@SuppressWarnings({"unchecked", "rawtypes"})
+	static BlockState with(BlockState s, Property p, Comparable v) {
+		return p.getPossibleValues().contains(v) ? s.setValue(p, v) : s;
+	}
+
+	static int[][] cube(int x0, int y0, int z0, int nx, int ny, int nz) {
+		int[][] out = new int[nx * ny * nz][];
+		int k = 0;
+		for (int x = 0; x < nx; x++) for (int y = 0; y < ny; y++) for (int z = 0; z < nz; z++) out[k++] = new int[]{x0 + x, y0 + y, z0 + z};
+		return out;
+	}
+
+	static void place(ServerLevel sl, int[][] cells, BlockPos port) {
+		AmmoBoxBlock box = (AmmoBoxBlock) RotaryShowMod.AMMO_BOX.get();
+		for (int[] c : cells) sl.setBlock(new BlockPos(c[0], G + c[1], c[2]), box.defaultBlockState(), 3);
+		for (int[] c : cells) {
+			BlockPos p = new BlockPos(c[0], G + c[1], c[2]);
+			sl.setBlock(p, box.connect(sl, p, box.defaultBlockState()).setValue(AmmoBoxBlock.PORT, p.equals(port)), 3);
+		}
+	}
+
+	// ------------------------------------------------------------------ camera (client, every rendered frame)
+	/** Shots (hard cuts, no camera path through the gun): t0, t1, orbit centre xyz, radius, height above centre, angle0, angle1
+	 * (deg, eye = centre + (R sin a, h, R cos a); a = 180 is in front of the muzzle). Fire windows of the 12 s loop: 3-7, 15-19,
+	 * 27-31, 39-43 s. */
+	static final double[][] SHOTS = {
+			{0, 12, 0, G + 2.3, -1.2, 7.0, 1.6, 140, 250},          // orbit the gun (first burst towards the camera side)
+			{12, 20, 0, G + 2.4, -2.4, 4.2, 0.3, 112, 78},          // right side close: flash + tracers from the bottom barrel, heat
+			{20, 27, -1.0, G + 1.8, 0.6, 4.6, 1.7, 296, 336},       // left rear: jam lamp, clearing lever, feed chute, ground belt
+			{27, 36, 9.2, G + 0.8, 1.5, 8.0, 2.8, 70, 110},         // ammo box groups (single, 1x3, 2x2x2, 3x2x2), gun firing behind
+			{36, 44, 3.0, G + 1.5, 1.0, 12.0, 6.5, 205, 160}};      // wide
+
+	@SubscribeEvent
+	public static void frame(TickEvent.RenderTickEvent e) {
+		if (e.phase != TickEvent.Phase.START || RotaryShowState.start < 0) return;
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.player == null || mc.level == null) return;
+		double t = (mc.level.getGameTime() - RotaryShowState.start + e.renderTickTime) / 20.0;
+		if (t > RotaryShowState.LENGTH + 1) {
+			mc.stop();
+			return;
+		}
+		mc.options.hideGui = true;
+		double[] k = SHOTS[SHOTS.length - 1];
+		for (double[] c : SHOTS) if (t < c[1]) { k = c; break; }
+		double u = Math.max(0, Math.min(1, (t - k[0]) / (k[1] - k[0])));
+		u = u * u * (3 - 2 * u);
+		double ang = Math.toRadians(lerp(k[7], k[8], u));
+		Vec3 tgt = new Vec3(k[2], k[3], k[4]);
+		Vec3 eye = tgt.add(k[5] * Math.sin(ang), k[6], k[5] * Math.cos(ang));
+		Vec3 d = tgt.subtract(eye);
+		float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
+		float pitch = (float) -Math.toDegrees(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z)));
+		var p = mc.player;
+		double fy = eye.y - p.getEyeHeight();
+		p.setPos(eye.x, fy, eye.z);
+		p.xo = p.xOld = eye.x;
+		p.yo = p.yOld = fy;
+		p.zo = p.zOld = eye.z;
+		p.setYRot(yaw);
+		p.setXRot(pitch);
+		p.yRotO = yaw;
+		p.xRotO = pitch;
+		p.setYHeadRot(yaw);
+		p.yHeadRotO = yaw;
+		p.setDeltaMovement(Vec3.ZERO);
+	}
+
+	static double lerp(double a, double b, double u) {
+		return a + (b - a) * u;
+	}
+}

@@ -1,0 +1,38 @@
+package com.yourname.radaraddon.rotaryshow;
+
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+import net.minecraftforge.fml.loading.FMLEnvironment;
+import net.minecraftforge.registries.DeferredRegister;
+import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraftforge.registries.RegistryObject;
+
+/** ROT-1 art showcase test mod (container real game only, not the weapon implementation): the multi-block ammo box as a real
+ * block with neighbour connections, and an invisible showcase block whose renderer animates the rotary cannon art. */
+@Mod("radaraddon")
+public final class RotaryShowMod {
+	public static final DeferredRegister<Block> BLOCKS = DeferredRegister.create(ForgeRegistries.BLOCKS, "radaraddon");
+	public static final DeferredRegister<BlockEntityType<?>> BES = DeferredRegister.create(ForgeRegistries.BLOCK_ENTITY_TYPES, "radaraddon");
+	public static final RegistryObject<Block> AMMO_BOX = BLOCKS.register("rotary_ammo_box",
+			() -> new AmmoBoxBlock(BlockBehaviour.Properties.of().strength(1.5f).sound(SoundType.METAL)));
+	public static final RegistryObject<Block> SHOWCASE = BLOCKS.register("rotary_showcase",
+			() -> new ShowcaseBlock(BlockBehaviour.Properties.of().noCollission().noOcclusion().strength(-1f)));
+	public static final RegistryObject<BlockEntityType<ShowcaseBlockEntity>> SHOWCASE_BE = BES.register("rotary_showcase",
+			() -> BlockEntityType.Builder.of(ShowcaseBlockEntity::new, SHOWCASE.get()).build(null));
+
+	public RotaryShowMod() {
+		IEventBus bus = FMLJavaModLoadingContext.get().getModEventBus();
+		BLOCKS.register(bus);
+		BES.register(bus);
+		if (FMLEnvironment.dist == Dist.CLIENT) {
+			bus.addListener(RotaryShowClient::models);
+			bus.addListener(RotaryShowClient::renderers);
+		}
+	}
+}

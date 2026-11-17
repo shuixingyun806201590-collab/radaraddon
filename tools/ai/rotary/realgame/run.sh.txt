@@ -1,0 +1,44 @@
+#!/bin/bash
+# Records the ROT-1 art showcase in the real client (TK-017): fresh flat world, Xvfb :97, software GL, ffmpeg x11grab 20 fps.
+RG=${RG:?}
+cd $RG/game
+rm -rf saves/lance screenshots logs/latest.log
+mkdir -p saves && cp -r $RG/server/world saves/lance && rm -f saves/lance/session.lock
+rm -f mods/lancetest*.jar mods/rotaryshow*.jar && cp $RG/rotarymod/rotaryshow.jar mods/
+cat > options.txt <<'OPT'
+version:3465
+onboardAccessibility:false
+tutorialStep:none
+skipMultiplayerWarning:true
+joinedFirstServer:true
+renderDistance:6
+simulationDistance:6
+maxFps:60
+graphicsMode:1
+ao:true
+renderClouds:"false"
+pauseOnLostFocus:false
+narrator:0
+soundCategory_master:0.0
+fov:0.0
+guiScale:2
+OPT
+export JAVA_TOOL_OPTIONS=
+Xvfb :97 -screen 0 1280x720x24 -nolisten tcp > $RG/xvfb.log 2>&1 &
+XPID=$!
+sleep 2
+ffmpeg -y -loglevel error -f x11grab -video_size 1280x720 -framerate 20 -i :97 -c:v libx264 -preset veryfast -crf 23 -pix_fmt yuv420p $RG/rotary_raw.mp4 > $RG/ffmpeg.log 2>&1 &
+FPID=$!
+date +%s.%N > $RG/rotary_rec_start
+DISPLAY=:97 LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe timeout ${ROT_TIMEOUT:-420} bash $RG/launch.sh > $RG/run.out 2>&1
+echo "exit $?"
+kill -INT $FPID; sleep 3; kill $XPID 2>/dev/null
+grep -E "ROT-show|Exception|ERROR" $RG/game/logs/latest.log | grep -v -i "texture\|sound" | head -20
+# Trim to the scene (from the "[ROT-show] scene built" log time) and burn Chinese captions per shot.
+RS=$(cat $RG/rotary_rec_start)
+SB=$(grep -o "^\[[^]]*\].*ROT-show\] scene built" $RG/game/logs/latest.log | head -1 | sed -E 's/^\[([0-9]{2})([A-Za-z]{3})([0-9]{4}) ([0-9:.]+)\].*/\1 \2 \3 \4/')
+OFF=$(python3 -c "import datetime as d;print(round(d.datetime.strptime('$SB','%d %b %Y %H:%M:%S.%f').timestamp()-$RS,2))")
+FONT=/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc
+cap() { echo "drawtext=fontfile=$FONT:text='$3':x=24:y=20:fontsize=30:fontcolor=white:box=1:boxcolor=0x00000088:boxborderw=10:enable='between(t,$1,$2)'"; }
+VF="$(cap 0 12 '重型转管机炮 · 容器真游戏渲染（CBC 炮座 + 地面弹药箱弹链）'),$(cap 12 20 '射击：炮口焰与曳光从下方击发炮管出 · 炮管连射发红'),$(cap 20 27 '过热卡壳：转管停住 · 警示灯亮 · 解卡拨杆 · 强制冷却'),$(cap 27 36 '弹药箱多方块：单块 / 1x3 / 2x2x2 / 3x2x2 都是一个整箱'),$(cap 36 44 '全景（美术展示模组，不是武器实现）')"
+ffmpeg -y -v error -ss $OFF -t 44 -i $RG/rotary_raw.mp4 -vf "$VF" -c:v libx264 -preset veryfast -crf 24 -pix_fmt yuv420p $RG/rotary_showcase.mp4 && ls -la $RG/rotary_showcase.mp4

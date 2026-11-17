@@ -1,0 +1,45 @@
+package com.yourname.radaraddon.rotaryshow;
+
+/** 12 s loop: aim 0-2, spin-up 2-3, fire 3-7 (barrels heat), jam at 7 (rotor stops short, lamp, lever 7.5-9.5),
+ * forced cooling to 11, re-aim 11-12. Pure maths, also used for the belt advance. */
+public final class RotaryShowTimeline {
+	public static final double PERIOD = 12.0;
+	static final double W = 420.0;                 // visual rotor speed, deg/s (game speed is the renderer's choice)
+	public double yaw, pitch, rotor, heat, lever, belt;
+	public boolean firing, lamp;
+
+	static double smooth(double a) {
+		a = Math.max(0, Math.min(1, a));
+		return a * a * (3 - 2 * a);
+	}
+
+	/** Rotor angle accumulated within one period at phase p. */
+	static double angleIn(double p) {
+		double a = 0;
+		a += ramp(p, 2, 3, 0, W);
+		a += ramp(p, 3, 7, W, W);
+		a += ramp(p, 7, 7.3, W, 0);
+		return a;
+	}
+
+	static double ramp(double p, double t0, double t1, double v0, double v1) {
+		if (p <= t0) return 0;
+		double tt = Math.min(p, t1) - t0;
+		return v0 * tt + (v1 - v0) * tt * tt / (2 * (t1 - t0));
+	}
+
+	public static RotaryShowTimeline at(double t) {
+		RotaryShowTimeline s = new RotaryShowTimeline();
+		double p = ((t % PERIOD) + PERIOD) % PERIOD;
+		long n = (long) Math.floor(t / PERIOD);
+		s.yaw = -35 + 30 * smooth(p / 2) - 30 * smooth(p - 11);
+		s.pitch = 14 * smooth(p / 2) - 14 * smooth(p - 11);
+		s.rotor = n * angleIn(PERIOD) + angleIn(p);
+		s.firing = p >= 3 && p < 7;
+		s.heat = p < 3 ? 0 : p < 7 ? (p - 3) / 4 : Math.max(0, 1 - (p - 7) / 4);
+		s.lamp = p >= 7 && p < 10.5;
+		s.lever = (p >= 7.5 && p < 9.5) ? -40 * Math.abs(Math.sin(Math.PI * (p - 7.5))) : 0;
+		s.belt = s.rotor / 360.0 * 6 * 0.13;       // one round per barrel: six 0.13-block pitches per turn
+		return s;
+	}
+}

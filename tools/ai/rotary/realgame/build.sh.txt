@@ -1,0 +1,71 @@
+#!/bin/bash
+# Builds the ROT-1 art showcase test mod (container real game, TK-017): stubs/*.java.txt + the art exported by
+# art/cbc_rotary_cannon_20261117/build_rotary.py (docs/ai/assets/cbc_rotary_cannon_20261117). Env: RG (TK-017 workdir), REPO.
+set -e
+export JAVA_TOOL_OPTIONS=
+RG=${RG:?}
+REPO=${REPO:-$(cd "$(dirname "$0")/../../../.." && pwd)}
+HERE=$REPO/tools/ai/rotary/realgame
+ART=$REPO/docs/ai/assets/cbc_rotary_cannon_20261117
+J=/usr/lib/jvm/java-17-openjdk-amd64/bin
+T=$RG/rotarymod
+rm -rf $T && mkdir -p $T/src $T/out $T/jar/META-INF
+for f in $HERE/stubs/*.java.txt; do b=$(basename $f .txt); cp $f $T/src/$b; done
+[ -f $RG/mcdev/mc-forge-open.jar ] || { cp $REPO/tools/ai/lance/realgame/OpenAll.java.txt $T/OpenAll.java; $J/java -cp $RG/client/libraries/org/ow2/asm/asm/9.5/asm-9.5.jar $T/OpenAll.java $RG/mcdev/mc-forge-official.jar $RG/mcdev/mc-forge-open.jar; }
+FML=$(find $RG/client/libraries -name "fmlcore-*.jar" -o -name "javafmllanguage-*.jar" -o -name "jsr305-*.jar" | tr '\n' ':')
+CP="$RG/mcdev/mc-forge-open.jar:$(cat $RG/cp.txt | tr ':' '\n' | grep -v mc-forge-official | tr '\n' ':')$FML$(cat $RG/modcp.txt)"
+$J/javac --release 17 -nowarn -encoding UTF-8 -proc:none -cp "$CP" -d $T/out $T/src/*.java 2>&1 | grep -v "^Note:" || true
+test -f $T/out/com/yourname/radaraddon/rotaryshow/ShowcaseRenderer.class
+cp -r $T/out/* $T/jar/
+python3 - "$ART" "$T/jar" <<'PY'
+import json, re, shutil, sys
+from pathlib import Path
+art, jar = Path(sys.argv[1]), Path(sys.argv[2])
+a = jar / 'assets/radaraddon'
+for d in ('models/rotary', 'textures/block/rotary'):
+    (a / d).mkdir(parents=True, exist_ok=True)
+for png in ('rotary_cannon', 'rotary_cannon_heat_warm', 'rotary_cannon_heat_hot'):
+    shutil.copy(art / (png + '.png'), a / 'textures/block/rotary' / (png + '.png'))
+(a / 'models/rotary/rotary.mtl').write_text('newmtl surface\nKd 1 1 1\nd 1\nmap_Kd #tex\n')
+parts = {'receiver_static': '', 'receiver_rotor_receiver': '', 'receiver_feed_belt': '', 'receiver_clear_lever': '', 'receiver_lamp_glow': '',
+         'drum_static': '', 'drum_gauge_needle': '', 'barrel_rotor_segment_0': '', 'muzzle_rotor_muzzle': '', 'belt_link': ''}
+for name in parts:
+    src = (art / (name + '.obj')).read_text()
+    src = re.sub(r'^mtllib .*$', 'mtllib radaraddon:models/rotary/rotary.mtl', src, count=1, flags=re.M)
+    (a / 'models/rotary' / (name + '.obj')).write_text(src)
+    variants = [('', 'rotary_cannon')]
+    if name in ('barrel_rotor_segment_0', 'muzzle_rotor_muzzle'):
+        variants += [('_warm', 'rotary_cannon_heat_warm'), ('_hot', 'rotary_cannon_heat_hot')]
+    for suffix, tex in variants:
+        model = {'parent': 'minecraft:block/block', 'loader': 'forge:obj', 'model': f'radaraddon:models/rotary/{name}.obj', 'automatic_culling': False,
+                 'flip_v': True, 'shade_quads': True, 'render_type': 'minecraft:cutout',
+                 'textures': {'tex': f'radaraddon:block/rotary/{tex}', 'particle': f'radaraddon:block/rotary/{tex}'}}
+        (a / 'models/rotary' / (name + suffix + '.json')).write_text(json.dumps(model, indent=1))
+gj = art / 'game_json'
+for sub in ('blockstates', 'models/block/rotary_ammo_box', 'models/item', 'textures/block/rotary_ammo_box'):
+    shutil.copytree(gj / sub, a / sub, dirs_exist_ok=True)
+(a / 'blockstates/rotary_showcase.json').write_text('{"variants":{"":{"model":"minecraft:block/air"}}}')
+print('resources ok')
+PY
+cat > $T/jar/META-INF/mods.toml <<'TOML'
+modLoader="javafml"
+loaderVersion="[47,)"
+license="self-test"
+[[mods]]
+modId="radaraddon"
+version="0.0.0-rotary-showcase"
+displayName="ROT-1 art showcase"
+description="Container-only showcase of the rotary cannon art (not the weapon)"
+[[dependencies.radaraddon]]
+modId="createbigcannons"
+mandatory=true
+versionRange="[5.8,)"
+ordering="AFTER"
+side="BOTH"
+TOML
+printf '{"pack":{"description":"rotary showcase","pack_format":15}}' > $T/jar/pack.mcmeta
+(cd $T/jar && $J/jar cf ../rotaryshow-official.jar .)
+LIBS=""; for m in $RG/game/mods/*.jar; do case $m in *lancetest*|*rotaryshow*) ;; *) LIBS="$LIBS --lib $m";; esac; done
+$J/java -jar $RG/server/libraries/net/minecraftforge/ForgeAutoRenamingTool/0.1.22/ForgeAutoRenamingTool-0.1.22-all.jar \
+  --input $T/rotaryshow-official.jar --output $T/rotaryshow.jar --names $RG/official2srg.tsrg --lib $RG/mcdev/mc-forge-official.jar $LIBS 2>&1 | tail -1
+ls -la $T/rotaryshow.jar

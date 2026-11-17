@@ -1,0 +1,17 @@
+package com.yourname.radaraddon.rotaryshow;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+
+public class ShowcaseBlockEntity extends BlockEntity {
+	public ShowcaseBlockEntity(BlockPos pos, BlockState s) {
+		super(RotaryShowMod.SHOWCASE_BE.get(), pos, s);
+	}
+
+	@Override
+	public AABB getRenderBoundingBox() {
+		return INFINITE_EXTENT_AABB;
+	}
+}
