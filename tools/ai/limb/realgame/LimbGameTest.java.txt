@@ -2434,8 +2434,8 @@ public final class LimbGameTest {
 						sub++;
 					}
 				}
-				case 16 -> {
-					// LIMB-4: X, leg damage (LIMB_SCENES=X; needs CBC 5.8.x in mods/); after N's 13..15
+				case 17 -> {
+					// LIMB-4: X, leg damage (LIMB_SCENES=X; needs CBC 5.8.x in mods/); after N's 13..16 (R3f's fourth N took 16)
 					if (!SCENES.contains("X") || !xScene(server, t, sub)) {
 						sub = 0;
 						step++;
