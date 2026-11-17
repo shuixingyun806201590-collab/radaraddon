@@ -56,3 +56,5 @@
 - [TK-016](TK-016-vs-contraption-transition.md)：VS 船 ↔ Create 结构切换、船上的结构/船上的船、挂接脱离、AI 航母（吊机/起落架/AI 坦克/AI 船经验汇总：原子事务、守恒清单、船号身份、父先子后、交接幽灵、钉哈希 5 类）；先验卡，P1-0 待取证。
 
 - [TK-017](TK-017-real-game-test-in-container.md)：容器里跑真游戏做回归（Forge 47.2.0 + VS 2.3 + Create，xvfb 软件渲染，测试模组 = 真源码 + 替身，脚本化场景出日志和截图），以及玩家实机怎么查（`/radar_airc`、`here`、对照开关）；脚本在 `tools/ai/airc/realvs/`。
+
+- [TK-018](TK-018-crew-control.md)：车组控制（陆战，GHPC 式选座 + NPC 补位 + 经乘员操作驾驶/炮手/车长）先验卡：玩家无键盘驾驶入口、只能写 `GroundDriveOverride`、炮塔无租约、单写者、状态不挂船号、独立通道；[PL-020](../../docs/ai/plans/PL-020-crew-control-20261117.md) 待拍板。
