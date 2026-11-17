@@ -168,6 +168,7 @@
 - 用户要求气室提供浮力（“一吨有点少，至少和 adventure_floater 一样大”）：新增 `AircLift`（核心，各舱在海面以下的干容积、形心、水线面积）；`VsFloodInducer.lift` 在物理线程每步按船当前高度施加上托力（线性化：力、每米变化、上限），`VsPhysics.airLift`。每 m³ 的托力：配置 `chamberLift`（吨/m³），默认 0 = 按船自动，使完好的船在一半气室容积入水时被完全托起，下限 1、上限 `chamberLiftMost`（默认 20）；`chamberBuoyancy` 总开关。进水的舱失去托力并另加水重。TAOV 浮子的力在原生库里算不出绝对值（系数 3.7+31·(n−吨/50)/吨），没有做等量换算，改为“按船自动够用”。容器真 VS：两舱木船吃水 4.8 → 1.9 m，约 40 s 内稳定无持续起伏；水线下破口后进水、向进水侧倾、66 s 翻、继续下沉。与浮子/舵机系数叠加、大船、TAOV 船在用户整合包里运行待验。
 - 掉帧取证（用户 11-16 的两份 spark，原始数据从 spark-usercontent 下载后手工解 protobuf，脚本 `tools/ai/spark_report.py`）：物理线程 334 s 里本模组施力器共 8 ms、线程 95% 空闲 → 气室没有拖慢 VS 物理；服务端线程气室 1.1%；渲染线程气室 8.8%，其中每帧给四边形排序 4.7%、水面 2.7%、水面贴方块 2.75%、取光 1.9%。已去掉排序（不写深度，不排序只影响两层水叠处的色调）。其余是每帧重建几何，未动。两份报告早于当天后面的改动。
 - 交接行压缩（整合会话 11-17 要求）后移到这里的内容：[PL-019](../plans/PL-019-airc-physical-air-chambers-20261115.md)；[AIRC-1](2026-11-15-airc1-core-hydrostatics.md) r6 复审“修后合”，4 条中等未修（8.8）；[AIRC-2a](2026-11-15-airc2a-flooding-network.md) r5 振荡已修、未复审（8.8）。共享文件：`RadarAddonMod`（配置一段、通道一行、`AircRegistry.register` 一行）、mixins json、`VsPhysics`（`floodLoad`、`airLift`、`onShipPooled`，`releaseHoldOnPool` 开头通知）、语言文件两条、`mineable/pickaxe` 一条；新增 `vs2/VsFloodInducer`、通道 `radaraddon:airc` 协议 1、存档 `radaraddon_airc`、注册 ID `airc_pump`（方块/物品/方块实体）。
+- 11-17 主审要求气室浮力进 60 µs 基准：见 [AIRC-1 卡 4.11](2026-11-15-airc1-core-hydrostatics.md)（复用水位与逐舱水、外接盒整取、按阈值缓存；检查 +6、变异 +8；今天宿主机慢，船 C 上新旧两项断言同红，并排增量≈0）。
 - **运行待验**：第 4 段第 3 条的实机检查表（用户整合包）；光影包；多人专用服 + 独立客户端；TAOV 回池。
 
 ## 7 自检（r3）
