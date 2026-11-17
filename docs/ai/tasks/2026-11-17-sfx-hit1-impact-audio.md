@@ -204,7 +204,7 @@ MC 适配类：
 6. 游戏内检查项（交整合卡）：小/中/大口径跳弹听得出差别；击穿有撕裂+碎片、未击穿是闷响；近/中/远三处各听一次；飞越近处有“啪”；机炮连射无爆音、无掉帧；关 `hitSfx.enabled` 后完全回到原声；CBC 原有 impact 声在 `replaceCbcHitSounds=true` 时不再叠加。
 
 ## 5 自检（交付前逐条勾）
-- [x] 已推送，提交号：见第 6 段“编码交付”行
+- [x] 已推送，提交号：代码 `8fe108fa6`（分支 `feat/sfx-hit-1`）
 - [ ] 编译：Forge 全量编译待 Grok（容器无 `libs/`）。已做：新代码 39 个类对 MC 1.20.1 官方名 + Forge 47.2.0 + CBC 5.8.2 + Create 0.5.1.j 编译通过；全树 javac（缺 VS/TAOV/5.8.3edited 等 jar，5783 个无关错误）中，落在本次新增行和新文件上的错误 0 个。
 - [x] 相关测试全跑：`test_hit_sfx.py` 178/178 + 源码约束 ok；`--mutate` 17/17 杀死；`verify_hit_audio.py` PASS（216 文件、3.78 MB、81 事件）；`workspace.py check` PASS。
 - [x] 回归在旧代码上失败：`--only=bounce-maps` → `FAIL 1b steel bounce`、`FAIL L7 tag default`；混入同名字段：临时改回同名，源码检查报 `shares ['radar$hsfxHitLooked']`，改回后 ok。
