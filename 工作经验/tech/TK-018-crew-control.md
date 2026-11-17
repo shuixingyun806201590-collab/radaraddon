@@ -33,7 +33,7 @@
 4c. （用户 D5）座位方块没了 → 坐在上面的乘员死；**不做**按距离转伤。判“没了”不得用 `onRemove`/`isMoving`（VS 建船清原格不带 64 标志，见[多格方块](../lessons/multiblock-cube-moves.md)）：座位有持久 id 随 BE 搬走，座椅实体按 id 找新位置（世界距离 ≤ 3 m），三态（在 / 不在 / 未加载）判定，连续失联才判死；Create 搬运（`isMoving=true`）下座不死。
 4e. 坐着的乘员免疫环境伤害（窒息、挤压、摔落），否则装甲下坐着会窒息而死。
 
-4d. TAOV 桥接只在 `ModList.isLoaded("taov_core")` 时安装，且只有一个类 import TAOV；不写 TAOV Mixin、不写 TAOV 实体 NBT / `isWorking` / `workPos`；TAOV NPC 工具对 Create 座椅、床、地面的原有用法不得受影响。
+4d. TAOV 桥接只在 `ModList.isLoaded("taov_core")` 时安装，且只有一个类 import TAOV；不写 TAOV Mixin、不写 TAOV 实体 NBT / `workPos`；`isWorking` 只有一个例外：把 TAOV 乘员调上我们的座位时，照 TAOV 工具（`NPCToolItem:128`、:140-142）置 `isWorking=false`、调 `getUp`；TAOV NPC 工具对 Create 座椅、床、地面的原有用法不得受影响。
 
 **单写者**
 5. 每条船的动力命令只有一个写者：车组驾驶员、`GroundPilots`（AI 核心）、Create/红石三者按明确优先级仲裁，同一 tick 不得两方都 `setGroundDrive`（GV-12 反例：两个 AI 开一辆车）。
