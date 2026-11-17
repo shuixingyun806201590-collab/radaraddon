@@ -33,7 +33,7 @@
 - 光影 / Fable（SHD-2）：[BSL 精进](docs/ai/tasks/2026-11-14-shd2-bsl-polish.md) `feat/shd2-bsl-polish`：第一批已合 integrate；第二批（标记与屏幕 BSL 下自发光）、第三批（全亮烟吃环境光）、第四批（墙屏嵌套渲染诊断日志 `[SHD2-NESTED]`，修复方案在卡 5.6）已推待审。离线替身+变异过，未编译，实机待验。
 - 物理气室 / Fable（AIRC，session_01AcTM7RwTmU4xiUJQxVQZV1）：分支 `feat/airc-p1`，用户 11-16 免复审、授权本会话自己合线。状态、共享文件清单、逐条运行待验都在 [AIRC-3 卡](docs/ai/tasks/2026-11-16-airc3a-dry-cabins.md)（含舱底泵 `airc_pump`、气室浮力）；容器真 VS 已验部分场景（[TK-017](工作经验/tech/TK-017-real-game-test-in-container.md)），整合包运行待验。
 
-- 机械肢 / Claude 履带会话：[LIMB-1 手指](docs/ai/tasks/2026-11-16-limb1-finger.md)+[LIMB-2 铰链](docs/ai/tasks/2026-11-16-limb2-hinges.md)+[LIMB-3 四足步行机](docs/ai/tasks/2026-11-17-limb3-walker.md)（R2 5 m/s/转向/地形已推；R3 进行中）`feat/mech-limb` 已推待合；共享：`RadarAddonMod` 一行、`CranePartEntity.claimOwner` 3 行、`CranePartLighter`、`VsPhysics` 两方法、`CraneRigServo` 单伺服角速上限（吊机不变）。容器真机已验。
+- 机械肢 / Claude 履带会话：[LIMB-1 手指](docs/ai/tasks/2026-11-16-limb1-finger.md)+[LIMB-2 铰链](docs/ai/tasks/2026-11-16-limb2-hinges.md)+[LIMB-3 四足步行机](docs/ai/tasks/2026-11-17-limb3-walker.md)（R3a 不跪地/机动已推；R3 余项进行中）`feat/mech-limb` 已推待合；共享：`RadarAddonMod` 一行、`CranePartEntity.claimOwner` 3 行、`CranePartLighter`、`VsPhysics` 两方法、`CraneRigServo` 单伺服角速上限（吊机不变）。容器真机已验。
 
 ## 发布
 - 三包/协议：[记录](docs/ai/deploy-log.md)，核对[G5](docs/ai/tasks/2026-10-14-cr-g5-deployed-jar.md)。

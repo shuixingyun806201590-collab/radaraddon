@@ -146,10 +146,50 @@ public final class LimbLeg {
 		return c[2] != b[2] ? c[2] < b[2] : c[1] < b[1];
 	}
 
+	/**
+	 * R3 (user 11-17 「前肢总是好像跪在台阶或者地上」): the knee bend that sets how far a three-link leg's foot stands out
+	 * from under its hip ({@link #standOut}: its foot link upright, the knee bent this much). Offline (2/2/2, stand 5): the foot
+	 * 1.2 out, posture 0.6 (LimbWalkPlan#UPRIGHT) stands the foot link 13° off upright (R2: 34-48°, folded on a step 55°) with
+	 * the joints at most 130-160 deg/s walking, 360 over an obstacle; under the hip it cannot stand upright without the knee
+	 * at its limit (lifting then turned the ankle at 860 deg/s); 1.7 out the legs ran out of reach on a stride's ends.
+	 */
+	public static final double KNEE_STAND = 80.0;
+
+	/** R3: the foot-link posture holds up to UPRIGHT_NEAR of the leg's length from hip to foot, is gone by UPRIGHT_FAR. */
+	public static final double UPRIGHT_NEAR = 0.94, UPRIGHT_FAR = 0.97;
+
+	/**
+	 * R3: how far (blocks, along the leg's facing) a three-link leg's foot stands out from under the hip at height
+	 * {@code h} so that its foot link can stand upright with the knee bent {@link #KNEE_STAND}: the thigh reaches out, the
+	 * shank and foot link come down under the knee. 0 for a two-link leg (or a leg long enough to stand upright under its hip).
+	 */
+	public double standOut(double h) {
+		if (!threeLink() || !(h > 0.0)) {
+			return 0.0;
+		}
+		double k = Math.toRadians(KNEE_STAND);
+		double d2 = l1 * l1 + l2 * l2 + 2.0 * l1 * l2 * Math.cos(k), down = h - l3;
+		return down > 0.0 && d2 > down * down ? Math.sqrt(d2 - down * down) : 0.0;
+	}
+
 	/** {hip pitch, knee pitch} (degrees, clamped to the joint limits) putting the foot at (x, y) from the hip pivot. */
 	public double[] joints(double x, double y) {
+		return joints(x, y, 0.0);
+	}
+
+	/**
+	 * As {@link #joints(double, double)}; R3: a three-link leg holds its foot link {@code upright} (0..1) of the way from
+	 * where knee and ankle bent alike put it (0, the R2 leg: folds furthest for the least joint travel - a fast walk) to
+	 * straight down (1: standing, walking - the foot link as near upright as the joint limits let it).
+	 */
+	public double[] joints(double x, double y, double upright) {
 		if (threeLink()) {
-			return joints3(x, y);
+			double[] eq = joints3(x, y);
+			// near straight the posture gives way: an upright foot link off the shank's line straightens hip-to-ankle first
+			// (a 2/2/2 leg with its foot link 36° off reaches 5.74, not 6 - offline the knee jumped 0 to 5° in 0.01 of a block)
+			double far = (UPRIGHT_FAR - Math.hypot(x, y) / length()) / (UPRIGHT_FAR - UPRIGHT_NEAR);
+			double u = Math.min(1.0, upright) * Math.max(0.0, Math.min(1.0, far));
+			return u > 0.0 ? joints3Upright(x, y, u, eq) : eq;
 		}
 		double[] a = LimbGait.ik(x, y, l1, l2);
 		double hipAbs = Math.toRadians(a[0]), knee = Math.toRadians(a[1]);
@@ -185,6 +225,72 @@ public final class LimbLeg {
 		double lim = LimbKinematics.PITCH_MAX;
 		return new double[] {LimbKinematics.clamp(Math.toDegrees(theta), lim), LimbKinematics.clamp(Math.toDegrees(k), lim),
 				LimbKinematics.clamp(Math.toDegrees(k), lim)};
+	}
+
+	/**
+	 * R3, three links: {hip, knee, ankle} putting the foot at (x, y) with the foot link {@code upright} of the way from its
+	 * angle in {@code eq} (knee and ankle bent alike) to straight down - or, where the joint limits do not allow that, the
+	 * nearest angle toward eq's that they do (found on 0.5° steps, then halved down; eq's own always does). The knee bends
+	 * the way eq's does. Continuous in (x, y, upright) as long as the allowed angles stay one stretch.
+	 */
+	private double[] joints3Upright(double x, double y, double upright, double[] eq) {
+		double d = Math.hypot(x, y);
+		if (!(d < reach3(0.0)) || !(d > reach3(bendMin3()))) {
+			return eq;
+		}
+		double tiltEq = wrap(rest3 + Math.toRadians(eq[0] + eq[1] + eq[2]) + 0.5 * Math.PI);
+		double bend = rest2 - rest1 + Math.toRadians(eq[1]) > 0.0 ? 1.0 : -1.0;
+		double want = (1.0 - upright) * tiltEq;
+		double[] q = upright3(x, y, want, bend);
+		if (q != null) {
+			return q;
+		}
+		double step = Math.toRadians(0.5) * Math.signum(tiltEq - want), bad = want;
+		int n = (int) Math.ceil(Math.abs(tiltEq - want) / Math.abs(step));
+		for (int i = 1; i <= n; i++) {
+			double t = i == n ? tiltEq : want + i * step;
+			if (upright3(x, y, t, bend) != null) {
+				double good = t;
+				for (int j = 0; j < 30; j++) {
+					double mid = 0.5 * (bad + good);
+					if (upright3(x, y, mid, bend) != null) {
+						good = mid;
+					} else {
+						bad = mid;
+					}
+				}
+				return upright3(x, y, good, bend);
+			}
+			bad = t;
+		}
+		return eq;
+	}
+
+	/**
+	 * R3: {hip, knee, ankle} (degrees) with the foot link {@code tilt} (radians) from straight down and the foot at (x, y):
+	 * the ankle above the foot along that link, hip and knee reaching it as a two-link leg bent {@code bend} (±1); null
+	 * where that cannot reach or a joint would pass its limit.
+	 */
+	private double[] upright3(double x, double y, double tilt, double bend) {
+		double phi = tilt - 0.5 * Math.PI, ax = x - l3 * Math.cos(phi), ay = y - l3 * Math.sin(phi);
+		double c = (ax * ax + ay * ay - l1 * l1 - l2 * l2) / (2.0 * l1 * l2);
+		if (!(c >= -1.0 && c <= 1.0)) {
+			return null;
+		}
+		double beta = bend * Math.acos(c);
+		double a1 = Math.atan2(ay, ax) - Math.atan2(l2 * Math.sin(beta), l1 + l2 * Math.cos(beta));
+		double hip = wrap(a1 - rest1), knee = wrap(beta - (rest2 - rest1)), ankle = wrap(phi - rest3 - hip - knee);
+		double lim = Math.toRadians(LimbKinematics.PITCH_MAX);
+		if (Math.abs(hip) > lim || Math.abs(knee) > lim || Math.abs(ankle) > lim) {
+			return null;
+		}
+		return new double[] {Math.toDegrees(hip), Math.toDegrees(knee), Math.toDegrees(ankle)};
+	}
+
+	/** An angle (radians) in (−π, π]. */
+	private static double wrap(double a) {
+		double r = a % (2.0 * Math.PI);
+		return r > Math.PI ? r - 2.0 * Math.PI : r <= -Math.PI ? r + 2.0 * Math.PI : r;
 	}
 
 	private static double along(double[] f, double[] a, double[] b) {

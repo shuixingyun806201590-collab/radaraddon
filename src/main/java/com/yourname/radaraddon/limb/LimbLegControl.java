@@ -12,6 +12,8 @@ package com.yourname.radaraddon.limb;
  */
 public final class LimbLegControl {
 	/** Turn rate (deg/s) this tick (the heading hold's output, LimbAdapt#turnRate). */
+	/** R3: a turn is asked (LimbAdapt#fit may turn as tight as SPIN; the client: as the server's turn rate shows). */
+	public boolean asked;
 	public double omega;
 	/** This tick's leg height, the height the current swing comes down from, the swing's lift (NaN = the plan's). */
 	public double height = Double.NaN, heightFrom = Double.NaN, lift = Double.NaN;
@@ -44,6 +46,7 @@ public final class LimbLegControl {
 	 * (LimbAdapt#turnRate), changing at most {@link LimbAdapt#TURN_SLEW} from the last tick.
 	 */
 	public void turn(double cmd, double target, double heading) {
+		asked = cmd != 0.0 && Double.isFinite(cmd);
 		double want = LimbAdapt.turnRate(cmd, target, heading);
 		omega += Math.max(-LimbAdapt.TURN_SLEW, Math.min(LimbAdapt.TURN_SLEW, want - omega));
 	}
@@ -58,10 +61,11 @@ public final class LimbLegControl {
 			return;
 		}
 		double uMax = g.strideMax / (g.duty * g.cycleTicks / 20.0);
-		double[] f = LimbAdapt.fit(g.speed, omega, g.reachAlong, g.reachSide, uMax);
+		double[] f = LimbAdapt.fit(g.speed, omega, g.reachAlong, g.reachSide, uMax, asked);
 		// the turn rate stays what the legs make (no wind-up past it: a turn asked faster than the walk allows stops when asked)
 		omega = f[1];
-		double[] s = LimbAdapt.steer(f[0], f[1], g.along, g.side, g.duty, g.cycleTicks, g.strideMax);
+		// the foot's place turns the body (R3: out from under the hip)
+		double[] s = LimbAdapt.steer(f[0], f[1], footAlong(g), g.side, g.duty, g.cycleTicks, g.strideMax);
 		g.stride = s[0];
 		g.yaw = s[1];
 	}
@@ -70,6 +74,20 @@ public final class LimbLegControl {
 	 * Where this leg will land, from its hip, in the walk frame {forward, right} (blocks; the body's own motion until then
 	 * is the caller's to add): half a stride along its path.
 	 */
+	/** R3: the foot's place along the walk from the hips' centroid: its hip's, out from under it (+ forward). */
+	public static double footAlong(LimbGaitParams g) {
+		return g.along + (g.dir < 0 ? -1.0 : 1.0) * (Double.isFinite(g.out) ? g.out : 0.0);
+	}
+
+	/**
+	 * R3: where the foot stands out from under the hip, in the walk frame {forward, right} (blocks): along the leg's
+	 * facing turned by the hip yaw as the targets turn it ({@code ramp}); not scaled by the ramp (it stands out standing too).
+	 */
+	public static double[] outAt(LimbGaitParams g, double ramp) {
+		double a = Math.toRadians(g.yaw * ramp), o = (g.dir < 0 ? -1.0 : 1.0) * (Double.isFinite(g.out) ? g.out : 0.0);
+		return new double[] {o * Math.cos(a), o * Math.sin(a)};
+	}
+
 	public static double[] landing(LimbGaitParams g) {
 		double a = Math.toRadians(g.yaw), half = 0.5 * g.stride;
 		return new double[] {half * Math.cos(a), half * Math.sin(a)};
@@ -151,6 +169,7 @@ public final class LimbLegControl {
 		height = heightFrom = lift = Double.NaN;
 		liftPower = LimbGait.LIFT_POWER;
 		shift = shiftFrom = lean = 0.0;
+		asked = false;
 		lastStanceHeight = Double.NaN;
 		swing = false;
 		lastStanceReach = reachFrom = Double.NaN;

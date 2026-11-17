@@ -71,7 +71,8 @@ public final class LimbGroundProbe {
 		double gNow = top(fw.x, fw.z);
 		double[] land = LimbLegControl.landing(g), lh = ctl.landingHeld(g);
 		double hLand = Double.isFinite(ctl.height) ? ctl.height : hNom, lead = Math.max(0.0, secondsLeft);
-		Vec3 lw = toWorld(ship, hx, hy, hz, fx, fz, rx, rz, lh[0] * ramp, lh[1] * ramp, -hLand);
+		double[] o = LimbLegControl.outAt(g, ramp);   // R3: the foot out from under the hip (the ramp does not scale it)
+		Vec3 lw = toWorld(ship, hx, hy, hz, fx, fz, rx, rz, lh[0] * ramp + o[0], lh[1] * ramp + o[1], -hLand);
 		if (lw == null) {
 			clear(gr);
 			return Double.NaN;
@@ -81,7 +82,7 @@ public final class LimbGroundProbe {
 		// the footholds around the plain landing, along the foot's path
 		for (int k = 0; k < LimbAdapt.HOLD_SAMPLES; k++) {
 			double d = LimbAdapt.holdAt(k);
-			Vec3 hb = toWorld(ship, hx, hy, hz, fx, fz, rx, rz, (land[0] + lh[2] * d) * ramp, (land[1] + lh[3] * d) * ramp, -hLand);
+			Vec3 hb = toWorld(ship, hx, hy, hz, fx, fz, rx, rz, (land[0] + lh[2] * d) * ramp + o[0], (land[1] + lh[3] * d) * ramp + o[1], -hLand);
 			gr.hold[k] = hb == null ? Double.NaN : top(hb.x + v.x * lead, hb.z + v.z * lead);
 		}
 		// the path: the highest ground within the foot's radius of each sample
@@ -103,9 +104,9 @@ public final class LimbGroundProbe {
 		double[] pl = ga == null || ga[0].length == 0 ? null : LimbAdapt.plane(ga[0], ga[1], ga[0].length, leg);
 		Vec3 cw = toWorld(ship, hx, hy, hz, fx, fz, rx, rz, -g.along, -g.side, 0.0);
 		gr.slope = LimbAdapt.planeSlope(pl);
-		gr.ground(gNow, gLand).legs(LimbAdapt.planeRef(pl), LimbAdapt.planeAt(pl, g.along), LimbAdapt.planeDeep(pl), cw == null ? 0.0 : cw.y - hw.y);
+		gr.ground(gNow, gLand).legs(LimbAdapt.planeRef(pl), LimbAdapt.planeAt(pl, LimbLegControl.footAlong(g)), LimbAdapt.planeDeep(pl), cw == null ? 0.0 : cw.y - hw.y);
 		Vec3 yn = VsPhysics.pointToWorld(ship, new Vec3(foot[0], hy, foot[2]), false);
-		Vec3 yl = toWorld(ship, hx, hy, hz, fx, fz, rx, rz, lh[0] * ramp, lh[1] * ramp, 0.0);
+		Vec3 yl = toWorld(ship, hx, hy, hz, fx, fz, rx, rz, lh[0] * ramp + o[0], lh[1] * ramp + o[1], 0.0);
 		gr.reach(yn == null ? Double.NaN : (yn.y - gNow - LimbLeg.RADIUS) / upY, yl == null ? Double.NaN : (yl.y - gLand - LimbLeg.RADIUS) / upY);
 		return swing ? gLand : gNow;
 	}

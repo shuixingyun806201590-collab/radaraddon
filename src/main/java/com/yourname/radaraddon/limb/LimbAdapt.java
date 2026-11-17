@@ -55,6 +55,12 @@ public final class LimbAdapt {
 	 * (radius about reachAlong / tan + reachSide): the walker turns while it walks, not on the spot.
 	 */
 	public static final double PATH_MAX = 30.0;
+	/**
+	 * R3 (user 11-17 「机动性肯定是还需要更敏捷的」): a walk at SPIN_SPEED m/s or more turns at least SPIN deg/s (slower
+	 * walks, that much less): a tight turn - offline 0.5 m/s, 12 deg/s, about a 2.4-block radius, tilt 8°. Not on the spot:
+	 * with the hips' ±20° of yaw the feet slide sideways, and at 0.05 m/s the walker rocked 33° and hardly turned.
+	 */
+	public static final double SPIN = 12.0, SPIN_SPEED = 0.5;
 	/** The heading the walk should have stays at most this far (degrees) ahead of where it is (no turning on afterwards). */
 	public static final double LEAD_MAX = 20.0;
 
@@ -84,14 +90,22 @@ public final class LimbAdapt {
 	 * on the spot turns no faster than that.
 	 */
 	public static double[] fit(double v, double omegaDeg, double reachAlong, double reachSide, double uMax) {
+		return fit(v, omegaDeg, reachAlong, reachSide, uMax, false);
+	}
+
+	/** R3: as above; {@code asked}: a turn is asked (not only the heading hold) - it may turn as tight as {@link #SPIN}. */
+	public static double[] fit(double v, double omegaDeg, double reachAlong, double reachSide, double uMax, boolean asked) {
 		double w = Math.toRadians(Double.isFinite(omegaDeg) ? omegaDeg : 0.0);
 		if (!(uMax > 0.0) || !(v >= 0.0)) {
 			return new double[] {0.0, 0.0};
 		}
 		double tan = Math.tan(Math.toRadians(PATH_MAX));
+		// R3: the tight-turn floor from the walk's asked speed (not as the turn slows it: the two fed each other, offline), for
+		// an asked turn only (the heading hold turning harder cost the terrain variants: 128 of 140 through, 133 without)
+		double spin = asked ? Math.toRadians(SPIN) * Math.min(1.0, v / SPIN_SPEED) : 0.0;
 		for (int pass = 0; pass < 2; pass++) {
 			// the turn: no corner's ground may run more than PATH_MAX off the walking direction (yaw ±20 + what slips)
-			double wMax = tan * v / Math.max(1.0e-6, reachAlong + tan * reachSide);
+			double wMax = Math.max(tan * v / Math.max(1.0e-6, reachAlong + tan * reachSide), spin);
 			w = Math.max(-wMax, Math.min(wMax, w));
 			// the speed: the outer legs' ground at most uMax
 			double room = Math.sqrt(Math.max(0.0, uMax * uMax - w * reachAlong * w * reachAlong)) - Math.abs(w) * reachSide;

@@ -107,6 +107,8 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 	private int gaitDir = 1;
 	// R2: the ramp (ticks), the walk's speed, this hip from the hips' centroid (walk frame), the farthest hip, the stride cap
 	private double gaitRamp = Double.POSITIVE_INFINITY, gaitSpeed, gaitAlong, gaitSide, gaitReachAlong, gaitReachSide, gaitStrideMax;
+	// R3: the foot out from under the hip, the walk's and the stand's foot-link posture (LimbGaitParams#out / upright / uprightStand)
+	private double gaitOut, gaitUpright, gaitUprightStand;
 	/** R2 turn: the rate asked and the heading the walk should have (saved with the gait: T, Q, T0). */
 	private final LimbHeading heading = new LimbHeading();
 	/** R2: this leg's control (server: computed every tick; client: the server's last results). */
@@ -401,6 +403,9 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		gaitReachAlong = g.reachAlong;
 		gaitReachSide = g.reachSide;
 		gaitStrideMax = g.strideMax;
+		gaitOut = g.out;
+		gaitUpright = g.upright;
+		gaitUprightStand = g.uprightStand;
 		heading.reset(start);
 		ctl.omega = 0.0;
 		if (mode == LimbGait.STAND) {
@@ -498,6 +503,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 			control(sl, g, l, now, ticks, stopTicks, pattern != LimbGait.STAND);
 		} else {
 			if (pattern != LimbGait.STAND) {
+				ctl.asked = heading.rate != 0.0;   // R3: as the server's turn (LimbAdapt#fit)
 				ctl.steer(g);
 			}
 			ctl.apply(g);
@@ -528,6 +534,9 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		g.reachAlong = gaitReachAlong;
 		g.reachSide = gaitReachSide;
 		g.strideMax = gaitStrideMax;
+		g.out = gaitOut;
+		g.upright = gaitUpright;
+		g.uprightStand = gaitUprightStand;
 		return g;
 	}
 
@@ -564,6 +573,12 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		groundRef = new LimbGroundProbe(sl).sample(ship, worldPosition, f2, l, g, ctl, foot, ramp, swing, ph[2], hNom,
 				VsPhysics.footControllerIfPresent(ship), ground);
 		ctl.terrain(g, swing, swing ? (ph[0] - g.duty) / (1.0 - g.duty) : 0.0, ground, hNom, baseLift, l);
+	}
+
+	/** R3: a saved number, 0 when absent / not finite. */
+	private static double finite(@Nullable CompoundTag g, String key) {
+		double v = g != null && g.contains(key, Tag.TAG_DOUBLE) ? g.getDouble(key) : 0.0;
+		return Double.isFinite(v) ? v : 0.0;
 	}
 
 	/** R2, server: the control's results as sent to the client. */
@@ -612,7 +627,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 			}
 		}
 		ind.putFoot(new LimbFootSpec(worldPosition.asLong(), prev, now, LimbLeg.RADIUS, cx, cz, tops, System.nanoTime(), groundRef,
-				gait != LimbGait.OFF ? gaitAlong : Double.NaN));
+				gait != LimbGait.OFF ? gaitAlong + (gaitDir < 0 ? -gaitOut : gaitOut) : Double.NaN));   // the foot's place (R3: out from the hip)
 		footOut = true;
 		if (walking() || s.moving()) {
 			// a walking / rising walker must not be frozen idle (QoS): throttled per ship
@@ -806,6 +821,10 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 			g.putDouble("RA", gaitReachAlong);
 			g.putDouble("RS", gaitReachSide);
 			g.putDouble("SM", gaitStrideMax);
+			// R3 (add-only keys)
+			g.putDouble("O", gaitOut);
+			g.putDouble("UW", gaitUpright);
+			g.putDouble("US", gaitUprightStand);
 			g.putDouble("T", heading.rate);
 			g.putLong("T0", heading.from);
 			g.putDouble("Q", heading.ref);
@@ -872,6 +891,10 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		gaitReachAlong = g == null ? 0.0 : g.getDouble("RA");
 		gaitReachSide = g == null ? 0.0 : g.getDouble("RS");
 		gaitStrideMax = g != null && g.contains("SM", Tag.TAG_DOUBLE) ? g.getDouble("SM") : gaitStride;
+		// R3 keys (absent: an R2 walk - the foot under the hip, knee and ankle bent alike)
+		gaitOut = finite(g, "O");
+		gaitUpright = finite(g, "UW");
+		gaitUprightStand = finite(g, "US");
 		double rate = g == null ? 0.0 : g.getDouble("T");
 		heading.rate = Double.isFinite(rate) ? rate : 0.0;
 		heading.from = g == null ? 0L : g.getLong("T0");

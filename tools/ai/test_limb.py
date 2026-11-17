@@ -663,8 +663,21 @@ def main():
           and "|| ctlAge >= CTL_SETTLE_TICKS && ctlChanged(CTL_SETTLED_EPS, CTL_SETTLED_EPS)))" in tk3b
           and "static final int CTL_SYNC_TICKS = 2;" in base,
           "R2 control results to the client at most every 2 ticks while they change, and once more within 10 ticks of settling")
-    check("groundRef,\n\t\t\t\tgait != LimbGait.OFF ? gaitAlong : Double.NaN));" in pf and "public double[][] groundAlong()" in fi,
-          "R2 foot spec carries the ground this leg stands / lands on and its hip's place along the walk; the inducer hands the ship's back")
+    check("groundRef,\n\t\t\t\tgait != LimbGait.OFF ? gaitAlong + (gaitDir < 0 ? -gaitOut : gaitOut) : Double.NaN));" in pf and "public double[][] groundAlong()" in fi,
+          "R2 foot spec carries the ground this leg stands / lands on and its hip's place along the walk (R3: its foot's, out from the "
+          "hip); the inducer hands the ship's back")
+    # ---- R3 (user 11-17 「前肢总是好像跪在台阶或者地上」「机动性肯定是还需要更敏捷的」) wiring ----
+    check(all(f'g.putDouble("{k}",' in w3 for k in ("O", "UW", "US")) and all(f'finite(g, "{k}")' in base for k in ("O", "UW", "US"))
+          and "g.out = gaitOut;" in base and "g.upright = gaitUpright;" in base and "g.uprightStand = gaitUprightStand;" in base,
+          "R3 NBT add-only: the foot out from the hip and the foot-link postures as new keys in LimbGait (absent: the R2 leg)")
+    lw3 = rd("limb/LimbWalk.java")
+    check("LimbGaitParams g = plan.params(i);\n\t\t\tg.pattern = LimbGait.STAND;\n\t\t\tdouble[] t = LimbGait.targets(g, 0, -1, leg, b.jointCount());" in lw3,
+          "R3 walk start waits for the legs to reach the walk's own stand (feet out, foot links upright)")
+    check("ctl.asked = heading.rate != 0.0;" in base and base.index("ctl.asked = heading.rate != 0.0;") < base.index("ctl.steer(g);"),
+          "R3 client steers with the server's tight-turn allowance (a turn asked)")
+    pr3 = rd("limb/LimbGroundProbe.java")
+    check("LimbLegControl.outAt(g, ramp)" in pr3 and "LimbAdapt.planeAt(pl, LimbLegControl.footAlong(g))" in pr3,
+          "R3 ground probe samples the landing with the foot out from under the hip, the slope at the foot's place")
     check('Commands.literal("turn")' in cm3 and "LimbWalk.turn(level, base.getBlockPos()," in cm3 and "b.setTurn(degPerSecond, now)" in lw
           and "!heading.ask(degPerSecond, now)" in base,
           "R2 walker command: turn <deg/s> (every walking leg of the ship; a new rate turns from the ship's heading then, LimbHeading#ask)")
