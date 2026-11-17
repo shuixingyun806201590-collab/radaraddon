@@ -6,11 +6,14 @@ import net.minecraft.nbt.DoubleTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.fluids.FluidType;
 import org.jetbrains.annotations.Nullable;
@@ -30,7 +33,7 @@ import java.util.UUID;
 public class CrewSeatEntity extends Entity {
     static final String K_ID = "CrewSeatId", K_POS = "CrewSeatPos", K_LAST = "CrewLastWorld", K_SPEED = "CrewLastSpeed",
             K_LAST_T = "CrewLastTick", K_MISS = "CrewMisses", K_GONE = "CrewShipGoneAt";
-    /** Rider's feet sit this far above the seat entity (seat block top is 0.5). */
+    /** Rider's feet sit this far above the seat entity (0.5 above the block; the seat's cushion top is 6/16). */
     static final double RIDE_OFFSET = 0.15;
 
     @Nullable UUID seatId;
@@ -113,6 +116,28 @@ public class CrewSeatEntity extends Entity {
     @Override
     public double getPassengersRidingOffset() {
         return RIDE_OFFSET;
+    }
+
+    /** A seated crew member faces the way the seat faces (body locked, head free within 70 degrees); players turn freely. */
+    @Override
+    protected void positionRider(Entity passenger, Entity.MoveFunction move) {
+        super.positionRider(passenger, move);
+        if (passenger instanceof Player || !(passenger instanceof LivingEntity rider)) return;
+        float yaw = seatYaw(rider.getYRot());
+        rider.setYRot(yaw);
+        rider.yRotO = yaw;
+        rider.setYBodyRot(yaw);
+        rider.yBodyRotO = yaw;
+        float head = Mth.clamp(Mth.wrapDegrees(rider.getYHeadRot() - yaw), -70f, 70f);
+        rider.setYHeadRot(yaw + head);
+    }
+
+    /** Yaw of the seat block's facing (seatPos on the server; the client's seat entity stands in its own block). */
+    float seatYaw(float otherwise) {
+        BlockPos p = seatPos != null ? seatPos : blockPosition();
+        if (!level().isLoaded(p)) return otherwise;
+        BlockState s = level().getBlockState(p);
+        return s.getBlock() instanceof CrewSeatBlock ? s.getValue(CrewSeatBlock.FACING).toYRot() : otherwise;
     }
 
     @Override

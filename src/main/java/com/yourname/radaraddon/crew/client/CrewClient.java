@@ -8,7 +8,7 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 /**
- * CREW-P1 client MOD bus: the seat entity draws nothing (the seat block has its own model); the crew member uses the soldier art. Without a registered renderer the
+ * CREW-P1 client MOD bus: the seat entity draws nothing (the seat block has its own model); the crew member has its own model (layer registered here). Without a registered renderer the
  * client crashes the first frame a seat entity is in view (NPE in EntityRenderDispatcher.shouldRender; container real-VS spike,
  * 11-17). Client only. Top-level.
  */
@@ -20,5 +20,11 @@ public final class CrewClient {
     public static void renderers(EntityRenderersEvent.RegisterRenderers e) {
         e.registerEntityRenderer(CrewContent.SEAT_ENTITY, NoopRenderer::new);
         e.registerEntityRenderer(CrewContent.CREW_MEMBER, CrewMemberRenderer::new);
+    }
+
+    @SubscribeEvent
+    public static void layers(EntityRenderersEvent.RegisterLayerDefinitions e) {
+        e.registerLayerDefinition(CrewMemberModel.LAYER, CrewMemberModel::createLayer);
+        e.registerLayerDefinition(CrewMemberModel.VILLAGER_HEAD, CrewMemberModel::createVillagerHead);
     }
 }

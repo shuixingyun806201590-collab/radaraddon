@@ -1,0 +1,204 @@
+package com.yourname.radaraddon.selftest;
+
+import com.yourname.radaraddon.crew.CrewBoarding;
+import com.yourname.radaraddon.crew.CrewContent;
+import com.yourname.radaraddon.crew.CrewMember;
+import com.yourname.radaraddon.crew.CrewRecruit;
+import com.yourname.radaraddon.crew.CrewRoster;
+import com.yourname.radaraddon.crew.CrewSeatEntity;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import org.valkyrienskies.core.util.datastructures.DenseBlockPosSet;
+import org.valkyrienskies.mod.common.assembly.ShipAssemblyKt;
+
+import java.io.FileWriter;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * CREW-P1 demo for the user (-Dcrew.demo=1): screenshots of the real crew code in the real game (Forge 47.2.0 + VS 2.3.0-beta.10).
+ * A small plank vehicle with three crew seats (green driver, red gunner, blue commander); the player is the camera, standing in
+ * front of it. Shots: recruited crew, crew walking to the vehicle, seated on the ground, seated after VS made it a ship, all off,
+ * aboard again, gunner's seat shot away (gunner dies). Screenshots land in <gameDir>/screenshots/crew-*.png.
+ */
+@Mod.EventBusSubscriber(modid = "radaraddon")
+public final class CrewDemoTest {
+    private CrewDemoTest() {}
+
+    static volatile boolean stopped;
+    static volatile String shot;
+    static long t0 = -1;
+    static BlockPos o;
+    static final List<BlockPos> deck = new ArrayList<>();
+    static final List<CrewMember> crew = new ArrayList<>();
+    static int victim = -1;
+
+    static boolean on() {
+        return System.getProperty("crew.demo") != null;
+    }
+
+    @SubscribeEvent
+    public static void onServerTick(TickEvent.ServerTickEvent e) {
+        if (!on() || stopped || e.phase != TickEvent.Phase.END) return;
+        MinecraftServer server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+        if (server == null || server.getPlayerList().getPlayers().isEmpty()) return;
+        ServerLevel level = server.overworld();
+        ServerPlayer player = server.getPlayerList().getPlayers().get(0);
+        if (t0 < 0) t0 = level.getGameTime();
+        long t = level.getGameTime() - t0;
+        try {
+            step(server, level, player, t);
+        } catch (Throwable ex) {
+            say("EXCEPTION t=" + t + ": " + ex);
+            for (StackTraceElement s : ex.getStackTrace()) say("   at " + s);
+            stopped = true;
+            server.halt(false);
+        }
+    }
+
+    static void camera(ServerPlayer p, double dx, double dy, double dz, float yaw, float pitch) {
+        p.teleportTo(p.serverLevel(), o.getX() + dx, o.getY() + dy, o.getZ() + dz, yaw, pitch);
+    }
+
+    static void step(MinecraftServer server, ServerLevel level, ServerPlayer player, long t) throws Exception {
+        if (t == 20) {
+            level.setDayTime(5000);
+            level.setWeatherParameters(6000, 0, false, false);
+            player.setGameMode(GameType.CREATIVE);
+            player.getAbilities().flying = true;
+            player.onUpdateAbilities();
+            int x = (int) Math.floor(player.getX()) + 6, z = (int) Math.floor(player.getZ()) + 6;
+            o = new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z), z);
+            // a little hull: plank deck 5 x 3, iron rails, three crew seats facing +z
+            for (int i = 0; i < 5; i++) for (int k = 0; k < 3; k++) put(level, o.offset(i, 0, k), Blocks.SPRUCE_PLANKS.defaultBlockState());
+            for (int i = 0; i < 5; i++) put(level, o.offset(i, 1, 0), Blocks.IRON_BARS.defaultBlockState());
+            put(level, o.offset(1, 1, 1), CrewContent.SEAT_DRIVER.defaultBlockState().setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING, net.minecraft.core.Direction.SOUTH));
+            put(level, o.offset(2, 1, 1), CrewContent.SEAT_GUNNER.defaultBlockState().setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING, net.minecraft.core.Direction.SOUTH));
+            put(level, o.offset(3, 1, 1), CrewContent.SEAT_COMMANDER.defaultBlockState().setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING, net.minecraft.core.Direction.SOUTH));
+            // the player (camera) stands 9 blocks in front of the deck and recruits there
+            camera(player, 2.5, 1, 10.5, 180f, 12f);
+        }
+        if (t == 40) {
+            for (int i = 0; i < 3; i++) {
+                clearCooldown(server, player);
+                CrewRecruit.recruit(level, player);
+            }
+            for (UUID id : CrewRoster.get(server).crewOf(player.getUUID())) if (level.getEntity(id) instanceof CrewMember m) crew.add(m);
+            say("recruited " + crew.size());
+        }
+        if (t == 86) lookAt(player, crew.get(0).position().add(0, 1.15, 0), 3.8, 0.2);
+        if (t == 100) shot = "crew-1-recruited";
+        if (t == 112) {
+            camera(player, 2.5, 3.5, 13.5, 180f, 18f);
+        }
+        if (t == 120) say("all aboard: " + CrewBoarding.board(level, o.offset(1, 1, 1), CrewBoarding.callable(level, player, Vec3.atCenterOf(o)), player));
+        if (t == 150) shot = "crew-2-walking";
+        if (t >= 120 && t <= 340 && t % 20 == 0) for (int i = 0; i < crew.size(); i++) {
+            CrewMember m = crew.get(i);
+            com.yourname.radaraddon.crew.CrewOrder od = com.yourname.radaraddon.crew.CrewOrders.get(m.getUUID());
+            StringBuilder g = new StringBuilder();
+            m.goalSelector.getRunningGoals().forEach(w -> g.append(w.getGoal().getClass().getSimpleName()).append(','));
+            say(String.format(java.util.Locale.ROOT, "dbg t=%d #%d pos=(%.1f,%.1f,%.1f) seated=%b order=%s goals=%s nav=%b",
+                    t, i, m.getX(), m.getY(), m.getZ(), m.isPassenger(),
+                    od == null ? "none" : ("st" + od.state + " seat " + od.seat.toShortString() + " ap " + od.approach), g, m.getNavigation().isInProgress()));
+        }
+        if (t == 318) camera(player, 2.5, 1.6, 5.2, 180f, 17f);
+        if (t == 330) {
+            say("seated " + seated());
+            shot = "crew-3-seated-ground";
+        }
+        if (t == 380) {
+            DenseBlockPosSet set = new DenseBlockPosSet();
+            for (BlockPos p : deck) set.add(p.getX(), p.getY(), p.getZ());
+            ShipAssemblyKt.createNewShipWithBlocks(o.offset(2, 1, 1), set, level);
+            say("assembled into a VS ship; seated " + seated());
+        }
+        if (t == 430) camera(player, 6.3, 1.8, 4.6, 130f, 18f);
+        if (t == 440) shot = "crew-4-seated-on-vs-ship";
+        if (t == 480) {
+            BlockPos any = null;
+            for (CrewMember m : crew) if (any == null && m.getVehicle() instanceof CrewSeatEntity s) any = s.seatPos();
+            say("all off: " + (any == null ? 0 : CrewBoarding.allOff(level, any, player)));
+        }
+        if (t == 520) shot = "crew-5-all-off";
+        if (t == 560) {
+            BlockPos s = null;
+            for (Entity en : level.getAllEntities()) if (en instanceof CrewSeatEntity se && se.seatPos() != null) s = se.seatPos();
+            if (s == null) for (BlockPos p : CrewBoarding.vehicleSeats(level, o)) s = p;
+            say("all aboard again (ship): " + (s == null ? 0 : CrewBoarding.board(level, s, CrewBoarding.callable(level, player, Vec3.atCenterOf(o)), player)));
+        }
+        if (t == 790) camera(player, 2.5, 1.6, 5.2, 180f, 17f);
+        if (t == 800) {
+            say("seated again " + seated());
+            shot = "crew-6-aboard-again";
+        }
+        if (t == 840) {
+            BlockPos gs = null;
+            for (int i : new int[]{1, 0, 2}) if (gs == null && crew.get(i).getVehicle() instanceof CrewSeatEntity s) { gs = s.seatPos(); victim = i; }
+            say("seat of crew #" + victim + " shot away at " + gs);
+            if (gs != null) level.setBlock(gs, Blocks.AIR.defaultBlockState(), 3);
+        }
+        if (t == 885) shot = "crew-7-seat-destroyed";
+        if (t == 940) {
+            say("crew #" + victim + " alive=" + crew.get(victim).isAlive() + " seated " + seated());
+            say("END");
+            stopped = true;
+            server.halt(false);
+        }
+    }
+
+    /** Camera {@code dist} metres in front of {@code target} (on the target's facing side), raised by {@code up}, looking at it. */
+    static void lookAt(ServerPlayer p, Vec3 target, double dist, double up) {
+        float yaw = crew.get(0).getYRot();
+        Vec3 fwd = Vec3.directionFromRotation(0, yaw);
+        Vec3 eye = target.add(fwd.scale(dist)).add(0, up, 0);
+        Vec3 d = target.subtract(eye);
+        float ry = (float) (Math.toDegrees(Math.atan2(-d.x, d.z)));
+        float rp = (float) (-Math.toDegrees(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z))));
+        p.teleportTo(p.serverLevel(), eye.x, eye.y - p.getEyeHeight(), eye.z, ry, rp);
+    }
+
+    @SuppressWarnings("unchecked")
+    static void clearCooldown(MinecraftServer server, ServerPlayer player) throws Exception {
+        java.lang.reflect.Field f = CrewRoster.class.getDeclaredField("lastRecruit");
+        f.setAccessible(true);
+        ((Map<UUID, Long>) f.get(CrewRoster.get(server))).put(player.getUUID(), 0L);
+    }
+
+    static void put(ServerLevel level, BlockPos p, BlockState s) {
+        level.setBlock(p, s, 3);
+        deck.add(p.immutable());
+    }
+
+    static String seated() {
+        int n = 0;
+        for (CrewMember m : crew) if (m.isAlive() && m.getVehicle() instanceof CrewSeatEntity) n++;
+        return n + "/" + crew.size();
+    }
+
+    static void say(String s) {
+        com.yourname.radaraddon.RadarAddonMod.LOGGER.info("CREWDEMO " + s);
+        try (FileWriter f = new FileWriter("crew-demo.log", true)) {
+            f.write("CREWDEMO " + s + "\n");
+        } catch (IOException ignored) {
+        }
+    }
+
+}

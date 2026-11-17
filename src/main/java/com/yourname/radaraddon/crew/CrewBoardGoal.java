@@ -1,9 +1,11 @@
 package com.yourname.radaraddon.crew;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.goal.Goal;
+import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.EnumSet;
@@ -70,7 +72,11 @@ public class CrewBoardGoal extends Goal {
         switch (out.action()) {
             case CrewBoardState.A_MOVE -> {
                 if (now >= o.nextPath && o.approach != null) {
-                    mob.getNavigation().moveTo(o.approach.x, o.approach.y, o.approach.z, 1.0);
+                    // accuracy 0: walk onto the approach block itself. moveTo(x, y, z) paths to within 1 block, which can stop
+                    // ~1.5 m off an approach point on a block edge - outside ARRIVE_HORIZONTAL, so the crew member stood there
+                    // until the walk timeout (container demo 11-17: 2/3 seated after 10 s, the third 1.49-1.52 m away).
+                    Path path = mob.getNavigation().createPath(BlockPos.containing(o.approach), 0);
+                    if (path != null) mob.getNavigation().moveTo(path, 1.0);
                     o.nextPath = now + 10;
                 }
             }
