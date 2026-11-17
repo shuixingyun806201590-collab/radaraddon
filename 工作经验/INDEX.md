@@ -51,4 +51,5 @@
 - `乘员座 登车差一人 寻路精度 装船后座椅实体看不见 半空装船 测试驱动互扰`→[乘员座](lessons/crew-seat-boarding.md)；容器真机已验
 - `多足 六足 八足 任意搭建 支撑余量 质心 三脚架 镜像成对 VS质心+0.5 多脚摩擦叠加 停下滑行 转向率爬升`→[任意搭建多足](lessons/walker-any-build.md)；离线、容器真客户端已验
 - `拱腿 大角度关节 蜘蛛腿 逆解连续 膝反弯 高度带 转弯绕脚 脚站在髋外 坡上余量 跳跃推程`→[拱腿步行](lessons/walker-arch-leg.md)；离线已验
+- `原地转向 绕质心圆弧 偏航跟脚 摆动腿坐标插值 脚外伸 转速上限 跨弧落脚点 停转坡道 站立慢偏`→[原地转向](lessons/walker-spin-in-place.md)；离线已验
 - Krunch：[计数](tech/TK-ACM-native-lifetime.md)/[快照](lessons/vs-krunch-voxel-remove.md)/[互卡](lessons/vs-collision-budget.md)；待验
