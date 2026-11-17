@@ -1179,5 +1179,8 @@
   "musket_fly_by": {"sounds": [{"name": "radaraddon:musket/bullet_fly_by1", "stream": false}, {"name": "radaraddon:musket/bullet_fly_by2", "stream": false}, {"name": "radaraddon:musket/bullet_fly_by3", "stream": false}], "subtitle": "subtitles.radaraddon.musket_fly_by"},
   "rotary_giant_spin": {"sounds": [{"name": "radaraddon:rotary_giant/spin", "stream": false, "attenuation_distance": 48}], "subtitle": "subtitles.radaraddon.rotary_giant_spin"},
   "rotary_giant_feed": {"sounds": [{"name": "radaraddon:rotary_giant/feed", "stream": false, "attenuation_distance": 24}], "subtitle": "subtitles.radaraddon.rotary_giant_feed"},
-  "rotary_giant_dry": {"sounds": [{"name": "radaraddon:rotary_giant/dry", "stream": false, "attenuation_distance": 32}], "subtitle": "subtitles.radaraddon.rotary_giant_dry"}
+  "rotary_giant_dry": {"sounds": [{"name": "radaraddon:rotary_giant/dry", "stream": false, "attenuation_distance": 32}], "subtitle": "subtitles.radaraddon.rotary_giant_dry"},
+  "rotary_cannon_burst_start": {"sounds": [{"name": "radaraddon:rotary_cannon/burst_start", "stream": false, "attenuation_distance": 64}], "subtitle": "subtitles.radaraddon.rotary_cannon_burst"},
+  "rotary_cannon_burst_loop": {"sounds": [{"name": "radaraddon:rotary_cannon/burst_loop", "stream": false, "attenuation_distance": 64}], "subtitle": "subtitles.radaraddon.rotary_cannon_burst"},
+  "rotary_cannon_burst_stop": {"sounds": [{"name": "radaraddon:rotary_cannon/burst_stop", "stream": false, "attenuation_distance": 64}], "subtitle": "subtitles.radaraddon.rotary_cannon_burst_stop"}
 }

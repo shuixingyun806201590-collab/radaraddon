@@ -2609,6 +2609,8 @@
   "subtitles.radaraddon.rotary_giant_spin": "Giant rotary cannon whirs",
   "subtitles.radaraddon.rotary_giant_feed": "Giant rotary cannon feeds a shell",
   "subtitles.radaraddon.rotary_giant_dry": "Giant rotary cannon clicks empty",
+  "subtitles.radaraddon.rotary_cannon_burst": "Rotary cannon fires",
+  "subtitles.radaraddon.rotary_cannon_burst_stop": "Rotary cannon stops firing",
   "subtitles.radaraddon.light_lance_charge": "Light lance charging",
   "subtitles.radaraddon.light_lance_fire_start": "Light lance fires",
   "subtitles.radaraddon.light_lance_fire_loop": "Light lance beam hums",

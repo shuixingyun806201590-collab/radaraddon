@@ -2671,6 +2671,8 @@
   "subtitles.radaraddon.rotary_giant_spin": "巨型转管机炮转动",
   "subtitles.radaraddon.rotary_giant_feed": "巨型转管机炮进弹",
   "subtitles.radaraddon.rotary_giant_dry": "巨型转管机炮空击（没弹了）",
+  "subtitles.radaraddon.rotary_cannon_burst": "转管机炮连射",
+  "subtitles.radaraddon.rotary_cannon_burst_stop": "转管机炮停火",
   "subtitles.radaraddon.light_lance_charge": "光矛充能",
   "subtitles.radaraddon.light_lance_fire_start": "光矛开火",
   "subtitles.radaraddon.light_lance_fire_loop": "光矛光束持续",

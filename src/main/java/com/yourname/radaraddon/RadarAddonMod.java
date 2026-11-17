@@ -2314,6 +2314,7 @@ public class RadarAddonMod {
       com.yourname.radaraddon.linecharge.LineChargeRegistry.register(bus);
       com.yourname.radaraddon.cannon.lance.LanceRegistry.register(bus); // LANCE-1 CBC light lance (own channel radaraddon:light_lance)
       com.yourname.radaraddon.cannon.giant.GiantRegistry.register(bus); // ROT-2b giant rotary cannon (new ids rotary_giant_*, rotary_ammo_box; no channel)
+      com.yourname.radaraddon.cannon.rotary.RotarySounds.register(bus); // ROT-1 small rotary cannon firing sounds (new ids rotary_cannon_burst_*)
       com.yourname.radaraddon.rappel.RappelRegistry.register(bus); // RP-1 helicopter rappel anchor
       com.yourname.radaraddon.parachute.ParachuteRegistry.register(bus); // PC-1 parachute
       com.yourname.radaraddon.ai.ship.core.ShipCoreRegistry.register(bus); // SH-2 ship AI core block

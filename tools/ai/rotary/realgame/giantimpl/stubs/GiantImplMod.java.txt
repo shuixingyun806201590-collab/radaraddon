@@ -9,5 +9,6 @@ import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 public final class GiantImplMod {
     public GiantImplMod() {
         GiantRegistry.register(FMLJavaModLoadingContext.get().getModEventBus());
+        com.yourname.radaraddon.cannon.rotary.RotarySounds.register(FMLJavaModLoadingContext.get().getModEventBus());
     }
 }

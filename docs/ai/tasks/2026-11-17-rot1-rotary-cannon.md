@@ -140,10 +140,19 @@ CBC 炮座上方 2 格放「转管机匣」，后面接「弹鼓」（闭口端�
 - [x] 美术生成器在容器里完整跑通（命令与输出见第 6 段）
 - [ ] 1b 编译 / 测试 / 真游戏（未开工）
 - [x] 巨型版 2a 美术生成器在容器里完整跑通（`validation.json` 全过），未接入游戏
-- [x] 协议 / 存档键 / 注册 ID：1a 未改
+- [x] 协议 / 存档键 / 注册 ID：1a 未改；11-17 先加了 3 个音效 ID（见第 6 段“开火音效”）
 
 ## 6 结果
 - 1a（11-17）：生成器 + 资源 + 预览 + 检查，**未接入游戏**；Blockbench GUI 往返未做；MC 实机渲染只在容器展示模组里看过（软件 GL，无光影）。CBC 参照用公开 5.8.2 jar（包内 5.8.3edited 未核）。提交号见分支日志。
+
+- 开火音效（11-17，用户定，在 1b 之前先进 jar）：
+  - 用户试听过我合成的音效和美军公有领域录音（DVIDS M134 / GAU-8）后都不要，指定用 GPT 做的 Forts 转管机枪分段（提交 `a0470ca5f`，已摘到本分支 `docs/ai/assets/forts_minigun_audio_20261117/`）。
+  - 来源是商业游戏 Forts 的 FMOD 音效，不是开放授权。仓库在光矛那次定过“未确认授权不进 jar”；这次问过用户，用户选“直接打进 jar”。已写进 `sounds/ATTRIBUTION.txt`（公开发布前要换掉或取得许可）。
+  - 文件：`tools/ai/rotary/install_forts_minigun_sounds.py` 把起射 0.44 s / 循环 0.84 s / 收尾 2.08 s 转成单声道 48 kHz ogg，放在 `sounds/rotary_cannon/burst_{start,loop,stop}.ogg`。
+  - 长度：用 MC 1.20.1 自己的解码器（`OggAudioStream`）解出来三段都是完整长度。ffmpeg 解码会少 128 个样本，那是 ffmpeg 的问题，不要按它判断循环。
+  - 新 ID：`rotary_cannon_burst_start / _loop / _stop`（`cannon/rotary/RotarySounds`，`RadarAddonMod` 加一行注册）。`rotary_cannon_fire` / `_far` 是近防炮的，不动。
+  - 1b 接法：进入 FIRING 放 start；FIRING 期间循环 loop（跟炮的可循环声音实例）；离开 FIRING 放 stop。只用于小转管炮，巨型炮仍用 CBC 大炮声。
+  - 容器验证：游戏里客户端能解析这 3 个音效（S3），日志里没有缺文件警告。容器没有声卡，听感以用户试听 GPT 的预览为准。
 
 ## 7 风险与未知
 - 弹鼓长度受 60° 仰角时转台底板限制（后锥 + 尾端 1.32 格是检查出来的上限）；要更大的弹鼓就得接受仰角上限下降，或改侧挂。

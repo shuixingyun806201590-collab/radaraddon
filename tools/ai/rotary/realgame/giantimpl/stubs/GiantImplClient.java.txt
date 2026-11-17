@@ -13,7 +13,7 @@ import net.minecraftforge.fml.common.Mod;
 public final class GiantImplClient {
     static String last = "";
     static int shotIn = -1, stopIn = -1;
-    static boolean s2;
+    static boolean s2, s3;
 
     private GiantImplClient() {}
 
@@ -30,6 +30,15 @@ public final class GiantImplClient {
         if (shotIn > 0 && --shotIn == 0 && !cam.isEmpty())
             Screenshot.grab(mc.gameDirectory, "giant-" + cam + ".png", mc.getMainRenderTarget(), c -> GiantImplTest.say("shot " + cam));
         if (Boolean.getBoolean("giant.probe")) GiantAngleProbe.tick(mc);
+        if (GiantImplTest.tick == 20 && !s3) {                               // S3: ROT-1 burst sounds resolve on the client
+            s3 = true;
+            StringBuilder miss = new StringBuilder();
+            for (String n : new String[]{"rotary_cannon_burst_start", "rotary_cannon_burst_loop", "rotary_cannon_burst_stop", "rotary_giant_spin"}) {
+                var ev = mc.getSoundManager().getSoundEvent(new net.minecraft.resources.ResourceLocation("radaraddon", n));
+                if (ev == null || ev.getSound(net.minecraft.util.RandomSource.create()) == net.minecraft.client.sounds.SoundManager.EMPTY_SOUND) miss.append(n).append(' ');
+            }
+            GiantImplTest.check(miss.length() == 0, "S3 ROT-1 burst sounds and the giant's resolve on the client", miss.length() == 0 ? "all 4" : "missing " + miss);
+        }
         if (!GiantImplTest.MOUNT && !GiantImplTest.PHASE2 && GiantImplTest.tick == 250 && !s2) {      // S2: rotor loop at full speed
             s2 = true;
             GiantCasingBlockEntity m = mc.level.getBlockEntity(GiantImplTest.O) instanceof GiantCasingBlockEntity b ? b : null;

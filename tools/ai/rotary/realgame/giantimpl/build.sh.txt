@@ -89,6 +89,7 @@ mkdir -p $T/src/real
 cp -r $SRC/cannon/giant $T/src/real/
 mkdir -p $T/src/real/compat && cp $SRC/compat/cbcms/CbcMsGiantShell.java $SRC/compat/cbcms/CbcMsDualProps.java $T/src/real/compat/
 mkdir -p $T/src/real/mixin && cp $SRC/mixin/cbc/MixinCannonMountGiantAssembly.java $T/src/real/mixin/
+mkdir -p $T/src/real/rotary && cp $SRC/cannon/rotary/RotarySounds.java $T/src/real/rotary/
 for f in $HERE/stubs/*.java.txt; do cp $f $T/src/$(basename $f .txt); done
 $J/javac --release 17 -nowarn -encoding UTF-8 -proc:none -cp "$CP:$T/stub/out" -d $T/out $(find $T/src -name "*.java") 2>&1 | grep -v "^Note:" || true
 test -f $T/out/com/yourname/radaraddon/cannon/giant/GiantMaster.class
@@ -110,11 +111,11 @@ for lang in ('zh_cn', 'en_us'):
     (Path(sys.argv[2]) / f'{lang}.json').write_text(json.dumps({k: v for k, v in d.items() if 'rotary_' in k}, ensure_ascii=False), encoding='utf-8')
 PY
 cp $R/data/radaraddon/loot_tables/blocks/rotary_* $T/jar/data/radaraddon/loot_tables/blocks/
-mkdir -p $T/jar/assets/radaraddon/sounds && cp -r $R/assets/radaraddon/sounds/rotary_giant $T/jar/assets/radaraddon/sounds/
+mkdir -p $T/jar/assets/radaraddon/sounds && cp -r $R/assets/radaraddon/sounds/rotary_giant $R/assets/radaraddon/sounds/rotary_cannon $T/jar/assets/radaraddon/sounds/
 python3 -I - $R/assets/radaraddon/sounds.json $T/jar/assets/radaraddon/sounds.json <<'PY'
 import sys, json
 d = json.load(open(sys.argv[1], encoding='utf-8'))
-json.dump({k: v for k, v in d.items() if k.startswith('rotary_giant_')}, open(sys.argv[2], 'w', encoding='utf-8'))
+json.dump({k: v for k, v in d.items() if k.startswith(('rotary_giant_', 'rotary_cannon_burst_'))}, open(sys.argv[2], 'w', encoding='utf-8'))
 PY
 printf '{"replace":false,"values":["radaraddon:rotary_giant_casing","radaraddon:rotary_giant_drive","radaraddon:rotary_giant_spine","radaraddon:rotary_giant_clamp_spine","radaraddon:rotary_giant_feeder","radaraddon:rotary_giant_mount_adapter","radaraddon:rotary_ammo_box","radaraddon:rotary_giant_barrel_slot"]}' > $T/jar/data/minecraft/tags/blocks/mineable/pickaxe.json
 cat > $T/jar/META-INF/mods.toml <<'TOML'
