@@ -1,0 +1,89 @@
+  0.00 start; flat world surface y=-20
+  1.00 V ground barrel connections 0=[] 1=[] 2=[] 
+  1.00 V after the VS copy (plain CBC barrels): 0=[] 1=[] 2=[] 
+  1.00 S lance placed in the yard: 0=["north"] 1=["north","south"] 2=["north","south"] 3=["south"] 
+  1.00 built G1 G2 G3 (mount, receiver, radiator, guide, muzzle, battery), wall 198 stone, ship T 3, ship S 4 (mount at yard -28665848, -17, 12290048)
+  1.90 pre chain 0 yard Block{radaraddon:light_lance_receiver}[facing=north] {Connections:["north"],Facing:"north",Welds:[]} | ground {Connections:["north"],Facing:"north",Welds:[]}
+  1.90 pre chain 1 yard Block{radaraddon:light_lance_radiator}[facing=north,heat=0] {Connections:["north","south"],Welds:[]} | ground {Connections:["north","south"],Facing:"north",Welds:[]}
+  1.90 pre chain 2 yard Block{radaraddon:light_lance_guide}[facing=north] {Connections:["north","south"],Welds:[]} | ground {Connections:["north","south"],Facing:"north",Welds:[]}
+  1.90 pre chain 3 yard Block{radaraddon:light_lance_muzzle}[facing=north] {Connections:["south"],Welds:[]} | ground {Connections:["south"],Facing:"north",Welds:[]}
+  2.00 t=2 | G1 gone | G2 gone | G3 gone | S gone | FE G1 bat 0 buf 0 | wall 198/198 | dmg calls 0 broken 0 | T blocks 45
+  2.00 join 27 at (0.5, -17.0, 0.5)
+  2.00 join 28 at (6.5, -17.0, 0.5)
+  2.00 join 29 at (-7.5, -17.0, 0.5)
+  2.45 join 33 at (-2.86658475E7, -15.0, 1.22900485E7)
+  3.00 G1 assembled=true
+  3.00 G2 assembled=true
+  3.00 G3 assembled=true
+  3.00 S assembled=true yard mount -28665848, -17, 12290048 Block{createbigcannons:cannon_mount}[assembly_powered=true,facing=north,fire_powered=false,vertical_direction=down] / above2 Block{minecraft:air} / south Block{minecraft:redstone_block} / last assembly exception none / be rbasamoyai.createbigcannons.cannon_control.cannon_mount.CannonMountBlockEntity@66117485 ticking true
+  3.00 contraption entity 27 at (0.5, -17.0, 0.5) controller rbasamoyai.createbigcannons.cannon_control.cannon_mount.CannonMountBlockEntity@393d7d00 alive true
+  3.00 contraption entity 28 at (6.5, -17.0, 0.5) controller rbasamoyai.createbigcannons.cannon_control.cannon_mount.CannonMountBlockEntity@20351057 alive true
+  3.00 contraption entity 29 at (-7.5, -17.0, 0.5) controller rbasamoyai.createbigcannons.cannon_control.cannon_mount.CannonMountBlockEntity@d81acf2 alive true
+  3.00 contraption entity 33 at (-2.86658475E7, -15.0, 1.22900485E7) controller rbasamoyai.createbigcannons.cannon_control.cannon_mount.CannonMountBlockEntity@66117485 alive true
+  3.00 chain 0 yard no BE | ground no BE (assembled)
+  3.00 chain 1 yard no BE | ground no BE (assembled)
+  3.00 chain 2 yard no BE | ground no BE (assembled)
+  3.00 chain 3 yard no BE | ground no BE (assembled)
+  3.00 fire signals on (G1 without FE)
+  3.00 t=3 | G1 IDLE/NONE heat 0.00 fire 0 cool 0 | G2 IDLE/NONE heat 0.00 fire 0 cool 0 | G3 IDLE/NONE heat 0.00 fire 0 cool 0 end  leases 0 | S IDLE/NONE heat 0.00 fire 0 cool 0 | FE G1 bat 0 buf 0 | wall 198/198 | dmg calls 0 broken 0 | T blocks 45
+  3.05 G3 charge start: loaded terrain along the beam 173 of 384.0, ray would end MISS@173
+  4.00 t=4 | G1 IDLE/NONE heat 0.00 fire 0 cool 0 | G2 CHARGING/NONE heat 0.00 fire 0 cool 0 | G3 CHARGING/NONE heat 0.00 fire 0 cool 0 end  leases 14 | S CHARGING/NONE heat 0.00 fire 0 cool 0 | FE G1 bat 0 buf 0 | wall 198/198 | dmg calls 0 broken 0 | T blocks 45
+  5.00 G1 battery filled
+  5.00 t=5 | G1 IDLE/NONE heat 0.00 fire 0 cool 0 | G2 CHARGING/NONE heat 0.00 fire 0 cool 0 | G3 CHARGING/NONE heat 0.00 fire 0 cool 0 end  leases 14 | S CHARGING/NONE heat 0.00 fire 0 cool 0 | FE G1 bat 50000000 buf 0 | wall 198/198 | dmg calls 0 broken 0 | T blocks 45
+  6.00 t=6 | G1 CHARGING/NONE heat 0.00 fire 0 cool 0 | G2 CHARGING/NONE heat 0.00 fire 0 cool 0 | G3 CHARGING/NONE heat 0.00 fire 0 cool 0 end  leases 14 | S CHARGING/NONE heat 0.00 fire 0 cool 0 | FE G1 bat 49700000 buf 290000 | wall 198/198 | dmg calls 0 broken 0 | T blocks 45
+  7.00 t=7 | G1 CHARGING/NONE heat 0.00 fire 0 cool 0 | G2 FIRING/RED heat 0.04 fire 10 cool 0 | G3 FIRING/RED heat 0.04 fire 10 cool 0 end MISS@384 leases 14 | S FIRING/RED heat 0.04 fire 10 cool 0 | FE G1 bat 49700000 buf 280000 | wall 196/198 | dmg calls 11 broken 2 | T blocks 45
+  8.00 t=8 | G1 CHARGING/NONE heat 0.00 fire 0 cool 0 | G2 FIRING/RED heat 0.13 fire 30 cool 0 | G3 FIRING/RED heat 0.13 fire 30 cool 0 end MISS@384 leases 14 | S FIRING/RED heat 0.13 fire 30 cool 0 | FE G1 bat 49700000 buf 270000 | wall 195/198 | dmg calls 12 broken 3 | T blocks 45
+  9.00 T moved to z=-170
+  9.00 t=9 | G1 FIRING/RED heat 0.04 fire 10 cool 0 | G2 FIRING/RED heat 0.21 fire 50 cool 0 | G3 FIRING/RED heat 0.21 fire 50 cool 0 end SHIP@166 leases 14 | S FIRING/RED heat 0.21 fire 50 cool 0 | FE G1 bat 49700000 buf 260000 | wall 193/198 | dmg calls 23 broken 5 | T blocks 45
+ 10.00 t=10 | G1 FIRING/RED heat 0.13 fire 30 cool 0 | G2 FIRING/RED heat 0.29 fire 70 cool 0 | G3 FIRING/RED heat 0.29 fire 70 cool 0 end MISS@384 leases 14 | S FIRING/RED heat 0.29 fire 70 cool 0 | FE G1 bat 49700000 buf 250000 | wall 192/198 | dmg calls 36 broken 9 | T blocks 42
+ 11.00 t=11 | G1 FIRING/RED heat 0.21 fire 50 cool 0 | G2 FIRING/YELLOW heat 0.38 fire 90 cool 0 | G3 FIRING/YELLOW heat 0.38 fire 90 cool 0 end MISS@384 leases 14 | S FIRING/YELLOW heat 0.38 fire 90 cool 0 | FE G1 bat 49650000 buf 290000 | wall 192/198 | dmg calls 36 broken 9 | T blocks 42
+ 12.00 t=12 | G1 FIRING/RED heat 0.29 fire 70 cool 0 | G2 FIRING/YELLOW heat 0.46 fire 110 cool 0 | G3 FIRING/YELLOW heat 0.46 fire 110 cool 0 end MISS@384 leases 14 | S FIRING/YELLOW heat 0.46 fire 110 cool 0 | FE G1 bat 49650000 buf 280000 | wall 192/198 | dmg calls 36 broken 9 | T blocks 42
+ 13.00 t=13 | G1 FIRING/YELLOW heat 0.38 fire 90 cool 0 | G2 FIRING/YELLOW heat 0.54 fire 130 cool 0 | G3 FIRING/YELLOW heat 0.54 fire 130 cool 0 end MISS@384 leases 14 | S FIRING/YELLOW heat 0.54 fire 130 cool 0 | FE G1 bat 49650000 buf 270000 | wall 192/198 | dmg calls 36 broken 9 | T blocks 42
+ 14.00 t=14 | G1 FIRING/YELLOW heat 0.46 fire 110 cool 0 | G2 FIRING/YELLOW heat 0.63 fire 150 cool 0 | G3 FIRING/YELLOW heat 0.63 fire 150 cool 0 end MISS@384 leases 14 | S FIRING/YELLOW heat 0.63 fire 150 cool 0 | FE G1 bat 49650000 buf 260000 | wall 192/198 | dmg calls 36 broken 9 | T blocks 42
+ 15.00 t=15 | G1 FIRING/YELLOW heat 0.54 fire 130 cool 0 | G2 FIRING/WHITE heat 0.71 fire 170 cool 0 | G3 FIRING/WHITE heat 0.71 fire 170 cool 0 end MISS@384 leases 14 | S FIRING/WHITE heat 0.71 fire 170 cool 0 | FE G1 bat 49650000 buf 250000 | wall 192/198 | dmg calls 36 broken 9 | T blocks 42
+ 16.00 t=16 | G1 FIRING/YELLOW heat 0.63 fire 150 cool 0 | G2 FIRING/WHITE heat 0.79 fire 190 cool 0 | G3 FIRING/WHITE heat 0.79 fire 190 cool 0 end MISS@384 leases 14 | S FIRING/WHITE heat 0.79 fire 190 cool 0 | FE G1 bat 49600000 buf 290000 | wall 192/198 | dmg calls 36 broken 9 | T blocks 42
+ 17.00 t=17 | G1 FIRING/WHITE heat 0.71 fire 170 cool 0 | G2 FIRING/WHITE heat 0.88 fire 210 cool 0 | G3 FIRING/WHITE heat 0.88 fire 210 cool 0 end MISS@384 leases 14 | S FIRING/WHITE heat 0.88 fire 210 cool 0 | FE G1 bat 49600000 buf 280000 | wall 192/198 | dmg calls 36 broken 9 | T blocks 42
+ 18.00 G1 fire signal removed
+ 18.00 t=18 | G1 FIRING/WHITE heat 0.79 fire 190 cool 0 | G2 FIRING/WHITE heat 0.96 fire 230 cool 0 | G3 FIRING/WHITE heat 0.96 fire 230 cool 0 end MISS@384 leases 14 | S FIRING/WHITE heat 0.96 fire 230 cool 0 | FE G1 bat 49600000 buf 270000 | wall 192/198 | dmg calls 36 broken 9 | T blocks 42
+ 19.00 G2 fire signal removed (in overload)
+ 19.00 t=19 | G1 COOLING/NONE heat 0.71 fire 190 cool 171 | G2 OVERLOAD/BLUE heat 1.00 fire 250 cool 0 | G3 OVERLOAD/BLUE heat 1.00 fire 250 cool 0 end MISS@384 leases 14 | S OVERLOAD/BLUE heat 1.00 fire 250 cool 0 | FE G1 bat 49600000 buf 270000 | wall 192/198 | dmg calls 36 broken 9 | T blocks 42
+ 20.00 t=20 | G1 COOLING/NONE heat 0.63 fire 190 cool 151 | G2 OVERLOAD/BLUE heat 1.00 fire 270 cool 0 | G3 OVERLOAD/BLUE heat 1.00 fire 270 cool 0 end MISS@384 leases 14 | S OVERLOAD/BLUE heat 1.00 fire 270 cool 0 | FE G1 bat 49600000 buf 270000 | wall 192/198 | dmg calls 36 broken 9 | T blocks 42
+ 21.00 t=21 | G1 COOLING/NONE heat 0.55 fire 190 cool 131 | G2 OVERLOAD/BLUE heat 1.00 fire 290 cool 0 | G3 OVERLOAD/BLUE heat 1.00 fire 290 cool 0 end MISS@384 leases 14 | S OVERLOAD/BLUE heat 1.00 fire 290 cool 0 | FE G1 bat 49600000 buf 270000 | wall 192/198 | dmg calls 36 broken 9 | T blocks 42
+ 22.00 G1 fire signal on again during cooling
+ 22.00 t=22 | G1 COOLING/NONE heat 0.46 fire 190 cool 111 | G2 OVERLOAD/BLUE heat 1.00 fire 310 cool 0 | G3 OVERLOAD/BLUE heat 1.00 fire 310 cool 0 end MISS@384 leases 14 | S OVERLOAD/BLUE heat 1.00 fire 310 cool 0 | FE G1 bat 49600000 buf 270000 | wall 192/198 | dmg calls 36 broken 9 | T blocks 42
+ 23.00 t=23 | G1 COOLING/NONE heat 0.38 fire 190 cool 91 | G2 OVERLOAD/BLUE heat 1.00 fire 330 cool 0 | G3 OVERLOAD/BLUE heat 1.00 fire 330 cool 0 end MISS@384 leases 14 | S OVERLOAD/BLUE heat 1.00 fire 330 cool 0 | FE G1 bat 49600000 buf 270000 | wall 192/198 | dmg calls 36 broken 9 | T blocks 42
+ 23.45 leave 28 at (6.5, -17.0, 0.5) reason DISCARDED
+ 23.45 leave 29 at (-7.5, -17.0, 0.5) reason DISCARDED
+ 23.45 leave 33 at (-2.86658475E7, -15.0, 1.22900485E7) reason DISCARDED
+ 24.00 t=24 | G1 COOLING/NONE heat 0.30 fire 190 cool 71 | G2 gone | G3 gone | S gone | FE G1 bat 49600000 buf 270000 | wall 192/198 | dmg calls 36 broken 9 | T blocks 42
+ 25.00 t=25 | G1 COOLING/NONE heat 0.21 fire 190 cool 51 | G2 gone | G3 gone | S gone | FE G1 bat 49600000 buf 270000 | wall 192/198 | dmg calls 36 broken 9 | T blocks 42
+ 26.00 t=26 | G1 COOLING/NONE heat 0.13 fire 190 cool 31 | G2 gone | G3 gone | S gone | FE G1 bat 49600000 buf 270000 | wall 192/198 | dmg calls 36 broken 9 | T blocks 42
+ 27.00 t=27 | G1 COOLING/NONE heat 0.05 fire 190 cool 11 | G2 gone | G3 gone | S gone | FE G1 bat 49600000 buf 270000 | wall 192/198 | dmg calls 36 broken 9 | T blocks 42
+ 28.00 t=28 | G1 IDLE/NONE heat 0.00 fire 190 cool 0 | G2 gone | G3 gone | S gone | FE G1 bat 49600000 buf 270000 | wall 192/198 | dmg calls 36 broken 9 | T blocks 42
+ 29.00 t=29 | G1 IDLE/NONE heat 0.00 fire 190 cool 0 | G2 gone | G3 gone | S gone | FE G1 bat 49600000 buf 270000 | wall 192/198 | dmg calls 36 broken 9 | T blocks 42
+ 30.00 t=30 | G1 IDLE/NONE heat 0.00 fire 190 cool 0 | G2 gone | G3 gone | S gone | FE G1 bat 49600000 buf 270000 | wall 192/198 | dmg calls 36 broken 9 | T blocks 42
+ 31.00 t=31 | G1 IDLE/NONE heat 0.00 fire 190 cool 0 | G2 gone | G3 gone | S gone | FE G1 bat 49600000 buf 270000 | wall 192/198 | dmg calls 36 broken 9 | T blocks 42
+ 32.00 t=32 | G1 IDLE/NONE heat 0.00 fire 190 cool 0 | G2 gone | G3 gone | S gone | FE G1 bat 49600000 buf 270000 | wall 192/198 | dmg calls 36 broken 9 | T blocks 42
+ 32.00 trace G1: 1.05 gone -> 2.05 IDLE/NONE -> 3.05 CHARGING/NONE -> 4.00 IDLE/NONE -> 4.05 CHARGING/NONE -> 5.00 IDLE/NONE -> 5.05 CHARGING/NONE -> 8.50 FIRING/RED -> 12.55 FIRING/YELLOW -> 16.55 FIRING/WHITE -> 18.05 COOLING/NONE -> 27.55 IDLE/NONE
+ 32.00 trace G2: 1.05 gone -> 2.05 IDLE/NONE -> 3.05 CHARGING/NONE -> 6.50 FIRING/RED -> 10.55 FIRING/YELLOW -> 14.55 FIRING/WHITE -> 18.55 OVERLOAD/BLUE -> 23.50 gone
+ 32.00 trace G3: 1.05 gone -> 2.05 IDLE/NONE -> 3.05 CHARGING/NONE -> 6.50 FIRING/RED -> 10.55 FIRING/YELLOW -> 14.55 FIRING/WHITE -> 18.55 OVERLOAD/BLUE -> 23.50 gone
+ 32.00 trace S: 1.05 gone -> 2.50 IDLE/NONE -> 3.05 CHARGING/NONE -> 6.50 FIRING/RED -> 10.55 FIRING/YELLOW -> 14.55 FIRING/WHITE -> 18.55 OVERLOAD/BLUE -> 23.50 gone
+ 32.00 PASS G1 assembled on a CBC mount
+ 32.00 PASS G1 without FE: no charge progress / charge aborted (charged=false aborted=true)
+ 32.00 PASS G1 beam 3.5 s after FE arrived (t=8.5)
+ 32.00 PASS G1 red -> yellow -> white
+ 32.00 PASS G1 FE used 130000 (35k charge + 500/t)
+ 32.00 PASS G1 released in white -> cooling (t=18.05)
+ 32.00 PASS G1 trigger during cooling ignored
+ 32.00 PASS G1 ready after cooling (t=27.55)
+ 32.00 PASS G2 overload 12 s after beam (241 ticks)
+ 32.00 PASS G2 keeps firing after the fire signal is removed in overload
+ 32.00 PASS G2 self-destructs 5 s after overload (99 ticks), cannon gone
+ 32.00 PASS wall burnt: 192/198 stone left
+ 32.00 PASS G3 before the leases: loaded terrain 173 < 384.0, ray stops there (MISS@173)
+ 32.00 PASS G3 first beam after 3.5 s of leases reaches past the old edge (MISS@384)
+ 32.00 PASS G3 leased 14 columns (cap 24)
+ 32.00 PASS G3 hits ship T at z=-170 (SHIP at ~166 m; last MISS@384)
+ 32.00 PASS T damaged: 42/45 blocks
+ 32.00 LANCE_TEST server done: 17 pass, 0 fail
+ 32.00 leave 27 at (0.5, -17.0, 0.5) reason null
