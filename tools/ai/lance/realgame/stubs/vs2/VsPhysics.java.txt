@@ -1,0 +1,70 @@
+package com.yourname.radaraddon.vs2;
+
+import javax.annotation.Nullable;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3d;
+import org.valkyrienskies.core.api.ships.Ship;
+import org.valkyrienskies.mod.common.VSGameUtilsKt;
+
+/**
+ * LANCE real-game self-test stand-in: the VsPhysics methods the lance, ShipAnchor and WorldShipRayClip call, against
+ * Valkyrien Skies 2.3's API. render=true goes through the client ship's render transform (as the real class via
+ * VS2ReflectionHelper.resolveShipTransform). No forces, no static holds.
+ */
+public final class VsPhysics {
+	private VsPhysics() {}
+
+	public static boolean isLiveLevel(Level level) { return level != null && VS2ReflectionHelper.isLiveMinecraftLevel(level); }
+
+	@Nullable
+	public static Object shipAt(Level level, BlockPos pos) {
+		if (!isLiveLevel(level) || pos == null) return null;
+		Ship s = VSGameUtilsKt.getShipManagingPos(level, pos);
+		if (s == null) return null;
+		return level instanceof ServerLevel sl ? VSGameUtilsKt.getShipObjectWorld(sl).getLoadedShips().getById(s.getId()) : s;
+	}
+
+	public static long shipId(@Nullable Object ship) { return ship == null ? 0L : VS2ReflectionHelper.getShipId(ship); }
+
+	@Nullable
+	public static Object shipById(Level level, long id) {
+		return isLiveLevel(level) && id > 0 ? VS2ReflectionHelper.getShipById(level, id) : null;
+	}
+
+	@Nullable
+	public static Object loadedShipById(Level level, long id) {
+		return isLiveLevel(level) && id > 0 ? VS2ReflectionHelper.getLoadedShipById(level, id) : null;
+	}
+
+	@Nullable
+	public static Vec3 pointToWorld(Object ship, Vec3 local, boolean render) {
+		if (!(ship instanceof Ship s) || local == null) return null;
+		if (render) return VS2ReflectionHelper.shipyardPosToWorld(ship, local.x, local.y, local.z);
+		Vector3d w = s.getTransform().getShipToWorld().transformPosition(new Vector3d(local.x, local.y, local.z));
+		return new Vec3(w.x, w.y, w.z);
+	}
+
+	@Nullable
+	public static Vec3 pointToLocal(Object ship, Vec3 world, boolean render) {
+		if (!(ship instanceof Ship s) || world == null) return null;
+		Vector3d l = s.getTransform().getWorldToShip().transformPosition(new Vector3d(world.x, world.y, world.z));
+		return new Vec3(l.x, l.y, l.z);
+	}
+
+	@Nullable
+	public static Vec3 directionToLocal(Object ship, Vec3 world, boolean render) {
+		if (!(ship instanceof Ship s) || world == null) return null;
+		Vector3d l = s.getTransform().getWorldToShip().transformDirection(new Vector3d(world.x, world.y, world.z));
+		return new Vec3(l.x, l.y, l.z);
+	}
+
+	@Nullable
+	public static Vec3 directionToWorld(Object ship, Vec3 local, boolean render) {
+		if (!(ship instanceof Ship s) || local == null) return null;
+		Vector3d w = s.getTransform().getShipToWorld().transformDirection(new Vector3d(local.x, local.y, local.z));
+		return new Vec3(w.x, w.y, w.z);
+	}
+}

@@ -1,0 +1,40 @@
+#!/bin/bash
+# One real-game LANCE run (TK-017): fresh copy of the generated flat world, own Xvfb :98 (recorded with ffmpeg), software GL.
+# Env: RG. Render distance 5 so terrain north of ~z=-96 is NOT loaded (G3 reach case); VS keeps ships to 196 blocks.
+RG=${RG:?}
+cd $RG/game
+rm -rf saves/lance screenshots lance-test.log lance-client.log logs/latest.log
+mkdir -p saves && cp -r $RG/server/world saves/lance && rm -f saves/lance/session.lock
+rm -f mods/lancetest*.jar && cp $RG/lancemod/lancetest.jar mods/
+cat > options.txt <<'OPT'
+version:3465
+onboardAccessibility:false
+tutorialStep:none
+skipMultiplayerWarning:true
+joinedFirstServer:true
+renderDistance:5
+simulationDistance:5
+maxFps:30
+graphicsMode:0
+renderClouds:"false"
+pauseOnLostFocus:false
+narrator:0
+soundCategory_master:0.0
+fov:0.25
+guiScale:2
+OPT
+export JAVA_TOOL_OPTIONS=
+Xvfb :98 -screen 0 1280x720x24 -nolisten tcp > $RG/xvfb.log 2>&1 &
+XPID=$!
+sleep 2
+if [ -n "$LANCE_VIDEO" ]; then
+  ffmpeg -y -loglevel error -f x11grab -video_size 1280x720 -framerate 10 -i :98 -c:v libx264 -preset veryfast -crf 26 -pix_fmt yuv420p $RG/lance.mp4 > $RG/ffmpeg.log 2>&1 &
+  FPID=$!
+fi
+DISPLAY=:98 LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe timeout ${LANCE_TIMEOUT:-600} bash $RG/launch.sh > $RG/run.out 2>&1
+echo "exit $?"
+[ -n "$FPID" ] && { kill -INT $FPID; sleep 3; }
+kill $XPID 2>/dev/null
+grep -E "PASS|FAIL|done|exception" $RG/game/lance-test.log $RG/game/lance-client.log
+ls $RG/game/screenshots 2>/dev/null
+echo "GL errors: $(grep -c 'GL_INVALID' $RG/game/logs/latest.log 2>/dev/null)"

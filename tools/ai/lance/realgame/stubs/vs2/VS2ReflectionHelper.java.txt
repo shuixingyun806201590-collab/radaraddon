@@ -1,0 +1,126 @@
+package com.yourname.radaraddon.vs2;
+
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3d;
+import org.joml.Vector3dc;
+import org.joml.primitives.AABBdc;
+import org.joml.primitives.AABBic;
+import org.valkyrienskies.core.api.ships.ClientShip;
+import org.valkyrienskies.core.api.ships.Ship;
+import org.valkyrienskies.core.api.ships.properties.ShipTransform;
+import org.valkyrienskies.mod.common.VSGameUtilsKt;
+
+/**
+ * LANCE real-game self-test stand-in: the reflective helper's methods the lance / WorldShipRayClip / AmmoChunkLeases call,
+ * written straight against Valkyrien Skies 2.3's API. Same semantics as the real class where it matters for the test:
+ * shipyardPosToWorld uses the client ship's RENDER transform when there is one (real resolveShipTransform does so);
+ * prepareRayShips returns the loaded ships whose world box meets the ray box (the real class uses a per-tick grid).
+ * isLiveMinecraftLevel is copied from the rail stand-in (real class: same answer for server/client levels).
+ */
+public final class VS2ReflectionHelper {
+	private VS2ReflectionHelper() {}
+
+	public static boolean isVS2Present() { return true; }
+
+	public static boolean isLiveMinecraftLevel(Level level) {
+		if (level == null) return false;
+		if (level instanceof ServerLevel) return true;
+		return "net.minecraft.client.multiplayer.ClientLevel".equals(level.getClass().getName());
+	}
+
+	public static long getShipId(Object ship) { return ship instanceof Ship s ? s.getId() : -1L; }
+
+	public static Object getShipById(Level level, long shipId) {
+		if (shipId == 0 || level == null) return null;
+		if (level instanceof ServerLevel sl) return VSGameUtilsKt.getShipObjectWorld(sl).getAllShips().getById(shipId);
+		return VSGameUtilsKt.getAllShips(level).getById(shipId);
+	}
+
+	public static Object getLoadedShipById(Level level, long shipId) {
+		if (shipId == 0 || level == null) return null;
+		if (level instanceof ServerLevel sl) return VSGameUtilsKt.getShipObjectWorld(sl).getLoadedShips().getById(shipId);
+		return VSGameUtilsKt.getShipObjectWorld(level).getLoadedShips().getById(shipId);
+	}
+
+	public static AABB getShipyardAABB(Object ship) {
+		if (!(ship instanceof Ship s) || s.getShipAABB() == null) return null;
+		AABBic b = s.getShipAABB();
+		return new AABB(b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ());
+	}
+
+	public static AABB getShipAABB(Object ship) {
+		if (!(ship instanceof Ship s) || s.getWorldAABB() == null) return null;
+		AABBdc b = s.getWorldAABB();
+		return new AABB(b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ());
+	}
+
+	public static Vec3 getShipPos(Object ship) {
+		if (!(ship instanceof Ship s)) return null;
+		Vector3dc p = s.getTransform().getPositionInWorld();
+		return new Vec3(p.x(), p.y(), p.z());
+	}
+
+	/** VS 2.3 keeps shipyard blocks in the same level (the real helper finds no getShipyard either and falls back to the world). */
+	public static ServerLevel getShipyardLevel(Object ship) { return null; }
+
+	static ShipTransform transform(Object ship) {
+		if (ship instanceof ClientShip c && c.getRenderTransform() != null) return c.getRenderTransform();
+		return ship instanceof Ship s ? s.getTransform() : null;
+	}
+
+	public static Vec3 shipyardPosToWorld(Object ship, double x, double y, double z) {
+		ShipTransform t = transform(ship);
+		if (t == null) return null;
+		Vector3d w = t.getShipToWorld().transformPosition(new Vector3d(x, y, z));
+		return new Vec3(w.x, w.y, w.z);
+	}
+
+	public static Vec3 worldPosToShipyard(Object ship, double x, double y, double z) {
+		if (!(ship instanceof Ship s)) return null;
+		Vector3d l = s.getTransform().getWorldToShip().transformPosition(new Vector3d(x, y, z));
+		return new Vec3(l.x, l.y, l.z);
+	}
+
+	public static boolean chunkRegionTouchesShipyard(Level level, int cx, int cz, int radius) {
+		int r = Math.max(0, radius);
+		for (int dx = -r; dx <= r; dx++) {
+			for (int dz = -r; dz <= r; dz++) {
+				if (VSGameUtilsKt.isBlockInShipyard(level, new BlockPos((cx + dx) << 4, 0, (cz + dz) << 4))) return true;
+			}
+		}
+		return false;
+	}
+
+	private static final ThreadLocal<List<Object[]>> RAY = ThreadLocal.withInitial(ArrayList::new);
+
+	public static int prepareRayShips(Level level, Vec3 from, Vec3 to) {
+		List<Object[]> out = RAY.get();
+		out.clear();
+		if (level == null || from == null || to == null || !isLiveMinecraftLevel(level)) return 0;
+		AABB ray = new AABB(from, to).inflate(0.5);
+		Iterable<? extends Ship> ships = level instanceof ServerLevel sl
+				? VSGameUtilsKt.getShipObjectWorld(sl).getLoadedShips()
+				: VSGameUtilsKt.getShipObjectWorld(level).getLoadedShips();
+		for (Ship s : ships) {
+			AABB box = getShipAABB(s);
+			if (box != null && box.intersects(ray)) out.add(new Object[]{s, box});
+		}
+		return out.size();
+	}
+
+	public static Object rayShip(int index) {
+		List<Object[]> l = RAY.get();
+		return index >= 0 && index < l.size() ? l.get(index)[0] : null;
+	}
+
+	public static AABB rayBox(int index) {
+		List<Object[]> l = RAY.get();
+		return index >= 0 && index < l.size() ? (AABB) l.get(index)[1] : null;
+	}
+}

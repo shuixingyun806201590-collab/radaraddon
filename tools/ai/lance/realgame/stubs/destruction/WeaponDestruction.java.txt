@@ -1,0 +1,22 @@
+package com.yourname.radaraddon.destruction;
+
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelAccessor;
+
+/** LANCE self-test stand-in: the self-destruct becomes a vanilla explosion of comparable size (the real one goes through the destruction queue). */
+public final class WeaponDestruction {
+	public static int explosions;
+	public static double lastPower;
+
+	private WeaponDestruction() {}
+
+	public static boolean withEntityDamage(LevelAccessor world, Entity source, double x, double y, double z, double power) {
+		if (!(world instanceof ServerLevel sl) || !(power > 0)) return false;
+		explosions++;
+		lastPower = power;
+		sl.explode(source, x, y, z, (float) Math.min(8.0, power / 2.0), Level.ExplosionInteraction.BLOCK);
+		return true;
+	}
+}
