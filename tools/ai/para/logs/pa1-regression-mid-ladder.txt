@@ -1,0 +1,4 @@
+KILLED mid-ladder-walkable
+FAIL cabin: climbs the ladder to the upper deck
+PASS 89 FAIL 1
+MUTATIONS killed=1/1

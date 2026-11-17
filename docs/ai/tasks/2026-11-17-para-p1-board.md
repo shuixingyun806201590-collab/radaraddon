@@ -33,6 +33,7 @@
 
 ## 3 设计（定死）
 ### 3.1 新增（全部顶层类，包 `com.yourname.radaraddon.para`；客户端在 `para.client`）
+- 包位置更正（11-17，用户要求乘员上下车也要绕车体 / 开门关门寻路）：纯类 `ShipCells` / `ShipRoute` / `ShipRouteStep` / `ShipEntries` / `ShipEntry` 与绕行 `HullDetour`（原名 `ParaDetour`）放共享包 `com.yourname.radaraddon.hullwalk`，伞兵与乘员共用；语义不变。
 - `ParaRules`（纯）：常量与小判定（单次刷人上限 16、全服存活上限 64、登机时限、载体速度 0.15 格/刻、爬梯 0.1 格/刻、入口外站点距离）。
 - `ShipCells`（纯）：机身格快照（`#` 整格实心、`D` 木门、`T` 木活板门、`L` 梯、`S` 座位（半格碰撞，只能作终点，从相邻可站格进入）、`H` 非整格碰撞（半砖 / 楼梯 / 其它，**不可走也不可站**）、`.` 不碰撞、缺省 = 空气），由 MC 侧从**已加载**的船坞方块填入；铁门 / 铁活板门 / 别的模组的门记 `#`（K5）。
 - `ShipRoute`（纯）：在 `ShipCells` 上 A*：可站格（自己与上一格不碰撞、下一格是 `#` 或本格是梯）；水平 4 邻（无对角）、上下一格台阶；梯格可竖直走；`D` / `T` 可走（经过前开）；终点可以是 `S`。起点 / 终点可以是机身外的站点格（船本地，K8）。输出格序列 + 每段动作（走 / 台阶 / 爬梯 / 过门）。搜索有节点上限（`ParaRules.ROUTE_NODES`），超限 = 无解。
@@ -96,6 +97,11 @@
 - [ ] 开工前在交接登记共享文件范围：语言文件、方块状态 / 模型、`CrewContent:66`（K15）
 
 ## 6 结果（执行者填）
+### 6.1 第 1 步：纯类 + 离线测试（编译通过、离线已验；未进游戏）
+- 类：`hullwalk/ShipCells`（`# D T L S H .`；`climbable` = 梯或梯上的木活板门）、`ShipRoute`（A*，走入格须机舱内且脚下有地板，梯中段只能爬入；台阶 1 格且当前格头顶有空；门 / 活板门进入前标 `opens`；节点上限）、`ShipRouteStep`、`ShipEntries` / `ShipEntry`（含排队点）、`HullDetour`（加宽包围盒四角绕行，取短边，N2）；`para/ParaRules`。
+- `python tools/ai/para/test_para_route.py`：**90/90**（真机身快照 `hull-ground.txt` + 合成的验收 5 机舱：6 座两层、转角、橡木尾门、敞开侧门、梯 + 活板门舱口、半砖、窗；绕行 5 例；指令边界）。日志 `tools/ai/para/logs/pa1-route-tests.txt`。
+- `--mutate`：**15/15** 杀死（门当墙、梯不能竖走、台阶 2 格、舱顶 / 机外可走、梯中段可走入、入口不看顶、对角、绕行用边中点、绕远路、半砖可走、座位可穿、无节点上限、活板门不开、刷人上限差一、台阶不看头顶）。日志 `pa1-route-mutations.txt`。
+- 回归（验收 3）：首版允许从侧面台阶“走进”梯子中段（悬空站在 (4,2,3)），`--only=mid-ladder` 恢复该写法 → “climbs the ladder to the upper deck”失败，见 `logs/pa1-regression-mid-ladder.txt`。另修一处：A* 队列把 63 位格键存成 double 丢精度（NPE），改存 long。
 
 ## 7 风险与未知
 - 载体乘客的走路动作要在渲染器里由载体同步数据驱动；原版骑乘会把腿摆成坐姿，需在 `setupAnim` 前覆盖 `riding`（不影响 PC-7 的悬挂姿势：挂伞时不骑载体）。

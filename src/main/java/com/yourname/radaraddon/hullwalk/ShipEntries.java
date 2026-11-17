@@ -1,0 +1,28 @@
+package com.yourname.radaraddon.hullwalk;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Shared hull walking (PA-1; crew boarding) (card 3.1; from the PA-0 prototype {@code tools/ai/para/ShipExitFinder}): the ways into a hull. An entry is a cabin cell
+ * ({@link ShipCells#inside}) with a horizontal neighbour that is open to the outside ({@link ShipCells#outsideOpening}: two cells
+ * free, no floor under it, nothing solid above it). Windows (wall at foot height), floor holes and the roof top are not entries.
+ * Whether there is ground under the station is a world question: the MC side checks it. Pure, top-level.
+ */
+public final class ShipEntries {
+    private ShipEntries() {}
+
+    private static final int[][] DIRS = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+
+    public static List<ShipEntry> find(ShipCells c) {
+        List<ShipEntry> out = new ArrayList<>();
+        if (c == null || c.isEmpty()) return out;
+        for (int x = c.minX(); x <= c.maxX(); x++)
+            for (int y = c.minY(); y <= c.maxY(); y++)
+                for (int z = c.minZ(); z <= c.maxZ(); z++) {
+                    if (!c.inside(x, y, z)) continue;
+                    for (int[] d : DIRS) if (c.outsideOpening(x + d[0], y, z + d[1])) out.add(new ShipEntry(x, y, z, d[0], d[1]));
+                }
+        return out;
+    }
+}
