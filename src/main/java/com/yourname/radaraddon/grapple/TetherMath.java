@@ -43,6 +43,8 @@ public final class TetherMath {
 	public static final int DEFAULT_POWER = 1;
 	/** Main-thread tick (s). */
 	public static final double TICK = 0.05;
+	/** Growth per tick (m) below which a slipping rope counts as held at its cap, not dragged out (0.1 m/s). */
+	public static final double PAYOUT_EPS = 0.005;
 
 	/** Pull limit (N) of a breech level. */
 	public static double tmaxNewtons(int power) {
@@ -132,19 +134,26 @@ public final class TetherMath {
 	}
 
 	/**
-	 * The rope is being dragged out: the adopted slip is longer than the current length. The drum then turns outward, so
-	 * the reel-in speed restarts from 0 once the pull stops (a winch that kept 2 m/s would let the hulls close at 2 m/s
-	 * plus Tcap/c). A rope merely held at its cap (slip about the current length) is not paying out: resetting there makes
-	 * the 10 Hz square wave of review M2.
+	 * The rope is being dragged out: the slip, less this tick's reel, is longer than the rope by more than
+	 * {@link #PAYOUT_EPS} - the length would grow. The drum then turns outward, so the reel-in speed restarts from 0 once
+	 * the pull stops (a winch that kept 2 m/s would let the hulls close at 2 m/s plus Tcap/c). A rope merely held at its
+	 * cap while reeling has a slip of about its length plus one tick of reel: that is not paying out (resetting there made
+	 * the square wave of review M2 / A-review item 1).
 	 */
-	public static boolean payingOut(double slipped, double length) {
-		return Double.isFinite(slipped) && slipped > length;
+	public static boolean payingOut(double slipped, double length, double speed) {
+		return Double.isFinite(slipped) && slipped - Math.max(0.0, speed) * TICK > length + PAYOUT_EPS;
 	}
 
-	/** Next rope length after one tick at {@code speed}: not below the stop length (unless already shorter), not below a slipped length. */
+	/**
+	 * Next rope length after one tick at {@code speed}: not below the stop length (unless already shorter); a slipped length
+	 * is adopted less this tick's reel. (Adopting the slip as it is pinned the rope to the last step's d - Tcap/k: on a
+	 * heavy pair Tcap/k is about 1 mm, less than one step's closing, so the step after a publish went slack - tension
+	 * jumped between 0 and Tcap step to step, half the mean pull at dt 1/30 and 1/20. A-review item 1, TK-020 inv. 6.)
+	 */
 	public static double nextLength(double length, double speed, double slipped) {
-		double next = length > L_MIN ? Math.max(L_MIN, length - Math.max(0.0, speed) * TICK) : length;
-		return Double.isFinite(slipped) && slipped > next ? slipped : next;
+		double reel = Math.max(0.0, speed) * TICK;
+		double next = length > L_MIN ? Math.max(L_MIN, length - reel) : length;
+		return Double.isFinite(slipped) ? Math.max(next, slipped - reel) : next;
 	}
 
 	/**

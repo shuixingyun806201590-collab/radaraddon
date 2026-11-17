@@ -132,9 +132,9 @@ public final class GrappleTethers {
 
 	@SubscribeEvent
 	public static void onLevelTick(TickEvent.LevelTickEvent e) {
-		if (e.phase != TickEvent.Phase.END || !(e.level instanceof ServerLevel level) || TETHERS.isEmpty()) return;
-		if (!VsPhysics.isLiveLevel(level)) return;
-		long gameTime = level.getGameTime();                                   // per level: one count per server tick, not per dimension
+		if (e.phase != TickEvent.Phase.END || !(e.level instanceof ServerLevel level) || !VsPhysics.isLiveLevel(level)) return;
+		// drain the deleted / pooled ships first, also with no rope: a queue left to grow would let go of a new rope on a
+		// reused (pooled AI) ship id on its first tick (A-review item 3)
 		Set<Long> gone = null;
 		for (Long id; (id = GONE.poll()) != null; ) {
 			if (gone == null) gone = new HashSet<>();
@@ -146,6 +146,8 @@ public final class GrappleTethers {
 				if (gone.contains(t.shipA) || gone.contains(t.shipB)) remove(t.id, "ship deleted or pooled");
 			}
 		}
+		if (TETHERS.isEmpty()) return;
+		long gameTime = level.getGameTime();                                   // per level: one count per server tick, not per dimension
 		String dim = VsPhysics.levelDimension(level);
 		Map<Long, Integer> ropesOn = new HashMap<>();
 		for (GrappleTether t : TETHERS.values()) {
@@ -195,7 +197,7 @@ public final class GrappleTethers {
 		long age = rep == null ? -1 : now - rep.nanos();
 		boolean stalled = TetherMath.stalled(age);
 		double slip = stalled ? Double.NaN : TetherMath.slipped(rep.effectiveLength(), rep.baseLength());
-		t.speed = TetherMath.reelSpeed(t.speed, t.length, stalled || TetherMath.payingOut(slip, t.length));
+		t.speed = TetherMath.reelSpeed(t.speed, t.length, stalled || TetherMath.payingOut(slip, t.length, t.speed));
 		t.length = TetherMath.nextLength(t.length, t.speed, slip);
 		if (!stalled) {
 			t.distance = rep.distance();

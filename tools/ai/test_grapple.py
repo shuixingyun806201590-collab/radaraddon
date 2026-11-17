@@ -114,7 +114,7 @@ public class GrappleHarness {
                 long age = rep == null ? -1 : clock - rep.nanos();
                 boolean stalled = TetherMath.stalled(age);
                 double slip = stalled ? Double.NaN : TetherMath.slipped(rep.effectiveLength(), rep.baseLength());
-                r.speed = TetherMath.reelSpeed(r.speed, r.L, stalled || TetherMath.payingOut(slip, r.L));
+                r.speed = TetherMath.reelSpeed(r.speed, r.L, stalled || TetherMath.payingOut(slip, r.L, r.speed));
                 r.L = TetherMath.nextLength(r.L, r.speed, slip);
                 int end = TetherMath.computeEnd(aFixed(), fixedB);
                 long ship = end == TetherMath.END_HOOK ? B.id : end == TetherMath.END_CANNON ? A.id : 0;
@@ -202,11 +202,15 @@ public class GrappleHarness {
            "A1-9 winch slows over the last 2/K_SLOW blocks (2 there, 1 at 1/K_SLOW, RATE_MIN near 6, coast RATE_MIN x 5.4 s <= 0.3); K_SLOW <= 1/5.4 s (A3)");
         ok(TetherMath.reelSpeed(0, 40, false) == TetherMath.RATE_ACCEL * TetherMath.TICK && TetherMath.reelSpeed(2, 40, true) == 0
            && TetherMath.reelSpeed(1.99, 40, false) == 2.0 && TetherMath.reelSpeed(2, 6, false) == 0, "winch ramps up, stops when paused or at 6");
-        ok(TetherMath.payingOut(21, 20) && !TetherMath.payingOut(19.95, 20) && !TetherMath.payingOut(Double.NaN, 20), "paying out = slip longer than the rope");
+        ok(TetherMath.payingOut(21, 20, 2) && TetherMath.payingOut(20.11, 20, 2) && !TetherMath.payingOut(20.1, 20, 2) && !TetherMath.payingOut(20.004, 20, 0)
+           && !TetherMath.payingOut(19.95, 20, 0) && !TetherMath.payingOut(Double.NaN, 20, 0),
+           "paying out = slip less this tick's reel longer than the rope (held at the cap while reeling is not)");
         ok(Double.isNaN(TetherMath.slipped(20, 20)) && Double.isNaN(TetherMath.slipped(19.9, 20)) && TetherMath.slipped(21, 20) == 21,
            "only a real slip is adopted by the winch");
         ok(TetherMath.nextLength(20, 2, Double.NaN) == 19.9 && TetherMath.nextLength(6.05, 2, Double.NaN) == 6.0
-           && TetherMath.nextLength(4, 2, Double.NaN) == 4 && TetherMath.nextLength(20, 2, 25) == 25, "nextLength: not below 6, adopts a slipped length");
+           && TetherMath.nextLength(4, 2, Double.NaN) == 4 && Math.abs(TetherMath.nextLength(20, 2, 25) - 24.9) < 1e-12
+           && Math.abs(TetherMath.nextLength(20, 2, 20.05) - 19.95) < 1e-12 && TetherMath.nextLength(20, 0, 25) == 25 && TetherMath.nextLength(6.05, 2, 6.0) == 6.0,
+           "nextLength: not below 6, adopts a slipped length less this tick's reel");
         ok(TetherMath.stalled(-1) && TetherMath.stalled(300_000_000L) && !TetherMath.stalled(50_000_000L), "A1-8 winch pauses on a missing / stale report only");
         ok(Math.abs(TetherMath.extrapolatedLength(10, 2, 0.5) - 9.8) < 1e-12 && Math.abs(TetherMath.extrapolatedLength(10, 2, 0.05) - 9.9) < 1e-12
            && TetherMath.extrapolatedLength(10, 0, 0.5) == 10 && TetherMath.extrapolatedLength(6.1, 2, 0.1) == 6.0, "A1-15 length extrapolated at most 0.1 s");
@@ -277,7 +281,6 @@ public class GrappleHarness {
         double[][] cases = {{1e4, 1e5, 100e3}, {1e5, 1e5, 100e3}, {1e5, 1e4, 100e3}, {2e6, 2e6, 50e3}};
         for (double dt : new double[] {1 / 60.0, 1 / 30.0, 1 / 20.0}) {
             for (double[] k : cases) for (boolean ab : new boolean[] {true, false}) {
-                if (dt != 1 / 60.0 && k[0] == 2e6) continue;                      // the slow hard-rope case at 60 Hz only
                 Sim s = pair(k[0], k[1], k[2], dt, ab);
                 double v = s.reel(k[0] == 2e6 ? 900 : 200);
                 double[] h = s.hold(30);
@@ -287,12 +290,27 @@ public class GrappleHarness {
                 ok(h[2] < 0.2 && s.A.finite && s.B.finite, "A1-5 " + tag + ": no oscillation, last 10 s p2p " + h[2]);
             }
         }
-        // A1-8 hard rope (Tmax binding): no 10 Hz square wave while reeling
-        Sim hr = pair(2e6, 2e6, 50e3, 1 / 60.0, true);
-        double maxJump = 0, lastT = -1; int seen = 0;
-        while (hr.t < 60) { hr.step(); if (hr.t > 10 && Math.abs(hr.t / 0.05 - Math.rint(hr.t / 0.05)) < 1e-6) {
-            TetherReport rp = TetherRegistry.reportOf(1); if (rp != null) { if (lastT > 0) maxJump = Math.max(maxJump, Math.abs(rp.tension() - lastT) / rp.tcap()); lastT = rp.tension(); seen++; } } }
-        ok(seen > 100 && maxJump < 0.1, "A1-8 hard rope at the cap: tension steady tick to tick (max jump " + maxJump + " of Tcap)");
+        // A1-8 hard rope (Tmax binding, 2000 t each, 50 kN): held at the cap on every physics step while reeling - no 0 / Tcap
+        // square wave, no winch restarts - at all three step sizes; sampled per step, not per main tick (A-review items 1, 2)
+        for (double dt : new double[] {1 / 60.0, 1 / 30.0, 1 / 20.0}) {
+            Sim hr = pair(2e6, 2e6, 50e3, dt, true);
+            double sum = 0, lo = 1e9, lastSpeed = -1, d10 = Double.NaN; int n = 0, restarts = 0;
+            while (hr.t < 60) {
+                hr.step();
+                Rope r0 = hr.ropes.get(0);
+                if (hr.t <= 10) continue;
+                if (Double.isNaN(d10)) d10 = hr.dist(r0);
+                TetherReport rp = TetherRegistry.reportOf(1);
+                if (rp == null) continue;
+                double f = rp.tension() / rp.tcap(); sum += f; lo = Math.min(lo, f); n++;
+                if (lastSpeed > 0 && r0.speed < lastSpeed - 1e-9 && r0.L > 20) restarts++;
+                lastSpeed = r0.speed;
+            }
+            double close = (d10 - hr.dist(hr.ropes.get(0))) / (hr.t - 10);
+            ok(n > 100 && sum / n >= 0.9 && restarts == 0 && close >= 0.135,
+               String.format("A1-8 dt=1/%.0f hard rope at the cap: mean %.3f Tcap per step (>= 0.9), lowest %.3f, winch restarts %d, closing %.3f m/s (theory 0.15)",
+                             1 / dt, sum / Math.max(1, n), lo, restarts, close));
+        }
         // ---- A1-2 displacement ratio: centre anchors, no drag, inverse to mass ----
         for (boolean ab : new boolean[] {true, false}) {
             Sim s = pair(2e4, 2e5, 400e3, 1 / 60.0, ab); s.A.drag = false; s.B.drag = false;
@@ -400,7 +418,9 @@ MUTANTS = [
     ("TetherMath", "no ramp-up", "return Math.min(rate(length), Math.max(0.0, speed) + RATE_ACCEL * TICK);", "return rate(length);"),
     ("TetherRegistry", "reaction batch applied", "return last != null && now - last > REACTION_GAP_NANOS ? null : out;", "return out;"),
     ("TetherMath", "report length adopted without a slip", "return Double.isFinite(effective) && Double.isFinite(base) && effective > base + 1.0e-6 ? effective : Double.NaN;", "return effective;"),
-    ("TetherMath", "winch keeps reeling while paid out", "return Double.isFinite(slipped) && slipped > length;", "return false;"),
+    ("TetherMath", "winch keeps reeling while paid out", "return Double.isFinite(slipped) && slipped - Math.max(0.0, speed) * TICK > length + PAYOUT_EPS;", "return false;"),
+    ("TetherMath", "held at the cap counted as paying out", "slipped - Math.max(0.0, speed) * TICK > length + PAYOUT_EPS", "slipped > length"),
+    ("TetherMath", "slip adopted without this tick's reel", "return Double.isFinite(slipped) ? Math.max(next, slipped - reel) : next;", "return Double.isFinite(slipped) ? Math.max(next, slipped) : next;"),
     ("TetherMath", "length extrapolated without limit", "double ahead = Math.max(0.0, Math.min(MAX_EXTRAPOLATE, ageSeconds));", "double ahead = Math.max(0.0, ageSeconds);"),
 ]
 
@@ -416,6 +436,7 @@ def glue_checks(g):
     """A2: (ok, message) pairs on the glue sources."""
     ind, gt, vp, st = g["VsTetherInducer"], g["GrappleTethers"], g["VsPhysics"], g["TetherStep"]
     tick = gt[gt.index("private static void tick("):gt.index("static Vec3 world(")]
+    lt = gt[gt.index("public static void onLevelTick("):gt.index("private static void tick(")]
     return [
         ("s.getAttachment(VsTetherInducer.class)" in ind and "s.setAttachment(VsTetherInducer.class, created)" in ind,
          "inducer attached with getOrCreate (getAttachment / setAttachment, not saved)"),
@@ -445,10 +466,12 @@ def glue_checks(g):
         ("TetherMath.computeEnd(fixedA, fixedB)" in tick and "TetherRegistry.withdraw(t.computeShip, t.id)" in tick
          and "publish = ship <= 0;" in tick, "computing end switch: withdraw first, publish a tick later"),
         (tick.index("TetherMath.stalled(age)") < tick.index("TetherMath.slipped(") < tick.index("TetherMath.reelSpeed(")
-         < tick.index("TetherMath.nextLength(") and "TetherMath.payingOut(slip, t.length)" in tick,
+         < tick.index("TetherMath.nextLength(") and "TetherMath.payingOut(slip, t.length, t.speed)" in tick,
          "winch order: stale pause, real slip only, restart while paid out, next length"),
         ("TetherMath.breaks(t.distance)" in tick, "rope breaks beyond 550"),
         ("TETHERS.size() >= TetherMath.MAX_TETHERS" in gt, "server-wide limit of 64"),
+        (lt.index("VsPhysics.isLiveLevel(level)") < lt.index("GONE.poll()") < lt.index("TETHERS.isEmpty()"),
+         "deleted / pooled ship queue drained every tick, also with no rope (a reused id must not drop a new rope)"),
         ('shipA > 0 && shipA == shipB' in gt, "both ends on one ship refused"),
         ("TETHERS.clear();" in gt and "TetherRegistry.clear();" in gt and "ServerStoppedEvent" in gt, "server stop clears both tables"),
         (gt.count("VsPhysics.isLiveLevel(level)") >= 2, "live level checked before ticking and adding"),
@@ -499,6 +522,8 @@ def ba_checks(g):
          "hook gone lets go of the rope; a rope let go loses its hook"),
         ("GrappleTethers.releaseCannon(cannonId" in can, "B1 one cannon, one rope: firing again lets go of the old one"),
         ("GrappleTethers.count() + SHOTS.size() >= TetherMath.MAX_TETHERS" in can, "B1 at the limit the hook is discarded with a notice"),
+        ("this.anchoredAt = world;" in hook and hook.count("this.settleAnchor();") >= 2,
+         "B1 the hook stays on its anchor in the tick it hits (CBC's queued move to the hit undone; B1 run: 17.5 blocks past the hull)"),
     ]
 
 
@@ -511,6 +536,7 @@ BA_MUTANTS = [
     ("Cannons", "any cannon binds", "!isGrappleCannon(cannon)", "false"),
     ("Chunks", "anchored hook keeps its ticket", "instanceof com.yourname.radaraddon.grapple.GrappleHookProjectile hook) return hook.anchored();", "instanceof com.yourname.radaraddon.grapple.GrappleHookProjectile hook) return false;"),
     ("Cannons", "two ropes per cannon", "GrappleTethers.releaseCannon(cannonId", "java.util.Objects.requireNonNull(cannonId"),
+    ("Hook", "hook left where CBC moved it", "this.anchoredAt = world;", ""),
 ]
 
 
@@ -523,7 +549,8 @@ GLUE_MUTANTS = [
     ("GrappleTethers", "stop keeps registry", "TetherRegistry.clear();", ""),
     ("GrappleTethers", "pooled ship ignored", "VsPhysics.onShipPooled(", "java.util.Objects.requireNonNull("),
     ("GrappleTethers", "no break check", "TetherMath.breaks(t.distance)", "false"),
-    ("GrappleTethers", "winch ignores pay-out", "stalled || TetherMath.payingOut(slip, t.length)", "stalled"),
+    ("GrappleTethers", "winch ignores pay-out", "stalled || TetherMath.payingOut(slip, t.length, t.speed)", "stalled"),
+    ("GrappleTethers", "gone queue left while no rope", "!VsPhysics.isLiveLevel(level)) return;\n\t\t// drain", "!VsPhysics.isLiveLevel(level) || TETHERS.isEmpty()) return;\n\t\t// drain"),
 ]
 
 
