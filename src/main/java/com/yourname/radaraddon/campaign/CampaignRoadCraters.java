@@ -33,7 +33,8 @@ import java.util.List;
  */
 final class CampaignRoadCraters {
     static final long TRACE_AFTER = 20L * 30, REPAIR_AFTER = 20L * 60 * 8;
-    private static final int MAGIC = 0x52435254, VERSION = 1, MAX = 256, FLAGS = CampaignRoadBuilder.FLAGS;
+    /** VERSION 2 (JRN-1): the traces' states by name (CampaignStateNames); 1, their run-time numbers, still read (and written anew). */
+    private static final int MAGIC = 0x52435254, VERSION = 2, MAX = 256, FLAGS = CampaignRoadBuilder.FLAGS;
 
     private static final class Crater {
         int zone, x, y, z, r, stage;
@@ -214,15 +215,18 @@ final class CampaignRoadCraters {
         Path f = file(server);
         if (!Files.exists(f)) return;
         try (DataInputStream in = new DataInputStream(new java.io.BufferedInputStream(Files.newInputStream(f)))) {
-            if (in.readInt() != MAGIC || in.readInt() != VERSION) return;
+            int version;
+            if (in.readInt() != MAGIC || (version = in.readInt()) < 1 || version > VERSION) return;
+            int[] names = version >= 2 ? CampaignStateNames.read(in) : null;
             int n = Math.min(MAX, in.readInt());
             for (int k = 0; k < n; k++) {
                 Crater c = new Crater();
                 c.zone = in.readInt(); c.x = in.readInt(); c.y = in.readInt(); c.z = in.readInt(); c.r = in.readInt(); c.stage = in.readInt(); c.t0 = in.readLong();
                 int t = Math.min(64, in.readInt());
-                for (int q = 0; q < t; q++) c.traces.add(new long[]{in.readLong(), in.readInt()});
+                for (int q = 0; q < t; q++) { long pos = in.readLong(); int st = in.readInt(); c.traces.add(new long[]{pos, names == null ? st : CampaignStateNames.at(names, st)}); }
                 LIST.add(c);
             }
+            if (names == null) dirty = true;                       // JRN-1: an old file, read whole, written anew by name at the next save
         } catch (IOException | RuntimeException ex) {
             RadarAddonMod.LOGGER.warn("Campaign roads: crater list unreadable, starting empty ({})", ex.toString());
             LIST.clear();
@@ -236,12 +240,16 @@ final class CampaignRoadCraters {
             Files.createDirectories(f.getParent());
             Path tmp = f.resolveSibling("craters.bin.tmp");
             try (DataOutputStream out = new DataOutputStream(new java.io.BufferedOutputStream(Files.newOutputStream(tmp)))) {
-                out.writeInt(MAGIC); out.writeInt(VERSION); out.writeInt(LIST.size());
+                out.writeInt(MAGIC); out.writeInt(VERSION);
+                CampaignStateNames.Out names = new CampaignStateNames.Out();
+                for (Crater c : LIST) for (int q = 0; q < Math.min(64, c.traces.size()); q++) names.index((int) c.traces.get(q)[1]);
+                names.write(out);
+                out.writeInt(LIST.size());
                 for (Crater c : LIST) {
                     out.writeInt(c.zone); out.writeInt(c.x); out.writeInt(c.y); out.writeInt(c.z); out.writeInt(c.r); out.writeInt(c.stage); out.writeLong(c.t0);
                     int t = Math.min(64, c.traces.size());
                     out.writeInt(t);
-                    for (int q = 0; q < t; q++) { out.writeLong(c.traces.get(q)[0]); out.writeInt((int) c.traces.get(q)[1]); }
+                    for (int q = 0; q < t; q++) { out.writeLong(c.traces.get(q)[0]); out.writeInt(names.index((int) c.traces.get(q)[1])); }
                 }
             }
             Files.move(tmp, f, java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);

@@ -53,7 +53,8 @@ final class CampaignCityRepair {
     private CampaignCityRepair() {}
 
     static final int PER_TICK = 2000, MAX = 300_000;
-    private static final int MAGIC = 0x43525052, VERSION = 1;
+    /** VERSION 2 (JRN-1): the recorded states by name (CampaignStateNames); 1, their run-time numbers, still read (and written anew). */
+    private static final int MAGIC = 0x43525052, VERSION = 2;
 
     /** A broken block: where, what it was, ground or building, the stage done and the stage due, when it broke. */
     static final class Rec {
@@ -434,7 +435,9 @@ final class CampaignCityRepair {
         Path f = file(s);
         if (!Files.exists(f)) return;
         try (DataInputStream in = new DataInputStream(new GZIPInputStream(Files.newInputStream(f)))) {
-            if (in.readInt() != MAGIC || in.readInt() != VERSION) throw new IOException("not a city repair file");
+            int version;
+            if (in.readInt() != MAGIC || (version = in.readInt()) < 1 || version > VERSION) throw new IOException("not a city repair file");
+            int[] names = version >= 2 ? CampaignStateNames.read(in) : null;
             int towns = in.readInt();
             for (int i = 0; i < towns; i++) {
                 int k = in.readInt();
@@ -444,6 +447,7 @@ final class CampaignCityRepair {
                 for (int q = 0; q < n; q++) {
                     Rec r = new Rec();
                     r.pos = in.readLong(); r.t = in.readLong(); r.state = in.readInt(); r.kind = in.readByte(); r.stage = in.readByte(); r.due = in.readByte();
+                    if (names != null) r.state = CampaignStateNames.at(names, r.state);
                     if (total < MAX && t.at.add(r.pos)) { t.recs.add(r); total++; }
                 }
                 int m = in.readInt();
@@ -456,6 +460,7 @@ final class CampaignCityRepair {
             }
             int o = in.readInt();
             for (int q = 0; q < o; q++) ORPHANS.add(in.readLong());
+            if (names == null) dirty = true;                       // JRN-1: an old file, read whole, written anew by name at the next save
         } catch (IOException | RuntimeException bad) {
             RadarAddonMod.LOGGER.warn("Campaign city repair file unreadable ({}); towns' damage before it will not be mended", bad.toString());
             TOWNS.clear(); ORPHANS.clear(); total = 0;
@@ -471,13 +476,16 @@ final class CampaignCityRepair {
             Path tmp = f.resolveSibling("city_repair.bin.tmp");
             try (DataOutputStream out = new DataOutputStream(new GZIPOutputStream(Files.newOutputStream(tmp)))) {
                 out.writeInt(MAGIC); out.writeInt(VERSION);
+                CampaignStateNames.Out names = new CampaignStateNames.Out();
+                for (Town t : TOWNS.values()) for (Rec r : t.recs) names.index(r.state);
+                names.write(out);
                 out.writeInt(TOWNS.size());
                 for (var en : TOWNS.entrySet()) {
                     Town t = en.getValue();
                     out.writeInt(en.getKey());
                     out.writeLong(t.quiet);
                     out.writeInt(t.recs.size());
-                    for (Rec r : t.recs) { out.writeLong(r.pos); out.writeLong(r.t); out.writeInt(r.state); out.writeByte(r.kind); out.writeByte(r.stage); out.writeByte(r.due); }
+                    for (Rec r : t.recs) { out.writeLong(r.pos); out.writeLong(r.t); out.writeInt(names.index(r.state)); out.writeByte(r.kind); out.writeByte(r.stage); out.writeByte(r.due); }
                     out.writeInt(t.scaffolds.size());
                     for (Scaffold sc : t.scaffolds) { out.writeLong(sc.pos); out.writeLong(sc.t); out.writeByte(sc.due); }
                 }
