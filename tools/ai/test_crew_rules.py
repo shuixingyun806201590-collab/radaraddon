@@ -313,7 +313,9 @@ public class CrewChecks {
     double[] c0 = CrewMoves.frame(CrewMoves.CLIMB, 0, 3), c1 = CrewMoves.frame(CrewMoves.CLIMB, 1, 3), cm = CrewMoves.frame(CrewMoves.CLIMB, 0.5, 3);
     // P1c (card 3, item 5/6): the climb starts with a foot up on the track / fender (was: hands up on the rails)
     ok(near(c0[0], 0) && near(c0[1], 0) && c0[2] == CrewMoves.P_STEP, "climb starts at the foot, a foot going up on the track (P1c)");
-    ok(near(c1[0], 1) && near(c1[1], 3) && c1[2] == CrewMoves.P_KNEEL, "climb ends on the roof cell, a knee down");
+    // P1c (user 11-17 "stiff"): the climb ends standing up from the knee (was: still kneeling)
+    ok(near(c1[0], 1) && near(c1[1], 3) && c1[2] == CrewMoves.P_RISE, "climb ends on the roof cell, standing up from a knee (P1c)");
+    ok(CrewMoves.frame(CrewMoves.CLIMB, 0.8, 3)[2] == CrewMoves.P_KNEEL, "climb: a knee on the roof before standing up");
     ok(cm[1] > 1.5 && cm[1] < 3 && cm[0] < 0.35 && cm[2] == CrewMoves.P_PULL, "climb half way: pulling up, still at the hull side");
     double[] hd = CrewMoves.frame(CrewMoves.HATCH_DOWN, 0.45, 2), he = CrewMoves.frame(CrewMoves.HATCH_DOWN, 1, 2);
     ok(near(hd[1], -0.55) && hd[2] == CrewMoves.P_RIM_SIT && near(he[1], -2), "hatch down: sitting on the rim, then all the way in");
@@ -352,6 +354,29 @@ public class CrewChecks {
     ok(pc_sameAgain, "P1c personal values are the same for the same man");
     ok(pc_lo < 0.92 && pc_hi > 1.08 && pc_ds.size() == 9, "P1c personal values differ between men (whole range used)");
     ok(CrewRules.personalSpeed(0L) != CrewRules.personalSpeed(1L) || CrewRules.personalDelay(0L) != CrewRules.personalDelay(1L), "P1c neighbouring ids differ");
+    // P1c (user 11-17 "too few key frames, stiff"): more key poses, a smooth path through them
+    int[] mv = {CrewMoves.CLIMB, CrewMoves.HATCH_DOWN, CrewMoves.HATCH_UP, CrewMoves.JUMP_DOWN};
+    String[] mvn = {"climb", "hatch down", "hatch up", "jump"};
+    for (int m = 0; m < 4; m++) {
+      Set<Double> poses = new HashSet<>(); double maxJump = 0; double[] prev = CrewMoves.frame(mv[m], 0, 3);
+      for (int i = 1; i <= 400; i++) {
+        double[] f = CrewMoves.frame(mv[m], i / 400.0, 3); poses.add(f[2]);
+        maxJump = Math.max(maxJump, Math.abs(f[1] - prev[1]) + Math.abs(f[0] - prev[0])); prev = f;
+      }
+      ok(poses.size() >= 4, "P1c " + mvn[m] + ": at least 4 different poses (" + poses.size() + ")");
+      ok(maxJump < 0.06, "P1c " + mvn[m] + ": no jump in the path (max step " + maxJump + " per 1/400)");
+    }
+    // no stop-and-go at a key: the height keeps moving through the climb's 'both hands up' key (linear: slopes 13 vs 2.9)
+    double e = 1e-3, hl = (CrewMoves.frame(CrewMoves.CLIMB, 0.42, 3)[1] - CrewMoves.frame(CrewMoves.CLIMB, 0.42 - e, 3)[1]) / e,
+           hr = (CrewMoves.frame(CrewMoves.CLIMB, 0.42 + e, 3)[1] - CrewMoves.frame(CrewMoves.CLIMB, 0.42, 3)[1]) / e;
+    ok(hl > 0.5 && hr > 0.5 && Math.max(hl, hr) / Math.min(hl, hr) < 2.5, "P1c climb moves on smoothly through a key (slopes " + hl + " / " + hr + ")");
+    ok(CrewMoves.frame(CrewMoves.CLIMB, 0.3, 3)[2] == CrewMoves.P_REACH_R && CrewMoves.frame(CrewMoves.HATCH_DOWN, 0.65, 2)[2] == CrewMoves.P_HANG
+       && CrewMoves.frame(CrewMoves.JUMP_DOWN, 0.85, 3)[2] == CrewMoves.P_LAND, "P1c in-between poses: one hand up first, hanging by the hands, landing deep");
+    double[] hold = CrewMoves.frame(CrewMoves.HATCH_DOWN, 0.1, 2);
+    ok(near(hold[1], 0) && near(hold[0], 0), "P1c a hold stays exactly put (hand on the hatch)");
+    double lo3 = 1e9, hi3 = -1e9;
+    for (int i = 0; i <= 400; i++) { double y = CrewMoves.frame(CrewMoves.CLIMB, i / 400.0, 3)[1]; lo3 = Math.min(lo3, y); hi3 = Math.max(hi3, y); }
+    ok(lo3 > -0.05 && hi3 < 3.05, "P1c climb path stays between the ground and the roof (" + lo3 + ".." + hi3 + ")");
     ok(CrewRules.MOUNT_GAP > 8, "P1c mount gap larger than the reaction spread (order kept)");
 
     ok(CrewRules.crewSeatBlock("radaraddon:crew_seat_driver") && CrewRules.crewSeatBlock("radaraddon:crew_seat_gunner") && CrewRules.crewSeatBlock("radaraddon:crew_seat_commander"), "P1b: the three crew seats count (R15)");
@@ -401,10 +426,14 @@ MUTATIONS = [
     ("drill-stuck-blocks-line", "CrewBoardState.java", "if (in.atSlot() || stuck(in)) return new CrewBoardOut(FORM_IN, A_ATTENTION, false);", "if (in.atSlot()) return new CrewBoardOut(FORM_IN, A_ATTENTION, false);"),
     ("drill-out-no-hold", "CrewBoardState.java", "if (in.now() - in.lastProgress() >= CrewRules.FORM_HOLD_TICKS) return new CrewBoardOut(rest, A_FORM_DONE, true);", "return new CrewBoardOut(rest, A_FORM_DONE, true);"),
     ("drill-commander-left-flank", "CrewRules.java", "return ((n - 1) / 2.0 - k) * FORM_SPACING;", "return (k - (n - 1) / 2.0) * FORM_SPACING;"),
-    ("climb-no-pull-phase", "CrewMoves.java", "{0.7, 0.45, k, P_PULL}", "{0.7, 0.45, k, P_REACH}"),
+    ("climb-no-pull-phase", "CrewMoves.java", "{0.56, 0.28, k - 0.2, P_PULL}", "{0.56, 0.28, k - 0.2, P_REACH}"),
+    ("p1c-linear-path", "CrewMoves.java", "if (p1 == p2) return p1;\n", "if (true) return p1 + (p2 - p1) * u;\n"),
+    ("p1c-hold-drifts", "CrewMoves.java", "if (p1 == p2) return p1;\n", ""),
+    ("p1c-climb-few-poses", "CrewMoves.java", "{0.33, 0.13, 1.25, P_REACH_R}", "{0.33, 0.13, 1.25, P_STEP}"),
+    ("p1c-no-rise", "CrewMoves.java", "{0.85, 0.7, k, P_KNEEL}, {1, 1, k, P_RISE}};", "{0.85, 0.7, k, P_KNEEL}, {1, 1, k, P_KNEEL}};"),
     ("p1c-climb-one-stage", "CrewMoves.java", "if (k >= 2) return", "if (k >= 99) return"),
     ("p1c-hatch-opens-a-cell-ahead", "CrewMoves.java", "for (int i = 1; i < f.length; i++) if (f[i][3] == P_HATCH) return 0.4 * f[i][0];", ""),
-    ("p1c-no-close-from-inside", "CrewMoves.java", "{0.82, 0, -k, P_REACH}, {1, 0, -k, P_HATCH}", "{1, 0, -k, P_REACH}"),
+    ("p1c-no-close-from-inside", "CrewMoves.java", "{0.9, 0, -k, P_CROUCH}, {1, 0, -k, P_HATCH}", "{0.9, 0, -k, P_CROUCH}, {1, 0, -k, P_CROUCH}"),
     ("p1c-commander-mounts-first", "CrewRules.java", "return rank == 2 ? 0 : rank == 1 ? 1 : rank == 0 ? 2 : 3;", "return rank;"),
     ("p1c-mount-all-at-once", "CrewRules.java", "return MOUNT_GAP * Math.max(0, n);", "return 0;"),
     ("p1c-speed-unbounded", "CrewRules.java", "return 0.9 + 0.2 * unit(bits, 1);", "return 0.8 + 0.4 * unit(bits, 1);"),

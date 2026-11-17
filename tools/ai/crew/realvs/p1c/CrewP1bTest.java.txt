@@ -104,7 +104,7 @@ public final class CrewP1bTest {
     }
 
     static void overview(ServerPlayer p, ServerLevel level) {
-        cam = new double[]{13.5, 5, 10.5, 137, 18};
+        cam = new double[]{10, 3.2, 10.5, 132, 10};
         camFly = true;
         front = false;
         camera(p, level);

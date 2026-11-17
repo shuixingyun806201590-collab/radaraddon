@@ -60,6 +60,34 @@ public final class CrewMemberModel extends HumanoidModel<CrewMember> {
                 head.xRot = 0.35F;
                 hat.copyFrom(head);
             }
+            case CrewMoves.P_REACH_R -> {                         // right hand up on the rail first, left still low
+                arms(-2.8F + swing * 0.3F, -1.1F, 0.1F);
+                legs(-0.7F, 0.15F);
+                head.xRot = -0.35F;
+                hat.copyFrom(head);
+            }
+            case CrewMoves.P_CROUCH -> {                          // crouched at an edge / rim (drawn lower by the renderer)
+                arms(-0.7F, -0.6F, 0.25F);
+                legs(-1.25F, -0.95F);
+                head.xRot = 0.3F;
+                hat.copyFrom(head);
+            }
+            case CrewMoves.P_HANG -> {                            // hanging by the hands from the rim, legs loose
+                arms(-3.0F, -3.0F, 0.12F);
+                legs(0.12F + swing * 0.3F, -0.1F - swing * 0.3F);
+                head.xRot = -0.25F;
+                hat.copyFrom(head);
+            }
+            case CrewMoves.P_RISE -> {                            // coming up from a knee: one foot forward, hands on the thigh
+                arms(-0.45F, -0.25F, 0.2F);
+                legs(-0.9F, 0.35F);
+            }
+            case CrewMoves.P_LAND -> {                            // deep landing, arms out for balance
+                arms(-1.0F, -1.0F, 0.6F);
+                legs(-1.4F, -1.3F);
+                head.xRot = 0.2F;
+                hat.copyFrom(head);
+            }
             case CrewMoves.P_SALUTE -> {
                 if (limbSwingAmount < 0.05F) {
                     arms(0F, 0F, 0.04F);
