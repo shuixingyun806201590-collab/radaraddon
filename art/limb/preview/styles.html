@@ -101,7 +101,15 @@ function rust(base, riveted) { return (px, r) => {
 function rivetRing(base) { return (px, r) => { noisy(base, .14)(px, r); for (let a = 0; a < 8; a++) { const x = Math.round(7.5 + 5.5 * Math.cos(a * Math.PI / 4)), y = Math.round(7.5 + 5.5 * Math.sin(a * Math.PI / 4)); px(x, y, shade(base, 1.8)); px(x + 1, y + 1, shade(base, .45)); } }; }
 function glow() { return (px, r) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const d = Math.hypot(x - 7.5, y - 7.5) / 8; px(x, y, [Math.round(230 - 120 * d), Math.round(110 - 80 * d), Math.round(30 - 20 * d)].map(v => Math.max(10, v * (0.9 + r() * .2)))); } }; }
 // Create style: andesite casing (stone panel in a wooden frame) and wood grain
-function casing() { return (px, r) => { noisy([150, 150, 143], .1)(px, r); for (let i = 0; i < 16; i++) for (const j of [0, 1, 14, 15]) { const w = shade([154, 107, 62], (j === 0 || j === 15 ? .8 : 1) * (1 + (r() - .5) * .12)); px(i, j, w); px(j, i, w); } for (const [x, y] of [[2, 2], [13, 2], [2, 13], [13, 13]]) px(x, y, [110, 110, 104]); }; }
+// Create casings: a WOOD centre in a metal frame with corner bolts (andesite: grey frame / light wood; brass: brass frame / dark wood)
+function casingTex(frame, frameD, dark) { return (px, r) => {
+  const wood = dark ? [92, 60, 36] : [160, 118, 72];
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) px(x, y, shade(wood, (y % 4 === 3 ? .82 : 1) * (1 + (r() - .5) * .1)));
+  for (let i = 0; i < 16; i++) for (const j of [0, 1, 14, 15]) { const c = shade(j === 0 || j === 14 ? frame : frameD, 1 + (r() - .5) * .06); px(i, j, c); px(j, i, c); }
+  for (const [x, y] of [[2, 2], [13, 2], [2, 13], [13, 13]]) { px(x, y, shade(frame, 1.15)); }
+}; }
+// Create shaft: andesite alloy rod, light with darker grooves
+function shaftTex() { return (px, r) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) px(x, y, shade([176, 178, 168], ([1.1, 1, .9, .75][x % 4]) * (1 + (r() - .5) * .05))); }; }
 function woodGrain() { return (px, r) => { for (let y = 0; y < 16; y++) { const k = 1 + Math.sin(y * 1.3) * .08; for (let x = 0; x < 16; x++) px(x, y, shade([141, 102, 56], k * (1 + (r() - .5) * .1))); } }; }
 function crack(drawBase, seed) {
   return (px, r) => {
@@ -116,8 +124,8 @@ function crack(drawBase, seed) {
 const STY = {
   A: { name: '黑暗工业', tag: 'A', sw: [0x3a3836, 0x252322, 0x8a4320, 0xd8641c],
     pts: ['腿段 = 发黑铆接角钢桁架，X 形交叉斜撑，锈斑、油污', '外侧一根锈橙色高压油管 + 黑铁卡箍', '关节盖：黑铁厚盖 + 一圈铆钉 + 中心暗红热光', '脚掌：铸铁重掌 + 三根钩爪，黑色胶垫', '车体：铆钉黑钢板，锈迹顺着往下流'] },
-  B: { name: '机械动力', tag: 'B', sw: [0x8b8b85, 0x9a6b3e, 0xd8a83a, 0xc8743a],
-    pts: ['腿段 = 安山合金工字梁 + 木框（照机械动力外壳）', '外侧一根铜流体管，黄铜接头', '关节盖：木齿轮 + 黄铜轴心（像大齿轮咬在铰链上）', '脚掌：安山机壳底座 + 黄铜包边', '游戏里可以直接用机械动力自己的贴图（现有铰链已经在用）'] }
+  B: { name: '机械动力', tag: 'B', sw: [0xa8aaa0, 0xa07648, 0xd8a83a, 0xc8743a],
+    pts: ['腿段 = 安山机壳（木芯 + 灰框 + 角螺栓），外侧一根传动杆架在黄铜支架上', '另一侧一根铜流体管，黄铜法兰', '关节 = 齿轮箱：两端各一个方齿木齿轮，传动杆头从中间穿出', '髋座 = 黄铜机壳 + 轴承转盘；脚掌 = 黄铜机壳底座', '游戏里直接用机械动力自己的贴图（安山机壳、黄铜机壳、齿轮、传动杆、流体管），一看就是机械动力的零件'] }
 };
 const MAT = {};
 function mats(key) {
@@ -127,8 +135,9 @@ function mats(key) {
   const S = {
     A: { steel: rust(hex(0x3a3836)), steelD: noisy(hex(0x252322), .16), pipe: pipe(hex(0x8a4320)), clamp: noisy(hex(0x161515), .1),
          cap: rivetRing(hex(0x2e2d2c)), ring: glow(), bolt: noisy(hex(0x121111), .1), rubber: noisy(hex(0x1a1a1a), .2), hull: rust(hex(0x34322f), true), plate: rust(hex(0x2c2a28), true) },
-    B: { steel: noisy(hex(0xa3a39b), .1), steelD: noisy(hex(0x7e7e78), .1), pipe: pipe(hex(0xc8743a)), clamp: pipe(hex(0xd8a83a)),
-         cap: woodGrain(), ring: pipe(hex(0xd8a83a)), bolt: noisy(hex(0x8e8e88), .1), rubber: noisy(hex(0x5c5c58), .15), hull: casing(), plate: casing(), wood: woodGrain() }
+    B: { steel: casingTex([168, 170, 160], [110, 112, 106]), steelD: shaftTex(), pipe: pipe(hex(0xc8743a)), clamp: pipe(hex(0xd8a83a)),
+         cap: woodGrain(), ring: pipe(hex(0xd8a83a)), bolt: noisy(hex(0x6e706a), .1), rubber: noisy(hex(0x4a3524), .15), hull: casingTex([168, 170, 160], [110, 112, 106]),
+         plate: casingTex([216, 168, 58], [150, 104, 30], true), wood: woodGrain() }
   }[key.charAt(0)];
   const out = {}; let seed = 3;
   for (const k in S) { out[k] = key.endsWith('!') ? dmg(S[k], seed) : m(S[k], seed); seed += 11; }
@@ -204,12 +213,12 @@ function segment(k) {
     E.push({ f: [9.5, 2, 14.5], t: [13, 4, 18], m: 'clamp' }, { f: [9.5, 10, 14.5], t: [13, 12, 18], m: 'clamp' });
     return E;
   }
-  // B: Create-style andesite I-girder in a wooden frame, copper pipe with brass fittings
-  return [{ f: [2, 0, 3], t: [14, 16, 5], m: 'steel' }, { f: [2, 0, 11], t: [14, 16, 13], m: 'steel' }, { f: [6.5, 0, 5], t: [9.5, 16, 11], m: 'steelD' },
-    { f: [1.5, 0, 5], t: [2.5, 16, 11], m: 'steelD' }, { f: [13.5, 0, 5], t: [14.5, 16, 11], m: 'steelD' },
-    ...[[1, 2.5], [13, 2.5], [1, 11.5], [13, 11.5]].map(([x, z]) => ({ f: [x, 0, z], t: [x + 2, 16, z + 2], m: 'wood' })),
-    { f: [6.5, 0, 13.5], t: [9.5, 16, 16.5], m: 'pipe' },
-    { f: [6, 0, 13], t: [10, 2, 17], m: 'clamp' }, { f: [6, 14, 13], t: [10, 16, 17], m: 'clamp' }];
+  // B: andesite casing beam (12x12, wood centre / grey frame), a Create shaft along the outer face on brass brackets,
+  // a copper fluid pipe with brass flanges on the other side
+  return [{ f: [2, 0, 2], t: [14, 16, 14], m: 'steel' },
+    { f: [6, 0, 14], t: [10, 16, 18], m: 'steelD' },
+    { f: [5, 3, 13.5], t: [11, 5, 18.5], m: 'clamp' }, { f: [5, 11, 13.5], t: [11, 13, 18.5], m: 'clamp' },
+    { f: [6, 0, -1.5], t: [10, 16, 2], m: 'pipe' }, { f: [5.5, 0, -2], t: [10.5, 2, 2], m: 'clamp' }];
 }
 function joint(k, wide) {
   const E = [];
@@ -223,14 +232,14 @@ function joint(k, wide) {
     if (wide) E.push({ f: [2, 13.5, 5.5], t: [14, 16.5, 10.5], m: 'clamp' }, { f: [2, -0.5, 5.5], t: [14, 2.5, 10.5], m: 'clamp' });
     return E;
   }
-  // B: a cogwheel on each end of the hinge axis, andesite core, brass hub
-  const R = wide ? 6.5 : 5.5;
-  E.push({ f: [3, 2, 2], t: [13, 14, 14], m: 'plate' });
-  for (const [x0, x1, h0, h1] of [[0, 2.5, -0.75, 0.01], [13.5, 16, 15.99, 16.75]]) {
+  // B: a gearbox (andesite casing) with a cogwheel on each end of the hinge axis and the shaft end showing through
+  const R = wide ? 7 : 6;
+  E.push({ f: [2.5, 1, 1], t: [13.5, 15, 15], m: 'steel' });
+  for (const [x0, x1, s0, s1] of [[0, 2.5, -1, 2.5], [13.5, 16, 13.5, 17]]) {
     E.push(...cog(x0, x1, R, 'cap', 'cap'));
-    E.push(...oct(h0, h1, 8, 8, 2.5, 'ring'));
+    E.push({ f: [s0, 6, 6], t: [s1, 10, 10], m: 'steelD' });
   }
-  if (wide) E.push({ f: [2.5, 14, 6], t: [13.5, 16, 10], m: 'ring' }, { f: [2.5, 0, 6], t: [13.5, 2, 10], m: 'ring' });
+  if (wide) E.push({ f: [2.5, 14, 5], t: [13.5, 16.5, 11], m: 'plate' }, { f: [2.5, -0.5, 5], t: [13.5, 2, 11], m: 'plate' });
   return E;
 }
 function foot(k) {
@@ -239,17 +248,17 @@ function foot(k) {
     { f: [1.5, 0, 15], t: [4.5, 4, 19], m: 'steelD' }, { f: [6.5, 0, 15], t: [9.5, 4, 19.5], m: 'steelD' }, { f: [11.5, 0, 15], t: [14.5, 4, 19], m: 'steelD' },
     { f: [1.5, 0, 18], t: [4.5, 2, 20], m: 'bolt' }, { f: [6.5, 0, 18.5], t: [9.5, 2, 20.5], m: 'bolt' }, { f: [11.5, 0, 18], t: [14.5, 2, 20], m: 'bolt' },
     { f: [6, 8, 12], t: [10, 10, 14], m: 'pipe' }];
-  return [{ f: [4, 6, 4], t: [12, 16, 12], m: 'steel' }, { f: [0, 0, 0], t: [16, 6, 16], m: 'plate' },
-    { f: [-0.5, 0, -0.5], t: [16.5, 1.5, 16.5], m: 'ring' }, { f: [5.5, 8, 12], t: [10.5, 10, 13.5], m: 'pipe' }];
+  return [{ f: [6, 6, 6], t: [10, 16, 10], m: 'steelD' }, { f: [3, 5, 3], t: [13, 8, 13], m: 'clamp' },
+    { f: [0, 0, 0], t: [16, 5, 16], m: 'plate' }, { f: [0.5, -0.5, 0.5], t: [15.5, 0.5, 15.5], m: 'rubber' }];
 }
 function hip(k) {
   if (k === 'A') return [{ f: [0, 0, 0], t: [16, 4, 16], m: 'plate' }, { f: [2, 4, 2], t: [14, 12, 14], m: 'steelD' },
     ...[[1, 1], [13, 1], [1, 13], [13, 13]].map(([x, z]) => ({ f: [x, 4, z], t: [x + 2, 5.5, z + 2], m: 'bolt' })),
     { f: [1, 12, 1], t: [15, 16, 15], m: 'cap' }, { f: [1, 12, 1], t: [15, 16, 15], m: 'cap', r: { axis: 'y', a: 45, o: [8, 14, 8] } },
     { f: [5.5, 15.9, 5.5], t: [10.5, 16.4, 10.5], m: 'ring' }];
-  return [{ f: [0, 0, 0], t: [16, 10, 16], m: 'hull' },
-    { f: [1, 10, 1], t: [15, 14, 15], m: 'wood' }, { f: [1, 10, 1], t: [15, 14, 15], m: 'wood', r: { axis: 'y', a: 45, o: [8, 12, 8] } },
-    { f: [4, 14, 4], t: [12, 16, 12], m: 'ring' }];
+  // brass casing with a mechanical-bearing style turntable on top
+  return [{ f: [0, 0, 0], t: [16, 12, 16], m: 'plate' },
+    { f: [1, 12, 1], t: [15, 15, 15], m: 'wood' }, { f: [5, 15, 5], t: [11, 16, 11], m: 'steelD' }];
 }
 function hullBlock() { return [{ f: [0, 0, 0], t: [16, 16, 16], m: 'hull' }]; }
 // ---------- scene ----------
