@@ -101,15 +101,26 @@ public final class SoldierFire {
                 at = end;
         }
         if (musket) return met;   // its smoke, shot sound, fly-by and hit effects
+        if (met == SoldierShot.HULL || met == SoldierShot.BLOCK) hitSfx(l, hit, at);   // SFX-HIT-1 card 3.2-9 (only without Musket Mod, L2)
         SoldierFx.shot(l, from, dir, at, met != SoldierShot.MISS);
         l.playSound(null, from.x, from.y, from.z, MianbaosModernwarfareModSounds.MUSKET_FIRE.get(), SoundSource.HOSTILE, volume, pitch);
         if (met != SoldierShot.BODY) flyby(l, from, dir, at);
         return met;
     }
 
+    /** SFX-HIT-1: a soldier's round on a hull / block (steel = NONPEN, else SURFACE; SMALL); unloaded / no block = nothing. */
+    private static void hitSfx(ServerLevel l, WorldShipRayHit hit, Vec3 at) {
+        if (hit == null || at == null) return;
+        com.yourname.radaraddon.sfx.hit.HitSfxMaterial m = com.yourname.radaraddon.sfx.hit.HitSfxProbe.material(l, hit.blockPos(), null);
+        if (m == null) return;
+        com.yourname.radaraddon.sfx.hit.HitSfxService.report(l, at,
+                m == com.yourname.radaraddon.sfx.hit.HitSfxMaterial.STEEL ? com.yourname.radaraddon.sfx.hit.HitSfxKind.NONPEN
+                        : com.yourname.radaraddon.sfx.hit.HitSfxKind.SURFACE, m, com.yourname.radaraddon.sfx.hit.HitSfxCaliber.SMALL,
+                com.yourname.radaraddon.sfx.hit.HitSfxEvent.ORIGIN_GENERIC, 40.0, null);
+    }
+
     /** The existing fly-by crack where a missed round passes within 3 blocks of a player. */
     private static void flyby(ServerLevel l, Vec3 from, Vec3 dir, Vec3 at) {
-        SoundEvent crack = MianbaosModernwarfareModSounds.MUSKET_FLY_BY.get();   // user 11-06: Musket Mod's fly-by, shipped with us
         double len = from.distanceTo(at);
         for (ServerPlayer p : SoldierPlayers.of(l)) {
             Vec3 r = p.getEyePosition().subtract(from);
@@ -117,7 +128,10 @@ public final class SoldierFire {
             if (along < 4 || along > len + 2) continue;
             if (r.subtract(dir.scale(along)).lengthSqr() > 9) continue;
             Vec3 c = from.add(dir.scale(along));
-            l.playSound(null, c.x, c.y, c.z, crack, SoundSource.HOSTILE, 1.0f, 0.9f + l.random.nextFloat() * 0.2f);
+            // SFX-HIT-1 card 3.2-9: a supersonic small-calibre pass event; the client plays our crack, or this musket fly-by as fallback
+            com.yourname.radaraddon.sfx.hit.HitSfxService.report(l, c, com.yourname.radaraddon.sfx.hit.HitSfxKind.FLYBY_SUPER,
+                    com.yourname.radaraddon.sfx.hit.HitSfxMaterial.STEEL, com.yourname.radaraddon.sfx.hit.HitSfxCaliber.SMALL,
+                    com.yourname.radaraddon.sfx.hit.HitSfxEvent.ORIGIN_SOLDIER, 40.0, null);
         }
     }
 

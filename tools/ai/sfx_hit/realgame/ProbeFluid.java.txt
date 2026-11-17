@@ -1,0 +1,16 @@
+package sfxprobe.mixin;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.*;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.phys.*;
+import rbasamoyai.createbigcannons.munitions.AbstractCannonProjectile;
+import rbasamoyai.createbigcannons.munitions.ProjectileContext;
+@Mixin(value = AbstractCannonProjectile.class, remap = false)
+public abstract class ProbeFluid {
+  @Inject(method = "onImpactFluid", at = @At("RETURN"), remap = false)
+  private void sfxprobe$fluid(ProjectileContext c, BlockState s, FluidState f, Vec3 at, BlockHitResult h, CallbackInfoReturnable<Boolean> cir) {
+    sfxprobe.ProbeLog.fluid((AbstractCannonProjectile)(Object)this, at, cir.getReturnValueZ());
+  }
+}

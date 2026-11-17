@@ -1,0 +1,4 @@
+package com.yourname.radaraddon.vehicle.wheel;
+import net.minecraft.world.level.block.state.BlockState;
+/** TEST STAND-IN: no track blocks in the test. */
+public final class TrackArmor { private TrackArmor() {} public static boolean isTrack(BlockState s) { return false; } }

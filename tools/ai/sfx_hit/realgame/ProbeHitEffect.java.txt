@@ -1,0 +1,16 @@
+package sfxprobe.mixin;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.*;
+import net.minecraft.world.level.Level;
+import rbasamoyai.createbigcannons.block_hit_effects.BlockHitEffect;
+import rbasamoyai.createbigcannons.block_hit_effects.ProjectileHitEffect;
+@Mixin(value = BlockHitEffect.class, remap = false)
+public abstract class ProbeHitEffect {
+  // proves the planned de-dup Redirect target exists; mutes when -Dsfx.mute=1, otherwise calls through
+  @Redirect(method = "playEffect", remap = false, at = @At(value = "INVOKE", remap = false,
+      target = "Lrbasamoyai/createbigcannons/block_hit_effects/BlockHitEffect$HitSound;playSound(Lnet/minecraft/world/level/Level;DDDDDDLrbasamoyai/createbigcannons/block_hit_effects/ProjectileHitEffect;)V"))
+  private void sfxprobe$sound(BlockHitEffect.HitSound snd, Level lv, double x, double y, double z, double dx, double dy, double dz, ProjectileHitEffect pe) {
+    boolean mute = sfxprobe.ProbeLog.cbcHitSound(snd.location().toString(), x, y, z);
+    if (!mute) snd.playSound(lv, x, y, z, dx, dy, dz, pe);
+  }
+}

@@ -32,6 +32,7 @@
 
 - 机械肢 / Claude 履带会话：[LIMB-1](docs/ai/tasks/2026-11-16-limb1-finger.md)+[LIMB-2](docs/ai/tasks/2026-11-16-limb2-hinges.md)+[LIMB-3 步行机](docs/ai/tasks/2026-11-17-limb3-walker.md)（R3a、R3b 80 km/h、R3c 俯仰/跳跃、R3d-1 任意搭法 4/6/8/N 足、R3e 大角度关节+拱腿已推；余项：侧向腿、双足/三足、坑与墙；外观/损毁另开 [LIMB-4](docs/ai/tasks/2026-11-17-limb4-walker-art-damage.md) `feat/mech-limb-art`）`feat/mech-limb` 待合；共享文件改动见各卡头（吊机行为不变）。容器真机已验。
 - CREW/Opus（session_01AcTM7PVjPjDZbNL42FkLrE）：P1→P1b→P1c→P2→[UI1](docs/ai/tasks/2026-11-17-crew-ui1-wheel.md) 已合，实机待验（P1b 复审未完；通道 radaraddon:crew v1）；[PA-1](docs/ai/tasks/2026-11-17-para-p1-board.md) `feat/para-p1-board` 第 3 步已推（owner `para/*`；只加 troop_seat/paratrooper、`CrewContent` SEAT_BE 1 实参）；[CAM-1](docs/ai/tasks/2026-11-17-cam1-vehicle-camera.md) `feat/cam1-vehicle-camera`：owner `client/vehcam/*`，共享 `TrackDriveFx.camera`/`WheelHitFx.camera` 抖动幅度、`CameraOwnership` 1 行（履带会话知悉）。
+- SFX-HIT / Opus：[SFX-HIT-1](docs/ai/tasks/2026-11-17-sfx-hit1-impact-audio.md) 已合 integrate（Opus 复审过；未编译 Forge）：命中/跳弹/击穿/飞越音效，新通道 hitsfx=1；部署前按卡第 7 段 javap + 5 行 `[HITSFX] active`。
 
 ## 发布
 - 三包/协议：[记录](docs/ai/deploy-log.md)，核对[G5](docs/ai/tasks/2026-10-14-cr-g5-deployed-jar.md)。

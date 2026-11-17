@@ -1,0 +1,4 @@
+{"required":true,"minVersion":"0.8","package":"com.yourname.radaraddon.mixin","compatibilityLevel":"JAVA_17",
+ "mixins":["cbc.MixinCannonProjectileHitSfx","cbc.MixinCannonProjectileHitSfxFluid"],
+ "client":["cbc.MixinBlockHitEffectSfxMute","cbc.MixinBackupHitEffectSfxMute","cbc.MixinCbcHitEffectContext"],
+ "injectors":{"defaultRequire":1}}

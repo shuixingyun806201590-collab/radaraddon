@@ -1,0 +1,54 @@
+# SFX-HIT-1 real game, hitSfx.enabled=off — analyze.py summary, then [SFXTEST]/[HITSFX] lines (first 150 non-play)
+server reports by kind: {'PENETRATE': 147, 'SURFACE(EARTH)': 582, 'NONPEN': 573, 'RICOCHET': 33, 'SURFACE(CONCRETE)': 10, 'SURFACE(WATER)': 5, 'SURFACE(WOOD)': 10}
+gated by shot gate: 108 | muted CBC hit sounds (client): 0 | fallbacks: {}
+server: ticks with events 208 max merged events/tick 16 max entries sent/tick 16
+client: plays 0 kinds 0 max started/tick (0, 0)
+CBC/vanilla sounds heard: {'createbigcannons:autocannon_round_flyby': 1, 'createbigcannons:projectile_impact': 54, 'createbigcannons:projectile_splash': 4, 'createbigcannons:shell_flying': 18, 'createbigcannons:wood_splinters': 10, 'minecraft:block.grass.break': 98, 'minecraft:block.gravel.break': 1, 'minecraft:block.metal.break': 10, 'minecraft:block.netherite_block.break': 753, 'minecraft:block.stone.break': 9}
+ours heard: 0 []
+---
+[SFXTEST] SETUP observer at 25.5,-60,-4.5
+[SFXTEST] SHOT A ap_shot thin iron v=8 (passes the observer 5 blocks off)
+[SFXTEST] SHOT B ap_shot thick iron v=4
+[SFXTEST] SHOT C ap_shot grazing 8deg iron floor
+[SFXTEST] SHOT C ap_shot grazing 8deg iron floor
+[SFXTEST] SHOT C ap_shot grazing 8deg iron floor
+[SFXTEST] SHOT C ap_shot grazing 8deg iron floor
+[SFXTEST] SHOT C ap_shot grazing 8deg iron floor
+[SFXTEST] SHOT C ap_shot grazing 8deg iron floor
+[SFXTEST] SHOT C ap_shot grazing 8deg iron floor
+[SFXTEST] SHOT C ap_shot grazing 8deg iron floor
+[SFXTEST] SHOT C ap_shot grazing 8deg iron floor
+[SFXTEST] SHOT C ap_shot grazing 8deg iron floor
+[SFXTEST] SHOT D ap_shot dirt v=6
+[SFXTEST] SHOT E ap_shot grazing 6deg water
+[HITSFX] fluid entry APShotProjectile['Armor Piercing (AP) Shot'/199, l='ServerLevel[world]', x=22.92, y=-59.86, z=40.50] fluid=net.minecraft.world.level.material.WaterFluid$Source@38e99853[falling=false] bounced=true
+[HITSFX] report SURFACE WATER LARGE origin=0 at=25.1,-60.1,40.5 speed=2.17
+[SFXTEST] SHOT E ap_shot grazing 6deg water
+[HITSFX] fluid entry APShotProjectile['Armor Piercing (AP) Shot'/201, l='ServerLevel[world]', x=22.92, y=-59.86, z=40.50] fluid=net.minecraft.world.level.material.WaterFluid$Source@38e99853[falling=false] bounced=true
+[HITSFX] report SURFACE WATER LARGE origin=0 at=25.1,-60.1,40.5 speed=2.17
+[SFXTEST] SHOT E ap_shot grazing 6deg water
+[HITSFX] fluid entry APShotProjectile['Armor Piercing (AP) Shot'/203, l='ServerLevel[world]', x=22.92, y=-59.86, z=40.50] fluid=net.minecraft.world.level.material.WaterFluid$Source@38e99853[falling=false] bounced=true
+[HITSFX] report SURFACE WATER LARGE origin=0 at=25.1,-60.1,40.5 speed=2.17
+[SFXTEST] SHOT E ap_shot grazing 6deg water
+[HITSFX] fluid entry APShotProjectile['Armor Piercing (AP) Shot'/205, l='ServerLevel[world]', x=22.92, y=-59.86, z=40.50] fluid=net.minecraft.world.level.material.WaterFluid$Source@38e99853[falling=false] bounced=false
+[HITSFX] report SURFACE WATER LARGE origin=0 at=25.1,-60.1,40.5 speed=7.93
+[SFXTEST] SHOT E ap_shot grazing 6deg water
+[HITSFX] fluid entry APShotProjectile['Armor Piercing (AP) Shot'/207, l='ServerLevel[world]', x=22.92, y=-59.86, z=40.50] fluid=net.minecraft.world.level.material.WaterFluid$Source@38e99853[falling=false] bounced=true
+[HITSFX] report SURFACE WATER LARGE origin=0 at=25.1,-60.1,40.5 speed=2.17
+[SFXTEST] SHOT F autocannon 5/tick x20 iron
+[SFXTEST] SHOT G machine gun x10 planks
+[SFXTEST] SHOT H ap_shot stone v=8
+[SFXTEST] SHOT I autocannon passes the observer 3 blocks off v=6
+[SFXTEST] SHOT J heavy burst autocannon 20/tick x40 iron
+[SFXTEST] END
+[SFXTEST] COUNT createbigcannons:autocannon_round_flyby = 1
+[SFXTEST] COUNT createbigcannons:projectile_impact = 54
+[SFXTEST] COUNT createbigcannons:projectile_splash = 4
+[SFXTEST] COUNT createbigcannons:shell_flying = 18
+[SFXTEST] COUNT createbigcannons:wood_splinters = 10
+[SFXTEST] COUNT minecraft:block.grass.break = 98
+[SFXTEST] COUNT minecraft:block.gravel.break = 1
+[SFXTEST] COUNT minecraft:block.metal.break = 10
+[SFXTEST] COUNT minecraft:block.netherite_block.break = 753
+[SFXTEST] COUNT minecraft:block.stone.break = 9
+[SFXTEST] CLIENT max new sounds started per tick = 0 over 0 ticks
