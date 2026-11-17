@@ -2400,7 +2400,7 @@ public final class LimbGameTest {
 
 	private static double xT, xRepairFrom = -1;
 	private static int xUses, xDebris;
-	private static long xLastUse = Long.MIN_VALUE;
+	private static long xLastUse = -1000;   // game ticks (not MIN_VALUE: now - it overflows)
 	private static volatile boolean xRepaired, xShotMid;
 
 	/** World centre of leg i's part j joint block, or of that part's arm block furthest from its joint (arm); null unknown. */

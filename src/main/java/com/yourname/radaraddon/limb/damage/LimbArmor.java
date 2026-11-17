@@ -35,14 +35,18 @@ import java.util.WeakHashMap;
 public final class LimbArmor {
 	/** How far from its base a leg's parts can be (blocks): a shot line further away is not looked at. */
 	static final double REACH = 64.0;
-	/** A round this young and this close to a leg's base is the walker's own gun firing past its legs: not looked at. */
-	static final int MUZZLE_TICKS = 3;
+	/** A round first seen this close to a leg's base is the walker's own gun firing past that leg: not looked at. */
 	static final double MUZZLE_R = 6.0;
 
 	/** Assembled legs seen this session, per level (weak: an unloaded or removed base drops out). */
 	private static final Map<Level, Set<LimbBaseBlockEntity>> LEGS = new WeakHashMap<>();
 	/** The parts each round already struck. */
 	private static final Map<Entity, Set<Long>> STRUCK = new WeakHashMap<>();
+	/**
+	 * Where each round was first seen (world; its muzzle): own fire is told by that, not by the round's age (a CBC round
+	 * flies tens of blocks a tick: a young round's segment may well start next to a leg when fired from close by).
+	 */
+	private static final Map<Entity, Vec3> ORIGIN = new WeakHashMap<>();
 	public static long hits, heatHits;
 
 	private LimbArmor() {}
@@ -61,6 +65,7 @@ public final class LimbArmor {
 		if (projectile == null || !(projectile.level() instanceof ServerLevel sl) || a == null || b == null) {
 			return false;
 		}
+		Vec3 origin = ORIGIN.computeIfAbsent(projectile, k -> a);
 		Set<LimbBaseBlockEntity> legs = LEGS.get(sl);
 		if (legs == null || legs.isEmpty()) {
 			return false;
@@ -70,7 +75,7 @@ public final class LimbArmor {
 			return false;
 		}
 		Set<Long> struck = STRUCK.get(projectile);
-		LimbArmorHit h = nearest(sl, legs, a, b, struck, projectile.tickCount <= MUZZLE_TICKS);
+		LimbArmorHit h = nearest(sl, legs, a, b, struck, origin);
 		if (h == null) {
 			return false;
 		}
@@ -90,7 +95,7 @@ public final class LimbArmor {
 			return;
 		}
 		Vec3 b = origin.add(dir.normalize().scale(range));
-		LimbArmorHit h = nearest(sl, legs, origin, b, null, false);
+		LimbArmorHit h = nearest(sl, legs, origin, b, null, null);
 		if (h == null) {
 			return;
 		}
@@ -103,7 +108,7 @@ public final class LimbArmor {
 	}
 
 	@Nullable
-	static LimbArmorHit nearest(ServerLevel sl, Set<LimbBaseBlockEntity> legs, Vec3 a, Vec3 b, @Nullable Set<Long> struck, boolean young) {
+	static LimbArmorHit nearest(ServerLevel sl, Set<LimbBaseBlockEntity> legs, Vec3 a, Vec3 b, @Nullable Set<Long> struck, @Nullable Vec3 muzzle) {
 		LimbArmorHit best = null;
 		for (LimbBaseBlockEntity be : new ArrayList<>(legs)) {
 			if (be.isRemoved() || be.getLevel() != sl || !be.assembled()) {
@@ -111,16 +116,17 @@ public final class LimbArmor {
 			}
 			BlockPos bp = be.getBlockPos();
 			Object ship = VsPhysics.shipAt(sl, bp);
-			Vec3 la = a, lb = b;
+			Vec3 la = a, lb = b, lm = muzzle;
 			if (ship != null) {
 				la = VsPhysics.pointToLocal(ship, a, false);
 				lb = VsPhysics.pointToLocal(ship, b, false);
+				lm = muzzle == null ? null : VsPhysics.pointToLocal(ship, muzzle, false);
 				if (la == null || lb == null) {
 					continue;
 				}
 			}
 			Vec3 c = Vec3.atCenterOf(bp);
-			if (segmentDistance(c, la, lb) > REACH || (young && la.distanceTo(c) < MUZZLE_R)) {
+			if (segmentDistance(c, la, lb) > REACH || (lm != null && lm.distanceTo(c) < MUZZLE_R)) {
 				continue;
 			}
 			List<CranePartEntity> parts = be.boundParts();
