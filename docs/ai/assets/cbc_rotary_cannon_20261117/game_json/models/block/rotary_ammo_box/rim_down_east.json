@@ -1,0 +1,32 @@
+{
+ "textures": {
+  "particle": "radaraddon:block/rotary_ammo_box/side",
+  "rim": "radaraddon:block/rotary_ammo_box/rim"
+ },
+ "elements": [
+  {
+   "from": [
+    13.0,
+    -0.032,
+    0.0
+   ],
+   "to": [
+    16.0,
+    0.0,
+    16.0
+   ],
+   "faces": {
+    "down": {
+     "uv": [
+      13,
+      3,
+      16,
+      13
+     ],
+     "texture": "#rim",
+     "cullface": "down"
+    }
+   }
+  }
+ ]
+}

@@ -5,7 +5,7 @@
   "depression_clear_down_to_deg": -30,
   "first_contacts_above": [],
   "barrel_seam_max_offset_blocks": 0.0,
-  "belt_visible_rounds_per_frame": 6.29,
+  "belt_visible_rounds_per_frame": 5.11,
   "weapon_bounds_mounted": [
     [
       -0.499,
@@ -24,7 +24,7 @@
     8.9
   ],
   "parts": {
-    "weapon": 121,
+    "weapon": 115,
     "cbc_reference": 15
   },
   "clips": [

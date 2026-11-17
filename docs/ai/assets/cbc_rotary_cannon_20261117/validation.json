@@ -5,7 +5,7 @@
   "depression_clear_down_to_deg": -30,
   "first_contacts_above": [],
   "barrel_seam_max_offset_blocks": 0.0,
-  "belt_visible_rounds_per_frame": 6.29,
+  "belt_visible_rounds_per_frame": 5.11,
   "weapon_bounds_mounted": [
     [
       -0.499,
@@ -24,7 +24,7 @@
     4.9
   ],
   "parts": {
-    "weapon": 93,
+    "weapon": 87,
     "cbc_reference": 15
   },
   "clips": [
@@ -35,18 +35,45 @@
     "demonstration"
   ],
   "belt": {
-    "box_block_min_corner_mounted": [
-      -2.0,
-      0.0,
-      1.0
+    "crate_group_mounted": [
+      [
+        -3,
+        0,
+        1
+      ],
+      [
+        -2,
+        0,
+        1
+      ],
+      [
+        -3,
+        0,
+        2
+      ],
+      [
+        -2,
+        0,
+        2
+      ],
+      [
+        -3,
+        1,
+        2
+      ]
+    ],
+    "port_box": [
+      -2,
+      0,
+      1
     ],
     "belt_length_blocks": [
-      2.04,
-      5.03
+      1.75,
+      5.14
     ],
     "rounds_on_belt": [
-      20,
-      50
+      13,
+      39
     ],
     "yaws_without_any_pass_through_deg": [
       -180,

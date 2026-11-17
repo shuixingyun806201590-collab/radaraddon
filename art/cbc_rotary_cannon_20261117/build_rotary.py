@@ -50,7 +50,10 @@ PAL = {'armor': ('#aab5c0', '#d5dce1', '#697987'), 'iron': ('#465461', '#70818d'
        'link': ('#2f3840', '#4c5862', '#1b2228'), 'lamp': ('#a8382c', '#e7765a', '#6d211b'),
        'lamp_lit': ('#ff6a3d', '#ffd0a8', '#d23a22'), 'hatch': ('#aab5c0', '#d5dce1', '#697987'),
        'tracer': ('#ffcf6e', '#fff4d2', '#ff9a3c'), 'flash': ('#ffe7a6', '#fffbe9', '#ffb35c'),
-       'ammo': ('#4f5a3a', '#727e55', '#313823'), 'stencil': ('#4f5a3a', '#727e55', '#313823')}
+       'ammo': ('#4f5a3a', '#727e55', '#313823'), 'stencil': ('#4f5a3a', '#727e55', '#313823'),
+       'crate_side': ('#5d6c46', '#7a8a5c', '#45512f'), 'crate_top': ('#66764d', '#85956a', '#4c5838'),
+       'crate_bottom': ('#4a5636', '#5d6c46', '#3a442a'), 'crate_rim': ('#8c9aa4', '#c2ccd2', '#5d6b75'),
+       'crate_port': ('#1b2229', '#5d6b75', '#0d1216')}
 
 
 def px(c):
@@ -61,8 +64,61 @@ def mix(a, b, t):
     return tuple(int(round(a[i] * (1 - t) + b[i] * t)) for i in range(3)) + (255,)
 
 
-NOVAR = ('barrel', 'bore', 'brass', 'tip', 'link', 'lamp', 'lamp_lit', 'dial', 'tracer', 'flash', 'hole', 'stencil')
+NOVAR = ('barrel', 'bore', 'brass', 'tip', 'link', 'lamp', 'lamp_lit', 'dial', 'tracer', 'flash', 'hole', 'stencil',
+         'crate_side', 'crate_top', 'crate_bottom', 'crate_rim', 'crate_port')
 PANELLED = ('cast', 'armor', 'hatch', 'ammo')
+
+
+def paint_crate(style, w, h, c, hi, lo, contact):
+    """16x16 block textures for the multi-block ammo box (army green + yellow only, user 11-17).
+    Side/top/bottom tile SEAMLESSLY (no outer border) so neighbouring boxes read as one crate; the frame and its shadow
+    come from rim overlays on exposed edges only. Shading is mid-contrast green steps (no near-black lines, no specks)."""
+    G = {'hi': (128, 144, 92, 255), 'lit': (112, 128, 80, 255), 'base': (90, 105, 64, 255), 'shade': (72, 85, 50, 255),
+         'deep': (56, 67, 39, 255), 'y_hi': (226, 198, 96, 255), 'y': (196, 168, 66, 255), 'y_lo': (150, 126, 46, 255)}
+    im = Image.new('RGBA', (w, h), G['base'])
+    d = ImageDraw.Draw(im)
+    if style == 'crate_side':
+        for y0 in (2, 12):                                   # pressed ribs: lit upper line, shaded lower line
+            d.line((0, y0, w - 1, y0), fill=G['lit'])
+            d.line((0, y0 + 1, w - 1, y0 + 1), fill=G['shade'])
+        d.line((0, 6, w - 1, 6), fill=G['y_hi'])             # yellow band: lit top, body, darker lower edge
+        d.line((0, 7, w - 1, 7), fill=G['y'])
+        d.line((0, 8, w - 1, 8), fill=G['y_lo'])
+        d.line((0, 9, w - 1, 9), fill=G['shade'])            # band casts a soft shadow on the face below
+        d.line((0, 15, w - 1, 15), fill=(84, 98, 59, 255))   # faint lower tone so stacked boxes keep a floor line
+    elif style == 'crate_top':
+        im = Image.new('RGBA', (w, h), (98, 114, 70, 255))   # lid catches more light than the sides
+        d = ImageDraw.Draw(im)
+        for x0 in (3, 11):                                   # lid ribs, continuous across neighbouring boxes
+            d.line((x0, 0, x0, h - 1), fill=G['hi'])
+            d.line((x0 + 1, 0, x0 + 1, h - 1), fill=G['shade'])
+    elif style == 'crate_bottom':
+        im = Image.new('RGBA', (w, h), G['shade'])
+    elif style == 'crate_rim':
+        # Raised frame strips, 3 px: outer bead lit (top/left) or dark return (bottom/right), frame body, and the
+        # frame's contact shadow on the face. Rows 0-2 / 13-15 run the full width, columns 0-2 / 13-15 rows 3-12, so
+        # every strip is uniform along its length (no tick marks where boxes join).
+        im = Image.new('RGBA', (w, h), G['deep'])
+        d = ImageDraw.Draw(im)
+        for x, col in [(0, G['hi']), (1, G['deep']), (2, G['shade'])]:
+            d.line((x, 3, x, h - 4), fill=col)
+        for x, col in [(w - 3, G['lit']), (w - 2, G['deep']), (w - 1, (44, 53, 30, 255))]:
+            d.line((x, 3, x, h - 4), fill=col)
+        for y, col in [(0, G['hi']), (1, G['deep']), (2, G['shade'])]:
+            d.line((0, y, w - 1, y), fill=col)
+        for y, col in [(h - 3, G['lit']), (h - 2, G['deep']), (h - 1, (44, 53, 30, 255))]:
+            d.line((0, y, w - 1, y), fill=col)
+    elif style == 'crate_port':
+        # Belt outlet: cut-out overlay; yellow lip ring (lit far edge... dark near edge), dark green recess.
+        im = Image.new('RGBA', (w, h), (0, 0, 0, 0))
+        d = ImageDraw.Draw(im)
+        d.rectangle((3, 3, w - 4, h - 4), fill=G['y'])
+        d.line((3, 3, w - 4, 3), fill=G['y_hi'])
+        d.line((3, h - 4, w - 4, h - 4), fill=G['y_lo'])
+        d.rectangle((4, 4, w - 5, h - 5), fill=(30, 37, 21, 255))
+        d.line((4, 4, w - 5, 4), fill=(20, 25, 14, 255))
+        d.line((4, h - 5, w - 5, h - 5), fill=(52, 62, 36, 255))
+    return im
 
 
 def paint(style, w, h, p):
@@ -132,6 +188,8 @@ def paint(style, w, h, p):
             d.point((1, 1), fill=hi)
             line((1, h - 1), (w - 1, h - 1), lo)
         return im
+    if style.startswith('crate_'):
+        return paint_crate(style, w, h, c, hi, lo, contact)
     if style == 'stencil':
         # Olive plate with a yellow band and a short block of stencil marks (no real-world model names).
         y0 = max(1, h // 2 - 1)
@@ -385,10 +443,10 @@ def receiver(m, g):
     box(m, 'power_conduit', (.46, 2.66, .06), (.49, 3.04, .14), rec, 'pipe')
     box(m, 'power_elbow', (.40, 3.00, .04), (.49, 3.08, .16), rec, 'pipe')
     # Feed: open-top chute on the left of the lid, from the drum conveyor housing into the feeder housing.
-    box(m, 'feeder_housing', (-.45, 3.03, -.38), (-.09, 3.17, -.06), rec, 'cast')
-    box(m, 'chute_floor', (-.43, 3.03, -.06), (-.11, 3.045, .50), rec, 'steel')
-    for side, (x0, x1) in [('l', (-.45, -.43)), ('r', (-.11, -.09))]:
-        box(m, f'chute_wall_{side}', (x0, 3.03, -.06), (x1, 3.13, .50), rec, 'steel')
+    box(m, 'feeder_housing', (-.48, 3.03, -.38), (-.07, 3.21, -.06), rec, 'cast')
+    box(m, 'chute_floor', (-.46, 3.03, -.06), (-.10, 3.045, .50), rec, 'steel')
+    for side, (x0, x1) in [('l', (-.48, -.46)), ('r', (-.10, -.08))]:
+        box(m, f'chute_wall_{side}', (x0, 3.03, -.06), (x1, 3.17, .50), rec, 'steel')
     # Jam-clear lever (manual rotor release), between chute and motor.
     box(m, 'lever_base', (-.06, 3.03, .26), (.05, 3.07, .42), rec, 'steel')
     lever = m.group('clear_lever', rec, origin=(0, 3.07, .34))
@@ -403,15 +461,15 @@ def receiver(m, g):
     rotor = m.group('rotor_receiver', rec, origin=(0, AX, 0))
     hexagon(m, 'rotor_flange', .47, -.54, -.47, rotor)
     # Linked rounds in the chute (moved by the feed clip); ends hide inside the drum housing and feeder housing.
-    belt = m.group('feed_belt', rec, origin=(0, 3.085, 0))
+    belt = m.group('feed_belt', rec, origin=(0, 3.10, 0))
     for i in range(BELT_ROUNDS):
         z = BELT_ZMIN + FEED_PITCH * (i + .5)
         name = f'round_{i:02d}'
-        rg = m.group(name, belt, origin=(-.3, 3.085, z))
-        box(m, name + '_case', (-.41, 3.05, z - .035), (-.20, 3.12, z + .035), rg, 'brass')
-        tip = [(xx, yy, z + dz) for xx, ry in [(-.20, .035), (-.13, .010)] for yy, dz in [(3.085 - ry, -ry), (3.085 - ry, ry), (3.085 + ry, ry), (3.085 + ry, -ry)]]
+        rg = m.group(name, belt, origin=(-.3, 3.10, z))
+        box(m, name + '_case', (-.44, 3.05, z - .05), (-.18, 3.15, z + .05), rg, 'brass')
+        tip = [(xx, yy, z + dz) for xx, ry in [(-.18, .05), (-.11, .014)] for yy, dz in [(3.10 - ry, -ry), (3.10 - ry, ry), (3.10 + ry, ry), (3.10 + ry, -ry)]]
         vmesh(m, name + '_tip', tip, [[3, 2, 1, 0], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]], rg, 'tip')
-        box(m, name + '_link', (-.34, 3.04, z - .05), (-.30, 3.13, z + .05), rg, 'link')
+        box(m, name + '_link', (-.36, 3.04, z - .065), (-.31, 3.16, z + .065), rg, 'link')
     return rec
 
 
@@ -430,8 +488,8 @@ def drum(m, g):
     box(m, 'door_hinge', (-.14, 2.66, e - .01), (.14, 2.72, e + .05), grp, 'steel')
     box(m, 'door_handle', (-.10, 2.42, e + .04), (.10, 2.48, e + .08), grp, 'dark')
     # Conveyor housing along the drum top: covers the hidden part of the belt up to the receiver chute.
-    box(m, 'conveyor_housing', (-.45, 2.72, .50), (-.09, 3.17, cyl), grp, 'cast')
-    box(m, 'conveyor_end_cap', (-.43, 2.74, cyl), (-.11, 3.13, cyl + .05), grp, 'steel')
+    box(m, 'conveyor_housing', (-.48, 2.72, .50), (-.07, 3.21, cyl), grp, 'cast')
+    box(m, 'conveyor_end_cap', (-.46, 2.74, cyl), (-.09, 3.17, cyl + .05), grp, 'steel')
     # Rounds-left gauge on the left flank; needle turns as the drum empties.
     gz = (.55 + cyl) / 2
     box(m, 'gauge_case', (-.49, 2.36, gz - .14), (-.46, 2.64, gz + .14), grp, 'steel')
@@ -477,40 +535,136 @@ def model(n=N_DEFAULT):
     for i in range(n):
         barrel_segment(m, pitch, i)
     muzzle(m, pitch, n)
-    ammo_box(m)
+    crate_tiles(m)
     belt_link_model(m)
     return m
 
 
-BOX_POS = (-2.0, 0.0, 1.0)          # preview only: ammo box block min corner beside the mount (mounted coords)
-BELT_EXIT = (.26, 1.00, .68)         # box-local point where the belt leaves the throat (straight up)
-LINK_RANGE = 3                       # proposal: a box links to a rotary cannon whose mount is within 3 blocks
+CRATES = [(-3, 0, 1), (-2, 0, 1), (-3, 0, 2), (-2, 0, 2), (-3, 1, 2)]   # preview group (block min corners, mounted coords)
+CRATE_PORT = (-2, 0, 1)              # the box of the group that feeds (top face exposed); chosen by the game
+LINK_RANGE = 3                       # proposal: a box group links to a rotary cannon whose mount is within 3 blocks of any member
 
 
-def ammo_box(m):
-    """Ground ammo box block (block-local 0..1): steel ammo can, lid + hinge + latch, end handles, belt throat with a guide roller."""
-    g = m.group('ammo_box', origin=(.5, .5, .5))
-    box(m, 'abox_body', (.06, 0, .14), (.94, .74, .86), g, 'ammo', faces={'south': 'stencil', 'north': 'stencil'})
-    box(m, 'abox_lid', (.04, .74, .12), (.96, .84, .88), g, 'ammo')
-    box(m, 'abox_hinge', (.08, .70, .86), (.92, .80, .91), g, 'iron')
-    box(m, 'abox_latch', (.44, .56, .09), (.56, .80, .14), g, 'iron')
-    for side, (x0, x1) in [('w', (.01, .06)), ('e', (.94, .99))]:
-        box(m, f'abox_handle_{side}', (x0, .50, .34), (x1, .56, .66), g, 'iron')
-        for j, (z0, z1) in enumerate([(.36, .41), (.59, .64)]):
-            px0, px1 = (.03, .06) if side == 'w' else (.94, .97)
-            box(m, f'abox_handle_post_{side}{j}', (px0, .44, z0), (px1, .56, z1), g, 'iron')
-    box(m, 'abox_throat', (.10, .84, .52), (.42, .97, .84), g, 'iron', faces={'up': 'hole'})
-    box(m, 'abox_roller', (.11, .95, .62), (.41, 1.00, .70), g, 'steel')
-    return g
+CRATE_STYLES = ('crate_side', 'crate_top', 'crate_bottom', 'crate_rim', 'crate_port')
+RIM = 3 / 16                         # frame strip width on exposed edges (2 px frame + 1 px contact shadow)
+OVER = .002                          # overlay lift above the face (game JSON: 0.032 units)
+DIRS = {'north': (2, -1), 'south': (2, 1), 'west': (0, -1), 'east': (0, 1), 'down': (1, -1), 'up': (1, 1)}
+# Face-relative side (as seen from outside, texture u right / v down) of each in-plane world direction.
+FACE_SIDE = {'north': {'up': 'top', 'down': 'bottom', 'east': 'left', 'west': 'right'},
+             'south': {'up': 'top', 'down': 'bottom', 'west': 'left', 'east': 'right'},
+             'east': {'up': 'top', 'down': 'bottom', 'south': 'left', 'north': 'right'},
+             'west': {'up': 'top', 'down': 'bottom', 'north': 'left', 'south': 'right'},
+             'up': {'north': 'top', 'south': 'bottom', 'west': 'left', 'east': 'right'},
+             'down': {'north': 'top', 'south': 'bottom', 'west': 'left', 'east': 'right'}}
+SIDE_UV = {'top': (0, 0, 16, 3), 'bottom': (0, 13, 16, 16), 'left': (0, 3, 3, 13), 'right': (13, 3, 16, 13)}
+PORT_EXIT = (.5, 1.03, .5)           # box-local: belt leaves the port straight up over the guide roller
+
+
+def crate_parts():
+    """Every multipart piece as (name, condition, from, to, face, texture, uv16). condition: dict of blockstate values."""
+    out = [('core', {}, (0, 0, 0), (1, 1, 1), None, None, None)]
+    for face, (ax, sg) in DIRS.items():
+        for edge, side in FACE_SIDE[face].items():
+            eax, esg = DIRS[edge]
+            lo, hi = [0., 0., 0.], [1., 1., 1.]
+            lo[ax], hi[ax] = (1., 1. + OVER) if sg > 0 else (-OVER, 0.)
+            lo[eax], hi[eax] = (1 - RIM, 1.) if esg > 0 else (0., RIM)
+            out.append((f'rim_{face}_{edge}', {face: 'false', edge: 'false'}, tuple(lo), tuple(hi), face, 'crate_rim', SIDE_UV[side]))
+    out.append(('port', {'port': 'true'}, (0, 1., 0), (1, 1. + 1.5 * OVER, 1), 'up', 'crate_port', (0, 0, 16, 16)))
+    out.append(('port_roller', {'port': 'true'}, (.30, .97, .44), (.70, 1.03, .56), 'all', 'crate_rim', (0, 0, 16, 2)))
+    return out
+
+
+def crate_tiles(m):
+    return {st: m.atlas.tile(st, 16, 16) for st in CRATE_STYLES}
+
+
+def crate_scene(m, boxes, port):
+    """Render dicts for a group of ammo boxes (block min corners, mounted coords) exactly as the multipart rules draw them."""
+    tiles = crate_tiles(m)
+    occupied = {tuple(b) for b in boxes}
+    res = []
+    for bx in boxes:
+        bx = tuple(bx)
+        flags = {}
+        for face, (ax, sg) in DIRS.items():
+            nb = list(bx)
+            nb[ax] += sg
+            flags[face] = 'true' if tuple(nb) in occupied else 'false'
+        flags['port'] = 'true' if bx == tuple(port) else 'false'
+        for name, cond, lo, hi, face, tex, uv in crate_parts():
+            if any(flags[k] != v for k, v in cond.items()):
+                continue
+            lo3, hi3 = np.array(lo) + bx, np.array(hi) + bx
+            x, y, z = lo3 * 16
+            X, Y, Z = hi3 * 16
+            pts = np.array([[x, y, z], [X, y, z], [X, Y, z], [x, Y, z], [x, y, Z], [X, y, Z], [X, Y, Z], [x, Y, Z]], float)
+            if name == 'core':
+                faces = {}
+                for f in DIRS:
+                    if flags[f] == 'true':
+                        continue                      # culled against the neighbouring box, like MC cullface
+                    tu, tv, _, _ = tiles['crate_side' if f not in ('up', 'down') else 'crate_top' if f == 'up' else 'crate_bottom']
+                    faces[f] = [tu, tv, tu + 16, tv + 16]
+            elif face == 'all':
+                tu, tv, _, _ = tiles[tex]
+                faces = {f: [tu + uv[0], tv + uv[1], tu + uv[2], tv + uv[3]] for f in DIRS}
+            else:
+                tu, tv, _, _ = tiles[tex]
+                faces = {face: [tu + uv[0], tv + uv[1], tu + uv[2], tv + uv[3]]}
+            res.append(dict(name=f'crate_{name}_{bx}', _points=pts, faces=faces, group='visual',
+                            face_indices={f: s.core.FACES[f] for f in faces}))
+    return res
+
+
+def export_crate_json(m):
+    """Art handoff in vanilla/Forge JSON: multipart blockstate (6 connection booleans + port) and one model per piece."""
+    root = OUT / 'game_json'
+    tex_dir = root / 'textures/block/rotary_ammo_box'
+    mod_dir = root / 'models/block/rotary_ammo_box'
+    for d_ in (tex_dir, mod_dir, root / 'blockstates'):
+        d_.mkdir(parents=True, exist_ok=True)
+    tiles = crate_tiles(m)
+    names = {'crate_side': 'side', 'crate_top': 'top', 'crate_bottom': 'bottom', 'crate_rim': 'rim', 'crate_port': 'port'}
+    for st, (u, v, _, _) in tiles.items():
+        m.atlas.image.crop((u, v, u + 16, v + 16)).save(tex_dir / (names[st] + '.png'))
+    ref = lambda n: 'radaraddon:block/rotary_ammo_box/' + n
+    multipart = []
+    for name, cond, lo, hi, face, tex, uv in crate_parts():
+        frm = [round(v * 16, 4) for v in lo]
+        to = [round(v * 16, 4) for v in hi]
+        if name == 'core':
+            faces = {f: {'uv': [0, 0, 16, 16], 'texture': '#side' if f not in ('up', 'down') else '#' + f.replace('up', 'top').replace('down', 'bottom'), 'cullface': f} for f in DIRS}
+            model = {'parent': 'minecraft:block/block', 'textures': {'particle': ref('side'), 'side': ref('side'), 'top': ref('top'), 'bottom': ref('bottom')},
+                     'elements': [{'from': frm, 'to': to, 'faces': faces}]}
+        else:
+            fs = list(DIRS) if face == 'all' else [face]
+            key = 'port' if tex == 'crate_port' else 'rim'
+            faces = {f: {'uv': list(uv), 'texture': '#' + key} for f in fs}
+            if face != 'all':
+                faces[face]['cullface'] = face
+            model = {'textures': {'particle': ref('side'), key: ref(names[tex])}, 'elements': [{'from': frm, 'to': to, 'faces': faces}]}
+            if tex == 'crate_port':
+                model['render_type'] = 'minecraft:cutout'
+        (mod_dir / (name + '.json')).write_text(json.dumps(model, indent=1), encoding='utf-8')
+        entry = {'apply': {'model': 'radaraddon:block/rotary_ammo_box/' + name}}
+        if cond:
+            entry = {'when': dict(cond), **entry}
+        multipart.append(entry)
+    (root / 'blockstates/rotary_ammo_box.json').write_text(json.dumps({'multipart': multipart}, indent=1), encoding='utf-8')
+    item = {'parent': 'radaraddon:block/rotary_ammo_box/core'}
+    (root / 'models/item').mkdir(parents=True, exist_ok=True)
+    (root / 'models/item/rotary_ammo_box.json').write_text(json.dumps(item, indent=1), encoding='utf-8')
+    return len(multipart)
 
 
 def belt_link_model(m):
     """One belt link for runtime instancing: round axis = local X (belt width), travel = local Z, thickness = local Y; centred."""
     g = m.group('belt_link')
-    box(m, 'blink_case', (-.12, -.035, -.035), (.09, .035, .035), g, 'brass')
-    tip = [(xx, yy, zz) for xx, r in [(.09, .035), (.15, .010)] for yy, zz in [(-r, -r), (-r, r), (r, r), (r, -r)]]
+    box(m, 'blink_case', (-.16, -.05, -.05), (.10, .05, .05), g, 'brass')
+    tip = [(xx, yy, zz) for xx, r in [(.10, .05), (.17, .014)] for yy, zz in [(-r, -r), (-r, r), (r, r), (r, -r)]]
     vmesh(m, 'blink_tip', tip, [[3, 2, 1, 0], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]], g, 'tip')
-    box(m, 'blink_clip', (-.05, -.045, -.05), (-.01, .045, .05), g, 'link')
+    box(m, 'blink_clip', (-.08, -.06, -.065), (-.03, .06, .065), g, 'link')
     return g
 
 
@@ -626,22 +780,23 @@ def belt_boxes(link_local, frames):
 def ammo_model(m):
     """Item: a short belt of three rounds (dedicated rotary-cannon ammunition), item-local 0..1 block."""
     g = m.group('ammo_belt')
-    for i, x in enumerate([.27, .50, .73]):
+    for i, x in enumerate([.24, .50, .76]):
         name = f'ammo_{i}'
-        box(m, name + '_case', (x - .07, .30, .10), (x + .07, .44, .58), g, 'brass')
-        tip = [(x + dx, .37 + dy, zz) for zz, r in [(.58, .07), (.84, .02)] for dx, dy in [(-r, -r), (r, -r), (r, r), (-r, r)]]
+        box(m, name + '_case', (x - .10, .28, .06), (x + .10, .48, .60), g, 'brass')
+        tip = [(x + dx, .38 + dy, zz) for zz, r in [(.60, .10), (.90, .028)] for dx, dy in [(-r, -r), (r, -r), (r, r), (-r, r)]]
         vmesh(m, name + '_tip', tip, [[3, 2, 1, 0], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]], g, 'tip')
     for j, zc in enumerate([.22, .46]):
-        box(m, f'ammo_link_{j}', (.18, .28, zc - .04), (.82, .46, zc + .04), g, 'link')
+        box(m, f'ammo_link_{j}', (.12, .26, zc - .05), (.88, .50, zc + .05), g, 'link')
     return g
 
 
 # ---------------------------------------------------------------- animation
 ROTORS = ['rotor_receiver', 'rotor_muzzle']
 SPIN_DEG_S = 360.0          # preview speed (1 rev/s): game speed is drawn per frame by the renderer, not baked here
-FEED_PITCH = .10            # one round per barrel per revolution -> 6 pitches per revolution
-BELT_ROUNDS = 12            # closed loop length 1.2 block = two revolutions
-BELT_ZMIN = -.30            # wrap point inside the feeder housing; re-enters at z=.90 inside the drum conveyor housing
+FEED_PITCH = .13            # one round per barrel per revolution -> 6 pitches per revolution (rounds enlarged 11-17)
+BELT_ROUNDS = 10            # closed loop 1.30 block; 5 revolutions = 30 pitches = 3 loops, so clips close exactly
+BELT_ZMIN = -.30            # wrap point inside the feeder housing; re-enters at z=1.00 inside the drum conveyor housing
+FIRE_POINT = (0.0, -BARREL_R)   # rounds leave (and the flash sits at) the bottom barrel position, not the rotor centre
 
 
 def belt_keys(offset, times, name_index):
@@ -689,9 +844,9 @@ def motion(d, demo_len=10.0):
     yaw_aim = {'yaw': {'rotation': [(0, [0, -25, 0]), (3, [0, 25, 0]), (6, [0, -25, 0])]},
                'pitch': {'rotation': [(0, [0, 0, 0]), (3, [25, 0, 0]), (6, [0, 0, 0])]}}
     clip(d, 'aim', 6, {**yaw_aim, **hide})['loop'] = 'loop'
-    spin = {r: {'rotation': [(0, [0, 0, 0]), (2, [0, 0, 2 * SPIN_DEG_S])]} for r in rot}
-    feed = {f'round_{i:02d}': {'position': belt_keys(lambda t: 6 * FEED_PITCH * t * SPIN_DEG_S / 360, [0, 2], i)} for i in range(BELT_ROUNDS)}
-    clip(d, 'fire', 2, {**spin, **feed, **hide})['loop'] = 'loop'
+    spin = {r: {'rotation': [(0, [0, 0, 0]), (5, [0, 0, 5 * SPIN_DEG_S])]} for r in rot}
+    feed = {f'round_{i:02d}': {'position': belt_keys(lambda t: 6 * FEED_PITCH * t * SPIN_DEG_S / 360, [0, 5], i)} for i in range(BELT_ROUNDS)}
+    clip(d, 'fire', 5, {**spin, **feed, **hide})['loop'] = 'loop'
     up = [(0, 1, 0, SPIN_DEG_S)]
     clip(d, 'spin_up', 1, {**{r: {'rotation': [(t, [0, 0, profile(t, up)]) for t in np.linspace(0, 1, 11)]} for r in rot}, **hide})
     clip(d, 'jam_clear', 2, {'clear_lever': {'rotation': [(0, [0, 0, 0]), (.5, [-40, 0, 0]), (1, [0, 0, 0]), (1.5, [-40, 0, 0]), (2, [0, 0, 0])]},
@@ -700,7 +855,7 @@ def motion(d, demo_len=10.0):
     # lamp + lever cycles during forced cooling 5.5-8.5, settle 8.5-10.  Total rotor angle is a whole number of turns.
     phases = [(1.5, 2.5, 0, SPIN_DEG_S), (2.5, 5.5, SPIN_DEG_S, SPIN_DEG_S), (5.5, 5.75, SPIN_DEG_S, 0)]
     total = profile(10, phases)
-    extra = (360 - total % 360) % 360          # slow hand-turn during clearing makes the loop close on a full turn
+    extra = (1800 - total % 1800) % 1800       # hand-turn while clearing closes the loop: whole turns AND whole belt loops (5 turns)
     phases.append((6.5, 8.5, extra / 2, extra / 2))
     times = np.round(np.arange(0, demo_len + 1e-9, .05), 3)
     rotor_keys = [(float(t), [0, 0, profile(t, phases)]) for t in times]
@@ -866,14 +1021,16 @@ def with_demo(m, d, n):
     preview = copy.deepcopy(d)
     first = len(m.elements)
     front = -1.5 - n
-    flash = m.group('demo_flash', origin=(0, AX, front - .05))
-    star = [(0, AX + .55), (.12, AX + .12), (.55, AX), (.12, AX - .12), (0, AX - .55), (-.12, AX - .12), (-.55, AX), (-.12, AX + .12)]
+    fx, fy = FIRE_POINT[0], AX + FIRE_POINT[1]          # the bottom (firing) barrel's muzzle, not the rotor centre
+    flash = m.group('demo_flash', origin=(fx, fy, front - .05))
+    r1, r0 = .42, .10
+    star = [(fx, fy + r1), (fx + r0, fy + r0), (fx + r1, fy), (fx + r0, fy - r0), (fx, fy - r1), (fx - r0, fy - r0), (fx - r1, fy), (fx - r0, fy + r0)]
     for i in range(8):
-        parts.prism(m, f'demo_flash_{i}', [(0, AX), star[i], star[(i + 1) % 8]], [front - .10, front - .02], 2, flash, 'flash', 'flash')
-    tr = m.group('demo_tracers', origin=(0, AX, front))
+        parts.prism(m, f'demo_flash_{i}', [(fx, fy), star[i], star[(i + 1) % 8]], [front - .10, front - .02], 2, flash, 'flash', 'flash')
+    tr = m.group('demo_tracers', origin=(fx, fy, front))
     for k in range(4):
         z0 = front - .6 - 1.6 * k
-        m.box(f'demo_tracer_{k}', (-.035, AX - .035, z0 - .7), (.035, AX + .035, z0), tr, 'tracer')
+        m.box(f'demo_tracer_{k}', (fx - .035, fy - .035, z0 - .7), (fx + .035, fy + .035, z0), tr, 'tracer')
     pitch = next(g for g in s.rig.groups(preview['outliner']) if g['name'] == 'pitch')
     preview['elements'] += copy.deepcopy(m.elements[first:])
     pitch['children'] += [flash, tr]
@@ -991,17 +1148,17 @@ def validate(d, n):
     # 5) belt: every round stays inside the chute floor/walls envelope or inside a housing at all fire samples
     fire = next(a for a in d['animations'] if a['name'] == 'fire')
     vis = []
-    for t in np.linspace(0, 2, 41):
+    for t in np.linspace(0, 5, 101):
         sc = {e['name']: e['_points'] / 16 for e in s.scene(d, fire, t)}
         for name, p in sc.items():
             if name.startswith('round_') and name.endswith('_case'):
                 lo, hi = p.min(0), p.max(0)
-                assert lo[2] >= -.38 - 1e-6 and hi[2] <= 1.16 + 1e-6, ('round outside chute+housings', name, t)
-                assert lo[0] >= -.43 - 1e-6 and hi[0] <= -.11 + 1e-6, (name, t)
+                assert lo[2] >= -.38 - 1e-6 and hi[2] <= DRUM_END - .24 + 1e-6, ('round outside chute+housings', name, t)
+                assert lo[0] >= -.46 - 1e-6 and hi[0] <= -.10 + 1e-6, (name, t)
                 assert lo[1] >= 3.045 - 1e-6, (name, t)
                 if -.06 < hi[2] and lo[2] < .50:
                     vis.append(round((lo[2] + hi[2]) / 2, 3))
-    report['belt_visible_rounds_per_frame'] = round(len(vis) / 41, 2)
+    report['belt_visible_rounds_per_frame'] = round(len(vis) / 101, 2)
     pts = np.concatenate([e['_points'] for e in weapon]) / 16
     report['weapon_bounds_mounted'] = [pts.min(0).round(3).tolist(), pts.max(0).round(3).tolist()]
     report['weapon_size_blocks'] = (pts.max(0) - pts.min(0)).round(3).tolist()
@@ -1035,6 +1192,9 @@ GUN_ROOTS = ('cbc_fixed_reference', 'yaw')
 
 
 def render(d, tex, view, size, **kw):
+    if isinstance(d, list):                       # bare render dicts (e.g. an ammo-box group)
+        kw['extra'] = list(d) + list(kw.get('extra', ()))
+        d = {'elements': [], 'outliner': [], 'animations': []}
     return render_fx(d, tex, view, size, **kw)
 
 
@@ -1046,8 +1206,11 @@ def inlet_mouth(scene_list):
     return lip + out * .025, out
 
 
-def box_scene(full):
-    return [dict(e, _points=e['_points'] + np.array(BOX_POS) * 16) for e in s.scene(only(full, ('ammo_box',)))]
+BELT_START = np.array(CRATE_PORT, float) + PORT_EXIT
+
+
+def box_scene(m, boxes=None, port=None):
+    return crate_scene(m, boxes or CRATES, port or CRATE_PORT)
 
 
 def link_scene(full):
@@ -1057,7 +1220,7 @@ def link_scene(full):
 def belt_for(d, full, clip=None, t=0, offset=0.0):
     sc = s.scene(d, clip, t)
     p3, out = inlet_mouth(sc)
-    p0 = np.array(BOX_POS) + BELT_EXIT
+    p0 = BELT_START
     pts, arc = belt_path(p0, p3, out, keepout(sc))
     return belt_boxes(link_scene(full), belt_frames(pts, arc, offset)), pts, arc
 
@@ -1073,12 +1236,12 @@ def validate_belt(d, full):
             sc = s.scene(d, a, 0)
             d['animations'].remove(a)
             p3, out = inlet_mouth(sc)
-            pts, arc = belt_path(np.array(BOX_POS) + BELT_EXIT, p3, out, keepout(sc))
+            pts, arc = belt_path(BELT_START, p3, out, keepout(sc))
             lengths.append(arc[-1])
             if keepout(sc)(pts[8:-8]):
                 pass_through.append((yaw, pit))
     clear_yaws = sorted({y for y in range(-180, 180, 15)} - {y for y, _ in pass_through})
-    return {'box_block_min_corner_mounted': list(BOX_POS), 'belt_length_blocks': [round(min(lengths), 2), round(max(lengths), 2)],
+    return {'crate_group_mounted': [list(c) for c in CRATES], 'port_box': list(CRATE_PORT), 'belt_length_blocks': [round(min(lengths), 2), round(max(lengths), 2)],
             'rounds_on_belt': [int(min(lengths) / FEED_PITCH), int(max(lengths) / FEED_PITCH)],
             'yaws_without_any_pass_through_deg': clear_yaws, 'pass_through_poses': len(pass_through), 'poses_checked': 24 * 4}
 
@@ -1139,7 +1302,8 @@ def main():
         pts = np.concatenate([e['_points'] for e in s.scene(whole)]) / 16
         layout[short].update({'full': f'{short}_full.obj', 'translation_blocks': deltas[gname], 'bounds_block_local': [pts.min(0).round(3).tolist(), pts.max(0).round(3).tolist()],
                               'parts': len(whole['elements'])})
-    for root, name in [('ammo_belt', 'ammo_belt_item'), ('ammo_box', 'ammo_box'), ('belt_link', 'belt_link')]:
+    report_crate = export_crate_json(m)
+    for root, name in [('ammo_belt', 'ammo_belt_item'), ('belt_link', 'belt_link')]:
         part = only(full, (root,))
         obj(part, name)
         save(m, part, name)
@@ -1152,7 +1316,10 @@ def main():
         'module_local': 'each OBJ is in its own block-local frame (0..1), pivot (0.5,0.5,0.5) = bore axis; parts larger than one voxel are not collision boxes',
         'rotor': 'all rotor_* parts turn together about the bore axis (local Z through (0.5,0.5)); six barrels -> visually periodic every 60 deg',
         'feed_belt': f'{BELT_ROUNDS} rounds, pitch {FEED_PITCH}; each round advances -Z and wraps from z={BELT_ZMIN} (inside feeder housing) back by {BELT_ROUNDS * FEED_PITCH} (inside drum conveyor housing)',
-        'ground_belt': {'ammo_box': 'ammo_box.obj, block-local 0..1, belt leaves straight up at ' + str(list(BELT_EXIT)),
+        'fire_point': {'what': 'muzzle flash and round origin = the bottom barrel position (rotor turns past it), not the bore centre',
+                       'offset_from_bore_axis_blocks': [FIRE_POINT[0], FIRE_POINT[1]], 'muzzle_block_local_front': [.5 + FIRE_POINT[0], .5 + FIRE_POINT[1], 0.0]},
+        'ground_belt': {'ammo_box': f'rotary_ammo_box: full block, multipart (north/south/east/west/up/down connected + port), {report_crate} parts; game_json/ holds blockstate, models, 16x16 textures',
+                        'ammo_box_rules': 'touching boxes form one crate (seamless faces, frame only on exposed edges); one box per group shows the port and feeds the belt; port exit box-local ' + str(list(PORT_EXIT)),
                         'drum_inlet_mouth_drum_local': lip_local, 'link_mesh': 'belt_link.obj (round axis = local X = belt width, travel = local Z, centred)',
                         'curve': 'cubic: exit + up*(.45+.25*span) ... inlet + mouth_out*(.35+.25*span); one link every %.2f block along the arc, advanced toward the gun while firing' % FEED_PITCH,
                         'link_rule_proposal': f'box links to the nearest assembled rotary cannon whose mount is within {LINK_RANGE} blocks; one box per gun'},
@@ -1169,13 +1336,13 @@ def main():
 
 def previews(m, full, d, demo, heat, quick):
     tex = m.atlas.image
-    abox = box_scene(full)
+    abox = box_scene(m)
     belt0, _, _ = belt_for(d, full)
     world = abox + belt0
     render(d, tex, [1, .62, -1.25], (1280, 900), extra=world).save(OUT / '_tmp.png')
     caption(render(d, tex, [1, .62, -1.25], (1280, 900)), '重型转管机炮 · CBC 炮座',
             '弹鼓 / 机匣 / 2 节炮管段 / 炮口 · 6 管 · 每格 16 像素 · 预览按 MC 原版面光照').save(OUT / 'preview.png')
-    caption(render(d, tex, [-1.05, .62, .8], (1280, 900), extra=world), '地面弹药箱 · 弹链自动接炮',
+    caption(render(d, tex, [-1.0, .78, -.42], (1280, 900), extra=world), '地面弹药箱 · 弹链自动接炮',
             '弹链从箱顶出弹口直上，垂成弧线接进弹鼓左下进弹口；炮转动时按姿态重算，穿模时从炮座侧面绕').save(OUT / 'preview_ammo_box.png')
     (OUT / '_tmp.png').unlink()
     sheet = Image.new('RGB', (1600, 1320))
@@ -1201,8 +1368,17 @@ def previews(m, full, d, demo, heat, quick):
     row.save(OUT / 'heat_states.png')
     items = Image.new('RGB', (1280, 560))
     items.paste(caption(render(only(full, ('ammo_belt',)), tex, [1, .8, -1.1], (640, 480)), '专用弹药（物品）', '三发弹链 · 黄铜弹壳 + 钢弹头 + 链节'), (0, 0))
-    items.paste(caption(render(only(full, ('ammo_box',)), tex, [1, .7, -1.2], (640, 480)), '弹药箱（地面方块）', '箱盖 / 铰链 / 锁扣 / 两端提手 / 顶部出弹口 + 导轮'), (640, 0))
+    single = crate_scene(m, [(0, 0, 0)], (0, 0, 0))
+    items.paste(caption(render(single, tex, [1, .7, -1.2], (640, 480)), '弹药箱（单块）', '满格方块 · 外露棱边铆接框 · 顶部出弹口 + 导轮'), (640, 0))
     items.save(OUT / 'ammo_item_and_box.png')
+    groups_ = [('单块', [(0, 0, 0)], (0, 0, 0)), ('一排 3 块', [(0, 0, 0), (1, 0, 0), (2, 0, 0)], (1, 0, 0)),
+               ('2x2 + 叠 1 块', [(0, 0, 0), (1, 0, 0), (0, 0, 1), (1, 0, 1), (0, 1, 0)], (1, 0, 0)),
+               ('2x2x2', [(x, y, z) for x in (0, 1) for y in (0, 1) for z in (0, 1)], (1, 1, 0))]
+    sheet = Image.new('RGB', (1600, 560))
+    for i, (title, bxs, port) in enumerate(groups_):
+        im = render(crate_scene(m, bxs, port), tex, [1, .75, -1.15], (400, 480))
+        sheet.paste(caption(im, title, '贴在一起=一个大箱；框只在外露棱边'), (i * 400, 0))
+    sheet.save(OUT / 'ammo_box_multiblock.png')
     # Belt follows yaw/pitch.
     poses = [(-60, 0), (0, 30), (120, 55)]
     allp = []
@@ -1215,7 +1391,7 @@ def previews(m, full, d, demo, heat, quick):
     bounds = np.concatenate(allp)
     sheet = Image.new('RGB', (1800, 600))
     for i, ((yaw, pit), (a, belt)) in enumerate(zip(poses, imgs)):
-        im = render(d, tex, [-1.05, .55, .8], (600, 520), clip=a, extra=abox + belt, bounds=bounds)
+        im = render(d, tex, [-1.0, .7, -.42], (600, 520), clip=a, extra=abox + belt, bounds=bounds)
         sheet.paste(caption(im, f'方位 {yaw:+d}° / 仰角 {pit}°', '弹链按炮的当前姿态重算曲线'), (i * 600, 0))
         d['animations'].remove(a)
     sheet.save(OUT / 'belt_follow.png')

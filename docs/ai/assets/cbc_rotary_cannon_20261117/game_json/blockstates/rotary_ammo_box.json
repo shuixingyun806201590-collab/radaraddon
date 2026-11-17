@@ -1,0 +1,241 @@
+{
+ "multipart": [
+  {
+   "apply": {
+    "model": "radaraddon:block/rotary_ammo_box/core"
+   }
+  },
+  {
+   "when": {
+    "north": "false",
+    "up": "false"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_ammo_box/rim_north_up"
+   }
+  },
+  {
+   "when": {
+    "north": "false",
+    "down": "false"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_ammo_box/rim_north_down"
+   }
+  },
+  {
+   "when": {
+    "north": "false",
+    "east": "false"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_ammo_box/rim_north_east"
+   }
+  },
+  {
+   "when": {
+    "north": "false",
+    "west": "false"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_ammo_box/rim_north_west"
+   }
+  },
+  {
+   "when": {
+    "south": "false",
+    "up": "false"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_ammo_box/rim_south_up"
+   }
+  },
+  {
+   "when": {
+    "south": "false",
+    "down": "false"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_ammo_box/rim_south_down"
+   }
+  },
+  {
+   "when": {
+    "south": "false",
+    "west": "false"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_ammo_box/rim_south_west"
+   }
+  },
+  {
+   "when": {
+    "south": "false",
+    "east": "false"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_ammo_box/rim_south_east"
+   }
+  },
+  {
+   "when": {
+    "west": "false",
+    "up": "false"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_ammo_box/rim_west_up"
+   }
+  },
+  {
+   "when": {
+    "west": "false",
+    "down": "false"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_ammo_box/rim_west_down"
+   }
+  },
+  {
+   "when": {
+    "west": "false",
+    "north": "false"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_ammo_box/rim_west_north"
+   }
+  },
+  {
+   "when": {
+    "west": "false",
+    "south": "false"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_ammo_box/rim_west_south"
+   }
+  },
+  {
+   "when": {
+    "east": "false",
+    "up": "false"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_ammo_box/rim_east_up"
+   }
+  },
+  {
+   "when": {
+    "east": "false",
+    "down": "false"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_ammo_box/rim_east_down"
+   }
+  },
+  {
+   "when": {
+    "east": "false",
+    "south": "false"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_ammo_box/rim_east_south"
+   }
+  },
+  {
+   "when": {
+    "east": "false",
+    "north": "false"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_ammo_box/rim_east_north"
+   }
+  },
+  {
+   "when": {
+    "down": "false",
+    "north": "false"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_ammo_box/rim_down_north"
+   }
+  },
+  {
+   "when": {
+    "down": "false",
+    "south": "false"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_ammo_box/rim_down_south"
+   }
+  },
+  {
+   "when": {
+    "down": "false",
+    "west": "false"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_ammo_box/rim_down_west"
+   }
+  },
+  {
+   "when": {
+    "down": "false",
+    "east": "false"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_ammo_box/rim_down_east"
+   }
+  },
+  {
+   "when": {
+    "up": "false",
+    "north": "false"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_ammo_box/rim_up_north"
+   }
+  },
+  {
+   "when": {
+    "up": "false",
+    "south": "false"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_ammo_box/rim_up_south"
+   }
+  },
+  {
+   "when": {
+    "up": "false",
+    "west": "false"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_ammo_box/rim_up_west"
+   }
+  },
+  {
+   "when": {
+    "up": "false",
+    "east": "false"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_ammo_box/rim_up_east"
+   }
+  },
+  {
+   "when": {
+    "port": "true"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_ammo_box/port"
+   }
+  },
+  {
+   "when": {
+    "port": "true"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_ammo_box/port_roller"
+   }
+  }
+ ]
+}

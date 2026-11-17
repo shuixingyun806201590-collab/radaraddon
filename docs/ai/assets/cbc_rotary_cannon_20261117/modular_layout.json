@@ -9,16 +9,29 @@
   ],
   "module_local": "each OBJ is in its own block-local frame (0..1), pivot (0.5,0.5,0.5) = bore axis; parts larger than one voxel are not collision boxes",
   "rotor": "all rotor_* parts turn together about the bore axis (local Z through (0.5,0.5)); six barrels -> visually periodic every 60 deg",
-  "feed_belt": "12 rounds, pitch 0.1; each round advances -Z and wraps from z=-0.3 (inside feeder housing) back by 1.2000000000000002 (inside drum conveyor housing)",
+  "feed_belt": "10 rounds, pitch 0.13; each round advances -Z and wraps from z=-0.3 (inside feeder housing) back by 1.3 (inside drum conveyor housing)",
+  "fire_point": {
+    "what": "muzzle flash and round origin = the bottom barrel position (rotor turns past it), not the bore centre",
+    "offset_from_bore_axis_blocks": [
+      0.0,
+      -0.27
+    ],
+    "muzzle_block_local_front": [
+      0.5,
+      0.22999999999999998,
+      0.0
+    ]
+  },
   "ground_belt": {
-    "ammo_box": "ammo_box.obj, block-local 0..1, belt leaves straight up at [0.26, 1.0, 0.68]",
+    "ammo_box": "rotary_ammo_box: full block, multipart (north/south/east/west/up/down connected + port), 27 parts; game_json/ holds blockstate, models, 16x16 textures",
+    "ammo_box_rules": "touching boxes form one crate (seamless faces, frame only on exposed edges); one box per group shows the port and feeds the belt; port exit box-local [0.5, 1.03, 0.5]",
     "drum_inlet_mouth_drum_local": [
       0.0975,
       0.025,
       0.315
     ],
     "link_mesh": "belt_link.obj (round axis = local X = belt width, travel = local Z, centred)",
-    "curve": "cubic: exit + up*(.45+.25*span) ... inlet + mouth_out*(.35+.25*span); one link every 0.10 block along the arc, advanced toward the gun while firing",
+    "curve": "cubic: exit + up*(.45+.25*span) ... inlet + mouth_out*(.35+.25*span); one link every 0.13 block along the arc, advanced toward the gun while firing",
     "link_rule_proposal": "box links to the nearest assembled rotary cannon whose mount is within 3 blocks; one box per gun"
   },
   "modules": {
@@ -36,7 +49,7 @@
           "obj": "receiver_feed_belt.obj",
           "pivot_block_local": [
             0.5,
-            1.085,
+            1.1,
             0.5
           ]
         },
@@ -73,10 +86,10 @@
         [
           0.99,
           1.4,
-          1.4
+          1.5
         ]
       ],
-      "parts": 57
+      "parts": 51
     },
     "drum": {
       "moving": {
@@ -104,7 +117,7 @@
         ],
         [
           0.98,
-          1.17,
+          1.21,
           0.9
         ]
       ],
