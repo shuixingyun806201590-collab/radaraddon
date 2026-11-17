@@ -320,7 +320,9 @@ public final class AircWaterRender {
 	 * where they stood under it).
 	 */
 	private static void draw(RenderType type, BufferBuilder buffer) {
-		buffer.setQuadSorting(RenderSystem.getVertexSorting());
+		// (not sorted back to front: sorting every quad every frame was more than half of what this drawing cost, by the
+		// user's own profile: 4.7% of the render thread out of 8.7%. Nothing here writes depth, so an order that is not back
+		// to front only shifts a tint where two sheets of water lie over each other; it opens no holes.)
 		BufferBuilder.RenderedBuffer built = buffer.end();
 		type.setupRenderState();
 		try {

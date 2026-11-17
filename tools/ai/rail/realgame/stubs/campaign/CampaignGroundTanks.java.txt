@@ -1,0 +1,3 @@
+package com.yourname.radaraddon.campaign;
+/** Self-test stand-in: no campaign tanks. */
+public final class CampaignGroundTanks { public static Object byShip(long shipId) { return null; } }

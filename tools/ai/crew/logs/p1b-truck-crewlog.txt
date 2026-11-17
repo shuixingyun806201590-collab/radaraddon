@@ -1,0 +1,19 @@
+[17Nov2026 11:02:17.973] [Render thread/INFO] [radaraddon/]: [CREW] TAOV not loaded: crew bridge not installed
+[17Nov2026 11:02:35.769] [Server thread/INFO] [radaraddon/]: [CREW] crew 41580623-e375-4a86-82fe-ae5e08e6d4c4 was missing from its owner's roster: put back
+[17Nov2026 11:02:36.933] [Server thread/INFO] [radaraddon/]: [CREW] board: 1 seat(s) on the vehicle, 1 crew called, 1 sent
+[17Nov2026 11:02:37.037] [Server thread/INFO] [radaraddon/]: [CREW] 41580623-e375-4a86-82fe-ae5e08e6d4c4 route in to seat -28669952, -59, 12290049: [(2,0,3), (2,1,2)^+open, (2,1,1), (1,1,1)]
+[17Nov2026 11:02:39.039] [Server thread/INFO] [radaraddon/]: [CREW] 41580623-e375-4a86-82fe-ae5e08e6d4c4 at the station for seat -28669952, -59, 12290049: on the hull route
+[17Nov2026 11:02:39.046] [Server thread/INFO] [radaraddon/]: [CREW] 41580623-e375-4a86-82fe-ae5e08e6d4c4 opened -28669951, -59, 12290050
+[17Nov2026 11:02:41.191] [Server thread/INFO] [radaraddon/]: [CREW] closed -28669951, -59, 12290050 behind the crew
+[17Nov2026 11:02:41.191] [Server thread/INFO] [radaraddon/]: [CREW] 41580623-e375-4a86-82fe-ae5e08e6d4c4 route ended (re-plan) at in step 1/3
+[17Nov2026 11:02:41.192] [Server thread/INFO] [radaraddon/]: [CREW] 41580623-e375-4a86-82fe-ae5e08e6d4c4 route in to seat -28669952, -59, 12290049: [(2,0,3), (2,1,2)^+open, (2,1,1), (1,1,1)]
+[17Nov2026 11:02:41.192] [Server thread/INFO] [radaraddon/]: [CREW] 41580623-e375-4a86-82fe-ae5e08e6d4c4 re-plan in: ok
+[17Nov2026 11:02:41.194] [Server thread/INFO] [radaraddon/]: [CREW] 41580623-e375-4a86-82fe-ae5e08e6d4c4 opened -28669951, -59, 12290050
+[17Nov2026 11:02:41.739] [Server thread/INFO] [radaraddon/]: [CREW] closed -28669951, -59, 12290050 behind the crew
+[17Nov2026 11:02:41.854] [Server thread/INFO] [radaraddon/]: [CREW] sat 41580623-e375-4a86-82fe-ae5e08e6d4c4 on seat e7928e49-00cd-41ee-8f5e-f3fcfaf5f5e4 at -28669952, -59, 12290049
+[17Nov2026 11:02:41.854] [Server thread/INFO] [radaraddon/]: [CREW] 41580623-e375-4a86-82fe-ae5e08e6d4c4 route ended (seated) at in step 3/3 at goal
+[17Nov2026 11:02:44.840] [Server thread/INFO] [radaraddon/]: [CREW] 41580623-e375-4a86-82fe-ae5e08e6d4c4 route out from seat -28669952, -59, 12290049: [(1,1,1), (2,1,1), (2,1,2)+open, (2,0,3)v]
+[17Nov2026 11:02:44.843] [Server thread/INFO] [radaraddon/]: [CREW] 41580623-e375-4a86-82fe-ae5e08e6d4c4 stands up from seat -28669952, -59, 12290049 to leave by the hull route
+[17Nov2026 11:02:45.340] [Server thread/INFO] [radaraddon/]: [CREW] 41580623-e375-4a86-82fe-ae5e08e6d4c4 opened -28669951, -59, 12290050
+[17Nov2026 11:02:46.044] [Server thread/INFO] [radaraddon/]: [CREW] closed -28669951, -59, 12290050 behind the crew
+[17Nov2026 11:02:46.090] [Server thread/INFO] [radaraddon/]: [CREW] 41580623-e375-4a86-82fe-ae5e08e6d4c4 route ended (out of the vehicle) at out step 4/3 at goal

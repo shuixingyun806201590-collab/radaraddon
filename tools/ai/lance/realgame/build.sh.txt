@@ -1,0 +1,54 @@
+#!/bin/bash
+# Builds the LANCE real-game self-test mod: the real light-lance sources + small stand-ins (stubs/) + the driver/probe.
+# Env: RG (prepared per TK-017: cp.txt, modcp.txt, mcdev/mc-forge-official.jar, official2srg.tsrg, game/mods), REPO (checkout).
+set -e
+export JAVA_TOOL_OPTIONS=
+RG=${RG:?}
+REPO=${REPO:-$(cd "$(dirname "$0")/../../../.." && pwd)}
+HERE=$REPO/tools/ai/lance/realgame
+J=/usr/lib/jvm/java-17-openjdk-amd64/bin
+T=$RG/lancemod
+R=$REPO/src/main/java/com/yourname/radaraddon
+A=$REPO/src/main/resources/assets/radaraddon
+rm -rf $T && mkdir -p $T/src $T/out $T/jar/assets/radaraddon $T/jar/META-INF
+# stand-ins + driver: *.java.txt -> *.java
+(cd $HERE/stubs && find . -name "*.java.txt") | while read f; do mkdir -p $T/src/$(dirname $f); cp $HERE/stubs/$f $T/src/${f%.txt}; done
+REAL="$R/cannon/lance/*.java $R/cannon/lance/client/*.java $R/beam/BeamWeather*.java
+ $R/client/beam/BeamColumnRenderer.java $R/client/ImmediateMeshGuard.java $R/client/WorldColorBuffer.java $R/client/PackEmissive.java $R/client/WorldUpNormal.java $R/client/ShaderPipelineCompat.java
+ $R/network/SafeClientDispatch.java $R/vs2/ShipAnchor*.java $R/vs2/ShipPointTransform.java $R/vs2/WorldShipRay*.java $R/vs2/ShipRayQuery.java
+ $R/munitions/WeaponSolids.java $R/munition/terrain/AmmoChunkLease*.java $R/munition/terrain/AmmoLease*.java $R/munition/terrain/LeasePurpose.java
+ $R/bread/client/particle/Whitetrailsmoke1Particle.java $R/mixin/cbc/MixinMountedBigCannonLance.java"
+# compile-only: vanilla with Forge's runtime access widening approximated (OpenAll.java.txt), plus the FML jars
+[ -f $RG/mcdev/mc-forge-open.jar ] || { cp $HERE/OpenAll.java.txt $T/OpenAll.java; $J/java -cp $(ls $RG/client/libraries/org/ow2/asm/asm/9.5/asm-9.5.jar) $T/OpenAll.java $RG/mcdev/mc-forge-official.jar $RG/mcdev/mc-forge-open.jar; }
+FML=$(find $RG/client/libraries -name "fmlcore-*.jar" -o -name "javafmllanguage-*.jar" -o -name "jsr305-*.jar" -o -name "lowcodelanguage-*.jar" | tr '\n' ':')
+CP="$RG/mcdev/mc-forge-open.jar:$(cat $RG/cp.txt | tr ':' '\n' | grep -v mc-forge-official | tr '\n' ':')$FML$(cat $RG/modcp.txt)"
+$J/javac --release 17 -nowarn -encoding UTF-8 -proc:none -cp "$CP" -d $T/out $(find $T/src -name "*.java") $REAL 2>&1 | grep -v "^Note:" || true
+test -f $T/out/com/yourname/radaraddon/cannon/lance/LanceGameTest.class
+cp -r $T/out/* $T/jar/
+# resources: lance models/textures/sounds, the smoke particle, sounds.json + lang subsets
+for d in blockstates models/block/light_lance textures/block/light_lance sounds/light_lance; do mkdir -p $T/jar/assets/radaraddon/$d; done
+cp $A/blockstates/light_lance_*.json $T/jar/assets/radaraddon/blockstates/
+cp -r $A/models/block/light_lance/. $T/jar/assets/radaraddon/models/block/light_lance/
+mkdir -p $T/jar/assets/radaraddon/models/item && cp $A/models/item/light_lance_*.json $T/jar/assets/radaraddon/models/item/
+cp -r $A/textures/block/light_lance/. $T/jar/assets/radaraddon/textures/block/light_lance/
+cp -r $A/sounds/light_lance/. $T/jar/assets/radaraddon/sounds/light_lance/
+mkdir -p $T/jar/assets/radaraddon/particles $T/jar/assets/radaraddon/textures/particle $T/jar/assets/radaraddon/lang
+cp $A/particles/whitetrailsmoke_1.json $T/jar/assets/radaraddon/particles/
+cp $A/textures/particle/whitetrailsmoke_1_*.png $T/jar/assets/radaraddon/textures/particle/ 2>/dev/null || true
+python3 - "$A" "$T/jar/assets/radaraddon" <<'PY'
+import json, sys, re
+a, o = sys.argv[1], sys.argv[2]
+s = json.load(open(a + '/sounds.json', encoding='utf-8'))
+json.dump({k: v for k, v in s.items() if k.startswith('light_lance')}, open(o + '/sounds.json', 'w'))
+l = json.load(open(a + '/lang/en_us.json', encoding='utf-8'))
+json.dump({k: v for k, v in l.items() if 'light_lance' in k}, open(o + '/lang/en_us.json', 'w'))
+PY
+cp $HERE/mods.toml.txt $T/jar/META-INF/mods.toml
+cp $HERE/mixins.radaraddon.json.txt $T/jar/mixins.radaraddon.json
+printf '{"pack":{"description":"lance self-test","pack_format":15}}' > $T/jar/pack.mcmeta
+printf 'Manifest-Version: 1.0\nMixinConfigs: mixins.radaraddon.json\n' > $T/manifest.txt
+(cd $T/jar && $J/jar cfm ../lancetest-official.jar ../manifest.txt .)
+LIBS=""; for m in $RG/game/mods/*.jar; do LIBS="$LIBS --lib $m"; done
+$J/java -jar $RG/server/libraries/net/minecraftforge/ForgeAutoRenamingTool/0.1.22/ForgeAutoRenamingTool-0.1.22-all.jar \
+  --input $T/lancetest-official.jar --output $T/lancetest.jar --names $RG/official2srg.tsrg --lib $RG/mcdev/mc-forge-official.jar $LIBS 2>&1 | tail -2
+ls -la $T/lancetest.jar

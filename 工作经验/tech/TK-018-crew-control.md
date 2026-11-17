@@ -1,0 +1,84 @@
+# TK-018 车组控制（陆战）：玩家坐任一座位，经 NPC 乘员操作驾驶 / 炮手 / 车长
+
+- 状态：P1（乘员 NPC）已实现，代码复查通过可合（`feat/crew-p1-npc`，[P1 卡](../../docs/ai/tasks/2026-11-17-crew-p1-npc.md)）；P2 驾驶已实现待审（[P2 卡](../../docs/ai/tasks/2026-11-17-crew-p2-drive.md)，接全部履带 / 轮胎 / 标准车轮）；指挥轮盘 [UI1](../../docs/ai/tasks/2026-11-17-crew-ui1-wheel.md)（`radaraddon:crew` 协议 1）；P3–P4 未开工｜首次：2026-11-17｜最近复发：—｜耗时：—
+- 关键词：车组 乘员 crew 座位 选座 补位 驾驶员 炮手 车长 指示目标 炮手视角 WASD Shift 下车 NPC 乘员死亡 离座 GHPC 式 GroundDriveOverride GroundTurretPort 单写者
+- 牵涉模块：`vehicle/wheel`（GroundDriveOverride、VsWheelInducer、WheelCommand、WheelVehicleSolver）、`ai/ground`（GroundPilots、GroundTurretMount、GroundMountServo、GroundTaovTurret、GroundShipReset、tac/GV-21 规则）、`ordnance/OrdinanceTelGunner`、`cannon/ScopeTaovBridge`、`compat/taov/TaovPilotAuthority`、`console/ConsoleSeat*`、`campaign/soldier`、`client/KeyBindings`、`rcws/`、`client/LaserPodClientController`、`client/MissileChaseCamController`
+- 相关：[PL-020](../../docs/ai/plans/PL-020-crew-control-20261117.md)；[TK-010](TK-010-taov-tank-turret.md)、[TK-016](TK-016-vs-contraption-transition.md)、[TK-004](TK-004-campaign-seated-player-position.md)、[TK-007](TK-007-radar-console.md)（席位先例）、[TK-017](TK-017-real-game-test-in-container.md)；经验 [地面AI](../lessons/ground-ai.md)、[驾驶](../lessons/ground-ai-drive.md)、[履带](../lessons/tracks.md)、[巨履](../lessons/track-giant.md)、[车轮](../lessons/vs-wheels.md)、[GV-12 船号复用](../lessons/ground-reuse.md)、[GV-15 IFV](../lessons/ground-ifv.md)、[GV-21](../lessons/ground-wot-duel.md)/[并列](../lessons/ground-coax-suppress.md)/[排](../lessons/ground-team-play.md)、[网络](../lessons/network-capacity.md)、[运行边界](../lessons/runtime-boundaries.md)、[AIRC 真 VS](../lessons/airc-real-vs-run.md)
+
+## 症状
+新系统，暂无症状。本卡把“接到哪里、哪些坑已经踩过”一次写清，PL-020 每张任务卡第 2 段从这里抄不变量。
+
+## 现状（源码事实，integrate-20261014@6894f4f5，CREW 会话 11-17 读）
+1. **玩家没有键盘驾驶入口。** `vs2/VsWheelInducer.java:52` 注释“我们不做驾驶：没有座椅/油门输入”。玩家车轮/履带只吃 Create 转速（`WheelBlockEntityBase.driveRpm` ≈:420）+ 红石（`postControls` ≈:440 → `WheelControlBus` → `WheelControls(retract, brake, steer)`）；HUD 只有刹车/驻车/起落（主通道 `SetAirborneMode` 9/10/11）。`track` 通道（`TrackNetwork` 协议 7）只有修履带、视觉包，没有驾驶输入包。
+2. **唯一的“程序驾驶”口是 `GroundDriveOverride`**（record：left/right 履带目标地速 m/s、brake、forward、comShip、tick、parking、steer；`steer` 为 NaN 表示履带）。由 `VsWheelInducer.setGroundDrive` 每拍写；`FRESH_TICKS = 2`（`GroundDriveOverride.java:30`），过期逐字段回落 Create/红石。AI 写入链：`GroundPilots.post(shipId, GroundDriveIntent)` → `GroundPilots.coreTick`（`ground_ai_core` 方块实体 tick）→ `GroundDriver.step` → `setGroundDrive`。`TrackGearbox` 自动档在物理线程，无外部输入。
+3. **`WheelCommand.AI_DRIVE = 64`**：`GroundDriveOverride` 给 AI 覆盖命令带上，`WheelVehicleSolver` 见到就不走 RB-1 反转刹车（用户 11-14 定“AI 车不走 RB-1，玩家照旧”）。
+4. **炮塔口**：`ai/ground/gun/GroundTurretMount implements GroundTurretPort`：`command(yawLocal, pitchLocal, slewDps, urgent)`、`fire()`（要求 `bore()==BORE_READY`）、`insert(cartridge, he)`。CBC 炮座走 `GroundMountServo`（TAOV 控制律 `clamp(-100·err/20, ±100)`，见 TK-010 不变量）；`ordinance_tel` 走 `taov$setYaw/Pitch`。舰炮同类 `ai/ship/ShipGunAccess.lay/fire`。
+5. **炮塔没有 AI/玩家租约。** 现有只有：`compat/taov/TaovPilotAuthority`（飞行/舵的“一船一持杆者”，键 `world|shipId`，`LEASE_TICKS = 100`，不管炮塔）、`cannon/ScopeTaovBridge`（玩家用炮镜认领 TAOV 炮座，`shouldSkipScheduleAim` 让 TAOV 控制器停瞄）、`console/ConsolePartLease`。GV-15 武器站仲裁只有“玩家开了界面 AI 就让”。
+6. **座位**：`OrdinanceTelGunner.gunner` 只认 `ServerPlayer` 乘客（:119/:125），NPC 坐上去不算炮手；`bread/entity/Seat2Entity extends PathfinderMob`（存档）；`console/ConsoleSeatEntity`（`Entity`、无敌、不存档、有人坐才存在，D5 先例：Shift 下席、视角限幅）。全仓没有“座位职能”概念；`ai/ground/GroundTacCrew` 是抽象车组（血量 = TAOV 质量线余量、挨打、抢修、放烟），不是实体。
+7. **NPC 步兵** `campaign/soldier/SiegeSoldier extends PathfinderMob`（`radaraddon:siege_soldier`，20 血，`shouldBeSaved=false`，`tick` 里 `!SiegeInfantry.wanted` 就 discard，打同类无效），没覆盖骑乘方法。**不能直接当乘员**：攻城结束即消失、不存档；可复用的是模型/渲染与 `SoldierKind` 之外的美术。
+8. **视角接管**有两种已用做法：Forge `ViewportEvent.ComputeCameraAngles`（RCWS 画面 `RcwsFeedCapture:185`）；本地相机实体 + `mc.setCameraEntity`（光电吊舱 `LaserPodClientController` ≈:725、武器视角 `MissileChaseCamController` ≈:728）。
+9. **网络**：主通道 `RadarAddonNetwork` 协议 377、约 251 次 `registerMessage`（逼近 256 低 8 位上限，见网络经验）；全仓 28 个 SimpleChannel。按键 `client/KeyBindings` 40 个 + 各模块自有键类（`RcwsKeys` WASD/F 锁定/N 热像、`ConsoleSeatClient` Z）。
+10. **船上坐标**：VS 把座椅乘客放在船坞坐标（TK-004）；玩家世界位置只能经 `CampaignIntel.playerPos` / `VsPhysics.pointToWorld` 换算并过 `inWorld`。找玩家所在船：`CampaignPlayerShip.resolve`。
+
+11. **TAOV 自带乘员 NPC**（反编译 0.7.21，研究分支）：`taov_core:crew` = `BaseCrewNpc`（存档、有职业/等级/饱食，会受伤死亡）；招募站扣绿宝石招；`NPCToolItem` 选中 UUID 存物品 NBT `SelectedNPCs`，右键 Create `SeatBlock` 瞬移坐上；TAOV 设施只认 `instanceof BaseCrewNpc` + 职业。用户 11-17 选「自己的乘员 + 兼容 TAOV」。
+
+## 不变量（违反 = 审查阻断）
+**状态归属**
+0. （用户 11-17 定）乘员是真实实体，只用于判死亡与沉浸感；驾驶/瞄准/开火是虚拟计算，**不得**让实体的 AI、寻路、手部动作、视线参与；实体死 = 该职能乘员死，存活只认实体，不另记一份血量。
+1. 车上的车组配置（座位表、座位预约、开火权限）存在**车上方块实体的 NBT**（座位 BE 或以后的车组核心 BE，新增可选键）；玩家自己的乘员名册（跟人走、不跟车）可存新 SavedData；两者都不挂在 VS 船号上；凡运行期按船号缓存的东西必须在 `GroundShipReset.pooled`（TAOV 回池 RETURN）与删船时清掉，新车先删同号旧条目（GV-12、TK-016 #8）。
+2. 不改已有 Registry ID / NBT / SavedData；新方块、新实体、新键只追加；旧档读入缺键 = 默认空车组。
+3. 跨 tick 的锁/租约（座位占用、职能租约）有超时或持久化的释放路径：停服、换档、卸区块、船被删、船回池、玩家掉线/死亡都要能放（TK-016 #8f）。
+4. 乘员实体存档；读档/区块加载后名册与实体按 UUID 对账：名册有、实体确认已死或不存在 → 该座空；不得凭名册“复活”出第二个实体。
+4b. 职能层只发通用意图（纵向量、转向量、刹车、瞄准角、开火）；履带后端负责翻成 `GroundDriveOverride`。职能层不 import 履带类，给步行机/飞行载具留后端口（用户 11-17）。
+4c. （用户 D5）座位方块没了 → 坐在上面的乘员死；**不做**按距离转伤。判“没了”不得用 `onRemove`/`isMoving`（VS 建船清原格不带 64 标志，见[多格方块](../lessons/multiblock-cube-moves.md)）：座位有持久 id 随 BE 搬走，座椅实体按 id 找新位置（世界距离 ≤ 3 m），三态（在 / 不在 / 未加载）判定，连续失联才判死；Create 搬运（`isMoving=true`）下座不死。船被删（VS deleteShip 钩子或兜底轮询）→ 乘员下车不死，放回世界的同 id 座位就跟过去（用户 11-17 定：下车不死）。
+4e. 坐着的乘员免疫环境伤害（窒息、挤压、摔落），否则装甲下坐着会窒息而死。
+
+4d. TAOV 桥接只在 `ModList.isLoaded("taov_core")` 时安装，且只有一个类 import TAOV；不写 TAOV Mixin、不写 TAOV 实体 NBT / `workPos`；`isWorking` 只有一个例外：把 TAOV 乘员调上我们的座位时，照 TAOV 工具（`NPCToolItem:128`、:140-142）置 `isWorking=false`、调 `getUp`；TAOV NPC 工具对 Create 座椅、床、地面的原有用法不得受影响。
+
+**单写者**
+5. 每条船的动力命令只有一个写者：车组驾驶员、`GroundPilots`（AI 核心）、Create/红石三者按明确优先级仲裁，同一 tick 不得两方都 `setGroundDrive`（GV-12 反例：两个 AI 开一辆车）。
+6. 每门炮的方位/俯仰/开火只有一个写者：车组炮手、`GroundTurretMount` AI、`ScopeTaovBridge` 玩家炮镜、TAOV 控制器之间仲裁；玩家亲手操作永远优先于 NPC 自动交战。
+7. 动力命令每拍写（`FRESH_TICKS=2`）；输入中断（掉包、玩家离座、驾驶员死）时**显式驻车/松油门**，不能靠过期回落到 Create/红石让车继续跑。
+8. 玩家经驾驶员 NPC 开车的命令**不带** `AI_DRIVE`（吃 RB-1，同玩家自己的车；P2 按 PL-020 Q4b 建议定，`GroundDriveOverride.manual()`；GV 台架 `crewManualRb1` + 2 条变异守住）。
+
+**物理 / 坐标**
+9. 施力、查船只走 `VsPhysics`；车组不直接施力，只写 `GroundDriveOverride`（再由 `WheelVehicleSolver` 出力）。
+10. 座位、玩家、炮口、指示目标点参与距离/射线前一律换成世界坐标并过 `inWorld`（TK-004）；不拿船坞坐标与世界坐标比距离（R0 / TK-001 同类）。
+11. 炮座驱动只按 TAOV 控制律（TK-010 不变量）；俯仰限位按车体 + 炮座实际算，判断“打不打得着”必须含俯仰限位（GV-21）。
+12. 扫描本车座位/炮塔/弹药只读已加载区块与已有方块实体（`LoadedBlocks`、`ExistingBlockEntities`），不用 `getBlockEntity` 探测、不同步加载。
+13. CBC/TAOV 自己的炮弹不 pin/discard “修坐标”；开火只走 CBC/TAOV 原入口（`fireShot` / `taov$fire`），以扣弹为发出凭据（GV-15）。
+
+**客户端 / 网络**
+14. 车组包走新独立通道（暂名 `radaraddon:crew`，协议从 1 起）；主通道不加包、不升协议。客户端包只带意图（键位状态、视角角度、目标点/目标 id、seq），服务端校验：在座、在本车、所有权、有限值、距离。
+15. 事件、Screen、tick、渲染、网络字段用到的类型全部顶层类；客户端类不进专用服路径；FakeLevel 先 `isLiveMinecraftLevel()`；世界渲染用自有 buffer。
+16. 新按键走 `KeyMapping` 可改键；与原版潜行/下车（Shift）的冲突必须有明确方案（澄清 Q6），不得悄悄吞掉原版下车导致玩家下不了车（要有兜底：死亡、离车、命令）。
+17. AI 感知公平（BOUNDARIES PL-004）：NPC 炮手自动交战的“发现目标”不得读服务端全知表；只用车长指示或与 GV-14 同款视线/发现时间规则；武器弹药以车上实物为准，不凭空生成。
+
+## 无效试法 / 已知坑（不得重复）
+- 用 `VsPhysics.mass` / `VSCompat.getShipMass` 读质量（VS 2.3 恒 100000，TK-010）——车组若要碰 TAOV 血条/质量线，只用 `inertiaMass`。
+- 只把状态挂在 TAOV 船号上：船号回池复用，新车继承旧状态（GV-12：出生 6 ms 放烟、两个 AI 开一辆车）。
+- 用墙钟判车轮过期（TK-010 #4）；卡顿时整车断开弹跳。车组输入超时用游戏刻。
+- NPC 坐 Create 座椅指望 `OrdinanceTelGunner` 认它当炮手：它只认 `ServerPlayer`。
+- 直接拿 `SiegeSoldier` 当乘员：攻城结束 discard、不存档。
+- 在 `onRemove` 里判 `isMoving` 区分 VS 搬运和被拆：VS 不置该标志（CREW-P1 r2 审卡阻断，经验库早有记录）。
+- 指望原版寻路在 VS 车体上走到座位：VS 的 `WalkNodeEvaluatorMixin` 会读船格类型（`aiOnShips`），但 PA-0 实测在**停放的机身**上路径不可达、不落在机身上（开）或直穿机身卡死（关）；直线机舱飞行中反而能走（[TK-019](TK-019-npc-walk-on-vs-hull.md) 已证 2）。登车两段式（世界里走到车旁 → 脚本入座）仍成立；机舱里走用自己的船上路线。
+- 武器站（RCWS）瞄准 `aimWorld` 瞬间到位，AI 要自己限速（GV-15）；炮塔朝向同步要发给附近玩家，不只开界面的人（GV-19）。
+- 判“目标消失=击毁”时没排除“自己挡住视线”（GV-21）；炮线 2 m 采样跨过路缘（改 0.5 m、起点用真实炮口）。
+- 只用假船验证：与 VS 混入、同步时序、物理有关的问题只有真 VS 才出现（AIRC 真 VS）；座位/乘客/视角这一类须进 TK-017 容器真客户端跑。
+
+- （CREW-P1 容器真 VS 11-17）VS `deleteShip` 后船坞区块一两刻内卸载，船坞里的座椅实体连乘员随区块存盘离开世界：靠实体自己 tick、靠服务器 tick 每 20 t 或每刻轮询“船还在不在”都抓不住（同代码 0/4–4/4 不定）。删船必须在删除当下同步处理（PL-020 P1 卡 3.3b）。
+- （同上）`deleteShip` 不清船坞方块：只看“脚下方块还在”会让乘员永远留在已删船的船坞里。
+- （同上）座椅实体不注册客户端渲染器 → 客户端第一帧 NPE 崩溃。
+
+- （同上）Forge `onRemovedFromWorld` 在区块停止追踪时也会调，实体并未移除：按它做反登记会在最需要检查时丢掉实体。登记表只在 `isRemoved()` 时清。
+- （同上）删船只能在删除当下同步处理（`MixinVsServerDeleteShip` → `VsPhysics.shipDeleting`），轮询仅作兜底并打 WARN。
+
+- （CREW-P2 11-17）玩家输入不用新包：原版客户端坐在载具上每刻发乘客输入包，服务端 `xxa / zza` 公开、`jumping` 私有（SRG `f_20899_`，官方→SRG 表核对）。测试台用 `KeyMapping.setDown` 按真键位可复现全链。
+
+- （CREW-P2 GV 台架 11-17）给履带两侧都高于实际车速的目标 = 两侧都满力、车不转；无油门目标 0 履带不会自己减速。车组映射已按实际车速限领先、松油门轻刹（`CrewDriveRules.TURN_LEAD / COAST_BRAKE`）；以后改映射先跑 `test_ground_ai.py` 的 `crew_tank / crew_car`。
+
+## 回归保护
+`python tools/ai/test_crew_rules.py`（纯规则 + `--mutate`）；容器真 VS 小样 `tools/ai/crew/realvs/`（A 装船 / 8d 窒息对照 / B 拆船 / C 拆座 / D 删船）。
+
+## 复发记录
+—

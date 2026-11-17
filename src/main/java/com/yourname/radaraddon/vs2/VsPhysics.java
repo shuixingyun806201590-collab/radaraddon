@@ -222,6 +222,16 @@ public final class VsPhysics {
       Vec3 v = ship == null ? null : VS2ReflectionHelper.getShipVelocity(ship);
       return v == null ? Vec3.ZERO : v;
    }
+   /**
+    * LIMB-3 R3d: the ship's centre of mass as a shipyard point (a block's centre at its position + 0.5); null when unknown.
+    * VS's inertia data counts a block's integer position as its centre (the transform's positionInShip is that + 0.5, as
+    * ReleasePortImpl#setShipPose): real client, a symmetric hexapod's mass read 0.49 off its middle across.
+    */
+   @Nullable
+   public static Vec3 centerOfMassInShip(@Nullable Object ship) {
+      Vec3 raw = ship == null ? null : VS2ShipOps.centerOfMassInShip(ship);
+      return raw == null ? null : raw.add(0.5, 0.5, 0.5);
+   }
    /** Angular velocity (world, rad/s); ZERO when unknown. */
    public static Vec3 angularVelocity(@Nullable Object ship) {
       Vec3 w = ship == null ? null : VS2ReflectionHelper.getShipOmega(ship);
@@ -478,6 +488,56 @@ public final class VsPhysics {
 
    private static final java.util.List<java.util.function.LongConsumer> POOLED = new java.util.concurrent.CopyOnWriteArrayList<>();
 
+   private static final java.util.List<java.util.function.Consumer<Object>> DELETING = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+   /**
+    * CREW-P1 (card 3.3b): told of every server ship VS is about to delete, while it still exists (transform and claim usable).
+    * Called by MixinVsServerDeleteShip at the HEAD of VS's ShipObjectServerWorld.deleteShip, on whatever thread called it.
+    */
+   public static void onShipDeleting(java.util.function.Consumer<Object> listener) {
+      if (listener != null) DELETING.add(listener);
+   }
+
+   private static volatile Boolean deleteHookInstalled;
+
+   /**
+    * CREW-P1 code review 4: true when MixinVsServerDeleteShip's handler was merged into VS's ship world (Mixin keeps the handler
+    * name as a suffix). Looked up once by reflection; false when VS is absent or the class differs - callers then keep polling.
+    */
+   public static boolean deleteHookInstalled() {
+      Boolean b = deleteHookInstalled;
+      if (b != null) return b;
+      boolean found = false;
+      try {
+         Class<?> c = Class.forName("org.valkyrienskies.core.impl.game.ships.ShipObjectServerWorld", false, VsPhysics.class.getClassLoader());
+         for (java.lang.reflect.Method m : c.getDeclaredMethods()) {
+            if (m.getName().endsWith("radar$beforeDelete")) {
+               found = true;
+               break;
+            }
+         }
+      } catch (ClassNotFoundException e) {
+         com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[VsPhysics] VS ship world class not present: no ship-delete hook");
+      } catch (ReflectiveOperationException | LinkageError e) {
+         com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[VsPhysics] cannot look for the ship-delete hook", e);
+      }
+      com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[VsPhysics] ship-delete hook installed: {}", found);
+      deleteHookInstalled = found;
+      return found;
+   }
+
+   /** CREW-P1: the hook's entry. Listener failures are logged with their stack and never stop VS deleting the ship. */
+   public static void shipDeleting(@Nullable Object ship) {
+      if (ship == null) return;
+      for (java.util.function.Consumer<Object> l : DELETING) {
+         try {
+            l.accept(ship);
+         } catch (RuntimeException e) {
+            com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[VsPhysics] a listener of ship {} being deleted failed", shipId(ship), e);
+         }
+      }
+   }
+
    /**
     * AIRC: told of every hull that goes back to TAOV's AI pool (its id is handed to the next AI spawned, so whatever is kept under
     * the id must go: here the water in its chambers). Called where {@link #releaseHoldOnPool} is, on that thread.
@@ -495,6 +555,17 @@ public final class VsPhysics {
       VsFloodInducer f = weightNewtons > 0 ? VsFloodInducer.getOrCreate(ship) : VsFloodInducer.peek(ship);
       if (f == null) return false;
       f.load(weightNewtons, x, y, z);
+      return true;
+   }
+
+   /**
+    * AIRC: the dry room of the ship's chambers under the sea lifts it with `lift` newtons at (x, y, z) of the shipyard (see
+    * VsFloodInducer.lift for the rest); said once a tick, and with `most` 0 when there is none. False: the ship is not loaded.
+    */
+   public static boolean airLift(@Nullable Object ship, double lift, double x, double y, double z, double perMetre, double height, double most) {
+      VsFloodInducer f = most > 0 ? VsFloodInducer.getOrCreate(ship) : VsFloodInducer.peek(ship);
+      if (f == null) return false;
+      f.lift(lift, x, y, z, perMetre, height, most);
       return true;
    }
 
@@ -522,6 +593,20 @@ public final class VsPhysics {
       if (ind == null) return false;
       ind.setGroundDrive(o);
       return true;
+   }
+
+   /**
+    * LIMB-3：步行机脚掌的接地力（VsFootInducer，物理线程逐子步施力，不进存档）。机械肢腿只经此取得。非 LoadedServerShip 返回 null。
+    */
+   @Nullable
+   public static VsFootInducer footController(@Nullable Object ship) {
+      return VsFootInducer.getOrCreate(ship);
+   }
+
+   /** 只查不建。 */
+   @Nullable
+   public static VsFootInducer footControllerIfPresent(@Nullable Object ship) {
+      return VsFootInducer.peek(ship);
    }
 
    /** EM-1：让这艘船发布甲板快照、接收反作用力（弹射器轨道所在船 / 有飞机站上来的船）。 */

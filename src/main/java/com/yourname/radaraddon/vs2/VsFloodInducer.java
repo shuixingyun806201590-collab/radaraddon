@@ -11,7 +11,7 @@ import org.valkyrienskies.core.api.ships.ShipForcesInducer;
 import org.valkyrienskies.core.api.ships.properties.ShipTransform;
 
 /**
- * AIRC-3: the weight of the water inside a ship's chambers, put on the ship on the physics thread, every physics step. The
+ * AIRC-3: the weight of the water inside a ship's chambers, and the lift of their dry room under the sea, put on the ship on the physics thread, every physics step. The
  * server thread says once a tick how much the water weighs and where its centroid lies in the ship ({@link #load}); each
  * step the weight is applied straight down, and its torque about the centre of mass with the pose the ship has in that very
  * step (so it stays right while the ship rolls between two ticks). An inducer of its own, so the weight adds to whatever
@@ -25,6 +25,12 @@ public final class VsFloodInducer implements ShipForcesInducer {
 	/** Weight in newtons, then the water's centroid in shipyard coordinates; null: no water. Replaced whole, never written into. */
 	private transient volatile double[] load;
 	private transient volatile long stamp;
+	/**
+	 * The lift of the chambers' dry room under the sea: newtons, the point it acts at (shipyard), newtons lost for every metre
+	 * that point rises, the world height that point had when the lift was reckoned, the most the lift can come to. Null: none.
+	 */
+	private transient volatile double[] lift;
+	private transient volatile long liftStamp;
 
 	public VsFloodInducer() {
 	}
@@ -66,10 +72,27 @@ public final class VsFloodInducer implements ShipForcesInducer {
 		stamp = System.nanoTime();
 	}
 
+	/**
+	 * The chambers' dry room under the sea pushes up with `lift` newtons at (x, y, z) of the shipyard, which stood at world
+	 * height `height` when this was reckoned; for every metre that point rises since, `perMetre` newtons less (more as it sinks),
+	 * between none and `most`. So the push follows the ship's own height in every physics step, not the height it had at the
+	 * last tick: a spring that answers late feeds a ship's bobbing instead of calming it. No lift: none.
+	 */
+	public void lift(double lift, double x, double y, double z, double perMetre, double height, double most) {
+		if (!(most > 0) || !Double.isFinite(lift) || !Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z) || !Double.isFinite(perMetre) || !Double.isFinite(height) || !Double.isFinite(most)) {
+			this.lift = null;
+			return;
+		}
+		this.lift = new double[]{Math.max(lift, 0), x, y, z, Math.max(perMetre, 0), height, most};
+		liftStamp = System.nanoTime();
+	}
+
 	@Override
 	public void applyForces(PhysShip physShip) {
+		if (physShip == null) return;
+		lifting(physShip);
 		double[] l = load;
-		if (l == null || physShip == null) return;
+		if (l == null) return;
 		try {
 			if (System.nanoTime() - stamp > EXPIRE_NS) {
 				load = null;
@@ -89,6 +112,31 @@ public final class VsFloodInducer implements ShipForcesInducer {
 			physShip.applyInvariantTorque(new Vector3d(arm.z * w, 0, -arm.x * w));
 		} catch (Throwable t) {
 			logOnce("applyForces", t);
+		}
+	}
+
+	private void lifting(PhysShip physShip) {
+		double[] l = lift;
+		if (l == null) return;
+		try {
+			if (System.nanoTime() - liftStamp > EXPIRE_NS) {
+				lift = null;
+				return;
+			}
+			if (physShip.isStatic()) return;
+			ShipTransform tf = physShip.getTransform();
+			if (tf == null) return;
+			Vector3dc inShip = tf.getPositionInShip(), inWorld = tf.getPositionInWorld();
+			Quaterniondc q = tf.getShipToWorldRotation();
+			if (inShip == null || inWorld == null || q == null) return;
+			Vector3d arm = q.transform(new Vector3d(l[1] - inShip.x(), l[2] - inShip.y(), l[3] - inShip.z()));
+			double up = Math.min(Math.max(l[0] - l[4] * (inWorld.y() + arm.y - l[5]), 0), l[6]);
+			if (!(up > 0)) return;
+			physShip.applyInvariantForce(new Vector3d(0, up, 0));
+			// arm x (0, up, 0)
+			physShip.applyInvariantTorque(new Vector3d(-arm.z * up, 0, arm.x * up));
+		} catch (Throwable t) {
+			logOnce("lifting", t);
 		}
 	}
 

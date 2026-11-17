@@ -1,0 +1,145 @@
+CREWDEMO CAP 1794913811051 载具甲板上放了三个乘员座位：绿=驾驶  红=炮手  蓝=车长
+CREWDEMO shot crew-0-seats: Saved screenshot as crew-0-seats.png
+CREWDEMO recruited 3
+CREWDEMO CAP 1794913811537 招募 3 名乘员（村民脸 + 坦克兵服）
+CREWDEMO shot crew-1-recruited: Saved screenshot as crew-1-recruited.png
+CREWDEMO CAP 1794913815511 下令全员登车：各自寻路走到自己的座位并坐下
+CREWDEMO all aboard: 3
+CREWDEMO dbg t=120 #0 pos=(1.3,-60.0,9.5) seated=false order=st2 seat -2, -59, 5 ap null goals=CrewFollowGoal, nav=true
+CREWDEMO dbg t=120 #1 pos=(0.4,-60.0,9.5) seated=false order=st2 seat -3, -59, 5 ap null goals=CrewFollowGoal, nav=true
+CREWDEMO dbg t=120 #2 pos=(2.1,-60.0,9.6) seated=false order=st2 seat -1, -59, 5 ap null goals=CrewFollowGoal, nav=true
+CREWDEMO dbg t=140 #0 pos=(-1.7,-60.0,7.5) seated=false order=st2 seat -2, -59, 5 ap (-4.0, -59.0, 5.5) goals=CrewBoardGoal, nav=true
+CREWDEMO dbg t=140 #1 pos=(-2.8,-60.0,7.5) seated=false order=st2 seat -3, -59, 5 ap (-5.0, -60.0, 5.5) goals=CrewBoardGoal, nav=true
+CREWDEMO dbg t=140 #2 pos=(2.3,-60.0,6.7) seated=false order=st3 seat -1, -59, 5 ap (2.0, -60.0, 5.5) goals=CrewBoardGoal, nav=false
+CREWDEMO shot crew-2-walking: Saved screenshot as crew-2-walking.png
+CREWDEMO dbg t=160 #0 pos=(-3.1,-59.0,6.3) seated=false order=st3 seat -2, -59, 5 ap (-4.0, -59.0, 5.5) goals=CrewBoardGoal, nav=false
+CREWDEMO dbg t=160 #1 pos=(-4.5,-60.0,6.5) seated=false order=st3 seat -3, -59, 5 ap (-5.0, -60.0, 5.5) goals=CrewBoardGoal, nav=false
+CREWDEMO dbg t=160 #2 pos=(-0.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=180 #0 pos=(-1.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=180 #1 pos=(-2.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=180 #2 pos=(-0.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=200 #0 pos=(-1.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=200 #1 pos=(-2.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=200 #2 pos=(-0.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=220 #0 pos=(-1.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=220 #1 pos=(-2.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=220 #2 pos=(-0.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=240 #0 pos=(-1.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=240 #1 pos=(-2.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=240 #2 pos=(-0.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=260 #0 pos=(-1.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=260 #1 pos=(-2.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=260 #2 pos=(-0.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=280 #0 pos=(-1.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=280 #1 pos=(-2.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=280 #2 pos=(-0.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=300 #0 pos=(-1.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=300 #1 pos=(-2.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=300 #2 pos=(-0.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=320 #0 pos=(-1.5,-58.5,5.5) seated=true order=none goals=LookAtPlayerGoal, nav=false
+CREWDEMO dbg t=320 #1 pos=(-2.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=320 #2 pos=(-0.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO seated 3/3
+CREWDEMO CAP 1794913826004 地面上 3/3 已就座（朝座位方向，坐在坐垫上）
+CREWDEMO shot crew-3-seated-ground: Saved screenshot as crew-3-seated-ground.png
+CREWDEMO dbg t=340 #0 pos=(-1.5,-58.5,5.5) seated=true order=none goals=LookAtPlayerGoal, nav=false
+CREWDEMO dbg t=340 #1 pos=(-2.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=340 #2 pos=(-0.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO assembled into a VS ship; seated 3/3
+CREWDEMO CAP 1794913828793 用 VS 把载具装成船：座位搬进船坞坐标，乘员 3/3 仍坐着、不死
+CREWDEMO shot crew-4-seated-on-vs-ship: Saved screenshot as crew-4-seated-on-vs-ship.png
+CREWDEMO dbg t=480 #0 pos=(-1.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=480 #1 pos=(-2.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=480 #2 pos=(-0.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO CAP 1794913833508 下令全员下车
+CREWDEMO all off: 3
+CREWDEMO dbg t=500 #0 pos=(-1.5,-59.8,7.8) seated=false order=st8 seat -28669938, -59, 12290053 ap null goals=CrewBoardGoal, nav=false
+CREWDEMO dbg t=500 #1 pos=(-4.8,-59.8,5.5) seated=false order=st8 seat -28669939, -59, 12290053 ap null goals=CrewBoardGoal, nav=false
+CREWDEMO dbg t=500 #2 pos=(1.8,-59.8,5.5) seated=false order=st8 seat -28669937, -59, 12290053 ap null goals=CrewBoardGoal, nav=false
+CREWDEMO dbg t=520 #0 pos=(-1.5,-60.0,9.7) seated=false order=st8 seat -28669938, -59, 12290053 ap (-1.5013043980885292, -60.0, 9.500666170224118) goals=CrewBoardGoal, nav=false
+CREWDEMO dbg t=520 #1 pos=(-1.6,-60.0,9.0) seated=false order=st8 seat -28669939, -59, 12290053 ap (-0.4013043999511756, -60.0, 9.50073018446064) goals=CrewBoardGoal, nav=false
+CREWDEMO dbg t=520 #2 pos=(-1.5,-60.0,9.0) seated=false order=st8 seat -28669937, -59, 12290053 ap (-2.601304396225883, -60.0, 9.500602155987597) goals=CrewBoardGoal, nav=false
+CREWDEMO shot crew-5-all-off: Saved screenshot as crew-5-all-off.png
+CREWDEMO dbg t=540 #0 pos=(-1.6,-60.0,10.0) seated=false order=st8 seat -28669938, -59, 12290053 ap (-1.5013045769781403, -60.0, 9.500666735097212) goals=CrewBoardGoal, nav=false
+CREWDEMO dbg t=540 #1 pos=(-0.3,-60.0,9.4) seated=false order=st8 seat -28669939, -59, 12290053 ap (-0.40130457884347126, -60.0, 9.500730795448291) goals=CrewBoardGoal, nav=false
+CREWDEMO dbg t=540 #2 pos=(-2.7,-60.0,9.4) seated=false order=st8 seat -28669937, -59, 12290053 ap (-2.6013045751128097, -60.0, 9.500602674746133) goals=CrewBoardGoal, nav=false
+CREWDEMO dbg t=560 #0 pos=(-1.7,-60.0,10.0) seated=false order=none goals=CrewFollowGoal, nav=true
+CREWDEMO dbg t=560 #1 pos=(-0.3,-60.0,9.4) seated=false order=st8 seat -28669939, -59, 12290053 ap (-0.4013047799965055, -60.0, 9.500731434103633) goals=CrewBoardGoal, nav=false
+CREWDEMO dbg t=560 #2 pos=(-2.7,-60.0,9.4) seated=false order=st8 seat -28669937, -59, 12290053 ap (-2.6013047762598163, -60.0, 9.50060320995521) goals=CrewBoardGoal, nav=false
+CREWDEMO CAP 1794913837503 再次登车（这次是 VS 船上的座位）
+CREWDEMO all aboard again (ship): 3
+CREWDEMO dbg t=580 #0 pos=(0.1,-60.0,7.8) seated=false order=st5 seat -28669937, -59, 12290053 ap (0.4988115690648556, -60.00000061564392, 7.500492936000228) goals=CrewBoardGoal, nav=false
+CREWDEMO dbg t=580 #1 pos=(-1.6,-58.8,7.3) seated=false order=st5 seat -28669938, -59, 12290053 ap (-1.5011883974075317, -60.000000381194766, 7.500376179814339) goals=CrewBoardGoal, nav=false
+CREWDEMO dbg t=580 #2 pos=(-3.5,-60.0,9.4) seated=false order=st2 seat -28669939, -59, 12290053 ap (-4.501071754842997, -60.00000028451434, 5.5002012606710196) goals=CrewBoardGoal, nav=false
+CREWDEMO dbg t=600 #0 pos=(-0.6,-59.0,6.3) seated=true order=none goals=CrewBoardGoal, nav=false
+CREWDEMO dbg t=600 #1 pos=(-1.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=600 #2 pos=(-4.1,-58.8,5.5) seated=false order=st5 seat -28669939, -59, 12290053 ap (-4.501071762293577, -60.00000028451434, 5.500201379880309) goals=CrewBoardGoal, nav=false
+CREWDEMO dbg t=620 #0 pos=(-0.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=620 #1 pos=(-1.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=620 #2 pos=(-2.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=640 #0 pos=(-0.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=640 #1 pos=(-1.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=640 #2 pos=(-2.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=660 #0 pos=(-0.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=660 #1 pos=(-1.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=660 #2 pos=(-2.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=680 #0 pos=(-0.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=680 #1 pos=(-1.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=680 #2 pos=(-2.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=700 #0 pos=(-0.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=700 #1 pos=(-1.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=700 #2 pos=(-2.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=720 #0 pos=(-0.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=720 #1 pos=(-1.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=720 #2 pos=(-2.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=740 #0 pos=(-0.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=740 #1 pos=(-1.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=740 #2 pos=(-2.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=760 #0 pos=(-0.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=760 #1 pos=(-1.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=760 #2 pos=(-2.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=780 #0 pos=(-0.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=780 #1 pos=(-1.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=780 #2 pos=(-2.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=800 #0 pos=(-0.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=800 #1 pos=(-1.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=800 #2 pos=(-2.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=820 #0 pos=(-0.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=820 #1 pos=(-1.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=820 #2 pos=(-2.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=840 #0 pos=(-0.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=840 #1 pos=(-1.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=840 #2 pos=(-2.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=860 #0 pos=(-0.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=860 #1 pos=(-1.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=860 #2 pos=(-2.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=880 #0 pos=(-0.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=880 #1 pos=(-1.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=880 #2 pos=(-2.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=900 #0 pos=(-0.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=900 #1 pos=(-1.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=900 #2 pos=(-2.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=920 #0 pos=(-0.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=920 #1 pos=(-1.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=920 #2 pos=(-2.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=940 #0 pos=(-0.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=940 #1 pos=(-1.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=940 #2 pos=(-2.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=960 #0 pos=(-0.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=960 #1 pos=(-1.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=960 #2 pos=(-2.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=980 #0 pos=(-0.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=980 #1 pos=(-1.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=980 #2 pos=(-2.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=1000 #0 pos=(-0.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=1000 #1 pos=(-1.5,-58.5,5.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=1000 #2 pos=(-2.5,-58.5,5.5) seated=true order=none goals=LookAtPlayerGoal, nav=false
+CREWDEMO seated again 3/3
+CREWDEMO CAP 1794913859500 船上 3/3 已就座
+CREWDEMO shot crew-6-aboard-again: Saved screenshot as crew-6-aboard-again.png
+CREWDEMO seat of crew #1 shot away at BlockPos{x=-28669938, y=-59, z=12290053}
+CREWDEMO CAP 1794913862497 打掉炮手的座位方块 → 坐在上面的乘员阵亡
+CREWDEMO shot crew-7-seat-destroyed: Saved screenshot as crew-7-seat-destroyed.png
+CREWDEMO crew #1 alive=false seated 2/3
+CREWDEMO CAP 1794913867000 结果：炮手 alive=false，其余 2/3 仍坐着
+CREWDEMO END

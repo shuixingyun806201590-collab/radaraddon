@@ -139,6 +139,12 @@ public final class VsWheelInducer implements ShipForcesInducer {
 
 	public int wheelCount() { return wheels.size(); }
 
+	/** CREW-P2：本船挂着的车轮里有没有这一种（主线程读，遍历几格车轮）。 */
+	public boolean any(java.util.function.Predicate<com.yourname.radaraddon.vehicle.wheel.WheelKind> p) {
+		for (WheelSpec w : wheels.values()) if (p.test(w.kind())) return true;
+		return false;
+	}
+
 	/** GV-10：本船挂着 CT-1 汽车轮胎、没有履带（地面 AI 按汽车开：前轮转向、不原地转）。主线程读，遍历几格车轮。 */
 	public boolean tiresOnly() {
 		boolean tire = false;

@@ -1,0 +1,469 @@
+package com.yourname.radaraddon.campaign.city;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.server.IntegratedServer;
+import net.minecraft.commands.arguments.blocks.BlockStateParser;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.SpawnPlacements;
+import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.NaturalSpawner;
+import net.minecraft.world.level.PathNavigationRegion;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.WallBlock;
+import net.minecraft.world.level.block.CrossCollisionBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.pathfinder.Path;
+import net.minecraft.world.level.pathfinder.PathFinder;
+import net.minecraft.world.level.pathfinder.WalkNodeEvaluator;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.StandardOpenOption;
+import java.util.*;
+
+/**
+ * In-container real-game check of the city's buildings (TK-017; -Dcity.real=true): the CITY-42 big buildings, the CITY-41 yard
+ * buildings and a CITY-38 tower stamped on a flat world through the planner's own CityHouses.build / CityYards.build and written as
+ * the game writes a town (BlockStateParser, UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE | UPDATE_SUPPRESS_DROPS, then the shape pass for
+ * panes, walls, fences and stairs). Then, per building: blocks the game changed since (5 s and 40 s on), blocks that would not
+ * survive a neighbour's update, interior cells a zombie could spawn on (dark, a valid floor, room to stand), and a villager's path
+ * (doors opened) from the street before the door to cells on every storey, the basement and the roof; screenshots outside and in.
+ * Results in <game>/city-real.log.
+ */
+@Mod.EventBusSubscriber(modid = "radaraddon", value = Dist.CLIENT)
+public final class CityRealTest {
+    private static final boolean ON = Boolean.getBoolean("city.real");
+    private static final int FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS;
+    private static long start = -1, builtAt = -1, due;
+    private static int step, shot;
+    private static boolean finished;
+    private static volatile boolean built, checked;
+    private static final List<Lot> LOTS = new ArrayList<>();
+    private static final List<double[]> STATIONS = new ArrayList<>();
+    private static final List<String> STATION_NAMES = new ArrayList<>();
+
+    static final class Lot {
+        final String name;
+        final int[] rect;
+        final int facing, floor;
+        final int[] levels;
+        BlockPos out, door;
+        boolean survey;
+        final Map<BlockPos, BlockState> want = new LinkedHashMap<>();
+
+        Lot(String name, int[] rect, int facing, int floor, int[] levels) {
+            this.name = name; this.rect = rect; this.facing = facing; this.floor = floor; this.levels = levels;
+        }
+    }
+
+    static void say(String s) {
+        com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[CITY real] {}", s);
+        try {
+            Files.writeString(Minecraft.getInstance().gameDirectory.toPath().resolve("city-real.log"), s + "\n", StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+        } catch (IOException ignored) {
+            // the log line above has it
+        }
+    }
+
+    private static void command(String c) {
+        IntegratedServer server = Minecraft.getInstance().getSingleplayerServer();
+        server.execute(() -> server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), c));
+    }
+
+    private static final Map<String, BlockState> STATES = new HashMap<>();
+    private static final Set<String> UNKNOWN = new TreeSet<>();
+
+    static BlockState parse(String s) {
+        return STATES.computeIfAbsent(s, k -> {
+            try {
+                return BlockStateParser.parseForBlock(BuiltInRegistries.BLOCK.asLookup(), k, false).blockState();
+            } catch (Exception bad) {
+                UNKNOWN.add(k);
+                return net.minecraft.world.level.block.Blocks.STONE_BRICKS.defaultBlockState();
+            }
+        });
+    }
+
+    static boolean connects(BlockState s) {
+        Block b = s.getBlock();
+        return b instanceof CrossCollisionBlock || b instanceof WallBlock || b instanceof StairBlock;
+    }
+
+    /** The buildings: the templates of the new kinds (two turned), the three yard kinds, a tower; side by side along x, fronts north. */
+    static void build(ServerLevel l) {
+        int ground = l.getHeight(Heightmap.Types.WORLD_SURFACE, 0, 0);      // the first open cell over the flat ground
+        int floor = ground;                                                  // a template's floor block (y = -1) on the grass
+        say("ground surface " + (ground - 1) + ", floors at " + floor);
+        CityPlan plan = new CityPlan(0, 0, 400);
+        String[][] tpl = {{"univermag.left", "0"}, {"univermag.right", "2"}, {"dept.ribbon", "0"}, {"block.pavlov.3", "0"}, {"block.pavlov.2", "1"}, {"mill.gerhardt", "0"}, {"tower.deco.9f", "0"},
+                {"gothic.mur", "0"}, {"theatre.portico", "0"}, {"spec.specialists.3", "0"}, {"spec.specialists.2", "1"}, {"elevator.grain", "0"}, {"sobor.kazan", "0"},   // CITY-44
+                {"ruin.mill.gerhardt", "0"}, {"ruin.block.pavlov.3", "0"}, {"theatre.square", "0"}, {"sobor.square", "0"}};   // CITY-45
+        int[][] levels = {{-5, 0, 5, 10, 15, 20}, {-5, 0, 5, 10, 15, 20}, {0, 4, 8, 12, 16, 20}, {-4, 0, 4, 8, 12}, {-4, 0, 4, 8, 12}, {0, 5, 10, 15, 20}, {0, 4, 8, 12, 16, 20, 24, 28, 32, 36},
+                {0, 5, 10, 15, 20, 25}, {0, 5}, {0, 4, 8, 12, 16}, {0, 4, 8, 12, 16}, {0, 5, 10, 15, 20, 25, 30, 35, 40}, {0, 4, 8, 12},
+                {0, 5, 10}, {-4, 0, 4, 8}, {0, 5}, {0, 4, 8, 12}};
+        int x = 0, z0 = 20;
+        Random rng = new Random(42);
+        for (int i = 0; i < tpl.length; i++) {
+            CityTemplates.Template t = null;
+            for (CityTemplates.Template c : CityTemplates.all()) if (c.name.equals(tpl[i][0])) t = c;
+            if (t == null) { say("FAIL no template " + tpl[i][0]); continue; }
+            int facing = Integer.parseInt(tpl[i][1]);
+            boolean alongX = facing == 0 || facing == 2;
+            int[] rect = alongX ? new int[]{x, z0, x + t.w - 1, z0 + t.d - 1} : new int[]{x, z0, x + t.d - 1, z0 + t.w - 1};
+            String type = CityHouses.type(t);
+            CityHouses.build(plan, type, rect, floor, facing, rng, false, false);
+            CityHouses.patch(plan, type, rect, floor, facing, false, null);   // CITY-43: as a town of v50 has it
+            int[] door = CityHouses.door(type, rect, facing, false);
+            Lot lot = new Lot(t.name + (facing == 0 ? "" : " (turned " + "NESW".charAt(facing) + ")"), rect, facing, floor, levels[i]);
+            lot.door = new BlockPos(door[0], floor + door[4], door[1]);
+            lot.out = new BlockPos(door[2], floor, door[3]);
+            street(plan, rect, facing, floor);
+            LOTS.add(lot);
+            x = rect[2] + 14;
+        }
+        // the yard buildings (their builder makes its own lot frame; a path cell before each door)
+        int[][] sizes = {{9, 7}, {13, 5}, {7, 9}};
+        for (int k = 0; k < 3; k++) {
+            int[] rect = {x, z0, x + sizes[k][0] - 1, z0 + sizes[k][1] - 1};
+            CityYards.Yard y = CityYards.build(plan, k, rect, floor, 0, CityYards.mix(7, k, 3), null);
+            Lot lot = new Lot("yard " + CityYards.KINDS[k], rect, 0, floor, k == 2 ? new int[]{0, 5} : new int[]{0});
+            lot.door = new BlockPos(y.doorX, y.doorY, y.doorZ);
+            lot.out = new BlockPos(y.doorX, floor, y.doorZ - 1);
+            street(plan, rect, 0, floor);
+            LOTS.add(lot);
+            x = rect[2] + 14;
+        }
+        // every other template on a grid behind the row (the survey: kept and spawn-proof, no paths, no pictures)
+        if (Boolean.getBoolean("city.all")) {
+            int gx = 0, gz = 120, rowD = 0;
+            Set<String> done = new HashSet<>();
+            for (Lot lot : LOTS) done.add(lot.name.split(" ")[0]);
+            for (CityTemplates.Template t : CityTemplates.all()) {
+                if (done.contains(t.name)) continue;
+                if (gx + t.w > 600) { gx = 0; gz += rowD + 14; rowD = 0; }
+                int[] rect = {gx, gz, gx + t.w - 1, gz + t.d - 1};
+                String type = CityHouses.type(t);
+                CityHouses.build(plan, type, rect, floor, 0, rng, false, false);
+                CityHouses.patch(plan, type, rect, floor, 0, false, null);   // CITY-43
+                int[] door = CityHouses.door(type, rect, 0, false);
+                Lot lot = new Lot("T" + t.index + ":" + t.name + " [" + t.kind + "]", rect, 0, floor, new int[0]);
+                lot.door = new BlockPos(door[0], floor + door[4], door[1]);
+                lot.out = new BlockPos(door[2], floor, door[3]);
+                lot.survey = true;
+                street(plan, rect, 0, floor);
+                LOTS.add(lot);
+                gx = rect[2] + 10;
+                rowD = Math.max(rowD, t.d);
+            }
+        }
+        // write as the game writes a town: every block with the town's flags, then the shape pass
+        long t0 = System.nanoTime();
+        int[] n = {0};
+        Map<BlockPos, BlockState> all = new LinkedHashMap<>();
+        plan.forEach((bx, by, bz, id) -> {
+            BlockPos p = new BlockPos(bx, by, bz);
+            BlockState s = parse(id);
+            l.getChunk(p);                                                    // loaded (generated) before the write
+            if (l.setBlock(p, s, FLAGS)) n[0]++;
+            all.put(p, s);
+        });
+        int reshaped = 0;
+        for (Map.Entry<BlockPos, BlockState> e : all.entrySet()) {
+            BlockState cur = l.getBlockState(e.getKey());
+            if (!connects(cur)) continue;
+            BlockState want = Block.updateFromNeighbourShapes(cur, l, e.getKey());
+            if (want != cur && l.setBlock(e.getKey(), want, FLAGS)) reshaped++;
+        }
+        for (Map.Entry<BlockPos, BlockState> e : all.entrySet()) {
+            BlockPos p = e.getKey();
+            for (Lot lot : LOTS)
+                if (p.getX() >= lot.rect[0] - 1 && p.getX() <= lot.rect[2] + 1 && p.getZ() >= lot.rect[1] - 1 && p.getZ() <= lot.rect[3] + 1) { lot.want.put(p, l.getBlockState(p)); break; }
+        }
+        say(String.format(Locale.ROOT, "wrote %d blocks of %d (%d buildings), reshaped %d, in %.1f s; unknown states %s", n[0], plan.size(), LOTS.size(), reshaped, (System.nanoTime() - t0) / 1e9, UNKNOWN));
+        for (Lot lot : LOTS) say("  " + lot.name + " at " + Arrays.toString(lot.rect) + " door " + lot.door.toShortString() + " street " + lot.out.toShortString());
+        built = true;
+    }
+
+    /** The street before a lot: six rows of paving at the ground's level, over its whole front. */
+    static void street(CityPlan plan, int[] r, int facing, int floor) {
+        for (int k = 1; k <= 6; k++)
+            for (int u = r[0] - 2; u <= r[2] + 2; u++) {
+                int zz = facing == 0 ? r[1] - k : facing == 2 ? r[3] + k : -1;
+                if (facing == 0 || facing == 2) { plan.set(u, floor - 1, zz, "minecraft:polished_andesite"); }
+            }
+        if (facing == 1 || facing == 3)
+            for (int k = 1; k <= 6; k++)
+                for (int v = r[1] - 2; v <= r[3] + 2; v++) plan.set(facing == 1 ? r[2] + k : r[0] - k, floor - 1, v, "minecraft:polished_andesite");
+    }
+
+    /** Blocks changed since the write, and those that would not survive a neighbour's update. */
+    static final int[] SURVEY = new int[4];
+
+    static void survive(ServerLevel l, String when) {
+        SURVEY[0] = SURVEY[1] = 0;
+        for (Lot lot : LOTS) {
+            Map<String, Integer> changed = new TreeMap<>(), weak = new TreeMap<>();
+            for (Map.Entry<BlockPos, BlockState> e : lot.want.entrySet()) {
+                BlockState cur = l.getBlockState(e.getKey()), want = e.getValue();
+                String id = BuiltInRegistries.BLOCK.getKey(want.getBlock()).getPath();
+                if (cur != want) changed.merge(id + "->" + BuiltInRegistries.BLOCK.getKey(cur.getBlock()).getPath(), 1, Integer::sum);
+                if (!want.isAir() && !want.canSurvive(l, e.getKey())) weak.merge(id, 1, Integer::sum);
+            }
+            if (!lot.survey || !changed.isEmpty() || !weak.isEmpty()) say(String.format(Locale.ROOT, "%s %s: %d blocks; changed %s; would not survive an update %s", when, lot.name, lot.want.size(), changed, weak));
+            if (lot.survey) { SURVEY[0]++; if (!changed.isEmpty() || !weak.isEmpty()) SURVEY[1]++; }
+        }
+    }
+
+    /** Interior cells (no sky over them) inside the lot a zombie could spawn on now. */
+    static void spawns(ServerLevel l) {
+        SURVEY[2] = SURVEY[3] = 0;
+        RandomSource r = RandomSource.create(1);
+        for (Lot lot : LOTS) {
+            int dark = 0, inside = 0;
+            List<String> where = new ArrayList<>();
+            for (int x = lot.rect[0]; x <= lot.rect[2]; x++)
+                for (int z = lot.rect[1]; z <= lot.rect[3]; z++)
+                    for (int y = lot.floor - 7; y <= lot.floor + 45; y++) {
+                        BlockPos p = new BlockPos(x, y, z);
+                        if (l.canSeeSky(p) || !NaturalSpawner.isSpawnPositionOk(SpawnPlacements.Type.ON_GROUND, l, p, EntityType.ZOMBIE)) continue;
+                        if (!l.getBlockState(p.below()).isValidSpawn(l, p.below(), EntityType.ZOMBIE)) continue;
+                        if (!l.noCollision(EntityType.ZOMBIE.getAABB(x + 0.5, y, z + 0.5))) continue;   // a zombie's box must fit
+                        inside++;
+                        if (l.getBrightness(LightLayer.BLOCK, p) == 0 && Monster.isDarkEnoughToSpawn(l, p, r)) {
+                            dark++;
+                            if (where.size() < 8) where.add((x - lot.rect[0]) + "," + (y - lot.floor) + "," + (z - lot.rect[1]));
+                        }
+                    }
+            if (!lot.survey || dark > 0) say(String.format(Locale.ROOT, "spawn %s: %d standable cells inside, %d dark enough for a zombie %s", lot.name, inside, dark, where));
+            if (lot.survey) { SURVEY[2]++; if (dark > 0) SURVEY[3]++; }
+        }
+    }
+
+    /** A villager's path (doors opened) from the street before the door to the farthest standable cells of every storey. */
+    static void paths(ServerLevel l) {
+        for (Lot lot : LOTS) {
+            if (lot.survey) continue;
+            Villager v = new Villager(EntityType.VILLAGER, l);
+            v.moveTo(lot.out.getX() + 0.5, lot.out.getY(), lot.out.getZ() + 0.5, 0, 0);
+            WalkNodeEvaluator ev = new WalkNodeEvaluator();
+            ev.setCanOpenDoors(true);
+            ev.setCanPassDoors(true);
+            ev.setCanFloat(true);
+            PathFinder pf = new PathFinder(ev, 400000);
+            PathNavigationRegion region = new PathNavigationRegion(l, lot.out.offset(-70, -12, -70), lot.out.offset(70, 50, 70));
+            StringBuilder b = new StringBuilder();
+            int all = 0, ok = 0;
+            for (int dy : lot.levels) {
+                int y = lot.floor + dy;
+                List<BlockPos> cells = new ArrayList<>();
+                for (int x = lot.rect[0]; x <= lot.rect[2]; x++)
+                    for (int z = lot.rect[1]; z <= lot.rect[3]; z++) {
+                        BlockPos p = new BlockPos(x, y, z);
+                        BlockState at = l.getBlockState(p), up = l.getBlockState(p.above());
+                        if (!at.getCollisionShape(l, p).isEmpty() || !up.getCollisionShape(l, p.above()).isEmpty()) continue;
+                        if (!l.getBlockState(p.below()).isFaceSturdy(l, p.below(), Direction.UP)) continue;
+                        cells.add(p);
+                    }
+                cells.sort(Comparator.comparingInt((BlockPos p) -> -(Math.abs(p.getX() - lot.door.getX()) + Math.abs(p.getZ() - lot.door.getZ()))));
+                int tried = 0, reached = 0;
+                for (int k = 0; k < cells.size() && tried < 3; k += Math.max(1, cells.size() / 3)) {
+                    tried++;
+                    Path p = pf.findPath(region, v, Set.of(cells.get(k)), 400f, 0, 1f);
+                    if (p != null && p.canReach()) reached++;
+                    else b.append(" [miss ").append(cells.get(k).getX() - lot.rect[0]).append(',').append(dy).append(',').append(cells.get(k).getZ() - lot.rect[1]).append(p == null ? " no path" : " ends " + p.getEndNode()).append(']');
+                }
+                all += tried; ok += reached;
+                b.append(String.format(Locale.ROOT, " y%+d %d/%d", dy, reached, tried));
+            }
+            say(String.format(Locale.ROOT, "path %s: from the street %s, %d of %d reached;%s", lot.name, lot.out.toShortString(), ok, all, b));
+        }
+    }
+
+    /** The department store's roof: a path to every standable cell of it; a map of the reached (+) and missed (x). */
+    static void roof(ServerLevel l) {
+        Lot lot = LOTS.get(0);
+        Villager v = new Villager(EntityType.VILLAGER, l);
+        v.moveTo(lot.out.getX() + 0.5, lot.out.getY(), lot.out.getZ() + 0.5, 0, 0);
+        WalkNodeEvaluator ev = new WalkNodeEvaluator();
+        ev.setCanOpenDoors(true);
+        ev.setCanPassDoors(true);
+        PathFinder pf = new PathFinder(ev, 400000);
+        PathNavigationRegion region = new PathNavigationRegion(l, lot.out.offset(-70, -12, -70), lot.out.offset(70, 50, 70));
+        int y = lot.floor + 20, all = 0, ok = 0;
+        StringBuilder map = new StringBuilder();
+        for (int z = lot.rect[1]; z <= lot.rect[3]; z++) {
+            map.append("  roof ");
+            for (int x = lot.rect[0]; x <= lot.rect[2]; x++) {
+                BlockPos p = new BlockPos(x, y, z);
+                boolean stand = l.getBlockState(p).getCollisionShape(l, p).isEmpty() && l.getBlockState(p.above()).getCollisionShape(l, p.above()).isEmpty()
+                        && l.getBlockState(p.below()).isFaceSturdy(l, p.below(), Direction.UP);
+                if (!stand) { map.append(' '); continue; }
+                all++;
+                Path path = pf.findPath(region, v, Set.of(p), 400f, 0, 1f);
+                boolean got = path != null && path.canReach();
+                if (got) ok++;
+                map.append(got ? '+' : 'x');
+            }
+            map.append('\n');
+        }
+        say("roof of " + lot.name + ": " + ok + " of " + all + " standable cells reached\n" + map);
+    }
+
+    /** Where the camera stands for the pictures: each building from its front corner, and inside the department store. */
+    static void stations() {
+        for (Lot lot : LOTS) {
+            if (lot.survey) continue;                                         // the survey's buildings: no pictures
+            double cx = (lot.rect[0] + lot.rect[2]) / 2.0 + 0.5, cz = (lot.rect[1] + lot.rect[3]) / 2.0 + 0.5, cy = lot.floor + 9;
+            double far = Math.max(lot.rect[2] - lot.rect[0], lot.rect[3] - lot.rect[1]) * 0.95 + 10;
+            // from the front, a little to the left: the front faces north (-z) unturned, south turned S, east turned E
+            double fx = lot.facing == 1 ? 1 : 0, fz = lot.facing == 0 ? -1 : lot.facing == 2 ? 1 : 0;
+            double ex = cx + far * (fx * 0.85 + fz * 0.5), ez = cz + far * (fz * 0.85 - fx * 0.5), ey = lot.floor + 13;
+            float yaw = (float) Math.toDegrees(Math.atan2(-(cx - ex), cz - ez));
+            float pitch = (float) Math.toDegrees(Math.atan2(ey - cy, Math.hypot(cx - ex, cz - ez)));
+            STATIONS.add(new double[]{ex, ey, ez, yaw, pitch});
+            STATION_NAMES.add(lot.name.replaceAll("[^a-z0-9.]+", "-") + "-outside");
+        }
+        Lot u = LOTS.get(0);                                                  // the department store's ground floor, basement, rotunda
+        STATIONS.add(new double[]{u.rect[0] + 26.5, u.floor + 1.6, u.rect[1] + 2.5, 135, 5});
+        STATION_NAMES.add("univermag-hall");
+        STATIONS.add(new double[]{u.rect[0] + 9.5, u.floor - 3.4, u.rect[1] + 3.5, 135, 0});
+        STATION_NAMES.add("univermag-basement");
+        STATIONS.add(new double[]{u.rect[0] + 12.5, u.floor + 22, u.rect[1] + 14.5, 135, 18});
+        STATION_NAMES.add("univermag-rotunda");
+        Lot b = LOTS.get(3);                                                  // a flat in the block
+        STATIONS.add(new double[]{b.rect[0] + 9.5, b.floor + 5.6, b.rect[1] + 2.5, 30, 10});
+        STATION_NAMES.add("pavlov-flat");
+        // CITY-44: the showpieces within (yaw 0 looks +z, -90 looks +x; pitch above 0 looks down)
+        inside("gothic.mur", 3.5, 1.6, 8.5, -90, 5, "gothic-hall");
+        inside("theatre.portico", 14.5, 6.6, 11.5, 0, 15, "theatre-hall");
+        inside("elevator.grain", 11.5, 31.6, 5.5, -90, 5, "elevator-gallery");
+        inside("sobor.kazan", 11.0, 1.6, 12.5, 0, -15, "sobor-nave");
+    }
+
+    /** A picture from (u, y, v) of the named building's lot (unturned: u along +x, v along +z from its front). */
+    static void inside(String name, double u, double y, double v, float yaw, float pitch, String shot) {
+        for (Lot lot : LOTS)
+            if (lot.name.equals(name)) {
+                STATIONS.add(new double[]{lot.rect[0] + u, lot.floor + y, lot.rect[1] + v, yaw, pitch});
+                STATION_NAMES.add(shot);
+            }
+    }
+
+    private static void grab(String name) {
+        Minecraft mc = Minecraft.getInstance();
+        Screenshot.grab(mc.gameDirectory, "city-" + name + ".png", mc.getMainRenderTarget(), c -> { });
+        say("shot " + name);
+    }
+
+    @SubscribeEvent
+    public static void onTick(TickEvent.ClientTickEvent e) {
+        if (!ON || finished || e.phase != TickEvent.Phase.END) return;
+        Minecraft mc = Minecraft.getInstance();
+        try {
+            if (start < 0) {
+                if (mc.screen != null && mc.level == null) {
+                    for (GuiEventListener g : mc.screen.children()) {
+                        if (g instanceof Button btn) {
+                            String t = btn.getMessage().getString();
+                            if (t.contains("Know What") || t.contains("Proceed") || t.equals("Yes")) { btn.onPress(); return; }
+                        }
+                    }
+                }
+                if (mc.level == null || mc.player == null || mc.getSingleplayerServer() == null) return;
+                say("in the world");
+                command("gamemode spectator @p");
+                command("time set noon");
+                command("gamerule doDaylightCycle false");
+                command("gamerule doMobSpawning false");
+                command("weather clear");
+                command("difficulty normal");
+                mc.options.hideGui = true;
+                start = System.currentTimeMillis() + 5000;
+                return;
+            }
+            IntegratedServer server = mc.getSingleplayerServer();
+            long now = System.currentTimeMillis();
+            if (now < start) return;
+            if (step == 0) {
+                step = 1;
+                server.execute(() -> {
+                    try { build(server.overworld()); } catch (Throwable ex) { say("FAIL building: " + ex); com.yourname.radaraddon.RadarAddonMod.LOGGER.error("[CITY real]", ex); built = true; }
+                });
+                return;
+            }
+            if (step == 1) {
+                if (!built) return;
+                builtAt = now;
+                step = 2;
+                return;
+            }
+            if (step == 2 && now - builtAt > 8000) {
+                step = 3;
+                server.execute(() -> {
+                    try {
+                        ServerLevel l = server.overworld();
+                        survive(l, "after 8 s");
+                        say("survey: " + SURVEY[0] + " other templates, " + SURVEY[1] + " with blocks changed or weak");
+                        spawns(l);
+                        say("survey: " + SURVEY[2] + " other templates, " + SURVEY[3] + " with dark cells a zombie could spawn on inside");
+                        paths(l);
+                        roof(l);
+                    } catch (Throwable ex) { say("FAIL checking: " + ex); com.yourname.radaraddon.RadarAddonMod.LOGGER.error("[CITY real]", ex); }
+                    checked = true;
+                });
+                return;
+            }
+            if (step == 3) {
+                if (!checked) return;
+                stations();
+                step = 4;
+                shot = -1;
+                due = 0;
+                return;
+            }
+            if (step == 4) {
+                if (now < due) return;
+                if (shot >= 0) grab(STATION_NAMES.get(shot));
+                shot++;
+                if (shot >= STATIONS.size()) { step = 5; due = now; return; }
+                double[] s = STATIONS.get(shot);
+                command(String.format(Locale.ROOT, "tp @p %.2f %.2f %.2f %.1f %.1f", s[0], s[1] - 1.62, s[2], s[3], s[4]));
+                due = now + 14000;                                            // software rendering: the chunks' meshes take a while
+                return;
+            }
+            if (step == 5) {
+                step = 6;
+                checked = false;
+                server.execute(() -> { try { survive(server.overworld(), "at the end (" + (System.currentTimeMillis() - builtAt) / 1000 + " s)"); } catch (Throwable ex) { say("FAIL: " + ex); } checked = true; });
+                return;
+            }
+            if (step == 6 && checked) {
+                say("done");
+                finished = true;
+                mc.stop();
+            }
+        } catch (Throwable ex) {
+            say("FAIL " + ex);
+            com.yourname.radaraddon.RadarAddonMod.LOGGER.error("[CITY real]", ex);
+            finished = true;
+            mc.stop();
+        }
+    }
+}

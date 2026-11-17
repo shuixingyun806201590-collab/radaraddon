@@ -1,0 +1,65 @@
+package com.yourname.radaraddon.selftest;
+
+import org.joml.Matrix3d;
+import org.joml.Quaterniond;
+import org.joml.Quaterniondc;
+import org.joml.Vector3d;
+import org.joml.Vector3dc;
+import org.valkyrienskies.core.api.ships.PhysShip;
+import org.valkyrienskies.core.api.ships.ShipForcesInducer;
+import org.valkyrienskies.core.impl.game.ships.PhysShipImpl;
+
+/**
+ * PA-0 test-only flight controller (card 3, F10): holds altitude, a target ground speed along the hull's nose (+x of the
+ * hull as built) and a target attitude (yaw, pitch). Runs on the VS physics thread; the server tick only writes the targets.
+ * Top-level (VS keeps it as a ship attachment).
+ */
+public final class ParaFlyInducer implements ShipForcesInducer {
+    public volatile double holdY;
+    public volatile double speed;
+    public volatile double yawDeg;
+    public volatile double pitchDeg;
+    public volatile double lastSpeed, lastY;
+    public volatile int nanSkips;
+    private double integ;
+
+    @Override
+    public void applyForces(PhysShip ps) {
+        if (!(ps instanceof PhysShipImpl p)) return;
+        double m = p.getInertia().getShipMass();
+        Vector3dc pos = p.getPoseVel().getPos(), v = p.getPoseVel().getVel(), w = p.getPoseVel().getOmega();
+        Quaterniondc rot = p.getPoseVel().getRot();
+        double yaw = Math.toRadians(yawDeg), pitch = Math.toRadians(pitchDeg);
+        // velocity: horizontal along the target heading (nose = +x rotated by yaw about +y)
+        // the hull flies nose first along -x as built (the door is at the +x end = the tail)
+        double tx = -Math.cos(yaw) * speed, tz = Math.sin(yaw) * speed;
+        double ax = clamp((tx - v.x()) * 2.0, 15), az = clamp((tz - v.z()) * 2.0, 15);
+        double ey = holdY - pos.y();
+        integ = Math.max(-20, Math.min(20, integ + ey / 60.0));
+        double ay = 10.0 + ey * 4.0 - v.y() * 4.0 + integ * 1.0;
+        Vector3d force = new Vector3d(ax * m, ay * m, az * m);
+        if (force.isFinite()) p.applyInvariantForce(force);
+        else nanSkips++;
+        // attitude: target = yaw about +y, then pitch about the nose-right axis (+z of the hull)
+        Quaterniond target = new Quaterniond().rotateY(yaw).rotateZ(-pitch);   // nose (-x) up for +pitch
+        Quaterniond err = new Quaterniond(target).mul(new Quaterniond(rot).conjugate());
+        if (err.w() < 0) err.scale(-1);
+        err.normalize();
+        double half = Math.acos(Math.max(-1.0, Math.min(1.0, err.w())));
+        double sh = Math.sin(half);
+        Vector3d e = sh < 1e-9 ? new Vector3d() : new Vector3d(err.x() / sh, err.y() / sh, err.z() / sh).mul(2 * half);   // axis * angle, NaN-safe
+        Vector3d alpha = e.mul(16.0).sub(new Vector3d(w).mul(8.0));
+        Matrix3d r = new Matrix3d().set(rot);
+        Matrix3d iw = new Matrix3d(r).mul(new Matrix3d(p.getInertia().getMomentOfInertiaTensor())).mul(new Matrix3d(r).transpose());
+        Vector3d torque = iw.transform(alpha);
+        // one NaN handed to VS crashes its whole physics thread (container 11-17): never pass a non-finite value
+        if (torque.isFinite()) p.applyInvariantTorque(torque);
+        else nanSkips++;
+        lastSpeed = Math.sqrt(v.x() * v.x() + v.z() * v.z());
+        lastY = pos.y();
+    }
+
+    private static double clamp(double a, double max) {
+        return Math.max(-max, Math.min(max, a));
+    }
+}

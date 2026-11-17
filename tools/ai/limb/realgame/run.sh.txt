@@ -1,0 +1,13 @@
+#!/bin/bash
+# one real-game run: fresh copy of the generated world, xvfb + software GL, then the verdict. Env: RG (work dir).
+RG=${RG:?set RG to the work dir}
+rm -rf $RG/game/saves/limb $RG/game/screenshots $RG/game/limb-test.log
+cp -r $RG/server/world $RG/game/saves/limb && rm -f $RG/game/saves/limb/session.lock
+cp $RG/limbmod/limbtest.jar $RG/game/mods/
+cd $RG/game
+export JAVA_TOOL_OPTIONS=
+LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe timeout ${LIMB_TIMEOUT:-900} xvfb-run -a -s "-screen 0 1280x720x24" bash $RG/launch.sh > $RG/run.out 2>&1
+echo "exit $?"
+grep -E "^FAIL|LIMB_TEST done" $RG/game/limb-test.log
+echo "GL errors: $(grep -c 'GL_INVALID' $RG/game/logs/latest.log)"
+echo "foot physics errors: $(grep -c 'RadarLimb\] feet' $RG/game/logs/latest.log $RG/run.out | awk -F: '{s+=$NF} END {print s}')"

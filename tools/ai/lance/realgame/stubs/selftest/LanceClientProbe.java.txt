@@ -1,0 +1,149 @@
+package com.yourname.radaraddon.cannon.lance.client;
+
+import com.yourname.radaraddon.cannon.lance.LanceGameTest;
+import com.yourname.radaraddon.cannon.lance.LancePhase;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import java.io.File;
+import java.io.FileWriter;
+import java.io.IOException;
+import java.io.PrintWriter;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.util.Map;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import rbasamoyai.createbigcannons.cannon_control.contraption.MountedBigCannonContraption;
+import rbasamoyai.createbigcannons.cannon_control.contraption.PitchOrientedContraptionEntity;
+
+/**
+ * LANCE real-game client probe (-Dlance.test=true). Every rendered frame, for each beam on a VS ship it compares
+ * <ul>
+ *   <li>NEW: the beam start the renderer draws ({@link LanceClientBeams#shipEndpoints}, TK-015 ship anchors), and</li>
+ *   <li>OLD: the server world point interpolated between packets (what v2 drew),</li>
+ * </ul>
+ * against the muzzle of the cannon model the player actually sees this frame (contraption entity at the frame's partial tick,
+ * through the ship's render transform). Also takes the screenshots the server driver asks for and stops the game at the end.
+ */
+@Mod.EventBusSubscriber(modid = "radaraddon", value = Dist.CLIENT)
+public final class LanceClientProbe {
+	static PrintWriter out;
+	static String lastCamera = "";
+	static int shotIn = -1;
+	static int stopIn = -1;
+	static int frames, shipFrames;
+	static double maxNew, maxOld, sumNew, sumOld;
+	static int colorFrames;
+	static final java.util.Set<String> colorsSeen = new java.util.TreeSet<>();
+
+	private LanceClientProbe() {}
+
+	static void say(String s) {
+		try {
+			if (out == null) out = new PrintWriter(new FileWriter("lance-client.log", false), true);
+			out.println(s);
+		} catch (IOException ignored) {
+		}
+	}
+
+	@SubscribeEvent
+	public static void clientTick(TickEvent.ClientTickEvent e) {
+		if (!Boolean.getBoolean("lance.test") || e.phase != TickEvent.Phase.END) return;
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.level == null) return;
+		String cam = LanceGameTest.camera;
+		if (!cam.equals(lastCamera)) {
+			lastCamera = cam;
+			shotIn = 12;    // let the teleport + chunk mesh settle
+		}
+		if (shotIn > 0 && --shotIn == 0 && !cam.isEmpty()) {
+			Screenshot.grab(mc.gameDirectory, "lance-" + cam + ".png", mc.getMainRenderTarget(), c -> say("shot " + cam + ": " + c.getString()));
+		}
+		if (LanceGameTest.finished && stopIn < 0) stopIn = 30;
+		if (stopIn > 0 && --stopIn == 0) {
+			report();
+			mc.stop();
+		}
+	}
+
+	@SubscribeEvent
+	public static void render(RenderLevelStageEvent e) {
+		if (!Boolean.getBoolean("lance.test") || e.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) return;
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.level == null) return;
+		frames++;
+		float partial = e.getPartialTick();
+		try {
+			for (LanceClientLance l : lances().values()) {
+				if (l.phase != null && l.phase.beam()) {
+					int[] col = LanceClientBeams.beamColors(l, partial);
+					colorsSeen.add(l.stage + String.format(":%06X", col[0] & 0xFFFFFF));
+					colorFrames++;
+				}
+				if (l.shipId == 0 || l.phase == null || !l.phase.beam()) continue;
+				Entity ent = mc.level.getEntity(l.id);
+				if (!(ent instanceof PitchOrientedContraptionEntity poce) || !(poce.getContraption() instanceof MountedBigCannonContraption c)) continue;
+				Vec3 muzzleLocal = muzzleLocal(c);
+				if (muzzleLocal == null) continue;
+				Object ship = VsPhysics.shipById(mc.level, l.shipId);
+				if (ship == null) continue;
+				Vec3 seen = VsPhysics.pointToWorld(ship, poce.toGlobalVector(muzzleLocal, partial), true);
+				double[] sp = LanceClientBeams.shipEndpoints(mc.level, l);
+				Vec3 drawn = sp == null ? null : new Vec3(sp[0], sp[1], sp[2]);
+				Vec3 old = l.lerpFrom(progress(l, partial));
+				if (seen == null || drawn == null || old == null) continue;
+				double dn = drawn.distanceTo(seen), dold = old.distanceTo(seen);
+				shipFrames++;
+				sumNew += dn;
+				sumOld += dold;
+				maxNew = Math.max(maxNew, dn);
+				maxOld = Math.max(maxOld, dold);
+				if (shipFrames % 60 == 1) say(String.format("frame %d ship beam: drawn-vs-muzzle %.3f, old-world-point-vs-muzzle %.3f", frames, dn, dold));
+			}
+		} catch (Throwable ex) {
+			say("probe exception " + ex);
+		}
+	}
+
+	static void report() {
+		say(String.format("ship beam frames %d / %d rendered", shipFrames, frames));
+		if (shipFrames > 0) {
+			say(String.format("drawn start vs rendered muzzle: max %.3f mean %.3f", maxNew, sumNew / shipFrames));
+			say(String.format("old world point vs rendered muzzle: max %.3f mean %.3f", maxOld, sumOld / shipFrames));
+		}
+		say("colours seen (stage:shell rgb): " + colorsSeen.size() + " " + colorsSeen);
+		say((shipFrames > 30 && maxNew <= 0.3 ? "PASS" : "FAIL") + " ship beam starts at the rendered muzzle (max " + String.format("%.3f", maxNew) + " <= 0.3)");
+		say((colorsSeen.size() >= 20 ? "PASS" : "FAIL") + " beam colour is a gradient (" + colorsSeen.size() + " distinct shell colours)");
+		say("LANCE_TEST client done");
+	}
+
+	@SuppressWarnings("unchecked")
+	static Map<Integer, LanceClientLance> lances() throws ReflectiveOperationException {
+		Field f = LanceClientBeams.class.getDeclaredField("LANCES");
+		f.setAccessible(true);
+		return (Map<Integer, LanceClientLance>) f.get(null);
+	}
+
+	static double progress(LanceClientLance l, float partial) throws ReflectiveOperationException {
+		Method m = LanceClientBeams.class.getDeclaredMethod("progress", LanceClientLance.class, float.class);
+		m.setAccessible(true);
+		return (double) m.invoke(null, l, partial);
+	}
+
+	/** Same muzzle point as LanceServer.pose, from the client copy of the contraption (LanceServer.scan is read-only). */
+	static Vec3 muzzleLocal(MountedBigCannonContraption c) throws ReflectiveOperationException {
+		Class<?> srv = Class.forName("com.yourname.radaraddon.cannon.lance.LanceServer");
+		Method scan = srv.getDeclaredMethod("scan", MountedBigCannonContraption.class);
+		scan.setAccessible(true);
+		com.yourname.radaraddon.cannon.lance.LanceRuntime r = (com.yourname.radaraddon.cannon.lance.LanceRuntime) scan.invoke(null, c);
+		if (r == null || !r.isLance || !r.layout.valid) return null;
+		Vec3 axis = Vec3.atLowerCornerOf(r.orientation.getNormal());
+		return Vec3.atCenterOf(r.positions.get(0)).add(axis.scale(r.layout.muzzleExitDistance()));
+	}
+}

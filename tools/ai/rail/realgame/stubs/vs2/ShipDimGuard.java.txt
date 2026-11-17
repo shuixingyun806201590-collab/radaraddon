@@ -1,0 +1,3 @@
+package com.yourname.radaraddon.vs2;
+/** Self-test stand-in. */
+public final class ShipDimGuard { public static boolean note(long id, String what, long now) { return false; } }

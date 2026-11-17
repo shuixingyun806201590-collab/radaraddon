@@ -1,0 +1,24 @@
+#!/bin/bash
+set -e
+cd "$(dirname "$0")"
+L=client/libraries
+python3 - <<'PY'
+import zipfile
+L='client/libraries'
+a=f'{L}/net/minecraft/client/1.20.1-20230612.114412/client-1.20.1-20230612.114412-srg.jar'
+b=f'{L}/net/minecraftforge/forge/1.20.1-47.2.0/forge-1.20.1-47.2.0-client.jar'
+names={}
+with zipfile.ZipFile('joined-srg.jar','w',zipfile.ZIP_DEFLATED) as out:
+    zb=zipfile.ZipFile(b); bn=set(zb.namelist())
+    for n in bn:
+        if not n.endswith('/'): out.writestr(n, zb.read(n))
+    za=zipfile.ZipFile(a)
+    for n in za.namelist():
+        if n not in bn and not n.endswith('/'): out.writestr(n, za.read(n))
+print('joined')
+PY
+python3 mkmap.py $L/net/minecraft/client/1.20.1-20230612.114412/client-1.20.1-20230612.114412-mappings.txt $L/de/oceanlabs/mcp/mcp_config/1.20.1-20230612.114412/mcp_config-1.20.1-20230612.114412-mappings-merged.txt official2srg.tsrg
+java -jar $L/net/minecraftforge/ForgeAutoRenamingTool/0.1.22/ForgeAutoRenamingTool-0.1.22-all.jar --input joined-srg.jar --output mc-forge-official.jar --names official2srg.tsrg --reverse 2>&1 | tail -3
+find $(pwd)/client/libraries -name "*.jar" | grep -v "net/minecraft/client/\|forge-1.20.1-47.2.0-client.jar\|ForgeAutoRenamingTool\|installertools\|jarsplitter\|binarypatcher\|srgutils" > libs.txt
+( echo -n "$(pwd)/mc-forge-official.jar:"; paste -sd: libs.txt ) > cp.txt
+ls -la mc-forge-official.jar; wc -l libs.txt

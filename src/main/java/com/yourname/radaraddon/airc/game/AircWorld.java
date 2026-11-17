@@ -48,6 +48,8 @@ public final class AircWorld {
 	private static final int FIND_EVERY = 20, SEA_EVERY = 10, SETTLE_TICKS = 10, SETTLE_MOST = 100, RETRY_TICKS = 40, SEND_EVERY = 2, SEND_IDLE = 20, SAVE_EVERY = 100, HEARD_FOR = 100;
 	/** Ticks: a ship whose tick failed is left alone this long; between two weedings of the saved water; a client that hears of another cut reads its hull again at most this often. */
 	private static final int BROKEN_FOR = 800, WEED_EVERY = 1200, REREAD_EVERY = 200;
+	private static final int LIFT_EVERY = 100;
+	private static final double FLOAT_SHARE = 0.5;
 	private static final double DT = 0.05, GRAVITY = 10.0, DENSITY = 1000.0, SEND_RANGE = 192.0, NO_SEA = -1.0e7;
 	/** The worlds last asked for, one of each side: the entity hooks ask thousands of times a tick, nearly always for the same one. */
 	private static volatile AircWorld lastServer, lastClient;
@@ -190,6 +192,32 @@ public final class AircWorld {
 		return "no ship's chambers here";
 	}
 
+	/**
+	 * The bilge pump at a block of a ship (shipyard coordinates): takes up to `most` m3 out of the pools that touch the block's
+	 * six faces, the first that has water first. The water leaves the ship. Returns how much was taken.
+	 */
+	public double pump(BlockPos pos, double most) {
+		for (AircShipState s : ships.values()) {
+			AircTopology t = s.topology;
+			if (t == null || s.water == null) continue;
+			int gx = pos.getX() - t.ox, gy = pos.getY() - t.oy, gz = pos.getZ() - t.oz;
+			if (gx < 0 || gy < 0 || gz < 0 || gx >= t.nx || gy >= t.ny || gz >= t.nz) continue;
+			double took = 0;
+			for (int side = 0; side < 6 && took < most; side++) {
+				int u = t.unitAt(gx + (side == 0 ? -1 : side == 1 ? 1 : 0), gy + (side == 2 ? -1 : side == 3 ? 1 : 0), gz + (side == 4 ? -1 : side == 5 ? 1 : 0));
+				if (u < 0) continue;
+				int q = t.unitPool[u];
+				double w = s.water.water[q], part = Math.min(w, most - took);
+				if (!(part > 0)) continue;
+				s.water.set(t, q, w - part);
+				took += part;
+			}
+			if (took > 0) s.unsent = s.unsaved = true;
+			return took;
+		}
+		return 0;
+	}
+
 	/** Lines for the debug command. */
 	public List<String> report() {
 		List<String> out = new ArrayList<>();
@@ -266,7 +294,30 @@ public final class AircWorld {
 	}
 
 	/** No water weighs on the ship any more. */
+	private void unlift(AircShipState s) {
+		if (!s.lifted) return;
+		s.lifted = false;
+		if (server && s.ship != null) VsPhysics.airLift(s.ship, 0, 0, 0, 0, 0, 0, 0);
+	}
+
+	/**
+	 * Tonnes of lift for every cubic metre of dry room under the sea. The config's figure when it gives one. Else by the ship:
+	 * so much that the whole ship is borne with half its chambers' room under water (ships here are built of blocks of real
+	 * density, a hull of iron one block thick would not float on the plain tonne a cubic metre of water gives), a tonne at
+	 * the least and the config's most at the most (a broom cupboard does not float a battleship).
+	 */
+	private static double liftDensity(AircShipState s, AircTopology t) {
+		double fixed = AircConfig.chamberLift();
+		if (fixed > 0) return fixed;
+		double room = 0;
+		for (double v : t.poolVolume) room += v;
+		double mass = VsPhysics.mass(s.ship);
+		if (!(room > 0) || !(mass > 0) || !Double.isFinite(mass)) return 1.0;
+		return Math.min(Math.max(mass / 1000.0 / (FLOAT_SHARE * room), 1.0), Math.max(AircConfig.chamberLiftMost(), 1.0));
+	}
+
 	private void unload(AircShipState s) {
+		unlift(s);
 		if (!s.loaded) return;
 		s.loaded = false;
 		if (server && s.ship != null) VsPhysics.floodLoad(s.ship, 0, 0, 0, 0);
@@ -632,13 +683,34 @@ public final class AircWorld {
 		}
 
 		double factor = AircConfig.waterWeight();
+		// (whether the pools' water levels were reckoned this tick: the lift below then takes them instead of solving them again)
+		boolean levels = false;
 		if (factor > 0 && s.water.totalWater(t) > 1.0e-3) {
 			// the water lies to the low side as the ship lies now; its weight and where its centroid is in the ship are told to the
 			// ship's own inducer, which puts them on the ship every physics step (and leaves a static ship alone)
-			AircHydro.floodWeight(t, s.water.water, pose, s.weightLevel, s.force);
+			if (s.weightEach.length != 4 * t.pools()) s.weightEach = new double[4 * t.pools()];
+			AircHydro.floodWeight(t, s.water.water, pose, s.weightLevel, s.force, s.weightEach);
+			levels = true;
 			double v = s.force.waterVol;
 			if (v > 0) s.loaded = VsPhysics.floodLoad(s.ship, DENSITY * GRAVITY * v * factor, s.force.waterMx / v + t.ox, s.force.waterMy / v + t.oy, s.force.waterMz / v + t.oz);
 		} else unload(s);
+		// The chambers' own buoyancy. VS floats a ship by its blocks alone: the air a hull shuts in counts for nothing, so a
+		// holed cabin cost a ship only the weight of the water in it ("a tonne feels too little": the user), which whatever
+		// keeps the ship up (floater blocks, a helm's factor) answers at once. Here every cubic metre of dry room under the
+		// sea pushes up, at that room's own centroid; flooded, that push is gone, on top of the water's weight.
+		if (AircConfig.chamberBuoyancy() && !Double.isNaN(s.seaY) && s.ship != null) {
+			if (tick - s.liftTick >= LIFT_EVERY || !(s.liftDensity > 0)) {
+				s.liftTick = tick;
+				s.liftDensity = liftDensity(s, t);
+			}
+			// (reckoned anew only when the ship has turned, risen or sunk, or its water changed, by more than a little: see AircLift)
+			s.lift.update(t, s.water.water, pose, levels ? s.weightLevel : null, levels ? s.weightEach : null, levels ? s.force.waterVol : s.water.totalWater(t));
+			double each = s.liftDensity * DENSITY * GRAVITY, v = s.lift.vol;
+			if (v > 1.0e-6) {
+				double cx = s.lift.mx / v, cy = s.lift.my / v, cz = s.lift.mz / v;
+				s.lifted = VsPhysics.airLift(s.ship, each * v, cx + t.ox, cy + t.oy, cz + t.oz, each * s.lift.area, s.lift.height + s.seaY, each * s.lift.room);
+			} else unlift(s);
+		} else unlift(s);
 		if ((s.unsent && tick - s.sentTick >= SEND_EVERY) || tick - s.sentTick >= SEND_IDLE) send(level, s, t, m);
 		if (s.unsaved && tick - s.savedTick >= SAVE_EVERY && level instanceof ServerLevel sl) save(sl, s);
 	}

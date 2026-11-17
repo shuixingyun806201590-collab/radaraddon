@@ -1,0 +1,14 @@
+#!/bin/bash
+# run.sh [test mod jar...]: one real-game run. game/mods = VS 2.3.0-beta.10 + KFF 4.11.0 + Create 0.5.1.j + the given jars;
+# fresh copy of worlds/flat into game/saves/$SAVE (default smoke); xvfb + llvmpipe; output in run.out, game/logs/latest.log.
+# env: SAVE, JVM_EXTRA (e.g. "-Dmy.test=1"), TIMEOUT (seconds, default 480)
+W=$(cd "$(dirname "$0")" && pwd)
+SAVE=${SAVE:-smoke}; export SAVE JVM_EXTRA
+rm -rf $W/game/mods && mkdir -p $W/game/mods $W/game/saves
+cp $W/dl/mods/valkyrienskies-120-2.3.0-beta.10.jar $W/dl/mods/kotlinforforge-4.11.0-all.jar $W/dl/mods/create-1.20.1-0.5.1.j.jar $W/game/mods/
+for j in "$@"; do cp "$j" $W/game/mods/; done
+rm -rf $W/game/screenshots
+rm -f $W/game/saves/$SAVE/session.lock
+start=$(date +%s)
+LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe timeout ${TIMEOUT:-480} xvfb-run -a -s "-screen 0 1280x720x24" bash $W/launch.sh > $W/run.out 2>&1
+echo "exit $? after $(( $(date +%s) - start )) s"

@@ -78,6 +78,7 @@ public class TrackLoopSound extends AbstractTickableSoundInstance {
 			vol = (float) TrackBeltSpeed.clatterVolume(state.speed);
 			pit = (float) TrackBeltSpeed.clatterPitch(state.speed);
 		}
+		if (state.giant) pit *= TrackDriveFx.GIANT_PITCH;   // GT-1 R6 巨型履带：同一套录音整体压低
 		volume = Mth.lerp(0.15f, volume, vol);
 		pitch = Mth.lerp(0.2f, pitch, pit);
 	}

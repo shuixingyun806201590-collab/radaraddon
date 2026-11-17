@@ -1,0 +1,299 @@
+CREWVS A0) driver villager bfc3834e-45c9-4e0e-a60c-538a33f386e7 sat=true
+CREWVS A0) gunner villager aee582b4-e50d-4406-b504-19c86d5b0bb1 sat=true
+CREWVS A0) commander villager 341b9ffc-355e-4641-a0c9-141a93194185 sat=true
+CREWVS A0) player sat=true seat id f7d512a8-e671-4727-8468-84e2cff57fd8
+CREWVS A) assembled VS ship 3; seats in the old world spots now: driver=Block{minecraft:air} gunner=Block{minecraft:air}
+CREWVS t=100 | driver alive=true hp=20.0 seat=-1, -59, 8 world=(-0.5,-58.5,8.5) | gunner alive=true hp=20.0 seat=0, -59, 8 world=(0.5,-58.5,8.5) | commander alive=true hp=20.0 seat=1, -59, 8 world=(1.5,-58.5,8.5) | player alive=true hp=20.0 seat=-1, -59, 9 world=(-0.5,-58.9,9.5)
+CREWVS t=120 | driver alive=true hp=20.0 seat=-28669953, -59, 12290056 world=(-0.5,-58.5,8.5) | gunner alive=true hp=20.0 seat=-28669952, -59, 12290056 world=(0.5,-58.5,8.5) | commander alive=true hp=20.0 seat=-28669951, -59, 12290056 world=(1.5,-58.5,8.5) | player alive=true hp=20.0 seat=-28669953, -59, 12290057 world=(-0.5,-58.9,9.5)
+CREWVS DIAG t=240 live=4 | driver removed=false shipAt=3 goneAt=-1 block=Block{radaraddon:crew_seat_driver} | gunner removed=false shipAt=3 goneAt=-1 block=Block{radaraddon:crew_seat_gunner} | commander removed=false shipAt=3 goneAt=-1 block=Block{radaraddon:crew_seat_commander} | player removed=false shipAt=3 goneAt=-1 block=Block{radaraddon:crew_seat_driver}
+CREWVS 8d control) unseated villager with head in stone for 200 t: hp 20.0 -> 0.0 alive=false
+CREWVS 8d) gunner under stone for 200 t: hp 20.0 -> 20.0
+CREWVS B) relocated 22 blocks back to the world (same world spots); deleting the ship in the same tick
+CREWVS B) deleted ship 3 (end)
+CREWVS DIAG t=260 live=4 | driver removed=false shipAt=null goneAt=284 block=Block{minecraft:air} | gunner removed=false shipAt=null goneAt=284 block=Block{minecraft:air} | commander removed=false shipAt=null goneAt=284 block=Block{minecraft:air} | player removed=false shipAt=null goneAt=284 block=Block{minecraft:air}
+CREWVS t=280 | driver alive=true hp=20.0 seat=-1, -59, 8 world=(-0.5,-58.5,8.5) | gunner alive=true hp=20.0 seat=0, -59, 8 world=(0.5,-58.5,8.5) | commander alive=true hp=20.0 seat=1, -59, 8 world=(1.5,-58.5,8.5) | player alive=true hp=20.0 seat=-1, -59, 9 world=(-0.5,-58.9,9.5)
+CREWVS DIAG t=280 live=4 | driver removed=false shipAt=null goneAt=-1 block=Block{radaraddon:crew_seat_driver} | gunner removed=false shipAt=null goneAt=-1 block=Block{radaraddon:crew_seat_gunner} | commander removed=false shipAt=null goneAt=-1 block=Block{radaraddon:crew_seat_commander} | player removed=false shipAt=null goneAt=-1 block=Block{radaraddon:crew_seat_driver}
+CREWVS t=300 | driver alive=true hp=20.0 seat=-1, -59, 8 world=(-0.5,-58.5,8.5) | gunner alive=true hp=20.0 seat=0, -59, 8 world=(0.5,-58.5,8.5) | commander alive=true hp=20.0 seat=1, -59, 8 world=(1.5,-58.5,8.5) | player alive=true hp=20.0 seat=-1, -59, 9 world=(-0.5,-58.9,9.5)
+CREWVS DIAG t=300 live=4 | driver removed=false shipAt=null goneAt=-1 block=Block{radaraddon:crew_seat_driver} | gunner removed=false shipAt=null goneAt=-1 block=Block{radaraddon:crew_seat_gunner} | commander removed=false shipAt=null goneAt=-1 block=Block{radaraddon:crew_seat_commander} | player removed=false shipAt=null goneAt=-1 block=Block{radaraddon:crew_seat_driver}
+CREWVS DIAG t=320 live=4 | driver removed=false shipAt=null goneAt=-1 block=Block{radaraddon:crew_seat_driver} | gunner removed=false shipAt=null goneAt=-1 block=Block{radaraddon:crew_seat_gunner} | commander removed=false shipAt=null goneAt=-1 block=Block{radaraddon:crew_seat_commander} | player removed=false shipAt=null goneAt=-1 block=Block{radaraddon:crew_seat_driver}
+CREWVS C) setting the driver seat at -1, -59, 8 to air
+CREWVS D) re-assembled VS ship 4
+CREWVS D) deleted ship 4 (end)
+CREWVS t=500 | driver alive=false hp=0.0 seat=none world=(-0.5,-59.0,8.5) | gunner alive=true hp=20.0 seat=-28665856, -59, 12290056 world=(0.5,-58.5,8.5) | commander alive=true hp=20.0 seat=-28665855, -59, 12290056 world=(1.5,-58.5,8.5) | player alive=true hp=20.0 seat=-28665857, -59, 12290057 world=(-0.5,-58.9,9.5)
+CREWVS t=600 | driver alive=false hp=0.0 seat=none world=(-0.5,-59.0,8.5) | gunner alive=true hp=20.0 seat=none world=(1.5,-60.0,8.5) | commander alive=true hp=20.0 seat=none world=(1.6,-60.0,9.9) | player alive=true hp=20.0 seat=none world=(-0.5,-60.0,9.5)
+CREWVS COST) CrewSeatTicker average 98.2 us per call
+CREWVS END
+: [CREW] sat bfc3834e-45c9-4e0e-a60c-538a33f386e7 on seat f116de2d-efb8-4280-8e92-40a6bd9b677f at -1, -59, 8
+: [CREW] sat aee582b4-e50d-4406-b504-19c86d5b0bb1 on seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 at 0, -59, 8
+: [CREW] sat 341b9ffc-355e-4641-a0c9-141a93194185 on seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 at 1, -59, 8
+: [CREW] sat 00000000-0000-0000-0000-000000000001 on seat f7d512a8-e671-4727-8468-84e2cff57fd8 at -1, -59, 9
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 moved -1, -59, 9 -> -28669953, -59, 12290057, riders follow (1)
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 moved 1, -59, 8 -> -28669951, -59, 12290056, riders follow (1)
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 moved 0, -59, 8 -> -28669952, -59, 12290056, riders follow (1)
+: [CREW] seat f116de2d-efb8-4280-8e92-40a6bd9b677f moved -1, -59, 8 -> -28669953, -59, 12290056, riders follow (1)
+: [CREW] ship 3 deleted: seat f116de2d-efb8-4280-8e92-40a6bd9b677f and 1 rider(s) moved out of the shipyard to (-0.5, -58.7, 8.5)
+: [CREW] ship 3 deleted: seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 and 1 rider(s) moved out of the shipyard to (0.5, -58.7, 8.5)
+: [CREW] ship 3 deleted: seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 and 1 rider(s) moved out of the shipyard to (1.5, -58.7, 8.5)
+: [CREW] ship 3 deleted: seat f7d512a8-e671-4727-8468-84e2cff57fd8 and 1 rider(s) moved out of the shipyard to (-0.5, -58.7, 9.5)
+: [CREW] seat f116de2d-efb8-4280-8e92-40a6bd9b677f ship-gone check: footing 3, 1 candidate(s), action 1
+: [CREW] seat f116de2d-efb8-4280-8e92-40a6bd9b677f moved -28669953, -59, 12290056 -> -1, -59, 8, riders follow (1)
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 1 candidate(s), action 1
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 moved -28669952, -59, 12290056 -> 0, -59, 8, riders follow (1)
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 1 candidate(s), action 1
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 moved -28669951, -59, 12290056 -> 1, -59, 8, riders follow (1)
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 1 candidate(s), action 1
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 moved -28669953, -59, 12290057 -> -1, -59, 9, riders follow (1)
+: [CREW] seat f116de2d-efb8-4280-8e92-40a6bd9b677f missing at -1, -59, 8 (miss 1)
+: [CREW] rider bfc3834e-45c9-4e0e-a60c-538a33f386e7 dies: seat f116de2d-efb8-4280-8e92-40a6bd9b677f gone (seat gone, 2 checks)
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 moved -1, -59, 9 -> -28665857, -59, 12290057, riders follow (1)
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 moved 1, -59, 8 -> -28665855, -59, 12290056, riders follow (1)
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 moved 0, -59, 8 -> -28665856, -59, 12290056, riders follow (1)
+: [CREW] ship 4 deleted: seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 and 1 rider(s) moved out of the shipyard to (0.5, -58.7, 8.5)
+: [CREW] ship 4 deleted: seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 and 1 rider(s) moved out of the shipyard to (1.5, -58.7, 8.5)
+: [CREW] ship 4 deleted: seat f7d512a8-e671-4727-8468-84e2cff57fd8 and 1 rider(s) moved out of the shipyard to (-0.5, -58.7, 9.5)
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 5
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83 ship-gone check: footing 3, 0 candidate(s), action 4
+: [CREW] seat 3d8f6bcd-ad57-407b-8b87-6c25e5979c83: ship gone and no seat came back: riders get off alive at (0.5, -58.7, 8.5)
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951 ship-gone check: footing 3, 0 candidate(s), action 4
+: [CREW] seat 6579f890-f7bf-4db4-b7b6-c1172c11b951: ship gone and no seat came back: riders get off alive at (1.5, -58.7, 8.5)
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8 ship-gone check: footing 3, 0 candidate(s), action 4
+: [CREW] seat f7d512a8-e671-4727-8468-84e2cff57fd8: ship gone and no seat came back: riders get off alive at (-0.5, -58.7, 9.5)

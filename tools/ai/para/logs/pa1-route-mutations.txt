@@ -1,0 +1,16 @@
+KILLED door-is-wall
+KILLED ladder-not-vertical
+KILLED step-two-high
+KILLED roof-walkable
+KILLED mid-ladder-walkable
+KILLED entry-ignores-roof
+KILLED diagonal-moves
+KILLED detour-edge-midpoints
+KILLED slab-walkable
+KILLED seat-walkable
+KILLED no-node-budget
+KILLED trapdoor-not-opened
+KILLED spawn-cap-off-by-one
+KILLED detour-long-way
+KILLED no-headroom-on-step
+MUTATIONS killed=15/15

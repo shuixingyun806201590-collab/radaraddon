@@ -1,0 +1,29 @@
+package com.yourname.radaraddon.selftest;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+/** Container drivers' one client-side hook (top-level): screenshots for the demo, closes the client when a driver is done. */
+@Mod.EventBusSubscriber(modid = "radaraddon", value = Dist.CLIENT)
+public final class CrewTestClient {
+    private CrewTestClient() {}
+
+    @SubscribeEvent
+    public static void onClientTick(TickEvent.ClientTickEvent e) {
+        if (e.phase != TickEvent.Phase.END) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (CrewDemoTest.on()) {
+            mc.options.hideGui = true;
+            String name = CrewDemoTest.shot;
+            if (name != null) {
+                CrewDemoTest.shot = null;
+                Screenshot.grab(mc.gameDirectory, name + ".png", mc.getMainRenderTarget(), c -> CrewDemoTest.say("shot " + name + ": " + c.getString()));
+            }
+        }
+        if (CrewVsTest.stopped || CrewP1Test.stopped || CrewDemoTest.stopped || CrewReviewTest.stopped) mc.stop();
+    }
+}

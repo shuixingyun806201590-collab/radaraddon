@@ -1,0 +1,3 @@
+package com.yourname.radaraddon.campaign;
+/** Self-test stand-in: no campaign bases. */
+public final class CampaignBases { public static Object at(net.minecraft.world.level.Level w, net.minecraft.core.BlockPos p) { return null; } }

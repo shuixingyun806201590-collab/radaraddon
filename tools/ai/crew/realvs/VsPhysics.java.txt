@@ -1,0 +1,89 @@
+package com.yourname.radaraddon.vs2;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3d;
+import org.joml.Vector3dc;
+import org.joml.primitives.AABBdc;
+import org.valkyrienskies.core.api.ships.Ship;
+import org.valkyrienskies.mod.common.VSGameUtilsKt;
+
+/** CREW-P1 spike: the facade methods the crew glue uses, answered with VS's own API (the real facade goes through reflection). */
+public final class VsPhysics {
+    private VsPhysics() {}
+
+    public static Object shipAt(Level level, BlockPos pos) {
+        return level == null || pos == null ? null : VSGameUtilsKt.getShipManagingPos(level, pos);
+    }
+
+    public static Vec3 pointToWorld(Object ship, Vec3 local, boolean render) {
+        if (!(ship instanceof Ship s) || local == null) return null;
+        Vector3d v = s.getTransform().getShipToWorld().transformPosition(new Vector3d(local.x, local.y, local.z));
+        return new Vec3(v.x, v.y, v.z);
+    }
+
+    public static AABB worldBounds(Object ship) {
+        if (!(ship instanceof Ship s)) return null;
+        AABBdc b = s.getWorldAABB();
+        return new AABB(b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ());
+    }
+
+    public static long shipId(Object ship) {
+        return ship instanceof Ship s ? s.getId() : 0;
+    }
+
+    private static final java.util.List<java.util.function.Consumer<Object>> DELETING = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    public static void onShipDeleting(java.util.function.Consumer<Object> l) {
+        if (l != null) DELETING.add(l);
+    }
+
+    /** Same entry as the real facade; -Dcrew.nohook=true turns the hook off (r4 review 3: "run D with the hook off"). */
+    public static void shipDeleting(Object ship) {
+        org.slf4j.LoggerFactory.getLogger("radaraddon").info("CREWVS-DIAG hook shipDeleting({}) listeners={} nohook={}", shipId(ship), DELETING.size(), Boolean.getBoolean("crew.nohook"));
+        if (ship == null || Boolean.getBoolean("crew.nohook")) return;
+        for (java.util.function.Consumer<Object> l : DELETING) {
+            try {
+                l.accept(ship);
+            } catch (RuntimeException e) {
+                org.slf4j.LoggerFactory.getLogger("radaraddon").warn("[VsPhysics] a listener of ship {} being deleted failed", shipId(ship), e);
+            }
+        }
+    }
+
+    public static void onShipPooled(java.util.function.LongConsumer l) {
+    }
+
+    private static volatile Boolean deleteHookInstalled;
+
+    /** Same as the real facade (reflection on VS's ship world for the merged handler); -Dcrew.nohook=true reports false. */
+    public static boolean deleteHookInstalled() {
+        if (Boolean.getBoolean("crew.nohook")) return false;
+        Boolean b = deleteHookInstalled;
+        if (b != null) return b;
+        boolean found = false;
+        try {
+            Class<?> c = Class.forName("org.valkyrienskies.core.impl.game.ships.ShipObjectServerWorld", false, VsPhysics.class.getClassLoader());
+            for (java.lang.reflect.Method m : c.getDeclaredMethods()) if (m.getName().endsWith("radar$beforeDelete")) { found = true; break; }
+        } catch (ReflectiveOperationException | LinkageError e) {
+            org.slf4j.LoggerFactory.getLogger("radaraddon").warn("[VsPhysics] cannot look for the ship-delete hook: {}", e.toString());
+        }
+        org.slf4j.LoggerFactory.getLogger("radaraddon").info("[VsPhysics] ship-delete hook installed: {}", found);
+        deleteHookInstalled = found;
+        return found;
+    }
+
+    public static AABB localBounds(Object ship) {
+        if (!(ship instanceof Ship s) || s.getShipAABB() == null) return null;
+        org.joml.primitives.AABBic b = s.getShipAABB();
+        return new AABB(b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ());
+    }
+
+    public static Vec3 linearVelocity(Object ship) {
+        if (!(ship instanceof Ship s)) return Vec3.ZERO;
+        Vector3dc v = s.getVelocity();
+        return new Vec3(v.x(), v.y(), v.z());
+    }
+}

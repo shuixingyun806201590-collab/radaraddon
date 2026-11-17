@@ -1,0 +1,43 @@
+package com.yourname.radaraddon.vs2;
+
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
+
+/**
+ * Self-test stand-in: isLiveMinecraftLevel (copied from the real class) and, for the walker's feet (VsFootInducer),
+ * asLoadedServerShip on VS's own API (the real one: the ship itself when loaded, else the loaded ship with its id).
+ */
+public final class VS2ReflectionHelper {
+	private VS2ReflectionHelper() {}
+
+	public static Object asLoadedServerShip(Object ship) {
+		if (ship instanceof org.valkyrienskies.core.api.ships.LoadedServerShip) {
+			return ship;
+		}
+		if (!(ship instanceof org.valkyrienskies.core.api.ships.Ship s)) {
+			return null;
+		}
+		net.minecraft.server.MinecraftServer server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+		if (server == null) {
+			return null;
+		}
+		for (ServerLevel level : server.getAllLevels()) {
+			Object found = org.valkyrienskies.mod.common.VSGameUtilsKt.getShipObjectWorld(level).getLoadedShips().getById(s.getId());
+			if (found != null) {
+				return found;
+			}
+		}
+		return null;
+	}
+
+	public static boolean isLiveMinecraftLevel(Level level) {
+		if (level == null) {
+			return false;
+		}
+		if (level instanceof ServerLevel) {
+			return true;
+		}
+		String n = level.getClass().getName();
+		return "net.minecraft.client.multiplayer.ClientLevel".equals(n);
+	}
+}

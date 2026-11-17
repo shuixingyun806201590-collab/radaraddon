@@ -1,0 +1,841 @@
+#!/usr/bin/env python3
+"""LIMB-1 mechanical limb prototype (user 11-16 「先大概做一条 手指结构 3 个关节 4 段（每段一个方块） 要能上下弯曲 也能支持小幅度左右动」)
+and LIMB-2 hinges 1x1 / 2x2 / 3x3 / 5x5 (user 11-16 「1x1面积和2x2面积3x3面积 5x5面积的铰链 模型也要反复叠戴」).
+
+The real LimbChain / LimbKinematics / LimbJoints (with the flat crane's CraneRigMath / CraneRigServo they use) through
+javac: the finger layout and its errors, forward kinematics in all four facings (rest = as built, bending up / down,
+curling, small sideways turn, segment lengths kept, every child carried by its parent, limits), the joint table (limits,
+speed, redstone mapping). Mutants of the kinematics must be caught. Source checks of the game wiring (crane part entity
+owner hook, assembly order, tick order, sync, registration, assets, lang, top-level types).
+Run: python tools/ai/test_limb.py [--jdk <JDK>]
+"""
+import json
+import math
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+J = ROOT / "src/main/java/com/yourname/radaraddon"
+RES = ROOT / "src/main/resources"
+PURE = ["limb/LimbChain.java", "limb/LimbCells.java", "limb/LimbLineCells.java", "limb/LimbHingeShape.java",
+        "limb/LimbKinematics.java", "limb/LimbJoints.java", "crane/rig/CraneRigMath.java",
+        "crane/rig/CraneRigServo.java", "crane/rig/CraneRigLayout.java", "crane/CraneHoistMath.java", "crane/TelescopicBoomMath.java"]
+PASS = FAIL = 0
+
+
+def check(cond, msg):
+    global PASS, FAIL
+    if cond:
+        PASS += 1
+    else:
+        FAIL += 1
+        print("FAIL", msg)
+
+
+HARNESS = r'''
+package com.yourname.radaraddon.limb;
+
+import com.yourname.radaraddon.crane.rig.CraneRigServo;
+import java.util.Arrays;
+
+public class LimbHarness {
+ static void p(String k, double[] v) { StringBuilder sb = new StringBuilder("V " + k); for (double d : v) sb.append(' ').append(d); System.out.println(sb); }
+ static final class Table implements LimbCells {
+  final java.util.Map<String, int[]> m = new java.util.HashMap<>();
+  static String key(int k, int a, int b) { return k + "," + a + "," + b; }
+  Table block(int k, int a, int b) { m.put(key(k, a, b), new int[] {LimbChain.BLOCK}); return this; }
+  Table slab(int k, int a0, int b0, int n) { for (int a = 0; a < n; a++) for (int b = 0; b < n; b++) block(k, a0 + a, b0 + b); return this; }
+  Table cube(int k0, int a0, int b0, int n, int kind) {
+   for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) for (int l = 0; l < n; l++) m.put(key(k0 + i, a0 + j, b0 + l), new int[] {kind, n, i, j, l});
+   return this;
+  }
+  Table hinge(int k0, int a0, int b0, int n) { return cube(k0, a0, b0, n, LimbChain.JOINT); }
+  public int kind(int k, int a, int b) { int[] v = m.get(key(k, a, b)); return v == null ? LimbChain.END : v[0]; }
+  public int[] hinge(int k, int a, int b) { int[] v = m.get(key(k, a, b)); return v != null && v.length == 5 ? new int[] {v[1], v[2], v[3], v[4]} : null; }
+ }
+ static void chain3(String k, Table t) {
+  LimbChain c = LimbChain.parse(t);
+  StringBuilder h = new StringBuilder(), n = new StringBuilder();
+  for (int[] x : c.hinges) h.append(h.length() == 0 ? "" : ";").append(x[0]).append('/').append(x[1]).append('/').append(x[2]).append('/').append(x[3]);
+  for (int[][] x : c.cells) n.append(n.length() == 0 ? "" : ",").append(x.length);
+  System.out.println("H " + k + " " + c.error + " " + c.errorAt + " h=" + h + " n=" + n + " f=" + Arrays.toString(c.fixed).replace(" ", ""));
+ }
+ static void kin3(String k, int f, int[][] hs, double[] v) {
+  double[][] pose = LimbKinematics.solve(f, hs, v);
+  p(k + "_v", v);
+  for (int j = 0; j < hs.length; j++) {
+   p(k + "_piv" + j, LimbKinematics.pivot(f, hs[j]));
+   int[] a = LimbKinematics.anchorCell(f, hs[j]);
+   p(k + "_anc" + j, new double[] {a[0], a[1], a[2]});
+   p(k + "_pose" + j, pose[j]);
+   int n = hs[j][3];
+   // the cube's 8 corners and a point one cell past it on the line, in rest coordinates relative to the base corner
+   double[] fw = LimbKinematics.forward(f), rt = LimbKinematics.right(f);
+   StringBuilder sb = new StringBuilder();
+   double[] out = new double[27];
+   int o = 0;
+   for (int c = 0; c < 9; c++) {
+    double kk = c == 8 ? hs[j][0] + n + 0.5 : hs[j][0] + ((c & 1) == 0 ? 0 : n), aa = c == 8 ? 0.5 : hs[j][1] + ((c & 2) == 0 ? 0 : n);
+    double bb = c == 8 ? 0.5 : hs[j][2] + ((c & 4) == 0 ? 0 : n);
+    // limb (k, a, b) of a point -> base-corner coordinates: the base's cell spans k, a, b in [0, 1)
+    double x = 0.5 + fw[0] * (kk - 0.5) + rt[0] * (aa - 0.5), y = bb, z = 0.5 + fw[2] * (kk - 0.5) + rt[2] * (aa - 0.5);
+    double[] w = LimbKinematics.carry(pose, hs, f, j, x, y, z);
+    out[o++] = w[0]; out[o++] = w[1]; out[o++] = w[2];
+   }
+   p(k + "_car" + j, out);
+  }
+ }
+ static long sum(java.util.BitSet b) { long s = 0; for (int i = b.nextSetBit(0); i >= 0; i = b.nextSetBit(i + 1)) s = (s + (long) (i + 1) * (i % 97 + 1)) % 2147483647L; return s; }
+ static void chain(String k, int... cells) {
+  LimbChain c = LimbChain.parse(cells);
+  StringBuilder sb = new StringBuilder("C " + k + " " + c.error + " " + c.errorAt + " j=" + Arrays.toString(c.joints).replace(" ", "") + " f=" + Arrays.toString(c.fixed).replace(" ", ""));
+  for (int[] s : c.segments) sb.append(" s=").append(Arrays.toString(s).replace(" ", ""));
+  System.out.println(sb);
+ }
+ public static void main(String[] a) {
+  int B = LimbChain.BLOCK, Jt = LimbChain.JOINT, E = LimbChain.END, X = LimbChain.BAD_JOINT;
+  chain("finger", B, Jt, B, Jt, B, Jt, B, E);
+  chain("bare", Jt, B, Jt, B, Jt, B);
+  chain("long_seg", B, B, Jt, B, B, Jt, B);
+  chain("end_mid", B, Jt, B, E, Jt, B);
+  chain("nojoint", B, B, B);
+  chain("axis", B, Jt, B, X, B);
+  chain("many", Jt, Jt, Jt, Jt, Jt, Jt, Jt);
+  int[] longc = new int[LimbChain.MAX_CELLS + 1]; Arrays.fill(longc, B); longc[2] = Jt;
+  chain("toolong", longc);
+  int[] max = new int[LimbChain.MAX_CELLS + 1]; Arrays.fill(max, B); max[2] = Jt; max[LimbChain.MAX_CELLS] = E;
+  chain("maxlen", max);
+  chain3("t3", new Table().block(1, 0, 0).hinge(2, -1, -1, 3).slab(5, -1, -1, 3).slab(6, -1, -1, 3).hinge(7, -1, -1, 3).slab(10, -1, -1, 3));
+  chain3("t2", new Table().hinge(1, 0, 0, 2).slab(3, 0, 0, 2).hinge(4, -1, 0, 2).slab(6, -1, 0, 2));
+  chain3("taper", new Table().block(1, 0, 0).hinge(2, -2, -2, 5).slab(7, -2, -2, 5).hinge(8, -1, -1, 3).slab(11, -1, -1, 3).hinge(12, 0, 0, 1).block(13, 0, 0));
+  chain3("stray", new Table().block(1, 0, 0).hinge(2, -1, -1, 3).slab(5, -1, -1, 3).block(5, 2, 0).block(6, 0, 0));
+  chain3("gap", new Table().block(1, 0, 0).hinge(2, -1, -1, 3).slab(5, -1, -1, 3).slab(7, -1, -1, 3));
+  Table br = new Table().block(1, 0, 0).hinge(2, -1, -1, 3).slab(5, -1, -1, 3); br.m.remove(Table.key(3, 1, 1));
+  chain3("broken", br);
+  chain3("badface", new Table().block(1, 0, 0).cube(2, -1, -1, 3, LimbChain.BAD_JOINT).slab(5, -1, -1, 3));
+  chain3("offline", new Table().block(1, 0, 0).hinge(2, -1, -1, 3).slab(5, -1, -1, 3).block(6, 0, 0).hinge(6, 1, 1, 1));
+  Table cr = new Table().block(1, 0, 0).hinge(2, -1, -1, 3); cr.m.put(Table.key(2, 0, 0), new int[] {LimbChain.JOINT, 3, 1, 1, 1});
+  chain3("corrupt", cr);
+  Table l5 = new Table().hinge(1, -2, -2, 5); for (int k = 6; k <= 80; k++) l5.slab(k, -2, -2, 5);
+  chain3("long5", l5);
+  Table t5 = new Table().hinge(1, -2, -2, 5); for (int k = 6; k <= 81; k++) t5.slab(k, -2, -2, 5);
+  chain3("toolong5", t5);
+  int[][] e2 = {{1, 0, 0, 2}, {4, -1, 0, 2}, {7, 0, -1, 2}}, tp = {{2, -2, -2, 5}, {8, -1, -1, 3}, {12, 0, 0, 1}}, o3 = {{3, -1, -1, 3}, {7, -1, -1, 3}};
+  for (int f = 0; f < 4; f++) {
+   java.util.Random rnd = new java.util.Random(31 + f);
+   for (int t = 0; t < 8; t++) {
+    double[] v = new double[6];
+    for (int i = 0; t > 0 && i < 6; i++) v[i] = (rnd.nextDouble() * 2 - 1) * (i % 2 == 0 ? 90 : 20);
+    kin3("e2_" + f + "_" + t, f, e2, v);
+    kin3("tp_" + f + "_" + t, f, tp, v);
+    kin3("o3_" + f + "_" + t, f, o3, v);
+   }
+  }
+  // hinge shape: the material at sample points, and every cell's voxels in every facing (16 per side)
+  for (int n : LimbHingeShape.SIZES) {
+   StringBuilder sb = new StringBuilder("M " + n + " ");
+   for (double x = -0.05; x <= n + 0.05; x += 0.37) for (double y = -0.05; y <= n + 0.05; y += 0.29) for (double z = -0.05; z <= n + 0.05; z += 0.31) sb.append(LimbHingeShape.material(n, x, y, z));
+   System.out.println(sb);
+   for (int f = 0; f < 4; f++) for (int c = 0; c < LimbHingeShape.cells(n); c++) {
+    java.util.BitSet b = LimbHingeShape.voxels(n, f, c, 16);
+    System.out.println("X " + n + " " + f + " " + c + " " + b.cardinality() + " " + sum(b));
+   }
+  }
+  int[] js = {2, 4, 6};
+  for (int f = 0; f < 4; f++) {
+   p("fwd" + f, LimbKinematics.forward(f));
+   p("right" + f, LimbKinematics.right(f));
+   double[][] r = LimbKinematics.rest(f, js);
+   for (int j = 0; j < 3; j++) p("rest" + f + "_" + j, r[j]);
+   double[][] up = LimbKinematics.solve(f, js, new double[] {90, 0});
+   for (int j = 0; j < 3; j++) p("up" + f + "_" + j, up[j]);
+   double[][] curl = LimbKinematics.solve(f, js, new double[] {-90, 0, -90, 0, -90, 0});
+   for (int j = 0; j < 3; j++) p("curl" + f + "_" + j, curl[j]);
+   double[][] yaw = LimbKinematics.solve(f, js, new double[] {0, 20});
+   for (int j = 0; j < 3; j++) p("yaw" + f + "_" + j, yaw[j]);
+   double[][] lim = LimbKinematics.solve(f, js, new double[] {120, 50, -200, -50});
+   double[][] at = LimbKinematics.solve(f, js, new double[] {90, 20, -90, -20});
+   for (int j = 0; j < 3; j++) { p("lim" + f + "_" + j, lim[j]); p("atlim" + f + "_" + j, at[j]); }
+   java.util.Random rnd = new java.util.Random(7 + f);
+   for (int t = 0; t < 20; t++) {
+    double[] v = new double[6];
+    for (int i = 0; i < 6; i++) v[i] = (rnd.nextDouble() * 2 - 1) * (i % 2 == 0 ? 90 : 20);
+    double[][] s = LimbKinematics.solve(f, js, v);
+    for (int j = 0; j < 3; j++) p("rnd" + f + "_" + t + "_" + j, s[j]);
+    // the next pivot (rest centre of joint j + 1) carried by segment j
+    for (int j = 0; j + 1 < 3; j++) {
+     double[] fw = LimbKinematics.forward(f);
+     p("carry" + f + "_" + t + "_" + j, LimbKinematics.carry(s, js, f, j, 0.5 + fw[0] * js[j + 1], 0.5, 0.5 + fw[2] * js[j + 1]));
+    }
+   }
+  }
+  // joint table
+  CraneRigServo s = LimbJoints.fresh(3);
+  double[] lims = new double[s.size() * 2];
+  for (int i = 0; i < s.size(); i++) { lims[2 * i] = s.min(i); lims[2 * i + 1] = s.max(i); }
+  p("lims", lims);
+  p("speed", new double[] {s.speed(0), s.speed(1), s.size()});
+  p("clamp", new double[] {s.setTarget(0, 200), s.setTarget(1, -50), s.setTarget(2, -95), s.setTarget(3, 7)});
+  int ticks = 0;
+  while (s.moving() && ticks < 1000) { s.step(); ticks++; }
+  p("run", new double[] {ticks, s.value(0), s.value(1), s.value(2), s.value(3)});
+  p("red", new double[] {LimbJoints.pitchFromRedstone(15, 0), LimbJoints.pitchFromRedstone(0, 15), LimbJoints.pitchFromRedstone(7, 7),
+    LimbJoints.pitchFromRedstone(20, -3), LimbJoints.yawFromRedstone(15, 0), LimbJoints.yawFromRedstone(0, 15), LimbJoints.yawFromRedstone(15, 15)});
+  CraneRigServo t = LimbJoints.fresh(3);
+  LimbJoints.all(t, 60, -20);
+  p("all", new double[] {t.target(0), t.target(1), t.target(2), t.target(3), t.target(4), t.target(5)});
+ }
+}
+'''
+
+
+def run_harness(javac, java, srcs):
+    with tempfile.TemporaryDirectory(prefix="radar-limb-") as d:
+        files = []
+        for rel, text in dict(srcs, **{"limb/LimbHarness.java": HARNESS}).items():
+            p = Path(d, "src", rel)
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(text, encoding="utf-8")
+            files.append(str(p))
+        out = Path(d, "out")
+        r = subprocess.run([javac, "-encoding", "UTF-8", "-nowarn", "-d", str(out), *files], capture_output=True, text=True)
+        if r.returncode:
+            return None, r.stdout + r.stderr
+        r = subprocess.run([java, "-cp", str(out), "com.yourname.radaraddon.limb.LimbHarness"], capture_output=True, text=True)
+        if r.returncode:
+            return None, r.stdout + r.stderr
+        return r.stdout, ""
+
+
+def parse(out):
+    V, C = {}, {}
+    for line in out.splitlines():
+        if line.startswith("H "):
+            f = line.split()
+            C["H:" + f[1]] = {"err": int(f[2]), "at": int(f[3]), "h": f[4][2:], "n": f[5][2:], "f": f[6][2:]}
+        elif line.startswith("M "):
+            f = line.split()
+            C["M:" + f[1]] = f[2]
+        elif line.startswith("X "):
+            f = line.split()
+            C[("X", int(f[1]), int(f[2]), int(f[3]))] = (int(f[4]), int(f[5]))
+        elif line.startswith("V "):
+            f = line.split()
+            V[f[1]] = [float(x) for x in f[2:]]
+        elif line.startswith("C "):
+            f = line.split()
+            C[f[1]] = {"err": int(f[2]), "at": int(f[3]), "j": f[4][2:], "f": f[5][2:], "s": [x[2:] for x in f[6:]]}
+    return V, C
+
+
+def close(a, b, eps=1e-6):
+    return len(a) == len(b) and all(abs(x - y) <= eps for x, y in zip(a, b))
+
+
+def add(a, b, k=1.0):
+    return [x + k * y for x, y in zip(a, b)]
+
+
+def kin_checks(V, label=""):
+    """Kinematics gates; returns how many failed (mutants must fail some)."""
+    bad = []
+
+    def c(ok, msg):
+        if not ok:
+            bad.append(msg)
+    up = [0.0, 1.0, 0.0]
+    js = [2, 4, 6]
+    for f in range(4):
+        fw, rt = V[f"fwd{f}"], V[f"right{f}"]
+        c(close(rt, [fw[1] * up[2] - fw[2] * up[1], fw[2] * up[0] - fw[0] * up[2], fw[0] * up[1] - fw[1] * up[0]]), f"right = forward x up (facing {f})")
+        pivot0 = [fw[0] * js[0], 0.0, fw[2] * js[0]]   # anchor of joint 0 (pivot - 0.5, relative to the base corner)
+        for j in range(3):
+            r = V[f"rest{f}_{j}"]
+            c(close(r[:3], [fw[0] * js[j], 0.0, fw[2] * js[j]]) and close(r[3:], [1, 0, 0, 0]), f"rest: part {j} where it was built, not turned (facing {f})")
+        # joint 0 at +90: the rest of the finger points straight up from joint 0
+        u = V[f"up{f}_1"]
+        c(close(u[:3], add(pivot0, up, 2.0)), f"pitch +90 at joint 0: joint 1 two blocks above joint 0 (facing {f})")
+        c(close(V[f"up{f}_2"][:3], add(pivot0, up, 4.0)), f"pitch +90 at joint 0: joint 2 four blocks above (facing {f})")
+        # all three at -90: down, then back toward the base, then up (a curl)
+        c(close(V[f"curl{f}_0"][:3], pivot0), f"curl: joint 0 does not move (facing {f})")
+        j1 = add(pivot0, up, -2.0)
+        c(close(V[f"curl{f}_1"][:3], j1), f"curl: joint 1 two below joint 0 (facing {f})")
+        j2 = add(j1, fw, -2.0)
+        c(close(V[f"curl{f}_2"][:3], j2), f"curl: joint 2 two back toward the base from joint 1 (facing {f})")
+        # yaw +20 at joint 0: the next joint swings right
+        a = math.radians(20)
+        y1 = add(pivot0, add([x * math.cos(a) for x in fw], [x * math.sin(a) for x in rt]), 2.0)
+        c(close(V[f"yaw{f}_1"][:3], y1), f"yaw +20 at joint 0: joint 1 swings 20 deg to the right (facing {f})")
+        # limits: past them = at them
+        for j in range(3):
+            c(close(V[f"lim{f}_{j}"], V[f"atlim{f}_{j}"]), f"limits: pitch / yaw past +-90 / +-20 act as at the limit (facing {f}, part {j})")
+        for t in range(20):
+            for j in range(3):
+                s = V[f"rnd{f}_{t}_{j}"]
+                c(abs(math.sqrt(sum(x * x for x in s[3:])) - 1.0) < 1e-9, f"unit quaternion (facing {f})")
+            for j in range(2):
+                a0, a1 = V[f"rnd{f}_{t}_{j}"][:3], V[f"rnd{f}_{t}_{j + 1}"][:3]
+                c(abs(math.dist(a0, a1) - (js[j + 1] - js[j])) < 1e-9, f"segment length kept (facing {f}, part {j})")
+                car = V[f"carry{f}_{t}_{j}"]
+                c(close([x - 0.5 for x in car], a1, 1e-9), f"joint {j + 1} is where segment {j} carries it (facing {f})")
+    return bad
+
+
+def rotm(ax, deg):
+    a = math.radians(deg)
+    c, sn, t = math.cos(a), math.sin(a), 1 - math.cos(a)
+    x, y, z = ax
+    return [[t * x * x + c, t * x * y - sn * z, t * x * z + sn * y], [t * x * y + sn * z, t * y * y + c, t * y * z - sn * x],
+            [t * x * z - sn * y, t * y * z + sn * x, t * z * z + c]]
+
+
+def mm(a, b):
+    return [[sum(a[i][k] * b[k][j] for k in range(3)) for j in range(3)] for i in range(3)]
+
+
+def mv(m, v):
+    return [sum(m[i][k] * v[k] for k in range(3)) for i in range(3)]
+
+
+def limb_point(fw, rt, K, A, B):
+    """Limb coordinates (K along, A right, B up; the base's cell spans [0, 1)) -> relative to the base block's corner."""
+    return [0.5 + fw[0] * (K - 0.5) + rt[0] * (A - 0.5), B, 0.5 + fw[2] * (K - 0.5) + rt[2] * (A - 0.5)]
+
+
+def fk_spec(facing, hinges, v, pts):
+    """Independent forward kinematics (matrices): rest point x of segment j -> W_j + R_j (x - P_j)."""
+    fw = [[0, 0, 1], [-1, 0, 0], [0, 0, -1], [1, 0, 0]][facing]
+    rt = [-fw[2], 0, fw[0]]
+    R = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
+    W = prev = None
+    out = []
+    for j, (k0, a0, b0, n) in enumerate(hinges):
+        P = limb_point(fw, rt, k0 + n / 2.0, a0 + n / 2.0, b0 + n / 2.0)
+        if j == 0:
+            W = P[:]
+        else:
+            d = mv(R, [P[i] - prev[i] for i in range(3)])
+            W = [W[i] + d[i] for i in range(3)]
+        prev = P
+        R = mm(R, mm(rotm([0, 1, 0], -max(-20, min(20, v[2 * j + 1]))), rotm(rt, max(-90, min(90, v[2 * j])))))
+        out.append([[W[i] + mv(R, [x[i] - P[i] for i in range(3)])[i] for i in range(3)] for x in pts(j, fw, rt)])
+    return out
+
+
+def kin3_checks(V, label=""):
+    """Hinges of any size: the part entity's transform (LimbKinematics.carry) against fk_spec; anchors; rest."""
+    bad = []
+    sets = {"e2": [[1, 0, 0, 2], [4, -1, 0, 2], [7, 0, -1, 2]], "tp": [[2, -2, -2, 5], [8, -1, -1, 3], [12, 0, 0, 1]],
+            "o3": [[3, -1, -1, 3], [7, -1, -1, 3]]}
+
+    def pts_of(hs):
+        def pts(j, fw, rt):
+            k0, a0, b0, n = hs[j]
+            out = [limb_point(fw, rt, k0 + (n if c & 1 else 0), a0 + (n if c & 2 else 0), b0 + (n if c & 4 else 0)) for c in range(8)]
+            return out + [limb_point(fw, rt, k0 + n + 0.5, 0.5, 0.5)]
+        return pts
+    for f in range(4):
+        for t in range(8):
+            for name, hs in sets.items():
+                key = f"{name}_{f}_{t}"
+                if f"{key}_v" not in V:
+                    bad.append(f"missing {key}")
+                    continue
+                spec = fk_spec(f, hs, V[f"{key}_v"], pts_of(hs))
+                for j in range(len(hs)):
+                    car = V[f"{key}_car{j}"]
+                    for c in range(9):
+                        if math.dist(car[3 * c:3 * c + 3], spec[j][c]) > 1e-9:
+                            bad.append(f"{name} facing {f} pose {t}: segment {j} point {c} at {car[3 * c:3 * c + 3]}, spec {spec[j][c]}")
+                            break
+                    anc, piv = V[f"{key}_anc{j}"], V[f"{key}_piv{j}"]
+                    off = [anc[i] + 0.5 - piv[i] for i in range(3)]
+                    if any(abs(o - (0.0 if hs[j][3] % 2 else -0.5)) > 1e-9 for o in off):
+                        bad.append(f"{name} {f}: anchor block of hinge {j} is not the pivot cell (odd) / half a cell below it (even): {off}")
+                    if t == 0 and any(abs(x - y) > 1e-9 for x, y in zip(V[f"{key}_pose{j}"], anc + [1, 0, 0, 0])):
+                        bad.append(f"{name} {f}: at rest part {j} sits on its anchor block, not turned")
+    return bad
+
+
+def main():
+    jdk = None
+    if "--jdk" in sys.argv:
+        jdk = sys.argv[sys.argv.index("--jdk") + 1]
+    jdk = jdk or os.environ.get("JAVA_HOME")
+    javac = str(Path(jdk) / "bin" / "javac") if jdk else shutil.which("javac")
+    if not javac or not Path(javac).exists():
+        javac = shutil.which("javac")
+    java = str(Path(javac).with_name("java"))
+    SRC = {k: (J / k).read_text(encoding="utf-8") for k in PURE}
+    out, err = run_harness(javac, java, SRC)
+    check(out is not None, "harness compiles and runs" + ("" if out else "\n" + err[-3000:]))
+    if out is None:
+        print(f"limb: {PASS}/{PASS + FAIL} checks passed")
+        return 1
+    V, C = parse(out)
+    # ---- layout ----
+    fg = C["finger"]
+    check(fg["err"] == 0 and fg["j"] == "[2,4,6]" and fg["f"] == "[1]" and fg["s"] == ["[2,3]", "[4,5]", "[6,7]"],
+          f"finger (block, joint, block, joint, block, joint, block): 3 joints at 2/4/6, 4 segments, the first fixed - {fg}")
+    b = C["bare"]
+    check(b["err"] == 0 and b["j"] == "[1,3,5]" and b["f"] == "[]", f"a joint right at the base: the base is the fixed segment - {b}")
+    ls = C["long_seg"]
+    check(ls["err"] == 0 and ls["s"] == ["[3,4,5]", "[6,7]"], f"segments longer than one block stay together - {ls}")
+    em = C["end_mid"]
+    check(em["err"] == 0 and em["j"] == "[2]" and em["s"] == ["[2,3]"], f"the chain ends at the first gap - {em}")
+    check(C["nojoint"]["err"] == 1, "no joint: refused (nothing moves)")
+    check(C["axis"]["err"] == 2 and C["axis"]["at"] == 4, "a joint turned across the limb: refused, at that cell")
+    check(C["many"]["err"] == 3 and C["many"]["at"] == 7, "more than 6 joints: refused")
+    check(C["toolong"]["err"] == 4, "more than 16 cells in front of the base: refused")
+    check(C["maxlen"]["err"] == 0, "exactly 16 cells: fine")
+    # ---- LIMB-2 layouts (hinges of any size) ----
+    H = lambda k: C["H:" + k]
+    check(H("t3")["err"] == 0 and H("t3")["h"] == "2/-1/-1/3;7/-1/-1/3" and H("t3")["n"] == "45,36" and H("t3")["f"] == "[1]",
+          f"3x3 limb: two hinges, each segment = its cube + the blocks of its cross-section up to the next hinge - {H('t3')}")
+    check(H("t2")["err"] == 0 and H("t2")["h"] == "1/0/0/2;4/-1/0/2" and H("t2")["n"] == "12,12",
+          f"2x2 hinges off-centre on the line (either quarter): found by where the line meets them - {H('t2')}")
+    check(H("taper")["err"] == 0 and H("taper")["h"] == "2/-2/-2/5;8/-1/-1/3;12/0/0/1" and H("taper")["n"] == "150,36,2",
+          f"tapering limb 5x5 -> 3x3 -> 1x1 - {H('taper')}")
+    check(H("stray")["n"] == "37", f"blocks outside the hinge's cross-section are not taken; a slice with only the line block is - {H('stray')}")
+    check(H("gap")["err"] == 0 and H("gap")["n"] == "36", f"an empty slice of the cross-section ends the limb - {H('gap')}")
+    check(H("broken")["err"] == 5 and H("broken")["at"] == 3, f"a hinge with a cell missing: refused at that slice - {H('broken')}")
+    check(H("badface")["err"] == 2 and H("badface")["at"] == 2, f"a hinge facing the wrong way: refused - {H('badface')}")
+    check(H("offline")["err"] == 6 and H("offline")["at"] == 6, f"a hinge beside the line inside a segment: refused - {H('offline')}")
+    check(H("corrupt")["err"] == 5 and H("corrupt")["at"] == 2, f"the line entering a hinge anywhere but its first slice: refused - {H('corrupt')}")
+    check(H("long5")["err"] == 0 and H("toolong5")["err"] == 4 and H("toolong5")["at"] == 81,
+          f"length limit scales with the largest hinge: 16 slices per cell (80 with a 5x5) - {H('long5')['err']} / {H('toolong5')}")
+    bad3 = kin3_checks(V)
+    check(not bad3, "hinge kinematics (2x2 off-centre, 5x5 -> 3x3 -> 1x1, 3x3; 4 facings; rest + 7 random poses): every cube corner "
+          "and the next cell carried where an independent matrix chain puts them; anchor block = pivot cell / half a cell below"
+          + ("" if not bad3 else ": " + "; ".join(bad3[:4])))
+    # ---- hinge shape: Java = generator; models + blockstates = collision shapes ----
+    sys.path.insert(0, str(ROOT / "tools/ai/limb"))
+    import hinge_models as HM
+    ok_m = True
+    for n in HM.SIZES:
+        py = []
+        x = -0.05
+        xs = []
+        while x <= n + 0.05:
+            xs.append(x)
+            x += 0.37
+        ys, zs = [], []
+        y = -0.05
+        while y <= n + 0.05:
+            ys.append(y)
+            y += 0.29
+        z = -0.05
+        while z <= n + 0.05:
+            zs.append(z)
+            z += 0.31
+        py = "".join(str(HM.material(n, xx, yy, zz)) for xx in xs for yy in ys for zz in zs)
+        ok_m = ok_m and py == C.get("M:" + str(n))
+    check(ok_m, "hinge material: the Java formula and the model generator's agree at every sample point (all sizes)")
+    rot_ok, rot_bad = True, ""
+    for n in HM.SIZES:
+        for cell in range(n ** 3):
+            loc = HM.cell_local(n, cell)
+            south = {(x, y, z) for x in range(16) for y in range(16) for z in range(16) if HM.material(n, *loc(x, y, z))}
+            for f, fname in enumerate(("south", "west", "north", "east")):
+                vox = south
+                for _ in range(HM.FACING_Y[fname] // 90):
+                    vox = {(15 - z, y, x) for (x, y, z) in vox}
+                card = len(vox)
+                sm = 0
+                for (x, y, z) in sorted(vox):
+                    i = (x * 16 + y) * 16 + z
+                    sm = (sm + (i + 1) * (i % 97 + 1)) % 2147483647
+                if C.get(("X", n, f, cell)) != (card, sm):
+                    rot_ok = False
+                    rot_bad = rot_bad or f" (first: {n}x{n} cell {cell} facing {fname})"
+    check(rot_ok, "every hinge cell in every facing: the model (south, turned by its blockstate) covers exactly the voxels of the "
+          "block's collision / outline shape" + rot_bad)
+    # ---- kinematics ----
+    bad = kin_checks(V)
+    check(not bad, "forward kinematics (4 facings: rest, up, curl, sideways, limits, lengths, carried pivots)" + ("" if not bad else ": " + "; ".join(sorted(set(bad))[:6])))
+    # ---- joint table ----
+    lims = V["lims"]
+    check(close(lims, [-90, 90, -20, 20] * 3), f"joint limits: pitch +-90, yaw +-20 - {lims}")
+    check(V["speed"][2] == 6 and V["speed"][0] == 45.0, f"two rows per joint, 45 deg/s by default - {V['speed']}")
+    check(close(V["clamp"], [90, -20, -90, 7]), f"targets past the limits are clamped - {V['clamp']}")
+    run = V["run"]
+    check(abs(run[0] - 40) <= 1 and close(run[1:], [90, -20, -90, 7]), f"90 deg at 45 deg/s takes 2 s (40 ticks), lands exactly - {run}")
+    check(close(V["red"], [60, -60, 0, 60, 20, -20, 0]), f"redstone: top +60 / back-bottom -60 per joint, right +20 / left -20 - {V['red']}")
+    check(close(V["all"], [60, -20] * 3), "all: every joint's pitch and yaw targets")
+    # ---- mutants of the kinematics ----
+    kin = SRC["limb/LimbKinematics.java"]
+    mutants = [
+        ("yaw sign (positive = left)", "CraneRigMath.axisAngle(0.0, 1.0, 0.0, -yaw)", "CraneRigMath.axisAngle(0.0, 1.0, 0.0, yaw)"),
+        ("joint turned in the world frame, not the parent's", "q = CraneRigMath.normalize(CraneRigMath.mul(q, CraneRigMath.mul(",
+         "q = CraneRigMath.normalize(CraneRigMath.mul(CraneRigMath.mul("),
+        ("next pivot not carried by the parent", "double[] d = CraneRigMath.rotate(q, p[0] - prev[0], p[1] - prev[1], p[2] - prev[2]);",
+         "double[] d = {p[0] - prev[0], p[1] - prev[1], p[2] - prev[2]};"),
+        ("step from the base instead of from the previous joint", "double[] d = CraneRigMath.rotate(q, p[0] - prev[0], p[1] - prev[1], p[2] - prev[2]);",
+         "double[] d = CraneRigMath.rotate(q, p[0] - 0.5, p[1] - 0.5, p[2] - 0.5);"),
+        ("pitch about the forward axis", "CraneRigMath.axisAngle(s[0], s[1], s[2], pitch)", "CraneRigMath.axisAngle(s[2], 0.0, -s[0], pitch)"),
+        ("limits ignored", "double pitch = clamp(value(values, 2 * j), pitchLimit(hinges[j])), yaw = clamp(value(values, 2 * j + 1), YAW_MAX);",
+         "double pitch = value(values, 2 * j), yaw = value(values, 2 * j + 1);"),
+        ("even hinge: anchor offset not turned with the part", "double[] o = CraneRigMath.rotate(q, a[0] + 0.5 - p[0], a[1] + 0.5 - p[1], a[2] + 0.5 - p[2]);",
+         "double[] o = {a[0] + 0.5 - p[0], a[1] + 0.5 - p[1], a[2] + 0.5 - p[2]};"),
+        ("even hinge: pivot on a cell centre instead of the cube's centre", "double half = (hinge[3] - 1) / 2.0;", "double half = (hinge[3] - 1) / 2;"),
+    ]
+    if "--fast" not in sys.argv:
+        for name, old, new in mutants:
+            if old not in kin:
+                check(False, f"mutant '{name}': pattern not found")
+                continue
+            srcs = dict(SRC)
+            srcs["limb/LimbKinematics.java"] = kin.replace(old, new, 1)
+            mo, me = run_harness(javac, java, srcs)
+            caught = mo is None or bool(kin_checks(parse(mo)[0])) or bool(kin3_checks(parse(mo)[0]))
+            check(caught, f"mutant caught: {name}")
+    # ---- game wiring (source) ----
+    rd = lambda rel: (J / rel).read_text(encoding="utf-8")
+    part, base, asm, blk, joint, reg, mod, cmd = (rd("crane/rig/CranePartEntity.java"), rd("limb/LimbBaseBlockEntity.java"), rd("limb/LimbAssembler.java"),
+                                                  rd("limb/LimbBaseBlock.java"), rd("limb/LimbJointBlock.java"), rd("limb/LimbRegistry.java"),
+                                                  rd("RadarAddonMod.java"), rd("limb/LimbCommands.java"))
+    co = part[part.index("private void claimOwner()"):]
+    co = co[:co.index("\n\t}\n")]
+    check("base.bind(this)" in co and "other.bindPart(this)" in co and co.index("base.bind(this)") < co.index("other.bindPart(this)")
+          and co.index("other.bindPart(this)") < co.index("disassemble();"),
+          "crane part entity: the crane base is asked first (unchanged), then any CranePartOwner, then the orphan rule")
+    check("public boolean bindPart(CranePartEntity part)" in base and "implements CranePartOwner" in base, "the limb base owns its parts through CranePartOwner")
+    tk = base[base.index("public void tick() {"):]
+    tk = tk[:tk.index("\n\t}\n")]
+    check("isLiveMinecraftLevel(level)" in tk and tk.index("s.step()") < tk.index("LimbKinematics.solve(") < tk.index("e.beforePose();")
+          < tk.index("e.setPose("), "tick: live level only; servo -> kinematics -> beforePose -> setPose (as the crane base, RIG-S1)")
+    check("f.tick(s);" in tk and "follow.onPacket(got, serverTime, System.nanoTime());" in base and "NBT_TIME, level.getGameTime()" in base,
+          "client joints follow the server's progress (CraneRigFollow, RIG-S2): packets carry the server's game time")
+    check("moving && ++syncAge >= SYNC_TICKS || !moving && wasMoving" in tk and "SYNC_TICKS = 20" in base,
+          "server sends the joints while moving (every 20 ticks, within CraneRigFollow's 40) and once when they stop")
+    asm_a = asm[asm.index("public static LimbAssembly assemble("):asm.index("public static LimbAssembly disassemble(")]
+    check(asm_a.index("c.fillFromWorld(") < asm_a.index("c.removeBlocksFromWorld(") < asm_a.index("level.addFreshEntity(e)")
+          and "e.setOwner(base);" in asm_a and "if (!chain.ok())" in asm_a,
+          "assembly: laid out first (errors leave the world untouched), every part captures before any removes, then the entities")
+    asm_d = asm[asm.index("public static LimbAssembly disassemble("):]
+    check("for (int i = present.length - 1; i >= 0; i--)" in asm_d and asm_d.index("e.snapPose(") < asm_d.index("e.setOwner(null);")
+          < asm_d.index("e.disassemble();") and "if (!missing.isEmpty() && !force)" in asm_d,
+          "putting back: deepest first, snapped to rest, no half limb unless the base was broken")
+    rm = base[base.index("public void remove() {"):]
+    check("LimbAssembler.disassemble(sl, worldPosition, facing(), parts, hinges, boundNow(), true)" in rm[:800], "base broken: the parts go back (forced)")
+    check("isMovementAllowed" in asm and "getDestroySpeed(level, p) < 0.0F" in asm and "instanceof LimbBaseBlock" in asm,
+          "cells: unbreakable / immovable blocks and another base end the limb (Create's movement rules)")
+    check("LimbJointBlock.along(st, facing)" in asm and "instanceof LimbHingeBlock" in asm, "a joint (any size) must face along the limb")
+    hb = rd("limb/LimbHingeBlock.java")
+    pwd = hb[hb.index("public void playerWillDestroy("):]
+    pwd = pwd[:pwd.index("\n\t}\n")]
+    obe = hb[hb.index("public void onBlockExploded("):]
+    obe = obe[:obe.index("\n\t}\n")]
+    check("public void onRemove(" not in hb and "removeRest(level, pos, state);" in pwd and "removeRest(level, pos, state);" in obe
+          and "!removing" in pwd and "!removing" in obe,
+          "hinge cube: a player breaking a cell or an explosion takes the rest; nothing else does (Create moving it, a VS ship "
+          "assembly relocating it - LIMB-2 real-game run - /setblock)")
+    check("!player.isCreative() && cell(state) != 0" in pwd and "level.destroyBlock(zero, true, player);" in pwd
+          and "level.destroyBlock(zero, true);" in obe
+          and not any("PushReaction" in rd(f"limb/{x}.java") for x in ("LimbHingeBlock", "LimbJointBlock", "LimbHinge2Block", "LimbHinge3Block", "LimbHinge5Block")),
+          "hinge cube: one item (cell 0's loot) in survival and explosions, none in creative; default push reaction (Create refuses "
+          "to move BLOCK - LIMB-2 real-game run)")
+    spb = hb[hb.index("public void setPlacedBy("):]
+    spb = spb[:spb.index("\n\t}\n")]
+    gsp = hb[hb.index("public BlockState getStateForPlacement("):]
+    gsp = gsp[:gsp.index("\n\t}\n")]
+    check("if (level.isClientSide || n == 1)" in spb and "canBeReplaced(ctx)" in gsp and "isOutsideBuildHeight(p)" in gsp
+          and "d.getAxis().isHorizontal() ? d : ctx.getHorizontalDirection()" in gsp,
+          "hinge cube placed whole by its item (server places the other cells) only where every cell is free; grows out of the clicked face")
+    rd_ = base[base.index("protected void read("):]
+    check('int size = t.contains("N", Tag.TAG_INT) ? t.getInt("N") : 1;' in rd_ and 't.putInt("N", hinges[i][3]);' in base
+          and 'ths.add(new int[] {t.getInt("K"), t.getInt("A"), t.getInt("B"), size, t.getInt("W")});'.replace("ths", "hs") in rd_,
+          "base saves each hinge (K / A / B / N, new keys only); a LIMB-1 row (K only) reads as a 1x1 on the line")
+    check("IBE.onRemove(state, level, pos, newState)" in blk and "be.requestToggle(sp)" in blk and "be.setRedstone(up, down, left, right)" in blk,
+          "base block: removal through Create's IBE, click toggles next tick, redstone in a block tick")
+    check('register("limb_base"' in reg and 'register("limb_joint"' in reg and "LimbRegistry.register(bus)" in mod, "registry: new ids only, registered on the mod bus")
+    check('Commands.literal("radar_limb").requires(s -> s.hasPermission(2))' in cmd and "player.pick(8.0, 1.0F, false)" in cmd, "debug command: operators, the looked-at base")
+    # real-game run 11-16: parts went black (Flywheel 0.6.11 never re-allocates a light volume's texture when its box grows)
+    lit, flw = rd("crane/rig/CranePartLighter.java"), rd("client/FlwLightVolumeMove.java")
+    tl = lit[lit.index("public boolean tickLightListener() {"):]
+    tl = tl[:tl.index("\n\t}\n")]
+    check(tl.index("growBoundsForEdgeData(bounds);") < tl.index("FlwLightVolumeMove.bind(lightVolume)") < tl.index("lightVolume.move(bounds);")
+          < tl.index("FlwLightVolumeMove.fit(lightVolume, was)") < tl.index("} finally {") < tl.index("FlwLightVolumeMove.unbind(lightVolume, was)"),
+          "part lighter: the move is wrapped in bind -> move -> fit, unbind in a finally (the texture follows the box's size)")
+    fit = flw[flw.index("public static void fit("):]
+    fit = fit[:fit.index("\n\t}\n")]
+    check("GL12.glTexImage3D(GL12.GL_TEXTURE_3D, 0, GL30.GL_RG8, nx, ny, nz, 0, GL30.GL_RG, GL11.GL_UNSIGNED_BYTE, (ByteBuffer) null);" in fit
+          and "if (nx != was[0] || ny != was[1] || nz != was[2])" in fit
+          and "volume.bind();" in flw and "volume.unbind();" in flw and "GlTextureUnit.fromGlEnum(was[3]).makeActive();" in flw,
+          "light texture re-allocated only when the size changed, in Flywheel's own format (RG8 / RG / unsigned byte); texture unit restored")
+    # ---- LIMB-3 test walker (user 11-17) wiring; the walk itself: tools/ai/test_limb_walk.py ----
+    tk3 = base[base.index("public void tick() {"):]
+    tk3 = tk3[:tk3.index("\n\t}\n")]
+    check(tk3.index("gaitTargets(s, level.getGameTime(), !client);") < tk3.index("f.tick(s);") < tk3.index("s.step();")
+          and "if (client && f != null && gait == LimbGait.OFF)" in tk3,
+          "walker tick: the gait's targets from this level's game time on both sides before the servo steps; the client "
+          "follows packets only when no gait runs (same game time, same targets)")
+    srv = tk3[tk3.index("if (!client) {"):]
+    check(srv.index("publishFoot(sl, s);") < srv.index("relaxing && !s.moving()") and tk3.index("e.setPose(") < tk3.index("publishFoot(sl, s);"),
+          "walker tick (server): the foot goes to the ship's physics after the parts are posed; relaxed legs take their feet off once still")
+    pf = base[base.index("private void publishFoot("):]
+    pf = pf[:pf.index("\n\t}\n")]
+    check("VsPhysics.shipAt(sl, worldPosition)" in pf and "VsPhysics.footController(ship)" in pf and "VsPhysics.pointToWorld(ship," in pf
+          and ", false)" in pf and "new WheelLevelProbe(sl)" in pf and "System.nanoTime()" in pf and "dropFoot(sl);" in pf
+          and "VsPhysics.wake(ship)" in pf and "getGameTime() % 20L == 0L" in pf,
+          "foot published through VsPhysics only (simulation transform), ground from loaded chunks on the main thread (WheelLevelProbe), "
+          "stamped; not on a ship -> taken off; a walking / rising walker kept awake once a second")
+    tg = base[base.index("private void toggle("):]
+    tg = tg[:tg.index("\n\t}\n")]
+    rm3 = base[base.index("public void remove() {"):]
+    rm3 = rm3[:rm3.index("\n\t}\n")]
+    check(tg.index("dropFoot(sl);") < tg.index("clearTable();") and rm3.index("dropFoot(sl);") < rm3.index("LimbAssembler.disassemble(")
+          and "foot = o.foot == null ? null : o.foot.clone();" in tg,
+          "foot taken off the physics before putting back / when the base breaks; foot cell kept from the assembly")
+    check("LimbLeg.footCell(chain.cells.get(last), chain.hinges[last])" in asm, "assembly finds the foot: the tip cell of the last segment")
+    gt = base[base.index("private void gaitTargets("):]
+    gt = gt[:gt.index("\n\t}\n")]
+    check("now < gaitStart || gaitStop >= 0L && LimbGait.stopped(stopTicks, gaitRamp)" in gt
+          and ("LimbGait.STAND_SPEED : LimbGait.walkSpeed(g, l)" in gt or "LimbPose.standServo(jumping, poseMoving(now), LimbPose.gap(s.values(), t)) : LimbGait.walkSpeed(g, l)" in gt)
+          and "if (server && gaitStop >= 0L)" in gt and 'g.contains("A", Tag.TAG_DOUBLE) ? g.getDouble("A") : gaitCycle' in base,
+          "gait: standing until the shared start tick, slowing down over a cycle after a stop (then the server ends the walk); 20 / 180 deg/s "
+          "(R2: over the walk's ramp, LimbGait#rampTicks - an R1 walk without the key keeps its cycle; the walking speed 400 deg/s; R3b: a sprint's servos faster, LimbGait#walkSpeed)")
+    check("if (assembled && servo != null && gait == LimbGait.OFF)" in base and base.count("endGait();") >= 3,
+          "redstone does not fight a gait; a manual joint / all / speed command ends it (the feet stay)")
+    w3 = base[base.index("protected void write("):base.index("protected void read(")]
+    r3 = base[base.index("protected void read("):]
+    check('NBT_FOOT = "LimbFoot", NBT_GAIT = "LimbGait"' in base and "compound.putIntArray(NBT_FOOT, foot);" in w3
+          and "compound.put(NBT_GAIT, g);" in w3 and w3.index("compound.put(NBT_GAIT, g);") > w3.index("if (!clientPacket) {")
+          and "if (!clientPacket) {\n\t\t\tcompound.put(NBT_GAIT" not in w3 and "compound.contains(NBT_GAIT, Tag.TAG_COMPOUND)" in r3,
+          "leg / gait saved under new keys only (LimbFoot, LimbGait) and sent in the client packet (the client runs the same gait)")
+    lw = rd("limb/LimbWalk.java")
+    wk = lw[lw.index("public static String walk("):lw.index("public static String stop(")]
+    check(wk.index("LimbGait.startDelay(") < wk.index("long start = now + delay;") < wk.index("beginGait(pattern, start,")
+          and "if (b.walking())" in wk and "VsPhysics.shipId(VsPhysics.shipAt(level, b.getBlockPos())) == id" in lw,
+          "walk: one plan, every leg on the same ship, one start tick for all (when the slowest could stand); not while walking")
+    fi = (J / "vs2/VsFootInducer.java").read_text(encoding="utf-8")
+    vp = (J / "vs2/VsPhysics.java").read_text(encoding="utf-8")
+    users = [f.name for f in J.rglob("*.java") if "VsFootInducer.getOrCreate(" in f.read_text(encoding="utf-8") or "VsFootInducer.peek(" in f.read_text(encoding="utf-8")]
+    check("return VsFootInducer.getOrCreate(ship);" in vp and "return VsFootInducer.peek(ship);" in vp and users == ["VsPhysics.java"],
+          f"foot physics only through VsPhysics.footController / footControllerIfPresent - {users}")
+    ap = fi[fi.index("private void step(PhysShip physShip) {"):]
+    check("if (physShip.isStatic())" in fi and "> LimbFootSpec.STALE_NANOS" in ap and "t[0] += dt;" in ap and "s.at(t[0])" in ap
+          and "LimbFootContact.effMass(mass, invI, r," in ap and "LimbFootContact.gains(mass, Math.max(1, n - 1))" in ap
+          and "physShip.applyInvariantForce(" in ap and "physShip.applyInvariantTorque(" in ap and "VsWheelInducer.physicsDt(now)" in ap,
+          "feet physics: none on a frozen ship, stale feet dropped, each foot moved in physics time, effective masses at the foot, "
+          "force and torque about the centre of mass, VS's real step length")
+    # R1 (user 11-17 「能否让他跑的更快」): the walk's duty travels with the gait (saved, in the packet, both sides use it)
+    pm3 = base[base.index("private LimbGaitParams params(int pattern) {"):]
+    pm3 = pm3[:pm3.index("\n\t}\n")]
+    wp3 = rd("limb/LimbWalkPlan.java")
+    check("LimbGait.targets(g, ticks, stopTicks, l, hinges.length)" in gt and "g.duty = gaitDuty;" in pm3 and "LimbGaitParams g = params(pattern);" in gt
+          and 'g.putDouble("U", gaitDuty);' in w3 and 'g.contains("U", Tag.TAG_DOUBLE)' in r3
+          and "beginGait(pattern, start, plan.params(i));" in wk and "g.duty = duty;" in wp3
+          and "LimbWalkPlan.of(pattern, speed, walkFacing, facing, hips, geometry" in lw,   # (R3d: then the centre of mass)
+          "R1: the trot's duty by speed goes with the gait to every leg (new key U inside LimbGait), the plan sees each leg's own "
+          "geometry (its joints' speed limit)")
+    cm3 = rd("limb/LimbCommands.java")
+    check(all(f'Commands.literal("{x}")' in cm3 for x in ("stand", "stop", "relax", "legs", "walk")), "walker commands: stand / walk / stop / relax / legs")
+    # ---- R2 (user 11-17 「5m/s ... 转向 爬坡 越过障碍 下坡 森林复杂地形」) wiring; the control itself: test_limb_walk.py ----
+    ct3 = base[base.index("private void control(ServerLevel sl,"):]
+    ct3 = ct3[:ct3.index("\n\t}\n")]
+    check(gt.index("LimbGaitParams g = params(pattern);") < gt.index("control(sl, g, l, now, ticks, stopTicks,") < gt.index("LimbGait.targets(g,")
+          and "if (server && level instanceof ServerLevel sl)" in gt and gt.index("ctl.apply(g);") > gt.index("} else {"),
+          "R2 tick: the server steers and adapts the gait (control) before the targets; the client applies the server's control results")
+    check(ct3.index("double target = heading.target(now, going);") < ct3.index("ctl.turn(heading.rate, target, going);") < ct3.index("ctl.steer(g);") < ct3.index("LimbLegControl.phaseOf(g, ticks)")
+          < ct3.index(".sample(ship, worldPosition,") < ct3.index("ctl.terrain(g, swing,")
+          and "VsPhysics.directionToWorld(ship," in ct3 and "LimbAdapt.leadCorrection(ref + turned, heading)" in rd("limb/LimbHeading.java")
+          and "VsPhysics.footControllerIfPresent(ship)" in ct3,
+          "R2 control order as the offline walker: turn (heading hold through VsPhysics) -> steer -> phase -> ground sampled -> terrain")
+    gp3 = rd("limb/LimbGroundProbe.java")
+    check("new WheelLevelProbe(level)" in gp3 and gp3.count("VsPhysics.pointToWorld(ship,") >= 3 and "VsPhysics.linearVelocity(ship)" in gp3
+          and "VsPhysics.directionToWorld(ship, new Vec3(0, 1, 0), false)" in gp3 and "feet.groundAlong()" in gp3
+          and ("LimbAdapt.plane(ga[0], ga[1], ga[0].length, leg)" in gp3 or "LimbAdapt.plane(ga[0], ga[1], ga[0].length, leg, LimbPose.planeSlope(gr.pitch))" in gp3)
+          and "org.valkyrienskies" not in gp3
+          and ", true)" not in gp3.replace("Double.isFinite", ""),
+          "R2 ground probe: loaded blocks (WheelLevelProbe), the ship only through VsPhysics (simulation transform), the legs' slope from the "
+          "ship's feet (VsFootInducer#groundAlong)")
+    check(all(f'g.putDouble("{k}",' in w3 for k in ("A", "V", "XA", "XS", "RA", "RS", "SM", "T", "Q")) and 'g.putLong("T0", heading.from);' in w3
+          and all(f'g.putDouble("{k}",' in w3 for k in ("C", "P", "W", "L", "H", "U")) and 'g.putLong("S0", gaitStart);' in w3
+          and 'NBT_CTL = "LimbCtl"' in base and w3.index("if (clientPacket) {\n\t\t\t\tdouble[] c = ctlNow();") < w3.index("compound.put(NBT_CTL, k);"),
+          "R2 NBT add-only: the ramp / speed / hip place / turn as new keys in LimbGait (R1 keys unchanged), the control results (LimbCtl) "
+          "only in the client packet")
+    tk3b = base[base.index("public void tick() {"):]
+    # (R3c: every tick during a jump / a pitch move, else CTL_SYNC_TICKS - the R3c check below)
+    check(("gait != LimbGait.OFF && (ctlAge >= CTL_SYNC_TICKS && ctlChanged(CTL_EPS, 0.2)" in tk3b
+           or "gait != LimbGait.OFF && (ctlAge >= every && ctlChanged(CTL_EPS, 0.2)" in tk3b and "? 1 : CTL_SYNC_TICKS;" in tk3b)
+          and "|| ctlAge >= CTL_SETTLE_TICKS && ctlChanged(CTL_SETTLED_EPS, CTL_SETTLED_EPS)))" in tk3b
+          and "static final int CTL_SYNC_TICKS = 2;" in base,
+          "R2 control results to the client at most every 2 ticks while they change, and once more within 10 ticks of settling")
+    check("groundRef,\n\t\t\t\tgait != LimbGait.OFF ? gaitAlong + (gaitDir < 0 ? -gaitOut : gaitOut) : Double.NaN));" in pf and "public double[][] groundAlong()" in fi,
+          "R2 foot spec carries the ground this leg stands / lands on and its hip's place along the walk (R3: its foot's, out from the "
+          "hip); the inducer hands the ship's back")
+    # ---- R3 (user 11-17 「前肢总是好像跪在台阶或者地上」「机动性肯定是还需要更敏捷的」) wiring ----
+    check(all(f'g.putDouble("{k}",' in w3 for k in ("O", "UW", "US")) and all(f'finite(g, "{k}")' in base for k in ("O", "UW", "US"))
+          and "g.out = gaitOut;" in base and "g.upright = gaitUpright;" in base and "g.uprightStand = gaitUprightStand;" in base,
+          "R3 NBT add-only: the foot out from the hip and the foot-link postures as new keys in LimbGait (absent: the R2 leg)")
+    lw3 = rd("limb/LimbWalk.java")
+    check("LimbGaitParams g = plan.params(i);\n\t\t\tg.pattern = LimbGait.STAND;\n\t\t\tdouble[] t = LimbGait.targets(g, 0, -1, leg, b.jointCount());" in lw3,
+          "R3 walk start waits for the legs to reach the walk's own stand (feet out, foot links upright)")
+    check("ctl.asked = heading.rate != 0.0;" in base and base.index("ctl.asked = heading.rate != 0.0;") < base.index("ctl.steer(g);"),
+          "R3 client steers with the server's tight-turn allowance (a turn asked)")
+    # ---- R3b (user 11-17 「他最快必须跑到80km/h」) wiring ----
+    check('Commands.argument("mps", DoubleArgumentType.doubleArg(0.05, 30.0))' in cm3,
+          "R3b walk command takes up to 30 m/s (the plan stops where the joints keep up; 80 km/h = 22.2)")
+    check("LimbGait.walkSpeed(g, l)" in base and "s.setAngleSpeedMax(SERVO_SPRINT);" in rd("limb/LimbJoints.java"),
+          "R3b a sprint's servos run faster (both sides from the synced gait; the servo table allows the sprint's speed)")
+    fi3 = rd("vs2/VsFootInducer.java")
+    check("int[] col = LimbFootSpec.windowAt(s.cx, s.cz, p[0], p[2]);" in fi3 and "s.window(col[0], col[1])" in fi3
+          and "int reach = gridReach(gait != LimbGait.OFF ? gaitSpeed : 0.0), side = 2 * reach + 1;" in base
+          and "1 + (int) Math.floor(v * GRID_LEAD_SECONDS)" in base,
+          "R3b feet physics: a fast walker publishes a wider ground grid, the physics takes the 3 x 3 around the foot's own column "
+          "when it is off the centre's (the physics sees the ship further on than the server's pose; up to 10 m/s the R2 3 x 3)")
+    pr3 = rd("limb/LimbGroundProbe.java")
+    check("LimbLegControl.outAt(g, ramp, leg)" in pr3 and "LimbAdapt.planeAt(pl, LimbLegControl.footAlong(g))" in pr3,
+          "R3 ground probe samples the landing with the foot out from under the hip, the slope at the foot's place")
+    check('Commands.literal("turn")' in cm3 and "LimbWalk.turn(level, base.getBlockPos()," in cm3 and "b.setTurn(degPerSecond, now)" in lw
+          and "!heading.ask(degPerSecond, now)" in base,
+          "R2 walker command: turn <deg/s> (every walking leg of the ship; a new rate turns from the ship's heading then, LimbHeading#ask)")
+    # ---- R3c (user 11-17 「做跳跃和车身前俯后仰和前仰后俯」) wiring ----
+    check(all(f'Commands.literal("{k}")' in cm3 for k in ("pitch", "rock", "jump", "down", "up")) and "LimbWalk.pose(level, base.getBlockPos(), LimbPose.HOLD," in cm3
+          and "LimbWalk.pose(level, base.getBlockPos(), kind, deg)" in cm3 and "LimbWalk.jump(level, base.getBlockPos(), rise)" in cm3,
+          "R3c walker commands: pitch <deg>, rock down|up [deg] (前俯后仰 / 前仰后俯), jump [rise] (every leg of the ship)")
+    check(all(f'g.putInt("{k}",' in w3 or f'g.putLong("{k}",' in w3 or f'g.putDouble("{k}",' in w3 or f'g.putBoolean("{k}",' in w3
+              for k in ("PK", "PT", "PF", "PA", "JA", "JT", "JB")) and 'g.putDouble("JP" + i, jumpPlan[i]);' in w3
+          and 'String[] keys = {"W", "H", "F", "L", "P", "S", "S0", "N", "PL", "PI"};' in w3
+          and 'ctl.pitchLean = Double.isFinite(num(k, "PL"))' in r3 and 'ctl.pitch = Double.isFinite(num(k, "PI"))' in r3
+          and "jumpPlan = LimbPose.jumpPlanOf(jpRead);" in r3,
+          "R3c NBT add-only: the pitch move and the jump in LimbGait (absent: level, no jump), the pitch's lean / slope in the client's "
+          "control keys (the client's legs as the server's)")
+    ct3 = base[base.index("private void control("):]
+    ct3 = ct3[:ct3.index("\n\t}\n")]
+    check("LimbPose.slope(pitchAt(now)), ground);" in ct3 and "ctl.jump(g, jumpBase + LimbPose.jumpOffset(jp, tj)" in ct3
+          and "VsPhysics.linearVelocity(ship)" in ct3 and ct3.index("ctl.jump(") < ct3.index("ctl.terrain(")
+          and "now - jumpStart >= LimbPose.jumpEnd(jp)" in ct3,
+          "R3c server control: the pitch on the legs' plane (the probe), a jumping leg's heights from its stand plus the jump's offset, "
+          "the landing giving way by the ship's own fall (VsPhysics), over at the latest at the jump's end")
+    check("LimbAdapt.plane(ga[0], ga[1], ga[0].length, leg, LimbPose.planeSlope(gr.pitch));" in pr3 and "gr.planeHip = LimbAdapt.planeAt(pl, LimbLegControl.footAlong(g), g.along);" in pr3
+          and "gr.planeHip = Double.NaN;" in pr3,
+          "R3c ground probe: the pitch on the legs' plane, the levelling held to it at the hip")
+    tk3 = base[base.index("public void tick() {"):]
+    tk3 = tk3[:tk3.index("\n\t}\n")]
+    check("int every = jumping || poseMoving(level.getGameTime()) ? 1 : CTL_SYNC_TICKS;" in tk3 and "ctlAge >= every && ctlChanged(CTL_EPS, 0.2)" in tk3,
+          "R3c a jump / a pitch move sends the control's heights every tick (the client's legs follow the server's)")
+    for fn in ("public boolean relax()", "private void endGait()", "private void clearTable()", "public boolean beginGait(int mode, long start, LimbGaitParams g)"):
+        body = base[base.index(fn):]
+        body = body[:body.index("\n\t}\n")]
+        check("endJump();" in body, f"R3c {fn.split('(')[0].split()[-1]} ends a jump (no leg left jumping on its own)")
+    check("LimbWalkPlan.framed(g, frame.params(i));" in lw3 and "plan(legs, LimbGait.TROT, LimbWalkPlan.SPEED_MIN, from.facing().get2DDataValue())" in lw3
+          and "legs.get(i).frame(frame.params(i));" in lw3 and "if (!b.settled()) {" in lw3 and "b.gait() != LimbGait.STAND" in lw3
+          and "legs.get(i).setPose(LimbPose.HOLD, Math.signum(held) * most, now);" in lw3 and lw3.count("if (b.jumping()) {") >= 3,
+          "R3c LimbWalk: standing in the frame of the looked-at base (the body's nose), a jump only from a settled stand, a held pitch "
+          "clamped when a walk starts, no stand / walk / pose while jumping")
+    # ---- R3d (user 11-17 「做双足和4足6足8足和更多足的 … 玩家无论怎么搭建 系统自动自适应控制」) wiring ----
+    vsp = rd("vs2/VsPhysics.java")
+    check("VsPhysics.centerOfMassInShip(VsPhysics.shipAt(sl, legs.get(0).getBlockPos()))" in lw3
+          and "LimbWalkPlan.of(pattern, speed, walkFacing, facing, hips, geometry, com == null ? null : new double[] {com.x, com.z});" in lw3
+          and "VS2ShipOps.centerOfMassInShip(ship)" in vsp,
+          "R3d LimbWalk: the gait's support around the ship's own centre of mass (VS inertia data through VsPhysics; unknown: the hips' centroid)")
+    check(all(f"case LimbWalkPlan.{k} ->" in lw3 for k in ("FEW_LEGS", "UNSTABLE")) and "gaitName(plan)" in lw3
+          and "frame.error == LimbWalkPlan.UNSTABLE" in lw3,
+          "R3d LimbWalk: says why a build cannot walk (fewer than four legs, the mass outside the feet), the gait it chose; a stand warns of a tip")
+    pl3 = rd("limb/LimbWalkPlan.java")
+    check("LimbSupport.alternate(fx, fy, LimbGait.DUTY_FAST, 0.0)" in pl3 and "LimbSupport.wave(fx, fy, duty, stride, together)" in pl3
+          and "LimbSupport.together(fx, fy)" in pl3 and "still < STAND_MIN" in pl3 and "fail(FEW_LEGS, -1)" in pl3,
+          "R3d LimbWalkPlan: any four or more legs - two groups by turns when they hold the body, else a crawl (mirror pairs or one at a time)")
+    fi4 = rd("vs2/VsFootInducer.java")
+    check("LimbFootContact.gains(mass, Math.max(1, n - 1))" in fi4, "R3d foot contact gains by the legs on the ground (n - 1), as the offline walker")
+    be4 = rd("limb/LimbBaseBlockEntity.java")
+    check("b.legUsable()" in lw3 and "public static String legLost(ServerLevel level, BlockPos pos)" in lw3
+          and "public boolean legUsable()" in be4 and "damage.write(dmg);" in be4 and "damage.read(compound.contains(LimbDamage.NBT" in be4
+          and 'NBT = "LimbDamage"' in rd("limb/LimbDamage.java"),
+          "LIMB-4 interface: the leg's damage state (LimbDamage, add-only key LimbDamage), the walk takes usable legs only, a lost leg stops the rest")
+    # top-level types only
+    for f in sorted((J / "limb").glob("*.java")) + [J / "crane/rig/CranePartOwner.java"]:
+        body = re.sub(r"//.*|/\*.*?\*/|\"(?:\\.|[^\"])*\"", "", f.read_text(encoding="utf-8"), flags=re.S)
+        types = re.findall(r"\b(class|interface|record|enum)\s+\w+", body)
+        check(len(types) == 1 and not re.search(r"new\s+\w+(<[^>]*>)?\s*\([^;{]*\)\s*\{", body), f"{f.name}: one top-level type, no nested / anonymous types")
+    # assets / lang
+    for rel in ("assets/radaraddon/blockstates/limb_base.json", "assets/radaraddon/models/block/limb_base.json", "assets/radaraddon/models/item/limb_base.json",
+                "data/radaraddon/loot_tables/blocks/limb_base.json"):
+        try:
+            json.loads((RES / rel).read_text(encoding="utf-8"))
+            ok = True
+        except Exception:
+            ok = False
+        check(ok, f"{rel} present and valid JSON")
+    bs = json.loads((RES / "assets/radaraddon/blockstates/limb_base.json").read_text(encoding="utf-8"))["variants"]
+    check(set(bs) == {f"facing={d}" for d in ("north", "east", "south", "west")}, "base blockstate covers the four facings")
+    gen = subprocess.run([sys.executable, str(ROOT / "tools/ai/limb/hinge_models.py"), "--check"], capture_output=True, text=True)
+    check(gen.returncode == 0, "hinge models / blockstates / item models / loot tables are what tools/ai/limb/hinge_models.py writes" + ("" if gen.returncode == 0 else ": " + gen.stdout[-300:]))
+    asset_bad = []
+    for n in HM.SIZES:
+        bid = HM.block_id(n)
+        st = json.loads((RES / f"assets/radaraddon/blockstates/{bid}.json").read_text(encoding="utf-8"))["variants"]
+        if len(st) != 4 * n ** 3:
+            asset_bad.append(f"{bid}: {len(st)} variants")
+        for key, var in st.items():
+            props = dict(kv.split("=") for kv in key.split(","))
+            if var.get("y", 0) != HM.FACING_Y[props["facing"]] or not (RES / ("assets/radaraddon/models/" + var["model"].split(":")[1].replace("block/", "block/", 1) + ".json")).exists():
+                asset_bad.append(f"{bid} {key}")
+                break
+        for cell in range(n ** 3):
+            m = json.loads((RES / f"assets/radaraddon/models/block/{bid if n == 1 else bid + '/c' + str(cell)}.json").read_text(encoding="utf-8"))
+            quads = set()
+            for e in m["elements"]:
+                thin = [a for a in range(3) if e["from"][a] == e["to"][a]]
+                uvs = [u for f_ in e["faces"].values() for u in f_.get("uv", [])]
+                if len(thin) != 1 or len(e["faces"]) != 1 or min(e["from"]) < 0 or max(e["to"]) > 16 or any(u < 0 or u > 16 for u in uvs):
+                    asset_bad.append(f"{bid} cell {cell}: element {e}")
+                    break
+                q = (tuple(e["from"]), tuple(e["to"]), tuple(e["faces"]))
+                if q in quads:
+                    asset_bad.append(f"{bid} cell {cell}: a quad twice")
+                quads.add(q)
+        loot = json.loads((RES / f"data/radaraddon/loot_tables/blocks/{bid}.json").read_text(encoding="utf-8"))
+        conds = loot["pools"][0].get("conditions", [])
+        has0 = any(c.get("properties") == {"cell": "0"} for c in conds)
+        if has0 != (n > 1):
+            asset_bad.append(f"{bid}: loot only from cell 0 = {has0}")
+    check(not asset_bad, "hinge assets: 4 facings x every cell in the blockstates, turned to their facing; models are single "
+          "zero-thickness quads inside the block (UVs inside the tile), none twice; one item per hinge (cell 0)" + (f": {asset_bad[:3]}" if asset_bad else ""))
+    tag = json.loads((RES / "data/minecraft/tags/blocks/mineable/pickaxe.json").read_text(encoding="utf-8"))["values"]
+    check(all(f"radaraddon:{x}" in tag for x in ("limb_base", "limb_joint", "limb_joint_2", "limb_joint_3", "limb_joint_5")),
+          "base and every hinge mineable with a pickaxe")
+    regs = rd("limb/LimbRegistry.java")
+    check(all(f'register("{x}"' in regs for x in ("limb_joint_2", "limb_joint_3", "limb_joint_5")), "registry: the three bigger hinges (new ids)")
+    en = json.loads((RES / "assets/radaraddon/lang/en_us.json").read_text(encoding="utf-8"))
+    zh = json.loads((RES / "assets/radaraddon/lang/zh_cn.json").read_text(encoding="utf-8"))
+    keys = set(re.findall(r'msg\("(\w+)"', asm)) | {"empty_hand"}
+    need = {f"message.radaraddon.limb_base.{k}" for k in keys} | {"block.radaraddon.limb_base", "block.radaraddon.limb_joint",
+            "block.radaraddon.limb_joint_2", "block.radaraddon.limb_joint_3", "block.radaraddon.limb_joint_5"}
+    miss = sorted(k for k in need if k not in en or k not in zh)
+    check(not miss, "every message the limb shows has en / zh text" + (f": {miss}" if miss else ""))
+    check(all(en[k].count("%s") == zh[k].count("%s") for k in need if k in en and k in zh), "en / zh placeholders match")
+    # ---- R3e (user 11-17 「那就尝试额外做一个关节方块」): the wide-angle joint ----
+    wjb, hgb, kin, jnt, chn, bee = (rd(f"limb/{x}.java") for x in ("LimbWideJointBlock", "LimbHingeBlock", "LimbKinematics", "LimbJoints",
+                                                                   "LimbChain", "LimbBaseBlockEntity"))
+    check('register("limb_joint_wide", LimbWideJointBlock::new)' in regs and 'ITEMS.register("limb_joint_wide"' in regs
+          and "radaraddon:limb_joint_wide" in tag and all("block.radaraddon.limb_joint_wide" in d for d in (en, zh)),
+          "R3e: limb_joint_wide registered (new id, block + item), mineable with a pickaxe, en / zh names")
+    wst = json.loads((RES / "assets/radaraddon/blockstates/limb_joint_wide.json").read_text(encoding="utf-8"))["variants"]
+    check(set(wst) == {f"facing={d}" for d in ("north", "east", "south", "west")}
+          and all(v.get("y", 0) == HM.FACING_Y[k.split("=")[1]] for k, v in wst.items())
+          and all((RES / ("assets/radaraddon/models/" + v["model"].split(":")[1] + ".json")).exists() for v in wst.values())
+          and (RES / "data/radaraddon/loot_tables/blocks/limb_joint_wide.json").exists(),
+          f"R3e: the wide joint's blockstate covers its four facings (turned), its model and loot table present - {sorted(wst)}")
+    check("extends LimbJointBlock" in wjb and "public boolean wide()" in wjb and "return true;" in wjb and "h.wide() ? 1 : 0" in hgb
+          and "h.length > 4 ? h[4] : 0" in chn, "R3e: the wide flag rides each hinge row ([4]) from the block to the chain")
+    check("PITCH_WIDE = 150.0" in kin and "clamp(value(values, 2 * j), pitchLimit(hinges[j]))" in kin
+          and "LimbKinematics.pitchLimit(hinges != null && j < hinges.length ? hinges[j] : null)" in jnt,
+          "R3e: a wide joint pitches ±150 in the kinematics and its servo (the others ±90)")
+    check('t.putInt("W", 1)' in bee and 't.getInt("W")' in bee and bee.count("LimbJoints.fresh(hinges)") >= 2 and "LimbJoints.limit(got, hinges)" in bee,
+          "R3e: the BE saves the wide flag (add-only W) and limits its servo per hinge on assembly and on load")
+    check("LimbPose.foldFirst(l, s.values(), t);" in bee and "pattern == LimbGait.STAND && !jumping" in bee,
+          "R3e: a standing arched leg folds its ankle before hip and knee move (LimbPose#foldFirst, as offline)")
+    print(f"limb: {PASS}/{PASS + FAIL} checks passed")
+    return 1 if FAIL else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

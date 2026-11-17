@@ -9,6 +9,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.stats.Stats;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.DyeableLeatherItem;
@@ -44,6 +45,14 @@ public class ParachuteItem extends Item implements DyeableLeatherItem {
 	public static boolean canDeploy(Player p) {
 		return !p.onGround() && !p.isPassenger() && !p.isInWater() && !p.isInLava() && !p.getAbilities().flying && !p.isFallFlying()
 				&& !p.isSpectator();
+	}
+
+	/** PC-7: can this jumper - a player as above, an NPC (no abilities) - pull a canopy now. */
+	public static boolean canDeploy(LivingEntity e) {
+		if (e instanceof Player player) {
+			return canDeploy(player);
+		}
+		return !e.onGround() && !e.isPassenger() && !e.isInWater() && !e.isInLava() && !e.isFallFlying() && !e.isSpectator();
 	}
 
 	/**

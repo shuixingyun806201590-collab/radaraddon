@@ -477,6 +477,8 @@ public final class CityChecks {
         CityGapChecks.gates(s0, p, plan);           // CITY-39: no ground left far from every street
         CityBlockChecks.gates(s0, p, plan);         // CITY-40: the capital's street walls, its diagonal avenues
         CityYardChecks.gates(s0, p, plan);          // CITY-41: the yards' buildings: reached, lit, clear
+        CityGrandChecks.gates(s0, p, plan);         // CITY-42: the big buildings: the department store on its corner, apart
+        CityLightChecks.gates(s0, p, plan);         // CITY-43: the houses' lamps in the plan
         CityPortChecks.gates(s, p, plan);            // CITY-27: a bay's or an estuary's great port
         CityFreightChecks.gates(s, p, plan);         // CITY-28: the great port's freight line off the station
         CityStyleChecks.gates(s, p, plan);           // CITY-30: the town's style by its ground
@@ -913,6 +915,8 @@ public final class CityChecks {
         check(badDoor == 0, "CITY-6 every template has a two-high street door at its recorded spot (" + badDoor + " not)");
         CityInteriorChecks.templates();
         CityTowerChecks.templates();                 // CITY-38
+        CityGrandChecks.templates();                 // CITY-42
+        CityLightChecks.templates();                 // CITY-43
         check(beyond == 0, "CITY-6 nothing reaches past the pavement (" + beyond + " cells)");
         check(wide == 0, "CITY-6 terraced templates stay between their party walls (" + wide + " cells)");
         check(CityTemplates.turn("minecraft:oak_stairs[facing=north,half=bottom]", 1).equals("minecraft:oak_stairs[facing=east,half=bottom]")

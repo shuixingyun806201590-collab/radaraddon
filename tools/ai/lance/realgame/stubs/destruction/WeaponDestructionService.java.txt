@@ -1,0 +1,27 @@
+package com.yourname.radaraddon.destruction;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.state.BlockState;
+import rbasamoyai.createbigcannons.CreateBigCannons;
+
+/**
+ * LANCE self-test stand-in for the destruction queue: the real damageCell queues the dose and settles it through CBC's
+ * partial block damage (BLOCK_DAMAGE.damageBlock: breaks at 10 x toughness). Here the dose goes straight to the same CBC
+ * call, so breaking speed matches; the queue's scheduling / leases / Forge explosion events are NOT exercised.
+ */
+public final class WeaponDestructionService {
+	public static long calls, broken;
+
+	private WeaponDestructionService() {}
+
+	public static boolean damageCell(ServerLevel level, BlockPos pos, double amount, boolean immediate) {
+		if (amount < 1 || !Double.isFinite(amount) || level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4) == null) return false;
+		BlockState st = level.getBlockState(pos);
+		if (st.isAir() || st.getDestroySpeed(level, pos) < 0 || !st.getFluidState().isEmpty()) return false;
+		calls++;
+		boolean b = CreateBigCannons.BLOCK_DAMAGE.damageBlock(pos, (int) Math.floor(amount), st, level);
+		if (b) broken++;
+		return true;
+	}
+}

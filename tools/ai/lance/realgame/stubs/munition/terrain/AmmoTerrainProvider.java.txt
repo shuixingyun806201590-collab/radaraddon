@@ -1,0 +1,18 @@
+package com.yourname.radaraddon.munition.terrain;
+
+import net.minecraft.server.level.ServerLevel;
+
+/** LANCE self-test stand-in: the thread check the real AmmoChunkLeases calls (copied from the real class); clear/clearAll are no-ops (no terrain cache here). */
+public final class AmmoTerrainProvider {
+	private AmmoTerrainProvider() {}
+
+	static void requireThread(ServerLevel level) {
+		if (!level.getServer().isSameThread()) {
+			throw new IllegalStateException("Logical munition terrain/leases require the server thread");
+		}
+	}
+
+	static void clear(ServerLevel level) {}
+
+	static void clearAll() {}
+}

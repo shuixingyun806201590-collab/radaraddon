@@ -1,0 +1,8 @@
+#!/bin/bash
+# one run of the city self-test in the real client: fresh world copy, xvfb software rendering, results in game/city-real.log
+S=${SCRATCH:?set SCRATCH to your work dir}; C=$S/rg/client
+cp $S/rg/citymod/city-selftest.jar $C/game/mods/
+rm -rf $C/game/saves/city && cp -r $S/rg/server/world $C/game/saves/city && rm -f $C/game/saves/city/session.lock
+rm -f $C/game/city-real.log $C/game/screenshots/city-*.png
+cd $C && export JAVA_TOOL_OPTIONS= && LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe timeout ${1:-600} xvfb-run -a -s "-screen 0 1280x720x24" bash launch-city.sh > $S/rg/run.out 2>&1
+echo "exit $?" >> $S/rg/run.out

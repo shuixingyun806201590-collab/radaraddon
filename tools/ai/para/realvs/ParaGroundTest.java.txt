@@ -1,0 +1,301 @@
+package com.yourname.radaraddon.selftest;
+
+import com.yourname.radaraddon.crew.CrewContent;
+import com.yourname.radaraddon.crew.CrewMember;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.ai.navigation.GroundPathNavigation;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.LadderBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.pathfinder.Path;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import org.joml.Vector3d;
+import org.valkyrienskies.core.api.ships.LoadedServerShip;
+import org.valkyrienskies.core.api.ships.ServerShip;
+import org.valkyrienskies.core.util.datastructures.DenseBlockPosSet;
+import org.valkyrienskies.mod.common.VSGameUtilsKt;
+import org.valkyrienskies.mod.common.assembly.ShipAssemblyKt;
+
+import java.io.FileWriter;
+import java.io.IOException;
+import java.util.Locale;
+
+/**
+ * PA-0 S1 / S3 / S4 / S7 snapshot (-Dpara.spike=ground [-Dpara.aiOff=true]): a parked hull on the ground, 9 x 5, cabin 3 high,
+ * open tail door, a closed oak door on the side, a head-height window, a floor hole (bomb bay), a ladder up through a roof
+ * hatch, a wing on the -z side. Walkers (our crew entity, vanilla navigation re-planned every 10 t to a target converted
+ * through the ship transform):
+ *   T  outside behind the tail -> cabin front (S1, through the open tail door)
+ *   R  +z side -> -z side 3 blocks out (S1, around the parked plane)
+ *   W  -z side 7 out -> under the wing next to the wall (S1, under-wing)
+ *   D0 outside the side door -> cabin, canOpenDoors=false (S4)
+ *   D1 same, canOpenDoors=true, and the driver opens the ship's door (shipyard pos) when D1 is within 1.5 (S4)
+ *   L  cabin -> roof via the ladder (S3); if it stops at the ladder foot the driver makes it jump there (F8)
+ * At the end the hull's blocks are dumped (S7 snapshot).
+ */
+@Mod.EventBusSubscriber(modid = "radaraddon")
+public final class ParaGroundTest {
+    private ParaGroundTest() {}
+
+    static volatile boolean stopped;
+    static volatile String shot;
+    static long t0 = -1;
+    static BlockPos o, yardO;
+    static long shipId;
+    static LoadedServerShip ship;
+    static final String[] NAME = {"T", "R", "W", "D0", "D1", "L"};
+    static final CrewMember[] mob = new CrewMember[6];
+    static final double[][] target = new double[6][];   // ship-local targets (feet)
+    static final long[] reached = {-1, -1, -1, -1, -1, -1};
+    static final double[] best = new double[6];
+    static boolean doorOpened;
+    static final double[][][] ROUTE = {
+            {{10.5, 0, 2.5}, {8.5, 1, 2.5}, {2.5, 1, 2.5}},              // T: behind the tail -> door cell (one step up) -> front
+            null, null, null,
+            {{4.5, 0, 6.0}, {4.5, 1, 4.5}, {4.5, 1, 2.5}, {2.5, 1, 1.5}},  // D1: outside the side door -> door cell -> cabin
+            {{1.5, 1, 2.5}, {1.5, 5, 2.5}, {2.5, 5, 2.5}}};                       // L: ladder column -> up through the hatch -> roof
+    static final int[] wp = new int[6];
+    static final int LX = 9, LZ = 5;
+
+    static boolean on() {
+        return "ground".equals(System.getProperty("para.spike"));
+    }
+
+    @SubscribeEvent
+    public static void onServerTick(TickEvent.ServerTickEvent e) {
+        if (!on() || stopped || e.phase != TickEvent.Phase.END) return;
+        MinecraftServer server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+        if (server == null || server.getPlayerList().getPlayers().isEmpty()) return;
+        ServerLevel level = server.overworld();
+        ServerPlayer player = server.getPlayerList().getPlayers().get(0);
+        if (t0 < 0) t0 = level.getGameTime();
+        long t = level.getGameTime() - t0;
+        try {
+            step(level, player, t);
+        } catch (Throwable ex) {
+            say("EXCEPTION t=" + t + ": " + ex);
+            for (StackTraceElement s : ex.getStackTrace()) say("   at " + s);
+            stopped = true;
+            ParaSpikeTest.stopped = true;
+            server.halt(false);
+        }
+    }
+
+    static void put(ServerLevel level, DenseBlockPosSet set, int x, int y, int z, BlockState s) {
+        BlockPos p = o.offset(x, y, z);
+        level.setBlock(p, s, 2 | 16);
+        set.add(p.getX(), p.getY(), p.getZ());
+    }
+
+    static void step(ServerLevel level, ServerPlayer player, long t) throws Exception {
+        if (t == 20) {
+            if (Boolean.getBoolean("para.aiOff")) {
+                Object cfg = Class.forName("org.valkyrienskies.mod.common.config.VSGameConfig").getField("SERVER").get(null);
+                cfg.getClass().getMethod("setAiOnShips", boolean.class).invoke(cfg, false);
+            }
+            Object cfg = Class.forName("org.valkyrienskies.mod.common.config.VSGameConfig").getField("SERVER").get(null);
+            say("aiOnShips=" + cfg.getClass().getMethod("getAiOnShips").invoke(cfg));
+            level.setDayTime(5000);
+            player.setGameMode(GameType.CREATIVE);
+            int x = (int) Math.floor(player.getX()) + 6, z = (int) Math.floor(player.getZ()) + 6;
+            o = new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z), z);
+            DenseBlockPosSet set = new DenseBlockPosSet();
+            BlockState plank = Blocks.SPRUCE_PLANKS.defaultBlockState(), wall = Blocks.WHITE_CONCRETE.defaultBlockState();
+            for (int i = 0; i < LX; i++) for (int k = 0; k < LZ; k++) {
+                if (!(i == 6 && k == 2)) put(level, set, i, 0, k, plank);                          // floor, bomb-bay hole at (6,2)
+                if (!(i == 1 && k == 2)) put(level, set, i, 4, k, plank);                          // roof, hatch at (1,2)
+                for (int y = 1; y <= 3; y++) if (i == 0 || i == LX - 1 || k == 0 || k == LZ - 1) put(level, set, i, y, k, wall);
+            }
+            for (int y = 1; y <= 2; y++) level.setBlock(o.offset(LX - 1, y, 2), Blocks.AIR.defaultBlockState(), 2 | 16);   // tail door (open)
+            level.setBlock(o.offset(2, 2, 0), Blocks.AIR.defaultBlockState(), 2 | 16);                                     // window (head height)
+            // side door (closed oak) in the +z wall at x=4
+            BlockState door = Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.NORTH);
+            put(level, set, 4, 1, LZ - 1, door.setValue(DoorBlock.HALF, DoubleBlockHalf.LOWER));
+            put(level, set, 4, 2, LZ - 1, door.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
+            // ladder on the nose wall's inside face up to the roof hatch
+            for (int y = 1; y <= 4; y++) put(level, set, 1, y, 2, Blocks.LADDER.defaultBlockState().setValue(LadderBlock.FACING, Direction.EAST));
+            // wing on the -z side at height 2 (two blocks of clearance below), x 3..5, z -1..-4
+            for (int i = 3; i <= 5; i++) for (int k = -4; k <= -1; k++) put(level, set, i, 2, k, plank);
+            ServerShip made = ShipAssemblyKt.createNewShipWithBlocks(o.offset(4, 0, 2), set, level);
+            shipId = made.getId();
+            player.teleportTo(level, o.getX() + 4.5, o.getY() + 7, o.getZ() + 12.5, 180f, 30f);
+            player.getAbilities().flying = true;
+            player.onUpdateAbilities();
+            say("built and assembled parked hull " + shipId + " at " + o.toShortString());
+        }
+        if (t == 40) {
+            for (var s : VSGameUtilsKt.getShipObjectWorld(level).getLoadedShips()) if (s.getId() == shipId) ship = s;
+            var box = ship.getShipAABB();
+            yardO = null;
+            // the nose-left-floor corner: min x, min y, z of the hull body (the wing extends to -z, so search the plank floor)
+            for (int z = box.minZ(); z <= box.maxZ() && yardO == null; z++) {
+                BlockPos c = new BlockPos(box.minX(), box.minY(), z);
+                if (level.getBlockState(c).is(Blocks.SPRUCE_PLANKS) && level.getBlockState(c.above()).is(Blocks.WHITE_CONCRETE)) yardO = c;
+            }
+            say("hull corner in the shipyard " + yardO + "; ship pos " + ship.getTransform().getPositionInWorld());
+            double[][] start = {{LX + 2.5, 0, 2.5}, {4.5, 0, LZ + 2.5}, {4.5, 0, -7.5}, {3.5, 0, LZ + 2.5}, {5.5, 0, LZ + 2.5}, {2.5, 1, 2.5}};
+            double[][] tgt = {{2.5, 1, 2.5}, {4.5, 0, -3.5}, {4.5, 0, -1.5}, {2.5, 1, 2.5}, {2.5, 1, 1.5}, {2.5, 5, 2.5}};
+            for (int i = 0; i < 6; i++) {
+                CrewMember m = CrewContent.CREW_MEMBER.create(level);
+                Vec3 p = start[i][1] == 0 ? groundAt(level, start[i][0], start[i][2]) : w(start[i][0], start[i][1], start[i][2]);
+                m.moveTo(p.x, p.y, p.z, 0, 0);
+                level.addFreshEntity(m);
+                if (m.getNavigation() instanceof GroundPathNavigation g) g.setCanOpenDoors(i == 4);
+                mob[i] = m;
+                target[i] = tgt[i];
+                best[i] = 1e9;
+            }
+            say("walkers placed");
+        }
+        if (t < 41 || ship == null) return;
+        long dt = t - 41;
+        for (int i = 0; i < 6; i++) {
+            CrewMember m = mob[i];
+            if (m == null || reached[i] >= 0) continue;
+            Vec3 goal = target[i][1] == 0 ? groundAt(level, target[i][0], target[i][2]) : w(target[i][0], target[i][1], target[i][2]);
+            double d = Math.sqrt(Math.pow(goal.x - m.getX(), 2) + Math.pow(goal.z - m.getZ(), 2));
+            best[i] = Math.min(best[i], d);
+            if (d < 1.0 && Math.abs(goal.y - m.getY()) < 1.2) {
+                reached[i] = t;
+                say(String.format(Locale.ROOT, "%s reached its target after %.1f s", NAME[i], dt / 20.0));
+                continue;
+            }
+            if (Boolean.getBoolean("para.steer") && ROUTE[i] != null) {
+                steer(level, i, m, dt);
+            } else if (dt % 10 == 0) {
+                Path p = m.getNavigation().createPath(BlockPos.containing(goal), 0);
+                if (p != null) m.getNavigation().moveTo(p, 1.0);
+                if (dt % 40 == 0) say(String.format(Locale.ROOT, "%s t=%d at %s local %s -> path %s", NAME[i], dt, fmt(m.position()), fmt(local(m.position())),
+                        p == null ? "null" : p.getNodeCount() + " nodes reach=" + p.canReach() + " end=" + p.getEndNode() + nodesOnShip(level, p)));
+            }
+            // S4: open the ship's door (shipyard position) for D1 when it is close
+            if (Boolean.getBoolean("para.steer") && i == 4) { }
+            if (i == 4 && !doorOpened && local(m.position()).distance(4.5, 1, LZ - 0.5) < 1.8) {
+                BlockPos dp = yardO.offset(4, 1, LZ - 1);
+                BlockState s = level.getBlockState(dp);
+                if (s.getBlock() instanceof DoorBlock db) {
+                    db.setOpen(m, level, s, dp, true);
+                    doorOpened = true;
+                    say(String.format(Locale.ROOT, "D1: driver opened the ship's door at %s after %.1f s; now open=%b", dp.toShortString(), dt / 20.0,
+                            level.getBlockState(dp).getValue(DoorBlock.OPEN)));
+                }
+            }
+            // S3 (F8): at the ladder foot make it jump
+            if (i == 5 && Boolean.getBoolean("para.ladderJump")) {
+                Vector3d l = local(m.position());
+                if (Math.abs(l.x - 1.5) < 0.7 && Math.abs(l.z - 2.5) < 0.7) m.getJumpControl().jump();
+            }
+        }
+        // screenshots (acceptance 1): camera above the tail looking down the hull; then over the ladder
+        if (dt == 10 || dt == 30 || dt == 50 || dt == 70) shot = "para-ground-" + dt;
+        if (dt == 25) {
+            Vec3 cam = w(LX + 5.5, 6, LZ + 4.5);
+            player.teleportTo(level, cam.x, cam.y, cam.z, 135f, 35f);
+        }
+        if (dt % 40 == 0) {
+            StringBuilder sb = new StringBuilder("t=" + dt);
+            for (int i = 0; i < 6; i++) if (mob[i] != null) sb.append(String.format(Locale.ROOT, " | %s local %s climbing=%b", NAME[i], fmt(local(mob[i].position())), mob[i].onClimbable()));
+            say(sb.toString());
+        }
+        if (dt == 600) {
+            for (int i = 0; i < 6; i++) say(String.format(Locale.ROOT, "RESULT %s reached=%b%s closest=%.2f final local %s", NAME[i], reached[i] >= 0,
+                    reached[i] >= 0 ? String.format(Locale.ROOT, " in %.1f s", (reached[i] - 41) / 20.0) : "", best[i], fmt(local(mob[i].position()))));
+            dump(level);
+            say("END");
+            stopped = true;
+            ParaSpikeTest.stopped = true;
+            level.getServer().halt(false);
+        }
+    }
+
+    /** own steering in ship coordinates: direction to the next waypoint, turned to world; jump for a step up or on the ladder */
+    static void steer(ServerLevel level, int i, CrewMember m, long dt) {
+        double[][] r = ROUTE[i];
+        Vector3d l = local(m.position());
+        double[] w0 = r[Math.min(wp[i], r.length - 1)];
+        double dx = w0[0] - l.x, dz = w0[2] - l.z, dy = w0[1] - l.y;
+        boolean climb = i == 5 && wp[i] == 1;
+        if (Math.sqrt(dx * dx + dz * dz) < (climb ? 0.6 : 0.4) && (dy < 0.6 || climb && l.y > w0[1] - 0.6)) {
+            if (wp[i] < r.length - 1) {
+                wp[i]++;
+                say(String.format(Locale.ROOT, "%s waypoint %d reached at local %s after %.1f s", NAME[i], wp[i], fmt(l), dt / 20.0));
+            }
+            if (!climb) return;
+        }
+        Vector3d dir = new Vector3d(dx, 0, dz);
+        if (climb) dir = new Vector3d(-1, 0, 0);                         // press into the ladder (it hangs on the nose wall, -x)
+        if (dir.length() > 1e-3) dir.normalize();
+        Vector3d dw = ship.getTransform().getShipToWorldRotation().transform(new Vector3d(dir));
+        m.getMoveControl().setWantedPosition(m.getX() + dw.x * 2, m.getY(), m.getZ() + dw.z * 2, climb ? 0.6 : 1.0);
+        if (dy > 0.5 && (m.horizontalCollision || climb)) m.getJumpControl().jump();
+        if (dt % 20 == 0) say(String.format(Locale.ROOT, "%s steer wp %d local %s climbing=%b hcol=%b", NAME[i], wp[i], fmt(l), m.onClimbable(), m.horizontalCollision));
+    }
+
+    /** S7 snapshot: every non-air block in the hull's shipyard box, as local x y z code */
+    static void dump(ServerLevel level) throws IOException {
+        var box = ship.getShipAABB();
+        try (FileWriter f = new FileWriter("para-hull.txt")) {
+            for (int x = box.minX(); x <= box.maxX(); x++) for (int y = box.minY(); y <= box.maxY(); y++) for (int z = box.minZ(); z <= box.maxZ(); z++) {
+                BlockPos p = new BlockPos(x, y, z);
+                BlockState s = level.getBlockState(p);
+                if (s.isAir()) continue;
+                char c = s.getBlock() instanceof DoorBlock ? 'D' : s.is(Blocks.LADDER) ? 'L' : s.getCollisionShape(level, p).isEmpty() ? '.' : '#';
+                f.write((x - yardO.getX()) + " " + (y - yardO.getY()) + " " + (z - yardO.getZ()) + " " + c + "\n");
+            }
+        }
+        say("S7 snapshot written: para-hull.txt");
+    }
+
+    static String nodesOnShip(ServerLevel level, Path p) {
+        int on = 0;
+        for (int i = 0; i < p.getNodeCount(); i++) {
+            var n = p.getNode(i);
+            Vector3d l = local(new Vec3(n.x + 0.5, n.y, n.z + 0.5));
+            if (l.x >= 0 && l.x < LX && l.z >= 0 && l.z < LZ && l.y >= 0.5) on++;
+        }
+        return " onHullNodes=" + on;
+    }
+
+    static Vec3 groundAt(ServerLevel level, double lx, double lz) {
+        Vec3 p = w(lx, 0, lz);
+        int gy = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, (int) Math.floor(p.x), (int) Math.floor(p.z));
+        return new Vec3(p.x, Math.min(gy, o.getY()), p.z);
+    }
+
+    static Vec3 w(double lx, double ly, double lz) {
+        Vector3d p = ship.getTransform().getShipToWorld().transformPosition(new Vector3d(yardO.getX() + lx, yardO.getY() + ly, yardO.getZ() + lz));
+        return new Vec3(p.x, p.y, p.z);
+    }
+
+    static Vector3d local(Vec3 world) {
+        Vector3d p = ship.getTransform().getWorldToShip().transformPosition(new Vector3d(world.x, world.y, world.z));
+        return p.sub(yardO.getX(), yardO.getY(), yardO.getZ());
+    }
+
+    static String fmt(Vec3 v) {
+        return String.format(Locale.ROOT, "(%.1f,%.1f,%.1f)", v.x, v.y, v.z);
+    }
+
+    static String fmt(Vector3d v) {
+        return String.format(Locale.ROOT, "(%.1f,%.1f,%.1f)", v.x, v.y, v.z);
+    }
+
+    static void say(String s) {
+        com.yourname.radaraddon.RadarAddonMod.LOGGER.info("PARAG " + s);
+        try (FileWriter f = new FileWriter("para-ground.log", true)) {
+            f.write("PARAG " + s + "\n");
+        } catch (IOException ignored) {
+        }
+    }
+}

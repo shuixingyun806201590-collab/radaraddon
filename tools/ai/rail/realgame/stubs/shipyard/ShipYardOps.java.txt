@@ -1,0 +1,6 @@
+package com.yourname.radaraddon.shipyard;
+/** Self-test stand-in: no AI / system ships. */
+public final class ShipYardOps {
+	public static boolean isAiOrSystemShip(Object ship) { return false; }
+	public static boolean isAiOrSystemShipName(String name) { return false; }
+}

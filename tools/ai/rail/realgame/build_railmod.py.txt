@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""RAIL real-game self-test mod: the real transition / rail sources of the checkout + stand-ins (stubs/*.java), compiled
+against official-name jars (ForgeGradle cache), renamed to SRG with ForgeAutoRenamingTool. Prints javac errors."""
+import os, shutil, subprocess, sys, glob
+HERE = os.path.dirname(os.path.abspath(__file__))
+RG = os.environ["RG"]                                        # work dir (README)
+SRC = os.environ.get("SRC", os.path.abspath(os.path.join(HERE, "../../../..")))
+J = os.path.join(SRC, "src/main/java/com/yourname/radaraddon")
+CP = ":".join(l.strip() for l in open(os.environ["CP"]).read().replace(":", "\n").splitlines() if l.strip())   # official-name jars, one per line or colon-separated
+REAL = ["transition/*.java", "transition/rail/*.java", "client/RailCarriageRenderer.java",
+        "crane/rig/CraneRigMath.java", "crane/rig/CraneRigLightMath.java", "crane/rig/CraneRigDrive.java", "crane/rig/CraneBaseFaces.java",
+        "crane/rig/CraneBaseFaceMath.java", "crane/TelescopicBoomMath.java", "ordnance/KineticDriveMath.java",
+        "combat/ShipLostReason.java", "world/LoadedBlocks.java", "shipyard/ShipYardCaptureGuard.java",
+        "contraption/ContraptionBlockEntitySwap.java", "compat/create/CreateKineticRedeploy.java",
+        "vs2/ShipPresence.java", "vs2/VS2ShipOps.java", "vs2/ReflectCache.java", "compat/create/CreateKineticLocal.java",
+        "crane/rig/CraneRigLayout.java", "crane/rig/CraneRigServo.java", "crane/CraneHoistMath.java"] + \
+       [x for x in os.environ.get("EXTRA_REAL", "").split(",") if x]
+T = os.path.join(RG, "railmod")
+shutil.rmtree(T, ignore_errors=True)
+P = os.path.join(T, "src/com/yourname/radaraddon")
+files = []
+for pat in REAL:
+    for f in sorted(glob.glob(os.path.join(J, pat))):
+        rel = os.path.relpath(f, J)
+        dst = os.path.join(P, rel)
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        shutil.copy(f, dst)
+        files.append(dst)
+for f in sorted(glob.glob(os.path.join(HERE, "stubs/**/*.java.txt"), recursive=True)):
+    rel = os.path.relpath(f, os.path.join(HERE, "stubs"))[:-4]
+    dst = os.path.join(P, rel)
+    os.makedirs(os.path.dirname(dst), exist_ok=True)
+    shutil.copy(f, dst)
+    files.append(dst)
+out = os.path.join(T, "out")
+os.makedirs(out)
+env = dict(os.environ, JAVA_TOOL_OPTIONS="")
+r = subprocess.run(["/usr/lib/jvm/java-17-openjdk-amd64/bin/javac", "-nowarn", "-encoding", "UTF-8", "--release", "17", "-proc:none",
+                    "-cp", CP, "-d", out] + files, capture_output=True, text=True, env=env)
+errs = [l for l in (r.stdout + r.stderr).splitlines() if not l.startswith("Note:")]
+if r.returncode != 0:
+    print("\n".join(errs[:int(os.environ.get("NERR", "80"))]))
+    print("COMPILE FAILED", sum(1 for l in errs if ": error:" in l), "errors")
+    sys.exit(1)
+jar = os.path.join(T, "jar")
+shutil.copytree(out, jar)
+R = os.path.join(SRC, "src/main/resources")
+A = os.path.join(R, "assets/radaraddon")
+def cp(src, dst):
+    os.makedirs(os.path.dirname(dst), exist_ok=True)
+    shutil.copy(src, dst)
+for pat in ["blockstates/slide_rail*.json", "models/block/slide_rail*.json", "models/block/crane_rail.json", "models/item/slide_rail*.json",
+            "textures/block/crane_rail_*.png", "lang/en_us.json", "lang/zh_cn.json"]:
+    for f in glob.glob(os.path.join(A, pat)):
+        cp(f, os.path.join(jar, "assets/radaraddon", os.path.relpath(f, A)))
+for d in ["models/block/slide_rail_slope", "models/block/slide_rail_drive_slope"]:
+    shutil.copytree(os.path.join(A, d), os.path.join(jar, "assets/radaraddon", d))
+for f in glob.glob(os.path.join(R, "data/radaraddon/loot_tables/blocks/slide_rail*.json")):
+    cp(f, os.path.join(jar, "data/radaraddon", os.path.relpath(f, os.path.join(R, "data/radaraddon"))))
+os.makedirs(os.path.join(jar, "META-INF"), exist_ok=True)
+shutil.copy(os.path.join(HERE, "mods.toml.txt"), os.path.join(jar, "META-INF/mods.toml"))
+open(os.path.join(jar, "pack.mcmeta"), "w").write('{"pack":{"description":"rail self-test","pack_format":15}}\n')
+subprocess.run(["jar", "cf", os.path.join(T, "railtest-official.jar"), "-C", jar, "."], check=True, env=env)
+libs = []
+for p in CP.split(":"):
+    if any(k in p for k in ("forge-1.20.1-47.2.0_mapped", "create-1.20.1", "flywheel", "Registrate", "valkyrienskies-120", "org.valkyrienskies.core")):
+        libs += ["--lib", p]
+far = glob.glob(os.path.join(RG, "server/libraries/net/minecraftforge/ForgeAutoRenamingTool/*/ForgeAutoRenamingTool-*-all.jar"))[0]
+r = subprocess.run(["/usr/lib/jvm/java-17-openjdk-amd64/bin/java", "-jar", far, "--input", os.path.join(T, "railtest-official.jar"),
+                    "--output", os.path.join(T, "railtest.jar"), "--names", os.path.join(RG, "official2srg.tsrg")] + libs,
+                   capture_output=True, text=True, env=env)
+print((r.stdout + r.stderr).strip().splitlines()[-1:] if r.stdout or r.stderr else "")
+print("BUILT", os.path.join(T, "railtest.jar"), os.path.getsize(os.path.join(T, "railtest.jar")))

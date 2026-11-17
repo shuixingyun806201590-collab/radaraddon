@@ -1,0 +1,83 @@
+package com.yourname.radaraddon.limb;
+
+/**
+ * LIMB-3 R2: one leg's gait for {@link LimbGait#targets(LimbGaitParams, double, double, LimbLeg, int)} - what the walk
+ * plan gives the leg (pattern, duty, cycle, ramp, phase, direction, stride, lift, height) and what the walker's control
+ * sets every tick (hip yaw and a signed stride for turning, the height to come down from in a swing on uneven ground).
+ * Plain mutable fields (tick data, one per leg). Pure (no game classes). Top-level class.
+ */
+public final class LimbGaitParams {
+	public int pattern = LimbGait.STAND;
+	/** Share of the cycle a foot is down. */
+	public double duty = LimbGait.duty(LimbGait.TROT);
+	/** Ticks per cycle (infinite = standing). */
+	public double cycleTicks = Double.POSITIVE_INFINITY;
+	/** Ticks the stride takes to grow from nothing after the start / to shrink to nothing after a stop. */
+	public double rampTicks = Double.POSITIVE_INFINITY;
+	/** Cycle offset of this leg, +1 facing the walking direction / −1 facing back. */
+	public double phase;
+	public int dir = 1;
+	/** Stride (blocks; negative = the foot runs the other way), lift and stand height (hip to foot centre) of this leg. */
+	public double stride, lift, height;
+	/** Hip yaw (degrees, + right): the foot's path turned this much from the walking direction (turning). */
+	public double yaw;
+	/** Height the swing comes down from (the leg's height at lift-off; NaN = {@link #height}): uneven ground. */
+	public double heightFrom = Double.NaN;
+	/** The swing's lift profile (LimbGait#LIFT_POWER / LIFT_POWER_OBSTACLE). */
+	public double liftPower = LimbGait.LIFT_POWER;
+	/** The foothold moved along the foot's path (blocks, + forward; LimbAdapt#foothold), the last stance's (the swing's start). */
+	public double shift, shiftFrom;
+	/** Every foot moved this far along the walk (blocks, + forward): keeps the centre of mass over the feet on a slope. */
+	public double lean;
+	/** Turning (the plan's): body speed (m/s), this hip from the hips' centroid (walk frame), the farthest hip, stride cap. */
+	public double speed, along, side, reachAlong, reachSide, strideMax;
+	/**
+	 * R3 (user 11-17 「前肢总是好像跪在台阶或者地上」): the foot stands this far out from under the hip along the leg's
+	 * facing (blocks, every pattern, standing too: LimbLeg#standOut), and the walk's foot-link posture (LimbLeg#joints:
+	 * 1 upright, 0 knee and ankle bent alike) - standing is upright; a walk goes to this over its ramp.
+	 */
+	public double out, upright = 1.0;
+	/** R3: the standing posture (LimbLeg#joints; 1 upright): before a walk's start, after its stop, the stand. */
+	public double uprightStand = 1.0;
+	/**
+	 * R3c: every foot moved this far along the walk (blocks, + forward) so it stays where it stands while the body pitches
+	 * (LimbPose#lean) - standing too, not scaled by the walk's ramp.
+	 */
+	public double pitchLean;
+	/**
+	 * R3c: the body's pitch (slope per block forward, + nose up): the feet's path tilts with it so it runs along the ground
+	 * (a foot further forward reaches further down when the nose is up) - walking (standing the foot does not move along).
+	 */
+	public double pitch;
+
+	public LimbGaitParams copy() {
+		LimbGaitParams c = new LimbGaitParams();
+		c.pattern = pattern;
+		c.duty = duty;
+		c.cycleTicks = cycleTicks;
+		c.rampTicks = rampTicks;
+		c.phase = phase;
+		c.dir = dir;
+		c.stride = stride;
+		c.lift = lift;
+		c.height = height;
+		c.yaw = yaw;
+		c.heightFrom = heightFrom;
+		c.liftPower = liftPower;
+		c.shift = shift;
+		c.shiftFrom = shiftFrom;
+		c.lean = lean;
+		c.speed = speed;
+		c.along = along;
+		c.side = side;
+		c.reachAlong = reachAlong;
+		c.reachSide = reachSide;
+		c.strideMax = strideMax;
+		c.out = out;
+		c.upright = upright;
+		c.uprightStand = uprightStand;
+		c.pitchLean = pitchLean;
+		c.pitch = pitch;
+		return c;
+	}
+}

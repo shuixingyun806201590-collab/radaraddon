@@ -35,6 +35,8 @@ final class AircShipState {
 	final AircFlowReport report = new AircFlowReport();
 	final AircForce force = new AircForce();
 	double[] guess = new double[0], weightLevel = new double[0];
+	/** Every pool's own water as the last weighing left it (volume and first moments, four slots a pool): for the lift. */
+	double[] weightEach = new double[0];
 	double seaY = Double.NaN;
 	/** (Long ago, but not so far back that a difference of ticks overflows.) */
 	long seaTick = -1_000_000_000L, sentTick = -1_000_000_000L, heardTick = -1_000_000_000L, savedTick;
@@ -45,6 +47,11 @@ final class AircShipState {
 	int[] bottom = new int[0];
 	/** The ship's inducer has been told of water weighing on it (it is told once more when the water has gone). */
 	boolean loaded;
+	/** The chambers' lift: the holder, whether the ship has been told one, tonnes for every m3 of dry room under the sea, and when that was last reckoned. */
+	final com.yourname.radaraddon.airc.AircLift lift = new com.yourname.radaraddon.airc.AircLift();
+	boolean lifted;
+	double liftDensity;
+	long liftTick = Long.MIN_VALUE / 2;
 	/** After a failed tick the ship is left alone until then; how often it has failed since its hull was last cut. */
 	long brokenUntilTick, rereadTick = -1_000_000_000L;
 	int failures;

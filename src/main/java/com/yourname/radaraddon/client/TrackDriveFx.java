@@ -3,6 +3,11 @@ package com.yourname.radaraddon.client;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.client.screen.RadarWorkstationUi;
 import com.yourname.radaraddon.init.ModSounds;
+import com.yourname.radaraddon.vehicle.wheel.GiantDamage;
+import com.yourname.radaraddon.vehicle.wheel.GiantKind;
+import com.yourname.radaraddon.vehicle.wheel.GiantLayout;
+import com.yourname.radaraddon.vehicle.wheel.GiantRoadBlockEntity;
+import com.yourname.radaraddon.vehicle.wheel.GiantSprocketBlockEntity;
 import com.yourname.radaraddon.vehicle.wheel.TrackBeltSpeed;
 import com.yourname.radaraddon.vehicle.wheel.TrackBlock;
 import com.yourname.radaraddon.vehicle.wheel.TrackBlockEntity;
@@ -16,6 +21,7 @@ import javax.annotation.Nullable;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
@@ -38,6 +44,8 @@ import net.minecraftforge.fml.common.Mod;
  *   <li>TR-5 R1 排气烟去掉（用户 10-29 截图"这团白的不要"）；</li>
  *   <li>驾驶 HUD：坐在这辆车上时左下角显示档位、转速条、车速、左右履带状态；</li>
  *   <li>镜头抖动（只动镜头，不动准星）：颠簸（减震变化）、换档一晃、中弹（同步来的耐久掉了）。</li>
+ *   <li>GT-1 R6 巨型履带（用户 11-16「巨型履带好像没加音效」）：主动轮主块每 tick 报到（{@link #tickGiant}），同一套声音 / HUD / 镜头抖动，
+ *       用重型录音、音调整体 × {@link #GIANT_PITCH}（更大更沉）。</li>
  * </ul>
  * 独立顶层类。
  */
@@ -45,6 +53,8 @@ import net.minecraftforge.fml.common.Mod;
 public final class TrackDriveFx {
 	private static final Map<Long, TrackDriveState> SHIPS = new HashMap<>();
 	private static final double SOUND_RANGE = 64.0;
+	/** GT-1 R6 巨型履带的声音音调倍数（发动机 / 履带 / 换档都乘）。 */
+	public static final float GIANT_PITCH = 0.8f;
 	private TrackDriveFx() {}
 
 	/** 排尾格每个客户端 tick。 */
@@ -68,6 +78,63 @@ public final class TrackDriveFx {
 			if (c != null) rough += Math.abs(c.renderCompression(1f) - c.renderCompression(0f));
 		}
 		st.report(lead, level.getGameTime(), world, rough / n * 20.0);
+		reported(mc, level, st, world, before);
+	}
+
+	/**
+	 * GT-1 R6 巨型履带主动轮主块（成形了才有）每个客户端 tick：变速箱快照取本条领头负重轮（{@link GiantRoadBlockEntity#gearboxLead}，
+	 * 服务端从车轮控制器同步来，同普通履带排尾格），地速 = 本条负重轮平均滚动线速度，颠簸 = 各负重轮减震变化；声音位置 = 本条中心。
+	 */
+	public static void tickGiant(GiantSprocketBlockEntity master) {
+		Level level = master.getLevel();
+		Minecraft mc = Minecraft.getInstance();
+		GiantLayout l = master.layout();
+		if (level == null || l == null || mc.player == null || mc.level != level || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) return;
+		BlockPos pos = master.getBlockPos();
+		Object ship = VsPhysics.shipAt(level, pos);
+		long id = VsPhysics.shipId(ship);
+		long key = id > 0 ? id : -1 - pos.asLong();
+		Vec3 centre = l.bounds().getCenter();
+		Vec3 world = toWorld(ship, centre);
+		if (world == null) return;
+		GiantRoadBlockEntity lead = null;
+		double rough = 0, roll = 0;
+		int roads = 0;
+		for (int i = 0; i < l.size(); i++) {
+			if (l.kinds[i] != GiantKind.ROAD || !level.isLoaded(l.roots[i])) continue;
+			if (!(level.getBlockEntity(l.roots[i]) instanceof GiantRoadBlockEntity rb)) continue;
+			if (lead == null) lead = rb;   // 领头负重轮 = 摆法里第一只（同服务端 gearboxLead）
+			rough += Math.abs(rb.renderCompression(1f) - rb.renderCompression(0f));
+			roll += rb.rollNow();
+			roads++;
+		}
+		if (lead == null) return;
+		// 同普通履带：最差 = 板 / 轮子（悬挂不算）里最差的，甩掉 = 0；任一主动轮坏了 = 不驱动
+		GiantDamage d = master.damage();
+		boolean drive = true;
+		double worst = d.state() == TrackDamage.OFF ? 0.0 : d.worstPlate();
+		for (int i = 0; i < l.size(); i++) {
+			if (l.kinds[i].wheel()) worst = Math.min(worst, d.wheelHp(i));
+			if (l.kinds[i] == GiantKind.SPROCKET && d.wheelGone(i)) drive = false;
+		}
+		TrackDriveState st = SHIPS.computeIfAbsent(key, TrackDriveState::new);
+		int before = st.gear;
+		st.reportGiant(level.getGameTime(), world, rough / roads * 20.0, lead.gear(), lead.shifting(), lead.engine(), lead.load(), roll / roads,
+				rightOfCentre(ship, l, centre), d.state(), drive, Math.max(0.0, worst) / TrackDamage.FULL);
+		reported(mc, level, st, world, before);
+	}
+
+	/** 巨型履带在车身中线右边（船坞包围盒中心；车头 = 朝诱导轮）；不在船上 = 左。 */
+	private static boolean rightOfCentre(@Nullable Object ship, GiantLayout l, Vec3 centre) {
+		net.minecraft.world.phys.AABB box = ship == null ? null : VsPhysics.localBounds(ship);
+		if (box == null) return false;
+		Vec3 mid = box.getCenter();
+		Direction right = l.dir.getOpposite().getClockWise();
+		return (centre.x - mid.x) * right.getStepX() + (centre.z - mid.z) * right.getStepZ() > 0;
+	}
+
+	/** 报到之后（普通履带排尾格 / 巨型履带主块共用）：近处放循环声、换档那一 tick 放升 / 降档声。 */
+	private static void reported(Minecraft mc, Level level, TrackDriveState st, Vec3 world, int before) {
 		boolean near = world.distanceToSqr(mc.player.position()) < SOUND_RANGE * SOUND_RANGE;
 		// TR-6 R1 不放启动声（用户 10-30：空车动一下就响一遍太假）：发动机循环直接按转速 / 负荷淡入（TrackLoopSound 自己约 0.5 s 淡入）
 		if (near) sounds(mc, st);
@@ -75,16 +142,20 @@ public final class TrackDriveFx {
 			// TR-5 R1 换档声换成用户给的升 / 降档录音（换向 / 掉档都算降）
 			boolean up = Math.abs(st.gear) > Math.abs(before) && Integer.signum(st.gear) == Integer.signum(before);
 			if (near) level.playLocalSound(world.x, world.y, world.z, (up ? ModSounds.TRACK_GEAR_UP : ModSounds.TRACK_GEAR_DOWN).get(), SoundSource.BLOCKS,
-					0.8f, st.heavy ? 0.9f : 1.0f, false);
+					0.8f, (st.heavy ? 0.9f : 1.0f) * (st.giant ? GIANT_PITCH : 1.0f), false);
 		}
 	}
 
 	/** 同步来的耐久掉了：这辆车中弹（镜头重抖一下）。 */
 	public static void hit(TrackBlockEntity be) {
-		Level level = be.getLevel();
+		hit(be.getLevel(), be.getBlockPos());
+	}
+
+	/** 同上，按方块位置（GT-1 R6 巨型履带主块用）。 */
+	public static void hit(@Nullable Level level, BlockPos pos) {
 		if (level == null) return;
-		long id = VsPhysics.shipId(VsPhysics.shipAt(level, be.getBlockPos()));
-		TrackDriveState st = SHIPS.get(id > 0 ? id : -1 - be.getBlockPos().asLong());
+		long id = VsPhysics.shipId(VsPhysics.shipAt(level, pos));
+		TrackDriveState st = SHIPS.get(id > 0 ? id : -1 - pos.asLong());
 		if (st != null) st.hitPulse = 1.0;
 	}
 

@@ -1,0 +1,113 @@
+package com.yourname.radaraddon.vs2;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.server.ServerLifecycleHooks;
+import org.joml.Vector3dc;
+import org.joml.primitives.AABBdc;
+import org.joml.primitives.AABBic;
+import org.valkyrienskies.core.api.ships.LoadedServerShip;
+import org.valkyrienskies.core.api.ships.ServerShip;
+import org.valkyrienskies.core.api.ships.Ship;
+import org.valkyrienskies.mod.common.VSGameUtilsKt;
+
+/**
+ * RAIL real-game self-test stand-in: the reflective helper's methods the rail / transition sources and the real
+ * VS2ShipOps call, written straight against Valkyrien Skies 2.3's API (the real class reaches the same objects by
+ * reflection). isLiveMinecraftLevel is copied from the real class.
+ */
+public final class VS2ReflectionHelper {
+	private VS2ReflectionHelper() {}
+
+	public static boolean isVS2Present() { return true; }
+
+	public static boolean isVS(Object o) { return o instanceof Ship; }
+
+	public static boolean isLiveMinecraftLevel(Level level) {
+		if (level == null) {
+			return false;
+		}
+		if (level instanceof ServerLevel) {
+			return true;
+		}
+		String n = level.getClass().getName();
+		return "net.minecraft.client.multiplayer.ClientLevel".equals(n);
+	}
+
+	public static long getShipId(Object ship) { return ship instanceof Ship s ? s.getId() : -1L; }
+
+	public static Object getShipById(Level level, long shipId) {
+		if (shipId == 0 || level == null) return null;
+		if (level instanceof ServerLevel sl) return VSGameUtilsKt.getShipObjectWorld(sl).getAllShips().getById(shipId);
+		return VSGameUtilsKt.getAllShips(level).getById(shipId);
+	}
+
+	public static Object getLoadedShipById(long shipId) {
+		MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+		return server == null ? null : VSGameUtilsKt.getShipObjectWorld(server).getLoadedShips().getById(shipId);
+	}
+
+	public static Object asLoadedServerShip(Object ship) {
+		if (ship == null) return null;
+		if (ship instanceof LoadedServerShip) return ship;
+		long id = getShipId(ship);
+		return id <= 0L ? null : getLoadedShipById(id);
+	}
+
+	public static Object getShipManagingPos(Level level, BlockPos pos) { return VSGameUtilsKt.getShipManagingPos(level, pos); }
+
+	public static Object getLoadedShipManagingPos(Level level, BlockPos pos) {
+		Object s = VSGameUtilsKt.getShipManagingPos(level, pos);
+		return level instanceof ServerLevel ? asLoadedServerShip(s) : s;
+	}
+
+	public static boolean isOfficialShipyardChunk(Level level, int cx, int cz) {
+		return VSGameUtilsKt.isBlockInShipyard(level, new BlockPos(cx << 4, 0, cz << 4));
+	}
+
+	public static String getShipSlug(Object ship) {
+		if (!(ship instanceof Ship s)) return "";
+		String slug = s.getSlug();
+		return slug == null || slug.isBlank() ? Long.toString(s.getId()) : slug;
+	}
+
+	public static AABB getShipyardAABB(Object ship) {
+		if (!(ship instanceof Ship s) || s.getShipAABB() == null) return null;
+		AABBic b = s.getShipAABB();
+		return new AABB(b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ());
+	}
+
+	public static AABB getShipAABB(Object ship) {
+		if (!(ship instanceof Ship s) || s.getWorldAABB() == null) return null;
+		AABBdc b = s.getWorldAABB();
+		return new AABB(b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ());
+	}
+
+	public static Vec3 getRawPositionInWorld(Object ship) {
+		if (!(ship instanceof Ship s)) return null;
+		Vector3dc p = s.getTransform().getPositionInWorld();
+		return new Vec3(p.x(), p.y(), p.z());
+	}
+
+	public static Vec3 getShipPos(Object ship) { return getRawPositionInWorld(ship); }
+
+	public static double getMass(Object ship) {
+		return ship instanceof ServerShip s ? s.getInertiaData().getMass() : 100000.0;
+	}
+
+	private static boolean velocityWarned;
+
+	/** Only the teleport fallbacks of VS2ShipOps call this; the rail never does. */
+	public static void setShipVelocity(Object ship, Vec3 velocity) {
+		if (!velocityWarned) {
+			velocityWarned = true;
+			com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[RAIL self-test] setShipVelocity called (stand-in: no-op)");
+		}
+	}
+
+	public static void setShipVelocityQuiet(Object ship, Vec3 velocity) { setShipVelocity(ship, velocity); }
+}

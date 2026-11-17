@@ -1,0 +1,10 @@
+#!/bin/bash
+set -x
+cd "$(dirname "$0")"
+curl -sS -o forge-installer.jar https://maven.minecraftforge.net/net/minecraftforge/forge/1.20.1-47.2.0/forge-1.20.1-47.2.0-installer.jar
+ls -la forge-installer.jar
+echo '{"profiles":{}}' > client/launcher_profiles.json
+java -jar forge-installer.jar --installClient client > install-client.log 2>&1; echo "client rc=$?"
+java -jar forge-installer.jar --installServer server > install-server.log 2>&1; echo "server rc=$?"
+find client server -name "*srg*.jar" -o -name "*official*" -o -name "forge-1.20.1-47.2.0-*.jar" -o -name "client-*.txt" -o -name "*mappings*" | head -40
+du -sh client server

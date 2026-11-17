@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:block/crew_seat",
+  "textures": {
+    "frame": "radaraddon:block/crew_seat_frame",
+    "pad": "radaraddon:block/crew_seat_pad",
+    "mark": "radaraddon:block/crew_seat_mark_commander",
+    "particle": "radaraddon:block/crew_seat_frame"
+  }
+}

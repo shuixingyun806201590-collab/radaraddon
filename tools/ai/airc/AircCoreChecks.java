@@ -24,6 +24,91 @@ import java.util.Random;
 public final class AircCoreChecks {
 	static int pass, fail;
 
+	/** 4.11 (11-17): the dry room of the chambers under the sea. */
+	static void chambersLift() {
+		Hull h = new Hull(13, 6, 7).shell(0, 0, 0, 13, 6, 7).fill(6, 1, 1, 7, 5, 6, true);
+		AircTopology t = AircSegmenter.run(h.grid());
+		double all = t.poolVolume[0] + t.poolVolume[1];
+		com.yourname.radaraddon.airc.AircLift a = new com.yourname.radaraddon.airc.AircLift(), b = new com.yourname.radaraddon.airc.AircLift();
+		a.of(t, null, new AircPose(0, 1, 0, -100));
+		// (taken whole by their boxes, with the moments a cutting gives: the same hull an inch under the sea is cut instead)
+		double wholeMx = 0, wholeMy = 0, wholeMz = 0;
+		for (AircBox bx : t.units) {
+			wholeMx += bx.volume() * 0.5 * (bx.x0 + bx.x1);
+			wholeMy += bx.volume() * 0.5 * (bx.y0 + bx.y1);
+			wholeMz += bx.volume() * 0.5 * (bx.z0 + bx.z1);
+		}
+		check(Math.abs(a.vol - all) < 1.0e-9 && a.area == 0 && Math.abs(a.room - all) < 1.0e-9 && a.whollyUnder == 2 && Math.abs(a.mx - wholeMx) < 1.0e-9 && Math.abs(a.my - wholeMy) < 1.0e-9 && Math.abs(a.mz - wholeMz) < 1.0e-9,
+				"lift: a dry hull deep under the sea lifts with all its room, at its rooms' own centroid");
+		a.of(t, null, new AircPose(0, 1, 0, 100));
+		check(a.vol == 0, "lift: a hull over the sea has no room under it");
+		double[] water = {0.3 * t.poolVolume[0], 0};
+		a.of(t, water, new AircPose(0, 1, 0, -100));
+		// (the wet pool taken whole as well, less its own water: the moments are the rooms' less the water's)
+		AircForce wf = new AircForce();
+		AircHydro.floodWeight(t, water, new AircPose(0, 1, 0, -100), null, wf);
+		check(Math.abs(a.vol - (all - water[0])) < 1.0e-9 && Math.abs(a.room - (all - water[0])) < 1.0e-9 && a.whollyUnder == 2 && Math.abs(a.mx - (wholeMx - wf.waterMx)) < 1.0e-6 && Math.abs(a.my - (wholeMy - wf.waterMy)) < 1.0e-6
+				&& Math.abs(a.mz - (wholeMz - wf.waterMz)) < 1.0e-6, "lift: water in a pool takes its own volume and moments from the room under the sea");
+		// the sea's plane through the rooms: the volume grows by the plane's area as the ship sinks
+		boolean ok = true, cut = false;
+		for (int i = 0; i < 40; i++) {
+			double h0 = -AircGrid.PAD - 0.3 - 0.11 * i, d = 1.0e-4;
+			AircPose p = new AircPose(0.07, 1, 0.03, h0), lower = new AircPose(0.07, 1, 0.03, h0 - d);
+			a.of(t, null, p);
+			b.of(t, null, lower);
+			if (a.area > 0) cut = true;
+			ok &= b.vol >= a.vol - 1.0e-12 && Math.abs((b.vol - a.vol) - a.area * d) < 1.0e-6 && a.vol <= a.room + 1.0e-9;
+		}
+		check(ok && cut, "lift: the room under the sea grows by the plane's area for every metre the hull sinks");
+		// a pool whose own water stands as high as the sea outside lifts nothing; given the levels or solving them: one answer
+		AircForce f = new AircForce();
+		double[] level = new double[2];
+		ok = true;
+		boolean higher = false, solvedSome = false;
+		com.yourname.radaraddon.airc.AircLift c2 = new com.yourname.radaraddon.airc.AircLift();
+		for (int i = 0; i < 60; i++) {
+			AircPose p = AircPose.ofAngles(0.2 * Math.sin(i), 0.1 * Math.cos(i * 0.7), 0, 6.5, 3, 3.5, -1.5 + 0.05 * i);
+			double[] w = {(0.05 + 0.015 * i) * t.poolVolume[0], (0.9 - 0.014 * i) * t.poolVolume[1]};
+			double[] each = new double[8];
+			AircHydro.floodWeight(t, w, p, level, f, each);
+			a.of(t, w, p, level, each);
+			b.of(t, w, p);
+			// (the pools' own water as the weighing hands it on: adds up to the weighing's own sums)
+			ok &= a.cut == 0 && Math.abs(each[0] + each[4] - f.waterVol) < 1.0e-9 && Math.abs(each[1] + each[5] - f.waterMx) < 1.0e-9 && Math.abs(each[2] + each[6] - f.waterMy) < 1.0e-9 && Math.abs(each[3] + each[7] - f.waterMz) < 1.0e-9;
+			c2.of(t, w, p, level);
+			ok &= c2.solved == 0 && Math.abs(c2.vol - b.vol) < 1.0e-6 && Math.abs(c2.mx - b.mx) < 1.0e-5;
+			if (b.solved > 0) solvedSome = true;
+			ok &= a.solved == 0 && Math.abs(a.vol - b.vol) < 1.0e-6 && Math.abs(a.mx - b.mx) < 1.0e-5 && Math.abs(a.my - b.my) < 1.0e-5 && Math.abs(a.mz - b.mz) < 1.0e-5 && Math.abs(a.area - b.area) < 1.0e-6;
+			// by hand: each pool's part under the sea less its part under its own water, when that is the lower
+			double by = 0;
+			for (int q = 0; q < 2; q++) {
+				double eta = AircHydro.poolLevel(t, q, p, w[q], Double.NaN, new double[AircClip.SLOTS]), plane = -p.h0;
+				if (eta >= plane) {
+					higher = true;
+					continue;
+				}
+				double[] s = new double[AircClip.SLOTS];
+				AircHydro.poolVolumeAt(t, q, p, plane, s);
+				by += s[AircClip.VOL] - w[q];
+			}
+			ok &= Math.abs(a.vol - by) < 1.0e-6;
+		}
+		check(ok && higher && solvedSome, "lift: with water in the pools, given their levels or solving them, as reckoned by hand (a pool whose water stands over the sea lifts nothing)");
+		// reckoned anew only when the pose or the water has changed by more than the bounds
+		com.yourname.radaraddon.airc.AircLift c = new com.yourname.radaraddon.airc.AircLift();
+		double[] w = {5, 0};
+		int still = 0;
+		for (int i = 0; i < 100; i++) if (c.update(t, w, new AircPose(0, 1, 0, -4 + 1.0e-4 * i), null, null, 5)) still++;
+		int heaving = 0;
+		for (int i = 0; i < 100; i++) if (c.update(t, w, new AircPose(0, 1, 0, -4 + 0.03 * i), null, null, 5)) heaving++;
+		int flooding = 0;
+		for (int i = 0; i < 100; i++) if (c.update(t, new double[]{5 + 0.4 * i, 0}, new AircPose(0, 1, 0, -1), null, null, 5 + 0.4 * i)) flooding++;
+		int turning = 0;
+		for (int i = 0; i < 100; i++) if (c.update(t, new double[]{44.6, 0}, new AircPose(0.001 * i, 1, 0, -1), null, null, 44.6)) turning++;
+		check(still == 5 && heaving >= 40 && heaving <= 60 && flooding >= 20 && flooding < 100 && turning >= 15 && turning <= 35 && c.reckoned == still + heaving + flooding + turning,
+				"lift: a hull lying still is reckoned once in " + com.yourname.radaraddon.airc.AircLift.MOST_CALLS + " calls; heaving, flooding or turning, when it has changed by more than the bounds (" + still + ", " + heaving + ", " + flooding + ", " + turning + ")");
+	}
+
 	static void check(boolean ok, String what) {
 		if (ok) pass++;
 		else fail++;
@@ -44,6 +129,7 @@ public final class AircCoreChecks {
 		robustness();
 		roomsAndThroats();
 		shipGroundTruth();
+		chambersLift();
 		AircPoolChecks.run();
 		dryCabins();
 		AircFlowChecks.run();

@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "axis=y": {
+      "model": "radaraddon:block/airc_pump"
+    },
+    "axis=z": {
+      "model": "radaraddon:block/airc_pump",
+      "x": 90
+    },
+    "axis=x": {
+      "model": "radaraddon:block/airc_pump",
+      "x": 90,
+      "y": 90
+    }
+  }
+}

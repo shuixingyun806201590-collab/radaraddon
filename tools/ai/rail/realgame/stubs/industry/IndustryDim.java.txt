@@ -1,0 +1,3 @@
+package com.yourname.radaraddon.industry;
+/** Self-test stand-in: no industry dimension. */
+public final class IndustryDim { public static boolean is(net.minecraft.world.level.LevelAccessor level) { return false; } }

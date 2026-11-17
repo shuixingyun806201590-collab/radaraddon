@@ -1,0 +1,97 @@
+package com.yourname.radaraddon.vs2;
+
+import javax.annotation.Nullable;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import org.valkyrienskies.core.api.ships.Ship;
+import org.valkyrienskies.mod.common.VSGameUtilsKt;
+
+/**
+ * Self-test stand-in: the VsPhysics methods the limb uses, on VS's own API instead of the real class's reflection
+ * (same meaning: the loaded ship first, the simulation transform, the shipyard box). No QoS in the test world: wake does
+ * nothing. R2: directionToWorld / linearVelocity (the walker's heading and ground sampling). footController / footControllerIfPresent are the real ones' one-liners.
+ * R3d: centerOfMassInShip (the gait's support around the mass).
+ */
+public final class VsPhysics {
+	private VsPhysics() {}
+
+	@Nullable
+	public static Object shipAt(Level level, BlockPos pos) {
+		if (level == null || pos == null) {
+			return null;
+		}
+		Ship loaded = VSGameUtilsKt.getShipObjectManagingPos(level, pos);
+		return loaded != null ? loaded : VSGameUtilsKt.getShipManagingPos(level, pos);
+	}
+
+	public static long shipId(@Nullable Object ship) {
+		return ship instanceof Ship s ? s.getId() : 0L;
+	}
+
+	@Nullable
+	public static Vec3 pointToWorld(Object ship, Vec3 local, boolean render) {
+		if (!(ship instanceof Ship s) || local == null) {
+			return null;
+		}
+		org.joml.Vector3d w = s.getTransform().getShipToWorld().transformPosition(new org.joml.Vector3d(local.x, local.y, local.z));
+		return new Vec3(w.x, w.y, w.z);
+	}
+
+	/** R2: a shipyard direction in the world (the simulation transform's rotation only). */
+	@Nullable
+	public static Vec3 directionToWorld(Object ship, Vec3 local, boolean render) {
+		if (!(ship instanceof Ship s) || local == null) {
+			return null;
+		}
+		org.joml.Vector3d w = s.getTransform().getShipToWorldRotation().transform(new org.joml.Vector3d(local.x, local.y, local.z));
+		return new Vec3(w.x, w.y, w.z);
+	}
+
+	/** R2: the centre of mass's velocity (world, blocks/s); ZERO when unknown. */
+	public static Vec3 linearVelocity(@Nullable Object ship) {
+		if (!(ship instanceof Ship s) || s.getVelocity() == null) {
+			return Vec3.ZERO;
+		}
+		return new Vec3(s.getVelocity().x(), s.getVelocity().y(), s.getVelocity().z());
+	}
+
+	@Nullable
+	public static AABB localBounds(Object ship) {
+		if (!(ship instanceof Ship s) || s.getShipAABB() == null) {
+			return null;
+		}
+		org.joml.primitives.AABBic b = s.getShipAABB();
+		return new AABB(b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ());
+	}
+
+	/** R3d: the ship's centre of mass as a shipyard point (inertia data + 0.5, as the real one); null unknown. */
+	@Nullable
+	public static Vec3 centerOfMassInShip(@Nullable Object ship) {
+		if (ship == null) {
+			return null;
+		}
+		try {
+			Object in = ship.getClass().getMethod("getInertiaData").invoke(ship);
+			Object c = in.getClass().getMethod("getCenterOfMassInShip").invoke(in);
+			return c instanceof org.joml.Vector3dc v ? new Vec3(v.x() + 0.5, v.y() + 0.5, v.z() + 0.5) : null;
+		} catch (ReflectiveOperationException | RuntimeException e) {
+			throw new IllegalStateException("centre of mass of " + ship, e);
+		}
+	}
+
+	public static boolean wake(@Nullable Object ship) {
+		return ship != null;
+	}
+
+	@Nullable
+	public static VsFootInducer footController(@Nullable Object ship) {
+		return VsFootInducer.getOrCreate(ship);
+	}
+
+	@Nullable
+	public static VsFootInducer footControllerIfPresent(@Nullable Object ship) {
+		return VsFootInducer.peek(ship);
+	}
+}

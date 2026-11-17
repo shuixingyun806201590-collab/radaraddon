@@ -1,0 +1,1165 @@
+package com.yourname.radaraddon.limb;
+
+import com.simibubi.create.foundation.blockEntity.SmartBlockEntity;
+import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
+import com.yourname.radaraddon.crane.rig.CranePartEntity;
+import com.yourname.radaraddon.crane.rig.CranePartOwner;
+import com.yourname.radaraddon.crane.rig.CraneRigFollow;
+import com.yourname.radaraddon.crane.rig.CraneRigServo;
+import com.yourname.radaraddon.vehicle.wheel.WheelLevelProbe;
+import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
+import com.yourname.radaraddon.vs2.VsFootInducer;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import java.lang.ref.WeakReference;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import javax.annotation.Nullable;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import org.slf4j.Logger;
+
+/**
+ * LIMB-1 limb base block entity: the one tick source of a limb (as the flat crane's base, TK-013). Holds the part table
+ * (one {@link CranePartEntity} per moving segment, owned through {@link CranePartOwner}), each hinge ({k0, a0, b0, n},
+ * LimbChain#hinges; NBT row keys K / A / B / N, a LIMB-1 row has only K: a 1x1 on the line) and the joint table ({@link LimbJoints}: pitch / yaw rows in the crane's servo). Every tick, after the entities
+ * ticked, on both sides: servo step (the client follows the server's progress, {@link CraneRigFollow}) → forward
+ * kinematics ({@link LimbKinematics}) → every part posed. Server-authoritative; synced with this block entity's own
+ * update packet (no channel, no new packet) on a command / redstone change, every {@link #SYNC_TICKS} while moving and
+ * once when it stops. Works the same in a ship's shipyard (everything here is in this level's block coordinates).
+ * <p>
+ * LIMB-3 test walker: a limb with two or more hinges is a {@link LimbLeg} (foot cell found at assembly, key
+ * {@link #NBT_FOOT}). The walk command ({@link LimbWalk}) gives every leg of a ship the same gait ({@link #NBT_GAIT}:
+ * mode, start / stop game time, cycle, phase, direction, stride, lift, height, R1 duty); each tick, both sides, the joint targets
+ * come from {@link LimbGait#targets} at this level's game time (the client computes the same, so the legs need no
+ * packet per tick), then the servo steps. While its feet are on ({@code feet}) a leg on a VS ship hands its foot to
+ * the ship's physics ({@link VsPhysics#footController}, {@link LimbFootSpec}: where the foot is in the shipyard and the
+ * ground under it, sampled here on the main thread from loaded chunks) every server tick. Manual joint commands end the
+ * gait (the feet stay); redstone is not applied while a gait runs.
+ * <p>
+ * R2 (user 11-17 「5m/s ... 转向 爬坡 越过障碍 下坡 森林复杂地形」): the gait is a {@link LimbGaitParams} (R2 adds the ramp,
+ * speed, this hip's place for turning, the turn asked); while a gait runs the server steers and adapts it every tick with
+ * {@link LimbLegControl} - the turn (heading hold toward the heading asked, {@link #setTurn}), the ground sampled from the
+ * world ({@link LimbGroundProbe}), the ship's legs' slope ({@link VsFootInducer#groundAlong}) - in the order the offline
+ * walker runs it, and sends the control's results ({@link #NBT_CTL}: turn rate, heights, lift, foothold, lean) to the
+ * client every {@link #CTL_SYNC_TICKS} while they change; the client applies them to the same gait at the same game
+ * time (it samples nothing). Top-level class.
+ */
+public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOwner {
+	private static final Logger LOG = com.mojang.logging.LogUtils.getLogger();
+	static final String NBT_ASSEMBLED = "LimbAssembled", NBT_PARTS = "LimbParts", NBT_JOINTS = "LimbJoints", NBT_TIME = "LimbGt",
+			NBT_REDSTONE = "LimbRedstone", NBT_FOOT = "LimbFoot", NBT_GAIT = "LimbGait", NBT_CTL = "LimbCtl";
+	/** R2: the control's results go to the client at most this often (ticks) while they change by more than {@link #CTL_EPS}. */
+	static final int CTL_SYNC_TICKS = 2;
+	static final double CTL_EPS = 0.02;
+	/**
+	 * R2: and once they have changed by more than {@link #CTL_SETTLED_EPS} since the last send, at least this often (ticks): a
+	 * standing leg's height settles by less than CTL_EPS a tick, its servo keeps up within the tick (never "moving"), and the
+	 * client's legs stood up to CTL_EPS off the server's (real game R2: parts 0.0011 blocks / 0.03 deg off; R1, no control: 0).
+	 */
+	static final int CTL_SETTLE_TICKS = 10;
+	static final double CTL_SETTLED_EPS = 1.0e-4;
+	/** Ground is looked for from this far above the foot centre down to this far below it (blocks). */
+	static final double GROUND_UP = 1.0, GROUND_DOWN = 3.0;
+	/**
+	 * R3b: how long (s) the ship's physics may run ahead of / behind the server's pose of it: a walker at v m/s publishes a
+	 * foot grid reaching 1 + v · this columns out (at most {@link #GRID_REACH_MAX}; 1 = R2's 3 x 3 up to 10 m/s).
+	 */
+	static final double GRID_LEAD_SECONDS = 0.1;
+	static final int GRID_REACH_MAX = 4;
+
+	/** R3b: the foot grid's reach (columns) for a walk at {@code speed} m/s. */
+	static int gridReach(double speed) {
+		double v = Double.isFinite(speed) ? Math.abs(speed) : 0.0;
+		return Math.max(1, Math.min(GRID_REACH_MAX, 1 + (int) Math.floor(v * GRID_LEAD_SECONDS)));
+	}
+	/** The server sends the joints at least this often (ticks) while one moves (CraneRigFollow assumes ≤ its CAP_TICKS). */
+	static final int SYNC_TICKS = 20;
+	/** Unclaimed parts are looked up this often (ticks), the client within this far of where the part should be (RIG-S1). */
+	static final int REBIND_TICKS = 10;
+	static final double REBIND_REACH = 16.0;
+
+	private final List<UUID> parts = new ArrayList<>();
+	private int[][] hinges = new int[0][];
+	private boolean assembled;
+	/** LIMB-4: the leg's damage state ({@link LimbDamage#NBT}, add-only; the art / damage session's class). */
+	private final LimbDamage damage = new LimbDamage();
+	@Nullable
+	private CraneRigServo servo;
+	@Nullable
+	private CraneRigFollow follow;
+	private final Map<UUID, WeakReference<CranePartEntity>> bound = new HashMap<>();
+	private boolean toggleNextTick;
+	@Nullable
+	private UUID toggleBy;
+	/** Redstone in: up (top), down (back / bottom), left, right. */
+	private final int[] redstone = new int[4];
+	private int syncAge;
+	private boolean wasMoving;
+	// ---- LIMB-3 leg / gait (saved, in the client packet) ----
+	@Nullable
+	private int[] foot;
+	@Nullable
+	private LimbLeg leg;
+	private int gait = LimbGait.OFF;
+	/** The foot pushes on the ground (VS ship only); {@code relaxing}: the feet come off once the joints are back at 0. */
+	private boolean feet, relaxing;
+	private long gaitStart, gaitStop = -1L;
+	private double gaitCycle = Double.POSITIVE_INFINITY, gaitPhase, gaitStride, gaitLift, gaitHeight, gaitDuty = LimbGait.duty(LimbGait.TROT);
+	private int gaitDir = 1;
+	// R2: the ramp (ticks), the walk's speed, this hip from the hips' centroid (walk frame), the farthest hip, the stride cap
+	private double gaitRamp = Double.POSITIVE_INFINITY, gaitSpeed, gaitAlong, gaitSide, gaitReachAlong, gaitReachSide, gaitStrideMax;
+	// R3: the foot out from under the hip, the walk's and the stand's foot-link posture (LimbGaitParams#out / upright / uprightStand)
+	private double gaitOut, gaitUpright, gaitUprightStand;
+	// R3c (user 11-17 「做跳跃和车身前俯后仰和前仰后俯」): the body's pitch move (LimbPose kind, the game time it started, the
+	// pitch it started from, its amplitude / target; every leg of the ship the same) and a jump (its start, -1 none; its plan;
+	// this leg's height then; this leg's landing not over yet)
+	private int poseKind = LimbPose.NONE;
+	private long poseStart;
+	private double poseFrom, poseAmp;
+	private long jumpStart = -1L;
+	@Nullable
+	private double[] jumpPlan;
+	private double jumpBase;
+	private boolean jumping;
+	/** R2 turn: the rate asked and the heading the walk should have (saved with the gait: T, Q, T0). */
+	private final LimbHeading heading = new LimbHeading();
+	/** R2: this leg's control (server: computed every tick; client: the server's last results). */
+	private final LimbLegControl ctl = new LimbLegControl();
+	private final LimbGround ground = new LimbGround();
+	// server: the ground this leg stands / lands on (its spec), control results last sent, ticks since
+	private double groundRef = Double.NaN;
+	@Nullable
+	private double[] ctlSent;
+	private int ctlAge;
+	// server only: the foot published last tick (shipyard) and whether it is published
+	@Nullable
+	private double[] footPrev;
+	private boolean footOut;
+
+	public LimbBaseBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
+		super(type, pos, state);
+	}
+
+	@Override
+	public void addBehaviours(List<BlockEntityBehaviour> behaviours) {
+	}
+
+	public Direction facing() {
+		BlockState st = getBlockState();
+		return st.hasProperty(LimbBaseBlock.FACING) ? st.getValue(LimbBaseBlock.FACING) : Direction.NORTH;
+	}
+
+	public boolean assembled() {
+		return assembled;
+	}
+
+	/** LIMB-4: this leg's damage state (the art / damage session's; LimbDamage). */
+	public LimbDamage damage() {
+		return damage;
+	}
+
+	/** LIMB-4: whether the walk may use this leg (not destroyed / disabled). */
+	public boolean legUsable() {
+		return damage.usable();
+	}
+
+	public int jointCount() {
+		return hinges.length;
+	}
+
+	/** LIMB-3: this limb as a leg; null = not one (under two hinges, or assembled before LIMB-3: put back and assemble again). */
+	@Nullable
+	public LimbLeg leg() {
+		if (leg == null && assembled && foot != null) {
+			leg = LimbLeg.of(facing().get2DDataValue(), hinges, foot);
+		}
+		return leg;
+	}
+
+	public int gait() {
+		return gait;
+	}
+
+	public boolean feet() {
+		return feet;
+	}
+
+	public long gaitStart() {
+		return gaitStart;
+	}
+
+	public long gaitStop() {
+		return gaitStop;
+	}
+
+	/** Walking (trotting or crawling, started or about to start, not yet stopped). */
+	public boolean walking() {
+		return (gait == LimbGait.TROT || gait == LimbGait.CRAWL) && gaitStop < 0L;
+	}
+
+	/** The foot centre now (relative to this level: shipyard on a ship); null = not a leg. */
+	@Nullable
+	public double[] footNow() {
+		LimbLeg l = leg();
+		CraneRigServo s = servo;
+		if (l == null || s == null) {
+			return null;
+		}
+		int f2 = facing().get2DDataValue();
+		double[] c = LimbKinematics.carry(LimbKinematics.solve(f2, hinges, s.values()), hinges, f2, hinges.length - 1, l.foot[0], l.foot[1], l.foot[2]);
+		return new double[] {worldPosition.getX() + c[0], worldPosition.getY() + c[1], worldPosition.getZ() + c[2]};
+	}
+
+	@Nullable
+	public CraneRigServo servo() {
+		return servo;
+	}
+
+	// ---- parts ----------------------------------------------------------------------------------------------------------
+
+	@Override
+	public boolean bindPart(CranePartEntity part) {
+		if (!assembled || !parts.contains(part.getUUID())) {
+			return false;
+		}
+		bound.put(part.getUUID(), new WeakReference<>(part));
+		return true;
+	}
+
+	private Map<UUID, CranePartEntity> boundNow() {
+		Map<UUID, CranePartEntity> out = new HashMap<>();
+		for (Map.Entry<UUID, WeakReference<CranePartEntity>> e : bound.entrySet()) {
+			CranePartEntity p = e.getValue().get();
+			if (p != null) {
+				out.put(e.getKey(), p);
+			}
+		}
+		return out;
+	}
+
+	// ---- assembly ---------------------------------------------------------------------------------------------------------
+
+	/** A player's click: assembled / put back in this block entity's next tick (as Create's bearing). */
+	public void requestToggle(ServerPlayer player) {
+		toggleNextTick = true;
+		toggleBy = player.getUUID();
+	}
+
+	private void toggle(@Nullable ServerPlayer player) {
+		if (!(level instanceof ServerLevel sl) || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
+			return;
+		}
+		LimbAssembly o;
+		try {
+			o = assembled ? LimbAssembler.disassemble(sl, worldPosition, facing(), parts, hinges, boundNow(), false)
+					: LimbAssembler.assemble(sl, worldPosition, facing());
+		} catch (RuntimeException e) {
+			// a throw here must not take the server down with the click; logged in full
+			LOG.error("[limb] {} at {} failed", assembled ? "putting back" : "assembling", worldPosition.toShortString(), e);
+			o = LimbAssembly.failed(LimbAssembler.msg("internal_error"));
+		}
+		if (o.ok()) {
+			if (assembled) {
+				dropFoot(sl);
+				clearTable();
+			} else {
+				parts.clear();
+				parts.addAll(o.parts);
+				hinges = o.hinges.clone();
+				foot = o.foot == null ? null : o.foot.clone();
+				leg = null;
+				assembled = !parts.isEmpty();
+				servo = LimbJoints.fresh(hinges);
+				bound.clear();
+				applyRedstone();
+			}
+		}
+		if (player != null) {
+			player.displayClientMessage(o.message, true);
+		}
+		syncAge = 0;
+		setChanged();
+		sendData();
+	}
+
+	private void clearTable() {
+		parts.clear();
+		hinges = new int[0][];
+		assembled = false;
+		servo = null;
+		follow = null;
+		bound.clear();
+		foot = null;
+		leg = null;
+		gait = LimbGait.OFF;
+		feet = relaxing = false;
+		gaitStop = -1L;
+		footPrev = null;
+		endJump();
+		poseKind = LimbPose.NONE;
+	}
+
+	/** Broken (Create calls this only when not unloading the chunk): the parts go back into the world. */
+	@Override
+	public void remove() {
+		super.remove();
+		if (level instanceof ServerLevel sl && assembled && VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
+			dropFoot(sl);
+			try {
+				LimbAssembler.disassemble(sl, worldPosition, facing(), parts, hinges, boundNow(), true);
+			} catch (RuntimeException e) {
+				LOG.error("[limb] putting back (base broken) at {} failed", worldPosition.toShortString(), e);
+			}
+			clearTable();
+		}
+	}
+
+	// ---- controls ---------------------------------------------------------------------------------------------------------
+
+	/** Redstone into the faces (block tick): on a change, every joint's targets follow it. */
+	public void setRedstone(int up, int down, int left, int right) {
+		int[] now = {up, down, left, right};
+		if (Arrays.equals(now, redstone)) {
+			return;
+		}
+		System.arraycopy(now, 0, redstone, 0, 4);
+		setChanged();
+		if (assembled && servo != null && gait == LimbGait.OFF) {
+			applyRedstone();
+			commanded();
+		}
+	}
+
+	private void applyRedstone() {
+		CraneRigServo s = servo;
+		if (s != null) {
+			LimbJoints.all(s, LimbJoints.pitchFromRedstone(redstone[0], redstone[1]), LimbJoints.yawFromRedstone(redstone[3], redstone[2]));
+		}
+	}
+
+	/** Command: joint {@code j}'s targets (NaN yaw: unchanged). Returns false if there is no such joint. */
+	public boolean setJoint(int j, double pitch, double yaw) {
+		CraneRigServo s = servo;
+		if (!assembled || s == null || j < 0 || 2 * j + 1 >= s.size()) {
+			return false;
+		}
+		endGait();
+		s.setTarget(2 * j, pitch);
+		if (Double.isFinite(yaw)) {
+			s.setTarget(2 * j + 1, yaw);
+		}
+		commanded();
+		return true;
+	}
+
+	/** Command: every joint's targets (NaN yaw: unchanged). */
+	public boolean setAll(double pitch, double yaw) {
+		CraneRigServo s = servo;
+		if (!assembled || s == null) {
+			return false;
+		}
+		endGait();
+		for (int j = 0; 2 * j + 1 < s.size(); j++) {
+			s.setTarget(2 * j, pitch);
+			if (Double.isFinite(yaw)) {
+				s.setTarget(2 * j + 1, yaw);
+			}
+		}
+		commanded();
+		return true;
+	}
+
+	/** Command: every joint's speed (degrees per second, clamped by the servo). Returns the speed set, NaN if not assembled. */
+	public double setSpeed(double degPerSecond) {
+		CraneRigServo s = servo;
+		if (!assembled || s == null) {
+			return Double.NaN;
+		}
+		endGait();
+		double v = Double.NaN;
+		for (int i = 0; i < s.size(); i++) {
+			v = s.setSpeed(i, degPerSecond);
+		}
+		commanded();
+		return v;
+	}
+
+	private void commanded() {
+		syncAge = 0;
+		setChanged();
+		sendData();
+	}
+
+	// ---- LIMB-3 gait (LimbWalk sets the same on every leg of a ship in one tick) ----------------------------------------
+
+	/**
+	 * A gait: {@code mode} STAND (now) or TROT / CRAWL starting at game time {@code start} (standing until then); the
+	 * feet go on. Returns false if this is not a leg.
+	 */
+	public boolean beginGait(int mode, long start, double cycleTicks, double phase, int dir, double stride, double lift, double height, double duty) {
+		LimbGaitParams g = new LimbGaitParams();
+		g.cycleTicks = cycleTicks;
+		g.rampTicks = cycleTicks;
+		g.phase = phase;
+		g.dir = dir;
+		g.stride = stride;
+		g.lift = lift;
+		g.height = height;
+		g.duty = duty;
+		return beginGait(mode, start, g);
+	}
+
+	/**
+	 * R2: a gait from a walk plan ({@link LimbWalkPlan#params}): as above, with the ramp, the walk's speed and this hip's
+	 * place (turning). A new walk goes straight on from the heading the ship has when it starts; the control keeps the
+	 * ground it knows (a walk started on a slope stands as it stood).
+	 */
+	public boolean beginGait(int mode, long start, LimbGaitParams g) {
+		if (!assembled || servo == null || leg() == null) {
+			return false;
+		}
+		double cycleTicks = g.cycleTicks, phase = g.phase, stride = g.stride, lift = g.lift, height = g.height, duty = g.duty;
+		int dir = g.dir;
+		gaitRamp = g.rampTicks;
+		gaitSpeed = g.speed;
+		gaitAlong = g.along;
+		gaitSide = g.side;
+		gaitReachAlong = g.reachAlong;
+		gaitReachSide = g.reachSide;
+		gaitStrideMax = g.strideMax;
+		gaitOut = g.out;
+		gaitUpright = g.upright;
+		gaitUprightStand = g.uprightStand;
+		heading.reset(start);
+		ctl.omega = 0.0;
+		endJump();
+		if (mode == LimbGait.STAND) {
+			ctl.reset();
+		}
+		gait = mode;
+		gaitStart = start;
+		gaitStop = -1L;
+		gaitCycle = cycleTicks;
+		gaitPhase = phase;
+		gaitDir = dir < 0 ? -1 : 1;
+		gaitStride = stride;
+		gaitLift = lift;
+		gaitHeight = height;
+		gaitDuty = duty > 0.0 && duty < 1.0 ? duty : LimbGait.duty(mode);
+		feet = true;
+		relaxing = false;
+		commanded();
+		return true;
+	}
+
+	/**
+	 * R2: turn at {@code degPerSecond} (+ right) from game time {@code now} (0 = straight on), from the ship's heading then
+	 * ({@link LimbHeading#ask}; LimbAdapt#turnRate holds the ship to it). Returns false if not walking.
+	 */
+	public boolean setTurn(double degPerSecond, long now) {
+		if (!walking() || !heading.ask(degPerSecond, now)) {
+			return false;
+		}
+		commanded();
+		return true;
+	}
+
+	public double turnRate() {
+		return heading.rate;
+	}
+
+	/** The walk slows down over one cycle from game time {@code at} and the leg stands. */
+	public boolean stopGait(long at) {
+		if (!walking()) {
+			return false;
+		}
+		gaitStop = at;
+		commanded();
+		return true;
+	}
+
+	/** Every joint back to 0 at the standing speed; the feet come off once there (the body is lowered onto its belly). */
+	public boolean relax() {
+		CraneRigServo s = servo;
+		if (!assembled || s == null) {
+			return false;
+		}
+		gait = LimbGait.OFF;
+		gaitStop = -1L;
+		relaxing = feet;
+		endJump();
+		poseKind = LimbPose.NONE;
+		for (int i = 0; i < s.size(); i++) {
+			s.setSpeed(i, LimbGait.STAND_SPEED);
+			s.setTarget(i, 0.0);
+		}
+		commanded();
+		return true;
+	}
+
+	/** A manual command takes the joints over: the gait ends where it is, the feet stay on. */
+	private void endGait() {
+		gait = LimbGait.OFF;
+		gaitStop = -1L;
+		relaxing = false;
+		endJump();
+		poseKind = LimbPose.NONE;
+	}
+
+	// ---- R3c body moves (LimbWalk sets the same on every leg of a ship in one tick) ---------------------------------------
+
+	/** R3c: the body's pitch (deg, + nose up) at game time {@code now}: the move's (LimbPose#pitch); none: level. */
+	public double pitchAt(long now) {
+		double p = poseKind == LimbPose.NONE ? 0.0 : LimbPose.pitch(poseKind, now - poseStart, poseFrom, poseAmp);
+		return Double.isFinite(p) ? p : 0.0;
+	}
+
+	/**
+	 * R3c: a pitch move ({@code kind}: LimbPose HOLD to {@code amp}, ROCK_DOWN / ROCK_UP {@code amp} each way) from the pitch
+	 * the body is at at {@code now}. Standing or walking on its feet only; false otherwise.
+	 */
+	public boolean setPose(int kind, double amp, long now) {
+		if (!assembled || leg() == null || !feet || gait == LimbGait.OFF || relaxing) {
+			return false;
+		}
+		poseFrom = pitchAt(now);
+		poseKind = kind;
+		poseStart = now;
+		poseAmp = Double.isFinite(amp) ? amp : 0.0;
+		commanded();
+		return true;
+	}
+
+	/** R3c: the pitch the body holds once its move is over. */
+	public double pitchHeld() {
+		return poseKind == LimbPose.NONE ? 0.0 : LimbPose.held(poseKind, poseFrom, poseAmp);
+	}
+
+	/** R3c: a pitch move under way at {@code now} (and a second after, the legs catching up): the standing servos run faster. */
+	private boolean poseMoving(long now) {
+		double len = poseKind == LimbPose.NONE ? 0.0 : LimbPose.moveLength(poseKind, poseFrom, poseAmp);
+		return len > 0.0 && now - poseStart <= len + 20.0;
+	}
+
+	/** R3c: the joints are within LimbPose#SETTLED_GAP of their targets (a jump starts only from a settled stand). */
+	public boolean settled() {
+		CraneRigServo s = servo;
+		if (s == null) {
+			return false;
+		}
+		double[] t = new double[s.size()];
+		for (int i = 0; i < t.length; i++) {
+			t[i] = s.target(i);
+		}
+		return LimbPose.gap(s.values(), t) < LimbPose.SETTLED_GAP;
+	}
+
+	/** R3c: the foot's place along the walk from the hips' centroid (LimbLegControl#footAlong of this leg's gait). */
+	public double footAlong() {
+		return gaitAlong + (gaitDir < 0 ? -gaitOut : gaitOut);
+	}
+
+	/**
+	 * R3c: a standing leg takes the frame of a walk plan's leg {@code frame} (LimbWalkPlan#framed: the nose that walk's
+	 * forward, the hips' places along / across it), keeping what it stands on. False while walking (the walk's frame).
+	 */
+	public boolean frame(LimbGaitParams frame) {
+		if (walking() || gait == LimbGait.OFF) {
+			return false;
+		}
+		gaitDir = frame.dir < 0 ? -1 : 1;
+		gaitAlong = frame.along;
+		gaitSide = frame.side;
+		gaitReachAlong = frame.reachAlong;
+		gaitReachSide = frame.reachSide;
+		return true;
+	}
+
+	/** R3c: this leg's height now (hip to foot centre: the control's, else the plan's) - where a jump starts from. */
+	public double heightNow() {
+		return Double.isFinite(ctl.height) ? ctl.height : gaitHeight;
+	}
+
+	/** R3c: a jump with {@code plan} (LimbPose#jumpPlan) from game time {@code now}: standing on its feet only; false otherwise. */
+	public boolean beginJump(double[] plan, long now) {
+		double[] p = LimbPose.jumpPlanOf(plan);
+		if (p == null || !assembled || leg() == null || !feet || relaxing || gait != LimbGait.STAND || jumping) {
+			return false;
+		}
+		jumpPlan = p;
+		jumpStart = now;
+		jumpBase = heightNow();
+		jumping = true;
+		ctl.jumpStart();
+		commanded();
+		return true;
+	}
+
+	/** R3c: this leg is jumping (its landing not over yet). */
+	public boolean jumping() {
+		return jumping;
+	}
+
+	private void endJump() {
+		jumping = false;
+		jumpStart = -1L;
+		jumpPlan = null;
+	}
+
+	/**
+	 * This tick's gait targets into the servo (both sides, same game time → same targets). The server ends a stopped walk
+	 * (standing) and a walk stopped before it started. R2: the server steers the gait and adapts it to the ground first
+	 * ({@link #control}); the client applies the server's last results.
+	 */
+	private void gaitTargets(CraneRigServo s, long now, boolean server) {
+		LimbLeg l = leg();
+		if (gait == LimbGait.OFF || l == null) {
+			return;
+		}
+		int pattern = gait;
+		boolean walk = pattern == LimbGait.TROT || pattern == LimbGait.CRAWL;
+		double ticks = now - gaitStart, stopTicks = gaitStop >= 0L ? now - gaitStop : -1.0;
+		if (walk && (now < gaitStart || gaitStop >= 0L && LimbGait.stopped(stopTicks, gaitRamp))) {
+			pattern = LimbGait.STAND;
+			if (server && gaitStop >= 0L) {
+				gait = LimbGait.STAND;
+				gaitStop = -1L;
+				commanded();
+			}
+		}
+		LimbGaitParams g = params(pattern);
+		if (server && level instanceof ServerLevel sl) {
+			control(sl, g, l, now, ticks, stopTicks, pattern != LimbGait.STAND);
+		} else {
+			if (pattern != LimbGait.STAND) {
+				ctl.asked = heading.rate != 0.0;   // R3: as the server's turn (LimbAdapt#fit)
+				ctl.steer(g);
+			}
+			ctl.apply(g);
+		}
+		double[] t = LimbGait.targets(g, ticks, stopTicks, l, hinges.length);
+		if (pattern == LimbGait.STAND && !jumping) {
+			LimbPose.foldFirst(l, s.values(), t);   // R3e: an arched leg folds its ankle before hip and knee move
+		}
+		// R3b: a sprint's servos faster; R3c: a jump's as a sprint's, a pitch move's faster than the stand's
+		double speed = pattern == LimbGait.STAND ? LimbPose.standServo(jumping, poseMoving(now), LimbPose.gap(s.values(), t)) : LimbGait.walkSpeed(g, l);
+		for (int i = 0; i < s.size(); i++) {
+			s.setSpeed(i, speed);
+			s.setTarget(i, i < t.length ? t[i] : 0.0);
+		}
+	}
+
+	/** This leg's gait as saved ({@code pattern}: this tick's - standing before a walk's start / after its stop). */
+	private LimbGaitParams params(int pattern) {
+		LimbGaitParams g = new LimbGaitParams();
+		g.pattern = pattern;
+		g.duty = gaitDuty;
+		g.cycleTicks = gaitCycle;
+		g.rampTicks = gaitRamp;
+		g.phase = gaitPhase;
+		g.dir = gaitDir;
+		g.stride = gaitStride;
+		g.lift = gaitLift;
+		g.height = gaitHeight;
+		g.speed = gaitSpeed;
+		g.along = gaitAlong;
+		g.side = gaitSide;
+		g.reachAlong = gaitReachAlong;
+		g.reachSide = gaitReachSide;
+		g.strideMax = gaitStrideMax;
+		g.out = gaitOut;
+		g.upright = gaitUpright;
+		g.uprightStand = gaitUprightStand;
+		return g;
+	}
+
+	/**
+	 * R2, server: steers this tick's gait {@code g} (the turn: heading hold toward the heading asked) and adapts it to the
+	 * ground ({@link LimbGroundProbe}, {@link LimbLegControl#terrain}), as the offline walker does each tick. Not on a
+	 * loaded ship: the plan's gait, flat.
+	 */
+	private void control(ServerLevel sl, LimbGaitParams g, LimbLeg l, long now, double ticks, double stopTicks, boolean walkingNow) {
+		Object ship = VsPhysics.shipAt(sl, worldPosition);
+		double hNom = g.height, baseLift = g.lift;
+		double[] jp = jumping && !walkingNow ? jumpPlan : null;
+		if (jumping && (jp == null || now - jumpStart >= LimbPose.jumpEnd(jp))) {
+			endJump();   // over whatever happened (LimbPose#jumpEnd), or a walk began
+			commanded();
+			jp = null;
+		}
+		int f2 = facing().get2DDataValue();
+		double ramp = walkingNow ? LimbGait.ramp(ticks, stopTicks, g.rampTicks) : 0.0;
+		if (walkingNow && ship != null) {
+			double[] f0 = LimbKinematics.forward(f2);
+			Vec3 fw = VsPhysics.directionToWorld(ship, new Vec3(f0[0] * gaitDir, 0.0, f0[2] * gaitDir), false);
+			double going = fw == null ? Double.NaN : LimbAdapt.heading(fw.x, fw.z);
+			double target = heading.target(now, going);
+			if (Double.isFinite(target)) {
+				ctl.turn(heading.rate, target, going);
+			}
+		}
+		if (walkingNow) {
+			ctl.steer(g);
+		}
+		double[] ph = walkingNow ? LimbLegControl.phaseOf(g, ticks) : new double[] {0.0, 0.0, 0.0};
+		boolean swing = walkingNow && ramp > 0.0 && ph[1] > 0.5;
+		double[] foot = footNow();
+		if (ship == null || foot == null) {
+			groundRef = Double.NaN;
+			ctl.apply(g);
+			return;
+		}
+		ground.reachBand = poseMoving(now) ? LimbPose.REACH_BAND : 0.0;   // R3c: a pitch move moves the body by position
+		groundRef = new LimbGroundProbe(sl).sample(ship, worldPosition, f2, l, g, ctl, foot, ramp, swing, ph[2], hNom,
+				VsPhysics.footControllerIfPresent(ship), LimbPose.slope(pitchAt(now)), ground);
+		if (jp != null) {
+			// R3c: the jump's heights from where this leg stood, the landing giving way as the body comes down (LimbLegControl#jump)
+			double tj = now - jumpStart;
+			Vec3 vel = VsPhysics.linearVelocity(ship);
+			boolean over = ctl.jump(g, jumpBase + LimbPose.jumpOffset(jp, tj), LimbPose.jumpPhase(jp, tj) == LimbPose.AIR, ground.reachNow,
+					vel == null ? Double.NaN : vel.y, LimbPose.FALL_SHARE * jp[LimbPose.J_V], l);
+			if (over) {
+				endJump();
+				commanded();
+			}
+			return;
+		}
+		ctl.terrain(g, swing, swing ? (ph[0] - g.duty) / (1.0 - g.duty) : 0.0, ground, hNom, baseLift, l);
+	}
+
+	/** R3: a saved number, 0 when absent / not finite. */
+	private static double finite(@Nullable CompoundTag g, String key) {
+		double v = g != null && g.contains(key, Tag.TAG_DOUBLE) ? g.getDouble(key) : 0.0;
+		return Double.isFinite(v) ? v : 0.0;
+	}
+
+	/** R2, server: the control's results as sent to the client. */
+	private double[] ctlNow() {
+		return new double[] {ctl.omega, ctl.height, ctl.heightFrom, ctl.lift, ctl.liftPower, ctl.shift, ctl.shiftFrom, ctl.lean, ctl.pitchLean, ctl.pitch};
+	}
+
+	/** R2, server: the client needs the control's results again (changed by more than CTL_EPS since last sent). */
+	/** The control's results off the last sent by more than {@code eps} (the turn rate: {@code epsTurn}), or one became / stopped being NaN. */
+	private boolean ctlChanged(double eps, double epsTurn) {
+		double[] now = ctlNow(), sent = ctlSent;
+		if (sent == null) {
+			return true;
+		}
+		for (int i = 0; i < now.length; i++) {
+			boolean a = Double.isFinite(now[i]), b = Double.isFinite(sent[i]);
+			if (a != b || a && Math.abs(now[i] - sent[i]) > (i == 0 ? epsTurn : eps)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** Server: the foot to the ship's physics (or taken off it). */
+	private void publishFoot(ServerLevel sl, CraneRigServo s) {
+		LimbLeg l = leg();
+		Object ship = feet && l != null ? VsPhysics.shipAt(sl, worldPosition) : null;
+		if (ship == null) {
+			dropFoot(sl);
+			return;
+		}
+		VsFootInducer ind = VsPhysics.footController(ship);
+		double[] now = footNow();
+		Vec3 w = now == null ? null : VsPhysics.pointToWorld(ship, new Vec3(now[0], now[1], now[2]), false);
+		if (ind == null || w == null || !Double.isFinite(w.x) || !Double.isFinite(w.y) || !Double.isFinite(w.z)) {
+			return;   // not a loaded ship this tick: the physics drops the foot when it goes stale
+		}
+		double[] prev = footPrev != null ? footPrev : now;
+		footPrev = now;
+		int cx = (int) Math.floor(w.x), cz = (int) Math.floor(w.z);
+		WheelLevelProbe probe = new WheelLevelProbe(sl);
+		// R3b: a fast walker's grid reaches further: the physics sees the ship up to GRID_LEAD_SECONDS on (LimbFootSpec#reach)
+		int reach = gridReach(gait != LimbGait.OFF ? gaitSpeed : 0.0), side = 2 * reach + 1;
+		double[] tops = new double[side * side];
+		for (int dz = -reach; dz <= reach; dz++) {
+			for (int dx = -reach; dx <= reach; dx++) {
+				tops[(dz + reach) * side + dx + reach] = probe.top(cx + dx + 0.5, cz + dz + 0.5, w.y + GROUND_UP, w.y - GROUND_DOWN);
+			}
+		}
+		ind.putFoot(new LimbFootSpec(worldPosition.asLong(), prev, now, LimbLeg.RADIUS, cx, cz, tops, System.nanoTime(), groundRef,
+				gait != LimbGait.OFF ? gaitAlong + (gaitDir < 0 ? -gaitOut : gaitOut) : Double.NaN));   // the foot's place (R3: out from the hip)
+		footOut = true;
+		if (walking() || s.moving()) {
+			// a walking / rising walker must not be frozen idle (QoS): throttled per ship
+			if (sl.getGameTime() % 20L == 0L) {
+				VsPhysics.wake(ship);
+			}
+		}
+	}
+
+	private void dropFoot(ServerLevel sl) {
+		footPrev = null;
+		if (!footOut) {
+			return;
+		}
+		footOut = false;
+		VsFootInducer ind = VsPhysics.footControllerIfPresent(VsPhysics.shipAt(sl, worldPosition));
+		if (ind != null) {
+			ind.removeFoot(worldPosition.asLong());
+		}
+	}
+
+	/** The foot's last physics step on the ship: {normal force N, slip m/s, nanos}; null = none. Server. */
+	@Nullable
+	public double[] footLoad() {
+		if (!(level instanceof ServerLevel sl)) {
+			return null;
+		}
+		VsFootInducer ind = VsPhysics.footControllerIfPresent(VsPhysics.shipAt(sl, worldPosition));
+		return ind == null ? null : ind.load(worldPosition.asLong());
+	}
+
+	// ---- tick -------------------------------------------------------------------------------------------------------------
+
+	@Override
+	public void tick() {
+		super.tick();
+		if (level == null || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
+			return;
+		}
+		if (toggleNextTick && level instanceof ServerLevel sl) {
+			toggleNextTick = false;
+			toggle(toggleBy == null ? null : sl.getServer().getPlayerList().getPlayer(toggleBy));
+			toggleBy = null;
+		}
+		CraneRigServo s = servo;
+		if (!assembled || s == null || s.size() != 2 * hinges.length) {
+			return;
+		}
+		// after the entities ticked (both sides): servo, then the kinematics, then every claimed part
+		boolean client = level.isClientSide();
+		CraneRigFollow f = follow;
+		gaitTargets(s, level.getGameTime(), !client);
+		if (client && f != null && gait == LimbGait.OFF) {
+			f.tick(s);
+		} else {
+			// the server, or a client running the same gait from the same game time
+			s.step();
+		}
+		double[][] pose = LimbKinematics.solve(facing().get2DDataValue(), hinges, s.values());
+		rebind(pose);
+		for (int i = 0; i < parts.size() && i < pose.length; i++) {
+			WeakReference<CranePartEntity> ref = bound.get(parts.get(i));
+			CranePartEntity e = ref == null ? null : ref.get();
+			if (e != null && e.isAlive()) {
+				double[] p = pose[i];
+				e.beforePose();
+				e.setPose(new Vec3(worldPosition.getX() + p[0], worldPosition.getY() + p[1], worldPosition.getZ() + p[2]),
+						new double[] {p[3], p[4], p[5], p[6]});
+			}
+		}
+		if (!client) {
+			ServerLevel sl = (ServerLevel) level;
+			publishFoot(sl, s);
+			if (relaxing && !s.moving()) {
+				relaxing = feet = false;
+				dropFoot(sl);
+				commanded();
+			}
+			boolean moving = s.moving();
+			ctlAge++;
+			// R3c: a jump / a pitch move changes the legs' heights fast - the client's legs follow every tick while it lasts
+			int every = jumping || poseMoving(level.getGameTime()) ? 1 : CTL_SYNC_TICKS;
+			if (gait != LimbGait.OFF && (ctlAge >= every && ctlChanged(CTL_EPS, 0.2)
+					|| ctlAge >= CTL_SETTLE_TICKS && ctlChanged(CTL_SETTLED_EPS, CTL_SETTLED_EPS))) {
+				// R2: the client runs the same gait with the control's results (heights, lift, foothold, turn) from here
+				ctlAge = 0;
+				syncAge = 0;
+				sendData();
+			} else if (moving && ++syncAge >= SYNC_TICKS || !moving && wasMoving) {
+				// moving: the client's follower is told at least every SYNC_TICKS; stopped: saved where it stopped, told once
+				syncAge = 0;
+				setChanged();
+				sendData();
+			}
+			wasMoving = moving;
+		}
+	}
+
+	/**
+	 * RIG-S1 (as the crane base): a part only claims its owner from its own tick, and a part entity in a chunk this side
+	 * has not loaded does not tick (a client gets only the ship chunks VS sends) - the base looks such a part up itself:
+	 * the server by UUID, the client near where the part should be.
+	 */
+	private void rebind(double[][] pose) {
+		if (level == null || level.getGameTime() % REBIND_TICKS != 0L) {
+			return;
+		}
+		for (int i = 0; i < parts.size() && i < pose.length; i++) {
+			UUID id = parts.get(i);
+			WeakReference<CranePartEntity> ref = bound.get(id);
+			CranePartEntity have = ref == null ? null : ref.get();
+			if (have != null && have.isAlive()) {
+				continue;
+			}
+			CranePartEntity found = null;
+			if (level instanceof ServerLevel sl) {
+				if (sl.getEntity(id) instanceof CranePartEntity e && e.isAlive()) {
+					found = e;
+				}
+			} else {
+				double[] a = pose[i];
+				AABB box = new AABB(worldPosition.getX() + a[0], worldPosition.getY() + a[1], worldPosition.getZ() + a[2],
+						worldPosition.getX() + a[0] + 1.0, worldPosition.getY() + a[1] + 1.0, worldPosition.getZ() + a[2] + 1.0)
+						.inflate(REBIND_REACH);
+				for (CranePartEntity e : level.getEntitiesOfClass(CranePartEntity.class, box, c -> c.isAlive() && id.equals(c.getUUID()))) {
+					found = e;
+					break;
+				}
+			}
+			if (found != null) {
+				bound.put(id, new WeakReference<>(found));
+			}
+		}
+	}
+
+	// ---- save / sync ------------------------------------------------------------------------------------------------------
+
+	@Override
+	protected void write(CompoundTag compound, boolean clientPacket) {
+		super.write(compound, clientPacket);
+		if (clientPacket && level != null) {
+			compound.putLong(NBT_TIME, level.getGameTime());
+		}
+		compound.putBoolean(NBT_ASSEMBLED, assembled);
+		ListTag rows = new ListTag();
+		for (int i = 0; i < parts.size() && i < hinges.length; i++) {
+			CompoundTag t = new CompoundTag();
+			t.putUUID("Id", parts.get(i));
+			t.putInt("K", hinges[i][0]);
+			t.putInt("A", hinges[i][1]);
+			t.putInt("B", hinges[i][2]);
+			t.putInt("N", hinges[i][3]);
+			if (hinges[i].length > 4 && hinges[i][4] != 0) {
+				t.putInt("W", 1);   // R3e (add-only): a wide-angle joint
+			}
+			rows.add(t);
+		}
+		compound.put(NBT_PARTS, rows);
+		CraneRigServo s = servo;
+		if (s != null) {
+			ListTag l = new ListTag();
+			for (int i = 0; i < s.size(); i++) {
+				CompoundTag t = new CompoundTag();
+				t.putDouble("V", s.value(i));
+				t.putDouble("T", s.target(i));
+				t.putDouble("S", s.speed(i));
+				l.add(t);
+			}
+			compound.put(NBT_JOINTS, l);
+		}
+		// LIMB-4: the damage state (left out while undamaged)
+		CompoundTag dmg = new CompoundTag();
+		damage.write(dmg);
+		if (!dmg.isEmpty()) {
+			compound.put(LimbDamage.NBT, dmg);
+		}
+		if (!clientPacket) {
+			compound.putIntArray(NBT_REDSTONE, redstone);
+		}
+		if (assembled && foot != null) {
+			compound.putIntArray(NBT_FOOT, foot);
+		}
+		if (assembled && (gait != LimbGait.OFF || feet)) {
+			CompoundTag g = new CompoundTag();
+			g.putInt("M", gait);
+			g.putBoolean("F", feet);
+			g.putBoolean("R", relaxing);
+			g.putLong("S0", gaitStart);
+			g.putLong("S1", gaitStop);
+			g.putDouble("C", gaitCycle);
+			g.putDouble("P", gaitPhase);
+			g.putInt("D", gaitDir);
+			g.putDouble("W", gaitStride);
+			g.putDouble("L", gaitLift);
+			g.putDouble("H", gaitHeight);
+			g.putDouble("U", gaitDuty);
+			// R2 (add-only keys)
+			g.putDouble("A", gaitRamp);
+			g.putDouble("V", gaitSpeed);
+			g.putDouble("XA", gaitAlong);
+			g.putDouble("XS", gaitSide);
+			g.putDouble("RA", gaitReachAlong);
+			g.putDouble("RS", gaitReachSide);
+			g.putDouble("SM", gaitStrideMax);
+			// R3 (add-only keys)
+			g.putDouble("O", gaitOut);
+			g.putDouble("UW", gaitUpright);
+			g.putDouble("US", gaitUprightStand);
+			// R3c (add-only keys): the pitch move, the jump
+			g.putInt("PK", poseKind);
+			g.putLong("PT", poseStart);
+			g.putDouble("PF", poseFrom);
+			g.putDouble("PA", poseAmp);
+			g.putBoolean("JA", jumping);
+			g.putLong("JT", jumpStart);
+			g.putDouble("JB", jumpBase);
+			if (jumpPlan != null) {
+				for (int i = 0; i < jumpPlan.length; i++) {
+					g.putDouble("JP" + i, jumpPlan[i]);
+				}
+			}
+			g.putDouble("T", heading.rate);
+			g.putLong("T0", heading.from);
+			g.putDouble("Q", heading.ref);
+			compound.put(NBT_GAIT, g);
+			if (clientPacket) {
+				double[] c = ctlNow();
+				CompoundTag k = new CompoundTag();
+				String[] keys = {"W", "H", "F", "L", "P", "S", "S0", "N", "PL", "PI"};   // R3c: PL, PI (add-only)
+				for (int i = 0; i < keys.length; i++) {
+					k.putDouble(keys[i], c[i]);
+				}
+				compound.put(NBT_CTL, k);
+				if (level != null && !level.isClientSide()) {
+					ctlSent = c;
+				}
+			}
+		}
+	}
+
+	@Override
+	protected void read(CompoundTag compound, boolean clientPacket) {
+		super.read(compound, clientPacket);
+		List<UUID> before = new ArrayList<>(parts);
+		parts.clear();
+		ListTag rows = compound.contains(NBT_PARTS, Tag.TAG_LIST) ? compound.getList(NBT_PARTS, Tag.TAG_COMPOUND) : new ListTag();
+		List<int[]> hs = new ArrayList<>();
+		for (int i = 0; i < rows.size(); i++) {
+			CompoundTag t = rows.getCompound(i);
+			int size = t.contains("N", Tag.TAG_INT) ? t.getInt("N") : 1;
+			if (t.hasUUID("Id") && t.getInt("K") > 0 && LimbHingeShape.isSize(size)) {
+				parts.add(t.getUUID("Id"));
+				hs.add(new int[] {t.getInt("K"), t.getInt("A"), t.getInt("B"), size, t.getInt("W")});
+			}
+		}
+		hinges = hs.toArray(new int[0][]);
+		assembled = compound.getBoolean(NBT_ASSEMBLED) && !parts.isEmpty();
+		damage.read(compound.contains(LimbDamage.NBT, Tag.TAG_COMPOUND) ? compound.getCompound(LimbDamage.NBT) : new CompoundTag());
+		bound.keySet().removeIf(id -> !parts.contains(id));
+		if (!clientPacket && compound.contains(NBT_REDSTONE, Tag.TAG_INT_ARRAY)) {
+			int[] r = compound.getIntArray(NBT_REDSTONE);
+			System.arraycopy(r, 0, redstone, 0, Math.min(4, r.length));
+		}
+		int[] ft = compound.contains(NBT_FOOT, Tag.TAG_INT_ARRAY) ? compound.getIntArray(NBT_FOOT) : null;
+		foot = assembled && ft != null && ft.length == 3 ? ft : null;
+		leg = null;
+		CompoundTag g = compound.contains(NBT_GAIT, Tag.TAG_COMPOUND) ? compound.getCompound(NBT_GAIT) : null;
+		gait = g == null ? LimbGait.OFF : Math.max(LimbGait.OFF, Math.min(LimbGait.CRAWL, g.getInt("M")));
+		feet = g != null && g.getBoolean("F");
+		relaxing = g != null && g.getBoolean("R");
+		gaitStart = g == null ? 0L : g.getLong("S0");
+		gaitStop = g == null ? -1L : g.getLong("S1");
+		gaitCycle = g != null && g.contains("C", Tag.TAG_DOUBLE) ? g.getDouble("C") : Double.POSITIVE_INFINITY;
+		gaitPhase = g == null ? 0.0 : g.getDouble("P");
+		gaitDir = g != null && g.getInt("D") < 0 ? -1 : 1;
+		gaitStride = g == null ? 0.0 : g.getDouble("W");
+		gaitLift = g == null ? 0.0 : g.getDouble("L");
+		gaitHeight = g == null ? 0.0 : g.getDouble("H");
+		double u = g != null && g.contains("U", Tag.TAG_DOUBLE) ? g.getDouble("U") : Double.NaN;
+		gaitDuty = u > 0.0 && u < 1.0 ? u : LimbGait.duty(gait);
+		// R2 keys (absent: an R1 walk - its ramp was one cycle, no turn)
+		gaitRamp = g != null && g.contains("A", Tag.TAG_DOUBLE) ? g.getDouble("A") : gaitCycle;
+		gaitSpeed = g == null ? 0.0 : g.getDouble("V");
+		gaitAlong = g == null ? 0.0 : g.getDouble("XA");
+		gaitSide = g == null ? 0.0 : g.getDouble("XS");
+		gaitReachAlong = g == null ? 0.0 : g.getDouble("RA");
+		gaitReachSide = g == null ? 0.0 : g.getDouble("RS");
+		gaitStrideMax = g != null && g.contains("SM", Tag.TAG_DOUBLE) ? g.getDouble("SM") : gaitStride;
+		// R3 keys (absent: an R2 walk - the foot under the hip, knee and ankle bent alike)
+		gaitOut = finite(g, "O");
+		gaitUpright = finite(g, "UW");
+		gaitUprightStand = finite(g, "US");
+		// R3c keys (absent: level, no jump)
+		int pk = g == null ? LimbPose.NONE : g.getInt("PK");
+		poseKind = pk >= LimbPose.NONE && pk <= LimbPose.ROCK_UP ? pk : LimbPose.NONE;
+		poseStart = g == null ? 0L : g.getLong("PT");
+		poseFrom = finite(g, "PF");
+		poseAmp = finite(g, "PA");
+		double[] jpRead = new double[8];
+		for (int i = 0; i < jpRead.length; i++) {
+			jpRead[i] = g != null && g.contains("JP" + i, Tag.TAG_DOUBLE) ? g.getDouble("JP" + i) : Double.NaN;
+		}
+		jumpPlan = LimbPose.jumpPlanOf(jpRead);
+		jumping = g != null && g.getBoolean("JA") && jumpPlan != null && gait == LimbGait.STAND;
+		jumpStart = jumping && g.contains("JT", Tag.TAG_LONG) ? g.getLong("JT") : -1L;
+		jumpBase = finite(g, "JB");
+		if (!jumping || jumpStart < 0L || !(jumpBase > 0.0)) {
+			endJump();
+		}
+		double rate = g == null ? 0.0 : g.getDouble("T");
+		heading.rate = Double.isFinite(rate) ? rate : 0.0;
+		heading.from = g == null ? 0L : g.getLong("T0");
+		heading.ref = g != null && g.contains("Q", Tag.TAG_DOUBLE) ? g.getDouble("Q") : Double.NaN;
+		CompoundTag k = clientPacket && compound.contains(NBT_CTL, Tag.TAG_COMPOUND) ? compound.getCompound(NBT_CTL) : null;
+		if (k != null) {
+			ctl.omega = num(k, "W");
+			ctl.height = num(k, "H");
+			ctl.heightFrom = num(k, "F");
+			ctl.lift = num(k, "L");
+			double pw = num(k, "P");
+			ctl.liftPower = pw > 0.0 ? pw : LimbGait.LIFT_POWER;
+			ctl.shift = Double.isFinite(num(k, "S")) ? num(k, "S") : 0.0;
+			ctl.shiftFrom = Double.isFinite(num(k, "S0")) ? num(k, "S0") : 0.0;
+			ctl.lean = Double.isFinite(num(k, "N")) ? num(k, "N") : 0.0;
+			ctl.pitchLean = Double.isFinite(num(k, "PL")) ? num(k, "PL") : 0.0;
+			ctl.pitch = Double.isFinite(num(k, "PI")) ? num(k, "PI") : 0.0;
+			if (!Double.isFinite(ctl.omega)) {
+				ctl.omega = 0.0;
+			}
+		} else if (!clientPacket || g == null) {
+			ctl.reset();
+		}
+		if (!assembled) {
+			servo = null;
+			follow = null;
+			return;
+		}
+		CraneRigServo got = LimbJoints.fresh(hinges);
+		ListTag l = compound.contains(NBT_JOINTS, Tag.TAG_LIST) ? compound.getList(NBT_JOINTS, Tag.TAG_COMPOUND) : new ListTag();
+		for (int i = 0; i < got.size() && i < l.size(); i++) {
+			CompoundTag t = l.getCompound(i);
+			got.load(i, num(t, "V"), num(t, "T"), num(t, "S"), Double.NaN, Double.NaN);
+		}
+		LimbJoints.limit(got, hinges);
+		long serverTime = compound.contains(NBT_TIME, Tag.TAG_LONG) ? compound.getLong(NBT_TIME) : CraneRigFollow.NO_TIME;
+		CraneRigServo mine = servo;
+		boolean first = mine == null || mine.size() != got.size() || !before.equals(parts);
+		if (clientPacket && !first) {
+			// client (as the crane, RIG-S2): targets / speeds / limits from the server, values only past the threshold;
+			// the packet as sent becomes the prediction the shown joints follow
+			mine.resync(got, false);
+			if (follow == null) {
+				follow = new CraneRigFollow();
+			}
+			follow.onPacket(got, serverTime, System.nanoTime());
+		} else {
+			servo = got;
+			if (clientPacket) {
+				follow = new CraneRigFollow();
+				follow.onPacket(got.copy(), serverTime, System.nanoTime());
+			}
+		}
+	}
+
+	private static double num(CompoundTag t, String key) {
+		return t.contains(key, Tag.TAG_DOUBLE) ? t.getDouble(key) : Double.NaN;
+	}
+}

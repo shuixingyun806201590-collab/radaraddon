@@ -1,0 +1,22 @@
+shot G1charge: Saved screenshot as lance-G1charge.png
+frame 118 ship beam: drawn-vs-muzzle 0.000, old-world-point-vs-muzzle 0.000
+frame 178 ship beam: drawn-vs-muzzle 0.000, old-world-point-vs-muzzle 0.000
+shot ship: Saved screenshot as lance-ship.png
+frame 238 ship beam: drawn-vs-muzzle 0.000, old-world-point-vs-muzzle 2.198
+shot far: Saved screenshot as lance-far.png
+frame 298 ship beam: drawn-vs-muzzle 0.000, old-world-point-vs-muzzle 5.350
+shot G1beam: Saved screenshot as lance-G1beam.png
+frame 358 ship beam: drawn-vs-muzzle 0.000, old-world-point-vs-muzzle 3.929
+shot G1white: Saved screenshot as lance-G1white.png
+frame 418 ship beam: drawn-vs-muzzle 0.000, old-world-point-vs-muzzle 3.003
+shot cool: Saved screenshot as lance-cool.png
+shot G2: Saved screenshot as lance-G2.png
+frame 478 ship beam: drawn-vs-muzzle 0.000, old-world-point-vs-muzzle 2.821
+shot boom: Saved screenshot as lance-boom.png
+ship beam frames 414 / 819 rendered
+drawn start vs rendered muzzle: max 0.000 mean 0.000
+old world point vs rendered muzzle: max 12.657 mean 1.941
+PASS ship beam starts at the rendered muzzle (max 0.000 <= 0.3)
+PASS beam colour is a gradient (156 distinct shell colours)
+LANCE_TEST client done
+colours seen (stage:shell rgb): 156 [BLUE:8FD4FF, RED:FF3A22, RED:FF3B22, RED:FF3C22, RED:FF3D22, RED:FF3E22, RED:FF4023, RED:FF4223, RED:FF4423, RED:FF4523, RED:FF4723, RED:FF4924, RED:FF4B24, RED:FF

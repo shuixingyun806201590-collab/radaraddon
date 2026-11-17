@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "end": "radaraddon:block/airc_pump_top",
+    "side": "radaraddon:block/airc_pump_side"
+  }
+}

@@ -1,0 +1,1879 @@
+{
+ "variants": {
+  "cell=0,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c0"
+  },
+  "cell=0,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c0",
+   "y": 90
+  },
+  "cell=0,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c0",
+   "y": 180
+  },
+  "cell=0,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c0",
+   "y": 270
+  },
+  "cell=1,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c1"
+  },
+  "cell=1,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c1",
+   "y": 90
+  },
+  "cell=1,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c1",
+   "y": 180
+  },
+  "cell=1,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c1",
+   "y": 270
+  },
+  "cell=2,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c2"
+  },
+  "cell=2,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c2",
+   "y": 90
+  },
+  "cell=2,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c2",
+   "y": 180
+  },
+  "cell=2,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c2",
+   "y": 270
+  },
+  "cell=3,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c3"
+  },
+  "cell=3,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c3",
+   "y": 90
+  },
+  "cell=3,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c3",
+   "y": 180
+  },
+  "cell=3,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c3",
+   "y": 270
+  },
+  "cell=4,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c4"
+  },
+  "cell=4,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c4",
+   "y": 90
+  },
+  "cell=4,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c4",
+   "y": 180
+  },
+  "cell=4,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c4",
+   "y": 270
+  },
+  "cell=5,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c5"
+  },
+  "cell=5,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c5",
+   "y": 90
+  },
+  "cell=5,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c5",
+   "y": 180
+  },
+  "cell=5,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c5",
+   "y": 270
+  },
+  "cell=6,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c6"
+  },
+  "cell=6,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c6",
+   "y": 90
+  },
+  "cell=6,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c6",
+   "y": 180
+  },
+  "cell=6,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c6",
+   "y": 270
+  },
+  "cell=7,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c7"
+  },
+  "cell=7,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c7",
+   "y": 90
+  },
+  "cell=7,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c7",
+   "y": 180
+  },
+  "cell=7,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c7",
+   "y": 270
+  },
+  "cell=8,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c8"
+  },
+  "cell=8,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c8",
+   "y": 90
+  },
+  "cell=8,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c8",
+   "y": 180
+  },
+  "cell=8,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c8",
+   "y": 270
+  },
+  "cell=9,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c9"
+  },
+  "cell=9,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c9",
+   "y": 90
+  },
+  "cell=9,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c9",
+   "y": 180
+  },
+  "cell=9,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c9",
+   "y": 270
+  },
+  "cell=10,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c10"
+  },
+  "cell=10,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c10",
+   "y": 90
+  },
+  "cell=10,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c10",
+   "y": 180
+  },
+  "cell=10,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c10",
+   "y": 270
+  },
+  "cell=11,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c11"
+  },
+  "cell=11,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c11",
+   "y": 90
+  },
+  "cell=11,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c11",
+   "y": 180
+  },
+  "cell=11,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c11",
+   "y": 270
+  },
+  "cell=12,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c12"
+  },
+  "cell=12,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c12",
+   "y": 90
+  },
+  "cell=12,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c12",
+   "y": 180
+  },
+  "cell=12,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c12",
+   "y": 270
+  },
+  "cell=13,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c13"
+  },
+  "cell=13,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c13",
+   "y": 90
+  },
+  "cell=13,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c13",
+   "y": 180
+  },
+  "cell=13,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c13",
+   "y": 270
+  },
+  "cell=14,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c14"
+  },
+  "cell=14,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c14",
+   "y": 90
+  },
+  "cell=14,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c14",
+   "y": 180
+  },
+  "cell=14,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c14",
+   "y": 270
+  },
+  "cell=15,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c15"
+  },
+  "cell=15,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c15",
+   "y": 90
+  },
+  "cell=15,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c15",
+   "y": 180
+  },
+  "cell=15,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c15",
+   "y": 270
+  },
+  "cell=16,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c16"
+  },
+  "cell=16,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c16",
+   "y": 90
+  },
+  "cell=16,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c16",
+   "y": 180
+  },
+  "cell=16,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c16",
+   "y": 270
+  },
+  "cell=17,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c17"
+  },
+  "cell=17,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c17",
+   "y": 90
+  },
+  "cell=17,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c17",
+   "y": 180
+  },
+  "cell=17,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c17",
+   "y": 270
+  },
+  "cell=18,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c18"
+  },
+  "cell=18,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c18",
+   "y": 90
+  },
+  "cell=18,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c18",
+   "y": 180
+  },
+  "cell=18,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c18",
+   "y": 270
+  },
+  "cell=19,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c19"
+  },
+  "cell=19,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c19",
+   "y": 90
+  },
+  "cell=19,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c19",
+   "y": 180
+  },
+  "cell=19,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c19",
+   "y": 270
+  },
+  "cell=20,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c20"
+  },
+  "cell=20,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c20",
+   "y": 90
+  },
+  "cell=20,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c20",
+   "y": 180
+  },
+  "cell=20,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c20",
+   "y": 270
+  },
+  "cell=21,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c21"
+  },
+  "cell=21,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c21",
+   "y": 90
+  },
+  "cell=21,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c21",
+   "y": 180
+  },
+  "cell=21,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c21",
+   "y": 270
+  },
+  "cell=22,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c22"
+  },
+  "cell=22,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c22",
+   "y": 90
+  },
+  "cell=22,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c22",
+   "y": 180
+  },
+  "cell=22,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c22",
+   "y": 270
+  },
+  "cell=23,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c23"
+  },
+  "cell=23,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c23",
+   "y": 90
+  },
+  "cell=23,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c23",
+   "y": 180
+  },
+  "cell=23,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c23",
+   "y": 270
+  },
+  "cell=24,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c24"
+  },
+  "cell=24,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c24",
+   "y": 90
+  },
+  "cell=24,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c24",
+   "y": 180
+  },
+  "cell=24,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c24",
+   "y": 270
+  },
+  "cell=25,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c25"
+  },
+  "cell=25,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c25",
+   "y": 90
+  },
+  "cell=25,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c25",
+   "y": 180
+  },
+  "cell=25,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c25",
+   "y": 270
+  },
+  "cell=26,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c26"
+  },
+  "cell=26,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c26",
+   "y": 90
+  },
+  "cell=26,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c26",
+   "y": 180
+  },
+  "cell=26,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c26",
+   "y": 270
+  },
+  "cell=27,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c27"
+  },
+  "cell=27,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c27",
+   "y": 90
+  },
+  "cell=27,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c27",
+   "y": 180
+  },
+  "cell=27,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c27",
+   "y": 270
+  },
+  "cell=28,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c28"
+  },
+  "cell=28,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c28",
+   "y": 90
+  },
+  "cell=28,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c28",
+   "y": 180
+  },
+  "cell=28,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c28",
+   "y": 270
+  },
+  "cell=29,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c29"
+  },
+  "cell=29,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c29",
+   "y": 90
+  },
+  "cell=29,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c29",
+   "y": 180
+  },
+  "cell=29,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c29",
+   "y": 270
+  },
+  "cell=30,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c30"
+  },
+  "cell=30,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c30",
+   "y": 90
+  },
+  "cell=30,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c30",
+   "y": 180
+  },
+  "cell=30,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c30",
+   "y": 270
+  },
+  "cell=31,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c31"
+  },
+  "cell=31,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c31",
+   "y": 90
+  },
+  "cell=31,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c31",
+   "y": 180
+  },
+  "cell=31,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c31",
+   "y": 270
+  },
+  "cell=32,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c32"
+  },
+  "cell=32,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c32",
+   "y": 90
+  },
+  "cell=32,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c32",
+   "y": 180
+  },
+  "cell=32,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c32",
+   "y": 270
+  },
+  "cell=33,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c33"
+  },
+  "cell=33,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c33",
+   "y": 90
+  },
+  "cell=33,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c33",
+   "y": 180
+  },
+  "cell=33,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c33",
+   "y": 270
+  },
+  "cell=34,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c34"
+  },
+  "cell=34,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c34",
+   "y": 90
+  },
+  "cell=34,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c34",
+   "y": 180
+  },
+  "cell=34,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c34",
+   "y": 270
+  },
+  "cell=35,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c35"
+  },
+  "cell=35,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c35",
+   "y": 90
+  },
+  "cell=35,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c35",
+   "y": 180
+  },
+  "cell=35,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c35",
+   "y": 270
+  },
+  "cell=36,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c36"
+  },
+  "cell=36,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c36",
+   "y": 90
+  },
+  "cell=36,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c36",
+   "y": 180
+  },
+  "cell=36,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c36",
+   "y": 270
+  },
+  "cell=37,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c37"
+  },
+  "cell=37,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c37",
+   "y": 90
+  },
+  "cell=37,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c37",
+   "y": 180
+  },
+  "cell=37,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c37",
+   "y": 270
+  },
+  "cell=38,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c38"
+  },
+  "cell=38,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c38",
+   "y": 90
+  },
+  "cell=38,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c38",
+   "y": 180
+  },
+  "cell=38,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c38",
+   "y": 270
+  },
+  "cell=39,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c39"
+  },
+  "cell=39,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c39",
+   "y": 90
+  },
+  "cell=39,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c39",
+   "y": 180
+  },
+  "cell=39,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c39",
+   "y": 270
+  },
+  "cell=40,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c40"
+  },
+  "cell=40,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c40",
+   "y": 90
+  },
+  "cell=40,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c40",
+   "y": 180
+  },
+  "cell=40,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c40",
+   "y": 270
+  },
+  "cell=41,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c41"
+  },
+  "cell=41,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c41",
+   "y": 90
+  },
+  "cell=41,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c41",
+   "y": 180
+  },
+  "cell=41,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c41",
+   "y": 270
+  },
+  "cell=42,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c42"
+  },
+  "cell=42,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c42",
+   "y": 90
+  },
+  "cell=42,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c42",
+   "y": 180
+  },
+  "cell=42,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c42",
+   "y": 270
+  },
+  "cell=43,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c43"
+  },
+  "cell=43,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c43",
+   "y": 90
+  },
+  "cell=43,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c43",
+   "y": 180
+  },
+  "cell=43,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c43",
+   "y": 270
+  },
+  "cell=44,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c44"
+  },
+  "cell=44,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c44",
+   "y": 90
+  },
+  "cell=44,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c44",
+   "y": 180
+  },
+  "cell=44,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c44",
+   "y": 270
+  },
+  "cell=45,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c45"
+  },
+  "cell=45,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c45",
+   "y": 90
+  },
+  "cell=45,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c45",
+   "y": 180
+  },
+  "cell=45,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c45",
+   "y": 270
+  },
+  "cell=46,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c46"
+  },
+  "cell=46,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c46",
+   "y": 90
+  },
+  "cell=46,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c46",
+   "y": 180
+  },
+  "cell=46,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c46",
+   "y": 270
+  },
+  "cell=47,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c47"
+  },
+  "cell=47,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c47",
+   "y": 90
+  },
+  "cell=47,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c47",
+   "y": 180
+  },
+  "cell=47,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c47",
+   "y": 270
+  },
+  "cell=48,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c48"
+  },
+  "cell=48,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c48",
+   "y": 90
+  },
+  "cell=48,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c48",
+   "y": 180
+  },
+  "cell=48,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c48",
+   "y": 270
+  },
+  "cell=49,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c49"
+  },
+  "cell=49,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c49",
+   "y": 90
+  },
+  "cell=49,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c49",
+   "y": 180
+  },
+  "cell=49,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c49",
+   "y": 270
+  },
+  "cell=50,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c50"
+  },
+  "cell=50,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c50",
+   "y": 90
+  },
+  "cell=50,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c50",
+   "y": 180
+  },
+  "cell=50,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c50",
+   "y": 270
+  },
+  "cell=51,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c51"
+  },
+  "cell=51,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c51",
+   "y": 90
+  },
+  "cell=51,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c51",
+   "y": 180
+  },
+  "cell=51,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c51",
+   "y": 270
+  },
+  "cell=52,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c52"
+  },
+  "cell=52,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c52",
+   "y": 90
+  },
+  "cell=52,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c52",
+   "y": 180
+  },
+  "cell=52,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c52",
+   "y": 270
+  },
+  "cell=53,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c53"
+  },
+  "cell=53,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c53",
+   "y": 90
+  },
+  "cell=53,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c53",
+   "y": 180
+  },
+  "cell=53,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c53",
+   "y": 270
+  },
+  "cell=54,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c54"
+  },
+  "cell=54,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c54",
+   "y": 90
+  },
+  "cell=54,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c54",
+   "y": 180
+  },
+  "cell=54,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c54",
+   "y": 270
+  },
+  "cell=55,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c55"
+  },
+  "cell=55,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c55",
+   "y": 90
+  },
+  "cell=55,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c55",
+   "y": 180
+  },
+  "cell=55,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c55",
+   "y": 270
+  },
+  "cell=56,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c56"
+  },
+  "cell=56,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c56",
+   "y": 90
+  },
+  "cell=56,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c56",
+   "y": 180
+  },
+  "cell=56,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c56",
+   "y": 270
+  },
+  "cell=57,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c57"
+  },
+  "cell=57,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c57",
+   "y": 90
+  },
+  "cell=57,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c57",
+   "y": 180
+  },
+  "cell=57,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c57",
+   "y": 270
+  },
+  "cell=58,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c58"
+  },
+  "cell=58,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c58",
+   "y": 90
+  },
+  "cell=58,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c58",
+   "y": 180
+  },
+  "cell=58,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c58",
+   "y": 270
+  },
+  "cell=59,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c59"
+  },
+  "cell=59,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c59",
+   "y": 90
+  },
+  "cell=59,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c59",
+   "y": 180
+  },
+  "cell=59,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c59",
+   "y": 270
+  },
+  "cell=60,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c60"
+  },
+  "cell=60,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c60",
+   "y": 90
+  },
+  "cell=60,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c60",
+   "y": 180
+  },
+  "cell=60,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c60",
+   "y": 270
+  },
+  "cell=61,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c61"
+  },
+  "cell=61,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c61",
+   "y": 90
+  },
+  "cell=61,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c61",
+   "y": 180
+  },
+  "cell=61,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c61",
+   "y": 270
+  },
+  "cell=62,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c62"
+  },
+  "cell=62,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c62",
+   "y": 90
+  },
+  "cell=62,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c62",
+   "y": 180
+  },
+  "cell=62,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c62",
+   "y": 270
+  },
+  "cell=63,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c63"
+  },
+  "cell=63,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c63",
+   "y": 90
+  },
+  "cell=63,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c63",
+   "y": 180
+  },
+  "cell=63,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c63",
+   "y": 270
+  },
+  "cell=64,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c64"
+  },
+  "cell=64,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c64",
+   "y": 90
+  },
+  "cell=64,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c64",
+   "y": 180
+  },
+  "cell=64,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c64",
+   "y": 270
+  },
+  "cell=65,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c65"
+  },
+  "cell=65,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c65",
+   "y": 90
+  },
+  "cell=65,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c65",
+   "y": 180
+  },
+  "cell=65,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c65",
+   "y": 270
+  },
+  "cell=66,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c66"
+  },
+  "cell=66,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c66",
+   "y": 90
+  },
+  "cell=66,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c66",
+   "y": 180
+  },
+  "cell=66,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c66",
+   "y": 270
+  },
+  "cell=67,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c67"
+  },
+  "cell=67,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c67",
+   "y": 90
+  },
+  "cell=67,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c67",
+   "y": 180
+  },
+  "cell=67,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c67",
+   "y": 270
+  },
+  "cell=68,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c68"
+  },
+  "cell=68,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c68",
+   "y": 90
+  },
+  "cell=68,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c68",
+   "y": 180
+  },
+  "cell=68,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c68",
+   "y": 270
+  },
+  "cell=69,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c69"
+  },
+  "cell=69,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c69",
+   "y": 90
+  },
+  "cell=69,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c69",
+   "y": 180
+  },
+  "cell=69,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c69",
+   "y": 270
+  },
+  "cell=70,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c70"
+  },
+  "cell=70,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c70",
+   "y": 90
+  },
+  "cell=70,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c70",
+   "y": 180
+  },
+  "cell=70,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c70",
+   "y": 270
+  },
+  "cell=71,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c71"
+  },
+  "cell=71,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c71",
+   "y": 90
+  },
+  "cell=71,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c71",
+   "y": 180
+  },
+  "cell=71,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c71",
+   "y": 270
+  },
+  "cell=72,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c72"
+  },
+  "cell=72,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c72",
+   "y": 90
+  },
+  "cell=72,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c72",
+   "y": 180
+  },
+  "cell=72,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c72",
+   "y": 270
+  },
+  "cell=73,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c73"
+  },
+  "cell=73,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c73",
+   "y": 90
+  },
+  "cell=73,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c73",
+   "y": 180
+  },
+  "cell=73,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c73",
+   "y": 270
+  },
+  "cell=74,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c74"
+  },
+  "cell=74,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c74",
+   "y": 90
+  },
+  "cell=74,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c74",
+   "y": 180
+  },
+  "cell=74,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c74",
+   "y": 270
+  },
+  "cell=75,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c75"
+  },
+  "cell=75,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c75",
+   "y": 90
+  },
+  "cell=75,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c75",
+   "y": 180
+  },
+  "cell=75,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c75",
+   "y": 270
+  },
+  "cell=76,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c76"
+  },
+  "cell=76,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c76",
+   "y": 90
+  },
+  "cell=76,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c76",
+   "y": 180
+  },
+  "cell=76,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c76",
+   "y": 270
+  },
+  "cell=77,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c77"
+  },
+  "cell=77,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c77",
+   "y": 90
+  },
+  "cell=77,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c77",
+   "y": 180
+  },
+  "cell=77,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c77",
+   "y": 270
+  },
+  "cell=78,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c78"
+  },
+  "cell=78,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c78",
+   "y": 90
+  },
+  "cell=78,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c78",
+   "y": 180
+  },
+  "cell=78,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c78",
+   "y": 270
+  },
+  "cell=79,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c79"
+  },
+  "cell=79,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c79",
+   "y": 90
+  },
+  "cell=79,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c79",
+   "y": 180
+  },
+  "cell=79,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c79",
+   "y": 270
+  },
+  "cell=80,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c80"
+  },
+  "cell=80,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c80",
+   "y": 90
+  },
+  "cell=80,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c80",
+   "y": 180
+  },
+  "cell=80,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c80",
+   "y": 270
+  },
+  "cell=81,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c81"
+  },
+  "cell=81,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c81",
+   "y": 90
+  },
+  "cell=81,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c81",
+   "y": 180
+  },
+  "cell=81,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c81",
+   "y": 270
+  },
+  "cell=82,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c82"
+  },
+  "cell=82,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c82",
+   "y": 90
+  },
+  "cell=82,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c82",
+   "y": 180
+  },
+  "cell=82,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c82",
+   "y": 270
+  },
+  "cell=83,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c83"
+  },
+  "cell=83,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c83",
+   "y": 90
+  },
+  "cell=83,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c83",
+   "y": 180
+  },
+  "cell=83,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c83",
+   "y": 270
+  },
+  "cell=84,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c84"
+  },
+  "cell=84,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c84",
+   "y": 90
+  },
+  "cell=84,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c84",
+   "y": 180
+  },
+  "cell=84,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c84",
+   "y": 270
+  },
+  "cell=85,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c85"
+  },
+  "cell=85,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c85",
+   "y": 90
+  },
+  "cell=85,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c85",
+   "y": 180
+  },
+  "cell=85,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c85",
+   "y": 270
+  },
+  "cell=86,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c86"
+  },
+  "cell=86,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c86",
+   "y": 90
+  },
+  "cell=86,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c86",
+   "y": 180
+  },
+  "cell=86,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c86",
+   "y": 270
+  },
+  "cell=87,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c87"
+  },
+  "cell=87,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c87",
+   "y": 90
+  },
+  "cell=87,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c87",
+   "y": 180
+  },
+  "cell=87,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c87",
+   "y": 270
+  },
+  "cell=88,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c88"
+  },
+  "cell=88,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c88",
+   "y": 90
+  },
+  "cell=88,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c88",
+   "y": 180
+  },
+  "cell=88,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c88",
+   "y": 270
+  },
+  "cell=89,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c89"
+  },
+  "cell=89,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c89",
+   "y": 90
+  },
+  "cell=89,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c89",
+   "y": 180
+  },
+  "cell=89,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c89",
+   "y": 270
+  },
+  "cell=90,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c90"
+  },
+  "cell=90,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c90",
+   "y": 90
+  },
+  "cell=90,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c90",
+   "y": 180
+  },
+  "cell=90,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c90",
+   "y": 270
+  },
+  "cell=91,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c91"
+  },
+  "cell=91,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c91",
+   "y": 90
+  },
+  "cell=91,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c91",
+   "y": 180
+  },
+  "cell=91,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c91",
+   "y": 270
+  },
+  "cell=92,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c92"
+  },
+  "cell=92,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c92",
+   "y": 90
+  },
+  "cell=92,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c92",
+   "y": 180
+  },
+  "cell=92,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c92",
+   "y": 270
+  },
+  "cell=93,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c93"
+  },
+  "cell=93,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c93",
+   "y": 90
+  },
+  "cell=93,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c93",
+   "y": 180
+  },
+  "cell=93,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c93",
+   "y": 270
+  },
+  "cell=94,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c94"
+  },
+  "cell=94,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c94",
+   "y": 90
+  },
+  "cell=94,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c94",
+   "y": 180
+  },
+  "cell=94,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c94",
+   "y": 270
+  },
+  "cell=95,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c95"
+  },
+  "cell=95,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c95",
+   "y": 90
+  },
+  "cell=95,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c95",
+   "y": 180
+  },
+  "cell=95,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c95",
+   "y": 270
+  },
+  "cell=96,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c96"
+  },
+  "cell=96,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c96",
+   "y": 90
+  },
+  "cell=96,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c96",
+   "y": 180
+  },
+  "cell=96,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c96",
+   "y": 270
+  },
+  "cell=97,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c97"
+  },
+  "cell=97,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c97",
+   "y": 90
+  },
+  "cell=97,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c97",
+   "y": 180
+  },
+  "cell=97,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c97",
+   "y": 270
+  },
+  "cell=98,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c98"
+  },
+  "cell=98,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c98",
+   "y": 90
+  },
+  "cell=98,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c98",
+   "y": 180
+  },
+  "cell=98,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c98",
+   "y": 270
+  },
+  "cell=99,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c99"
+  },
+  "cell=99,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c99",
+   "y": 90
+  },
+  "cell=99,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c99",
+   "y": 180
+  },
+  "cell=99,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c99",
+   "y": 270
+  },
+  "cell=100,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c100"
+  },
+  "cell=100,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c100",
+   "y": 90
+  },
+  "cell=100,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c100",
+   "y": 180
+  },
+  "cell=100,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c100",
+   "y": 270
+  },
+  "cell=101,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c101"
+  },
+  "cell=101,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c101",
+   "y": 90
+  },
+  "cell=101,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c101",
+   "y": 180
+  },
+  "cell=101,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c101",
+   "y": 270
+  },
+  "cell=102,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c102"
+  },
+  "cell=102,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c102",
+   "y": 90
+  },
+  "cell=102,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c102",
+   "y": 180
+  },
+  "cell=102,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c102",
+   "y": 270
+  },
+  "cell=103,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c103"
+  },
+  "cell=103,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c103",
+   "y": 90
+  },
+  "cell=103,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c103",
+   "y": 180
+  },
+  "cell=103,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c103",
+   "y": 270
+  },
+  "cell=104,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c104"
+  },
+  "cell=104,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c104",
+   "y": 90
+  },
+  "cell=104,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c104",
+   "y": 180
+  },
+  "cell=104,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c104",
+   "y": 270
+  },
+  "cell=105,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c105"
+  },
+  "cell=105,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c105",
+   "y": 90
+  },
+  "cell=105,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c105",
+   "y": 180
+  },
+  "cell=105,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c105",
+   "y": 270
+  },
+  "cell=106,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c106"
+  },
+  "cell=106,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c106",
+   "y": 90
+  },
+  "cell=106,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c106",
+   "y": 180
+  },
+  "cell=106,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c106",
+   "y": 270
+  },
+  "cell=107,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c107"
+  },
+  "cell=107,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c107",
+   "y": 90
+  },
+  "cell=107,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c107",
+   "y": 180
+  },
+  "cell=107,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c107",
+   "y": 270
+  },
+  "cell=108,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c108"
+  },
+  "cell=108,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c108",
+   "y": 90
+  },
+  "cell=108,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c108",
+   "y": 180
+  },
+  "cell=108,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c108",
+   "y": 270
+  },
+  "cell=109,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c109"
+  },
+  "cell=109,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c109",
+   "y": 90
+  },
+  "cell=109,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c109",
+   "y": 180
+  },
+  "cell=109,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c109",
+   "y": 270
+  },
+  "cell=110,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c110"
+  },
+  "cell=110,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c110",
+   "y": 90
+  },
+  "cell=110,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c110",
+   "y": 180
+  },
+  "cell=110,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c110",
+   "y": 270
+  },
+  "cell=111,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c111"
+  },
+  "cell=111,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c111",
+   "y": 90
+  },
+  "cell=111,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c111",
+   "y": 180
+  },
+  "cell=111,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c111",
+   "y": 270
+  },
+  "cell=112,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c112"
+  },
+  "cell=112,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c112",
+   "y": 90
+  },
+  "cell=112,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c112",
+   "y": 180
+  },
+  "cell=112,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c112",
+   "y": 270
+  },
+  "cell=113,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c113"
+  },
+  "cell=113,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c113",
+   "y": 90
+  },
+  "cell=113,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c113",
+   "y": 180
+  },
+  "cell=113,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c113",
+   "y": 270
+  },
+  "cell=114,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c114"
+  },
+  "cell=114,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c114",
+   "y": 90
+  },
+  "cell=114,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c114",
+   "y": 180
+  },
+  "cell=114,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c114",
+   "y": 270
+  },
+  "cell=115,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c115"
+  },
+  "cell=115,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c115",
+   "y": 90
+  },
+  "cell=115,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c115",
+   "y": 180
+  },
+  "cell=115,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c115",
+   "y": 270
+  },
+  "cell=116,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c116"
+  },
+  "cell=116,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c116",
+   "y": 90
+  },
+  "cell=116,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c116",
+   "y": 180
+  },
+  "cell=116,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c116",
+   "y": 270
+  },
+  "cell=117,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c117"
+  },
+  "cell=117,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c117",
+   "y": 90
+  },
+  "cell=117,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c117",
+   "y": 180
+  },
+  "cell=117,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c117",
+   "y": 270
+  },
+  "cell=118,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c118"
+  },
+  "cell=118,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c118",
+   "y": 90
+  },
+  "cell=118,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c118",
+   "y": 180
+  },
+  "cell=118,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c118",
+   "y": 270
+  },
+  "cell=119,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c119"
+  },
+  "cell=119,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c119",
+   "y": 90
+  },
+  "cell=119,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c119",
+   "y": 180
+  },
+  "cell=119,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c119",
+   "y": 270
+  },
+  "cell=120,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c120"
+  },
+  "cell=120,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c120",
+   "y": 90
+  },
+  "cell=120,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c120",
+   "y": 180
+  },
+  "cell=120,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c120",
+   "y": 270
+  },
+  "cell=121,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c121"
+  },
+  "cell=121,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c121",
+   "y": 90
+  },
+  "cell=121,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c121",
+   "y": 180
+  },
+  "cell=121,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c121",
+   "y": 270
+  },
+  "cell=122,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c122"
+  },
+  "cell=122,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c122",
+   "y": 90
+  },
+  "cell=122,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c122",
+   "y": 180
+  },
+  "cell=122,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c122",
+   "y": 270
+  },
+  "cell=123,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c123"
+  },
+  "cell=123,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c123",
+   "y": 90
+  },
+  "cell=123,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c123",
+   "y": 180
+  },
+  "cell=123,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c123",
+   "y": 270
+  },
+  "cell=124,facing=south": {
+   "model": "radaraddon:block/limb_joint_5/c124"
+  },
+  "cell=124,facing=west": {
+   "model": "radaraddon:block/limb_joint_5/c124",
+   "y": 90
+  },
+  "cell=124,facing=north": {
+   "model": "radaraddon:block/limb_joint_5/c124",
+   "y": 180
+  },
+  "cell=124,facing=east": {
+   "model": "radaraddon:block/limb_joint_5/c124",
+   "y": 270
+  }
+ }
+}

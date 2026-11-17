@@ -50,6 +50,7 @@ public final class AircVsTest {
 	private static long start = -1, lastLog;
 	private static int step;
 	private static boolean finished, holed;
+	private static BlockPos pumpAt;
 	/** The camera: a place of the hull (hull cells), or a place off the ship's middle (world metres); and where it looks. */
 	private static Vec3 eyeInHull, eyeOff;
 	private static float yaw, pitch;
@@ -183,6 +184,8 @@ public final class AircVsTest {
 			b.append(String.format(Locale.ROOT, " | %.1f m3 of water [%s ], %d flowing, sea %.2f", sum, pools, w.flowPortals(v.shipId).length, v.seaY));
 		}
 		if (!seen) b.append(" | chambers: no view yet");
+		if (pumpAt != null && server != null && server.overworld().getBlockEntity(pumpAt) instanceof com.yourname.radaraddon.airc.game.AircPumpBlockEntity pump)
+			b.append(String.format(Locale.ROOT, " | pump %.0f rpm, load %.0f", pump.getSpeed(), pump.calculateStressApplied()));
 		Pig p = pig;
 		if (p != null) b.append(String.format(Locale.ROOT, " | pig y %.2f in water %b air %d surface %.2f", p.getY(), p.isInWater(), p.getAirSupply(), AircDry.surfaceAt(level, p.getX(), p.getY() + 0.45, p.getZ())));
 		say(b.toString());
@@ -277,9 +280,14 @@ public final class AircVsTest {
 					});
 					step++;
 				}
-				case 2 -> next(t, 10, "v01-outside-afloat", () -> inside(2.0, 3.3, 3.5, -90, 12));
+				case 2 -> next(t, 10, "v01-outside-afloat", () -> {
+					inside(2.0, 3.3, 3.5, -90, 12);
+					// with -Dairc.spark=1 and the spark mod present: profile every thread from here to the end, into a file
+					say("spark wanted: " + System.getProperty("airc.spark") + ", server " + (server != null));
+					if (Boolean.getBoolean("airc.spark")) server.execute(() -> say("spark start: " + server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "spark profiler start --thread *")));
+				});
 				case 3 -> next(t, 14, "v02-forward-cabin-dry-under-the-waterline", () -> inside(5.0, 3.2, 4.8, 180, 5));
-				case 4 -> next(t, 17, "v03-windows-at-the-waterline", () -> inside(5.6, 3.2, 1.8, 90, 14));
+				case 4 -> next(t, 17, "v03-windows-at-the-waterline", () -> inside(6.2, 3.3, 1.4, 75, 12));
 				case 5 -> {
 					if (t < 20) return;
 					shot("v04-before-the-hole");
@@ -292,14 +300,16 @@ public final class AircVsTest {
 					holed = true;
 					step++;
 				}
-				case 6 -> next(t, 22.5, "v05-jet-2s", null);
-				case 7 -> next(t, 26, "v06-jet-6s", null);
+				case 6 -> next(t, 22.5, "v05-jet-2s", () -> inside(3.4, 4.3, 5.4, 125, 30));
+				case 7 -> next(t, 26, "v06-jet-6s-close", null);
 				case 8 -> next(t, 31, "v07-forward-cabin-11s", () -> inside(12.5, 3.7, 3.5, 90, 14));
 				case 9 -> next(t, 35, "v08-after-cabin-through-the-doorway", () -> outside(-11, 7, -12));
 				case 10 -> next(t, 40, "v09-outside-20s", () -> outside(-3, 3, -14));
 				case 11 -> next(t, 55, "v10-outside-35s", () -> inside(12.5, 4.4, 3.5, 90, 20));
 				case 12 -> next(t, 60, "v11-after-cabin-40s", () -> outside(-11, 7, -12));
-				case 13 -> next(t, 80, "v12-outside-60s", null);
+				case 13 -> next(t, 80, "v12-outside-60s", () -> {
+					if (Boolean.getBoolean("airc.spark")) server.execute(() -> say("spark stop: " + server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "spark profiler stop --save-to-file")));
+				});
 				default -> {
 					server.execute(() -> {
 						AircWorld w = AircWorld.peek(server.overworld());
@@ -307,7 +317,7 @@ public final class AircVsTest {
 						say("AIRC_VS done");
 					});
 					finished = true;
-					due = now + 1500;
+					due = now + (Boolean.getBoolean("airc.spark") ? 15000 : 1500);
 				}
 			}
 		} catch (Throwable t) {

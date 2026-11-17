@@ -71,7 +71,7 @@ public final class StaticLineHooks {
 	/** Is {@code id} hooked onto the cable at {@code pos} in {@code dim} (a cable drops hooks the server no longer holds). */
 	public static boolean hookedTo(java.util.UUID id, net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dim, BlockPos pos) {
 		StaticLineRef ref = HOOKED.get(id);
-		return ref != null && ref.dim.equals(dim) && ref.cable.equals(pos);
+		return ref != null && ref.dim.equals(dim) && ref.cable.equals(pos) || NpcParachutes.hookedTo(id, dim, pos);
 	}
 
 	/** Hook {@code p} onto {@code cable} (off any other cable first). */
@@ -101,6 +101,7 @@ public final class StaticLineHooks {
 	public static void clear() {
 		HOOKED.clear();
 		ARMED.clear();
+		LIGHTS.clear();
 	}
 
 	/** PC-6 r3: forget an armed fall (logout, death, a change of dimension). */
@@ -234,20 +235,7 @@ public final class StaticLineHooks {
 			ref.lights = findLights(level, ref.cable);
 			ref.lightScan = now;
 		}
-		int light = StaticLineMath.LIGHT_NONE;
-		for (BlockPos lp : ref.lights) {
-			if (!level.isLoaded(lp)) {
-				continue;
-			}
-			BlockState s = level.getBlockState(lp);
-			if (s.getBlock() instanceof JumpLightBlock) {
-				if (s.getValue(JumpLightBlock.GO)) {
-					light = StaticLineMath.LIGHT_GREEN;
-					break;
-				}
-				light = StaticLineMath.LIGHT_RED;
-			}
-		}
+		int light = readLights(level, ref.lights);
 		int cmd = StaticLineMath.command(now - ref.hookedAt, light);
 		if (cmd == StaticLineMath.NONE || cmd == ref.lastCmd && now - ref.lastCmdAt < StaticLineMath.CMD_STEP) {
 			return;
@@ -256,6 +244,56 @@ public final class StaticLineHooks {
 		ref.lastCmdAt = now;
 		ChatFormatting style = cmd == StaticLineMath.GO ? ChatFormatting.GREEN : cmd == StaticLineMath.RED ? ChatFormatting.RED : ChatFormatting.GOLD;
 		p.displayClientMessage(Component.translatable("radaraddon.static_line.cmd." + cmd).withStyle(style, ChatFormatting.BOLD), true);
+	}
+
+	/** What a set of jump lights shows: green if any is, else red if any is there, else none; loaded blocks only. */
+	static int readLights(ServerLevel level, List<BlockPos> lights) {
+		int light = StaticLineMath.LIGHT_NONE;
+		for (BlockPos lp : lights) {
+			if (!level.isLoaded(lp)) {
+				continue;
+			}
+			BlockState s = level.getBlockState(lp);
+			if (s.getBlock() instanceof JumpLightBlock) {
+				light = StaticLineMath.lightWith(light, s.getValue(JumpLightBlock.GO));
+				if (light == StaticLineMath.LIGHT_GREEN) {
+					return light;
+				}
+			}
+		}
+		return light;
+	}
+
+	/** PC-7: the jump lights found round cables for {@link #light} / {@link #lightsNear}, by level and cable block. */
+	private static final Map<String, StaticLineLights> LIGHTS = new HashMap<>();
+
+	/**
+	 * PC-7 (PL-021): what the jump lights round the cable at {@code cable} show now - StaticLineMath.LIGHT_GREEN, _RED or
+	 * _NONE (no light, the cable's chunk not loaded, not a live level). Their places are looked for every LIGHT_RESCAN
+	 * ticks, their states read on every call; loaded blocks only, never a chunk loaded.
+	 */
+	public static int light(ServerLevel level, BlockPos cable) {
+		List<BlockPos> lights = lightsNear(level, cable);
+		return lights.isEmpty() ? StaticLineMath.LIGHT_NONE : readLights(level, lights);
+	}
+
+	/** PC-7: the jump lights round the cable at {@code cable} (cached as {@link #light} says); empty if it cannot look. */
+	static List<BlockPos> lightsNear(ServerLevel level, BlockPos cable) {
+		if (!VS2ReflectionHelper.isLiveMinecraftLevel(level) || level.getChunkSource().getChunkNow(cable.getX() >> 4, cable.getZ() >> 4) == null) {
+			return List.of();
+		}
+		long now = level.getGameTime();
+		if (LIGHTS.size() > 64) {
+			// cables nobody has asked about for a while
+			LIGHTS.values().removeIf(c -> now - c.asked > 4L * StaticLineMath.LIGHT_RESCAN);
+		}
+		StaticLineLights c = LIGHTS.computeIfAbsent(level.dimension().location() + "@" + cable.asLong(), k -> new StaticLineLights());
+		c.asked = now;
+		if (now - c.scanned >= StaticLineMath.LIGHT_RESCAN) {
+			c.lights = findLights(level, cable);
+			c.scanned = now;
+		}
+		return c.lights;
 	}
 
 	/** The jump lights round a cable (same frame), loaded blocks only. */
@@ -272,6 +310,7 @@ public final class StaticLineHooks {
 					m.setY(c.getY() + dy);
 					if (level.getBlockState(m).getBlock() instanceof JumpLightBlock) {
 						out.add(m.immutable());
+						JumpLightBlock.refresh(level, m.immutable()); // PC-7: a light left green by no one is put right (Fable code r1 #1)
 					}
 				}
 			}
