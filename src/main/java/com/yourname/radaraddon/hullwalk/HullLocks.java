@@ -12,8 +12,9 @@ import java.util.Set;
  * step of its route, and which it lets go once it stands on a later cell. Keys are {@link ShipCells#key}. Pure, top-level.
  * <ul>
  *   <li>a door / hatch the step passes ({@link #doorCells});</li>
- *   <li>getting in, the first cell on the hull (the entry: one climber at a time);</li>
- *   <li>a hatch move: also the cell it lands in (below, getting in; on top, getting out) - nobody drops onto somebody;</li>
+ *   <li>the cell the body goes to - so the entry (first cell on the hull) takes one climber at a time, nobody drops onto
+ *       somebody in a hatch's landing cell, and two people waiting for one door never share the cell before it (container
+ *       door3 run 11-17: they pushed each other there and one stalled into a re-plan);</li>
  *   <li>the step BEFORE a hatch move: that hatch too - standing on a hatch (or under it) is already "at" it (C1 2: the next one
  *       used to walk onto an open hatch while the first was still going through).</li>
  * </ul>
@@ -50,8 +51,7 @@ public final class HullLocks {
             Set<Long> s = new HashSet<>();
             for (long d : doorCells(c, r.get(k - 1), r.get(k))) s.add(d);
             ShipRouteStep b = r.get(k);
-            if (k == 1 && !exit) s.add(ShipCells.key(b.x, b.y, b.z));
-            if (hatchMove(b.action)) s.add(ShipCells.key(b.x, b.y, b.z));
+            s.add(ShipCells.key(b.x, b.y, b.z));
             if (k + 1 < r.size() && hatchMove(r.get(k + 1).action)) for (long d : doorCells(c, b, r.get(k + 1))) s.add(d);
             if (s.isEmpty()) continue;
             long[] a = new long[s.size()];

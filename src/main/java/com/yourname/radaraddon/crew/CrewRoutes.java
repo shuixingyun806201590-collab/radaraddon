@@ -378,6 +378,9 @@ public final class CrewRoutes {
      */
     static boolean needsScript(ServerLevel level, CrewRouteRun r, Object ship, ShipRouteStep a, ShipRouteStep b) {
         if (ShipRoute.scripted(b.action)) return true;
+        // container door3 / truck runs 11-17: a step up into a doorway under the roof edge - the jump knocks the head on the edge
+        // and never gets up (a re-plan each time) -> carried, a one-cell climb
+        if (b.action == ShipRoute.STEP_UP && (r.snap.cells.blocks(b.x, b.y + 2, b.z) || r.snap.cells.blocks(a.x, a.y + 2, a.z))) return true;
         if (r.exit && r.i == 1) return true;
         if (b.action == ShipRoute.DROP) return true;                // 3.6: every jump off the hull is a crouch-jump-land (no fall damage)
         if (r.snap.cells.at(a.x, a.y - 1, a.z) == ShipCells.TRAPDOOR) {
@@ -390,7 +393,7 @@ public final class CrewRoutes {
     /** Which carried move a route step is (CREW-P1b 3.6 key frames). */
     static int moveOf(CrewRouteRun r, ShipRouteStep a, ShipRouteStep b) {
         switch (b.action) {
-            case ShipRoute.VAULT: return CrewMoves.CLIMB;
+            case ShipRoute.VAULT: case ShipRoute.STEP_UP: return CrewMoves.CLIMB;
             case ShipRoute.HATCH_DOWN: return CrewMoves.HATCH_DOWN;
             case ShipRoute.HATCH_UP: return CrewMoves.HATCH_UP;
             case ShipRoute.DROP: return CrewMoves.JUMP_DOWN;

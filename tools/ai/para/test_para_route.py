@@ -329,6 +329,9 @@ public class RouteChecks {
     java.util.Map<Integer, long[]> ol = HullLocks.locks(t, out, true);
     ok(has.apply(ol.get(1), ShipCells.key(2, 2, 1)) && has.apply(ol.get(1), ShipCells.key(2, 3, 1)), "C1 leaving: the hatch move up holds the hatch and the cell on top");
     ok(!has.apply(ol.get(1), ShipCells.key(2, 1, 1)), "C1 leaving: no entry lock on the seat cell");
+    // two going out through one door never wait in the same cell: each step holds the cell it goes to
+    boolean cellsHeld = true; for (int k = 1; k < gun.size(); k++) if (!has.apply(gl.get(k), ShipCells.key(gun.get(k).x, gun.get(k).y, gun.get(k).z))) cellsHeld = false;
+    ok(cellsHeld, "C1 locks: every step holds the cell the body goes to (no two people in one cell)");
 
     // ================= rules (acceptance 11 boundaries)
     ok(ParaRules.spawnCode(16, 0) == ParaRules.SPAWN_OK, "spawn 16 ok");
@@ -349,9 +352,8 @@ public class RouteChecks {
 # (name, file, old, new): each must make some check fail
 MUTATIONS = [
     ("c1-no-lock-before-hatch", "HullLocks.java", "if (k + 1 < r.size() && hatchMove(r.get(k + 1).action)) for (long d : doorCells(c, b, r.get(k + 1))) s.add(d);", ""),
-    ("c1-no-landing-lock", "HullLocks.java", "if (hatchMove(b.action)) s.add(ShipCells.key(b.x, b.y, b.z));", ""),
+    ("c1-no-cell-lock", "HullLocks.java", "            s.add(ShipCells.key(b.x, b.y, b.z));\n", ""),
     ("c1-release-early", "HullLocks.java", "if (e.getKey() >= here)", "if (e.getKey() > here)"),
-    ("c1-no-entry-lock", "HullLocks.java", "if (k == 1 && !exit) s.add(ShipCells.key(b.x, b.y, b.z));", ""),
     ("door-is-wall", "ShipCells.java", "return c == SOLID || c == HALF || c == SEAT;", "return c == SOLID || c == HALF || c == SEAT || c == DOOR;"),
     ("ladder-not-vertical", "ShipRoute.java", "relax(c, open, g, came, pos, k, gn, x, y + 1, z, CLIMB_UP, COST_CLIMB, false, goalCells);", ""),
     ("step-two-high", "ShipRoute.java", "for (int v = 2; v <= o.maxVault; v++)", "for (int v = 2; v <= Math.max(2, o.maxVault); v++)"),
