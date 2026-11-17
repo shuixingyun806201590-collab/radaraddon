@@ -35,4 +35,17 @@ public final class SoldierSense {
     /** SOLDIER-3: the peek the goal picked (SoldierDuel NONE / SHOULDER / WIDE), its spot reached, back at where it started. */
     public int peek;
     public boolean atPeek, atOrigin = true;
+    /** SOLDIER-4A: a target is actually in sight (aim) - not just an RPG soldier's old spot to shell (target may be true for that). */
+    public boolean seen;
+    /** SOLDIER-4A: the squad's duck (SoldierThreats NONE / AIR / BLAST; NONE when this soldier is exempt or was hit directly). */
+    public int duck;
+    /** SOLDIER-4A: still flat after the blast; a ducking spot (roof / cover) is known, and reached. */
+    public boolean duckProne, duckSpot, atDuckSpot;
+    /** SOLDIER-4A #3: a squad mate is bounding while this one covers; own sighting of the target within 100 ticks (not a trade). */
+    public boolean overwatch, seenFresh;
+    /**
+     * SOLDIER-4A: asked as the last condition, at the moment the trigger would be pulled: takes the shot's ray
+     * (SoldierPathBudget.ray); false - no shot this tick, no round spent. Nothing is taken for a shot that is not fired.
+     */
+    public java.util.function.BooleanSupplier shotRay = () -> true;
 }

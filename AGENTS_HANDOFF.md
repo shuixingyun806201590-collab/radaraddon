@@ -34,6 +34,7 @@
 - 机械肢 / Claude 履带会话：[LIMB-1](docs/ai/tasks/2026-11-16-limb1-finger.md)+[LIMB-2](docs/ai/tasks/2026-11-16-limb2-hinges.md)+[LIMB-3](docs/ai/tasks/2026-11-17-limb3-walker.md) R3a–R3f 已合 integrate（实机待验）；下一步 R3g 断腿站稳、R3h 宽角单向130°；外观/损毁 [LIMB-4](docs/ai/tasks/2026-11-17-limb4-walker-art-damage.md) `feat/mech-limb-art`。
 - CREW/Opus（session_01AcTM7PVjPjDZbNL42FkLrE）：P1→P1b→P1c→P2→[UI1](docs/ai/tasks/2026-11-17-crew-ui1-wheel.md) 已合，实机待验（P1b 复审未完；通道 radaraddon:crew v1）；[PA-1](docs/ai/tasks/2026-11-17-para-p1-board.md) `feat/para-p1-board` 第 3 步已推（owner `para/*`；只加 troop_seat/paratrooper、`CrewContent` SEAT_BE 1 实参）；[CAM-1](docs/ai/tasks/2026-11-17-cam1-vehicle-camera.md) `feat/cam1-vehicle-camera`：owner `client/vehcam/*`，共享 `TrackDriveFx.camera`/`WheelHitFx.camera` 抖动幅度、`CameraOwnership` 1 行（履带会话知悉）。
 - SFX-HIT/Opus：[SFX-HIT-1](docs/ai/tasks/2026-11-17-sfx-hit1-impact-audio.md)已合；通道 hitsfx=1；部署前按卡§7 javap+5 行`[HITSFX] active`。
+- soldier/Opus：[PL-022](docs/ai/plans/PL-022-infantry-drama-friendly-20261117.md) 4A 已合 integrate（未编译、实机待验）；owner campaign/soldier/*；共享 CbcExplosionHooks 1 行、lang；下一张 4D1。
 
 ## 发布
 - 三包/协议：[记录](docs/ai/deploy-log.md)，核对[G5](docs/ai/tasks/2026-10-14-cr-g5-deployed-jar.md)。

@@ -9,7 +9,8 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 PKG = "src/main/java/com/yourname/radaraddon/campaign"
 PURE = ["SoldierKind", "SoldierPose", "SoldierGun", "SoldierShot", "SoldierContact", "SoldierTargets", "SoldierSense", "SoldierBrain",
         "SoldierGround", "SoldierCover", "SoldierYield", "SoldierPathBudget", "SoldierSquads", "SoldierRoster",
-        "SoldierReach", "SoldierObjective", "SoldierSquad", "SoldierStuck", "SoldierSearch", "SoldierPatrol", "SoldierDuel", "SoldierRocket"]
+        "SoldierReach", "SoldierObjective", "SoldierSquad", "SoldierStuck", "SoldierSearch", "SoldierPatrol", "SoldierDuel", "SoldierRocket",
+        "SoldierShout", "SoldierThreats", "SoldierDuck", "SoldierRoof"]
 
 # (file under campaign/, old text, new text, section that must fail)
 MUTANTS = [
@@ -19,21 +20,33 @@ MUTANTS = [
     ("soldier/SoldierRoster.java", "int n = Math.min(SoldierSquads.size(count, players), SoldierSquads.room(alive));", "int n = SoldierSquads.size(count, players);", "queue"),
     ("soldier/SoldierBrain.java", "if (s.yieldTank) return YIELD;", "", "brain"),
     ("soldier/SoldierBrain.java", "lockT >= SoldierKind.VERBA_LOCK", "true", "brain"),
-    ("soldier/SoldierBrain.java", "!s.friendlyInLine && ", "", "brain"),
+    ("soldier/SoldierBrain.java", "SoldierDuel.mayFire(s.stoppedTicks) && !s.friendlyInLine && ", "SoldierDuel.mayFire(s.stoppedTicks) && ", "brain"),
     ("soldier/SoldierShot.java", "bodyAt <= blockAt", "true", "shot"),
     ("soldier/SoldierRoster.java", "if (i != target && holder[i] == FOE && t && touch[target][i]) out.add(i);", "", "queue"),
-    ("soldier/SoldierRoster.java", "if (t && holder[target] == FOE) out.add(target);", "", "queue"),
+    ("soldier/SoldierRoster.java", "if (t && holder[target] == FOE) { out.add(target); return out; }", "", "queue"),
     ("soldier/SoldierRoster.java", "if (Math.abs(top - level) > LEVEL_TRUST) return new int[]{top, top - 12};", "", "queue"),
     ("soldier/SoldierShot.java", "return walking ? s * 2 : s;", "return s;", "shot"),
     ("soldier/SoldierPathBudget.java", "if (used >= PER_TICK) return false;", "", "budget"),
     ("soldier/SoldierYield.java", "if (along < 0 || along > AHEAD) return false;", "", "yield"),
     ("soldier/SoldierCover.java", "if (sx != 0 && g.solid(x + sx, y + 1, z)) return true;", "if (sx != 0 && g.solid(x - sx, y + 1, z)) return true;", "cover"),
     ("soldier/SoldierPose.java", "if (pose == AIM) return new float[]{AIM, since < RAISE_END ? since : SHOULDERED};", "if (pose == AIM) return new float[]{AIM, since};", "pose"),
-    ("soldier/SoldierKind.java", "DAMAGE = {3.0f, 2.5f, 9.0f, 0f}", "DAMAGE = {4.5f, 2.5f, 9.0f, 0f}", "gun"),
+    ("soldier/SoldierKind.java", "DAMAGE = {3.0f, 2.5f, 9.0f, 0f, 0f}", "DAMAGE = {4.5f, 2.5f, 9.0f, 0f, 0f}", "gun"),
     ("soldier/SoldierContent.java", "CampaignCitySiege.infantry = new SoldierSource();", "", "contract"),
     ("soldier/SiegeInfantry.java", "if (!BY_TOWN.isEmpty()) clearAll();", "", "contract"),
     ("soldier/SiegeSoldier.java", "extends PathfinderMob", "extends net.minecraft.world.entity.monster.Pillager", "contract"),
     ("soldier/SiegeSoldier.java", "public boolean shouldBeSaved() {\n        return false;", "public boolean shouldBeSaved() {\n        return true;", "contract"),
+    # SOLDIER-4A
+    ("soldier/SoldierPose.java", "return pose >= HOLD && pose <= LAST ? pose : HOLD;", "return pose >= HOLD && pose <= RELOAD ? pose : HOLD;", "soldier4a"),
+    ("soldier/SoldierBrain.java", "if (s.duck != SoldierThreats.NONE && !s.seen) return DUCK;", "if (s.duck != SoldierThreats.NONE && !s.target) return DUCK;", "soldier4a"),
+    ("soldier/SoldierBrain.java", "mayFire(s.stoppedTicks) && !s.friendlyInLine && gun.ready() && s.shotRay.getAsBoolean()", "mayFire(s.stoppedTicks) && !s.friendlyInLine && gun.ready()", "soldier4a"),
+    ("soldier/SoldierBrain.java", "supLeft > 0 && !s.friendlyInLine && gun.ready() && s.shotRay.getAsBoolean()", "supLeft > 0 && !s.friendlyInLine && gun.ready()", "soldier4a"),
+    ("soldier/SoldierShout.java", "if (reply(line)) return true;", "", "soldier4a"),
+    ("soldier/SoldierDuck.java", "until = Math.min(first + MAX, Math.max(until, now + BLAST_HOLD));", "until = now + BLAST_HOLD;", "soldier4a"),
+    ("soldier/SoldierThreats.java", "return dx * dx + dy * dy + dz * dz <= BLAST_RANGE * BLAST_RANGE;", "return dx * dx + dz * dz <= BLAST_RANGE * BLAST_RANGE;", "soldier4a"),
+    ("soldier/SoldierBrain.java", "return kind == SoldierKind.RIFLE && !s.target && s.overwatch && s.seenFresh", "return kind == SoldierKind.RIFLE && !s.target && s.overwatch", "soldier4a"),
+    ("soldier/SoldierSquad.java", "return now <= boundingUntil && boundTeam >= 0 && team(member) != boundTeam;", "return now <= boundingUntil;", "soldier4a"),
+    ("soldier/SoldierThreats.java", "!(duckKind == AIR && antiAir)", "true", "soldier4a"),
+    ("soldier/SoldierShout.java", "return line == MOVING ? COVERING : NONE;", "return NONE;", "soldier4a"),
 ]
 
 
