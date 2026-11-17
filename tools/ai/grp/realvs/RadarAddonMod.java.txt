@@ -1,0 +1,14 @@
+package com.yourname.radaraddon;
+
+import net.minecraftforge.fml.common.Mod;
+
+/** GRP-1 A3 self-test stand-in for the real mod class: the grapple rope classes register themselves by annotation. */
+@Mod(RadarAddonMod.MOD_ID)
+public class RadarAddonMod {
+	public static final String MOD_ID = "radaraddon";
+	public static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger("radaraddon");
+
+	public RadarAddonMod() {
+		LOGGER.info("[GRP self-test] mod constructed");
+	}
+}

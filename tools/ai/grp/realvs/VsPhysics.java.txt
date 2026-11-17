@@ -1,0 +1,128 @@
+package com.yourname.radaraddon.vs2;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Consumer;
+import java.util.function.LongConsumer;
+import javax.annotation.Nullable;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Quaterniond;
+import org.joml.Vector3d;
+import org.joml.Vector3dc;
+import org.valkyrienskies.core.api.ships.LoadedShip;
+import org.valkyrienskies.core.api.ships.ServerShip;
+import org.valkyrienskies.core.api.ships.Ship;
+import org.valkyrienskies.core.apigame.world.ShipWorldCore;
+import org.valkyrienskies.mod.common.VSGameUtilsKt;
+
+/**
+ * GRP-1 A3 self-test: the facade methods the grapple rope uses, with the real facade's signatures, answered with the VS
+ * 2.3 API directly (the real facade goes through its reflection helper and QoS). The rope classes themselves are the
+ * repository's, unchanged. Differences from the real facade: {@code wake} = not static (no QoS freeze / static holds),
+ * the ship-deleting hook is fired by the driver before it deletes a ship.
+ */
+public final class VsPhysics {
+	private static final List<Consumer<Object>> DELETING = new CopyOnWriteArrayList<>();
+	private static final List<LongConsumer> POOLED = new CopyOnWriteArrayList<>();
+
+	public static List<Object> allShips(Level level) {
+		List<Object> out = new ArrayList<>();
+		for (Ship s : VSGameUtilsKt.getAllShips(level)) out.add(s);
+		return out;
+	}
+
+	public static long shipId(@Nullable Object ship) {
+		return ship instanceof Ship s ? s.getId() : -1L;
+	}
+
+	public static boolean isLiveLevel(Level level) {
+		return level != null;
+	}
+
+	public static String levelDimension(@Nullable Level level) {
+		return level == null ? "" : level.dimension().location().toString();
+	}
+
+	@Nullable
+	public static Object loadedShipById(Level level, long id) {
+		ShipWorldCore w = VSGameUtilsKt.getShipObjectWorld(level);
+		if (w == null || id <= 0) return null;
+		LoadedShip s = w.getLoadedShips().getById(id);
+		return s != null && Objects.equals(s.getChunkClaimDimension(), VSGameUtilsKt.getDimensionId(level)) ? s : null;
+	}
+
+	public static boolean wake(@Nullable Object ship) {
+		return ship instanceof ServerShip s && !s.isStatic();
+	}
+
+	public static boolean isStaticNow(@Nullable Object ship) {
+		return ship instanceof ServerShip s && s.isStatic();
+	}
+
+	public static boolean setStatic(@Nullable Object ship, boolean value) {
+		if (!(ship instanceof ServerShip s)) return false;
+		s.setStatic(value);
+		return true;
+	}
+
+	@Nullable
+	public static VsTetherInducer tetherController(@Nullable Object ship) {
+		return VsTetherInducer.getOrCreate(ship);
+	}
+
+	public static void onShipDeleting(Consumer<Object> listener) {
+		DELETING.add(listener);
+	}
+
+	/** Driver: what the real deleting hook does before VS deletes a ship. */
+	public static void shipDeleting(Object ship) {
+		for (Consumer<Object> l : DELETING) l.accept(ship);
+	}
+
+	public static void onShipPooled(LongConsumer listener) {
+		POOLED.add(listener);
+	}
+
+	@Nullable
+	public static Vec3 pointToWorld(Object ship, Vec3 local, boolean render) {
+		if (!(ship instanceof Ship s) || local == null) return null;
+		Vector3d v = s.getTransform().getShipToWorld().transformPosition(new Vector3d(local.x, local.y, local.z));
+		return new Vec3(v.x, v.y, v.z);
+	}
+
+	@Nullable
+	public static Vec3 centerOfMassInShip(@Nullable Object ship) {
+		if (!(ship instanceof ServerShip s)) return null;
+		Vector3dc c = s.getInertiaData().getCenterOfMassInShip();
+		return new Vec3(c.x() + 0.5, c.y() + 0.5, c.z() + 0.5);
+	}
+
+	public static double inertiaMass(@Nullable Object ship) {
+		return ship instanceof ServerShip s ? s.getInertiaData().getMass() : 1.0e5;
+	}
+
+	public static Vec3 angularVelocity(@Nullable Object ship) {
+		if (!(ship instanceof Ship s)) return Vec3.ZERO;
+		Vector3dc w = s.getOmega();
+		return new Vec3(w.x(), w.y(), w.z());
+	}
+
+	public static Vec3 linearVelocity(@Nullable Object ship) {
+		if (!(ship instanceof Ship s)) return Vec3.ZERO;
+		Vector3dc v = s.getVelocity();
+		return new Vec3(v.x(), v.y(), v.z());
+	}
+
+	public static Vec3 worldPos(@Nullable Object ship) {
+		if (!(ship instanceof Ship s)) return null;
+		Vector3dc p = s.getTransform().getPositionInWorld();
+		return new Vec3(p.x(), p.y(), p.z());
+	}
+
+	public static Quaterniond rotation(Object ship) {
+		return new Quaterniond(((Ship) ship).getTransform().getShipToWorldRotation());
+	}
+}
