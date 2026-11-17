@@ -1,0 +1,42 @@
+{
+  "source_sha256": "eeff9dd3b9db1912374592cb74208fdea64d7bbd4f1ca5cf4aa146c97e297baa",
+  "sample_rate": 48000,
+  "channels": 2,
+  "source_regions_seconds": {
+    "start": [
+      0,
+      0.44
+    ],
+    "sustain_candidate": [
+      0.36,
+      1.28
+    ],
+    "stop": [
+      1.28,
+      3.36
+    ]
+  },
+  "output_duration_seconds": {
+    "start": 0.44,
+    "sustain_loop": 0.84,
+    "stop": 2.08,
+    "preview": 6.68
+  },
+  "loop_processing": {
+    "crossfade_ms": 80,
+    "phase_alignment_samples": 0,
+    "correlation": 0.2830952140398369,
+    "pitch_or_speed_change": false
+  },
+  "preview": {
+    "loop_repetitions": 5,
+    "stop_transition_overlap_ms": 40
+  },
+  "validation": {
+    "no_clipping": true,
+    "loop_min_20ms_RMS_ratio": 0.7402902421227432,
+    "original_retained": true,
+    "subjective_listening": "pending user audition"
+  },
+  "note": "Editorial split by waveform/envelope; not separate original game sound events."
+}
