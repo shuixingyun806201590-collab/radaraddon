@@ -2398,7 +2398,9 @@ public final class LimbGameTest {
 	//   client agrees; a Create wrench held on LF's base: repaired (parts back), 4 legs stand and walk; HEAT jet at RF's ankle:
 	//   broken there; the first debris gone after 30 s.
 
-	private static double xT, xRepairFrom = -1;
+	private static double xT, xBroke, xRepairFrom = -1;
+	/** LF's knee joint (world) when it is shot: the camera stays close on it while it breaks. */
+	private static volatile Vec3 xFocus;
 	private static int xUses, xDebris;
 	private static long xLastUse = -1000;   // game ticks (not MIN_VALUE: now - it overflows)
 	private static volatile boolean xRepaired, xShotMid;
@@ -2511,7 +2513,11 @@ public final class LimbGameTest {
 		if (s >= 2) {
 			server.execute(() -> wSample(t));
 			double[] r = wLastSample();
-			if (r != null) {
+			Vec3 k = xFocus;
+			if (s >= 6 && s <= 7 && k != null) {
+				// close on LF's knee while it breaks (fixed: the body may move)
+				camera(k.x - 5.0, k.y + 1.2, k.z - 4.5, k.x, k.y - 0.6, k.z);
+			} else if (r != null) {
 				// from the north-west, on the front left leg (LF)
 				camera(r[1] - 9, wGround + 5.5, r[3] - 9.5, r[1] - 2.5, wGround + 2.0, r[3] - 3.0);
 			}
@@ -2595,9 +2601,11 @@ public final class LimbGameTest {
 									&& rh.damage().core().hp(1) == 100.0 && com.yourname.radaraddon.limb.damage.LimbArmor.hits == 1,
 							"X an autocannon AP round at RH's ankle joint: 38 off that joint, the leg still usable");
 					check(LimbWalk.legs(level, WBASE[0]).size() == 4, "X a damaged (not broken) leg still walks");
-					xFire(level, "ap_shot", xBlock(level, 0, 1, false), -1, 4.0);
+					xFocus = xBlock(level, 0, 1, false);
+					xFire(level, "ap_shot", xFocus, -1, 4.0);
 				});
 				xT = t;
+				xBroke = t;
 			}
 			case 6 -> {
 				if (!wait(t, 0.35)) return true;
@@ -2657,7 +2665,13 @@ public final class LimbGameTest {
 				if (!wait(t, 1.0)) return true;
 				boolean clientOk = Minecraft.getInstance().level.getBlockEntity(WBASE[0]) instanceof LimbBaseBlockEntity cb && cb.legUsable()
 						&& !cb.damage().core().damaged();
+				double brokeAt = xBroke, repairedAt = t - 1.0;
 				server.execute(() -> {
+					// the whole time on three legs (round 4 rolled over 2-4 s after the break, after the first window)
+					double[][] three = wSpan(brokeAt, repairedAt);
+					check(three != null && three[2][0] < 45.0, String.format(Locale.ROOT,
+							"X never fell over on three legs, break to repair (worst tilt %.1f, lowest centre %.2f above ground)",
+							three == null ? -1 : three[2][0], three == null ? -1 : three[2][1]));
 					LimbBaseBlockEntity lf = be(level, WBASE[0]);
 					say("X points after the repair:" + xHp(level));
 					List<CranePartEntity> bound = lf == null ? List.of() : lf.boundParts();
