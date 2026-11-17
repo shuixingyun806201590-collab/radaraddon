@@ -75,10 +75,11 @@ CRATE_STYLE = os.environ.get('ROT_CRATE_STYLE', 'E')
 CP = {'d0': (40, 45, 6), 'd1': (48, 53, 9), 'd2': (55, 62, 13), 'd3': (64, 71, 22), 'd4': (69, 76, 21), 'm1': (80, 86, 42),
       'm2': (92, 96, 55), 'm3': (98, 102, 62), 'm4': (106, 112, 70), 'b0': (161, 122, 46), 'b1': (193, 149, 62), 'b2': (211, 172, 74),
       'b3': (234, 206, 103)}
-RIM_PX = {'A': 2, 'B': 3, 'C': 3, 'D': 2, 'E': 2}
+RIM_PX = {'A': 2, 'B': 3, 'C': 3, 'D': 2, 'E': 2, 'F': 0, 'G': 0, 'H': 3}
+NO_FRAME = ('F', 'G')                 # user 11-17: "主要是边框的线条，内部的线条还行"
 
 
-def paint_crate_e(style, w, h):
+def paint_crate_e(style, w, h, solid_frame=False):
     """E (user 11-17: D is "dirty, with meaningless lines"): every line must be a physical feature.
     Faces are ONE flat colour (MC face shading gives the volume); the only lines are the crate frame on exposed edges
     (lit top/left, shaded bottom/right), the yellow marking band round the top layer, and the belt outlet."""
@@ -93,7 +94,9 @@ def paint_crate_e(style, w, h):
         return Image.new('RGBA', (w, h), E['under'])
     im = Image.new('RGBA', (w, h), E['f'])
     d = ImageDraw.Draw(im)
-    if style == 'crate_rim':                       # 2 px frame bar: light outer bead / dark outer edge
+    if style == 'crate_rim' and solid_frame:       # H: frame is a plain darker bar, no bevel lines at all
+        pass
+    elif style == 'crate_rim':                     # 2 px frame bar: light outer bead / dark outer edge
         d.line((0, 0, w - 1, 0), fill=E['f_hi'])
         d.line((0, 2, 0, h - 3), fill=E['f_hi'])
         d.line((0, h - 1, w - 1, h - 1), fill=E['f_lo'])
@@ -208,10 +211,10 @@ def paint_crate(style, w, h, c, hi, lo, contact):
                 d2.point((gx + 1, gy + 1), fill=P['b0'])
         return im2
 
-    if st == 'D':
+    if st in ('D', 'F'):
         return paint_crate_d(style, w, h, P)
-    if st == 'E':
-        return paint_crate_e(style, w, h)
+    if st in ('E', 'G', 'H'):
+        return paint_crate_e(style, w, h, solid_frame=(st == 'H'))
     if style == 'crate_side':
         if st == 'B':
             planks(True)
@@ -714,18 +717,18 @@ def crate_parts():
     RIM = r / 16
     SIDE_UV = {'top': (0, 0, 16, r), 'bottom': (0, 16 - r, 16, 16), 'left': (0, r, r, 16 - r), 'right': (16 - r, r, 16, 16 - r)}
     out = [('core', {}, (0, 0, 0), (1, 1, 1), None, None, None)]
-    for face, (ax, sg) in DIRS.items():
+    for face, (ax, sg) in (DIRS.items() if CRATE_STYLE not in NO_FRAME else ()):
         for edge, side in FACE_SIDE[face].items():
             eax, esg = DIRS[edge]
             lo, hi = [0., 0., 0.], [1., 1., 1.]
             lo[ax], hi[ax] = (1., 1. + OVER) if sg > 0 else (-OVER, 0.)
             lo[eax], hi[eax] = (1 - RIM, 1.) if esg > 0 else (0., RIM)
             out.append((f'rim_{face}_{edge}', {face: 'false', edge: 'false'}, tuple(lo), tuple(hi), face, 'crate_rim', SIDE_UV[side]))
-    if CRATE_STYLE in ('D', 'E'):
+    if CRATE_STYLE in ('D', 'E', 'F', 'G', 'H'):
         sides = ('north', 'south', 'east', 'west')
         strips = [('band', {'up': 'false'}, 1 - (r + 6) / 16, 1 - r / 16, 'crate_band', (0, 0, 16, 6)),
                   ('skid', {'down': 'false'}, r / 16, (r + 3) / 16, 'crate_skid', (0, 0, 16, 3))]
-        if CRATE_STYLE == 'E':                     # one 2 px marking band, one texel below the frame; nothing else
+        if CRATE_STYLE in ('E', 'G', 'H'):          # one 2 px marking band, one texel below the frame; nothing else
             strips = [('band', {'up': 'false'}, 1 - (r + 3) / 16, 1 - (r + 1) / 16, 'crate_band', (0, 0, 16, 2))]
         for face in sides:
             ax, sg = DIRS[face]
@@ -734,7 +737,7 @@ def crate_parts():
                 lo[ax], hi[ax] = (1., 1. + OVER / 2) if sg > 0 else (-OVER / 2, 0.)   # under the frame strips
                 out.append((f'{name}_{face}', {face: 'false', **cond}, tuple(lo), tuple(hi), face, tex, uv))
         q = 4 / 16
-        for face, (ax, sg) in (DIRS.items() if CRATE_STYLE == 'D' else ()):
+        for face, (ax, sg) in (DIRS.items() if CRATE_STYLE == 'D' else ()):   # corner plates: D only
             edges = list(FACE_SIDE[face])
             for i, e1 in enumerate(edges):
                 for e2 in edges[i + 1:]:
@@ -748,7 +751,7 @@ def crate_parts():
                         lo[aa], hi[aa] = (1 - q, 1.) if ss > 0 else (0., q)
                     out.append((f'corner_{face}_{e1}_{e2}', {face: 'false', e1: 'false', e2: 'false'}, tuple(lo), tuple(hi), face, 'crate_bracket', (0, 0, 16, 16)))
     out.append(('port', {'port': 'true'}, (0, 1., 0), (1, 1. + 1.5 * OVER, 1), 'up', 'crate_port', (0, 0, 16, 16)))
-    if CRATE_STYLE != 'E':                         # E: the outlet is a flush opening, no protruding roller
+    if CRATE_STYLE not in ('E', 'G', 'H'):         # flush outlet, no protruding roller
         out.append(('port_roller', {'port': 'true'}, (.30, .97, .44), (.70, 1.03, .56), 'all', 'crate_rim', (0, 0, 16, 2)))
     return out
 
