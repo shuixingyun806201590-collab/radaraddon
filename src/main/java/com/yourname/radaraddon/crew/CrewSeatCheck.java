@@ -8,6 +8,10 @@ import java.util.List;
  * <ul>
  * <li>footing PRESENT (our seat with the same id under the seat entity) -> keep, misses reset;</li>
  * <li>footing UNLOADED -> keep, misses unchanged (a chunk not ready is not a missing seat);</li>
+ * <li>footing ORPHAN (the seat is at a shipyard position whose ship is gone - whether its chunk still reads or has unloaded;
+ *     container real-VS spike 11-17: VS deleteShip leaves the blocks, and the shipyard chunk can unload so the seat would read
+ *     UNLOADED forever) -> the same-id search as ABSENT (a ship disassembled back to the world) -> MOVE; none -> STAND: every
+ *     rider gets off at the last known world point, nobody dies (the seat was not hit);</li>
  * <li>footing ABSENT -> the nearest same-id seat elsewhere that has no seat entity on it and lies within the threshold of the
  *     reference point -> move there; none -> one more miss; {@link CrewRules#SEAT_MISSES_TO_DIE} in a row -> die.</li>
  * </ul>
@@ -15,8 +19,8 @@ import java.util.List;
 public final class CrewSeatCheck {
     private CrewSeatCheck() {}
 
-    public static final int PRESENT = 0, ABSENT = 1, UNLOADED = 2;
-    public static final int KEEP = 0, MOVE = 1, MISS = 2, DIE = 3;
+    public static final int PRESENT = 0, ABSENT = 1, UNLOADED = 2, ORPHAN = 3;
+    public static final int KEEP = 0, MOVE = 1, MISS = 2, DIE = 3, STAND = 4;
 
     /** A same-id seat found loaded elsewhere: its world point and whether a seat entity already sits on it. */
     public record Candidate(double[] world, boolean taken) {}
@@ -41,6 +45,7 @@ public final class CrewSeatCheck {
             }
         }
         if (best >= 0) return new Result(MOVE, best, 0);
+        if (footing == ORPHAN) return new Result(STAND, -1, 0);
         int m = misses + 1;
         return new Result(m >= CrewRules.SEAT_MISSES_TO_DIE ? DIE : MISS, -1, m);
     }

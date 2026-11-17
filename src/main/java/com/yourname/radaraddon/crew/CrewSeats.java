@@ -137,8 +137,9 @@ public final class CrewSeats {
 
     // ------------------------------------------------------------------ seat entity tick (card 3.3)
 
+    /** Called once a tick per registered seat entity by {@link CrewSeatTicker} (server tick, whether or not its chunk ticks). */
     static void tickSeatEntity(ServerLevel level, CrewSeatEntity seat) {
-        if (!VS2ReflectionHelper.isLiveMinecraftLevel(level)) return;
+        if (seat.isRemoved() || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) return;
         if (seat.seatId == null || seat.seatPos == null) {
             seat.ejectPassengers();
             seat.discard();
@@ -149,10 +150,20 @@ public final class CrewSeats {
             return;
         }
         seat.emptyTicks = 0;
-        if ((seat.tickCount + (seat.getId() & 15)) % CrewRules.SEAT_CHECK_INTERVAL == 0) checkSeat(level, seat);
+        // a shipyard seat whose ship just went away is handled at once: the shipyard chunk unloads within a tick or two and takes
+        // the seat entity and its riders out of the world with it (container real-VS spike 11-17); one claim lookup per tick
+        boolean yard = !CrewRules.inWorld(seat.seatPos.getX(), seat.seatPos.getZ());
+        if ((yard && VsPhysics.shipAt(level, seat.seatPos) == null)
+                || (level.getGameTime() + (seat.getId() & 15)) % CrewRules.SEAT_CHECK_INTERVAL == 0) {
+            checkSeat(level, seat);
+        }
     }
 
     static int footing(ServerLevel level, CrewSeatEntity seat) {
+        // a shipyard position whose ship is gone is an orphan before anything else: its chunk may never load again
+        if (!CrewRules.inWorld(seat.seatPos.getX(), seat.seatPos.getZ()) && VsPhysics.shipAt(level, seat.seatPos) == null) {
+            return CrewSeatCheck.ORPHAN;
+        }
         BlockState st = LoadedBlocks.state(level, seat.seatPos);
         if (st == null) return CrewSeatCheck.UNLOADED;
         if (!(st.getBlock() instanceof CrewSeatBlock)) return CrewSeatCheck.ABSENT;
@@ -196,6 +207,12 @@ public final class CrewSeats {
             case CrewSeatCheck.MOVE -> moveTo(level, seat, where.get(r.target()));
             case CrewSeatCheck.MISS -> log("seat %s missing at %s (miss %d)", seat.seatId, seat.seatPos.toShortString(), r.misses());
             case CrewSeatCheck.DIE -> killRiders(level, seat, "seat gone, " + r.misses() + " checks");
+            case CrewSeatCheck.STAND -> {
+                log("seat %s at %s is in a shipyard whose ship is gone: riders get off at the last known world point",
+                        seat.seatId, seat.seatPos.toShortString());
+                seat.ejectPassengers();
+                seat.discard();
+            }
             default -> { }
         }
     }
@@ -224,12 +241,15 @@ public final class CrewSeats {
     /** World point beside the vehicle for a rider getting off; null = let vanilla decide (seat on the ground). */
     @Nullable
     static Vec3 dismountPoint(ServerLevel level, CrewSeatEntity seat, LivingEntity rider) {
-        if (seat.seatPos == null) return null;
+        if (seat.seatPos == null) return lastKnown(level, seat);
         Object ship = VsPhysics.shipAt(level, seat.seatPos);
-        if (ship == null) return null;
+        if (ship == null) {
+            // on the ground: vanilla is fine; in the shipyard with the ship gone (deleted / disassembled): last known world point
+            return CrewRules.inWorld(seat.getX(), seat.getZ()) ? null : lastKnown(level, seat);
+        }
         Vec3 sw = blockWorld(level, seat.seatPos);
         AABB box = VsPhysics.worldBounds(ship);
-        if (sw == null) return null;
+        if (sw == null) return lastKnown(level, seat);
         if (box != null) {
             double[] mn = {box.minX, box.minY, box.minZ}, mx = {box.maxX, box.maxY, box.maxZ};
             double[] ap = CrewApproach.approach(mn, mx, arr(sw));
@@ -242,6 +262,18 @@ public final class CrewSeats {
             }
         }
         return new Vec3(sw.x, sw.y + 0.6, sw.z);
+    }
+
+    /**
+     * The seat's last known world point, snapped to standable ground when possible (container real-VS spike 11-17: a player
+     * put down in the shipyard after the ship was deleted lost all health there). Null only if no world point was ever known.
+     */
+    @Nullable
+    static Vec3 lastKnown(ServerLevel level, CrewSeatEntity seat) {
+        double[] w = seat.lastWorld;
+        if (!CrewRules.inWorld(w)) return null;
+        Vec3 v = stand(level, w[0], w[1], w[2]);
+        return v != null ? v : new Vec3(w[0], w[1] + 0.6, w[2]);
     }
 
     /** Standable world point at (x, z) within 4 blocks of y: solid below, two clear blocks, no fluid. Loaded chunks only. */

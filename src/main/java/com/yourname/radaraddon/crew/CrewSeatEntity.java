@@ -21,7 +21,11 @@ import java.util.UUID;
  * CREW-P1: what a crew member (or a player) rides on a crew seat. Saved, so the rider is saved with it (vanilla saves passengers
  * with their vehicle). No physics, cannot be hurt, not pickable. Every {@link CrewRules#SEAT_CHECK_INTERVAL} ticks it runs the
  * card 3.3 self check through {@link CrewSeats#checkSeat}: follows its seat when VS moved it (seat id), kills the rider only after
- * consecutive misses. An empty seat entity goes after {@link CrewRules#EMPTY_SEAT_DISCARD_TICKS}. New NBT keys only. Top-level.
+ * consecutive misses. An empty seat entity goes after {@link CrewRules#EMPTY_SEAT_DISCARD_TICKS}. New NBT keys only.
+ * <p>
+ * The check is driven by the server tick over {@link CrewSeatTicker}, NOT by this entity's own tick: once VS deletes a ship, the
+ * shipyard chunk the seat entity sits in stops ticking entities, so a self-ticked check would never run again and the riders
+ * would stay in the shipyard for good (container real-VS spike 11-17). Top-level.
  */
 public class CrewSeatEntity extends Entity {
     static final String K_ID = "CrewSeatId", K_POS = "CrewSeatPos", K_LAST = "CrewLastWorld", K_SPEED = "CrewLastSpeed",
@@ -61,9 +65,15 @@ public class CrewSeatEntity extends Entity {
     }
 
     @Override
-    public void tick() {
-        super.tick();
-        if (level() instanceof ServerLevel sl) CrewSeats.tickSeatEntity(sl, this);
+    public void onAddedToWorld() {
+        super.onAddedToWorld();
+        if (!level().isClientSide) CrewSeatTicker.add(this);
+    }
+
+    @Override
+    public void onRemovedFromWorld() {
+        CrewSeatTicker.remove(this);
+        super.onRemovedFromWorld();
     }
 
     @Override

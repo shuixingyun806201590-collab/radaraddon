@@ -1,0 +1,209 @@
+package com.yourname.radaraddon.selftest;
+
+import com.yourname.radaraddon.crew.CrewContent;
+import com.yourname.radaraddon.crew.CrewSeatEntity;
+import com.yourname.radaraddon.crew.CrewSeats;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import org.joml.Vector3d;
+import org.joml.primitives.AABBic;
+import org.valkyrienskies.core.api.ships.ServerShip;
+import org.valkyrienskies.core.util.datastructures.DenseBlockPosSet;
+import org.valkyrienskies.mod.common.VSGameUtilsKt;
+import org.valkyrienskies.mod.common.assembly.ShipAssemblyKt;
+import org.valkyrienskies.mod.util.RelocationUtilKt;
+
+import java.io.FileWriter;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/**
+ * CREW-P1 card 3.6-2: the real-VS spike. Three villagers (stand-ins for crew) + the player sit on crew seats on a small plank
+ * deck; the gunner seat has solid stone at the rider's eye height. Then:
+ *  A) VS assembles the deck into a ship (riders must not die, must end up seated on the moved seats);
+ *  B) the ship goes back to the world (VS relocateBlock per block, then deleteShip in the same tick);
+ *  C) the driver seat is set to air (weapon-style removal) -> only the driver dies, within 2 checks.
+ * Writes CREWVS lines to <gameDir>/crew-vs.log once a second; halts the server at the end.
+ */
+@Mod.EventBusSubscriber(modid = "radaraddon")
+public final class CrewVsTest {
+    private CrewVsTest() {}
+
+    static volatile boolean stopped;
+    static long t0 = -1;
+    static BlockPos o;
+    static final Map<String, LivingEntity> riders = new LinkedHashMap<>();
+    static final List<BlockPos> deck = new ArrayList<>();
+    static ServerShip ship;
+    static float gunnerHp0;
+    static Villager control;
+
+    @SubscribeEvent
+    public static void onServerTick(TickEvent.ServerTickEvent e) {
+        if (e.phase != TickEvent.Phase.END || stopped) return;
+        MinecraftServer server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+        if (server == null || server.getPlayerList().getPlayers().isEmpty()) return;
+        ServerLevel level = server.overworld();
+        ServerPlayer player = server.getPlayerList().getPlayers().get(0);
+        if (t0 < 0) t0 = level.getGameTime();
+        long t = level.getGameTime() - t0;
+        try {
+            if (t == 40) setup(level, player);
+            if (t == 100) assemble(level);
+            if (t == 260) disassemble(level);
+            if (t == 360) {
+                BlockPos driver = findSeat(level, "driver");
+                say("C) setting the driver seat at " + (driver == null ? "?" : driver.toShortString()) + " to air");
+                if (driver != null) level.setBlock(driver, Blocks.AIR.defaultBlockState(), 3);
+            }
+            if (t >= 40 && t % 20 == 0) report(level, t);
+            if (t == 420) {
+                // D) the remaining deck (gunner, commander, player still seated) becomes a ship again, then the ship is DELETED
+                DenseBlockPosSet set = new DenseBlockPosSet();
+                for (BlockPos p : deck) if (!level.getBlockState(p).isAir()) set.add(p.getX(), p.getY(), p.getZ());
+                ship = ShipAssemblyKt.createNewShipWithBlocks(o.offset(2, 1, 1), set, level);
+                say("D) re-assembled VS ship " + ship.getId());
+            }
+            if (t == 480) {
+                VSGameUtilsKt.getShipObjectWorld(level).deleteShip(ship);
+                say("D) deleted ship " + ship.getId() + " with its blocks (no relocation)");
+            }
+            if (t == 600) {
+                say("END");
+                stopped = true;
+                server.halt(false);
+            }
+        } catch (Throwable ex) {
+            say("EXCEPTION at t=" + t + ": " + ex);
+            for (StackTraceElement s : ex.getStackTrace()) say("   at " + s);
+            stopped = true;
+            server.halt(false);
+        }
+    }
+
+    static void setup(ServerLevel level, ServerPlayer player) {
+        int x = (int) Math.floor(player.getX()) + 6, z = (int) Math.floor(player.getZ());
+        int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
+        o = new BlockPos(x, y, z);
+        for (int i = 0; i < 5; i++) for (int k = 0; k < 3; k++) put(level, o.offset(i, 0, k), Blocks.OAK_PLANKS.defaultBlockState());
+        put(level, o.offset(1, 1, 1), CrewContent.SEAT_DRIVER.defaultBlockState());
+        put(level, o.offset(2, 1, 1), CrewContent.SEAT_GUNNER.defaultBlockState());
+        put(level, o.offset(3, 1, 1), CrewContent.SEAT_COMMANDER.defaultBlockState());
+        put(level, o.offset(1, 1, 2), CrewContent.SEAT_DRIVER.defaultBlockState());
+        put(level, o.offset(2, 3, 1), Blocks.STONE.defaultBlockState()); // at the gunner's eyes (seat top 0.5 + eye 1.62)
+        put(level, o.offset(2, 2, 0), Blocks.OAK_PLANKS.defaultBlockState()); // a post holding the stone, so the deck stays one piece
+        put(level, o.offset(2, 3, 0), Blocks.OAK_PLANKS.defaultBlockState());
+        String[] names = {"driver", "gunner", "commander"};
+        for (int i = 0; i < 3; i++) {
+            Villager v = EntityType.VILLAGER.create(level);
+            v.setPos(o.getX() - 2 + 0.5, o.getY(), o.getZ() + i + 0.5);
+            level.addFreshEntity(v);
+            boolean ok = CrewSeats.sit(level, o.offset(1 + i, 1, 1), v);
+            riders.put(names[i], v);
+            say("A0) " + names[i] + " villager " + v.getStringUUID() + " sat=" + ok);
+        }
+        boolean pok = CrewSeats.sit(level, o.offset(1, 1, 2), player);
+        riders.put("player", player);
+        say("A0) player sat=" + pok + " seat id " + CrewSeats.seatIdAt(level, o.offset(1, 1, 2)));
+        gunnerHp0 = riders.get("gunner").getHealth();
+        // control: a villager NOT seated, standing with its head in stone -> vanilla IN_WALL must hurt it here
+        BlockPos cpos = o.offset(-4, 0, 6);
+        level.setBlock(cpos.above(1), Blocks.STONE.defaultBlockState(), 3);
+        Villager c = EntityType.VILLAGER.create(level);
+        c.setPos(cpos.getX() + 0.5, cpos.getY(), cpos.getZ() + 0.5);
+        c.setNoAi(true);
+        level.addFreshEntity(c);
+        control = c;
+    }
+
+    static void put(ServerLevel level, BlockPos p, BlockState s) {
+        level.setBlock(p, s, 3);
+        deck.add(p.immutable());
+    }
+
+    static void assemble(ServerLevel level) {
+        DenseBlockPosSet set = new DenseBlockPosSet();
+        for (BlockPos p : deck) set.add(p.getX(), p.getY(), p.getZ());
+        ship = ShipAssemblyKt.createNewShipWithBlocks(o.offset(2, 1, 1), set, level);
+        say("A) assembled VS ship " + ship.getId() + "; seats in the old world spots now: driver="
+                + level.getBlockState(o.offset(1, 1, 1)).getBlock() + " gunner=" + level.getBlockState(o.offset(2, 1, 1)).getBlock());
+    }
+
+    static void disassemble(ServerLevel level) {
+        AABBic b = ship.getShipAABB();
+        if (b == null) { say("B) ship has no shipyard AABB"); return; }
+        int moved = 0;
+        // world spot for each shipyard block: the block centre through the ship transform, shifted 8 blocks on +z
+        List<BlockPos[]> pairs = new ArrayList<>();
+        for (int x = b.minX(); x <= b.maxX(); x++) for (int y = b.minY(); y <= b.maxY(); y++) for (int z = b.minZ(); z <= b.maxZ(); z++) {
+            BlockPos from = new BlockPos(x, y, z);
+            if (level.getBlockState(from).isAir()) continue;
+            Vector3d w = ship.getTransform().getShipToWorld().transformPosition(new Vector3d(x + 0.5, y + 0.5, z + 0.5));
+            pairs.add(new BlockPos[]{from, BlockPos.containing(w.x, w.y, w.z)});
+        }
+        for (BlockPos[] p : pairs) {
+            RelocationUtilKt.relocateBlock(level, p[0], p[1], true, ship, Rotation.NONE);
+            moved++;
+        }
+        VSGameUtilsKt.getShipObjectWorld(level).deleteShip(ship);
+        say("B) relocated " + moved + " blocks back to the world (same world spots) and deleted ship " + ship.getId() + " in the same tick");
+    }
+
+    static BlockPos findSeat(ServerLevel level, String who) {
+        LivingEntity r = riders.get(who);
+        return r != null && r.getVehicle() instanceof CrewSeatEntity s ? s.seatPos() : null;
+    }
+
+    static void report(ServerLevel level, long t) {
+        StringBuilder sb = new StringBuilder(String.format(Locale.ROOT, "t=%d", t));
+        for (Map.Entry<String, LivingEntity> en : riders.entrySet()) {
+            LivingEntity r = en.getValue();
+            Entity v = r.getVehicle();
+            Vec3 w = CrewSeats.worldPos(r);
+            String seat = v instanceof CrewSeatEntity s ? (s.seatPos() == null ? "?" : s.seatPos().toShortString()) : "none";
+            sb.append(String.format(Locale.ROOT, " | %s alive=%s hp=%.1f seat=%s world=%s", en.getKey(), r.isAlive(), r.getHealth(), seat,
+                    w == null ? "null" : String.format(Locale.ROOT, "(%.1f,%.1f,%.1f)", w.x, w.y, w.z)));
+        }
+        say(sb.toString());
+        if (t == 240 && control != null) say(String.format(Locale.ROOT, "8d control) unseated villager with head in stone for 200 t: hp 20.0 -> %.1f alive=%s", control.getHealth(), control.isAlive()));
+        if (t == 240) say(String.format(Locale.ROOT, "8d) gunner under stone for 200 t: hp %.1f -> %.1f", gunnerHp0, riders.get("gunner").getHealth()));
+    }
+
+    static void say(String s) {
+        com.yourname.radaraddon.RadarAddonMod.LOGGER.info("CREWVS " + s);
+        try (FileWriter f = new FileWriter("crew-vs.log", true)) {
+            f.write("CREWVS " + s + "\n");
+        } catch (IOException ignored) {
+        }
+    }
+
+    @Mod.EventBusSubscriber(modid = "radaraddon", value = Dist.CLIENT)
+    public static final class Client {
+        private Client() {}
+
+        @SubscribeEvent
+        public static void onClientTick(TickEvent.ClientTickEvent e) {
+            if (e.phase == TickEvent.Phase.END && stopped) Minecraft.getInstance().stop();
+        }
+    }
+}

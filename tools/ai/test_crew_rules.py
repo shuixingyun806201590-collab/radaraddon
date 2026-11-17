@@ -199,6 +199,13 @@ public class CrewChecks {
     r = CrewSeatCheck.check(CrewSeatCheck.ABSENT, cand, p(28_700_000, 65, 100), 1e9, 0);
     ok(r.action() == CrewSeatCheck.MISS, "shipyard reference never matched");
 
+    r = CrewSeatCheck.check(CrewSeatCheck.ORPHAN, none, ref, 3, 1);
+    ok(r.action() == CrewSeatCheck.STAND && r.misses() == 0, "orphan shipyard seat (ship deleted, no same-id seat) -> riders stand, nobody dies");
+    r = CrewSeatCheck.check(CrewSeatCheck.ORPHAN, cand, ref, 3, 0);
+    ok(r.action() == CrewSeatCheck.MOVE && r.target() == 0, "orphan + same-id seat back in the world nearby (disassembled) -> move there");
+    r = CrewSeatCheck.check(CrewSeatCheck.ORPHAN, far, ref, 3, 5);
+    ok(r.action() == CrewSeatCheck.STAND, "orphan never dies, even after misses");
+
     System.out.println("RESULT pass=" + pass + " fail=" + fail);
     System.exit(fail == 0 ? 0 : 1);
   }
@@ -216,6 +223,8 @@ MUTATIONS = [
     ("unloaded-counts-as-miss", "CrewSeatCheck.java", "if (footing == UNLOADED) return new Result(KEEP, -1, misses);", ""),
     ("no-relocate-threshold", "CrewSeatCheck.java", "if (d <= threshold && d < bestD) {", "if (d < bestD) {"),
     ("climb-instant", "CrewBoardState.java", "if (in.now() - in.since() < CrewRules.CLIMB_TICKS) return new Out(CLIMB, A_NONE, false);", ""),
+    ("orphan-ignored", "CrewSeatCheck.java", "if (footing == ORPHAN) return new Result(STAND, -1, 0);", ""),
+    ("orphan-stands-before-search", "CrewSeatCheck.java", "if (footing == UNLOADED) return new Result(KEEP, -1, misses);", "if (footing == UNLOADED) return new Result(KEEP, -1, misses);\n        if (footing == ORPHAN) return new Result(STAND, -1, 0);"),
     ("one-miss-kills", "CrewRules.java", "SEAT_MISSES_TO_DIE = 2;", "SEAT_MISSES_TO_DIE = 1;"),
     ("taken-twin-allowed", "CrewSeatCheck.java", "if (c == null || c.taken() || !CrewRules.inWorld(c.world())) continue;", "if (c == null || !CrewRules.inWorld(c.world())) continue;"),
     ("transient-state-saved", "CrewBoardState.java", "return saved == IDLE ? IDLE : FOLLOW;", "return saved;"),

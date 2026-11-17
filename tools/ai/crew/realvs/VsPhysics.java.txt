@@ -1,0 +1,38 @@
+package com.yourname.radaraddon.vs2;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3d;
+import org.joml.Vector3dc;
+import org.joml.primitives.AABBdc;
+import org.valkyrienskies.core.api.ships.Ship;
+import org.valkyrienskies.mod.common.VSGameUtilsKt;
+
+/** CREW-P1 spike: the facade methods the crew glue uses, answered with VS's own API (the real facade goes through reflection). */
+public final class VsPhysics {
+    private VsPhysics() {}
+
+    public static Object shipAt(Level level, BlockPos pos) {
+        return level == null || pos == null ? null : VSGameUtilsKt.getShipManagingPos(level, pos);
+    }
+
+    public static Vec3 pointToWorld(Object ship, Vec3 local, boolean render) {
+        if (!(ship instanceof Ship s) || local == null) return null;
+        Vector3d v = s.getTransform().getShipToWorld().transformPosition(new Vector3d(local.x, local.y, local.z));
+        return new Vec3(v.x, v.y, v.z);
+    }
+
+    public static AABB worldBounds(Object ship) {
+        if (!(ship instanceof Ship s)) return null;
+        AABBdc b = s.getWorldAABB();
+        return new AABB(b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ());
+    }
+
+    public static Vec3 linearVelocity(Object ship) {
+        if (!(ship instanceof Ship s)) return Vec3.ZERO;
+        Vector3dc v = s.getVelocity();
+        return new Vec3(v.x(), v.y(), v.z());
+    }
+}

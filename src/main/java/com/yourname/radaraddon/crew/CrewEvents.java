@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.crew;
 
 import net.minecraft.server.level.ServerLevel;
+import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.living.LivingAttackEvent;
 import net.minecraftforge.event.level.LevelEvent;
 import net.minecraftforge.event.server.ServerStoppingEvent;
@@ -25,6 +26,11 @@ public final class CrewEvents {
     }
 
     @SubscribeEvent
+    public static void onServerTick(TickEvent.ServerTickEvent e) {
+        if (e.phase == TickEvent.Phase.END) CrewSeatTicker.tick();
+    }
+
+    @SubscribeEvent
     public static void onLevelUnload(LevelEvent.Unload e) {
         if (e.getLevel() instanceof ServerLevel sl) CrewSeatIndex.clearLevel(sl.dimension());
     }
@@ -32,5 +38,6 @@ public final class CrewEvents {
     @SubscribeEvent
     public static void onStopping(ServerStoppingEvent e) {
         CrewSeatIndex.clear();
+        CrewSeatTicker.clear();
     }
 }

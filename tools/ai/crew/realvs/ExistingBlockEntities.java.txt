@@ -1,0 +1,23 @@
+package com.yourname.radaraddon.world;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.chunk.LevelChunk;
+import org.jetbrains.annotations.Nullable;
+
+/** CREW-P1 spike stand-in: the real get() verbatim (the rest of the real class pulls in radar classes). */
+public final class ExistingBlockEntities {
+    private ExistingBlockEntities() {}
+
+    @Nullable
+    public static BlockEntity get(@Nullable Level level, @Nullable BlockPos pos) {
+        if (level == null || pos == null) return null;
+        int cx = pos.getX() >> 4;
+        int cz = pos.getZ() >> 4;
+        net.minecraft.world.level.chunk.ChunkAccess now = level.getChunkSource().getChunkNow(cx, cz);
+        if (!(now instanceof LevelChunk)) return null;
+        LevelChunk chunk = (LevelChunk) now;
+        return chunk.getBlockEntities().get(pos);
+    }
+}
