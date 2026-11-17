@@ -301,8 +301,8 @@ def check_build(blocks, world=()):
         if c not in FEEDS:
             err.append(f'供弹器 {c} 要放在装弹机某一面正中、第 2 层（z=1）：那里正对闭锁机退到底时炮弹躺的位置')
     mags = [c for c, t in at.items() if t == 'magazine']
-    for c in mags:
-        if abs(c[0]) <= 1 and abs(c[1]) <= 1:
+    for c in mags:                                            # behind the loader (z >= RL) the 3x3 is free (user 11-17)
+        if abs(c[0]) <= 1 and abs(c[1]) <= 1 and c[2] < RL:
             err.append(f'弹药库 {c} 压在炮身 / 炮管的 3×3 范围里')
     if not mags:
         warn.append('没有弹药库：只能手动或用动力臂往供弹器里放炮弹')
@@ -315,7 +315,7 @@ def check_build(blocks, world=()):
                 seen.add(c)
                 todo += [q for q in mags if near(q, c) and q not in seen]
         if not seen:
-            err.append('弹药库要贴着供弹器（上面或两边）')
+            err.append('弹药库要贴着供弹器（外面、两边、前后哪面都行），再一块挨一块连过去')
         elif len(seen) < len(mags):
             err.append(f'有 {len(mags) - len(seen)} 块弹药库没和供弹器连在一起')
     n = 0
@@ -1597,8 +1597,9 @@ def main():
                                    'angle and turned to it (diagonal ones 45 deg), in line with its chamber and bolt',
                    'feeder': 'exactly one, in the middle cell of one loader face at layer z 1 (4 choices); the formed loader phases its cam so the '
                              'bolts are fully back at that face; firing happens on the opposite face',
-                   'magazine': f'ammo-box blocks (same look and joins as the ammo box) built outside the 3x3, all connected and touching the '
-                               f'feeder (usually on top of the loader around a top feeder, any number of layers); {MAG_CAP} standard shells each; '
+                   'magazine': f'ammo-box blocks (same look and joins as the ammo box), all connected face to face and touching the feeder '
+                               f'on any face; outside the 3x3 beside / around the loader, or anywhere behind it (z >= {RL}, the 3x3 there '
+                               f'included; user 11-17: top, sides or back). Any shape and number of layers; {MAG_CAP} standard shells each; '
                                'shells slide sideways / down into the feeder',
                    'mount_adapter': f'optional, one: cell (0,{ADAPTER_CY},z), z 0..{RL - 1}, under the loader\'s bottom-centre column. Needed only '
                                     f'on a CBC cannon_mount: CBC assembles the block at mount + 2 and pitches the contraption about that block\'s '

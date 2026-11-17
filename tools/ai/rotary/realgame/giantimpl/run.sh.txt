@@ -33,6 +33,7 @@ OPT
 RELOAD=; [ -n "$GIANT_RELOAD" ] && RELOAD=" -Dgiant.reload=true"
 [ -n "$GIANT_MOUNT" ] && RELOAD="$RELOAD -Dgiant.mount=true"
 [ -n "$GIANT_PROBE" ] && RELOAD="$RELOAD -Dgiant.probe=true"     # angles to giant-angles.log (GiantAngleProbe)
+[ -n "$GIANT_LAYOUT" ] && RELOAD="$RELOAD -Dgiant.layout=$GIANT_LAYOUT"   # side_back: feeder on the side, magazine side + behind
 sed -e "s/-Dlance.test=true/-Dgiant.test=true$RELOAD/" -e 's/-Dlance.end=[^ ]*//' -e 's/quickPlaySingleplayer lance/quickPlaySingleplayer giant/' $RG/launch.sh > $RG/launch-giant.sh
 export JAVA_TOOL_OPTIONS=
 Xvfb :97 -screen 0 1280x720x24 -nolisten tcp > $RG/xvfb.log 2>&1 &

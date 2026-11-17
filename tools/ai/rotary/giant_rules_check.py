@@ -54,13 +54,21 @@ def cases(n, seed=1117):
     bad['blocks'] = ([x for x in bad['blocks'] if x[:4] not in (('receiver_casing', 0, 1, 3), ('receiver_casing', 0, 1, 1))]
                      + [('power_input', 0, 1, 1), ('barrel_wide', 2, 0, -1), ('barrel_thin', 0, -1, -2), ('feeder', 0, 2, 1),
                         ('magazine', 1, 1, -3), ('mount_adapter', 1, K.ADAPTER_CY, 2)])
+    side = [(2, 0, 2), (2, 0, 3), (2, 0, 4)] + [(x, y, z) for x in (-1, 0, 1) for y in (-1, 0) for z in (K.RL, K.RL + 1)]
+    sb = K.build('S', 's', list(K.SLOTS), 2, 'barrel_wide', motors=((1, 1), (-1, 1)), feeder=(2, 0, 1), magazine=side)       # side feeder, magazine behind
+    sm = K.build('M', 'm', list(K.SLOTS), 2, 'barrel_wide', motors=K.CORNERS, feeder=(-2, 0, 1),
+                 magazine=[(-2, 0, 2), (-2, 0, 3), (-2, 0, 4), (-1, 0, 4), (-1, 1, 4), (0, 1, 4), (1, 1, 4)], adapter=2, use='mount')
+    out += [(sb['blocks'], sb['world']), (sm['blocks'], sm['world']),
+            (sb['blocks'] + [('magazine', 1, 1, K.RL)], sb['world'][1:]),                       # a box where a shaft should go
+            (sb['blocks'] + [('magazine', 0, 0, K.RL + 3)], sb['world']),                       # a box behind, not connected
+            (sb['blocks'] + [('magazine', 0, 1, -1)], sb['world'])]                             # in front: still in the 3x3
     out += [(bad['blocks'], [('shaft', 0, 0, K.RL)]), (K.BUILDS[0]['blocks'], []),
             (B['blocks'], [('cbc_mount', 0, K.MOUNT_CY + 1, 2), ('taov_companion', 2, K.MOUNT_CY, 2), ('shaft', 1, 1, K.RL)])]
     kinds = ['receiver_casing', 'power_input', 'spine', 'clamp_spine', 'barrel_thin', 'barrel_wide', 'barrel_large', 'feeder',
              'magazine', 'mount_adapter']
     rnd = random.Random(seed)
     while len(out) < n:
-        blocks, world = (list(x) for x in rnd.choice(out[:6]))
+        blocks, world = (list(x) for x in rnd.choice(out[:11]))
         for _ in range(rnd.randint(1, 4)):
             op = rnd.random()
             if op < .3 and blocks:

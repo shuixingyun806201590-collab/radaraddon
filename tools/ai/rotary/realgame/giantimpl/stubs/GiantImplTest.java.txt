@@ -78,6 +78,23 @@ public final class GiantImplTest {
     static PrintWriter out;
     static final List<String> RESULTS = new ArrayList<>();
     static float rpmAt100 = -1, rpmAt256 = -1, rpmJam = -1, rpmAfterJam = -1;
+    /** -Dgiant.layout=side_back (user 11-17): feeder on the right face, magazine along that side and in a block behind the loader. */
+    static final boolean SIDE_BACK = "side_back".equals(System.getProperty("giant.layout"));
+    static final GiantCell FEEDER_CELL = SIDE_BACK ? new GiantCell(2, 0, 1) : new GiantCell(0, 2, 1);
+    static final List<GiantCell> MAG_CELLS = new ArrayList<>();
+
+    static {
+        if (SIDE_BACK) {
+            MAG_CELLS.add(new GiantCell(2, 1, 1));
+            MAG_CELLS.add(new GiantCell(2, -1, 1));
+            for (int z = 2; z <= GiantRules.RL; z++) MAG_CELLS.add(new GiantCell(2, 0, z));
+            for (int z = GiantRules.RL; z <= GiantRules.RL + 1; z++)
+                for (int x = -1; x <= 1; x++)
+                    for (int y = -1; y <= 0; y++) MAG_CELLS.add(new GiantCell(x, y, z));
+        } else
+            for (int x = -1; x <= 1; x++)
+                for (int z = 0; z < GiantRules.RL; z++) if (!(x == 0 && z == 1)) MAG_CELLS.add(new GiantCell(x, 2, z));
+    }
     static int shotsAtOff, magBefore, magAtOff, loadedAtOff;
     static String firstError = "";
 
@@ -165,7 +182,9 @@ public final class GiantImplTest {
                     "P1 formed when the last casing is placed", m == null ? "no master" : "columns " + m.layout().columns.size() + " longest " + m.layout().longest()
                             + " feeder " + m.layout().feeder + " drives " + m.layout().drives + " spine " + m.layout().spine);
             cam(p, "2_formed", F.point(7.5, 3.5, -7.5), F.point(0, 0, -.5));
+            if (SIDE_BACK) say("feeder " + FEEDER_CELL.text() + " feed angle " + (m == null ? "-" : m.layout().feedDeg()) + ", magazine " + magazine(sl));
         }
+        if (SIDE_BACK && at(4.2)) cam(p, "2b_magazine_behind", F.point(7, 4, 10), F.point(0, -.5, 3));
         if (at(4) || at(5) || at(6) || at(7)) say("rpm " + master(sl).rpm + " angle " + master(sl).angle + " drive speed " + driveSpeed(sl, 0));
         if (at(7)) {
             rpmAt100 = master(sl).rpm;
@@ -249,8 +268,8 @@ public final class GiantImplTest {
         }
         if (at(28)) {
             ItemStack he = new ItemStack(block("cbcmoreshells:normal_he_shell"));      // refill 3 boxes so the save has shells in both places
-            for (int x = -1; x <= 1; x++)
-                if (sl.getBlockEntity(F.pos(x, 2, 0)) instanceof GiantAmmoBoxBlockEntity box)
+            for (GiantCell c : MAG_CELLS.subList(0, 3))
+                if (sl.getBlockEntity(F.pos(c)) instanceof GiantAmmoBoxBlockEntity box)
                     for (int i = 0; i < GiantAmmoBoxBlockEntity.CAPACITY; i++) box.items.setStackInSlot(i, he.copy());
             sl.setBlock(F.pos(1, 0, -2), block("cbcmoreshells:large_steel_single_cannon_barrel").defaultBlockState(), Block.UPDATE_ALL);
             GiantForming.tryForm(sl, F.pos(1, 0, -2), p);
@@ -326,7 +345,7 @@ public final class GiantImplTest {
                     Block.UPDATE_ALL);
             GiantForming.tryForm(sl, O, p);
             GiantCasingBlockEntity m = master(sl);
-            mExpectBlocks = m == null ? -1 : m.layout().cells().size() + 11;
+            mExpectBlocks = m == null ? -1 : m.layout().cells().size() + MAG_CELLS.size();
             GiantScanResult r = GiantScan.scan(sl, O);
             say("formed " + formed(sl) + " adapterZ " + (m == null ? "-" : m.layout().adapterZ) + "; contraption should hold " + mExpectBlocks + " blocks"
                     + (r == null ? "; scan null" : "; errors " + r.rules().errors() + " warnings " + r.rules().warnings()));
@@ -352,7 +371,7 @@ public final class GiantImplTest {
         if (at(4.5)) {
             MountedGiantContraption c = contraption(sl);
             int left = 0;
-            for (BlockPos q : BlockPos.betweenClosed(F.pos(-2, -2, -4), F.pos(2, 3, 5)))
+            for (BlockPos q : BlockPos.betweenClosed(F.pos(-3, -3, -4), F.pos(3, 3, 7)))
                 if (!sl.getBlockState(q).isAir() && !q.equals(MP) && !q.equals(MP.south())) left++;
             int items = sl.getEntitiesOfClass(ItemEntity.class, new AABB(O).inflate(16)).size();
             check(c != null && c.getBlocks().size() == mExpectBlocks && c.master() != null && left == 0 && items == 0,
@@ -360,6 +379,7 @@ public final class GiantImplTest {
                             + (c.master() != null) + ", magazine boxes " + c.magazineLocal.size()) + "; blocks left in the world " + left + "; items dropped " + items);
             cam(p, "m1_on_mount", F.point(9, 2, -5), F.point(0, -1.5, 0));
         }
+        if (SIDE_BACK && at(5.0)) cam(p, "m1b_magazine_behind", F.point(7, 4, 10), F.point(0, -.5, 3));
         if (at(5.5)) {
             MountedGiantContraption c = contraption(sl);
             mShots0 = c.master().shots;
@@ -440,7 +460,7 @@ public final class GiantImplTest {
             int shots = c.master().shots - mShots6;
             check(shots == MountedGiantContraption.BURST_ROUNDS && !c.firing, "M6 one fire pulse -> a short burst, then stops",
                     shots + " rounds (burst " + MountedGiantContraption.BURST_ROUNDS + "), rotor now " + c.master().rpm);
-            int before = mountMagazine(c), free = 11 * GiantAmmoBoxBlockEntity.CAPACITY - before;
+            int before = mountMagazine(c), free = MAG_CELLS.size() * GiantAmmoBoxBlockEntity.CAPACITY - before;
             ItemStack six = new ItemStack(block("cbcmoreshells:normal_he_shell"), 6);
             int sim = c.insertShells(entity(sl), six.copy(), true).getCount();
             int real = c.insertShells(entity(sl), six.copy(), false).getCount();
@@ -584,13 +604,11 @@ public final class GiantImplTest {
                 put(sl, new GiantCell(s[0], s[1], z), block("cbcmoreshells:large_steel_single_cannon_barrel").defaultBlockState()
                         .setValue(BlockStateProperties.FACING, Direction.NORTH));
         }
-        put(sl, new GiantCell(0, 2, 1), GiantRegistry.FEEDER.get().defaultBlockState());
+        put(sl, FEEDER_CELL, GiantRegistry.FEEDER.get().defaultBlockState()
+                .setValue(GiantFeederBlock.FACING, SIDE_BACK ? F.right() : Direction.UP).setValue(GiantFeederBlock.AXIS, Direction.Axis.Z));
         int shells = 0;
         ItemStack he = new ItemStack(block("cbcmoreshells:normal_he_shell"));
-        for (int x = -1; x <= 1; x++)
-            for (int z = 0; z < GiantRules.RL; z++) {
-                if (x == 0 && z == 1) continue;
-                GiantCell c = new GiantCell(x, 2, z);
+        for (GiantCell c : MAG_CELLS) {
                 put(sl, c, GiantRegistry.AMMO_BOX.get().defaultBlockState());
                 if (sl.getBlockEntity(F.pos(c)) instanceof GiantAmmoBoxBlockEntity box)
                     for (int i = 0; i < GiantAmmoBoxBlockEntity.CAPACITY; i++) {
@@ -604,13 +622,14 @@ public final class GiantImplTest {
                         box.items.setStackInSlot(i, s);
                     }
             }
-        for (BlockPos q : BlockPos.betweenClosed(F.pos(-2, -2, -4), F.pos(2, 3, 5))) {    // joins as a player would get them
+        for (BlockPos q : BlockPos.betweenClosed(F.pos(-3, -3, -4), F.pos(3, 3, 7))) {    // joins as a player would get them
             BlockState st = sl.getBlockState(q);
             if (st.getBlock() instanceof GiantCasingBlock) sl.setBlock(q, GiantCasingBlock.joined(st, sl, q), Block.UPDATE_ALL);
             else if (st.getBlock() instanceof GiantDriveBlock) sl.setBlock(q, GiantCasingBlock.joined(st, sl, q), Block.UPDATE_ALL);
             else if (st.getBlock() instanceof GiantAmmoBoxBlock) sl.setBlock(q, GiantAmmoBoxBlock.joined(st, sl, q), Block.UPDATE_ALL);
         }
-        say("built: 35 casings (+1 later), drives (1,1) (-1,1), spine 3 (clamp at 2), 24 large barrels, feeder top, 11 ammo boxes, "
+        say("built: 35 casings (+1 later), drives (1,1) (-1,1), spine 3 (clamp at 2), 24 large barrels, feeder " + FEEDER_CELL.text() + ", "
+                + MAG_CELLS.size() + " ammo boxes (" + (SIDE_BACK ? "side + behind the loader" : "top") + "), "
                 + magazine(sl) + " shells (" + (shells + 2) / 3 + " with an impact fuze)");
     }
 
@@ -648,9 +667,7 @@ public final class GiantImplTest {
 
     static int magazine(ServerLevel sl) {
         int n = 0;
-        for (int x = -1; x <= 1; x++)
-            for (int z = 0; z < GiantRules.RL; z++)
-                if (sl.getBlockEntity(F.pos(x, 2, z)) instanceof GiantAmmoBoxBlockEntity b) n += b.count();
+        for (GiantCell c : MAG_CELLS) if (sl.getBlockEntity(F.pos(c)) instanceof GiantAmmoBoxBlockEntity b) n += b.count();
         return n;
     }
 

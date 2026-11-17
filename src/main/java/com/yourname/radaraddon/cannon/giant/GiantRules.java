@@ -144,13 +144,13 @@ public final class GiantRules {
             if (feedIndex(c) < 0)
                 err.add("供弹器 " + c.text() + " 要放在装弹机某一面正中、第 2 层（z=1）：那里正对闭锁机退到底时炮弹躺的位置");
         List<GiantCell> mags = cellsOf(at, MAGAZINE);
-        for (GiantCell c : mags)
-            if (Math.abs(c.cx()) <= 1 && Math.abs(c.cy()) <= 1) err.add("弹药库 " + c.text() + " 压在炮身 / 炮管的 3×3 范围里");
+        for (GiantCell c : mags)                                // behind the loader (z >= RL) the 3x3 is free (user 11-17)
+            if (Math.abs(c.cx()) <= 1 && Math.abs(c.cy()) <= 1 && c.z() < RL) err.add("弹药库 " + c.text() + " 压在炮身 / 炮管的 3×3 范围里");
         if (mags.isEmpty()) {
             warn.add("没有弹药库：只能手动或用动力臂往供弹器里放炮弹");
         } else if (feeders.size() == 1 && feedIndex(feeders.get(0)) >= 0) {
             Set<GiantCell> seen = connectedMagazine(mags, feeders.get(0));
-            if (seen.isEmpty()) err.add("弹药库要贴着供弹器（上面或两边）");
+            if (seen.isEmpty()) err.add("弹药库要贴着供弹器（外面、两边、前后哪面都行），再一块挨一块连过去");
             else if (seen.size() < mags.size()) err.add("有 " + (mags.size() - seen.size()) + " 块弹药库没和供弹器连在一起");
         }
         int n = spineLength(at);
