@@ -619,7 +619,7 @@ public final class CityPlanner {
         plan.log.add("junction cells ramped " + ramped);
         // CITY-46 (v51): a span wire a later pass left on one mast (a street or a junction paved over a mast's foot cleared its column:
         // mc-river's diagonal street, every v51 plan of it) is taken down
-        if (p.version >= 51 && !p.mut(CityParams.MUT_LOOSE_SPAN)) {
+        if (p.version >= 51 && !spansAsBefore()) {
             List<int[]> loose = CityTramWires.loose(plan);
             for (int[] l : loose) plan.set(l[0], l[1], l[2], CityPlan.AIR);
             if (!loose.isEmpty()) plan.log.add("loose span links taken down " + loose.size());
@@ -1794,6 +1794,8 @@ public final class CityPlanner {
 
     /** CITY-39: how far round over the land a gap street goes to a patch the straight ones cannot get into (steps). */
     static final int GAP_PATH = 160;
+    /** CITY-46: how far out of a narrow tip a gap street's way may go before it needs room for the street's width (steps). */
+    static final int GAP_TIP = 12;
 
     /**
      * CITY-39: a street to the patch's farthest point (cell dk) over the land - round a bay or a pond between it and the streets -
@@ -1814,7 +1816,10 @@ public final class CityPlanner {
                 int m = nz * size + nx;
                 if (from[m] != -1) continue;
                 if (plan.street.containsKey(CityPlan.cell(x0 + nx, z0 + nz))) { from[m] = k; hit = m; break; }
-                if (!free[m] || !roomy[m]) continue;
+                // CITY-46 (v51): the patch's farthest point may be a narrow tip (no room for a street's width there): the first
+                // GAP_TIP steps out of it over any free ground (the bay capital's peninsula, its tip between two waters: every round
+                // stopped at its first cell; the street's end over the tip is clipped as any gap street's)
+                if (!free[m] || (!roomy[m] && !(p.version >= 51 && !p.mut(CityParams.MUT_NARROW_STREETS) && depth[k] < GAP_TIP))) continue;
                 from[m] = k; depth[m] = depth[k] + 1;
                 queue[tail++] = m;
             }
@@ -7953,8 +7958,11 @@ public final class CityPlanner {
      * square or plaza cell under it): where the main street crossed the round square the masts had no pavement and the wire hung
      * over the square on nothing. Always for a town planned before v40 (as it was planned).
      */
+    /** CITY-34/46: the span wires strung as before v40 (each sample's, a mast or none at either end; none taken down after). */
+    private boolean spansAsBefore() { return p.version < 40 || p.mut(CityParams.MUT_LOOSE_SPAN); }
+
     private boolean spanHeld(CityPlan.Street st, int i, int w, int lev0) {
-        if (p.version < 40 || p.mut(CityParams.MUT_LOOSE_SPAN)) return true;
+        if (spansAsBefore()) return true;
         for (int l = -w; l <= w; l++) {
             int x = (int) Math.round(st.x[i] - st.dz[i] * l), z = (int) Math.round(st.z[i] + st.dx[i] * l);
             Integer kind = plan.streetKind.get(CityPlan.cell(x, z));
