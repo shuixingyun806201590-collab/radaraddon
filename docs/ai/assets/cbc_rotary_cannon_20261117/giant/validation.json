@@ -1,7 +1,7 @@
 [
   {
     "build": "A",
-    "blocks": 57,
+    "blocks": 68,
     "feed_angle_deg": 90,
     "fire_angle_deg": 270,
     "rule_errors": [],
@@ -42,16 +42,21 @@
     "roller_off_groove_centre_max_blocks": 0.001,
     "pinion_tooth_inside_ring_tooth": 0,
     "pinion_to_ring_tooth_centroid_min": 0.116,
+    "magazine": {
+      "blocks": 11,
+      "shells": 44,
+      "nearest_to_axis_blocks": 1.5
+    },
     "size_blocks": [
       4.0,
-      3.96,
+      3.97,
       6.01
     ],
-    "parts": 311
+    "parts": 314
   },
   {
     "build": "B",
-    "blocks": 84,
+    "blocks": 107,
     "feed_angle_deg": 90,
     "fire_angle_deg": 270,
     "rule_errors": [],
@@ -92,18 +97,23 @@
     "roller_off_groove_centre_max_blocks": 0.001,
     "pinion_tooth_inside_ring_tooth": 0,
     "pinion_to_ring_tooth_centroid_min": 0.116,
+    "magazine": {
+      "blocks": 23,
+      "shells": 92,
+      "nearest_to_axis_blocks": 1.5
+    },
     "size_blocks": [
       4.0,
-      3.96,
+      3.97,
       9.01
     ],
-    "parts": 397
+    "parts": 400
   },
   {
     "build": "C",
-    "blocks": 69,
-    "feed_angle_deg": 0,
-    "fire_angle_deg": 180,
+    "blocks": 74,
+    "feed_angle_deg": 90,
+    "fire_angle_deg": 270,
     "rule_errors": [],
     "rule_warnings": [],
     "rotor_to_fixed_min_gap_blocks": [
@@ -131,22 +141,27 @@
       ]
     },
     "shell_z_at_feed": [
-      0.5,
-      1.5
+      0.499,
+      1.499
     ],
     "shell_z_at_fire": [
-      -0.499,
-      0.501
+      -0.5,
+      0.5
     ],
     "bolt_rear_z_max": 2.499,
     "roller_off_groove_centre_max_blocks": 0.001,
     "pinion_tooth_inside_ring_tooth": 0,
     "pinion_to_ring_tooth_centroid_min": 0.116,
+    "magazine": {
+      "blocks": 5,
+      "shells": 20,
+      "nearest_to_axis_blocks": 1.581
+    },
     "size_blocks": [
-      4.46,
-      3.0,
+      4.0,
+      3.97,
       10.01
     ],
-    "parts": 316
+    "parts": 319
   }
 ]

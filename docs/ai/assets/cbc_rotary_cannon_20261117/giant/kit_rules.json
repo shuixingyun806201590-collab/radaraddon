@@ -1,7 +1,7 @@
 {
   "status": "ART + PLACEMENT RULES ONLY (ROT-2a round 7). Nothing is registered in the game yet.",
   "grid": "gun-local, forward -Z, one cell = one block; rotor axis through cell column (0,0); z 0..3 = loader, z -1..-n = barrels; nothing but the feeder / trunnions leaves the 3x3 cross-section or the loader's rear face",
-  "ammunition": "CBCMS standard shells (cbcmoreshells:normal_*; block model 8 px square, 1 block long; no propellant, no case). Belt: one shell per link, link = two steel clips, pitch 0.56",
+  "ammunition": "CBCMS standard shells (cbcmoreshells:normal_*; block model 8 px square, 1 block long; no propellant, no case), stored in the magazine (4 per block, 2x2 lying along the gun axis); no external belt",
   "blocks": {
     "receiver_casing": "36 cells of the 3x3x4 loader (z 0..3), any of the 4 rear-layer corners may be a power input instead; unformed they join like the ammo box (textures in game_json/textures/block/rotary_giant_casing); formed: the loader",
     "loader (formed)": "rotary breech. Per barrel column (on the circle r 1.12, turned to the slot angle): a 10 px chamber in the front layer (z -0.5..0.5), a tray (z 0.5..2.5), an 8 px bolt whose head front is at 1.0 + 0.5 cos(angle - feed angle): 1.5 at the feeder (a 1-block shell lies in front of it, clear of the chamber), 0.5 opposite (shell fully in the chamber = firing position). Cam groove on a fixed drum in the middle (rollers point inward). Cage: front disc, 8 tie rods, 32-tooth ring gear at z 2.78..2.94. Fixed: corner posts, front corner gussets, two rings behind the feed opening, flush rear plate. No case chute",
@@ -14,6 +14,7 @@
     },
     "barrel slots": "the 8 cells around the spine (2..8 columns). Formed, every barrel is drawn on the circle r 1.12 at its slot angle and turned to it (diagonal ones 45 deg), in line with its chamber and bolt",
     "feeder": "exactly one, in the middle cell of one loader face at layer z 1 (4 choices); the formed loader phases its cam so the bolts are fully back at that face; firing happens on the opposite face",
+    "magazine": "ammo-box blocks (same look and joins as the ammo box) built outside the 3x3, all connected and touching the feeder (usually on top of the loader around a top feeder, any number of layers); 4 standard shells each; shells slide sideways / down into the feeder",
     "trunnion": "cells touching the loader from outside (not the feeder cell); mount interface (mount not designed yet)"
   },
   "slots_deg": {
@@ -43,20 +44,20 @@
     "exactly one feeder, middle cell of a loader face, layer z 1",
     "barrels only in the 8 slots around the spine; each column starts right in front of the loader, is continuous, one width, not longer than the spine",
     ">= 2 barrel columns",
-    "warnings: unbalanced barrel layout; mixed widths; 4 layers in a row without a clamp spine"
+    "magazine blocks outside the 3x3, all connected to the feeder",
+    "warnings: no magazine (hand / deployer feeding only); unbalanced barrel layout; mixed widths; 4 layers in a row without a clamp spine"
   ],
   "exported": {
     "power_input": "kit_power_input.obj (rear-layer corner cell; formed look: pinion + motor, shaft end flush with the rear face)",
     "spine": "kit_spine.obj",
     "clamp_spine": "kit_clamp_spine.obj (clamp disc, 16-gon r 1.48)",
     "spine_front": "kit_spine_front.obj",
-    "feeder": "kit_feeder.obj (top-face feeder; walls, cradle, stripper; the waiting shell is the CBCMS block model)",
+    "feeder": "kit_feeder.obj (top-face feeder; chute walls, corner posts, cradle; the waiting shell is the CBCMS block model)",
     "trunnion": "kit_trunnion.obj",
     "receiver_formed_frame": "kit_receiver_formed_frame.obj (3x3x4 multiblock frame)",
     "receiver_formed_cage": "kit_receiver_formed_cage.obj (3x3x4 multiblock frame)",
     "receiver_column": "kit_receiver_column.obj (3x3x4 multiblock frame); per barrel column at slot (0,-1): chamber + tray rails; other slots = turned about the axis",
-    "receiver_bolt": "kit_receiver_bolt.obj (3x3x4 multiblock frame); at mid stroke (z 1.0); moves by 0.5 cos(angle - feed angle)",
-    "belt_clip": "kit_belt_clip.obj (two clips of one link, link frame: x = shell axis, z = along the belt)"
+    "receiver_bolt": "kit_receiver_bolt.obj (3x3x4 multiblock frame); at mid stroke (z 1.0); moves by 0.5 cos(angle - feed angle)"
   },
   "casing_textures": [
     "case_0.png",
@@ -86,6 +87,7 @@
       "动力输入 (0,1,1) 只能放在装弹机最后一层的 4 个角上",
       "只能有一个供弹器（现在 2 个）：闭锁机只在一个方向退到底",
       "供弹器 (-2, 1, 2) 要放在装弹机某一面正中、第 2 层（z=1）：那里正对闭锁机退到底时炮弹躺的位置",
+      "弹药库 (1, 1, -3) 压在炮身 / 炮管的 3×3 范围里",
       "炮管 (0,-1) 一列要同一种粗细（第 2 节是细钢单管炮管，后一节是宽钢单管炮管）",
       "炮管 (2,0,-1) 只能放在机匣前方、主轴周围 8 个槽位"
     ],
@@ -93,25 +95,27 @@
       "炮管分布不对称：转子偏重"
     ]
   },
-  "big_outlet": "4 quarter models in game_json/",
   "builds": [
     {
       "name": "A",
-      "title": "8 管 · 2 节 · 宽管",
+      "title": "8 管 · 2 节 · 宽管 · 弹药库 1 层",
       "barrel": "wide_steel_single_cannon_barrel",
-      "blocks": 57
+      "blocks": 68,
+      "magazine_shells": 44
     },
     {
       "name": "B",
-      "title": "8 管 · 5 节 · 超宽管 · 重型",
+      "title": "8 管 · 5 节 · 超宽管 · 重型 · 弹药库 2 层",
       "barrel": "large_steel_single_cannon_barrel",
-      "blocks": 84
+      "blocks": 107,
+      "magazine_shells": 92
     },
     {
       "name": "C",
-      "title": "4 管 · 6 节 · 细管 · 侧面供弹",
+      "title": "4 管 · 6 节 · 细管 · 小弹药库",
       "barrel": "steel_single_cannon_barrel",
-      "blocks": 69
+      "blocks": 74,
+      "magazine_shells": 20
     }
   ]
 }

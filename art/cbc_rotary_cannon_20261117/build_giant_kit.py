@@ -14,15 +14,19 @@ User 11-17 rounds (full history in docs/ai/assets/cbc_rotary_cannon_20261117/gia
          nothing is extracted, so there is no case chute;
        - cam groove on a fixed drum in the middle (rollers point inward) -- the outside is full of chambers / bolts;
        - one feeder, in the middle cell of one loader face, layer z 1 (where a retracted shell lies); the cam is phased
-         so the bolts are fully back at that face; it takes a belt of standard shells from the ammo box.
+         so the bolts are fully back at that face.
+  8    "那就上面做一个弹药库 类似于刚刚的机炮弹药方块": the magazine is built on top of the gun from the same ammo-box
+       blocks (they join like the ammo box); it must touch the feeder; each block holds 4 standard shells (2x2, lying
+       along the gun axis) which slide sideways / down into the feeder.  No external belt any more.
 
 Grid (gun-local, forward = -Z, one cell = one block, rotor axis through cell column (0,0)):
   z = 0..3     loader: 36 cells = casings; any of the 4 corners of the rear layer (z 3) may be a power input instead.
   z = -1..-n   spine (or clamp spine) at the centre; CBCMS steel single-cannon barrels (thin 6 / wide 8 / large 10 px)
                in any of the 8 cells around it.  Formed, each is drawn on the circle r 1.12 at its slot angle, turned to
                that angle (8 large barrels: 0.04 apart, sweep r 1.47).
-  outside the loader: one feeder (middle cell of a face, z 1); trunnion bosses anywhere else on the outside.
-Nothing but the feeder / trunnions leaves the 3x3 cross-section or the back of the loader (checked in validate()).
+  outside the loader: one feeder (middle cell of a face, z 1); a magazine of ammo-box blocks touching it (usually on
+               top); trunnion bosses elsewhere on the outside.
+Nothing but feeder / magazine / trunnions leaves the 3x3 cross-section or the back of the loader (checked in validate()).
 
 Run:  CBCMS_JAR=... python -X utf8 art/cbc_rotary_cannon_20261117/build_giant_kit.py [--quick]
       CBCMS_JAR = a cbcmoreshells jar with the single-cannon barrels and standard shells; read only (models + preview
@@ -147,7 +151,7 @@ PIN = dict(n=8, pitch=.283, root=.19, tip=.35, w=(.06, .028))                   
 CD = math.hypot(1, 1)                     # pinion on the corner cell centre
 assert abs(GEAR['pitch'] + PIN['pitch'] - CD) < 1e-3
 FEEDS = {(2, 0, 1): 0, (0, 2, 1): 90, (-2, 0, 1): 180, (0, -2, 1): 270}   # feeder cell -> feed angle (bolts fully back)
-SHELL_PITCH = .56
+MAG_CAP = 4                               # standard shells per magazine block (2x2, each 1 block long along the gun axis)
 OUTSIDE = {(x, y) for x in (-2, 2) for y in (-1, 0, 1)} | {(x, y) for y in (-2, 2) for x in (-1, 0, 1)}
 PORT_TILES = set()
 
@@ -178,21 +182,25 @@ def ccw(poly):
 
 
 # ---------------------------------------------------------------- builds (what a player placed: (type, cx, cy, z))
-def build(name, title, slots, length, kind, clamps=(), motors=((1, 1),), feeder=(0, 2, 1), trunnions=((-2, 0, 2), (2, 0, 2))):
-    """motors: rear-layer corners holding a power input instead of a casing."""
+def build(name, title, slots, length, kind, clamps=(), motors=((1, 1),), feeder=(0, 2, 1), trunnions=((-2, 0, 2), (2, 0, 2)), magazine=()):
+    """motors: rear-layer corners holding a power input instead of a casing; magazine: ammo-box cells."""
     blocks = [('power_input' if (x, y) in motors and z == RL - 1 else 'receiver_casing', x, y, z)
               for x in (-1, 0, 1) for y in (-1, 0, 1) for z in range(RL)]
     for i in range(1, length + 1):
         blocks.append(('clamp_spine' if i in clamps else 'spine', 0, 0, -i))
         blocks += [(kind, *sl, -i) for sl in slots]
-    blocks += [('feeder', *feeder)] + [('trunnion', *c) for c in trunnions]
+    blocks += [('feeder', *feeder)] + [('trunnion', *c) for c in trunnions] + [('magazine', *c) for c in magazine]
     return dict(name=name, title=title, kind=kind, blocks=blocks)
 
 
-BUILDS = [build('A', '8 管 · 2 节 · 宽管', list(SLOTS), 2, 'barrel_wide', clamps={2}),
-          build('B', '8 管 · 5 节 · 超宽管 · 重型', list(SLOTS), 5, 'barrel_large', clamps={2, 4, 5}, motors=CORNERS),
-          build('C', '4 管 · 6 节 · 细管 · 侧面供弹', [(1, 1), (-1, 1), (-1, -1), (1, -1)], 6, 'barrel_thin', clamps={2, 4, 6},
-                motors=((1, 1), (-1, -1)), feeder=(2, 0, 1), trunnions=((-2, 0, 2), (2, 0, 2)))]
+TOP = [(x, 2, z) for x in (-1, 0, 1) for z in range(RL) if (x, z) != (0, 1)]       # top layer around a top feeder
+
+
+BUILDS = [build('A', '8 管 · 2 节 · 宽管 · 弹药库 1 层', list(SLOTS), 2, 'barrel_wide', clamps={2}, magazine=TOP),
+          build('B', '8 管 · 5 节 · 超宽管 · 重型 · 弹药库 2 层', list(SLOTS), 5, 'barrel_large', clamps={2, 4, 5}, motors=CORNERS,
+                magazine=TOP + [(x, 3, z) for x in (-1, 0, 1) for z in range(RL)]),
+          build('C', '4 管 · 6 节 · 细管 · 小弹药库', [(1, 1), (-1, 1), (-1, -1), (1, -1)], 6, 'barrel_thin', clamps={2, 4, 6},
+                motors=((1, 1), (-1, -1)), magazine=[(-1, 2, 1), (1, 2, 1), (-1, 3, 1), (0, 3, 1), (1, 3, 1)])]
 
 
 # ---------------------------------------------------------------- placement rules (what the game would check)
@@ -216,6 +224,24 @@ def check_build(blocks):
     for c in feeders:
         if c not in FEEDS:
             err.append(f'供弹器 {c} 要放在装弹机某一面正中、第 2 层（z=1）：那里正对闭锁机退到底时炮弹躺的位置')
+    mags = [c for c, t in at.items() if t == 'magazine']
+    for c in mags:
+        if abs(c[0]) <= 1 and abs(c[1]) <= 1:
+            err.append(f'弹药库 {c} 压在炮身 / 炮管的 3×3 范围里')
+    if not mags:
+        warn.append('没有弹药库：只能手动或用动力臂往供弹器里放炮弹')
+    elif len(feeders) == 1 and feeders[0] in FEEDS:
+        near = lambda a, b_: sum(abs(u - v) for u, v in zip(a, b_)) == 1
+        seen, todo = set(), [c for c in mags if near(c, feeders[0])]
+        while todo:
+            c = todo.pop()
+            if c not in seen:
+                seen.add(c)
+                todo += [q for q in mags if near(q, c) and q not in seen]
+        if not seen:
+            err.append('弹药库要贴着供弹器（上面或两边）')
+        elif len(seen) < len(mags):
+            err.append(f'有 {len(mags) - len(seen)} 块弹药库没和供弹器连在一起')
     n = 0
     while at.get((0, 0, -n - 1)) in ('spine', 'clamp_spine'):
         n += 1
@@ -432,35 +458,29 @@ def add_build(b, samples=False):
         sg = m.group('samples', origin=(0, 0, 0))
         for i, kind in enumerate(BARRELS):
             cbcms_barrel(m, f'sample_{kind}', kind, 20 + 2 * i, -AXG + .5, 0, 0, sg)
-        ag = m.group('ammo_item', origin=(0, 0, 0))
-        for i in range(3):                         # three standard shells in a short belt (item preview)
-            belt_link(m, f'ammo_{i}', np.array([26.5, .5, .5 + (i - 1) * SHELL_PITCH]), ag)
-    lg = m.group('belt_link', origin=(0, 0, 0))
-    belt_link(m, 'blink', np.zeros(3), lg)
+    mg = m.group('magazine_load', origin=(0, 0, 0))   # what is inside the magazine (cutaway preview only)
+    for t, cx, cy, z in b['blocks']:
+        if t == 'magazine':
+            for i, (dx, dy) in enumerate([(-.25, -.25), (.25, -.25), (-.25, .25), (.25, .25)][:MAG_CAP]):
+                cbcms_shell(m, f'mag@{cx},{cy},{z}:s{i}', (cx + dx, AXG + cy + dy, z), radial_axes(0), mg)
     return m, meta
 
 
-def belt_link(m, name, c, g):
-    """One belt link: a CBCMS standard shell (link-local x = shell axis, nose at -x) held by two steel clips that
-    overlap the next link (pitch SHELL_PITCH along link-local z)."""
-    cbcms_shell(m, f'{name}:cbcms_shell', c, ((0, 1, 0), (0, 0, 1), (1, 0, 0)), g)
-    for j, x in enumerate((-.30, .30)):
-        R.box(m, f'{name}:clip_{j}', c + [x - .035, -SH - .03, -SHELL_PITCH / 2 + .01], c + [x + .035, SH + .03, SHELL_PITCH / 2 - .01], g, 'link')
-
-
 def feeder(m, k, z, deg, fixed):
-    """Feeder in the middle cell of one loader face, layer z 1: the belt comes in from outside, the waiting shell lies
-    on two cradle rails right above the feed station; the side walls run on into the loader as a chute (stopping
-    outside the rotor's sweep).  The bolt below is fully back here, so the shell drops onto the passing tray."""
+    """Feeder in the middle cell of one loader face, layer z 1: the waiting shell lies on two cradle rails right above
+    the feed station; below it two short walls form a chute into the loader (stopping outside the rotor's sweep).
+    Above the chute the cell is open, so the magazine around it pushes the next shell in from the sides or from above.
+    The bolt below is fully back here, so the shell drops onto the passing tray."""
     L = lambda u, v: rot2(u, v, deg)
     for sd in (-1, 1):
         nm = 'l' if sd < 0 else 'r'
-        rbox(m, f'{k}:wall_{nm}', 1.45, sd * .32 - .02, z - .48, 2.46, sd * .32 + .02, z + .48, fixed, 'g_iron', deg)
+        rbox(m, f'{k}:wall_{nm}', 1.45, sd * .32 - .02, z - .48, 1.80, sd * .32 + .02, z + .48, fixed, 'g_iron', deg)
+        for ez in (-1, 1):                         # corner posts that hold the cell together (outside the shell's path)
+            rbox(m, f'{k}:post_{nm}_{"f" if ez < 0 else "b"}', 1.80, sd * .46 - .03, z + ez * .46 - .03, 2.47, sd * .46 + .03, z + ez * .46 + .03, fixed, 'g_iron', deg)
         zprism(m, f'{k}:cradle_{nm}', ngon(8, .03, *L(1.78, sd * .19)), z - .48, z + .48, fixed, 'g_steel')
         for ez in (-1, 1):                         # cradle brackets to the walls, below the waiting shell
             ya, yb = sorted([sd * .19, sd * .32])
             rbox(m, f'{k}:bracket_{nm}_{"f" if ez < 0 else "b"}', 1.72, ya, z + ez * .44 - .04, 1.79, yb, z + ez * .44 + .04, fixed, 'g_iron', deg)
-    rbox(m, f'{k}:stripper', 2.38, -.30, z - .10, 2.44, .30, z + .10, fixed, 'g_bronze', deg)
     cbcms_shell(m, f'{k}:cbcms_shell', (*map(float, np.add(L(2.06, 0), (0, AXG))), z), radial_axes(deg), fixed)
 
 
@@ -720,6 +740,11 @@ def validate(b, d, meta):
     rep['pinion_tooth_inside_ring_tooth'] = hits
     rep['pinion_to_ring_tooth_centroid_min'] = round(near, 3)
     assert hits == 0, hits
+    mags = [(cx, cy, z) for t_, cx, cy, z in b['blocks'] if t_ == 'magazine']
+    if mags:
+        dmin = min(math.hypot(max(abs(cx) - .5, 0), max(abs(cy) - .5, 0)) for cx, cy, z in mags)
+        rep['magazine'] = {'blocks': len(mags), 'shells': len(mags) * MAG_CAP, 'nearest_to_axis_blocks': round(dmin, 3)}
+        assert dmin > rep['envelope']['rotor_sweep_radius'], dmin
     allp = np.concatenate([e['_points'] for e in sc]) / 16
     rep['size_blocks'] = (allp.max(0) - allp.min(0)).round(2).tolist()
     rep['parts'] = len(sc)
@@ -750,15 +775,11 @@ def export_blocks(b, d, full):
         part['animations'] = []
         R.obj(R.translated(part, mb), f'kit_{name}', 'giant_rotary_cannon_kit')
         files[name] = f'kit_{name}.obj (3x3x4 multiblock frame)'
-    part = R.subset(R.only(full, ('belt_link',)), ours)
-    part['animations'] = []
-    R.obj(part, 'kit_belt_clip', 'giant_rotary_cannon_kit')
-    files['belt_clip'] = 'kit_belt_clip.obj (two clips of one link, link frame: x = shell axis, z = along the belt)'
     files['power_input'] += ' (rear-layer corner cell; formed look: pinion + motor, shaft end flush with the rear face)'
     files['clamp_spine'] += f' (clamp disc, 16-gon r {DISC})'
     files['receiver_column'] += '; per barrel column at slot (0,-1): chamber + tray rails; other slots = turned about the axis'
     files['receiver_bolt'] += '; at mid stroke (z 1.0); moves by 0.5 cos(angle - feed angle)'
-    files['feeder'] += ' (top-face feeder; walls, cradle, stripper; the waiting shell is the CBCMS block model)'
+    files['feeder'] += ' (top-face feeder; chute walls, corner posts, cradle; the waiting shell is the CBCMS block model)'
     return files
 
 
@@ -792,6 +813,11 @@ def motor_cells(b):
 LOADER = ('receiver@', 'bolt@', 'column@', 'shell@', 'power_input@')
 
 
+def magazine_scene(m, b):
+    """The magazine: ammo-box blocks (block min corners), joined exactly like the ammo box multipart."""
+    return R.crate_scene(m, [(cx - .5, AXG + cy - .5, z - .5) for t, cx, cy, z in b['blocks'] if t == 'magazine'], (99, 99, 99))
+
+
 def kit_sheet(m, d, b, full):
     tex = m.atlas.image
     at = {(cx, cy, z): t for t, cx, cy, z in b['blocks']}
@@ -810,7 +836,7 @@ def kit_sheet(m, d, b, full):
               (sample('barrel_thin'), [], front, 'CBCMS 细钢单管炮管', '6 像素见方；主轴周围 8 格都能放'),
               (sample('barrel_wide'), [], front, 'CBCMS 宽钢单管炮管', '8 像素见方'),
               (sample('barrel_large'), [], front, 'CBCMS 超宽钢单管炮管', '10 像素见方'),
-              (R.only(full, ('ammo_item',)), [], [1, .8, -.7], 'CBCMS 标准炮弹（弹链）', '8 像素见方、1 格长；三种炮管通用'),
+              (None, R.crate_scene(m, [(30, 0, 0)], (99, 99, 99)), front, '弹药库（单块）', f'同款弹药箱方块；每块装 {MAG_CAP} 发标准炮弹'),
               (sub((-2, 0, 2)), [], front, '耳轴座', '贴机匣外侧，以后接炮座'),
               (column, [], [1, .5, -.6], '装弹机里的一列（自动）', '供弹位：炮腔 + 托弹槽上的炮弹 + 闭锁机')]
     sheet = Image.new('RGB', (6 * 360, 2 * 440), (232, 236, 238))
@@ -835,10 +861,12 @@ def build_steps(m, d, b):
     pick = lambda types: R.subset(d, lambda e, ty=types: e['name'].split('@')[0] in ty or (e['name'] == 'lamp_lit' and 'receiver' in ty))
     empty = {'elements': [], 'outliner': [], 'animations': [], 'textures': d['textures']}
     loader = ('receiver', 'bolt', 'column', 'shell', 'power_input')
+    mag = magazine_scene(m, b)
+    allp = np.concatenate([allp] + [e['_points'] for e in mag])
     steps = [('① 放满 3×3×4（后层角上放动力输入）', empty, casing),
              ('② 成型：装弹机（炮腔、闭锁机、齿圈都在里面）', pick(loader), []),
              ('③ 中心放主轴，周围 8 格放 CBCMS 钢管', pick(loader + ('spine', 'clamp_spine') + tuple(BARRELS)), []),
-             ('④ 装供弹器、耳轴座，接弹链，组装后转起来', d, [])]
+             ('④ 装供弹器、耳轴座，上面拼弹药库', d, mag)]
     row = Image.new('RGB', (4 * 520, 520))
     for i, (title, part, extra) in enumerate(steps):
         im = R.render(part, tex, [1, .6, .5], (520, 440), extra=extra, bounds=allp, **pose(d))
@@ -852,6 +880,22 @@ def build_steps(m, d, b):
     both.paste(R.caption(R.render(cut, tex, [.8, .55, .9], (800, 600), **pose(d)), '成型后：装弹机（去掉后板和框架，从后面看）',
                          '每列：炮腔（最前）→ 托弹槽 → 闭锁机；顶部那列在供弹位，底部那列在击发位；中间是固定凸轮鼓'), (800, 0))
     both.save(OUT / 'receiver_multiblock.png')
+
+
+def magazine_views(m, d, b, full):
+    """The magazine closed, and cut open (blocks removed, the shells they hold shown, 4 per block)."""
+    tex = m.atlas.image
+    mag = magazine_scene(m, b)
+    load = s.scene(R.only(full, ('magazine_load',)))
+    nm = sum(t == 'magazine' for t, *_ in b['blocks'])
+    bounds = np.concatenate([e['_points'] for e in s.scene(d)] + [e['_points'] for e in mag])
+    view = [-1, .75, -.7]
+    both = Image.new('RGB', (2 * 800, 680))
+    both.paste(R.caption(R.render(d, tex, view, (800, 600), extra=stand(m) + mag, bounds=bounds, **pose(d)), '炮身上面拼弹药库（同款弹药箱方块）',
+                         f'{nm} 块 = {nm * MAG_CAP} 发；要贴着供弹器，形状、层数由你定'), (0, 0))
+    both.paste(R.caption(R.render(d, tex, view, (800, 600), extra=stand(m) + load, bounds=bounds, **pose(d)), f'剖开：每块 {MAG_CAP} 发（2×2，顺着炮轴放）',
+                         '炮弹从两边、上面滑进中间的供弹器，供弹器把它放上转到顶部的托弹槽'), (800, 0))
+    both.save(OUT / 'magazine.png')
 
 
 def loading_cycle(d, meta, b):
@@ -901,9 +945,11 @@ def previews(models, quick):
     panels = []
     for b, m, d, meta, full in models:
         tex = m.atlas.image
-        R.caption(R.render(d, tex, [1, .55, -1.15], (900, 620), extra=stand(m), **pose(d)), f'玩家搭的巨型转管机炮 · {b["title"]}',
-                  f'{len(b["blocks"])} 个方块（含装弹机 36 格）· 炮管 CBCMS {BARRELS[b["kind"]][1]} · 弹 CBCMS 标准炮弹 · 灰色底座只是占位').save(OUT / f'build_{b["name"]}.png')
-        panels.append(R.caption(R.render(d, tex, [1, .55, -1.15], (600, 440), extra=stand(m), **pose(d)), b['title'], f'{len(b["blocks"])} 个方块'))
+        nm = sum(t == 'magazine' for t, *_ in b['blocks'])
+        R.caption(R.render(d, tex, [1, .55, -1.15], (900, 620), extra=stand(m) + magazine_scene(m, b), **pose(d)), f'玩家搭的巨型转管机炮 · {b["title"]}',
+                  f'{len(b["blocks"])} 个方块（含装弹机 36 格、弹药库 {nm} 块 = {nm * MAG_CAP} 发）· 炮管 CBCMS {BARRELS[b["kind"]][1]} · 灰色底座只是占位').save(OUT / f'build_{b["name"]}.png')
+        panels.append(R.caption(R.render(d, tex, [1, .55, -1.15], (600, 440), extra=stand(m) + magazine_scene(m, b), **pose(d)), b['title'],
+                                f'{len(b["blocks"])} 个方块 · 弹药库 {nm * MAG_CAP} 发'))
     sheet = Image.new('RGB', (1800, panels[0].height))
     for i, p in enumerate(panels):
         sheet.paste(p, (i * 600, 0))
@@ -911,8 +957,9 @@ def previews(models, quick):
     b, m, d, meta, full = models[1]
     tex = m.atlas.image
     LOADING_TEX[0] = tex
-    R.caption(R.render(d, tex, [-.9, .75, .9], (1200, 820), extra=stand(m), **pose(d)), '后上方：后板齐平；从开窗框看进去，每根炮管后面都有对应的闭锁机',
-              '供弹器在顶面正中第 2 层（闭锁机在这里退到底）；四个角是动力输入，轴口齐平在后板上').save(OUT / 'build_B_rear.png')
+    R.caption(R.render(d, tex, [-.9, .75, .9], (1200, 820), extra=stand(m) + magazine_scene(m, b), **pose(d)), '后上方：上面是 2 层弹药库，后板齐平',
+              '弹药库包住顶面正中的供弹器；从开窗框看进去，每根炮管后面都有对应的闭锁机；四个角是动力输入').save(OUT / 'build_B_rear.png')
+    magazine_views(m, d, b, full)
     inner = R.subset(d, lambda e: e['name'].startswith(('receiver@cage:gear', 'power_input@', 'receiver@frame:rear', 'receiver@frame:lamp',
                                                            'receiver@frame:drum')) or e['name'] == 'lamp_lit')
     R.caption(R.render(inner, tex, [.7, .6, -1.0], (1200, 820), **pose(d)), '驱动在装弹机最后一层里（剖开看）',
@@ -920,27 +967,17 @@ def previews(models, quick):
     loading_cycle(d, meta, b)
     kit_sheet(m, d, b, full)
     build_steps(models[0][1], models[0][2], models[0][0])
-    b, m, d, meta, full = models[0]
-    tex = m.atlas.image
-    boxes = [(x, y, z) for x in (-9, -8, -7) for y in (0, 1) for z in (0, 1)]
-    crates = R.crate_scene(m, boxes, (99, 99, 99)) + G.port_big_scene(m, (-8, 2, 0))
-    sc = s.scene(d, pose(d)['clip'], 0)
-    fx, fy = rot2(2.75, 0, meta['feed_deg'])
-    out3 = np.array([*rot2(1, 0, meta['feed_deg']), 0.])
-    pts, arc = R.belt_path(np.array([-7.0, 2.03, 1.0]), np.array([fx, AXG + fy, 1.0]), out3, R.keepout(sc))
-    belt = R.belt_boxes(s.scene(R.only(full, ('belt_link',))), R.belt_frames(pts, arc, 0.0, SHELL_PITCH))
-    R.caption(R.render(d, tex, [-1, .6, -.8], (1200, 820), extra=crates + belt + stand(m), **pose(d)), '供弹：同款弹药箱 2×2 大出弹口 → CBCMS 标准炮弹弹链 → 供弹器',
-              '弹链从箱顶出来接到装弹机顶面的供弹器；弹链节只是两道钢卡子，炮弹本身就是 CBCMS 的标准炮弹').save(OUT / 'feed.png')
     if quick:
         return
     b, m, d, meta, full = models[1]
     tex = m.atlas.image
     fire = pose(d)['clip']
-    bounds = np.concatenate([e['_points'] for e in s.scene(d)])
+    mag = magazine_scene(m, b)
+    bounds = np.concatenate([e['_points'] for e in s.scene(d)] + [e['_points'] for e in mag])
     frames = []
     for t in np.arange(0, 1.0, .04):
-        im = R.render_fx(d, tex, [.75, 1.0, .55], (900, 600), fire, t, bounds=bounds, heat=0, extra=stand(m))   # from above: top window
-        frames.append(R.caption(im, f'组装后整体转动 · {b["title"]}', '炮弹在顶部供弹位放上托弹槽，转半圈被闭锁机推进炮腔，在底部击发；不退弹壳'))
+        im = R.render_fx(d, tex, [1, .4, -.25], (900, 600), fire, t, bounds=bounds, heat=0, extra=stand(m) + mag)
+        frames.append(R.caption(im, f'组装后整体转动 · {b["title"]}', '弹药库把炮弹送进供弹器，顶部放上托弹槽，转半圈推进炮腔，在底部击发；不退弹壳'))
     frames[0].save(OUT / 'animation.gif', save_all=True, append_images=frames[1:], duration=60, loop=0, optimize=True)
 
 
@@ -967,7 +1004,6 @@ def main():
         if b['name'] == 'B':
             casing_scene(m, [(x, y, z) for x in (-1, 0, 1) for y in (-1, 0, 1) for z in range(RL)], motor_cells(b))   # tiles into the atlas
             case_tex = export_casing_textures(m)
-            n_port = G.export_port_big_json(m)
             files = export_blocks(b, d, full)
             buf = io.BytesIO()
             public_image(m.atlas.image, m.atlas).save(buf, 'PNG')
@@ -983,14 +1019,14 @@ def main():
         'files_sha256': {k: v for k, v in sorted(R.SOURCES.items()) if 'cbcmoreshells' in k or 'projectile' in k}}, ensure_ascii=False, indent=2), encoding='utf-8')
     bad = build('X', '错误示例', [(1, 0), (0, -1), (1, 1)], 2, 'barrel_wide', motors=(), feeder=(-2, 1, 2))
     bad['blocks'] = ([x for x in bad['blocks'] if x[:4] not in (('receiver_casing', 0, 1, 3), ('receiver_casing', 0, 1, 1))]
-                     + [('power_input', 0, 1, 1), ('barrel_wide', 2, 0, -1), ('barrel_thin', 0, -1, -2), ('feeder', 0, 2, 1)])
+                     + [('power_input', 0, 1, 1), ('barrel_wide', 2, 0, -1), ('barrel_thin', 0, -1, -2), ('feeder', 0, 2, 1), ('magazine', 1, 1, -3)])
     errs, warns = check_build(bad['blocks'])
     (OUT / 'kit_rules.json').write_text(json.dumps({
         'status': 'ART + PLACEMENT RULES ONLY (ROT-2a round 7). Nothing is registered in the game yet.',
         'grid': 'gun-local, forward -Z, one cell = one block; rotor axis through cell column (0,0); z 0..3 = loader, z -1..-n = barrels; '
                 'nothing but the feeder / trunnions leaves the 3x3 cross-section or the loader\'s rear face',
-        'ammunition': f'CBCMS standard shells (cbcmoreshells:normal_*; block model 8 px square, 1 block long; no propellant, no case). '
-                      f'Belt: one shell per link, link = two steel clips, pitch {SHELL_PITCH}',
+        'ammunition': f'CBCMS standard shells (cbcmoreshells:normal_*; block model 8 px square, 1 block long; no propellant, no case), '
+                      f'stored in the magazine ({MAG_CAP} per block, 2x2 lying along the gun axis); no external belt',
         'blocks': {'receiver_casing': '36 cells of the 3x3x4 loader (z 0..3), any of the 4 rear-layer corners may be a power input instead; '
                                       'unformed they join like the ammo box (textures in game_json/textures/block/rotary_giant_casing); formed: the loader',
                    'loader (formed)': f'rotary breech. Per barrel column (on the circle r {RB}, turned to the slot angle): a 10 px chamber in the '
@@ -1007,6 +1043,9 @@ def main():
                                    'angle and turned to it (diagonal ones 45 deg), in line with its chamber and bolt',
                    'feeder': 'exactly one, in the middle cell of one loader face at layer z 1 (4 choices); the formed loader phases its cam so the '
                              'bolts are fully back at that face; firing happens on the opposite face',
+                   'magazine': f'ammo-box blocks (same look and joins as the ammo box) built outside the 3x3, all connected and touching the '
+                               f'feeder (usually on top of the loader around a top feeder, any number of layers); {MAG_CAP} standard shells each; '
+                               'shells slide sideways / down into the feeder',
                    'trunnion': 'cells touching the loader from outside (not the feeder cell); mount interface (mount not designed yet)'},
         'slots_deg': {f'{q[0]},{q[1]}': v for q, v in SLOTS.items()},
         'feeder_cells': {f'{q[0]},{q[1]},{q[2]}': f'feed {v} deg, fire {(v + 180) % 360} deg' for q, v in FEEDS.items()},
@@ -1015,10 +1054,12 @@ def main():
         'rules': ['the 3x3x4 loader must be completely filled (casings, power inputs in rear-layer corners)', '>= 1 power input, only in '
                   'rear-layer corners', 'exactly one feeder, middle cell of a loader face, layer z 1', 'barrels only in the 8 slots around the '
                   'spine; each column starts right in front of the loader, is continuous, one width, not longer than the spine', '>= 2 barrel columns',
-                  'warnings: unbalanced barrel layout; mixed widths; 4 layers in a row without a clamp spine'],
+                  'magazine blocks outside the 3x3, all connected to the feeder',
+                  'warnings: no magazine (hand / deployer feeding only); unbalanced barrel layout; mixed widths; 4 layers in a row without a clamp spine'],
         'exported': files, 'casing_textures': case_tex,
-        'example_invalid_build_messages': {'errors': errs, 'warnings': warns}, 'big_outlet': f'{n_port} quarter models in game_json/',
-        'builds': [{'name': q['name'], 'title': q['title'], 'barrel': BARRELS[q['kind']][0], 'blocks': len(q['blocks'])} for q in BUILDS]},
+        'example_invalid_build_messages': {'errors': errs, 'warnings': warns},
+        'builds': [{'name': q['name'], 'title': q['title'], 'barrel': BARRELS[q['kind']][0], 'blocks': len(q['blocks']),
+                    'magazine_shells': MAG_CAP * sum(t == 'magazine' for t, *_ in q['blocks'])} for q in BUILDS]},
         ensure_ascii=False, indent=2), encoding='utf-8')
     (OUT / 'validation.json').write_text(json.dumps(reports, ensure_ascii=False, indent=2), encoding='utf-8')
     print(json.dumps(reports, ensure_ascii=False))

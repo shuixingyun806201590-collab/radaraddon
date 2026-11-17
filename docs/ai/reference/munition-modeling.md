@@ -374,5 +374,9 @@ root
     - 转子在固定件外侧、内侧（中间凸轮鼓）两种间隙都要算。
   - **教训三**：外圈被 8 列炮腔和闭锁机占满时，凸轮槽搬到中间做固定鼓，滚轮朝里。供弹器的位置由“闭锁机退到底”决定，不能随便挂；凸轮相位跟着供弹器转。
   - 机构讲解图用“单列三阶段”：每个阶段把这一列转回同一位置、同一相机侧看，比整机剖视清楚。
-  - 对照：`giant/v6_axis_aligned_no_shells.png` → `giant/build_B_rear.png`、`giant/loading_cycle.png`、`giant/receiver_multiblock.png`。待评价。
+  - 对照：`giant/v6_axis_aligned_no_shells.png` → `giant/build_B_rear.png`、`giant/loading_cycle.png`、`giant/receiver_multiblock.png`。
+- **巨型版第八轮（同日）**：我问弹链卡子要不要做成物品，用户回答“那就上面做一个弹药库 类似于刚刚的机炮弹药方块”。
+  - **教训**：已有的方块（普通版弹药箱）能直接复用就复用：外观、拼接规则、游戏 JSON 都现成，玩家也认得。弹药库贴着供弹器拼在炮身上，省掉外部弹链；容量按弹的实际尺寸算（1 格长、0.5 见方的弹每格 2×2 = 4 发）。
+  - 剖视图把箱子去掉、把里面的弹画出来，比文字说明容量更直观。
+  - 对照：`giant/feed.png`（上一版的外部弹链，已删除）→ `giant/magazine.png`。待评价。
 
