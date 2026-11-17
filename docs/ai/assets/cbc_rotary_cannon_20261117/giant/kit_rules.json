@@ -14,7 +14,7 @@
     },
     "barrel slots": "the 8 cells around the spine (2..8 columns). Formed, every barrel is drawn on the circle r 1.12 at its slot angle and turned to it (diagonal ones 45 deg), in line with its chamber and bolt",
     "feeder": "exactly one, in the middle cell of one loader face at layer z 1 (4 choices); the formed loader phases its cam so the bolts are fully back at that face; firing happens on the opposite face",
-    "magazine": "ammo-box blocks (same look and joins as the ammo box) built outside the 3x3, all connected and touching the feeder (usually on top of the loader around a top feeder, any number of layers); 4 standard shells each; shells slide sideways / down into the feeder",
+    "magazine": "ammo-box blocks (same look and joins as the ammo box), all connected face to face and touching the feeder on any face; outside the 3x3 beside / around the loader, or anywhere behind it (z >= 4, the 3x3 there included; user 11-17: top, sides or back). Any shape and number of layers; 4 standard shells each; shells slide sideways / down into the feeder",
     "mount_adapter": "optional, one: cell (0,-2,z), z 0..3, under the loader's bottom-centre column. Needed only on a CBC cannon_mount: CBC assembles the block at mount + 2 and pitches the contraption about that block's centre, so the mount goes at (0,-4,z) with (0,-3,z) empty for CBC's own turntable / yoke, whose arms (x -2..0 / 16..18 px) grip the adapter like a 1-wide CBC cannon block. Pivot = 2 blocks below the bore axis, the gun's bottom 0.5 above it"
   },
   "world_blocks (not part of the gun)": {

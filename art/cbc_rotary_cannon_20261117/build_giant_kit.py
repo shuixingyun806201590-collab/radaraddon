@@ -1523,7 +1523,8 @@ def main():
             'v5_drive_3x3x2_own_barrels.png', 'v6_axis_aligned_no_shells.png',
             'realgame_showcase.mp4', 'realgame_showcase_frames.png',          # recorded by tools/ai/rotary/realgame/giant
             'ingame_p1_test.mp4', 'ingame_p1_test.png',                       # ROT-2b real code, tools/ai/rotary/realgame/giantimpl
-            'ingame_p2_mount.mp4', 'ingame_p2_mount.png'}                     # ROT-2b P2 on a CBC cannon mount (GIANT_MOUNT=1)
+            'ingame_p2_mount.mp4', 'ingame_p2_mount.png',                     # ROT-2b P2 on a CBC cannon mount (GIANT_MOUNT=1)
+            'ingame_magazine_side_back.mp4', 'ingame_magazine_side_back.png'}  # GIANT_LAYOUT=side_back (user 11-17)
     if not CBCMS_JAR.exists():
         sys.exit(f'CBCMS_JAR not found: {CBCMS_JAR} (set CBCMS_JAR to a cbcmoreshells jar with the single-cannon barrels)')
     if OUT.exists():
