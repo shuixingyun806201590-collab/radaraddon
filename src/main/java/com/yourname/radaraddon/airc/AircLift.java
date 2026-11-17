@@ -13,7 +13,7 @@ public final class AircLift {
 	public int solved;
 	/** How many pools' own water the last call had to cut out for itself (none when it was given it). */
 	public int cut;
-	/** How many dry pools the last call took whole, lying wholly under the sea. */
+	/** How many pools the last call took whole, lying wholly under the sea. */
 	public int whollyUnder;
 	/** Of the topology last seen: every pool's box (x0 y0 z0 x1 y1 z1) and its whole first moments. */
 	private AircTopology prepared;
@@ -86,7 +86,8 @@ public final class AircLift {
 			// cutting every one of them at the sea's plane was nearly all this cost.)
 			int o = 6 * q;
 			if (ux * (ux >= 0 ? bx[o] : bx[o + 3]) + uy * (uy >= 0 ? bx[o + 1] : bx[o + 4]) + uz * (uz >= 0 ? bx[o + 2] : bx[o + 5]) >= plane) continue;
-			if (!(w > 0) && ux * (ux >= 0 ? bx[o + 3] : bx[o]) + uy * (uy >= 0 ? bx[o + 4] : bx[o + 1]) + uz * (uz >= 0 ? bx[o + 5] : bx[o + 2]) <= plane) {
+			boolean under = ux * (ux >= 0 ? bx[o + 3] : bx[o]) + uy * (uy >= 0 ? bx[o + 4] : bx[o + 1]) + uz * (uz >= 0 ? bx[o + 5] : bx[o + 2]) <= plane;
+			if (under && !(w > 0)) {
 				vol += full;
 				mx += fm[3 * q];
 				my += fm[3 * q + 1];
@@ -105,7 +106,16 @@ public final class AircLift {
 				// without this the difference below comes out not above nought and the pool is passed over all the same.)
 				if (eta >= plane) continue;
 			}
-			below(t, q, p, plane, sea);
+			if (under) {
+				// (a wet pool wholly under the sea: its part under the sea is all of it, known beforehand too. Most of a ship's
+				// rooms lie under her waterline; only those the waterline runs through are cut.)
+				sea[AircClip.VOL] = full;
+				sea[AircClip.MX] = fm[3 * q];
+				sea[AircClip.MY] = fm[3 * q + 1];
+				sea[AircClip.MZ] = fm[3 * q + 2];
+				sea[AircClip.AREA] = 0;
+				whollyUnder++;
+			} else below(t, q, p, plane, sea);
 			if (!(sea[AircClip.VOL] > 0)) continue;
 			if (!(w > 0)) own[AircClip.VOL] = own[AircClip.MX] = own[AircClip.MY] = own[AircClip.MZ] = 0;
 			else if (each != null && level != null && 4 * q + 3 < each.length) {
