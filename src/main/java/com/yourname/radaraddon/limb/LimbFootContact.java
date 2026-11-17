@@ -1,0 +1,84 @@
+package com.yourname.radaraddon.limb;
+
+/**
+ * LIMB-3 (user 11-17 「组装成一个vs实体 然后做一个测试的四足步行机 看能否行走」): one foot on the ground, one physics step.
+ * The foot is a sphere (centre p, radius r, world frame) moving at v; the ground under it is flat at height h.
+ * <ul>
+ *   <li>Normal: penetration d = h − (p<sub>y</sub> − r); N = k·d − c·v<sub>y</sub>, never pulling, at most
+ *       {@code maxN}. k from the static load (sag {@link #SAG}).</li>
+ *   <li>Friction: a velocity constraint toward the foot standing still plus a soft spring to where it first touched
+ *       (the anchor, world x / z): F<sub>t</sub> = −κ<sub>v</sub>·m<sub>t</sub>/dt·v − κ<sub>p</sub>·m<sub>t</sub>/dt²·(p − a),
+ *       at most μN; past that the foot slides and the anchor follows it. A planted foot the leg sweeps backward therefore
+ *       pushes its ship forward. Off the ground the anchor is let go.</li>
+ *   <li>Effective masses (m<sub>n</sub> vertical, m<sub>t</sub> sideways) at the foot, {@link #effMass}: the feet hang
+ *       metres below the body's centre of mass, so sideways the body answers with a fraction of its mass (offline walker:
+ *       4 m below a 5 x 2 x 8 block body, 3.5 t of 40 t). Gains set from the whole mass made the roll mode reverse its
+ *       sign every 1/60 s step (feet scuffing sideways at 7 m/s, the body yawing off); the friction gains therefore
+ *       scale with m<sub>t</sub> / dt and the normal damping is capped at half m<sub>n</sub> / dt - the same rule as the
+ *       wheels' (VW-4: friction never reverses the slip within one step).</li>
+ * </ul>
+ * Plain doubles, no game classes: the offline walker test runs exactly this. Top-level class.
+ */
+public final class LimbFootContact {
+	/** Static load sag (m) the normal stiffness is set for, damping ratio, friction coefficient, peak load / static load. */
+	public static final double SAG = 0.05, DAMPING = 1.0, MU = 0.9, PEAK = 2.0, G = 9.81;
+	/** Friction: share of the slip velocity removed per step, share of the anchor offset pulled back per step². */
+	public static final double KAPPA_V = 0.3, KAPPA_P = 0.05;
+
+	private LimbFootContact() {}
+
+	/** {k, c, maxN} for a foot of a body of mass m standing on {@code support} feet. */
+	public static double[] gains(double mass, int support) {
+		int n = Math.max(1, support);
+		double w = mass * G / n, k = w / SAG, c = 2.0 * DAMPING * Math.sqrt(k * mass / n);
+		return new double[] {k, c, PEAK * w};
+	}
+
+	/**
+	 * Effective mass of the body at a point r (from its centre of mass, world) along unit direction (nx, ny, nz):
+	 * 1 / (1/m + (r × n)·I⁻¹(r × n)); {@code invI} world-frame inverse inertia, row major (null = translation only).
+	 */
+	public static double effMass(double mass, double[] invI, double[] r, double nx, double ny, double nz) {
+		double inv = 1.0 / mass;
+		if (invI != null) {
+			double cx = r[1] * nz - r[2] * ny, cy = r[2] * nx - r[0] * nz, cz = r[0] * ny - r[1] * nx;
+			double ix = invI[0] * cx + invI[1] * cy + invI[2] * cz, iy = invI[3] * cx + invI[4] * cy + invI[5] * cz,
+					iz = invI[6] * cx + invI[7] * cy + invI[8] * cz;
+			inv += Math.max(0.0, cx * ix + cy * iy + cz * iz);
+		}
+		return 1.0 / inv;
+	}
+
+	/**
+	 * Force on the body at the foot {fx, fy, fz} (world frame); {@code anchor} {x, z, set (1 / 0)} is the foot's
+	 * friction anchor, kept between steps (updated here). Ground height NaN = no ground under the foot. {@code mN} /
+	 * {@code mT}: effective masses at the foot (vertical / sideways), dt: the physics step (s).
+	 */
+	public static double[] step(double[] p, double[] v, double ground, double radius, double[] gains, double mN, double mT, double dt,
+			double[] anchor) {
+		double d = Double.isFinite(ground) ? ground - (p[1] - radius) : -1.0;
+		if (!(d > 0.0)) {
+			anchor[2] = 0.0;
+			return new double[] {0.0, 0.0, 0.0};
+		}
+		double c = Math.min(gains[1], 0.5 * mN / dt);
+		double n = Math.min(gains[2], Math.max(0.0, gains[0] * d - c * v[1]));
+		if (anchor[2] == 0.0) {
+			anchor[0] = p[0];
+			anchor[1] = p[2];
+			anchor[2] = 1.0;
+		}
+		double cv = KAPPA_V * mT / dt, kp = KAPPA_P * mT / (dt * dt);
+		double fx = -kp * (p[0] - anchor[0]) - cv * v[0], fz = -kp * (p[2] - anchor[1]) - cv * v[2];
+		double ft = Math.hypot(fx, fz), cap = MU * n;
+		if (ft > cap) {
+			// sliding: as much friction as there is, the anchor moves to where that much would hold it
+			double s = ft > 0.0 ? cap / ft : 0.0;
+			fx *= s;
+			fz *= s;
+			anchor[0] = p[0] + (fx + cv * v[0]) / kp;
+			anchor[1] = p[2] + (fz + cv * v[2]) / kp;
+		}
+		return new double[] {fx, n, fz};
+	}
+}

@@ -6,8 +6,10 @@ import com.yourname.radaraddon.crane.rig.CranePartEntity;
 import com.yourname.radaraddon.crane.rig.CraneRigServo;
 import com.yourname.radaraddon.limb.LimbBaseBlock;
 import com.yourname.radaraddon.limb.LimbBaseBlockEntity;
+import com.yourname.radaraddon.limb.LimbGait;
 import com.yourname.radaraddon.limb.LimbHingeBlock;
 import com.yourname.radaraddon.limb.LimbRegistry;
+import com.yourname.radaraddon.limb.LimbWalk;
 import java.io.PrintWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -59,6 +61,10 @@ import org.valkyrienskies.mod.common.assembly.ShipAssemblyKt;
  *   <li>E: hinges placed with their item by a player (on a block's face) and broken (creative: nothing drops;
  *       survival: one item).</li>
  *   <li>F: a 2x2 limb on a real VS ship.</li>
+ *   <li>W (LIMB-3): a test walker - a 5 x 2 x 8 iron body with four legs (1x1 hip and knee, 3 + 3 blocks), front legs
+ *       facing north, hind legs south - made a VS ship lying on its belly, legs assembled, then through the walk
+ *       command's own code (LimbWalk): stand up, trot north, stop, crawl, stop, lie down; the ship's pose sampled
+ *       every client tick (height, tilt, heading, distance). Env LIMB_SCENES=W runs only this.</li>
  * </ul>
  * After every move each block of every part is located with Create's own transform (toGlobalVector) and compared with
  * an independent forward kinematics: rest point x of segment j -> W_j + R_j (x - P_j), P_j = the hinge cube's centre,
@@ -68,6 +74,7 @@ import org.valkyrienskies.mod.common.assembly.ShipAssemblyKt;
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class LimbGameTest {
 	private static final boolean ON = System.getProperty("limb.test") != null;
+	private static final String SCENES = System.getenv().getOrDefault("LIMB_SCENES", "ABCDEFW");
 	private static final Block[] SEG = {Blocks.WHITE_CONCRETE, Blocks.ORANGE_CONCRETE, Blocks.LIME_CONCRETE, Blocks.LIGHT_BLUE_CONCRETE};
 	private static final double TOL = 0.02;
 	private static PrintWriter log;
@@ -535,6 +542,285 @@ public final class LimbGameTest {
 		return new Vec3(w.x, w.y, w.z);
 	}
 
+	// ---- W: the test walker (LIMB-3) --------------------------------------------------------------------------------------------
+
+	private static volatile ServerShip walker;
+	/** Legs LF, RF, LH, RH: index in LIMBS, where built (world), base in the shipyard. */
+	private static final int[] WLEG = new int[4];
+	private static final BlockPos[] WBUILT = new BlockPos[4];
+	private static final BlockPos[] WBASE = new BlockPos[4];
+	private static int wGround;
+	/** Samples {t, x, y, z, tilt deg, heading deg}, one per client tick (server thread writes, the driver reads). */
+	private static final List<double[]> WS = java.util.Collections.synchronizedList(new ArrayList<>());
+	private static volatile String wLast = "";
+
+	private static void buildWalker(ServerLevel level, BlockPos o) {
+		DenseBlockPosSet set = new DenseBlockPosSet();
+		for (int x = 0; x < 5; x++) for (int y = 0; y < 2; y++) for (int z = 0; z < 8; z++) {
+			BlockPos p = o.offset(x, y, z);
+			level.setBlock(p, Blocks.IRON_BLOCK.defaultBlockState(), 3);
+			set.add(p.getX(), p.getY(), p.getZ());
+		}
+		BlockPos[] bases = {o.offset(-1, 1, 1), o.offset(5, 1, 1), o.offset(-1, 1, 6), o.offset(5, 1, 6)};
+		Direction[] f = {Direction.NORTH, Direction.NORTH, Direction.SOUTH, Direction.SOUTH};
+		for (int i = 0; i < 4; i++) {
+			WLEG[i] = build(level, bases[i], f[i], new int[] {1, 1}, new int[] {2, 3}, 0);
+			WBUILT[i] = bases[i];
+			set.add(bases[i].getX(), bases[i].getY(), bases[i].getZ());
+			for (BlockPos p : builtOf(WLEG[i]).keySet()) {
+				set.add(p.getX(), p.getY(), p.getZ());
+			}
+		}
+		walker = ShipAssemblyKt.createNewShipWithBlocks(o.offset(2, 0, 4), set, level);
+		say("walker ship " + walker.getId() + " made: 5x2x8 iron body at " + o.toShortString() + " lying on the ground (y " + wGround
+				+ "), four legs 1x1 hip at 1, knee at 4, foot at 7");
+	}
+
+	private static boolean findWalkerBases(ServerLevel level) {
+		ServerShip s = walker;
+		org.joml.primitives.AABBic box = s == null ? null : s.getShipAABB();
+		if (box == null) {
+			return false;
+		}
+		int found = 0;
+		for (int x = box.minX(); x <= box.maxX(); x++) for (int y = box.minY(); y <= box.maxY(); y++) for (int z = box.minZ(); z <= box.maxZ(); z++) {
+			BlockPos p = new BlockPos(x, y, z);
+			if (level.getBlockEntity(p) instanceof LimbBaseBlockEntity) {
+				Vec3 w = shipToWorld(s, Vec3.atCenterOf(p));
+				for (int i = 0; i < 4; i++) {
+					if (w.distanceTo(Vec3.atCenterOf(WBUILT[i])) < 0.6 && WBASE[i] == null) {
+						WBASE[i] = p;
+						LIMBS.get(WLEG[i])[0] = p;
+						found++;
+					}
+				}
+			}
+		}
+		if (found == 4) {
+			say("walker bases in the shipyard: " + java.util.Arrays.toString(WBASE));
+		}
+		return WBASE[0] != null && WBASE[1] != null && WBASE[2] != null && WBASE[3] != null;
+	}
+
+	private static Vec3 shipToWorld(ServerShip s, Vec3 v) {
+		org.joml.Vector3d w = s.getTransform().getShipToWorld().transformPosition(new org.joml.Vector3d(v.x, v.y, v.z));
+		return new Vec3(w.x, w.y, w.z);
+	}
+
+	/** Server thread: one sample of the walker's pose (centre of mass, tilt, heading). */
+	private static void wSample(double t) {
+		ServerShip s = walker;
+		if (s == null) {
+			return;
+		}
+		org.joml.Vector3dc c = s.getTransform().getPositionInWorld();
+		org.joml.Quaterniondc q = s.getTransform().getShipToWorldRotation();
+		org.joml.Vector3d up = q.transform(new org.joml.Vector3d(0, 1, 0)), fw = q.transform(new org.joml.Vector3d(0, 0, -1));
+		double tilt = Math.toDegrees(Math.acos(Math.max(-1, Math.min(1, up.y))));
+		double heading = Math.toDegrees(Math.atan2(fw.x, -fw.z));
+		WS.add(new double[] {t, c.x(), c.y(), c.z(), tilt, heading});
+		if (c.y() - wGround > 6.0 || c.y() - wGround < 0.5) {
+			// odd sample: everything VS says about the ship at this moment
+			org.joml.Vector3dc ps = s.getTransform().getPositionInShip();
+			say(String.format(Locale.ROOT, "W odd sample t %.2f gt %d: com %s inShip %s prevTick %s velocity %s aabb %s", t,
+					walker == null ? -1 : Minecraft.getInstance().getSingleplayerServer().overworld().getGameTime(), c, ps,
+					s.getPrevTickTransform().getPositionInWorld(), s.getVelocity(), s.getWorldAABB()));
+		}
+		wLast = String.format(Locale.ROOT, "t %.1f com %.2f %.2f %.2f (%.2f above ground) tilt %.1f heading %.1f", t, c.x(), c.y(), c.z(),
+				c.y() - wGround, tilt, heading);
+	}
+
+	/** Samples from t0 to t1: {first, last, max tilt, min height above ground, max height, max |heading|}. */
+	private static double[][] wSpan(double t0, double t1) {
+		double[] first = null, last = null;
+		double maxTilt = 0, minH = 1e9, maxH = -1e9, maxHead = 0;
+		synchronized (WS) {
+			for (double[] r : WS) {
+				if (r[0] < t0 || r[0] > t1) continue;
+				if (first == null) first = r;
+				last = r;
+				maxTilt = Math.max(maxTilt, r[4]);
+				minH = Math.min(minH, r[2] - wGround);
+				maxH = Math.max(maxH, r[2] - wGround);
+				maxHead = Math.max(maxHead, Math.abs(r[5]));
+			}
+		}
+		return first == null ? null : new double[][] {first, last, {maxTilt, minH, maxH, maxHead}};
+	}
+
+	private static void wCamera() {
+		double[] r;
+		synchronized (WS) {
+			r = WS.isEmpty() ? null : WS.get(WS.size() - 1);
+		}
+		if (r != null) {
+			// from the front left, three quarters on: the legs and where it is going
+			camera(r[1] - 13, wGround + 7.5, r[3] - 9, r[1], wGround + 2.5, r[3]);
+		}
+	}
+
+	private static void wLoads(ServerLevel level, String label, boolean expectOn) {
+		int on = 0;
+		StringBuilder sb = new StringBuilder();
+		for (int i = 0; i < 4; i++) {
+			LimbBaseBlockEntity b = be(level, WBASE[i]);
+			double[] l = b == null ? null : b.footLoad();
+			if (l != null && l[0] > 0) on++;
+			sb.append(l == null ? " -" : String.format(Locale.ROOT, " %.0fN", l[0]));
+		}
+		say("W " + label + ": foot loads" + sb);
+		if (expectOn) {
+			check(on == 4, "W " + label + ": all four feet bear weight (" + on + ")");
+		}
+	}
+
+	private static double wT0, wStand, wTrot, wStop1, wCrawl, wStop2, wRelax;
+
+	/** The walker steps (sub 0..); returns false when done. */
+	private static boolean walkerScene(IntegratedServer server, double t, int s) {
+		ServerLevel level = server.overworld();
+		if (s >= 2) {
+			server.execute(() -> wSample(t));
+			wCamera();
+		}
+		switch (s) {
+			case 0 -> {
+				server.execute(() -> {
+					wGround = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, 80, 0);
+					buildWalker(level, new BlockPos(80, wGround, 0));
+				});
+				camera(80 - 11, wGround + 7.5, -6, 82, wGround + 1.5, 3);
+				wT0 = t;
+			}
+			case 1 -> {
+				if (!wait(t, 3.0)) return true;
+				server.execute(() -> {
+					check(findWalkerBases(level), "W the four leg bases found on the ship");
+					for (int i = 0; i < 4; i++) if (WBASE[i] != null) toggle(server, WLEG[i]);
+				});
+			}
+			case 2 -> {
+				if (!wait(t, 2.0)) return true;
+				shot("W-01-lying");
+				server.execute(() -> {
+					int legs = 0;
+					for (int i = 0; i < 4; i++) {
+						LimbBaseBlockEntity b = be(level, WBASE[i]);
+						if (b != null && b.assembled() && b.leg() != null) legs++;
+					}
+					check(legs == 4, "W four legs assembled on the ship (" + legs + ")");
+					check(LimbWalk.legs(level, WBASE[0]).size() == 4, "W the walk command finds the four legs from one base");
+					say("W " + wLast);
+					say("W stand: " + LimbWalk.stand(level, WBASE[0]));
+				});
+				wStand = t;
+			}
+			case 3 -> {
+				if (!wait(t, 8.0)) return true;
+				server.execute(() -> {
+					double[][] sp = wSpan(wStand + 6.0, wStand + 8.0), all = wSpan(wStand, wStand + 8.0);
+					say("W standing: " + wLast);
+					check(sp != null && Math.abs(sp[1][2] - wGround - 5.0) < 0.5 && sp[2][0] < 4.0,
+							String.format(Locale.ROOT, "W stood up: centre of mass %.2f above ground (5.0 expected), tilt %.1f", sp == null ? -1 : sp[1][2] - wGround,
+									sp == null ? -1 : sp[2][0]));
+					check(all != null && all[2][2] < 5.6, String.format(Locale.ROOT, "W not flung up while rising (highest %.2f above ground)", all == null ? -1 : all[2][2]));
+					wLoads(level, "standing", true);
+				});
+				shot("W-02-standing");
+			}
+			case 4 -> {
+				if (!wait(t, 0.5)) return true;
+				server.execute(() -> say("W walk: " + LimbWalk.walk(level, WBASE[0], 0.8, LimbGait.TROT)));
+				wTrot = t;
+			}
+			case 5 -> {
+				if (!wait(t, 8.0)) return true;
+				shot("W-03-trot");
+			}
+			case 6 -> {
+				if (!wait(t, 6.0)) return true;
+				shot("W-04-trot");
+			}
+			case 7 -> {
+				if (!wait(t, 8.0)) return true;
+				server.execute(() -> {
+					double[][] sp = wSpan(wTrot, wTrot + 22.0);
+					double north = sp == null ? 0 : sp[0][3] - sp[1][3], east = sp == null ? 0 : sp[1][1] - sp[0][1];
+					say(String.format(Locale.ROOT, "W trot 22 s: %.2f m north, %.2f m east, max tilt %.1f, height %.2f..%.2f, max heading %.1f", north, east,
+							sp == null ? -1 : sp[2][0], sp == null ? -1 : sp[2][1], sp == null ? -1 : sp[2][2], sp == null ? -1 : sp[2][3]));
+					check(north > 6.0, String.format(Locale.ROOT, "W trot: walked north (%.2f m in 22 s at 0.8 m/s asked)", north));
+					check(sp != null && sp[2][0] < 10.0 && sp[2][1] > 3.5, "W trot: stays up and level (tilt < 10, centre above 3.5)");
+					check(sp != null && Math.abs(east) < 0.2 * Math.max(1, north) + 1.0 && sp[2][3] < 20.0, "W trot: goes straight (drift, heading)");
+					wLoads(level, "trotting", false);
+					say("W stop: " + LimbWalk.stop(level, WBASE[0]));
+				});
+				wStop1 = t;
+			}
+			case 8 -> {
+				if (!wait(t, 5.0)) return true;
+				server.execute(() -> {
+					double[][] sp = wSpan(wStop1 + 4.0, wStop1 + 5.0);
+					double moved = sp == null ? 99 : Math.hypot(sp[1][1] - sp[0][1], sp[1][3] - sp[0][3]);
+					check(moved < 0.15 && sp[2][0] < 5.0, String.format(Locale.ROOT, "W stopped and stands (%.2f m in the last second)", moved));
+					boolean standing = true;
+					for (int i = 0; i < 4; i++) {
+						LimbBaseBlockEntity b = be(level, WBASE[i]);
+						standing &= b != null && b.gait() == LimbGait.STAND && !b.walking();
+					}
+					check(standing, "W every leg back to standing after the stop");
+					wLoads(level, "stopped", true);
+				});
+				clientMatches(server, WBASE[0], "W stopped (client = server)");
+				shot("W-05-stopped");
+			}
+			case 9 -> {
+				if (!wait(t, 0.5)) return true;
+				server.execute(() -> say("W crawl: " + LimbWalk.walk(level, WBASE[0], 0.5, LimbGait.CRAWL)));
+				wCrawl = t;
+			}
+			case 10 -> {
+				if (!wait(t, 10.0)) return true;
+				shot("W-06-crawl");
+			}
+			case 11 -> {
+				if (!wait(t, 8.0)) return true;
+				server.execute(() -> {
+					double[][] sp = wSpan(wCrawl, wCrawl + 18.0);
+					double north = sp == null ? 0 : sp[0][3] - sp[1][3];
+					say(String.format(Locale.ROOT, "W crawl 18 s: %.2f m north, max tilt %.1f, height %.2f..%.2f", north, sp == null ? -1 : sp[2][0],
+							sp == null ? -1 : sp[2][1], sp == null ? -1 : sp[2][2]));
+					check(north > 3.0 && sp[2][0] < 10.0 && sp[2][1] > 3.5, String.format(Locale.ROOT, "W crawl: walked north, up and level (%.2f m)", north));
+					say("W stop: " + LimbWalk.stop(level, WBASE[0]));
+				});
+				wStop2 = t;
+			}
+			case 12 -> {
+				if (!wait(t, 5.0)) return true;
+				server.execute(() -> say("W relax: " + LimbWalk.relax(level, WBASE[0])));
+				wRelax = t;
+			}
+			case 13 -> {
+				if (!wait(t, 8.0)) return true;
+				server.execute(() -> {
+					double[][] sp = wSpan(wRelax + 7.0, wRelax + 8.0);
+					boolean off = true;
+					for (int i = 0; i < 4; i++) {
+						LimbBaseBlockEntity b = be(level, WBASE[i]);
+						off &= b != null && !b.feet();
+					}
+					say("W relaxed: " + wLast);
+					check(sp != null && sp[1][2] - wGround < 1.6 && sp[2][0] < 5.0 && off,
+							String.format(Locale.ROOT, "W lay down on its belly, feet off (centre %.2f above ground)", sp == null ? -1 : sp[1][2] - wGround));
+				});
+				shot("W-07-lying-again");
+			}
+			default -> {
+				return false;
+			}
+		}
+		return true;
+	}
+
 	// ---- the run ---------------------------------------------------------------------------------------------------------------
 
 	/** Waits until {@code t} reaches the next mark, then sets the one after: {@code wait(t, 2)} = 2 s after the last step. */
@@ -706,6 +992,11 @@ public final class LimbGameTest {
 			ServerLevel level = server.overworld();
 			switch (step) {
 				case 0 -> {
+					if (SCENES.equals("W")) {
+						step = 12;
+						sub = 0;
+						return;
+					}
 					// build everything once
 					server.execute(() -> {
 						ground = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, 0, 0);
@@ -903,6 +1194,15 @@ public final class LimbGameTest {
 					server.execute(() -> restored(level, shipLimb, shipBase, "F ship put back"));
 					shot("F-ship-put-back");
 					step++;
+					sub = 0;
+				}
+				case 12 -> {
+					if (!SCENES.contains("W") || !walkerScene(server, t, sub)) {
+						sub = 0;
+						step++;
+					} else if (nextAt < 0) {
+						sub++;
+					}
 				}
 				default -> {
 					if (!wait(t, 1.0)) return;

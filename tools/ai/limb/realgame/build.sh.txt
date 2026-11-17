@@ -15,6 +15,46 @@ cp $HERE/RadarAddonMod.java.txt $P/RadarAddonMod.java
 cp $HERE/RadarAddonContraptionTypes.java.txt $P/bread/cannon/RadarAddonContraptionTypes.java
 for n in CraneBaseBlockEntity CraneRigProbeLog; do cp $HERE/$n.java.txt $P/crane/rig/$n.java; done
 cp $HERE/VS2ReflectionHelper.java.txt $P/vs2/VS2ReflectionHelper.java
+cp $HERE/VsPhysics.java.txt $P/vs2/VsPhysics.java
+# VsWheelInducer: only the real class's static helpers the walker's feet use (copied out of the source, nothing else)
+python3 - "$J/vs2/VsWheelInducer.java" "$P/vs2/VsWheelInducer.java" <<'PY'
+import re, sys
+src = open(sys.argv[1], encoding="utf-8").read()
+def method(sig):
+    i = src.index(sig)
+    i = src.rfind("\n\n", 0, i) + 2           # with its javadoc / annotations
+    depth, j = 0, src.index("{", src.index(sig))
+    while True:
+        depth += {"{": 1, "}": -1}.get(src[j], 0)
+        j += 1
+        if depth == 0:
+            return src[i:j] + "\n\n"
+body = "".join(method(s) for s in ("static double[] invInertia(", "static double physicsDt(", "static Vector3dc[] kinematics(",
+                                    "private static Method[] resolveKinematics(", "static double massOf(", "private static void logOnce("))
+body = body.replace("WheelTuning.PHYS_DT", "(1.0 / 60.0)")
+open(sys.argv[2], "w", encoding="utf-8").write("""package com.yourname.radaraddon.vs2;
+
+import java.lang.reflect.Method;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
+import javax.annotation.Nullable;
+import org.joml.Matrix3d;
+import org.joml.Matrix3dc;
+import org.joml.Vector3dc;
+import org.valkyrienskies.core.api.ships.PhysShip;
+
+/** Self-test stand-in: the real VsWheelInducer's static helpers (extracted by build.sh), no wheels. */
+public final class VsWheelInducer {
+	private static final Map<Class<?>, Method[]> KINEMATICS = new ConcurrentHashMap<>();
+	private static final AtomicLong ERRORS = new AtomicLong();
+	private static volatile double physDt = 1.0 / 60.0;
+	private static volatile long physDtRead = Long.MIN_VALUE;
+
+	private VsWheelInducer() {}
+
+""" + body + "}\n")
+PY
 cp $HERE/CraneRigRenderer.java.txt $P/client/CraneRigRenderer.java
 for n in LimbClientSetup LimbGameTest; do cp $HERE/$n.java.txt $P/selftest/$n.java; done
 # CraneRigSpike: the real Params class and warnOnce, without its command / ticking
@@ -45,7 +85,8 @@ public final class CraneRigSpike {
 }
 """)
 PY
-REAL="$J/limb/*.java $J/crane/rig/CranePartEntity.java $J/crane/rig/CranePartOwner.java $J/crane/rig/CranePartContraption.java
+REAL="$J/limb/*.java $J/vs2/VsFootInducer.java $J/vs2/ReflectCache.java $J/vehicle/wheel/WheelLevelProbe.java
+ $J/vehicle/wheel/WheelHeightProbe.java $J/world/LoadedBlocks.java $J/crane/rig/CranePartEntity.java $J/crane/rig/CranePartOwner.java $J/crane/rig/CranePartContraption.java
  $J/crane/rig/CranePartLighter.java $J/crane/rig/CraneRigLightMath.java $J/crane/rig/CraneRigServo.java $J/crane/rig/CraneRigFollow.java
  $J/crane/rig/CraneRigMath.java $J/crane/rig/CraneRigLayout.java $J/crane/CraneHoistMath.java $J/crane/TelescopicBoomMath.java
  $J/client/CranePartRenderer.java $J/client/FlwLightVolumeMove.java"

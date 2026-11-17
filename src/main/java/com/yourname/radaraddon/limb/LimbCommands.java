@@ -3,6 +3,7 @@ package com.yourname.radaraddon.limb;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.yourname.radaraddon.crane.rig.CraneRigServo;
@@ -11,6 +12,7 @@ import javax.annotation.Nullable;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -26,6 +28,9 @@ import net.minecraftforge.fml.common.Mod;
  *   <li>{@code joint <j> <pitch> [yaw]} - one joint (0 = the one nearest the base), degrees;</li>
  *   <li>{@code all <pitch> [yaw]} - every joint;</li>
  *   <li>{@code speed <deg/s>} - every joint's speed.</li>
+ *   <li>LIMB-3 test walker, every leg on the looked-at base's VS ship ({@link LimbWalk}): {@code stand},
+ *       {@code walk <m/s> [trot|crawl]} (toward where the looked-at base faces), {@code stop}, {@code relax} (lie down,
+ *       feet off), {@code legs} (each leg's gait and load).</li>
  * </ul>
  * Operators only. Top-level class.
  */
@@ -53,7 +58,17 @@ public final class LimbCommands {
 								.then(Commands.argument("yaw", DoubleArgumentType.doubleArg(-180.0, 180.0))
 										.executes(c -> all(c, DoubleArgumentType.getDouble(c, "yaw"))))))
 				.then(Commands.literal("speed")
-						.then(Commands.argument("dps", DoubleArgumentType.doubleArg(0.0, 360.0)).executes(LimbCommands::speed))));
+						.then(Commands.argument("dps", DoubleArgumentType.doubleArg(0.0, 360.0)).executes(LimbCommands::speed)))
+				.then(Commands.literal("stand").executes(c -> walker(c, "stand")))
+				.then(Commands.literal("stop").executes(c -> walker(c, "stop")))
+				.then(Commands.literal("relax").executes(c -> walker(c, "relax")))
+				.then(Commands.literal("legs").executes(c -> walker(c, "legs")))
+				.then(Commands.literal("walk")
+						.then(Commands.argument("mps", DoubleArgumentType.doubleArg(0.05, 5.0))
+								.executes(c -> walker(c, "trot"))
+								.then(Commands.argument("pattern", StringArgumentType.word())
+										.suggests((c, b) -> b.suggest("trot").suggest("crawl").buildFuture())
+										.executes(c -> walker(c, StringArgumentType.getString(c, "pattern")))))));
 	}
 
 	@Nullable
@@ -107,6 +122,25 @@ public final class LimbCommands {
 			return 0;
 		}
 		return joints(c);
+	}
+
+	/** LIMB-3: the walker commands (every leg of the looked-at base's ship). */
+	static int walker(CommandContext<CommandSourceStack> c, String what) throws CommandSyntaxException {
+		LimbBaseBlockEntity base = lookedAt(c);
+		if (base == null || !(base.getLevel() instanceof ServerLevel level)) {
+			return 0;
+		}
+		String text = switch (what) {
+			case "stand" -> LimbWalk.stand(level, base.getBlockPos());
+			case "stop" -> LimbWalk.stop(level, base.getBlockPos());
+			case "relax" -> LimbWalk.relax(level, base.getBlockPos());
+			case "legs" -> LimbWalk.status(level, base.getBlockPos());
+			case "trot", "crawl" -> LimbWalk.walk(level, base.getBlockPos(), DoubleArgumentType.getDouble(c, "mps"),
+					"crawl".equals(what) ? LimbGait.CRAWL : LimbGait.TROT);
+			default -> "[limb] unknown pattern '" + what + "': trot or crawl";
+		};
+		c.getSource().sendSuccess(() -> Component.literal(text), false);
+		return 1;
 	}
 
 	static int speed(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {

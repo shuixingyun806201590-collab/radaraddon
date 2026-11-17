@@ -105,7 +105,9 @@ public final class LimbAssembler {
 		}
 		LOG.info("[limb] assembled at {} facing {}: {} hinges (slice/size {}), fixed cells {}", base.toShortString(), facing.getName(),
 				parts.size(), sizes, chain.fixed.length);
-		return new LimbAssembly(parts, chain.hinges, msg("assembled", parts.size()));
+		int last = chain.cells.size() - 1;
+		int[] foot = last < 0 ? null : LimbLeg.footCell(chain.cells.get(last), chain.hinges[last]);
+		return new LimbAssembly(parts, chain.hinges, foot, msg("assembled", parts.size()));
 	}
 
 	/**
@@ -149,6 +151,6 @@ public final class LimbAssembler {
 			e.disassemble();
 		}
 		LOG.info("[limb] put back at {}: {} parts{}", base.toShortString(), present.length, force ? " (base broken)" : "");
-		return new LimbAssembly(List.of(), new int[0][], msg("disassembled"));
+		return new LimbAssembly(List.of(), new int[0][], null, msg("disassembled"));
 	}
 }

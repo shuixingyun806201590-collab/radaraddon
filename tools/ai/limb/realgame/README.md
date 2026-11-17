@@ -12,13 +12,14 @@
 | `RadarAddonContraptionTypes.java.txt` | 只注册 `crane_part` 结构类型 |
 | `CraneBaseBlockEntity.java.txt` | 吊机底座替身：测试世界里没有吊机，`bind` 永远 false |
 | `CraneRigProbeLog.java.txt` | 探针日志替身（关） |
-| `VS2ReflectionHelper.java.txt` | 只有 `isLiveMinecraftLevel`（照抄真类） |
+| `VS2ReflectionHelper.java.txt` | `isLiveMinecraftLevel`（照抄真类）；步行机脚掌用的 `asLoadedServerShip`（VS 自己的 API） |
+| `VsPhysics.java.txt` | LIMB-3：肢体用到的几个方法（`shipAt`、`pointToWorld` 模拟变换、`localBounds`、`shipId`、`footController`），用 VS 自己的 API；测试世界无 QoS，`wake` 空操作 |
 | `CraneRigRenderer.java.txt` | 真类对“没有吊机底座列着的部件”就是什么都不画；替身同 |
 | `LimbClientSetup.java.txt` | 照真 `ClientSetup` 给 `crane_part` 注册 `CranePartRenderer` |
 | `LimbGameTest.java.txt` | 驱动（`-Dlimb.test=1`），见下 |
 | `build.sh.txt` / `run.sh.txt` / `mods.toml.txt` | 编译打包改名 / 跑一轮出结论 / 模组清单 |
 
-`CraneRigSpike` 由 `build.sh` 从真源码抽出 `Params` 类和 `warnOnce` 生成。
+`CraneRigSpike` 由 `build.sh` 从真源码抽出 `Params` 类和 `warnOnce` 生成；`VsWheelInducer` 同样只抽出真类里脚掌用的静态助手（`kinematics`、`massOf`、`invInertia`、`physicsDt`）。真 `VsFootInducer`、`ReflectCache`、`WheelLevelProbe`、`LoadedBlocks` 原样编进来。
 
 ## 一次性准备（工作目录 `$RG`）
 
@@ -34,7 +35,7 @@ RG=... CP=$RG/cp.txt bash tools/ai/limb/realgame/build.sh.txt
 RG=... bash tools/ai/limb/realgame/run.sh.txt
 ```
 
-一轮约 3 分钟（进世界 60–90 秒，场景约 55 秒）。工具调用超时给 ≥ 9 分钟。结果：`$RG/game/limb-test.log`、`$RG/game/screenshots/`。
+一轮约 4 分钟（进世界 60–90 秒，场景 A–F 约 55 秒，W 约 75 秒）。工具调用超时给 ≥ 9 分钟。结果：`$RG/game/limb-test.log`、`$RG/game/screenshots/`。`LIMB_SCENES=W` 只跑步行机；`LIMB_TIMEOUT` 改超时（秒）。录演示视频：游戏跑在自己起的 `Xvfb :99` 上，`ffmpeg -f x11grab -i :99` 录屏（真客户端画面）。
 
 ## 驱动做什么、判据
 
@@ -44,7 +45,8 @@ RG=... bash tools/ai/limb/realgame/run.sh.txt
 - B / C / D：2x2（朝东）、3x3（朝北）、5x5（朝东）各三节：抬 45、下弯 60、左右偏 20、各关节不同角度、弯着放回（5x5 改为弯着拆底座）。
 - E：用物品把铰链放到石块侧面（朝向 / 首层 / 每格编号），生存拆（掉 1 个）、创造拆（不掉），3x3 里爆炸（整块没、最多 1 个）。
 - F：一条真 VS 船上的 2x2 肢体：组装、弯曲、放回。
+- W（LIMB-3）：测试步行机。5×2×8 铁块车体，四角各一条腿（1x1 髋在 1、膝在 4、脚在 7；前腿朝北、后腿朝南），趴在地上做成 VS 船，组装四条腿，经 `LimbWalk`（指令同一套）：`stand` → 小跑 0.8 m/s 22 s → `stop` → 爬行 0.5 m/s 18 s → `stop` → `relax`。每个客户端 tick 采船的真位姿。判据：站高（质心离地 5.0 ± 0.5）、起身不被抛起（< 5.6）、四脚都承重、小跑向北 > 6 m 且倾斜 < 10°、走直、停下后 1 s 内不动且四腿回站立、客户端部件 = 服务端、爬行 > 3 m、趴回地面（质心 < 1.6）且脚掌撤力。
 
 每一步：伺服到位；每个动块用 Create 自己的变换（`toGlobalVector`）求出的位置，与独立写的正运动学逐块比较（静止点 x → W_j + R_j (x − P_j)，P_j = 铰链立方体中心，旋转矩阵按“+俯仰抬起、+偏航向右”，容差 0.02 格）；客户端部件与服务端逐个比位置和转角；放回后每格方块与搭建时相同、无残留部件。
 
-通过：`LIMB_TEST done: N pass, 0 fail` 且 `GL errors: 0`（11-16：220 项）；再看截图（着色、形状、轮毂）。一轮约 4 分钟。
+通过：`LIMB_TEST done: N pass, 0 fail`、`GL errors: 0`、`foot physics errors: 0`（11-16：220 项；11-17 加 W：235 项）；再看截图（着色、形状、轮毂、步行机姿态）。

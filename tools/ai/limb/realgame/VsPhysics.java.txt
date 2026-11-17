@@ -1,0 +1,63 @@
+package com.yourname.radaraddon.vs2;
+
+import javax.annotation.Nullable;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import org.valkyrienskies.core.api.ships.Ship;
+import org.valkyrienskies.mod.common.VSGameUtilsKt;
+
+/**
+ * Self-test stand-in: the VsPhysics methods the limb uses, on VS's own API instead of the real class's reflection
+ * (same meaning: the loaded ship first, the simulation transform, the shipyard box). No QoS in the test world: wake does
+ * nothing. footController / footControllerIfPresent are the real ones' one-liners.
+ */
+public final class VsPhysics {
+	private VsPhysics() {}
+
+	@Nullable
+	public static Object shipAt(Level level, BlockPos pos) {
+		if (level == null || pos == null) {
+			return null;
+		}
+		Ship loaded = VSGameUtilsKt.getShipObjectManagingPos(level, pos);
+		return loaded != null ? loaded : VSGameUtilsKt.getShipManagingPos(level, pos);
+	}
+
+	public static long shipId(@Nullable Object ship) {
+		return ship instanceof Ship s ? s.getId() : 0L;
+	}
+
+	@Nullable
+	public static Vec3 pointToWorld(Object ship, Vec3 local, boolean render) {
+		if (!(ship instanceof Ship s) || local == null) {
+			return null;
+		}
+		org.joml.Vector3d w = s.getTransform().getShipToWorld().transformPosition(new org.joml.Vector3d(local.x, local.y, local.z));
+		return new Vec3(w.x, w.y, w.z);
+	}
+
+	@Nullable
+	public static AABB localBounds(Object ship) {
+		if (!(ship instanceof Ship s) || s.getShipAABB() == null) {
+			return null;
+		}
+		org.joml.primitives.AABBic b = s.getShipAABB();
+		return new AABB(b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ());
+	}
+
+	public static boolean wake(@Nullable Object ship) {
+		return ship != null;
+	}
+
+	@Nullable
+	public static VsFootInducer footController(@Nullable Object ship) {
+		return VsFootInducer.getOrCreate(ship);
+	}
+
+	@Nullable
+	public static VsFootInducer footControllerIfPresent(@Nullable Object ship) {
+		return VsFootInducer.peek(ship);
+	}
+}
