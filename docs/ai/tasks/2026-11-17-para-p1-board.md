@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：审卡“修后可开工”，K1–K15 已改进卡（`修订 1`），待 Fable 复核 K1–K4
+- 状态：可开工（Fable 复核 K1–K4 ✓，§8.6；N1–N3 文字更正已改，代码审查时核）
 - 来源：策划卡 [PL-021](../plans/PL-021-paratrooper-npc-20261117.md)（7.0–7.4 已拍板：D-A2 另做兵种、D-A5 全用指令、D-A6 外观自己画、D-A7 无玩家上限、D-A11 走不进不上机只提示、D-A12 机舱内载体 + 走路动画）；小样 [PA-0](2026-11-17-para-p0-spike.md)、技术卡 [TK-019](../../../工作经验/tech/TK-019-npc-walk-on-vs-hull.md)
 - 执行：CREW 会话（Claude Opus 5.5 / 高）；允许替代：无
 - 准入：推送 GitHub ✅；TK-017 容器真 Forge 47.2.0 + VS 2.3.0-beta.10 + Create 0.5.1.j ✅（测试模组）；整模组编译 ❌ → Grok
@@ -40,7 +40,7 @@
 - `ParatrooperEntity extends PathfinderMob`（`radaraddon:paratrooper`，新 ID）：保存 `ParaOwner`（下指令的玩家 UUID）、`ParaState`（IDLE / FOLLOW / BOARDING / SEATED，可选键）；出生时胸甲栏放 T-5（`parachute` 物品，**不掉落**，R16）；目标：跟随主人、登机 / 下机目标；坐运兵座时的环境伤害免疫已由 P1 覆盖（`CrewEvents.onAttack`）；骑载体时由 `ParaEvents` 的 `LivingAttackEvent` 用同一张表 `CrewRules.immuneWhileSeated`（K11）。
 - `ParaCarrierEntity`（`radaraddon:para_carrier`，新 ID）：不可见、无碰撞、**存档**（K1：原版只写根载具，乘客嵌在根里；载体不存 = 伞兵消失），存可选键 `ParaLastWorld`（最后已知世界点）；读入后找不到它的登机单 → 第一刻按 3.2-6 回落再丢弃（船不在 → 落 `ParaLastWorld`）。在船坞坐标移动，也可以在机身格之外的船坞坐标（外站点）；每刻由 `ParaCarrierTicker`（服务端刻 END）沿路线 `setPos`，每进下一格前重读该格与门（K6）；乘客 = 一名伞兵；重写 `getDismountLocationForPassenger` 返回世界点（外站点或 `ParaLastWorld`，过 `CrewRules.inWorld`），照 `CrewSeatEntity:151`（K4）；把“当前动作”（走 / 爬梯 / 站）写进实体同步数据给客户端。
 - `ParaBoarding`（MC 胶水）：选飞机、分座（只认 `getBlock() == TROOP_SEAT`，不按角色认；分到后调现有 `CrewSeatBlockEntity.reserve` 预约，登机期间续期，所有结束路径释放，K3）、两段登机（世界真走 → 载体）、开门、下机、失败提示。登机单、载体表、路线快照按船号存，删船 / 回池 / 拆回方块 / 停服 / 换档同时清（K4、K6）。
-- `ParaEvents`：骑载体免疫（K11）；挂 P1 已有的删船监听与 `GroundShipReset.pooled`（K4）；停服清表。
+- `ParaEvents`：骑载体免疫（K11）；照 P1（`CrewContent:38–39`）在 `FMLCommonSetupEvent` 注册 `VsPhysics.onShipDeleting` / `onShipPooled`，回池回调排队到刻 END 处理，不改 `GroundShipReset`（K4、N3）；停服清表。
 - `ParaCommands`：`/radar_para spawn <n>`、`board`、`unboard`、`status`、`clear`（权限 2）。
 - `ParaContent`：注册 `paratrooper`、`para_carrier`、方块 `troop_seat`（= `new CrewSeatBlock(ROLE_OTHER)` 的新实例 + 新长椅模型），在**自己的**方块注册回调里注册（Forge 先发完所有方块注册再发方块实体注册，K13）；方块实体沿用 `crew_seat` 类型：P1 的 `SEAT_BE = BlockEntityType.Builder.of(CrewSeatBlockEntity::new, SEAT_DRIVER, SEAT_GUNNER, SEAT_COMMANDER)`（`CrewContent:66`）有效方块表写死，不在表里的方块放不下方块实体 → 这一行**追加** `ParaContent.TROOP_SEAT` 实参（ID 不变；这是对 `crew/*` 唯一允许的改动）。
 - `para.client.ParatrooperModel`（人形骨架 + 钢盔 / 网罩 / 口袋 / 绑腿，128x64 自画贴图，脚本 `tools/ai/para/gen_paratrooper_texture.py`）、`ParatrooperRenderer`（村民头层沿用 `CrewVillagerHeadLayer` 的做法、`T5PackHumanoidLayer`、骑 `ParaCarrierEntity` 时按载体动作播放走路 / 爬梯，不用骑乘坐姿）、`ParaCarrierRenderer`（不画）。
@@ -48,14 +48,14 @@
 0. 坐标：玩家与伞兵位置一律经 `CrewSeats.worldPos` 换世界点并过 `inWorld`（主人坐在船上座椅时坐标在船坞，K10）；BOARDING / SEATED / 骑载体期间屏蔽跟随与远距瞬移（`FOLLOW_TELEPORT`，R17）；主人下线 / 换维度 → 释放该主人全部登机单（伞兵按 3.2-6 回落）。
 1. `board`：在玩家世界点周围 64 格找有空运兵座的船（`VsPhysics.shipAt` + 船坞框内 `getBlock() == TROOP_SEAT` 的座位 BE，只读已加载）；一次 `board` 每条船拍**一份**快照，全班共用；路线搜索分刻做（每刻 ≤ `ParaRules.ROUTES_PER_TICK` 条，K6）。分座 = 本机未被预约的空运兵座，**最里面的座位先发车**（按路线长度降序，K7）；分到即 `reserve`，登机期间每 200 t 续期。
 2. 世界段（K2，三步，全在刻 END、用当前变换）：
-   a. 原版寻路（`createPath(格, 0)`）只走到船包围盒外 ≥ `APPROACH_MARGIN` 的绕行点（角点序列照 `CrewApproach.candidates`，不穿船体）；
+   a. 原版寻路（`createPath(格, 0)`）只走到船包围盒外 ≥ `APPROACH_MARGIN` 的绕行点：加宽包围盒的**四个角**，由 para 自己的纯函数 `ParaDetour` 给出“当前所在边 → 沿最近方向经过的角序列 → 对准入口的边”（不用 `CrewApproach.candidates`：它返回四条边的中点，相邻中点连线斜切船体，N2）；有纯测试与一条变异；
    b. 到对准入口的绕行点后，用自己的直线转向（PA-0 steer 做法，方向刻 END 算）走到外站点；
    c. 同一入口的等待点沿外法线错开（第 k 人在外站点外 1.5·k 格），前一人上载体后下一人再进站点（K7）。
    到外站点 ≤ 1.0 格算到。机身 > 1 m/s → 等待，等待**不计入**世界段 30 s 时限（K9）。登机梯：外站点在梯脚，b 步沿梯中线逐点真走到平台（踏板每级 ≤ 0.32）。
 3. 机身段：在**外站点**（船本地 → 船坞坐标）生成载体，伞兵 `startRiding(载体)`（K8）；载体按 `ShipRoute` 逐格移动，跨门槛也走；前后两载体间隔 ≥ 1.5 格（后车等）；进下一格前重读该格：门 / 活板门关着 → 开（船坞坐标 `setOpen`），过后不关；格子变成不通 → 3.2-4 提示 + 3.2-6 回落（K6）。到梯格按爬梯速度竖直移动。到座位：伞兵 `CrewSeats.sit`；`sit` 失败（被占 / 座位没了）→ 改派本机另一空运兵座（重算路线），没有就按 3.2-6 下机并提示（K3）；成功后丢载体、释放预约。
 4. 失败（D-A11）：找不到有空座的船 / 没有入口 / 路线无解或超节点上限 / 世界段 30 s 未到 / 途中格子堵死 → 不上机，聊天提示原因（“没有可走的门”“第 N 段走不通”），释放预约，伞兵回待命。
 5. `unboard`：起身 → 在座位旁可站格生成载体 → 路线到最近入口的**外站点** → 在外站点下载体（落点由 3.1 的 `getDismountLocationForPassenger` 给世界点，不 `teleportTo`）→ 待命。飞行中（船速 > 1 m/s）拒绝 `unboard`（跳伞归 PA-2）。
-6. 回落（任何异常都走这里）：载体被删 / 读档读到孤儿载体 / 乘客死亡 / 区块卸载 / **船被删除、回池、拆回方块** / 主人离线 → 载体丢弃、释放预约；活着的伞兵若船还在 → 就近坐回本机空运兵座，没有就落该船最近入口的外站点（世界点）；船不在 → 落 `ParaLastWorld`。任何路径下伞兵坐标 |x|、|z| < 2.7e7（K4）。
+6. 回落（任何异常都走这里）：载体被删 / 读档读到孤儿载体 / 乘客死亡 / **船被删除、回池、拆回方块** / 主人离线 → 载体丢弃、释放预约；**区块卸载**只丢登机单、释放预约，不碰实体（载体连乘客一起存盘，重新加载后按孤儿载体处理；否则同一伞兵可能存两份，N1）；孤儿载体判“船不在”前留 VS 加载宽限 `CrewRules.SHIP_GONE_GRACE_TICKS`（40 t）；活着的伞兵若船还在 → 就近坐回本机空运兵座，没有就落该船最近入口的外站点（世界点）；船不在 → 落 `ParaLastWorld`。任何路径下伞兵坐标 |x|、|z| < 2.7e7（K4）。
 ### 3.3 存档 / 网络
 - 新 Registry ID（只追加）：实体 `paratrooper`、`para_carrier`；方块 / 物品 `troop_seat`。方块实体沿用 `crew_seat`（不新增）。
 - 新 NBT 键（只追加、可选）：伞兵 `ParaOwner`、`ParaState`；载体 `ParaLastWorld`。座位预约复用现有 `CrewResv` / `CrewResvUntil`（不加键）。登机单、路线不存档。无 SavedData。
@@ -77,7 +77,7 @@
 6. 同场景：入口被方块堵死 → 不上机、聊天提示；`unboard` → 6 人都站到机外。
 7. 坐在运兵座上的伞兵：座位方块设空气 → 该伞兵死；装成船 / 删船 → 不死（P1 机制，抽 1 例）。
 8. （审卡 K9 拆分）8a 伞兵已在机身段后飞机开始滑行（≤ 3 m/s）→ 全部坐下，画到机舱外帧数 0，不掉出机舱；8b 滑行中下 `board` → 世界段等待，停车后继续并坐下（等待不计时）。
-9. 存档退出再进：坐着的仍坐着；登机途中的（载体上的）按 3.2-6 回落，不悬空、不进船坞坐标；重进后伞兵人数与退出前相同。
+9. 存档退出再进：坐着的仍坐着；登机途中的（载体上的）按 3.2-6 回落，不悬空、不进船坞坐标；重进后伞兵人数与退出前相同；另一例：登机途中玩家走远让飞机区块卸载再走回 → 伞兵只有一份、按 3.2-6 回落（N1）。
 10. 不改已有 Registry ID / NBT / SavedData / 通道；`parachute/*` 零改动（`git diff` 证明）。
 11. 指令边界：`spawn 17` 被拒；全服存活 64 的计数口径 = 已加载的伞兵实体（未加载不计，写进 `status`）；非管理员被拒；伞兵死亡不掉 T-5；`clear` 只清自己的；停服后登机单 / 载体表为空（日志）。
 12. 抢座：A 的伞兵在路上时 B 再 `board` 到同一架飞机 → 不重复分座；手动把某伞兵的座位先占掉 → 它改派或下机提示，不留在载体上。
