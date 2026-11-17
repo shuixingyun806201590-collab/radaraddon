@@ -258,3 +258,19 @@ MC 适配类：
 ### 8.4 第 4 段验收评估
 - 4.1–4.4 可证明、可离线测；4.2 变异集合合理。4.5 依赖 TK-017 环境，未做到须写“运行待验”。4.6 为人工项。
 - 缺口：M1/M2 双响与 M3 静音只有 4.6 人工能发现，按 L7 补自动证据。
+
+### 8.5 对 a5076050 增量的复核（原发于 `review/sfx-hit-1-card`@112c41c11，r2 合的是更早的 ee29a0a5，此处补回）
+- 2.6 取证：探针与日志已入库，与反编译一致（客户端也跑 `calculateBlockPenetration`、:227 `blockBroken` 与 BOUNCE 无关、机炮无 PENETRATE）。接受为“CBC 行为运行已验（5.8.2）”。1g 为审前追加、未删改原验收，接受。
+- `HitSfxShotGate`：方向正确。建议键用（维度, 实体 id），`ServerStoppedEvent`/`LevelEvent.Unload` 与 `HitSfxThrottle` 一起清。｜低
+- **M8**：`BackupBlockHitEffects.backupSolidEffect`(:36)/`backupFluidEffect`(:47) 参数里**没有 `EntityType`**（只有 `ProjectileHitEffect`），在其内部按实体命名空间静音做不到；唯一调用方 `CBCClientHandlers.playBlockHitEffect`（5.8.2 :179；:196/:198 调备用、:201 调 `playEffect`）才有 `pkt.entityType()`。修法：对该方法 HEAD 记 `pkt.entityType()` 到客户端线程 `@Unique` 静态、RETURN 清；或在该方法内 Redirect 两个 `backup*` 调用。另 `backupFluidEffect` 还有 :105/:113/:121 `HOT_PROJECTILE_SPLASH.playAt`，卡只列到 :97，改为“该方法内全部 `playAt`”。｜中
+
+### 8.6 r2（`03fba3d6`）复审 — 审查模型 Claude Opus 5.5（`claude-opus-5-5`），11-17
+- **结论：修后可开工。** M1–M7、L1–L8 已按建议落实，核对如下；剩 3 条中等级局部问题（M8、N1、N2），执行者在卡第 3 段改完即可开工，**不再单独审卡**，代码审查时逐条核对。第 4 段：仅审前追加 1g，原验收未改 ✔。
+- 已核通过：
+  - M3/M4/M5 → 3.2-1：`clipAndDamage` 单一调用点 `@Redirect`。5.8.2 反编译该方法内只有 :308 一处调用 ✔；仓库现无混入改该调用点 ✔（`MixinOwnCannonDestruction` Redirect 的是 `calculateBlockPenetration` 内的 `setBlock`，不冲突）；虚调用照常分派到重写版本，能读到 `MixinOwnCannonDestruction` 改写后的最终值 ✔；HEAD 早退逐条写明 ✔；舰炮 AP 改为只写标签 ✔；L3 再查 `OwnShipCbcBridge.transparent` ✔。
+  - M1 → `StrafeImpactFx`:66 走 `HitSfxMute` ✔；M2 → 入水唯一声源为 3.2-3，`NavalGunFxClient`:270 仅回退 ✔；M6 → 服务端不再直接放被替换原声、客户端 `HitSfxFallback` 回退、静音含 `enabled` ✔；M7 判据写死 ✔；L4 坐标改 double、换算失败丢弃 ✔；L6 写明有意取舍 ✔。
+- **M8**（见 8.5）r2 未处理：3.2-10 第二个子项仍按实体命名空间对 `BackupBlockHitEffects` 静音，参数里拿不到实体类型；行号仍只到 :97。｜中
+- **N1** 3.2-1“调用后变空气且结果 STOP → PENETRATE”未限定弹种 → 大炮 HE/榴霰弹、机炮防空/HE 弹 STOP 时在同一调用内 `onImpact`→`detonate` 起爆（CBC :254；我们的弹药库/战役分支也 `tryDetonateAt`），爆炸把命中块炸成空气 → 被误报为**击穿**（撕裂+碎片声叠在爆炸上）→ 推断只用于动能机炮弹白名单（5.8.2 为 `APAutocannonProjectile`、`MachineGunProjectile` 及其子类；`FlakAutocannonProjectile` 等会起爆的排除，5.8.2 无 `FuzedAutocannonProjectile` 类），其余 STOP 一律 NONPEN/SURFACE；台架加一例“引信弹 STOP+变空气 → NONPEN”。｜中
+- **N2** `require` 自相矛盾：3.2-12 写 Redirect `require = 1`（失配即崩），第 7 段仍写第 10 条 `require = 0` + INFO。整合包实际是 5.8.3edited（未核），为音效功能让整包启动崩溃代价过高 → 统一为 `require = 0`，加载后各记一行 INFO“命中/未命中”（`RadarMixinPlugin` 或首次调用时），并把“5.8.3edited 上各 Redirect 命中”列入交 Grok 的部署前检查；第 7 段同步。｜中
+- 低：`HitSfxCallTag` 写“服务端线程单槽”——单人游戏里集成服与客户端是两个线程，而 `NavalApImpact`、各 HEAD 分支在客户端也会执行；写入处一律限 `!isClientSide`（或用 `ThreadLocal`），台架覆盖“客户端写入不影响服务端读取”。
+
