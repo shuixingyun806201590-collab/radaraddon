@@ -1,0 +1,15 @@
+{
+  "source_game": "Forts",
+  "bank": "FSB5_1890b2958c0.fsb",
+  "subsound": 85,
+  "verified_name": "mini_gun_fire_01",
+  "duration_seconds": 4.0,
+  "sample_rate": 48000,
+  "channels": 2,
+  "audible_range_seconds": [
+    0.0004583333333333333,
+    3.294
+  ],
+  "sha256": "eeff9dd3b9db1912374592cb74208fdea64d7bbd4f1ca5cf4aa146c97e297baa",
+  "loop_points": "not evaluated"
+}
