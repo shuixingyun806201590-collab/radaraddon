@@ -325,6 +325,10 @@ public class CrewChecks {
     ok(CrewRules.crewSeatBlock("radaraddon:crew_seat_driver") && CrewRules.crewSeatBlock("radaraddon:crew_seat_gunner") && CrewRules.crewSeatBlock("radaraddon:crew_seat_commander"), "P1b: the three crew seats count (R15)");
     ok(!CrewRules.crewSeatBlock("radaraddon:troop_seat") && !CrewRules.crewSeatBlock("radaraddon:console_seat") && !CrewRules.crewSeatBlock(null), "P1b: troop seats / others do not count (K3 / R15)");
     ok(!CrewRules.renewDue(1199, 1000) && CrewRules.renewDue(1200, 1000), "P1b: reservation renewed every 200 t (R6)");
+    // code review C1: a queue counts as progress for 200 t at most, then it is being stuck
+    ok(CrewRules.queueHolds(1199, 1000) && !CrewRules.queueHolds(1200, 1000) && !CrewRules.queueHolds(1000, -1) && CrewRules.queueHolds(0, 0), "C1: a wait in a queue holds 200 t (from tick 0 too), not when not queued");
+    ok(CrewBoardState.step(CrewBoardState.ROUTE, rt(1300, 0, 1000, CrewRules.queueHolds(1300, 1150), 0, true, true, false, true, true)).action() == CrewBoardState.A_WAIT, "C1: queued 150 t at a hatch -> wait");
+    ok(CrewBoardState.step(CrewBoardState.ROUTE, rt(1300, 0, 1000, CrewRules.queueHolds(1300, 1050), 0, true, true, false, true, true)).action() == CrewBoardState.A_REPLAN, "C1: queued 250 t -> stuck, re-plan (no endless mutual wait)");
 
     System.out.println("RESULT pass=" + pass + " fail=" + fail);
     System.exit(fail == 0 ? 0 : 1);
@@ -372,6 +376,8 @@ MUTATIONS = [
     ("climb-no-pull-phase", "CrewMoves.java", "{0.7, 0.35, k, P_PULL}", "{0.7, 0.35, k, P_REACH}"),
     ("hatch-no-rim-sit", "CrewMoves.java", "{0.45, 0, -0.55, P_RIM_SIT}", "{0.45, 0, -0.55 * k, P_REACH}"),
     ("jump-no-arc", "CrewMoves.java", "{0.45, 0.35, 0.3, P_JUMP}", "{0.45, 0.35, -0.3 * k, P_JUMP}"),
+    ("c1-queue-unbounded", "CrewRules.java", "return since >= 0 && now - since < QUEUE_MAX_TICKS;", "return since >= 0;"),
+    ("c1-queue-at-zero-lost", "CrewRules.java", "return since >= 0 && now", "return since > 0 && now"),
     ("p1b-queue-counts-as-stuck", "CrewBoardState.java", "return !in.queued() && in.now() - in.lastProgress() >= CrewRules.STUCK_TICKS;", "return in.now() - in.lastProgress() >= CrewRules.STUCK_TICKS;"),
     ("p1b-walk-never-stuck", "CrewBoardState.java", "if (stuck(in)) {\n                if (in.replans() < CrewRules.MAX_REPLANS) return new CrewBoardOut(WALK, A_REPLAN, false);", "if (false) {\n                if (in.replans() < CrewRules.MAX_REPLANS) return new CrewBoardOut(WALK, A_REPLAN, false);"),
     ("p1b-route-no-replan-limit", "CrewBoardState.java", "if (in.replans() < CrewRules.MAX_REPLANS) return new CrewBoardOut(ROUTE, A_REPLAN, false);", "return new CrewBoardOut(ROUTE, A_REPLAN, false);"),

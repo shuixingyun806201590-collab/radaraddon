@@ -22,7 +22,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 SRC = os.path.join(ROOT, "src", "main", "java", "com", "yourname", "radaraddon")
 PKG = SRC  # files below are relative to the mod package root
 REAL = ["hullwalk/ShipCells.java", "hullwalk/ShipRoute.java", "hullwalk/ShipRouteStep.java", "hullwalk/ShipEntries.java",
-        "hullwalk/ShipEntry.java", "hullwalk/HullDetour.java", "hullwalk/ShipRouteOptions.java", "hullwalk/HullDoors.java", "para/ParaRules.java"]
+        "hullwalk/ShipEntry.java", "hullwalk/HullDetour.java", "hullwalk/ShipRouteOptions.java", "hullwalk/HullDoors.java", "hullwalk/HullLocks.java", "para/ParaRules.java"]
 HULL = os.path.join(HERE, "hull-ground.txt")
 
 HARNESS = r'''
@@ -296,6 +296,40 @@ public class RouteChecks {
     HullDoors d4 = new HullDoors(); d4.willPass("a", dk); d4.opening(dk, true); d4.opening(dk, false);
     ok(d4.passed("a", dk, false), "doors: the first opener's 'was closed' counts");
 
+    // ---- code review C1: what a walker holds, one at a time through a shared hatch (R3)
+    // gun = [(3,0,4), (3,3,3)V^, (3,3,2), (3,1,2)Hv+open, (3,1,1)]; the hatch (3,2,2) is over the landing cell (3,1,2)
+    long hK = ShipCells.key(3, 2, 2), landK = ShipCells.key(3, 1, 2), entryK = ShipCells.key(3, 3, 3);
+    java.util.Map<Integer, long[]> gl = HullLocks.locks(t, gun, false);
+    java.util.function.BiFunction<long[], Long, Boolean> has = (arr, k) -> { if (arr == null) return false; for (long x : arr) if (x == k) return true; return false; };
+    ok(has.apply(gl.get(1), entryK), "C1 locks: the entry (first cell on the hull) is held getting in");
+    ok(has.apply(gl.get(2), hK), "C1 locks: stepping onto the hatch already holds the hatch (nobody walks onto an open hatch)");
+    ok(has.apply(gl.get(3), hK) && has.apply(gl.get(3), landK), "C1 locks: the hatch move holds the hatch and its landing cell");
+    java.util.Set<Long> held = new java.util.HashSet<>(); for (long[] v : gl.values()) for (long x : v) held.add(x);
+    java.util.Set<Long> r2 = HullLocks.release(held, gl, 2), r3 = HullLocks.release(held, gl, 3), r4 = HullLocks.release(held, gl, 4);
+    ok(r2.contains(entryK) && !r2.contains(hK), "C1 release: on the hatch: the entry is let go, the hatch kept");
+    ok(!r3.contains(hK) && !r3.contains(landK), "C1 release: on the landing cell: hatch and landing still held (until seated / moved on)");
+    ok(r4.contains(hK) && r4.contains(landK), "C1 release: past the landing cell: all let go");
+    // a second walker for the commander's seat beside the same landing cell waits on the roof, not on the hatch
+    ShipCells sh = tank(3); sh.put(2, 2, 1, '#'); sh.put(2, 1, 1, '.'); sh.put(2, 1, 2, 'S');       // commander now beside the gunner's landing
+    var g2 = ShipRoute.search(sh, st, null, ShipRoute.seatGoal(c(3, 1, 1)), N, CR);
+    var c2 = ShipRoute.search(sh, st, null, ShipRoute.seatGoal(c(2, 1, 2)), N, CR);
+    System.out.println("shared hatch: gunner " + show(g2) + " / commander " + show(c2));
+    boolean shared = false, clash = false;
+    if (g2 != null && c2 != null) {
+      java.util.Map<Integer, long[]> lg = HullLocks.locks(sh, g2, false), lc = HullLocks.locks(sh, c2, false);
+      int hg = -1, hc = -1;
+      for (int i = 1; i < g2.size(); i++) if (g2.get(i).action == ShipRoute.HATCH_DOWN) hg = i;
+      for (int i = 1; i < c2.size(); i++) if (c2.get(i).action == ShipRoute.HATCH_DOWN) hc = i;
+      shared = hg > 0 && hc > 0 && g2.get(hg).x == c2.get(hc).x && g2.get(hg).z == c2.get(hc).z;
+      // gunner holds his hatch step (on the landing cell); the commander's step onto the hatch wants a cell of it
+      if (shared) for (long x : lc.get(hc - 1)) if (has.apply(lg.get(hg), x)) clash = true;
+    }
+    ok(shared && clash, "C1 shared hatch: the second one cannot step onto the hatch while the first is in its landing cell");
+    // leaving through a hatch: the move up holds the hatch and the cell on top of it
+    java.util.Map<Integer, long[]> ol = HullLocks.locks(t, out, true);
+    ok(has.apply(ol.get(1), ShipCells.key(2, 2, 1)) && has.apply(ol.get(1), ShipCells.key(2, 3, 1)), "C1 leaving: the hatch move up holds the hatch and the cell on top");
+    ok(!has.apply(ol.get(1), ShipCells.key(2, 1, 1)), "C1 leaving: no entry lock on the seat cell");
+
     // ================= rules (acceptance 11 boundaries)
     ok(ParaRules.spawnCode(16, 0) == ParaRules.SPAWN_OK, "spawn 16 ok");
     ok(ParaRules.spawnCode(17, 0) == ParaRules.SPAWN_TOO_MANY, "spawn 17 refused");
@@ -314,6 +348,10 @@ public class RouteChecks {
 
 # (name, file, old, new): each must make some check fail
 MUTATIONS = [
+    ("c1-no-lock-before-hatch", "HullLocks.java", "if (k + 1 < r.size() && hatchMove(r.get(k + 1).action)) for (long d : doorCells(c, b, r.get(k + 1))) s.add(d);", ""),
+    ("c1-no-landing-lock", "HullLocks.java", "if (hatchMove(b.action)) s.add(ShipCells.key(b.x, b.y, b.z));", ""),
+    ("c1-release-early", "HullLocks.java", "if (e.getKey() >= here)", "if (e.getKey() > here)"),
+    ("c1-no-entry-lock", "HullLocks.java", "if (k == 1 && !exit) s.add(ShipCells.key(b.x, b.y, b.z));", ""),
     ("door-is-wall", "ShipCells.java", "return c == SOLID || c == HALF || c == SEAT;", "return c == SOLID || c == HALF || c == SEAT || c == DOOR;"),
     ("ladder-not-vertical", "ShipRoute.java", "relax(c, open, g, came, pos, k, gn, x, y + 1, z, CLIMB_UP, COST_CLIMB, false, goalCells);", ""),
     ("step-two-high", "ShipRoute.java", "for (int v = 2; v <= o.maxVault; v++)", "for (int v = 2; v <= Math.max(2, o.maxVault); v++)"),
