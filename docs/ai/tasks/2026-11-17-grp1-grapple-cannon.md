@@ -8,7 +8,7 @@
 - 准入：
   - 能推送 GitHub；
   - 能按 [TK-017](../../../工作经验/tech/TK-017-real-game-test-in-container.md) 在容器里用真 Forge 47.2.0、VS 2.3.0-beta.10、Create 0.5.1、CBC 5.8.2 编译并跑真游戏。
-- 审查：Fable（卡 + 代码）；不是执行会话
+- 审查：卡 r1、r2 由 Fable 审；代码审查起改为 Opus 5.5 审查子会话（`create_session`，模型 `claude-opus-5-5`）。用户 11-17 经整合会话转达：Fable 额度不够，不再新开 Fable 审查。按 REVIEW 只给分支和卡路径；不是执行会话。
 - 基线：`origin/integrate-20261014`@e3d5b6e46 ｜ 分支名：`feat/grapple-cannon`
 - 部署：本卡不部署；合并整合线后由整合会话打包
 - 相关技术卡：
