@@ -262,3 +262,15 @@ TK-019：1 ✓（机身内只走自己的路线）；2 ✓（刻 END，载体不
 3. 共享文件：`CrewContent` 只加 1 实参 ✓（注册顺序 K13 ✓）；`crew/*`、`hullwalk/*` 零改动，测试全过 ✓。
 4. 指令权限 ✓（见 11）。
 5. `STATION_DROP` 见 L1：不落坑、不悬空。
+
+### 8.8 复核 R1–R4（Opus 5.5 审查子会话，2026-11-17；审的版本 `2821d2b97` + 日志裁剪 `db38a9217`（只改 `tools/ai/para/logs/`，引用行均在），对 8.7 的 `73b5cfb59`）
+**结论：可合。** R1–R4 已修，L1 已补测试，L2 / L3 已写进 §6.4。验收第 4 段与 8.7 都没被改动（逐字 diff 为空）；`crew/*`、`hullwalk/*`、`parachute/*`、`vs2/*`、`network/*`、`.gitignore` 零改动；`git merge-tree --write-tree origin/integrate-20261014 HEAD` 无冲突。状态：编译——容器测试模组编译通过（`logs/pa1-container-compile.txt`），整模组编译 → Grok；离线已验——本审查复跑；容器已验——执行者日志（已入库）+ 录像，本环境未复跑；待验——游戏内检查项与 T-5 不掉落不变。
+- 复跑：`test_para_route` **141/141**、`--mutate` **39/39**、`test_crew_rules` 206/206；8.7 的审查自加变异现在 **8/8** 杀死（`STATION_DROP` 1.1 / 5.0 两个原本存活的已被 `stationGround` 用例抓住）。
+- R1 ✓ 新 `release(level, seat, who)` 只在 `reservedBy == who` 时清（`ParaBoarding:114–116`）；`end` / `forget` / 卸载 / 坐下 / 改派 / 下机起身 6 处全改用它，`reserve(…, null, …)` 已无调用（grep）。证据：`pa1-board-main.txt` `BLOCKED … live reservations 0`、`taxiout` 结束 `live reservations 0`。
+- R2 ✓ 下机到外站点时船速 > `MAX_BOARD_SPEED` → 留在载体上 `ACT_STAND` 等（`ParaBoarding:432–440`）。证据：`pa1-board-taxiout.txt` `on foot while moving 0`，停车后 6/6 在 4.6 s 内下完；`video/pa1-board-taxiout.mp4`。
+- R3 ✓ `ParaBoarding.orphan`：船还在 → 坐回最近的空运兵座（`seatFree` 认自己）→ 否则落最近入口外站点（世界点 + `stand`）→ 否则落载体世界点；没有世界点 → 不删载体，人继续骑着、下刻重试，日志限频（`ParaCarrierTicker:246–273`）。`end()` 船没了直接落 `o.lastWorld`，日志写的就是实际行为。证据：`pa1-board-reload-server.txt` 3 人 `sat back`；`pa1-board-reloadfull-server.txt` 3 人 `nearest entry's station`；`pa1-board-unload.txt` `BACK … troopers 6 … duplicate UUIDs 0`（后面“FAR AGAIN troopers 0”是再次走远、全员随飞机卸载，计 0 属正常；该行 CAP 文字写成“回来 8 秒后”是标签写错，不影响结论）。验收 9 改判**完成（容器已验）**。
+- R4 ✓ 日志全部改成 `.txt` 入库（main / delete / steal / limits / save / reload / reloadfull / unload / taxi / taxiout，驱动日志 + 服务端日志）；编译命令与末几行在 `pa1-container-compile.txt`。验收 4 改判**完成**（整模组编译仍归 Grok），验收 11 除 T-5 不掉落（运行待验）外完成。
+- L1 ✓ `ParaRules.stationGround` 纯函数 + 6 条用例 + 3 条变异；下机落点过 `CrewSeats.stand`（|Δy| ≤ 2.1）。
+- 新发现（低，不阻合，可留 PA-2）：
+  - L4 R2 等待期间，伞兵停在**机身外**的外站点上（船坞坐标），飞机若真起飞，他会挂在门外随机飞行（不掉、骑载体期间环境伤害免疫）。观感问题，PA-2 处理飞行中下机 / 跳伞时一并定：要么退回最近的舱内格，要么坐回原座。
+  - L5 `orphan → toStation` 不查船速：读档后船在飞、空运兵座又已满时，会把人放到空中的外站点。触发条件很窄（飞行中存档 + 读档后座位被占满），同样留 PA-2。
