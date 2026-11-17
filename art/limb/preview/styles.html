@@ -1,4 +1,4 @@
-<title>步行机外观三套方案</title>
+<title>步行机外观方案</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
 /* 布局：上方 3D 视口（整机 / 部件），下方方案卡片与说明；深色车间底，橙色只给管线与选中态 */
@@ -26,7 +26,7 @@ h1 { font-family: var(--f-head); font-weight: 600; font-size: 1.5rem; margin: 0;
 .seg button[aria-pressed="true"] { background: var(--accent); color: #1a1208; font-weight: 600; }
 .seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .lbl { font-size: 12px; color: var(--muted); letter-spacing: .06em; }
-.cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 @media (max-width: 760px) { .cards { grid-template-columns: 1fr; } }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; min-width: 0; cursor: pointer; }
 .card[aria-current="true"] { border-color: var(--accent); }
@@ -46,8 +46,8 @@ h1 { font-family: var(--f-head); font-weight: 600; font-size: 1.5rem; margin: 0;
 
 <div class="wrap">
   <header>
-    <h1>步行机外观：三套风格方案</h1>
-    <p class="sub">参考“百足之虫”式多足机：灰色桁架腿段、橙色管线、圆形关节盖、脚掌，三段拱腿（膝在外上方，末段折回车身下着地）。下面每个零件都是 16 px 一格的方块模型（只用 Minecraft 允许的 0° / 45° 元件），可直接照搬进游戏。拖动旋转，滚轮或双指缩放。</p>
+    <h1>步行机外观：两套风格方案</h1>
+    <p class="sub">参考“百足之虫”式多足机：灰色桁架腿段、橙色管线、圆形关节盖、脚掌，三段拱腿（膝在外上方，末段折回车身下着地）。按你的要求只做两个方向：黑暗工业、机械动力。全是方块元件，圆的部分一律做成八边形（两块方块错 45° 叠起来），没有圆滑曲面；每个零件都是 16 px 一格的方块模型，只用 Minecraft 允许的 0° / 45° 元件，可直接照搬进游戏。拖动旋转，滚轮或双指缩放。</p>
   </header>
 
   <div class="view" id="view"><canvas id="cv" aria-label="步行机三维预览"></canvas><div class="hud" id="hud"></div></div>
@@ -62,7 +62,7 @@ h1 { font-family: var(--f-head); font-weight: 600; font-size: 1.5rem; margin: 0;
 
   <div class="notes">
     <h3>零件清单（三套都一样，只换外观）</h3>
-    <p><span class="k">髋座</span> 现有机械肢基座换外观：方形法兰 + 顶上一圈偏航环。<span class="k">关节</span> 1x1 / 2x2 / 3x3 / 5x5 铰链和控制会话新加的大角度关节 <span class="k">limb_joint_wide</span>：铰链轴两端圆形关节盖（八边形叠两层近似圆），大角度关节盖更大、带限位块。<span class="k">腿段</span> 新装饰方块，带轴向（像原木），一格一节，接起来花纹连续。<span class="k">脚掌</span> 新装饰方块，放在腿的最末一格。</p>
+    <p><span class="k">髋座</span> 现有机械肢基座换外观：方形法兰 + 顶上一圈偏航环。<span class="k">关节</span> 1x1 / 2x2 / 3x3 / 5x5 铰链和控制会话新加的大角度关节 <span class="k">limb_joint_wide</span>：铰链轴两端关节盖（八边形；机械动力方案是带方齿的八边形齿轮），大角度关节盖更大、带限位块。<span class="k">腿段</span> 新装饰方块，带轴向（像原木），一格一节，接起来花纹连续。<span class="k">脚掌</span> 新装饰方块，放在腿的最末一格。</p>
     <p>受损外观（拨到“受损”看）：耐久低于一半起出现裂纹贴图、焦痕变暗，伤口处间歇冒火花、冒烟；“打坏”：打中的关节以外的腿段掉下来变成地上的实体，残肢冒烟，其余三条腿停下站住（控制会话之后改成用剩下的腿重新规划）。</p>
     <p>预览里的步态只是示意（对角小跑、拱腿逆解），真实步态由控制会话负责。</p>
   </div>
@@ -91,6 +91,18 @@ function panel(base, amp) { return (px, r) => { noisy(base, amp)(px, r); for (le
 function rivets(base, amp) { return (px, r) => { panel(base, amp)(px, r); [[3, 3], [12, 3], [3, 12], [12, 12]].forEach(([x, y]) => { px(x, y, shade(base, 1.35)); px(x + 1, y + 1, shade(base, .55)); }); }; }
 function pipe(base) { return (px, r) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const b = [1.25, 1.1, 1, .92, .82, .72][x % 6] * (1 + (r() - .5) * .06); px(x, y, shade(base, b)); } }; }
 function stripes(a, b) { return (px) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) px(x, y, ((x + y) >> 2) % 2 ? a : b); }; }
+// dark industrial: blackened steel with rust specks and rust running down; optional rivet border
+function rust(base, riveted) { return (px, r) => {
+  noisy(base, .16)(px, r);
+  for (let k = 0; k < 2; k++) { const x = r() * 16 | 0; let y = r() * 8 | 0; const n = 2 + (r() * 6 | 0); for (let j = 0; j < n && y < 16; j++, y++) px(x, y, shade([112, 58, 30], .8 + r() * .4)); }
+  for (let k = 0; k < 2; k++) px(r() * 16 | 0, r() * 16 | 0, [118, 62, 32]);
+  if (riveted) { for (let i = 0; i < 16; i++) { px(i, 0, shade(base, .65)); px(0, i, shade(base, .65)); } for (const [x, y] of [[2, 2], [8, 2], [13, 2], [2, 13], [8, 13], [13, 13]]) { px(x, y, shade(base, 1.6)); px(x + 1, y + 1, shade(base, .5)); } }
+}; }
+function rivetRing(base) { return (px, r) => { noisy(base, .14)(px, r); for (let a = 0; a < 8; a++) { const x = Math.round(7.5 + 5.5 * Math.cos(a * Math.PI / 4)), y = Math.round(7.5 + 5.5 * Math.sin(a * Math.PI / 4)); px(x, y, shade(base, 1.8)); px(x + 1, y + 1, shade(base, .45)); } }; }
+function glow() { return (px, r) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const d = Math.hypot(x - 7.5, y - 7.5) / 8; px(x, y, [Math.round(230 - 120 * d), Math.round(110 - 80 * d), Math.round(30 - 20 * d)].map(v => Math.max(10, v * (0.9 + r() * .2)))); } }; }
+// Create style: andesite casing (stone panel in a wooden frame) and wood grain
+function casing() { return (px, r) => { noisy([150, 150, 143], .1)(px, r); for (let i = 0; i < 16; i++) for (const j of [0, 1, 14, 15]) { const w = shade([154, 107, 62], (j === 0 || j === 15 ? .8 : 1) * (1 + (r() - .5) * .12)); px(i, j, w); px(j, i, w); } for (const [x, y] of [[2, 2], [13, 2], [2, 13], [13, 13]]) px(x, y, [110, 110, 104]); }; }
+function woodGrain() { return (px, r) => { for (let y = 0; y < 16; y++) { const k = 1 + Math.sin(y * 1.3) * .08; for (let x = 0; x < 16; x++) px(x, y, shade([141, 102, 56], k * (1 + (r() - .5) * .1))); } }; }
 function crack(drawBase, seed) {
   return (px, r) => {
     drawBase(px, r);
@@ -102,12 +114,10 @@ function crack(drawBase, seed) {
 }
 // ---------- styles ----------
 const STY = {
-  A: { name: '工业桁架', tag: 'A', sw: [0x8d9196, 0x5d6166, 0xe0782a, 0x2b2b2e],
-    pts: ['腿段 = 四根角钢 + 每面一根 45° 斜撑，中空，透光', '一根橙色液压管贴外侧走，两道卡箍', '关节盖：灰色八角盖 + 橙色环 + 黑螺栓', '脚掌：宽平底板 + 黑胶垫 + 三个前趾'] },
-  B: { name: '装甲液压', tag: 'B', sw: [0x777c74, 0xc9cdd1, 0xe0782a, 0xd8b020],
-    pts: ['腿段 = 实心箱形梁，铆钉面板', '外侧一根橙色液压缸 + 镀铬活塞杆（每格一节）', '关节盖：深灰大盖 + 黄黑警示环', '脚掌：厚重蹄形，前缘斜切'] },
-  C: { name: '轻骨架线缆', tag: 'C', sw: [0x55595f, 0x3a3d42, 0xff8a2a, 0x1c1c1e],
-    pts: ['腿段 = 两根工字钢轨，中间镂空', '两束橙色线缆在轨间穿行，黑色扎带', '关节盖：小号橙色盖 + 深灰轴', '脚掌：三爪 + 后跟刺'] }
+  A: { name: '黑暗工业', tag: 'A', sw: [0x3a3836, 0x252322, 0x8a4320, 0xd8641c],
+    pts: ['腿段 = 发黑铆接角钢桁架，X 形交叉斜撑，锈斑、油污', '外侧一根锈橙色高压油管 + 黑铁卡箍', '关节盖：黑铁厚盖 + 一圈铆钉 + 中心暗红热光', '脚掌：铸铁重掌 + 三根钩爪，黑色胶垫', '车体：铆钉黑钢板，锈迹顺着往下流'] },
+  B: { name: '机械动力', tag: 'B', sw: [0x8b8b85, 0x9a6b3e, 0xd8a83a, 0xc8743a],
+    pts: ['腿段 = 安山合金工字梁 + 木框（照机械动力外壳）', '外侧一根铜流体管，黄铜接头', '关节盖：木齿轮 + 黄铜轴心（像大齿轮咬在铰链上）', '脚掌：安山机壳底座 + 黄铜包边', '游戏里可以直接用机械动力自己的贴图（现有铰链已经在用）'] }
 };
 const MAT = {};
 function mats(key) {
@@ -115,12 +125,10 @@ function mats(key) {
   const m = (draw, seed) => new THREE.MeshLambertMaterial({ map: tex(draw, seed) });
   const dmg = (draw, seed) => new THREE.MeshLambertMaterial({ map: tex(crack(draw, seed), seed + 99) });
   const S = {
-    A: { steel: noisy(hex(0x8d9196), .14), steelD: noisy(hex(0x5d6166), .14), pipe: pipe(hex(0xe0782a)), clamp: noisy(hex(0x3b3e42), .1),
-         cap: panel(hex(0x7c8086), .1), ring: noisy(hex(0xe0782a), .08), bolt: noisy(hex(0x232427), .1), rubber: noisy(hex(0x2b2b2e), .2), hull: rivets(hex(0x6f747a), .1), plate: panel(hex(0x6a6e74), .12) },
-    B: { steel: rivets(hex(0x777c74), .1), steelD: noisy(hex(0x4f534d), .12), pipe: pipe(hex(0xe0782a)), clamp: pipe(hex(0xc9cdd1)),
-         cap: panel(hex(0x3f4245), .1), ring: stripes(hex(0xd8b020), hex(0x1d1d1d)), bolt: noisy(hex(0xc9cdd1), .1), rubber: noisy(hex(0x2b2b2e), .2), hull: rivets(hex(0x6c7169), .1), plate: panel(hex(0x6c7169), .12) },
-    C: { steel: noisy(hex(0x55595f), .14), steelD: noisy(hex(0x3a3d42), .14), pipe: pipe(hex(0xff8a2a)), clamp: noisy(hex(0x1c1c1e), .1),
-         cap: noisy(hex(0xff8a2a), .1), ring: noisy(hex(0x3a3d42), .1), bolt: noisy(hex(0x1c1c1e), .1), rubber: noisy(hex(0x1c1c1e), .2), hull: rivets(hex(0x5f636a), .1), plate: panel(hex(0x5a5e64), .12) }
+    A: { steel: rust(hex(0x3a3836)), steelD: noisy(hex(0x252322), .16), pipe: pipe(hex(0x8a4320)), clamp: noisy(hex(0x161515), .1),
+         cap: rivetRing(hex(0x2e2d2c)), ring: glow(), bolt: noisy(hex(0x121111), .1), rubber: noisy(hex(0x1a1a1a), .2), hull: rust(hex(0x34322f), true), plate: rust(hex(0x2c2a28), true) },
+    B: { steel: noisy(hex(0xa3a39b), .1), steelD: noisy(hex(0x7e7e78), .1), pipe: pipe(hex(0xc8743a)), clamp: pipe(hex(0xd8a83a)),
+         cap: woodGrain(), ring: pipe(hex(0xd8a83a)), bolt: noisy(hex(0x8e8e88), .1), rubber: noisy(hex(0x5c5c58), .15), hull: casing(), plate: casing(), wood: woodGrain() }
   }[key.charAt(0)];
   const out = {}; let seed = 3;
   for (const k in S) { out[k] = key.endsWith('!') ? dmg(S[k], seed) : m(S[k], seed); seed += 11; }
@@ -169,76 +177,79 @@ function oct(x0, x1, cy, cz, r, m) {
           { f: [x0, cy - s, cz - s], t: [x1, cy + s, cz + s], m, r: { axis: 'x', a: 45, o: [8, cy, cz] } }];
 }
 // ---------- part models: local +Y runs along the leg (toward the tip), hinge axis = x ----------
+// cog on a ±x face: octagonal disc + 8 square teeth (4 straight, 4 turned 45°) - all blocks, no smooth circles
+function cog(x0, x1, R, m, tm) {
+  const E = oct(x0, x1, 8, 8, R, m);
+  const T = [{ f: [x0, 8 + R - 1, 6.5], t: [x1, 8 + R + 1.5, 9.5] }, { f: [x0, 8 - R - 1.5, 6.5], t: [x1, 8 - R + 1, 9.5] },
+             { f: [x0, 6.5, 8 + R - 1], t: [x1, 9.5, 8 + R + 1.5] }, { f: [x0, 6.5, 8 - R - 1.5], t: [x1, 9.5, 8 - R + 1] }];
+  for (const t of T) { E.push({ f: t.f, t: t.t, m: tm }); E.push({ f: t.f, t: t.t, m: tm, r: { axis: 'x', a: 45, o: [8, 8, 8] } }); }
+  return E;
+}
+// ---------- part models: local +Y runs along the leg (toward the tip), hinge axis = x ----------
 function segment(k) {
   if (k === 'A') {
     const E = [];
-    for (const [x, z] of [[2, 2], [12, 2], [2, 12], [12, 12]]) E.push({ f: [x, 0, z], t: [x + 2, 16, z + 2], m: 'steel' });
-    // 45° braces on the four faces (Warren: alternate direction per face)
-    E.push({ f: [7.25, 1, 2.25], t: [8.75, 15, 3.75], m: 'steelD', r: { axis: 'z', a: 45, o: [8, 8, 3] } });
-    E.push({ f: [7.25, 1, 12.25], t: [8.75, 15, 13.75], m: 'steelD', r: { axis: 'z', a: -45, o: [8, 8, 13] } });
-    E.push({ f: [2.25, 1, 7.25], t: [3.75, 15, 8.75], m: 'steelD', r: { axis: 'x', a: -45, o: [3, 8, 8] } });
-    E.push({ f: [12.25, 1, 7.25], t: [13.75, 15, 8.75], m: 'steelD', r: { axis: 'x', a: 45, o: [13, 8, 8] } });
-    // battens at the block ends
-    E.push({ f: [4, 0, 2.5], t: [12, 1.5, 3.5], m: 'steelD' }, { f: [4, 0, 12.5], t: [12, 1.5, 13.5], m: 'steelD' });
-    // orange hydraulic line on the outer (+z) side with two clamps
-    E.push({ f: [10, 0, 14.5], t: [12, 16, 16.5], m: 'pipe' });
-    E.push({ f: [9.5, 3, 14], t: [12.5, 4.5, 17], m: 'clamp' }, { f: [9.5, 11.5, 14], t: [12.5, 13, 17], m: 'clamp' });
+    // heavy angle irons (L-section) at the four corners
+    for (const [x, z, dx, dz] of [[1, 1, 1, 1], [12, 1, -1, 1], [1, 12, 1, -1], [12, 12, -1, -1]]) {
+      E.push({ f: [x, 0, z], t: [x + 3, 16, z + 3], m: 'steel' });
+    }
+    // X bracing on the two broad faces, single brace on the narrow ones
+    for (const z of [1.75, 12.75]) for (const a of [45, -45]) E.push({ f: [7.25, 1.5, z], t: [8.75, 14.5, z + 1.5], m: 'steelD', r: { axis: 'z', a, o: [8, 8, z + .75] } });
+    E.push({ f: [1.75, 1.5, 7.25], t: [3.25, 14.5, 8.75], m: 'steelD', r: { axis: 'x', a: 45, o: [2.5, 8, 8] } });
+    E.push({ f: [12.75, 1.5, 7.25], t: [14.25, 14.5, 8.75], m: 'steelD', r: { axis: 'x', a: -45, o: [13.5, 8, 8] } });
+    // gusset plates where the braces meet the block ends
+    E.push({ f: [4, 0, 1.5], t: [12, 2, 3.5], m: 'plate' }, { f: [4, 0, 12.5], t: [12, 2, 14.5], m: 'plate' });
+    // rusted oil line on the outer side + black clamps
+    E.push({ f: [10, 0, 15], t: [12.5, 16, 17.5], m: 'pipe' });
+    E.push({ f: [9.5, 2, 14.5], t: [13, 4, 18], m: 'clamp' }, { f: [9.5, 10, 14.5], t: [13, 12, 18], m: 'clamp' });
     return E;
   }
-  if (k === 'B') {
-    return [{ f: [3, 0, 3], t: [13, 16, 13], m: 'steel' },
-      { f: [2.5, 0, 6], t: [3, 16, 10], m: 'steelD' }, { f: [13, 0, 6], t: [13.5, 16, 10], m: 'steelD' },
-      // hydraulic cylinder (lower half) + chrome rod (upper half), outer side
-      { f: [6, 0, 13], t: [10, 9, 16.5], m: 'pipe' }, { f: [7, 9, 14], t: [9, 16, 16], m: 'clamp' },
-      { f: [5.5, 1, 12.5], t: [10.5, 2.5, 17], m: 'steelD' },
-      // warning band
-      { f: [2.9, 13, 2.9], t: [13.1, 14.5, 13.1], m: 'ring' }];
-  }
-  // C: twin I-beams on ±x, cable bundles between, ties
-  const E = [];
-  for (const x0 of [1.5, 11.5]) {
-    E.push({ f: [x0, 0, 3], t: [x0 + 3, 16, 4.5], m: 'steel' }, { f: [x0, 0, 11.5], t: [x0 + 3, 16, 13], m: 'steel' }, { f: [x0 + 1, 0, 4.5], t: [x0 + 2, 16, 11.5], m: 'steelD' });
-  }
-  E.push({ f: [6, 0, 6], t: [7.5, 16, 7.5], m: 'pipe' }, { f: [8.5, 0, 8.5], t: [10, 16, 10], m: 'pipe' });
-  E.push({ f: [5.5, 4, 5.5], t: [10.5, 5, 10.5], m: 'clamp' }, { f: [5.5, 12, 5.5], t: [10.5, 13, 10.5], m: 'clamp' });
-  E.push({ f: [4.5, 7.5, 7], t: [11.5, 8.5, 9], m: 'steelD' });
-  return E;
+  // B: Create-style andesite I-girder in a wooden frame, copper pipe with brass fittings
+  return [{ f: [2, 0, 3], t: [14, 16, 5], m: 'steel' }, { f: [2, 0, 11], t: [14, 16, 13], m: 'steel' }, { f: [6.5, 0, 5], t: [9.5, 16, 11], m: 'steelD' },
+    { f: [1.5, 0, 5], t: [2.5, 16, 11], m: 'steelD' }, { f: [13.5, 0, 5], t: [14.5, 16, 11], m: 'steelD' },
+    ...[[1, 2.5], [13, 2.5], [1, 11.5], [13, 11.5]].map(([x, z]) => ({ f: [x, 0, z], t: [x + 2, 16, z + 2], m: 'wood' })),
+    { f: [6.5, 0, 13.5], t: [9.5, 16, 16.5], m: 'pipe' },
+    { f: [6, 0, 13], t: [10, 2, 17], m: 'clamp' }, { f: [6, 14, 13], t: [10, 16, 17], m: 'clamp' }];
 }
 function joint(k, wide) {
   const E = [];
-  const R = wide ? 8 : k === 'C' ? 5 : 7;
-  if (k === 'A') E.push({ f: [3, 2, 2], t: [13, 14, 14], m: 'steelD' });
-  else if (k === 'B') E.push({ f: [2.5, 2, 2], t: [13.5, 14, 14], m: 'steel' });
-  else E.push({ f: [4, 3, 3], t: [12, 13, 13], m: 'steelD' });
-  for (const [x0, x1, x2, x3] of [[0, 3, -0.5, 0], [13, 16, 16, 16.5]]) {
-    const outer = x0 === 0;
-    E.push(...oct(x0, x1, 8, 8, R, 'cap'));
-    E.push(...oct(outer ? x0 - 0.25 : x1 - 0.01, outer ? x0 + 0.01 : x1 + 0.25, 8, 8, R * 0.62, 'ring'));
-    E.push(...oct(x2, x3, 8, 8, R * 0.3, 'bolt'));
+  if (k === 'A') {
+    const R = wide ? 8 : 7;
+    E.push({ f: [3, 1.5, 1.5], t: [13, 14.5, 14.5], m: 'steelD' });
+    for (const [x0, x1, g0, g1] of [[0, 3, -0.25, 0.01], [13, 16, 15.99, 16.25]]) {
+      E.push(...oct(x0, x1, 8, 8, R, 'cap'));
+      E.push(...oct(g0, g1, 8, 8, R * 0.35, 'ring'));
+    }
+    if (wide) E.push({ f: [2, 13.5, 5.5], t: [14, 16.5, 10.5], m: 'clamp' }, { f: [2, -0.5, 5.5], t: [14, 2.5, 10.5], m: 'clamp' });
+    return E;
   }
-  if (wide) { // limit stops (the wide joint reads as "bends further")
-    E.push({ f: [3, 13, 6.5], t: [13, 16, 9.5], m: 'clamp' }, { f: [3, 0, 6.5], t: [13, 3, 9.5], m: 'clamp' });
+  // B: a cogwheel on each end of the hinge axis, andesite core, brass hub
+  const R = wide ? 6.5 : 5.5;
+  E.push({ f: [3, 2, 2], t: [13, 14, 14], m: 'plate' });
+  for (const [x0, x1, h0, h1] of [[0, 2.5, -0.75, 0.01], [13.5, 16, 15.99, 16.75]]) {
+    E.push(...cog(x0, x1, R, 'cap', 'cap'));
+    E.push(...oct(h0, h1, 8, 8, 2.5, 'ring'));
   }
+  if (wide) E.push({ f: [2.5, 14, 6], t: [13.5, 16, 10], m: 'ring' }, { f: [2.5, 0, 6], t: [13.5, 2, 10], m: 'ring' });
   return E;
 }
 function foot(k) {
-  if (k === 'A') return [{ f: [5, 6, 5], t: [11, 16, 11], m: 'steelD' }, { f: [1, 2, 1], t: [15, 6, 15], m: 'plate' },
-    { f: [1.5, 0, 1.5], t: [14.5, 2, 14.5], m: 'rubber' },
-    { f: [2, 0, 15], t: [5, 3, 18], m: 'plate' }, { f: [6.5, 0, 15], t: [9.5, 3, 18], m: 'plate' }, { f: [11, 0, 15], t: [14, 3, 18], m: 'plate' },
-    { f: [6, 8, 11], t: [10, 10, 13], m: 'pipe' }];
-  if (k === 'B') return [{ f: [4, 7, 4], t: [12, 16, 12], m: 'steel' }, { f: [1, 0, 1], t: [15, 7, 13], m: 'plate' },
-    { f: [1, 0, 13], t: [15, 4, 16], m: 'plate' }, { f: [1, 4, 12], t: [15, 6, 14.5], m: 'ring', r: { axis: 'x', a: 45, o: [8, 4, 13] } },
-    { f: [1.5, -0.5, 1.5], t: [14.5, 0.5, 15.5], m: 'rubber' }];
-  return [{ f: [6, 5, 6], t: [10, 16, 10], m: 'steel' }, { f: [4, 3, 4], t: [12, 6, 12], m: 'steelD' },
-    { f: [7, 0, 9], t: [9, 2, 18], m: 'steel' }, { f: [7, 1, 9], t: [9, 3, 17], m: 'steel', r: { axis: 'y', a: 45, o: [8, 2, 10] } },
-    { f: [7, 1, 9], t: [9, 3, 17], m: 'steel', r: { axis: 'y', a: -45, o: [8, 2, 10] } },
-    { f: [7, 0, -2], t: [9, 3, 6], m: 'steelD' }, { f: [6.5, 2, 6.5], t: [9.5, 4, 9.5], m: 'pipe' }];
+  if (k === 'A') return [{ f: [4, 6, 4], t: [12, 16, 12], m: 'steel' }, { f: [0.5, 2, 0.5], t: [15.5, 6, 15.5], m: 'plate' },
+    { f: [1, 0, 1], t: [15, 2, 15], m: 'rubber' },
+    { f: [1.5, 0, 15], t: [4.5, 4, 19], m: 'steelD' }, { f: [6.5, 0, 15], t: [9.5, 4, 19.5], m: 'steelD' }, { f: [11.5, 0, 15], t: [14.5, 4, 19], m: 'steelD' },
+    { f: [1.5, 0, 18], t: [4.5, 2, 20], m: 'bolt' }, { f: [6.5, 0, 18.5], t: [9.5, 2, 20.5], m: 'bolt' }, { f: [11.5, 0, 18], t: [14.5, 2, 20], m: 'bolt' },
+    { f: [6, 8, 12], t: [10, 10, 14], m: 'pipe' }];
+  return [{ f: [4, 6, 4], t: [12, 16, 12], m: 'steel' }, { f: [0, 0, 0], t: [16, 6, 16], m: 'plate' },
+    { f: [-0.5, 0, -0.5], t: [16.5, 1.5, 16.5], m: 'ring' }, { f: [5.5, 8, 12], t: [10.5, 10, 13.5], m: 'pipe' }];
 }
 function hip(k) {
-  return [{ f: [0, 0, 0], t: [16, 4, 16], m: 'plate' }, { f: [2, 4, 2], t: [14, 12, 14], m: k === 'B' ? 'steel' : 'steelD' },
-    ...[[1, 1], [13, 1], [1, 13], [13, 13]].map(([x, z]) => ({ f: [x, 4, z], t: [x + 2, 5, z + 2], m: 'bolt' })),
+  if (k === 'A') return [{ f: [0, 0, 0], t: [16, 4, 16], m: 'plate' }, { f: [2, 4, 2], t: [14, 12, 14], m: 'steelD' },
+    ...[[1, 1], [13, 1], [1, 13], [13, 13]].map(([x, z]) => ({ f: [x, 4, z], t: [x + 2, 5.5, z + 2], m: 'bolt' })),
     { f: [1, 12, 1], t: [15, 16, 15], m: 'cap' }, { f: [1, 12, 1], t: [15, 16, 15], m: 'cap', r: { axis: 'y', a: 45, o: [8, 14, 8] } },
-    { f: [5, 15.9, 5], t: [11, 16.4, 11], m: 'ring' }];
+    { f: [5.5, 15.9, 5.5], t: [10.5, 16.4, 10.5], m: 'ring' }];
+  return [{ f: [0, 0, 0], t: [16, 10, 16], m: 'hull' },
+    { f: [1, 10, 1], t: [15, 14, 15], m: 'wood' }, { f: [1, 10, 1], t: [15, 14, 15], m: 'wood', r: { axis: 'y', a: 45, o: [8, 12, 8] } },
+    { f: [4, 14, 4], t: [12, 16, 12], m: 'ring' }];
 }
 function hullBlock() { return [{ f: [0, 0, 0], t: [16, 16, 16], m: 'hull' }]; }
 // ---------- scene ----------
@@ -403,11 +414,11 @@ function set(key, v) {
   if (key === 'mode' && v !== 'parts') { cam.position.set(13, 9, 14); ctl.target.set(0, 3, 0); }
   rebuild();
 }
-seg('segStyle', [['A', 'A 工业桁架'], ['B', 'B 装甲液压'], ['C', 'C 轻骨架线缆']], 'style');
+seg('segStyle', [['A', 'A 黑暗工业'], ['B', 'B 机械动力']], 'style');
 seg('segMode', [['walk', '走路'], ['stand', '站立'], ['parts', '部件']], 'mode');
 seg('segDmg', [['ok', '完好'], ['hurt', '受损'], ['broken', '打坏']], 'dmg');
 const cards = document.getElementById('cards');
-for (const k of ['A', 'B', 'C']) {
+for (const k of ['A', 'B']) {
   const s = STY[k], c = document.createElement('div'); c.className = 'card'; c.dataset.k = k; c.tabIndex = 0; c.setAttribute('role', 'button');
   c.innerHTML = '<h2><b>' + k + '</b>' + s.name + '</h2><ul>' + s.pts.map(p => '<li>' + p + '</li>').join('') + '</ul><div class="swatches">' + s.sw.map(h => '<i style="background:#' + h.toString(16).padStart(6, '0') + '"></i>').join('') + '</div>';
   c.onclick = () => set('style', k); c.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); set('style', k); } };
