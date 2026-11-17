@@ -63,7 +63,7 @@ public final class WheelHitFx {
 		Double p = PULSE.get(VsPhysics.shipId(VsPhysics.shipAt(mc.level, v.blockPosition())));
 		if (p == null) return;
 		double t = (mc.level.getGameTime() + e.getPartialTick()) * 0.05;
-		double hit = p * 2.5;
+		double hit = p * 2.5 * com.yourname.radaraddon.client.vehcam.VehicleCamRules.HIT_SCALE;   // CAM-1: half (user 11-17)
 		e.setPitch((float) (e.getPitch() + hit * Math.sin(t * 31.0)));
 		e.setYaw((float) (e.getYaw() + hit * 0.7 * Math.sin(t * 27.0)));
 		e.setRoll((float) (e.getRoll() + hit * 0.8 * Math.sin(t * 23.0)));

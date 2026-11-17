@@ -1,0 +1,146 @@
+package com.yourname.radaraddon.selftest;
+
+import com.yourname.radaraddon.client.vehcam.VehicleCamRules;
+import com.yourname.radaraddon.client.vehcam.VehicleChaseCam;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import org.joml.Vector3d;
+
+import java.util.Locale;
+
+/**
+ * CAM-1 client side of the container scenario: switches the view per phase, holds the mouse still (yaw 0, pitch 15), and
+ * measures every rendered frame: camera tilt (from the camera's own up vector) vs hull tilt, camera height jitter vs the hull
+ * centre's, camera-to-pivot distance vs the rule, frames behind the wall, and whether the chase camera is active. Top-level.
+ */
+@Mod.EventBusSubscriber(modid = "radaraddon", value = Dist.CLIENT)
+public final class CamTestClient {
+    private CamTestClient() {}
+
+    static int seenPhase;
+    static final Stats S = new Stats();
+
+    static final class Stats {
+        int n, active, wallBehind;
+        double camTiltSum, camTiltMax, hullTiltSum, hullTiltMax;
+        double camYSum, camYSq, hullYSum, hullYSq, camPSum, camPSq, hullPSum, hullPSq;
+        double distMin = 1e9, distMax = -1, rule = Double.NaN, playerDistSum;
+
+        void reset() {
+            n = active = wallBehind = 0;
+            camTiltSum = camTiltMax = hullTiltSum = hullTiltMax = camYSum = camYSq = hullYSum = hullYSq = playerDistSum = 0;
+            camPSum = camPSq = hullPSum = hullPSq = 0;
+            distMin = 1e9;
+            distMax = -1;
+            rule = Double.NaN;
+        }
+
+        static double std(double s, double sq, int n) {
+            return n < 2 ? 0 : Math.sqrt(Math.max(0, sq / n - (s / n) * (s / n)));
+        }
+
+        String line(int phase) {
+            return String.format(Locale.ROOT,
+                    "PHASE %d frames %d chaseActive %d | camera roll mean %.2f max %.2f deg | hull roll mean %.2f max %.2f deg | camera y std %.3f m, hull centre y std %.3f m | pivot distance %.2f..%.2f (rule %.2f) | frames behind the wall %d | camera-to-player %.2f | pitch std camera %.3f deg, hull %.3f deg",
+                    phase, n, active, n == 0 ? 0 : camTiltSum / n, camTiltMax, n == 0 ? 0 : hullTiltSum / n, hullTiltMax,
+                    std(camYSum, camYSq, n), std(hullYSum, hullYSq, n), distMin > 1e8 ? Double.NaN : distMin, distMax, rule, wallBehind,
+                    n == 0 ? 0 : playerDistSum / n, std(camPSum, camPSq, n), std(hullPSum, hullPSq, n));
+        }
+    }
+
+    @SubscribeEvent
+    public static void tick(TickEvent.ClientTickEvent e) {
+        if (e.phase != TickEvent.Phase.END || !CamTest.on()) return;
+        Minecraft mc = Minecraft.getInstance();
+        mc.options.hideGui = true;
+        if (CamTest.stopped) {
+            if (seenPhase > 0) CamTest.say(S.line(seenPhase));
+            seenPhase = -1;
+            mc.stop();
+            return;
+        }
+        int p = CamTest.phase;
+        if (p != seenPhase && mc.player != null) {
+            if (seenPhase > 0) CamTest.say(S.line(seenPhase));
+            S.reset();
+            seenPhase = p;
+            if (p == 1 || p == 2 || p == 4 || p == 5) mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+            if (p == 3) mc.options.setCameraType(CameraType.FIRST_PERSON);
+        }
+        if (mc.player != null && p >= 1) {
+            mc.player.setYRot(0);
+            mc.player.yRotO = 0;
+            mc.player.setXRot(15);
+            mc.player.xRotO = 15;
+        }
+        String shot = CamTest.shot;
+        if (shot != null) {
+            CamTest.shot = null;
+            Screenshot.grab(mc.gameDirectory, shot + ".png", mc.getMainRenderTarget(), c -> { });
+        }
+    }
+
+    @SubscribeEvent
+    public static void frame(RenderLevelStageEvent e) {
+        if (!CamTest.on() || e.getStage() != RenderLevelStageEvent.Stage.AFTER_SKY || seenPhase <= 0) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || mc.player == null || CamTest.shipId < 0) return;
+        Object ship = null;
+        for (var s : org.valkyrienskies.mod.common.VSGameUtilsKt.getShipObjectWorld(mc.level).getLoadedShips())
+            if (s.getId() == CamTest.shipId) ship = s;
+        if (!(ship instanceof org.valkyrienskies.core.api.ships.ClientShip cs)) return;
+        var cam = e.getCamera();
+        // camera roll = how far its left vector leaves the horizontal (looking down / up does not count)
+        org.joml.Vector3f left = cam.getLeftVector();
+        double camTilt = Math.abs(Math.toDegrees(Math.asin(Math.max(-1, Math.min(1, left.y())))));
+        Vector3d hl = cs.getRenderTransform().getShipToWorldRotation().transform(new Vector3d(1, 0, 0));
+        double hullTilt = Math.abs(Math.toDegrees(Math.asin(Math.max(-1, Math.min(1, hl.y)))));   // hull roll (its +x axis)
+        AABB lb = VsPhysics.localBounds(cs);
+        Vec3 c = lb == null ? null : VsPhysics.pointToWorld(cs, lb.getCenter(), true);
+        Vec3 cp = cam.getPosition();
+        org.joml.Vector3f fw = cam.getLookVector();
+        double camPitch = Math.toDegrees(Math.asin(Math.max(-1, Math.min(1, fw.y()))));
+        Vector3d hf = cs.getRenderTransform().getShipToWorldRotation().transform(new Vector3d(0, 0, 1));
+        double hullPitch = Math.toDegrees(Math.asin(Math.max(-1, Math.min(1, hf.y))));
+        Stats s = S;
+        s.n++;
+        s.camPSum += camPitch;
+        s.camPSq += camPitch * camPitch;
+        s.hullPSum += hullPitch;
+        s.hullPSq += hullPitch * hullPitch;
+        s.camTiltSum += camTilt;
+        s.camTiltMax = Math.max(s.camTiltMax, camTilt);
+        s.hullTiltSum += hullTilt;
+        s.hullTiltMax = Math.max(s.hullTiltMax, hullTilt);
+        s.camYSum += cp.y;
+        s.camYSq += cp.y * cp.y;
+        if (c != null) {
+            s.hullYSum += c.y;
+            s.hullYSq += c.y * c.y;
+        }
+        if (VehicleChaseCam.active()) {
+            s.active++;
+            Vec3 pv = VehicleChaseCam.lastPivot;
+            if (pv != null) {
+                double d = cp.distanceTo(pv);
+                s.distMin = Math.min(s.distMin, d);
+                s.distMax = Math.max(s.distMax, d);
+            }
+            if (lb != null) s.rule = VehicleCamRules.distance(lb.getXsize(), lb.getYsize(), lb.getZsize());
+        }
+        AABB w = CamTest.wall;
+        // counted only once this client has the wall blocks (the server sets the field a few frames before they arrive)
+        if (seenPhase == 2 && w != null && mc.level.getBlockState(net.minecraft.core.BlockPos.containing((w.minX + w.maxX) / 2, w.minY + 4, w.minZ)).isSolid()
+                && cp.z < w.maxZ + 0.05) s.wallBehind++;
+        s.playerDistSum += cp.distanceTo(mc.player.getEyePosition((float) e.getPartialTick()));
+    }
+}
