@@ -10,8 +10,6 @@
 - 本会话：[滑翔重弹](docs/ai/tasks/2026-10-30-fab-umpk-glide.md)已合374/7ce03856；[节点建筑](docs/ai/tasks/2026-10-31-campaign-node-villages.md)R4@f85fc67f已推；实机待验。
 - ACM-R2/3：D:/5-acm-r2-mounted。
 - ACM / GPT：[红方不开火/配对选拔](docs/ai/tasks/2026-10-19-acm-training-fairness.md)，aba1e49e已推；31/83/159项等回归通过；只推GitHub，未部署，实机待验。
-- ACM 训练 / 本会话：[mix/coop/hall](docs/ai/tasks/2026-10-18-acm-train-mix-coop-hall.md) 海猴 `CA6D00D0…`。须新开 start。
-- ACM 机动牌 / 本会话：三九1+3 + [夹击](docs/ai/tasks/2026-10-18-acm-pair-pincer.md)+[夹心](docs/ai/tasks/2026-10-18-acm-pair-sandwich.md)。角色协调已实现；飞控/武器/实战待验。
 - 整合包 / 本会话：三包 SHA `6BA05597…` 59645231 @`9867662c`。合入 Claude ACM `9e499e21`（`/radar_acm` 默认关）、GPT 尾烟 `860fe238`、GPT Oniks VLS `c6478765`；保留 FOX/地形/转弯掉速。seal 过。须双端全退再进。运行待验。专用服未同步。
 - OBS-07 / Claude：[管理员服务器录制](docs/ai/tasks/2026-11-06-obs07-admin-record.md) `feat/obs07-admin-record` 已推【未编译】，观战通道3→4；离线+变异过，待整合编译、实机。10-15 策划条目移[归档](docs/ai/archive/2026-11-02-handoff-archive.md)。
 - PL-008 操作台：[TK-007](工作经验/tech/TK-007-radar-console.md)；D1–D6、[A3](docs/ai/tasks/2026-10-29-pl008-a3-aplus-3d.md) 3D 部件、[FC-1](docs/ai/tasks/2026-10-30-pl008-fc1-fire-control.md)/[2](docs/ai/tasks/2026-10-30-pl008-fc2-manual-track.md)/[3](docs/ai/tasks/2026-10-30-pl008-fc3-iff-wave.md)/[4](docs/ai/tasks/2026-10-30-pl008-fc4-ant.md)/[5核心即火控](docs/ai/tasks/2026-10-30-pl008-fc5-core-fcr.md) 已合（console 9），实机待验。
@@ -21,8 +19,6 @@
 - 已合待验：[IFF-1](docs/ai/tasks/2026-11-04-iff1-intercept-friendly.md)、[BAL-2](docs/ai/tasks/2026-11-04-bal2-small-ad-damage.md)、ART-INT[1](docs/ai/tasks/2026-11-04-art-int1.md)[2](docs/ai/tasks/2026-11-05-art-int2.md)、[RAM-1](docs/ai/tasks/2026-11-05-ram1.md)、[WCAM-3](docs/ai/tasks/2026-11-05-wcam3-wt-chase.md)、AAM、[LANCE-1](docs/ai/tasks/2026-11-06-lance1-light-lance.md)、[LZ-1](docs/ai/tasks/2026-11-06-lz1-beam-pd.md)
 - 本会话 / Grok C：EW-02 第 7 步日志+崩溃已填第 6 段（`build=d79d78ddb019`）。下一步 R0 四格对照，用三包现 jar、不改代码。不覆盖三包。
 - 本会话 / Grok 4.6：R6 已推 `origin/r6-rcws-naming` `28dc557`，已合 integrate `25854d8`，**未部署三包**。隔离 `r6-rcws-test` 用基线 jar 建档再换 R6 jar 读入，无 `laser_targeting_pod` 缺块；6a/b/d/e/f 与 VS 组装仍运行待验。EW-12 复核仍无新类加载崩溃（仅 EW-02 F3+C）。
-- G4 / 他会话：[进行中](docs/ai/tasks/2026-10-14-cr-g4-pr1-regression.md)。勿抢。
-- C8 / C9 / 破坏 EO / 工坊 V2 / 导弹红外返修：勿抢。
 - 已合待验：履带[IL-1](docs/ai/tasks/2026-11-02-track-interleave.md)+[CH-1](docs/ai/tasks/2026-11-02-track-christie.md)；`feat/track-bigend` 待合：应力减半、反转刹车、VVSS、大端轮、大号 VVSS / 交错、[巨型模块+损伤](docs/ai/tasks/2026-11-12-track-giant.md)（细节见各卡）；GV-8–[20](docs/ai/tasks/2026-11-05-gv20-road-city-driving.md)。
 - 地面 AI / Claude（session_01AcTM7NdPzJfnZQHKZMHdDT）：S5 + [GV-21](docs/ai/tasks/2026-11-12-gv21-wot-ai.md)（含 P4 城市机动、遥测 `gv_tank`、AI 车不走 RB-1）11-14 已合，未部署，实机待验；待查 CITY-38 后 `wenc_capital` 卡 10 次。[CZ-G](docs/ai/tasks/2026-11-15-czg-contest-ground.md) 据点争夺地面反攻（T-72 + 步兵班从据点节点的公路上来）`feat/czg-contest-ground` 已推待合，离线已验，实机待验。
 - 已合待验：[EV-1](docs/ai/tasks/2026-11-03-event-vehicles.md)、吊机BOOM-1–3/KD-1/[LIFT](docs/ai/tasks/2026-11-03-crane-lift.md)、CITY-6–15+RD-7（ext13、event1）；[PL-013](docs/ai/plans/PL-013-crane-flat-rig-20261104.md) RIG-0–9+P、[PL-015](docs/ai/plans/PL-015-gantry-crane-20261105.md)龙门吊GAN-1/2/4
@@ -35,9 +31,8 @@
 - 物理气室 / Fable（AIRC，session_01AcTM7RwTmU4xiUJQxVQZV1）：分支 `feat/airc-p1`，用户 11-16 免复审、授权本会话自己合线。状态、共享文件清单、逐条运行待验都在 [AIRC-3 卡](docs/ai/tasks/2026-11-16-airc3a-dry-cabins.md)（含舱底泵 `airc_pump`、气室浮力）；容器真 VS 已验部分场景（[TK-017](工作经验/tech/TK-017-real-game-test-in-container.md)），整合包运行待验。
 
 - 机械肢 / Claude 履带会话：[LIMB-1](docs/ai/tasks/2026-11-16-limb1-finger.md)+[LIMB-2](docs/ai/tasks/2026-11-16-limb2-hinges.md)+[LIMB-3 步行机](docs/ai/tasks/2026-11-17-limb3-walker.md)（R3a、R3b 80 km/h、R3c 俯仰/跳跃、R3d-1 任意搭法 4/6/8/N 足、R3e 大角度关节+拱腿已推；余项：侧向腿、双足/三足、坑与墙；外观/损毁另开 [LIMB-4](docs/ai/tasks/2026-11-17-limb4-walker-art-damage.md) `feat/mech-limb-art`）`feat/mech-limb` 待合；共享文件改动见各卡头（吊机行为不变）。容器真机已验。
-- CREW/Opus：[P1卡](docs/ai/tasks/2026-11-17-crew-p1-npc.md)已合 integrate；共享:`VsPhysics`删船监听(只加)、mixins json 1行
+- CREW/Opus（session_01AcTM7PVjPjDZbNL42FkLrE）：[P1](docs/ai/tasks/2026-11-17-crew-p1-npc.md)→[P1b](docs/ai/tasks/2026-11-17-crew-p1b-board-route.md)→[P1c](docs/ai/tasks/2026-11-17-crew-p1c-drill.md)→[P2](docs/ai/tasks/2026-11-17-crew-p2-drive.md)→[UI1](docs/ai/tasks/2026-11-17-crew-ui1-wheel.md) 已合 integrate，实机待验（P1b 复审未完）；通道 radaraddon:crew v1；共享只加：VsPhysics 删船监听、GroundDriveOverride.crewRoadWheel/ai、VsWheelInducer.any、mixins 1 行。
 - CREW/Opus PA-1 伞兵登机：[卡](docs/ai/tasks/2026-11-17-para-p1-board.md) `feat/para-p1-board` 进行中；owner `para/*`、`para/client/*`；共享：`CrewContent:66` 追加 1 实参、语言文件、`troop_seat`/`paratrooper` 方块状态·模型·贴图（只加）。
-- CREW/Opus 车组链 [P1b](docs/ai/tasks/2026-11-17-crew-p1b-board-route.md)→[P1c](docs/ai/tasks/2026-11-17-crew-p1c-drill.md)→[P2](docs/ai/tasks/2026-11-17-crew-p2-drive.md)→[UI1](docs/ai/tasks/2026-11-17-crew-ui1-wheel.md)，分支 `feat/crew-…` 逐级基于前者；共享改动都只加，清单见各卡 §5。
 
 ## 发布
 - 三包/协议：[记录](docs/ai/deploy-log.md)，核对[G5](docs/ai/tasks/2026-10-14-cr-g5-deployed-jar.md)。
