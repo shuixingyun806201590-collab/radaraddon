@@ -2434,6 +2434,11 @@ public final class LimbGameTest {
 
 	/** CBC round {@code id} at {@code target} (world) from 6 blocks out on side {@code side} (+1 east, −1 west) and 6 up. */
 	private static void xFire(ServerLevel level, String id, Vec3 target, int side, double speed) {
+		xFire(level, id, target, new Vec3(6.0 * side, 6.0, 0.0), speed);
+	}
+
+	/** CBC round {@code id} at {@code target} (world) from {@code target + off}. */
+	private static void xFire(ServerLevel level, String id, Vec3 target, Vec3 off, double speed) {
 		net.minecraft.world.entity.EntityType<?> type = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE
 				.getOptional(new net.minecraft.resources.ResourceLocation("createbigcannons", id)).orElse(null);
 		Entity e = type == null ? null : type.create(level);
@@ -2441,7 +2446,11 @@ public final class LimbGameTest {
 			check(false, "X a CBC round " + id + " fired at " + target + (type == null ? " (CBC 5.8.x not in mods/?)" : ""));
 			return;
 		}
-		Vec3 from = target.add(6.0 * side, 6.0, 0.0), d = target.subtract(from).normalize();
+		if (target == null) {
+			check(false, "X a CBC round " + id + " fired at null");
+			return;
+		}
+		Vec3 from = target.add(off), d = target.subtract(from).normalize();
 		e.setPos(from.x, from.y, from.z);
 		e.setDeltaMovement(d.scale(speed));
 		if (e instanceof rbasamoyai.createbigcannons.munitions.autocannon.AbstractAutocannonProjectile ac) {
@@ -2488,6 +2497,11 @@ public final class LimbGameTest {
 
 	/** Server: one wrench use on LF's base (the game repeats a held use every 4 ticks). */
 	private static void xWrench(IntegratedServer server) {
+		xWrench(server, WBASE[0]);
+	}
+
+	/** Server: one wrench use on the base at {@code p}. */
+	private static void xWrench(IntegratedServer server, BlockPos p) {
 		ServerLevel level = server.overworld();
 		long now = level.getGameTime();
 		if (xRepaired || now - xLastUse < 4) {
@@ -2495,7 +2509,6 @@ public final class LimbGameTest {
 		}
 		xLastUse = now;
 		ServerPlayer pl = player(server);
-		BlockPos p = WBASE[0];
 		net.minecraft.world.InteractionResult r = level.getBlockState(p).use(level, pl, InteractionHand.MAIN_HAND, new BlockHitResult(Vec3.atCenterOf(p), Direction.UP, p, false));
 		xUses++;
 		LimbBaseBlockEntity b = be(level, p);
@@ -2514,7 +2527,10 @@ public final class LimbGameTest {
 			server.execute(() -> wSample(t));
 			double[] r = wLastSample();
 			Vec3 k = xFocus;
-			if (s >= 6 && s <= 7 && k != null) {
+			if (s >= 15) {
+				// the lone leg on its pillar (330, 20), from the south and a little above: the leg, its fall and the ground
+				camera(332.5, wGround + 6.5, 28.0, 334.0, wGround + 2.5, 20.0);
+			} else if (s >= 6 && s <= 7 && k != null) {
 				// close on LF's knee while it breaks (fixed: the body may move)
 				camera(k.x - 5.0, k.y + 1.2, k.z - 4.5, k.x, k.y - 0.6, k.z);
 			} else if (r != null) {
@@ -2740,8 +2756,94 @@ public final class LimbGameTest {
 					say("X relax: " + LimbWalk.relax(level, WBASE[0]));
 				});
 			}
+			// ---- a lone leg on a pillar, in the world (no ship: the break, the fall and the repair seen on their own) ----
 			case 15 -> {
 				if (!wait(t, 3.0)) return true;
+				server.execute(() -> {
+					int g = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, 330, 20);
+					for (int y = 0; y < 6; y++) {
+						level.setBlock(new BlockPos(330, g + y, 20), Blocks.STONE_BRICKS.defaultBlockState(), 3);
+					}
+					xLone = build(level, new BlockPos(330, g + 6, 20), Direction.EAST, new int[] {1, 1, 1}, new int[] {1, 1, 2}, 0);
+					xLoneGround = g;
+					say("X lone leg built on a pillar at 330 " + (g + 6) + " 20, east");
+				});
+			}
+			case 16 -> {
+				if (!wait(t, 1.5)) return true;
+				server.execute(() -> toggle(server, xLone));
+			}
+			case 17 -> {
+				if (!wait(t, 2.0)) return true;
+				server.execute(() -> {
+					LimbBaseBlockEntity b = be(level, baseOf(xLone));
+					check(b != null && b.assembled() && parts(level, baseOf(xLone)).size() == 3, "X lone leg assembled (3 parts)");
+					List<CranePartEntity> ps = b == null ? List.of() : b.boundParts();
+					CranePartEntity knee = ps.size() > 1 ? ps.get(1) : null;
+					Vec3 k = knee == null ? null : knee.toGlobalVector(Vec3.atCenterOf(BlockPos.ZERO), 1.0F);
+					// the knee joint: the part's hinge block
+					if (knee != null && knee.getContraption() != null) {
+						for (Map.Entry<BlockPos, net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate.StructureBlockInfo> e
+								: knee.getContraption().getBlocks().entrySet()) {
+							if (e.getValue().state().getBlock() instanceof LimbHingeBlock) {
+								k = knee.toGlobalVector(Vec3.atCenterOf(e.getKey()), 1.0F);
+							}
+						}
+					}
+					xLoneKnee = k;
+					xFire(level, "ap_shot", k, new Vec3(0.0, 6.0, -6.0), 4.0);
+				});
+			}
+			case 18 -> {
+				if (!wait(t, 0.4)) return true;
+				shot("X-07-lone-breaking");
+			}
+			case 19 -> {
+				if (!wait(t, 4.0)) return true;
+				server.execute(() -> {
+					LimbBaseBlockEntity b = be(level, baseOf(xLone));
+					int debris = level.getEntitiesOfClass(com.yourname.radaraddon.limb.damage.LimbDebrisEntity.class,
+							new AABB(baseOf(xLone)).inflate(16)).size();
+					double low = 1e9;
+					for (com.yourname.radaraddon.limb.damage.LimbDebrisEntity e : level.getEntitiesOfClass(com.yourname.radaraddon.limb.damage.LimbDebrisEntity.class,
+							new AABB(baseOf(xLone)).inflate(16))) {
+						low = Math.min(low, e.getY() - xLoneGround);
+					}
+					check(b != null && !b.legUsable() && b.damage().core().broken() == 1 && debris == 2, String.format(Locale.ROOT,
+							"X lone leg: the knee shot through, broken there, 2 pieces fell (%d debris)", debris));
+					check(debris > 0 && Math.abs(low) < 0.05, String.format(Locale.ROOT, "X lone leg: the debris lies on the ground, not in it (lowest box bottom %.2f above)", low));
+					ServerPlayer pl = player(server);
+					pl.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(
+							new net.minecraft.resources.ResourceLocation("create", "wrench"))));
+					xRepaired = false;
+					xUses = 0;
+				});
+				shot("X-08-lone-broken");
+				xRepairFrom = -1;
+			}
+			case 20 -> {
+				if (xRepairFrom < 0) {
+					xRepairFrom = t;
+				}
+				server.execute(() -> xWrench(server, baseOf(xLone)));
+				if (!xRepaired && t - xRepairFrom < 15.0) {
+					nextAt = t + 0.05;
+					return true;
+				}
+				nextAt = -1;
+				server.execute(() -> {
+					LimbBaseBlockEntity b = be(level, baseOf(xLone));
+					check(xRepaired && b != null && b.legUsable() && parts(level, baseOf(xLone)).size() == 3,
+							String.format(Locale.ROOT, "X lone leg repaired with the wrench (%d uses), its segments back", xUses));
+					player(server).setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+				});
+			}
+			case 21 -> {
+				if (!wait(t, 2.0)) return true;
+				shot("X-09-lone-repaired");
+			}
+			case 22 -> {
+				if (!wait(t, 1.0)) return true;
 				return false;
 			}
 			default -> {
@@ -2750,4 +2852,7 @@ public final class LimbGameTest {
 		}
 		return true;
 	}
+
+	private static int xLone = -1, xLoneGround;
+	private static volatile Vec3 xLoneKnee;
 }
