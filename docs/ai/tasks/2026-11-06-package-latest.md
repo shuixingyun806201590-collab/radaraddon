@@ -306,3 +306,10 @@
 - 构建提交 33df12c41acc500d49dc1f55de7e68c673fa952a。离线 reobfJar 和 sealCores 通过，2m26s，日志 D:/5-package-20261116-r6-build.log。版本、提交、CRC、封存和安装哈希通过。
 - 增量为底舱盖排水和船外水流绘制。气舱纯核心与测试脚本无变动，本轮验证构建和安装，游戏接线和画面待实测，专服未同步。
 - 产物 build/release-candidates/0.1.6.4-33df12c41/early-warning-0.1.6.4.jar，SHA256 78D706F3EBE2F834DE7DFC2E26338771A01ED3018484C1F261CFA59903A4BA34。已原子覆盖海猴，旧包备份 radaraddon-backups/20261116-220735。
+
+
+## 11-17 整合 b76003c7d，海猴 0.1.6.4
+
+- 构建提交 f1277f9a01910bfa69bbf9e4bb79c693d3731a3b。离线 reobfJar 和 sealCores 通过，2m57s。包版本、提交、CRC、封存及安装哈希通过。
+- 乘员规则和机械腿基础专项通过，limb_walk 达 150 秒上限。日志 D:/5-package-20261117-build.log 和 D:/5-package-20261117-tests.json。游戏待验，专服未同步。
+- 产物 build/release-candidates/0.1.6.4-f1277f9a0/early-warning-0.1.6.4.jar，SHA256 10E31C8B44CDF0AD75AA0755710FDE1A4B5ACE62B032B67E166B21071592D2A0。已原子覆盖海猴，旧包备份 radaraddon-backups/20261117-230005。
