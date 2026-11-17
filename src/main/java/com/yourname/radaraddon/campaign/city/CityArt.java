@@ -42,7 +42,86 @@ public final class CityArt {
         out.add(spec(2).pack(first + out.size(), SPEC + ".specialists.2", SPEC, palette));
         out.add(elevator().pack(first + out.size(), ELEVATOR + ".grain", ELEVATOR, palette));
         out.add(sobor().pack(first + out.size(), SOBOR + ".kazan", SOBOR, palette));
+        // v50 (after the six, their indices and cells kept for the towns of v49): no solid mass a bomb's repair would take for ground
+        // (CityRepair.kind: the blast bench, 11-17) - the silos' grain three deep, the pediment an attic, the great onion a vault
+        out.add(elevator(2).pack(first + out.size(), ELEVATOR + ".grain.low", ELEVATOR, palette));
+        out.add(theatre(true).pack(first + out.size(), THEATRE + ".portico.attic", THEATRE, palette));
+        out.add(sobor(true).pack(first + out.size(), SOBOR + ".kazan.vault", SOBOR, palette));
+        // CITY-45 (v50, the capital's): the theatre and the cathedral each behind a little square of its own
+        out.add(square(theatre(true), SQUARE, false).pack(first + out.size(), THEATRE + ".square", THEATRE, palette));
+        out.add(square(sobor(true), SQUARE, true).pack(first + out.size(), SOBOR + ".square", SOBOR, palette));
         return out;
+    }
+
+    /** CITY-45: how deep a showpiece's own square is. */
+    public static final int SQUARE = 7;
+
+    /**
+     * CITY-45 (user 11-17 "234做了吧", item 4: the showpieces made the middle of a place): the building set back behind a square of
+     * its own, {@code depth} rows: paved in a chequer, the way to the door down its middle clear (smooth stone), lamps on posts at its
+     * corners and either side of its mouth, flower beds each side with a bench along them, and before the theatre two bronze figures
+     * on plinths, before the cathedral a churchyard - birches in its corners, a low fence along the street but at the way in.
+     */
+    static CityGrand.Design square(CityGrand.Design src, int depth, boolean churchyard) {
+        CityGrand.Design g = new CityGrand.Design(src.w, src.d + depth);
+        for (java.util.Map.Entry<Long, String> e : src.c.at.entrySet()) { long k = e.getKey(); g.set((short) (k >> 32), (short) (k >> 16), (short) k + depth, e.getValue()); }
+        for (long k : src.keep) g.keep((short) (k >> 32), (short) (k >> 16), (short) k + depth);
+        g.doorX = src.doorX;
+        g.doorZ = src.doorZ + depth;
+        int W = src.w, a0 = g.doorX - 1, a1 = g.doorX + 2;              // the way: two either side of the door's two leaves
+        for (int u = 0; u < W; u++)
+            for (int v = 0; v < depth; v++) {
+                boolean way = u >= a0 && u <= a1;
+                g.set(u, -1, v, way ? "minecraft:smooth_stone" : u == 0 || u == W - 1 || v == 0 ? "minecraft:polished_andesite" : (u + v) % 2 == 0 ? "minecraft:stone_bricks" : "minecraft:polished_andesite");
+                for (int y = 0; y <= 3; y++) g.set(u, y, v, AIR);
+                if (way) for (int y = 0; y <= 2; y++) g.keep(u, y, v);
+            }
+        // flower beds either side of the way, a bench along each on the way's side
+        int b0 = 3, b1 = a0 - 3, c0 = a1 + 3, c1 = W - 4;
+        String[] flowers = {"minecraft:poppy", "minecraft:cornflower", "minecraft:oxeye_daisy", "minecraft:red_tulip", "minecraft:allium", "minecraft:azure_bluet"};
+        for (int[] bed : new int[][]{{b0, b1}, {c0, c1}})
+            for (int u = bed[0]; u <= bed[1]; u++)
+                for (int v = 2; v <= depth - 3; v++) {
+                    boolean rim = u == bed[0] || u == bed[1] || v == 2 || v == depth - 3;
+                    g.set(u, -1, v, rim ? "minecraft:stone_bricks" : "minecraft:grass_block[snowy=false]");
+                    if (rim) g.set(u, 0, v, "minecraft:stone_brick_slab[type=bottom,waterlogged=false]");
+                    else if (!churchyard || (u + v) % 2 == 0) g.set(u, 0, v, flowers[Math.floorMod(u * 7 + v * 3, flowers.length)]);
+                }
+        for (int v = 2; v <= depth - 3; v++) {
+            g.set(b1 + 2, 0, v, "minecraft:spruce_slab[type=bottom,waterlogged=false]");
+            g.set(c0 - 2, 0, v, "minecraft:spruce_slab[type=bottom,waterlogged=false]");
+        }
+        // lamps on posts
+        for (int[] at : new int[][]{{1, 1}, {W - 2, 1}, {1, depth - 2}, {W - 2, depth - 2}, {a0 - 1, 0}, {a1 + 1, 0}}) {
+            g.set(at[0], 0, at[1], "minecraft:andesite_wall");
+            g.set(at[0], 1, at[1], "minecraft:andesite_wall");
+            g.set(at[0], 2, at[1], LAMP);
+        }
+        if (!churchyard) {                                              // two bronze figures on plinths before the portico
+            for (int u : new int[]{a0 - 3, a1 + 3}) {
+                int v = depth - 1;
+                g.set(u, 0, v, "minecraft:polished_andesite");
+                g.set(u, 1, v, "minecraft:chiseled_stone_bricks");
+                g.set(u, 2, v, "minecraft:oxidized_cut_copper");
+                g.set(u, 3, v, "minecraft:oxidized_copper");
+            }
+        } else {                                                        // the churchyard: birches in its corners, a fence along the street
+            for (int u = 1; u < W - 1; u++) if (u < a0 - 1 || u > a1 + 1) g.set(u, 0, 0, "minecraft:spruce_fence");
+            for (int[] t : new int[][]{{2, depth - 2}, {W - 3, depth - 2}}) {
+                int tu = t[0], tv = t[1];
+                g.set(tu, -1, tv, "minecraft:dirt");
+                for (int y = 0; y <= 3; y++) g.set(tu, y, tv, "minecraft:birch_log[axis=y]");
+                for (int du = -1; du <= 1; du++)
+                    for (int dv = -1; dv <= 1; dv++)
+                        for (int y = 3; y <= 5; y++) {
+                            if (du == 0 && dv == 0 && y <= 3 || y == 5 && du != 0 && dv != 0) continue;
+                            int u = tu + du, v = tv + dv;
+                            if (u < 0 || u >= W || v < 0 || v >= depth || g.kept(u, y, v)) continue;
+                            g.set(u, y, v, "minecraft:birch_leaves[distance=1,persistent=true,waterlogged=false]");
+                        }
+            }
+        }
+        return g;
     }
 
     static final String ROD = "minecraft:lightning_rod[facing=up,powered=false,waterlogged=false]";
@@ -147,6 +226,11 @@ public final class CityArt {
     // ------------------------------------------------------------------ the theatre
 
     static CityGrand.Design theatre() {
+        return theatre(false);
+    }
+
+    /** {@code attic}: the pediment hollow behind its faces (each course but the top over an air gap under the next). */
+    static CityGrand.Design theatre(boolean attic) {
         int W = 30, D = 24, P = 4;                                      // the portico: rows 0 .. 3; the house from row 4
         CityGrand.Design g = new CityGrand.Design(W, D);
         String wall = "minecraft:smooth_sandstone", trim = "minecraft:smooth_quartz", frieze = "minecraft:quartz_bricks", col = "minecraft:quartz_pillar[axis=y]",
@@ -206,6 +290,9 @@ public final class CityArt {
                     boolean rake = u == 2 + 2 * k || u == W - 3 - 2 * k;          // the raking cornice: a half step at each end of a course
                     g.set(u, 12 + k, v, rake ? "minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]" : u <= 3 + 2 * k || u >= W - 4 - 2 * k || v > 0 ? trim : frieze);
                 }
+        if (attic)
+            for (int k = 0; k <= 5; k++)
+                for (int u = 4 + 2 * k; u <= W - 5 - 2 * k; u++) for (int v = 1; v < P - 1; v++) g.set(u, 12 + k, v, AIR);
         g.set(14, 14, 0, "minecraft:gold_block"); g.set(15, 14, 0, "minecraft:gold_block"); g.set(14, 15, 0, "minecraft:gold_block"); g.set(15, 15, 0, "minecraft:gold_block");
         for (int u : new int[]{6, 14, 23}) g.set(u, 9, 2, HANG);
         // the doors: three, the middle one of two leaves, under the portico
@@ -303,7 +390,12 @@ public final class CityArt {
     // ------------------------------------------------------------------ the grain elevator
 
     static CityGrand.Design elevator() {
-        int W = 30, D = 22, H = 5, WH = 10, LV = 9, GRAIN = 10;          // the work house WH x WH at the front left, LV levels; the grain up to 10
+        return elevator(10);
+    }
+
+    /** The grain up to {@code grain} in the silos (v49 10; from v50 2: a third full stood as solid as a hill once its cap was blown). */
+    static CityGrand.Design elevator(int grain) {
+        int W = 30, D = 22, H = 5, WH = 10, LV = 9, GRAIN = grain;       // the work house WH x WH at the front left, LV levels
         CityGrand.Design g = new CityGrand.Design(W, D);
         String con = "minecraft:light_gray_concrete", dark = "minecraft:gray_concrete", floor = "minecraft:smooth_stone";
         int top = LV * H - 1;                                            // 44: the work house's roof
@@ -379,6 +471,11 @@ public final class CityArt {
     // ------------------------------------------------------------------ the Orthodox cathedral
 
     static CityGrand.Design sobor() {
+        return sobor(false);
+    }
+
+    /** {@code vault}: the great onion a shell over the air within. */
+    static CityGrand.Design sobor(boolean vault) {
         int W = 22, D = 25, H = 4;
         CityGrand.Design g = new CityGrand.Design(W, D);
         String brick = "minecraft:bricks", white = "minecraft:calcite", gold = "minecraft:gold_block", blue = "minecraft:blue_concrete", floor = "minecraft:polished_andesite";
@@ -444,7 +541,7 @@ public final class CityArt {
                 if (r < 3.3) g.set(u, naveTop, v, AIR);                         // the drum open to the nave
                 for (int y = naveTop; y <= naveTop + 6; y++) g.set(u, y, v, r >= 3.3 ? (y >= naveTop + 2 && y <= naveTop + 4 && ((u + v) % 3 == 0) ? PANE : y == naveTop + 6 ? white : brick) : AIR);
             }
-        onion(g, dx, dv, naveTop + 7, new double[]{3.6, 4.6, 5.2, 5.3, 5.0, 4.4, 3.5, 2.5, 1.6, 1.0, 0.6}, gold, null);
+        onion(g, dx, dv, naveTop + 7, new double[]{3.6, 4.6, 5.2, 5.3, 5.0, 4.4, 3.5, 2.5, 1.6, 1.0, 0.6}, gold, null, vault);
         for (double[] c : new double[][]{{5, 12.5}, {17, 12.5}, {5, 18.5}, {17, 18.5}}) {
             for (int u = 0; u < W; u++) for (int v = 0; v < D; v++) if (Math.hypot(u + 0.5 - c[0], v + 0.5 - c[1]) <= 1.8) for (int y = naveTop + 1; y <= naveTop + 2; y++) g.set(u, y, v, brick);
             onion(g, c[0], c[1], naveTop + 3, new double[]{1.5, 2.2, 2.4, 2.1, 1.5, 0.9, 0.5}, blue, gold);
@@ -472,14 +569,22 @@ public final class CityArt {
     /** An onion dome on (cu, cv) from y0 up: a disc of each radius in turn, solid ({@code star}, if any, strewn over its skin); its
      *  gilt tip and an Orthodox cross on top. */
     static void onion(CityGrand.Design g, double cu, double cv, int y0, double[] radii, String skin, String star) {
+        onion(g, cu, cv, y0, radii, skin, star, false);
+    }
+
+    /** As above; {@code hollow}: only its shell (a cell with air beside it, over it or under it within the dome), air within. */
+    static void onion(CityGrand.Design g, double cu, double cv, int y0, double[] radii, String skin, String star, boolean hollow) {
         int y = y0, u = (int) Math.floor(cu), v = (int) Math.floor(cv);
-        for (double r : radii) {
+        for (int i = 0; i < radii.length; i++) {
+            double r = radii[i], below = i > 0 ? radii[i - 1] : -1, above = i + 1 < radii.length ? radii[i + 1] : -1;
             boolean any = false;
             for (int a = (int) Math.floor(cu - r - 1); a <= cu + r + 1; a++)
                 for (int b = (int) Math.floor(cv - r - 1); b <= cv + r + 1; b++)
                     if (Math.hypot(a + 0.5 - cu, b + 0.5 - cv) <= r) {
-                        g.set(a, y, b, star != null && Math.floorMod(CityGrand.mix(0x57A2L + y, a, b), 6) == 0 ? star : skin);
                         any = true;
+                        boolean shell = !hollow || Math.hypot(a + 0.5 - cu, b + 0.5 - cv) > r - 1 || Math.hypot(a + 0.5 - cu, b + 0.5 - cv) > below
+                                || Math.hypot(a + 0.5 - cu, b + 0.5 - cv) > above;
+                        g.set(a, y, b, !shell ? AIR : star != null && Math.floorMod(CityGrand.mix(0x57A2L + y, a, b), 6) == 0 ? star : skin);
                     }
             if (!any) g.set(u, y, v, skin);                                  // a course too thin for any cell: its middle one
             y++;

@@ -20,6 +20,9 @@ import java.util.*;
  * door behind its six columns with its way out to the street clear, the cathedral's onions gilt and blue and its bell, the elevator's
  * silos holding grain under open air and a lamp each - not full to the cap: the repair took such a solid mass for ground); the capital the Gothic store, a theatre, a House of Specialists and a cathedral, a big town a theatre and a cathedral
  * (MUT_NO_ART 63 places none), all CityPlanner.GRAND_APART apart with the big buildings.
+ * CITY-45 (user 11-17 "234做了吧", item 4): the ruins (CityRuins: Gerhardt's mill, a block of flats fallen in at one end) - opened to
+ * the sky, rubble and soot on them, their flights and doors as CityInteriorChecks has them; a capital of v50 and on its mill and one
+ * block of flats ruins (MUT_NO_RUINS 65 builds them whole), its theatre and cathedral the ones behind a square of their own.
  * Their doors and stairs are CityInteriorChecks' (the templates' and every scene's), as any house's.
  */
 final class CityGrandChecks {
@@ -75,6 +78,24 @@ final class CityGrandChecks {
         }
         System.out.println("  grand templates " + n + " of kinds " + kinds + (why.isEmpty() ? "" : " " + why));
         CityChecks.check(kinds.size() == 4 && bad == 0, "CITY-42 big building templates: four kinds; a flight and two lamps on every storey, the basements dug out, the department store's corner rounded under its rotunda (" + bad + " of " + n + " not)");
+        // CITY-45: the ruins, and the showpieces' squares (the way to the door clear across the square)
+        int ruins = 0, badRuin = 0;
+        for (CityTemplates.Template t : CityTemplates.kind(CityRuins.RUIN)) {
+            ruins++;
+            int air = 0, rubble = 0, soot = 0;
+            for (int i = 0; i < t.cells.length; i += 4) {
+                String b = CityTemplates.state(t.cells[i + 3]);
+                if (b.endsWith(":air") && t.cells[i + 1] >= 0) air++;
+                if (b.contains("cobblestone") || b.contains("andesite_slab") || b.contains("brick_slab")) rubble++;
+                if (b.contains("blackstone")) soot++;
+            }
+            if (air < 1500 || rubble < 40 || soot < 30) { badRuin++; why.add(t.name + ": open " + air + ", rubble " + rubble + ", soot " + soot); }
+        }
+        int squares = 0;
+        for (String k : new String[]{CityArt.THEATRE, CityArt.SOBOR})
+            for (CityTemplates.Template t : CityTemplates.kind(k)) if (t.name.endsWith(".square") && t.doorZ >= CityArt.SQUARE) squares++;
+        System.out.println("  CITY-45 ruins " + ruins + ", squares " + squares);
+        CityChecks.check(ruins == 2 && badRuin == 0 && squares == 2, "CITY-45 the ruins open to the sky with rubble and soot on them, the theatre's and the cathedral's squares (" + ruins + " ruins, " + badRuin + " not; " + squares + " squares)");
         CityChecks.check(artKinds.size() == CityArt.KINDS.length && badArt == 0, "CITY-44 showpiece templates: five kinds; a flight and lamps on every storey; the spire, the portico's door, the onions and the bell, the silos' grain under air and lamps (" + badArt + " of " + nArt + " not)");
     }
 
@@ -98,7 +119,7 @@ final class CityGrandChecks {
             for (int v = 0; v < t.doorZ; v++) for (int y = 0; y <= 1; y++) for (int u = t.doorX; u <= t.doorX + 1; u++) { String b = at.get(CityInteriorChecks.key(u, y, v)); if (b != null && !b.endsWith(":air")) way = false; }
             ok = way && n.getOrDefault("quartz_pillar", 0) >= 6 * 10;
         } else if (kind.equals(CityArt.SOBOR)) ok = n.getOrDefault("gold_block", 0) >= 100 && n.getOrDefault("blue_concrete", 0) >= 40 && n.getOrDefault("minecraft:bell", 0) == 1;
-        else if (kind.equals(CityArt.ELEVATOR)) ok = n.getOrDefault("hay_block", 0) >= 1000 && n.getOrDefault(":air", 0) >= 2000 && n.getOrDefault("lantern", 0) >= 36 && top >= 40;
+        else if (kind.equals(CityArt.ELEVATOR)) ok = n.getOrDefault("hay_block", 0) >= (t.name.endsWith(".low") ? 400 : 1000) && n.getOrDefault(":air", 0) >= 2000 && n.getOrDefault("lantern", 0) >= 36 && top >= 40;
         else ok = true;
         if (!ok) why.add(t.name + ": marks " + n + ", top " + top);
         return ok;
@@ -113,6 +134,10 @@ final class CityGrandChecks {
         for (CityPlan.House h : plan.houses) {
             String kind = null;
             for (Object[] k : STOREYS) if (h.type.contains(":" + k[0] + ".")) kind = (String) k[0];   // CITY-42's and CITY-44's
+            String name = h.type.substring(h.type.indexOf(':', 3) + 1);
+            String was = CityRuins.was(name);
+            if (was != null) { kind = was; count.merge("ruin", 1, Integer::sum); }   // CITY-45: a ruin counts as the building it was
+            if (name.endsWith(".square")) count.merge("square", 1, Integer::sum);
             if (kind == null) continue;
             count.merge(kind, 1, Integer::sum);
             all.add(h);
@@ -126,6 +151,8 @@ final class CityGrandChecks {
         int univ = count.getOrDefault("univermag", 0), dept = count.getOrDefault("dept", 0), block = count.getOrDefault("block", 0), mill = count.getOrDefault("mill", 0);
         if (p.capital) CityChecks.check(univ == 1 && dept >= 1 && block >= 2 && mill >= 1, s.name + ": CITY-42 the capital's big buildings: the department store, a store, two blocks of flats and a mill at least (" + count + ")");
         else if (p.radius >= CityPlanner.GRAND_TOWN_RADIUS) CityChecks.check(dept >= 1 && block >= 1, s.name + ": CITY-42 a big town's store and block of flats (" + count + ")");
+        if (p.version >= 50 && p.capital) CityChecks.check(count.getOrDefault("ruin", 0) == 2 && count.getOrDefault("square", 0) == 2,
+                s.name + ": CITY-45 the capital's ruins (its mill and a block of flats) and its theatre and cathedral behind their squares (" + count + ")");
         if (p.version >= 49) {                                       // CITY-44
             int gothic = count.getOrDefault("gothic", 0), theatre = count.getOrDefault("theatre", 0), spec = count.getOrDefault("spec", 0), sobor = count.getOrDefault("sobor", 0);
             if (p.capital) CityChecks.check(gothic == 1 && theatre == 1 && spec >= 1 && sobor == 1, s.name + ": CITY-44 the capital's showpieces: the Gothic store, a theatre, a House of Specialists and a cathedral (" + count + ")");

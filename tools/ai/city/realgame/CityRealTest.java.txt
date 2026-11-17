@@ -113,9 +113,11 @@ public final class CityRealTest {
         say("ground surface " + (ground - 1) + ", floors at " + floor);
         CityPlan plan = new CityPlan(0, 0, 400);
         String[][] tpl = {{"univermag.left", "0"}, {"univermag.right", "2"}, {"dept.ribbon", "0"}, {"block.pavlov.3", "0"}, {"block.pavlov.2", "1"}, {"mill.gerhardt", "0"}, {"tower.deco.9f", "0"},
-                {"gothic.mur", "0"}, {"theatre.portico", "0"}, {"spec.specialists.3", "0"}, {"spec.specialists.2", "1"}, {"elevator.grain", "0"}, {"sobor.kazan", "0"}};   // CITY-44
+                {"gothic.mur", "0"}, {"theatre.portico", "0"}, {"spec.specialists.3", "0"}, {"spec.specialists.2", "1"}, {"elevator.grain", "0"}, {"sobor.kazan", "0"},   // CITY-44
+                {"ruin.mill.gerhardt", "0"}, {"ruin.block.pavlov.3", "0"}, {"theatre.square", "0"}, {"sobor.square", "0"}};   // CITY-45
         int[][] levels = {{-5, 0, 5, 10, 15, 20}, {-5, 0, 5, 10, 15, 20}, {0, 4, 8, 12, 16, 20}, {-4, 0, 4, 8, 12}, {-4, 0, 4, 8, 12}, {0, 5, 10, 15, 20}, {0, 4, 8, 12, 16, 20, 24, 28, 32, 36},
-                {0, 5, 10, 15, 20, 25}, {0, 5}, {0, 4, 8, 12, 16}, {0, 4, 8, 12, 16}, {0, 5, 10, 15, 20, 25, 30, 35, 40}, {0, 4, 8, 12}};
+                {0, 5, 10, 15, 20, 25}, {0, 5}, {0, 4, 8, 12, 16}, {0, 4, 8, 12, 16}, {0, 5, 10, 15, 20, 25, 30, 35, 40}, {0, 4, 8, 12},
+                {0, 5, 10}, {-4, 0, 4, 8}, {0, 5}, {0, 4, 8, 12}};
         int x = 0, z0 = 20;
         Random rng = new Random(42);
         for (int i = 0; i < tpl.length; i++) {
@@ -127,6 +129,7 @@ public final class CityRealTest {
             int[] rect = alongX ? new int[]{x, z0, x + t.w - 1, z0 + t.d - 1} : new int[]{x, z0, x + t.d - 1, z0 + t.w - 1};
             String type = CityHouses.type(t);
             CityHouses.build(plan, type, rect, floor, facing, rng, false, false);
+            CityHouses.patch(plan, type, rect, floor, facing, false, null);   // CITY-43: as a town of v50 has it
             int[] door = CityHouses.door(type, rect, facing, false);
             Lot lot = new Lot(t.name + (facing == 0 ? "" : " (turned " + "NESW".charAt(facing) + ")"), rect, facing, floor, levels[i]);
             lot.door = new BlockPos(door[0], floor + door[4], door[1]);
@@ -158,6 +161,7 @@ public final class CityRealTest {
                 int[] rect = {gx, gz, gx + t.w - 1, gz + t.d - 1};
                 String type = CityHouses.type(t);
                 CityHouses.build(plan, type, rect, floor, 0, rng, false, false);
+                CityHouses.patch(plan, type, rect, floor, 0, false, null);   // CITY-43
                 int[] door = CityHouses.door(type, rect, 0, false);
                 Lot lot = new Lot("T" + t.index + ":" + t.name + " [" + t.kind + "]", rect, 0, floor, new int[0]);
                 lot.door = new BlockPos(door[0], floor + door[4], door[1]);

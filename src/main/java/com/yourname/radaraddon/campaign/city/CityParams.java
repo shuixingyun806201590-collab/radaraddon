@@ -133,7 +133,11 @@ public final class CityParams {
             /** CITY-42: the department store not kept to a corner (no crossing looked for, its round always at u = 0). */
             MUT_GRAND_NO_CORNER = 62,
             /** CITY-44: no showpieces (CityArt: the Gothic store, the theatre, the House of Specialists, the elevator, the cathedral). */
-            MUT_NO_ART = 63;
+            MUT_NO_ART = 63,
+            /** CITY-43: the templates' patches not stamped (old templates dark inside, banners on air, lanterns hung from nothing). */
+            MUT_NO_LIGHTS = 64,
+            /** CITY-45: the capital's ruins built whole (its mill and a block of flats as any town's), its theatre and cathedral without their squares. */
+            MUT_NO_RUINS = 65;
     /**
      * The planner version the town is planned as (CityPlanner.forVersion sets an older town's): CITY-34 (v40, user 11-12 "城市边缘的
      * 过渡问题 ... 首都最明显"): the ground nothing is built on given back as it lay (the grade follows the town, not its radius), the
