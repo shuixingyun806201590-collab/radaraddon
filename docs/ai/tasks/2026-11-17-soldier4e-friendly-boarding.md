@@ -56,7 +56,7 @@
    - 补法：`CrewAssignCrew` 加"允许的座位角色"掩码，旧构造等于全部允许；`assign` 跳过不允许的组合。
    - 掩码由 `CrewKinds.allowedRoles(entity)` 给：CrewMember 和 TAOV 乘员全部允许，友方兵只允许 ROLE_OTHER（运兵座 `troop_seat`）。
    - `CrewKinds.isCrew` 加一类友方兵；`CrewOwned` / `CrewCallables` 是否新增，以 CREW 会话的结构为准。
-3. **已知，待用户定**：P1 乘员现在也会坐运兵座（ROLE_OTHER 对所有人开放）。是否限制等用户决定，不在本卡改。
+3. **用户 11-17：不限制**。P1 乘员可以坐运兵座：乘员座满时可以当乘客，本卡不改。
 4. 大机舱（运兵船、运输机机舱）走 `ParaBoarding` 载体，那条路径本来就只认 `troop_seat`。
 
 文件范围：`crew/CrewOwned`（新增）、`crew/CrewCallables`（新增）、`crew/CrewBoarding`、`crew/CrewCommandOps`、`crew/CrewCommandRules`、`crew/CrewOrderPacket`、`crew/CrewNetwork`、`para/ParaBoarding`、`para/ParaEvents`。这些都归 CREW 会话。soldier 会话那一侧（实体实现接口、注册叫人来源、大脑让出）在 4D2 里做。
