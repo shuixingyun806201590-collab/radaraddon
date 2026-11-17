@@ -36,8 +36,8 @@
 - `AbstractCannonProjectile.clipAndDamage`：每段射线 `calculateBlockPenetration(projCtx, state, blockHitResult)`（约 :308），结果 `ImpactResult.kinematics ∈ {PENETRATE, STOP, BOUNCE}`；BOUNCE 改速度反射（弹性 1.7），STOP 停弹。客户端也跑 `clipAndDamage`。
 - `AbstractBigCannonProjectile.calculateBlockPenetration` :183–255：
   - :209 `outcome = surfaceImpact && canBounce && rand < bounceChance ? BOUNCE : (blockBroken && !isClientSide ? PENETRATE : STOP)` → **PENETRATE 只在服务端出现**，客户端结果不可信；BOUNCE 含随机数，两端不一致。
-  - :224 服务端为每次命中排 `ClientboundPlayBlockHitEffectPacket(state, type, bounced, …)`；:251 STOP 时服务端在 spall 点播放方块破坏声（`SoundType.getBreakSound`）。
-- `AbstractAutocannonProjectile.calculateBlockPenetration`：:208 结果只有 BOUNCE / STOP（机炮不出 PENETRATE，击穿与否看 STOP 前是否破块）。:147 服务端给弹道 3 格内玩家放 `autocannon_round_flyby` / `machine_gun_round_flyby`。
+  - :224 服务端为每次命中排 `ClientboundPlayBlockHitEffectPacket(state, type, bounced, …)`；:251 `!blockBroken` 分支（STOP 或未破块的 BOUNCE）服务端在 spall 点播放方块破坏声（`SoundType.getBreakSound`）。
+- `AbstractAutocannonProjectile.calculateBlockPenetration`：:208 结果只有 BOUNCE / STOP（机炮不出 PENETRATE，击穿与否看 STOP 前是否破块）。:132–158 **客户端**（`isClientSide && enableAutocannonFlybySounds`）给弹道 AABB 扩 3 格内玩家放 `autocannon_round_flyby` / `machine_gun_round_flyby`（r1 误写服务端，审查 8.1 更正）。
 - `AbstractCannonProjectile.onImpactFluid`：入水，水面跳弹判定（`criticalAngle && buoyant && rand < chance`），服务端排 hit effect 包。
 - 大口径飞越：`AbstractBigCannonProjectile` :119–133 客户端 `CBCClientCommon.playShellFlyingSoundOnClient(SHELL_FLYING)`，半径 `min(200, 位移×30)`，受客户端配置 `enableBigCannonFlybySounds` 控制。
 - 客户端命中效果：`block_hit_effects/BlockHitEffect.playEffect` :88–95，最后 `sound.playSound(...)`（:95）放 CBC 的 impact/deflect 声（`projectile_impact` 实际是 `mortar_stone_explode`）。
@@ -52,10 +52,10 @@
 | 武器 | 命中点 | 侧 | 已有数据 / 结果 | 现有声音 |
 |---|---|---|---|---|
 | 任意 CBC 大炮弹（CBC、CBCMS、GV 坦克 `createbigcannons:ap_shot` 经 `ai/ground/gun/GroundGunLoader.java:29`、我们的舰炮 HE） | `mixin/cbc/MixinAbstractBigCannonProjectile.java` HEAD :43（可取消）/ RETURN :125 | 两端，逻辑看 `!isClientSide` | `cir.getReturnValue().kinematics()`、`state`、`blockHitResult`、弹速、质量、类名 | CBC 自带 |
-| 任意 CBC 机炮弹（RCWS 重站 `rcws/GunPodCbc.java:42`、AI 机头/机尾/直升机炮、Gepard） | `mixin/cbc/MixinAbstractAutocannonProjectile.java` :27/:37 HEAD、:47 RETURN | 服务端 | 同上，`big=false` | CBC 自带 |
-| 舰炮 AP 弹/AP 实心弹 | `munitions/big_cannon/NavalApImpact.java:50 apply`，`classify` :263 → `NavalArmorHitKind` PLUG :114 / RICOCHET :137 / SHATTER :148 / STOP :164 | 服务端权威 | 入射余弦、法线、穿深、层数 | `spall()` :176–184 方块破坏声 |
-| 舰炮入水 | `NavalFuzedShellProjectile.java:69`、`NavalApShotProjectile.java:46` → `cannon/naval/NavalGunFx.java:87 splash` | 服务端 | 位置、是否 AP | 客户端 `client/NavalGunFxClient.java:268` 原版 `GENERIC_SPLASH` |
-| 地面炮塔装甲 | `ai/ground/gun/GroundTurretArmor.java:55 tryHitClip`（经 `MixinAbstractCannonProjectileTurretArmor.java:28` onClip） | 服务端 | `cosIn`、大小口径、HE/动能 | 跳弹 :100 `ANVIL_LAND` 音高 1.7；命中 :127 音高 0.55 |
+| 任意 CBC 机炮弹（RCWS 重站 `rcws/GunPodCbc.java:42`、AI 机头/机尾/直升机炮、Gepard） | `mixin/cbc/MixinAbstractAutocannonProjectile.java` :27 HEAD、**:37 RETURN**、:47 HEAD 可取消 | 服务端 | 同上，`big=false` | CBC 自带 |
+| 舰炮 AP 弹/AP 实心弹（`NavalApShellProjectile.java:24`、`NavalApShotProjectile.java:61` **重写** `calculateBlockPenetration` 不调 super；`NavalNukeShellProjectile`:53、`NavalLandingPodProjectile`:669、CBCMS 鱼雷同理） | `munitions/big_cannon/NavalApImpact.java:50 apply`，`classify` :263 → `NavalArmorHitKind` PLUG :114 / RICOCHET :137 / SHATTER :148 / STOP :164 | 服务端权威 | 入射余弦、法线、穿深、层数 | `spall()` :176–184 方块破坏声 |
+| 舰炮入水 | `NavalFuzedShellProjectile.java:69`、`NavalApShotProjectile.java:46` → `cannon/naval/NavalGunFx.java:87 splash` | 服务端 | 位置、是否 AP | 客户端 `client/NavalGunFxClient.java:270` 原版 `GENERIC_SPLASH` |
+| 地面炮塔装甲 | `ai/ground/gun/GroundTurretArmor.java:55 tryHitClip`（经 `MixinAbstractCannonProjectileTurretArmor.java:28` onClip） | 服务端 | `cosIn`、大小口径、HE/动能 | 跳弹 :103 `ANVIL_LAND` 音高 1.7；命中 :127 音高 0.55 |
 | 履带/车轮 | `vehicle/wheel/TrackArmorBridge.java:26` → `TrackDamageFx.java:16` | 服务端 | — | 已有 `track_hit_*`/`track_ricochet`，**本卡不动** |
 | 战役船体/部件 | `campaign/CampaignCbcHits.java:30 kinetic` | 服务端 | 速度、大口径 | 无 |
 | RCWS 机枪（逻辑弹） | `rcws/RcwsRoundService.java:182 finish`（实体 :201、方块/船 :213） | 服务端 | `round.weapon`、`velMps`、`WorldShipRayHit` | 机枪无命中声；客户端 `client/rcws/RcwsTracerRenderer.java:56` 只收尾曳光 |
@@ -102,29 +102,43 @@
   - `flyby(px,py,pz, x0..z1, speedBlocksPerTick, caliber)`：线段到听者最近距离 d 与是否在本刻经过垂足；`speed ≥ 5` 格/刻（TK-008 声速）→ FLYBY_SUPER，否则 FLYBY_SUB；d 界：SMALL 近 <3 / 中 <8 / 远 <16，MEDIUM 4/12/24，LARGE 6/20/48；超出 → 不响。
 - `HitSfxThrottle`：每 tick 合并器。键 = (kind, material, caliber, ⌊x/2⌋, ⌊y/2⌋, ⌊z/2⌋)，同键合并为一条并累计 `count`（上限 255）；每 tick 最多保留 `MAX_EVENTS_PER_TICK = 48` 条，超出按优先级（LARGE > MEDIUM > SMALL，PENETRATE > RICOCHET > NONPEN > SURFACE）丢弃低者；`drain()` 返回本刻列表并清空。
 - `HitSfxShotGate`（纯，11-17 实测后加，见 2.6“一发弹连报”）：按弹实体 id 记上次发声刻；同一弹 RICOCHET/PENETRATE/NONPEN 之后 3 刻内的 SURFACE 不报（和 CBC 自己的 `localSoundCooldown=3` 一致），同一弹 SURFACE 之间也隔 3 刻；弹速 < 1 格/刻的 SURFACE 不报；表在弹移除或 8 秒未见时清掉。
-- `HitSfxClientGate`（纯）：客户端每 tick 最多播放 `MAX_PLAY_PER_TICK = 16` 条；同 (kind, 格子 4×4×4) 3 tick 内只播一次；同一弹实体对同一听者只响一次飞越。
+- `HitSfxClientGate`（纯）：客户端每 tick 最多播放 `MAX_PLAY_PER_TICK = 16` 条；同 (kind, 格子 4×4×4) 3 tick 内只播一次；同一弹实体对同一听者只响一次飞越（表上限 512，实体移除、换世界、登出时清；L4）。
+- 声速取舍（L6）：远处声音延迟沿用舰炮先例 17 格/刻（与已上线舰炮声一致），飞越亚/超音速界用 TK-008 的 5 格/刻（用户定的“音速”）；有意不同，用户要统一时只改常量。
 
 MC 适配类：
 - `HitSfxProbe`：服务端从 `BlockState`/`FluidState` 提特征给 `HitSfxRules.material`；读方块前 `level.isLoaded(pos)`，未加载 → 不报。
 - `HitSfxService`：服务端入口 `report(Level, Vec3 hitPos, BlockState, HitSfxKind 或 CBC outcome, HitSfxCaliber, double speed)`。船坞坐标经 `VsPhysics` 转世界坐标；放进本 level 的 `HitSfxThrottle`。`ServerTickEvent.END` 时 drain，按玩家（同维度、在 LARGE/MEDIUM/SMALL 对应远界内）筛选，每玩家每 tick ≤ 24 条，打包发送。停服 `ServerStoppedEvent` 与 `LevelEvent.Unload` 清空每 level 的节流器（静态 Map 以维度键）。
-- `HitSfxNetwork`：**新独立通道** `radaraddon:hitsfx`，协议 `"1"`，1 个包 `HitSfxBatchPacket`（`varint n ≤ 24`；每条 `byte kind, byte material, byte caliber, byte count, float x, y, z, float speed`，世界坐标）。不碰主通道（仍 377/251）与 ext（仍 13）。
-- `HitSfxBridge`：给 CBC 混入反射调用的静态入口（`cbcBlock(Object projectile, Object state, Object hitResult, Object outcome, boolean big)`），内部 try/catch 只记一次 WARN 带堆栈后停用该桥（不吞异常静默）。
+- `HitSfxNetwork`：**新独立通道** `radaraddon:hitsfx`，协议 `"1"`，1 个包 `HitSfxBatchPacket`（`varint n ≤ 24`；每条 `byte kind, byte material, byte caliber, byte count, double x, y, z, float speed`，世界坐标）。不碰主通道（仍 377/251）与 ext（仍 13）。
+- `HitSfxBridge`：给 CBC 混入反射调用的静态入口（`cbcBlock(Object projectile, Object state, Object hitResult, Object result, int tag, Object beforeState)`；口径由实体类判定：`AbstractBigCannonProjectile` 或舰炮/鱼雷 → LARGE，机炮弹 → MEDIUM，机枪弹类型 → SMALL），内部 try/catch 只记一次 WARN 带堆栈后停用该桥（不吞异常静默）。
+- `HitSfxCallTag`、`HitSfxMute`、`HitSfxFallback`：纯类，见 3.2 第 1/10/11 条。
 - 客户端 `client/HitSfxClient`（`@OnlyIn(Dist.CLIENT)` 的注册分离在客户端事件类）：收包 → 按听者距离选层与增益 → 进延迟队列（同 `NavalGunFxClient` 做法）→ 到点 `level.playLocalSound(x,y,z, event, SoundSource.BLOCKS(命中)/NEUTRAL(飞越), gain, pitch 0.94–1.06, false)`；受 `HitSfxClientGate` 限流。
 - 客户端 `client/HitSfxFlybyClient`：`ClientTickEvent.END`，遍历客户端 level 中摄像机 64 格内的 `AbstractCannonProjectile` 实体（`instanceof` 经反射类对象判断，未装 CBC 不运行），用 `xo/yo/zo → 当前位置` 线段调 `HitSfxRules.flyby`；RCWS 机枪弹用 `RcwsTracerRenderer` 现有曳光数据（每刻段）同样判定；口径：大炮弹 LARGE、机炮弹 MEDIUM（机枪弹类型 SMALL）。每 tick 最多检查 128 个弹。
 - `ModSounds` 只新增 SoundEvent（`registerFixed(name, 层听距)`），`sounds.json` 只新增条目，不改旧条目。
 
-### 3.2 挂钩（只读结果，不重算物理）
-1. CBC 大炮弹：`MixinAbstractBigCannonProjectile` 现有 RETURN :125 内追加 `HitSfxBridge.cbcBlock(self, state, blockHitResult, cir.getReturnValue().kinematics(), true)`，仅 `!isClientSide`。HEAD 早退：本舰穿过 → 不报；战役部件 STOP、弹药库 STOP → 报 NONPEN/SURFACE（按材质）；履带/车轮 → 不报（TrackDamageFx 已有声）。
-2. CBC 机炮弹：`MixinAbstractAutocannonProjectile` RETURN :47 追加同上（`big=false`，机枪弹类型 → SMALL）。机炮 STOP 时若该块被打碎（调用前后 `level.getBlockState(pos)` 变空气）记 PENETRATE，否则 NONPEN。
-3. CBC 入水（含 CBCMS、附属模组继承者）：新增混入 `MixinCannonProjectileHitSfxFluid` 注入 `AbstractCannonProjectile.onImpactFluid` RETURN，服务端 → SURFACE/WATER（返回 true 即水面跳弹 → 仍 SURFACE/WATER，音量 ×0.8）。
-4. 舰炮 AP：`NavalApImpact` 在 `classify` 结果确定后（:97 之后）调 `HitSfxService.report`：PLUG → PENETRATE、RICOCHET → RICOCHET、SHATTER/STOP → NONPEN（非钢材质 → SURFACE）。**不改 classify 与后续流程**。由于舰炮 AP 是 `AbstractBigCannonProjectile` 子类，第 1 条对它要跳过（按类名 `NavalAp` 前缀判定），避免一发两报。
-5. 舰炮入水：`NavalGunFx.splash` 保持视觉；客户端 `NavalGunFxClient` :268 的 `GENERIC_SPLASH` 换成 `hit_surface_large_water_*`（AP/HE 都是 LARGE）。服务端不再另报，避免重复。
-6. 地面炮塔装甲：`GroundTurretArmor` :100 / :127 的 `ANVIL_LAND` 换成 `HitSfxService.report(RICOCHET / PENETRATE|NONPEN, STEEL, 大小口径)`。
-7. 战役船体：`CampaignCbcHits.kinetic` 不另报（第 1、2 条已在方块层报过）。
-8. RCWS 机枪：`RcwsRoundService.finish` 方块/船分支 :213 报 SMALL（MG）/MEDIUM（CANNON 逻辑弹）；命中点用 `WorldShipRayHit.location`（已是世界坐标，审查须核对）。
-9. 步兵：`SoldierFire.shoot` HULL/BLOCK 报 SMALL；`flyby()` :111 的 `MUSKET_FLY_BY` 换成 `flyby_small_super_*`（攻城兵枪弹超音速），musket 模组接管时不变。
-10. CBC 自带命中声去重（11-17 实测有两条路，见 2.6）：新增客户端混入 `MixinBlockHitEffectSfxMute` 对 `BlockHitEffect.playEffect` 内 `HitSound.playSound` 调用（:95）做 `@Redirect`，另一个 `MixinBackupHitEffectSfxMute` 对 `BackupBlockHitEffects.backupSolidEffect` 的 `PROJECTILE_IMPACT.playAt`（:43）和 `backupFluidEffect` 的 `PROJECTILE_SPLASH`/`HOT_PROJECTILE_SPLASH.playAt`（:65/:73/:81/:89/:97）做同样处理：当客户端配置 `hitSfx.replaceCbcHitSounds=true`（默认 true）且实体类型命名空间是 `createbigcannons`/`cbcmoreshells`/`radaraddon` 时不播，否则照播。粒子不动。CBC 的 `shell_flying` 与机炮 flyby **保留**（远距来袭哨音），我们只加近距 crack/whoosh；`hitSfx.flyby=false` 可关我们的飞越。
-11. 所有混入：目标类不存在时由 `RadarMixinPlugin` 已有逻辑处理；新混入只引 CBC 类（CBC 在 mods.toml 可选，但现有 `.cbc.` 混入已无条件启用，本卡不改变该现状），调用我们的类一律反射。
+### 3.2 挂钩（只读结果，不重算物理；r2 按审查 M1–M7 重写）
+1. **CBC 方块命中，单一挂点（M3/M4/M5）**：新增混入 `mixin/cbc/MixinCannonProjectileHitSfx`，目标 `AbstractCannonProjectile`，对 `clipAndDamage` 内唯一一次 `calculateBlockPenetration` 调用（5.8.2 :308，javap 确认该方法内只有 1 个调用点；仓库无其他混入改该调用点）做 `@Redirect`：先清 `HitSfxCallTag`，调原方法（虚调用，子类重写版本照常执行），拿到**最终**结果（`MixinOwnCannonDestruction` RETURN 改写、各 HEAD 早退都已生效），仅服务端 `HitSfxBridge.cbcBlock(this, state, hitResult, result, tagSnapshot)`，原样返回结果。覆盖 CBC、CBCMS（含重写的鱼雷/双联）、我们的舰炮 AP/HE/核弹/登陆舱、其他继承 `AbstractCannonProjectile` 的附属。
+   - `HitSfxCallTag`（纯，服务端线程单槽，不跨刻）：调用期间由我们的代码写入“这次命中怎么报”，Redirect 读后清空。取值 `DEFAULT / SKIP / FORCE(kind)`。
+   - 现有 HEAD 早退逐条（大炮 `MixinAbstractBigCannonProjectile`，机炮 `MixinAbstractAutocannonProjectile` :47 可取消 HEAD）：本舰穿过 → `SKIP`；履带/车轮 → `SKIP`（`TrackDamageFx` 已有声）；战役部件 STOP、弹药库 STOP → `DEFAULT`（按材质报 NONPEN/SURFACE）。机炮 RETURN 在 :37（卡 r1 写 :47 有误）。
+   - 舰炮 AP（M3 第 4 条改）：`NavalApImpact.classify` 后**只写标签不发包**：PLUG → `FORCE(PENETRATE)`、RICOCHET → `FORCE(RICOCHET)`、SHATTER/STOP → `FORCE(NONPEN)`（非钢材质仍 SURFACE）。
+   - 本舰（L3）：Bridge 上报前再调 `OwnShipCbcBridge.transparent(projectile, cell)`，为真 → 不报（覆盖不经 HEAD 的重写方法）。
+   - 机炮击穿推断：Redirect 调用前读一次 `level.getBlockState(pos)`（已加载才读），调用后变空气且结果 STOP → PENETRATE。状态存在 Redirect 局部变量，不需要字段。
+   - 结果映射：BOUNCE 一律 RICOCHET（2.6：BOUNCE 也会破块）；PENETRATE → PENETRATE；STOP → NONPEN；非钢材质 → SURFACE；再过 `HitSfxShotGate`。
+2. （r1 第 2 条并入第 1 条。）
+3. **入水（M2/L1）**：新增混入注入 `AbstractCannonProjectile.onImpactFluid` RETURN，仅服务端、仅水（`FluidState.is(FluidTags.WATER)`；岩浆等不报），报 SURFACE/WATER；跳水返回 true 时音量 ×0.8。**它是唯一的入水出声源**：第 5 条不再在客户端放任何入水声。
+4. （r1 第 4 条并入第 1 条，改为只写标签。）
+5. **舰炮入水（M2）**：`NavalGunFx.splash` 视觉照旧；客户端 `NavalGunFxClient` :270 的 `GENERIC_SPLASH` 改为**仅在 `hitSfx.enabled=false` 时播放**（即回退声，见 M6）；开启时入水声由第 3 条出（Naval 弹 `onImpactFluid` 调 super，:75/:52，第 3 条必经）。
+6. **地面炮塔装甲（M7）**：`GroundTurretArmor.tryHitClip`（经 onClip，不走第 1 条）：跳弹 :103 → RICOCHET；命中 :127：HE（:96 `he`）→ 不报（爆炸声另有）；非 HE 大口径（`AbstractBigCannonProjectile`）→ PENETRATE；非 HE 小口径 → NONPEN。材质固定 STEEL，口径 big → LARGE、否则 MEDIUM。原 `ANVIL_LAND` 两处改为不在服务端直接播放，作为客户端回退声（M6）。
+7. 战役船体：`CampaignCbcHits.kinetic` 不另报（第 1 条已在方块层报）。
+8. RCWS：`RcwsRoundService.finish` 方块/船分支 :213 报 SMALL（MG）/MEDIUM（CANNON 逻辑弹）；命中点 `WorldShipRayHit.location` 是世界坐标（审查 8.1 已核）。逻辑炮弹 `RcwsShellFlight.impact` 原有 `GENERIC_EXPLODE` **有意保留叠加**（L8）。
+9. 步兵（L2）：`SoldierFire.shoot` HULL/BLOCK 报 SMALL，仅 `!musket`（:103 musket 接管时它自带全部效果）；`flyby()` :111 不再在服务端直接放 `MUSKET_FLY_BY`，改为对 3 格内玩家发 FLYBY_SUPER/SMALL 事件，客户端 `enabled=false` 时回退 `MUSKET_FLY_BY`。
+10. **CBC 自带命中声去重（M1/M6）**：静音判定集中在纯类 `HitSfxMute.cbcHitSound(enabled, replaceCbcHitSounds, entityNamespace)` = `enabled && replace && ns ∈ {createbigcannons, cbcmoreshells, radaraddon}`，三处使用：
+    - `MixinBlockHitEffectSfxMute`：`@Redirect` `BlockHitEffect.playEffect` 内 `HitSound.playSound`（:95；11-17 真游戏已证目标存在并命中）；
+    - `MixinBackupHitEffectSfxMute`：`@Redirect` `BackupBlockHitEffects.backupSolidEffect` 的 `PROJECTILE_IMPACT.playAt`（:43）与 `backupFluidEffect` 的 `PROJECTILE_SPLASH`/`HOT_PROJECTILE_SPLASH.playAt`（:65/:73/:81/:89/:97）；
+    - `client/StrafeImpactFx.block` :66（`MixinAutocannonImpactVisual` 取消 `playEffect` 后自己重放 CBC 声的那一行）也先问 `HitSfxMute`（M1）。
+    第 1 条覆盖所有 `AbstractCannonProjectile` 子类后，被静音的弹都会有我们的声（M3 的“静音无声”不再出现）。CBC `shell_flying` 与机炮 flyby **保留**；`hitSfx.flyby=false` 只关我们的飞越。
+11. **关闭开关（M6）**：服务端不读客户端配置，照常发事件，并且不再直接 `playSound` 被替换的原声（第 5/6/9 条）。客户端 `HitSfxClient` 在 `enabled=false` 时按事件播放原版回退声：入水 → `GENERIC_SPLASH`（HE 4.0/0.55，AP 2.5/0.8，与原值一致）；地面炮塔跳弹/命中 → `ANVIL_LAND`（3.0/1.7、4.0/0.55）；步兵飞越 → `MUSKET_FLY_BY`；其余事件（新增的命中声）不播。第 10 条静音同样受 `enabled` 控制，所以关闭后 CBC 原声恢复。回退表放纯类 `HitSfxFallback`，台架覆盖。
+12. 所有混入：目标类不存在时由 `RadarMixinPlugin` 已有逻辑处理；新混入只引 CBC 类，调用我们的类一律反射（`MixinAutocannonImpactVisual` 同款）；Redirect 设 `require = 1`（5.8.2 已证存在），5.8.3edited 若失配会在加载时崩溃并给出目标名，见第 7 段。
+13. 坐标（L4）：船坞 → 世界换算失败的事件直接丢弃，不以船坞坐标发包；包内坐标用 double（世界坐标 ±3e7 内 float 精度不够，r1 写 float 改掉）。
 
 ### 3.3 音效清单（全部来自 Squad 44 v2.2 包；路径前缀省略 `Squad 44 (v2.2) Sound, VO and Music/`）
 命名：`radaraddon:hit_<kind>_<cal>_<layer>`、`radaraddon:hit_surface_<cal>_<mat>_<layer>`、`radaraddon:flyby_<cal>_<sub|super>_<layer>`。每个事件 3–4 个变体（sounds.json 同一事件多文件随机）。层由同一组源派生时按下表滤波；有专门远/中素材的用专门素材。
@@ -192,6 +206,8 @@ MC 适配类：
 ## 6 结果（执行者填）
 - 第一批（11-17）：只交本卡 + 下载可行性（2.1）。未编码、未处理音频。
 - 第二批（11-17，用户要求“模拟游戏环境测试”）：容器真游戏探针跑通 CBC 5.8.2 命中/入水/飞越/自带命中声取证（2.6），据此加 `HitSfxShotGate`、去重补 `BackupBlockHitEffects`、验收 1g。仍未编码；这是 CBC 行为“运行已验”，本卡音效本身全部“运行待验”。
+- r2（11-17，审查 `review/sfx-hit-1-card`@ee29a0a58“修后可开工”后改卡）：M1 → 3.2-10 `StrafeImpactFx`:66 走 `HitSfxMute`；M2 → 3.2-3 为唯一入水出声源、3.2-5 原声只做回退；M3/M4/M5 → 3.2-1 改为 `clipAndDamage` 调用点单一 `@Redirect` 读最终结果 + `HitSfxCallTag`（早退逐条写明、舰炮 AP 只写标签）；M6 → 3.2-11 客户端回退表 `HitSfxFallback`；M7 → 3.2-6 判据写死。L1 仅水；L2 仅非 musket；L3 Bridge 再查 `OwnShipCbcBridge.transparent`；L4 飞越表上限与清理、换算失败丢弃、坐标改 double；L5 包条目用顶层类；L6 3.1 写明声速取舍；L8 3.2-8 写明有意叠加。2.2/2.4 按 8.1 更正行号与“:147 服务端”误述。第 4 段未改（1g 为审前追加，见第二批）。
+- L7 落实计划（不改第 4 段，额外加）：台架另测 `delayTicks` 边界、`HitSfxMute` 真值表、`HitSfxFallback` 表、`HitSfxCallTag` 读后清空；4.5 真游戏日志统计“同一发入水/机炮命中，客户端声源数 = 1”（CBC 原声计数为 0）。
 
 ## 7 风险与未知
 - 版权：素材为商业游戏提取资产，仅按用户要求本地制作；只入库处理后的少量 ogg 与来源记录，不入库原包。是否可随整合包分发由用户决定。
