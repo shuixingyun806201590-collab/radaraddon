@@ -107,6 +107,11 @@ public final class CityTemplates {
                 ts.add(tp);
                 kinds.computeIfAbsent(tp.kind, k -> new ArrayList<>()).add(tp);
             }
+            // CITY-44: the town's showpieces (CityArt), after the big buildings (their indices kept)
+            for (Template tp : CityArt.templates(ts.size(), st -> idx.computeIfAbsent(st, k -> { pal.add(k); return pal.size() - 1; }))) {
+                ts.add(tp);
+                kinds.computeIfAbsent(tp.kind, k -> new ArrayList<>()).add(tp);
+            }
             palette = pal;
             byKind = kinds;
             all = ts;

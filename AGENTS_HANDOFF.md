@@ -44,7 +44,7 @@
 `RadarAddonNetwork`、`SearchRadarBlockEntity`/`AntennaBindOps`/`AntennaIndex`(PL-008)、`ShipYardOps`、`ShipYardSnapshot`、`RecycleBinScreen`、`LaserPodRackScan`、`NukeSpectacleRenderer`。
 
 ## 最近结果（最多 3 条）
-- 城市（CITY-33–43，规划 v40–v48）已合 integrate，实机待验：[地形台](工作经验/lessons/terrain-bench-1112.md)、[CITY-34](docs/ai/tasks/2026-11-12-city34-town-edge.md)、[CITY-35](docs/ai/tasks/2026-11-13-city35-town-edges.md)、[CITY-36](docs/ai/tasks/2026-11-14-city36-nature.md)、[CITY-37](docs/ai/tasks/2026-11-14-city37-sites.md)、[CITY-38](docs/ai/tasks/2026-11-14-city38-towers.md)、[CITY-39](docs/ai/tasks/2026-11-15-city39-gap-streets.md)、[CITY-40](docs/ai/tasks/2026-11-15-city40-capital-blocks.md)、[CITY-41](docs/ai/tasks/2026-11-16-city41-yards.md)、[CITY-42](docs/ai/tasks/2026-11-16-city42-grand.md)、[CITY-43](docs/ai/tasks/2026-11-17-city43-old-templates-light.md)；旧城 undo 重刷。
+- 城市（CITY-33–44，规划 v40–v49）已合 integrate，实机待验：[地形台](工作经验/lessons/terrain-bench-1112.md)、[CITY-34](docs/ai/tasks/2026-11-12-city34-town-edge.md)、[CITY-35](docs/ai/tasks/2026-11-13-city35-town-edges.md)、[CITY-36](docs/ai/tasks/2026-11-14-city36-nature.md)、[CITY-37](docs/ai/tasks/2026-11-14-city37-sites.md)、[CITY-38](docs/ai/tasks/2026-11-14-city38-towers.md)、[CITY-39](docs/ai/tasks/2026-11-15-city39-gap-streets.md)、[CITY-40](docs/ai/tasks/2026-11-15-city40-capital-blocks.md)、[CITY-41](docs/ai/tasks/2026-11-16-city41-yards.md)、[CITY-42](docs/ai/tasks/2026-11-16-city42-grand.md)、[CITY-43](docs/ai/tasks/2026-11-17-city43-old-templates-light.md)、[CITY-44](docs/ai/tasks/2026-11-17-city44-showpieces.md)；旧城 undo 重刷。
 
 ## 索引
 - [经验](工作经验/INDEX.md) · [旧交接](docs/ai/ARCHIVE.md)。
