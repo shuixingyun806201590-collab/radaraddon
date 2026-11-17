@@ -1,0 +1,93 @@
+"""VSPEED-1: summarize vspeed.log files per phase. Usage: python3 summarize.py <results dir or vspeed.log>...
+
+Per run and phase (1 = OUT over fresh terrain, 3 = BACK over generated terrain; the first 3 s of a leg are dropped as
+the ramp): server ticks per wall second (mean / min), tick time mean / p95 / max (ms), ship physics steps per second
+(mean / min), longest gap between two physics steps (ms), chunks loaded / newly generated a second, chunks with a
+FULL-level ticket not yet FULL (max), loaded chunks (max), VS baked voxel chunks and known terrain sections (end), ship
+speed (mean |v|), PLAYER / vspeed_bench / unknown tickets (max)."""
+import os, re, sys, statistics as st
+
+NUM = re.compile(r'(\w+) (-?[\d.]+)')
+
+
+def parse(path):
+    rows = []
+    for line in open(path, encoding='utf-8', errors='replace'):
+        if not line.startswith('S '):
+            continue
+        r = {}
+        head = line.split(' | tickets ')[0]
+        m = re.match(r'S (\d+) ph (\d+) tps ([\d.]+) mspt ([\d.]+) max ([\d.]+)', head)
+        if not m:
+            continue
+        r['s'], r['ph'] = int(m.group(1)), int(m.group(2))
+        r['tps'], r['mspt'], r['max'] = float(m.group(3)), float(m.group(4)), float(m.group(5))
+        for k in ('load', 'new', 'unload', 'loaded', 'holders', 'pendFull', 'physTps', 'voxels', 'vsCols', 'vsSections', 'physSteps', 'heap'):
+            mm = re.search(r'\b' + k + r' (-?[\d.]+)', line)
+            if mm:
+                r[k] = float(mm.group(1))
+        mm = re.search(r'maxGap ([\d.]+) ms', line)
+        if mm:
+            r['gap'] = float(mm.group(1))
+        mm = re.search(r' v (-?[\d.]+) (-?[\d.]+) (-?[\d.]+) ', line)
+        if mm:
+            r['v'] = (float(mm.group(1)) ** 2 + float(mm.group(2)) ** 2 + float(mm.group(3)) ** 2) ** 0.5
+        t = line.split(' | tickets ')[1] if ' | tickets ' in line else ''
+        for name in ('player', 'vspeed_bench', 'unknown', 'forced'):
+            mm = re.search(r'\b' + name + r'=(\d+)', t)
+            r['t_' + name] = int(mm.group(1)) if mm else 0
+        rows.append(r)
+    return rows
+
+
+def p95(xs):
+    xs = sorted(xs)
+    return xs[min(len(xs) - 1, int(round(0.95 * (len(xs) - 1))))] if xs else float('nan')
+
+
+def fmt(x, d=1):
+    return '-' if x is None else (f'{x:.{d}f}' if isinstance(x, float) else str(x))
+
+
+def summary(rows, ph):
+    seg = [r for r in rows if r['ph'] == ph]
+    seg = seg[3:]
+    if not seg:
+        return None
+    g = lambda k: [r[k] for r in seg if k in r]
+    out = {
+        'n': len(seg),
+        'tps': st.mean(g('tps')), 'tpsMin': min(g('tps')),
+        'mspt': st.mean(g('mspt')), 'mspt95': p95(g('mspt')), 'msptMax': max(g('max')),
+        'load': st.mean(g('load')), 'new': st.mean(g('new')), 'pendFull': max(g('pendFull')), 'loaded': max(g('loaded')),
+        'player': max(g('t_player')), 'bench': max(g('t_vspeed_bench')), 'unknown': max(g('t_unknown')),
+    }
+    if g('physSteps'):
+        out.update(steps=st.mean(g('physSteps')), stepsMin=min(g('physSteps')), gap=max(g('gap')), v=st.mean(g('v')))
+    if g('physTps'):
+        out.update(physTps=st.mean(g('physTps')), voxels=g('voxels')[-1], sections=g('vsSections')[-1])
+    return out
+
+
+COLS = ['n', 'tps', 'tpsMin', 'mspt', 'mspt95', 'msptMax', 'load', 'new', 'pendFull', 'loaded', 'steps', 'stepsMin', 'gap', 'v', 'physTps', 'voxels',
+        'sections', 'player', 'bench', 'unknown']
+
+
+def main(args):
+    print('run\tphase\t' + '\t'.join(COLS))
+    for a in args:
+        p = os.path.join(a, 'vspeed.log') if os.path.isdir(a) else a
+        if not os.path.exists(p):
+            print(f'{a}\t(no log)')
+            continue
+        rows = parse(p)
+        for ph, name in ((1, 'OUT'), (3, 'BACK')):
+            s = summary(rows, ph)
+            if s is None:
+                print(f'{os.path.basename(os.path.dirname(p)) or p}\t{name}\t(no rows)')
+                continue
+            print(f'{os.path.basename(os.path.dirname(p)) or p}\t{name}\t' + '\t'.join(fmt(s.get(c), 0 if c in ('n', 'loaded', 'pendFull', 'voxels', 'sections', 'player', 'bench', 'unknown') else 1) for c in COLS))
+
+
+if __name__ == '__main__':
+    main(sys.argv[1:])

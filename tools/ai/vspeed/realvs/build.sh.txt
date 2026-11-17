@@ -1,0 +1,27 @@
+#!/bin/bash
+# VSPEED-1 bench: compile the driver (+ later: the real fix sources) against MC official names + Forge + VS,
+# pack, rename to SRG. Env: RG (TK-017 work dir), SRC (repo checkout, default this repo), FIX="space separated repo
+# source files to compile in" (empty for the baseline). Output: $RG/vspeed/vspeed.jar
+set -e
+export JAVA_TOOL_OPTIONS=
+RG=${RG:-/home/user/rg}
+SRC=${SRC:-$(cd "$(dirname "$0")/../../../.." && pwd)}
+H=$SRC/tools/ai/vspeed/realvs
+T=$RG/vspeed
+rm -rf $T/src $T/out $T/jar && mkdir -p $T/src/com/yourname/radaraddon/selftest $T/jar/META-INF
+cp $H/RadarAddonMod.java.txt $T/src/com/yourname/radaraddon/RadarAddonMod.java
+for c in VSpeedTest VSpeedShip VSpeedVs VSpeedClient; do cp $H/$c.java.txt $T/src/com/yourname/radaraddon/selftest/$c.java; done
+FIXFILES=""
+for f in $FIX; do FIXFILES="$FIXFILES $SRC/src/main/java/com/yourname/radaraddon/$f"; done
+source $RG/vs-cp.sh
+$RG/compile.sh $T/out $(find $T/src -name "*.java") $FIXFILES 2>&1 | grep -v "^Note:" || true
+[ -f $T/out/com/yourname/radaraddon/selftest/VSpeedTest.class ] || { echo "BUILD FAILED"; exit 1; }
+cp -r $T/out/* $T/jar/
+cp $H/mods.toml.txt $T/jar/META-INF/mods.toml
+[ -f $H/mixins.radaraddon.json.txt ] && [ -n "$FIX" ] && cp $H/mixins.radaraddon.json.txt $T/jar/mixins.radaraddon.json
+printf '{"pack":{"description":"vspeed bench","pack_format":15}}' > $T/jar/pack.mcmeta
+if [ -f $T/jar/mixins.radaraddon.json ]; then printf 'Manifest-Version: 1.0\nMixinConfigs: mixins.radaraddon.json\n' > $T/manifest.txt; else printf 'Manifest-Version: 1.0\n' > $T/manifest.txt; fi
+(cd $T/jar && jar cfm ../vspeed-official.jar ../manifest.txt .)
+java -jar $RG/server/libraries/net/minecraftforge/ForgeAutoRenamingTool/0.1.22/ForgeAutoRenamingTool-0.1.22-all.jar --input $T/vspeed-official.jar --output $T/vspeed.jar \
+  --names $RG/official2srg.tsrg --lib $RG/mc-forge-official.jar --lib $RG/jars/create-1.20.1-0.5.1.j.jar 2>&1 | tail -1
+ls -la $T/vspeed.jar

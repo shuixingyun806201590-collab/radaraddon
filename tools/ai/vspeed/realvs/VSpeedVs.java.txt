@@ -1,0 +1,47 @@
+package com.yourname.radaraddon.selftest;
+
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import org.valkyrienskies.core.apigame.world.VSPipeline;
+import org.valkyrienskies.mod.common.VSGameUtilsKt;
+
+import java.lang.reflect.Field;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/** VS numbers for the bench (loaded only when VS is). */
+final class VSpeedVs {
+	private static Field known;
+	private static boolean knownTried;
+
+	private VSpeedVs() {
+	}
+
+	static String line(MinecraftServer server, ServerLevel level) {
+		VSPipeline p = VSGameUtilsKt.getVsPipeline(server);
+		int cols = -1, sections = -1;
+		try {
+			if (!knownTried) {
+				knownTried = true;
+				for (Class<?> c = level.getClass(); c != null && known == null; c = c.getSuperclass()) {
+					for (Field f : c.getDeclaredFields()) {
+						if (f.getName().endsWith("knownChunks")) {
+							f.setAccessible(true);
+							known = f;
+						}
+					}
+				}
+			}
+			if (known != null) {
+				Map<?, ?> m = (Map<?, ?>) known.get(level);
+				cols = m.size();
+				sections = 0;
+				for (Object v : m.values()) sections += ((List<?>) v).size();
+			}
+		} catch (Exception e) {
+			cols = -2;
+		}
+		return String.format(Locale.ROOT, "physTps %.1f voxels %d vsCols %d vsSections %d", p.computePhysTps(), p.getLoadedVoxelChunks(), cols, sections);
+	}
+}

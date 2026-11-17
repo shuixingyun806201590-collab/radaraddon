@@ -1,0 +1,126 @@
+package com.yourname.radaraddon.selftest;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.levelgen.Heightmap;
+import org.joml.Matrix3dc;
+import org.joml.Vector3d;
+import org.joml.Vector3dc;
+import org.valkyrienskies.core.api.ships.LoadedServerShip;
+import org.valkyrienskies.core.api.ships.PhysShip;
+import org.valkyrienskies.core.api.ships.ServerShip;
+import org.valkyrienskies.core.api.ships.ShipForcesInducer;
+import org.valkyrienskies.core.impl.game.ships.PhysShipImpl;
+import org.valkyrienskies.core.util.datastructures.DenseBlockPosSet;
+import org.valkyrienskies.mod.common.VSGameUtilsKt;
+import org.valkyrienskies.mod.common.assembly.ShipAssemblyKt;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * The bench's ships: a 5x3x3 iron box per load source, held at the target velocity along its heading by its own
+ * forces inducer (bench only; the mod's code pushes ships through VsPhysics). Gravity is carried, spin is damped.
+ */
+final class VSpeedShip {
+	static final class Hold implements ShipForcesInducer {
+		final double dx, dz;
+		volatile double speed;
+		volatile int steps;
+		volatile long lastNs, maxGapNs;
+		volatile double vx, vy, vz;
+
+		Hold(double dx, double dz) {
+			this.dx = dx;
+			this.dz = dz;
+		}
+
+		@Override
+		public void applyForces(PhysShip ps) {
+			long now = System.nanoTime();
+			if (lastNs != 0) maxGapNs = Math.max(maxGapNs, now - lastNs);
+			lastNs = now;
+			steps++;
+			if (!(ps instanceof PhysShipImpl p) || ps.isStatic()) return;
+			Vector3dc v = p.getPoseVel().getVel();
+			Vector3dc w = p.getPoseVel().getOmega();
+			vx = v.x();
+			vy = v.y();
+			vz = v.z();
+			double m = p.getInertia().getShipMass();
+			double k = 0.3 * 60.0;
+			Vector3d f = new Vector3d((dx * speed - v.x()) * k, (0 - v.y()) * k + 10.0, (dz * speed - v.z()) * k).mul(m);
+			ps.applyInvariantForce(f);
+			Matrix3dc inertia = p.getInertia().getMomentOfInertiaTensor();
+			Vector3d tq = inertia.transform(new Vector3d(w)).mul(-k);
+			ps.applyInvariantTorque(tq);
+		}
+	}
+
+	private static final List<ServerShip> made = new ArrayList<>();
+	private static final List<Hold> holds = new ArrayList<>();
+	private static ServerLevel lvl;
+
+	private VSpeedShip() {
+	}
+
+	static void build(ServerLevel level, List<double[]> sources) {
+		lvl = level;
+		for (int i = 0; i < sources.size(); i++) {
+			double[] s = sources.get(i);
+			int x0 = (int) Math.floor(s[0]) + 8, y0 = (int) VSpeedTest.ALT, z0 = (int) Math.floor(s[1]) + 12 * i;
+			DenseBlockPosSet set = new DenseBlockPosSet();
+			for (int a = 0; a < 5; a++) for (int b = 0; b < 3; b++) for (int c = 0; c < 3; c++) {
+				BlockPos p = new BlockPos(x0 + a, y0 + b, z0 + c);
+				level.setBlock(p, Blocks.IRON_BLOCK.defaultBlockState(), 3);
+				set.add(p.getX(), p.getY(), p.getZ());
+			}
+			ServerShip ship = ShipAssemblyKt.createNewShipWithBlocks(new BlockPos(x0 + 2, y0 + 1, z0 + 1), set, level);
+			made.add(ship);
+			holds.add(new Hold(s[2], s[3]));
+			VSpeedTest.say(String.format(Locale.ROOT, "ship %d: VS id %d at %d %d %d heading %.2f %.2f", i, ship.getId(), x0, y0, z0, s[2], s[3]));
+		}
+	}
+
+	/** All ships loaded and holding (their inducers attached). */
+	static boolean ready() {
+		if (made.isEmpty()) return false;
+		for (int i = 0; i < made.size(); i++) {
+			LoadedServerShip l = VSGameUtilsKt.getShipObjectWorld(lvl).getLoadedShips().getById(made.get(i).getId());
+			if (l == null) return false;
+			if (l.getAttachment(Hold.class) == null) l.setAttachment(Hold.class, holds.get(i));
+		}
+		return true;
+	}
+
+	static void target(double signedSpeed) {
+		for (Hold h : holds) h.speed = signedSpeed;
+	}
+
+	static double[] pos(int i) {
+		if (i >= made.size()) return null;
+		Vector3dc p = made.get(i).getTransform().getPositionInWorld();
+		return new double[]{p.x(), p.y(), p.z()};
+	}
+
+	static String line(ServerLevel level) {
+		if (made.isEmpty()) return "ship -";
+		Hold h = holds.get(0);
+		int steps = h.steps;
+		h.steps = 0;
+		long gap = h.maxGapNs;
+		h.maxGapNs = 0;
+		Vector3dc p = made.get(0).getTransform().getPositionInWorld();
+		BlockPos b = BlockPos.containing(p.x(), p.y(), p.z());
+		LevelChunk c = level.getChunkSource().getChunkNow(b.getX() >> 4, b.getZ() >> 4);
+		String ground = c == null ? "unloaded" : String.valueOf(c.getHeight(Heightmap.Types.MOTION_BLOCKING, b.getX() & 15, b.getZ() & 15));
+		int others = 0;
+		for (int i = 1; i < holds.size(); i++) others += holds.get(i).steps;
+		for (int i = 1; i < holds.size(); i++) holds.get(i).steps = 0;
+		return String.format(Locale.ROOT, "ship x %.0f y %.1f z %.0f v %.1f %.1f %.1f physSteps %d maxGap %.0f ms others %d ground %s", p.x(), p.y(), p.z(), h.vx, h.vy, h.vz, steps,
+				gap / 1e6, others, ground);
+	}
+}

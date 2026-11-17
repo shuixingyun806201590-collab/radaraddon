@@ -1,0 +1,275 @@
+package com.yourname.radaraddon.selftest;
+
+import com.yourname.radaraddon.RadarAddonMod;
+import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ChunkHolder;
+import net.minecraft.server.level.ChunkMap;
+import net.minecraft.server.level.ServerChunkCache;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.TicketType;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.level.ChunkEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.ModList;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.util.ObfuscationReflectionHelper;
+
+import java.io.PrintWriter;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.concurrent.atomic.AtomicInteger;
+
+/**
+ * VSPEED-1 bench driver (server thread of the integrated server). Flies a load source in a straight line at a fixed
+ * speed over fresh terrain (OUT, +X), hovers, then flies back over the same, now generated, terrain (BACK, -X), and
+ * writes one line a second to {@code vspeed.log} in the game directory.
+ * <p>
+ * Modes ({@code -Dvspeed.mode}): {@code tp} the player alone, moved by the wall clock (no VS code touched; also runs
+ * without VS); {@code ship} a small VS ship held at the target speed by its own forces inducer, the player kept on it.
+ * {@code -Dvspeed.extra=K}: K more load sources (ships in ship mode, a moving point in tp mode), each with a region
+ * ticket of the view distance (a stand-in for another player), on headings spread round the circle.
+ * Measured: tick time (mean / max / ticks per wall second), physics steps the ship really got, VS's phys TPS, chunks
+ * loaded / newly generated / unloaded a second, chunks loaded, chunks with a FULL-level ticket still not FULL, tickets
+ * by type, VS's known terrain columns and baked voxel chunks, heap.
+ */
+@Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+public final class VSpeedTest {
+	static final boolean ON = System.getProperty("vspeed.mode") != null;
+	static final String MODE = System.getProperty("vspeed.mode", "tp");
+	static final double SPEED = Double.parseDouble(System.getProperty("vspeed.speed", "100"));
+	static final int LEG = Integer.getInteger("vspeed.leg", 40);
+	static final int HOLD = Integer.getInteger("vspeed.hold", 8);
+	static final int EXTRA = Integer.getInteger("vspeed.extra", 0);
+	static final int VD = Integer.getInteger("vspeed.vd", 10);
+	static final double ALT = Double.parseDouble(System.getProperty("vspeed.alt", "200"));
+	static final boolean SPARK = Boolean.getBoolean("vspeed.spark");
+	static final int SETTLE = 12;
+
+	static final AtomicInteger LOADS = new AtomicInteger(), NEW = new AtomicInteger(), UNLOADS = new AtomicInteger();
+	static final TicketType<ChunkPos> BENCH = TicketType.create("vspeed_bench", Comparator.comparingLong(ChunkPos::toLong));
+
+	private static PrintWriter log;
+	private static long t0Wall = -1, secStart, tickStartNs;
+	private static int sec = -1, ticksThisSec;
+	private static long tickSumNs, tickMaxNs;
+	/** Where the run is: 0 settle, 1 out, 2 hold, 3 back, 4 end, 5 done. */
+	static volatile int phase;
+	private static double legStartWall;
+	private static double[] pos0;
+	/** Load sources: [0] is the player's; position (x, z) and heading (dx, dz). */
+	private static final List<double[]> sources = new ArrayList<>();
+	private static final List<ChunkPos> ticketAt = new ArrayList<>();
+	static volatile boolean exitClient;
+
+	private VSpeedTest() {
+	}
+
+	static void say(String s) {
+		try {
+			if (log == null) log = new PrintWriter(Files.newBufferedWriter(Path.of("vspeed.log")));
+			log.println(s);
+			log.flush();
+		} catch (Exception e) {
+			RadarAddonMod.LOGGER.error("[VSPEED] log", e);
+		}
+		RadarAddonMod.LOGGER.info("[VSPEED] {}", s);
+	}
+
+	static void command(MinecraftServer server, String c) {
+		server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(), c);
+	}
+
+	@SubscribeEvent
+	public static void onLoad(ChunkEvent.Load e) {
+		if (!ON || !(e.getLevel() instanceof ServerLevel)) return;
+		LOADS.incrementAndGet();
+		if (e.isNewChunk()) NEW.incrementAndGet();
+	}
+
+	@SubscribeEvent
+	public static void onUnload(ChunkEvent.Unload e) {
+		if (ON && e.getLevel() instanceof ServerLevel) UNLOADS.incrementAndGet();
+	}
+
+	@SubscribeEvent
+	public static void onTick(TickEvent.ServerTickEvent e) {
+		if (!ON) return;
+		if (e.phase == TickEvent.Phase.START) {
+			tickStartNs = System.nanoTime();
+			return;
+		}
+		long dur = System.nanoTime() - tickStartNs;
+		MinecraftServer server = e.getServer();
+		ServerLevel level = server.overworld();
+		List<ServerPlayer> players = server.getPlayerList().getPlayers();
+		if (players.isEmpty()) return;
+		ServerPlayer player = players.get(0);
+		long now = System.nanoTime();
+		if (t0Wall < 0) {
+			t0Wall = now;
+			secStart = now;
+			say(String.format(Locale.ROOT, "start mode %s speed %.0f leg %d s hold %d s extra %d vd %d alt %.0f vs %s", MODE, SPEED, LEG, HOLD, EXTRA, VD,
+					ALT, ModList.get().isLoaded("valkyrienskies")));
+		}
+		ticksThisSec++;
+		tickSumNs += dur;
+		tickMaxNs = Math.max(tickMaxNs, dur);
+		double wall = (now - t0Wall) / 1e9;
+		ServerChunkCache cache = level.getChunkSource();
+		// the integrated server follows the client's (small) render distance; the bench wants the server's VD
+		cache.setViewDistance(VD);
+		step(server, level, player, wall);
+		if (now - secStart >= 1_000_000_000L) {
+			sec++;
+			report(server, level, player, (now - secStart) / 1e9);
+			secStart = now;
+			ticksThisSec = 0;
+			tickSumNs = 0;
+			tickMaxNs = 0;
+		}
+	}
+
+	private static void step(MinecraftServer server, ServerLevel level, ServerPlayer player, double wall) {
+		switch (phase) {
+			case 0 -> {
+				if (wall >= 2 && pos0 == null) {
+					player.setGameMode(GameType.CREATIVE);
+					player.getAbilities().flying = true;
+					player.onUpdateAbilities();
+					pos0 = new double[]{player.getX(), player.getZ()};
+					for (int i = 0; i <= EXTRA; i++) {
+						double a = 2 * Math.PI * i / (EXTRA + 1);
+						sources.add(new double[]{pos0[0], pos0[1], Math.cos(a), Math.sin(a)});
+						ticketAt.add(null);
+					}
+					if ("ship".equals(MODE)) VSpeedShip.build(level, sources);
+					player.teleportTo(level, pos0[0], ALT + 3, pos0[1], -90f, 10f);
+				}
+				if (wall >= SETTLE && pos0 != null && ("tp".equals(MODE) || VSpeedShip.ready())) {
+					begin(server, 1, wall, "out over fresh terrain (+heading)");
+				}
+			}
+			case 1, 3 -> {
+				double sign = phase == 1 ? 1 : -1;
+				if ("ship".equals(MODE)) VSpeedShip.target(SPEED * sign);
+				move(level, player, wall, sign);
+				if (wall - legStartWall >= LEG) {
+					if (phase == 1) begin(server, 2, wall, "hold");
+					else begin(server, 4, wall, "end");
+				}
+			}
+			case 2 -> {
+				if ("ship".equals(MODE)) VSpeedShip.target(0);
+				move(level, player, wall, 0);
+				if (wall - legStartWall >= HOLD) begin(server, 3, wall, "back over the same, generated, terrain (-heading)");
+			}
+			case 4 -> {
+				if ("ship".equals(MODE)) VSpeedShip.target(0);
+				if (wall - legStartWall >= 18) {
+					phase = 5;
+					say("done");
+					exitClient = true;
+				}
+			}
+			default -> {
+			}
+		}
+	}
+
+	private static void begin(MinecraftServer server, int next, double wall, String what) {
+		if (SPARK && (phase == 1 || phase == 3)) command(server, "spark profiler stop --save-to-file");
+		phase = next;
+		legStartWall = wall;
+		say(String.format(Locale.ROOT, "phase %d at %.1f s: %s", next, wall, what));
+		if (SPARK && (next == 1 || next == 3)) command(server, "spark profiler start --thread * --interval 4");
+	}
+
+	/** Moves the load sources: tp mode by the wall clock; ship mode reads the ships. Keeps the player on source 0. */
+	private static void move(ServerLevel level, ServerPlayer player, double wall, double sign) {
+		for (int i = 0; i < sources.size(); i++) {
+			double[] s = sources.get(i);
+			double x, z;
+			if ("ship".equals(MODE)) {
+				double[] p = VSpeedShip.pos(i);
+				if (p == null) continue;
+				x = p[0];
+				z = p[2];
+			} else {
+				// tp mode moves by the wall clock (a lagging server must not slow the source down: a VS ship does not)
+				double dtWall = s.length > 4 ? wall - s[4] : 0;
+				x = s[0] + s[2] * SPEED * sign * dtWall;
+				z = s[1] + s[3] * SPEED * sign * dtWall;
+			}
+			double[] ns = new double[]{x, z, s[2], s[3], wall};
+			sources.set(i, ns);
+			if (i == 0) {
+				player.teleportTo(level, x, ALT + 3, z, sign >= 0 ? -90f : 90f, 10f);
+			} else {
+				ChunkPos cp = new ChunkPos(BlockPos.containing(x, ALT, z));
+				ChunkPos old = ticketAt.get(i);
+				if (!cp.equals(old)) {
+					level.getChunkSource().addRegionTicket(BENCH, cp, VD, cp);
+					if (old != null) level.getChunkSource().removeRegionTicket(BENCH, old, VD, old);
+					ticketAt.set(i, cp);
+				}
+			}
+		}
+	}
+
+	// ---- per-second report ----------------------------------------------------------------------------------------
+
+	private static Method getDistanceManager, getChunks;
+	private static Field tickets;
+
+	@SuppressWarnings("unchecked")
+	private static void report(MinecraftServer server, ServerLevel level, ServerPlayer player, double secs) {
+		ServerChunkCache cache = level.getChunkSource();
+		ChunkMap map = cache.chunkMap;
+		Map<String, Integer> byType = new TreeMap<>();
+		int pendingFull = 0, holders = 0;
+		try {
+			if (getDistanceManager == null) {
+				getDistanceManager = ObfuscationReflectionHelper.findMethod(ChunkMap.class, "m_143145_");
+				getChunks = ObfuscationReflectionHelper.findMethod(ChunkMap.class, "m_140416_");
+				tickets = ObfuscationReflectionHelper.findField(net.minecraft.server.level.DistanceManager.class, "f_140761_");
+			}
+			Object dm = getDistanceManager.invoke(map);
+			Long2ObjectMap<Collection<?>> t = (Long2ObjectMap<Collection<?>>) tickets.get(dm);
+			for (Collection<?> set : t.values()) {
+				for (Object o : set) {
+					String name = String.valueOf(((net.minecraft.server.level.Ticket<?>) o).getType());
+					byType.merge(name, 1, Integer::sum);
+				}
+			}
+			for (ChunkHolder h : (Iterable<ChunkHolder>) getChunks.invoke(map)) {
+				holders++;
+				if (h.getTicketLevel() <= 33 && h.getFullChunkFuture().getNow(ChunkHolder.UNLOADED_LEVEL_CHUNK).left().isEmpty()) pendingFull++;
+			}
+		} catch (Exception ex) {
+			byType.put("ERR " + ex, 1);
+		}
+		double mean = ticksThisSec == 0 ? 0 : tickSumNs / 1e6 / ticksThisSec;
+		String vs = ModList.get().isLoaded("valkyrienskies") ? VSpeedVs.line(server, level) : "vs -";
+		String ship = "ship".equals(MODE) ? VSpeedShip.line(level) : "";
+		Runtime rt = Runtime.getRuntime();
+		say(String.format(Locale.ROOT, "S %d ph %d tps %.1f mspt %.1f max %.0f | load %d new %d unload %d loaded %d holders %d pendFull %d | %s | px %.0f pz %.0f | %s | tickets %s | heap %d",
+				sec, phase, ticksThisSec / secs, mean, tickMaxNs / 1e6, LOADS.getAndSet(0), NEW.getAndSet(0), UNLOADS.getAndSet(0), cache.getLoadedChunksCount(), holders, pendingFull,
+				vs, player.getX(), player.getZ(), ship, byType, (rt.totalMemory() - rt.freeMemory()) >> 20));
+	}
+}

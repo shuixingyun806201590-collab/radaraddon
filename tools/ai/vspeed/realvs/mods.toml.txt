@@ -1,0 +1,14 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="self-test"
+[[mods]]
+modId="radaraddon"
+version="0.0.0-vspeed-bench"
+displayName="VSPEED bench"
+description="VSPEED-1: chunk load of fast VS ships, measured in the real game"
+[[dependencies.radaraddon]]
+modId="valkyrienskies"
+mandatory=false
+versionRange="[2.3.0-beta.10,)"
+ordering="AFTER"
+side="BOTH"

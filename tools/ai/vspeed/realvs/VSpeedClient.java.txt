@@ -1,0 +1,36 @@
+package com.yourname.radaraddon.selftest;
+
+import com.yourname.radaraddon.RadarAddonMod;
+import net.minecraft.client.Minecraft;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+/**
+ * Client side of the bench: the client keeps a small render distance (so software rendering does not eat the CPU the
+ * server needs) and drops the chunks the server sends beyond it; the vanilla warning for each such chunk is turned
+ * down for this logger only (bench only: the bench forces the server's view distance above the client's). Quits the
+ * game when the driver is done.
+ */
+@Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
+public final class VSpeedClient {
+	private static boolean quiet;
+
+	private VSpeedClient() {
+	}
+
+	@SubscribeEvent
+	public static void onTick(TickEvent.ClientTickEvent e) {
+		if (!VSpeedTest.ON || e.phase != TickEvent.Phase.END) return;
+		if (!quiet) {
+			quiet = true;
+			org.apache.logging.log4j.core.config.Configurator.setLevel("net.minecraft.client.multiplayer.ClientChunkCache", org.apache.logging.log4j.Level.ERROR);
+		}
+		if (VSpeedTest.exitClient) {
+			VSpeedTest.exitClient = false;
+			RadarAddonMod.LOGGER.info("[VSPEED] quitting");
+			Minecraft.getInstance().stop();
+		}
+	}
+}
