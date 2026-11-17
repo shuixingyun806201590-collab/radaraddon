@@ -71,6 +71,16 @@ public final class CrewEvents {
             }
             case CrewRules.JOIN_REMOVE -> {
                 r.forgetDismissed(m.owner(), m.getUUID());
+                // code re-review 1: a seated one is loaded as its seat entity's passenger; cancelling the join alone leaves it in
+                // the passenger list (seat stays "taken", and it is saved back with the seat and returns on the next load)
+                if (m.isPassenger()) {
+                    CrewSeats.releasing = true;
+                    try {
+                        m.stopRiding();
+                    } finally {
+                        CrewSeats.releasing = false;
+                    }
+                }
                 CrewSeats.log("crew %s dismissed (or over the cap): removed on load", m.getStringUUID());
                 e.setCanceled(true);
             }
@@ -103,5 +113,6 @@ public final class CrewEvents {
         CrewPlayerRescue.clear();
         CrewOrders.clear();
         CrewSeats.clearShipCache();
+        CrewSeats.clearLater();
     }
 }

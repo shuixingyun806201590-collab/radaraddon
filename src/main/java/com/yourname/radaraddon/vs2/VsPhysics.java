@@ -506,8 +506,10 @@ public final class VsPhysics {
                break;
             }
          }
+      } catch (ClassNotFoundException e) {
+         com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[VsPhysics] VS ship world class not present: no ship-delete hook");
       } catch (ReflectiveOperationException | LinkageError e) {
-         com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[VsPhysics] cannot look for the ship-delete hook: {}", e.toString());
+         com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[VsPhysics] cannot look for the ship-delete hook", e);
       }
       com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[VsPhysics] ship-delete hook installed: {}", found);
       deleteHookInstalled = found;

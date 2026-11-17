@@ -33,6 +33,9 @@ public final class CrewSeatTicker {
     /** {@code end}: false at the server tick START (fast ship-gone check), true at END (full). */
     public static void tick(boolean end) {
         if (LIVE.isEmpty()) return;
+        // code re-review 2: game time only moves inside the level tick, so a cache filled at END would still answer at the next
+        // START; a deletion made between the two (command, task) must be seen at START when the hook is missing
+        CrewSeats.clearShipCache();
         long t0 = end ? System.nanoTime() : 0;
         List<CrewSeatEntity> copy = new ArrayList<>(LIVE);
         for (CrewSeatEntity e : copy) {

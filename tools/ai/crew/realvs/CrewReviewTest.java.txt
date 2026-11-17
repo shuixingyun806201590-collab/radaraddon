@@ -72,6 +72,7 @@ public final class CrewReviewTest {
     static CrewMember mA, mA2, mB, mC1, mC2, mD, mH, mE1, mE2, mG, mR, mX;
     static Villager villager;
     static UUID idA;
+    static double homeX, homeZ;
     static BlockPos shipD1, shipD2, shipD3;
 
     @SubscribeEvent
@@ -86,6 +87,7 @@ public final class CrewReviewTest {
         long t = level.getGameTime() - t0;
         try {
             if (mode.equals("reload")) reload(server, level, player, t);
+            else if (mode.startsWith("ghost")) ghost(server, level, player, t, mode);
             else run1(server, level, player, t);
         } catch (Throwable ex) {
             say("EXCEPTION t=" + t + ": " + ex);
@@ -329,6 +331,70 @@ public final class CrewReviewTest {
             int crew = 0;
             for (Entity e : level.getAllEntities()) if (e instanceof CrewMember m && player.getUUID().equals(m.owner()) && !m.isRemoved()) crew++;
             say("5) after dismiss all from the nether: roster " + CrewRoster.get(server).count(player.getUUID()) + ", our crew entities left in the overworld " + crew);
+            say("END");
+            stopped = true;
+            server.halt(false);
+        }
+    }
+
+    // ---- code re-review 1: a seated crew member dismissed while unloaded must free its seat and never come back
+    static void ghost(MinecraftServer server, ServerLevel level, ServerPlayer player, long t, String mode) throws Exception {
+        java.nio.file.Path f = server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).resolve("ghost.txt");
+        if (mode.equals("ghost1")) {
+            if (t == 30) {
+                player.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+                homeX = player.getX();
+                homeZ = player.getZ();
+                player.teleportTo(level, player.getX() + 800, 120, player.getZ(), 0, 0);   // outside the always-loaded spawn chunks
+                say("ghost1) player to x+800");
+            }
+            if (t == 90) {
+                BlockPos s = ground(level, (int) player.getX() + 3, (int) player.getZ());
+                level.setBlock(s, seat(CrewContent.SEAT_DRIVER), 3);
+                CrewMember m = spawn(level, s.getX() + 1.5, s.getY(), s.getZ() + 0.5, player.getUUID());   // join rule puts it on the roster
+                boolean sat = CrewSeats.sit(level, s, m);
+                java.nio.file.Files.writeString(f, s.getX() + " " + s.getY() + " " + s.getZ() + " " + m.getUUID() + " " + player.getX() + " " + player.getZ());
+                say("ghost1) seat " + s.toShortString() + ", crew " + m.getUUID() + " sat=" + sat + ", on roster=" + CrewRoster.get(server).has(player.getUUID(), m.getUUID()));
+            }
+            if (t == 120) {
+                player.teleportTo(level, homeX, 120, homeZ, 0, 0);
+                say("ghost1) player back at spawn (800 blocks from the seat)");
+            }
+            if (t == 400) {
+                String[] g = java.nio.file.Files.readString(f).split(" ");
+                UUID id = UUID.fromString(g[3]);
+                boolean loaded = level.getEntity(id) != null;
+                CrewRoster.get(server).dismiss(player.getUUID(), id);
+                say("ghost1) crew loaded=" + loaded + " -> marked dismissed while unloaded; roster " + CrewRoster.get(server).count(player.getUUID()));
+                say("END");
+                stopped = true;
+                server.halt(false);
+            }
+            return;
+        }
+        String[] g = java.nio.file.Files.readString(f).split(" ");
+        BlockPos s = new BlockPos(Integer.parseInt(g[0]), Integer.parseInt(g[1]), Integer.parseInt(g[2]));
+        UUID id = UUID.fromString(g[3]);
+        if (t == 30) {
+            player.teleportTo(level, Double.parseDouble(g[4]), s.getY() + 1, Double.parseDouble(g[5]), 0, 0);
+            say(mode + ") player back beside seat " + s.toShortString());
+        }
+        if (t == 200) {
+            CrewSeatEntity se = CrewSeats.seatEntityAt(level, s);
+            String pass = se == null ? "no seat entity" : "seat entity passengers " + se.getPassengers().size();
+            say(mode + ") " + pass + "; crew entity in level=" + (level.getEntity(id) != null) + "; on roster=" + CrewRoster.get(server).has(player.getUUID(), id)
+                    + "; dismissed mark=" + CrewRoster.get(server).isDismissed(player.getUUID(), id));
+            Villager v = EntityType.VILLAGER.create(level);
+            v.moveTo(s.getX() + 0.5, s.getY() + 1, s.getZ() + 1.5, 0, 0);
+            level.addFreshEntity(v);
+            boolean sat = CrewSeats.sit(level, s, v);
+            say(mode + ") another mob tries the seat: sat=" + sat);
+            if (sat) {
+                v.stopRiding();
+                v.discard();
+            }
+        }
+        if (t == 260) {
             say("END");
             stopped = true;
             server.halt(false);

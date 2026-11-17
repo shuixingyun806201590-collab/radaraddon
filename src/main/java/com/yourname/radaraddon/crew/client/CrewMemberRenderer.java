@@ -33,7 +33,7 @@ public final class CrewMemberRenderer extends HumanoidMobRenderer<CrewMember, Cr
 
     @Override
     public void render(CrewMember m, float yaw, float partial, PoseStack pose, MultiBufferSource buffers, int light) {
-        if (!m.isPassenger()) {
+        if (!(m.getVehicle() instanceof com.yourname.radaraddon.crew.CrewSeatEntity)) {   // boats / carts: vanilla height
             super.render(m, yaw, partial, pose, buffers, light);
             return;
         }

@@ -319,6 +319,10 @@ public final class CrewSeats {
         return s != null && s.isSameThread();
     }
 
+    static void clearLater() {
+        POOLED_LATER.clear();
+    }
+
     /** Pool notices that arrived off the server thread (code review 9). Server tick END. */
     static void drainLater() {
         Long id;
@@ -417,7 +421,8 @@ public final class CrewSeats {
         }
         // code review 1: the block left its cell at removedAt; a hull assembled in mid-air has been falling (or flying) since,
         // so the reach grows with the candidate ship's speed x the time since, like the moving-ship case
-        if (nowWorld != null && seat.removedAt >= 0) threshold = CrewRules.relocateThreshold(fastest, now - seat.removedAt);
+        // only inside the probe window (code re-review 3): afterwards a seat truly shot away must not be "found" on a twin car
+        if (nowWorld != null && seat.removedAt >= 0 && now <= seat.probeUntil) threshold = CrewRules.relocateThreshold(fastest, now - seat.removedAt);
         CrewSeatVerdict r = probe ? CrewSeatCheck.probe(foot, cands, ref, threshold, seat.misses, now, seat.goneAt)
                 : CrewSeatCheck.check(foot, cands, ref, threshold, seat.misses, now, seat.goneAt);
         if ((seat.goneAt >= 0 || r.goneAt() >= 0) && r.action() != CrewSeatCheck.WAIT) {
