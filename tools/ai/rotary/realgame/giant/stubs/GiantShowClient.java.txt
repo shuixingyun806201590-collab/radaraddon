@@ -1,0 +1,23 @@
+package com.yourname.radaraddon.giantshow;
+
+import net.minecraft.resources.ResourceLocation;
+import net.minecraftforge.client.event.EntityRenderersEvent;
+import net.minecraftforge.client.event.ModelEvent;
+
+public final class GiantShowClient {
+	static final String[] PARTS = {"fixed", "rotor_body", "bolt", "shell", "pinion"};
+
+	private GiantShowClient() {}
+
+	static ResourceLocation id(String part) {
+		return new ResourceLocation("radaraddon", "giant/" + part);
+	}
+
+	public static void models(ModelEvent.RegisterAdditional e) {
+		for (String p : PARTS) e.register(id(p));
+	}
+
+	public static void renderers(EntityRenderersEvent.RegisterRenderers e) {
+		e.registerBlockEntityRenderer(GiantShowMod.SHOWCASE_BE.get(), ctx -> new GiantRenderer());
+	}
+}

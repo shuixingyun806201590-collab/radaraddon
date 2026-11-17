@@ -1,0 +1,36 @@
+package com.yourname.radaraddon.giantshow;
+
+/** Timeline of the recording (seconds): build 1.0-14.2 (the driver places the kit block by block), form at FORM (casing and
+ * part blocks are replaced by the formed gun), spin up, fire, spin down. */
+final class GiantShowTimeline {
+	static final double FORM = 14.6, SPIN0 = 15.4, SPIN1 = 17.4, FIRE1 = 29.0, STOP = 31.0, LENGTH = 38.0;
+	static final double W = 360.0;                 // rotor deg/s at full speed (8 barrels -> 8 rounds per second)
+	static final double FEED = 90, FIRE = 270;     // top feeder: bolts fully back at the top, rounds fired at the bottom
+
+	private GiantShowTimeline() {}
+
+	/** Rotor angle (deg): uniform acceleration over SPIN0..SPIN1, full speed to FIRE1, uniform deceleration to STOP. */
+	static double angle(double t) {
+		double up = SPIN1 - SPIN0, down = STOP - FIRE1;
+		if (t <= SPIN0) return 0;
+		if (t < SPIN1) return W * (t - SPIN0) * (t - SPIN0) / (2 * up);
+		double a1 = W * up / 2;
+		if (t < FIRE1) return a1 + W * (t - SPIN1);
+		double a2 = a1 + W * (FIRE1 - SPIN1);
+		if (t < STOP) {
+			double u = t - FIRE1;
+			return a2 + W * (u - u * u / (2 * down));
+		}
+		return a2 + W * down / 2;
+	}
+
+	static boolean firing(double t) {
+		return t >= SPIN1 + 0.2 && t < FIRE1;
+	}
+
+	/** Time of shot n (the rotor passing n * 45 deg puts a column at the firing position); only during full speed. */
+	static double shotTime(long n) {
+		double a1 = W * (SPIN1 - SPIN0) / 2;
+		return SPIN1 + (45.0 * n - a1) / W;
+	}
+}

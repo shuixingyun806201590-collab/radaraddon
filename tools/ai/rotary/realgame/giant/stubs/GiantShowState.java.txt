@@ -1,0 +1,11 @@
+package com.yourname.radaraddon.giantshow;
+
+import net.minecraft.core.BlockPos;
+
+/** Shared between the integrated server (driver) and the client (renderer / camera) in the same JVM. */
+public final class GiantShowState {
+	public static volatile long start = -1;        // game tick of timeline t = 0
+	public static volatile BlockPos origin;         // loader front-centre cell (0,0,0) = the showcase block after forming
+
+	private GiantShowState() {}
+}

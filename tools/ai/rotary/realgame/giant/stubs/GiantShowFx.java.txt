@@ -1,0 +1,120 @@
+package com.yourname.radaraddon.giantshow;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.phys.Vec3;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import org.joml.Matrix3f;
+import org.joml.Matrix4f;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+
+/** Firing effects at the bottom barrel's muzzle (ROT-1 showcase sprites, scaled for the giant): pixel star flash + flame
+ * tongue (self-lit, alpha blended), faint additive glow, one tracer per round (a column passes the bottom every 45 deg),
+ * muzzle smoke.  No spent cases: CBCMS standard shells leave nothing to eject.  Deterministic from the timeline. */
+final class GiantShowFx {
+	static final ResourceLocation[] FLASH = new ResourceLocation[4];
+	static final ResourceLocation[] SMOKE = new ResourceLocation[30];
+	static final ResourceLocation TONGUE = tex("tongue"), GLOW = tex("glow"), TRACER = tex("tracer");
+	static final Vector3f MUZZLE = new Vector3f(0.5f, 0.5f - 1.12f, -5.0f);   // bottom column, front of the 5th barrel layer
+	static final Vector3f DIR = new Vector3f(0, 0, -1);
+	static {
+		for (int i = 0; i < 4; i++) FLASH[i] = tex("flash_" + i);
+		for (int i = 0; i < 30; i++) SMOKE[i] = tex("smoke_" + (i + 1));
+	}
+
+	private GiantShowFx() {}
+
+	static ResourceLocation tex(String n) {
+		return new ResourceLocation("radaraddon", "textures/fx/" + n + ".png");
+	}
+
+	static double hash(long k) {
+		long x = k * 0x9E3779B97F4A7C15L;
+		x ^= x >>> 31;
+		x *= 0xBF58476D1CE4E5B9L;
+		x ^= x >>> 29;
+		return (x >>> 11) * 0x1.0p-53;
+	}
+
+	static void draw(PoseStack ps, MultiBufferSource buf, double t, long tick, Vec3 camRel, int light) {
+		Quaternionf cam = Minecraft.getInstance().getEntityRenderDispatcher().cameraOrientation();
+		Vector3f cp = new Vector3f((float) camRel.x, (float) camRel.y, (float) camRel.z);
+		if (GiantShowTimeline.firing(t)) {
+			double h = hash(tick);
+			float s = 1.7f + 0.6f * (float) h;
+			Vector3f star = soft(new Vector3f(DIR).mul(0.2f + 0.45f * s).add(MUZZLE), cp, 0.25f * s);
+			billboard(ps, buf.getBuffer(RenderType.entityTranslucentEmissive(FLASH[(int) (tick % 4)])), star, s, (float) (h * 6.28), cam, 1f, 1f, 1f, 1f, 0xF000F0);
+			float gs = 4.2f + 0.8f * (float) h;
+			billboard(ps, buf.getBuffer(RenderType.eyes(GLOW)), soft(new Vector3f(DIR).mul(1.2f).add(MUZZLE), cp, 0.45f * gs), gs, 0, cam, .75f, .5f, .25f, 1f, 0xF000F0);
+			float len = 2.0f + 0.9f * (float) hash(tick + 7);
+			ribbon(ps, buf.getBuffer(RenderType.entityTranslucentEmissive(TONGUE)), new Vector3f(MUZZLE), new Vector3f(DIR).mul(len).add(MUZZLE), 0.9f, cp);
+		}
+		VertexConsumer tr = buf.getBuffer(RenderType.entityTranslucentEmissive(TRACER));
+		long n1 = (long) Math.floor(GiantShowTimeline.angle(t) / 45.0);
+		for (long n = n1; n > n1 - 12; n--) {                        // one tracer per round, 90 blocks/s
+			double ts = GiantShowTimeline.shotTime(n);
+			if (!GiantShowTimeline.firing(ts) || ts > t) continue;
+			float head = (float) ((t - ts) * 90.0 + 0.8);
+			if (head > 80) continue;
+			Vector3f a = new Vector3f(DIR).mul(head).add(MUZZLE), b = new Vector3f(DIR).mul(Math.max(0.8f, head - 3.5f)).add(MUZZLE);
+			if (segDist(cp, a, b) < 3f) continue;
+			ribbon(ps, tr, a, b, 0.3f, cp);
+		}
+		final double life = 2.4;
+		for (double ts = Math.floor(t / 0.08) * 0.08; ts > t - life; ts -= 0.08) {   // muzzle smoke
+			if (!GiantShowTimeline.firing(ts)) continue;
+			long k = Math.round(ts / 0.08);
+			double age = t - ts, f = age / life;
+			float fwd = (float) (2.0 * (1 - Math.exp(-age * 4)));
+			Vector3f p = new Vector3f(DIR).mul(fwd).add(MUZZLE).add((float) (hash(k) - .5) * .9f * (float) f, (float) (0.7 * Math.pow(age, 1.2)), (float) (hash(k + 3) - .5) * .9f * (float) f);
+			float size = (float) (0.7 + 1.8 * f);
+			float al = (float) (0.5 * Math.pow(1 - f, 1.4));
+			billboard(ps, buf.getBuffer(RenderType.entityTranslucent(SMOKE[Math.min(29, (int) (f * 30))])), soft(p, cp, 0.5f * size), size, (float) (hash(k + 5) * 6.28), cam, .86f, .86f, .84f, al * .8f, light);
+		}
+	}
+
+	static void billboard(PoseStack ps, VertexConsumer vc, Vector3f c, float size, float roll, Quaternionf cam, float r, float g, float b, float a, int light) {
+		Matrix4f m = ps.last().pose();
+		Matrix3f n = ps.last().normal();
+		Quaternionf q = new Quaternionf(cam).rotateZ(roll);
+		float h = size / 2;
+		float[][] corner = {{-h, -h, 0, 1}, {h, -h, 1, 1}, {h, h, 1, 0}, {-h, h, 0, 0}};
+		for (float[] e : corner) {
+			Vector3f v = q.transform(new Vector3f(e[0], e[1], 0)).add(c);
+			vc.vertex(m, v.x, v.y, v.z).color(r, g, b, a).uv(e[2], e[3]).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(n, 0, 1, 0).endVertex();
+		}
+	}
+
+	static Vector3f soft(Vector3f c, Vector3f cam, float d) {
+		Vector3f to = new Vector3f(cam).sub(c);
+		float len = to.length();
+		if (len < 1e-4f) return c;
+		return to.mul(Math.min(d, Math.max(0, len - 0.3f)) / len).add(c);
+	}
+
+	static float segDist(Vector3f p, Vector3f a, Vector3f b) {
+		Vector3f ab = new Vector3f(b).sub(a);
+		float u = Math.max(0, Math.min(1, new Vector3f(p).sub(a).dot(ab) / Math.max(1e-6f, ab.lengthSquared())));
+		return new Vector3f(ab).mul(u).add(a).distance(p);
+	}
+
+	static void ribbon(PoseStack ps, VertexConsumer vc, Vector3f a, Vector3f b, float w, Vector3f cam) {
+		Vector3f ax = new Vector3f(b).sub(a);
+		Vector3f side = new Vector3f(ax).cross(new Vector3f(cam).sub(a));
+		if (side.lengthSquared() < 1e-8) return;
+		side.normalize().mul(w / 2);
+		Matrix4f m = ps.last().pose();
+		Matrix3f n = ps.last().normal();
+		Vector3f[] v = {new Vector3f(a).sub(side), new Vector3f(a).add(side), new Vector3f(b).add(side), new Vector3f(b).sub(side)};
+		float[][] uv = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
+		for (int i = 0; i < 4; i++)
+			vc.vertex(m, v[i].x, v[i].y, v[i].z).color(1f, 1f, 1f, 1f).uv(uv[i][0], uv[i][1]).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(0xF000F0).normal(n, 0, 1, 0).endVertex();
+		for (int i = 3; i >= 0; i--)
+			vc.vertex(m, v[i].x, v[i].y, v[i].z).color(1f, 1f, 1f, 1f).uv(uv[i][0], uv[i][1]).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(0xF000F0).normal(n, 0, 1, 0).endVertex();
+	}
+}

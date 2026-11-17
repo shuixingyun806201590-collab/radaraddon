@@ -983,7 +983,8 @@ def previews(models, quick):
 
 def main():
     keep = {'README_CN.md', 'rejected_v1_scaled_up.png', 'v2_prefab_reference.png', 'v3_kit_receiver_3x3x1.png', 'v4_drive_1x1.png',
-            'v5_drive_3x3x2_own_barrels.png', 'v6_axis_aligned_no_shells.png'}
+            'v5_drive_3x3x2_own_barrels.png', 'v6_axis_aligned_no_shells.png',
+            'realgame_showcase.mp4', 'realgame_showcase_frames.png'}          # recorded by tools/ai/rotary/realgame/giant
     if not CBCMS_JAR.exists():
         sys.exit(f'CBCMS_JAR not found: {CBCMS_JAR} (set CBCMS_JAR to a cbcmoreshells jar with the single-cannon barrels)')
     if OUT.exists():
