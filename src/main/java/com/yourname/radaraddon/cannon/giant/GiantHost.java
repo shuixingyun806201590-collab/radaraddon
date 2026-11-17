@@ -17,7 +17,4 @@ public interface GiantHost {
 
     /** A round left column slot (effects / bookkeeping). */
     void shot(int slot);
-
-    /** The trigger is on but the magazine is empty: a column passed the firing point with nothing in it (at = the breech there). */
-    void dry(Vec3 at);
 }

@@ -86,11 +86,6 @@ track_hit_small_1-4 / track_ricochet_1-4 / track_hit_big_1-4 / track_snap_1-7 / 
   from https://www.youtube.com/watch?v=yS1NDMN9Gnw; bullet_fly_by[1,2,3].ogg based on (CC0)
   https://freesound.org/people/haydensayshi123/sounds/138680/
 
-## rotary_giant/feed.ogg, rotary_giant/dry.ogg
-- Source: original, synthesised by tools/ai/rotary/gen_giant_sounds.py (ROT-2b giant rotary cannon: shell feed, empty click)
-- Author: radaraddon
-- License: CC0
-
 ## rotary_cannon/burst_start.ogg, rotary_cannon/burst_loop.ogg, rotary_cannon/burst_stop.ogg
 - Source: the game Forts (EA Originals / Earthwork Games), FMOD bank FSB5_1890b2958c0.fsb subsound 85 "mini_gun_fire_01"
   (sha256 eeff9dd3b9db1912374592cb74208fdea64d7bbd4f1ca5cf4aa146c97e297baa); split into start / sustain loop / stop by

@@ -44,13 +44,13 @@ public class GiantCasingBlockEntity extends BlockEntity implements ITransformabl
     int magazineAge, syncAge, shots;
     float sentRpm = Float.NaN;
     int sentMask = -1;
-    /** Server: the last feed found no shell (the dry click plays only then). Not saved. */
-    boolean empty;
+    /** The trigger as the rotor last saw it (synced, so clients end the firing sound the moment it is let go). */
+    public boolean trigger;
+    boolean sentTrigger;
     /** Client: angle at the last tick (for partial ticks) and recent shots (game time, slot) for the effects. */
     float prevAngle;
     public final List<long[]> recentShots = new ArrayList<>();
-    /** Client only: the loaded mask last seen (-1 = not yet; a new bit = a shell fed) and the rotor loop playing for this gun. */
-    public int clientMask = -1;
+    /** Client only: the rotor loop playing for this gun. */
     public Object clientSound;
     /** Client only: rotor speed last tick (NaN = not yet), game time of the newest round seen (-1 = none), the firing loop. */
     public float clientRpm = Float.NaN;
@@ -134,6 +134,7 @@ public class GiantCasingBlockEntity extends BlockEntity implements ITransformabl
         tag.putFloat("GiantAngle", angle);
         tag.putFloat("GiantRpm", rpm);
         tag.putBoolean("GiantJam", jam);
+        tag.putBoolean("GiantTrigger", trigger);
         tag.putBoolean("GiantMismatch", mismatch);
         ListTag shells = new ListTag();
         for (int i = 0; i < 8; i++) {
@@ -154,6 +155,7 @@ public class GiantCasingBlockEntity extends BlockEntity implements ITransformabl
         if (!client || Math.abs(wrap180(a - angle)) > 20f) angle = prevAngle = a;  // clients keep their own smooth angle
         rpm = tag.getFloat("GiantRpm");
         jam = tag.getBoolean("GiantJam");
+        trigger = tag.getBoolean("GiantTrigger");
         mismatch = tag.getBoolean("GiantMismatch");
         for (net.minecraft.nbt.Tag x : tag.getList("GiantLoaded", net.minecraft.nbt.Tag.TAG_COMPOUND)) {
             CompoundTag s = (CompoundTag) x;

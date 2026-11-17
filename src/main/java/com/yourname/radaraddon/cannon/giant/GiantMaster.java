@@ -75,10 +75,11 @@ public final class GiantMaster {
         }
         step(be, f, target, be.redstone > 0, new GiantWorldHost(level, be));
         int mask = be.loadedMask();
-        if (Math.abs(be.rpm - be.sentRpm) > 1f || (be.sentRpm != 0 && be.rpm == 0) || mask != be.sentMask || ++be.syncAge >= 40
-                || Float.isNaN(be.sentRpm)) {
+        if (Math.abs(be.rpm - be.sentRpm) > 1f || (be.sentRpm != 0 && be.rpm == 0) || mask != be.sentMask || be.trigger != be.sentTrigger
+                || ++be.syncAge >= 40 || Float.isNaN(be.sentRpm)) {
             be.sentRpm = be.rpm;
             be.sentMask = mask;
+            be.sentTrigger = be.trigger;
             be.syncAge = 0;
             be.setChanged();
             BlockState s = level.getBlockState(pos);
@@ -97,26 +98,23 @@ public final class GiantMaster {
         be.rpm += Mth.clamp(target - be.rpm, -stepRpm, stepRpm);
         float prev = be.angle;
         be.angle = wrap(be.angle + be.rpm * 0.3f);
+        be.trigger = trigger;
         if (!trigger || be.rpm == 0) return false;
         boolean changed = false;
         float unwrapped = prev + be.rpm * 0.3f;
         int feed = lay.feedDeg(), fire = feed + 180;
         for (GiantColumn c : lay.columns) {
             float a0 = GiantRules.SLOT_DEG[c.slot()] + prev, a1 = GiantRules.SLOT_DEG[c.slot()] + unwrapped;
-            if (crossed(a0, a1, fire)) {
-                if (!be.loaded[c.slot()].isEmpty()) {
-                    if (host.fire(muzzle(f, c, fire), f.forwardVec(), be.loaded[c.slot()])) {
-                        be.loaded[c.slot()] = ItemStack.EMPTY;
-                        be.shots++;
-                        host.shot(c.slot());
-                        changed = true;
-                    }
-                } else if (be.empty) host.dry(breech(f, fire));      // only once the magazine ran dry, not while spinning up
+            if (crossed(a0, a1, fire) && !be.loaded[c.slot()].isEmpty()
+                    && host.fire(muzzle(f, c, fire), f.forwardVec(), be.loaded[c.slot()])) {
+                be.loaded[c.slot()] = ItemStack.EMPTY;
+                be.shots++;
+                host.shot(c.slot());
+                changed = true;
             }
             if (crossed(a0, a1, feed) && be.loaded[c.slot()].isEmpty()) {
                 be.loaded[c.slot()] = host.takeShell();
-                be.empty = be.loaded[c.slot()].isEmpty();
-                changed |= !be.empty;
+                changed |= !be.loaded[c.slot()].isEmpty();
             }
         }
         return changed;
@@ -133,12 +131,6 @@ public final class GiantMaster {
     public static Vec3 muzzle(GiantFrame f, GiantColumn c, double deg) {
         double a = Math.toRadians(deg);
         return f.point(RB * Math.cos(a), RB * Math.sin(a), -c.length() - 0.6);
-    }
-
-    /** The breech of the column standing at angle deg (gun-local, front half of the loader). */
-    static Vec3 breech(GiantFrame f, double deg) {
-        double a = Math.toRadians(deg);
-        return f.point(RB * Math.cos(a), RB * Math.sin(a), 0.5);
     }
 
     static boolean signal(Level level, GiantFrame f) {

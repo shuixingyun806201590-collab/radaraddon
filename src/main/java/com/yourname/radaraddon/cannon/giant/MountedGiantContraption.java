@@ -133,8 +133,10 @@ public class MountedGiantContraption extends AbstractMountedCannonContraption im
         int before = m.shots;
         boolean changed = GiantMaster.step(m, f, trigger ? GiantRules.ROTOR_MAX_RPM : 0, trigger, new GiantMountHost(sl, entity, this));
         if (burstRounds > 0) burstRounds = Math.max(0, burstRounds - (m.shots - before));
-        if (changed || Math.abs(m.rpm - sentRpm) > 1f || (sentRpm != 0 && m.rpm == 0) || ++syncAge >= SYNC_TICKS || Float.isNaN(sentRpm)) {
+        if (changed || Math.abs(m.rpm - sentRpm) > 1f || (sentRpm != 0 && m.rpm == 0) || m.trigger != m.sentTrigger || ++syncAge >= SYNC_TICKS
+                || Float.isNaN(sentRpm)) {
             sentRpm = m.rpm;
+            m.sentTrigger = m.trigger;
             syncAge = 0;
             sync(masterLocal, entity);
         }

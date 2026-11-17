@@ -2,7 +2,6 @@ package com.yourname.radaraddon.cannon.giant.client;
 
 import com.simibubi.create.content.contraptions.AbstractContraptionEntity;
 import com.yourname.radaraddon.cannon.giant.GiantCasingBlockEntity;
-import com.yourname.radaraddon.cannon.giant.GiantCell;
 import com.yourname.radaraddon.cannon.giant.GiantFrame;
 import com.yourname.radaraddon.cannon.giant.GiantLayout;
 import com.yourname.radaraddon.cannon.giant.GiantRegistry;
@@ -17,9 +16,9 @@ import org.jetbrains.annotations.Nullable;
  * ROT-2b client sounds besides the per-round report (CBC's big-cannon sound, with the blast wave, kept so the 4-a-second
  * cadence is heard, user 11-17): the rotor loop ({@link GiantSpinSound}) while the rotor turns, with a start when it begins
  * to turn and a stop when it comes to rest; the GAU-8 firing loop ({@link GiantFireSound}) from the first round of a burst
- * (after a start sample) until rounds stop (then an end sample); a clunk at the feeder for each shell fed (a new bit in the
- * synced loaded mask). Rotor / firing audio: War Thunder's GAU-8 (sounds/ATTRIBUTION.txt). The dry click is played by the
- * server ({@code GiantHost.dry}). No packets of our own. Top-level class (client tick).
+ * (after a start sample) until the trigger is let go (synced with the master, so the end sample comes at once, user 11-17:
+ * it came late when it waited for rounds to stop) or rounds stop with the trigger held (magazine empty). All audio is War
+ * Thunder's GAU-8 (sounds/ATTRIBUTION.txt). No packets of our own. Top-level class (client tick).
  */
 public final class GiantSounds {
     /** The firing loop starts this many ticks after the start sample (0.24 s long), so the two join. */
@@ -34,15 +33,6 @@ public final class GiantSounds {
     }
 
     static void tick(Level level, GiantFrame f, GiantCasingBlockEntity be, GiantLayout lay, @Nullable AbstractContraptionEntity host) {
-        int mask = be.loadedMask();
-        if (be.clientMask >= 0 && (mask & ~be.clientMask) != 0) {
-            GiantCell fc = GiantRules.FEED_CELLS[lay.feeder];
-            Vec3 p = GiantClientHooks.world(host, f.point(fc.cx(), fc.cy(), fc.z()));
-            int n = Integer.bitCount(mask & ~be.clientMask);
-            level.playLocalSound(p.x, p.y, p.z, GiantRegistry.SND_FEED.get(), SoundSource.BLOCKS, Math.min(1f, 0.6f + 0.2f * n),
-                    0.9f + level.random.nextFloat() * 0.2f, false);
-        }
-        be.clientMask = mask;
         var sounds = Minecraft.getInstance().getSoundManager();
         long now = level.getGameTime();
         boolean newRound = false;
@@ -58,7 +48,7 @@ public final class GiantSounds {
             GiantFireSound loop = new GiantFireSound(be, host, front, LOOP_DELAY);
             be.clientFireSound = loop;
             sounds.play(loop);
-        } else if (be.clientFireSound != null && now - be.clientLastShot > burstHold(be.rpm(), lay.columns.size())) {
+        } else if (be.clientFireSound != null && (!be.trigger || now - be.clientLastShot > burstHold(be.rpm(), lay.columns.size()))) {
             be.clientFireSound = null;                                    // the loop sees it is no longer current and stops
             Vec3 p = GiantClientHooks.world(host, front);
             level.playLocalSound(p.x, p.y, p.z, GiantRegistry.SND_FIRE_END.get(), SoundSource.BLOCKS, 0.9f, 1f, false);

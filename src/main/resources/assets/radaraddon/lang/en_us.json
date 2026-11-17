@@ -2607,8 +2607,6 @@
   "block.radaraddon.light_lance_guide": "Light Lance Guide Tube",
   "block.radaraddon.light_lance_muzzle": "Light Lance Muzzle",
   "subtitles.radaraddon.rotary_giant_spin": "Giant rotary cannon whirs",
-  "subtitles.radaraddon.rotary_giant_feed": "Giant rotary cannon feeds a shell",
-  "subtitles.radaraddon.rotary_giant_dry": "Giant rotary cannon clicks empty",
   "subtitles.radaraddon.rotary_cannon_burst": "Rotary cannon fires",
   "subtitles.radaraddon.rotary_cannon_burst_stop": "Rotary cannon stops firing",
   "subtitles.radaraddon.rotary_giant_fire": "Giant rotary cannon fires",
