@@ -37,6 +37,9 @@ PURE_WHEEL = ["WheelVec", "WheelFrame", "WheelTuning", "WheelLoadSplit", "WheelC
               "WheelStepResult", "WheelVehicleSolver", "TrackGearbox", "CarTireMount", "TrackPose", "TrackLoop", "TrackShoeChain", "TrackPegTrial", "TrackBogie", "TrackSlackEnd",
               "TrackDamage", "GroundDriveOverride"]
 PURE_GROUND = ["GroundState", "GroundDriveIntent", "GroundDriveOutput", "GroundModel", "GroundDriver"]
+# CREW-P2：车组驾驶的纯规则与映射（游戏后端同一份），台架上用真求解器开
+CREW = SRC / "crew"
+PURE_CREW = ["CrewDriveIntent", "CrewDriveRules", "CrewSeatAssign", "CrewAssignSeat", "CrewAssignCrew", "CrewAssignPick", "CrewRules", "backend/CrewWheelMapping"]
 # GV-INT：GV-3 真蓝图的车体表（ground_blueprint.py gen 生成，test_ground_blueprint.py 查一致），台架坦克按它建
 HULL = REPO / "tools/ai/ground/T72Hull.java"
 # GV-10：轮式步战车（ifv_blueprint.py gen 生成）——汽车台
@@ -287,6 +290,25 @@ GATES = [
     ("baseline", "flagsKept", "range", (1.0, 1.0), "TR-4 损伤标志照常：断 / 甩掉 / 主动轮坏不驱动不刹、负重轮没了不接地"),
     ("baseline", "sideOk", "range", (1.0, 1.0), "履带按挂点在质心哪侧取左 / 右速度，反装取反"),
     ("baseline", "parkBrakes", ">=", 1, "驻车：刹死不驱动"),
+    ("baseline", "crewStdWheel", ">=", 1, "CREW-P2：标准车轮跟车组汽车覆盖（驱动 + 转向、不带 AI_DRIVE），AI 覆盖不动它；起落架都不动"),
+    # CREW-P2：车组 WASD 在真求解器上（履带坦克 T72 蓝图 / 轮式车 IFV 蓝图）
+    ("crew_tank", "vW", ">=", 8.0, "W 6 s：坦克提到 8 m/s 以上"),
+    ("crew_tank", "turnDeg", ">=", 20.0, "W+D 4 s：向右转 ≥ 20°"),
+    ("crew_tank", "turnRightM", ">=", 3.0, "W+D：轨迹偏向起始航向右侧"),
+    ("crew_tank", "coastV", "<=", 6.0, "松开 4 s：减速"),
+    ("crew_tank", "stopV", "<=", 0.3, "空格 3 s：停住"),
+    ("crew_tank", "pivotDeg", ">=", 15.0, "原地按 D 3 s：原地右转 ≥ 15°"),
+    ("crew_tank", "pivotMoveM", "<=", 1.5, "原地转向：位移 ≤ 1.5 m"),
+    ("crew_tank", "vS", "<=", -1.0, "S 5 s：倒车"),
+    ("crew_tank", "stopV2", "<=", 0.3, "倒车中空格：停住"),
+    ("crew_car", "vW", ">=", 8.0, "W 6 s：轮式车提到 8 m/s 以上"),
+    ("crew_car", "turnDeg", ">=", 20.0, "W+D 4 s：向右转 ≥ 20°"),
+    ("crew_car", "turnRightM", ">=", 3.0, "W+D：轨迹偏向右侧"),
+    ("crew_car", "stopV", "<=", 0.3, "空格 3 s：停住"),
+    ("crew_car", "pivotDeg", "range", (-3.0, 3.0), "轮式车原地按 D：不能原地转（只打方向）"),
+    ("crew_car", "vS", "<=", -1.0, "S 5 s：倒车"),
+    ("crew_car", "stopV2", "<=", 0.3, "倒车中空格：停住"),
+    ("baseline", "crewManualRb1", ">=", 1, "CREW-P2：车组（玩家经驾驶员）覆盖不带 AI_DRIVE（吃 RB-1），默认 AI 覆盖仍带；速度 / 转向不变"),
     ("perf", "nsPerVehicleTick", "<=", 150000, "主线程一车一拍 ≤ 0.15 ms（驾驶员 + 状态 + 14 格覆盖构造）"),
 ]
 
@@ -414,6 +436,8 @@ def compile_and_run(javac, java, folder, mode, only=None, sources=None):
         files.append(srcs.get(f"wheel/{n}", WHEEL / f"{n}.java"))
     for n in PURE_GROUND:
         files.append(srcs.get(f"ground/{n}", GROUND / f"{n}.java"))
+    for n in PURE_CREW:
+        files.append(srcs.get(f"crew/{n}", CREW / f"{n}.java"))
     files.append(HULL)
     files.append(CAR_HULL)
     files.append(BENCH)
@@ -465,11 +489,15 @@ MUTANTS = [
      "if (o == null || !appliesTo(kind) || anchorShip == null || forwardShip == null) {\n\t\t\treturn new WheelCommand(brake, steer, deployed, WheelTuning.driveSpeed(kind, rpm), accel, extension, caster, track);",
      "if (o == null || !appliesTo(kind) || anchorShip == null || forwardShip == null) {\n\t\t\treturn new WheelCommand(brake, steer, deployed, WheelTuning.driveSpeed(kind, rpm), accel, extension, Double.NaN, track);",
      "baseline", None, [("baseline", "diffNull")]),
+    ("CREW-P2：车组覆盖也带 AI_DRIVE（不吃 RB-1）", "wheel/GroundDriveOverride", "return ai ? track | WheelCommand.AI_DRIVE : track;",
+     "return track | WheelCommand.AI_DRIVE;", "baseline", None, [("baseline", "crewManualRb1")]),
+    ("CREW-P2：AI 覆盖丢了 AI_DRIVE", "wheel/GroundDriveOverride", "return ai ? track | WheelCommand.AI_DRIVE : track;",
+     "return track;", "baseline", None, [("baseline", "crewManualRb1")]),
     ("非履带也吃覆盖", "wheel/GroundDriveOverride", "return kind != null && kind.isTrack();", "return kind != null;", "baseline", None,
      [("baseline", "diffGear")]),
     # ---- GV-10 汽车（验收 2 / 3）----
     ("轮胎不读汽车覆盖（= GV-10 之前：车不动）", "wheel/GroundDriveOverride",
-     "if (o != null && kind != null && kind.isTire() && (o.car() || o.parking) && anchorShip != null && forwardShip != null) {",
+     "if (o != null && kind != null && (kind.isTire() || crewRoadWheel(o, kind)) && (o.car() || o.parking) && anchorShip != null && forwardShip != null) {",
      "if (o == null && o != null) {", "car", "car_flat,car_behind,car_corner90", [("car_flat", "arrived"), ("car_behind", "arrived"), ("car_corner90", "arrived")]),
     ("汽车转向号反", "wheel/GroundDriveOverride", "return new WheelCommand(o.brake, sgn * o.steer, deployed,", "return new WheelCommand(o.brake, -sgn * o.steer, deployed,",
      "car", "car_diag,car_corner90,car_baseline", [("car_diag", "arrived"), ("car_diag", "time"), ("car_corner90", "arrived"), ("car_corner90", "time"),

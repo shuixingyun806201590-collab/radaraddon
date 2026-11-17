@@ -33,9 +33,21 @@ public class CrewFollowGoal extends Goal {
         return !CrewRules.inWorld(p.getX(), p.getZ()) || VsPhysics.shipAt(p.level(), p.blockPosition()) != null;
     }
 
+    /** CREW-UI1: walking back to the hold / go-to point. */
+    private boolean holding;
+
+    private double holdDist() {
+        net.minecraft.core.BlockPos h = mob.holdAt();
+        return h == null ? Double.NaN : Math.hypot(h.getX() + 0.5 - mob.getX(), h.getZ() + 0.5 - mob.getZ());
+    }
+
     @Override
     public boolean canUse() {
         if (mob.isPassenger() || CrewOrders.has(mob.getUUID())) return false;
+        if (mob.holdAt() != null) {                                   // CREW-UI1: hold / go to the point, not the owner
+            holding = CrewCommandRules.holdSpeed(holdDist(), false) > 0;
+            return holding;
+        }
         ServerPlayer p = owner();
         int rest = CrewBoardState.restState(p != null, p != null && onShip(p));
         mob.setCrewState(rest);
@@ -46,12 +58,23 @@ public class CrewFollowGoal extends Goal {
     @Override
     public boolean canContinueToUse() {
         if (mob.isPassenger() || CrewOrders.has(mob.getUUID())) return false;
+        if (mob.holdAt() != null) return holding && CrewCommandRules.holdSpeed(holdDist(), true) > 0;
+        if (holding) return false;                                    // the hold was lifted: start over (follow)
         ServerPlayer p = owner();
         return p != null && !onShip(p) && mob.distanceTo(p) > CrewRules.FOLLOW_STOP;
     }
 
     @Override
     public void tick() {
+        net.minecraft.core.BlockPos h = mob.holdAt();
+        if (h != null) {
+            double v = CrewCommandRules.holdSpeed(holdDist(), true);
+            if (--nextPath <= 0 && v > 0) {
+                nextPath = 10;
+                mob.getNavigation().moveTo(h.getX() + 0.5, h.getY(), h.getZ() + 0.5, v);
+            }
+            return;
+        }
         ServerPlayer p = owner();
         if (p == null || !(mob.level() instanceof ServerLevel level)) return;
         mob.getLookControl().setLookAt(p, 10.0F, mob.getMaxHeadXRot());
@@ -71,6 +94,7 @@ public class CrewFollowGoal extends Goal {
 
     @Override
     public void stop() {
+        holding = false;
         mob.getNavigation().stop();
     }
 }

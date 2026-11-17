@@ -19,7 +19,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 PKG = os.path.join(ROOT, "src", "main", "java", "com", "yourname", "radaraddon", "crew")
 REAL = ["CrewRules.java", "CrewApproach.java", "CrewSeatAssign.java", "CrewBoardState.java", "CrewSeatCheck.java",
         "CrewSeatCandidate.java", "CrewSeatVerdict.java", "CrewAssignSeat.java", "CrewAssignCrew.java", "CrewAssignPick.java",
-        "CrewBoardIn.java", "CrewBoardOut.java"]
+        "CrewBoardIn.java", "CrewBoardOut.java", "CrewMoves.java", "CrewDriveIntent.java", "CrewDriveRules.java",
+        "CrewCommandRules.java", "CrewWheelModel.java"]
 
 HARNESS = r'''
 import com.yourname.radaraddon.crew.*;
@@ -35,6 +36,17 @@ public class CrewChecks {
   static CrewBoardIn in(long now, long since, double horiz, double h, double toSeat, double speed, boolean mine,
                               boolean ownerOk, boolean onShip, boolean loaded, boolean alive, boolean found, boolean free){
     return new CrewBoardIn(now, since, horiz, h, toSeat, speed, mine, ownerOk, onShip, loaded, alive, found, free);
+  }
+  /** P1b: now, speed, lastProgress, queued, replans, routeReady, onHull, atGoal, mine, seatFree; seat 5 m away, approach found */
+  static CrewBoardIn rt(long now, double speed, long lastProgress, boolean queued, int replans, boolean ready, boolean onHull, boolean atGoal, boolean mine, boolean free){
+    return new CrewBoardIn(now, 900, 9, 0, 5, speed, mine, true, false, true, true, true, free, lastProgress, queued, replans, ready, onHull, atGoal, ready, false, false);
+  }
+  /** drill: now, lastProgress, atSlot, groupReady, mine */
+  static CrewBoardIn fm(long now, long lastProgress, boolean atSlot, boolean groupReady, boolean mine){
+    return new CrewBoardIn(now, 900, 9, 0, 5, 0, mine, true, false, true, true, true, true, lastProgress, false, 0, false, false, false, false, atSlot, groupReady);
+  }
+  static CrewBoardIn rtFar(long now, double speed, long lastProgress, boolean queued, int replans){
+    return new CrewBoardIn(now, 900, 9, 0, 30, speed, true, true, false, true, true, true, true, lastProgress, queued, replans, false, false, false, false, false, false);
   }
   static CrewBoardIn walk(long now, double horiz, double toSeat){ return in(now, 0, horiz, 0, toSeat, 0, true, true, false, true, true, true, true); }
 
@@ -251,6 +263,215 @@ public class CrewChecks {
     r = CrewSeatCheck.check(CrewSeatCheck.ABSENT, fell, ref, CrewRules.relocateThreshold(9, 16), 0);
     ok(r.action() == CrewSeatCheck.MOVE, "fallen hull, reach = speed x time since the block left -> found");
 
+    // ---------------- CREW-P1b: hull routes (card 3.2, R2 / R3 / R6 / R10 / R15)
+    // r(state inputs): now 1000, since 900, lastProgress, queued, replans, routeReady, onHull, atGoal
+    ok(CrewBoardState.step(CrewBoardState.WALK, rt(1000, 0, 1000, false, 0, true, false, false, true, true)).state() == CrewBoardState.ROUTE
+       && CrewBoardState.step(CrewBoardState.WALK, rt(1000, 0, 1000, false, 0, true, false, false, true, true)).action() == CrewBoardState.A_START_ROUTE, "P1b: route ready -> ROUTE");
+    ok(CrewBoardState.step(CrewBoardState.WALK, rt(1000, 3, 1000, false, 0, true, false, false, true, true)).action() == CrewBoardState.A_WAIT, "P1b: route ready but vehicle moving -> wait");
+    ok(CrewBoardState.step(CrewBoardState.WALK, rt(1000, 0, 960, false, 0, false, false, false, true, true)).action() == CrewBoardState.A_REPLAN, "P1b: WALK stuck 40 t -> re-plan (R10)");
+    ok(CrewBoardState.step(CrewBoardState.WALK, rt(1000, 0, 961, false, 0, false, false, false, true, true)).action() == CrewBoardState.A_MOVE, "P1b: WALK 39 t without progress -> keep walking");
+    CrewBoardOut o2 = CrewBoardState.step(CrewBoardState.WALK, rt(1000, 0, 900, false, 1, false, false, false, true, true));
+    ok(o2.state() == CrewBoardState.CLIMB, "P1b: WALK stuck again, seat near -> board directly");
+    ok(CrewBoardState.step(CrewBoardState.WALK, rtFar(1000, 0, 900, false, 1)).action() == CrewBoardState.A_GIVE_UP_FAR, "P1b: WALK stuck again, seat far -> give up");
+    ok(CrewBoardState.step(CrewBoardState.WALK, rt(1000, 0, 500, true, 0, false, false, false, true, true)).action() == CrewBoardState.A_MOVE, "P1b: queued is never stuck (R3)");
+    ok(CrewBoardState.step(CrewBoardState.ROUTE, rt(1000, 0, 1000, false, 0, true, true, true, true, true)).action() == CrewBoardState.A_SIT, "P1b: ROUTE at the seat -> sit");
+    ok(CrewBoardState.step(CrewBoardState.ROUTE, rt(1000, 0, 1000, false, 0, true, true, true, true, false)).action() == CrewBoardState.A_GIVE_UP_TAKEN, "P1b: ROUTE at a taken seat -> give up");
+    ok(CrewBoardState.step(CrewBoardState.ROUTE, rt(1000, 3, 1000, false, 0, true, true, false, true, true)).action() == CrewBoardState.A_SIT, "P1b: on the hull and the vehicle drives off -> sit now");
+    CrewBoardOut o3 = CrewBoardState.step(CrewBoardState.ROUTE, rt(1000, 3, 1000, false, 0, true, false, false, true, true));
+    ok(o3.state() == CrewBoardState.ROUTE && o3.action() == CrewBoardState.A_WAIT, "P1b: still at the station and the vehicle moves -> wait");
+    ok(CrewBoardState.step(CrewBoardState.ROUTE, rt(1000, 0, 1000, false, 0, false, false, false, true, true)).state() == CrewBoardState.WALK, "P1b: route lost on the ground -> P1 flow");
+    CrewBoardOut lostUp = CrewBoardState.step(CrewBoardState.ROUTE, rt(1000, 0, 1000, false, 0, false, true, false, true, true));
+    ok(lostUp.state() == CrewBoardState.CLIMB && lostUp.action() == CrewBoardState.A_FALLBACK, "P1b: route lost up on the vehicle -> board from there (no walking off the roof)");
+    ok(CrewBoardState.step(CrewBoardState.ROUTE, rt(1000, 0, 950, false, 0, true, true, false, true, true)).action() == CrewBoardState.A_REPLAN, "P1b: ROUTE stuck -> re-plan");
+    ok(CrewBoardState.step(CrewBoardState.ROUTE, rt(1000, 0, 950, false, 1, true, true, false, true, true)).state() == CrewBoardState.CLIMB, "P1b: ROUTE stuck again near -> board directly");
+    ok(CrewBoardState.step(CrewBoardState.ROUTE, rt(1000, 0, 100, true, 0, true, true, false, true, true)).action() == CrewBoardState.A_WAIT, "P1b: ROUTE queued long -> wait, not stuck (R3)");
+    ok(CrewBoardState.step(CrewBoardState.ROUTE, rt(1000, 0, 1000, false, 0, true, true, false, false, true)).action() == CrewBoardState.A_RELEASE, "P1b: ROUTE reservation lost -> release");
+    ok(CrewBoardState.step(CrewBoardState.ROUTE, rt(1000, 0, 1000, false, 0, true, true, false, true, true)).action() == CrewBoardState.A_ROUTE_MOVE, "P1b: ROUTE moving on");
+    // EXIT (R2): no reservation needed
+    ok(CrewBoardState.step(CrewBoardState.EXIT, rt(1000, 0, 1000, false, 0, true, true, false, false, true)).action() == CrewBoardState.A_ROUTE_MOVE, "P1b: EXIT goes on without a seat reservation");
+    ok(CrewBoardState.step(CrewBoardState.EXIT, rt(1000, 0, 1000, false, 0, true, false, true, false, true)).action() == CrewBoardState.A_EXIT_DONE, "P1b: EXIT at the station -> done");
+    ok(CrewBoardState.step(CrewBoardState.EXIT, rt(1000, 3, 1000, false, 0, true, true, false, false, true)).action() == CrewBoardState.A_EXIT_FALLBACK, "P1b: EXIT while the vehicle moves -> land the P1 way");
+    ok(CrewBoardState.step(CrewBoardState.EXIT, rt(1000, 0, 1000, false, 0, false, true, false, false, true)).action() == CrewBoardState.A_EXIT_FALLBACK, "P1b: EXIT without a route -> land the P1 way");
+    ok(CrewBoardState.step(CrewBoardState.EXIT, rt(1000, 0, 950, false, 0, true, true, false, false, true)).action() == CrewBoardState.A_REPLAN, "P1b: EXIT stuck -> re-plan");
+    ok(CrewBoardState.step(CrewBoardState.EXIT, rt(1000, 0, 950, false, 1, true, true, false, false, true)).action() == CrewBoardState.A_EXIT_FALLBACK, "P1b: EXIT stuck again -> land the P1 way");
+    ok(CrewBoardState.step(CrewBoardState.EXIT, rt(1000, 0, 100, true, 0, true, true, false, false, true)).action() == CrewBoardState.A_WAIT, "P1b: EXIT queued -> wait");
+    CrewBoardIn near = new CrewBoardIn(1000, 900, 1.0, 0, 5, 0, true, true, false, true, true, true, true, 1000, false, 0, false, false, false, true, false, false);
+    ok(CrewBoardState.step(CrewBoardState.WALK, near).action() == CrewBoardState.A_MOVE, "P1b: a hull route planned -> P1's beside-the-vehicle arrival does not board directly");
+    CrewBoardIn nearP1 = new CrewBoardIn(1000, 900, 1.0, 0, 5, 0, true, true, false, true, true, true, true, 1000, false, 0, false, false, false, false, false, false);
+    ok(CrewBoardState.step(CrewBoardState.WALK, nearP1).state() == CrewBoardState.CLIMB, "P1b: no route -> P1 arrival as before");
+    // ---- CREW-P1b 3.6: the drill and the key frames
+    ok(CrewBoardState.step(CrewBoardState.FORM_IN, fm(1000, 1000, false, false, true)).action() == CrewBoardState.A_MOVE, "drill: running to the place in line");
+    ok(CrewBoardState.step(CrewBoardState.FORM_IN, fm(1000, 1000, true, false, true)).action() == CrewBoardState.A_ATTENTION, "drill: in line -> attention, waits for the others");
+    ok(CrewBoardState.step(CrewBoardState.FORM_IN, fm(1000, 950, false, false, true)).action() == CrewBoardState.A_ATTENTION, "drill: stuck on the way to the line -> counts as there");
+    CrewBoardOut go = CrewBoardState.step(CrewBoardState.FORM_IN, fm(1000, 1000, true, true, true));
+    ok(go.state() == CrewBoardState.WALK && go.restartClock(), "drill: 'po mestam' -> mount (walk to the station)");
+    ok(CrewBoardState.step(CrewBoardState.FORM_IN, fm(1000, 1000, true, false, false)).action() == CrewBoardState.A_RELEASE, "drill: reservation lost in line -> release");
+    ok(CrewBoardState.step(CrewBoardState.FORM_OUT, fm(1000, 980, true, false, false)).action() == CrewBoardState.A_ATTENTION, "drill out: in line, attention (20 t)");
+    ok(CrewBoardState.step(CrewBoardState.FORM_OUT, fm(1000, 960, true, false, false)).action() == CrewBoardState.A_FORM_DONE, "drill out: 40 t at attention -> done");
+    ok(CrewBoardState.step(CrewBoardState.FORM_OUT, fm(1000, 950, false, false, false)).action() == CrewBoardState.A_FORM_DONE, "drill out: stuck on the way -> done");
+    ok(CrewBoardState.step(CrewBoardState.FORM_OUT, fm(1000, 1000, false, false, false)).action() == CrewBoardState.A_MOVE, "drill out: running to the line");
+    ok(near(CrewRules.formOffset(0, 3), 1.1) && near(CrewRules.formOffset(2, 3), -1.1) && near(CrewRules.formOffset(0, 1), 0), "drill: places 1.1 m apart, commander on the right flank");
+    double[] c0 = CrewMoves.frame(CrewMoves.CLIMB, 0, 3), c1 = CrewMoves.frame(CrewMoves.CLIMB, 1, 3), cm = CrewMoves.frame(CrewMoves.CLIMB, 0.5, 3);
+    // P1c (card 3, item 5/6): the climb starts with a foot up on the track / fender (was: hands up on the rails)
+    ok(near(c0[0], 0) && near(c0[1], 0) && c0[2] == CrewMoves.P_STEP, "climb starts at the foot, a foot going up on the track (P1c)");
+    // P1c (user 11-17 "stiff"): the climb ends standing up from the knee (was: still kneeling)
+    ok(near(c1[0], 1) && near(c1[1], 3) && c1[2] == CrewMoves.P_RISE, "climb ends on the roof cell, standing up from a knee (P1c)");
+    ok(CrewMoves.frame(CrewMoves.CLIMB, 0.8, 3)[2] == CrewMoves.P_KNEEL, "climb: a knee on the roof before standing up");
+    ok(cm[1] > 1.5 && cm[1] < 3 && cm[0] < 0.35 && cm[2] == CrewMoves.P_PULL, "climb half way: pulling up, still at the hull side");
+    double[] hd = CrewMoves.frame(CrewMoves.HATCH_DOWN, 0.45, 2), he = CrewMoves.frame(CrewMoves.HATCH_DOWN, 1, 2);
+    ok(near(hd[1], -0.55) && hd[2] == CrewMoves.P_RIM_SIT && near(he[1], -2), "hatch down: sitting on the rim, then all the way in");
+    double[] hu = CrewMoves.frame(CrewMoves.HATCH_UP, 0.35, 2), hs = CrewMoves.frame(CrewMoves.HATCH_UP, 0.65, 2), hz = CrewMoves.frame(CrewMoves.HATCH_UP, 1, 2);
+    ok(near(hu[1], 1) && hu[2] == CrewMoves.P_RIM_PUSH && near(hs[1], 1.55) && hs[2] == CrewMoves.P_RIM_SIT && near(hz[1], 2), "hatch up: shoulders out, on the rim, out");
+    double[] jp = CrewMoves.frame(CrewMoves.JUMP_DOWN, 0.45, 3), jl = CrewMoves.frame(CrewMoves.JUMP_DOWN, 1, 3);
+    ok(jp[1] > 0 && jp[2] == CrewMoves.P_JUMP && near(jl[1], -3) && near(jl[0], 1) && jl[2] == CrewMoves.P_KNEEL, "jump down: up and out, land crouched");
+    ok(CrewMoves.ticks(CrewMoves.CLIMB, 3) == 27 && CrewMoves.ticks(CrewMoves.HATCH_DOWN, 2) == 24 && CrewMoves.ticks(CrewMoves.HATCH_UP, 2) == 22, "move lengths (P1c: two-stage climb, hatch closed from inside)");
+
+    // ---------------- CREW-P1c
+    double[] pc_s1 = CrewMoves.frame(CrewMoves.CLIMB, 0.25, 3), pc_s2 = CrewMoves.frame(CrewMoves.CLIMB, 0.42, 3), pc_s3 = CrewMoves.frame(CrewMoves.CLIMB, 0.25, 2);
+    ok(near(pc_s1[1], 1) && pc_s1[2] == CrewMoves.P_STEP && pc_s1[0] < 0.2, "P1c climb stage 1: a foot up on the track, 1 cell up, still at the hull side");
+    ok(near(pc_s2[1], 2.4) && pc_s2[2] == CrewMoves.P_REACH && near(pc_s3[1], 1) && pc_s3[2] == CrewMoves.P_STEP, "P1c climb stage 2: hands on the rails (k - 0.6); a 2-high hull too");
+    double[] pc_r1 = CrewMoves.frame(CrewMoves.CLIMB, 0.25, 1);
+    ok(pc_r1[2] == CrewMoves.P_REACH && pc_r1[1] < 1, "P1c climb of 1 cell: one stage (no foot step)");
+    double pc_od = CrewMoves.hatchOpenAt(CrewMoves.HATCH_DOWN), pc_ou = CrewMoves.hatchOpenAt(CrewMoves.HATCH_UP);
+    ok(near(pc_od, 0.08) && near(pc_ou, 0.048), "P1c hatch opens 40% into the hand-on-hatch section");
+    double[] pc_fo = CrewMoves.frame(CrewMoves.HATCH_DOWN, pc_od, 2), pc_fu = CrewMoves.frame(CrewMoves.HATCH_UP, pc_ou, 2);
+    ok(pc_fo[2] == CrewMoves.P_HATCH && near(pc_fo[1], 0) && pc_fu[2] == CrewMoves.P_HATCH && near(pc_fu[1], 0), "P1c hatch opens with the hand up, before the body moves");
+    ok(pc_od > 0.05 && pc_ou > 0.04 && CrewMoves.hatchOpenAt(CrewMoves.CLIMB) < 0 && CrewMoves.hatchOpenAt(CrewMoves.JUMP_DOWN) < 0, "P1c only hatch moves open late (not a cell ahead)");
+    double[] pc_hc = CrewMoves.frame(CrewMoves.HATCH_DOWN, 0.95, 2);
+    ok(pc_hc[2] == CrewMoves.P_HATCH && near(pc_hc[1], -2), "P1c inside: reach up and pull the hatch shut");
+    int[] pc_ranks = {0, 1, 2, 3};   // commander, gunner, driver, other
+    ok(CrewRules.mountPos(2) < CrewRules.mountPos(1) && CrewRules.mountPos(1) < CrewRules.mountPos(0) && CrewRules.mountPos(0) < CrewRules.mountPos(3), "P1c mount order: driver, gunner, commander, others");
+    ok(CrewRules.mountDelay(0) == 0 && CrewRules.mountDelay(1) == 10 && CrewRules.mountDelay(2) == 20 && CrewRules.mountDelay(4) == 40 && CrewRules.mountDelay(-1) == 0, "P1c mount 10 t apart");
+    boolean pc_inRange = true, pc_sameAgain = true; double pc_lo = 9, pc_hi = 0; int pc_dlo = 99, pc_dhi = -1; Set<Integer> pc_ds = new HashSet<>();
+    Random pc_rnd = new Random(7);
+    for (int i = 0; i < 2000; i++) {
+      long b = pc_rnd.nextLong();
+      double pc_sp = CrewRules.personalSpeed(b); int pc_dl = CrewRules.personalDelay(b);
+      if (pc_sp < 0.9 || pc_sp > 1.1 || pc_dl < 0 || pc_dl > 8) pc_inRange = false;
+      if (pc_sp != CrewRules.personalSpeed(b) || pc_dl != CrewRules.personalDelay(b)) pc_sameAgain = false;
+      pc_lo = Math.min(pc_lo, pc_sp); pc_hi = Math.max(pc_hi, pc_sp); pc_ds.add(pc_dl);
+    }
+    ok(pc_inRange, "P1c personal speed 0.9..1.1, reaction 0..8 t");
+    ok(pc_sameAgain, "P1c personal values are the same for the same man");
+    ok(pc_lo < 0.92 && pc_hi > 1.08 && pc_ds.size() == 9, "P1c personal values differ between men (whole range used)");
+    ok(CrewRules.personalSpeed(0L) != CrewRules.personalSpeed(1L) || CrewRules.personalDelay(0L) != CrewRules.personalDelay(1L), "P1c neighbouring ids differ");
+    // P1c (user 11-17 "too few key frames, stiff"): more key poses, a smooth path through them
+    int[] mv = {CrewMoves.CLIMB, CrewMoves.HATCH_DOWN, CrewMoves.HATCH_UP, CrewMoves.JUMP_DOWN};
+    String[] mvn = {"climb", "hatch down", "hatch up", "jump"};
+    for (int m = 0; m < 4; m++) {
+      Set<Double> poses = new HashSet<>(); double maxJump = 0; double[] prev = CrewMoves.frame(mv[m], 0, 3);
+      for (int i = 1; i <= 400; i++) {
+        double[] f = CrewMoves.frame(mv[m], i / 400.0, 3); poses.add(f[2]);
+        maxJump = Math.max(maxJump, Math.abs(f[1] - prev[1]) + Math.abs(f[0] - prev[0])); prev = f;
+      }
+      ok(poses.size() >= 4, "P1c " + mvn[m] + ": at least 4 different poses (" + poses.size() + ")");
+      ok(maxJump < 0.06, "P1c " + mvn[m] + ": no jump in the path (max step " + maxJump + " per 1/400)");
+    }
+    // no stop-and-go at a key: the height keeps moving through the climb's 'both hands up' key (linear: slopes 13 vs 2.9)
+    double e = 1e-3, hl = (CrewMoves.frame(CrewMoves.CLIMB, 0.42, 3)[1] - CrewMoves.frame(CrewMoves.CLIMB, 0.42 - e, 3)[1]) / e,
+           hr = (CrewMoves.frame(CrewMoves.CLIMB, 0.42 + e, 3)[1] - CrewMoves.frame(CrewMoves.CLIMB, 0.42, 3)[1]) / e;
+    ok(hl > 0.5 && hr > 0.5 && Math.max(hl, hr) / Math.min(hl, hr) < 2.5, "P1c climb moves on smoothly through a key (slopes " + hl + " / " + hr + ")");
+    ok(CrewMoves.frame(CrewMoves.CLIMB, 0.3, 3)[2] == CrewMoves.P_REACH_R && CrewMoves.frame(CrewMoves.HATCH_DOWN, 0.65, 2)[2] == CrewMoves.P_HANG
+       && CrewMoves.frame(CrewMoves.JUMP_DOWN, 0.85, 3)[2] == CrewMoves.P_LAND, "P1c in-between poses: one hand up first, hanging by the hands, landing deep");
+    double[] hold = CrewMoves.frame(CrewMoves.HATCH_DOWN, 0.1, 2);
+    ok(near(hold[1], 0) && near(hold[0], 0), "P1c a hold stays exactly put (hand on the hatch)");
+    double lo3 = 1e9, hi3 = -1e9;
+    for (int i = 0; i <= 400; i++) { double y = CrewMoves.frame(CrewMoves.CLIMB, i / 400.0, 3)[1]; lo3 = Math.min(lo3, y); hi3 = Math.max(hi3, y); }
+    ok(lo3 > -0.05 && hi3 < 3.05, "P1c climb path stays between the ground and the roof (" + lo3 + ".." + hi3 + ")");
+    // ---------------- CREW-P2 driving (card 4.1)
+    double p2dt = 0.05;
+    CrewDriveIntent p2di = CrewDriveIntent.ZERO; int p2upT = 0;
+    while (p2di.throttle() < 1 && p2upT < 100) { p2di = CrewDriveRules.next(p2di, 1f, 0f, false, p2dt); p2upT++; }
+    ok(p2upT == 16, "P2 throttle 0 -> full in 0.8 s (16 t): " + p2upT);
+    int p2dnT = 0; while (p2di.throttle() > 0 && p2dnT < 100) { p2di = CrewDriveRules.next(p2di, 0f, 0f, false, p2dt); p2dnT++; }
+    ok(p2dnT == 8, "P2 throttle back to 0 in 0.4 s (8 t): " + p2dnT);
+    CrewDriveIntent p2rv = new CrewDriveIntent(1, 0, 0); int p2rvT = 0;
+    while (p2rv.throttle() > -1 && p2rvT < 100) { p2rv = CrewDriveRules.next(p2rv, -1f, 0f, false, p2dt); p2rvT++; }
+    ok(p2rvT == 8 + 16, "P2 forward -> reverse: down 0.4 s then up 0.8 s: " + p2rvT);
+    CrewDriveIntent p2st = CrewDriveIntent.ZERO; int p2stT = 0;
+    while (p2st.steerRight() < 1 && p2stT < 100) { p2st = CrewDriveRules.next(p2st, 0f, -1f, false, p2dt); p2stT++; }
+    ok(p2stT == 6 && CrewDriveRules.next(CrewDriveIntent.ZERO, 0f, 1f, false, p2dt).steerRight() < 0, "P2 D (xxa -1) steers right in 0.3 s, A steers left: " + p2stT);
+    ok(CrewDriveRules.next(CrewDriveIntent.ZERO, 0f, 0f, true, p2dt).brake() == 1 && CrewDriveRules.next(new CrewDriveIntent(0, 0, 1), 0f, 0f, false, p2dt).brake() == 0, "P2 space = brake, released = no brake");
+    ok(near(CrewDriveRules.ramp(0.5, Double.NaN, p2dt, 0.8, 0.4), 0.375) && near(CrewDriveRules.ramp(Double.NaN, 1, p2dt, 0.8, 0.4), 0.0625), "P2 ramp: NaN treated as 0");
+    // who drives (TK-018 #5 / card 1.5)
+    ok(CrewDriveRules.pick(new int[]{CrewDriveRules.controlRank(CrewSeatAssign.ROLE_GUNNER), CrewDriveRules.controlRank(CrewSeatAssign.ROLE_COMMANDER)}, new long[]{5, 9}) == 1, "P2 commander beats gunner");
+    ok(CrewDriveRules.pick(new int[]{CrewDriveRules.controlRank(CrewSeatAssign.ROLE_COMMANDER), CrewDriveRules.controlRank(CrewSeatAssign.ROLE_DRIVER)}, new long[]{1, 50}) == 1, "P2 a player in the driver's seat beats everybody");
+    ok(CrewDriveRules.pick(new int[]{3, 3, 3}, new long[]{30, 10, 20}) == 1 && CrewDriveRules.pick(new int[0], new long[0]) == -1, "P2 equal rank: first seated; nobody: -1");
+    ok(CrewDriveRules.controlRank(CrewSeatAssign.ROLE_OTHER) == 3, "P2 other seats last");
+    ok(CrewDriveRules.decide(true, true) == CrewDriveRules.AI_CORE && CrewDriveRules.decide(false, false) == CrewDriveRules.NO_DRIVER && CrewDriveRules.decide(false, true) == CrewDriveRules.DRIVE, "P2 decide: AI core > no driver > drive");
+    // tracks: vFwd 14.9, vRev 2.37, side 1.49
+    double[] p2tf = CrewDriveRules.tracks(new CrewDriveIntent(1, 0, 0), 14.9, 2.37, 1.49, 0);
+    ok(near(p2tf[0], 14.9) && near(p2tf[1], 14.9) && near(p2tf[2], 0), "P2 tracks full ahead: both sides top speed");
+    double[] p2tb = CrewDriveRules.tracks(new CrewDriveIntent(-1, 0, 0), 14.9, 2.37, 1.49, 0);
+    ok(near(p2tb[0], -2.37) && near(p2tb[1], -2.37), "P2 tracks reverse: low-gear speed");
+    double[] p2tp = CrewDriveRules.tracks(new CrewDriveIntent(0, 1, 0), 14.9, 2.37, 1.49, 0);
+    ok(near(p2tp[0], 1.49) && near(p2tp[1], -1.49), "P2 tracks D at a standstill: on the spot, left forward / right back");
+    double[] p2tc = CrewDriveRules.tracks(new CrewDriveIntent(0.5, -1, 0), 14.9, 2.37, 1.2, 0);
+    ok(p2tc[1] > p2tc[0] && near(p2tc[0] + p2tc[1], 2 * 7.45), "P2 tracks A while moving: right side faster, same mean speed");
+    double[] p2tl = CrewDriveRules.tracks(new CrewDriveIntent(1, 1, 0), 14.9, 2.37, 3, 0);
+    ok(p2tl[0] <= 14.9 + 1e-9 && near(p2tl[1], 11.9), "P2 tracks: no side above top speed");
+    double[] p2tz = CrewDriveRules.tracks(new CrewDriveIntent(0.01, 0, 0.5), 14.9, 2.37, 1.49, 0);
+    ok(near(p2tz[0], 0) && near(p2tz[1], 0) && near(p2tz[2], 0.5), "P2 tracks: a crawl below 0.4 m/s is a standstill; brake passed");
+    // GV bench findings: steering at speed leads the actual speed by 1.5 m/s at most; off the throttle and rolling -> light brake
+    double[] p2lead = CrewDriveRules.tracks(new CrewDriveIntent(1, 1, 0), 14.9, 2.37, 1.3, 9.4);
+    ok(near((p2lead[0] + p2lead[1]) / 2, 10.9) && p2lead[1] < 10.9 && p2lead[0] < 14.9, "P2 turning at speed: mean = actual + 1.5 (not the 14.9 top speed), sides around it");
+    double[] p2straight = CrewDriveRules.tracks(new CrewDriveIntent(1, 0, 0), 14.9, 2.37, 1.3, 9.4);
+    ok(near(p2straight[0], 14.9), "P2 straight on: full target (no lead cap)");
+    double[] p2rev = CrewDriveRules.tracks(new CrewDriveIntent(-1, 1, 0), 14.9, 2.37, 1.0, 9.0);
+    ok(near((p2rev[0] + p2rev[1]) / 2, -2.37), "P2 steering while the target reverses the motion: no cap (RB-1 brakes first)");
+    ok(near(CrewDriveRules.tracks(new CrewDriveIntent(0, 0, 0), 14.9, 2.37, 1.3, 11)[2], CrewDriveRules.COAST_BRAKE) && near(CrewDriveRules.tracks(new CrewDriveIntent(0, 0, 0), 14.9, 2.37, 1.3, 0.2)[2], 0)
+       && near(CrewDriveRules.tracks(new CrewDriveIntent(0.5, 0, 0), 14.9, 2.37, 1.3, 11)[2], 0) && near(CrewDriveRules.tracks(new CrewDriveIntent(0, 0, 1), 14.9, 2.37, 1.3, 11)[2], 1), "P2 coast brake: off the throttle and rolling only; space still full");
+    // car: vFwd 16, vRev 4, wheelbase 4.5, track 6.25, steerMax 0.61
+    double[] p2cs = CrewDriveRules.car(new CrewDriveIntent(0.5, 0.5, 0), 16, 4, 4.5, 6.25, 0.61);
+    ok(p2cs[0] > p2cs[1] && near((p2cs[0] + p2cs[1]) / 2, 8) && near(p2cs[2], 0.5), "P2 car right turn: left (outer) side faster, mean = speed, steer passed");
+    double[] p2cr = CrewDriveRules.car(new CrewDriveIntent(-1, 0.5, 0), 16, 4, 4.5, 6.25, 0.61);
+    ok(near((p2cr[0] + p2cr[1]) / 2, -4) && p2cr[0] < p2cr[1], "P2 car reversing with right steer: geometry follows the speed sign");
+    double[] p2c0 = CrewDriveRules.car(new CrewDriveIntent(0, 1, 0), 16, 4, 4.5, 6.25, 0.61);
+    ok(near(p2c0[0], 0) && near(p2c0[1], 0) && near(p2c0[2], 1), "P2 car cannot turn on the spot (only the wheels turn)");
+    ok(CrewDriveRules.car(new CrewDriveIntent(1, 1, 0), 16, 4, 0, 6.25, 0.61)[0] == 16, "P2 car with no wheelbase: no differential");
+    // ---------------- CREW-UI1 command wheel (card 4.1)
+    int[] w1 = CrewWheelModel.items(CrewWheelModel.LAYER_ONE, true, false), w1s = CrewWheelModel.items(CrewWheelModel.LAYER_ONE, true, true);
+    ok(java.util.Arrays.equals(w1, new int[]{CrewWheelModel.K_FOLLOW, CrewWheelModel.K_HOLD, CrewWheelModel.K_POINT, CrewWheelModel.K_ALL, CrewWheelModel.K_DISMISS}), "UI1 one man on foot: follow, hold, point, all, dismiss");
+    ok(java.util.Arrays.equals(w1s, new int[]{CrewWheelModel.K_OFF, CrewWheelModel.K_ALL, CrewWheelModel.K_DISMISS}), "UI1 one man seated: get off, all, dismiss (no follow / hold / point)");
+    boolean noOffOnFoot = true; for (int k : w1) if (k == CrewWheelModel.K_OFF) noOffOnFoot = false;
+    ok(noOffOnFoot, "UI1 'get off' only for a seated man");
+    int[] wa = CrewWheelModel.items(CrewWheelModel.LAYER_ALL, true, false), wr = CrewWheelModel.items(CrewWheelModel.LAYER_ONE, false, false);
+    ok(wa.length == 5 && wa[4] == CrewWheelModel.K_BACK && wr.length == 4 && wr[0] == CrewWheelModel.K_ALL_FOLLOW, "UI1 whole-crew layer: with a target has 'back'; from the roster (no target) it is the first layer");
+    ok(!CrewWheelModel.releaseExecutes(CrewWheelModel.K_DISMISS) && !CrewWheelModel.releaseExecutes(CrewWheelModel.K_ALL) && !CrewWheelModel.releaseExecutes(CrewWheelModel.K_BACK), "UI1 dismiss / submenu / back never run on release");
+    ok(CrewWheelModel.releaseExecutes(CrewWheelModel.K_HOLD) && CrewWheelModel.releaseExecutes(CrewWheelModel.K_ALL_POINT) && CrewWheelModel.releaseExecutes(CrewWheelModel.K_OFF), "UI1 commands run on release");
+    ok(CrewWheelModel.enters(CrewWheelModel.K_ALL) == CrewWheelModel.LAYER_ALL && CrewWheelModel.enters(CrewWheelModel.K_BACK) == CrewWheelModel.LAYER_ONE && CrewWheelModel.enters(CrewWheelModel.K_HOLD) < 0, "UI1 layer changes");
+    ok(CrewWheelModel.op(CrewWheelModel.K_ALL_HOLD) == CrewCommandRules.OP_HOLD && CrewWheelModel.forAll(CrewWheelModel.K_ALL_HOLD) && !CrewWheelModel.forAll(CrewWheelModel.K_HOLD)
+       && CrewWheelModel.op(CrewWheelModel.K_DISMISS) == CrewCommandRules.OP_DISMISS && CrewWheelModel.op(CrewWheelModel.K_ALL) == 0, "UI1 item -> command and scope");
+    ok(CrewWheelModel.arms(CrewWheelModel.K_POINT) && CrewWheelModel.arms(CrewWheelModel.K_ALL_POINT) && !CrewWheelModel.arms(CrewWheelModel.K_HOLD), "UI1 point items wait for a right click");
+    boolean labelled = true; for (int k = 1; k <= 11; k++) if (CrewWheelModel.label(k).isEmpty()) labelled = false;
+    ok(labelled && CrewWheelModel.status((byte) 1, false, false).equals("原地待命") && CrewWheelModel.status((byte) 0, true, false).equals("在车上") && CrewWheelModel.status((byte) 2, false, true).equals("上下车中"), "UI1 labels and centre status");
+    ok(CrewWheelModel.hint(0).contains("取消") && CrewWheelModel.hint(CrewWheelModel.K_DISMISS).contains("左键") && CrewWheelModel.hint(CrewWheelModel.K_ALL).contains("左键"), "UI1 hints");
+    // command rules
+    ok(CrewCommandRules.validOp(CrewCommandRules.OP_FOLLOW) && CrewCommandRules.validOp(CrewCommandRules.OP_DISMISS) && !CrewCommandRules.validOp((byte) 0) && !CrewCommandRules.validOp((byte) 6), "UI1 only known commands");
+    ok(CrewCommandRules.pointOk(0, 64, 0, 90, 64, 30) && !CrewCommandRules.pointOk(0, 64, 0, 90, 64, 40) && !CrewCommandRules.pointOk(0, 64, 0, Double.NaN, 64, 0), "UI1 point within 96 m, finite");
+    ok(CrewCommandRules.targetOk(64) && !CrewCommandRules.targetOk(64.1) && !CrewCommandRules.targetOk(Double.POSITIVE_INFINITY), "UI1 target within 64 m");
+    java.util.ArrayDeque<Long> rq = new java.util.ArrayDeque<>(); int okN = 0;
+    for (int i = 0; i < 8; i++) if (CrewCommandRules.allow(rq, 100)) okN++;
+    ok(okN == 5 && !CrewCommandRules.allow(rq, 119) && CrewCommandRules.allow(rq, 120), "UI1 at most 5 commands a second");
+    boolean apart = true, close16 = true;
+    for (int n = 1; n <= 6; n++) for (int i = 0; i < n; i++) {
+      double[] a1 = CrewCommandRules.spread(i, n);
+      if (Math.hypot(a1[0], a1[1]) > 1.6) close16 = false;
+      for (int j = i + 1; j < n; j++) { double[] b1 = CrewCommandRules.spread(j, n); if (Math.hypot(a1[0] - b1[0], a1[1] - b1[1]) < 0.9) apart = false; }
+    }
+    ok(apart && close16, "UI1 a group around a point: within 1.6 m, at least 0.9 m apart (up to 6)");
+    ok(CrewCommandRules.holdSpeed(1.2, false) == 0 && CrewCommandRules.holdSpeed(1.2, true) == 1.0 && CrewCommandRules.holdSpeed(0.5, true) == 0
+       && CrewCommandRules.holdSpeed(6, false) == CrewRules.RUN_SPEED && CrewCommandRules.holdSpeed(Double.NaN, true) == 0, "UI1 held man: leaves 1.5 m slack, walks back to 0.8 m, runs past 4 m");
+    ok(CrewRules.MOUNT_GAP > 8, "P1c mount gap larger than the reaction spread (order kept)");
+
+    ok(CrewRules.crewSeatBlock("radaraddon:crew_seat_driver") && CrewRules.crewSeatBlock("radaraddon:crew_seat_gunner") && CrewRules.crewSeatBlock("radaraddon:crew_seat_commander"), "P1b: the three crew seats count (R15)");
+    ok(!CrewRules.crewSeatBlock("radaraddon:troop_seat") && !CrewRules.crewSeatBlock("radaraddon:console_seat") && !CrewRules.crewSeatBlock(null), "P1b: troop seats / others do not count (K3 / R15)");
+    ok(!CrewRules.renewDue(1199, 1000) && CrewRules.renewDue(1200, 1000), "P1b: reservation renewed every 200 t (R6)");
+    // code review C1: a queue counts as progress for 200 t at most, then it is being stuck
+    ok(CrewRules.queueHolds(1199, 1000) && !CrewRules.queueHolds(1200, 1000) && !CrewRules.queueHolds(1000, -1) && CrewRules.queueHolds(0, 0), "C1: a wait in a queue holds 200 t (from tick 0 too), not when not queued");
+    ok(CrewBoardState.step(CrewBoardState.ROUTE, rt(1300, 0, 1000, CrewRules.queueHolds(1300, 1150), 0, true, true, false, true, true)).action() == CrewBoardState.A_WAIT, "C1: queued 150 t at a hatch -> wait");
+    ok(CrewBoardState.step(CrewBoardState.ROUTE, rt(1300, 0, 1000, CrewRules.queueHolds(1300, 1050), 0, true, true, false, true, true)).action() == CrewBoardState.A_REPLAN, "C1: queued 250 t -> stuck, re-plan (no endless mutual wait)");
+
     System.out.println("RESULT pass=" + pass + " fail=" + fail);
     System.exit(fail == 0 ? 0 : 1);
   }
@@ -259,6 +480,30 @@ public class CrewChecks {
 
 # (name, file, old, new): each must make some check fail
 MUTATIONS = [
+    ("ui1-off-on-foot", "CrewWheelModel.java", ": new int[]{K_FOLLOW, K_HOLD, K_POINT, K_ALL, K_DISMISS};", ": new int[]{K_FOLLOW, K_HOLD, K_POINT, K_OFF, K_ALL, K_DISMISS};"),
+    ("ui1-dismiss-on-release", "CrewWheelModel.java", "return k == K_FOLLOW || k == K_HOLD || k == K_POINT || k == K_OFF", "return k == K_DISMISS || k == K_FOLLOW || k == K_HOLD || k == K_POINT || k == K_OFF"),
+    ("ui1-all-hold-for-one", "CrewWheelModel.java", "return k == K_ALL_FOLLOW || k == K_ALL_HOLD || k == K_ALL_POINT || k == K_ALL_OFF;\n    }\n\n    /** The command", "return k == K_ALL_FOLLOW || k == K_ALL_POINT || k == K_ALL_OFF;\n    }\n\n    /** The command"),
+    ("ui1-unknown-op-ok", "CrewCommandRules.java", "return op >= OP_FOLLOW && op <= OP_DISMISS;", "return op >= 0;"),
+    ("ui1-point-unbounded", "CrewCommandRules.java", "return dx * dx + dy * dy + dz * dz <= POINT_MAX * POINT_MAX;", "return true;"),
+    ("ui1-no-rate-limit", "CrewCommandRules.java", "if (recent.size() >= RATE_PER_S) return false;", ""),
+    ("ui1-rate-window-never-ends", "CrewCommandRules.java", "while (!recent.isEmpty() && now - recent.peekFirst() >= 20) recent.pollFirst();", ""),
+    ("ui1-group-on-one-spot", "CrewCommandRules.java", "return new double[]{SPREAD_RING * Math.cos(a), SPREAD_RING * Math.sin(a)};", "return new double[]{0, 0};"),
+    ("ui1-hold-jitter", "CrewCommandRules.java", "if (d <= HOLD_STOP || !moving && d <= HOLD_LEAVE) return 0;", "if (d <= HOLD_STOP) return 0;"),
+    ("p2-throttle-instant", "CrewDriveRules.java", "double step = dt / (away ? upS : downS);", "double step = 1;"),
+    ("p2-same-ramp-both-ways", "CrewDriveRules.java", "double step = dt / (away ? upS : downS);", "double step = dt / upS;"),
+    ("p2-steer-mirrored", "CrewDriveRules.java", "tSteer = -Math.signum(xxa);", "tSteer = Math.signum(xxa);"),
+    ("p2-no-brake", "CrewDriveRules.java", "jumping ? 1 : 0);", "0);"),
+    ("p2-gunner-beats-commander", "CrewDriveRules.java", "role == CrewSeatAssign.ROLE_COMMANDER ? 1 : role == CrewSeatAssign.ROLE_GUNNER ? 2 : 3;", "role == CrewSeatAssign.ROLE_COMMANDER ? 2 : role == CrewSeatAssign.ROLE_GUNNER ? 1 : 3;"),
+    ("p2-last-seated-wins", "CrewDriveRules.java", "seatedSince[i] < seatedSince[best]", "seatedSince[i] > seatedSince[best]"),
+    ("p2-drive-over-ai-core", "CrewDriveRules.java", "if (aiCore) return AI_CORE;", ""),
+    ("p2-drive-without-driver", "CrewDriveRules.java", "return driverPresent ? DRIVE : NO_DRIVER;", "return DRIVE;"),
+    ("p2-tracks-steer-sides-swapped", "CrewDriveRules.java", "double l = clamp(v + d, vFwd), r = clamp(v - d, vFwd);", "double l = clamp(v - d, vFwd), r = clamp(v + d, vFwd);"),
+    ("p2-tracks-no-limit", "CrewDriveRules.java", "double l = clamp(v + d, vFwd), r = clamp(v - d, vFwd);", "double l = v + d, r = v - d;"),
+    ("p2-reverse-at-top-speed", "CrewDriveRules.java", "return throttle >= 0 ? throttle * vFwd : throttle * vRev;", "return throttle * vFwd;"),
+    ("p2-no-crawl-cut", "CrewDriveRules.java", "if (Math.abs(v) < PIVOT_BELOW) v = 0;", ""),
+    ("p2-no-turn-lead", "CrewDriveRules.java", "if (d != 0 && v != 0 && Math.signum(vNow) == Math.signum(v)) v = Math.signum(v) * Math.min(Math.abs(v), Math.abs(vNow) + TURN_LEAD);", ""),
+    ("p2-no-coast-brake", "CrewDriveRules.java", "return new double[]{l, r, Math.max(in.brake(), coast(in, vNow))};", "return new double[]{l, r, in.brake()};"),
+    ("p2-car-locked-diff", "CrewDriveRules.java", "double half = yaw * Math.max(0, track) / 2;", "double half = 0;"),
     ("no-speed-gate", "CrewBoardState.java", "if (!(in.speed() <= CrewRules.BOARD_MAX_SPEED)) return new CrewBoardOut(CLIMB, A_WAIT_STOP, true);", ""),
     ("reservation-ignores-expiry", "CrewSeatAssign.java", "return s.reservedBy() != null && s.reservedUntil() > now;", "return s.reservedBy() != null;"),
     ("crew-may-take-two-seats", "CrewSeatAssign.java", "if (given.contains(c.id())) continue;", ""),
@@ -288,6 +533,37 @@ MUTATIONS = [
     ("height-ignored-on-arrival", "CrewBoardState.java", "&& Math.abs(in.height()) <= CrewRules.ARRIVE_HEIGHT", ""),
     ("seated-in-wall-hurts", "CrewRules.java", '{"in_wall", "cramming", "fall", "fly_into_wall"}', '{"cramming", "fall", "fly_into_wall"}'),
     ("threshold-ignores-speed", "CrewRules.java", "return RELOCATE_BASE + v * t / 20.0;", "return RELOCATE_BASE;"),
+    ("p1b-p1-arrival-with-route", "CrewBoardState.java", "if (arrived && !in.routePlanned()) return new CrewBoardOut(CLIMB, A_NONE, true);", "if (arrived) return new CrewBoardOut(CLIMB, A_NONE, true);"),
+    ("p1b-lost-route-walks-off-roof", "CrewBoardState.java", "if (in.onHull() && in.toSeat() <= CrewRules.DIRECT_BOARD_RADIUS) return new CrewBoardOut(CLIMB, A_FALLBACK, true);", ""),
+    ("drill-no-wait-for-group", "CrewBoardState.java", "if (in.groupReady()) return new CrewBoardOut(WALK, A_NONE, true);", "if (in.groupReady() || in.atSlot()) return new CrewBoardOut(WALK, A_NONE, true);"),
+    ("drill-stuck-blocks-line", "CrewBoardState.java", "if (in.atSlot() || stuck(in)) return new CrewBoardOut(FORM_IN, A_ATTENTION, false);", "if (in.atSlot()) return new CrewBoardOut(FORM_IN, A_ATTENTION, false);"),
+    ("drill-out-no-hold", "CrewBoardState.java", "if (in.now() - in.lastProgress() >= CrewRules.FORM_HOLD_TICKS) return new CrewBoardOut(rest, A_FORM_DONE, true);", "return new CrewBoardOut(rest, A_FORM_DONE, true);"),
+    ("drill-commander-left-flank", "CrewRules.java", "return ((n - 1) / 2.0 - k) * FORM_SPACING;", "return (k - (n - 1) / 2.0) * FORM_SPACING;"),
+    ("climb-no-pull-phase", "CrewMoves.java", "{0.56, 0.28, k - 0.2, P_PULL}", "{0.56, 0.28, k - 0.2, P_REACH}"),
+    ("p1c-linear-path", "CrewMoves.java", "if (p1 == p2) return p1;\n", "if (true) return p1 + (p2 - p1) * u;\n"),
+    ("p1c-hold-drifts", "CrewMoves.java", "if (p1 == p2) return p1;\n", ""),
+    ("p1c-climb-few-poses", "CrewMoves.java", "{0.33, 0.13, 1.25, P_REACH_R}", "{0.33, 0.13, 1.25, P_STEP}"),
+    ("p1c-no-rise", "CrewMoves.java", "{0.85, 0.7, k, P_KNEEL}, {1, 1, k, P_RISE}};", "{0.85, 0.7, k, P_KNEEL}, {1, 1, k, P_KNEEL}};"),
+    ("p1c-climb-one-stage", "CrewMoves.java", "if (k >= 2) return", "if (k >= 99) return"),
+    ("p1c-hatch-opens-a-cell-ahead", "CrewMoves.java", "for (int i = 1; i < f.length; i++) if (f[i][3] == P_HATCH) return 0.4 * f[i][0];", ""),
+    ("p1c-no-close-from-inside", "CrewMoves.java", "{0.9, 0, -k, P_CROUCH}, {1, 0, -k, P_HATCH}", "{0.9, 0, -k, P_CROUCH}, {1, 0, -k, P_CROUCH}"),
+    ("p1c-commander-mounts-first", "CrewRules.java", "return rank == 2 ? 0 : rank == 1 ? 1 : rank == 0 ? 2 : 3;", "return rank;"),
+    ("p1c-mount-all-at-once", "CrewRules.java", "return MOUNT_GAP * Math.max(0, n);", "return 0;"),
+    ("p1c-speed-unbounded", "CrewRules.java", "return 0.9 + 0.2 * unit(bits, 1);", "return 0.8 + 0.4 * unit(bits, 1);"),
+    ("p1c-delay-unbounded", "CrewRules.java", "return (int) Math.min(8, Math.floor(unit(bits, 2) * 9));", "return (int) Math.floor(unit(bits, 2) * 12);"),
+    ("p1c-everybody-alike", "CrewRules.java", "long z = bits + salt * 0x9E3779B97F4A7C15L;", "long z = salt * 0x9E3779B97F4A7C15L;"),
+    ("hatch-no-rim-sit", "CrewMoves.java", "{0.45, 0, -0.55, P_RIM_SIT}", "{0.45, 0, -0.55 * k, P_REACH}"),
+    ("jump-no-arc", "CrewMoves.java", "{0.45, 0.35, 0.3, P_JUMP}", "{0.45, 0.35, -0.3 * k, P_JUMP}"),
+    ("c1-queue-unbounded", "CrewRules.java", "return since >= 0 && now - since < QUEUE_MAX_TICKS;", "return since >= 0;"),
+    ("c1-queue-at-zero-lost", "CrewRules.java", "return since >= 0 && now", "return since > 0 && now"),
+    ("p1b-queue-counts-as-stuck", "CrewBoardState.java", "return !in.queued() && in.now() - in.lastProgress() >= CrewRules.STUCK_TICKS;", "return in.now() - in.lastProgress() >= CrewRules.STUCK_TICKS;"),
+    ("p1b-walk-never-stuck", "CrewBoardState.java", "if (stuck(in)) {\n                if (in.replans() < CrewRules.MAX_REPLANS) return new CrewBoardOut(WALK, A_REPLAN, false);", "if (false) {\n                if (in.replans() < CrewRules.MAX_REPLANS) return new CrewBoardOut(WALK, A_REPLAN, false);"),
+    ("p1b-route-no-replan-limit", "CrewBoardState.java", "if (in.replans() < CrewRules.MAX_REPLANS) return new CrewBoardOut(ROUTE, A_REPLAN, false);", "return new CrewBoardOut(ROUTE, A_REPLAN, false);"),
+    ("p1b-route-ignores-speed-on-ground", "CrewBoardState.java", "if (in.onHull()) return in.seatFree()", "if (true) return in.seatFree()"),
+    ("p1b-walk-route-ignores-speed", "CrewBoardState.java", "if (!(in.speed() <= CrewRules.BOARD_MAX_SPEED)) return new CrewBoardOut(WALK, A_WAIT, false);", ""),
+    ("p1b-exit-needs-reservation", "CrewBoardState.java", "if (!in.alive() || !in.loaded()) return new CrewBoardOut(rest, A_RELEASE, true);", "if (!in.alive() || !in.loaded() || !in.mine()) return new CrewBoardOut(rest, A_RELEASE, true);"),
+    ("p1b-troop-seat-accepted", "CrewRules.java", "|| \"radaraddon:crew_seat_commander\".equals(blockId);", "|| \"radaraddon:crew_seat_commander\".equals(blockId) || blockId != null && blockId.startsWith(\"radaraddon:\");"),
+    ("p1b-no-renew", "CrewRules.java", "return now - lastRenew >= RESERVE_RENEW_TICKS;", "return now - lastRenew >= RESERVATION_TICKS;"),
     ("shipyard-reference-accepted", "CrewSeatCheck.java", "if (candidates != null && CrewRules.inWorld(reference)) {", "if (candidates != null) {"),
 ]
 
@@ -347,6 +623,21 @@ def source_contract():
     return bad
 
 
+def layer_contract():
+    """CREW-P2 / TK-018 4b: the role layer (crew/, crew/client/) never imports track / ground-AI types; only crew/backend/ may."""
+    bad = []
+    for sub in ("", "client"):
+        d = os.path.join(PKG, sub)
+        for name in sorted(os.listdir(d)):
+            if not name.endswith(".java"):
+                continue
+            with open(os.path.join(d, name), encoding="utf-8") as f:
+                txt = f.read()
+            if re.search(r"com\.yourname\.radaraddon\.(vehicle\.wheel|ai\.ground)\b", txt):
+                bad.append(os.path.join(sub, name))
+    return bad
+
+
 def mutated_copy(mut):
     name, fname, old, new = mut
     d = tempfile.mkdtemp(prefix="crewmut_")
@@ -386,6 +677,9 @@ def main():
     print(text)
     bad = source_contract()
     print("SOURCE crew/ imports com.verr1 outside CrewTaovBridge: " + (", ".join(bad) if bad else "none"))
+    lay = layer_contract()
+    print("LAYER crew/ + crew/client/ use track / ground-AI types: " + (", ".join(lay) if lay else "none"))
+    bad = bad or lay
     stubs = stub_consistency()
     print("STUBS TAOV stand-ins vs decompiled 0.7.21: " + stubs)
     bad = bad or stubs.startswith("FAIL")

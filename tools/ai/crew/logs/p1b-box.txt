@@ -1,0 +1,21 @@
+CREWP1B built box at 3, -60, 2, ship 3
+CREWP1B CAP 1794913466489 封闭车厢（VS 船）：没有门也没有舱盖 → 应走 P1 旧流程（直接上座）
+CREWP1B seat BlockPos{x=-28669948, y=-59, z=12290051}, hatches []
+CREWP1B recruited 1 on the far side
+CREWP1B CAP 1794913467207 招募 3 名乘员，放在车的另一侧（直线会穿过车体）
+CREWP1B all aboard: 1
+CREWP1B CAP 1794913468235 下令全员上车：“К машине!” 车头前列队立正 → “По местам!” 抓扶手攀上车顶 → 坐舱口边滑入入座 → 关舱盖
+CREWP1B t=80 | ba83 (5.6,-60.0,-0.6)  st=2 run=- hp=20 ap=(1.0,3.5) nav=true tgt=0, -60, 3
+CREWP1B t=100 | ba83 (2.3,-60.0,0.9)  st=2 run=- hp=20 ap=(1.0,3.5) nav=true tgt=0, -60, 3
+CREWP1B t=120 | ba83 (0.8,-60.0,2.2) SEATED st=- run=- hp=20 ap=- nav=false tgt=0, -60, 3
+CREWP1B SEATED 1/1 after 2.5 s; hatches ; health 20; timeouts in log: see latest.log
+CREWP1B CAP 1794913470728 1/1 坐下（2.5 s）。舱盖：都关着；生命：20
+CREWP1B t=140 | ba83 (4.5,-58.5,3.5) SEATED st=- run=- hp=20 ap=- nav=false tgt=0, -60, 3
+CREWP1B t=160 | ba83 (4.5,-58.5,3.5) SEATED st=- run=- hp=20 ap=- nav=false tgt=0, -60, 3
+CREWP1B t=180 | ba83 (4.5,-58.5,3.5) SEATED st=- run=- hp=20 ap=- nav=false tgt=0, -60, 3
+CREWP1B all off: 1
+CREWP1B CAP 1794913473714 下令全员下车：撑起探身 → 坐舱口边 → 跪起 → 关舱盖 → 蹲跳下车 → 车头前列队立正
+CREWP1B t=180 | ba83 (1.0,-60.0,3.5)  st=- run=- hp=20 ap=- nav=false tgt=0, -60, 3
+CREWP1B OUT after 0.6 s: orders left 0, seated 0, inWorld true, hatches , health 20, positions (1.1,-60.0,3.7)
+CREWP1B CAP 1794913474264 全员下车（0.6 s）：都在车外世界坐标=true；舱盖：都关着；生命：20
+CREWP1B END

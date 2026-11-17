@@ -37,7 +37,11 @@ public final class CrewContent {
     public static void setup(FMLCommonSetupEvent e) {
         com.yourname.radaraddon.vs2.VsPhysics.onShipDeleting(CrewSeats::shipDeleting);
         com.yourname.radaraddon.vs2.VsPhysics.onShipPooled(CrewSeats::shipPooled);
+        // CREW-P1b (R8 / N3): runs on a deleted / pooled ship end at the next tick END
+        com.yourname.radaraddon.vs2.VsPhysics.onShipDeleting(s -> CrewRoutes.shipGone(com.yourname.radaraddon.vs2.VsPhysics.shipId(s)));
+        com.yourname.radaraddon.vs2.VsPhysics.onShipPooled(CrewRoutes::shipGone);
         e.enqueueWork(CrewTaovInstall::tryInstall);
+        e.enqueueWork(CrewNetwork::register);                       // CREW-UI1: radaraddon:crew channel
     }
 
     @SubscribeEvent
@@ -72,7 +76,8 @@ public final class CrewContent {
                     .build("radaraddon:crew_seat");
             h.register(id("crew_seat"), SEAT_ENTITY);
             CREW_MEMBER = EntityType.Builder.<CrewMember>of(CrewMember::new, MobCategory.MISC)
-                    .sized(0.6F, 1.95F).clientTrackingRange(10).updateInterval(3).build("radaraddon:crew_member");
+                    .sized(0.6F, 1.95F).clientTrackingRange(10).updateInterval(1)   // P1c: carried climbs / hatches sent every tick (smooth)
+                    .build("radaraddon:crew_member");
             h.register(id("crew_member"), CREW_MEMBER);
         });
     }

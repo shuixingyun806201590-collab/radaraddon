@@ -65,6 +65,92 @@ public final class CrewRules {
     /** Same bound as CampaignIntel.inWorld (package-private there): beyond it a point is a shipyard point. */
     public static final double WORLD_LIMIT = 2.7e7;
 
+    // ---- CREW-P1b (card 3.2): boarding / leaving along a hull route
+    /** No progress for this long (not counting waiting in a queue) = stuck (R10). */
+    public static final long STUCK_TICKS = 40;
+    /** Code review C1: waiting in a queue (for an entry / door / hatch, or beside a taken station) counts as progress this long
+     *  at most; then it is being stuck (two parties waiting on each other's door never time out otherwise). */
+    public static final long QUEUE_MAX_TICKS = 200;
+    /** The queue point beside a taken station, this far out from it (card 3.2). */
+    public static final double QUEUE_BACK = 1.5;
+
+    /** Still a fair wait: queued since {@code since} (-1 = not queued). */
+    public static boolean queueHolds(long now, long since) {
+        return since >= 0 && now - since < QUEUE_MAX_TICKS;
+    }
+    /** Re-plans allowed before falling back (direct board within reach, or give up / land at the dismount point). */
+    public static final int MAX_REPLANS = 1;
+    /** Seat reservation renewal while an order makes progress (R6). */
+    public static final long RESERVE_RENEW_TICKS = 200;
+    /** A vehicle tilted more than this (degrees between its up and the world's up) is not walked (R11). */
+    public static final double ROUTE_MAX_TILT_DEG = 15;
+    /** A drop whose world height is above this is a scripted descent instead (vanilla: no fall damage up to 3 blocks, R12). */
+    public static final double DROP_MAX_WORLD = 3.0;
+    /** Scripted climb / hatch moves: ticks per cell of height. */
+    public static final int SCRIPT_TICKS_PER_CELL = 5;
+
+    // ---- CREW-P1b 3.6: the drill ("К машине!" / "По местам!")
+    /** Standing at attention in line after getting out; the longest a crew waits in line for the others before mounting. */
+    public static final long FORM_HOLD_TICKS = 40, FORM_GROUP_TIMEOUT = 200;
+    /** Formation 2.5 m in front of the hull, 1.1 m apart; running speed factor for the drill and the walk to the hull. */
+    public static final double FORM_DIST = 2.5, FORM_SPACING = 1.1, RUN_SPEED = 1.35;
+    /** A formation place is reached within this horizontal distance. */
+    public static final double FORM_ARRIVE = 0.6;
+
+    /** Lateral offset of place {@code k} of {@code n} in the line (0 = right flank: the commander). */
+    public static double formOffset(int k, int n) {
+        return ((n - 1) / 2.0 - k) * FORM_SPACING;
+    }
+
+    // ---- CREW-P1c: mounting order, reports, salute, everybody a little different
+    /** "По местам!": one after another, this many ticks apart (driver first, then gunner, commander last). */
+    public static final long MOUNT_GAP = 10;
+    /** The issuer this close to a man in line (m): he salutes. */
+    public static final double SALUTE_DIST = 4.0;
+    /** The same report for the same vehicle is not repeated within this many ticks (no chat flood). */
+    public static final long REPORT_REPEAT_TICKS = 200;
+
+    /** Mounting position by line rank ({@code CrewBoarding.rank}: 0 commander, 1 gunner, 2 driver, 3 others): the driver mounts
+     *  first, the commander after his crew, anybody else last. */
+    public static int mountPos(int rank) {
+        return rank == 2 ? 0 : rank == 1 ? 1 : rank == 0 ? 2 : 3;
+    }
+
+    /** Ticks after "По местам!" the {@code n}-th (0-based, in mount order) starts to mount. */
+    public static long mountDelay(int n) {
+        return MOUNT_GAP * Math.max(0, n);
+    }
+
+    /** A stable 0..1 from a UUID's bits (splitmix finaliser; salt separates independent draws). */
+    static double unit(long bits, long salt) {
+        long z = bits + salt * 0x9E3779B97F4A7C15L;
+        z = (z ^ (z >>> 30)) * 0xBF58476D1CE4E5B9L;
+        z = (z ^ (z >>> 27)) * 0x94D049BB133111EBL;
+        z ^= z >>> 31;
+        return (z >>> 11) * 0x1.0p-53;
+    }
+
+    /** Personal running speed factor 0.9..1.1, the same for one man every time ({@code bits}: UUID most ^ least). */
+    public static double personalSpeed(long bits) {
+        return 0.9 + 0.2 * unit(bits, 1);
+    }
+
+    /** Personal reaction to an order, 0..8 ticks, the same for one man every time. */
+    public static int personalDelay(long bits) {
+        return (int) Math.min(8, Math.floor(unit(bits, 2) * 9));
+    }
+
+    /** R15: crew boarding only takes the three crew seat blocks (never troop seats or anything else). */
+    public static boolean crewSeatBlock(String blockId) {
+        return "radaraddon:crew_seat_driver".equals(blockId) || "radaraddon:crew_seat_gunner".equals(blockId)
+                || "radaraddon:crew_seat_commander".equals(blockId);
+    }
+
+    /** R6: renew the seat reservation now. */
+    public static boolean renewDue(long now, long lastRenew) {
+        return now - lastRenew >= RESERVE_RENEW_TICKS;
+    }
+
     /** Damage a seated crew member ignores (vanilla damage type paths); everything else, genericKill included, goes through. */
     private static final String[] SEATED_IMMUNE = {"in_wall", "cramming", "fall", "fly_into_wall"};
 

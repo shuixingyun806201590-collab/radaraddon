@@ -268,6 +268,7 @@ public final class CrewSeats {
      */
     public static void shipDeleting(Object ship) {
         long id = VsPhysics.shipId(ship);
+        if (onServerThread()) CrewDrive.shipGone(id);               // CREW-P2: no drive session kept for a deleted ship
         // code review 9: thread first, before touching the (not thread-safe) seat registry
         if (!onServerThread()) {
             if (!warnedOffThread) {
@@ -301,6 +302,7 @@ public final class CrewSeats {
             POOLED_LATER.add(id);
             return;
         }
+        CrewDrive.shipGone(id);                                       // CREW-P2 (TK-018 #1): no session inherited by the next AI
         for (CrewSeatEntity seat : CrewSeatTicker.snapshot()) {
             if (seat.isRemoved() || seat.seatPos == null || !(seat.level() instanceof ServerLevel level)) continue;
             Object on = VsPhysics.shipAt(level, seat.seatPos);

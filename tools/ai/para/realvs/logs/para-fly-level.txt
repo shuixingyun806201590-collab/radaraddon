@@ -1,0 +1,278 @@
+PARA built hull at 9, -30, 0 att=level
+PARA assembled ship 3
+PARA corner from ship AABB -28669943, -30, 12290048 (transform guess -28669943, -28, 12290048)
+PARA inducer attached; shipyard corner -28669943, -30, 12290048 block there Block{minecraft:spruce_planks}
+PARA PHASE 0 speed 0 att level (hover, board, accelerate, walk)
+PARA t=40 phase 0 ship v=1.3 y=-29.6 yaw=0 | a:- | b:- | c:-
+PARA t=60 phase 0 ship v=0.6 y=-29.7 yaw=0 | a:- | b:- | c:-
+PARA t=80 phase 0 ship v=0.9 y=-29.1 yaw=0 | a:- | b:- | c:-
+PARA   walkers boarded the hovering plane
+PARA t=100 phase 0 ship v=0.3 y=-28.5 yaw=0 | a: local(1.5,1.00,1.50) hp 20 walk 0.00 | b: local(1.5,1.00,3.50) hp 20 walk 0.00 | c: local(1.5,1.00,5.50) hp 20 walk 0.03
+PARA t=120 phase 0 ship v=0.1 y=-28.4 yaw=0 | a: local(1.5,1.00,1.50) hp 20 walk 0.00 | b: local(1.5,1.00,3.50) hp 20 walk 0.00 | c: local(1.5,1.00,5.50) hp 20 walk 0.00
+PARA   accelerating with walkers standing: a: local(1.5,1.00,1.50) hp 20 walk 0.00 | b: local(1.5,1.00,3.50) hp 20 walk 0.00 | c: local(1.5,1.00,5.50) hp 20 walk 0.00
+PARA   at speed v=0.0 after 0.1 s; standing walkers: a: local(1.5,1.00,1.50) hp 20 walk 0.00 | b: local(1.5,1.00,3.50) hp 20 walk 0.00 | c: local(1.5,1.00,5.50) hp 20 walk 0.00
+PARA t=140 phase 0 ship v=0.0 y=-28.4 yaw=0 | a: local(1.5,1.00,1.50) hp 20 walk 0.00 | b: local(1.5,1.00,3.50) hp 20 walk 0.00 | c: local(1.5,1.00,5.50) hp 20 walk 0.00
+PARA t=160 phase 0 ship v=0.1 y=-28.4 yaw=0 | a: local(1.5,1.00,1.50) hp 20 walk 0.00 | b: local(1.5,1.00,3.50) hp 20 walk 0.00 | c: local(1.5,1.00,5.50) hp 20 walk 0.00
+PARA WALK phase 0 start: a: local(1.5,1.00,1.50) hp 20 walk 0.00 | b: local(1.5,1.00,3.50) hp 20 walk 0.00 | c: local(1.5,1.00,5.50) hp 20 walk 0.00
+PARA t=180 phase 0 ship v=0.0 y=-28.5 yaw=0 | a: local(2.2,1.00,1.50) hp 20 walk 0.62 | b: local(2.2,1.00,3.50) hp 20 walk 0.62 | c: local(2.3,1.00,5.50) hp 20 walk 0.00
+PARA t=200 phase 0 ship v=0.0 y=-28.5 yaw=0 | a: local(6.1,1.00,1.50) hp 20 walk 0.78 | b: local(6.1,1.00,3.50) hp 20 walk 0.78 | c: local(5.3,1.00,5.50) hp 20 walk 0.00
+PARA t=220 phase 0 ship v=0.0 y=-28.5 yaw=0 | a: local(10.0,1.00,1.50) hp 20 walk 0.78 | b: local(10.0,1.00,3.50) hp 20 walk 0.78 | c: local(8.3,1.00,5.50) hp 20 walk 0.00
+PARA   lane b reached the door after 2.8 s
+PARA S6 lane b out of the door (drag kept) at local x=12.92 y=1.00; ship v=(0.0,-0.0,0.0)
+PARA S6 +1 t: b world v=(2.1,-1.6,0.0) m/s, local=(13.12,1.00,3.50), onGround=true
+PARA S6 +2 t: b world v=(1.2,-1.6,0.0) m/s, local=(13.22,1.00,3.50), onGround=true
+PARA S6 +3 t: b world v=(0.6,-1.6,0.0) m/s, local=(13.28,1.00,3.50), onGround=true
+PARA   lane a reached the door after 3.2 s
+PARA S6 +4 t: b world v=(0.3,-3.1,0.0) m/s, local=(13.31,0.92,3.50), onGround=false
+PARA S6 +5 t: b world v=(0.3,-4.6,0.0) m/s, local=(13.33,0.77,3.50), onGround=false
+PARA t=240 phase 0 ship v=0.0 y=-28.6 yaw=0 | a: local(12.3,1.00,1.50) hp 20 walk 0.63 | b: local(13.3,0.77,3.50) hp 20 walk 0.23 | c: local(11.3,1.00,5.50) hp 20 walk 0.00
+PARA S6 +6 t: b world v=(0.3,-6.1,0.0) m/s, local=(13.35,0.54,3.50), onGround=false
+PARA S6 +7 t: b world v=(0.3,-7.5,0.0) m/s, local=(13.36,0.23,3.50), onGround=false
+PARA S6 +8 t: b world v=(0.2,-8.9,0.0) m/s, local=(13.37,-0.15,3.50), onGround=false
+PARA S6 +9 t: b world v=(0.2,-10.3,0.0) m/s, local=(13.38,-0.59,3.50), onGround=false
+PARA   lane c reached the door after 3.5 s
+PARA S6 +10 t: b world v=(0.2,-11.7,0.0) m/s, local=(13.40,-1.11,3.50), onGround=false
+PARA S6 +11 t: b world v=(0.2,-13.0,0.0) m/s, local=(13.41,-1.69,3.50), onGround=false
+PARA S6 +12 t: b world v=(0.2,-14.3,0.0) m/s, local=(13.41,-2.35,3.50), onGround=false
+PARA S6 +13 t: b world v=(0.1,-15.6,0.0) m/s, local=(13.42,-3.06,3.50), onGround=false
+PARA S6 +14 t: b world v=(0.1,-16.9,0.0) m/s, local=(13.43,-3.84,3.50), onGround=false
+PARA S6 +15 t: b world v=(0.1,-18.1,0.0) m/s, local=(13.44,-4.69,3.50), onGround=false
+PARA S6 +16 t: b world v=(0.1,-19.3,0.0) m/s, local=(13.44,-5.59,3.50), onGround=false
+PARA S6 +17 t: b world v=(0.1,-20.5,0.0) m/s, local=(13.45,-6.56,3.50), onGround=false
+PARA S6 +18 t: b world v=(0.1,-21.7,0.0) m/s, local=(13.45,-7.58,3.50), onGround=false
+PARA S6 +19 t: b world v=(0.1,-22.8,0.0) m/s, local=(13.46,-8.67,3.50), onGround=false
+PARA S6 +20 t: b world v=(0.1,-23.9,0.0) m/s, local=(13.46,-9.81,3.50), onGround=false
+PARA S6 +21 t: b world v=(0.1,-25.0,0.0) m/s, local=(13.47,-11.00,3.50), onGround=false
+PARA S6 +22 t: b world v=(0.1,-26.1,0.0) m/s, local=(13.47,-12.25,3.50), onGround=false
+PARA S6 +23 t: b world v=(0.1,-27.1,0.0) m/s, local=(13.47,-13.55,3.50), onGround=false
+PARA S6 +24 t: b world v=(0.0,-28.1,0.0) m/s, local=(13.47,-14.91,3.50), onGround=false
+PARA S6 +25 t: b world v=(0.0,-29.1,0.0) m/s, local=(13.47,-16.32,3.50), onGround=false
+PARA t=260 phase 0 ship v=0.0 y=-28.6 yaw=0 | a: local(12.4,1.00,1.30) hp 20 walk 0.30 | b: local(13.5,-16.32,3.50) hp 20 walk 0.01 | c: local(12.1,1.00,5.50) hp 20 walk 0.00
+PARA S6 +26 t: b world v=(0.0,-30.1,0.0) m/s, local=(13.47,-17.77,3.50), onGround=false
+PARA S6 +27 t: b world v=(0.0,-31.1,0.0) m/s, local=(13.47,-19.28,3.50), onGround=false
+PARA S6 +28 t: b world v=(0.0,-32.0,0.0) m/s, local=(13.47,-20.83,3.50), onGround=false
+PARA S6 +29 t: b world v=(0.0,-33.0,0.0) m/s, local=(13.47,-22.44,3.50), onGround=false
+PARA S6 +30 t: b world v=(0.0,-33.9,0.0) m/s, local=(13.47,-24.08,3.50), onGround=false
+PARA S6 +31 t: b world v=(0.0,-34.8,0.0) m/s, local=(13.47,-25.78,3.50), onGround=false
+PARA S6 +32 t: b world v=(0.0,-35.6,0.0) m/s, local=(13.47,-27.51,3.50), onGround=false
+PARA HURT lane b fall 26.0
+PARA S6 +33 t: b world v=(0.0,-1.6,0.0) m/s, local=(13.47,-28.42,3.50), onGround=true
+PARA S6 +34 t: b world v=(0.0,-1.6,0.0) m/s, local=(13.47,-28.42,3.50), onGround=true
+PARA S6 +35 t: b world v=(0.0,-1.6,0.0) m/s, local=(13.47,-28.42,3.50), onGround=true
+PARA S6 +36 t: b world v=(0.0,-1.6,0.0) m/s, local=(13.47,-28.42,3.50), onGround=true
+PARA S6 +37 t: b world v=(0.0,-1.6,0.0) m/s, local=(13.47,-28.42,3.50), onGround=true
+PARA S6 +38 t: b world v=(0.0,-1.6,0.0) m/s, local=(13.47,-28.42,3.50), onGround=true
+PARA S6 +39 t: b world v=(0.0,-1.6,0.0) m/s, local=(13.47,-28.42,3.50), onGround=true
+PARA S6 +40 t: b world v=(0.0,-1.6,0.0) m/s, local=(13.47,-28.42,3.50), onGround=true
+PARA RESULT att=level speed=0 lane a: reached=true in 3.2 s, leftShip=false, maxLateral=0.20, maxVertical=0.00, minHp=20.0
+PARA RESULT att=level speed=0 lane b: reached=true in 2.8 s, leftShip=false, maxLateral=0.00, maxVertical=0.00, minHp=0.0
+PARA RESULT att=level speed=0 lane c: reached=true in 3.5 s, leftShip=true, maxLateral=0.00, maxVertical=0.00, minHp=20.0
+PARA RESULT client probe phase 0: frames=94 lateral(a,b,c)=(0.20,0.00,0.00) vertical=(0.01,0.01,0.00) maxFrameJumpAlong=(0.43,0.43,0.34); inducer NaN skips 0
+PARA PHASE 1 speed 10 att level (hover, board, accelerate, walk)
+PARA t=280 phase 1 ship v=0.0 y=-28.6 yaw=0 | a:- | b:- | c:-
+PARA   walkers boarded the hovering plane
+PARA t=300 phase 1 ship v=0.0 y=-28.6 yaw=0 | a: local(1.5,1.00,1.50) hp 20 walk 0.00 | b: local(1.5,1.00,3.50) hp 20 walk 0.00 | c: local(1.5,1.00,5.50) hp 20 walk 0.14
+PARA t=320 phase 1 ship v=0.0 y=-28.6 yaw=0 | a: local(1.5,1.00,1.50) hp 20 walk 0.00 | b: local(1.5,1.00,3.50) hp 20 walk 0.00 | c: local(1.5,1.00,5.50) hp 20 walk 0.00
+PARA   accelerating with walkers standing: a: local(1.5,1.00,1.50) hp 20 walk 0.00 | b: local(1.5,1.00,3.50) hp 20 walk 0.00 | c: local(1.5,1.00,5.50) hp 20 walk 0.00
+PARA t=340 phase 1 ship v=1.3 y=-28.6 yaw=0 | a: local(1.5,1.00,1.50) hp 20 walk 0.00 | b: local(1.5,1.00,3.50) hp 20 walk 0.00 | c: local(1.5,1.00,5.50) hp 20 walk 0.00
+PARA t=360 phase 1 ship v=8.8 y=-28.6 yaw=0 | a: local(1.5,1.00,1.50) hp 20 walk 0.00 | b: local(1.5,1.00,3.50) hp 20 walk 0.00 | c: local(1.5,1.00,5.50) hp 20 walk 0.00
+PARA   at speed v=9.0 after 1.3 s; standing walkers: a: local(1.5,1.00,1.50) hp 20 walk 0.00 | b: local(1.5,1.00,3.50) hp 20 walk 0.00 | c: local(1.5,1.00,5.50) hp 20 walk 0.00
+PARA t=380 phase 1 ship v=9.8 y=-28.6 yaw=0 | a: local(1.5,1.00,1.50) hp 20 walk 0.00 | b: local(1.5,1.00,3.50) hp 20 walk 0.00 | c: local(1.5,1.00,5.50) hp 20 walk 0.00
+PARA t=400 phase 1 ship v=10.0 y=-28.6 yaw=0 | a: local(1.5,1.00,1.50) hp 20 walk 0.00 | b: local(1.5,1.00,3.50) hp 20 walk 0.00 | c: local(1.5,1.00,5.50) hp 20 walk 0.00
+PARA WALK phase 1 start: a: local(1.5,1.00,1.50) hp 20 walk 0.00 | b: local(1.5,1.00,3.50) hp 20 walk 0.00 | c: local(1.5,1.00,5.50) hp 20 walk 0.00
+PARA t=420 phase 1 ship v=10.0 y=-28.6 yaw=0 | a: local(4.8,1.00,1.50) hp 20 walk 0.78 | b: local(4.8,1.00,3.50) hp 20 walk 0.78 | c: local(4.2,1.00,5.50) hp 20 walk 0.00
+PARA t=440 phase 1 ship v=10.0 y=-28.6 yaw=0 | a: local(8.6,1.00,1.50) hp 20 walk 0.78 | b: local(8.6,1.00,3.50) hp 20 walk 0.78 | c: local(7.2,1.00,5.50) hp 20 walk 0.00
+PARA   lane a reached the door after 2.8 s
+PARA   lane b reached the door after 2.8 s
+PARA t=460 phase 1 ship v=10.0 y=-28.6 yaw=0 | a: local(12.5,1.00,1.50) hp 20 walk 0.78 | b: local(12.5,1.00,3.50) hp 20 walk 0.78 | c: local(10.2,1.00,5.50) hp 20 walk 0.00
+PARA S6 lane b out of the door (drag CLEARED) at local x=12.92 y=1.00; ship v=(-10.0,-0.0,0.0)
+PARA S6 +1 t: b world v=(2.1,-3.1,0.0) m/s, local=(13.45,0.92,3.50), onGround=false
+PARA S6 +2 t: b world v=(1.9,-4.6,0.0) m/s, local=(13.56,0.77,3.50), onGround=false
+PARA S6 +3 t: b world v=(1.8,-6.1,0.0) m/s, local=(13.65,0.54,3.50), onGround=false
+PARA S6 +4 t: b world v=(1.6,-7.5,0.0) m/s, local=(13.74,0.23,3.50), onGround=false
+PARA S6 +5 t: b world v=(1.5,-8.9,0.0) m/s, local=(13.82,-0.15,3.50), onGround=false
+PARA S6 +6 t: b world v=(1.3,-10.3,0.0) m/s, local=(13.89,-0.59,3.50), onGround=false
+PARA S6 +7 t: b world v=(1.2,-11.7,0.0) m/s, local=(13.96,-1.11,3.50), onGround=false
+PARA S6 +8 t: b world v=(1.1,-13.0,0.0) m/s, local=(14.02,-1.69,3.50), onGround=false
+PARA S6 +9 t: b world v=(1.0,-14.3,0.0) m/s, local=(14.07,-2.35,3.50), onGround=false
+PARA   lane c reached the door after 3.5 s
+PARA S6 +10 t: b world v=(0.9,-15.6,0.0) m/s, local=(14.12,-3.06,3.50), onGround=false
+PARA S6 +11 t: b world v=(0.8,-16.9,0.0) m/s, local=(14.17,-3.84,3.50), onGround=false
+PARA S6 +12 t: b world v=(0.8,-18.1,0.0) m/s, local=(14.21,-4.69,3.50), onGround=false
+PARA S6 +13 t: b world v=(0.7,-19.3,0.0) m/s, local=(14.25,-5.59,3.50), onGround=false
+PARA S6 +14 t: b world v=(0.6,-20.5,0.0) m/s, local=(14.28,-6.56,3.50), onGround=false
+PARA S6 +15 t: b world v=(0.6,-21.7,0.0) m/s, local=(14.31,-7.58,3.50), onGround=false
+PARA S6 +16 t: b world v=(0.5,-22.8,0.0) m/s, local=(14.34,-8.67,3.50), onGround=false
+PARA S6 +17 t: b world v=(0.5,-23.9,0.0) m/s, local=(14.37,-9.81,3.50), onGround=false
+PARA S6 +18 t: b world v=(0.4,-25.0,0.0) m/s, local=(14.39,-11.00,3.50), onGround=false
+PARA t=480 phase 1 ship v=10.0 y=-28.6 yaw=0 | a: local(14.8,-9.81,1.50) hp 20 walk 0.31 | b: local(14.4,-11.00,3.50) hp 20 walk 0.11 | c: local(12.1,1.00,5.50) hp 20 walk 0.00
+PARA S6 +19 t: b world v=(0.4,-26.1,0.0) m/s, local=(14.41,-12.25,3.50), onGround=false
+PARA S6 +20 t: b world v=(0.4,-27.1,0.0) m/s, local=(14.43,-13.55,3.50), onGround=false
+PARA S6 +21 t: b world v=(0.3,-28.1,0.0) m/s, local=(14.45,-14.91,3.50), onGround=false
+PARA S6 +22 t: b world v=(0.3,-29.1,0.0) m/s, local=(14.67,-16.32,3.50), onGround=false
+PARA S6 +23 t: b world v=(0.3,-30.1,0.0) m/s, local=(14.91,-17.77,3.50), onGround=false
+PARA S6 +24 t: b world v=(0.2,-31.1,0.0) m/s, local=(15.35,-19.28,3.50), onGround=false
+PARA S6 +25 t: b world v=(0.2,-32.0,0.0) m/s, local=(15.64,-20.83,3.50), onGround=false
+PARA S6 +26 t: b world v=(0.2,-33.0,0.0) m/s, local=(15.96,-22.44,3.50), onGround=false
+PARA S6 +27 t: b world v=(0.2,-33.9,0.0) m/s, local=(16.12,-24.08,3.50), onGround=false
+PARA S6 +28 t: b world v=(0.2,-34.8,0.0) m/s, local=(16.47,-25.78,3.50), onGround=false
+PARA S6 +29 t: b world v=(0.2,-35.6,0.0) m/s, local=(16.67,-27.51,3.50), onGround=false
+PARA HURT lane b fall 26.0
+PARA S6 +30 t: b world v=(0.1,-1.6,0.0) m/s, local=(16.88,-28.39,3.50), onGround=true
+PARA HURT lane a fall 26.0
+PARA S6 +31 t: b world v=(0.1,-1.6,0.0) m/s, local=(17.39,-28.39,3.50), onGround=true
+PARA S6 +32 t: b world v=(0.0,-1.6,0.0) m/s, local=(17.89,-28.39,3.50), onGround=true
+PARA S6 +33 t: b world v=(0.0,-1.6,0.0) m/s, local=(18.39,-28.39,3.50), onGround=true
+PARA S6 +34 t: b world v=(0.0,-1.6,0.0) m/s, local=(18.89,-28.39,3.50), onGround=true
+PARA S6 +35 t: b world v=(0.0,-1.6,0.0) m/s, local=(19.23,-28.39,3.50), onGround=true
+PARA S6 +36 t: b world v=(0.0,-1.6,0.0) m/s, local=(19.73,-28.39,3.50), onGround=true
+PARA S6 +37 t: b world v=(0.0,-1.6,0.0) m/s, local=(20.23,-28.39,3.50), onGround=true
+PARA S6 +38 t: b world v=(0.0,-1.6,0.0) m/s, local=(20.73,-28.39,3.50), onGround=true
+PARA t=500 phase 1 ship v=10.0 y=-28.6 yaw=0 | a: local(20.6,-28.39,1.50) hp 0 walk 0.05 | b: local(20.7,-28.39,3.50) hp 0 walk 0.02 | c: local(12.1,1.00,5.50) hp 20 walk 0.00
+PARA S6 +39 t: b world v=(0.0,-1.6,0.0) m/s, local=(21.23,-28.39,3.50), onGround=true
+PARA S6 +40 t: b world v=(0.0,-1.6,0.0) m/s, local=(21.73,-28.39,3.50), onGround=true
+PARA RESULT att=level speed=10 lane a: reached=true in 2.8 s, leftShip=false, maxLateral=0.00, maxVertical=0.00, minHp=0.0
+PARA RESULT att=level speed=10 lane b: reached=true in 2.8 s, leftShip=false, maxLateral=0.00, maxVertical=0.00, minHp=0.0
+PARA RESULT att=level speed=10 lane c: reached=true in 3.5 s, leftShip=true, maxLateral=0.00, maxVertical=0.00, minHp=20.0
+PARA RESULT client probe phase 1: frames=77 lateral(a,b,c)=(0.00,0.00,0.00) vertical=(0.00,0.00,0.00) maxFrameJumpAlong=(0.74,0.74,0.45); inducer NaN skips 0
+PARA PHASE 2 speed 30 att level (hover, board, accelerate, walk)
+PARA t=520 phase 2 ship v=2.2 y=-28.6 yaw=0 | a:- | b:- | c:-
+PARA   walkers boarded the hovering plane
+PARA t=540 phase 2 ship v=0.3 y=-28.6 yaw=0 | a: local(1.5,1.00,1.50) hp 20 walk 0.00 | b: local(1.5,1.00,3.50) hp 20 walk 0.00 | c: local(1.5,1.00,5.50) hp 20 walk 0.05
+PARA t=560 phase 2 ship v=0.0 y=-28.6 yaw=0 | a: local(1.5,1.00,1.50) hp 20 walk 0.00 | b: local(1.5,1.00,3.50) hp 20 walk 0.00 | c: local(1.5,1.00,5.50) hp 20 walk 0.00
+PARA   accelerating with walkers standing: a: local(1.5,1.00,1.50) hp 20 walk 0.00 | b: local(1.5,1.00,3.50) hp 20 walk 0.00 | c: local(1.5,1.00,5.50) hp 20 walk 0.00
+PARA t=580 phase 2 ship v=3.0 y=-28.6 yaw=0 | a: local(1.5,1.00,1.50) hp 20 walk 0.00 | b: local(1.5,1.00,3.50) hp 20 walk 0.00 | c: local(1.5,1.00,5.50) hp 20 walk 0.00
+PARA t=600 phase 2 ship v=17.5 y=-28.6 yaw=0 | a: local(1.5,1.00,1.50) hp 20 walk 0.00 | b: local(1.5,1.00,3.50) hp 20 walk 0.00 | c: local(1.5,1.00,5.50) hp 20 walk 0.00
+PARA t=620 phase 2 ship v=27.9 y=-28.6 yaw=0 | a: local(1.5,1.00,1.50) hp 20 walk 0.00 | b: local(1.5,1.00,3.50) hp 20 walk 0.00 | c: local(1.5,1.00,5.50) hp 20 walk 0.00
+PARA   at speed v=29.1 after 2.7 s; standing walkers: a: local(1.5,1.00,1.50) hp 20 walk 0.00 | b: local(1.5,1.00,3.50) hp 20 walk 0.00 | c: local(1.5,1.00,5.50) hp 20 walk 0.00
+PARA t=640 phase 2 ship v=29.7 y=-28.6 yaw=0 | a: local(1.5,1.00,1.50) hp 20 walk 0.00 | b: local(1.5,1.00,3.50) hp 20 walk 0.00 | c: local(1.5,1.00,5.50) hp 20 walk 0.00
+PARA t=660 phase 2 ship v=30.0 y=-28.6 yaw=0 | a: local(1.5,1.00,1.50) hp 20 walk 0.00 | b: local(1.5,1.00,3.50) hp 20 walk 0.00 | c: local(1.5,1.00,5.50) hp 20 walk 0.00
+PARA WALK phase 2 start: a: local(1.5,1.00,1.50) hp 20 walk 0.00 | b: local(1.5,1.00,3.50) hp 20 walk 0.00 | c: local(1.5,1.00,5.50) hp 20 walk 0.00
+PARA t=680 phase 2 ship v=30.0 y=-28.6 yaw=0 | a: local(3.6,1.00,1.50) hp 20 walk 0.77 | b: local(3.6,1.00,3.50) hp 20 walk 0.77 | c: local(3.3,1.00,5.50) hp 20 walk 0.00
+PARA t=700 phase 2 ship v=30.0 y=-28.6 yaw=0 | a: local(7.5,1.00,1.50) hp 20 walk 0.78 | b: local(7.5,1.00,3.50) hp 20 walk 0.78 | c: local(6.3,1.00,5.50) hp 20 walk 0.00
+PARA t=720 phase 2 ship v=30.0 y=-28.6 yaw=0 | a: local(11.4,1.00,1.50) hp 20 walk 0.78 | b: local(11.4,1.00,3.50) hp 20 walk 0.78 | c: local(9.3,1.00,5.50) hp 20 walk 0.00
+PARA   lane a reached the door after 2.8 s
+PARA   lane b reached the door after 2.8 s
+PARA S6 lane b out of the door (drag kept) at local x=12.97 y=1.00; ship v=(-30.0,-0.0,0.0)
+PARA S6 +1 t: b world v=(2.1,-1.6,0.0) m/s, local=(13.16,1.00,3.50), onGround=true
+PARA S6 +2 t: b world v=(1.2,-1.6,0.0) m/s, local=(13.27,1.00,3.50), onGround=true
+PARA S6 +3 t: b world v=(0.6,-3.1,0.0) m/s, local=(13.33,0.92,3.50), onGround=false
+PARA S6 +4 t: b world v=(0.6,-4.6,0.0) m/s, local=(13.36,0.77,3.50), onGround=false
+PARA S6 +5 t: b world v=(0.5,-6.1,0.0) m/s, local=(13.39,0.54,3.50), onGround=false
+PARA S6 +6 t: b world v=(0.5,-7.5,0.0) m/s, local=(13.41,0.23,3.50), onGround=false
+PARA S6 +7 t: b world v=(0.4,-8.9,0.0) m/s, local=(13.44,-0.15,3.50), onGround=false
+PARA S6 +8 t: b world v=(0.4,-10.3,0.0) m/s, local=(13.46,-0.59,3.50), onGround=false
+PARA S6 +9 t: b world v=(0.4,-11.7,0.0) m/s, local=(13.48,-1.11,3.50), onGround=false
+PARA   lane c reached the door after 3.5 s
+PARA S6 +10 t: b world v=(0.3,-13.0,0.0) m/s, local=(13.50,-1.69,3.50), onGround=false
+PARA S6 +11 t: b world v=(0.3,-14.3,0.0) m/s, local=(13.51,-2.35,3.50), onGround=false
+PARA S6 +12 t: b world v=(0.3,-15.6,0.0) m/s, local=(13.53,-3.06,3.50), onGround=false
+PARA t=740 phase 2 ship v=30.0 y=-28.6 yaw=0 | a: local(14.3,-3.84,1.50) hp 20 walk 0.36 | b: local(13.5,-3.06,3.50) hp 20 walk 0.07 | c: local(12.1,1.00,5.50) hp 20 walk 0.00
+PARA S6 +13 t: b world v=(0.2,-16.9,0.0) m/s, local=(13.54,-3.84,3.50), onGround=false
+PARA S6 +14 t: b world v=(0.2,-18.1,0.0) m/s, local=(13.55,-4.69,3.50), onGround=false
+PARA S6 +15 t: b world v=(0.2,-19.3,0.0) m/s, local=(13.56,-5.59,3.50), onGround=false
+PARA S6 +16 t: b world v=(0.2,-20.5,0.0) m/s, local=(13.57,-6.56,3.50), onGround=false
+PARA S6 +17 t: b world v=(0.2,-21.7,0.0) m/s, local=(13.58,-7.58,3.50), onGround=false
+PARA S6 +18 t: b world v=(0.2,-22.8,0.0) m/s, local=(13.59,-8.67,3.50), onGround=false
+PARA S6 +19 t: b world v=(0.1,-23.9,0.0) m/s, local=(13.60,-9.81,3.50), onGround=false
+PARA S6 +20 t: b world v=(0.1,-25.0,0.0) m/s, local=(13.61,-11.00,3.50), onGround=false
+PARA S6 +21 t: b world v=(0.1,-26.1,0.0) m/s, local=(13.61,-12.25,3.50), onGround=false
+PARA S6 +22 t: b world v=(0.1,-27.1,0.0) m/s, local=(13.62,-13.55,3.50), onGround=false
+PARA S6 +23 t: b world v=(0.1,-28.1,0.0) m/s, local=(13.62,-14.91,3.50), onGround=false
+PARA S6 +24 t: b world v=(0.1,-29.1,0.0) m/s, local=(12.83,-16.32,3.50), onGround=false
+PARA S6 +25 t: b world v=(0.1,-30.1,0.0) m/s, local=(12.71,-17.77,3.50), onGround=false
+PARA S6 +26 t: b world v=(0.1,-31.1,0.0) m/s, local=(12.76,-19.28,3.50), onGround=false
+PARA S6 +27 t: b world v=(0.1,-32.0,0.0) m/s, local=(12.45,-20.83,3.50), onGround=false
+PARA S6 +28 t: b world v=(0.1,-33.0,0.0) m/s, local=(13.27,-22.44,3.50), onGround=false
+PARA S6 +29 t: b world v=(0.0,-33.9,0.0) m/s, local=(13.71,-24.08,3.50), onGround=false
+PARA S6 +30 t: b world v=(0.0,-34.8,0.0) m/s, local=(14.25,-25.78,3.50), onGround=false
+PARA HURT lane a fall 26.0
+PARA S6 +31 t: b world v=(0.0,-35.6,0.0) m/s, local=(14.89,-27.51,3.50), onGround=false
+PARA HURT lane b fall 26.0
+PARA S6 +32 t: b world v=(0.0,-1.6,0.0) m/s, local=(14.62,-28.39,3.50), onGround=true
+PARA t=760 phase 2 ship v=30.0 y=-28.6 yaw=0 | a: local(24.3,-28.39,1.50) hp 0 walk 0.71 | b: local(14.6,-28.39,3.50) hp 0 walk 0.90 | c: local(12.1,1.00,5.50) hp 20 walk 0.00
+PARA S6 +33 t: b world v=(0.0,-1.6,0.0) m/s, local=(16.12,-28.39,3.50), onGround=true
+PARA S6 +34 t: b world v=(0.0,-1.6,0.0) m/s, local=(17.62,-28.39,3.50), onGround=true
+PARA S6 +35 t: b world v=(0.0,-1.6,0.0) m/s, local=(19.12,-28.39,3.50), onGround=true
+PARA S6 +36 t: b world v=(0.0,-1.6,0.0) m/s, local=(20.62,-28.39,3.50), onGround=true
+PARA S6 +37 t: b world v=(0.0,-1.6,0.0) m/s, local=(21.62,-28.39,3.50), onGround=true
+PARA S6 +38 t: b world v=(0.0,-1.6,0.0) m/s, local=(23.12,-28.39,3.50), onGround=true
+PARA S6 +39 t: b world v=(0.0,-1.6,0.0) m/s, local=(24.62,-28.39,3.50), onGround=true
+PARA S6 +40 t: b world v=(0.0,-1.6,0.0) m/s, local=(26.12,-28.39,3.50), onGround=true
+PARA RESULT att=level speed=30 lane a: reached=true in 2.8 s, leftShip=false, maxLateral=0.00, maxVertical=0.00, minHp=0.0
+PARA RESULT att=level speed=30 lane b: reached=true in 2.8 s, leftShip=false, maxLateral=0.00, maxVertical=0.00, minHp=0.0
+PARA RESULT att=level speed=30 lane c: reached=true in 3.5 s, leftShip=true, maxLateral=0.00, maxVertical=0.00, minHp=20.0
+PARA RESULT client probe phase 2: frames=88 lateral(a,b,c)=(0.00,0.00,0.00) vertical=(0.00,0.00,0.00) maxFrameJumpAlong=(1.18,1.18,0.27); inducer NaN skips 0
+PARA PHASE 3 speed 60 att level (hover, board, accelerate, walk)
+PARA t=780 phase 3 ship v=22.7 y=-28.6 yaw=0 | a:- | b:- | c:-
+PARA t=800 phase 3 ship v=8.0 y=-28.6 yaw=0 | a:- | b:- | c:-
+PARA t=820 phase 3 ship v=1.1 y=-28.6 yaw=0 | a:- | b:- | c:-
+PARA   walkers boarded the hovering plane
+PARA t=840 phase 3 ship v=0.2 y=-28.6 yaw=0 | a: local(1.5,1.00,1.50) hp 20 walk 0.00 | b: local(1.5,1.00,3.50) hp 20 walk 0.00 | c: local(1.5,1.00,5.50) hp 20 walk 0.00
+PARA t=860 phase 3 ship v=0.0 y=-28.6 yaw=0 | a: local(1.5,1.00,1.50) hp 20 walk 0.00 | b: local(1.5,1.00,3.50) hp 20 walk 0.00 | c: local(1.5,1.00,5.50) hp 20 walk 0.00
+PARA   accelerating with walkers standing: a: local(1.5,1.00,1.50) hp 20 walk 0.00 | b: local(1.5,1.00,3.50) hp 20 walk 0.00 | c: local(1.5,1.00,5.50) hp 20 walk 0.00
+PARA t=880 phase 3 ship v=7.5 y=-28.6 yaw=0 | a: local(1.5,1.00,1.50) hp 20 walk 0.00 | b: local(1.5,1.00,3.50) hp 20 walk 0.00 | c: local(1.5,1.00,5.50) hp 20 walk 0.00
+PARA t=900 phase 3 ship v=22.0 y=-28.6 yaw=0 | a: local(1.5,1.00,1.50) hp 20 walk 0.00 | b: local(1.5,1.00,3.50) hp 20 walk 0.00 | c: local(1.5,1.00,5.50) hp 20 walk 0.00
+PARA t=920 phase 3 ship v=36.8 y=-28.6 yaw=0 | a: local(1.5,1.00,1.50) hp 20 walk 0.00 | b: local(1.5,1.00,3.50) hp 20 walk 0.00 | c: local(1.5,1.00,5.50) hp 20 walk 0.00
+PARA t=940 phase 3 ship v=51.3 y=-28.6 yaw=0 | a: local(1.5,1.00,1.50) hp 20 walk 0.00 | b: local(1.5,1.00,3.50) hp 20 walk 0.00 | c: local(1.5,1.00,5.50) hp 20 walk 0.00
+PARA t=960 phase 3 ship v=58.8 y=-28.6 yaw=0 | a: local(1.5,1.00,1.50) hp 20 walk 0.00 | b: local(1.5,1.00,3.50) hp 20 walk 0.00 | c: local(1.5,1.00,5.50) hp 20 walk 0.00
+PARA   at speed v=59.1 after 4.7 s; standing walkers: a: local(1.5,1.00,1.50) hp 20 walk 0.00 | b: local(1.5,1.00,3.50) hp 20 walk 0.00 | c: local(1.5,1.00,5.50) hp 20 walk 0.00
+PARA t=980 phase 3 ship v=59.8 y=-28.6 yaw=0 | a: local(1.5,1.00,1.50) hp 20 walk 0.00 | b: local(1.5,1.00,3.50) hp 20 walk 0.00 | c: local(1.5,1.00,5.50) hp 20 walk 0.00
+PARA t=1000 phase 3 ship v=60.0 y=-28.6 yaw=0 | a: local(1.5,1.00,1.50) hp 20 walk 0.00 | b: local(1.5,1.00,3.50) hp 20 walk 0.00 | c: local(1.5,1.00,5.50) hp 20 walk 0.00
+PARA WALK phase 3 start: a: local(1.5,1.00,1.50) hp 20 walk 0.00 | b: local(1.5,1.00,3.50) hp 20 walk 0.00 | c: local(1.5,1.00,5.50) hp 20 walk 0.00
+PARA t=1020 phase 3 ship v=60.0 y=-28.6 yaw=0 | a: local(4.6,1.00,1.50) hp 20 walk 0.78 | b: local(4.6,1.00,3.50) hp 20 walk 0.78 | c: local(4.1,1.00,5.50) hp 20 walk 0.00
+PARA t=1040 phase 3 ship v=60.0 y=-28.6 yaw=0 | a: local(8.5,1.00,1.50) hp 20 walk 0.78 | b: local(8.5,1.00,3.50) hp 20 walk 0.78 | c: local(7.1,1.00,5.50) hp 20 walk 0.00
+PARA   lane a reached the door after 2.8 s
+PARA   lane b reached the door after 2.8 s
+PARA t=1060 phase 3 ship v=60.0 y=-28.6 yaw=0 | a: local(12.4,1.00,1.50) hp 20 walk 0.78 | b: local(12.4,1.00,3.50) hp 20 walk 0.78 | c: local(10.1,1.00,5.50) hp 20 walk 0.00
+PARA S6 lane b out of the door (drag CLEARED) at local x=12.96 y=1.00; ship v=(-60.0,-0.0,0.0)
+PARA S6 +1 t: b world v=(2.1,-3.1,0.0) m/s, local=(14.16,0.92,3.50), onGround=false
+PARA S6 +2 t: b world v=(1.9,-4.6,0.0) m/s, local=(18.27,0.77,3.50), onGround=false
+PARA S6 +3 t: b world v=(1.8,-6.1,0.0) m/s, local=(20.36,0.54,3.50), onGround=false
+PARA S6 +4 t: b world v=(1.6,-7.5,0.0) m/s, local=(23.45,0.23,3.50), onGround=false
+PARA S6 +5 t: b world v=(1.5,-8.9,0.0) m/s, local=(26.53,-0.15,3.50), onGround=false
+PARA S6 +6 t: b world v=(1.3,-10.3,0.0) m/s, local=(29.60,-0.59,3.50), onGround=false
+PARA S6 +7 t: b world v=(1.2,-11.7,0.0) m/s, local=(34.67,-1.11,3.50), onGround=false
+PARA S6 +8 t: b world v=(1.1,-13.0,0.0) m/s, local=(34.73,-1.69,3.50), onGround=false
+PARA S6 +9 t: b world v=(1.0,-14.3,0.0) m/s, local=(37.78,-2.35,3.50), onGround=false
+PARA   lane c reached the door after 3.5 s
+PARA S6 +10 t: b world v=(0.9,-15.6,0.0) m/s, local=(42.83,-3.06,3.50), onGround=false
+PARA S6 +11 t: b world v=(0.8,-16.9,0.0) m/s, local=(44.88,-3.84,3.50), onGround=false
+PARA S6 +12 t: b world v=(0.8,-18.1,0.0) m/s, local=(46.92,-4.69,3.50), onGround=false
+PARA S6 +13 t: b world v=(0.7,-19.3,0.0) m/s, local=(49.96,-5.59,3.50), onGround=false
+PARA S6 +14 t: b world v=(0.6,-20.5,0.0) m/s, local=(53.99,-6.56,3.50), onGround=false
+PARA S6 +15 t: b world v=(0.6,-21.7,0.0) m/s, local=(56.02,-7.58,3.50), onGround=false
+PARA S6 +16 t: b world v=(0.5,-22.8,0.0) m/s, local=(59.05,-8.67,3.50), onGround=false
+PARA S6 +17 t: b world v=(0.5,-23.9,0.0) m/s, local=(63.08,-9.81,3.50), onGround=false
+PARA t=1080 phase 3 ship v=60.0 y=-28.6 yaw=0 | a: local(14.7,-8.67,1.50) hp 20 walk 0.32 | b: local(63.1,-9.81,3.50) hp 20 walk 0.12 | c: local(12.1,1.00,5.50) hp 20 walk 0.00
+PARA S6 +18 t: b world v=(0.4,-25.0,0.0) m/s, local=(66.10,-11.00,3.50), onGround=false
+PARA S6 +19 t: b world v=(0.4,-26.1,0.0) m/s, local=(68.12,-12.25,3.50), onGround=false
+PARA S6 +20 t: b world v=(0.4,-27.1,0.0) m/s, local=(70.14,-13.55,3.50), onGround=false
+PARA S6 +21 t: b world v=(0.3,-28.1,0.0) m/s, local=(73.16,-14.91,3.50), onGround=false
+PARA S6 +22 t: b world v=(0.3,-29.1,0.0) m/s, local=(76.18,-16.32,3.50), onGround=false
+PARA S6 +23 t: b world v=(0.3,-30.1,0.0) m/s, local=(79.19,-17.77,3.50), onGround=false
+PARA S6 +24 t: b world v=(0.2,-31.1,0.0) m/s, local=(82.20,-19.28,3.50), onGround=false
+PARA S6 +25 t: b world v=(0.2,-32.0,0.0) m/s, local=(86.22,-20.83,3.50), onGround=false
+PARA S6 +26 t: b world v=(0.2,-33.0,0.0) m/s, local=(88.23,-22.44,3.50), onGround=false
+PARA S6 +27 t: b world v=(0.2,-33.9,0.0) m/s, local=(91.24,-24.08,3.50), onGround=false
+PARA S6 +28 t: b world v=(0.2,-34.8,0.0) m/s, local=(94.25,-25.78,3.50), onGround=false
+PARA S6 +29 t: b world v=(0.2,-35.6,0.0) m/s, local=(98.25,-27.51,3.50), onGround=false
+PARA HURT lane b fall 26.0
+PARA S6 +30 t: b world v=(0.1,-1.6,0.0) m/s, local=(100.26,-28.39,3.50), onGround=true
+PARA HURT lane a fall 26.0
+PARA S6 +31 t: b world v=(0.1,-1.6,0.0) m/s, local=(103.27,-28.39,3.50), onGround=true
+PARA S6 +32 t: b world v=(0.0,-1.6,0.0) m/s, local=(106.27,-28.39,3.50), onGround=true
+PARA S6 +33 t: b world v=(0.0,-1.6,0.0) m/s, local=(108.27,-28.39,3.50), onGround=true
+PARA S6 +34 t: b world v=(0.0,-1.6,0.0) m/s, local=(113.27,-28.39,3.50), onGround=true
+PARA S6 +35 t: b world v=(0.0,-1.6,0.0) m/s, local=(116.27,-28.39,3.50), onGround=true
+PARA S6 +36 t: b world v=(0.0,-1.6,0.0) m/s, local=(117.27,-28.39,3.50), onGround=true
+PARA S6 +37 t: b world v=(0.0,-1.6,0.0) m/s, local=(119.27,-28.39,3.50), onGround=true
+PARA t=1100 phase 3 ship v=60.0 y=-28.6 yaw=0 | a: local(42.3,-28.39,1.50) hp 0 walk 0.08 | b: local(119.3,-28.39,3.50) hp 0 walk 0.03 | c: local(12.1,1.00,5.50) hp 20 walk 0.00
+PARA S6 +38 t: b world v=(0.0,-1.6,0.0) m/s, local=(122.27,-28.39,3.50), onGround=true
+PARA S6 +39 t: b world v=(0.0,-1.6,0.0) m/s, local=(124.27,-28.39,3.50), onGround=true
+PARA S6 +40 t: b world v=(0.0,-1.6,0.0) m/s, local=(128.27,-28.39,3.50), onGround=true
+PARA RESULT att=level speed=60 lane a: reached=true in 2.8 s, leftShip=false, maxLateral=0.00, maxVertical=0.00, minHp=0.0
+PARA RESULT att=level speed=60 lane b: reached=true in 2.8 s, leftShip=false, maxLateral=0.00, maxVertical=0.00, minHp=0.0
+PARA RESULT att=level speed=60 lane c: reached=true in 3.5 s, leftShip=true, maxLateral=0.00, maxVertical=0.00, minHp=20.0
+PARA RESULT client probe phase 3: frames=95 lateral(a,b,c)=(0.00,0.00,0.00) vertical=(0.00,0.00,0.00) maxFrameJumpAlong=(1.03,1.03,0.33); inducer NaN skips 0
+PARA END

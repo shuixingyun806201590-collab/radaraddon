@@ -1,0 +1,164 @@
+package com.yourname.radaraddon.selftest;
+
+import com.yourname.radaraddon.crew.CrewMember;
+import com.yourname.radaraddon.crew.client.CrewWheel;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.util.ObfuscationReflectionHelper;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+
+/**
+ * CREW-UI1 container driver, client side: real key mappings (use key held / released), the wheel cursor pushed through the same
+ * entry the mouse uses (CrewWheel.captureMouse), a real left click through MouseHandler.onPress, screenshots of the open wheel.
+ */
+@Mod.EventBusSubscriber(modid = "radaraddon", value = Dist.CLIENT)
+public final class CrewWheelDriver {
+    private CrewWheelDriver() {}
+
+    static int ct = -1, step, wait;
+    static Vec3 groundAim;
+
+    static List<CrewMember> crew(Minecraft mc) {
+        List<CrewMember> out = new ArrayList<>();
+        for (Entity e : mc.level.entitiesForRendering()) if (e instanceof CrewMember m && m.isAlive()) out.add(m);
+        out.sort(Comparator.comparingDouble(m -> m.getX()));
+        return out;
+    }
+
+    static void look(Minecraft mc, Vec3 at) {
+        Vec3 eye = mc.player.getEyePosition();
+        double dx = at.x - eye.x, dy = at.y - eye.y, dz = at.z - eye.z;
+        float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz)), pitch = (float) -Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz)));
+        mc.player.setYRot(yaw);
+        mc.player.setXRot(pitch);
+        mc.player.yRotO = yaw;
+        mc.player.xRotO = pitch;
+    }
+
+    /** Push the cursor to the middle of sector i of n, 60 GUI px out (the mouse path: degrees × 6 px). */
+    static void toSector(int i, int n) {
+        double ang = (i + 0.5) * 2 * Math.PI / n;               // clockwise from the top
+        double x = Math.sin(ang) * 60, y = -Math.cos(ang) * 60;
+        resetCursor();
+        CrewWheel.captureMouse(x / 6.0, y / 6.0);
+    }
+
+    static void resetCursor() {
+        try {
+            var fx = CrewWheel.class.getDeclaredField("stickX");
+            var fy = CrewWheel.class.getDeclaredField("stickY");
+            fx.setAccessible(true);
+            fy.setAccessible(true);
+            fx.setDouble(null, 0);
+            fy.setDouble(null, 0);
+        } catch (ReflectiveOperationException ex) {
+            CrewP1bTest.say("CLIENT cannot reset the cursor: " + ex);
+        }
+    }
+
+    static void leftClick(Minecraft mc) {
+        try {
+            var m = ObfuscationReflectionHelper.findMethod(net.minecraft.client.MouseHandler.class, "m_91530_", long.class, int.class, int.class, int.class);
+            m.invoke(mc.mouseHandler, mc.getWindow().getWindow(), 0, 1, 0);
+            m.invoke(mc.mouseHandler, mc.getWindow().getWindow(), 0, 0, 0);
+        } catch (ReflectiveOperationException ex) {
+            CrewP1bTest.say("CLIENT left click failed: " + ex);
+        }
+    }
+
+    static volatile String pendingShot;
+
+    static void shot(Minecraft mc, String name) {
+        if (CrewWheel.isOpen()) { pendingShot = name; return; }    // taken right after the wheel is drawn (onOverlay)
+        Screenshot.grab(mc.gameDirectory, name + ".png", mc.getMainRenderTarget(), c -> { });
+        CrewP1bTest.say("CLIENT screenshot " + name);
+    }
+
+    static void use(Minecraft mc, boolean down) {
+        mc.options.keyUse.setDown(down);
+    }
+
+    static void say(String s) {
+        CrewP1bTest.say("CLIENT " + s + " | wheelOpen=" + CrewWheel.isOpen() + " armed=" + CrewWheel.isArmed() + " hovered=" + CrewWheel.hovered());
+    }
+
+    static final java.util.Set<String> seenOverlays = new java.util.HashSet<>();
+    static int hudFrames;
+
+    @SubscribeEvent
+    public static void onOverlay(net.minecraftforge.client.event.RenderGuiOverlayEvent.Post e) {
+        if (!"wheel".equals(System.getProperty("crew.p1b"))) return;
+        hudFrames++;
+        if (pendingShot != null && e.getOverlay() == net.minecraftforge.client.gui.overlay.VanillaGuiOverlay.HOTBAR.type() && CrewWheel.isOpen()) {
+            String n = pendingShot;
+            pendingShot = null;
+            e.getGuiGraphics().flush();
+            Screenshot.grab(Minecraft.getInstance().gameDirectory, n + ".png", Minecraft.getInstance().getMainRenderTarget(), c -> { });
+            CrewP1bTest.say("CLIENT mid-frame screenshot " + n);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onTick(TickEvent.ClientTickEvent e) {
+        if (e.phase == TickEvent.Phase.START && "wheel".equals(System.getProperty("crew.p1b")) && Minecraft.getInstance().player != null && ct >= 0 && ct % 100 == 0)
+            CrewP1bTest.say("CLIENT hud: hideGui=" + Minecraft.getInstance().options.hideGui + " overlay frames=" + hudFrames + " screen=" + Minecraft.getInstance().screen);
+        if (e.phase != TickEvent.Phase.START || !"wheel".equals(System.getProperty("crew.p1b"))) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.level == null) return;
+        if (!CrewP1bTest.wheelReady) return;
+        mc.options.hideGui = false;                                // the wheel is HUD: show it in this run
+        ct++;
+        if (wait > 0) { wait--; return; }
+        List<CrewMember> c = crew(mc);
+        if (c.size() < 3) return;
+        CrewMember a = c.get(0), b = c.get(1);
+        switch (step) {
+            case 0 -> { look(mc, a.getBoundingBox().getCenter()); use(mc, true); say("tap on crew A (2 t)"); step++; wait = 2; }
+            case 1 -> { use(mc, false); step++; wait = 10; }
+            case 2 -> { say("after the tap (expect no wheel)"); look(mc, a.getBoundingBox().getCenter()); use(mc, true); step++; wait = 10; }
+            case 3 -> { look(mc, a.getBoundingBox().getCenter()); toSector(1, 5); say("wheel on A, cursor on sector 1 of 5"); step++; wait = 3; }
+            case 4 -> { shot(mc, "ui1_wheel_one"); step++; wait = 3; }
+            case 5 -> { say("release over hold"); use(mc, false); step++; wait = 30; }
+            case 6 -> { look(mc, a.getBoundingBox().getCenter()); use(mc, true); step++; wait = 10; }
+            case 7 -> { toSector(2, 5); say("cursor on sector 2 of 5 (point)"); step++; wait = 3; }
+            case 8 -> { use(mc, false); step++; wait = 5; }
+            case 9 -> {
+                Vec3 p = mc.player.position();
+                groundAim = new Vec3(p.x - 3, p.y - 0.5, p.z - 7);
+                look(mc, groundAim);
+                say("armed? aiming at the ground (" + String.format(java.util.Locale.ROOT, "%.1f %.1f %.1f", groundAim.x, groundAim.y, groundAim.z) + ")");
+                shot(mc, "ui1_armed");
+                step++; wait = 3;
+            }
+            case 10 -> { use(mc, true); step++; wait = 2; }
+            case 11 -> { use(mc, false); say("pointed at the ground"); step++; wait = 120; }
+            case 12 -> { look(mc, b.getBoundingBox().getCenter()); use(mc, true); step++; wait = 10; }
+            case 13 -> { toSector(3, 5); say("wheel on B, cursor on 'all' (sector 3 of 5)"); step++; wait = 3; }
+            case 14 -> { leftClick(mc); say("left click (enter 'all')"); step++; wait = 3; }
+            case 15 -> { toSector(2, 5); say("'all' layer, cursor on sector 2 of 5 (all point)"); step++; wait = 3; }
+            case 16 -> { shot(mc, "ui1_wheel_all"); step++; wait = 3; }
+            case 17 -> { use(mc, false); step++; wait = 5; }
+            case 18 -> { look(mc, CrewP1bTest.tankAim); say("armed all, aiming at the tank"); step++; wait = 3; }
+            case 19 -> { use(mc, true); step++; wait = 2; }
+            case 20 -> { use(mc, false); say("pointed at the tank"); step++; wait = 500; }
+            case 21 -> { mc.player.getInventory().selected = 0; mc.getConnection().send(new net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket(0)); look(mc, mc.player.getEyePosition().add(0, 10, 3)); say("roster in hand, looking at the sky; client slot " + mc.player.getInventory().selected + " item " + mc.player.getMainHandItem()); step++; wait = 5; }
+            case 22 -> { use(mc, true); step++; wait = 10; }
+            case 23 -> { say("client using " + mc.player.isUsingItem() + " " + mc.player.getUseItem()); toSector(3, 4); say("roster wheel, cursor on sector 3 of 4 (all off)"); step++; wait = 3; }
+            case 24 -> { shot(mc, "ui1_wheel_roster"); step++; wait = 3; }
+            case 25 -> { use(mc, false); step++; wait = 300; }
+            case 26 -> { use(mc, true); say("roster tap (recruit)"); step++; wait = 2; }
+            case 27 -> { use(mc, false); step++; wait = 40; }
+            case 28 -> { say("DONE"); CrewP1bTest.wheelDone = true; step++; }
+            default -> { }
+        }
+    }
+}

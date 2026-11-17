@@ -1,0 +1,26 @@
+CREWP1B built truck at -1, -60, 0, ship 3
+CREWP1B CAP 1794913354936 侧门车（VS 船）：橡木侧门关着，车里一个驾驶座
+CREWP1B seat BlockPos{x=-28669952, y=-59, z=12290049}, hatches [BlockPos{x=-28669951, y=-59, z=12290050}]
+CREWP1B recruited 1 on the far side
+CREWP1B CAP 1794913355771 招募 3 名乘员，放在车的另一侧（直线会穿过车体）
+CREWP1B all aboard: 1
+CREWP1B CAP 1794913356934 下令全员上车：“К машине!” 车头前列队立正 → “По местам!” 抓扶手攀上车顶 → 坐舱口边滑入入座 → 关舱盖
+CREWP1B t=80 | 4158 (5.1,-60.0,-2.7)  st=2 run=in step 1/3 hp=20 ap=(1.5,3.5) nav=false tgt=8, -60, 8
+CREWP1B t=100 | 4158 (6.1,-60.0,3.7)  st=2 run=in step 1/3 hp=20 ap=(1.5,3.5) nav=false tgt=8, -60, 8
+CREWP1B t=120 | 4158 (1.4,-58.8,3.3)  st=5 run=in step 1/3 hp=20 ap=(1.5,3.5) nav=false tgt=8, -60, 8
+CREWP1B t=140 | 4158 (1.4,-59.0,3.3)  st=5 run=in step 1/3 hp=20 ap=(1.5,3.5) nav=false tgt=8, -60, 8
+CREWP1B t=160 | 4158 (1.5,-59.0,3.0)  st=5 run=in step 1/3 hp=20 ap=(1.5,3.5) nav=false tgt=8, -60, 8
+CREWP1B SEATED 1/1 after 5.0 s; hatches closed; health 20; timeouts in log: see latest.log
+CREWP1B CAP 1794913361857 1/1 坐下（5.0 s）。舱盖：都关着；生命：20
+CREWP1B t=180 | 4158 (0.5,-58.5,1.5) SEATED st=- run=- hp=20 ap=- nav=false tgt=8, -60, 8
+CREWP1B t=200 | 4158 (0.5,-58.5,1.5) SEATED st=- run=- hp=20 ap=- nav=false tgt=8, -60, 8
+CREWP1B t=220 | 4158 (0.5,-58.5,1.5) SEATED st=- run=- hp=20 ap=- nav=false tgt=8, -60, 8
+CREWP1B all off: 1
+CREWP1B CAP 1794913364844 下令全员下车：撑起探身 → 坐舱口边 → 跪起 → 关舱盖 → 蹲跳下车 → 车头前列队立正
+CREWP1B t=240 | 4158 (1.5,-59.0,1.5)  st=6 run=out step 2/3 hp=20 ap=- nav=false tgt=8, -60, 8
+CREWP1B t=260 | 4158 (2.8,-60.0,4.3)  st=8 run=- hp=20 ap=(6.5,1.5) nav=false tgt=8, -60, 8
+CREWP1B t=280 | 4158 (6.5,-60.0,1.5)  st=8 run=- hp=20 ap=(6.5,1.5) nav=false tgt=8, -60, 8
+CREWP1B t=300 | 4158 (6.5,-60.0,1.5)  st=8 run=- hp=20 ap=(6.5,1.5) nav=false tgt=8, -60, 8
+CREWP1B OUT after 4.3 s: orders left 0, seated 0, inWorld true, hatches closed, health 20, positions (6.5,-60.0,1.5)
+CREWP1B CAP 1794913369088 全员下车（4.3 s）：都在车外世界坐标=true；舱盖：都关着；生命：20
+CREWP1B END
