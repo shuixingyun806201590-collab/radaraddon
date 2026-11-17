@@ -27,6 +27,7 @@ public final class GiantImplClient {
         }
         if (shotIn > 0 && --shotIn == 0 && !cam.isEmpty())
             Screenshot.grab(mc.gameDirectory, "giant-" + cam + ".png", mc.getMainRenderTarget(), c -> GiantImplTest.say("shot " + cam));
+        if (Boolean.getBoolean("giant.probe")) GiantAngleProbe.tick(mc);
         if (GiantImplTest.finished && stopIn < 0) stopIn = 30;
         if (stopIn > 0 && --stopIn == 0) mc.stop();
     }

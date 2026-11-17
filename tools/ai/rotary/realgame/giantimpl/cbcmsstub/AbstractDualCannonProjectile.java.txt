@@ -1,17 +1,25 @@
 package com.cainiao1053.cbcmoreshells.munitions.dual_cannon;
 
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.entity.IEntityAdditionalSpawnData;
+import net.minecraftforge.network.NetworkHooks;
 
 /**
  * Container stand-in for CBCMS's standard-shell entity (same name / methods the giant cannon calls: shoot, setLifetime,
  * getLifetime). Flies with gravity 0.04 and drag 1% per tick; logs where it was fired and where it hit to giant-cbcms.log.
+ * Velocity reaches the client exactly, as CBC's AbstractCannonProjectile sends it (spawn data; no motion packets after, the
+ * entity type does not take velocity updates): the vanilla spawn / motion packets clip each axis to 3.9 blocks/tick, which
+ * drew a 30 deg shot at 8 blocks/tick nose-up at 45 deg and made its track jump (11-17).
  */
-public abstract class AbstractDualCannonProjectile extends Projectile {
+public abstract class AbstractDualCannonProjectile extends Projectile implements IEntityAdditionalSpawnData {
     int lifetime = 40, age;
     boolean logged;
 
@@ -29,6 +37,22 @@ public abstract class AbstractDualCannonProjectile extends Projectile {
 
     @Override
     protected void defineSynchedData() {
+    }
+
+    @Override
+    public Packet<ClientGamePacketListener> getAddEntityPacket() {
+        return NetworkHooks.getEntitySpawningPacket(this);
+    }
+
+    @Override
+    public void writeSpawnData(FriendlyByteBuf buf) {
+        Vec3 v = getDeltaMovement();
+        buf.writeDouble(v.x).writeDouble(v.y).writeDouble(v.z);
+    }
+
+    @Override
+    public void readSpawnData(FriendlyByteBuf buf) {
+        setDeltaMovement(buf.readDouble(), buf.readDouble(), buf.readDouble());
     }
 
     @Override

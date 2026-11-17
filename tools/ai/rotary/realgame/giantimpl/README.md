@@ -5,7 +5,7 @@
 ## 替身（只在容器里）
 | 替身 | 为什么 |
 |---|---|
-| `cbcmsstub/`：modid `cbcmoreshells`，三种钢单管炮管 + `normal_he_shell` | 1.20.1 没有带标准炮弹的 CBCMS 可下（Modrinth 只有 0.1.0）。替身的 ID、类名、我们调用的方法和真 CBCMS 一样：`DualCannonProjectileBlock.getAssociatedEntityType`、`getProjectile(Level, ItemStack)`、`AbstractDualCannonProjectile.setLifetime/getLifetime`。模型和贴图从 `CBCMS_JAR`（3.0.7）读，只放进测试 jar。飞行的弹把发射点、命中点写进 `giant-cbcms.log` |
+| `cbcmsstub/`：modid `cbcmoreshells`，三种钢单管炮管 + `normal_he_shell` | 1.20.1 没有带标准炮弹的 CBCMS 可下（Modrinth 只有 0.1.0）。替身的 ID、类名、我们调用的方法和真 CBCMS 一样：`DualCannonProjectileBlock.getAssociatedEntityType`、`getProjectile(Level, ItemStack)`、`AbstractDualCannonProjectile.setLifetime/getLifetime`。模型和贴图从 `CBCMS_JAR`（3.0.7）读，只放进测试 jar。飞行的弹把发射点、命中点写进 `giant-cbcms.log`。速度照 CBC 弹体那样在生成数据里精确发给客户端（原版包每轴截到 3.9 格/刻，仰 30° 的弹会画成 45°，11-17 修） |
 | `stubs/VS2ReflectionHelper` | 只留 `isLiveMinecraftLevel` |
 | `stubs/VsPhysics` | 没有 VS 船：`shipAt` 回 null，换算原样返回 |
 | `stubs/CbcMsDualCannonProbe` | 真类读 CBCMS 弹药属性；这里一律用默认初速 8 |
@@ -53,5 +53,6 @@ bash tools/ai/rotary/realgame/giantimpl/run.sh.txt     # Xvfb :97；GIANT_VIDEO=
 GIANT_RELOAD=1 bash tools/ai/rotary/realgame/giantimpl/run.sh.txt   # 接着读上一次存下的世界（R1）
 GIANT_MOUNT=1 bash tools/ai/rotary/realgame/giantimpl/run.sh.txt    # P2 CBC 火炮底座（M0–M7）
 GIANT_MOUNT=1 GIANT_RELOAD=1 bash tools/ai/rotary/realgame/giantimpl/run.sh.txt   # 接着读（R2）
+GIANT_MOUNT=1 GIANT_PROBE=1 bash tools/ai/rotary/realgame/giantimpl/run.sh.txt    # 另写 giant-angles.log：客户端画的炮管 / 弹头 / 航迹仰角
 ```
 运行时会把 `mods/` 里别的测试 jar（如 `giantshow.jar`）先挪开，跑完放回。跑的时候别改 `run.sh.txt`：bash 边跑边读脚本，改了收尾会出错（挪开的 jar 回不来、录像不收尾），要改先复制一份再跑。

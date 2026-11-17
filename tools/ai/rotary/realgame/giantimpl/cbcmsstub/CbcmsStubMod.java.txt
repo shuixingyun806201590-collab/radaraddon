@@ -32,7 +32,7 @@ public final class CbcmsStubMod {
     public static final RegistryObject<Block> HE = BLOCKS.register("normal_he_shell", () -> new StubShellBlock(p()));
     public static final RegistryObject<EntityType<StubShellProjectile>> SHELL_ENTITY = ENTITIES.register("normal_he_shell",
             () -> EntityType.Builder.<StubShellProjectile>of(StubShellProjectile::new, MobCategory.MISC).sized(.5f, .5f)
-                    .clientTrackingRange(16).updateInterval(1).build("normal_he_shell"));
+                    .clientTrackingRange(16).updateInterval(1).setShouldReceiveVelocityUpdates(false).build("normal_he_shell"));
 
     static {
         for (RegistryObject<Block> b : java.util.List.of(THIN, WIDE, LARGE, HE))

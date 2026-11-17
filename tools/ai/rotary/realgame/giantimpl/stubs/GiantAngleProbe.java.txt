@@ -1,0 +1,52 @@
+package com.yourname.radaraddon.cannon.giant;
+
+import com.simibubi.create.content.contraptions.AbstractContraptionEntity;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+import java.io.FileWriter;
+import java.io.PrintWriter;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * Diagnostic (-Dgiant.probe=true, mount scenario): per client tick, the elevation (deg) of the barrel as the client draws it
+ * (contraption transform), of each young round's velocity (what its renderer points it along) and of its actual track between
+ * client positions. Compare with the server's launch velocities in giant-cbcms.log. Writes giant-angles.log. Top-level class.
+ */
+public final class GiantAngleProbe {
+    static PrintWriter log;
+    static final Map<UUID, Vec3> LAST = new HashMap<>();
+
+    private GiantAngleProbe() {}
+
+    static double elev(Vec3 d) {
+        return Math.toDegrees(Math.atan2(d.y, Math.hypot(d.x, d.z)));
+    }
+
+    static void tick(Minecraft mc) {
+        if (!GiantImplTest.MOUNT) return;
+        try {
+            if (log == null) log = new PrintWriter(new FileWriter("giant-angles.log"), true);
+            AABB box = new AABB(GiantImplTest.O).inflate(96);
+            StringBuilder sb = new StringBuilder("t " + mc.level.getGameTime());
+            for (AbstractContraptionEntity e : mc.level.getEntitiesOfClass(AbstractContraptionEntity.class, box))
+                if (e.getContraption() instanceof MountedGiantContraption c && c.master() != null) {
+                    Vec3 o = Vec3.atCenterOf(c.masterLocal), f = new GiantFrame(c.masterLocal, c.master().layout().forward).forwardVec();
+                    sb.append(String.format(" barrel %.1f", elev(e.toGlobalVector(o.add(f), 1f).subtract(e.toGlobalVector(o, 1f)))));
+                }
+            for (Entity r : mc.level.getEntities((Entity) null, box, x -> x.getClass().getSimpleName().equals("StubShellProjectile"))) {
+                Vec3 prev = LAST.put(r.getUUID(), r.position());
+                if (r.tickCount > 4) continue;
+                sb.append(String.format(" | round age %d vel %.1f", r.tickCount, elev(r.getDeltaMovement())));
+                if (prev != null) sb.append(String.format(" track %.1f", elev(r.position().subtract(prev))));
+            }
+            log.println(sb);
+        } catch (Throwable t) {
+            if (log != null) log.println("probe error " + t);
+        }
+    }
+}
