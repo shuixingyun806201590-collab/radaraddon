@@ -35,4 +35,12 @@ public final class SoldierSense {
     /** SOLDIER-3: the peek the goal picked (SoldierDuel NONE / SHOULDER / WIDE), its spot reached, back at where it started. */
     public int peek;
     public boolean atPeek, atOrigin = true;
+    /** SOLDIER-4A: the squad's duck (SoldierThreats NONE / AIR / BLAST; NONE when this soldier is exempt or was hit directly). */
+    public int duck;
+    /** SOLDIER-4A: still flat after the blast; a ducking spot (roof / cover) is known, and reached. */
+    public boolean duckProne, duckSpot, atDuckSpot;
+    /** SOLDIER-4A #3: a squad mate is bounding while this one covers; own sighting of the target within 100 ticks (not a trade). */
+    public boolean overwatch, seenFresh;
+    /** SOLDIER-4A: a ray was taken for a shot this tick (SoldierPathBudget.ray): without it the trigger stays (no round spent). */
+    public boolean mayShoot = true;
 }

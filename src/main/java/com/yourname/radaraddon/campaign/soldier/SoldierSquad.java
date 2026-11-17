@@ -20,6 +20,33 @@ public final class SoldierSquad {
     /** SOLDIER-3: where and when a member last fell (its killer's spot): members close by trade it (SoldierDuel). */
     public double tradeX, tradeY, tradeZ;
     public long tradeAt = Long.MIN_VALUE / 2;
+    /** SOLDIER-4A: call-outs (SoldierShout rate), the squad's duck (SoldierThreats), the first contact of a fight. */
+    public long shoutLast = Long.MIN_VALUE / 2;
+    public final long[] shoutUrgent = SoldierShout.fresh();
+    public final SoldierDuck duck = new SoldierDuck();
+    /** SOLDIER-4A: ducking spots taken (x, z) under an aircraft, by the duck serial they belong to. */
+    public final java.util.List<double[]> duckTaken = new java.util.ArrayList<>();
+    public int duckTakenSerial = -1;
+
+    /** May the squad call this line now; if so records it. */
+    public boolean shout(int line, long now) {
+        if (!SoldierShout.allow(shoutLast, shoutUrgent, now, line)) return false;
+        shoutLast = SoldierShout.record(shoutLast, shoutUrgent, now, line);
+        return true;
+    }
+
+    /** First sighting after a quiet spell (SoldierShout.URGENT_GAP ticks without contact): call CONTACT. */
+    public boolean freshContact(long now) {
+        return now - lastContact > SoldierShout.URGENT_GAP;
+    }
+
+    /** SOLDIER-4A: claims a ducking spot at least SoldierThreats.SPREAD from the others of this duck; false when too close. */
+    public boolean takeDuckSpot(double x, double z) {
+        if (duckTakenSerial != duck.serial) { duckTaken.clear(); duckTakenSerial = duck.serial; }
+        for (double[] t : duckTaken) if (Math.hypot(t[0] - x, t[1] - z) < SoldierThreats.SPREAD) return false;
+        duckTaken.add(new double[]{x, z});
+        return true;
+    }
 
     /** The patrol point now, or null. */
     public double[] waypoint() {

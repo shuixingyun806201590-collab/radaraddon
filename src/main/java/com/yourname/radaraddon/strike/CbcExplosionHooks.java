@@ -49,6 +49,7 @@ public final class CbcExplosionHooks {
         StrikeZoneOps.suppressExplosionBlocks(level, explosion);
         com.yourname.radaraddon.vehicle.wheel.TrackExplosionGuard.filter(level, explosion.getToBlow());
         MagazineDamageHandler.onCbcExplosionCalculated(level, explosion);
+        com.yourname.radaraddon.campaign.soldier.SoldierThreatEvents.blast(level, explosion);   // SOLDIER-4A: soldiers duck (no Detonate here)
         // 战役部件：Forge 路径由 CampaignProtection.explode 处理，这里只补没发 Detonate 的 CBC。
         if (level instanceof net.minecraft.server.level.ServerLevel sl) {
             try {

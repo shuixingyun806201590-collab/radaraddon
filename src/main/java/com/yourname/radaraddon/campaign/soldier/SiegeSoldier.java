@@ -27,6 +27,8 @@ import net.minecraft.world.level.pathfinder.BlockPathTypes;
 public final class SiegeSoldier extends PathfinderMob {
     static final EntityDataAccessor<Byte> DATA_KIND = SynchedEntityData.defineId(SiegeSoldier.class, EntityDataSerializers.BYTE);
     static final EntityDataAccessor<Byte> DATA_POSE = SynchedEntityData.defineId(SiegeSoldier.class, EntityDataSerializers.BYTE);
+    /** SOLDIER-4A: the last call-out (SoldierShout.encode: line << 24 | tick); appended after the others, 0 = none. */
+    static final EntityDataAccessor<Integer> DATA_SHOUT = SynchedEntityData.defineId(SiegeSoldier.class, EntityDataSerializers.INT);
     /** Ticks after a hit that the brain counts as "under fire". */
     static final int HURT_MEMORY = 40;
 
@@ -37,6 +39,8 @@ public final class SiegeSoldier extends PathfinderMob {
     double goalX, goalZ;
     boolean hasGoal;
     int lastHurt = -1000;
+    /** SOLDIER-4A: last hit that was not a blast (a soldier hit directly leaves a duck and fights). */
+    int lastDirectHit = -1000;
     /** Client: pose clock for the renderer (SoldierPose.frame). */
     int clientPose, clientBefore;
     int clientChanged;
@@ -71,6 +75,7 @@ public final class SiegeSoldier extends PathfinderMob {
         super.defineSynchedData();
         entityData.define(DATA_KIND, (byte) SoldierKind.RIFLE);
         entityData.define(DATA_POSE, (byte) SoldierPose.HOLD);
+        entityData.define(DATA_SHOUT, 0);
     }
 
     @Override
@@ -94,6 +99,27 @@ public final class SiegeSoldier extends PathfinderMob {
     void setSoldierPose(int pose) {
         byte b = (byte) SoldierPose.clamp(pose);
         if (entityData.get(DATA_POSE) != b) entityData.set(DATA_POSE, b);
+    }
+
+    /** SOLDIER-4A: says a line (server; the squad's rate is checked by the caller). Debug log behind -Dradaraddon.soldier.debug=true. */
+    void shout(int line, long now) {
+        entityData.set(DATA_SHOUT, SoldierShout.encode(line, now));
+        if (DEBUG) com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[Soldier] shout {} by {} town {} squad {}", SoldierShout.KEYS[SoldierShout.clamp(line)], getId(), town, squad);
+        net.minecraft.sounds.SoundEvent sound = line == SoldierShout.CONTACT || line == SoldierShout.SUPPRESS || line == SoldierShout.FLANK
+                ? net.minecraft.sounds.SoundEvents.ARMOR_EQUIP_GENERIC
+                : line == SoldierShout.DRONE || line == SoldierShout.ARTY ? net.minecraft.sounds.SoundEvents.NOTE_BLOCK_HAT.value() : null;
+        if (sound != null) level().playSound(null, getX(), getEyeY(), getZ(), sound, net.minecraft.sounds.SoundSource.HOSTILE, 0.6f, 1.0f);
+    }
+
+    static final boolean DEBUG = Boolean.getBoolean("radaraddon.soldier.debug");
+
+    /** Client: the current call-out code (renderer). */
+    public int shoutCode() {
+        return entityData.get(DATA_SHOUT);
+    }
+
+    boolean hitDirectlySince(int ticks) {
+        return tickCount - lastDirectHit < ticks;
     }
 
     public int town() {
@@ -142,6 +168,7 @@ public final class SiegeSoldier extends PathfinderMob {
         if (friendly(source)) return false;
         boolean hit = super.hurt(source, amount);
         if (hit) lastHurt = tickCount;
+        if (hit && !source.is(net.minecraft.tags.DamageTypeTags.IS_EXPLOSION)) lastDirectHit = tickCount;
         return hit;
     }
 

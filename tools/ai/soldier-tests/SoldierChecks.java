@@ -40,6 +40,7 @@ public final class SoldierChecks {
         if (only.isEmpty() || only.contains("soldier2")) soldier2();
         if (only.isEmpty() || only.contains("soldier2b")) soldier2b();
         if (only.isEmpty() || only.contains("soldier3")) soldier3();
+        if (only.isEmpty() || only.contains("soldier4a")) soldier4a();
         System.out.println("soldier checks: " + pass + " passed, " + fail + " failed");
         System.exit(fail == 0 ? 0 : 1);
     }
@@ -661,7 +662,7 @@ public final class SoldierChecks {
         check(b.state == SoldierBrain.ENGAGE, "brain: holds while the other team moves");
         sn.mayMove = true;
         b.step(sn, rng);
-        check(b.state == SoldierBrain.ADVANCE && b.go == SoldierBrain.GO_TACTIC && b.pose == SoldierPose.WALK, "brain: moves up on its team's turn");
+        check(b.state == SoldierBrain.ADVANCE && b.go == SoldierBrain.GO_TACTIC && b.pose == SoldierPose.RUSH, "brain: moves up on its team's turn (SOLDIER-4A: rushing)");
         int adv = 0;
         while (b.state == SoldierBrain.ADVANCE && adv < 200) { b.step(sn, rng); adv++; }
         check(adv <= SoldierBrain.ADVANCE_RUN && b.state == SoldierBrain.ENGAGE, "brain: a move up is short, then it fights again (" + adv + ")");
@@ -1005,5 +1006,198 @@ public final class SoldierChecks {
         String goal = src("campaign/soldier/SoldierBrainGoal.java");
         check(goal.contains("SoldierPathBudget.take(") && goal.contains("SoldierPathBudget.asleep("), "contract: path budget and sleep used");
         check(goal.contains("CampaignGepardGun.friendlyInLine") && goal.contains("soldierInLine"), "contract: holds fire over friendlies (soldiers and campaign hulls)");
+    }
+
+    // ---------------- SOLDIER-4A: call-outs, new poses, ducking (aircraft / blast), rifle suppression, ray budget ----------------
+
+    static void soldier4a() {
+        // regression (fails on the old code: clamp knew 0-3 only)
+        check(SoldierPose.clamp(7) == 7 && SoldierPose.clamp(10) == 10 && SoldierPose.clamp(11) == SoldierPose.HOLD, "4a: clamp keeps the new poses");
+        // fallback and flat
+        check(SoldierPose.fallback(SoldierPose.SIGNAL) == SoldierPose.AIM && SoldierPose.fallback(SoldierPose.THROW) == SoldierPose.AIM, "4a: sign / throw fall back to aim");
+        check(SoldierPose.fallback(SoldierPose.CROUCH) == SoldierPose.WALK && SoldierPose.fallback(SoldierPose.RUSH) == SoldierPose.WALK
+                && SoldierPose.fallback(SoldierPose.DRAG) == SoldierPose.WALK, "4a: crouch / rush / drag fall back to walk");
+        check(SoldierPose.fallback(SoldierPose.PRONE) == SoldierPose.HOLD && SoldierPose.fallback(SoldierPose.DOWNED) == SoldierPose.HOLD
+                && SoldierPose.flat(SoldierPose.PRONE) && SoldierPose.flat(SoldierPose.DOWNED) && !SoldierPose.flat(SoldierPose.CROUCH), "4a: prone / downed fall back to hold, laid flat");
+        for (int p = 0; p <= 3; p++) check(SoldierPose.fallback(p) == p, "4a: delivered pose " + p + " maps to itself");
+        // clip lengths
+        check(SoldierPose.frame(SoldierPose.SIGNAL, 0, 100, 0, 0)[1] == SoldierPose.SIGNAL_LEN && SoldierPose.SIGNAL_LEN == 20, "4a: sign plays once (20)");
+        check(SoldierPose.frame(SoldierPose.THROW, 0, 100, 0, 0)[1] == SoldierPose.THROW_LEN && SoldierPose.THROW_LEN == 18, "4a: throw plays once (18)");
+        check(SoldierPose.frame(SoldierPose.PRONE, 0, 5, 0, 0)[1] == 5 && SoldierPose.frame(SoldierPose.PRONE, 0, 500, 0, 0)[1] == SoldierPose.PRONE_DROP, "4a: prone drops then holds its last frame");
+        check(SoldierPose.frame(SoldierPose.CROUCH, 0, 9, 0, 3.3f, true)[1] == 0, "4a: a still crouch holds frame 0");
+        float c1 = SoldierPose.frame(SoldierPose.CROUCH, 0, 9, 0, SoldierPose.STRIDE * 0.5f, false)[1];
+        float r1 = SoldierPose.frame(SoldierPose.RUSH, 0, 9, 0, SoldierPose.STRIDE * 0.5f, false)[1];
+        float d1 = SoldierPose.frame(SoldierPose.DRAG, 0, 9, 0, SoldierPose.STRIDE * 0.5f, false)[1];
+        check(Math.abs(c1 - 8) < 1e-3 && Math.abs(r1 - 5) < 1e-3 && Math.abs(d1 - 10) < 1e-3, "4a: crouch 16 / rush 10 / drag 20 per stride");
+        check(SoldierPose.frame(SoldierPose.AIM, SoldierPose.SIGNAL, 1, 0, 0)[1] == SoldierPose.SHOULDERED, "4a: back to aim from a sign: already shouldered");
+        check(SoldierKind.model(SoldierKind.RIFLE, SoldierPose.PRONE).equals("soldier_rifle_prone")
+                && SoldierKind.model(SoldierKind.RPG, SoldierPose.SIGNAL).equals("soldier_rpg_signal"), "4a: new pose model names (4F)");
+
+        // call-out rate
+        long[] u = SoldierShout.fresh();
+        long last = Long.MIN_VALUE / 2;
+        check(SoldierShout.allow(last, u, 1000, SoldierShout.CONTACT), "4a: first call allowed");
+        last = SoldierShout.record(last, u, 1000, SoldierShout.CONTACT);
+        check(!SoldierShout.allow(last, u, 1059, SoldierShout.RELOAD) && SoldierShout.allow(last, u, 1060, SoldierShout.RELOAD), "4a: one ordinary call a squad per 60 ticks");
+        check(SoldierShout.allow(last, u, 1001, SoldierShout.COVERING) && SoldierShout.allow(last, u, 1001, SoldierShout.IN_POSITION), "4a: replies never held back");
+        check(SoldierShout.record(last, u, 1001, SoldierShout.COVERING) == last, "4a: a reply does not move the squad clock");
+        check(SoldierShout.allow(last, u, 1001, SoldierShout.MAN_DOWN), "4a: man down skips the 60-tick gap");
+        last = SoldierShout.record(last, u, 1001, SoldierShout.MAN_DOWN);
+        check(!SoldierShout.allow(last, u, 1200, SoldierShout.MAN_DOWN) && SoldierShout.allow(last, u, 1201, SoldierShout.MAN_DOWN), "4a: man down at most once per 200 ticks");
+        check(SoldierShout.allow(last, u, 1002, SoldierShout.ARTY) && SoldierShout.allow(last, u, 1002, SoldierShout.DRONE), "4a: each urgent line on its own clock");
+        check(!SoldierShout.allow(last, u, 5000, SoldierShout.NONE), "4a: line 0 is never called");
+        // encoding, display window, wrap, client lag
+        int code = SoldierShout.encode(SoldierShout.FLANK, 123456789L);
+        check(SoldierShout.line(code) == SoldierShout.FLANK, "4a: encode / decode the line");
+        check(SoldierShout.showing(code, 123456789L) && SoldierShout.showing(code, 123456789L + 39) && !SoldierShout.showing(code, 123456789L + 40), "4a: shown 40 ticks");
+        check(SoldierShout.showing(code, 123456789L - 5) && !SoldierShout.showing(code, 123456789L - 11), "4a: client 5 ticks behind still shows; 11 does not");
+        long wrapAt = (1L << 24) * 7 - 3;
+        int w = SoldierShout.encode(SoldierShout.ARTY, wrapAt);
+        check(SoldierShout.showing(w, wrapAt + 10) && SoldierShout.age(w, wrapAt + 10) == 10, "4a: 24-bit wrap");
+        check(!SoldierShout.showing(0, 0) && !SoldierShout.showing(SoldierShout.encode(SoldierShout.NONE, 50), 50), "4a: line 0 not drawn");
+        check(SoldierShout.key(SoldierShout.MAN_DOWN).equals("radaraddon.soldier.shout.man_down"), "4a: translation key");
+
+        // blast rule (3-D)
+        check(SoldierThreats.blastHits(24, 0, 0) && !SoldierThreats.blastHits(25, 0, 0), "4a: blast 24 hits, 25 does not");
+        check(!SoldierThreats.blastHits(0, 30, 0), "4a: an air burst 30 overhead does not");
+        // aircraft rule
+        check(SoldierThreats.airQualifies(48, 6, false) && SoldierThreats.airQualifies(10, 39, false), "4a: low close aircraft qualifies");
+        check(!SoldierThreats.airQualifies(49, 20, false) && !SoldierThreats.airQualifies(10, 5, false) && !SoldierThreats.airQualifies(10, 40, false)
+                && !SoldierThreats.airQualifies(10, 20, true), "4a: far / parked / high / campaign-own do not");
+        // duck: blast idempotent, cap, aircraft cooldown, blast overrides aircraft
+        SoldierDuck d = new SoldierDuck();
+        check(d.blast(100, 1, 2, 3) && d.kind == SoldierThreats.BLAST && d.until == 100 + SoldierThreats.BLAST_HOLD, "4a: blast starts a duck");
+        long u1 = d.until;
+        check(!d.blast(100, 9, 9, 9) && d.until == u1 && d.x == 1, "4a: the same blast twice changes nothing");
+        d.blast(200, 0, 0, 0);
+        check(d.until == 340, "4a: a later blast extends");
+        for (long t = 210; t < 500; t += 10) d.blast(t, 0, 0, 0);
+        check(d.until == 100 + SoldierThreats.MAX, "4a: never past 400 from the first");
+        check(d.blast(500, 7, 0, 0) && d.x == 7, "4a: after it ran out a blast starts a new duck");
+        SoldierDuck a = new SoldierDuck();
+        check(a.air(1000) && a.kind == SoldierThreats.AIR, "4a: aircraft starts a duck");
+        for (long t = 1020; t < 1400; t += 20) a.air(t);
+        check(a.until == 1000 + SoldierThreats.MAX, "4a: aircraft duck capped at 400");
+        a.expire(1400);
+        check(!a.air(1420) && !a.air(1799) && a.air(1800), "4a: aircraft cool-down 400 after the duck");
+        SoldierDuck b2 = new SoldierDuck();
+        b2.air(10);
+        check(b2.blast(20, 0, 0, 0) && b2.kind == SoldierThreats.BLAST, "4a: a blast takes over an aircraft duck");
+        check(!b2.air(30) && b2.kind == SoldierThreats.BLAST, "4a: an aircraft does not replace a blast duck");
+        Random rng = new Random(4);
+        for (int i = 0; i < 200; i++) { int pr = SoldierThreats.prone(rng); check(pr >= 40 && pr <= 80, "4a: prone 40-80"); }
+
+        // brain: duck order and return fire
+        SoldierBrain br = new SoldierBrain(SoldierKind.RIFLE);
+        SoldierSense sn = new SoldierSense();
+        sn.duck = SoldierThreats.BLAST;
+        sn.duckProne = true;
+        br.step(sn, rng);
+        check(br.state == SoldierBrain.DUCK && br.pose == SoldierPose.PRONE && br.go == SoldierBrain.GO_NONE && br.stateName().equals("duck"), "4a: blast: flat");
+        sn.yieldTank = true;
+        br.step(sn, rng);
+        check(br.state == SoldierBrain.YIELD, "4a: yield > duck");
+        sn.yieldTank = false;
+        br.gun.reload();
+        br.step(sn, rng);
+        check(br.state == SoldierBrain.DUCK, "4a: duck > reload (reload runs on meanwhile)");
+        sn.target = true;
+        br.step(sn, rng);
+        check(br.state == SoldierBrain.RELOAD, "4a: target in sight while reloading -> normal choice (reload)");
+        SoldierBrain br2 = new SoldierBrain(SoldierKind.RIFLE);
+        SoldierSense s2 = new SoldierSense();
+        s2.duck = SoldierThreats.AIR;
+        s2.target = true;
+        br2.step(s2, rng);
+        check(br2.state == SoldierBrain.ENGAGE, "4a: target in sight under an aircraft -> fights on");
+        s2.target = false;
+        s2.duckSpot = true;
+        br2.step(s2, rng);
+        check(br2.state == SoldierBrain.DUCK && br2.go == SoldierBrain.GO_DUCK && br2.pose == SoldierPose.CROUCH, "4a: aircraft: crouch-walks to a roof");
+        s2.atDuckSpot = true;
+        br2.step(s2, rng);
+        check(br2.go == SoldierBrain.GO_NONE && br2.pose == SoldierPose.CROUCH && !br2.fire, "4a: under the roof: still, no fire");
+        SoldierBrain br3 = new SoldierBrain(SoldierKind.RIFLE);
+        SoldierSense s3 = new SoldierSense();
+        s3.duck = SoldierThreats.BLAST;
+        s3.duckSpot = true;
+        br3.step(s3, rng);
+        check(br3.state == SoldierBrain.DUCK && br3.go == SoldierBrain.GO_DUCK && br3.pose == SoldierPose.RUSH, "4a: after the blast: runs to cover");
+
+        // rifle suppression #3: only with all conditions; 3 rounds per 30 ticks
+        int[] fired = suppress(true, true, true, SoldierKind.RIFLE, 90);
+        check(fired[0] == 9, "4a: rifle suppression 3 rounds every 30 ticks (got " + fired[0] + " in 90)");
+        check(fired[1] == 1, "4a: suppression start reported once");
+        check(suppress(false, true, true, SoldierKind.RIFLE, 90)[0] == 0, "4a: no suppression when nobody bounds");
+        check(suppress(true, false, true, SoldierKind.RIFLE, 90)[0] == 0, "4a: no suppression on a stale / traded sighting");
+        check(suppress(true, true, false, SoldierKind.RIFLE, 90)[0] == 0, "4a: no suppression with the weapon down");
+        check(suppress(true, true, true, SoldierKind.SNIPER, 90)[0] == 0, "4a: riflemen only");
+
+        // no "shock": a squad mate falling changes no fire interval (user 11-17)
+        check(SoldierKind.INTERVAL[SoldierKind.RIFLE] == 2 && SoldierKind.PAUSE[SoldierKind.RIFLE][0] > 0, "4a: fire intervals unchanged");
+
+        // ray budget: all or none; a refused shot spends nothing
+        SoldierPathBudget.clear();
+        check(SoldierPathBudget.ray(5000, SoldierPathBudget.RAYS_PER_TICK - 2) && !SoldierPathBudget.ray(5000, 3) && SoldierPathBudget.ray(5000, 2)
+                && !SoldierPathBudget.ray(5000, 1), "4a: rays all or none per tick");
+        check(SoldierPathBudget.ray(5001, 1), "4a: next tick rays again");
+        SoldierBrain br4 = new SoldierBrain(SoldierKind.RIFLE);
+        SoldierSense s4 = new SoldierSense();
+        s4.target = true;
+        for (int k = 0; k < 80 && br4.gun.fired == 0; k++) { s4.mayShoot = false; br4.step(s4, rng); }
+        int rounds = br4.gun.rounds;
+        check(br4.gun.fired == 0 && rounds == SoldierKind.MAGAZINE[SoldierKind.RIFLE] && br4.gun.ready(), "4a: no ray: no shot, no round spent, still ready");
+        s4.mayShoot = true;
+        br4.step(s4, rng);
+        check(br4.fire && br4.gun.fired == 1, "4a: ray back: fires");
+
+        // roof search: nearest covered cell, spread from a taken spot
+        Set<String> walls = new HashSet<>();
+        SoldierGround open = grid(walls);
+        SoldierGround roofed = new SoldierGround() {
+            public boolean solid(int x, int y, int z) { return open.solid(x, y, z); }
+            public boolean standable(int x, int y, int z) { return open.standable(x, y, z); }
+            public boolean open(int x, int y, int z) { return !(x >= 3 && x <= 9 && z == 0); }
+        };
+        int[] used = new int[1];
+        int[] r = SoldierRoof.find(roofed, 0, 1, 0, 64, (x, z) -> true, used);
+        check(r != null && r[0] == 3 && r[2] == 0 && used[0] <= 64, "4a: nearest roofed cell");
+        int[] r2 = SoldierRoof.find(roofed, 4, 1, 0, 64, (x, z) -> Math.abs(x - 3) >= 5, used);
+        check(r2 != null && r2[0] >= 8, "4a: a squad mate's spot pushes the next one >= 5 away");
+        SoldierGround sky = new SoldierGround() {
+            public boolean solid(int x, int y, int z) { return open.solid(x, y, z); }
+            public boolean standable(int x, int y, int z) { return open.standable(x, y, z); }
+            public boolean open(int x, int y, int z) { return true; }
+        };
+        check(SoldierRoof.find(sky, 0, 1, 0, 64, (x, z) -> true, used) == null && used[0] == 64, "4a: no roof within the budget: none, budget used");
+        SoldierSquad q = new SoldierSquad(1, 0, 0, 0, 0);
+        q.duck.air(10);
+        check(q.takeDuckSpot(0, 0) && !q.takeDuckSpot(3, 3) && q.takeDuckSpot(5, 0), "4a: duck spots 5 apart");
+        q.duck.expire(10_000);
+        q.duck.air(10_000);
+        check(q.takeDuckSpot(1, 1), "4a: a new duck clears the claims");
+        check(q.shout(SoldierShout.CONTACT, 100) && !q.shout(SoldierShout.RELOAD, 120) && q.shout(SoldierShout.COVERING, 121), "4a: squad call rate");
+        q.lastContact = 0;
+        check(q.freshContact(201) && !q.freshContact(200), "4a: contact call after 200 quiet ticks");
+    }
+
+    /** Ticks a rifleman through a lost target with the given conditions; {rounds fired, suppression starts}. */
+    static int[] suppress(boolean overwatch, boolean fresh, boolean raised, int kind, int ticks) {
+        Random rng = new Random(9);
+        SoldierBrain b = new SoldierBrain(kind);
+        SoldierSense s = new SoldierSense();
+        s.target = true;
+        for (int k = 0; k < SoldierKind.RAISE + 2; k++) b.step(s, rng);
+        if (!raised) b.gun.reload();
+        while (b.gun.reloading() && raised) b.step(s, rng);
+        int before = b.gun.fired, starts = 0;
+        s.target = false;
+        s.overwatch = overwatch;
+        s.seenFresh = fresh;
+        for (int k = 0; k < ticks; k++) {
+            b.step(s, rng);
+            if (b.suppressStart) starts++;
+        }
+        return new int[]{b.gun.fired - before, starts};
     }
 }
