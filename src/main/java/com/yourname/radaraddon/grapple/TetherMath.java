@@ -23,8 +23,12 @@ public final class TetherMath {
 	public static final double OMEGA_MAX = 2.0 * Math.PI, OMEGA_DT_MAX = 0.3;
 	/** Most acceleration the rope gives the lighter end (in g); A3 sets the final value. */
 	public static final double A_MAX_G = 1.0;
-	/** Winch: stop length (m), top / least reel speed (m/s), slow-down gain (1/s), ramp-up (m/s^2). */
-	public static final double L_MIN = 6.0, RATE_MAX = 2.0, RATE_MIN = 0.1, K_SLOW = 0.25, RATE_ACCEL = 1.0;
+	/**
+	 * Winch: stop length (m), top / least reel speed (m/s), slow-down gain (1/s), ramp-up (m/s^2). K_SLOW &lt;= 1/tau of the
+	 * water drag: real VS 2.3 (A3, a 28.8 t plank hull coasting) gave tau 3.85 s from 1.8 m/s and 5.4 s from 0.3 m/s (the
+	 * drag is not linear), so 0.18; the slow-down starts 2/0.18 = 11 blocks before the stop.
+	 */
+	public static final double L_MIN = 6.0, RATE_MAX = 2.0, RATE_MIN = 0.1, K_SLOW = 0.18, RATE_ACCEL = 1.0;
 	/** A physics report older than this pauses the winch (ns). */
 	public static final long REPORT_STALE_NANOS = 250_000_000L;
 	/** The rope length published by the main thread is extrapolated at most this far (s). */

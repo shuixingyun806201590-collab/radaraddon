@@ -196,8 +196,10 @@ public class GrappleHarness {
         ok(Math.abs(TetherMath.tcap(100e3, 1e4, 1) - 1e4 * G) < 1e-6 && TetherMath.tcap(100e3, 1e9, 4) == 100e3
            && Math.abs(TetherMath.tcap(400e3, 1e4, 4) - 1e4 * G / 4) < 1e-6 && TetherMath.tcap(100e3, Double.POSITIVE_INFINITY, 2) == 100e3,
            "Tcap = min(Tmax, A_MAX*m_light/n): the level is not shared, the mass bound is");
-        ok(TetherMath.rate(14) == 2.0 && TetherMath.rate(30) == 2.0 && Math.abs(TetherMath.rate(10) - 1.0) < 1e-12 && TetherMath.rate(6.2) == 0.1,
-           "A1-9 winch slows over the last 8 blocks (2 at 14, 1 at 10, 0.1 near 6)");
+        double kS = TetherMath.K_SLOW, full = TetherMath.L_MIN + TetherMath.RATE_MAX / kS;
+        ok(TetherMath.rate(full + 1e-9) == 2.0 && TetherMath.rate(30) == 2.0 && Math.abs(TetherMath.rate(TetherMath.L_MIN + 1.0 / kS) - 1.0) < 1e-12
+           && TetherMath.rate(6.2) == 0.1 && TetherMath.rate(full - 1) < 2.0 && kS <= 1 / 5.4 + 1e-9,
+           "A1-9 winch slows over the last 2/K_SLOW blocks (2 there, 1 at 1/K_SLOW, 0.1 near 6); K_SLOW <= 1/5.4 s (A3 water drag)");
         ok(TetherMath.reelSpeed(0, 40, false) == TetherMath.RATE_ACCEL * TetherMath.TICK && TetherMath.reelSpeed(2, 40, true) == 0
            && TetherMath.reelSpeed(1.99, 40, false) == 2.0 && TetherMath.reelSpeed(2, 6, false) == 0, "winch ramps up, stops when paused or at 6");
         ok(TetherMath.payingOut(21, 20) && !TetherMath.payingOut(19.95, 20) && !TetherMath.payingOut(Double.NaN, 20), "paying out = slip longer than the rope");
