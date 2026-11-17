@@ -218,7 +218,10 @@ public final class GrappleTethers {
 		long ns = System.nanoTime() - t0;
 		t.mainNsSum += ns;
 		t.mainNsMax = Math.max(t.mainNsMax, ns);
-		if (t.mainCount >= 20) t.mainNsMaxWarm = Math.max(t.mainNsMaxWarm, ns);
+		if (t.mainCount >= 20) {
+			t.mainNsMaxWarm = Math.max(t.mainNsMaxWarm, ns);
+			if (ns > 200_000L) t.mainOver200us++;
+		}
 		t.mainCount++;
 		if (t.log) log(t, rep, sa, sb, gameTime);
 	}

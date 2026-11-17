@@ -28,7 +28,7 @@ public final class GrappleTether {
 	public boolean wasFixedA, wasFixedB;
 	public boolean log;
 	/** Main-thread cost (ns) and the physics step's cost (µs) seen in reports: sums, counts, maxima (warm = after the rope's first 20 ticks: class loading / JIT). */
-	public long mainNsSum, mainNsMax, mainNsMaxWarm, mainCount;
+	public long mainNsSum, mainNsMax, mainNsMaxWarm, mainCount, mainOver200us;
 	public double physUsSum, physUsMax;
 	public long physCount, lastReportNanos;
 
