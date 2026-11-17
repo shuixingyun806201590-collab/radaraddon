@@ -223,42 +223,6 @@
   },
   {
    "when": {
-    "north": "false",
-    "up": "false"
-   },
-   "apply": {
-    "model": "radaraddon:block/rotary_ammo_box/band_north"
-   }
-  },
-  {
-   "when": {
-    "south": "false",
-    "up": "false"
-   },
-   "apply": {
-    "model": "radaraddon:block/rotary_ammo_box/band_south"
-   }
-  },
-  {
-   "when": {
-    "east": "false",
-    "up": "false"
-   },
-   "apply": {
-    "model": "radaraddon:block/rotary_ammo_box/band_east"
-   }
-  },
-  {
-   "when": {
-    "west": "false",
-    "up": "false"
-   },
-   "apply": {
-    "model": "radaraddon:block/rotary_ammo_box/band_west"
-   }
-  },
-  {
-   "when": {
     "port": "true"
    },
    "apply": {
