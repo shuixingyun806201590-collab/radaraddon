@@ -2,6 +2,7 @@ import com.yourname.radaraddon.airc.AircBox;
 import com.yourname.radaraddon.airc.AircForce;
 import com.yourname.radaraddon.airc.AircGrid;
 import com.yourname.radaraddon.airc.AircHydro;
+import com.yourname.radaraddon.airc.AircLift;
 import com.yourname.radaraddon.airc.AircPose;
 import com.yourname.radaraddon.airc.AircSegmenter;
 import com.yourname.radaraddon.airc.AircTopology;
@@ -88,6 +89,13 @@ public final class AircBench {
 
 	/** The same; without the displaced volume it is the water weight alone (what a physics step runs when the buoyancy is left to the game). */
 	static double[] hydro(AircTopology t, double[] water, double draft, double heelDeg, int calls, boolean displaced) {
+		return hydro(t, water, draft, heelDeg, calls, displaced, 0);
+	}
+
+	/** The same; lift 1: with the chambers' lift after the water weight, as a tick of the game runs the two (given the levels, reckoned anew only when the pose or the water has changed enough); 2: the lift at every call, solving the levels itself; 3: at every call, given the levels and every pool's own water. */
+	static double[] hydro(AircTopology t, double[] water, double draft, double heelDeg, int calls, boolean displaced, int lift) {
+		AircLift up = new AircLift();
+		double[] each = new double[4 * t.pools()];
 		AircForce f = new AircForce();
 		double[] level = new double[t.pools()];
 		long[] ns = new long[calls];
@@ -99,9 +107,12 @@ public final class AircBench {
 				AircPose p = AircPose.ofAngles(heel, trim, 0, cx, cy, cz, 0.2 * Math.sin(i * 0.011));
 				long a = System.nanoTime();
 				if (displaced) AircHydro.buoyancy(t, p, f);
-				if (water != null) AircHydro.floodWeight(t, water, p, level, f);
+				if (water != null) AircHydro.floodWeight(t, water, p, level, f, lift == 0 ? null : each);
+				if (lift == 1) up.update(t, water, p, level, each, f.waterVol);
+				else if (lift == 2) up.of(t, water, p);
+				else if (lift == 3) up.of(t, water, p, level, each);
 				ns[i] = System.nanoTime() - a;
-				sink += f.dispVol + f.waterMx;
+				sink += f.dispVol + f.waterMx + up.vol;
 			}
 		}
 		if (Double.isNaN(sink)) throw new IllegalStateException("NaN in the hydrostatics");
@@ -154,7 +165,7 @@ public final class AircBench {
 				+ between + "; to the sea " + ext + ", area " + extArea + "), envelope boxes " + t.envelope.length + ", tree nodes " + t.bvh.nodeCount());
 		System.out.printf("%s: segmentation %.2f ms (making the job included) in %d steps of %d cells, the longest step %.3f ms (stage %d); making a list as long as the grid, the longest %.3f ms%n", name, seg[0] / 1.0e6,
 				seg[2], STEP, seg[1] / 1.0e6, seg[3], seg[7] / 1.0e6);
-		double worstIntact = 0, worstWet = 0;
+		double worstIntact = 0, worstWet = 0, worstLift = 0;
 		for (double heel : new double[]{0, 10, 30}) {
 			double[] intact = hydro(t, null, draft, heel, 60000);
 			worstIntact = Math.max(worstIntact, intact[0]);
@@ -170,7 +181,25 @@ public final class AircBench {
 				double[] alone = hydro(t, water, draft, heel, 60000, false);
 				worstWet = Math.max(worstWet, alone[0]);
 				System.out.printf("%s: water weight alone, %d pools half full, heel %2.0f deg: mean %.2f us, p99 %.2f us%n", name, (int) alone[3], heel, alone[0] / 1000, alone[1] / 1000);
+				double[] both = hydro(t, water, draft, heel, 60000, false, 1), twice = hydro(t, water, draft, heel, 60000, false, 2), each = hydro(t, water, draft, heel, 60000, false, 3);
+				worstLift = Math.max(worstLift, both[0]);
+				System.out.printf("%s: water weight and the chambers' lift, %d pools half full, heel %2.0f deg: mean %.2f us, p99 %.2f us (the lift reckoned at every call: mean %.2f us; and solving the levels again: mean %.2f us)%n", name, (int) both[3], heel, both[0] / 1000, both[1] / 1000, each[0] / 1000, twice[0] / 1000);
 			}
+		}
+		// The two side by side on a machine whose speed wanders (a shared one's does, by a third from one minute to the next:
+		// the same code's mean above moves by more than the lift costs): ten rounds each, taken in turns, 6000 calls a round;
+		// the best and the middle round of each. Printed, not a budget: what the lift adds is the difference.
+		{
+			double[] water = halfFull(t, 64);
+			double[] alone = new double[10], with = new double[10];
+			for (int r = 0; r < 10; r++) {
+				alone[r] = hydro(t, water, draft, 0, 6000, false, 0)[0];
+				with[r] = hydro(t, water, draft, 0, 6000, false, 1)[0];
+			}
+			Arrays.sort(alone);
+			Arrays.sort(with);
+			System.out.printf("%s: in turns, ten rounds each, heel 0: water weight alone best %.2f us, middle %.2f us; with the chambers' lift best %.2f us, middle %.2f us%n", name, alone[0] / 1000, alone[5] / 1000, with[0] / 1000,
+					with[5] / 1000);
 		}
 		long alloc = allocated(t, halfFull(t, 64));
 		System.out.println(name + ": 20000 evaluations allocated " + alloc + " bytes");
@@ -183,6 +212,7 @@ public final class AircBench {
 			budget(seg[1] <= 500_000L, name + " no segmentation step of " + STEP + " cells over 0.5 ms (the " + LIST_CALLS + " calls that make the job's lists apart)");
 			budget(worstIntact <= 20_000, name + " hydrostatics intact <= 20 us a call (mean, the worst of heel 0 / 10 / 30)");
 			budget(worstWet <= 60_000, name + " water weight of 64 pools half full <= 60 us a call (alone, as a physics step runs it; mean, the worst of the three heels)");
+			budget(worstLift <= 60_000, name + " water weight and the chambers' lift of 64 pools half full <= 60 us (as a tick of the game runs them; mean, the worst of the three heels)");
 			budget(t.units.length <= 4096, name + " at most 4096 units");
 			budget(alloc == 0, name + " the hydrostatic evaluation allocates nothing");
 		}

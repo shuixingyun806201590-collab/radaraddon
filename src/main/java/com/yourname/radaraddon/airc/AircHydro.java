@@ -26,6 +26,15 @@ public final class AircHydro {
 	 * updated (a warm start for the solve; 0 = none).
 	 */
 	public static void floodWeight(AircTopology t, double[] water, AircPose p, double[] level, AircForce out) {
+		floodWeight(t, water, p, level, out, null);
+	}
+
+	/**
+	 * The same; and into {@code each} (may be null; else four slots a pool) every pool's own water: its volume and its first
+	 * moments (grid coordinates), nought for a pool without water. For what goes on to reckon with the pools one by one
+	 * ({@link AircLift}) without cutting every pool's water out a second time.
+	 */
+	public static void floodWeight(AircTopology t, double[] water, AircPose p, double[] level, AircForce out, double[] each) {
 		double v = 0, mx = 0, my = 0, mz = 0;
 		int solved = 0;
 		out.waterVol = out.waterMx = out.waterMy = out.waterMz = 0;
@@ -37,10 +46,14 @@ public final class AircHydro {
 		int pools = Math.min(t.poolUnits.length, water.length);
 		for (int q = 0; q < pools; q++) {
 			double w = water[q];
-			if (!(w > 0)) continue;
+			if (!(w > 0)) {
+				if (each != null && 4 * q + 3 < each.length) each[4 * q] = each[4 * q + 1] = each[4 * q + 2] = each[4 * q + 3] = 0;
+				continue;
+			}
 			int[] members = t.poolUnits[q];
 			double full = t.poolVolume[q];
 			if (w >= full * (1 - 1.0e-12)) {
+				double v0 = v, x0 = mx, y0 = my, z0 = mz;
 				for (int i : members) {
 					AircBox b = units[i];
 					double bv = b.volume();
@@ -50,6 +63,12 @@ public final class AircHydro {
 					mz += bv * 0.5 * (b.z0 + b.z1);
 				}
 				if (level != null && q < level.length) level[q] = poolTop(t, q, p) - poolBottom(t, q, p);
+				if (each != null && 4 * q + 3 < each.length) {
+					each[4 * q] = v - v0;
+					each[4 * q + 1] = mx - x0;
+					each[4 * q + 2] = my - y0;
+					each[4 * q + 3] = mz - z0;
+				}
 				continue;
 			}
 			// the pool's span, then Newton inside a bisection bracket; each evaluation also sums the moments, so the last one is the answer
@@ -107,6 +126,12 @@ public final class AircHydro {
 			mx += k * px;
 			my += k * py;
 			mz += k * pz;
+			if (each != null && 4 * q + 3 < each.length) {
+				each[4 * q] = w;
+				each[4 * q + 1] = k * px;
+				each[4 * q + 2] = k * py;
+				each[4 * q + 3] = k * pz;
+			}
 		}
 		out.waterVol = v;
 		out.waterMx = mx;
