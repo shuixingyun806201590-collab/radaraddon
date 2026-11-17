@@ -56,6 +56,9 @@ public class GrappleHookProjectile extends AbstractBigCannonProjectile {
 	private int serverTicks;
 	@Nullable
 	private Vec3 launch;
+	/** Where the hook anchored this tick (server): CBC's clip sets the move to the hit after our callback - put back once. */
+	@Nullable
+	private Vec3 anchoredAt;
 
 	public GrappleHookProjectile(EntityType<? extends GrappleHookProjectile> type, Level level) {
 		super(type, level);
@@ -111,6 +114,16 @@ public class GrappleHookProjectile extends AbstractBigCannonProjectile {
 		this.entityData.set(ANCHOR, t);
 		this.setDeltaMovement(Vec3.ZERO);
 		this.setPos(world.x, world.y, world.z);
+		this.anchoredAt = world;
+	}
+
+	/** After CBC's tick: if the hook anchored in it, undo the move CBC queued to the hit point (B1 run: 17.5 blocks past the hull). */
+	private void settleAnchor() {
+		Vec3 at = this.anchoredAt;
+		if (at == null) return;
+		this.anchoredAt = null;
+		this.setDeltaMovement(Vec3.ZERO);
+		this.setPos(at.x, at.y, at.z);
 	}
 
 	@Override
@@ -136,6 +149,7 @@ public class GrappleHookProjectile extends AbstractBigCannonProjectile {
 		MethodHandle h = CANNON_TICK;
 		if (h == null) {
 			super.tick();
+			this.settleAnchor();
 			return;
 		}
 		ChunkPos c = new ChunkPos(this.blockPosition());
@@ -150,6 +164,7 @@ public class GrappleHookProjectile extends AbstractBigCannonProjectile {
 			}
 			super.tick();
 		}
+		this.settleAnchor();
 	}
 
 	@Override
