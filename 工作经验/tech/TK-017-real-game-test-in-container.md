@@ -24,6 +24,12 @@
 4. 运行：重拷存档并删 `session.lock` → `LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe timeout 420 xvfb-run -a -s "-screen 0 1280x720x24" bash launch-vs.sh > run.out 2>&1`。
 5. 看结果：日志里的逐秒数值（判据事先写好，例如“凿洞后水量逐秒升、龙骨逐秒降”）+ 截图逐张看。改了驱动就把它拷回 `tools/ai/airc/realvs/*.txt`。
 
+## 容器里自己采 spark（11-17 跑通）
+- Modrinth 下 `spark-1.10.53-forge.jar` 放进 `mods/`；启动命令加 `-Dairc.spark=true`（`Boolean.getBoolean` 只认 `true`，写 `=1` 无效）。
+- 驱动里用服务端命令源执行 `spark profiler start --thread *`，结束前执行 `spark profiler stop --save-to-file`（不上传），退出前多等约 15 秒让它写完；文件在游戏目录 `config/spark/profile-*.sparkprofile`。
+- 读：`python3 tools/ai/spark_report.py <那个文件> "<词>" "Render thread,Server thread,Physics"`（文件格式与网页版相同）。
+- 数字怎么用：Linux 下 spark 走 async-profiler，记的是 CPU 时间；软件渲染下渲染线程的绝对值没有意义。可用的是**同一线程里各部分的比例**和**改动前后的对比**；服务端线程、物理线程的占比可参考。
+
 ## 玩家实机怎么查（用户整合包）
 - `/radar_airc`：每条船的舱数、水量、求解耗时、钩子是否生效。
 - `/radar_airc here`：脚下、眼睛、准星所指方块前后各一点算什么（船壳 / 舱外 / 第几舱、容积、水量、水面高度、开口数），以及所指方块的全名、状态、是否算水密。**画面不对先要这几行，再改代码。**
