@@ -218,7 +218,8 @@ def source_checks(S):
         "cable.hookToTrail(mob.getUUID(), cable.along(snap), sill, now, false);" in arm
         and "ARMED.put(mob.getUUID(), new StaticLineFall(level.dimension(), mob.getY()));" in arm and "pull(" not in th)
     res["A3 off the aircraft (S6): VS's drag cleared and its speed taken the tick he leaves it, once; at the arming only if not yet"] = (
-        "if (ship != null && !ref.exited && !mob.onGround() && onShip\n\t\t\t\t&& NpcJumpRules.leftAircraft(false, true, StaticLineHooks.groundBelow(level, mob.position(), NpcJumpRules.EXIT_CLEAR + 1.0))) {" in th
+        "if (ship != null && !ref.exited && !mob.onGround() && onShip\n\t\t\t\t&& NpcJumpRules.leftAircraft(mob.onGround(), onShip, StaticLineHooks.groundBelow(level, mob.position(), NpcJumpRules.EXIT_CLEAR + 1.0))) {" in th
+        and "ref.airborne = 0;\n\t\t\tref.exited = false;" in th
         and order(th, "NpcJumpRules.leftAircraft(", "leaveAircraft(mob, ship, now - ref.onShipAt);\n\t\t\tref.exited = true;", "NpcJumpRules.hooked(")
         and "if (ship != null && !ref.exited) {" in arm and "leaveAircraft(mob, ship, now - ref.onShipAt);" in arm
         and order(la, "VsPhysics.clearShipDrag(mob);", "NpcJumpRules.inheritsShipSpeed(ticksOffShip)", "VsPhysics.pointVelocity(ship, mob.position())",
@@ -390,6 +391,7 @@ MUTANTS = [
     ("VS's drag not cleared at the door", "parachute/NpcParachutes.java", "\t\tVsPhysics.clearShipDrag(mob);\n", ""),
     ("left only when the line arms", "parachute/NpcParachutes.java", "\t\t\tleaveAircraft(mob, ship, now - ref.onShipAt);\n\t\t\tref.exited = true;\n", ""),
     ("the speed taken twice", "parachute/NpcParachutes.java", "\t\t\tif (ship != null && !ref.exited) {", "\t\t\tif (ship != null) {"),
+    ("left once for good (back on a deck, never again)", "parachute/NpcParachutes.java", "\t\t\tref.exited = false;", ""),
     ("a hop in the cabin taken for leaving", "parachute/NpcJumpRules.java", "return !onGround && onShipLately && groundBelow > EXIT_CLEAR;", "return !onGround && onShipLately;"),
     ("the hook's id not synced", "parachute/StaticLineCableBlockEntity.java", '\t\t\t\tt.putInt("E", h.entity);\n', ""),
     ("the renderer trusts the id", "client/StaticLineCableRenderer.java", "instanceof LivingEntity l && h.player.equals(l.getUUID()) ? l : null", "instanceof LivingEntity l ? l : null"),

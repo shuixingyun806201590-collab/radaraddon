@@ -235,7 +235,7 @@ public final class NpcParachutes {
 		}
 		boolean onShip = ship != null && NpcJumpRules.onCableShip(nowOnIt, now - ref.onShipAt);
 		if (ship != null && !ref.exited && !mob.onGround() && onShip
-				&& NpcJumpRules.leftAircraft(false, true, StaticLineHooks.groundBelow(level, mob.position(), NpcJumpRules.EXIT_CLEAR + 1.0))) {
+				&& NpcJumpRules.leftAircraft(mob.onGround(), onShip, StaticLineHooks.groundBelow(level, mob.position(), NpcJumpRules.EXIT_CLEAR + 1.0))) {
 			// PA-0 S6 (CREW 11-17): out of the door - VS stops carrying him now, not when the line arms (he would hang
 			// outside the door, or slide down the fuselage, until then); he takes the aircraft's speed with him
 			leaveAircraft(mob, ship, now - ref.onShipAt);
@@ -244,6 +244,7 @@ public final class NpcParachutes {
 		if (mob.onGround()) {
 			ref.deck = feet;
 			ref.airborne = 0;
+			ref.exited = false;                          // back on a deck: a later exit leaves the aircraft again (Fable code r3 N1)
 		} else {
 			ref.airborne++;
 		}
