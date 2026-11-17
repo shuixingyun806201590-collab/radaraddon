@@ -116,9 +116,11 @@ public class LimbDebrisEntity extends Entity implements IEntityAdditionalSpawnDa
 			discard();
 			return;
 		}
-		Vec3 v = getDeltaMovement().add(0.0, -GRAVITY, 0.0);
-		move(MoverType.SELF, v);
-		v = getDeltaMovement();
+		// gravity into the velocity first (move() only takes the step: it never kept the gravity, so the pieces floated up
+		// with their kick and sank at 0.04 a tick - real game 11-17)
+		setDeltaMovement(getDeltaMovement().add(0.0, -GRAVITY, 0.0));
+		move(MoverType.SELF, getDeltaMovement());
+		Vec3 v = getDeltaMovement();
 		if (onGround()) {
 			setDeltaMovement(v.x * 0.5, Math.max(0.0, v.y), v.z * 0.5);
 			spin.mul(0.5F);
