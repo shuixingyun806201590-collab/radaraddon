@@ -2528,8 +2528,9 @@ public final class LimbGameTest {
 			double[] r = wLastSample();
 			Vec3 k = xFocus;
 			if (s >= 15) {
-				// the lone leg on its pillar (330, 20), from the south and a little above: the leg, its fall and the ground
-				camera(332.5, wGround + 6.5, 28.0, 334.0, wGround + 2.5, 20.0);
+				// the lone leg on its pillar (330, 20, reaching east to 337), from the south-east: the leg up top, where its
+				// pieces land below it
+				camera(339.5, wGround + 6.0, 31.0, 334.0, wGround + 3.0, 21.0);
 			} else if (s >= 6 && s <= 7 && k != null) {
 				// close on LF's knee while it breaks (fixed: the body may move)
 				camera(k.x - 5.0, k.y + 1.2, k.z - 4.5, k.x, k.y - 0.6, k.z);
@@ -2540,6 +2541,10 @@ public final class LimbGameTest {
 		}
 		switch (s) {
 			case 0 -> {
+				if (X_LONE_ONLY && s == 0) {
+					sub = 14;   // LIMB_X_LONE=1: straight on to the lone leg (the driver steps to 15)
+					return true;
+				}
 				// the player (camera) goes there first so its chunks load and tick; the height of an unloaded column is the world's bottom
 				camera(300 - 11, ground + 7.5, -6, 302, ground + 1.5, 3);
 				if (!wait(t, 2.0)) return true;
@@ -2760,7 +2765,11 @@ public final class LimbGameTest {
 			case 15 -> {
 				if (!wait(t, 3.0)) return true;
 				server.execute(() -> {
+					rbasamoyai.createbigcannons.config.CBCConfigs.SERVER.munitions.damageRestriction.set(
+							rbasamoyai.createbigcannons.config.CBCCfgMunitions.GriefState.NO_DAMAGE);
+					level.getChunk(330 >> 4, 20 >> 4);
 					int g = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, 330, 20);
+					wGround = g;
 					for (int y = 0; y < 6; y++) {
 						level.setBlock(new BlockPos(330, g + y, 20), Blocks.STONE_BRICKS.defaultBlockState(), 3);
 					}
@@ -2854,5 +2863,6 @@ public final class LimbGameTest {
 	}
 
 	private static int xLone = -1, xLoneGround;
+	private static final boolean X_LONE_ONLY = "1".equals(System.getenv("LIMB_X_LONE"));
 	private static volatile Vec3 xLoneKnee;
 }
