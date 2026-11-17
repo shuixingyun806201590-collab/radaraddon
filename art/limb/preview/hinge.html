@@ -196,7 +196,9 @@ const playerBlock = (y0, n) => ({ f: [0.1, y0 + 0.1, 0.1], t: [15.9, y0 + 15.9, 
 // Layers outside the left cheek (mirrored on the right): lever x -1.5..0, cylinder x -5.5..-1.5 (axis -3.5), bracket x -7..-5.5.
 const LAYER = { lever: [-1.5, 0], cyl: [-6.5, -1.5], br: [-8, -6.5], axis: -4 };
 const CFG = {
-  std: { lift: 0.5, link: 0.5, pmin: -90, pmax: 90, F: [-0.05, -1.2], rM: 0.3, phi0: -2.386, barrel: 0.8, rod: 0.75, yaw: 20 },
+  // v14 (user 11-17 in game: 「怎么往外凸出这么大一坨」): flip - the cylinder rides on the NEXT part along its side (F: its back pin
+  // in the link's frame), pushing a crank fixed to the fork; nothing sticks out behind the leg
+  std: { lift: 0.5, link: 0.5, pmin: -90, pmax: 90, flip: true, F: [0.85, -0.15], rM: 0.21, phi0: 79.992, barrel: 0.57, rod: 0.57, yaw: 20 },
   wide: { lift: 1.5, link: 2.5, pmin: 0, pmax: 130, F: [-1.1, -0.9], rM: 0.38, phi0: 69.289, barrel: 0.92, rod: 0.92, yaw: 0,
     // excavator-bucket linkage in the middle plane (px from the pivot; P in the parent frame, R and C in the link's frame (s along it, o toward its inner face)):
     // the cylinder runs along the link's inner face from C to K; K joins the rocker (R-K, on the link) and the dog-bone (P-K, to the parent)
@@ -253,6 +255,9 @@ function partsFork(c, wide) {   // body F: yaws
       { f: [LAYER.br[0] + 0.1, Fy - 1.4, Fz - 4.2], t: [1.9, Fy + 1.4, Fz - 3.0], m: 'plate', n: 'bracket' },   // across, behind the cylinder's end
       { f: [LAYER.br[0], Fy - 1.6, Fz - 4.4], t: [LAYER.br[1], Fy + 1.6, Fz + 1.6], m: 'plate', n: 'bracket' },
       ...oct('x', LAYER.br[0] + 0.2, LAYER.cyl[1], Fy, Fz, 1.0, 'pin', 'pinF')]));
+  } else if (c.flip) {
+    // v14: the crank is fixed to the fork - a spacer ring on each cheek's outer face it sits on (the pin turns inside both)
+    E.push(...both([...oct('x', -0.05, 1.25, 8, 8, 2.6, 'plate', 'cheek')]));
   } else {
     // out under the pin: the lever only sweeps the upper half and the cylinder stays above the bracket; then back along the
     // outside and up to the cylinder's back pin
@@ -280,6 +285,15 @@ function partsLink(c) {   // body L: pitches (pin, link, plate, the next block)
         { f: [Math.min(x0, xb) + (xb > x1 ? 0.1 : 0), Cy - 1.8, 11.3], t: [Math.max(x1, xb) - (xb < x0 ? 0.1 : 0), Cy + 1.8, 12.8], m: 'armor', n: 'cEar' }]),   // ear welded to the link's flange
       ...oct('x', 4.3, 11.7, Cy, Cz, 1.0, 'pin', 'pinC')];
   }
+  if (c.flip) {
+    // v14: the cylinder's back pin on the next part's side: a plate down the outside from the flange's front corner (clear of
+    // the cylinder, which runs behind it) back to the pin
+    const Fy = px(c.F[0]), Fz = px(c.F[1]);
+    horn = both([
+      { f: [LAYER.br[0] + 0.1, top - 1.4, 11.6], t: [2.1, top - 0.1, 12.6], m: 'plate', n: 'lug' },                    // across, by the flange's front (folded 90° and yawed it stays over the previous block)
+      { f: [LAYER.br[0] - 0.15, top - 1.5, Fz - 1.6], t: [LAYER.br[1] - 0.15, Fy + 1.6, 12.5], m: 'plate', n: 'lug' },  // the plate up beside the next part (0.15 out: the cylinder's cap clears it)
+      ...oct('x', LAYER.br[0] + 0.2, LAYER.cyl[1], Fy, Fz, 1.0, 'pin', 'pinF')]);
+  }
   return [...armour, ...horn, ...oct('x', LAYER.lever[0] + 0.2, 16 - LAYER.lever[0] - 0.2, 8, 8, 1.1, 'pin', 'mainPin'), ...oct('x', 5, 11, 8, 8, 3.2, 'plate', 'eye'),
     // I-section link: two flanges and a web
     { f: [5.2, 8, 4.6], t: [10.8, top - 1.5, 6], m: 'plate', n: 'link' }, { f: [5.2, 8, 10], t: [10.8, top - 1.5, 11.4], m: 'plate', n: 'link' },
@@ -288,13 +302,13 @@ function partsLink(c) {   // body L: pitches (pin, link, plate, the next block)
     playerBlock(top, 'childBlock')];
 }
 function partsLever(c) {   // in the crank's own frame (+y = toward the rod end), body L: keyed on the pin end, turns with the joint
-  const r = c.rM * 16, L0 = LAYER.lever[0], L1 = LAYER.lever[1];
-  const E = [...oct('x', L0, L1, 8, 8, 4.6, 'armor', 'lever'),                                   // hub on the pin end
+  const r = c.rM * 16, L0 = LAYER.lever[0], L1 = LAYER.lever[1], hub = Math.min(4.6, r * 0.85), tip = Math.min(2.3, r * 0.55);
+  const E = [...oct('x', L0, L1, 8, 8, hub, 'armor', 'lever'),                                   // hub on the pin end
     { f: [L0 + 0.15, 8, 5.8], t: [L1 - 0.15, 8 + r * 0.55, 10.2], m: 'armor', n: 'lever' },          // arm: wide at the hub ...
     { f: [L0 + 0.25, 8 + r * 0.5, 6.4], t: [L1 - 0.25, 8 + r, 9.6], m: 'armor', n: 'lever' },        // ... narrower toward the tip
-    ...oct('x', L0 - 0.1, L1 - 0.1, 8 + r, 8, 2.3, 'armor', 'lever'),
+    ...oct('x', L0 - 0.1, L1 - 0.1, 8 + r, 8, tip, 'armor', 'lever'),
     ...oct('x', LAYER.cyl[0] + 0.15, L1 - 0.2, 8 + r, 8, 1.0, 'pin', 'pinM')];
-  for (let k = 0; k < 8; k++) { const a = (k + 0.5) * Math.PI / 4, y = 8 + 3.4 * Math.cos(a), z = 8 + 3.4 * Math.sin(a);   // bolts on the inner face
+  for (let k = 0; k < (hub >= 4 ? 8 : 0); k++) { const a = (k + 0.5) * Math.PI / 4, y = 8 + 3.4 * Math.cos(a), z = 8 + 3.4 * Math.sin(a);   // bolts on the inner face
     E.push({ f: [L1 - 0.1, y - 0.4, z - 0.4], t: [L1 + 0.35, y + 0.4, z + 0.4], m: 'pin', n: 'lever' }); }
   return both(E);
 }
@@ -326,12 +340,12 @@ function hingeRig(st, key) {
   root.add(build(partsParent(c), 'P'));
   const yaw = new THREE.Group(); root.add(yaw); yaw.add(build(partsFork(c, wide), 'F'));
   const pitch = new THREE.Group(); yaw.add(pitch); pitch.add(build(partsLink(c), 'L'));
-  const lever = new THREE.Group(); lever.rotation.x = c.phi0 * Math.PI / 180; pitch.add(lever); lever.add(build(partsLever(c), 'L'));
+  const lever = new THREE.Group(); lever.rotation.x = c.phi0 * Math.PI / 180; (c.flip ? yaw : pitch).add(lever); lever.add(build(partsLever(c), c.flip ? 'F' : 'L'));
   const cyl = [];
   for (const side of [-1, 1]) {
     const barrel = new THREE.Group(), rod = new THREE.Group();
     barrel.add(build(barrelParts(c.barrel, side), 'B' + side)); rod.add(build(rodParts(c.rod, side), 'R' + side));
-    yaw.add(barrel); yaw.add(rod); cyl.push({ barrel, rod });
+    (c.flip ? pitch : yaw).add(barrel); (c.flip ? pitch : yaw).add(rod); cyl.push({ barrel, rod });
   }
   const ycyl = [];
   if (c.yaw) for (const [i] of YAWCYL.entries()) {
@@ -362,7 +376,7 @@ function pose(rig, pitchDeg, yawDeg) {
   const c = rig.c, th = pitchDeg * Math.PI / 180;
   rig.pitch.rotation.x = th; rig.yaw.rotation.z = -yawDeg * Math.PI / 180;
   const F = new THREE.Vector3(0, c.F[0], c.F[1]);
-  const phi = c.phi0 * Math.PI / 180 + th, M = new THREE.Vector3(0, c.rM * Math.cos(phi), c.rM * Math.sin(phi));
+  const phi = c.phi0 * Math.PI / 180 + (c.flip ? -th : th), M = new THREE.Vector3(0, c.rM * Math.cos(phi), c.rM * Math.sin(phi));
   const d = M.clone().sub(F), L = d.length(); d.normalize();
   const q = new THREE.Quaternion().setFromUnitVectors(UP, d);
   for (const k of rig.cyl) {
@@ -403,7 +417,7 @@ function rebuild() {
   rigs = [hingeRig(S[0], 'std'), hingeRig(S[1], 'wide'), footRig(S[2])];
 }
 // ---------- clipping check: oriented boxes, separating axis test, every pair of parts on different rigid bodies ----------
-const ALLOW = new Set(['pinP|dogbone', 'pinR|rocker', 'pinK|dogbone', 'pinK|bigRod', 'pinC|bigBarrel', 'bigBarrel|bigRod', 'mainPin|cheek', 'pinF|barrel', 'pinM|rod', 'barrel|rod', 'yawPinA|ybarrel', 'yawPinB|yrod', 'ybarrel|yrod', 'cradle|saddle']);
+const ALLOW = new Set(['mainPin|lever', 'pinP|dogbone', 'pinR|rocker', 'pinK|dogbone', 'pinK|bigRod', 'pinC|bigBarrel', 'bigBarrel|bigRod', 'mainPin|cheek', 'pinF|barrel', 'pinM|rod', 'barrel|rod', 'yawPinA|ybarrel', 'yawPinB|yrod', 'ybarrel|yrod', 'cradle|saddle']);
 function obb(m) {
   const u = m.userData, M = m.matrixWorld;
   const c = new THREE.Vector3((u.f[0] + u.t[0]) / 2, (u.f[1] + u.t[1]) / 2, (u.f[2] + u.t[2]) / 2).subScalar(8).divideScalar(16).applyMatrix4(M);

@@ -17,8 +17,13 @@ public final class LimbHingePose {
 			YR1 = 11, COUNT = 12;
 	public static final String[] NAMES = {"P", "F", "L", "LEVER", "BARREL_L", "ROD_L", "BARREL_R", "ROD_R", "YB0", "YR0", "YB1", "YR1"};
 
-	/** The fork's back pin (blocks: y, z), the crank's radius (blocks), its angle at pitch 0 (deg), the rod length (blocks). */
+	/** The cylinders' back pin (blocks: y, z), the crank's radius (blocks), its angle at pitch 0 (deg), the rod length (blocks). */
 	private final double fy, fz, rM, phi0, rod;
+	/**
+	 * v14 (user 11-17 in game: 「怎么往外凸出这么大一坨」): flipped - the cylinders ride on the link (their back pin in its frame)
+	 * and push a crank fixed to the fork; else (the first approved look) they ride on the fork and push a crank on the link.
+	 */
+	private final boolean flip;
 	/** Yaw cylinders (px, the preview's cell frame): anchors on the previous part, ears on the cradle; rod length (px). */
 	private final double[][] yawA, yawB;
 	private final double yawRod;
@@ -27,6 +32,11 @@ public final class LimbHingePose {
 	 * @param f the fork's back pin {y, z} (blocks); {@code yawA} / {@code yawB}: the yaw cylinders' ends (px), empty for none
 	 */
 	public LimbHingePose(double[] f, double rM, double phi0Deg, double rod, double[][] yawA, double[][] yawB, double yawRodPx) {
+		this(f, rM, phi0Deg, rod, yawA, yawB, yawRodPx, false);
+	}
+
+	public LimbHingePose(double[] f, double rM, double phi0Deg, double rod, double[][] yawA, double[][] yawB, double yawRodPx, boolean flip) {
+		this.flip = flip;
 		this.fy = f[0];
 		this.fz = f[1];
 		this.rM = rM;
@@ -48,19 +58,21 @@ public final class LimbHingePose {
 		m[P] = identity();
 		m[F] = rotZ(yw);
 		m[L] = mul(m[F], rotX(th));
-		m[LEVER] = mul(m[L], rotX(Math.toRadians(phi0)));
-		// pitch cylinders, in the fork's frame: from the back pin F to the crank's pin M
-		double phi = Math.toRadians(phi0) + th;
+		m[LEVER] = mul(flip ? m[F] : m[L], rotX(Math.toRadians(phi0)));
+		// pitch cylinders, in the frame they ride in (the fork; flipped: the link): from the back pin F to the crank's pin M,
+		// which turns with the pitch (flipped: seen from the link, back by it)
+		double phi = Math.toRadians(phi0) + (flip ? -th : th);
+		double[] ride = flip ? m[L] : m[F];
 		double[] fp = {0.0, fy, fz}, mp = {0.0, rM * Math.cos(phi), rM * Math.sin(phi)};
 		double[] d = sub(mp, fp);
 		normalize(d);
 		double[] q = fromUnitVectors(new double[] {0.0, 1.0, 0.0}, d);
 		double[] barrel = mul(translate(fp), rotQ(q));
 		double[] rodM = mul(translate(addScaled(mp, d, -rod)), rotQ(q));
-		m[BARREL_L] = mul(m[F], barrel);
-		m[BARREL_R] = mul(m[F], barrel);
-		m[ROD_L] = mul(m[F], rodM);
-		m[ROD_R] = mul(m[F], rodM);
+		m[BARREL_L] = mul(ride, barrel);
+		m[BARREL_R] = mul(ride, barrel);
+		m[ROD_L] = mul(ride, rodM);
+		m[ROD_R] = mul(ride, rodM);
 		// yaw cylinders, in the root frame: anchor fixed, ear turned with the cradle about z
 		for (int i = 0; i < yawA.length && i < 2; i++) {
 			double[] a = {(yawA[i][0] - 8.0) / 16.0, (yawA[i][1] - 8.0) / 16.0, (yawA[i][2] - 8.0) / 16.0};
@@ -88,7 +100,7 @@ public final class LimbHingePose {
 
 	/** The pitch cylinder's length (blocks) at {@code pitchDeg} (the preview's pose() return value). */
 	public double cylinderLength(double pitchDeg) {
-		double phi = Math.toRadians(phi0 + pitchDeg);
+		double phi = Math.toRadians(phi0 + (flip ? -pitchDeg : pitchDeg));
 		return Math.hypot(rM * Math.cos(phi) - fy, rM * Math.sin(phi) - fz);
 	}
 

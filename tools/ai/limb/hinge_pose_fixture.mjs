@@ -23,8 +23,10 @@ const POSES = [[0, 0], [45, 0], [-60, 10], [90, -20], [-90, 20], [30, 15], [-30,
 const out = { source: 'art/limb/preview/hinge.html', three: THREE.REVISION, units: 'blocks from the pivot, preview frame', kinds: {} };
 for (const key of ['std']) {
   const r = api.hingeRig(st, key);
-  const lever = r.pitch.children.find(c => c.children.length === 0 || c.rotation.x !== 0) || r.pitch.children[1];
-  const bodies = { P: r.root, F: r.yaw, L: r.pitch, LEVER: r.pitch.children[1],
+  // the crank's group: on the link, or (v14, flipped) on the fork - the group turned by phi0
+  const phi0 = r.c.phi0 * Math.PI / 180;
+  const lever = [...r.yaw.children, ...r.pitch.children].find(g => g !== r.pitch && g.type === 'Group' && Math.abs(g.rotation.x - phi0) < 1e-12);
+  const bodies = { P: r.root, F: r.yaw, L: r.pitch, LEVER: lever,
     BARREL_L: r.cyl[0].barrel, ROD_L: r.cyl[0].rod, BARREL_R: r.cyl[1].barrel, ROD_R: r.cyl[1].rod };
   r.ycyl.forEach((y, i) => { bodies['YB' + i] = y.barrel; bodies['YR' + i] = y.rod; });
   const poses = [];

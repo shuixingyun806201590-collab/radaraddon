@@ -72,7 +72,8 @@ public final class LimbHingeArt {
 			}
 		}
 		LimbHingePose pose = new LimbHingePose(nums(c.getAsJsonArray("F")), c.get("rM").getAsDouble(), c.get("phi0").getAsDouble(),
-				c.get("rod").getAsDouble(), ya, yb, k.has("yawRodLen") ? k.get("yawRodLen").getAsDouble() : 0.0);
+				c.get("rod").getAsDouble(), ya, yb, k.has("yawRodLen") ? k.get("yawRodLen").getAsDouble() : 0.0,
+				c.has("flip") && c.get("flip").getAsBoolean());
 		List<List<LimbHingeQuad>> b = new ArrayList<>();
 		for (int i = 0; i < LimbHingePose.COUNT; i++) {
 			b.add(null);

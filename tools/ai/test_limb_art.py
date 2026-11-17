@@ -50,7 +50,7 @@ def harness(art, poses):
     return f'''
 package com.yourname.radaraddon.limb.art;
 public final class LimbArtHarness {{
- static final LimbHingePose H = new LimbHingePose({arr(c["F"])}, {float(c["rM"])!r}, {float(c["phi0"])!r}, {float(c["rod"])!r}, {a}, {b}, {float(art["kinds"]["std"].get("yawRodLen", 0))!r});
+ static final LimbHingePose H = new LimbHingePose({arr(c["F"])}, {float(c["rM"])!r}, {float(c["phi0"])!r}, {float(c["rod"])!r}, {a}, {b}, {float(art["kinds"]["std"].get("yawRodLen", 0))!r}, {"true" if c.get("flip") else "false"});
  static void p(double pitch, double yaw) {{
   double[][] m = H.bodies(pitch, yaw);
   StringBuilder s = new StringBuilder("M " + pitch + " " + yaw + " " + H.cylinderLength(pitch));
@@ -126,12 +126,16 @@ def compare(M, fixture):
 
 
 # ---- the preview's own checks (art/limb/preview/hinge.html checkRig / zfight), on the game's matrices ----
-ALLOW = {frozenset(p.split("|")) for p in ("pinP|dogbone", "pinR|rocker", "pinK|dogbone", "pinK|bigRod", "pinC|bigBarrel", "bigBarrel|bigRod",
+ALLOW = {frozenset(p.split("|")) for p in ("mainPin|lever", "pinP|dogbone", "pinR|rocker", "pinK|dogbone", "pinK|bigRod", "pinC|bigBarrel", "bigBarrel|bigRod",
                                            "mainPin|cheek", "pinF|barrel", "pinM|rod", "barrel|rod", "yawPinA|ybarrel", "yawPinB|yrod",
                                            "ybarrel|yrod", "cradle|saddle")}
 EPS = 0.1 / 16
-# the preview's rigid bodies: the crank is keyed on the pin end, one body with the link (its group sits in the link's)
+# the preview's rigid bodies: the crank is one body with the link (keyed on the pin end) or, flipped (v14), with the fork
 RIGID = {"LEVER": "L"}
+
+
+def rigid_for(art):
+    return {"LEVER": "F"} if art["kinds"]["std"]["cfg"].get("flip") else {"LEVER": "L"}
 BODY_KEYS = [("P", "parent"), ("F", "fork"), ("L", "link"), ("LEVER", "lever"), ("BARREL_L", ("barrel", "-1")), ("BARREL_R", ("barrel", "1")),
              ("ROD_L", ("rod", "-1")), ("ROD_R", ("rod", "1")), ("YB0", "yawBarrel"), ("YR0", "yawRod"), ("YB1", "yawBarrel"), ("YR1", "yawRod")]
 
@@ -217,6 +221,8 @@ def clipping(art, mats):
     """{pair: (count, worst px)} of boxes of different bodies sunk into each other past 0.1 px (the preview's checkRig)."""
     hits = {}
     ps = parts(art)
+    RIGID.clear()
+    RIGID.update(rigid_for(art))
     for key, bodies in mats.items():
         boxes = [(b, e, obb(e, bodies[b])) for b, e in ps]
         for i in range(len(boxes)):
@@ -333,7 +339,7 @@ public final class LimbCellHarness {{
 {lines}
   java.util.List<java.util.List<LimbHingeQuad>> bodies = new java.util.ArrayList<>();
   for (java.util.List<LimbHingeBox> l : java.util.List.of({", ".join(f"b{i}" for i in range(len(bodies)))})) bodies.add(LimbHingeMesh.quads(l));
-  LimbHingePose h = new LimbHingePose({arr(c["F"])}, {float(c["rM"])!r}, {float(c["phi0"])!r}, {float(c["rod"])!r}, {a}, {b}, {float(k.get("yawRodLen", 0))!r});
+  LimbHingePose h = new LimbHingePose({arr(c["F"])}, {float(c["rM"])!r}, {float(c["phi0"])!r}, {float(c["rod"])!r}, {a}, {b}, {float(k.get("yawRodLen", 0))!r}, {"true" if c.get("flip") else "false"});
   java.util.List<LimbHingeQuad> rest = LimbHingeMesh.restModel(bodies, h.bodies(0, 0));
   double restArea = 0; for (LimbHingeQuad q : rest) restArea += area(q);
   System.out.println("R " + rest.size() + " " + restArea);
@@ -375,8 +381,9 @@ def run_cells(javac, java, art):
 
 MUTANTS = [
     ("m[F] = rotZ(yw);", "m[F] = rotZ(-yw);", "yaw the wrong way"),
-    ("m[LEVER] = mul(m[L], rotX(Math.toRadians(phi0)));", "m[LEVER] = mul(m[F], rotX(Math.toRadians(phi0)));", "crank not turned with the link"),
-    ("double phi = Math.toRadians(phi0) + th;", "double phi = Math.toRadians(phi0) - th;", "crank pin the wrong way"),
+    ("double phi = Math.toRadians(phi0) + (flip ? -th : th);", "double phi = Math.toRadians(phi0) + (flip ? th : -th);", "crank pin the wrong way"),
+    ("m[LEVER] = mul(flip ? m[F] : m[L], rotX(Math.toRadians(phi0)));", "m[LEVER] = mul(flip ? m[L] : m[F], rotX(Math.toRadians(phi0)));", "crank on the wrong body"),
+    ("double[] ride = flip ? m[L] : m[F];", "double[] ride = flip ? m[F] : m[L];", "cylinders riding the wrong body"),
     ("double[] rodM = mul(translate(addScaled(mp, d, -rod)), rotQ(q));", "double[] rodM = mul(translate(mp), rotQ(q));", "rod not set back by its length"),
     ("w = r;", "w = -r;", "short arc reversed"),
 ]
