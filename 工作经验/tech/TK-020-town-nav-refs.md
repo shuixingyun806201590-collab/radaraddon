@@ -59,7 +59,8 @@ v50 一列是用同一把尺量同一份源码按 `forVersion(50)` 规划出的�
 
 ## 回归保护
 - `CityChecks`（12 场景）里的 `CITY-46 tank:` 行和门槛；变异 66。
-- `tools/ai/test_ground_chain.py` 的 `w_town`、`w_capital`、`w_ring` 和 `car_` 三个变体（城里开车到终点）。
+- `tools/ai/test_ground_chain.py` 的 `w_town`、`w_capital`、`w_ring` 和 `car_` 三个变体（城里开车到终点）。11-17：v50 城 3/67 失败（`car_w_town` 撞墙），v51 城 67/67 全过。
+- `python tools/ai/test_city_tanks.py [--maps DIR]`：12 场景 + 变异 66，`--maps` 顺带出每个城的坦克图。
 
 ## 复发记录
 （暂无）

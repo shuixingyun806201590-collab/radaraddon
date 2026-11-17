@@ -79,8 +79,8 @@
   - mc-coast 退后的工地门前没路：补一条门到街的路；
   - 海湾首都（真实地形）半岛 2126 格无街：补街终点在两水之间的窄尖上，绕行搜索第一步就走不动，允许前 12 步走窄地；
   - 变异 62（百货大楼要在街角）在 v51 首都抓不到：v51 首都外圈街区临街正好放一栋百货大楼、两侧都是支街，规则由几何自动满足（5 个种子去掉规则都在街角）；改在 v50 首都上检查（旧城重刷仍按 v50，规则在那里起作用），`CityChecks` 加 `CITY_VERSION`；
-  - tram_wires 的 planner-loose 变异被 v51 收尾拆线盖住：两处共用一个 `spansAsBefore()`；sites 的 unshored-pit 变异改在 hill（v51 入海口没有工地）。
-- 套件（工作树 `0d3668e88`/`a873bf581`/`25b14f928`，11-17）：城市 test_city_tanks（12 场景 + 变异 66）、grand（含 v50 变异 62）、lights、yards、blocks、gaps（含河谷城、海湾首都）、towers、sites、nature、roof_stairs、blast、tram_wires、repair、felling；铁路、攻城、城建 rail_checks 7/7、siege_tanks 7/7、siege_rules、city_mod_blocks、terraform（失败 0）、campaign_city_build/fixtures/rerun/guns/slots、rail_data、flak_aim、road_runtime、state_names、village_scars 通过；gaps、sites、tram_wires 修后在 `25b14f928` 上复跑中（12 场景与河谷城、海湾首都的 CityChecks 已全过）。
+  - tram_wires 的 planner-loose 变异被 v51 收尾拆线盖住：两处共用一个 `spansAsBefore()`；sites 的 unshored-pit 变异改在 hill（v51 入海口没有工地）；gaps 的 no-gap-streets 变异在 v51 海湾首都上掉的是房子数那项（399/420，最大空地 309），改为认海湾首都任一项 CITY-39 门槛。
+- 套件（工作树 `0d3668e88`/`a873bf581`/`25b14f928`，11-17）：城市 test_city_tanks（12 场景 + 变异 66）、grand（含 v50 变异 62）、lights、yards、blocks、gaps（含河谷城、海湾首都）、towers、sites、nature、roof_stairs、blast、tram_wires、repair、felling；铁路、攻城、城建 rail_checks 7/7、siege_tanks 7/7、siege_rules、city_mod_blocks、terraform（失败 0）、campaign_city_build/fixtures/rerun/guns/slots、rail_data、flak_aim、road_runtime、state_names、village_scars；全部通过（gaps 在 `e39f2ca57`、sites 与 tram_wires 在 `25b14f928` 上复跑通过）。
 
 ## 7 风险与未知
 - 城占地不变，街更宽，房子少了约 15%（plain 169 → 132，首都 959 → 811；estuary、coast 反而多了）；临街率门槛都过了。
