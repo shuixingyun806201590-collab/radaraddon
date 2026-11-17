@@ -106,6 +106,8 @@ public final class SoldierBrainGoal extends Goal {
             brain = new SoldierBrain(s.kind());
             rng = new Random(s.getUUID().getLeastSignificantBits() ^ s.getUUID().getMostSignificantBits());
             world = new SoldierWorld(l);
+            // launchers cast no shot ray (the missile / rocket flies on its own); gunners' hitscan casts one per round
+            sense.shotRay = SoldierKind.launcher(brain.kind) ? () -> true : () -> SoldierPathBudget.ray(s.level().getGameTime(), 1);
         }
         long now = l.getGameTime();
         double near = nearestPlayer(l);
@@ -115,9 +117,8 @@ public final class SoldierBrainGoal extends Goal {
             return;
         }
         if (s.isInWater() && rng.nextFloat() < 0.8f) s.getJumpControl().jump();
-        // SOLDIER-4A: the shot's ray first (as of the last look), then a look takes all its rays at once or waits a tick
-        // (the next look time does not move); no ray for the shot: no shot this tick, no round spent
-        sense.mayShoot = !brain.wantsShot(sense) || SoldierPathBudget.ray(now, 1);
+        // SOLDIER-4A: a look takes all its rays at once or waits a tick (the next look time does not move); a shot takes its
+        // ray when the trigger is pulled (SoldierSense.shotRay, set once below)
         if (now >= nextLook && SoldierPathBudget.ray(now, lookRays(l))) {
             nextLook = now + SoldierPathBudget.look(near);
             look(l, squadOf(), now);
@@ -169,7 +170,8 @@ public final class SoldierBrainGoal extends Goal {
         // right now while this one covers; own sighting within 100 ticks; nobody of ours on the line to that spot
         sense.overwatch = squad != null && squad.overwatch(s.member, now);
         sense.seenFresh = lastSeen != null && seenOwn && now - seenAt <= 100;
-        if (aim == null && lastSeen != null) sense.friendlyInLine = soldierInLine(s.getEyePosition(), lastSeen);
+        // (riflemen only: the MG's old suppression keeps its old rule - no difficulty change outside the user's list)
+        if (aim == null && lastSeen != null && brain.kind == SoldierKind.RIFLE) sense.friendlyInLine = soldierInLine(s.getEyePosition(), lastSeen);
         int before = brain.state;
         brain.step(sense, rng);
         calls(now, squad, before);

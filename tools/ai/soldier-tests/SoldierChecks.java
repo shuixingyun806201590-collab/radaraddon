@@ -1149,10 +1149,11 @@ public final class SoldierChecks {
         SoldierBrain br4 = new SoldierBrain(SoldierKind.RIFLE);
         SoldierSense s4 = new SoldierSense();
         s4.target = true;
-        for (int k = 0; k < 80 && br4.gun.fired == 0; k++) { s4.mayShoot = false; br4.step(s4, rng); }
+        s4.shotRay = () -> false;
+        for (int k = 0; k < 80 && br4.gun.fired == 0; k++) br4.step(s4, rng);
         int rounds = br4.gun.rounds;
         check(br4.gun.fired == 0 && rounds == SoldierKind.MAGAZINE[SoldierKind.RIFLE] && br4.gun.ready(), "4a: no ray: no shot, no round spent, still ready");
-        s4.mayShoot = true;
+        s4.shotRay = () -> true;
         br4.step(s4, rng);
         check(br4.fire && br4.gun.fired == 1, "4a: ray back: fires");
 
@@ -1210,22 +1211,49 @@ public final class SoldierChecks {
         check(!qs.overwatch(0, 100) && !qs.overwatch(1, 100), "4a: nobody moving up: no overwatch");
         qs.bounding(1, 100);
         check(qs.overwatch(0, 101) && qs.overwatch(2, 102) && !qs.overwatch(3, 101) && !qs.overwatch(0, 103), "4a: overwatch only for the other team while a mate really bounds");
-        SoldierBrain bw = new SoldierBrain(SoldierKind.RIFLE);
-        SoldierSense sw = new SoldierSense();
-        check(!bw.wantsShot(sw), "4a: weapon down: no shot ray");
-        sw.target = true;
-        sw.seen = true;
-        for (int k = 0; k < SoldierKind.RAISE + 1; k++) bw.step(sw, rng);
-        while (!bw.gun.ready()) bw.step(sw, rng);
-        check(bw.wantsShot(sw), "4a: ready and seen: shot ray");
-        SoldierSense nothing = new SoldierSense();
-        check(!bw.wantsShot(nothing), "4a: ready, nothing seen, no suppression: no shot ray");
-        for (int kind : new int[]{SoldierKind.RPG, SoldierKind.VERBA}) {
-            SoldierBrain bl = new SoldierBrain(kind);
-            bl.gun.raised = SoldierKind.RAISE;
-            check(bl.gun.ready() && !bl.wantsShot(sw), "4a: launchers cast no shot ray (ready, target seen) kind " + kind);
+        // review r2 R2-1: in the goal's order (no ray all along) nobody fires - rifle, MG, rifle suppressing from an angle
+        for (int kind : new int[]{SoldierKind.RIFLE, SoldierKind.LMG, SoldierKind.SNIPER}) {
+            SoldierBrain bz = new SoldierBrain(kind);
+            SoldierSense sz = new SoldierSense();
+            sz.target = true;
+            sz.seen = true;
+            int[] taken = {0};
+            sz.shotRay = () -> { taken[0]++; return false; };
+            for (int k = 0; k < 400; k++) bz.step(sz, rng);
+            check(bz.gun.fired == 0 && bz.gun.rounds == SoldierKind.MAGAZINE[kind] && taken[0] > 0, "4a: no rays all along -> no shot over 400 ticks, kind " + kind);
+            int[] calls = {0};
+            sz.shotRay = () -> { calls[0]++; return true; };
+            for (int k = 0; k < 400; k++) bz.step(sz, rng);
+            check(bz.gun.fired > 0 && calls[0] == bz.gun.fired, "4a: one ray per round fired, none taken for shots not fired, kind " + kind);
         }
+        int[] sup = suppressNoRay(false, false);
+        check(sup[0] == 0 && sup[1] > 0, "4a: rifle suppression also waits for its ray");
+        int[] ang = suppressNoRay(true, false);
+        check(ang[0] == 0 && ang[1] > 0 && ang[2] == SoldierBrain.ANGLE, "4a: suppression from an angle also waits for its ray (stays on the angle)");
+        int[] angOk = suppressNoRay(true, true);
+        check(angOk[0] == 9 && angOk[2] == SoldierBrain.ANGLE, "4a: suppression from an angle: 3 rounds per 30 ticks, still holding the angle (got " + angOk[0] + ")");
         check(SoldierPose.frame(SoldierPose.AIM, SoldierPose.AIM, 1, 0, 0)[1] == SoldierPose.SHOULDERED, "4a: fallback sign (aim after aim) does not re-raise");
+    }
+
+    /** A rifleman suppressing (all conditions) with no ray ever: {rounds fired, rays asked}. */
+    static int[] suppressNoRay(boolean fromCover, boolean rays) {
+        Random rng = new Random(9);
+        SoldierBrain b = new SoldierBrain(SoldierKind.RIFLE);
+        SoldierSense s = new SoldierSense();
+        s.target = true;
+        s.seen = true;
+        for (int k = 0; k < SoldierKind.RAISE + 2; k++) b.step(s, rng);
+        int before = b.gun.fired;
+        int[] asked = {0};
+        s.shotRay = () -> { asked[0]++; return rays; };
+        s.target = false;
+        s.seen = false;
+        s.overwatch = true;
+        s.seenFresh = true;
+        s.inCover = fromCover;
+        s.searchPoint = fromCover;
+        for (int k = 0; k < 90; k++) b.step(s, rng);
+        return new int[]{b.gun.fired - before, asked[0], b.state};
     }
 
     /** Ticks a rifleman through a lost target with the given conditions; {rounds fired, suppression starts}. */

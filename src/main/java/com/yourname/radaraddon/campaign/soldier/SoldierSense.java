@@ -43,6 +43,9 @@ public final class SoldierSense {
     public boolean duckProne, duckSpot, atDuckSpot;
     /** SOLDIER-4A #3: a squad mate is bounding while this one covers; own sighting of the target within 100 ticks (not a trade). */
     public boolean overwatch, seenFresh;
-    /** SOLDIER-4A: a ray was taken for a shot this tick (SoldierPathBudget.ray): without it the trigger stays (no round spent). */
-    public boolean mayShoot = true;
+    /**
+     * SOLDIER-4A: asked as the last condition, at the moment the trigger would be pulled: takes the shot's ray
+     * (SoldierPathBudget.ray); false - no shot this tick, no round spent. Nothing is taken for a shot that is not fired.
+     */
+    public java.util.function.BooleanSupplier shotRay = () -> true;
 }

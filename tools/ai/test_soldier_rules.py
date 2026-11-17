@@ -38,14 +38,14 @@ MUTANTS = [
     # SOLDIER-4A
     ("soldier/SoldierPose.java", "return pose >= HOLD && pose <= LAST ? pose : HOLD;", "return pose >= HOLD && pose <= RELOAD ? pose : HOLD;", "soldier4a"),
     ("soldier/SoldierBrain.java", "if (s.duck != SoldierThreats.NONE && !s.seen) return DUCK;", "if (s.duck != SoldierThreats.NONE && !s.target) return DUCK;", "soldier4a"),
-    ("soldier/SoldierBrain.java", "mayFire(s.stoppedTicks) && !s.friendlyInLine && s.mayShoot && gun.ready()", "mayFire(s.stoppedTicks) && !s.friendlyInLine && gun.ready()", "soldier4a"),
+    ("soldier/SoldierBrain.java", "mayFire(s.stoppedTicks) && !s.friendlyInLine && gun.ready() && s.shotRay.getAsBoolean()", "mayFire(s.stoppedTicks) && !s.friendlyInLine && gun.ready()", "soldier4a"),
+    ("soldier/SoldierBrain.java", "supLeft > 0 && !s.friendlyInLine && gun.ready() && s.shotRay.getAsBoolean()", "supLeft > 0 && !s.friendlyInLine && gun.ready()", "soldier4a"),
     ("soldier/SoldierShout.java", "if (reply(line)) return true;", "", "soldier4a"),
     ("soldier/SoldierDuck.java", "until = Math.min(first + MAX, Math.max(until, now + BLAST_HOLD));", "until = now + BLAST_HOLD;", "soldier4a"),
     ("soldier/SoldierThreats.java", "return dx * dx + dy * dy + dz * dz <= BLAST_RANGE * BLAST_RANGE;", "return dx * dx + dz * dz <= BLAST_RANGE * BLAST_RANGE;", "soldier4a"),
     ("soldier/SoldierBrain.java", "return kind == SoldierKind.RIFLE && !s.target && s.overwatch && s.seenFresh", "return kind == SoldierKind.RIFLE && !s.target && s.overwatch", "soldier4a"),
     ("soldier/SoldierSquad.java", "return now <= boundingUntil && boundTeam >= 0 && team(member) != boundTeam;", "return now <= boundingUntil;", "soldier4a"),
     ("soldier/SoldierThreats.java", "!(duckKind == AIR && antiAir)", "true", "soldier4a"),
-    ("soldier/SoldierBrain.java", "if (SoldierKind.launcher(kind) || !gun.ready()) return false;", "if (!gun.ready()) return false;", "soldier4a"),
     ("soldier/SoldierShout.java", "return line == MOVING ? COVERING : NONE;", "return NONE;", "soldier4a"),
 ]
 

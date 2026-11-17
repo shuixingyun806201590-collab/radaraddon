@@ -105,7 +105,7 @@ public final class SoldierBrain {
                 go = GO_NONE;
                 angleT++;
                 // SOLDIER-4A #3: holding the angle while a squad mate bounds - suppress from it (the stance the player reads stays)
-                if (sup && supLeft > 0 && !s.friendlyInLine && s.mayShoot && gun.ready()) {
+                if (sup && supLeft > 0 && !s.friendlyInLine && gun.ready() && s.shotRay.getAsBoolean()) {
                     suppress = true;
                     gun.fire(rng);
                     fire = true;
@@ -126,7 +126,7 @@ public final class SoldierBrain {
                 boolean sight = s.target || suppressing() || rifle && supLeft > 0;
                 // SOLDIER-3: no round before the reaction time on a fresh target, and none while still moving (counter-strafe)
                 boolean reacted = !s.target || onTarget >= react;
-                if (sight && seekerOk && reacted && SoldierDuel.mayFire(s.stoppedTicks) && !s.friendlyInLine && s.mayShoot && gun.ready()) {
+                if (sight && seekerOk && reacted && SoldierDuel.mayFire(s.stoppedTicks) && !s.friendlyInLine && gun.ready() && s.shotRay.getAsBoolean()) {
                     suppress = !s.target;
                     gun.fire(rng);
                     fire = true;
@@ -196,15 +196,6 @@ public final class SoldierBrain {
     /** The MG fires on at the last seen point for a moment after the target ducks. */
     private boolean suppressing() {
         return kind == SoldierKind.LMG && lost > 0 && lost <= SUPPRESS && gun.shouldered();
-    }
-
-    /**
-     * SOLDIER-4A: will this soldier want a shot's ray this tick (a gunner with the weapon ready and a target in sight, or
-     * suppressing). Launchers cast no shot ray. The goal takes the ray before anything else this tick.
-     */
-    public boolean wantsShot(SoldierSense s) {
-        if (SoldierKind.launcher(kind) || !gun.ready()) return false;
-        return s.seen || suppressing() || rifleSuppress(s);
     }
 
     /** SOLDIER-4A #3: a rifleman covering a bounding squad mate, weapon up, the target gone but seen with its own eyes lately. */
