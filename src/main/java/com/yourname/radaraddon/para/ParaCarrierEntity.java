@@ -35,6 +35,8 @@ public class ParaCarrierEntity extends Entity {
     /** Game tick a boarding order last drove this carrier (memory only): undriven past the grace = orphan (N1). */
     long lastDriven = -1;
     long firstSeen = -1;
+    /** Last "kept: no world point" log (rate limit, code review 8.7 R3). */
+    long keptLogAt = Long.MIN_VALUE / 2;
 
     public ParaCarrierEntity(EntityType<? extends ParaCarrierEntity> type, Level level) {
         super(type, level);

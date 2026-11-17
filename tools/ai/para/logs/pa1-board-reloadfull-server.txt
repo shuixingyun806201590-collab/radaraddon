@@ -1,0 +1,48 @@
+[17Nov2026 17:23:11.368] [Server thread/INFO] [radaraddon/]: PARAB AFTER LOAD t=2 troopers 6 (seated 2, on carriers 3, on foot 1, on foot in shipyard 0, duplicate UUIDs 0), carriers 3, orders 0
+[17Nov2026 17:23:11.370] [Server thread/INFO] [radaraddon/]: PARAB   8e61749b at (17.4, -60.0, 4.5) vehicle none world (17.4, -60.0, 4.5)
+[17Nov2026 17:23:11.371] [Server thread/INFO] [radaraddon/]: PARAB   c18d81af at (17.5, -59.0, 0.4) vehicle para_carrier world (17.5, -59.0, 0.4)
+[17Nov2026 17:23:11.371] [Server thread/INFO] [radaraddon/]: PARAB   c926ecd6 at (17.5, -59.0, 2.9) vehicle para_carrier world (17.5, -59.0, 2.9)
+[17Nov2026 17:23:11.371] [Server thread/INFO] [radaraddon/]: PARAB   4cd7a8f2 at (17.5, -59.0, 4.5) vehicle para_carrier world (17.5, -59.0, 4.5)
+[17Nov2026 17:23:11.371] [Server thread/INFO] [radaraddon/]: PARAB   3ab10463 at (-28669938.5, -58.5, 12290046.5) vehicle crew_seat world (13.5, -58.5, -1.5)
+[17Nov2026 17:23:11.371] [Server thread/INFO] [radaraddon/]: PARAB   97a731c0 at (-28669936.5, -59.0, 12290046.5) vehicle crew_seat world (15.5, -59.0, -1.5)
+[17Nov2026 17:23:12.176] [Server thread/INFO] [radaraddon/]: PARAB reloadfull: stand-ins took 4 free troop seats
+[17Nov2026 17:23:12.177] [Server thread/INFO] [radaraddon/]: PARAB AFTER LOAD t=10 troopers 6 (seated 2, on carriers 3, on foot 1, on foot in shipyard 0, duplicate UUIDs 0), carriers 3, orders 0
+[17Nov2026 17:23:12.177] [Server thread/INFO] [radaraddon/]: PARAB   8e61749b at (17.4, -60.0, 6.0) vehicle none world (17.4, -60.0, 6.0)
+[17Nov2026 17:23:12.177] [Server thread/INFO] [radaraddon/]: PARAB   c18d81af at (17.5, -59.0, 0.4) vehicle para_carrier world (17.5, -59.0, 0.4)
+[17Nov2026 17:23:12.177] [Server thread/INFO] [radaraddon/]: PARAB   c926ecd6 at (17.5, -59.0, 2.9) vehicle para_carrier world (17.5, -59.0, 2.9)
+[17Nov2026 17:23:12.177] [Server thread/INFO] [radaraddon/]: PARAB   4cd7a8f2 at (17.5, -59.0, 4.5) vehicle para_carrier world (17.5, -59.0, 4.5)
+[17Nov2026 17:23:12.177] [Server thread/INFO] [radaraddon/]: PARAB   3ab10463 at (13.5, -58.5, -1.5) vehicle crew_seat world (13.5, -58.5, -1.5)
+[17Nov2026 17:23:12.177] [Server thread/INFO] [radaraddon/]: PARAB   97a731c0 at (15.5, -58.5, -1.5) vehicle crew_seat world (15.5, -58.5, -1.5)
+[17Nov2026 17:23:12.726] [Server thread/INFO] [radaraddon/]: PARAB AFTER LOAD t=30 troopers 6 (seated 2, on carriers 3, on foot 1, on foot in shipyard 0, duplicate UUIDs 0), carriers 3, orders 0
+[17Nov2026 17:23:12.726] [Server thread/INFO] [radaraddon/]: PARAB   8e61749b at (15.5, -60.0, 9.7) vehicle none world (15.5, -60.0, 9.7)
+[17Nov2026 17:23:12.726] [Server thread/INFO] [radaraddon/]: PARAB   c18d81af at (17.5, -59.0, 0.4) vehicle para_carrier world (17.5, -59.0, 0.4)
+[17Nov2026 17:23:12.727] [Server thread/INFO] [radaraddon/]: PARAB   c926ecd6 at (17.5, -59.0, 2.9) vehicle para_carrier world (17.5, -59.0, 2.9)
+[17Nov2026 17:23:12.727] [Server thread/INFO] [radaraddon/]: PARAB   4cd7a8f2 at (17.5, -59.0, 4.5) vehicle para_carrier world (17.5, -59.0, 4.5)
+[17Nov2026 17:23:12.727] [Server thread/INFO] [radaraddon/]: PARAB   3ab10463 at (13.5, -58.5, -1.5) vehicle crew_seat world (13.5, -58.5, -1.5)
+[17Nov2026 17:23:12.727] [Server thread/INFO] [radaraddon/]: PARAB   97a731c0 at (15.5, -58.5, -1.5) vehicle crew_seat world (15.5, -58.5, -1.5)
+[17Nov2026 17:23:12.982] [Server thread/INFO] [radaraddon/]: [PARA] entry (10,1,6) station (10,1,7) world (17.5, -59.0, 4.5) ground -60.0: ok
+[17Nov2026 17:23:12.985] [Server thread/INFO] [radaraddon/]: [PARA] entry (13,1,3) station (14,1,3) world (21.5, -59.0, 0.5) ground -60.0: ok
+[17Nov2026 17:23:12.991] [Server thread/INFO] [radaraddon/]: [PARA] orphan carrier b3c20421-9493-4262-a32c-00e590e6e59e: c18d81af-0315-4bd0-8814-70ecf00ea813 set down at the nearest entry's station (21.5, -60.0, 0.5)
+[17Nov2026 17:23:13.003] [Server thread/INFO] [radaraddon/]: [PARA] entry (10,1,6) station (10,1,7) world (17.5, -59.0, 4.5) ground -60.0: ok
+[17Nov2026 17:23:13.003] [Server thread/INFO] [radaraddon/]: [PARA] entry (13,1,3) station (14,1,3) world (21.5, -59.0, 0.5) ground -60.0: ok
+[17Nov2026 17:23:13.003] [Server thread/INFO] [radaraddon/]: [PARA] orphan carrier 3bd48926-8b42-4314-ab5b-27b8beb7890d: c926ecd6-75bf-4997-bd45-2f204df42bec set down at the nearest entry's station (17.5, -60.0, 4.5)
+[17Nov2026 17:23:13.005] [Server thread/INFO] [radaraddon/]: [PARA] entry (10,1,6) station (10,1,7) world (17.5, -59.0, 4.5) ground -60.0: ok
+[17Nov2026 17:23:13.005] [Server thread/INFO] [radaraddon/]: [PARA] entry (13,1,3) station (14,1,3) world (21.5, -59.0, 0.5) ground -60.0: ok
+[17Nov2026 17:23:13.005] [Server thread/INFO] [radaraddon/]: [PARA] orphan carrier 8b8b5ad2-8f3d-41c0-9c3f-a8c223cd0ccd: 4cd7a8f2-8fea-4e48-8a42-d658cb81dee6 set down at the nearest entry's station (17.5, -60.0, 4.5)
+[17Nov2026 17:23:14.074] [Server thread/INFO] [radaraddon/]: PARAB AFTER LOAD t=60 troopers 6 (seated 2, on carriers 0, on foot 4, on foot in shipyard 0, duplicate UUIDs 0), carriers 0, orders 0
+[17Nov2026 17:23:14.074] [Server thread/INFO] [radaraddon/]: PARAB   8e61749b at (14.4, -60.0, 11.6) vehicle none world (14.4, -60.0, 11.6)
+[17Nov2026 17:23:14.074] [Server thread/INFO] [radaraddon/]: PARAB   c18d81af at (22.0, -60.0, 0.5) vehicle none world (22.0, -60.0, 0.5)
+[17Nov2026 17:23:14.074] [Server thread/INFO] [radaraddon/]: PARAB   c926ecd6 at (17.8, -60.0, 4.7) vehicle none world (17.8, -60.0, 4.7)
+[17Nov2026 17:23:14.074] [Server thread/INFO] [radaraddon/]: PARAB   4cd7a8f2 at (17.4, -60.0, 5.0) vehicle none world (17.4, -60.0, 5.0)
+[17Nov2026 17:23:14.075] [Server thread/INFO] [radaraddon/]: PARAB   3ab10463 at (13.5, -58.5, -1.5) vehicle crew_seat world (13.5, -58.5, -1.5)
+[17Nov2026 17:23:14.075] [Server thread/INFO] [radaraddon/]: PARAB   97a731c0 at (15.5, -58.5, -1.5) vehicle crew_seat world (15.5, -58.5, -1.5)
+[17Nov2026 17:23:16.032] [Server thread/INFO] [radaraddon/]: PARAB AFTER LOAD t=100 troopers 6 (seated 2, on carriers 0, on foot 4, on foot in shipyard 0, duplicate UUIDs 0), carriers 0, orders 0
+[17Nov2026 17:23:16.033] [Server thread/INFO] [radaraddon/]: PARAB   8e61749b at (13.9, -60.0, 12.0) vehicle none world (13.9, -60.0, 12.0)
+[17Nov2026 17:23:16.033] [Server thread/INFO] [radaraddon/]: PARAB   c18d81af at (21.5, -60.0, 3.6) vehicle none world (21.5, -60.0, 3.6)
+[17Nov2026 17:23:16.033] [Server thread/INFO] [radaraddon/]: PARAB   c926ecd6 at (15.0, -60.0, 11.1) vehicle none world (15.0, -60.0, 11.1)
+[17Nov2026 17:23:16.033] [Server thread/INFO] [radaraddon/]: PARAB   4cd7a8f2 at (14.4, -60.0, 11.7) vehicle none world (14.4, -60.0, 11.7)
+[17Nov2026 17:23:16.033] [Server thread/INFO] [radaraddon/]: PARAB   3ab10463 at (13.5, -58.5, -1.5) vehicle crew_seat world (13.5, -58.5, -1.5)
+[17Nov2026 17:23:16.033] [Server thread/INFO] [radaraddon/]: PARAB   97a731c0 at (15.5, -58.5, -1.5) vehicle crew_seat world (15.5, -58.5, -1.5)
+[17Nov2026 17:23:16.034] [Server thread/INFO] [radaraddon/]: PARAB CAP 1794936196034 读档后 100 刻：troopers 6 (seated 2, on carriers 0, on foot 4, on foot in shipyard 0, duplicate UUIDs 0), carriers 0, orders 0
+[17Nov2026 17:23:17.013] [Server thread/INFO] [radaraddon/]: PARAB END reload
+[17Nov2026 17:23:18.886] [Server thread/INFO] [radaraddon/]: PARAB AFTER STOP orders 0 carriers 0

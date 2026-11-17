@@ -1,0 +1,203 @@
+PARAB built cabin at 4, -60, 5, ship 3
+PARAB CAP 1794935950674 PA-1：停放的机舱（VS 船，玻璃便于看）。橡木尾门关着、侧门敞开；梯子 + 木活板门舱口通上层；6 个运兵座（下 4 上 2）
+PARAB cabin corner in the shipyard -28669948, -60, 12290053 block Block{minecraft:spruce_planks}, seat (6,1,1): Block{radaraddon:troop_seat}
+PARAB spawn 6 -> 6
+PARAB CAP 1794935952206 在机舱另一侧（离尾门最远）/radar_para spawn 6 → 6 名伞兵
+PARAB t=60 orders=0 carriers=0 | ed70 foot - w(1.0,-60.0,8.5) | 47cb foot - w(0.4,-60.0,10.1) | 30f0 foot - w(-1.5,-60.0,10.3) | d660 foot - w(-2.0,-60.0,8.5) | 372b foot - w(-1.4,-60.0,6.9) | 8e1f foot - w(0.6,-60.0,6.7)
+PARAB board -> 6 sent
+PARAB CAP 1794935952564 /radar_para board → 派出 6 人（最里面的座位先走；世界段绕机身到入口，机身段载体带着走）
+PARAB t=80 orders=6 carriers=0 | ed70 foot in phase 1 step 0/17 -> (10,1,6) along 0.00 q0 w(3.0,-60.0,12.6) | 47cb foot in phase 1 step 0/9 -> (10,1,6) along 0.00 q0 w(4.0,-60.0,12.7) | 30f0 foot in phase 1 step 0/7 -> (10,1,6) along 0.00 q0 w(2.3,-60.0,12.6) | d660 foot in phase 1 step 0/18 -> (10,1,6) along 0.00 q0 w(1.3,-60.0,12.6) | 372b foot in phase 1 step 0/10 -> (10,1,6) along 0.00 q0 w(0.6,-60.0,12.2) | 8e1f foot in phase 1 step 0/8 -> (10,1,6) along 0.00 q0 w(1.4,-60.0,12.1)
+PARAB t=100 orders=6 carriers=0 | ed70 foot in phase 1 step 0/17 -> (10,1,6) along 0.00 q0 w(9.6,-60.0,12.6) | 47cb foot in phase 1 step 0/9 -> (10,1,6) along 0.00 q0 w(10.6,-60.0,12.6) | 30f0 foot in phase 1 step 0/7 -> (10,1,6) along 0.00 q0 w(8.8,-60.0,12.6) | d660 foot in phase 1 step 0/18 -> (10,1,6) along 0.00 q0 w(8.1,-60.0,12.8) | 372b foot in phase 1 step 0/10 -> (10,1,6) along 0.00 q0 w(6.3,-60.0,13.0) | 8e1f foot in phase 1 step 0/8 -> (10,1,6) along 0.00 q0 w(7.2,-60.0,12.4)
+PARAB t=120 orders=6 carriers=1 | ed70 foot in phase 1 step 0/17 -> (10,1,6) along 0.00 q0 w(14.2,-60.0,12.5) | 47cb CARRIER1 in phase 2 step 1/9 -> (10,1,5) along 0.00 q0 w(14.5,-58.9,11.6) | 30f0 foot in phase 1 step 0/7 -> (10,1,6) along 0.00 q0 w(13.6,-60.0,12.4) | d660 foot in phase 1 step 0/18 -> (10,1,6) along 0.00 q0 w(13.0,-60.0,12.9) | 372b foot in phase 1 step 0/10 -> (10,1,6) along 0.00 q0 w(11.8,-60.0,12.9) | 8e1f foot in phase 1 step 0/8 -> (10,1,6) along 0.00 q0 w(12.7,-60.0,12.3)
+PARAB t=140 orders=6 carriers=2 | ed70 foot in phase 1 step 0/17 -> (10,1,6) along 0.00 q0 w(15.1,-60.0,12.4) | 47cb CARRIER1 in phase 2 step 3/9 -> (8,1,5) along 0.90 q0 w(12.8,-58.9,10.5) | 30f0 CARRIER1 in phase 2 step 0/7 -> (10,1,6) along 0.90 q0 w(14.5,-58.9,11.8) | d660 foot in phase 1 step 0/18 -> (10,1,6) along 0.00 q0 w(14.5,-60.0,12.8) | 372b foot in phase 1 step 0/10 -> (10,1,6) along 0.00 q0 w(14.0,-60.0,12.6) | 8e1f foot in phase 1 step 0/8 -> (10,1,6) along 0.00 q0 w(14.5,-60.0,12.3)
+PARAB t=160 orders=6 carriers=3 | ed70 foot in phase 1 step 0/17 -> (10,1,6) along 0.00 q0 w(15.0,-60.0,12.9) | 47cb CARRIER1 in phase 2 step 6/9 -> (7,1,3) along 0.75 q0 w(11.5,-58.9,8.9) | 30f0 CARRIER1 in phase 2 step 3/7 -> (10,1,3) along 0.75 q0 w(14.5,-58.9,8.9) | d660 CARRIER1 in phase 2 step 1/18 -> (10,1,5) along 0.15 q0 w(14.5,-58.9,11.5) | 372b foot in phase 1 step 0/10 -> (10,1,6) along 0.00 q0 w(14.0,-60.0,12.9) | 8e1f foot in phase 1 step 0/8 -> (10,1,6) along 0.00 q0 w(14.5,-60.0,12.3)
+PARAB 47cb550b seated at t=170 (5.5 s after board)
+PARAB 30f0e0ab seated at t=177 (5.9 s after board)
+PARAB t=180 orders=4 carriers=2 | ed70 CARRIER1 in phase 2 step 1/17 -> (10,1,5) along 0.00 q0 w(14.5,-58.9,11.6) | 47cb SEAT - w(11.5,-58.4,6.5) | 30f0 SEAT - w(13.5,-58.4,6.5) | d660 CARRIER1 in phase 2 step 4/18 -> (7,1,5) along 0.00 q0 w(12.6,-58.9,10.5) | 372b foot in phase 1 step 0/10 -> (10,1,6) along 0.00 q0 w(14.8,-60.0,12.8) | 8e1f foot in phase 1 step 0/8 -> (10,1,6) along 0.00 q0 w(14.2,-60.0,12.4)
+PARAB t=200 orders=4 carriers=3 | ed70 CARRIER1 in phase 2 step 3/17 -> (8,1,5) along 0.90 q0 w(12.8,-58.9,10.5) | 47cb SEAT - w(11.5,-58.4,6.5) | 30f0 SEAT - w(13.5,-58.4,6.5) | d660 CARRIER1 in phase 2 step 6/18 -> (5,1,5) along 0.90 q0 w(9.8,-58.9,10.5) | 372b CARRIER1 in phase 2 step 0/10 -> (10,1,6) along 0.90 q0 w(14.5,-58.9,11.8) | 8e1f foot in phase 1 step 0/8 -> (10,1,6) along 0.00 q0 w(14.2,-60.0,12.5)
+PARAB t=220 orders=4 carriers=4 | ed70 CARRIER1 in phase 2 step 6/17 -> (5,1,5) along 0.75 q0 w(9.9,-58.9,10.5) | 47cb SEAT - w(11.5,-58.4,6.5) | 30f0 SEAT - w(13.5,-58.4,6.5) | d660 CARRIER1 in phase 2 step 9/18 -> (4,1,3) along 0.75 q0 w(8.5,-58.9,8.9) | 372b CARRIER1 in phase 2 step 3/10 -> (8,1,5) along 0.75 q0 w(12.9,-58.9,10.5) | 8e1f CARRIER1 in phase 2 step 0/8 -> (10,1,6) along 0.75 q0 w(14.5,-58.9,11.9)
+PARAB t=240 orders=4 carriers=4 | ed70 CARRIER1 in phase 2 step 8/17 -> (4,1,4) along 0.90 q0 w(8.8,-58.9,9.5) | 47cb SEAT - w(11.5,-58.4,6.5) | 30f0 SEAT - w(13.5,-58.4,6.5) | d660 CARRIER2 in phase 2 step 11/18 -> (4,3,3)L^+open along 0.70 q0 w(8.5,-57.3,8.5) | 372b CARRIER1 in phase 2 step 6/10 -> (7,1,3) along 0.60 q0 w(11.5,-58.9,9.1) | 8e1f CARRIER1 in phase 2 step 3/8 -> (10,1,3) along 0.60 q0 w(14.5,-58.9,9.1)
+PARAB 372b2be9 seated at t=258 (9.9 s after board)
+PARAB t=260 orders=3 carriers=3 | ed70 CARRIER2 in phase 2 step 11/17 -> (4,3,3)L^+open along 0.10 q0 w(8.5,-57.9,8.5) | 47cb SEAT - w(11.5,-58.4,6.5) | 30f0 SEAT - w(13.5,-58.4,6.5) | d660 CARRIER1 in phase 2 step 13/18 -> (3,5,3)^ along 0.75 q0 w(7.9,-55.3,8.5) | 372b SEAT - w(10.5,-58.4,6.5) | 8e1f CARRIER1 in phase 2 step 6/8 -> (8,1,2) along 0.45 q0 w(13.2,-58.9,7.5)
+PARAB 8e1fa3d3 seated at t=265 (10.3 s after board)
+PARAB t=280 orders=2 carriers=2 | ed70 CARRIER2 in phase 2 step 12/17 -> (4,4,3)L^+open along 1.00 q0 w(8.5,-56.0,8.5) | 47cb SEAT - w(11.5,-58.4,6.5) | 30f0 SEAT - w(13.5,-58.4,6.5) | d660 CARRIER1 in phase 2 step 16/18 -> (1,5,2) along 0.60 q0 w(6.1,-54.9,7.5) | 372b SEAT - w(10.5,-58.4,6.5) | 8e1f SEAT - w(12.5,-58.4,6.5)
+PARAB d6603f2c seated at t=284 (11.2 s after board)
+PARAB t=300 orders=1 carriers=1 | ed70 CARRIER1 in phase 2 step 15/17 -> (2,5,2) along 0.75 q0 w(6.9,-54.9,7.5) | 47cb SEAT - w(11.5,-58.4,6.5) | 30f0 SEAT - w(13.5,-58.4,6.5) | d660 SEAT - w(5.5,-54.4,6.5) | 372b SEAT - w(10.5,-58.4,6.5) | 8e1f SEAT - w(12.5,-58.4,6.5)
+PARAB ed703d9b seated at t=303 (12.2 s after board)
+PARAB all seated; unboard -> 6
+PARAB first one up: taxiing at 2.5 m/s
+PARAB CAP 1794935964088 验收 8 / 审查 R2：下机途中飞机开始滑行 → 到外站点的人留在载体上等，不在动的飞机旁下来
+PARAB t=320 orders=6 carriers=6 | ed70 CARRIER1 out phase 2 step 2/17 -> (3,5,3) along 0.30 q0 w(6.3,-54.9,7.7) | 47cb CARRIER1 out phase 2 step 2/9 -> (7,1,4) along 0.30 q0 w(10.3,-58.9,8.7) | 30f0 CARRIER1 out phase 2 step 2/7 -> (10,1,3) along 0.30 q0 w(13.3,-58.9,7.7) | d660 CARRIER1 out phase 2 step 0/18 -> (1,5,2) along 0.90 q0 w(4.3,-54.9,7.3) | 372b CARRIER1 out phase 2 step 0/10 -> (6,1,2) along 0.30 q0 w(9.3,-58.9,6.7) | 8e1f CARRIER1 out phase 2 step 0/8 -> (8,1,2) along 0.30 q0 w(11.3,-58.9,6.7)
+PARAB t=340 orders=6 carriers=6 | ed70 CARRIER2 out phase 2 step 4/17 -> (4,3,3)Lv along 0.80 q0 w(5.0,-56.6,8.5) | 47cb CARRIER0 out phase 2 step 5/9 -> (9,1,5) along 0.00 q0 waiting w(9.0,-58.9,10.5) | 30f0 CARRIER1 out phase 2 step 5/7 -> (10,1,6) along 0.15 q0 w(11.0,-58.9,10.5) | d660 CARRIER1 out phase 2 step 3/18 -> (3,5,3) along 0.15 q0 w(4.0,-54.9,7.5) | 372b CARRIER1 out phase 2 step 2/10 -> (7,1,3) along 0.60 q0 w(8.0,-58.9,8.0) | 8e1f CARRIER1 out phase 2 step 3/8 -> (10,1,3) along 0.00 q0 w(10.9,-58.9,7.5)
+PARAB t=360 orders=6 carriers=6 | ed70 CARRIER2 out phase 2 step 6/17 -> (4,1,3)Lv along 0.60 q0 w(2.5,-58.4,8.5) | 47cb CARRIER1 out phase 2 step 6/9 -> (10,1,5) along 0.90 q0 w(8.3,-58.9,10.5) | 30f0 CARRIER0 out phase 2 step 7/7 along 0.00 q0 waiting w(8.5,-58.9,12.5) | d660 CARRIER2 out phase 2 step 5/18 -> (4,3,3)Lv along 0.20 q0 w(2.5,-56.0,8.5) | 372b CARRIER1 out phase 2 step 4/10 -> (7,1,5) along 0.90 q0 w(5.5,-58.9,10.3) | 8e1f CARRIER0 out phase 2 step 4/8 -> (10,1,4) along 0.00 q0 waiting w(8.5,-58.9,8.5)
+PARAB t=380 orders=6 carriers=6 | ed70 CARRIER1 out phase 2 step 9/17 -> (5,1,5) along 0.15 q0 w(1.1,-58.9,9.5) | 47cb CARRIER0 out phase 2 step 7/9 -> (10,1,6) along 0.00 q0 waiting w(6.1,-58.9,10.5) | 30f0 CARRIER0 out phase 2 step 7/7 along 0.00 q0 waiting w(6.1,-58.9,12.5) | d660 CARRIER2 out phase 2 step 6/18 -> (4,2,3)Lv along 0.50 q0 w(0.1,-57.3,8.5) | 372b CARRIER0 out phase 2 step 6/10 -> (9,1,5) along 0.00 q0 waiting w(4.1,-58.9,10.5) | 8e1f CARRIER0 out phase 2 step 4/8 -> (10,1,4) along 0.00 q0 waiting w(6.1,-58.9,8.5)
+PARAB t=400 orders=6 carriers=6 | ed70 CARRIER0 out phase 2 step 11/17 -> (7,1,5) along 0.00 q0 waiting w(-0.4,-58.9,10.5) | 47cb CARRIER0 out phase 2 step 7/9 -> (10,1,6) along 0.00 q0 waiting w(3.6,-58.9,10.5) | 30f0 CARRIER0 out phase 2 step 7/7 along 0.00 q0 waiting w(3.6,-58.9,12.5) | d660 CARRIER1 out phase 2 step 8/18 -> (4,1,4) along 0.45 q0 w(-2.4,-58.9,8.8) | 372b CARRIER0 out phase 2 step 6/10 -> (9,1,5) along 0.00 q0 waiting w(1.6,-58.9,10.5) | 8e1f CARRIER0 out phase 2 step 4/8 -> (10,1,4) along 0.00 q0 waiting w(3.6,-58.9,8.5)
+PARAB t=420 orders=6 carriers=6 | ed70 CARRIER0 out phase 2 step 11/17 -> (7,1,5) along 0.00 q0 waiting w(-2.8,-58.9,10.5) | 47cb CARRIER0 out phase 2 step 7/9 -> (10,1,6) along 0.00 q0 waiting w(1.2,-58.9,10.5) | 30f0 CARRIER0 out phase 2 step 7/7 along 0.00 q0 waiting w(1.2,-58.9,12.5) | d660 CARRIER0 out phase 2 step 9/18 -> (5,1,4) along 0.00 q0 waiting w(-4.8,-58.9,9.5) | 372b CARRIER0 out phase 2 step 6/10 -> (9,1,5) along 0.00 q0 waiting w(-0.8,-58.9,10.5) | 8e1f CARRIER0 out phase 2 step 4/8 -> (10,1,4) along 0.00 q0 waiting w(1.2,-58.9,8.5)
+PARAB t=440 orders=6 carriers=6 | ed70 CARRIER0 out phase 2 step 11/17 -> (7,1,5) along 0.00 q0 waiting w(-5.3,-58.9,10.5) | 47cb CARRIER0 out phase 2 step 7/9 -> (10,1,6) along 0.00 q0 waiting w(-1.3,-58.9,10.5) | 30f0 CARRIER0 out phase 2 step 7/7 along 0.00 q0 waiting w(-1.3,-58.9,12.5) | d660 CARRIER0 out phase 2 step 9/18 -> (5,1,4) along 0.00 q0 waiting w(-7.3,-58.9,9.5) | 372b CARRIER0 out phase 2 step 6/10 -> (9,1,5) along 0.00 q0 waiting w(-3.3,-58.9,10.5) | 8e1f CARRIER0 out phase 2 step 4/8 -> (10,1,4) along 0.00 q0 waiting w(-1.3,-58.9,8.5)
+PARAB t=460 orders=6 carriers=6 | ed70 CARRIER0 out phase 2 step 11/17 -> (7,1,5) along 0.00 q0 waiting w(-7.6,-58.9,10.5) | 47cb CARRIER0 out phase 2 step 7/9 -> (10,1,6) along 0.00 q0 waiting w(-3.6,-58.9,10.5) | 30f0 CARRIER0 out phase 2 step 7/7 along 0.00 q0 waiting w(-3.6,-58.9,12.5) | d660 CARRIER0 out phase 2 step 9/18 -> (5,1,4) along 0.00 q0 waiting w(-9.6,-58.9,9.5) | 372b CARRIER0 out phase 2 step 6/10 -> (9,1,5) along 0.00 q0 waiting w(-5.6,-58.9,10.5) | 8e1f CARRIER0 out phase 2 step 4/8 -> (10,1,4) along 0.00 q0 waiting w(-3.6,-58.9,8.5)
+PARAB t=480 orders=6 carriers=6 | ed70 CARRIER0 out phase 2 step 11/17 -> (7,1,5) along 0.00 q0 waiting w(-10.0,-58.9,10.5) | 47cb CARRIER0 out phase 2 step 7/9 -> (10,1,6) along 0.00 q0 waiting w(-6.0,-58.9,10.5) | 30f0 CARRIER0 out phase 2 step 7/7 along 0.00 q0 waiting w(-6.0,-58.9,12.5) | d660 CARRIER0 out phase 2 step 9/18 -> (5,1,4) along 0.00 q0 waiting w(-12.0,-58.9,9.5) | 372b CARRIER0 out phase 2 step 6/10 -> (9,1,5) along 0.00 q0 waiting w(-8.0,-58.9,10.5) | 8e1f CARRIER0 out phase 2 step 4/8 -> (10,1,4) along 0.00 q0 waiting w(-6.0,-58.9,8.5)
+PARAB t=500 orders=6 carriers=6 | ed70 CARRIER0 out phase 2 step 11/17 -> (7,1,5) along 0.00 q0 waiting w(-12.5,-58.9,10.5) | 47cb CARRIER0 out phase 2 step 7/9 -> (10,1,6) along 0.00 q0 waiting w(-8.5,-58.9,10.5) | 30f0 CARRIER0 out phase 2 step 7/7 along 0.00 q0 waiting w(-8.5,-58.9,12.5) | d660 CARRIER0 out phase 2 step 9/18 -> (5,1,4) along 0.00 q0 waiting w(-14.5,-58.9,9.5) | 372b CARRIER0 out phase 2 step 6/10 -> (9,1,5) along 0.00 q0 waiting w(-10.5,-58.9,10.5) | 8e1f CARRIER0 out phase 2 step 4/8 -> (10,1,4) along 0.00 q0 waiting w(-8.5,-58.9,8.5)
+PARAB t=520 orders=6 carriers=6 | ed70 CARRIER0 out phase 2 step 11/17 -> (7,1,5) along 0.00 q0 waiting w(-14.9,-58.9,10.5) | 47cb CARRIER0 out phase 2 step 7/9 -> (10,1,6) along 0.00 q0 waiting w(-10.9,-58.9,10.5) | 30f0 CARRIER0 out phase 2 step 7/7 along 0.00 q0 waiting w(-10.9,-58.9,12.5) | d660 CARRIER0 out phase 2 step 9/18 -> (5,1,4) along 0.00 q0 waiting w(-16.9,-58.9,9.5) | 372b CARRIER0 out phase 2 step 6/10 -> (9,1,5) along 0.00 q0 waiting w(-12.9,-58.9,10.5) | 8e1f CARRIER0 out phase 2 step 4/8 -> (10,1,4) along 0.00 q0 waiting w(-10.9,-58.9,8.5)
+PARAB t=540 orders=6 carriers=6 | ed70 CARRIER0 out phase 2 step 11/17 -> (7,1,5) along 0.00 q0 waiting w(-17.4,-58.9,10.5) | 47cb CARRIER0 out phase 2 step 7/9 -> (10,1,6) along 0.00 q0 waiting w(-13.4,-58.9,10.5) | 30f0 CARRIER0 out phase 2 step 7/7 along 0.00 q0 waiting w(-13.4,-58.9,12.5) | d660 CARRIER0 out phase 2 step 9/18 -> (5,1,4) along 0.00 q0 waiting w(-19.4,-58.9,9.5) | 372b CARRIER0 out phase 2 step 6/10 -> (9,1,5) along 0.00 q0 waiting w(-15.4,-58.9,10.5) | 8e1f CARRIER0 out phase 2 step 4/8 -> (10,1,4) along 0.00 q0 waiting w(-13.4,-58.9,8.5)
+PARAB GAP t=551 phase 2 1.40: 47cb out phase 2 step 7/9 -> (10,1,6) along 0.00 q0 waiting | 8e1f out phase 2 step 4/8 -> (10,1,4) along 0.60 q0
+PARAB GAP t=552 phase 2 1.25: 47cb out phase 2 step 7/9 -> (10,1,6) along 0.00 q0 waiting | 8e1f out phase 2 step 4/8 -> (10,1,4) along 0.75 q0
+PARAB GAP t=553 phase 2 1.10: 47cb out phase 2 step 7/9 -> (10,1,6) along 0.00 q0 waiting | 8e1f out phase 2 step 4/8 -> (10,1,4) along 0.90 q0
+PARAB GAP t=554 phase 2 1.00: 47cb out phase 2 step 7/9 -> (10,1,6) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0
+PARAB GAP t=555 phase 2 1.00: 47cb out phase 2 step 7/9 -> (10,1,6) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=556 phase 2 1.00: 47cb out phase 2 step 7/9 -> (10,1,6) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=557 phase 2 1.00: 47cb out phase 2 step 7/9 -> (10,1,6) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=558 phase 2 1.00: 47cb out phase 2 step 7/9 -> (10,1,6) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=559 phase 2 1.00: 47cb out phase 2 step 7/9 -> (10,1,6) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=560 phase 2 1.00: 47cb out phase 2 step 7/9 -> (10,1,6) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+PARAB t=560 orders=6 carriers=6 | ed70 CARRIER0 out phase 2 step 11/17 -> (7,1,5) along 0.00 q0 waiting w(-19.8,-58.9,10.5) | 47cb CARRIER0 out phase 2 step 7/9 -> (10,1,6) along 0.00 q0 waiting w(-15.8,-58.9,10.5) | 30f0 CARRIER0 out phase 2 step 7/7 along 0.00 q0 waiting w(-15.8,-58.9,12.5) | d660 CARRIER0 out phase 2 step 9/18 -> (5,1,4) along 0.00 q0 waiting w(-21.8,-58.9,9.5) | 372b CARRIER0 out phase 2 step 6/10 -> (9,1,5) along 0.00 q0 waiting w(-17.8,-58.9,10.5) | 8e1f CARRIER0 out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting w(-15.8,-58.9,9.5)
+PARAB GAP t=561 phase 2 1.00: 47cb out phase 2 step 7/9 -> (10,1,6) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=562 phase 2 1.15: 47cb out phase 2 step 7/9 -> (10,1,6) along 0.15 q0 | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=563 phase 2 1.30: 47cb out phase 2 step 7/9 -> (10,1,6) along 0.30 q0 | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=564 phase 2 1.45: 47cb out phase 2 step 7/9 -> (10,1,6) along 0.45 q0 | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=565 phase 2 1.40: 47cb out phase 2 step 7/9 -> (10,1,6) along 0.60 q0 | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+PARAB GAP t=566 phase 2 1.25: 47cb out phase 2 step 7/9 -> (10,1,6) along 0.75 q0 | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+PARAB GAP t=567 phase 2 1.10: 47cb out phase 2 step 7/9 -> (10,1,6) along 0.90 q0 | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+PARAB GAP t=568 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+PARAB GAP t=569 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+PARAB GAP t=570 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+PARAB GAP t=571 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+PARAB GAP t=572 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+PARAB GAP t=573 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+PARAB GAP t=574 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+PARAB GAP t=574 phase 2 1.49: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 6/10 -> (9,1,5) along 0.90 q0
+PARAB GAP t=574 phase 2 1.49: 372b out phase 2 step 6/10 -> (9,1,5) along 0.90 q0 | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=575 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+PARAB GAP t=575 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0
+PARAB GAP t=575 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=576 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+PARAB GAP t=576 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=576 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=577 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+PARAB GAP t=577 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=577 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=578 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+PARAB GAP t=578 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=578 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=579 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+PARAB GAP t=579 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=579 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=580 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+PARAB GAP t=580 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=580 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+PARAB t=580 orders=6 carriers=6 | ed70 CARRIER0 out phase 2 step 12/17 -> (8,1,5) along 0.00 q0 waiting w(-21.3,-58.9,10.5) | 47cb CARRIER0 out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting w(-18.3,-58.9,11.5) | 30f0 CARRIER0 out phase 2 step 7/7 along 0.00 q0 waiting w(-18.3,-58.9,12.5) | d660 CARRIER1 out phase 2 step 10/18 -> (5,1,5) along 0.15 q0 w(-23.3,-58.9,9.5) | 372b CARRIER0 out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting w(-19.3,-58.9,10.5) | 8e1f CARRIER0 out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting w(-18.3,-58.9,9.5)
+PARAB GAP t=581 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+PARAB GAP t=581 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=581 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=582 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+PARAB GAP t=582 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=582 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=583 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+PARAB GAP t=583 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=583 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=584 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+PARAB GAP t=584 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=584 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=585 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+PARAB GAP t=585 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=585 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=586 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+PARAB GAP t=586 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=586 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=587 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+PARAB GAP t=587 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=587 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=588 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+PARAB GAP t=588 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=588 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=589 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+PARAB GAP t=589 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=589 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=590 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+PARAB GAP t=590 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=590 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=591 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+PARAB GAP t=591 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=591 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=592 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+PARAB GAP t=592 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=592 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=593 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+PARAB GAP t=593 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=593 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=594 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+PARAB GAP t=594 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=594 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=595 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+PARAB GAP t=595 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=595 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=596 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+PARAB GAP t=596 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=596 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=597 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+PARAB GAP t=597 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=597 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=598 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+PARAB GAP t=598 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=598 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=599 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+PARAB GAP t=599 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=599 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=600 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+PARAB GAP t=600 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=600 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+PARAB t=600 orders=6 carriers=6 | ed70 CARRIER0 out phase 2 step 12/17 -> (8,1,5) along 0.00 q0 waiting w(-23.7,-58.9,10.5) | 47cb CARRIER0 out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting w(-20.7,-58.9,11.5) | 30f0 CARRIER0 out phase 2 step 7/7 along 0.00 q0 waiting w(-20.7,-58.9,12.5) | d660 CARRIER0 out phase 2 step 11/18 -> (6,1,5) along 0.00 q0 waiting w(-25.7,-58.9,10.5) | 372b CARRIER0 out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting w(-21.7,-58.9,10.5) | 8e1f CARRIER0 out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting w(-20.7,-58.9,9.5)
+PARAB GAP t=601 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+PARAB GAP t=601 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=601 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=602 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+PARAB GAP t=602 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=602 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=603 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+PARAB GAP t=603 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=603 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+PARAB R2: after 15 s of taxiing (speed 2.50): trooper-ticks on foot while moving 0, on carriers 6, seated 0
+PARAB GAP t=604 phase 3 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+PARAB GAP t=604 phase 3 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=604 phase 3 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=605 phase 3 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+PARAB GAP t=605 phase 3 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=605 phase 3 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=606 phase 3 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+PARAB GAP t=606 phase 3 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=606 phase 3 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=607 phase 3 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+PARAB GAP t=607 phase 3 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=607 phase 3 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=608 phase 3 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+PARAB GAP t=608 phase 3 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=608 phase 3 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=609 phase 3 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+PARAB GAP t=609 phase 3 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=609 phase 3 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=610 phase 3 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=610 phase 3 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=611 phase 3 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=612 phase 3 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=613 phase 3 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+PARAB GAP t=614 phase 3 1.31: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.15 q0
+PARAB GAP t=615 phase 3 1.22: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.30 q0
+PARAB GAP t=616 phase 3 1.14: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.45 q0
+PARAB GAP t=617 phase 3 1.08: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.60 q0
+PARAB GAP t=618 phase 3 1.03: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.75 q0
+PARAB GAP t=619 phase 3 1.00: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.90 q0
+PARAB GAP t=620 phase 3 1.00: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 6/8 -> (10,1,6) along 0.00 q0
+PARAB t=620 orders=4 carriers=4 | ed70 CARRIER0 out phase 2 step 12/17 -> (8,1,5) along 0.00 q0 waiting w(-24.9,-58.9,10.5) | 47cb foot - w(-21.8,-60.0,12.5) | 30f0 foot - w(-21.0,-60.0,13.6) | d660 CARRIER0 out phase 2 step 11/18 -> (6,1,5) along 0.00 q0 waiting w(-26.9,-58.9,10.5) | 372b CARRIER0 out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting w(-22.9,-58.9,10.5) | 8e1f CARRIER1 out phase 2 step 6/8 -> (10,1,6) along 0.00 q0 w(-21.9,-58.9,10.4)
+PARAB GAP t=621 phase 3 1.01: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 6/8 -> (10,1,6) along 0.15 q0
+PARAB GAP t=622 phase 3 1.04: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 6/8 -> (10,1,6) along 0.30 q0
+PARAB GAP t=623 phase 3 1.10: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 6/8 -> (10,1,6) along 0.45 q0
+PARAB GAP t=624 phase 3 1.17: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 6/8 -> (10,1,6) along 0.60 q0
+PARAB GAP t=625 phase 3 1.25: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 6/8 -> (10,1,6) along 0.75 q0
+PARAB GAP t=626 phase 3 1.35: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 6/8 -> (10,1,6) along 0.90 q0
+PARAB GAP t=627 phase 3 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 7/8 -> (10,1,7) along 0.00 q0
+PARAB t=640 orders=3 carriers=3 | ed70 CARRIER1 out phase 2 step 12/17 -> (8,1,5) along 0.90 q0 w(-24.2,-58.9,10.5) | 47cb foot - w(-18.5,-60.0,13.5) | 30f0 foot - w(-16.4,-60.0,13.5) | d660 CARRIER1 out phase 2 step 11/18 -> (6,1,5) along 0.45 q0 w(-26.7,-58.9,10.5) | 372b CARRIER1 out phase 2 step 8/10 -> (10,1,6) along 0.45 q0 w(-22.0,-58.9,10.8) | 8e1f foot - w(-21.4,-60.0,12.6)
+PARAB t=660 orders=2 carriers=2 | ed70 CARRIER1 out phase 2 step 15/17 -> (10,1,6) along 0.15 q0 w(-22.0,-58.9,10.5) | 47cb foot - w(-13.8,-60.0,13.5) | 30f0 foot - w(-11.7,-60.0,13.5) | d660 CARRIER1 out phase 2 step 13/18 -> (8,1,5) along 0.75 q0 w(-24.4,-58.9,10.5) | 372b foot - w(-21.4,-60.0,13.2) | 8e1f foot - w(-17.7,-60.0,13.5)
+PARAB t=680 orders=1 carriers=1 | ed70 foot - w(-22.0,-60.0,12.5) | 47cb foot - w(-9.7,-60.0,14.6) | 30f0 foot - w(-7.9,-60.0,15.0) | d660 CARRIER1 out phase 2 step 16/18 -> (10,1,6) along 0.00 q0 w(-22.1,-58.9,10.5) | 372b foot - w(-17.4,-60.0,13.5) | 8e1f foot - w(-13.0,-60.0,13.5)
+PARAB TAXIOUT stopped -> off 6/6 after 4.6 s; on foot while moving 0; live reservations 0; breach false
+PARAB CAP 1794935983677 停车后 6/6 下机；滑行中下到地上的 0（应 0）
+PARAB END taxiout
+PARAB AFTER STOP orders 0 carriers 0

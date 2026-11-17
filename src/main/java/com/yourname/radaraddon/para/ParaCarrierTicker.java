@@ -65,19 +65,39 @@ public final class ParaCarrierTicker {
                 if (now - Math.max(c.firstSeen, c.lastDriven) > 20) c.discard();
                 continue;
             }
-            if (now - Math.max(c.firstSeen, c.lastDriven) > CrewRules.SHIP_GONE_GRACE_TICKS) release(c, "orphan (no boarding order drives it)");
+            // code review 8.7 R3: an orphan goes the 3.2-6 way (back into a free troop seat of its ship, else off at the nearest
+            // entry's outside station, else its world point); kept while no world point is known at all
+            if (now - Math.max(c.firstSeen, c.lastDriven) > CrewRules.SHIP_GONE_GRACE_TICKS) ParaBoarding.orphan(level, c, now);
         }
     }
 
-    /** Set the rider down at a world point (K4) and remove the carrier. */
-    public static void release(ParaCarrierEntity c, String why) {
+    /**
+     * Set the riders down at the carrier's world point (K4: its current one, else ParaLastWorld) and remove it. With no world
+     * point known the carrier and its riders are kept (code review 8.7 R3: never left on foot in shipyard coordinates) and
+     * the orphan check tries again; returns whether it was released.
+     */
+    public static boolean release(ParaCarrierEntity c, String why) {
+        boolean all = true;
+        for (Entity rider : new ArrayList<>(c.getPassengers())) if (!setDown(c, rider, why)) all = false;
+        if (all) c.discard();
+        return all;
+    }
+
+    /** One rider off at the carrier's world point; false (still riding) when none is known. */
+    static boolean setDown(ParaCarrierEntity c, Entity rider, String why) {
         Vec3 land = c.landing();
-        for (Entity rider : new ArrayList<>(c.getPassengers())) {
-            rider.stopRiding();
-            if (!ParaRules.inWorld(rider.getX(), rider.getZ()) && land != null) rider.teleportTo(land.x, land.y, land.z);
-            log("carrier %s released %s at (%.1f, %.1f, %.1f): %s", c.getStringUUID(), rider.getStringUUID(), rider.getX(), rider.getY(), rider.getZ(), why);
+        if (land == null) {
+            long now = c.level().getGameTime();
+            if (now - c.keptLogAt >= 200) {
+                c.keptLogAt = now;
+                log("carrier %s keeps %s: no world point known yet (%s)", c.getStringUUID(), rider.getStringUUID(), why);
+            }
+            return false;
         }
-        c.discard();
+        rider.stopRiding();
+        if (!ParaRules.inWorld(rider.getX(), rider.getZ())) rider.teleportTo(land.x, land.y, land.z);
+        log("carrier %s released %s at (%.1f, %.1f, %.1f): %s", c.getStringUUID(), rider.getStringUUID(), rider.getX(), rider.getY(), rider.getZ(), why);
+        return true;
     }
 
     @SubscribeEvent

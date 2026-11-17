@@ -1,0 +1,29 @@
+PARAB built cabin at 8, -60, -2, ship 3
+PARAB CAP 1794935893791 PA-1：停放的机舱（VS 船，玻璃便于看）。橡木尾门关着、侧门敞开；梯子 + 木活板门舱口通上层；6 个运兵座（下 4 上 2）
+PARAB cabin corner in the shipyard -28669944, -60, 12290046 block Block{minecraft:spruce_planks}, seat (6,1,1): Block{radaraddon:troop_seat}
+PARAB spawn 6 -> 6
+PARAB CAP 1794935894800 在机舱另一侧（离尾门最远）/radar_para spawn 6 → 6 名伞兵
+PARAB t=60 orders=0 carriers=0 | eefb foot - w(5.0,-60.0,1.5) | cb26 foot - w(4.4,-60.0,3.1) | ce22 foot - w(2.5,-60.0,3.3) | 4ff0 foot - w(2.0,-60.0,1.5) | 8df7 foot - w(2.6,-60.0,-0.1) | 5a76 foot - w(4.6,-60.0,-0.3)
+PARAB board -> 6 sent
+PARAB CAP 1794935895160 /radar_para board → 派出 6 人（最里面的座位先走；世界段绕机身到入口，机身段载体带着走）
+PARAB t=80 orders=6 carriers=0 | eefb foot in phase 1 step 0/18 -> (10,1,6) along 0.00 q0 w(7.1,-60.0,5.3) | cb26 foot in phase 1 step 0/10 -> (10,1,6) along 0.00 q0 w(8.1,-60.0,5.8) | ce22 foot in phase 1 step 0/8 -> (10,1,6) along 0.00 q0 w(6.4,-60.0,5.9) | 4ff0 foot in phase 1 step 0/17 -> (10,1,6) along 0.00 q0 w(5.6,-60.0,5.6) | 8df7 foot in phase 1 step 0/9 -> (10,1,6) along 0.00 q0 w(4.4,-60.0,4.9) | 5a76 foot in phase 1 step 0/7 -> (10,1,6) along 0.00 q0 w(5.3,-60.0,4.8)
+PARAB t=100 orders=6 carriers=0 | eefb foot in phase 1 step 0/18 -> (10,1,6) along 0.00 q0 w(13.5,-60.0,5.4) | cb26 foot in phase 1 step 0/10 -> (10,1,6) along 0.00 q0 w(14.7,-60.0,5.7) | ce22 foot in phase 1 step 0/8 -> (10,1,6) along 0.00 q0 w(12.8,-60.0,5.8) | 4ff0 foot in phase 1 step 0/17 -> (10,1,6) along 0.00 q0 w(12.1,-60.0,5.6) | 8df7 foot in phase 1 step 0/9 -> (10,1,6) along 0.00 q0 w(10.1,-60.0,5.8) | 5a76 foot in phase 1 step 0/7 -> (10,1,6) along 0.00 q0 w(11.2,-60.0,5.6)
+PARAB t=120 orders=6 carriers=1 | eefb foot in phase 1 step 0/18 -> (10,1,6) along 0.00 q0 w(18.2,-60.0,5.5) | cb26 CARRIER1 in phase 2 step 1/10 -> (10,1,5) along 0.00 q0 w(18.5,-59.0,4.6) | ce22 foot in phase 1 step 0/8 -> (10,1,6) along 0.00 q0 w(17.6,-60.0,5.9) | 4ff0 foot in phase 1 step 0/17 -> (10,1,6) along 0.00 q0 w(17.2,-60.0,5.3) | 8df7 foot in phase 1 step 0/9 -> (10,1,6) along 0.00 q0 w(15.7,-60.0,5.6) | 5a76 foot in phase 1 step 0/7 -> (10,1,6) along 0.00 q0 w(16.6,-60.0,5.8)
+PARAB deleting the ship with 2 carriers in the cabin
+PARAB CAP 1794935898294 验收 13：机身段有 2 个载体时删船
+PARAB t=140 orders=0 carriers=0 | eefb foot - w(17.7,-60.0,7.0) | cb26 foot - w(18.5,-60.0,3.9) | ce22 foot - w(17.1,-60.0,8.4) | 4ff0 foot - w(17.2,-60.0,7.8) | 8df7 foot - w(16.3,-60.0,8.4) | 5a76 foot - w(16.6,-60.0,8.7)
+PARAB t=160 orders=0 carriers=0 | eefb foot - w(16.5,-60.0,10.4) | cb26 foot - w(17.4,-60.0,6.3) | ce22 foot - w(15.8,-60.0,12.5) | 4ff0 foot - w(16.5,-60.0,11.3) | 8df7 foot - w(16.2,-60.0,12.0) | 5a76 foot - w(15.2,-60.0,12.7)
+PARAB t=180 orders=0 carriers=0 | eefb foot - w(15.5,-60.0,12.5) | cb26 foot - w(16.5,-60.0,10.4) | ce22 foot - w(16.2,-60.0,13.9) | 4ff0 foot - w(16.2,-60.0,13.0) | 8df7 foot - w(14.7,-60.0,12.5) | 5a76 foot - w(15.4,-60.0,13.4)
+PARAB t=200 orders=0 carriers=0 | eefb foot - w(14.9,-60.0,12.7) | cb26 foot - w(15.9,-60.0,12.3) | ce22 foot - w(16.7,-60.0,14.3) | 4ff0 foot - w(16.7,-60.0,13.3) | 8df7 foot - w(15.3,-60.0,13.3) | 5a76 foot - w(16.0,-60.0,14.0)
+PARAB t=220 orders=0 carriers=0 | eefb foot - w(15.5,-60.0,13.4) | cb26 foot - w(15.7,-60.0,12.3) | ce22 foot - w(16.7,-60.0,13.9) | 4ff0 foot - w(16.7,-60.0,13.2) | 8df7 foot - w(16.0,-60.0,14.0) | 5a76 foot - w(15.3,-60.0,14.8)
+PARAB after delete eefb8011 at (15.5, -60.0, 13.4) vehicle=none
+PARAB after delete cb267d0f at (15.7, -60.0, 12.3) vehicle=none
+PARAB after delete ce22bafc at (16.7, -60.0, 13.9) vehicle=none
+PARAB after delete 4ff07946 at (16.7, -60.0, 13.2) vehicle=none
+PARAB after delete 8df7b01d at (16.0, -60.0, 14.0) vehicle=none
+PARAB after delete 5a761eaf at (15.3, -60.0, 14.9) vehicle=none
+PARAB DELETED alive 6, on world points 6, orders 0, carriers 0, breach false
+PARAB CAP 1794935903297 删船后：活着 6 人，都在世界点 6，登机单 0，载体 0，逐刻越界 false
+PARAB t=240 orders=0 carriers=0 | eefb foot - w(15.5,-60.0,13.4) | cb26 foot - w(15.7,-60.0,12.3) | ce22 foot - w(16.7,-60.0,13.9) | 4ff0 foot - w(16.7,-60.0,13.2) | 8df7 foot - w(15.7,-60.0,14.3) | 5a76 foot - w(15.1,-60.0,15.1)
+PARAB END delete
+PARAB AFTER STOP orders 0 carriers 0

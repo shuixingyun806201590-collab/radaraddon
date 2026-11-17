@@ -118,7 +118,7 @@
   - K7 间隔：在**目标格**量与前车距离（不是量自己）；已在迈步的载体占住它要进的格（两条路线汇合不同时起步）；同距时“正在离开我目标格的那辆”算前车，否则先上载体者先走；外站点 / 起身座位 1.5 格内有载体就等；等前车上限 `ParaRules.GAP_WAIT_MAX` = 200 t（只防迎面互等，触发时记日志）。
   - K4：载体生成即记世界点（容器：删船时载体才 1 刻、`ParaLastWorld` 还空，伞兵留在船坞坐标）；登机单另记最后世界点，`end()` 收尾时仍在船坞坐标的一律落到该点。
   - 客户端：上载体时世界点 → 船坞点跳几千万格，载体 `positionRider` 同步旧坐标、伞兵 `lerpTo` 远跳直接到位；另有约 1/600 帧客户端位置既不是世界点也不是船坞点（x≈1.7e6，根因未查明），渲染器在“离载体船坞点与世界点都 > 16 格”时不画该帧，探针单独计数（未知根因，不写成定论）。
-- 容器场景（驱动 `tools/ai/para/realvs/ParaP1Board.java.txt`，`-Dpara.board=main|delete|steal`；日志 `tools/ai/para/logs/pa1-board-*.log`（驱动）/ `*-server.log`（`[PARA]` 行）；截图 `tools/ai/para/realvs/pa1_trooper_front.png` / `_side.png` / `pa1_seated.png`；录像 `tools/ai/para/realvs/video/pa1-board-{main,delete,steal}.mp4`）：
+- 容器场景（驱动 `tools/ai/para/realvs/ParaP1Board.java.txt`，`-Dpara.board=main|delete|steal`；日志 `tools/ai/para/logs/pa1-board-*.txt`（驱动）/ `*-server.txt`（`[PARA]` 行；审查 R4 前误存为 `.log` 被 `.gitignore` 吞掉，已改）；截图 `tools/ai/para/realvs/pa1_trooper_front.png` / `_side.png` / `pa1_seated.png`；录像 `tools/ai/para/realvs/video/pa1-board-{main,delete,steal}.mp4`）：
   - 验收 5（main）：机舱 6 运兵座（下 4 上 2）、转角、橡木尾门、敞开侧门、梯 + 木活板门、地板半砖；`spawn 6` 刷在离尾门最远一侧 → `board` 6 人全出发 → **6/6 坐下 13.3 s**（各人 5.6–13.3 s，上层两人经爬梯开舱口）；机身段任意两人最小间距 **1.60**（登机段）；同时在载体上最多 4 人；客户端探针：载体上 500–660 帧，画到机舱外 **0** 帧（不一致帧见上）；逐刻 |x|、|z| < 2.7e7 无越界。
   - 验收 6：`unboard` → 5/5（第 6 人已在验收 7 死）**全部站到机外，8.6 s**，上层两人倒走爬梯下来；下机段最小间距 1.41（在座位上等着起身的人旁边斜着走过，不是前后车）；之后两处门口内侧砌石头再 `board` → 5 人全部“机舱里走不到座位，不上机”，登机单 0、载体 0。
   - 验收 7：坐着时把 (9,1,1) 运兵座设空气 → 该伞兵死（P1 机制：座椅实体 20 t 查一次、连续 2 次不在判死）；其余仍坐着。
@@ -126,7 +126,7 @@
   - 验收 13（delete）：机身段 2 个载体时删船 → 6 人全活、全在世界点、登机单 0、载体 0，逐刻断言无越界（修前首跑有一人留在船坞坐标，见上 K4）。
   - 验收 14：路线全部绕开地板半砖 (8,1,3)；木活板门舱口在路线上被打开并通过。
   - 离线：`test_para_route.py` **135/135**、`test_crew_rules.py` 206/206（含层契约、TAOV 桩 7/7）。
-- 补跑（同驱动，`-Dpara.board=limits|save|reload|unload|taxi`；日志 `tools/ai/para/logs/pa1-board-{limits,save,reload,unload,taxi}.log`，录像 `video/pa1-board-taxi.mp4`）：
+- 补跑（同驱动，`-Dpara.board=limits|save|reload|unload|taxi`；日志 `tools/ai/para/logs/pa1-board-{limits,save,reload,reloadfull,unload,taxi,taxiout}.txt`，录像 `video/pa1-board-taxi.mp4`）：
   - 验收 11（limits）：`spawn 17` → 0（被拒，存活 6 不变）；非管理员（权限 0 的指令源）`/radar_para spawn 1` → 指令不存在，存活不变；刷满 64 后 `spawn 16` / `spawn 1` 都被拒（计数口径 = 已加载伞兵，`status` 写明）；三名伞兵主人改成别人后 `clear` → 清 61、剩 3（全是别人的）；登机途中停服（登机单 6、载体 2）→ 停服后 `AFTER STOP orders 0 carriers 0`。伞兵死亡不掉 T-5：代码 `setDropChance(CHEST, 0)`，测试台没有 T-5 物品，未实测（运行待验）。
   - 验收 9（save → reload，`run_rec.sh` `KEEP=1` 同一存档）：存档前 6 人（坐 2、载体上 3、地上 1）→ 读档后 6 人、UUID 无重复；坐着的 2 人仍坐着；载体上的 3 人 40 刻宽限后 `orphan` 回落到机舱地板的世界点；没人留在船坞坐标。
   - 验收 9 另一例（unload）：登机途中（载体上 2、地上 4）玩家瞬移 2000 格 → 飞机（VS 船）随区块卸载，登机单按“船不在”结束（预约释放），地上的 5 人回跟随、按跟随规则（> 32 m）瞬移到玩家身边；载体上那人随区块存盘，回来后作为孤儿载体回落到世界点；再到远处看，6 人都在、各一份、UUID 无重复（N1 成立）。已知行为：卸载等同“船不在”，走在地上的伞兵会跟去找主人（同乘员 / 宠物）。
@@ -134,6 +134,15 @@
   - 验收 8a：已有 2 人在载体上时飞机又以 2.5 m/s 滑行 → 这 2 人 6 s 内坐下，客户端探针 333 帧画到机舱外 **0** 帧、无越界；还在地上的 4 人按 8b 规则等，飞机约 60 s 后自己停下（撞到东西）随即全部上机（6/6）。
   - 跑中查出并修：滑行时车体被托离地 0.15 → 车外站点离地 1.15 > 1.1，判“没有可走的门”；放宽为 `ParaRules.STATION_DROP` = 1.6（起落架上的机舱地板常高出地面 1 格多，载体把人托上去），到站判定竖直容差随之 2.0；main 复跑结果不变，`test_para_route` 135/135。测试台问题：`run.sh` 每次复制新世界（读档测试改用 `run_rec.sh KEEP=1`）。
 - 运行待验 / 游戏内：T-5 背包外观与死亡不掉落（整模组）；游戏内检查项照第 4 段。
+
+### 6.4 审查 8.7 修复（交复核 R1–R4；编译通过 + 容器运行已验）
+- R1 预约释放：新 `ParaBoarding.release(level, seat, who)`——只在预约人是这名伞兵时清；6 处结束路径（死亡 / 卸载、下机起身、坐下、改派、`end()`、`forget()`）全改用它，`reserve()` 不再有 `ORDERS` 守卫。容器：堵门后再 `board`（5 张单都走 `end()`）→ `BLOCKED … live reservations 0`（修前这 5 座要占满 600 t）；steal 结束 `live reservations 0`；下机滑行后 0。
+- R2 下机最后一步查船速：到外站点时船速 > `MAX_BOARD_SPEED` → 留在载体上等（`at the station but the plane moves: waiting on the carrier`），停了再下。新场景 `taxiout`：全员坐好 → `unboard` → 第一人一起身飞机就以 2.5 m/s 滑行 15 s → 滑行中下到地上的“人·刻”**0**、6 人都在载体上等；停车后 4.6 s 内 6/6 下机，预约 0、无越界（`logs/pa1-board-taxiout.txt`，录像 `video/pa1-board-taxiout.mp4`）。
+- R3 孤儿载体按 3.2-6：新 `ParaBoarding.orphan`——船还在：就近坐回本机空运兵座（`seatBack`，`sit` 被拒再骑回去），否则落到该船最近入口的外站点世界点（`toStation`，过 `CrewSeats.stand`），否则载体世界点；`ParaCarrierTicker.release / setDown`：一个世界点也没有时**不删载体**、人继续骑着，孤儿检查下一刻重试（日志 200 t 限一次）；`end()` 船没了时直接落 `o.lastWorld`，日志改成实际发生的事。容器：save → reload，3 名载体上的伞兵 40 t 后 `sat back in troop seat` ×3（`pa1-board-reload.txt`）；save → reloadfull（读档后 4 个空运兵座被替身占满）→ `set down at the nearest entry's station` ×3，落在机外地面（`pa1-board-reloadfull.txt`）；unload 回来后孤儿 3 人坐回座位、6 人各一份（`pa1-board-unload.txt`）。
+- R4 证据入库：全部容器日志改 `.txt` 入库（`tools/ai/para/logs/pa1-board-{main,steal,delete,taxi,taxiout,save,reload,reloadfull,unload,limits}*.txt`）；验收 4 容器编译命令与末几行在 `logs/pa1-container-compile.txt`（无 error 行 = 编译通过，jar 648576 B）。修后复跑：main 6/6 13.3 s、最小间距 1.60、画到机舱外 0 帧；steal 5/5 改派；delete 6/6 世界点；limits 全过、停服 0/0。
+- L1：车外站点判定提成纯函数 `ParaRules.stationGround(feetY, groundY)`（`STATION_DROP` 1.6、`STATION_RISE` 0.6），离线 6 条用例；变异加 3 条（1.1 / 5.0 / 去掉上坎限制）全杀——`test_para_route.py` **141/141**、变异 **39/39**。下机落点过 `CrewSeats.stand`（不落进方块、不悬空）。
+- L2：世界段转向在 `ParaBoardGoal.tick`（实体刻）里算，只用世界坐标与当前包围盒、船速 ≤ 1 m/s 时才走，偏差 ≤ 0.05 格/刻；取舍记此（TK-019 不变量 2 的“同一帧求方向”）。
+- L3：不一致帧根因仍未知，保留为未决项（渲染器隐藏 + 探针单独计数），不据此关闭。
 
 ## 7 风险与未知
 - 载体乘客的走路动作要在渲染器里由载体同步数据驱动；原版骑乘会把腿摆成坐姿，需在 `setupAnim` 前覆盖 `riding`（不影响 PC-7 的悬挂姿势：挂伞时不骑载体）。

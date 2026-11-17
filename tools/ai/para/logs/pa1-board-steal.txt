@@ -1,0 +1,40 @@
+PARAB built cabin at 12, -60, 16, ship 3
+PARAB CAP 1794935841050 PA-1：停放的机舱（VS 船，玻璃便于看）。橡木尾门关着、侧门敞开；梯子 + 木活板门舱口通上层；6 个运兵座（下 4 上 2）
+PARAB cabin corner in the shipyard -28669956, -60, 12290048 block Block{minecraft:spruce_planks}, seat (6,1,1): Block{radaraddon:troop_seat}
+PARAB spawn 5 -> 5
+PARAB CAP 1794935842217 在机舱另一侧（离尾门最远）/radar_para spawn 6 → 5 名伞兵
+PARAB t=60 orders=0 carriers=0 | ccc7 foot - w(9.0,-60.0,19.5) | 3430 foot - w(8.1,-60.0,21.2) | e2d8 foot - w(5.8,-60.0,20.7) | c517 foot - w(6.3,-60.0,18.6) | c1ad foot - w(8.1,-60.0,17.8)
+PARAB board -> 5 sent
+PARAB CAP 1794935842445 /radar_para board → 派出 5 人（最里面的座位先走；世界段绕机身到入口，机身段载体带着走）
+PARAB second board while the stick is under way -> 0
+PARAB CAP 1794935842517 验收 12：第一批在路上时再 board → 派出 0（应 0：不重复分座）
+PARAB t=80 orders=5 carriers=0 | ccc7 foot in phase 1 step 0/17 -> (10,1,6) along 0.00 q0 w(10.7,-60.0,23.6) | 3430 foot in phase 1 step 0/10 -> (10,1,6) along 0.00 q0 w(11.9,-60.0,24.0) | e2d8 foot in phase 1 step 0/8 -> (10,1,6) along 0.00 q0 w(9.6,-60.0,23.7) | c517 foot in phase 1 step 0/18 -> (10,1,6) along 0.00 q0 w(8.8,-60.0,23.5) | c1ad foot in phase 1 step 0/9 -> (10,1,6) along 0.00 q0 w(9.4,-60.0,23.4)
+PARAB t=100 orders=5 carriers=0 | ccc7 foot in phase 1 step 0/17 -> (10,1,6) along 0.00 q0 w(17.2,-60.0,23.6) | 3430 foot in phase 1 step 0/10 -> (10,1,6) along 0.00 q0 w(18.4,-60.0,23.7) | e2d8 foot in phase 1 step 0/8 -> (10,1,6) along 0.00 q0 w(16.4,-60.0,23.8) | c517 foot in phase 1 step 0/18 -> (10,1,6) along 0.00 q0 w(14.7,-60.0,24.0) | c1ad foot in phase 1 step 0/9 -> (10,1,6) along 0.00 q0 w(15.5,-60.0,23.3)
+PARAB thief sat on (6,1,1): true
+PARAB CAP 1794935844044 抢座：一个村民先坐上 (6,1,1)（已被某伞兵预约）→ 那名伞兵应改派别的座位或下机提示
+PARAB t=120 orders=5 carriers=1 | ccc7 foot in phase 1 step 0/17 -> (10,1,6) along 0.00 q0 w(22.0,-60.0,23.4) | 3430 CARRIER1 in phase 2 step 0/10 -> (10,1,6) along 0.90 q0 w(22.5,-59.0,22.7) | e2d8 foot in phase 1 step 0/8 -> (10,1,6) along 0.00 q0 w(21.3,-60.0,23.9) | c517 foot in phase 1 step 0/18 -> (10,1,6) along 0.00 q0 w(20.1,-60.0,23.9) | c1ad foot in phase 1 step 0/9 -> (10,1,6) along 0.00 q0 w(20.8,-60.0,23.3)
+PARAB t=140 orders=5 carriers=2 | ccc7 foot in phase 1 step 0/17 -> (10,1,6) along 0.00 q0 w(22.9,-60.0,23.3) | 3430 CARRIER1 in phase 2 step 3/10 -> (8,1,5) along 0.75 q0 w(20.9,-59.0,21.5) | e2d8 foot in phase 1 step 0/8 -> (10,1,6) along 0.00 q0 w(22.5,-60.0,23.9) | c517 foot in phase 1 step 0/18 -> (10,1,6) along 0.00 q0 w(22.2,-60.0,23.3) | c1ad CARRIER1 in phase 2 step 0/9 -> (10,1,6) along 0.75 q0 w(22.5,-59.0,22.9)
+PARAB t=160 orders=5 carriers=3 | ccc7 foot in phase 1 step 0/17 -> (10,1,6) along 0.00 q0 w(22.8,-60.0,23.5) | 3430 CARRIER1 in phase 2 step 6/10 -> (7,1,3) along 0.60 q0 w(19.5,-59.0,20.0) | e2d8 CARRIER1 in phase 2 step 0/8 -> (10,1,6) along 0.60 q0 w(22.5,-59.0,23.0) | c517 foot in phase 1 step 0/18 -> (10,1,6) along 0.00 q0 w(22.2,-60.0,23.5) | c1ad CARRIER1 in phase 2 step 3/9 -> (8,1,5) along 0.60 q0 w(21.0,-59.0,21.5)
+PARAB t=180 orders=5 carriers=4 | ccc7 foot in phase 1 step 0/17 -> (10,1,6) along 0.00 q0 w(22.8,-60.0,23.6) | 3430 CARRIER1 in phase 2 step 0/4 -> (7,1,2) along 0.30 q0 w(18.6,-59.0,18.5) | e2d8 CARRIER1 in phase 2 step 3/8 -> (10,1,3) along 0.45 q0 w(22.5,-59.0,20.2) | c517 CARRIER1 in phase 2 step 0/18 -> (10,1,6) along 0.90 q0 w(22.5,-59.0,22.7) | c1ad CARRIER0 in phase 2 step 6/9 -> (7,1,3) along 0.00 q0 waiting w(19.5,-59.0,20.5)
+PARAB GAP t=196 phase 0 1.40: 3430 in phase 2 step 2/4 -> (9,1,2) along 0.60 q0 | e2d8 in phase 2 step 5/8 -> (9,1,2) along 0.00 q0 waiting
+PARAB GAP t=197 phase 0 1.25: 3430 in phase 2 step 2/4 -> (9,1,2) along 0.75 q0 | e2d8 in phase 2 step 5/8 -> (9,1,2) along 0.00 q0 waiting
+PARAB GAP t=198 phase 0 1.10: 3430 in phase 2 step 2/4 -> (9,1,2) along 0.90 q0 | e2d8 in phase 2 step 5/8 -> (9,1,2) along 0.00 q0 waiting
+PARAB GAP t=199 phase 0 1.00: 3430 in phase 2 step 3/4 -> (9,1,1) along 0.00 q0 | e2d8 in phase 2 step 5/8 -> (9,1,2) along 0.00 q0 waiting
+PARAB 34303a3d seated at t=200 (7.0 s after board)
+PARAB t=200 orders=4 carriers=5 | ccc7 CARRIER1 in phase 2 step 0/17 -> (10,1,6) along 0.75 q0 w(22.5,-59.0,22.9) | 3430 SEAT - w(21.5,-59.0,18.5) | e2d8 CARRIER1 in phase 2 step 5/8 -> (9,1,2) along 0.15 q0 w(22.5,-59.0,18.5) | c517 CARRIER1 in phase 2 step 3/18 -> (8,1,5) along 0.75 q0 w(20.9,-59.0,21.5) | c1ad CARRIER1 in phase 2 step 7/9 -> (7,1,2) along 0.15 q0 w(19.5,-59.0,19.5)
+PARAB c1adfda7 seated at t=207 (7.4 s after board)
+PARAB e2d89b27 seated at t=214 (7.7 s after board)
+PARAB t=220 orders=2 carriers=2 | ccc7 CARRIER1 in phase 2 step 3/17 -> (8,1,5) along 0.60 q0 w(21.0,-59.0,21.5) | 3430 SEAT - w(21.5,-58.5,17.5) | e2d8 SEAT - w(20.5,-58.5,17.5) | c517 CARRIER1 in phase 2 step 6/18 -> (5,1,5) along 0.60 q0 w(18.0,-59.0,21.5) | c1ad SEAT - w(19.5,-58.5,17.5)
+PARAB t=240 orders=2 carriers=2 | ccc7 CARRIER1 in phase 2 step 6/17 -> (5,1,5) along 0.45 q0 w(18.2,-59.0,21.5) | 3430 SEAT - w(21.5,-58.5,17.5) | e2d8 SEAT - w(20.5,-58.5,17.5) | c517 CARRIER1 in phase 2 step 9/18 -> (4,1,3) along 0.45 q0 w(16.5,-59.0,20.2) | c1ad SEAT - w(19.5,-58.5,17.5)
+PARAB t=260 orders=2 carriers=2 | ccc7 CARRIER1 in phase 2 step 8/17 -> (4,1,4) along 0.60 q0 w(17.0,-59.0,20.5) | 3430 SEAT - w(21.5,-58.5,17.5) | e2d8 SEAT - w(20.5,-58.5,17.5) | c517 CARRIER2 in phase 2 step 11/18 -> (4,3,3)L^+open along 0.50 q0 w(16.5,-57.6,19.5) | c1ad SEAT - w(19.5,-58.5,17.5)
+PARAB t=280 orders=2 carriers=2 | ccc7 CARRIER2 in phase 2 step 10/17 -> (4,2,3)L^ along 1.00 q0 w(16.5,-58.1,19.5) | 3430 SEAT - w(21.5,-58.5,17.5) | e2d8 SEAT - w(20.5,-58.5,17.5) | c517 CARRIER1 in phase 2 step 13/18 -> (3,5,3)^ along 0.45 q0 w(16.2,-55.7,19.5) | c1ad SEAT - w(19.5,-58.5,17.5)
+PARAB t=300 orders=2 carriers=2 | ccc7 CARRIER2 in phase 2 step 12/17 -> (4,4,3)L^+open along 0.80 q0 w(16.5,-56.3,19.5) | 3430 SEAT - w(21.5,-58.5,17.5) | e2d8 SEAT - w(20.5,-58.5,17.5) | c517 CARRIER1 in phase 2 step 16/18 -> (1,5,2) along 0.30 q0 w(14.3,-55.0,18.5) | c1ad SEAT - w(19.5,-58.5,17.5)
+PARAB c5170a3d seated at t=306 (12.3 s after board)
+PARAB t=320 orders=1 carriers=1 | ccc7 CARRIER1 in phase 2 step 15/17 -> (2,5,2) along 0.45 q0 w(15.2,-55.0,18.5) | 3430 SEAT - w(21.5,-58.5,17.5) | e2d8 SEAT - w(20.5,-58.5,17.5) | c517 SEAT - w(13.5,-54.5,17.5) | c1ad SEAT - w(19.5,-58.5,17.5)
+PARAB ccc77b17 seated at t=325 (13.3 s after board)
+PARAB STEAL done t=325 seated 5/5, still on carriers 0, orders 0, alive 5, live reservations 0
+PARAB CAP 1794935855107 抢座结果（5 人 6 座，被抢 1 座）：坐下 5 人，留在载体上 0 人（应 0），登机单 0
+PARAB t=340 orders=0 carriers=0 | ccc7 SEAT - w(14.5,-54.5,17.5) | 3430 SEAT - w(21.5,-58.5,17.5) | e2d8 SEAT - w(20.5,-58.5,17.5) | c517 SEAT - w(13.5,-54.5,17.5) | c1ad SEAT - w(19.5,-58.5,17.5)
+PARAB t=360 orders=0 carriers=0 | ccc7 SEAT - w(14.5,-54.5,17.5) | 3430 SEAT - w(21.5,-58.5,17.5) | e2d8 SEAT - w(20.5,-58.5,17.5) | c517 SEAT - w(13.5,-54.5,17.5) | c1ad SEAT - w(19.5,-58.5,17.5)
+PARAB END steal
+PARAB AFTER STOP orders 0 carriers 0
