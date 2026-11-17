@@ -43,6 +43,7 @@
 !/art/track/
 !/art/radar_console/
 !/art/ground/
+!/art/cbc_rotary_cannon_20261117/
 
 **/.env
 **/mcp.json
