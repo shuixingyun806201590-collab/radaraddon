@@ -110,6 +110,17 @@ public class Pc7Harness {
        "A2 resume: a phase it does not know - nothing");
     ok(NpcJumpRules.inheritsShipSpeed(0) && NpcJumpRules.inheritsShipSpeed(NpcJumpRules.EXIT_WINDOW) && !NpcJumpRules.inheritsShipSpeed(NpcJumpRules.EXIT_WINDOW + 1)
        && !NpcJumpRules.inheritsShipSpeed(-1) && NpcJumpRules.EXIT_WINDOW == 20, "A2 the aircraft's speed taken only within VS's 20 ticks of drag (code r1 #7)");
+    ok(NpcJumpRules.leftAircraft(false, true, Double.POSITIVE_INFINITY) && NpcJumpRules.leftAircraft(false, true, NpcJumpRules.EXIT_CLEAR + 0.01)
+       && !NpcJumpRules.leftAircraft(false, true, 1.0) && !NpcJumpRules.leftAircraft(true, true, 1e9) && !NpcJumpRules.leftAircraft(false, false, 1e9)
+       && !NpcJumpRules.leftAircraft(false, true, Double.NaN) && NpcJumpRules.EXIT_CLEAR == 3.0,
+       "A2 left the aircraft: off the deck, on it lately, nothing under him within 3 (a hop in the cabin has its floor)");
+    ok(NpcJumpRules.belowDeck(true, 10, 8.5, false) == 1.5 && NpcJumpRules.belowDeck(true, 10, 8.5, true) == 1.5 && NpcJumpRules.belowDeck(false, 0, -50, false) == 0
+       && NpcJumpRules.belowDeck(false, 0, 5, true) == Double.POSITIVE_INFINITY,
+       "A2 below the deck: known - the difference; unknown - 0, but hooked again in the air when read back - under it (code r2 R1)");
+    ok(NpcJumpRules.hooked(true, false, L + 0.1, false, 9, NpcJumpRules.belowDeck(false, 0, 5, true), true, false) == A
+       && NpcJumpRules.hooked(true, false, L - 0.1, false, 9, NpcJumpRules.belowDeck(false, 0, 5, true), true, false) == K,
+       "A2 read back just out of the door: armed past the line; read back mid-hop in the cabin: stays hooked");
+    ok(NpcJumpRules.PULL_RETRY == 5, "A2 a refused seat tried again every 5 ticks (code r2 R2)");
     // A6 the drop runs' lights, by cable (code r1 #1 #2)
     JumpLightBook b = new JumpLightBook();
     Set<String> c1 = b.light("c1", List.of("L1", "L2"));
@@ -202,16 +213,21 @@ def source_checks(S):
         "NpcJumpRules.hooked(ParachutePacks.worn(mob), mob.isPassenger(), dist, mob.onGround(), ref.airborne, belowDeck,\n\t\t\t\tParachuteItem.canDeploy(mob), onShip)" in th
         and "NpcJumpRules.onCableShip(nowOnIt, now - ref.onShipAt)" in th and "StaticLineMath.opens(" not in th and "StaticLineMath.unhooks(" not in th)
     arm = th[th.find("act == NpcJumpRules.ARM"):]
-    res["A3 out of the door: the line left at the door, armed (no pull), VS's drag cleared, the aircraft's speed taken"] = (
+    la = body(NP, "private static void leaveAircraft(")
+    res["A3 out of the door: the line left at the door, armed (no pull)"] = (
         "cable.hookToTrail(mob.getUUID(), cable.along(snap), sill, now, false);" in arm
-        and "ARMED.put(mob.getUUID(), new StaticLineFall(level.dimension(), mob.getY()));" in arm and "pull(" not in th
-        and order(arm, "VsPhysics.clearShipDrag(mob);", "NpcJumpRules.inheritsShipSpeed(now - ref.onShipAt)", "VsPhysics.pointVelocity(ship, mob.position())",
-                  "NpcJumpRules.exitVelocity(", "mob.setDeltaMovement(")
-        and "mob.hurtMarked = true;" in arm)
+        and "ARMED.put(mob.getUUID(), new StaticLineFall(level.dimension(), mob.getY()));" in arm and "pull(" not in th)
+    res["A3 off the aircraft (S6): VS's drag cleared and its speed taken the tick he leaves it, once; at the arming only if not yet"] = (
+        "if (ship != null && !ref.exited && !mob.onGround() && onShip\n\t\t\t\t&& NpcJumpRules.leftAircraft(false, true, StaticLineHooks.groundBelow(level, mob.position(), NpcJumpRules.EXIT_CLEAR + 1.0))) {" in th
+        and order(th, "NpcJumpRules.leftAircraft(", "leaveAircraft(mob, ship, now - ref.onShipAt);\n\t\t\tref.exited = true;", "NpcJumpRules.hooked(")
+        and "if (ship != null && !ref.exited) {" in arm and "leaveAircraft(mob, ship, now - ref.onShipAt);" in arm
+        and order(la, "VsPhysics.clearShipDrag(mob);", "NpcJumpRules.inheritsShipSpeed(ticksOffShip)", "VsPhysics.pointVelocity(ship, mob.position())",
+                  "NpcJumpRules.exitVelocity(", "mob.setDeltaMovement(") and "mob.hurtMarked = true;" in la)
     tf = body(NP, "static void tickFall(")
-    res["A3 armed: NpcJumpRules.falling, the ground down his own column, OPEN pulls, a refused seat tried again"] = (
+    res["A3 armed: NpcJumpRules.falling, the ground down his own column, OPEN pulls, a refused seat tried again in a few ticks"] = (
         "NpcJumpRules.falling(" in tf and "StaticLineHooks.groundBelow(level, mob.position()" in tf
-        and "if (pull(mob) == null) {\n\t\t\t\tARMED.put(mob.getUUID(), f);" in tf
+        and "act == NpcJumpRules.OPEN && level.getGameTime() >= f.nextPull" in tf
+        and order(tf, "if (pull(mob) == null) {", "f.nextPull = level.getGameTime() + NpcJumpRules.PULL_RETRY;", "ARMED.put(mob.getUUID(), f);")
         and "speed = Math.max(0.0, f.lastY - y)" in tf and "f.lastY = y;" in tf)
     hk = body(NP, "public static boolean hook(")
     res["A3 hook: checked first, false and nothing changed; a player to PC-6"] = (
@@ -226,6 +242,9 @@ def source_checks(S):
     res["A3 leaving the level: off the tables, his saved phase kept; death: both"] = (
         "forget(level.getServer(), mob.getUUID());" in lv and "clearTag(" not in lv and "forget(level.getServer(), mob.getUUID());" in dt and "clearTag(mob);" in dt)
     wl = body(NP, "private static boolean withinLine(")
+    res["A3 hooked again in the air when read back: deck unknown, taken as above him (code r2 R1)"] = (
+        "ref.resumedInAir = !mob.onGround();" in jn
+        and "NpcJumpRules.belowDeck(ref.deck != null, ref.deck == null ? 0.0 : ref.deck.y, feet.y, ref.resumedInAir)" in th)
     res["A3 read back: resumed by NpcJumpRules.resume (near his cable in its frame), the cable's chunk never loaded, open-at-once by a full free fall"] = (
         "NpcJumpRules.resume(sameDim ? t.getInt(\"Phase\") : 0, mob.isPassenger(), mob.onGround(), be != null, near)" in jn
         and "boolean near = be != null && !mob.onGround() && withinLine(level, be, mob);" in jn
@@ -306,6 +325,8 @@ def source_checks(S):
         and "refreshAll(level.getServer(), go ? BOOK.light(c, keys) : BOOK.putOut(c));" in JA and "JumpLightBlock.refresh(level, BlockPos.of(" in JA
         and "JumpLightAuto.set(level, cable, go ? StaticLineHooks.lightsNear(level, cable) : java.util.List.of(), go);" in body(NP, "public static void greenLight("))
     res["A6 a light green by no one is put right when it is looked for (code r1 #1)"] = "JumpLightBlock.refresh(level, m.immutable());" in body(H, "static List<BlockPos> findLights(")
+    res["A6 refresh reads no redstone next to an unloaded block (code r2 R3)"] = (
+        "for (Direction d : Direction.values()) {\n\t\t\tif (!level.isLoaded(pos.relative(d))) {\n\t\t\t\treturn;" in body(JL, "public static void refresh("))
     bs = RES / "blockstates/jump_light.json"
     res["A6 the jump light's blockstate unchanged (8 variants)"] = bs.exists() and len(json.loads(bs.read_text(encoding="utf-8"))["variants"]) == 8
     # A7 the cable
@@ -366,7 +387,10 @@ MUTANTS = [
     ("the event posted twice", "parachute/ParachuteEntity.java", "\t\tended = true;\n", ""),
     ("an NPC hangs at his own riding offset", "parachute/ParachuteEntity.java", "\t\t\tmove.accept(passenger, getX(), getY(), getZ());\n", ""),
     ("the door pulls at once", "parachute/NpcParachutes.java", "\t\t\tARMED.put(mob.getUUID(), new StaticLineFall(level.dimension(), mob.getY()));\n", "\t\t\tpull(mob);\n"),
-    ("VS's drag not cleared at the door", "parachute/NpcParachutes.java", "\t\t\t\tVsPhysics.clearShipDrag(mob);\n", ""),
+    ("VS's drag not cleared at the door", "parachute/NpcParachutes.java", "\t\tVsPhysics.clearShipDrag(mob);\n", ""),
+    ("left only when the line arms", "parachute/NpcParachutes.java", "\t\t\tleaveAircraft(mob, ship, now - ref.onShipAt);\n\t\t\tref.exited = true;\n", ""),
+    ("the speed taken twice", "parachute/NpcParachutes.java", "\t\t\tif (ship != null && !ref.exited) {", "\t\t\tif (ship != null) {"),
+    ("a hop in the cabin taken for leaving", "parachute/NpcJumpRules.java", "return !onGround && onShipLately && groundBelow > EXIT_CLEAR;", "return !onGround && onShipLately;"),
     ("the hook's id not synced", "parachute/StaticLineCableBlockEntity.java", '\t\t\t\tt.putInt("E", h.entity);\n', ""),
     ("the renderer trusts the id", "client/StaticLineCableRenderer.java", "instanceof LivingEntity l && h.player.equals(l.getUUID()) ? l : null", "instanceof LivingEntity l ? l : null"),
     ("lights read unloaded", "parachute/StaticLineHooks.java", "\t\t\tif (!level.isLoaded(lp)) {\n\t\t\t\tcontinue;\n\t\t\t}\n", ""),
@@ -382,8 +406,12 @@ MUTANTS = [
     ("a dead NPC lands", "parachute/ParachuteEntity.java", "\t\tif (!mob.isAlive() || mob.isRemoved()) {\n", "\t\tif (false) {\n"),
     ("a refused seat leaves a canopy", "parachute/NpcParachutes.java", "\t\t\tchute.discard();\n", ""),
     ("refresh not or-ed with the run's green", "parachute/JumpLightBlock.java",
-     "|| !level.isLoaded(pos)) {\n\t\t\treturn;\n\t\t}\n\t\tBlockState state = level.getBlockState(pos);\n\t\tif (!(state.getBlock() instanceof JumpLightBlock)) {\n\t\t\treturn;\n\t\t}\n\t\tboolean on = level.hasNeighborSignal(pos) || JumpLightAuto.on(level, pos);",
-     "|| !level.isLoaded(pos)) {\n\t\t\treturn;\n\t\t}\n\t\tBlockState state = level.getBlockState(pos);\n\t\tif (!(state.getBlock() instanceof JumpLightBlock)) {\n\t\t\treturn;\n\t\t}\n\t\tboolean on = level.hasNeighborSignal(pos);"),
+     "\t\tBlockState state = level.getBlockState(pos);\n\t\tif (!(state.getBlock() instanceof JumpLightBlock)) {\n\t\t\treturn;\n\t\t}\n\t\tboolean on = level.hasNeighborSignal(pos) || JumpLightAuto.on(level, pos);",
+     "\t\tBlockState state = level.getBlockState(pos);\n\t\tif (!(state.getBlock() instanceof JumpLightBlock)) {\n\t\t\treturn;\n\t\t}\n\t\tboolean on = level.hasNeighborSignal(pos);"),
+    ("read back just out of the door never arms", "parachute/NpcJumpRules.java", "return resumedInAir ? Double.POSITIVE_INFINITY : 0.0;", "return 0.0;"),
+    ("the in-air reload not marked", "parachute/NpcParachutes.java", "\t\t\t\tref.resumedInAir = !mob.onGround();\n", ""),
+    ("a refused seat tried every tick", "parachute/NpcParachutes.java", "act == NpcJumpRules.OPEN && level.getGameTime() >= f.nextPull", "act == NpcJumpRules.OPEN"),
+    ("refresh reads an unloaded neighbour", "parachute/JumpLightBlock.java", "\t\t\tif (!level.isLoaded(pos.relative(d))) {\n\t\t\t\treturn;", "\t\t\tif (false) {\n\t\t\t\treturn;"),
     ("the join event on any side", "parachute/NpcParachutes.java", "if (!(e.getLevel() instanceof ServerLevel level) || e.getEntity() instanceof Player || !(e.getEntity() instanceof LivingEntity mob)\n\t\t\t\t|| !mob.getPersistentData().contains(TAG)) {",
      "ServerLevel level = (ServerLevel) e.getLevel();\n\t\tif (e.getEntity() instanceof Player || !(e.getEntity() instanceof LivingEntity mob)\n\t\t\t\t|| !mob.getPersistentData().contains(TAG)) {"),
     ("the death event on any side", "parachute/NpcParachutes.java", "if (!(mob.level() instanceof ServerLevel level) || mob instanceof Player) {", "ServerLevel level = (ServerLevel) mob.level();\n\t\tif (mob instanceof Player) {"),

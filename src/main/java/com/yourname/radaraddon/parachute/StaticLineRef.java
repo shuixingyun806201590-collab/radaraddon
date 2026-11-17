@@ -25,6 +25,10 @@ public final class StaticLineRef {
 	public long lastCmdAt;
 	/** PC-7, an NPC's: the last game tick he stood on the cable's ship (NpcJumpRules.onCableShip). */
 	public long onShipAt = Long.MIN_VALUE / 2;
+	/** PC-7, an NPC's: he has left the aircraft - VS's drag cleared and its speed taken, once (NpcJumpRules.leftAircraft). */
+	public boolean exited;
+	/** PC-7, an NPC's: hooked again in the air when read back - his deck unknown, taken as above him (NpcJumpRules.belowDeck). */
+	public boolean resumedInAir;
 
 	public StaticLineRef(ResourceKey<Level> dim, BlockPos cable, long hookedAt) {
 		this.dim = dim;

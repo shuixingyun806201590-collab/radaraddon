@@ -36,9 +36,9 @@ public final class Pc7Test {
 	static final boolean ON = Boolean.getBoolean("pc7.test");
 	static PrintWriter out;
 	static int t = -1, ground, openA = -1, endT = -1;
-	static UUID aId, bId, cId;
-	static BlockPos baseA, baseB, baseC, cableA, cableB, cableC;
-	static boolean reloaded, landedA, landedB;
+	static UUID aId, bId, cId, dId;
+	static BlockPos baseA, baseB, baseC, baseD, cableA, cableB, cableC, cableD;
+	static boolean reloaded, landedA, landedB, landedD;
 	static double exitB = Double.NaN;
 	public static volatile String shot;
 	public static volatile boolean done;
@@ -63,6 +63,9 @@ public final class Pc7Test {
 		}
 		if (bId.equals(e.jumperId)) {
 			landedB = e.outcome == ParachuteEntity.LANDED;
+		}
+		if (dId.equals(e.jumperId)) {
+			landedD = e.outcome == ParachuteEntity.LANDED;
 		}
 	}
 
@@ -126,10 +129,12 @@ public final class Pc7Test {
 			baseA = new BlockPos(0, ground + 80, 0);
 			baseB = new BlockPos(16, ground + 80, 0);
 			baseC = new BlockPos(-16, ground + 80, 0);
+			baseD = new BlockPos(-32, ground + 80, 0);
+			cableD = baseD.above(3);
 			cableA = baseA.above(3);
 			cableB = baseB.above(3);
 			cableC = baseC.above(3);
-			for (BlockPos base : new BlockPos[] {baseA, baseB, baseC}) {
+			for (BlockPos base : new BlockPos[] {baseA, baseB, baseC, baseD}) {
 				tower(l, base, true);
 				for (int dx = -3; dx <= 3; dx++) {
 					l.setBlockAndUpdate(base.offset(dx, 3, 0), ParachuteRegistry.STATIC_LINE_CABLE.get().defaultBlockState()
@@ -140,6 +145,7 @@ public final class Pc7Test {
 			aId = zombie(l, baseA, true).getUUID();
 			bId = zombie(l, baseB, true).getUUID();
 			cId = zombie(l, baseC, true).getUUID();
+			dId = zombie(l, baseD, true).getUUID();
 			p.teleportTo(l, 8.5, ground + 84, 12, 180, 15);
 			p.getAbilities().flying = true;
 			p.onUpdateAbilities();
@@ -155,7 +161,8 @@ public final class Pc7Test {
 			boolean ha = NpcParachutes.hook((LivingEntity) l.getEntity(aId), (StaticLineCableBlockEntity) l.getBlockEntity(cableA));
 			boolean hb = NpcParachutes.hook((LivingEntity) l.getEntity(bId), (StaticLineCableBlockEntity) l.getBlockEntity(cableB));
 			boolean hc = NpcParachutes.hook((LivingEntity) l.getEntity(cId), (StaticLineCableBlockEntity) l.getBlockEntity(cableC));
-			log("t=30 hook A " + ha + " B " + hb + " C " + hc + " (no pack refused: " + refused + ")");
+			boolean hd = NpcParachutes.hook((LivingEntity) l.getEntity(dId), (StaticLineCableBlockEntity) l.getBlockEntity(cableD));
+			log("t=30 hook A " + ha + " B " + hb + " C " + hc + " D " + hd + " (no pack refused: " + refused + ")");
 		}
 		if (t == 60) {
 			int before = StaticLineHooks.light(l, cableA);
@@ -195,12 +202,26 @@ public final class Pc7Test {
 		if (t == 100) {
 			tower(l, baseA, false);
 			tower(l, baseB, false);
+			tower(l, baseD, false);
 			log("t=100 towers taken away");
 		}
 		if (t > 100 && endT < 0) {
 			Entity a = l.getEntity(aId), b = l.getEntity(bId);
 			if (t % 2 == 0 || t < 130) {
 				log("t=" + t + " A " + state(l, aId) + " | B " + state(l, bId));
+			}
+			if (t == 102) {
+				LivingEntity d = (LivingEntity) l.getEntity(dId);
+				CompoundTag tag = new CompoundTag();
+				d.save(tag);
+				String before = state(l, dId);
+				d.remove(Entity.RemovalReason.UNLOADED_TO_CHUNK);
+				Entity nd = EntityType.loadEntityRecursive(tag, l, x -> x);
+				l.addFreshEntity(nd);
+				log("t=102 D just out of the tower (" + before + ") saved and read back: " + state(l, dId));
+			}
+			if (t % 2 == 0 && t < 160) {
+				log("t=" + t + " D " + state(l, dId));
 			}
 			if (b instanceof LivingEntity bm && NpcParachutes.armed(bm) && Double.isNaN(exitB)) {
 				exitB = bm.getY();
@@ -225,9 +246,9 @@ public final class Pc7Test {
 			if (openA > 0 && t == openA + 30) {
 				shot = "pc7-2-canopy";
 			}
-			if (landedA && landedB || t > 2400) {
+			if (landedA && landedB && landedD || t > 2400) {
 				endT = t;
-				log("t=" + t + " RESULT landedA=" + landedA + " landedB=" + landedB + " reloaded=" + reloaded + " A " + state(l, aId) + " | B " + state(l, bId) + " | C " + state(l, cId));
+				log("t=" + t + " RESULT landedA=" + landedA + " landedB=" + landedB + " reloaded=" + reloaded + " A " + state(l, aId) + " | B " + state(l, bId) + " | C " + state(l, cId) + " | D landed=" + landedD + " " + state(l, dId));
 				if (a != null) {
 					p.teleportTo(l, a.getX() + 5, a.getY() + 1.5, a.getZ() + 5, 135, 15);
 				}

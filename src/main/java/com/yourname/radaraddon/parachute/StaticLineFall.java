@@ -13,6 +13,8 @@ public final class StaticLineFall {
 	public final double exitY;
 	public double lastY;
 	public long lastShown = Long.MIN_VALUE / 2;
+	/** PC-7, an NPC's: not before this game tick is his pack tried again (its seat was refused). */
+	public long nextPull = Long.MIN_VALUE / 2;
 
 	public StaticLineFall(ResourceKey<Level> dim, double exitY) {
 		this.dim = dim;

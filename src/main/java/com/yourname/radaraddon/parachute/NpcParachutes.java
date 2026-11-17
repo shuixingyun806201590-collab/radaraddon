@@ -234,13 +234,20 @@ public final class NpcParachutes {
 			ref.onShipAt = now;
 		}
 		boolean onShip = ship != null && NpcJumpRules.onCableShip(nowOnIt, now - ref.onShipAt);
+		if (ship != null && !ref.exited && !mob.onGround() && onShip
+				&& NpcJumpRules.leftAircraft(false, true, StaticLineHooks.groundBelow(level, mob.position(), NpcJumpRules.EXIT_CLEAR + 1.0))) {
+			// PA-0 S6 (CREW 11-17): out of the door - VS stops carrying him now, not when the line arms (he would hang
+			// outside the door, or slide down the fuselage, until then); he takes the aircraft's speed with him
+			leaveAircraft(mob, ship, now - ref.onShipAt);
+			ref.exited = true;
+		}
 		if (mob.onGround()) {
 			ref.deck = feet;
 			ref.airborne = 0;
 		} else {
 			ref.airborne++;
 		}
-		double belowDeck = ref.deck == null ? 0.0 : ref.deck.y - feet.y;
+		double belowDeck = NpcJumpRules.belowDeck(ref.deck != null, ref.deck == null ? 0.0 : ref.deck.y, feet.y, ref.resumedInAir);
 		int act = NpcJumpRules.hooked(ParachutePacks.worn(mob), mob.isPassenger(), dist, mob.onGround(), ref.airborne, belowDeck,
 				ParachuteItem.canDeploy(mob), onShip);
 		if (act == NpcJumpRules.UNHOOK) {
@@ -252,17 +259,24 @@ public final class NpcParachutes {
 			cable.hookToTrail(mob.getUUID(), cable.along(snap), sill, now, false);
 			ARMED.put(mob.getUUID(), new StaticLineFall(level.dimension(), mob.getY()));
 			save(mob, NpcJumpRules.PHASE_ARMED, level.dimension(), ref.cable, mob.getY());
-			if (ship != null) {
-				// PL-021 R15: VS stops carrying him with the aircraft; he leaves with its speed at the door - if it was
-				// still carrying him (Fable code r1 #7)
-				VsPhysics.clearShipDrag(mob);
+			if (ship != null && !ref.exited) {
+				// PL-021 R15: not seen leaving it yet (a door with something under it) - VS stops carrying him now
+				leaveAircraft(mob, ship, now - ref.onShipAt);
 			}
-			if (ship != null && NpcJumpRules.inheritsShipSpeed(now - ref.onShipAt)) {
-				Vec3 sv = VsPhysics.pointVelocity(ship, mob.position()), own = mob.getDeltaMovement();
-				double[] v = NpcJumpRules.exitVelocity(own.x, own.y, own.z, sv.x, sv.y, sv.z);
-				mob.setDeltaMovement(v[0], v[1], v[2]);
-				mob.hurtMarked = true;
-			}
+		}
+	}
+
+	/**
+	 * PL-021 R15: VS stops carrying {@code mob} with the aircraft; he takes its speed at the door with him if it was still
+	 * carrying him (within EXIT_WINDOW of his last stand on it, Fable code r1 #7). Once a jump (StaticLineRef.exited).
+	 */
+	private static void leaveAircraft(LivingEntity mob, Object ship, long ticksOffShip) {
+		VsPhysics.clearShipDrag(mob);
+		if (NpcJumpRules.inheritsShipSpeed(ticksOffShip)) {
+			Vec3 sv = VsPhysics.pointVelocity(ship, mob.position()), own = mob.getDeltaMovement();
+			double[] v = NpcJumpRules.exitVelocity(own.x, own.y, own.z, sv.x, sv.y, sv.z);
+			mob.setDeltaMovement(v[0], v[1], v[2]);
+			mob.hurtMarked = true;
 		}
 	}
 
@@ -276,10 +290,12 @@ public final class NpcParachutes {
 		if (act == NpcJumpRules.DISARM) {
 			ARMED.remove(mob.getUUID());
 			clearTag(mob);
-		} else if (act == NpcJumpRules.OPEN) {
+		} else if (act == NpcJumpRules.OPEN && level.getGameTime() >= f.nextPull) {
 			ARMED.remove(mob.getUUID());
 			if (pull(mob) == null) {
-				ARMED.put(mob.getUUID(), f);               // the seat refused (another mod): again next tick (Fable code r1 #5)
+				// the seat refused (another mod): again in a few ticks (Fable code r1 #5, r2 R2)
+				f.nextPull = level.getGameTime() + NpcJumpRules.PULL_RETRY;
+				ARMED.put(mob.getUUID(), f);
 			}
 		}
 	}
@@ -325,7 +341,9 @@ public final class NpcParachutes {
 		boolean near = be != null && !mob.onGround() && withinLine(level, be, mob);
 		switch (NpcJumpRules.resume(sameDim ? t.getInt("Phase") : 0, mob.isPassenger(), mob.onGround(), be != null, near)) {
 			case NpcJumpRules.RESUME_HOOK -> {
-				HOOKED.put(id, new StaticLineRef(level.dimension(), cable, level.getGameTime()));
+				StaticLineRef ref = new StaticLineRef(level.dimension(), cable, level.getGameTime());
+				ref.resumedInAir = !mob.onGround();
+				HOOKED.put(id, ref);
 				be.addHook(id, mob.getId());
 			}
 			case NpcJumpRules.RESUME_ARM -> armAgain(mob, level, t.getDouble("ExitY"));

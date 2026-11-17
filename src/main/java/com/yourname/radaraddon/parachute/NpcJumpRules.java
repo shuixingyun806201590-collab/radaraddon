@@ -31,6 +31,20 @@ public final class NpcJumpRules {
 	 */
 	public static final int EXIT_WINDOW = 20;
 
+	/**
+	 * Under him at least this clear (blocks, down to the first deck or ground) when he is off the aircraft's deck: he has
+	 * left it, not hopped in the cabin (PA-0 S6, CREW 11-17: carried by VS until the line arms he hangs outside the door).
+	 */
+	public static final double EXIT_CLEAR = 3.0;
+
+	/**
+	 * He has left the aircraft: off the deck, on the cable's ship lately (onCableShip), and nothing under him within
+	 * EXIT_CLEAR (a hop in the cabin has its floor under it). Not a number under him: no.
+	 */
+	public static boolean leftAircraft(boolean onGround, boolean onShipLately, double groundBelow) {
+		return !onGround && onShipLately && groundBelow > EXIT_CLEAR;
+	}
+
 	/** Out of the door {@code ticksOffShip} after he last stood on the aircraft: he takes its speed with him. */
 	public static boolean inheritsShipSpeed(long ticksOffShip) {
 		return ticksOffShip >= 0 && ticksOffShip <= EXIT_WINDOW;
@@ -62,6 +76,22 @@ public final class NpcJumpRules {
 		}
 		return StaticLineMath.opensFree(drop, groundBelow, speed, canDeploy) ? OPEN : FALL;
 	}
+
+	/**
+	 * How far under the last deck he stood on he is (blocks): deck known - its height less his; unknown - 0 (he has not
+	 * stood on one since hooking up), except when he was hooked again in the air when read back (Fable code r2 R1): then
+	 * he is taken as under it, so past the line's length he arms (in the cabin, within the line, he does not; once he
+	 * stands on the deck it is known again).
+	 */
+	public static double belowDeck(boolean deckKnown, double deckY, double feetY, boolean resumedInAir) {
+		if (deckKnown) {
+			return deckY - feetY;
+		}
+		return resumedInAir ? Double.POSITIVE_INFINITY : 0.0;
+	}
+
+	/** Ticks between tries to open a pack whose seat was refused (Fable code r2 R2: not a canopy spawned every tick). */
+	public static final int PULL_RETRY = 5;
 
 	/** On the cable's ship: standing on it now, or within SHIP_GRACE ticks of it (never: a negative count). */
 	public static boolean onCableShip(boolean nowOnIt, long ticksSinceOnIt) {

@@ -87,6 +87,11 @@ public class JumpLightBlock extends Block {
 		if (level.isClientSide() || !VS2ReflectionHelper.isLiveMinecraftLevel(level) || !level.isLoaded(pos)) {
 			return;
 		}
+		for (Direction d : Direction.values()) {
+			if (!level.isLoaded(pos.relative(d))) {
+				return;                                  // its redstone not readable without loading a neighbour (Fable code r2 R3)
+			}
+		}
 		BlockState state = level.getBlockState(pos);
 		if (!(state.getBlock() instanceof JumpLightBlock)) {
 			return;
