@@ -29,8 +29,12 @@ import net.minecraftforge.fml.common.Mod;
  */
 @Mod.EventBusSubscriber(modid = "radaraddon")
 public final class TreeFellService {
-	public static final int FELLS_PER_TICK = 8;
-	public static final int CELLS_PER_TICK = 12000;
+	public static final int FELLS_PER_TICK = 4;
+	/**
+	 * 每 tick 格数预算（真机实测拿方块 + 生成约 0.023 ms / 格：1500 格 ≈ 3.5 ms）。超过后这一 tick 不再给新的树（{@link #allowance} = 0）；
+	 * 已经判定好的那棵照推（一 tick 至多超出一棵），不会出现"判定说倒了、执行时不倒"。
+	 */
+	public static final int CELLS_PER_TICK = 1500;
 	/** 树里面的格：只同步客户端（2）+ 不做形状更新（16）。外表面：3（通知邻居 + 同步客户端）。 */
 	public static final int FLAGS_INNER = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE, FLAGS_SURFACE = Block.UPDATE_ALL;
 
@@ -38,6 +42,8 @@ public final class TreeFellService {
 	private static int fellsThisTick, cellsThisTick;
 	/** 统计（日志 / 台架）。 */
 	private static long statFells, statCells, statNanos, statSettled;
+	/** 分项耗时 ns（性能排查）：识别、拿方块、生成实体 + 声音、实体落地检测、结算掉落；外表面格数。 */
+	private static long statScan, statRemove, statSpawn, statLand, statSettle, statSurface, statLoot;
 
 	private TreeFellService() {}
 
@@ -64,7 +70,7 @@ public final class TreeFellService {
 		if (level == null || shape == null || !shape.ok() || dir == null) return null;
 		synchronized (TreeFellService.class) {
 			roll(tick);
-			if (fellsThisTick >= FELLS_PER_TICK || cellsThisTick >= CELLS_PER_TICK) return null;
+			if (fellsThisTick >= FELLS_PER_TICK) return null;
 			fellsThisTick++;
 			cellsThisTick += shape.size();
 		}
@@ -90,6 +96,7 @@ public final class TreeFellService {
 		for (int i = 0; i < n; i++) order[i] = i;
 		java.util.Arrays.sort(order, (a, b) -> Integer.compare(shape.cells[b * 4 + 1], shape.cells[a * 4 + 1]));
 		BlockState air = Blocks.AIR.defaultBlockState();
+		int surf = 0;
 		for (int i : order) {
 			int x = shape.cells[i * 4], y = shape.cells[i * 4 + 1], z = shape.cells[i * 4 + 2];
 			BlockPos bp = new BlockPos(x, y, z);
@@ -97,8 +104,11 @@ public final class TreeFellService {
 			if (beforeBreak != null) beforeBreak.accept(bp, st);
 			boolean wet = st.hasProperty(BlockStateProperties.WATERLOGGED) && st.getValue(BlockStateProperties.WATERLOGGED);
 			BlockState to = wet ? Blocks.WATER.defaultBlockState() : air;
-			level.setBlock(bp, to, surface(level, bp, mine) ? FLAGS_SURFACE : FLAGS_INNER);
+			boolean outer = surface(level, bp, mine);
+			if (outer) surf++;
+			level.setBlock(bp, to, outer ? FLAGS_SURFACE : FLAGS_INNER);
 		}
+		long t1 = System.nanoTime();
 		FallingTreeEntity e = FallingTreeEntity.create(level, origin, rel, states, pv[0] - origin.getX(), pv[1] - origin.getY(),
 				pv[2] - origin.getZ(), dir[0], dir[1], push);
 		level.addFreshEntity(e);
@@ -111,7 +121,11 @@ public final class TreeFellService {
 		synchronized (TreeFellService.class) {
 			statFells++;
 			statCells += n;
-			statNanos += System.nanoTime() - t0;
+			long t2 = System.nanoTime();
+			statNanos += t2 - t0;
+			statRemove += t1 - t0;
+			statSpawn += t2 - t1;
+			statSurface += surf;
 		}
 		return e;
 	}
@@ -134,7 +148,9 @@ public final class TreeFellService {
 	public static String fellAt(ServerLevel level, BlockPos hit, double vx, double vz, double px, double pz, double mass, boolean giant,
 			Predicate<BlockPos> guard, BiConsumer<BlockPos, BlockState> beforeBreak, long tick) {
 		if (allowance(tick) <= 0) return "budget";
+		long t0 = System.nanoTime();
 		TreeShape s = TreeScan.scan(new TreeLevel(level, guard), hit.getX(), hit.getY(), hit.getZ(), giant ? TreeLimits.GIANT : TreeLimits.NORMAL);
+		noteScan(System.nanoTime() - t0);
 		if (!s.ok()) return TreeShape.statusName(s.status);
 		double[] dir = TreeFell.direction(vx, vz, px, pz, s.cx, s.cz);
 		if (dir == null) return "no_dir";
@@ -146,13 +162,22 @@ public final class TreeFellService {
 		return e == null ? "budget" : "fell " + s.logs + "/" + s.leaves;
 	}
 
-	static synchronized void noteSettled(FallingTreeEntity e) {
+	static synchronized void noteSettled(FallingTreeEntity e, long nanos) {
 		statSettled++;
+		statSettle += nanos;
 	}
 
-	/** 统计 {推倒棵数, 拿掉格数, 主线程耗时 ns, 已结算棵数}。 */
+	public static synchronized void noteScan(long nanos) { statScan += nanos; }
+
+	static synchronized void noteLand(long nanos) { statLand += nanos; }
+
+	static synchronized void noteLoot(long nanos) { statLoot += nanos; }
+
+	/**
+	 * 统计 {推倒棵数, 拿掉格数, start 耗时 ns, 已结算棵数, 识别 ns, 拿方块 ns, 生成实体 + 声音 ns, 落地检测 ns, 结算 ns, 外表面格数, 分摊战利品 ns}。
+	 */
 	public static synchronized long[] stats() {
-		return new long[]{statFells, statCells, statNanos, statSettled};
+		return new long[]{statFells, statCells, statNanos, statSettled, statScan, statRemove, statSpawn, statLand, statSettle, statSurface, statLoot};
 	}
 
 	@SubscribeEvent
@@ -166,5 +191,6 @@ public final class TreeFellService {
 		fellsThisTick = 0;
 		cellsThisTick = 0;
 		statFells = statCells = statNanos = statSettled = 0;
+		statScan = statRemove = statSpawn = statLand = statSettle = statSurface = statLoot = 0;
 	}
 }

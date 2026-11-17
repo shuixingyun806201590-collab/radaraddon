@@ -36,7 +36,7 @@ import net.minecraftforge.network.NetworkHooks;
  * <p>
  * 服务端：{@link TreeFellService#start} 同一 tick 里把树从世界里拿掉、生成本实体（位置 = 支点）。每 tick 按 {@link TreeFallSim} 的角度表走，
  * 用采样格查 {@link TreeWorld#ground} 判落地（只读已加载区块）；落地写同步数据（{@link #LAND_TICK} / {@link #LAND_ANGLE}）、放砸地声；
- * 落地后 {@link #SETTLE_TICKS} tick 结算：原木 / 树叶照原版战利品表掉落（合并成几堆，遵守 doTileDrops），沿倒下的树干放破碎粒子，然后
+ * 落地后 {@link #SETTLE_TICKS} tick 结算：原木 / 树叶照原版战利品表掉落（倒的过程中分摊算好、合并成几堆，遵守 doTileDrops），沿倒下的树干放破碎粒子，然后
  * {@code discard}。结算与 discard 在同一 tick，存档里要么还是整棵快照、要么已经是掉落物，不会两份都有。
  * <p>
  * 存档（只新增本实体自己的键）：{@code Palette}（方块状态列表）、{@code Cells}（每格 4 个 int：相对原点格 x / y / z、调色板下标）、
@@ -66,6 +66,11 @@ public class FallingTreeEntity extends Entity implements IEntityAdditionalSpawnD
 	private int age;
 	private TreeFallSim sim;
 	private double cullRadius = -1;
+	/** 分摊算好的战利品堆（只在内存）、算到第几格。 */
+	private List<ItemStack> loot;
+	private int lootCursor;
+	/** 战利品在倒下后多少 tick 里分摊算完。 */
+	public static final int LOOT_TICKS = 20;
 	/** 客户端缓存（网格 / 碎片 / 特效状态），客户端类自己管；服务端不用。 */
 	public Object clientMesh, clientFx;
 
@@ -168,6 +173,7 @@ public class FallingTreeEntity extends Entity implements IEntityAdditionalSpawnD
 		TreeFallSim s = sim();
 		int land = landTick();
 		if (land < 0) {
+			long t0 = System.nanoTime();
 			double th = s.thetaAt(age), prev = s.thetaAt(age - 1);
 			TreeLevel w = new TreeLevel(level(), null);
 			boolean top = age >= s.fallTicks();
@@ -178,8 +184,14 @@ public class FallingTreeEntity extends Entity implements IEntityAdditionalSpawnD
 				entityData.set(LAND_TICK, age);
 				impactSound(s.omegaAt(age));
 			}
+			TreeFellService.noteLand(System.nanoTime() - t0);
 		} else if (age >= land + SETTLE_TICKS) {
 			settle();
+		}
+		if (!isRemoved() && level() instanceof ServerLevel sl && (loot == null || lootCursor < idx.length)) {
+			long t0 = System.nanoTime();
+			lootStep(sl, Math.max(1, (idx.length + LOOT_TICKS - 1) / LOOT_TICKS));
+			TreeFellService.noteLoot(System.nanoTime() - t0);
 		}
 		if (age > TreeFallSim.MAX_TICKS + SETTLE_TICKS + 40) settle();  // 兜底：怎么也该结算了
 	}
@@ -218,9 +230,27 @@ public class FallingTreeEntity extends Entity implements IEntityAdditionalSpawnD
 		return new double[]{origin.getX() + x, origin.getY() + y, origin.getZ() + z};
 	}
 
+	/**
+	 * 战利品分摊算（性能：原来结算那一 tick 逐格查战利品表，一棵 74 格的树 2.5 ms、几棵同 tick 结算就是 20–50 ms 的尖峰）：倒的过程中每 tick
+	 * 算 {@link #LOOT_TICKS} 分之一，结算时只生成掉落物。算好的堆只在内存里（不存档）：存档读回来从头再算——掉落物只在结算那一 tick 生成，
+	 * 不会重复。
+	 */
+	private void lootStep(ServerLevel sl, int max) {
+		if (loot == null) {
+			loot = new ArrayList<>();
+			lootCursor = 0;
+		}
+		for (int k = 0; k < max && lootCursor < idx.length; k++, lootCursor++) {
+			int i = lootCursor;
+			BlockPos was = origin.offset(relX(i), relY(i), relZ(i));
+			for (ItemStack st : Block.getDrops(state(i), sl, was, null)) merge(loot, st);
+		}
+	}
+
 	/** 结算：掉落物 + 沿树干的破碎粒子，然后 discard（同一 tick）。 */
 	private void settle() {
 		if (isRemoved()) return;
+		long t0 = System.nanoTime();
 		if (!(level() instanceof ServerLevel sl)) {
 			discard();
 			return;
@@ -241,11 +271,8 @@ public class FallingTreeEntity extends Entity implements IEntityAdditionalSpawnD
 			done++;
 		}
 		if (sl.getGameRules().getBoolean(GameRules.RULE_DOBLOCKDROPS)) {
-			List<ItemStack> piles = new ArrayList<>();
-			for (int i = 0; i < idx.length; i++) {
-				BlockPos was = origin.offset(relX(i), relY(i), relZ(i));
-				for (ItemStack st : Block.getDrops(state(i), sl, was, null)) merge(piles, st);
-			}
+			lootStep(sl, idx.length);   // 倒的过程中没算完的（刚从存档读回来）这里补完
+			List<ItemStack> piles = loot;
 			// 每堆落在倒下的树上的一处（沿树干从根到梢等距）
 			int n = piles.size();
 			for (int k = 0; k < n; k++) {
@@ -257,7 +284,7 @@ public class FallingTreeEntity extends Entity implements IEntityAdditionalSpawnD
 				sl.addFreshEntity(it);
 			}
 		}
-		TreeFellService.noteSettled(this);
+		TreeFellService.noteSettled(this, System.nanoTime() - t0);
 		discard();
 	}
 
@@ -317,6 +344,7 @@ public class FallingTreeEntity extends Entity implements IEntityAdditionalSpawnD
 		entityData.set(LAND_ANGLE, tag.getFloat("LandAngle"));
 		sim = null;
 		cullRadius = -1;
+		loot = null;
 		if (palette.length == 0) rel = new int[0];
 	}
 

@@ -7,6 +7,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
 
 /**
  * TC-1 {@link TreeWorld} 的游戏实现：一个真实世界（调用方先 {@code VsPhysics.isLiveLevel}），只读已加载区块（{@code getChunkNow}，
@@ -22,15 +23,30 @@ public final class TreeLevel implements TreeWorld {
 		this.guard = guard;
 	}
 
+	/** 上一次查的区块（一棵树几乎都在一两个区块里：免得每格都走一遍区块表）。 */
+	private LevelChunk chunk;
+	private int chunkX = Integer.MIN_VALUE, chunkZ = Integer.MIN_VALUE;
+
+	private LevelChunk chunk(int x, int z) {
+		int cx = x >> 4, cz = z >> 4;
+		if (cx != chunkX || cz != chunkZ) {
+			chunk = level.getChunkSource().getChunkNow(cx, cz);
+			chunkX = cx;
+			chunkZ = cz;
+		}
+		return chunk;
+	}
+
 	@Override
 	public boolean loaded(int x, int y, int z) {
-		return level.getChunkSource().getChunkNow(x >> 4, z >> 4) != null;
+		return chunk(x, z) != null;
 	}
 
 	private BlockState state(int x, int y, int z) {
-		if (!loaded(x, y, z) || level.isOutsideBuildHeight(y)) return null;
+		LevelChunk c = chunk(x, z);
+		if (c == null || level.isOutsideBuildHeight(y)) return null;
 		cursor.set(x, y, z);
-		return level.getBlockState(cursor);
+		return c.getBlockState(cursor);
 	}
 
 	@Override

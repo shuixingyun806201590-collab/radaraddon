@@ -462,6 +462,9 @@ public final class TreeGameTest {
 			pStep = 3;
 			pT0 = now;
 			report("idle " + MODES[mode]);
+			synchronized (tickNs) {
+				tickNs.clear();
+			}
 			fpsMark = fps.size();
 			int fx = FIELD_X[mode];
 			server(mc, l -> {
@@ -519,19 +522,35 @@ public final class TreeGameTest {
 		long[] st = TreeFellService.stats();
 		long rn = com.yourname.radaraddon.vehicle.tree.client.FallingTreeRenderer.statNanos, rc = com.yourname.radaraddon.vehicle.tree.client.FallingTreeRenderer.statCalls;
 		long rq = com.yourname.radaraddon.vehicle.tree.client.FallingTreeRenderer.statQuads;
+		long bn = com.yourname.radaraddon.vehicle.tree.client.FallingTreeMesh.buildNanos, bc = com.yourname.radaraddon.vehicle.tree.client.FallingTreeMesh.builds;
 		com.yourname.radaraddon.vehicle.tree.client.FallingTreeRenderer.statNanos = 0;
 		com.yourname.radaraddon.vehicle.tree.client.FallingTreeRenderer.statCalls = 0;
 		com.yourname.radaraddon.vehicle.tree.client.FallingTreeRenderer.statQuads = 0;
+		com.yourname.radaraddon.vehicle.tree.client.FallingTreeMesh.buildNanos = 0;
+		com.yourname.radaraddon.vehicle.tree.client.FallingTreeMesh.builds = 0;
+		TreeFellService.reset();
 		int frames = fs.stream().mapToInt(Integer::intValue).sum();
+		double nf = Math.max(1, st[0]), ns = Math.max(1, st[3]);
 		log("PERF " + what + " ticks " + a.length + " mspt avg " + f(avg) + " p95 " + f(p95) + " max " + f(max) + " | fps avg " + f(favg) + " min " + fmin
-				+ " | treeRender calls " + rc + " msTotal " + f(rn / 1e6) + " msPerFrame " + f(frames == 0 ? 0 : rn / 1e6 / frames) + " quadsPerCall " + (rc == 0 ? 0 : rq / rc)
-				+ " | fellService fells " + st[0] + " cells " + st[1] + " msTotal " + f(st[2] / 1e6) + " settled " + st[3]);
+				+ " | frames " + frames);
+		if (st[0] > 0 || rc > 0) {
+			log("  server per tree ms: scan " + f(st[4] / 1e6 / nf) + " remove " + f(st[5] / 1e6 / nf) + " spawn+sound " + f(st[6] / 1e6 / nf)
+					+ " landChecks(total life) " + f(st[7] / 1e6 / nf) + " settle " + f(st[8] / 1e6 / ns) + " lootAmortized " + f(st[10] / 1e6 / ns)
+					+ " | trees " + st[0] + " settled " + st[3] + " cells/tree " + (st[1] / (long) nf) + " surfaceCells/tree " + (st[9] / (long) nf));
+			log("  server totals ms over window: scan " + f(st[4] / 1e6) + " remove " + f(st[5] / 1e6) + " spawn " + f(st[6] / 1e6) + " land " + f(st[7] / 1e6)
+					+ " settle " + f(st[8] / 1e6) + " loot " + f(st[10] / 1e6) + " = " + f((st[4] + st[5] + st[6] + st[7] + st[8] + st[10]) / 1e6) + " ms in " + a.length + " ticks");
+			log("  client: mesh builds " + bc + " msPerBuild " + f(bc == 0 ? 0 : bn / 1e6 / bc) + " | render calls " + rc + " msPerCall(excl build) "
+					+ f(rc == 0 ? 0 : (rn - bn) / 1e6 / rc) + " msPerFrame(incl build) " + f(frames == 0 ? 0 : rn / 1e6 / frames) + " quadsPerCall " + (rc == 0 ? 0 : rq / rc));
+		}
 	}
 
 	static boolean finished;
 
+	static int doneWait;
+
 	static void done(Minecraft mc) {
-		if (finished) return;
+		if (finished || doneWait++ < 60) return;   // 等前面交给服务端线程的检查写完
+
 		finished = true;
 		log("TREE_TEST done: " + pass + " pass, " + fail + " fail");
 		mc.stop();

@@ -31,6 +31,8 @@ import net.minecraftforge.client.model.data.ModelData;
  * 每帧（{@link FallingTreeRenderer}）只做"整棵树转一个角度 + 每格平移 + 批量提交"，不再碰方块模型。一棵大橡树约 1–2 千个面。
  */
 public final class FallingTreeMesh {
+	/** 统计：建网格累计耗时 ns、次数（性能排查）。 */
+	public static long buildNanos, builds;
 	public final FallingTreeMeshLayer[] layers;
 	/** 面总数（统计）。 */
 	public final int quadCount;
@@ -46,7 +48,10 @@ public final class FallingTreeMesh {
 	/** 取缓存，没有就建。 */
 	public static FallingTreeMesh of(FallingTreeEntity e) {
 		if (e.clientMesh instanceof FallingTreeMesh m) return m;
+		long t0 = System.nanoTime();
 		FallingTreeMesh m = build(e);
+		buildNanos += System.nanoTime() - t0;
+		builds++;
 		e.clientMesh = m;
 		return m;
 	}

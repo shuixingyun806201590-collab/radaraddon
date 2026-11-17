@@ -62,8 +62,9 @@ def static_checks(crush):
     out.append(("TreeFell" not in ind and "TreeScan" not in ind and "FallingTree" not in ind, "物理线程（VsWheelInducer）不碰树（仍只入队）"))
     ent = (tree / "FallingTreeEntity.java").read_text(encoding="utf-8")
     keys = ["Palette", "Cells", "Part", "Origin", "PivotX", "DirX", "Push", "Age", "LandTick", "LandAngle"]
-    out.append((all(f'"{k}"' in ent for k in keys) and "settle();" in ent and re.search(r"noteSettled\(this\);\s*discard\(\);", ent),
-                "FallingTreeEntity：存档键齐（" + " ".join(keys) + "）；掉落与 discard 同一 tick（存档里不会快照 + 掉落物两份）"))
+    out.append((all(f'"{k}"' in ent for k in keys) and "settle();" in ent and re.search(r"noteSettled\(this[^;]*\);\s*discard\(\);", ent)
+                and '"Loot' not in ent and "loot = null;" in ent,
+                "FallingTreeEntity：存档键齐（" + " ".join(keys) + "）；掉落与 discard 同一 tick；分摊算的战利品只在内存、读档清空重算（存档里不会快照 + 掉落物两份）"))
     wr = re.search(r"void writeSpawnData\(.*?\n\t}\n", ent, re.S).group(0)
     rd = re.search(r"void readSpawnData\(.*?\n\t}\n", ent, re.S).group(0)
     out.append((wr.count("buf.write") == rd.count("buf.read"), f"生成数据读写成对（写 {wr.count('buf.write')} / 读 {rd.count('buf.read')}）"))
