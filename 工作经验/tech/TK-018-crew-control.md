@@ -1,6 +1,6 @@
 # TK-018 车组控制（陆战）：玩家坐任一座位，经 NPC 乘员操作驾驶 / 炮手 / 车长
 
-- 状态：先验卡（开工前汇总，尚无实现）｜首次：2026-11-17｜最近复发：—｜耗时：—
+- 状态：P1（乘员 NPC）已实现，待复审（`feat/crew-p1-npc`，[P1 卡](../../docs/ai/tasks/2026-11-17-crew-p1-npc.md)）；P2–P4 未开工｜首次：2026-11-17｜最近复发：—｜耗时：—
 - 关键词：车组 乘员 crew 座位 选座 补位 驾驶员 炮手 车长 指示目标 炮手视角 WASD Shift 下车 NPC 乘员死亡 离座 GHPC 式 GroundDriveOverride GroundTurretPort 单写者
 - 牵涉模块：`vehicle/wheel`（GroundDriveOverride、VsWheelInducer、WheelCommand、WheelVehicleSolver）、`ai/ground`（GroundPilots、GroundTurretMount、GroundMountServo、GroundTaovTurret、GroundShipReset、tac/GV-21 规则）、`ordnance/OrdinanceTelGunner`、`cannon/ScopeTaovBridge`、`compat/taov/TaovPilotAuthority`、`console/ConsoleSeat*`、`campaign/soldier`、`client/KeyBindings`、`rcws/`、`client/LaserPodClientController`、`client/MissileChaseCamController`
 - 相关：[PL-020](../../docs/ai/plans/PL-020-crew-control-20261117.md)；[TK-010](TK-010-taov-tank-turret.md)、[TK-016](TK-016-vs-contraption-transition.md)、[TK-004](TK-004-campaign-seated-player-position.md)、[TK-007](TK-007-radar-console.md)（席位先例）、[TK-017](TK-017-real-game-test-in-container.md)；经验 [地面AI](../lessons/ground-ai.md)、[驾驶](../lessons/ground-ai-drive.md)、[履带](../lessons/tracks.md)、[巨履](../lessons/track-giant.md)、[车轮](../lessons/vs-wheels.md)、[GV-12 船号复用](../lessons/ground-reuse.md)、[GV-15 IFV](../lessons/ground-ifv.md)、[GV-21](../lessons/ground-wot-duel.md)/[并列](../lessons/ground-coax-suppress.md)/[排](../lessons/ground-team-play.md)、[网络](../lessons/network-capacity.md)、[运行边界](../lessons/runtime-boundaries.md)、[AIRC 真 VS](../lessons/airc-real-vs-run.md)
