@@ -20,6 +20,8 @@
 9. **网络**：主通道 `RadarAddonNetwork` 协议 377、约 251 次 `registerMessage`（逼近 256 低 8 位上限，见网络经验）；全仓 28 个 SimpleChannel。按键 `client/KeyBindings` 40 个 + 各模块自有键类（`RcwsKeys` WASD/F 锁定/N 热像、`ConsoleSeatClient` Z）。
 10. **船上坐标**：VS 把座椅乘客放在船坞坐标（TK-004）；玩家世界位置只能经 `CampaignIntel.playerPos` / `VsPhysics.pointToWorld` 换算并过 `inWorld`。找玩家所在船：`CampaignPlayerShip.resolve`。
 
+11. **TAOV 自带乘员 NPC**（反编译 0.7.21，研究分支）：`taov_core:crew` = `BaseCrewNpc`（存档、有职业/等级/饱食，会受伤死亡）；招募站扣绿宝石招；`NPCToolItem` 选中 UUID 存物品 NBT `SelectedNPCs`，右键 Create `SeatBlock` 瞬移坐上；TAOV 设施只认 `instanceof BaseCrewNpc` + 职业。用户 11-17 选「自己的乘员 + 兼容 TAOV」。
+
 ## 不变量（违反 = 审查阻断）
 **状态归属**
 0. （用户 11-17 定）乘员是真实实体，只用于判死亡与沉浸感；驾驶/瞄准/开火是虚拟计算，**不得**让实体的 AI、寻路、手部动作、视线参与；实体死 = 该职能乘员死，存活只认实体，不另记一份血量。
@@ -29,6 +31,8 @@
 4. 乘员实体存档；读档/区块加载后名册与实体按 UUID 对账：名册有、实体确认已死或不存在 → 该座空；不得凭名册“复活”出第二个实体。
 4b. 职能层只发通用意图（纵向量、转向量、刹车、瞄准角、开火）；履带后端负责翻成 `GroundDriveOverride`。职能层不 import 履带类，给步行机/飞行载具留后端口（用户 11-17）。
 4c. 坐在船上的乘员实体在船坞坐标，外部弹药打不到：车受到的伤害按座位位置转给实体（经正常 `hurt` 流程），座位方块被毁则乘员死；转伤只按世界坐标比距离。
+
+4d. TAOV 桥接只在 `ModList.isLoaded("taov_core")` 时安装，且只有一个类 import TAOV；不写 TAOV Mixin、不写 TAOV 实体 NBT / `isWorking` / `workPos`；TAOV NPC 工具对 Create 座椅、床、地面的原有用法不得受影响。
 
 **单写者**
 5. 每条船的动力命令只有一个写者：车组驾驶员、`GroundPilots`（AI 核心）、Create/红石三者按明确优先级仲裁，同一 tick 不得两方都 `setGroundDrive`（GV-12 反例：两个 AI 开一辆车）。
