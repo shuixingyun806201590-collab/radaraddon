@@ -1,5 +1,7 @@
 package com.yourname.radaraddon.cannon.giant;
 
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
@@ -22,6 +24,10 @@ public final class GiantRegistry {
     public static final DeferredRegister<Block> BLOCKS = DeferredRegister.create(ForgeRegistries.BLOCKS, NS);
     public static final DeferredRegister<Item> ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, NS);
     public static final DeferredRegister<BlockEntityType<?>> BES = DeferredRegister.create(ForgeRegistries.BLOCK_ENTITY_TYPES, NS);
+    public static final DeferredRegister<SoundEvent> SOUNDS = DeferredRegister.create(ForgeRegistries.SOUND_EVENTS, NS);
+    /** Rotor loop (volume / pitch follow rpm), a shell dropping into a column, the pin falling on an empty column. */
+    public static final RegistryObject<SoundEvent> SND_SPIN = sound("rotary_giant_spin"), SND_FEED = sound("rotary_giant_feed"),
+            SND_DRY = sound("rotary_giant_dry");
 
     private static BlockBehaviour.Properties metal() {
         return BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(5.0F, 8.0F).sound(SoundType.NETHERITE_BLOCK)
@@ -59,10 +65,15 @@ public final class GiantRegistry {
 
     private GiantRegistry() {}
 
+    private static RegistryObject<SoundEvent> sound(String name) {
+        return SOUNDS.register(name, () -> SoundEvent.createVariableRangeEvent(new ResourceLocation(NS, name)));
+    }
+
     public static void register(IEventBus bus) {
         BLOCKS.register(bus);
         ITEMS.register(bus);
         BES.register(bus);
+        SOUNDS.register(bus);
         MinecraftForge.EVENT_BUS.register(GiantEvents.class);
         GiantContraptionTypes.prepare();   // P2: radaraddon:mounted_giant_rotary_cannon (CBC mount), before any world loads
     }

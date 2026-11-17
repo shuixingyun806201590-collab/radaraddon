@@ -103,16 +103,20 @@ public final class GiantMaster {
         int feed = lay.feedDeg(), fire = feed + 180;
         for (GiantColumn c : lay.columns) {
             float a0 = GiantRules.SLOT_DEG[c.slot()] + prev, a1 = GiantRules.SLOT_DEG[c.slot()] + unwrapped;
-            if (crossed(a0, a1, fire) && !be.loaded[c.slot()].isEmpty()
-                    && host.fire(muzzle(f, c, fire), f.forwardVec(), be.loaded[c.slot()])) {
-                be.loaded[c.slot()] = ItemStack.EMPTY;
-                be.shots++;
-                host.shot(c.slot());
-                changed = true;
+            if (crossed(a0, a1, fire)) {
+                if (!be.loaded[c.slot()].isEmpty()) {
+                    if (host.fire(muzzle(f, c, fire), f.forwardVec(), be.loaded[c.slot()])) {
+                        be.loaded[c.slot()] = ItemStack.EMPTY;
+                        be.shots++;
+                        host.shot(c.slot());
+                        changed = true;
+                    }
+                } else if (be.empty) host.dry(breech(f, fire));      // only once the magazine ran dry, not while spinning up
             }
             if (crossed(a0, a1, feed) && be.loaded[c.slot()].isEmpty()) {
                 be.loaded[c.slot()] = host.takeShell();
-                changed |= !be.loaded[c.slot()].isEmpty();
+                be.empty = be.loaded[c.slot()].isEmpty();
+                changed |= !be.empty;
             }
         }
         return changed;
@@ -129,6 +133,12 @@ public final class GiantMaster {
     public static Vec3 muzzle(GiantFrame f, GiantColumn c, double deg) {
         double a = Math.toRadians(deg);
         return f.point(RB * Math.cos(a), RB * Math.sin(a), -c.length() - 0.6);
+    }
+
+    /** The breech of the column standing at angle deg (gun-local, front half of the loader). */
+    static Vec3 breech(GiantFrame f, double deg) {
+        double a = Math.toRadians(deg);
+        return f.point(RB * Math.cos(a), RB * Math.sin(a), 0.5);
     }
 
     static boolean signal(Level level, GiantFrame f) {

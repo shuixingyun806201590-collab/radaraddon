@@ -44,6 +44,9 @@ import java.util.UUID;
  *  P3 redstone on the loader -> rounds fired, one CBCMS round per shot, fuzes handed over, magazine down by shots + loaded.
  *  P4 redstone off -> no more rounds.
  *  P5 a second motor at another speed on the other power input -> rotor stops (mismatch); removed -> spins again.
+ *  S1 dry click (on a detached copy of the master, GiantMaster.step with a recording host, 6 shells): all 6 fired; dry clicks
+ *     only after a feed found the magazine empty, none while the trigger is off.
+ *  S2 (client) the rotor loop exists while it spins; volume / pitch = rpm / cap, 0.5 + 0.5 rpm / cap.
  *  P6 breaking one barrel placeholder -> unformed, the other 23 barrels back as CBCMS blocks, the broken one dropped as its
  *     item, the shells in the loader dropped; placing a barrel there again -> formed again.
  * With -Dgiant.mount=true instead (P2, CBC cannon mount; the same gun 2 blocks higher, the mount adapter under (0,-2,2), a
@@ -102,7 +105,7 @@ public final class GiantImplTest {
 
     private GiantImplTest() {}
 
-    static void say(String s) {
+    static synchronized void say(String s) {
         try {
             if (out == null) out = new PrintWriter(new java.io.OutputStreamWriter(new java.io.FileOutputStream("giant-test.log"), java.nio.charset.StandardCharsets.UTF_8), true);
             out.println(String.format("[%5.2f] %s", tick / 20.0, s));
@@ -110,7 +113,7 @@ public final class GiantImplTest {
         }
     }
 
-    static void check(boolean ok, String name, String detail) {
+    static synchronized void check(boolean ok, String name, String detail) {
         String l = (ok ? "PASS " : "FAIL ") + name + ": " + detail;
         RESULTS.add(l);
         say(l);
@@ -277,6 +280,23 @@ public final class GiantImplTest {
             GiantForming.tryForm(sl, F.pos(1, 0, -2), p);
             check(formed(sl), "P6 barrel placed again -> formed again", "formed " + formed(sl));
             cam(p, "7_reformed_firing", F.point(-8, 5, -7), F.point(0, 0, -1));
+        }
+        if (at(29.0)) {                                            // S1: dry click only once the magazine is empty
+            GiantCasingBlockEntity m = master(sl);
+            GiantCasingBlockEntity copy = new GiantCasingBlockEntity(O, sl.getBlockState(O));
+            copy.load(m.saveWithoutMetadata());
+            java.util.Arrays.fill(copy.loaded, ItemStack.EMPTY);
+            copy.rpm = 0;
+            copy.angle = 0;
+            GiantRecordingHost h = new GiantRecordingHost(6, new ItemStack(block("cbcmoreshells:normal_he_shell")));
+            for (int t = 0; t < 400; t++) {
+                h.tick = t;
+                GiantMaster.step(copy, F, t < 300 ? GiantRules.ROTOR_MAX_RPM : 0, t < 300, h);
+            }
+            int firstEmpty = h.events.indexOf("empty"), firstDry = h.events.indexOf("dry"), lastDryTick = h.lastDryTick;
+            check(h.fired == 6 && firstEmpty >= 0 && firstDry > firstEmpty && h.dry > 0 && lastDryTick < 300,
+                    "S1 dry click only after the magazine ran out, not with the trigger off", "fired " + h.fired + ", dry clicks " + h.dry
+                            + ", first dry after event " + firstDry + " (first empty feed at " + firstEmpty + "), last dry at tick " + lastDryTick);
         }
         if (at(29.3)) {                                            // freeze a state to compare after the reload
             sl.setBlock(F.pos(TRIGGER), Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);

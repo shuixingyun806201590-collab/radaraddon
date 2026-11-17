@@ -85,3 +85,8 @@ track_hit_small_1-4 / track_ricochet_1-4 / track_hit_big_1-4 / track_snap_1-7 / 
 - Musket Mod's own credits: musket_fire.ogg based on (CC0) https://freesound.org/people/straget/sounds/410552/ with a crack bit
   from https://www.youtube.com/watch?v=yS1NDMN9Gnw; bullet_fly_by[1,2,3].ogg based on (CC0)
   https://freesound.org/people/haydensayshi123/sounds/138680/
+
+## rotary_giant/spin.ogg, rotary_giant/feed.ogg, rotary_giant/dry.ogg
+- Source: original, synthesised by tools/ai/rotary/gen_giant_sounds.py (ROT-2b giant rotary cannon: rotor loop, shell feed, empty click)
+- Author: radaraddon
+- License: CC0

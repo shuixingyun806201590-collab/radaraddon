@@ -2,6 +2,7 @@ package com.yourname.radaraddon.cannon.giant;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 
@@ -33,5 +34,10 @@ public final class GiantWorldHost implements GiantHost {
     @Override
     public void shot(int slot) {
         level.blockEvent(be.getBlockPos(), be.getBlockState().getBlock(), GiantCasingBlockEntity.EVENT_SHOT, slot);
+    }
+
+    @Override
+    public void dry(Vec3 at) {
+        level.playSound(null, at.x, at.y, at.z, GiantRegistry.SND_DRY.get(), SoundSource.BLOCKS, 1f, 0.95f + level.random.nextFloat() * 0.1f);
     }
 }

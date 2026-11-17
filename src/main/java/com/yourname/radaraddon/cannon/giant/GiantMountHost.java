@@ -3,6 +3,7 @@ package com.yourname.radaraddon.cannon.giant;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import rbasamoyai.createbigcannons.cannon_control.contraption.PitchOrientedContraptionEntity;
@@ -45,6 +46,14 @@ public final class GiantMountHost implements GiantHost {
             dir = VsPhysics.directionToWorld(ship, dir, false);
         }
         return dir.lengthSqr() > 1e-9 && GiantShells.fire(level, shell, at, dir.normalize(), GiantMaster.SPREAD);
+    }
+
+    @Override
+    public void dry(Vec3 at) {
+        Vec3 w = entity.toGlobalVector(at, 1f);
+        Object ship = VsPhysics.shipAt(level, BlockPos.containing(w));
+        if (ship != null) w = VsPhysics.pointToWorld(ship, w, false);
+        level.playSound(null, w.x, w.y, w.z, GiantRegistry.SND_DRY.get(), SoundSource.BLOCKS, 1f, 0.95f + level.random.nextFloat() * 0.1f);
     }
 
     @Override

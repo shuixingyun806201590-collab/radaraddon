@@ -39,7 +39,9 @@ public final class GiantClientHooks {
      */
     public static void tick(Level level, GiantFrame f, GiantCasingBlockEntity be, @Nullable AbstractContraptionEntity host) {
         GiantLayout lay = be.layout();
-        if (lay == null || be.recentShots.isEmpty()) return;
+        if (lay == null) return;
+        GiantSounds.tick(level, f, be, lay, host);
+        if (be.recentShots.isEmpty()) return;
         Vec3 origin = f.point(0, 0, 0), o = world(host, origin);
         Vec3 fwd = world(host, origin.add(f.forwardVec())).subtract(o),
                 right = world(host, origin.add(f.right().getStepX(), 0, f.right().getStepZ())).subtract(o);

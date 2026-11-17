@@ -44,9 +44,14 @@ public class GiantCasingBlockEntity extends BlockEntity implements ITransformabl
     int magazineAge, syncAge, shots;
     float sentRpm = Float.NaN;
     int sentMask = -1;
+    /** Server: the last feed found no shell (the dry click plays only then). Not saved. */
+    boolean empty;
     /** Client: angle at the last tick (for partial ticks) and recent shots (game time, slot) for the effects. */
     float prevAngle;
     public final List<long[]> recentShots = new ArrayList<>();
+    /** Client only: the loaded mask last seen (-1 = not yet; a new bit = a shell fed) and the rotor loop playing for this gun. */
+    public int clientMask = -1;
+    public Object clientSound;
 
     public GiantCasingBlockEntity(BlockPos pos, BlockState state) {
         super(GiantRegistry.CASING_BE.get(), pos, state);
@@ -83,7 +88,7 @@ public class GiantCasingBlockEntity extends BlockEntity implements ITransformabl
         return loaded[slot];
     }
 
-    int loadedMask() {
+    public int loadedMask() {
         int m = 0;
         for (int i = 0; i < 8; i++) if (!loaded[i].isEmpty()) m |= 1 << i;
         return m;

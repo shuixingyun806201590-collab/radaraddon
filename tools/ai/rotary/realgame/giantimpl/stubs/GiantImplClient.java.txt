@@ -2,6 +2,7 @@ package com.yourname.radaraddon.cannon.giant;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
+import com.yourname.radaraddon.cannon.giant.client.GiantSpinSound;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -12,6 +13,7 @@ import net.minecraftforge.fml.common.Mod;
 public final class GiantImplClient {
     static String last = "";
     static int shotIn = -1, stopIn = -1;
+    static boolean s2;
 
     private GiantImplClient() {}
 
@@ -28,6 +30,16 @@ public final class GiantImplClient {
         if (shotIn > 0 && --shotIn == 0 && !cam.isEmpty())
             Screenshot.grab(mc.gameDirectory, "giant-" + cam + ".png", mc.getMainRenderTarget(), c -> GiantImplTest.say("shot " + cam));
         if (Boolean.getBoolean("giant.probe")) GiantAngleProbe.tick(mc);
+        if (!GiantImplTest.MOUNT && !GiantImplTest.PHASE2 && GiantImplTest.tick == 250 && !s2) {      // S2: rotor loop at full speed
+            s2 = true;
+            GiantCasingBlockEntity m = mc.level.getBlockEntity(GiantImplTest.O) instanceof GiantCasingBlockEntity b ? b : null;
+            float r = GiantRules.ROTOR_MAX_RPM;
+            boolean map = GiantSpinSound.volumeFor(r) == 1f && GiantSpinSound.pitchFor(r) == 1f && GiantSpinSound.volumeFor(r / 2) == .5f
+                    && GiantSpinSound.pitchFor(r / 2) == .75f && GiantSpinSound.pitchFor(0) == .5f;
+            GiantImplTest.check(m != null && m.clientSound instanceof GiantSpinSound && m.clientMask >= 0 && map,
+                    "S2 client rotor loop while spinning, volume / pitch follow rpm", "client rpm " + (m == null ? "-" : m.rpm()) + ", loop "
+                            + (m == null || m.clientSound == null ? "none" : m.clientSound.getClass().getSimpleName()) + ", mapping ok " + map);
+        }
         if (GiantImplTest.finished && stopIn < 0) stopIn = 30;
         if (stopIn > 0 && --stopIn == 0) mc.stop();
     }

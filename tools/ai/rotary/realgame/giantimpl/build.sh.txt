@@ -110,6 +110,12 @@ for lang in ('zh_cn', 'en_us'):
     (Path(sys.argv[2]) / f'{lang}.json').write_text(json.dumps({k: v for k, v in d.items() if 'rotary_' in k}, ensure_ascii=False), encoding='utf-8')
 PY
 cp $R/data/radaraddon/loot_tables/blocks/rotary_* $T/jar/data/radaraddon/loot_tables/blocks/
+mkdir -p $T/jar/assets/radaraddon/sounds && cp -r $R/assets/radaraddon/sounds/rotary_giant $T/jar/assets/radaraddon/sounds/
+python3 -I - $R/assets/radaraddon/sounds.json $T/jar/assets/radaraddon/sounds.json <<'PY'
+import sys, json
+d = json.load(open(sys.argv[1], encoding='utf-8'))
+json.dump({k: v for k, v in d.items() if k.startswith('rotary_')}, open(sys.argv[2], 'w', encoding='utf-8'))
+PY
 printf '{"replace":false,"values":["radaraddon:rotary_giant_casing","radaraddon:rotary_giant_drive","radaraddon:rotary_giant_spine","radaraddon:rotary_giant_clamp_spine","radaraddon:rotary_giant_feeder","radaraddon:rotary_giant_mount_adapter","radaraddon:rotary_ammo_box","radaraddon:rotary_giant_barrel_slot"]}' > $T/jar/data/minecraft/tags/blocks/mineable/pickaxe.json
 cat > $T/jar/META-INF/mods.toml <<'TOML'
 modLoader="javafml"
