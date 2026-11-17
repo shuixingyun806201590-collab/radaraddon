@@ -19,6 +19,14 @@ public final class CrewDriveRules {
     public static final double THROTTLE_UP_S = 0.8, THROTTLE_DOWN_S = 0.4, STEER_S = 0.3;
     /** Below this target speed (m/s) a tracked vehicle turns on the spot instead of curving. */
     public static final double PIVOT_BELOW = 0.4;
+    /**
+     * Turning on the move, the mean target speed leads the actual speed by at most this (m/s): both tracks commanded above what
+     * the hull does both pull flat out and the hull does not turn (GV bench crew_tank: 0.02° in 4 s of W+D at full throttle).
+     */
+    public static final double TURN_LEAD = 1.5;
+    /** Throttle released and still rolling faster than {@link #COAST_FROM} m/s: this much brake (tracks do not slow by themselves:
+     *  GV bench 11.3 m/s after 4 s off the throttle). */
+    public static final double COAST_BRAKE = 0.3, COAST_FROM = 0.5;
 
     public static final int DRIVE = 0, NO_DRIVER = 1, AI_CORE = 2;
 
@@ -69,12 +77,19 @@ public final class CrewDriveRules {
      * speed (the model's turn rate × half the track), {@code vFwd} caps every side. Below {@link #PIVOT_BELOW} m/s: on the
      * spot (one side forward, the other back). Steer right → the left track faster.
      */
-    public static double[] tracks(CrewDriveIntent in, double vFwd, double vRev, double side) {
+    public static double[] tracks(CrewDriveIntent in, double vFwd, double vRev, double side, double vNow) {
         double v = speed(in.throttle(), vFwd, vRev);
         double d = in.steerRight() * Math.max(0, side);
         if (Math.abs(v) < PIVOT_BELOW) v = 0;
+        if (!Double.isFinite(vNow)) vNow = 0;
+        if (d != 0 && v != 0 && Math.signum(vNow) == Math.signum(v)) v = Math.signum(v) * Math.min(Math.abs(v), Math.abs(vNow) + TURN_LEAD);
         double l = clamp(v + d, vFwd), r = clamp(v - d, vFwd);
-        return new double[]{l, r, in.brake()};
+        return new double[]{l, r, Math.max(in.brake(), coast(in, vNow))};
+    }
+
+    /** Off the throttle and still rolling: a light brake (engine braking). */
+    public static double coast(CrewDriveIntent in, double vNow) {
+        return Math.abs(in.throttle()) < 0.05 && Double.isFinite(vNow) && Math.abs(vNow) > COAST_FROM ? COAST_BRAKE : 0;
     }
 
     /**

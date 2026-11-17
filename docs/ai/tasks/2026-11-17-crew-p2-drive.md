@@ -72,6 +72,10 @@
 - 驻车：玩家离座 → `parked (no player in a crew seat)` 1 次；重新坐上开车途中杀死驾驶员 → `parked (no driver)` 1 次、之后 0 次驱动、按键时每 2 s 提示 `keys pressed but no driver`（共驱动 280 刻、驻车 2 次）。
 - 跑中查出并修：首次提示判定 `now - Long.MIN_VALUE` 溢出，永远不提示（已改 `MIN_VALUE / 4`）。
 - 录像（测试台无车轮物理，车不动；画面只证座位与流程）：执行者 scratch `p2-drive.mp4`。
+### 6.2b 接上本模组所有履带 / 轮胎（用户 11-17，代码在 `feat/crew-ui1-wheel`）
+- 后端按车上实际有的车轮选：只有履带（轻 / 重 / 巨型，巨型走 `GiantRoadBlockEntity`=`TRACK_GIANT`）→ 履带覆盖；只有路轮（CT-1 三种轮胎、标准车轮）→ 汽车覆盖（前轮转向 + 电子差速，IFV_W 上限）；混装 → 汽车覆盖（履带按两侧速度、路轮同键转向，T72 上限）；只有起落架 → 不开。映射抽成纯类 `crew/backend/CrewWheelMapping`（后端与 GV 台架同一份）。
+- 共享改动（只加）：`GroundDriveOverride.crewRoadWheel`——车组（manual）汽车覆盖也开标准车轮，AI 覆盖对它仍无效（`diffGear` 不变）；`VsWheelInducer.any(谓词)`。
+- GV 台架真求解器跑车组按键（新增 `crew_tank` / `crew_car` 两组 16 门 + `crewStdWheel`）查出并修两条真问题：① 满油门按 W+D 坦克**不转**（0.02°/4 s：两侧目标都高于实际车速，两侧都满力）→ 转向时平均目标最多领先实际车速 1.5 m/s；② 松开 W 坦克**不减速**（4 s 后仍 11.3 m/s）→ 无油门且仍在走时轻刹 0.3。修后：坦克 W 6 s 9.4 m/s、W+D 4 s 右转 48.7°、松开 4 s 降到 1.6 m/s、空格停住、原地 D 3 s 转 80° 位移 5 cm、S 倒车 2.37 m/s；轮式车 16 m/s、右转 226°、不能原地转、倒车 4 m/s。**ALL PASSED (310 gates)**；乘员纯测试 206/206、变异 84/84。
 ### 6.3 运行待验
 - 真履带 / 轮胎车实开（整模组构建后）：速度、原地转向、RB-1 倒车先刹、`T72` / `IFV_W` 上限是否适合玩家自造车；与 AI 核心同车互斥；多人同车优先级。
 

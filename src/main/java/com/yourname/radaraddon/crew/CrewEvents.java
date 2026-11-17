@@ -113,6 +113,7 @@ public final class CrewEvents {
         CrewRoutes.clear(e.getServer());                        // before the save: physics back on (R8)
         CrewDrills.clear();
         CrewDrive.clear();
+        CrewCommandOps.clear();
         CrewSeatIndex.clear();
         CrewSeatTicker.clear();
         CrewPlayerRescue.clear();

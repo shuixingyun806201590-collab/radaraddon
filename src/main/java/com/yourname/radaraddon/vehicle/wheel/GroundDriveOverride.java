@@ -85,6 +85,14 @@ public record GroundDriveOverride(double left, double right, double brake, Wheel
 		return new GroundDriveOverride(Double.NaN, Double.NaN, 1.0, forward, WheelVec.ZERO, tick, true);
 	}
 
+	/**
+	 * CREW-P2（用户 11-17“接上我们 mod 的所有履带、轮胎”）：车组（玩家经驾驶员，{@link #ai} = false）的汽车覆盖也开标准车轮——前轮转向、目标地速，
+	 * 同 CT-1 轮胎；AI 覆盖对标准车轮仍不生效（GV 台架 diffGear 不变）。起落架永远不吃。
+	 */
+	static boolean crewRoadWheel(GroundDriveOverride o, WheelKind kind) {
+		return !o.ai && kind == WheelKind.STANDARD;
+	}
+
 	/** 这种轮子吃不吃覆盖：只有履带；车轮 / 轮胎 / 起落架不吃。 */
 	public static boolean appliesTo(WheelKind kind) {
 		return kind != null && kind.isTrack();
@@ -117,7 +125,7 @@ public record GroundDriveOverride(double left, double right, double brake, Wheel
 	 */
 	public static WheelCommand command(GroundDriveOverride o, long gameTime, WheelKind kind, WheelVec anchorShip, WheelVec forwardShip,
 			double brake, double steer, double deployed, double rpm, double accel, double extension, double caster, int track) {
-		if (o != null && kind != null && kind.isTire() && (o.car() || o.parking) && anchorShip != null && forwardShip != null) {
+		if (o != null && kind != null && (kind.isTire() || crewRoadWheel(o, kind)) && (o.car() || o.parking) && anchorShip != null && forwardShip != null) {
 			return tire(o, gameTime, kind, anchorShip, forwardShip, brake, steer, deployed, rpm, accel, extension, caster, track);
 		}
 		if (o == null || !appliesTo(kind) || anchorShip == null || forwardShip == null) {

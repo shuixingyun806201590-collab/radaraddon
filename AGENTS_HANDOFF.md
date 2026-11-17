@@ -36,7 +36,7 @@
 - 机械肢 / Claude 履带会话：[LIMB-1](docs/ai/tasks/2026-11-16-limb1-finger.md)+[LIMB-2](docs/ai/tasks/2026-11-16-limb2-hinges.md)+[LIMB-3 步行机](docs/ai/tasks/2026-11-17-limb3-walker.md)（R3a、R3b 80 km/h、R3c 俯仰/跳跃已推；余项：任意搭法多足/双足、坑与墙）`feat/mech-limb` 待合；共享文件改动见各卡头（吊机行为不变）。容器真机已验。
 - CREW/Opus：[P1卡](docs/ai/tasks/2026-11-17-crew-p1-npc.md)已合 integrate；共享:`VsPhysics`删船监听(只加)、mixins json 1行
 - CREW/Opus PA-1 伞兵登机：[卡](docs/ai/tasks/2026-11-17-para-p1-board.md) `feat/para-p1-board` 进行中；owner `para/*`、`para/client/*`；共享：`CrewContent:66` 追加 1 实参、语言文件、`troop_seat`/`paratrooper` 方块状态·模型·贴图（只加）。
-- CREW/Opus 车组链 [P1b](docs/ai/tasks/2026-11-17-crew-p1b-board-route.md)（返修待复审）→[P1c](docs/ai/tasks/2026-11-17-crew-p1c-drill.md)→[P2 驾驶](docs/ai/tasks/2026-11-17-crew-p2-drive.md)，分支 `feat/crew-p1b-board-route`/`-p1c-drill`/`-p2-drive` 逐级基于前者；共享（只加）：`hullwalk/*`、`hullwalk/mc/*`（与 PA-1 共用）、`VsPhysics`、语言文件、`vehicle/wheel/GroundDriveOverride`（`ai` 标志，默认原行为）、GV 台架断言。
+- CREW/Opus 车组链 [P1b](docs/ai/tasks/2026-11-17-crew-p1b-board-route.md)→[P1c](docs/ai/tasks/2026-11-17-crew-p1c-drill.md)→[P2](docs/ai/tasks/2026-11-17-crew-p2-drive.md)→[UI1](docs/ai/tasks/2026-11-17-crew-ui1-wheel.md)，分支 `feat/crew-…` 逐级基于前者；共享改动都只加，清单见各卡 §5。
 
 ## 发布
 - 三包/协议：[记录](docs/ai/deploy-log.md)，核对[G5](docs/ai/tasks/2026-10-14-cr-g5-deployed-jar.md)。

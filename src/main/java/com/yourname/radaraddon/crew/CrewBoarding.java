@@ -108,6 +108,7 @@ public final class CrewBoarding {
             be.reserve(pick.crew(), now + CrewRules.RESERVATION_TICKS);
             CrewOrder o = new CrewOrder(level.dimension(), seat, issuer == null ? null : issuer.getUUID(), now);
             CrewOrders.put(pick.crew(), o);
+            if (level.getEntity(pick.crew()) instanceof CrewMember cm) cm.setHold(null, CrewCommandRules.ORDER_FOLLOW);   // CREW-UI1
             sent.add(o);
             who.add(pick.crew());
             n++;

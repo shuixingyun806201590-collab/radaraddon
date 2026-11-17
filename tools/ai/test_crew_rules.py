@@ -19,7 +19,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 PKG = os.path.join(ROOT, "src", "main", "java", "com", "yourname", "radaraddon", "crew")
 REAL = ["CrewRules.java", "CrewApproach.java", "CrewSeatAssign.java", "CrewBoardState.java", "CrewSeatCheck.java",
         "CrewSeatCandidate.java", "CrewSeatVerdict.java", "CrewAssignSeat.java", "CrewAssignCrew.java", "CrewAssignPick.java",
-        "CrewBoardIn.java", "CrewBoardOut.java", "CrewMoves.java", "CrewDriveIntent.java", "CrewDriveRules.java"]
+        "CrewBoardIn.java", "CrewBoardOut.java", "CrewMoves.java", "CrewDriveIntent.java", "CrewDriveRules.java",
+        "CrewCommandRules.java", "CrewWheelModel.java"]
 
 HARNESS = r'''
 import com.yourname.radaraddon.crew.*;
@@ -399,18 +400,27 @@ public class CrewChecks {
     ok(CrewDriveRules.controlRank(CrewSeatAssign.ROLE_OTHER) == 3, "P2 other seats last");
     ok(CrewDriveRules.decide(true, true) == CrewDriveRules.AI_CORE && CrewDriveRules.decide(false, false) == CrewDriveRules.NO_DRIVER && CrewDriveRules.decide(false, true) == CrewDriveRules.DRIVE, "P2 decide: AI core > no driver > drive");
     // tracks: vFwd 14.9, vRev 2.37, side 1.49
-    double[] p2tf = CrewDriveRules.tracks(new CrewDriveIntent(1, 0, 0), 14.9, 2.37, 1.49);
+    double[] p2tf = CrewDriveRules.tracks(new CrewDriveIntent(1, 0, 0), 14.9, 2.37, 1.49, 0);
     ok(near(p2tf[0], 14.9) && near(p2tf[1], 14.9) && near(p2tf[2], 0), "P2 tracks full ahead: both sides top speed");
-    double[] p2tb = CrewDriveRules.tracks(new CrewDriveIntent(-1, 0, 0), 14.9, 2.37, 1.49);
+    double[] p2tb = CrewDriveRules.tracks(new CrewDriveIntent(-1, 0, 0), 14.9, 2.37, 1.49, 0);
     ok(near(p2tb[0], -2.37) && near(p2tb[1], -2.37), "P2 tracks reverse: low-gear speed");
-    double[] p2tp = CrewDriveRules.tracks(new CrewDriveIntent(0, 1, 0), 14.9, 2.37, 1.49);
+    double[] p2tp = CrewDriveRules.tracks(new CrewDriveIntent(0, 1, 0), 14.9, 2.37, 1.49, 0);
     ok(near(p2tp[0], 1.49) && near(p2tp[1], -1.49), "P2 tracks D at a standstill: on the spot, left forward / right back");
-    double[] p2tc = CrewDriveRules.tracks(new CrewDriveIntent(0.5, -1, 0), 14.9, 2.37, 1.2);
+    double[] p2tc = CrewDriveRules.tracks(new CrewDriveIntent(0.5, -1, 0), 14.9, 2.37, 1.2, 0);
     ok(p2tc[1] > p2tc[0] && near(p2tc[0] + p2tc[1], 2 * 7.45), "P2 tracks A while moving: right side faster, same mean speed");
-    double[] p2tl = CrewDriveRules.tracks(new CrewDriveIntent(1, 1, 0), 14.9, 2.37, 3);
+    double[] p2tl = CrewDriveRules.tracks(new CrewDriveIntent(1, 1, 0), 14.9, 2.37, 3, 0);
     ok(p2tl[0] <= 14.9 + 1e-9 && near(p2tl[1], 11.9), "P2 tracks: no side above top speed");
-    double[] p2tz = CrewDriveRules.tracks(new CrewDriveIntent(0.01, 0, 0.5), 14.9, 2.37, 1.49);
+    double[] p2tz = CrewDriveRules.tracks(new CrewDriveIntent(0.01, 0, 0.5), 14.9, 2.37, 1.49, 0);
     ok(near(p2tz[0], 0) && near(p2tz[1], 0) && near(p2tz[2], 0.5), "P2 tracks: a crawl below 0.4 m/s is a standstill; brake passed");
+    // GV bench findings: steering at speed leads the actual speed by 1.5 m/s at most; off the throttle and rolling -> light brake
+    double[] p2lead = CrewDriveRules.tracks(new CrewDriveIntent(1, 1, 0), 14.9, 2.37, 1.3, 9.4);
+    ok(near((p2lead[0] + p2lead[1]) / 2, 10.9) && p2lead[1] < 10.9 && p2lead[0] < 14.9, "P2 turning at speed: mean = actual + 1.5 (not the 14.9 top speed), sides around it");
+    double[] p2straight = CrewDriveRules.tracks(new CrewDriveIntent(1, 0, 0), 14.9, 2.37, 1.3, 9.4);
+    ok(near(p2straight[0], 14.9), "P2 straight on: full target (no lead cap)");
+    double[] p2rev = CrewDriveRules.tracks(new CrewDriveIntent(-1, 1, 0), 14.9, 2.37, 1.0, 9.0);
+    ok(near((p2rev[0] + p2rev[1]) / 2, -2.37), "P2 steering while the target reverses the motion: no cap (RB-1 brakes first)");
+    ok(near(CrewDriveRules.tracks(new CrewDriveIntent(0, 0, 0), 14.9, 2.37, 1.3, 11)[2], CrewDriveRules.COAST_BRAKE) && near(CrewDriveRules.tracks(new CrewDriveIntent(0, 0, 0), 14.9, 2.37, 1.3, 0.2)[2], 0)
+       && near(CrewDriveRules.tracks(new CrewDriveIntent(0.5, 0, 0), 14.9, 2.37, 1.3, 11)[2], 0) && near(CrewDriveRules.tracks(new CrewDriveIntent(0, 0, 1), 14.9, 2.37, 1.3, 11)[2], 1), "P2 coast brake: off the throttle and rolling only; space still full");
     // car: vFwd 16, vRev 4, wheelbase 4.5, track 6.25, steerMax 0.61
     double[] p2cs = CrewDriveRules.car(new CrewDriveIntent(0.5, 0.5, 0), 16, 4, 4.5, 6.25, 0.61);
     ok(p2cs[0] > p2cs[1] && near((p2cs[0] + p2cs[1]) / 2, 8) && near(p2cs[2], 0.5), "P2 car right turn: left (outer) side faster, mean = speed, steer passed");
@@ -419,6 +429,39 @@ public class CrewChecks {
     double[] p2c0 = CrewDriveRules.car(new CrewDriveIntent(0, 1, 0), 16, 4, 4.5, 6.25, 0.61);
     ok(near(p2c0[0], 0) && near(p2c0[1], 0) && near(p2c0[2], 1), "P2 car cannot turn on the spot (only the wheels turn)");
     ok(CrewDriveRules.car(new CrewDriveIntent(1, 1, 0), 16, 4, 0, 6.25, 0.61)[0] == 16, "P2 car with no wheelbase: no differential");
+    // ---------------- CREW-UI1 command wheel (card 4.1)
+    int[] w1 = CrewWheelModel.items(CrewWheelModel.LAYER_ONE, true, false), w1s = CrewWheelModel.items(CrewWheelModel.LAYER_ONE, true, true);
+    ok(java.util.Arrays.equals(w1, new int[]{CrewWheelModel.K_FOLLOW, CrewWheelModel.K_HOLD, CrewWheelModel.K_POINT, CrewWheelModel.K_ALL, CrewWheelModel.K_DISMISS}), "UI1 one man on foot: follow, hold, point, all, dismiss");
+    ok(java.util.Arrays.equals(w1s, new int[]{CrewWheelModel.K_OFF, CrewWheelModel.K_ALL, CrewWheelModel.K_DISMISS}), "UI1 one man seated: get off, all, dismiss (no follow / hold / point)");
+    boolean noOffOnFoot = true; for (int k : w1) if (k == CrewWheelModel.K_OFF) noOffOnFoot = false;
+    ok(noOffOnFoot, "UI1 'get off' only for a seated man");
+    int[] wa = CrewWheelModel.items(CrewWheelModel.LAYER_ALL, true, false), wr = CrewWheelModel.items(CrewWheelModel.LAYER_ONE, false, false);
+    ok(wa.length == 5 && wa[4] == CrewWheelModel.K_BACK && wr.length == 4 && wr[0] == CrewWheelModel.K_ALL_FOLLOW, "UI1 whole-crew layer: with a target has 'back'; from the roster (no target) it is the first layer");
+    ok(!CrewWheelModel.releaseExecutes(CrewWheelModel.K_DISMISS) && !CrewWheelModel.releaseExecutes(CrewWheelModel.K_ALL) && !CrewWheelModel.releaseExecutes(CrewWheelModel.K_BACK), "UI1 dismiss / submenu / back never run on release");
+    ok(CrewWheelModel.releaseExecutes(CrewWheelModel.K_HOLD) && CrewWheelModel.releaseExecutes(CrewWheelModel.K_ALL_POINT) && CrewWheelModel.releaseExecutes(CrewWheelModel.K_OFF), "UI1 commands run on release");
+    ok(CrewWheelModel.enters(CrewWheelModel.K_ALL) == CrewWheelModel.LAYER_ALL && CrewWheelModel.enters(CrewWheelModel.K_BACK) == CrewWheelModel.LAYER_ONE && CrewWheelModel.enters(CrewWheelModel.K_HOLD) < 0, "UI1 layer changes");
+    ok(CrewWheelModel.op(CrewWheelModel.K_ALL_HOLD) == CrewCommandRules.OP_HOLD && CrewWheelModel.forAll(CrewWheelModel.K_ALL_HOLD) && !CrewWheelModel.forAll(CrewWheelModel.K_HOLD)
+       && CrewWheelModel.op(CrewWheelModel.K_DISMISS) == CrewCommandRules.OP_DISMISS && CrewWheelModel.op(CrewWheelModel.K_ALL) == 0, "UI1 item -> command and scope");
+    ok(CrewWheelModel.arms(CrewWheelModel.K_POINT) && CrewWheelModel.arms(CrewWheelModel.K_ALL_POINT) && !CrewWheelModel.arms(CrewWheelModel.K_HOLD), "UI1 point items wait for a right click");
+    boolean labelled = true; for (int k = 1; k <= 11; k++) if (CrewWheelModel.label(k).isEmpty()) labelled = false;
+    ok(labelled && CrewWheelModel.status((byte) 1, false, false).equals("原地待命") && CrewWheelModel.status((byte) 0, true, false).equals("在车上") && CrewWheelModel.status((byte) 2, false, true).equals("上下车中"), "UI1 labels and centre status");
+    ok(CrewWheelModel.hint(0).contains("取消") && CrewWheelModel.hint(CrewWheelModel.K_DISMISS).contains("左键") && CrewWheelModel.hint(CrewWheelModel.K_ALL).contains("左键"), "UI1 hints");
+    // command rules
+    ok(CrewCommandRules.validOp(CrewCommandRules.OP_FOLLOW) && CrewCommandRules.validOp(CrewCommandRules.OP_DISMISS) && !CrewCommandRules.validOp((byte) 0) && !CrewCommandRules.validOp((byte) 6), "UI1 only known commands");
+    ok(CrewCommandRules.pointOk(0, 64, 0, 90, 64, 30) && !CrewCommandRules.pointOk(0, 64, 0, 90, 64, 40) && !CrewCommandRules.pointOk(0, 64, 0, Double.NaN, 64, 0), "UI1 point within 96 m, finite");
+    ok(CrewCommandRules.targetOk(64) && !CrewCommandRules.targetOk(64.1) && !CrewCommandRules.targetOk(Double.POSITIVE_INFINITY), "UI1 target within 64 m");
+    java.util.ArrayDeque<Long> rq = new java.util.ArrayDeque<>(); int okN = 0;
+    for (int i = 0; i < 8; i++) if (CrewCommandRules.allow(rq, 100)) okN++;
+    ok(okN == 5 && !CrewCommandRules.allow(rq, 119) && CrewCommandRules.allow(rq, 120), "UI1 at most 5 commands a second");
+    boolean apart = true, close16 = true;
+    for (int n = 1; n <= 6; n++) for (int i = 0; i < n; i++) {
+      double[] a1 = CrewCommandRules.spread(i, n);
+      if (Math.hypot(a1[0], a1[1]) > 1.6) close16 = false;
+      for (int j = i + 1; j < n; j++) { double[] b1 = CrewCommandRules.spread(j, n); if (Math.hypot(a1[0] - b1[0], a1[1] - b1[1]) < 0.9) apart = false; }
+    }
+    ok(apart && close16, "UI1 a group around a point: within 1.6 m, at least 0.9 m apart (up to 6)");
+    ok(CrewCommandRules.holdSpeed(1.2, false) == 0 && CrewCommandRules.holdSpeed(1.2, true) == 1.0 && CrewCommandRules.holdSpeed(0.5, true) == 0
+       && CrewCommandRules.holdSpeed(6, false) == CrewRules.RUN_SPEED && CrewCommandRules.holdSpeed(Double.NaN, true) == 0, "UI1 held man: leaves 1.5 m slack, walks back to 0.8 m, runs past 4 m");
     ok(CrewRules.MOUNT_GAP > 8, "P1c mount gap larger than the reaction spread (order kept)");
 
     ok(CrewRules.crewSeatBlock("radaraddon:crew_seat_driver") && CrewRules.crewSeatBlock("radaraddon:crew_seat_gunner") && CrewRules.crewSeatBlock("radaraddon:crew_seat_commander"), "P1b: the three crew seats count (R15)");
@@ -437,6 +480,15 @@ public class CrewChecks {
 
 # (name, file, old, new): each must make some check fail
 MUTATIONS = [
+    ("ui1-off-on-foot", "CrewWheelModel.java", ": new int[]{K_FOLLOW, K_HOLD, K_POINT, K_ALL, K_DISMISS};", ": new int[]{K_FOLLOW, K_HOLD, K_POINT, K_OFF, K_ALL, K_DISMISS};"),
+    ("ui1-dismiss-on-release", "CrewWheelModel.java", "return k == K_FOLLOW || k == K_HOLD || k == K_POINT || k == K_OFF", "return k == K_DISMISS || k == K_FOLLOW || k == K_HOLD || k == K_POINT || k == K_OFF"),
+    ("ui1-all-hold-for-one", "CrewWheelModel.java", "return k == K_ALL_FOLLOW || k == K_ALL_HOLD || k == K_ALL_POINT || k == K_ALL_OFF;\n    }\n\n    /** The command", "return k == K_ALL_FOLLOW || k == K_ALL_POINT || k == K_ALL_OFF;\n    }\n\n    /** The command"),
+    ("ui1-unknown-op-ok", "CrewCommandRules.java", "return op >= OP_FOLLOW && op <= OP_DISMISS;", "return op >= 0;"),
+    ("ui1-point-unbounded", "CrewCommandRules.java", "return dx * dx + dy * dy + dz * dz <= POINT_MAX * POINT_MAX;", "return true;"),
+    ("ui1-no-rate-limit", "CrewCommandRules.java", "if (recent.size() >= RATE_PER_S) return false;", ""),
+    ("ui1-rate-window-never-ends", "CrewCommandRules.java", "while (!recent.isEmpty() && now - recent.peekFirst() >= 20) recent.pollFirst();", ""),
+    ("ui1-group-on-one-spot", "CrewCommandRules.java", "return new double[]{SPREAD_RING * Math.cos(a), SPREAD_RING * Math.sin(a)};", "return new double[]{0, 0};"),
+    ("ui1-hold-jitter", "CrewCommandRules.java", "if (d <= HOLD_STOP || !moving && d <= HOLD_LEAVE) return 0;", "if (d <= HOLD_STOP) return 0;"),
     ("p2-throttle-instant", "CrewDriveRules.java", "double step = dt / (away ? upS : downS);", "double step = 1;"),
     ("p2-same-ramp-both-ways", "CrewDriveRules.java", "double step = dt / (away ? upS : downS);", "double step = dt / upS;"),
     ("p2-steer-mirrored", "CrewDriveRules.java", "tSteer = -Math.signum(xxa);", "tSteer = Math.signum(xxa);"),
@@ -449,6 +501,8 @@ MUTATIONS = [
     ("p2-tracks-no-limit", "CrewDriveRules.java", "double l = clamp(v + d, vFwd), r = clamp(v - d, vFwd);", "double l = v + d, r = v - d;"),
     ("p2-reverse-at-top-speed", "CrewDriveRules.java", "return throttle >= 0 ? throttle * vFwd : throttle * vRev;", "return throttle * vFwd;"),
     ("p2-no-crawl-cut", "CrewDriveRules.java", "if (Math.abs(v) < PIVOT_BELOW) v = 0;", ""),
+    ("p2-no-turn-lead", "CrewDriveRules.java", "if (d != 0 && v != 0 && Math.signum(vNow) == Math.signum(v)) v = Math.signum(v) * Math.min(Math.abs(v), Math.abs(vNow) + TURN_LEAD);", ""),
+    ("p2-no-coast-brake", "CrewDriveRules.java", "return new double[]{l, r, Math.max(in.brake(), coast(in, vNow))};", "return new double[]{l, r, in.brake()};"),
     ("p2-car-locked-diff", "CrewDriveRules.java", "double half = yaw * Math.max(0, track) / 2;", "double half = 0;"),
     ("no-speed-gate", "CrewBoardState.java", "if (!(in.speed() <= CrewRules.BOARD_MAX_SPEED)) return new CrewBoardOut(CLIMB, A_WAIT_STOP, true);", ""),
     ("reservation-ignores-expiry", "CrewSeatAssign.java", "return s.reservedBy() != null && s.reservedUntil() > now;", "return s.reservedBy() != null;"),

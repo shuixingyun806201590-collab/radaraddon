@@ -16,6 +16,7 @@ public final class CrewRecruit {
         CrewRoster roster = CrewRoster.get(level.getServer());
         long now = level.getGameTime();
         int code = CrewRules.recruitCode(now, roster.lastRecruit(player.getUUID()), roster.count(player.getUUID()));
+        if (code != CrewRules.RECRUIT_OK) CrewSeats.log("recruit for %s refused: %s", player.getGameProfile().getName(), code == CrewRules.RECRUIT_FULL ? "full" : "cooldown");
         if (code == CrewRules.RECRUIT_FULL) {
             player.displayClientMessage(Component.translatable("crew.radaraddon.recruit_full", CrewRules.MAX_CREW_PER_PLAYER), true);
             return;
@@ -29,6 +30,7 @@ public final class CrewRecruit {
         Vec3 at = w == null ? null : CrewSeats.stand(level, w.x + 1.5, w.y, w.z + 1.5);
         if (at == null && w != null) at = CrewSeats.stand(level, w.x - 1.5, w.y, w.z - 1.5);
         if (at == null) {
+            CrewSeats.log("recruit for %s refused: no room", player.getGameProfile().getName());
             player.displayClientMessage(Component.translatable("crew.radaraddon.recruit_no_room"), true);
             return;
         }

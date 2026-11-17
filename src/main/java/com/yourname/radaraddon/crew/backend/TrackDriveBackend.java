@@ -5,9 +5,9 @@ import com.yourname.radaraddon.ai.ground.GroundPilots;
 import com.yourname.radaraddon.crew.CrewDrive;
 import com.yourname.radaraddon.crew.CrewDriveBackend;
 import com.yourname.radaraddon.crew.CrewDriveIntent;
-import com.yourname.radaraddon.crew.CrewDriveRules;
 import com.yourname.radaraddon.vehicle.wheel.GroundDriveOverride;
 import com.yourname.radaraddon.vehicle.wheel.WheelBodyState;
+import com.yourname.radaraddon.vehicle.wheel.WheelKind;
 import com.yourname.radaraddon.vehicle.wheel.WheelVec;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import com.yourname.radaraddon.vs2.VsWheelInducer;
@@ -18,9 +18,9 @@ import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
 
 /**
- * CREW-P2 (card 3.1, TK-018 4b / 8 / 9): the crew driver's power back end for our tracks and CT-1 tyres - the only crew class
- * that touches track / ground-AI types. Speed and turn limits from the identified ground models ({@link GroundModel#T72} for
- * tracks, {@link GroundModel#IFV_W} for tyre-only vehicles, as the AI core picks them); writes {@link GroundDriveOverride} every
+ * CREW-P2 (card 3.1, TK-018 4b / 8 / 9): the crew driver's power back end for all our ground wheels - tracks (light / heavy /
+ * giant), CT-1 tyres, standard wheels (user 11-17) - the only crew package that touches track / ground-AI types. What drives
+ * how: {@link CrewWheelMapping} (limits from the identified models, T72 / IFV_W); writes {@link GroundDriveOverride} every
  * tick as a MANUAL override (no AI_DRIVE: the RB-1 reverse brake applies as on any player vehicle). Never applies forces itself.
  * Installs itself at common setup. Server thread. Top-level.
  */
@@ -42,19 +42,22 @@ public final class TrackDriveBackend implements CrewDriveBackend {
         WheelBodyState b = ind == null ? null : ind.lastState();
         if (b == null) return false;                                 // no wheels / tracks on it, or physics not stepped yet
         WheelVec fwd = new WheelVec(forward.getStepX(), 0, forward.getStepZ());
+        // every drivable wheel of ours: tracks (light / heavy / giant), CT-1 tyres, standard wheels; never landing gear
+        int kind = CrewWheelMapping.kindOf(ind.any(WheelKind::isTrack), ind.any(k -> k.isTire() || k == WheelKind.STANDARD));
+        double vNow = com.yourname.radaraddon.ai.ground.GroundState.of(b, fwd).speed();
         GroundDriveOverride o;
-        if (ind.tiresOnly()) {
-            GroundModel m = GroundModel.IFV_W;
-            double[] c = CrewDriveRules.car(in, m.maxSpeed(), m.maxReverse(), m.wheelbase, m.effTrack, m.steerMax);
-            o = GroundDriveOverride.driveCar(c[0], c[1], c[2], c[3], fwd, b.comShip(), tick);
-        } else {
-            GroundModel m = GroundModel.T72;
-            double vRev = m.maxSpeed(2);                                // reverse in the low gears
-            double v = CrewDriveRules.speed(in.throttle(), m.maxSpeed(), vRev);
-            // full steering: the model's turn rate at this speed × half the effective track; on the spot capped at first gear
-            double side = Math.min(m.maxSpeed(1), m.pivotRate(v) * m.effTrack / 2);
-            double[] t = CrewDriveRules.tracks(in, m.maxSpeed(), vRev, side);
-            o = GroundDriveOverride.drive(t[0], t[1], t[2], fwd, b.comShip(), tick);
+        switch (kind) {
+            case CrewWheelMapping.TRACKS -> {
+                double[] t = CrewWheelMapping.tracks(in, GroundModel.T72, vNow);
+                o = GroundDriveOverride.drive(t[0], t[1], t[2], fwd, b.comShip(), tick);
+            }
+            case CrewWheelMapping.CAR, CrewWheelMapping.MIXED -> {
+                double[] c = kind == CrewWheelMapping.CAR ? CrewWheelMapping.car(in, GroundModel.IFV_W) : CrewWheelMapping.mixed(in, GroundModel.T72, vNow);
+                o = GroundDriveOverride.driveCar(c[0], c[1], c[3], c[2], fwd, b.comShip(), tick);
+            }
+            default -> {
+                return false;                                        // only landing gear: nothing a crew drives
+            }
         }
         ind.setGroundDrive(o.manual());
         if (in.brake() < 1 && (Math.abs(o.left()) > 0.05 || Math.abs(o.right()) > 0.05)) VsPhysics.wake(ship);
