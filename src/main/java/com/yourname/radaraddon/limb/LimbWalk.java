@@ -59,20 +59,37 @@ public final class LimbWalk {
 		return out;
 	}
 
-	/** Every leg stands up (or stays standing): the feet go on. */
+	/**
+	 * Every leg stands up (or stays standing): the feet go on. R3c: in the frame of a walk toward where the base at
+	 * {@code pos} faces (the body's nose for a pitch; LimbWalkPlan#framed) when the legs could walk that way, level.
+	 */
 	public static String stand(ServerLevel level, BlockPos pos) {
 		List<LimbBaseBlockEntity> legs = legs(level, pos);
 		if (legs.isEmpty()) {
 			return none(level, pos);
 		}
+		for (LimbBaseBlockEntity b : legs) {
+			if (b.jumping()) {
+				return "[limb] jumping: wait for the landing";
+			}
+		}
 		LimbWalkPlan plan = plan(legs, LimbGait.STAND, 0.0, 0);
+		LimbWalkPlan frame = level.getBlockEntity(pos) instanceof LimbBaseBlockEntity from
+				? plan(legs, LimbGait.TROT, LimbWalkPlan.SPEED_MIN, from.facing().get2DDataValue()) : null;
 		long now = level.getGameTime();
 		for (int i = 0; i < legs.size(); i++) {
 			LimbGaitParams g = plan.params(i);
 			g.cycleTicks = g.rampTicks = Double.POSITIVE_INFINITY;
 			g.phase = 0.0;
 			g.dir = 1;
+			if (frame != null && frame.ok()) {
+				LimbWalkPlan.framed(g, frame.params(i));
+			}
+			boolean pitched = Math.abs(legs.get(i).pitchAt(now)) > 1.0e-9;
 			legs.get(i).beginGait(LimbGait.STAND, now, g);
+			if (pitched) {
+				legs.get(i).setPose(LimbPose.HOLD, 0.0, now);   // R3c: level again
+			}
 		}
 		VsPhysics.wake(VsPhysics.shipAt(level, pos));
 		return String.format(Locale.ROOT, "[limb] %d legs standing up (%.0f deg/s)", legs.size(), LimbGait.STAND_SPEED);
@@ -87,6 +104,9 @@ public final class LimbWalk {
 		for (LimbBaseBlockEntity b : legs) {
 			if (b.walking()) {
 				return "[limb] already walking: /radar_limb stop first";
+			}
+			if (b.jumping()) {
+				return "[limb] jumping: wait for the landing";
 			}
 		}
 		if (!(level.getBlockEntity(pos) instanceof LimbBaseBlockEntity from)) {
@@ -120,8 +140,13 @@ public final class LimbWalk {
 			delay = Math.max(delay, LimbGait.startDelay(s.values(), t, LimbGait.STAND_SPEED));
 		}
 		long start = now + delay;
+		// R3c: a pitch held standing goes on walking, at most what a walk allows (LimbPose#pitchMax)
+		double held = from.pitchAt(now), most = pitchMax(legs, plan, true);
 		for (int i = 0; i < legs.size(); i++) {
 			legs.get(i).beginGait(pattern, start, plan.params(i));
+			if (Math.abs(held) > most) {
+				legs.get(i).setPose(LimbPose.HOLD, Math.signum(held) * most, now);
+			}
 		}
 		VsPhysics.wake(VsPhysics.shipAt(level, pos));
 		return String.format(Locale.ROOT, "[limb] %d legs: %s at %.2f m/s (cycle %.2f s, stride %.2f, duty %.2f) in %.1f s", legs.size(),
@@ -169,6 +194,102 @@ public final class LimbWalk {
 			b.relax();
 		}
 		return legs.isEmpty() ? none(level, pos) : "[limb] " + legs.size() + " legs lying down";
+	}
+
+	// ---- R3c (user 11-17 「做跳跃和车身前俯后仰和前仰后俯」) -----------------------------------------------------------------
+
+	/**
+	 * R3c: the body pitches to {@code deg} (+ nose up; 0 = level) and holds it ({@code kind} HOLD), or rocks {@code deg} each
+	 * way and back (ROCK_DOWN 前俯后仰: nose down first; ROCK_UP 前仰后俯). The nose: the walking direction, standing the
+	 * way the base at {@code pos} faces (the stand takes that frame). At most what the legs allow (LimbPose#pitchMax).
+	 */
+	public static String pose(ServerLevel level, BlockPos pos, int kind, double deg) {
+		List<LimbBaseBlockEntity> legs = legs(level, pos);
+		if (legs.isEmpty() || !(level.getBlockEntity(pos) instanceof LimbBaseBlockEntity from)) {
+			return none(level, pos);
+		}
+		boolean walking = false;
+		for (LimbBaseBlockEntity b : legs) {
+			if (b.gait() == LimbGait.OFF || !b.feet()) {
+				return "[limb] not standing: /radar_limb stand first";
+			}
+			if (b.jumping()) {
+				return "[limb] jumping: wait for the landing";
+			}
+			walking |= b.walking();
+		}
+		LimbWalkPlan frame = walking ? null : plan(legs, LimbGait.TROT, LimbWalkPlan.SPEED_MIN, from.facing().get2DDataValue());
+		if (frame != null && !frame.ok()) {
+			return "[limb] pitching needs legs at the front and back corners of the way this base faces (as walking does)";
+		}
+		double most = walking ? pitchMax(legs, null, true) : pitchMax(legs, frame, false);
+		double amp = Math.signum(deg) * Math.min(Math.abs(deg), most);
+		if (kind != LimbPose.HOLD) {
+			amp = Math.abs(amp);
+		}
+		long now = level.getGameTime();
+		for (int i = 0; i < legs.size(); i++) {
+			if (frame != null) {
+				legs.get(i).frame(frame.params(i));
+			}
+			legs.get(i).setPose(kind, amp, now);
+		}
+		VsPhysics.wake(VsPhysics.shipAt(level, pos));
+		String what = kind == LimbPose.HOLD ? (amp == 0.0 ? "level" : String.format(Locale.ROOT, "pitch %+.1f deg (nose %s)", amp, amp > 0 ? "up" : "down"))
+				: String.format(Locale.ROOT, "%s %.1f deg each way", kind == LimbPose.ROCK_DOWN ? "rock nose down first (前俯后仰)" : "rock nose up first (前仰后俯)", amp);
+		return String.format(Locale.ROOT, "[limb] %d legs: %s%s", legs.size(), what,
+				Math.abs(deg) > most + 1.0e-9 ? String.format(Locale.ROOT, " (the legs allow %.1f %s)", most, walking ? "walking" : "standing") : "");
+	}
+
+	/** R3c: every leg jumps together: the body rises {@code rise} blocks above its stand at the top (LimbPose#jumpPlan). */
+	public static String jump(ServerLevel level, BlockPos pos, double rise) {
+		List<LimbBaseBlockEntity> legs = legs(level, pos);
+		if (legs.isEmpty()) {
+			return none(level, pos);
+		}
+		double lo = Double.NEGATIVE_INFINITY, hi = Double.POSITIVE_INFINITY;
+		for (LimbBaseBlockEntity b : legs) {
+			LimbLeg l = b.leg();
+			if (b.gait() != LimbGait.STAND || !b.feet() || l == null) {
+				return b.walking() ? "[limb] walking: /radar_limb stop first (a jump starts from standing)" : "[limb] not standing: /radar_limb stand first";
+			}
+			if (b.jumping()) {
+				return "[limb] already jumping: wait for the landing";
+			}
+			if (!b.settled()) {
+				return "[limb] still standing up: wait until the legs stand";
+			}
+			double h = b.heightNow();
+			lo = Math.max(lo, LimbAdapt.hMin(l) + LimbPose.CROUCH_MARGIN - h);
+			hi = Math.min(hi, LimbAdapt.REACH * l.length() - h);
+		}
+		double[] p = LimbPose.jumpPlanOf(LimbPose.jumpPlan(rise, lo, hi));
+		if (p == null) {
+			return "[limb] the legs have no room to crouch or stretch: no jump";
+		}
+		long now = level.getGameTime();
+		int n = 0;
+		for (LimbBaseBlockEntity b : legs) {
+			if (b.beginJump(p, now)) {
+				n++;
+			}
+		}
+		VsPhysics.wake(VsPhysics.shipAt(level, pos));
+		return String.format(Locale.ROOT, "[limb] %d legs jump: crouch %.2f, take-off %.1f m/s, rise %.2f blocks%s", n, -p[LimbPose.J_CROUCH],
+				p[LimbPose.J_V], p[LimbPose.J_RISE], p[LimbPose.J_RISE] < rise - 0.05 ? String.format(Locale.ROOT, " (%.2f asked: the legs allow less)", rise) : "");
+	}
+
+	/** R3c: the steepest pitch the legs allow (LimbPose#pitchMax) in {@code frame}'s places (null: each leg's own, walking). */
+	static double pitchMax(List<LimbBaseBlockEntity> legs, LimbWalkPlan frame, boolean walking) {
+		int n = legs.size();
+		double[] feet = new double[n];
+		LimbLeg[] geometry = new LimbLeg[n];
+		for (int i = 0; i < n; i++) {
+			LimbBaseBlockEntity b = legs.get(i);
+			geometry[i] = b.leg();
+			feet[i] = frame != null ? LimbLegControl.footAlong(frame.params(i)) : b.footAlong();
+		}
+		return LimbPose.pitchMax(feet, geometry, walking);
 	}
 
 	/** One line per leg: gait, feet, load on the ground. */

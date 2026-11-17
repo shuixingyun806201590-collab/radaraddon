@@ -39,6 +39,16 @@ public final class LimbGaitParams {
 	public double out, upright = 1.0;
 	/** R3: the standing posture (LimbLeg#joints; 1 upright): before a walk's start, after its stop, the stand. */
 	public double uprightStand = 1.0;
+	/**
+	 * R3c: every foot moved this far along the walk (blocks, + forward) so it stays where it stands while the body pitches
+	 * (LimbPose#lean) - standing too, not scaled by the walk's ramp.
+	 */
+	public double pitchLean;
+	/**
+	 * R3c: the body's pitch (slope per block forward, + nose up): the feet's path tilts with it so it runs along the ground
+	 * (a foot further forward reaches further down when the nose is up) - walking (standing the foot does not move along).
+	 */
+	public double pitch;
 
 	public LimbGaitParams copy() {
 		LimbGaitParams c = new LimbGaitParams();
@@ -66,6 +76,8 @@ public final class LimbGaitParams {
 		c.out = out;
 		c.upright = upright;
 		c.uprightStand = uprightStand;
+		c.pitchLean = pitchLean;
+		c.pitch = pitch;
 		return c;
 	}
 }

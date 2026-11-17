@@ -9,6 +9,7 @@ prev -> now over the next 0.05 s of 60 Hz steps) and LimbFootContact is the foot
 forward in both patterns without tipping, slipping or drifting; stops; slower / faster speeds; a heavier body.
 Run: python tools/ai/test_limb_walk.py [--jdk <JDK>] [--verbose]
 """
+import math
 import os
 import re
 import shutil
@@ -20,7 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 J = ROOT / "src/main/java/com/yourname/radaraddon"
 PURE = ["limb/LimbGait.java", "limb/LimbFootContact.java", "limb/LimbLeg.java", "limb/LimbWalkPlan.java", "limb/LimbFootSpec.java",
-        "limb/LimbGaitParams.java", "limb/LimbAdapt.java", "limb/LimbLegControl.java", "limb/LimbGround.java", "limb/LimbHeading.java", "limb/LimbKinematics.java", "limb/LimbJoints.java", "limb/LimbChain.java",
+        "limb/LimbGaitParams.java", "limb/LimbPose.java", "limb/LimbAdapt.java", "limb/LimbLegControl.java", "limb/LimbGround.java", "limb/LimbHeading.java", "limb/LimbKinematics.java", "limb/LimbJoints.java", "limb/LimbChain.java",
         "limb/LimbCells.java", "limb/LimbLineCells.java", "limb/LimbHingeShape.java", "crane/rig/CraneRigMath.java",
         "crane/rig/CraneRigServo.java", "crane/rig/CraneRigLayout.java", "crane/CraneHoistMath.java", "crane/TelescopicBoomMath.java"]
 PASS = FAIL = 0
@@ -109,6 +110,10 @@ public class WalkSim {
   boolean lying = false;
   double turnCmd = 0, turnAt = Double.POSITIVE_INFINITY, straightAt = Double.POSITIVE_INFINITY;
   double stopSec = Double.NaN, steadySec = 0;   // R3b: stop at this second of the run; the speed over its last steadySec
+  // R3c: a pitch move (LimbPose kind, amplitude deg) at second poseSec; a jump rising jumpRise at jumpSec; the control
+  // sees the body as it was lag physics steps ago (the server's pose behind the ship's physics)
+  int poseKind = LimbPose.NONE; double poseAmp = 0, poseSec = Double.NaN, jumpRise = Double.NaN, jumpSec = Double.NaN;
+  int lag = 0;
   for (int k = 5; k < a.length; k++) {
    if (a[k].equals("lying")) lying = true;
    else if (a[k].equals("legs3")) HINGES = new int[][] {{1, 0, 0, 1}, {3, 0, 0, 1}, {5, 0, 0, 1}};
@@ -117,6 +122,15 @@ public class WalkSim {
    else if (a[k].startsWith("straight=")) straightAt = Double.parseDouble(a[k].substring(9));   // straight on again from this walk second
    else if (a[k].startsWith("stop=")) stopSec = Double.parseDouble(a[k].substring(5));
    else if (a[k].startsWith("steady=")) steadySec = Double.parseDouble(a[k].substring(7));
+   else if (a[k].startsWith("pitch=")) { String[] p = a[k].substring(6).split("@"); poseKind = LimbPose.HOLD; poseAmp = Double.parseDouble(p[0]); poseSec = Double.parseDouble(p[1]); }
+   else if (a[k].startsWith("rock=")) {
+    String[] p = a[k].substring(5).split("@"), w = p[0].split(":");
+    poseKind = w[0].equals("up") ? LimbPose.ROCK_UP : LimbPose.ROCK_DOWN;
+    poseAmp = w.length > 1 ? Double.parseDouble(w[1]) : LimbPose.ROCK_DEFAULT;
+    poseSec = Double.parseDouble(p[1]);
+   }
+   else if (a[k].startsWith("jump=")) { String[] p = a[k].substring(5).split("@"); jumpRise = Double.parseDouble(p[0]); jumpSec = Double.parseDouble(p[1]); }
+   else if (a[k].startsWith("lag=")) lag = Integer.parseInt(a[k].substring(4));
   }
   BASES = new double[][] {{-1, 1, 1}, {W, 1, 1}, {-1, 1, D - 2}, {W, 1, D - 2}};   // LF, RF, LH, RH: hips at z 0.5 / D - 0.5
   // the legs as the base block entities see them, the plan as the walk command makes it (walking north)
@@ -138,9 +152,14 @@ public class WalkSim {
   for (int i = 0; i < n; i++) for (int k = 0; k < 3; k++) hipC[k] += hips[i][k] / n;
   LimbWalkPlan standPlan = LimbWalkPlan.of(LimbGait.STAND, 0, 2, F2, hips, leg);
   if (!plan.ok() || !standPlan.ok()) throw new IllegalStateException("plan " + plan.error + " leg " + plan.errorLeg);
+  // R3c: the stand in the walk's frame (as LimbWalk#stand: the nose the way the looked-at base faces; a stand-only run: a trot's)
+  LimbWalkPlan frame = pattern == LimbGait.STAND ? LimbWalkPlan.of(LimbGait.TROT, speed, 2, F2, hips, leg) : plan;
+  LimbGaitParams[] stand = new LimbGaitParams[n];
+  for (int i = 0; i < n; i++) stand[i] = LimbWalkPlan.framed(standPlan.params(i), frame.params(i));
   // R3: each foot's place along the walk (its hip's, out from under it) - the slope fit, the foot specs
   double[] footAlong = new double[n];
-  for (int i = 0; i < n; i++) footAlong[i] = LimbLegControl.footAlong(plan.params(i));
+  double[] hipAlong = new double[n];   // R3c: the hip's place along the walk (the body's pitch turns about the hips)
+  for (int i = 0; i < n; i++) { footAlong[i] = LimbLegControl.footAlong(frame.params(i)); hipAlong[i] = frame.params(i).along; }
   // body state: COM position (world), rotation q (body -> world), v, w (world)
   double[] com = {W / 2.0, 1.0, D / 2.0};               // body-frame COM
   double[] q = CraneRigMath.IDENTITY.clone();
@@ -182,8 +201,18 @@ public class WalkSim {
   int steadyFrom = steadySec > 0 ? ticks - (int) Math.round(steadySec * 20) : Integer.MAX_VALUE;
   double[] posSteady = null;
   double zAtStop = Double.NaN;
-  boolean tracing = System.getenv("WALK_TRACE") != null;
+  boolean tracing = System.getenv("WALK_TRACE") != null, slipTrace = System.getenv("WALK_SLIP") != null;
   StringBuilder trace = new StringBuilder();
+  // R3c: the pitch move and the jump (as the base block entities run them), what they made
+  int poseTick = Double.isFinite(poseSec) ? (int) Math.round(poseSec * 20) : Integer.MAX_VALUE, poseStart = -1;
+  int jumpTick = Double.isFinite(jumpSec) ? (int) Math.round(jumpSec * 20) : Integer.MAX_VALUE, jumpFrom = -1, jumpOver = -1;
+  double poseFrom = 0, pMin = 1e9, pMax = -1e9, tMin = 0, tMax = 0, rollMax = 0, pSum = 0, pN = 0, pitchNow = 0;
+  boolean[] jumping = new boolean[n];
+  double[] hBase = new double[n], jp = null;
+  double y0 = Double.NaN, riseMax = 0, airTicks = 0, maxDepth = 0, jumpTilt = 0, maxLoadG = 0;
+  double[] at0 = null;
+  java.util.ArrayList<double[][]> past = new java.util.ArrayList<>();
+  past.add(new double[][] {q.clone(), pos.clone(), v.clone(), w.clone()});
   for (int tk = 0; tk < ticks; tk++) {
    boolean done = tk >= stopAt && LimbGait.stopped(tk - stopAt, plan.rampTicks);
    // as the walk command: every leg starts the same tick, when the slowest could stand (LimbGait.startDelay)
@@ -195,8 +224,11 @@ public class WalkSim {
    int pat = tk < walkFrom || done ? LimbGait.STAND : pattern;
    if (tk == stopAt) zAtStop = pos[2];
    if (tk == steadyFrom) posSteady = new double[] {pos[0], pos[2]};
+   // R3c: the control sees the body as it was `lag` physics steps ago (the server's pose behind the physics)
+   double[][] seen = past.size() > lag ? past.get(past.size() - 1 - lag) : past.get(0);
+   double[] qC = seen[0], posC = seen[1], vC = seen[2];
    // the walk's heading (walking direction in the world, north 0, east 90) and where it should be (hold / turn)
-   double[] fwW = CraneRigMath.rotate(q, 0, 0, -1);
+   double[] fwW = CraneRigMath.rotate(qC, 0, 0, -1);
    double hPrev = headingNow;
    headingNow = LimbAdapt.heading(fwW[0], fwW[2]);
    if (tk > 0) turned += LimbAdapt.wrap(headingNow - hPrev);
@@ -207,12 +239,36 @@ public class WalkSim {
    if (straightAsked) overshoot = Math.max(overshoot, Math.signum(turnCmd) * (turned - yawAsk));
    double target = tk >= walkFrom ? hd.target(tk, headingNow) : headingNow;
    // the legs' ground plane (as VsFootInducer#groundPlane: each leg's last ground, where it sampled it, body frame)
-   double[] pl = LimbAdapt.plane(footAlong, groundRef, n, leg[0]);
-   double[] upW = CraneRigMath.rotate(q, 0, 1, 0);
+   // R3c: the pitch asked this tick (LimbWalk: clamped to what the legs allow then), the jump's start
+   if (tk == poseTick) {
+    double most = LimbPose.pitchMax(footAlong, leg, pat != LimbGait.STAND);
+    poseAmp = Math.signum(poseAmp) * Math.min(Math.abs(poseAmp), most);
+    poseFrom = pitchNow;
+    poseStart = tk;
+   }
+   if (poseStart >= 0) pitchNow = LimbPose.pitch(poseKind, tk - poseStart, poseFrom, poseAmp);
+   double poseLen = poseStart >= 0 ? LimbPose.moveLength(poseKind, poseFrom, poseAmp) : 0;
+   boolean poseMoving = poseLen > 0 && tk - poseStart <= poseLen + 20;
+   double pitchSlope = LimbPose.slope(pitchNow);
+   if (tk == jumpTick && pat == LimbGait.STAND) {
+    double lo = Double.NEGATIVE_INFINITY, hi = Double.POSITIVE_INFINITY;
+    for (int i = 0; i < n; i++) {
+     hBase[i] = Double.isFinite(ctl[i].height) ? ctl[i].height : stand[i].height;
+     lo = Math.max(lo, LimbAdapt.hMin(leg[i]) + LimbPose.CROUCH_MARGIN - hBase[i]);
+     hi = Math.min(hi, LimbAdapt.REACH * leg[i].length() - hBase[i]);
+    }
+    jp = LimbPose.jumpPlan(jumpRise, lo, hi);
+    jumpFrom = tk;
+    y0 = pos[1];
+    at0 = new double[] {pos[0], pos[2]};
+    for (int i = 0; i < n; i++) { jumping[i] = true; ctl[i].jumpStart(); }
+   }
+   double[] pl = LimbAdapt.plane(footAlong, groundRef, n, leg[0], LimbPose.planeSlope(pitchSlope));
+   double[] upW = CraneRigMath.rotate(qC, 0, 1, 0);
    double upY = Math.max(0.3, upW[1]);
    for (int i = 0; i < n; i++) {
     boolean walking = pat != LimbGait.STAND;
-    LimbGaitParams g = walking ? plan.params(i) : standPlan.params(i);
+    LimbGaitParams g = walking ? plan.params(i) : stand[i].copy();
     if (!walking) g.pattern = LimbGait.STAND;
     double hNom = g.height, baseLift = g.lift;
     double since = tk - walkFrom, stopT = tk >= stopAt ? tk - stopAt : -1;
@@ -224,7 +280,7 @@ public class WalkSim {
     double[] ph = LimbLegControl.phaseOf(g, since);
     boolean swing = walking && ramp > 0 && ph[1] > 0.5;
     // the ground (world): under the foot now, where it lands (the body moves on until then), the highest on the way
-    double[] fw = toWorld(q, pos, com, footNow[i]);
+    double[] fw = toWorld(qC, posC, com, footNow[i]);
     double gNow = ground(fw[0], fw[2]);
     double[] land = LimbLegControl.landing(g), lh = ctl[i].landingHeld(g);
     // where the foot will be in the body frame (below the hip by its height: a tilted body puts it off the hip's column),
@@ -232,12 +288,12 @@ public class WalkSim {
     double hLand = Double.isFinite(ctl[i].height) ? ctl[i].height : hNom;
     double[] o = LimbLegControl.outAt(g, ramp);   // R3: the foot out from under the hip (not scaled by the ramp)
     double[] lb = {hips[i][0] + lh[1] * ramp + o[1], hips[i][1] - hLand, hips[i][2] - lh[0] * ramp - o[0]};   // walk frame: forward = -z, right = +x
-    double[] lw = toWorld(q, pos, com, lb);
-    lw[0] += v[0] * ph[2]; lw[2] += v[2] * ph[2];
+    double[] lw = toWorld(qC, posC, com, lb);
+    lw[0] += vC[0] * ph[2]; lw[2] += vC[2] * ph[2];
     for (int k = 0; k < LimbAdapt.HOLD_SAMPLES; k++) {
      double d = LimbAdapt.holdAt(k);
-     double[] hb = toWorld(q, pos, com, new double[] {hips[i][0] + (land[1] + lh[3] * d) * ramp + o[1], hips[i][1] - hLand, hips[i][2] - (land[0] + lh[2] * d) * ramp - o[0]});
-     gr.hold[k] = ground(hb[0] + v[0] * ph[2], hb[2] + v[2] * ph[2]);
+     double[] hb = toWorld(qC, posC, com, new double[] {hips[i][0] + (land[1] + lh[3] * d) * ramp + o[1], hips[i][1] - hLand, hips[i][2] - (land[0] + lh[2] * d) * ramp - o[0]});
+     gr.hold[k] = ground(hb[0] + vC[0] * ph[2], hb[2] + vC[2] * ph[2]);
     }
     double gLand = ground(lw[0], lw[2]), gMax = Double.NEGATIVE_INFINITY;
     // the swing's path: the highest ground within the foot's radius of each sample (as the base block entity samples)
@@ -246,25 +302,36 @@ public class WalkSim {
     groundRef[i] = swing ? gLand : gNow;
     refX[i] = swing ? lb[0] : footNow[i][0];
     refZ[i] = swing ? lb[2] : footNow[i][2];
-    double[] hw = toWorld(q, pos, com, hips[i]), cw = toWorld(q, pos, com, hipC);
+    double[] hw = toWorld(qC, posC, com, hips[i]), cw = toWorld(qC, posC, com, hipC);
     // reaches: from the hip along the leg (body down) to the foot centre resting on that ground
-    double yNow = toWorld(q, pos, com, new double[] {footNow[i][0], hips[i][1], footNow[i][2]})[1];
-    double yLand = toWorld(q, pos, com, new double[] {lb[0], hips[i][1], lb[2]})[1];
+    double yNow = toWorld(qC, posC, com, new double[] {footNow[i][0], hips[i][1], footNow[i][2]})[1];
+    double yLand = toWorld(qC, posC, com, new double[] {lb[0], hips[i][1], lb[2]})[1];
     for (int k = 0; k < LimbAdapt.PATH_SAMPLES; k++) {
      double f = LimbAdapt.pathAt(k), sx = fw[0] + pdx * f, sz = fw[2] + pdz * f, gk = Double.NEGATIVE_INFINITY;
      for (int m = -2; m <= 2; m++) for (int m2 = -1; m2 <= 1; m2++) gk = Math.max(gk, ground(sx + ux * m * 0.45 * LimbLeg.RADIUS - uz * m2 * 0.9 * LimbLeg.RADIUS, sz + uz * m * 0.45 * LimbLeg.RADIUS + ux * m2 * 0.9 * LimbLeg.RADIUS));
      gMax = Math.max(gMax, gk);
-     double yk = toWorld(q, pos, com, hips[i])[1];
+     double yk = toWorld(qC, posC, com, hips[i])[1];
      gr.path[k] = (yk - gk - LimbLeg.RADIUS) / upY;
     }
     gr.slope = LimbAdapt.planeSlope(pl);
+    gr.planeHip = LimbAdapt.planeAt(pl, footAlong[i], hipAlong[i]);
     gr.ground(gNow, gLand).legs(LimbAdapt.planeRef(pl), LimbAdapt.planeAt(pl, footAlong[i]), LimbAdapt.planeDeep(pl), cw[1] - hw[1])
       .reach((yNow - gNow - LimbLeg.RADIUS) / upY, (yLand - gLand - LimbLeg.RADIUS) / upY);
     gr.load = footLoad[i] / (mass * 9.81 / n);
-    ctl[i].terrain(g, swing, swing ? (ph[0] - g.duty) / (1.0 - g.duty) : 0.0, gr, hNom, baseLift, leg[i]);
+    gr.pitch = pitchSlope;
+    gr.reachBand = poseMoving ? LimbPose.REACH_BAND : 0.0;   // R3c: a pitch move moves the body by position
+    if (jumping[i]) {
+     // R3c: the jump's heights (from where each leg stood), the landing giving way (LimbLegControl#jump)
+     double tj = tk - jumpFrom;
+     boolean over = ctl[i].jump(g, hBase[i] + LimbPose.jumpOffset(jp, tj), LimbPose.jumpPhase(jp, tj) == LimbPose.AIR, gr.reachNow, vC[1],
+       LimbPose.FALL_SHARE * jp[LimbPose.J_V], leg[i]);
+     if (over || tj >= LimbPose.jumpEnd(jp)) jumping[i] = false;
+    } else {
+     ctl[i].terrain(g, swing, swing ? (ph[0] - g.duty) / (1.0 - g.duty) : 0.0, gr, hNom, baseLift, leg[i]);
+    }
     double[] t = LimbGait.targets(g, since, stopT, leg[i], HINGES.length);
     for (int r = 0; r < servo[i].size(); r++) {
-     servo[i].setSpeed(r, pat == LimbGait.STAND ? LimbGait.STAND_SPEED : LimbGait.walkSpeed(g, leg[i]));
+     servo[i].setSpeed(r, pat == LimbGait.STAND ? LimbPose.standServo(jumping[i], poseMoving, LimbPose.gap(servo[i].values(), t)) : LimbGait.walkSpeed(g, leg[i]));
      servo[i].setTarget(r, t[r]);
     }
     footPrev[i] = footNow[i];
@@ -277,7 +344,7 @@ public class WalkSim {
      footTilt = Math.max(footTilt, Math.abs(Math.toDegrees(ft)));
     }
     // publish (the base block entity: foot now, the ground sampled under where the foot is in the world now)
-    double[] fn = toWorld(q, pos, com, footNow[i]);
+    double[] fn = toWorld(qC, posC, com, footNow[i]);
     int cx = (int) Math.floor(fn[0]), cz = (int) Math.floor(fn[2]);
     double[] gg = new double[9];
     for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) gg[(dz + 1) * 3 + dx + 1] = ground(cx + dx + 0.5, cz + dz + 0.5);
@@ -300,10 +367,13 @@ public class WalkSim {
      double mT = Math.min(LimbFootContact.effMass(mass, invI, r, 1, 0, 0), LimbFootContact.effMass(mass, invI, r, 0, 0, 1));
      double[] f = LimbFootContact.step(pw, vw, spec[i].cx, spec[i].cz, spec[i].tops(), spec[i].radius, gains, mN, mT, DT, anchor[i]);
      footLoad[i] = sub == 0 ? f[1] / 3 : footLoad[i] + f[1] / 3;
+     if (jumpFrom >= 0) maxDepth = Math.max(maxDepth, ground(pw[0], pw[2]) - (pw[1] - LimbLeg.RADIUS));
      for (int k = 0; k < 3; k++) F[k] += f[k];
      T[0] += r[1] * f[2] - r[2] * f[1]; T[1] += r[2] * f[0] - r[0] * f[2]; T[2] += r[0] * f[1] - r[1] * f[0];
      if (f[1] > 0) maxSlip = Math.max(maxSlip, Math.hypot(vw[0], vw[2]));
+     if (slipTrace && f[1] > 0 && Math.hypot(vw[0], vw[2]) > 3) System.out.println(String.format(java.util.Locale.ROOT, "S %.2f leg %d slip %.2f v %.2f %.2f %.2f N %.0f h %.2f", tk / 20.0, i, Math.hypot(vw[0], vw[2]), vw[0], vw[1], vw[2], f[1], ctl[i].height));
     }
+    if (jumpFrom >= 0) maxLoadG = Math.max(maxLoadG, (F[1] + 9.81 * mass) / (9.81 * mass));
     // the body's own blocks against the ground (VS collides the ship): 8 points round the bottom edge
     for (int c = 0; c < 8; c++) {
      double bx = c % 4 == 0 ? 0 : c % 4 == 1 ? W : c % 4 == 2 ? 0 : W, bz = c < 4 ? (c < 2 ? 0 : D) : (c % 2 == 0 ? D / 2.0 : D / 2.0);
@@ -332,6 +402,8 @@ public class WalkSim {
     w = CraneRigMath.rotate(q, wb[0], wb[1], wb[2]);
     double ang = Math.sqrt(w[0] * w[0] + w[1] * w[1] + w[2] * w[2]) * DT;
     if (ang > 1e-12) q = CraneRigMath.normalize(CraneRigMath.mul(CraneRigMath.axisAngle(w[0], w[1], w[2], Math.toDegrees(ang)), q));
+    past.add(new double[][] {q.clone(), pos.clone(), v.clone(), w.clone()});
+    if (past.size() > 16) past.remove(0);
    }
    double[] up = CraneRigMath.rotate(q, 0, 1, 0);
    double tilt = Math.toDegrees(Math.acos(Math.max(-1, Math.min(1, up[1]))));
@@ -342,6 +414,25 @@ public class WalkSim {
     maxTiltAll = Math.max(maxTiltAll, tilt);
    }
    if (tk == walkFrom) { startZ = pos[2]; startX = pos[0]; }
+   // R3c: the body's pitch (+ nose up, toward north) and roll; the jump's rise, air time, tilt
+   double[] fwT = CraneRigMath.rotate(q, 0, 0, -1), rtT = CraneRigMath.rotate(q, 1, 0, 0);
+   double pitchDeg = Math.toDegrees(Math.asin(Math.max(-1, Math.min(1, fwT[1])))), rollDeg = Math.toDegrees(Math.asin(Math.max(-1, Math.min(1, rtT[1]))));
+   if (poseStart >= 0) {
+    if (pitchDeg < pMin) { pMin = pitchDeg; tMin = (tk - poseStart) / 20.0; }
+    if (pitchDeg > pMax) { pMax = pitchDeg; tMax = (tk - poseStart) / 20.0; }
+   }
+   if (tk > 40) rollMax = Math.max(rollMax, Math.abs(rollDeg));
+   if (tk >= ticks - 100) { pSum += pitchDeg; pN++; }
+   if (jumpFrom >= 0) {
+    riseMax = Math.max(riseMax, pos[1] - y0);
+    double loadSum = 0;
+    for (int i = 0; i < n; i++) loadSum += footLoad[i];
+    if (loadSum <= 0 && tk > jumpFrom + jp[LimbPose.J_CROUCH_T]) airTicks++;
+    jumpTilt = Math.max(jumpTilt, tilt);
+    boolean any = false;
+    for (int i = 0; i < n; i++) any |= jumping[i];
+    if (!any && jumpOver < 0) jumpOver = tk;
+   }
    if (tk % (tracing ? 5 : 20) == 0) trace.append(String.format(java.util.Locale.ROOT, "t %5.1f pos %7.3f %6.3f %7.3f tilt %5.2f heading %6.1f ground %4.1f%n",
      tk / 20.0, pos[0], pos[1], pos[2], tilt, headingNow, ground(pos[0], pos[2])));
   }
@@ -353,6 +444,11 @@ public class WalkSim {
     yaw, maxTilt, minH, maxH, maxSlip, bellyHits, Double.isNaN(zAtStop) ? 0 : zAtStop - pos[2], cycle / 20.0,
     walkFrom == Integer.MAX_VALUE ? 0 : (ticks - walkFrom) / 20.0, plan.speed, maxLag, minAbove, maxTiltAll, yawAsk, overshoot, footTilt,
     vSteady, Math.hypot(v[0], v[2])));
+  System.out.println(String.format(java.util.Locale.ROOT, "P %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f",
+    poseStart >= 0 ? pMin : 0, poseStart >= 0 ? pMax : 0, tMin, tMax, pitchNow, rollMax, pN > 0 ? pSum / pN : 0, riseMax, airTicks / 20.0, maxDepth,
+    jumpTilt, at0 == null ? 0 : Math.hypot(pos[0] - at0[0], pos[2] - at0[1]), Double.isNaN(y0) ? 0 : pos[1] - y0,
+    jumpOver < 0 ? -1 : (jumpOver - jumpFrom) / 20.0, maxLoadG, jp == null ? 0 : jp[LimbPose.J_RISE], poseAmp,
+    jp == null ? 0 : jp[LimbPose.J_AIR_T] / 20.0, jp == null ? 0 : (jp[LimbPose.J_CROUCH_T] + jp[LimbPose.J_PUSH_T] + jp[LimbPose.J_AIR_T]) / 20.0));
  }
 
  static double[] toWorld(double[] q, double[] pos, double[] com, double[] p) {
@@ -581,6 +677,80 @@ public class WalkUnit {
   double[] fs = LimbFootContact.step(new double[] {0, 0.45, 0}, new double[] {5, 0, 0}, 0, 0.5, gains, 1e4, 1e9, 1 / 60.0, new double[3]);
   u(Math.abs(fz[1] - 40000 * 9.81 / 3) < 1 && fl[1] == 0 && anchor[2] == 0 && Math.abs(Math.hypot(fs[0], fs[2]) - LimbFootContact.MU * fs[1]) < 1e-6 * fs[1]
     && fs[0] < 0, "contact", fz[1] + " " + fs[0] + " " + fs[1]);
+  // R3c LimbPose: a held pitch eases to its target at most PITCH_RATE; a rock goes one way, then the other, then back; the
+  // walk's pitch at most PITCH_WALK_CAP, the stand's what the legs' range allows across the feet (cap PITCH_CAP)
+  double worstRate = 0, prev = 0;
+  for (int t = 0; t <= 60; t++) { double pv = LimbPose.pitch(LimbPose.HOLD, t, 0, 12); worstRate = Math.max(worstRate, Math.abs(pv - prev) * 20); prev = pv; }
+  double hl = LimbPose.moveLength(LimbPose.HOLD, 0, 12);
+  u(LimbPose.pitch(LimbPose.HOLD, 0, 0, 12) == 0 && Math.abs(LimbPose.pitch(LimbPose.HOLD, hl / 2, 0, 12) - 6) < 1e-9 && LimbPose.pitch(LimbPose.HOLD, hl + 1, 0, 12) == 12
+    && worstRate <= LimbPose.PITCH_RATE + 1e-6 && LimbPose.held(LimbPose.HOLD, 0, 12) == 12, "pose_hold", hl + " " + worstRate);
+  double dMin = 1e9, dMax = -1e9, tDMin = 0, tDMax = 0, uMin = 1e9, uMax = -1e9, tUMin = 0, tUMax = 0, rl = LimbPose.moveLength(LimbPose.ROCK_DOWN, 3, 10);
+  for (int t = 0; t <= rl + 5; t++) {
+   double dn = LimbPose.pitch(LimbPose.ROCK_DOWN, t, 3, 10), up = LimbPose.pitch(LimbPose.ROCK_UP, t, 3, 10);
+   if (dn < dMin) { dMin = dn; tDMin = t; } if (dn > dMax) { dMax = dn; tDMax = t; }
+   if (up < uMin) { uMin = up; tUMin = t; } if (up > uMax) { uMax = up; tUMax = t; }
+  }
+  u(dMin == -10 && dMax == 10 && tDMin < tDMax && uMin == -10 && uMax == 10 && tUMax < tUMin && LimbPose.pitch(LimbPose.ROCK_DOWN, rl + 1, 3, 10) == 3
+    && LimbPose.held(LimbPose.ROCK_UP, 3, 10) == 3 && LimbPose.pitch(LimbPose.NONE, 50, 4, 9) == 4, "pose_rock", dMin + " " + dMax + " " + rl);
+  LimbLeg[] four3 = {t3b, t3b, t3b, t3b};
+  double[] feet4 = {4.12, 4.12, -4.12, -4.12};
+  double stMax = LimbPose.pitchMax(feet4, four3, false), wkMax = LimbPose.pitchMax(feet4, four3, true);
+  double two = LimbPose.pitchMax(feet4, new LimbLeg[] {l, l, l, l}, false);
+  u(stMax == LimbPose.PITCH_CAP && wkMax == LimbPose.PITCH_WALK_CAP && two > 5 && two < 9 && LimbPose.pitchMax(new double[] {0.6, 0.6, 0.6, 0.6}, four3, false) == 0
+    && Math.abs(LimbPose.lean(5, LimbPose.slope(10)) + 5 * Math.tan(Math.toRadians(10))) < 1e-12 && LimbPose.slope(45) == Math.tan(Math.toRadians(LimbPose.PITCH_CAP)),
+    "pose_max", stMax + " " + wkMax + " " + two);
+  // the legs' ground plane with a pitch: the followed slope untouched on the flat, the pitch at the foot for the leg's height,
+  // at the hip for the levelling, the deepest leg's need with it
+  double[] pp = LimbAdapt.plane(feet4, new double[] {0, 0, 0, 0}, 4, t3b, 0.2);
+  u(LimbAdapt.planeSlope(pp) == 0 && LimbAdapt.planePitch(pp) == 0.2 && Math.abs(LimbAdapt.planeAt(pp, 4.12) - 0.824) < 1e-9
+    && Math.abs(LimbAdapt.planeAt(pp, 4.12, 3.5) - 0.7) < 1e-9 && Math.abs(LimbAdapt.planeDeep(pp) - 0.824) < 1e-9
+    && LimbAdapt.planePitch(LimbAdapt.plane(feet4, new double[] {0, 0, 0, 0}, 4, t3b)) == 0, "plane_pitch", java.util.Arrays.toString(pp));
+  // the targets: a standing foot moved along the walk against the pitch (a back-facing leg the other way in its own frame); a
+  // walking foot's path tilted with it (a foot ahead reaches further down nose up)
+  LimbGaitParams spp = new LimbGaitParams();
+  spp.pattern = LimbGait.STAND; spp.height = 5.0; spp.upright = spp.uprightStand = 0.0;
+  double[] s0 = LimbGait.targets(spp, 0, -1, l, 2);
+  spp.pitchLean = 1.0;
+  double[] s1 = LimbGait.targets(spp, 0, -1, l, 2);
+  spp.dir = -1;
+  double[] s2 = LimbGait.targets(spp, 0, -1, l, 2);
+  double[] k0 = l.joints(0, -5), k1 = l.joints(1, -5), k2 = l.joints(-1, -5);
+  u(Math.abs(s0[0] - k0[0]) < 1e-9 && Math.abs(s1[0] - k1[0]) < 1e-9 && Math.abs(s1[2] - k1[1]) < 1e-9 && Math.abs(s2[0] - k2[0]) < 1e-9, "targets_pitch_lean",
+    s1[0] + " " + k1[0] + " " + s2[0] + " " + k2[0]);
+  LimbGaitParams wp = new LimbGaitParams();
+  wp.pattern = LimbGait.TROT; wp.duty = 0.5; wp.cycleTicks = 20; wp.rampTicks = 1; wp.stride = 1.0; wp.lift = 0.5; wp.height = 5.0; wp.upright = wp.uprightStand = 0.0;
+  wp.pitch = 0.2;
+  double[] front = LimbGait.targets(wp, 100, -1, l, 2), backT = LimbGait.targets(wp, 109.99, -1, l, 2);
+  double[] fF = LimbGait.fk(front[0], front[2], l.l1, l.l2), fB = LimbGait.fk(backT[0], backT[2], l.l1, l.l2);
+  u(fF[0] > 0.4 && fB[0] < -0.4 && Math.abs((fB[1] - fF[1]) - 0.2 * (fF[0] - fB[0])) < 0.02, "targets_pitch_path",
+    java.util.Arrays.toString(fF) + " " + java.util.Arrays.toString(fB));
+  // the hip's yaw turns at most YAW_RATE a tick from last tick's (the stride along the yaw it gets)
+  double[] y0 = LimbAdapt.steer(0.1, 3.0, 4.1, 1.5, 0.8, 48, 1.8), y1 = LimbAdapt.steer(0.1, 3.0, 4.1, 1.5, 0.8, 48, 1.8, -20.0);
+  u(y0[1] == LimbKinematics.YAW_MAX && Math.abs(y1[1] - (-20 + LimbAdapt.YAW_RATE / 20)) < 1e-9 && Math.abs(LimbAdapt.steer(0.1, 3.0, 4.1, 1.5, 0.8, 48, 1.8, 19.0)[1] - 20) < 1e-9,
+    "steer_yaw_rate", y0[1] + " " + y1[1]);
+  // R3c jump: the push ends as stretched as the room above allows, the take-off speed makes the rest of the rise, the crouch as
+  // deep as the push needs at JUMP_ACCEL; a short stroke pushes harder (at most JUMP_ACCEL_MAX, then lower); no room: no plan
+  double[] jp = LimbPose.jumpPlan(1.5, -2.5, 0.52), jt = LimbPose.jumpPlan(1.5, -0.3, 0.52), jn = LimbPose.jumpPlan(1.5, 0, 0);
+  double vt = Math.sqrt(2 * 9.81 * (1.5 - 0.52));
+  u(Math.abs(jp[LimbPose.J_V] - vt) < 1e-9 && Math.abs(jp[LimbPose.J_CROUCH] - (0.52 - vt * vt / 12)) < 1e-9 && jp[LimbPose.J_A] == LimbPose.JUMP_ACCEL
+    && Math.abs(jp[LimbPose.J_RISE] - 1.5) < 1e-9 && LimbPose.jumpOffset(jp, 0) == 0 && Math.abs(LimbPose.jumpOffset(jp, jp[LimbPose.J_CROUCH_T]) - jp[LimbPose.J_CROUCH]) < 1e-9
+    && Math.abs(LimbPose.jumpOffset(jp, jp[LimbPose.J_CROUCH_T] + jp[LimbPose.J_PUSH_T]) - 0.52) < 1e-9 && LimbPose.jumpOffset(jp, 1e4) == 0.52
+    && LimbPose.jumpPhase(jp, 1) == LimbPose.CROUCH && LimbPose.jumpPhase(jp, 1e4) == LimbPose.AIR
+    && jt[LimbPose.J_A] == LimbPose.JUMP_ACCEL_MAX && jt[LimbPose.J_RISE] < 1.5 && Math.abs(jt[LimbPose.J_CROUCH] + 0.3) < 1e-9 && LimbPose.jumpPlanOf(jn) == null
+    && LimbPose.jumpPlanOf(jp) != null, "jump_plan", java.util.Arrays.toString(jp));
+  // the landing gives way: never longer than last tick, at most PRESS_LAND (and the fall over the next tick) past the reach;
+  // over only once the body came down, the foot touched and the fall stopped
+  LimbLegControl jc = new LimbLegControl();
+  LimbGaitParams jg = new LimbGaitParams();
+  jc.jumpStart();
+  jc.jump(jg, 5.5, false, 5.5, 4.0, 2.0, t3b);
+  boolean up1 = jc.jump(jg, 5.5, true, 6.5, 2.0, 2.0, t3b);           // rising: held
+  double hUp = jc.height;
+  boolean dn1 = jc.jump(jg, 5.5, true, 5.0, -4.0, 2.0, t3b);          // coming down, touched
+  double hDn = jc.height;
+  boolean st1 = jc.jump(jg, 5.5, true, 5.2, -0.1, 2.0, t3b);          // stopped: over, never longer
+  u(!up1 && hUp == 5.5 && !dn1 && Math.abs(hDn - (5.0 + LimbPose.PRESS_LAND - 4.0 * LimbPose.LAND_LEAD)) < 1e-9 && st1 && jc.height == hDn && jg.height == hDn,
+    "jump_landing", hUp + " " + hDn + " " + jc.height);
  }
 }
 '''
@@ -594,7 +764,13 @@ def run(javac, java, args):
     f = r[-1].split()
     keys = ["walked", "drift", "yaw", "tilt", "minH", "maxH", "slip", "belly", "afterStop", "cycle", "walkSecs", "planSpeed", "lag", "minAbove", "tiltAll",
             "yawAsk", "overshoot", "footTilt", "vSteady", "vEnd"]
-    return dict(zip(keys, [float(x) for x in f[2:]])), out.stdout
+    res = dict(zip(keys, [float(x) for x in f[2:]]))
+    p = [l for l in out.stdout.splitlines() if l.startswith("P ")]
+    if p:
+        pk = ["pMin", "pMax", "tMin", "tMax", "pitchAsk", "rollMax", "pMean", "rise", "air", "depth", "jumpTilt", "jumpDrift", "endRise",
+              "jumpSecs", "loadG", "planRise", "poseAmp", "airPlan", "landPlan"]
+        res.update(zip(pk, [float(x) for x in p[-1].split()[1:]]))
+    return res, out.stdout
 
 
 OUT = None
@@ -640,8 +816,23 @@ MUTANTS = [
      "\t\t\tref = Double.isFinite(ref) ? ref + rate * Math.max(0L, now - from) / 20.0 : ref;\n\t\t\trate = degPerSecond;\n\t\t\tfrom = now;",
      ["turnstop"]),
     ("the turn rate winds up past what the legs make", "limb/LimbLegControl.java", "\t\tomega = f[1];\n", "", ["turnstop"]),
+    # R3c (user 11-17 「做跳跃和车身前俯后仰和前仰后俯」)
+    ("pitch ignored (the legs' plane level)", "limb/LimbAdapt.java", "double p = Double.isFinite(pitch) ? pitch : 0.0;", "double p = 0.0;",
+     ["pitchup", "rockdown"]),
+    ("the feet dragged along as the body pitches (no lean)", "limb/LimbPose.java", "return Double.isFinite(h) && Double.isFinite(slope) ? -h * slope : 0.0;",
+     "return 0.0;", ["pitchup", "pitchdown", "rockdown"]),
+    ("the levelling holds the hips to the pitch at the feet", "limb/LimbAdapt.java",
+     "double tiltHip = known && Double.isFinite(planeHip) ? ref - planeHip : tilt;", "double tiltHip = tilt;", ["pitchup", "pitchdown"]),
+    ("a pitched walk's feet run along the body, not the ground", "limb/LimbGait.java",
+     "f[1] -= (Double.isFinite(g.pitch) ? g.pitch : 0.0) * f[0];", "", ["pitchwalk", "pitchrun", "rockwalk"]),
+    ("the hip yaw flips as fast as the servo turns", "limb/LimbAdapt.java", "YAW_RATE = 90.0;", "YAW_RATE = 1.0e9;", ["pitchslow"]),
+    ("the landing does not give way (legs held stretched)", "limb/LimbLegControl.java",
+     "if (Double.isFinite(reach) && reach + LimbPose.PRESS_LAND + lead < hh) {", "if (false) {", ["jump", "jumplag", "jumphigh"]),
+    ("the landing reads the reach a tick late (no lead)", "limb/LimbPose.java", "LAND_LEAD = 0.05;", "LAND_LEAD = 0.0;", ["jumplag", "jump", "jumphigh"]),
+    ("a pitch move's legs held to their stale reaches (no wider band)", "limb/LimbPose.java", "REACH_BAND = 0.35;", "REACH_BAND = 0.0;",
+     ["rocklag", "pitchlag"]),
 ]
-SPEED = {"trot": 0.8, "crawl": 0.5, "slowcrawl": 0.3, "slow": 0.3, "heavy": 0.8, "risewalk": 0.8, "fast": 2.0, "run": 5.0, "run3": 5.0,
+SPEED = {"pitchwalk": 2.0, "pitchslow": 0.1, "pitchrun": 5.0, "rockwalk": 1.0, "trot": 0.8, "crawl": 0.5, "slowcrawl": 0.3, "slow": 0.3, "heavy": 0.8, "risewalk": 0.8, "fast": 2.0, "run": 5.0, "run3": 5.0,
          "overspeed": 30.0, "sprint": 23.0, "sprintstop": 23.0, "steep": 1.0, "turn3": 1.5, "turnrough": 1.0, "turnstop": 1.5, "walk3": 1.0, "slowwalk3": 0.1, "slowcrawl3": 0.1, "slowturn": 0.2, "tightturn": 0.5, "hill": 1.0, "hillslow": 0.8, "hillfast": 1.6, "logs": 1.0, "rough": 1.0,
          "forest": 1.0, "forestfast": 1.3}
 TERRAIN = ("hill", "hillslow", "hillfast", "logs", "rough", "forest", "forestfast", "steep")
@@ -761,6 +952,67 @@ def sprint_ok(s, name):
             and abs(s["drift"]) < 0.05 * max(1.0, s["walked"]) and abs(s["yaw"]) < 10.0 and s["lag"] < 1.0)
 
 
+# R3c (user 11-17 「做跳跃和车身前俯后仰和前仰后俯」): {name: asked pitch (deg, after the clamp: the stand's PITCH_CAP 20,
+# a walk's PITCH_WALK_CAP 10)}
+PITCH = {"pitchup": 12.0, "pitchdown": -20.0, "pitchlag": -20.0, "pitchwalk": -10.0, "pitchslow": -8.0, "pitchrun": 8.0}
+ROCKS = {"rockdown": -1, "rockup": 1, "rocklag": -1, "rockwalk": -1}
+JUMPS = ("jump", "jumplag", "jumphigh", "jumpheavy", "jumppitched", "jump2")
+CASE_ARGS = {}   # the case table, for the gates that read a case's options (main fills it)
+
+
+def pitch_ok(s, name):
+    """R3c: the body holds the pitch asked within 1 deg over the case's last 5 s (at most 2.5 past it on the way), rolls
+    under 1 deg standing / 4 walking, never on its belly; standing it stays where it stood (0.3 block) with its feet planted
+    (slip < 2.5 m/s); walking it walks as a walk does (0.5-1.5 of the speed - a 0.1 m/s walk makes 0.14 level too -,
+    straight - sideways under a block or 15% of the way, the slow walks' gate: level at 0.1 m/s 0.65 -, foot slip < 4)."""
+    want = PITCH[name]
+    ok = abs(s["pMean"] - want) < 1.0 and abs(s["poseAmp"] - want) < 1e-6 and s["belly"] == 0 and s["minAbove"] > 3.5
+    ok = ok and (s["pMax"] < want + 2.5 if want > 0 else s["pMin"] > want - 2.5)
+    if SPEED.get(name) is None:
+        return ok and s["rollMax"] < 1.0 and math.hypot(s["walked"], s["drift"]) < 0.3 and s["slip"] < 2.5
+    v = s["walked"] / s["walkSecs"] if s["walkSecs"] > 0 else 0.0
+    return (ok and s["rollMax"] < 4.0 and 0.5 * SPEED[name] < v < 1.5 * SPEED[name] and abs(s["drift"]) < max(1.0, 0.15 * s["walked"])
+            and abs(s["yaw"]) < 10.0 and s["slip"] < 4.0)
+
+
+def rock_ok(s, name):
+    """R3c: a rock goes its amplitude (ROCK_DEFAULT 12; walking at most PITCH_WALK_CAP 10) each way within 2 deg, the asked way
+    first (rockdown 前俯后仰: nose down first), and ends level (1 deg); standing it stays where it stood, walking it walks
+    on (roll < 4). With the control behind the body (rocklag, 0.15 s) within 2.5 deg, as the real client's gate: offline
+    14.2 / 12.8 (without the wider band, REACH_BAND: 10.6 / 5.1)."""
+    first = ROCKS[name]
+    a = s["poseAmp"]
+    tol = 2.5 if "lag=" in " ".join(CASE_ARGS.get(name, [])) else 2.0   # the control behind the body: as the real client's gate
+    ok = abs(s["pMin"] + a) < tol and abs(s["pMax"] - a) < tol and abs(s["pMean"]) < 1.0 and s["belly"] == 0
+    ok = ok and ((s["tMin"] < s["tMax"]) if first < 0 else (s["tMax"] < s["tMin"]))
+    if SPEED.get(name) is None:
+        return ok and s["rollMax"] < 1.0 and math.hypot(s["walked"], s["drift"]) < 0.3 and s["slip"] < 2.5
+    v = s["walked"] / s["walkSecs"] if s["walkSecs"] > 0 else 0.0
+    return ok and s["rollMax"] < 4.0 and 0.6 * SPEED[name] < v < 1.3 * SPEED[name] and s["slip"] < 4.0
+
+
+def jump_ok(s, name):
+    """R3c: the jump rises at least 0.85 of its plan (and plans what was asked unless the legs' room cut it), all feet off the
+    ground at least 0.4 s, comes down straight (tilt within 5 deg of where it stood - jumppitched stood 10 nose down, roll
+    < 2), where it stood (0.3 block; jumppitched: the legs push along the body's down, nose down it leaps forward - 0.98
+    offline, gated under 1.5), no foot driven past 0.5 into the ground (LimbFootContact#MAX_DEPTH 0.8: past it the foot
+    holds nothing; 0.2 when the control sees the body as it is - the landing reads the reach a tick ahead, LAND_LEAD: 0.23
+    without), every foot's force from the top of its ground only (the body's weight times at most 4.05: PEAK on every foot -
+    no foot pressed in deep enough to meet a column's side, offline without LAND_LEAD 6.7 with the control 6 steps behind),
+    no bounce (in the air at most 0.3 s longer than planned: offline with the legs held stretched it hopped again, 1.3 s for
+    0.89), never on its belly, and stands again at its height (0.2) once the landing is over - by itself, within 1.5 s of the
+    planned touch-down (held stretched: only at the jump's timeout, 6.6 s)."""
+    pitched = name == "jumppitched"
+    deep = 0.45 if "lag=6" in " ".join(CASE_ARGS.get(name, [])) else 0.2
+    # a pitched body pushes along its tilted down and its longest leg is already near its reach: it rises less (offline nose
+    # down 5 deg 0.91 of the plan, 10 deg 0.71; level 0.95) - gated at 0.65 pitched
+    least = 0.65 if pitched else 0.85
+    return (s["rise"] >= least * s["planRise"] and s["planRise"] > 0.9 and s["air"] >= 0.4 and s["depth"] < deep and s["loadG"] <= 4.05
+            and s["air"] < s["airPlan"] + 0.3 and 0 < s["jumpSecs"] < s["landPlan"] + 1.5
+            and s["jumpTilt"] < (15.0 if pitched else 5.0) and s["rollMax"] < 2.0 and s["jumpDrift"] < (1.5 if pitched else 0.3)
+            and s["belly"] == 0 and abs(s["endRise"]) < 0.2 and s["minAbove"] > 2.0)
+
+
 def walking_ok(s, name, stand_h):
     """The walking gates in one: about the planned speed (= asked below the cap), level, up, straight; R1: the joints keep
     up (servo lag < 1 deg), no braking touchdowns (foot slip < 4 m/s), the full-speed trot fast; R2: the three-link
@@ -775,6 +1027,12 @@ def walking_ok(s, name, stand_h):
         return posture_ok(s, name, stand_h)
     if name in AGILE:
         return agile_ok(s, name)
+    if name in PITCH:
+        return pitch_ok(s, name)
+    if name in ROCKS:
+        return rock_ok(s, name)
+    if name in JUMPS:
+        return jump_ok(s, name)
     speed = SPEED[name]
     if name == "run3" and s["planSpeed"] < 4.95:
         return False
@@ -854,7 +1112,26 @@ def main():
             "rough": ["standwalk", "2", "1.0", "40000", "60", "legs3", "terrain=rough"],
             "forest": ["standwalk", "2", "1.0", "40000", "60", "legs3", "terrain=forest"],
             "forestfast": ["standwalk", "2", "1.3", "40000", "50", "legs3", "terrain=forest"],
+            # R3c (user 11-17 「做跳跃和车身前俯后仰和前仰后俯」): pitch held standing / walking, the two rocks, the jump
+            "pitchup": ["standwalk", "1", "0.8", "40000", "10", "legs3", "pitch=12@2"],
+            "pitchdown": ["standwalk", "1", "0.8", "40000", "10", "legs3", "pitch=-30@2"],
+            "rockdown": ["standwalk", "1", "0.8", "40000", "10", "legs3", "rock=down@2"],
+            "rockup": ["standwalk", "1", "0.8", "40000", "10", "legs3", "rock=up@2"],
+            # the control sees the body 9 physics steps (0.15 s) / 6 behind (real client: the server's pose behind the ship's physics)
+            "rocklag": ["standwalk", "1", "0.8", "40000", "10", "legs3", "rock=down@2", "lag=9"],
+            "pitchlag": ["standwalk", "1", "0.8", "40000", "10", "legs3", "pitch=-30@2", "lag=6"],
+            "pitchwalk": ["standwalk", "2", "2.0", "40000", "20", "legs3", "pitch=-15@8"],
+            "pitchslow": ["standwalk", "2", "0.1", "40000", "25", "legs3", "pitch=-8@8"],
+            "pitchrun": ["standwalk", "2", "5.0", "40000", "20", "legs3", "pitch=8@8"],
+            "rockwalk": ["standwalk", "2", "1.0", "40000", "20", "legs3", "rock=down@8"],
+            "jump": ["standwalk", "1", "0.8", "40000", "12", "legs3", "jump=1.5@3"],
+            "jumplag": ["standwalk", "1", "0.8", "40000", "12", "legs3", "jump=1.5@3", "lag=6"],
+            "jumphigh": ["standwalk", "1", "0.8", "40000", "12", "legs3", "jump=2.0@3"],
+            "jumpheavy": ["standwalk", "1", "0.8", "200000", "12", "legs3", "jump=1.5@3"],
+            "jumppitched": ["standwalk", "1", "0.8", "40000", "14", "legs3", "pitch=-10@2", "jump=1.5@5"],
+            "jump2": ["standwalk", "1", "0.8", "40000", "12", "jump=1.0@3"],
         }
+        CASE_ARGS.update(cases)
         R = {}
         for name, args in cases.items():
             res, out = run(javac, java, args)
@@ -916,6 +1193,18 @@ def main():
         for name in TERRAIN:
             s = R[name]
             check(terrain_ok(s, name), f"R2 {name}: crosses the {' '.join(cases[name][5:])} course at {SPEED[name]} m/s, never down, tilt < 25 deg - {s}")
+        for name in PITCH:
+            s = R[name]
+            check(pitch_ok(s, name), f"R3c {name}: {' '.join(cases[name][1:3] + cases[name][5:])} - holds {PITCH[name]} deg "
+                  f"({s['pMean']:.2f}), level across, " + ("walks on" if name in SPEED else "stays where it stood") + f" - {s}")
+        for name in ROCKS:
+            s = R[name]
+            check(rock_ok(s, name), f"R3c {name} ({'前俯后仰' if ROCKS[name] < 0 else '前仰后俯'}): nose {'down' if ROCKS[name] < 0 else 'up'} "
+                  f"first, 12 deg each way, back level - {s}")
+        for name in JUMPS:
+            s = R[name]
+            check(jump_ok(s, name), f"R3c {name}: {' '.join(cases[name][3:4] + cases[name][5:])} - rises {s['rise']:.2f} of {s['planRise']:.2f}, "
+                  f"{s['air']:.2f} s in the air, lands level where it stood, feet {s['depth']:.2f} deep at most, stands again - {s}")
         vp, vn, vf = variants(javac, java)
         check(vp >= VARIANTS_MIN * vn, f"R3 terrain variants (7 courses x 5 speeds x 4 masses): {vp}/{vn} through, at least "
               f"{VARIANTS_MIN:.0%} - failed {vf}")

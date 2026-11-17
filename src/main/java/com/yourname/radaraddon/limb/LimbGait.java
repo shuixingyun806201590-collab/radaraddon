@@ -307,6 +307,11 @@ public final class LimbGait {
 		double lean = walking && Double.isFinite(g.lean) ? g.lean * ramp : 0.0;
 		double[] f = foot(walking ? g.pattern : STAND, g.duty, c, g.stride * ramp, g.lift * ramp, g.height, walking ? g.heightFrom : Double.NaN,
 				g.liftPower, walking ? g.shift * ramp + lean : 0.0, walking ? g.shiftFrom * ramp + lean : 0.0);
+		// R3c: a pitched body's feet run along the ground, not along the body (offline nose down 8 deg at 5 m/s: the front feet
+		// came down 0.13 short of where they landed, at 8 m/s, slipped 6 m/s and rolled the trot 2-4 deg), and stay where
+		// they stand while it pitches (walk frame, standing too)
+		f[1] -= (Double.isFinite(g.pitch) ? g.pitch : 0.0) * f[0];
+		f[0] += Double.isFinite(g.pitchLean) ? g.pitchLean : 0.0;
 		f[0] *= g.dir < 0 ? -1.0 : 1.0;
 		// R3: the foot out from under the hip (every pattern), the foot link's posture going from the stand's to the walk's over the ramp
 		f[0] += Double.isFinite(g.out) ? g.out : 0.0;

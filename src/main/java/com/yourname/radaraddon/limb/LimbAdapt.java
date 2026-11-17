@@ -72,10 +72,28 @@ public final class LimbAdapt {
 	 * at most {@code strideMax} either way.
 	 */
 	public static double[] steer(double v, double omegaDeg, double along, double side, double duty, double cycleTicks, double strideMax) {
+		return steer(v, omegaDeg, along, side, duty, cycleTicks, strideMax, Double.NaN);
+	}
+
+	/**
+	 * R3c: the hip's yaw turns at most {@link #YAW_RATE} deg/s from {@code yawWas} (last tick's; NaN = free), the stride
+	 * along the yaw it gets. A slow walk's turn is a few tenths of a degree a second either way (the heading hold), yet
+	 * its ground runs past the corner feet 20° off the walk: the yaw flipped ±20° in a tick or two, a planted foot was
+	 * swung sideways with it (offline 0.1 m/s: 2 m/s, the foot under the hip; pitched, the foot 1.3 out: 7 m/s, the body
+	 * jolted 6° round).
+	 */
+	public static final double YAW_RATE = 90.0;
+
+	public static double[] steer(double v, double omegaDeg, double along, double side, double duty, double cycleTicks, double strideMax,
+			double yawWas) {
 		double w = Math.toRadians(Double.isFinite(omegaDeg) ? omegaDeg : 0.0);
 		double ux = v - w * side, uy = w * along;
 		double phi = Math.toDegrees(Math.atan2(uy, ux));
-		double yaw = LimbKinematics.clamp(phi, LimbKinematics.YAW_MAX), a = Math.toRadians(yaw);
+		double yaw = LimbKinematics.clamp(phi, LimbKinematics.YAW_MAX);
+		if (Double.isFinite(yawWas)) {
+			yaw = yawWas + Math.max(-YAW_RATE / 20.0, Math.min(YAW_RATE / 20.0, yaw - yawWas));
+		}
+		double a = Math.toRadians(yaw);
 		double along2 = ux * Math.cos(a) + uy * Math.sin(a);
 		double stride = along2 * duty * cycleTicks / 20.0;
 		if (!Double.isFinite(stride)) {
@@ -160,6 +178,16 @@ public final class LimbAdapt {
 	 * Fewer than two places apart: flat. NaN grounds are left out; none: null.
 	 */
 	public static double[] plane(double[] along, double[] g, int n, LimbLeg leg) {
+		return plane(along, g, n, leg, 0.0);
+	}
+
+	/**
+	 * R3c: as {@link #plane(double[], double[], int, LimbLeg)} with the body pitched {@code pitch} (slope per block forward,
+	 * + nose up, LimbPose#slope) on top of the slope it follows: the plane's slope is both (each leg's height takes up its
+	 * share; the deepest leg's need with it), {@link #planeSlope} stays the followed slope alone (LimbPose#lean moves the
+	 * feet for the pitch), {@link #planePitch} the pitch. {ā, ḡ, slope, deepest, pitch}.
+	 */
+	public static double[] plane(double[] along, double[] g, int n, LimbLeg leg, double pitch) {
 		double sa = 0, sg = 0;
 		int m = 0;
 		for (int i = 0; i < n; i++) {
@@ -188,7 +216,8 @@ public final class LimbAdapt {
 		}
 		double span = Math.abs(slope) * (hi - lo), room = REACH * leg.length() - hMin(leg) - LIFT_ROOM;
 		double follow = span > 1.0e-6 ? Math.max(0.0, Math.min(1.0, 1.0 - Math.max(0.0, room) / span)) : 0.0;
-		double[] pl = {ma, mg, follow * slope, 0.0};
+		double p = Double.isFinite(pitch) ? pitch : 0.0;
+		double[] pl = {ma, mg, follow * slope + p, 0.0, p};
 		double deep = Double.NEGATIVE_INFINITY;
 		for (int i = 0; i < n; i++) {
 			if (Double.isFinite(g[i]) && Double.isFinite(along[i])) {
@@ -202,6 +231,21 @@ public final class LimbAdapt {
 	/** The followed slope's height at {@code along} (walk frame); null: NaN. */
 	public static double planeAt(double[] pl, double along) {
 		return pl == null ? Double.NaN : pl[1] + pl[2] * (along - pl[0]);
+	}
+
+	/**
+	 * R3c: the plane's height at the hip of a leg whose foot is at {@code along} and whose hip is {@code hipAlong} from the
+	 * hips' centroid (walk frame): the followed slope at the foot, the body's pitch at the hip - where the levelling wants
+	 * the hip ({@link #height}: the hips turn with the body; the legs' heights take the pitch up at the feet, which stay
+	 * where they stand - LimbPose#lean). Offline with the pitch at the feet for both a 12° pitch made 12.7° (peak 14°, the
+	 * feet 8.2 apart, the hips 7), at the hips for both 10.8°.
+	 */
+	public static double planeAt(double[] pl, double along, double hipAlong) {
+		if (pl == null) {
+			return Double.NaN;
+		}
+		double p = planePitch(pl);
+		return pl[1] + (pl[2] - p) * (along - pl[0]) + p * (Double.isFinite(hipAlong) ? hipAlong : along - pl[0]);
 	}
 
 	/** The slope's average ground (NaN = none). */
@@ -231,10 +275,20 @@ public final class LimbAdapt {
 	 * </ul>
 	 */
 	public static double height(double hNom, double ref, double plane, double deep, double g, LimbLeg leg, double below, double reach) {
+		return height(hNom, ref, plane, Double.NaN, deep, g, leg, below, reach);
+	}
+
+	/**
+	 * R3c: as above with the plane at the hip ({@code planeHip}, {@link #planeAt(double[], double, double)}; NaN = {@code plane})
+	 * for the levelling: the leg takes the plane up at its foot, the hip is held to the plane at the hip.
+	 */
+	public static double height(double hNom, double ref, double plane, double planeHip, double deep, double g, LimbLeg leg, double below,
+			double reach) {
 		boolean known = Double.isFinite(ref);
 		double tilt = known && Double.isFinite(plane) ? ref - plane : 0.0;
+		double tiltHip = known && Double.isFinite(planeHip) ? ref - planeHip : tilt;
 		double h = hNom - crouch(hNom, deep, leg) + (known && Double.isFinite(g) ? ref - g : 0.0) - tilt
-				+ (Double.isFinite(below) ? LEVEL_GAIN * (below - tilt) : 0.0);
+				+ (Double.isFinite(below) ? LEVEL_GAIN * (below - tiltHip) : 0.0);
 		return press(h, reach, leg);
 	}
 
@@ -277,6 +331,19 @@ public final class LimbAdapt {
 			h = Math.max(h, reach - SLACK);
 		}
 		return press(h, reach, leg);
+	}
+
+	/** R3c: as above with the band {@code band} (blocks, ≥ 0) wider each way: [reach − SLACK − band, reach + PRESS + band]. */
+	public static double stand(double h, double reach, double band, LimbLeg leg) {
+		double b = Double.isFinite(band) && band > 0.0 ? band : 0.0;
+		if (b == 0.0) {
+			return stand(h, reach, leg);
+		}
+		if (Double.isFinite(reach)) {
+			h = Math.max(h, reach - SLACK - b);
+			h = Math.min(h, reach + PRESS + b);
+		}
+		return Math.max(hMin(leg), Math.min(hMax(leg), h));
 	}
 
 	/** How much (blocks) the body rides below its nominal height so the deepest leg ({@code deep} past it) still reaches. */
@@ -412,8 +479,13 @@ public final class LimbAdapt {
 		return Math.max(-LEAN_MAX, Math.min(LEAN_MAX, l));
 	}
 
-	/** The followed slope of a plane (per block forward; null: 0). */
+	/** The followed slope of a plane (per block forward; null: 0) - R3c: without the body's pitch. */
 	public static double planeSlope(double[] pl) {
-		return pl == null ? 0.0 : pl[2];
+		return pl == null ? 0.0 : pl[2] - planePitch(pl);
+	}
+
+	/** R3c: the body's pitch in a plane (slope per block forward; null / none: 0). */
+	public static double planePitch(double[] pl) {
+		return pl == null || pl.length < 5 ? 0.0 : pl[4];
 	}
 }

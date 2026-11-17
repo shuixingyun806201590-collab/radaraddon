@@ -45,4 +45,5 @@
 - `步行机 爬坡 下坡 台阶 原木 森林 落脚点 棱边 膝关节限位 三段腿 抬腿擦地 转向松开多转 LimbAdapt`→[步行机地形/转向](lessons/walker-terrain.md)；容器真机已验
 - `步行机 跪地 脚掌竖直 三段腿IK 外放 变体统计 单种子不可靠 慢走翻车 慢速小跑侧倾 对角支撑 占空比 周期上限 急转 原地转`→[步行机姿态/机动](lessons/walker-posture-agility.md)；离线、容器真客户端已验
 - `步行机 冲刺 80km/h 高速翻车 地面格子 物理线程姿态时差 离线复现不了 物理步抖动`→[步行机高速](lessons/walker-sprint.md)；离线、容器真客户端已验
+- `步行机 俯仰 前俯后仰 前仰后俯 跳跃 落地弹跳 按脚按髋 低头砸脚 慢走偏航翻转 滞后姿态 站立限幅`→[步行机俯仰/跳跃](lessons/walker-pitch-jump.md)；离线、容器真客户端已验
 - Krunch：[计数](tech/TK-ACM-native-lifetime.md)/[快照](lessons/vs-krunch-voxel-remove.md)/[互卡](lessons/vs-collision-budget.md)；待验
