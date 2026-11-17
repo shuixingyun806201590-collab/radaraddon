@@ -479,6 +479,7 @@ public final class CityChecks {
         CityYardChecks.gates(s0, p, plan);          // CITY-41: the yards' buildings: reached, lit, clear
         CityGrandChecks.gates(s0, p, plan);         // CITY-42: the big buildings: the department store on its corner, apart
         CityLightChecks.gates(s0, p, plan);         // CITY-43: the houses' lamps in the plan
+        CityTankChecks.gates(s0, p, plan);          // CITY-46: the streets wide enough for a tank
         CityPortChecks.gates(s, p, plan);            // CITY-27: a bay's or an estuary's great port
         CityFreightChecks.gates(s, p, plan);         // CITY-28: the great port's freight line off the station
         CityStyleChecks.gates(s, p, plan);           // CITY-30: the town's style by its ground
@@ -591,7 +592,11 @@ public final class CityChecks {
                 for (int l = -p.streetHalf; l <= p.streetHalf; l++) {
                     int x = (int) Math.round(st.x[i] + nx * l), z = (int) Math.round(st.z[i] + nz * l);
                     Integer lev = plan.streetLevel(x, z);
-                    if (lev == null) { narrow++; break; }
+                    if (lev == null) {
+                        if (System.getenv("CITY_DEBUG") != null) System.out.println("    narrow: street " + plan.streets.indexOf(st) + " kind " + st.kind + " at " + i + "/" + st.n() + " (" + (x - s.cx) + "," + (z - s.cz) + ") l " + l + " ground " + s.ground(x, z) + " wet " + s.wet(x, z) + " lot " + plan.lots.contains(CityPlan.cell(x, z)) + " haven " + plan.haven.contains(CityPlan.cell(x, z)));
+                        narrow++;
+                        break;
+                    }
                 }
             }
         for (Map.Entry<Long, Integer> e : plan.street.entrySet()) {
