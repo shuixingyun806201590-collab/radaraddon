@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：已审（Fable 卡 r1 "修后可做"，13 条已并入；PL-021 审查 R11/R13/R15/R16/R18 已并入）→ 进行中
+- 状态：待审（代码 r1 Fable "修后合"，10 条已处理，§3.5 的修订待审查者认可）。卡 r1：Fable "修后可做"，13 条已并入；PL-021 审查 R11/R13/R15/R16/R18 已并入。
 - 来源：PL-021（`feat/para-p0-plan` 上的 `docs/ai/plans/PL-021-paratrooper-npc-20261117.md`）§3 拆卡 PC-7，以及 §9.2 审查条目 R11、R13、R15、R16、R18。
   - 用户 11-17 在本会话确认 PC-7 由本会话做。
   - 接口与 CREW 会话（`session_01AcTM7PVjPjDZbNL42FkLrE`）11-17 往来商定。
@@ -249,6 +249,22 @@
 - 钢索同步标签多一个 `"E"`，只同步不存盘，旧客户端读不到就当 -1。
 - 伞下的 NPC 由原版"载具带乘客"存档恢复；读回来后由 `mobFlying` 接着飞。
 
+### 3.5 代码审查 r1 后的修订（申请审查者认可）
+- `tickHooked` 第 2 步：钢索方块实体在但没有这个钩（钩不存盘，区块重载会丢）时，**补回**钩，不丢条目（Fable 代码 #3 认为补钩更合理）。方块实体不在仍按原样摘钩。
+- `resume` 增加参数 `nearCable`，在空中、挂钩阶段时：
+  - 钢索在，且按钢索坐标系量（`withinLine`：`pointToLocal` 加上新增的 `StaticLineCableBlockEntity.runFor`）在拉绳长度内 → 重新挂钩（存档那一拍正在机舱里迈步，代码 #8）；
+  - 否则立即开伞。
+  - 对应 A2 的取值相应调整：地上和骑乘不变，空中挂钩多一种"近钢索 → 重新挂钩"。
+- 跳伞灯（代码 #1、#2）：
+  - 新增纯类 `JumpLightBook`，按钢索记下自动点亮过的灯，计数取或。`JumpLightAuto` 包装它：关灯时只关这条钢索点亮过的那些，不管当时是否加载；有变化的灯一律重读。
+  - 停服时先把它点亮过、且已加载的灯按纯红石重读，然后清空。
+  - `findLights` 扫到灯时顺手 `refresh`：崩服后残留的绿灯、或关灯时没加载的灯，下次被找到时就自愈。玩家路径扫灯时也会顺带纠正。
+- `pull` 成功后用 `forget`：钢索上的钩一起摘掉（代码 #4）。
+- OPEN 时如果上伞被拒，就放回 `ARMED`，下一 tick 再试（代码 #5）。
+- `deckBelow` 的射线加上本拍下沉量 `sink0`（代码 #6）。实测落地点比地面高约 0.1 格，下伞后自己落下。
+- 出舱只在离船 `NpcJumpRules.EXIT_WINDOW = 20` tick 以内才继承机速；清拖拽照做（代码 #7，按 R15 的 20 刻；待 S6 核实）。
+- `ParachuteLandEvent` 的注释写明 `jumper` 可能已死，先查 `isAlive()`（代码 #9）。
+
 ### 3.4 明确不做
 - NPC 在伞下转向、着陆侧滚、割伞、备份伞；
 - 沿钢索走到门口、空投区、队列（都归 CREW）；
@@ -336,16 +352,40 @@
   - 空投区点亮的绿灯和红石取或。
 
 ## 5 自检（交付前逐条勾）
-- [ ] 已推送，提交号：
-- [ ] 编译（容器，A11a）：命令和末几行输出
-- [ ] 相关测试全跑，各自通过数；失败照实写
-- [ ] 回归测试在旧代码上失败（贴输出）
-- [ ] 无吞异常；新增静态状态（NPC 的 `HOOKED` / `ARMED`、灯缓存、自动灯）停服时清理
-- [ ] 协议 / 注册 ID / 方块状态：未改；存档：只新增 `radaraddon_jump`（§3.3）
-- [ ] 与整合线冲突的文件（`git merge-tree --write-tree origin/integrate-20261014 HEAD`）
-- [ ] 没有违反 §2.4 的不变量
+- [x] 已推送，提交号见 §6（代码 r1 修正后的提交）
+- [x] 编译（容器，A11a）：`test_pc7_npc_parachute.py --compile <目录>` 调用 `pc7compile.sh`，末行 `javac exit 0`
+- [x] 相关测试全跑：
+  - 新测试 75/75（带 `--compile`，含 A9 和 A11a）；`--quick` 71/71；
+  - 旧测试原样：`test_parachute` 123/123、`test_t5_static_line` 109/109、`test_static_line_freefall` 27/27
+- [x] 回归：在基线 85aef2a71 的工作树上跑（`--root`），35 项失败、退出码 1；其中包括"NPC 乘客被割伞"那一项
+- [x] 无吞异常；新增静态状态（NPC 的 `HOOKED` / `ARMED`、灯缓存、自动灯）停服时清理，自动灯清理前先按红石重读
+- [x] 协议 / 注册 ID / 方块状态：未改；存档：只新增 `radaraddon_jump`（§3.3）
+- [x] 与整合线冲突：Fable 代码审查时试合并无冲突
+- [x] 没有违反 §2.4 的不变量
 
 ## 6 结果（执行者填）
+- **做了**：§3 全部，加上 §3.5 的修订。
+  - 新增类：`NpcJumpRules`、`NpcParachutes`、`ParachuteLandEvent`、`StaticLineLights`、`JumpLightAuto`、`JumpLightBook`、`client/T5PackHumanoidLayer`。
+  - 修改：`ParachuteEntity`、`StaticLineHooks`、`JumpLightBlock`、`StaticLineCableBlockEntity`、`StaticLineHook`、`StaticLineRef`、`ParachutePacks`、`ParachuteItem`、`StaticLineMath`（只新增纯函数 `lightWith`）、`client/StaticLineCableRenderer`、`client/T5PackLayer`。
+  - 玩家路径一字不动，三个旧测试原样通过。
+- **编译通过（容器）**：真 MC 1.20.1（官方名）+ Forge 47.2.0，模组其余部分用替身（A11a）。整模组编译交给整合。
+- **运行已验（容器真游戏，不带 VS，A11b，11-17 共跑三轮）**：用三只戴头盔、胸甲栏穿 T-5 的僵尸，各在一座 80 格高台的钢索下。
+  - 挂钩：A、B、C 都返回 true；没穿背包的那只返回 false。
+  - 站在高台上一直挂着，`phase=1`。
+  - 灯：A 那根钢索旁有灯，查询先是 1（红）；`greenLight(true)` 后变 2（绿），方块 `GO=true`；`greenLight(false)` 后回到 1。B 旁边没有灯，返回 0。
+  - 撤掉高台后第 9 tick 出舱：不再挂钩、转为已解锁，`phase=2`，拉绳留在门外。
+  - 自由落体约 1.5 秒后开伞：落了约 45 格，低于 50 格，因为高台只有 80 格，地面落在安全高度以内（PC-6 规则）。伞下 `dyFeet=0.000`（脚正好在伞的位置）。
+  - 约 3.3 秒后两只都落地，伤害 0，每只各一次 LANDED，`jumper` 还活着，持久数据已清。
+  - B 在下落 20 格时按自己的 NBT 卸载再读回：读回后仍是已解锁，按存下的出舱高度接着落下、开伞、落地。
+  - C 在机舱里跳起，悬空时按 NBT 卸载再读回：重新挂钩，没有开伞（代码 #8）。
+  - 截图：拉绳从钢索连到 NPC（渲染器按实体 id 找到了人）；T-5 背包画在僵尸背上（泛型层）；伞、伞绳、落地后的伞都正常。汇总图 `docs/ai/previews/parachute/pc7-npc-jump-realgame.png`。
+  - 观察：僵尸模型在 `HumanoidModel.setupAnim` 之后会自己改手臂，所以截图里看不到抓伞带的手势。CREW 的伞兵模型挂在伞下时不能覆盖手臂（已告知）。
+  - 脚本、替身、驱动都在 `tools/ai/pc7/realgame/`（`README.md`），可复现。
+- **运行待验**：
+  - VS 机身上出舱：机舱里站着不掉钩（`SHIP_GRACE`）、清拖拽加继承机速（S6 已证实需要这样做）、落在船甲板上；
+  - 多人服务器里客户端的插值；
+  - 停服时自动灯按红石重读；
+  - 整合包整模组编译。
 
 ## 7 风险与未知
 - 【待证，Fable #3】VS 的 `ticksSinceStoodOnShip` 在 LevelTick END 时是否已经累加：已用 `SHIP_GRACE` 缓解。A11 日志打出 `onCableShip` 和 `dist`；游戏内检查"机舱里站 10 秒不掉钩"。
@@ -373,6 +413,21 @@
 | 11 | 骑乘偏移描述不精确 | §2.1 改掉；`hasPassenger` |
 | 12 | A11 场景细节 | 带 AI 的僵尸戴头盔，撤方块出台 |
 | 13 | 交接未登记 | 卡头"交接"：请整合会话代为登记 |
+
+### Fable 代码 r1（70e918d7a）：修后合；10 条处理如下
+| # | 要点 | 处理 |
+|---|---|---|
+| 1 | 重启后灯一直绿 | 停服时先按红石重读再清空；`findLights` 扫到即自愈；按钢索记账（§3.5） |
+| 2 | `greenLight(false)` 可能关不掉 | `JumpLightBook` 按钢索记账，关的就是点亮过的那些；`refresh` 无条件调用（§3.5） |
+| 3 | 补钩偏离了卡 | 采纳为修订（§3.5），申请认可 |
+| 4 | `pull` 后钩残留 | 改用 `forget` |
+| 5 | 开伞被拒后不重试 | 放回 `ARMED`，下一 tick 再试 |
+| 6 | 初期可能穿过薄甲板 | `deckBelow` 加上 `sink0` |
+| 7 | 机速可能叠加两次或叠晚了 | 加 `EXIT_WINDOW = 20`；待 S6 核实 |
+| 8 | 读档时可能在机舱里开伞 | `resume` 加 `nearCable`（§3.5）；真游戏 C 已验 |
+| 9 | 摔死时事件里的 `jumper` 是死的 | 注释写明 |
+| 10 | §5、§6 未填 | 已填 |
+| 测试 | 胶水代码只做文本检查；变异不全 | 灯的记账抽成纯类 `JumpLightBook` 用真类测；变异补到 40 个（refresh 不取或、join / death 不判端、`pull` 不清持久数据、`pull` 留钩、`hook` 漏一项校验、去掉 `deckBelow`、`mobFlown` 不判 FLYING、记账错误、不重试、机速不限窗口、机舱内开伞、不自愈、射线不加下沉） |
 
 ### PL-021 审查（第 9 段）落在本卡的条目
 - R11 → §3.3 持久数据、`resume`、`deckBelow`；

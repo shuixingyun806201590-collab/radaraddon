@@ -24,6 +24,17 @@ public final class NpcJumpRules {
 	public static final int SHIP_GRACE = 5;
 	/** VS gives a ship's point velocity per second; a tick is a twentieth. */
 	public static final double TICKS_PER_SECOND = 20.0;
+	/**
+	 * Ticks after he last stood on the aircraft that VS still carries him (PL-021 R15: about 20): armed within them he
+	 * takes the aircraft's speed when the drag is cleared; later he already has his own (Fable code r1 #7, to be shown by
+	 * PA-0 S6).
+	 */
+	public static final int EXIT_WINDOW = 20;
+
+	/** Out of the door {@code ticksOffShip} after he last stood on the aircraft: he takes its speed with him. */
+	public static boolean inheritsShipSpeed(long ticksOffShip) {
+		return ticksOffShip >= 0 && ticksOffShip <= EXIT_WINDOW;
+	}
 
 	/**
 	 * One tick of a hooked NPC: the pack off or riding - off the cable; StaticLineMath.unhooks - off; StaticLineMath.opens -
@@ -72,16 +83,20 @@ public final class NpcJumpRules {
 	/**
 	 * A jumper read back from a save or a reloaded chunk with a saved phase (PL-021 R11): riding - nothing (vanilla
 	 * brought the canopy back with him); on the ground - hooked with the cable there: hook again, else nothing; in the air
-	 * - armed: armed again (his free fall goes on from the saved exit), hooked: open at once (the hook is lost). Any other
+	 * - armed: armed again (his free fall goes on from the saved exit); hooked: within the line of his cable (saved in
+	 * mid-step in the cabin, Fable code r1 #8) hook again, else open at once (out of the door, the hook lost). Any other
 	 * phase: nothing.
 	 */
-	public static int resume(int phase, boolean riding, boolean onGround, boolean cableThere) {
+	public static int resume(int phase, boolean riding, boolean onGround, boolean cableThere, boolean nearCable) {
 		if (phase != PHASE_HOOKED && phase != PHASE_ARMED || riding) {
 			return RESUME_NONE;
 		}
 		if (onGround) {
 			return phase == PHASE_HOOKED && cableThere ? RESUME_HOOK : RESUME_NONE;
 		}
-		return phase == PHASE_ARMED ? RESUME_ARM : RESUME_OPEN;
+		if (phase == PHASE_ARMED) {
+			return RESUME_ARM;
+		}
+		return cableThere && nearCable ? RESUME_HOOK : RESUME_OPEN;
 	}
 }

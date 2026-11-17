@@ -17,7 +17,10 @@ import java.util.UUID;
  * {@code jumper.getVehicle()}. Never posted for a canopy that never had a rider. Top-level class.
  */
 public class ParachuteLandEvent extends Event {
-	/** The jumper if he is still in the level (a cut-away's jumper may be gone), else null. */
+	/**
+	 * The jumper if he is still in the level (a cut-away's jumper may be gone), else null. He may be dead: a hard landing
+	 * that kills him posts his LivingDeathEvent first - check {@code isAlive()} (Fable code r1 #9).
+	 */
 	@Nullable
 	public final LivingEntity jumper;
 	@Nullable

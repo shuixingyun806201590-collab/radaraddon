@@ -121,23 +121,18 @@ public final class NpcParachutes {
 			return null;
 		}
 		stack.hurtAndBreak(1, mob, m -> m.broadcastBreakEvent(EquipmentSlot.CHEST));
-		HOOKED.remove(mob.getUUID());
-		ARMED.remove(mob.getUUID());
+		forget(mob.getServer(), mob.getUUID());          // off his cable too, if he was still hooked (Fable code r1 #4)
 		clearTag(mob);
 		return chute;
 	}
 
 	/**
-	 * PC-7 (PL-021 R13): the drop run sets the jump lights round {@code cable} green ({@code go}) or gives them back to
-	 * redstone - a second source or-ed with redstone (JumpLightAuto); loaded lights only, the places as
-	 * StaticLineHooks.light finds them.
+	 * PC-7 (PL-021 R13): the drop run turns the jump lights round {@code cable} green ({@code go}: the ones
+	 * StaticLineHooks.light finds now), or puts out exactly those it lit (loaded or not, Fable code r1 #2) - a second
+	 * source or-ed with redstone (JumpLightAuto).
 	 */
 	public static void greenLight(ServerLevel level, BlockPos cable, boolean go) {
-		for (BlockPos lp : StaticLineHooks.lightsNear(level, cable)) {
-			if (JumpLightAuto.set(level, lp, go)) {
-				JumpLightBlock.refresh(level, lp);
-			}
-		}
+		JumpLightAuto.set(level, cable, go ? StaticLineHooks.lightsNear(level, cable) : java.util.List.of(), go);
 	}
 
 	/** Is NPC {@code id} hooked onto the cable at {@code pos} in {@code dim} (the cable keeps only hooks the server holds). */
@@ -146,10 +141,11 @@ public final class NpcParachutes {
 		return ref != null && ref.dim.equals(dim) && ref.cable.equals(pos);
 	}
 
-	static void clear() {
+	/** The server stops: the tables, and the drop runs' lights (read again from redstone alone, Fable code r1 #1). */
+	static void clear(@Nullable MinecraftServer server) {
 		HOOKED.clear();
 		ARMED.clear();
-		JumpLightAuto.clear();
+		JumpLightAuto.clear(server);
 	}
 
 	// ---- the ticks (the end of each level's tick, after its entities moved) -----------------------------------------
@@ -257,8 +253,11 @@ public final class NpcParachutes {
 			ARMED.put(mob.getUUID(), new StaticLineFall(level.dimension(), mob.getY()));
 			save(mob, NpcJumpRules.PHASE_ARMED, level.dimension(), ref.cable, mob.getY());
 			if (ship != null) {
-				// PL-021 R15: VS stops carrying him with the aircraft; he leaves with its speed at the door
+				// PL-021 R15: VS stops carrying him with the aircraft; he leaves with its speed at the door - if it was
+				// still carrying him (Fable code r1 #7)
 				VsPhysics.clearShipDrag(mob);
+			}
+			if (ship != null && NpcJumpRules.inheritsShipSpeed(now - ref.onShipAt)) {
 				Vec3 sv = VsPhysics.pointVelocity(ship, mob.position()), own = mob.getDeltaMovement();
 				double[] v = NpcJumpRules.exitVelocity(own.x, own.y, own.z, sv.x, sv.y, sv.z);
 				mob.setDeltaMovement(v[0], v[1], v[2]);
@@ -279,7 +278,9 @@ public final class NpcParachutes {
 			clearTag(mob);
 		} else if (act == NpcJumpRules.OPEN) {
 			ARMED.remove(mob.getUUID());
-			pull(mob);
+			if (pull(mob) == null) {
+				ARMED.put(mob.getUUID(), f);               // the seat refused (another mod): again next tick (Fable code r1 #5)
+			}
 		}
 	}
 
@@ -321,7 +322,8 @@ public final class NpcParachutes {
 		StaticLineCableBlockEntity be = sameDim && level.getChunkSource().getChunkNow(cable.getX() >> 4, cable.getZ() >> 4) != null
 				&& level.getBlockEntity(cable) instanceof StaticLineCableBlockEntity c ? c : null;
 		UUID id = mob.getUUID();
-		switch (NpcJumpRules.resume(sameDim ? t.getInt("Phase") : 0, mob.isPassenger(), mob.onGround(), be != null)) {
+		boolean near = be != null && !mob.onGround() && withinLine(level, be, mob);
+		switch (NpcJumpRules.resume(sameDim ? t.getInt("Phase") : 0, mob.isPassenger(), mob.onGround(), be != null, near)) {
 			case NpcJumpRules.RESUME_HOOK -> {
 				HOOKED.put(id, new StaticLineRef(level.dimension(), cable, level.getGameTime()));
 				be.addHook(id, mob.getId());
@@ -332,6 +334,20 @@ public final class NpcParachutes {
 		}
 	}
 
+	/** Is {@code mob} within the line's length of {@code cable}'s run (its frame, as tickHooked measures)? */
+	private static boolean withinLine(ServerLevel level, StaticLineCableBlockEntity cable, LivingEntity mob) {
+		Object ship = VsPhysics.shipAt(level, cable.getBlockPos());
+		if (ship == null && VsPhysics.isShipyardBlock(level, cable.getBlockPos())) {
+			return false;
+		}
+		Vec3 feet = ship == null ? mob.position() : VsPhysics.pointToLocal(ship, mob.position(), false);
+		if (feet == null) {
+			return false;
+		}
+		Vec3 pack = feet.add(0.0, StaticLineHooks.PACK_UP, 0.0);
+		return pack.distanceTo(cable.snapPoint(cable.runFor(mob.getUUID()), pack)) <= StaticLineMath.LINE;
+	}
+
 	private static void armAgain(LivingEntity mob, ServerLevel level, double exitY) {
 		StaticLineFall f = new StaticLineFall(level.dimension(), exitY);
 		f.lastY = mob.getY();
@@ -340,7 +356,7 @@ public final class NpcParachutes {
 
 	@SubscribeEvent
 	public static void onStopping(ServerStoppingEvent e) {
-		clear();
+		clear(e.getServer());
 	}
 
 	// ---- bookkeeping --------------------------------------------------------------------------------------------------

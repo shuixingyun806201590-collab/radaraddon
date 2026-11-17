@@ -359,10 +359,14 @@ public class ParachuteEntity extends Entity implements IEntityAdditionalSpawnDat
 		}
 	}
 
-	/** Server: ground or a VS ship's deck within the probe under the canopy (a ray: ships' blocks are not in the level's). */
+	/**
+	 * Server: ground or a VS ship's deck within the probe under the canopy, or within this tick's sink (a fast early drop
+	 * must not pass through a thin deck in one move, Fable code r1 #6) - a ray: ships' blocks are not in the level's.
+	 */
 	private boolean deckBelow() {
+		double reach = 0.5 + GROUND_PROBE + Math.max(0.0, sink0);
 		return level() instanceof net.minecraft.server.level.ServerLevel sl
-				&& StaticLineHooks.groundBelow(sl, position().add(0.0, 0.5, 0.0), 0.5 + GROUND_PROBE + 0.1) <= 0.5 + GROUND_PROBE;
+				&& StaticLineHooks.groundBelow(sl, position().add(0.0, 0.5, 0.0), reach + 0.1) <= reach;
 	}
 
 	/** An NPC touches down: as {@link #land(Player)} - landed before the eject, his fall reset, a hard landing hurts. */

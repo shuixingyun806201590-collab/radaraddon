@@ -115,6 +115,12 @@ public class StaticLineCableBlockEntity extends BlockEntity {
 		addHook(id, -1);
 	}
 
+	/** PC-7: the hook {@code id} would get on this cable's run now, without hooking him (a jumper read back measured against it). */
+	StaticLineHook runFor(UUID id) {
+		int[] r = run();
+		return new StaticLineHook(id, r[0], r[1]);
+	}
+
 	/** PC-7: hook {@code id} on; {@code entity}: a non-player jumper's entity id for clients to draw his line to (-1: a player). */
 	void addHook(UUID id, int entity) {
 		int[] r = run();

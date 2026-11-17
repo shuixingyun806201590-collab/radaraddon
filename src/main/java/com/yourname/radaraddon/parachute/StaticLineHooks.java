@@ -310,6 +310,7 @@ public final class StaticLineHooks {
 					m.setY(c.getY() + dy);
 					if (level.getBlockState(m).getBlock() instanceof JumpLightBlock) {
 						out.add(m.immutable());
+						JumpLightBlock.refresh(level, m.immutable()); // PC-7: a light left green by no one is put right (Fable code r1 #1)
 					}
 				}
 			}
