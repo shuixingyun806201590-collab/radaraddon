@@ -112,8 +112,13 @@ public class StaticLineCableBlockEntity extends BlockEntity {
 	}
 
 	void addHook(UUID id) {
+		addHook(id, -1);
+	}
+
+	/** PC-7: hook {@code id} on; {@code entity}: a non-player jumper's entity id for clients to draw his line to (-1: a player). */
+	void addHook(UUID id, int entity) {
 		int[] r = run();
-		hooks.put(id, new StaticLineHook(id, r[0], r[1]));
+		hooks.put(id, new StaticLineHook(id, r[0], r[1], entity));
 		sync();
 	}
 
@@ -176,6 +181,9 @@ public class StaticLineCableBlockEntity extends BlockEntity {
 			t.putUUID("Id", h.player);
 			t.putInt("Lo", h.lo);
 			t.putInt("Hi", h.hi);
+			if (h.entity >= 0) {
+				t.putInt("E", h.entity);
+			}
 			hl.add(t);
 		}
 		n.put("Hooks", hl);
@@ -201,7 +209,7 @@ public class StaticLineCableBlockEntity extends BlockEntity {
 			CompoundTag t = (CompoundTag) e;
 			if (t.hasUUID("Id")) {
 				UUID id = t.getUUID("Id");
-				hooks.put(id, new StaticLineHook(id, t.getInt("Lo"), t.getInt("Hi")));
+				hooks.put(id, new StaticLineHook(id, t.getInt("Lo"), t.getInt("Hi"), t.contains("E") ? t.getInt("E") : -1));
 			}
 		}
 		trails.clear();

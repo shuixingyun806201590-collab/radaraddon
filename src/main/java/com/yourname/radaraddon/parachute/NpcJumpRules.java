@@ -1,0 +1,87 @@
+package com.yourname.radaraddon.parachute;
+
+/**
+ * PC-7 (PL-021, the paratrooper NPCs): a non-player jumper's static line, a tick at a time, as numbers - the same rules as
+ * the player's (StaticLineHooks), put together in the same order from the same StaticLineMath functions, so the NPC path
+ * can be tested on the real class. Pure (offline tests through javac). Top-level class.
+ */
+public final class NpcJumpRules {
+	private NpcJumpRules() {}
+
+	/** Hooked: stay hooked, come off the cable, or out of the door - the pack armed. */
+	public static final int KEEP = 0, UNHOOK = 1, ARM = 2;
+	/** Armed: falling free, the arming dropped, or open the pack now. */
+	public static final int FALL = 0, DISARM = 1, OPEN = 2;
+	/** Reload: nothing, hook again, armed again, open at once. */
+	public static final int RESUME_NONE = 0, RESUME_HOOK = 1, RESUME_ARM = 2, RESUME_OPEN = 3;
+	/** The saved phases (Forge persistent data "radaraddon_jump" / "Phase"). */
+	public static final int PHASE_HOOKED = 1, PHASE_ARMED = 2;
+
+	/**
+	 * Ticks a jumper counts as still on the cable's ship after he last stood on it: VS reports the deck contact a tick
+	 * late in a level's tick end (Fable PC-7 card r1 #3, to be shown in game) - a one-tick gap must not unhook him.
+	 */
+	public static final int SHIP_GRACE = 5;
+	/** VS gives a ship's point velocity per second; a tick is a twentieth. */
+	public static final double TICKS_PER_SECOND = 20.0;
+
+	/**
+	 * One tick of a hooked NPC: the pack off or riding - off the cable; StaticLineMath.unhooks - off; StaticLineMath.opens -
+	 * out of the door, the pack armed; else he stays hooked.
+	 */
+	public static int hooked(boolean packWorn, boolean riding, double dist, boolean onGround, int airborne, double belowDeck,
+			boolean canDeploy, boolean onCableShip) {
+		if (!packWorn || riding) {
+			return UNHOOK;
+		}
+		if (StaticLineMath.unhooks(dist, onGround, onCableShip)) {
+			return UNHOOK;
+		}
+		return StaticLineMath.opens(dist, airborne, belowDeck, canDeploy, onCableShip) ? ARM : KEEP;
+	}
+
+	/**
+	 * One tick of an armed NPC: another level, riding (a canopy already), on the ground, in water or lava, or the pack off -
+	 * the arming is dropped; StaticLineMath.opensFree - open now; else he falls on. Not a number: he falls on.
+	 */
+	public static int falling(boolean sameDim, boolean riding, boolean onGround, boolean inFluid, boolean packWorn,
+			double drop, double groundBelow, double speed, boolean canDeploy) {
+		if (!sameDim || riding || onGround || inFluid || !packWorn) {
+			return DISARM;
+		}
+		return StaticLineMath.opensFree(drop, groundBelow, speed, canDeploy) ? OPEN : FALL;
+	}
+
+	/** On the cable's ship: standing on it now, or within SHIP_GRACE ticks of it (never: a negative count). */
+	public static boolean onCableShip(boolean nowOnIt, long ticksSinceOnIt) {
+		return nowOnIt || ticksSinceOnIt >= 0 && ticksSinceOnIt <= SHIP_GRACE;
+	}
+
+	/**
+	 * Out of the door (PL-021 R15): VS stops carrying him, so he takes the aircraft's speed at the door with him - his own
+	 * velocity (blocks a tick) plus the ship's point velocity (blocks a second) in ticks. A non-finite ship value counts 0.
+	 */
+	public static double[] exitVelocity(double ownX, double ownY, double ownZ, double shipX, double shipY, double shipZ) {
+		return new double[] {ownX + perTick(shipX), ownY + perTick(shipY), ownZ + perTick(shipZ)};
+	}
+
+	private static double perTick(double perSecond) {
+		return Double.isFinite(perSecond) ? perSecond / TICKS_PER_SECOND : 0.0;
+	}
+
+	/**
+	 * A jumper read back from a save or a reloaded chunk with a saved phase (PL-021 R11): riding - nothing (vanilla
+	 * brought the canopy back with him); on the ground - hooked with the cable there: hook again, else nothing; in the air
+	 * - armed: armed again (his free fall goes on from the saved exit), hooked: open at once (the hook is lost). Any other
+	 * phase: nothing.
+	 */
+	public static int resume(int phase, boolean riding, boolean onGround, boolean cableThere) {
+		if (phase != PHASE_HOOKED && phase != PHASE_ARMED || riding) {
+			return RESUME_NONE;
+		}
+		if (onGround) {
+			return phase == PHASE_HOOKED && cableThere ? RESUME_HOOK : RESUME_NONE;
+		}
+		return phase == PHASE_ARMED ? RESUME_ARM : RESUME_OPEN;
+	}
+}

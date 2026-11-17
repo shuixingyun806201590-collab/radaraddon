@@ -15,7 +15,7 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix3f;
@@ -62,7 +62,7 @@ public final class StaticLineCableRenderer implements BlockEntityRenderer<Static
 		Matrix4f m = ms.last().pose();
 		Matrix3f nm = ms.last().normal();
 		for (StaticLineHook h : be.hooks()) {
-			Player p = level.getPlayerByUUID(h.player);
+			LivingEntity p = jumper(level, h);
 			if (p == null || p.isPassenger()) {
 				continue;
 			}
@@ -133,7 +133,18 @@ public final class StaticLineCableRenderer implements BlockEntityRenderer<Static
 	}
 
 	/** The top of a player's pack, behind the left shoulder (world, this frame). */
-	static Vec3 packTop(Player p, float pt) {
+	/**
+	 * PC-7: the hooked jumper - a player by UUID; an NPC by the entity id the cable synced, checked against the UUID (an id
+	 * is not his after a reload).
+	 */
+	static LivingEntity jumper(Level level, StaticLineHook h) {
+		if (h.entity < 0) {
+			return level.getPlayerByUUID(h.player);
+		}
+		return level.getEntity(h.entity) instanceof LivingEntity l && h.player.equals(l.getUUID()) ? l : null;
+	}
+
+	static Vec3 packTop(LivingEntity p, float pt) {
 		double b = Math.toRadians(Mth.rotLerp(pt, p.yBodyRotO, p.yBodyRot));
 		Vec3 feet = p.getPosition(pt);
 		double fx = -Math.sin(b), fz = Math.cos(b), lx = Math.cos(b), lz = Math.sin(b);

@@ -23,6 +23,8 @@ public final class StaticLineRef {
 	public long lightScan = Long.MIN_VALUE / 2;
 	public int lastCmd = Integer.MIN_VALUE;
 	public long lastCmdAt;
+	/** PC-7, an NPC's: the last game tick he stood on the cable's ship (NpcJumpRules.onCableShip). */
+	public long onShipAt = Long.MIN_VALUE / 2;
 
 	public StaticLineRef(ResourceKey<Level> dim, BlockPos cable, long hookedAt) {
 		this.dim = dim;

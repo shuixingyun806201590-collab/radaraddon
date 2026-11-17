@@ -2,7 +2,7 @@ package com.yourname.radaraddon.parachute;
 
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 
 import javax.annotation.Nullable;
@@ -15,8 +15,8 @@ import javax.annotation.Nullable;
 public final class ParachutePacks {
 	private ParachutePacks() {}
 
-	/** A round pack (降落伞包) in the chest slot. */
-	public static boolean worn(Player p) {
+	/** A round pack (降落伞包) in the chest slot - a player's or an NPC's (PC-7). */
+	public static boolean worn(LivingEntity p) {
 		ItemStack s = p.getItemBySlot(EquipmentSlot.CHEST);
 		return s.getItem() instanceof ParachuteItem item && item.kind() == ParachuteEntity.ROUND;
 	}

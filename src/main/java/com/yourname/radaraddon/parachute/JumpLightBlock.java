@@ -73,7 +73,25 @@ public class JumpLightBlock extends Block {
 		if (level.isClientSide() || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
 			return;
 		}
-		boolean on = level.hasNeighborSignal(pos);
+		boolean on = level.hasNeighborSignal(pos) || JumpLightAuto.on(level, pos);
+		if (on != state.getValue(GO)) {
+			level.setBlock(pos, state.setValue(GO, on), Block.UPDATE_CLIENTS);
+		}
+	}
+
+	/**
+	 * PC-7 (PL-021 R13): show green while redstone or a drop run's own switch (JumpLightAuto) says so - the same rule as
+	 * {@link #neighborChanged}, for when the run's switch changes. Server, live level, a loaded light only.
+	 */
+	public static void refresh(Level level, BlockPos pos) {
+		if (level.isClientSide() || !VS2ReflectionHelper.isLiveMinecraftLevel(level) || !level.isLoaded(pos)) {
+			return;
+		}
+		BlockState state = level.getBlockState(pos);
+		if (!(state.getBlock() instanceof JumpLightBlock)) {
+			return;
+		}
+		boolean on = level.hasNeighborSignal(pos) || JumpLightAuto.on(level, pos);
 		if (on != state.getValue(GO)) {
 			level.setBlock(pos, state.setValue(GO, on), Block.UPDATE_CLIENTS);
 		}
