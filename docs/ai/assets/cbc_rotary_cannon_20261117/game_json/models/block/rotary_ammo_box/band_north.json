@@ -1,0 +1,32 @@
+{
+ "textures": {
+  "particle": "radaraddon:block/rotary_ammo_box/side",
+  "band": "radaraddon:block/rotary_ammo_box/band"
+ },
+ "elements": [
+  {
+   "from": [
+    0.0,
+    8.0,
+    -0.016
+   ],
+   "to": [
+    16.0,
+    14.0,
+    0.0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0,
+      0,
+      16,
+      6
+     ],
+     "texture": "#band",
+     "cullface": "north"
+    }
+   }
+  }
+ ]
+}

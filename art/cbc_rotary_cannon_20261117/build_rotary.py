@@ -53,7 +53,8 @@ PAL = {'armor': ('#aab5c0', '#d5dce1', '#697987'), 'iron': ('#465461', '#70818d'
        'ammo': ('#4f5a3a', '#727e55', '#313823'), 'stencil': ('#4f5a3a', '#727e55', '#313823'),
        'crate_side': ('#5d6c46', '#7a8a5c', '#45512f'), 'crate_top': ('#66764d', '#85956a', '#4c5838'),
        'crate_bottom': ('#4a5636', '#5d6c46', '#3a442a'), 'crate_rim': ('#8c9aa4', '#c2ccd2', '#5d6b75'),
-       'crate_port': ('#1b2229', '#5d6b75', '#0d1216')}
+       'crate_port': ('#1b2229', '#5d6b75', '#0d1216'), 'crate_band': ('#454c15', '#6a7046', '#303509'),
+       'crate_skid': ('#303509', '#50562a', '#282d06'), 'crate_bracket': ('#5c6037', '#6a7046', '#282d06')}
 
 
 def px(c):
@@ -65,16 +66,74 @@ def mix(a, b, t):
 
 
 NOVAR = ('barrel', 'bore', 'brass', 'tip', 'link', 'lamp', 'lamp_lit', 'dial', 'tracer', 'flash', 'hole', 'stencil',
-         'crate_side', 'crate_top', 'crate_bottom', 'crate_rim', 'crate_port')
+         'crate_side', 'crate_top', 'crate_bottom', 'crate_rim', 'crate_port', 'crate_band', 'crate_skid', 'crate_bracket')
 PANELLED = ('cast', 'armor', 'hatch', 'ammo')
 
 
-CRATE_STYLE = os.environ.get('ROT_CRATE_STYLE', 'C')
+CRATE_STYLE = os.environ.get('ROT_CRATE_STYLE', 'D')
 # Colours sampled from CBC's own autocannon ammo container (5.8.2 textures): warm olive steps + brass. Green/yellow only.
 CP = {'d0': (40, 45, 6), 'd1': (48, 53, 9), 'd2': (55, 62, 13), 'd3': (64, 71, 22), 'd4': (69, 76, 21), 'm1': (80, 86, 42),
       'm2': (92, 96, 55), 'm3': (98, 102, 62), 'm4': (106, 112, 70), 'b0': (161, 122, 46), 'b1': (193, 149, 62), 'b2': (211, 172, 74),
       'b3': (234, 206, 103)}
-RIM_PX = {'A': 2, 'B': 3, 'C': 3}
+RIM_PX = {'A': 2, 'B': 3, 'C': 3, 'D': 2}
+
+
+def paint_crate_d(style, w, h, P):
+    """D (user 11-17 "主要是方块可组成多方块"): the GROUP reads as one big ammo crate. Faces are quiet and seamless;
+    lid seam + yellow band (top layer), skid (bottom layer), frame (outer edges) and corner plates (outer corners) are
+    multipart overlays that only appear at the group's boundary, so 1 block and 2x2x2 both look like a single crate."""
+    im = Image.new('RGBA', (w, h), P['d4'])
+    d = ImageDraw.Draw(im)
+    L = lambda x0, y0, x1, y1, k: d.line((x0, y0, x1, y1), fill=P[k])
+    if style == 'crate_side':
+        for x in (3, 11):                                   # faint plank joints, period 8: same rhythm across blocks
+            L(x, 0, x, h - 1, 'd2')
+            L(x + 1, 0, x + 1, h - 1, 'm1')
+    elif style == 'crate_top':
+        im = Image.new('RGBA', (w, h), P['m1'])             # lid: one step lighter than the walls
+        d = ImageDraw.Draw(im)
+        for y in (3, 11):
+            d.line((0, y, w - 1, y), fill=P['m3'])
+            d.line((0, y + 1, w - 1, y + 1), fill=P['d4'])
+    elif style == 'crate_bottom':
+        im = Image.new('RGBA', (w, h), P['d1'])
+    elif style == 'crate_rim':                              # 2 px frame: lit bead outside, shadow inside
+        im = Image.new('RGBA', (w, h), P['m2'])
+        d = ImageDraw.Draw(im)
+        for i, k in enumerate(['m4', 'd1']):
+            L(i, 2, i, h - 3, k)
+            L(0, i, w - 1, i, k)
+        for i, k in enumerate(['d2', 'd0']):
+            L(w - 2 + i, 2, w - 2 + i, h - 3, k)
+            L(0, h - 2 + i, w - 1, h - 2 + i, k)
+    elif style == 'crate_band':                             # rows 0-1 lid seam, rows 2-5 yellow band with its shadow
+        im = Image.new('RGBA', (w, h), P['d4'])
+        d = ImageDraw.Draw(im)
+        for y, k in enumerate(['d0', 'm2', 'b3', 'b2', 'b0', 'd2']):
+            L(0, y, w - 1, y, k)
+    elif style == 'crate_skid':                             # bottom skid: lit top lip, dark body
+        im = Image.new('RGBA', (w, h), P['d1'])
+        d = ImageDraw.Draw(im)
+        for y, k in enumerate(['m1', 'd2', 'd1']):
+            L(0, y, w - 1, y, k)
+    elif style == 'crate_bracket':                          # 4x4 corner plate with a rivet
+        im = Image.new('RGBA', (w, h), P['m2'])
+        d = ImageDraw.Draw(im)
+        L(0, 0, w - 1, 0, 'm4')
+        L(0, 0, 0, h - 1, 'm4')
+        L(0, h - 1, w - 1, h - 1, 'd0')
+        L(w - 1, 0, w - 1, h - 1, 'd0')
+        d.rectangle((w // 2 - 1, h // 2 - 1, w // 2, h // 2), fill=P['m4'])
+        d.point((w // 2, h // 2), fill=P['d1'])
+    elif style == 'crate_port':
+        im = Image.new('RGBA', (w, h), (0, 0, 0, 0))
+        d = ImageDraw.Draw(im)
+        d.rectangle((3, 3, w - 4, h - 4), fill=P['b2'])
+        L(3, 3, w - 4, 3, 'b3')
+        L(3, h - 4, w - 4, h - 4, 'b0')
+        d.rectangle((4, 4, w - 5, h - 5), fill=P['d0'])
+        L(4, h - 5, w - 5, h - 5, 'd2')
+    return im
 
 
 def paint_crate(style, w, h, c, hi, lo, contact):
@@ -118,6 +177,8 @@ def paint_crate(style, w, h, c, hi, lo, contact):
                 d2.point((gx + 1, gy + 1), fill=P['b0'])
         return im2
 
+    if st == 'D':
+        return paint_crate_d(style, w, h, P)
     if style == 'crate_side':
         if st == 'B':
             planks(True)
@@ -601,7 +662,7 @@ CRATE_PORT = (-2, 0, 1)              # the box of the group that feeds (top face
 LINK_RANGE = 3                       # proposal: a box group links to a rotary cannon whose mount is within 3 blocks of any member
 
 
-CRATE_STYLES = ('crate_side', 'crate_top', 'crate_bottom', 'crate_rim', 'crate_port')
+CRATE_STYLES = ('crate_side', 'crate_top', 'crate_bottom', 'crate_rim', 'crate_port', 'crate_band', 'crate_skid', 'crate_bracket')
 OVER = .002                          # overlay lift above the face (game JSON: 0.032 units)
 DIRS = {'north': (2, -1), 'south': (2, 1), 'west': (0, -1), 'east': (0, 1), 'down': (1, -1), 'up': (1, 1)}
 # Face-relative side (as seen from outside, texture u right / v down) of each in-plane world direction.
@@ -627,6 +688,29 @@ def crate_parts():
             lo[ax], hi[ax] = (1., 1. + OVER) if sg > 0 else (-OVER, 0.)
             lo[eax], hi[eax] = (1 - RIM, 1.) if esg > 0 else (0., RIM)
             out.append((f'rim_{face}_{edge}', {face: 'false', edge: 'false'}, tuple(lo), tuple(hi), face, 'crate_rim', SIDE_UV[side]))
+    if CRATE_STYLE == 'D':
+        sides = ('north', 'south', 'east', 'west')
+        for face in sides:
+            ax, sg = DIRS[face]
+            for name, cond, y0, y1, tex, uv in [('band', {'up': 'false'}, 1 - (r + 6) / 16, 1 - r / 16, 'crate_band', (0, 0, 16, 6)),
+                                                 ('skid', {'down': 'false'}, r / 16, (r + 3) / 16, 'crate_skid', (0, 0, 16, 3))]:
+                lo, hi = [0., y0, 0.], [1., y1, 1.]
+                lo[ax], hi[ax] = (1., 1. + OVER / 2) if sg > 0 else (-OVER / 2, 0.)   # under the frame strips
+                out.append((f'{name}_{face}', {face: 'false', **cond}, tuple(lo), tuple(hi), face, tex, uv))
+        q = 4 / 16
+        for face, (ax, sg) in DIRS.items():
+            edges = list(FACE_SIDE[face])
+            for i, e1 in enumerate(edges):
+                for e2 in edges[i + 1:]:
+                    a1, s1 = DIRS[e1]
+                    a2, s2 = DIRS[e2]
+                    if a1 == a2:
+                        continue
+                    lo, hi = [0., 0., 0.], [1., 1., 1.]
+                    lo[ax], hi[ax] = (1. + OVER, 1. + 2 * OVER) if sg > 0 else (-2 * OVER, -OVER)
+                    for aa, ss in ((a1, s1), (a2, s2)):
+                        lo[aa], hi[aa] = (1 - q, 1.) if ss > 0 else (0., q)
+                    out.append((f'corner_{face}_{e1}_{e2}', {face: 'false', e1: 'false', e2: 'false'}, tuple(lo), tuple(hi), face, 'crate_bracket', (0, 0, 16, 16)))
     out.append(('port', {'port': 'true'}, (0, 1., 0), (1, 1. + 1.5 * OVER, 1), 'up', 'crate_port', (0, 0, 16, 16)))
     out.append(('port_roller', {'port': 'true'}, (.30, .97, .44), (.70, 1.03, .56), 'all', 'crate_rim', (0, 0, 16, 2)))
     return out
@@ -682,7 +766,7 @@ def export_crate_json(m):
     for d_ in (tex_dir, mod_dir, root / 'blockstates'):
         d_.mkdir(parents=True, exist_ok=True)
     tiles = crate_tiles(m)
-    names = {'crate_side': 'side', 'crate_top': 'top', 'crate_bottom': 'bottom', 'crate_rim': 'rim', 'crate_port': 'port'}
+    names = {k: k.replace('crate_', '') for k in CRATE_STYLES}
     for st, (u, v, _, _) in tiles.items():
         m.atlas.image.crop((u, v, u + 16, v + 16)).save(tex_dir / (names[st] + '.png'))
     ref = lambda n: 'radaraddon:block/rotary_ammo_box/' + n
@@ -696,7 +780,7 @@ def export_crate_json(m):
                      'elements': [{'from': frm, 'to': to, 'faces': faces}]}
         else:
             fs = list(DIRS) if face == 'all' else [face]
-            key = 'port' if tex == 'crate_port' else 'rim'
+            key = names[tex]
             faces = {f: {'uv': list(uv), 'texture': '#' + key} for f in fs}
             if face != 'all':
                 faces[face]['cullface'] = face
