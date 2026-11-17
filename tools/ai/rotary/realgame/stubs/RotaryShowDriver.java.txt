@@ -31,9 +31,12 @@ public final class RotaryShowDriver {
 		if (e.phase != TickEvent.Phase.END || RotaryShowState.start >= 0) return;
 		MinecraftServer srv = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
 		ServerLevel sl = srv.overworld();
-		if (sl.players().isEmpty() || ++serverTicks < 60) return;
+		sl.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, srv);   // no slimes wandering through the shots
+		if (sl.players().isEmpty()) return;
 		ServerPlayer p = sl.players().get(0);
-		p.setGameMode(GameType.SPECTATOR);
+		if (p.gameMode.getGameModeForPlayer() != GameType.SPECTATOR) p.setGameMode(GameType.SPECTATOR);   // camera holds the first pose
+		if (++serverTicks < 200) return;                                        // let the client mesh the chunks first
+		for (net.minecraft.world.entity.Entity en : sl.getAllEntities()) if (!(en instanceof ServerPlayer)) en.discard();
 		sl.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, srv);
 		sl.setDayTime(5000);
 		sl.setWeatherParameters(6000, 0, false, false);
@@ -57,7 +60,7 @@ public final class RotaryShowDriver {
 		place(sl, cube(8, 0, 6, 3, 2, 2), new BlockPos(10, G + 1, 6));
 		RotaryShowState.mount = mount;
 		RotaryShowState.port = port;
-		RotaryShowState.start = sl.getGameTime();
+		RotaryShowState.start = sl.getGameTime() + 10;            // t = 0 half a second after the blocks are placed (client has them)
 		com.mojang.logging.LogUtils.getLogger().info("[ROT-show] scene built at tick {}", RotaryShowState.start);
 	}
 
@@ -95,15 +98,18 @@ public final class RotaryShowDriver {
 
 	@SubscribeEvent
 	public static void frame(TickEvent.RenderTickEvent e) {
-		if (e.phase != TickEvent.Phase.START || RotaryShowState.start < 0) return;
+		if (e.phase != TickEvent.Phase.START) return;
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.player == null || mc.level == null) return;
-		double t = (mc.level.getGameTime() - RotaryShowState.start + e.renderTickTime) / 20.0;
+		// Before the scene is built, hold the camera at the first shot's pose: if it only jumps there when recording starts, the
+		// chunk visibility graph is still the one from the spawn view and far chunks pop in for half a second (ragged horizon).
+		double t = RotaryShowState.start < 0 ? 0 : (mc.level.getGameTime() - RotaryShowState.start + e.renderTickTime) / 20.0;
 		if (t > RotaryShowState.LENGTH + 1) {
 			mc.stop();
 			return;
 		}
 		mc.options.hideGui = true;
+		syncMount(mc, t);
 		double[] k = SHOTS[SHOTS.length - 1];
 		for (double[] c : SHOTS) if (t < c[1]) { k = c; break; }
 		double u = Math.max(0, Math.min(1, (t - k[0]) / (k[1] - k[0])));
@@ -127,6 +133,38 @@ public final class RotaryShowDriver {
 		p.setYHeadRot(yaw);
 		p.yHeadRotO = yaw;
 		p.setDeltaMovement(Vec3.ZERO);
+	}
+
+	static java.lang.reflect.Field[] mountFields;
+
+	/** The CBC mount is not assembled here, so its turntable and yoke would stay facing north while the showcase gun yaws
+	 * through them.  Drive the client mount's yaw/pitch with the same timeline (the CBC renderer turns the yoke by YP(-yaw) and
+	 * the axle by XP(-pitch) for a mount that is not upside down, the gun by YP(+yaw)/XP(+pitch), hence the minus signs). */
+	static void syncMount(Minecraft mc, double t) {
+		if (RotaryShowState.mount == null) return;
+		net.minecraft.world.level.block.entity.BlockEntity be = mc.level.getBlockEntity(RotaryShowState.mount);
+		if (be == null) return;
+		try {
+			if (mountFields == null) {
+				Class<?> c = be.getClass();
+				while (c != null && !c.getSimpleName().equals("CannonMountBlockEntity")) c = c.getSuperclass();
+				if (c == null) return;
+				mountFields = new java.lang.reflect.Field[4];
+				String[] names = {"cannonYaw", "prevYaw", "cannonPitch", "prevPitch"};
+				for (int i = 0; i < 4; i++) {
+					mountFields[i] = c.getDeclaredField(names[i]);
+					mountFields[i].setAccessible(true);
+				}
+			}
+			RotaryShowTimeline s = RotaryShowTimeline.at(t);
+			mountFields[0].setFloat(be, (float) -s.yaw);
+			mountFields[1].setFloat(be, (float) -s.yaw);
+			mountFields[2].setFloat(be, (float) -s.pitch);
+			mountFields[3].setFloat(be, (float) -s.pitch);
+		} catch (ReflectiveOperationException ex) {
+			com.mojang.logging.LogUtils.getLogger().error("[ROT-show] cannot drive the CBC mount", ex);
+			RotaryShowState.mount = null;
+		}
 	}
 
 	static double lerp(double a, double b, double u) {
