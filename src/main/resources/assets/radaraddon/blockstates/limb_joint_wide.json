@@ -1,0 +1,19 @@
+{
+ "variants": {
+  "facing=south": {
+   "model": "radaraddon:block/limb_joint_wide"
+  },
+  "facing=west": {
+   "model": "radaraddon:block/limb_joint_wide",
+   "y": 90
+  },
+  "facing=north": {
+   "model": "radaraddon:block/limb_joint_wide",
+   "y": 180
+  },
+  "facing=east": {
+   "model": "radaraddon:block/limb_joint_wide",
+   "y": 270
+  }
+ }
+}

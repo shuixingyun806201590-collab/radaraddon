@@ -103,11 +103,14 @@ public final class LimbLegControl {
 
 	/**
 	 * R3: where the foot stands out from under the hip, in the walk frame {forward, right} (blocks): along the leg's
-	 * facing turned by the hip yaw as the targets turn it ({@code ramp}); not scaled by the ramp (it stands out standing too).
+	 * facing turned by the hip yaw as the targets turn it ({@code ramp}) - R3e: as far as it turns with the hip
+	 * ({@link LimbGait#TURN_OUT_FREE} of the leg's size), the rest along the facing (the turn's path runs through it,
+	 * LimbGait#turnAbout); not scaled by the ramp (it stands out standing too).
 	 */
-	public static double[] outAt(LimbGaitParams g, double ramp) {
-		double a = Math.toRadians(g.yaw * ramp), o = (g.dir < 0 ? -1.0 : 1.0) * (Double.isFinite(g.out) ? g.out : 0.0);
-		return new double[] {o * Math.cos(a), o * Math.sin(a)};
+	public static double[] outAt(LimbGaitParams g, double ramp, LimbLeg leg) {
+		double s = g.dir < 0 ? -1.0 : 1.0, out = Double.isFinite(g.out) ? g.out : 0.0, a = Math.toRadians(g.yaw * ramp);
+		double free = leg == null ? out : Math.min(out, LimbGait.TURN_OUT_FREE * leg.size()), far = out - free;
+		return new double[] {s * (far + free * Math.cos(a)), s * free * Math.sin(a)};
 	}
 
 	public static double[] landing(LimbGaitParams g) {

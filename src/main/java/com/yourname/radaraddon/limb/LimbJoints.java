@@ -52,6 +52,13 @@ public final class LimbJoints {
 
 	private LimbJoints() {}
 
+	/** R3e: a fresh table for these hinges at rest, each joint limited as its hinge (LimbKinematics#pitchLimit). */
+	public static CraneRigServo fresh(int[][] hinges) {
+		CraneRigServo s = fresh(hinges.length);
+		limit(s, hinges);
+		return s;
+	}
+
 	/** A fresh table for {@code joints} joints at rest, with the joint limits. */
 	public static CraneRigServo fresh(int joints) {
 		int[] kinds = new int[2 * joints];
@@ -64,8 +71,14 @@ public final class LimbJoints {
 
 	/** Joint limits on every row (pitch ±PITCH_MAX, yaw ±YAW_MAX). */
 	public static void limit(CraneRigServo s) {
+		limit(s, null);
+	}
+
+	/** R3e: as {@link #limit(CraneRigServo)}, a wide-angle joint's pitch ±PITCH_WIDE ({@code hinges} null: none wide). */
+	public static void limit(CraneRigServo s, int[][] hinges) {
 		for (int i = 0; i < s.size(); i++) {
-			double lim = i % 2 == 0 ? LimbKinematics.PITCH_MAX : LimbKinematics.YAW_MAX;
+			int j = i / 2;
+			double lim = i % 2 == 0 ? LimbKinematics.pitchLimit(hinges != null && j < hinges.length ? hinges[j] : null) : LimbKinematics.YAW_MAX;
 			s.setLimits(i, -lim, lim);
 		}
 	}

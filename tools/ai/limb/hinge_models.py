@@ -19,6 +19,9 @@ SIZES = (1, 2, 3, 5)
 TEX = {"body": "create:block/industrial_iron_block", "hub": "create:block/brass_block", "axle": "create:block/railway_casing",
        "plate": "create:block/andesite_casing"}
 FACING_Y = {"south": 0, "west": 90, "north": 180, "east": 270}
+# R3e (LIMB-3): the wide-angle joint - the 1x1 hinge's shape, copper hubs (placeholder; its own look: LIMB-4)
+WIDE_ID = "limb_joint_wide"
+WIDE_TEX = dict(TEX, hub="create:block/copper_casing")
 
 
 def block_id(n):
@@ -167,8 +170,8 @@ def item_local(n):
     return local
 
 
-def model(elements, parent="block/block"):
-    return {"parent": parent, "textures": dict(TEX, particle=TEX["body"]), "elements": elements}
+def model(elements, parent="block/block", tex=TEX):
+    return {"parent": parent, "textures": dict(tex, particle=tex["body"]), "elements": elements}
 
 
 def files():
@@ -198,6 +201,20 @@ def files():
                                        "properties": {"cell": "0"}})
         out[f"data/radaraddon/loot_tables/blocks/{bid}.json"] = {"type": "minecraft:block", "pools": [pool],
                                                                   "random_sequence": f"radaraddon:blocks/{bid}"}
+    # R3e: the wide-angle joint (one cell, as the 1x1 hinge)
+    tag.append(f"radaraddon:{WIDE_ID}")
+    out[f"assets/radaraddon/models/block/{WIDE_ID}.json"] = model(mesh(cell_local(1, 0), 1), tex=WIDE_TEX)
+    variants = {}
+    for facing, y in FACING_Y.items():
+        v = {"model": f"radaraddon:block/{WIDE_ID}"}
+        if y:
+            v["y"] = y
+        variants[f"facing={facing}"] = v
+    out[f"assets/radaraddon/blockstates/{WIDE_ID}.json"] = {"variants": variants}
+    out[f"assets/radaraddon/models/item/{WIDE_ID}.json"] = {"parent": f"radaraddon:block/{WIDE_ID}"}
+    out[f"data/radaraddon/loot_tables/blocks/{WIDE_ID}.json"] = {"type": "minecraft:block", "pools": [
+        {"rolls": 1.0, "bonus_rolls": 0.0, "entries": [{"type": "minecraft:item", "name": f"radaraddon:{WIDE_ID}"}],
+         "conditions": [{"condition": "minecraft:survives_explosion"}]}], "random_sequence": f"radaraddon:blocks/{WIDE_ID}"}
     return out, tag
 
 

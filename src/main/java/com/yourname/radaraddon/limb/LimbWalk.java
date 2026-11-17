@@ -294,7 +294,7 @@ public final class LimbWalk {
 			}
 			double h = b.heightNow();
 			lo = Math.max(lo, LimbAdapt.hMin(l) + LimbPose.CROUCH_MARGIN - h);
-			hi = Math.min(hi, LimbAdapt.REACH * l.length() - h);
+			hi = Math.min(hi, LimbAdapt.reachMax(l) - h);
 		}
 		double[] p = LimbPose.jumpPlanOf(LimbPose.jumpPlan(rise, lo, hi));
 		if (p == null) {
