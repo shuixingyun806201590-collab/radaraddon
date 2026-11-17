@@ -42,4 +42,5 @@
 - `结构部件发黑 光照体积 glTexSubImage3D GPULightVolume 吊机部件 机械肢`→[Flywheel 光盒变大](lessons/flywheel-light-volume-grow.md)；容器真机已验
 - `多格方块 连带拆除 onRemove VS建船丢方块 PushReaction.BLOCK Create拒搬`→[多格方块](lessons/multiblock-cube-moves.md)；容器真机已验
 - `步行机 四足 脚掌 有效质量 横滚振荡 起身抛起 后空翻 爬行晃 VsFootInducer`→[步行机脚掌](lessons/walker-foot-contact.md)；容器真机已验
+- `步行机 爬坡 下坡 台阶 原木 森林 落脚点 棱边 膝关节限位 三段腿 抬腿擦地 转向松开多转 LimbAdapt`→[步行机地形/转向](lessons/walker-terrain.md)；容器真机已验
 - Krunch：[计数](tech/TK-ACM-native-lifetime.md)/[快照](lessons/vs-krunch-voxel-remove.md)/[互卡](lessons/vs-collision-budget.md)；待验

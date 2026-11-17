@@ -54,6 +54,8 @@ public final class LimbGait {
 	public static final double DUTY_FAST = 0.5, Q_SLOW = 0.2, Q_FAST = 0.35;
 	/** Share of the swing at lift-off / at landing the foot stands still in the ground's frame (only rises / sinks). */
 	public static final double HOLD = 0.12, HOLD_LAND = 0.2;
+	/** R2: the swing's lift profile, sin<sup>p</sup>(π·s): plain, over an obstacle (LimbAdapt#lift). */
+	public static final double LIFT_POWER = 2.0, LIFT_POWER_OBSTACLE = 1.0;
 	/**
 	 * Longest stride (share of the leg) a fast walk takes (offline at 0.4: the body pitched 7–9° on the diagonal pair and
 	 * the feet slipped 9–12 m/s at the top speed; 0.3: 2.8°, 2.2 m/s).
@@ -61,12 +63,18 @@ public final class LimbGait {
 	public static final double STRIDE_MAX = 0.3;
 	/** Extra lift (share of LIFT) a fully fast trot takes: more clearance for the swinging feet. */
 	public static final double LIFT_FAST = 0.5;
-	/** Most a joint target may move in one tick (degrees): the servo does 180°/s = 9 per tick, kept a tenth below. */
-	public static final double JOINT_TICK_MAX = 8.1;
+	/** Most a joint target may move in one tick (degrees): WALK_SPEED / 20 per tick, kept a tenth below. */
+	public static final double JOINT_TICK_MAX = 0.9 * LimbJoints.SPEED_MAX / 20.0;
+	/**
+	 * R2: the most a walk speeds up / slows down (m/s²): the stride grows over {@link #rampTicks} - at least a cycle, longer
+	 * when fast (offline at 5 m/s: grown over one 0.72 s cycle the body pitched 12° and yawed 8° and overshot to 7 m/s;
+	 * steady at 5 m/s it rode within 1°).
+	 */
+	public static final double ACCEL = 1.5;
 	/** Ticks a walk waits after the legs could stand (the body stops bouncing). */
 	public static final int SETTLE_TICKS = 20;
 	/** Joint speeds (deg/s): standing / settling, walking. */
-	public static final double STAND_SPEED = 20.0, WALK_SPEED = 180.0;
+	public static final double STAND_SPEED = 20.0, WALK_SPEED = LimbJoints.SPEED_MAX;
 
 	private LimbGait() {}
 
@@ -111,27 +119,56 @@ public final class LimbGait {
 
 	/** As {@link #foot(int, double, double, double, double)} at this duty. */
 	public static double[] foot(int pattern, double duty, double c, double stride, double lift, double height) {
-		if (pattern == STAND || pattern == OFF || !(stride > 0.0)) {
+		return foot(pattern, duty, c, stride, lift, height, Double.NaN);
+	}
+
+	/**
+	 * R2: as above; a swing comes down from {@code heightFrom} (NaN = height) to {@code height} (uneven ground), the change
+	 * eased over the swing. A negative stride runs the foot the other way (a leg turning the body).
+	 */
+	public static double[] foot(int pattern, double duty, double c, double stride, double lift, double height, double heightFrom) {
+		return foot(pattern, duty, c, stride, lift, height, heightFrom, LIFT_POWER);
+	}
+
+	/**
+	 * R2: as above; the swing's lift profile sin<sup>{@code power}</sup>(π·s) ({@link #LIFT_POWER}: the plain swing;
+	 * {@link #LIFT_POWER_OBSTACLE}: over an obstacle the foot rises sooner and comes down later - up first, then across).
+	 */
+	public static double[] foot(int pattern, double duty, double c, double stride, double lift, double height, double heightFrom, double power) {
+		return foot(pattern, duty, c, stride, lift, height, heightFrom, power, 0.0, 0.0);
+	}
+
+	/**
+	 * R2: as above, the foothold moved {@code shift} along the foot's path (blocks, + forward; LimbAdapt#foothold): the
+	 * stance runs from stride / 2 + shift to −stride / 2 + shift, the swing comes from where the last stance left it
+	 * ({@code shiftFrom}).
+	 */
+	public static double[] foot(int pattern, double duty, double c, double stride, double lift, double height, double heightFrom, double power,
+			double shift, double shiftFrom) {
+		if (pattern == STAND || pattern == OFF || !(Math.abs(stride) > 0.0)) {
 			return new double[] {0.0, -height};
 		}
+		double sh = Double.isFinite(shift) ? shift : 0.0, shFrom = Double.isFinite(shiftFrom) ? shiftFrom : sh;
 		double t = c - Math.floor(c);
 		if (t < duty) {
-			return new double[] {stride * (0.5 - t / duty), -height};
+			return new double[] {stride * (0.5 - t / duty) + sh, -height};
 		}
-		double s = (t - duty) / (1.0 - duty), up = Math.sin(Math.PI * s);
+		double s = (t - duty) / (1.0 - duty), up = Math.pow(Math.max(0.0, Math.sin(Math.PI * s)), 0.5 * (power > 0.0 ? power : LIFT_POWER));
+		double from = Double.isFinite(heightFrom) ? heightFrom : height, ease = s * s * (3.0 - 2.0 * s);
+		double base = from + (height - from) * ease;
 		// m: the stance velocity per unit of swing. First HOLD / last HOLD_LAND of the swing: the foot keeps the stance
 		// velocity (still in the ground's frame: straight up / down); between them a Hermite curve with those end slopes
 		double m = -stride * (1.0 - duty) / duty, x;
 		if (s < HOLD) {
-			x = -0.5 * stride + m * s;
+			x = -0.5 * stride + shFrom + m * s;
 		} else if (s > 1.0 - HOLD_LAND) {
-			x = 0.5 * stride + m * (s - 1.0);
+			x = 0.5 * stride + sh + m * (s - 1.0);
 		} else {
 			double w = 1.0 - HOLD - HOLD_LAND, u = (s - HOLD) / w, u2 = u * u, u3 = u2 * u;
-			double p0 = -0.5 * stride + m * HOLD, p1 = 0.5 * stride - m * HOLD_LAND;
+			double p0 = -0.5 * stride + shFrom + m * HOLD, p1 = 0.5 * stride + sh - m * HOLD_LAND;
 			x = (2 * u3 - 3 * u2 + 1) * p0 + (u3 - 2 * u2 + u) * m * w + (-2 * u3 + 3 * u2) * p1 + (u3 - u2) * m * w;
 		}
-		return new double[] {x, -height + lift * up * up};
+		return new double[] {x, -base + lift * up * up};
 	}
 
 	/**
@@ -154,19 +191,24 @@ public final class LimbGait {
 		return new double[] {l1 * Math.cos(a) + l2 * Math.cos(b), l1 * Math.sin(a) + l2 * Math.sin(b)};
 	}
 
-	/** Stride / lift scale: up over the first cycle, down over the cycle after the stop (negative = not stopping). */
-	public static double ramp(double ticks, double stopTicks, double cycleTicks) {
-		if (!(Double.isFinite(cycleTicks) && cycleTicks > 0)) {
+	/** Stride / lift scale: up over {@code rampTicks} after the start, down over as long after the stop (negative = not stopping). */
+	public static double ramp(double ticks, double stopTicks, double rampTicks) {
+		if (!(Double.isFinite(rampTicks) && rampTicks > 0)) {
 			return 0.0;
 		}
-		double up = Math.min(1.0, Math.max(0.0, ticks) / cycleTicks);
-		double down = stopTicks < 0 ? 1.0 : Math.max(0.0, 1.0 - stopTicks / cycleTicks);
+		double up = Math.min(1.0, Math.max(0.0, ticks) / rampTicks);
+		double down = stopTicks < 0 ? 1.0 : Math.max(0.0, 1.0 - stopTicks / rampTicks);
 		return Math.min(up, down);
 	}
 
-	/** Stopped: a full cycle after the stop (the legs are standing again). */
-	public static boolean stopped(double stopTicks, double cycleTicks) {
-		return stopTicks >= 0 && !(stopTicks < cycleTicks);
+	/** Stopped: the ramp's length after the stop (the legs are standing again). */
+	public static boolean stopped(double stopTicks, double rampTicks) {
+		return stopTicks >= 0 && !(stopTicks < rampTicks);
+	}
+
+	/** R2: ticks a walk at {@code speed} (m/s) with this cycle takes to start / stop: a cycle, or what {@link #ACCEL} allows. */
+	public static double rampTicks(double cycleTicks, double speed) {
+		return Math.max(cycleTicks, Double.isFinite(speed) ? 20.0 * Math.abs(speed) / ACCEL : 0.0);
 	}
 
 	/**
@@ -180,19 +222,43 @@ public final class LimbGait {
 		return targets(pattern, duty(pattern), ticks, stopTicks, cycleTicks, phase, direction, stride, lift, height, leg, joints);
 	}
 
-	/** As above at this duty (R1: the trot's by speed, {@link #duty(int, double, double)}). */
+	/** As above at this duty (R1: the trot's by speed, {@link #duty(int, double, double)}); the ramp takes a cycle. */
 	public static double[] targets(int pattern, double duty, double ticks, double stopTicks, double cycleTicks, double phase, int direction,
 			double stride, double lift, double height, LimbLeg leg, int joints) {
-		boolean walking = pattern != STAND && pattern != OFF && Double.isFinite(cycleTicks) && cycleTicks > 0;
-		double c = walking ? Math.max(0.0, ticks) / cycleTicks + phase : 0.0;
-		double ramp = walking ? ramp(ticks, stopTicks, cycleTicks) : 0.0;
-		double[] f = foot(walking ? pattern : STAND, duty, c, stride * ramp, lift * ramp, height);
-		f[0] *= direction < 0 ? -1.0 : 1.0;
+		LimbGaitParams g = new LimbGaitParams();
+		g.pattern = pattern;
+		g.duty = duty;
+		g.cycleTicks = cycleTicks;
+		g.rampTicks = cycleTicks;
+		g.phase = phase;
+		g.dir = direction;
+		g.stride = stride;
+		g.lift = lift;
+		g.height = height;
+		return targets(g, ticks, stopTicks, leg, joints);
+	}
+
+	/**
+	 * R2: joint targets of a leg with gait {@code g}, {@code ticks} after the walk started ({@code stopTicks} after the stop,
+	 * negative = not stopping): {hip pitch, hip yaw ({@link LimbGaitParams#yaw}), knee pitch, 0, 0...}.
+	 */
+	public static double[] targets(LimbGaitParams g, double ticks, double stopTicks, LimbLeg leg, int joints) {
+		boolean walking = g.pattern != STAND && g.pattern != OFF && Double.isFinite(g.cycleTicks) && g.cycleTicks > 0;
+		double c = walking ? Math.max(0.0, ticks) / g.cycleTicks + g.phase : 0.0;
+		double ramp = walking ? ramp(ticks, stopTicks, g.rampTicks) : 0.0;
+		double lean = walking && Double.isFinite(g.lean) ? g.lean * ramp : 0.0;
+		double[] f = foot(walking ? g.pattern : STAND, g.duty, c, g.stride * ramp, g.lift * ramp, g.height, walking ? g.heightFrom : Double.NaN,
+				g.liftPower, walking ? g.shift * ramp + lean : 0.0, walking ? g.shiftFrom * ramp + lean : 0.0);
+		f[0] *= g.dir < 0 ? -1.0 : 1.0;
 		double[] a = leg.joints(f[0], f[1]);
 		double[] out = new double[2 * Math.max(1, joints)];
 		out[0] = a[0];
+		out[1] = walking ? LimbKinematics.clamp(g.yaw * ramp, LimbKinematics.YAW_MAX) : 0.0;
 		if (joints > 1) {
 			out[2] = a[1];
+		}
+		if (joints > 2 && a.length > 2) {
+			out[4] = a[2];
 		}
 		return out;
 	}
@@ -207,9 +273,11 @@ public final class LimbGait {
 		int n = (int) Math.ceil(cycleTicks * 4) + 4;
 		for (int i = 0; i <= n; i++) {
 			double t = i * 0.25;
-			double[] a = targets(pattern, duty, t + 4.0 * cycleTicks, -1, cycleTicks, 0.0, 1, stride, lift, height, leg, 2);
+			double[] a = targets(pattern, duty, t + 4.0 * cycleTicks, -1, cycleTicks, 0.0, 1, stride, lift, height, leg, leg.joints());
 			if (prev != null) {
-				worst = Math.max(worst, Math.max(Math.abs(a[0] - prev[0]), Math.abs(a[2] - prev[2])) * 4.0);
+				for (int r = 0; r < a.length; r += 2) {
+					worst = Math.max(worst, Math.abs(a[r] - prev[r]) * 4.0);
+				}
 			}
 			prev = a;
 		}

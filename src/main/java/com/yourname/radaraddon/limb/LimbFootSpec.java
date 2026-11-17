@@ -9,6 +9,9 @@ package com.yourname.radaraddon.limb;
  *       the foot from one to the other over the next {@link #TICK_SECONDS} of physics steps, then holds it there.</li>
  *   <li>{@code nanos}: System.nanoTime when published; the physics thread drops a foot older than
  *       {@link #STALE_NANOS} (the base stopped publishing: unloaded, broken, put back).</li>
+ *   <li>R2 {@code groundRef}: the ground (world y) this leg stands on or will land on, {@code along}: its hip's place along
+ *       the walk (walk frame, LimbWalkPlan#along) - the other legs of the ship read them back on the main thread
+ *       ({@code VsFootInducer#groundAlong}) for the slope the body follows (LimbAdapt#plane); NaN = none.</li>
  * </ul>
  * Pure (no game classes). Top-level class.
  */
@@ -24,8 +27,14 @@ public final class LimbFootSpec {
 	/** Ground heights, row major: index (dz + 1) * 3 + (dx + 1). */
 	private final double[] ground;
 	public final long nanos;
+	public final double groundRef, along;
 
 	public LimbFootSpec(long key, double[] prev, double[] now, double radius, int cx, int cz, double[] ground, long nanos) {
+		this(key, prev, now, radius, cx, cz, ground, nanos, Double.NaN, Double.NaN);
+	}
+
+	public LimbFootSpec(long key, double[] prev, double[] now, double radius, int cx, int cz, double[] ground, long nanos, double groundRef,
+			double along) {
 		this.key = key;
 		this.prev = prev.clone();
 		this.now = now.clone();
@@ -34,6 +43,8 @@ public final class LimbFootSpec {
 		this.cz = cz;
 		this.ground = ground.clone();
 		this.nanos = nanos;
+		this.groundRef = groundRef;
+		this.along = along;
 	}
 
 	/** Ground height (world y) under world x / z; NaN off the grid or where there is none. */
@@ -43,6 +54,11 @@ public final class LimbFootSpec {
 			return Double.NaN;
 		}
 		return ground[(dz + 1) * 3 + dx + 1];
+	}
+
+	/** R2: the 3 x 3 column tops (row major, (dz + 1) * 3 + (dx + 1) around cx / cz; a copy). */
+	public double[] tops() {
+		return ground.clone();
 	}
 
 	/** Foot centre (shipyard) {@code seconds} after publication: from prev to now over one tick, then held. */

@@ -36,10 +36,22 @@ public final class LimbWalkPlan {
 	public final double duty;
 	public final double[] phase, height;
 	public final int[] dir;
+	/** R2: ticks the walk takes to start / stop ({@link LimbGait#rampTicks}). */
+	public final double rampTicks;
+	/** R2: each hip from the hips' centroid along the walking direction and to its right (turning, LimbAdapt#steer). */
+	public final double[] along, side;
+	/** R2: the longest stride a leg may take (turning: the outer legs). */
+	public final double strideMax;
+	private final int pattern;
 
-	private LimbWalkPlan(int error, int errorLeg, double stride, double lift, double cycleTicks, double speed, double duty, double[] phase,
-			double[] height, int[] dir) {
+	private LimbWalkPlan(int error, int errorLeg, int pattern, double stride, double lift, double cycleTicks, double speed, double duty,
+			double[] phase, double[] height, int[] dir, double[] along, double[] side, double strideMax) {
+		this.pattern = pattern;
+		this.strideMax = strideMax;
 		this.duty = duty;
+		this.rampTicks = LimbGait.rampTicks(cycleTicks, speed);
+		this.along = along;
+		this.side = side;
 		this.error = error;
 		this.errorLeg = errorLeg;
 		this.stride = stride;
@@ -92,8 +104,10 @@ public final class LimbWalkPlan {
 		}
 		double stride = LimbGait.STRIDE * shortest, lift = LimbGait.LIFT * shortest;
 		boolean walking = pattern == LimbGait.TROT || pattern == LimbGait.CRAWL;
+		double[] alongs = new double[n], sides = new double[n];
 		if (!walking) {
-			return new LimbWalkPlan(OK, -1, stride, lift, Double.POSITIVE_INFINITY, 0.0, LimbGait.duty(pattern), phase, height, dir);
+			return new LimbWalkPlan(OK, -1, pattern, stride, lift, Double.POSITIVE_INFINITY, 0.0, LimbGait.duty(pattern), phase, height, dir,
+					alongs, sides, LimbGait.STRIDE_MAX * shortest);
 		}
 		double[] f = LimbKinematics.forward(walkFacing2d), r = LimbKinematics.right(walkFacing2d);
 		int corners = 0;
@@ -108,6 +122,8 @@ public final class LimbWalkPlan {
 			if (Math.abs(along) < MIDDLE || Math.abs(side) < MIDDLE) {
 				return fail(MIDDLE_LEG, i);
 			}
+			alongs[i] = along;
+			sides[i] = side;
 			boolean front = along > 0, right = side > 0;
 			corners |= 1 << ((front ? 2 : 0) + (right ? 1 : 0));
 			phase[i] = LimbGait.phase(pattern, front, right);
@@ -125,7 +141,31 @@ public final class LimbWalkPlan {
 			cycle = stride / (duty * v) * 20.0;
 		}
 		cycle = Math.max(cycle, leastCycle(pattern, duty, cycle, stride, lift, height, legs));
-		return new LimbWalkPlan(OK, -1, stride, lift, cycle, stride / (duty * cycle / 20.0), duty, phase, height, dir);
+		return new LimbWalkPlan(OK, -1, pattern, stride, lift, cycle, stride / (duty * cycle / 20.0), duty, phase, height, dir, alongs, sides,
+				LimbGait.STRIDE_MAX * shortest);
+	}
+
+	/** R2: leg {@code i}'s gait from this plan (straight, no turn, flat ground). */
+	public LimbGaitParams params(int i) {
+		LimbGaitParams g = new LimbGaitParams();
+		g.pattern = pattern;
+		g.duty = duty;
+		g.cycleTicks = cycleTicks;
+		g.rampTicks = rampTicks;
+		g.phase = i < phase.length ? phase[i] : 0.0;
+		g.dir = i < dir.length ? dir[i] : 1;
+		g.stride = stride;
+		g.lift = lift;
+		g.height = i < height.length ? height[i] : 0.0;
+		g.speed = speed;
+		g.along = i < along.length ? along[i] : 0.0;
+		g.side = i < side.length ? side[i] : 0.0;
+		for (int k = 0; k < along.length; k++) {
+			g.reachAlong = Math.max(g.reachAlong, Math.abs(along[k]));
+			g.reachSide = Math.max(g.reachSide, Math.abs(side[k]));
+		}
+		g.strideMax = strideMax;
+		return g;
 	}
 
 	/**
@@ -147,6 +187,7 @@ public final class LimbWalkPlan {
 	}
 
 	private static LimbWalkPlan fail(int error, int leg) {
-		return new LimbWalkPlan(error, leg, 0, 0, Double.POSITIVE_INFINITY, 0, 0, new double[0], new double[0], new int[0]);
+		return new LimbWalkPlan(error, leg, LimbGait.OFF, 0, 0, Double.POSITIVE_INFINITY, 0, 0, new double[0], new double[0], new int[0],
+				new double[0], new double[0], 0.0);
 	}
 }

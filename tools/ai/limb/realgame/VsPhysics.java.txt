@@ -11,7 +11,7 @@ import org.valkyrienskies.mod.common.VSGameUtilsKt;
 /**
  * Self-test stand-in: the VsPhysics methods the limb uses, on VS's own API instead of the real class's reflection
  * (same meaning: the loaded ship first, the simulation transform, the shipyard box). No QoS in the test world: wake does
- * nothing. footController / footControllerIfPresent are the real ones' one-liners.
+ * nothing. R2: directionToWorld / linearVelocity (the walker's heading and ground sampling). footController / footControllerIfPresent are the real ones' one-liners.
  */
 public final class VsPhysics {
 	private VsPhysics() {}
@@ -36,6 +36,24 @@ public final class VsPhysics {
 		}
 		org.joml.Vector3d w = s.getTransform().getShipToWorld().transformPosition(new org.joml.Vector3d(local.x, local.y, local.z));
 		return new Vec3(w.x, w.y, w.z);
+	}
+
+	/** R2: a shipyard direction in the world (the simulation transform's rotation only). */
+	@Nullable
+	public static Vec3 directionToWorld(Object ship, Vec3 local, boolean render) {
+		if (!(ship instanceof Ship s) || local == null) {
+			return null;
+		}
+		org.joml.Vector3d w = s.getTransform().getShipToWorldRotation().transform(new org.joml.Vector3d(local.x, local.y, local.z));
+		return new Vec3(w.x, w.y, w.z);
+	}
+
+	/** R2: the centre of mass's velocity (world, blocks/s); ZERO when unknown. */
+	public static Vec3 linearVelocity(@Nullable Object ship) {
+		if (!(ship instanceof Ship s) || s.getVelocity() == null) {
+			return Vec3.ZERO;
+		}
+		return new Vec3(s.getVelocity().x(), s.getVelocity().y(), s.getVelocity().z());
 	}
 
 	@Nullable

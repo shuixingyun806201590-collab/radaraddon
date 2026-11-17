@@ -16,6 +16,11 @@ import com.yourname.radaraddon.crane.rig.CraneRigServo;
 public final class LimbJoints {
 	/** Bend per joint at full redstone (three joints: a finger curled half way round). */
 	public static final double CURL_PER_JOINT = 60.0;
+	/**
+	 * LIMB-3 R2: a limb joint's top speed (deg/s; the crane's servo stops at 180): a fast walk swings the legs this fast
+	 * (a three-link leg at 5 m/s needs 400: at 360 its plan stopped at 4.8 m/s, offline).
+	 */
+	public static final double SPEED_MAX = 400.0;
 
 	private LimbJoints() {}
 
@@ -24,6 +29,7 @@ public final class LimbJoints {
 		int[] kinds = new int[2 * joints];
 		java.util.Arrays.fill(kinds, CraneRigLayout.ROOT);
 		CraneRigServo s = new CraneRigServo(kinds, new int[0]);
+		s.setAngleSpeedMax(SPEED_MAX);
 		limit(s);
 		return s;
 	}
