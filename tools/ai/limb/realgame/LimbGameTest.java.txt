@@ -63,7 +63,7 @@ import org.valkyrienskies.mod.common.assembly.ShipAssemblyKt;
  *   <li>F: a 2x2 limb on a real VS ship.</li>
  *   <li>W (LIMB-3): a test walker - a 5 x 2 x 8 iron body with four legs (1x1 hip and knee, 3 + 3 blocks), front legs
  *       facing north, hind legs south - made a VS ship lying on its belly, legs assembled, then through the walk
- *       command's own code (LimbWalk): stand up, trot north, stop, crawl, stop, lie down; the ship's pose sampled
+ *       command's own code (LimbWalk): stand up, trot north, stop, crawl, stop, run (R1: full speed), stop, lie down; the ship's pose sampled
  *       every client tick (height, tilt, heading, distance). Env LIMB_SCENES=W runs only this.</li>
  * </ul>
  * After every move each block of every part is located with Create's own transform (toGlobalVector) and compared with
@@ -674,7 +674,7 @@ public final class LimbGameTest {
 		}
 	}
 
-	private static double wT0, wStand, wTrot, wStop1, wCrawl, wStop2, wRelax;
+	private static double wT0, wStand, wTrot, wStop1, wCrawl, wStop2, wRun, wStop3, wRelax;
 
 	/** The walker steps (sub 0..); returns false when done. */
 	private static boolean walkerScene(IntegratedServer server, double t, int s) {
@@ -795,11 +795,42 @@ public final class LimbGameTest {
 				wStop2 = t;
 			}
 			case 12 -> {
+				// R1 (user 11-17 「能否让他跑的更快」): full speed - asks more than it can, the plan caps it at the joints' limit
 				if (!wait(t, 5.0)) return true;
-				server.execute(() -> say("W relax: " + LimbWalk.relax(level, WBASE[0])));
-				wRelax = t;
+				server.execute(() -> say("W run: " + LimbWalk.walk(level, WBASE[0], 5.0, LimbGait.TROT)));
+				wRun = t;
 			}
 			case 13 -> {
+				if (!wait(t, 8.0)) return true;
+				shot("W-07-run");
+			}
+			case 14 -> {
+				if (!wait(t, 9.0)) return true;
+				server.execute(() -> {
+					double[][] sp = wSpan(wRun, wRun + 17.0), steady = wSpan(wRun + 9.0, wRun + 17.0);
+					double north = sp == null ? 0 : sp[0][3] - sp[1][3], east = sp == null ? 0 : sp[1][1] - sp[0][1];
+					double v = steady == null ? 0 : (steady[0][3] - steady[1][3]) / (steady[1][0] - steady[0][0]);
+					say(String.format(Locale.ROOT, "W run 17 s: %.2f m north (%.2f m/s over the last 8 s), %.2f m east, max tilt %.1f, height %.2f..%.2f, "
+							+ "max heading %.1f", north, v, east, sp == null ? -1 : sp[2][0], sp == null ? -1 : sp[2][1], sp == null ? -1 : sp[2][2],
+							sp == null ? -1 : sp[2][3]));
+					check(v > 1.8, String.format(Locale.ROOT, "W run: at least 1.8 m/s steady (LIMB-3 trot topped out at 1.15) - %.2f m/s", v));
+					check(sp != null && sp[2][0] < 10.0 && sp[2][1] > 3.5, "W run: stays up and level (tilt < 10, centre above 3.5)");
+					check(sp != null && Math.abs(east) < 0.2 * Math.max(1, north) + 1.0 && sp[2][3] < 20.0, "W run: goes straight (drift, heading)");
+					say("W stop: " + LimbWalk.stop(level, WBASE[0]));
+				});
+				wStop3 = t;
+			}
+			case 15 -> {
+				if (!wait(t, 5.0)) return true;
+				server.execute(() -> {
+					double[][] sp = wSpan(wStop3 + 4.0, wStop3 + 5.0);
+					double moved = sp == null ? 99 : Math.hypot(sp[1][1] - sp[0][1], sp[1][3] - sp[0][3]);
+					check(moved < 0.15, String.format(Locale.ROOT, "W stopped from a run (%.2f m in the last second)", moved));
+					say("W relax: " + LimbWalk.relax(level, WBASE[0]));
+				});
+				wRelax = t;
+			}
+			case 16 -> {
 				if (!wait(t, 8.0)) return true;
 				server.execute(() -> {
 					double[][] sp = wSpan(wRelax + 7.0, wRelax + 8.0);
@@ -812,7 +843,7 @@ public final class LimbGameTest {
 					check(sp != null && sp[1][2] - wGround < 1.6 && sp[2][0] < 5.0 && off,
 							String.format(Locale.ROOT, "W lay down on its belly, feet off (centre %.2f above ground)", sp == null ? -1 : sp[1][2] - wGround));
 				});
-				shot("W-07-lying-again");
+				shot("W-08-lying-again");
 			}
 			default -> {
 				return false;

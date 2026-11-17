@@ -68,7 +68,7 @@ public final class LimbWalk {
 		LimbWalkPlan plan = plan(legs, LimbGait.STAND, 0.0, 0);
 		long now = level.getGameTime();
 		for (int i = 0; i < legs.size(); i++) {
-			legs.get(i).beginGait(LimbGait.STAND, now, Double.POSITIVE_INFINITY, 0.0, 1, plan.stride, plan.lift, plan.height[i]);
+			legs.get(i).beginGait(LimbGait.STAND, now, Double.POSITIVE_INFINITY, 0.0, 1, plan.stride, plan.lift, plan.height[i], plan.duty);
 		}
 		VsPhysics.wake(VsPhysics.shipAt(level, pos));
 		return String.format(Locale.ROOT, "[limb] %d legs standing up (%.0f deg/s)", legs.size(), LimbGait.STAND_SPEED);
@@ -116,11 +116,11 @@ public final class LimbWalk {
 		}
 		long start = now + delay;
 		for (int i = 0; i < legs.size(); i++) {
-			legs.get(i).beginGait(pattern, start, plan.cycleTicks, plan.phase[i], plan.dir[i], plan.stride, plan.lift, plan.height[i]);
+			legs.get(i).beginGait(pattern, start, plan.cycleTicks, plan.phase[i], plan.dir[i], plan.stride, plan.lift, plan.height[i], plan.duty);
 		}
 		VsPhysics.wake(VsPhysics.shipAt(level, pos));
-		return String.format(Locale.ROOT, "[limb] %d legs: %s at %.2f m/s (cycle %.2f s, stride %.2f) in %.1f s", legs.size(),
-				pattern == LimbGait.CRAWL ? "crawl" : "trot", plan.speed, plan.cycleTicks / 20.0, plan.stride, delay / 20.0);
+		return String.format(Locale.ROOT, "[limb] %d legs: %s at %.2f m/s (cycle %.2f s, stride %.2f, duty %.2f) in %.1f s", legs.size(),
+				pattern == LimbGait.CRAWL ? "crawl" : "trot", plan.speed, plan.cycleTicks / 20.0, plan.stride, plan.duty, delay / 20.0);
 	}
 
 	/** The walk slows down over one cycle and the legs stand. */
@@ -164,16 +164,16 @@ public final class LimbWalk {
 		int n = legs.size();
 		int[] facing = new int[n];
 		double[][] hips = new double[n][];
-		double[] lengths = new double[n];
+		LimbLeg[] geometry = new LimbLeg[n];
 		for (int i = 0; i < n; i++) {
 			LimbBaseBlockEntity b = legs.get(i);
 			LimbLeg leg = b.leg();
 			BlockPos p = b.getBlockPos();
 			facing[i] = b.facing().get2DDataValue();
 			hips[i] = new double[] {p.getX() + leg.hip[0], p.getY() + leg.hip[1], p.getZ() + leg.hip[2]};
-			lengths[i] = leg.length();
+			geometry[i] = leg;
 		}
-		return LimbWalkPlan.of(pattern, speed, walkFacing, facing, hips, lengths);
+		return LimbWalkPlan.of(pattern, speed, walkFacing, facing, hips, geometry);
 	}
 
 	private static String none(ServerLevel level, BlockPos pos) {

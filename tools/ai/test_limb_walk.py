@@ -73,8 +73,8 @@ public class WalkSim {
    servo[i] = LimbJoints.fresh(2);
    for (int r = 0; r < servo[i].size(); r++) servo[i].setSpeed(r, 180.0);
   }
-  LimbWalkPlan plan = LimbWalkPlan.of(pattern, speed, 2, F2, hips, lengths);
-  LimbWalkPlan standPlan = LimbWalkPlan.of(LimbGait.STAND, 0, 2, F2, hips, lengths);
+  LimbWalkPlan plan = LimbWalkPlan.of(pattern, speed, 2, F2, hips, leg);
+  LimbWalkPlan standPlan = LimbWalkPlan.of(LimbGait.STAND, 0, 2, F2, hips, leg);
   if (!plan.ok() || !standPlan.ok()) throw new IllegalStateException("plan " + plan.error + " leg " + plan.errorLeg);
   // body state: COM position (world), rotation q (body -> world), v, w (world)
   double[] com = {W / 2.0, 1.0, D / 2.0};               // body-frame COM
@@ -101,7 +101,7 @@ public class WalkSim {
   }
   for (int i = 0; i < n; i++) footNow[i] = footBody(servo[i], i);
   LimbFootSpec[] spec = new LimbFootSpec[n];
-  double maxTilt = 0, minH = 1e9, maxH = -1e9, maxSlip = 0, bellyHits = 0;
+  double maxTilt = 0, minH = 1e9, maxH = -1e9, maxSlip = 0, bellyHits = 0, maxLag = 0;
   double startZ = pos[2], startX = pos[0];
   int ticks = (int) Math.round(seconds * 20);
   int walkAsked = mode.equals("standwalk") ? 60 : 0, walkFrom = Integer.MAX_VALUE;
@@ -119,7 +119,7 @@ public class WalkSim {
    int pat = tk < walkFrom || done ? LimbGait.STAND : pattern;
    if (tk == stopAt) zAtStop = pos[2];
    for (int i = 0; i < n; i++) {
-    double[] t = LimbGait.targets(pat, tk - walkFrom, tk >= stopAt ? tk - stopAt : -1, cycle, plan.phase[i], plan.dir[i], plan.stride,
+    double[] t = LimbGait.targets(pat, plan.duty, tk - walkFrom, tk >= stopAt ? tk - stopAt : -1, cycle, plan.phase[i], plan.dir[i], plan.stride,
       plan.lift, plan.height[i], leg[i], 2);
     for (int r = 0; r < 4; r++) {
      servo[i].setSpeed(r, pat == LimbGait.STAND ? LimbGait.STAND_SPEED : LimbGait.WALK_SPEED);
@@ -127,6 +127,7 @@ public class WalkSim {
     }
     footPrev[i] = footNow[i];
     servo[i].step();
+    if (pat != LimbGait.STAND) for (int r = 0; r < servo[i].size(); r++) maxLag = Math.max(maxLag, Math.abs(servo[i].value(r) - t[r]));
     footNow[i] = footBody(servo[i], i);
     // publish (the base block entity: foot now, the ground sampled under where the foot is in the world now)
     double[] rw = CraneRigMath.rotate(q, footNow[i][0] - com[0], footNow[i][1] - com[1], footNow[i][2] - com[2]);
@@ -192,9 +193,9 @@ public class WalkSim {
   double yaw = Math.toDegrees(Math.atan2(fwd[0], -fwd[2]));
   System.out.print(trace);
   double walked = startZ - pos[2];
-  System.out.println(String.format(java.util.Locale.ROOT, "R %s %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f", mode, walked, pos[0] - startX,
+  System.out.println(String.format(java.util.Locale.ROOT, "R %s %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f", mode, walked, pos[0] - startX,
     yaw, maxTilt, minH, maxH, maxSlip, bellyHits, Double.isNaN(zAtStop) ? 0 : zAtStop - pos[2], cycle / 20.0,
-    walkFrom == Integer.MAX_VALUE ? 0 : (ticks - walkFrom) / 20.0));
+    walkFrom == Integer.MAX_VALUE ? 0 : (ticks - walkFrom) / 20.0, plan.speed, maxLag));
  }
 
  static double dist(double[] a, double[] b) {
@@ -265,8 +266,28 @@ public class WalkUnit {
   double[][] tri = {{-0.5, 1.5, 0.5}, {5.5, 1.5, 0.5}, {-0.5, 1.5, 7.5}};
   u(LimbWalkPlan.of(LimbGait.TROT, 0.8, 2, new int[] {2, 2, 0}, tri, new double[] {6, 6, 6}).error == LimbWalkPlan.CORNERS, "plan_corners", "");
   u(LimbWalkPlan.of(LimbGait.STAND, 0, 2, new int[] {2, 2, 0}, tri, new double[] {6, 6, 6}).ok(), "plan_stand_any", "");
-  LimbWalkPlan fast = LimbWalkPlan.of(LimbGait.TROT, 9.0, 2, f, hips, len);
-  u(fast.ok() && Math.abs(fast.cycleTicks - LimbGait.MIN_CYCLE * 20) < 1e-9 && fast.speed < 1.2, "plan_speed_cap", fast.speed + "");
+  // R1: the top speed is where the joints stop keeping up - the cycle sits on the joint limit, half a tick less breaks it
+  LimbLeg[] legs6 = new LimbLeg[4];
+  for (int i = 0; i < 4; i++) legs6[i] = new LimbLeg(3, 3, 0, 0, new double[3], new double[3]);
+  LimbWalkPlan fast = LimbWalkPlan.of(LimbGait.TROT, 9.0, 2, f, hips, legs6);
+  double atCap = LimbGait.jointStep(LimbGait.TROT, fast.duty, fast.cycleTicks, fast.stride, fast.lift, fast.height[0], legs6[0]);
+  double under = LimbGait.jointStep(LimbGait.TROT, fast.duty, fast.cycleTicks - 0.5, fast.stride, fast.lift, fast.height[0], legs6[0]);
+  u(fast.ok() && fast.speed > 2.2 && fast.speed < 4.0 && atCap <= LimbGait.JOINT_TICK_MAX && under > LimbGait.JOINT_TICK_MAX
+    && Math.abs(fast.stride - LimbGait.STRIDE_MAX * 6) < 1e-9 && Math.abs(fast.duty - LimbGait.DUTY_FAST) < 1e-9, "plan_speed_cap",
+    fast.speed + " m/s, cycle " + fast.cycleTicks + ", step " + atCap + " / " + under);
+  // slow walks as LIMB-3 (stride 1/5 leg, cycle from the speed); faster: stride grows at 1.6 s, then the cycle shortens
+  LimbWalkPlan p08 = LimbWalkPlan.of(LimbGait.TROT, 0.8, 2, f, hips, legs6), p15 = LimbWalkPlan.of(LimbGait.TROT, 1.5, 2, f, hips, legs6);
+  LimbWalkPlan p25 = LimbWalkPlan.of(LimbGait.TROT, 2.5, 2, f, hips, legs6);
+  u(Math.abs(p08.stride - 1.2) < 1e-9 && Math.abs(p08.cycleTicks - 1.2 / (0.65 * 0.8) * 20) < 1e-9 && Math.abs(p08.duty - 0.65) < 1e-9
+    && Math.abs(p08.lift - 0.6) < 1e-9 && Math.abs(p15.speed - 1.5) < 1e-9 && Math.abs(p15.cycleTicks - 32) < 1e-9 && p15.stride > 1.2
+    && Math.abs(p25.speed - 2.5) < 1e-9 && p25.cycleTicks < 32 && Math.abs(p25.lift - 0.9) < 1e-9, "plan_by_speed",
+    p08.cycleTicks + " " + p15.stride + " " + p25.cycleTicks + " " + p25.lift);
+  // the trot's duty: 0.65 slow, 0.5 fast, in between monotonic; the crawl keeps its own
+  double prevD = 1;
+  boolean mono = true;
+  for (double v = 0.1; v < 4; v += 0.1) { double d = LimbGait.duty(LimbGait.TROT, v, 6); mono &= d <= prevD + 1e-12; prevD = d; }
+  u(mono && LimbGait.duty(LimbGait.TROT, 0.5, 6) == 0.65 && LimbGait.duty(LimbGait.TROT, 3.0, 6) == LimbGait.DUTY_FAST
+    && LimbGait.duty(LimbGait.CRAWL, 3.0, 6) == 0.8, "duty_by_speed", "");
   // one hip a block higher / one leg longer: every foot on one plane, each reachable
   double[][] hi = {{-0.5, 2.5, 0.5}, {5.5, 1.5, 0.5}, {-0.5, 1.5, 7.5}, {5.5, 1.5, 7.5}};
   LimbWalkPlan lv = LimbWalkPlan.of(LimbGait.TROT, 0.8, 2, f, hi, new double[] {6, 7, 6, 6});
@@ -279,10 +300,20 @@ public class WalkUnit {
   for (int i = 0; i < 4; i++) start[i] = (LimbGait.duty(LimbGait.CRAWL) - LimbGait.phase(LimbGait.CRAWL, lr[i][0], lr[i][1]) + 2) % 1.0;
   double d1 = (start[0] - start[2] + 1) % 1, d2 = (start[3] - start[0] + 1) % 1, d3 = (start[1] - start[3] + 1) % 1;
   u(Math.abs(d1 - 0.25) < 1e-9 && Math.abs(d2 - 0.25) < 1e-9 && Math.abs(d3 - 0.25) < 1e-9, "crawl_lateral_sequence", java.util.Arrays.toString(start));
-  // swing: straight up first, straight down at the end
-  double[] up = LimbGait.foot(LimbGait.TROT, LimbGait.duty(LimbGait.TROT) + 0.35 * 0.05, 1.2, 0.6, 5);
-  double[] dn = LimbGait.foot(LimbGait.TROT, 0.995, 1.2, 0.6, 5);
-  u(Math.abs(up[0] + 0.6) < 1e-9 && up[1] > -5 && Math.abs(dn[0] - 0.6) < 1e-9 && dn[1] > -5, "swing_vertical_ends", up[0] + " " + dn[0]);
+  // R1 swing: leaves and meets the ground at the stance velocity (still in the ground's frame), continuous; forward between
+  boolean ends = true;
+  for (double duty : new double[] {0.65, 0.5, 0.8}) {
+   double S = 1.8, e = 1e-6, vs = -S / duty;           // stance velocity per unit of cycle
+   double[] a0 = LimbGait.foot(LimbGait.TROT, duty, duty - e, S, 0.9, 5), a1 = LimbGait.foot(LimbGait.TROT, duty, duty + e, S, 0.9, 5);
+   double[] b0 = LimbGait.foot(LimbGait.TROT, duty, 1 - e, S, 0.9, 5), b1 = LimbGait.foot(LimbGait.TROT, duty, 1 + e, S, 0.9, 5);
+   double[] h1 = LimbGait.foot(LimbGait.TROT, duty, duty + (1 - duty) * LimbGait.HOLD * 0.5, S, 0.9, 5);
+   double[] h2 = LimbGait.foot(LimbGait.TROT, duty, 1 - (1 - duty) * LimbGait.HOLD_LAND * 0.5, S, 0.9, 5);
+   double vLift = (h1[0] - a1[0]) / ((1 - duty) * LimbGait.HOLD * 0.5 - e), vLand = (b0[0] - h2[0]) / ((1 - duty) * LimbGait.HOLD_LAND * 0.5 - e);
+   double[] half = LimbGait.foot(LimbGait.TROT, duty, duty + (1 - duty) * 0.5, S, 0.9, 5);
+   ends &= Math.abs(a0[0] - a1[0]) < 1e-5 && Math.abs(b0[0] - b1[0]) < 1e-5 && Math.abs(vLift - vs) < 1e-6 && Math.abs(vLand - vs) < 1e-6
+     && Math.abs(half[0]) < 0.2 * S && half[1] > -5 + 0.8 && Math.abs(a1[1] + 5) < 1e-6;
+  }
+  u(ends, "swing_ground_speed_ends", "");
   // startDelay: 60 deg at 20 deg/s = 60 ticks + settle
   u(LimbGait.startDelay(new double[] {0, 0}, new double[] {-60, 10}, 20) == 60 + LimbGait.SETTLE_TICKS, "start_delay", "");
   // LimbFootSpec: ground grid, interpolation over one tick, then held
@@ -310,7 +341,7 @@ def run(javac, java, args):
         return None, out.stderr[-2000:]
     r = [l for l in out.stdout.splitlines() if l.startswith("R ")]
     f = r[-1].split()
-    keys = ["walked", "drift", "yaw", "tilt", "minH", "maxH", "slip", "belly", "afterStop", "cycle", "walkSecs"]
+    keys = ["walked", "drift", "yaw", "tilt", "minH", "maxH", "slip", "belly", "afterStop", "cycle", "walkSecs", "planSpeed", "lag"]
     return dict(zip(keys, [float(x) for x in f[2:]])), out.stdout
 
 
@@ -322,15 +353,30 @@ MUTANTS = [
      ["trot", "risewalk"]),
     ("crawl at duty 0.75 (the centre of mass on the support triangle's edge)", "limb/LimbGait.java", "return pattern == CRAWL ? 0.8 : 0.65;",
      "return pattern == CRAWL ? 0.75 : 0.65;", ["crawl", "slowcrawl"]),
+    # R1 (user 11-17 「能否让他跑的更快」)
+    ("landing foot not at ground speed (eased to a stop against the body)", "limb/LimbGait.java",
+     "double m = -stride * (1.0 - duty) / duty, x;", "double m = 0.0, x;", ["run", "fast"]),
+    ("trot duty not lowered when fast", "limb/LimbGait.java", "return duty(pattern) + (DUTY_FAST - duty(pattern)) * a;", "return duty(pattern);",
+     ["run"]),
+    ("no joint-speed limit on the cycle (the servo falls behind)", "limb/LimbWalkPlan.java", "double t = Math.max(6.0, from);", "double t = from; if (t > 0) return t;",
+     ["run"]),
 ]
-SPEED = {"trot": 0.8, "crawl": 0.5, "slowcrawl": 0.3, "slow": 0.3, "heavy": 0.8, "risewalk": 0.8}
+SPEED = {"trot": 0.8, "crawl": 0.5, "slowcrawl": 0.3, "slow": 0.3, "heavy": 0.8, "risewalk": 0.8, "fast": 2.0, "run": 5.0}
+TOP_SPEED = 2.2   # R1: the full-speed trot must plan and make at least this (LIMB-3: 1.15 cap, 0.73 made)
 
 
-def walking_ok(s, speed, stand_h):
-    """The walking gates in one: about the asked speed, level, up, straight."""
+ROCK = {"slowcrawl": 4.5}   # a slow crawl must not rock (duty 0.75: 5.8 deg; 0.8: 2.6, R1 swing)
+
+
+def walking_ok(s, name, stand_h):
+    """The walking gates in one: about the planned speed (= asked below the cap), level, up, straight; R1: the joints keep
+    up (servo lag < 1 deg), no braking touchdowns (foot slip < 4 m/s), the full-speed trot fast."""
+    speed = SPEED[name]
     v = s["walked"] / s["walkSecs"] if s["walkSecs"] > 0 else 0.0
-    return (0.6 * speed < v < 1.3 * speed and s["tilt"] < 8.0 and s["belly"] == 0 and s["minH"] > stand_h - 1.0
-            and abs(s["drift"]) < 0.15 * max(1.0, s["walked"]) and abs(s["yaw"]) < 10.0)
+    ref = min(speed, s["planSpeed"]) if s["planSpeed"] > 0 else speed
+    return (0.6 * ref < v < 1.3 * ref and s["tilt"] < ROCK.get(name, 8.0) and s["belly"] == 0 and s["minH"] > stand_h - 1.0
+            and abs(s["drift"]) < 0.15 * max(1.0, s["walked"]) and abs(s["yaw"]) < 10.0 and s["lag"] < 1.0 and s["slip"] < 4.0
+            and (speed < 5.0 or (s["planSpeed"] >= TOP_SPEED and v >= 0.85 * TOP_SPEED)))
 
 
 def main():
@@ -372,6 +418,8 @@ def main():
             "trot": ["standwalk", "2", "0.8", "40000", "23"],
             "crawl": ["standwalk", "3", "0.5", "40000", "23"],
             "slowcrawl": ["standwalk", "3", "0.3", "40000", "23"],
+            "fast": ["standwalk", "2", "2.0", "40000", "23"],
+            "run": ["standwalk", "2", "5.0", "40000", "23"],
             "stop": ["walkstop", "2", "0.8", "40000", "20"],
             "slow": ["standwalk", "2", "0.3", "40000", "23"],
             "heavy": ["standwalk", "2", "0.8", "200000", "23"],
@@ -401,6 +449,11 @@ def main():
             check(v > 0.6 * speed and v < 1.3 * speed, f"{name}: walks forward at about the asked speed ({speed} m/s): {v:.2f} m/s - {s}")
             check(s["tilt"] < 8.0 and s["belly"] == 0 and s["minH"] > stand_h - 1.0, f"{name}: stays up and level (tilt < 8 deg, belly never touches) - {s}")
             check(abs(s["drift"]) < 0.15 * max(1.0, s["walked"]) and abs(s["yaw"]) < 10.0, f"{name}: straight (sideways drift, yaw) - {s}")
+        for name in ("fast", "run"):
+            s = R[name]
+            check(walking_ok(s, name, stand_h), f"R1 {name}: trots at about the planned speed, level, straight, the joints keep up, "
+                  f"no braking touchdowns" + (f", full speed >= {TOP_SPEED} m/s" if name == "run" else "") + f" - {s}")
+        check(R["slowcrawl"]["tilt"] < ROCK["slowcrawl"], f"slow crawl does not rock (< {ROCK['slowcrawl']} deg) - {R['slowcrawl']}")
         s = R["stop"]
         check(abs(s["afterStop"]) < 0.8 * s["cycle"], f"stop: slows down over one cycle and stands (within speed x cycle) - {s}")
         s = R["risewalk"]
@@ -431,7 +484,7 @@ def main():
                     if caught:
                         break
                     res, _ = run(javac, java, cases[name])
-                    if res is None or not walking_ok(res, SPEED[name], stand_h):
+                    if res is None or not walking_ok(res, name, stand_h):
                         caught, why = True, f"{name}: {res}"
                 OUT = saved
                 check(caught, f"mutant caught - {what}" + (f" ({why})" if verbose else ""))

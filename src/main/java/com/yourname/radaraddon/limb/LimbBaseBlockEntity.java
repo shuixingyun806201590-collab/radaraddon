@@ -42,7 +42,7 @@ import org.slf4j.Logger;
  * <p>
  * LIMB-3 test walker: a limb with two or more hinges is a {@link LimbLeg} (foot cell found at assembly, key
  * {@link #NBT_FOOT}). The walk command ({@link LimbWalk}) gives every leg of a ship the same gait ({@link #NBT_GAIT}:
- * mode, start / stop game time, cycle, phase, direction, stride, lift, height); each tick, both sides, the joint targets
+ * mode, start / stop game time, cycle, phase, direction, stride, lift, height, R1 duty); each tick, both sides, the joint targets
  * come from {@link LimbGait#targets} at this level's game time (the client computes the same, so the legs need no
  * packet per tick), then the servo steps. While its feet are on ({@code feet}) a leg on a VS ship hands its foot to
  * the ship's physics ({@link VsPhysics#footController}, {@link LimbFootSpec}: where the foot is in the shipyard and the
@@ -85,7 +85,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 	/** The foot pushes on the ground (VS ship only); {@code relaxing}: the feet come off once the joints are back at 0. */
 	private boolean feet, relaxing;
 	private long gaitStart, gaitStop = -1L;
-	private double gaitCycle = Double.POSITIVE_INFINITY, gaitPhase, gaitStride, gaitLift, gaitHeight;
+	private double gaitCycle = Double.POSITIVE_INFINITY, gaitPhase, gaitStride, gaitLift, gaitHeight, gaitDuty = LimbGait.duty(LimbGait.TROT);
 	private int gaitDir = 1;
 	// server only: the foot published last tick (shipyard) and whether it is published
 	@Nullable
@@ -340,7 +340,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 	 * A gait: {@code mode} STAND (now) or TROT / CRAWL starting at game time {@code start} (standing until then); the
 	 * feet go on. Returns false if this is not a leg.
 	 */
-	public boolean beginGait(int mode, long start, double cycleTicks, double phase, int dir, double stride, double lift, double height) {
+	public boolean beginGait(int mode, long start, double cycleTicks, double phase, int dir, double stride, double lift, double height, double duty) {
 		if (!assembled || servo == null || leg() == null) {
 			return false;
 		}
@@ -353,6 +353,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		gaitStride = stride;
 		gaitLift = lift;
 		gaitHeight = height;
+		gaitDuty = duty > 0.0 && duty < 1.0 ? duty : LimbGait.duty(mode);
 		feet = true;
 		relaxing = false;
 		commanded();
@@ -413,7 +414,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 				commanded();
 			}
 		}
-		double[] t = LimbGait.targets(pattern, ticks, stopTicks, gaitCycle, gaitPhase, gaitDir, gaitStride, gaitLift, gaitHeight, l,
+		double[] t = LimbGait.targets(pattern, gaitDuty, ticks, stopTicks, gaitCycle, gaitPhase, gaitDir, gaitStride, gaitLift, gaitHeight, l,
 				hinges.length);
 		double speed = pattern == LimbGait.STAND ? LimbGait.STAND_SPEED : LimbGait.WALK_SPEED;
 		for (int i = 0; i < s.size(); i++) {
@@ -624,6 +625,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 			g.putDouble("W", gaitStride);
 			g.putDouble("L", gaitLift);
 			g.putDouble("H", gaitHeight);
+			g.putDouble("U", gaitDuty);
 			compound.put(NBT_GAIT, g);
 		}
 	}
@@ -665,6 +667,8 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		gaitStride = g == null ? 0.0 : g.getDouble("W");
 		gaitLift = g == null ? 0.0 : g.getDouble("L");
 		gaitHeight = g == null ? 0.0 : g.getDouble("H");
+		double u = g != null && g.contains("U", Tag.TAG_DOUBLE) ? g.getDouble("U") : Double.NaN;
+		gaitDuty = u > 0.0 && u < 1.0 ? u : LimbGait.duty(gait);
 		if (!assembled) {
 			servo = null;
 			follow = null;
