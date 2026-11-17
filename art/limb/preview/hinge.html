@@ -49,7 +49,7 @@ td { color: var(--muted); }
 
   <div class="views">
     <section class="v"><h2>铰链 1x1（±90° 俯仰，±20° 偏航）</h2><canvas id="c1" aria-label="1x1 铰链"></canvas><p id="t1"></p></section>
-    <section class="v"><h2>大角度铰链（可折到 150°）</h2><canvas id="c2" aria-label="大角度铰链"></canvas><p id="t2"></p></section>
+    <section class="v"><h2>大角度铰链（1×1×4 格，往前折到 150°）</h2><canvas id="c2" aria-label="大角度铰链"></canvas><p id="t2"></p></section>
     <section class="v"><h2>脚掌（腿最末一格）</h2><canvas id="c3" aria-label="脚掌"></canvas><p id="t3">玩家可以不用它，任何方块都能当脚。</p></section>
   </div>
 
@@ -64,7 +64,7 @@ td { color: var(--muted); }
         <tr><td>销轴 + 两端轴头（八边形）</td><td>跟叉耳</td><td>转动轴本身，俯仰就绕它转；轴头挡住销轴不滑出。</td></tr>
         <tr><td>连杆（带圆孔的平板）</td><td>绕销轴俯仰</td><td>就是参考图里那根平板：圆端套在销轴上，另一端接下一段。</td></tr>
         <tr><td>连接板 + 4 颗螺栓</td><td>跟连杆、下一段</td><td>下一段玩家方块装在这块板上。</td></tr>
-        <tr><td>大角度：底板中间开槽、叉耳加长</td><td>—</td><td>连杆要折到 150°，会扫过底板；开槽、加长叉耳，连杆才转得过去，不会撞上底板。</td></tr>
+        <tr><td>大角度：占 1×1×4 格</td><td>—</td><td>只占 1 格时，折过约 120° 下一格就会穿进上一格。算过：销轴要高出上一段 1.5 格、连杆 2.5 格长，折到 150° 时连杆和下一格都碰不到上一段，所以一共 4 格。</td></tr><tr><td>大角度：后立柱</td><td>上一段（偏航）</td><td>把叉耳撑到 1.5 格高；放在后面，连杆往前折时从它前面过去；往后折到约 -30° 被它挡住，这就是这个铰链的反向限位。</td></tr>
         <tr><td>脚掌：连接板</td><td>跟最后一段</td><td>装在腿最末一格的玩家方块上。</td></tr>
         <tr><td>脚掌：立柱</td><td>同上</td><td>把力从连接板传到底板，让底板离开上面的方块，落脚时不会把方块压进地里。</td></tr>
         <tr><td>脚掌：宽底板</td><td>同上</td><td>接地面，比一格宽一圈，把重量摊开。</td></tr>
@@ -72,7 +72,7 @@ td { color: var(--muted); }
       </tbody>
     </table>
   </div>
-  <p class="note">大角度铰链只占 1 格时，折过 120° 左右下一格方块就会和上一格方块重叠（预览里能看到），这是格子尺寸决定的，不是外观能解决的，已告诉控制会话。游戏里要做出“叉耳不动、连杆转”的效果，客户端得按关节角度把铰链拆成两半来画（叉耳跟上一段，连杆跟下一段）；现在组装后整个铰链方块只跟下一段一起转。碰撞和运动学不变，只改画法。2x2 / 3x3 / 5x5 照同一结构放大：板厚和螺栓按格数加粗，不按比例缩成细杆。</p>
+  <p class="note">圆的部分（转盘、轴头、连杆圆端）都做成三块方块叠出的阶梯多边形，不用 45° 斜放的方块，所以没有尖角。大角度铰链变成多格方块会改变控制里的关节位置（销轴离上一段 1.5 格、离下一段 2.5 格），要和控制会话一起定。游戏里要做出“叉耳不动、连杆转”的效果，客户端得按关节角度把铰链拆成两半来画（叉耳跟上一段，连杆跟下一段）；现在组装后整个铰链方块只跟下一段一起转。碰撞和运动学不变，只改画法。2x2 / 3x3 / 5x5 照同一结构放大：板厚和螺栓按格数加粗，不按比例缩成细杆。</p>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -124,33 +124,39 @@ function build(els) {
   }
   return grp;
 }
-// octagon = two squares, the second turned 45° (only MC-legal angles); axis 'x' = disc in the y-z plane, 'y' = disc in x-z
+// polygon = three axis-aligned boxes (wide-flat, tall-narrow, square core): a stepped octagon, no 45° pieces, no points.
+// The two inner boxes sit 0.05 px inside on the axis so no two faces are coplanar (TK-ART-001 z-fighting rule).
 function oct(axis, a0, a1, cu, cv, r, m) {
-  const s = r * 0.83;
-  if (axis === 'x') return [{ f: [a0, cu - s, cv - s], t: [a1, cu + s, cv + s], m }, { f: [a0, cu - s, cv - s], t: [a1, cu + s, cv + s], m, r: { axis: 'x', a: 45, o: [8, cu, cv] } }];
-  return [{ f: [cu - s, a0, cv - s], t: [cu + s, a1, cv + s], m }, { f: [cu - s, a0, cv - s], t: [cu + s, a1, cv + s], m, r: { axis: 'y', a: 45, o: [cu, 8, cv] } }];
+  const w = r * 0.45, c = r * 0.75, e = 0.05;
+  if (axis === 'x') return [{ f: [a0, cu - w, cv - r], t: [a1, cu + w, cv + r], m }, { f: [a0 + e, cu - r, cv - w], t: [a1 - e, cu + r, cv + w], m },
+    { f: [a0 + 2 * e, cu - c, cv - c], t: [a1 - 2 * e, cu + c, cv + c], m }];
+  return [{ f: [cu - r, a0, cv - w], t: [cu + r, a1, cv + w], m }, { f: [cu - w, a0 + e, cv - r], t: [cu + w, a1 - e, cv + r], m },
+    { f: [cu - c, a0 + 2 * e, cv - c], t: [cu + c, a1 - 2 * e, cv + c], m }];
 }
 const bolts4 = (y0, y1, inset) => [[inset, inset], [16 - inset - 2, inset], [inset, 16 - inset - 2], [16 - inset - 2, 16 - inset - 2]].map(([x, z]) => ({ f: [x, y0, z], t: [x + 2, y1, z + 2], m: 'bolt' }));
 // ---- hinge halves. Local frame: +y = toward the child (along the leg), pin along x through the cell centre ----
-function baseHalf(wide) { // fixed to the parent block
-  const E = [];
-  if (wide) E.push({ f: [0, 0, 0], t: [4.5, 1.5, 16], m: 'plate' }, { f: [11.5, 0, 0], t: [16, 1.5, 16], m: 'plate' }); // slotted: the link folds through
-  else E.push({ f: [0, 0, 0], t: [16, 1.5, 16], m: 'plate' });
-  E.push(...bolts4(1.5, 2.25, 1));
-  return E;
+function baseHalf(wide) { // fixed to the parent block (its top face is 8 px below the pivot, wide: 24 px)
+  const y0 = wide ? -16 : 0;
+  return [{ f: [0, y0, 0], t: [16, y0 + 1.5, 16], m: 'plate' }, ...bolts4(y0 + 1.5, y0 + 2.25, 1)];
 }
 function forkHalf(wide) { // yaws on the turntable; holds the pin
-  const E = [...oct('y', 1.5, 3, 8, 8, wide ? 4 : 6, 'plate')];
-  const top = 12.5;
-  for (const x0 of [2, 11.5]) E.push({ f: [x0, wide ? 1.5 : 3, 4], t: [x0 + 2.5, top, 12], m: 'plate' }, ...oct('x', x0, x0 + 2.5, 8, 8, 4.5, 'plate'));
-  if (!wide) E.push({ f: [2, 3, 4], t: [14, 4.5, 12], m: 'plate' });
-  // pin through both cheeks, heads outside
+  const y0 = wide ? -16 : 0;
+  const E = [...oct('y', y0 + 1.5, y0 + 3, 8, 8, 6, 'plate')];
+  if (wide) {
+    // a column at the back carries the cheeks up to the pin; the link folds forward past it (backward it stops at about -30°)
+    E.push({ f: [2, y0 + 3, 0.5], t: [14, 4, 5], m: 'plate' });
+    for (const x0 of [2, 11.5]) E.push({ f: [x0, 1, 0.5], t: [x0 + 2.5, 12.5, 12], m: 'plate' }, ...oct('x', x0, x0 + 2.5, 8, 8, 5, 'plate'));
+  } else {
+    for (const x0 of [2, 11.5]) E.push({ f: [x0, 3, 4], t: [x0 + 2.5, 12.5, 12], m: 'plate' }, ...oct('x', x0, x0 + 2.5, 8, 8, 4.5, 'plate'));
+    E.push({ f: [2, 3, 4], t: [14, 4.5, 12], m: 'plate' });
+  }
   E.push({ f: [1, 7, 7], t: [15, 9, 9], m: 'pin' }, ...oct('x', 0, 1, 8, 8, 2.6, 'pin'), ...oct('x', 15, 16, 8, 8, 2.6, 'pin'));
   return E;
 }
-function linkHalf() { // pitches about the pin; the next block mounts on its plate
-  return [...oct('x', 5, 11, 8, 8, 4.2, 'plate'), { f: [5, 8, 5.5], t: [11, 14.5, 10.5], m: 'plate' },
-    { f: [1, 14.5, 1], t: [15, 16, 15], m: 'plate' }, ...bolts4(14, 14.5, 2)];
+function linkHalf(wide) { // pitches about the pin; the next block mounts on its plate
+  const top = wide ? 48 : 16;   // the child's face: 0.5 block above the pivot, wide 2.5
+  return [...oct('x', 5, 11, 8, 8, 4.2, 'plate'), { f: [5, 8, 5.5], t: [11, top - 1.5, 10.5], m: 'plate' },
+    { f: [1, top - 1.5, 1], t: [15, top, 15], m: 'plate' }, ...bolts4(top - 2, top - 1.5, 2)];
 }
 function footEls() {
   return [{ f: [1, 14.5, 1], t: [15, 16, 15], m: 'plate' }, ...bolts4(14, 14.5, 2),
@@ -172,11 +178,12 @@ let rigs = [];
 function cube() { return build([{ f: [0, 0, 0], t: [16, 16, 16], m: 'iron' }]); }
 function hingeRig(st, wide) {
   const root = new THREE.Group(); st.sc.add(root);
-  const parent = cube(); parent.position.y = -1; root.add(parent);
+  const parent = cube(); parent.position.y = wide ? -2 : -1; root.add(parent);
   root.add(build(baseHalf(wide)));
   const yaw = new THREE.Group(); root.add(yaw); yaw.add(build(forkHalf(wide)));
-  const pitch = new THREE.Group(); yaw.add(pitch); pitch.add(build(linkHalf()));
-  const child = cube(); child.position.y = 1; pitch.add(child);
+  const pitch = new THREE.Group(); yaw.add(pitch); pitch.add(build(linkHalf(wide)));
+  const child = cube(); child.position.y = wide ? 3 : 1; pitch.add(child);
+  if (wide) { st.cam.position.set(5.2, 1.6, 4.2); st.ctl.target.set(0, 0, 0.6); }
   return { root, yaw, pitch, wide };
 }
 function footRig(st) {
@@ -197,12 +204,12 @@ const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!paused && !reduce) t += dt;
   const p1 = Math.sin(t * 0.8) * 90, y1 = Math.sin(t * 0.37) * 20;
-  const p2 = 45 + Math.sin(t * 0.6) * 105; // -60 .. 150
+  const p2 = 60 + Math.sin(t * 0.6) * 90; // -30 .. 150
   if (rigs.length) {
     rigs[0].pitch.rotation.x = p1 * Math.PI / 180; rigs[0].yaw.rotation.y = y1 * Math.PI / 180;
     rigs[1].pitch.rotation.x = p2 * Math.PI / 180;
     document.getElementById('t1').textContent = '俯仰 ' + p1.toFixed(0) + '°　偏航 ' + y1.toFixed(0) + '°';
-    document.getElementById('t2').textContent = '俯仰 ' + p2.toFixed(0) + '°（连杆从底板槽里折过去）';
+    document.getElementById('t2').textContent = '俯仰 ' + p2.toFixed(0) + '°（往前折到 150°，往后到 -30° 被立柱挡住）';
   }
   for (const st of S) {
     const w = st.cv.clientWidth, h = st.cv.clientHeight;
