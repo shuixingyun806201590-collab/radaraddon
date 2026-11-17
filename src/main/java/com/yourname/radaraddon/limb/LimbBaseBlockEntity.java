@@ -47,12 +47,30 @@ import org.slf4j.Logger;
  * packet per tick), then the servo steps. While its feet are on ({@code feet}) a leg on a VS ship hands its foot to
  * the ship's physics ({@link VsPhysics#footController}, {@link LimbFootSpec}: where the foot is in the shipyard and the
  * ground under it, sampled here on the main thread from loaded chunks) every server tick. Manual joint commands end the
- * gait (the feet stay); redstone is not applied while a gait runs. Top-level class.
+ * gait (the feet stay); redstone is not applied while a gait runs.
+ * <p>
+ * R2 (user 11-17 「5m/s ... 转向 爬坡 越过障碍 下坡 森林复杂地形」): the gait is a {@link LimbGaitParams} (R2 adds the ramp,
+ * speed, this hip's place for turning, the turn asked); while a gait runs the server steers and adapts it every tick with
+ * {@link LimbLegControl} - the turn (heading hold toward the heading asked, {@link #setTurn}), the ground sampled from the
+ * world ({@link LimbGroundProbe}), the ship's legs' slope ({@link VsFootInducer#groundAlong}) - in the order the offline
+ * walker runs it, and sends the control's results ({@link #NBT_CTL}: turn rate, heights, lift, foothold, lean) to the
+ * client every {@link #CTL_SYNC_TICKS} while they change; the client applies them to the same gait at the same game
+ * time (it samples nothing). Top-level class.
  */
 public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOwner {
 	private static final Logger LOG = com.mojang.logging.LogUtils.getLogger();
 	static final String NBT_ASSEMBLED = "LimbAssembled", NBT_PARTS = "LimbParts", NBT_JOINTS = "LimbJoints", NBT_TIME = "LimbGt",
-			NBT_REDSTONE = "LimbRedstone", NBT_FOOT = "LimbFoot", NBT_GAIT = "LimbGait";
+			NBT_REDSTONE = "LimbRedstone", NBT_FOOT = "LimbFoot", NBT_GAIT = "LimbGait", NBT_CTL = "LimbCtl";
+	/** R2: the control's results go to the client at most this often (ticks) while they change by more than {@link #CTL_EPS}. */
+	static final int CTL_SYNC_TICKS = 2;
+	static final double CTL_EPS = 0.02;
+	/**
+	 * R2: and once they have changed by more than {@link #CTL_SETTLED_EPS} since the last send, at least this often (ticks): a
+	 * standing leg's height settles by less than CTL_EPS a tick, its servo keeps up within the tick (never "moving"), and the
+	 * client's legs stood up to CTL_EPS off the server's (real game R2: parts 0.0011 blocks / 0.03 deg off; R1, no control: 0).
+	 */
+	static final int CTL_SETTLE_TICKS = 10;
+	static final double CTL_SETTLED_EPS = 1.0e-4;
 	/** Ground is looked for from this far above the foot centre down to this far below it (blocks). */
 	static final double GROUND_UP = 1.0, GROUND_DOWN = 3.0;
 	/** The server sends the joints at least this often (ticks) while one moves (CraneRigFollow assumes ≤ its CAP_TICKS). */
@@ -87,6 +105,18 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 	private long gaitStart, gaitStop = -1L;
 	private double gaitCycle = Double.POSITIVE_INFINITY, gaitPhase, gaitStride, gaitLift, gaitHeight, gaitDuty = LimbGait.duty(LimbGait.TROT);
 	private int gaitDir = 1;
+	// R2: the ramp (ticks), the walk's speed, this hip from the hips' centroid (walk frame), the farthest hip, the stride cap
+	private double gaitRamp = Double.POSITIVE_INFINITY, gaitSpeed, gaitAlong, gaitSide, gaitReachAlong, gaitReachSide, gaitStrideMax;
+	/** R2 turn: the rate asked and the heading the walk should have (saved with the gait: T, Q, T0). */
+	private final LimbHeading heading = new LimbHeading();
+	/** R2: this leg's control (server: computed every tick; client: the server's last results). */
+	private final LimbLegControl ctl = new LimbLegControl();
+	private final LimbGround ground = new LimbGround();
+	// server: the ground this leg stands / lands on (its spec), control results last sent, ticks since
+	private double groundRef = Double.NaN;
+	@Nullable
+	private double[] ctlSent;
+	private int ctlAge;
 	// server only: the foot published last tick (shipyard) and whether it is published
 	@Nullable
 	private double[] footPrev;
@@ -341,8 +371,40 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 	 * feet go on. Returns false if this is not a leg.
 	 */
 	public boolean beginGait(int mode, long start, double cycleTicks, double phase, int dir, double stride, double lift, double height, double duty) {
+		LimbGaitParams g = new LimbGaitParams();
+		g.cycleTicks = cycleTicks;
+		g.rampTicks = cycleTicks;
+		g.phase = phase;
+		g.dir = dir;
+		g.stride = stride;
+		g.lift = lift;
+		g.height = height;
+		g.duty = duty;
+		return beginGait(mode, start, g);
+	}
+
+	/**
+	 * R2: a gait from a walk plan ({@link LimbWalkPlan#params}): as above, with the ramp, the walk's speed and this hip's
+	 * place (turning). A new walk goes straight on from the heading the ship has when it starts; the control keeps the
+	 * ground it knows (a walk started on a slope stands as it stood).
+	 */
+	public boolean beginGait(int mode, long start, LimbGaitParams g) {
 		if (!assembled || servo == null || leg() == null) {
 			return false;
+		}
+		double cycleTicks = g.cycleTicks, phase = g.phase, stride = g.stride, lift = g.lift, height = g.height, duty = g.duty;
+		int dir = g.dir;
+		gaitRamp = g.rampTicks;
+		gaitSpeed = g.speed;
+		gaitAlong = g.along;
+		gaitSide = g.side;
+		gaitReachAlong = g.reachAlong;
+		gaitReachSide = g.reachSide;
+		gaitStrideMax = g.strideMax;
+		heading.reset(start);
+		ctl.omega = 0.0;
+		if (mode == LimbGait.STAND) {
+			ctl.reset();
 		}
 		gait = mode;
 		gaitStart = start;
@@ -358,6 +420,22 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		relaxing = false;
 		commanded();
 		return true;
+	}
+
+	/**
+	 * R2: turn at {@code degPerSecond} (+ right) from game time {@code now} (0 = straight on), from the ship's heading then
+	 * ({@link LimbHeading#ask}; LimbAdapt#turnRate holds the ship to it). Returns false if not walking.
+	 */
+	public boolean setTurn(double degPerSecond, long now) {
+		if (!walking() || !heading.ask(degPerSecond, now)) {
+			return false;
+		}
+		commanded();
+		return true;
+	}
+
+	public double turnRate() {
+		return heading.rate;
 	}
 
 	/** The walk slows down over one cycle from game time {@code at} and the leg stands. */
@@ -396,7 +474,8 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 
 	/**
 	 * This tick's gait targets into the servo (both sides, same game time → same targets). The server ends a stopped walk
-	 * (standing) and a walk stopped before it started.
+	 * (standing) and a walk stopped before it started. R2: the server steers the gait and adapts it to the ground first
+	 * ({@link #control}); the client applies the server's last results.
 	 */
 	private void gaitTargets(CraneRigServo s, long now, boolean server) {
 		LimbLeg l = leg();
@@ -406,7 +485,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		int pattern = gait;
 		boolean walk = pattern == LimbGait.TROT || pattern == LimbGait.CRAWL;
 		double ticks = now - gaitStart, stopTicks = gaitStop >= 0L ? now - gaitStop : -1.0;
-		if (walk && (now < gaitStart || gaitStop >= 0L && LimbGait.stopped(stopTicks, gaitCycle))) {
+		if (walk && (now < gaitStart || gaitStop >= 0L && LimbGait.stopped(stopTicks, gaitRamp))) {
 			pattern = LimbGait.STAND;
 			if (server && gaitStop >= 0L) {
 				gait = LimbGait.STAND;
@@ -414,13 +493,98 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 				commanded();
 			}
 		}
-		double[] t = LimbGait.targets(pattern, gaitDuty, ticks, stopTicks, gaitCycle, gaitPhase, gaitDir, gaitStride, gaitLift, gaitHeight, l,
-				hinges.length);
+		LimbGaitParams g = params(pattern);
+		if (server && level instanceof ServerLevel sl) {
+			control(sl, g, l, now, ticks, stopTicks, pattern != LimbGait.STAND);
+		} else {
+			if (pattern != LimbGait.STAND) {
+				ctl.steer(g);
+			}
+			ctl.apply(g);
+		}
+		double[] t = LimbGait.targets(g, ticks, stopTicks, l, hinges.length);
 		double speed = pattern == LimbGait.STAND ? LimbGait.STAND_SPEED : LimbGait.WALK_SPEED;
 		for (int i = 0; i < s.size(); i++) {
 			s.setSpeed(i, speed);
 			s.setTarget(i, i < t.length ? t[i] : 0.0);
 		}
+	}
+
+	/** This leg's gait as saved ({@code pattern}: this tick's - standing before a walk's start / after its stop). */
+	private LimbGaitParams params(int pattern) {
+		LimbGaitParams g = new LimbGaitParams();
+		g.pattern = pattern;
+		g.duty = gaitDuty;
+		g.cycleTicks = gaitCycle;
+		g.rampTicks = gaitRamp;
+		g.phase = gaitPhase;
+		g.dir = gaitDir;
+		g.stride = gaitStride;
+		g.lift = gaitLift;
+		g.height = gaitHeight;
+		g.speed = gaitSpeed;
+		g.along = gaitAlong;
+		g.side = gaitSide;
+		g.reachAlong = gaitReachAlong;
+		g.reachSide = gaitReachSide;
+		g.strideMax = gaitStrideMax;
+		return g;
+	}
+
+	/**
+	 * R2, server: steers this tick's gait {@code g} (the turn: heading hold toward the heading asked) and adapts it to the
+	 * ground ({@link LimbGroundProbe}, {@link LimbLegControl#terrain}), as the offline walker does each tick. Not on a
+	 * loaded ship: the plan's gait, flat.
+	 */
+	private void control(ServerLevel sl, LimbGaitParams g, LimbLeg l, long now, double ticks, double stopTicks, boolean walkingNow) {
+		Object ship = VsPhysics.shipAt(sl, worldPosition);
+		double hNom = g.height, baseLift = g.lift;
+		int f2 = facing().get2DDataValue();
+		double ramp = walkingNow ? LimbGait.ramp(ticks, stopTicks, g.rampTicks) : 0.0;
+		if (walkingNow && ship != null) {
+			double[] f0 = LimbKinematics.forward(f2);
+			Vec3 fw = VsPhysics.directionToWorld(ship, new Vec3(f0[0] * gaitDir, 0.0, f0[2] * gaitDir), false);
+			double going = fw == null ? Double.NaN : LimbAdapt.heading(fw.x, fw.z);
+			double target = heading.target(now, going);
+			if (Double.isFinite(target)) {
+				ctl.turn(heading.rate, target, going);
+			}
+		}
+		if (walkingNow) {
+			ctl.steer(g);
+		}
+		double[] ph = walkingNow ? LimbLegControl.phaseOf(g, ticks) : new double[] {0.0, 0.0, 0.0};
+		boolean swing = walkingNow && ramp > 0.0 && ph[1] > 0.5;
+		double[] foot = footNow();
+		if (ship == null || foot == null) {
+			groundRef = Double.NaN;
+			ctl.apply(g);
+			return;
+		}
+		groundRef = new LimbGroundProbe(sl).sample(ship, worldPosition, f2, l, g, ctl, foot, ramp, swing, ph[2], hNom,
+				VsPhysics.footControllerIfPresent(ship), ground);
+		ctl.terrain(g, swing, swing ? (ph[0] - g.duty) / (1.0 - g.duty) : 0.0, ground, hNom, baseLift, l);
+	}
+
+	/** R2, server: the control's results as sent to the client. */
+	private double[] ctlNow() {
+		return new double[] {ctl.omega, ctl.height, ctl.heightFrom, ctl.lift, ctl.liftPower, ctl.shift, ctl.shiftFrom, ctl.lean};
+	}
+
+	/** R2, server: the client needs the control's results again (changed by more than CTL_EPS since last sent). */
+	/** The control's results off the last sent by more than {@code eps} (the turn rate: {@code epsTurn}), or one became / stopped being NaN. */
+	private boolean ctlChanged(double eps, double epsTurn) {
+		double[] now = ctlNow(), sent = ctlSent;
+		if (sent == null) {
+			return true;
+		}
+		for (int i = 0; i < now.length; i++) {
+			boolean a = Double.isFinite(now[i]), b = Double.isFinite(sent[i]);
+			if (a != b || a && Math.abs(now[i] - sent[i]) > (i == 0 ? epsTurn : eps)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/** Server: the foot to the ship's physics (or taken off it). */
@@ -441,13 +605,14 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		footPrev = now;
 		int cx = (int) Math.floor(w.x), cz = (int) Math.floor(w.z);
 		WheelLevelProbe probe = new WheelLevelProbe(sl);
-		double[] ground = new double[9];
+		double[] tops = new double[9];
 		for (int dz = -1; dz <= 1; dz++) {
 			for (int dx = -1; dx <= 1; dx++) {
-				ground[(dz + 1) * 3 + dx + 1] = probe.top(cx + dx + 0.5, cz + dz + 0.5, w.y + GROUND_UP, w.y - GROUND_DOWN);
+				tops[(dz + 1) * 3 + dx + 1] = probe.top(cx + dx + 0.5, cz + dz + 0.5, w.y + GROUND_UP, w.y - GROUND_DOWN);
 			}
 		}
-		ind.putFoot(new LimbFootSpec(worldPosition.asLong(), prev, now, LimbLeg.RADIUS, cx, cz, ground, System.nanoTime()));
+		ind.putFoot(new LimbFootSpec(worldPosition.asLong(), prev, now, LimbLeg.RADIUS, cx, cz, tops, System.nanoTime(), groundRef,
+				gait != LimbGait.OFF ? gaitAlong : Double.NaN));
 		footOut = true;
 		if (walking() || s.moving()) {
 			// a walking / rising walker must not be frozen idle (QoS): throttled per ship
@@ -527,7 +692,14 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 				commanded();
 			}
 			boolean moving = s.moving();
-			if (moving && ++syncAge >= SYNC_TICKS || !moving && wasMoving) {
+			ctlAge++;
+			if (gait != LimbGait.OFF && (ctlAge >= CTL_SYNC_TICKS && ctlChanged(CTL_EPS, 0.2)
+					|| ctlAge >= CTL_SETTLE_TICKS && ctlChanged(CTL_SETTLED_EPS, CTL_SETTLED_EPS))) {
+				// R2: the client runs the same gait with the control's results (heights, lift, foothold, turn) from here
+				ctlAge = 0;
+				syncAge = 0;
+				sendData();
+			} else if (moving && ++syncAge >= SYNC_TICKS || !moving && wasMoving) {
 				// moving: the client's follower is told at least every SYNC_TICKS; stopped: saved where it stopped, told once
 				syncAge = 0;
 				setChanged();
@@ -626,7 +798,30 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 			g.putDouble("L", gaitLift);
 			g.putDouble("H", gaitHeight);
 			g.putDouble("U", gaitDuty);
+			// R2 (add-only keys)
+			g.putDouble("A", gaitRamp);
+			g.putDouble("V", gaitSpeed);
+			g.putDouble("XA", gaitAlong);
+			g.putDouble("XS", gaitSide);
+			g.putDouble("RA", gaitReachAlong);
+			g.putDouble("RS", gaitReachSide);
+			g.putDouble("SM", gaitStrideMax);
+			g.putDouble("T", heading.rate);
+			g.putLong("T0", heading.from);
+			g.putDouble("Q", heading.ref);
 			compound.put(NBT_GAIT, g);
+			if (clientPacket) {
+				double[] c = ctlNow();
+				CompoundTag k = new CompoundTag();
+				String[] keys = {"W", "H", "F", "L", "P", "S", "S0", "N"};
+				for (int i = 0; i < keys.length; i++) {
+					k.putDouble(keys[i], c[i]);
+				}
+				compound.put(NBT_CTL, k);
+				if (level != null && !level.isClientSide()) {
+					ctlSent = c;
+				}
+			}
 		}
 	}
 
@@ -669,6 +864,35 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		gaitHeight = g == null ? 0.0 : g.getDouble("H");
 		double u = g != null && g.contains("U", Tag.TAG_DOUBLE) ? g.getDouble("U") : Double.NaN;
 		gaitDuty = u > 0.0 && u < 1.0 ? u : LimbGait.duty(gait);
+		// R2 keys (absent: an R1 walk - its ramp was one cycle, no turn)
+		gaitRamp = g != null && g.contains("A", Tag.TAG_DOUBLE) ? g.getDouble("A") : gaitCycle;
+		gaitSpeed = g == null ? 0.0 : g.getDouble("V");
+		gaitAlong = g == null ? 0.0 : g.getDouble("XA");
+		gaitSide = g == null ? 0.0 : g.getDouble("XS");
+		gaitReachAlong = g == null ? 0.0 : g.getDouble("RA");
+		gaitReachSide = g == null ? 0.0 : g.getDouble("RS");
+		gaitStrideMax = g != null && g.contains("SM", Tag.TAG_DOUBLE) ? g.getDouble("SM") : gaitStride;
+		double rate = g == null ? 0.0 : g.getDouble("T");
+		heading.rate = Double.isFinite(rate) ? rate : 0.0;
+		heading.from = g == null ? 0L : g.getLong("T0");
+		heading.ref = g != null && g.contains("Q", Tag.TAG_DOUBLE) ? g.getDouble("Q") : Double.NaN;
+		CompoundTag k = clientPacket && compound.contains(NBT_CTL, Tag.TAG_COMPOUND) ? compound.getCompound(NBT_CTL) : null;
+		if (k != null) {
+			ctl.omega = num(k, "W");
+			ctl.height = num(k, "H");
+			ctl.heightFrom = num(k, "F");
+			ctl.lift = num(k, "L");
+			double pw = num(k, "P");
+			ctl.liftPower = pw > 0.0 ? pw : LimbGait.LIFT_POWER;
+			ctl.shift = Double.isFinite(num(k, "S")) ? num(k, "S") : 0.0;
+			ctl.shiftFrom = Double.isFinite(num(k, "S0")) ? num(k, "S0") : 0.0;
+			ctl.lean = Double.isFinite(num(k, "N")) ? num(k, "N") : 0.0;
+			if (!Double.isFinite(ctl.omega)) {
+				ctl.omega = 0.0;
+			}
+		} else if (!clientPacket || g == null) {
+			ctl.reset();
+		}
 		if (!assembled) {
 			servo = null;
 			follow = null;

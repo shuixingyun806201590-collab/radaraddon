@@ -58,6 +58,11 @@ public final class CraneRigServo {
 	 * while a lagging server catches up); 0 on the server and in a prediction.
 	 */
 	private int followTicks;
+	/**
+	 * LIMB-3 R2: this servo's own cap on angular speed (deg/s). Cranes keep {@link #ANGLE_SPEED_MAX}; a limb's joints
+	 * raise it ({@code LimbJoints.fresh}) for a fast walk. Copied with the servo; set before {@link #load}.
+	 */
+	private double angleSpeedMax = ANGLE_SPEED_MAX;
 
 	/** Fresh servos at rest (value 0, target 0, default speed and limits); {@code reach} = a slide's sections. */
 	public CraneRigServo(int[] kinds, int[] reach) {
@@ -105,7 +110,20 @@ public final class CraneRigServo {
 			c.stallAt[i] = stallAt[i];
 			c.stallDir[i] = stallDir[i];
 		}
+		c.angleSpeedMax = angleSpeedMax;
 		return c;
+	}
+
+	/** LIMB-3 R2: this servo's angular speed cap (deg/s, at least {@link #ANGLE_SPEED_MIN}); speeds above it come down. */
+	public void setAngleSpeedMax(double max) {
+		angleSpeedMax = Double.isFinite(max) ? Math.max(ANGLE_SPEED_MIN, max) : ANGLE_SPEED_MAX;
+		for (int i = 0; i < kind.length; i++) {
+			speed[i] = clampSpeed(i, speed[i]);
+		}
+	}
+
+	public double angleSpeedMax() {
+		return angleSpeedMax;
 	}
 
 	public int size() {
@@ -463,7 +481,7 @@ public final class CraneRigServo {
 		if (!Double.isFinite(s)) {
 			return defaultSpeed(i);
 		}
-		return angular(kind[i]) ? clamp(s, ANGLE_SPEED_MIN, ANGLE_SPEED_MAX)
+		return angular(kind[i]) ? clamp(s, ANGLE_SPEED_MIN, angleSpeedMax)
 				: kind[i] == CraneRigLayout.TROLLEY ? clamp(s, LINEAR_SPEED_MIN, TROLLEY_MAX)
 				: kind[i] == CraneRigLayout.TRAVEL ? clamp(s, LINEAR_SPEED_MIN, TRAVEL_MAX)
 				: clamp(s, LINEAR_SPEED_MIN, TelescopicBoomMath.MAX_SLEW);

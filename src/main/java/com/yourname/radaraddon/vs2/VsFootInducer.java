@@ -96,6 +96,25 @@ public final class VsFootInducer implements ShipForcesInducer {
 		return feet.size();
 	}
 
+	/**
+	 * R2 (main thread): the ground (world y) each of the ship's legs stands on / will land on and its hip's place along the
+	 * walk, {along[], ground[]} from their last fresh specs ({@link LimbFootSpec#groundRef}, {@link LimbFootSpec#along});
+	 * LimbAdapt#plane fits the slope the body follows to them. Legs without either are left out.
+	 */
+	public double[][] groundAlong() {
+		long now = System.nanoTime();
+		double[] along = new double[feet.size() + 4], ground = new double[along.length];
+		int n = 0;
+		for (LimbFootSpec s : feet.values()) {
+			if (n < along.length && now - s.nanos <= LimbFootSpec.STALE_NANOS && Double.isFinite(s.groundRef) && Double.isFinite(s.along)) {
+				along[n] = s.along;
+				ground[n] = s.groundRef;
+				n++;
+			}
+		}
+		return new double[][] {Arrays.copyOf(along, n), Arrays.copyOf(ground, n)};
+	}
+
 	/** The foot's last physics step: {normal force N, slip m/s, System.nanoTime}; null = none yet. */
 	@Nullable
 	public double[] load(long key) {
@@ -172,7 +191,7 @@ public final class VsFootInducer implements ShipForcesInducer {
 			double mN = LimbFootContact.effMass(mass, invI, r, 0, 1, 0);
 			double mT = Math.min(LimbFootContact.effMass(mass, invI, r, 1, 0, 0), LimbFootContact.effMass(mass, invI, r, 0, 0, 1));
 			double[] a = anchors.computeIfAbsent(s.key, k -> new double[3]);
-			double[] f = LimbFootContact.step(p, v3, s.groundAt(p[0], p[2]), s.radius, gains, mN, mT, dt, a);
+			double[] f = LimbFootContact.step(p, v3, s.cx, s.cz, s.tops(), s.radius, gains, mN, mT, dt, a);
 			if (!(Double.isFinite(f[0]) && Double.isFinite(f[1]) && Double.isFinite(f[2]))) {
 				logOnce("force", new IllegalStateException("foot " + s.key + " force not finite"));
 				continue;

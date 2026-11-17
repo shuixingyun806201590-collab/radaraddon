@@ -68,7 +68,11 @@ public final class LimbWalk {
 		LimbWalkPlan plan = plan(legs, LimbGait.STAND, 0.0, 0);
 		long now = level.getGameTime();
 		for (int i = 0; i < legs.size(); i++) {
-			legs.get(i).beginGait(LimbGait.STAND, now, Double.POSITIVE_INFINITY, 0.0, 1, plan.stride, plan.lift, plan.height[i], plan.duty);
+			LimbGaitParams g = plan.params(i);
+			g.cycleTicks = g.rampTicks = Double.POSITIVE_INFINITY;
+			g.phase = 0.0;
+			g.dir = 1;
+			legs.get(i).beginGait(LimbGait.STAND, now, g);
 		}
 		VsPhysics.wake(VsPhysics.shipAt(level, pos));
 		return String.format(Locale.ROOT, "[limb] %d legs standing up (%.0f deg/s)", legs.size(), LimbGait.STAND_SPEED);
@@ -116,11 +120,32 @@ public final class LimbWalk {
 		}
 		long start = now + delay;
 		for (int i = 0; i < legs.size(); i++) {
-			legs.get(i).beginGait(pattern, start, plan.cycleTicks, plan.phase[i], plan.dir[i], plan.stride, plan.lift, plan.height[i], plan.duty);
+			legs.get(i).beginGait(pattern, start, plan.params(i));
 		}
 		VsPhysics.wake(VsPhysics.shipAt(level, pos));
 		return String.format(Locale.ROOT, "[limb] %d legs: %s at %.2f m/s (cycle %.2f s, stride %.2f, duty %.2f) in %.1f s", legs.size(),
 				pattern == LimbGait.CRAWL ? "crawl" : "trot", plan.speed, plan.cycleTicks / 20.0, plan.stride, plan.duty, delay / 20.0);
+	}
+
+	/**
+	 * R2: the walking legs turn at {@code degPerSecond} (+ right, 0 = straight on): the heading the walk holds runs on at
+	 * that rate; a sharp turn at speed turns slower than asked (the outer legs' strides, LimbAdapt#fit).
+	 */
+	public static String turn(ServerLevel level, BlockPos pos, double degPerSecond) {
+		List<LimbBaseBlockEntity> legs = legs(level, pos);
+		if (legs.isEmpty()) {
+			return none(level, pos);
+		}
+		long now = level.getGameTime();
+		int n = 0;
+		for (LimbBaseBlockEntity b : legs) {
+			if (b.setTurn(degPerSecond, now)) {
+				n++;
+			}
+		}
+		return n == 0 ? "[limb] not walking: /radar_limb walk first"
+				: String.format(Locale.ROOT, "[limb] %d legs turning %.1f deg/s (%s)", n, degPerSecond,
+						degPerSecond == 0.0 ? "straight on" : degPerSecond > 0.0 ? "right" : "left");
 	}
 
 	/** The walk slows down over one cycle and the legs stand. */
@@ -154,8 +179,8 @@ public final class LimbWalk {
 		StringBuilder sb = new StringBuilder("[limb] " + legs.size() + " legs:");
 		for (LimbBaseBlockEntity b : legs) {
 			double[] load = b.footLoad();
-			sb.append(String.format(Locale.ROOT, "\n %s %s gait %d feet %s load %s", b.getBlockPos().toShortString(), b.facing().getName(),
-					b.gait(), b.feet() ? "on" : "off", load == null ? "-" : String.format(Locale.ROOT, "%.0f N slip %.2f", load[0], load[1])));
+			sb.append(String.format(Locale.ROOT, "\n %s %s gait %d feet %s turn %.1f load %s", b.getBlockPos().toShortString(), b.facing().getName(),
+					b.gait(), b.feet() ? "on" : "off", b.turnRate(), load == null ? "-" : String.format(Locale.ROOT, "%.0f N slip %.2f", load[0], load[1])));
 		}
 		return sb.toString();
 	}

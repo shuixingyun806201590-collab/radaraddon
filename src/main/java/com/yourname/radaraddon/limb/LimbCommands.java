@@ -63,6 +63,8 @@ public final class LimbCommands {
 				.then(Commands.literal("stop").executes(c -> walker(c, "stop")))
 				.then(Commands.literal("relax").executes(c -> walker(c, "relax")))
 				.then(Commands.literal("legs").executes(c -> walker(c, "legs")))
+				.then(Commands.literal("turn")
+						.then(Commands.argument("degps", DoubleArgumentType.doubleArg(-90.0, 90.0)).executes(c -> walker(c, "turn"))))
 				.then(Commands.literal("walk")
 						.then(Commands.argument("mps", DoubleArgumentType.doubleArg(0.05, 5.0))
 								.executes(c -> walker(c, "trot"))
@@ -135,6 +137,7 @@ public final class LimbCommands {
 			case "stop" -> LimbWalk.stop(level, base.getBlockPos());
 			case "relax" -> LimbWalk.relax(level, base.getBlockPos());
 			case "legs" -> LimbWalk.status(level, base.getBlockPos());
+			case "turn" -> LimbWalk.turn(level, base.getBlockPos(), DoubleArgumentType.getDouble(c, "degps"));
 			case "trot", "crawl" -> LimbWalk.walk(level, base.getBlockPos(), DoubleArgumentType.getDouble(c, "mps"),
 					"crawl".equals(what) ? LimbGait.CRAWL : LimbGait.TROT);
 			default -> "[limb] unknown pattern '" + what + "': trot or crawl";

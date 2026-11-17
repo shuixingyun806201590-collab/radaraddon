@@ -564,7 +564,8 @@ public final class LimbGameTest {
 		BlockPos[] bases = {o.offset(-1, 1, 1), o.offset(5, 1, 1), o.offset(-1, 1, 6), o.offset(5, 1, 6)};
 		Direction[] f = {Direction.NORTH, Direction.NORTH, Direction.SOUTH, Direction.SOUTH};
 		for (int i = 0; i < 4; i++) {
-			WLEG[i] = build(level, bases[i], f[i], new int[] {1, 1}, new int[] {2, 3}, 0);
+			// R2: hip, knee, ankle (1x1 hinges at 1, 3, 5; foot at 7): the leg folds to a third of its length inside +-90 deg joints
+			WLEG[i] = build(level, bases[i], f[i], new int[] {1, 1, 1}, new int[] {1, 1, 2}, 0);
 			WBUILT[i] = bases[i];
 			set.add(bases[i].getX(), bases[i].getY(), bases[i].getZ());
 			for (BlockPos p : builtOf(WLEG[i]).keySet()) {
@@ -573,7 +574,7 @@ public final class LimbGameTest {
 		}
 		walker = ShipAssemblyKt.createNewShipWithBlocks(o.offset(2, 0, 4), set, level);
 		say("walker ship " + walker.getId() + " made: 5x2x8 iron body at " + o.toShortString() + " lying on the ground (y " + wGround
-				+ "), four legs 1x1 hip at 1, knee at 4, foot at 7");
+				+ "), four legs 1x1 hip at 1, knee at 3, ankle at 5, foot at 7");
 	}
 
 	private static boolean findWalkerBases(ServerLevel level) {
@@ -619,8 +620,9 @@ public final class LimbGameTest {
 		double tilt = Math.toDegrees(Math.acos(Math.max(-1, Math.min(1, up.y))));
 		double heading = Math.toDegrees(Math.atan2(fw.x, -fw.z));
 		WS.add(new double[] {t, c.x(), c.y(), c.z(), tilt, heading});
-		if (c.y() - wGround > 6.0 || c.y() - wGround < 0.5) {
-			// odd sample: everything VS says about the ship at this moment
+		double under = wCourseBuilt ? wCourseH((int) Math.floor(c.x()), (int) Math.floor(c.z())) : 0;
+		if (c.y() - wGround - under > 6.0 || c.y() - wGround - under < 0.5) {
+			// odd sample (over the ground under it, R2: the course): everything VS says about the ship at this moment
 			org.joml.Vector3dc ps = s.getTransform().getPositionInShip();
 			say(String.format(Locale.ROOT, "W odd sample t %.2f gt %d: com %s inShip %s prevTick %s velocity %s aabb %s", t,
 					walker == null ? -1 : Minecraft.getInstance().getSingleplayerServer().overworld().getGameTime(), c, ps,
@@ -654,8 +656,10 @@ public final class LimbGameTest {
 			r = WS.isEmpty() ? null : WS.get(WS.size() - 1);
 		}
 		if (r != null) {
-			// from the front left, three quarters on: the legs and where it is going
-			camera(r[1] - 13, wGround + 7.5, r[3] - 9, r[1], wGround + 2.5, r[3]);
+			// from the front left, three quarters on: the legs and where it is going (R2 course: higher, over the trees beside it,
+			// looking down on the ground ahead)
+			double up = wCourseBuilt ? 6.0 : 2.5;
+			camera(r[1] - 13, r[2] + up, r[3] - 9, r[1], r[2] - 2.5, r[3]);
 		}
 	}
 
@@ -675,6 +679,112 @@ public final class LimbGameTest {
 	}
 
 	private static double wT0, wStand, wTrot, wStop1, wCrawl, wStop2, wRun, wStop3, wRelax;
+	// ---- R2 (user 11-17 「5m/s ... 转向 爬坡 越过障碍 下坡 森林复杂地形」): the course, the turns ----
+	/** The course's centre x and its first column north (z); it runs 100 blocks north from there. */
+	private static int wCx, wCz;
+	/** Set (server thread) after wCx / wCz: the client's samples read the course from then on. */
+	private static volatile boolean wCourseBuilt;
+	private static double wStand2, wCourse, wCourseEnd, wStop4, wTurn, wTurnRight, wHold, wTurnLeft, wHold2, wStop5;
+	private static double wHead0;
+	private static final double[] W_SHOTS = {9, 22, 33, 57, 70, 86, 97};
+	private static int wShot;
+
+	/**
+	 * R2 course height (blocks over the ground) at column (x, z), u = wCz - z blocks north of its start: 1:3 stairs up to 6, a
+	 * plateau, 1:3 stairs down, three logs (1 high) across, then a forest floor - bushes and roots (1 high), fallen logs, a
+	 * terrace a block up and down - with trees beside the way (trunks 6 high, crowns) clear of the walker's feet.
+	 */
+	private static int wCourseH(int x, int z) {
+		int u = wCz - z;
+		if (u < 0) return 0;
+		if (u < 18) return u / 3 + 1;
+		if (u < 26) return 6;
+		if (u < 44) return 5 - (u - 26) / 3;
+		if (u < 48) return 0;
+		if (u < 66) return (u - 48) % 7 == 3 ? 1 : 0;
+		if (u < 100) {
+			int terrace = u >= 78 && u < 92 ? 1 : 0;
+			if (u == 70 || u == 81 || u == 95) return terrace + 1;
+			long h = (long) x * 73856093L ^ (long) z * 19349663L ^ 0x2545F4914F6CDD1DL;
+			h ^= h >>> 13;
+			h *= 0x9E3779B97F4A7C15L;
+			h ^= h >>> 29;
+			return terrace + (Math.floorMod(h, 10) < 3 ? 1 : 0);
+		}
+		return 0;
+	}
+
+	/** Builds the course north of (cx, cz): stone stairs, oak logs, a forest floor of grass, moss and leaves, trees beside. */
+	private static void wBuildCourse(ServerLevel level, int cx, int cz) {
+		wCx = cx;
+		wCz = cz;
+		wCourseBuilt = true;
+		BlockState air = Blocks.AIR.defaultBlockState(), leaves = Blocks.OAK_LEAVES.defaultBlockState()
+				.setValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT, true);
+		BlockState log = Blocks.OAK_LOG.defaultBlockState().setValue(net.minecraft.world.level.block.RotatedPillarBlock.AXIS, Direction.Axis.X);
+		int blocks = 0;
+		for (int z = cz; z > cz - 100; z--) {
+			int u = cz - z;
+			int terrace = u >= 78 && u < 92 ? 1 : 0;
+			for (int x = cx - 7; x <= cx + 7; x++) {
+				int h = wCourseH(x, z);
+				for (int k = 0; k < 12; k++) {
+					BlockState st = air;
+					if (k < h) {
+						if (u < 44) st = Blocks.STONE.defaultBlockState();
+						else if (u < 66) st = log;
+						else if (u == 70 || u == 81 || u == 95) st = k == h - 1 ? log : Blocks.DIRT.defaultBlockState();
+						else if (k == h - 1 && h > terrace) st = Math.floorMod(x + z, 2) == 0 ? leaves : Blocks.MOSS_BLOCK.defaultBlockState();
+						else st = Blocks.GRASS_BLOCK.defaultBlockState();
+					}
+					level.setBlock(new BlockPos(x, wGround + k, z), st, 2);
+					blocks++;
+				}
+			}
+			// trees beside the forest floor, every 5 blocks: trunk 6, a crown on top - clear of the walker's feet; the west row past
+			// the camera (it looks on from 13 west: a crown 10 west hid the legs)
+			if (u >= 66 && u < 100 && u % 5 == 1) {
+				for (int side : new int[] {-18, 10}) {
+					int tx = cx + side;
+					for (int k = 0; k < 6; k++) {
+						level.setBlock(new BlockPos(tx, wGround + k, z), Blocks.OAK_LOG.defaultBlockState(), 2);
+					}
+					for (int dx = -2; dx <= 2; dx++) {
+						for (int dz = -2; dz <= 2; dz++) {
+							for (int k = 5; k <= 7; k++) {
+								if ((dx != 0 || dz != 0 || k > 5) && Math.abs(dx) + Math.abs(dz) <= (k == 7 ? 2 : 4)) {
+									level.setBlock(new BlockPos(tx + dx, wGround + k, z + dz), leaves, 2);
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+		say(String.format(Locale.ROOT, "W course built north of %d %d: stairs up 1:3 to 6, plateau, stairs down, 3 logs, 34 blocks of forest floor (%d blocks)",
+				cx, cz, blocks));
+	}
+
+	/** R2: over [t0, t1]: {lowest centre over the course's ground under it, max tilt, highest centre over the ground level}. */
+	private static double[] wCourseSpan(double t0, double t1) {
+		double lowest = 1e9, tilt = 0, highest = -1e9;
+		synchronized (WS) {
+			for (double[] r : WS) {
+				if (r[0] < t0 || r[0] > t1) continue;
+				lowest = Math.min(lowest, r[2] - wGround - wCourseH((int) Math.floor(r[1]), (int) Math.floor(r[3])));
+				tilt = Math.max(tilt, r[4]);
+				highest = Math.max(highest, r[2] - wGround);
+			}
+		}
+		return new double[] {lowest, tilt, highest};
+	}
+
+	/** The walker's last sample (null = none yet). */
+	private static double[] wLastSample() {
+		synchronized (WS) {
+			return WS.isEmpty() ? null : WS.get(WS.size() - 1);
+		}
+	}
 
 	/** The walker steps (sub 0..); returns false when done. */
 	private static boolean walkerScene(IntegratedServer server, double t, int s) {
@@ -814,6 +924,7 @@ public final class LimbGameTest {
 							+ "max heading %.1f", north, v, east, sp == null ? -1 : sp[2][0], sp == null ? -1 : sp[2][1], sp == null ? -1 : sp[2][2],
 							sp == null ? -1 : sp[2][3]));
 					check(v > 1.8, String.format(Locale.ROOT, "W run: at least 1.8 m/s steady (LIMB-3 trot topped out at 1.15) - %.2f m/s", v));
+					check(v > 4.5, String.format(Locale.ROOT, "W R2 run: 5 m/s asked, at least 4.5 m/s steady - %.2f m/s", v));
 					check(sp != null && sp[2][0] < 10.0 && sp[2][1] > 3.5, "W run: stays up and level (tilt < 10, centre above 3.5)");
 					check(sp != null && Math.abs(east) < 0.2 * Math.max(1, north) + 1.0 && sp[2][3] < 20.0, "W run: goes straight (drift, heading)");
 					say("W stop: " + LimbWalk.stop(level, WBASE[0]));
@@ -845,6 +956,132 @@ public final class LimbGameTest {
 				});
 				shot("W-08-lying-again");
 			}
+			// ---- R2: the course (slopes up and down, obstacles, forest floor), then the turns ---------------------------------
+			case 17 -> {
+				if (!wait(t, 1.0)) return true;
+				server.execute(() -> {
+					double[] r = wLastSample();
+					int cx = r == null ? 82 : (int) Math.round(r[1]), cz = r == null ? -100 : (int) Math.floor(r[3]) - 10;
+					wBuildCourse(level, cx, cz);
+					say("W stand 2: " + LimbWalk.stand(level, WBASE[0]));
+				});
+				wStand2 = t;
+			}
+			case 18 -> {
+				if (!wait(t, 9.0)) return true;
+				server.execute(() -> {
+					say("W standing 2: " + wLast);
+					say("W course: " + LimbWalk.walk(level, WBASE[0], 1.0, LimbGait.TROT));
+				});
+				wCourse = t;
+				wShot = 0;
+			}
+			case 19 -> {
+				// walk the course: a look every second until the walker is past its end (or 150 s)
+				if (!wait(t, 1.0)) return true;
+				double[] r = wLastSample();
+				double u = r == null ? 0 : wCz - r[3] + 4.0;   // the front hips, about 4 ahead of the centre
+				if (wShot < W_SHOTS.length && u >= W_SHOTS[wShot]) {
+					shot(String.format(Locale.ROOT, "W-R2-%02d-course-%.0f", wShot, W_SHOTS[wShot]));
+					wShot++;
+				}
+				if (u < 104 && t - wCourse < 150) {
+					nextAt = t + 1.0;
+					return true;
+				}
+				wCourseEnd = t;
+				server.execute(() -> {
+					double[] c = wCourseSpan(wCourse, wCourseEnd);
+					double[] r2 = wLastSample();
+					double through = r2 == null ? 0 : wCz - r2[3] + 4.0, secs = wCourseEnd - wCourse;
+					say(String.format(Locale.ROOT, "W course: %.1f blocks in %.0f s, lowest %.2f over the ground under it, max tilt %.1f, highest %.2f "
+							+ "over the ground level", through, secs, c[0], c[1], c[2]));
+					check(through >= 104, String.format(Locale.ROOT, "W R2 course: through all 100 blocks at 1 m/s (stairs up and down, logs, forest floor) "
+							+ "- %.1f in %.0f s", through, secs));
+					check(c[2] > 9.5, String.format(Locale.ROOT, "W R2 course: climbed the 6-block hill (centre up to %.2f over the ground level)", c[2]));
+					check(c[0] > 2.0 && c[1] < 25.0, String.format(Locale.ROOT, "W R2 course: never down - centre at least 2 over the ground under it "
+							+ "(%.2f), tilt < 25 deg (%.1f)", c[0], c[1]));
+					say("W stop: " + LimbWalk.stop(level, WBASE[0]));
+				});
+				shot("W-R2-08-course-end");
+				wStop4 = t;
+			}
+			case 20 -> {
+				if (!wait(t, 6.0)) return true;
+				server.execute(() -> {
+					say("W turn walk: " + LimbWalk.walk(level, WBASE[0], 1.5, LimbGait.TROT));
+					double[] r = wLastSample();
+					wHead0 = r == null ? 0 : r[5];
+				});
+				wTurn = t;
+			}
+			case 21 -> {
+				if (!wait(t, 6.0)) return true;
+				server.execute(() -> say("W turn: " + LimbWalk.turn(level, WBASE[0], 15.0)));
+				wTurnRight = t;
+			}
+			case 22 -> {
+				// turning right until the heading is 90 degrees on (or 20 s)
+				if (!wait(t, 0.5)) return true;
+				double[] r = wLastSample();
+				double turned = r == null ? 0 : wrap(r[5] - wHead0);
+				if (turned < 85.0 && t - wTurnRight < 20.0) {
+					nextAt = t + 0.5;
+					return true;
+				}
+				server.execute(() -> say("W turn: " + LimbWalk.turn(level, WBASE[0], 0.0)));
+				shot("W-R2-09-turned-right");
+				wHold = t;
+			}
+			case 23 -> {
+				if (!wait(t, 6.0)) return true;
+				server.execute(() -> {
+					double[] c = wCourseSpan(wTurnRight, wHold + 6.0);
+					double[] r = wLastSample();
+					double turned = r == null ? 0 : wrap(r[5] - wHead0);
+					say(String.format(Locale.ROOT, "W turned right: %.1f deg in %.1f s, then held 6 s; max tilt %.1f", turned, wHold - wTurnRight, c[1]));
+					check(Math.abs(turned - 90.0) < 15.0 && wHold - wTurnRight < 20.0, String.format(Locale.ROOT,
+							"W R2 turn right 15 deg/s while trotting at 1.5 m/s: 90 deg on and holds it (%.1f deg, %.1f s)", turned, wHold - wTurnRight));
+					check(c[1] < 10.0 && c[0] > 3.5, String.format(Locale.ROOT, "W R2 turning: up and level (tilt %.1f, centre %.2f)", c[1], c[0]));
+					say("W turn: " + LimbWalk.turn(level, WBASE[0], -15.0));
+				});
+				wTurnLeft = t;
+			}
+			case 24 -> {
+				if (!wait(t, 0.5)) return true;
+				double[] r = wLastSample();
+				double turned = r == null ? 90 : wrap(r[5] - wHead0);
+				if (turned > 5.0 && t - wTurnLeft < 20.0) {
+					nextAt = t + 0.5;
+					return true;
+				}
+				server.execute(() -> say("W turn: " + LimbWalk.turn(level, WBASE[0], 0.0)));
+				shot("W-R2-10-turned-back");
+				wHold2 = t;
+			}
+			case 25 -> {
+				if (!wait(t, 6.0)) return true;
+				server.execute(() -> {
+					double[] c = wCourseSpan(wTurnLeft, wHold2 + 6.0);
+					double[] r = wLastSample();
+					double turned = r == null ? 90 : wrap(r[5] - wHead0);
+					say(String.format(Locale.ROOT, "W turned back left: heading %.1f deg off the start, max tilt %.1f", turned, c[1]));
+					check(Math.abs(turned) < 15.0 && wHold2 - wTurnLeft < 20.0 && c[1] < 10.0, String.format(Locale.ROOT,
+							"W R2 turn left -15 deg/s back to the first heading and holds it (%.1f deg off, %.1f s, tilt %.1f)", turned, wHold2 - wTurnLeft, c[1]));
+					say("W stop: " + LimbWalk.stop(level, WBASE[0]));
+				});
+				wStop5 = t;
+			}
+			case 26 -> {
+				if (!wait(t, 6.0)) return true;
+				server.execute(() -> {
+					double[][] sp = wSpan(wStop5 + 5.0, wStop5 + 6.0);
+					double moved = sp == null ? 99 : Math.hypot(sp[1][1] - sp[0][1], sp[1][3] - sp[0][3]);
+					check(moved < 0.15, String.format(Locale.ROOT, "W R2 stopped after the turns (%.2f m in the last second)", moved));
+					wLoads(level, "after the turns", true);
+				});
+				shot("W-R2-11-stopped");
+			}
 			default -> {
 				return false;
 			}
@@ -853,6 +1090,12 @@ public final class LimbGameTest {
 	}
 
 	// ---- the run ---------------------------------------------------------------------------------------------------------------
+
+	/** An angle in (-180, 180]. */
+	private static double wrap(double deg) {
+		double a = deg % 360.0;
+		return a > 180.0 ? a - 360.0 : a <= -180.0 ? a + 360.0 : a;
+	}
 
 	/** Waits until {@code t} reaches the next mark, then sets the one after: {@code wait(t, 2)} = 2 s after the last step. */
 	private static boolean wait(double t, double after) {
