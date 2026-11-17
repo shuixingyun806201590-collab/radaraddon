@@ -33,6 +33,14 @@ public final class CrewSeats {
     /** Seat entity sits this far above the seat block's bottom (rider's feet land on the 0.5 seat top). */
     static final double SEAT_ENTITY_Y = 0.35;
 
+    /**
+     * True while this class itself takes riders off a seat (stand / eject / kill). Step 3's dismount guard (EntityMountEvent) lets
+     * a crew member off only while this is set (r4 review 10). Server thread only.
+     */
+    static boolean releasing;
+    private static boolean warnedHookMissed;
+    private static boolean warnedOffThread;
+
     // ------------------------------------------------------------------ coordinates
 
     /** An entity's world position: shipyard positions go through the ship (simulation transform); null if not a world point. */
@@ -118,27 +126,97 @@ public final class CrewSeats {
         CrewSeatEntity seat = seatEntityAt(level, pos);
         if (seat == null) return;
         log("seat at %s carried away by a contraption: riders get off", pos.toShortString());
-        seat.ejectPassengers();
-        seat.discard();
+        eject(seat, null);
     }
 
-    static void killRiders(ServerLevel level, CrewSeatEntity seat, String why) {
-        for (Entity p : new ArrayList<>(seat.getPassengers())) {
-            if (p instanceof Player) {
+    /** Every rider off (alive) - at {@code at} when given (a world point), else at the seat's own dismount point; seat discarded. */
+    static void eject(CrewSeatEntity seat, @Nullable Vec3 at) {
+        releasing = true;
+        try {
+            for (Entity p : new ArrayList<>(seat.getPassengers())) {
                 p.stopRiding();
-            } else if (p instanceof LivingEntity le) {
-                log("rider %s dies: seat %s gone (%s)", le.getStringUUID(), seat.seatId(), why);
-                le.hurt(level.damageSources().genericKill(), Float.MAX_VALUE);
-                if (le.isPassenger()) le.stopRiding();
+                if (at != null) p.teleportTo(at.x, at.y, at.z);
             }
+        } finally {
+            releasing = false;
         }
         seat.discard();
     }
 
+    static void killRiders(ServerLevel level, CrewSeatEntity seat, String why) {
+        releasing = true;
+        try {
+            for (Entity p : new ArrayList<>(seat.getPassengers())) {
+                if (p instanceof Player) {
+                    p.stopRiding();
+                } else if (p instanceof LivingEntity le) {
+                    log("rider %s dies: seat %s gone (%s)", le.getStringUUID(), seat.seatId(), why);
+                    le.hurt(level.damageSources().genericKill(), Float.MAX_VALUE);
+                    if (le.isPassenger()) le.stopRiding();
+                }
+            }
+        } finally {
+            releasing = false;
+        }
+        seat.discard();
+    }
+
+    // ------------------------------------------------------------------ the ship going away (card 3.3b)
+
+    /**
+     * VS is about to delete {@code ship} (MixinVsServerDeleteShip -> VsPhysics.shipDeleting): while its transform still works,
+     * move every seat entity on it, riders included, to its world point and start the ship-gone clock. The seat check then follows
+     * a seat that reappears in the world (disassembly) or lets everyone off alive after the grace. Server thread only; off it,
+     * nothing is touched (the polling fallback still acts).
+     */
+    public static void shipDeleting(Object ship) {
+        long id = VsPhysics.shipId(ship);
+        for (CrewSeatEntity seat : CrewSeatTicker.snapshot()) {
+            if (seat.isRemoved() || seat.seatPos == null || !(seat.level() instanceof ServerLevel level)) continue;
+            if (!level.getServer().isSameThread()) {
+                if (!warnedOffThread) {
+                    warnedOffThread = true;
+                    com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[CREW] ship {} deleted off the server thread: crew seats left to the polling fallback", id);
+                }
+                return;
+            }
+            if (CrewRules.inWorld(seat.seatPos.getX(), seat.seatPos.getZ())) continue;
+            Object on = VsPhysics.shipAt(level, seat.seatPos);
+            if (on == null || VsPhysics.shipId(on) != id) continue;
+            remember(level, seat);
+            Vec3 w = VsPhysics.pointToWorld(ship, seat.position(), false);
+            seat.goneAt = level.getGameTime();
+            if (w != null && CrewRules.inWorld(w.x, w.z)) {
+                seat.teleportTo(w.x, w.y, w.z);
+                log("ship %d deleted: seat %s and %d rider(s) moved out of the shipyard to (%.1f, %.1f, %.1f)", id, seat.seatId,
+                        seat.getPassengers().size(), w.x, w.y, w.z);
+            } else {
+                com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[CREW] ship {} deleted: seat {} has no world point ({}), left for the seat check",
+                        id, seat.seatId, w);
+            }
+        }
+    }
+
+    /** TAOV put the hull back into its AI pool (r4 review 5): everyone off at the last known world point, before the next AI. */
+    public static void shipPooled(long id) {
+        for (CrewSeatEntity seat : CrewSeatTicker.snapshot()) {
+            if (seat.isRemoved() || seat.seatPos == null || !(seat.level() instanceof ServerLevel level)) continue;
+            Object on = VsPhysics.shipAt(level, seat.seatPos);
+            if (on == null || VsPhysics.shipId(on) != id) continue;
+            Vec3 at = lastKnown(level, seat);
+            log("ship %d went back to TAOV's pool: seat %s riders get off at %s", id, seat.seatId, at);
+            if (at != null) eject(seat, at);
+            else com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[CREW] pooled ship {}: seat {} has no known world point, riders kept", id, seat.seatId);
+        }
+    }
+
     // ------------------------------------------------------------------ seat entity tick (card 3.3)
 
-    /** Called once a tick per registered seat entity by {@link CrewSeatTicker} (server tick, whether or not its chunk ticks). */
-    static void tickSeatEntity(ServerLevel level, CrewSeatEntity seat) {
+    /**
+     * Called by {@link CrewSeatTicker} at the server tick START (fast "ship gone" check only) and END (everything), whether or not
+     * the seat entity's chunk ticks. START + END both look so a deletion made by anyone mid-tick is seen before the next chunk unload.
+     */
+    static void tickSeatEntity(ServerLevel level, CrewSeatEntity seat, boolean end) {
         if (seat.isRemoved() || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) return;
         if (seat.seatId == null || seat.seatPos == null) {
             seat.ejectPassengers();
@@ -146,15 +224,15 @@ public final class CrewSeats {
             return;
         }
         if (seat.getPassengers().isEmpty()) {
-            if (++seat.emptyTicks >= CrewRules.EMPTY_SEAT_DISCARD_TICKS) seat.discard();
+            if (end && ++seat.emptyTicks >= CrewRules.EMPTY_SEAT_DISCARD_TICKS) seat.discard();
             return;
         }
-        seat.emptyTicks = 0;
+        if (end) seat.emptyTicks = 0;
         // a shipyard seat whose ship just went away is handled at once: the shipyard chunk unloads within a tick or two and takes
         // the seat entity and its riders out of the world with it (container real-VS spike 11-17); one claim lookup per tick
         boolean yard = !CrewRules.inWorld(seat.seatPos.getX(), seat.seatPos.getZ());
         if ((yard && VsPhysics.shipAt(level, seat.seatPos) == null)
-                || (level.getGameTime() + (seat.getId() & 15)) % CrewRules.SEAT_CHECK_INTERVAL == 0) {
+                || (end && (level.getGameTime() + (seat.getId() & 15)) % CrewRules.SEAT_CHECK_INTERVAL == 0)) {
             checkSeat(level, seat);
         }
     }
@@ -178,9 +256,15 @@ public final class CrewSeats {
         if (foot == CrewSeatCheck.PRESENT) {
             remember(level, seat);
             seat.misses = 0;
+            seat.goneAt = -1;
             return;
         }
-        if (foot == CrewSeatCheck.UNLOADED) return;
+        if (foot == CrewSeatCheck.UNLOADED && seat.goneAt < 0) return;
+        if (foot == CrewSeatCheck.ORPHAN && seat.goneAt < 0 && !warnedHookMissed) {
+            warnedHookMissed = true;
+            com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[CREW] seat {} found its ship gone without the deleteShip hook firing: "
+                    + "polling fallback in use (riders may already have left the world with the shipyard chunk)", seat.seatId);
+        }
         // reference: where the seat entity is right now if that is a world point (ground, or ship still there), else last known
         Vec3 nowWorld = worldPos(seat);
         double[] ref;
@@ -201,17 +285,26 @@ public final class CrewSeats {
             where.add(w.pos());
             cands.add(new CrewSeatCheck.Candidate(arr(cw), other != null && other != seat));
         }
-        CrewSeatCheck.Result r = CrewSeatCheck.check(foot, cands, ref, threshold, seat.misses);
+        CrewSeatCheck.Result r = CrewSeatCheck.check(foot, cands, ref, threshold, seat.misses, now, seat.goneAt);
+        if ((seat.goneAt >= 0 || r.goneAt() >= 0) && r.action() != CrewSeatCheck.WAIT) {
+            log("seat %s ship-gone check: footing %d, %d candidate(s), action %d", seat.seatId, foot, cands.size(), r.action());
+        }
         seat.misses = r.misses();
+        seat.goneAt = r.goneAt();
         switch (r.action()) {
             case CrewSeatCheck.MOVE -> moveTo(level, seat, where.get(r.target()));
             case CrewSeatCheck.MISS -> log("seat %s missing at %s (miss %d)", seat.seatId, seat.seatPos.toShortString(), r.misses());
             case CrewSeatCheck.DIE -> killRiders(level, seat, "seat gone, " + r.misses() + " checks");
             case CrewSeatCheck.STAND -> {
-                log("seat %s at %s is in a shipyard whose ship is gone: riders get off at the last known world point",
-                        seat.seatId, seat.seatPos.toShortString());
-                seat.ejectPassengers();
-                seat.discard();
+                Vec3 at = worldPos(seat);
+                if (at == null) at = lastKnown(level, seat);
+                if (at == null) {
+                    com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[CREW] seat {}: ship gone, no world point known, riders kept seated", seat.seatId);
+                    return;
+                }
+                Vec3 snap = stand(level, at.x, at.y, at.z);
+                log("seat %s: ship gone and no seat came back: riders get off alive at (%.1f, %.1f, %.1f)", seat.seatId, at.x, at.y, at.z);
+                eject(seat, snap != null ? snap : at);
             }
             default -> { }
         }

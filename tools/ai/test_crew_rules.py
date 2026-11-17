@@ -199,12 +199,25 @@ public class CrewChecks {
     r = CrewSeatCheck.check(CrewSeatCheck.ABSENT, cand, p(28_700_000, 65, 100), 1e9, 0);
     ok(r.action() == CrewSeatCheck.MISS, "shipyard reference never matched");
 
-    r = CrewSeatCheck.check(CrewSeatCheck.ORPHAN, none, ref, 3, 1);
-    ok(r.action() == CrewSeatCheck.STAND && r.misses() == 0, "orphan shipyard seat (ship deleted, no same-id seat) -> riders stand, nobody dies");
-    r = CrewSeatCheck.check(CrewSeatCheck.ORPHAN, cand, ref, 3, 0);
-    ok(r.action() == CrewSeatCheck.MOVE && r.target() == 0, "orphan + same-id seat back in the world nearby (disassembled) -> move there");
-    r = CrewSeatCheck.check(CrewSeatCheck.ORPHAN, far, ref, 3, 5);
-    ok(r.action() == CrewSeatCheck.STAND, "orphan never dies, even after misses");
+    // ship gone (3.3b): hook-set goneAt or ORPHAN polling; grace, then stand; never die
+    r = CrewSeatCheck.check(CrewSeatCheck.ORPHAN, none, ref, 3, 1, 500, -1);
+    ok(r.action() == CrewSeatCheck.WAIT && r.goneAt() == 500 && r.misses() == 0, "orphan first seen -> ship-gone clock starts, wait");
+    r = CrewSeatCheck.check(CrewSeatCheck.ORPHAN, none, ref, 3, 0, 539, 500);
+    ok(r.action() == CrewSeatCheck.WAIT, "within grace: wait, no miss");
+    r = CrewSeatCheck.check(CrewSeatCheck.ORPHAN, none, ref, 3, 0, 540, 500);
+    ok(r.action() == CrewSeatCheck.STAND && r.misses() == 0, "grace over, no same-id seat -> riders stand alive");
+    r = CrewSeatCheck.check(CrewSeatCheck.ABSENT, none, ref, 3, 1, 520, 500);
+    ok(r.action() == CrewSeatCheck.WAIT, "hook moved the seat entity into the world (footing ABSENT): within grace no miss, never DIE");
+    r = CrewSeatCheck.check(CrewSeatCheck.ABSENT, none, ref, 3, 5, 600, 500);
+    ok(r.action() == CrewSeatCheck.STAND, "ship gone never kills, even with misses on record");
+    r = CrewSeatCheck.check(CrewSeatCheck.UNLOADED, none, ref, 3, 0, 600, 500);
+    ok(r.action() == CrewSeatCheck.STAND, "ship gone + unloaded shipyard footing: still stand after grace (no forever-wait)");
+    r = CrewSeatCheck.check(CrewSeatCheck.ORPHAN, cand, ref, 3, 0, 510, 500);
+    ok(r.action() == CrewSeatCheck.MOVE && r.target() == 0 && r.goneAt() == -1, "disassembled: same-id seat back in the world -> move, clock cleared");
+    r = CrewSeatCheck.check(CrewSeatCheck.ABSENT, cand, ref, 3, 0, 530, 500);
+    ok(r.action() == CrewSeatCheck.MOVE, "hooked seat entity finds the relocated seat within grace");
+    r = CrewSeatCheck.check(CrewSeatCheck.PRESENT, none, ref, 3, 0, 530, 500);
+    ok(r.action() == CrewSeatCheck.KEEP && r.goneAt() == -1, "present clears the clock");
 
     System.out.println("RESULT pass=" + pass + " fail=" + fail);
     System.exit(fail == 0 ? 0 : 1);
@@ -220,11 +233,13 @@ MUTATIONS = [
     ("direct-board-ignores-distance", "CrewBoardState.java", "if (in.toSeat() <= CrewRules.DIRECT_BOARD_RADIUS) return new Out(CLIMB, A_NONE, true);", "return new Out(CLIMB, A_NONE, true);"),
     ("approach-not-widened", "CrewApproach.java", "public static double[] approach(double[] min, double[] max, double[] seat) {\n        if (!CrewRules.inWorld(min) || !CrewRules.inWorld(max) || !CrewRules.inWorld(seat)) return null;\n        double m = CrewRules.APPROACH_MARGIN;",
      "public static double[] approach(double[] min, double[] max, double[] seat) {\n        if (!CrewRules.inWorld(min) || !CrewRules.inWorld(max) || !CrewRules.inWorld(seat)) return null;\n        double m = 0;"),
-    ("unloaded-counts-as-miss", "CrewSeatCheck.java", "if (footing == UNLOADED) return new Result(KEEP, -1, misses);", ""),
+    ("unloaded-counts-as-miss", "CrewSeatCheck.java", "if (footing == UNLOADED && !gone) return new Result(KEEP, -1, misses, -1);", ""),
     ("no-relocate-threshold", "CrewSeatCheck.java", "if (d <= threshold && d < bestD) {", "if (d < bestD) {"),
     ("climb-instant", "CrewBoardState.java", "if (in.now() - in.since() < CrewRules.CLIMB_TICKS) return new Out(CLIMB, A_NONE, false);", ""),
-    ("orphan-ignored", "CrewSeatCheck.java", "if (footing == ORPHAN) return new Result(STAND, -1, 0);", ""),
-    ("orphan-stands-before-search", "CrewSeatCheck.java", "if (footing == UNLOADED) return new Result(KEEP, -1, misses);", "if (footing == UNLOADED) return new Result(KEEP, -1, misses);\n        if (footing == ORPHAN) return new Result(STAND, -1, 0);"),
+    ("orphan-not-gone", "CrewSeatCheck.java", "if (footing == ORPHAN && goneAt < 0) goneAt = now;", ""),
+    ("no-grace", "CrewSeatCheck.java", "if (now - goneAt < CrewRules.SHIP_GONE_GRACE_TICKS) return new Result(WAIT, -1, 0, goneAt);", ""),
+    ("gone-counts-misses", "CrewSeatCheck.java", "        if (gone) {\n", "        if (gone && misses < 0) {\n"),
+    ("gone-unloaded-waits-forever", "CrewSeatCheck.java", "if (footing == UNLOADED && !gone) return new Result(KEEP, -1, misses, -1);", "if (footing == UNLOADED) return new Result(KEEP, -1, misses, goneAt);"),
     ("one-miss-kills", "CrewRules.java", "SEAT_MISSES_TO_DIE = 2;", "SEAT_MISSES_TO_DIE = 1;"),
     ("taken-twin-allowed", "CrewSeatCheck.java", "if (c == null || c.taken() || !CrewRules.inWorld(c.world())) continue;", "if (c == null || !CrewRules.inWorld(c.world())) continue;"),
     ("transient-state-saved", "CrewBoardState.java", "return saved == IDLE ? IDLE : FOLLOW;", "return saved;"),

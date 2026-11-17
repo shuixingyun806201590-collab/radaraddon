@@ -11,7 +11,8 @@ import java.util.Set;
  * CREW-P1 card 3.3: every crew seat entity that is in a server world, ticked from the server tick ({@link CrewEvents}) instead of
  * by the entity itself. A seat entity left in the shipyard of a deleted ship is still in the world but its chunk no longer ticks
  * entities; only this outside tick lets its check notice and bring the riders back (container real-VS spike 11-17). Entities
- * register in onAddedToWorld and leave in onRemovedFromWorld (chunk unload included). Server thread only; cleared on server stop.
+ * register in onAddedToWorld and are dropped here once isRemoved() (not on onRemovedFromWorld, which
+ * Forge also calls when the chunk merely stops being tracked). Server thread only; cleared on server stop.
  * Top-level.
  */
 public final class CrewSeatTicker {
@@ -27,16 +28,31 @@ public final class CrewSeatTicker {
         LIVE.remove(e);
     }
 
-    public static void tick() {
+    private static long nanos, calls;
+
+    /** {@code end}: false at the server tick START (fast ship-gone check), true at END (full). */
+    public static void tick(boolean end) {
         if (LIVE.isEmpty()) return;
+        long t0 = System.nanoTime();
         List<CrewSeatEntity> copy = new ArrayList<>(LIVE);
         for (CrewSeatEntity e : copy) {
             if (e.isRemoved()) {
                 LIVE.remove(e);
                 continue;
             }
-            if (e.level() instanceof ServerLevel sl) CrewSeats.tickSeatEntity(sl, e);
+            if (e.level() instanceof ServerLevel sl) CrewSeats.tickSeatEntity(sl, e, end);
         }
+        nanos += System.nanoTime() - t0;
+        calls++;
+    }
+
+    static List<CrewSeatEntity> snapshot() {
+        return new ArrayList<>(LIVE);
+    }
+
+    /** Average microseconds per call since start (cost evidence, r4 review 9). */
+    public static double averageMicros() {
+        return calls == 0 ? 0 : nanos / 1000.0 / calls;
     }
 
     public static int size() {

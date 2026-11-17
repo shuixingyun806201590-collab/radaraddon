@@ -9,6 +9,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.minecraftforge.registries.RegisterEvent;
 
 /**
@@ -26,6 +27,13 @@ public final class CrewContent {
 
     public static ResourceLocation id(String s) {
         return new ResourceLocation("radaraddon", s);
+    }
+
+    /** Ship lifecycle listeners (card 3.3b; r4 review 5): VS deleting a ship, TAOV pooling a hull. */
+    @SubscribeEvent
+    public static void setup(FMLCommonSetupEvent e) {
+        com.yourname.radaraddon.vs2.VsPhysics.onShipDeleting(CrewSeats::shipDeleting);
+        com.yourname.radaraddon.vs2.VsPhysics.onShipPooled(CrewSeats::shipPooled);
     }
 
     @SubscribeEvent

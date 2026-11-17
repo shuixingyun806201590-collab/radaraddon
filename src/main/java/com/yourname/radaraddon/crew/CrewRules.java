@@ -40,6 +40,12 @@ public final class CrewRules {
     public static final int EMPTY_SEAT_DISCARD_TICKS = 100;
     /** Relocation: a same-id seat counts as "this seat, moved" only this close (plus how far the vehicle could have gone). */
     public static final double RELOCATE_BASE = 3.0;
+    /**
+     * After the ship under a seat is deleted (VS deleteShip hook, or the polling fallback noticing it): this long the seat waits
+     * for a same-id seat to appear in the world (a disassembly putting the blocks back) without counting misses; then the riders
+     * get off alive (card 3.3b; nobody dies because a ship was deleted).
+     */
+    public static final long SHIP_GONE_GRACE_TICKS = 40;
 
     /** Same bound as CampaignIntel.inWorld (package-private there): beyond it a point is a shipyard point. */
     public static final double WORLD_LIMIT = 2.7e7;

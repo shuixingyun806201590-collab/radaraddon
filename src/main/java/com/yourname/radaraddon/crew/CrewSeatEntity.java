@@ -29,7 +29,7 @@ import java.util.UUID;
  */
 public class CrewSeatEntity extends Entity {
     static final String K_ID = "CrewSeatId", K_POS = "CrewSeatPos", K_LAST = "CrewLastWorld", K_SPEED = "CrewLastSpeed",
-            K_LAST_T = "CrewLastTick", K_MISS = "CrewMisses";
+            K_LAST_T = "CrewLastTick", K_MISS = "CrewMisses", K_GONE = "CrewShipGoneAt";
     /** Rider's feet sit this far above the seat entity (seat block top is 0.5). */
     static final double RIDE_OFFSET = 0.15;
 
@@ -39,6 +39,8 @@ public class CrewSeatEntity extends Entity {
     double lastSpeed;
     long lastTick;
     int misses;
+    /** Game tick the ship under this seat was deleted (card 3.3b); -1 = none. Saved. */
+    long goneAt = -1;
     int emptyTicks;
 
     public CrewSeatEntity(EntityType<? extends CrewSeatEntity> type, Level level) {
@@ -52,6 +54,7 @@ public class CrewSeatEntity extends Entity {
         seatId = id;
         seatPos = pos.immutable();
         misses = 0;
+        goneAt = -1;
     }
 
     @Nullable
@@ -70,11 +73,11 @@ public class CrewSeatEntity extends Entity {
         if (!level().isClientSide) CrewSeatTicker.add(this);
     }
 
-    @Override
-    public void onRemovedFromWorld() {
-        CrewSeatTicker.remove(this);
-        super.onRemovedFromWorld();
-    }
+    /*
+     * No onRemovedFromWorld de-registration: Forge calls it when the entity's chunk stops being tracked (onTrackingEnd), not only
+     * when the entity goes away - a seat in a deleted ship's shipyard chunk would drop out exactly when it most needs checking
+     * (container real-VS spike 11-17). CrewSeatTicker drops an entry once isRemoved() (discarded, killed, unloaded to chunk).
+     */
 
     @Override
     protected void defineSynchedData() {
@@ -89,6 +92,7 @@ public class CrewSeatEntity extends Entity {
         lastSpeed = tag.getDouble(K_SPEED);
         lastTick = tag.getLong(K_LAST_T);
         misses = tag.getInt(K_MISS);
+        goneAt = tag.contains(K_GONE, Tag.TAG_LONG) ? tag.getLong(K_GONE) : -1;
     }
 
     @Override
@@ -103,6 +107,7 @@ public class CrewSeatEntity extends Entity {
         tag.putDouble(K_SPEED, lastSpeed);
         tag.putLong(K_LAST_T, lastTick);
         tag.putInt(K_MISS, misses);
+        if (goneAt >= 0) tag.putLong(K_GONE, goneAt);
     }
 
     @Override

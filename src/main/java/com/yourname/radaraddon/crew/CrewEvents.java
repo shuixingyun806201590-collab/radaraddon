@@ -27,7 +27,8 @@ public final class CrewEvents {
 
     @SubscribeEvent
     public static void onServerTick(TickEvent.ServerTickEvent e) {
-        if (e.phase == TickEvent.Phase.END) CrewSeatTicker.tick();
+        CrewSeatTicker.tick(e.phase == TickEvent.Phase.END);
+        if (e.phase == TickEvent.Phase.END && e.getServer() != null) CrewPlayerRescue.tick(e.getServer());
     }
 
     @SubscribeEvent
@@ -39,5 +40,6 @@ public final class CrewEvents {
     public static void onStopping(ServerStoppingEvent e) {
         CrewSeatIndex.clear();
         CrewSeatTicker.clear();
+        CrewPlayerRescue.clear();
     }
 }
