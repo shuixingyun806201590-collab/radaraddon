@@ -30,7 +30,7 @@
 3. 跨 tick 的锁/租约（座位占用、职能租约）有超时或持久化的释放路径：停服、换档、卸区块、船被删、船回池、玩家掉线/死亡都要能放（TK-016 #8f）。
 4. 乘员实体存档；读档/区块加载后名册与实体按 UUID 对账：名册有、实体确认已死或不存在 → 该座空；不得凭名册“复活”出第二个实体。
 4b. 职能层只发通用意图（纵向量、转向量、刹车、瞄准角、开火）；履带后端负责翻成 `GroundDriveOverride`。职能层不 import 履带类，给步行机/飞行载具留后端口（用户 11-17）。
-4c. （用户 D5）座位方块没了 → 坐在上面的乘员死；**不做**按距离转伤。判“没了”不得用 `onRemove`/`isMoving`（VS 建船清原格不带 64 标志，见[多格方块](../lessons/multiblock-cube-moves.md)）：座位有持久 id 随 BE 搬走，座椅实体按 id 找新位置（世界距离 ≤ 3 m），三态（在 / 不在 / 未加载）判定，连续失联才判死；Create 搬运（`isMoving=true`）下座不死。船被删（VS deleteShip 钩子或兜底轮询）→ 乘员下车不死，放回世界的同 id 座位就跟过去（“删船即死”待用户拍板）。
+4c. （用户 D5）座位方块没了 → 坐在上面的乘员死；**不做**按距离转伤。判“没了”不得用 `onRemove`/`isMoving`（VS 建船清原格不带 64 标志，见[多格方块](../lessons/multiblock-cube-moves.md)）：座位有持久 id 随 BE 搬走，座椅实体按 id 找新位置（世界距离 ≤ 3 m），三态（在 / 不在 / 未加载）判定，连续失联才判死；Create 搬运（`isMoving=true`）下座不死。船被删（VS deleteShip 钩子或兜底轮询）→ 乘员下车不死，放回世界的同 id 座位就跟过去（用户 11-17 定：下车不死）。
 4e. 坐着的乘员免疫环境伤害（窒息、挤压、摔落），否则装甲下坐着会窒息而死。
 
 4d. TAOV 桥接只在 `ModList.isLoaded("taov_core")` 时安装，且只有一个类 import TAOV；不写 TAOV Mixin、不写 TAOV 实体 NBT / `workPos`；`isWorking` 只有一个例外：把 TAOV 乘员调上我们的座位时，照 TAOV 工具（`NPCToolItem:128`、:140-142）置 `isWorking=false`、调 `getUp`；TAOV NPC 工具对 Create 座椅、床、地面的原有用法不得受影响。
