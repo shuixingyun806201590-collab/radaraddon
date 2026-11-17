@@ -42,6 +42,7 @@ public final class CrewMemberRenderer extends HumanoidMobRenderer<CrewMember, Cr
                   || a == com.yourname.radaraddon.crew.CrewMoves.P_REACH_R ? -10F
                 : a == com.yourname.radaraddon.crew.CrewMoves.P_CROUCH || a == com.yourname.radaraddon.crew.CrewMoves.P_LAND ? -18F
                 : a == com.yourname.radaraddon.crew.CrewMoves.P_RISE ? -8F : 0F;
+        lean = CrewPoseBlend.of(m).lean(lean, m.tickCount + partial);    // P1c: eased from the pose before
         if (lean != 0F) pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees(lean));
     }
 
@@ -55,6 +56,11 @@ public final class CrewMemberRenderer extends HumanoidMobRenderer<CrewMember, Cr
                     : a == com.yourname.radaraddon.crew.CrewMoves.P_CROUCH ? 0.3F
                     : a == com.yourname.radaraddon.crew.CrewMoves.P_LAND ? 0.45F
                     : a == com.yourname.radaraddon.crew.CrewMoves.P_RISE ? 0.2F : 0F;
+            CrewPoseBlend b = CrewPoseBlend.of(m);
+            if (!m.isPassenger()) {
+                b.frame(a, m.tickCount + partial);
+                drop = b.drop(drop, m.tickCount + partial);
+            }
             pose.pushPose();
             pose.translate(0, -drop, 0);
             super.render(m, yaw, partial, pose, buffers, light);

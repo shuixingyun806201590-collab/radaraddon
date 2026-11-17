@@ -41,7 +41,18 @@ public final class CrewMemberModel extends HumanoidModel<CrewMember> {
     @Override
     public void setupAnim(CrewMember m, float limbSwing, float limbSwingAmount, float age, float headYaw, float headPitch) {
         super.setupAnim(m, limbSwing, limbSwingAmount, age, headYaw, headPitch);
-        if (m.isPassenger()) return;
+        if (m.isPassenger()) {
+            CrewPoseBlend.forget(m);
+            return;
+        }
+        poseTarget(m, limbSwingAmount, age);
+        // CREW-P1c: ease into the new pose over 4 ticks instead of snapping (state noted by the renderer this frame)
+        CrewPoseBlend b = CrewPoseBlend.of(m);
+        b.frame(m.routeAct(), age);
+        b.limbs(head, hat, rightArm, leftArm, rightLeg, leftLeg, age);
+    }
+
+    private void poseTarget(CrewMember m, float limbSwingAmount, float age) {
         float swing = net.minecraft.util.Mth.sin(age * 0.6F) * 0.35F;
         switch (m.routeAct()) {
             case CrewMoves.P_REACH -> {
