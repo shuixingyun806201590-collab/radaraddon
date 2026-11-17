@@ -19,7 +19,8 @@ import rbasamoyai.createbigcannons.munitions.ProjectileContext;
  * covers every AbstractCannonProjectile subclass, our HEAD early exits and MixinOwnCannonDestruction's RETURN rewrite.
  * Server side only; the result is returned unchanged. Bridge found by name (external mixins do not link our classes).
  */
-@Mixin(value = AbstractCannonProjectile.class, remap = false)
+// R1: priority 500 (below the default 1000) so another mod's @Redirect on the same call wins and ours is skipped quietly
+@Mixin(value = AbstractCannonProjectile.class, remap = false, priority = 500)
 public abstract class MixinCannonProjectileHitSfx {
     @Unique private static Method radar$hsfxHitBegin, radar$hsfxHitHit;
     @Unique private static boolean radar$hsfxHitLooked, radar$hsfxHitWarned;

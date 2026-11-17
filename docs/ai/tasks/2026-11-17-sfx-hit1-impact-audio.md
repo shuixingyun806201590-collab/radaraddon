@@ -187,6 +187,7 @@ MC 适配类：
 - 跳过的格子：履带/车轮格（`TrackArmor.isTrack`、`WheelArmor.isWheelBlock`，不带副作用）与本舰（新加的无副作用 `OwnShipCbcBridge.isOwnHull`；`transparent` 改为调用它，行为不变）由 Bridge 自己判断，**现有 HEAD 早退混入一行未改**；战役部件/弹药库按材质照常报。已断带的履带格 CBC 照常打掉时也不响（小缺口）。
 - 飞越：本机炮口附近（弹龄 <3 刻）不判，免得自己开炮听到“啪”。RCWS 机枪逻辑弹的客户端飞越**未做**（3.1 写的 `RcwsTracerRenderer` 接入留待后续）；入水跳弹音量 ×0.8 **未做**（包里没有音量字段）；服务端配置 `hitSfx.maxEventsPerTick` **未做**（常量 48）。
 - r5（审查 8.6 N1/N2/低）：机炮“STOP 且块变空气 → 击穿”只给动能弹（`APAutocannonProjectile`、`MachineGunProjectile` 及子类），规则移进纯类 `HitSfxRules.autocannonOutcome(…, kineticRound, …)`，台架加一例+变异；5 个混入 `require = 0` + active 日志（真游戏 5/5 行）；`HitSfxCallTag` 只在服务端写（Redirect 的 begin/take 与 `NavalApImpact` 都有 `!isClientSide`），集成服客户端线程不碰它。
+- r6（代码审查 8.8 R1–R4 + 低）：调用点 Redirect 的混入 `priority = 500`（别的模组在同点 Redirect 时对方生效、我们静默让位）；部署检查改为服务端 2 行 + 客户端 3 行、开炮后才打印、5 行齐全才部署，并加整合包 CBC jar 的 javap 核对（`@Shadow` 不受 require 管）；客户端闸按**开始播放的刻**计数（延迟命中不再扎堆），飞越也走同一上限；熔岩/蜂蜜/熔融金属入液不再静音 CBC 原声（`HitSfxMuteContext.replaced`）；关飞越开关时步兵飞越回退原 musket 声；主通道包数检查改为真实断言 251。自定义 SoundType 落 CONCRETE 照旧（记风险）。台架 182/182、变异 19/19；真游戏复跑 5 行 active，客户端每刻起播峰值 12。
 - 混入成员名：织进同一目标类的混入，`@Unique` 静态字段同名会串用——真游戏里入水桥接因此静默失效，已改为每个混入独有前缀，台架加源码检查（经验 `工作经验/lessons/mixin-unique-static-clash.md`）。
 
 ## 4 验收（不许删改）
@@ -205,9 +206,9 @@ MC 适配类：
 6. 游戏内检查项（交整合卡）：小/中/大口径跳弹听得出差别；击穿有撕裂+碎片、未击穿是闷响；近/中/远三处各听一次；飞越近处有“啪”；机炮连射无爆音、无掉帧；关 `hitSfx.enabled` 后完全回到原声；CBC 原有 impact 声在 `replaceCbcHitSounds=true` 时不再叠加。
 
 ## 5 自检（交付前逐条勾）
-- [x] 已推送，提交号：代码 `8fe108fa6`（分支 `feat/sfx-hit-1`）
+- [x] 已推送，提交号：见 `feat/sfx-hit-1` 最新提交（r6 代码修改提交号写在 8.9；首版代码 `8fe108fa6`）
 - [ ] 编译：Forge 全量编译待 Grok（容器无 `libs/`）。已做：新代码 39 个类对 MC 1.20.1 官方名 + Forge 47.2.0 + CBC 5.8.2 + Create 0.5.1.j 编译通过；全树 javac（缺 VS/TAOV/5.8.3edited 等 jar，5783 个无关错误）中，落在本次新增行和新文件上的错误 0 个。
-- [x] 相关测试全跑：`test_hit_sfx.py` 179/179 + 源码约束 ok；`--mutate` 18/18 杀死；`verify_hit_audio.py` PASS（216 文件、3.78 MB、81 事件）；`workspace.py check` PASS。
+- [x] 相关测试全跑：`test_hit_sfx.py` 182/182 + 源码约束 ok；`--mutate` 19/19 杀死；`verify_hit_audio.py` PASS（216 文件、3.78 MB、81 事件）；`workspace.py check` PASS。
 - [x] 回归在旧代码上失败：`--only=bounce-maps` → `FAIL 1b steel bounce`、`FAIL L7 tag default`；混入同名字段：临时改回同名，源码检查报 `shares ['radar$hsfxHitLooked']`，改回后 ok。
 - [x] 无吞异常：桥接失败记一次 WARN 带堆栈后停用；节流器/单弹闸在 `ServerStoppedEvent`、`LevelEvent.Unload` 清；客户端闸登出清。
 - [x] 协议/存档/注册：新通道 `radaraddon:hitsfx`=1；主通道 377/251、ext 13 未改；无 NBT/SavedData；只新增 81 个 SoundEvent ID。
@@ -234,7 +235,12 @@ MC 适配类：
 
 ## 7 风险与未知
 - 版权：素材为商业游戏提取资产，仅按用户要求本地制作；只入库处理后的少量 ogg 与来源记录，不入库原包。是否可随整合包分发由用户决定。
-- 整合包 CBC 是 `5.8.3edited`，本卡行号基于 5.8.2；签名不同则对应混入不生效（全部 `require = 0`，不崩服）。**部署前检查（交 Grok）**：整合包客户端日志里应有 5 行 `[HITSFX] … active`（clipAndDamage、onImpactFluid、BlockHitEffect.playEffect、BackupBlockHitEffects、playBlockHitEffect），缺哪行就是哪处在 5.8.3edited 上没挂上。
+- 整合包 CBC 是 `5.8.3edited`，本卡行号基于 5.8.2/5.9.0（代码审查 javap 核对两版一致）。`require = 0` 管注入点，**管不到 `@Shadow calculateBlockPenetration`**（配置 `required:true`），签名改了会崩溃（审查 R3）。**部署前检查（交 Grok，两步都要过才部署）**：
+  1. 对整合包实际的 CBC jar 跑（类名不变，成员是 SRG/CBC 原名）：
+     `javap -p -cp <cbc.jar> rbasamoyai.createbigcannons.munitions.AbstractCannonProjectile | grep -E "calculateBlockPenetration|onImpactFluid|clipAndDamage"` → 应有 `ImpactResult calculateBlockPenetration(ProjectileContext, BlockState, BlockHitResult)`、`boolean onImpactFluid(ProjectileContext, BlockState, FluidState, Vec3, BlockHitResult)`、`void clipAndDamage()`；
+     `javap -c -p -cp <cbc.jar> rbasamoyai.createbigcannons.munitions.AbstractCannonProjectile | sed -n '/void clipAndDamage/,/^$/p' | grep -c calculateBlockPenetration` → `1`；
+     `javap -c -cp <cbc.jar> rbasamoyai.createbigcannons.block_hit_effects.BlockHitEffect | grep 'HitSound.playSound'`、`… BackupBlockHitEffects | grep -c 'SoundEntry.playAt'`（5.8.2 为 9）、`javap -p -cp <cbc.jar> rbasamoyai.createbigcannons.network.CBCClientHandlers | grep playBlockHitEffect` 都在。
+  2. 进游戏**开一发炮打方块、一发打水**后看日志（R2）：**服务端**日志 2 行 `[HITSFX] call-site redirect clipAndDamage active`、`[HITSFX] water inject onImpactFluid active`；**客户端**日志 3 行 `… mute redirect BlockHitEffect.playEffect active`、`… mute redirect BackupBlockHitEffects active`、`… context inject CBCClientHandlers.playBlockHitEffect active`（单人存档两者在同一个 latest.log）。**5 行齐全才部署**：只挂上一部分时会出现“CBC 原声被静音却没有替代声”或“舰炮入水无声”。缺行时整合会话决定：撤包或在客户端配置里关 `replaceCbcHitSounds`。
 - CBCMS 0.2.23 的 `AbstractDualCannonProjectile` 父类未核（云端只有 0.1.0）；若不继承 `AbstractBigCannonProjectile`/`AbstractAutocannonProjectile`，其命中声缺失（入水仍由第 3 条覆盖，若继承 `AbstractCannonProjectile`）。
 - 整合包里其他 CBC 附属（CBC Nukes、Modern Warfare 等）是否存在未核；只要继承 CBC 基类且不覆盖 `calculateBlockPenetration` 就自动覆盖，覆盖了的不响。
 - CBC 机炮 PENETRATE 只能用“调用前后方块是否变空气”推断，部分块（`PartialBlockDamageManager` 累积伤害）不会立刻破，记 NONPEN 属可接受偏差。
@@ -242,6 +248,7 @@ MC 适配类：
 - 每刻 48/24/16 上限为估计值；11-17 实测单门机炮 5 发/刻峰值 9 事件/刻，多门齐射与真实射速（≤15 档）待统计。
 - CBC 服务端 STOP 分支自己放方块破坏声（`AbstractBigCannonProjectile` :251，实测 47 次），本卡不去掉，可能与 NONPEN/SURFACE 叠加，听感待验。
 - 2.6 取证用 CBC 5.8.2，整合包 5.8.3edited 行为未核。
+- 模组方块用自定义 SoundType（非原版常量）一律按 CONCRETE；钢质模组装甲若没有 CBC `spark_effect_on_impact` 标签，会出混凝土命中声而不是跳弹/击穿声（审查 8.8 低）。
 - 新通道使未更新客户端连不上服务器（与其他独立通道一致），部署须双端同 jar 全退再进。
 
 ## 8 审查结论（审查者填，见 [REVIEW](../REVIEW.md)）
@@ -300,3 +307,35 @@ MC 适配类：
 ### 8.7 开工依据（执行者记）
 - 用户 11-17 原话“修就行”：M1–M8 按 r2/r3 修完即开工，不再复审卡（审查会话已通知停止）。代码交付后的代码审查另按 REVIEW 进行。
 - 8.6 的 N1/N2/低三条在 r5 处理（见 3.7）。卡审结束；代码审查另开会话，结论写 8.8。
+
+### 8.8 代码审查（`feat/sfx-hit-1`@507705bf7）— 审查模型 Claude Opus 5.5（`claude-opus-5-5`），11-17
+- **结论：修后可合。** 无阻断；架构按 3.2 落实，台架可信。必改 4 条（R1–R4，执行者修，修完本审查者复审一次，只看改动）。第 4 段未删改 ✔。
+- 交付物：分支已推送，远端 = 507705bf7 ✔；`merge-base` = 733533d63 = 卡头基线 ✔；第 5 段提交号仍写 `8fe108fa6`（r5 之后头是 507705bf7，第 6 段已记 r5），合线时更正｜低。
+- 反查测试（审查容器实跑）：`test_hit_sfx.py` 179/179 + 源码约束 ok；`--mutate` 18/18 杀死；`--only=bounce-maps-to-nonpen` 在变异代码上 `FAIL 1b steel bounce`、`FAIL L7 tag default`（177/179）✔；`verify_hit_audio.py` PASS（216 文件、3.78 MB、81 事件）；`workspace.py check` PASS。断言对的是卡要求（1e 恰 48 且全最高优先级、1f 第 4 刻播、1g 单弹闸）✔。**缺陷**：源码约束里主通道包数检查是恒假式（`regs != len(同一正则)`），4.4“包数仍 251”实际没断言；事实本身成立（`RadarAddonNetwork`/`ExtNetwork` 对基线零改动，审查已核）→ 改成数 `registerMessage` 与 251 比｜低。
+- CBC 签名核对（审查自下 Modrinth 5.8.2 sha256 `66455fe5…190c9e` 与 5.9.0 `2d47b9dd…221cb`，javap）：两版 `clipAndDamage` 内都只有 1 处 `invokevirtual calculateBlockPenetration`（字节码 553，接收者 `aload_0`，所以处理器里用 `this.` 调等价）；`calculateBlockPenetration` 都是 `protected abstract (ProjectileContext, BlockState, BlockHitResult)ImpactResult`；`onImpactFluid`、`CBCClientHandlers.playBlockHitEffect(Packet)` static、`BlockHitEffect$HitSound.playSound(Level,6×double,ProjectileHitEffect)`、`BackupBlockHitEffects` 两方法签名与 9 处 `SoundEntry.playAt`、`pkt.entityType()` 两版一致。5.8.3edited 夹在两者之间，签名成立的可能性高，但仍是“运行待验”。
+- 混入成员：5 个新混入 `@Unique` 用专属前缀（`radar$hsfxHit*`/`hsfxFluid*`/`hsfxMute*`/`hsfxBackup*`/`hsfxCtx*`），与同目标 `AbstractCannonProjectile` 上 Munition/TorpedoNet/TurretArmor/TrackScope/Gas、`BlockHitEffect` 上 `MixinAutocannonImpactVisual`（`radar$looked/warned`）均不重名 ✔；5 个都不 import 本模组，一律 `Class.forName(…, 模组类加载器)` 反射 ✔；全部 `require = 0` ✔。
+- 试合并：`merge-tree` 对 `origin/integrate-20261014`@b76003c7 只有 `AGENTS_HANDOFF.md` 文字冲突；两边共改只有 `工作经验/INDEX.md`、两份 lang（自动合并）；整合线新增改动不碰 `clipAndDamage`/`onImpactFluid`/`playBlockHitEffect`/`GENERIC_SPLASH`/`ANVIL_LAND`/`MUSKET_FLY_BY`，无语义冲突。合并树上台架 179/179、音频 PASS、`workspace.py check` PASS。
+
+#### 必改（场景 → 错误 → 修法｜严重度）
+- **R1** 整合包里另有模组（CBC 附属 / 5.8.3edited 魔改本身）在 `clipAndDamage` 同一调用点也用 `@Redirect` → 我们的 Redirect 默认优先级 1000；Mixin 对同一调用点的后到 Redirect：先到者优先级 ≥ 后到者就**跳过后到者**（只打 WARN），后到者若是 `require ≥ 1`（大多数模组 `defaultRequire = 1`）就**轮到对方模组启动崩溃**——我们的音效功能会把别的模组弄崩；同优先级谁先谁后取决于配置加载顺序。→ `@Mixin(value = AbstractCannonProjectile.class, remap = false, priority = 500)`（只给 `MixinCannonProjectileHitSfx`）：低优先级先应用，任何默认优先级的 Redirect 都会覆盖我们而不报错，我们这边 `require = 0` 静默失效、部署检查少一行即可发现。对方用 MixinExtras `@WrapOperation` 则能与我们串联，不冲突。云端无整合包 jar，是否真有冲突未核｜中。
+- **R2** 部署前检查写错位置 → 第 7 段写“整合包**客户端**日志里应有 5 行 active”；但 `clipAndDamage`、`onImpactFluid` 两行只在**服务端**线程首次命中时打印（专服在服务端日志），另 3 行在客户端日志；且每行都要“真打一发”才会出现（首次调用时才打，不是加载时）。按卡执行会在专服环境把“服务端挂上了”误判成“没挂上”，或在没开炮时判全缺。部分挂上（客户端静音挂上、服务端上报没挂上）时的后果：CBC 原命中声被静音且无替代声、舰炮入水无声（`NavalGunFxClient` 已改成仅关开关时播）。→ 第 7 段改为：专服日志 2 行 + 客户端日志 3 行，开一发 AP 打铁块、一发打水面后看；**5 行不齐不部署**（或该版本把 `replaceCbcHitSounds` 默认改 false 再部署）。并加一条一次性 javap：`javap -p -cp <整合包 CBC jar> rbasamoyai.createbigcannons.munitions.AbstractCannonProjectile | grep calculateBlockPenetration` 签名须与上面一致（见 R3）｜中。
+- **R3** `require = 0` 不覆盖 `@Shadow` → `MixinCannonProjectileHitSfx` 的 `@Shadow calculateBlockPenetration` 若在 5.8.3edited 改了名/参数，`mixins.radaraddon.json` 是 `"required": true`，影子解析失败抛 `InvalidMixinException`，`AbstractCannonProjectile` 加载即崩（整个 CBC 不可用），与 3.2-12“失配不能崩服”不符。5.8.2/5.9.0 签名一致，概率低。→ 不必改代码，但 3.2-12/第 7 段如实写“Redirect 失配不崩；影子方法失配会崩，部署前 javap 核对（R2 那条命令）”｜中（文档承诺不实）。
+- **R4** 客户端闸上限 16 对飞越不生效 → `HitSfxFlybyClient` 直接调 `HitSfxClient.play`，只过 `firstFlyby` 不过 `GATE.allowPlay`；每刻最多查 128 个弹，大口径远界 48 格。多门炮/多挺机炮从玩家身边扫过（多人对射常见）→ 同刻几十个飞越声，加上延迟命中声在**播放时刻**扎堆（闸按收包刻计，`playDelayed` 不计），可顶到声道池（247）挤掉别的声音；4.5“客户端每刻播放 ≤16”由代码保证不了（实测 14 只因弹少）。→ 飞越也走 `allowPlay`（或单独每刻 ≤4–6 的飞越闸），台架加“一刻 40 个飞越 → ≤ 上限”｜中。
+- 多人场景结论（整合会话第 4 点）：服务端每 level 每刻合并后 ≤48、每玩家每刻 ≤24（包 ≤24 条约 0.8 KB，按 20 刻/秒每玩家最多 ~16 KB/s），按玩家距离筛，各客户端独立限流；修完 R4 后客户端每刻新起声音 ≤16（含飞越）。闸都在单线程上（服务端主线程 / 客户端渲染线程），`HitSfxCallTag` 写入均限 `!isClientSide` ✔。
+
+#### 建议（不阻断）
+- L1 静音波及非水流体：`backupFluidEffect` 里熔岩（`HOT_PROJECTILE_SPLASH`）、蜂蜜、巧克力、熔融铸铁/青铜/钢的入液声也被静音（按实体命名空间），而 `cbcFluid` 只报水 → 开着时这些入液**无声**。→ 上下文槽同时记“是否水”（`playBlockHitEffect` 的包里有方块状态）或在 `backupFluidEffect` HEAD 判 `FluidTags.WATER`，非水不静音｜低。
+- L2 步兵飞越不看 `hitSfx.flyby`：`HitSfxClient.receive` 对 FLYBY 事件不查 `flyby()`，关飞越后步兵仍放我们的“啪”，且不回退 `MUSKET_FLY_BY`｜低。
+- L3 材质：模组方块自定义 `SoundType`（非原版常量）一律 `OTHER → CONCRETE`，没打 `createbigcannons:spark_effect_on_impact` 标签的模组钢板只出 SURFACE（无跳弹/击穿声）。可加兜底：`getBreakSound()` 的 ID 含 metal/iron/steel/netherite/copper → STEEL｜低。
+- L4 `HitSfxShotGate.forget` 未被调用，卡 3.1 写的“弹移除时清”实为只按 160 刻修剪；无害，卡或代码二选一对齐｜低。
+- L5 `HitSfxClient.playFallback` 三元两支都是 `HOSTILE`（无行为差，删三元）｜低。
+- CBC 服务端 STOP 分支方块破坏声仍叠加（r5 日志 grass.break 98 等），卡第 7 段已列，听感待 4.6。
+
+#### “运行已验”证据可信度
+- 可信的部分：真 `sfx/hit/*`、三个客户端类、5 个新混入在真 Forge 47.2.0 + Create 0.5.1.j + CBC 5.8.2 单机里运行；5 行 active、三种结果与入水、飞越、服务端合并峰值 16、客户端峰值 14、开/关两次对照（开时 CBC 命中声 0、关时回来）都有日志；首轮还真查出同名 `@Unique` 串用并修掉——说明这不是摆样子的测试。可以认定“纯类链路 + 5 个混入在 CBC 5.8.2 单机下工作”。
+- 不覆盖的部分（仍属运行待验，不能外推）：① 测试模组的混入配置只有这 5 个、没有 `RadarMixinPlugin`/refmap，与同目标的另外十多个本模组混入（`MixinAbstractBigCannonProjectile` HEAD 早退、`MixinOwnCannonDestruction`、`MixinAutocannonImpactVisual`+`StrafeImpactFx` 的 M1 路径、TurretArmor/TorpedoNet/Munition）**没有同场**；② VS/履带/本舰/`BlastWorldPoint` 都是替身，船坞坐标换算与 TK-012 本舰不报未跑；③ CBC 5.8.2 ≠ 5.8.3edited，无 CBCMS；④ 集成服单人，未测专服/多人；⑤ OpenAL 空设备，只证明“发起了播放”，听感、音量、爆音未测；⑥ 地面炮塔、RCWS、步兵、`NavalApImpact` 标签与关开关回退声未跑。整体：**中等可信**，足以支撑“修后可合”，不能替代 4.6 与整合包部署前检查。
+
+### 8.9 执行者对 8.8 的处理（r6）
+- R1 `priority = 500`；R2/R3 第 7 段部署检查重写（服务端 2 行 + 客户端 3 行，开炮后才出，5 行齐全才部署；整合包 CBC jar javap 核对 `@Shadow` 目标）；R4 客户端闸按起播刻计数、飞越走同一上限（台架 R4 两例 + 变异）。
+- 低：非水液体不静音；关飞越时步兵回退原声；包数断言改真；自定义 SoundType 记风险；第 5 段提交号更新。
+- 请复审第 3、5、7 段与对应代码（`HitSfxClientGate`、`HitSfxClient`、`HitSfxFlybyClient`、`HitSfxMuteContext`、`MixinCbcHitEffectContext`、`MixinCannonProjectileHitSfx`）。

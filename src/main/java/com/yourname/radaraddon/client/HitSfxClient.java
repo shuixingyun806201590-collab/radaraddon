@@ -38,15 +38,16 @@ public final class HitSfxClient {
         long now = mc.level.getGameTime();
         for (HitSfxEvent e : p.events) {
             double d = cam.distanceTo(new Vec3(e.x, e.y, e.z));
-            if (!HitSfxClientConfig.enabled()) {
+            // switched off (or flybys off for a flyby event): the old sound this event replaced, if any
+            if (!HitSfxClientConfig.enabled() || (e.kind.flyby() && !HitSfxClientConfig.flyby())) {
                 HitSfxFallbackSound f = HitSfxFallback.of(e.origin, e.kind);
                 if (f != null) playFallback(mc, f, e);
                 continue;
             }
             HitSfxLayer layer = HitSfxRules.layer(e.kind, e.caliber, d);
-            if (layer == HitSfxLayer.NONE || !GATE.allowPlay(e.kind, e.x, e.y, e.z, now)) continue;
-            play(mc, HitSfxRules.eventName(e.kind, e.caliber, e.material, layer), e.kind, e.caliber, d, e.count(), e.x, e.y, e.z,
-                    e.kind.flyby() ? 0 : HitSfxRules.delayTicks(d));
+            int delay = e.kind.flyby() ? 0 : HitSfxRules.delayTicks(d);
+            if (layer == HitSfxLayer.NONE || !GATE.allowPlay(e.kind, e.x, e.y, e.z, now + delay)) continue;   // R4: counted at the start tick
+            play(mc, HitSfxRules.eventName(e.kind, e.caliber, e.material, layer), e.kind, e.caliber, d, e.count(), e.x, e.y, e.z, delay);
         }
     }
 
@@ -74,6 +75,7 @@ public final class HitSfxClient {
 
     /** Mixin entry (MixinBlockHitEffectSfxMute / MixinBackupHitEffectSfxMute): inside playBlockHitEffect for one of our rounds? */
     public static boolean muteCbcHitSoundInContext() {
+        if (!HitSfxMuteContext.replaced()) return false;   // lava / honey / molten metal: we report only water, keep CBC's sound
         return muteFor(HitSfxMuteContext.namespace());
     }
 
