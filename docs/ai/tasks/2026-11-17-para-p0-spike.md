@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：草稿（待 Fable 审卡）
+- 状态：已审（Fable r1 修后可开工，第 8 段）；F1–F10 与用户 D-A9（平飞即可）已并入第 2–4 段 → 进行中
 - 来源：策划卡 [PL-021](../plans/PL-021-paratrooper-npc-20261117.md)（7.0–7.2 已拍板；D-A8：飞行中真的走到舱门）
 - 执行：CREW 会话（Claude Opus 5.5 / 高）；允许替代：无
 - 准入：推送 GitHub ✅；TK-017 容器真 Forge 47.2.0 + 真 VS 2.3.0-beta.10 + Create 0.5.1.j ✅；整模组编译 ❌（只做容器测试模组）
@@ -16,10 +16,13 @@
 回答 PA-1/PA-2 能不能按 PL-021 方案 C（真走 + 少量脚本动作）做：在容器真游戏里用原版生物和 P1 乘员实体，逐项实测，结果写成 TK-019（已证 / 无效试法 / 不变量）。玩家可见：无（测试截图给用户看）。
 
 ## 2 已证事实
-- VS 2.3.0-beta.10 jar 内 `valkyrienskies-common.mixins.json` 含：`feature.ai.node_evaluator.WalkNodeEvaluatorMixin`（注入 `WalkNodeEvaluator.getBlockPathTypeStatic`，私有方法名 `getBlockPathTypeForShips`：把世界格位置换到与之重叠的船上读船方块的寻路类型）、`SwimNodeEvaluatorMixin`、`PathNavigationRegionAccessor`、`feature.ladders.MixinLivingEntity`（船上梯子可爬）、`util/EntityDraggingInformation` / `EntityShipCollisionUtils`（实体与船碰撞、被船带着走）。**这些都只是类名与注入点，行为未实测。**
+- VS 2.3.0-beta.10 jar 内 `valkyrienskies-common.mixins.json` 含：`feature.ai.node_evaluator.WalkNodeEvaluatorMixin`（**更正**：注入 `getBlockPathTypeRaw`（`m_77643_`，`@At RETURN`），私有方法 `getBlockPathTypeForShips`：对世界格调 `transformToNearbyShipsAndWorld(半径 1.0)` 读附近船格的寻路类型；受 `VSGameConfig.SERVER.aiOnShips`（默认 true）控制；路径节点仍是世界格）、`SwimNodeEvaluatorMixin`、`PathNavigationRegionAccessor`、`feature.ladders.MixinLivingEntity`（船上梯子可爬）、`util/EntityDraggingInformation` / `EntityShipCollisionUtils`（实体与船碰撞、被船带着走）。**这些都只是类名与注入点，行为未实测。**
 - P1 已证（`工作经验/lessons/crew-seat-boarding.md`）：原版寻路能走到船旁地面点；`moveTo(x,y,z)` 精度 1 格会停在 1.5 m 外，要 `createPath(格, 0)`。
 - 登机梯 = 世界坐标里的实体 `BoardingLadderEntity`，碰撞是小盒子（`BoardingLadderGeometry`，纯类），玩家能走；原版寻路不认实体碰撞（推断）。
-- 原版生物开门 = `InteractDoorGoal` 对**世界坐标**的门方块；船上的门在船坞坐标（推断：原版开不了）。
+- 原版生物开门 = `InteractDoorGoal` 对**世界坐标**的门方块；船上的门在船坞坐标；VS mixin 列表里没有任何 goal 类（推断：原版开不了，S4 证）。
+- `EntityDragger.dragEntitiesWithShips` 对所有实体生效（非玩家还加船的转角），用“上一刻 → 当前变换”求位移、先平移碰撞箱再 `setPos`，**不做碰撞**，离船后 ×0.9 衰减；调用在服务端 postTick，船变换在 preTick 更新 → 实体自己 tick 时比船当前变换落后一刻（推断，S2 量）。站过船 20 刻内都会拖（RP-1 卡 68–72 行；解法 `VsPhysics.clearShipDrag`）。
+- 登机梯踏板每级升高 ≤ 0.32（< 0.6 步高），部件 `canBeCollidedWith=true` 且经 `MixinLevelLadderParts` 进 `getEntities` → 生物物理上能走上去，只是寻路看不见实体。
+- 用户 D-A9：D-A8（飞行中真走到门口）的门槛 = **平飞（任意速度）**；转弯 / 俯仰 / 斜航向只记录。
 
 ## 3 设计（定死）
 测试模组驱动 `selftest/ParaSpikeTest`（`-Dpara.spike=<场景>`），沿用 P1 容器底座（`tools/ai/crew/realvs/`）；只读 / 只调用真 MC、真 VS、P1 真源码；每秒一行日志（生物世界坐标、是否在船上、`nav.isInProgress`、路径节点数与终点、离目标距离），关键时刻截图。
@@ -31,6 +34,17 @@
 - **S6 出舱**：飞行中生物走到门口格后再往外一步 → 是否离开船、落进世界、离船速度是否继承机速（伞兵出舱要甩在机后）。
 - **S7 出口识别（纯类原型，只放 tools/）**：给一份船坞格快照（可站格 / 实心 / 门 / 空），找“舱内可站格且旁边是机外空气”的出口格；用 S1–S6 那艘船的真实快照跑一遍，打印候选。
 - 每个场景都照实记录：能 / 不能 / 部分；不能时写失败表现与日志。**不得为过验收改 VS 或写 Mixin。**
+- **审查 F 项并入（定死）**：
+  - 飞行手段（F10）：测试驱动给船挂 `ShipForcesInducer`（`LoadedServerShip.setAttachment`），在物理线程按 `PhysShipImpl.getPoseVel()`、`getInertia()` 做速度 / 高度 / 姿态保持（抵消重力 + 速度误差 + 姿态阻尼）；转弯 = 目标偏航角速度；俯仰 = 目标俯仰角。逐秒记实际船速、高度、姿态。
+  - S2 矩阵（F1 + D-A9）：速度 0 / 10 / 30 / 60 m/s × 姿态（平飞；30° 非正交航向；持续转弯；俯仰 ±10°）。**门槛 = 四档速度的平飞**；其余只记录。每格判据：60 s 内到门口格、全程在船上、相对机身偏差 ≤ 0.5 格（逐刻）、血量不降（逐秒记血量与伤害来源）。
+  - S2 三种走法（F2），同一矩阵各跑：(a) 原版寻路每 10 t 重算（对照）；(b) 驱动在船坞格上自己搜路（S7 的格快照），用 `MoveControl` 逐点走，**方向在船本地坐标里算**（实体位置换进船坞系求差，只把方向转回世界，R3）；(c) 伞兵坐在船坞坐标里的隐形载体上沿同一路线移动、播放走路动作（R4）。(c) 算不算“真走”由用户看录像定（N3）。
+  - 客户端证据（F3）：S2、S6 每格 ≥ 3 s 逐帧截图；客户端每帧记“伞兵渲染位置 − 按船渲染变换算出的应在位置”，给最大值。
+  - S4（F4）：`setCanOpenDoors` 开 / 关各跑；记录“按船坞坐标 `DoorBlock.setOpen` 后，下一次重算是否认门已开”；铁门单列。
+  - S1（F5 / R2）：记录 `aiOnShips` 实际值并加一轮 false；加“绕过停放飞机到另一侧”“机翼 / 机腹下穿行”；船加一档约 12° 俯仰停放。
+  - S6（F6 / R15）：“清 / 不清 `clearShipDrag`”各跑（测试里经反射或替身调用），逐刻记离门后 40 刻的世界速度与相对机身位置。结果发 CR-1（出舱判定与离机速度，供 PC-7 定自动开伞条件）。
+  - S7（F7 / R14）：反例加驾驶舱缺口、机腹炸弹舱口、敞篷顶；输出“到最近钢索挂点的距离”。
+  - S3（F8）：爬不上时区分“不认梯子”与“没触发上爬”，后者试驱动里置跳。S5：先测沿登机梯中线直线走，不通再逐点。
+  - 结果注明所用 P1 提交（F9）；P1 若再改实体 / 座椅，受影响场景补跑。
 
 ## 4 验收（不许删改）
 1. S1–S6 各至少 1 轮容器真游戏日志（逐秒）+ 至少 1 张截图，摘录入库 `tools/ai/crew/realvs/logs/para-*.txt`、`shots/para-*.jpg`。
@@ -39,6 +53,11 @@
 4. TK-019 写成：已证（每条带日志文件名）、无效试法、不变量、对 PA-1/PA-2 的建议（哪段真走、哪段脚本、哪些要我们自己的类）。TK-018 那条“原版寻路在船上走不了”的推断按结果改写。
 5. 驱动代码以 `.java.txt` 入库，能照 README 复跑。
 6. 不改 `src/main/**`（`git diff --stat` 证明）。
+7.（审查 F1 + D-A9 加严）S2 矩阵全格有日志；结论按“走法 × 速度 × 姿态”表格给出；四档速度的平飞是 D-A8 门槛，写明哪种走法过了哪几档。
+8.（F2）三种走法 (a)(b)(c) 都在门槛四格上跑过，失败格写失败表现。
+9.（F3）S2、S6 每格有 ≥ 3 s 逐帧截图，并有客户端渲染偏差最大值。
+10.（F4–F8）S4 两种开门设置、S1 对照与地面两项、S6 清 / 不清拖拽、S7 新反例、S3 失败分类，各有日志。
+11.（R14 / R15）S6 的出舱判定条件与离机速度（清 / 不清各一组）已发给 CR-1 会话，并写进 TK-019。
 
 ## 5 自检（交付前逐条勾）
 - [ ] 已推送，提交号：
