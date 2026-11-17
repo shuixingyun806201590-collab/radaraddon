@@ -1,0 +1,35 @@
+{
+  "contacts_checked": 44,
+  "bounds_blocks": [
+    [
+      -1.497,
+      0.94,
+      -10.5
+    ],
+    [
+      1.47,
+      5.215,
+      4.74
+    ]
+  ],
+  "size_blocks": [
+    2.967,
+    4.275,
+    15.24
+  ],
+  "half_width_blocks": 1.497,
+  "core_cross_section_y": [
+    1.0,
+    4.63
+  ],
+  "top_fittings_above_3x3_blocks": 1.215,
+  "barrel_seam_max_offset_blocks": 0.0,
+  "feed_rounds_stay_in_chute": true,
+  "parts": 59,
+  "clips": [
+    "fire",
+    "spin_up",
+    "jam_clear",
+    "demonstration"
+  ]
+}

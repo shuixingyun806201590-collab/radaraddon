@@ -2,6 +2,8 @@
 
 用户 11-17：做一门全新的重型转管机炮，部分思路同光矛，要自己建模，参考共用建模卡和光矛模型。同日拍板：专用弹药、射线+曳光、机匣+弹鼓+炮管段+炮口、过热卡壳强制冷却；看过第一版后追加：**阴影不够**、**做一个地面弹药箱方块，自动连出弹链接到炮上**；看过第二版后又追加：**弹药箱尽量接近方块、能多方块拼接**、**弹有点小**、**炮口焰和弹的出发点应在下面一点（击发那根炮管），不是转管中间**、**弹药箱有点脏**；改干净后又说**又没有阴影了，不要灰白色，只要军绿色 + 黄色**。本目录只是美术资产，**没有接入游戏**（任务卡 [ROT-1](../../tasks/2026-11-17-rot1-rotary-cannon.md) 第 3.2 段是接入设计）。
 
+**巨型版**（3×3 截面，用户 11-17 追加）在 [`giant/`](giant/README_CN.md)。
+
 ## 怎么重建
 `python -X utf8 art/cbc_rotary_cannon_20261117/build_rotary.py`（`--quick` 不出动画）。依赖 numpy、Pillow、仓库 `art/phalanx_20261104` 与 `tools/ai/polygon_triangles.py`；环境变量 `CBC_JAR` / `CREATE_JAR` 指向 CBC 与 Create 的 jar（只读它们的炮座/转台/车轴 JSON 和贴图当参照，见 `cbc_reference.json`；本次用的是公开 CBC 5.8.2，整合包 5.8.3edited 未核）。
 
@@ -53,6 +55,6 @@
 
 ## 没做 / 待验
 - Blockbench 图形界面往返、Minecraft 实机渲染（光照、光影、远处可读性）都还没看。
-- 炮口焰、曳光、烟、弹壳、发热：离线预览里只是示意；容器真游戏展示（`realgame_showcase.mp4`、`realgame_showcase_frames.png`，做法见 `tools/ai/rotary/realgame/README.md`）里已有一版游戏内画法，用户还没确认。
+- 炮口焰、曳光、烟、弹壳、发热：离线预览里只是示意；容器真游戏展示（`realgame_showcase.mp4`、`realgame_showcase_frames.png`，做法见 `tools/ai/rotary/realgame/README.md`）里已有一版游戏内画法，用户还没确认。第二版之后修了穿模（炮座支臂跟炮同向、抛壳落到炮座前方、贴片不切进炮身），见 `tools/ai/rotary/realgame/README.md`。
 - 弹链曲线和绕行在游戏里由渲染器实现，这里是同一套规则的离线演示。
 - 弹药箱组的规则（提案：组内任一块离炮座 3 格内就自动连最近的一门，一组只连一门炮，组容量 = 块数 × 单块容量）、出弹口选哪一块（提案：离炮最近、顶面外露的那块）、配方都还没定。

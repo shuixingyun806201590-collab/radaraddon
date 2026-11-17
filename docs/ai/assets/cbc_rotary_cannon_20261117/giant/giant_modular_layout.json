@@ -1,0 +1,192 @@
+{
+  "status": "ART ONLY (ROT-2a). No mount, registration, assembly, feed, firing or heat in the game yet.",
+  "scale": "ROT-1 x3: cross-section 3x3 blocks; drive motor, lamp and feed chute stand above the 3x3 like the normal gun's do above its block",
+  "axis": "forward -Z; bore axis through the centre block of each 3x3x3 module",
+  "chain_rear_to_front": [
+    "drum (closed end, 3 blocks)",
+    "receiver (trunnion module, 3x3x3)",
+    "barrel segment x N (3 blocks each, repeatable)",
+    "muzzle (open end, 3 blocks)"
+  ],
+  "module_local": "each OBJ is in its own 3x3x3 module frame (0..3), pivot (1.5,1.5,1.5) = bore axis",
+  "rotor": "all rotor_* parts turn together about the bore axis; six barrels",
+  "feed_belt": "10 big rounds in the chute, pitch 0.39; wrap points hidden in the feeder and drum housings as on ROT-1",
+  "fire_point": {
+    "offset_from_bore_axis_blocks": [
+      0.0,
+      -0.81
+    ],
+    "muzzle_module_local_front": [
+      1.5,
+      0.69,
+      0.0
+    ]
+  },
+  "ammo": {
+    "round": "case 0.78 long, 0.30 thick (ROT-1 round x3); item giant_ammo_item.obj (one round + link, item-local 0..1)",
+    "ground_belt_link": "giant_belt_link.obj (round axis = local X, travel = local Z, centred), one link every 0.39 block",
+    "ammo_box": "same rotary_ammo_box block; a 2x2 big outlet (4 quarter models, game_json/) instead of the 1-block port",
+    "drum_inlet_mouth_drum_module_local": [
+      0.2925,
+      0.075,
+      1.215
+    ]
+  },
+  "mount": "not modelled this round (user 11-17: gun body only). Trunnion caps on both sides are the future mount interface.",
+  "modules": {
+    "receiver": {
+      "moving": {
+        "rotor_receiver": {
+          "obj": "giant_receiver_rotor_receiver.obj",
+          "pivot_module_local": [
+            1.5,
+            1.5,
+            1.5
+          ]
+        },
+        "feed_belt": {
+          "obj": "giant_receiver_feed_belt.obj",
+          "pivot_module_local": [
+            1.5,
+            3.3,
+            1.5
+          ]
+        },
+        "clear_lever": {
+          "obj": "giant_receiver_clear_lever.obj",
+          "pivot_module_local": [
+            1.5,
+            3.21,
+            2.52
+          ]
+        },
+        "lamp_glow": {
+          "obj": "giant_receiver_lamp_glow.obj",
+          "pivot_module_local": [
+            2.25,
+            4.11,
+            2.1
+          ]
+        }
+      },
+      "static": "giant_receiver_static.obj",
+      "translation_blocks": [
+        1.5,
+        -1.0,
+        1.5
+      ],
+      "bounds_module_local": [
+        [
+          0.03,
+          -0.06,
+          -0.12
+        ],
+        [
+          2.97,
+          4.2,
+          4.5
+        ]
+      ],
+      "parts": 51
+    },
+    "drum": {
+      "moving": {
+        "gauge_needle": {
+          "obj": "giant_drum_gauge_needle.obj",
+          "pivot_module_local": [
+            0.009,
+            1.5,
+            1.215
+          ]
+        }
+      },
+      "static": "giant_drum_static.obj",
+      "translation_blocks": [
+        1.5,
+        -1.0,
+        -1.5
+      ],
+      "bounds_module_local": [
+        [
+          0.003,
+          0.0,
+          0.0
+        ],
+        [
+          2.94,
+          3.63,
+          3.24
+        ]
+      ],
+      "parts": 14
+    },
+    "barrel": {
+      "moving": {
+        "rotor_segment_0": {
+          "obj": "giant_barrel_rotor_segment_0.obj",
+          "pivot_module_local": [
+            1.5,
+            1.5,
+            4.5
+          ]
+        }
+      },
+      "static": "giant_barrel_static.obj",
+      "translation_blocks": [
+        1.5,
+        -1.0,
+        4.5
+      ],
+      "bounds_module_local": [
+        [
+          0.15,
+          0.331,
+          0.0
+        ],
+        [
+          2.85,
+          2.669,
+          3.0
+        ]
+      ],
+      "parts": 8
+    },
+    "muzzle": {
+      "moving": {
+        "rotor_muzzle": {
+          "obj": "giant_muzzle_rotor_muzzle.obj",
+          "pivot_module_local": [
+            1.5,
+            1.5,
+            10.5
+          ]
+        }
+      },
+      "static": "giant_muzzle_static.obj",
+      "translation_blocks": [
+        1.5,
+        -1.0,
+        10.5
+      ],
+      "bounds_module_local": [
+        [
+          0.09,
+          0.279,
+          0.0
+        ],
+        [
+          2.91,
+          2.721,
+          3.0
+        ]
+      ],
+      "parts": 7
+    }
+  },
+  "textures": {
+    "base": "giant_rotary_cannon.png (2048, 16 texels/block)",
+    "heat_warm": "giant_rotary_cannon_heat_warm.png",
+    "heat_hot": "giant_rotary_cannon_heat_hot.png",
+    "emissive": "giant_rotary_cannon_emissive.png (lamp only)"
+  }
+}

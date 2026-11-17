@@ -1,0 +1,41 @@
+{
+ "note": "PROPOSAL, art only: append these entries to blockstates/rotary_ammo_box.json multipart and add property big_port (none/nw/ne/sw/se). The game picks a 2x2 of exposed tops in the group nearest the giant gun and sets the four quarters.",
+ "multipart_additions": [
+  {
+   "when": {
+    "up": "false",
+    "big_port": "nw"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_ammo_box/port_big_nw"
+   }
+  },
+  {
+   "when": {
+    "up": "false",
+    "big_port": "ne"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_ammo_box/port_big_ne"
+   }
+  },
+  {
+   "when": {
+    "up": "false",
+    "big_port": "sw"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_ammo_box/port_big_sw"
+   }
+  },
+  {
+   "when": {
+    "up": "false",
+    "big_port": "se"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_ammo_box/port_big_se"
+   }
+  }
+ ]
+}
