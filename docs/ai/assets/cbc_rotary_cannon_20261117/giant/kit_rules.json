@@ -1,15 +1,15 @@
 {
-  "status": "ART + PLACEMENT RULES ONLY (ROT-2a round 3). Nothing is registered in the game yet.",
-  "grid": "gun-local, forward -Z, one cell = one block; rotor axis through cell column (0,0); layer D = drive (behind), 0 = receiver, 1..n = barrels",
+  "status": "ART + PLACEMENT RULES ONLY (ROT-2a round 4). Nothing is registered in the game yet.",
+  "grid": "gun-local, forward -Z, one cell = one block; rotor axis through cell column (0,0); z 4 = drive, z 0..3 = loader, z -1..-n = barrels",
   "blocks": {
-    "drive_bearing": "centre of layer D (directly behind the receiver); fixed housing + rotating gear (12 teeth)",
-    "power_input": "on any of the drive bearing's 4 sides (pinion 6 teeth, 2:1) or straight behind it; output face outward for a shaft / motor; 1..5",
-    "receiver": "centre of layer 0; fixed open frame + cam ring (r 1.15..1.30); rotating cage (front disc, rear disc, tie rods, spine)",
-    "bolt": "any of the 8 ring slots of layer 0; one per barrel column; slides +-0.16 along the axis with the cam (forward at the bottom)",
-    "spine / clamp_spine": "centre column in front of the receiver, one per layer; clamp disc r 1.08 holds every barrel of that layer",
-    "barrel / jacket_barrel": "ring slots of layers 1..n; drawn on a circle r 0.80 at the slot angle (not at the cell centre)",
-    "feeder": "any cell touching the receiver from outside (12 cells); takes the belt from the ammo box group; 1+",
-    "trunnion": "cells touching the receiver from outside; mount interface (mount not designed yet)"
+    "drive_bearing": "centre cell right behind the loader (z 4); fixed housing + rotating 12-tooth gear; jam lamp",
+    "power_input": "any of the drive bearing's 4 sides (6-tooth pinion, 2:1) or straight behind it; output face outward; 1..5",
+    "receiver_casing": "36 of them fill the 3x3x4 loader (z 0..3); unformed they join like the ammo box (frame strip only on the group's exposed edges, 16 face textures in game_json/textures/block/rotary_giant_casing); formed they show the loader",
+    "loader (formed)": "open frame (posts, front / middle rings, rear plate), wavy cam groove (two bronze rails, r 1.15..1.30), case trough; rotating cage (front / rear discs, 8 tie rods, spine) and one bolt per barrel column, bolt 1.4 long, stroke 1.6, forward (in battery) at the bottom firing position",
+    "spine / clamp_spine": "centre column in front of the loader, one per layer; clamp disc r 1.08 holds every barrel of that layer",
+    "barrel / jacket_barrel": "ring slots of the layers in front; drawn on a circle r 0.80 at the slot angle",
+    "feeder": "any cell touching the loader from outside (12 positions x 4 layers); takes the ammo box belt; 1+",
+    "trunnion": "cells touching the loader from outside; mount interface (mount not designed yet)"
   },
   "slots_deg": {
     "1,0": 0,
@@ -24,59 +24,79 @@
   "auto_by_neighbours": {
     "muzzle_ring": "barrel with no barrel in front",
     "sleeve": "every barrel at its rear joint",
-    "spine_nut": "spine with no spine in front"
+    "spine_nut": "spine with no spine in front",
+    "bolts": "one per barrel column, drawn by the formed loader"
   },
   "rules": [
-    "exactly one drive bearing, receiver directly in front of it",
+    "exactly one drive bearing, centre, right behind the loader",
+    "the 3x3x4 loader must be completely filled with casings",
     ">= 1 power input touching the drive bearing",
-    "bolts only in the 8 ring slots of the receiver layer",
-    "each barrel column starts right in front of the receiver, is continuous, has a bolt behind it and is not longer than the spine",
+    "each barrel column starts right in front of the loader, is continuous and not longer than the spine",
     ">= 2 barrel columns",
-    ">= 1 feeder touching the receiver from outside",
-    "nothing else in the ring slots (they turn)",
+    ">= 1 feeder touching the loader from outside",
     "warning: 4 layers in a row without a clamp spine"
   ],
-  "exported_blocks": {
+  "exported": {
     "drive_bearing": "kit_drive_bearing.obj",
     "power_input_side": "kit_power_input_side.obj",
     "power_input_rear": "kit_power_input_rear.obj",
-    "receiver": "kit_receiver.obj",
-    "bolt": "kit_bolt.obj",
     "spine": "kit_spine.obj",
     "clamp_spine": "kit_clamp_spine.obj",
+    "spine_front": "kit_spine_front.obj",
     "barrel": "kit_barrel.obj",
     "jacket_barrel": "kit_jacket_barrel.obj",
     "barrel_front": "kit_barrel_front.obj",
-    "spine_front": "kit_spine_front.obj",
     "feeder": "kit_feeder.obj",
-    "trunnion": "kit_trunnion.obj"
+    "trunnion": "kit_trunnion.obj",
+    "receiver_formed_frame": "kit_receiver_formed_frame.obj (3x3x4 multiblock frame)",
+    "receiver_formed_cage": "kit_receiver_formed_cage.obj (3x3x4 multiblock frame)",
+    "receiver_bolt": "kit_receiver_bolt.obj (3x3x4 multiblock frame)"
   },
-  "slot_rule": "slot meshes are exported at the bottom slot (0,-1); slot k = that mesh turned about the rotor axis",
+  "casing_textures": [
+    "case_0.png",
+    "case_b.png",
+    "case_l.png",
+    "case_bl.png",
+    "case_r.png",
+    "case_br.png",
+    "case_lr.png",
+    "case_blr.png",
+    "case_t.png",
+    "case_bt.png",
+    "case_lt.png",
+    "case_blt.png",
+    "case_rt.png",
+    "case_brt.png",
+    "case_lrt.png",
+    "case_blrt.png"
+  ],
+  "slot_rule": "slot meshes at the bottom slot (0,-1); slot k = that mesh turned about the axis",
   "example_invalid_build_messages": {
     "errors": [
+      "机匣外壳没放满 3×3×4（还缺 1 块），装弹机不成型",
       "至少一个动力输入（贴在驱动轴承四周或正后方）",
-      "炮管列 (1,1) 后面缺闭锁机",
+      "炮管 (1,1) 第 2 节和后面不连续",
       "炮管 (0,-1) 第 4 节超出主轴（主轴只有 2 节）",
-      "炮管 (0,-1) 第 4 节前后不连续"
+      "炮管 (0,-1) 第 4 节和后面不连续"
     ],
     "warnings": []
   },
-  "big_outlet": "4 quarter models in game_json/ (same as round 1/2)",
+  "big_outlet": "4 quarter models in game_json/",
   "builds": [
     {
       "name": "A",
       "title": "4 管 · 2 节",
-      "blocks": 20
+      "blocks": 51
     },
     {
       "name": "B",
       "title": "8 管 · 5 节 · 重型",
-      "blocks": 62
+      "blocks": 89
     },
     {
       "name": "C",
       "title": "2 管 · 6 节 · 长管",
-      "blocks": 26
+      "blocks": 59
     }
   ]
 }

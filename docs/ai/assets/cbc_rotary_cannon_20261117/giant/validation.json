@@ -1,80 +1,71 @@
 [
   {
     "build": "A",
-    "blocks": 20,
+    "blocks": 51,
     "rule_errors": [],
     "rule_warnings": [],
     "rotor_to_fixed_min_gap_blocks": [
       0.02,
-      "drive_bearing@0,0,D:front_l",
-      0.58
+      "drive_bearing@0,0,4:front_l",
+      3.58
     ],
-    "gear_mesh": {
-      "centre_distance": 0.45,
-      "pitch_sum": 0.44999999999999996,
-      "tip_root_clearance": [
-        0.02,
-        0.01
-      ]
-    },
+    "gear_mesh_tip_root_clearance": [
+      0.02,
+      0.01
+    ],
     "bolt_front_z_at_bottom": -0.36,
+    "roller_off_groove_centre_max_blocks": 0.002,
     "size_blocks": [
       4.45,
       3.0,
-      4.0
+      7.0
     ],
-    "parts": 178
+    "parts": 219
   },
   {
     "build": "B",
-    "blocks": 62,
+    "blocks": 89,
     "rule_errors": [],
     "rule_warnings": [],
     "rotor_to_fixed_min_gap_blocks": [
       0.02,
-      "drive_bearing@0,0,D:front_l",
-      0.58
+      "drive_bearing@0,0,4:front_l",
+      3.58
     ],
-    "gear_mesh": {
-      "centre_distance": 0.45,
-      "pitch_sum": 0.44999999999999996,
-      "tip_root_clearance": [
-        0.02,
-        0.01
-      ]
-    },
+    "gear_mesh_tip_root_clearance": [
+      0.02,
+      0.01
+    ],
     "bolt_front_z_at_bottom": -0.36,
+    "roller_off_groove_centre_max_blocks": 0.002,
     "size_blocks": [
       4.9,
       3.0,
-      8.0
+      11.0
     ],
-    "parts": 302
+    "parts": 347
   },
   {
     "build": "C",
-    "blocks": 26,
+    "blocks": 59,
     "rule_errors": [],
     "rule_warnings": [],
     "rotor_to_fixed_min_gap_blocks": [
       0.02,
-      "drive_bearing@0,0,D:front_l",
-      0.58
+      "drive_bearing@0,0,4:front_l",
+      3.58
     ],
-    "gear_mesh": {
-      "centre_distance": 0.45,
-      "pitch_sum": 0.44999999999999996,
-      "tip_root_clearance": [
-        0.02,
-        0.01
-      ]
-    },
+    "gear_mesh_tip_root_clearance": [
+      0.02,
+      0.01
+    ],
     "bolt_front_z_at_bottom": -0.36,
+    "roller_off_groove_centre_max_blocks": 0.001,
     "size_blocks": [
       4.45,
       3.0,
-      9.0
+      12.0
     ],
-    "parts": 178
+    "parts": 217
   }
 ]
