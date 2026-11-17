@@ -24,6 +24,7 @@ public class TreeProbe {
 		direction();
 		sim();
 		plan();
+		touch();
 		perf();
 		System.out.println("DONE " + total + " " + bad);
 	}
@@ -101,6 +102,31 @@ public class TreeProbe {
 		for (int i = 0; i + 3 < a11.cells.length; i += 4) if (a11.cells[i + 3] == TreePart.LOG && b11.contains(a11.cells[i], a11.cells[i + 1], a11.cells[i + 2])) overlap = true;
 		check(a11.ok() && b11.ok() && a11.girth == 1 && b11.girth == 1 && a11.logs + b11.logs == 15 && !overlap && !a11.contains(4, 1, 0) && !b11.contains(0, 1, 0),
 				"S11 树枝把两棵树连成一块：各认各的（粗 " + a11.girth + " / " + b11.girth + "，树干 " + a11.logs + " + " + b11.logs + " = 15，不重叠）");
+
+		// 审查 H1：人造原木结构贴着天然树叶不是树（原版树叶距离对任何原木都算）
+		TreeTestWorld w12 = TreeTestWorld.flat(40);
+		w12.oak(0, 1, 0, 5);
+		for (int x = 2; x <= 9; x++) for (int y = 1; y <= 3; y++) w12.set(x, y, 2, TreeTestWorld.LOG);   // 8×3 栅栏，树冠 (2, 3..4, 2) 一带贴着
+		w12.updateLeafDistance();
+		TreeShape f12 = TreeScan.scan(w12, 5, 1, 2, TreeLimits.NORMAL), g12 = TreeScan.scan(w12, 5, 1, 2, TreeLimits.GIANT);
+		check(f12.status == TreeShape.NOT_NATURAL && g12.status == TreeShape.NOT_NATURAL,
+				"S12 8×3 原木栅栏贴着橡树树冠：普通 / 巨型档都不是树（" + TreeShape.statusName(f12.status) + " / " + TreeShape.statusName(g12.status) + "）");
+		check(TreeScan.scan(w12, 0, 1, 0, TreeLimits.NORMAL).ok(), "S12 旁边那棵橡树照样是树");
+		TreeTestWorld w13 = TreeTestWorld.flat(40);
+		for (int x = 0; x <= 4; x++) for (int z = 0; z <= 4; z++) for (int y = 1; y <= 3; y++)
+			if (x == 0 || x == 4 || z == 0 || z == 4) w13.set(x, y, z, TreeTestWorld.LOG);   // 5×5 空心木屋
+		w13.ball(2, 5, 2, 3);
+		w13.updateLeafDistance();
+		check(TreeScan.scan(w13, 0, 1, 2, TreeLimits.GIANT).status == TreeShape.NOT_NATURAL, "S13 空心原木屋顶上一团天然树叶：巨型档也不是树");
+		TreeTestWorld w14 = TreeTestWorld.flat(40);
+		w14.oak(0, 1, 0, 5);
+		for (int x = 3; x <= 6; x++) w14.set(x, 1, 0, TreeTestWorld.LOG);   // 横放的原木（倒木装饰）贴着树冠下
+		w14.set(3, 2, 0, TreeTestWorld.LEAF);
+		w14.set(4, 2, 0, TreeTestWorld.LEAF);
+		w14.set(5, 2, 0, TreeTestWorld.LEAF);
+		w14.set(6, 2, 0, TreeTestWorld.LEAF);
+		w14.updateLeafDistance();
+		check(TreeScan.scan(w14, 4, 1, 0, TreeLimits.NORMAL).status == TreeShape.NOT_NATURAL, "S14 横放 4 格原木上盖着天然树叶：不是树");
 
 		check(TreeScan.scan(w, 0, 0, 0, TreeLimits.NORMAL).status == TreeShape.NOT_LOG, "S9 碰到的不是树干：not_log");
 		int[] tr = TreeScan.trunkOf(w, 2, 4, 0);
@@ -315,6 +341,41 @@ public class TreeProbe {
 		check(p5.fells.size() == 2 && p5.breaks.size() == 2, "P5 两棵树 + 一段薄墙同 tick：两棵倒、墙照碾（fells " + p5.fells.size() + " breaks " + p5.breaks.size() + "）");
 		TrackCrushQueue.forget(ship);
 
+		// 审查 M3：墙规则会碾开、树规则推不倒 → 不拆（"推不倒当墙"的改动会被抓住）
+		TreeTestWorld w7 = TreeTestWorld.flat(60);
+		w7.bigTree(0, 1, 5, 2, 20);
+		TrackCrushQueue q7 = TrackCrushQueue.forShip(ship);
+		TrackCrushPlan p7 = TrackCrushPlan.plan(w7, q7, 100, List.of(hit(0.5, 4.95, 3.0, 60000)), 1_000_000_000L, 4.0, null, null, 3);
+		double wallNeed = Math.sqrt(2 * 3 * 2.0 * 1.0 * TrackCrush.J_PER_KG * TrackCrush.REF_MASS / 60000);
+		check(p7.fells.isEmpty() && p7.breaks.isEmpty() && p7.held, "P7 60 t 3 m/s 撞 80 格 2×2 巨树：墙规则 " + f(wallNeed) + " m/s 就碾得开，树要 "
+				+ f(TreeFell.minSpeed(TreeScan.scan(w7, 0, 1, 5, TreeLimits.NORMAL), 60000, 60000)) + " → 不倒也不拆（breaks " + p7.breaks.size() + "）");
+		TrackCrushQueue.forget(ship);
+		// 审查 M3：一次判定里三棵树、预算 2 → 只推两棵，第三棵不冷却、下一 tick 推
+		TreeTestWorld w8 = TreeTestWorld.flat(60);
+		w8.oak(-6, 1, 5, 5);
+		w8.oak(0, 1, 5, 5);
+		w8.oak(6, 1, 5, 5);
+		TrackCrushQueue q8 = TrackCrushQueue.forShip(ship);
+		List<TrackCrushCandidate> three = List.of(hit(-5.5, 4.95, 3.0, 20000), hit(0.5, 4.95, 3.0, 20000), hit(6.5, 4.95, 3.0, 20000));
+		TrackCrushPlan p8 = TrackCrushPlan.plan(w8, q8, 100, three, 1_000_000_000L, 4.0, null, null, 2);
+		check(p8.fells.size() == 2 && p8.held && p8.breaks.isEmpty(), "P8 三棵树预算 2：推两棵、第三棵这一 tick 顶着（fells " + p8.fells.size() + "）");
+		Set<Long> gone8 = new HashSet<>();
+		for (TreeFall f8 : p8.fells) for (int i = 0; i + 3 < f8.shape().cells.length; i += 4) {
+			w8.set(f8.shape().cells[i], f8.shape().cells[i + 1], f8.shape().cells[i + 2], TreeTestWorld.AIR);
+		}
+		TrackCrushPlan p8b = TrackCrushPlan.plan(w8, q8, 101, three, 1_000_000_000L, 4.0, null, null, 2);
+		check(p8b.fells.size() == 1, "P8 下一 tick 第三棵照推（没被冷却）");
+		TrackCrushQueue.forget(ship);
+		// 审查 H1：贴着树冠的原木栅栏照碾墙（基线行为），不当成推不倒的树
+		TreeTestWorld w9 = TreeTestWorld.flat(40);
+		w9.oak(-3, 1, 7, 5);
+		for (int x = -1; x <= 6; x++) for (int y = 1; y <= 3; y++) w9.set(x, y, 5, TreeTestWorld.LOG);
+		w9.updateLeafDistance();
+		TrackCrushQueue q9 = TrackCrushQueue.forShip(ship);
+		TrackCrushPlan p9 = TrackCrushPlan.plan(w9, q9, 100, List.of(hit(0.5, 4.95, 3.0, 20000)), 1_000_000_000L, 4.0, null, null, 3);
+		check(p9.fells.isEmpty() && p9.breaks.size() == 3 && !p9.held, "P9 8×3 原木栅栏挨着树冠：照碾墙拆 3 格（基线同），不当树（breaks " + p9.breaks.size() + "）");
+		TrackCrushQueue.forget(ship);
+
 		TreeTestWorld w6 = TreeTestWorld.flat(40);
 		w6.oak(0, 1, 5, 5);
 		w6.guard(0, 4, 5);
@@ -322,6 +383,34 @@ public class TreeProbe {
 		TrackCrushPlan p6 = TrackCrushPlan.plan(w6, q6, 100, List.of(hit(0.5, 4.95, 3.0, 20000)), 1_000_000_000L, 4.0, null, null, 3);
 		check(p6.fells.isEmpty() && p6.breaks.isEmpty() && p6.held, "P6 树干有一截受保护：整棵不动、不拆");
 		TrackCrushQueue.forget(ship);
+	}
+
+	// ---------------- 巨型履带：碰到的格按树去重（审查 M2 / M3） ----------------
+	static void touch() {
+		TreeTestWorld w = TreeTestWorld.flat(40);
+		w.oak(0, 1, 0, 5);
+		w.oak(10, 1, 0, 5);
+		w.ball(0, 3, 20, 1);   // 孤叶（附近没有原木）
+		w.updateLeafDistance();
+		List<int[]> cells = new ArrayList<>();
+		cells.add(new int[]{0, 2, 0});          // A 树干
+		for (int x = -2; x <= 2; x++) cells.add(new int[]{x, 3, 1});   // A 树叶（含 1 格贴树干的）
+		cells.add(new int[]{11, 4, 0});         // B 树叶
+		cells.add(new int[]{0, 3, 20});         // 孤叶
+		cells.add(new int[]{5, 0, 5});          // 泥土
+		TreeTouch t = TreeTouch.of(w, cells);
+		int n = cells.size();
+		boolean aOk = true;
+		for (int i = 0; i < 6; i++) aOk &= t.owner()[i] == 0;
+		check(t.trunks().size() == 2 && aOk && t.owner()[6] == 1 && t.owner()[n - 2] == -1 && t.owner()[n - 1] == -1,
+				"G1 巨型车身碰到 A 的树干 + 5 片叶、B 的 1 片叶、孤叶、泥土：只认 2 棵（每棵识别一次），孤叶 / 泥土不属于树（" + t.trunks().size() + "）");
+		int[] tb = t.trunks().get(1);
+		check(tb[0] == 10 && tb[1] == 1 && tb[2] == 0, "G1 B 的树叶找到 B 的树根格 (10, 1, 0)");
+		TreeTestWorld w2 = TreeTestWorld.flat(40);
+		w2.bigTree(0, 1, 0, 2, 8);
+		w2.updateLeafDistance();
+		TreeTouch t2 = TreeTouch.of(w2, List.of(new int[]{1, 5, 1}, new int[]{0, 3, 0}, new int[]{1, 9, 1}, new int[]{-2, 9, 1}));
+		check(t2.trunks().size() == 1 && Arrays.equals(t2.trunks().get(0), new int[]{0, 1, 0}), "G2 2×2 巨树四列 / 树冠碰到的格都归同一个树根格 (0, 1, 0)");
 	}
 
 	// ---------------- 性能（识别 + 判定 + 角度表，纯 Java 部分） ----------------

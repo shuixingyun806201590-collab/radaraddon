@@ -58,6 +58,15 @@ def static_checks(crush):
     out.append(("FLAGS_SURFACE" in fs and "FLAGS_INNER" in fs and "Block.UPDATE_KNOWN_SHAPE" in fs and "level.addFreshEntity(e)" in fs
                 and "ServerStoppedEvent" in fs and "WATERLOGGED" in fs,
                 "TreeFellService：外表面照常通知邻居、内部只同步客户端；同一 tick 生成实体；含水树叶留水；停服清静态计数"))
+    st = re.search(r"public static FallingTreeEntity start\(.*?\n\t}\n", fs, re.S).group(0)
+    loops = re.findall(r"for \(int i : order\) \{(.*?)\n\t\t}", st, re.S)
+    out.append((len(loops) == 2 and "setBlock(" in loops[0] and "FLAGS_INNER)" in loops[0] and "FLAGS_SURFACE" not in loops[0]
+                and "updateNeighborsAt(" in loops[1] and "updateNeighbourShapes(" in loops[1] and "setBlock(" not in loops[1]
+                and "emptyAllLivingFromHive(" in loops[0],
+                "审查 M1 / L1：先整棵只同步客户端拿掉（树里的可可果 / 胎生苗收不到更新、不会被原版先掉一次），再对外表面通知邻居；蜂巢先放蜜蜂"))
+    out.append(("FAIL_COOLDOWN_TICKS" in fs and "failed.put(" in fs and 'return "cooling"' in fs and "failed.clear()" in fs
+                and '!r.equals("too_slow") && !r.equals("not_enough_energy")' in fs and "(giant ? 0x5bd1e995L : 0L)" in fs,
+                "审查 M2：与车速车重无关的推不倒（形状 / 保护 / 太粗）冷却 40 tick，按档次分开；太慢 / 能量不够不冷却（换重车马上能推，真机 SHOW 车道 B）；停服清"))
     ind = (SRC / "vs2/VsWheelInducer.java").read_text(encoding="utf-8")
     out.append(("TreeFell" not in ind and "TreeScan" not in ind and "FallingTree" not in ind, "物理线程（VsWheelInducer）不碰树（仍只入队）"))
     ent = (tree / "FallingTreeEntity.java").read_text(encoding="utf-8")
@@ -73,8 +82,9 @@ def static_checks(crush):
     out.append((reg.count('ENTITIES.register("') == 1 and '"falling_tree"' in reg and "TreeFallRegistry.register(bus)" in mod,
                 "只新增一个实体 ID radaraddon:falling_tree，主类注册"))
     smp = (SRC / "vehicle/wheel/TrackHullSampler.java").read_text(encoding="utf-8")
-    out.append(("TreeScan.trunkOf(" in smp and "TreeFellService.fellAt(" in smp and "getTickCount()" in smp,
-                "巨型履带：车身碰到的树干 / 天然树叶先交倒树（预算按服务端 tick 号），倒不了的照 GT-1 原样拆"))
+    out.append(("TreeTouch.of(lv, cells)" in smp and "keep[k] = fellGiant(sl, lv, pose, touch.trunks().get(k), tick)" in smp
+                and "if (t >= 0 && keep[t]) continue;" in smp and "TreeFellService.fellAt(" in smp and "getTickCount()" in smp,
+                "巨型履带：碰到的格按树去重（TreeTouch，离线 G1），每棵交倒树一次（预算按服务端 tick 号），倒了 / 预算满的那棵不拆，倒不了的照 GT-1 原样拆"))
     return out
 
 

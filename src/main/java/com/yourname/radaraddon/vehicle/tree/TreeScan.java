@@ -14,7 +14,8 @@ import java.util.Set;
  *   <li>树叶：从全部树干同时 6 邻接走天然树叶，走到第 d 格（d ≤ {@link #LEAF_REACH}）的那片只在 d ≤ 它自己的原版距离属性时算这棵树的
  *       （= 这棵树是离它最近的原木之一；挨着的邻树树冠留给邻树），至多 {@link TreeLimits#leaves} 片；树叶在没加载的区块里就留着（随原版凋落）。</li>
  *   <li>挂件（藤蔓、可可果、蜂巢……）：贴着这棵树（或贴着已经算进来的挂件，藤蔓一串）的，至多 {@link #ATTACHED_MAX} 个。</li>
- *   <li>天然树：树叶 ≥ {@link #NATURAL_LEAVES_MIN}；不够 = {@link TreeShape#NOT_NATURAL}（原木墙 / 原木房子照碾墙规则走）。</li>
+ *   <li>天然树：树根那层是实心紧凑方块（{@link #compactRoot}，边长 ≤ {@link TreeLimits#rootSide}）、树叶 ≥ {@link #NATURAL_LEAVES_MIN}；
+ *       不是 = {@link TreeShape#NOT_NATURAL}（原木墙 / 栅栏 / 原木房子照碾墙规则走，旁边贴着天然树叶也一样）。</li>
  * </ol>
  * 只读 {@link TreeWorld}（游戏里只读已加载区块）。
  */
@@ -131,6 +132,7 @@ public final class TreeScan {
 			logs.add3(x, y, z);
 		}
 		if (logs.size() / 3 > lim.logs()) return TreeShape.fail(TreeShape.TOO_BIG);
+		if (!compactRoot(logs, lim.rootSide())) return TreeShape.fail(TreeShape.NOT_NATURAL);
 		int nLogs = logs.size() / 3;
 		// 2 树叶：全部树干一起出发的广度优先（距离 = 走过几片树叶）
 		TreeIntList leaves = new TreeIntList();
@@ -229,6 +231,68 @@ public final class TreeScan {
 			}
 		}
 		return null;
+	}
+
+	/**
+	 * TC-1 审查 H1：树根那层（这棵最低一层的树干）是实心紧凑方块——格数 = 外接框面积、边长 ≤ {@code side}（普通 2：原版 1×1 / 2×2；巨型 4）。
+	 * 原木栅栏（8×1 长条）、木屋（空心一圈）、横放的原木都不是；原版树叶的距离属性对任何原木都算，旁边有天然树叶也不能当成树。
+	 */
+	static boolean compactRoot(TreeIntList logs, int side) {
+		int base = Integer.MAX_VALUE;
+		for (int i = 1; i < logs.size(); i += 3) base = Math.min(base, logs.get(i));
+		int minX = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE, minZ = Integer.MAX_VALUE, maxZ = Integer.MIN_VALUE, n = 0;
+		for (int i = 0; i < logs.size(); i += 3) {
+			if (logs.get(i + 1) != base) continue;
+			n++;
+			minX = Math.min(minX, logs.get(i));
+			maxX = Math.max(maxX, logs.get(i));
+			minZ = Math.min(minZ, logs.get(i + 2));
+			maxZ = Math.max(maxZ, logs.get(i + 2));
+		}
+		int w = maxX - minX + 1, d = maxZ - minZ + 1;
+		return n > 0 && w <= side && d <= side && n == w * d;
+	}
+
+	/**
+	 * 一格树干所在那棵树的规范树根格（审查 M2 去重用）：沿树干往下走（正下方优先，其次斜下方：大橡树的枝斜着通回主干），走到底后在那一层
+	 * 8 邻接的树干里取坐标最小的一格（2×2 树干的四列归到同一格）。走不动 / 超过步数就停在当前格。
+	 */
+	public static int[] root(TreeWorld w, int x, int y, int z) {
+		for (int steps = 0; steps < DOWN_MAX + 64; steps++) {
+			if (w.part(x, y - 1, z) == TreePart.LOG) {
+				y--;
+				continue;
+			}
+			boolean moved = false;
+			for (int dx = -1; dx <= 1 && !moved; dx++) for (int dz = -1; dz <= 1 && !moved; dz++) {
+				if ((dx != 0 || dz != 0) && w.part(x + dx, y - 1, z + dz) == TreePart.LOG) {
+					x += dx;
+					z += dz;
+					y--;
+					moved = true;
+				}
+			}
+			if (!moved) break;
+		}
+		int bx = x, bz = z;
+		Set<Long> seen = new HashSet<>();
+		ArrayDeque<int[]> open = new ArrayDeque<>();
+		open.add(new int[]{x, z});
+		seen.add(key(x, y, z));
+		while (!open.isEmpty() && seen.size() < 64) {
+			int[] c = open.poll();
+			if (c[0] < bx || (c[0] == bx && c[1] < bz)) {
+				bx = c[0];
+				bz = c[1];
+			}
+			for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
+				int nx = c[0] + dx, nz = c[1] + dz;
+				if (seen.contains(key(nx, y, nz)) || w.part(nx, y, nz) != TreePart.LOG) continue;
+				seen.add(key(nx, y, nz));
+				open.add(new int[]{nx, nz});
+			}
+		}
+		return new int[]{bx, y, bz};
 	}
 
 	private static int pack(int[] out, int o, TreeIntList xyz, int part) {

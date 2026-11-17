@@ -210,7 +210,7 @@ public final class TreeGameTest {
 	// ---------------- 客户端状态机 ----------------
 	static int ct, phaseStart;
 	static String phase = "WAIT";
-	static int reloadTreeLogs = -1, reloadAgeBefore = -1;
+	static int reloadTreeLogs = -1, reloadAgeBefore = -1, cocoaPlaced;
 	static AABB reloadBox;
 	static final List<Integer> fps = new ArrayList<>();
 	static int ground = -61;
@@ -281,7 +281,31 @@ public final class TreeGameTest {
 					b += plant(l, TreeFeatures.MEGA_SPRUCE, 13, 34, 8);
 					b += plant(l, TreeFeatures.MEGA_JUNGLE_TREE, 13, 50, 9);
 					log("show planted thin " + a + "/6 big " + b + "/3");
+					// 审查 H1：8×3 原木栅栏贴着一棵橡树的树冠
+					plant(l, TreeFeatures.OAK, 38, -18, 77);
+					for (int x = 40; x <= 47; x++) for (int y = 1; y <= 3; y++) l.setBlock(new BlockPos(x, ground + y, -18), net.minecraft.world.level.block.Blocks.OAK_LOG.defaultBlockState(), 3);
+					// 审查 M1：丛林树干上挂可可果（age 0 掉 1 颗）
+					plant(l, TreeFeatures.JUNGLE_TREE_NO_VINE, 40, -40, 78);
+					cocoaPlaced = 0;
+					for (int y = ground + 1; y <= ground + 4; y++) {
+						for (net.minecraft.core.Direction d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+							BlockPos pod = new BlockPos(40, y, -40).relative(d);
+							if (!l.getBlockState(new BlockPos(40, y, -40)).is(BlockTags.JUNGLE_LOGS) || !l.getBlockState(pod).isAir()) continue;
+							l.setBlock(pod, net.minecraft.world.level.block.Blocks.COCOA.defaultBlockState()
+									.setValue(net.minecraft.world.level.block.CocoaBlock.FACING, d.getOpposite()), 3);
+							cocoaPlaced++;
+						}
+					}
+					log("H1/M1 setup: fence 8x3 next to oak, cocoa pods " + cocoaPlaced);
 					check(a == 6 && b == 3, "SHOW 原版树特征种下 6 棵细树 + 3 棵粗树");
+				});
+				if (since() == 30) server(mc, l -> {
+					long tk = l.getServer().getTickCount();
+					String fence = TreeFellService.fellAt(l, new BlockPos(43, ground + 1, -18), 0, 4, 43.5, -18.05, 20000, false, null, null, tk);
+					String fenceG = TreeFellService.fellAt(l, new BlockPos(43, ground + 1, -18), 0, 4, 43.5, -18.05, 300000, true, null, null, tk);
+					check(fence.equals("not_natural") && fenceG.equals("not_natural"), "H1 8×3 原木栅栏贴着树冠：普通 / 巨型都不当树（" + fence + " / " + fenceG + "）");
+					String jungle = TreeFellService.fellAt(l, new BlockPos(40, ground + 1, -40), 0, 4, 40.5, -40.6, 20000, false, null, null, tk + 1);
+					log("M1 jungle fell: " + jungle);
 				});
 				if (since() == 40) {
 					cam(mc, -24, ground + 11, 33, -90f, 18f);
@@ -322,6 +346,11 @@ public final class TreeGameTest {
 						int trees = 0;
 						for (Entity en : l.getAllEntities()) if (en instanceof FallingTreeEntity) trees++;
 						log("SHOW after: logs standing " + left + " log items " + items + " falling entities " + trees);
+						int beans = 0, pods = 0;
+						AABB cbox = new AABB(20, ground - 3, -70, 60, ground + 30, -10);
+						for (ItemEntity it : l.getEntitiesOfClass(ItemEntity.class, cbox)) if (it.getItem().is(net.minecraft.world.item.Items.COCOA_BEANS)) beans += it.getItem().getCount();
+						for (BlockPos q : BlockPos.betweenClosed(20, ground, -70, 60, ground + 30, -10)) if (l.getBlockState(q).is(net.minecraft.world.level.block.Blocks.COCOA)) pods++;
+						check(cocoaPlaced > 0 && beans == cocoaPlaced && pods == 0, "M1 可可果 " + cocoaPlaced + " 个 → 掉落可可豆 " + beans + "（不复制），世界里剩 " + pods);
 						check(left == 0 && trees == 0 && items > 0, "SHOW 结束：车道上无残留原木 / 悬空树、倒树实体都已结算成掉落物（原木掉落 " + items + "）");
 						synchronized (tanks) {
 							for (Tank t : tanks) if (t.body != null) t.body.discard();

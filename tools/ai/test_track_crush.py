@@ -28,7 +28,7 @@ SRC = ROOT / "src/main/java/com/yourname/radaraddon"
 WHEEL = SRC / "vehicle/wheel"
 # TC-1 碾树：TrackCrushPlan 认树用的纯 Java 类（vehicle/tree，不引 MC），编译 TrackCrushPlan 要带上
 TREE_DIR = SRC / "vehicle/tree"
-TREE_PURE = ["TreePart", "TreeWorld", "TreeShape", "TreeLimits", "TreeIntList", "TreeScan", "TreeFell", "TreeVerdict", "TreeFallSim", "TreeFall"]
+TREE_PURE = ["TreePart", "TreeWorld", "TreeShape", "TreeLimits", "TreeIntList", "TreeScan", "TreeFell", "TreeVerdict", "TreeFallSim", "TreeFall", "TreeTouch"]
 TREE_SOURCES = [TREE_DIR / f"{n}.java" for n in TREE_PURE]
 CRUSH = ["TrackCrush", "TrackCrushTier", "TrackCrushBlock", "TrackCrushVerdict", "TrackCrushCandidate", "TrackCrushQueue", "TrackCrushScan",
          "TrackCrushWorld", "TrackCrushPlan", "TrackHullShape", "TrackHullFace"]

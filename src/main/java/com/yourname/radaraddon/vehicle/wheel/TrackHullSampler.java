@@ -52,22 +52,18 @@ public final class TrackHullSampler {
 		if (shape != null && pose != null && ind.giantTrack()) {
 			TrackCrushLevel lv = new TrackCrushLevel(sl);
 			java.util.List<int[]> cells = TrackFoliage.cells(new TrackCrushLevel(sl), shape.extent, shape.fx, shape.fz, pose);
-			// TC-1：树干 / 天然树叶先交倒树（整棵带动画倒下，树冠随树走），倒不了 / 不是天然树的照 R3 / R4 原样拆
+			// TC-1：碰到的树干 / 天然树叶按树去重（TreeTouch，审查 M2），每棵交倒树一次（整棵带动画倒下，树冠随树走）；
+			// 这一 tick 倒了 / 预算满了的那棵的格不拆，倒不了 / 不是天然树的照 R3 / R4 原样拆
+			com.yourname.radaraddon.vehicle.tree.TreeTouch touch = com.yourname.radaraddon.vehicle.tree.TreeTouch.of(lv, cells);
 			long tick = sl.getServer().getTickCount();
-			for (int pass = 0; pass < 2; pass++) {
-				for (int[] c : cells) {
-					int part = lv.part(c[0], c[1], c[2]);
-					// 第一遍只看树干；第二遍不再碰树干（第一遍倒不了的已经照原样拆了，还在的是预算满了、下一 tick 再推）
-					if ((pass == 0) != (part == com.yourname.radaraddon.vehicle.tree.TreePart.LOG)) continue;
-					if (part == com.yourname.radaraddon.vehicle.tree.TreePart.NONE) continue;  // 前面推倒的树已经带走了
-					if (pass == 0 || part == com.yourname.radaraddon.vehicle.tree.TreePart.LEAF) {
-						int[] trunk = part == com.yourname.radaraddon.vehicle.tree.TreePart.LOG ? c
-								: com.yourname.radaraddon.vehicle.tree.TreeScan.trunkOf(lv, c[0], c[1], c[2]);
-						if (trunk != null && fellGiant(sl, lv, pose, trunk, tick)) continue;
-						if (lv.part(c[0], c[1], c[2]) == com.yourname.radaraddon.vehicle.tree.TreePart.NONE) continue;
-					}
-					sl.destroyBlock(new BlockPos(c[0], c[1], c[2]), false);
-				}
+			boolean[] keep = new boolean[touch.trunks().size()];
+			for (int k = 0; k < keep.length; k++) keep[k] = fellGiant(sl, lv, pose, touch.trunks().get(k), tick);
+			for (int i = 0; i < cells.size(); i++) {
+				int[] c = cells.get(i);
+				int t = touch.owner()[i];
+				if (t >= 0 && keep[t]) continue;
+				if (lv.part(c[0], c[1], c[2]) == com.yourname.radaraddon.vehicle.tree.TreePart.NONE) continue;  // 前面推倒的树已经带走了
+				sl.destroyBlock(new BlockPos(c[0], c[1], c[2]), false);
 			}
 		}
 	}

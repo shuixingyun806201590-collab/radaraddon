@@ -10,6 +10,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BeehiveBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraftforge.event.server.ServerStoppedEvent;
@@ -20,9 +21,10 @@ import net.minecraftforge.fml.common.Mod;
  * TC-1 碾树的服务端执行（服务端主线程；顶层类）。判定在纯 Java（{@link TreeScan} / {@link TreeFell}），这里只做一次性事件：
  * 把整棵树同一 tick 里从世界拿掉、生成一个 {@link FallingTreeEntity}。不在 tick 里扫描（实体自己每 tick 只查几百个采样格判落地）。
  * <p>
- * 拿掉方块：从上往下；含水树叶（红树林）留下水。<b>树的外表面</b>（有一面邻格不在这棵树里、也不是空气）照常通知邻居（flag 3：邻树树叶
- * 重算到原木的距离后按原版凋落，藤蔓 / 可可果照原版脱落），<b>树里面</b>的格只同步客户端、不做邻居 / 形状更新（flag 2 | 16）——
- * 一棵大树几千格省掉几万次无用的邻居更新（RD-3 第七轮：清树叶不通知邻格会留悬空树冠，所以外表面必须通知）。
+ * 拿掉方块：两步——先整棵只同步客户端（flag 2 | 16，树里谁也收不到更新：可可果 / 胎生苗不会被原版先掉一次，审查 M1），整棵没了以后
+ * <b>树的外表面</b>（有一面邻格不在这棵树里、也不是空气）再通知邻居、更新邻格形状（邻树树叶重算到原木的距离后按原版凋落，不属于这棵的
+ * 藤蔓照原版脱落；RD-3 第七轮：清树叶不通知邻格会留悬空树冠）。树里面的格不做邻居更新，大树省掉几万次无用更新。含水树叶（红树林）留下水；
+ * 蜂巢先放出蜜蜂。
  * <p>
  * 预算：每服务端 tick 至多 {@link #FELLS_PER_TICK} 棵、{@link #CELLS_PER_TICK} 格（大片林子一 tick 推不完的下一 tick 再推，车在那之前
  * 被树挡一下）。{@link #allowance} 给判定方（{@code TrackCrushPlan}）用。
@@ -38,6 +40,12 @@ public final class TreeFellService {
 	/** 树里面的格：只同步客户端（2）+ 不做形状更新（16）。外表面：3（通知邻居 + 同步客户端）。 */
 	public static final int FLAGS_INNER = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE, FLAGS_SURFACE = Block.UPDATE_ALL;
 
+	/**
+	 * 推不倒、且与车速车重无关的树（太粗 / 太大 / 受保护 / 半棵没加载 / 不是天然树）这么多 tick 内不再识别（审查 M2：巨型履带贴着它每 tick 重扫）。
+	 * 按维度 + 碰到那格 + 档次记；"太慢 / 能量不够"不冷却（加速 / 换重车要马上能推）。
+	 */
+	public static final int FAIL_COOLDOWN_TICKS = 40;
+	private static final java.util.Map<Long, Long> failed = new java.util.HashMap<>();
 	private static long budgetTick = Long.MIN_VALUE;
 	private static int fellsThisTick, cellsThisTick;
 	/** 统计（日志 / 台架）。 */
@@ -91,22 +99,33 @@ public final class TreeFellService {
 			rel[i * 4 + 3] = shape.cells[i * 4 + 3];
 			states[i] = level.getBlockState(p.set(x, y, z));
 		}
-		// 从上往下拿掉（挂件先于它挂着的那格）
+		// 两步拿掉（TC-1 审查 M1：一边拆一边通知邻居时，贴地的树干先拆、可可果收到形状更新被原版 destroyBlock 掉一次，结算时快照里又掉一次）：
+		// ① 整棵只同步客户端、不通知邻居（这时树里谁也收不到更新）；② 整棵都没了以后，外表面格再通知邻居 / 更新邻格形状
+		// （邻树树叶重算距离按原版凋落、不属于这棵的藤蔓照原版脱落）。蜂巢先把蜜蜂放出来（TC-1 审查 L1）。
 		Integer[] order = new Integer[n];
 		for (int i = 0; i < n; i++) order[i] = i;
 		java.util.Arrays.sort(order, (a, b) -> Integer.compare(shape.cells[b * 4 + 1], shape.cells[a * 4 + 1]));
 		BlockState air = Blocks.AIR.defaultBlockState();
 		int surf = 0;
+		boolean[] outer = new boolean[n];
 		for (int i : order) {
 			int x = shape.cells[i * 4], y = shape.cells[i * 4 + 1], z = shape.cells[i * 4 + 2];
 			BlockPos bp = new BlockPos(x, y, z);
 			BlockState st = states[i];
 			if (beforeBreak != null) beforeBreak.accept(bp, st);
+			if (st.is(Blocks.BEE_NEST) && level.getBlockEntity(bp) instanceof BeehiveBlockEntity hive) {
+				hive.emptyAllLivingFromHive(null, st, BeehiveBlockEntity.BeeReleaseStatus.EMERGENCY);
+			}
+			outer[i] = surface(level, bp, mine);
+			if (outer[i]) surf++;
 			boolean wet = st.hasProperty(BlockStateProperties.WATERLOGGED) && st.getValue(BlockStateProperties.WATERLOGGED);
-			BlockState to = wet ? Blocks.WATER.defaultBlockState() : air;
-			boolean outer = surface(level, bp, mine);
-			if (outer) surf++;
-			level.setBlock(bp, to, outer ? FLAGS_SURFACE : FLAGS_INNER);
+			level.setBlock(bp, wet ? Blocks.WATER.defaultBlockState() : air, FLAGS_INNER);
+		}
+		for (int i : order) {
+			if (!outer[i]) continue;
+			BlockPos bp = new BlockPos(shape.cells[i * 4], shape.cells[i * 4 + 1], shape.cells[i * 4 + 2]);
+			level.updateNeighborsAt(bp, states[i].getBlock());
+			level.getBlockState(bp).updateNeighbourShapes(level, bp, FLAGS_SURFACE);
 		}
 		long t1 = System.nanoTime();
 		FallingTreeEntity e = FallingTreeEntity.create(level, origin, rel, states, pv[0] - origin.getX(), pv[1] - origin.getY(),
@@ -148,6 +167,24 @@ public final class TreeFellService {
 	public static String fellAt(ServerLevel level, BlockPos hit, double vx, double vz, double px, double pz, double mass, boolean giant,
 			Predicate<BlockPos> guard, BiConsumer<BlockPos, BlockState> beforeBreak, long tick) {
 		if (allowance(tick) <= 0) return "budget";
+		long fk = (level.dimension().location().hashCode() * 31L + TreeScan.key(hit.getX(), hit.getY(), hit.getZ())) ^ (giant ? 0x5bd1e995L : 0L);
+		synchronized (TreeFellService.class) {
+			Long until = failed.get(fk);
+			if (until != null && tick < until) return "cooling";
+			if (failed.size() > 4096) failed.values().removeIf(u -> u <= tick);
+		}
+		String r = fellAtNow(level, hit, vx, vz, px, pz, mass, giant, guard, beforeBreak, tick);
+		// 只冷却与车速 / 车重无关的失败（形状 / 保护 / 没加载 / 太粗）：车加速了、换了重车要马上能再推
+		if (!r.startsWith("fell") && !r.equals("budget") && !r.equals("too_slow") && !r.equals("not_enough_energy") && !r.equals("no_dir")) {
+			synchronized (TreeFellService.class) {
+				failed.put(fk, tick + FAIL_COOLDOWN_TICKS);
+			}
+		}
+		return r;
+	}
+
+	private static String fellAtNow(ServerLevel level, BlockPos hit, double vx, double vz, double px, double pz, double mass, boolean giant,
+			Predicate<BlockPos> guard, BiConsumer<BlockPos, BlockState> beforeBreak, long tick) {
 		long t0 = System.nanoTime();
 		TreeShape s = TreeScan.scan(new TreeLevel(level, guard), hit.getX(), hit.getY(), hit.getZ(), giant ? TreeLimits.GIANT : TreeLimits.NORMAL);
 		noteScan(System.nanoTime() - t0);
@@ -155,6 +192,8 @@ public final class TreeFellService {
 		double[] dir = TreeFell.direction(vx, vz, px, pz, s.cx, s.cz);
 		if (dir == null) return "no_dir";
 		double u = Math.max(0.0, vx * dir[0] + vz * dir[1]);
+		// 巨型履带贴着树起步（GT-1 R4 不看速度就推倒）：按刚过门槛算，几百吨的车推得动的照样带动画倒
+		if (giant) u = Math.max(u, TreeFell.SPEED_MIN + 0.1);
 		double massMax = giant ? 600_000.0 : 60_000.0;
 		TreeVerdict v = TreeFell.decide(s, mass, u, massMax, giant ? TreeFell.GIRTH_MAX_GIANT : TreeFell.GIRTH_MAX);
 		if (!v.fell()) return v.reason();
@@ -191,6 +230,7 @@ public final class TreeFellService {
 		fellsThisTick = 0;
 		cellsThisTick = 0;
 		statFells = statCells = statNanos = statSettled = 0;
+		failed.clear();
 		statScan = statRemove = statSpawn = statLand = statSettle = statSurface = statLoot = 0;
 	}
 }

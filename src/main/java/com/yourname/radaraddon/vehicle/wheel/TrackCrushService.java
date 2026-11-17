@@ -102,13 +102,16 @@ public final class TrackCrushService {
 			level.destroyBlock(p, false);
 		}
 		// TC-1 碾树：整棵树同一 tick 拿掉、换成一个倒下的树实体（拆前同样记战役疤）
+		boolean treeMissed = false;
 		for (TreeFall f : plan.fells) {
-			TreeFellService.start(level, f.shape(), new double[]{f.dirX(), f.dirZ()}, f.push(), tick, (p, st) -> CampaignScars.noteBreak(level, p, st));
+			// allowance 已按棵数给过，正常不会失败；万一没推成（树还立着），这一 tick 不扣车速（审查 L3：不白减速）
+			treeMissed |= TreeFellService.start(level, f.shape(), new double[]{f.dirX(), f.dirZ()}, f.push(), tick,
+					(p, st) -> CampaignScars.noteBreak(level, p, st)) == null;
 		}
 		if (plan.crushed == 0) return;
 		// 地形变了：本船所有车轮下一 tick 重采条带（静止的也采）
 		if (ind != null) ind.touchTerrain();
-		if (plan.impulse != null) q.setImpulse(plan.impulse, tick);
+		if (plan.impulse != null && !treeMissed) q.setImpulse(plan.impulse, tick);
 	}
 
 	/** 把车在墙面法线方向的速度补 / 减到拆完剩下的那么多（一次 Δv 冲量，走 VsPhysics）。 */
