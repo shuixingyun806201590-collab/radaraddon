@@ -622,6 +622,11 @@ def main():
           and "physShip.applyInvariantForce(" in ap and "physShip.applyInvariantTorque(" in ap and "VsWheelInducer.physicsDt(now)" in ap,
           "feet physics: none on a frozen ship, stale feet dropped, each foot moved in physics time, effective masses at the foot, "
           "force and torque about the centre of mass, VS's real step length")
+    # R1 (user 11-17 「能否让他跑的更快」): the walk's duty travels with the gait (saved, in the packet, both sides use it)
+    check("LimbGait.targets(pattern, gaitDuty, ticks," in gt and 'g.putDouble("U", gaitDuty);' in w3 and 'g.contains("U", Tag.TAG_DOUBLE)' in r3
+          and "plan.height[i], plan.duty);" in wk and "LimbWalkPlan.of(pattern, speed, walkFacing, facing, hips, geometry)" in lw,
+          "R1: the trot's duty by speed goes with the gait to every leg (new key U inside LimbGait), the plan sees each leg's own "
+          "geometry (its joints' speed limit)")
     cm3 = rd("limb/LimbCommands.java")
     check(all(f'Commands.literal("{x}")' in cm3 for x in ("stand", "stop", "relax", "legs", "walk")), "walker commands: stand / walk / stop / relax / legs")
     # top-level types only
