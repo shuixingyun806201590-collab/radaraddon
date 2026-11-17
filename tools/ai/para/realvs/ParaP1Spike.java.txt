@@ -1,0 +1,380 @@
+package com.yourname.radaraddon.selftest;
+
+import com.yourname.radaraddon.crew.CrewContent;
+import com.yourname.radaraddon.crew.CrewSeats;
+import com.yourname.radaraddon.hullwalk.ShipCells;
+import com.yourname.radaraddon.hullwalk.ShipRoute;
+import com.yourname.radaraddon.hullwalk.ShipRouteStep;
+import com.yourname.radaraddon.para.ParaCarrierEntity;
+import com.yourname.radaraddon.para.ParaCarrierTicker;
+import com.yourname.radaraddon.para.ParaContent;
+import com.yourname.radaraddon.para.ParaDoors;
+import com.yourname.radaraddon.para.ParaRules;
+import com.yourname.radaraddon.para.ParaSnapshot;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.LadderBlock;
+import net.minecraft.world.level.block.TrapDoorBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.level.block.state.properties.Half;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import org.valkyrienskies.core.api.ships.ServerShip;
+import org.valkyrienskies.core.util.datastructures.DenseBlockPosSet;
+import org.valkyrienskies.mod.common.assembly.ShipAssemblyKt;
+
+import java.io.FileWriter;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * PA-1 step 2 container spike (-Dpara.p1=walk | reload). The acceptance-5 cabin (glass so the camera sees in) as a parked VS
+ * ship; production ParaSnapshot / ShipRoute / ParaCarrierEntity / ParaDoors carry stand-in riders (vanilla villagers, no AI):
+ *   walk  : A tail station -> lower seat (6,1,1); B tail station -> upper seat (1,5,1) over the ladder + trapdoor hatch; both sit
+ *           (CrewSeats.sit). Then C is put on a carrier in the cabin, kept driven, and the server saves and stops (K1).
+ *   reload: same save: is C still on its carrier after loading? Nobody drives it -> after the grace it is set down at a world
+ *           point (K4 / N1). A, B still seated.
+ * Captions for the video (CAP lines), per-step log. Client probe in CrewTestClient (frames drawn outside the cabin).
+ */
+@Mod.EventBusSubscriber(modid = "radaraddon")
+public final class ParaP1Spike {
+    private ParaP1Spike() {}
+
+    static volatile boolean stopped;
+    static volatile long shipId = -1;
+    static volatile BlockPos yardO;
+    /** riders the client probe watches (entity ids), -1 = none */
+    static final int[] probeIds = {-1, -1, -1};
+    static long t0 = -1;
+    static BlockPos o;
+    static ParaSnapshot snap;
+    static final List<Walker> walkers = new ArrayList<>();
+
+    static final class Walker {
+        final String name;
+        final Villager rider;
+        final ParaCarrierEntity carrier;
+        final List<ShipRouteStep> route;
+        final int[] seat;
+        int i = 0;
+        double along = 0;
+        long started, done = -1;
+        Walker(String name, Villager rider, ParaCarrierEntity carrier, List<ShipRouteStep> route, int[] seat, long now) {
+            this.name = name; this.rider = rider; this.carrier = carrier; this.route = route; this.seat = seat; this.started = now;
+        }
+    }
+
+    static String mode() {
+        return System.getProperty("para.p1");
+    }
+
+    static boolean on() {
+        return mode() != null;
+    }
+
+    @SubscribeEvent
+    public static void onServerTick(TickEvent.ServerTickEvent e) {
+        if (!on() || stopped || e.phase != TickEvent.Phase.END) return;
+        MinecraftServer server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+        if (server == null || server.getPlayerList().getPlayers().isEmpty()) return;
+        ServerLevel level = server.overworld();
+        ServerPlayer player = server.getPlayerList().getPlayers().get(0);
+        if (t0 < 0) t0 = level.getGameTime();
+        long t = level.getGameTime() - t0;
+        try {
+            if ("reload".equals(mode())) reload(level, player, t);
+            else walk(level, player, t);
+        } catch (Throwable ex) {
+            say("EXCEPTION t=" + t + ": " + ex);
+            for (StackTraceElement s : ex.getStackTrace()) say("   at " + s);
+            stop(server);
+        }
+    }
+
+    static void stop(MinecraftServer server) {
+        stopped = true;
+        server.halt(false);
+    }
+
+    // ------------------------------------------------------------------ cabin
+    static void put(ServerLevel level, DenseBlockPosSet set, int x, int y, int z, BlockState s) {
+        BlockPos p = o.offset(x, y, z);
+        level.setBlock(p, s, 2 | 16);
+        set.add(p.getX(), p.getY(), p.getZ());
+    }
+
+    static void build(ServerLevel level) {
+        DenseBlockPosSet set = new DenseBlockPosSet();
+        BlockState floor = Blocks.SPRUCE_PLANKS.defaultBlockState(), glass = Blocks.GLASS.defaultBlockState();
+        for (int x = 0; x <= 13; x++) for (int z = 0; z <= 6; z++) {
+            put(level, set, x, 0, z, floor);
+            put(level, set, x, 8, z, glass);
+            for (int y = 1; y <= 7; y++) if (x == 0 || x == 13 || z == 0 || z == 6) put(level, set, x, y, z, glass);
+        }
+        BlockState door = Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.WEST);
+        put(level, set, 13, 1, 3, door.setValue(DoorBlock.HALF, DoubleBlockHalf.LOWER));
+        put(level, set, 13, 2, 3, door.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
+        for (int y = 1; y <= 2; y++) { level.setBlock(o.offset(10, y, 6), Blocks.AIR.defaultBlockState(), 2 | 16); }
+        for (int z = 1; z <= 4; z++) for (int y = 1; y <= 3; y++) put(level, set, 11, y, z, Blocks.WHITE_CONCRETE.defaultBlockState());
+        for (int x = 1; x <= 4; x++) for (int z = 1; z <= 5; z++) if (!(x == 4 && z == 3)) put(level, set, x, 4, z, floor);
+        // ladder on the east face of a post at (5, 1..4, 3)? The ladder hangs on the partition: put a support block west of it
+        for (int y = 1; y <= 4; y++) put(level, set, 3, y, 3, Blocks.WHITE_CONCRETE.defaultBlockState());
+        for (int y = 1; y <= 3; y++) put(level, set, 4, y, 3, Blocks.LADDER.defaultBlockState().setValue(LadderBlock.FACING, Direction.EAST));
+        put(level, set, 4, 4, 3, Blocks.OAK_TRAPDOOR.defaultBlockState().setValue(TrapDoorBlock.FACING, Direction.EAST).setValue(TrapDoorBlock.HALF, Half.TOP));
+        for (int x = 6; x <= 9; x++) put(level, set, x, 1, 1, CrewContent.SEAT_DRIVER.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.SOUTH));
+        put(level, set, 1, 5, 1, CrewContent.SEAT_GUNNER.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.SOUTH));
+        put(level, set, 2, 5, 1, CrewContent.SEAT_GUNNER.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.SOUTH));
+        put(level, set, 8, 1, 3, Blocks.SPRUCE_SLAB.defaultBlockState());
+        ServerShip made = ShipAssemblyKt.createNewShipWithBlocks(o.offset(6, 0, 3), set, level);
+        shipId = made.getId();
+    }
+
+    static Object ship(ServerLevel level) {
+        for (var s : org.valkyrienskies.mod.common.VSGameUtilsKt.getShipObjectWorld(level).getLoadedShips()) if (s.getId() == shipId) return s;
+        return null;
+    }
+
+    /** ship-local (cabin) -> snapshot-local: the snapshot origin is the shipyard box corner; the cabin corner is the floor's min. */
+    static int[] cabinToSnap(int x, int y, int z) {
+        return new int[]{x + dx, y + dy, z + dz};
+    }
+
+    static int dx, dy, dz;
+
+    static Vec3 world(ServerLevel level, Vec3 yard) {
+        Object s = ship(level);
+        return s == null ? null : com.yourname.radaraddon.vs2.VsPhysics.pointToWorld(s, yard, false);
+    }
+
+    // ------------------------------------------------------------------ walk mode
+    static void walk(ServerLevel level, ServerPlayer player, long t) {
+        if (t == 20) {
+            level.setDayTime(5000);
+            level.setWeatherParameters(6000, 0, false, false);
+            player.setGameMode(GameType.CREATIVE);
+            player.getAbilities().flying = true;
+            player.onUpdateAbilities();
+            int x = (int) Math.floor(player.getX()) + 6, z = (int) Math.floor(player.getZ()) + 6;
+            o = new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z), z);
+            build(level);
+            player.teleportTo(level, o.getX() + 7, o.getY() + 13, o.getZ() + 15.5, 180f, 50f);
+            say("built cabin at " + o.toShortString() + ", ship " + shipId);
+            cap("PA-1 小样：停放的机舱（VS 船，玻璃便于观察）。橡木尾门关着；梯子 + 木活板门舱口通上层；6 个座位");
+        }
+        if (t == 40) {
+            Object s = ship(level);
+            snap = ParaSnapshot.take(level, s);
+            if (snap == null) throw new IllegalStateException("no snapshot");
+            // find the cabin corner (floor min) inside the snapshot: the plank at min x/z with glass above
+            ShipCells c = snap.cells;
+            dx = c.minX(); dy = c.minY(); dz = c.minZ();
+            yardO = snap.origin.offset(dx, dy, dz);
+            say("snapshot " + c.size() + " cells, origin " + snap.origin.toShortString() + ", cabin corner offset (" + dx + "," + dy + "," + dz + ")");
+            StringBuilder sb = new StringBuilder("snapshot codes y=1 row z=3:");
+            for (int x = 0; x <= 14; x++) sb.append(c.at(x + dx, 1 + dy, 3 + dz) == ' ' ? '_' : c.at(x + dx, 1 + dy, 3 + dz));
+            say(sb.toString());
+        }
+        if (t == 50) start(level, "A", new int[]{6, 1, 1}, 0);
+        if (t == 70) start(level, "B", new int[]{1, 5, 1}, 1);
+        for (Walker w : walkers) step(level, w, t);
+        if (t > 20 && t % 20 == 0) camera(player, level);
+        boolean all = walkers.size() == 2 && walkers.stream().allMatch(w -> w.done >= 0);
+        if (all && cAt < 0) {
+            cAt = t;
+            cap(String.format(Locale.ROOT, "两人都已坐下（A %.1f s，B %.1f s）。接着让 C 站在机舱里的载体上，然后存档退出（K1）",
+                    (walkers.get(0).done - walkers.get(0).started) / 20.0, (walkers.get(1).done - walkers.get(1).started) / 20.0));
+        }
+        if (cAt >= 0 && t == cAt + 20) {
+            Villager v = rider(level, new Vec3(0, 0, 0));
+            ParaCarrierEntity cc = ParaContent.CARRIER.create(level);
+            Vec3 at = snap.yardFeet(9 + dx, 1 + dy, 4 + dz);
+            cc.moveTo(at.x, at.y, at.z, 0, 0);
+            level.addFreshEntity(cc);
+            Vec3 w = world(level, at);
+            v.moveTo(w.x, w.y, w.z, 0, 0);
+            level.addFreshEntity(v);
+            v.startRiding(cc, true);
+            v.setCustomName(net.minecraft.network.chat.Component.literal("C"));
+            cCarrier = cc;
+            probeIds[2] = v.getId();
+            say("C " + v.getStringUUID() + " on carrier " + cc.getStringUUID() + " riding=" + (v.getVehicle() == cc));
+        }
+        if (cCarrier != null && !cCarrier.isRemoved()) ParaCarrierTicker.move(cCarrier, snap.yardFeet(9 + dx, 1 + dy, 4 + dz), ParaCarrierEntity.ACT_STAND, level.getGameTime());
+        if (cAt >= 0 && t == cAt + 60) {
+            String pr = CrewTestClient.p1Summary();
+            say("client probe: " + pr);
+            cap("客户端画面：" + pr);
+        }
+        if (cAt >= 0 && t == cAt + 80) {
+            say("before save: villagers=" + count(level) + " carriers=" + ParaCarrierTicker.size() + " seated=" + seated(level));
+            cap("存档退出：现在 " + count(level) + " 个村民（A、B 坐着，C 在载体上），载体 " + ParaCarrierTicker.size() + " 个");
+        }
+        if (cAt >= 0 && t == cAt + 120) {
+            say("END walk");
+            stop(level.getServer());
+        }
+    }
+
+    static long cAt = -1;
+
+    /** Fixed camera over the tail, looking down through the glass roof; flight re-applied (the camera fell otherwise). */
+    static void camera(ServerPlayer player, ServerLevel level) {
+        player.getAbilities().flying = true;
+        player.onUpdateAbilities();
+        player.teleportTo(level, o.getX() + 9, o.getY() + 12, o.getZ() + 12.5, 160f, 52f);
+    }
+    static ParaCarrierEntity cCarrier;
+
+    static Villager rider(ServerLevel level, Vec3 w) {
+        Villager v = EntityType.VILLAGER.create(level);
+        v.setNoAi(true);
+        v.setPersistenceRequired();
+        return v;
+    }
+
+    static void start(ServerLevel level, String name, int[] seatCabin, int probe) {
+        int[] from = cabinToSnap(14, 0, 3), goal = cabinToSnap(seatCabin[0], seatCabin[1], seatCabin[2]);
+        long t0 = System.nanoTime();
+        List<ShipRouteStep> r = ShipRoute.find(snap.cells, from, goal, ParaRules.ROUTE_NODES);
+        say(String.format(Locale.ROOT, "%s route %s in %.2f ms: %s", name, r == null ? "NONE" : (r.size() - 1) + " moves", (System.nanoTime() - t0) / 1e6, r));
+        if (r == null) throw new IllegalStateException("no route for " + name);
+        ParaCarrierEntity cc = ParaContent.CARRIER.create(level);
+        Vec3 at = snap.yardFeet(from[0], from[1], from[2]);
+        cc.moveTo(at.x, at.y, at.z, 0, 0);
+        level.addFreshEntity(cc);
+        Vec3 w = world(level, at);
+        Villager v = rider(level, w);
+        v.moveTo(w.x, w.y, w.z, 0, 0);
+        v.setCustomName(net.minecraft.network.chat.Component.literal(name));
+        level.addFreshEntity(v);
+        boolean ok = v.startRiding(cc, true);
+        say(name + " rider " + v.getStringUUID() + " at world " + fmt(w) + " on carrier: " + ok);
+        probeIds[probe] = v.getId();
+        walkers.add(new Walker(name, v, cc, r, goal, level.getGameTime()));
+        cap(name + " 从尾门外站点上载体 → " + (seatCabin[1] > 1 ? "过尾门、绕隔墙、爬梯开舱口、上层座位" : "过尾门、绕隔墙、下层座位"));
+    }
+
+    static void step(ServerLevel level, Walker w, long t) {
+        if (w.done >= 0) return;
+        long now = level.getGameTime();
+        if (w.i >= w.route.size() - 2) {
+            // standing next to the seat: get off, sit
+            BlockPos seatYard = snap.yard(w.seat[0], w.seat[1], w.seat[2]);
+            w.rider.stopRiding();
+            boolean ok = CrewSeats.sit(level, seatYard, w.rider);
+            w.carrier.discard();
+            w.done = now;
+            say(String.format(Locale.ROOT, "%s at the seat after %.1f s: sit=%b riding=%s pos=%s", w.name, (now - w.started) / 20.0, ok,
+                    w.rider.getVehicle() == null ? "none" : w.rider.getVehicle().getType().toShortString(), fmt(w.rider.position())));
+            cap(String.format(Locale.ROOT, "%s 坐下（%.1f s）", w.name, (now - w.started) / 20.0));
+            return;
+        }
+        ShipRouteStep a = w.route.get(w.i), b = w.route.get(w.i + 1);
+        if (w.along == 0 && b.opens) {
+            for (int dy = 0; dy <= 1; dy++) {
+                BlockPos p = snap.yard(b.x, b.y + dy, b.z);
+                char c = snap.cells.at(b.x, b.y + dy, b.z);
+                if (c == ShipCells.DOOR || c == ShipCells.TRAPDOOR) {
+                    boolean open = ParaDoors.open(level, p);
+                    say(String.format(Locale.ROOT, "%s opens %s at %s: %b", w.name, c == 'D' ? "door" : "trapdoor", p.toShortString(), open));
+                    if (c == 'T') cap(w.name + " 推开舱口的木活板门");
+                    if (c == 'D' && dy == 0) cap(w.name + " 打开橡木尾门");
+                }
+            }
+        }
+        double speed = ParaRules.speedFor(b.action);
+        w.along = Math.min(1, w.along + speed);
+        double fx = a.x + (b.x - a.x) * w.along, fy = a.y + (b.y - a.y) * w.along, fz = a.z + (b.z - a.z) * w.along;
+        byte act = b.action == ShipRoute.CLIMB_UP || b.action == ShipRoute.CLIMB_DOWN ? ParaCarrierEntity.ACT_CLIMB : ParaCarrierEntity.ACT_WALK;
+        ParaCarrierTicker.move(w.carrier, snap.yardFeet(fx, fy, fz), act, now);
+        // face the move
+        double yaw = Math.toDegrees(Math.atan2(-(b.x - a.x), b.z - a.z));
+        if (b.x != a.x || b.z != a.z) { w.rider.setYRot((float) yaw); w.rider.setYHeadRot((float) yaw); w.rider.setYBodyRot((float) yaw); }
+        if (w.along >= 1) {
+            w.i++;
+            w.along = 0;
+        }
+        if (t % 20 == 0) {
+            Vec3 rw = w.rider.position();
+            say(String.format(Locale.ROOT, "%s t=%d step %d/%d %s rider world %s inWorld=%b", w.name, t, w.i, w.route.size() - 1, b, fmt(rw), ParaRules.inWorld(rw.x, rw.z)));
+        }
+    }
+
+    // ------------------------------------------------------------------ reload mode
+    static void reload(ServerLevel level, ServerPlayer player, long t) {
+        if (t == 10 || t == 30 || t == 50 || t == 70 || t == 100) {
+            List<ParaCarrierEntity> cs = ParaCarrierTicker.all();
+            StringBuilder sb = new StringBuilder(String.format(Locale.ROOT, "t=%d villagers=%d carriers=%d seated=%d", t, count(level), cs.size(), seated(level)));
+            for (Entity e : level.getAllEntities()) if (e instanceof Villager v) {
+                sb.append(String.format(Locale.ROOT, " | %s at %s vehicle=%s inWorld=%b", v.getCustomName() == null ? "?" : v.getCustomName().getString(),
+                        fmt(v.position()), v.getVehicle() == null ? "none" : v.getVehicle().getType().toShortString(), ParaRules.inWorld(v.getX(), v.getZ())));
+                if (v.getCustomName() != null && v.getCustomName().getString().equals("C")) probeIds[2] = v.getId();
+            }
+            say(sb.toString());
+            if (t == 10) cap("读档后：村民 " + count(level) + " 个，载体 " + cs.size() + " 个。C 应仍在载体上（K1）");
+            if (t == 100) {
+                Villager c = null;
+                for (Entity e : level.getAllEntities()) if (e instanceof Villager v && v.getCustomName() != null && v.getCustomName().getString().equals("C")) c = v;
+                cap(c == null ? "C 不见了（K1 失败）" : String.format(Locale.ROOT, "无人驱动的载体 40 刻后放人：C 落在世界坐标 (%.1f, %.1f, %.1f)，骑乘=%s（K4 / N1）",
+                        c.getX(), c.getY(), c.getZ(), c.getVehicle() == null ? "无" : c.getVehicle().getType().toShortString()));
+            }
+        }
+        if (t >= 5 && t % 20 == 5) {
+            for (Entity e : level.getAllEntities()) if (e instanceof Villager v && v.getCustomName() != null && v.getCustomName().getString().equals("C")) {
+                Vec3 p = v.position();
+                player.setGameMode(GameType.CREATIVE);
+                player.getAbilities().flying = true;
+                player.onUpdateAbilities();
+                player.teleportTo(level, p.x + 2.5, p.y + 11, p.z + 8, 160f, 52f);
+            }
+        }
+        if (t == 180) {
+            say("END reload");
+            stop(level.getServer());
+        }
+    }
+
+    static int count(ServerLevel level) {
+        int n = 0;
+        for (Entity e : level.getAllEntities()) if (e instanceof Villager) n++;
+        return n;
+    }
+
+    static int seated(ServerLevel level) {
+        int n = 0;
+        for (Entity e : level.getAllEntities()) if (e instanceof Villager v && v.getVehicle() instanceof com.yourname.radaraddon.crew.CrewSeatEntity) n++;
+        return n;
+    }
+
+    static String fmt(Vec3 v) {
+        return v == null ? "null" : String.format(Locale.ROOT, "(%.1f,%.1f,%.1f)", v.x, v.y, v.z);
+    }
+
+    static void cap(String s) {
+        say("CAP " + System.currentTimeMillis() + " " + s);
+    }
+
+    static void say(String s) {
+        com.yourname.radaraddon.RadarAddonMod.LOGGER.info("PARAP1 " + s);
+        try (FileWriter f = new FileWriter("para-p1.log", true)) {
+            f.write("PARAP1 " + s + "\n");
+        } catch (IOException ignored) {
+        }
+    }
+}

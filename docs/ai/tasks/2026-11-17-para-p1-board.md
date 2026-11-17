@@ -102,6 +102,12 @@
 - `python tools/ai/para/test_para_route.py`：**90/90**（真机身快照 `hull-ground.txt` + 合成的验收 5 机舱：6 座两层、转角、橡木尾门、敞开侧门、梯 + 活板门舱口、半砖、窗；绕行 5 例；指令边界）。日志 `tools/ai/para/logs/pa1-route-tests.txt`。
 - `--mutate`：**15/15** 杀死（门当墙、梯不能竖走、台阶 2 格、舱顶 / 机外可走、梯中段可走入、入口不看顶、对角、绕行用边中点、绕远路、半砖可走、座位可穿、无节点上限、活板门不开、刷人上限差一、台阶不看头顶）。日志 `pa1-route-mutations.txt`。
 - 回归（验收 3）：首版允许从侧面台阶“走进”梯子中段（悬空站在 (4,2,3)），`--only=mid-ladder` 恢复该写法 → “climbs the ladder to the upper deck”失败，见 `logs/pa1-regression-mid-ladder.txt`。另修一处：A* 队列把 63 位格键存成 double 丢精度（NPE），改存 long。
+### 6.2 第 2 步：容器小样（容器真游戏已验；伞兵实体未做，骑手用原版村民 NoAI 替身）
+- 生产类：`para/ParaCarrierEntity`（存档、`ParaLastWorld`、下客落世界点、同步动作字节）、`ParaCarrierTicker`（服务端刻 END；40 t 无人驱动 = 孤儿 → 放人到世界点并删载体；空载体 20 t 删；区块卸载只摘表）、`ParaSnapshot`（只读已加载船坞方块 → `ShipCells`，铁门 / 铁活板门当墙，非整格 `H`）、`ParaDoors`（船坞坐标开木门 / 木活板门；1.20.1 `TrapDoorBlock` 无公开 `getType()`，改用 `BlockTags.WOODEN_TRAPDOORS`）、`ParaContent`（只注册 `para_carrier`）、`para/client/ParaClient`（载体不画）。
+- 驱动 `tools/ai/para/realvs/ParaP1Spike.java.txt`（验收 5 的机舱，玻璃墙；`-Dpara.p1=walk` / `reload`），录屏工具 `run_rec.sh.txt`（`KEEP=1` 保留存档）、`mkvideo.py.txt`。
+- walk（`logs/pa1-spike-walk.txt`）：快照 505 格，`y=1,z=3` 一行 `#__#L___H__#_D_` 与搭建一致；A 尾门外站点 → 开橡木尾门 → 绕隔墙 → 下层座位 4.6 s 坐下；B 再爬梯、开活板门舱口、上层座位 8.0 s 坐下；路线搜索 5.7 / 6.8 ms。客户端探针：骑载体期间画到机舱外 A 0/51、B 0/135、C 0/47 帧（首次录制 C 有 1/80，重录为 0，归入第 3 步复测）。
+- reload（`logs/pa1-spike-reload.txt`，同一存档）：**K1 过**——读档后村民 3、载体 1，C 仍骑在载体上；**K4 / N1 过**——无人驱动，40 刻后 `[PARA] ... released ... orphan`，C 落在世界坐标 (11.5, -59.0, 4.5)（机舱地板），`inWorld=true`；A、B 仍坐着。
+- 结论：3.4-2 小样通过，按方案 (a) 继续第 3 步。
 
 ## 7 风险与未知
 - 载体乘客的走路动作要在渲染器里由载体同步数据驱动；原版骑乘会把腿摆成坐姿，需在 `setupAnim` 前覆盖 `riding`（不影响 PC-7 的悬挂姿势：挂伞时不骑载体）。
