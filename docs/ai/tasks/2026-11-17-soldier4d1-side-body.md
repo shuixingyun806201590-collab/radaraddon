@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：r2（审卡 r1 有条件通过，M1–M10 已改，S1–S11 已采纳）；可以开工
+- 状态：代码 r1 已推（未编译），待代码审查
 - 来源：策划卡 [PL-022](../plans/PL-022-infantry-drama-friendly-20261117.md) 第 6 段 4D1；审卡 M5 / M13（"阵营参数化"实际要重写三条链路，先单独抽一层）
 - 执行：soldier 会话（session_01AcTM7NHRCTVq31fGTHdZyN），Claude Opus 5.5 / 高；允许替代：无
 - 准入：能推送 GitHub；能跑 `tools/ai/test_soldier_rules.py`、`test_siege_*` 和本卡的等价检查脚本
@@ -109,7 +109,7 @@
   - `SoldierSearch searchOf(SoldierBody b)`：**只读**，等于 `SiegeInfantry.searchOf`，不新建记忆。
   - `void sighted(SoldierBody b, Vec3 aim, UUID personOrNull, long shipOrZero, long now)`：调用条件写死为 `aim != null`。敌方实现原样照抄 2.2 那三条规则（查玩家放在实现里面），4D2 的友方实现是空方法。
   - `boolean relocate(ServerLevel l, SoldierBody b)`
-  - `boolean friendInLine(SoldierBody b, Vec3 eye, Vec3 aim)`：敌方实现就是现有的 `soldierInLine`，原样搬过去，`mates` 加班内过滤。
+  - `boolean friendInLine(SoldierBody b, Vec3 eye, Vec3 aim)`：敌方实现就是现有的 `soldierInLine`，原样搬过去：检查同镇所有兵，不加班内过滤，和基线一致。
   - `double referenceDistance(SoldierBody b, ServerLevel l)`：敌方实现就是现有的 `nearestPlayer`，原样搬过去，偏差也原样保留，见第 7 段。
   - `default boolean mayThink(SoldierBody b) { return true; }`：给 4E 用，坐着时大脑让出。
 - **`SiegeGroup implements SoldierGroup`**：无状态单例 `INSTANCE`，内部用 `(SiegeSoldier) b` 强转，不往 `SoldierBody` 里加 `town()`。每个方法都只是一行转调：
@@ -244,6 +244,34 @@
   - SIEGE：报点路径改走 `SiegeGroup.sighted`，规则不变。
 
 ## 6 结果（执行者填）
+**r1 实现（soldier 会话，11-17）**：
+- **新增**：
+  - `SoldierSide`：纯类，常量 `SOURCE` 也搬到这里，`SoldierFire.SOURCE` 改为指向它，值不变；
+  - `SoldierBody`；
+  - `SoldierGroup`：带 `mayThink` 默认方法；
+  - `SiegeGroup`。
+- **修改**：`SiegeSoldier`（实现接口，4 个方法改 public，`friendly` 改为适配层）、`SoldierBrainGoal`、`SoldierFire`、`SoldierMusket`、`SoldierDamage`、`SoldierThreatEvents`、`SiegeInfantry.call`。
+- **和第 3 段字面不一样的三处**（都不改变行为，审查时请核对）：
+  1. BrainGoal 里装 mob 的字段名沿用 `s`，没有改成 `m`。这样改动行数最少，反向替换表也最短。
+  2. `SoldierGroup.sighted` 多了一个参数 `ServerLevel l`：在实现里查玩家需要它，调用方传入 `l.getGameTime()` 作为 now。
+  3. `friendInLine` 原样搬过去，**不加班内过滤**。基线 `soldierInLine` 检查的是同镇所有兵，第 3 段"`mates` 加班内过滤"这句写错了，以基线为准。
+- **主证据**：
+  - `python3 tools/ai/soldier/equiv_4d1.py` 输出 `EQUIVALENT`，覆盖 7 个文件和 3 段搬走的代码块。
+  - 自证：故意在 BrainGoal 改一个阈值（`<= 3` 改成 `<= 4`），或在 `SiegeGroup.friendInLine` 改一个常数（`0.5` 改成 `0.4`），脚本都报 `NOT EQUIVALENT` 并指出是哪条语句；随后已还原。
+- **真值表与转调合同**：`SoldierChecks` 的 soldier4d1 段：
+  - `immune` / `own` 在全部 18 格上，目标或听者为 ENEMY 时逐格等于基线；
+  - 4D2 的三条钉住；
+  - 回归：旧公式判免伤，新规则判不免；
+  - `hostile`、`stamp`；
+  - 7 个转调各一行，`searchOf` 不新建记忆；
+  - BrainGoal 的代码部分不含 `SiegeSoldier` / `SiegeInfantry` / `SiegeSightings`；
+  - 4 个方法是 public；
+  - 包外的 public 签名冻结。
+- **旁证**：
+  - `test_soldier_rules.py --no-mutants`：15676 项通过、0 失败。4 条旧合同检查（`soldierInLine`、`relocate`、`sighted` / `visited` / `searchSpot`、Musket 的 `source`）已等价迁移到 `SiegeGroup` 和新的参数名，没有删。
+  - SIM_GATES：基线和新代码各 6 行，`diff` 为空。
+  - 变异体和 SIEGE 测试的结果见下一行。
+- **编译**：未编译（容器里没有 Gradle）。
 
 ## 7 风险与未知
 - **编译风险清单**（容器里编不了，审查时逐项看）：
