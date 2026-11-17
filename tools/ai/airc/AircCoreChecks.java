@@ -44,7 +44,11 @@ public final class AircCoreChecks {
 		check(a.vol == 0, "lift: a hull over the sea has no room under it");
 		double[] water = {0.3 * t.poolVolume[0], 0};
 		a.of(t, water, new AircPose(0, 1, 0, -100));
-		check(Math.abs(a.vol - (all - water[0])) < 1.0e-9 && Math.abs(a.room - (all - water[0])) < 1.0e-9, "lift: water in a pool takes its own volume from the room under the sea");
+		// (the wet pool taken whole as well, less its own water: the moments are the rooms' less the water's)
+		AircForce wf = new AircForce();
+		AircHydro.floodWeight(t, water, new AircPose(0, 1, 0, -100), null, wf);
+		check(Math.abs(a.vol - (all - water[0])) < 1.0e-9 && Math.abs(a.room - (all - water[0])) < 1.0e-9 && a.whollyUnder == 2 && Math.abs(a.mx - (wholeMx - wf.waterMx)) < 1.0e-6 && Math.abs(a.my - (wholeMy - wf.waterMy)) < 1.0e-6
+				&& Math.abs(a.mz - (wholeMz - wf.waterMz)) < 1.0e-6, "lift: water in a pool takes its own volume and moments from the room under the sea");
 		// the sea's plane through the rooms: the volume grows by the plane's area as the ship sinks
 		boolean ok = true, cut = false;
 		for (int i = 0; i < 40; i++) {

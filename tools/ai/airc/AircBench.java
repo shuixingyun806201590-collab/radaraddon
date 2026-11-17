@@ -20,6 +20,32 @@ public final class AircBench {
 	/** Cells of segmentation work a call: what the game side would give a tick. */
 	static final int STEP = 10000;
 
+	/**
+	 * How slow this machine is just now against the one the budgets were set on (card 4.11, 11-17): the time of a fixed piece
+	 * of work, ship A's water weight with all its pools half full at heel 0, over the 35.6 us it took there on 11-15. The
+	 * budgets in time are multiplied by it, so a slower or a busier machine neither fails sound code nor passes slow code
+	 * that a faster one would. Five rounds of 6000 calls, the middle one.
+	 */
+	static final double REFERENCE_NS = 35_600;
+	static AircTopology referenceShip;
+	static double[] referenceWater;
+
+	static double machine(String when) {
+		if (referenceShip == null) {
+			AircTopology[] out = new AircTopology[1];
+			segment(AircTestShips.ship(300, 40, 50, 12).grid, out);
+			referenceShip = out[0];
+			referenceWater = halfFull(referenceShip, 64);
+		}
+		double[] rounds = new double[5];
+		for (int r = 0; r < rounds.length; r++) rounds[r] = hydro(referenceShip, referenceWater, 14, 0, 6000, false, 0)[0];
+		Arrays.sort(rounds);
+		double k = rounds[2] / REFERENCE_NS;
+		System.out.printf("machine %s: the reference work took %.2f / %.2f / %.2f / %.2f / %.2f us (%.2f us on the machine of 11-15): k = %.3f%n", when, rounds[0] / 1000, rounds[1] / 1000, rounds[2] / 1000, rounds[3] / 1000,
+				rounds[4] / 1000, REFERENCE_NS / 1000, k);
+		return k;
+	}
+
 	static void budget(boolean met, String what) {
 		System.out.println((met ? "BUDGET ok   " : "BUDGET MISS ") + what);
 		ok &= met;
@@ -120,7 +146,7 @@ public final class AircBench {
 		for (long v : ns) sum += v;
 		long[] sorted = ns.clone();
 		Arrays.sort(sorted);
-		return new double[]{sum / (double) calls, sorted[(int) (calls * 0.99)], f.cutBoxes, f.solvedUnits};
+		return new double[]{sum / (double) calls, sorted[(int) (calls * 0.99)], f.cutBoxes, f.solvedUnits, sorted[calls - 1]};
 	}
 
 	/** Bytes allocated by 20000 hydrostatic evaluations on this thread (the physics thread must not allocate). */
@@ -148,9 +174,11 @@ public final class AircBench {
 	}
 
 	static void report(String name, AircGrid g, double draft, boolean budgets) {
+		double kSeg = budgets ? machine("before " + name + "'s segmentation") : 1;
 		AircTopology[] out = new AircTopology[1];
 		long[] seg = segment(g, out);
 		AircTopology t = out[0];
+		double kBefore = budgets ? machine("before " + name + "'s hydrostatics") : 1;
 		int ext = 0, extArea = 0, between = 0, biggestPool = 0;
 		for (var p : t.portals) {
 			if (p.exterior()) {
@@ -165,7 +193,7 @@ public final class AircBench {
 				+ between + "; to the sea " + ext + ", area " + extArea + "), envelope boxes " + t.envelope.length + ", tree nodes " + t.bvh.nodeCount());
 		System.out.printf("%s: segmentation %.2f ms (making the job included) in %d steps of %d cells, the longest step %.3f ms (stage %d); making a list as long as the grid, the longest %.3f ms%n", name, seg[0] / 1.0e6,
 				seg[2], STEP, seg[1] / 1.0e6, seg[3], seg[7] / 1.0e6);
-		double worstIntact = 0, worstWet = 0, worstLift = 0;
+		double worstIntact = 0, worstWet = 0, worstLift = 0, worstAdded = -1.0e30, worstReckoning = 0;
 		for (double heel : new double[]{0, 10, 30}) {
 			double[] intact = hydro(t, null, draft, heel, 60000);
 			worstIntact = Math.max(worstIntact, intact[0]);
@@ -186,20 +214,25 @@ public final class AircBench {
 				System.out.printf("%s: water weight and the chambers' lift, %d pools half full, heel %2.0f deg: mean %.2f us, p99 %.2f us (the lift reckoned at every call: mean %.2f us; and solving the levels again: mean %.2f us)%n", name, (int) both[3], heel, both[0] / 1000, both[1] / 1000, each[0] / 1000, twice[0] / 1000);
 			}
 		}
-		// The two side by side on a machine whose speed wanders (a shared one's does, by a third from one minute to the next:
-		// the same code's mean above moves by more than the lift costs): ten rounds each, taken in turns, 6000 calls a round;
-		// the best and the middle round of each. Printed, not a budget: what the lift adds is the difference.
-		{
+		// What the lift adds, side by side on a machine whose speed wanders (a shared one's does, by a third from one minute to
+		// the next: the same code's mean above moves by more than the lift costs): eleven rounds of 6000 calls each way, taken
+		// in turns; of every round the difference, and of those the middle one. And a tick that reckons the lift anew, alone.
+		for (double heel : new double[]{0, 10, 30}) {
 			double[] water = halfFull(t, 64);
-			double[] alone = new double[10], with = new double[10];
-			for (int r = 0; r < 10; r++) {
-				alone[r] = hydro(t, water, draft, 0, 6000, false, 0)[0];
-				with[r] = hydro(t, water, draft, 0, 6000, false, 1)[0];
+			double[] alone = new double[11], with = new double[11], added = new double[11];
+			for (int r = 0; r < 11; r++) {
+				alone[r] = hydro(t, water, draft, heel, 6000, false, 0)[0];
+				with[r] = hydro(t, water, draft, heel, 6000, false, 1)[0];
+				added[r] = with[r] - alone[r];
 			}
 			Arrays.sort(alone);
 			Arrays.sort(with);
-			System.out.printf("%s: in turns, ten rounds each, heel 0: water weight alone best %.2f us, middle %.2f us; with the chambers' lift best %.2f us, middle %.2f us%n", name, alone[0] / 1000, alone[5] / 1000, with[0] / 1000,
-					with[5] / 1000);
+			Arrays.sort(added);
+			worstAdded = Math.max(worstAdded, added[5]);
+			double[] anew = hydro(t, water, draft, heel, 20000, false, 3);
+			worstReckoning = Math.max(worstReckoning, anew[4]);
+			System.out.printf("%s: in turns, eleven rounds each, heel %2.0f: water weight alone best %.2f us, middle %.2f us; with the chambers' lift best %.2f us, middle %.2f us; the lift adds (middle of the rounds' differences) %.2f us, between %.2f and %.2f; a tick that reckons the lift anew: mean %.2f us, p99 %.2f us, the worst %.2f us%n",
+					name, heel, alone[0] / 1000, alone[5] / 1000, with[0] / 1000, with[5] / 1000, added[5] / 1000, added[0] / 1000, added[10] / 1000, anew[0] / 1000, anew[1] / 1000, anew[4] / 1000);
 		}
 		long alloc = allocated(t, halfFull(t, 64));
 		System.out.println(name + ": 20000 evaluations allocated " + alloc + " bytes");
@@ -208,11 +241,16 @@ public final class AircBench {
 			// a physics step pays (one step of the job, one evaluation) is not scaled.
 			double scale = Math.max(1.0, g.cells() / 1.0e6);
 			String note = scale > 1 ? String.format(" x %.2f for %d cells", scale, g.cells()) : "";
-			budget(seg[0] <= 60_000_000L * scale, name + " segmentation <= 60 ms in all" + note);
+			// (card 4.11, 11-17: the budgets in time of the whole segmentation and of the wet hydrostatics go by the machine)
+			double k = 0.5 * (kBefore + machine("after " + name + "'s hydrostatics"));
+			System.out.printf("%s: budgets by the machine: segmentation k = %.3f, hydrostatics k = %.3f (the mean of before and after)%n", name, kSeg, k);
+			budget(seg[0] <= 60_000_000L * scale * kSeg, name + String.format(" segmentation <= 60 ms x k %.3f = %.1f ms in all", kSeg, 60 * scale * kSeg) + note);
 			budget(seg[1] <= 500_000L, name + " no segmentation step of " + STEP + " cells over 0.5 ms (the " + LIST_CALLS + " calls that make the job's lists apart)");
 			budget(worstIntact <= 20_000, name + " hydrostatics intact <= 20 us a call (mean, the worst of heel 0 / 10 / 30)");
-			budget(worstWet <= 60_000, name + " water weight of 64 pools half full <= 60 us a call (alone, as a physics step runs it; mean, the worst of the three heels)");
-			budget(worstLift <= 60_000, name + " water weight and the chambers' lift of 64 pools half full <= 60 us (as a tick of the game runs them; mean, the worst of the three heels)");
+			budget(worstWet <= 60_000 * k, name + String.format(" water weight of 64 pools half full <= 60 us x k %.3f = %.1f us a call (alone; mean, the worst of the three heels: %.2f us)", k, 60 * k, worstWet / 1000));
+			budget(worstLift <= 60_000 * k, name + String.format(" water weight and the chambers' lift of 64 pools half full <= 60 us x k %.3f = %.1f us (as a tick of the game runs them; mean, the worst of the three heels: %.2f us)", k, 60 * k, worstLift / 1000));
+			budget(worstAdded <= 6_000, name + String.format(" the chambers' lift adds <= 6 us to the water weight (in turns, the middle difference, the worst of the three heels: %.2f us)", worstAdded / 1000));
+			System.out.printf("%s: a tick that reckons the lift anew, the worst single call of 20000 at each heel: %.2f us (printed, not a budget)%n", name, worstReckoning / 1000);
 			budget(t.units.length <= 4096, name + " at most 4096 units");
 			budget(alloc == 0, name + " the hydrostatic evaluation allocates nothing");
 		}
