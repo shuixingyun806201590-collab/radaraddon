@@ -100,40 +100,50 @@ SHELL_PLAIN = [4, 4, 12, 12]
 FULL = [0, 0, 16, 16]
 
 
-def door_tex():
-    """The aft door: flat dark grey, a red ring with a white line inside it (the warning paint), a plain centre plate."""
-    d0, d1, plate = hx("#2f3337"), hx("#3d4248"), hx("#7d838a")
-    im = Image.new("RGBA", (16, 16), d1)
+# r7 (user 11-17 "这个尾门有点丑我说实话"): the r1 door - a red and white square target on dark grey in a dark steel picture
+# frame, the riser shackle a block stuck on it - is gone. As on the fighters' tail fairings (J-10, F-16, Su-27 stinger) the
+# door is a flush access panel a shade darker than the skin: a piano hinge along its hinge edge, a small red release
+# latch at the other, a stencil line. Drawn at 1:1 where the model shows it (DOOR / TWIN_DOOR); round it on the sheet the
+# skin and the panel gap, so the whole sheet on a box face (the demo page) reads as the housing's aft end.
+DOOR = [4, 4, 12, 12]          # the single door, 8 x 8
+TWIN_DOOR = [5, 5, 10, 11]     # each twin door, 4.5 x 6 in the model, 5 x 6 here
+
+
+def panel_door(rect, label):
+    skin, gap, door, hinge, latch = hx("#b9bdc2"), hx("#6b7077"), hx("#a7acb2"), hx("#8f949a"), RED
+    im = Image.new("RGBA", (16, 16), skin)
     px = im.load()
-    for y in range(16):
-        for x in range(16):
-            r = max(abs(x - 7.5), abs(y - 7.5))
-            px[x, y] = d0 if r > 6.5 else RED if r > 4.5 else WHITE if r > 3.5 else d1 if r > 1.5 else plate
+    u0, v0, u1, v1 = rect
+    w, h = u1 - u0, v1 - v0
+    for y in range(v0 - 1, v1 + 1):
+        for x in range(u0 - 1, u1 + 1):
+            px[x, y] = gap
+    for y in range(h):
+        for x in range(w):
+            c = door
+            if x == 0:
+                c = hinge                      # the piano hinge along the hinge edge
+            elif x == w - 2 and y in (h // 2 - 1, h // 2):
+                c = latch                      # the release latch
+            elif label and y == h - 2 and 2 <= x <= w - 4:
+                c = hinge                      # a stencil line
+            px[u0 + x, v0 + y] = c
     return im
 
 
-# the twin's doors are 5.2 x 7.6: their sheet draws the door 6 x 8 at TWIN_DOOR, mapped nearly 1:1 (the 16 x 16 door sheet
-# squeezed onto them drew the ring thick at the sides, thin at top and bottom)
-TWIN_DOOR = [5, 4, 11, 12]
+def door_tex():
+    """The single housing's aft door, 8 x 8 at DOOR."""
+    return panel_door(DOOR, True)
 
 
 def twin_door_tex():
-    """The twin's narrow aft door, 6 x 8 at TWIN_DOOR: a red ring, a white line inside it, a dark field, the plain centre
-    plate (the riser shackle in front of it). The rest of the sheet the door's dark grey."""
-    d1, plate = hx("#3d4248"), hx("#7d838a")
-    im = Image.new("RGBA", (16, 16), d1)
-    px = im.load()
-    u0, v0, u1, v1 = TWIN_DOOR
-    for y in range(v0, v1):
-        for x in range(u0, u1):
-            r = min(x - u0, u1 - 1 - x, y - v0, v1 - 1 - y)
-            px[x, y] = RED if r == 0 else WHITE if r == 1 else plate if 3 <= y - v0 <= 4 else d1
-    return im
+    """Each of the twin's narrow aft doors, 5 x 6 at TWIN_DOOR."""
+    return panel_door(TWIN_DOOR, False)
 
 
 def rim_tex():
-    """The aft rim: clean mid grey steel, a darker edge."""
-    edge, fill = hx("#5d6268"), hx("#7b8086")
+    """Bare metal: the inside and edges of an open door leaf (r7: lighter - the dark steel read as a hole). A darker edge."""
+    edge, fill = hx("#7e838a"), hx("#989da3")
     im = Image.new("RGBA", (16, 16), fill)
     px = im.load()
     for i in range(16):
@@ -156,9 +166,14 @@ TEXTURES = {"particle": R + "drag_chute_shell", "shell": R + "drag_chute_shell",
             "steel": R + "drag_chute_rim", "soot": R + "drag_chute_bay"}
 
 
-def rim(e, x0, y0, x1, y1, z0=14.5, z1=15.5):
-    """The aft rim round a door opening, steel."""
-    e.append(box("aft rim", (x0, y0, z0), (x1, y1, z1), "#steel", faces=("south", "east", "west", "up", "down")))
+def ring(e, name, x0, y0, x1, y1, z1, inner):
+    """A one-pixel ring of skin round x0..x1 x y0..y1, aft from the body (z 14.5) to z1: its aft face, its outer sides;
+    `inner`: the sides into the ring too (the frame round the door opening). Plain skin (thin faces)."""
+    bars = (((x0, y0), (x1, y0 + 1), "down", "up"), ((x0, y1 - 1), (x1, y1), "up", "down"),
+            ((x0, y0 + 1), (x0 + 1, y1 - 1), "west", "east"), ((x1 - 1, y0 + 1), (x1, y1 - 1), "east", "west"))
+    for k, (a, b, out, into) in enumerate(bars):
+        faces = ["south", out] + ([into] if inner else []) + (["east", "west"] if k < 2 else [])
+        e.append(box(name, (a[0], a[1], 14.5), (b[0], b[1], z1), "#shell", faces=tuple(faces), uv={d: SHELL_PLAIN for d in faces}))
 
 
 def housing(spent, twin=False):
@@ -174,31 +189,33 @@ def housing(spent, twin=False):
                  uv={d: FULL for d in ("north", "east", "west", "up", "down")}))
     e.append(box("fore cap", (x0 + 1, y0 + 1, 1), (x1 - 1, y1 - 1, 3), "#shell", faces=("north", "east", "west", "up", "down"),
                  uv={"north": FULL, **{d: SHELL_PLAIN for d in ("east", "west", "up", "down")}}))
-    w = 1.2
-    rim(e, x0, y0, x1, y0 + w)
-    rim(e, x0, y1 - w, x1, y1)
-    rim(e, x0, y0 + w, x0 + w, y1 - w)
-    rim(e, x1 - w, y0 + w, x1, y1 - w)
+    # r7 (user 11-17 "这个尾门有点丑"): the aft end tapers in two one-pixel steps, skin all through, to the door(s) set
+    # 0.3 in the frame - no dark steel picture frame, no shackle block
+    ring(e, "aft bevel", x0, y0, x1, y1, 15.0, False)
+    ring(e, "aft frame", x0 + 1, y0 + 1, x1 - 1, y1 - 1, 15.5, True)
     mid = (x0 + x1) / 2
-    doors = [(x0 + w, mid - 0.6), (mid + 0.6, x1 - w)] if twin else [(x0 + w, x1 - w)]
+    dy0, dy1 = y0 + 2, y1 - 2
+    doors = [(x0 + 2, mid - 0.5), (mid + 0.5, x1 - 2)] if twin else [(x0 + 2, x1 - 2)]
     if twin:
-        rim(e, mid - 0.6, y0 + w, mid + 0.6, y1 - w)
-    paint = TWIN_DOOR if twin else [0.8, 0.8, 15.2, 15.2]
+        e.append(box("divider", (mid - 0.5, dy0, 14.5), (mid + 0.5, dy1, 15.5), "#shell", faces=("south", "east", "west"),
+                     uv={d: SHELL_PLAIN for d in ("south", "east", "west")}))
     for i, (a, b) in enumerate(doors):
-        c = (a + b) / 2
+        outer = i == 0
+        u0, v0, u1, v1 = TWIN_DOOR if twin else DOOR
+        # the hinge on the outer edge: the right-hand door's sheet mirrored
+        paint = [u0, v0, u1, v1] if outer else [u1, v0, u0, v1]
         if not spent:
-            e.append(box("door", (a, y0 + w, 14.5), (b, y1 - w, 15.2), "#door", faces=("south",), uv={"south": paint}))
-            e.append(box("shackle", (c - 0.8, 7.2, 15.2), (c + 0.8, 8.8, 16), "#steel", faces=("south", "east", "west", "up", "down")))
+            e.append(box("door", (a, dy0, 14.5), (b, dy1, 15.2), "#door", faces=("south",), uv={"south": paint}))
         else:
-            e.append(box("empty bay", (a, y0 + w, 13.6), (b, y1 - w, 14.5), "#soot", faces=("south",), uv={"south": [3, 3, 13, 13]}))
+            e.append(box("empty bay", (a, dy0, 13.6), (b, dy1, 14.5), "#soot", faces=("south",), uv={"south": [3, 3, 13, 13]}))
             # the door leaf swung out aft on its outer hinge: its painted face outward, the bare steel of its inside to the
             # housing, steel edges all round (the fore edge too - open, it showed the leaf hollow)
-            outer = i == 0
             lx = (x0 - 1.0, x0 - 0.2) if outer else (x1 + 0.2, x1 + 1.0)
-            span, h = b - a, (y1 - w) - (y0 + w)
+            span, h = b - a, dy1 - dy0
             out, inside = ("west", "east") if outer else ("east", "west")
+            # the hinge edge now fore, at the housing: west faces run u with z, east faces against it - the same sheets
             edge = {"up": [0, 0, 0.8, span], "down": [0, 0, 0.8, span], "north": [0, 0, 0.8, h], "south": [0, 0, 0.8, h]}
-            e.append(box("door leaf", (lx[0], y0 + w, 14.6), (lx[1], y1 - w, 14.6 + span),
+            e.append(box("door leaf", (lx[0], dy0, 15.0), (lx[1], dy1, 15.0 + span),
                          {out: "#door", inside: "#steel", **{d: "#steel" for d in edge}},
                          faces=("north", "south", "east", "west", "up", "down"), uv={out: paint, inside: FULL, **edge}))
     name = ("twin " if twin else "") + ("spent" if spent else "packed")
