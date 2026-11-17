@@ -356,14 +356,18 @@
   - 和 TAOV、AI 船同场时的表现。
 
 ## 5 自检（交付前逐条勾）
-- [ ] 每一期都推送了，写明提交号
-- [ ] 编译（容器）：命令和末几行输出
-- [ ] 相关测试全跑，各自通过数
-- [ ] 回归测试在基线上失败
-- [ ] 无吞异常（物理侧 `catch Throwable` 只记录，计入 TK-020 的写法）；静态表停服清空
-- [ ] 协议 / 存档 / 注册：只新增 §3.4 列出的
-- [ ] 与整合线冲突的文件；共享文件已在交接登记
-- [ ] 没有违反 TK-020、TK-016 15–17、TK-015 的不变量
+A 期（11-17，至 0b683e653；B、C 期交付时再勾各自部分）：
+- [x] 推送：A 期提交见 §6，`feat/grapple-cannon`@0b683e653。
+- [x] 容器编译：`javac --release 17 -cp <cp.txt + VS 2.3 jars + KFF> -sourcepath "grp/src:src/main/java" … grapple/*.java vs2/Tether*.java vs2/VsTetherInducer.java`，exit 0，无 error（脚本 `tools/ai/grp/realvs/build.sh.txt`）。
+- [x] 测试：
+  - `test_grapple.py`：PASS，0 failure（A1 测试工具全过，物理变异 21/21，胶水变异 9/9，A2 源码检查 23 条）；
+  - `test_crane_lift`：90/90；`test_crane_tandem`：6/6；
+  - `workspace.py check`：PASS。
+- [x] 回归测试在基线 e3d5b6e46 上失败：`test_grapple.py` 读不到 `grapple/TetherMath.java`，抛 FileNotFoundError。
+- [x] 无吞异常：物理侧 `catch Throwable` 只记前 5 次（`VsTetherInducer`）；`GrappleTethers` 停服时清空 `TETHERS`、`GONE` 和 `TetherRegistry`。
+- [x] 协议、存档、注册：A 期都没有新增，只加了 `/radar_grapple` 指令。
+- [x] 冲突：`git merge-tree --write-tree origin/integrate-20261014 feat/grapple-cannon` 无冲突。共享文件已在交接登记（整合线 45a14c4d0）。
+- [x] 不变量：TK-020 不变量 1–9 对照 A2 源码检查；未触 TK-016 15–17 和 TK-015 的范围（A 期不画线）。
 
 ## 6 结果（执行者填）
 ### A 期（11-17，`feat/grapple-cannon`）
