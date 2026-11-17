@@ -40,7 +40,6 @@ public final class GrappleTethers {
 	private static final ConcurrentLinkedQueue<Long> GONE = new ConcurrentLinkedQueue<>();
 	private static final AtomicLong NEXT = new AtomicLong(1);
 	private static volatile boolean hooked;
-	private static long ticks;
 
 	private static synchronized void hookShipEvents() {
 		if (hooked) return;
@@ -113,7 +112,7 @@ public final class GrappleTethers {
 	public static void onLevelTick(TickEvent.LevelTickEvent e) {
 		if (e.phase != TickEvent.Phase.END || !(e.level instanceof ServerLevel level) || TETHERS.isEmpty()) return;
 		if (!VsPhysics.isLiveLevel(level)) return;
-		ticks++;
+		long gameTime = level.getGameTime();                                   // per level: one count per server tick, not per dimension
 		Set<Long> gone = null;
 		for (Long id; (id = GONE.poll()) != null; ) {
 			if (gone == null) gone = new HashSet<>();
@@ -135,11 +134,11 @@ public final class GrappleTethers {
 		long now = System.nanoTime();
 		for (Iterator<GrappleTether> it = new ArrayList<>(TETHERS.values()).iterator(); it.hasNext(); ) {
 			GrappleTether t = it.next();
-			if (dim.equals(t.dimension)) tick(level, t, now, ropesOn);
+			if (dim.equals(t.dimension)) tick(level, t, now, gameTime, ropesOn);
 		}
 	}
 
-	private static void tick(ServerLevel level, GrappleTether t, long now, Map<Long, Integer> ropesOn) {
+	private static void tick(ServerLevel level, GrappleTether t, long now, long gameTime, Map<Long, Integer> ropesOn) {
 		long t0 = System.nanoTime();
 		Object sa = t.shipA > 0 ? VsPhysics.loadedShipById(level, t.shipA) : null;
 		Object sb = t.shipB > 0 ? VsPhysics.loadedShipById(level, t.shipB) : null;
@@ -164,7 +163,7 @@ public final class GrappleTethers {
 				t.physUsMax = Math.max(t.physUsMax, rep.micros());
 				t.physCount++;
 			}
-		} else if ((ticks + t.id) % 20 == 0) {
+		} else if ((gameTime + t.id) % 20 == 0) {
 			Vec3 a = world(level, t.shipA, t.localA), b = world(level, t.shipB, t.localB);
 			if (a != null && b != null) t.distance = a.distanceTo(b);
 		}
@@ -173,7 +172,7 @@ public final class GrappleTethers {
 			return;
 		}
 		// fixed ship ends: world point when it becomes fixed, then every 20 ticks
-		boolean refresh = (ticks + t.id) % 20 == 0;
+		boolean refresh = (gameTime + t.id) % 20 == 0;
 		if (fixedA) {
 			if (t.shipA <= 0) t.worldA = t.localA;
 			else if (t.worldA == null || !t.wasFixedA || refresh) t.worldA = vec(world(level, t.shipA, t.localA));
@@ -219,8 +218,9 @@ public final class GrappleTethers {
 		long ns = System.nanoTime() - t0;
 		t.mainNsSum += ns;
 		t.mainNsMax = Math.max(t.mainNsMax, ns);
+		if (t.mainCount >= 20) t.mainNsMaxWarm = Math.max(t.mainNsMaxWarm, ns);
 		t.mainCount++;
-		if (t.log) log(t, rep, sa, sb);
+		if (t.log) log(t, rep, sa, sb, gameTime);
 	}
 
 	/** World point of an end: the point itself on the ground, else the ship's simulation transform (4 reflective calls - not per tick). */
@@ -239,9 +239,9 @@ public final class GrappleTethers {
 	}
 
 	/** A3 log line per tick for {@code /radar_grapple log}: distance, tension, lengths, both ends, spin and heel of both ships. */
-	private static void log(GrappleTether t, @Nullable TetherReport rep, @Nullable Object sa, @Nullable Object sb) {
+	private static void log(GrappleTether t, @Nullable TetherReport rep, @Nullable Object sa, @Nullable Object sb, long gameTime) {
 		StringBuilder s = new StringBuilder(160);
-		s.append("[RadarGrappleLog] rope=").append(t.id).append(" tick=").append(ticks)
+		s.append("[RadarGrappleLog] rope=").append(t.id).append(" tick=").append(gameTime)
 				.append(String.format(java.util.Locale.ROOT, " d=%.3f L=%.3f v=%.2f", t.distance, t.length, t.speed));
 		if (rep != null) {
 			s.append(String.format(java.util.Locale.ROOT, " T=%.0f cap=%.0f Leff=%.3f a=(%.2f,%.2f,%.2f) b=(%.2f,%.2f,%.2f) us=%.1f",

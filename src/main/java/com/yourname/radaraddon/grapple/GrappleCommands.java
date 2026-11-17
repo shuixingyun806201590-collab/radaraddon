@@ -144,9 +144,9 @@ public final class GrappleCommands {
 			mainSum += mainUs;
 			physSum += physUs;
 			n++;
-			s.append(String.format(Locale.ROOT, "\n#%d %s A=%d B=%d by=%d L=%.2f d=%.2f v=%.2f T=%.1fkN cap=%.1fkN Leff=%.2f main %.1f/%.1fus phys %.1f/%.1fus",
+			s.append(String.format(Locale.ROOT, "\n#%d %s A=%d B=%d by=%d L=%.2f d=%.2f v=%.2f T=%.1fkN cap=%.1fkN Leff=%.2f main %.1f/%.1f(warm)/%.1fus phys %.1f/%.1fus",
 					t.id, t.kind, t.shipA, t.shipB, t.computeShip, t.length, t.distance, t.speed, r == null ? 0 : r.tension() / 1000.0,
-					r == null ? 0 : r.tcap() / 1000.0, r == null ? 0 : r.effectiveLength(), mainUs, t.mainNsMax / 1000.0, physUs, t.physUsMax));
+					r == null ? 0 : r.tcap() / 1000.0, r == null ? 0 : r.effectiveLength(), mainUs, t.mainNsMaxWarm / 1000.0, t.mainNsMax / 1000.0, physUs, t.physUsMax));
 		}
 		if (n > 0) {
 			s.append(String.format(Locale.ROOT, "\nmean per rope: main %.2f us, physics %.2f us per step; 64 ropes ~ main %.2f ms/tick",

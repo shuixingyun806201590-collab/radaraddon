@@ -430,7 +430,8 @@ def glue_checks(g):
         ("org.valkyrienskies" not in st and "net.minecraft" not in st, "TetherStep stays pure (the simulator runs it)"),
         ("shipAt(" not in gt, "main thread never calls shipAt"),
         ("applyForce" not in gt and "applyForce" not in g["GrappleCommands"], "main thread never applies forces"),
-        ("pointToWorld" not in tick and "(ticks + t.id) % 20 == 0" in tick and "!t.wasFixedA || refresh" in tick,
+        ("pointToWorld" not in tick and "(gameTime + t.id) % 20 == 0" in tick and "!t.wasFixedA || refresh" in tick
+         and "long gameTime = level.getGameTime();" in gt and "ticks++" not in gt,
          "main thread: world points only when an end becomes fixed or every 20 ticks"),
         ("VsPhysics.loadedShipById(level, t.shipA)" in tick and "VsPhysics.loadedShipById(level, t.shipB)" in tick
          and 'remove(t.id, "ship unloaded or missing")' in tick, "ships by cached id; missing / unloaded ship lets go"),

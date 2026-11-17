@@ -27,8 +27,8 @@ public final class GrappleTether {
 	public WheelVec worldA, worldB;
 	public boolean wasFixedA, wasFixedB;
 	public boolean log;
-	/** Main-thread cost (ns) and the physics step's cost (µs) seen in reports: sums, counts, maxima. */
-	public long mainNsSum, mainNsMax, mainCount;
+	/** Main-thread cost (ns) and the physics step's cost (µs) seen in reports: sums, counts, maxima (warm = after the rope's first 20 ticks: class loading / JIT). */
+	public long mainNsSum, mainNsMax, mainNsMaxWarm, mainCount;
 	public double physUsSum, physUsMax;
 	public long physCount, lastReportNanos;
 
