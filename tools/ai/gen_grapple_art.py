@@ -430,12 +430,29 @@ def breech_blockstate():
     return {"variants": v}
 
 
+def fit_uv(el):
+    """Slide each face's UV window back inside 0..16: a part reaching past the block (the cascabel, the crank's handle,
+    the lever) gets an auto UV outside the sprite, and Minecraft then samples the neighbouring sprite in the atlas (a
+    white patch on the cascabel in the game, 11-17). The window keeps its size and direction."""
+    for f in el["faces"].values():
+        u0, v0, u1, v1 = f["uv"]
+        for i, (a, b) in enumerate(((u0, u1), (v0, v1))):
+            lo, hi = min(a, b), max(a, b)
+            shift = -lo if lo < 0 else 16 - hi if hi > 16 else 0
+            if i == 0:
+                u0, u1 = u0 + shift, u1 + shift
+            else:
+                v0, v1 = v0 + shift, v1 + shift
+        f["uv"] = [u0, v0, u1, v1]
+
+
 def models():
     out = {"grapple_barrel": barrel_model(), "grapple_hook": hook_model()}
     for p in range(4):
         out[f"grapple_breech_p{p}"] = breech_model(p)
     for m in out.values():                              # face textures refer to the model's keys as "#key"
         for el in m["elements"]:
+            fit_uv(el)
             for f in el["faces"].values():
                 if not f["texture"].startswith("#"):
                     f["texture"] = "#" + f["texture"]
