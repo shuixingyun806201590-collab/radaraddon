@@ -1,0 +1,14 @@
+{
+  "cbcms_jar": "cbcms-3.0.7.jar",
+  "note": "barrel models and preview textures read from this jar; the textures are blanked in every exported atlas / bbmodel (in game the CBCMS barrel blocks render themselves)",
+  "files_sha256": {
+    "assets/cbcmoreshells/models/block/large_single_cannon_barrel.json": "4d6101004d70f882cd2f9ac31667ff9bdfdd3f595455b7051bde3d84ac9d4bf7",
+    "assets/cbcmoreshells/models/block/large_steel_single_cannon_barrel.json": "d56f15fd0da420972db80517c4026129db401aaf63cdb12ff4f452e22860b578",
+    "assets/cbcmoreshells/models/block/single_cannon_barrel.json": "7654ea2a9ec49149fedd0c9b381e0e9cddf43f0001ae75d397029d4ffb5b76e1",
+    "assets/cbcmoreshells/models/block/steel_single_cannon_barrel.json": "7283909b2f6fbfc64747612b9f109532a5bd8c63c43090e36c9febae7082a313",
+    "assets/cbcmoreshells/models/block/wide_single_cannon_barrel.json": "deeabdc8da6d47eac078c17e28505fb0b964266f284dd3da3303e63994317013",
+    "assets/cbcmoreshells/models/block/wide_steel_single_cannon_barrel.json": "dfccb1cb93af5eda4a9740de7ba5621dc6cd689f4557627f5e5c4521c9d3002e",
+    "assets/cbcmoreshells/textures/block/dual_cannon/steel_dual_cannon_barrel_side.png": "c03f0dda05cbd87732bc97315db51ff4e357147d71f783fd9b2772e27c2cbf02",
+    "assets/cbcmoreshells/textures/block/dual_cannon/steel_dual_cannon_front.png": "005eda2aed173278158762e05940b7995ef76041d4dd5e81483b844a30dd5e00"
+  }
+}

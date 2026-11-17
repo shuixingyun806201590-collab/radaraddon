@@ -1,89 +1,116 @@
 [
   {
     "build": "A",
+    "blocks": 57,
+    "rule_errors": [],
+    "rule_warnings": [],
+    "rotor_to_fixed_min_gap_blocks": [
+      0.038,
+      "receiver@frame:cam_front_31",
+      0.54
+    ],
+    "envelope": {
+      "max_abs_x_y_blocks": 1.5,
+      "rear_z": 3.506,
+      "loader_rear_face_z": 3.5,
+      "rotor_sweep_radius": 1.44
+    },
+    "barrel_min_gap_blocks": 0.207,
+    "gear_mesh": {
+      "ring_gear_teeth": 32,
+      "pinion_teeth": 8,
+      "centre_distance": 1.414,
+      "tip_root_clearance": [
+        0.034,
+        0.024
+      ]
+    },
+    "pinion_tooth_inside_ring_tooth": 0,
+    "pinion_to_ring_tooth_centroid_min": 0.116,
+    "bolt_front_z_at_bottom": -0.36,
+    "bolt_rear_z_max": 2.64,
+    "roller_off_groove_centre_max_blocks": 0.002,
+    "size_blocks": [
+      4.45,
+      3.0,
+      6.01
+    ],
+    "parts": 252
+  },
+  {
+    "build": "B",
+    "blocks": 85,
+    "rule_errors": [],
+    "rule_warnings": [],
+    "rotor_to_fixed_min_gap_blocks": [
+      0.038,
+      "receiver@frame:cam_front_31",
+      0.54
+    ],
+    "envelope": {
+      "max_abs_x_y_blocks": 1.5,
+      "rear_z": 3.506,
+      "loader_rear_face_z": 3.5,
+      "rotor_sweep_radius": 1.442
+    },
+    "barrel_min_gap_blocks": 0.082,
+    "gear_mesh": {
+      "ring_gear_teeth": 32,
+      "pinion_teeth": 8,
+      "centre_distance": 1.414,
+      "tip_root_clearance": [
+        0.034,
+        0.024
+      ]
+    },
+    "pinion_tooth_inside_ring_tooth": 0,
+    "pinion_to_ring_tooth_centroid_min": 0.116,
+    "bolt_front_z_at_bottom": -0.36,
+    "bolt_rear_z_max": 2.64,
+    "roller_off_groove_centre_max_blocks": 0.002,
+    "size_blocks": [
+      4.9,
+      3.0,
+      9.01
+    ],
+    "parts": 351
+  },
+  {
+    "build": "C",
     "blocks": 69,
     "rule_errors": [],
     "rule_warnings": [],
     "rotor_to_fixed_min_gap_blocks": [
-      0.06,
-      "receiver@frame:rear_b",
-      3.42
+      0.038,
+      "receiver@frame:cam_front_31",
+      0.54
     ],
+    "envelope": {
+      "max_abs_x_y_blocks": 1.5,
+      "rear_z": 3.506,
+      "loader_rear_face_z": 3.5,
+      "rotor_sweep_radius": 1.44
+    },
+    "barrel_min_gap_blocks": 0.625,
     "gear_mesh": {
       "ring_gear_teeth": 32,
       "pinion_teeth": 8,
-      "centre_distance": 1.6500000000000001,
+      "centre_distance": 1.414,
       "tip_root_clearance": [
-        0.02,
-        0.02
+        0.034,
+        0.024
       ]
     },
     "pinion_tooth_inside_ring_tooth": 0,
+    "pinion_to_ring_tooth_centroid_min": 0.116,
     "bolt_front_z_at_bottom": -0.36,
+    "bolt_rear_z_max": 2.64,
     "roller_off_groove_centre_max_blocks": 0.002,
     "size_blocks": [
-      5.95,
-      3.18,
-      8.06
+      4.45,
+      3.0,
+      10.01
     ],
-    "parts": 294
-  },
-  {
-    "build": "B",
-    "blocks": 115,
-    "rule_errors": [],
-    "rule_warnings": [],
-    "rotor_to_fixed_min_gap_blocks": [
-      0.06,
-      "receiver@frame:rear_b",
-      3.42
-    ],
-    "gear_mesh": {
-      "ring_gear_teeth": 32,
-      "pinion_teeth": 8,
-      "centre_distance": 1.6500000000000001,
-      "tip_root_clearance": [
-        0.02,
-        0.02
-      ]
-    },
-    "pinion_tooth_inside_ring_tooth": 0,
-    "bolt_front_z_at_bottom": -0.36,
-    "roller_off_groove_centre_max_blocks": 0.002,
-    "size_blocks": [
-      7.0,
-      5.0,
-      11.06
-    ],
-    "parts": 508
-  },
-  {
-    "build": "C",
-    "blocks": 79,
-    "rule_errors": [],
-    "rule_warnings": [],
-    "rotor_to_fixed_min_gap_blocks": [
-      0.06,
-      "receiver@frame:rear_b",
-      3.42
-    ],
-    "gear_mesh": {
-      "ring_gear_teeth": 32,
-      "pinion_teeth": 8,
-      "centre_distance": 1.6500000000000001,
-      "tip_root_clearance": [
-        0.02,
-        0.02
-      ]
-    },
-    "pinion_tooth_inside_ring_tooth": 0,
-    "bolt_front_z_at_bottom": -0.36,
-    "roller_off_groove_centre_max_blocks": 0.001,
-    "size_blocks": [
-      5.95,
-      5.0,
-      12.06
-    ],
-    "parts": 320
+    "parts": 273
   }
 ]
