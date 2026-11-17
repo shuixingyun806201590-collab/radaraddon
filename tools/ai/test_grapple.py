@@ -458,6 +458,62 @@ def glue_checks(g):
     ]
 
 
+BA = {n: (J / p).read_text(encoding="utf-8") for n, p in (
+    ("Hook", "grapple/GrappleHookProjectile.java"), ("Cannons", "grapple/GrappleCannons.java"), ("Breech", "grapple/GrappleBreechBlock.java"),
+    ("BarrelBE", "grapple/GrappleBarrelBlockEntity.java"), ("Material", "grapple/GrappleMaterial.java"), ("Barrel", "grapple/GrappleBarrelBlock.java"),
+    ("Bridge", "cannon/naval/NavalCbcBridge.java"), ("Chunks", "WeaponFlightChunkSupport.java"), ("Tethers", "grapple/GrappleTethers.java"),
+    ("Mod", "RadarAddonMod.java"))}
+RESD = ROOT / "src/main/resources/data/radaraddon"
+
+
+def ba_checks(g):
+    """B-a (card 3.2, B1 source items): (ok, message) pairs."""
+    hook, can, br, mod = g["Hook"], g["Cannons"], g["Breech"], g["Mod"]
+    pen = hook[hook.index("calculateBlockPenetration("):hook.index("onImpactFluid(")]
+    return [
+        ("public InteractionResult onWrenched(" in br and "public InteractionResult onSneakWrenched(" in br and br.count("return InteractionResult.PASS;") >= 2,
+         "B1 wrench does nothing to the breech (no swap, no mechanism handed out)"),
+        ("GrappleCannons.loadable(info.state()) && super.canLoadBlock(info)" in g["BarrelBE"] and "instanceof GrappleHookBlock" in can,
+         "B1 the grapple barrel loads only the hook"),
+        ("GrappleCannons.isHook(block)" in g["Bridge"] and "GrappleCannons.isGrappleBlock(block)" in g["Bridge"],
+         "B1 the hook goes into no CBC cannon (loading rule through the existing bridge, no new mixin)"),
+        ("GrappleCannons.bind(level, poce, cannon, hook)" in g["Bridge"] and "!isGrappleCannon(cannon)" in can,
+         "B1 bound at fire; a hook fired by anything but a grapple cannon is discarded"),
+        ("catch (RuntimeException e)" in can and "e.printStackTrace();" in can and "hook.discard();" in can, "bind logs its own failure with the stack and drops the hook"),
+        ("if (this.level().isClientSide() || this.anchored()) return stop;" in pen and pen.index("isClientSide()") < pen.index("GrappleCannons.anchor("),
+         "B1 hit, anchoring and binding on the server only"),
+        ("OwnShipCbcBridge.transparent(this, cell)" in pen and pen.index("transparent(") < pen.index("GrappleCannons.anchor("), "B1 own ship passed through before anchoring"),
+        ("!this.bound && ++this.serverTicks > 1" in hook and "GrappleCannons.unbound(this);" in hook, "B1 an unbound hook discards itself on its first server tick"),
+        ("GrappleCannons.MISS_RANGE * GrappleCannons.MISS_RANGE" in hook and "MISS_RANGE = 500.0" in can, "B1 a miss beyond 500 blocks"),
+        ('GrappleCannons.miss(this, "into water")' in hook, "B1 water without a ship is a miss (user 11-17)"),
+        ("public boolean shouldBeSaved() {\n\t\treturn false;" in hook and "public boolean canLingerInGround() {\n\t\treturn true;" in hook,
+         "B1 never saved; not dropped after 400 ticks in ground"),
+        ("super.shoot(x, y, z, GrappleCannons.MUZZLE_SPEED, inaccuracy)" in hook and "MUZZLE_SPEED = 20.0F" in can, "B1 muzzle speed 20 blocks/tick from the hook"),
+        ("hook.anchored()" in g["Chunks"] and "instanceof com.yourname.radaraddon.grapple.GrappleHookProjectile hook) return hook.anchored();" in g["Chunks"],
+         "B1 an anchored hook drops its chunk ticket and is not pulled back on unload"),
+        ("GrappleMaterial.get()" in g["Barrel"] and "GrappleMaterial.get()" in br and "GrappleMaterial" not in mod[mod.index("public RadarAddonMod()"):mod.index("public RadarAddonMod()") + 4000],
+         "material first touched in the block suppliers, not the mod constructor"),
+        ('remove(t.id, "the hooked block was knocked out")' in g["Tethers"] and "(gameTime + t.id) % 20 == 0 && blockGone(level, t.hookBlock)" in g["Tethers"],
+         "B1 the hooked block knocked out lets go (polled every 20 ticks)"),
+        ('remove(t.id, "hook gone")' in g["Tethers"] and "GrappleTethers.hookGone(hook.getUUID()" in can and "hook.discard();" in g["Tethers"],
+         "hook gone lets go of the rope; a rope let go loses its hook"),
+        ("GrappleTethers.releaseCannon(cannonId" in can, "B1 one cannon, one rope: firing again lets go of the old one"),
+        ("GrappleTethers.count() + SHOTS.size() >= TetherMath.MAX_TETHERS" in can, "B1 at the limit the hook is discarded with a notice"),
+    ]
+
+
+BA_MUTANTS = [
+    ("Breech", "wrench swaps the breech", "public InteractionResult onWrenched(BlockState state, UseOnContext context) {\n\t\treturn InteractionResult.PASS;", "public InteractionResult onWrenched(BlockState state, UseOnContext context) {\n\t\treturn super.onWrenched(state, context);"),
+    ("BarrelBE", "barrel loads anything", "GrappleCannons.loadable(info.state()) && super.canLoadBlock(info)", "super.canLoadBlock(info)"),
+    ("Hook", "client anchors too", "if (this.level().isClientSide() || this.anchored()) return stop;", "if (this.anchored()) return stop;"),
+    ("Hook", "unbound hook flies", "if (!this.bound && ++this.serverTicks > 1) {", "if (false) {"),
+    ("Hook", "hook saved", "public boolean shouldBeSaved() {\n\t\treturn false;", "public boolean shouldBeSaved() {\n\t\treturn true;"),
+    ("Cannons", "any cannon binds", "!isGrappleCannon(cannon)", "false"),
+    ("Chunks", "anchored hook keeps its ticket", "instanceof com.yourname.radaraddon.grapple.GrappleHookProjectile hook) return hook.anchored();", "instanceof com.yourname.radaraddon.grapple.GrappleHookProjectile hook) return false;"),
+    ("Cannons", "two ropes per cannon", "GrappleTethers.releaseCannon(cannonId", "java.util.Objects.requireNonNull(cannonId"),
+]
+
+
 GLUE_MUTANTS = [
     ("VsTetherInducer", "static ship applies reactions", "if (isStatic || body == null) return;", "if (body == null) return;"),
     ("VsTetherInducer", "no idle early exit", "if (!TetherRegistry.active(id, now)) return;", ""),
@@ -519,6 +575,19 @@ def main():
         m = dict(GLUE)
         m[file] = GLUE[file].replace(a, b)
         check(not all(ok_ for ok_, _ in glue_checks(m)), "glue mutant caught: " + name)
+    for ok_, msg in ba_checks(BA):
+        check(ok_, "B-a " + msg)
+    for file, name, a, b in BA_MUTANTS:
+        check(BA[file].count(a) >= 1, "B-a mutant site present: " + name)
+        m = dict(BA)
+        m[file] = BA[file].replace(a, b)
+        check(not all(ok_ for ok_, _ in ba_checks(m)), "B-a mutant caught: " + name)
+    import json as _json
+    props = _json.loads((RESD / "munition_properties/projectiles/grapple_hook.json").read_text(encoding="utf-8"))
+    check(props["added_charge_power"] == 4 and props["deflection"] == 0.0 and props["can_squib"] is False and props["entity_damage"] == 0.0,
+          "B-a hook properties: a small bang (4), no skipping off water (deflection 0), no squib, no damage")
+    tag = _json.loads((RESD / "tags/entity_types/chunkload_weapons.json").read_text(encoding="utf-8"))
+    check("radaraddon:grapple_hook" in tag["values"], "B-a the flying hook takes async chunk tickets (chunkload_weapons)")
     base = subprocess.run(["git", "-C", str(ROOT), "diff", "--stat", "e3d5b6e46", "--"] + ["src/main/java/com/yourname/radaraddon/" + f for f in PINNED],
                           capture_output=True, text=True)
     check(base.returncode == 0 and base.stdout.strip() == "", "A2 pinned crane classes, VsDeckInducer, DeckRegistry and CraneRopeMath untouched since the baseline")

@@ -71,6 +71,7 @@ public final class RadarAddonCreativeTabs {
 	private static void fillShip(CreativeModeTab.Output out, Set<Item> seen) {
 		add(out, seen,
 				RadarAddonMod.NAVAL_CANNON_BARREL_ITEM, RadarAddonMod.NAVAL_BUILT_UP_BARREL_ITEM,
+				RadarAddonMod.GRAPPLE_BARREL_ITEM, RadarAddonMod.GRAPPLE_BREECH_ITEM,
 				RadarAddonMod.NAVAL_BUILT_UP_CHAMBER_ITEM, RadarAddonMod.NAVAL_SCREW_BREECH_ITEM,
 				RadarAddonMod.LOYAL_WINGMAN_RACK_ITEM, RadarAddonMod.DRONE_STATION_ITEM,
 				RadarAddonMod.BALLISTIC_ASSIST_ITEM, RadarAddonMod.NAVAL_FIRE_COMPUTER_ITEM,
@@ -186,7 +187,7 @@ public final class RadarAddonCreativeTabs {
 		add(out, seen,
 				RadarAddonMod.NAVAL_AP_SHELL_ITEM, RadarAddonMod.NAVAL_HE_SHELL_ITEM,
 				RadarAddonMod.NAVAL_NUKE_SHELL_ITEM, RadarAddonMod.NAVAL_LANDING_POD_ITEM,
-				RadarAddonMod.NAVAL_AP_SHOT_ITEM, RadarAddonMod.NAVAL_POWDER_CHARGE_ITEM,
+				RadarAddonMod.NAVAL_AP_SHOT_ITEM, RadarAddonMod.NAVAL_POWDER_CHARGE_ITEM, RadarAddonMod.GRAPPLE_HOOK_ITEM,
 				RadarAddonMod.GUIDED_SHELL_ITEM, RadarAddonMod.CANNON_MISSILE_ITEM,
 				RadarAddonMod.CLUSTER_MUNITION_ITEM, RadarAddonMod.EMP_ITEM, RadarAddonMod.GAS_SHELL_ITEM,
 				RadarAddonMod.ILLUMINATION_SHELL_ITEM, RadarAddonMod.RAP_ITEM,

@@ -1,7 +1,11 @@
 package com.yourname.radaraddon.grapple;
 
 import com.yourname.radaraddon.vehicle.wheel.WheelVec;
+import java.util.UUID;
 import javax.annotation.Nullable;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * GRP-1: one grapple rope as the server's main thread keeps it (main thread only, never saved - ropes do not outlive a
@@ -13,7 +17,8 @@ public final class GrappleTether {
 	public final long id;
 	public final String dimension;
 	public final long shipA;
-	public final WheelVec localA;
+	/** Cannon end: re-read from the cannon's muzzle every tick for a cannon rope (the gun aims). */
+	public WheelVec localA;
 	public final long shipB;
 	public final WheelVec localB;
 	public final String kind;
@@ -31,6 +36,23 @@ public final class GrappleTether {
 	public long mainNsSum, mainNsMax, mainNsMaxWarm, mainCount, mainOver200us;
 	public double physUsSum, physUsMax;
 	public long physCount, lastReportNanos;
+	/** Cannon rope (B-a): the cannon entity, its muzzle in its own frame, the hook entity, the block it struck, its level. */
+	@Nullable
+	public UUID cannonUuid, hookUuid;
+	@Nullable
+	public Vec3 muzzleLocal;
+	@Nullable
+	public BlockPos hookBlock;
+	@Nullable
+	public ServerLevel level;
+
+	void attachCannon(UUID cannon, Vec3 muzzle, UUID hook, BlockPos block, ServerLevel lvl) {
+		this.cannonUuid = cannon;
+		this.muzzleLocal = muzzle;
+		this.hookUuid = hook;
+		this.hookBlock = block;
+		this.level = lvl;
+	}
 
 	public GrappleTether(long id, String dimension, long shipA, WheelVec localA, long shipB, WheelVec localB, double length,
 			double tmax, String kind) {

@@ -2746,5 +2746,13 @@
   "crew.radaraddon.board_failed": "%s failed to board",
   "crew.radaraddon.seat_taken": "Seat taken",
   "crew.radaraddon.seat_taken_taov": "A TAOV crew member sits here: use the NPC tool",
-  "crew.radaraddon.taov_aboard": "TAOV crew aboard: %s sent, %s too far"
+  "crew.radaraddon.taov_aboard": "TAOV crew aboard: %s sent, %s too far",
+  "block.radaraddon.grapple_barrel": "Grapple Cannon Barrel",
+  "block.radaraddon.grapple_breech": "Grapple Winch Breech",
+  "block.radaraddon.grapple_hook": "Grapple Hook Shell",
+  "entity.radaraddon.grapple_hook": "Grapple Hook",
+  "message.radaraddon.grapple.power": "Pull level %s: %s kN",
+  "message.radaraddon.grapple.not_grapple": "Only a grapple cannon can fire a grapple hook - the hook is lost",
+  "message.radaraddon.grapple.limit": "Too many grapple ropes on this server (64) - the hook is lost",
+  "message.radaraddon.grapple.refused": "The rope did not hold: %s"
 }

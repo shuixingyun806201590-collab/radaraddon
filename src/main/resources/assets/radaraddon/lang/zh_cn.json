@@ -2808,5 +2808,13 @@
   "crew.radaraddon.board_failed": "%s 上车失败",
   "crew.radaraddon.seat_taken": "座位上有人",
   "crew.radaraddon.seat_taken_taov": "座位上是 TAOV 乘员，用 NPC 工具调动它",
-  "crew.radaraddon.taov_aboard": "TAOV 乘员上车：派出 %s 人，太远 %s 人"
+  "crew.radaraddon.taov_aboard": "TAOV 乘员上车：派出 %s 人，太远 %s 人",
+  "block.radaraddon.grapple_barrel": "钩锁炮窄炮管",
+  "block.radaraddon.grapple_breech": "钩锁炮绞盘炮闩",
+  "block.radaraddon.grapple_hook": "钩锁炮钩弹",
+  "entity.radaraddon.grapple_hook": "钩锁钩头",
+  "message.radaraddon.grapple.power": "拉力档位 %s：%s kN",
+  "message.radaraddon.grapple.not_grapple": "只有钩锁炮能打钩弹，钩头丢失",
+  "message.radaraddon.grapple.limit": "全服钩锁绳已达上限（64 根），钩头丢失",
+  "message.radaraddon.grapple.refused": "绳没挂上：%s"
 }

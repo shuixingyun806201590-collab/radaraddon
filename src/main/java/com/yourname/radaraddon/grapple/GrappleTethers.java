@@ -16,8 +16,12 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicLong;
 import javax.annotation.Nullable;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
+import rbasamoyai.createbigcannons.cannon_control.contraption.PitchOrientedContraptionEntity;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -93,13 +97,31 @@ public final class GrappleTethers {
 		return null;
 	}
 
-	/** Lets go of a rope (the winch and the physics forget it at once). */
+	/** Lets go of a rope (the winch and the physics forget it at once); a cannon rope's hook is lost with it. */
 	public static boolean remove(long id, String reason) {
 		GrappleTether t = TETHERS.remove(id);
 		if (t == null) return false;
 		TetherRegistry.forgetRope(id);
+		if (t.hookUuid != null && t.level != null) {
+			Entity hook = t.level.getEntity(t.hookUuid);
+			if (hook != null && hook.isAlive()) hook.discard();
+		}
 		System.out.println("[RadarGrapple] rope " + id + " (" + t.kind + ") let go: " + reason);
 		return true;
+	}
+
+	/** The cannon fired again (one cannon, one rope) or was released. */
+	public static void releaseCannon(java.util.UUID cannon, String reason) {
+		for (GrappleTether t : new ArrayList<>(TETHERS.values())) {
+			if (cannon.equals(t.cannonUuid)) remove(t.id, reason);
+		}
+	}
+
+	/** The hook entity of a rope left the world. */
+	public static void hookGone(java.util.UUID hook, String reason) {
+		for (GrappleTether t : new ArrayList<>(TETHERS.values())) {
+			if (hook.equals(t.hookUuid)) remove(t.id, reason);
+		}
 	}
 
 	public static int clear(String reason) {
@@ -140,6 +162,26 @@ public final class GrappleTethers {
 
 	private static void tick(ServerLevel level, GrappleTether t, long now, long gameTime, Map<Long, Integer> ropesOn) {
 		long t0 = System.nanoTime();
+		Entity hook = null;
+		if (t.cannonUuid != null) {
+			// cannon rope: the cannon end follows the aimed muzzle; cannon or hook gone, or the struck block knocked out, lets go
+			Entity cannon = level.getEntity(t.cannonUuid);
+			if (!(cannon instanceof PitchOrientedContraptionEntity poce) || !cannon.isAlive() || t.muzzleLocal == null) {
+				remove(t.id, "cannon removed, disassembled or unloaded");
+				return;
+			}
+			hook = t.hookUuid == null ? null : level.getEntity(t.hookUuid);
+			if (hook == null || !hook.isAlive()) {
+				remove(t.id, "hook gone");
+				return;
+			}
+			if ((gameTime + t.id) % 20 == 0 && blockGone(level, t.hookBlock)) {
+				remove(t.id, "the hooked block was knocked out");
+				return;
+			}
+			Vec3 m = poce.toGlobalVector(t.muzzleLocal, 1.0F);
+			t.localA = new WheelVec(m.x, m.y, m.z);
+		}
 		Object sa = t.shipA > 0 ? VsPhysics.loadedShipById(level, t.shipA) : null;
 		Object sb = t.shipB > 0 ? VsPhysics.loadedShipById(level, t.shipB) : null;
 		if ((t.shipA > 0 && sa == null) || (t.shipB > 0 && sb == null)) {
@@ -215,6 +257,7 @@ public final class GrappleTethers {
 			VsPhysics.tetherController(sb);
 			TetherRegistry.touch(t.shipB, now);
 		}
+		if (hook != null) placeHook(t, hook, fixedA, fixedB);
 		long ns = System.nanoTime() - t0;
 		t.mainNsSum += ns;
 		t.mainNsMax = Math.max(t.mainNsMax, ns);
@@ -224,6 +267,27 @@ public final class GrappleTethers {
 		}
 		t.mainCount++;
 		if (t.log) log(t, rep, sa, sb, gameTime);
+	}
+
+	/** The struck block became air or lost its collision box (only read in a loaded chunk; an unloaded one is the ship / chunk rule's). */
+	static boolean blockGone(ServerLevel level, @Nullable BlockPos p) {
+		if (p == null || level.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4) == null) return false;
+		BlockState s = level.getBlockState(p);
+		return s.isAir() || s.getCollisionShape(level, p).isEmpty();
+	}
+
+	/** The anchored hook sits where the physics last put its end (no transform call per tick); a world-anchored hook stays put. */
+	private static void placeHook(GrappleTether t, Entity hook, boolean fixedA, boolean fixedB) {
+		Vec3 at = null;
+		TetherReport r = TetherRegistry.reportOf(t.id);
+		if (t.shipB <= 0) {
+			at = new Vec3(t.localB.x, t.localB.y, t.localB.z);
+		} else if (r != null) {
+			at = t.computeShip == t.shipB ? new Vec3(r.ax(), r.ay(), r.az()) : new Vec3(r.bx(), r.by(), r.bz());
+		} else if (t.worldB != null) {
+			at = new Vec3(t.worldB.x, t.worldB.y, t.worldB.z);
+		}
+		if (at != null && Double.isFinite(at.x + at.y + at.z)) hook.setPos(at.x, at.y, at.z);
 	}
 
 	/** World point of an end: the point itself on the ground, else the ship's simulation transform (4 reflective calls - not per tick). */
@@ -264,6 +328,7 @@ public final class GrappleTethers {
 	@SubscribeEvent
 	public static void onServerStopped(ServerStoppedEvent e) {
 		TETHERS.clear();
+		GrappleCannons.clear();
 		GONE.clear();
 		TetherRegistry.clear();
 	}

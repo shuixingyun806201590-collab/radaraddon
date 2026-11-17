@@ -228,6 +228,23 @@ def hook_model():
                   "tip": "radaraddon:block/grapple_tip"}, e, "GRP-1 grapple hook shell, four claws (tools/ai/gen_grapple_art.py)")
 
 
+# models are drawn along +y (the muzzle / flight direction); CBC blocks face along FACING (as naval_cannon_barrel.json)
+ROT = {"up": {}, "down": {"x": 180}, "north": {"x": 90}, "south": {"x": 90, "y": 180}, "east": {"x": 90, "y": 90},
+       "west": {"x": 90, "y": 270}}
+
+
+def blockstate(name, model_for):
+    return {"variants": {f"facing={f}": {"model": "radaraddon:block/" + model_for(f), **r} for f, r in ROT.items()}}
+
+
+def breech_blockstate():
+    v = {}
+    for f, r in ROT.items():
+        for p in range(4):
+            v[f"facing={f},power={p}"] = {"model": f"radaraddon:block/grapple_breech_p{p}", **r}
+    return {"variants": v}
+
+
 def models():
     out = {"grapple_barrel": barrel_model(), "grapple_hook": hook_model()}
     for p in range(4):
@@ -252,6 +269,13 @@ def main():
     for name, m in models().items():
         Z.fix_data(m)
         (mod_dir / "block" / f"{name}.json").write_text(json.dumps(m, indent=2) + "\n", encoding="utf-8")
+    if not preview:
+        bs = base / "blockstates"
+        for name, model_for in (("grapple_barrel", lambda f: "grapple_barrel"), ("grapple_hook", lambda f: "grapple_hook")):
+            (bs / f"{name}.json").write_text(json.dumps(blockstate(name, model_for), indent=2) + "\n", encoding="utf-8")
+        (bs / "grapple_breech.json").write_text(json.dumps(breech_blockstate(), indent=2) + "\n", encoding="utf-8")
+        for item, parent in (("grapple_barrel", "grapple_barrel"), ("grapple_breech", "grapple_breech_p1"), ("grapple_hook", "grapple_hook")):
+            (mod_dir / "item" / f"{item}.json").write_text(json.dumps({"parent": "radaraddon:block/" + parent}, indent=2) + "\n", encoding="utf-8")
     print("grapple art written to", base, "(preview only)" if preview else "")
 
 

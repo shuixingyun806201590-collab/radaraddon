@@ -56,6 +56,10 @@ public final class NavalCbcBridge {
 			MountedBigCannonContraption cannon, @Nullable Entity projectile, float requested) {
 		// TC-2 rule 1: remember which ship fired our shell, so its own hull is transparent to it.
 		com.yourname.radaraddon.munitions.OwnShipCbcBridge.stampLaunch(level, poce, projectile);
+		// GRP-1: a grapple hook is bound to its cannon here, before it enters the world (bind never throws)
+		if (projectile instanceof com.yourname.radaraddon.grapple.GrappleHookProjectile hook) {
+			com.yourname.radaraddon.grapple.GrappleCannons.bind(level, poce, cannon, hook);
+		}
 		NavalCannonFireFx.onProjectileShot(level, poce, cannon, projectile, requested);
 		if (poce != null && NavalCannonIds.isNavalContraption(cannon)) {
 			NavalHullOps.checkLegacy(level, cannon, poce.blockPosition());
@@ -76,12 +80,18 @@ public final class NavalCbcBridge {
 
 	// ---- MixinBigCannonNavalMunition
 
+	/** Restricted munitions: the naval ones, and the grapple hook (GRP-1: it goes into no CBC cannon). */
 	public static boolean isNavalMunition(@Nullable Block block) {
-		return NavalCannonIds.isNavalMunition(block);
+		return NavalCannonIds.isNavalMunition(block) || com.yourname.radaraddon.grapple.GrappleCannons.isHook(block);
 	}
 
+	/**
+	 * Hosts that may take a restricted munition: naval tubes and breeches, and the grapple barrel / breech (whose own
+	 * block entity then takes only the hook). Only for this loading rule - not NavalCannonIds.isNavalBlock, which other
+	 * naval rules (safe powder, effects, the 3x3 hull) read.
+	 */
 	public static boolean isNavalBlock(@Nullable Block block) {
-		return NavalCannonIds.isNavalBlock(block);
+		return NavalCannonIds.isNavalBlock(block) || com.yourname.radaraddon.grapple.GrappleCannons.isGrappleBlock(block);
 	}
 
 	// ---- MixinCannonBehaviorNavalJoin

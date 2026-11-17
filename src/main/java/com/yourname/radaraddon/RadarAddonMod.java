@@ -453,6 +453,57 @@ public class RadarAddonMod {
          return type;
       }
    );
+   // GRP-1 grapple cannon (docs/ai/tasks/2026-11-17-grp1-grapple-cannon.md 3.2): its own CBC material, block entity
+   // types in the box pattern, the hook shell; GrappleMaterial is first touched in these suppliers (review r1 item 21).
+   public static final RegistryObject<Block> GRAPPLE_BARREL_BLOCK = BLOCKS.register(
+      "grapple_barrel", () -> new com.yourname.radaraddon.grapple.GrappleBarrelBlock(
+            Properties.of().mapColor(MapColor.METAL).strength(5.0F, 6.0F).sound(SoundType.NETHERITE_BLOCK).noOcclusion())
+   );
+   public static final RegistryObject<Item> GRAPPLE_BARREL_ITEM = ITEMS.register(
+      "grapple_barrel", () -> new BigCannonBlockItem<>((com.yourname.radaraddon.grapple.GrappleBarrelBlock) GRAPPLE_BARREL_BLOCK.get(), new Item.Properties())
+   );
+   public static final RegistryObject<Block> GRAPPLE_BREECH_BLOCK = BLOCKS.register(
+      "grapple_breech", () -> new com.yourname.radaraddon.grapple.GrappleBreechBlock(
+            Properties.of().mapColor(MapColor.METAL).strength(5.0F, 6.0F).sound(SoundType.NETHERITE_BLOCK).noOcclusion())
+   );
+   public static final RegistryObject<Item> GRAPPLE_BREECH_ITEM = ITEMS.register(
+      "grapple_breech", () -> new BigCannonBlockItem<>((com.yourname.radaraddon.grapple.GrappleBreechBlock) GRAPPLE_BREECH_BLOCK.get(), new Item.Properties())
+   );
+   public static final RegistryObject<BlockEntityType<BigCannonBlockEntity>> GRAPPLE_BARREL_BE = BLOCK_ENTITIES.register(
+      "grapple_barrel",
+      () -> {
+         BlockEntityType<BigCannonBlockEntity>[] box = new BlockEntityType[1];
+         BlockEntityType<BigCannonBlockEntity> type = BlockEntityType.Builder.<BigCannonBlockEntity>of(
+               (pos, state) -> new com.yourname.radaraddon.grapple.GrappleBarrelBlockEntity(box[0], pos, state),
+               GRAPPLE_BARREL_BLOCK.get()).build(null);
+         box[0] = type;
+         return type;
+      }
+   );
+   public static final RegistryObject<BlockEntityType<rbasamoyai.createbigcannons.cannons.big_cannons.breeches.quickfiring_breech.QuickfiringBreechBlockEntity>> GRAPPLE_BREECH_BE = BLOCK_ENTITIES.register(
+      "grapple_breech",
+      () -> {
+         BlockEntityType<rbasamoyai.createbigcannons.cannons.big_cannons.breeches.quickfiring_breech.QuickfiringBreechBlockEntity>[] box = new BlockEntityType[1];
+         BlockEntityType<rbasamoyai.createbigcannons.cannons.big_cannons.breeches.quickfiring_breech.QuickfiringBreechBlockEntity> type =
+               BlockEntityType.Builder.<rbasamoyai.createbigcannons.cannons.big_cannons.breeches.quickfiring_breech.QuickfiringBreechBlockEntity>of(
+               (pos, state) -> new com.yourname.radaraddon.grapple.GrappleBreechBlockEntity(box[0], pos, state),
+               GRAPPLE_BREECH_BLOCK.get()).build(null);
+         box[0] = type;
+         return type;
+      }
+   );
+   public static final RegistryObject<Block> GRAPPLE_HOOK_BLOCK = BLOCKS.register(
+      "grapple_hook", () -> new com.yourname.radaraddon.grapple.GrappleHookBlock(
+            Properties.of().mapColor(MapColor.COLOR_GRAY).strength(2.0F).sound(SoundType.METAL).noOcclusion())
+   );
+   public static final RegistryObject<Item> GRAPPLE_HOOK_ITEM = ITEMS.register(
+      "grapple_hook", () -> new ProjectileBlockItem(GRAPPLE_HOOK_BLOCK.get(), new Item.Properties())
+   );
+   public static final RegistryObject<EntityType<com.yourname.radaraddon.grapple.GrappleHookProjectile>> GRAPPLE_HOOK_ENTITY = ENTITIES.register(
+      "grapple_hook",
+      () -> Builder.of(com.yourname.radaraddon.grapple.GrappleHookProjectile::new, MobCategory.MISC).sized(0.6F, 0.6F).fireImmune()
+            .updateInterval(1).clientTrackingRange(32).build("grapple_hook")
+   );
    public static final RegistryObject<Block> NAVAL_AP_SHELL_BLOCK = BLOCKS.register(
       "naval_ap_shell", () -> new NavalApShellBlock(Properties.of().mapColor(MapColor.COLOR_GRAY).strength(2.0F).sound(SoundType.METAL))
    );
@@ -2440,6 +2491,9 @@ public class RadarAddonMod {
                   );
                   MunitionPropertiesHandler.registerProjectileHandler(
                      (EntityType)NAVAL_LANDING_POD_ENTITY.get(), CBCMunitionPropertiesHandlers.INERT_BIG_CANNON_PROJECTILE
+                  );
+                  MunitionPropertiesHandler.registerProjectileHandler(
+                     (EntityType)GRAPPLE_HOOK_ENTITY.get(), CBCMunitionPropertiesHandlers.INERT_BIG_CANNON_PROJECTILE
                   );
                   MunitionPropertiesHandler.registerBlockPropellantHandler(
                      NAVAL_POWDER_CHARGE_BLOCK.get(), CBCMunitionPropertiesHandlers.POWDER_CHARGE

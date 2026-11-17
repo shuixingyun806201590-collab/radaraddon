@@ -103,6 +103,11 @@ public final class WeaponFlightChunkSupport {
             if (event.getLevel() instanceof ServerLevel sl) forget(sl, id);
             return;
         }
+        // GRP-1: an anchored grapple hook keeps no ticket and is not pulled back when its chunk unloads (unloaded = the rope breaks)
+        if (e instanceof com.yourname.radaraddon.grapple.GrappleHookProjectile hook && hook.anchored()) {
+            if (event.getLevel() instanceof ServerLevel sl) forget(sl, id);
+            return;
+        }
         WeaponFlightTrack t = TRACKS.get(id);
         boolean ours = t != null || isChunkloadWeapon(e);
         if (!ours) return;
@@ -359,6 +364,7 @@ public final class WeaponFlightChunkSupport {
 
     private static boolean isStuck(Entity e) {
         if (e == null) return true;
+        if (e instanceof com.yourname.radaraddon.grapple.GrappleHookProjectile hook) return hook.anchored();   // GRP-1: anchored = done flying
         if (BombDropSafe.blockDetonation(e) || BombDropSafe.shouldBlockDiscard(e)) return false;
         String n = e.getClass().getName().toLowerCase();
         if (n.contains("nuclear") || n.contains("nuke")
