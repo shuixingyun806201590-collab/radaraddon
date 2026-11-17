@@ -110,6 +110,7 @@ public final class CrewEvents {
     @SubscribeEvent
     public static void onStopping(ServerStoppingEvent e) {
         CrewRoutes.clear(e.getServer());                        // before the save: physics back on (R8)
+        CrewDrills.clear();
         CrewSeatIndex.clear();
         CrewSeatTicker.clear();
         CrewPlayerRescue.clear();

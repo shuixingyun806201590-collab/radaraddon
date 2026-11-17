@@ -73,6 +73,28 @@ public class CrewBoardGoal extends Goal {
             o.approachFound = o.approach != null;
             o.nextApproach = now + 20;
         }
+        // CREW-P1b 3.6: the line in front of the vehicle ("К машине!" before mounting, after getting out)
+        boolean inForm = o.state == CrewBoardState.FORM_IN || o.state == CrewBoardState.FORM_OUT;
+        boolean atSlot = false, groupReady = false;
+        if (inForm) {
+            Vec3 slot = CrewDrills.slot(level, o.seat, o.formK, o.formN);
+            o.approach = slot;
+            o.approachFound = slot != null;
+            if (slot == null || me == null) atSlot = true;
+            else {
+                atSlot = Math.hypot(slot.x - me.x, slot.z - me.z) <= CrewRules.FORM_ARRIVE && Math.abs(slot.y - me.y) <= 1.5;
+                double d = me.distanceTo(slot);
+                if (!o.formArrived && d < o.best - 0.5) {
+                    o.best = d;
+                    o.lastProgress = now;
+                }
+            }
+            if (atSlot && !o.formArrived) {
+                o.formArrived = true;
+                o.lastProgress = now;                                 // the hold counts from here
+            }
+            if (o.state == CrewBoardState.FORM_IN) groupReady = CrewDrills.groupReady(level, o.seat);
+        }
         Vec3 seatW = CrewSeats.blockWorld(level, o.seat);
         double horiz = Double.NaN, height = Double.NaN;
         if (me != null && o.approach != null) {
@@ -98,27 +120,34 @@ public class CrewBoardGoal extends Goal {
         boolean onRoute = o.state == CrewBoardState.ROUTE || o.state == CrewBoardState.EXIT;
         if (onRoute) o.since = now;                                   // a live run is never purged; its own stuck rule ends it
         boolean mine = o.exit || CrewBoarding.reservationMine(level, o, mob.getUUID());
+        if (run != null) o.onHull = run.onHull();
+        else if (!onRoute) o.onHull = false;
         CrewBoardIn in = new CrewBoardIn(now, o.since, horiz, height, toSeat, CrewBoarding.vehicleSpeed(level, o.seat),
                 mine, ownerOk(level), owner != null && CrewFollowGoal.onShip(owner),
                 o.exit || CrewBoarding.seatLoaded(level, o.seat), mob.isAlive(), o.approachFound, seatFree,
                 onRoute && run != null ? run.lastProgress() : o.lastProgress, run != null && run.queued(),
                 Math.max(o.replans, run == null ? 0 : run.replans),
-                onRoute ? run != null : run != null && atStation, run != null && run.onHull(), run != null && run.atGoal(),
-                run != null);
+                onRoute ? run != null : run != null && atStation, o.onHull, run != null && run.atGoal(),
+                run != null, atSlot, groupReady);
         int before = o.state;
         CrewBoardOut out = CrewBoardState.step(o.state, in);
         if (out.restartClock()) o.since = now;
         // R6: a reservation that is making progress is renewed
-        if (!o.exit && (before == CrewBoardState.WALK || before == CrewBoardState.ROUTE) && CrewRules.renewDue(now, o.lastRenew) && mine) {
+        if (!o.exit && (before == CrewBoardState.WALK || before == CrewBoardState.ROUTE || before == CrewBoardState.FORM_IN)
+                && CrewRules.renewDue(now, o.lastRenew) && mine) {
             CrewSeatBlockEntity be = CrewSeats.seatBe(level, o.seat);
             if (be != null) be.reserve(mob.getUUID(), now + CrewRules.RESERVATION_TICKS);
             o.lastRenew = now;
         }
         switch (out.action()) {
             case CrewBoardState.A_MOVE -> {
-                if (now >= o.nextPath && o.approach != null) {
-                    moveTowards(level, o, run, me);
-                    o.nextPath = now + 10;
+                // every tick: the straight last metres steer by MoveControl, which stops unless re-aimed each tick (container
+                // regression 11-17: re-aimed every 10 t, a crew member crept at a tenth of its speed); paths re-planned every 10 t
+                if (o.approach != null) {
+                    boolean repath = now >= o.nextPath;
+                    if (mob instanceof CrewMember m && m.routeAct() == CrewMoves.P_ATTENTION) m.setRouteAct(CrewMoves.P_NONE);
+                    moveTowards(level, o, run, me, repath);
+                    if (repath) o.nextPath = now + 10;
                 }
             }
             case CrewBoardState.A_WAIT_STOP, CrewBoardState.A_WAIT -> mob.getNavigation().stop();
@@ -147,7 +176,7 @@ public class CrewBoardGoal extends Goal {
                 }
             }
             case CrewBoardState.A_FALLBACK -> {
-                CrewRoutes.abort(level, mob, "route lost, the P1 way");
+                CrewRoutes.abort(level, mob, out.state() == CrewBoardState.CLIMB ? "route lost on the vehicle, boarding from here" : "route lost, the P1 way");
                 o.noRoute = true;
             }
             case CrewBoardState.A_SIT -> {
@@ -161,6 +190,29 @@ public class CrewBoardGoal extends Goal {
             }
             case CrewBoardState.A_EXIT_DONE -> {
                 CrewRoutes.abort(level, mob, "out of the vehicle");
+                // 3.6: line up in front of the vehicle (if it has a front), then done
+                if (o.formN > 0 && CrewDrills.slot(level, o.seat, o.formK, o.formN) != null) {
+                    o.state = CrewBoardState.FORM_OUT;
+                    o.since = now;
+                    o.lastProgress = now;
+                    o.best = Double.POSITIVE_INFINITY;
+                    o.formArrived = false;
+                    return;
+                }
+                CrewBoarding.end(level, mob, null);
+                return;
+            }
+            case CrewBoardState.A_ATTENTION -> {
+                mob.getNavigation().stop();
+                float yaw = CrewDrills.yaw(level, o.seat);
+                mob.setYRot(yaw);
+                mob.setYBodyRot(yaw);
+                mob.setYHeadRot(yaw);
+                if (mob instanceof CrewMember m) m.setRouteAct(CrewMoves.P_ATTENTION);
+                if (before == CrewBoardState.FORM_IN) CrewDrills.arrived(level, o.seat, mob.getUUID());
+            }
+            case CrewBoardState.A_FORM_DONE -> {
+                if (mob instanceof CrewMember m) m.setRouteAct(CrewMoves.P_NONE);
                 CrewBoarding.end(level, mob, null);
                 return;
             }
@@ -181,11 +233,20 @@ public class CrewBoardGoal extends Goal {
             CrewSeats.log("%s at the vehicle side for seat %s: %s", mob.getStringUUID(), o.seat.toShortString(),
                     before == CrewBoardState.ROUTE ? "boarding directly (stuck on the hull route, seat within reach)"
                             : !o.approachFound ? "boarding directly (no footing beside the vehicle, seat within reach)"
-                            : horiz <= CrewRules.ARRIVE_HORIZONTAL ? "walked there" : "boarding directly (walk timed out, seat within reach)");
+                            : horiz <= CrewRules.ARRIVE_HORIZONTAL ? "walked there" : "boarding directly (walk timed out or stuck, seat within reach)");
         }
         if (out.state() == CrewBoardState.CLIMB) mob.getNavigation().stop();
+        if (before == CrewBoardState.FORM_IN && out.state() == CrewBoardState.WALK) {      // "По местам!"
+            if (mob instanceof CrewMember m) m.setRouteAct(CrewMoves.P_NONE);
+            o.best = Double.POSITIVE_INFINITY;
+            o.lastProgress = now;
+            o.nextRoute = now;
+            o.formArrived = false;
+            CrewSeats.log("%s: po mestam - mounting seat %s", mob.getStringUUID(), o.seat.toShortString());
+        }
         o.state = out.state() == CrewBoardState.SEATED ? o.state : out.state();
-        if (o.state == CrewBoardState.WALK && o.approach != null) mob.getLookControl().setLookAt(o.approach.x, o.approach.y + 1, o.approach.z);
+        if ((o.state == CrewBoardState.WALK || o.state == CrewBoardState.FORM_IN || o.state == CrewBoardState.FORM_OUT) && o.approach != null
+                && !(out.action() == CrewBoardState.A_ATTENTION)) mob.getLookControl().setLookAt(o.approach.x, o.approach.y + 1, o.approach.z);
     }
 
     /**
@@ -193,29 +254,46 @@ public class CrewBoardGoal extends Goal {
      * pathfinding, then the last few metres straight (vanilla pathfinding does not reach a cell right next to a VS hull,
      * TK-019); without a route: P1's walk to the approach point.
      */
-    private void moveTowards(ServerLevel level, CrewOrder o, @Nullable CrewRouteRun run, @Nullable Vec3 me) {
+    private void moveTowards(ServerLevel level, CrewOrder o, @Nullable CrewRouteRun run, @Nullable Vec3 me, boolean repath) {
         Vec3 goal = o.approach;
-        if (run != null && me != null) {
-            net.minecraft.world.phys.AABB box = CrewRoutes.shipBox(level, run);
+        boolean drill = o.state == CrewBoardState.FORM_IN || o.state == CrewBoardState.FORM_OUT;
+        double speed = run != null || drill ? CrewRules.RUN_SPEED : 1.0;
+        Object hull = drill ? com.yourname.radaraddon.vs2.VsPhysics.shipAt(level, o.seat) : null;
+        net.minecraft.world.phys.AABB box = null;
+        if ((run != null || hull != null) && me != null) {
+            box = run != null ? CrewRoutes.shipBox(level, run) : com.yourname.radaraddon.vs2.VsPhysics.worldBounds(hull);
+            // the body is 0.6 wide: a line that grazes the hull still rubs along it (container truck run 11-17) -> test against the
+            // box grown by half a body; the stations (cell centres 0.5 off the hull face) stay outside it
+            if (box != null) box = box.inflate(0.3, 0, 0.3);
+            if (box != null && box.contains(goal.x, box.minY + 0.1, goal.z)) box = null;
             if (box != null) {
                 double[][] way = com.yourname.radaraddon.hullwalk.HullDetour.around(new double[]{box.minX, box.minY, box.minZ},
                         new double[]{box.maxX, box.maxY, box.maxZ}, com.yourname.radaraddon.para.ParaRules.DETOUR_MARGIN,
                         new double[]{me.x, me.y, me.z}, new double[]{goal.x, goal.y, goal.z});
-                if (way.length > 0) {
-                    Vec3 corner = CrewSeats.stand(level, way[0][0], box.minY, way[0][1]);
+                // the first corner not already reached (standing on a corner, it is the first way point again)
+                for (double[] w : way) {
+                    if (Math.hypot(w[0] - me.x, w[1] - me.z) <= 1.0) continue;
+                    Vec3 corner = CrewSeats.stand(level, w[0], box.minY, w[1]);
                     if (corner != null) goal = corner;
+                    break;
                 }
             }
-            if (goal == o.approach && Math.hypot(goal.x - me.x, goal.z - me.z) < 5) {
+            // near the hull: steer straight (each leg to a corner / the target is clear of the hull by construction; vanilla
+            // pathfinding beside a VS hull is unreliable - TK-019; container drill run 11-17: a crew member stood against the
+            // hull with a path "in progress"); far: vanilla paths for the terrain
+            double nearHull = box == null ? Double.POSITIVE_INFINITY
+                    : Math.hypot(Math.max(0, Math.max(box.minX - me.x, me.x - box.maxX)), Math.max(0, Math.max(box.minZ - me.z, me.z - box.maxZ)));
+            if (nearHull < 12 || goal == o.approach && Math.hypot(goal.x - me.x, goal.z - me.z) < 5) {
                 mob.getNavigation().stop();
-                mob.getMoveControl().setWantedPosition(goal.x, goal.y, goal.z, 1.0);
+                mob.getMoveControl().setWantedPosition(goal.x, goal.y, goal.z, speed);
                 return;
             }
         }
+        if (!repath) return;
         // accuracy 0: walk onto the target block itself. moveTo(x, y, z) paths to within 1 block, which can stop ~1.5 m off an
         // approach point on a block edge (container demo 11-17: 2/3 seated after 10 s, the third 1.49-1.52 m away).
         Path path = mob.getNavigation().createPath(BlockPos.containing(goal), 0);
-        if (path != null) mob.getNavigation().moveTo(path, 1.0);
+        if (path != null) mob.getNavigation().moveTo(path, speed);
     }
 
     /** Ours: the owner is online, in this dimension and alive. TAOV crew: no owner (TAOV has none) -> always true. */

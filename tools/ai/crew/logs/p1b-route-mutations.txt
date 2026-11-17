@@ -13,12 +13,14 @@ KILLED p1b-drop-4
 KILLED p1b-para-walks-roof
 KILLED p1b-crew-seat-needs-headroom
 KILLED p1b-vault-no-headroom
+KILLED p1b-vault-past-hatch
 KILLED p1b-drop-through-hatch
 KILLED p1b-hatch-not-opened
 KILLED p1b-no-hatch-up
 KILLED p1b-door-closes-at-once
 KILLED p1b-door-closes-open-door
 KILLED p1b-exit-keeps-door-open
+KILLED p1b-exit-ignores-passed-doors
 KILLED p1b-last-opener-wins
 KILLED p1b-station-on-hull
 KILLED no-node-budget
@@ -26,4 +28,4 @@ KILLED trapdoor-not-opened
 KILLED spawn-cap-off-by-one
 KILLED detour-long-way
 KILLED no-headroom-on-step
-MUTATIONS killed=28/28
+MUTATIONS killed=30/30

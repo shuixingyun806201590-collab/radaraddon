@@ -26,6 +26,15 @@ KILLED follow-owner-on-ship
 KILLED height-ignored-on-arrival
 KILLED seated-in-wall-hurts
 KILLED threshold-ignores-speed
+KILLED p1b-p1-arrival-with-route
+KILLED p1b-lost-route-walks-off-roof
+KILLED drill-no-wait-for-group
+KILLED drill-stuck-blocks-line
+KILLED drill-out-no-hold
+KILLED drill-commander-left-flank
+KILLED climb-no-pull-phase
+KILLED hatch-no-rim-sit
+KILLED jump-no-arc
 KILLED p1b-queue-counts-as-stuck
 KILLED p1b-walk-never-stuck
 KILLED p1b-route-no-replan-limit
@@ -35,4 +44,4 @@ KILLED p1b-exit-needs-reservation
 KILLED p1b-troop-seat-accepted
 KILLED p1b-no-renew
 KILLED shipyard-reference-accepted
-MUTATIONS killed=37/37
+MUTATIONS killed=46/46

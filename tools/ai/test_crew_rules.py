@@ -19,7 +19,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 PKG = os.path.join(ROOT, "src", "main", "java", "com", "yourname", "radaraddon", "crew")
 REAL = ["CrewRules.java", "CrewApproach.java", "CrewSeatAssign.java", "CrewBoardState.java", "CrewSeatCheck.java",
         "CrewSeatCandidate.java", "CrewSeatVerdict.java", "CrewAssignSeat.java", "CrewAssignCrew.java", "CrewAssignPick.java",
-        "CrewBoardIn.java", "CrewBoardOut.java"]
+        "CrewBoardIn.java", "CrewBoardOut.java", "CrewMoves.java"]
 
 HARNESS = r'''
 import com.yourname.radaraddon.crew.*;
@@ -38,10 +38,14 @@ public class CrewChecks {
   }
   /** P1b: now, speed, lastProgress, queued, replans, routeReady, onHull, atGoal, mine, seatFree; seat 5 m away, approach found */
   static CrewBoardIn rt(long now, double speed, long lastProgress, boolean queued, int replans, boolean ready, boolean onHull, boolean atGoal, boolean mine, boolean free){
-    return new CrewBoardIn(now, 900, 9, 0, 5, speed, mine, true, false, true, true, true, free, lastProgress, queued, replans, ready, onHull, atGoal, ready);
+    return new CrewBoardIn(now, 900, 9, 0, 5, speed, mine, true, false, true, true, true, free, lastProgress, queued, replans, ready, onHull, atGoal, ready, false, false);
+  }
+  /** drill: now, lastProgress, atSlot, groupReady, mine */
+  static CrewBoardIn fm(long now, long lastProgress, boolean atSlot, boolean groupReady, boolean mine){
+    return new CrewBoardIn(now, 900, 9, 0, 5, 0, mine, true, false, true, true, true, true, lastProgress, false, 0, false, false, false, false, atSlot, groupReady);
   }
   static CrewBoardIn rtFar(long now, double speed, long lastProgress, boolean queued, int replans){
-    return new CrewBoardIn(now, 900, 9, 0, 30, speed, true, true, false, true, true, true, true, lastProgress, queued, replans, false, false, false, false);
+    return new CrewBoardIn(now, 900, 9, 0, 30, speed, true, true, false, true, true, true, true, lastProgress, queued, replans, false, false, false, false, false, false);
   }
   static CrewBoardIn walk(long now, double horiz, double toSeat){ return in(now, 0, horiz, 0, toSeat, 0, true, true, false, true, true, true, true); }
 
@@ -274,7 +278,9 @@ public class CrewChecks {
     ok(CrewBoardState.step(CrewBoardState.ROUTE, rt(1000, 3, 1000, false, 0, true, true, false, true, true)).action() == CrewBoardState.A_SIT, "P1b: on the hull and the vehicle drives off -> sit now");
     CrewBoardOut o3 = CrewBoardState.step(CrewBoardState.ROUTE, rt(1000, 3, 1000, false, 0, true, false, false, true, true));
     ok(o3.state() == CrewBoardState.ROUTE && o3.action() == CrewBoardState.A_WAIT, "P1b: still at the station and the vehicle moves -> wait");
-    ok(CrewBoardState.step(CrewBoardState.ROUTE, rt(1000, 0, 1000, false, 0, false, true, false, true, true)).action() == CrewBoardState.A_FALLBACK, "P1b: route lost -> P1 flow");
+    ok(CrewBoardState.step(CrewBoardState.ROUTE, rt(1000, 0, 1000, false, 0, false, false, false, true, true)).state() == CrewBoardState.WALK, "P1b: route lost on the ground -> P1 flow");
+    CrewBoardOut lostUp = CrewBoardState.step(CrewBoardState.ROUTE, rt(1000, 0, 1000, false, 0, false, true, false, true, true));
+    ok(lostUp.state() == CrewBoardState.CLIMB && lostUp.action() == CrewBoardState.A_FALLBACK, "P1b: route lost up on the vehicle -> board from there (no walking off the roof)");
     ok(CrewBoardState.step(CrewBoardState.ROUTE, rt(1000, 0, 950, false, 0, true, true, false, true, true)).action() == CrewBoardState.A_REPLAN, "P1b: ROUTE stuck -> re-plan");
     ok(CrewBoardState.step(CrewBoardState.ROUTE, rt(1000, 0, 950, false, 1, true, true, false, true, true)).state() == CrewBoardState.CLIMB, "P1b: ROUTE stuck again near -> board directly");
     ok(CrewBoardState.step(CrewBoardState.ROUTE, rt(1000, 0, 100, true, 0, true, true, false, true, true)).action() == CrewBoardState.A_WAIT, "P1b: ROUTE queued long -> wait, not stuck (R3)");
@@ -288,10 +294,34 @@ public class CrewChecks {
     ok(CrewBoardState.step(CrewBoardState.EXIT, rt(1000, 0, 950, false, 0, true, true, false, false, true)).action() == CrewBoardState.A_REPLAN, "P1b: EXIT stuck -> re-plan");
     ok(CrewBoardState.step(CrewBoardState.EXIT, rt(1000, 0, 950, false, 1, true, true, false, false, true)).action() == CrewBoardState.A_EXIT_FALLBACK, "P1b: EXIT stuck again -> land the P1 way");
     ok(CrewBoardState.step(CrewBoardState.EXIT, rt(1000, 0, 100, true, 0, true, true, false, false, true)).action() == CrewBoardState.A_WAIT, "P1b: EXIT queued -> wait");
-    CrewBoardIn near = new CrewBoardIn(1000, 900, 1.0, 0, 5, 0, true, true, false, true, true, true, true, 1000, false, 0, false, false, false, true);
+    CrewBoardIn near = new CrewBoardIn(1000, 900, 1.0, 0, 5, 0, true, true, false, true, true, true, true, 1000, false, 0, false, false, false, true, false, false);
     ok(CrewBoardState.step(CrewBoardState.WALK, near).action() == CrewBoardState.A_MOVE, "P1b: a hull route planned -> P1's beside-the-vehicle arrival does not board directly");
-    CrewBoardIn nearP1 = new CrewBoardIn(1000, 900, 1.0, 0, 5, 0, true, true, false, true, true, true, true, 1000, false, 0, false, false, false, false);
+    CrewBoardIn nearP1 = new CrewBoardIn(1000, 900, 1.0, 0, 5, 0, true, true, false, true, true, true, true, 1000, false, 0, false, false, false, false, false, false);
     ok(CrewBoardState.step(CrewBoardState.WALK, nearP1).state() == CrewBoardState.CLIMB, "P1b: no route -> P1 arrival as before");
+    // ---- CREW-P1b 3.6: the drill and the key frames
+    ok(CrewBoardState.step(CrewBoardState.FORM_IN, fm(1000, 1000, false, false, true)).action() == CrewBoardState.A_MOVE, "drill: running to the place in line");
+    ok(CrewBoardState.step(CrewBoardState.FORM_IN, fm(1000, 1000, true, false, true)).action() == CrewBoardState.A_ATTENTION, "drill: in line -> attention, waits for the others");
+    ok(CrewBoardState.step(CrewBoardState.FORM_IN, fm(1000, 950, false, false, true)).action() == CrewBoardState.A_ATTENTION, "drill: stuck on the way to the line -> counts as there");
+    CrewBoardOut go = CrewBoardState.step(CrewBoardState.FORM_IN, fm(1000, 1000, true, true, true));
+    ok(go.state() == CrewBoardState.WALK && go.restartClock(), "drill: 'po mestam' -> mount (walk to the station)");
+    ok(CrewBoardState.step(CrewBoardState.FORM_IN, fm(1000, 1000, true, false, false)).action() == CrewBoardState.A_RELEASE, "drill: reservation lost in line -> release");
+    ok(CrewBoardState.step(CrewBoardState.FORM_OUT, fm(1000, 980, true, false, false)).action() == CrewBoardState.A_ATTENTION, "drill out: in line, attention (20 t)");
+    ok(CrewBoardState.step(CrewBoardState.FORM_OUT, fm(1000, 960, true, false, false)).action() == CrewBoardState.A_FORM_DONE, "drill out: 40 t at attention -> done");
+    ok(CrewBoardState.step(CrewBoardState.FORM_OUT, fm(1000, 950, false, false, false)).action() == CrewBoardState.A_FORM_DONE, "drill out: stuck on the way -> done");
+    ok(CrewBoardState.step(CrewBoardState.FORM_OUT, fm(1000, 1000, false, false, false)).action() == CrewBoardState.A_MOVE, "drill out: running to the line");
+    ok(near(CrewRules.formOffset(0, 3), 1.1) && near(CrewRules.formOffset(2, 3), -1.1) && near(CrewRules.formOffset(0, 1), 0), "drill: places 1.1 m apart, commander on the right flank");
+    double[] c0 = CrewMoves.frame(CrewMoves.CLIMB, 0, 3), c1 = CrewMoves.frame(CrewMoves.CLIMB, 1, 3), cm = CrewMoves.frame(CrewMoves.CLIMB, 0.5, 3);
+    ok(near(c0[0], 0) && near(c0[1], 0) && c0[2] == CrewMoves.P_REACH, "climb starts at the foot, hands up on the rails");
+    ok(near(c1[0], 1) && near(c1[1], 3) && c1[2] == CrewMoves.P_KNEEL, "climb ends on the roof cell, a knee down");
+    ok(cm[1] > 1.5 && cm[1] < 3 && cm[0] < 0.35 && cm[2] == CrewMoves.P_PULL, "climb half way: pulling up, still at the hull side");
+    double[] hd = CrewMoves.frame(CrewMoves.HATCH_DOWN, 0.45, 2), he = CrewMoves.frame(CrewMoves.HATCH_DOWN, 1, 2);
+    ok(near(hd[1], -0.55) && hd[2] == CrewMoves.P_RIM_SIT && near(he[1], -2), "hatch down: sitting on the rim, then all the way in");
+    double[] hu = CrewMoves.frame(CrewMoves.HATCH_UP, 0.35, 2), hs = CrewMoves.frame(CrewMoves.HATCH_UP, 0.65, 2), hz = CrewMoves.frame(CrewMoves.HATCH_UP, 1, 2);
+    ok(near(hu[1], 1) && hu[2] == CrewMoves.P_RIM_PUSH && near(hs[1], 1.55) && hs[2] == CrewMoves.P_RIM_SIT && near(hz[1], 2), "hatch up: shoulders out, on the rim, out");
+    double[] jp = CrewMoves.frame(CrewMoves.JUMP_DOWN, 0.45, 3), jl = CrewMoves.frame(CrewMoves.JUMP_DOWN, 1, 3);
+    ok(jp[1] > 0 && jp[2] == CrewMoves.P_JUMP && near(jl[1], -3) && near(jl[0], 1) && jl[2] == CrewMoves.P_KNEEL, "jump down: up and out, land crouched");
+    ok(CrewMoves.ticks(CrewMoves.CLIMB, 3) == 23 && CrewMoves.ticks(CrewMoves.HATCH_DOWN, 2) == 20, "move lengths");
+
     ok(CrewRules.crewSeatBlock("radaraddon:crew_seat_driver") && CrewRules.crewSeatBlock("radaraddon:crew_seat_gunner") && CrewRules.crewSeatBlock("radaraddon:crew_seat_commander"), "P1b: the three crew seats count (R15)");
     ok(!CrewRules.crewSeatBlock("radaraddon:troop_seat") && !CrewRules.crewSeatBlock("radaraddon:console_seat") && !CrewRules.crewSeatBlock(null), "P1b: troop seats / others do not count (K3 / R15)");
     ok(!CrewRules.renewDue(1199, 1000) && CrewRules.renewDue(1200, 1000), "P1b: reservation renewed every 200 t (R6)");
@@ -334,6 +364,14 @@ MUTATIONS = [
     ("seated-in-wall-hurts", "CrewRules.java", '{"in_wall", "cramming", "fall", "fly_into_wall"}', '{"cramming", "fall", "fly_into_wall"}'),
     ("threshold-ignores-speed", "CrewRules.java", "return RELOCATE_BASE + v * t / 20.0;", "return RELOCATE_BASE;"),
     ("p1b-p1-arrival-with-route", "CrewBoardState.java", "if (arrived && !in.routePlanned()) return new CrewBoardOut(CLIMB, A_NONE, true);", "if (arrived) return new CrewBoardOut(CLIMB, A_NONE, true);"),
+    ("p1b-lost-route-walks-off-roof", "CrewBoardState.java", "if (in.onHull() && in.toSeat() <= CrewRules.DIRECT_BOARD_RADIUS) return new CrewBoardOut(CLIMB, A_FALLBACK, true);", ""),
+    ("drill-no-wait-for-group", "CrewBoardState.java", "if (in.groupReady()) return new CrewBoardOut(WALK, A_NONE, true);", "if (in.groupReady() || in.atSlot()) return new CrewBoardOut(WALK, A_NONE, true);"),
+    ("drill-stuck-blocks-line", "CrewBoardState.java", "if (in.atSlot() || stuck(in)) return new CrewBoardOut(FORM_IN, A_ATTENTION, false);", "if (in.atSlot()) return new CrewBoardOut(FORM_IN, A_ATTENTION, false);"),
+    ("drill-out-no-hold", "CrewBoardState.java", "if (in.now() - in.lastProgress() >= CrewRules.FORM_HOLD_TICKS) return new CrewBoardOut(rest, A_FORM_DONE, true);", "return new CrewBoardOut(rest, A_FORM_DONE, true);"),
+    ("drill-commander-left-flank", "CrewRules.java", "return ((n - 1) / 2.0 - k) * FORM_SPACING;", "return (k - (n - 1) / 2.0) * FORM_SPACING;"),
+    ("climb-no-pull-phase", "CrewMoves.java", "{0.7, 0.35, k, P_PULL}", "{0.7, 0.35, k, P_REACH}"),
+    ("hatch-no-rim-sit", "CrewMoves.java", "{0.45, 0, -0.55, P_RIM_SIT}", "{0.45, 0, -0.55 * k, P_REACH}"),
+    ("jump-no-arc", "CrewMoves.java", "{0.45, 0.35, 0.3, P_JUMP}", "{0.45, 0.35, -0.3 * k, P_JUMP}"),
     ("p1b-queue-counts-as-stuck", "CrewBoardState.java", "return !in.queued() && in.now() - in.lastProgress() >= CrewRules.STUCK_TICKS;", "return in.now() - in.lastProgress() >= CrewRules.STUCK_TICKS;"),
     ("p1b-walk-never-stuck", "CrewBoardState.java", "if (stuck(in)) {\n                if (in.replans() < CrewRules.MAX_REPLANS) return new CrewBoardOut(WALK, A_REPLAN, false);", "if (false) {\n                if (in.replans() < CrewRules.MAX_REPLANS) return new CrewBoardOut(WALK, A_REPLAN, false);"),
     ("p1b-route-no-replan-limit", "CrewBoardState.java", "if (in.replans() < CrewRules.MAX_REPLANS) return new CrewBoardOut(ROUTE, A_REPLAN, false);", "return new CrewBoardOut(ROUTE, A_REPLAN, false);"),

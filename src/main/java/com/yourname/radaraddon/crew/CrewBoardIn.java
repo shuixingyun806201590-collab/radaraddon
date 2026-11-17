@@ -10,17 +10,18 @@ package com.yourname.radaraddon.crew;
  * its turn at an entry (R3, never counts as stuck); replans: route re-plans so far; routeReady: a hull route was found and is
  * ready to walk; onHull: standing on the vehicle (route already past the station); atGoal: the route reached its goal (seat or,
  * leaving, the station); routePlanned: a hull route exists (walking to its station: P1's "beside the vehicle" arrival does not
- * apply). Top-level.
+ * apply). CREW-P1b 3.6: atSlot: standing on its formation place; groupReady: the whole crew is in line (or waited long enough).
+ * Top-level.
  */
 public record CrewBoardIn(long now, long since, double horiz, double height, double toSeat, double speed, boolean mine,
                           boolean ownerOk, boolean ownerOnShip, boolean loaded, boolean alive, boolean approachFound, boolean seatFree,
                           long lastProgress, boolean queued, int replans, boolean routeReady, boolean onHull, boolean atGoal,
-                          boolean routePlanned) {
+                          boolean routePlanned, boolean atSlot, boolean groupReady) {
 
     /** P1 callers: no route information (never stuck, no route). */
     public CrewBoardIn(long now, long since, double horiz, double height, double toSeat, double speed, boolean mine,
                        boolean ownerOk, boolean ownerOnShip, boolean loaded, boolean alive, boolean approachFound, boolean seatFree) {
         this(now, since, horiz, height, toSeat, speed, mine, ownerOk, ownerOnShip, loaded, alive, approachFound, seatFree,
-                now, false, 0, false, false, false, false);
+                now, false, 0, false, false, false, false, false, false);
     }
 }

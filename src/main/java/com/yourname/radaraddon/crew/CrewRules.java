@@ -79,6 +79,19 @@ public final class CrewRules {
     /** Scripted climb / hatch moves: ticks per cell of height. */
     public static final int SCRIPT_TICKS_PER_CELL = 5;
 
+    // ---- CREW-P1b 3.6: the drill ("К машине!" / "По местам!")
+    /** Standing at attention in line after getting out; the longest a crew waits in line for the others before mounting. */
+    public static final long FORM_HOLD_TICKS = 40, FORM_GROUP_TIMEOUT = 200;
+    /** Formation 2.5 m in front of the hull, 1.1 m apart; running speed factor for the drill and the walk to the hull. */
+    public static final double FORM_DIST = 2.5, FORM_SPACING = 1.1, RUN_SPEED = 1.35;
+    /** A formation place is reached within this horizontal distance. */
+    public static final double FORM_ARRIVE = 0.6;
+
+    /** Lateral offset of place {@code k} of {@code n} in the line (0 = right flank: the commander). */
+    public static double formOffset(int k, int n) {
+        return ((n - 1) / 2.0 - k) * FORM_SPACING;
+    }
+
     /** R15: crew boarding only takes the three crew seat blocks (never troop seats or anything else). */
     public static boolean crewSeatBlock(String blockId) {
         return "radaraddon:crew_seat_driver".equals(blockId) || "radaraddon:crew_seat_gunner".equals(blockId)

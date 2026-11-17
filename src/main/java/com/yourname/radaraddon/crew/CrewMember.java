@@ -23,7 +23,7 @@ import java.util.UUID;
 public class CrewMember extends PathfinderMob {
     public static final String K_OWNER = "CrewOwner", K_STATE = "CrewState";
     /** CREW-P1b: what the body is doing on a hull route (synced for the model, never saved). */
-    public static final byte ACT_NONE = 0, ACT_CLIMB = 1;
+    public static final byte ACT_NONE = CrewMoves.P_NONE, ACT_CLIMB = CrewMoves.P_REACH;
     static final net.minecraft.network.syncher.EntityDataAccessor<Byte> ROUTE_ACT =
             net.minecraft.network.syncher.SynchedEntityData.defineId(CrewMember.class, net.minecraft.network.syncher.EntityDataSerializers.BYTE);
 

@@ -32,6 +32,11 @@ public final class CrewOrder {
     public long lastProgress, lastRenew;
     public double best = Double.POSITIVE_INFINITY;
     public int replans;
+    /** CREW-P1b: was up on the vehicle when its route ended (a failed re-plan clears the run, not this). */
+    public boolean onHull;
+    /** CREW-P1b 3.6: place k of n in the line in front of the vehicle; reached it (the hold counts from then). */
+    public int formK, formN;
+    public boolean formArrived;
 
     public CrewOrder(ResourceKey<Level> dim, BlockPos seat, @Nullable UUID issuer, long now) {
         this.dim = dim;

@@ -1,0 +1,35 @@
+[17Nov2026 11:03:16.242] [Render thread/INFO] [radaraddon/]: [CREW] TAOV not loaded: crew bridge not installed
+[17Nov2026 11:03:34.580] [Server thread/INFO] [radaraddon/]: [CREW] crew ea97e665-4e50-4ff4-b896-0edd75eedee0 was missing from its owner's roster: put back
+[17Nov2026 11:03:34.583] [Server thread/INFO] [radaraddon/]: [CREW] crew 05c7a4d4-e246-4b9e-9e0d-4e1886a3bdcf was missing from its owner's roster: put back
+[17Nov2026 11:03:34.583] [Server thread/INFO] [radaraddon/]: [CREW] crew 90e6d35a-5c8a-4e19-8b59-328912aa69bf was missing from its owner's roster: put back
+[17Nov2026 11:03:35.612] [Server thread/INFO] [radaraddon/]: [CREW] board: 3 seat(s) on the vehicle, 3 crew called, 3 sent
+[17Nov2026 11:03:36.871] [Server thread/INFO] [radaraddon/]: [CREW] 05c7a4d4-e246-4b9e-9e0d-4e1886a3bdcf: po mestam - mounting seat -28669952, -59, 12290058
+[17Nov2026 11:03:36.871] [Server thread/INFO] [radaraddon/]: [CREW] 90e6d35a-5c8a-4e19-8b59-328912aa69bf: po mestam - mounting seat -28669949, -59, 12290059
+[17Nov2026 11:03:36.961] [Server thread/INFO] [radaraddon/]: [CREW] ea97e665-4e50-4ff4-b896-0edd75eedee0: po mestam - mounting seat -28669951, -59, 12290058
+[17Nov2026 11:03:37.006] [Server thread/INFO] [radaraddon/]: [CREW] 05c7a4d4-e246-4b9e-9e0d-4e1886a3bdcf route in to seat -28669952, -59, 12290058: [(2,0,-1), (2,3,0)V^, (2,3,1), (2,1,1)Hv+open]
+[17Nov2026 11:03:37.012] [Server thread/INFO] [radaraddon/]: [CREW] 90e6d35a-5c8a-4e19-8b59-328912aa69bf route in to seat -28669949, -59, 12290059: [(7,0,2), (6,3,2)V^, (5,3,2), (5,1,2)Hv+open]
+[17Nov2026 11:03:37.052] [Server thread/INFO] [radaraddon/]: [CREW] ea97e665-4e50-4ff4-b896-0edd75eedee0 route in to seat -28669951, -59, 12290058: [(3,0,4), (3,3,3)V^, (3,3,2), (3,1,2)Hv+open, (3,1,1)]
+[17Nov2026 11:03:37.285] [Server thread/INFO] [radaraddon/]: [CREW] 90e6d35a-5c8a-4e19-8b59-328912aa69bf at the station for seat -28669949, -59, 12290059: on the hull route
+[17Nov2026 11:03:38.169] [Server thread/INFO] [radaraddon/]: [CREW] ea97e665-4e50-4ff4-b896-0edd75eedee0 at the station for seat -28669951, -59, 12290058: on the hull route
+[17Nov2026 11:03:38.439] [Server thread/INFO] [radaraddon/]: [CREW] 05c7a4d4-e246-4b9e-9e0d-4e1886a3bdcf at the station for seat -28669952, -59, 12290058: on the hull route
+[17Nov2026 11:03:38.463] [Server thread/INFO] [radaraddon/]: [CREW] 90e6d35a-5c8a-4e19-8b59-328912aa69bf route blocked at (5,3,2)
+[17Nov2026 11:03:38.505] [Server thread/INFO] [radaraddon/]: [CREW] 90e6d35a-5c8a-4e19-8b59-328912aa69bf route ended (re-plan) at in step 2/3
+[17Nov2026 11:03:38.506] [Server thread/INFO] [radaraddon/]: [CREW] 90e6d35a-5c8a-4e19-8b59-328912aa69bf re-plan in: no way in on the hull
+[17Nov2026 11:03:38.531] [Server thread/INFO] [radaraddon/]: [CREW] 90e6d35a-5c8a-4e19-8b59-328912aa69bf at the vehicle side for seat -28669949, -59, 12290059: boarding directly (stuck on the hull route, seat within reach)
+[17Nov2026 11:03:39.044] [Server thread/INFO] [radaraddon/]: [CREW] sat 90e6d35a-5c8a-4e19-8b59-328912aa69bf on seat 60224248-a240-4c2b-84c4-cd01088e4a03 at -28669949, -59, 12290059
+[17Nov2026 11:03:39.320] [Server thread/INFO] [radaraddon/]: [CREW] ea97e665-4e50-4ff4-b896-0edd75eedee0 route blocked at (3,3,2)
+[17Nov2026 11:03:39.374] [Server thread/INFO] [radaraddon/]: [CREW] ea97e665-4e50-4ff4-b896-0edd75eedee0 route ended (re-plan) at in step 2/4
+[17Nov2026 11:03:39.375] [Server thread/INFO] [radaraddon/]: [CREW] ea97e665-4e50-4ff4-b896-0edd75eedee0 re-plan in: no way in on the hull
+[17Nov2026 11:03:39.416] [Server thread/INFO] [radaraddon/]: [CREW] ea97e665-4e50-4ff4-b896-0edd75eedee0 at the vehicle side for seat -28669951, -59, 12290058: boarding directly (stuck on the hull route, seat within reach)
+[17Nov2026 11:03:39.580] [Server thread/INFO] [radaraddon/]: [CREW] 05c7a4d4-e246-4b9e-9e0d-4e1886a3bdcf route blocked at (2,3,1)
+[17Nov2026 11:03:39.617] [Server thread/INFO] [radaraddon/]: [CREW] 05c7a4d4-e246-4b9e-9e0d-4e1886a3bdcf route ended (re-plan) at in step 2/3
+[17Nov2026 11:03:39.619] [Server thread/INFO] [radaraddon/]: [CREW] 05c7a4d4-e246-4b9e-9e0d-4e1886a3bdcf re-plan in: no way in on the hull
+[17Nov2026 11:03:39.676] [Server thread/INFO] [radaraddon/]: [CREW] 05c7a4d4-e246-4b9e-9e0d-4e1886a3bdcf at the vehicle side for seat -28669952, -59, 12290058: boarding directly (stuck on the hull route, seat within reach)
+[17Nov2026 11:03:39.925] [Server thread/INFO] [radaraddon/]: [CREW] sat ea97e665-4e50-4ff4-b896-0edd75eedee0 on seat c0ba8b64-0fcb-4be2-bb2a-f2c718d0d618 at -28669951, -59, 12290058
+[17Nov2026 11:03:40.169] [Server thread/INFO] [radaraddon/]: [CREW] sat 05c7a4d4-e246-4b9e-9e0d-4e1886a3bdcf on seat 7db5b4c6-639d-45e2-9c45-7922b486ebdb at -28669952, -59, 12290058
+[17Nov2026 11:03:43.182] [Server thread/INFO] [radaraddon/]: [CREW] 05c7a4d4-e246-4b9e-9e0d-4e1886a3bdcf leaving seat -28669952, -59, 12290058: no hull route (no way in on the hull), the P1 way
+[17Nov2026 11:03:43.186] [Server thread/INFO] [radaraddon/]: [CREW] 05c7a4d4-e246-4b9e-9e0d-4e1886a3bdcf got off seat 7db5b4c6-639d-45e2-9c45-7922b486ebdb at (0.5, -60.0, 7.0)
+[17Nov2026 11:03:43.188] [Server thread/INFO] [radaraddon/]: [CREW] ea97e665-4e50-4ff4-b896-0edd75eedee0 leaving seat -28669951, -59, 12290058: no hull route (no way in on the hull), the P1 way
+[17Nov2026 11:03:43.189] [Server thread/INFO] [radaraddon/]: [CREW] ea97e665-4e50-4ff4-b896-0edd75eedee0 got off seat c0ba8b64-0fcb-4be2-bb2a-f2c718d0d618 at (1.5, -60.0, 7.0)
+[17Nov2026 11:03:43.191] [Server thread/INFO] [radaraddon/]: [CREW] 90e6d35a-5c8a-4e19-8b59-328912aa69bf leaving seat -28669949, -59, 12290059: no hull route (no way in on the hull), the P1 way
+[17Nov2026 11:03:43.192] [Server thread/INFO] [radaraddon/]: [CREW] 90e6d35a-5c8a-4e19-8b59-328912aa69bf got off seat 60224248-a240-4c2b-84c4-cd01088e4a03 at (7.0, -60.0, 11.5)

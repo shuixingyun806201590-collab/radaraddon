@@ -1,0 +1,24 @@
+CREWP1B built tank at -2, -60, 9, ship 3
+CREWP1B CAP 1794913413587 CREW-P1b：坦克车体（VS 船；车内净高 1 格，玻璃车顶便于观察）。三个木活板门舱盖：车长、炮手、驾驶员
+CREWP1B seat BlockPos{x=-28669952, y=-59, z=12290058}, hatches [BlockPos{x=-28669952, y=-58, z=12290058}, BlockPos{x=-28669951, y=-58, z=12290059}, BlockPos{x=-28669949, y=-58, z=12290059}]
+CREWP1B recruited 3 on the far side
+CREWP1B CAP 1794913414584 招募 3 名乘员，放在车的另一侧（直线会穿过车体）
+CREWP1B all aboard: 3
+CREWP1B CAP 1794913415613 下令全员上车：“К машине!” 车头前列队立正 → “По местам!” 抓扶手攀上车顶 → 坐舱口边滑入入座 → 关舱盖
+CREWP1B t=80 | ea97 (3.8,-60.0,6.8)  st=7 run=- hp=20 ap=(7.5,11.0) nav=false tgt=7, -60, 17 | 05c7 (4.8,-60.0,7.8)  st=7 run=- hp=20 ap=(7.5,12.1) nav=false tgt=7, -60, 17 | 90e6 (6.2,-60.0,8.1)  st=7 run=- hp=20 ap=(7.5,9.9) nav=false tgt=7, -60, 17
+CREWP1B t=100 | ea97 (7.6,-60.0,11.7)  st=2 run=in step 1/4 hp=20 ap=(1.5,13.5) nav=false tgt=7, -60, 17 | 05c7 (7.4,-60.0,11.1)  st=2 run=in step 1/3 hp=20 ap=(0.5,8.5) nav=false tgt=7, -60, 17 | 90e6 (6.9,-60.0,10.6)  st=2 run=in step 1/3 hp=20 ap=(5.5,11.5) nav=false tgt=7, -60, 17
+CREWP1B t=120 | ea97 (2.6,-60.0,13.6)  st=2 run=in step 1/4 hp=20 ap=(1.5,13.5) nav=false tgt=7, -60, 17 | 05c7 (3.2,-60.0,8.4)  st=2 run=in step 1/3 hp=20 ap=(0.5,8.5) nav=false tgt=7, -60, 17 | 90e6 (5.3,-57.0,11.3)  st=5 run=in step 1/3 hp=20 ap=(5.5,11.5) nav=false tgt=7, -60, 17
+CREWP1B BLOCKED all hatches (a glass block over each) at t=127 while 90e6d35a-5c8a-4e19-8b59-328912aa69bf is in step 2/3
+CREWP1B CAP 1794913418461 上车途中把三个舱盖上方都堵死（每个上面放一块玻璃）→ 应重算，再不通就直接上座或提示
+CREWP1B t=140 | ea97 (1.7,-57.0,13.0)  st=5 run=in step 1/4 hp=20 ap=(1.5,13.5) nav=false tgt=7, -60, 17 | 05c7 (0.8,-57.6,8.8)  st=5 run=in step 1/3 hp=20 ap=(0.5,8.5) nav=false tgt=7, -60, 17 | 90e6 (3.5,-58.5,11.5) SEATED st=- run=- hp=20 ap=- nav=false tgt=7, -60, 17
+CREWP1B t=160 | ea97 (1.5,-58.5,10.5) SEATED st=- run=- hp=20 ap=- nav=false tgt=7, -60, 17 | 05c7 (0.5,-57.0,9.5)  st=3 run=- hp=20 ap=(0.5,8.5) nav=false tgt=7, -60, 17 | 90e6 (3.5,-58.5,11.5) SEATED st=- run=- hp=20 ap=- nav=false tgt=7, -60, 17
+CREWP1B SEATED 3/3 after 4.6 s; hatches closed closed closed; health 20 20 20; timeouts in log: see latest.log
+CREWP1B CAP 1794913420185 3/3 坐下（4.6 s）。舱盖：都关着；生命：20 20 20
+CREWP1B t=180 | ea97 (1.5,-58.5,10.5) SEATED st=- run=- hp=20 ap=- nav=false tgt=7, -60, 17 | 05c7 (0.5,-58.5,10.5) SEATED st=- run=- hp=20 ap=- nav=false tgt=7, -60, 17 | 90e6 (3.5,-58.5,11.5) SEATED st=- run=- hp=20 ap=- nav=false tgt=7, -60, 17
+CREWP1B t=200 | ea97 (1.5,-58.5,10.5) SEATED st=- run=- hp=20 ap=- nav=false tgt=7, -60, 17 | 05c7 (0.5,-58.5,10.5) SEATED st=- run=- hp=20 ap=- nav=false tgt=7, -60, 17 | 90e6 (3.5,-58.5,11.5) SEATED st=- run=- hp=20 ap=- nav=false tgt=7, -60, 17
+CREWP1B t=220 | ea97 (1.5,-58.5,10.5) SEATED st=- run=- hp=20 ap=- nav=false tgt=7, -60, 17 | 05c7 (0.5,-58.5,10.5) SEATED st=- run=- hp=20 ap=- nav=false tgt=7, -60, 17 | 90e6 (3.5,-58.5,11.5) SEATED st=- run=- hp=20 ap=- nav=false tgt=7, -60, 17
+CREWP1B all off: 3
+CREWP1B CAP 1794913423192 下令全员下车：撑起探身 → 坐舱口边 → 跪起 → 关舱盖 → 蹲跳下车 → 车头前列队立正
+CREWP1B OUT after 0.6 s: orders left 0, seated 0, inWorld true, hatches closed closed closed, health 20 20 20, positions (1.7,-59.2,7.1) (0.6,-59.6,7.0) (7.2,-59.2,11.5)
+CREWP1B CAP 1794913423736 全员下车（0.6 s）：都在车外世界坐标=true；舱盖：都关着；生命：20 20 20
+CREWP1B END

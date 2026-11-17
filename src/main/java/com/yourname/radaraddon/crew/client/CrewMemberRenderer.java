@@ -34,7 +34,13 @@ public final class CrewMemberRenderer extends HumanoidMobRenderer<CrewMember, Cr
     @Override
     public void render(CrewMember m, float yaw, float partial, PoseStack pose, MultiBufferSource buffers, int light) {
         if (!(m.getVehicle() instanceof com.yourname.radaraddon.crew.CrewSeatEntity)) {   // boats / carts: vanilla height
+            // CREW-P1b 3.6: kneeling / sitting on a hatch rim draw the body lower than the standing feet
+            float drop = m.isPassenger() ? 0F : m.routeAct() == com.yourname.radaraddon.crew.CrewMoves.P_KNEEL ? 0.4F
+                    : m.routeAct() == com.yourname.radaraddon.crew.CrewMoves.P_RIM_SIT ? 0.2F : 0F;
+            pose.pushPose();
+            pose.translate(0, -drop, 0);
             super.render(m, yaw, partial, pose, buffers, light);
+            pose.popPose();
             return;
         }
         pose.pushPose();

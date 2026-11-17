@@ -99,32 +99,66 @@ public final class CrewBoarding {
             if (w != null && m.isAlive() && !(m.getVehicle() instanceof CrewSeatEntity)) c.add(new CrewAssignCrew(m.getUUID(), CrewSeats.arr(w)));
         }
         int n = 0;
+        List<CrewOrder> sent = new ArrayList<>();
+        List<UUID> who = new ArrayList<>();
         for (CrewAssignPick pick : CrewSeatAssign.assign(s, c, now)) {
             BlockPos seat = seats.get(pick.seat());
             CrewSeatBlockEntity be = CrewSeats.seatBe(level, seat);
             if (be == null) continue;
             be.reserve(pick.crew(), now + CrewRules.RESERVATION_TICKS);
-            CrewOrders.put(pick.crew(), new CrewOrder(level.dimension(), seat, issuer == null ? null : issuer.getUUID(), now));
+            CrewOrder o = new CrewOrder(level.dimension(), seat, issuer == null ? null : issuer.getUUID(), now);
+            CrewOrders.put(pick.crew(), o);
+            sent.add(o);
+            who.add(pick.crew());
             n++;
         }
+        // CREW-P1b 3.6 "К машине!": several crew to a ship -> line up in front of it first (commander on the right flank)
+        if (sent.size() > 1) lineUp(level, clicked, sent, who, true);
         CrewSeats.log("board: %d seat(s) on the vehicle, %d crew called, %d sent", seats.size(), c.size(), n);
         return n;
+    }
+
+    /** Line places by role (commander, gunner, driver, others); boarding: start the drill (FORM_IN). */
+    static void lineUp(ServerLevel level, BlockPos clicked, List<CrewOrder> orders, List<UUID> who, boolean boarding) {
+        Integer[] idx = new Integer[orders.size()];
+        for (int i = 0; i < idx.length; i++) idx[i] = i;
+        java.util.Arrays.sort(idx, java.util.Comparator.comparingInt(i -> rank(role(level, orders.get(i).seat))));
+        List<UUID> sorted = new ArrayList<>();
+        for (int k = 0; k < idx.length; k++) {
+            CrewOrder o = orders.get(idx[k]);
+            o.formK = k;
+            o.formN = idx.length;
+            sorted.add(who.get(idx[k]));
+        }
+        if (boarding && CrewDrills.startIn(level, clicked, sorted)) for (CrewOrder o : orders) o.state = CrewBoardState.FORM_IN;
+    }
+
+    /** Line order: commander on the right flank, then gunner, driver, anybody else. */
+    static int rank(int role) {
+        return role == CrewSeatAssign.ROLE_COMMANDER ? 0 : role == CrewSeatAssign.ROLE_GUNNER ? 1 : role == CrewSeatAssign.ROLE_DRIVER ? 2 : 3;
     }
 
     /** "All off" for the player's own crew on the vehicle of the clicked seat. Returns how many got off. */
     public static int allOff(ServerLevel level, BlockPos clicked, ServerPlayer owner) {
         int n = 0;
+        List<CrewOrder> leaving = new ArrayList<>();
+        List<UUID> leavingWho = new ArrayList<>();
         for (BlockPos p : vehicleSeats(level, clicked)) {
             CrewSeatEntity se = CrewSeats.seatEntityAt(level, p);
             if (se == null) continue;
             for (Entity e : new ArrayList<>(se.getPassengers())) {
                 if (e instanceof CrewMember m && owner.getUUID().equals(m.owner())) {
-                    if (leaveByRoute(level, se, m, p, owner)) n++;
+                    if (leaveByRoute(level, se, m, p, owner)) {
+                        n++;
+                        leaving.add(CrewOrders.get(m.getUUID()));
+                        leavingWho.add(m.getUUID());
+                    }
                     else if (CrewSeats.standOne(level, se, m)) n++;
                     else owner.displayClientMessage(Component.translatable("crew.radaraddon.no_spot", m.getDisplayName()), false);
                 }
             }
         }
+        if (!leaving.isEmpty()) lineUp(level, clicked, leaving, leavingWho, false);
         return n;
     }
 

@@ -52,7 +52,7 @@ public final class CrewP1bTest {
     private CrewP1bTest() {}
 
     static volatile boolean stopped;
-    static long t0 = -1, seatedAt = -1, offAt = -1, outAt = -1;
+    static long t0 = -1, seatedAt = -1, offAt = -1, outAt = -1, blockedAt = -1;
     static BlockPos o;
     static long shipId = -1;
     static final List<CrewMember> crew = new ArrayList<>();
@@ -91,7 +91,7 @@ public final class CrewP1bTest {
     static void camera(ServerPlayer p, ServerLevel level) {
         p.getAbilities().flying = true;
         p.onUpdateAbilities();
-        p.teleportTo(level, o.getX() + 3.5, o.getY() + 6.5, o.getZ() + 8.5, 180f, 40f);
+        p.teleportTo(level, o.getX() + 11.5, o.getY() + 4, o.getZ() + 8.5, 143f, 22f);
     }
 
     static void step(MinecraftServer server, ServerLevel level, ServerPlayer player, long t) throws Exception {
@@ -103,6 +103,27 @@ public final class CrewP1bTest {
             o = new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z), z);
             DenseBlockPosSet set = new DenseBlockPosSet();
             BlockState hull = Blocks.GREEN_CONCRETE.defaultBlockState(), glass = Blocks.GLASS.defaultBlockState();
+            String mode = System.getProperty("crew.p1b");
+            if (mode.equals("truck") || mode.equals("box")) {
+                // a truck: floor, 2-high cab (walls), glass roof, oak door in the +z side (truck) or none (box), one seat inside
+                for (int i = 0; i <= 4; i++) for (int k = 0; k <= 2; k++) {
+                    put(level, set, i, 0, k, hull);
+                    put(level, set, i, 3, k, glass);
+                    for (int y = 1; y <= 2; y++) if (i == 0 || i == 4 || k == 0 || k == 2) put(level, set, i, y, k, glass);
+                }
+                if (mode.equals("truck")) {
+                    BlockState door = Blocks.OAK_DOOR.defaultBlockState().setValue(net.minecraft.world.level.block.DoorBlock.FACING, Direction.NORTH);
+                    put(level, set, 2, 1, 2, door.setValue(net.minecraft.world.level.block.DoorBlock.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.LOWER));
+                    put(level, set, 2, 2, 2, door.setValue(net.minecraft.world.level.block.DoorBlock.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER));
+                }
+                put(level, set, 1, 1, 1, CrewContent.SEAT_DRIVER.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.EAST));
+                ServerShip made = ShipAssemblyKt.createNewShipWithBlocks(o.offset(2, 0, 1), set, level);
+                shipId = made.getId();
+                camera(player, level);
+                say("built " + mode + " at " + o.toShortString() + ", ship " + shipId);
+                cap(mode.equals("truck") ? "侧门车（VS 船）：橡木侧门关着，车里一个驾驶座" : "封闭车厢（VS 船）：没有门也没有舱盖 → 应走 P1 旧流程（直接上座）");
+                return;
+            }
             for (int i = 0; i <= 6; i++) for (int k = 0; k <= 3; k++) {
                 put(level, set, i, 0, k, hull);
                 put(level, set, i, 2, k, glass);
@@ -129,10 +150,12 @@ public final class CrewP1bTest {
                 BlockState s = level.getBlockState(p);
                 if (s.getBlock() instanceof CrewSeatBlock && seatYard == null) seatYard = p.immutable();
                 if (s.getBlock() instanceof TrapDoorBlock) hatchesYard.add(p.immutable());
+                if (s.getBlock() instanceof net.minecraft.world.level.block.DoorBlock && s.getValue(net.minecraft.world.level.block.DoorBlock.HALF) == net.minecraft.world.level.block.state.properties.DoubleBlockHalf.LOWER) hatchesYard.add(p.immutable());
             }
             say("seat " + seatYard + ", hatches " + hatchesYard);
             // direct spawn (recruiting needs the player on the ground); joining with an owner puts them on the roster (P1 READD)
-            for (int i = 0; i < 3; i++) {
+            int want = System.getProperty("crew.p1b").equals("tank") || System.getProperty("crew.p1b").equals("block") ? 3 : 1;
+            for (int i = 0; i < want; i++) {
                 CrewMember m = CrewContent.CREW_MEMBER.create(level);
                 m.setOwner(player.getUUID());
                 m.moveTo(o.getX() + 1.5 + 2 * i, o.getY(), o.getZ() - 5.5, 0, 0);
@@ -145,19 +168,34 @@ public final class CrewP1bTest {
         if (t == 70) {
             int n = CrewBoarding.board(level, seatYard, CrewBoarding.callable(level, player, Vec3.atCenterOf(o)), player);
             say("all aboard: " + n);
-            cap("下令全员上车：绕车 → 攀上车顶 → 开舱盖 → 钻入入座 → 关舱盖");
+            cap("下令全员上车：“К машине!” 车头前列队立正 → “По местам!” 抓扶手攀上车顶 → 坐舱口边滑入入座 → 关舱盖");
         }
         if (t >= 70 && t % 20 == 0 && offAt < 0) log(level, t);
-        if (t > 70 && seatedAt < 0 && (seated() == 3 || t > 70 + 1400)) {
+        // acceptance 9: once the first crew member stands on the roof, wall its hatch over (a block on the hatch's top cell)
+        if (System.getProperty("crew.p1b").equals("block") && blockedAt < 0 && t > 70) {
+            for (CrewMember m : crew) {
+                CrewRouteRun r = CrewRoutes.get(m.getUUID());
+                if (r == null || !r.onHull()) continue;
+                for (BlockPos h : hatchesYard) {
+                    BlockPos top = h.above();
+                    if (level.getBlockState(top).isAir()) level.setBlock(top, Blocks.GLASS.defaultBlockState(), 3);
+                }
+                blockedAt = t;
+                say("BLOCKED all hatches (a glass block over each) at t=" + t + " while " + m.getStringUUID() + " is " + r);
+                cap("上车途中把三个舱盖上方都堵死（每个上面放一块玻璃）→ 应重算，再不通就直接上座或提示");
+                break;
+            }
+        }
+        if (t > 70 && seatedAt < 0 && (seated() == crew.size() || t > 70 + 1400)) {
             seatedAt = t;
-            say(String.format(Locale.ROOT, "SEATED %d/3 after %.1f s; hatches %s; health %s; timeouts in log: see latest.log", seated(), (t - 70) / 20.0, hatches(level), health()));
-            cap(String.format(Locale.ROOT, "%d/3 坐下（%.1f s）。舱盖：%s；生命：%s", seated(), (t - 70) / 20.0, hatchesCn(level), health()));
+            say(String.format(Locale.ROOT, "SEATED %d/" + crew.size() + " after %.1f s; hatches %s; health %s; timeouts in log: see latest.log", seated(), (t - 70) / 20.0, hatches(level), health()));
+            cap(String.format(Locale.ROOT, "%d/" + crew.size() + " 坐下（%.1f s）。舱盖：%s；生命：%s", seated(), (t - 70) / 20.0, hatchesCn(level), health()));
         }
         if (seatedAt > 0 && t == seatedAt + 60) {
             int n = CrewBoarding.allOff(level, seatYard, player);
             offAt = t;
             say("all off: " + n);
-            cap("下令全员下车：开舱盖 → 钻出 → 关舱盖 → 跳下车");
+            cap("下令全员下车：撑起探身 → 坐舱口边 → 跪起 → 关舱盖 → 蹲跳下车 → 车头前列队立正");
         }
         if (offAt > 0 && t % 20 == 0 && outAt < 0) log(level, t);
         if (offAt > 0 && outAt < 0 && t > offAt + 10 && (ordersLeft() == 0 || t > offAt + 1200)) {
@@ -180,8 +218,10 @@ public final class CrewP1bTest {
         for (CrewMember m : crew) {
             CrewOrder od = CrewOrders.get(m.getUUID());
             CrewRouteRun r = CrewRoutes.get(m.getUUID());
-            sb.append(String.format(Locale.ROOT, " | %s (%.1f,%.1f,%.1f) %s st=%s run=%s hp=%.0f", m.getStringUUID().substring(0, 4), m.getX(), m.getY(), m.getZ(),
-                    m.getVehicle() instanceof CrewSeatEntity ? "SEATED" : "", od == null ? "-" : String.valueOf(od.state), r == null ? "-" : r.toString(), m.getHealth()));
+            sb.append(String.format(Locale.ROOT, " | %s (%.1f,%.1f,%.1f) %s st=%s run=%s hp=%.0f ap=%s nav=%b tgt=%s", m.getStringUUID().substring(0, 4), m.getX(), m.getY(), m.getZ(),
+                    m.getVehicle() instanceof CrewSeatEntity ? "SEATED" : "", od == null ? "-" : String.valueOf(od.state), r == null ? "-" : r.toString(), m.getHealth(),
+                    od == null || od.approach == null ? "-" : String.format(Locale.ROOT, "(%.1f,%.1f)", od.approach.x, od.approach.z),
+                    m.getNavigation().isInProgress(), m.getNavigation().getTargetPos() == null ? "-" : m.getNavigation().getTargetPos().toShortString()));
         }
         say(sb.toString());
     }
@@ -202,7 +242,7 @@ public final class CrewP1bTest {
         StringBuilder sb = new StringBuilder();
         for (BlockPos p : hatchesYard) {
             BlockState s = level.getBlockState(p);
-            sb.append(s.getBlock() instanceof TrapDoorBlock ? (s.getValue(BlockStateProperties.OPEN) ? "OPEN " : "closed ") : "? ");
+            sb.append(s.hasProperty(BlockStateProperties.OPEN) ? (s.getValue(BlockStateProperties.OPEN) ? "OPEN " : "closed ") : "? ");
         }
         return sb.toString().trim();
     }

@@ -328,8 +328,7 @@ public final class CrewRoutes {
     static boolean needsScript(ServerLevel level, CrewRouteRun r, Object ship, ShipRouteStep a, ShipRouteStep b) {
         if (ShipRoute.scripted(b.action)) return true;
         if (r.exit && r.i == 1) return true;
-        Vec3 from = world(ship, r.snap, a.x + 0.5, a.y, a.z + 0.5), to = world(ship, r.snap, b.x + 0.5, b.y, b.z + 0.5);
-        if (b.action == ShipRoute.DROP && from != null && to != null && from.y - to.y > CrewRules.DROP_MAX_WORLD) return true;
+        if (b.action == ShipRoute.DROP) return true;                // 3.6: every jump off the hull is a crouch-jump-land (no fall damage)
         if (r.snap.cells.at(a.x, a.y - 1, a.z) == ShipCells.TRAPDOOR) {
             Boolean open = HullDoorOps.isOpen(level, r.snap.yard(a.x, a.y - 1, a.z));
             return Boolean.TRUE.equals(open);
@@ -337,36 +336,53 @@ public final class CrewRoutes {
         return false;
     }
 
-    /** Scripted climb / hatch / deep drop: ship-local interpolation, moved to the world point every tick END (no gravity flag). */
+    /** Which carried move a route step is (CREW-P1b 3.6 key frames). */
+    static int moveOf(CrewRouteRun r, ShipRouteStep a, ShipRouteStep b) {
+        switch (b.action) {
+            case ShipRoute.VAULT: return CrewMoves.CLIMB;
+            case ShipRoute.HATCH_DOWN: return CrewMoves.HATCH_DOWN;
+            case ShipRoute.HATCH_UP: return CrewMoves.HATCH_UP;
+            case ShipRoute.DROP: return CrewMoves.JUMP_DOWN;
+            default: return CrewMoves.SLIDE;
+        }
+    }
+
+    /**
+     * Carried moves (climb, hatch, jump, slide; 3.6): key frames of {@link CrewMoves} in ship-local coordinates, put at the world
+     * point every tick END (no gravity flag: it would be saved), pose synced for the model.
+     */
     static void script(ServerLevel level, PathfinderMob mob, CrewRouteRun r, Object ship, ShipRouteStep a, ShipRouteStep b) {
+        int move = moveOf(r, a, b), k = Math.abs(b.y - a.y);
         if (r.scriptTick < 0) {
             double[] l = r.physicsOff && r.scriptFrom != null ? lastScriptEnd(r, a) : local(ship, r.snap, mob.position());
             r.scriptFrom = l != null ? l : new double[]{a.x + 0.5, a.y, a.z + 0.5};
-            r.scriptLen = CrewRules.SCRIPT_TICKS_PER_CELL * Math.max(2, Math.abs(b.y - a.y)) + 4;
+            r.scriptLen = CrewMoves.ticks(move, k);
             r.scriptTick = 0;
             r.physicsOff = true;
             mob.noPhysics = true;
             mob.getNavigation().stop();
-            if (mob instanceof CrewMember m) m.setRouteAct(CrewMember.ACT_CLIMB);
         }
         r.scriptTick++;
         double t = Math.min(1, r.scriptTick / (double) r.scriptLen);
+        double[] f = CrewMoves.frame(move, t, k);
         double tx = b.x + 0.5, ty = b.y, tz = b.z + 0.5;
-        boolean up = b.y > a.y;
-        double ft = up ? Math.min(1, t / 0.6) : clamp01((t - 0.3) / 0.7);     // vertical
-        double fh = up ? clamp01((t - 0.4) / 0.6) : Math.min(1, t / 0.4);     // horizontal
-        double lx = r.scriptFrom[0] + (tx - r.scriptFrom[0]) * fh, lz = r.scriptFrom[2] + (tz - r.scriptFrom[2]) * fh;
-        double ly = r.scriptFrom[1] + (ty - r.scriptFrom[1]) * ft;
+        double endDy = CrewMoves.frame(move, 1, k)[1];
+        double residual = (ty - r.scriptFrom[1]) - endDy;          // the start was not exactly on the cell floor
+        double lx = r.scriptFrom[0] + (tx - r.scriptFrom[0]) * f[0], lz = r.scriptFrom[2] + (tz - r.scriptFrom[2]) * f[0];
+        double ly = r.scriptFrom[1] + f[1] + residual * t;
+        if (mob instanceof CrewMember m) m.setRouteAct((byte) f[2]);
         Vec3 w = world(ship, r.snap, lx, ly, lz);
         if (w != null) {
             mob.setPos(w.x, w.y, w.z);
             mob.setDeltaMovement(Vec3.ZERO);
-            Vec3 tw = world(ship, r.snap, tx, ty, tz);
-            if (tw != null && (Math.abs(tw.x - w.x) > 1e-3 || Math.abs(tw.z - w.z) > 1e-3)) {
-                float yaw = (float) Math.toDegrees(Math.atan2(-(tw.x - w.x), tw.z - w.z));
-                mob.setYRot(yaw);
-                mob.setYBodyRot(yaw);
-                mob.setYHeadRot(yaw);
+            if (move != CrewMoves.HATCH_DOWN && move != CrewMoves.HATCH_UP && (a.x != b.x || a.z != b.z)) {
+                Vec3 p0 = world(ship, r.snap, a.x + 0.5, a.y, a.z + 0.5), p1 = world(ship, r.snap, tx, a.y, tz);
+                if (p0 != null && p1 != null) {
+                    float yaw = (float) Math.toDegrees(Math.atan2(-(p1.x - p0.x), p1.z - p0.z));
+                    mob.setYRot(yaw);
+                    mob.setYBodyRot(yaw);
+                    mob.setYHeadRot(yaw);
+                }
             }
         }
         r.lastProgress = level.getGameTime();
