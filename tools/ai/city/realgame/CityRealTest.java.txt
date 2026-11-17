@@ -112,8 +112,10 @@ public final class CityRealTest {
         int floor = ground;                                                  // a template's floor block (y = -1) on the grass
         say("ground surface " + (ground - 1) + ", floors at " + floor);
         CityPlan plan = new CityPlan(0, 0, 400);
-        String[][] tpl = {{"univermag.left", "0"}, {"univermag.right", "2"}, {"dept.ribbon", "0"}, {"block.pavlov.3", "0"}, {"block.pavlov.2", "1"}, {"mill.gerhardt", "0"}, {"tower.deco.9f", "0"}};
-        int[][] levels = {{-5, 0, 5, 10, 15, 20}, {-5, 0, 5, 10, 15, 20}, {0, 4, 8, 12, 16, 20}, {-4, 0, 4, 8, 12}, {-4, 0, 4, 8, 12}, {0, 5, 10, 15, 20}, {0, 4, 8, 12, 16, 20, 24, 28, 32, 36}};
+        String[][] tpl = {{"univermag.left", "0"}, {"univermag.right", "2"}, {"dept.ribbon", "0"}, {"block.pavlov.3", "0"}, {"block.pavlov.2", "1"}, {"mill.gerhardt", "0"}, {"tower.deco.9f", "0"},
+                {"gothic.mur", "0"}, {"theatre.portico", "0"}, {"spec.specialists.3", "0"}, {"spec.specialists.2", "1"}, {"elevator.grain", "0"}, {"sobor.kazan", "0"}};   // CITY-44
+        int[][] levels = {{-5, 0, 5, 10, 15, 20}, {-5, 0, 5, 10, 15, 20}, {0, 4, 8, 12, 16, 20}, {-4, 0, 4, 8, 12}, {-4, 0, 4, 8, 12}, {0, 5, 10, 15, 20}, {0, 4, 8, 12, 16, 20, 24, 28, 32, 36},
+                {0, 5, 10, 15, 20, 25}, {0, 5}, {0, 4, 8, 12, 16}, {0, 4, 8, 12, 16}, {0, 5, 10, 15, 20, 25, 30, 35, 40}, {0, 4, 8, 12}};
         int x = 0, z0 = 20;
         Random rng = new Random(42);
         for (int i = 0; i < tpl.length; i++) {
@@ -344,6 +346,20 @@ public final class CityRealTest {
         Lot b = LOTS.get(3);                                                  // a flat in the block
         STATIONS.add(new double[]{b.rect[0] + 9.5, b.floor + 5.6, b.rect[1] + 2.5, 30, 10});
         STATION_NAMES.add("pavlov-flat");
+        // CITY-44: the showpieces within (yaw 0 looks +z, -90 looks +x; pitch above 0 looks down)
+        inside("gothic.mur", 3.5, 1.6, 8.5, -90, 5, "gothic-hall");
+        inside("theatre.portico", 14.5, 6.6, 11.5, 0, 15, "theatre-hall");
+        inside("elevator.grain", 11.5, 31.6, 5.5, -90, 5, "elevator-gallery");
+        inside("sobor.kazan", 11.0, 1.6, 12.5, 0, -15, "sobor-nave");
+    }
+
+    /** A picture from (u, y, v) of the named building's lot (unturned: u along +x, v along +z from its front). */
+    static void inside(String name, double u, double y, double v, float yaw, float pitch, String shot) {
+        for (Lot lot : LOTS)
+            if (lot.name.equals(name)) {
+                STATIONS.add(new double[]{lot.rect[0] + u, lot.floor + y, lot.rect[1] + v, yaw, pitch});
+                STATION_NAMES.add(shot);
+            }
     }
 
     private static void grab(String name) {

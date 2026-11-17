@@ -59,7 +59,8 @@ public final class CityGrand {
         final CityTowers.Cells c = new CityTowers.Cells();
         final Set<Long> keep = new HashSet<>();
         final int w, d;
-        int doorX;
+        /** The street door (its lower half at y = 0): across the front, and back from it (CITY-44: a door behind a portico). */
+        int doorX, doorZ;
 
         Design(int w, int d) {
             this.w = w;
@@ -117,6 +118,7 @@ public final class CityGrand {
                 m.set(w - 1 - u, y, v, mirrorState(e.getValue()));
             }
             m.doorX = w - 1 - doorX - 1;                              // the left leaf of the double door, in the other hand
+            m.doorZ = doorZ;
             return m;
         }
 
@@ -129,7 +131,7 @@ public final class CityGrand {
                 cells[i++] = (short) (k >> 32); cells[i++] = (short) (k >> 16); cells[i++] = (short) k;
                 cells[i++] = (short) palette.applyAsInt(c.at.get(k));
             }
-            CityTemplates.Template t = new CityTemplates.Template(index, name, kind, false, w, d, c.top + 1, doorX, 0, 0, cells);
+            CityTemplates.Template t = new CityTemplates.Template(index, name, kind, false, w, d, c.top + 1, doorX, 0, doorZ, cells);
             t.core = d;
             return t;
         }

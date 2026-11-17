@@ -400,11 +400,11 @@ public final class CityPlanner {
      * its snapshot after a restart, and another planner would give another plan over the half-built one. Raise this whenever a
      * change alters the plan for the same snapshot and seed.
      */
-    public static final int VERSION = 48;  // CITY-42: the big buildings of a city fought over street by street - the department store on a street corner (its corner rounded, a rotunda over it), a store of ribbon windows, blocks of flats, a steam mill - before the houses (v47: CITY-41: the yards behind the houses built on - workshops, stables and storehouses, a path to each from the street (v46: CITY-40: the capital's grid no side street alongside another nearer than a block of two rows of houses back to back; a turned house on a diagonal front its door in a bay (v45: CITY-39: the ground far from every street given a street of its own (gap streets: the sectors a bay or a pond cut off the rings) (v44: CITY-38: high buildings - the capital 4, a big town 1 - near the middle on the main street, the square and the avenues (v43: CITY-37: a few lots in every town a building site (a pit, piles, walls going up, topped out) (v42: CITY-36: the land round the town as its biome has it - woods, a tree row on the road out, reeds and willows by the water, boulders, dry plants - written softly in the game; earthworks turfed and fields hedged as the land is (v41: CITY-35: every town's edge uneven, not the capital's alone (v40: CITY-34: the grade given back where nothing is built, the capital's rings round its old town only, a grid of blocks beyond out to an uneven edge (radius 300), fields round the town, a tram's span wire only on two masts (v39 and v38 made again as they were: forVersion) (v39: CITY-32: the main street wider (carriageway 13 for 9; a v38 plan is made again as it was: forVersion) (v38: PL-016 S4a: every town's air defence (2 heavy + 3 light pairs), the capital's 20 guns (7 light pairs, it had 10), the guns' muzzles in the plan (v37: CITY-30: the town's style by its ground (v36: CITY-29: the quay on two levels, a marina; v35: CITY-28: the great port's freight line off the station; v34: CITY-27: a bay's or an estuary's great port; v33: CITY-26 (in the game): the plants of ground cut or filled cleared, crane girders joined, a landmark's door along the compass; v32: CITY-26: the ground graded first, slopes run out, steps faced, shores walled and railed, more bridges; v31: CITY-24: the capital's round square, its landmark, avenues and their streets; v30: CITY-21 §11: a street making for its goal no longer circles a knoll; v29: ground made for the airport, its banks, swamps drained, leaks onto it closed; CITY-21 §10: levelled harder; CITY-23: the terminal within; CITY-22: the airport's facilities; CITY-21: the capital's airport; CITY-20: a bigger port; CITY-19: the naval base's own buildings; CITY-18: port-town buildings, roof slots closed; CITY-17: a railway station in every town; CITY-16: junctions paved, step slabs, masonry faces, radius 120; CITY-15: furnished, stairs, doors)))))))))))
+    public static final int VERSION = 49;  // CITY-44: a city's showpieces with its big buildings - a Gothic department store with its corner tower and spire, a theatre behind its portico, the House of Specialists, a grain elevator, a cathedral of onion domes (v48: CITY-42: the big buildings of a city fought over street by street - the department store on a street corner (its corner rounded, a rotunda over it), a store of ribbon windows, blocks of flats, a steam mill - before the houses (v47: CITY-41: the yards behind the houses built on - workshops, stables and storehouses, a path to each from the street (v46: CITY-40: the capital's grid no side street alongside another nearer than a block of two rows of houses back to back; a turned house on a diagonal front its door in a bay (v45: CITY-39: the ground far from every street given a street of its own (gap streets: the sectors a bay or a pond cut off the rings) (v44: CITY-38: high buildings - the capital 4, a big town 1 - near the middle on the main street, the square and the avenues (v43: CITY-37: a few lots in every town a building site (a pit, piles, walls going up, topped out) (v42: CITY-36: the land round the town as its biome has it - woods, a tree row on the road out, reeds and willows by the water, boulders, dry plants - written softly in the game; earthworks turfed and fields hedged as the land is (v41: CITY-35: every town's edge uneven, not the capital's alone (v40: CITY-34: the grade given back where nothing is built, the capital's rings round its old town only, a grid of blocks beyond out to an uneven edge (radius 300), fields round the town, a tram's span wire only on two masts (v39 and v38 made again as they were: forVersion) (v39: CITY-32: the main street wider (carriageway 13 for 9; a v38 plan is made again as it was: forVersion) (v38: PL-016 S4a: every town's air defence (2 heavy + 3 light pairs), the capital's 20 guns (7 light pairs, it had 10), the guns' muzzles in the plan (v37: CITY-30: the town's style by its ground (v36: CITY-29: the quay on two levels, a marina; v35: CITY-28: the great port's freight line off the station; v34: CITY-27: a bay's or an estuary's great port; v33: CITY-26 (in the game): the plants of ground cut or filled cleared, crane girders joined, a landmark's door along the compass; v32: CITY-26: the ground graded first, slopes run out, steps faced, shores walled and railed, more bridges; v31: CITY-24: the capital's round square, its landmark, avenues and their streets; v30: CITY-21 §11: a street making for its goal no longer circles a knoll; v29: ground made for the airport, its banks, swamps drained, leaks onto it closed; CITY-21 §10: levelled harder; CITY-23: the terminal within; CITY-22: the airport's facilities; CITY-21: the capital's airport; CITY-20: a bigger port; CITY-19: the naval base's own buildings; CITY-18: port-town buildings, roof slots closed; CITY-17: a railway station in every town; CITY-16: junctions paved, step slabs, masonry faces, radius 120; CITY-15: furnished, stairs, doors))))))))))))
 
     /** CITY-32: a town planned by this version or by v39 / v38, whose plan this planner makes again exactly (forVersion). */
     public static boolean compatible(int version) {
-        return version == VERSION || version == 47 || version == 46 || version == 45 || version == 44 || version == 43 || version == 42 || version == 41 || version == 40 || version == 39 || version == 38;
+        return version == VERSION || version == 48 || version == 47 || version == 46 || version == 45 || version == 44 || version == 43 || version == 42 || version == 41 || version == 40 || version == 39 || version == 38;
     }
 
     /** CITY-32: the parameters a town planned by {@code version} was planned with (v38: the main street as wide as the others). */
@@ -432,6 +432,12 @@ public final class CityPlanner {
         deptLeft = big ? (p.capital ? 2 : bigTown ? 1 : 0) : 0;
         blockLeft = big ? (p.capital ? 4 : bigTown ? 2 : 0) : 0;
         millLeft = big && bigTown ? 1 : 0;
+        boolean art = p.version >= 49 && !p.mut(CityParams.MUT_NO_ART);   // CITY-44
+        gothicLeft = art && p.capital ? 1 : 0;
+        theatreLeft = art && bigTown ? 1 : 0;
+        specLeft = art ? (p.capital ? 2 : bigTown ? 1 : 0) : 0;
+        soborLeft = art && bigTown ? 1 : 0;
+        elevLeft = art && bigTown ? 1 : 0;
         ponds();
         waterDistance();
         identity(seed);
@@ -526,7 +532,7 @@ public final class CityPlanner {
         }
         // CITY-42: the big buildings take their frontage before the houses: the department store a corner on the main street, the
         // other stores, the blocks of flats, the mill out from the middle (a pass of lots for them alone, as the church's)
-        if (univLeft + deptLeft + blockLeft + millLeft > 0) {
+        if (univLeft + deptLeft + blockLeft + millLeft + gothicLeft + theatreLeft + specLeft + soborLeft + elevLeft > 0) {
             landmarksOnly = true;
             grandHunt = true;
             lots(main, hw, true, centre, false, true);
@@ -540,6 +546,7 @@ public final class CityPlanner {
             grandHunt = false;
             landmarksOnly = false;
             plan.log.add("grand buildings: univermag " + grandCount(CityGrand.UNIVERMAG) + ", dept " + grandCount(CityGrand.DEPT) + ", block " + grandCount(CityGrand.BLOCK) + ", mill " + grandCount(CityGrand.MILL)
+                    + "; gothic " + grandCount(CityArt.GOTHIC) + ", theatre " + grandCount(CityArt.THEATRE) + ", spec " + grandCount(CityArt.SPEC) + ", sobor " + grandCount(CityArt.SOBOR) + ", elevator " + grandCount(CityArt.ELEVATOR)
                     + "; misses " + GRANDWHY.toString().replace(";", ","));
         }
         if (navalStreet != null) lots(navalStreet, hw, false, -1, naval);
@@ -3601,6 +3608,8 @@ public final class CityPlanner {
      * GRAND_TOWN_RADIUS and more a store, two blocks and a mill - in a pass of lots of their own before the houses' (grandHunt).
      */
     private int univLeft, deptLeft, blockLeft, millLeft;
+    /** CITY-44 (v49): the showpieces still to place (CityArt) - the capital's Gothic store and two Houses of Specialists, a big town's one; every big town a theatre, a cathedral and an elevator. */
+    private int gothicLeft, theatreLeft, specLeft, soborLeft, elevLeft;
     private boolean grandHunt;
     /** The side of the street the lots are being laid on now (lots(): -1 or 1; a lot's u runs toward the street's start on 1, away on -1). */
     private int lotSide = 1;
@@ -3621,14 +3630,22 @@ public final class CityPlanner {
         double x = st.x[i], z = st.z[i];
         if (univLeft > 0 && main && r < GRAND_REACH && (p.mut(CityParams.MUT_GRAND_NO_CORNER) || afterCrossing(st, i)) && grandRoom(CityGrand.UNIVERMAG, x, z))
             return grandType(CityGrand.UNIVERMAG + (lotSide > 0 || p.mut(CityParams.MUT_GRAND_NO_CORNER) ? ".left" : ".right"));
+        if (gothicLeft > 0 && main && r < GRAND_REACH && grandRoom(CityArt.GOTHIC, x, z)) return grandType(CityArt.GOTHIC + ".mur");   // CITY-44
         if (deptLeft > 0 && r < GRAND_REACH && grandRoom(CityGrand.DEPT, x, z)) return grandType(CityGrand.DEPT + ".ribbon");
+        if (theatreLeft > 0 && r < GRAND_REACH && grandRoom(CityArt.THEATRE, x, z)) return grandType(CityArt.THEATRE + ".portico");
         if (blockLeft > 0 && r < GRAND_REACH + 0.05 && grandRoom(CityGrand.BLOCK, x, z)) return grandType(CityGrand.BLOCK + (blockLeft % 2 == 0 ? ".pavlov.3" : ".pavlov.2"));
+        if (soborLeft > 0 && r < GRAND_REACH + 0.1 && grandRoom(CityArt.SOBOR, x, z)) return grandType(CityArt.SOBOR + ".kazan");
+        if (specLeft > 0 && r < GRAND_REACH + 0.1 && grandRoom(CityArt.SPEC, x, z)) return grandType(CityArt.SPEC + (specLeft % 2 == 0 ? ".specialists.3" : ".specialists.2"));
         if (millLeft > 0 && r > 0.4 && r < 0.9 && (r > 0.6 || waterNear(x, z, 40)) && grandRoom(CityGrand.MILL, x, z)) return grandType(CityGrand.MILL + ".gerhardt");
+        if (elevLeft > 0 && r > 0.45 && r < 0.95 && (r > 0.65 || waterNear(x, z, 40)) && grandRoom(CityArt.ELEVATOR, x, z)) return grandType(CityArt.ELEVATOR + ".grain");
         return null;
     }
 
+    /** CITY-42/44: every kind of big building (CityGrand's, CityArt's). */
+    static final String[] GRAND_KINDS = java.util.stream.Stream.concat(java.util.Arrays.stream(CityGrand.KINDS), java.util.Arrays.stream(CityArt.KINDS)).toArray(String[]::new);
+
     private static String grandType(String name) {
-        for (String k : CityGrand.KINDS)
+        for (String k : GRAND_KINDS)
             for (CityTemplates.Template t : CityTemplates.kind(k)) if (t.name.equals(name)) return CityHouses.type(t);
         throw new IllegalStateException("no template " + name);
     }
@@ -3643,7 +3660,7 @@ public final class CityPlanner {
     private boolean grandRoom(String kind, double x, double z) {
         for (CityPlan.House h : plan.houses) {
             String k = null;
-            for (String g : CityGrand.KINDS) if (h.type.contains(":" + g + ".")) k = g;
+            for (String g : GRAND_KINDS) if (h.type.contains(":" + g + ".")) k = g;
             if (k == null) continue;
             double d = Math.hypot((h.rect[0] + h.rect[2]) / 2.0 - x, (h.rect[1] + h.rect[3]) / 2.0 - z);
             if (d < GRAND_APART || k.equals(kind) && d < GRAND_SAME_APART) return false;
@@ -3704,6 +3721,11 @@ public final class CityPlanner {
             case CityGrand.DEPT: deptLeft--; break;
             case CityGrand.BLOCK: blockLeft--; break;
             case CityGrand.MILL: millLeft--; break;
+            case CityArt.GOTHIC: gothicLeft--; break;             // CITY-44
+            case CityArt.THEATRE: theatreLeft--; break;
+            case CityArt.SPEC: specLeft--; break;
+            case CityArt.SOBOR: soborLeft--; break;
+            case CityArt.ELEVATOR: elevLeft--; break;
             case "navy": navyLeft--; navyUsed.add(CityHouses.template(type).name); break;
             default:
         }
@@ -6746,6 +6768,12 @@ public final class CityPlanner {
                         if (grandHunt) GRANDWHY.merge(CityHouses.template(type).name.split("[.]")[0] + "-" + (lev == null ? "nolev" : !pathFree(path, lev) ? "path" : !fits(r, facing, terrace) ? "fits" : !relief(r, lev) ? "relief" : "water"), 1, Integer::sum);
                         LOTWHY.merge(lev == null ? "nolev" : !pathFree(path, lev) ? "path" : !fits(r, facing, terrace) ? (fitsWater(r) ? "fits-water" : "fits-lot") : !relief(r, lev) ? "relief" : "water", 1, Integer::sum);
                         if (attempt == 0 && forced != null) LMWHY.merge(lev == null ? "nolev" : !pathFree(path, lev) ? "path" : !fits(r, facing, terrace) ? "fits" : !relief(r, lev) ? "relief" : "water", 1, Integer::sum);
+                        continue;
+                    }
+                    // CITY-44 (v49): the big buildings apart by their lots' own middles (grandFor measured from the street's sample:
+                    // a deep lot's middle stands up to half its depth off it)
+                    if (grandHunt && p.version >= 49 && !grandRoom(CityHouses.kindOf(type), (r[0] + r[2]) / 2.0, (r[1] + r[3]) / 2.0)) {
+                        GRANDWHY.merge(CityHouses.template(type).name.split("[.]")[0] + "-apart", 1, Integer::sum);
                         continue;
                     }
                     rect = r;

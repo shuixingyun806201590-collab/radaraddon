@@ -3,7 +3,10 @@
 (campaign/city/CityGrand, CityPlanner.grandFor; tools/ai/city-tests/CityGrandChecks.java) over CityChecks' 12 scenes: the templates
 (a flight and lamps on every storey, the basements dug out, the department store's corner rounded under its rotunda; their doors and
 stairs by CityInteriorChecks), the capital's department store on a corner, a store, two blocks of flats and a mill, a big town's store
-and block, all apart. Then the mutants (CityParams 61, 62) must fail. Needs a JDK; ten minutes or so."""
+and block, all apart. CITY-44 (user 11-17 "还需要你做更多的美术建筑", campaign/city/CityArt) over the same scenes: the showpieces'
+templates (storeys, lamps, the spire, the portico's door, the onions and the bell, the silos full), the capital's Gothic store,
+theatre, House of Specialists and cathedral, a big town's theatre and cathedral, none in a small town. Then the mutants (CityParams
+61, 62, 63) must fail. Needs a JDK; ten minutes or so."""
 import os, subprocess, sys, tempfile
 from pathlib import Path
 
@@ -18,6 +21,7 @@ FAILS = []
 MUTANTS = {
     'no-grand': (61, 'capital', "CITY-42 the capital's big buildings"),
     'grand-no-corner': (62, 'capital', 'CITY-42 the department store on a corner'),
+    'no-art': (63, 'capital', "CITY-44 the capital's showpieces"),
 }
 
 
@@ -38,9 +42,9 @@ def main():
         java = ['java', '-Xmx6g', '-Xss16m', '-Djava.awt.headless=true', '-cp', cp, 'CityChecks', tmp + '/prev']
         r = subprocess.run(java + ['--no-preview'], capture_output=True, text=True, cwd=str(ROOT), env={**os.environ, 'CITY_ONLY': SCENES})
         for line in r.stdout.splitlines():
-            if 'CITY-42' in line or 'grand templates' in line or 'FAIL' in line:
+            if 'CITY-42' in line or 'CITY-44' in line or 'grand templates' in line or 'FAIL' in line:
                 print(line[:220])
-        check(r.returncode == 0, 'CityChecks over the 12 scenes with the big buildings')
+        check(r.returncode == 0, 'CityChecks over the 12 scenes with the big buildings and the showpieces')
         for name, (m, scenes, what) in MUTANTS.items():
             r = subprocess.run(java + ['--mutation', str(m)], capture_output=True, text=True, cwd=str(ROOT), env={**os.environ, 'CITY_ONLY': scenes})
             check(r.returncode != 0 and what in r.stdout, 'grand mutant caught: ' + name)
