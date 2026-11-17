@@ -4,7 +4,7 @@ package com.yourname.radaraddon.giantshow;
  * part blocks are replaced by the formed gun), spin up, fire, spin down. */
 final class GiantShowTimeline {
 	static final double FORM = 14.6, SPIN0 = 15.4, SPIN1 = 17.4, FIRE1 = 29.0, STOP = 31.0, LENGTH = 38.0;
-	static final double W = 360.0;                 // rotor deg/s at full speed (8 barrels -> 8 rounds per second)
+	static final double W = 270.0;                 // rotor deg/s at full speed (8 barrels -> 6 rounds per second: a cannon, not a machine gun)
 	static final double FEED = 90, FIRE = 270;     // top feeder: bolts fully back at the top, rounds fired at the bottom
 
 	private GiantShowTimeline() {}
@@ -32,5 +32,14 @@ final class GiantShowTimeline {
 	static double shotTime(long n) {
 		double a1 = W * (SPIN1 - SPIN0) / 2;
 		return SPIN1 + (45.0 * n - a1) / W;
+	}
+
+	/** Seconds since the last round left (large if none yet). */
+	static double sinceShot(double t) {
+		for (long n = (long) Math.floor(angle(t) / 45.0); n > (long) Math.floor(angle(t) / 45.0) - 3; n--) {
+			double ts = shotTime(n);
+			if (ts <= t && firing(ts)) return t - ts;
+		}
+		return 99;
 	}
 }

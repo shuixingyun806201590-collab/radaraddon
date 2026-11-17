@@ -35,13 +35,17 @@ public class GiantRenderer implements BlockEntityRenderer<ShowcaseBlockEntity> {
 		int lt = LevelRenderer.getLightColor(lvl, pos);
 		VertexConsumer cut = buf.getBuffer(Sheets.cutoutBlockSheet());
 		model(ps, cut, st, "fixed", lt);
+		double since = GiantShowTimeline.sinceShot(t);              // each round kicks the rotor back a little (recoil buffer)
+		float kick = since < 1 ? (float) (0.06 * Math.exp(-since / 0.045)) : 0f;
 		ps.pushPose();
+		ps.translate(0, 0, kick);
 		turn(ps, 0.5, 0.5, phi);
 		model(ps, cut, st, "rotor_body", lt);
 		ps.popPose();
 		for (int k = 0; k < 8; k++) {
 			double a = 45 * k + phi;
 			ps.pushPose();
+			ps.translate(0, 0, kick);
 			turn(ps, 0.5, 0.5, a);                              // column k = column (1,0) turned to its current angle
 			ps.translate(0, 0, A * Math.cos(Math.toRadians(a - GiantShowTimeline.FEED)));
 			model(ps, cut, st, "bolt", lt);
@@ -57,7 +61,7 @@ public class GiantRenderer implements BlockEntityRenderer<ShowcaseBlockEntity> {
 			ps.popPose();
 		}
 		var cam = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
-		GiantShowFx.draw(ps, buf, t, lvl.getGameTime(), cam.subtract(pos.getX(), pos.getY(), pos.getZ()), lt);
+		GiantShowFx.draw(ps, buf, st, t, lvl.getGameTime(), cam.subtract(pos.getX(), pos.getY(), pos.getZ()), lt);
 	}
 
 	static void turn(PoseStack ps, double cx, double cy, double deg) {

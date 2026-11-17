@@ -91,4 +91,13 @@ for face in ('north', 'south', 'east', 'west', 'up', 'down'):
 (out / 'blockstates/giant_part.json').write_text(json.dumps({'variants': {
     f'kind={k}': {'model': f'radaraddon:giant/unf_{k}'} for k in ('spine', 'clamp', 'clamp_front', 'feeder', 'trunnion_w', 'trunnion_e', 'barrel')}}, indent=1))
 (out / 'blockstates/giant_showcase.json').write_text('{"variants":{"":{"model":"minecraft:block/air"}}}')
+from PIL import Image                       # shock ring (blast front) for the showcase FX
+(out / 'textures/fx').mkdir(parents=True, exist_ok=True)
+ring = Image.new('RGBA', (64, 64), (0, 0, 0, 0))
+for y in range(64):
+    for x in range(64):
+        r = ((x - 31.5) ** 2 + (y - 31.5) ** 2) ** .5 / 31.5
+        a_ = max(0.0, 1 - abs(r - .82) / .16) ** 1.5 if r < 1 else 0
+        ring.putpixel((x, y), (255, 236, 200, int(255 * a_)))
+ring.save(out / 'textures/fx/ring.png')
 print('giant show assets ok', len(parts), 'casing parts; atlas', m.atlas.image.size)

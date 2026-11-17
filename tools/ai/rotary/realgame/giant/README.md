@@ -15,8 +15,9 @@
 | `PartBlock` / `GiantKind` | 未成型时的单块外观，用 kit OBJ |
 | `GiantShowDriver` | 服务端按时间表摆方块：<br>• 1–5.7 s：36 块机匣外壳，后层四角带轴口；<br>• 6–11 s：5 节主轴 + 8 管；<br>• 之后：耳轴座、供弹器；<br>• 12.2–14.2 s：23 块弹药库。<br>14.6 s 成型：拆掉外壳和零件方块，在原点放展示方块（弹药库留着，是真方块）。客户端按分镜头摆相机 |
 | `GiantRenderer` | 成型后的炮，按示例 B 的美术 OBJ 画：<br>• 固定件；<br>• 转子按时间线转角；<br>• 8 列闭锁机按 `0.5·cos(角 − 供弹角)` 前后走；<br>• 标准炮弹只在“供弹位 → 击发位”那半圈出现；<br>• 4 个小齿轮反向 4 倍转 |
-| `GiantShowTimeline` | 14.6 成型，15.4–17.4 预转，17.6–29 射击（360°/s，8 发/s），29–31 停转，共 38 s |
-| `GiantShowFx` | 底部炮管炮口：星形火焰 + 火舌 + 辉光、每发一条曳光（90 格/s）、炮口烟。沿用 ROT-1 的特效贴图，尺寸放大。**没有弹壳**（标准炮弹不退壳） |
+| `GiantShowTimeline` | 14.6 成型，15.4–17.4 预转，17.6–29 射击（270°/s，每秒 6 发：是炮，不是机枪），29–31 停转，共 38 s |
+| `GiantShowParticles` | **CBC 自己的火炮特效，只用 CBC 粒子类型**，每发：<br>• `CannonBlastWaveEffectParticleData` 冲击波（震屏 + 开炮声，参数照 CBC 大炮开火）；<br>• 炮口烟：照 CBC `BigCannonPlumeParticle` 发 `CannonSmokeParticleData` 的方式，0.3 s 内顺炮膛喷出；<br>• 炮口下方地面 `DebrisSmokeParticleData`；<br>• 装弹机底部窗口冒一团炮闩烟；<br>• 每发炮弹后面 `TrailSmokeParticleData`。<br>**不用原版粒子**（用户 11-17）：CBC 的 `BigCannonPlumeParticle` 会顺带生成原版 FLAME / CLOUD，`QuickFiringBreechSmokeParticle` 也会生成原版烟，所以都不直接用 |
+| `GiantShowFx` | 我们自己画的，贴图自制：<br>• 每发一次大星形炮口焰 + 火舌 + 辉光，0.12 s 内淡掉；<br>• 炮口前方一圈扩散的冲击环；<br>• 飞出去的 CBCMS 标准炮弹本体（45 格/s，略下坠），代替机枪式曳光。<br>转子每发往后坐一点再回位。**没有弹壳**（标准炮弹不退壳） |
 
 ## 跑
 ```
