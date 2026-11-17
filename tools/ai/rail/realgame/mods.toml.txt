@@ -1,0 +1,20 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="test"
+[[mods]]
+modId="radaraddon"
+version="0.0.0-railtest"
+displayName="radaraddon rail self-test"
+description="RAIL-1/2 real-game self-test"
+[[dependencies.radaraddon]]
+modId="create"
+mandatory=true
+versionRange="[0.5.1,)"
+ordering="AFTER"
+side="BOTH"
+[[dependencies.radaraddon]]
+modId="valkyrienskies"
+mandatory=true
+versionRange="[2.3.0-beta.10,)"
+ordering="AFTER"
+side="BOTH"

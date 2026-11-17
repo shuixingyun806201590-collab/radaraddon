@@ -1,0 +1,3 @@
+package com.yourname.radaraddon.combat;
+/** Self-test stand-in. */
+public final class ShipDamageEvents { public static void lost(net.minecraft.server.level.ServerLevel l, long id, ShipLostReason r) {} }
