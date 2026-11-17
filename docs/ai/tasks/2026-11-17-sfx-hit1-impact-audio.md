@@ -1,0 +1,193 @@
+# SFX-HIT-1 实弹命中装甲音效：跳弹 / 击穿 / 未击穿 / 飞越 / 近失溅落
+
+> 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
+
+- 状态：草稿（待审）
+- 来源：用户 11-17 原话“做一下我们 mod 的实弹武器和 CBC 和其他 CBC 附属模组的实弹武器命中装甲的音效，主要是跳弹和击穿装甲的音效，还有炮弹飞越等等音效，且基本上要使用 GPT 给的网站拿取音效。”整合会话 session_01SwoeVDMmcxhb1tnsJRg9fP 派发。
+- 执行：Claude Opus 5.5（`claude-opus-5-5`，本会话 SFX-HIT）；允许替代：无
+- 准入：能推送 GitHub、能在容器里离线编译纯类并跑 python 台架；Forge 全量编译与部署归 Grok
+- 审查：Claude Opus 5.5（`claude-opus-5-5`）审查子会话（用户 11-17：不用 Fable）；实际审查模型以第 8 段记录为准
+- 基线：`origin/integrate-20261014@733533d63`｜分支：`feat/sfx-hit-1`
+- 部署：本卡不部署；合并整合线后由 Grok 4.6 编译部署，**双端同 jar**（新独立通道）
+- 相关技术卡：[TK-013 CBC 大炮](../../../工作经验/tech/TK-013-cbc-cannons.md)、[TK-008 游戏尺度速度](../../../工作经验/tech/TK-008-game-scale-speeds.md)、[TK-017 容器真游戏](../../../工作经验/tech/TK-017-real-game-test-in-container.md)、[TK-012 本舰保护](../../../工作经验/tech/TK-012-own-ship-guard.md)；经验 [弹坐标](../../../工作经验/lessons/projectile-shipyard.md)、[碰炸](../../../工作经验/lessons/hull-contact-fuze.md)
+- 不许碰：CBC 物理/穿深计算（只读结果）、Registry ID（只新增 SoundEvent）、NBT/SavedData、主通道 `radaraddon:main`（377，251 包）、ext 通道（13）、`NavalApImpact` 的判定逻辑、炮弹实体坐标（不 pin/discard）
+
+## 1 目标与玩家可见结果
+所有实弹（CBC 本体、CBCMS 等附属、我们自己的舰炮/RCWS/机炮/步兵/GV 坦克炮）打到方块或 VS 船时，按“结果 × 口径 × 材质 × 距离”放专门的声音：
+- 跳弹：小/中/大口径各有金属“铛—啾”尾音；
+- 击穿：金属撕裂 + 内部碎片；未击穿：闷响；
+- 打到木/土/混凝土/水：对应材质命中声（=近失弹溅落、落地）；
+- 炮弹/子弹从头顶掠过：亚音速“呜—”，超音速“啪”+ 呼啸；
+- 每种都有近/中/远三层、≥3 个随机变体，音量随距离衰减，远处声音按声速延迟。
+
+游戏里看：站在钢板墙后让 CBC 炮对墙打 AP（击穿/未击穿各一）、斜射打跳弹、对水面和土地打近失、站在弹道旁 5 格内听飞越；机炮连射不爆音、不卡顿。
+
+## 2 已证事实（文件:行号）
+
+### 2.1 素材来源与下载可行性（已实测）
+- 入口：Steam 社区 The Bizarchivist Sound Project 帖 `steamcommunity.com/groups/bizarchivistsoundproject/discussions/2/2638497042767952957/`（记录于 `origin/art/cbc-light-lance-20261106:docs/ai/assets/post_scriptum_audio_sources.md`，提交 2ce5dac6a）。11-17 容器内 HTTP 200。
+- 帖内共 21 个 MediaFire 链接；与先例一致选 **Squad 44 v2.2**（作者标注提取日 2025-06-25）：`mediafire.com/file/vm6tg1en369v94u/Squad_44_(v2.2)_Sound,_VO_&_Music.zip`，跳转到 `download942.mediafire.com/...`，**未被网络策略拦截**，直接下载成功。
+- 压缩包：393,241,941 字节，sha256 `0422f52f8e4c55df2eafd8a7c19ee98ec8d5cdfe591c188573383f92b4f1f280`；14022 项，其中文件全部是 `.ogg`（11160 个），无可执行文件。放在会话草稿目录单独空目录，只用 python `zipfile` 解析，未执行任何内容。
+- 版本核对：先例 `audio/naval-cannon-squad44:art/naval_audio/manifest.json` 记录的 8 个源文件 sha256 在本包内 **8/8 一致**。
+- 素材格式：48 kHz 立体声 ogg（例 `Game/Audio/Impacts/Bullethits/30mm/AP/Concrete/impact_30mm_AP_concrete_01.ogg`），需转单声道。
+- 现有音效响度（ffmpeg ebur128）：`naval_cannon_fire.ogg` −23.0 LUFS / 峰值 −3.0 dBFS；`naval_shell_explode_near.ogg` −20.3 LUFS / −3.0 dBFS。
+
+### 2.2 CBC 本体（反编译 Modrinth `createbigcannons-5.8.2-mc.1.20.1-forge.jar`，sha256 `66455fe5…190c9e`，CFR 0.152；行号为 CFR 输出行号；整合包实际是 `5.8.3edited`，云端无该 jar，差异未核）
+- `AbstractCannonProjectile.clipAndDamage`：每段射线 `calculateBlockPenetration(projCtx, state, blockHitResult)`（约 :308），结果 `ImpactResult.kinematics ∈ {PENETRATE, STOP, BOUNCE}`；BOUNCE 改速度反射（弹性 1.7），STOP 停弹。客户端也跑 `clipAndDamage`。
+- `AbstractBigCannonProjectile.calculateBlockPenetration` :183–255：
+  - :209 `outcome = surfaceImpact && canBounce && rand < bounceChance ? BOUNCE : (blockBroken && !isClientSide ? PENETRATE : STOP)` → **PENETRATE 只在服务端出现**，客户端结果不可信；BOUNCE 含随机数，两端不一致。
+  - :224 服务端为每次命中排 `ClientboundPlayBlockHitEffectPacket(state, type, bounced, …)`；:251 STOP 时服务端在 spall 点播放方块破坏声（`SoundType.getBreakSound`）。
+- `AbstractAutocannonProjectile.calculateBlockPenetration`：:208 结果只有 BOUNCE / STOP（机炮不出 PENETRATE，击穿与否看 STOP 前是否破块）。:147 服务端给弹道 3 格内玩家放 `autocannon_round_flyby` / `machine_gun_round_flyby`。
+- `AbstractCannonProjectile.onImpactFluid`：入水，水面跳弹判定（`criticalAngle && buoyant && rand < chance`），服务端排 hit effect 包。
+- 大口径飞越：`AbstractBigCannonProjectile` :119–133 客户端 `CBCClientCommon.playShellFlyingSoundOnClient(SHELL_FLYING)`，半径 `min(200, 位移×30)`，受客户端配置 `enableBigCannonFlybySounds` 控制。
+- 客户端命中效果：`block_hit_effects/BlockHitEffect.playEffect` :88–95，最后 `sound.playSound(...)`（:95）放 CBC 的 impact/deflect 声（`projectile_impact` 实际是 `mortar_stone_explode`）。
+- CBC 声音事件（`CBCSoundEvents` :36–56）：`shell_flying`、`autocannon_round_flyby`、`machine_gun_round_flyby`、`projectile_impact`、`projectile_splash` 等；**没有跳弹/击穿专门声**。
+
+### 2.3 CBC 附属模组
+- 构建依赖：`build.gradle:329` CBC `5.8.3edited`（implementation），`:335` `cbcmoreshells-0.2.23.jar`（compileOnly）。仓库无 `libs/`，云端没有这两个 jar。
+- CBCMS（CBC Military Supplement，modid `cbcmoreshells`）公开版只有 Modrinth 0.1.0（`cbcmoreshells-0.1.0.jar`）：`ShellessFuzedBigCannonProjectile`、`ShellessInertBigCannonProjectile` 继承 `AbstractBigCannonProjectile`；`AbstractCannonTorpedoProjectile` 继承 `AbstractCannonProjectile`（自带 `calculateBlockPenetration`）；我们源码还引用 0.2.23 的 `munitions.dual_cannon.AbstractDualCannonProjectile`（父类未核）。
+- CBC Nukes 等其他附属：源码 `isLoaded` 只出现 `createbigcannons`、`cbcmoreshells`；整合包实际模组列表云端无，**未核**（见第 7 段）。
+
+### 2.4 本模组命中入口（前缀 `src/main/java/com/yourname/radaraddon/`）
+| 武器 | 命中点 | 侧 | 已有数据 / 结果 | 现有声音 |
+|---|---|---|---|---|
+| 任意 CBC 大炮弹（CBC、CBCMS、GV 坦克 `createbigcannons:ap_shot` 经 `ai/ground/gun/GroundGunLoader.java:29`、我们的舰炮 HE） | `mixin/cbc/MixinAbstractBigCannonProjectile.java` HEAD :43（可取消）/ RETURN :125 | 两端，逻辑看 `!isClientSide` | `cir.getReturnValue().kinematics()`、`state`、`blockHitResult`、弹速、质量、类名 | CBC 自带 |
+| 任意 CBC 机炮弹（RCWS 重站 `rcws/GunPodCbc.java:42`、AI 机头/机尾/直升机炮、Gepard） | `mixin/cbc/MixinAbstractAutocannonProjectile.java` :27/:37 HEAD、:47 RETURN | 服务端 | 同上，`big=false` | CBC 自带 |
+| 舰炮 AP 弹/AP 实心弹 | `munitions/big_cannon/NavalApImpact.java:50 apply`，`classify` :263 → `NavalArmorHitKind` PLUG :114 / RICOCHET :137 / SHATTER :148 / STOP :164 | 服务端权威 | 入射余弦、法线、穿深、层数 | `spall()` :176–184 方块破坏声 |
+| 舰炮入水 | `NavalFuzedShellProjectile.java:69`、`NavalApShotProjectile.java:46` → `cannon/naval/NavalGunFx.java:87 splash` | 服务端 | 位置、是否 AP | 客户端 `client/NavalGunFxClient.java:268` 原版 `GENERIC_SPLASH` |
+| 地面炮塔装甲 | `ai/ground/gun/GroundTurretArmor.java:55 tryHitClip`（经 `MixinAbstractCannonProjectileTurretArmor.java:28` onClip） | 服务端 | `cosIn`、大小口径、HE/动能 | 跳弹 :100 `ANVIL_LAND` 音高 1.7；命中 :127 音高 0.55 |
+| 履带/车轮 | `vehicle/wheel/TrackArmorBridge.java:26` → `TrackDamageFx.java:16` | 服务端 | — | 已有 `track_hit_*`/`track_ricochet`，**本卡不动** |
+| 战役船体/部件 | `campaign/CampaignCbcHits.java:30 kinetic` | 服务端 | 速度、大口径 | 无 |
+| RCWS 机枪（逻辑弹） | `rcws/RcwsRoundService.java:182 finish`（实体 :201、方块/船 :213） | 服务端 | `round.weapon`、`velMps`、`WorldShipRayHit` | 机枪无命中声；客户端 `client/rcws/RcwsTracerRenderer.java:56` 只收尾曳光 |
+| 步兵（战役攻城兵） | `campaign/soldier/SoldierFire.java:61 shoot`，`switch` :87 BODY/HULL/BLOCK | 服务端 hitscan | 起点、方向、落点、`SoldierKind` | 飞越 `flyby()` :111 `MUSKET_FLY_BY`（3 格） |
+
+- 混入写法约束：`mixins.radaraddon.json` 插件 `mixin/RadarMixinPlugin.java` 对 `.cbc.` 一律启用；混入类织进 CBC 类，**只能反射调我们的类**（例 `MixinAutocannonImpactVisual.java:29` `Class.forName(..., mod classloader)`）。
+- HEAD 取消（`cir.setReturnValue`）后 RETURN 注入**不执行**（Mixin 语义），所以 `MixinAbstractBigCannonProjectile` HEAD 里的早退分支（本舰穿过、战役部件 STOP、履带、弹药库 STOP）要单独上报或明确不报。
+- 现有网络：主通道 `RadarAddonNetwork.java:21` 协议 377、251 包（上限 256，:491 抛异常）；ext `ExtNetwork.java:16` 协议 13、11 包；另有 26 个独立通道。
+- 现有声音：`init/ModSounds.java` 111 个、`bread/init/MianbaosModernwarfareModSounds.java` 49 个，`sounds.json` 168 项、`sounds/` 143 文件；已有 `bullet_flyby`（无 Java 引用）、`warium_crack1-3`、`sonic_boom_*`、`track_*`。距离分层先例 `cannon/naval/NavalGunFxKinds.java:28–33`（近 <128、中 <640、远）、声速延迟 17 格/刻、`NavalGunFxClient` 待播队列 :205/:214。
+- 材质分类：**没有共用分类器**，只有 `client/TrackEffects.java:156`（私有）、`client/ConventionalDebris.java:61`、`client/StrafeImpactFx.java:44`（CBC 标签 `createbigcannons:spark_effect_on_impact`）。
+- 已加载区块检查先例：`rcws/RcwsRoundSim.java:25`、`vs2/WorldShipRayClip.java:388/494`、`munitions/WariumBlastFx.java:97`。
+- 游戏尺度声速：TK-008 用户口径 100 m/s ≈ 5 格/刻（音爆按 100 m/s）。
+
+### 2.5 技术卡不变量（抄录）
+- TK-012：发射本舰命中由本舰保护处理，本舰穿过分支（HEAD 早退 PENETRATE）**不发命中声**。
+- 弹坐标经验：CBC/TAOV 弹在船坞坐标是正常 VS 变换，**不 pin/discard**；船上命中点 `blockHitResult.getLocation()` 是船坞坐标（~2.8e7），发声前必须转世界坐标（`NavalGunFx.send` 已有换算，复用 `VsPhysics`）。
+- 碰炸经验：不要拿船的大 AABB 当命中。
+- TK-013：CBC 行号以 5.8.2 反编译为准，包内 5.8.3edited 差异未核。
+- 无效试法：无（新功能）。
+
+## 3 设计（定死）
+
+### 3.1 包与类（全部顶层类，包 `com.yourname.radaraddon.sfx.hit`）
+纯类（不引 Minecraft，离线台架直接编译）：
+- `HitSfxKind`（enum）：`RICOCHET, PENETRATE, NONPEN, SURFACE, FLYBY_SUB, FLYBY_SUPER`。`SURFACE` = 打到非钢材质（含近失溅落/落地）。
+- `HitSfxMaterial`（enum）：`STEEL, WOOD, EARTH, WATER, CONCRETE`。
+- `HitSfxCaliber`（enum）：`SMALL`（步兵、机枪、RCWS 机枪、CBC 机枪弹）、`MEDIUM`（CBC 机炮弹、≤40 mm）、`LARGE`（CBC 大炮弹、舰炮、坦克炮）。
+- `HitSfxRules`：
+  - `material(String soundTypeKey, boolean fluidWater, boolean sparkTag, boolean logOrPlanks)`：水 → WATER；`sparkTag` 或 SoundType ∈ {METAL, ANVIL, NETHERITE_BLOCK, COPPER, CHAIN, LANTERN, IRON(无)…} → STEEL；WOOD/BAMBOO_WOOD/CHERRY_WOOD/NETHER_WOOD/STEM/SCAFFOLDING 或 `logOrPlanks` → WOOD；GRASS/GRAVEL/SAND/ROOTED_DIRT/MUD/MUDDY_MANGROVE_ROOTS/SNOW/POWDER_SNOW/MOSS/WET_GRASS/SOUL_SAND/SOUL_SOIL → EARTH；其余（STONE、DEEPSLATE*、TUFF、BASALT、混凝土、砖、玻璃等）→ CONCRETE。
+  - `kind(outcome, material)`：outcome 非钢材质一律 SURFACE；钢材质 BOUNCE→RICOCHET、PENETRATE→PENETRATE、STOP→NONPEN。
+  - `cbcCaliber(boolean bigCannon, boolean machineGunAmmo)`。
+  - `layer(kind, caliber, distance)` → NEAR/MID/FAR/NONE；`gain(kind, caliber, distance)`；`delayTicks(distance)` = `round(distance / 17)`（与舰炮同口径）。听距：SMALL 近 <24 / 中 <64 / 远 <128；MEDIUM 近 <48 / 中 <160 / 远 <320；LARGE 近 <96 / 中 <320 / 远 <640；超过远界 NONE。
+  - `flyby(px,py,pz, x0..z1, speedBlocksPerTick, caliber)`：线段到听者最近距离 d 与是否在本刻经过垂足；`speed ≥ 5` 格/刻（TK-008 声速）→ FLYBY_SUPER，否则 FLYBY_SUB；d 界：SMALL 近 <3 / 中 <8 / 远 <16，MEDIUM 4/12/24，LARGE 6/20/48；超出 → 不响。
+- `HitSfxThrottle`：每 tick 合并器。键 = (kind, material, caliber, ⌊x/2⌋, ⌊y/2⌋, ⌊z/2⌋)，同键合并为一条并累计 `count`（上限 255）；每 tick 最多保留 `MAX_EVENTS_PER_TICK = 48` 条，超出按优先级（LARGE > MEDIUM > SMALL，PENETRATE > RICOCHET > NONPEN > SURFACE）丢弃低者；`drain()` 返回本刻列表并清空。
+- `HitSfxClientGate`（纯）：客户端每 tick 最多播放 `MAX_PLAY_PER_TICK = 16` 条；同 (kind, 格子 4×4×4) 3 tick 内只播一次；同一弹实体对同一听者只响一次飞越。
+
+MC 适配类：
+- `HitSfxProbe`：服务端从 `BlockState`/`FluidState` 提特征给 `HitSfxRules.material`；读方块前 `level.isLoaded(pos)`，未加载 → 不报。
+- `HitSfxService`：服务端入口 `report(Level, Vec3 hitPos, BlockState, HitSfxKind 或 CBC outcome, HitSfxCaliber, double speed)`。船坞坐标经 `VsPhysics` 转世界坐标；放进本 level 的 `HitSfxThrottle`。`ServerTickEvent.END` 时 drain，按玩家（同维度、在 LARGE/MEDIUM/SMALL 对应远界内）筛选，每玩家每 tick ≤ 24 条，打包发送。停服 `ServerStoppedEvent` 与 `LevelEvent.Unload` 清空每 level 的节流器（静态 Map 以维度键）。
+- `HitSfxNetwork`：**新独立通道** `radaraddon:hitsfx`，协议 `"1"`，1 个包 `HitSfxBatchPacket`（`varint n ≤ 24`；每条 `byte kind, byte material, byte caliber, byte count, float x, y, z, float speed`，世界坐标）。不碰主通道（仍 377/251）与 ext（仍 13）。
+- `HitSfxBridge`：给 CBC 混入反射调用的静态入口（`cbcBlock(Object projectile, Object state, Object hitResult, Object outcome, boolean big)`），内部 try/catch 只记一次 WARN 带堆栈后停用该桥（不吞异常静默）。
+- 客户端 `client/HitSfxClient`（`@OnlyIn(Dist.CLIENT)` 的注册分离在客户端事件类）：收包 → 按听者距离选层与增益 → 进延迟队列（同 `NavalGunFxClient` 做法）→ 到点 `level.playLocalSound(x,y,z, event, SoundSource.BLOCKS(命中)/NEUTRAL(飞越), gain, pitch 0.94–1.06, false)`；受 `HitSfxClientGate` 限流。
+- 客户端 `client/HitSfxFlybyClient`：`ClientTickEvent.END`，遍历客户端 level 中摄像机 64 格内的 `AbstractCannonProjectile` 实体（`instanceof` 经反射类对象判断，未装 CBC 不运行），用 `xo/yo/zo → 当前位置` 线段调 `HitSfxRules.flyby`；RCWS 机枪弹用 `RcwsTracerRenderer` 现有曳光数据（每刻段）同样判定；口径：大炮弹 LARGE、机炮弹 MEDIUM（机枪弹类型 SMALL）。每 tick 最多检查 128 个弹。
+- `ModSounds` 只新增 SoundEvent（`registerFixed(name, 层听距)`），`sounds.json` 只新增条目，不改旧条目。
+
+### 3.2 挂钩（只读结果，不重算物理）
+1. CBC 大炮弹：`MixinAbstractBigCannonProjectile` 现有 RETURN :125 内追加 `HitSfxBridge.cbcBlock(self, state, blockHitResult, cir.getReturnValue().kinematics(), true)`，仅 `!isClientSide`。HEAD 早退：本舰穿过 → 不报；战役部件 STOP、弹药库 STOP → 报 NONPEN/SURFACE（按材质）；履带/车轮 → 不报（TrackDamageFx 已有声）。
+2. CBC 机炮弹：`MixinAbstractAutocannonProjectile` RETURN :47 追加同上（`big=false`，机枪弹类型 → SMALL）。机炮 STOP 时若该块被打碎（调用前后 `level.getBlockState(pos)` 变空气）记 PENETRATE，否则 NONPEN。
+3. CBC 入水（含 CBCMS、附属模组继承者）：新增混入 `MixinCannonProjectileHitSfxFluid` 注入 `AbstractCannonProjectile.onImpactFluid` RETURN，服务端 → SURFACE/WATER（返回 true 即水面跳弹 → 仍 SURFACE/WATER，音量 ×0.8）。
+4. 舰炮 AP：`NavalApImpact` 在 `classify` 结果确定后（:97 之后）调 `HitSfxService.report`：PLUG → PENETRATE、RICOCHET → RICOCHET、SHATTER/STOP → NONPEN（非钢材质 → SURFACE）。**不改 classify 与后续流程**。由于舰炮 AP 是 `AbstractBigCannonProjectile` 子类，第 1 条对它要跳过（按类名 `NavalAp` 前缀判定），避免一发两报。
+5. 舰炮入水：`NavalGunFx.splash` 保持视觉；客户端 `NavalGunFxClient` :268 的 `GENERIC_SPLASH` 换成 `hit_surface_large_water_*`（AP/HE 都是 LARGE）。服务端不再另报，避免重复。
+6. 地面炮塔装甲：`GroundTurretArmor` :100 / :127 的 `ANVIL_LAND` 换成 `HitSfxService.report(RICOCHET / PENETRATE|NONPEN, STEEL, 大小口径)`。
+7. 战役船体：`CampaignCbcHits.kinetic` 不另报（第 1、2 条已在方块层报过）。
+8. RCWS 机枪：`RcwsRoundService.finish` 方块/船分支 :213 报 SMALL（MG）/MEDIUM（CANNON 逻辑弹）；命中点用 `WorldShipRayHit.location`（已是世界坐标，审查须核对）。
+9. 步兵：`SoldierFire.shoot` HULL/BLOCK 报 SMALL；`flyby()` :111 的 `MUSKET_FLY_BY` 换成 `flyby_small_super_*`（攻城兵枪弹超音速），musket 模组接管时不变。
+10. CBC 自带命中声去重：新增客户端混入 `MixinBlockHitEffectSfxMute` 对 `BlockHitEffect.playEffect` 内 `HitSound.playSound` 调用（:95）做 `@Redirect`：当客户端配置 `hitSfx.replaceCbcHitSounds=true`（默认 true）且实体类型命名空间是 `createbigcannons`/`cbcmoreshells`/`radaraddon` 时不播，否则照播。粒子不动。CBC 的 `shell_flying` 与机炮 flyby **保留**（远距来袭哨音），我们只加近距 crack/whoosh；`hitSfx.flyby=false` 可关我们的飞越。
+11. 所有混入：目标类不存在时由 `RadarMixinPlugin` 已有逻辑处理；新混入只引 CBC 类（CBC 在 mods.toml 可选，但现有 `.cbc.` 混入已无条件启用，本卡不改变该现状），调用我们的类一律反射。
+
+### 3.3 音效清单（全部来自 Squad 44 v2.2 包；路径前缀省略 `Squad 44 (v2.2) Sound, VO and Music/`）
+命名：`radaraddon:hit_<kind>_<cal>_<layer>`、`radaraddon:hit_surface_<cal>_<mat>_<layer>`、`radaraddon:flyby_<cal>_<sub|super>_<layer>`。每个事件 3–4 个变体（sounds.json 同一事件多文件随机）。层由同一组源派生时按下表滤波；有专门远/中素材的用专门素材。
+
+| 事件组 | 近层源 | 中层 / 远层 | 处理（除通用外） |
+|---|---|---|---|
+| `hit_ricochet_small_*` | `Game/Audio/Impacts/Bullethits/Vehicle/RicoSmall/bhit_rico_armor_small_0{1,2,5,8}.ogg` | 同源 lowpass 3500 / 1500 | — |
+| `hit_ricochet_medium_*` | `Game/PostScriptum/Audio/Impacts/Shell_Debris/Ricochet/EXT/Close/14mm/Impact/14mm_shell_ricochet_impact_close_0{1-4}.ogg` + `.../14mm/Whizz/14mm_shell_ricochet_whizz_close_0{1-4}.ogg` | 同源 lowpass 3000 / 1300 | Whizz 层 volume 0.6、adelay 40 ms，amix |
+| `hit_ricochet_large_*` | `Game/PostScriptum/Audio/Impacts/Shell_Debris/Ricochet/EXT/Close/Tank_shell_ricochet_close_0{1-4}.ogg` | 中 `.../Ricochet/EXT/Mid/Tank_shell_ricochet_mid_0{1-4}.ogg`；远 = 中 lowpass 1200 + asetrate −1 半音 | — |
+| `hit_penetrate_small_*` | `Game/Audio/Impacts/Bullethits/Metal_target/bhit_metal_target_0{1-4}.ogg` | 同源 lowpass 3500 / 1500 | — |
+| `hit_penetrate_medium_*` | `Game/Audio/Impacts/Bullethits/30mm/AP/Metal/impact_30mm_AP_metal_0{1-4}.ogg` + `Game/Audio/Impacts/Vehicles/MetalDebris/ArmoredMedium/metal_debris_armored_medium_0{1-4}.ogg` | 中 = 近 lowpass 3000；远 `.../30mm/AP/Distant/impact_30mm_AP_dist_0{1-4}.ogg` | Debris volume 0.5、adelay 60 ms |
+| `hit_penetrate_large_*` | `Game/PostScriptum/Audio/Explosion/Shell_explosions/Large_AP/Hull/Close/Shell_impact_large_AP_hull_close_0{1-4}.ogg` + `Game/PostScriptum/Audio/Impacts/Shell_Debris/Hull/INT/AP/AP_impact_hull_INT_0{1-4}.ogg` | 中 = Hull/Close lowpass 2500 + `Shell_Debris/Hull/3p/Debris/Tank_shell_impact_hull_debris_0{1-4}.ogg` ×0.3；远 = Hull/Close lowpass 900 + `Game/PostScriptum/Audio/Echoes/Impacts/Shells/Tank_shell_impact_echo_close_stereo_0{1-4}.ogg` ×0.5 | INT 层 volume 0.45、adelay 30 ms |
+| `hit_nonpen_small_*` | `Game/Audio/Impacts/Bullethits/Metal_Container/bhit_metal_container_0{1-4}.ogg` | lowpass 3000 / 1200 | — |
+| `hit_nonpen_medium_*` | `Game/Audio/Impacts/Bullethits/30mm/AP/Generic/impact_30mm_AP_generic_0{1-4}.ogg` | lowpass 3000 / 远 `30mm/AP/Distant` 另 4 个（05–08） | 近层 lowpass 5000（闷） |
+| `hit_nonpen_large_*` | `Game/PostScriptum/Audio/Impacts/Shell_Debris/Hull/3p/Impact/Tank_shell_impact_hull_body_3p_0{1-4}.ogg` | lowpass 1500 / 700 + Echo ×0.4 | 近层 lowpass 3000（闷） |
+| `hit_surface_small_{wood,earth,concrete,water}_*` | `Bullethits/Wood/50cal/bhit_50cal_wood_0{1-3}`、`Bullethits/Dirt_Gravel/Bhit_dirt_gravel_0{1-3}`、`Bullethits/Concrete_50cal/bhit_50cal_concrete_0{1-3}`、`Bullethits/Water/New/bhit_water_new_0{1-3}` | 中 = lowpass 3000；远 = 中 | — |
+| `hit_surface_medium_{…}_*` | `Bullethits/30mm/AP/{Wood,Dirt,Concrete,Water}/impact_30mm_AP_<mat>_0{1-3}` | 中 lowpass 3000；远 `30mm/AP/Distant` 09–11 | — |
+| `hit_surface_large_earth_*` | `Game/PostScriptum/Audio/Explosion/Shell_explosions/Large_AP/Ground/Close/…_0{1-3}` | 中 `.../Ground/Mid/…_0{1-3}`；远 `.../Ground/Far/…_0{1-3}` | — |
+| `hit_surface_large_concrete_*` | Ground/Close + `Shell_Debris/Brick_concrete/Debris/Tank_shell_impact_brick-concrete_debris_0{1-3}` ×0.6 | 中/远 同 earth | — |
+| `hit_surface_large_wood_*` | Ground/Close + `Bullethits/Wood/50cal` 04–06 ×0.5 | 中/远 同 earth | — |
+| `hit_surface_large_water_*` | `Game/Audio/Impacts/Explosions/Debris/Water/Shell/Large_explosion_water_splash_0{1-3}`（裁到 4.0 s、末 0.8 s 淡出） | 中 `.../Water/Initial/exp_debris_water_intiial_0{1-3}` 裁 3.5 s lowpass 2500；远 = 中 lowpass 1000 | — |
+| `flyby_small_super_*` | `Game/Audio/Impacts/Bulletpassbys/Cracks/50cal/crack_50cal_close_0{1-4}` | 中 `.../50cal/medium/crack_50cal_mid_0{1-4}`；远 `.../50cal/far/crack_50cal_far_0{1-4}` | — |
+| `flyby_small_sub_*` | `Bulletpassbys/Cracks/Rifle_762/Medium/wizz_rifle_762_medium_0{1-4}` | 中/远 同源 lowpass 3000 / 1500 | — |
+| `flyby_medium_super_*` | `Bulletpassbys/Cracks/30mm/Close/projectile_30mm_AP_passby_close_0{1-4}` | 中 = 近 lowpass 3500；远 `.../30mm/Far/projectile_30mm_AP_passby_far_0{1-4}` | — |
+| `flyby_medium_sub_*` | `Bulletpassbys/Wizzes/40mm/Medium/40mm_flyby_medium_0{1-4}` | lowpass 3000 / 1500 | — |
+| `flyby_large_super_*` | `Game/PostScriptum/Audio/Impacts/FlyBy/Shell/Flyby/Shell_flyby_0{1-4}` + `Bulletpassbys/Cracks/Crack_Hiss/passby_crack_hiss_0{1-4}` ×0.7 | 中 = Flyby + `Crack_Hiss/Far/passby_crack_hiss_far_0{5-8}` ×0.5；远 `Game/PostScriptum/Audio/Ambient/Artillery/artillery_flyby_0{1-3}` lowpass 1500 | — |
+| `flyby_large_sub_*` | `.../FlyBy/Shell/Flyby/Shell_flyby_0{1-4}` | 中 lowpass 3000；远 `Ambient/Artillery/artillery_flyby_0{1-3}` | — |
+
+通用处理（每个输出文件，参数逐个写进 `art/hit_audio/manifest.json`）：`aformat=channel_layouts=mono`（立体声 `pan=mono|c0=0.5*c0+0.5*c1`）→ `aresample=44100` → `silenceremove=start_periods=1:start_threshold=-55dB:stop_periods=-1:stop_threshold=-55dB:stop_duration=0.15` → 可选滤波/混合 → `loudnorm` 两遍（近层 I=−20 LUFS、中层 −22、远层 −24，TP=−3 dBTP）→ `afade=t=out:d=0.05` → `libvorbis -q:a 5`，44.1 kHz 单声道。预算：输出 ≤ 240 个 ogg、总 ≤ 6 MB；源文件 ≤ 220 个（占全包 2%）。
+- 记录：`art/hit_audio/SOURCES.txt`（照 `art/naval_audio/SOURCES.txt` 格式：网址、版本 v2.2、提取日、压缩包 sha256、版权声明“游戏资产，仅按用户要求本地制作，未获发布授权”）、`art/hit_audio/manifest.json`（每输出：output、duration_s、sample_rate、channels、decoded_peak_dbfs、integrated_lufs、filter、sha256、sources[file, sha256]）、`art/hit_audio/build_hit_audio.py`（读 zip、只取清单文件、调 ffmpeg；可重跑、输出哈希可复现）。原始包与解包目录**不入库**。
+
+### 3.4 存档/网络/配置
+- 存档：无新 NBT/SavedData。注册：只新增 SoundEvent ID。
+- 网络：新独立通道 `radaraddon:hitsfx` 协议 `1`；主通道 377/251、ext 13/11 不变。**两端必须同 jar**（缺通道会被 Forge 拒连）。
+- 客户端配置（现有 client config 文件追加）：`hitSfx.enabled`(true)、`hitSfx.flyby`(true)、`hitSfx.replaceCbcHitSounds`(true)、`hitSfx.volume`(1.0)。服务端配置：`hitSfx.maxEventsPerTick`(48)。
+
+### 3.5 明确不做
+- 不改任何穿深/跳弹/弹速计算，不改 CBC 配置；不碰履带音效；不做实体（生物）命中声；不做 HE 爆炸声（已有舰炮/航弹体系）；不加主通道包；不删 CBC 的 `shell_flying`/机炮 flyby。
+
+## 4 验收（不许删改）
+1. 离线台架 `tools/ai/test_hit_sfx.py` 编译真实纯类 `HitSfxRules`/`HitSfxThrottle`/`HitSfxClientGate`/枚举，断言：
+   a. 材质：METAL/ANVIL/sparkTag → STEEL；WOOD/STEM/logOrPlanks → WOOD；GRASS/GRAVEL/SAND/MUD/SNOW → EARTH；水 → WATER；STONE/DEEPSLATE/未知 → CONCRETE。
+   b. 结果：钢 BOUNCE/PENETRATE/STOP → RICOCHET/PENETRATE/NONPEN；非钢任意 → SURFACE。
+   c. 分层：每口径在近/中/远边界两侧各一点（如 LARGE 95.9→NEAR、96.1→MID、639.9→FAR、640.1→NONE），增益随距离单调不增。
+   d. 飞越：亚/超音速以 5 格/刻为界；最近距离超过远界不响；弹已远离（垂足在线段起点之前）不响。
+   e. 节流：同格同刻 100 次命中 → 1 条 count=100；200 个不同格 → 输出恰为 48 条且全部是最高优先级者；drain 后为空。
+   f. 客户端闸：一刻 40 条 → 播 16；同格 3 刻内二次 → 不播；第 4 刻 → 播。
+2. `--mutate` 至少 8 个变异（材质表一项、BOUNCE↔STOP 映射、分层边界 `<`↔`<=`、声速阈值、节流键去掉 y、上限 48→49、优先级反序、客户端闸窗口 3→2）全部被杀；`--only=` 演示回归在旧（变异）代码上失败。
+3. 资源台架 `tools/ai/verify_hit_audio.py`：manifest 每项输出文件存在且 sha256 一致；全部单声道 44.1 kHz；首 20 ms 不是静音（已裁静音）；峰值 ≤ −2.5 dBFS；integrated LUFS 在目标 ±1.5；`sounds.json` 每个新事件的文件都存在、每事件 ≥3 变体、每个 `ModSounds` 新注册名都在 `sounds.json`；没有改动旧条目（与基线 diff 比对）。
+4. 源码约束（台架里检查，作补充而非唯一证据）：`mixin/` 下新代码不 `import com.yourname.radaraddon`；`RadarAddonNetwork` 包数仍 251、协议仍 377；`ExtNetwork` 协议仍 13；`hitsfx` 通道协议 `"1"`。
+5. 容器真游戏（TK-017 环境，测试模组 = 真 `sfx.hit` 源码 + CBC 5.8.2 + 替身主类）：脚本场景对钢块墙打 AP（击穿、未击穿各 ≥1）、30° 掠射出跳弹、打土地、打水面、在弹道旁 4 格放观察者，日志 `hitsfx.log` 出现 `RICOCHET/PENETRATE/NONPEN/SURFACE(EARTH)/SURFACE(WATER)/FLYBY_SUPER` 各至少一行（含口径、层、距离）；机炮 15 档连射 20 秒对一格，服务端每刻发送条数 ≤ 48、客户端每刻播放 ≤ 16（日志统计）。做不到的项写“运行待验”及原因，不许写已验。
+6. 游戏内检查项（交整合卡）：小/中/大口径跳弹听得出差别；击穿有撕裂+碎片、未击穿是闷响；近/中/远三处各听一次；飞越近处有“啪”；机炮连射无爆音、无掉帧；关 `hitSfx.enabled` 后完全回到原声；CBC 原有 impact 声在 `replaceCbcHitSounds=true` 时不再叠加。
+
+## 5 自检（交付前逐条勾）
+- [ ] 已推送，提交号：
+- [ ] 编译：纯类 javac 通过；Forge 全量编译待 Grok（写明）
+- [ ] 相关测试全跑，各自通过数；失败照实写
+- [ ] 回归测试在旧代码上失败（贴输出）
+- [ ] 无吞异常；节流器静态状态在停服/卸载 level 时清理
+- [ ] 协议：新通道 hitsfx=1；主通道/ext 未改；存档键/注册 ID 只新增 SoundEvent
+- [ ] 与整合线冲突文件（`git merge-tree --write-tree origin/integrate-20261014 HEAD`）
+- [ ] 不违反 2.5 不变量（船坞坐标转换、本舰不报、不 pin）
+
+## 6 结果（执行者填）
+- 第一批（11-17）：只交本卡 + 下载可行性（2.1）。未编码、未处理音频。
+
+## 7 风险与未知
+- 版权：素材为商业游戏提取资产，仅按用户要求本地制作；只入库处理后的少量 ogg 与来源记录，不入库原包。是否可随整合包分发由用户决定。
+- 整合包 CBC 是 `5.8.3edited`，本卡行号基于 5.8.2；`calculateBlockPenetration` 签名、`BlockHitEffect.playEffect` 内 `HitSound.playSound` 调用若不同，混入会失败（`defaultRequire:1` → 崩溃）。第 10 条 Redirect 设 `require = 0` 并在加载时记一行 INFO 是否命中。
+- CBCMS 0.2.23 的 `AbstractDualCannonProjectile` 父类未核（云端只有 0.1.0）；若不继承 `AbstractBigCannonProjectile`/`AbstractAutocannonProjectile`，其命中声缺失（入水仍由第 3 条覆盖，若继承 `AbstractCannonProjectile`）。
+- 整合包里其他 CBC 附属（CBC Nukes、Modern Warfare 等）是否存在未核；只要继承 CBC 基类且不覆盖 `calculateBlockPenetration` 就自动覆盖，覆盖了的不响。
+- CBC 机炮 PENETRATE 只能用“调用前后方块是否变空气”推断，部分块（`PartialBlockDamageManager` 累积伤害）不会立刻破，记 NONPEN 属可接受偏差。
+- 客户端飞越用实体 `xo→当前` 线段，客户端插值与服务端位置差 1 刻；高速弹（>40 格/刻）段长，近距判定仍成立但时机可能早/晚 1 刻。
+- 每刻 48/24/16 上限为估计值，需真游戏统计再调。
+- 新通道使未更新客户端连不上服务器（与其他独立通道一致），部署须双端同 jar 全退再进。
+
+## 8 审查结论（审查者填，见 [REVIEW](../REVIEW.md)）
+- 审查模型：（待填，计划 Claude Opus 5.5 `claude-opus-5-5` 子会话）
