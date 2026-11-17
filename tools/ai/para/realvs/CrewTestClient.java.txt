@@ -12,21 +12,24 @@ import net.minecraftforge.fml.common.Mod;
 public final class CrewTestClient {
     private CrewTestClient() {}
 
-    // ---- PA-0 F3 client probe: per rendered frame, each walker's render position in ship coordinates
+    // ---- PA-0 F3 / G2 client probe: per rendered frame, each walker's render position in ship coordinates, compared with the
+    //      server's ship-local position at the last END (along the hull); every frame counted, none dropped silently
     private static int probePhase = -2;
-    private static final double[] cLat = new double[3], cVert = new double[3], cJump = new double[3], lastX = {Double.NaN, Double.NaN, Double.NaN};
-    private static int frames;
+    private static final double[] cMaxLag = new double[3], cSumLag = new double[3], cJump = new double[3], lastX = {Double.NaN, Double.NaN, Double.NaN};
+    private static final int[] cFrames = new int[3], cMissing = new int[3], cDrawnOut = new int[3];
 
     public static synchronized String probeSummary() {
-        return String.format(java.util.Locale.ROOT, "frames=%d lateral(a,b,c)=(%.2f,%.2f,%.2f) vertical=(%.2f,%.2f,%.2f) maxFrameJumpAlong=(%.2f,%.2f,%.2f)",
-                frames, cLat[0], cLat[1], cLat[2], cVert[0], cVert[1], cVert[2], cJump[0], cJump[1], cJump[2]);
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < 3; i++) sb.append(String.format(java.util.Locale.ROOT, " %c: frames=%d missing=%d drawnOutsideWhileServerInside=%d maxLagAlong=%.2f meanLagAlong=%.2f maxFrameJump=%.2f;",
+                'a' + i, cFrames[i], cMissing[i], cDrawnOut[i], cMaxLag[i], cFrames[i] == 0 ? 0 : cSumLag[i] / cFrames[i], cJump[i]));
+        return sb.toString();
     }
 
     @SubscribeEvent
     public static void onRenderStage(net.minecraftforge.client.event.RenderLevelStageEvent e) {
         if (!ParaSpikeTest.on() || e.getStage() != net.minecraftforge.client.event.RenderLevelStageEvent.Stage.AFTER_ENTITIES) return;
         Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null || ParaSpikeTest.shipyardO == null || ParaSpikeTest.shipId < 0) return;
+        if (mc.level == null || ParaSpikeTest.shipyardO == null || ParaSpikeTest.shipId < 0 || ParaSpikeTest.walkStart < 0) return;
         org.valkyrienskies.core.api.ships.ClientShip ship = null;
         for (var s : org.valkyrienskies.mod.common.VSGameUtilsKt.getShipObjectWorld(mc.level).getLoadedShips())
             if (s.getId() == ParaSpikeTest.shipId) ship = s;
@@ -34,23 +37,29 @@ public final class CrewTestClient {
         synchronized (CrewTestClient.class) {
             if (probePhase != ParaSpikeTest.phaseNo) {
                 probePhase = ParaSpikeTest.phaseNo;
-                java.util.Arrays.fill(cLat, 0); java.util.Arrays.fill(cVert, 0); java.util.Arrays.fill(cJump, 0); java.util.Arrays.fill(lastX, Double.NaN);
-                frames = 0;
+                java.util.Arrays.fill(cMaxLag, 0); java.util.Arrays.fill(cSumLag, 0); java.util.Arrays.fill(cJump, 0); java.util.Arrays.fill(lastX, Double.NaN);
+                java.util.Arrays.fill(cFrames, 0); java.util.Arrays.fill(cMissing, 0); java.util.Arrays.fill(cDrawnOut, 0);
             }
-            frames++;
             float pt = e.getPartialTick();
             net.minecraft.core.BlockPos so = ParaSpikeTest.shipyardO;
             for (int i = 0; i < 3; i++) {
+                if (ParaSpikeTest.reached[i] >= 0) continue;          // only the walk to the door
                 net.minecraft.world.entity.Entity en = mc.level.getEntity(ParaSpikeTest.probeIds[i]);
-                if (en == null) continue;
+                if (en == null) { cMissing[i]++; continue; }
                 net.minecraft.world.phys.Vec3 p = en.getPosition(pt);
                 org.joml.Vector3d l;
                 if (org.valkyrienskies.mod.common.VSGameUtilsKt.isBlockInShipyard(mc.level, p))
                     l = new org.joml.Vector3d(p.x - so.getX(), p.y - so.getY(), p.z - so.getZ());
                 else l = ship.getRenderTransform().getWorldToShip().transformPosition(new org.joml.Vector3d(p.x, p.y, p.z)).sub(so.getX(), so.getY(), so.getZ());
-                if (l.x < 0.5 || l.x > ParaSpikeTest.DOOR_X + 0.6) { lastX[i] = Double.NaN; continue; }
-                cLat[i] = Math.max(cLat[i], Math.abs(l.z - (ParaSpikeTest.LANE_Z[i] + 0.5)));
-                cVert[i] = Math.max(cVert[i], Math.abs(l.y - 1.0));
+                cFrames[i]++;
+                double srv = ParaSpikeTest.srvLocalX[i];
+                if (!Double.isNaN(srv)) {
+                    double lag = Math.abs(l.x - srv);
+                    cMaxLag[i] = Math.max(cMaxLag[i], lag);
+                    cSumLag[i] += lag;
+                }
+                boolean inside = l.x > 0.5 && l.x < ParaSpikeTest.LEN && l.y > 0 && l.y < 4.5 && l.z > 0 && l.z < ParaSpikeTest.OBS_Z + 1;
+                if (!inside && ParaSpikeTest.srvInside[i]) cDrawnOut[i]++;
                 if (!Double.isNaN(lastX[i])) cJump[i] = Math.max(cJump[i], Math.abs(l.x - lastX[i]));
                 lastX[i] = l.x;
             }

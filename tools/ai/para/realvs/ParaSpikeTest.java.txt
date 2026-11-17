@@ -63,7 +63,12 @@ public final class ParaSpikeTest {
     static int phase = -1;
     static long phaseStart, walkStart, exitStart = -1, spawnedAt = -1, atSpeedAt = -1;
     static CrewMember[] walker = new CrewMember[3];
-    static ArmorStand carrier;
+    static ArmorStand carrier, seatB;
+    /** G2: server-side ship-local x of each walker at the last END, for the client probe */
+    static final double[] srvLocalX = {Double.NaN, Double.NaN, Double.NaN};
+    static final boolean[] srvInside = new boolean[3];
+    /** G6: health when the door was reached */
+    static final float[] hpAtDoor = {-1, -1, -1};
     static double carrierX;
     static final double[] maxLat = new double[3], maxVert = new double[3];
     static final float[] minHp = new float[3];
@@ -226,6 +231,15 @@ public final class ParaSpikeTest {
             walker[i] = m;
             probeIds[i] = m.getId();
         }
+        String seated = System.getProperty("para.seated");
+        if (seated != null) {      // G1: lane b sits on a seat-like carrier from boarding until the plane is at speed
+            seatB = EntityType.ARMOR_STAND.create(level);
+            seatB.setInvisible(true);
+            seatB.setNoGravity(true);
+            seatB.moveTo(shipyardO.getX() + 1.5, shipyardO.getY() + 1.0 - CARRIER_DROP, shipyardO.getZ() + LANE_Z[1] + 0.5, 0, 0);
+            level.addFreshEntity(seatB);
+            walker[1].startRiding(seatB, true);
+        }
         // lane c: armour stand in shipyard coordinates carries the walker
         carrier = EntityType.ARMOR_STAND.create(level);
         carrier.setInvisible(true);
@@ -240,6 +254,7 @@ public final class ParaSpikeTest {
         walker[2] = c;
         probeIds[2] = c.getId();
         for (int i = 0; i < 3; i++) {
+            hpAtDoor[i] = -1;
             maxLat[i] = 0;
             maxVert[i] = 0;
             minHp[i] = 20;
@@ -250,6 +265,21 @@ public final class ParaSpikeTest {
     }
 
     static void startWalk(ServerLevel level, long t) {
+        String seated = System.getProperty("para.seated");
+        if (seated != null && seatB != null) {
+            CrewMember b = walker[1];
+            b.stopRiding();
+            Vec3 p = w(1.5, 1.0, LANE_Z[1] + 0.5);
+            b.teleportTo(p.x, p.y, p.z);
+            if (seated.equals("drag") && b instanceof IEntityDraggingInformationProvider pr) {
+                pr.getDraggingInformation().setLastShipStoodOn(shipId);
+                pr.getDraggingInformation().setTicksSinceStoodOnShip(0);
+                pr.getDraggingInformation().setMountedToEntity(false);
+            }
+            seatB.discard();
+            seatB = null;
+            say(String.format(Locale.ROOT, "G1 lane b stood up at speed %.1f (%s): %s", ship.getVelocity().length(), seated, lane(1)));
+        }
         walkStart = t;
         phaseNo = phase;
         say(String.format(Locale.ROOT, "WALK phase %d start: %s | %s | %s", phase, lane(0), lane(1), lane(2)));
@@ -329,7 +359,10 @@ public final class ParaSpikeTest {
                 maxVert[i] = Math.max(maxVert[i], Math.abs(l.y - 1.0));
             }
             minHp[i] = Math.min(minHp[i], m.getHealth());
+            srvLocalX[i] = l.x;
+            srvInside[i] = inside || i == 2 && !com.yourname.radaraddon.crew.CrewRules.inWorld(m.getX(), m.getZ());
             if (walkStart >= 0 && reached[i] < 0 && inside && l.x >= DOOR_X) {
+                hpAtDoor[i] = m.getHealth();
                 reached[i] = t;
                 say(String.format(Locale.ROOT, "  lane %c reached the door after %.1f s", 'a' + i, (t - walkStart) / 20.0));
             }
@@ -340,8 +373,8 @@ public final class ParaSpikeTest {
         if (walkStart < 0) return false;
         boolean done = (reached[0] >= 0 || t - walkStart > 400) && reached[2] >= 0 && (exitStart >= 0 && t - exitStart > 40 || t - walkStart > 400);
         if (done) {
-            for (int i = 0; i < 3; i++) say(String.format(Locale.ROOT, "RESULT att=%s speed=%.0f lane %c: reached=%s in %.1f s, leftShip=%b, maxLateral=%.2f, maxVertical=%.2f, minHp=%.1f",
-                    att, SPEEDS[phase], 'a' + i, reached[i] >= 0, reached[i] < 0 ? -1 : (reached[i] - walkStart) / 20.0, leftShip[i], maxLat[i], maxVert[i], minHp[i]));
+            for (int i = 0; i < 3; i++) say(String.format(Locale.ROOT, "RESULT att=%s speed=%.0f lane %c: reached=%s in %.1f s, leftShip=%b, maxLateral=%.2f, maxVertical=%.2f, hpAtDoor=%.1f",
+                    att, SPEEDS[phase], 'a' + i, reached[i] >= 0, reached[i] < 0 ? -1 : (reached[i] - walkStart) / 20.0, leftShip[i] && !(i == 2 && reached[i] >= 0), maxLat[i], maxVert[i], hpAtDoor[i]));
             say("RESULT client probe phase " + phase + ": " + CrewTestClient.probeSummary() + "; inducer NaN skips " + fly.nanSkips);
         }
         return done;
