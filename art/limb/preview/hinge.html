@@ -1,9 +1,10 @@
 <title>步行机铰链与脚掌</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
-/* 布局：上面三个并排的 3D 小视口（铰链 / 大角度铰链 / 脚掌），下面逐件写“为什么有它” */
+/* 布局：三个并排的 3D 小视口（铰链 / 大角度铰链 / 脚掌），每个下面一行穿模检查结果；再下面逐件写“为什么有它” */
 :root {
   --bg: #17191b; --panel: #202326; --line: #34383c; --fg: #e3e5e7; --muted: #9ba1a6; --accent: #c9ced3;
+  --ok: #7cc47f; --bad: #e0675a;
   --f-ui: "IBM Plex Sans", "Noto Sans SC", system-ui, sans-serif;
   --f-head: "Chakra Petch", "Noto Sans SC", system-ui, sans-serif;
   color-scheme: dark;
@@ -13,13 +14,15 @@ body { background: var(--bg); color: var(--fg); font-family: var(--f-ui); line-h
   padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 16px 40px; }
 .wrap { max-width: 1120px; margin: 0 auto; display: grid; gap: 16px; }
 h1 { font-family: var(--f-head); font-weight: 600; font-size: 1.45rem; margin: 0; text-wrap: balance; }
-.sub { color: var(--muted); margin: 4px 0 0; max-width: 75ch; }
+.sub { color: var(--muted); margin: 4px 0 0; max-width: 78ch; }
 .views { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 @media (max-width: 800px) { .views { grid-template-columns: 1fr; } }
 .v { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; min-width: 0; }
 .v canvas { display: block; width: 100%; aspect-ratio: 1 / 1; touch-action: none; }
 .v h2 { font-family: var(--f-head); font-weight: 600; font-size: 1rem; margin: 0; padding: 8px 12px; border-bottom: 1px solid var(--line); }
-.v p { margin: 0; padding: 8px 12px 10px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.v p { margin: 0; padding: 6px 12px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.v p.chk { border-top: 1px solid var(--line); }
+.chk b.ok { color: var(--ok); } .chk b.bad { color: var(--bad); }
 .bar { display: flex; flex-wrap: wrap; gap: 8px; }
 .bar button { font: inherit; font-size: 14px; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 7px 12px; min-height: 36px; cursor: pointer; }
 .bar button[aria-pressed="true"] { background: var(--accent); color: #111; font-weight: 600; }
@@ -37,20 +40,20 @@ td { color: var(--muted); }
 
 <div class="wrap">
   <header>
-    <h1>铰链与脚掌：每个零件都有用</h1>
-    <p class="sub">照你给的参考图：上一段装一个<b>叉耳</b>，下一段是一根带圆孔的<b>平板连杆</b>，一根<b>销轴</b>穿过两者，连杆绕销轴转。上下半透明的方块是玩家自己搭的腿段。不会动、不受力、没有用处的零件一律不做。拖动可旋转。</p>
+    <h1>铰链与脚掌</h1>
+    <p class="sub">上一段装叉耳，下一段是带孔的平板连杆，销轴穿过两者。液压缸放在铰链两侧外面：一端销在上一段的支架上，一端销在下一段的摇臂上。缸伸出多少，关节就弯多少，一眼能看出往哪弯、弯了多少。上下半透明的方块是玩家自己搭的腿段。拖动可旋转。</p>
   </header>
 
-  <div class="bar" id="bar">
-    <button type="button" id="b-tex" aria-pressed="true">钢材贴图</button>
+  <div class="bar">
+    <button type="button" id="b-tex" aria-pressed="true">贴图</button>
     <button type="button" id="b-grey" aria-pressed="false">灰模</button>
     <button type="button" id="b-pause" aria-pressed="false">暂停动作</button>
   </div>
 
   <div class="views">
-    <section class="v"><h2>铰链 1x1（±90° 俯仰，±20° 偏航，回转液压马达）</h2><canvas id="c1" aria-label="1x1 铰链"></canvas><p id="t1"></p></section>
-    <section class="v"><h2>大角度铰链（1×1×4 格，液压缸驱动，-30°~150°）</h2><canvas id="c2" aria-label="大角度铰链"></canvas><p id="t2"></p></section>
-    <section class="v"><h2>脚掌（腿最末一格）</h2><canvas id="c3" aria-label="脚掌"></canvas><p id="t3">玩家可以不用它，任何方块都能当脚。</p></section>
+    <section class="v"><h2>铰链（俯仰 ±90°，偏航 ±20°）</h2><canvas id="c1" aria-label="普通铰链"></canvas><p id="t1"></p><p class="chk" id="k1">穿模检查中…</p></section>
+    <section class="v"><h2>大角度铰链（-30° ~ 150°，偏航 ±20°）</h2><canvas id="c2" aria-label="大角度铰链"></canvas><p id="t2"></p><p class="chk" id="k2">穿模检查中…</p></section>
+    <section class="v"><h2>脚掌（腿最末一格）</h2><canvas id="c3" aria-label="脚掌"></canvas><p>玩家可以不用它，任何方块都能当脚。</p><p class="chk">固定件，不动，无穿模可能。</p></section>
   </div>
 
   <div class="why">
@@ -58,26 +61,19 @@ td { color: var(--muted); }
     <table>
       <thead><tr><th>零件</th><th>跟谁一起动</th><th>为什么要有它</th></tr></thead>
       <tbody>
-        <tr><td>底板 + 4 颗螺栓</td><td>上一段（不动）</td><td>把整个铰链固定在玩家搭的上一格方块上；螺栓在四角，说明它是用螺栓连上去的。</td></tr>
-        <tr><td>偏航转盘（八边形）</td><td>绕竖轴转 ±20°</td><td>铰链能左右偏 20°，这一层就是偏航的那个转动面；没有它，左右偏就没有来由。</td></tr>
-        <tr><td>叉耳（两片侧板）</td><td>跟转盘一起偏航</td><td>夹住连杆、承受销轴的力；两片之间留出连杆转动的空隙。</td></tr>
-        <tr><td>销轴 + 两端轴头（八边形）</td><td>跟叉耳</td><td>转动轴本身，俯仰就绕它转；轴头挡住销轴不滑出。</td></tr>
-        <tr><td>连杆（带圆孔的平板）</td><td>绕销轴俯仰</td><td>就是参考图里那根平板：圆端套在销轴上，另一端接下一段。</td></tr>
-        <tr><td>连接板 + 4 颗螺栓</td><td>跟连杆、下一段</td><td>下一段玩家方块装在这块板上。</td></tr>
-        <tr><td>大角度：占 1×1×4 格</td><td>—</td><td>只占 1 格时，折过约 120° 下一格就会穿进上一格。算过：销轴要高出上一段 1.5 格、连杆 2.5 格长，折到 150° 时连杆和下一格都碰不到上一段，所以一共 4 格。</td></tr>
-        <tr><td>1x1：回转液压马达（十六边形）</td><td>跟叉耳偏航</td><td>一格里放不下直线液压缸，所以用叶片式摆动马达直接转销轴；装在销轴一端，顶替那一侧的轴头。</td></tr>
-        <tr><td>1x1：两根油管接头</td><td>跟叉耳偏航</td><td>马达进油、回油各一根，接到转盘里。</td></tr>
-        <tr><td>大角度：液压缸（缸筒 + 活塞杆，八边形截面）</td><td>两头各绕一根销转</td><td>推拉连杆让它俯仰；下端销在两根立柱之间，上端销在连杆背面的耳板上。-30° 到 150° 时缸长从 2.10 缩到 1.10 格（缸筒 1.0 + 杆 1.1，行程够用）。</td></tr>
-        <tr><td>大角度：两根立柱（中间留槽）</td><td>上一段（偏航）</td><td>撑起叉耳，液压缸在两根立柱之间伸缩，不会撞到立柱。</td></tr>
-        <tr><td>大角度：连杆背面耳板</td><td>跟连杆</td><td>液压缸上端的固定点，离销轴 0.9 格，给液压缸足够的力臂。</td></tr>
-        <tr><td>脚掌：连接板</td><td>跟最后一段</td><td>装在腿最末一格的玩家方块上。</td></tr>
-        <tr><td>脚掌：立柱</td><td>同上</td><td>把力从连接板传到底板，让底板离开上面的方块，落脚时不会把方块压进地里。</td></tr>
-        <tr><td>脚掌：宽底板</td><td>同上</td><td>接地面，比一格宽一圈，把重量摊开。</td></tr>
-        <tr><td>脚掌：防滑齿</td><td>同上</td><td>抓地，对应控制里的脚底摩擦。</td></tr>
+        <tr><td>底板 + 4 颗螺栓</td><td>上一段</td><td>把铰链用螺栓固定在玩家搭的上一格方块上。</td></tr>
+        <tr><td>偏航转盘（八边形）</td><td>绕竖轴转 ±20°</td><td>关节左右偏 20° 就靠这一层转动；上面的东西全跟它一起偏。</td></tr>
+        <tr><td>叉耳两片</td><td>偏航</td><td>两片轴承座夹住销轴，中间空出连杆转动的地方。大角度铰链下面加两根立柱，把销轴撑到上一段顶面以上 1.5 格，连杆折到 150° 时才不会撞上上一段。</td></tr>
+        <tr><td>销轴</td><td>下一段</td><td>和连杆、摇臂连成一体，在叉耳里转。两端伸出叉耳，用来装摇臂。</td></tr>
+        <tr><td>连杆（带孔平板）+ 连接板</td><td>下一段</td><td>就是参考图里那根平板，下一段方块装在连接板上。大角度铰链的连杆长 2.5 格。</td></tr>
+        <tr><td>摇臂（销轴两端）</td><td>下一段</td><td>液压缸推拉它，销轴就转起来。普通铰链摇臂长 0.3 格，大角度铰链长 0.38 格。</td></tr>
+        <tr><td>支架</td><td>偏航</td><td>液压缸后端销在这里。普通铰链从叉耳顶部、销轴上方伸出去（摇臂只在销轴下半圈转，缸也在销轴以下，这里什么都扫不到），再沿最外层往后下到后销；大角度铰链从立柱往后、在缸的后端后面横穿出去。</td></tr>
+        <tr><td>液压缸 × 2（橙色缸筒 + 镀铬活塞杆，八边形截面）</td><td>两端各绕一根销转</td><td>推拉摇臂带动关节。两侧各一根，左右受力对称，不会把销轴往一边扭。缸、摇臂、支架各占一层，都在叉耳外侧，和腿段、连杆不在同一层，全程碰不到。缸长随角度单调变化：普通铰链 0.90–1.50 格，大角度 1.04–1.80 格，都在缸筒加活塞杆的行程内。</td></tr>
+        <tr><td>脚掌：连接板 / 立柱 / 宽底板 / 防滑齿</td><td>最后一段</td><td>连接板装在最后一格上；立柱把力往下传；底板比一格宽一圈，把重量摊开；防滑齿抓地。</td></tr>
       </tbody>
     </table>
   </div>
-  <p class="note">圆的部分都是正多边形：方块模型里元件只能转 22.5° 的倍数，所以用几根长条按 0° / 45° / 90° / 135° 交叉叠出正八边形，按 22.5° 一根叠出正十六边形（回转马达）；外轮廓正好是正多边形，没有尖角。六边形、十边形要 60° / 36°，方块模型做不到；组装后由渲染器画的那一半不受这个限制，需要时可以用。大角度铰链变成多格方块会改变控制里的关节位置（销轴离上一段 1.5 格、离下一段 2.5 格），要和控制会话一起定。游戏里要做出“叉耳不动、连杆转”的效果，客户端得按关节角度把铰链拆成两半来画（叉耳跟上一段，连杆跟下一段）；现在组装后整个铰链方块只跟下一段一起转。碰撞和运动学不变，只改画法。2x2 / 3x3 / 5x5 照同一结构放大：板厚和螺栓按格数加粗，不按比例缩成细杆。</p>
+  <p class="note">铰链两侧的液压缸伸出铰链所在那一格，左右各占约 0.4 格，支架往后伸约 0.75 格，所以铰链左右两边的格子要留空（多格方块）。圆的部分都是正八边形：用 4 根同宽的长条按 0° / 45° / 90° / 135° 交叉叠出来。游戏里要做到“叉耳不动、连杆转”，客户端得按关节角度分成上、下两半来画。</p>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -85,175 +81,234 @@ td { color: var(--muted); }
 <script>
 (function () {
 'use strict';
-// ---- 4-step ramps (TK-ART-001): 0 seam, 1 dark, 2 base, 3 light ----
-const R = { oil: [0x3a2410, 0x5e3a18, 0x8a5524, 0xb27838], steel: [0x34373a, 0x565a5e, 0x7b8085, 0xa4a9ae], pin: [0x1b1d1f, 0x2c2f32, 0x41454a, 0x60656a], iron: [0x8f8f8f, 0xb8b8b8, 0xd6d6d6, 0xeeeeee] };
-const hex = c => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
-const H = (x, y) => ((x * 73856093) ^ (y * 19349663)) >>> 0;
-function tex(fn) {
-  const cv = document.createElement('canvas'); cv.width = cv.height = 16; const g = cv.getContext('2d'); const img = g.createImageData(16, 16);
-  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const [r, i] = fn(x, y); const c = hex(R[r][i]); const k = (y * 16 + x) * 4; img.data[k] = c[0]; img.data[k + 1] = c[1]; img.data[k + 2] = c[2]; img.data[k + 3] = 255; }
-  g.putImageData(img, 0, 0); const t = new THREE.CanvasTexture(cv); t.magFilter = t.minFilter = THREE.NearestFilter; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
-}
-// plate steel: bevelled edges (lit top-left), plain base, a few rolled-mill marks along one direction
-const plateFn = (x, y) => ['steel', x === 0 || y === 0 ? 3 : x === 15 || y === 15 ? 1 : (y % 5 === 2 && H(x >> 2, y) % 3 === 0) ? 1 : 2];
-const pinFn = (x, y) => ['pin', [3, 2, 2, 1][x % 4]];
-const boltFn = (x, y) => ['pin', (x + y) % 3 === 0 ? 3 : 1];
-const ironFn = (x, y) => ['iron', (x === 0 || y === 0) ? 3 : (x === 15 || y === 15) ? 1 : (y % 8 === 7) ? 1 : (H(x, y) % 9 === 0) ? 3 : 2];
-const grassFn = (x, y) => ['grass', (H(x, y) % 5 === 0) ? 3 : (H(y, x) % 6 === 0) ? 1 : 2];
-R.grass = [0x3f5a25, 0x557a32, 0x67913c, 0x7fab4c];
-const oilFn = (x, y) => ['oil', x === 0 || y === 0 ? 3 : x === 15 || y === 15 ? 1 : 2];
-const MT = { oil: new THREE.MeshLambertMaterial({ map: tex(oilFn) }), plate: new THREE.MeshLambertMaterial({ map: tex(plateFn) }), pin: new THREE.MeshLambertMaterial({ map: tex(pinFn) }),
-             bolt: new THREE.MeshLambertMaterial({ map: tex(boltFn) }), iron: new THREE.MeshLambertMaterial({ map: tex(ironFn), transparent: true, opacity: 0.28, depthWrite: false }), grass: new THREE.MeshLambertMaterial({ map: tex(grassFn) }) };
-const MG = { oil: new THREE.MeshLambertMaterial({ color: 0x8a8a8a }), plate: new THREE.MeshLambertMaterial({ color: 0x9a9a9a }), pin: new THREE.MeshLambertMaterial({ color: 0x6a6a6a }), bolt: new THREE.MeshLambertMaterial({ color: 0x6a6a6a }), iron: new THREE.MeshLambertMaterial({ color: 0xc8c8c8, transparent: true, opacity: 0.28, depthWrite: false }), grass: new THREE.MeshLambertMaterial({ color: 0x7a8a60 }) };
+// ---------- clean flat materials: one base colour per material, a 1 px seam around faces 4 px and larger ----------
+const COL = { plate: [0x7b8085, 0x55595e], pin: [0x46494d, 0x2e3134], barrel: [0xc8661f, 0x8c4210], rod: [0xc9ced3, 0x8e9398],
+  block: [0x9a9a9a, 0x7a7a7a], grass: [0x67913c, 0x557a32] };
+const texCache = {};
 let grey = false, paused = false;
-// ---- cuboids in px (0..16 per cell, centre 8), MC-style UV from coordinates ----
-function boxGeo(f, t) {
-  const g = new THREE.BufferGeometry(), P = [], N = [], U = [], I = [];
-  const F = [
-    { n: [1, 0, 0], c: [[t[0], f[1], t[2]], [t[0], f[1], f[2]], [t[0], t[1], f[2]], [t[0], t[1], t[2]]], uv: [2, 1] },
-    { n: [-1, 0, 0], c: [[f[0], f[1], f[2]], [f[0], f[1], t[2]], [f[0], t[1], t[2]], [f[0], t[1], f[2]]], uv: [2, 1] },
-    { n: [0, 1, 0], c: [[f[0], t[1], t[2]], [t[0], t[1], t[2]], [t[0], t[1], f[2]], [f[0], t[1], f[2]]], uv: [0, 2] },
-    { n: [0, -1, 0], c: [[f[0], f[1], f[2]], [t[0], f[1], f[2]], [t[0], f[1], t[2]], [f[0], f[1], t[2]]], uv: [0, 2] },
-    { n: [0, 0, 1], c: [[f[0], f[1], t[2]], [t[0], f[1], t[2]], [t[0], t[1], t[2]], [f[0], t[1], t[2]]], uv: [0, 1] },
-    { n: [0, 0, -1], c: [[t[0], f[1], f[2]], [f[0], f[1], f[2]], [f[0], t[1], f[2]], [t[0], t[1], f[2]]], uv: [0, 1] }];
-  let b = 0;
-  for (const q of F) { for (const c of q.c) { P.push((c[0] - 8) / 16, (c[1] - 8) / 16, (c[2] - 8) / 16); N.push(...q.n); U.push(c[q.uv[0]] / 16, c[q.uv[1]] / 16); } I.push(b, b + 1, b + 2, b, b + 2, b + 3); b += 4; }
-  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); return g;
+function faceMat(m, w, h) {
+  const key = (grey ? 'g' : '') + m + ':' + w + 'x' + h;
+  if (texCache[key]) return texCache[key];
+  const [base, seam] = grey ? (m === 'block' || m === 'grass' ? COL[m] : [0x9a9a9a, 0x6e6e6e]) : COL[m];
+  const W = Math.max(1, Math.round(w)), H = Math.max(1, Math.round(h));
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
+  g.fillStyle = '#' + base.toString(16).padStart(6, '0'); g.fillRect(0, 0, W, H);
+  if (W >= 4 && H >= 4 && m !== 'grass') { g.fillStyle = '#' + seam.toString(16).padStart(6, '0'); g.fillRect(0, 0, W, 1); g.fillRect(0, H - 1, W, 1); g.fillRect(0, 0, 1, H); g.fillRect(W - 1, 0, 1, H); }
+  const t = new THREE.CanvasTexture(cv); t.magFilter = t.minFilter = THREE.NearestFilter;
+  const mat = new THREE.MeshLambertMaterial({ map: t });
+  if (m === 'block') { mat.transparent = true; mat.opacity = 0.28; mat.depthWrite = false; }
+  return (texCache[key] = mat);
 }
-const meshes = [];
-function build(els) {
+// ---------- cuboids in px (16 per block, cell centre 8); each face gets its own clean texture ----------
+function boxMesh(f, t, m) {
+  const g = new THREE.BufferGeometry(), P = [], N = [], U = [], I = [], mats = [];
+  const F = [
+    { n: [1, 0, 0], c: [[t[0], f[1], t[2]], [t[0], f[1], f[2]], [t[0], t[1], f[2]], [t[0], t[1], t[2]]], wh: [t[2] - f[2], t[1] - f[1]] },
+    { n: [-1, 0, 0], c: [[f[0], f[1], f[2]], [f[0], f[1], t[2]], [f[0], t[1], t[2]], [f[0], t[1], f[2]]], wh: [t[2] - f[2], t[1] - f[1]] },
+    { n: [0, 1, 0], c: [[f[0], t[1], t[2]], [t[0], t[1], t[2]], [t[0], t[1], f[2]], [f[0], t[1], f[2]]], wh: [t[0] - f[0], t[2] - f[2]] },
+    { n: [0, -1, 0], c: [[f[0], f[1], f[2]], [t[0], f[1], f[2]], [t[0], f[1], t[2]], [f[0], f[1], t[2]]], wh: [t[0] - f[0], t[2] - f[2]] },
+    { n: [0, 0, 1], c: [[f[0], f[1], t[2]], [t[0], f[1], t[2]], [t[0], t[1], t[2]], [f[0], t[1], t[2]]], wh: [t[0] - f[0], t[1] - f[1]] },
+    { n: [0, 0, -1], c: [[t[0], f[1], f[2]], [f[0], f[1], f[2]], [f[0], t[1], f[2]], [t[0], t[1], f[2]]], wh: [t[0] - f[0], t[1] - f[1]] }];
+  let b = 0;
+  F.forEach((q, i) => {
+    for (const c of q.c) { P.push((c[0] - 8) / 16, (c[1] - 8) / 16, (c[2] - 8) / 16); N.push(...q.n); }
+    U.push(0, 0, 1, 0, 1, 1, 0, 1); I.push(b, b + 1, b + 2, b, b + 2, b + 3);
+    g.addGroup(i * 6, 6, i); mats.push(faceMat(m, q.wh[0], q.wh[1])); b += 4;
+  });
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I);
+  return new THREE.Mesh(g, mats);
+}
+const ALL = [];   // every mesh with its rigid body and part name, for the clipping check
+function build(els, body) {
   const grp = new THREE.Group();
   for (const e of els) {
-    const m = new THREE.Mesh(boxGeo(e.f, e.t), (grey ? MG : MT)[e.m]); m.userData.m = e.m; meshes.push(m);
+    const m = boxMesh(e.f, e.t, e.m); m.userData = { f: e.f, t: e.t, body, n: e.n || '' }; ALL.push(m);
     if (e.r) { const o = new THREE.Vector3(...e.r.o.map(v => (v - 8) / 16)); const p = new THREE.Group(); p.position.copy(o); m.position.sub(o); p.add(m); p.rotation[e.r.axis] = e.r.a * Math.PI / 180; grp.add(p); }
     else grp.add(m);
   }
   return grp;
 }
-// Regular polygons from crossed bars (MC elements may turn only by multiples of 22.5°):
-// octagon = 4 bars (across-flats W, width W·tan 22.5°) at 0/45/90/135°; 16-gon = 8 bars (width W·tan 11.25°) every 22.5°.
-// The union of the bars is exactly the polygon (no points stick out). Each bar sits 0.04 px further inside on the axis,
-// so no two end faces are coplanar (TK-ART-001 z-fighting rule).
-function poly(axis, a0, a1, cu, cv, r, m, sides) {
-  const W = r, half = r * Math.tan(Math.PI / (sides || 8)), E = [], e = 0.04;
-  const turns = (sides || 8) === 16 ? [['h', 0], ['h', 22.5], ['h', -22.5], ['h', 45], ['h', -45], ['v', 0], ['v', 22.5], ['v', -22.5]] : [['h', 0], ['v', 0], ['h', 45], ['h', -45]];
-  turns.forEach(([o, ang], i) => {
-    const lo = a0 + i * e, hi = a1 - i * e;
-    let el;
-    if (axis === 'x') el = o === 'h' ? { f: [lo, cu - half, cv - W], t: [hi, cu + half, cv + W] } : { f: [lo, cu - W, cv - half], t: [hi, cu + W, cv + half] };
-    else el = o === 'h' ? { f: [cu - W, lo, cv - half], t: [cu + W, hi, cv + half] } : { f: [cu - half, lo, cv - W], t: [cu + half, hi, cv + W] };
-    el.m = m; if (ang) el.r = { axis, a: ang, o: axis === 'x' ? [8, cu, cv] : [cu, 8, cv] };
+// regular octagon = union of 4 equal bars at 0/45/90/135° (bar width = across-flats · tan 22.5°); each bar 0.04 px further in on the axis so no faces are coplanar
+function oct(axis, a0, a1, cu, cv, r, m, n) {
+  const half = r * Math.tan(Math.PI / 8), E = [], e = 0.04;
+  [['h', 0], ['v', 0], ['h', 45], ['h', -45]].forEach(([o, ang], i) => {
+    const lo = a0 + i * e, hi = a1 - i * e; let el;
+    if (axis === 'x') el = o === 'h' ? { f: [lo, cu - half, cv - r], t: [hi, cu + half, cv + r] } : { f: [lo, cu - r, cv - half], t: [hi, cu + r, cv + half] };
+    else el = o === 'h' ? { f: [cu - r, lo, cv - half], t: [cu + r, hi, cv + half] } : { f: [cu - half, lo, cv - r], t: [cu + half, hi, cv + r] };
+    el.m = m; el.n = n; if (ang) el.r = { axis, a: ang, o: axis === 'x' ? [8, cu, cv] : [cu, 8, cv] };
     E.push(el);
   });
   return E;
 }
-const oct = (axis, a0, a1, cu, cv, r, m) => poly(axis, a0, a1, cu, cv, r, m, 8);
-const bolts4 = (y0, y1, inset) => [[inset, inset], [16 - inset - 2, inset], [inset, 16 - inset - 2], [16 - inset - 2, 16 - inset - 2]].map(([x, z]) => ({ f: [x, y0, z], t: [x + 2, y1, z + 2], m: 'bolt' }));
-// ---- hinge halves. Local frame: +y = toward the child (along the leg), pin along x through the cell centre ----
-function baseHalf(wide) { // fixed to the parent block (its top face is 8 px below the pivot, wide: 24 px)
-  const y0 = wide ? -16 : 0;
-  return [{ f: [0, y0, 0], t: [16, y0 + 1.5, 16], m: 'plate' }, ...bolts4(y0 + 1.5, y0 + 2.25, 1)];
+const bolts4 = (y0, y1, inset, n) => [[inset, inset], [16 - inset - 2, inset], [inset, 16 - inset - 2], [16 - inset - 2, 16 - inset - 2]].map(([x, z]) => ({ f: [x, y0, z], t: [x + 2, y1, z + 2], m: 'pin', n }));
+const mirror = e => { const c = JSON.parse(JSON.stringify(e)); const a = 16 - e.t[0], b = 16 - e.f[0]; c.f[0] = a; c.t[0] = b; if (c.r) c.r.o[0] = 16 - c.r.o[0]; return c; };
+const both = els => [...els, ...els.map(mirror)];
+const px = v => 8 + v * 16;   // block offset from the pivot -> px
+// ---------- hinge definitions (frame: pivot at the cell centre, +y toward the child, +z forward, pin along x) ----------
+// Layers outside the left cheek (mirrored on the right): lever x -1.5..0, cylinder x -4.5..-1.5 (axis -3), bracket x -6..-4.5.
+const LAYER = { lever: [-1.5, 0], cyl: [-4.5, -1.5], br: [-6, -4.5], axis: -3 };
+const CFG = {
+  std: { lift: 0.5, link: 0.5, pmin: -90, pmax: 90, F: [0.05, -1.2], rM: 0.3, phi0: 182.386, barrel: 0.8, rod: 0.75 },
+  wide: { lift: 1.5, link: 2.5, pmin: -30, pmax: 150, F: [-1.1, -0.9], rM: 0.38, phi0: 69.289, barrel: 0.92, rod: 0.92 }
+};
+function partsParent(c) {   // body P: the previous block + the bolted base plate
+  const y0 = px(-c.lift);
+  // the base stays inside 6 px of the yaw axis: the next block's plate, pitched and yawed, never comes closer than that
+  const bolts = [[8, 2.8], [8, 13.2], [2.8, 8], [13.2, 8]].map(([x, z]) => ({ f: [x - 0.4, y0 + 1.5, z - 0.4], t: [x + 0.4, y0 + 2.2, z + 0.4], m: 'pin', n: 'baseBolt' }));
+  return [{ f: [0, y0 - 16, 0], t: [16, y0, 16], m: 'block', n: 'parentBlock' }, ...oct('y', y0, y0 + 1.5, 8, 8, 5.5, 'plate', 'base'), ...bolts];
 }
-function forkHalf(wide) { // yaws on the turntable; holds the pin
-  const y0 = wide ? -16 : 0;
-  const E = [...oct('y', y0 + 1.5, y0 + 3, 8, 8, 6, 'plate')];
+function partsFork(c, wide) {   // body F: yaws
+  const y0 = px(-c.lift) + 1.5, E = [...oct('y', y0, y0 + 1.5, 8, 8, 4.4, 'plate', 'turntable')];
+  const cheekLo = wide ? y0 + 1.5 : 3;
+  E.push(...both([{ f: [2, cheekLo, 4], t: [4.5, 12, 12], m: 'plate', n: 'cheek' }, ...oct('x', 2, 4.5, 8, 8, 4.5, 'plate', 'cheek')]));
+  // bracket to the cylinder's back pin F
+  const Fy = px(c.F[0]), Fz = px(c.F[1]);
   if (wide) {
-    // a column at the back carries the cheeks up to the pin; the link folds forward past it (backward it stops at about -30°)
-    for (const x0 of [2, 11.5]) E.push({ f: [x0, y0 + 3, 0.5], t: [x0 + 2.5, 4, 5], m: 'plate' });   // two posts: the cylinder works between them
-    E.push({ f: [2, -12.2, 1.4], t: [14, -10.2, 3.4], m: 'pin' });   // cylinder's lower pin, across the posts
-    for (const x0 of [2, 11.5]) E.push({ f: [x0, 1, 0.5], t: [x0 + 2.5, 12.5, 12], m: 'plate' }, ...oct('x', x0, x0 + 2.5, 8, 8, 5, 'plate'));
+    E.push(...both([
+      { f: [2, Fy - 1.6, Fz - 3.2], t: [4.5, Fy + 1.6, 4], m: 'plate', n: 'bracket' },            // back from the post
+      { f: [LAYER.br[0], Fy - 1.6, Fz - 3.2], t: [2, Fy + 1.6, Fz - 1.9], m: 'plate', n: 'bracket' },   // across, behind the cylinder's end
+      { f: [LAYER.br[0], Fy - 1.6, Fz - 3.2], t: [LAYER.br[1], Fy + 1.6, Fz + 1.6], m: 'plate', n: 'bracket' },
+      { f: [LAYER.br[0], Fy - 0.9, Fz - 0.9], t: [LAYER.cyl[1], Fy + 0.9, Fz + 0.9], m: 'pin', n: 'pinF' }]));
   } else {
-    for (const x0 of [2, 11.5]) E.push({ f: [x0, 3, 4], t: [x0 + 2.5, 12.5, 12], m: 'plate' }, ...oct('x', x0, x0 + 2.5, 8, 8, 4.5, 'plate'));
-    E.push({ f: [2, 3, 4], t: [14, 4.5, 12], m: 'plate' });
-    // no room for a cylinder in one cell: a rotary vane actuator on the pin's right end turns it; two oil hoses into the turntable
-    E.push(...poly('x', 14, 16.5, 8, 8, 5, 'oil', 16), { f: [1, 7, 7], t: [14, 9, 9], m: 'pin' }, ...oct('x', 0, 1, 8, 8, 2.6, 'pin'));
-    E.push({ f: [14.5, 1.5, 4.5], t: [16, 4.5, 6], m: 'pin' }, { f: [14.5, 1.5, 10], t: [16, 4.5, 11.5], m: 'pin' });
-    return E;
+    // out above the pin, inside 6 px of it: the lever only sweeps the lower half, the cylinder stays under the pin's height,
+    // and the next block's plate never comes closer than 6 px; then down the outside to the cylinder's back pin
+    E.push(...both([
+      { f: [LAYER.br[0], 11, 4], t: [2.5, 12.2, 6], m: 'plate', n: 'bracket' },
+      { f: [LAYER.br[0], 10.8, Fz - 1.6], t: [LAYER.br[1], 12.2, 6], m: 'plate', n: 'bracket' },          // a beam back along the outside
+      { f: [LAYER.br[0], Fy - 1.6, Fz - 1.6], t: [LAYER.br[1], 12.2, Fz + 1.6], m: 'plate', n: 'bracket' },   // down to the back pin
+      { f: [LAYER.br[0], Fy - 0.9, Fz - 0.9], t: [LAYER.cyl[1], Fy + 0.9, Fz + 0.9], m: 'pin', n: 'pinF' }]));
   }
-  E.push({ f: [1, 7, 7], t: [15, 9, 9], m: 'pin' }, ...oct('x', 0, 1, 8, 8, 2.6, 'pin'), ...oct('x', 15, 16, 8, 8, 2.6, 'pin'));
+  if (wide) E.push(...both([{ f: [2, y0 + 1.5, 0.5], t: [4.5, 4, 5], m: 'plate', n: 'cheek' }]));
   return E;
 }
-function linkHalf(wide) { // pitches about the pin; the next block mounts on its plate
-  const top = wide ? 48 : 16;   // the child's face: 0.5 block above the pivot, wide 2.5
-  const lug = wide ? [{ f: [6, 20.4, 3.3], t: [10, 24.4, 5.5], m: 'plate' }, { f: [5, 21.4, 3.8], t: [11, 23.4, 5.8], m: 'pin' }] : [];   // cylinder's upper pin
-  return [...lug, ...oct('x', 5, 11, 8, 8, 4.2, 'plate'), { f: [5, 8, 5.5], t: [11, top - 1.5, 10.5], m: 'plate' },
-    { f: [1, top - 1.5, 1], t: [15, top, 15], m: 'plate' }, ...bolts4(top - 2, top - 1.5, 2)];
+function partsLink(c) {   // body L: pitches (pin, link, plate, the next block)
+  const top = px(c.link);
+  return [{ f: [LAYER.lever[0], 7, 7], t: [16 - LAYER.lever[0], 9, 9], m: 'pin', n: 'mainPin' }, ...oct('x', 5, 11, 8, 8, 4.2, 'plate', 'eye'),
+    { f: [5, 8, 5.5], t: [11, top - 1.5, 10.5], m: 'plate', n: 'link' }, { f: [1, top - 1.5, 1], t: [15, top, 15], m: 'plate', n: 'flange' }, ...bolts4(top - 2, top - 1.5, 2, 'flangeBolt'),
+    { f: [0, top, 0], t: [16, top + 16, 16], m: 'block', n: 'childBlock' }];
 }
-function footEls() {
-  return [{ f: [1, 14.5, 1], t: [15, 16, 15], m: 'plate' }, ...bolts4(14, 14.5, 2),
-    { f: [5, 4, 5], t: [11, 14.5, 11], m: 'plate' },
-    { f: [-2, 1.5, -2], t: [18, 4, 18], m: 'plate' },
-    ...[-1, 3.5, 8, 12.5].map(z => ({ f: [-1.5, 0, z], t: [17.5, 1.5, z + 2.5], m: 'pin' }))];
+function partsLever(c) {   // in the lever's own frame (+y = the lever), body L
+  const r = c.rM * 16;
+  return both([...oct('x', LAYER.lever[0], LAYER.lever[1], 8, 8, 2.6, 'plate', 'lever'), { f: [LAYER.lever[0], 8, 6.4], t: [LAYER.lever[1], 8 + r, 9.6], m: 'plate', n: 'lever' },
+    ...oct('x', LAYER.lever[0], LAYER.lever[1], 8 + r, 8, 2, 'plate', 'lever'),
+    { f: [LAYER.cyl[0], 8 + r - 0.9, 7.1], t: [LAYER.lever[1], 8 + r + 0.9, 8.9], m: 'pin', n: 'pinM' }]);
 }
-// ---- three small scenes ----
+const cylX = side => side < 0 ? LAYER.axis : 16 - LAYER.axis;
+function cylPart(len, r, m, n, side) {   // octagonal tube along +y from the origin, at the side's cylinder layer
+  return oct('y', 8, 8 + len * 16, cylX(side), 8, r, m, n);
+}
+// ---------- scenes ----------
 function stage(id) {
   const cv = document.getElementById(id); const r = new THREE.WebGLRenderer({ canvas: cv, antialias: true }); r.setPixelRatio(Math.min(2, devicePixelRatio || 1));
   const sc = new THREE.Scene(); sc.background = new THREE.Color(0x2a2e32);
-  sc.add(new THREE.HemisphereLight(0xe4ecf4, 0x4a4438, 0.8)); const sun = new THREE.DirectionalLight(0xffffff, 0.7); sun.position.set(4, 6, 3); sc.add(sun);
-  const cam = new THREE.PerspectiveCamera(40, 1, 0.05, 50); cam.position.set(2.3, 0.9, 1.5);
-  const ctl = new THREE.OrbitControls(cam, cv); ctl.enableDamping = true; ctl.target.set(0, 0, 0);
+  sc.add(new THREE.HemisphereLight(0xe4ecf4, 0x4a4438, 0.85)); const sun = new THREE.DirectionalLight(0xffffff, 0.65); sun.position.set(-4, 6, 3); sc.add(sun);
+  const cam = new THREE.PerspectiveCamera(40, 1, 0.05, 50);
+  const ctl = new THREE.OrbitControls(cam, cv); ctl.enableDamping = true;
   return { cv, r, sc, cam, ctl };
 }
 const S = [stage('c1'), stage('c2'), stage('c3')];
 let rigs = [];
-// move an element so its local y range starts at the group origin (cylinder parts are placed along a computed axis)
-function shift(e, dy, dz) { const c = JSON.parse(JSON.stringify(e)); c.f[1] -= dy; c.t[1] -= dy; if (c.r) c.r.o[1] -= dy; return c; }
-const B = new THREE.Vector3(0, -1.2, -0.35), E_LOCAL = new THREE.Vector3(0, 0.9, -0.2), UP = new THREE.Vector3(0, 1, 0);
-function aimCylinder(rig, th) {
-  const E = E_LOCAL.clone().applyAxisAngle(new THREE.Vector3(1, 0, 0), th);
-  const d = E.clone().sub(B), L = d.length(); d.normalize();
-  const q = new THREE.Quaternion().setFromUnitVectors(UP, d);
-  rig.barrel.position.copy(B); rig.barrel.quaternion.copy(q);   // barrel 1.0 long, from B
-  rig.rod.position.copy(E).addScaledVector(d, -1.1); rig.rod.quaternion.copy(q);       // rod 1.1 long, ends at E
-  return L;
-}
-function cube() { return build([{ f: [0, 0, 0], t: [16, 16, 16], m: 'iron' }]); }
-function hingeRig(st, wide) {
+function hingeRig(st, key) {
+  const c = CFG[key], wide = key === 'wide';
   const root = new THREE.Group(); st.sc.add(root);
-  const parent = cube(); parent.position.y = wide ? -2 : -1; root.add(parent);
-  root.add(build(baseHalf(wide)));
-  const yaw = new THREE.Group(); root.add(yaw); yaw.add(build(forkHalf(wide)));
-  const pitch = new THREE.Group(); yaw.add(pitch); pitch.add(build(linkHalf(wide)));
-  const child = cube(); child.position.y = wide ? 3 : 1; pitch.add(child);
-  if (wide) {
-    st.cam.position.set(5.2, 1.6, 4.2); st.ctl.target.set(0, 0, 0.6);
+  root.add(build(partsParent(c), 'P'));
+  const yaw = new THREE.Group(); root.add(yaw); yaw.add(build(partsFork(c, wide), 'F'));
+  const pitch = new THREE.Group(); yaw.add(pitch); pitch.add(build(partsLink(c), 'L'));
+  const lever = new THREE.Group(); lever.rotation.x = c.phi0 * Math.PI / 180; pitch.add(lever); lever.add(build(partsLever(c), 'L'));
+  const cyl = [];
+  for (const side of [-1, 1]) {
     const barrel = new THREE.Group(), rod = new THREE.Group();
-    barrel.add(build(poly('y', 0, 16, 8, 8, 2.4, 'oil', 8).map(e => shift(e, -8, -8)))); barrel.children[0].scale.y = 1.0;
-    rod.add(build(poly('y', 0, 17.6, 8, 8, 1.2, 'pin', 8).map(e => shift(e, -8, -8))));
-    yaw.add(barrel); yaw.add(rod);
-    return { root, yaw, pitch, wide, barrel, rod };
+    barrel.add(build(cylPart(c.barrel, 1.5, 'barrel', 'barrel', side), 'B' + side)); rod.add(build(cylPart(c.rod, 0.75, 'rod', 'rod', side), 'R' + side));
+    yaw.add(barrel); yaw.add(rod); cyl.push({ barrel, rod });
   }
-  return { root, yaw, pitch, wide };
+  if (wide) { st.cam.position.set(-5.2, 0.9, 1.6); st.ctl.target.set(0, -0.1, 0.2); } else { st.cam.position.set(-3.3, 0.7, 1.0); st.ctl.target.set(0, 0, -0.35); }
+  return { c, root, yaw, pitch, cyl };
+}
+const UP = new THREE.Vector3(0, 1, 0);
+function pose(rig, pitchDeg, yawDeg) {
+  const c = rig.c, th = pitchDeg * Math.PI / 180;
+  rig.pitch.rotation.x = th; rig.yaw.rotation.y = yawDeg * Math.PI / 180;
+  const F = new THREE.Vector3(0, c.F[0], c.F[1]);
+  const phi = c.phi0 * Math.PI / 180 + th, M = new THREE.Vector3(0, c.rM * Math.cos(phi), c.rM * Math.sin(phi));
+  const d = M.clone().sub(F), L = d.length(); d.normalize();
+  const q = new THREE.Quaternion().setFromUnitVectors(UP, d);
+  for (const k of rig.cyl) {
+    k.barrel.position.copy(F); k.barrel.quaternion.copy(q);
+    k.rod.position.copy(M).addScaledVector(d, -c.rod); k.rod.quaternion.copy(q);
+  }
+  return L;
 }
 function footRig(st) {
   const root = new THREE.Group(); st.sc.add(root);
-  const leg = cube(); leg.position.y = 1; root.add(leg); root.add(build(footEls()));
-  const ground = build([{ f: [-24, -16, -24], t: [40, 0, 40], m: 'grass' }]); root.add(ground);
+  root.add(build([{ f: [0, 16, 0], t: [16, 32, 16], m: 'block', n: 'leg' }, { f: [1, 14.5, 1], t: [15, 16, 15], m: 'plate' }, ...bolts4(14, 14.5, 2),
+    { f: [5, 4, 5], t: [11, 14.5, 11], m: 'plate' }, { f: [-2, 1.5, -2], t: [18, 4, 18], m: 'plate' },
+    ...[-1, 3.5, 8, 12.5].map(z => ({ f: [-1.5, 0, z], t: [17.5, 1.5, z + 2.5], m: 'pin' })),
+    { f: [-24, -16, -24], t: [40, 0, 40], m: 'grass' }], 'foot'));
   st.cam.position.set(2.4, 2.0, 2.8); st.ctl.target.set(0, 0.3, 0);
   return { root };
 }
 function rebuild() {
-  meshes.length = 0;
-  S.forEach(st => { st.sc.children.filter(c => c.type === 'Group').forEach(c => st.sc.remove(c)); });
-  rigs = [hingeRig(S[0], false), hingeRig(S[1], true), footRig(S[2])];
+  ALL.length = 0;
+  S.forEach(st => st.sc.children.filter(c => c.type === 'Group').forEach(c => st.sc.remove(c)));
+  rigs = [hingeRig(S[0], 'std'), hingeRig(S[1], 'wide'), footRig(S[2])];
 }
-// ---- motion: the 1x1 sweeps -90..90 pitch and ±20 yaw; the wide one folds to 150 ----
+// ---------- clipping check: oriented boxes, separating axis test, every pair of parts on different rigid bodies ----------
+const ALLOW = new Set(['mainPin|cheek', 'pinF|barrel', 'pinM|rod', 'barrel|rod']);
+function obb(m) {
+  const u = m.userData, M = m.matrixWorld;
+  const c = new THREE.Vector3((u.f[0] + u.t[0]) / 2, (u.f[1] + u.t[1]) / 2, (u.f[2] + u.t[2]) / 2).subScalar(8).divideScalar(16).applyMatrix4(M);
+  const ax = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]; M.extractBasis(ax[0], ax[1], ax[2]); ax.forEach(a => a.normalize());
+  return { c, ax, h: [(u.t[0] - u.f[0]) / 32, (u.t[1] - u.f[1]) / 32, (u.t[2] - u.f[2]) / 32] };
+}
+function depth(A, B) {   // > 0: overlap depth along the best separating axis; <= 0: apart
+  const T = B.c.clone().sub(A.c); let best = Infinity;
+  const axes = [...A.ax, ...B.ax];
+  for (const a of A.ax) for (const b of B.ax) { const x = new THREE.Vector3().crossVectors(a, b); if (x.lengthSq() > 1e-9) axes.push(x.normalize()); }
+  for (const L of axes) {
+    const ra = A.h[0] * Math.abs(A.ax[0].dot(L)) + A.h[1] * Math.abs(A.ax[1].dot(L)) + A.h[2] * Math.abs(A.ax[2].dot(L));
+    const rb = B.h[0] * Math.abs(B.ax[0].dot(L)) + B.h[1] * Math.abs(B.ax[1].dot(L)) + B.h[2] * Math.abs(B.ax[2].dot(L));
+    const o = ra + rb - Math.abs(T.dot(L)); if (o < best) best = o; if (best <= 0) return best;
+  }
+  return best;
+}
+const EPS = 0.1 / 16;   // 0.1 px: faces that only touch do not count
+function checkRig(rig, k) {
+  const c = rig.c, list = ALL.filter(m => { let p = m; while (p.parent) p = p.parent; return p === S[k].sc; });
+  const hits = new Map(); let poses = 0;
+  for (let p = c.pmin; p <= c.pmax; p += 3) for (const y of [-20, -10, 0, 10, 20]) {
+    pose(rig, p, y); rig.root.updateMatrixWorld(true); poses++;
+    const boxes = list.map(m => ({ m, b: obb(m) }));
+    for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+      const A = boxes[i].m.userData, B = boxes[j].m.userData;
+      if (A.body === B.body) continue;
+      if (ALLOW.has(A.n + '|' + B.n) || ALLOW.has(B.n + '|' + A.n)) continue;
+      if (boxes[i].b.c.distanceTo(boxes[j].b.c) > 2.5) continue;
+      const d = depth(boxes[i].b, boxes[j].b);
+      if (d > EPS) { const key = [A.n, B.n].sort().join(' × '); const h = hits.get(key) || { n: 0, at: p + '°/' + y + '°', d: 0 }; h.n++; h.d = Math.max(h.d, d * 16); hits.set(key, h); }
+    }
+  }
+  return { poses, hits };
+}
+function report(id, rig, k, range) {
+  const r = checkRig(rig, k), el = document.getElementById(id);
+  if (!r.hits.size) el.innerHTML = '穿模检查：<b class="ok">0 处</b>（' + range + '，偏航 -20 / -10 / 0 / 10 / 20°，共 ' + r.poses + ' 个姿态，逐对零件）';
+  else el.innerHTML = '穿模检查：<b class="bad">' + r.hits.size + ' 对</b> ' + [...r.hits].slice(0, 4).map(([n, h]) => n + '（' + h.at + '，深 ' + h.d.toFixed(1) + ' px）').join('；');
+  window.__clip = window.__clip || {}; window.__clip[id] = [...r.hits];
+}
+// ---------- animation ----------
 let t = 0, last = performance.now();
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!paused && !reduce) t += dt;
-  const p1 = Math.sin(t * 0.8) * 90, y1 = Math.sin(t * 0.37) * 20;
-  const p2 = 60 + Math.sin(t * 0.6) * 90; // -30 .. 150
   if (rigs.length) {
-    rigs[0].pitch.rotation.x = p1 * Math.PI / 180; rigs[0].yaw.rotation.y = y1 * Math.PI / 180;
-    rigs[1].pitch.rotation.x = p2 * Math.PI / 180;
-    const L = aimCylinder(rigs[1], p2 * Math.PI / 180);
-    document.getElementById('t1').textContent = '俯仰 ' + p1.toFixed(0) + '°　偏航 ' + y1.toFixed(0) + '°';
-    document.getElementById('t2').textContent = '俯仰 ' + p2.toFixed(0) + '°　液压缸长 ' + L.toFixed(2) + ' 格（1.10–2.10）';
+    const p1 = Math.sin(t * 0.8) * 90, y1 = Math.sin(t * 0.37) * 20, p2 = 60 + Math.sin(t * 0.6) * 90, y2 = Math.sin(t * 0.29) * 20;
+    const L1 = pose(rigs[0], p1, y1), L2 = pose(rigs[1], p2, y2);
+    document.getElementById('t1').textContent = '俯仰 ' + p1.toFixed(0) + '°　偏航 ' + y1.toFixed(0) + '°　缸长 ' + L1.toFixed(2) + ' 格';
+    document.getElementById('t2').textContent = '俯仰 ' + p2.toFixed(0) + '°　偏航 ' + y2.toFixed(0) + '°　缸长 ' + L2.toFixed(2) + ' 格';
   }
   for (const st of S) {
     const w = st.cv.clientWidth, h = st.cv.clientHeight;
-    if (st.cv.width !== Math.round(w * st.r.getPixelRatio()) ) { st.r.setSize(w, h, false); st.cam.aspect = w / h; st.cam.updateProjectionMatrix(); }
+    if (st.cv.width !== Math.round(w * st.r.getPixelRatio())) { st.r.setSize(w, h, false); st.cam.aspect = w / h; st.cam.updateProjectionMatrix(); }
     st.ctl.update(); st.r.render(st.sc, st.cam);
   }
   requestAnimationFrame(frame);
@@ -262,6 +317,8 @@ function press(id, on) { document.getElementById(id).setAttribute('aria-pressed'
 document.getElementById('b-tex').onclick = () => { grey = false; press('b-tex', true); press('b-grey', false); rebuild(); };
 document.getElementById('b-grey').onclick = () => { grey = true; press('b-tex', false); press('b-grey', true); rebuild(); };
 document.getElementById('b-pause').onclick = () => { paused = !paused; press('b-pause', paused); };
-rebuild(); requestAnimationFrame(frame);
+rebuild();
+setTimeout(() => { report('k1', rigs[0], 0, '俯仰 -90…90° 每 3°'); report('k2', rigs[1], 1, '俯仰 -30…150° 每 3°'); }, 50);
+requestAnimationFrame(frame);
 })();
 </script>
