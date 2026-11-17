@@ -1,3 +1,4 @@
+# excerpt (code review 8.7 R4): conclusion / event lines kept, per-second state lines 1 in 5, station probes dropped, long lines cut at 240
 PARAB AFTER LOAD t=2 troopers 6 (seated 2, on carriers 3, on foot 1, on foot in shipyard 0, duplicate UUIDs 0), carriers 3, orders 0
 PARAB   8e61749b at (17.4, -60.0, 4.5) vehicle none world (17.4, -60.0, 4.5)
 PARAB   c18d81af at (17.5, -59.0, 0.4) vehicle para_carrier world (17.5, -59.0, 0.4)

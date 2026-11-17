@@ -1,43 +1,26 @@
+# excerpt (code review 8.7 R4): conclusion / event lines kept, per-second state lines 1 in 5, station probes dropped, long lines cut at 240
 PARAB built cabin at 1, -60, 8, ship 3
 PARAB CAP 1794936244956 PA-1：停放的机舱（VS 船，玻璃便于看）。橡木尾门关着、侧门敞开；梯子 + 木活板门舱口通上层；6 个运兵座（下 4 上 2）
 PARAB cabin corner in the shipyard -28669951, -60, 12290056 block Block{minecraft:spruce_planks}, seat (6,1,1): Block{radaraddon:troop_seat}
 PARAB spawn 6 -> 6
 PARAB CAP 1794936246007 在机舱另一侧（离尾门最远）/radar_para spawn 6 → 6 名伞兵
-PARAB t=60 orders=0 carriers=0 | 71c5 foot - w(-2.0,-60.0,11.5) | 7a4b foot - w(-2.6,-60.0,13.1) | 2d4a foot - w(-4.6,-60.0,13.3) | 6aa7 foot - w(-5.0,-60.0,11.5) | 510d foot - w(-4.4,-60.0,9.9) | 090b foot - w(-2.4,-60.0,9.7)
 PARAB board -> 6 sent
 PARAB CAP 1794936246357 /radar_para board → 派出 6 人（最里面的座位先走；世界段绕机身到入口，机身段载体带着走）
-PARAB t=80 orders=6 carriers=0 | 71c5 foot in phase 1 step 0/18 -> (10,1,6) along 0.00 q0 w(-0.0,-60.0,15.5) | 7a4b foot in phase 1 step 0/9 -> (10,1,6) along 0.00 q0 w(0.6,-60.0,16.1) | 2d4a foot in phase 1 step 0/8 -> (10,1,6) along 0.00 q0 w(-0.6,-60.0,15.6) | 6aa7 foot in phase 1 step 0/17 -> (10,1,6) along 0.00 q0 w(-1.7,-60.0,15.6) | 510d foot in phase 1 step 0/10 -> (10,1,6) along 0.00 q0 w(-2.4,-60.0,15.2) | 090b foot in phase 1 step 0/7 -> (10,1,6) along 0.00 q0 w(-1.6,-60.0,15.1)
-PARAB t=100 orders=6 carriers=0 | 71c5 foot in phase 1 step 0/18 -> (10,1,6) along 0.00 q0 w(6.5,-60.0,15.3) | 7a4b foot in phase 1 step 0/9 -> (10,1,6) along 0.00 q0 w(7.3,-60.0,15.9) | 2d4a foot in phase 1 step 0/8 -> (10,1,6) along 0.00 q0 w(5.8,-60.0,15.6) | 6aa7 foot in phase 1 step 0/17 -> (10,1,6) along 0.00 q0 w(5.1,-60.0,15.8) | 510d foot in phase 1 step 0/10 -> (10,1,6) along 0.00 q0 w(3.3,-60.0,16.0) | 090b foot in phase 1 step 0/7 -> (10,1,6) along 0.00 q0 w(4.2,-60.0,15.4)
-PARAB t=120 orders=6 carriers=1 | 71c5 foot in phase 1 step 0/18 -> (10,1,6) along 0.00 q0 w(11.3,-60.0,15.4) | 7a4b CARRIER1 in phase 2 step 0/9 -> (10,1,6) along 0.90 q0 w(11.5,-59.0,14.7) | 2d4a foot in phase 1 step 0/8 -> (10,1,6) along 0.00 q0 w(10.7,-60.0,15.8) | 6aa7 foot in phase 1 step 0/17 -> (10,1,6) along 0.00 q0 w(10.0,-60.0,15.9) | 510d foot in phase 1 step 0/10 -> (10,1,6) along 0.00 q0 w(8.8,-60.0,15.9) | 090b foot in phase 1 step 0/7 -> (10,1,6) along 0.00 q0 w(9.5,-60.0,15.3)
 PARAB BEFORE LEAVING troopers 6 (seated 0, on carriers 2, on foot 4, on foot in shipyard 0, duplicate UUIDs 0), carriers 2, orders 6
 PARAB CAP 1794936249740 验收 9 另一例：登机途中玩家走远 2000 格（机舱区块卸载）再回来
-PARAB t=140 orders=6 carriers=2 | 71c5 foot in phase 1 step 0/18 -> (10,1,6) along 0.00 q0 w(11.8,-60.0,15.3) | 7a4b CARRIER1 in phase 2 step 3/9 -> (8,1,5) along 0.75 q0 w(11.5,-59.0,13.9) | 2d4a CARRIER1 in phase 2 step 0/8 -> (10,1,6) along 0.75 q0 w(11.5,-59.0,15.5) | 6aa7 foot in phase 1 step 0/17 -> (10,1,6) along 0.00 q0 w(11.5,-60.0,15.9) | 510d foot in phase 1 step 0/10 -> (10,1,6) along 0.00 q0 w(11.2,-60.0,15.9) | 090b foot in phase 1 step 0/7 -> (10,1,6) along 0.00 q0 w(10.6,-60.0,15.3)
-PARAB t=160 orders=6 carriers=3 | 71c5 foot in phase 1 step 0/18 -> (10,1,6) along 0.00 q0 w(11.8,-60.0,15.3) | 7a4b CARRIER1 in phase 2 step 6/9 -> (7,1,3) along 0.60 q0 w(11.5,-59.0,13.9) | 2d4a CARRIER1 in phase 2 step 3/8 -> (10,1,3) along 0.60 q0 w(11.5,-59.0,15.5) | 6aa7 foot in phase 1 step 0/17 -> (10,1,6) along 0.00 q0 w(11.4,-60.0,15.8) | 510d foot in phase 1 step 0/10 -> (10,1,6) along 0.00 q0 w(11.3,-60.0,15.3) | 090b CARRIER1 in phase 2 step 1/7 -> (10,1,5) along 0.15 q0 w(10.6,-60.0,15.3)
+PARAB t=140 orders=6 carriers=2 | 71c5 foot in phase 1 step 0/18 -> (10,1,6) along 0.00 q0 w(11.8,-60.0,15.3) | 7a4b CARRIER1 in phase 2 step 3/9 -> (8,1,5) along 0.75 q0 w(11.5,-59.0,13.9) | 2d4a CARRIER1 in phase 2 step 0/8 -> (10,1,6) al …
 PARAB 7a4bef55 seated at t=171 (5.6 s after board)
-PARAB t=180 orders=5 carriers=3 | 71c5 CARRIER0 in phase 2 step 1/18 -> (10,1,5) along 0.00 q0 waiting w(11.8,-60.0,15.3) | 7a4b SEAT - w(8.5,-59.0,10.5) | 2d4a CARRIER1 in phase 2 step 6/8 -> (8,1,2) along 0.45 q0 w(11.5,-59.0,15.5) | 6aa7 foot in phase 1 step 0/17 -> (10,1,6) along 0.00 q0 w(11.8,-60.0,15.8) | 510d foot in phase 1 step 0/10 -> (10,1,6) along 0.00 q0 w(11.3,-60.0,15.3) | 090b CARRIER1 in phase 2 step 3/7 -> (10,1,3) along 0.45 q0 w(10.6,-60.0,15.3)
 PARAB 2d4a0e2c seated at t=185 (6.3 s after board)
 PARAB 090bf430 seated at t=199 (7.0 s after board)
-PARAB t=200 orders=3 carriers=2 | 71c5 CARRIER1 in phase 2 step 3/18 -> (8,1,5) along 0.75 q0 w(11.8,-60.0,15.3) | 7a4b SEAT - w(8.5,-59.0,10.5) | 2d4a SEAT - w(9.5,-59.0,10.5) | 6aa7 CARRIER1 in phase 2 step 0/17 -> (10,1,6) along 0.75 q0 w(11.8,-60.0,15.8) | 510d foot in phase 1 step 0/10 -> (10,1,6) along 0.00 q0 w(11.3,-60.0,15.3) | 090b SEAT - w(11.5,-59.0,9.5)
-PARAB t=220 orders=3 carriers=3 | 71c5 CARRIER1 in phase 2 step 6/18 -> (5,1,5) along 0.60 q0 w(11.8,-60.0,15.3) | 7a4b SEAT - w(8.5,-59.0,10.5) | 2d4a SEAT - w(9.5,-59.0,10.5) | 6aa7 CARRIER1 in phase 2 step 3/17 -> (8,1,5) along 0.60 q0 w(11.8,-60.0,15.8) | 510d CARRIER1 in phase 2 step 0/10 -> (10,1,6) along 0.60 q0 w(11.3,-60.0,15.3) | 090b SEAT - w(11.5,-59.0,9.5)
-PARAB t=240 orders=3 carriers=3 | 71c5 CARRIER1 in phase 2 step 9/18 -> (4,1,3) along 0.45 q0 w(11.8,-60.0,15.3) | 7a4b SEAT - w(8.5,-59.0,10.5) | 2d4a SEAT - w(9.5,-59.0,10.5) | 6aa7 CARRIER1 in phase 2 step 6/17 -> (5,1,5) along 0.45 q0 w(11.8,-60.0,15.8) | 510d CARRIER1 in phase 2 step 3/10 -> (8,1,5) along 0.45 q0 w(11.3,-60.0,15.3) | 090b SEAT - w(11.5,-59.0,9.5)
-PARAB t=260 orders=3 carriers=3 | 71c5 CARRIER2 in phase 2 step 11/18 -> (4,3,3)L^+open along 0.50 q0 w(11.8,-60.0,15.3) | 7a4b SEAT - w(8.5,-59.0,10.5) | 2d4a SEAT - w(9.5,-59.0,10.5) | 6aa7 CARRIER1 in phase 2 step 8/17 -> (4,1,4) along 0.60 q0 w(11.8,-60.0,15.8) | 510d CARRIER1 in phase 2 step 6/10 -> (7,1,3) along 0.30 q0 w(11.3,-60.0,15.3) | 090b SEAT - w(11.5,-59.0,9.5)
-PARAB t=280 orders=0 carriers=0
-PARAB t=300 orders=0 carriers=0
-PARAB t=320 orders=0 carriers=0
+PARAB t=240 orders=3 carriers=3 | 71c5 CARRIER1 in phase 2 step 9/18 -> (4,1,3) along 0.45 q0 w(11.8,-60.0,15.3) | 7a4b SEAT - w(8.5,-59.0,10.5) | 2d4a SEAT - w(9.5,-59.0,10.5) | 6aa7 CARRIER1 in phase 2 step 6/17 -> (5,1,5) along 0.45 q0 w …
 PARAB AWAY troopers 0 (seated 0, on carriers 0, on foot 0, on foot in shipyard 0, duplicate UUIDs 0), carriers 0, orders 0
 PARAB t=340 orders=0 carriers=0
 PARAB BACK t+20 troopers 0 (seated 0, on carriers 0, on foot 0, on foot in shipyard 0, duplicate UUIDs 0), carriers 0, orders 0
-PARAB t=360 orders=0 carriers=3 | 71c5 CARRIER0 - w(11.8,-60.0,15.3) | 7a4b SEAT - w(8.5,-59.0,10.5) | 6aa7 CARRIER0 - w(11.8,-60.0,15.8) | 2d4a SEAT - w(9.5,-59.0,10.5) | 090b SEAT - w(11.5,-59.0,9.5) | 510d CARRIER0 - w(11.3,-60.0,15.3)
-PARAB t=380 orders=0 carriers=3 | 71c5 CARRIER0 - w(5.5,-57.5,11.5) | 7a4b SEAT - w(8.5,-58.5,9.5) | 6aa7 CARRIER0 - w(5.9,-59.0,12.5) | 2d4a SEAT - w(9.5,-58.5,9.5) | 090b SEAT - w(10.5,-58.5,9.5) | 510d CARRIER0 - w(8.5,-59.0,12.2)
-PARAB t=400 orders=0 carriers=3 | 71c5 CARRIER0 - w(5.5,-57.5,11.5) | 7a4b SEAT - w(8.5,-58.5,9.5) | 6aa7 CARRIER0 - w(5.9,-59.0,12.5) | 2d4a SEAT - w(9.5,-58.5,9.5) | 090b SEAT - w(10.5,-58.5,9.5) | 510d CARRIER0 - w(8.5,-59.0,12.2)
 PARAB 71c5cd17 seated at t=402 (17.1 s after board)
 PARAB 6aa7315c seated at t=402 (17.1 s after board)
 PARAB 510d9369 seated at t=402 (17.1 s after board)
 PARAB BACK t+80 troopers 6 (seated 6, on carriers 0, on foot 0, on foot in shipyard 0, duplicate UUIDs 0), carriers 0, orders 0
-PARAB t=420 orders=0 carriers=0 | 71c5 SEAT - w(2.5,-54.5,9.5) | 7a4b SEAT - w(8.5,-58.5,9.5) | 6aa7 SEAT - w(3.5,-54.5,9.5) | 2d4a SEAT - w(9.5,-58.5,9.5) | 090b SEAT - w(10.5,-58.5,9.5) | 510d SEAT - w(7.5,-58.5,9.5)
 PARAB t=440 orders=0 carriers=0 | 71c5 SEAT - w(2.5,-54.5,9.5) | 7a4b SEAT - w(8.5,-58.5,9.5) | 6aa7 SEAT - w(3.5,-54.5,9.5) | 2d4a SEAT - w(9.5,-58.5,9.5) | 090b SEAT - w(10.5,-58.5,9.5) | 510d SEAT - w(7.5,-58.5,9.5)
-PARAB t=460 orders=0 carriers=0 | 71c5 SEAT - w(2.5,-54.5,9.5) | 7a4b SEAT - w(8.5,-58.5,9.5) | 6aa7 SEAT - w(3.5,-54.5,9.5) | 2d4a SEAT - w(9.5,-58.5,9.5) | 090b SEAT - w(10.5,-58.5,9.5) | 510d SEAT - w(7.5,-58.5,9.5)
-PARAB t=480 orders=0 carriers=0 | 71c5 SEAT - w(2.5,-54.5,9.5) | 7a4b SEAT - w(8.5,-58.5,9.5) | 6aa7 SEAT - w(3.5,-54.5,9.5) | 2d4a SEAT - w(9.5,-58.5,9.5) | 090b SEAT - w(10.5,-58.5,9.5) | 510d SEAT - w(7.5,-58.5,9.5)
 PARAB BACK t+160 troopers 6 (seated 6, on carriers 0, on foot 0, on foot in shipyard 0, duplicate UUIDs 0), carriers 0, orders 0
 PARAB   back: 71c5cd17 at (2.5, -54.5, 9.5) vehicle crew_seat
 PARAB   back: 7a4bef55 at (8.5, -58.5, 9.5) vehicle crew_seat
@@ -45,8 +28,6 @@ PARAB   back: 6aa7315c at (3.5, -54.5, 9.5) vehicle crew_seat
 PARAB   back: 2d4a0e2c at (9.5, -58.5, 9.5) vehicle crew_seat
 PARAB   back: 090bf430 at (10.5, -58.5, 9.5) vehicle crew_seat
 PARAB   back: 510d9369 at (7.5, -58.5, 9.5) vehicle crew_seat
-PARAB t=500 orders=0 carriers=0
-PARAB t=520 orders=0 carriers=0
 PARAB t=540 orders=0 carriers=0
 PARAB FAR AGAIN troopers 0 (seated 0, on carriers 0, on foot 0, on foot in shipyard 0, duplicate UUIDs 0), carriers 0, orders 0
 PARAB CAP 1794936270568 回来 8 秒后：troopers 0 (seated 0, on carriers 0, on foot 0, on foot in shipyard 0, duplicate UUIDs 0), carriers 0, orders 0

@@ -1,274 +1,235 @@
-[17Nov2026 17:19:10.672] [Server thread/INFO] [radaraddon/]: PARAB built cabin at 4, -60, 5, ship 3
-[17Nov2026 17:19:10.680] [Server thread/INFO] [radaraddon/]: PARAB CAP 1794935950674 PA-1：停放的机舱（VS 船，玻璃便于看）。橡木尾门关着、侧门敞开；梯子 + 木活板门舱口通上层；6 个运兵座（下 4 上 2）
-[17Nov2026 17:19:11.786] [Server thread/INFO] [radaraddon/]: PARAB cabin corner in the shipyard -28669948, -60, 12290053 block Block{minecraft:spruce_planks}, seat (6,1,1): Block{radaraddon:troop_seat}
-[17Nov2026 17:19:12.204] [Server thread/INFO] [radaraddon/]: [PARA] spawn 6 by Tester at (-0.5, -60.0, 8.5): 6 made
-[17Nov2026 17:19:12.205] [Server thread/INFO] [radaraddon/]: PARAB spawn 6 -> 6
-[17Nov2026 17:19:12.206] [Server thread/INFO] [radaraddon/]: PARAB CAP 1794935952206 在机舱另一侧（离尾门最远）/radar_para spawn 6 → 6 名伞兵
-[17Nov2026 17:19:12.338] [Render thread/INFO] [net.minecraft.client.gui.components.ChatComponent/]: [System] [CHAT] 刷出 6 名伞兵
-[17Nov2026 17:19:12.541] [Server thread/INFO] [radaraddon/]: PARAB t=60 orders=0 carriers=0 | ed70 foot - w(1.0,-60.0,8.5) | 47cb foot - w(0.4,-60.0,10.1) | 30f0 foot - w(-1.5,-60.0,10.3) | d660 foot - w(-2.0,-60.0,8.5) | 372b foot - w(-1.4,-60.0,6.9) | 8e1f foot - w(0.6,-60.0,6.7)
-[17Nov2026 17:19:12.554] [Server thread/INFO] [radaraddon/]: [PARA] entry (10,1,6) station (10,1,7) world (14.5, -59.0, 12.5) ground -60.0: ok
-[17Nov2026 17:19:12.554] [Server thread/INFO] [radaraddon/]: [PARA] entry (13,1,3) station (14,1,3) world (18.5, -59.0, 8.5) ground -60.0: ok
-[17Nov2026 17:19:12.562] [Server thread/INFO] [radaraddon/]: [PARA] board by Tester: ship 3, 6 free troop seats, 2 stations, 6 sent, 0 without a seat
-[17Nov2026 17:19:12.562] [Server thread/INFO] [radaraddon/]: PARAB board -> 6 sent
-[17Nov2026 17:19:12.564] [Server thread/INFO] [radaraddon/]: PARAB CAP 1794935952564 /radar_para board → 派出 6 人（最里面的座位先走；世界段绕机身到入口，机身段载体带着走）
-[17Nov2026 17:19:12.586] [Render thread/INFO] [net.minecraft.client.gui.components.ChatComponent/]: [System] [CHAT] 伞兵登机：出发 6 人，没座位 0 人
-[17Nov2026 17:19:12.606] [Server thread/INFO] [radaraddon/]: [PARA] d6603f2c-fedd-4479-ade5-b84094b469b0 route in to seat -28669947, -55, 12290054: [(10,1,7), (10,1,6), (10,1,5), (9,1,5), (8,1,5), (7,1,5), (6,1,5), (5,1,5), (5,1,4), (4,1,4), (4,1,3), (4,2,3)L^, (4,3,3)L^+open, (4,4,3)L^+open, (3,5,3)^, (3,5,2), (2,5,2), (1,5,2), (1,5,1)]
-[17Nov2026 17:19:12.608] [Server thread/INFO] [radaraddon/]: [PARA] ed703d9b-5d07-40f0-ace3-daca0a731c2d route in to seat -28669946, -55, 12290054: [(10,1,7), (10,1,6), (10,1,5), (9,1,5), (8,1,5), (7,1,5), (6,1,5), (5,1,5), (5,1,4), (4,1,4), (4,1,3), (4,2,3)L^, (4,3,3)L^+open, (4,4,3)L^+open, (3,5,3)^, (3,5,2), (2,5,2), (2,5,1)]
-[17Nov2026 17:19:12.609] [Server thread/INFO] [radaraddon/]: [PARA] 372b2be9-629a-4199-8e35-c8babaa888df route in to seat -28669942, -59, 12290054: [(10,1,7), (10,1,6), (10,1,5), (9,1,5), (8,1,5), (7,1,5), (7,1,4), (7,1,3), (7,1,2), (6,1,2), (6,1,1)]
-[17Nov2026 17:19:12.609] [Server thread/INFO] [radaraddon/]: [PARA] 47cb550b-8c3c-43d1-92df-4a171e07d26a route in to seat -28669941, -59, 12290054: [(10,1,7), (10,1,6), (10,1,5), (9,1,5), (8,1,5), (7,1,5), (7,1,4), (7,1,3), (7,1,2), (7,1,1)]
-[17Nov2026 17:19:12.650] [Server thread/INFO] [radaraddon/]: [PARA] 8e1fa3d3-b0e8-4b27-8aae-d79c6002fdab route in to seat -28669940, -59, 12290054: [(10,1,7), (10,1,6), (10,1,5), (10,1,4), (10,1,3), (10,1,2), (9,1,2), (8,1,2), (8,1,1)]
-[17Nov2026 17:19:12.651] [Server thread/INFO] [radaraddon/]: [PARA] 30f0e0ab-aa61-4abc-8112-0d75ee0f5daa route in to seat -28669939, -59, 12290054: [(10,1,7), (10,1,6), (10,1,5), (10,1,4), (10,1,3), (10,1,2), (10,1,1), (9,1,1)]
-[17Nov2026 17:19:13.244] [Server thread/INFO] [radaraddon/]: PARAB t=80 orders=6 carriers=0 | ed70 foot in phase 1 step 0/17 -> (10,1,6) along 0.00 q0 w(3.0,-60.0,12.6) | 47cb foot in phase 1 step 0/9 -> (10,1,6) along 0.00 q0 w(4.0,-60.0,12.7) | 30f0 foot in phase 1 step 0/7 -> (10,1,6) along 0.00 q0 w(2.3,-60.0,12.6) | d660 foot in phase 1 step 0/18 -> (10,1,6) along 0.00 q0 w(1.3,-60.0,12.6) | 372b foot in phase 1 step 0/10 -> (10,1,6) along 0.00 q0 w(0.6,-60.0,12.2) | 8e1f foot in phase 1 step 0/8 -> (10,1,6) along 0.00 q0 w(1.4,-60.0,12.1)
-[17Nov2026 17:19:13.952] [Server thread/INFO] [radaraddon/]: PARAB t=100 orders=6 carriers=0 | ed70 foot in phase 1 step 0/17 -> (10,1,6) along 0.00 q0 w(9.6,-60.0,12.6) | 47cb foot in phase 1 step 0/9 -> (10,1,6) along 0.00 q0 w(10.6,-60.0,12.6) | 30f0 foot in phase 1 step 0/7 -> (10,1,6) along 0.00 q0 w(8.8,-60.0,12.6) | d660 foot in phase 1 step 0/18 -> (10,1,6) along 0.00 q0 w(8.1,-60.0,12.8) | 372b foot in phase 1 step 0/10 -> (10,1,6) along 0.00 q0 w(6.3,-60.0,13.0) | 8e1f foot in phase 1 step 0/8 -> (10,1,6) along 0.00 q0 w(7.2,-60.0,12.4)
-[17Nov2026 17:19:14.624] [Server thread/INFO] [radaraddon/]: [PARA] 47cb550b-8c3c-43d1-92df-4a171e07d26a on carrier bcad10fe-4880-4837-abcb-bee2a568aa7a at (10,1,7) (boarding)
-[17Nov2026 17:19:14.939] [Server thread/INFO] [radaraddon/]: PARAB t=120 orders=6 carriers=1 | ed70 foot in phase 1 step 0/17 -> (10,1,6) along 0.00 q0 w(14.2,-60.0,12.5) | 47cb CARRIER1 in phase 2 step 1/9 -> (10,1,5) along 0.00 q0 w(14.5,-58.9,11.6) | 30f0 foot in phase 1 step 0/7 -> (10,1,6) along 0.00 q0 w(13.6,-60.0,12.4) | d660 foot in phase 1 step 0/18 -> (10,1,6) along 0.00 q0 w(13.0,-60.0,12.9) | 372b foot in phase 1 step 0/10 -> (10,1,6) along 0.00 q0 w(11.8,-60.0,12.9) | 8e1f foot in phase 1 step 0/8 -> (10,1,6) along 0.00 q0 w(12.7,-60.0,12.3)
-[17Nov2026 17:19:15.139] [Server thread/INFO] [radaraddon/]: [PARA] 30f0e0ab-aa61-4abc-8112-0d75ee0f5daa on carrier 845a3006-9502-42e2-9d13-6b82b1059aa5 at (10,1,7) (boarding)
-[17Nov2026 17:19:15.933] [Server thread/INFO] [radaraddon/]: PARAB t=140 orders=6 carriers=2 | ed70 foot in phase 1 step 0/17 -> (10,1,6) along 0.00 q0 w(15.1,-60.0,12.4) | 47cb CARRIER1 in phase 2 step 3/9 -> (8,1,5) along 0.90 q0 w(12.8,-58.9,10.5) | 30f0 CARRIER1 in phase 2 step 0/7 -> (10,1,6) along 0.90 q0 w(14.5,-58.9,11.8) | d660 foot in phase 1 step 0/18 -> (10,1,6) along 0.00 q0 w(14.5,-60.0,12.8) | 372b foot in phase 1 step 0/10 -> (10,1,6) along 0.00 q0 w(14.0,-60.0,12.6) | 8e1f foot in phase 1 step 0/8 -> (10,1,6) along 0.00 q0 w(14.5,-60.0,12.3)
-[17Nov2026 17:19:16.233] [Server thread/INFO] [radaraddon/]: [PARA] d6603f2c-fedd-4479-ade5-b84094b469b0 on carrier b9eba441-d803-4f1c-a54c-f034050dd2c1 at (10,1,7) (boarding)
-[17Nov2026 17:19:16.927] [Server thread/INFO] [radaraddon/]: PARAB t=160 orders=6 carriers=3 | ed70 foot in phase 1 step 0/17 -> (10,1,6) along 0.00 q0 w(15.0,-60.0,12.9) | 47cb CARRIER1 in phase 2 step 6/9 -> (7,1,3) along 0.75 q0 w(11.5,-58.9,8.9) | 30f0 CARRIER1 in phase 2 step 3/7 -> (10,1,3) along 0.75 q0 w(14.5,-58.9,8.9) | d660 CARRIER1 in phase 2 step 1/18 -> (10,1,5) along 0.15 q0 w(14.5,-58.9,11.5) | 372b foot in phase 1 step 0/10 -> (10,1,6) along 0.00 q0 w(14.0,-60.0,12.9) | 8e1f foot in phase 1 step 0/8 -> (10,1,6) along 0.00 q0 w(14.5,-60.0,12.3)
-[17Nov2026 17:19:17.080] [Server thread/INFO] [radaraddon/]: [PARA] ed703d9b-5d07-40f0-ace3-daca0a731c2d on carrier d091ddbe-7576-4968-a15a-3cd0b3357f1c at (10,1,7) (boarding)
-[17Nov2026 17:19:17.428] [Server thread/INFO] [radaraddon/]: [PARA] 47cb550b-8c3c-43d1-92df-4a171e07d26a seated at -28669941, -59, 12290054 after 5.5 s
-[17Nov2026 17:19:17.429] [Server thread/INFO] [radaraddon/]: PARAB 47cb550b seated at t=170 (5.5 s after board)
-[17Nov2026 17:19:17.781] [Server thread/INFO] [radaraddon/]: [PARA] 30f0e0ab-aa61-4abc-8112-0d75ee0f5daa seated at -28669939, -59, 12290054 after 5.9 s
-[17Nov2026 17:19:17.781] [Server thread/INFO] [radaraddon/]: PARAB 30f0e0ab seated at t=177 (5.9 s after board)
-[17Nov2026 17:19:17.931] [Server thread/INFO] [radaraddon/]: PARAB t=180 orders=4 carriers=2 | ed70 CARRIER1 in phase 2 step 1/17 -> (10,1,5) along 0.00 q0 w(14.5,-58.9,11.6) | 47cb SEAT - w(11.5,-58.4,6.5) | 30f0 SEAT - w(13.5,-58.4,6.5) | d660 CARRIER1 in phase 2 step 4/18 -> (7,1,5) along 0.00 q0 w(12.6,-58.9,10.5) | 372b foot in phase 1 step 0/10 -> (10,1,6) along 0.00 q0 w(14.8,-60.0,12.8) | 8e1f foot in phase 1 step 0/8 -> (10,1,6) along 0.00 q0 w(14.2,-60.0,12.4)
-[17Nov2026 17:19:18.130] [Server thread/INFO] [radaraddon/]: [PARA] 372b2be9-629a-4199-8e35-c8babaa888df on carrier 16662eff-31f6-4c9d-b13d-1b7db9d557b4 at (10,1,7) (boarding)
-[17Nov2026 17:19:18.923] [Server thread/INFO] [radaraddon/]: PARAB t=200 orders=4 carriers=3 | ed70 CARRIER1 in phase 2 step 3/17 -> (8,1,5) along 0.90 q0 w(12.8,-58.9,10.5) | 47cb SEAT - w(11.5,-58.4,6.5) | 30f0 SEAT - w(13.5,-58.4,6.5) | d660 CARRIER1 in phase 2 step 6/18 -> (5,1,5) along 0.90 q0 w(9.8,-58.9,10.5) | 372b CARRIER1 in phase 2 step 0/10 -> (10,1,6) along 0.90 q0 w(14.5,-58.9,11.8) | 8e1f foot in phase 1 step 0/8 -> (10,1,6) along 0.00 q0 w(14.2,-60.0,12.5)
-[17Nov2026 17:19:19.178] [Server thread/INFO] [radaraddon/]: [PARA] 8e1fa3d3-b0e8-4b27-8aae-d79c6002fdab on carrier 51ce21bd-5c6f-4715-ac9a-9ce0b53f1151 at (10,1,7) (boarding)
-[17Nov2026 17:19:19.302] [Render thread/INFO] [radaraddon/]: PARAB-PROBE skipped (not drawn): 8e1f x 200.8 carrier x -28669937.5 age 2
-[17Nov2026 17:19:19.925] [Server thread/INFO] [radaraddon/]: PARAB t=220 orders=4 carriers=4 | ed70 CARRIER1 in phase 2 step 6/17 -> (5,1,5) along 0.75 q0 w(9.9,-58.9,10.5) | 47cb SEAT - w(11.5,-58.4,6.5) | 30f0 SEAT - w(13.5,-58.4,6.5) | d660 CARRIER1 in phase 2 step 9/18 -> (4,1,3) along 0.75 q0 w(8.5,-58.9,8.9) | 372b CARRIER1 in phase 2 step 3/10 -> (8,1,5) along 0.75 q0 w(12.9,-58.9,10.5) | 8e1f CARRIER1 in phase 2 step 0/8 -> (10,1,6) along 0.75 q0 w(14.5,-58.9,11.9)
-[17Nov2026 17:19:20.628] [Server thread/INFO] [radaraddon/]: [PARA] d6603f2c-fedd-4479-ade5-b84094b469b0 opened -28669944, -56, 12290056
-[17Nov2026 17:19:20.933] [Server thread/INFO] [radaraddon/]: PARAB t=240 orders=4 carriers=4 | ed70 CARRIER1 in phase 2 step 8/17 -> (4,1,4) along 0.90 q0 w(8.8,-58.9,9.5) | 47cb SEAT - w(11.5,-58.4,6.5) | 30f0 SEAT - w(13.5,-58.4,6.5) | d660 CARRIER2 in phase 2 step 11/18 -> (4,3,3)L^+open along 0.70 q0 w(8.5,-57.3,8.5) | 372b CARRIER1 in phase 2 step 6/10 -> (7,1,3) along 0.60 q0 w(11.5,-58.9,9.1) | 8e1f CARRIER1 in phase 2 step 3/8 -> (10,1,3) along 0.60 q0 w(14.5,-58.9,9.1)
-[17Nov2026 17:19:21.172] [Server thread/INFO] [radaraddon/]: [PARA] d6603f2c-fedd-4479-ade5-b84094b469b0 opened -28669944, -56, 12290056
-[17Nov2026 17:19:21.828] [Server thread/INFO] [radaraddon/]: [PARA] 372b2be9-629a-4199-8e35-c8babaa888df seated at -28669942, -59, 12290054 after 9.9 s
-[17Nov2026 17:19:21.830] [Server thread/INFO] [radaraddon/]: PARAB 372b2be9 seated at t=258 (9.9 s after board)
-[17Nov2026 17:19:21.929] [Server thread/INFO] [radaraddon/]: [PARA] ed703d9b-5d07-40f0-ace3-daca0a731c2d opened -28669944, -56, 12290056
-[17Nov2026 17:19:21.930] [Server thread/INFO] [radaraddon/]: PARAB t=260 orders=3 carriers=3 | ed70 CARRIER2 in phase 2 step 11/17 -> (4,3,3)L^+open along 0.10 q0 w(8.5,-57.9,8.5) | 47cb SEAT - w(11.5,-58.4,6.5) | 30f0 SEAT - w(13.5,-58.4,6.5) | d660 CARRIER1 in phase 2 step 13/18 -> (3,5,3)^ along 0.75 q0 w(7.9,-55.3,8.5) | 372b SEAT - w(10.5,-58.4,6.5) | 8e1f CARRIER1 in phase 2 step 6/8 -> (8,1,2) along 0.45 q0 w(13.2,-58.9,7.5)
-[17Nov2026 17:19:22.180] [Server thread/INFO] [radaraddon/]: [PARA] 8e1fa3d3-b0e8-4b27-8aae-d79c6002fdab seated at -28669940, -59, 12290054 after 10.3 s
-[17Nov2026 17:19:22.180] [Server thread/INFO] [radaraddon/]: PARAB 8e1fa3d3 seated at t=265 (10.3 s after board)
-[17Nov2026 17:19:22.474] [Server thread/INFO] [radaraddon/]: [PARA] ed703d9b-5d07-40f0-ace3-daca0a731c2d opened -28669944, -56, 12290056
-[17Nov2026 17:19:22.930] [Server thread/INFO] [radaraddon/]: PARAB t=280 orders=2 carriers=2 | ed70 CARRIER2 in phase 2 step 12/17 -> (4,4,3)L^+open along 1.00 q0 w(8.5,-56.0,8.5) | 47cb SEAT - w(11.5,-58.4,6.5) | 30f0 SEAT - w(13.5,-58.4,6.5) | d660 CARRIER1 in phase 2 step 16/18 -> (1,5,2) along 0.60 q0 w(6.1,-54.9,7.5) | 372b SEAT - w(10.5,-58.4,6.5) | 8e1f SEAT - w(12.5,-58.4,6.5)
-[17Nov2026 17:19:23.130] [Server thread/INFO] [radaraddon/]: [PARA] d6603f2c-fedd-4479-ade5-b84094b469b0 seated at -28669947, -55, 12290054 after 11.2 s
-[17Nov2026 17:19:23.131] [Server thread/INFO] [radaraddon/]: PARAB d6603f2c seated at t=284 (11.2 s after board)
-[17Nov2026 17:19:23.926] [Server thread/INFO] [radaraddon/]: PARAB t=300 orders=1 carriers=1 | ed70 CARRIER1 in phase 2 step 15/17 -> (2,5,2) along 0.75 q0 w(6.9,-54.9,7.5) | 47cb SEAT - w(11.5,-58.4,6.5) | 30f0 SEAT - w(13.5,-58.4,6.5) | d660 SEAT - w(5.5,-54.4,6.5) | 372b SEAT - w(10.5,-58.4,6.5) | 8e1f SEAT - w(12.5,-58.4,6.5)
-[17Nov2026 17:19:24.081] [Server thread/INFO] [radaraddon/]: [PARA] ed703d9b-5d07-40f0-ace3-daca0a731c2d seated at -28669946, -55, 12290054 after 12.2 s
-[17Nov2026 17:19:24.082] [Server thread/INFO] [radaraddon/]: PARAB ed703d9b seated at t=303 (12.2 s after board)
-[17Nov2026 17:19:24.084] [Server thread/INFO] [radaraddon/]: [PARA] entry (10,1,6) station (10,1,7) world (14.5, -58.9, 12.5) ground -60.0: ok
-[17Nov2026 17:19:24.085] [Server thread/INFO] [radaraddon/]: [PARA] entry (13,1,3) station (14,1,3) world (18.5, -58.9, 8.5) ground -60.0: ok
-[17Nov2026 17:19:24.085] [Server thread/INFO] [radaraddon/]: [PARA] entry (10,1,6) station (10,1,7) world (14.5, -58.9, 12.5) ground -60.0: ok
-[17Nov2026 17:19:24.085] [Server thread/INFO] [radaraddon/]: [PARA] entry (13,1,3) station (14,1,3) world (18.5, -58.9, 8.5) ground -60.0: ok
-[17Nov2026 17:19:24.086] [Server thread/INFO] [radaraddon/]: [PARA] entry (10,1,6) station (10,1,7) world (14.5, -58.9, 12.5) ground -60.0: ok
-[17Nov2026 17:19:24.086] [Server thread/INFO] [radaraddon/]: [PARA] entry (13,1,3) station (14,1,3) world (18.5, -58.9, 8.5) ground -60.0: ok
-[17Nov2026 17:19:24.086] [Server thread/INFO] [radaraddon/]: [PARA] entry (10,1,6) station (10,1,7) world (14.5, -58.9, 12.5) ground -60.0: ok
-[17Nov2026 17:19:24.086] [Server thread/INFO] [radaraddon/]: [PARA] entry (13,1,3) station (14,1,3) world (18.5, -58.9, 8.5) ground -60.0: ok
-[17Nov2026 17:19:24.087] [Server thread/INFO] [radaraddon/]: [PARA] entry (10,1,6) station (10,1,7) world (14.5, -58.9, 12.5) ground -60.0: ok
-[17Nov2026 17:19:24.087] [Server thread/INFO] [radaraddon/]: [PARA] entry (13,1,3) station (14,1,3) world (18.5, -58.9, 8.5) ground -60.0: ok
-[17Nov2026 17:19:24.088] [Server thread/INFO] [radaraddon/]: [PARA] entry (10,1,6) station (10,1,7) world (14.5, -58.9, 12.5) ground -60.0: ok
-[17Nov2026 17:19:24.088] [Server thread/INFO] [radaraddon/]: [PARA] entry (13,1,3) station (14,1,3) world (18.5, -58.9, 8.5) ground -60.0: ok
-[17Nov2026 17:19:24.088] [Server thread/INFO] [radaraddon/]: [PARA] unboard by Tester: 6 leaving
-[17Nov2026 17:19:24.088] [Server thread/INFO] [radaraddon/]: PARAB all seated; unboard -> 6
-[17Nov2026 17:19:24.088] [Server thread/INFO] [radaraddon/]: PARAB first one up: taxiing at 2.5 m/s
-[17Nov2026 17:19:24.088] [Server thread/INFO] [radaraddon/]: PARAB CAP 1794935964088 验收 8 / 审查 R2：下机途中飞机开始滑行 → 到外站点的人留在载体上等，不在动的飞机旁下来
-[17Nov2026 17:19:24.123] [Server thread/INFO] [radaraddon/]: [PARA] ed703d9b-5d07-40f0-ace3-daca0a731c2d route out from seat -28669946, -55, 12290054: [(2,5,1), (2,5,2), (3,5,2), (3,5,3), (4,4,3)v, (4,3,3)Lv, (4,2,3)Lv, (4,1,3)Lv, (4,1,4), (5,1,4), (5,1,5), (6,1,5), (7,1,5), (8,1,5), (9,1,5), (10,1,5), (10,1,6), (10,1,7)]
-[17Nov2026 17:19:24.125] [Server thread/INFO] [radaraddon/]: [PARA] ed703d9b-5d07-40f0-ace3-daca0a731c2d on carrier d0f4947b-a70f-459a-a197-4e76a10676ca at (2,5,1) (leaving)
-[17Nov2026 17:19:24.125] [Server thread/INFO] [radaraddon/]: [PARA] 47cb550b-8c3c-43d1-92df-4a171e07d26a route out from seat -28669941, -59, 12290054: [(7,1,1), (7,1,2), (7,1,3), (7,1,4), (7,1,5), (8,1,5), (9,1,5), (10,1,5), (10,1,6), (10,1,7)]
-[17Nov2026 17:19:24.126] [Server thread/INFO] [radaraddon/]: [PARA] 47cb550b-8c3c-43d1-92df-4a171e07d26a on carrier a7cfc907-d14f-42cc-8958-b8a0eb3b08e9 at (7,1,1) (leaving)
-[17Nov2026 17:19:24.126] [Server thread/INFO] [radaraddon/]: [PARA] 30f0e0ab-aa61-4abc-8112-0d75ee0f5daa route out from seat -28669939, -59, 12290054: [(9,1,1), (10,1,1), (10,1,2), (10,1,3), (10,1,4), (10,1,5), (10,1,6), (10,1,7)]
-[17Nov2026 17:19:24.126] [Server thread/INFO] [radaraddon/]: [PARA] 30f0e0ab-aa61-4abc-8112-0d75ee0f5daa on carrier 522a6711-d396-4518-8789-12cafbd5373e at (9,1,1) (leaving)
-[17Nov2026 17:19:24.240] [Render thread/INFO] [radaraddon/]: PARAB-PROBE skipped (not drawn): ed70 x 5734165.7 carrier x -28669945.5 age 2
-[17Nov2026 17:19:24.241] [Render thread/INFO] [radaraddon/]: PARAB-PROBE skipped (not drawn): 47cb x 5734170.7 carrier x -28669940.5 age 2
-[17Nov2026 17:19:24.241] [Render thread/INFO] [radaraddon/]: PARAB-PROBE skipped (not drawn): 30f0 x 5734172.8 carrier x -28669938.4 age 2
-[17Nov2026 17:19:24.525] [Server thread/INFO] [radaraddon/]: [PARA] 8e1fa3d3-b0e8-4b27-8aae-d79c6002fdab route out from seat -28669940, -59, 12290054: [(8,1,1), (8,1,2), (9,1,2), (10,1,2), (10,1,3), (10,1,4), (10,1,5), (10,1,6), (10,1,7)]
-[17Nov2026 17:19:24.526] [Server thread/INFO] [radaraddon/]: [PARA] 8e1fa3d3-b0e8-4b27-8aae-d79c6002fdab on carrier 99a183ea-4fdd-40a2-bf81-18680dfd1aae at (8,1,1) (leaving)
-[17Nov2026 17:19:24.527] [Server thread/INFO] [radaraddon/]: [PARA] d6603f2c-fedd-4479-ade5-b84094b469b0 route out from seat -28669947, -55, 12290054: [(1,5,1), (1,5,2), (2,5,2), (3,5,2), (3,5,3), (4,4,3)v, (4,3,3)Lv, (4,2,3)Lv, (4,1,3)Lv, (4,1,4), (5,1,4), (5,1,5), (6,1,5), (7,1,5), (8,1,5), (9,1,5), (10,1,5), (10,1,6), (10,1,7)]
-[17Nov2026 17:19:24.527] [Server thread/INFO] [radaraddon/]: [PARA] d6603f2c-fedd-4479-ade5-b84094b469b0 on carrier 922c6639-caaa-4e8b-8145-cc836b83b784 at (1,5,1) (leaving)
-[17Nov2026 17:19:24.528] [Server thread/INFO] [radaraddon/]: [PARA] 372b2be9-629a-4199-8e35-c8babaa888df route out from seat -28669942, -59, 12290054: [(6,1,1), (6,1,2), (7,1,2), (7,1,3), (7,1,4), (7,1,5), (8,1,5), (9,1,5), (10,1,5), (10,1,6), (10,1,7)]
-[17Nov2026 17:19:24.528] [Server thread/INFO] [radaraddon/]: [PARA] 372b2be9-629a-4199-8e35-c8babaa888df on carrier 29df81a4-9208-497b-b978-498efe6df034 at (6,1,1) (leaving)
-[17Nov2026 17:19:24.932] [Server thread/INFO] [radaraddon/]: PARAB t=320 orders=6 carriers=6 | ed70 CARRIER1 out phase 2 step 2/17 -> (3,5,3) along 0.30 q0 w(6.3,-54.9,7.7) | 47cb CARRIER1 out phase 2 step 2/9 -> (7,1,4) along 0.30 q0 w(10.3,-58.9,8.7) | 30f0 CARRIER1 out phase 2 step 2/7 -> (10,1,3) along 0.30 q0 w(13.3,-58.9,7.7) | d660 CARRIER1 out phase 2 step 0/18 -> (1,5,2) along 0.90 q0 w(4.3,-54.9,7.3) | 372b CARRIER1 out phase 2 step 0/10 -> (6,1,2) along 0.30 q0 w(9.3,-58.9,6.7) | 8e1f CARRIER1 out phase 2 step 0/8 -> (8,1,2) along 0.30 q0 w(11.3,-58.9,6.7)
-[17Nov2026 17:19:25.226] [Server thread/INFO] [radaraddon/]: [PARA] ed703d9b-5d07-40f0-ace3-daca0a731c2d opened -28669944, -56, 12290056
-[17Nov2026 17:19:25.573] [Server thread/INFO] [radaraddon/]: [PARA] ed703d9b-5d07-40f0-ace3-daca0a731c2d opened -28669944, -56, 12290056
-[17Nov2026 17:19:25.925] [Server thread/INFO] [radaraddon/]: PARAB t=340 orders=6 carriers=6 | ed70 CARRIER2 out phase 2 step 4/17 -> (4,3,3)Lv along 0.80 q0 w(5.0,-56.6,8.5) | 47cb CARRIER0 out phase 2 step 5/9 -> (9,1,5) along 0.00 q0 waiting w(9.0,-58.9,10.5) | 30f0 CARRIER1 out phase 2 step 5/7 -> (10,1,6) along 0.15 q0 w(11.0,-58.9,10.5) | d660 CARRIER1 out phase 2 step 3/18 -> (3,5,3) along 0.15 q0 w(4.0,-54.9,7.5) | 372b CARRIER1 out phase 2 step 2/10 -> (7,1,3) along 0.60 q0 w(8.0,-58.9,8.0) | 8e1f CARRIER1 out phase 2 step 3/8 -> (10,1,3) along 0.00 q0 w(10.9,-58.9,7.5)
-[17Nov2026 17:19:26.325] [Server thread/INFO] [radaraddon/]: [PARA] d6603f2c-fedd-4479-ade5-b84094b469b0 opened -28669944, -56, 12290056
-[17Nov2026 17:19:26.632] [Server thread/INFO] [radaraddon/]: [PARA] 30f0e0ab-aa61-4abc-8112-0d75ee0f5daa at the station but the plane moves (2.5 m/s): waiting on the carrier
-[17Nov2026 17:19:26.887] [Server thread/INFO] [radaraddon/]: [PARA] d6603f2c-fedd-4479-ade5-b84094b469b0 opened -28669944, -56, 12290056
-[17Nov2026 17:19:26.934] [Server thread/INFO] [radaraddon/]: PARAB t=360 orders=6 carriers=6 | ed70 CARRIER2 out phase 2 step 6/17 -> (4,1,3)Lv along 0.60 q0 w(2.5,-58.4,8.5) | 47cb CARRIER1 out phase 2 step 6/9 -> (10,1,5) along 0.90 q0 w(8.3,-58.9,10.5) | 30f0 CARRIER0 out phase 2 step 7/7 along 0.00 q0 waiting w(8.5,-58.9,12.5) | d660 CARRIER2 out phase 2 step 5/18 -> (4,3,3)Lv along 0.20 q0 w(2.5,-56.0,8.5) | 372b CARRIER1 out phase 2 step 4/10 -> (7,1,5) along 0.90 q0 w(5.5,-58.9,10.3) | 8e1f CARRIER0 out phase 2 step 4/8 -> (10,1,4) along 0.00 q0 waiting w(8.5,-58.9,8.5)
-[17Nov2026 17:19:27.944] [Server thread/INFO] [radaraddon/]: PARAB t=380 orders=6 carriers=6 | ed70 CARRIER1 out phase 2 step 9/17 -> (5,1,5) along 0.15 q0 w(1.1,-58.9,9.5) | 47cb CARRIER0 out phase 2 step 7/9 -> (10,1,6) along 0.00 q0 waiting w(6.1,-58.9,10.5) | 30f0 CARRIER0 out phase 2 step 7/7 along 0.00 q0 waiting w(6.1,-58.9,12.5) | d660 CARRIER2 out phase 2 step 6/18 -> (4,2,3)Lv along 0.50 q0 w(0.1,-57.3,8.5) | 372b CARRIER0 out phase 2 step 6/10 -> (9,1,5) along 0.00 q0 waiting w(4.1,-58.9,10.5) | 8e1f CARRIER0 out phase 2 step 4/8 -> (10,1,4) along 0.00 q0 waiting w(6.1,-58.9,8.5)
-[17Nov2026 17:19:28.932] [Server thread/INFO] [radaraddon/]: PARAB t=400 orders=6 carriers=6 | ed70 CARRIER0 out phase 2 step 11/17 -> (7,1,5) along 0.00 q0 waiting w(-0.4,-58.9,10.5) | 47cb CARRIER0 out phase 2 step 7/9 -> (10,1,6) along 0.00 q0 waiting w(3.6,-58.9,10.5) | 30f0 CARRIER0 out phase 2 step 7/7 along 0.00 q0 waiting w(3.6,-58.9,12.5) | d660 CARRIER1 out phase 2 step 8/18 -> (4,1,4) along 0.45 q0 w(-2.4,-58.9,8.8) | 372b CARRIER0 out phase 2 step 6/10 -> (9,1,5) along 0.00 q0 waiting w(1.6,-58.9,10.5) | 8e1f CARRIER0 out phase 2 step 4/8 -> (10,1,4) along 0.00 q0 waiting w(3.6,-58.9,8.5)
-[17Nov2026 17:19:29.924] [Server thread/INFO] [radaraddon/]: PARAB t=420 orders=6 carriers=6 | ed70 CARRIER0 out phase 2 step 11/17 -> (7,1,5) along 0.00 q0 waiting w(-2.8,-58.9,10.5) | 47cb CARRIER0 out phase 2 step 7/9 -> (10,1,6) along 0.00 q0 waiting w(1.2,-58.9,10.5) | 30f0 CARRIER0 out phase 2 step 7/7 along 0.00 q0 waiting w(1.2,-58.9,12.5) | d660 CARRIER0 out phase 2 step 9/18 -> (5,1,4) along 0.00 q0 waiting w(-4.8,-58.9,9.5) | 372b CARRIER0 out phase 2 step 6/10 -> (9,1,5) along 0.00 q0 waiting w(-0.8,-58.9,10.5) | 8e1f CARRIER0 out phase 2 step 4/8 -> (10,1,4) along 0.00 q0 waiting w(1.2,-58.9,8.5)
-[17Nov2026 17:19:30.930] [Server thread/INFO] [radaraddon/]: PARAB t=440 orders=6 carriers=6 | ed70 CARRIER0 out phase 2 step 11/17 -> (7,1,5) along 0.00 q0 waiting w(-5.3,-58.9,10.5) | 47cb CARRIER0 out phase 2 step 7/9 -> (10,1,6) along 0.00 q0 waiting w(-1.3,-58.9,10.5) | 30f0 CARRIER0 out phase 2 step 7/7 along 0.00 q0 waiting w(-1.3,-58.9,12.5) | d660 CARRIER0 out phase 2 step 9/18 -> (5,1,4) along 0.00 q0 waiting w(-7.3,-58.9,9.5) | 372b CARRIER0 out phase 2 step 6/10 -> (9,1,5) along 0.00 q0 waiting w(-3.3,-58.9,10.5) | 8e1f CARRIER0 out phase 2 step 4/8 -> (10,1,4) along 0.00 q0 waiting w(-1.3,-58.9,8.5)
-[17Nov2026 17:19:31.933] [Server thread/INFO] [radaraddon/]: PARAB t=460 orders=6 carriers=6 | ed70 CARRIER0 out phase 2 step 11/17 -> (7,1,5) along 0.00 q0 waiting w(-7.6,-58.9,10.5) | 47cb CARRIER0 out phase 2 step 7/9 -> (10,1,6) along 0.00 q0 waiting w(-3.6,-58.9,10.5) | 30f0 CARRIER0 out phase 2 step 7/7 along 0.00 q0 waiting w(-3.6,-58.9,12.5) | d660 CARRIER0 out phase 2 step 9/18 -> (5,1,4) along 0.00 q0 waiting w(-9.6,-58.9,9.5) | 372b CARRIER0 out phase 2 step 6/10 -> (9,1,5) along 0.00 q0 waiting w(-5.6,-58.9,10.5) | 8e1f CARRIER0 out phase 2 step 4/8 -> (10,1,4) along 0.00 q0 waiting w(-3.6,-58.9,8.5)
-[17Nov2026 17:19:32.928] [Server thread/INFO] [radaraddon/]: PARAB t=480 orders=6 carriers=6 | ed70 CARRIER0 out phase 2 step 11/17 -> (7,1,5) along 0.00 q0 waiting w(-10.0,-58.9,10.5) | 47cb CARRIER0 out phase 2 step 7/9 -> (10,1,6) along 0.00 q0 waiting w(-6.0,-58.9,10.5) | 30f0 CARRIER0 out phase 2 step 7/7 along 0.00 q0 waiting w(-6.0,-58.9,12.5) | d660 CARRIER0 out phase 2 step 9/18 -> (5,1,4) along 0.00 q0 waiting w(-12.0,-58.9,9.5) | 372b CARRIER0 out phase 2 step 6/10 -> (9,1,5) along 0.00 q0 waiting w(-8.0,-58.9,10.5) | 8e1f CARRIER0 out phase 2 step 4/8 -> (10,1,4) along 0.00 q0 waiting w(-6.0,-58.9,8.5)
-[17Nov2026 17:19:33.924] [Server thread/INFO] [radaraddon/]: PARAB t=500 orders=6 carriers=6 | ed70 CARRIER0 out phase 2 step 11/17 -> (7,1,5) along 0.00 q0 waiting w(-12.5,-58.9,10.5) | 47cb CARRIER0 out phase 2 step 7/9 -> (10,1,6) along 0.00 q0 waiting w(-8.5,-58.9,10.5) | 30f0 CARRIER0 out phase 2 step 7/7 along 0.00 q0 waiting w(-8.5,-58.9,12.5) | d660 CARRIER0 out phase 2 step 9/18 -> (5,1,4) along 0.00 q0 waiting w(-14.5,-58.9,9.5) | 372b CARRIER0 out phase 2 step 6/10 -> (9,1,5) along 0.00 q0 waiting w(-10.5,-58.9,10.5) | 8e1f CARRIER0 out phase 2 step 4/8 -> (10,1,4) along 0.00 q0 waiting w(-8.5,-58.9,8.5)
-[17Nov2026 17:19:34.922] [Server thread/INFO] [radaraddon/]: PARAB t=520 orders=6 carriers=6 | ed70 CARRIER0 out phase 2 step 11/17 -> (7,1,5) along 0.00 q0 waiting w(-14.9,-58.9,10.5) | 47cb CARRIER0 out phase 2 step 7/9 -> (10,1,6) along 0.00 q0 waiting w(-10.9,-58.9,10.5) | 30f0 CARRIER0 out phase 2 step 7/7 along 0.00 q0 waiting w(-10.9,-58.9,12.5) | d660 CARRIER0 out phase 2 step 9/18 -> (5,1,4) along 0.00 q0 waiting w(-16.9,-58.9,9.5) | 372b CARRIER0 out phase 2 step 6/10 -> (9,1,5) along 0.00 q0 waiting w(-12.9,-58.9,10.5) | 8e1f CARRIER0 out phase 2 step 4/8 -> (10,1,4) along 0.00 q0 waiting w(-10.9,-58.9,8.5)
-[17Nov2026 17:19:35.923] [Server thread/INFO] [radaraddon/]: PARAB t=540 orders=6 carriers=6 | ed70 CARRIER0 out phase 2 step 11/17 -> (7,1,5) along 0.00 q0 waiting w(-17.4,-58.9,10.5) | 47cb CARRIER0 out phase 2 step 7/9 -> (10,1,6) along 0.00 q0 waiting w(-13.4,-58.9,10.5) | 30f0 CARRIER0 out phase 2 step 7/7 along 0.00 q0 waiting w(-13.4,-58.9,12.5) | d660 CARRIER0 out phase 2 step 9/18 -> (5,1,4) along 0.00 q0 waiting w(-19.4,-58.9,9.5) | 372b CARRIER0 out phase 2 step 6/10 -> (9,1,5) along 0.00 q0 waiting w(-15.4,-58.9,10.5) | 8e1f CARRIER0 out phase 2 step 4/8 -> (10,1,4) along 0.00 q0 waiting w(-13.4,-58.9,8.5)
-[17Nov2026 17:19:36.330] [Server thread/INFO] [radaraddon/]: [PARA] 8e1fa3d3-b0e8-4b27-8aae-d79c6002fdab waited 200 t for the carrier ahead (gap 1.00): going on (head-on guard)
-[17Nov2026 17:19:36.476] [Server thread/INFO] [radaraddon/]: PARAB GAP t=551 phase 2 1.40: 47cb out phase 2 step 7/9 -> (10,1,6) along 0.00 q0 waiting | 8e1f out phase 2 step 4/8 -> (10,1,4) along 0.60 q0
-[17Nov2026 17:19:36.528] [Server thread/INFO] [radaraddon/]: PARAB GAP t=552 phase 2 1.25: 47cb out phase 2 step 7/9 -> (10,1,6) along 0.00 q0 waiting | 8e1f out phase 2 step 4/8 -> (10,1,4) along 0.75 q0
-[17Nov2026 17:19:36.577] [Server thread/INFO] [radaraddon/]: PARAB GAP t=553 phase 2 1.10: 47cb out phase 2 step 7/9 -> (10,1,6) along 0.00 q0 waiting | 8e1f out phase 2 step 4/8 -> (10,1,4) along 0.90 q0
-[17Nov2026 17:19:36.631] [Server thread/INFO] [radaraddon/]: PARAB GAP t=554 phase 2 1.00: 47cb out phase 2 step 7/9 -> (10,1,6) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0
-[17Nov2026 17:19:36.677] [Server thread/INFO] [radaraddon/]: PARAB GAP t=555 phase 2 1.00: 47cb out phase 2 step 7/9 -> (10,1,6) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:36.728] [Server thread/INFO] [radaraddon/]: PARAB GAP t=556 phase 2 1.00: 47cb out phase 2 step 7/9 -> (10,1,6) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:36.771] [Server thread/INFO] [radaraddon/]: PARAB GAP t=557 phase 2 1.00: 47cb out phase 2 step 7/9 -> (10,1,6) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:36.822] [Server thread/INFO] [radaraddon/]: PARAB GAP t=558 phase 2 1.00: 47cb out phase 2 step 7/9 -> (10,1,6) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:36.877] [Server thread/INFO] [radaraddon/]: PARAB GAP t=559 phase 2 1.00: 47cb out phase 2 step 7/9 -> (10,1,6) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:36.923] [Server thread/INFO] [radaraddon/]: PARAB GAP t=560 phase 2 1.00: 47cb out phase 2 step 7/9 -> (10,1,6) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:36.926] [Server thread/INFO] [radaraddon/]: PARAB t=560 orders=6 carriers=6 | ed70 CARRIER0 out phase 2 step 11/17 -> (7,1,5) along 0.00 q0 waiting w(-19.8,-58.9,10.5) | 47cb CARRIER0 out phase 2 step 7/9 -> (10,1,6) along 0.00 q0 waiting w(-15.8,-58.9,10.5) | 30f0 CARRIER0 out phase 2 step 7/7 along 0.00 q0 waiting w(-15.8,-58.9,12.5) | d660 CARRIER0 out phase 2 step 9/18 -> (5,1,4) along 0.00 q0 waiting w(-21.8,-58.9,9.5) | 372b CARRIER0 out phase 2 step 6/10 -> (9,1,5) along 0.00 q0 waiting w(-17.8,-58.9,10.5) | 8e1f CARRIER0 out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting w(-15.8,-58.9,9.5)
-[17Nov2026 17:19:36.974] [Server thread/INFO] [radaraddon/]: PARAB GAP t=561 phase 2 1.00: 47cb out phase 2 step 7/9 -> (10,1,6) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:37.026] [Server thread/INFO] [radaraddon/]: [PARA] 47cb550b-8c3c-43d1-92df-4a171e07d26a waited 200 t for the carrier ahead (gap 1.00): going on (head-on guard)
-[17Nov2026 17:19:37.026] [Server thread/INFO] [radaraddon/]: PARAB GAP t=562 phase 2 1.15: 47cb out phase 2 step 7/9 -> (10,1,6) along 0.15 q0 | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:37.075] [Server thread/INFO] [radaraddon/]: PARAB GAP t=563 phase 2 1.30: 47cb out phase 2 step 7/9 -> (10,1,6) along 0.30 q0 | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:37.127] [Server thread/INFO] [radaraddon/]: PARAB GAP t=564 phase 2 1.45: 47cb out phase 2 step 7/9 -> (10,1,6) along 0.45 q0 | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:37.176] [Server thread/INFO] [radaraddon/]: PARAB GAP t=565 phase 2 1.40: 47cb out phase 2 step 7/9 -> (10,1,6) along 0.60 q0 | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
-[17Nov2026 17:19:37.225] [Server thread/INFO] [radaraddon/]: PARAB GAP t=566 phase 2 1.25: 47cb out phase 2 step 7/9 -> (10,1,6) along 0.75 q0 | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
-[17Nov2026 17:19:37.278] [Server thread/INFO] [radaraddon/]: PARAB GAP t=567 phase 2 1.10: 47cb out phase 2 step 7/9 -> (10,1,6) along 0.90 q0 | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
-[17Nov2026 17:19:37.328] [Server thread/INFO] [radaraddon/]: PARAB GAP t=568 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
-[17Nov2026 17:19:37.385] [Server thread/INFO] [radaraddon/]: [PARA] 372b2be9-629a-4199-8e35-c8babaa888df waited 200 t for the carrier ahead (gap 1.41): going on (head-on guard)
-[17Nov2026 17:19:37.386] [Server thread/INFO] [radaraddon/]: PARAB GAP t=569 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
-[17Nov2026 17:19:37.433] [Server thread/INFO] [radaraddon/]: PARAB GAP t=570 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
-[17Nov2026 17:19:37.478] [Server thread/INFO] [radaraddon/]: PARAB GAP t=571 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
-[17Nov2026 17:19:37.528] [Server thread/INFO] [radaraddon/]: PARAB GAP t=572 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
-[17Nov2026 17:19:37.583] [Server thread/INFO] [radaraddon/]: PARAB GAP t=573 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
-[17Nov2026 17:19:37.622] [Server thread/INFO] [radaraddon/]: PARAB GAP t=574 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
-[17Nov2026 17:19:37.622] [Server thread/INFO] [radaraddon/]: PARAB GAP t=574 phase 2 1.49: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 6/10 -> (9,1,5) along 0.90 q0
-[17Nov2026 17:19:37.622] [Server thread/INFO] [radaraddon/]: PARAB GAP t=574 phase 2 1.49: 372b out phase 2 step 6/10 -> (9,1,5) along 0.90 q0 | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:37.681] [Server thread/INFO] [radaraddon/]: PARAB GAP t=575 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
-[17Nov2026 17:19:37.681] [Server thread/INFO] [radaraddon/]: PARAB GAP t=575 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0
-[17Nov2026 17:19:37.681] [Server thread/INFO] [radaraddon/]: PARAB GAP t=575 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:37.733] [Server thread/INFO] [radaraddon/]: PARAB GAP t=576 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
-[17Nov2026 17:19:37.733] [Server thread/INFO] [radaraddon/]: PARAB GAP t=576 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:37.733] [Server thread/INFO] [radaraddon/]: PARAB GAP t=576 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:37.777] [Server thread/INFO] [radaraddon/]: PARAB GAP t=577 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
-[17Nov2026 17:19:37.777] [Server thread/INFO] [radaraddon/]: PARAB GAP t=577 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:37.777] [Server thread/INFO] [radaraddon/]: PARAB GAP t=577 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:37.830] [Server thread/INFO] [radaraddon/]: PARAB GAP t=578 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
-[17Nov2026 17:19:37.830] [Server thread/INFO] [radaraddon/]: PARAB GAP t=578 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:37.830] [Server thread/INFO] [radaraddon/]: PARAB GAP t=578 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:37.876] [Server thread/INFO] [radaraddon/]: PARAB GAP t=579 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
-[17Nov2026 17:19:37.877] [Server thread/INFO] [radaraddon/]: PARAB GAP t=579 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:37.877] [Server thread/INFO] [radaraddon/]: PARAB GAP t=579 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:37.927] [Server thread/INFO] [radaraddon/]: PARAB GAP t=580 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
-[17Nov2026 17:19:37.927] [Server thread/INFO] [radaraddon/]: PARAB GAP t=580 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:37.927] [Server thread/INFO] [radaraddon/]: PARAB GAP t=580 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:37.927] [Server thread/INFO] [radaraddon/]: PARAB t=580 orders=6 carriers=6 | ed70 CARRIER0 out phase 2 step 12/17 -> (8,1,5) along 0.00 q0 waiting w(-21.3,-58.9,10.5) | 47cb CARRIER0 out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting w(-18.3,-58.9,11.5) | 30f0 CARRIER0 out phase 2 step 7/7 along 0.00 q0 waiting w(-18.3,-58.9,12.5) | d660 CARRIER1 out phase 2 step 10/18 -> (5,1,5) along 0.15 q0 w(-23.3,-58.9,9.5) | 372b CARRIER0 out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting w(-19.3,-58.9,10.5) | 8e1f CARRIER0 out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting w(-18.3,-58.9,9.5)
-[17Nov2026 17:19:37.982] [Server thread/INFO] [radaraddon/]: PARAB GAP t=581 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
-[17Nov2026 17:19:37.982] [Server thread/INFO] [radaraddon/]: PARAB GAP t=581 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:37.982] [Server thread/INFO] [radaraddon/]: PARAB GAP t=581 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:38.030] [Server thread/INFO] [radaraddon/]: PARAB GAP t=582 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
-[17Nov2026 17:19:38.030] [Server thread/INFO] [radaraddon/]: PARAB GAP t=582 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:38.030] [Server thread/INFO] [radaraddon/]: PARAB GAP t=582 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:38.090] [Server thread/INFO] [radaraddon/]: PARAB GAP t=583 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
-[17Nov2026 17:19:38.091] [Server thread/INFO] [radaraddon/]: PARAB GAP t=583 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:38.091] [Server thread/INFO] [radaraddon/]: PARAB GAP t=583 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:38.121] [Server thread/INFO] [radaraddon/]: PARAB GAP t=584 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
-[17Nov2026 17:19:38.123] [Server thread/INFO] [radaraddon/]: PARAB GAP t=584 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:38.123] [Server thread/INFO] [radaraddon/]: PARAB GAP t=584 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:38.174] [Server thread/INFO] [radaraddon/]: PARAB GAP t=585 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
-[17Nov2026 17:19:38.174] [Server thread/INFO] [radaraddon/]: PARAB GAP t=585 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:38.174] [Server thread/INFO] [radaraddon/]: PARAB GAP t=585 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:38.227] [Server thread/INFO] [radaraddon/]: PARAB GAP t=586 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
-[17Nov2026 17:19:38.227] [Server thread/INFO] [radaraddon/]: PARAB GAP t=586 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:38.227] [Server thread/INFO] [radaraddon/]: PARAB GAP t=586 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:38.286] [Server thread/INFO] [radaraddon/]: PARAB GAP t=587 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
-[17Nov2026 17:19:38.290] [Server thread/INFO] [radaraddon/]: PARAB GAP t=587 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:38.291] [Server thread/INFO] [radaraddon/]: PARAB GAP t=587 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:38.328] [Server thread/INFO] [radaraddon/]: PARAB GAP t=588 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
-[17Nov2026 17:19:38.328] [Server thread/INFO] [radaraddon/]: PARAB GAP t=588 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:38.328] [Server thread/INFO] [radaraddon/]: PARAB GAP t=588 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:38.377] [Server thread/INFO] [radaraddon/]: PARAB GAP t=589 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
-[17Nov2026 17:19:38.378] [Server thread/INFO] [radaraddon/]: PARAB GAP t=589 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:38.378] [Server thread/INFO] [radaraddon/]: PARAB GAP t=589 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:38.425] [Server thread/INFO] [radaraddon/]: PARAB GAP t=590 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
-[17Nov2026 17:19:38.425] [Server thread/INFO] [radaraddon/]: PARAB GAP t=590 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:38.425] [Server thread/INFO] [radaraddon/]: PARAB GAP t=590 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:38.472] [Server thread/INFO] [radaraddon/]: PARAB GAP t=591 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
-[17Nov2026 17:19:38.472] [Server thread/INFO] [radaraddon/]: PARAB GAP t=591 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:38.473] [Server thread/INFO] [radaraddon/]: PARAB GAP t=591 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:38.526] [Server thread/INFO] [radaraddon/]: PARAB GAP t=592 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
-[17Nov2026 17:19:38.526] [Server thread/INFO] [radaraddon/]: PARAB GAP t=592 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:38.526] [Server thread/INFO] [radaraddon/]: PARAB GAP t=592 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:38.574] [Server thread/INFO] [radaraddon/]: PARAB GAP t=593 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
-[17Nov2026 17:19:38.574] [Server thread/INFO] [radaraddon/]: PARAB GAP t=593 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:38.574] [Server thread/INFO] [radaraddon/]: PARAB GAP t=593 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:38.628] [Server thread/INFO] [radaraddon/]: PARAB GAP t=594 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
-[17Nov2026 17:19:38.628] [Server thread/INFO] [radaraddon/]: PARAB GAP t=594 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:38.628] [Server thread/INFO] [radaraddon/]: PARAB GAP t=594 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:38.675] [Server thread/INFO] [radaraddon/]: PARAB GAP t=595 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
-[17Nov2026 17:19:38.675] [Server thread/INFO] [radaraddon/]: PARAB GAP t=595 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:38.675] [Server thread/INFO] [radaraddon/]: PARAB GAP t=595 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:38.725] [Server thread/INFO] [radaraddon/]: PARAB GAP t=596 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
-[17Nov2026 17:19:38.725] [Server thread/INFO] [radaraddon/]: PARAB GAP t=596 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:38.725] [Server thread/INFO] [radaraddon/]: PARAB GAP t=596 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:38.780] [Server thread/INFO] [radaraddon/]: PARAB GAP t=597 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
-[17Nov2026 17:19:38.780] [Server thread/INFO] [radaraddon/]: PARAB GAP t=597 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:38.780] [Server thread/INFO] [radaraddon/]: PARAB GAP t=597 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:38.822] [Server thread/INFO] [radaraddon/]: PARAB GAP t=598 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
-[17Nov2026 17:19:38.823] [Server thread/INFO] [radaraddon/]: PARAB GAP t=598 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:38.823] [Server thread/INFO] [radaraddon/]: PARAB GAP t=598 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:38.883] [Server thread/INFO] [radaraddon/]: PARAB GAP t=599 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
-[17Nov2026 17:19:38.883] [Server thread/INFO] [radaraddon/]: PARAB GAP t=599 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:38.883] [Server thread/INFO] [radaraddon/]: PARAB GAP t=599 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:38.927] [Server thread/INFO] [radaraddon/]: PARAB GAP t=600 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
-[17Nov2026 17:19:38.927] [Server thread/INFO] [radaraddon/]: PARAB GAP t=600 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:38.927] [Server thread/INFO] [radaraddon/]: PARAB GAP t=600 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:38.928] [Server thread/INFO] [radaraddon/]: PARAB t=600 orders=6 carriers=6 | ed70 CARRIER0 out phase 2 step 12/17 -> (8,1,5) along 0.00 q0 waiting w(-23.7,-58.9,10.5) | 47cb CARRIER0 out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting w(-20.7,-58.9,11.5) | 30f0 CARRIER0 out phase 2 step 7/7 along 0.00 q0 waiting w(-20.7,-58.9,12.5) | d660 CARRIER0 out phase 2 step 11/18 -> (6,1,5) along 0.00 q0 waiting w(-25.7,-58.9,10.5) | 372b CARRIER0 out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting w(-21.7,-58.9,10.5) | 8e1f CARRIER0 out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting w(-20.7,-58.9,9.5)
-[17Nov2026 17:19:38.974] [Server thread/INFO] [radaraddon/]: PARAB GAP t=601 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
-[17Nov2026 17:19:38.974] [Server thread/INFO] [radaraddon/]: PARAB GAP t=601 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:38.975] [Server thread/INFO] [radaraddon/]: PARAB GAP t=601 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:39.029] [Server thread/INFO] [radaraddon/]: PARAB GAP t=602 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
-[17Nov2026 17:19:39.029] [Server thread/INFO] [radaraddon/]: PARAB GAP t=602 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:39.029] [Server thread/INFO] [radaraddon/]: PARAB GAP t=602 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:39.071] [Server thread/INFO] [radaraddon/]: PARAB GAP t=603 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
-[17Nov2026 17:19:39.071] [Server thread/INFO] [radaraddon/]: PARAB GAP t=603 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:39.071] [Server thread/INFO] [radaraddon/]: PARAB GAP t=603 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:39.072] [Server thread/INFO] [radaraddon/]: PARAB R2: after 15 s of taxiing (speed 2.50): trooper-ticks on foot while moving 0, on carriers 6, seated 0
-[17Nov2026 17:19:39.123] [Server thread/INFO] [radaraddon/]: PARAB GAP t=604 phase 3 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
-[17Nov2026 17:19:39.124] [Server thread/INFO] [radaraddon/]: PARAB GAP t=604 phase 3 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:39.124] [Server thread/INFO] [radaraddon/]: PARAB GAP t=604 phase 3 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:39.173] [Server thread/INFO] [radaraddon/]: PARAB GAP t=605 phase 3 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
-[17Nov2026 17:19:39.174] [Server thread/INFO] [radaraddon/]: PARAB GAP t=605 phase 3 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:39.174] [Server thread/INFO] [radaraddon/]: PARAB GAP t=605 phase 3 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:39.228] [Server thread/INFO] [radaraddon/]: PARAB GAP t=606 phase 3 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
-[17Nov2026 17:19:39.231] [Server thread/INFO] [radaraddon/]: PARAB GAP t=606 phase 3 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:39.231] [Server thread/INFO] [radaraddon/]: PARAB GAP t=606 phase 3 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:39.274] [Server thread/INFO] [radaraddon/]: PARAB GAP t=607 phase 3 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
-[17Nov2026 17:19:39.274] [Server thread/INFO] [radaraddon/]: PARAB GAP t=607 phase 3 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:39.274] [Server thread/INFO] [radaraddon/]: PARAB GAP t=607 phase 3 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:39.326] [Server thread/INFO] [radaraddon/]: PARAB GAP t=608 phase 3 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
-[17Nov2026 17:19:39.327] [Server thread/INFO] [radaraddon/]: PARAB GAP t=608 phase 3 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:39.327] [Server thread/INFO] [radaraddon/]: PARAB GAP t=608 phase 3 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:39.378] [Server thread/INFO] [radaraddon/]: PARAB GAP t=609 phase 3 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
-[17Nov2026 17:19:39.378] [Server thread/INFO] [radaraddon/]: PARAB GAP t=609 phase 3 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:39.380] [Server thread/INFO] [radaraddon/]: PARAB GAP t=609 phase 3 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:39.424] [Server thread/INFO] [radaraddon/]: [PARA] 30f0e0ab-aa61-4abc-8112-0d75ee0f5daa off the plane at (-21.7, -60.0, 12.5)
-[17Nov2026 17:19:39.424] [Server thread/INFO] [radaraddon/]: PARAB GAP t=610 phase 3 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:39.424] [Server thread/INFO] [radaraddon/]: PARAB GAP t=610 phase 3 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:39.477] [Server thread/INFO] [radaraddon/]: PARAB GAP t=611 phase 3 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:39.534] [Server thread/INFO] [radaraddon/]: PARAB GAP t=612 phase 3 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:39.577] [Server thread/INFO] [radaraddon/]: PARAB GAP t=613 phase 3 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
-[17Nov2026 17:19:39.626] [Server thread/INFO] [radaraddon/]: PARAB GAP t=614 phase 3 1.31: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.15 q0
-[17Nov2026 17:19:39.673] [Server thread/INFO] [radaraddon/]: PARAB GAP t=615 phase 3 1.22: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.30 q0
-[17Nov2026 17:19:39.722] [Server thread/INFO] [radaraddon/]: PARAB GAP t=616 phase 3 1.14: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.45 q0
-[17Nov2026 17:19:39.780] [Server thread/INFO] [radaraddon/]: PARAB GAP t=617 phase 3 1.08: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.60 q0
-[17Nov2026 17:19:39.828] [Server thread/INFO] [radaraddon/]: [PARA] 47cb550b-8c3c-43d1-92df-4a171e07d26a off the plane at (-21.9, -60.0, 12.5)
-[17Nov2026 17:19:39.829] [Server thread/INFO] [radaraddon/]: PARAB GAP t=618 phase 3 1.03: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.75 q0
-[17Nov2026 17:19:39.876] [Server thread/INFO] [radaraddon/]: PARAB GAP t=619 phase 3 1.00: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.90 q0
-[17Nov2026 17:19:39.933] [Server thread/INFO] [radaraddon/]: PARAB GAP t=620 phase 3 1.00: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 6/8 -> (10,1,6) along 0.00 q0
-[17Nov2026 17:19:39.933] [Server thread/INFO] [radaraddon/]: PARAB t=620 orders=4 carriers=4 | ed70 CARRIER0 out phase 2 step 12/17 -> (8,1,5) along 0.00 q0 waiting w(-24.9,-58.9,10.5) | 47cb foot - w(-21.8,-60.0,12.5) | 30f0 foot - w(-21.0,-60.0,13.6) | d660 CARRIER0 out phase 2 step 11/18 -> (6,1,5) along 0.00 q0 waiting w(-26.9,-58.9,10.5) | 372b CARRIER0 out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting w(-22.9,-58.9,10.5) | 8e1f CARRIER1 out phase 2 step 6/8 -> (10,1,6) along 0.00 q0 w(-21.9,-58.9,10.4)
-[17Nov2026 17:19:39.980] [Server thread/INFO] [radaraddon/]: PARAB GAP t=621 phase 3 1.01: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 6/8 -> (10,1,6) along 0.15 q0
-[17Nov2026 17:19:40.028] [Server thread/INFO] [radaraddon/]: PARAB GAP t=622 phase 3 1.04: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 6/8 -> (10,1,6) along 0.30 q0
-[17Nov2026 17:19:40.080] [Server thread/INFO] [radaraddon/]: PARAB GAP t=623 phase 3 1.10: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 6/8 -> (10,1,6) along 0.45 q0
-[17Nov2026 17:19:40.124] [Server thread/INFO] [radaraddon/]: PARAB GAP t=624 phase 3 1.17: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 6/8 -> (10,1,6) along 0.60 q0
-[17Nov2026 17:19:40.182] [Server thread/INFO] [radaraddon/]: PARAB GAP t=625 phase 3 1.25: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 6/8 -> (10,1,6) along 0.75 q0
-[17Nov2026 17:19:40.223] [Server thread/INFO] [radaraddon/]: PARAB GAP t=626 phase 3 1.35: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 6/8 -> (10,1,6) along 0.90 q0
-[17Nov2026 17:19:40.277] [Server thread/INFO] [radaraddon/]: PARAB GAP t=627 phase 3 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 7/8 -> (10,1,7) along 0.00 q0
-[17Nov2026 17:19:40.687] [Server thread/INFO] [radaraddon/]: [PARA] 8e1fa3d3-b0e8-4b27-8aae-d79c6002fdab off the plane at (-22.0, -60.0, 12.5)
-[17Nov2026 17:19:40.922] [Server thread/INFO] [radaraddon/]: PARAB t=640 orders=3 carriers=3 | ed70 CARRIER1 out phase 2 step 12/17 -> (8,1,5) along 0.90 q0 w(-24.2,-58.9,10.5) | 47cb foot - w(-18.5,-60.0,13.5) | 30f0 foot - w(-16.4,-60.0,13.5) | d660 CARRIER1 out phase 2 step 11/18 -> (6,1,5) along 0.45 q0 w(-26.7,-58.9,10.5) | 372b CARRIER1 out phase 2 step 8/10 -> (10,1,6) along 0.45 q0 w(-22.0,-58.9,10.8) | 8e1f foot - w(-21.4,-60.0,12.6)
-[17Nov2026 17:19:41.529] [Server thread/INFO] [radaraddon/]: [PARA] 372b2be9-629a-4199-8e35-c8babaa888df off the plane at (-22.0, -60.0, 12.5)
-[17Nov2026 17:19:41.923] [Server thread/INFO] [radaraddon/]: PARAB t=660 orders=2 carriers=2 | ed70 CARRIER1 out phase 2 step 15/17 -> (10,1,6) along 0.15 q0 w(-22.0,-58.9,10.5) | 47cb foot - w(-13.8,-60.0,13.5) | 30f0 foot - w(-11.7,-60.0,13.5) | d660 CARRIER1 out phase 2 step 13/18 -> (8,1,5) along 0.75 q0 w(-24.4,-58.9,10.5) | 372b foot - w(-21.4,-60.0,13.2) | 8e1f foot - w(-17.7,-60.0,13.5)
-[17Nov2026 17:19:42.626] [Server thread/INFO] [radaraddon/]: [PARA] ed703d9b-5d07-40f0-ace3-daca0a731c2d off the plane at (-22.0, -60.0, 12.5)
-[17Nov2026 17:19:42.929] [Server thread/INFO] [radaraddon/]: PARAB t=680 orders=1 carriers=1 | ed70 foot - w(-22.0,-60.0,12.5) | 47cb foot - w(-9.7,-60.0,14.6) | 30f0 foot - w(-7.9,-60.0,15.0) | d660 CARRIER1 out phase 2 step 16/18 -> (10,1,6) along 0.00 q0 w(-22.1,-58.9,10.5) | 372b foot - w(-17.4,-60.0,13.5) | 8e1f foot - w(-13.0,-60.0,13.5)
-[17Nov2026 17:19:43.674] [Server thread/INFO] [radaraddon/]: [PARA] d6603f2c-fedd-4479-ade5-b84094b469b0 off the plane at (-22.0, -60.0, 12.5)
-[17Nov2026 17:19:43.675] [Server thread/INFO] [radaraddon/]: PARAB TAXIOUT stopped -> off 6/6 after 4.6 s; on foot while moving 0; live reservations 0; breach false
-[17Nov2026 17:19:43.677] [Server thread/INFO] [radaraddon/]: PARAB CAP 1794935983677 停车后 6/6 下机；滑行中下到地上的 0（应 0）
-[17Nov2026 17:19:43.678] [Server thread/INFO] [radaraddon/]: PARAB END taxiout
-[17Nov2026 17:19:46.331] [Server thread/INFO] [radaraddon/]: PARAB AFTER STOP orders 0 carriers 0
+# excerpt (code review 8.7 R4): conclusion / event lines kept, per-second state lines 1 in 5, station probes dropped, long lines cut at 240
+17:19:10.672 PARAB built cabin at 4, -60, 5, ship 3
+17:19:10.680 PARAB CAP 1794935950674 PA-1：停放的机舱（VS 船，玻璃便于看）。橡木尾门关着、侧门敞开；梯子 + 木活板门舱口通上层；6 个运兵座（下 4 上 2）
+17:19:11.786 PARAB cabin corner in the shipyard -28669948, -60, 12290053 block Block{minecraft:spruce_planks}, seat (6,1,1): Block{radaraddon:troop_seat}
+17:19:12.204 [PARA] spawn 6 by Tester at (-0.5, -60.0, 8.5): 6 made
+17:19:12.205 PARAB spawn 6 -> 6
+17:19:12.206 PARAB CAP 1794935952206 在机舱另一侧（离尾门最远）/radar_para spawn 6 → 6 名伞兵
+17:19:12.338 [System] [CHAT] 刷出 6 名伞兵
+17:19:12.562 [PARA] board by Tester: ship 3, 6 free troop seats, 2 stations, 6 sent, 0 without a seat
+17:19:12.562 PARAB board -> 6 sent
+17:19:12.564 PARAB CAP 1794935952564 /radar_para board → 派出 6 人（最里面的座位先走；世界段绕机身到入口，机身段载体带着走）
+17:19:12.586 [System] [CHAT] 伞兵登机：出发 6 人，没座位 0 人
+17:19:12.606 [PARA] d6603f2c-fedd-4479-ade5-b84094b469b0 route in to seat -28669947, -55, 12290054: [(10,1,7), (10,1,6), (10,1,5), (9,1,5), (8,1,5), (7,1,5), (6,1,5), (5,1,5), (5,1,4), (4,1,4), (4,1,3), (4,2,3)L^, (4,3,3)L^+open, (4,4,3)L^+ …
+17:19:12.608 [PARA] ed703d9b-5d07-40f0-ace3-daca0a731c2d route in to seat -28669946, -55, 12290054: [(10,1,7), (10,1,6), (10,1,5), (9,1,5), (8,1,5), (7,1,5), (6,1,5), (5,1,5), (5,1,4), (4,1,4), (4,1,3), (4,2,3)L^, (4,3,3)L^+open, (4,4,3)L^+ …
+17:19:12.609 [PARA] 372b2be9-629a-4199-8e35-c8babaa888df route in to seat -28669942, -59, 12290054: [(10,1,7), (10,1,6), (10,1,5), (9,1,5), (8,1,5), (7,1,5), (7,1,4), (7,1,3), (7,1,2), (6,1,2), (6,1,1)]
+17:19:12.609 [PARA] 47cb550b-8c3c-43d1-92df-4a171e07d26a route in to seat -28669941, -59, 12290054: [(10,1,7), (10,1,6), (10,1,5), (9,1,5), (8,1,5), (7,1,5), (7,1,4), (7,1,3), (7,1,2), (7,1,1)]
+17:19:12.650 [PARA] 8e1fa3d3-b0e8-4b27-8aae-d79c6002fdab route in to seat -28669940, -59, 12290054: [(10,1,7), (10,1,6), (10,1,5), (10,1,4), (10,1,3), (10,1,2), (9,1,2), (8,1,2), (8,1,1)]
+17:19:12.651 [PARA] 30f0e0ab-aa61-4abc-8112-0d75ee0f5daa route in to seat -28669939, -59, 12290054: [(10,1,7), (10,1,6), (10,1,5), (10,1,4), (10,1,3), (10,1,2), (10,1,1), (9,1,1)]
+17:19:14.624 [PARA] 47cb550b-8c3c-43d1-92df-4a171e07d26a on carrier bcad10fe-4880-4837-abcb-bee2a568aa7a at (10,1,7) (boarding)
+17:19:15.139 [PARA] 30f0e0ab-aa61-4abc-8112-0d75ee0f5daa on carrier 845a3006-9502-42e2-9d13-6b82b1059aa5 at (10,1,7) (boarding)
+17:19:15.933 PARAB t=140 orders=6 carriers=2 | ed70 foot in phase 1 step 0/17 -> (10,1,6) along 0.00 q0 w(15.1,-60.0,12.4) | 47cb CARRIER1 in phase 2 step 3/9 -> (8,1,5) along 0.90 q0 w(12.8,-58.9,10.5) | 30f0 CARRIER1 in phase 2 step 0/7 - …
+17:19:16.233 [PARA] d6603f2c-fedd-4479-ade5-b84094b469b0 on carrier b9eba441-d803-4f1c-a54c-f034050dd2c1 at (10,1,7) (boarding)
+17:19:17.080 [PARA] ed703d9b-5d07-40f0-ace3-daca0a731c2d on carrier d091ddbe-7576-4968-a15a-3cd0b3357f1c at (10,1,7) (boarding)
+17:19:17.428 [PARA] 47cb550b-8c3c-43d1-92df-4a171e07d26a seated at -28669941, -59, 12290054 after 5.5 s
+17:19:17.429 PARAB 47cb550b seated at t=170 (5.5 s after board)
+17:19:17.781 [PARA] 30f0e0ab-aa61-4abc-8112-0d75ee0f5daa seated at -28669939, -59, 12290054 after 5.9 s
+17:19:17.781 PARAB 30f0e0ab seated at t=177 (5.9 s after board)
+17:19:18.130 [PARA] 372b2be9-629a-4199-8e35-c8babaa888df on carrier 16662eff-31f6-4c9d-b13d-1b7db9d557b4 at (10,1,7) (boarding)
+17:19:19.178 [PARA] 8e1fa3d3-b0e8-4b27-8aae-d79c6002fdab on carrier 51ce21bd-5c6f-4715-ac9a-9ce0b53f1151 at (10,1,7) (boarding)
+17:19:19.302 PARAB-PROBE skipped (not drawn): 8e1f x 200.8 carrier x -28669937.5 age 2
+17:19:20.628 [PARA] d6603f2c-fedd-4479-ade5-b84094b469b0 opened -28669944, -56, 12290056
+17:19:20.933 PARAB t=240 orders=4 carriers=4 | ed70 CARRIER1 in phase 2 step 8/17 -> (4,1,4) along 0.90 q0 w(8.8,-58.9,9.5) | 47cb SEAT - w(11.5,-58.4,6.5) | 30f0 SEAT - w(13.5,-58.4,6.5) | d660 CARRIER2 in phase 2 step 11/18 -> (4,3,3)L^+o …
+17:19:21.172 [PARA] d6603f2c-fedd-4479-ade5-b84094b469b0 opened -28669944, -56, 12290056
+17:19:21.828 [PARA] 372b2be9-629a-4199-8e35-c8babaa888df seated at -28669942, -59, 12290054 after 9.9 s
+17:19:21.830 PARAB 372b2be9 seated at t=258 (9.9 s after board)
+17:19:21.929 [PARA] ed703d9b-5d07-40f0-ace3-daca0a731c2d opened -28669944, -56, 12290056
+17:19:22.180 [PARA] 8e1fa3d3-b0e8-4b27-8aae-d79c6002fdab seated at -28669940, -59, 12290054 after 10.3 s
+17:19:22.180 PARAB 8e1fa3d3 seated at t=265 (10.3 s after board)
+17:19:22.474 [PARA] ed703d9b-5d07-40f0-ace3-daca0a731c2d opened -28669944, -56, 12290056
+17:19:23.130 [PARA] d6603f2c-fedd-4479-ade5-b84094b469b0 seated at -28669947, -55, 12290054 after 11.2 s
+17:19:23.131 PARAB d6603f2c seated at t=284 (11.2 s after board)
+17:19:24.081 [PARA] ed703d9b-5d07-40f0-ace3-daca0a731c2d seated at -28669946, -55, 12290054 after 12.2 s
+17:19:24.082 PARAB ed703d9b seated at t=303 (12.2 s after board)
+17:19:24.088 [PARA] unboard by Tester: 6 leaving
+17:19:24.088 PARAB all seated; unboard -> 6
+17:19:24.088 PARAB first one up: taxiing at 2.5 m/s
+17:19:24.088 PARAB CAP 1794935964088 验收 8 / 审查 R2：下机途中飞机开始滑行 → 到外站点的人留在载体上等，不在动的飞机旁下来
+17:19:24.123 [PARA] ed703d9b-5d07-40f0-ace3-daca0a731c2d route out from seat -28669946, -55, 12290054: [(2,5,1), (2,5,2), (3,5,2), (3,5,3), (4,4,3)v, (4,3,3)Lv, (4,2,3)Lv, (4,1,3)Lv, (4,1,4), (5,1,4), (5,1,5), (6,1,5), (7,1,5), (8,1,5), (9, …
+17:19:24.125 [PARA] ed703d9b-5d07-40f0-ace3-daca0a731c2d on carrier d0f4947b-a70f-459a-a197-4e76a10676ca at (2,5,1) (leaving)
+17:19:24.125 [PARA] 47cb550b-8c3c-43d1-92df-4a171e07d26a route out from seat -28669941, -59, 12290054: [(7,1,1), (7,1,2), (7,1,3), (7,1,4), (7,1,5), (8,1,5), (9,1,5), (10,1,5), (10,1,6), (10,1,7)]
+17:19:24.126 [PARA] 47cb550b-8c3c-43d1-92df-4a171e07d26a on carrier a7cfc907-d14f-42cc-8958-b8a0eb3b08e9 at (7,1,1) (leaving)
+17:19:24.126 [PARA] 30f0e0ab-aa61-4abc-8112-0d75ee0f5daa route out from seat -28669939, -59, 12290054: [(9,1,1), (10,1,1), (10,1,2), (10,1,3), (10,1,4), (10,1,5), (10,1,6), (10,1,7)]
+17:19:24.126 [PARA] 30f0e0ab-aa61-4abc-8112-0d75ee0f5daa on carrier 522a6711-d396-4518-8789-12cafbd5373e at (9,1,1) (leaving)
+17:19:24.240 PARAB-PROBE skipped (not drawn): ed70 x 5734165.7 carrier x -28669945.5 age 2
+17:19:24.241 PARAB-PROBE skipped (not drawn): 47cb x 5734170.7 carrier x -28669940.5 age 2
+17:19:24.241 PARAB-PROBE skipped (not drawn): 30f0 x 5734172.8 carrier x -28669938.4 age 2
+17:19:24.525 [PARA] 8e1fa3d3-b0e8-4b27-8aae-d79c6002fdab route out from seat -28669940, -59, 12290054: [(8,1,1), (8,1,2), (9,1,2), (10,1,2), (10,1,3), (10,1,4), (10,1,5), (10,1,6), (10,1,7)]
+17:19:24.526 [PARA] 8e1fa3d3-b0e8-4b27-8aae-d79c6002fdab on carrier 99a183ea-4fdd-40a2-bf81-18680dfd1aae at (8,1,1) (leaving)
+17:19:24.527 [PARA] d6603f2c-fedd-4479-ade5-b84094b469b0 route out from seat -28669947, -55, 12290054: [(1,5,1), (1,5,2), (2,5,2), (3,5,2), (3,5,3), (4,4,3)v, (4,3,3)Lv, (4,2,3)Lv, (4,1,3)Lv, (4,1,4), (5,1,4), (5,1,5), (6,1,5), (7,1,5), (8, …
+17:19:24.527 [PARA] d6603f2c-fedd-4479-ade5-b84094b469b0 on carrier 922c6639-caaa-4e8b-8145-cc836b83b784 at (1,5,1) (leaving)
+17:19:24.528 [PARA] 372b2be9-629a-4199-8e35-c8babaa888df route out from seat -28669942, -59, 12290054: [(6,1,1), (6,1,2), (7,1,2), (7,1,3), (7,1,4), (7,1,5), (8,1,5), (9,1,5), (10,1,5), (10,1,6), (10,1,7)]
+17:19:24.528 [PARA] 372b2be9-629a-4199-8e35-c8babaa888df on carrier 29df81a4-9208-497b-b978-498efe6df034 at (6,1,1) (leaving)
+17:19:25.226 [PARA] ed703d9b-5d07-40f0-ace3-daca0a731c2d opened -28669944, -56, 12290056
+17:19:25.573 [PARA] ed703d9b-5d07-40f0-ace3-daca0a731c2d opened -28669944, -56, 12290056
+17:19:25.925 PARAB t=340 orders=6 carriers=6 | ed70 CARRIER2 out phase 2 step 4/17 -> (4,3,3)Lv along 0.80 q0 w(5.0,-56.6,8.5) | 47cb CARRIER0 out phase 2 step 5/9 -> (9,1,5) along 0.00 q0 waiting w(9.0,-58.9,10.5) | 30f0 CARRIER1 out phase …
+17:19:26.325 [PARA] d6603f2c-fedd-4479-ade5-b84094b469b0 opened -28669944, -56, 12290056
+17:19:26.632 [PARA] 30f0e0ab-aa61-4abc-8112-0d75ee0f5daa at the station but the plane moves (2.5 m/s): waiting on the carrier
+17:19:26.887 [PARA] d6603f2c-fedd-4479-ade5-b84094b469b0 opened -28669944, -56, 12290056
+17:19:30.930 PARAB t=440 orders=6 carriers=6 | ed70 CARRIER0 out phase 2 step 11/17 -> (7,1,5) along 0.00 q0 waiting w(-5.3,-58.9,10.5) | 47cb CARRIER0 out phase 2 step 7/9 -> (10,1,6) along 0.00 q0 waiting w(-1.3,-58.9,10.5) | 30f0 CARRIER …
+17:19:35.923 PARAB t=540 orders=6 carriers=6 | ed70 CARRIER0 out phase 2 step 11/17 -> (7,1,5) along 0.00 q0 waiting w(-17.4,-58.9,10.5) | 47cb CARRIER0 out phase 2 step 7/9 -> (10,1,6) along 0.00 q0 waiting w(-13.4,-58.9,10.5) | 30f0 CARRI …
+17:19:36.330 [PARA] 8e1fa3d3-b0e8-4b27-8aae-d79c6002fdab waited 200 t for the carrier ahead (gap 1.00): going on (head-on guard)
+17:19:36.476 PARAB GAP t=551 phase 2 1.40: 47cb out phase 2 step 7/9 -> (10,1,6) along 0.00 q0 waiting | 8e1f out phase 2 step 4/8 -> (10,1,4) along 0.60 q0
+17:19:36.528 PARAB GAP t=552 phase 2 1.25: 47cb out phase 2 step 7/9 -> (10,1,6) along 0.00 q0 waiting | 8e1f out phase 2 step 4/8 -> (10,1,4) along 0.75 q0
+17:19:36.577 PARAB GAP t=553 phase 2 1.10: 47cb out phase 2 step 7/9 -> (10,1,6) along 0.00 q0 waiting | 8e1f out phase 2 step 4/8 -> (10,1,4) along 0.90 q0
+17:19:36.631 PARAB GAP t=554 phase 2 1.00: 47cb out phase 2 step 7/9 -> (10,1,6) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0
+17:19:36.677 PARAB GAP t=555 phase 2 1.00: 47cb out phase 2 step 7/9 -> (10,1,6) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+17:19:36.728 PARAB GAP t=556 phase 2 1.00: 47cb out phase 2 step 7/9 -> (10,1,6) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+17:19:36.771 PARAB GAP t=557 phase 2 1.00: 47cb out phase 2 step 7/9 -> (10,1,6) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+17:19:36.822 PARAB GAP t=558 phase 2 1.00: 47cb out phase 2 step 7/9 -> (10,1,6) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+17:19:36.877 PARAB GAP t=559 phase 2 1.00: 47cb out phase 2 step 7/9 -> (10,1,6) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+17:19:36.923 PARAB GAP t=560 phase 2 1.00: 47cb out phase 2 step 7/9 -> (10,1,6) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+17:19:36.974 PARAB GAP t=561 phase 2 1.00: 47cb out phase 2 step 7/9 -> (10,1,6) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+17:19:37.026 [PARA] 47cb550b-8c3c-43d1-92df-4a171e07d26a waited 200 t for the carrier ahead (gap 1.00): going on (head-on guard)
+17:19:37.026 PARAB GAP t=562 phase 2 1.15: 47cb out phase 2 step 7/9 -> (10,1,6) along 0.15 q0 | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+17:19:37.075 PARAB GAP t=563 phase 2 1.30: 47cb out phase 2 step 7/9 -> (10,1,6) along 0.30 q0 | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+17:19:37.127 PARAB GAP t=564 phase 2 1.45: 47cb out phase 2 step 7/9 -> (10,1,6) along 0.45 q0 | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+17:19:37.176 PARAB GAP t=565 phase 2 1.40: 47cb out phase 2 step 7/9 -> (10,1,6) along 0.60 q0 | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+17:19:37.225 PARAB GAP t=566 phase 2 1.25: 47cb out phase 2 step 7/9 -> (10,1,6) along 0.75 q0 | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+17:19:37.278 PARAB GAP t=567 phase 2 1.10: 47cb out phase 2 step 7/9 -> (10,1,6) along 0.90 q0 | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+17:19:37.328 PARAB GAP t=568 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+17:19:37.385 [PARA] 372b2be9-629a-4199-8e35-c8babaa888df waited 200 t for the carrier ahead (gap 1.41): going on (head-on guard)
+17:19:37.386 PARAB GAP t=569 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+17:19:37.433 PARAB GAP t=570 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+17:19:37.478 PARAB GAP t=571 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+17:19:37.528 PARAB GAP t=572 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+17:19:37.583 PARAB GAP t=573 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+17:19:37.622 PARAB GAP t=574 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+17:19:37.622 PARAB GAP t=574 phase 2 1.49: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 6/10 -> (9,1,5) along 0.90 q0
+17:19:37.622 PARAB GAP t=574 phase 2 1.49: 372b out phase 2 step 6/10 -> (9,1,5) along 0.90 q0 | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+17:19:37.681 PARAB GAP t=575 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+17:19:37.681 PARAB GAP t=575 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0
+17:19:37.681 PARAB GAP t=575 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+17:19:37.733 PARAB GAP t=576 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+17:19:37.733 PARAB GAP t=576 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+17:19:37.733 PARAB GAP t=576 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+17:19:37.777 PARAB GAP t=577 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+17:19:37.777 PARAB GAP t=577 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+17:19:37.777 PARAB GAP t=577 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+17:19:37.830 PARAB GAP t=578 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+17:19:37.830 PARAB GAP t=578 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+17:19:37.830 PARAB GAP t=578 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+17:19:37.876 PARAB GAP t=579 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+17:19:37.877 PARAB GAP t=579 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+17:19:37.877 PARAB GAP t=579 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+17:19:37.927 PARAB GAP t=580 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+17:19:37.927 PARAB GAP t=580 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+17:19:37.927 PARAB GAP t=580 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+17:19:37.982 PARAB GAP t=581 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+17:19:37.982 PARAB GAP t=581 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+17:19:37.982 PARAB GAP t=581 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+17:19:38.030 PARAB GAP t=582 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+17:19:38.030 PARAB GAP t=582 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+17:19:38.030 PARAB GAP t=582 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+17:19:38.090 PARAB GAP t=583 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+17:19:38.091 PARAB GAP t=583 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+17:19:38.091 PARAB GAP t=583 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+17:19:38.121 PARAB GAP t=584 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+17:19:38.123 PARAB GAP t=584 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+17:19:38.123 PARAB GAP t=584 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+17:19:38.174 PARAB GAP t=585 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+17:19:38.174 PARAB GAP t=585 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+17:19:38.174 PARAB GAP t=585 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+17:19:38.227 PARAB GAP t=586 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+17:19:38.227 PARAB GAP t=586 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+17:19:38.227 PARAB GAP t=586 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+17:19:38.286 PARAB GAP t=587 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+17:19:38.290 PARAB GAP t=587 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+17:19:38.291 PARAB GAP t=587 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+17:19:38.328 PARAB GAP t=588 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+17:19:38.328 PARAB GAP t=588 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+17:19:38.328 PARAB GAP t=588 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+17:19:38.377 PARAB GAP t=589 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+17:19:38.378 PARAB GAP t=589 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+17:19:38.378 PARAB GAP t=589 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+17:19:38.425 PARAB GAP t=590 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+17:19:38.425 PARAB GAP t=590 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+17:19:38.425 PARAB GAP t=590 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+17:19:38.472 PARAB GAP t=591 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+17:19:38.472 PARAB GAP t=591 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+17:19:38.473 PARAB GAP t=591 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+17:19:38.526 PARAB GAP t=592 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+17:19:38.526 PARAB GAP t=592 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+17:19:38.526 PARAB GAP t=592 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+17:19:38.574 PARAB GAP t=593 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+17:19:38.574 PARAB GAP t=593 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+17:19:38.574 PARAB GAP t=593 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+17:19:38.628 PARAB GAP t=594 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+17:19:38.628 PARAB GAP t=594 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+17:19:38.628 PARAB GAP t=594 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+17:19:38.675 PARAB GAP t=595 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+17:19:38.675 PARAB GAP t=595 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+17:19:38.675 PARAB GAP t=595 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+17:19:38.725 PARAB GAP t=596 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+17:19:38.725 PARAB GAP t=596 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+17:19:38.725 PARAB GAP t=596 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+17:19:38.780 PARAB GAP t=597 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+17:19:38.780 PARAB GAP t=597 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+17:19:38.780 PARAB GAP t=597 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+17:19:38.822 PARAB GAP t=598 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+17:19:38.823 PARAB GAP t=598 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+17:19:38.823 PARAB GAP t=598 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+17:19:38.883 PARAB GAP t=599 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+17:19:38.883 PARAB GAP t=599 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+17:19:38.883 PARAB GAP t=599 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+17:19:38.927 PARAB GAP t=600 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+17:19:38.927 PARAB GAP t=600 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+17:19:38.927 PARAB GAP t=600 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+17:19:38.974 PARAB GAP t=601 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+17:19:38.974 PARAB GAP t=601 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+17:19:38.975 PARAB GAP t=601 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+17:19:39.029 PARAB GAP t=602 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+17:19:39.029 PARAB GAP t=602 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+17:19:39.029 PARAB GAP t=602 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+17:19:39.071 PARAB GAP t=603 phase 2 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+17:19:39.071 PARAB GAP t=603 phase 2 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+17:19:39.071 PARAB GAP t=603 phase 2 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+17:19:39.072 PARAB R2: after 15 s of taxiing (speed 2.50): trooper-ticks on foot while moving 0, on carriers 6, seated 0
+17:19:39.123 PARAB GAP t=604 phase 3 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+17:19:39.124 PARAB GAP t=604 phase 3 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+17:19:39.124 PARAB GAP t=604 phase 3 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+17:19:39.173 PARAB GAP t=605 phase 3 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+17:19:39.174 PARAB GAP t=605 phase 3 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+17:19:39.174 PARAB GAP t=605 phase 3 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+17:19:39.228 PARAB GAP t=606 phase 3 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+17:19:39.231 PARAB GAP t=606 phase 3 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+17:19:39.231 PARAB GAP t=606 phase 3 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+17:19:39.274 PARAB GAP t=607 phase 3 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+17:19:39.274 PARAB GAP t=607 phase 3 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+17:19:39.274 PARAB GAP t=607 phase 3 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+17:19:39.326 PARAB GAP t=608 phase 3 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+17:19:39.327 PARAB GAP t=608 phase 3 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+17:19:39.327 PARAB GAP t=608 phase 3 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+17:19:39.378 PARAB GAP t=609 phase 3 1.00: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 30f0 out phase 2 step 7/7 along 0.00 q0 waiting
+17:19:39.378 PARAB GAP t=609 phase 3 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+17:19:39.380 PARAB GAP t=609 phase 3 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+17:19:39.424 [PARA] 30f0e0ab-aa61-4abc-8112-0d75ee0f5daa off the plane at (-21.7, -60.0, 12.5)
+17:19:39.424 PARAB GAP t=610 phase 3 1.41: 47cb out phase 2 step 8/9 -> (10,1,7) along 0.00 q0 waiting | 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting
+17:19:39.424 PARAB GAP t=610 phase 3 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+17:19:39.477 PARAB GAP t=611 phase 3 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+17:19:39.534 PARAB GAP t=612 phase 3 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+17:19:39.577 PARAB GAP t=613 phase 3 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.00 q0 waiting
+17:19:39.626 PARAB GAP t=614 phase 3 1.31: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.15 q0
+17:19:39.673 PARAB GAP t=615 phase 3 1.22: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.30 q0
+17:19:39.722 PARAB GAP t=616 phase 3 1.14: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.45 q0
+17:19:39.780 PARAB GAP t=617 phase 3 1.08: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.60 q0
+17:19:39.828 [PARA] 47cb550b-8c3c-43d1-92df-4a171e07d26a off the plane at (-21.9, -60.0, 12.5)
+17:19:39.829 PARAB GAP t=618 phase 3 1.03: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.75 q0
+17:19:39.876 PARAB GAP t=619 phase 3 1.00: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 5/8 -> (10,1,5) along 0.90 q0
+17:19:39.933 PARAB GAP t=620 phase 3 1.00: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 6/8 -> (10,1,6) along 0.00 q0
+17:19:39.980 PARAB GAP t=621 phase 3 1.01: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 6/8 -> (10,1,6) along 0.15 q0
+17:19:40.028 PARAB GAP t=622 phase 3 1.04: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 6/8 -> (10,1,6) along 0.30 q0
+17:19:40.080 PARAB GAP t=623 phase 3 1.10: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 6/8 -> (10,1,6) along 0.45 q0
+17:19:40.124 PARAB GAP t=624 phase 3 1.17: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 6/8 -> (10,1,6) along 0.60 q0
+17:19:40.182 PARAB GAP t=625 phase 3 1.25: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 6/8 -> (10,1,6) along 0.75 q0
+17:19:40.223 PARAB GAP t=626 phase 3 1.35: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 6/8 -> (10,1,6) along 0.90 q0
+17:19:40.277 PARAB GAP t=627 phase 3 1.41: 372b out phase 2 step 7/10 -> (10,1,5) along 0.00 q0 waiting | 8e1f out phase 2 step 7/8 -> (10,1,7) along 0.00 q0
+17:19:40.687 [PARA] 8e1fa3d3-b0e8-4b27-8aae-d79c6002fdab off the plane at (-22.0, -60.0, 12.5)
+17:19:40.922 PARAB t=640 orders=3 carriers=3 | ed70 CARRIER1 out phase 2 step 12/17 -> (8,1,5) along 0.90 q0 w(-24.2,-58.9,10.5) | 47cb foot - w(-18.5,-60.0,13.5) | 30f0 foot - w(-16.4,-60.0,13.5) | d660 CARRIER1 out phase 2 step 11/18 -> ( …
+17:19:41.529 [PARA] 372b2be9-629a-4199-8e35-c8babaa888df off the plane at (-22.0, -60.0, 12.5)
+17:19:42.626 [PARA] ed703d9b-5d07-40f0-ace3-daca0a731c2d off the plane at (-22.0, -60.0, 12.5)
+17:19:43.674 [PARA] d6603f2c-fedd-4479-ade5-b84094b469b0 off the plane at (-22.0, -60.0, 12.5)
+17:19:43.675 PARAB TAXIOUT stopped -> off 6/6 after 4.6 s; on foot while moving 0; live reservations 0; breach false
+17:19:43.677 PARAB CAP 1794935983677 停车后 6/6 下机；滑行中下到地上的 0（应 0）
+17:19:43.678 PARAB END taxiout
+17:19:46.331 PARAB AFTER STOP orders 0 carriers 0
