@@ -833,6 +833,21 @@ def main():
           "R3e: the BE saves the wide flag (add-only W) and limits its servo per hinge on assembly and on load")
     check("LimbPose.foldFirst(l, s.values(), t);" in bee and "pattern == LimbGait.STAND && !jumping" in bee,
           "R3e: a standing arched leg folds its ankle before hip and knee move (LimbPose#foldFirst, as offline)")
+    # ---- R3f (user 11-17 「原地转向 大概要是15秒左右就能转360°」): a turn on the spot ----
+    lwk, lgt, lgc = rd("limb/LimbWalk.java"), rd("limb/LimbGait.java"), rd("limb/LimbLegControl.java")
+    gsec = bee[bee.index("CompoundTag g = new CompoundTag();"):bee.index("compound.put(NBT_GAIT, g);")]
+    gkeys = re.findall(r'g\.put\w+\("(\w+)"', gsec)
+    check(len(gkeys) == len(set(gkeys)) and {"NM", "NO", "NA", "NS"} <= set(gkeys)
+          and all(f'finite(g, "{k}")' in bee for k in ("NM", "NO", "NA", "NS")),
+          f"R3f: the BE saves a turn on the spot under new gait keys (NM / NO / NA / NS, none reused) and reads them back - {gkeys}")
+    check(all(f"g.spin{x} = gaitSpin{x};" in bee for x in ("Max", "Out", "Along", "Side"))
+          and all(f"gaitSpin{x} = g.spin{x};" in bee for x in ("Out", "Along", "Side")) and "gaitSpinMax = Double.isFinite(g.spinMax)" in bee,
+          "R3f: a turn on the spot rides the gait from the plan to the BE and back into each tick's targets (server and client)")
+    check("return degPerSecond == 0.0 ? \"[limb] standing: not turning\" : spin(level, pos, legs, degPerSecond);" in lwk
+          and "if (spinning && degPerSecond == 0.0) {\n\t\t\treturn stop(level, pos);" in lwk and "LimbWalkPlan.spin(pattern, walkFacing" in lwk and "plan(legs, LimbGait.TROT, degPerSecond," in lwk
+          and "legs.get(i).setTurn(turn, now);" in lwk, "R3f: /radar_limb turn from standing turns on the spot (the plan's spin), 0 stops it")
+    check("if (walking && g.spinMax > 0.0) {\n\t\t\treturn spinTargets(" in lgt and lgc.count("if (g.spinMax > 0.0) {") >= 3,
+          "R3f: the targets, the steer, the landing and its foothold take the turn on the spot (LimbGait#spinTargets, LimbLegControl)")
     print(f"limb: {PASS}/{PASS + FAIL} checks passed")
     return 1 if FAIL else 0
 

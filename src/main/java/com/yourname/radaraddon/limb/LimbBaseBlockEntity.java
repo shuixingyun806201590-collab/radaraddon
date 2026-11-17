@@ -123,6 +123,9 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 	private double gaitRamp = Double.POSITIVE_INFINITY, gaitSpeed, gaitAlong, gaitSide, gaitReachAlong, gaitReachSide, gaitStrideMax;
 	// R3: the foot out from under the hip, the walk's and the stand's foot-link posture (LimbGaitParams#out / upright / uprightStand)
 	private double gaitOut, gaitUpright, gaitUprightStand;
+	// R3f (user 11-17 「原地转向 大概要是15秒左右就能转360°」): a turn on the spot - the most it turns (deg/s, 0 = a walk), this
+	// foot's way further out, what the body turns about (LimbGaitParams#spinMax / spinOut / spinAlong / spinSide)
+	private double gaitSpinMax, gaitSpinOut, gaitSpinAlong, gaitSpinSide;
 	// R3c (user 11-17 「做跳跃和车身前俯后仰和前仰后俯」): the body's pitch move (LimbPose kind, the game time it started, the
 	// pitch it started from, its amplitude / target; every leg of the ship the same) and a jump (its start, -1 none; its plan;
 	// this leg's height then; this leg's landing not over yet)
@@ -208,6 +211,11 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 	/** Walking (trotting or crawling, started or about to start, not yet stopped). */
 	public boolean walking() {
 		return (gait == LimbGait.TROT || gait == LimbGait.CRAWL) && gaitStop < 0L;
+	}
+
+	/** R3f: walking a turn on the spot (LimbWalkPlan#spin), not stopping. */
+	public boolean spinning() {
+		return walking() && gaitSpinMax > 0.0;
 	}
 
 	/** The foot centre now (relative to this level: shipyard on a ship); null = not a leg. */
@@ -443,6 +451,10 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		gaitOut = g.out;
 		gaitUpright = g.upright;
 		gaitUprightStand = g.uprightStand;
+		gaitSpinMax = Double.isFinite(g.spinMax) && g.spinMax > 0.0 ? g.spinMax : 0.0;
+		gaitSpinOut = g.spinOut;
+		gaitSpinAlong = g.spinAlong;
+		gaitSpinSide = g.spinSide;
 		heading.reset(start);
 		ctl.omega = 0.0;
 		endJump();
@@ -683,6 +695,10 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		g.out = gaitOut;
 		g.upright = gaitUpright;
 		g.uprightStand = gaitUprightStand;
+		g.spinMax = gaitSpinMax;
+		g.spinOut = gaitSpinOut;
+		g.spinAlong = gaitSpinAlong;
+		g.spinSide = gaitSpinSide;
 		return g;
 	}
 
@@ -701,7 +717,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 			jp = null;
 		}
 		int f2 = facing().get2DDataValue();
-		double ramp = walkingNow ? LimbGait.ramp(ticks, stopTicks, g.rampTicks) : 0.0;
+		double ramp = walkingNow ? LimbGait.ramp(g, ticks, stopTicks) : 0.0;   // R3f: a turn on the spot's own
 		if (walkingNow && ship != null) {
 			double[] f0 = LimbKinematics.forward(f2);
 			Vec3 fw = VsPhysics.directionToWorld(ship, new Vec3(f0[0] * gaitDir, 0.0, f0[2] * gaitDir), false);
@@ -1003,6 +1019,11 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 			g.putDouble("O", gaitOut);
 			g.putDouble("UW", gaitUpright);
 			g.putDouble("US", gaitUprightStand);
+			// R3f (add-only keys): a turn on the spot
+			g.putDouble("NM", gaitSpinMax);
+			g.putDouble("NO", gaitSpinOut);
+			g.putDouble("NA", gaitSpinAlong);
+			g.putDouble("NS", gaitSpinSide);
 			// R3c (add-only keys): the pitch move, the jump
 			g.putInt("PK", poseKind);
 			g.putLong("PT", poseStart);
@@ -1087,6 +1108,11 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		gaitOut = finite(g, "O");
 		gaitUpright = finite(g, "UW");
 		gaitUprightStand = finite(g, "US");
+		// R3f keys (absent: a walk, not a turn on the spot)
+		gaitSpinMax = Math.max(0.0, finite(g, "NM"));
+		gaitSpinOut = finite(g, "NO");
+		gaitSpinAlong = finite(g, "NA");
+		gaitSpinSide = finite(g, "NS");
 		// R3c keys (absent: level, no jump)
 		int pk = g == null ? LimbPose.NONE : g.getInt("PK");
 		poseKind = pk >= LimbPose.NONE && pk <= LimbPose.ROCK_UP ? pk : LimbPose.NONE;
