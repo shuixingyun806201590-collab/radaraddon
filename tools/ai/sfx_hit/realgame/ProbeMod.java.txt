@@ -1,0 +1,82 @@
+package sfxprobe;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.fml.DistExecutor;
+import net.minecraftforge.fml.common.Mod;
+import rbasamoyai.createbigcannons.munitions.autocannon.AbstractAutocannonProjectile;
+@Mod("sfxprobe")
+public class ProbeMod {
+  static final int Y = -60;          // superflat: grass at -61, feet at -60
+  public static volatile boolean done;
+  long t = -1;
+  public ProbeMod() {
+    if (!Boolean.getBoolean("sfx.probe")) return;
+    MinecraftForge.EVENT_BUS.addListener(this::onServerTick);
+    DistExecutor.unsafeRunWhenOn(net.minecraftforge.api.distmarker.Dist.CLIENT, () -> ProbeClient::init);
+    ProbeLog.line("probe loaded mute=" + ProbeLog.mute);
+  }
+  void onServerTick(TickEvent.ServerTickEvent e) {
+    if (e.phase != TickEvent.Phase.END) return;
+    MinecraftServer srv = e.getServer();
+    if (srv.getPlayerList().getPlayers().isEmpty()) return;
+    ServerPlayer pl = srv.getPlayerList().getPlayers().get(0);
+    ServerLevel lv = pl.serverLevel();
+    t++;
+    ProbeLog.endTick(t);
+    try { step(lv, pl); } catch (RuntimeException ex) { ProbeLog.line("DRIVER ERROR " + ex); ex.printStackTrace(); done = true; throw ex; }
+  }
+  void fill(ServerLevel lv, int x0, int y0, int z0, int x1, int y1, int z1, BlockState s) {
+    for (int x = x0; x <= x1; x++) for (int y = y0; y <= y1; y++) for (int z = z0; z <= z1; z++) lv.setBlock(new BlockPos(x, y, z), s, Block.UPDATE_CLIENTS);
+  }
+  Entity shoot(ServerLevel lv, String id, Vec3 from, Vec3 vel) {
+    EntityType<?> type = EntityType.byString(id).orElseThrow(() -> new IllegalStateException("no entity " + id));
+    Entity en = type.create(lv);
+    en.setPos(from.x, from.y, from.z);
+    en.setDeltaMovement(vel);
+    if (en instanceof AbstractAutocannonProjectile ac) ac.setLifetime(60);
+    lv.addFreshEntity(en);
+    return en;
+  }
+  static Vec3 dir(double speed, double downDeg) {
+    double r = Math.toRadians(downDeg);
+    return new Vec3(speed * Math.cos(r), -speed * Math.sin(r), 0);
+  }
+  void step(ServerLevel lv, ServerPlayer pl) {
+    final double eye = Y + 1.5;
+    if (t == 20) { pl.setGameMode(GameType.CREATIVE); pl.teleportTo(lv, 25.5, Y, -4.5, 180f, 0f); }
+    if (t == 40) {
+      fill(lv, 0, Y, -6, 90, Y + 8, 80, Blocks.AIR.defaultBlockState());   // clear the range
+      fill(lv, 40, Y, -2, 40, Y + 4, 2, Blocks.IRON_BLOCK.defaultBlockState());        // A thin iron
+      fill(lv, 40, Y, 8, 43, Y + 4, 12, Blocks.IRON_BLOCK.defaultBlockState());        // B thick iron
+      fill(lv, 25, Y - 1, 17, 70, Y - 1, 23, Blocks.IRON_BLOCK.defaultBlockState());   // C iron floor (grazing)
+      fill(lv, 40, Y, 28, 42, Y + 4, 32, Blocks.DIRT.defaultBlockState());             // D dirt
+      fill(lv, 20, Y - 3, 36, 75, Y - 1, 44, Blocks.WATER.defaultBlockState());        // E water
+      fill(lv, 40, Y, 48, 43, Y + 4, 52, Blocks.IRON_BLOCK.defaultBlockState());       // F autocannon target
+      fill(lv, 40, Y, 58, 41, Y + 4, 62, Blocks.OAK_PLANKS.defaultBlockState());       // G planks
+      fill(lv, 40, Y, 68, 42, Y + 4, 72, Blocks.STONE.defaultBlockState());            // H stone
+      pl.teleportTo(lv, 25.5, Y, -4.5, 180f, 0f);  // 4 blocks beside lane A's line of fire
+      ProbeLog.line("SETUP done; observer at 25.5," + Y + ",-4.5");
+    }
+    if (t == 100) { ProbeLog.line("SHOT A ap_shot head-on thin iron v=8"); shoot(lv, "createbigcannons:ap_shot", new Vec3(5, eye, 0.5), dir(8, 0)); }
+    if (t == 130) { ProbeLog.line("SHOT B ap_shot head-on thick iron v=4"); shoot(lv, "createbigcannons:ap_shot", new Vec3(20, eye, 10.5), dir(4, 0)); }
+    if (t >= 160 && t < 180 && t % 2 == 0) { ProbeLog.line("SHOT C ap_shot grazing 8deg iron floor v=8"); shoot(lv, "createbigcannons:ap_shot", new Vec3(20, Y + 2.0, 20.5), dir(8, 8)); }
+    if (t == 200) { ProbeLog.line("SHOT D ap_shot head-on dirt v=6"); shoot(lv, "createbigcannons:ap_shot", new Vec3(25, eye, 30.5), dir(6, 0)); }
+    if (t >= 220 && t < 230 && t % 2 == 0) { ProbeLog.line("SHOT E ap_shot grazing 6deg water v=8"); shoot(lv, "createbigcannons:ap_shot", new Vec3(15, Y + 1.0, 40.5), dir(8, 6)); }
+    if (t >= 250 && t < 270) { for (int i = 0; i < 5; i++) shoot(lv, "createbigcannons:ap_autocannon", new Vec3(30, eye + (i - 2) * 0.3, 50.5 + (i - 2) * 0.3), dir(6, 0)); if (t == 250) ProbeLog.line("SHOT F ap_autocannon burst 5/tick x20 ticks iron"); }
+    if (t >= 290 && t < 300) { shoot(lv, "createbigcannons:machine_gun_bullet", new Vec3(30, eye, 60.5), dir(6, 0)); if (t == 290) ProbeLog.line("SHOT G machine_gun_bullet x10 planks"); }
+    if (t == 320) { ProbeLog.line("SHOT H ap_shot head-on stone v=8"); shoot(lv, "createbigcannons:ap_shot", new Vec3(20, eye, 70.5), dir(8, 0)); }
+    if (t == 340) { ProbeLog.line("SHOT I ap_autocannon flyby 3 blocks from observer v=6"); shoot(lv, "createbigcannons:ap_autocannon", new Vec3(5, eye, -1.5), dir(6, 0)); }
+    if (t == 420) { ProbeLog.summary(); done = true; }
+  }
+}

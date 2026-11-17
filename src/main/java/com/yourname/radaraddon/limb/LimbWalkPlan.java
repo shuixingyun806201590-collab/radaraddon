@@ -19,13 +19,36 @@ package com.yourname.radaraddon.limb;
  *       LIMB-3 capped the cycle at 1.6 s with the short stride: 1.15 m/s.</li>
  *   <li>Walking needs every leg facing the walking direction or straight back (the legs swing in their own plane), no hip
  *       within {@link #MIDDLE} of the centre lines (front or back, left or right must be clear) and a leg in each of the
- *       four corners. Standing needs none of that.</li>
+ *       four corners. Standing needs none of that. (R3d, superseded: four or more legs anywhere - the gait comes from
+ *       where the feet stand around the centre of mass, LimbSupport; MIDDLE_LEG / CORNERS no longer come back.)</li>
  *   <li>Speed (m/s): clamped to [{@link #SPEED_MIN}, what the joints allow]; {@link #speed} is what the walk will do.</li>
  * </ul>
  * Pure (no game classes). Top-level class.
  */
 public final class LimbWalkPlan {
 	public static final int OK = 0, NO_LEGS = 1, SIDEWAYS = 2, MIDDLE_LEG = 3, CORNERS = 4;
+	/**
+	 * R3d (user 11-17 「做双足和4足6足8足和更多足的 … 玩家无论怎么搭建 系统自动自适应控制」): fewer than four legs (two and three
+	 * stand only on a moving balance - not yet); no order of lifting one leg at a time keeps the centre of mass over the feet.
+	 */
+	public static final int FEW_LEGS = 5, UNSTABLE = 6;
+	/**
+	 * R3d: a split into two groups taking turns walks (a generalised trot) when, the feet where they stand, each group's
+	 * support reaches within this far (blocks) of the centre of mass (a quadruped's diagonal pair: on its line, 0; a
+	 * hexapod's tripod: inside it); else the walk lifts one leg at a time (LimbSupport#wave).
+	 */
+	public static final double LINE_TOL = 0.25;
+	/**
+	 * R3d: a crawl walks while the centre of mass stays within this share of the shortest leg outside the feet down (the
+	 * swing is short, the body tips toward the lifted leg only while it is up). Offline, 6-block legs: a quadruped with its
+	 * tail leg on the centre line, −1.70 at worst, walked tilting 7.3°; the legs on its front half (−0.95) 3.0°.
+	 */
+	public static final double WAVE_MIN = -0.35;
+	/**
+	 * R3d: no walk unless, all feet down where they stand, the centre of mass is this far (blocks) inside them (an UNSTABLE
+	 * plan carries that margin in {@link #support}; the stand command warns below it).
+	 */
+	public static final double STAND_MIN = 0.5;
 	public static final double MIDDLE = 0.5, SPEED_MIN = 0.05;
 	/**
 	 * R3 (user 11-17 「前肢总是好像跪在台阶或者地上」): three-link legs stand and walk with their foot links this upright
@@ -60,6 +83,15 @@ public final class LimbWalkPlan {
 	/** R3: each foot out from under its hip along its facing (LimbLeg#standOut), the walk's foot-link posture (1 upright). */
 	public final double[] out;
 	public final double upright;
+	/**
+	 * R3d: the walk's support margin (LimbSupport#gaitMargin, blocks: the centre of mass inside the feet down; a trot's
+	 * pairs: about 0); whether the legs take turns in two groups (a trot or its kind), how many lift with the first; the
+	 * walk asked as a trot that lifts one leg at a time instead (no split held the body).
+	 */
+	public double support = Double.NaN;
+	public boolean alternating;
+	public int groupSize;
+	public boolean fellBack;
 	private final int pattern;
 
 	private LimbWalkPlan(int error, int errorLeg, int pattern, double stride, double lift, double cycleTicks, double speed, double duty,
@@ -101,18 +133,28 @@ public final class LimbWalkPlan {
 
 	/** As {@link #of(int, double, int, int[], double[][], double[])} with each leg's own geometry (its joints' speed). */
 	public static LimbWalkPlan of(int pattern, double speed, int walkFacing2d, int[] facing2d, double[][] hips, LimbLeg[] legs) {
+		return of(pattern, speed, walkFacing2d, facing2d, hips, legs, null);
+	}
+
+	/**
+	 * R3d: as above with the body's centre of mass {@code com} {x, z} (same frame as the hips; null = the hips' centroid):
+	 * the gait's support is reckoned around it (a player's walker need not carry its mass in the middle of its legs -
+	 * offline a quadruped with one hind leg on the centre line, its mass 0.75 off the hips' centroid, trotted on a pair
+	 * whose line missed the mass by a block and rolled over).
+	 */
+	public static LimbWalkPlan of(int pattern, double speed, int walkFacing2d, int[] facing2d, double[][] hips, LimbLeg[] legs, double[] com) {
 		int n = facing2d.length;
 		if (n == 0 || hips.length != n || legs.length != n) {
 			return fail(NO_LEGS, -1);
 		}
 		double[] lengths = new double[n];
 		for (int i = 0; i < n; i++) {
-			lengths[i] = legs[i].length();
+			lengths[i] = legs[i].size();   // R3e: an arched leg walks as big as it stands high
 		}
 		double shortest = Double.POSITIVE_INFINITY, ground = Double.NEGATIVE_INFINITY, cx = 0, cz = 0;
 		for (int i = 0; i < n; i++) {
 			shortest = Math.min(shortest, lengths[i]);
-			ground = Math.max(ground, hips[i][1] - LimbGait.HEIGHT * lengths[i]);
+			ground = Math.max(ground, hips[i][1] - legs[i].standHeight());   // R3e: an arched leg its own height
 			cx += hips[i][0] / n;
 			cz += hips[i][2] / n;
 		}
@@ -135,6 +177,7 @@ public final class LimbWalkPlan {
 		}
 		double[] f = LimbKinematics.forward(walkFacing2d), r = LimbKinematics.right(walkFacing2d);
 		int corners = 0;
+		boolean middle = false;
 		for (int i = 0; i < n; i++) {
 			int d = Math.floorMod(facing2d[i] - walkFacing2d, 4);
 			if (d == 1 || d == 3) {
@@ -143,23 +186,45 @@ public final class LimbWalkPlan {
 			dir[i] = d == 0 ? 1 : -1;
 			double along = (hips[i][0] - cx) * f[0] + (hips[i][2] - cz) * f[2];
 			double side = (hips[i][0] - cx) * r[0] + (hips[i][2] - cz) * r[2];
-			if (Math.abs(along) < MIDDLE || Math.abs(side) < MIDDLE) {
-				return fail(MIDDLE_LEG, i);
-			}
+			middle |= Math.abs(along) < MIDDLE || Math.abs(side) < MIDDLE;
 			alongs[i] = along;
 			sides[i] = side;
 			boolean front = along > 0, right = side > 0;
 			corners |= 1 << ((front ? 2 : 0) + (right ? 1 : 0));
 			phase[i] = LimbGait.phase(pattern, front, right);
 		}
-		if (corners != 15) {
-			return fail(CORNERS, -1);
+		if (n < 4) {
+			return fail(FEW_LEGS, -1);
 		}
+		// R3d: four legs at the four corners walk as ever (trot: diagonal pairs; crawl: the lateral sequence); any other
+		// layout gets its phases from where its feet stand (LimbSupport), after the stride is known
+		boolean classic = n == 4 && corners == 15 && !middle;
 		double v = Math.max(SPEED_MIN, Double.isFinite(speed) ? speed : SPEED_MIN);
 		if (pattern == LimbGait.TROT) {
 			v = Math.min(v, LimbGait.Q_SPRINT * shortest);   // R3b: the sprint's top (24 m/s on 6-block legs; real client to 23)
 		}
-		double duty = LimbGait.duty(pattern, v, shortest), comfort = LimbGait.MIN_CYCLE * 20.0;
+		// R3d: where the feet stand (walk frame, the centre of mass at the origin): the gait's support
+		double ca = 0.0, cs = 0.0;
+		if (com != null && com.length >= 2 && Double.isFinite(com[0]) && Double.isFinite(com[1])) {
+			ca = (com[0] - cx) * f[0] + (com[1] - cz) * f[2];
+			cs = (com[0] - cx) * r[0] + (com[1] - cz) * r[2];
+		}
+		double[] fx = new double[n], fy = new double[n];
+		boolean[] all = new boolean[n];
+		for (int i = 0; i < n; i++) {
+			fx[i] = alongs[i] + dir[i] * out[i] - ca;
+			fy[i] = sides[i] - cs;
+			all[i] = true;
+		}
+		double still = LimbSupport.margin(fx, fy, all, 0.0, 0.0);
+		if (still < STAND_MIN) {
+			LimbWalkPlan tip = fail(UNSTABLE, -1);   // the mass (nearly) outside every foot down: no gait lifts a leg and keeps it up
+			tip.support = still;
+			return tip;
+		}
+		// a crawl on any layout but the four corners lifts mirror pairs together if it can (LimbSupport#together)
+		int together = pattern == LimbGait.CRAWL && !classic ? LimbSupport.together(fx, fy) : 1;
+		double duty = pattern == LimbGait.CRAWL ? LimbGait.waveDuty(n, together) : LimbGait.duty(pattern, v, shortest), comfort = LimbGait.MIN_CYCLE * 20.0;
 		// R3b: past the run a trot sprints - longer strides, faster joints (LimbGait#sprint); up to the run nothing changes
 		double strideMax = (pattern == LimbGait.TROT ? LimbGait.strideMax(v, shortest) : LimbGait.STRIDE_MAX) * shortest;
 		double tickMax = pattern == LimbGait.TROT ? LimbGait.jointTickMax(v, shortest) : LimbGait.JOINT_TICK_MAX;
@@ -177,8 +242,44 @@ public final class LimbWalkPlan {
 		}
 		double upright = upright(v);
 		cycle = Math.max(cycle, leastCycle(pattern, duty, cycle, stride, lift, height, legs, out, upright, tickMax));
-		return new LimbWalkPlan(OK, -1, pattern, stride, lift, cycle, stride / (duty * cycle / 20.0), duty, phase, height, dir, alongs, sides,
-				strideMax, out, upright, shortest);
+		boolean alternating = pattern == LimbGait.TROT;
+		if (classic && pattern == LimbGait.TROT && LimbSupport.gaitMargin(fx, fy, phase, LimbGait.DUTY_FAST, 0.0) < -LINE_TOL) {
+			classic = false;   // R3d: four corners, but the mass off the diagonals' crossing - search as any layout
+		}
+		if (classic && pattern == LimbGait.CRAWL && LimbSupport.gaitMargin(fx, fy, phase, duty, stride) < -LINE_TOL) {
+			classic = false;   // R3d: four corners, but the lateral sequence lets the mass out of the feet down
+		}
+		if (!classic) {
+			double[] split = pattern == LimbGait.TROT ? LimbSupport.alternate(fx, fy, LimbGait.DUTY_FAST, 0.0) : null;
+			if (split != null && split[n] >= -LINE_TOL) {
+				System.arraycopy(split, 0, phase, 0, n);
+			} else {
+				if (pattern == LimbGait.TROT) {
+					// no two groups hold the body up in turn: one leg at a time
+					LimbWalkPlan crawl = of(LimbGait.CRAWL, speed, walkFacing2d, facing2d, hips, legs, com);
+					crawl.fellBack = crawl.ok();
+					return crawl;
+				}
+				double[] w = LimbSupport.wave(fx, fy, duty, stride, together);
+				if (w == null || w[n] < WAVE_MIN * shortest) {
+					return fail(UNSTABLE, -1);
+				}
+				System.arraycopy(w, 0, phase, 0, n);
+				alternating = false;
+			}
+		} else {
+			alternating = pattern == LimbGait.TROT;
+		}
+		LimbWalkPlan plan = new LimbWalkPlan(OK, -1, pattern, stride, lift, cycle, stride / (duty * cycle / 20.0), duty, phase, height, dir, alongs,
+				sides, strideMax, out, upright, shortest);
+		plan.support = LimbSupport.gaitMargin(fx, fy, phase, duty, stride);
+		plan.alternating = alternating;
+		int first = 0;
+		for (int i = 0; i < n; i++) {
+			first += alternating && phase[i] == phase[0] ? 1 : 0;
+		}
+		plan.groupSize = alternating ? first : together;
+		return plan;
 	}
 
 	/** R3: the foot-link posture of a walk at {@code v} m/s (UPRIGHT up to UPRIGHT_SLOW, 0 from UPRIGHT_FAST). */

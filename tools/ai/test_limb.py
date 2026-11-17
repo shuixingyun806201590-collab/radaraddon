@@ -478,7 +478,7 @@ def main():
         ("step from the base instead of from the previous joint", "double[] d = CraneRigMath.rotate(q, p[0] - prev[0], p[1] - prev[1], p[2] - prev[2]);",
          "double[] d = CraneRigMath.rotate(q, p[0] - 0.5, p[1] - 0.5, p[2] - 0.5);"),
         ("pitch about the forward axis", "CraneRigMath.axisAngle(s[0], s[1], s[2], pitch)", "CraneRigMath.axisAngle(s[2], 0.0, -s[0], pitch)"),
-        ("limits ignored", "double pitch = clamp(value(values, 2 * j), PITCH_MAX), yaw = clamp(value(values, 2 * j + 1), YAW_MAX);",
+        ("limits ignored", "double pitch = clamp(value(values, 2 * j), pitchLimit(hinges[j])), yaw = clamp(value(values, 2 * j + 1), YAW_MAX);",
          "double pitch = value(values, 2 * j), yaw = value(values, 2 * j + 1);"),
         ("even hinge: anchor offset not turned with the part", "double[] o = CraneRigMath.rotate(q, a[0] + 0.5 - p[0], a[1] + 0.5 - p[1], a[2] + 0.5 - p[2]);",
          "double[] o = {a[0] + 0.5 - p[0], a[1] + 0.5 - p[1], a[2] + 0.5 - p[2]};"),
@@ -549,7 +549,7 @@ def main():
           "hinge cube placed whole by its item (server places the other cells) only where every cell is free; grows out of the clicked face")
     rd_ = base[base.index("protected void read("):]
     check('int size = t.contains("N", Tag.TAG_INT) ? t.getInt("N") : 1;' in rd_ and 't.putInt("N", hinges[i][3]);' in base
-          and 'ths.add(new int[] {t.getInt("K"), t.getInt("A"), t.getInt("B"), size});'.replace("ths", "hs") in rd_,
+          and 'ths.add(new int[] {t.getInt("K"), t.getInt("A"), t.getInt("B"), size, t.getInt("W")});'.replace("ths", "hs") in rd_,
           "base saves each hinge (K / A / B / N, new keys only); a LIMB-1 row (K only) reads as a 1x1 on the line")
     check("IBE.onRemove(state, level, pos, newState)" in blk and "be.requestToggle(sp)" in blk and "be.setRedstone(up, down, left, right)" in blk,
           "base block: removal through Create's IBE, click toggles next tick, redstone in a block tick")
@@ -631,7 +631,7 @@ def main():
     check("LimbGait.targets(g, ticks, stopTicks, l, hinges.length)" in gt and "g.duty = gaitDuty;" in pm3 and "LimbGaitParams g = params(pattern);" in gt
           and 'g.putDouble("U", gaitDuty);' in w3 and 'g.contains("U", Tag.TAG_DOUBLE)' in r3
           and "beginGait(pattern, start, plan.params(i));" in wk and "g.duty = duty;" in wp3
-          and "LimbWalkPlan.of(pattern, speed, walkFacing, facing, hips, geometry)" in lw,
+          and "LimbWalkPlan.of(pattern, speed, walkFacing, facing, hips, geometry" in lw,   # (R3d: then the centre of mass)
           "R1: the trot's duty by speed goes with the gait to every leg (new key U inside LimbGait), the plan sees each leg's own "
           "geometry (its joints' speed limit)")
     cm3 = rd("limb/LimbCommands.java")
@@ -691,7 +691,7 @@ def main():
           "R3b feet physics: a fast walker publishes a wider ground grid, the physics takes the 3 x 3 around the foot's own column "
           "when it is off the centre's (the physics sees the ship further on than the server's pose; up to 10 m/s the R2 3 x 3)")
     pr3 = rd("limb/LimbGroundProbe.java")
-    check("LimbLegControl.outAt(g, ramp)" in pr3 and "LimbAdapt.planeAt(pl, LimbLegControl.footAlong(g))" in pr3,
+    check("LimbLegControl.outAt(g, ramp, leg)" in pr3 and "LimbAdapt.planeAt(pl, LimbLegControl.footAlong(g))" in pr3,
           "R3 ground probe samples the landing with the foot out from under the hip, the slope at the foot's place")
     check('Commands.literal("turn")' in cm3 and "LimbWalk.turn(level, base.getBlockPos()," in cm3 and "b.setTurn(degPerSecond, now)" in lw
           and "!heading.ask(degPerSecond, now)" in base,
@@ -730,6 +730,26 @@ def main():
           and "legs.get(i).setPose(LimbPose.HOLD, Math.signum(held) * most, now);" in lw3 and lw3.count("if (b.jumping()) {") >= 3,
           "R3c LimbWalk: standing in the frame of the looked-at base (the body's nose), a jump only from a settled stand, a held pitch "
           "clamped when a walk starts, no stand / walk / pose while jumping")
+    # ---- R3d (user 11-17 「做双足和4足6足8足和更多足的 … 玩家无论怎么搭建 系统自动自适应控制」) wiring ----
+    vsp = rd("vs2/VsPhysics.java")
+    check("VsPhysics.centerOfMassInShip(VsPhysics.shipAt(sl, legs.get(0).getBlockPos()))" in lw3
+          and "LimbWalkPlan.of(pattern, speed, walkFacing, facing, hips, geometry, com == null ? null : new double[] {com.x, com.z});" in lw3
+          and "VS2ShipOps.centerOfMassInShip(ship)" in vsp,
+          "R3d LimbWalk: the gait's support around the ship's own centre of mass (VS inertia data through VsPhysics; unknown: the hips' centroid)")
+    check(all(f"case LimbWalkPlan.{k} ->" in lw3 for k in ("FEW_LEGS", "UNSTABLE")) and "gaitName(plan)" in lw3
+          and "frame.error == LimbWalkPlan.UNSTABLE" in lw3,
+          "R3d LimbWalk: says why a build cannot walk (fewer than four legs, the mass outside the feet), the gait it chose; a stand warns of a tip")
+    pl3 = rd("limb/LimbWalkPlan.java")
+    check("LimbSupport.alternate(fx, fy, LimbGait.DUTY_FAST, 0.0)" in pl3 and "LimbSupport.wave(fx, fy, duty, stride, together)" in pl3
+          and "LimbSupport.together(fx, fy)" in pl3 and "still < STAND_MIN" in pl3 and "fail(FEW_LEGS, -1)" in pl3,
+          "R3d LimbWalkPlan: any four or more legs - two groups by turns when they hold the body, else a crawl (mirror pairs or one at a time)")
+    fi4 = rd("vs2/VsFootInducer.java")
+    check("LimbFootContact.gains(mass, Math.max(1, n - 1))" in fi4, "R3d foot contact gains by the legs on the ground (n - 1), as the offline walker")
+    be4 = rd("limb/LimbBaseBlockEntity.java")
+    check("b.legUsable()" in lw3 and "public static String legLost(ServerLevel level, BlockPos pos)" in lw3
+          and "public boolean legUsable()" in be4 and "damage.write(dmg);" in be4 and "damage.read(compound.contains(LimbDamage.NBT" in be4
+          and 'NBT = "LimbDamage"' in rd("limb/LimbDamage.java"),
+          "LIMB-4 interface: the leg's damage state (LimbDamage, add-only key LimbDamage), the walk takes usable legs only, a lost leg stops the rest")
     # top-level types only
     for f in sorted((J / "limb").glob("*.java")) + [J / "crane/rig/CranePartOwner.java"]:
         body = re.sub(r"//.*|/\*.*?\*/|\"(?:\\.|[^\"])*\"", "", f.read_text(encoding="utf-8"), flags=re.S)
@@ -792,6 +812,27 @@ def main():
     miss = sorted(k for k in need if k not in en or k not in zh)
     check(not miss, "every message the limb shows has en / zh text" + (f": {miss}" if miss else ""))
     check(all(en[k].count("%s") == zh[k].count("%s") for k in need if k in en and k in zh), "en / zh placeholders match")
+    # ---- R3e (user 11-17 「那就尝试额外做一个关节方块」): the wide-angle joint ----
+    wjb, hgb, kin, jnt, chn, bee = (rd(f"limb/{x}.java") for x in ("LimbWideJointBlock", "LimbHingeBlock", "LimbKinematics", "LimbJoints",
+                                                                   "LimbChain", "LimbBaseBlockEntity"))
+    check('register("limb_joint_wide", LimbWideJointBlock::new)' in regs and 'ITEMS.register("limb_joint_wide"' in regs
+          and "radaraddon:limb_joint_wide" in tag and all("block.radaraddon.limb_joint_wide" in d for d in (en, zh)),
+          "R3e: limb_joint_wide registered (new id, block + item), mineable with a pickaxe, en / zh names")
+    wst = json.loads((RES / "assets/radaraddon/blockstates/limb_joint_wide.json").read_text(encoding="utf-8"))["variants"]
+    check(set(wst) == {f"facing={d}" for d in ("north", "east", "south", "west")}
+          and all(v.get("y", 0) == HM.FACING_Y[k.split("=")[1]] for k, v in wst.items())
+          and all((RES / ("assets/radaraddon/models/" + v["model"].split(":")[1] + ".json")).exists() for v in wst.values())
+          and (RES / "data/radaraddon/loot_tables/blocks/limb_joint_wide.json").exists(),
+          f"R3e: the wide joint's blockstate covers its four facings (turned), its model and loot table present - {sorted(wst)}")
+    check("extends LimbJointBlock" in wjb and "public boolean wide()" in wjb and "return true;" in wjb and "h.wide() ? 1 : 0" in hgb
+          and "h.length > 4 ? h[4] : 0" in chn, "R3e: the wide flag rides each hinge row ([4]) from the block to the chain")
+    check("PITCH_WIDE = 150.0" in kin and "clamp(value(values, 2 * j), pitchLimit(hinges[j]))" in kin
+          and "LimbKinematics.pitchLimit(hinges != null && j < hinges.length ? hinges[j] : null)" in jnt,
+          "R3e: a wide joint pitches ±150 in the kinematics and its servo (the others ±90)")
+    check('t.putInt("W", 1)' in bee and 't.getInt("W")' in bee and bee.count("LimbJoints.fresh(hinges)") >= 2 and "LimbJoints.limit(got, hinges)" in bee,
+          "R3e: the BE saves the wide flag (add-only W) and limits its servo per hinge on assembly and on load")
+    check("LimbPose.foldFirst(l, s.values(), t);" in bee and "pattern == LimbGait.STAND && !jumping" in bee,
+          "R3e: a standing arched leg folds its ankle before hip and knee move (LimbPose#foldFirst, as offline)")
     print(f"limb: {PASS}/{PASS + FAIL} checks passed")
     return 1 if FAIL else 0
 

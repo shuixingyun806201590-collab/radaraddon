@@ -94,6 +94,8 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 	private final List<UUID> parts = new ArrayList<>();
 	private int[][] hinges = new int[0][];
 	private boolean assembled;
+	/** LIMB-4: the leg's damage state ({@link LimbDamage#NBT}, add-only; the art / damage session's class). */
+	private final LimbDamage damage = new LimbDamage();
 	@Nullable
 	private CraneRigServo servo;
 	@Nullable
@@ -162,6 +164,16 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 
 	public boolean assembled() {
 		return assembled;
+	}
+
+	/** LIMB-4: this leg's damage state (the art / damage session's; LimbDamage). */
+	public LimbDamage damage() {
+		return damage;
+	}
+
+	/** LIMB-4: whether the walk may use this leg (not destroyed / disabled). */
+	public boolean legUsable() {
+		return damage.usable();
 	}
 
 	public int jointCount() {
@@ -270,7 +282,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 				foot = o.foot == null ? null : o.foot.clone();
 				leg = null;
 				assembled = !parts.isEmpty();
-				servo = LimbJoints.fresh(hinges.length);
+				servo = LimbJoints.fresh(hinges);
 				bound.clear();
 				applyRedstone();
 			}
@@ -639,6 +651,9 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 			ctl.apply(g);
 		}
 		double[] t = LimbGait.targets(g, ticks, stopTicks, l, hinges.length);
+		if (pattern == LimbGait.STAND && !jumping) {
+			LimbPose.foldFirst(l, s.values(), t);   // R3e: an arched leg folds its ankle before hip and knee move
+		}
 		// R3b: a sprint's servos faster; R3c: a jump's as a sprint's, a pitch move's faster than the stand's
 		double speed = pattern == LimbGait.STAND ? LimbPose.standServo(jumping, poseMoving(now), LimbPose.gap(s.values(), t)) : LimbGait.walkSpeed(g, l);
 		for (int i = 0; i < s.size(); i++) {
@@ -932,6 +947,9 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 			t.putInt("A", hinges[i][1]);
 			t.putInt("B", hinges[i][2]);
 			t.putInt("N", hinges[i][3]);
+			if (hinges[i].length > 4 && hinges[i][4] != 0) {
+				t.putInt("W", 1);   // R3e (add-only): a wide-angle joint
+			}
 			rows.add(t);
 		}
 		compound.put(NBT_PARTS, rows);
@@ -946,6 +964,12 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 				l.add(t);
 			}
 			compound.put(NBT_JOINTS, l);
+		}
+		// LIMB-4: the damage state (left out while undamaged)
+		CompoundTag dmg = new CompoundTag();
+		damage.write(dmg);
+		if (!dmg.isEmpty()) {
+			compound.put(LimbDamage.NBT, dmg);
 		}
 		if (!clientPacket) {
 			compound.putIntArray(NBT_REDSTONE, redstone);
@@ -1023,11 +1047,12 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 			int size = t.contains("N", Tag.TAG_INT) ? t.getInt("N") : 1;
 			if (t.hasUUID("Id") && t.getInt("K") > 0 && LimbHingeShape.isSize(size)) {
 				parts.add(t.getUUID("Id"));
-				hs.add(new int[] {t.getInt("K"), t.getInt("A"), t.getInt("B"), size});
+				hs.add(new int[] {t.getInt("K"), t.getInt("A"), t.getInt("B"), size, t.getInt("W")});
 			}
 		}
 		hinges = hs.toArray(new int[0][]);
 		assembled = compound.getBoolean(NBT_ASSEMBLED) && !parts.isEmpty();
+		damage.read(compound.contains(LimbDamage.NBT, Tag.TAG_COMPOUND) ? compound.getCompound(LimbDamage.NBT) : new CompoundTag());
 		bound.keySet().removeIf(id -> !parts.contains(id));
 		if (!clientPacket && compound.contains(NBT_REDSTONE, Tag.TAG_INT_ARRAY)) {
 			int[] r = compound.getIntArray(NBT_REDSTONE);
@@ -1107,13 +1132,13 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 			follow = null;
 			return;
 		}
-		CraneRigServo got = LimbJoints.fresh(hinges.length);
+		CraneRigServo got = LimbJoints.fresh(hinges);
 		ListTag l = compound.contains(NBT_JOINTS, Tag.TAG_LIST) ? compound.getList(NBT_JOINTS, Tag.TAG_COMPOUND) : new ListTag();
 		for (int i = 0; i < got.size() && i < l.size(); i++) {
 			CompoundTag t = l.getCompound(i);
 			got.load(i, num(t, "V"), num(t, "T"), num(t, "S"), Double.NaN, Double.NaN);
 		}
-		LimbJoints.limit(got);
+		LimbJoints.limit(got, hinges);
 		long serverTime = compound.contains(NBT_TIME, Tag.TAG_LONG) ? compound.getLong(NBT_TIME) : CraneRigFollow.NO_TIME;
 		CraneRigServo mine = servo;
 		boolean first = mine == null || mine.size() != got.size() || !before.equals(parts);

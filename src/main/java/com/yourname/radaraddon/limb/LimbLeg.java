@@ -14,6 +14,12 @@ package com.yourname.radaraddon.limb;
  * with every joint inside ±90° (a two-link leg's ±90° knee stops it at 0.71: offline it could lift a foot 0.7 of a block,
  * not over a log). Joints past the ankle stay straight.
  * <p>
+ * R3e (user 11-17, the reference picture's arched leg): a three-link leg whose ankle is a wide-angle joint
+ * ({@link LimbKinematics#PITCH_WIDE}) stands and walks arched ({@link #arch()}): thigh down and out, shank level, the
+ * foot link coming back in and down under the body ({@link #ARCH_TILT}); walking, hip-to-ankle and the foot link work as
+ * a two-link leg whose knee - the ankle - stands up and out, the real knee bending only to reach further or fold higher
+ * ({@link #archFamily}).
+ * <p>
  * Pure (no game classes). Top-level class.
  */
 public final class LimbLeg {
@@ -26,6 +32,31 @@ public final class LimbLeg {
 	public final double[] foot;
 	/** Rest hip pivot, relative to the base block's corner. */
 	public final double[] hip;
+	/** R3e: each joint's pitch limit (degrees): hip, knee, ankle (LimbKinematics#pitchLimit of its hinge). */
+	public final double limHip, limKnee, limAnkle;
+	/**
+	 * R3e: an arched leg standing - its foot link off straight down (radians; negative: the ankle out past the foot, the
+	 * foot link coming back in under the body, the feet nearly under the hips as in the reference picture) and its thigh's
+	 * angle (the shank level). Offline (2/3/5 leg, a 5 x 8 body): at -30° the feet stood 1.9 out, the walker 5.7 high on a
+	 * 5-wide stance, and it rolled 10-14° in a 15°/s turn; at -42° (feet 1.1 out, 5.1 high) 5°, every terrain through.
+	 */
+	public static final double ARCH_TILT = Math.toRadians(-42.0), ARCH_THIGH = Math.toRadians(-45.0);
+	/**
+	 * R3e: an arched leg's heights (blocks below the hip) are kept this far inside the band its posture reaches across a
+	 * stride ({@link #foldLimit()} / {@link #reachLimit()}): past it the foot falls short of where it is asked.
+	 */
+	public static final double ARCH_BAND_MARGIN = 0.1;
+	/** R3e: the most a joint may move (degrees) between two arched postures a band step (0.02 block) apart. */
+	public static final double ARCH_STEP_MAX = 5.0;
+	/**
+	 * R3e: an arched leg's ankle - the knee of its hip-to-ankle / foot-link two-link leg - opens at most this far (radians;
+	 * π = straight): reaching further, its knee straightens instead (hip-to-ankle longer) - a two-link leg turns ever
+	 * faster as it straightens (offline the ankle turned 40° in a twentieth of a block at full stretch).
+	 */
+	public static final double ARCH_OPEN_MAX = Math.toRadians(150.0);
+	/** R3e: the leg stands and walks arched ({@link #arch()}); its band of heights (NaN: not arched). */
+	private final boolean arched;
+	private final double archLow, archHigh;
 
 	public LimbLeg(double l1, double l2, double rest1, double rest2, double[] hip, double[] foot) {
 		this(l1, l2, 0.0, rest1, rest2, 0.0, hip, foot);
@@ -33,6 +64,15 @@ public final class LimbLeg {
 
 	/** R2: a three-link leg (l3 > 0) or a two-link one (l3 = 0). */
 	public LimbLeg(double l1, double l2, double l3, double rest1, double rest2, double rest3, double[] hip, double[] foot) {
+		this(l1, l2, l3, rest1, rest2, rest3, hip, foot, LimbKinematics.PITCH_MAX, LimbKinematics.PITCH_MAX, LimbKinematics.PITCH_MAX);
+	}
+
+	/** R3e: with each joint's pitch limit (degrees). */
+	public LimbLeg(double l1, double l2, double l3, double rest1, double rest2, double rest3, double[] hip, double[] foot, double limHip,
+			double limKnee, double limAnkle) {
+		this.limHip = limHip;
+		this.limKnee = limKnee;
+		this.limAnkle = l3 > 0.0 ? limAnkle : LimbKinematics.PITCH_MAX;
 		this.l1 = l1;
 		this.l2 = l2;
 		this.l3 = l3 > 0.0 ? l3 : 0.0;
@@ -41,6 +81,131 @@ public final class LimbLeg {
 		this.rest3 = l3 > 0.0 ? rest3 : 0.0;
 		this.hip = hip.clone();
 		this.foot = foot.clone();
+		double[] band = threeLink() && this.limAnkle > LimbKinematics.PITCH_MAX ? archBand() : null;
+		this.arched = band != null;
+		this.archLow = band != null ? band[0] : Double.NaN;
+		this.archHigh = band != null ? band[1] : Double.NaN;
+	}
+
+	/**
+	 * R3e: {lowest, highest} height (blocks below the hip) the arched posture reaches ({@link #archFamily}) across a stride
+	 * either side of where it stands ({@link LimbGait#STRIDE_MAX} of its size, a quarter block more), {@link #ARCH_BAND_MARGIN}
+	 * inside; null when it does not reach the stand itself, or the band is under a block (the leg then walks as any
+	 * three-link leg). Offline, a 2/3/5 leg: 0.9-9.2 (the knee folding the other way above the hip-to-ankle line lets the
+	 * foot come up high - bent the usual way the ±150° ankle closed at 3.5 below the hip, the front legs folded flat up a
+	 * slope with no lift left and the walker rolled over).
+	 */
+	private double[] archBand() {
+		double h0 = archStand(), out0 = archOut(h0), half = 0.5 * LimbGait.STRIDE_MAX * h0 / LimbGait.HEIGHT + 0.25;
+		double low = 0.0, high = Double.POSITIVE_INFINITY, step = 0.02;
+		for (int k = -2; k <= 2; k++) {
+			double x = out0 + half * k / 2.0;
+			double[] q0 = archFamily(x, -h0);
+			if (q0 == null) {
+				return null;
+			}
+			double y = -h0;
+			for (double[] q = q0, n; y + step < 0.0 && (n = archFamily(x, y + step)) != null && archSmooth(q, n); q = n) {
+				y += step;
+			}
+			low = Math.max(low, -y);
+			y = -h0;
+			for (double[] q = q0, n; y - step > -length() && (n = archFamily(x, y - step)) != null && archSmooth(q, n); q = n) {
+				y -= step;
+			}
+			high = Math.min(high, -y);
+		}
+		low += ARCH_BAND_MARGIN;
+		high -= ARCH_BAND_MARGIN;
+		return high - low >= 1.0 ? new double[] {low, high} : null;
+	}
+
+	/** R3e: an arched leg's stand height (the thigh at ARCH_THIGH, the shank level, the foot link at ARCH_TILT). */
+	private double archStand() {
+		return -l1 * Math.sin(ARCH_THIGH) + l3 * Math.cos(ARCH_TILT);
+	}
+
+	/** R3e: how far out an arched leg's foot stands at height h - the shank level, the thigh coming down what the foot link does not. */
+	private double archOut(double h) {
+		double sin = Math.max(-1.0, Math.min(0.0, (l3 * Math.cos(ARCH_TILT) - h) / l1));
+		return l1 * Math.sqrt(1.0 - sin * sin) + l2 + l3 * Math.sin(ARCH_TILT);
+	}
+
+	/**
+	 * R3e: two arched postures a band step apart are one posture moving (no joint more than {@link #ARCH_STEP_MAX}): at
+	 * the very top of the fold two postures with the ankle at its ±150 meet (offline 1.3 under a 2/3/5 leg's hip: the
+	 * knee -34 / +88, the ankle -150 / +150) - the band stops below that.
+	 */
+	private static boolean archSmooth(double[] a, double[] b) {
+		for (int k = 0; k < 3; k++) {
+			if (Math.abs(a[k] - b[k]) > ARCH_STEP_MAX) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * R3e: {hip, knee, ankle} (degrees) of the arched posture with the knee bent {@code beta} (radians off the thigh's
+	 * line) putting the foot at (x, y): hip-to-ankle one link, the foot link the other of a two-link leg whose knee - the
+	 * ankle - stands up and out, above the hip-to-foot line, opening at most {@link #ARCH_OPEN_MAX}; null where that does
+	 * not reach or a joint would pass its limit.
+	 */
+	private double[] archBent(double x, double y, double beta) {
+		double d = Math.sqrt(l1 * l1 + l2 * l2 + 2.0 * l1 * l2 * Math.cos(beta)), dist = Math.hypot(x, y);
+		if (!(dist > 1.0e-9) || (d * d + l3 * l3 - dist * dist) / (2.0 * d * l3) < Math.cos(ARCH_OPEN_MAX)) {
+			return null;
+		}
+		double c = (d * d + dist * dist - l3 * l3) / (2.0 * d * dist);
+		if (!(c >= -1.0 && c <= 1.0)) {
+			return null;
+		}
+		double a = Math.atan2(y, x) + Math.acos(c), ax = d * Math.cos(a), ay = d * Math.sin(a);
+		return upright3(x, y, Math.atan2(y - ay, x - ax) + 0.5 * Math.PI, beta < 0.0 ? -1.0 : 1.0, 0.0);
+	}
+
+	/**
+	 * R3e: the arched posture at the knee bend nearest the stand's ({@link #ARCH_THIGH} off level, the shank level) that
+	 * reaches (x, y) within every limit: further out the knee straightens (the ankle would open past ARCH_OPEN_MAX), high
+	 * under the hip it straightens on through and bends the other way, the knee above the hip-to-ankle line (the ankle's
+	 * ±150° would close first) - continuous: the bend is the search's own variable; 2° steps out, then halved down to a
+	 * hundred-thousandth of a degree (a joint target each tick, every leg: kept cheap). Null: none does.
+	 */
+	private double[] archFamily(double x, double y) {
+		double b0 = -ARCH_THIGH, lo = -Math.toRadians(170.0), hi = Math.toRadians(170.0), step = Math.toRadians(2.0);
+		double[] q = archBent(x, y, b0);
+		if (q != null) {
+			return q;
+		}
+		for (int i = 1; i <= 90; i++) {
+			for (int sgn = 1; sgn >= -1; sgn -= 2) {
+				double b = b0 + sgn * i * step;
+				if (b < lo || b > hi || archBent(x, y, b) == null) {
+					continue;
+				}
+				double good = b, bad = b0 + sgn * (i - 1) * step;
+				for (int j = 0; j < 22; j++) {
+					double mid = 0.5 * (bad + good);
+					if (archBent(x, y, mid) != null) {
+						good = mid;
+					} else {
+						bad = mid;
+					}
+				}
+				return archBent(x, y, good);
+			}
+		}
+		return null;
+	}
+
+	/** R3e: the highest a foot may be held below its hip (blocks): an arched leg's band; 0 for any other. */
+	public double foldLimit() {
+		return arched ? archLow : 0.0;
+	}
+
+	/** R3e: the deepest a foot may be held below its hip (blocks): an arched leg's band; infinite for any other. */
+	public double reachLimit() {
+		return arched ? archHigh : Double.POSITIVE_INFINITY;
 	}
 
 	/** R2: hip, knee and ankle (three links). */
@@ -68,7 +233,8 @@ public final class LimbLeg {
 			double x2 = along(f, p1, p2), y2 = p2[1] - p1[1], x3 = along(f, p2, ft), y3 = ft[1] - p2[1];
 			double l2 = Math.hypot(x2, y2), l3 = Math.hypot(x3, y3);
 			if (l1 > 0.25 && l2 > 0.25 && l3 > 0.25) {
-				return new LimbLeg(l1, l2, l3, Math.atan2(y1, x1), Math.atan2(y2, x2), Math.atan2(y3, x3), p0, ft);
+				return new LimbLeg(l1, l2, l3, Math.atan2(y1, x1), Math.atan2(y2, x2), Math.atan2(y3, x3), p0, ft, LimbKinematics.pitchLimit(hinges[0]),
+						LimbKinematics.pitchLimit(hinges[1]), LimbKinematics.pitchLimit(hinges[2]));
 			}
 		}
 		double x2 = along(f, p1, ft), y2 = ft[1] - p1[1];
@@ -76,7 +242,31 @@ public final class LimbLeg {
 		if (!(l1 > 0.25 && l2 > 0.25)) {
 			return null;
 		}
-		return new LimbLeg(l1, l2, Math.atan2(y1, x1), Math.atan2(y2, x2), p0, ft);
+		return new LimbLeg(l1, l2, 0.0, Math.atan2(y1, x1), Math.atan2(y2, x2), 0.0, p0, ft, LimbKinematics.pitchLimit(hinges[0]),
+				LimbKinematics.pitchLimit(hinges[1]), LimbKinematics.PITCH_MAX);
+	}
+
+	/** R3e: a three-link leg whose ankle is a wide-angle joint: it stands and walks arched. */
+	public boolean arch() {
+		return arched;
+	}
+
+	/**
+	 * R3e: how far below its hip the leg stands (blocks): {@link LimbGait#HEIGHT} of its length; arched: the thigh at
+	 * {@link #ARCH_THIGH}, the shank level, the foot link at {@link #ARCH_TILT} (a 2/3/5 leg: 5.13 of 10).
+	 */
+	public double standHeight() {
+		return arch() ? archStand() : LimbGait.HEIGHT * length();
+	}
+
+	/**
+	 * R3e: the leg's size as a walker (blocks; what stride, lift and the speeds scale with): its length; an arched leg as
+	 * long as a leg standing as high ({@link #standHeight()} over {@link LimbGait#HEIGHT}: a 2/3/5 leg 6.2, not 10 - its
+	 * hip and knee do the stride, the long foot link only holds it up; offline a 2-block stride needed the hip 63° and the
+	 * knee 62° a step).
+	 */
+	public double size() {
+		return arch() ? standHeight() / LimbGait.HEIGHT : length();
 	}
 
 	/** Thigh plus shank (plus the foot link). */
@@ -93,13 +283,13 @@ public final class LimbLeg {
 		if (threeLink()) {
 			return reach3(bendMin3());
 		}
-		double fold = Math.min(Math.PI, Math.toRadians(LimbKinematics.PITCH_MAX) + (rest1 - rest2));
+		double fold = Math.min(Math.PI, Math.toRadians(limKnee) + (rest1 - rest2));
 		return Math.sqrt(Math.max(0.0, l1 * l1 + l2 * l2 + 2.0 * l1 * l2 * Math.cos(fold)));
 	}
 
 	/** Three links: the most knee and ankle can bend (joint value, radians, ≤ 0: forward) - their limit. */
 	private double bendMin3() {
-		return -Math.min(0.9 * Math.PI, Math.toRadians(LimbKinematics.PITCH_MAX));
+		return -Math.min(0.9 * Math.PI, Math.toRadians(Math.min(limKnee, Math.min(limAnkle, LimbKinematics.PITCH_MAX))));
 	}
 
 	/**
@@ -167,6 +357,9 @@ public final class LimbLeg {
 		if (!threeLink() || !(h > 0.0)) {
 			return 0.0;
 		}
+		if (arch()) {
+			return archOut(h);   // R3e
+		}
 		double k = Math.toRadians(KNEE_STAND);
 		double d2 = l1 * l1 + l2 * l2 + 2.0 * l1 * l2 * Math.cos(k), down = h - l3;
 		return down > 0.0 && d2 > down * down ? Math.sqrt(d2 - down * down) : 0.0;
@@ -183,6 +376,9 @@ public final class LimbLeg {
 	 * straight down (1: standing, walking - the foot link as near upright as the joint limits let it).
 	 */
 	public double[] joints(double x, double y, double upright) {
+		if (arch()) {
+			return archJoints(x, y);
+		}
 		if (threeLink()) {
 			double[] eq = joints3(x, y);
 			// near straight the posture gives way: an upright foot link off the shank's line straightens hip-to-ankle first
@@ -193,9 +389,8 @@ public final class LimbLeg {
 		}
 		double[] a = LimbGait.ik(x, y, l1, l2);
 		double hipAbs = Math.toRadians(a[0]), knee = Math.toRadians(a[1]);
-		double lim = LimbKinematics.PITCH_MAX;
-		return new double[] {LimbKinematics.clamp(Math.toDegrees(hipAbs - rest1), lim),
-				LimbKinematics.clamp(Math.toDegrees(knee + rest1 - rest2), lim)};
+		return new double[] {LimbKinematics.clamp(Math.toDegrees(hipAbs - rest1), limHip),
+				LimbKinematics.clamp(Math.toDegrees(knee + rest1 - rest2), limKnee)};
 	}
 
 	/**
@@ -222,9 +417,8 @@ public final class LimbLeg {
 		double k = 0.5 * (lo + hi);
 		double[] e = end3(k);
 		double theta = Math.atan2(y, x) - Math.atan2(e[1], e[0]) - rest1;
-		double lim = LimbKinematics.PITCH_MAX;
-		return new double[] {LimbKinematics.clamp(Math.toDegrees(theta), lim), LimbKinematics.clamp(Math.toDegrees(k), lim),
-				LimbKinematics.clamp(Math.toDegrees(k), lim)};
+		return new double[] {LimbKinematics.clamp(Math.toDegrees(theta), limHip), LimbKinematics.clamp(Math.toDegrees(k), limKnee),
+				LimbKinematics.clamp(Math.toDegrees(k), limAnkle)};
 	}
 
 	/**
@@ -272,19 +466,57 @@ public final class LimbLeg {
 	 * where that cannot reach or a joint would pass its limit.
 	 */
 	private double[] upright3(double x, double y, double tilt, double bend) {
+		return upright3(x, y, tilt, bend, 0.0);
+	}
+
+	/** As above, the knee bent at least {@code minBend} (radians, its angle off the thigh's line); null where it would not be. */
+	private double[] upright3(double x, double y, double tilt, double bend, double minBend) {
 		double phi = tilt - 0.5 * Math.PI, ax = x - l3 * Math.cos(phi), ay = y - l3 * Math.sin(phi);
 		double c = (ax * ax + ay * ay - l1 * l1 - l2 * l2) / (2.0 * l1 * l2);
 		if (!(c >= -1.0 && c <= 1.0)) {
 			return null;
 		}
 		double beta = bend * Math.acos(c);
+		if (Math.abs(beta) < minBend) {
+			return null;
+		}
 		double a1 = Math.atan2(ay, ax) - Math.atan2(l2 * Math.sin(beta), l1 + l2 * Math.cos(beta));
 		double hip = wrap(a1 - rest1), knee = wrap(beta - (rest2 - rest1)), ankle = wrap(phi - rest3 - hip - knee);
-		double lim = Math.toRadians(LimbKinematics.PITCH_MAX);
-		if (Math.abs(hip) > lim || Math.abs(knee) > lim || Math.abs(ankle) > lim) {
+		if (Math.abs(hip) > Math.toRadians(limHip) || Math.abs(knee) > Math.toRadians(limKnee) || Math.abs(ankle) > Math.toRadians(limAnkle)) {
 			return null;
 		}
 		return new double[] {Math.toDegrees(hip), Math.toDegrees(knee), Math.toDegrees(ankle)};
+	}
+
+	/**
+	 * R3e: {hip, knee, ankle} of an arched leg putting the foot at (x, y) ({@link #archFamily}: hip-to-ankle and the long
+	 * foot link a two-link leg, its knee - the ankle - up and out; the real knee as bent as it stands while it can).
+	 * Offline: the foot link held at {@link #ARCH_TILT} moved the ankle as far as the foot, the 2-block hip-knee turning 63°
+	 * and 62° a 2-block stride (a 1 m/s trot planned at 0.8, a 3 m/s one tipped 23°); this way the joints move like a
+	 * plain two-link leg's (the plan's worst 3.3°/tick at a 3 s cycle, not 9-22). Past what the posture reaches (the
+	 * ankle's ±150° closing over a foot high under the hip, the knee straight at full stretch): the foot as far toward
+	 * (x, y) as it does, from where it stands (continuous; offline, falling back to knee and ankle bent alike jumped the
+	 * joints 116° and put the foot a block off). Not even standing: knee and ankle bent alike.
+	 */
+	private double[] archJoints(double x, double y) {
+		double[] q = archFamily(x, y);
+		if (q != null) {
+			return q;
+		}
+		double h0 = archStand(), sx = archOut(h0), sy = -h0;
+		if (archFamily(sx, sy) == null) {
+			return joints3(x, y);
+		}
+		double good = 0.0, bad = 1.0;
+		for (int j = 0; j < 20; j++) {
+			double mid = 0.5 * (good + bad);
+			if (archFamily(sx + mid * (x - sx), sy + mid * (y - sy)) != null) {
+				good = mid;
+			} else {
+				bad = mid;
+			}
+		}
+		return archFamily(sx + good * (x - sx), sy + good * (y - sy));
 	}
 
 	/** An angle (radians) in (−π, π]. */

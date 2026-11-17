@@ -1,0 +1,4 @@
+package com.yourname.radaraddon.vehicle.wheel;
+import net.minecraft.world.level.block.state.BlockState;
+/** TEST STAND-IN: no wheel blocks in the test. */
+public final class WheelArmor { private WheelArmor() {} public static boolean isWheelBlock(BlockState s) { return false; } }

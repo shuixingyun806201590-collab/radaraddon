@@ -222,6 +222,16 @@ public final class VsPhysics {
       Vec3 v = ship == null ? null : VS2ReflectionHelper.getShipVelocity(ship);
       return v == null ? Vec3.ZERO : v;
    }
+   /**
+    * LIMB-3 R3d: the ship's centre of mass as a shipyard point (a block's centre at its position + 0.5); null when unknown.
+    * VS's inertia data counts a block's integer position as its centre (the transform's positionInShip is that + 0.5, as
+    * ReleasePortImpl#setShipPose): real client, a symmetric hexapod's mass read 0.49 off its middle across.
+    */
+   @Nullable
+   public static Vec3 centerOfMassInShip(@Nullable Object ship) {
+      Vec3 raw = ship == null ? null : VS2ShipOps.centerOfMassInShip(ship);
+      return raw == null ? null : raw.add(0.5, 0.5, 0.5);
+   }
    /** Angular velocity (world, rad/s); ZERO when unknown. */
    public static Vec3 angularVelocity(@Nullable Object ship) {
       Vec3 w = ship == null ? null : VS2ReflectionHelper.getShipOmega(ship);

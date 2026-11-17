@@ -2717,6 +2717,7 @@
   "block.radaraddon.limb_joint_2": "Limb Joint 2x2",
   "block.radaraddon.limb_joint_3": "Limb Joint 3x3",
   "block.radaraddon.limb_joint_5": "Limb Joint 5x5",
+  "block.radaraddon.limb_joint_wide": "Wide-Angle Limb Joint",
   "message.radaraddon.limb_base.broken_hinge": "The limb joint at %s is incomplete: break it and place it again",
   "message.radaraddon.limb_base.joint_off_line": "A limb joint at %s is beside the limb's line: every joint must sit on the line straight out of the base",
   "message.radaraddon.limb_base.too_many_blocks": "The limb has too many blocks: at most %s",
@@ -2779,5 +2780,10 @@
   "para.radaraddon.spawn_full": "At most %2$s loaded paratroopers on the server",
   "para.radaraddon.spawned": "Spawned %s paratroopers",
   "para.radaraddon.unboarding": "Paratroopers getting off: %s",
-  "para.radaraddon.cleared": "Removed %s of your paratroopers"
+  "para.radaraddon.cleared": "Removed %s of your paratroopers",
+  "subtitles.radaraddon.hit_ricochet": "Round ricochets",
+  "subtitles.radaraddon.hit_penetrate": "Armour penetrated",
+  "subtitles.radaraddon.hit_nonpen": "Round strikes armour",
+  "subtitles.radaraddon.hit_surface": "Round impacts",
+  "subtitles.radaraddon.hit_flyby": "Round flies past"
 }

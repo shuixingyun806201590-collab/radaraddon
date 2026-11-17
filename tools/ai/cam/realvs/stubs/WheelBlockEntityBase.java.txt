@@ -1,0 +1,13 @@
+package com.yourname.radaraddon.vehicle.wheel;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockState;
+
+/** CAM-1 bench stand-in for the wheel base class (the real one is a Create kinetic block entity). */
+public abstract class WheelBlockEntityBase extends BlockEntity {
+    protected WheelBlockEntityBase(BlockEntityType<?> type, BlockPos pos, BlockState state) {
+        super(type, pos, state);
+    }
+}

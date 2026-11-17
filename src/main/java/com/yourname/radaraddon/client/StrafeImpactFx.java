@@ -63,7 +63,8 @@ public final class StrafeImpactFx {
         int color = state.getMapColor(client, BlockPos.containing(at)).col;
         if (color == 0) color = 0x827865;
         add(client, at, direction.scale(-1).normalize(), color, state.is(METAL), false);
-        (deflect ? hit.deflectSound() : hit.impactSound()).playSound(level, x, y, z, dx, dy, dz, projectile);
+        // SFX-HIT-1 M1: this replays CBC's own hit sound after cancelling playEffect, so it asks the same mute as the CBC mixins
+        if (!HitSfxClient.muteFor(id.getNamespace())) (deflect ? hit.deflectSound() : hit.impactSound()).playSound(level, x, y, z, dx, dy, dz, projectile);
         return true;
     }
 

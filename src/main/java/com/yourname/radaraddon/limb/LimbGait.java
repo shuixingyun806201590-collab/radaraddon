@@ -100,6 +100,20 @@ public final class LimbGait {
 		return pattern == CRAWL ? 0.8 : 0.65;
 	}
 
+	/** R3d: the number of turns in a crawl's cycle on {@code legs} legs lifting {@code together} at a time (LimbSupport#together). */
+	public static int waveTurns(int legs, int together) {
+		int k = Math.max(1, together);
+		return (Math.max(1, legs) + k - 1) / k;
+	}
+
+	/**
+	 * R3d: a crawl's duty on {@code legs} legs lifting {@code together} at a time - each turn's legs up for 0.8 of the turn:
+	 * 1 − 0.8 / turns (four legs: {@link #duty(int)}'s 0.8; six one at a time 0.87, in mirror pairs 0.73; eight in pairs 0.8).
+	 */
+	public static double waveDuty(int legs, int together) {
+		return legs <= 4 ? duty(CRAWL) : 1.0 - 0.8 / waveTurns(legs, together);
+	}
+
 	/**
 	 * R1: the trot's duty by speed - {@link #duty(int)} (0.65) up to {@link #Q_SLOW} legs per second, down to
 	 * {@link #DUTY_FAST} from {@link #Q_FAST} on (a flying trot: only the diagonal pair down, the swing gets half the cycle,
@@ -137,7 +151,7 @@ public final class LimbGait {
 
 	/** R3b: the servo speed (deg/s) of a walking leg {@code leg} long in gait {@code g}: {@link #WALK_SPEED}, a sprint's faster. */
 	public static double walkSpeed(LimbGaitParams g, LimbLeg leg) {
-		return LimbJoints.servoSpeed(leg == null ? 0.0 : sprint(g.speed, leg.length()));
+		return LimbJoints.servoSpeed(leg == null ? 0.0 : sprint(g.speed, leg.size()));
 	}
 
 	/** Phase offset of a leg: {@code front} = ahead of the legs' middle, {@code right} = right of it. */
@@ -315,6 +329,9 @@ public final class LimbGait {
 		f[0] *= g.dir < 0 ? -1.0 : 1.0;
 		// R3: the foot out from under the hip (every pattern), the foot link's posture going from the stand's to the walk's over the ramp
 		f[0] += Double.isFinite(g.out) ? g.out : 0.0;
+		double[] turned = turnAbout(f[0], Double.isFinite(g.out) ? g.out : 0.0, walking ? LimbKinematics.clamp(g.yaw * ramp, LimbKinematics.YAW_MAX) : 0.0,
+				TURN_OUT_FREE * leg.size());
+		f[0] = turned[0];
 		// never quite straight: a target past REACH_TARGET of the leg comes in along its line from the hip (the knee turns
 		// fastest as the leg straightens - offline a foot out from under the hip stood at 5.7 of a 6 leg, the knee jumping 0 to 56°)
 		double d = Math.hypot(f[0], f[1]), dMax = REACH_TARGET * leg.length();
@@ -326,7 +343,7 @@ public final class LimbGait {
 		double[] a = leg.joints(f[0], f[1], tucked(posture(g, walking, ramp), swing, g.lift * ramp, g.liftPower));
 		double[] out = new double[2 * Math.max(1, joints)];
 		out[0] = a[0];
-		out[1] = walking ? LimbKinematics.clamp(g.yaw * ramp, LimbKinematics.YAW_MAX) : 0.0;
+		out[1] = turned[1];
 		if (joints > 1) {
 			out[2] = a[1];
 		}
@@ -334,6 +351,34 @@ public final class LimbGait {
 			out[4] = a[2];
 		}
 		return out;
+	}
+
+	/**
+	 * R3e: {the foot's place along the leg (blocks from the hip), hip yaw (degrees)} for a foot {@code x} along its leg
+	 * that stands {@code out} from under the hip, walking along a path turned {@code yaw} (LimbGaitParams#yaw): the leg
+	 * turns about its hip with the foot up to {@code free} out (every walker before R3e: its feet at most 0.6 of a 6-block
+	 * leg out, a tenth of its size), the path running through the rest of how far it stands out - the hip yaw then
+	 * follows the foot along it, within {@link LimbKinematics#YAW_MAX}. Turning the leg about its hip as a whole swung
+	 * every foot standing out sideways by out·sin(yaw), all to the same side - the trot's diagonals off the centre of
+	 * mass (offline an arched 2/3/5 leg's feet 1.9 out: rolled over in a 5°/s turn; three-link legs 2.3 out the same; the
+	 * whole of out turned about the foot: the octopod's tight turn 66° of 80, the forest 25.5° - the old legs keep theirs).
+	 * A foot coming in toward the hip's line turns back to the hip's way (from three quarters of {@code out} in to a
+	 * quarter: the hip cannot put a foot beside it).
+	 */
+	public static double[] turnAbout(double x, double out, double yaw, double free) {
+		double far = out - Math.max(0.0, free);
+		if (!(far > 0.0) || yaw == 0.0) {
+			return new double[] {x, yaw};
+		}
+		double s = x - far, a = Math.toRadians(yaw), px = far + s * Math.cos(a), py = s * Math.sin(a);
+		double w = Math.max(0.0, Math.min(1.0, (px / out - 0.25) / 0.5));
+		if (!(w > 0.0)) {
+			return new double[] {x, yaw};
+		}
+		double yawAbout = LimbKinematics.clamp(Math.toDegrees(Math.atan2(py, px)), LimbKinematics.YAW_MAX);
+		// along the leg turned that way: the foot's place projected on it (the yaw's clamp leaves the rest to slip, as ever)
+		double b = Math.toRadians(yawAbout), xAbout = px * Math.cos(b) + py * Math.sin(b);
+		return new double[] {w * xAbout + (1.0 - w) * x, w * yawAbout + (1.0 - w) * yaw};
 	}
 
 	/**
@@ -346,6 +391,8 @@ public final class LimbGait {
 
 	/** R3: the farthest a foot target lies from the hip (share of the leg's length). */
 	public static final double REACH_TARGET = 0.97;
+	/** R3e: how far out of its size a foot may stand and still turn with its hip (LimbGait#turnAbout). */
+	public static final double TURN_OUT_FREE = 0.11;
 
 	/** R3: the foot link's posture this tick (LimbLeg#joints): the stand's, going to the walk's over the ramp. */
 	public static double posture(LimbGaitParams g, boolean walking, double ramp) {

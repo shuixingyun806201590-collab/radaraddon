@@ -1,0 +1,51 @@
+# LIMB-4 步行机外观模型与受伤损毁（辅助会话；控制归 LIMB-3）
+
+> 给执行者：这张卡就是你的提示词。第 3 段的分工与接口已定；第 4 段验收由卡头审查者逐条核对，不许删改。
+
+- 状态：草稿（待执行会话开工）
+- 来源：用户 11-17 原话：“那就尝试额外做一个关节方块 其次就是你再开一个复制会话 这个会话会辅助你制作外观模型和受伤损毁和之前的履带类似。你主要是来做步行机的控制部分”；参考图：2D 机甲游戏“百足之虫”的多足步行机（灰色桁架腿段、橙色管线、圆形关节盖、脚掌）
+- 执行：Claude Opus 5.5（用户指定的复制会话）；允许替代：无
+- 准入：能推送 GitHub；能跑容器真客户端（`tools/ai/limb/realgame/`，见其 README）；无 `libs/` → 编译证据用全源 javac 与基线比对
+- 审查：Claude Fable 5.1 / 最高（CBC / 爆炸钩子、新实体、新 NBT、新 Registry ID）；不是执行会话
+- 基线：`feat/mech-limb@` 本卡提交（见通知）｜分支名：`feat/mech-limb-art`（从 `feat/mech-limb` 开，定期 **merge** `feat/mech-limb` 进来，不 rebase；不合整合线）
+- 部署：本卡不部署
+- 相关技术卡：TK-013（部件实体）；履带损毁 [TR-4](2026-10-29-tracks-tr4.md)、[巨型履带 GT-1](2026-11-12-track-giant.md)；经验 `工作经验/INDEX.md` 里“履带 / 部件实体 / 步行机”各条
+- 不许碰：LIMB-3 控制文件（`limb/` 下 LimbLeg、LimbKinematics、LimbJoints、LimbGait*、LimbWalk*、LimbAdapt、LimbLegControl、LimbSupport、LimbPose、LimbFootContact、LimbFootSpec、LimbGround*、LimbHeading、LimbAssembler、LimbChain；`vs2/VsFootInducer`；`tools/ai/test_limb_walk.py`）；既有 Registry ID / NBT 键（只追加）；吊机（`crane/rig/*` 的吊机行为不能变）
+
+## 1 目标与玩家可见结果
+- 步行机有成套的外观：关节（1/2/3/5 铰链与 LIMB-3 新加的大角度关节 `limb_joint_wide`）、腿段（桁架梁）、脚掌、髋座（底座），风格统一（参考图：灰色桁架、橙色管线、圆形关节盖）。腿段 / 脚掌是普通装饰方块（组装后随腿一起动），玩家用它们搭腿。
+- 受伤损毁（规则沿用履带 TR-4，用户当时选的：能打坏的 = 大炮穿甲弹、机炮穿甲弹、破甲射流；修理 = 只要扳手、不耗材料；另需用户确认是否沿用）：腿的部件被打中掉血 → 受损外观（裂纹、火花、冒烟）→ 打坏：该腿不可用（`LimbDamage#usable` 为 false），被打坏处以外的腿段作为物理实体掉落（同履带被打断甩出 / 负重轮掉落）；扳手修复回满。
+- 走路中断腿：其余腿停下站住（控制会话已接好 `LimbWalk.legLost`，之后改为用剩下的腿重新规划）。
+
+## 2 已证事实
+- 腿组装后是 `CranePartEntity`（部件实体，不进 VS 碰撞），不是船上的方块；履带的命中钩子打的是船上的方块（TR-4），**部件实体能否被 CBC 炮弹命中、命中走哪条路，需执行者先查清**（反编译 / 实机），写进第 7 段再定实现。
+- 铰链模型由 `tools/ai/limb/hinge_models.py` 生成，`test_limb.py` 检查资产与生成器一致（“hinge models / blockstates / item models / loot tables are what tools/ai/limb/hinge_models.py writes”）。
+- 每条腿的状态在其底座方块实体 `LimbBaseBlockEntity`；LIMB-3 已加接口（`d9d001b29` 之后的提交）：`LimbDamage`（本卡独占，存根：永不受损）、`LimbBaseBlockEntity#damage()` / `#legUsable()`、NBT 键 `LimbDamage`（只在有损伤时写）、`LimbWalk.legs` 只取可用腿、`LimbWalk.legLost(level, pos)`。
+
+## 3 设计（分工与接口定死；外观与损毁细节由执行者出方案、用户挑）
+- 本卡独占：`limb/LimbDamage.java` 及新建的 `limb/damage/*`、新外观 / 装饰方块的类、`assets/radaraddon/{models,textures,blockstates}` 里的 limb 资产、`tools/ai/limb/hinge_models.py`（`limb_joint_wide` 的占位资产由 LIMB-3 先加，之后归本卡重做外观）、limb 的 lang 条目、损毁音效 / 粒子。
+- 可动但要最小：`LimbBaseBlockEntity`（只在需要时加命中 / 修复入口的一两个方法，标 `// LIMB-4`；状态放 `LimbDamage`）；`LimbRegistry`（只追加）；`tools/ai/limb/realgame/LimbGameTest.java.txt`（只在文件末尾加新场景 `X` 和一个分派分支）；`tools/ai/test_limb.py`（追加检查）；部件实体渲染 `crane/rig/CraneRigRenderer` 等（吊机外观不变）。
+- 打坏一条腿时：先改 `LimbDamage` 状态并同步客户端，再调用 `LimbWalk.legLost(level, basePos)`（服务端）。修好后不需要通知控制（下次 `walk` 自动包含它）。
+- 明确不做：控制 / 步态 / 物理（LIMB-3）；部署；合整合线。
+
+## 4 验收（不许删改；要改先在卡上申请）
+- 外观：给用户 2–3 套风格方案（截图 / 网页预览，像履带的 JS 预览），用户挑定后做全套；每个模型无 z-fighting（`tools/ai` 现有检查或同法），实机截图里姿态正确（组装、站立、走路中）。
+- 新方块：Registry ID 只追加；`test_limb.py` 资产一致性检查覆盖新方块；顶层类。
+- 损毁：离线单元（掉血、状态转换、修复、NBT 往返、旧档无键 = 完好）；实机场景 `X`：四足站着，一条腿被穿甲弹打坏 → `legUsable` 为 false、腿段掉落为实体、其余腿停住站稳（控制会话的 `legLost`）；扳手修好 → `walk` 再次带上它；机枪 / 爆炸 / 破片不伤（若用户沿用 TR-4 规则）。
+- 回归：`test_limb.py`、`test_limb_walk.py`（不改它，只跑）、实机全场景 A–F + W + N 全过。
+- 游戏内检查项（交整合）：打坏 / 修复 / 存档重进后状态保持；多人时客户端看到的受损外观一致。
+
+## 5 自检
+- [ ] 已推送 `feat/mech-limb-art`，提交号：
+- [ ] 全源 javac 与基线比对
+- [ ] test_limb / test_limb_walk / 实机全场景通过数
+- [ ] 协议 / 存档键 / 注册 ID 改了什么（只追加）
+- [ ] 与 `feat/mech-limb` 冲突文件
+
+## 6 结果（执行者填）
+
+## 7 风险与未知
+- 部件实体的命中路径（见第 2 段）。
+- 与 LIMB-3 同改 `LimbBaseBlockEntity` / `LimbRegistry` / 实机测试架：小改、标注、勤 merge。
+
+## 8 审查结论

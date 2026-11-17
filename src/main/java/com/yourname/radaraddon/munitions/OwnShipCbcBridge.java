@@ -30,13 +30,25 @@ public final class OwnShipCbcBridge {
 
 	/** CBC contact with {@code cell}: true = own hull, let the shell through without touching the block. */
 	public static boolean transparent(Entity projectile, BlockPos cell) {
-		if (projectile == null || cell == null || !(projectile.level() instanceof ServerLevel level) || !ours(projectile)) return false;
-		long launch = projectile.getPersistentData().getLong(BreadMissileVsSafety.NBT_LAUNCH_SHIP);
-		if (launch == 0L) return false;
-		long hit = VsPhysics.shipId(VsPhysics.shipAt(level, cell));
-		if (!OwnShipGuard.ownHull(hit, launch, 0L, BreadMissileVsSafety.launchGroup(level, launch))) return false;
+		long hit = ownHullShip(projectile, cell);
+		if (hit == 0L) return false;
 		com.yourname.radaraddon.destruction.TerminalDiag.declined(projectile, "cbc_own_hull_pass:" + hit, projectile.position());
 		return true;
+	}
+
+	/** Same test as {@link #transparent} without the diagnostic (SFX-HIT-1: no hit sound on the own hull, TK-012). */
+	public static boolean isOwnHull(Entity projectile, BlockPos cell) {
+		return ownHullShip(projectile, cell) != 0L;
+	}
+
+	/** The own ship id hit at {@code cell}, or 0. */
+	private static long ownHullShip(Entity projectile, BlockPos cell) {
+		if (projectile == null || cell == null || !(projectile.level() instanceof ServerLevel level) || !ours(projectile)) return 0L;
+		long launch = projectile.getPersistentData().getLong(BreadMissileVsSafety.NBT_LAUNCH_SHIP);
+		if (launch == 0L) return 0L;
+		long hit = VsPhysics.shipId(VsPhysics.shipAt(level, cell));
+		if (!OwnShipGuard.ownHull(hit, launch, 0L, BreadMissileVsSafety.launchGroup(level, launch))) return 0L;
+		return hit;
 	}
 
 	private static boolean ours(Entity e) {

@@ -78,7 +78,7 @@ public final class LimbGroundProbe {
 		double gNow = top(fw.x, fw.z);
 		double[] land = LimbLegControl.landing(g), lh = ctl.landingHeld(g);
 		double hLand = Double.isFinite(ctl.height) ? ctl.height : hNom, lead = Math.max(0.0, secondsLeft);
-		double[] o = LimbLegControl.outAt(g, ramp);   // R3: the foot out from under the hip (the ramp does not scale it)
+		double[] o = LimbLegControl.outAt(g, ramp, leg);   // R3: the foot out from under the hip (the ramp does not scale it)
 		Vec3 lw = toWorld(ship, hx, hy, hz, fx, fz, rx, rz, lh[0] * ramp + o[0], lh[1] * ramp + o[1], -hLand);
 		if (lw == null) {
 			clear(gr);

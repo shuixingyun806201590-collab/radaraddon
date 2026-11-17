@@ -683,10 +683,14 @@ public final class AircWorld {
 		}
 
 		double factor = AircConfig.waterWeight();
+		// (whether the pools' water levels were reckoned this tick: the lift below then takes them instead of solving them again)
+		boolean levels = false;
 		if (factor > 0 && s.water.totalWater(t) > 1.0e-3) {
 			// the water lies to the low side as the ship lies now; its weight and where its centroid is in the ship are told to the
 			// ship's own inducer, which puts them on the ship every physics step (and leaves a static ship alone)
-			AircHydro.floodWeight(t, s.water.water, pose, s.weightLevel, s.force);
+			if (s.weightEach.length != 4 * t.pools()) s.weightEach = new double[4 * t.pools()];
+			AircHydro.floodWeight(t, s.water.water, pose, s.weightLevel, s.force, s.weightEach);
+			levels = true;
 			double v = s.force.waterVol;
 			if (v > 0) s.loaded = VsPhysics.floodLoad(s.ship, DENSITY * GRAVITY * v * factor, s.force.waterMx / v + t.ox, s.force.waterMy / v + t.oy, s.force.waterMz / v + t.oz);
 		} else unload(s);
@@ -699,11 +703,12 @@ public final class AircWorld {
 				s.liftTick = tick;
 				s.liftDensity = liftDensity(s, t);
 			}
-			s.lift.of(t, s.water.water, pose);
+			// (reckoned anew only when the ship has turned, risen or sunk, or its water changed, by more than a little: see AircLift)
+			s.lift.update(t, s.water.water, pose, levels ? s.weightLevel : null, levels ? s.weightEach : null, levels ? s.force.waterVol : s.water.totalWater(t));
 			double each = s.liftDensity * DENSITY * GRAVITY, v = s.lift.vol;
 			if (v > 1.0e-6) {
 				double cx = s.lift.mx / v, cy = s.lift.my / v, cz = s.lift.mz / v;
-				s.lifted = VsPhysics.airLift(s.ship, each * v, cx + t.ox, cy + t.oy, cz + t.oz, each * s.lift.area, pose.height(cx, cy, cz) + s.seaY, each * s.lift.room);
+				s.lifted = VsPhysics.airLift(s.ship, each * v, cx + t.ox, cy + t.oy, cz + t.oz, each * s.lift.area, s.lift.height + s.seaY, each * s.lift.room);
 			} else unlift(s);
 		} else unlift(s);
 		if ((s.unsent && tick - s.sentTick >= SEND_EVERY) || tick - s.sentTick >= SEND_IDLE) send(level, s, t, m);

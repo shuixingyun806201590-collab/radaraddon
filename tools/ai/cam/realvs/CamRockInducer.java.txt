@@ -1,0 +1,46 @@
+package com.yourname.radaraddon.selftest;
+
+import org.joml.Matrix3d;
+import org.joml.Quaterniond;
+import org.joml.Quaterniondc;
+import org.joml.Vector3d;
+import org.joml.Vector3dc;
+import org.valkyrienskies.core.api.ships.PhysShip;
+import org.valkyrienskies.core.api.ships.ShipForcesInducer;
+import org.valkyrienskies.core.impl.game.ships.PhysShipImpl;
+
+/**
+ * CAM-1 test-only: a hovering hull that drives along +z and rocks like a vehicle on rough ground (roll +-4 deg at 3 Hz,
+ * pitch +-2 deg at 2.2 Hz, heave +-0.25 m at 3 Hz), stiff PD tracking on the VS physics thread. Top-level (ship attachment).
+ */
+public final class CamRockInducer implements ShipForcesInducer {
+    public volatile double holdY, speed = 3, rollDeg = 4, pitchDeg = 2, heave = 0.25;
+    public volatile int nanSkips;
+    private final long t0 = System.nanoTime();
+
+    @Override
+    public void applyForces(PhysShip ps) {
+        if (!(ps instanceof PhysShipImpl p)) return;
+        double t = (System.nanoTime() - t0) / 1e9;
+        double m = p.getInertia().getShipMass();
+        Vector3dc pos = p.getPoseVel().getPos(), v = p.getPoseVel().getVel(), w = p.getPoseVel().getOmega();
+        Quaterniondc rot = p.getPoseVel().getRot();
+        double ty = holdY + heave * Math.sin(2 * Math.PI * 3 * t);
+        double ax = -v.x() * 4, az = (speed - v.z()) * 4;
+        double ay = 10.0 + (ty - pos.y()) * 400 - v.y() * 40;
+        Vector3d f = new Vector3d(ax * m, ay * m, az * m);
+        if (f.isFinite()) p.applyInvariantForce(f); else nanSkips++;
+        double roll = Math.toRadians(rollDeg) * Math.sin(2 * Math.PI * 3 * t + 0.7), pitch = Math.toRadians(pitchDeg) * Math.sin(2 * Math.PI * 2.2 * t);
+        Quaterniond target = new Quaterniond().rotateZ(roll).rotateX(pitch);
+        Quaterniond err = new Quaterniond(target).mul(new Quaterniond(rot).conjugate());
+        if (err.w() < 0) err.scale(-1);
+        err.normalize();
+        double half = Math.acos(Math.max(-1.0, Math.min(1.0, err.w()))), sh = Math.sin(half);
+        Vector3d e = sh < 1e-9 ? new Vector3d() : new Vector3d(err.x() / sh, err.y() / sh, err.z() / sh).mul(2 * half);
+        Vector3d alpha = e.mul(400.0).sub(new Vector3d(w).mul(40.0));
+        Matrix3d r = new Matrix3d().set(rot);
+        Matrix3d iw = new Matrix3d(r).mul(new Matrix3d(p.getInertia().getMomentOfInertiaTensor())).mul(new Matrix3d(r).transpose());
+        Vector3d torque = iw.transform(alpha);
+        if (torque.isFinite()) p.applyInvariantTorque(torque); else nanSkips++;
+    }
+}

@@ -12,6 +12,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * LIMB-3 test walker, server: the legs of a ship act together. From one limb base on a VS ship: every assembled leg
@@ -48,7 +49,7 @@ public final class LimbWalk {
 					continue;
 				}
 				for (BlockEntity be : chunk.getBlockEntities().values()) {
-					if (be instanceof LimbBaseBlockEntity b && b.assembled() && b.leg() != null && box.contains(b.getBlockPos().getCenter())
+					if (be instanceof LimbBaseBlockEntity b && b.assembled() && b.leg() != null && b.legUsable() && box.contains(b.getBlockPos().getCenter())
 							&& VsPhysics.shipId(VsPhysics.shipAt(level, b.getBlockPos())) == id) {
 						out.add(b);
 					}
@@ -92,7 +93,20 @@ public final class LimbWalk {
 			}
 		}
 		VsPhysics.wake(VsPhysics.shipAt(level, pos));
-		return String.format(Locale.ROOT, "[limb] %d legs standing up (%.0f deg/s)", legs.size(), LimbGait.STAND_SPEED);
+		String tip = frame != null && frame.error == LimbWalkPlan.UNSTABLE && Double.isFinite(frame.support) && frame.support < LimbWalkPlan.STAND_MIN
+				? String.format(Locale.ROOT, " - the mass is %.1f blocks %s the feet: it may tip", Math.abs(frame.support),
+						frame.support < 0 ? "outside" : "inside the edge of") : "";
+		return String.format(Locale.ROOT, "[limb] %d legs standing up (%.0f deg/s)%s", legs.size(), LimbGait.STAND_SPEED, tip);
+	}
+
+	/** R3d: the gait a plan chose, for the chat (trot / crawl, how the legs take turns). */
+	static String gaitName(LimbWalkPlan plan) {
+		int n = plan.phase.length;
+		if (plan.alternating) {
+			return n == 4 ? "trot" : String.format(Locale.ROOT, "trot (%d + %d legs by turns)", plan.groupSize, n - plan.groupSize);
+		}
+		String crawl = plan.groupSize >= 2 ? "crawl (pairs across)" : "crawl (one leg at a time)";
+		return plan.fellBack ? crawl + " - no two groups hold the body up in turn" : crawl;
 	}
 
 	/** Every leg walks {@code pattern} at {@code speed} m/s toward where the base at {@code pos} faces. */
@@ -121,6 +135,11 @@ public final class LimbWalk {
 				case LimbWalkPlan.MIDDLE_LEG -> "[limb] leg at " + legs.get(plan.errorLeg).getBlockPos().toShortString()
 						+ " is on a centre line: walking needs legs clearly front / back and left / right";
 				case LimbWalkPlan.CORNERS -> "[limb] walking needs a leg at each corner (front left, front right, back left, back right)";
+				case LimbWalkPlan.FEW_LEGS -> "[limb] " + legs.size() + " legs: walking needs at least four (two or three: not yet)";
+				case LimbWalkPlan.UNSTABLE -> Double.isFinite(plan.support) && plan.support < LimbWalkPlan.STAND_MIN
+						? String.format(Locale.ROOT, "[limb] the body's mass is %.1f blocks %s its feet: put legs around it", Math.abs(plan.support),
+								plan.support < 0 ? "outside" : "inside the edge of")
+						: "[limb] no order of lifting the legs keeps the body over its feet: spread the legs around the body";
 				default -> "[limb] no legs";
 			};
 		}
@@ -150,7 +169,7 @@ public final class LimbWalk {
 		}
 		VsPhysics.wake(VsPhysics.shipAt(level, pos));
 		return String.format(Locale.ROOT, "[limb] %d legs: %s at %.2f m/s (cycle %.2f s, stride %.2f, duty %.2f) in %.1f s", legs.size(),
-				pattern == LimbGait.CRAWL ? "crawl" : "trot", plan.speed, plan.cycleTicks / 20.0, plan.stride, plan.duty, delay / 20.0);
+				gaitName(plan), plan.speed, plan.cycleTicks / 20.0, plan.stride, plan.duty, delay / 20.0);
 	}
 
 	/**
@@ -185,6 +204,20 @@ public final class LimbWalk {
 			}
 		}
 		return legs.isEmpty() ? none(level, pos) : "[limb] " + n + " legs stopping";
+	}
+
+	/**
+	 * LIMB-4 calls this (server) after the leg whose base is at {@code pos} became unusable (LimbDamage#usable): the walk's
+	 * other legs stop and stand on what is left (re-planning the walk on the rest: LIMB-3 R3e). A leg left standing or lying
+	 * changes nothing.
+	 */
+	public static String legLost(ServerLevel level, BlockPos pos) {
+		List<LimbBaseBlockEntity> legs = legs(level, pos);
+		boolean walking = false;
+		for (LimbBaseBlockEntity b : legs) {
+			walking |= b.walking();
+		}
+		return walking ? stop(level, legs.get(0).getBlockPos()) : "[limb] " + legs.size() + " legs left";
 	}
 
 	/** Every leg's joints back to 0; the feet come off when there (the body goes down on its belly). */
@@ -261,7 +294,7 @@ public final class LimbWalk {
 			}
 			double h = b.heightNow();
 			lo = Math.max(lo, LimbAdapt.hMin(l) + LimbPose.CROUCH_MARGIN - h);
-			hi = Math.min(hi, LimbAdapt.REACH * l.length() - h);
+			hi = Math.min(hi, LimbAdapt.reachMax(l) - h);
 		}
 		double[] p = LimbPose.jumpPlanOf(LimbPose.jumpPlan(rise, lo, hi));
 		if (p == null) {
@@ -320,7 +353,10 @@ public final class LimbWalk {
 			hips[i] = new double[] {p.getX() + leg.hip[0], p.getY() + leg.hip[1], p.getZ() + leg.hip[2]};
 			geometry[i] = leg;
 		}
-		return LimbWalkPlan.of(pattern, speed, walkFacing, facing, hips, geometry);
+		// R3d: the gait's support around the ship's own centre of mass (shipyard; unknown: the hips' centroid)
+		Vec3 com = legs.isEmpty() || !(legs.get(0).getLevel() instanceof ServerLevel sl) ? null
+				: VsPhysics.centerOfMassInShip(VsPhysics.shipAt(sl, legs.get(0).getBlockPos()));
+		return LimbWalkPlan.of(pattern, speed, walkFacing, facing, hips, geometry, com == null ? null : new double[] {com.x, com.z});
 	}
 
 	private static String none(ServerLevel level, BlockPos pos) {

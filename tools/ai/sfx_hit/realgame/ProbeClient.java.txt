@@ -1,0 +1,49 @@
+package sfxprobe;
+import java.util.*;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.client.event.sound.PlaySoundEvent;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.TickEvent;
+import rbasamoyai.createbigcannons.munitions.AbstractCannonProjectile;
+public final class ProbeClient {
+  private ProbeClient() {}
+  static int quitIn = -1;
+  static final Set<Integer> flown = new HashSet<>();
+  public static void init() {
+    MinecraftForge.EVENT_BUS.addListener(ProbeClient::onSound);
+    MinecraftForge.EVENT_BUS.addListener(ProbeClient::onTick);
+  }
+  static void onSound(PlaySoundEvent e) {
+    if (e.getSound() == null) return;
+    String loc = e.getSound().getLocation().toString();
+    if (loc.startsWith("minecraft:ambient") || loc.startsWith("minecraft:music") || loc.contains("step")) return;
+    Vec3 cam = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+    double d = cam.distanceTo(new Vec3(e.getSound().getX(), e.getSound().getY(), e.getSound().getZ()));
+    ProbeLog.count("C SOUND " + loc);
+    ProbeLog.line(String.format(Locale.ROOT, "SOUND %s at=%.1f,%.1f,%.1f dist=%.1f", loc, e.getSound().getX(), e.getSound().getY(), e.getSound().getZ(), d));
+  }
+  static void onTick(TickEvent.ClientTickEvent e) {
+    if (e.phase != TickEvent.Phase.END) return;
+    Minecraft mc = Minecraft.getInstance();
+    if (mc.level == null) return;
+    Vec3 c = mc.gameRenderer.getMainCamera().getPosition();
+    // prototype of the planned client flyby rule: closest approach of this tick's segment to the camera
+    for (Entity en : mc.level.entitiesForRendering()) {
+      if (!(en instanceof AbstractCannonProjectile)) continue;
+      Vec3 a = new Vec3(en.xo, en.yo, en.zo), b = en.position(), ab = b.subtract(a);
+      double len2 = ab.lengthSqr();
+      if (len2 < 1e-6) continue;
+      double tt = c.subtract(a).dot(ab) / len2;
+      if (tt <= 0 || tt > 1) continue;
+      double d = a.add(ab.scale(tt)).distanceTo(c);
+      if (d < 64 && flown.add(en.getId())) {
+        ProbeLog.count("C FLYBY_CANDIDATE");
+        ProbeLog.line(String.format(Locale.ROOT, "FLYBY type=%s id=%d speed=%.2f closest=%.2f", en.getType().toShortString(), en.getId(), Math.sqrt(len2), d));
+      }
+    }
+    if (ProbeMod.done && quitIn < 0) quitIn = 40;
+    if (quitIn > 0 && --quitIn == 0) { ProbeLog.line("client quitting"); mc.stop(); }
+  }
+}
