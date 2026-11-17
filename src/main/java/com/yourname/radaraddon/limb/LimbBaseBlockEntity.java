@@ -94,6 +94,8 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 	private final List<UUID> parts = new ArrayList<>();
 	private int[][] hinges = new int[0][];
 	private boolean assembled;
+	/** LIMB-4: the leg's damage state ({@link LimbDamage#NBT}, add-only; the art / damage session's class). */
+	private final LimbDamage damage = new LimbDamage();
 	@Nullable
 	private CraneRigServo servo;
 	@Nullable
@@ -162,6 +164,16 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 
 	public boolean assembled() {
 		return assembled;
+	}
+
+	/** LIMB-4: this leg's damage state (the art / damage session's; LimbDamage). */
+	public LimbDamage damage() {
+		return damage;
+	}
+
+	/** LIMB-4: whether the walk may use this leg (not destroyed / disabled). */
+	public boolean legUsable() {
+		return damage.usable();
 	}
 
 	public int jointCount() {
@@ -947,6 +959,12 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 			}
 			compound.put(NBT_JOINTS, l);
 		}
+		// LIMB-4: the damage state (left out while undamaged)
+		CompoundTag dmg = new CompoundTag();
+		damage.write(dmg);
+		if (!dmg.isEmpty()) {
+			compound.put(LimbDamage.NBT, dmg);
+		}
 		if (!clientPacket) {
 			compound.putIntArray(NBT_REDSTONE, redstone);
 		}
@@ -1028,6 +1046,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		}
 		hinges = hs.toArray(new int[0][]);
 		assembled = compound.getBoolean(NBT_ASSEMBLED) && !parts.isEmpty();
+		damage.read(compound.contains(LimbDamage.NBT, Tag.TAG_COMPOUND) ? compound.getCompound(LimbDamage.NBT) : new CompoundTag());
 		bound.keySet().removeIf(id -> !parts.contains(id));
 		if (!clientPacket && compound.contains(NBT_REDSTONE, Tag.TAG_INT_ARRAY)) {
 			int[] r = compound.getIntArray(NBT_REDSTONE);

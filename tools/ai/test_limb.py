@@ -745,6 +745,11 @@ def main():
           "R3d LimbWalkPlan: any four or more legs - two groups by turns when they hold the body, else a crawl (mirror pairs or one at a time)")
     fi4 = rd("vs2/VsFootInducer.java")
     check("LimbFootContact.gains(mass, Math.max(1, n - 1))" in fi4, "R3d foot contact gains by the legs on the ground (n - 1), as the offline walker")
+    be4 = rd("limb/LimbBaseBlockEntity.java")
+    check("b.legUsable()" in lw3 and "public static String legLost(ServerLevel level, BlockPos pos)" in lw3
+          and "public boolean legUsable()" in be4 and "damage.write(dmg);" in be4 and "damage.read(compound.contains(LimbDamage.NBT" in be4
+          and 'NBT = "LimbDamage"' in rd("limb/LimbDamage.java"),
+          "LIMB-4 interface: the leg's damage state (LimbDamage, add-only key LimbDamage), the walk takes usable legs only, a lost leg stops the rest")
     # top-level types only
     for f in sorted((J / "limb").glob("*.java")) + [J / "crane/rig/CranePartOwner.java"]:
         body = re.sub(r"//.*|/\*.*?\*/|\"(?:\\.|[^\"])*\"", "", f.read_text(encoding="utf-8"), flags=re.S)
