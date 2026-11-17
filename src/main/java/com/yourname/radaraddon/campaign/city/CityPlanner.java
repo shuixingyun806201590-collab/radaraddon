@@ -6905,13 +6905,18 @@ public final class CityPlanner {
                 // town a facade colour short). Not by leaving the sample empty and waiting: the coast's stop fits nowhere, its main
                 // street stood empty over the stop's stretch and every house after it changed
                 int stopShifts = forced != null && main && !infill && !landmarksOnly && p.version >= 51 && !p.mut(CityParams.MUT_NARROW_STREETS) && forced.contains(":tram_stop") ? STOP_SHIFTS : 0;
-                for (int attempt = 0; attempt < (landmarksOnly ? 1 : (infill || navyStreet ? 8 : 3) + (forced != null ? 1 + stopShifts : 0)) && rect == null; attempt++) {   // a landmark's try is extra; the base's buildings differ much in size
-                boolean isForced = forced != null && attempt <= stopShifts;
-                type = isForced ? forced : pickHouse(main || grand, nearCentre, centre >= 0 && Math.abs(i - centre) < plazaReach() + 12, harbour);
+                // CITY-46 (v51): where the naval base's building is due, every kind it has not built yet is tried (the picked one
+                // first) before a house takes the ground: one random kind a sample left the coast town's base with two kinds or four
+                // as the houses before it fell (CITY-19 asks three)
+                List<String> navyTry = forced != null && !landmarksOnly && p.version >= 51 && !p.mut(CityParams.MUT_NARROW_STREETS) && "navy".equals(CityHouses.template(forced).kind) ? navyTries(forced) : null;
+                int forcedTries = navyTry != null ? navyTry.size() : 1 + stopShifts;
+                for (int attempt = 0; attempt < (landmarksOnly ? 1 : (infill || navyStreet ? 8 : 3) + (forced != null ? forcedTries : 0)) && rect == null; attempt++) {   // a landmark's try is extra; the base's buildings differ much in size
+                boolean isForced = forced != null && attempt < forcedTries;
+                type = isForced ? (navyTry != null ? navyTry.get(attempt) : forced) : pickHouse(main || grand, nearCentre, centre >= 0 && Math.abs(i - centre) < plazaReach() + 12, harbour);
                 if (p.mut(CityParams.MUT_MONOTONE) && prevType != null && forced == null) type = prevType;
                 else for (int re = 0; re < 3 && (type.equals(prevType) || onStreet.contains(type)) && !isForced; re++) type = pickHouse(main || grand, nearCentre, centre >= 0 && Math.abs(i - centre) < plazaReach() + 12, harbour);
                 w = CityHouses.width(type);
-                ci = i + (isForced ? 2 * attempt : 0) + (along ? (int) Math.round((w / 2) / f0) : w / 2);   // its centre: lots of different widths meet edge to edge
+                ci = i + (isForced && stopShifts > 0 ? 2 * attempt : 0) + (along ? (int) Math.round((w / 2) / f0) : w / 2);   // its centre: lots of different widths meet edge to edge
                 if (ci >= st.n() - 6) { if (isForced && attempt > 0) continue; overflow = attempt == 0 && !infill; if (infill) continue; break; }
                 double nx = -st.dz[ci] * s, nz = st.dx[ci] * s;
                 facing = facing(nx, nz);
@@ -7026,6 +7031,17 @@ public final class CityPlanner {
             }
             if (met) for (long c : way) pave(c, lev);
         }
+    }
+
+    /** CITY-46: the naval base's building picked (first), then every other kind it has not built yet, in their templates' order. */
+    private List<String> navyTries(String picked) {
+        List<String> out = new ArrayList<>();
+        out.add(picked);
+        for (CityTemplates.Template t : CityTemplates.kind("navy")) {
+            String type = "rt:" + t.index + ":" + t.name;
+            if (!navyUsed.contains(t.name) && !type.equals(picked)) out.add(type);
+        }
+        return out;
     }
 
     /** CITY-46: how many times a tram stop that did not fit tries again 2 further on before a house takes its sample. */
