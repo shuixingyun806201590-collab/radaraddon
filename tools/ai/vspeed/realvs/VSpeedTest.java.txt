@@ -68,6 +68,13 @@ public final class VSpeedTest {
 	static final TicketType<ChunkPos> LEAD = TicketType.create("vspeed_lead", Comparator.comparingLong(ChunkPos::toLong), 40);
 	static final double LEAD_S = Double.parseDouble(System.getProperty("vspeed.lead", "0"));
 	static final int LEAD_W = Integer.getInteger("vspeed.leadW", 1);
+	/**
+	 * Ticket radius of each lane chunk. VS 2.3 MixinServerLevel.postTick only takes a chunk into physics when its
+	 * ChunkHolder.getTickingChunkFuture() (SRG m_140026_) is done: ticket level <= 32, i.e. a region ticket of radius >= 1.
+	 * Radius 0 (level 33) makes the chunk FULL but never part of VS physics (pass-2 run p1-ship250-lead2: 18.5 chunks FULL
+	 * ahead, 1.6 known to VS, no gain).
+	 */
+	static final int LEAD_R = Integer.getInteger("vspeed.leadR", 1);
 	private static long tickNo;
 
 	private static PrintWriter log;
@@ -133,8 +140,8 @@ public final class VSpeedTest {
 		if (t0Wall < 0) {
 			t0Wall = now;
 			secStart = now;
-			say(String.format(Locale.ROOT, "start mode %s speed %.0f leg %d s hold %d s extra %d vd %d alt %.0f size %s lead %.1f s w %d gov %s bake %d vs %s", MODE, SPEED, LEG, HOLD, EXTRA, VD,
-					ALT, System.getProperty("vspeed.size", "5x3x3"), LEAD_S, LEAD_W, GOV, BAKE_TICKS, ModList.get().isLoaded("valkyrienskies")));
+			say(String.format(Locale.ROOT, "start mode %s speed %.0f leg %d s hold %d s extra %d vd %d alt %.0f size %s lead %.1f s w %d r %d gov %s bake %d vs %s", MODE, SPEED, LEG, HOLD, EXTRA, VD,
+					ALT, System.getProperty("vspeed.size", "5x3x3"), LEAD_S, LEAD_W, LEAD_R, GOV, BAKE_TICKS, ModList.get().isLoaded("valkyrienskies")));
 		}
 		ticksThisSec++;
 		tickSumNs += dur;
@@ -261,7 +268,7 @@ public final class VSpeedTest {
 				for (int l = -LEAD_W; l <= LEAD_W; l++) {
 					double x = s[0] + hx * 16 * k - hz * 16 * l, z = s[1] + hz * 16 * k + hx * 16 * l;
 					ChunkPos cp = new ChunkPos(((int) Math.floor(x)) >> 4, ((int) Math.floor(z)) >> 4);
-					level.getChunkSource().addRegionTicket(LEAD, cp, 0, cp);
+					level.getChunkSource().addRegionTicket(LEAD, cp, LEAD_R, cp);
 					added++;
 				}
 			}
@@ -276,14 +283,19 @@ public final class VSpeedTest {
 	static final int BAKE_TICKS = Integer.getInteger("vspeed.bake", 10);
 	private static final it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap FIRST_KNOWN = new it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap();
 
-	/** Lane readiness for ship i: FULL, known to VS, and known for at least BAKE_TICKS (VS bakes it on its own threads after that). */
+	/**
+	 * Lane readiness for ship i: FULL, known to VS, and known for at least BAKE_TICKS (VS bakes it on its own threads after that).
+	 * Every lane chunk is aged every tick (pass 4 bug: aging only up to the first unready chunk let the horizon creep one chunk per
+	 * BAKE_TICKS, capping the ship at ~10 m/s with 19 chunks ready ahead).
+	 */
 	private static void govern(ServerLevel level, double sign) {
 		long now = level.getGameTime();
+		int kMax = Math.min(64, (int) Math.ceil(SPEED * 3.0 / 16.0) + 2);
 		for (int i = 0; i < sources.size(); i++) {
 			double[] s = sources.get(i);
 			double hx = s[2] * sign, hz = s[3] * sign;
 			double sEnd = Double.NaN;
-			for (int k = 0; k <= 64 && Double.isNaN(sEnd); k++) {
+			for (int k = 0; k <= kMax; k++) {
 				for (int l = -LEAD_W; l <= LEAD_W; l++) {
 					double x = s[0] + hx * 16 * k - hz * 16 * l, z = s[1] + hz * 16 * k + hx * 16 * l;
 					int cx = ((int) Math.floor(x)) >> 4, cz = ((int) Math.floor(z)) >> 4;
@@ -293,11 +305,10 @@ public final class VSpeedTest {
 						if (!FIRST_KNOWN.containsKey(key)) FIRST_KNOWN.put(key, now);
 						ready = now - FIRST_KNOWN.get(key) >= BAKE_TICKS;
 					} else FIRST_KNOWN.remove(key);
-					if (!ready) {
+					if (!ready && Double.isNaN(sEnd)) {
 						// the near edge of this chunk, along the heading (headings are axis-aligned in the bench)
 						double edge = hx > 0.5 ? cx * 16 : hx < -0.5 ? (cx + 1) * 16 : hz > 0.5 ? cz * 16 : (cz + 1) * 16;
 						sEnd = (Math.abs(hx) > 0.5 ? hx : hz) * edge;
-						break;
 					}
 				}
 			}

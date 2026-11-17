@@ -19,7 +19,7 @@
 
 ### 2.1 谁在请求区块（VS 2.3.0-beta.10 反编译，CFR 0.152）
 1. VS 不给世界地形挂票。`org.valkyrienskies.mod.common.world.ChunkManagement.tickChunkLoading` 只对船坞区块 `ServerChunkCache.updateChunkForced(pos, true/false)`（ChunkWatchTask / ChunkUnwatchTask）。
-2. VS 的地形入物理：`mixin.server.world.MixinServerLevel.postTick`（`ServerLevel.tick` TAIL，主线程）每 tick 遍历 `ChunkMap.getChunks()` 全部 holder，凡 FULL 且 `DistanceManager.tickets` 有键者，若首次见到，对 24 个 section 逐个 `toDenseVoxelUpdate`（非空 section 4096 体素）或空更新，`addTerrainUpdates` 交物理。范围是**所有带票区块**，不限船附近。离开票表 100 tick 后发删除更新。本模组已有 `vs2/VsDenseTerrainFast`（server-perf-patches）加速逐体素查表。
+2. VS 的地形入物理：`mixin.server.world.MixinServerLevel.postTick`（`ServerLevel.tick` TAIL，主线程）每 tick 遍历 `ChunkMap.getChunks()` 全部 holder，凡 **`getTickingChunkFuture()`（SRG `m_140026_`）已完成（票等级 ≤ 32，即区块在 tick，不只是 FULL）** 且 `DistanceManager.tickets` 有键者，若首次见到，对 24 个 section 逐个 `toDenseVoxelUpdate`（非空 section 4096 体素）或空更新，`addTerrainUpdates` 交物理。范围是**所有带票区块**，不限船附近。离开票表 100 tick 后发删除更新。本模组已有 `vs2/VsDenseTerrainFast`（server-perf-patches）加速逐体素查表。
 3. 因此高速时拉区块的是：骑船玩家的视距票（`ChunkMap.move` → PLAYER 票，视距 VD）；TAOV `AiBoundFakePlayer`（假玩家同样走 `ServerChunkCache.move`，`mixin/vs/MixinServerChunkCacheFarMove` 注释已证实会生成区块）；本模组的 `ai/AiFarKeep`（前导 + 地形票）、`WeaponFlightChunkSupport`/`WeaponFlightTrack`、`MissileChaseChunkSupport`、`munition/terrain/AmmoChunkLeases`、`wingman/*Tickets`、`carrier/*`。占比待基线（第 6 段）。
 4. 估算：视距 VD 时，玩家每跨一个区块要新 FULL `2·VD+1` 个区块；VD=10 时 100 m/s ≈ 131 块/s、250 m/s ≈ 328 块/s。
 
@@ -63,7 +63,7 @@
   - `double allowed(room, decel)` = `sqrt(2·decel·max(0, room))`；`int budget(base, msptAvg)` = `base · clamp((45 − mspt)/20, 0, 1)`。
 - `OverspeedGuard`（服务端，`@Mod.EventBusSubscriber`；`ServerTickEvent` END；`LevelEvent.Unload` / `ServerStoppedEvent` 清理）：
   - 每 tick 对每个有 VS 船的 `ServerLevel`：`VsPhysics.allShips` → 水平速度 ≥ `onSpeed` 的船；静止 / 慢船清限速、不挂票。
-  - 走廊票：类型 `radaraddon_vs_lane`（寿命 40 tick，重挂续期），每块一张半径 0 票（每块都进票表，VS 才转成物理地形）；每 5 tick 刷新；全局新票数 / tick ≤ `budget`；跳过船坞区块（`VS2ReflectionHelper.chunkRegionTouchesShipyard`，VS #1563）。
+  - 走廊票：类型 `radaraddon_vs_lane`（寿命 40 tick，重挂续期），每块一张**半径 1** 票（中心等级 32 = 在 tick，且每块都进票表，VS 才转成物理地形；半径 0 只到 FULL，VS 不收，见 6.3 原型 p1）；每 5 tick 刷新；全局新票数 / tick ≤ `budget`；跳过船坞区块（`VS2ReflectionHelper.chunkRegionTouchesShipyard`，VS #1563）。
   - 就绪：区块 `getChunkNow != null` 且有本类走廊票，且两者同时成立已满 `bakeTicks`（覆盖 VS 下一次 `postTick` 转换 + 烘焙线程）。
   - 发布：`VsPhysics.speedLimit(ship, ux, uz, sEnd, frontOffset)`，`sEnd` 是世界坐标里沿 `u` 的标量，物理线程用当步位置自己算剩余距离，服务器卡住时仍有效。
   - 提示：限速生效时，船世界包围盒内的玩家每秒一条动作栏“前方地形加载中 · 限速 N m/s”（语言键，中英）。
@@ -113,6 +113,14 @@
 2. 载体真按设定速度走（tp），**原版自己就崩**：100–400 m/s 都掉到 TPS < 1，不装 VS 也一样。spark（tp 250）服务端线程：`ChunkMap.processUnloads → ChunkSerializer.write` 34%（卸载存盘在主线程）、`Entity.setPosRaw → ServerChunkCache.getChunk → managedBlock` 29%（Forge 补丁：实体进到未加载区块就同步加载）、`DistanceManager.runAllUpdates` 21%。
 3. 物理步频在所有带船场景都是 59 / s 左右（最小 52），容器里**没有复现“物理 TPS 降”**；VS 的 phys TPS 读数 57–58。用户看到的“物理变慢”在容器里对应的是撞墙清速。用户实机是否另有物理线程降速，待用户 `spark --thread *`。
 4. 其他负载源（AI 假玩家、大半径区域票）会挤占同一个生成队列：加 2 个视距区域票后船几乎不动（待 FULL 714 块）。
+
+### 6.3 原型（测速驱动内，仅测试用；真模组代码在审卡后写）
+- **无效试法 p1（半径 0 走廊票）**：`p1-ship250-lead2`：前方 FULL 区块从 1.8 块升到 18.5 块，但进 VS 的只有 1.6 块，有效速度 18.3 m/s、撞墙 162 次，**没有收益**。原因：VS 只收 `getTickingChunkFuture` 完成的区块（等级 ≤ 32），半径 0 区域票只到 33（FULL、不 tick）。本模组 `AiFarKeep` 的地形票用半径 1 正是这个原因。之后的原型都用半径 1。
+- C2ME 默认并发（本机 `maxConcurrentChunkLoads` = 2）：`c1-ship250` 出航 28.1 m/s、撞墙 199 次、MSPT 16.4；`c1-tp250` TPS 0.5、MSPT 839。与原版同一形态。
+
+- **A（半径 1 走廊票，2 s）`q-ship250-lead2`**：出航（新地形）有效速度 21.0 → **30.3 m/s**、撞墙 168 → **51**、前方进 VS 区块 0.8 → **16.7**、MSPT 22.4 → 16.7、TPS 20；回程（已生成，样本仅 4 s）**240.3 m/s**、撞墙 13、MSPT 32.0 / p95 37.2、TPS 20.2。新地形的上限是生成吞吐（本机约 12 块/s，250 m/s 的 3 块宽走廊需约 47 块/s）。
+- **E（就绪软限速，bake 10 tick）`q-ship250-gov`**：撞墙 **0**，但出航只有 10.5 m/s。
+- **A+E `q-ship250-lead2-gov` / `lead3-gov`**：撞墙 0，出航 10.5 / 10.3 m/s，不对：前方已有 19 块进 VS。原因是驱动原型只给“第一个未就绪块之前”的区块计时，就绪距离每 10 tick 才推进一块（原型 bug，非方案问题），已改为整条走廊每 tick 计时，重跑见下。
 
 ## 7 风险与未知
 - 容器 4 核、软件渲染客户端与服务端同进程；绝对数字只在本容器内比较，改动前后同场景对照。
