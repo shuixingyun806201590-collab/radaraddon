@@ -95,6 +95,8 @@ public final class CrewDemoTest {
             // the player (camera) stands 9 blocks in front of the deck and recruits there
             camera(player, 2.5, 1, 10.5, 180f, 12f);
         }
+        if (t == 24) camera(player, 4.6, 1.0, 3.6, 133f, 24f);
+        if (t == 34) shot = "crew-0-seats";
         if (t == 40) {
             for (int i = 0; i < 3; i++) {
                 clearCooldown(server, player);

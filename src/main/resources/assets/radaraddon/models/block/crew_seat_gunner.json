@@ -1,74 +1,9 @@
 {
-  "parent": "minecraft:block/block",
+  "parent": "radaraddon:block/crew_seat",
   "textures": {
-    "seat": "minecraft:block/red_wool",
-    "frame": "minecraft:block/iron_block",
-    "particle": "minecraft:block/red_wool"
-  },
-  "elements": [
-    {
-      "from": [
-        2,
-        0,
-        2
-      ],
-      "to": [
-        14,
-        6,
-        14
-      ],
-      "faces": {
-        "north": {
-          "texture": "#frame"
-        },
-        "south": {
-          "texture": "#frame"
-        },
-        "east": {
-          "texture": "#frame"
-        },
-        "west": {
-          "texture": "#frame"
-        },
-        "down": {
-          "texture": "#frame"
-        },
-        "up": {
-          "texture": "#seat"
-        }
-      }
-    },
-    {
-      "from": [
-        2,
-        6,
-        12
-      ],
-      "to": [
-        14,
-        14,
-        14
-      ],
-      "faces": {
-        "north": {
-          "texture": "#seat"
-        },
-        "south": {
-          "texture": "#seat"
-        },
-        "east": {
-          "texture": "#seat"
-        },
-        "west": {
-          "texture": "#seat"
-        },
-        "up": {
-          "texture": "#seat"
-        },
-        "down": {
-          "texture": "#seat"
-        }
-      }
-    }
-  ]
+    "frame": "radaraddon:block/crew_seat_frame",
+    "pad": "radaraddon:block/crew_seat_pad",
+    "mark": "radaraddon:block/crew_seat_mark_gunner",
+    "particle": "radaraddon:block/crew_seat_frame"
+  }
 }
