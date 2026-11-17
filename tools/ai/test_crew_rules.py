@@ -19,7 +19,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 PKG = os.path.join(ROOT, "src", "main", "java", "com", "yourname", "radaraddon", "crew")
 REAL = ["CrewRules.java", "CrewApproach.java", "CrewSeatAssign.java", "CrewBoardState.java", "CrewSeatCheck.java",
         "CrewSeatCandidate.java", "CrewSeatVerdict.java", "CrewAssignSeat.java", "CrewAssignCrew.java", "CrewAssignPick.java",
-        "CrewBoardIn.java", "CrewBoardOut.java", "CrewMoves.java"]
+        "CrewBoardIn.java", "CrewBoardOut.java", "CrewMoves.java", "CrewDriveIntent.java", "CrewDriveRules.java"]
 
 HARNESS = r'''
 import com.yourname.radaraddon.crew.*;
@@ -377,6 +377,48 @@ public class CrewChecks {
     double lo3 = 1e9, hi3 = -1e9;
     for (int i = 0; i <= 400; i++) { double y = CrewMoves.frame(CrewMoves.CLIMB, i / 400.0, 3)[1]; lo3 = Math.min(lo3, y); hi3 = Math.max(hi3, y); }
     ok(lo3 > -0.05 && hi3 < 3.05, "P1c climb path stays between the ground and the roof (" + lo3 + ".." + hi3 + ")");
+    // ---------------- CREW-P2 driving (card 4.1)
+    double p2dt = 0.05;
+    CrewDriveIntent p2di = CrewDriveIntent.ZERO; int p2upT = 0;
+    while (p2di.throttle() < 1 && p2upT < 100) { p2di = CrewDriveRules.next(p2di, 1f, 0f, false, p2dt); p2upT++; }
+    ok(p2upT == 16, "P2 throttle 0 -> full in 0.8 s (16 t): " + p2upT);
+    int p2dnT = 0; while (p2di.throttle() > 0 && p2dnT < 100) { p2di = CrewDriveRules.next(p2di, 0f, 0f, false, p2dt); p2dnT++; }
+    ok(p2dnT == 8, "P2 throttle back to 0 in 0.4 s (8 t): " + p2dnT);
+    CrewDriveIntent p2rv = new CrewDriveIntent(1, 0, 0); int p2rvT = 0;
+    while (p2rv.throttle() > -1 && p2rvT < 100) { p2rv = CrewDriveRules.next(p2rv, -1f, 0f, false, p2dt); p2rvT++; }
+    ok(p2rvT == 8 + 16, "P2 forward -> reverse: down 0.4 s then up 0.8 s: " + p2rvT);
+    CrewDriveIntent p2st = CrewDriveIntent.ZERO; int p2stT = 0;
+    while (p2st.steerRight() < 1 && p2stT < 100) { p2st = CrewDriveRules.next(p2st, 0f, -1f, false, p2dt); p2stT++; }
+    ok(p2stT == 6 && CrewDriveRules.next(CrewDriveIntent.ZERO, 0f, 1f, false, p2dt).steerRight() < 0, "P2 D (xxa -1) steers right in 0.3 s, A steers left: " + p2stT);
+    ok(CrewDriveRules.next(CrewDriveIntent.ZERO, 0f, 0f, true, p2dt).brake() == 1 && CrewDriveRules.next(new CrewDriveIntent(0, 0, 1), 0f, 0f, false, p2dt).brake() == 0, "P2 space = brake, released = no brake");
+    ok(near(CrewDriveRules.ramp(0.5, Double.NaN, p2dt, 0.8, 0.4), 0.375) && near(CrewDriveRules.ramp(Double.NaN, 1, p2dt, 0.8, 0.4), 0.0625), "P2 ramp: NaN treated as 0");
+    // who drives (TK-018 #5 / card 1.5)
+    ok(CrewDriveRules.pick(new int[]{CrewDriveRules.controlRank(CrewSeatAssign.ROLE_GUNNER), CrewDriveRules.controlRank(CrewSeatAssign.ROLE_COMMANDER)}, new long[]{5, 9}) == 1, "P2 commander beats gunner");
+    ok(CrewDriveRules.pick(new int[]{CrewDriveRules.controlRank(CrewSeatAssign.ROLE_COMMANDER), CrewDriveRules.controlRank(CrewSeatAssign.ROLE_DRIVER)}, new long[]{1, 50}) == 1, "P2 a player in the driver's seat beats everybody");
+    ok(CrewDriveRules.pick(new int[]{3, 3, 3}, new long[]{30, 10, 20}) == 1 && CrewDriveRules.pick(new int[0], new long[0]) == -1, "P2 equal rank: first seated; nobody: -1");
+    ok(CrewDriveRules.controlRank(CrewSeatAssign.ROLE_OTHER) == 3, "P2 other seats last");
+    ok(CrewDriveRules.decide(true, true) == CrewDriveRules.AI_CORE && CrewDriveRules.decide(false, false) == CrewDriveRules.NO_DRIVER && CrewDriveRules.decide(false, true) == CrewDriveRules.DRIVE, "P2 decide: AI core > no driver > drive");
+    // tracks: vFwd 14.9, vRev 2.37, side 1.49
+    double[] p2tf = CrewDriveRules.tracks(new CrewDriveIntent(1, 0, 0), 14.9, 2.37, 1.49);
+    ok(near(p2tf[0], 14.9) && near(p2tf[1], 14.9) && near(p2tf[2], 0), "P2 tracks full ahead: both sides top speed");
+    double[] p2tb = CrewDriveRules.tracks(new CrewDriveIntent(-1, 0, 0), 14.9, 2.37, 1.49);
+    ok(near(p2tb[0], -2.37) && near(p2tb[1], -2.37), "P2 tracks reverse: low-gear speed");
+    double[] p2tp = CrewDriveRules.tracks(new CrewDriveIntent(0, 1, 0), 14.9, 2.37, 1.49);
+    ok(near(p2tp[0], 1.49) && near(p2tp[1], -1.49), "P2 tracks D at a standstill: on the spot, left forward / right back");
+    double[] p2tc = CrewDriveRules.tracks(new CrewDriveIntent(0.5, -1, 0), 14.9, 2.37, 1.2);
+    ok(p2tc[1] > p2tc[0] && near(p2tc[0] + p2tc[1], 2 * 7.45), "P2 tracks A while moving: right side faster, same mean speed");
+    double[] p2tl = CrewDriveRules.tracks(new CrewDriveIntent(1, 1, 0), 14.9, 2.37, 3);
+    ok(p2tl[0] <= 14.9 + 1e-9 && near(p2tl[1], 11.9), "P2 tracks: no side above top speed");
+    double[] p2tz = CrewDriveRules.tracks(new CrewDriveIntent(0.01, 0, 0.5), 14.9, 2.37, 1.49);
+    ok(near(p2tz[0], 0) && near(p2tz[1], 0) && near(p2tz[2], 0.5), "P2 tracks: a crawl below 0.4 m/s is a standstill; brake passed");
+    // car: vFwd 16, vRev 4, wheelbase 4.5, track 6.25, steerMax 0.61
+    double[] p2cs = CrewDriveRules.car(new CrewDriveIntent(0.5, 0.5, 0), 16, 4, 4.5, 6.25, 0.61);
+    ok(p2cs[0] > p2cs[1] && near((p2cs[0] + p2cs[1]) / 2, 8) && near(p2cs[2], 0.5), "P2 car right turn: left (outer) side faster, mean = speed, steer passed");
+    double[] p2cr = CrewDriveRules.car(new CrewDriveIntent(-1, 0.5, 0), 16, 4, 4.5, 6.25, 0.61);
+    ok(near((p2cr[0] + p2cr[1]) / 2, -4) && p2cr[0] < p2cr[1], "P2 car reversing with right steer: geometry follows the speed sign");
+    double[] p2c0 = CrewDriveRules.car(new CrewDriveIntent(0, 1, 0), 16, 4, 4.5, 6.25, 0.61);
+    ok(near(p2c0[0], 0) && near(p2c0[1], 0) && near(p2c0[2], 1), "P2 car cannot turn on the spot (only the wheels turn)");
+    ok(CrewDriveRules.car(new CrewDriveIntent(1, 1, 0), 16, 4, 0, 6.25, 0.61)[0] == 16, "P2 car with no wheelbase: no differential");
     ok(CrewRules.MOUNT_GAP > 8, "P1c mount gap larger than the reaction spread (order kept)");
 
     ok(CrewRules.crewSeatBlock("radaraddon:crew_seat_driver") && CrewRules.crewSeatBlock("radaraddon:crew_seat_gunner") && CrewRules.crewSeatBlock("radaraddon:crew_seat_commander"), "P1b: the three crew seats count (R15)");
@@ -395,6 +437,19 @@ public class CrewChecks {
 
 # (name, file, old, new): each must make some check fail
 MUTATIONS = [
+    ("p2-throttle-instant", "CrewDriveRules.java", "double step = dt / (away ? upS : downS);", "double step = 1;"),
+    ("p2-same-ramp-both-ways", "CrewDriveRules.java", "double step = dt / (away ? upS : downS);", "double step = dt / upS;"),
+    ("p2-steer-mirrored", "CrewDriveRules.java", "tSteer = -Math.signum(xxa);", "tSteer = Math.signum(xxa);"),
+    ("p2-no-brake", "CrewDriveRules.java", "jumping ? 1 : 0);", "0);"),
+    ("p2-gunner-beats-commander", "CrewDriveRules.java", "role == CrewSeatAssign.ROLE_COMMANDER ? 1 : role == CrewSeatAssign.ROLE_GUNNER ? 2 : 3;", "role == CrewSeatAssign.ROLE_COMMANDER ? 2 : role == CrewSeatAssign.ROLE_GUNNER ? 1 : 3;"),
+    ("p2-last-seated-wins", "CrewDriveRules.java", "seatedSince[i] < seatedSince[best]", "seatedSince[i] > seatedSince[best]"),
+    ("p2-drive-over-ai-core", "CrewDriveRules.java", "if (aiCore) return AI_CORE;", ""),
+    ("p2-drive-without-driver", "CrewDriveRules.java", "return driverPresent ? DRIVE : NO_DRIVER;", "return DRIVE;"),
+    ("p2-tracks-steer-sides-swapped", "CrewDriveRules.java", "double l = clamp(v + d, vFwd), r = clamp(v - d, vFwd);", "double l = clamp(v - d, vFwd), r = clamp(v + d, vFwd);"),
+    ("p2-tracks-no-limit", "CrewDriveRules.java", "double l = clamp(v + d, vFwd), r = clamp(v - d, vFwd);", "double l = v + d, r = v - d;"),
+    ("p2-reverse-at-top-speed", "CrewDriveRules.java", "return throttle >= 0 ? throttle * vFwd : throttle * vRev;", "return throttle * vFwd;"),
+    ("p2-no-crawl-cut", "CrewDriveRules.java", "if (Math.abs(v) < PIVOT_BELOW) v = 0;", ""),
+    ("p2-car-locked-diff", "CrewDriveRules.java", "double half = yaw * Math.max(0, track) / 2;", "double half = 0;"),
     ("no-speed-gate", "CrewBoardState.java", "if (!(in.speed() <= CrewRules.BOARD_MAX_SPEED)) return new CrewBoardOut(CLIMB, A_WAIT_STOP, true);", ""),
     ("reservation-ignores-expiry", "CrewSeatAssign.java", "return s.reservedBy() != null && s.reservedUntil() > now;", "return s.reservedBy() != null;"),
     ("crew-may-take-two-seats", "CrewSeatAssign.java", "if (given.contains(c.id())) continue;", ""),
@@ -514,6 +569,21 @@ def source_contract():
     return bad
 
 
+def layer_contract():
+    """CREW-P2 / TK-018 4b: the role layer (crew/, crew/client/) never imports track / ground-AI types; only crew/backend/ may."""
+    bad = []
+    for sub in ("", "client"):
+        d = os.path.join(PKG, sub)
+        for name in sorted(os.listdir(d)):
+            if not name.endswith(".java"):
+                continue
+            with open(os.path.join(d, name), encoding="utf-8") as f:
+                txt = f.read()
+            if re.search(r"com\.yourname\.radaraddon\.(vehicle\.wheel|ai\.ground)\b", txt):
+                bad.append(os.path.join(sub, name))
+    return bad
+
+
 def mutated_copy(mut):
     name, fname, old, new = mut
     d = tempfile.mkdtemp(prefix="crewmut_")
@@ -553,6 +623,9 @@ def main():
     print(text)
     bad = source_contract()
     print("SOURCE crew/ imports com.verr1 outside CrewTaovBridge: " + (", ".join(bad) if bad else "none"))
+    lay = layer_contract()
+    print("LAYER crew/ + crew/client/ use track / ground-AI types: " + (", ".join(lay) if lay else "none"))
+    bad = bad or lay
     stubs = stub_consistency()
     print("STUBS TAOV stand-ins vs decompiled 0.7.21: " + stubs)
     bad = bad or stubs.startswith("FAIL")

@@ -23,9 +23,11 @@ package com.yourname.radaraddon.vehicle.wheel;
  * @param tick    写入时的 gameTime
  * @param parking 核心被拆后的驻车（不看新鲜度，玩家给输入就让位）
  * @param steer   GV-10 汽车覆盖的转向 −1..1（右正，相对核心车头；NaN = 履带覆盖）
+ * @param ai      CREW-P2：AI 写的（默认）→ 车轮命令带 {@link WheelCommand#AI_DRIVE}（不走 RB-1 反转刹车）；玩家经车组驾驶员开车写 false（{@link #manual()}），
+ *                与玩家自己的车一样吃 RB-1（用户 11-14“AI 车不走 RB-1，玩家照旧”）
  */
 public record GroundDriveOverride(double left, double right, double brake, WheelVec forward, WheelVec comShip, long tick,
-		boolean parking, double steer) {
+		boolean parking, double steer, boolean ai) {
 	/** 覆盖写入后几 tick 内算新鲜（AI 与车轮方块实体同一 tick 但先后不定，最多差一拍）。 */
 	public static final int FRESH_TICKS = 2;
 	/** 履带朝向与核心车头夹角余弦低于此值（横着装的）：不驱动，只跟 AI 刹车。 */
@@ -40,7 +42,22 @@ public record GroundDriveOverride(double left, double right, double brake, Wheel
 	}
 
 	public GroundDriveOverride(double left, double right, double brake, WheelVec forward, WheelVec comShip, long tick, boolean parking) {
-		this(left, right, brake, forward, comShip, tick, parking, Double.NaN);
+		this(left, right, brake, forward, comShip, tick, parking, Double.NaN, true);
+	}
+
+	public GroundDriveOverride(double left, double right, double brake, WheelVec forward, WheelVec comShip, long tick, boolean parking,
+			double steer) {
+		this(left, right, brake, forward, comShip, tick, parking, steer, true);
+	}
+
+	/** CREW-P2：同一份覆盖，但算玩家驾驶（不带 {@link WheelCommand#AI_DRIVE}，吃 RB-1）。 */
+	public GroundDriveOverride manual() {
+		return new GroundDriveOverride(left, right, brake, forward, comShip, tick, parking, steer, false);
+	}
+
+	/** 本覆盖写车轮命令时带的标志位。 */
+	int flags(int track) {
+		return ai ? track | WheelCommand.AI_DRIVE : track;
 	}
 
 	/** AI 驾驶覆盖。 */
@@ -116,7 +133,7 @@ public record GroundDriveOverride(double left, double right, double brake, Wheel
 			return new WheelCommand(brake, steer, deployed, WheelTuning.driveSpeed(kind, rpm), accel, extension, caster, track);
 		}
 		double align = forwardShip.normalize(o.forward).dot(o.forward);
-		int ai = track | WheelCommand.AI_DRIVE;   // GV-21: the AI's commands skip the RB-1 reverse brake (WheelCommand.AI_DRIVE)
+		int ai = o.flags(track);   // GV-21: the AI's commands skip the RB-1 reverse brake (WheelCommand.AI_DRIVE); CREW-P2: crew driving does not
 		if (Math.abs(align) < ALIGN_MIN) return new WheelCommand(o.brake, 0.0, deployed, Double.NaN, accel, extension, caster, ai);
 		int side = o.sideOf(anchorShip);
 		double v = side > 0 ? o.right : side < 0 ? o.left : 0.5 * (o.left + o.right);
@@ -138,7 +155,7 @@ public record GroundDriveOverride(double left, double right, double brake, Wheel
 			return new WheelCommand(brake, steer, deployed, WheelTuning.driveSpeed(kind, rpm), accel, extension, caster, track);
 		}
 		double align = forwardShip.normalize(o.forward).dot(o.forward);
-		int ai = track | WheelCommand.AI_DRIVE;   // GV-21: no RB-1 reverse brake for the AI (WheelCommand.AI_DRIVE)
+		int ai = o.flags(track);   // GV-21: no RB-1 reverse brake for the AI (WheelCommand.AI_DRIVE); CREW-P2: crew driving keeps it
 		if (Math.abs(align) < ALIGN_MIN) return new WheelCommand(o.brake, 0.0, deployed, Double.NaN, accel, extension, caster, ai);
 		int side = o.sideOf(anchorShip);
 		double sgn = Math.signum(align), v = side > 0 ? o.right : side < 0 ? o.left : 0.5 * (o.left + o.right);

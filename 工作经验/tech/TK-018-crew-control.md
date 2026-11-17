@@ -1,6 +1,6 @@
 # TK-018 车组控制（陆战）：玩家坐任一座位，经 NPC 乘员操作驾驶 / 炮手 / 车长
 
-- 状态：P1（乘员 NPC）已实现，代码复查通过可合（`feat/crew-p1-npc`，[P1 卡](../../docs/ai/tasks/2026-11-17-crew-p1-npc.md)）；P2–P4 未开工｜首次：2026-11-17｜最近复发：—｜耗时：—
+- 状态：P1（乘员 NPC）已实现，代码复查通过可合（`feat/crew-p1-npc`，[P1 卡](../../docs/ai/tasks/2026-11-17-crew-p1-npc.md)）；P2 驾驶已实现待审（[P2 卡](../../docs/ai/tasks/2026-11-17-crew-p2-drive.md)）；P3–P4 未开工｜首次：2026-11-17｜最近复发：—｜耗时：—
 - 关键词：车组 乘员 crew 座位 选座 补位 驾驶员 炮手 车长 指示目标 炮手视角 WASD Shift 下车 NPC 乘员死亡 离座 GHPC 式 GroundDriveOverride GroundTurretPort 单写者
 - 牵涉模块：`vehicle/wheel`（GroundDriveOverride、VsWheelInducer、WheelCommand、WheelVehicleSolver）、`ai/ground`（GroundPilots、GroundTurretMount、GroundMountServo、GroundTaovTurret、GroundShipReset、tac/GV-21 规则）、`ordnance/OrdinanceTelGunner`、`cannon/ScopeTaovBridge`、`compat/taov/TaovPilotAuthority`、`console/ConsoleSeat*`、`campaign/soldier`、`client/KeyBindings`、`rcws/`、`client/LaserPodClientController`、`client/MissileChaseCamController`
 - 相关：[PL-020](../../docs/ai/plans/PL-020-crew-control-20261117.md)；[TK-010](TK-010-taov-tank-turret.md)、[TK-016](TK-016-vs-contraption-transition.md)、[TK-004](TK-004-campaign-seated-player-position.md)、[TK-007](TK-007-radar-console.md)（席位先例）、[TK-017](TK-017-real-game-test-in-container.md)；经验 [地面AI](../lessons/ground-ai.md)、[驾驶](../lessons/ground-ai-drive.md)、[履带](../lessons/tracks.md)、[巨履](../lessons/track-giant.md)、[车轮](../lessons/vs-wheels.md)、[GV-12 船号复用](../lessons/ground-reuse.md)、[GV-15 IFV](../lessons/ground-ifv.md)、[GV-21](../lessons/ground-wot-duel.md)/[并列](../lessons/ground-coax-suppress.md)/[排](../lessons/ground-team-play.md)、[网络](../lessons/network-capacity.md)、[运行边界](../lessons/runtime-boundaries.md)、[AIRC 真 VS](../lessons/airc-real-vs-run.md)
@@ -39,7 +39,7 @@
 5. 每条船的动力命令只有一个写者：车组驾驶员、`GroundPilots`（AI 核心）、Create/红石三者按明确优先级仲裁，同一 tick 不得两方都 `setGroundDrive`（GV-12 反例：两个 AI 开一辆车）。
 6. 每门炮的方位/俯仰/开火只有一个写者：车组炮手、`GroundTurretMount` AI、`ScopeTaovBridge` 玩家炮镜、TAOV 控制器之间仲裁；玩家亲手操作永远优先于 NPC 自动交战。
 7. 动力命令每拍写（`FRESH_TICKS=2`）；输入中断（掉包、玩家离座、驾驶员死）时**显式驻车/松油门**，不能靠过期回落到 Create/红石让车继续跑。
-8. 玩家经驾驶员 NPC 开车的命令是否带 `AI_DRIVE`（决定吃不吃 RB-1）由用户定（澄清 Q4），定了写进卡并加变异测试。
+8. 玩家经驾驶员 NPC 开车的命令**不带** `AI_DRIVE`（吃 RB-1，同玩家自己的车；P2 按 PL-020 Q4b 建议定，`GroundDriveOverride.manual()`；GV 台架 `crewManualRb1` + 2 条变异守住）。
 
 **物理 / 坐标**
 9. 施力、查船只走 `VsPhysics`；车组不直接施力，只写 `GroundDriveOverride`（再由 `WheelVehicleSolver` 出力）。
@@ -72,6 +72,8 @@
 
 - （同上）Forge `onRemovedFromWorld` 在区块停止追踪时也会调，实体并未移除：按它做反登记会在最需要检查时丢掉实体。登记表只在 `isRemoved()` 时清。
 - （同上）删船只能在删除当下同步处理（`MixinVsServerDeleteShip` → `VsPhysics.shipDeleting`），轮询仅作兜底并打 WARN。
+
+- （CREW-P2 11-17）玩家输入不用新包：原版客户端坐在载具上每刻发乘客输入包，服务端 `xxa / zza` 公开、`jumping` 私有（SRG `f_20899_`，官方→SRG 表核对）。测试台用 `KeyMapping.setDown` 按真键位可复现全链。
 
 ## 回归保护
 `python tools/ai/test_crew_rules.py`（纯规则 + `--mutate`）；容器真 VS 小样 `tools/ai/crew/realvs/`（A 装船 / 8d 窒息对照 / B 拆船 / C 拆座 / D 删船）。

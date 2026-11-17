@@ -2803,6 +2803,8 @@
   "crew.radaraddon.all_off": "全员下车：%s 人",
   "crew.radaraddon.no_spot": "%s 下不了车（周围没有落脚处）",
   "crew.radaraddon.board_far": "%s 走不到车旁，放弃上车",
+  "crew.radaraddon.drive_no_driver": "驾驶座上没有驾驶员，车开不了",
+  "crew.radaraddon.drive_ai_core": "这辆车由 AI 核心驾驶，车组不接手",
   "crew.radaraddon.report_formed": "%s：「Экипаж построен!」——车组列队完毕！",
   "crew.radaraddon.report_ready": "%s：「Экипаж к бою готов!」——车组就位，准备战斗！",
   "crew.radaraddon.report_out": "%s：「Экипаж из машины, построен!」——车组已下车列队！",

@@ -95,6 +95,7 @@ public final class CrewEvents {
         CrewPlayerRescue.tick(e.getServer());
         CrewSeats.drainLater();
         CrewRoutes.tickEnd(e.getServer());                      // CREW-P1b R13: hull routes move at tick END
+        CrewDrive.tickEnd(e.getServer());                       // CREW-P2: a seated player drives through the driver
         long now = e.getServer().overworld().getGameTime();
         if (now % 200 == 0) {
             int n = CrewOrders.purge(now);
@@ -111,6 +112,7 @@ public final class CrewEvents {
     public static void onStopping(ServerStoppingEvent e) {
         CrewRoutes.clear(e.getServer());                        // before the save: physics back on (R8)
         CrewDrills.clear();
+        CrewDrive.clear();
         CrewSeatIndex.clear();
         CrewSeatTicker.clear();
         CrewPlayerRescue.clear();

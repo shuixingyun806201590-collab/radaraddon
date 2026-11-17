@@ -1223,6 +1223,18 @@ public class GroundBench {
 		WheelCommand pc = GroundDriveOverride.command(GroundDriveOverride.park(fwd, 0), 99999, WheelKind.TRACK_HEAVY, new WheelVec(1, 64, 1), fwd,
 				0, 0, 1, 0, 2, 0, Double.NaN, 0);
 		out(sb, "baseline", "parkBrakes", pc.brake() == 1.0 && !pc.driving() ? 1 : 0);
+		// CREW-P2: crew driving (manual) keeps RB-1 - no AI_DRIVE on tracks and tyres; the default (AI) override still sets it
+		WheelVec cAnchor = new WheelVec(1, 64, 1), cCom = new WheelVec(0, 64, 0);
+		GroundDriveOverride aiT = GroundDriveOverride.drive(3, 3, 0, fwd, cCom, 99999), manT = aiT.manual();
+		GroundDriveOverride aiC = GroundDriveOverride.driveCar(3, 3, 0.2, 0, fwd, cCom, 99999), manC = aiC.manual();
+		WheelCommand tA = GroundDriveOverride.command(aiT, 99999, WheelKind.TRACK_HEAVY, cAnchor, fwd, 0, 0, 1, 0, 2, 0, Double.NaN, 0);
+		WheelCommand tM = GroundDriveOverride.command(manT, 99999, WheelKind.TRACK_HEAVY, cAnchor, fwd, 0, 0, 1, 0, 2, 0, Double.NaN, 0);
+		WheelCommand cA = GroundDriveOverride.command(aiC, 99999, WheelKind.TIRE_MEDIUM, cAnchor, fwd, 0, 0, 1, 0, 2, 0, Double.NaN, 0);
+		WheelCommand cM = GroundDriveOverride.command(manC, 99999, WheelKind.TIRE_MEDIUM, cAnchor, fwd, 0, 0, 1, 0, 2, 0, Double.NaN, 0);
+		boolean manualOk = (tA.track() & WheelCommand.AI_DRIVE) != 0 && (tM.track() & WheelCommand.AI_DRIVE) == 0
+				&& (cA.track() & WheelCommand.AI_DRIVE) != 0 && (cM.track() & WheelCommand.AI_DRIVE) == 0
+				&& tM.driveSpeed() == tA.driveSpeed() && cM.driveSpeed() == cA.driveSpeed() && cM.steer() == cA.steer();
+		out(sb, "baseline", "crewManualRb1", manualOk ? 1 : 0);
 		return sb.toString();
 	}
 

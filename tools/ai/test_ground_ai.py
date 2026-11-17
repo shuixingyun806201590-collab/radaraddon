@@ -287,6 +287,7 @@ GATES = [
     ("baseline", "flagsKept", "range", (1.0, 1.0), "TR-4 损伤标志照常：断 / 甩掉 / 主动轮坏不驱动不刹、负重轮没了不接地"),
     ("baseline", "sideOk", "range", (1.0, 1.0), "履带按挂点在质心哪侧取左 / 右速度，反装取反"),
     ("baseline", "parkBrakes", ">=", 1, "驻车：刹死不驱动"),
+    ("baseline", "crewManualRb1", ">=", 1, "CREW-P2：车组（玩家经驾驶员）覆盖不带 AI_DRIVE（吃 RB-1），默认 AI 覆盖仍带；速度 / 转向不变"),
     ("perf", "nsPerVehicleTick", "<=", 150000, "主线程一车一拍 ≤ 0.15 ms（驾驶员 + 状态 + 14 格覆盖构造）"),
 ]
 
@@ -465,6 +466,10 @@ MUTANTS = [
      "if (o == null || !appliesTo(kind) || anchorShip == null || forwardShip == null) {\n\t\t\treturn new WheelCommand(brake, steer, deployed, WheelTuning.driveSpeed(kind, rpm), accel, extension, caster, track);",
      "if (o == null || !appliesTo(kind) || anchorShip == null || forwardShip == null) {\n\t\t\treturn new WheelCommand(brake, steer, deployed, WheelTuning.driveSpeed(kind, rpm), accel, extension, Double.NaN, track);",
      "baseline", None, [("baseline", "diffNull")]),
+    ("CREW-P2：车组覆盖也带 AI_DRIVE（不吃 RB-1）", "wheel/GroundDriveOverride", "return ai ? track | WheelCommand.AI_DRIVE : track;",
+     "return track | WheelCommand.AI_DRIVE;", "baseline", None, [("baseline", "crewManualRb1")]),
+    ("CREW-P2：AI 覆盖丢了 AI_DRIVE", "wheel/GroundDriveOverride", "return ai ? track | WheelCommand.AI_DRIVE : track;",
+     "return track;", "baseline", None, [("baseline", "crewManualRb1")]),
     ("非履带也吃覆盖", "wheel/GroundDriveOverride", "return kind != null && kind.isTrack();", "return kind != null;", "baseline", None,
      [("baseline", "diffGear")]),
     # ---- GV-10 汽车（验收 2 / 3）----

@@ -2741,6 +2741,8 @@
   "crew.radaraddon.all_off": "All off: %s",
   "crew.radaraddon.no_spot": "%s cannot get off (no footing)",
   "crew.radaraddon.board_far": "%s could not reach the vehicle",
+  "crew.radaraddon.drive_no_driver": "No driver in the driver's seat - the vehicle cannot move",
+  "crew.radaraddon.drive_ai_core": "An AI core drives this vehicle - the crew does not take over",
   "crew.radaraddon.report_formed": "%s: «Экипаж построен!» - Crew formed up!",
   "crew.radaraddon.report_ready": "%s: «Экипаж к бою готов!» - Crew at stations, ready!",
   "crew.radaraddon.report_out": "%s: «Экипаж из машины, построен!» - Crew dismounted and formed up!",
