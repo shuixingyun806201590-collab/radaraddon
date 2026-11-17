@@ -7,16 +7,16 @@
 - 执行：Claude Opus 5.5（本会话 CR-1，`session_01AcTM7PBK7ujiyuffYrC6zX`）；允许替代：无
 - 准入：
   - 能推送 GitHub；
-  - 能按 [TK-017](../../工作经验/tech/TK-017-real-game-test-in-container.md) 在容器里用真 Forge 47.2.0、VS 2.3.0-beta.10、Create 0.5.1、CBC 5.8.2 编译并跑真游戏。
+  - 能按 [TK-017](../../../工作经验/tech/TK-017-real-game-test-in-container.md) 在容器里用真 Forge 47.2.0、VS 2.3.0-beta.10、Create 0.5.1、CBC 5.8.2 编译并跑真游戏。
 - 审查：Fable（卡 + 代码）；不是执行会话
 - 基线：`origin/integrate-20261014`@e3d5b6e46 ｜ 分支名：`feat/grapple-cannon`
 - 部署：本卡不部署；合并整合线后由整合会话打包
 - 相关技术卡：
-  - [TK-020](../../工作经验/tech/TK-020-vs-ship-tether.md)：VS 船之间的绳，本卡新建，不变量全部适用；
-  - [TK-016](../../工作经验/tech/TK-016-vs-contraption-transition.md) 不变量 15–17；
-  - [TK-015](../../工作经验/tech/TK-015-ship-anchored-effects.md)：船锚点、远射不同步加载；
-  - [TK-013 CBC](../../工作经验/tech/TK-013-cbc-cannons.md)、[TK-013 吊机](../../工作经验/tech/TK-013-crane-flat-rig.md) 不变量 7；
-  - [TK-017](../../工作经验/tech/TK-017-real-game-test-in-container.md)。
+  - [TK-020](../../../工作经验/tech/TK-020-vs-ship-tether.md)：VS 船之间的绳，本卡新建，不变量全部适用；
+  - [TK-016](../../../工作经验/tech/TK-016-vs-contraption-transition.md) 不变量 15–17；
+  - [TK-015](../../../工作经验/tech/TK-015-ship-anchored-effects.md)：船锚点、远射不同步加载；
+  - [TK-013 CBC](../../../工作经验/tech/TK-013-cbc-cannons.md)、[TK-013 吊机](../../../工作经验/tech/TK-013-crane-flat-rig.md) 不变量 7；
+  - [TK-017](../../../工作经验/tech/TK-017-real-game-test-in-container.md)。
 - 不许碰：
   - 钉了哈希的 5 个物理侧类（`CraneLoadRegistry` / `CraneLoadLink` / `CraneLoadStep` / `VsCraneLoadInducer` / `VsDeckInducer`）；
   - `CraneRopeMath` 的常数与 `DeckRegistry` 的语义；
