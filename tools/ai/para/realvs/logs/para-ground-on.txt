@@ -1,0 +1,118 @@
+PARAG aiOnShips=true
+PARAG built and assembled parked hull 3 at 14, -60, 0
+PARAG hull corner in the shipyard BlockPos{x=-28669954, y=-60, z=12290048}; ship pos ( 1.843E+1 -5.748E+1  2.352E+0)
+PARAG walkers placed
+PARAG T t=0 at (25.5,-60.0,2.5) local (11.5,0.0,2.5) -> path null
+PARAG R t=0 at (18.5,-60.0,7.5) local (4.5,0.0,7.5) -> path null
+PARAG W t=0 at (18.5,-60.0,-7.5) local (4.5,0.0,-7.5) -> path null
+PARAG D0 t=0 at (17.5,-60.0,7.5) local (3.5,0.0,7.5) -> path null
+PARAG D1 t=0 at (19.5,-60.0,7.5) local (5.5,0.0,7.5) -> path null
+PARAG L t=0 at (16.5,-59.0,2.5) local (2.5,1.0,2.5) -> path null
+PARAG t=0 | T local (11.5,0.0,2.5) climbing=false | R local (4.5,0.0,7.5) climbing=false | W local (4.5,0.0,-7.5) climbing=false | D0 local (3.5,0.0,7.5) climbing=false | D1 local (5.5,0.0,7.5) climbing=false | L local (2.5,1.0,2.5) climbing=false
+PARAG T t=40 at (23.5,-60.0,1.6) local (9.5,0.0,1.6) -> path 10 nodes reach=false end=Node{x=16, y=-61, z=0} onHullNodes=0
+PARAG R t=40 at (20.6,-60.0,6.5) local (6.6,0.0,6.5) -> path 15 nodes reach=false end=Node{x=18, y=-61, z=-4} onHullNodes=0
+PARAG W t=40 at (18.5,-60.0,-3.6) local (4.5,0.0,-3.6) -> path 7 nodes reach=false end=Node{x=18, y=-61, z=-2} onHullNodes=0
+PARAG D0 t=40 at (12.7,-60.0,6.0) local (-1.3,0.0,6.0) -> path 16 nodes reach=false end=Node{x=16, y=-61, z=0} onHullNodes=0
+PARAG D1 t=40 at (20.5,-60.0,6.5) local (6.5,0.0,6.5) -> path 16 nodes reach=false end=Node{x=16, y=-61, z=0} onHullNodes=0
+PARAG L t=40 at (16.5,-59.0,2.5) local (2.5,1.0,2.5) -> path 1 nodes reach=false end=Node{x=16, y=-59, z=2} onHullNodes=1
+PARAG t=40 | T local (9.5,0.0,1.6) climbing=false | R local (6.6,0.0,6.5) climbing=false | W local (4.5,0.0,-3.6) climbing=false | D0 local (-1.3,0.0,6.0) climbing=false | D1 local (6.5,0.0,6.5) climbing=false | L local (2.5,1.0,2.5) climbing=false
+PARAG T t=80 at (23.6,-60.0,1.5) local (9.6,0.0,1.5) -> path 10 nodes reach=false end=Node{x=16, y=-61, z=0} onHullNodes=0
+PARAG R t=80 at (20.5,-60.0,6.3) local (6.5,0.0,6.3) -> path 15 nodes reach=false end=Node{x=18, y=-61, z=-4} onHullNodes=0
+PARAG W t=80 at (18.4,-60.0,-3.5) local (4.4,0.0,-3.5) -> path 7 nodes reach=false end=Node{x=18, y=-61, z=-2} onHullNodes=0
+PARAG D0 t=80 at (13.5,-60.0,0.6) local (-0.5,0.0,0.6) -> path 16 nodes reach=false end=Node{x=16, y=-61, z=0} onHullNodes=0
+PARAG D1 t=80 at (20.5,-60.0,6.7) local (6.5,0.0,6.7) -> path 16 nodes reach=false end=Node{x=16, y=-61, z=0} onHullNodes=0
+PARAG L t=80 at (16.5,-59.0,2.5) local (2.5,1.0,2.5) -> path 1 nodes reach=false end=Node{x=16, y=-59, z=2} onHullNodes=1
+PARAG t=80 | T local (9.6,0.0,1.5) climbing=false | R local (6.5,0.0,6.3) climbing=false | W local (4.4,0.0,-3.5) climbing=false | D0 local (-0.5,0.0,0.6) climbing=false | D1 local (6.5,0.0,6.7) climbing=false | L local (2.5,1.0,2.5) climbing=false
+PARAG T t=120 at (23.6,-60.0,1.5) local (9.6,0.0,1.5) -> path 10 nodes reach=false end=Node{x=16, y=-61, z=0} onHullNodes=0
+PARAG R t=120 at (20.2,-60.0,6.8) local (6.2,0.0,6.8) -> path 15 nodes reach=false end=Node{x=18, y=-61, z=-4} onHullNodes=0
+PARAG W t=120 at (18.4,-60.0,-3.5) local (4.4,0.0,-3.5) -> path 7 nodes reach=false end=Node{x=18, y=-61, z=-2} onHullNodes=0
+PARAG D0 t=120 at (13.6,-60.0,0.5) local (-0.4,0.0,0.5) -> path 16 nodes reach=false end=Node{x=16, y=-61, z=0} onHullNodes=0
+PARAG D1 t=120 at (20.7,-60.0,6.3) local (6.7,0.0,6.3) -> path 16 nodes reach=false end=Node{x=16, y=-61, z=0} onHullNodes=0
+PARAG L t=120 at (16.5,-59.0,2.5) local (2.5,1.0,2.5) -> path 1 nodes reach=false end=Node{x=16, y=-59, z=2} onHullNodes=1
+PARAG t=120 | T local (9.6,0.0,1.5) climbing=false | R local (6.2,0.0,6.8) climbing=false | W local (4.4,0.0,-3.5) climbing=false | D0 local (-0.4,0.0,0.5) climbing=false | D1 local (6.7,0.0,6.3) climbing=false | L local (2.5,1.0,2.5) climbing=false
+PARAG T t=160 at (23.6,-60.0,1.5) local (9.6,0.0,1.5) -> path 10 nodes reach=false end=Node{x=16, y=-61, z=0} onHullNodes=0
+PARAG R t=160 at (20.2,-60.0,6.8) local (6.2,0.0,6.8) -> path 15 nodes reach=false end=Node{x=18, y=-61, z=-4} onHullNodes=0
+PARAG W t=160 at (18.4,-60.0,-3.5) local (4.4,0.0,-3.5) -> path 7 nodes reach=false end=Node{x=18, y=-61, z=-2} onHullNodes=0
+PARAG D0 t=160 at (13.6,-60.0,0.5) local (-0.4,0.0,0.5) -> path 16 nodes reach=false end=Node{x=16, y=-61, z=0} onHullNodes=0
+PARAG D1 t=160 at (20.7,-60.0,6.3) local (6.7,0.0,6.3) -> path 16 nodes reach=false end=Node{x=16, y=-61, z=0} onHullNodes=0
+PARAG L t=160 at (16.5,-59.0,2.5) local (2.5,1.0,2.5) -> path 1 nodes reach=false end=Node{x=16, y=-59, z=2} onHullNodes=1
+PARAG t=160 | T local (9.6,0.0,1.5) climbing=false | R local (6.2,0.0,6.8) climbing=false | W local (4.4,0.0,-3.5) climbing=false | D0 local (-0.4,0.0,0.5) climbing=false | D1 local (6.7,0.0,6.3) climbing=false | L local (2.5,1.0,2.5) climbing=false
+PARAG T t=200 at (23.6,-60.0,1.5) local (9.6,0.0,1.5) -> path 10 nodes reach=false end=Node{x=16, y=-61, z=0} onHullNodes=0
+PARAG R t=200 at (20.2,-60.0,6.8) local (6.2,0.0,6.8) -> path 15 nodes reach=false end=Node{x=18, y=-61, z=-4} onHullNodes=0
+PARAG W t=200 at (18.4,-60.0,-3.5) local (4.4,0.0,-3.5) -> path 7 nodes reach=false end=Node{x=18, y=-61, z=-2} onHullNodes=0
+PARAG D0 t=200 at (13.6,-60.0,0.5) local (-0.4,0.0,0.5) -> path 16 nodes reach=false end=Node{x=16, y=-61, z=0} onHullNodes=0
+PARAG D1 t=200 at (20.7,-60.0,6.3) local (6.7,0.0,6.3) -> path 16 nodes reach=false end=Node{x=16, y=-61, z=0} onHullNodes=0
+PARAG L t=200 at (16.5,-59.0,2.5) local (2.5,1.0,2.5) -> path 1 nodes reach=false end=Node{x=16, y=-59, z=2} onHullNodes=1
+PARAG t=200 | T local (9.6,0.0,1.5) climbing=false | R local (6.2,0.0,6.8) climbing=false | W local (4.4,0.0,-3.5) climbing=false | D0 local (-0.4,0.0,0.5) climbing=false | D1 local (6.7,0.0,6.3) climbing=false | L local (2.5,1.0,2.5) climbing=false
+PARAG T t=240 at (23.6,-60.0,1.5) local (9.6,0.0,1.5) -> path 10 nodes reach=false end=Node{x=16, y=-61, z=0} onHullNodes=0
+PARAG R t=240 at (20.2,-60.0,6.8) local (6.2,0.0,6.8) -> path 15 nodes reach=false end=Node{x=18, y=-61, z=-4} onHullNodes=0
+PARAG W t=240 at (18.4,-60.0,-3.5) local (4.4,0.0,-3.5) -> path 7 nodes reach=false end=Node{x=18, y=-61, z=-2} onHullNodes=0
+PARAG D0 t=240 at (13.6,-60.0,0.5) local (-0.4,0.0,0.5) -> path 16 nodes reach=false end=Node{x=16, y=-61, z=0} onHullNodes=0
+PARAG D1 t=240 at (20.7,-60.0,6.3) local (6.7,0.0,6.3) -> path 16 nodes reach=false end=Node{x=16, y=-61, z=0} onHullNodes=0
+PARAG L t=240 at (16.5,-59.0,2.5) local (2.5,1.0,2.5) -> path 1 nodes reach=false end=Node{x=16, y=-59, z=2} onHullNodes=1
+PARAG t=240 | T local (9.6,0.0,1.5) climbing=false | R local (6.2,0.0,6.8) climbing=false | W local (4.4,0.0,-3.5) climbing=false | D0 local (-0.4,0.0,0.5) climbing=false | D1 local (6.7,0.0,6.3) climbing=false | L local (2.5,1.0,2.5) climbing=false
+PARAG T t=280 at (23.6,-60.0,1.5) local (9.6,0.0,1.5) -> path 10 nodes reach=false end=Node{x=16, y=-61, z=0} onHullNodes=0
+PARAG R t=280 at (20.2,-60.0,6.9) local (6.2,0.0,6.8) -> path 15 nodes reach=false end=Node{x=18, y=-61, z=-4} onHullNodes=0
+PARAG W t=280 at (18.4,-60.0,-3.5) local (4.4,0.0,-3.5) -> path 7 nodes reach=false end=Node{x=18, y=-61, z=-2} onHullNodes=0
+PARAG D0 t=280 at (13.6,-60.0,0.5) local (-0.4,0.0,0.5) -> path 16 nodes reach=false end=Node{x=16, y=-61, z=0} onHullNodes=0
+PARAG D1 t=280 at (20.7,-60.0,6.3) local (6.7,0.0,6.3) -> path 16 nodes reach=false end=Node{x=16, y=-61, z=0} onHullNodes=0
+PARAG L t=280 at (16.5,-59.0,2.5) local (2.5,1.0,2.5) -> path 1 nodes reach=false end=Node{x=16, y=-59, z=2} onHullNodes=1
+PARAG t=280 | T local (9.6,0.0,1.5) climbing=false | R local (6.2,0.0,6.8) climbing=false | W local (4.4,0.0,-3.5) climbing=false | D0 local (-0.4,0.0,0.5) climbing=false | D1 local (6.7,0.0,6.3) climbing=false | L local (2.5,1.0,2.5) climbing=false
+PARAG T t=320 at (23.6,-60.0,1.5) local (9.6,0.0,1.5) -> path 10 nodes reach=false end=Node{x=16, y=-61, z=0} onHullNodes=0
+PARAG R t=320 at (20.2,-60.0,6.8) local (6.2,0.0,6.8) -> path 15 nodes reach=false end=Node{x=18, y=-61, z=-4} onHullNodes=0
+PARAG W t=320 at (18.5,-60.0,-3.4) local (4.5,0.0,-3.4) -> path 3 nodes reach=false end=Node{x=18, y=-61, z=-2} onHullNodes=0
+PARAG D0 t=320 at (13.6,-60.0,0.5) local (-0.4,0.0,0.5) -> path 16 nodes reach=false end=Node{x=16, y=-61, z=0} onHullNodes=0
+PARAG D1 t=320 at (20.7,-60.0,6.3) local (6.7,0.0,6.3) -> path 16 nodes reach=false end=Node{x=16, y=-61, z=0} onHullNodes=0
+PARAG L t=320 at (16.5,-59.0,2.5) local (2.5,1.0,2.5) -> path 1 nodes reach=false end=Node{x=16, y=-59, z=2} onHullNodes=1
+PARAG t=320 | T local (9.6,0.0,1.5) climbing=false | R local (6.2,0.0,6.8) climbing=false | W local (4.5,0.0,-3.4) climbing=false | D0 local (-0.4,0.0,0.5) climbing=false | D1 local (6.7,0.0,6.3) climbing=false | L local (2.5,1.0,2.5) climbing=false
+PARAG W reached its target after 16.3 s
+PARAG T t=360 at (23.6,-60.0,1.5) local (9.6,0.0,1.5) -> path 10 nodes reach=false end=Node{x=16, y=-61, z=0} onHullNodes=0
+PARAG R t=360 at (20.2,-60.0,6.9) local (6.2,0.0,6.9) -> path 15 nodes reach=false end=Node{x=18, y=-61, z=-4} onHullNodes=0
+PARAG D0 t=360 at (13.7,-60.0,0.5) local (-0.3,0.0,0.5) -> path 4 nodes reach=false end=Node{x=16, y=-61, z=0} onHullNodes=0
+PARAG D1 t=360 at (20.7,-60.0,6.3) local (6.7,0.0,6.3) -> path 16 nodes reach=false end=Node{x=16, y=-61, z=0} onHullNodes=0
+PARAG L t=360 at (16.5,-59.0,2.5) local (2.5,1.0,2.5) -> path 1 nodes reach=false end=Node{x=16, y=-59, z=2} onHullNodes=1
+PARAG t=360 | T local (9.6,0.0,1.5) climbing=false | R local (6.2,0.0,6.9) climbing=false | W local (4.5,0.0,-2.5) climbing=false | D0 local (-0.3,0.0,0.5) climbing=false | D1 local (6.7,0.0,6.3) climbing=false | L local (2.5,1.0,2.5) climbing=false
+PARAG T t=400 at (23.6,-60.0,1.5) local (9.6,0.0,1.5) -> path 10 nodes reach=false end=Node{x=16, y=-61, z=0} onHullNodes=0
+PARAG R t=400 at (20.2,-60.0,6.9) local (6.2,0.0,6.9) -> path 14 nodes reach=false end=Node{x=18, y=-61, z=-4} onHullNodes=0
+PARAG D0 t=400 at (13.7,-60.0,0.5) local (-0.3,0.0,0.5) -> path 4 nodes reach=false end=Node{x=16, y=-61, z=0} onHullNodes=0
+PARAG D1 t=400 at (20.6,-60.0,6.3) local (6.6,0.0,6.3) -> path 16 nodes reach=false end=Node{x=16, y=-61, z=0} onHullNodes=0
+PARAG L t=400 at (16.5,-59.0,2.5) local (2.5,1.0,2.5) -> path 1 nodes reach=false end=Node{x=16, y=-59, z=2} onHullNodes=1
+PARAG t=400 | T local (9.6,0.0,1.5) climbing=false | R local (6.2,0.0,6.9) climbing=false | W local (4.5,0.0,-2.5) climbing=false | D0 local (-0.3,0.0,0.5) climbing=false | D1 local (6.6,0.0,6.3) climbing=false | L local (2.5,1.0,2.5) climbing=false
+PARAG T t=440 at (23.6,-60.0,1.5) local (9.6,0.0,1.5) -> path 10 nodes reach=false end=Node{x=16, y=-61, z=0} onHullNodes=0
+PARAG R t=440 at (20.2,-60.0,6.9) local (6.2,0.0,6.9) -> path 14 nodes reach=false end=Node{x=18, y=-61, z=-4} onHullNodes=0
+PARAG D0 t=440 at (13.7,-60.0,0.5) local (-0.3,0.0,0.5) -> path 4 nodes reach=false end=Node{x=16, y=-61, z=0} onHullNodes=0
+PARAG D1 t=440 at (20.6,-60.0,6.3) local (6.6,0.0,6.3) -> path 16 nodes reach=false end=Node{x=16, y=-61, z=0} onHullNodes=0
+PARAG L t=440 at (16.5,-59.0,2.5) local (2.5,1.0,2.5) -> path 1 nodes reach=false end=Node{x=16, y=-59, z=2} onHullNodes=1
+PARAG t=440 | T local (9.6,0.0,1.5) climbing=false | R local (6.2,0.0,6.9) climbing=false | W local (4.4,0.0,-2.5) climbing=false | D0 local (-0.3,0.0,0.5) climbing=false | D1 local (6.6,0.0,6.3) climbing=false | L local (2.5,1.0,2.5) climbing=false
+PARAG T t=480 at (23.3,-60.0,0.5) local (9.3,0.0,0.5) -> path 8 nodes reach=false end=Node{x=16, y=-61, z=0} onHullNodes=0
+PARAG R t=480 at (20.2,-60.0,6.9) local (6.2,0.0,6.9) -> path 14 nodes reach=false end=Node{x=18, y=-61, z=-4} onHullNodes=0
+PARAG D0 t=480 at (13.7,-60.0,0.5) local (-0.3,0.0,0.5) -> path 4 nodes reach=false end=Node{x=16, y=-61, z=0} onHullNodes=0
+PARAG D1 t=480 at (20.6,-60.0,6.3) local (6.6,0.0,6.3) -> path 16 nodes reach=false end=Node{x=16, y=-61, z=0} onHullNodes=0
+PARAG L t=480 at (16.5,-59.0,2.5) local (2.5,1.0,2.5) -> path 1 nodes reach=false end=Node{x=16, y=-59, z=2} onHullNodes=1
+PARAG t=480 | T local (9.3,0.0,0.5) climbing=false | R local (6.2,0.0,6.9) climbing=false | W local (4.4,0.0,-2.5) climbing=false | D0 local (-0.3,0.0,0.5) climbing=false | D1 local (6.6,0.0,6.3) climbing=false | L local (2.5,1.0,2.5) climbing=false
+PARAG T t=520 at (23.3,-60.0,0.5) local (9.3,0.0,0.5) -> path 8 nodes reach=false end=Node{x=16, y=-61, z=0} onHullNodes=0
+PARAG R t=520 at (20.2,-60.0,6.9) local (6.2,0.0,6.9) -> path 14 nodes reach=false end=Node{x=18, y=-61, z=-4} onHullNodes=0
+PARAG D0 t=520 at (13.7,-60.0,0.5) local (-0.3,0.0,0.5) -> path 4 nodes reach=false end=Node{x=16, y=-61, z=0} onHullNodes=0
+PARAG D1 t=520 at (20.6,-60.0,6.4) local (6.6,0.0,6.4) -> path 16 nodes reach=false end=Node{x=16, y=-61, z=0} onHullNodes=0
+PARAG L t=520 at (16.5,-59.0,2.5) local (2.5,1.0,2.5) -> path 1 nodes reach=false end=Node{x=16, y=-59, z=2} onHullNodes=1
+PARAG t=520 | T local (9.3,0.0,0.5) climbing=false | R local (6.2,0.0,6.9) climbing=false | W local (4.4,0.0,-2.5) climbing=false | D0 local (-0.3,0.0,0.5) climbing=false | D1 local (6.6,0.0,6.4) climbing=false | L local (2.5,1.0,2.5) climbing=false
+PARAG T t=560 at (23.3,-60.0,0.5) local (9.3,0.0,0.5) -> path 8 nodes reach=false end=Node{x=16, y=-61, z=0} onHullNodes=0
+PARAG R t=560 at (20.2,-60.0,6.9) local (6.2,0.0,6.9) -> path 14 nodes reach=false end=Node{x=18, y=-61, z=-4} onHullNodes=0
+PARAG D0 t=560 at (13.7,-60.0,0.5) local (-0.3,0.0,0.5) -> path 4 nodes reach=false end=Node{x=16, y=-61, z=0} onHullNodes=0
+PARAG D1 t=560 at (20.6,-60.0,6.3) local (6.6,0.0,6.3) -> path 16 nodes reach=false end=Node{x=16, y=-61, z=0} onHullNodes=0
+PARAG L t=560 at (16.5,-59.0,2.5) local (2.5,1.0,2.5) -> path 1 nodes reach=false end=Node{x=16, y=-59, z=2} onHullNodes=1
+PARAG t=560 | T local (9.3,0.0,0.5) climbing=false | R local (6.2,0.0,6.9) climbing=false | W local (4.4,0.0,-2.5) climbing=false | D0 local (-0.3,0.0,0.5) climbing=false | D1 local (6.6,0.0,6.3) climbing=false | L local (2.5,1.0,2.5) climbing=false
+PARAG T t=600 at (23.3,-60.0,0.5) local (9.3,0.0,0.5) -> path 8 nodes reach=false end=Node{x=16, y=-61, z=0} onHullNodes=0
+PARAG R t=600 at (20.2,-60.0,6.9) local (6.2,0.0,6.9) -> path 14 nodes reach=false end=Node{x=18, y=-61, z=-4} onHullNodes=0
+PARAG D0 t=600 at (13.7,-60.0,0.5) local (-0.3,0.0,0.5) -> path 4 nodes reach=false end=Node{x=16, y=-61, z=0} onHullNodes=0
+PARAG D1 t=600 at (20.6,-60.0,6.3) local (6.6,0.0,6.3) -> path 16 nodes reach=false end=Node{x=16, y=-61, z=0} onHullNodes=0
+PARAG L t=600 at (16.5,-59.0,2.5) local (2.5,1.0,2.5) -> path 1 nodes reach=false end=Node{x=16, y=-59, z=2} onHullNodes=1
+PARAG t=600 | T local (9.3,0.0,0.5) climbing=false | R local (6.2,0.0,6.9) climbing=false | W local (4.4,0.0,-2.5) climbing=false | D0 local (-0.3,0.0,0.5) climbing=false | D1 local (6.6,0.0,6.3) climbing=false | L local (2.5,1.0,2.5) climbing=false
+PARAG RESULT T reached=false closest=6.90 final local (9.3,0.0,0.5)
+PARAG RESULT R reached=false closest=9.96 final local (6.2,0.0,6.9)
+PARAG RESULT W reached=true in 16.3 s closest=0.92 final local (4.4,0.0,-2.5)
+PARAG RESULT D0 reached=false closest=3.44 final local (-0.3,0.0,0.5)
+PARAG RESULT D1 reached=false closest=6.24 final local (6.6,0.0,6.3)
+PARAG RESULT L reached=false closest=0.00 final local (2.5,1.0,2.5)
+PARAG S7 snapshot written: para-hull.txt
+PARAG END
