@@ -32,6 +32,7 @@
 - 状态：每段活动部件（第 j 个铰链带的那段，= 部件实体 j）一个耐久 0..100；最小的打穿段号 = 断点 b（−1 = 完好）。纯逻辑 `limb/damage/LimbDamageCore`（无游戏类，离线台跑），`LimbDamage` 包 NBT（键 `LimbDamage` 只在有损伤时写：`Hp` 浮点表、`Broken`、`Lost` = 断点及以后各段部件实体的存档 NBT，修复时原样放回）。
 - 伤害数值照 `TrackDamage`：大炮穿甲 120（一发打断）、机炮穿甲 38 / 脱壳 45（三发）、破甲射流 120；弹种认法 `TrackArmor.roundOf`（认不出 = 不伤）。爆炸 / 破片 / 机枪：部件实体 `hurt` 恒 false、方块不在世界，本来就不伤。
 - 命中：新 Mixin `MixinAbstractCannonProjectileLimbArmor`（CBC `onClip` HEAD，同 `...TurretArmor` 写法：按类名反射 `limb.damage.LimbArmor#tryHitClip`，不硬引本模组；失败只记一次错误日志、不吞）→ `LimbArmor.tryHitClip(弹, a, b)`：登记表里的已组装腿（`LimbDamage#tick` 每 tick 自登记，弱引用）→ 腿在船上时把线段换到船坞（`VsPhysics.pointToLocal`）→ 线段换到各部件实体的局部（Create `toLocalVector`）后与每个方块的单位格求交，取最近的；同一弹同一段只记一次。穿甲：扣血、弹照常穿过（返回 false，同履带）。破甲射流：`WeaponDestructionService.submit` 里有射流（penetration > 0 且有方向）的请求加一行 `LimbArmor.heat`（沿射流 min(`DestructionJob.JET_RANGE`, 爆炸半径) 格同法求交，// LIMB-4）。
+- （追加，用户 11-17）“看关节 命中关节才会扣血 打在臂上基本上是没伤害的”：只有关节方块（任意尺寸铰链，`LimbHingeBlock`）吃命中，玩家自搭的臂段方块不扣血、也不挡弹（穿甲弹本来就穿过）；关节 j 打穿 = 断点 j。受损冒烟 / 火花从该段的关节冒。
 - 打坏（服务端）：断点 b 及以后各段：存 NBT → 按当前世界位置生成 `LimbDebrisEntity`（新实体 `radaraddon:limb_debris`，只画方块、带初速和自转落地、不掉物品、不存档、30 s 后消失）→ 丢弃部件实体 → `sendData` 同步 → `LimbWalk.legLost(level, 底座)`。
 - 修理：拿 Create 扳手对着底座按住右键（原版按住每 4 tick 一次 `use`）累计 8 s（中断 > 1 s 清零）；条件：玩家不在骑乘、该步行机没在走；修好 = 耐久回满、被打掉的段按存档 NBT 放回（同 UUID，底座照常认领摆位），不耗材料。动作条提示进度 + 敲击声 / 火花。断着的腿不能拆回（空手右键提示先修）；底座被拆时先放回再拆，方块不丢。
 - 受损外观：客户端每段耐久 < 60 冒烟、< 30 间歇火花（`LimbDamage#tick` 客户端分支，在该段部件实体的位置）；命中时服务端发火花 / 金属撞击声。裂纹贴图留后续。
@@ -89,7 +90,7 @@
 - 11-17 损毁（用户“先做受伤损毁”）按 §3.1 实现（未实机）：
   - 新文件 `limb/damage/`：`LimbDamageCore`（纯）、`LimbArmor` / `LimbArmorHit`（命中）、`LimbDamageEvents`（打坏 / 修复 / 受损外观）、`LimbDebrisEntity` / `LimbDebrisRenderer` / `LimbDamageClient`（掉落残骸）；`mixin/cbc/MixinAbstractCannonProjectileLimbArmor`；`LimbDamage` 由存根改为实装（NBT 键 `LimbDamage` 下 `Hp` / `Broken` / `Lost`，只在受损时写）；新实体 ID `radaraddon:limb_debris`；中英文 7 条。
   - 共享文件（都标 LIMB-4）：`LimbBaseBlockEntity`、`LimbBaseBlock#use`（扳手分支在空手规则前）、`LimbRegistry`、`mixins.radaraddon.json`、`WeaponDestructionService.submit`。
-  - 验证：`tools/ai/test_limb_damage.py` 39/39（核心规则 + 8 个变异全抓 + 接线源码检查）；`test_limb.py` 144/144、`test_limb_walk.py` 155/155；全源 javac（`-XDshould-stop.ifError=FLOW`，含流分析）与基线同为 1557 个缺依赖错误，本卡文件 0 个；CBC 5.8.2 `onClip(ProjectileContext, Vec3, Vec3)` 用 javap 核对。**运行待验**（实机场景 X 未做）。
+  - 验证：`tools/ai/test_limb_damage.py` 39/39（核心规则 + 8 个变异全抓 + 接线源码检查）；`test_limb.py` 144/144、`test_limb_walk.py` 155/155；全源 javac（`-XDshould-stop.ifError=FLOW`，含流分析）与基线同为 1557 个缺依赖错误，本卡文件 0 个（类路径补全后复核：改动前 a31ed988 与现在同为 1545 个、逐条一致）；CBC 5.8.2 `onClip(ProjectileContext, Vec3, Vec3)` 用 javap 核对。**运行待验**（实机场景 X 未做）。
   - 已知局限：断腿自身的步态（残段关节）仍由控制会话的 `legLost` 处理，本卡只断开其脚与物理的接触；我们自己的穿甲路径（`NavalApImpact`、RCWS）尚未接腿。
 
 ## 7 风险与未知

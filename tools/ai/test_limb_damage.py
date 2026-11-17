@@ -7,7 +7,7 @@ time and the pause that starts it over, the saved form round trip and its clamps
 the rules must be caught. Source checks of the game wiring: the CBC hook (by class name, registered, no swallowed errors),
 the HEAT jet hook, the shared files' LIMB-4 hooks (state synced before LimbWalk.legLost, no foot for a broken leg, parts back
 before the leg is taken apart, the saved parts kept off the client packet), the wrench, the debris entity (not saved, no
-drops), registry, lang, top-level types.
+drops), registry, lang, top-level types; only joints take hits (user 11-17 「命中关节才会扣血 打在臂上基本上是没伤害的」).
 Run: python tools/ai/test_limb_damage.py [--jdk <JDK>]
 """
 import json
@@ -230,6 +230,8 @@ def main():
           and "TrackArmor.roundOf(" in arm and "if (round < 0)" in arm and "VsPhysics.pointToLocal(ship, a, false)" in arm
           and "part.toLocalVector(la, 1.0F)" in arm and "struck.contains(key(be, j))" in arm,
           "LimbArmor: TR-4 round kinds only, the line into the ship and each part's frame, one hit per part per round")
+    check("if (!joint(cell.getValue().state()))" in arm and "return s != null && s.getBlock() instanceof LimbHingeBlock;" in arm,
+          "only joint blocks (any hinge size) take hits; the player-built arm blocks take nothing (user 11-17)")
     body = strip(arm)
     m = re.search(r"public static boolean tryHitClip.*?\n\t}", body, flags=re.S)
     check(m is not None and "return true" not in m.group(0), "an armour-piercing round goes on through (never stops at a leg)")

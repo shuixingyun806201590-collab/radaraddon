@@ -162,7 +162,7 @@ public final class LimbDamageEvents {
 		RadarAddonMod.LOGGER.info("[LIMB-4] leg {} repaired by {}", p.toShortString(), player.getGameProfile().getName());
 	}
 
-	/** Client: smoke from parts under {@link LimbDamageCore#SMOKE_BELOW}, sparks under {@link LimbDamageCore#SPARK_BELOW}. */
+	/** Client: smoke from damaged joints under {@link LimbDamageCore#SMOKE_BELOW}, sparks under {@link LimbDamageCore#SPARK_BELOW}. */
 	static void damagedLook(Level level, LimbBaseBlockEntity be, LimbDamageCore c) {
 		RandomSource r = level.random;
 		List<CranePartEntity> parts = be.boundParts();
@@ -178,7 +178,16 @@ public final class LimbDamageEvents {
 			if (r.nextInt(hp < LimbDamageCore.SPARK_BELOW || stump ? 3 : 7) != 0) {
 				continue;
 			}
-			List<BlockPos> blocks = new ArrayList<>(part.getContraption().getBlocks().keySet());
+			// from the part's joint (what was hit; user 11-17), its other blocks when it has none left
+			List<BlockPos> blocks = new ArrayList<>();
+			part.getContraption().getBlocks().forEach((lp, info) -> {
+				if (LimbArmor.joint(info.state())) {
+					blocks.add(lp);
+				}
+			});
+			if (blocks.isEmpty()) {
+				blocks.addAll(part.getContraption().getBlocks().keySet());
+			}
 			if (blocks.isEmpty()) {
 				continue;
 			}

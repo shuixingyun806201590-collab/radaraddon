@@ -2,12 +2,15 @@ package com.yourname.radaraddon.limb.damage;
 
 import com.yourname.radaraddon.crane.rig.CranePartEntity;
 import com.yourname.radaraddon.limb.LimbBaseBlockEntity;
+import com.yourname.radaraddon.limb.LimbHingeBlock;
 import com.yourname.radaraddon.vehicle.wheel.TrackArmor;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
@@ -24,7 +27,8 @@ import java.util.WeakHashMap;
  * and on a ship they live in the shipyard: CBC's own block clip and entity pick both miss them (§7). So the CBC {@code onClip}
  * hook ({@code MixinAbstractCannonProjectileLimbArmor}, by class name) asks {@link #tryHitClip} for every flight segment, and
  * the HEAT jet of a destruction request asks {@link #heat}: the line taken into the leg's ship (if any) and into each part's
- * own frame, met against each of its blocks (unit cubes), the nearest wins. Rules (TR-4, user 11-17): only armour-piercing
+ * own frame, met against each of its joint blocks (unit cubes; user 11-17 「命中关节才会扣血 打在臂上基本上是没伤害的」: the
+ * player-built arm blocks take nothing and do not stop the round), the nearest wins. Rules (TR-4, user 11-17): only armour-piercing
  * ({@link TrackArmor#roundOf}) and HEAT jets hurt; an armour-piercing round goes on through (false, as on the tracks). One hit
  * per part per round. Server main thread. Top-level class.
  */
@@ -127,7 +131,11 @@ public final class LimbArmor {
 					continue;
 				}
 				Vec3 pa = part.toLocalVector(la, 1.0F), pb = part.toLocalVector(lb, 1.0F);
-				for (BlockPos lp : part.getContraption().getBlocks().keySet()) {
+				for (Map.Entry<BlockPos, StructureTemplate.StructureBlockInfo> cell : part.getContraption().getBlocks().entrySet()) {
+					if (!joint(cell.getValue().state())) {
+						continue;   // an arm block: no damage (user 11-17)
+					}
+					BlockPos lp = cell.getKey();
 					double t = slab(pa, pb, lp);
 					if (t >= 0.0 && (best == null || t < best.t)) {
 						best = new LimbArmorHit(be, j, a.add(b.subtract(a).scale(t)), t);
@@ -136,6 +144,11 @@ public final class LimbArmor {
 			}
 		}
 		return best;
+	}
+
+	/** Whether a part's block is a joint (any hinge size): only those take hits. */
+	public static boolean joint(BlockState s) {
+		return s != null && s.getBlock() instanceof LimbHingeBlock;
 	}
 
 	/** Fraction along {@code p → q} where it enters the unit cube at {@code lp}; −1 = misses. */
