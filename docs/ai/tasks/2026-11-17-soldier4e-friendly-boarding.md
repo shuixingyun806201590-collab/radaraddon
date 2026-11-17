@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的接口已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：草稿（PL-022 审卡 M9 / M10 已改）；等 SOLDIER-4D2 和 PA-1 都合线后开工
+- 状态：草稿（PL-022 审卡 M9 / M10 已改；协议 a/b 与 CREW 会话待定）；等 SOLDIER-4D2 和 PA-1 都合线后开工
 - 来源：策划卡 [PL-022](../plans/PL-022-infantry-drama-friendly-20261117.md)（用户 11-17 拍板：方案 B，4E 给 CREW 会话）
 - 执行：CREW 会话（session_01AcTM7PVjPjDZbNL42FkLrE），Claude Opus 5.5 / 高；允许替代：无
 - 准入：能推送 GitHub；能跑 `test_ground_campaign` 和 crew 的离线检查
@@ -41,6 +41,18 @@
 - TK-019 / TK-004：原版寻路不在机身上走；不朝船坞坐标寻路；停放的船体会挡住直线，要用 `HullDetour` 绕行；NaN 力会崩 VS 物理线程。
 
 ## 3 设计（定死）
+**CREW 会话给的接口要点（11-17，经整合会话转达，以此为准）**：
+- **hullwalk**：`HullSnapshot.take` → `ShipEntries.find` / `boardingPoints` → `ShipRoute.search(..., ShipRouteOptions.CREW|PARA)`，配合 `HullLocks` / `HullDoorOps` / `HullDetour`。
+- **上下车**：`CrewRoutes.plan(level, PathfinderMob, seat, exit, from)` 对任意 PathfinderMob 都成立。入口是 `CrewBoarding.board` / `allOff` / `leaveByRoute`。
+- **谁算乘员**：由 `CrewKinds.isCrew` 判定，友方兵在这里加一类。
+- **入座和预约**：入座 `CrewSeats.sit`，预约 `CrewSeatBlockEntity.reserve`。
+- **大机舱**：用 PA-1 的 `ParaBoarding` 载体。
+- **命令轮**：`CrewWheel` + `CrewWheelModel`；通道 `radaraddon:crew` 协议 "1"，`CrewOrderPacket` 的 op 1–5 由 `CrewCommandOps` 校验。
+
+**待定（soldier 会话已把命令清单发给 CREW 会话）**：
+1. 新操作码"进攻指点"（6）和"清房 / 清战壕"（7）：选 a（协议升到 2）还是 b（不升，服务端按实体类型分派，旧端按范围检查丢弃）。定下后改下面第 5 条。
+2. 下面第 1、3、4 条的 `CrewOwned` / `CrewCallables`：如果 `CrewKinds.isCrew` 加一类就能覆盖"认人"和"叫人"，就不新增这两个类，以 CREW 会话的结构为准。必须保证的只有一条：**友方兵只分到 ROLE_OTHER 座**。
+
 文件范围：`crew/CrewOwned`（新增）、`crew/CrewCallables`（新增）、`crew/CrewBoarding`、`crew/CrewCommandOps`、`crew/CrewCommandRules`、`crew/CrewOrderPacket`、`crew/CrewNetwork`、`para/ParaBoarding`、`para/ParaEvents`。这些都归 CREW 会话。soldier 会话那一侧（实体实现接口、注册叫人来源、大脑让出）在 4D2 里做。
 
 1. **新增顶层接口 `crew/CrewOwned`**：
