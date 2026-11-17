@@ -1,11 +1,11 @@
 {
-  "status": "ART + PLACEMENT RULES ONLY (ROT-2a round 7). Nothing is registered in the game yet.",
-  "grid": "gun-local, forward -Z, one cell = one block; rotor axis through cell column (0,0); z 0..3 = loader, z -1..-n = barrels; nothing but the feeder / trunnions leaves the 3x3 cross-section or the loader's rear face",
+  "status": "ART + PLACEMENT RULES ONLY (ROT-2a round 9). Nothing is registered in the game yet.",
+  "grid": "gun-local, forward -Z, one cell = one block; rotor axis through cell column (0,0); z 0..3 = loader, z -1..-n = barrels; nothing but the feeder / magazine / mount adapter leaves the 3x3 cross-section or the loader's rear face",
   "ammunition": "CBCMS standard shells (cbcmoreshells:normal_*; block model 8 px square, 1 block long; no propellant, no case), stored in the magazine (4 per block, 2x2 lying along the gun axis); no external belt",
   "blocks": {
     "receiver_casing": "36 cells of the 3x3x4 loader (z 0..3), any of the 4 rear-layer corners may be a power input instead; unformed they join like the ammo box (textures in game_json/textures/block/rotary_giant_casing); formed: the loader",
     "loader (formed)": "rotary breech. Per barrel column (on the circle r 1.12, turned to the slot angle): a 10 px chamber in the front layer (z -0.5..0.5), a tray (z 0.5..2.5), an 8 px bolt whose head front is at 1.0 + 0.5 cos(angle - feed angle): 1.5 at the feeder (a 1-block shell lies in front of it, clear of the chamber), 0.5 opposite (shell fully in the chamber = firing position). Cam groove on a fixed drum in the middle (rollers point inward). Cage: front disc, 8 tie rods, 32-tooth ring gear at z 2.78..2.94. Fixed: corner posts, front corner gussets, two rings behind the feed opening, flush rear plate. No case chute",
-    "power_input": "a rear-layer corner cell of the loader (replaces that casing; 1..4): 8-tooth pinion on the cell centre (4:1 on the ring gear), motor / gearbox housing behind it, shaft end flush in the rear face",
+    "power_input": "a rear-layer corner cell of the loader (replaces that casing; 1..4): 8-tooth pinion on the cell centre (4:1 on the ring gear), gearbox housing behind it, shaft end flush in the rear face: this is where a Create shaft goes in (the cell right behind, z 4, along the gun axis)",
     "spine / clamp_spine": "centre column in front of the loader, one per layer; a clamp spine adds a clamp disc (r 1.48)",
     "barrels": {
       "barrel_thin": "cbcmoreshells:steel_single_cannon_barrel (细钢单管炮管, 6 px square), placed facing north",
@@ -15,7 +15,17 @@
     "barrel slots": "the 8 cells around the spine (2..8 columns). Formed, every barrel is drawn on the circle r 1.12 at its slot angle and turned to it (diagonal ones 45 deg), in line with its chamber and bolt",
     "feeder": "exactly one, in the middle cell of one loader face at layer z 1 (4 choices); the formed loader phases its cam so the bolts are fully back at that face; firing happens on the opposite face",
     "magazine": "ammo-box blocks (same look and joins as the ammo box) built outside the 3x3, all connected and touching the feeder (usually on top of the loader around a top feeder, any number of layers); 4 standard shells each; shells slide sideways / down into the feeder",
-    "trunnion": "cells touching the loader from outside (not the feeder cell); mount interface (mount not designed yet)"
+    "mount_adapter": "optional, one: cell (0,-2,z), z 0..3, under the loader's bottom-centre column. Needed only on a CBC cannon_mount: CBC assembles the block at mount + 2 and pitches the contraption about that block's centre, so the mount goes at (0,-4,z) with (0,-3,z) empty for CBC's own turntable / yoke, whose arms (x -2..0 / 16..18 px) grip the adapter like a 1-wide CBC cannon block. Pivot = 2 blocks below the bore axis, the gun's bottom 0.5 above it"
+  },
+  "world_blocks (not part of the gun)": {
+    "shaft": "Create shaft (or anything that ends in one: encased shaft, gearbox, motor...) in the cell right behind a power input, z 4, axis along the gun. Rotor rpm = shaft rpm / 4, capped at 45 (180 shaft rpm = 6 rounds/s with 8 barrels). Several inputs: same speed and direction (a mismatch jams, like a Create speed conflict); stress shared",
+    "cbc_mount": "createbigcannons:cannon_mount at (0,-4,z) under the adapter, horizontal facing on the gun's axis (CBC skips assembly otherwise). Activated like any CBC cannon (redstone on the mount / TAOV taov$assemble / ai_big_cannon_controller): the whole formed gun (casings, spine, CBCMS barrels, feeder, magazine with its shells, adapter, blocks super-glued to the gun) becomes the mount's contraption. Aim = the mount's yaw / pitch inputs (stress by the gun's weight); fire = the mount's fire signal / TAOV ICannonAccess: the rotor spins itself up and fires at the cap rate; no shaft (a contraption carries no Create rotation); power inputs may stay, unused",
+    "taov_companion": "TAOV cannon_companion beside the mount on the same layer (its left side faces the mount, TK-010); the turret shell is super-glued to its anchor (companion + up) and yaws with the mount. Keep the shell off the gun (never glue it to the gun) and out of its pitch sweep: anything at |x| >= 2 never meets the 3-wide gun; under the gun leave the 3-wide slot open (loader / barrels swing through it)"
+  },
+  "modes": {
+    "standalone": "no mount: >= 1 power input with a shaft behind it; fires along the build direction (on a VS ship it aims with the ship); redstone on the loader = trigger (no signal: spins without feeding)",
+    "cbc_mount": "adapter + mount as above; no shaft needed",
+    "taov_turret": "cbc_mount + companion + glued shell"
   },
   "slots_deg": {
     "1,0": 0,
@@ -40,12 +50,15 @@
   },
   "rules": [
     "the 3x3x4 loader must be completely filled (casings, power inputs in rear-layer corners)",
-    ">= 1 power input, only in rear-layer corners",
+    "power inputs only in rear-layer corners",
+    "standalone (no CBC mount): >= 1 power input with a Create shaft right behind it",
+    "on a CBC mount: one mount adapter at (0,-2,z), the mount at (0,-4,z), the cell between empty; power inputs optional",
+    "TAOV companion only beside the CBC mount, same layer",
     "exactly one feeder, middle cell of a loader face, layer z 1",
     "barrels only in the 8 slots around the spine; each column starts right in front of the loader, is continuous, one width, not longer than the spine",
     ">= 2 barrel columns",
     "magazine blocks outside the 3x3, all connected to the feeder",
-    "warnings: no magazine (hand / deployer feeding only); unbalanced barrel layout; mixed widths; 4 layers in a row without a clamp spine"
+    "warnings: no magazine (hand / deployer feeding only); unbalanced barrel layout; mixed widths; 4 layers in a row without a clamp spine; a power input without a shaft (standalone); a shaft behind a casing (no port); shafts behind a mounted gun (they get swept)"
   ],
   "exported": {
     "power_input": "kit_power_input.obj (rear-layer corner cell; formed look: pinion + motor, shaft end flush with the rear face)",
@@ -53,7 +66,7 @@
     "clamp_spine": "kit_clamp_spine.obj (clamp disc, 16-gon r 1.48)",
     "spine_front": "kit_spine_front.obj",
     "feeder": "kit_feeder.obj (top-face feeder; chute walls, corner posts, cradle; the waiting shell is the CBCMS block model)",
-    "trunnion": "kit_trunnion.obj",
+    "mount_adapter": "kit_mount_adapter.obj (cell (0,-2,z) under the loader; plate, saddle, gussets, pivot pin through the cell centre; within x +-0.5)",
     "receiver_formed_frame": "kit_receiver_formed_frame.obj (3x3x4 multiblock frame)",
     "receiver_formed_cage": "kit_receiver_formed_cage.obj (3x3x4 multiblock frame)",
     "receiver_column": "kit_receiver_column.obj (3x3x4 multiblock frame); per barrel column at slot (0,-1): chamber + tray rails; other slots = turned about the axis",
@@ -85,6 +98,8 @@
     "errors": [
       "机匣外壳没放满 3×3×4（还缺 1 块），装弹机不成型",
       "动力输入 (0,1,1) 只能放在装弹机最后一层的 4 个角上",
+      "炮座接口 (1, -2, 2) 要挂在装弹机底面正中那一列下面：(0,-2,z)，z = 0..3",
+      "单独搭要通入传动轴：Create 传动轴放在动力输入正后面那一格，顺着炮管方向插进后板的轴口",
       "只能有一个供弹器（现在 2 个）：闭锁机只在一个方向退到底",
       "供弹器 (-2, 1, 2) 要放在装弹机某一面正中、第 2 层（z=1）：那里正对闭锁机退到底时炮弹躺的位置",
       "弹药库 (1, 1, -3) 压在炮身 / 炮管的 3×3 范围里",
@@ -92,30 +107,141 @@
       "炮管 (2,0,-1) 只能放在机匣前方、主轴周围 8 个槽位"
     ],
     "warnings": [
+      "传动轴 (0, 0, 4) 接不上：后板上只有动力输入（后层四个角）有轴口",
       "炮管分布不对称：转子偏重"
+    ]
+  },
+  "example_standalone_without_shaft": {
+    "errors": [
+      "单独搭要通入传动轴：Create 传动轴放在动力输入正后面那一格，顺着炮管方向插进后板的轴口"
+    ],
+    "warnings": []
+  },
+  "example_invalid_mount_messages": {
+    "errors": [
+      "CBC 火炮底座 (0, -3, 2) 要在炮座接口正下方两格 (0, -4, 2)：CBC 只收底座上方第 2 格的方块",
+      "底座和炮座接口之间那一格 (0, -2, 2) 要空着：CBC 自己的转台和叉架在那里",
+      "TAOV cannon_companion (2, -4, 2) 要放在火炮底座旁边同一层（它的左手边对着底座）"
+    ],
+    "warnings": [
+      "装在炮座上不用接轴（炮是装配体，轴的动力传不进去）；炮一转向就会扫到 (1, 1, 4) 的轴，先拆掉"
     ]
   },
   "builds": [
     {
       "name": "A",
       "title": "8 管 · 2 节 · 宽管 · 弹药库 1 层",
+      "use": "单独搭（1 根轴）",
+      "mode": "standalone",
       "barrel": "wide_steel_single_cannon_barrel",
-      "blocks": 68,
+      "blocks": 66,
+      "world_blocks": [
+        [
+          "shaft",
+          1,
+          1,
+          4
+        ]
+      ],
       "magazine_shells": 44
     },
     {
       "name": "B",
       "title": "8 管 · 5 节 · 超宽管 · 重型 · 弹药库 2 层",
+      "use": "上 CBC 火炮底座",
+      "mode": "mount",
       "barrel": "large_steel_single_cannon_barrel",
-      "blocks": 107,
+      "blocks": 106,
+      "world_blocks": [
+        [
+          "cbc_mount",
+          0,
+          -4,
+          2
+        ]
+      ],
       "magazine_shells": 92
     },
     {
       "name": "C",
       "title": "4 管 · 6 节 · 细管 · 小弹药库",
+      "use": "单独搭（2 根轴）",
+      "mode": "standalone",
       "barrel": "steel_single_cannon_barrel",
-      "blocks": 74,
+      "blocks": 72,
+      "world_blocks": [
+        [
+          "shaft",
+          1,
+          1,
+          4
+        ],
+        [
+          "shaft",
+          -1,
+          -1,
+          4
+        ]
+      ],
       "magazine_shells": 20
+    },
+    {
+      "name": "B_alone",
+      "title": "8 管 · 5 节 · 超宽管 · 重型 · 弹药库 2 层",
+      "use": "单独搭（4 根轴）",
+      "mode": "standalone",
+      "barrel": "large_steel_single_cannon_barrel",
+      "blocks": 105,
+      "world_blocks": [
+        [
+          "shaft",
+          1,
+          1,
+          4
+        ],
+        [
+          "shaft",
+          -1,
+          1,
+          4
+        ],
+        [
+          "shaft",
+          -1,
+          -1,
+          4
+        ],
+        [
+          "shaft",
+          1,
+          -1,
+          4
+        ]
+      ],
+      "magazine_shells": 92
+    },
+    {
+      "name": "B_taov",
+      "title": "8 管 · 5 节 · 超宽管 · 重型 · 弹药库 2 层",
+      "use": "TAOV 结构炮塔",
+      "mode": "mount",
+      "barrel": "large_steel_single_cannon_barrel",
+      "blocks": 106,
+      "world_blocks": [
+        [
+          "cbc_mount",
+          0,
+          -4,
+          2
+        ],
+        [
+          "taov_companion",
+          -1,
+          -4,
+          2
+        ]
+      ],
+      "magazine_shells": 92
     }
   ]
 }

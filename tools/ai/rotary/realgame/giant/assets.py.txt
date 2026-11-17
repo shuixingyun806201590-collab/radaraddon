@@ -20,6 +20,9 @@ import build_giant_kit as K          # noqa: E402
 
 R, s, AXG = K.R, K.s, K.AXG
 b = K.BUILDS[1]
+if not any(t == 'trunnion' for t, *_ in b['blocks']):
+    sys.exit('this showcase was recorded at ROT-2a round 8 (trunnion bosses at (+-2,0,2)); round 9 replaced them with the mount '
+             'adapter.  Re-record with build_giant_kit.py from commit 925208dd1, or port TRUNNION_W/E to the adapter first (README).')
 m, meta = K.add_build(b)
 ug = m.group('unformed', origin=(0, 0, 0))
 K.cbcms_barrel(m, 'unf_barrel', 'barrel_large', 0, 0, 0, 0, ug)     # CBCMS block as placed: cell centre, not turned

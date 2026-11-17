@@ -27,6 +27,11 @@ bash tools/ai/rotary/realgame/giant/run.sh.txt     # Xvfb :97 + ffmpeg 录制，
 ```
 测试 jar 里带 CBCMS 炮管和标准炮弹的贴图（从 `CBCMS_JAR` 读），只在容器里用，不进仓库、不发布。
 
+## 版本
+录像对应 ROT-2a **第 8 轮**（炮身两侧还有耳轴座）。第 9 轮把耳轴座换成了炮座接口（挂在装弹机底面下面，见美术 README），所以 `assets.py.txt` 现在会直接退出并提示。要重录：
+- 用第 8 轮的生成器：`git show 925208dd1:art/cbc_rotary_cannon_20261117/build_giant_kit.py`；
+- 或者先把 `GiantKind` 的 `TRUNNION_W/E`、`GiantShowDriver` 的两步和 `assets.py.txt` 的映射换成炮座接口 `(0,-2,2)`（录像里没有炮座，接口下面放什么要另外定；`GiantShowDriver` 的放置高度没核对过）。
+
 ## 边界
 - 软件 GL（llvmpipe），帧率低；没有光影，没有声音。
 - 没有接入 CBCMS（容器里没有 1.20.1 版的 CBCMS）：炮管是用 CBCMS 模型和贴图做的替身方块，炮弹是渲染出来的。

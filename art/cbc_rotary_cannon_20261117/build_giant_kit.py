@@ -18,6 +18,16 @@ User 11-17 rounds (full history in docs/ai/assets/cbc_rotary_cannon_20261117/gia
   8    "那就上面做一个弹药库 类似于刚刚的机炮弹药方块": the magazine is built on top of the gun from the same ammo-box
        blocks (they join like the ammo box); it must touch the feeder; each block holds 4 standard shells (2x2, lying
        along the gun axis) which slide sideways / down into the feeder.  No external belt any more.
+  9    "在哪里通入传动轴？整个结构能被 cbc 的火炮底座激活；同时也适配 taov 的强力胶炮塔结构" /
+       "能被火炮底座激活使用 也能搭建就能用只不过要通入传动轴" -> two ways to use the same gun:
+       - standalone: a Create shaft goes into the flush port on the rear face of a power input (the cell right behind
+         it, z = 4, along the gun axis); rotor = shaft / 4, capped at ROTOR_MAX_RPM;
+       - on a CBC cannon_mount: CBC assembles the block at mount + 2 and pitches the contraption about that block's
+         centre, so the gun gets a mount adapter hanging under the loader's bottom-centre column (0,-2,z); the mount
+         goes two cells below it (0,-4,z) with the cell between empty for CBC's own turntable / yoke, which grips the
+         adapter exactly like a 1-wide CBC cannon block (no shaft: the gun is a contraption).  A TAOV structure turret
+         is the same mount plus a cannon_companion beside it, the turret shell glued to the companion's anchor.
+       The trunnion bosses of rounds 6-8 are gone (the adapter is the mount interface).
 
 Grid (gun-local, forward = -Z, one cell = one block, rotor axis through cell column (0,0)):
   z = 0..3     loader: 36 cells = casings; any of the 4 corners of the rear layer (z 3) may be a power input instead.
@@ -25,12 +35,16 @@ Grid (gun-local, forward = -Z, one cell = one block, rotor axis through cell col
                in any of the 8 cells around it.  Formed, each is drawn on the circle r 1.12 at its slot angle, turned to
                that angle (8 large barrels: 0.04 apart, sweep r 1.47).
   outside the loader: one feeder (middle cell of a face, z 1); a magazine of ammo-box blocks touching it (usually on
-               top); trunnion bosses elsewhere on the outside.
-Nothing but feeder / magazine / trunnions leaves the 3x3 cross-section or the back of the loader (checked in validate()).
+               top); optionally one mount adapter under the bottom-centre column (0,-2,z).
+  world blocks (not part of the gun): Create shafts behind power inputs (z 4) / a CBC cannon_mount at (0,-4,z) /
+               a TAOV cannon_companion beside that mount.
+Nothing but feeder / magazine / adapter leaves the 3x3 cross-section or the back of the loader (checked in validate()).
 
-Run:  CBCMS_JAR=... python -X utf8 art/cbc_rotary_cannon_20261117/build_giant_kit.py [--quick]
+Run:  CBCMS_JAR=... CBC_JAR=... CREATE_JAR=... python -I -X utf8 art/cbc_rotary_cannon_20261117/build_giant_kit.py [--quick]
       CBCMS_JAR = a cbcmoreshells jar with the single-cannon barrels and standard shells; read only (models + preview
       textures).  Those textures are blanked in every exported atlas (in game the CBCMS blocks / items render themselves).
+      CBC_JAR / CREATE_JAR: the cannon mount / yoke models and the shaft, for previews only (a separate preview model;
+      never in an exported atlas).
 Output: docs/ai/assets/cbc_rotary_cannon_20261117/giant/
 """
 from pathlib import Path
@@ -51,7 +65,8 @@ CBCMS_JAR = Path(os.environ.get('CBCMS_JAR', 'D:/5/libs/cbcmoreshells-0.2.23.jar
 
 # ---------------------------------------------------------------- materials
 G.GPAL.update({'g_fins': ('#3c4248', '#59626a', '#262a2e'), 'g_bronze_flat': ('#94703f', '#b38c55', '#6b4f28'),
-               'g_case': ('#4a4741', '#77716a', '#2b2926'), 'g_chamber': ('#4b5157', '#737b82', '#2b3034')})
+               'g_case': ('#4a4741', '#77716a', '#2b2926'), 'g_chamber': ('#4b5157', '#737b82', '#2b3034'),
+               'g_taov': ('#56677a', '#7a8da3', '#36414e')})          # TAOV turret shell placeholders (previews only)
 R.PAL.update(G.GPAL)
 R.NOVAR = tuple(R.NOVAR) + ('g_fins', 'g_bronze_flat')
 _gp = G.gpaint
@@ -152,7 +167,10 @@ CD = math.hypot(1, 1)                     # pinion on the corner cell centre
 assert abs(GEAR['pitch'] + PIN['pitch'] - CD) < 1e-3
 FEEDS = {(2, 0, 1): 0, (0, 2, 1): 90, (-2, 0, 1): 180, (0, -2, 1): 270}   # feeder cell -> feed angle (bolts fully back)
 MAG_CAP = 4                               # standard shells per magazine block (2x2, each 1 block long along the gun axis)
-OUTSIDE = {(x, y) for x in (-2, 2) for y in (-1, 0, 1)} | {(x, y) for y in (-2, 2) for x in (-1, 0, 1)}
+ADAPTER_CY, MOUNT_CY = -2, -4             # mount adapter under the bottom-centre column; CBC cannon_mount two cells below it
+GEAR_RATIO = GEAR['n'] // PIN['n']        # shaft rpm / rotor rpm
+ROTOR_MAX_RPM = 45                        # 8 barrels x 45 rpm = 6 rounds/s (the showcase rate; "是炮，不是机枪")
+WORLD = ('shaft', 'cbc_mount', 'taov_companion')   # placed by the player but not part of the gun
 PORT_TILES = set()
 
 
@@ -182,40 +200,98 @@ def ccw(poly):
 
 
 # ---------------------------------------------------------------- builds (what a player placed: (type, cx, cy, z))
-def build(name, title, slots, length, kind, clamps=(), motors=((1, 1),), feeder=(0, 2, 1), trunnions=((-2, 0, 2), (2, 0, 2)), magazine=()):
-    """motors: rear-layer corners holding a power input instead of a casing; magazine: ammo-box cells."""
+def build(name, title, slots, length, kind, clamps=(), motors=((1, 1),), feeder=(0, 2, 1), magazine=(), adapter=None, use='shafts'):
+    """motors: rear-layer corners holding a power input instead of a casing; magazine: ammo-box cells; adapter: the
+    loader layer z the mount adapter hangs under (None = no adapter).  use: 'shafts' = standalone with a Create shaft
+    behind every power input, 'mount' = on a CBC cannon_mount under the adapter, 'taov' = mount + TAOV companion."""
     blocks = [('power_input' if (x, y) in motors and z == RL - 1 else 'receiver_casing', x, y, z)
               for x in (-1, 0, 1) for y in (-1, 0, 1) for z in range(RL)]
     for i in range(1, length + 1):
         blocks.append(('clamp_spine' if i in clamps else 'spine', 0, 0, -i))
         blocks += [(kind, *sl, -i) for sl in slots]
-    blocks += [('feeder', *feeder)] + [('trunnion', *c) for c in trunnions] + [('magazine', *c) for c in magazine]
-    return dict(name=name, title=title, kind=kind, blocks=blocks)
+    blocks += [('feeder', *feeder)] + [('magazine', *c) for c in magazine]
+    if adapter is not None:
+        blocks.append(('mount_adapter', 0, ADAPTER_CY, adapter))
+    world = [('shaft', cx, cy, RL) for cx, cy in motors] if use == 'shafts' else [('cbc_mount', 0, MOUNT_CY, adapter)]
+    if use == 'taov':
+        world.append(('taov_companion', -1, MOUNT_CY, adapter))
+    return dict(name=name, title=title, kind=kind, blocks=blocks, world=world)
 
 
 TOP = [(x, 2, z) for x in (-1, 0, 1) for z in range(RL) if (x, z) != (0, 1)]       # top layer around a top feeder
 
 
 BUILDS = [build('A', '8 管 · 2 节 · 宽管 · 弹药库 1 层', list(SLOTS), 2, 'barrel_wide', clamps={2}, magazine=TOP),
-          build('B', '8 管 · 5 节 · 超宽管 · 重型 · 弹药库 2 层', list(SLOTS), 5, 'barrel_large', clamps={2, 4, 5}, motors=CORNERS,
-                magazine=TOP + [(x, 3, z) for x in (-1, 0, 1) for z in range(RL)]),
-          build('C', '4 管 · 6 节 · 细管 · 小弹药库', [(1, 1), (-1, 1), (-1, -1), (1, -1)], 6, 'barrel_thin', clamps={2, 4, 6},
-                motors=((1, 1), (-1, -1)), magazine=[(-1, 2, 1), (1, 2, 1), (-1, 3, 1), (0, 3, 1), (1, 3, 1)])]
+          build('B', '8 管 · 5 节 · 超宽管 · 重型 · 弹药库 2 层', list(SLOTS), 5, 'barrel_large', clamps={2, 4, 5},
+                motors=CORNERS, magazine=TOP + [(x, 3, z) for x in (-1, 0, 1) for z in range(RL)], adapter=2, use='mount'),
+          build('C', '4 管 · 6 节 · 细管 · 小弹药库', [(1, 1), (-1, 1), (-1, -1), (1, -1)], 6, 'barrel_thin',
+                clamps={2, 4, 6}, motors=((1, 1), (-1, -1)), magazine=[(-1, 2, 1), (1, 2, 1), (-1, 3, 1), (0, 3, 1), (1, 3, 1)])]
+
+
+def mode_of(world):
+    return 'mount' if any(t == 'cbc_mount' for t, *_ in world) else 'standalone'
+
+
+def use_label(b):
+    """How this build is used, short (for titles)."""
+    if any(t == 'taov_companion' for t, *_ in b['world']):
+        return 'TAOV 结构炮塔'
+    if mode_of(b['world']) == 'mount':
+        return '上 CBC 火炮底座'
+    return f'单独搭（{sum(t == "shaft" for t, *_ in b["world"])} 根轴）'
 
 
 # ---------------------------------------------------------------- placement rules (what the game would check)
-def check_build(blocks):
+def check_build(blocks, world=()):
+    """blocks: the gun as placed; world: shafts / CBC mount / TAOV companion around it (not part of the gun)."""
     at = {(cx, cy, z): t for t, cx, cy, z in blocks}
+    w = {(cx, cy, z): t for t, cx, cy, z in world}
     err, warn = [], []
     missing = [(x, y, z) for x in (-1, 0, 1) for y in (-1, 0, 1) for z in range(RL) if at.get((x, y, z)) not in ('receiver_casing', 'power_input')]
     if missing:
         err.append(f'机匣外壳没放满 3×3×4（还缺 {len(missing)} 块），装弹机不成型')
     inputs = [c for c, t in at.items() if t == 'power_input']
-    if not inputs:
-        err.append('至少一个动力输入（放在装弹机最后一层的角上，替换那里的机匣外壳）')
     for cx, cy, z in inputs:
         if (cx, cy) not in CORNERS or z != RL - 1:
             err.append(f'动力输入 ({cx},{cy},{z}) 只能放在装弹机最后一层的 4 个角上')
+    for c in [c for c, t in w.items() if t == 'shaft' and c[2] == RL and abs(c[0]) <= 1 and abs(c[1]) <= 1]:
+        if at.get((c[0], c[1], RL - 1)) != 'power_input':
+            warn.append(f'传动轴 {c} 接不上：后板上只有动力输入（后层四个角）有轴口')
+    adapters = [c for c, t in at.items() if t == 'mount_adapter']
+    for c in adapters:
+        if c[:2] != (0, ADAPTER_CY) or not 0 <= c[2] < RL:
+            err.append(f'炮座接口 {c} 要挂在装弹机底面正中那一列下面：(0,{ADAPTER_CY},z)，z = 0..{RL - 1}')
+    if len(adapters) > 1:
+        err.append(f'只能有一个炮座接口（现在 {len(adapters)} 个）：CBC 炮座只拿它上面第 2 格当俯仰中心')
+    mounts = [c for c, t in w.items() if t == 'cbc_mount']
+    if mounts:                                     # on a CBC cannon mount: aimed and fired through the mount, no shaft
+        mz = mounts[0]
+        if len(mounts) > 1:
+            err.append('一门炮只能装在一个 CBC 火炮底座上')
+        if not adapters:
+            err.append(f'装 CBC 火炮底座要先在装弹机底面正中下面放炮座接口 (0,{ADAPTER_CY},z)，底座放在接口正下方两格')
+        elif mz != (0, MOUNT_CY, adapters[0][2]):
+            err.append(f'CBC 火炮底座 {mz} 要在炮座接口正下方两格 {(0, MOUNT_CY, adapters[0][2])}：CBC 只收底座上方第 2 格的方块')
+        gap = (mz[0], mz[1] + 1, mz[2])
+        if gap in at or gap in w:
+            err.append(f'底座和炮座接口之间那一格 {gap} 要空着：CBC 自己的转台和叉架在那里')
+        for c, t in w.items():
+            if t == 'shaft' and c[2] == RL and abs(c[0]) <= 1 and abs(c[1]) <= 1:
+                warn.append(f'装在炮座上不用接轴（炮是装配体，轴的动力传不进去）；炮一转向就会扫到 {c} 的轴，先拆掉')
+        for c, t in w.items():
+            if t == 'taov_companion' and not (c[1] == mz[1] and abs(c[0] - mz[0]) + abs(c[2] - mz[2]) == 1):
+                err.append(f'TAOV cannon_companion {c} 要放在火炮底座旁边同一层（它的左手边对着底座）')
+    else:                                          # standalone: driven through the shaft ports
+        driven = [c for c in inputs if w.get((c[0], c[1], RL)) == 'shaft']
+        if not inputs:
+            err.append('单独搭（不上火炮底座）至少要一个动力输入（装弹机最后一层的角上，替换那里的机匣外壳）')
+        elif not driven:
+            err.append('单独搭要通入传动轴：Create 传动轴放在动力输入正后面那一格，顺着炮管方向插进后板的轴口')
+        for c in inputs:
+            if driven and c not in driven:
+                warn.append(f'动力输入 {c[:2]} 后面没接轴（这个角不出力，其它角照常带）')
+        if any(t == 'taov_companion' for t in w.values()):
+            err.append('TAOV cannon_companion 只跟着 CBC 火炮底座走：没有底座就没有结构炮塔')
     feeders = [c for c, t in at.items() if t == 'feeder']
     if not feeders:
         err.append('需要一个供弹器（装弹机某一面正中、第 2 层）')
@@ -247,8 +323,6 @@ def check_build(blocks):
         n += 1
     cols = []
     for (cx, cy, z), t in at.items():
-        if t == 'trunnion' and not ((cx, cy) in OUTSIDE and 0 <= z < RL):
-            err.append(f'耳轴座 ({cx},{cy},{z}) 要贴在机匣外侧')
         if t not in BARRELS:
             continue
         if z > -1 or (cx, cy) not in SLOTS:
@@ -432,22 +506,9 @@ def add_build(b, samples=False):
         elif t == 'feeder' and (cx, cy, z) in FEEDS:
             meta['feed_deg'] = FEEDS[(cx, cy, z)]
             feeder(m, k, z, FEEDS[(cx, cy, z)], fixed)
-        elif t == 'trunnion':
-            nx, ny = (int(np.sign(cx)) if abs(cx) == 2 else 0), (int(np.sign(cy)) if abs(cy) == 2 else 0)   # outward normal
-            deg = math.degrees(math.atan2(-ny, -nx))             # local -x = outward
-            ux = nx
-            ly = rot2(0, 1, deg)
-            off = cx * ly[0] + cy * ly[1]                        # position along the face
-            rbox(m, f'{k}:plate', -1.62, off - .45, z - .45, -1.5, off + .45, z + .45, fixed, 'g_iron', deg)
-            r = .30 / math.cos(math.pi / 8)
-            c = np.array(rot2(-1.81, off, deg))
-            if abs(ux) == 1:                                     # boss along x
-                poly = [(AXG + c[1] + r * math.cos(math.pi / 8 + q * math.pi / 4), z + r * math.sin(math.pi / 8 + q * math.pi / 4)) for q in range(8)]
-                R.prism(m, f'{k}:boss', poly, sorted([c[0] - .19, c[0] + .19]), 0, fixed, 'g_bronze', 'g_bronze')
-            else:                                                # boss along y
-                poly = [(c[0] + r * math.cos(math.pi / 8 + q * math.pi / 4), z + r * math.sin(math.pi / 8 + q * math.pi / 4)) for q in range(8)]
-                R.prism(m, f'{k}:boss', poly, sorted([AXG + c[1] - .19, AXG + c[1] + .19]), 1, fixed, 'g_bronze', 'g_bronze')
-    if not check_build(b['blocks'])[0]:            # formed loader
+        elif t == 'mount_adapter':
+            mount_adapter(m, k, z, fixed)
+    if not check_build(b['blocks'], b.get('world', ()))[0]:            # formed loader
         cols = sorted({(cx, cy): t for t, cx, cy, z in b['blocks'] if t in BARRELS and z == -1}.items())
         meta['barrels'] = len(cols)
         motors = sorted((cx, cy) for t, cx, cy, z in b['blocks'] if t == 'power_input')
@@ -482,6 +543,23 @@ def feeder(m, k, z, deg, fixed):
             ya, yb = sorted([sd * .19, sd * .32])
             rbox(m, f'{k}:bracket_{nm}_{"f" if ez < 0 else "b"}', 1.72, ya, z + ez * .44 - .04, 1.79, yb, z + ez * .44 + .04, fixed, 'g_iron', deg)
     cbcms_shell(m, f'{k}:cbcms_shell', (*map(float, np.add(L(2.06, 0), (0, AXG))), z), radial_axes(deg), fixed)
+
+
+def mount_adapter(m, k, z, fixed):
+    """Mount adapter, cell (0,-2,z) under the loader's bottom-centre column.  CBC pitches the mounted contraption about
+    the centre of the block at mount + 2 = this cell; CBC's own yoke arms (x 16..18 / -2..0 px of the cell) grip its
+    sides, as they grip a 1-wide CBC cannon block.  So everything stays inside x +-0.5: a plate bolted to the loader's
+    bottom, a saddle body with two gussets, and a bronze pivot pin through the cell centre, its ends flush with the
+    sides where the arms hold it."""
+    yc = AXG + ADAPTER_CY                          # pivot height (cell centre)
+    box(m, f'{k}:plate', -.5, yc + .375 - AXG, z - .5, .5, yc + .5 - AXG, z + .5, fixed, 'g_iron')
+    box(m, f'{k}:saddle', -.4375, yc - .38 - AXG, z - .34, .4375, yc + .375 - AXG, z + .34, fixed, 'g_iron')
+    for sd, nm in ((-1, 'f'), (1, 'b')):
+        poly = [(yc + .375, z + sd * .5), (yc + .375, z + sd * .34), (yc - .05, z + sd * .34)]
+        R.prism(m, f'{k}:gusset_{nm}', poly, (-.30, .30), 0, fixed, 'g_iron', 'g_iron')
+    r = .21
+    pin = [(yc + r * math.cos(math.pi / 8 + q * math.pi / 4), z + r * math.sin(math.pi / 8 + q * math.pi / 4)) for q in range(8)]
+    R.prism(m, f'{k}:pivot_pin', pin, (-.5, .5), 0, fixed, 'g_bronze', 'g_bronze')
 
 
 def power_input(m, k, cx, cy, fixed, meta):
@@ -645,7 +723,8 @@ def sat_gap(A_, B_):
 
 def validate(b, d, meta):
     rep = {'build': b['name'], 'blocks': len(b['blocks']), 'feed_angle_deg': meta['feed_deg'], 'fire_angle_deg': (meta['feed_deg'] + 180) % 360}
-    err, warn = check_build(b['blocks'])
+    err, warn = check_build(b['blocks'], b['world'])
+    rep['mode'] = mode_of(b['world'])
     rep['rule_errors'], rep['rule_warnings'] = err, warn
     assert not err, err
     sc = s.scene(d)
@@ -667,7 +746,7 @@ def validate(b, d, meta):
                 worst = (gap, fn, rn)
     rep['rotor_to_fixed_min_gap_blocks'] = [round(worst[0], 3), worst[1], worst[2]]
     assert worst[0] > .005, worst
-    body = [e for e in sc if not e['name'].startswith(('feeder@', 'trunnion@'))]       # "不要向外凸出"
+    body = [e for e in sc if not e['name'].startswith(('feeder@', 'mount_adapter@'))]   # "不要向外凸出"
     pts = np.concatenate([e['_points'] for e in body]) / 16
     rot_pts = np.concatenate([e['_points'] for e in sc if e['uuid'] in rot_ids]) / 16
     rep['envelope'] = {'max_abs_x_y_blocks': round(float(max(np.abs(pts[:, 0]).max(), np.abs(pts[:, 1] - AXG).max())), 3),
@@ -748,7 +827,97 @@ def validate(b, d, meta):
     allp = np.concatenate([e['_points'] for e in sc]) / 16
     rep['size_blocks'] = (allp.max(0) - allp.min(0)).round(2).tolist()
     rep['parts'] = len(sc)
+    inputs = [(cx, cy) for t_, cx, cy, z in b['blocks'] if t_ == 'power_input']
+    if rep['mode'] == 'standalone':
+        rep['drive'] = {'shafts': [list(c[:3]) for t_, *c in b['world'] if t_ == 'shaft'], 'shaft_to_rotor': f'{GEAR_RATIO}:1',
+                        'rotor_cap_rpm': ROTOR_MAX_RPM, 'shaft_rpm_at_cap': ROTOR_MAX_RPM * GEAR_RATIO,
+                        'rounds_per_s_at_cap': round(ROTOR_MAX_RPM * meta['barrels'] / 60, 2), 'power_inputs': len(inputs)}
+    else:
+        rep['mount'] = mount_report(b, d)
     return rep
+
+
+def convex2(p):
+    """Convex hull of 2D points (monotone chain), counter-clockwise."""
+    p = sorted(set(map(tuple, np.round(p, 6))))
+    cross = lambda o, a, b_: (a[0] - o[0]) * (b_[1] - o[1]) - (a[1] - o[1]) * (b_[0] - o[0])
+    lo, hi = [], []
+    for q in p:
+        while len(lo) >= 2 and cross(lo[-2], lo[-1], q) <= 0:
+            lo.pop()
+        lo.append(q)
+    for q in reversed(p):
+        while len(hi) >= 2 and cross(hi[-2], hi[-1], q) <= 0:
+            hi.pop()
+        hi.append(q)
+    return np.array(lo[:-1] + hi[:-1])
+
+
+def cbc_yoke_boxes():
+    """CBC's rotating mount (turntable + yoke, rendered at mount + 1, yaws with the gun), read from the CBC jar, in the
+    pivot's frame (pivot = centre of the block at mount + 2): list of (lo, hi) in blocks."""
+    with zipfile.ZipFile(R.CBC_JAR) as z:
+        d = R.cbc_json(z, 'assets/createbigcannons/models/block/cannon_mount/rotating_mount.json')
+    return [(np.array(e['from']) / 16 - [.5, 1.5, .5], np.array(e['to']) / 16 - [.5, 1.5, .5]) for e in d['elements']]
+
+
+def pitch_yz(p, deg):
+    """Rotate (z, y) points about the pivot by deg (+ = muzzle up; forward is -z)."""
+    a = math.radians(deg)
+    z, y = p[:, 0], p[:, 1]
+    return np.stack([z * math.cos(a) + y * math.sin(a), y * math.cos(a) - z * math.sin(a)], axis=1)
+
+
+def gun_points_rel_pivot(b, d):
+    """Every point of the gun (elements + magazine cells) relative to the pivot, without the adapter itself."""
+    mz = next(z for t, cx, cy, z in b['blocks'] if t == 'mount_adapter')
+    piv = np.array([0, AXG + ADAPTER_CY, mz])
+    sc = s.scene(d)
+    pts = [e['_points'] / 16 for e in sc if not e['name'].startswith('mount_adapter@')]
+    for t, cx, cy, z in b['blocks']:
+        if t == 'magazine':
+            pts.append(np.array([[cx + dx, AXG + cy + dy, z + dz] for dx in (-.5, .5) for dy in (-.5, .5) for dz in (-.5, .5)]))
+    ad = np.concatenate([e['_points'] / 16 for e in sc if e['name'].startswith('mount_adapter@')]) - piv
+    return np.concatenate(pts) - piv, ad, mz
+
+
+def mount_report(b, d):
+    """On a CBC cannon_mount: the gun pitches about the adapter's centre.  (1) the adapter stays between CBC's yoke arms;
+    (2) the rest of the gun never touches CBC's turntable / yoke at any pitch (convex hull of the gun's side view against
+    each yoke part, conservative); (3) the pitch range over a flat deck level with the mount's top face."""
+    pts, ad, mz = gun_points_rel_pivot(b, d)
+    yoke = cbc_yoke_boxes()
+    anchors = [(np.array([cx - .5, MOUNT_CY + 1 - ADAPTER_CY - .5, z - mz - .5]), np.array([cx + .5, MOUNT_CY + 1 - ADAPTER_CY + .5, z - mz + .5]))
+               for t, cx, cy, z in b['world'] if t == 'taov_companion']          # TAOV turret anchor = companion + up
+    arm_inner = min(min(abs(lo[0]), abs(hi[0])) for lo, hi in yoke if hi[0] <= 0 or lo[0] >= 0)
+    assert np.abs(ad[:, 0]).max() <= arm_inner + 1e-6, 'adapter wider than the gap between CBC yoke arms'
+    side = convex2(pts[:, [2, 1]])
+    worst, worst_anchor = (9.0, 0), (9.0, 0)
+    for deg in range(-85, 86):
+        hull = pitch_yz(side, deg)
+        for k, (lo, hi) in enumerate(yoke + anchors):
+            rect = np.array([(lo[2], lo[1]), (hi[2], lo[1]), (hi[2], hi[1]), (lo[2], hi[1])])
+            g = sat_gap(hull, rect)
+            if k < len(yoke) and g < worst[0]:
+                worst = (g, deg)
+            elif k >= len(yoke) and g < worst_anchor[0]:
+                worst_anchor = (g, deg)
+    assert worst[0] > 0 and worst_anchor[0] >= 0, (worst, worst_anchor)
+    deck = -1.5                                         # top face of the mount block (mount + 1 bottom) relative to the pivot
+    lim = {}
+    for sign, key in ((1, 'elevation_deg'), (-1, 'depression_deg')):
+        a = 0
+        while a < 90 and pitch_yz(pts[:, [2, 1]], sign * (a + 1))[:, 1].min() >= deck:
+            a += 1
+        lim[key] = a
+    lowest = float(pts[:, 1].min())
+    return {'adapter_cell': [0, ADAPTER_CY, mz], 'cbc_mount_cell': [0, MOUNT_CY, mz], 'empty_cell_for_cbc_yoke': [0, MOUNT_CY + 1, mz],
+            'pivot_below_bore_axis_blocks': -ADAPTER_CY, 'gun_bottom_above_pivot_blocks': round(lowest, 3),
+            'adapter_half_width': round(float(np.abs(ad[:, 0]).max()), 3), 'cbc_yoke_arm_inner_x': round(arm_inner, 3),
+            'cbc_yoke_min_gap_over_pitch_-85_85': [round(worst[0], 3), worst[1]],
+            **({'taov_anchor_min_gap_over_pitch_-85_85': [round(worst_anchor[0], 3), worst_anchor[1]]} if anchors else {}),
+            'gun_half_width_x': round(float(np.abs(pts[:, 0]).max()), 3),
+            'pitch_over_flat_deck_at_mount_top': lim}
 
 
 # ---------------------------------------------------------------- exports
@@ -758,7 +927,7 @@ def export_blocks(b, d, full):
     at = {(cx, cy, z): t for t, cx, cy, z in b['blocks']}
     ours = lambda e: 'cbcms' not in e['name']
     picks = {'power_input': (1, 1, RL - 1), 'spine': (0, 0, -1), 'clamp_spine': (0, 0, -2), 'spine_front': (0, 0, -5),
-             'feeder': (0, 2, 1), 'trunnion': (-2, 0, 2)}
+             'feeder': (0, 2, 1), 'mount_adapter': (0, ADAPTER_CY, 2)}
     files = {}
     for name, (cx, cy, z) in picks.items():
         prefix = bid(at[(cx, cy, z)], cx, cy, z) + ':'
@@ -780,6 +949,7 @@ def export_blocks(b, d, full):
     files['receiver_column'] += '; per barrel column at slot (0,-1): chamber + tray rails; other slots = turned about the axis'
     files['receiver_bolt'] += '; at mid stroke (z 1.0); moves by 0.5 cos(angle - feed angle)'
     files['feeder'] += ' (top-face feeder; chute walls, corner posts, cradle; the waiting shell is the CBCMS block model)'
+    files['mount_adapter'] += ' (cell (0,-2,z) under the loader; plate, saddle, gussets, pivot pin through the cell centre; within x +-0.5)'
     return files
 
 
@@ -818,6 +988,186 @@ def magazine_scene(m, b):
     return R.crate_scene(m, [(cx - .5, AXG + cy - .5, z - .5) for t, cx, cy, z in b['blocks'] if t == 'magazine'], (99, 99, 99))
 
 
+# ---------------------------------------------------------------- world blocks for previews (CBC mount, Create shaft, TAOV)
+def create_tex(rel):
+    key = f'cbc:assets/create/textures/{rel}.png'
+    if key not in R.TEXTURES:
+        with zipfile.ZipFile(R.CREATE_JAR) as z:
+            raw = z.read(f'assets/create/textures/{rel}.png')
+        R.SOURCES[f'assets/create/textures/{rel}.png'] = hashlib.sha256(raw).hexdigest()
+        im = Image.open(io.BytesIO(raw)).convert('RGBA')
+        R.TEXTURES[key] = im.crop((0, 0, im.width, im.width))        # first frame if animated
+    return key
+
+
+def create_shaft(m, name, cx, cy, z, g):
+    """Create shaft block lying along the gun axis (4 px square, its own axis textures)."""
+    side, end = create_tex('block/axis'), create_tex('block/axis_top')
+    tex_cuboid(m, name, (cx, AXG + cy, z), radial_axes(0), (.125, .125, .5),
+               {'n3': (end, (6, 6, 10, 10)), 'p3': (end, (6, 6, 10, 10)), 'side': (side, (6, 0, 10, 16))}, g)
+
+
+def cbc_mount_models(m, mz, g, ga):
+    """What CBC's CannonMountBlockEntityRenderer draws, from the CBC jar: the cannon_mount block at (0,-4,mz), the
+    rotating mount (turntable + yoke, yaw only) at mount + 1 and the carriage axle at mount + 2 (yaw + pitch; group ga:
+    it runs through the adapter's pivot pin and out through the yoke arms, |x| <= 0.75, r 0.125)."""
+    with zipfile.ZipFile(R.CBC_JAR) as z:
+        for path, cy, grp in (('cannon_mount/cannon_mount', MOUNT_CY, g), ('cannon_mount/rotating_mount', MOUNT_CY + 1, g),
+                              ('cannon_carriage/carriage_axle', MOUNT_CY + 2, ga)):
+            n0 = len(m.elements)
+            R.import_cbc(m, z, f'assets/createbigcannons/models/block/{path}.json', grp, AXG + cy - .5)
+            for e in m.elements[n0:]:
+                e['vertices'] = {k: [v[0], v[1], v[2] + mz * 16] for k, v in e['vertices'].items()}
+                for key in ('from', 'to'):
+                    if key in e:
+                        e[key][2] += mz * 16
+
+
+def preview_model(b, samples=False):
+    """The same gun as add_build plus the world blocks around it (own model / atlas, never exported: CBC and Create
+    textures stay out of our atlas)."""
+    m, meta = add_build(b, samples=samples)
+    wg = m.group('world', origin=(0, 0, 0))
+    for t, cx, cy, z in b['world']:
+        if t == 'shaft':
+            for k in range(2):                                     # the required cell right behind + one more
+                create_shaft(m, f'shaft@{cx},{cy},{z + k}', cx, cy, z + k, wg)
+        elif t == 'cbc_mount':
+            cbc_mount_models(m, z, wg, m.group('cbc_axle', origin=(0, 0, 0)))
+    full = copy.deepcopy(m.data(f'giant_kit_{b["name"]}_preview'))
+    d = R.only(full, ('gun',))
+    motion(d, meta)
+    return b, m, d, meta, full
+
+
+def caption2(im, title, sub):
+    """R.caption with the subtitle wrapped to the image width."""
+    from PIL import ImageFont
+    f1, f2 = (ImageFont.truetype(R.FONT, n) if R.FONT else ImageFont.load_default() for n in (25, 16))
+    lines, cur = [], ''
+    for ch in sub:
+        if f2.getlength(cur + ch) > im.width - 44:
+            lines.append(cur)
+            cur = ch.lstrip()
+        else:
+            cur += ch
+    lines.append(cur)
+    head = 58 + 22 * len(lines)
+    out = Image.new('RGB', (im.width, im.height + head), '#dfe6e8')
+    out.paste(im, (0, head))
+    d = ImageDraw.Draw(out)
+    d.text((22, 9), title, font=f1, fill='#283b42')
+    for i, line in enumerate(lines):
+        d.text((22, 46 + 22 * i), line, font=f2, fill='#536b70')
+    return out
+
+
+def blank(d):
+    return {'elements': [], 'outliner': [], 'animations': [], 'textures': d['textures']}
+
+
+def cell_box(m, cx, cy, z, name, style, inset=0.0):
+    return G.placeholder(m, (cx - .5 + inset, AXG + cy - .5 + inset, z - .5 + inset), (cx + .5 - inset, AXG + cy + .5 - inset, z + .5 - inset), name, style)
+
+
+def world_scene(m, b, full, axle=True):
+    """Around the gun: shafts / CBC mount (models), TAOV companion (placeholder); a grey stand when standalone."""
+    out = s.scene(R.only(full, ('world',)))
+    if axle and mode_of(b['world']) == 'mount':
+        out += s.scene(R.only(full, ('cbc_axle',)))
+    for t, cx, cy, z in b['world']:
+        if t == 'taov_companion':
+            out.append(cell_box(m, cx, cy, z, 'taov_companion', 'g_bronze'))
+    if mode_of(b['world']) == 'standalone':
+        out += stand(m)
+    return out
+
+
+def pitched(els, deg, pivot):
+    """Scene elements rotated about the x axis through pivot (blocks); + = muzzle up."""
+    out = []
+    for e in els:
+        p = e['_points'] / 16 - pivot
+        q = pitch_yz(p[:, [2, 1]], deg)
+        p[:, 2], p[:, 1] = q[:, 0], q[:, 1]
+        out.append(dict(e, _points=(p + pivot) * 16))
+    return out
+
+
+def mounted_scene(m, d, b, full, deg):
+    """Gun + magazine pitched about the adapter's centre, on the (unpitched) CBC mount and yoke."""
+    mz = next(z for t, cx, cy, z in b['blocks'] if t == 'mount_adapter')
+    gun = s.scene(d, **pose(d)) + magazine_scene(m, b) + s.scene(R.only(full, ('cbc_axle',)))
+    return pitched(gun, deg, np.array([0, AXG + ADAPTER_CY, mz])) + world_scene(m, b, full, axle=False)
+
+
+def taov_shell(m, mz):
+    """TAOV structure turret sketch, cut away on the near side: the anchor (companion + up, x -1) and a shell glued to
+    it on the gun's sides only (|x| >= 2 never meets the 3-wide gun at any pitch); under the gun a 3-wide slot stays
+    open (its loader / barrels swing through there).  Placeholders only: the player builds the shell."""
+    out = [cell_box(m, -1, MOUNT_CY + 1, mz, 'taov_anchor', 'g_taov')]
+    side = [(-2, y, z) for y in range(MOUNT_CY + 1, 2) for z in range(mz - 3, mz + 2)]
+    for i, c in enumerate(side):
+        out.append(cell_box(m, *c, f'taov_shell_{i}', 'g_taov', .01))
+    return out
+
+
+def mode_views(pm):
+    """modes.png: the same gun used standalone (shafts) / on a CBC cannon mount / in a TAOV structure turret."""
+    alone, mount, taov = pm['alone'], pm['B'], pm['taov']
+    panels = []
+    b, m, d, meta, full = alone
+    ext = magazine_scene(m, b) + world_scene(m, b, full)
+    panels.append((R.render(d, m.atlas.image, [-.95, .6, 1.0], (640, 560), extra=ext, **pose(d)),
+                   '① 单独搭：传动轴从后面插进动力输入',
+                   f'后层四个角的轴口；Create 传动轴放在正后面那格、顺炮管方向；轴:转子 = {GEAR_RATIO}:1，'
+                   f'轴 {ROTOR_MAX_RPM * GEAR_RATIO} rpm 封顶 = 每秒 {ROTOR_MAX_RPM * 8 // 60} 发'))
+    b, m, d, meta, full = mount
+    panels.append((R.render(blank(d), m.atlas.image, [1, .5, -1.1], (640, 560),
+                            extra=mounted_scene(m, d, b, full, 25)),
+                   '② 装上 CBC 火炮底座（仰 25°）',
+                   '从下往上：CBC 火炮底座 → 空一格（CBC 自己的转台和叉架）→ 炮座接口 → 装弹机。红石 / TAOV / 控制器激活，'
+                   '整门炮连弹药库一起变成底座的装配体；不接轴'))
+    b, m, d, meta, full = taov
+    mz = next(z for t, cx, cy, z in b['blocks'] if t == 'mount_adapter')
+    panels.append((R.render(blank(d), m.atlas.image, [1, .65, -.75], (640, 560),
+                            extra=mounted_scene(m, d, b, full, 0) + taov_shell(m, mz)),
+                   '③ TAOV 结构炮塔（近侧剖开）',
+                   '底座旁边放 cannon_companion（铜色），炮塔外壳（蓝灰）全用强力胶粘在它上面那格（锚点）。外壳只放在炮的两侧'
+                   '和俯仰扫不到的地方，炮下面 3 格宽的槽留空；不要粘到炮上'))
+    cards = [caption2(im, title, sub_) for im, title, sub_ in panels]
+    sheet = Image.new('RGB', (3 * 640, max(c.height for c in cards)), '#dfe6e8')
+    for i, c in enumerate(cards):
+        sheet.paste(c, (i * 640, 0))
+    sheet.save(OUT / 'modes.png')
+
+
+def mount_pitch(pm, rep):
+    """mount_pitch.png: side views on the CBC mount at depression, level and high elevation (CBC's yoke never touches)."""
+    b, m, d, meta, full = pm['B']
+    lim = rep['mount']['pitch_over_flat_deck_at_mount_top']
+    angles = [-lim['depression_deg'], 0, 45, min(80, lim['elevation_deg'])]
+    mz = rep['mount']['adapter_cell'][2]
+    top = AXG + MOUNT_CY + .5                                   # deck level with the mount's top face (thin slab)
+    deck = [G.placeholder(m, lo, hi, f'deck_{i}') for i, (lo, hi) in enumerate([
+        ((-2, top - .12, mz - 9), (2, top, mz - .5)), ((-2, top - .12, mz + .5), (2, top, mz + 4)),
+        ((-2, top - .12, mz - .5), (-.5, top, mz + .5)), ((.5, top - .12, mz - .5), (2, top, mz + .5))])]
+    sets = [(deg, mounted_scene(m, d, b, full, deg) + deck) for deg in angles]
+    bounds = np.concatenate([e['_points'] for _, els in sets for e in els])
+    empty = blank(d)
+    strip = Image.new('RGB', (4 * 480, 620), '#dfe6e8')
+    for i, (deg, els) in enumerate(sets):
+        im = R.render(empty, m.atlas.image, [1, .12, -.05], (480, 520), extra=els, bounds=bounds)
+        sub_ = {0: '俯仰中心 = 炮座接口中心（炮膛轴线下 2 格）'}.get(deg, '炮身离 CBC 叉架最近 '
+                                                                f'{rep["mount"]["cbc_yoke_min_gap_over_pitch_-85_85"][0]:.2f} 格（±85° 内）')
+        if deg < 0:
+            sub_ = f'俯角到 {-deg}° 炮口碰到和底座顶面齐平的平台'
+        elif deg == angles[-1]:
+            sub_ = f'这个平台上最大仰 {lim["elevation_deg"]}°（再往上炮尾碰平台）；叉架始终碰不到'
+        strip.paste(caption2(im, f'{"仰" if deg > 0 else "俯" if deg < 0 else "平"} {abs(deg)}°', sub_), (i * 480, 0))
+    strip.save(OUT / 'mount_pitch.png')
+
+
 def kit_sheet(m, d, b, full):
     tex = m.atlas.image
     at = {(cx, cy, z): t for t, cx, cy, z in b['blocks']}
@@ -837,7 +1187,7 @@ def kit_sheet(m, d, b, full):
               (sample('barrel_wide'), [], front, 'CBCMS 宽钢单管炮管', '8 像素见方'),
               (sample('barrel_large'), [], front, 'CBCMS 超宽钢单管炮管', '10 像素见方'),
               (None, R.crate_scene(m, [(30, 0, 0)], (99, 99, 99)), front, '弹药库（单块）', f'同款弹药箱方块；每块装 {MAG_CAP} 发标准炮弹'),
-              (sub((-2, 0, 2)), [], front, '耳轴座', '贴机匣外侧，以后接炮座'),
+              (sub((0, ADAPTER_CY, 2)), [], front, '炮座接口（上炮座用）', '挂在装弹机底面正中下面；CBC 叉架夹它'),
               (column, [], [1, .5, -.6], '装弹机里的一列（自动）', '供弹位：炮腔 + 托弹槽上的炮弹 + 闭锁机')]
     sheet = Image.new('RGB', (6 * 360, 2 * 440), (232, 236, 238))
     empty = {'elements': [], 'outliner': [], 'animations': [], 'textures': d['textures']}
@@ -853,8 +1203,9 @@ def kit_sheet(m, d, b, full):
     sheet.save(OUT / 'kit_blocks.png')
 
 
-def build_steps(m, d, b):
+def build_steps(m, d, b, full):
     tex = m.atlas.image
+    world = [e for e in world_scene(m, b, full) if e['name'] != 'stand_placeholder']
     cells = [(x, y, z) for x in (-1, 0, 1) for y in (-1, 0, 1) for z in range(RL)]
     casing = casing_scene(m, cells, motor_cells(b))
     allp = np.concatenate([e['_points'] for e in s.scene(d)] + [e['_points'] for e in casing])
@@ -862,15 +1213,15 @@ def build_steps(m, d, b):
     empty = {'elements': [], 'outliner': [], 'animations': [], 'textures': d['textures']}
     loader = ('receiver', 'bolt', 'column', 'shell', 'power_input')
     mag = magazine_scene(m, b)
-    allp = np.concatenate([allp] + [e['_points'] for e in mag])
+    allp = np.concatenate([allp] + [e['_points'] for e in mag + world])
     steps = [('① 放满 3×3×4（后层角上放动力输入）', empty, casing),
-             ('② 成型：装弹机（炮腔、闭锁机、齿圈都在里面）', pick(loader), []),
+             ('② 成型：装弹机（炮腔、闭锁机、齿圈在里面）', pick(loader), []),
              ('③ 中心放主轴，周围 8 格放 CBCMS 钢管', pick(loader + ('spine', 'clamp_spine') + tuple(BARRELS)), []),
-             ('④ 装供弹器、耳轴座，上面拼弹药库', d, mag)]
+             ('④ 装供弹器，上面拼弹药库，后面接传动轴', d, mag + world)]
     row = Image.new('RGB', (4 * 520, 520))
     for i, (title, part, extra) in enumerate(steps):
         im = R.render(part, tex, [1, .6, .5], (520, 440), extra=extra, bounds=allp, **pose(d))
-        row.paste(R.caption(im, title, b['title']), (i * 520, 0))
+        row.paste(caption2(im, title, f'{b["title"]} · {use_label(b)}'), (i * 520, 0))
     row.save(OUT / 'build_steps.png')
     cut = R.subset(d, lambda e: e['name'].startswith(LOADER) and not e['name'].startswith((
         'receiver@frame:gusset', 'receiver@frame:ring_', 'receiver@frame:post', 'receiver@frame:rear', 'receiver@frame:lamp', 'receiver@frame:drum_cap')))
@@ -886,14 +1237,15 @@ def magazine_views(m, d, b, full):
     """The magazine closed, and cut open (blocks removed, the shells they hold shown, 4 per block)."""
     tex = m.atlas.image
     mag = magazine_scene(m, b)
+    ground = world_scene(m, b, full)
     load = s.scene(R.only(full, ('magazine_load',)))
     nm = sum(t == 'magazine' for t, *_ in b['blocks'])
     bounds = np.concatenate([e['_points'] for e in s.scene(d)] + [e['_points'] for e in mag])
     view = [-1, .75, -.7]
     both = Image.new('RGB', (2 * 800, 680))
-    both.paste(R.caption(R.render(d, tex, view, (800, 600), extra=stand(m) + mag, bounds=bounds, **pose(d)), '炮身上面拼弹药库（同款弹药箱方块）',
+    both.paste(R.caption(R.render(d, tex, view, (800, 600), extra=ground + mag, bounds=bounds, **pose(d)), '炮身上面拼弹药库（同款弹药箱方块）',
                          f'{nm} 块 = {nm * MAG_CAP} 发；要贴着供弹器，形状、层数由你定'), (0, 0))
-    both.paste(R.caption(R.render(d, tex, view, (800, 600), extra=stand(m) + load, bounds=bounds, **pose(d)), f'剖开：每块 {MAG_CAP} 发（2×2，顺着炮轴放）',
+    both.paste(R.caption(R.render(d, tex, view, (800, 600), extra=ground + load, bounds=bounds, **pose(d)), f'剖开：每块 {MAG_CAP} 发（2×2，顺着炮轴放）',
                          '炮弹从两边、上面滑进中间的供弹器，供弹器把它放上转到顶部的托弹槽'), (800, 0))
     both.save(OUT / 'magazine.png')
 
@@ -941,43 +1293,51 @@ def loading_cycle(d, meta, b):
 LOADING_TEX = [None]
 
 
-def previews(models, quick):
+def previews(pm, reports, quick):
+    """pm: preview models (gun + world blocks) by name: A, B, C, alone (B standalone), taov (B in a TAOV turret)."""
     panels = []
-    for b, m, d, meta, full in models:
+    for key in ('A', 'B', 'C'):
+        b, m, d, meta, full = pm[key]
         tex = m.atlas.image
         nm = sum(t == 'magazine' for t, *_ in b['blocks'])
-        R.caption(R.render(d, tex, [1, .55, -1.15], (900, 620), extra=stand(m) + magazine_scene(m, b), **pose(d)), f'玩家搭的巨型转管机炮 · {b["title"]}',
-                  f'{len(b["blocks"])} 个方块（含装弹机 36 格、弹药库 {nm} 块 = {nm * MAG_CAP} 发）· 炮管 CBCMS {BARRELS[b["kind"]][1]} · 灰色底座只是占位').save(OUT / f'build_{b["name"]}.png')
-        panels.append(R.caption(R.render(d, tex, [1, .55, -1.15], (600, 440), extra=stand(m) + magazine_scene(m, b), **pose(d)), b['title'],
-                                f'{len(b["blocks"])} 个方块 · 弹药库 {nm * MAG_CAP} 发'))
-    sheet = Image.new('RGB', (1800, panels[0].height))
+        ext = world_scene(m, b, full) + magazine_scene(m, b)
+        how = '后面接 Create 传动轴，灰色底座只是占位' if mode_of(b['world']) == 'standalone' else '下面是 CBC 自己的火炮底座、转台和叉架'
+        caption2(R.render(d, tex, [1, .55, -1.15], (900, 620), extra=ext, **pose(d)), f'巨型转管机炮 {b["name"]} · {use_label(b)}',
+                 f'{b["title"]} · {len(b["blocks"])} 个方块（含装弹机 36 格、弹药库 {nm} 块 = {nm * MAG_CAP} 发）· '
+                 f'炮管 CBCMS {BARRELS[b["kind"]][1]} · {how}').save(OUT / f'build_{b["name"]}.png')
+        panels.append(caption2(R.render(d, tex, [1, .55, -1.15], (600, 440), extra=ext, **pose(d)), f'{b["name"]} · {use_label(b)}',
+                               f'{b["title"]} · {len(b["blocks"])} 个方块 · 弹药库 {nm * MAG_CAP} 发'))
+    sheet = Image.new('RGB', (1800, max(q.height for q in panels)), '#dfe6e8')
     for i, p in enumerate(panels):
         sheet.paste(p, (i * 600, 0))
     sheet.save(OUT / 'builds_compared.png')
-    b, m, d, meta, full = models[1]
+    mode_views(pm)
+    mount_pitch(pm, next(r for r in reports if r['build'] == 'B'))
+    b, m, d, meta, full = pm['alone']
+    tex = m.atlas.image
+    R.caption(R.render(d, tex, [-.9, .75, .9], (1200, 820), extra=world_scene(m, b, full) + magazine_scene(m, b), **pose(d)),
+              '后上方：上面是 2 层弹药库，后板齐平；传动轴从后面插进四个角',
+              '弹药库包住顶面正中的供弹器；四个角是动力输入，单独搭时 Create 传动轴顺炮管方向插进后板的轴口（装上火炮底座就不用轴）').save(OUT / 'build_B_rear.png')
+    b, m, d, meta, full = pm['B']
     tex = m.atlas.image
     LOADING_TEX[0] = tex
-    R.caption(R.render(d, tex, [-.9, .75, .9], (1200, 820), extra=stand(m) + magazine_scene(m, b), **pose(d)), '后上方：上面是 2 层弹药库，后板齐平',
-              '弹药库包住顶面正中的供弹器；从开窗框看进去，每根炮管后面都有对应的闭锁机；四个角是动力输入').save(OUT / 'build_B_rear.png')
     magazine_views(m, d, b, full)
     inner = R.subset(d, lambda e: e['name'].startswith(('receiver@cage:gear', 'power_input@', 'receiver@frame:rear', 'receiver@frame:lamp',
                                                            'receiver@frame:drum')) or e['name'] == 'lamp_lit')
     R.caption(R.render(inner, tex, [.7, .6, -1.0], (1200, 820), **pose(d)), '驱动在装弹机最后一层里（剖开看）',
-              '转子后端一圈 32 齿齿圈；四个角的动力输入各带一个 8 齿小齿轮（4:1）；中间固定的凸轮鼓穿过齿圈固定在后板上').save(OUT / 'drive_inside.png')
+              '转子后端一圈 32 齿齿圈；四个角的动力输入各带一个 8 齿小齿轮（4:1），轴口在后板上；中间固定的凸轮鼓穿过齿圈固定在后板上').save(OUT / 'drive_inside.png')
     loading_cycle(d, meta, b)
     kit_sheet(m, d, b, full)
-    build_steps(models[0][1], models[0][2], models[0][0])
+    build_steps(pm['A'][1], pm['A'][2], pm['A'][0], pm['A'][4])
     if quick:
         return
-    b, m, d, meta, full = models[1]
-    tex = m.atlas.image
     fire = pose(d)['clip']
-    mag = magazine_scene(m, b)
-    bounds = np.concatenate([e['_points'] for e in s.scene(d)] + [e['_points'] for e in mag])
+    ext = magazine_scene(m, b) + world_scene(m, b, full)
+    bounds = np.concatenate([e['_points'] for e in s.scene(d)] + [e['_points'] for e in ext])
     frames = []
     for t in np.arange(0, 1.0, .04):
-        im = R.render_fx(d, tex, [1, .4, -.25], (900, 600), fire, t, bounds=bounds, heat=0, extra=stand(m) + mag)
-        frames.append(R.caption(im, f'组装后整体转动 · {b["title"]}', '弹药库把炮弹送进供弹器，顶部放上托弹槽，转半圈推进炮腔，在底部击发；不退弹壳'))
+        im = R.render_fx(d, tex, [1, .4, -.25], (900, 600), fire, t, bounds=bounds, heat=0, extra=ext)
+        frames.append(R.caption(im, f'组装后整体转动 · {b["name"]} · {use_label(b)}', '弹药库把炮弹送进供弹器，顶部放上托弹槽，转半圈推进炮腔，在底部击发；不退弹壳'))
     frames[0].save(OUT / 'animation.gif', save_all=True, append_images=frames[1:], duration=60, loop=0, optimize=True)
 
 
@@ -1002,6 +1362,7 @@ def main():
         R.check_uv(d)
         reports.append(validate(b, d, meta))
         models.append((b, m, d, meta, full))
+        print('validated', b['name'], flush=True)
         if b['name'] == 'B':
             casing_scene(m, [(x, y, z) for x in (-1, 0, 1) for y in (-1, 0, 1) for z in range(RL)], motor_cells(b))   # tiles into the atlas
             case_tex = export_casing_textures(m)
@@ -1020,12 +1381,24 @@ def main():
         'files_sha256': {k: v for k, v in sorted(R.SOURCES.items()) if 'cbcmoreshells' in k or 'projectile' in k}}, ensure_ascii=False, indent=2), encoding='utf-8')
     bad = build('X', '错误示例', [(1, 0), (0, -1), (1, 1)], 2, 'barrel_wide', motors=(), feeder=(-2, 1, 2))
     bad['blocks'] = ([x for x in bad['blocks'] if x[:4] not in (('receiver_casing', 0, 1, 3), ('receiver_casing', 0, 1, 1))]
-                     + [('power_input', 0, 1, 1), ('barrel_wide', 2, 0, -1), ('barrel_thin', 0, -1, -2), ('feeder', 0, 2, 1), ('magazine', 1, 1, -3)])
-    errs, warns = check_build(bad['blocks'])
+                     + [('power_input', 0, 1, 1), ('barrel_wide', 2, 0, -1), ('barrel_thin', 0, -1, -2), ('feeder', 0, 2, 1), ('magazine', 1, 1, -3),
+                        ('mount_adapter', 1, ADAPTER_CY, 2)])
+    errs, warns = check_build(bad['blocks'], [('shaft', 0, 0, RL)])
+    B = BUILDS[1]
+    no_shaft = check_build(BUILDS[0]['blocks'], [])
+    bad_mount = check_build(B['blocks'], [('cbc_mount', 0, MOUNT_CY + 1, 2), ('taov_companion', 2, MOUNT_CY, 2), ('shaft', 1, 1, RL)])
+    variants = {'alone': dict(B, name='B_alone',
+                              blocks=[x for x in B['blocks'] if x[0] != 'mount_adapter'], world=[('shaft', cx, cy, RL) for cx, cy in CORNERS]),
+                'taov': dict(B, name='B_taov', world=B['world'] + [('taov_companion', -1, MOUNT_CY, 2)])}
+    pm = {b['name']: preview_model(b, samples=b['name'] == 'B') for b in BUILDS}
+    for key, vb in variants.items():
+        pm[key] = preview_model(vb)
+        reports.append(validate(vb, pm[key][2], pm[key][3]))
+        print('validated', vb['name'], flush=True)
     (OUT / 'kit_rules.json').write_text(json.dumps({
-        'status': 'ART + PLACEMENT RULES ONLY (ROT-2a round 7). Nothing is registered in the game yet.',
+        'status': 'ART + PLACEMENT RULES ONLY (ROT-2a round 9). Nothing is registered in the game yet.',
         'grid': 'gun-local, forward -Z, one cell = one block; rotor axis through cell column (0,0); z 0..3 = loader, z -1..-n = barrels; '
-                'nothing but the feeder / trunnions leaves the 3x3 cross-section or the loader\'s rear face',
+                'nothing but the feeder / magazine / mount adapter leaves the 3x3 cross-section or the loader\'s rear face',
         'ammunition': f'CBCMS standard shells (cbcmoreshells:normal_*; block model 8 px square, 1 block long; no propellant, no case), '
                       f'stored in the magazine ({MAG_CAP} per block, 2x2 lying along the gun axis); no external belt',
         'blocks': {'receiver_casing': '36 cells of the 3x3x4 loader (z 0..3), any of the 4 rear-layer corners may be a power input instead; '
@@ -1037,7 +1410,8 @@ def main():
                                       f'inward). Cage: front disc, 8 tie rods, {GEAR["n"]}-tooth ring gear at z {GZ - GEAR["half"]:.2f}..{GZ + GEAR["half"]:.2f}. '
                                       'Fixed: corner posts, front corner gussets, two rings behind the feed opening, flush rear plate. No case chute',
                    'power_input': f'a rear-layer corner cell of the loader (replaces that casing; 1..4): {PIN["n"]}-tooth pinion on the cell centre '
-                                  f'({GEAR["n"] // PIN["n"]}:1 on the ring gear), motor / gearbox housing behind it, shaft end flush in the rear face',
+                                  f'({GEAR_RATIO}:1 on the ring gear), gearbox housing behind it, shaft end flush in the rear face: this is where a Create '
+                                  f'shaft goes in (the cell right behind, z {RL}, along the gun axis)',
                    'spine / clamp_spine': f'centre column in front of the loader, one per layer; a clamp spine adds a clamp disc (r {DISC})',
                    'barrels': {k: f'cbcmoreshells:{v[0]} ({v[1]}, {v[2]} px square), placed facing north' for k, v in BARRELS.items()},
                    'barrel slots': f'the 8 cells around the spine (2..8 columns). Formed, every barrel is drawn on the circle r {RB} at its slot '
@@ -1047,25 +1421,62 @@ def main():
                    'magazine': f'ammo-box blocks (same look and joins as the ammo box) built outside the 3x3, all connected and touching the '
                                f'feeder (usually on top of the loader around a top feeder, any number of layers); {MAG_CAP} standard shells each; '
                                'shells slide sideways / down into the feeder',
-                   'trunnion': 'cells touching the loader from outside (not the feeder cell); mount interface (mount not designed yet)'},
+                   'mount_adapter': f'optional, one: cell (0,{ADAPTER_CY},z), z 0..{RL - 1}, under the loader\'s bottom-centre column. Needed only '
+                                    f'on a CBC cannon_mount: CBC assembles the block at mount + 2 and pitches the contraption about that block\'s '
+                                    f'centre, so the mount goes at (0,{MOUNT_CY},z) with (0,{MOUNT_CY + 1},z) empty for CBC\'s own turntable / yoke, '
+                                    'whose arms (x -2..0 / 16..18 px) grip the adapter like a 1-wide CBC cannon block. Pivot = 2 blocks below the '
+                                    'bore axis, the gun\'s bottom 0.5 above it'},
+        'world_blocks (not part of the gun)': {
+            'shaft': f'Create shaft (or anything that ends in one: encased shaft, gearbox, motor...) in the cell right behind a power input, '
+                     f'z {RL}, axis along the gun. Rotor rpm = shaft rpm / {GEAR_RATIO}, capped at {ROTOR_MAX_RPM} '
+                     f'({ROTOR_MAX_RPM * GEAR_RATIO} shaft rpm = {ROTOR_MAX_RPM * 8 // 60} rounds/s with 8 barrels). Several inputs: same speed '
+                     'and direction (a mismatch jams, like a Create speed conflict); stress shared',
+            'cbc_mount': f'createbigcannons:cannon_mount at (0,{MOUNT_CY},z) under the adapter, horizontal facing on the gun\'s axis (CBC skips '
+                         'assembly otherwise). Activated like any CBC cannon (redstone on the mount / TAOV taov$assemble / ai_big_cannon_controller): '
+                         'the whole formed gun (casings, spine, CBCMS barrels, feeder, magazine with its shells, adapter, blocks super-glued to the '
+                         'gun) becomes the mount\'s contraption. Aim = the mount\'s yaw / pitch inputs (stress by the gun\'s weight); fire = the '
+                         'mount\'s fire signal / TAOV ICannonAccess: the rotor spins itself up and fires at the cap rate; no shaft (a contraption '
+                         'carries no Create rotation); power inputs may stay, unused',
+            'taov_companion': 'TAOV cannon_companion beside the mount on the same layer (its left side faces the mount, TK-010); the turret '
+                              'shell is super-glued to its anchor (companion + up) and yaws with the mount. Keep the shell off the gun (never '
+                              'glue it to the gun) and out of its pitch sweep: anything at |x| >= 2 never meets the 3-wide gun; under the gun '
+                              'leave the 3-wide slot open (loader / barrels swing through it)'},
+        'modes': {'standalone': 'no mount: >= 1 power input with a shaft behind it; fires along the build direction (on a VS ship it aims '
+                                'with the ship); redstone on the loader = trigger (no signal: spins without feeding)',
+                  'cbc_mount': 'adapter + mount as above; no shaft needed',
+                  'taov_turret': 'cbc_mount + companion + glued shell'},
         'slots_deg': {f'{q[0]},{q[1]}': v for q, v in SLOTS.items()},
         'feeder_cells': {f'{q[0]},{q[1]},{q[2]}': f'feed {v} deg, fire {(v + 180) % 360} deg' for q, v in FEEDS.items()},
         'auto_by_neighbours': {'spine_nut': 'spine with no spine in front', 'columns': 'chamber + tray + bolt per barrel column',
                                'shaft ports': 'rear plate hole per power input'},
-        'rules': ['the 3x3x4 loader must be completely filled (casings, power inputs in rear-layer corners)', '>= 1 power input, only in '
-                  'rear-layer corners', 'exactly one feeder, middle cell of a loader face, layer z 1', 'barrels only in the 8 slots around the '
+        'rules': ['the 3x3x4 loader must be completely filled (casings, power inputs in rear-layer corners)', 'power inputs only in '
+                  'rear-layer corners', 'standalone (no CBC mount): >= 1 power input with a Create shaft right behind it',
+                  f'on a CBC mount: one mount adapter at (0,{ADAPTER_CY},z), the mount at (0,{MOUNT_CY},z), the cell between empty; power inputs optional',
+                  'TAOV companion only beside the CBC mount, same layer',
+                  'exactly one feeder, middle cell of a loader face, layer z 1', 'barrels only in the 8 slots around the '
                   'spine; each column starts right in front of the loader, is continuous, one width, not longer than the spine', '>= 2 barrel columns',
                   'magazine blocks outside the 3x3, all connected to the feeder',
-                  'warnings: no magazine (hand / deployer feeding only); unbalanced barrel layout; mixed widths; 4 layers in a row without a clamp spine'],
+                  'warnings: no magazine (hand / deployer feeding only); unbalanced barrel layout; mixed widths; 4 layers in a row without a clamp spine; '
+                  'a power input without a shaft (standalone); a shaft behind a casing (no port); shafts behind a mounted gun (they get swept)'],
         'exported': files, 'casing_textures': case_tex,
         'example_invalid_build_messages': {'errors': errs, 'warnings': warns},
-        'builds': [{'name': q['name'], 'title': q['title'], 'barrel': BARRELS[q['kind']][0], 'blocks': len(q['blocks']),
-                    'magazine_shells': MAG_CAP * sum(t == 'magazine' for t, *_ in q['blocks'])} for q in BUILDS]},
+        'example_standalone_without_shaft': {'errors': no_shaft[0], 'warnings': no_shaft[1]},
+        'example_invalid_mount_messages': {'errors': bad_mount[0], 'warnings': bad_mount[1]},
+        'builds': [{'name': q['name'], 'title': q['title'], 'use': use_label(q), 'mode': mode_of(q['world']), 'barrel': BARRELS[q['kind']][0], 'blocks': len(q['blocks']),
+                    'world_blocks': [list(w_) for w_ in q['world']],
+                    'magazine_shells': MAG_CAP * sum(t == 'magazine' for t, *_ in q['blocks'])} for q in BUILDS + list(variants.values())]},
         ensure_ascii=False, indent=2), encoding='utf-8')
     (OUT / 'validation.json').write_text(json.dumps(reports, ensure_ascii=False, indent=2), encoding='utf-8')
     print(json.dumps(reports, ensure_ascii=False))
     print('invalid example ->', errs, warns)
-    previews(models, quick)
+    print('no shaft ->', no_shaft, '\nbad mount ->', bad_mount)
+    previews(pm, reports, quick)
+    (OUT / 'preview_reference.json').write_text(json.dumps({
+        'cbc_jar': R.CBC_JAR.name, 'create_jar': R.CREATE_JAR.name,
+        'note': 'CBC cannon_mount / rotating_mount and the Create shaft: previews only (separate preview model); never in an exported atlas. '
+                'The yoke clearance in validation.json is computed from this rotating_mount model',
+        'files_sha256': {k: v for k, v in sorted(R.SOURCES.items()) if 'cannon_mount' in k or 'create/textures/block/axis' in k}},
+        ensure_ascii=False, indent=2), encoding='utf-8')
     print('ASSETS', OUT)
 
 
