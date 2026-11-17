@@ -149,12 +149,12 @@ public final class LimbWalkPlan {
 		}
 		double[] lengths = new double[n];
 		for (int i = 0; i < n; i++) {
-			lengths[i] = legs[i].length();
+			lengths[i] = legs[i].size();   // R3e: an arched leg walks as big as it stands high
 		}
 		double shortest = Double.POSITIVE_INFINITY, ground = Double.NEGATIVE_INFINITY, cx = 0, cz = 0;
 		for (int i = 0; i < n; i++) {
 			shortest = Math.min(shortest, lengths[i]);
-			ground = Math.max(ground, hips[i][1] - LimbGait.HEIGHT * lengths[i]);
+			ground = Math.max(ground, hips[i][1] - legs[i].standHeight());   // R3e: an arched leg its own height
 			cx += hips[i][0] / n;
 			cz += hips[i][2] / n;
 		}

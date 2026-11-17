@@ -33,6 +33,9 @@ public final class LimbRegistry {
 	public static final RegistryObject<Item> JOINT_2_ITEM = ITEMS.register("limb_joint_2", () -> new BlockItem(JOINT_2.get(), new Item.Properties()));
 	public static final RegistryObject<Item> JOINT_3_ITEM = ITEMS.register("limb_joint_3", () -> new BlockItem(JOINT_3.get(), new Item.Properties()));
 	public static final RegistryObject<Item> JOINT_5_ITEM = ITEMS.register("limb_joint_5", () -> new BlockItem(JOINT_5.get(), new Item.Properties()));
+	/** R3e: the wide-angle joint (1x1, pitch ±LimbKinematics#PITCH_WIDE; new id). */
+	public static final RegistryObject<Block> JOINT_WIDE = BLOCKS.register("limb_joint_wide", LimbWideJointBlock::new);
+	public static final RegistryObject<Item> JOINT_WIDE_ITEM = ITEMS.register("limb_joint_wide", () -> new BlockItem(JOINT_WIDE.get(), new Item.Properties()));
 	public static final RegistryObject<BlockEntityType<LimbBaseBlockEntity>> BASE_BE = BES.register("limb_base",
 			() -> BlockEntityType.Builder.of((pos, state) -> new LimbBaseBlockEntity(LimbRegistry.BASE_BE.get(), pos, state), BASE.get())
 					.build(null));

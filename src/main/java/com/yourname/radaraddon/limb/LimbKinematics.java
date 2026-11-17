@@ -25,6 +25,16 @@ import com.yourname.radaraddon.crane.rig.CraneRigMath;
 public final class LimbKinematics {
 	/** Joint limits (degrees): bend up / down, small sideways. */
 	public static final double PITCH_MAX = 90.0, YAW_MAX = 20.0;
+	/**
+	 * R3e (user 11-17 「那就尝试额外做一个关节方块」): the wide-angle joint ({@code limb_joint_wide}) pitches this far either way
+	 * - a leg's last joint folding its foot link back under the body (the reference picture's arched leg: about 150°).
+	 */
+	public static final double PITCH_WIDE = 150.0;
+
+	/** A hinge's pitch limit (degrees): {@link #PITCH_WIDE} for a wide-angle joint (hinge[4] != 0), else {@link #PITCH_MAX}. */
+	public static double pitchLimit(int[] hinge) {
+		return hinge != null && hinge.length > 4 && hinge[4] != 0 ? PITCH_WIDE : PITCH_MAX;
+	}
 
 	private LimbKinematics() {}
 
@@ -92,7 +102,7 @@ public final class LimbKinematics {
 				w[2] += d[2];
 			}
 			prev = p;
-			double pitch = clamp(value(values, 2 * j), PITCH_MAX), yaw = clamp(value(values, 2 * j + 1), YAW_MAX);
+			double pitch = clamp(value(values, 2 * j), pitchLimit(hinges[j])), yaw = clamp(value(values, 2 * j + 1), YAW_MAX);
 			q = CraneRigMath.normalize(CraneRigMath.mul(q, CraneRigMath.mul(CraneRigMath.axisAngle(0.0, 1.0, 0.0, -yaw),
 					CraneRigMath.axisAngle(s[0], s[1], s[2], pitch))));
 			int[] a = anchorCell(facing2d, hinges[j]);

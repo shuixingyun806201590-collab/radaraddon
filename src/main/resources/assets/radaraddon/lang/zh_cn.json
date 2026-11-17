@@ -2779,6 +2779,7 @@
   "block.radaraddon.limb_joint_2": "机械肢关节 2x2",
   "block.radaraddon.limb_joint_3": "机械肢关节 3x3",
   "block.radaraddon.limb_joint_5": "机械肢关节 5x5",
+  "block.radaraddon.limb_joint_wide": "大角度机械肢关节",
   "message.radaraddon.limb_base.broken_hinge": "%s 处的关节不完整：拆掉重新放",
   "message.radaraddon.limb_base.joint_off_line": "%s 处的关节偏离了肢体中线：关节必须压在从基座正前方伸出去的那条线上",
   "message.radaraddon.limb_base.too_many_blocks": "机械肢方块太多：最多 %s 个",
