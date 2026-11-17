@@ -24,7 +24,7 @@
   - 已有的 Registry ID、存档键；主通道；
   - 不给 CBC 弹丸 pin、discard 来"修坐标"，不给它们加 `WorldEntityHandler`。例外：锚定后的钩头每 tick 按锚点重算位置，是状态切换（同落地舱），不算修坐标；
   - 不改玩家船尺寸上限。
-- 会改的共享文件（交接里登记）：`RadarAddonMod`（注册、通道）、`cannon/naval/NavalCbcBridge`（绑定、装填规则）、`cannon/naval/NavalCannonIds`（装填规则）、`vs2/VsPhysics`（`tetherController` 入口）、`WeaponFlightChunkSupport`（`isStuck` 认锚定钩头，B-a）、`data/radaraddon/tags/entity_types/chunkload_weapons.json`、语言文件。
+- 会改的共享文件（交接里登记）：`RadarAddonMod`（注册、通道）、`cannon/naval/NavalCbcBridge`（绑定、装填规则）、`cannon/naval/NavalCannonIds`（装填规则）、`vs2/VsPhysics`（`tetherController` 入口）、`WeaponFlightChunkSupport`（`isStuck` 认锚定钩头，B-a）、`mixin/cbc/MixinBigCannonNavalMunition`（钩弹装填规则，B-a 审查 r2）、`data/radaraddon/tags/entity_types/chunkload_weapons.json`、语言文件。
 
 ## 1 目标与玩家可见结果
 用户原话（整合会话转述）："做一个东西，钩锁炮。这个东西类似于捕鲸枪，差不多就是能发射出去后能钩中目标 VS 实体，然后会开始慢慢回收绳子，直到把目标或者自己拉到靠近位置。这个有点困难，而且要做好优化。"
@@ -76,7 +76,7 @@
   - 它们都复用 STEEL 材质，因此需要 `MixinCannonBehaviorNavalJoin` 防止和 CBC 原件混接；
   - 方块实体用 `RadarAddonMod.java:433-455`、`LanceRegistry.java:54` 里的 box 写法注册。
   - 本卡用自己的材质，CBC 自己就会拒绝混接，不需要那个 mixin。
-  - 装填限制已有钩子：`mixin/cbc/MixinBigCannonNavalMunition.java:34` 在 `canLoadBlock` 头部问 `NavalCbcBridge`（巨炮弹只进巨炮），本卡在桥里扩规则，不改 mixin。
+  - 装填限制已有钩子：`mixin/cbc/MixinBigCannonNavalMunition.java:34` 在 `canLoadBlock` 头部问 `NavalCbcBridge`（巨炮弹只进巨炮）。本卡原计划只在桥里扩规则、不改 mixin。B-a 审查 r2 发现只扩桥做不到：`isNavalBlock` 只看宿主，不知道是哪种弹在问，钩弹会被海军炮管放行。所以这个 mixin 多反射一个桥方法 `refusesHook`（仍只按字符串反射桥）。
 - 开火（`fireShot`）：
   - 红石上升沿或 `POCE.tryFiringShot()` 触发；没有冷却；
   - 从 `startPos` 沿炮膛走：推进剂算装药，`ProjectileBlock.getProjectile` 生成弹丸，再 `chargesUsed += projectile.addedChargePower()`；
@@ -146,7 +146,7 @@
   - 横向摆动阻尼：0.1 倍临界（同样除以 n），只在绷紧时。
   - **封顶**：`Tcap = min(Tmax, A_MAX·m轻 / n)`，m轻 = 两端平动质量中较小的（固定端算无穷）。Tmax 不除以 n：多门炮钩同一条重船时拉力相加（复审 M4）；`A_MAX = 1 g` 起，A3 实测再定。张力加横向阻尼的**合力按矢量**封顶到 Tcap；任何封顶都把力、力矩、反作用力同比例缩放。
   - **超拉放绳**（无状态）：有效绳长 `Leff = max(L, d − Tcap/k)`。外力把两船拉开时绳在物理侧滑出，伸长量不超过 `Tcap/k`，撤力后没有攒下的弹性能，不会橡皮筋式弹回。主线程每 tick 采用回报里的 `Leff` 减本 tick 收绳量（A 期审查问题 1）。
-  - **绞盘**：`rate(L) = clamp(K_SLOW·(L − 6), RATE_MIN, 2)` 格/秒，`K_SLOW = 0.25 /s` 起（最后 8 格渐减），A3 实测后为 0.18、`RATE_MIN` 0.1 → 0.05（A 期审查同意，待用户确认）；A3 量出 VS 水阻时间常数 τ 后取 `K_SLOW ≤ 1/τ`，写进 §6。绳只拉不推，接近速度只能靠水阻降下来，所以收绳速度必须先降。
+  - **绞盘**：`rate(L) = clamp(K_SLOW·(L − 6), RATE_MIN, 2)` 格/秒，`K_SLOW = 0.25 /s` 起（最后 8 格渐减），A3 实测后为 0.18、`RATE_MIN` 0.1 → 0.05（A 期审查同意，用户 11-17 批准）；A3 量出 VS 水阻时间常数 τ 后取 `K_SLOW ≤ 1/τ`，写进 §6。绳只拉不推，接近速度只能靠水阻降下来，所以收绳速度必须先降。
     - 起步加速 `RATE_ACCEL = 1 格/秒²`（编码时补：瞬间 2 格/秒起步会给轻船一个 Tcap 的冲击，偏心锚点时 10 t 船横倾远超 30°）；
     - 暂停只看回报：回报超过 250 ms 或没有，收绳速度清零、不收（链接里的速度也是 0，物理侧不外推）；
     - 张力满时不另设暂停：采用回报的 `Leff` 减本 tick 收绳量，L 跟着 `d − Tcap/k` 走，张力保持 Tcap，不出现一 tick 满一 tick 零的方波（复审 M2）。直接钉成 `Leff` 不行：重船 `Tcap/k` 约 1 mm，发布后那一步必然松弛，张力按子步在 0 和 Tcap 间跳（A 期审查问题 1）；
@@ -213,7 +213,7 @@
     - 覆写 `onWrenched`、`onSneakWrenched` 返回 PASS：扳手不换方块、不出物品。
     - 自己注册方块实体渲染器，画闩块的开合状态（自己的局部模型）。
   - 两者的方块实体用 box 写法注册，物品用 `BigCannonBlockItem`。
-- **装填规则**（在 `NavalCbcBridge` / `NavalCannonIds` 里扩，经已有的 `canLoadBlock` 钩子）：钩弹只进钩锁炮；钩锁炮只收钩弹，不收推进剂和其他弹。`bind` 再核对炮的材质是 `radaraddon:grapple`，不是就丢弃钩头。
+- **装填规则**（在 `NavalCbcBridge` 里扩，经已有的 `canLoadBlock` 钩子；钩弹单独一条 `refusesHook`，见 §2.1 和 §6"B-a 返修"）：钩弹只进钩锁炮；钩锁炮只收钩弹，不收推进剂和其他弹。`bind` 再核对炮的材质是 `radaraddon:grapple`，不是就丢弃钩头。
 - **钩弹**：
   - 方块 `grapple_hook` 继承 `InertProjectileBlock`；物品 `ProjectileBlockItem`；实体 `grapple_hook` 继承 `AbstractBigCannonProjectile`。
   - 属性 JSON：`added_charge_power = 4`（只决定开火的声音和冲击波，用户定：小动静）、`gravity = −0.02`、`drag = 0.002`（线性）、`deflection = 0`、`can_squib = false`、`entity_damage = 0`、`penetration = 0`。
@@ -279,7 +279,7 @@
 - 跨重启保留绳；
 - 改 CBC 的弹道、炸膛规则或其他弹种。
 
-## 4 验收（r2 按审卡 r1 第 17 条补了判据和反例；之后不许删改，要改先在卡上申请）
+## 4 验收（r2 按审卡 r1 第 17 条补了判据和反例；之后不许删改，要改先在卡上申请。用户 11-17 批准的三处改动在条内注明，原文保留）
 新测试 `tools/ai/test_grapple.py`：纯类用 javac 测试工具跑真类，胶水代码用源码检查加变异。离线模拟器：两个刚体（盒子转动惯量），船有线性水阻（τ = 3 s，平动和转动）和扶正力矩，物理步 dt 可设，反作用力按真实顺序晚一步（两种先后都跑）；主线程按 20 Hz 节拍（dt = 1/60 时每 3 个子步）跑绞盘、采用回报和发布链接，与 `GrappleTethers` 同序（复审 M3）。
 - **A1 物理（纯，`TetherMath` / `TetherStep` 加离线双刚体模拟）**：
   1. 钩端 : 炮端 = 10 t : 100 t、100 t : 100 t、100 t : 10 t（100 kN 档，`A_MAX` 起作用），以及 2000 t : 2000 t（50 kN 档，Tmax 起作用），dt = 1/60：从 60 格收到 6 格；"到 6 格时"= 绞盘收到 L = 6 那一 tick，此时接近速度 ≤ 0.3 格/秒；之后 30 s 内距离在 [5, 6.5]；
@@ -290,7 +290,7 @@
   6. 封顶：合力 ≤ Tcap，力、力矩、反作用力同比例；
   7. 超拉放绳：外力把两船拉开 50 格后撤力，之后接近速度 ≤ 收绳速度 + 0.5 格/秒；
   8. 绞盘暂停：回报超过 250 ms 或没有时不收；张力满（重船、Tmax 起作用）时 L 被 `Leff` 钉住，保持阶段前相邻 tick 的张力波动 < 10%（无方波）（r2.1 按复审 M2 改，审查者提出）；
-  9. 渐减：`rate` 在 L ≥ 14 时为 2，L = 6 附近为 0.1；
+  9. 渐减：`rate` 在 L ≥ 6 + 2/`K_SLOW` 时为 2，L = 6 + 1/`K_SLOW` 时为 1，L = 6 附近为 `RATE_MIN`（用户 11-17 批准改。原文"L ≥ 14 时为 2，L = 6 附近为 0.1"是按 `K_SLOW` = 0.25、`RATE_MIN` = 0.1 写的）；
   10. 分摊：同一条轻船挂 4 根和 8 根绳，dt = 1/60 下第 1、5 条照样通过，本船合力 ≤ `A_MAX·m`；
   11. 步长：dt = 1/60、1/30、1/20 第 1、5 条照样通过；
   12. 一端是地面（无穷重），以及一端是静止船（固定点）：被拉的船照第 1 条通过，固定端不收反作用力；
@@ -315,7 +315,7 @@
     - 横倾 < 10°；全程无 NaN；
     - 两船位移比与质量反比，误差 25% 以内（真 VS 有水阻，放宽）；
     - 逐 tick 日志：距离、张力、两船位移、角速度；截图两张。
-  - 耗时：每根绳主线程均值 ≤ 0.02 ms、最大 ≤ 0.2 ms；物理步每根绳均值 ≤ 20 µs（`System.nanoTime` 包住，`/radar_grapple list` 打出均值和最大值），给出 64 根时的估算。
+  - 耗时：每根绳主线程均值 ≤ 0.02 ms、99% 的 tick ≤ 0.2 ms，并报告最大值（用户 11-17 批准改，原文"最大 ≤ 0.2 ms"；须在真门面上量，审查 r1 问题 4）；物理步每根绳均值 ≤ 20 µs（`System.nanoTime` 包住，`/radar_grapple list` 打出均值和最大值），给出 64 根时的估算。
   - 偏心：锚点离质心 3 格、高 2 格（调试指令带偏移），其余同主场景：横倾 < 10°，角速度 < 1 rad/s，无 NaN（复审 M5）。
   - 另做四种情况：
     - 船在 15 格/秒运动时挂上：无 NaN，横倾 < 30°，两船速度有界；
@@ -369,6 +369,57 @@ A 期（11-17，至 0b683e653；B、C 期交付时再勾各自部分）：
 - [x] 协议、存档、注册：A 期都没有新增，只加了 `/radar_grapple` 指令。
 - [x] 冲突：`git merge-tree --write-tree origin/integrate-20261014 feat/grapple-cannon` 无冲突。共享文件已在交接登记（整合线 45a14c4d0）。
 - [x] 不变量：TK-020 不变量 1–9 对照 A2 源码检查；未触 TK-016 15–17 和 TK-015 的范围（A 期不画线）。
+
+B-a 期（11-17，审查 r2 返修后补，对应其第 6 节第 1 条；C 期交付时再勾 C 的部分）：
+- [x] 推送：`feat/grapple-cannon`，B-a 提交见 §6。
+- [x] 容器编译，分两层：
+  - 测试包（`tools/ai/grp/realgame/build.sh.txt`）：
+    - 真代码：`grapple/*.java`、`vs2/Tether*`、`VsTetherInducer`、两个真 CBC mixin；
+    - 替身：主类、桥、门面；
+    - 结果：exit 0。
+  - 真 `RadarAddonMod`、真 `NavalCbcBridge`：
+    - 命令：`javac --release 17 -proc:none -XDshould-stop.ifError=FLOW -cp <cp.txt + jetbrains annotations 24.0.1> -sourcepath src/main/java`，编译 `RadarAddonMod`、`NavalCbcBridge`、`grapple/*`、两个 `mixin/cbc`、`WeaponFlightChunkSupport`，其余类按 `-sourcepath` 连带编译；
+    - 共 998 个 error，全在别的模块：
+      - 容器里没有 TAOV（110 处 import）、GeckoLib（62）、CBCMS（15）、ControlCraft 等 jar；
+      - 72 处 `IForgeMenuType.create` 报 "IContainerFactory is not a functional interface"：容器的合并 jar 里 `MenuSupplier` 用官方名、Forge 接口用 SRG 名，与本分支无关；
+    - 本分支相关的 0 个 error：`grapple`、`cannon/naval`、`mixin/cbc`、绳相关的 `vs2`、`WeaponFlightChunkSupport`；
+    - `RadarAddonMod` 的 30 个 error 全是菜单那一类，钩锁炮的注册行没有。
+  - 整包出不了 class，`RadarAddonMod`、`NavalCbcBridge` 标"整包编译待验"，在整合或 Windows 环境 `reobfJar` 时补。
+- [x] 测试：
+  - `test_grapple.py`：PASS，0 failure，138 条 ok，45 个变异全部抓到；
+  - B1 真游戏第 10 轮 20/20（§6）；
+  - `test_naval_gun_reset`：只有 N4 失败，修改前后相同，整合线上也失败（审查 r2 第 5 节）；N1 对 mixin 反射 `isNavalMunition` / `isNavalBlock` 的检查都过；
+  - `test_naval_gun_1031`、`test_own_ship_guard`：PASS；`test_munition_runtime`：76 PASS；
+  - `workspace.py check`：PASS。
+- [x] 回归测试在基线上失败：
+  - B-a 之前（ef3634629）：`test_grapple.py` 读不到 `grapple/GrappleHookProjectile.java`，抛 FileNotFoundError；
+  - 本次修复之前（640aa6ca0）：新加的两条装填检查和 3 个变异位置 FAIL，共 5 处；
+  - 真游戏：用修复前的 mixin 和桥跑 B1，"海军炮管拒收钩弹"报 FAIL（refuses false）；修复后 PASS。
+- [x] 注册（对比 7be08b31c）：
+  - 新增 9 个，与 §3.4 一致：
+    - 方块 `grapple_barrel`、`grapple_breech`、`grapple_hook`；
+    - 同名物品 3 个；
+    - 方块实体 `grapple_barrel`、`grapple_breech`；
+    - 实体 `grapple_hook`；
+  - 另在 CBC 自己的材质表里注册 `radaraddon:grapple`；
+  - `RadarAddonMod` 原有的 453 个注册一个没少；
+  - 资源只新增。语言文件和 `chunkload_weapons.json` 只在末尾加行，改到的旧行只是补逗号。
+- [x] 协议、存档：
+  - 没有新网络包，没碰主通道（通道在 C 期加）；
+  - 钩弹实体 `shouldBeSaved` 为 false，锚点走实体同步数据；
+  - 炮管、炮闩的方块实体按 CBC 规则存，没加新键；绳不存盘。
+- [x] 冲突、共享文件：
+  - 试合并 `origin/integrate-20261014`@a614559e3：`工作经验/tech/INDEX.md` 和两个语言文件冲突，都是两边各在末尾加行，保留两边即可；`RadarAddonMod` 自动合并；
+  - 卡头清单之外，新动了 `mixin/cbc/MixinBigCannonNavalMunition.java`（审查 r2 第 4 节的修复）。已加进卡头清单，交接登记由整合会话做。
+- [x] 不变量：
+  - grapple 包全是顶层类；
+  - `GrappleTethers` 先查 `VsPhysics.isLiveLevel`；grapple 包不直接引 VS；
+  - 外部 mixin 只按字符串反射 `NavalCbcBridge`；没新增 mixin；
+  - CBC 弹不 pin、不 discard 修坐标。锚定钩头每 tick 放回锚点（`settleAnchor`），属卡头写明的例外；
+  - Registry ID、存档键、主通道未改；TK-020 不变量 1–9 和钉住的 5 个类仍由 A2 源码检查覆盖。
+- [x] 吞异常：
+  - `GrappleCannons.bind` 失败时带堆栈记日志，并丢弃钩头；
+  - mixin 新加的 `radar$refusesHook` 沿用该文件已有写法：反射失败按 CBC 原逻辑放行，不记日志。这是失败时的退路，不是用来代替修复。
 
 ## 6 结果（执行者填）
 ### A 期（11-17，`feat/grapple-cannon`）
@@ -437,8 +488,16 @@ A 期（11-17，至 0b683e653；B、C 期交付时再勾各自部分）：
 
   - 四条船的收绳都在 37–45 秒内到 6 格，到达速度 0.049–0.051。
   - P2 仍按审查意见标"A3 未过，待 B 期真船体"。
-  - 主线程最大值仍是在替身门面上量的（审查问题 4，运行待验）。
-- 验收改动申请（`RATE_MIN` 0.1→0.05、A1-9 按 `K_SLOW` 推导、主线程判据改"99% tick ≤ 0.2 ms 并报最大值"）：审查同意，待用户确认。
+  - 主线程最大值仍是在替身门面上量的（审查问题 4，运行待验）。按用户批准后的判据：99.8% 的 tick ≤ 0.2 ms（5619 个中 11 个超），最大 5.5 ms。真门面运行待验。
+  - INVALID（船没浮在水面，不计入结果）：第 4、5 轮都是 0。
+  - 场景说明（审查 r2 第 3 节）：
+    - 第 4、5 轮场景相同，驱动只差 B1 开关一行。第 4 轮日志同样是"P3 roped at 15.00 m/s"和"P2 … 3 aft, 2 up, 2 aside"。
+    - 和卡 §4 的原写法、仓库 a31ae1c47 那份驱动相比，第 4 轮之前已改了三处：
+      - P1–P4、P6 的锚点挪到船端：重船船首 +7.5、轻船船尾 −3（原为两船质心）；
+      - P3 改为 VS 瞬移直接给 15 格/秒，到 14 格/秒就挂绳，最多等 5 秒（原为 0.5 g 横推，最多推 20 秒）。原因：第 2 轮横推推到 60 格/秒才挂上；第 3 轮瞬移没给上速度（0 格/秒）；
+      - P2 偏移改为 (−3, 2, 2)，即船尾 3、高 2、横向 2（原为 (0, 2, 3)，横向 3）。B 期用真船体重测时回到横向 3 格。
+    - 仓库那份驱动在 a31ae1c47 提交后没再同步，到 640aa6ca0 才更新，所以审查看到的是第 1 轮的写法。
+- 验收改动申请（`RATE_MIN` 0.1→0.05、A1-9 按 `K_SLOW` 推导、主线程判据改"99% tick ≤ 0.2 ms 并报最大值"）：审查同意，用户 11-17 批准（整合会话转达），已写进 §3.1、§4。
 
 ### B-a 期（11-17，`feat/grapple-cannon`）
 - 提交：e90ef49ab（主体），eb2b67a1a（钩中当 tick 回锚点），17577439f、dc4653f5d（美术 v6、UV 收进 0..16）。
@@ -472,6 +531,24 @@ A 期（11-17，至 0b683e653；B、C 期交付时再勾各自部分）：
   - 炮在炮座上方 2 格，炮座朝向与炮管同轴；
   - 船上的炮要在船坞里搭；
   - CBC 弹的 `tick` 在穿透回调之后还会把钩弹移到它算出的命中点（实测在船体后 17.5 格），所以锚定后要在 tick 末尾放回锚点。
+
+### B-a 返修（审查 r2，11-17）
+- 审查 r2 第 4 节（高，钩弹能装进海军炮管）：
+  - 根因：钩弹搭在海军规则上，`isNavalMunition` 把钩弹算受限弹药，`isNavalBlock` 又把海军炮管算合法宿主。`isNavalBlock` 只看宿主、不知道是哪种弹在问，所以钩弹会被海军炮管放行。
+  - 修法：
+    - 钩弹单独一条规则：桥新增 `refusesHook(munition, host)`，宿主不是钩锁炮管或炮闩就拒绝；
+    - `isNavalMunition`、`isNavalBlock` 恢复成 B-a 之前的样子（只看海军部件）；
+    - 已有的 `MixinBigCannonNavalMunition` 多反射这一个方法，在海军规则提前返回之前先问它。
+  - 验证：
+    - 源码检查 2 条，变异 3 个：海军炮管收钩弹、钩弹又搭海军规则、mixin 跳过钩弹规则；
+    - B1 真游戏新增一项"海军炮管拒收钩弹"。用的替身管和真海军管装填时行为相同：CBC 钢管加 CBC 自己的炮管行为，桥按海军部件算；真 `NavalCannonBlockEntity` 只覆写 `blockCanHandle`；
+    - 修复前的代码跑这一项 FAIL，修复后 PASS。
+- B1 第 10 轮（含修复）20/20：
+  - 新增"海军炮管拒收钩弹"✅；
+  - 其余 19 项同第 9 轮。数字：钩头离锚点最大 0.078 格，到 6 格接近速度 0.044，锚住 1369 tick，打掉被钩方块后 16 tick 断（每 20 tick 查一次，判据 20 tick 内）。
+- 审查 r2 第 3 节：A3 场景说明和 INVALID 计数见上面"A 期返修"。
+- 审查 r2 第 4 节（低）：技术卡索引 TK-020 状态已改。
+- 本次没有处理的：审查 r1 问题 4（真门面主线程耗时）、问题 5（`ships()` 拒绝原因、物理步计时范围），仍随 B 期整包。
 ## 7 风险与未知
 - 5.8.3edited 和 5.8.2 的差别：开火 `shoot` 的重定向目标、`addUntouchableEntity`、落地 400 tick 的常数、`QuickfiringBreechBlock` 的构造参数。执行时先核对。
 - VS 的 `Level.clip` 命中位置是不是世界坐标（落地舱按"是"处理，TK-013 写的是未证实）。
@@ -587,6 +664,98 @@ A 期（11-17，至 0b683e653；B、C 期交付时再勾各自部分）：
 - 问题 1 修完重跑 A3 P1。
 - 修完由本审查会话复审一次。
 
+
+### A 期代码审查 r2（复审）+ B-a 期首审（Opus 5.5 审查会话，11-17，审到 `feat/grapple-cannon`@640aa6ca0）
+（审查会话原文照录，执行者未改。）
+
+**结论：**
+- **A 期返修：通过**，可以合。审查 r1 的问题 1–3 都修好了。
+- **B-a 期：驳回**，原因是交付物不齐（REVIEW 第 1 步），代码不审。预审顺带发现 1 条高，一起列进返修清单。
+
+#### 1 交付物
+- 分支已推送：`origin/feat/grapple-cannon` = 640aa6ca。
+- 卡 §4 的验收与 r1 时相比一字未改。
+- A 期自检在 r1 时已勾，返修证据在 §6"A 期返修"。
+- **B-a 期在 §5 里没有任何自检勾选。** 卡头写明"B、C 期交付时再勾各自部分"，现在缺：
+  - 编译：真 `RadarAddonMod` 新增了约 50 行注册（3 个方块、3 个物品、2 个方块实体类型、1 个实体），真 `NavalCbcBridge` 也改了。测试包里这两个都是替身，**真文件没有任何一次编译**。
+  - 回归测试在基线上失败。
+  - 新 Registry ID 清单，并核对"已有 ID 和存档键不动"。
+  - 协议、存档。
+  - 冲突、共享文件登记。
+  - 不变量对照。
+
+#### 2 A 期返修，逐条核对
+- **问题 1（阻断）：已修。**
+  - 改法：`nextLength` 采用 `Leff − v·tick`；`payingOut` 加了 5 mm 容差，并减去本 tick 收绳量。
+  - 审查环境实跑，2000 t 对 2000 t、50 kN：dt = 1/60、1/30、1/20 下逐子步平均张力都是 1.000 Tcap，最低也是 1.000，绞盘清零 0 次，合拢 0.150 m/s（理论 0.15）。
+  - A1-7 仍然通过：绳放到 55.3，回拉最大 2.08 m/s。
+- **问题 2：已修。**
+  - A1-8 改为逐子步取样，三种 dt 都跑。
+  - 2000 t 组的跳过已去掉，三种 dt 到达速度 0.049–0.050，都通过。
+- **问题 3：已修。** 先排空 `GONE` 再判空，配了一个胶水变异。
+- **测试：** `test_grapple.py` 在审查环境 PASS，131 条 ok，变异全部抓到。问题 1、3 新增的变异都在其中。
+- **TK-020 不变量 6：** 现在成立。
+- **问题 4、5：** 推迟到 B 期，同意。
+
+#### 3 A3 第 5 轮：数字可以接受，但卡 §6 要补说明
+驱动脚本 `tools/ai/grp/realvs/GrappleVsTest` 第 5 轮改了场景，§6 的对比表没有写出来。第 4、5 轮之间的差别不全是代码返修带来的：
+- **P3：**
+  - 原来是 0.5 g 推到 15 格/秒，现在改成瞬移直接给 15 格/秒；
+  - 锚点从两船质心改为重船船首 +7.5、轻船船尾 −3；
+  - 判定窗口从 20 s 改为 5 s。
+  - 横倾 65° → 24° 里，有一部分是因为不再有横推本身造成的横倾。我同意新做法更接近"挂上那一刻"，但要在 §6 写明。
+- **P2：** 偏移从 (0, 2, 3) 改为 (−3, 2, 2)，横向分量由 3 格降到 2 格，场景变温和了，仍然不过（18.4°）。卡上写的是"离质心 3 格、高 2 格"，B 期用真船体重测时请回到横向 3 格。
+- **P1 / P4 / P6：** 锚点也挪到了船端（重船 +7.5、轻船 −3），属于更真实的挂法，可以接受，同样要写明。
+- **INVALID：** 新增了"船没浮起来 → INVALID"的判定，INVALID 不计入失败。§6 要报出 INVALID 的数量（第 5 轮应为 0），否则"全过"无法核对。
+- 未闭合项沿用 r1 意见：
+  - P2 横倾：标"A3 未过，待 B 期真船体"，`A_MAX` 仍待实测定；
+  - 主线程最大值：在替身门面上量的，运行待验。
+  - 两项都不阻挡 A 期合并。
+
+#### 4 B-a 预审发现（不是正式审查，返修时一并改）
+- **高：钩弹能装进海军炮炮管。**
+  - 装填拦截 `MixinBigCannonNavalMunition` 的规则是：受限弹药，且宿主不是海军/钩锁方块时才拒绝。
+  - 现在 `NavalCbcBridge.isNavalMunition` 把钩弹算作受限弹药，`isNavalBlock` 又把海军炮管算作合法宿主。
+  - 海军炮管 `NavalCannonTubeBlock` 用的是 CBC 默认的方块实体，没有自己的 `canLoadBlock`，所以钩弹会被放行。
+  - 开火后 `bind` 因材质不对把钩头丢弃，等于白白吃掉一发。违反卡 §3.2"钩弹只进钩锁炮"。
+  - 修法：钩弹单独判断，宿主必须是钩锁方块。
+  - 补一条源码检查加变异；真游戏测试里加"海军炮管不收钩弹"。B1 现有的三项装填都没覆盖这条路径。
+- **低：** 技术卡索引里 TK-020 那一行还写着"代码待写"。
+
+#### 5 试合并到整合线：只有一处文字冲突
+- 目标：`origin/integrate-20261014`@b41147ce。
+- `git merge-tree` 只报 `工作经验/tech/INDEX.md` 冲突：整合线加了 TK-019 一行，本分支加了 TK-020 一行，两行都保留即可。`RadarAddonMod`、`NavalCbcBridge`、`WeaponFlightChunkSupport` 在整合线上自分叉以来没有改动，没有语义冲突。整合线新加的 `radaraddon:crew` 通道不碰主通道。
+- 合并树上跑的测试：
+
+  | 测试 | 结果 |
+  |---|---|
+  | `test_grapple` | PASS |
+  | 吊机起吊 | 90/90 |
+  | 双机抬吊 | 6/6 |
+  | `test_naval_gun_1031` | PASS |
+  | `test_own_ship_guard` | PASS |
+  | `test_munition_runtime` | 76 PASS |
+  | `test_kinetic_drive` | 69/0 |
+  | `workspace check` | PASS |
+
+- 三项失败在整合线上原样存在，与本分支无关：
+  - 光矛 177/2；
+  - `campaign_cbc_damage` 23/1；
+  - `test_naval_gun_reset` 的 N4"只新增一个注册 ID"。
+
+#### 6 返修清单（B-a 期，基线 `feat/grapple-cannon`@640aa6ca）
+1. 补齐 §5 的 B-a 自检，每条都要附输出。其中必须有一次**含真 `RadarAddonMod`、真 `NavalCbcBridge` 的编译**；整包编译做不到就写明，并把这两个文件标"编译待验"。
+2. 修第 4 节的"钩弹进海军炮"问题，配源码检查和变异；真游戏测试里加这一项。
+3. §6 写明 A3 第 5 轮的场景改动（P1–P4、P6 的锚点，P3 的起速方式，P2 的偏移）和 INVALID 计数。
+4. 修技术卡索引里 TK-020 那行的状态。合并时 INDEX 冲突两行都保留。
+5. 修完交本审查会话做 B-a 正式首审。A 期部分不必再审。
+
+#### 7 三条验收改动申请
+1. `RATE_MIN` 0.05：审查维持同意。
+2. A1-9 按 `K_SLOW` 推导：审查维持同意。
+3. 主线程判据改成"99% 的 tick ≤ 0.2 ms，并报告最大值"：同意，前提是在真门面上重量一次。
+
+三条都仍待用户确认，审查不代用户拍板。
 
 ## 9 审卡 r1 处理表
 | # | 处理 | 位置 |

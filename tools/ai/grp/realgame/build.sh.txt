@@ -1,8 +1,8 @@
 #!/bin/bash
 # GRP-1 B1: the real grapple sources + the two real CBC mixins + test stand-ins + driver, official names, renamed to SRG
 set -e
-S=$(cd "$(dirname "$0")/.." && pwd); T=$S/grpb
-R=/home/user/radaraddon/src/main/java; J=$R/com/yourname/radaraddon; RES=/home/user/radaraddon/src/main/resources
+S=$(cd "$(dirname "$0")/.." && pwd); T=${T:-$S/grpb}
+REPO=${REPO:-/home/user/radaraddon}; R=$REPO/src/main/java; J=$R/com/yourname/radaraddon; RES=$REPO/src/main/resources
 export JAVA_TOOL_OPTIONS=
 cd $S
 CP="$(cat $T/cp.txt)"

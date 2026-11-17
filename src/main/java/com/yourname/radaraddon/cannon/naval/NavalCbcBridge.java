@@ -80,18 +80,22 @@ public final class NavalCbcBridge {
 
 	// ---- MixinBigCannonNavalMunition
 
-	/** Restricted munitions: the naval ones, and the grapple hook (GRP-1: it goes into no CBC cannon). */
 	public static boolean isNavalMunition(@Nullable Block block) {
-		return NavalCannonIds.isNavalMunition(block) || com.yourname.radaraddon.grapple.GrappleCannons.isHook(block);
+		return NavalCannonIds.isNavalMunition(block);
+	}
+
+	public static boolean isNavalBlock(@Nullable Block block) {
+		return NavalCannonIds.isNavalBlock(block);
 	}
 
 	/**
-	 * Hosts that may take a restricted munition: naval tubes and breeches, and the grapple barrel / breech (whose own
-	 * block entity then takes only the hook). Only for this loading rule - not NavalCannonIds.isNavalBlock, which other
-	 * naval rules (safe powder, effects, the 3x3 hull) read.
+	 * GRP-1: the grapple hook goes into a grapple barrel or breech only - no CBC cannon, no naval tube. Its own rule:
+	 * riding on isNavalMunition let naval tubes take it, since isNavalBlock answers for the host without knowing which
+	 * munition asks (GRP-1 B-a review r2, item 4).
 	 */
-	public static boolean isNavalBlock(@Nullable Block block) {
-		return NavalCannonIds.isNavalBlock(block) || com.yourname.radaraddon.grapple.GrappleCannons.isGrappleBlock(block);
+	public static boolean refusesHook(@Nullable Block munition, @Nullable Block host) {
+		return com.yourname.radaraddon.grapple.GrappleCannons.isHook(munition)
+				&& !com.yourname.radaraddon.grapple.GrappleCannons.isGrappleBlock(host);
 	}
 
 	// ---- MixinCannonBehaviorNavalJoin

@@ -14,7 +14,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import rbasamoyai.createbigcannons.cannons.big_cannons.BigCannonBehavior;
 
 /**
- * 巨炮弹、发射药只能进巨炮身管或螺闩。普通 CBC 炮的装填都走 {@code canLoadBlock}。
+ * 巨炮弹、发射药只能进巨炮身管或螺闩；钩锁炮的钩弹只能进钩锁炮管或炮闩（GRP-1，规则在桥的 {@code refusesHook}）。
+ * 普通 CBC 炮的装填都走 {@code canLoadBlock}。
  */
 @Mixin(value = BigCannonBehavior.class, remap = false)
 public abstract class MixinBigCannonNavalMunition {
@@ -24,6 +25,9 @@ public abstract class MixinBigCannonNavalMunition {
 
 	@Unique
 	private static volatile Method radar$navalBlock;
+
+	@Unique
+	private static volatile Method radar$hookRule;
 
 	@Unique
 	private static volatile boolean radar$navalLooked;
@@ -52,6 +56,9 @@ public abstract class MixinBigCannonNavalMunition {
 
 	@Unique
 	private static boolean radar$reject(Block munition, Block host) {
+		if (radar$refusesHook(munition, host)) {
+			return true;
+		}
 		if (!radar$isNavalMunition(munition)) {
 			return false;
 		}
@@ -66,6 +73,20 @@ public abstract class MixinBigCannonNavalMunition {
 		}
 		try {
 			return Boolean.TRUE.equals(method.invoke(null, block));
+		} catch (Throwable ignored) {
+			return false;
+		}
+	}
+
+	/** GRP-1：钩弹单独判，宿主不是钩锁炮管/炮闩就拒绝（海军炮管也拒绝）。 */
+	@Unique
+	private static boolean radar$refusesHook(Block munition, Block host) {
+		Method method = radar$method("refusesHook");
+		if (method == null || munition == null) {
+			return false;
+		}
+		try {
+			return Boolean.TRUE.equals(method.invoke(null, munition, host));
 		} catch (Throwable ignored) {
 			return false;
 		}
@@ -99,15 +120,20 @@ public abstract class MixinBigCannonNavalMunition {
 					);
 					radar$navalMunition = bridge.getMethod("isNavalMunition", Block.class);
 					radar$navalBlock = bridge.getMethod("isNavalBlock", Block.class);
+					radar$hookRule = bridge.getMethod("refusesHook", Block.class, Block.class);
 					radar$navalLooked = true;
 				} catch (Throwable ignored) {
 					radar$navalMunition = null;
 					radar$navalBlock = null;
+					radar$hookRule = null;
 				}
 			}
 		}
 		if ("isNavalMunition".equals(name)) {
 			return radar$navalMunition;
+		}
+		if ("refusesHook".equals(name)) {
+			return radar$hookRule;
 		}
 		return radar$navalBlock;
 	}

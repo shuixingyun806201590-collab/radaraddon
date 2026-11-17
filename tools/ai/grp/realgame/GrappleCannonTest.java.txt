@@ -300,6 +300,12 @@ public final class GrappleCannonTest {
 			boolean h = cbe.cannonBehavior().canLoadBlock(info(cast, hook(Direction.EAST)));
 			verdict(!h, "B1 a CBC cast-iron barrel refuses the hook (real loading mixin + bridge): refuses " + !h);
 		} else verdict(false, "B1 no CBC cast-iron barrel block entity");
+		BlockPos nav = new BlockPos(6, top + 2, 2);
+		put(level, nav, RadarAddonMod.TEST_NAVAL_TUBE_BLOCK.get().defaultBlockState().setValue(BlockStateProperties.FACING, Direction.EAST));
+		if (level.getBlockEntity(nav) instanceof IBigCannonBlockEntity nbe) {
+			boolean h = nbe.cannonBehavior().canLoadBlock(info(nav, hook(Direction.EAST)));
+			verdict(!h, "B1 a naval tube refuses the hook (stand-in the bridge counts as naval, CBC's own behaviour; review r2 item 4): refuses " + !h);
+		} else verdict(false, "B1 no naval tube block entity: " + level.getBlockEntity(nav));
 		BlockPos loose = new BlockPos(6, top + 2, -6);
 		BlockState breech = RadarAddonMod.GRAPPLE_BREECH_BLOCK.get().defaultBlockState();
 		level.setBlock(loose, breech, 3);

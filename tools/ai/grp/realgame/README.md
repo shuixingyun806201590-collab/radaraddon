@@ -10,14 +10,16 @@
 | `../realvs/GrappleVsTest`、`GrappleVsPush`、`GrappleVsClient` | 同上 | A3 驱动；`GrappleVsTest` 只在 `grp.vs` 且没有 `grp.cannon` 时跑。`GrappleVsClient` 两边共用（截图、退出） |
 | `RadarAddonMod.java.txt` | `com/yourname/radaraddon/` | 主类替身：注册钩锁炮的方块、物品、实体、CBC 材料，以及测试用渲染器 |
 | `VsPhysics.java.txt`、`VS2ReflectionHelper.java.txt` | `com/yourname/radaraddon/vs2/` | 门面替身：签名同真门面，直接调 VS API（含 `shipAt`） |
-| `NavalCbcBridge.java.txt` | `com/yourname/radaraddon/cannon/naval/` | 桥替身：只留钩锁炮装弹规则用到的方法 |
+| `NavalCbcBridge.java.txt` | `com/yourname/radaraddon/cannon/naval/` | 桥替身：两个 mixin 反射的方法都有。钩锁炮的两段（`refusesHook` 和开火绑定）照抄仓库；`isNavalBlock` 认海军炮管替身；海军部分置空 |
 | `OwnShipCbcBridge.java.txt` | `com/yourname/radaraddon/munitions/` | 桩：本船穿透不测 |
+| `GrappleTestNavalTube.java.txt` | `com/yourname/radaraddon/selftest/` | 海军炮管替身，只用于装填规则。它是 CBC 钢管，用 CBC 自己的炮管行为（真 `NavalCannonBlockEntity` 只覆写 `blockCanHandle`），桥替身按海军部件算它 |
 | `GrappleTestRenderers.java.txt` | `com/yourname/radaraddon/client/` | 钩弹实体的测试渲染器（C 期之前用方块模型代替） |
 | `Nullable.java.txt` | `org/jetbrains/annotations/` | 注解替身 |
 | `mods.toml.txt`、`mixins.grptest.json.txt` | `grpb/res/META-INF/`、`grpb/res/` | 测试模组壳，只挂两个真 CBC Mixin |
 | `MANIFEST.MF.txt` | `grpb/` | jar 清单（声明 mixin 配置） |
 | `build.sh.txt` | `grpb/` | 编译 → 打包（顺带拷仓库里所有 `*grapple*` 资源和语言键）→ ForgeAutoRenamingTool 改 SRG 名 |
 | `record.sh.txt` | `client/` | 在 Xvfb 下跑客户端并用 ffmpeg 录屏 |
+| `run-quick.sh.txt` | `client/` | 不录屏跑一轮：`run-quick.sh <jar> <标签> [秒]`，结果在 `vid/q-<标签>.log` |
 
 ## 编译
 - `grpb/cp.txt`：一行冒号分隔的类路径。内容是 TK-017 的 `mc-forge-official-at.jar` 加客户端 `libraries/` 下全部 jar，再加：
@@ -26,6 +28,10 @@
   - CBC 的 mixinextras、ritchiesprojectilelib；
   - VS 的依赖（`vsjars/`，从 VS jar 的 `META-INF/jarjar` 解出）。
 - FART 的 `--lib` 同上，名字表用 TK-017 的 `official2srg.tsrg`。
+- 用旧代码跑回归时，可用环境变量换源码和输出目录：
+  - `REPO=<旧提交的 git worktree>`：从那里取真源码；
+  - `T=<另一份 grpb>`：放旧版的替身。
+  - 审查 r2 第 4 节就是这样证明：修复前"海军炮管拒收钩弹"FAIL。
 - 注意：仓库编译用 `libs/createbigcannons-5.8.3edited.jar`，容器里跑的是官方 5.8.2。B1 用到的 CBC 方法签名两版一致，换版本要用 `javap` 重核（卡 §2.1）。
 
 ## 运行
@@ -57,9 +63,9 @@
 - C4：俯 10°，打水，算打空。
 - C5（木筏上）：钩墙、拉木筏靠墙，打掉被钩的方块后松绳。
 
-装弹规则另测三项：钩锁炮管只吃钩弹；CBC 铸铁炮管拒收钩弹；扳手无效。
+装填和扳手另测四项：钩锁炮管只吃钩弹；CBC 铸铁炮管拒收钩弹；海军炮管（替身）拒收钩弹；扳手无效。
 
-第 9 轮结果：19/19 通过，见卡 §6。
+结果见卡 §6：第 9 轮 19/19；第 10 轮加了海军炮管一项，20/20。
 
 ## 坑
 - **CBC 组装**：炮必须在炮座上方 2 格（`assemblyPos = pos.relative(VERTICAL_DIRECTION, -2)`），炮座的 `HORIZONTAL_FACING` 轴要和炮管方向同轴。

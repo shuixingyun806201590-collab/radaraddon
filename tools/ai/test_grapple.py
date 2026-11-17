@@ -8,6 +8,7 @@
 - A2: source checks on the glue (VsTetherInducer, GrappleTethers, VsPhysics) - mutants of both.
 Run: python3 tools/ai/test_grapple.py
 """
+import re
 import shutil
 import subprocess
 import sys
@@ -485,8 +486,28 @@ BA = {n: (J / p).read_text(encoding="utf-8") for n, p in (
     ("Hook", "grapple/GrappleHookProjectile.java"), ("Cannons", "grapple/GrappleCannons.java"), ("Breech", "grapple/GrappleBreechBlock.java"),
     ("BarrelBE", "grapple/GrappleBarrelBlockEntity.java"), ("Material", "grapple/GrappleMaterial.java"), ("Barrel", "grapple/GrappleBarrelBlock.java"),
     ("Bridge", "cannon/naval/NavalCbcBridge.java"), ("Chunks", "WeaponFlightChunkSupport.java"), ("Tethers", "grapple/GrappleTethers.java"),
-    ("Mod", "RadarAddonMod.java"))}
+    ("Mod", "RadarAddonMod.java"), ("Mixin", "mixin/cbc/MixinBigCannonNavalMunition.java"))}
 RESD = ROOT / "src/main/resources/data/radaraddon"
+
+
+def method_body(src, head):
+    """Text of the method that starts at head, through its closing brace (brace count; no braces in strings there)."""
+    i = src.index(head)
+    j = src.index("{", i)
+    depth = 0
+    for k in range(j, len(src)):
+        depth += {"{": 1, "}": -1}.get(src[k], 0)
+        if depth == 0:
+            return src[i:k + 1]
+    raise ValueError(head)
+
+
+def strip_strings(src):
+    """Code without the package line, comments and string literals (a mixin names the bridge it reflects on in a string)."""
+    src = re.sub(r"^package [\w.]+;", "", src, flags=re.M)
+    src = re.sub(r"/\*.*?\*/", "", src, flags=re.S)
+    src = re.sub(r"//[^\n]*", "", src)
+    return re.sub(r'"(?:\\.|[^"\\])*"', '""', src)
 
 
 def ba_checks(g):
@@ -498,8 +519,15 @@ def ba_checks(g):
          "B1 wrench does nothing to the breech (no swap, no mechanism handed out)"),
         ("GrappleCannons.loadable(info.state()) && super.canLoadBlock(info)" in g["BarrelBE"] and "instanceof GrappleHookBlock" in can,
          "B1 the grapple barrel loads only the hook"),
-        ("GrappleCannons.isHook(block)" in g["Bridge"] and "GrappleCannons.isGrappleBlock(block)" in g["Bridge"],
-         "B1 the hook goes into no CBC cannon (loading rule through the existing bridge, no new mixin)"),
+        ("public static boolean refusesHook(@Nullable Block munition, @Nullable Block host) {\n\t\treturn com.yourname.radaraddon.grapple.GrappleCannons.isHook(munition)\n"
+         "\t\t\t\t&& !com.yourname.radaraddon.grapple.GrappleCannons.isGrappleBlock(host);" in g["Bridge"]
+         and "grapple" not in method_body(g["Bridge"], "public static boolean isNavalMunition(")
+         and "grapple" not in method_body(g["Bridge"], "public static boolean isNavalBlock("),
+         "B1 the hook goes into a grapple barrel / breech only - no CBC cannon, no naval tube (own rule; review r2 item 4)"),
+        ('radar$hookRule = bridge.getMethod("refusesHook", Block.class, Block.class);' in g["Mixin"]
+         and "if (radar$refusesHook(munition, host)) {\n\t\t\treturn true;\n\t\t}\n\t\tif (!radar$isNavalMunition(munition)) {" in g["Mixin"]
+         and "method.invoke(null, munition, host)" in g["Mixin"] and "com.yourname" not in strip_strings(g["Mixin"]),
+         "B1 the loading mixin asks the hook rule before the naval rule's early return (existing mixin, reflection only)"),
         ("GrappleCannons.bind(level, poce, cannon, hook)" in g["Bridge"] and "!isGrappleCannon(cannon)" in can,
          "B1 bound at fire; a hook fired by anything but a grapple cannon is discarded"),
         ("catch (RuntimeException e)" in can and "e.printStackTrace();" in can and "hook.discard();" in can, "bind logs its own failure with the stack and drops the hook"),
@@ -528,6 +556,11 @@ def ba_checks(g):
 
 
 BA_MUTANTS = [
+    ("Bridge", "a naval tube takes the hook", "&& !com.yourname.radaraddon.grapple.GrappleCannons.isGrappleBlock(host);",
+     "&& !(com.yourname.radaraddon.grapple.GrappleCannons.isGrappleBlock(host) || NavalCannonIds.isNavalBlock(host));"),
+    ("Bridge", "the hook rides the naval rule again", "return NavalCannonIds.isNavalMunition(block);",
+     "return NavalCannonIds.isNavalMunition(block) || com.yourname.radaraddon.grapple.GrappleCannons.isHook(block);"),
+    ("Mixin", "mixin skips the hook rule", "if (radar$refusesHook(munition, host)) {\n\t\t\treturn true;\n\t\t}\n", ""),
     ("Breech", "wrench swaps the breech", "public InteractionResult onWrenched(BlockState state, UseOnContext context) {\n\t\treturn InteractionResult.PASS;", "public InteractionResult onWrenched(BlockState state, UseOnContext context) {\n\t\treturn super.onWrenched(state, context);"),
     ("BarrelBE", "barrel loads anything", "GrappleCannons.loadable(info.state()) && super.canLoadBlock(info)", "super.canLoadBlock(info)"),
     ("Hook", "client anchors too", "if (this.level().isClientSide() || this.anchored()) return stop;", "if (this.anchored()) return stop;"),

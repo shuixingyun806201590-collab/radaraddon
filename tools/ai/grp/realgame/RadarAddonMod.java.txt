@@ -83,6 +83,21 @@ public class RadarAddonMod {
       () -> Builder.of(com.yourname.radaraddon.grapple.GrappleHookProjectile::new, MobCategory.MISC).sized(0.6F, 0.6F).fireImmune()
             .updateInterval(1).clientTrackingRange(32).build("grapple_hook")
    );
+   // test only: a naval tube stand-in for the loading rule (GrappleTestNavalTube; review r2 item 4)
+   public static final RegistryObject<Block> TEST_NAVAL_TUBE_BLOCK = BLOCKS.register(
+      "grp_test_naval_tube", () -> new com.yourname.radaraddon.selftest.GrappleTestNavalTube(
+            Properties.of().mapColor(MapColor.METAL).strength(5.0F, 6.0F).noOcclusion())
+   );
+   public static final RegistryObject<BlockEntityType<BigCannonBlockEntity>> TEST_NAVAL_TUBE_BE = BLOCK_ENTITIES.register(
+      "grp_test_naval_tube",
+      () -> {
+         BlockEntityType<BigCannonBlockEntity>[] box = new BlockEntityType[1];
+         BlockEntityType<BigCannonBlockEntity> type = BlockEntityType.Builder.<BigCannonBlockEntity>of(
+               (pos, state) -> new BigCannonBlockEntity(box[0], pos, state), TEST_NAVAL_TUBE_BLOCK.get()).build(null);
+         box[0] = type;
+         return type;
+      }
+   );
 
    public RadarAddonMod() {
       IEventBus bus = FMLJavaModLoadingContext.get().getModEventBus();

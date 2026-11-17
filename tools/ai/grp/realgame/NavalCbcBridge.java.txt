@@ -45,12 +45,19 @@ public final class NavalCbcBridge {
 
 	public static void addHulls(MountedBigCannonContraption cannon, Level level, BlockPos anchor) {}
 
+	/** Real: NavalCannonIds.isNavalMunition - no naval munition in this jar. */
 	public static boolean isNavalMunition(@Nullable Block block) {
-		return com.yourname.radaraddon.grapple.GrappleCannons.isHook(block);
+		return false;
 	}
 
+	/** Real: NavalCannonIds.isNavalBlock - here the test's naval tube stand-in. */
 	public static boolean isNavalBlock(@Nullable Block block) {
-		return com.yourname.radaraddon.grapple.GrappleCannons.isGrappleBlock(block);
+		return block instanceof com.yourname.radaraddon.selftest.GrappleTestNavalTube;
+	}
+
+	public static boolean refusesHook(@Nullable Block munition, @Nullable Block host) {
+		return com.yourname.radaraddon.grapple.GrappleCannons.isHook(munition)
+				&& !com.yourname.radaraddon.grapple.GrappleCannons.isGrappleBlock(host);
 	}
 
 	public static boolean allowsJoin(@Nullable Block here, @Nullable Block other) {
