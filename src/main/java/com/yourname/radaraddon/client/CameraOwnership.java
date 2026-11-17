@@ -52,6 +52,7 @@ public final class CameraOwnership {
     /** A detached world camera is live: VS must not pin the camera back to the player's seat. */
     public static boolean detachedWorldCamera() {
         if (ObserverController.active()) return true;
+        if (com.yourname.radaraddon.client.vehcam.VehicleChaseCam.active()) return true;   // CAM-1 ground-vehicle third person
         if (LaserPodClientController.isActive()) return true;
         if (MissileChaseCamController.isActive()) return true;
         if (com.yourname.radaraddon.client.bombsight.NordenSightClient.isActive()) return true;
