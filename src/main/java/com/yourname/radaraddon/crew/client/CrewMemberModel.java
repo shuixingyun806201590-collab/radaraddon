@@ -2,6 +2,7 @@ package com.yourname.radaraddon.crew.client;
 
 import com.yourname.radaraddon.crew.CrewMember;
 import net.minecraft.client.model.HumanoidModel;
+import com.yourname.radaraddon.crew.CrewMoves;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
@@ -28,6 +29,131 @@ public final class CrewMemberModel extends HumanoidModel<CrewMember> {
 
     public CrewMemberModel(ModelPart root) {
         super(root);
+    }
+
+    /**
+     * CREW-P1b 3.6 poses (user 11-17: Soviet crew drill): reach up for the grab rails (hand over hand), pull up (arms down, knees
+     * tucked), kneel on the roof, sit on the hatch rim (legs in), push up out of the hatch, jump, attention (arms straight down,
+     * still), a hand on the hatch. CREW-P1c: a foot up on the track / fender with the hands going for the rails; looking down at
+     * the hands while pulling up (the body leans in: {@link CrewMemberRenderer}); the salute (right hand to the helmet's brim).
+     * Vanilla walking / looking / riding otherwise.
+     */
+    @Override
+    public void setupAnim(CrewMember m, float limbSwing, float limbSwingAmount, float age, float headYaw, float headPitch) {
+        super.setupAnim(m, limbSwing, limbSwingAmount, age, headYaw, headPitch);
+        if (m.isPassenger()) {
+            CrewPoseBlend.forget(m);
+            return;
+        }
+        poseTarget(m, limbSwingAmount, age);
+        // CREW-P1c: ease into the new pose over 4 ticks instead of snapping (state noted by the renderer this frame)
+        CrewPoseBlend b = CrewPoseBlend.of(m);
+        b.frame(m.routeAct(), age);
+        b.limbs(head, hat, rightArm, leftArm, rightLeg, leftLeg, age);
+    }
+
+    private void poseTarget(CrewMember m, float limbSwingAmount, float age) {
+        float swing = net.minecraft.util.Mth.sin(age * 0.6F) * 0.35F;
+        switch (m.routeAct()) {
+            case CrewMoves.P_REACH -> {
+                arms(-2.7F + swing, -2.7F - swing, 0.1F);
+                legs(-swing * 0.8F, swing * 0.8F);
+            }
+            case CrewMoves.P_PULL -> {
+                arms(-1.5F, -1.5F, 0.25F);
+                legs(-1.2F, -0.5F);
+                head.xRot = 0.55F;
+                hat.copyFrom(head);
+            }
+            case CrewMoves.P_STEP -> {
+                arms(-1.9F, -1.6F, 0.15F);
+                legs(-1.3F, 0.25F);
+                head.xRot = 0.35F;
+                hat.copyFrom(head);
+            }
+            case CrewMoves.P_REACH_R -> {                         // right hand up on the rail first, left still low
+                arms(-2.8F + swing * 0.3F, -1.1F, 0.1F);
+                legs(-0.7F, 0.15F);
+                head.xRot = -0.35F;
+                hat.copyFrom(head);
+            }
+            case CrewMoves.P_CROUCH -> {                          // crouched at an edge / rim (drawn lower by the renderer)
+                arms(-0.7F, -0.6F, 0.25F);
+                legs(-1.25F, -0.95F);
+                head.xRot = 0.3F;
+                hat.copyFrom(head);
+            }
+            case CrewMoves.P_HANG -> {                            // hanging by the hands from the rim, legs loose
+                arms(-3.0F, -3.0F, 0.12F);
+                legs(0.12F + swing * 0.3F, -0.1F - swing * 0.3F);
+                head.xRot = -0.25F;
+                hat.copyFrom(head);
+            }
+            case CrewMoves.P_RISE -> {                            // coming up from a knee: one foot forward, hands on the thigh
+                arms(-0.45F, -0.25F, 0.2F);
+                legs(-0.9F, 0.35F);
+            }
+            case CrewMoves.P_LAND -> {                            // deep landing, arms out for balance
+                arms(-1.0F, -1.0F, 0.6F);
+                legs(-1.4F, -1.3F);
+                head.xRot = 0.2F;
+                hat.copyFrom(head);
+            }
+            case CrewMoves.P_SALUTE -> {
+                if (limbSwingAmount < 0.05F) {
+                    arms(0F, 0F, 0.04F);
+                    rightArm.xRot = -2.35F;
+                    rightArm.yRot = -0.6F;
+                    legs(0F, 0F);
+                    head.xRot = 0F;
+                    hat.xRot = 0F;
+                }
+            }
+            case CrewMoves.P_KNEEL -> {
+                arms(-0.5F, -0.3F, 0.15F);
+                legs(-1.5F, 0.9F);
+            }
+            case CrewMoves.P_RIM_SIT -> {
+                arms(-0.25F, -0.25F, 0.7F);
+                legs(-1.45F, -1.35F);
+            }
+            case CrewMoves.P_RIM_PUSH -> {
+                arms(0.15F, 0.15F, 0.75F);
+                legs(0F, 0F);
+            }
+            case CrewMoves.P_JUMP -> {
+                arms(-2.2F, -2.0F, 0.3F);
+                legs(-0.8F, 0.5F);
+            }
+            case CrewMoves.P_ATTENTION -> {
+                if (limbSwingAmount < 0.05F) {
+                    arms(0F, 0F, 0.04F);
+                    legs(0F, 0F);
+                    head.xRot = 0F;
+                    hat.xRot = 0F;
+                }
+            }
+            case CrewMoves.P_HATCH -> {
+                arms(-2.9F, -0.4F, 0.1F);
+            }
+            default -> { }
+        }
+    }
+
+    private void arms(float right, float left, float spread) {
+        rightArm.xRot = right;
+        leftArm.xRot = left;
+        rightArm.yRot = 0F;
+        leftArm.yRot = 0F;
+        rightArm.zRot = spread;
+        leftArm.zRot = -spread;
+    }
+
+    private void legs(float right, float left) {
+        rightLeg.xRot = right;
+        leftLeg.xRot = left;
+        rightLeg.zRot = 0F;
+        leftLeg.zRot = 0F;
     }
 
     public static LayerDefinition createLayer() {

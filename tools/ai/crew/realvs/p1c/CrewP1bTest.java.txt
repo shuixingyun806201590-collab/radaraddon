@@ -1,0 +1,383 @@
+package com.yourname.radaraddon.selftest;
+
+import com.yourname.radaraddon.crew.CrewBoarding;
+import com.yourname.radaraddon.crew.CrewContent;
+import com.yourname.radaraddon.crew.CrewMember;
+import com.yourname.radaraddon.crew.CrewOrder;
+import com.yourname.radaraddon.crew.CrewOrders;
+import com.yourname.radaraddon.crew.CrewRecruit;
+import com.yourname.radaraddon.crew.CrewRoster;
+import com.yourname.radaraddon.crew.CrewRouteRun;
+import com.yourname.radaraddon.crew.CrewRoutes;
+import com.yourname.radaraddon.crew.CrewSeatBlock;
+import com.yourname.radaraddon.crew.CrewSeatEntity;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.TrapDoorBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.Half;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import org.valkyrienskies.core.api.ships.ServerShip;
+import org.valkyrienskies.core.util.datastructures.DenseBlockPosSet;
+import org.valkyrienskies.mod.common.assembly.ShipAssemblyKt;
+
+import java.io.FileWriter;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
+
+/**
+ * CREW-P1b container scenario (-Dcrew.p1b=tank): card acceptance 5 / 6. A tank-like VS hull - floor, 1-high crew compartment,
+ * glass roof (so the camera sees in) with three oak trapdoor hatches (commander's straight over his seat, gunner's next to the
+ * second hatch's landing cell, driver's over his seat), roof top 3 cells above the ground. Three crew recruited and put on the far
+ * side; "all aboard" -> they go round the hull, climb on, open their hatches, drop in, sit, the last one closes each hatch. Then
+ * "all off" -> they open, climb out, close, jump down. Per-second log, captions (CAP) for the video.
+ */
+@Mod.EventBusSubscriber(modid = "radaraddon")
+public final class CrewP1bTest {
+    private CrewP1bTest() {}
+
+    static volatile boolean stopped;
+    static long t0 = -1, seatedAt = -1, offAt = -1, outAt = -1, blockedAt = -1;
+    static BlockPos o;
+    static long shipId = -1;
+    static final List<CrewMember> crew = new ArrayList<>();
+    static final List<BlockPos> hatchesYard = new ArrayList<>();
+    static BlockPos seatYard;
+
+    static boolean on() {
+        return System.getProperty("crew.p1b") != null;
+    }
+
+    @SubscribeEvent
+    public static void onServerTick(TickEvent.ServerTickEvent e) {
+        if (!on() || stopped || e.phase != TickEvent.Phase.END) return;
+        MinecraftServer server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+        if (server == null || server.getPlayerList().getPlayers().isEmpty()) return;
+        ServerLevel level = server.overworld();
+        ServerPlayer player = server.getPlayerList().getPlayers().get(0);
+        if (t0 < 0) t0 = level.getGameTime();
+        long t = level.getGameTime() - t0;
+        try {
+            step(server, level, player, t);
+        } catch (Throwable ex) {
+            say("EXCEPTION t=" + t + ": " + ex);
+            for (StackTraceElement s : ex.getStackTrace()) say("   at " + s);
+            stopped = true;
+            server.halt(false);
+        }
+    }
+
+    static void put(ServerLevel level, DenseBlockPosSet set, int x, int y, int z, BlockState s) {
+        BlockPos p = o.offset(x, y, z);
+        level.setBlock(p, s, 2 | 16);
+        set.add(p.getX(), p.getY(), p.getZ());
+    }
+
+    /** P1c "real": camera pose (offset from o); front = standing on the ground in front of the line (the issuer, saluted). */
+    static double[] cam = {11.5, 4, 8.5, 143, 22};
+    static boolean camFly = true, front;
+    static long frontLeaveAt = -1;
+
+    static void camera(ServerPlayer p, ServerLevel level) {
+        p.getAbilities().flying = camFly;
+        p.onUpdateAbilities();
+        p.teleportTo(level, o.getX() + cam[0], o.getY() + cam[1], o.getZ() + cam[2], (float) cam[3], (float) cam[4]);
+    }
+
+    static boolean real() {
+        return "real".equals(System.getProperty("crew.p1b"));
+    }
+
+    static void overview(ServerPlayer p, ServerLevel level) {
+        cam = new double[]{10, 3.2, 10.5, 132, 10};
+        camFly = true;
+        front = false;
+        camera(p, level);
+    }
+
+    /** Stand on the ground 3.2 m in front of the line's middle, looking at it (the line is along z, in front = +x). */
+    static boolean frontView(ServerPlayer p, ServerLevel level) {
+        double sx = 0, sz = 0;
+        int n = 0;
+        for (CrewMember m : crew) {
+            CrewOrder od = CrewOrders.get(m.getUUID());
+            if (od == null || od.formN == 0) continue;
+            Vec3 a = CrewDrills_slot(level, od);
+            if (a == null) continue;
+            sx += a.x;
+            sz += a.z;
+            n++;
+        }
+        if (n == 0) return false;
+        cam = new double[]{sx / n + 3.6 - o.getX(), 0, sz / n - o.getZ(), 90, -10};
+        camFly = false;
+        front = true;
+        camera(p, level);
+        say(String.format(Locale.ROOT, "CAMERA front of the line at (%.1f, %.1f)", sx / n, sz / n));
+        return true;
+    }
+
+    static Vec3 CrewDrills_slot(ServerLevel level, CrewOrder od) {
+        try {
+            var m = com.yourname.radaraddon.crew.CrewDrills.class.getDeclaredMethod("slot", ServerLevel.class, BlockPos.class, int.class, int.class);
+            m.setAccessible(true);
+            return (Vec3) m.invoke(null, level, od.seat, od.formK, od.formN);
+        } catch (Exception ex) {
+            return null;
+        }
+    }
+
+    /** P1c: a tank-like hull - tracks / fenders (1 high) both sides, 3-high hull, 1-high turret with two iron hatches
+     *  (commander, gunner), the driver's iron hatch on the front deck, a gun barrel; one glass side wall to see the seats. */
+    static void buildReal(ServerLevel level, DenseBlockPosSet set) {
+        BlockState hull = Blocks.GREEN_CONCRETE.defaultBlockState(), track = Blocks.BLACK_CONCRETE.defaultBlockState(),
+                turret = Blocks.LIME_TERRACOTTA.defaultBlockState(), gun = Blocks.GRAY_CONCRETE.defaultBlockState(), glass = Blocks.GLASS.defaultBlockState();
+        BlockState iron = Blocks.IRON_TRAPDOOR.defaultBlockState().setValue(TrapDoorBlock.HALF, Half.TOP).setValue(TrapDoorBlock.FACING, Direction.SOUTH);
+        for (int x = 0; x <= 8; x++) {
+            put(level, set, x, 0, 0, track);
+            put(level, set, x, 0, 5, track);
+            for (int z = 1; z <= 4; z++) {
+                put(level, set, x, 0, z, hull);
+                boolean wall = x == 0 || x == 8 || z == 1 || z == 4;
+                if (wall) put(level, set, x, 1, z, z == 4 && x > 0 && x < 8 ? glass : hull);
+                boolean basket = x >= 2 && x <= 5 && z >= 2 && z <= 3;
+                if (!basket && !(x == 7 && z == 2)) put(level, set, x, 2, z, hull);
+            }
+        }
+        put(level, set, 7, 2, 2, iron);                       // driver's hatch (front deck)
+        for (int x = 2; x <= 5; x++) for (int z = 1; z <= 4; z++) {
+            boolean hatch = x == 3 && z == 2 || x == 4 && z == 3;
+            put(level, set, x, 3, z, hatch ? iron : turret);   // turret, commander / gunner hatches
+        }
+        for (int x = 6; x <= 9; x++) put(level, set, x, 3, 3, gun);
+        put(level, set, 3, 1, 2, CrewContent.SEAT_COMMANDER.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.EAST));
+        put(level, set, 4, 1, 3, CrewContent.SEAT_GUNNER.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.EAST));
+        put(level, set, 7, 1, 2, CrewContent.SEAT_DRIVER.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.EAST));
+    }
+
+    static void step(MinecraftServer server, ServerLevel level, ServerPlayer player, long t) throws Exception {
+        if (t == 20) {
+            level.setDayTime(5000);
+            level.setWeatherParameters(6000, 0, false, false);
+            player.setGameMode(GameType.CREATIVE);
+            int x = (int) Math.floor(player.getX()) + 6, z = (int) Math.floor(player.getZ()) + 6;
+            o = new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z), z);
+            DenseBlockPosSet set = new DenseBlockPosSet();
+            BlockState hull = Blocks.GREEN_CONCRETE.defaultBlockState(), glass = Blocks.GLASS.defaultBlockState();
+            String mode = System.getProperty("crew.p1b");
+            if (mode.equals("truck") || mode.equals("box")) {
+                // a truck: floor, 2-high cab (walls), glass roof, oak door in the +z side (truck) or none (box), one seat inside
+                for (int i = 0; i <= 4; i++) for (int k = 0; k <= 2; k++) {
+                    put(level, set, i, 0, k, hull);
+                    put(level, set, i, 3, k, glass);
+                    for (int y = 1; y <= 2; y++) if (i == 0 || i == 4 || k == 0 || k == 2) put(level, set, i, y, k, glass);
+                }
+                if (mode.equals("truck")) {
+                    BlockState door = Blocks.OAK_DOOR.defaultBlockState().setValue(net.minecraft.world.level.block.DoorBlock.FACING, Direction.NORTH);
+                    put(level, set, 2, 1, 2, door.setValue(net.minecraft.world.level.block.DoorBlock.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.LOWER));
+                    put(level, set, 2, 2, 2, door.setValue(net.minecraft.world.level.block.DoorBlock.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER));
+                }
+                put(level, set, 1, 1, 1, CrewContent.SEAT_DRIVER.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.EAST));
+                ServerShip made = ShipAssemblyKt.createNewShipWithBlocks(o.offset(2, 0, 1), set, level);
+                shipId = made.getId();
+                camera(player, level);
+                say("built " + mode + " at " + o.toShortString() + ", ship " + shipId);
+                cap(mode.equals("truck") ? "侧门车（VS 船）：橡木侧门关着，车里一个驾驶座" : "封闭车厢（VS 船）：没有门也没有舱盖 → 应走 P1 旧流程（直接上座）");
+                return;
+            }
+            if (real()) {
+                buildReal(level, set);
+                ServerShip made = ShipAssemblyKt.createNewShipWithBlocks(o.offset(4, 0, 2), set, level);
+                shipId = made.getId();
+                overview(player, level);
+                say("built real tank at " + o.toShortString() + ", ship " + shipId);
+                cap("CREW-P1c：仿真坦克（VS 船）：两侧履带挡泥板 1 格台阶、车体 3 格高、1 格高炮塔，炮塔顶车长/炮手两个铁活板门，前甲板驾驶员铁活板门，炮管");
+                return;
+            }
+            for (int i = 0; i <= 6; i++) for (int k = 0; k <= 3; k++) {
+                put(level, set, i, 0, k, hull);
+                put(level, set, i, 2, k, glass);
+                if (i == 0 || i == 6 || k == 0 || k == 3) put(level, set, i, 1, k, hull);
+            }
+            BlockState hatch = Blocks.OAK_TRAPDOOR.defaultBlockState().setValue(TrapDoorBlock.HALF, Half.TOP).setValue(TrapDoorBlock.FACING, Direction.SOUTH);
+            int[][] hs = {{2, 2, 1}, {3, 2, 2}, {5, 2, 2}};
+            for (int[] h : hs) put(level, set, h[0], h[1], h[2], hatch);
+            put(level, set, 2, 1, 1, CrewContent.SEAT_COMMANDER.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.EAST));
+            put(level, set, 3, 1, 1, CrewContent.SEAT_GUNNER.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.EAST));
+            put(level, set, 5, 1, 2, CrewContent.SEAT_DRIVER.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.EAST));
+            ServerShip made = ShipAssemblyKt.createNewShipWithBlocks(o.offset(3, 0, 2), set, level);
+            shipId = made.getId();
+            camera(player, level);
+            say("built tank at " + o.toShortString() + ", ship " + shipId);
+            cap("CREW-P1b：坦克车体（VS 船；车内净高 1 格，玻璃车顶便于观察）。三个木活板门舱盖：车长、炮手、驾驶员");
+        }
+        if (t > 20 && t % 20 == 0) camera(player, level);
+        if (t == 40) {
+            Object ship = null;
+            for (var s : org.valkyrienskies.mod.common.VSGameUtilsKt.getShipObjectWorld(level).getLoadedShips()) if (s.getId() == shipId) ship = s;
+            var box = ((org.valkyrienskies.core.api.ships.Ship) ship).getShipAABB();
+            for (BlockPos p : BlockPos.betweenClosed(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ())) {
+                BlockState s = level.getBlockState(p);
+                if (s.getBlock() instanceof CrewSeatBlock && seatYard == null) seatYard = p.immutable();
+                if (s.getBlock() instanceof TrapDoorBlock) hatchesYard.add(p.immutable());
+                if (s.getBlock() instanceof net.minecraft.world.level.block.DoorBlock && s.getValue(net.minecraft.world.level.block.DoorBlock.HALF) == net.minecraft.world.level.block.state.properties.DoubleBlockHalf.LOWER) hatchesYard.add(p.immutable());
+            }
+            say("seat " + seatYard + ", hatches " + hatchesYard);
+            // direct spawn (recruiting needs the player on the ground); joining with an owner puts them on the roster (P1 READD)
+            int want = System.getProperty("crew.p1b").equals("tank") || System.getProperty("crew.p1b").equals("block") || real() ? 3 : 1;
+            for (int i = 0; i < want; i++) {
+                CrewMember m = CrewContent.CREW_MEMBER.create(level);
+                m.setOwner(player.getUUID());
+                m.moveTo(o.getX() + 1.5 + 2 * i, o.getY(), o.getZ() - 5.5, 0, 0);
+                level.addFreshEntity(m);
+                crew.add(m);
+            }
+            say("recruited " + crew.size() + " on the far side");
+            cap("招募 3 名乘员，放在车的另一侧（直线会穿过车体）");
+        }
+        if (t == 70) {
+            int n = CrewBoarding.board(level, seatYard, CrewBoarding.callable(level, player, Vec3.atCenterOf(o)), player);
+            say("all aboard: " + n);
+            if (real()) cap("下令全员上车（玩家站在车前）：“К машине!” 车前列队、面向玩家、玩家靠近则敬礼 → 车长报告“列队完毕” → “По местам!” 驾驶员先、炮手、车长最后：踩履带→抓扶手引体→举手开铁舱盖→滑入→抬手关盖");
+            else cap("下令全员上车：“К машине!” 车头前列队立正 → “По местам!” 抓扶手攀上车顶 → 坐舱口边滑入入座 → 关舱盖");
+        }
+        if (real() && t == 72 && !frontView(player, level)) say("CAMERA no line yet");
+        if (real() && front && frontLeaveAt < 0 && offAt < 0 && t > 75) {
+            boolean anyInLine = false;
+            for (CrewMember m : crew) { CrewOrder od = CrewOrders.get(m.getUUID()); if (od != null && od.state == 7) anyInLine = true; }
+            if (!anyInLine) frontLeaveAt = t + 50;
+        }
+        if (real() && front && frontLeaveAt > 0 && t >= frontLeaveAt && offAt < 0) overview(player, level);
+        if (real() && offAt > 0 && !front && t == offAt + 2) overview(player, level);
+        if (real() && offAt > 0 && !front && t > offAt + 2) {
+            for (CrewMember m : crew) { CrewOrder od = CrewOrders.get(m.getUUID()); if (od != null && od.state == 8) { frontView(player, level); break; } }
+        }
+        if (t >= 70 && t % 10 == 0 && offAt < 0) log(level, t);
+        // acceptance 9: once the first crew member stands on the roof, wall its hatch over (a block on the hatch's top cell)
+        if (System.getProperty("crew.p1b").equals("block") && blockedAt < 0 && t > 70) {
+            for (CrewMember m : crew) {
+                CrewRouteRun r = CrewRoutes.get(m.getUUID());
+                if (r == null || !r.onHull()) continue;
+                for (BlockPos h : hatchesYard) {
+                    BlockPos top = h.above();
+                    if (level.getBlockState(top).isAir()) level.setBlock(top, Blocks.GLASS.defaultBlockState(), 3);
+                }
+                blockedAt = t;
+                say("BLOCKED all hatches (a glass block over each) at t=" + t + " while " + m.getStringUUID() + " is " + r);
+                cap("上车途中把三个舱盖上方都堵死（每个上面放一块玻璃）→ 应重算，再不通就直接上座或提示");
+                break;
+            }
+        }
+        if (t > 70 && seatedAt < 0 && (seated() == crew.size() || t > 70 + 1400)) {
+            seatedAt = t;
+            say(String.format(Locale.ROOT, "SEATED %d/" + crew.size() + " after %.1f s; hatches %s; health %s; timeouts in log: see latest.log", seated(), (t - 70) / 20.0, hatches(level), health()));
+            cap(String.format(Locale.ROOT, "%d/" + crew.size() + " 坐下（%.1f s）。舱盖：%s；生命：%s", seated(), (t - 70) / 20.0, hatchesCn(level), health()));
+        }
+        if (seatedAt > 0 && t == seatedAt + 60) {
+            int n = CrewBoarding.allOff(level, seatYard, player);
+            offAt = t;
+            say("all off: " + n);
+            cap("下令全员下车：撑起探身 → 坐舱口边 → 跪起 → 关舱盖 → 蹲跳下车 → 车头前列队立正");
+        }
+        if (offAt > 0 && t % 10 == 0 && outAt < 0) log(level, t);
+        if (offAt > 0 && outAt < 0 && t > offAt + 10 && (ordersLeft() == 0 || t > offAt + 1200)) {
+            outAt = t;
+            boolean inWorld = true;
+            for (CrewMember m : crew) if (Math.abs(m.getX()) >= 2.7e7 || Math.abs(m.getZ()) >= 2.7e7) inWorld = false;
+            say(String.format(Locale.ROOT, "OUT after %.1f s: orders left %d, seated %d, inWorld %b, hatches %s, health %s, positions %s",
+                    (t - offAt) / 20.0, ordersLeft(), seated(), inWorld, hatches(level), health(), positions()));
+            cap(String.format(Locale.ROOT, "全员下车（%.1f s）：都在车外世界坐标=%b；舱盖：%s；生命：%s", (t - offAt) / 20.0, inWorld, hatchesCn(level), health()));
+        }
+        if (outAt > 0 && t == outAt + 80) {
+            say("END");
+            stopped = true;
+            server.halt(false);
+        }
+    }
+
+    static void log(ServerLevel level, long t) {
+        StringBuilder sb = new StringBuilder("t=" + t);
+        for (CrewMember m : crew) {
+            CrewOrder od = CrewOrders.get(m.getUUID());
+            CrewRouteRun r = CrewRoutes.get(m.getUUID());
+            sb.append(String.format(Locale.ROOT, " | %s (%.1f,%.1f,%.1f) %s act=%d st=%s run=%s hp=%.0f ap=%s nav=%b tgt=%s", m.getStringUUID().substring(0, 4), m.getX(), m.getY(), m.getZ(),
+                    m.getVehicle() instanceof CrewSeatEntity ? "SEATED" : "", m.routeAct(), od == null ? "-" : String.valueOf(od.state), r == null ? "-" : r.toString(), m.getHealth(),
+                    od == null || od.approach == null ? "-" : String.format(Locale.ROOT, "(%.1f,%.1f)", od.approach.x, od.approach.z),
+                    m.getNavigation().isInProgress(), m.getNavigation().getTargetPos() == null ? "-" : m.getNavigation().getTargetPos().toShortString()));
+        }
+        say(sb.toString());
+    }
+
+    static int seated() {
+        int n = 0;
+        for (CrewMember m : crew) if (m.isAlive() && m.getVehicle() instanceof CrewSeatEntity) n++;
+        return n;
+    }
+
+    static int ordersLeft() {
+        int n = 0;
+        for (CrewMember m : crew) if (CrewOrders.has(m.getUUID())) n++;
+        return n;
+    }
+
+    static String hatches(ServerLevel level) {
+        StringBuilder sb = new StringBuilder();
+        for (BlockPos p : hatchesYard) {
+            BlockState s = level.getBlockState(p);
+            sb.append(s.hasProperty(BlockStateProperties.OPEN) ? (s.getValue(BlockStateProperties.OPEN) ? "OPEN " : "closed ") : "? ");
+        }
+        return sb.toString().trim();
+    }
+
+    static String hatchesCn(ServerLevel level) {
+        String h = hatches(level);
+        return h.contains("OPEN") ? "有开着的（" + h + "）" : "都关着";
+    }
+
+    static String health() {
+        StringBuilder sb = new StringBuilder();
+        for (CrewMember m : crew) sb.append(String.format(Locale.ROOT, "%.0f ", m.getHealth()));
+        return sb.toString().trim();
+    }
+
+    static String positions() {
+        StringBuilder sb = new StringBuilder();
+        for (CrewMember m : crew) sb.append(String.format(Locale.ROOT, "(%.1f,%.1f,%.1f) ", m.getX(), m.getY(), m.getZ()));
+        return sb.toString().trim();
+    }
+
+    /** P1c: the crew's reports arrive as chat; the recording client hides the HUD -> burn them in as captions too. */
+    @SubscribeEvent
+    public static void onChat(net.minecraftforge.client.event.ClientChatReceivedEvent e) {
+        if (!on()) return;
+        String m = e.getMessage().getString();
+        if (m.contains("Экипаж")) cap("【聊天】" + m);
+    }
+
+    static void cap(String s) {
+        say("CAP " + System.currentTimeMillis() + " " + s);
+    }
+
+    static void say(String s) {
+        com.yourname.radaraddon.RadarAddonMod.LOGGER.info("CREWP1B " + s);
+        try (FileWriter f = new FileWriter("crew-p1b.log", true)) {
+            f.write("CREWP1B " + s + "\n");
+        } catch (IOException ignored) {
+        }
+    }
+}

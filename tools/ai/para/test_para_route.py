@@ -22,7 +22,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 SRC = os.path.join(ROOT, "src", "main", "java", "com", "yourname", "radaraddon")
 PKG = SRC  # files below are relative to the mod package root
 REAL = ["hullwalk/ShipCells.java", "hullwalk/ShipRoute.java", "hullwalk/ShipRouteStep.java", "hullwalk/ShipEntries.java",
-        "hullwalk/ShipEntry.java", "hullwalk/HullDetour.java", "para/ParaRules.java"]
+        "hullwalk/ShipEntry.java", "hullwalk/HullDetour.java", "hullwalk/ShipRouteOptions.java", "hullwalk/HullDoors.java", "hullwalk/HullDoorKind.java", "hullwalk/HullLocks.java", "para/ParaRules.java"]
 HULL = os.path.join(HERE, "hull-ground.txt")
 
 HARNESS = r'''
@@ -81,6 +81,22 @@ public class RouteChecks {
     for (int x = 6; x <= 9; x++) s.put(x, 1, 1, 'S');
     s.put(1, 5, 1, 'S'); s.put(2, 5, 1, 'S');
     s.put(8, 1, 3, 'H');
+    return s;
+  }
+
+  /** Tank: x 0..6, z 0..3, floor y0, 1-high interior y1 (walls round it), roof y2 at height h-1; hatches (wooden trapdoors) at
+   *  (2,r,1) over the commander's seat (2,1,1), (3,r,2) over a landing cell (3,1,2) next to the gunner's seat (3,1,1), (5,r,2) over
+   *  the driver's seat (5,1,2); a seat (1,1,2) with no hatch near. h = 3: the roof top is 3 cells above the ground. */
+  static ShipCells tank(int h){
+    ShipCells s = new ShipCells();
+    int r = h - 1;
+    for (int x = 0; x <= 6; x++) for (int z = 0; z <= 3; z++) {
+      s.put(x, 0, z, '#'); s.put(x, r, z, '#');
+      for (int y = 1; y < r; y++) if (x == 0 || x == 6 || z == 0 || z == 3 || y > 1) s.put(x, y, z, '#');
+    }
+    s.put(2, r, 1, 'T'); s.put(3, r, 2, 'T'); s.put(5, r, 2, 'T');
+    if (r > 2) { s.put(2, 2, 1, ' '); s.put(3, 2, 2, ' '); s.put(5, 2, 2, ' '); }
+    s.put(2, 1, 1, 'S'); s.put(3, 1, 1, 'S'); s.put(5, 1, 2, 'S'); s.put(1, 1, 2, 'S');
     return s;
   }
 
@@ -199,6 +215,144 @@ public class RouteChecks {
     double[][] shortWay = HullDetour.around(mn, mx, m, p(-5, 4), p(14, 4));
     ok(shortWay.length == 2 && shortWay[0][1] == 5 + m, "detour: takes the shorter way round (via +z)");
 
+    // ================= CREW-P1b: crew boarding a tank like a player (card 3.1, acceptance 1, R1 / R7 / R16)
+    ShipRouteOptions CR = ShipRouteOptions.CREW, PA = ShipRouteOptions.PARA;
+    ShipCells t = tank(3);
+    List<int[]> st = ShipEntries.boardingPoints(t, 0, CR);
+    boolean n=false, so=false, e=false, w=false, onHull=false;
+    for (int[] q : st) { if (q[2] < 0) n = true; if (q[2] > 3) so = true; if (q[0] > 6) e = true; if (q[0] < 0) w = true; if (t.at(q[0], q[1] - 1, q[2]) != ' ') onHull = true; }
+    ok(n && so && e && w, "tank: stations on all four sides (" + st.size() + ")");
+    ok(!onHull, "tank: no station stands on the hull");
+    var cmd = ShipRoute.search(t, st, null, ShipRoute.seatGoal(c(2, 1, 1)), N, CR);
+    System.out.println("tank -> commander seat: " + show(cmd));
+    ok(cmd != null && cmd.get(1).action == ShipRoute.VAULT && cmd.get(1).y - cmd.get(0).y == 3, "tank: climbs 3 cells onto the roof (VAULT)");
+    ok(cmd != null && cmd.get(cmd.size() - 1).action == ShipRoute.HATCH_DOWN && cmd.get(cmd.size() - 1).opens, "tank: commander drops through the opened hatch straight into the seat (R1)");
+    var gun = ShipRoute.search(t, st, null, ShipRoute.seatGoal(c(3, 1, 1)), N, CR);
+    System.out.println("tank -> gunner seat: " + show(gun));
+    boolean viaHatch = false; if (gun != null) for (int i = 1; i < gun.size() - 1; i++) if (gun.get(i).action == ShipRoute.HATCH_DOWN && gun.get(i).x == 3 && gun.get(i).z == 2 && gun.get(i).y == 1) viaHatch = true;
+    ok(viaHatch && gun.get(gun.size() - 1).action == ShipRoute.WALK, "tank: gunner drops through the second hatch, then slides into the seat beside the landing cell (R1)");
+    var drv = ShipRoute.search(t, st, null, ShipRoute.seatGoal(c(5, 1, 2)), N, CR);
+    ok(drv != null && drv.get(drv.size() - 1).action == ShipRoute.HATCH_DOWN && drv.get(drv.size() - 1).x == 5, "tank: driver through the driver's hatch");
+    ok(ShipRoute.search(t, st, null, ShipRoute.seatGoal(c(1, 1, 2)), N, CR) == null, "tank: a seat 2+ cells from any landing cell has no route (old P1 flow)");
+    ok(ShipRoute.search(t, st, null, ShipRoute.seatGoal(c(2, 1, 1)), N, PA) == null, "tank: paratrooper options never walk the roof");
+    ShipCells tall = tank(4);
+    List<int[]> stT = ShipEntries.boardingPoints(tall, 0, CR);
+    ok(ShipRoute.search(tall, stT, null, ShipRoute.seatGoal(c(2, 1, 1)), N, CR) == null, "tank 4 cells high: no 4-cell climb");
+    // overhang over a station: no climb from under it
+    ShipCells ov = tank(3); ov.put(7, 2, 1, '#');
+    List<int[]> one = new ArrayList<>(); one.add(c(7, 0, 1));
+    ok(ShipRoute.search(ov, one, null, ShipRoute.seatGoal(c(2, 1, 1)), N, CR) == null, "tank: no climb from under an overhang (head room)");
+    // shortest (R16): multi-start equals the cheapest single start
+    double best = Double.POSITIVE_INFINITY;
+    for (int[] q : st) { List<int[]> s1 = new ArrayList<>(); s1.add(q); best = Math.min(best, ShipRoute.cost(ShipRoute.search(t, s1, null, ShipRoute.seatGoal(c(3, 1, 1)), N, CR))); }
+    ok(gun != null && Math.abs(ShipRoute.cost(gun) - best) < 1e-9, "tank: the multi-start route is the cheapest (" + ShipRoute.cost(gun) + " vs " + best + ")");
+    // leaving (R2): from the commander's seat to any station
+    List<int[]> fromSeat = new ArrayList<>(); fromSeat.add(c(2, 1, 1));
+    var out = ShipRoute.search(t, fromSeat, null, st, N, CR);
+    System.out.println("tank commander -> out: " + show(out));
+    ok(out != null && out.get(1).action == ShipRoute.HATCH_UP && out.get(1).opens, "leaving: up out of the hatch from the seat");
+    ok(out != null && out.get(out.size() - 1).action == ShipRoute.DROP && out.get(out.size() - 1).y == 0, "leaving: drops off the roof to a station");
+    ok(ShipRoute.search(tall, fromSeat, null, stT, N, CR) == null, "leaving a 4-high tank: no 4-cell drop");
+    List<int[]> fromGun = new ArrayList<>(); fromGun.add(c(3, 1, 1));
+    var outG = ShipRoute.search(t, fromGun, null, st, N, CR);
+    System.out.println("tank gunner -> out: " + show(outG));
+    boolean upHatch = false, vaultFromUnderHatch = false;
+    if (outG != null) for (int i = 1; i < outG.size(); i++) {
+      if (outG.get(i).action == ShipRoute.HATCH_UP && outG.get(i).x == 3 && outG.get(i).z == 2) upHatch = true;
+      if (outG.get(i).action == ShipRoute.VAULT && outG.get(i - 1).x == 3 && outG.get(i - 1).z == 2 && outG.get(i - 1).y == 1) vaultFromUnderHatch = true;
+    }
+    ok(upHatch && !vaultFromUnderHatch, "leaving the gunner's seat: up through the hatch, never a climb past it");
+
+    // a crew seat with a roof right above is still reachable horizontally (crew slide in), not for a standing paratrooper
+    ok(ShipRoute.search(t, st, null, ShipRoute.seatGoal(c(3, 1, 1)), N, new ShipRouteOptions(true, 3, 3, true, true)) == null, "seat under the roof needs the crew's no-headroom rule");
+    // side-door vehicle (truck): oak door in the side, one seat inside, 2-high interior; crew walk in through the door
+    ShipCells tr = new ShipCells();
+    for (int x = 0; x <= 4; x++) for (int z = 0; z <= 2; z++) { tr.put(x, 0, z, '#'); tr.put(x, 3, z, '#'); for (int y = 1; y <= 2; y++) if (x == 0 || x == 4 || z == 0 || z == 2) tr.put(x, y, z, '#'); }
+    tr.put(2, 1, 2, 'D'); tr.put(2, 2, 2, 'D'); tr.put(1, 1, 1, 'S');
+    var truck = ShipRoute.search(tr, ShipEntries.boardingPoints(tr, 0, CR), null, ShipRoute.seatGoal(c(1, 1, 1)), N, CR);
+    ok(truck != null && truck.get(1).action == ShipRoute.STEP_UP && truck.get(1).opens && truck.get(1).z == 2, "truck: steps up into the side door, opening it");
+    // a hatch over a 2-high interior: dropping 3 cells, the hatch is above the head -> still opened (forced)
+    List<int[]> onHatch = new ArrayList<>(); onHatch.add(c(2, 4, 1));
+    var deep = ShipRoute.search(tall, onHatch, null, ShipRoute.seatGoal(c(2, 1, 1)), N, CR);
+    ok(deep != null && deep.get(deep.size() - 1).action == ShipRoute.HATCH_DOWN && deep.get(deep.size() - 1).opens, "deep hatch: 3-cell drop through the hatch, opened");
+    boolean inside = false; for (int[] q : ShipEntries.boardingPoints(t, 1, CR)) if (q[0] >= 0 && q[0] <= 6 && q[2] >= 0 && q[2] <= 3) inside = true;
+    ok(!inside, "stations are never on the hull (ground level given inside the hull)");
+    // ---- door ledger (R7)
+    HullDoors dl = new HullDoors(); long dk = ShipCells.key(2, 2, 1);
+    dl.willPass("a", dk); dl.willPass("b", dk); dl.opening(dk, true);
+    ok(!dl.passed("a", dk, false), "doors: one of two passed -> stays open");
+    ok(!dl.passed("b", dk, true), "doors: last one still standing in it -> stays open");
+    dl.willPass("b", dk);
+    ok(dl.passed("b", dk, false), "doors: last one out, it was closed -> close");
+    HullDoors d2 = new HullDoors(); d2.willPass("a", dk); d2.opening(dk, false);
+    ok(!d2.passed("a", dk, false), "doors: it was open before -> left open");
+    HullDoors d3 = new HullDoors(); d3.willPass("a", dk); d3.willPass("b", dk); d3.opening(dk, true);
+    ok(!d3.passed("a", dk, false) && d3.exit("b", q -> false).contains(dk), "doors: the last pending one stops early -> close (R7)");
+    HullDoors d5 = new HullDoors(); d5.willPass("a", dk); d5.opening(dk, true);
+    ok(!d5.passed("a", dk, true), "doors: passed while standing in it -> stays open for now");
+    ok(d5.exit("a", q -> false).contains(dk), "doors: that one sits down / ends -> the door is settled and closes (R7)");
+    HullDoors d6 = new HullDoors(); d6.willPass("a", dk); d6.opening(dk, true); d6.passed("a", dk, true);
+    ok(d6.sweep(q -> true).isEmpty() && d6.sweep(q -> false).contains(dk), "doors: the sweep closes it once nobody stands in it");
+    HullDoors d4 = new HullDoors(); d4.willPass("a", dk); d4.opening(dk, true); d4.opening(dk, false);
+    ok(d4.passed("a", dk, false), "doors: the first opener's 'was closed' counts");
+
+    // ---- CREW-P1c item 1: iron hatches open for crew only (vanilla only)
+    ok(HullDoorKind.code(false, true, false, true, true) == ShipCells.TRAPDOOR && HullDoorKind.code(true, true, false, true, true) == ShipCells.DOOR, "P1c: iron trapdoor / door is a hatch / door for crew");
+    ok(HullDoorKind.code(false, true, false, true, false) == ShipCells.SOLID && HullDoorKind.code(true, true, false, true, false) == ShipCells.SOLID, "P1c: iron trapdoor / door is a wall for paratroopers");
+    ok(HullDoorKind.code(false, true, true, false, false) == ShipCells.TRAPDOOR && HullDoorKind.code(false, true, true, false, true) == ShipCells.TRAPDOOR, "P1c: wooden hatch opens for both");
+    ok(HullDoorKind.code(true, false, false, true, true) == ShipCells.SOLID && HullDoorKind.code(true, false, true, false, true) == ShipCells.SOLID, "P1c: other mods' doors stay walls (even 'wooden' / 'iron')");
+    ok(HullDoorKind.code(false, true, false, false, true) == ShipCells.SOLID, "P1c: a vanilla trapdoor neither wooden nor iron stays a wall");
+    // a 3-high hull (1-high interior) with an iron roof hatch: the crew get in through it, paratroopers find no way in
+    ShipCells ir = new ShipCells(), ip = new ShipCells();
+    for (int x = 0; x <= 4; x++) for (int z = 0; z <= 2; z++) for (int y = 0; y <= 2; y++) {
+      boolean shell = y == 0 || y == 2 || x == 0 || x == 4 || z == 0 || z == 2;
+      if (!shell) continue;
+      boolean ih = x == 2 && y == 2 && z == 1;
+      ir.put(x, y, z, ih ? HullDoorKind.code(false, true, false, true, true) : '#');
+      ip.put(x, y, z, ih ? HullDoorKind.code(false, true, false, true, false) : '#');
+    }
+    ir.put(2, 1, 1, 'S'); ip.put(2, 1, 1, 'S');
+    var ironIn = ShipRoute.search(ir, ShipEntries.boardingPoints(ir, 0, CR), null, ShipRoute.seatGoal(c(2, 1, 1)), N, CR);
+    var ironPara = ShipRoute.search(ip, ShipEntries.boardingPoints(ip, 0, PA), null, ShipRoute.seatGoal(c(2, 1, 1)), N, PA);
+    ok(ironIn != null && ironIn.get(ironIn.size() - 1).action == ShipRoute.HATCH_DOWN, "P1c: crew climb up and in through the iron hatch");
+    ok(ironPara == null, "P1c: paratroopers: the iron hatch is a wall (no way in)");
+    // ---- code review C1: what a walker holds, one at a time through a shared hatch (R3)
+    // gun = [(3,0,4), (3,3,3)V^, (3,3,2), (3,1,2)Hv+open, (3,1,1)]; the hatch (3,2,2) is over the landing cell (3,1,2)
+    long hK = ShipCells.key(3, 2, 2), landK = ShipCells.key(3, 1, 2), entryK = ShipCells.key(3, 3, 3);
+    java.util.Map<Integer, long[]> gl = HullLocks.locks(t, gun, false);
+    java.util.function.BiFunction<long[], Long, Boolean> has = (arr, k) -> { if (arr == null) return false; for (long x : arr) if (x == k) return true; return false; };
+    ok(has.apply(gl.get(1), entryK), "C1 locks: the entry (first cell on the hull) is held getting in");
+    ok(has.apply(gl.get(2), hK), "C1 locks: stepping onto the hatch already holds the hatch (nobody walks onto an open hatch)");
+    ok(has.apply(gl.get(3), hK) && has.apply(gl.get(3), landK), "C1 locks: the hatch move holds the hatch and its landing cell");
+    java.util.Set<Long> held = new java.util.HashSet<>(); for (long[] v : gl.values()) for (long x : v) held.add(x);
+    java.util.Set<Long> r2 = HullLocks.release(held, gl, 2), r3 = HullLocks.release(held, gl, 3), r4 = HullLocks.release(held, gl, 4);
+    ok(r2.contains(entryK) && !r2.contains(hK), "C1 release: on the hatch: the entry is let go, the hatch kept");
+    ok(!r3.contains(hK) && !r3.contains(landK), "C1 release: on the landing cell: hatch and landing still held (until seated / moved on)");
+    ok(r4.contains(hK) && r4.contains(landK), "C1 release: past the landing cell: all let go");
+    // a second walker for the commander's seat beside the same landing cell waits on the roof, not on the hatch
+    ShipCells sh = tank(3); sh.put(2, 2, 1, '#'); sh.put(2, 1, 1, '.'); sh.put(2, 1, 2, 'S');       // commander now beside the gunner's landing
+    var g2 = ShipRoute.search(sh, st, null, ShipRoute.seatGoal(c(3, 1, 1)), N, CR);
+    var c2 = ShipRoute.search(sh, st, null, ShipRoute.seatGoal(c(2, 1, 2)), N, CR);
+    System.out.println("shared hatch: gunner " + show(g2) + " / commander " + show(c2));
+    boolean shared = false, clash = false;
+    if (g2 != null && c2 != null) {
+      java.util.Map<Integer, long[]> lg = HullLocks.locks(sh, g2, false), lc = HullLocks.locks(sh, c2, false);
+      int hg = -1, hc = -1;
+      for (int i = 1; i < g2.size(); i++) if (g2.get(i).action == ShipRoute.HATCH_DOWN) hg = i;
+      for (int i = 1; i < c2.size(); i++) if (c2.get(i).action == ShipRoute.HATCH_DOWN) hc = i;
+      shared = hg > 0 && hc > 0 && g2.get(hg).x == c2.get(hc).x && g2.get(hg).z == c2.get(hc).z;
+      // gunner holds his hatch step (on the landing cell); the commander's step onto the hatch wants a cell of it
+      if (shared) for (long x : lc.get(hc - 1)) if (has.apply(lg.get(hg), x)) clash = true;
+    }
+    ok(shared && clash, "C1 shared hatch: the second one cannot step onto the hatch while the first is in its landing cell");
+    // leaving through a hatch: the move up holds the hatch and the cell on top of it
+    java.util.Map<Integer, long[]> ol = HullLocks.locks(t, out, true);
+    ok(has.apply(ol.get(1), ShipCells.key(2, 2, 1)) && has.apply(ol.get(1), ShipCells.key(2, 3, 1)), "C1 leaving: the hatch move up holds the hatch and the cell on top");
+    ok(!has.apply(ol.get(1), ShipCells.key(2, 1, 1)), "C1 leaving: no entry lock on the seat cell");
+    // two going out through one door never wait in the same cell: each step holds the cell it goes to
+    boolean cellsHeld = true; for (int k = 1; k < gun.size(); k++) if (!has.apply(gl.get(k), ShipCells.key(gun.get(k).x, gun.get(k).y, gun.get(k).z))) cellsHeld = false;
+    ok(cellsHeld, "C1 locks: every step holds the cell the body goes to (no two people in one cell)");
+
     // ================= rules (acceptance 11 boundaries)
     ok(ParaRules.spawnCode(16, 0) == ParaRules.SPAWN_OK, "spawn 16 ok");
     ok(ParaRules.spawnCode(17, 0) == ParaRules.SPAWN_TOO_MANY, "spawn 17 refused");
@@ -217,23 +371,43 @@ public class RouteChecks {
 
 # (name, file, old, new): each must make some check fail
 MUTATIONS = [
+    ("p1c-iron-for-everybody", "HullDoorKind.java", "return wooden || crew && iron;", "return wooden || iron;"),
+    ("p1c-iron-never", "HullDoorKind.java", "return wooden || crew && iron;", "return wooden;"),
+    ("p1c-other-mods-open", "HullDoorKind.java", "if (!vanilla) return false;", ""),
+    ("c1-no-lock-before-hatch", "HullLocks.java", "if (k + 1 < r.size() && hatchMove(r.get(k + 1).action)) for (long d : doorCells(c, b, r.get(k + 1))) s.add(d);", ""),
+    ("c1-no-cell-lock", "HullLocks.java", "            s.add(ShipCells.key(b.x, b.y, b.z));\n", ""),
+    ("c1-release-early", "HullLocks.java", "if (e.getKey() >= here)", "if (e.getKey() > here)"),
     ("door-is-wall", "ShipCells.java", "return c == SOLID || c == HALF || c == SEAT;", "return c == SOLID || c == HALF || c == SEAT || c == DOOR;"),
-    ("ladder-not-vertical", "ShipRoute.java", "relax(c, open, g, came, pos, k, gn, x, y + 1, z, CLIMB_UP, COST_CLIMB, goal);", ""),
-    ("step-two-high", "ShipRoute.java", "relax(c, open, g, came, pos, k, gn, nx, y + 1, nz, STEP_UP, COST_STEP, goal);",
-     "relax(c, open, g, came, pos, k, gn, nx, y + 1, nz, STEP_UP, COST_STEP, goal);\n                if (c.passable(x, y + 3, z) && enterable(c, nx, y + 2, nz, goal)) relax(c, open, g, came, pos, k, gn, nx, y + 2, nz, STEP_UP, COST_STEP, goal);"),
-    ("roof-walkable", "ShipRoute.java", "return c.inside(x, y, z) && c.floor(x, y - 1, z);", "return c.standable(x, y, z) && c.floor(x, y - 1, z);"),
-    ("mid-ladder-walkable", "ShipRoute.java", "return c.inside(x, y, z) && c.floor(x, y - 1, z);", "return c.inside(x, y, z);"),
+    ("ladder-not-vertical", "ShipRoute.java", "relax(c, open, g, came, pos, k, gn, x, y + 1, z, CLIMB_UP, COST_CLIMB, false, goalCells);", ""),
+    ("step-two-high", "ShipRoute.java", "for (int v = 2; v <= o.maxVault; v++)", "for (int v = 2; v <= Math.max(2, o.maxVault); v++)"),
+    ("roof-walkable", "ShipRoute.java", "&& (o.exterior || c.roofed(x, y, z));", "&& (true || c.roofed(x, y, z));"),
+    ("mid-ladder-walkable", "ShipRoute.java", "floorAt(c, o, x, y - 1, z) && (o.exterior", "(floorAt(c, o, x, y - 1, z) || c.climbable(x, y, z)) && (o.exterior"),
     ("entry-ignores-roof", "ShipCells.java", "            if (c == SOLID || c == HALF) return false;\n", ""),
     ("diagonal-moves", "ShipRoute.java", "{{1, 0}, {-1, 0}, {0, 1}, {0, -1}};", "{{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {-1, -1}, {1, -1}, {-1, 1}};"),
     ("detour-edge-midpoints", "HullDetour.java", "double[][] corner = {{x0, z0}, {x1, z0}, {x1, z1}, {x0, z1}};",
      "double[][] corner = {{(x0 + x1) / 2, z0}, {x1, (z0 + z1) / 2}, {(x0 + x1) / 2, z1}, {x0, (z0 + z1) / 2}};"),
     ("slab-walkable", "ShipCells.java", "return c == SOLID || c == HALF || c == SEAT;", "return c == SOLID || c == SEAT;"),
     ("seat-walkable", "ShipCells.java", "return c == SOLID || c == HALF || c == SEAT;", "return c == SOLID || c == HALF;"),
+    ("p1b-vault-4", "ShipRouteOptions.java", "CREW = new ShipRouteOptions(true, 3, 3, true, false);", "CREW = new ShipRouteOptions(true, 4, 3, true, false);"),
+    ("p1b-drop-4", "ShipRouteOptions.java", "CREW = new ShipRouteOptions(true, 3, 3, true, false);", "CREW = new ShipRouteOptions(true, 3, 4, true, false);"),
+    ("p1b-para-walks-roof", "ShipRouteOptions.java", "PARA = new ShipRouteOptions(false, 0, 0, false, true);", "PARA = new ShipRouteOptions(true, 0, 0, false, true);"),
+    ("p1b-crew-seat-needs-headroom", "ShipRouteOptions.java", "CREW = new ShipRouteOptions(true, 3, 3, true, false);", "CREW = new ShipRouteOptions(true, 3, 3, true, true);"),
+    ("p1b-vault-no-headroom", "ShipRoute.java", "if (clearNoHatch(c, x, z, y + 1, y + v + 1) && clearNoHatch", "if (clearNoHatch"),
+    ("p1b-vault-past-hatch", "ShipRoute.java", "if (clearNoHatch(c, x, z, y + 1, y + v + 1) &&", "if (clearNoHatch(c, x, z, y + 2, y + v + 1) &&"),
+    ("p1b-drop-through-hatch", "ShipRoute.java", "if (clearNoHatch(c, nx, nz, y - v + 1, y + 1) && enterable(c, o, nx, y - v, nz, goals))", "if (enterable(c, o, nx, y - v, nz, goals))"),
+    ("p1b-hatch-not-opened", "ShipRoute.java", "relax(c, open, g, came, pos, k, gn, x, ty, z, HATCH_DOWN, y - ty, true, goalCells);", "relax(c, open, g, came, pos, k, gn, x, ty, z, HATCH_DOWN, y - ty, false, goalCells);"),
+    ("p1b-no-hatch-up", "ShipRoute.java", "relax(c, open, g, came, pos, k, gn, x, ty, z, HATCH_UP, ty - y, true, goalCells);", ""),
+    ("p1b-door-closes-at-once", "HullDoors.java", "if (!d.pending.isEmpty() || occupied) return false;", "if (occupied) return false;"),
+    ("p1b-door-closes-open-door", "HullDoors.java", "return Boolean.TRUE.equals(d.wasClosed);", "return true;"),
+    ("p1b-exit-keeps-door-open", "HullDoors.java", "if (e.getValue().pending.isEmpty() && settle(e.getKey(), e.getValue(), occupied != null && occupied.test(e.getKey()))) close.add(e.getKey());", ""),
+    ("p1b-exit-ignores-passed-doors", "HullDoors.java", "            e.getValue().pending.remove(who);\n            // also", "            if (!e.getValue().pending.remove(who)) continue;\n            // also"),
+    ("p1b-last-opener-wins", "HullDoors.java", "if (d.wasClosed == null) d.wasClosed = wasClosed;", "d.wasClosed = wasClosed;"),
+    ("p1b-station-on-hull", "ShipEntries.java", "|| ShipRoute.floorAt(c, o, x, groundY - 1, z)) continue;", ") continue;"),
     ("no-node-budget", "ShipRoute.java", "if (++expanded > maxNodes) return null;", ""),
     ("trapdoor-not-opened", "ShipCells.java", "return a == DOOR || a == TRAPDOOR || b == DOOR || b == TRAPDOOR;", "return a == DOOR || b == DOOR;"),
     ("spawn-cap-off-by-one", "ParaRules.java", "if (n > SPAWN_MAX) return SPAWN_TOO_MANY;", "if (n > SPAWN_MAX + 1) return SPAWN_TOO_MANY;"),
     ("detour-long-way", "HullDetour.java", "return length(p, fwd, t) <= length(p, back, t) ? fwd : back;", "return fwd;"),
-    ("no-headroom-on-step", "ShipRoute.java", "if (c.passable(x, y + 2, z) && enterable(c, nx, y + 1, nz, goal))", "if (enterable(c, nx, y + 1, nz, goal))"),
+    ("no-headroom-on-step", "ShipRoute.java", "if (c.passable(x, y + 2, z) && enterable(c, o, nx, y + 1, nz, goals))", "if (enterable(c, o, nx, y + 1, nz, goals))"),
 ]
 
 

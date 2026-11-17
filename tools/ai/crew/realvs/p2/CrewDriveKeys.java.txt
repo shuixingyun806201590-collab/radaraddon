@@ -1,0 +1,32 @@
+package com.yourname.radaraddon.selftest;
+
+import net.minecraft.client.Minecraft;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+/** CREW-P2 container driver, client side: presses real key mappings while the player rides a crew seat (per ride, from 0). */
+@Mod.EventBusSubscriber(modid = "radaraddon", value = Dist.CLIENT)
+public final class CrewDriveKeys {
+    private CrewDriveKeys() {}
+
+    static int ride = -1;
+
+    @SubscribeEvent
+    public static void onClientTick(TickEvent.ClientTickEvent e) {
+        if (e.phase != TickEvent.Phase.START || !"drive".equals(System.getProperty("crew.p1b"))) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null) return;
+        boolean riding = mc.player.getVehicle() instanceof com.yourname.radaraddon.crew.CrewSeatEntity;
+        ride = riding ? ride + 1 : -1;
+        int r = ride;
+        boolean w = r >= 20 && r < 120, d = r >= 80 && r < 120, s = r >= 150 && r < 180, jump = r >= 180 && r < 200;
+        mc.options.keyUp.setDown(riding && w);
+        mc.options.keyRight.setDown(riding && d);
+        mc.options.keyDown.setDown(riding && s);
+        mc.options.keyJump.setDown(riding && jump);
+        if (riding && (r == 20 || r == 80 || r == 120 || r == 150 || r == 180 || r == 200))
+            CrewP1bTest.say("CLIENT ride tick " + r + ": keys W=" + w + " D=" + d + " S=" + s + " space=" + jump);
+    }
+}
