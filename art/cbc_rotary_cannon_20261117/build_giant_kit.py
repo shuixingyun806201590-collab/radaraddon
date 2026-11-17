@@ -46,6 +46,8 @@ def kpaint(style, w, h, p):
     name, _, var = style.partition(':')
     if name.startswith('g_case_'):
         return paint_case(name[7:], w, h)
+    if name.startswith('g_dcase_'):
+        return paint_case(name[8:], w, h, strip_pal='g_bronze_flat')
     if name not in ('g_fins', 'g_barrel', 'g_sleeve', 'g_bronze', 'g_bronze_flat'):
         return _gp(style, w, h, p)
     c, hi, lo = (R.px(x) for x in G.GPAL[name])
@@ -72,12 +74,15 @@ def kpaint(style, w, h, p):
     return im                              # g_bronze_flat: flat (segmented rails must not show per-segment edges)
 
 
-def paint_case(sides, w, h):
+def paint_case(sides, w, h, strip_pal='g_case'):
     """Receiver casing face, 16x16: flat iron plate; a raised frame strip + rivets only on the sides where the casing
     group ends (like the ammo box: interior seams stay invisible)."""
     c, hi, lo = (R.px(x) for x in G.GPAL['g_case'])
     contact = R.mix(lo, (0, 0, 0, 255), .35)
     im = Image.new('RGBA', (w, h), c)
+    if strip_pal != 'g_case':                # drive casing: same plate, bronze frame strip (tells the two casings apart)
+        c, hi, lo = (R.px(x) for x in G.GPAL[strip_pal])
+        contact = R.mix(lo, (0, 0, 0, 255), .3)
     d = ImageDraw.Draw(im)
     strip = {'T': [(0, 0, w - 1, 0, hi), (0, 1, w - 1, 1, R.mix(c, hi, .35)), (0, 2, w - 1, 2, R.mix(c, lo, .5))],
              'B': [(0, h - 1, w - 1, h - 1, contact), (0, h - 2, w - 1, h - 2, lo), (0, h - 3, w - 1, h - 3, R.mix(c, hi, .3))],
@@ -105,9 +110,11 @@ RL = 4                                    # receiver length (blocks): z cells 0.
 A = .80                                   # bolt stroke amplitude: front face z = BOLT_C + A sin(angle)
 BOLT_C = .44                              # -> -0.36 at the bottom (in battery, against the front disc), 1.24 at the top
 BOLT_LEN, ROLLER_AT = 1.40, .85
-ZD = RL                                   # drive bearing cell centre z
-GEAR = dict(n=12, pitch=.30, root=.23, tip=.34, z=(ZD - .08, ZD + .08))
-PIN = dict(n=6, pitch=.15, root=.09, tip=.21)
+DL = 2                                    # drive section length (blocks): z cells RL..RL+1, behind the loader
+GEAR = dict(n=32, pitch=1.32, root=1.22, tip=1.40, half=.08)   # two ring gears on the rotor, one in each drive layer
+PIN = dict(n=8, pitch=.33, root=.23, tip=.41)                   # power-input pinion (4:1)
+CD = GEAR['pitch'] + PIN['pitch']                               # pinion centre distance from the axis (1.65)
+SIDES = {'+x': ((2, 0), (3, 0), 0), '+y': ((0, 2), (0, 3), 90), '-x': ((-2, 0), (-3, 0), 180), '-y': ((0, -2), (0, -3), 270)}
 FEED_PITCH = G.FEED_PITCH
 RING = set(SLOTS)
 OUTSIDE = {(x, y) for x in (-2, 2) for y in (-1, 0, 1)} | {(x, y) for y in (-2, 2) for x in (-1, 0, 1)}
@@ -129,11 +136,13 @@ def rbox(m, name, x0, y0, z0, x1, y1, z1, g, style, deg, faces=None):
 
 
 # ---------------------------------------------------------------- builds (what a player placed: (type, cx, cy, z))
-def build(name, title, slots, length, clamps=(), jackets=(), inputs=('+x',), feeders=((-2, 1, 2),), trunnions=((-2, 0, 1), (2, 0, 1))):
-    blocks = [('drive_bearing', 0, 0, ZD)]
+def build(name, title, slots, length, clamps=(), jackets=(), inputs=(('+x', 0),), feeders=((-2, 1, 2),), trunnions=((-2, 0, 1), (2, 0, 1))):
+    """inputs: (side, drive layer 0/1); each power input is a 1x1x2 module sticking out of that side (gearbox + motor)."""
+    blocks = [('drive_casing', x, y, z) for x in (-1, 0, 1) for y in (-1, 0, 1) for z in range(RL, RL + DL)]
     blocks += [('receiver_casing', x, y, z) for x in (-1, 0, 1) for y in (-1, 0, 1) for z in range(RL)]
-    for side in inputs:
-        blocks.append(('power_input', *{'+x': (1, 0, ZD), '-x': (-1, 0, ZD), '+y': (0, 1, ZD), '-y': (0, -1, ZD), 'rear': (0, 0, ZD + 1)}[side]))
+    for side, layer in inputs:
+        inner, outer, _ = SIDES[side]
+        blocks += [('power_input', *inner, RL + layer), ('power_input_motor', *outer, RL + layer)]
     for i in range(1, length + 1):
         blocks.append(('clamp_spine' if i in clamps else 'spine', 0, 0, -i))
         for sl in slots:
@@ -142,27 +151,31 @@ def build(name, title, slots, length, clamps=(), jackets=(), inputs=('+x',), fee
     return dict(name=name, title=title, blocks=blocks)
 
 
-BUILDS = [build('A', '4 管 · 2 节', [(1, 0), (0, 1), (-1, 0), (0, -1)], 2, clamps={2}),
-          build('B', '8 管 · 5 节 · 重型', list(SLOTS), 5, clamps={2, 4, 5}, jackets={1, 2}, inputs=('+x', '-x', 'rear'),
-                feeders=((-2, 1, 2), (2, 1, 2))),
-          build('C', '2 管 · 6 节 · 长管', [(0, 1), (0, -1)], 6, clamps={2, 4, 6}, inputs=('rear',), feeders=((2, -1, 0),))]
+BUILDS = [build('A', '4 管 · 2 节', [(1, 0), (0, 1), (-1, 0), (0, -1)], 2, clamps={2}, inputs=(('+x', 0),)),
+          build('B', '8 管 · 5 节 · 重型', list(SLOTS), 5, clamps={2, 4, 5}, jackets={1, 2},
+                inputs=(('+x', 0), ('+x', 1), ('-x', 0), ('-x', 1), ('+y', 0), ('+y', 1)), feeders=((-2, 1, 2), (2, 1, 2))),
+          build('C', '2 管 · 6 节 · 长管', [(0, 1), (0, -1)], 6, clamps={2, 4, 6}, inputs=(('+y', 1), ('-x', 0)), feeders=((2, -1, 0),))]
 
 
 # ---------------------------------------------------------------- placement rules (what the game would check)
 def check_build(blocks):
     at = {(cx, cy, z): t for t, cx, cy, z in blocks}
     err, warn = [], []
-    if list(at.values()).count('drive_bearing') != 1 or at.get((0, 0, ZD)) != 'drive_bearing':
-        err.append('需要正好一个驱动轴承，在机匣（3×3×4）正后方中间')
+    dmiss = [(x, y, z) for x in (-1, 0, 1) for y in (-1, 0, 1) for z in range(RL, RL + DL) if at.get((x, y, z)) != 'drive_casing']
+    if dmiss:
+        err.append(f'驱动外壳没放满 3×3×2（还缺 {len(dmiss)} 块），驱动段不成型')
     missing = [(x, y, z) for x in (-1, 0, 1) for y in (-1, 0, 1) for z in range(RL) if at.get((x, y, z)) != 'receiver_casing']
     if missing:
         err.append(f'机匣外壳没放满 3×3×4（还缺 {len(missing)} 块），装弹机不成型')
     inputs = [(cx, cy, z) for (cx, cy, z), t in at.items() if t == 'power_input']
     if not inputs:
-        err.append('至少一个动力输入（贴在驱动轴承四周或正后方）')
+        err.append('至少一个动力输入（挂在驱动段侧面）')
     for cx, cy, z in inputs:
-        if not ((z == ZD and abs(cx) + abs(cy) == 1) or (cx, cy, z) == (0, 0, ZD + 1)):
-            err.append(f'动力输入 ({cx},{cy},{z}) 没贴在驱动轴承上')
+        side = next((sd for sd, (inner, outer, _) in SIDES.items() if inner == (cx, cy)), None)
+        if side is None or not RL <= z < RL + DL:
+            err.append(f'动力输入 ({cx},{cy},{z}) 要挂在驱动段某一面的正中（上下左右 × 前后两层）')
+        elif at.get((*SIDES[side][1], z)) != 'power_input_motor':
+            err.append(f'动力输入 ({cx},{cy},{z}) 外侧那一格被占了（它是 1×1×2）')
     n = 0
     while at.get((0, 0, -n - 1)) in ('spine', 'clamp_spine'):
         n += 1
@@ -193,7 +206,7 @@ def check_build(blocks):
 
 
 # ---------------------------------------------------------------- unformed casing (ammo-box style joins)
-def casing_scene(m, cells, tag='receiver_casing'):
+def casing_scene(m, cells, tag='receiver_casing', tile='g_case_'):
     cells = set(cells)
     nb = {'east': (1, 0, 0), 'west': (-1, 0, 0), 'up': (0, 1, 0), 'down': (0, -1, 0), 'south': (0, 0, 1), 'north': (0, 0, -1)}
     letter = {'top': 'T', 'bottom': 'B', 'left': 'L', 'right': 'R'}
@@ -209,7 +222,7 @@ def casing_scene(m, cells, tag='receiver_casing'):
                 continue
             sides = ''.join(sorted(letter[side] for e, side in R.FACE_SIDE[f].items()
                                    if (cx + nb[e][0], cy + nb[e][1], z + nb[e][2]) not in cells))
-            u, v, _, _ = m.atlas.tile('g_case_' + (sides or '0'), 16, 16)
+            u, v, _, _ = m.atlas.tile(tile + (sides or '0'), 16, 16)
             faces[f] = [u, v, u + 16, v + 16]
         res.append(dict(name=f'{tag}@{cx},{cy},{z}', _points=pts, faces=faces, group='visual', face_indices={f: s.core.FACES[f] for f in faces}))
     return res
@@ -228,41 +241,10 @@ def add_build(b):
     rotor = m.group('rotor', gun, origin=(0, AXG, 0))
     at = {(cx, cy, z): t for t, cx, cy, z in b['blocks']}
     meta = dict(bolts=[], pinions=[], sprockets=[], barrels=0)
-    oz = ZD - 1.0                                  # drive parts were laid out for a drive cell centred at z = 1
     for t, cx, cy, z in b['blocks']:
         k = bid(t, cx, cy, z)
-        if t == 'drive_bearing':
-            for nm, (x0, y0, x1, y1) in [('front_t', (-.46, .22, .46, .46)), ('front_b', (-.46, -.46, .46, -.22)), ('front_l', (-.46, -.22, -.22, .22)), ('front_r', (.22, -.22, .46, .22))]:
-                box(m, f'{k}:{nm}', x0, y0, oz + .5, x1, y1, oz + .58, fixed, 'g_iron')
-            for sx in (-1, 1):
-                for sy in (-1, 1):
-                    xa, xb = sorted([sx * .36, sx * .46])
-                    ya, yb = sorted([sy * .36, sy * .46])
-                    box(m, f'{k}:post_{sx}_{sy}', xa, ya, oz + .58, xb, yb, oz + 1.42, fixed, 'g_iron')
-            box(m, f'{k}:rear_plate', -.46, -.46, oz + 1.42, .46, .46, oz + 1.5, fixed, 'g_iron')
-            zprism(m, f'{k}:cap', ngon(12, .18), oz + 1.36, oz + 1.42, fixed, 'g_bronze')
-            box(m, f'{k}:lamp_base', -.10, .46, oz + 1.30, .10, .50, oz + 1.46, fixed, 'g_iron')
-            box(m, f'{k}:lamp_lens', -.06, .50, oz + 1.33, .06, .58, oz + 1.43, fixed, 'lamp')
-            lit = m.group('lamp_glow', fixed, origin=(0, AXG + .54, oz + 1.38))
-            box(m, 'lamp_lit', -.065, .495, oz + 1.325, .065, .585, oz + 1.435, lit, 'lamp_lit')
-            zprism(m, f'{k}:spine', ngon(12, SPINE), oz + .5, oz + 1.36, rotor, 'g_steel')
-            zprism(m, f'{k}:gear', ngon(16, GEAR['root']), *GEAR['z'], rotor, 'g_steel', 'g_disc')
-            teeth(m, f'{k}:gear_tooth', GEAR['n'], GEAR['root'] - .01, GEAR['tip'], 0, 0, GEAR['z'][0] + .01, GEAR['z'][1] - .01, rotor, 15)
-        elif t == 'power_input' and z == ZD:
-            deg = {(1, 0): 0, (0, 1): 90, (-1, 0): 180, (0, -1): 270}[(cx, cy)]
-            rbox(m, f'{k}:gearbox', .68, -.38, oz + .62, 1.40, .38, oz + 1.38, fixed, 'g_iron', deg)
-            rbox(m, f'{k}:output', 1.40, -.125, oz + .875, 1.5, .125, oz + 1.125, fixed, 'g_steel', deg)
-            rbox(m, f'{k}:bracket', .45, -.05, oz + 1.22, .68, .05, oz + 1.32, fixed, 'g_iron', deg)
-            pc = rot2(.45, 0, deg)
-            zprism(m, f'{k}:pinion_shaft', ngon(8, .04, *pc), GEAR['z'][1], oz + 1.36, fixed, 'g_steel')
-            pg = m.group(f'pinion_{cx}_{cy}', fixed, origin=(pc[0], AXG + pc[1], ZD))
-            zprism(m, f'{k}:pinion', ngon(12, PIN['root'], *pc), *GEAR['z'], pg, 'g_steel', 'g_disc')
-            teeth(m, f'{k}:pinion_tooth', PIN['n'], PIN['root'] - .01, PIN['tip'], *pc, GEAR['z'][0] + .01, GEAR['z'][1] - .01, pg, deg + 180)
-            meta['pinions'].append(f'pinion_{cx}_{cy}')
-        elif t == 'power_input':
-            box(m, f'{k}:gearbox', -.38, -.38, oz + 1.62, .38, .38, oz + 2.38, fixed, 'g_iron')
-            zprism(m, f'{k}:shaft', ngon(8, .06), oz + 1.5, oz + 1.62, fixed, 'g_steel')
-            box(m, f'{k}:output', -.125, -.125, oz + 2.38, .125, .125, oz + 2.5, fixed, 'g_steel')
+        if t == 'power_input':
+            power_input(m, k, cx, cy, z, fixed, meta)
         elif t in ('spine', 'clamp_spine'):
             front = at.get((0, 0, z - 1)) not in ('spine', 'clamp_spine')
             zprism(m, f'{k}:spine', ngon(12, SPINE), z - (.38 if front else .5), z + .5, rotor, 'g_steel')
@@ -312,7 +294,69 @@ def add_build(b):
         cols = sorted({(cx, cy) for t, cx, cy, z in b['blocks'] if t in ('barrel', 'jacket_barrel') and z == -1})
         meta['barrels'] = len(cols)
         receiver(m, fixed, rotor, cols, meta)
+        drive(m, fixed, rotor)
     return m, meta
+
+
+def radial_prism(m, name, deg, n, r, d0, d1, zc_, g, style, cap=None):
+    """n-gon prism along the radial direction deg (0/90/180/270) from distance d0 to d1 off the axis, centred on z = zc_."""
+    ring = [(r * math.cos(math.pi / n + 2 * math.pi * q / n), r * math.sin(math.pi / n + 2 * math.pi * q / n)) for q in range(n)]
+    sgn = 1 if deg in (0, 90) else -1
+    if deg in (0, 180):
+        return R.prism(m, name, [(AXG + a, zc_ + b) for a, b in ring], sorted([sgn * d0, sgn * d1]), 0, g, style, cap or style)
+    return R.prism(m, name, [(a, zc_ + b) for a, b in ring], sorted([AXG + sgn * d0, AXG + sgn * d1]), 1, g, style, cap or style)
+
+
+def power_input(m, k, cx, cy, z, fixed, meta):
+    """1x1x2 module on one side of a drive layer: gearbox (two cheeks with the pinion between them, open towards the ring
+    gear) in the inner cell, finned motor with a shaft end (Create shaft / FE terminal box) in the outer cell."""
+    deg = next(d for inner, outer, d in SIDES.values() if inner == (cx, cy))
+    for nm, (z0, z1) in (('cheek_front', (z - .46, z - .12)), ('cheek_rear', (z + .12, z + .46))):
+        rbox(m, f'{k}:{nm}', 1.50, -.48, z0, 2.45, .48, z1, fixed, 'g_iron', deg)
+    for nm, (y0, y1) in (('bridge_top', (.42, .48)), ('bridge_bottom', (-.48, -.42))):
+        rbox(m, f'{k}:{nm}', 1.50, y0, z - .12, 2.45, y1, z + .12, fixed, 'g_iron', deg)
+    rbox(m, f'{k}:back_wall', 2.38, -.42, z - .12, 2.45, .42, z + .12, fixed, 'g_iron', deg)
+    pc = rot2(CD, 0, deg)
+    pg = m.group(f'pinion_{cx}_{cy}_{z}', fixed, origin=(pc[0], AXG + pc[1], z))
+    zprism(m, f'{k}:pinion_shaft', ngon(8, .07, *pc), z - .46, z + .46, pg, 'g_steel')
+    zprism(m, f'{k}:pinion', ngon(16, PIN['root'], *pc), z - GEAR['half'], z + GEAR['half'], pg, 'g_steel', 'g_disc')
+    teeth(m, f'{k}:pinion_tooth', PIN['n'], PIN['root'] - .01, PIN['tip'], *pc, z - GEAR['half'] + .01, z + GEAR['half'] - .01, pg, deg + 180)
+    radial_prism(m, f'{k}:coupling', deg, 8, .18, 2.45, 2.52, z, fixed, 'g_bronze')
+    radial_prism(m, f'{k}:motor', deg, 8, .44, 2.52, 3.30, z, fixed, 'g_fins', 'g_iron')
+    radial_prism(m, f'{k}:motor_bell', deg, 8, .32, 3.30, 3.40, z, fixed, 'g_bronze')
+    rbox(m, f'{k}:shaft_end', 3.40, -.125, z - .125, 3.50, .125, z + .125, fixed, 'g_steel', deg)
+    tb = rot2(2.86, .44, deg)
+    rbox(m, f'{k}:terminal_box', 2.70, .40, z - .16, 3.02, .56, z + .16, fixed, 'g_iron', deg)
+    meta['pinions'].append(f'pinion_{cx}_{cy}_{z}')
+
+
+def drive(m, fixed, rotor):
+    """Formed 3x3x2 drive section behind the loader: open frame, rear bearing on an X brace, warning beacon; on the rotor two
+    32-tooth ring gears (one per layer, nearly the whole 3x3) on a gear carrier drum."""
+    k, z0, z1 = 'drive', RL - .5, RL + DL - .5
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            xa, xb = sorted([sx * 1.30, sx * 1.5])
+            ya, yb = sorted([sy * 1.30, sy * 1.5])
+            box(m, f'{k}@frame:post_{sx}_{sy}', xa, ya, z0, xb, yb, z1, fixed, 'g_iron')
+            zprism(m, f'{k}@frame:brace_{sx}_{sy}', rect_at(math.atan2(sy, sx), (.40 + 1.84) / 2, (1.84 - .40) / 2, .08), z1 - .10, z1, fixed, 'g_iron')
+    for ring, (za, zb) in (('front', (z0, z0 + .10)), ('mid', (RL + .45, RL + .55))):
+        for nm, (x0, y0, x1, y1) in [('t', (-1.3, 1.3, 1.3, 1.5)), ('b', (-1.3, -1.5, 1.3, -1.3)), ('l', (-1.5, -1.3, -1.3, 1.3)), ('r', (1.3, -1.3, 1.5, 1.3))]:
+            box(m, f'{k}@frame:{ring}_{nm}', x0, y0, za, x1, y1, zb, fixed, 'g_iron')
+    for nm, (x0, y0, x1, y1) in [('t', (-1.3, 1.3, 1.3, 1.5)), ('b', (-1.3, -1.5, 1.3, -1.3)), ('l', (-1.5, -1.3, -1.3, 1.3)), ('r', (1.3, -1.3, 1.5, 1.3))]:
+        box(m, f'{k}@frame:rear_{nm}', x0, y0, z1 - .10, x1, y1, z1, fixed, 'g_iron')
+    zprism(m, f'{k}@frame:rear_bearing', ngon(12, .42), z1 - .22, z1, fixed, 'g_iron')
+    zprism(m, f'{k}@frame:rear_cap', ngon(12, .28), z1, z1 + .06, fixed, 'g_bronze')
+    box(m, f'{k}@frame:beacon_base', -.14, 1.50, RL + .40, .14, 1.54, RL + .60, fixed, 'g_iron')
+    box(m, f'{k}@frame:beacon_lens', -.09, 1.54, RL + .43, .09, 1.68, RL + .57, fixed, 'lamp')
+    lit = m.group('lamp_glow', fixed, origin=(0, AXG + 1.61, RL + .5))
+    box(m, 'lamp_lit', -.095, 1.535, RL + .425, .095, 1.685, RL + .575, lit, 'lamp_lit')
+    zprism(m, f'{k}@rotor:spine', ngon(12, SPINE), z0, z1 - .22, rotor, 'g_steel')
+    zprism(m, f'{k}@rotor:carrier', ngon(16, .62), RL + GEAR['half'], RL + 1 - GEAR['half'], rotor, 'g_steel', 'g_disc')
+    for layer in range(DL):
+        zl = RL + layer
+        zprism(m, f'{k}@rotor:gear_{layer}', ngon(32, GEAR['root'], 0, 0, math.pi / 32), zl - GEAR['half'], zl + GEAR['half'], rotor, 'g_steel', 'g_disc')
+        teeth(m, f'{k}@rotor:gear_{layer}_tooth', GEAR['n'], GEAR['root'] - .01, GEAR['tip'], 0, 0, zl - GEAR['half'] + .01, zl + GEAR['half'] - .01, rotor, -180 / GEAR['n'])
 
 
 def receiver(m, fixed, rotor, cols, meta):
@@ -415,8 +459,9 @@ def validate(b, d, meta):
     worst.sort()
     rep['rotor_to_fixed_min_gap_blocks'] = [round(worst[0][0], 3), worst[0][1], worst[0][2]]
     assert worst[0][0] > .005, worst[:3]
-    rep['gear_mesh_tip_root_clearance'] = [round(.45 - GEAR['tip'] - PIN['root'], 3), round(.45 - PIN['tip'] - GEAR['root'], 3)]
-    assert min(rep['gear_mesh_tip_root_clearance']) > 0 and abs(GEAR['pitch'] + PIN['pitch'] - .45) < 1e-9
+    rep['gear_mesh'] = {'ring_gear_teeth': GEAR['n'], 'pinion_teeth': PIN['n'], 'centre_distance': CD,
+                        'tip_root_clearance': [round(CD - GEAR['tip'] - PIN['root'], 3), round(CD - PIN['tip'] - GEAR['root'], 3)]}
+    assert min(rep['gear_mesh']['tip_root_clearance']) > 0
     fire = next(a for a in d['animations'] if a['name'] == 'fire')
     s0 = {e['name']: e['_points'] for e in s.scene(d, fire, 0)}
     s1 = {e['name']: e['_points'] for e in s.scene(d, fire, fire['length'])}
@@ -433,6 +478,15 @@ def validate(b, d, meta):
                 fronts.append(float(head[:, 2].min()))
             rl = st[ename.replace(':body', ':roller')]
             roll = max(roll, abs(rl[:, 2].mean() - cam_z(ang)))   # roller stays centred in the groove
+    hits = 0
+    for t in np.linspace(0, fire['length'], 37):
+        st = {e['name']: e['_points'] / 16 for e in s.scene(d, fire, t)}
+        gear = np.array([v.mean(0) for q, v in st.items() if '@rotor:gear_' in q and '_tooth_' in q])
+        for q, v in st.items():
+            if ':pinion_tooth_' in q:
+                hits += int((np.linalg.norm(gear - v.mean(0), axis=1) < .10).sum())
+    rep['pinion_tooth_inside_ring_tooth'] = hits
+    assert hits == 0, hits
     rep['bolt_front_z_at_bottom'] = round(min(fronts), 3)
     assert abs(min(fronts) + .36) < .015, fronts[:3]
     rep['roller_off_groove_centre_max_blocks'] = round(roll, 3)
@@ -448,13 +502,13 @@ def export_blocks(b, d):
     """OBJs in each block's own cell frame (cell min corner = origin; parts may overhang).  The formed loader is in the
     3x3x4 multiblock frame (min corner = origin).  Slot meshes at the bottom slot (0,-1); other slots = turned about the axis."""
     at = {(cx, cy, z): t for t, cx, cy, z in b['blocks']}
-    picks = {'drive_bearing': (0, 0, ZD), 'power_input_side': (1, 0, ZD), 'power_input_rear': (0, 0, ZD + 1), 'spine': (0, 0, -1),
+    picks = {'power_input': (2, 0, RL), 'spine': (0, 0, -1),
              'clamp_spine': (0, 0, -2), 'spine_front': (0, 0, -5), 'barrel': (0, -1, -3), 'jacket_barrel': (0, -1, -1),
              'barrel_front': (0, -1, -5), 'feeder': (-2, 1, 2), 'trunnion': (-2, 0, 1)}
     files = {}
     for name, (cx, cy, z) in picks.items():
         prefix = bid(at[(cx, cy, z)], cx, cy, z) + ':'
-        part = R.subset(d, lambda e, p=prefix: e['name'].startswith(p) or (name == 'drive_bearing' and e['name'] == 'lamp_lit'))
+        part = R.subset(d, lambda e, p=prefix: e['name'].startswith(p))
         part['animations'] = []
         R.obj(R.translated(part, [-(cx - .5), -(AXG + cy - .5), -(z - .5)]), f'kit_{name}', 'giant_rotary_cannon_kit')
         files[name] = f'kit_{name}.obj'
@@ -466,17 +520,24 @@ def export_blocks(b, d):
         part['animations'] = []
         R.obj(R.translated(part, mb), f'kit_{name}', 'giant_rotary_cannon_kit')
         files[name] = f'kit_{name}.obj (3x3x4 multiblock frame)'
+    for name, keep in [('drive_formed_frame', lambda e: e['name'].startswith('drive@frame') or e['name'] == 'lamp_lit'),
+                       ('drive_formed_rotor', lambda e: e['name'].startswith('drive@rotor'))]:
+        part = R.subset(d, keep)
+        part['animations'] = []
+        R.obj(R.translated(part, [1.5, -(AXG - 1.5), -(RL - .5)]), f'kit_{name}', 'giant_rotary_cannon_kit')
+        files[name] = f'kit_{name}.obj (3x3x2 multiblock frame)'
+    files['power_input'] += ' (1x1x2: inner cell frame, the motor overhangs into the outer cell)'
     return files
 
 
-def export_casing_textures(m):
+def export_casing_textures(m, tile='g_case_', folder='rotary_giant_casing'):
     """The 16 casing face textures (frame strip on the exposed sides T/B/L/R), for an ammo-box style multipart."""
-    root = OUT / 'game_json/textures/block/rotary_giant_casing'
+    root = OUT / f'game_json/textures/block/{folder}'
     root.mkdir(parents=True, exist_ok=True)
     names = []
     for mask in range(16):
         sides = ''.join(sd for i, sd in enumerate('BLRT') if mask >> i & 1) or '0'
-        u, v, _, _ = m.atlas.tile('g_case_' + sides, 16, 16)
+        u, v, _, _ = m.atlas.tile(tile + sides, 16, 16)
         m.atlas.image.crop((u, v, u + 16, v + 16)).save(root / f'case_{sides.lower()}.png')
         names.append(f'case_{sides.lower()}.png')
     return names
@@ -484,16 +545,18 @@ def export_casing_textures(m):
 
 # ---------------------------------------------------------------- previews
 def stand(m):
-    return [G.placeholder(m, (-1.5, 0, -.5), (1.5, AXG - 1.5, ZD + .5), 'stand_placeholder')]
+    return [G.placeholder(m, (-1.5, 0, -.5), (1.5, AXG - 1.5, RL + DL - .5), 'stand_placeholder')]
 
 
-def kit_sheet(m, d, b):
+def kit_sheet(m, d, b, full=None):
     tex = m.atlas.image
     at = {(cx, cy, z): t for t, cx, cy, z in b['blocks']}
     sub = lambda cell: R.subset(d, lambda e, p=bid(at[cell], *cell) + ':': e['name'].startswith(p))
     loader = R.subset(d, lambda e: e['name'].startswith(('receiver@', 'bolt@')))
-    panels = [(sub((0, 0, ZD)), [], '驱动轴承', '机匣正后方中间；外露齿轮 + 警示灯'),
-              (sub((1, 0, ZD)), [], '动力输入', '贴驱动轴承四周或正后方'),
+    drive_ = R.subset(d, lambda e: e['name'].startswith('drive@') or e['name'] == 'lamp_lit')
+    panels = [(None, casing_scene(m, [(0, 0, RL)], 'drive_casing', 'g_dcase_'), '驱动外壳（单块）', '放满 3×3×2 = 18 块成型（青铜框）'),
+              (drive_, [], '驱动段（成型后）', '两圈 32 齿大齿圈外露 + 后轴承 + 警示灯'),
+              (sub((2, 0, RL)), [], '动力输入（1×1×2）', '齿轮箱 + 大电机，挂驱动段侧面'),
               (None, casing_scene(m, [(0, 0, 0)]), '机匣外壳（单块）', '放满 3×3×4 = 36 块成型'),
               (loader, [], '装弹机（成型后）', '3×3×4：开窗钢框 + 波形凸轮槽 + 长闭锁机'),
               (sub((0, 0, -1)), [], '主轴', '中心一列，一格一节'),
@@ -501,12 +564,13 @@ def kit_sheet(m, d, b):
               (sub((0, -1, -3)), [], '炮管', '8 个槽位，放几列就是几管'),
               (sub((0, -1, -1)), [], '散热套炮管', '同上，带散热鳍片'),
               (sub((-2, 1, 2)), [], '供弹器', '贴机匣外侧任意一面、任意一层'),
-              (sub((-2, 0, 1)), [], '耳轴座', '贴机匣外侧，以后接炮座')]
-    sheet = Image.new('RGB', (1800, 2 * 440))
+              (sub((-2, 0, 1)), [], '耳轴座', '贴机匣外侧，以后接炮座'),
+              (R.only(full, ('giant_ammo',)), [], '大口径专用弹', '弹壳 0.30 × 0.72；同款弹药箱 2×2 大出弹口供弹')]
+    sheet = Image.new('RGB', (6 * 360, 2 * 440))
     empty = {'elements': [], 'outliner': [], 'animations': [], 'textures': d['textures']}
     for i, (part, extra, title, sub_) in enumerate(panels):
         im = R.render(part if part is not None else empty, tex, [1, .7, -1.1], (360, 360), extra=extra)
-        sheet.paste(R.caption(im, title, sub_), ((i % 5) * 360, (i // 5) * 440))
+        sheet.paste(R.caption(im, title, sub_), ((i % 6) * 360, (i // 6) * 440))
     sheet.save(OUT / 'kit_blocks.png')
 
 
@@ -514,11 +578,13 @@ def build_steps(m, d, b):
     tex = m.atlas.image
     cells = [(x, y, z) for x in (-1, 0, 1) for y in (-1, 0, 1) for z in range(RL)]
     casing = casing_scene(m, cells)
-    allp = np.concatenate([e['_points'] for e in s.scene(d)] + [e['_points'] for e in casing])
-    pick = lambda types: R.subset(d, lambda e, ty=types: e['name'].split('@')[0] in ty or e['name'] == 'lamp_lit')
-    steps = [('① 驱动轴承 + 动力输入', pick(('drive_bearing', 'power_input')), []),
-             ('② 前面放满 3×3×4 机匣外壳（36 块）', pick(('drive_bearing', 'power_input')), casing),
-             ('③ 成型成装弹机；中心放主轴、周围放炮管', pick(('drive_bearing', 'power_input', 'receiver', 'bolt', 'spine', 'clamp_spine', 'barrel', 'jacket_barrel')), []),
+    dcasing = casing_scene(m, [(x, y, z) for x in (-1, 0, 1) for y in (-1, 0, 1) for z in range(RL, RL + DL)], 'drive_casing', 'g_dcase_')
+    allp = np.concatenate([e['_points'] for e in s.scene(d)] + [e['_points'] for e in casing + dcasing])
+    pick = lambda types: R.subset(d, lambda e, ty=types: e['name'].split('@')[0] in ty or (e['name'] == 'lamp_lit' and 'drive' in ty))
+    empty = {'elements': [], 'outliner': [], 'animations': [], 'textures': d['textures']}
+    steps = [('① 放满 3×3×2 驱动外壳 + 3×3×4 机匣外壳', empty, dcasing + casing),
+             ('② 成型：驱动段（大齿圈）+ 装弹机', pick(('drive', 'receiver', 'bolt')), []),
+             ('③ 侧面挂动力输入；放主轴和炮管', pick(('drive', 'receiver', 'bolt', 'power_input', 'spine', 'clamp_spine', 'barrel', 'jacket_barrel')), []),
              ('④ 外侧装供弹器、耳轴座，组装后转起来', d, [])]
     row = Image.new('RGB', (4 * 520, 520))
     for i, (title, part, extra) in enumerate(steps):
@@ -548,9 +614,11 @@ def previews(models, quick):
     sheet.save(OUT / 'builds_compared.png')
     b, m, d, meta, full = models[1]
     tex = m.atlas.image
-    R.caption(R.render(d, tex, [-.9, .75, .9], (1200, 820), extra=stand(m)), '后上方：驱动层与装弹机',
-              '驱动轴承里的齿轮由两侧动力输入的小齿轮带（2:1），正后方也接了一个；供弹器在装弹机两侧上方').save(OUT / 'build_B_rear.png')
-    kit_sheet(m, d, b)
+    R.caption(R.render(d, tex, [-.9, .75, .9], (1200, 820), extra=stand(m)), '后上方：驱动段与动力输入',
+              '两圈 32 齿大齿圈外露；6 个动力输入（左右上 × 前后两层），每个是齿轮箱 + 大电机，8 齿小齿轮咬齿圈（4:1）').save(OUT / 'build_B_rear.png')
+    R.caption(R.render(R.subset(d, lambda e: e['name'].startswith(('drive@', 'power_input@')) or e['name'] == 'lamp_lit'), tex, [.8, .55, .9], (1200, 820)),
+              '驱动段特写（成型后 + 动力输入）', '开放钢框里前后两圈大齿圈装在同一个齿轮架上；侧面挂的动力输入：齿轮箱两片侧板夹着小齿轮，外面是带散热鳍片的电机').save(OUT / 'drive_detail.png')
+    kit_sheet(m, d, b, full)
     build_steps(models[0][1], models[0][2], models[0][0])
     b, m, d, meta, full = models[0]
     tex = m.atlas.image
@@ -576,7 +644,7 @@ def previews(models, quick):
 
 
 def main():
-    keep = {'README_CN.md', 'rejected_v1_scaled_up.png', 'v2_prefab_reference.png', 'v3_kit_receiver_3x3x1.png'}
+    keep = {'README_CN.md', 'rejected_v1_scaled_up.png', 'v2_prefab_reference.png', 'v3_kit_receiver_3x3x1.png', 'v4_drive_1x1.png'}
     if OUT.exists():
         for p in OUT.iterdir():
             if p.name not in keep:
@@ -596,7 +664,7 @@ def main():
         models.append((b, m, d, meta, full))
         if b['name'] == 'B':
             casing_scene(m, [(x, y, z) for x in (-1, 0, 1) for y in (-1, 0, 1) for z in range(RL)])   # casing tiles into the atlas
-            case_tex = export_casing_textures(m)
+            case_tex = export_casing_textures(m) + export_casing_textures(m, 'g_dcase_', 'rotary_giant_drive_casing')
             n_port = G.export_port_big_json(m)
             files = export_blocks(b, d)
             for root, name in [('giant_ammo', 'giant_ammo_item'), ('belt_link', 'giant_belt_link')]:
@@ -609,13 +677,18 @@ def main():
     hh['heat_hot'].save(OUT / 'giant_rotary_cannon_kit_heat_hot.png')
     R.mask(m.atlas, ('lamp_lit',)).save(OUT / 'giant_rotary_cannon_kit_emissive.png')
     bad = build('X', '错误示例', [(1, 0), (0, -1)], 2, inputs=())
-    bad['blocks'] = [x for x in bad['blocks'] if x[:4] != ('receiver_casing', 0, 1, 3)] + [('barrel', 1, 1, -2), ('barrel', 0, -1, -4)]
+    bad['blocks'] = [x for x in bad['blocks'] if x[:4] not in (('receiver_casing', 0, 1, 3), ('drive_casing', 1, 1, RL))] + [('barrel', 1, 1, -2), ('barrel', 0, -1, -4)]
     errs, warns = check_build(bad['blocks'])
     (OUT / 'kit_rules.json').write_text(json.dumps({
-        'status': 'ART + PLACEMENT RULES ONLY (ROT-2a round 4). Nothing is registered in the game yet.',
-        'grid': 'gun-local, forward -Z, one cell = one block; rotor axis through cell column (0,0); z 4 = drive, z 0..3 = loader, z -1..-n = barrels',
-        'blocks': {'drive_bearing': 'centre cell right behind the loader (z 4); fixed housing + rotating 12-tooth gear; jam lamp',
-                   'power_input': 'any of the drive bearing\'s 4 sides (6-tooth pinion, 2:1) or straight behind it; output face outward; 1..5',
+        'status': 'ART + PLACEMENT RULES ONLY (ROT-2a round 5). Nothing is registered in the game yet.',
+        'grid': 'gun-local, forward -Z, one cell = one block; rotor axis through cell column (0,0); z 4..5 = drive section, z 0..3 = loader, z -1..-n = barrels',
+        'blocks': {'drive_casing': f'18 of them fill the 3x3x2 drive section right behind the loader (z {RL}..{RL + DL - 1}); unformed: ammo-box style joins '
+                                   'with a bronze frame strip (textures in game_json/textures/block/rotary_giant_drive_casing)',
+                   'drive (formed)': f'open frame + X brace + rear bearing + warning beacon; on the rotor two {GEAR["n"]}-tooth ring gears '
+                                     f'(pitch r {GEAR["pitch"]}, tip {GEAR["tip"]}) on one carrier drum, one per drive layer',
+                   'power_input': f'1x1x2 module sticking out of the middle of any side of either drive layer (4 sides x 2 layers = 8 places): '
+                                  f'gearbox with a {PIN["n"]}-tooth pinion ({GEAR["n"] // PIN["n"]}:1) meshing that layer\'s ring gear, finned motor, '
+                                  'shaft end outward (Create shaft or FE); 1..8',
                    'receiver_casing': '36 of them fill the 3x3x4 loader (z 0..3); unformed they join like the ammo box (frame strip only on the '
                                       'group\'s exposed edges, 16 face textures in game_json/textures/block/rotary_giant_casing); formed they show the loader',
                    'loader (formed)': 'open frame (posts, front / middle rings, rear plate), wavy cam groove (two bronze rails, r 1.15..1.30), '
@@ -628,8 +701,8 @@ def main():
         'slots_deg': {f'{q[0]},{q[1]}': v for q, v in SLOTS.items()},
         'auto_by_neighbours': {'muzzle_ring': 'barrel with no barrel in front', 'sleeve': 'every barrel at its rear joint',
                                'spine_nut': 'spine with no spine in front', 'bolts': 'one per barrel column, drawn by the formed loader'},
-        'rules': ['exactly one drive bearing, centre, right behind the loader', 'the 3x3x4 loader must be completely filled with casings',
-                  '>= 1 power input touching the drive bearing', 'each barrel column starts right in front of the loader, is continuous and '
+        'rules': ['the 3x3x2 drive section right behind the loader must be completely filled with drive casings',
+                  'the 3x3x4 loader must be completely filled with casings', '>= 1 power input (1x1x2) in the middle of a drive-section side', 'each barrel column starts right in front of the loader, is continuous and '
                   'not longer than the spine', '>= 2 barrel columns', '>= 1 feeder touching the loader from outside',
                   'warning: 4 layers in a row without a clamp spine'],
         'exported': files, 'casing_textures': case_tex, 'slot_rule': 'slot meshes at the bottom slot (0,-1); slot k = that mesh turned about the axis',

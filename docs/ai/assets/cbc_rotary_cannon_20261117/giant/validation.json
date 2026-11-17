@@ -1,71 +1,89 @@
 [
   {
     "build": "A",
-    "blocks": 51,
+    "blocks": 69,
     "rule_errors": [],
     "rule_warnings": [],
     "rotor_to_fixed_min_gap_blocks": [
-      0.02,
-      "drive_bearing@0,0,4:front_l",
-      3.58
+      0.06,
+      "receiver@frame:rear_b",
+      3.42
     ],
-    "gear_mesh_tip_root_clearance": [
-      0.02,
-      0.01
-    ],
+    "gear_mesh": {
+      "ring_gear_teeth": 32,
+      "pinion_teeth": 8,
+      "centre_distance": 1.6500000000000001,
+      "tip_root_clearance": [
+        0.02,
+        0.02
+      ]
+    },
+    "pinion_tooth_inside_ring_tooth": 0,
     "bolt_front_z_at_bottom": -0.36,
     "roller_off_groove_centre_max_blocks": 0.002,
     "size_blocks": [
-      4.45,
-      3.0,
-      7.0
+      5.95,
+      3.18,
+      8.06
     ],
-    "parts": 219
+    "parts": 294
   },
   {
     "build": "B",
-    "blocks": 89,
+    "blocks": 115,
     "rule_errors": [],
     "rule_warnings": [],
     "rotor_to_fixed_min_gap_blocks": [
-      0.02,
-      "drive_bearing@0,0,4:front_l",
-      3.58
+      0.06,
+      "receiver@frame:rear_b",
+      3.42
     ],
-    "gear_mesh_tip_root_clearance": [
-      0.02,
-      0.01
-    ],
+    "gear_mesh": {
+      "ring_gear_teeth": 32,
+      "pinion_teeth": 8,
+      "centre_distance": 1.6500000000000001,
+      "tip_root_clearance": [
+        0.02,
+        0.02
+      ]
+    },
+    "pinion_tooth_inside_ring_tooth": 0,
     "bolt_front_z_at_bottom": -0.36,
     "roller_off_groove_centre_max_blocks": 0.002,
     "size_blocks": [
-      4.9,
-      3.0,
-      11.0
+      7.0,
+      5.0,
+      11.06
     ],
-    "parts": 347
+    "parts": 508
   },
   {
     "build": "C",
-    "blocks": 59,
+    "blocks": 79,
     "rule_errors": [],
     "rule_warnings": [],
     "rotor_to_fixed_min_gap_blocks": [
-      0.02,
-      "drive_bearing@0,0,4:front_l",
-      3.58
+      0.06,
+      "receiver@frame:rear_b",
+      3.42
     ],
-    "gear_mesh_tip_root_clearance": [
-      0.02,
-      0.01
-    ],
+    "gear_mesh": {
+      "ring_gear_teeth": 32,
+      "pinion_teeth": 8,
+      "centre_distance": 1.6500000000000001,
+      "tip_root_clearance": [
+        0.02,
+        0.02
+      ]
+    },
+    "pinion_tooth_inside_ring_tooth": 0,
     "bolt_front_z_at_bottom": -0.36,
     "roller_off_groove_centre_max_blocks": 0.001,
     "size_blocks": [
-      4.45,
-      3.0,
-      12.0
+      5.95,
+      5.0,
+      12.06
     ],
-    "parts": 217
+    "parts": 320
   }
 ]

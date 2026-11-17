@@ -1,9 +1,10 @@
 {
-  "status": "ART + PLACEMENT RULES ONLY (ROT-2a round 4). Nothing is registered in the game yet.",
-  "grid": "gun-local, forward -Z, one cell = one block; rotor axis through cell column (0,0); z 4 = drive, z 0..3 = loader, z -1..-n = barrels",
+  "status": "ART + PLACEMENT RULES ONLY (ROT-2a round 5). Nothing is registered in the game yet.",
+  "grid": "gun-local, forward -Z, one cell = one block; rotor axis through cell column (0,0); z 4..5 = drive section, z 0..3 = loader, z -1..-n = barrels",
   "blocks": {
-    "drive_bearing": "centre cell right behind the loader (z 4); fixed housing + rotating 12-tooth gear; jam lamp",
-    "power_input": "any of the drive bearing's 4 sides (6-tooth pinion, 2:1) or straight behind it; output face outward; 1..5",
+    "drive_casing": "18 of them fill the 3x3x2 drive section right behind the loader (z 4..5); unformed: ammo-box style joins with a bronze frame strip (textures in game_json/textures/block/rotary_giant_drive_casing)",
+    "drive (formed)": "open frame + X brace + rear bearing + warning beacon; on the rotor two 32-tooth ring gears (pitch r 1.32, tip 1.4) on one carrier drum, one per drive layer",
+    "power_input": "1x1x2 module sticking out of the middle of any side of either drive layer (4 sides x 2 layers = 8 places): gearbox with a 8-tooth pinion (4:1) meshing that layer's ring gear, finned motor, shaft end outward (Create shaft or FE); 1..8",
     "receiver_casing": "36 of them fill the 3x3x4 loader (z 0..3); unformed they join like the ammo box (frame strip only on the group's exposed edges, 16 face textures in game_json/textures/block/rotary_giant_casing); formed they show the loader",
     "loader (formed)": "open frame (posts, front / middle rings, rear plate), wavy cam groove (two bronze rails, r 1.15..1.30), case trough; rotating cage (front / rear discs, 8 tie rods, spine) and one bolt per barrel column, bolt 1.4 long, stroke 1.6, forward (in battery) at the bottom firing position",
     "spine / clamp_spine": "centre column in front of the loader, one per layer; clamp disc r 1.08 holds every barrel of that layer",
@@ -28,18 +29,16 @@
     "bolts": "one per barrel column, drawn by the formed loader"
   },
   "rules": [
-    "exactly one drive bearing, centre, right behind the loader",
+    "the 3x3x2 drive section right behind the loader must be completely filled with drive casings",
     "the 3x3x4 loader must be completely filled with casings",
-    ">= 1 power input touching the drive bearing",
+    ">= 1 power input (1x1x2) in the middle of a drive-section side",
     "each barrel column starts right in front of the loader, is continuous and not longer than the spine",
     ">= 2 barrel columns",
     ">= 1 feeder touching the loader from outside",
     "warning: 4 layers in a row without a clamp spine"
   ],
   "exported": {
-    "drive_bearing": "kit_drive_bearing.obj",
-    "power_input_side": "kit_power_input_side.obj",
-    "power_input_rear": "kit_power_input_rear.obj",
+    "power_input": "kit_power_input.obj (1x1x2: inner cell frame, the motor overhangs into the outer cell)",
     "spine": "kit_spine.obj",
     "clamp_spine": "kit_clamp_spine.obj",
     "spine_front": "kit_spine_front.obj",
@@ -50,9 +49,27 @@
     "trunnion": "kit_trunnion.obj",
     "receiver_formed_frame": "kit_receiver_formed_frame.obj (3x3x4 multiblock frame)",
     "receiver_formed_cage": "kit_receiver_formed_cage.obj (3x3x4 multiblock frame)",
-    "receiver_bolt": "kit_receiver_bolt.obj (3x3x4 multiblock frame)"
+    "receiver_bolt": "kit_receiver_bolt.obj (3x3x4 multiblock frame)",
+    "drive_formed_frame": "kit_drive_formed_frame.obj (3x3x2 multiblock frame)",
+    "drive_formed_rotor": "kit_drive_formed_rotor.obj (3x3x2 multiblock frame)"
   },
   "casing_textures": [
+    "case_0.png",
+    "case_b.png",
+    "case_l.png",
+    "case_bl.png",
+    "case_r.png",
+    "case_br.png",
+    "case_lr.png",
+    "case_blr.png",
+    "case_t.png",
+    "case_bt.png",
+    "case_lt.png",
+    "case_blt.png",
+    "case_rt.png",
+    "case_brt.png",
+    "case_lrt.png",
+    "case_blrt.png",
     "case_0.png",
     "case_b.png",
     "case_l.png",
@@ -73,8 +90,9 @@
   "slot_rule": "slot meshes at the bottom slot (0,-1); slot k = that mesh turned about the axis",
   "example_invalid_build_messages": {
     "errors": [
+      "驱动外壳没放满 3×3×2（还缺 1 块），驱动段不成型",
       "机匣外壳没放满 3×3×4（还缺 1 块），装弹机不成型",
-      "至少一个动力输入（贴在驱动轴承四周或正后方）",
+      "至少一个动力输入（挂在驱动段侧面）",
       "炮管 (1,1) 第 2 节和后面不连续",
       "炮管 (0,-1) 第 4 节超出主轴（主轴只有 2 节）",
       "炮管 (0,-1) 第 4 节和后面不连续"
@@ -86,17 +104,17 @@
     {
       "name": "A",
       "title": "4 管 · 2 节",
-      "blocks": 51
+      "blocks": 69
     },
     {
       "name": "B",
       "title": "8 管 · 5 节 · 重型",
-      "blocks": 89
+      "blocks": 115
     },
     {
       "name": "C",
       "title": "2 管 · 6 节 · 长管",
-      "blocks": 59
+      "blocks": 79
     }
   ]
 }
