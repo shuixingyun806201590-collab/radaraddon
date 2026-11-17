@@ -65,6 +65,31 @@ public final class CrewRules {
     /** Same bound as CampaignIntel.inWorld (package-private there): beyond it a point is a shipyard point. */
     public static final double WORLD_LIMIT = 2.7e7;
 
+    // ---- CREW-P1b (card 3.2): boarding / leaving along a hull route
+    /** No progress for this long (not counting waiting in a queue) = stuck (R10). */
+    public static final long STUCK_TICKS = 40;
+    /** Re-plans allowed before falling back (direct board within reach, or give up / land at the dismount point). */
+    public static final int MAX_REPLANS = 1;
+    /** Seat reservation renewal while an order makes progress (R6). */
+    public static final long RESERVE_RENEW_TICKS = 200;
+    /** A vehicle tilted more than this (degrees between its up and the world's up) is not walked (R11). */
+    public static final double ROUTE_MAX_TILT_DEG = 15;
+    /** A drop whose world height is above this is a scripted descent instead (vanilla: no fall damage up to 3 blocks, R12). */
+    public static final double DROP_MAX_WORLD = 3.0;
+    /** Scripted climb / hatch moves: ticks per cell of height. */
+    public static final int SCRIPT_TICKS_PER_CELL = 5;
+
+    /** R15: crew boarding only takes the three crew seat blocks (never troop seats or anything else). */
+    public static boolean crewSeatBlock(String blockId) {
+        return "radaraddon:crew_seat_driver".equals(blockId) || "radaraddon:crew_seat_gunner".equals(blockId)
+                || "radaraddon:crew_seat_commander".equals(blockId);
+    }
+
+    /** R6: renew the seat reservation now. */
+    public static boolean renewDue(long now, long lastRenew) {
+        return now - lastRenew >= RESERVE_RENEW_TICKS;
+    }
+
     /** Damage a seated crew member ignores (vanilla damage type paths); everything else, genericKill included, goes through. */
     private static final String[] SEATED_IMMUNE = {"in_wall", "cramming", "fall", "fly_into_wall"};
 

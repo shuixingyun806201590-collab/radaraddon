@@ -36,6 +36,13 @@ public class CrewChecks {
                               boolean ownerOk, boolean onShip, boolean loaded, boolean alive, boolean found, boolean free){
     return new CrewBoardIn(now, since, horiz, h, toSeat, speed, mine, ownerOk, onShip, loaded, alive, found, free);
   }
+  /** P1b: now, speed, lastProgress, queued, replans, routeReady, onHull, atGoal, mine, seatFree; seat 5 m away, approach found */
+  static CrewBoardIn rt(long now, double speed, long lastProgress, boolean queued, int replans, boolean ready, boolean onHull, boolean atGoal, boolean mine, boolean free){
+    return new CrewBoardIn(now, 900, 9, 0, 5, speed, mine, true, false, true, true, true, free, lastProgress, queued, replans, ready, onHull, atGoal);
+  }
+  static CrewBoardIn rtFar(long now, double speed, long lastProgress, boolean queued, int replans){
+    return new CrewBoardIn(now, 900, 9, 0, 30, speed, true, true, false, true, true, true, true, lastProgress, queued, replans, false, false, false);
+  }
   static CrewBoardIn walk(long now, double horiz, double toSeat){ return in(now, 0, horiz, 0, toSeat, 0, true, true, false, true, true, true, true); }
 
   public static void main(String[] a){
@@ -251,6 +258,40 @@ public class CrewChecks {
     r = CrewSeatCheck.check(CrewSeatCheck.ABSENT, fell, ref, CrewRules.relocateThreshold(9, 16), 0);
     ok(r.action() == CrewSeatCheck.MOVE, "fallen hull, reach = speed x time since the block left -> found");
 
+    // ---------------- CREW-P1b: hull routes (card 3.2, R2 / R3 / R6 / R10 / R15)
+    // r(state inputs): now 1000, since 900, lastProgress, queued, replans, routeReady, onHull, atGoal
+    ok(CrewBoardState.step(CrewBoardState.WALK, rt(1000, 0, 1000, false, 0, true, false, false, true, true)).state() == CrewBoardState.ROUTE
+       && CrewBoardState.step(CrewBoardState.WALK, rt(1000, 0, 1000, false, 0, true, false, false, true, true)).action() == CrewBoardState.A_START_ROUTE, "P1b: route ready -> ROUTE");
+    ok(CrewBoardState.step(CrewBoardState.WALK, rt(1000, 3, 1000, false, 0, true, false, false, true, true)).action() == CrewBoardState.A_WAIT, "P1b: route ready but vehicle moving -> wait");
+    ok(CrewBoardState.step(CrewBoardState.WALK, rt(1000, 0, 960, false, 0, false, false, false, true, true)).action() == CrewBoardState.A_REPLAN, "P1b: WALK stuck 40 t -> re-plan (R10)");
+    ok(CrewBoardState.step(CrewBoardState.WALK, rt(1000, 0, 961, false, 0, false, false, false, true, true)).action() == CrewBoardState.A_MOVE, "P1b: WALK 39 t without progress -> keep walking");
+    CrewBoardOut o2 = CrewBoardState.step(CrewBoardState.WALK, rt(1000, 0, 900, false, 1, false, false, false, true, true));
+    ok(o2.state() == CrewBoardState.CLIMB, "P1b: WALK stuck again, seat near -> board directly");
+    ok(CrewBoardState.step(CrewBoardState.WALK, rtFar(1000, 0, 900, false, 1)).action() == CrewBoardState.A_GIVE_UP_FAR, "P1b: WALK stuck again, seat far -> give up");
+    ok(CrewBoardState.step(CrewBoardState.WALK, rt(1000, 0, 500, true, 0, false, false, false, true, true)).action() == CrewBoardState.A_MOVE, "P1b: queued is never stuck (R3)");
+    ok(CrewBoardState.step(CrewBoardState.ROUTE, rt(1000, 0, 1000, false, 0, true, true, true, true, true)).action() == CrewBoardState.A_SIT, "P1b: ROUTE at the seat -> sit");
+    ok(CrewBoardState.step(CrewBoardState.ROUTE, rt(1000, 0, 1000, false, 0, true, true, true, true, false)).action() == CrewBoardState.A_GIVE_UP_TAKEN, "P1b: ROUTE at a taken seat -> give up");
+    ok(CrewBoardState.step(CrewBoardState.ROUTE, rt(1000, 3, 1000, false, 0, true, true, false, true, true)).action() == CrewBoardState.A_SIT, "P1b: on the hull and the vehicle drives off -> sit now");
+    CrewBoardOut o3 = CrewBoardState.step(CrewBoardState.ROUTE, rt(1000, 3, 1000, false, 0, true, false, false, true, true));
+    ok(o3.state() == CrewBoardState.ROUTE && o3.action() == CrewBoardState.A_WAIT, "P1b: still at the station and the vehicle moves -> wait");
+    ok(CrewBoardState.step(CrewBoardState.ROUTE, rt(1000, 0, 1000, false, 0, false, true, false, true, true)).action() == CrewBoardState.A_FALLBACK, "P1b: route lost -> P1 flow");
+    ok(CrewBoardState.step(CrewBoardState.ROUTE, rt(1000, 0, 950, false, 0, true, true, false, true, true)).action() == CrewBoardState.A_REPLAN, "P1b: ROUTE stuck -> re-plan");
+    ok(CrewBoardState.step(CrewBoardState.ROUTE, rt(1000, 0, 950, false, 1, true, true, false, true, true)).state() == CrewBoardState.CLIMB, "P1b: ROUTE stuck again near -> board directly");
+    ok(CrewBoardState.step(CrewBoardState.ROUTE, rt(1000, 0, 100, true, 0, true, true, false, true, true)).action() == CrewBoardState.A_WAIT, "P1b: ROUTE queued long -> wait, not stuck (R3)");
+    ok(CrewBoardState.step(CrewBoardState.ROUTE, rt(1000, 0, 1000, false, 0, true, true, false, false, true)).action() == CrewBoardState.A_RELEASE, "P1b: ROUTE reservation lost -> release");
+    ok(CrewBoardState.step(CrewBoardState.ROUTE, rt(1000, 0, 1000, false, 0, true, true, false, true, true)).action() == CrewBoardState.A_ROUTE_MOVE, "P1b: ROUTE moving on");
+    // EXIT (R2): no reservation needed
+    ok(CrewBoardState.step(CrewBoardState.EXIT, rt(1000, 0, 1000, false, 0, true, true, false, false, true)).action() == CrewBoardState.A_ROUTE_MOVE, "P1b: EXIT goes on without a seat reservation");
+    ok(CrewBoardState.step(CrewBoardState.EXIT, rt(1000, 0, 1000, false, 0, true, false, true, false, true)).action() == CrewBoardState.A_EXIT_DONE, "P1b: EXIT at the station -> done");
+    ok(CrewBoardState.step(CrewBoardState.EXIT, rt(1000, 3, 1000, false, 0, true, true, false, false, true)).action() == CrewBoardState.A_EXIT_FALLBACK, "P1b: EXIT while the vehicle moves -> land the P1 way");
+    ok(CrewBoardState.step(CrewBoardState.EXIT, rt(1000, 0, 1000, false, 0, false, true, false, false, true)).action() == CrewBoardState.A_EXIT_FALLBACK, "P1b: EXIT without a route -> land the P1 way");
+    ok(CrewBoardState.step(CrewBoardState.EXIT, rt(1000, 0, 950, false, 0, true, true, false, false, true)).action() == CrewBoardState.A_REPLAN, "P1b: EXIT stuck -> re-plan");
+    ok(CrewBoardState.step(CrewBoardState.EXIT, rt(1000, 0, 950, false, 1, true, true, false, false, true)).action() == CrewBoardState.A_EXIT_FALLBACK, "P1b: EXIT stuck again -> land the P1 way");
+    ok(CrewBoardState.step(CrewBoardState.EXIT, rt(1000, 0, 100, true, 0, true, true, false, false, true)).action() == CrewBoardState.A_WAIT, "P1b: EXIT queued -> wait");
+    ok(CrewRules.crewSeatBlock("radaraddon:crew_seat_driver") && CrewRules.crewSeatBlock("radaraddon:crew_seat_gunner") && CrewRules.crewSeatBlock("radaraddon:crew_seat_commander"), "P1b: the three crew seats count (R15)");
+    ok(!CrewRules.crewSeatBlock("radaraddon:troop_seat") && !CrewRules.crewSeatBlock("radaraddon:console_seat") && !CrewRules.crewSeatBlock(null), "P1b: troop seats / others do not count (K3 / R15)");
+    ok(!CrewRules.renewDue(1199, 1000) && CrewRules.renewDue(1200, 1000), "P1b: reservation renewed every 200 t (R6)");
+
     System.out.println("RESULT pass=" + pass + " fail=" + fail);
     System.exit(fail == 0 ? 0 : 1);
   }
@@ -288,6 +329,14 @@ MUTATIONS = [
     ("height-ignored-on-arrival", "CrewBoardState.java", "&& Math.abs(in.height()) <= CrewRules.ARRIVE_HEIGHT", ""),
     ("seated-in-wall-hurts", "CrewRules.java", '{"in_wall", "cramming", "fall", "fly_into_wall"}', '{"cramming", "fall", "fly_into_wall"}'),
     ("threshold-ignores-speed", "CrewRules.java", "return RELOCATE_BASE + v * t / 20.0;", "return RELOCATE_BASE;"),
+    ("p1b-queue-counts-as-stuck", "CrewBoardState.java", "return !in.queued() && in.now() - in.lastProgress() >= CrewRules.STUCK_TICKS;", "return in.now() - in.lastProgress() >= CrewRules.STUCK_TICKS;"),
+    ("p1b-walk-never-stuck", "CrewBoardState.java", "if (stuck(in)) {\n                if (in.replans() < CrewRules.MAX_REPLANS) return new CrewBoardOut(WALK, A_REPLAN, false);", "if (false) {\n                if (in.replans() < CrewRules.MAX_REPLANS) return new CrewBoardOut(WALK, A_REPLAN, false);"),
+    ("p1b-route-no-replan-limit", "CrewBoardState.java", "if (in.replans() < CrewRules.MAX_REPLANS) return new CrewBoardOut(ROUTE, A_REPLAN, false);", "return new CrewBoardOut(ROUTE, A_REPLAN, false);"),
+    ("p1b-route-ignores-speed-on-ground", "CrewBoardState.java", "if (in.onHull()) return in.seatFree()", "if (true) return in.seatFree()"),
+    ("p1b-walk-route-ignores-speed", "CrewBoardState.java", "if (!(in.speed() <= CrewRules.BOARD_MAX_SPEED)) return new CrewBoardOut(WALK, A_WAIT, false);", ""),
+    ("p1b-exit-needs-reservation", "CrewBoardState.java", "if (!in.alive() || !in.loaded()) return new CrewBoardOut(rest, A_RELEASE, true);", "if (!in.alive() || !in.loaded() || !in.mine()) return new CrewBoardOut(rest, A_RELEASE, true);"),
+    ("p1b-troop-seat-accepted", "CrewRules.java", "|| \"radaraddon:crew_seat_commander\".equals(blockId);", "|| \"radaraddon:crew_seat_commander\".equals(blockId) || blockId != null && blockId.startsWith(\"radaraddon:\");"),
+    ("p1b-no-renew", "CrewRules.java", "return now - lastRenew >= RESERVE_RENEW_TICKS;", "return now - lastRenew >= RESERVATION_TICKS;"),
     ("shipyard-reference-accepted", "CrewSeatCheck.java", "if (candidates != null && CrewRules.inWorld(reference)) {", "if (candidates != null) {"),
 ]
 
