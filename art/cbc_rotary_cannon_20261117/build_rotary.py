@@ -817,8 +817,10 @@ def export_crate_json(m):
         d_.mkdir(parents=True, exist_ok=True)
     tiles = crate_tiles(m)
     names = {k: k.replace('crate_', '') for k in CRATE_STYLES}
+    used = {'crate_side', 'crate_top', 'crate_bottom'} | {tex for _, _, _, _, _, tex, _ in crate_parts() if tex}
     for st, (u, v, _, _) in tiles.items():
-        m.atlas.image.crop((u, v, u + 16, v + 16)).save(tex_dir / (names[st] + '.png'))
+        if st in used:                                  # export only the textures this direction's parts use
+            m.atlas.image.crop((u, v, u + 16, v + 16)).save(tex_dir / (names[st] + '.png'))
     ref = lambda n: 'radaraddon:block/rotary_ammo_box/' + n
     multipart = []
     for name, cond, lo, hi, face, tex, uv in crate_parts():
