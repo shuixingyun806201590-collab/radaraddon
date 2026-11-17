@@ -33,6 +33,17 @@ public final class CrewOrders {
         return BY_CREW.size();
     }
 
+    /**
+     * Code review 6: drops orders nobody is carrying out - the crew member unloaded or vanished mid-walk (its goal stopped
+     * ticking). A live order restarts its clock at least every walk timeout, so one older than the reservation is dead; the seat
+     * reservation itself expires on its own. Returns how many went.
+     */
+    static int purge(long now) {
+        int before = BY_CREW.size();
+        BY_CREW.values().removeIf(o -> now - o.since > CrewRules.RESERVATION_TICKS);
+        return before - BY_CREW.size();
+    }
+
     static void clear() {
         BY_CREW.clear();
     }

@@ -24,6 +24,6 @@ public final class CrewTestClient {
                 Screenshot.grab(mc.gameDirectory, name + ".png", mc.getMainRenderTarget(), c -> CrewDemoTest.say("shot " + name + ": " + c.getString()));
             }
         }
-        if (CrewVsTest.stopped || CrewP1Test.stopped || CrewDemoTest.stopped) mc.stop();
+        if (CrewVsTest.stopped || CrewP1Test.stopped || CrewDemoTest.stopped || CrewReviewTest.stopped) mc.stop();
     }
 }

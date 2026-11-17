@@ -11,6 +11,19 @@ public final class CrewRules {
     public static final long RECRUIT_COOLDOWN_TICKS = 600;
     public static final int MAX_CREW_PER_PLAYER = 6;
 
+    /** Code review 2: what happens to an owned crew member entering a world. The entity is the truth (TK-018 #0). */
+    public static final int JOIN_KEEP = 0, JOIN_READD = 1, JOIN_REMOVE = 2;
+
+    /**
+     * On the roster -> keep. Dismissed while unloaded -> remove. Otherwise the roster lost it (saved before the roster, server
+     * crashed): back onto the roster if the owner has room, else removed (the cap holds).
+     */
+    public static int joinVerdict(boolean onRoster, boolean dismissed, int rosterCount) {
+        if (dismissed) return JOIN_REMOVE;
+        if (onRoster) return JOIN_KEEP;
+        return rosterCount < MAX_CREW_PER_PLAYER ? JOIN_READD : JOIN_REMOVE;
+    }
+
     /** Boarding: walk to the vehicle side for at most 20 s; then board directly if within 8 m of the seat, else give up. */
     public static final long WALK_TIMEOUT_TICKS = 400;
     public static final double DIRECT_BOARD_RADIUS = 8.0;
@@ -37,6 +50,8 @@ public final class CrewRules {
     /** Seat entity: self check every 20 t; two consecutive misses kill the rider; an empty seat entity goes after 100 t. */
     public static final int SEAT_CHECK_INTERVAL = 20;
     public static final int SEAT_MISSES_TO_DIE = 2;
+    /** Code review 1: after the seat block left its cell (moving=false), the seat entity probes every tick this long. */
+    public static final int SEAT_PROBE_TICKS = 10;
     public static final int EMPTY_SEAT_DISCARD_TICKS = 100;
     /** Relocation: a same-id seat counts as "this seat, moved" only this close (plus how far the vehicle could have gone). */
     public static final double RELOCATE_BASE = 3.0;

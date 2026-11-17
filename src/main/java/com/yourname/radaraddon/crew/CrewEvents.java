@@ -10,6 +10,7 @@ import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.living.LivingAttackEvent;
 import net.minecraftforge.event.level.LevelEvent;
 import net.minecraftforge.event.server.ServerStoppingEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
@@ -42,31 +43,52 @@ public final class CrewEvents {
         e.setCanceled(true);
     }
 
-    @SubscribeEvent
+    /** Lowest priority, canceled deaths ignored (code review 10: an undying item cancelling at a later priority). */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onDeath(LivingDeathEvent e) {
-        if (!(e.getEntity() instanceof CrewMember m) || !(m.level() instanceof ServerLevel level)) return;
-        CrewBoarding.end(level, m, null);
-        if (m.owner() == null) return;
+        if (!(e.getEntity().level() instanceof ServerLevel level)) return;
+        // any crew kind (ours or TAOV) dying on the way to a seat drops its boarding order (code review 6)
+        if (CrewKinds.isCrew(e.getEntity())) CrewBoarding.end(level, e.getEntity(), null);
+        if (!(e.getEntity() instanceof CrewMember m) || m.owner() == null) return;
         CrewRoster.get(level.getServer()).remove(m.owner(), m.getUUID());
         ServerPlayer p = level.getServer().getPlayerList().getPlayer(m.owner());
         if (p != null) p.displayClientMessage(Component.translatable("crew.radaraddon.died", m.getDisplayName()), false);
         CrewSeats.log("crew %s died (%s)", m.getStringUUID(), e.getSource().getMsgId());
     }
 
-    /** TK-018 #4: a crew member whose owner's roster no longer lists it (dismissed, or a stray copy) does not come back. */
+    /**
+     * Code review 2 / TK-018 #0: the entity is the truth. Dismissed while unloaded -> removed; on the roster -> stays; owned but
+     * missing from the roster (crash between saves) -> back onto it while the owner has room, else removed.
+     */
     @SubscribeEvent
     public static void onJoin(EntityJoinLevelEvent e) {
         if (!(e.getEntity() instanceof CrewMember m) || !(e.getLevel() instanceof ServerLevel level) || m.owner() == null) return;
-        if (!CrewRoster.get(level.getServer()).has(m.owner(), m.getUUID())) {
-            CrewSeats.log("crew %s is not on its owner's roster: removed on load", m.getStringUUID());
-            e.setCanceled(true);
+        CrewRoster r = CrewRoster.get(level.getServer());
+        switch (CrewRules.joinVerdict(r.has(m.owner(), m.getUUID()), r.isDismissed(m.owner(), m.getUUID()), r.count(m.owner()))) {
+            case CrewRules.JOIN_READD -> {
+                r.readd(m.owner(), m.getUUID());
+                CrewSeats.log("crew %s was missing from its owner's roster: put back", m.getStringUUID());
+            }
+            case CrewRules.JOIN_REMOVE -> {
+                r.forgetDismissed(m.owner(), m.getUUID());
+                CrewSeats.log("crew %s dismissed (or over the cap): removed on load", m.getStringUUID());
+                e.setCanceled(true);
+            }
+            default -> { }
         }
     }
 
     @SubscribeEvent
     public static void onServerTick(TickEvent.ServerTickEvent e) {
         CrewSeatTicker.tick(e.phase == TickEvent.Phase.END);
-        if (e.phase == TickEvent.Phase.END && e.getServer() != null) CrewPlayerRescue.tick(e.getServer());
+        if (e.phase != TickEvent.Phase.END || e.getServer() == null) return;
+        CrewPlayerRescue.tick(e.getServer());
+        CrewSeats.drainLater();
+        long now = e.getServer().overworld().getGameTime();
+        if (now % 200 == 0) {
+            int n = CrewOrders.purge(now);
+            if (n > 0) CrewSeats.log("dropped %d stale boarding order(s)", n);
+        }
     }
 
     @SubscribeEvent
@@ -80,5 +102,6 @@ public final class CrewEvents {
         CrewSeatTicker.clear();
         CrewPlayerRescue.clear();
         CrewOrders.clear();
+        CrewSeats.clearShipCache();
     }
 }

@@ -45,6 +45,8 @@ public class CrewSeatEntity extends Entity {
     /** Game tick the ship under this seat was deleted (card 3.3b); -1 = none. Saved. */
     long goneAt = -1;
     int emptyTicks;
+    /** Code review 1 (memory only): tick the seat block left its cell without a moving flag, and the end of the probe window. */
+    long removedAt = -1, probeUntil = -1;
 
     public CrewSeatEntity(EntityType<? extends CrewSeatEntity> type, Level level) {
         super(type, level);

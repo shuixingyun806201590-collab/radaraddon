@@ -18,7 +18,9 @@ import java.util.UUID;
 /**
  * CREW-P1 card 3.1 / 3.4: who owns which crew members, and when each player last recruited. New SavedData
  * {@code radaraddon_crew} on the overworld; an old world without it = nobody has crew. A UUID leaves when its crew member dies
- * or is dismissed. The roster never creates an entity (TK-018 #4): it only lets a loaded crew member stay. Top-level.
+ * or is dismissed. The roster never creates an entity (TK-018 #4). Entities are the truth (code review 2): a loaded owned crew
+ * member the roster lost comes back onto it ({@link CrewRules#joinVerdict}); only ones dismissed while unloaded ("dismissed",
+ * capped at 64 per player) are removed when they load. Keys per player: uuid, crew, last, serial, dismissed. Top-level.
  */
 public final class CrewRoster extends SavedData {
     public static final String NAME = "radaraddon_crew";
@@ -26,6 +28,9 @@ public final class CrewRoster extends SavedData {
     private final Map<UUID, Set<UUID>> crew = new HashMap<>();
     private final Map<UUID, Long> lastRecruit = new HashMap<>();
     private final Map<UUID, Integer> serial = new HashMap<>();
+    /** Code review 2: crew dismissed / forgotten while not loaded; such an entity is removed when it next loads. Saved, capped. */
+    private final Map<UUID, Set<UUID>> dismissed = new HashMap<>();
+    static final int DISMISSED_KEEP = 64;
 
     public static CrewRoster get(MinecraftServer server) {
         return server.overworld().getDataStorage().computeIfAbsent(CrewRoster::load, CrewRoster::new, NAME);
@@ -44,6 +49,12 @@ public final class CrewRoster extends SavedData {
             r.crew.put(id, set);
             r.lastRecruit.put(id, p.getLong("last"));
             r.serial.put(id, p.getInt("serial"));
+            ListTag d = p.getList("dismissed", Tag.TAG_INT_ARRAY);
+            if (!d.isEmpty()) {
+                Set<UUID> ds = new LinkedHashSet<>();
+                for (int j = 0; j < d.size(); j++) ds.add(NbtUtils.loadUUID(d.get(j)));
+                r.dismissed.put(id, ds);
+            }
         }
         return r;
     }
@@ -53,6 +64,7 @@ public final class CrewRoster extends SavedData {
         ListTag players = new ListTag();
         Set<UUID> ids = new LinkedHashSet<>(crew.keySet());
         ids.addAll(lastRecruit.keySet());
+        ids.addAll(dismissed.keySet());
         for (UUID id : ids) {
             CompoundTag p = new CompoundTag();
             p.putUUID("uuid", id);
@@ -61,6 +73,12 @@ public final class CrewRoster extends SavedData {
             p.put("crew", c);
             p.putLong("last", lastRecruit.getOrDefault(id, 0L));
             p.putInt("serial", serial.getOrDefault(id, 0));
+            Set<UUID> ds = dismissed.getOrDefault(id, Set.of());
+            if (!ds.isEmpty()) {
+                ListTag d = new ListTag();
+                for (UUID u : ds) d.add(NbtUtils.createUUID(u));
+                p.put("dismissed", d);
+            }
             players.add(p);
         }
         tag.put("players", players);
@@ -91,6 +109,31 @@ public final class CrewRoster extends SavedData {
         serial.put(player, n);
         setDirty();
         return n;
+    }
+
+    public boolean isDismissed(UUID player, UUID member) {
+        return dismissed.getOrDefault(player, Set.of()).contains(member);
+    }
+
+    /** Off the roster and remembered as dismissed, so the entity is removed if it is somewhere unloaded and comes back. */
+    public void dismiss(UUID player, UUID member) {
+        remove(player, member);
+        Set<UUID> ds = dismissed.computeIfAbsent(player, k -> new LinkedHashSet<>());
+        ds.add(member);
+        while (ds.size() > DISMISSED_KEEP) ds.remove(ds.iterator().next());
+        setDirty();
+    }
+
+    /** A dismissed entity was seen and removed: nothing left to remember. */
+    public void forgetDismissed(UUID player, UUID member) {
+        Set<UUID> ds = dismissed.get(player);
+        if (ds != null && ds.remove(member)) setDirty();
+    }
+
+    /** Code review 2: an owned crew member the roster lost (crash between saves) is put back; no serial, no cooldown. */
+    public void readd(UUID player, UUID member) {
+        crew.computeIfAbsent(player, k -> new LinkedHashSet<>()).add(member);
+        setDirty();
     }
 
     public boolean remove(UUID player, UUID member) {

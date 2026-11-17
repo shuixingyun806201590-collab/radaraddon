@@ -25,7 +25,12 @@ public final class CrewBoardState {
         int rest = restState(in.ownerOk(), in.ownerOnShip());
         if (!in.alive() || !in.ownerOk() || !in.loaded() || !in.mine()) return new CrewBoardOut(rest, A_RELEASE, true);
         if (state == WALK) {
-            if (!in.approachFound()) return new CrewBoardOut(rest, A_GIVE_UP_NO_SPOT, true);
+            // code review 3: no standable point beside the vehicle (afloat, on a bridge): board directly when the seat is near,
+            // the same reach the walk timeout allows; give up only when it is far
+            if (!in.approachFound()) {
+                if (in.toSeat() <= CrewRules.DIRECT_BOARD_RADIUS) return new CrewBoardOut(CLIMB, A_NONE, true);
+                return new CrewBoardOut(rest, A_GIVE_UP_NO_SPOT, true);
+            }
             boolean arrived = in.horiz() <= CrewRules.ARRIVE_HORIZONTAL && Math.abs(in.height()) <= CrewRules.ARRIVE_HEIGHT;
             if (arrived) return new CrewBoardOut(CLIMB, A_NONE, true);
             if (in.now() - in.since() >= CrewRules.WALK_TIMEOUT_TICKS) {

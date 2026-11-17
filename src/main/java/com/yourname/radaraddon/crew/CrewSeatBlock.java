@@ -85,8 +85,12 @@ public class CrewSeatBlock extends Block implements EntityBlock {
     @Override
     @SuppressWarnings("deprecation")
     public void onRemove(BlockState state, Level level, BlockPos pos, BlockState now, boolean moving) {
-        // only the Create-contraption case is handled here; VS moves arrive with moving=false and are left to the seat entity
-        if (moving && !state.is(now.getBlock()) && level instanceof ServerLevel sl) CrewSeats.seatCarriedAway(sl, pos);
+        // Create contraption: moving=true. Anything else (VS assembly looks the same as a removal) never kills here: the seat
+        // entity probes every tick for where its seat went (code review 1); the interval check alone decides death
+        if (!state.is(now.getBlock()) && level instanceof ServerLevel sl) {
+            if (moving) CrewSeats.seatCarriedAway(sl, pos);
+            else CrewSeats.seatLeftCell(sl, pos);
+        }
         super.onRemove(state, level, pos, now, moving);
     }
 

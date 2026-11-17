@@ -136,7 +136,9 @@ public final class CrewBoarding {
         List<CrewMember> out = new ArrayList<>();
         for (UUID id : CrewRoster.get(level.getServer()).crewOf(owner.getUUID())) {
             Entity e = level.getEntity(id);
-            if (!(e instanceof CrewMember m) || !m.isAlive() || m.isPassenger()) continue;
+            // code review 7: only a crew seat counts as "seated"; one carried off by a boat / cart / Create seat can be called
+            // (CrewSeats.sit takes it off whatever it rides first)
+            if (!(e instanceof CrewMember m) || !m.isAlive() || m.getVehicle() instanceof CrewSeatEntity) continue;
             Vec3 w = CrewSeats.worldPos(m);
             if (w != null && near != null && w.distanceTo(near) <= CALL_RADIUS) out.add(m);
         }

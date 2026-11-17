@@ -1,0 +1,55 @@
+# demo (acceptance 5: per-second states t=120..340, screenshots)
+CREWDEMO recruited 3
+CREWDEMO shot crew-0-seats: Saved screenshot as crew-0-seats.png
+CREWDEMO shot crew-1-recruited: Saved screenshot as crew-1-recruited.png
+CREWDEMO all aboard: 3
+CREWDEMO dbg t=120 #0 pos=(9.7,-60.0,5.2) seated=false order=st2 seat 8, -59, -1 ap null goals=CrewFollowGoal, nav=true
+CREWDEMO dbg t=120 #1 pos=(11.4,-60.0,3.9) seated=false order=st2 seat 7, -59, -1 ap null goals=CrewFollowGoal, nav=true
+CREWDEMO dbg t=120 #2 pos=(10.4,-60.0,4.6) seated=false order=st2 seat 6, -59, -1 ap null goals=CrewFollowGoal, nav=true
+CREWDEMO dbg t=140 #0 pos=(10.5,-60.0,2.5) seated=false order=st2 seat 8, -59, -1 ap (11.0, -60.0, -0.5) goals=CrewBoardGoal, nav=true
+CREWDEMO dbg t=140 #1 pos=(8.6,-60.0,1.8) seated=false order=st2 seat 7, -59, -1 ap (5.0, -59.0, -0.5) goals=CrewBoardGoal, nav=true
+CREWDEMO dbg t=140 #2 pos=(7.8,-60.0,2.1) seated=false order=st2 seat 6, -59, -1 ap (4.0, -60.0, -0.5) goals=CrewBoardGoal, nav=true
+CREWDEMO shot crew-2-walking: Saved screenshot as crew-2-walking.png
+CREWDEMO dbg t=160 #0 pos=(11.3,-60.0,0.8) seated=true order=none goals=CrewBoardGoal, nav=false
+CREWDEMO dbg t=160 #1 pos=(6.3,-59.0,1.1) seated=false order=st2 seat 7, -59, -1 ap (5.0, -59.0, -0.5) goals=CrewBoardGoal, nav=true
+CREWDEMO dbg t=160 #2 pos=(4.6,-60.0,1.1) seated=false order=st2 seat 6, -59, -1 ap (4.0, -60.0, -0.5) goals=CrewBoardGoal, nav=true
+CREWDEMO dbg t=180 #0 pos=(8.5,-58.5,-0.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=180 #1 pos=(7.5,-58.5,-0.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=180 #2 pos=(6.5,-58.5,-0.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=200 #0 pos=(8.5,-58.5,-0.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=200 #1 pos=(7.5,-58.5,-0.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=200 #2 pos=(6.5,-58.5,-0.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=220 #0 pos=(8.5,-58.5,-0.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=220 #1 pos=(7.5,-58.5,-0.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=220 #2 pos=(6.5,-58.5,-0.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=240 #0 pos=(8.5,-58.5,-0.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=240 #1 pos=(7.5,-58.5,-0.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=240 #2 pos=(6.5,-58.5,-0.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=260 #0 pos=(8.5,-58.5,-0.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=260 #1 pos=(7.5,-58.5,-0.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=260 #2 pos=(6.5,-58.5,-0.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=280 #0 pos=(8.5,-58.5,-0.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=280 #1 pos=(7.5,-58.5,-0.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=280 #2 pos=(6.5,-58.5,-0.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=300 #0 pos=(8.5,-58.5,-0.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=300 #1 pos=(7.5,-58.5,-0.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=300 #2 pos=(6.5,-58.5,-0.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=320 #0 pos=(8.5,-58.5,-0.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=320 #1 pos=(7.5,-58.5,-0.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=320 #2 pos=(6.5,-58.5,-0.5) seated=true order=none goals= nav=false
+CREWDEMO seated 3/3
+CREWDEMO shot crew-3-seated-ground: Saved screenshot as crew-3-seated-ground.png
+CREWDEMO dbg t=340 #0 pos=(8.5,-58.5,-0.5) seated=true order=none goals=LookAtPlayerGoal, nav=false
+CREWDEMO dbg t=340 #1 pos=(7.5,-58.5,-0.5) seated=true order=none goals= nav=false
+CREWDEMO dbg t=340 #2 pos=(6.5,-58.5,-0.5) seated=true order=none goals=LookAtPlayerGoal, nav=false
+CREWDEMO assembled into a VS ship; seated 3/3
+CREWDEMO shot crew-4-seated-on-vs-ship: Saved screenshot as crew-4-seated-on-vs-ship.png
+CREWDEMO all off: 3
+CREWDEMO shot crew-5-all-off: Saved screenshot as crew-5-all-off.png
+CREWDEMO all aboard again (ship): 3
+CREWDEMO seated again 3/3
+CREWDEMO shot crew-6-aboard-again: Saved screenshot as crew-6-aboard-again.png
+CREWDEMO seat of crew #1 shot away at BlockPos{x=-28669945, y=-59, z=12290063}
+CREWDEMO shot crew-7-seat-destroyed: Saved screenshot as crew-7-seat-destroyed.png
+CREWDEMO crew #1 alive=false seated 2/3
+CREWDEMO END

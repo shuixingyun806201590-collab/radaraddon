@@ -54,4 +54,16 @@ public final class CrewSeatCheck {
         int m = misses + 1;
         return new CrewSeatVerdict(m >= CrewRules.SEAT_MISSES_TO_DIE ? DIE : MISS, -1, m, -1);
     }
+
+    /**
+     * Code review 1: the extra checks right after the seat block left its cell without a "moving" flag (VS assembly looks exactly
+     * like that). They only look for where the seat went: a MOVE (or the ship-gone verdicts) is taken, a miss is not counted and
+     * never kills - the ordinary interval check keeps that job, so a slow VS placement cannot cost two misses in two ticks.
+     */
+    public static CrewSeatVerdict probe(int footing, List<CrewSeatCandidate> candidates, double[] reference, double threshold, int misses,
+                                        long now, long goneAt) {
+        CrewSeatVerdict v = check(footing, candidates, reference, threshold, misses, now, goneAt);
+        if (v.action() == MISS || v.action() == DIE) return new CrewSeatVerdict(KEEP, -1, misses, goneAt);
+        return v;
+    }
 }

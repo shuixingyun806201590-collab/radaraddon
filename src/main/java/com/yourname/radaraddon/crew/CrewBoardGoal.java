@@ -65,8 +65,12 @@ public class CrewBoardGoal extends Goal {
         double toSeat = me != null && seatW != null ? me.distanceTo(seatW) : Double.NaN;
         CrewSeatEntity se = CrewSeats.seatEntityAt(level, o.seat);
         boolean seatFree = CrewBoarding.seatLoaded(level, o.seat) && (se == null || se.getPassengers().isEmpty());
+        // code review 8g: loaded / ownerOnShip are real (they were fixed true / false); an unloaded seat releases the order now
+        // instead of waiting for the reservation to run out
+        ServerPlayer owner = ownerPlayer(level);
         CrewBoardIn in = new CrewBoardIn(now, o.since, horiz, height, toSeat, CrewBoarding.vehicleSpeed(level, o.seat),
-                CrewBoarding.reservationMine(level, o, mob.getUUID()), ownerOk(level), false, true, mob.isAlive(), o.approachFound, seatFree);
+                CrewBoarding.reservationMine(level, o, mob.getUUID()), ownerOk(level), owner != null && CrewFollowGoal.onShip(owner),
+                CrewBoarding.seatLoaded(level, o.seat), mob.isAlive(), o.approachFound, seatFree);
         CrewBoardOut out = CrewBoardState.step(o.state, in);
         if (out.restartClock()) o.since = now;
         switch (out.action()) {
@@ -96,7 +100,8 @@ public class CrewBoardGoal extends Goal {
         }
         if (out.state() == CrewBoardState.CLIMB && o.state == CrewBoardState.WALK) {
             CrewSeats.log("%s at the vehicle side for seat %s: %s", mob.getStringUUID(), o.seat.toShortString(),
-                    horiz <= CrewRules.ARRIVE_HORIZONTAL ? "walked there" : "boarding directly (walk timed out, seat within reach)");
+                    !o.approachFound ? "boarding directly (no footing beside the vehicle, seat within reach)"
+                            : horiz <= CrewRules.ARRIVE_HORIZONTAL ? "walked there" : "boarding directly (walk timed out, seat within reach)");
         }
         if (out.state() == CrewBoardState.CLIMB) mob.getNavigation().stop();
         o.state = out.state() == CrewBoardState.SEATED ? o.state : out.state();
@@ -106,8 +111,14 @@ public class CrewBoardGoal extends Goal {
     /** Ours: the owner is online, in this dimension and alive. TAOV crew: no owner (TAOV has none) -> always true. */
     private boolean ownerOk(ServerLevel level) {
         if (!(mob instanceof CrewMember m) || m.owner() == null) return true;
+        return ownerPlayer(level) != null;
+    }
+
+    @org.jetbrains.annotations.Nullable
+    private ServerPlayer ownerPlayer(ServerLevel level) {
+        if (!(mob instanceof CrewMember m) || m.owner() == null) return null;
         ServerPlayer p = level.getServer().getPlayerList().getPlayer(m.owner());
-        return p != null && p.isAlive() && p.level() == level;
+        return p != null && p.isAlive() && p.level() == level ? p : null;
     }
 
     @Override

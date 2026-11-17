@@ -33,7 +33,7 @@ public final class CrewSeatTicker {
     /** {@code end}: false at the server tick START (fast ship-gone check), true at END (full). */
     public static void tick(boolean end) {
         if (LIVE.isEmpty()) return;
-        long t0 = System.nanoTime();
+        long t0 = end ? System.nanoTime() : 0;
         List<CrewSeatEntity> copy = new ArrayList<>(LIVE);
         for (CrewSeatEntity e : copy) {
             if (e.isRemoved()) {
@@ -42,15 +42,33 @@ public final class CrewSeatTicker {
             }
             if (e.level() instanceof ServerLevel sl) CrewSeats.tickSeatEntity(sl, e, end);
         }
-        nanos += System.nanoTime() - t0;
-        calls++;
+        if (end) {   // cost evidence counts the full END pass only (START does nothing while the deleteShip hook is in)
+            nanos += System.nanoTime() - t0;
+            calls++;
+        }
+    }
+
+    /** The live seat entity in {@code level} bound to the seat block at {@code pos}, or null. */
+    @org.jetbrains.annotations.Nullable
+    static CrewSeatEntity at(ServerLevel level, net.minecraft.core.BlockPos pos) {
+        for (CrewSeatEntity e : LIVE) if (!e.isRemoved() && e.level() == level && pos.equals(e.seatPos)) return e;
+        return null;
+    }
+
+    /** A live seat entity in {@code level} bound to seat {@code id} that still has riders, or null. */
+    @org.jetbrains.annotations.Nullable
+    static CrewSeatEntity riddenTwin(ServerLevel level, java.util.UUID id) {
+        for (CrewSeatEntity e : LIVE) {
+            if (!e.isRemoved() && e.level() == level && id.equals(e.seatId) && !e.getPassengers().isEmpty()) return e;
+        }
+        return null;
     }
 
     static List<CrewSeatEntity> snapshot() {
         return new ArrayList<>(LIVE);
     }
 
-    /** Average microseconds per call since start (cost evidence, r4 review 9). */
+    /** Average microseconds per END pass since start (cost evidence, r4 review 9 / code review 4). */
     public static double averageMicros() {
         return calls == 0 ? 0 : nanos / 1000.0 / calls;
     }

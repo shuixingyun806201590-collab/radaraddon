@@ -60,7 +60,7 @@ public final class CrewVsTest {
 
     @SubscribeEvent
     public static void onServerTick(TickEvent.ServerTickEvent e) {
-        if (stopped || System.getProperty("crew.p1") != null) return;
+        if (stopped || System.getProperty("crew.p1") != null || System.getProperty("crew.demo") != null || System.getProperty("crew.review") != null) return;
         boolean startPhase = e.phase == TickEvent.Phase.START;
         String mode = System.getProperty("crew.del", "end");
         MinecraftServer server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
@@ -233,13 +233,4 @@ public final class CrewVsTest {
         }
     }
 
-    @Mod.EventBusSubscriber(modid = "radaraddon", value = Dist.CLIENT)
-    public static final class Client {
-        private Client() {}
-
-        @SubscribeEvent
-        public static void onClientTick(TickEvent.ClientTickEvent e) {
-            if (e.phase == TickEvent.Phase.END && stopped) Minecraft.getInstance().stop();
-        }
-    }
 }

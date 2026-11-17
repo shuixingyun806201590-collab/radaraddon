@@ -49,12 +49,15 @@ public final class CrewTaovBridge {
     static final String SELECTED = "SelectedNPCs";
     /** SRG name of Mob.goalSelector (also visible in the decompiled BaseCrewNpc.registerGoals). */
     static final String GOAL_SELECTOR = "f_21345_";
+    /** Resolved once at install (code review 11): a missing field means no bridge, not an exception per TAOV crew joining. */
+    private static java.lang.reflect.Field goalSelector;
 
     static void install() throws ReflectiveOperationException {
         // the API this bridge was written against; a different TAOV throws here and CrewTaovInstall logs it
         NPCToolItem.class.getMethod("getUUIDs", ItemStack.class);
         TaovBaseNpc.class.getField("isWorking");
         TaovBaseNpc.class.getMethod("getUp", Level.class);
+        goalSelector = ObfuscationReflectionHelper.findField(Mob.class, GOAL_SELECTOR);
         CrewKinds.setTaov(e -> e instanceof BaseCrewNpc);
         MinecraftForge.EVENT_BUS.addListener(EventPriority.HIGH, false, PlayerInteractEvent.RightClickBlock.class, CrewTaovBridge::onRightClick);
         MinecraftForge.EVENT_BUS.addListener(EventPriority.NORMAL, false, EntityJoinLevelEvent.class, CrewTaovBridge::onJoin);
@@ -63,8 +66,11 @@ public final class CrewTaovBridge {
 
     static void onJoin(EntityJoinLevelEvent e) {
         if (!(e.getEntity() instanceof BaseCrewNpc npc) || e.getLevel().isClientSide) return;
-        GoalSelector goals = ObfuscationReflectionHelper.getPrivateValue(Mob.class, npc, GOAL_SELECTOR);
-        if (goals != null) goals.addGoal(1, new CrewBoardGoal(npc));
+        try {
+            if (goalSelector.get(npc) instanceof GoalSelector goals) goals.addGoal(1, new CrewBoardGoal(npc));
+        } catch (IllegalAccessException ex) {
+            com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[CREW] TAOV crew {}: boarding goal not added", npc.getStringUUID(), ex);
+        }
     }
 
     static void onRightClick(PlayerInteractEvent.RightClickBlock e) {

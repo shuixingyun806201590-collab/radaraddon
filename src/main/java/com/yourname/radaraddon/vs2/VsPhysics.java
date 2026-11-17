@@ -488,6 +488,32 @@ public final class VsPhysics {
       if (listener != null) DELETING.add(listener);
    }
 
+   private static volatile Boolean deleteHookInstalled;
+
+   /**
+    * CREW-P1 code review 4: true when MixinVsServerDeleteShip's handler was merged into VS's ship world (Mixin keeps the handler
+    * name as a suffix). Looked up once by reflection; false when VS is absent or the class differs - callers then keep polling.
+    */
+   public static boolean deleteHookInstalled() {
+      Boolean b = deleteHookInstalled;
+      if (b != null) return b;
+      boolean found = false;
+      try {
+         Class<?> c = Class.forName("org.valkyrienskies.core.impl.game.ships.ShipObjectServerWorld", false, VsPhysics.class.getClassLoader());
+         for (java.lang.reflect.Method m : c.getDeclaredMethods()) {
+            if (m.getName().endsWith("radar$beforeDelete")) {
+               found = true;
+               break;
+            }
+         }
+      } catch (ReflectiveOperationException | LinkageError e) {
+         com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[VsPhysics] cannot look for the ship-delete hook: {}", e.toString());
+      }
+      com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[VsPhysics] ship-delete hook installed: {}", found);
+      deleteHookInstalled = found;
+      return found;
+   }
+
    /** CREW-P1: the hook's entry. Listener failures are logged with their stack and never stop VS deleting the ship. */
    public static void shipDeleting(@Nullable Object ship) {
       if (ship == null) return;

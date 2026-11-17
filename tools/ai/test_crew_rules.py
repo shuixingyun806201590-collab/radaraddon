@@ -55,6 +55,13 @@ public class CrewChecks {
     ok(near(CrewRules.relocateThreshold(10, 20), 13.0), "threshold grows with speed x time (10 m/s, 1 s)");
     ok(near(CrewRules.relocateThreshold(Double.NaN, 20), 3.0) && near(CrewRules.relocateThreshold(-5, 20), 3.0), "bad speed = parked");
 
+    // code review 2: the entity is the truth on join
+    ok(CrewRules.joinVerdict(true, false, 6) == CrewRules.JOIN_KEEP, "on the roster -> stays");
+    ok(CrewRules.joinVerdict(false, false, 3) == CrewRules.JOIN_READD, "owned, roster lost it (crash), room -> back on the roster");
+    ok(CrewRules.joinVerdict(false, false, 6) == CrewRules.JOIN_REMOVE, "roster lost it but owner already has 6 -> removed (cap holds)");
+    ok(CrewRules.joinVerdict(false, true, 0) == CrewRules.JOIN_REMOVE, "dismissed while unloaded -> removed");
+    ok(CrewRules.joinVerdict(true, true, 1) == CrewRules.JOIN_REMOVE, "dismissed wins over a stale roster entry");
+
     // ---------------- CrewApproach (box x 0..4, z 0..6)
     double[] mn = p(0, 64, 0), mx = p(4, 66, 6);
     double[] ap = CrewApproach.approach(mn, mx, p(0.5, 65, 3));
@@ -136,7 +143,14 @@ public class CrewChecks {
     o = CrewBoardState.step(CrewBoardState.WALK, walk(399, 5, 20));
     ok(o.state() == CrewBoardState.WALK, "not yet timed out");
     o = CrewBoardState.step(CrewBoardState.WALK, in(10, 0, 5, 0, 9, 0, true, true, false, true, true, false, true));
-    ok(o.action() == CrewBoardState.A_GIVE_UP_NO_SPOT, "no standable approach -> give up");
+    ok(o.action() == CrewBoardState.A_GIVE_UP_NO_SPOT, "no standable approach, seat 9 m away -> give up");
+    // code review 3: afloat / on a bridge: no standable approach but the seat is near -> board directly
+    o = CrewBoardState.step(CrewBoardState.WALK, in(10, 0, Double.NaN, Double.NaN, 2, 0, true, true, false, true, true, false, true));
+    ok(o.state() == CrewBoardState.CLIMB && o.restartClock() && o.action() == CrewBoardState.A_NONE, "no approach, seat 2 m away -> climb directly");
+    o = CrewBoardState.step(CrewBoardState.WALK, in(10, 0, Double.NaN, Double.NaN, 8, 0, true, true, false, true, true, false, true));
+    ok(o.state() == CrewBoardState.CLIMB, "no approach, seat exactly 8 m -> climb (same reach as the walk timeout)");
+    o = CrewBoardState.step(CrewBoardState.WALK, in(10, 0, Double.NaN, Double.NaN, Double.NaN, 0, true, true, false, true, true, false, true));
+    ok(o.action() == CrewBoardState.A_GIVE_UP_NO_SPOT, "no approach, seat distance unknown -> give up (never climb blind)");
     o = CrewBoardState.step(CrewBoardState.CLIMB, in(29, 20, 1, 0, 2, 0, true, true, false, true, true, true, true));
     ok(o.state() == CrewBoardState.CLIMB && o.action() == CrewBoardState.A_NONE, "climbing takes 10 t (9 t in: still climbing)");
     o = CrewBoardState.step(CrewBoardState.CLIMB, in(30, 20, 1, 0, 2, 0.5, true, true, false, true, true, true, true));
@@ -155,7 +169,7 @@ public class CrewChecks {
     o = CrewBoardState.step(CrewBoardState.WALK, in(10, 0, 5, 0, 9, 0, true, false, false, true, true, true, true));
     ok(o.action() == CrewBoardState.A_RELEASE && o.state() == CrewBoardState.IDLE, "owner logged out / other dimension / dead -> release, idle");
     o = CrewBoardState.step(CrewBoardState.WALK, in(10, 0, 5, 0, 9, 0, true, true, false, false, true, true, true));
-    ok(o.action() == CrewBoardState.A_RELEASE, "chunk unloaded -> release");
+    ok(o.action() == CrewBoardState.A_RELEASE && o.state() == CrewBoardState.FOLLOW, "seat chunk unloaded (owner fine) -> release, follow");
     ok(CrewBoardState.loadState(CrewBoardState.WALK) == CrewBoardState.FOLLOW && CrewBoardState.loadState(CrewBoardState.CLIMB) == CrewBoardState.FOLLOW
        && CrewBoardState.loadState(CrewBoardState.SEATED) == CrewBoardState.FOLLOW && CrewBoardState.loadState(CrewBoardState.IDLE) == CrewBoardState.IDLE
        && CrewBoardState.loadState(99) == CrewBoardState.FOLLOW, "load: only FOLLOW/IDLE kept, rest -> FOLLOW");
@@ -221,6 +235,22 @@ public class CrewChecks {
     r = CrewSeatCheck.check(CrewSeatCheck.PRESENT, none, ref, 3, 0, 530, 500);
     ok(r.action() == CrewSeatCheck.KEEP && r.goneAt() == -1, "present clears the clock");
 
+    // code review 1: probes after the seat block left its cell look only for the seat, never count a miss
+    r = CrewSeatCheck.probe(CrewSeatCheck.ABSENT, none, ref, 3, 0, 100, -1);
+    ok(r.action() == CrewSeatCheck.KEEP && r.misses() == 0, "probe: seat not placed yet -> keep, no miss");
+    r = CrewSeatCheck.probe(CrewSeatCheck.ABSENT, none, ref, 3, 1, 100, -1);
+    ok(r.action() == CrewSeatCheck.KEEP && r.misses() == 1, "probe with one miss on record -> still no death");
+    r = CrewSeatCheck.probe(CrewSeatCheck.ABSENT, cand, ref, 3, 1, 100, -1);
+    ok(r.action() == CrewSeatCheck.MOVE && r.target() == 0 && r.misses() == 0, "probe finds the moved seat -> move, misses cleared");
+    r = CrewSeatCheck.probe(CrewSeatCheck.ORPHAN, none, ref, 3, 0, 600, 500);
+    ok(r.action() == CrewSeatCheck.STAND, "probe keeps the ship-gone verdicts (stand after grace)");
+    // mid-air assembly: hull fell ~3.2 m in 16 t at ~9 m/s -> beyond 3 m, inside the speed x time reach
+    List<CrewSeatCandidate> fell = List.of(new CrewSeatCandidate(p(100, 61.8, 100), false));
+    r = CrewSeatCheck.check(CrewSeatCheck.ABSENT, fell, ref, CrewRules.relocateThreshold(0, 0), 0);
+    ok(r.action() == CrewSeatCheck.MISS, "fallen hull 3.2 m away, fixed 3 m reach -> not found (the reviewed failure)");
+    r = CrewSeatCheck.check(CrewSeatCheck.ABSENT, fell, ref, CrewRules.relocateThreshold(9, 16), 0);
+    ok(r.action() == CrewSeatCheck.MOVE, "fallen hull, reach = speed x time since the block left -> found");
+
     System.out.println("RESULT pass=" + pass + " fail=" + fail);
     System.exit(fail == 0 ? 0 : 1);
   }
@@ -245,7 +275,15 @@ MUTATIONS = [
     ("one-miss-kills", "CrewRules.java", "SEAT_MISSES_TO_DIE = 2;", "SEAT_MISSES_TO_DIE = 1;"),
     ("taken-twin-allowed", "CrewSeatCheck.java", "if (c == null || c.taken() || !CrewRules.inWorld(c.world())) continue;", "if (c == null || !CrewRules.inWorld(c.world())) continue;"),
     ("transient-state-saved", "CrewBoardState.java", "return saved == IDLE ? IDLE : FOLLOW;", "return saved;"),
-    ("owner-gone-not-released", "CrewBoardState.java", "if (!in.alive() || !in.ownerOk() || !in.loaded() || !in.mine())", "if (!in.alive() || !in.mine())"),
+    ("owner-gone-not-released", "CrewBoardState.java", "if (!in.alive() || !in.ownerOk() || !in.loaded() || !in.mine())", "if (!in.alive() || !in.loaded() || !in.mine())"),
+    ("unloaded-not-released", "CrewBoardState.java", "if (!in.alive() || !in.ownerOk() || !in.loaded() || !in.mine())", "if (!in.alive() || !in.ownerOk() || !in.mine())"),
+    ("no-spot-never-direct", "CrewBoardState.java", "if (in.toSeat() <= CrewRules.DIRECT_BOARD_RADIUS) return new CrewBoardOut(CLIMB, A_NONE, true);\n                return new CrewBoardOut(rest, A_GIVE_UP_NO_SPOT, true);", "return new CrewBoardOut(rest, A_GIVE_UP_NO_SPOT, true);"),
+    ("no-spot-ignores-distance", "CrewBoardState.java", "if (in.toSeat() <= CrewRules.DIRECT_BOARD_RADIUS) return new CrewBoardOut(CLIMB, A_NONE, true);\n                return new CrewBoardOut(rest, A_GIVE_UP_NO_SPOT, true);", "return new CrewBoardOut(CLIMB, A_NONE, true);"),
+    ("join-deletes-unlisted", "CrewRules.java", "return rosterCount < MAX_CREW_PER_PLAYER ? JOIN_READD : JOIN_REMOVE;", "return JOIN_REMOVE;"),
+    ("join-ignores-cap", "CrewRules.java", "return rosterCount < MAX_CREW_PER_PLAYER ? JOIN_READD : JOIN_REMOVE;", "return JOIN_READD;"),
+    ("join-ignores-dismissed", "CrewRules.java", "if (dismissed) return JOIN_REMOVE;", ""),
+    ("probe-counts-miss", "CrewSeatCheck.java", "if (v.action() == MISS || v.action() == DIE) return new CrewSeatVerdict(KEEP, -1, misses, goneAt);", ""),
+    ("probe-kills", "CrewSeatCheck.java", "if (v.action() == MISS || v.action() == DIE) return new CrewSeatVerdict(KEEP, -1, misses, goneAt);", "if (v.action() == MISS) return new CrewSeatVerdict(KEEP, -1, misses, goneAt);"),
     ("follow-owner-on-ship", "CrewBoardState.java", "return ownerOk && !ownerOnShip ? FOLLOW : IDLE;", "return ownerOk ? FOLLOW : IDLE;"),
     ("height-ignored-on-arrival", "CrewBoardState.java", "&& Math.abs(in.height()) <= CrewRules.ARRIVE_HEIGHT", ""),
     ("seated-in-wall-hurts", "CrewRules.java", '{"in_wall", "cramming", "fall", "fly_into_wall"}', '{"cramming", "fall", "fly_into_wall"}'),

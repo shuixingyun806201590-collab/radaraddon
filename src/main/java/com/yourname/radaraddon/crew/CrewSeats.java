@@ -68,14 +68,51 @@ public final class CrewSeats {
         return v == null ? null : new double[]{v.x, v.y, v.z};
     }
 
+    // ------------------------------------------------------------------ per-tick ship lookup cache (code review 4)
+
+    private static final java.util.Map<net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level>,
+            it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<Object>> SHIP_CACHE = new java.util.HashMap<>();
+    private static final Object NO_SHIP = new Object();
+    private static long shipCacheTick = Long.MIN_VALUE;
+
+    /**
+     * {@link VsPhysics#shipAt} for a shipyard position, remembered per chunk for the current game tick: every seat of one ship
+     * shares one lookup (a ship's shipyard chunks belong to it alone). World positions are not cached. Server thread only.
+     */
+    @Nullable
+    static Object shipAtCached(ServerLevel level, BlockPos pos) {
+        if (CrewRules.inWorld(pos.getX(), pos.getZ())) return VsPhysics.shipAt(level, pos);
+        long t = level.getGameTime();
+        if (t != shipCacheTick) {
+            SHIP_CACHE.clear();
+            shipCacheTick = t;
+        }
+        var byChunk = SHIP_CACHE.computeIfAbsent(level.dimension(), k -> new it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<>());
+        long key = net.minecraft.world.level.ChunkPos.asLong(pos.getX() >> 4, pos.getZ() >> 4);
+        Object s = byChunk.get(key);
+        if (s == null) {
+            s = VsPhysics.shipAt(level, pos);
+            byChunk.put(key, s == null ? NO_SHIP : s);
+        }
+        return s == NO_SHIP ? null : s;
+    }
+
+    static void clearShipCache() {
+        SHIP_CACHE.clear();
+        shipCacheTick = Long.MIN_VALUE;
+    }
+
     // ------------------------------------------------------------------ seat entity lookup / sitting
 
+    /**
+     * The seat entity bound to the seat at {@code pos}, from {@link CrewSeatTicker}'s registry - not a spatial lookup: a seat
+     * entity that just followed its seat into a new ship's shipyard can sit for a second or two in an entity section the level
+     * does not list (container re-runs 11-17: the level listed 0 seat entities for that seat id ~1-2 s after assembly, while the
+     * rider was still on it); a miss there would let {@link #sit} make a second seat entity for the same seat.
+     */
     @Nullable
     public static CrewSeatEntity seatEntityAt(ServerLevel level, BlockPos pos) {
-        for (CrewSeatEntity s : level.getEntitiesOfClass(CrewSeatEntity.class, new AABB(pos).inflate(0.5))) {
-            if (!s.isRemoved() && pos.equals(s.seatPos())) return s;
-        }
-        return null;
+        return CrewSeatTicker.at(level, pos);
     }
 
     @Nullable
@@ -91,6 +128,15 @@ public final class CrewSeats {
         CrewSeatEntity seat = seatEntityAt(level, pos);
         if (seat != null && !seat.getPassengers().isEmpty()) return false;
         if (seat == null) {
+            // code review 1: a seat entity of this seat id that lost its block still holds riders -> this is its seat on the move;
+            // probe it now and never create a second seat entity beside it (the old one would see the seat "taken" and kill)
+            CrewSeatEntity twin = CrewSeatTicker.riddenTwin(level, be.seatId());
+            if (twin != null && footing(level, twin) != CrewSeatCheck.PRESENT) {
+                checkSeat(level, twin, true);
+                log("seat %s at %s not offered: its riders' seat entity is still relocating (now at %s)", be.seatId(), pos.toShortString(),
+                        twin.seatPos == null ? "?" : twin.seatPos.toShortString());
+                return false;
+            }
             seat = new CrewSeatEntity(CrewContent.SEAT_ENTITY, level);
             seat.setPos(pos.getX() + 0.5, pos.getY() + SEAT_ENTITY_Y, pos.getZ() + 0.5);
             seat.bind(be.seatId(), pos);
@@ -112,7 +158,7 @@ public final class CrewSeats {
         CrewSeatEntity seat = seatEntityAt(level, pos);
         Entity occupant = seat == null || seat.getPassengers().isEmpty() ? null : seat.getPassengers().get(0);
         if (occupant == null) {
-            sit(level, pos, player);
+            if (!sit(level, pos, player)) player.displayClientMessage(Component.translatable("crew.radaraddon.seat_taken"), true);
             return;
         }
         if (occupant instanceof CrewMember m && player.getUUID().equals(m.owner())) {
@@ -156,6 +202,20 @@ public final class CrewSeats {
     public static void seatDestroyed(ServerLevel level, BlockPos pos, String why) {
         CrewSeatEntity seat = seatEntityAt(level, pos);
         if (seat != null) killRiders(level, seat, why);
+    }
+
+    /**
+     * The seat block left its cell without a moving flag (VS assembly, a weapon setting air, a command): nothing dies here. The
+     * seat entity probes every tick for {@link CrewRules#SEAT_PROBE_TICKS} (code review 1) so a VS move is followed before the
+     * hull drifts away; a real removal is still found by the interval check (two misses).
+     */
+    public static void seatLeftCell(ServerLevel level, BlockPos pos) {
+        CrewSeatEntity seat = seatEntityAt(level, pos);
+        if (seat == null || seat.getPassengers().isEmpty()) return;
+        long now = level.getGameTime();
+        seat.removedAt = now;
+        seat.probeUntil = now + CrewRules.SEAT_PROBE_TICKS;
+        log("seat %s left %s (not moving): probing", seat.seatId, pos.toShortString());
     }
 
     /** Create contraption carried the seat away (isMoving=true): riders get off alive, at a world point. */
@@ -208,15 +268,16 @@ public final class CrewSeats {
      */
     public static void shipDeleting(Object ship) {
         long id = VsPhysics.shipId(ship);
+        // code review 9: thread first, before touching the (not thread-safe) seat registry
+        if (!onServerThread()) {
+            if (!warnedOffThread) {
+                warnedOffThread = true;
+                com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[CREW] ship {} deleted off the server thread: crew seats left to the polling fallback", id);
+            }
+            return;
+        }
         for (CrewSeatEntity seat : CrewSeatTicker.snapshot()) {
             if (seat.isRemoved() || seat.seatPos == null || !(seat.level() instanceof ServerLevel level)) continue;
-            if (!level.getServer().isSameThread()) {
-                if (!warnedOffThread) {
-                    warnedOffThread = true;
-                    com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[CREW] ship {} deleted off the server thread: crew seats left to the polling fallback", id);
-                }
-                return;
-            }
             if (CrewRules.inWorld(seat.seatPos.getX(), seat.seatPos.getZ())) continue;
             Object on = VsPhysics.shipAt(level, seat.seatPos);
             if (on == null || VsPhysics.shipId(on) != id) continue;
@@ -236,6 +297,10 @@ public final class CrewSeats {
 
     /** TAOV put the hull back into its AI pool (r4 review 5): everyone off at the last known world point, before the next AI. */
     public static void shipPooled(long id) {
+        if (!onServerThread()) {   // code review 9: keep the id, act at the next server tick
+            POOLED_LATER.add(id);
+            return;
+        }
         for (CrewSeatEntity seat : CrewSeatTicker.snapshot()) {
             if (seat.isRemoved() || seat.seatPos == null || !(seat.level() instanceof ServerLevel level)) continue;
             Object on = VsPhysics.shipAt(level, seat.seatPos);
@@ -247,6 +312,19 @@ public final class CrewSeats {
         }
     }
 
+    private static final java.util.concurrent.ConcurrentLinkedQueue<Long> POOLED_LATER = new java.util.concurrent.ConcurrentLinkedQueue<>();
+
+    static boolean onServerThread() {
+        net.minecraft.server.MinecraftServer s = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+        return s != null && s.isSameThread();
+    }
+
+    /** Pool notices that arrived off the server thread (code review 9). Server tick END. */
+    static void drainLater() {
+        Long id;
+        while ((id = POOLED_LATER.poll()) != null) shipPooled(id);
+    }
+
     // ------------------------------------------------------------------ seat entity tick (card 3.3)
 
     /**
@@ -255,9 +333,10 @@ public final class CrewSeats {
      */
     static void tickSeatEntity(ServerLevel level, CrewSeatEntity seat, boolean end) {
         if (seat.isRemoved() || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) return;
+        // code review 4: the START look only exists for when the deleteShip hook is missing; with it, END does everything
+        if (!end && VsPhysics.deleteHookInstalled()) return;
         if (seat.seatId == null || seat.seatPos == null) {
-            seat.ejectPassengers();
-            seat.discard();
+            eject(seat, null);   // code review 8: with the release flag; riders land at the dismount point, never in the shipyard
             return;
         }
         if (seat.getPassengers().isEmpty()) {
@@ -265,10 +344,14 @@ public final class CrewSeats {
             return;
         }
         if (end) seat.emptyTicks = 0;
+        if (seat.probeUntil >= level.getGameTime()) {
+            checkSeat(level, seat, true);
+            return;
+        }
         // a shipyard seat whose ship just went away is handled at once: the shipyard chunk unloads within a tick or two and takes
         // the seat entity and its riders out of the world with it (container real-VS spike 11-17); one claim lookup per tick
         boolean yard = !CrewRules.inWorld(seat.seatPos.getX(), seat.seatPos.getZ());
-        if ((yard && VsPhysics.shipAt(level, seat.seatPos) == null)
+        if ((yard && shipAtCached(level, seat.seatPos) == null)
                 || (end && (level.getGameTime() + (seat.getId() & 15)) % CrewRules.SEAT_CHECK_INTERVAL == 0)) {
             checkSeat(level, seat);
         }
@@ -276,7 +359,7 @@ public final class CrewSeats {
 
     static int footing(ServerLevel level, CrewSeatEntity seat) {
         // a shipyard position whose ship is gone is an orphan before anything else: its chunk may never load again
-        if (!CrewRules.inWorld(seat.seatPos.getX(), seat.seatPos.getZ()) && VsPhysics.shipAt(level, seat.seatPos) == null) {
+        if (!CrewRules.inWorld(seat.seatPos.getX(), seat.seatPos.getZ()) && shipAtCached(level, seat.seatPos) == null) {
             return CrewSeatCheck.ORPHAN;
         }
         BlockState st = LoadedBlocks.state(level, seat.seatPos);
@@ -288,12 +371,19 @@ public final class CrewSeats {
     }
 
     static void checkSeat(ServerLevel level, CrewSeatEntity seat) {
+        checkSeat(level, seat, false);
+    }
+
+    /** {@code probe}: one of the per-tick looks after the block left its cell - acts only on finding the seat (code review 1). */
+    static void checkSeat(ServerLevel level, CrewSeatEntity seat, boolean probe) {
         int foot = footing(level, seat);
         long now = level.getGameTime();
         if (foot == CrewSeatCheck.PRESENT) {
             remember(level, seat);
             seat.misses = 0;
             seat.goneAt = -1;
+            seat.removedAt = -1;
+            seat.probeUntil = -1;
             return;
         }
         if (foot == CrewSeatCheck.UNLOADED && seat.goneAt < 0) return;
@@ -315,14 +405,21 @@ public final class CrewSeats {
         }
         List<BlockPos> where = new ArrayList<>();
         List<CrewSeatCandidate> cands = new ArrayList<>();
+        double fastest = 0;
         for (CrewSeatWhere w : CrewSeatIndex.find(seat.seatId)) {
             if (!w.dim().equals(level.dimension()) || w.pos().equals(seat.seatPos)) continue;
             Vec3 cw = blockWorld(level, w.pos());
             CrewSeatEntity other = seatEntityAt(level, w.pos());
             where.add(w.pos());
             cands.add(new CrewSeatCandidate(arr(cw), other != null && other != seat));
+            Object on = VsPhysics.shipAt(level, w.pos());
+            if (on != null) fastest = Math.max(fastest, VsPhysics.linearVelocity(on).length());
         }
-        CrewSeatVerdict r = CrewSeatCheck.check(foot, cands, ref, threshold, seat.misses, now, seat.goneAt);
+        // code review 1: the block left its cell at removedAt; a hull assembled in mid-air has been falling (or flying) since,
+        // so the reach grows with the candidate ship's speed x the time since, like the moving-ship case
+        if (nowWorld != null && seat.removedAt >= 0) threshold = CrewRules.relocateThreshold(fastest, now - seat.removedAt);
+        CrewSeatVerdict r = probe ? CrewSeatCheck.probe(foot, cands, ref, threshold, seat.misses, now, seat.goneAt)
+                : CrewSeatCheck.check(foot, cands, ref, threshold, seat.misses, now, seat.goneAt);
         if ((seat.goneAt >= 0 || r.goneAt() >= 0) && r.action() != CrewSeatCheck.WAIT) {
             log("seat %s ship-gone check: footing %d, %d candidate(s), action %d", seat.seatId, foot, cands.size(), r.action());
         }
@@ -350,6 +447,8 @@ public final class CrewSeats {
     static void moveTo(ServerLevel level, CrewSeatEntity seat, BlockPos to) {
         BlockPos from = seat.seatPos;
         seat.bind(seat.seatId, to);
+        seat.removedAt = -1;
+        seat.probeUntil = -1;
         seat.teleportTo(to.getX() + 0.5, to.getY() + SEAT_ENTITY_Y, to.getZ() + 0.5);
         remember(level, seat);
         log("seat %s moved %s -> %s, riders follow (%d)", seat.seatId, from == null ? "?" : from.toShortString(), to.toShortString(),

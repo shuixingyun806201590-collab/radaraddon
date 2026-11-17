@@ -56,6 +56,25 @@ public final class VsPhysics {
     public static void onShipPooled(java.util.function.LongConsumer l) {
     }
 
+    private static volatile Boolean deleteHookInstalled;
+
+    /** Same as the real facade (reflection on VS's ship world for the merged handler); -Dcrew.nohook=true reports false. */
+    public static boolean deleteHookInstalled() {
+        if (Boolean.getBoolean("crew.nohook")) return false;
+        Boolean b = deleteHookInstalled;
+        if (b != null) return b;
+        boolean found = false;
+        try {
+            Class<?> c = Class.forName("org.valkyrienskies.core.impl.game.ships.ShipObjectServerWorld", false, VsPhysics.class.getClassLoader());
+            for (java.lang.reflect.Method m : c.getDeclaredMethods()) if (m.getName().endsWith("radar$beforeDelete")) { found = true; break; }
+        } catch (ReflectiveOperationException | LinkageError e) {
+            org.slf4j.LoggerFactory.getLogger("radaraddon").warn("[VsPhysics] cannot look for the ship-delete hook: {}", e.toString());
+        }
+        org.slf4j.LoggerFactory.getLogger("radaraddon").info("[VsPhysics] ship-delete hook installed: {}", found);
+        deleteHookInstalled = found;
+        return found;
+    }
+
     public static AABB localBounds(Object ship) {
         if (!(ship instanceof Ship s) || s.getShipAABB() == null) return null;
         org.joml.primitives.AABBic b = s.getShipAABB();

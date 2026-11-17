@@ -28,7 +28,8 @@ public class CrewFollowGoal extends Goal {
         return p != null && p.isAlive() && p.level() == level ? p : null;
     }
 
-    private static boolean onShip(ServerPlayer p) {
+    /** The owner sits in a shipyard position or stands on a ship (8h); shared with the boarding goal. */
+    static boolean onShip(ServerPlayer p) {
         return !CrewRules.inWorld(p.getX(), p.getZ()) || VsPhysics.shipAt(p.level(), p.blockPosition()) != null;
     }
 
