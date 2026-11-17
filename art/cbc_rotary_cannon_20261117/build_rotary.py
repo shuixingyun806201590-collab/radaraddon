@@ -69,55 +69,111 @@ NOVAR = ('barrel', 'bore', 'brass', 'tip', 'link', 'lamp', 'lamp_lit', 'dial', '
 PANELLED = ('cast', 'armor', 'hatch', 'ammo')
 
 
+CRATE_STYLE = os.environ.get('ROT_CRATE_STYLE', 'C')
+# Colours sampled from CBC's own autocannon ammo container (5.8.2 textures): warm olive steps + brass. Green/yellow only.
+CP = {'d0': (40, 45, 6), 'd1': (48, 53, 9), 'd2': (55, 62, 13), 'd3': (64, 71, 22), 'd4': (69, 76, 21), 'm1': (80, 86, 42),
+      'm2': (92, 96, 55), 'm3': (98, 102, 62), 'm4': (106, 112, 70), 'b0': (161, 122, 46), 'b1': (193, 149, 62), 'b2': (211, 172, 74),
+      'b3': (234, 206, 103)}
+RIM_PX = {'A': 2, 'B': 3, 'C': 3}
+
+
 def paint_crate(style, w, h, c, hi, lo, contact):
-    """16x16 block textures for the multi-block ammo box (army green + yellow only, user 11-17).
-    Side/top/bottom tile SEAMLESSLY (no outer border) so neighbouring boxes read as one crate; the frame and its shadow
-    come from rim overlays on exposed edges only. Shading is mid-contrast green steps (no near-black lines, no specks)."""
-    G = {'hi': (128, 144, 92, 255), 'lit': (112, 128, 80, 255), 'base': (90, 105, 64, 255), 'shade': (72, 85, 50, 255),
-         'deep': (56, 67, 39, 255), 'y_hi': (226, 198, 96, 255), 'y': (196, 168, 66, 255), 'y_lo': (150, 126, 46, 255)}
-    im = Image.new('RGBA', (w, h), G['base'])
+    """16x16 multi-block ammo box textures (user 11-17: army green + yellow only, shaded, not dirty, not ugly).
+    Three directions after studying CBC's autocannon ammo container and Create's connected casings:
+      A  CBC container look: flat olive fields, two recessed slots, thin 2 px frame, brass rounds in the port.
+      B  Create casing look: bevelled frame with an inner shadow line, olive plank panel, one yellow band.
+      C  Open-top ammo crate: B's frame and plain slotted sides, the whole lid is a tray of brass cartridge heads.
+    Faces tile seamlessly; the frame strips (rim) are overlays on exposed edges only."""
+    P = {k: v + (255,) for k, v in CP.items()}
+    st = CRATE_STYLE
+    im = Image.new('RGBA', (w, h), P['d4'])
     d = ImageDraw.Draw(im)
+    L = lambda x0, y0, x1, y1, k: d.line((x0, y0, x1, y1), fill=P[k])
+
+    def slots(rows):
+        for y in rows:                                     # recessed slot: dark under the upper lip, lit lower lip
+            L(0, y, w - 1, y, 'd0')
+            L(0, y + 1, w - 1, y + 1, 'd1')
+            L(0, y + 2, w - 1, y + 2, 'm1')
+
+    def planks(vertical):
+        for k in range(16):                                 # 4 px planks: lit edge, field, groove
+            ph = k % 4
+            col = 'm1' if ph == 0 else 'd1' if ph == 3 else ('d4' if (k // 4) % 2 else 'd3')
+            if vertical:
+                L(k, 0, k, h - 1, col)
+            else:
+                L(0, k, w - 1, k, col)
+
+    def brass_tray():
+        im2 = Image.new('RGBA', (w, h), P['d1'])
+        d2 = ImageDraw.Draw(im2)
+        for gy in range(0, 16, 4):                          # 4x4 grid of cartridge heads (primer centre), seamless period 4
+            for gx in range(0, 16, 4):
+                d2.rectangle((gx, gy, gx + 2, gy + 2), fill=P['b1'])
+                d2.point((gx, gy), fill=P['b3'])
+                d2.point((gx + 1, gy), fill=P['b2'])
+                d2.point((gx, gy + 1), fill=P['b2'])
+                d2.point((gx + 2, gy + 2), fill=P['b0'])
+                d2.point((gx + 1, gy + 1), fill=P['b0'])
+        return im2
+
     if style == 'crate_side':
-        for y0 in (2, 12):                                   # pressed ribs: lit upper line, shaded lower line
-            d.line((0, y0, w - 1, y0), fill=G['lit'])
-            d.line((0, y0 + 1, w - 1, y0 + 1), fill=G['shade'])
-        d.line((0, 6, w - 1, 6), fill=G['y_hi'])             # yellow band: lit top, body, darker lower edge
-        d.line((0, 7, w - 1, 7), fill=G['y'])
-        d.line((0, 8, w - 1, 8), fill=G['y_lo'])
-        d.line((0, 9, w - 1, 9), fill=G['shade'])            # band casts a soft shadow on the face below
-        d.line((0, 15, w - 1, 15), fill=(84, 98, 59, 255))   # faint lower tone so stacked boxes keep a floor line
+        if st == 'B':
+            planks(True)
+            L(0, 7, w - 1, 7, 'b3')
+            L(0, 8, w - 1, 8, 'b1')
+            L(0, 9, w - 1, 9, 'd0')
+        else:
+            for x in range(0, 16, 8):                       # broad, quiet two-tone fields (CBC side)
+                d.rectangle((x, 0, x + 3, h - 1), fill=P['d3'])
+            slots((3, 11))
+            if st == 'A':
+                L(0, 7, w - 1, 7, 'b2')
+                L(0, 8, w - 1, 8, 'b0')
     elif style == 'crate_top':
-        im = Image.new('RGBA', (w, h), (98, 114, 70, 255))   # lid catches more light than the sides
-        d = ImageDraw.Draw(im)
-        for x0 in (3, 11):                                   # lid ribs, continuous across neighbouring boxes
-            d.line((x0, 0, x0, h - 1), fill=G['hi'])
-            d.line((x0 + 1, 0, x0 + 1, h - 1), fill=G['shade'])
+        if st == 'C':
+            return brass_tray()
+        if st == 'B':
+            im = Image.new('RGBA', (w, h), P['d4'])
+            d = ImageDraw.Draw(im)
+            planks(False)
+        else:
+            im = Image.new('RGBA', (w, h), P['m3'])          # CBC lid top: lighter olive, two seams
+            d = ImageDraw.Draw(im)
+            for x0 in (4, 11):
+                L(x0, 0, x0, h - 1, 'm4')
+                L(x0 + 1, 0, x0 + 1, h - 1, 'm1')
     elif style == 'crate_bottom':
-        im = Image.new('RGBA', (w, h), G['shade'])
+        im = Image.new('RGBA', (w, h), P['d1'])
     elif style == 'crate_rim':
-        # Raised frame strips, 3 px: outer bead lit (top/left) or dark return (bottom/right), frame body, and the
-        # frame's contact shadow on the face. Rows 0-2 / 13-15 run the full width, columns 0-2 / 13-15 rows 3-12, so
-        # every strip is uniform along its length (no tick marks where boxes join).
-        im = Image.new('RGBA', (w, h), G['deep'])
+        r = RIM_PX[st]
+        im = Image.new('RGBA', (w, h), P['m2'])
         d = ImageDraw.Draw(im)
-        for x, col in [(0, G['hi']), (1, G['deep']), (2, G['shade'])]:
-            d.line((x, 3, x, h - 4), fill=col)
-        for x, col in [(w - 3, G['lit']), (w - 2, G['deep']), (w - 1, (44, 53, 30, 255))]:
-            d.line((x, 3, x, h - 4), fill=col)
-        for y, col in [(0, G['hi']), (1, G['deep']), (2, G['shade'])]:
-            d.line((0, y, w - 1, y), fill=col)
-        for y, col in [(h - 3, G['lit']), (h - 2, G['deep']), (h - 1, (44, 53, 30, 255))]:
-            d.line((0, y, w - 1, y), fill=col)
+        if r == 2:                                          # A: thin CBC frame: light outer line, shadow inner line
+            top, bot = ['m3', 'd1'], ['d1', 'd0']
+        else:                                               # B/C: Create bevel: lit bevel, frame, inner shadow
+            top, bot = ['m4', 'm2', 'd0'], ['d1', 'm1', 'd0']
+        for i, k in enumerate(top):
+            L(i, r, i, h - 1 - r, k)
+            L(0, i, w - 1, i, k)
+        for i, k in enumerate(bot):
+            L(w - r + i, r, w - r + i, h - 1 - r, k)
+            L(0, h - r + i, w - 1, h - r + i, k)
     elif style == 'crate_port':
-        # Belt outlet: cut-out overlay; yellow lip ring (lit far edge... dark near edge), dark green recess.
         im = Image.new('RGBA', (w, h), (0, 0, 0, 0))
         d = ImageDraw.Draw(im)
-        d.rectangle((3, 3, w - 4, h - 4), fill=G['y'])
-        d.line((3, 3, w - 4, 3), fill=G['y_hi'])
-        d.line((3, h - 4, w - 4, h - 4), fill=G['y_lo'])
-        d.rectangle((4, 4, w - 5, h - 5), fill=(30, 37, 21, 255))
-        d.line((4, 4, w - 5, 4), fill=(20, 25, 14, 255))
-        d.line((4, h - 5, w - 5, h - 5), fill=(52, 62, 36, 255))
+        d.rectangle((3, 3, w - 4, h - 4), fill=P['b2'])      # yellow lip ring around the outlet
+        L(3, 3, w - 4, 3, 'b3')
+        L(3, h - 4, w - 4, h - 4, 'b0')
+        if st == 'A':                                       # brass rounds visible in the outlet (CBC "filled" top)
+            d.rectangle((4, 4, w - 5, h - 5), fill=P['d0'])
+            for gx in range(5, w - 6, 3):
+                d.rectangle((gx, 5, gx + 1, h - 6), fill=P['b1'])
+                d.point((gx, 5), fill=P['b3'])
+        else:
+            d.rectangle((4, 4, w - 5, h - 5), fill=P['d0'])
+            L(4, h - 5, w - 5, h - 5, 'd2')
     return im
 
 
@@ -546,7 +602,6 @@ LINK_RANGE = 3                       # proposal: a box group links to a rotary c
 
 
 CRATE_STYLES = ('crate_side', 'crate_top', 'crate_bottom', 'crate_rim', 'crate_port')
-RIM = 3 / 16                         # frame strip width on exposed edges (2 px frame + 1 px contact shadow)
 OVER = .002                          # overlay lift above the face (game JSON: 0.032 units)
 DIRS = {'north': (2, -1), 'south': (2, 1), 'west': (0, -1), 'east': (0, 1), 'down': (1, -1), 'up': (1, 1)}
 # Face-relative side (as seen from outside, texture u right / v down) of each in-plane world direction.
@@ -556,12 +611,14 @@ FACE_SIDE = {'north': {'up': 'top', 'down': 'bottom', 'east': 'left', 'west': 'r
              'west': {'up': 'top', 'down': 'bottom', 'north': 'left', 'south': 'right'},
              'up': {'north': 'top', 'south': 'bottom', 'west': 'left', 'east': 'right'},
              'down': {'north': 'top', 'south': 'bottom', 'west': 'left', 'east': 'right'}}
-SIDE_UV = {'top': (0, 0, 16, 3), 'bottom': (0, 13, 16, 16), 'left': (0, 3, 3, 13), 'right': (13, 3, 16, 13)}
 PORT_EXIT = (.5, 1.03, .5)           # box-local: belt leaves the port straight up over the guide roller
 
 
 def crate_parts():
     """Every multipart piece as (name, condition, from, to, face, texture, uv16). condition: dict of blockstate values."""
+    r = RIM_PX[CRATE_STYLE]
+    RIM = r / 16
+    SIDE_UV = {'top': (0, 0, 16, r), 'bottom': (0, 16 - r, 16, 16), 'left': (0, r, r, 16 - r), 'right': (16 - r, r, 16, 16 - r)}
     out = [('core', {}, (0, 0, 0), (1, 1, 1), None, None, None)]
     for face, (ax, sg) in DIRS.items():
         for edge, side in FACE_SIDE[face].items():
