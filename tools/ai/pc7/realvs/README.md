@@ -19,6 +19,8 @@ PA-2 前置 P1 的运行验证：伞兵在 VS 飞机舱门门槛上挂钩，出�
 | `build.sh.txt` | 编译 → 打包（带 radaraddon 的 assets）→ ForgeAutoRenamingTool 改 SRG 名。`REPO=<integrate 的 worktree>` |
 | `record-pc7dive.sh.txt` | 俯冲对照：`record-pc7dive.sh <jar> <标签>`，启动参数多加 `-Dpc7.dive=true`（`launch-pc7dive.sh` 由 `launch-pc7vs.sh` 加这一项得到） |
 | `record-pc7vs.sh.txt` | 用 `grpsea-clean` 平海存档，在 Xvfb 下跑客户端，ffmpeg 每秒 15 帧录屏 |
+| `record-pc6dive.sh.txt` | PC-6 玩家俯冲：`record-pc6dive.sh <jar> <标签>`。环境变量 `WAIT`：在门槛上挂着站几 tick 再出门，默认 10，0 表示挂钩同 tick 出门；`HOP=true`：舱内跳检查。启动参数在 `launch-pc7dive.sh` 的基础上加 `-Dpc7.player=true`，存成 `launch-pc7pdive.sh` |
+| `cut_pc6.py.txt` | 按日志里的毫秒时间剪片：0.5 倍速，中文标注 |
 | `pc7-door-log.txt` | 逐 tick 日志（仓库忽略 `*.log`，所以用 .txt。11-18 第 2 轮那份没进库，已用同一份代码重跑补上） |
 | `video/` | 两段剪好的录像（0.5 倍速，带中文标注） |
 
@@ -61,3 +63,36 @@ PA-2 实测发现，出门那一刻飞机若开始俯冲，伞兵会摔死（`fe
 - **修复后**（`feat/pc7-dive-exit`）：
   - 第 9 tick 解锁（与平飞相同），开伞，落地伤害 0；
   - 日志 `pc7-dive-after-log.txt`，录像 `video/pc7-dive-after.mp4`（15.7 秒）。
+
+## PC-6 玩家俯冲出门（11-18，`feat/pc6-dive-exit`）
+用户 11-18 要求玩家路径（`StaticLineHooks`）照 PC-7 的修法改。本节是 `-Dpc7.dive=true -Dpc7.player=true` 的真 VS 对照。
+
+跳的是测试账号本人：
+- 生存模式，穿 T-5，站在门槛上，用玩家自己的 `StaticLineHooks.hook` 挂钩；
+- 挂钩后在门槛上站 `WAIT` tick，然后放到门外一格；
+- 第 2 tick 起机舱以 30 m/s 俯冲，和 PC-7 那组相同。
+
+修复前用 integrate d492cc7e4 的伞降源码，修复后用本分支。日志都是 `pc6-dive-<组>-log.txt`。
+
+| 组 | 修复前 | 修复后 |
+|---|---|---|
+| `w10`：甲板已记下（服务端看到他站在甲板上） | 出门第 10 tick 解锁；开伞，落地伤害 0 | 第 10 tick 解锁；开伞，落地伤害 0 |
+| `w0`：挂钩同 tick 出门，甲板没记下 | 一直不解锁、不开伞，挂着绳落到石台（录像 `video/pc6-dive-pold-w0.mp4`）| 出门第 1 tick 记下出门高度，第 12 tick 解锁；开伞，落地伤害 0（`video/pc6-dive-pfix-w0.mp4`）|
+| `hop`：进舱内两格，俯冲时起跳 3 次 | 不适用：修复前玩家路径不记出门高度 | 出门高度一次都没记，没解锁，一直挂着（`video/pc6-dive-pfix-hop.mp4`）|
+
+为什么 `w10` 修复前也开了伞：
+- VS 会把最近站过船的实体随船拖 20 tick（VS 2.3.0-beta.10 的 `EntityDraggingInformation.TICKS_TO_DRAG_ENTITIES = 20`）。
+- 玩家在门槛上站过，出门后就跟着机舱往下走，按船本地坐标自己照常往下掉。所以俯冲对他相当于平飞，旧规则照常解锁。
+- PC-7 那组的僵尸放上门槛后同一 tick 就被放到门外，没在船上站过一 tick，不被拖，所以修复前会摔死。PA-2 实测走的是 CREW 的载体流程，伞兵同样摔死。
+- 离线测试 `test_pc6_dive_exit.py` 没模拟 VS 拖带，测的是没人拖的情形。
+
+`w0` 修复前那组的落地伤害：
+- 本轮落地后服务端没扣血；
+- 11-18 第一轮同一场景（驱动旧版，挂钩同 tick 出门）摔死，`Tester fell from a high place`。
+- 伞没开是确定的。玩家被 VS 拖着跳时坠落伤害怎么算，本测试不判。
+
+`hop` 说明：VS 的 `feature.clip_replace.MixinLevel` 把 `Level.clip` 换成连船一起算（`clipIncludeShips`），所以替身的 `WorldShipRayClip.clip` 也看得到舱内地板。
+
+运行待验：
+- 多人、高延迟下的玩家；
+- 真门面 `WorldShipRayClip`（这里用的是替身加 VS 的 `clip_replace`）。

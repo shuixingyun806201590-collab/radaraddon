@@ -164,14 +164,20 @@ public final class StaticLineHooks {
 		if (p.onGround()) {
 			ref.deck = feet;
 			ref.airborne = 0;
+			ref.exitY = Double.NaN;
 		} else {
 			ref.airborne++;
+			if (Double.isNaN(ref.exitY) && groundBelow(level, p.position(), NpcJumpRules.EXIT_CLEAR + 1.0) > NpcJumpRules.EXIT_CLEAR) {
+				ref.exitY = p.getY();                    // PC-6 dive (user 11-18): his first tick out of the aircraft, nothing under him
+			}
 		}
 		if (StaticLineMath.unhooks(dist, p.onGround(), onCableShip)) {
 			unhook(p, "radaraddon.static_line.unhooked");
 			return;
 		}
-		double belowDeck = ref.deck == null ? 0.0 : ref.deck.y - feet.y;
+		// PC-6 dive (user 11-18, as PC-7's NPCs): out of the aircraft his fall in the world counts too - one diving faster than
+		// he falls kept him over its sill in its own frame, and the line never armed (NpcJumpRules.belowAfterExit)
+		double belowDeck = NpcJumpRules.belowAfterExit(ref.deck == null ? 0.0 : ref.deck.y - feet.y, ref.exitY, p.getY());
 		if (StaticLineMath.opens(dist, ref.airborne, belowDeck, ParachuteItem.canDeploy(p), onCableShip)) {
 			// out of the door: the line comes off at the door and arms the pack (PC-6 r3: it opens after a free fall)
 			HOOKED.remove(p.getUUID());

@@ -43,6 +43,22 @@ public final class Pc7DoorTest {
 	static final boolean ON = Boolean.getBoolean("pc7.door");
 	/** PA-2 dive run (11-18): two ticks after A is out (its level speed taken), the cabin dives at 30 m/s; no control. */
 	static final boolean DIVE = Boolean.getBoolean("pc7.dive");
+	/** PC-6 dive (11-18): the test account itself jumps (survival, the T-5 worn, StaticLineHooks.hook), with the dive. */
+	public static final boolean PLAYER = Boolean.getBoolean("pc7.player");
+	/**
+	 * Ticks he stands hooked on the sill before he steps out: 10 - the server has seen him on the deck, so it knows his
+	 * deck (StaticLineRef.deck); 0 - hooked and out in the same tick, his deck never known (the first 11-18 runs).
+	 */
+	static final int PLAYER_WAIT = Integer.getInteger("pc7.playerWait", 10);
+	/**
+	 * PC-6 dive, the cabin check: instead of the door he goes two blocks in (the cabin floor under him) and jumps as the
+	 * cabin dives (and again 12 and 24 ticks later) - his exit height must never be taken in the cabin (the floor is
+	 * within NpcJumpRules.EXIT_CLEAR: VS's clip_replace makes Level.clip see ship blocks), nor the line arm.
+	 */
+	static final boolean HOP = Boolean.getBoolean("pc7.playerHop");
+	static boolean hopExitTaken;
+	static double hopMaxAbove = Double.NEGATIVE_INFINITY;
+	static int playerStep = -1;
 	static final int START = 300;                 // VS bakes terrain and water late: build 15 s after the player is in
 	static PrintWriter out;
 	static int t = -1, top, y0, phase, phaseAt;
@@ -142,7 +158,10 @@ public final class Pc7DoorTest {
 		if (t == START) build(l);
 		if (t > START && t <= START + 60 && t % 10 == 1) doorCamera(p, l);
 		if (t == START + 40) fitOut(l);
-		if (t == START + 60) jump(l, p, true);
+		if (t == START + 60) { if (PLAYER) playerOnSill(l, p); else jump(l, p, true); }
+		if (PLAYER && phase == 0 && playerStep == 0 && t - phaseAt == 20) playerHook(l, p);
+		if (PLAYER && phase == 0 && playerStep == 1 && t - phaseAt == PLAYER_WAIT) playerOut(l, p);
+		if (PLAYER && phase == 1) { playerFollow(l, p); return; }
 		if (DIVE && phase == 1 && t - phaseAt == 2) dive(l);
 		if (phase == 1) follow(l, p, aId, true);
 		if (phase == 1 && (landedA || t - phaseAt > 700)) {
@@ -187,6 +206,111 @@ public final class Pc7DoorTest {
 		ship = ShipAssemblyKt.createNewShipWithBlocks(new BlockPos(0, y0, 2), set, l);
 		VsPhysics.setStatic(ship, true);
 		log("cabin is VS ship " + ship.getId() + ", static " + ship.isStatic());
+	}
+
+	/** The test account on the sill, standing on the cabin's floor: survival, the T-5 worn. */
+	static void playerOnSill(ServerLevel l, ServerPlayer p) {
+		Vec3 sillLocal = new Vec3(sillYard.getX() + 0.5, sillYard.getY() + 1.0, sillYard.getZ() + 0.5);
+		Vec3 onSill = world(sillLocal);
+		p.setGameMode(GameType.SURVIVAL);
+		p.setItemSlot(EquipmentSlot.CHEST, new ItemStack(ParachuteRegistry.PACK.get()));
+		p.teleportTo(l, onSill.x, onSill.y, onSill.z, 180, 20);
+		playerStep = 0;
+		phaseAt = t;
+		log("player on the sill " + fmt(onSill) + ", survival, T-5 worn " + ParachutePacks.worn(p));
+	}
+
+	/** Hooked standing on the sill (the player's own StaticLineHooks.hook), as a player hooks up in the cabin. */
+	static void playerHook(ServerLevel l, ServerPlayer p) {
+		if (!(l.getBlockEntity(cableYard) instanceof StaticLineCableBlockEntity cable)) {
+			log("no cable block entity at " + cableYard);
+			done = true;
+			return;
+		}
+		log("player before the hook: onGround " + p.onGround() + ", stood on ship " + VsPhysics.shipId(VsPhysics.entityShip(p)) + " (cabin " + ship.getId() + ")");
+		StaticLineHooks.hook(p, cable);
+		playerStep = 1;
+		phaseAt = t;
+		log("player hooked on the sill " + (StaticLineHooks.of(p) != null) + ", out after " + PLAYER_WAIT + " ticks" + refState(p));
+		if (PLAYER_WAIT == 0) playerOut(l, p);
+	}
+
+	/** PLAYER_WAIT ticks later, one block out of the door (a world point, air under him); the dive two ticks later. */
+	static void playerOut(ServerLevel l, ServerPlayer p) {
+		log("player before the step out" + refState(p));
+		Vec3 outside = world(new Vec3(sillYard.getX() + 0.5, sillYard.getY() + 1.0, sillYard.getZ() + (HOP ? -1.5 : 1.5)));
+		p.teleportTo(l, outside.x, outside.y, outside.z, 180, 20);
+		p.setDeltaMovement(Vec3.ZERO);
+		phase = 1;
+		phaseAt = t;
+		aId = p.getUUID();
+		log("player hooked " + (StaticLineHooks.of(p) != null) + (HOP ? ", two blocks into the cabin at " : ", put out at ") + fmt(outside) + " | " + pstate(p));
+	}
+
+	static boolean armedP, chuteP;
+
+	static String pstate(ServerPlayer m) {
+		String v = m.getVehicle() instanceof ParachuteEntity c ? String.format(Locale.ROOT, "chute(state=%d)", c.state()) : "none";
+		Vec3 local = VsPhysics.pointToLocal(ship, m.position(), false);
+		Vec3 sillNow = world(new Vec3(sillYard.getX() + 0.5, sillYard.getY() + 1.0, sillYard.getZ() + 0.5));
+		return String.format(Locale.ROOT, "pos=(%.2f,%.2f,%.2f) sill_y=%.2f below_sill=%.2f vy=%.3f ground=%s hooked=%s armed=%s vehicle=%s hp=%.1f",
+				m.getX(), m.getY(), m.getZ(), sillNow == null ? Double.NaN : sillNow.y, local == null ? Double.NaN : sillYard.getY() + 1.0 - local.y,
+				m.getDeltaMovement().y, m.onGround(), StaticLineHooks.of(m) != null, StaticLineHooks.armed(m), v, m.getHealth()) + refState(m);
+	}
+
+	/** The static line's own note of him: the deck it measures from (in the cable's frame, as below_sill), airborne ticks. */
+	static String refState(ServerPlayer m) {
+		StaticLineRef r = StaticLineHooks.of(m);
+		if (r == null) return "";
+		return String.format(Locale.ROOT, " | ref deck_below_sill=%.2f airborne=%d exitY=%.2f", r.deck == null ? Double.NaN : sillYard.getY() + 1.0 - r.deck.y, r.airborne, r.exitY);
+	}
+
+	static void playerFollow(ServerLevel l, ServerPlayer p) {
+		if (DIVE && t - phaseAt == 2) dive(l);
+		if (HOP) {
+			playerHop(p);
+			return;
+		}
+		if (StaticLineHooks.armed(p)) armedP = true;
+		if (p.getVehicle() instanceof ParachuteEntity) chuteP = true;
+		if ((t - phaseAt) % 3 == 0 || t - phaseAt < 30) log("P " + pstate(p));
+		boolean down = !p.isAlive() || p.isDeadOrDying() || (p.onGround() && t - phaseAt > 20 && !(p.getVehicle() instanceof ParachuteEntity));
+		if (down || t - phaseAt > 500) {
+			log("P done | " + pstate(p));
+			log(String.format(Locale.ROOT, "RESULT player%s: armed %b, canopy %b, alive %b, hp %.1f", DIVE ? " dive" : "", armedP, chuteP, p.isAlive() && !p.isDeadOrDying(), p.getHealth()));
+			shot = "pc6-player-down";
+			phase = 4;
+			phaseAt = t;
+		}
+	}
+
+	/** The cabin check: jumps at the dive and 12, 24 ticks on; 40 ticks of the dive, then the result. */
+	static void playerHop(ServerPlayer p) {
+		int k = t - phaseAt;
+		if (k == 2 || k == 14 || k == 26) {
+			p.setDeltaMovement(p.getDeltaMovement().x, 0.42, p.getDeltaMovement().z);
+			p.hurtMarked = true;
+			log("P jumps in the cabin" + refState(p));
+		}
+		StaticLineRef r = StaticLineHooks.of(p);
+		if (r != null && !Double.isNaN(r.exitY)) hopExitTaken = true;
+		if (StaticLineHooks.armed(p)) armedP = true;
+		double above = -below(p);
+		if (k > 2 && Double.isFinite(above)) hopMaxAbove = Math.max(hopMaxAbove, above);
+		log("P " + pstate(p));
+		if (k >= 42 || !p.isAlive()) {
+			log(String.format(Locale.ROOT, "RESULT player cabin hop in a dive: exit height taken %b, armed %b, still hooked %b, highest above the floor %.2f, alive %b",
+					hopExitTaken, armedP, StaticLineHooks.of(p) != null, hopMaxAbove, p.isAlive()));
+			shot = "pc6-player-hop";
+			phase = 4;
+			phaseAt = t;
+		}
+	}
+
+	/** His feet under the sill's top in the cabin's frame (negative: above the floor). */
+	static double below(ServerPlayer m) {
+		Vec3 local = VsPhysics.pointToLocal(ship, m.position(), false);
+		return local == null ? Double.NaN : sillYard.getY() + 1.0 - local.y;
 	}
 
 	/** The cabin starts falling and is thrown down at 30 m/s (VS teleport keeps its pose, sets its velocity). */
