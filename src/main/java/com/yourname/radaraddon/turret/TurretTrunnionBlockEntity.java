@@ -83,6 +83,8 @@ public class TurretTrunnionBlockEntity extends SmartBlockEntity implements Contr
 	private int builtRateRaw = RATE_FALLBACK;
 	/** Autocannon: game time until which the trigger is held. */
 	private long triggerUntil = Long.MIN_VALUE;
+	/** Game time up to which a drop of the magazine counts as rounds fired (AM2: only while the trigger is or just was held). */
+	private long countUntil = Long.MIN_VALUE;
 	@Nullable
 	private UUID toggleBy;
 	private int syncAge;
@@ -261,8 +263,8 @@ public class TurretTrunnionBlockEntity extends SmartBlockEntity implements Contr
 
 	/**
 	 * {@code who} fires (CREW-P3T). Refused while a higher writer holds the turret or the turret is off / stowing. A big
-	 * cannon: true only when a round left the barrel in this call (a new CBC round near the gun; counted in
-	 * {@link #shots()}). An autocannon: the trigger held for {@link #TRIGGER_TICKS} ticks from now - true when the
+	 * cannon: true only when a round left the barrel in this call (new CBC projectiles near the gun; one shot in
+	 * {@link #shots()} however many projectiles the round makes). An autocannon: the trigger held for {@link #TRIGGER_TICKS} ticks from now - true when the
 	 * trigger was taken and the magazine is not empty; the rounds that leave are counted in {@link #shots()} tick by tick.
 	 */
 	public boolean fire(int who) {
@@ -277,6 +279,7 @@ public class TurretTrunnionBlockEntity extends SmartBlockEntity implements Contr
 		try {
 			if (cannon instanceof MountedAutocannonContraption) {
 				triggerUntil = sl.getGameTime() + TRIGGER_TICKS;
+				countUntil = triggerUntil + TurretLeaseRules.COUNT_GRACE;
 				triggerWho = who;
 				trigger(sl, g, cannon);
 				return autoAmmo(cannon) > 0;
@@ -284,11 +287,9 @@ public class TurretTrunnionBlockEntity extends SmartBlockEntity implements Contr
 			int before = roundsNear(sl, g);
 			cannon.onRedstoneUpdate(sl, g, true, 15, this);
 			int left = roundsNear(sl, g) - before;
-			if (left > 0) {
-				shots += left;
-				return true;
-			}
-			return false;
+			int fired = TurretLeaseRules.bigShots(left);
+			shots += fired;
+			return fired > 0;
 		} catch (RuntimeException e) {
 			LOG.warn("[turret] trunnion {}: firing failed", worldPosition.toShortString(), e);
 			return false;
@@ -319,6 +320,9 @@ public class TurretTrunnionBlockEntity extends SmartBlockEntity implements Contr
 
 	/** Cease fire now (an autocannon's trigger let go; the turret's own, no lease). */
 	public void ceaseFire() {
+		if (triggerUntil != Long.MIN_VALUE && level != null) {
+			countUntil = Math.min(countUntil, level.getGameTime() + TurretLeaseRules.COUNT_GRACE);
+		}
 		triggerUntil = Long.MIN_VALUE;
 		PitchOrientedContraptionEntity g = gun();
 		if (g != null && level instanceof ServerLevel sl && g.getContraption() instanceof AbstractMountedCannonContraption cannon) {
@@ -634,14 +638,13 @@ public class TurretTrunnionBlockEntity extends SmartBlockEntity implements Contr
 				boolean[] st = turretState();
 				if (TurretLeaseRules.triggerLost(lease(), triggerWho, sl.getGameTime(), st[0], st[1])) {
 					triggerUntil = Long.MIN_VALUE;
+					countUntil = Math.min(countUntil, sl.getGameTime() + TurretLeaseRules.COUNT_GRACE);
 				}
 			}
 			trigger(sl, g, cannon);   // H2: the trigger let go when its hold runs out; also after a reload
 			int ammo = autoAmmo(cannon);
 			if (ammo >= 0) {
-				if (lastAmmo >= 0 && ammo < lastAmmo) {
-					shots += lastAmmo - ammo;
-				}
+				shots += TurretLeaseRules.autoShots(lastAmmo, ammo, sl.getGameTime(), countUntil);
 				lastAmmo = ammo;
 			}
 		}
