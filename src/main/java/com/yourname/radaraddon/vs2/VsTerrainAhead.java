@@ -171,11 +171,13 @@ public final class VsTerrainAhead {
 		double on = VsAheadConfig.onSpeed(), seconds = VsAheadConfig.seconds(), most = VsAheadConfig.maxAhead();
 		int allowance = VsAheadConfig.perTick(), margin = VsAheadConfig.margin(), top = w.proxy.topSection(), bottom = w.proxy.bottomSection();
 		int ships = 0, fast = 0, longest = 0, hot = 0;
+		double tooFast = VsAheadConfig.noNewSpeed();
 		for (LoadedServerShip ship : VSGameUtilsKt.getShipObjectWorld(level).getLoadedShips()) {
 			if (ship.isStatic()) continue;
 			Vector3dc v = ship.getVelocity();
 			boolean isFast = v.x() * v.x() + v.z() * v.z() >= on * on;
 			if (isFast) w.lastFast.put(ship.getId(), tick);
+			if (isFast && v.x() * v.x() + v.z() * v.z() >= tooFast * tooFast) w.lastTooFast.put(ship.getId(), tick);
 			else if (tick - w.lastFast.getOrDefault(ship.getId(), Long.MIN_VALUE / 2) > LINGER_TICKS) continue;
 			AABBdc box = ship.getWorldAABB();
 			if (box == null || !Double.isFinite(box.minX()) || !Double.isFinite(box.maxX()) || box.maxX() - box.minX() > 2048 || box.maxZ() - box.minZ() > 2048) continue;
@@ -232,6 +234,7 @@ public final class VsTerrainAhead {
 		if (tick % 200 == 0) {
 			long now = tick;
 			w.lastFast.values().removeIf(t -> now - t > LINGER_TICKS);
+			w.lastTooFast.values().removeIf(t -> now - t > LINGER_TICKS);
 		}
 	}
 
@@ -349,6 +352,8 @@ public final class VsTerrainAhead {
 				com.yourname.radaraddon.world.RiderChunkGate.fastPlayers());
 		src.sendSuccess(() -> Component.literal(head), false);
 		if (WORLDS.isEmpty()) src.sendSuccess(() -> Component.literal("[VsAhead] no world has a fast ship"), false);
+		String demand = com.yourname.radaraddon.world.ChunkDemand.status(src.getLevel());
+		src.sendSuccess(() -> Component.literal(String.format(Locale.ROOT, "[VsAhead] no new chunks while fast %s (from %.0f m/s): %s", VsAheadConfig.noNewChunks() ? "on" : "off", VsAheadConfig.noNewSpeed(), demand == null ? "nothing held back in this world yet" : demand)), false);
 		for (Map.Entry<ResourceKey<Level>, VsAheadWorld> en : WORLDS.entrySet()) {
 			VsAheadWorld w = en.getValue();
 			String line = String.format(Locale.ROOT, "[VsAhead] %s: %d fast ships; %d columns followed, %d being worked out; asked %d, given %d (%d empty and %d dense sections), taken back %d, taken over by VS %d, failed %d; %.2f ms a column",
@@ -356,6 +361,17 @@ public final class VsTerrainAhead {
 			src.sendSuccess(() -> Component.literal(line), false);
 		}
 		return 1;
+	}
+
+	/**
+	 * Is this ship, right now, one whose physics gets its ground from here and which is too fast for chunks to be made about it
+	 * (the config's noNewChunksSpeed, and for two seconds after)? Whoever keeps world chunks about such a ship for the sake of its
+	 * physics need not: see {@link com.yourname.radaraddon.world.ChunkDemand#saved}. Server thread.
+	 */
+	public static boolean carries(ServerLevel level, long shipId) {
+		if (level == null || !VsAheadConfig.terrain() || !VsAheadConfig.noNewChunks()) return false;
+		VsAheadWorld w = WORLDS.get(level.dimension());
+		return w != null && level.getGameTime() - w.lastTooFast.getOrDefault(shipId, Long.MIN_VALUE / 2) <= 40;
 	}
 
 	/** For the bench and the tests: the counters of a world, or null. */

@@ -559,6 +559,15 @@ public final class VsPhysics {
    }
 
    /**
+    * VSPEED-2: is this ship, right now, too fast for chunks to be made about it, its physics ground given ahead of it by
+    * VsTerrainAhead instead (config noNewChunksSpeed, and two seconds after)? Whoever keeps world chunks about a ship for its
+    * physics' sake asks only for saved ones then (world/ChunkDemand.saved). Server thread.
+    */
+   public static boolean tooFastForChunks(@Nullable net.minecraft.server.level.ServerLevel level, long shipId) {
+      return VsTerrainAhead.carries(level, shipId);
+   }
+
+   /**
     * AIRC: the dry room of the ship's chambers under the sea lifts it with `lift` newtons at (x, y, z) of the shipyard (see
     * VsFloodInducer.lift for the rest); said once a tick, and with `most` 0 when there is none. False: the ship is not loaded.
     */

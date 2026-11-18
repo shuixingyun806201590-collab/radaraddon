@@ -12,6 +12,8 @@
         "MixinServerLevelRiderScope",
         "MixinServerPlayerRiderScope",
         "MixinServerGamePacketRiderScope",
+        "MixinPlayerTicketTrackerNoNewWhileFast",
+        "MixinDistanceManagerDemandScope",
         "MixinBoatAircDry",
         "MixinLevelChunkAircChange",
         "create.MixinContraptionCampaign",

@@ -17,6 +17,8 @@ public final class VsAheadWorld {
 	public int[] laneCount = new int[8], laneLow = new int[8];
 	/** Ship id to the last tick it was fast. */
 	public final it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap lastFast = new it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap();
+	/** Ships too fast for chunks to be made about them (the config's noNewChunksSpeed): when each was last seen so. */
+	public final it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap lastTooFast = new it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap();
 	public int pending, fastShips;
 	/** The fast ships' columns this tick (chunk x, chunk z), for the chunk gate; and whether any were told last tick. */
 	public int[] hot = new int[16];

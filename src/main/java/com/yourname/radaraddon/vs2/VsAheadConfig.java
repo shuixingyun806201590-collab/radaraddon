@@ -6,8 +6,8 @@ import net.minecraftforge.common.ForgeConfigSpec;
 public final class VsAheadConfig {
 	public static final String FILE = "radaraddon-vsahead.toml";
 	public static final ForgeConfigSpec SPEC;
-	private static final ForgeConfigSpec.BooleanValue TERRAIN, RIDERS;
-	private static final ForgeConfigSpec.DoubleValue ON_SPEED, SECONDS, MAX_AHEAD, RIDER_SPEED;
+	private static final ForgeConfigSpec.BooleanValue TERRAIN, RIDERS, NO_NEW;
+	private static final ForgeConfigSpec.DoubleValue ON_SPEED, SECONDS, MAX_AHEAD, RIDER_SPEED, NO_NEW_SPEED;
 	private static final ForgeConfigSpec.IntValue PER_TICK, THREADS, KEEP_TICKS, MARGIN;
 
 	static {
@@ -23,11 +23,29 @@ public final class VsAheadConfig {
 		KEEP_TICKS = b.comment("Ticks a column that no fast ship needs any more is kept before it is taken out of the physics again.").defineInRange("keepTicks", 200, 20, 6000);
 		RIDERS = b.comment("Whatever is carried fast (a player on a ship, in a plane) does not make the server's thread load or generate the chunk it is in and wait for it: until that chunk is there it reads as air, as it does on a client.").define("ridersDoNotWait", true);
 		RIDER_SPEED = b.comment("Carried at least this fast over the ground (m/s) counts for the above.").defineInRange("riderSpeed", 30.0, 5.0, 1000.0);
+		NO_NEW = b.comment("A player carried too fast for the world to be made about it does not have new chunks generated for its view: only chunks that are already saved are loaded while it is that fast; what was left out is asked for as soon as it slows down. (At 200 m/s a view is left behind before one chunk of it is made, yet every chunk once asked for is made to the end all the same: the work piles up for as long as the flight lasts.) Needs ridersDoNotWait.").define("noNewChunksWhileFast", true);
+		NO_NEW_SPEED = b.comment("Carried at least this fast over the ground (m/s) counts for the above; AI aircraft of this mod at least this fast ask for no new chunks either.").defineInRange("noNewChunksSpeed", 100.0, 30.0, 1000.0);
 		b.pop();
 		SPEC = b.build();
 	}
 
 	private VsAheadConfig() {
+	}
+
+	public static boolean noNewChunks() {
+		try {
+			return NO_NEW.get() && RIDERS.get();
+		} catch (IllegalStateException e) {
+			return true;
+		}
+	}
+
+	public static double noNewSpeed() {
+		try {
+			return NO_NEW_SPEED.get();
+		} catch (IllegalStateException e) {
+			return 100.0;
+		}
 	}
 
 	public static boolean terrain() {

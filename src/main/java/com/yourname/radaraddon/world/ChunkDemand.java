@@ -1,0 +1,342 @@
+package com.yourname.radaraddon.world;
+
+import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.vs2.VsAheadConfig;
+import it.unimi.dsi.fastutil.longs.LongIterator;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.nbt.visitors.CollectFields;
+import net.minecraft.nbt.visitors.FieldSelector;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraftforge.event.level.LevelEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.server.ServerLifecycleHooks;
+
+import java.lang.reflect.Method;
+import java.util.IdentityHashMap;
+import java.util.Map;
+
+/**
+ * VSPEED-2: nothing new is generated for a view that will be gone before it is made.
+ * <p>
+ * Vanilla gives a player's view its tickets a few at a time and takes each back when the chunk leaves the view. That holds
+ * the work down for a player on foot. It does not for one carried at 200 m/s (measured in the container, one player on
+ * one ship, 40 s): a chunk enters the view, is given its ticket, and leaves the view a second later, long before it is
+ * made; but a chunk that has once been asked for whole is pinned by the "light" ticket of its own generation until that
+ * generation is through. Every chunk the view ever swept is therefore made to the end, at the pace the machine makes
+ * them, however long ago the player left: 2 400 such chunks were waiting when the flight ended, 20 000 chunks were held
+ * loaded about them, the heap had grown by 1.5 GB, and they were then saved all at once.
+ * <p>
+ * So, while a player is that fast (the config's noNewChunksSpeed, by the clock), a chunk of its view gets its ticket
+ * only if giving it generates nothing: the chunk and every chunk within AREA of it are saved whole (or loaded whole). A
+ * flight over land that has been explored loads it as before; over land that has not, nothing is asked for. What was
+ * left out is remembered, and asked for the vanilla way as soon as the reason is gone: the player has slowed down, a
+ * player that is not fast has the chunk in view, or the look-ups have come back and the chunk is there after all.
+ * <p>
+ * "Saved whole" is read from the chunk's own "Status" on disk by vanilla's storage thread (ChunkScanAccess: pending
+ * writes included, nothing but that one field parsed), a chunk once, a "no" asked again after RETRY ticks.
+ * <p>
+ * Entered from two mixins woven into vanilla: DistanceManager.runAllUpdates brackets a world's turn ({@link #begin},
+ * {@link #end}); the player ticket tracker asks {@link #intercept} for each ticket it would give or take. Server thread.
+ */
+@Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+public final class ChunkDemand {
+	/**
+	 * A player ticket (level 31) wants the chunks within 2 of it whole, those at 3 with their features, those at 4 with
+	 * their terrain. Whole within 4: nothing of that is still to be made.
+	 */
+	public static final int AREA = 4;
+	private static final int RETRY = 600, LOOK_UPS_A_TICK = 96, LOOK_UPS_OUT = 512;
+	private static final Map<Object, ChunkDemandWorld> BY_MANAGER = new IdentityHashMap<>(), BY_TRACKER = new IdentityHashMap<>();
+	private static ChunkDemandWorld now;
+	private static boolean replaying, broken, said;
+	private static Method again;
+	private static java.lang.reflect.Field viewField;
+	private static boolean noView;
+
+	private ChunkDemand() {
+	}
+
+	/** A world's distance manager is about to run its updates. */
+	public static void begin(Object manager) {
+		if (!RiderChunkGate.onServerThread()) return;
+		ChunkDemandWorld w = BY_MANAGER.get(manager);
+		if (w == null) w = find(manager);
+		now = w;
+		if (w != null && w.turned != RiderChunkGate.ticks()) {
+			w.turned = RiderChunkGate.ticks();
+			turn(w);
+		}
+	}
+
+	public static void end() {
+		now = null;
+	}
+
+	private static ChunkDemandWorld find(Object manager) {
+		MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+		if (server == null) return null;
+		for (ServerLevel level : server.getAllLevels()) {
+			if (level.getChunkSource().chunkMap.getDistanceManager() != manager) continue;
+			ChunkDemandWorld w = new ChunkDemandWorld(level);
+			BY_MANAGER.put(manager, w);
+			return w;
+		}
+		return null;
+	}
+
+	/**
+	 * Vanilla's player ticket tracker is about to give (`give`) or take back the ticket of a view chunk. True: leave it be,
+	 * this has it (held back, or never given and so nothing to take back).
+	 */
+	public static boolean intercept(Object tracker, long pos, boolean give) {
+		ChunkDemandWorld w = now != null ? now : BY_TRACKER.get(tracker);
+		if (w == null || replaying || !RiderChunkGate.onServerThread()) return false;
+		if (!give) return w.held.remove(pos);
+		if (w.tracker == null) {
+			w.tracker = tracker;
+			BY_TRACKER.put(tracker, w);
+		}
+		if (broken || !holds(w, ChunkPos.getX(pos), ChunkPos.getZ(pos))) return false;
+		if (again == null && !resolve(tracker)) return false;
+		w.held.add(pos);
+		w.heldEver++;
+		return true;
+	}
+
+	/** Is the ticket of this view chunk to be held back now? */
+	private static boolean holds(ChunkDemandWorld w, int cx, int cz) {
+		if (!VsAheadConfig.noNewChunks()) return false;
+		int v = RiderChunkGate.viewers(w.dimension, cx, cz, view(w));
+		// (nobody too fast has it in view; or somebody who is not fast has)
+		if ((v & 1) == 0 || (v & 2) != 0) return false;
+		return !saved(w, cx, cz, AREA);
+	}
+
+	/**
+	 * How many chunks from a player a view chunk can be, and one more (the players' places are a tick old). The tracker's own
+	 * number where it can be read (it gives tickets as far as its "viewDistance" less 2); the server's setting otherwise.
+	 */
+	private static int view(ChunkDemandWorld w) {
+		long tick = RiderChunkGate.ticks();
+		if (w.viewAt == tick) return w.view;
+		int v = w.level.getServer().getPlayerList().getViewDistance() + 2;
+		if (w.tracker != null && !noView) {
+			try {
+				if (viewField == null) {
+					for (String name : new String[]{"f_140905_", "viewDistance"}) {
+						try {
+							viewField = w.tracker.getClass().getDeclaredField(name);
+							viewField.setAccessible(true);
+							break;
+						} catch (NoSuchFieldException e) {
+							// the other name
+						}
+					}
+				}
+				if (viewField == null) noView = true;
+				else v = Math.max(v, viewField.getInt(w.tracker) - 1);
+			} catch (ReflectiveOperationException | RuntimeException e) {
+				noView = true;
+			}
+		}
+		w.viewAt = tick;
+		return w.view = v;
+	}
+
+	/**
+	 * Are the chunk (cx, cz) and all within `radius` of it saved whole or loaded whole, as far as is known now? What is not
+	 * known yet is looked up (the answer is there some ticks later) and counts as "no" until then. For whoever would ask for
+	 * chunks about something too fast for them to be made: a ticket there generates nothing if this says yes.
+	 */
+	public static boolean saved(ServerLevel level, int cx, int cz, int radius) {
+		if (level == null || !RiderChunkGate.onServerThread()) return false;
+		ChunkDemandWorld w = BY_MANAGER.get(level.getChunkSource().chunkMap.getDistanceManager());
+		if (w == null) w = find(level.getChunkSource().chunkMap.getDistanceManager());
+		return w != null && saved(w, cx, cz, radius);
+	}
+
+	private static boolean saved(ChunkDemandWorld w, int cx, int cz, int radius) {
+		long pos = ChunkPos.asLong(cx, cz), tick = RiderChunkGate.ticks();
+		if (radius == AREA) {
+			if (w.areaWhole.contains(pos)) return true;
+			if (w.areaNot.get(pos) > tick) return false;
+		}
+		// (the chunk itself first: over land that was never made, its "no" settles it with one look-up)
+		int own = known(w, cx, cz, tick);
+		boolean all = own > 0, unknown = own == 0;
+		if (own > 0) {
+			around:
+			for (int dx = -radius; dx <= radius; dx++) {
+				for (int dz = -radius; dz <= radius; dz++) {
+					if (dx == 0 && dz == 0) continue;
+					int k = known(w, cx + dx, cz + dz, tick);
+					if (k > 0) continue;
+					all = false;
+					if (k < 0) {
+						unknown = false;
+						break around;
+					}
+					unknown = true;
+				}
+			}
+		}
+		if (radius == AREA) {
+			if (all) w.areaWhole.add(pos);
+			else if (!unknown) w.areaNot.put(pos, tick + RETRY);
+		}
+		return all;
+	}
+
+	/** 1 saved or loaded whole, -1 not, 0 not known yet (and looked up, if there is room for one more look-up). */
+	private static int known(ChunkDemandWorld w, int cx, int cz, long tick) {
+		long pos = ChunkPos.asLong(cx, cz);
+		if (w.whole.contains(pos)) return 1;
+		if (w.not.get(pos) > tick) return -1;
+		if (w.asked.contains(pos)) return 0;
+		if (w.level.getChunkSource().getChunkNow(cx, cz) != null) {
+			w.whole.add(pos);
+			return 1;
+		}
+		// (no region file: nothing of that region was ever saved; and asking the storage for a chunk of it would leave an empty
+		// file behind, one for every region a flight crosses)
+		if (!region(w, cx >> 5, cz >> 5, tick)) {
+			w.not.put(pos, tick + RETRY);
+			return -1;
+		}
+		if (w.askedThisTick >= LOOK_UPS_A_TICK || w.asked.size() >= LOOK_UPS_OUT) return 0;
+		w.askedThisTick++;
+		w.asked.add(pos);
+		w.lookedUp++;
+		CollectFields status = new CollectFields(new FieldSelector(StringTag.TYPE, "Status"));
+		try {
+			w.level.getChunkSource().chunkMap.chunkScanner().scanChunk(new ChunkPos(cx, cz), status).whenComplete((nothing, failed) -> {
+				long is = -1;
+				if (failed == null) {
+					Tag tag = status.getResult();
+					String s = tag instanceof CompoundTag c ? c.getString("Status") : "";
+					is = s.equals("minecraft:full") || s.equals("full") ? 1 : 0;
+				}
+				w.results.add(new long[]{pos, is});
+			});
+		} catch (RuntimeException e) {
+			w.results.add(new long[]{pos, -1});
+		}
+		return 0;
+	}
+
+	/** Is there a file of the region (rx, rz) of this world? Asked of the disk once in RETRY ticks a region. */
+	private static boolean region(ChunkDemandWorld w, int rx, int rz, long tick) {
+		long key = ChunkPos.asLong(rx, rz), was = w.regions.get(key);
+		// (kept as: the tick it was asked at, doubled, and one more if the file was there)
+		if (was != 0 && tick - (was >> 1) < RETRY) return (was & 1) != 0;
+		boolean is;
+		try {
+			if (w.regionDir == null) w.regionDir = net.minecraft.world.level.dimension.DimensionType.getStorageFolder(w.level.dimension(), w.level.getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT)).resolve("region");
+			is = java.nio.file.Files.exists(w.regionDir.resolve("r." + rx + "." + rz + ".mca"));
+		} catch (RuntimeException e) {
+			// (a path that cannot be made: let the storage answer)
+			is = true;
+		}
+		w.regions.put(key, Math.max(1, tick) << 1 | (is ? 1 : 0));
+		return is;
+	}
+
+	/** Once a tick, a world: the look-ups that came back; then what was held back and need not be any more. */
+	private static void turn(ChunkDemandWorld w) {
+		long tick = RiderChunkGate.ticks();
+		w.askedThisTick = 0;
+		for (long[] r = w.results.poll(); r != null; r = w.results.poll()) {
+			w.asked.remove(r[0]);
+			if (r[1] > 0) {
+				w.whole.add(r[0]);
+				w.not.remove(r[0]);
+			} else {
+				w.not.put(r[0], tick + RETRY);
+				if (r[1] < 0 && w.lookUpsFailed++ == 0) RadarAddonMod.LOGGER.warn("[ChunkDemand] a chunk's status could not be read from disk (taken for not saved; counted in /radar_vsahead)");
+			}
+		}
+		if (tick % 1200 == 0) {
+			w.not.values().removeIf(until -> until <= tick);
+			w.areaNot.values().removeIf(until -> until <= tick);
+			if (w.regions.size() > 20_000) w.regions.clear();
+			// (a long session over a lot of land: what was known is looked up again when it is next wanted)
+			if (w.whole.size() > 400_000) w.whole.clear();
+			if (w.areaWhole.size() > 400_000) w.areaWhole.clear();
+		}
+		if (w.held.isEmpty() || (tick & 1) != 0 || w.tracker == null || again == null) return;
+		for (LongIterator it = w.held.iterator(); it.hasNext(); ) {
+			long pos = it.nextLong();
+			int cx = ChunkPos.getX(pos), cz = ChunkPos.getZ(pos);
+			if (holds(w, cx, cz)) continue;
+			it.remove();
+			w.releasedEver++;
+			// vanilla's own way from here: through its throttle, nearest first, taken back by vanilla when the view moves on
+			// (the number is the throttle's priority, one of vanilla's ticket levels: it has a list for each and no more)
+			int near = RiderChunkGate.viewers(w.dimension, cx, cz, 64) >> 2;
+			replaying = true;
+			try {
+				again.invoke(w.tracker, pos, Math.max(0, Math.min(near, 32)), false, true);
+			} catch (ReflectiveOperationException | RuntimeException e) {
+				broken = true;
+				RadarAddonMod.LOGGER.error("[ChunkDemand] could not hand a view chunk back to vanilla; holding back is off for this run (chunks held back so far are asked for again when their view next changes)", e);
+			} finally {
+				replaying = false;
+			}
+			if (broken) return;
+		}
+	}
+
+	/** Vanilla's own "give or take the player ticket of this chunk" (private; named differently in the game as shipped). */
+	private static boolean resolve(Object tracker) {
+		for (String name : new String[]{"m_140918_", "onLevelChange"}) {
+			try {
+				Method m = tracker.getClass().getDeclaredMethod(name, long.class, int.class, boolean.class, boolean.class);
+				m.setAccessible(true);
+				again = m;
+				return true;
+			} catch (ReflectiveOperationException | RuntimeException e) {
+				// the other name
+			}
+		}
+		broken = true;
+		if (!said) {
+			said = true;
+			RadarAddonMod.LOGGER.warn("[ChunkDemand] vanilla's player ticket method was not found; nothing is held back (noNewChunksWhileFast has no effect)");
+		}
+		return false;
+	}
+
+	@SubscribeEvent
+	public static void onLevelUnload(LevelEvent.Unload e) {
+		if (!(e.getLevel() instanceof ServerLevel level)) return;
+		BY_MANAGER.values().removeIf(w -> w.level == level);
+		BY_TRACKER.values().removeIf(w -> w.level == level);
+		if (now != null && now.level == level) now = null;
+	}
+
+	@SubscribeEvent
+	public static void onServerStopped(ServerStoppedEvent e) {
+		BY_MANAGER.clear();
+		BY_TRACKER.clear();
+		now = null;
+		replaying = false;
+		broken = false;
+		again = null;
+		viewField = null;
+		noView = false;
+	}
+
+	/** One line for /radar_vsahead and the bench, a world; null if the world has not been seen. */
+	public static String status(ServerLevel level) {
+		ChunkDemandWorld w = BY_MANAGER.get(level.getChunkSource().chunkMap.getDistanceManager());
+		if (w == null) return null;
+		return String.format(java.util.Locale.ROOT, "view chunks held back now %d (ever %d, handed back %d); looked up on disk %d (%d waiting, %d failed), known saved whole %d%s",
+				w.held.size(), w.heldEver, w.releasedEver, w.lookedUp, w.asked.size(), w.lookUpsFailed, w.whole.size(), broken ? "; OFF: vanilla's ticket method not found" : "");
+	}
+}
