@@ -2808,24 +2808,27 @@ public final class LimbGameTest {
 				if (!xShotMid && t - xRepairFrom > 4.0) {
 					xShotMid = true;
 					shot("X-04-repairing");
-					// LIMB-4 (R3g, 11-18): three legs cannot hold a quadruped - LimbWalk#legLost lies it down level on its belly, the
-					// other three feet off, the broken leg's stub held (LIMB-3's ask: max tilt, flat at the end, every foot off)
+					// LIMB-4 (user 11-18 「尽量站着 如果不能保持平衡就趴下」): on three legs it stands level if they can hold it (the three
+					// feet bearing), else LimbWalk#legLost (R3g) lies it down level on its belly, the three feet off - either, never over
 					double brokeAt = xBroke, nowT = t;
 					server.execute(() -> {
 						double[][] all = wSpan(brokeAt, nowT), end = wSpan(nowT - 1.0, nowT);
-						int off = 0, lowering = 0;
+						int off = 0, lowering = 0, bearing = 0;
 						for (int i = 1; i < 4; i++) {
 							LimbBaseBlockEntity b = be(level, WBASE[i]);
 							off += b != null && !b.feet() && b.gait() == LimbGait.OFF ? 1 : 0;
 							lowering += b != null && b.lyingDown() ? 1 : 0;
+							double[] l = b == null ? null : b.footLoad();
+							bearing += l != null && l[0] > 0 ? 1 : 0;
 						}
 						double maxTilt = all == null ? -1 : all[2][0], tilt = end == null ? -1 : end[1][4],
 								h = end == null ? -1 : end[1][2] - wGround;
-						say(String.format(Locale.ROOT, "X lay down on three legs: max tilt %.1f, now tilt %.1f, %.2f above ground, %d/3 feet off, %d still lowering",
-								maxTilt, tilt, h, off, lowering));
-						check(all != null && end != null && maxTilt < 20.0 && tilt < 4.0 && h < 2.5 && off == 3 && lowering == 0, String.format(Locale.ROOT,
-								"X three legs lie it down level on its belly (R3g; max tilt %.1f < 20, tilt %.1f < 4, %.2f up, %d/3 feet off)", maxTilt, tilt, h,
-								off));
+						boolean standing = h > 1.5 && tilt < 10.0 && bearing == 3, lying = tilt < 4.0 && h < 2.5 && off == 3 && lowering == 0;
+						say(String.format(Locale.ROOT, "X on three legs: max tilt %.1f, now tilt %.1f, %.2f above ground, %d/3 feet bearing, %d/3 off, %d still lowering -> %s",
+								maxTilt, tilt, h, bearing, off, lowering, standing ? "standing" : lying ? "lying down" : "neither"));
+						check(all != null && end != null && maxTilt < 20.0 && (standing || lying), String.format(Locale.ROOT,
+								"X on three legs: stands level or, if it cannot balance, lies down level (user 11-18; max tilt %.1f < 20, tilt %.1f, %.2f up, %d bearing, %d off)",
+								maxTilt, tilt, h, bearing, off));
 					});
 				}
 				if (!xRepaired && t - xRepairFrom < 15.0) {
