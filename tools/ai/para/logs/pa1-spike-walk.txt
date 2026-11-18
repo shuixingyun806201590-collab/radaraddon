@@ -1,0 +1,44 @@
+PARAP1 built cabin at 2, -60, 0, ship 3
+PARAP1 CAP 1794908513663 PA-1 小样：停放的机舱（VS 船，玻璃便于观察）。橡木尾门关着；梯子 + 木活板门舱口通上层；6 个座位
+PARAP1 snapshot 505 cells, origin -28669950, -60, 12290048, cabin corner offset (0,0,0)
+PARAP1 snapshot codes y=1 row z=3:#__#L___H__#_D_
+PARAP1 A route 14 moves in 5.11 ms: [(14,0,3), (13,1,3)^+open, (12,1,3), (12,1,4), (12,1,5), (11,1,5), (10,1,5), (9,1,5), (8,1,5), (7,1,5), (7,1,4), (7,1,3), (7,1,2), (6,1,2), (6,1,1)]
+PARAP1 A rider d37a41cd-dcac-4557-97c7-b50335076216 at world (16.5,-60.0,3.5) on carrier: true
+PARAP1 CAP 1794908514818 A 从尾门外站点上载体 → 过尾门、绕隔墙、下层座位
+PARAP1 A opens door at -28669937, -59, 12290051: true
+PARAP1 CAP 1794908514821 A 打开橡木尾门
+PARAP1 A opens door at -28669937, -58, 12290051: true
+PARAP1 A t=60 step 1/14 (12,1,3) rider world (15.0,-59.0,3.5) inWorld=true
+PARAP1 B route 22 moves in 0.71 ms: [(14,0,3), (13,1,3)^+open, (12,1,3), (12,1,4), (12,1,5), (11,1,5), (10,1,5), (9,1,5), (8,1,5), (7,1,5), (7,1,4), (7,1,3), (6,1,3), (5,1,3), (4,1,3), (4,2,3)L^, (4,3,3)L^+open, (4,4,3)L^+open, (3,5,3)^, (3,5,2), (2,5,2), (1,5,2), (1,5,1)]
+PARAP1 B rider 00f0cae1-968e-4631-80c0-39e5cfcf50a9 at world (16.5,-60.0,3.5) on carrier: true
+PARAP1 CAP 1794908515422 B 从尾门外站点上载体 → 过尾门、绕隔墙、爬梯开舱口、上层座位
+PARAP1 B opens door at -28669937, -59, 12290051: true
+PARAP1 CAP 1794908515423 B 打开橡木尾门
+PARAP1 B opens door at -28669937, -58, 12290051: true
+PARAP1 A t=80 step 4/14 (11,1,5) rider world (14.2,-59.0,5.5) inWorld=true
+PARAP1 B t=80 step 1/22 (12,1,3) rider world (15.0,-59.0,3.5) inWorld=true
+PARAP1 A t=100 step 7/14 (8,1,5) rider world (11.3,-59.0,5.5) inWorld=true
+PARAP1 B t=100 step 4/22 (11,1,5) rider world (14.2,-59.0,5.5) inWorld=true
+PARAP1 A t=120 step 10/14 (7,1,3) rider world (9.5,-59.0,4.5) inWorld=true
+PARAP1 B t=120 step 7/22 (8,1,5) rider world (11.3,-59.0,5.5) inWorld=true
+PARAP1 A t=140 step 13/14 (6,1,2) rider world (8.6,-59.0,2.5) inWorld=true
+PARAP1 B t=140 step 10/22 (7,1,3) rider world (9.5,-59.0,4.5) inWorld=true
+PARAP1 A at the seat after 4.6 s: sit=true riding=crew_seat pos=(8.5,-59.0,2.5)
+PARAP1 CAP 1794908518948 A 坐下（4.6 s）
+PARAP1 B t=160 step 13/22 (5,1,3) rider world (7.6,-59.0,3.5) inWorld=true
+PARAP1 B opens trapdoor at -28669946, -56, 12290051: true
+PARAP1 CAP 1794908520841 B 推开舱口的木活板门
+PARAP1 B t=180 step 15/22 (4,3,3)L^+open rider world (6.5,-57.9,3.5) inWorld=true
+PARAP1 B opens trapdoor at -28669946, -56, 12290051: true
+PARAP1 CAP 1794908521395 B 推开舱口的木活板门
+PARAP1 B t=200 step 17/22 (4,4,3)L^+open rider world (6.5,-56.0,3.5) inWorld=true
+PARAP1 B t=220 step 19/22 (2,5,2) rider world (4.7,-55.0,2.5) inWorld=true
+PARAP1 B at the seat after 8.0 s: sit=true riding=crew_seat pos=(3.5,-55.0,2.5)
+PARAP1 CAP 1794908523338 B 坐下（8.0 s）
+PARAP1 CAP 1794908523344 两人都已坐下（A 4.6 s，B 8.0 s）。接着让 C 站在机舱里的载体上，然后存档退出（K1）
+PARAP1 C f133e200-ffb6-4f0c-93f0-8232458a1ddf on carrier e8b21fd5-7d8f-4a20-a1fb-89fb6eb34d83 riding=true
+PARAP1 client probe: A 载体上 51 帧、画到机舱外 0 帧；B 载体上 135 帧、画到机舱外 0 帧；C 载体上 47 帧、画到机舱外 0 帧；
+PARAP1 CAP 1794908526347 客户端画面：A 载体上 51 帧、画到机舱外 0 帧；B 载体上 135 帧、画到机舱外 0 帧；C 载体上 47 帧、画到机舱外 0 帧；
+PARAP1 before save: villagers=3 carriers=1 seated=2
+PARAP1 CAP 1794908527352 存档退出：现在 3 个村民（A、B 坐着，C 在载体上），载体 1 个
+PARAP1 END walk

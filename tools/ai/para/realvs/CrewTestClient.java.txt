@@ -66,6 +66,94 @@ public final class CrewTestClient {
         }
     }
 
+    // ---- PA-1 step 2 probe: per rendered frame, each carrier rider's render position in cabin coordinates; frames drawn
+    //      outside the cabin box while riding a carrier are counted (every frame counted)
+    private static final int[] p1Frames = new int[3], p1Out = new int[3];
+
+    public static synchronized String p1Summary() {
+        StringBuilder sb = new StringBuilder();
+        String[] n = {"A", "B", "C"};
+        for (int i = 0; i < 3; i++) sb.append(String.format(java.util.Locale.ROOT, "%s 载体上 %d 帧、画到机舱外 %d 帧；", n[i], p1Frames[i], p1Out[i]));
+        return sb.toString();
+    }
+
+    @SubscribeEvent
+    public static void onRenderP1(net.minecraftforge.client.event.RenderLevelStageEvent e) {
+        if (!ParaP1Spike.on() || e.getStage() != net.minecraftforge.client.event.RenderLevelStageEvent.Stage.AFTER_ENTITIES) return;
+        Minecraft mc = Minecraft.getInstance();
+        net.minecraft.core.BlockPos so = ParaP1Spike.yardO;
+        if (mc.level == null || so == null || ParaP1Spike.shipId < 0) return;
+        org.valkyrienskies.core.api.ships.ClientShip ship = null;
+        for (var s : org.valkyrienskies.mod.common.VSGameUtilsKt.getShipObjectWorld(mc.level).getLoadedShips())
+            if (s.getId() == ParaP1Spike.shipId) ship = s;
+        if (ship == null) return;
+        synchronized (CrewTestClient.class) {
+            for (int i = 0; i < 3; i++) {
+                if (ParaP1Spike.probeIds[i] < 0) continue;
+                net.minecraft.world.entity.Entity en = mc.level.getEntity(ParaP1Spike.probeIds[i]);
+                if (en == null || !(en.getVehicle() instanceof com.yourname.radaraddon.para.ParaCarrierEntity)) continue;
+                net.minecraft.world.phys.Vec3 p = en.getPosition(e.getPartialTick());
+                org.joml.Vector3d l = org.valkyrienskies.mod.common.VSGameUtilsKt.isBlockInShipyard(mc.level, p)
+                        ? new org.joml.Vector3d(p.x, p.y, p.z)
+                        : ship.getRenderTransform().getWorldToShip().transformPosition(new org.joml.Vector3d(p.x, p.y, p.z));
+                l.sub(so.getX(), so.getY(), so.getZ());
+                p1Frames[i]++;
+                // cabin box plus the outside station cell behind the tail door (x up to 15)
+                boolean inside = l.x > -0.1 && l.x < 15.1 && l.y > -0.5 && l.y < 9 && l.z > -0.1 && l.z < 7.1;
+                if (!inside) p1Out[i]++;
+            }
+        }
+    }
+
+    // ---- PA-1 step 3 probe: each trooper on a cabin carrier, render position in cabin coordinates; frames outside counted
+    private static int bFrames, bOut, bSkipped;
+    private static double bWorst;
+
+    public static synchronized String boardSummary() {
+        return String.format(java.util.Locale.ROOT, "载体上 %d 帧、画到机舱外 %d 帧（最远 %.2f 格）、位置与载体不一致不画 %d 帧", bFrames, bOut, bWorst, bSkipped);
+    }
+
+    @SubscribeEvent
+    public static void onRenderBoard(net.minecraftforge.client.event.RenderLevelStageEvent e) {
+        if (!ParaP1Board.on() || e.getStage() != net.minecraftforge.client.event.RenderLevelStageEvent.Stage.AFTER_ENTITIES) return;
+        Minecraft mc = Minecraft.getInstance();
+        net.minecraft.core.BlockPos so = ParaP1Board.yardO;
+        if (mc.level == null || so == null || ParaP1Board.shipId < 0) return;
+        org.valkyrienskies.core.api.ships.ClientShip ship = null;
+        for (var s : org.valkyrienskies.mod.common.VSGameUtilsKt.getShipObjectWorld(mc.level).getLoadedShips())
+            if (s.getId() == ParaP1Board.shipId) ship = s;
+        if (ship == null) return;
+        synchronized (CrewTestClient.class) {
+            for (net.minecraft.world.entity.Entity en : mc.level.entitiesForRendering()) {
+                if (!(en instanceof com.yourname.radaraddon.para.ParatrooperEntity pt) || !(en.getVehicle() instanceof com.yourname.radaraddon.para.ParaCarrierEntity)) continue;
+                if (com.yourname.radaraddon.para.client.ParatrooperRenderer.inconsistent(pt)) {
+                    bSkipped++;
+                    com.yourname.radaraddon.RadarAddonMod.LOGGER.info(String.format(java.util.Locale.ROOT, "PARAB-PROBE skipped (not drawn): %s x %.1f carrier x %.1f age %d",
+                            en.getStringUUID().substring(0, 4), en.getX(), en.getVehicle().getX(), en.getVehicle().tickCount));
+                    continue;
+                }
+                net.minecraft.world.phys.Vec3 p = en.getPosition(e.getPartialTick());
+                org.joml.Vector3d l = org.valkyrienskies.mod.common.VSGameUtilsKt.isBlockInShipyard(mc.level, p)
+                        ? new org.joml.Vector3d(p.x, p.y, p.z)
+                        : ship.getRenderTransform().getWorldToShip().transformPosition(new org.joml.Vector3d(p.x, p.y, p.z));
+                l.sub(so.getX(), so.getY(), so.getZ());
+                bFrames++;
+                // cabin box plus the outside station cells (the tail station x 14, the side door station z 7)
+                double ox = Math.max(0, Math.max(-0.1 - l.x, l.x - 15.1)), oz = Math.max(0, Math.max(-0.1 - l.z, l.z - 8.1));
+                double oy = Math.max(0, Math.max(-0.5 - l.y, l.y - 9));
+                double out = Math.max(ox, Math.max(oy, oz));
+                if (out > 0) {
+                    bOut++;
+                    bWorst = Math.max(bWorst, out);
+                    com.yourname.radaraddon.RadarAddonMod.LOGGER.info(String.format(java.util.Locale.ROOT,
+                            "PARAB-PROBE out frame: %s tick %d pt %.2f x %.1f xo %.1f xOld %.1f vehicle %s at %.1f age %d",
+                            en.getStringUUID().substring(0, 4), mc.level.getGameTime(), e.getPartialTick(), en.getX(), en.xo, en.xOld,
+                            en.getVehicle().getStringUUID().substring(0, 4), en.getVehicle().getX(), en.getVehicle().tickCount));
+                }
+            }
+        }
+    }
+
     @SubscribeEvent
     public static void onClientTick(TickEvent.ClientTickEvent e) {
         if (e.phase != TickEvent.Phase.END) return;
@@ -94,6 +182,12 @@ public final class CrewTestClient {
                 Screenshot.grab(mc.gameDirectory, name + ".png", mc.getMainRenderTarget(), c -> { });
             }
         }
-        if (CrewVsTest.stopped || CrewP1Test.stopped || CrewDemoTest.stopped || CrewReviewTest.stopped || ParaSpikeTest.stopped) mc.stop();
+        if (ParaP1Board.on() && ParaP1Board.shot != null) {
+            String name = ParaP1Board.shot;
+            ParaP1Board.shot = null;
+            Screenshot.grab(mc.gameDirectory, name + ".png", mc.getMainRenderTarget(), c -> { });
+        }
+        if (ParaP1Spike.on() || ParaP1Board.on() || CrewP1bTest.on() && !"wheel".equals(System.getProperty("crew.p1b"))) mc.options.hideGui = true;
+        if (CrewP1bTest.stopped || ParaP1Spike.stopped || ParaP1Board.stopped || CrewVsTest.stopped || CrewP1Test.stopped || CrewDemoTest.stopped || CrewReviewTest.stopped || ParaSpikeTest.stopped) mc.stop();
     }
 }

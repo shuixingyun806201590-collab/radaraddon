@@ -1,0 +1,21 @@
+# excerpt (code review 8.7 R4): conclusion / event lines kept, per-second state lines 1 in 5, station probes dropped, long lines cut at 240
+PARAB built cabin at 14, -60, 15, ship 3
+PARAB CAP 1794936305046 PA-1：停放的机舱（VS 船，玻璃便于看）。橡木尾门关着、侧门敞开；梯子 + 木活板门舱口通上层；6 个运兵座（下 4 上 2）
+PARAB cabin corner in the shipyard -28669954, -60, 12290047 block Block{minecraft:spruce_planks}, seat (6,1,1): Block{radaraddon:troop_seat}
+PARAB spawn 6 -> 6
+PARAB CAP 1794936306262 在机舱另一侧（离尾门最远）/radar_para spawn 6 → 6 名伞兵
+PARAB spawn 17 -> 0 (alive 6 -> 6)
+PARAB non-admin '/radar_para spawn 1' -> result 0, alive 6 -> 6
+PARAB CAP 1794936306628 验收 11：spawn 17 → 0（应 0，被拒）；非管理员 spawn 1 → 存活 6 → 6（应不变）
+PARAB fill: 6 + 16 + 16 + 16 (16 more refused when full: 0) + fit 10 -> alive 64
+PARAB at 64 alive: spawn 1 -> 0
+PARAB CAP 1794936307137 全服存活上限：刷到 64 后再刷 1 → 0（应 0）；计数口径 = 已加载伞兵
+PARAB clear by the player -> removed 61, left 3 (others' 3)
+PARAB CAP 1794936307697 clear 只清自己的：清掉 61，剩 3（都是别人的 3）
+PARAB spawn 6 for the stop check -> 6
+PARAB board -> 6 sent
+PARAB CAP 1794936308611 /radar_para board → 派出 6 人（最里面的座位先走；世界段绕机身到入口，机身段载体带着走）
+PARAB t=140 orders=6 carriers=0 | a4a8 foot in phase 1 step 0/18 -> (10,1,6) along 0.00 q0 w(19.9,-60.0,22.3) | 1714 foot in phase 1 step 0/10 -> (10,1,6) along 0.00 q0 w(19.7,-60.0,22.9) | 4229 foot in phase 1 step 0/8 -> (10,1,6) along 0. …
+PARAB stopping the server mid-boarding: orders 6, carriers 2
+PARAB CAP 1794936311930 停服时登机单 / 载体表应清空（看日志 AFTER STOP 行）
+PARAB AFTER STOP orders 0 carriers 0

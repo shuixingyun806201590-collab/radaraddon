@@ -1,0 +1,9 @@
+PARAP1 t=10 villagers=3 carriers=1 seated=2 | A at (8.5,-58.5,1.5) vehicle=crew_seat inWorld=true | B at (3.5,-54.5,1.5) vehicle=crew_seat inWorld=true | C at (11.5,-59.0,4.5) vehicle=para_carrier inWorld=true
+PARAP1 CAP 1794908573066 读档后：村民 3 个，载体 1 个。C 应仍在载体上（K1）
+PARAP1 t=30 villagers=3 carriers=1 seated=2 | A at (8.5,-58.5,1.5) vehicle=crew_seat inWorld=true | B at (3.5,-54.5,1.5) vehicle=crew_seat inWorld=true | C at (11.5,-59.0,4.5) vehicle=para_carrier inWorld=true
+PARAP1 t=50 villagers=3 carriers=1 seated=2 | A at (8.5,-58.5,1.5) vehicle=crew_seat inWorld=true | B at (3.5,-54.5,1.5) vehicle=crew_seat inWorld=true | C at (11.5,-59.0,4.5) vehicle=para_carrier inWorld=true
+PARAP1 t=70 villagers=3 carriers=0 seated=2 | A at (8.5,-58.5,1.5) vehicle=crew_seat inWorld=true | B at (3.5,-54.5,1.5) vehicle=crew_seat inWorld=true | C at (11.5,-59.0,4.5) vehicle=none inWorld=true
+PARAP1 t=100 villagers=3 carriers=0 seated=2 | A at (8.5,-58.5,1.5) vehicle=crew_seat inWorld=true | B at (3.5,-54.5,1.5) vehicle=crew_seat inWorld=true | C at (11.5,-59.0,4.5) vehicle=none inWorld=true
+PARAP1 CAP 1794908577176 无人驱动的载体 40 刻后放人：C 落在世界坐标 (11.5, -59.0, 4.5)，骑乘=无（K4 / N1）
+PARAP1 END reload
+[17Nov2026 09:42:54.714] [Server thread/INFO] [radaraddon/]: [PARA] carrier e8b21fd5-7d8f-4a20-a1fb-89fb6eb34d83 released f133e200-ffb6-4f0c-93f0-8232458a1ddf at (11.5, -59.0, 4.5): orphan (no boarding order drives it)

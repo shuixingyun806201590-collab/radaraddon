@@ -17,8 +17,15 @@ public final class ParaRules {
     public static final int ROUTE_NODES = 20000, ROUTES_PER_TICK = 4;
     /** carrier speed in cells per tick on the level and on a ladder; gap kept to the carrier ahead (K7). */
     public static final double CARRIER_SPEED = 0.15, CLIMB_SPEED = 0.1, CARRIER_GAP = 1.5;
+    /** K7: longest wait behind a carrier before going on anyway (two carriers meeting head-on must not lock up). */
+    public static final long GAP_WAIT_MAX = 200;
     /** queue points along an entry's outward normal (K7), arrival radius at a station, margin around the hull (K2). */
     public static final double QUEUE_STEP = 1.5, ARRIVE = 1.0, DETOUR_MARGIN = 2.0;
+    /**
+     * An outside station counts if the ground is at most this far under its feet (a floor up on landing gear / a hovering
+     * hull: container taxi run 11-17, the floor 0.15 off the ground left no station at 1.1); the carrier lifts him the rest.
+     */
+    public static final double STATION_DROP = 1.6;
     /** world leg time limit, counting only ticks while the plane is not moving (K9). */
     public static final long WORLD_LEG_TICKS = 600;
     /** above this speed (m/s) nobody gets on or off, the world leg waits (TK-019 invariant 3). */
@@ -27,6 +34,18 @@ public final class ParaRules {
     public static final long RESERVE_RENEW_TICKS = 200;
     /** shipyard coordinates start near 2.8e7: a paratrooper is never allowed this far out (K4). */
     public static final double WORLD_LIMIT = 2.7e7;
+
+    /** A ground step above the station's feet still counts (a bump under a hull edge). */
+    public static final double STATION_RISE = 0.6;
+
+    /**
+     * An outside station counts: the ground found under / near its feet is at most {@link #STATION_DROP} below them and at
+     * most {@link #STATION_RISE} above. Not a number (no ground found): no.
+     */
+    public static boolean stationGround(double feetY, double groundY) {
+        double drop = feetY - groundY;
+        return Double.isFinite(drop) && drop <= STATION_DROP && -drop <= STATION_RISE;
+    }
 
     public static int spawnCode(int n, int alive) {
         if (n < 1) return SPAWN_BAD;
