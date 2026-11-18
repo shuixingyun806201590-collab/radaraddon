@@ -18,6 +18,7 @@
 `LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe timeout 600 xvfb-run -a -s "-screen 0 1280x720x24" bash launch-ctab1.sh`，约 2.5 分钟；看日志里 `[CTAB1T]` 开头的行，截图在 `game/screenshots/`。
 
 ## 坑
+- 悬停截图要真光标：xvfb 下 `glfwSetCursorPos` 不会回报给游戏，驱动同时用反射写 `MouseHandler` 的 `xpos/ypos`（`f_91507_` / `f_91508_`）。
 - 驱动直接调 `screen.mouseClicked` 会绕过 Forge 事件，测不到“吞右键 / 吞松开”，所以必须走 `ForgeHooksClient.onScreenMouse*Pre/Post`。
 - 拖拽要先在起点格子上 `mouseDragged` 一次（真鼠标会经过起点）；直接跳到终点会测成“掉物品”的假阳性。
 - 掉落物计数要换物品种类做对照（掉落物会合并成一个实体）。

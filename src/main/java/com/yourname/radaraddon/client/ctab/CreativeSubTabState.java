@@ -35,7 +35,7 @@ public final class CreativeSubTabState {
 	private static long switchedAt;
 	private static final Map<CreativeSubTab, Integer> COUNTS = new EnumMap<>(CreativeSubTab.class);
 	private static final Map<Item, CreativeSubTab> CACHE = new IdentityHashMap<>();
-	private static CreativeSubTabDropdown dropdown;
+	private static CreativeSubTabPapers dropdown;
 	private static Method selectTab;
 	private static boolean selectTabLookedUp;
 
@@ -153,12 +153,12 @@ public final class CreativeSubTabState {
 
 	// ---- the dropdown and its rectangle (shared by the click-outside Mixin and the JEI plugin) ----
 
-	static void setDropdown(CreativeSubTabDropdown d) {
+	static void setDropdown(CreativeSubTabPapers d) {
 		dropdown = d;
 		syncVisibility();
 	}
 
-	static CreativeSubTabDropdown dropdown() {
+	static CreativeSubTabPapers dropdown() {
 		return dropdown;
 	}
 
@@ -185,7 +185,7 @@ public final class CreativeSubTabState {
 		if (!buttonsVisible()) {
 			return out;
 		}
-		CreativeSubTabDropdown d = dropdown;
+		CreativeSubTabPapers d = dropdown;
 		if (d != null && d.visible) {
 			out.add(new Rect2i(d.getX(), d.getY(), d.getWidth(), d.getHeight()));
 		}

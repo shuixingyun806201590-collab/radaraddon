@@ -2,7 +2,7 @@ package com.yourname.radaraddon.selftest;
 
 import com.mojang.blaze3d.platform.Window;
 import com.yourname.radaraddon.RadarAddonMod;
-import com.yourname.radaraddon.client.ctab.CreativeSubTabDropdown;
+import com.yourname.radaraddon.client.ctab.CreativeSubTabPapers;
 import com.yourname.radaraddon.client.ctab.CreativeSubTabState;
 import com.yourname.radaraddon.ctab.CreativeSubTab;
 import net.minecraft.client.Minecraft;
@@ -55,6 +55,10 @@ public final class Ctab1TestClient {
 		if (mc.player == null || mc.level == null) return;
 		ticks++;
 		if (shotIn > 0 && --shotIn == 0) shot(mc, shotName);
+		for (java.util.Iterator<Object[]> it = LATER.iterator(); it.hasNext(); ) {
+			Object[] e2 = it.next();
+			if ((int) e2[0] <= ticks) { it.remove(); ((Runnable) e2[1]).run(); }
+		}
 		int sec = ticks / 20;
 		if (ticks % 20 != 0 || sec == lastSec) return;
 		lastSec = sec;
@@ -75,26 +79,39 @@ public final class Ctab1TestClient {
 		m.invoke(s, tab);
 	}
 
-	private static CreativeSubTabDropdown dropdown(CreativeModeInventoryScreen s) {
+	private static CreativeSubTabPapers dropdown(CreativeModeInventoryScreen s) {
 		for (GuiEventListener l : s.children()) {
-			if (l instanceof CreativeSubTabDropdown d) return d;
+			if (l instanceof CreativeSubTabPapers d) return d;
 		}
 		return null;
 	}
 
-	/** Centre of the header (row < 0) or of category row i of the expanded list. */
-	private static double[] at(CreativeSubTabDropdown d, int row) {
-		double x = d.getX() + d.getWidth() / 2.0;
-		double y = row < 0 ? d.getY() + 7 : d.getY() + 14 + 1 + row * 12 + 6;
-		return new double[]{x, y};
+	/** A point on the stack (row < 0) or on the visible strip of sheet {@code row} when fanned out. */
+	private static double[] at(CreativeModeInventoryScreen s, int row) {
+		if (row < 0) return new double[]{s.getGuiLeft() - 20, s.getGuiTop() + 12};
+		return new double[]{s.getGuiLeft() - 30, s.getGuiTop() + 2 + row * 11 + 5};
+	}
+
+	private static final java.util.List<Object[]> LATER = new java.util.ArrayList<>();
+
+	private static void later(int inTicks, Runnable r) {
+		LATER.add(new Object[]{ticks + inTicks, r});
+	}
+
+	/** Put the real cursor at GUI point (x, y), so hover is drawn as a player would see it. */
+	private static void cursor(Minecraft mc, double x, double y) {
+		double k = mc.getWindow().getGuiScale();
+		GLFW.glfwSetCursorPos(mc.getWindow().getWindow(), x * k, y * k);
+		// xvfb does not report the warp back to the game: set MouseHandler's position directly as well
+		ObfuscationReflectionHelper.setPrivateValue(net.minecraft.client.MouseHandler.class, mc.mouseHandler, x * k, "f_91507_");
+		ObfuscationReflectionHelper.setPrivateValue(net.minecraft.client.MouseHandler.class, mc.mouseHandler, y * k, "f_91508_");
 	}
 
 	/** Open the list and click the row of {@code sub}, through the real mouse path. */
 	private static void pick(CreativeModeInventoryScreen s, CreativeSubTab sub) {
-		CreativeSubTabDropdown d = dropdown(s);
-		double[] h = at(d, -1);
+		double[] h = at(s, -1);
 		press(s, h[0], h[1], 0); release(s, h[0], h[1], 0);
-		double[] r = at(d, sub.ordinal());
+		double[] r = at(s, sub.ordinal());
 		press(s, r[0], r[1], 0); release(s, r[0], r[1], 0);
 	}
 
@@ -192,16 +209,20 @@ public final class Ctab1TestClient {
 			case 7 -> {
 				shot(mc, "ctab1_07_all");
 				CreativeModeInventoryScreen s = screen(mc);
-				CreativeSubTabDropdown d = dropdown(s);
-				double[] h = at(d, -1);
+				CreativeSubTabPapers d = dropdown(s);
+				cursor(mc, 2, 2);
+				double[] h = at(s, -1);
 				press(s, h[0], h[1], 0); release(s, h[0], h[1], 0);
 				shotIn = 2; shotName = "ctab1_anim_unfold";
+				later(6, () -> { double[] a = at(screen(mc), CreativeSubTab.ARMOR.ordinal()); cursor(mc, a[0], a[1]); });
+				later(16, () -> shot(mc, "ctab1_papers_hover"));
+				later(18, () -> cursor(mc, 2, 2));
 				log("item7 expanded=" + d.expanded() + " rect=" + d.getX() + "," + d.getY() + " " + d.getWidth() + "x" + d.getHeight());
 			}
 			case 8 -> {
 				shot(mc, "ctab1_07b_expanded");
 				CreativeModeInventoryScreen s = screen(mc);
-				CreativeSubTabDropdown d = dropdown(s);
+				CreativeSubTabPapers d = dropdown(s);
 				// clicking elsewhere (a creative slot) closes the list
 				press(s, s.getGuiLeft() + 50, s.getGuiTop() + 50, 0); release(s, s.getGuiLeft() + 50, s.getGuiTop() + 50, 0);
 				mc.player.containerMenu.setCarried(ItemStack.EMPTY);
@@ -250,8 +271,8 @@ public final class Ctab1TestClient {
 			}
 			case 17 -> {
 				CreativeModeInventoryScreen s = screen(mc);
-				CreativeSubTabDropdown b = dropdown(s);
-				double x = at(b, -1)[0], y = at(b, -1)[1];
+				CreativeSubTabPapers b = dropdown(s);
+				double x = at(s, -1)[0], y = at(s, -1)[1];
 				Method out = ObfuscationReflectionHelper.findMethod(net.minecraft.client.gui.screens.inventory.AbstractContainerScreen.class, "m_7467_",
 						double.class, double.class, int.class, int.class, int.class);
 				log("item11 hasClickedOutside(button)=" + out.invoke(s, x, y, s.getGuiLeft(), s.getGuiTop(), 0)
@@ -272,11 +293,11 @@ public final class Ctab1TestClient {
 			case 18 -> log("item11 after clicks itemEntities=" + itemEntitiesNear(mc) + " diamonds=" + diamonds(mc));
 			case 19 -> {
 				CreativeModeInventoryScreen s = screen(mc);
-				CreativeSubTabDropdown b = dropdown(s);
+				CreativeSubTabPapers b = dropdown(s);
 				b.collapse();
 				// drag: press on the first hotbar slot with an item held, move across it to the button, release there
 				int sx = s.getGuiLeft() + 9 + 8, sy = s.getGuiTop() + 112 + 8;
-				int bx = b.getX() + b.getWidth() / 2, by = b.getY() + 7;
+				int bx = (int) at(s, -1)[0], by = (int) at(s, -1)[1];
 				press(s, sx, sy, 0);
 				drag(s, sx + 1, sy, 0, 1, 0);
 				drag(s, (sx + bx) / 2.0, (sy + by) / 2.0, 0, (bx - sx) / 2.0, (by - sy) / 2.0);
@@ -289,7 +310,7 @@ public final class Ctab1TestClient {
 				// control: the same left click 30 px left of the button column (outside GUI, no button) must drop
 				CreativeModeInventoryScreen s = screen(mc);
 				s.getMenu().setCarried(new ItemStack(Items.EMERALD, 1));
-				CreativeSubTabDropdown d = dropdown(s);
+				CreativeSubTabPapers d = dropdown(s);
 				double x = Math.max(1, d.getX() - 20), y = s.getGuiTop() + 40;
 				press(s, x, y, 0);
 				release(s, x, y, 0);

@@ -4,7 +4,6 @@ import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.ctab.CreativeSubTab;
 import com.mojang.brigadier.Command;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
@@ -27,9 +26,9 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * CTAB-1: adds the sub-category picker (one collapsible text list) left of the creative screen (card §3.4).
- * Its right edge sits 2 px left of {@code leftPos}; width shrinks to the room left of the GUI (MC keeps the scaled
- * screen at least 320x240, so there are always >= 58 px), dropping the counts when it must.
+ * CTAB-1: adds the sub-category picker (yellow file papers tucked under the left edge of the creative screen,
+ * card §3.4 r7). Sheets stick out at most {@code leftPos - 4} (MC keeps the scaled screen at least 320x240, so
+ * there are always >= 58 px).
  */
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
 public final class CreativeSubTabClientEvents {
@@ -45,8 +44,7 @@ public final class CreativeSubTabClientEvents {
 		if (!(event.getScreen() instanceof CreativeModeInventoryScreen screen)) {
 			return;
 		}
-		int right = screen.getGuiLeft() - 2;
-		CreativeSubTabDropdown d = new CreativeSubTabDropdown(right, screen.getGuiTop() + 4, right - 2);
+		CreativeSubTabPapers d = new CreativeSubTabPapers(screen.getGuiLeft(), screen.getGuiTop());
 		event.addListener(d);
 		CreativeSubTabState.setDropdown(d);
 		if (!warnedSelect && !CreativeSubTabState.selectHookSeen()) {
@@ -67,7 +65,7 @@ public final class CreativeSubTabClientEvents {
 	 */
 	@SubscribeEvent
 	public static void onMousePressed(ScreenEvent.MouseButtonPressed.Pre event) {
-		CreativeSubTabDropdown d = CreativeSubTabState.dropdown();
+		CreativeSubTabPapers d = CreativeSubTabState.dropdown();
 		boolean over = event.getScreen() instanceof CreativeModeInventoryScreen
 				&& CreativeSubTabState.overVisibleButton(event.getMouseX(), event.getMouseY());
 		if (d != null && d.expanded() && !over) {
@@ -92,30 +90,21 @@ public final class CreativeSubTabClientEvents {
 		}
 	}
 
-	/** Grid "re-scan" after a category switch: a green bar sweeps down the item grid, unscanned rows stay dimmed. */
-	static final float SCAN_MS = 350F;
-
+	/** The papers are drawn here, before the inventory panel, so the panel covers their tucked-in part. */
 	@SubscribeEvent
-	public static void onRenderPost(ScreenEvent.Render.Post event) {
-		if (!(event.getScreen() instanceof CreativeModeInventoryScreen screen) || !CreativeSubTabState.buttonsVisible()) {
+	public static void onBackground(ScreenEvent.BackgroundRendered event) {
+		if (!(event.getScreen() instanceof CreativeModeInventoryScreen)) {
 			return;
 		}
-		float t = (System.currentTimeMillis() - CreativeSubTabState.switchedAt()) / SCAN_MS;
-		if (t < 0F || t >= 1F) {
+		CreativeSubTabPapers d = CreativeSubTabState.dropdown();
+		if (d == null) {
 			return;
 		}
-		float e = 1F - (1F - t) * (1F - t);
-		// item grid of the creative screen: 9 x 5 slots of 18 px from (9, 18)
-		int gx = screen.getGuiLeft() + 8, gy = screen.getGuiTop() + 17, gw = 9 * 18, gh = 5 * 18;
-		int bar = gy + Math.round(gh * e);
-		GuiGraphics g = event.getGuiGraphics();
-		g.pose().pushPose();
-		g.pose().translate(0, 0, 400); // above the item icons
-		int fade = (int) (0x30 * (1F - t));
-		if (bar > gy) g.fillGradient(gx, Math.max(gy, bar - 24), gx + gw, bar, 0x003CFF6A, (fade << 24) | 0x3CFF6A);
-		if (bar < gy + gh) g.fill(gx, bar, gx + gw, gy + gh, 0x70000000);
-		g.fill(gx, Math.max(gy, bar - 1), gx + gw, Math.min(gy + gh, bar + 1), 0xC03CFF6A);
-		g.pose().popPose();
+		Minecraft mc = Minecraft.getInstance();
+		var w = mc.getWindow();
+		int mx = (int) (mc.mouseHandler.xpos() * w.getGuiScaledWidth() / w.getScreenWidth());
+		int my = (int) (mc.mouseHandler.ypos() * w.getGuiScaledHeight() / w.getScreenHeight());
+		d.drawBehind(event.getGuiGraphics(), mx, my);
 	}
 
 	@SubscribeEvent

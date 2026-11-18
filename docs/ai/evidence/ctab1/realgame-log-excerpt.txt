@@ -1,17 +1,17 @@
 [CTAB1T] jei loaded=true
 [CTAB1T] item7 ours selected sub=ALL shown=1530 total=1530 visible=true
 [CTAB1T] counts ALL=1530 SENSORS=120 MISSILES=192 LAUNCHERS=370 GUNS=110 VEHICLES=108 SHIPYARD=16 ARMOR=380 INFANTRY=56 DECOR=178 OTHER=0
-[CTAB1T] item7 window=1280x720 scale=2.0 screen=640x360 leftPos=222 topPos=112 buttons=1 bbox=[138,116-220,130] onScreen=true leftOfGui=true
-[CTAB1T] item7 expanded=true rect=138,116 82x148
+[CTAB1T] item7 window=1280x720 scale=2.0 screen=640x360 leftPos=222 topPos=112 buttons=1 bbox=[174,114-222,149] onScreen=true leftOfGui=true
+[CTAB1T] item7 expanded=true rect=124,114 98x136
 [CTAB1T] item7 click elsewhere expanded=false
-[11:49:44] [Render thread/INFO] [radaraddon/]: [CTAB1] sub=ARMOR shown=380 total=1530
+[12:03:54] [Render thread/INFO] [radaraddon/]: [CTAB1] sub=ARMOR shown=380 total=1530
 [CTAB1T] item8 sub=ARMOR shown=380 allArmor=true firstSlots=ap_sammo aps aps_1rounds aps_1roundson aps_1roundsonshase
 [CTAB1T] item9 vanilla tab visible=false rects=0 shown=348
 [CTAB1T] item9 back sub=ARMOR shown=380 visible=true
 [CTAB1T] item10 search nerawhite shown=1 found=true visible=false
 [CTAB1T] item10 search ???? shown=1 found=true
 [CTAB1T] item11 hasClickedOutside(button)=false (control left of picker)=true entities0=0
-[CTAB1T] item11 over=CreativeSubTabDropdown  visible=true children=4
+[CTAB1T] item11 over=CreativeSubTabPapers  visible=true children=4
 [CTAB1T] item11 left press expanded=true carried=5 diamond
 [CTAB1T] item11 left release carried=5 diamond
 [CTAB1T] item11 right press carried=5 diamond
@@ -19,13 +19,13 @@
 [CTAB1T] item11 after clicks itemEntities=0 diamonds=5
 [CTAB1T] item11 drag carried=0 air hotbar0=5 diamond
 [CTAB1T] item11 after drag itemEntities=0 diamonds=5
-[CTAB1T] item11 control outside-click at 118,152 carried=0 air
+[CTAB1T] item11 control outside-click at 136,152 carried=0 air
 [CTAB1T] item11 control itemEntities=1
-[CTAB1T] item12 960x720 scale3 window=960x720 scale=3.0 screen=320x240 leftPos=62 topPos=52 buttons=1 bbox=[8,56-60,70] onScreen=true leftOfGui=true
-[CTAB1T] item12 854x480 auto window=854x480 scale=2.0 screen=427x240 leftPos=116 topPos=52 buttons=1 bbox=[32,56-114,70] onScreen=true leftOfGui=true
-[CTAB1T] item15 1280x720 scale2 window=1280x720 scale=2.0 screen=640x360 leftPos=222 topPos=112 buttons=1 bbox=[138,116-220,130] onScreen=true leftOfGui=true
+[CTAB1T] item12 960x720 scale3 window=960x720 scale=3.0 screen=320x240 leftPos=62 topPos=52 buttons=1 bbox=[4,53-62,89] onScreen=true leftOfGui=true
+[CTAB1T] item12 854x480 auto window=854x480 scale=2.0 screen=427x240 leftPos=116 topPos=52 buttons=1 bbox=[50,53-116,89] onScreen=true leftOfGui=true
+[CTAB1T] item15 1280x720 scale2 window=1280x720 scale=2.0 screen=640x360 leftPos=222 topPos=112 buttons=1 bbox=[156,113-222,149] onScreen=true leftOfGui=true
 [CTAB1T] item15 jei exclusionAreas=1 ourButtons=1 matched=1
 [CTAB1T] item15 vanilla tab jei exclusionAreas=0
-[11:50:15] [Render thread/INFO] [radaraddon/]: [CTAB1] items=1530 {SENSORS=120, MISSILES=192, LAUNCHERS=370, GUNS=110, VEHICLES=108, SHIPYARD=16, ARMOR=380, INFANTRY=56, DECOR=178} -> ctab1-registry-items.txt
+[12:04:25] [Render thread/INFO] [radaraddon/]: [CTAB1] items=1530 {SENSORS=120, MISSILES=192, LAUNCHERS=370, GUNS=110, VEHICLES=108, SHIPYARD=16, ARMOR=380, INFANTRY=56, DECOR=178} -> ctab1-registry-items.txt
 [CTAB1T] dump command ok=true
 [CTAB1T] DONE
