@@ -77,9 +77,10 @@ import org.valkyrienskies.mod.common.assembly.ShipAssemblyKt;
  *       16 s - a quadruped 360 within 15.5 s -, turn 0 stops it).</li>
  *   <li>K (LIMB-5): the plain quadruped with a Create seat on its back, the player sat on it, driven with the vanilla key
  *       mappings pressed as the keyboard presses them (the client's own LimbDriveClient, the radaraddon:limb_drive packets):
- *       W stands it up, W walks where the driver looks, let go stops it, A turns it on the spot, W + D turns the walk, sprint
- *       + W runs, space jumps, S held lies it down, W stands it again, shift gets off (it stops), keys from a player not on a
- *       seat move nothing. LIMB_SCENES=K runs only this.</li>
+ *       W stands it up, sprint + W runs the top gear (R1: 18 m/s) north, + D turns it (at that speed 4.2 deg/s), let go stops
+ *       it, W walks (the cruise, 5 m/s) where the driver looks, let go stops it, A turns it on the spot, W + D turns the walk,
+ *       space jumps, S held lies it down, W stands it again, shift gets off (it stops), keys from a player not on a seat move
+ *       nothing, a driver's walk with no driver stops itself. LIMB_SCENES=K runs only this.</li>
  * </ul>
  * After every move each block of every part is located with Create's own transform (toGlobalVector) and compared with
  * an independent forward kinematics: rest point x of segment j -> W_j + R_j (x - P_j), P_j = the hinge cube's centre,
@@ -1712,8 +1713,11 @@ public final class LimbGameTest {
 		double heading = Math.toDegrees(Math.atan2(fw.x, -fw.z));
 		org.joml.Vector3d rt = q.transform(new org.joml.Vector3d(1, 0, 0));
 		// 6 / 7: nose up and right side up (deg), for the lying-down trace
+		// 8: R1 diagnosis - the ground's top under the centre of mass above the scene's ground (the world: flat?)
+		ServerLevel gl = Minecraft.getInstance().getSingleplayerServer().overworld();
+		double gUnder = gl.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, (int) Math.floor(c.x()), (int) Math.floor(c.z())) - nGround;
 		NS.add(new double[] {t, c.x(), c.y(), c.z(), tilt, heading, Math.toDegrees(Math.asin(Math.max(-1, Math.min(1, fw.y)))),
-				Math.toDegrees(Math.asin(Math.max(-1, Math.min(1, rt.y))))});
+				Math.toDegrees(Math.asin(Math.max(-1, Math.min(1, rt.y)))), gUnder});
 		if (t >= nLegFrom && t <= nLegFrom + 8.0 && (int) (t * 4) != (int) (nLegLast * 4)) {
 			// diagnosis rows (4 a second): per leg load kN / slip m/s / foot y (shipyard) / ctl height
 			nLegLast = t;
@@ -2302,6 +2306,50 @@ public final class LimbGameTest {
 		}).join();
 	}
 
+	/** R1 diagnosis: LIMB_K_SPLIT=1 lets go of D first (W held 3 s more), LIMB_K_TOPONLY=1 ends the scene after the top gear's stop. */
+	private static final boolean K_SPLIT = "1".equals(System.getenv("LIMB_K_SPLIT")), K_TOPONLY = "1".equals(System.getenv("LIMB_K_TOPONLY"));
+	private static boolean kSplit;
+	private static int kWatchState = -9;
+	private static long kWatchHold = Long.MIN_VALUE;
+
+	/** R1 diagnosis: the walker's state (LimbDrive#walkerState) and the driver's refusals (holdUntil), logged as they change. */
+	private static void kWatch(IntegratedServer server, double t) {
+		List<LimbBaseBlockEntity> legs = LimbWalk.legs(server.overworld(), NBASE[0]);
+		int st = legs.isEmpty() ? -1 : LimbDrive.walkerState(legs);
+		com.yourname.radaraddon.limb.LimbDriver d = nWalker == null ? null : LimbDrive.driverOf(nWalker.getId());
+		long hold = d == null ? Long.MIN_VALUE : d.holdUntil;
+		if (st != kWatchState || hold != kWatchHold) {
+			long now = server.overworld().getGameTime();
+			say(String.format(Locale.ROOT, "K watch t %.2f state %d hold %s keys %d thr %.3f starts in %d ticks", t, st, hold == Long.MIN_VALUE ? "-"
+					: String.valueOf(hold - now), d == null ? -1 : d.keys, legs.isEmpty() ? -1.0 : legs.get(0).throttleNow(now),
+					legs.isEmpty() ? 0L : legs.get(0).gaitStart() - now));
+			kWatchState = st;
+			kWatchHold = hold;
+		}
+	}
+
+	/** R1 diagnosis: speed and the most tilt each half second from {@code t0} to {@code t1}. */
+	private static String kTrace(double t0, double t1) {
+		StringBuilder b = new StringBuilder();
+		for (double u = t0 + 0.5; u <= t1 + 1e-6; u += 0.5) {
+			double[][] sp = nSpan(u - 0.5, u);
+			// R1 diagnosis: + the nose up / right side up at the half second's end (deg)
+			b.append(String.format(Locale.ROOT, " %.1f:%.2f/%.1f(p%.1f,r%.1f,g%.0f)", u - t0, kSpeed(u, 0.5), sp == null ? -1 : sp[2][0], sp == null ? Double.NaN
+					: sp[1][6], sp == null ? Double.NaN : sp[1][7], sp == null || sp[1].length < 9 ? Double.NaN : sp[1][8]));
+		}
+		return b.toString();
+	}
+
+	/** R1 diagnosis: the heading each half second from {@code t0} to {@code t1}. */
+	private static String kHeadTrace(double t0, double t1) {
+		StringBuilder b = new StringBuilder();
+		for (double u = t0; u <= t1 + 1e-6; u += 0.5) {
+			double[][] sp = nSpan(u - 0.25, u);
+			b.append(String.format(Locale.ROOT, " %.1f:%.0f", u - t0, sp == null ? Double.NaN : sp[1][5]));
+		}
+		return b.toString();
+	}
+
 	private static double[] kLast() {
 		synchronized (NS) {
 			return NS.isEmpty() ? null : NS.get(NS.size() - 1);
@@ -2341,6 +2389,9 @@ public final class LimbGameTest {
 		Minecraft mc = Minecraft.getInstance();
 		if (s >= 2) {
 			server.execute(() -> nSample(t));
+		}
+		if (s >= 4) {
+			server.execute(() -> kWatch(server, t));
 		}
 		switch (s) {
 			case 0 -> {
@@ -2408,22 +2459,91 @@ public final class LimbGameTest {
 				shot("K-01-standing");
 				kLook = kCamLook();
 				kAt = kLast();
-				key("w", true);   // W held 10 s: walks where the driver looks
+				// R1 (user 11-18 「最高挡位至少20m/s」, then 18 of the options - card section 8): sprint + W from standing, the top gear, north along x 130
+				key("left.control", true);
+				key("w", true);
 				kMark = t;
 			}
 			case 7 -> {
+				if (!wait(t, 14.0)) return true;   // the walk's ramp: 5 m/s at 1.5 m/s², on to 18 at 3 - 7.7 s once the legs are at their stand
+				double[] now = kLast();
+				double dx = now[1] - kAt[1], dz = now[3] - kAt[3], d = Math.hypot(dx, dz), along = dx * kLook.x + dz * kLook.z;
+				double v = kSpeed(t, 3.0);
+				double[][] sp = nSpan(kMark, t);
+				shot("K-02-top");
+				say("K top gear: " + kDriver(server) + "; " + nLast);
+				check(v >= 17.0 && along > 0.95 * d && sp != null && sp[2][0] < 10.0, String.format(Locale.ROOT, "K sprint + W (the top gear, 18): steady %.2f m/s "
+						+ "(%.1f km/h) over the last 3 s (>= 17), %.0f m, %.0f%% along where the driver looks, tilt at most %.1f (< 10)", v, v * 3.6, d,
+						d > 1e-6 ? 100 * along / d : 0, sp == null ? -1 : sp[2][0]));
+				key("left.control", false);   // the gear is the start's: sprint let go, it runs on
+				kHead = now[5];
+				key("d", true);
+				kMark = t;
+			}
+			case 8 -> {
+				if (!wait(t, 6.0)) return true;
+				double turned = wrap(kLast()[5] - kHead), v = kSpeed(t, 2.0);
+				double[][] sp = nSpan(kMark, t);
+				shot("K-03-top-turn");
+				say("K top turn (s: m/s / most tilt in the half second):" + kTrace(kMark, t));
+				// at the top gear the turn is what LimbDriveLogic#LAT_MAX allows (18 m/s: 4.2 deg/s, there in 1.3 s - LAT_JERK; offline 23 m/s at 15 deg/s rolled over)
+				check(turned > 8.0 && turned < 40.0 && v >= 15.0 && sp != null && sp[2][0] < 10.0, String.format(Locale.ROOT, "K top gear + D: turned right "
+						+ "%.0f deg in 6 s (8-40; asked %.1f deg/s), %.2f m/s over the last 2 s (>= 15), tilt at most %.1f (< 10)", turned,
+						LimbDriveLogic.turnRate(LimbDriveLogic.TOP), v, sp == null ? -1 : sp[2][0]));
+				key("d", false);
+				if (!K_SPLIT) {
+					key("w", false);
+				}
+				kAt = kLast();
+				kMark = t;
+				nLegFrom = t;   // R1 diagnosis: per leg rows (load kN / slip / foot y / height) 8 s from the let-go
+			}
+			case 9 -> {
+				if (K_SPLIT && !kSplit) {
+					if (!wait(t, 3.0)) return true;
+					say("K top D let go, W held (s: m/s / most tilt in the half second):" + kTrace(kMark, t));
+					key("w", false);
+					kSplit = true;
+					kAt = kLast();
+					kMark = t;
+					nextAt = t + 13.0;   // on in this step: the stop
+					return true;
+				}
+				if (!wait(t, 13.0)) return true;   // the throttle down at 3 m/s² (18 m/s: 6 s), the slide, half a second at none, then it stands
+				double[] now = kLast();
+				double v = kSpeed(t, 0.5), way = Math.hypot(now[1] - kAt[1], now[3] - kAt[3]);
+				double[][] sp = nSpan(kMark, t);
+				int st = kState(server);
+				shot("K-04-top-stopped");
+				say("K top stop (s: m/s / most tilt in the half second):" + kTrace(kMark, t));
+				check(v < 0.2 && st == LimbDriveLogic.STANDING && sp != null && sp[2][0] < 10.0, String.format(Locale.ROOT, "K let go from the top gear: "
+						+ "stopped (under 0.2 m/s %.2f s after, %.0f m on) and standing (state %d), tilt at most %.1f (< 10)", kUnder(kMark, t, 0.2), way, st,
+						sp == null ? -1 : sp[2][0]));
+				kLook = kCamLook();
+				kAt = kLast();
+				key("w", true);   // W held 10 s: walks (the cruise, 5 m/s) where the driver looks
+				kMark = t;
+			}
+			case 10 -> {
+				if (K_TOPONLY) {
+					for (String k : K_KEYS) key(k, false);
+					nWalker = null;
+					return false;
+				}
 				if (!wait(t, 10.0)) return true;
 				double[] now = kLast();
 				double dx = now[1] - kAt[1], dz = now[3] - kAt[3], along = dx * kLook.x + dz * kLook.z, across = Math.abs(dx * kLook.z - dz * kLook.x);
 				double[][] sp = nSpan(kMark, t);
+				double v = kSpeed(t, 3.0);
 				say("K walking: " + kDriver(server) + "; " + nLast);
-				shot("K-02-walking");
-				check(along > 8.0 && sp != null && sp[2][0] < 10.0, String.format(Locale.ROOT, "K W held 10 s: %.1f m along where the driver looks (> 8; look %.2f %.2f), "
-						+ "%.1f m across, tilt at most %.1f (< 10)", along, kLook.x, kLook.z, across, sp == null ? -1 : sp[2][0]));
+				shot("K-05-walking");
+				check(along > 8.0 && v >= 4.0 && v < 7.0 && sp != null && sp[2][0] < 10.0, String.format(Locale.ROOT, "K W held 10 s: %.1f m along where the driver "
+						+ "looks (> 8; look %.2f %.2f), %.1f m across, the cruise %.2f m/s over the last 3 s (4-7), tilt at most %.1f (< 10)", along, kLook.x, kLook.z,
+						across, v, sp == null ? -1 : sp[2][0]));
 				key("w", false);
 				kMark = t;
 			}
-			case 8 -> {
+			case 11 -> {
 				if (!wait(t, 3.0)) return true;
 				double v = kSpeed(t, 0.5), under = kUnder(kMark, t, 0.2);
 				int st = kState(server);
@@ -2434,16 +2554,17 @@ public final class LimbGameTest {
 				key("a", true);   // A held, standing: turns left on the spot
 				kMark = t;
 			}
-			case 9 -> {
+			case 12 -> {
 				if (!wait(t, 4.0)) return true;
 				double[] now = kLast();
 				double turned = -wrap(now[5] - kHead), moved = Math.hypot(now[1] - kAt[1], now[3] - kAt[3]);
-				shot("K-03-spin");
+				shot("K-06-spin");
+				say("K spin heading (s: deg):" + kHeadTrace(kMark, t));
 				check(turned > 60.0, String.format(Locale.ROOT, "K A held standing: turned left %.0f deg in 4 s (> 60), on the spot (moved %.2f)", turned, moved));
 				key("a", false);
 				kMark = t;
 			}
-			case 10 -> {
+			case 13 -> {
 				if (!wait(t, 4.0)) return true;
 				double[][] sp = nSpan(t - 1.0, t);
 				double rate = sp == null ? 99 : Math.abs(wrap(sp[1][5] - sp[0][5]));
@@ -2455,13 +2576,13 @@ public final class LimbGameTest {
 				key("w", true);   // W + D: walking, then turning right
 				kMark = t;
 			}
-			case 11 -> {
+			case 14 -> {
 				if (!wait(t, 3.0)) return true;
 				double[] now = kLast();
 				double dx = now[1] - kAt[1], dz = now[3] - kAt[3], d = Math.hypot(dx, dz);
 				say(String.format(Locale.ROOT, "K walking after the turn: %.1f m, along the look %.2f of it (look %.2f %.2f); %s", d,
 						d > 1e-6 ? (dx * kLook.x + dz * kLook.z) / d : 0, kLook.x, kLook.z, kDriver(server)));
-				// (3 s from the press: the walk waits for the legs at their stand, then ramps up - 11-18 run 1.2 m)
+				// (3 s from the press: the walk waits for the legs at their stand, then ramps up - 11-18 run at 1.5 m/s 1.2 m)
 				check(d > 0.8 && (dx * kLook.x + dz * kLook.z) > 0.8 * d, String.format(Locale.ROOT,
 						"K turned 60+ deg, W walks where the driver looks now (the look in the ship's frame, TK-004): %.1f m, %.0f%% along it", d,
 						d > 1e-6 ? 100 * (dx * kLook.x + dz * kLook.z) / d : 0));
@@ -2469,8 +2590,8 @@ public final class LimbGameTest {
 				key("d", true);
 				kMark = t;
 			}
-			case 12 -> {
-				if (!wait(t, 8.0)) return true;   // 15 deg/s asked; a 1.5 m/s walk turns at what its outer strides allow (11-18 run: 28 deg in 4 s)
+			case 15 -> {
+				if (!wait(t, 8.0)) return true;   // 15 deg/s asked (R1: at the cruise 5 m/s LimbDriveLogic#turnRate is still 15; 11-18 run at 1.5 m/s: 28 deg in 4 s)
 				double turned = wrap(kLast()[5] - kHead);
 				double[][] sp = nSpan(kMark, t);
 				check(turned > 30.0 && sp != null && sp[2][0] < 10.0, String.format(Locale.ROOT, "K W + D: turned right %.0f deg on the walk in 8 s (> 30), tilt at most %.1f",
@@ -2479,40 +2600,19 @@ public final class LimbGameTest {
 				key("w", false);
 				kMark = t;
 			}
-			case 13 -> {
+			case 16 -> {
 				if (!wait(t, 4.0)) return true;
 				int st = kState(server);
 				check(st == LimbDriveLogic.STANDING, "K let go again: standing (state " + st + ")");
-				key("left.control", true);   // sprint + W: the fast gear
-				key("w", true);
-				kMark = t;
-			}
-			case 14 -> {
-				if (!wait(t, 9.0)) return true;
-				double v = kSpeed(t, 2.0);
-				double[][] sp = nSpan(kMark, t);
-				shot("K-04-run");
-				say("K running: " + kDriver(server) + "; " + nLast);
-				check(v >= 3.0 && sp != null && sp[2][0] < 15.0, String.format(Locale.ROOT, "K sprint + W: steady %.2f m/s over the last 2 s (>= 3), tilt at most %.1f",
-						v, sp == null ? -1 : sp[2][0]));
-				key("w", false);
-				key("left.control", false);
-				kMark = t;
-			}
-			case 15 -> {
-				if (!wait(t, 7.0)) return true;   // 5 m/s: the throttle down in 3.3 s, a second at none, then it stands
-				int st = kState(server);
-				check(st == LimbDriveLogic.STANDING && kSpeed(t, 0.5) < 0.2, String.format(Locale.ROOT, "K let go from the run: stopped (under 0.2 m/s %.2f s after) and "
-						+ "standing (state %d)", kUnder(kMark, t, 0.2), st));
 				kH = kLast()[2];
-				key("space", true);   // space: a jump
+				key("space", true);   // space: a jump (R1: the run is the top gear's, from standing)
 				kMark = t;
 			}
-			case 16 -> {
+			case 17 -> {
 				if (!wait(t, 0.3)) return true;
 				key("space", false);
 			}
-			case 17 -> {
+			case 18 -> {
 				if (!wait(t, 3.5)) return true;
 				double[][] sp = nSpan(kMark, t);
 				double rise = sp == null ? -1 : sp[2][2] + nGround - kH;
@@ -2520,24 +2620,24 @@ public final class LimbGameTest {
 				key("s", true);   // S held 1.5 s: lies down
 				kMark = t;
 			}
-			case 18 -> {
+			case 19 -> {
 				if (!wait(t, 1.5)) return true;
 				key("s", false);
 			}
-			case 19 -> {
+			case 20 -> {
 				if (!wait(t, 6.0)) return true;
 				double[][] sp = nSpan(t - 1.0, t);
 				int st = kState(server);
-				shot("K-05-lying");
+				shot("K-07-lying");
 				check(st == LimbDriveLogic.LYING && sp != null && sp[1][2] - nGround < 2.5, String.format(Locale.ROOT, "K S held 1.5 s: lay down (state %d, centre of mass "
 						+ "%.2f above ground), tilt %.1f", st, sp == null ? -1 : sp[1][2] - nGround, sp == null ? -1 : sp[1][4]));
 				key("w", true);   // lying: W stands it again
 			}
-			case 20 -> {
+			case 21 -> {
 				if (!wait(t, 0.5)) return true;
 				key("w", false);
 			}
-			case 21 -> {
+			case 22 -> {
 				if (!wait(t, 8.0)) return true;
 				double[][] sp = nSpan(t - 1.5, t);
 				int st = kState(server);
@@ -2545,28 +2645,29 @@ public final class LimbGameTest {
 						"K lying, W again: stood up (state %d, %.2f above ground)", st, sp == null ? -1 : sp[1][2] - nGround));
 				key("w", true);   // walking, then off the seat with shift
 			}
-			case 22 -> {
+			case 23 -> {
 				if (!wait(t, 4.0)) return true;
 				key("left.shift", true);
 				kMark = t;
 			}
-			case 23 -> {
+			case 24 -> {
 				if (!wait(t, 0.3)) return true;
 				key("left.shift", false);
 				key("w", false);
 				boolean off = mc.player != null && !(mc.player.getVehicle() instanceof com.simibubi.create.content.contraptions.actors.seat.SeatEntity);
 				check(off, "K shift: off the seat");
 			}
-			case 24 -> {
-				if (!wait(t, 1.7)) return true;   // 2 s after shift
+			case 25 -> {
+				if (!wait(t, 2.7)) return true;   // 3 s after shift (R1, user 11-18: was 2 s at the 1.5 m/s walk; the 5 m/s cruise brakes 1.7 s)
 				double v = kSpeed(t, 0.5);
-				shot("K-06-off-seat");
-				check(v < 0.2, String.format(Locale.ROOT, "K off the seat: the walker stopped within 2 s (%.2f m/s over the last 0.5 s; under 0.2 %.2f s after)", v,
+				shot("K-08-off-seat");
+				say("K off-seat stop (s: m/s / most tilt in the half second):" + kTrace(kMark, t));
+				check(v < 0.2, String.format(Locale.ROOT, "K off the seat: the walker stopped within 3 s (%.2f m/s over the last 0.5 s; under 0.2 %.2f s after)", v,
 						kUnder(kMark, t, 0.2)));
 				kAt = kLast();
 				kMark = t;
 			}
-			case 25 -> {
+			case 26 -> {
 				// keys from a player not on a seat (W, sequence going up, every tick): ignored
 				LimbDriveNetwork.send(LimbDriveLogic.W, kSeq++);
 				if (!wait(t, 2.5)) return true;
@@ -2576,15 +2677,15 @@ public final class LimbGameTest {
 				check(moved < 0.3 && st == LimbDriveLogic.STANDING, String.format(Locale.ROOT, "K W packets from a player not on a seat: the walker stays (moved %.2f, "
 						+ "state %d, %s)", moved, st, kDriver(server)));
 			}
-			case 26 -> {
+			case 27 -> {
 				if (!wait(t, 0.5)) return true;
 				server.execute(() -> com.simibubi.create.content.contraptions.actors.seat.SeatBlock.sitDown(level, kSeat, player(server)));
 			}
-			case 27 -> {
+			case 28 -> {
 				if (!wait(t, 1.0)) return true;
 				key("w", true);   // driving again
 			}
-			case 28 -> {
+			case 29 -> {
 				if (!wait(t, 5.0)) return true;
 				double v = kSpeed(t, 1.0);
 				// review 11-18: as after a server restart (or the chunks unloaded and back) mid-walk - no driver, the walk as saved:
@@ -2597,7 +2698,7 @@ public final class LimbGameTest {
 				say(String.format(Locale.ROOT, "K driving again: %.2f m/s, then no driver (as after a restart)", v));
 				kMark = t;
 			}
-			case 29 -> {
+			case 30 -> {
 				if (!wait(t, 3.5)) return true;
 				double v = kSpeed(t, 0.5);
 				int st = kState(server);
@@ -3045,7 +3146,16 @@ public final class LimbGameTest {
 					}
 				}
 				case 17 -> {
-					// LIMB-5: driving from a Create seat with the keys (scene K)
+					// LIMB-4: X, leg damage (LIMB_SCENES=X; needs CBC 5.8.x in mods/); after N's 13..16 (R3f's fourth N took 16)
+					if (!SCENES.contains("X") || !xScene(server, t, sub)) {
+						sub = 0;
+						step++;
+					} else if (nextAt < 0) {
+						sub++;
+					}
+				}
+				case 18 -> {
+					// LIMB-5: driving from a Create seat with the keys (scene K); after X's 17 (merge 11-18: both had taken 17)
 					if (!SCENES.contains("K") || !driveScene(server, t, sub)) {
 						sub = 0;
 						step++;
@@ -3075,4 +3185,672 @@ public final class LimbGameTest {
 			Minecraft.getInstance().stop();
 		}
 	}
+
+	// ---- X (LIMB-4, user 11-17 「先做受伤损毁」「沿用 TR-4」「看关节 命中关节才会扣血 打在臂上基本上是没伤害的」) -------------------
+	// A fresh test walker (x 300) standing; CBC rounds fired at its legs through CBC's own flight (the leg armour hook, needs CBC
+	// 5.8.x in mods/); a HEAT jet through LimbArmor.heat. LIMB_SCENES=X runs only this (about 50 s after the world loads).
+	//   arm block hit by big AP, machine gun at a joint, explosion at a joint: nothing; autocannon AP at a joint: 38 off, still
+	//   usable; big AP at LF's knee joint: broken there, the knee and the ankle segments fall as debris, the walk has 3 legs, the
+	//   client agrees; a Create wrench held on LF's base: repaired (parts back), 4 legs stand and walk; HEAT jet at RF's ankle:
+	//   broken there; the first debris gone after 30 s.
+
+	private static double xT, xBroke, xRepairFrom = -1;
+	/** LF's knee joint (world) when it is shot: the camera stays close on it while it breaks. */
+	private static volatile Vec3 xFocus;
+	private static int xUses, xDebris;
+	private static long xLastUse = -1000;   // game ticks (not MIN_VALUE: now - it overflows)
+	private static volatile boolean xRepaired, xShotMid;
+
+	/** World centre of leg i's part j joint block, or of that part's arm block furthest from its joint (arm); null unknown. */
+	private static Vec3 xBlock(ServerLevel level, int i, int j, boolean arm) {
+		LimbBaseBlockEntity b = be(level, WBASE[i]);
+		List<CranePartEntity> ps = b == null ? null : b.boundParts();
+		CranePartEntity p = ps == null || j >= ps.size() ? null : ps.get(j);
+		if (p == null || p.getContraption() == null) {
+			return null;
+		}
+		Map<BlockPos, net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate.StructureBlockInfo> blocks = p.getContraption().getBlocks();
+		BlockPos joint = null, far = null;
+		for (Map.Entry<BlockPos, net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate.StructureBlockInfo> e : blocks.entrySet()) {
+			if (e.getValue().state().getBlock() instanceof LimbHingeBlock) {
+				joint = e.getKey();
+			}
+		}
+		if (joint == null) {
+			return null;
+		}
+		for (Map.Entry<BlockPos, net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate.StructureBlockInfo> e : blocks.entrySet()) {
+			if (!(e.getValue().state().getBlock() instanceof LimbHingeBlock) && (far == null || e.getKey().distSqr(joint) > far.distSqr(joint))) {
+				far = e.getKey();
+			}
+		}
+		BlockPos at = arm ? far : joint;
+		return at == null ? null : shipToWorld(walker, p.toGlobalVector(Vec3.atCenterOf(at), 1.0F));
+	}
+
+	/** CBC round {@code id} at {@code target} (world) from 6 blocks out on side {@code side} (+1 east, −1 west) and 6 up. */
+	private static void xFire(ServerLevel level, String id, Vec3 target, int side, double speed) {
+		xFire(level, id, target, new Vec3(6.0 * side, 6.0, 0.0), speed);
+	}
+
+	/** CBC round {@code id} at {@code target} (world) from {@code target + off}. */
+	private static void xFire(ServerLevel level, String id, Vec3 target, Vec3 off, double speed) {
+		net.minecraft.world.entity.EntityType<?> type = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE
+				.getOptional(new net.minecraft.resources.ResourceLocation("createbigcannons", id)).orElse(null);
+		Entity e = type == null ? null : type.create(level);
+		if (e == null || target == null) {
+			check(false, "X a CBC round " + id + " fired at " + target + (type == null ? " (CBC 5.8.x not in mods/?)" : ""));
+			return;
+		}
+		if (target == null) {
+			check(false, "X a CBC round " + id + " fired at null");
+			return;
+		}
+		Vec3 from = target.add(off), d = target.subtract(from).normalize();
+		e.setPos(from.x, from.y, from.z);
+		e.setDeltaMovement(d.scale(speed));
+		if (e instanceof rbasamoyai.createbigcannons.munitions.autocannon.AbstractAutocannonProjectile ac) {
+			ac.setLifetime(60);   // as a gun's barrel sets it (0 = gone at once)
+		}
+		e.setYRot((float) Math.toDegrees(Math.atan2(d.x, d.z)));
+		e.setXRot((float) Math.toDegrees(Math.atan2(d.y, Math.hypot(d.x, d.z))));
+		boolean ok = level.addFreshEntity(e);
+		say(String.format(Locale.ROOT, "X fired %s (%s) from %.2f %.2f %.2f at %.2f %.2f %.2f, %.1f blocks/tick: %s", id, e.getClass().getName(),
+				from.x, from.y, from.z, target.x, target.y, target.z, speed, ok));
+	}
+
+	/** Every leg's points ("LF 100/100/100 ok"). */
+	private static String xHp(ServerLevel level) {
+		StringBuilder sb = new StringBuilder();
+		String[] n = {"LF", "RF", "LH", "RH"};
+		for (int i = 0; i < 4; i++) {
+			LimbBaseBlockEntity b = be(level, WBASE[i]);
+			if (b == null) {
+				continue;
+			}
+			sb.append(' ').append(n[i]);
+			for (int j = 0; j < b.jointCount(); j++) {
+				sb.append(j == 0 ? " " : "/").append(Math.round(b.damage().core().hp(j)));
+			}
+			sb.append(b.legUsable() ? " ok" : " broken@" + b.damage().core().broken());
+		}
+		return sb.toString();
+	}
+
+	private static int xDebrisServer(ServerLevel level) {
+		Vec3 c = shipToWorld(walker, Vec3.atCenterOf(WBASE[0]));
+		return level.getEntitiesOfClass(com.yourname.radaraddon.limb.damage.LimbDebrisEntity.class, new AABB(BlockPos.containing(c)).inflate(64)).size();
+	}
+
+	/** Client entities of {@code type} within 64 of {@code near} (null: anywhere). */
+	private static int xClient(Class<?> type, Vec3 near) {
+		int n = 0;
+		for (Entity e : Minecraft.getInstance().level.entitiesForRendering()) {
+			if (type.isInstance(e) && e.isAlive() && (near == null || e.position().distanceTo(near) < 64)) n++;
+		}
+		return n;
+	}
+
+	/** Server: one wrench use on LF's base (the game repeats a held use every 4 ticks). */
+	private static void xWrench(IntegratedServer server) {
+		xWrench(server, WBASE[0]);
+	}
+
+	/** Server: one wrench use on the base at {@code p}. */
+	private static void xWrench(IntegratedServer server, BlockPos p) {
+		ServerLevel level = server.overworld();
+		long now = level.getGameTime();
+		if (xRepaired || now - xLastUse < 4) {
+			return;
+		}
+		xLastUse = now;
+		ServerPlayer pl = player(server);
+		net.minecraft.world.InteractionResult r = level.getBlockState(p).use(level, pl, InteractionHand.MAIN_HAND, new BlockHitResult(Vec3.atCenterOf(p), Direction.UP, p, false));
+		xUses++;
+		LimbBaseBlockEntity b = be(level, p);
+		if (xUses == 1) {
+			say("X first wrench use on LF's base: " + r);
+		}
+		if (b != null && !b.damage().core().damaged()) {
+			xRepaired = true;
+		}
+	}
+
+	/** The damage scene (sub 0..); false when done. */
+	private static boolean xScene(IntegratedServer server, double t, int s) {
+		ServerLevel level = server.overworld();
+		if (s >= 2) {
+			server.execute(() -> wSample(t));
+			double[] r = wLastSample();
+			Vec3 k = xFocus;
+			if (s >= 32) {
+				// LIMB-4: the wide-angle joints (two 1x1 limbs at x 340, z 84 placed down / 88 placed up, reaching east): the one
+				// placed down from the north, the one placed up from the south
+				if (xWideFocus == 3) {
+					// the lone base (336, z 94, facing south): its leg face, close from the south-east
+					camera(337.9, wGround + 10.9, 96.1, 336.5, wGround + 9.5, 94.5);
+				} else if (xWideFocus == 4) {
+					// the lone base from the north-east, high: its back, a side line, the top
+					camera(338.0, wGround + 11.2, 92.6, 336.5, wGround + 9.4, 94.5);
+				} else if (xWideFocus == 2) {
+					// the base of the one placed down (340, z 84; the leg out of its east face), close from the north-west
+					camera(338.3, wGround + 9.6, 82.3, 340.6, wGround + 8.4, 84.5);
+				} else if (xWideFocus == 0) {
+					camera(345.5, wGround + 10.0, 78.0, 344.0, wGround + 8.2, 84.5);
+				} else {
+					camera(345.5, wGround + 10.0, 94.5, 344.0, wGround + 8.2, 88.5);
+				}
+			} else if (s >= 23) {
+				// the 2x2 / 3x3 / 5x5 limbs (base x 340, z 40 / 52 / 68, in the air, reaching east): one at a time from the south
+				int kb = Math.max(0, xBigFocus), n = BIG_N[kb];
+				double mx = 340 + 1 + (n + 1) + n / 2.0, cy = wGround + 8 + n / 2.0, z = BIG_Z[kb] + n / 2.0;
+				camera(mx + 0.5, cy + 0.6 * n + 1.5, z + 2.6 * n + 4.5, mx, cy - 0.3 * n, z);
+			} else if (s >= 15) {
+				// the lone leg on its pillar (330, 20, reaching east to 337), from the south-east: the leg up top, where its
+				// pieces land below it
+				camera(339.5, wGround + 6.0, 31.0, 334.0, wGround + 3.0, 21.0);
+			} else if (s >= 6 && s <= 7 && k != null) {
+				// close on LF's knee while it breaks (fixed: the body may move)
+				camera(k.x - 5.0, k.y + 1.2, k.z - 4.5, k.x, k.y - 0.6, k.z);
+			} else if (r != null) {
+				// from the north-west, on the front left leg (LF)
+				camera(r[1] - 9, wGround + 5.5, r[3] - 9.5, r[1] - 2.5, wGround + 2.0, r[3] - 3.0);
+			}
+		}
+		switch (s) {
+			case 0 -> {
+				if (X_LONE_ONLY && s == 0) {
+					sub = 14;   // LIMB_X_LONE=1: straight on to the lone leg (the driver steps to 15)
+					return true;
+				}
+				if (X_BIG_ONLY && s == 0) {
+					sub = 22;   // LIMB_X_BIG=1: straight on to the big hinges (the driver steps to 23)
+					return true;
+				}
+				// the player (camera) goes there first so its chunks load and tick; the height of an unloaded column is the world's bottom
+				camera(300 - 11, ground + 7.5, -6, 302, ground + 1.5, 3);
+				if (!wait(t, 2.0)) return true;
+				server.execute(() -> {
+					// the test rounds dig no craters under the feet (they did: the stand after the repair was on a hole)
+					rbasamoyai.createbigcannons.config.CBCConfigs.SERVER.munitions.damageRestriction.set(
+							rbasamoyai.createbigcannons.config.CBCCfgMunitions.GriefState.NO_DAMAGE);
+					rbasamoyai.createbigcannons.config.CBCConfigs.SERVER.munitions.projectilesCanBounce.set(false);
+					java.util.Arrays.fill(WBASE, null);
+					level.getChunk(300 >> 4, 0);
+					wGround = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, 300, 0);
+					buildWalker(level, new BlockPos(300, wGround, 0));
+				});
+			}
+			case 1 -> {
+				if (!wait(t, 3.0)) return true;
+				server.execute(() -> {
+					check(findWalkerBases(level), "X the four leg bases found on the ship");
+					for (int i = 0; i < 4; i++) if (WBASE[i] != null) toggle(server, WLEG[i]);
+				});
+			}
+			case 2 -> {
+				if (!wait(t, 2.0)) return true;
+				server.execute(() -> {
+					int legs = 0, whole = 0;
+					for (int i = 0; i < 4; i++) {
+						LimbBaseBlockEntity b = be(level, WBASE[i]);
+						if (b != null && b.assembled() && b.leg() != null) legs++;
+						if (b != null && b.legUsable() && !b.damage().core().damaged()) whole++;
+					}
+					check(legs == 4 && whole == 4, "X four legs assembled, all whole (" + legs + " / " + whole + ")");
+					say("X stand: " + LimbWalk.stand(level, WBASE[0]));
+				});
+				xT = t;
+			}
+			case 3 -> {
+				if (!wait(t, 8.0)) return true;
+				server.execute(() -> {
+					double[][] sp = wSpan(xT + 6.0, xT + 8.0);
+					check(sp != null && Math.abs(sp[1][2] - wGround - 5.0) < 0.5 && sp[2][0] < 4.0, String.format(Locale.ROOT,
+							"X stood up (centre %.2f above ground, tilt %.1f)", sp == null ? -1 : sp[1][2] - wGround, sp == null ? -1 : sp[2][0]));
+					wLoads(level, "X standing", true);
+					// TR-4 / user 11-17: none of these hurt - big AP through RF's foot (an arm block), machine gun at RF's ankle joint,
+					// an explosion at RF's knee joint
+					xFire(level, "ap_shot", xBlock(level, 1, 2, true), 1, 4.0);
+					xFire(level, "machine_gun_bullet", xBlock(level, 1, 2, false), 1, 4.0);
+					Vec3 k = xBlock(level, 1, 1, false);
+					if (k != null) {
+						level.explode(null, k.x, k.y, k.z, 2.5F, Level.ExplosionInteraction.NONE);
+					}
+					say("X explosion (2.5, no block damage) at RF's knee joint " + k);
+				});
+				shot("X-01-standing");
+			}
+			case 4 -> {
+				if (!wait(t, 1.5)) return true;
+				server.execute(() -> {
+					int whole = 0;
+					for (int i = 0; i < 4; i++) {
+						LimbBaseBlockEntity b = be(level, WBASE[i]);
+						if (b != null && b.legUsable() && !b.damage().core().damaged()) whole++;
+					}
+					say("X points after the arm shot / machine gun / explosion:" + xHp(level));
+					check(whole == 4 && com.yourname.radaraddon.limb.damage.LimbArmor.hits == 0,
+							"X an AP shot through an arm block, a machine gun bullet and an explosion at joints hurt nothing (TR-4; user 11-17)");
+					xFire(level, "ap_autocannon", xBlock(level, 3, 2, false), 1, 4.0);
+				});
+			}
+			case 5 -> {
+				if (!wait(t, 1.5)) return true;
+				server.execute(() -> {
+					LimbBaseBlockEntity rh = be(level, WBASE[3]);
+					say("X points after the autocannon AP at RH's ankle joint:" + xHp(level));
+					check(rh != null && rh.legUsable() && Math.abs(rh.damage().core().hp(2) - 62.0) < 1e-6 && rh.damage().core().hp(0) == 100.0
+									&& rh.damage().core().hp(1) == 100.0 && com.yourname.radaraddon.limb.damage.LimbArmor.hits == 1,
+							"X an autocannon AP round at RH's ankle joint: 38 off that joint, the leg still usable");
+					check(LimbWalk.legs(level, WBASE[0]).size() == 4, "X a damaged (not broken) leg still walks");
+					xFocus = xBlock(level, 0, 1, false);
+					xFire(level, "ap_shot", xFocus, -1, 4.0);
+				});
+				xT = t;
+				xBroke = t;
+			}
+			case 6 -> {
+				if (!wait(t, 0.35)) return true;
+				shot("X-02-breaking");
+			}
+			case 7 -> {
+				if (!wait(t, 2.65)) return true;
+				int clientDebris = xClient(com.yourname.radaraddon.limb.damage.LimbDebrisEntity.class, null),
+						clientParts = xClient(CranePartEntity.class, Vec3.atCenterOf(WBASE[0]));
+				boolean clientBroken = Minecraft.getInstance().level.getBlockEntity(WBASE[0]) instanceof LimbBaseBlockEntity cb && !cb.legUsable()
+						&& cb.damage().core().broken() == 1;
+				server.execute(() -> {
+					LimbBaseBlockEntity lf = be(level, WBASE[0]);
+					say("X points after the big AP at LF's knee joint:" + xHp(level));
+					check(lf != null && !lf.legUsable() && lf.damage().core().broken() == 1 && lf.damage().core().hp(1) == 0.0
+									&& com.yourname.radaraddon.limb.damage.LimbArmor.hits == 2,
+							"X a big AP round at LF's knee joint breaks the leg there (broken at part 1)");
+					int left = parts(level, WBASE[0]).size(), debris = xDebrisServer(level);
+					check(left == 1 && debris == 2, "X the knee and ankle segments fell off as debris (" + left + " part left, " + debris + " debris)");
+					check(lf != null && lf.footLoad() == null, "X the broken leg puts no foot on the physics");
+					check(LimbWalk.legs(level, WBASE[1]).size() == 3, "X the walk has three legs now");
+					int serverParts = level.getEntitiesOfClass(CranePartEntity.class, new AABB(WBASE[0]).inflate(64),
+							e -> e.position().distanceTo(Vec3.atCenterOf(WBASE[0])) < 64).size();
+					check(clientBroken && clientDebris == 2 && clientParts == serverParts, String.format(Locale.ROOT,
+							"X the client agrees: LF broken at 1 %s, %d debris, %d parts (server %d)", clientBroken, clientDebris, clientParts, serverParts));
+					double[][] sp = wSpan(xT + 1.5, xT + 3.0);
+					say("X after the break: " + wLast);
+					check(sp != null && sp[2][0] < 45.0 && sp[1][2] - wGround > 1.5, String.format(Locale.ROOT,
+							"X the walker does not fall over on three legs (tilt %.1f, centre %.2f above ground)", sp == null ? -1 : sp[2][0], sp == null ? -1 : sp[1][2] - wGround));
+					check(sp != null && sp[2][0] < 10.0, String.format(Locale.ROOT, "X the other legs stand it level (tilt %.1f < 10; control's legLost)",
+							sp == null ? -1 : sp[2][0]));
+					wLoads(level, "X three legs", false);
+					ServerPlayer pl = player(server);
+					pl.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(
+							new net.minecraft.resources.ResourceLocation("create", "wrench"))));
+				});
+				shot("X-03-broken");
+			}
+			case 8 -> {
+				// hold the wrench on LF's base until repaired (8 s of use; at most 15 s)
+				if (xRepairFrom < 0) {
+					xRepairFrom = t;
+				}
+				server.execute(() -> xWrench(server));
+				if (!xShotMid && t - xRepairFrom > 4.0) {
+					xShotMid = true;
+					shot("X-04-repairing");
+					// LIMB-4 (user 11-18 「尽量站着 如果不能保持平衡就趴下」): on three legs it stands level if they can hold it (the three
+					// feet bearing), else LimbWalk#legLost (R3g) lies it down level on its belly, the three feet off - either, never over
+					double brokeAt = xBroke, nowT = t;
+					server.execute(() -> {
+						double[][] all = wSpan(brokeAt, nowT), end = wSpan(nowT - 1.0, nowT);
+						int off = 0, lowering = 0, bearing = 0;
+						for (int i = 1; i < 4; i++) {
+							LimbBaseBlockEntity b = be(level, WBASE[i]);
+							off += b != null && !b.feet() && b.gait() == LimbGait.OFF ? 1 : 0;
+							lowering += b != null && b.lyingDown() ? 1 : 0;
+							double[] l = b == null ? null : b.footLoad();
+							bearing += l != null && l[0] > 0 ? 1 : 0;
+						}
+						double maxTilt = all == null ? -1 : all[2][0], tilt = end == null ? -1 : end[1][4],
+								h = end == null ? -1 : end[1][2] - wGround;
+						boolean standing = h > 1.5 && tilt < 10.0 && bearing == 3, lying = tilt < 4.0 && h < 2.5 && off == 3 && lowering == 0;
+						say(String.format(Locale.ROOT, "X on three legs: max tilt %.1f, now tilt %.1f, %.2f above ground, %d/3 feet bearing, %d/3 off, %d still lowering -> %s",
+								maxTilt, tilt, h, bearing, off, lowering, standing ? "standing" : lying ? "lying down" : "neither"));
+						check(all != null && end != null && maxTilt < 20.0 && (standing || lying), String.format(Locale.ROOT,
+								"X on three legs: stands level or, if it cannot balance, lies down level (user 11-18; max tilt %.1f < 20, tilt %.1f, %.2f up, %d bearing, %d off)",
+								maxTilt, tilt, h, bearing, off));
+					});
+				}
+				if (!xRepaired && t - xRepairFrom < 15.0) {
+					nextAt = t + 0.05;
+					return true;
+				}
+				nextAt = -1;
+				check(xRepaired, String.format(Locale.ROOT, "X a Create wrench held on LF's base repairs it (%d uses, %.1f s)", xUses, t - xRepairFrom));
+			}
+			case 9 -> {
+				if (!wait(t, 1.0)) return true;
+				boolean clientOk = Minecraft.getInstance().level.getBlockEntity(WBASE[0]) instanceof LimbBaseBlockEntity cb && cb.legUsable()
+						&& !cb.damage().core().damaged();
+				double brokeAt = xBroke, repairedAt = t - 1.0;
+				server.execute(() -> {
+					// the whole time on three legs (round 4 rolled over 2-4 s after the break, after the first window)
+					double[][] three = wSpan(brokeAt, repairedAt);
+					check(three != null && three[2][0] < 45.0, String.format(Locale.ROOT,
+							"X never fell over on three legs, break to repair (worst tilt %.1f, lowest centre %.2f above ground)",
+							three == null ? -1 : three[2][0], three == null ? -1 : three[2][1]));
+					LimbBaseBlockEntity lf = be(level, WBASE[0]);
+					say("X points after the repair:" + xHp(level));
+					List<CranePartEntity> bound = lf == null ? List.of() : lf.boundParts();
+					check(lf != null && lf.legUsable() && !lf.damage().core().damaged() && parts(level, WBASE[0]).size() == 3 && bound.size() == 3
+									&& !bound.contains(null), "X repaired: whole, the two fallen segments back on the leg (" + parts(level, WBASE[0]).size() + " parts)");
+					check(clientOk, "X the client sees LF whole again");
+					check(LimbWalk.legs(level, WBASE[1]).size() == 4, "X the walk has four legs again");
+					player(server).setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+					say("X stand: " + LimbWalk.stand(level, WBASE[0]));
+				});
+				clientMatches(server, WBASE[0], "X repaired");
+				xT = t;
+			}
+			case 10 -> {
+				if (!wait(t, 6.0)) return true;
+				server.execute(() -> {
+					double[][] sp = wSpan(xT + 4.5, xT + 6.0);
+					check(sp != null && Math.abs(sp[1][2] - wGround - 5.0) < 0.5 && sp[2][0] < 4.0, String.format(Locale.ROOT,
+							"X stands on four legs again (centre %.2f above ground, tilt %.1f)", sp == null ? -1 : sp[1][2] - wGround, sp == null ? -1 : sp[2][0]));
+					wLoads(level, "X repaired", true);
+					say("X walk: " + LimbWalk.walk(level, WBASE[0], 0.8, LimbGait.TROT));
+				});
+				shot("X-05-repaired");
+				xT = t;
+			}
+			case 11 -> {
+				if (!wait(t, 6.0)) return true;
+				server.execute(() -> {
+					double[][] sp = wSpan(xT, xT + 6.0);
+					double north = sp == null ? 0 : sp[0][3] - sp[1][3];
+					check(north > 2.0 && sp[2][0] < 10.0, String.format(Locale.ROOT, "X the repaired walker trots on four legs (%.2f m north, tilt %.1f)", north,
+							sp == null ? -1 : sp[2][0]));
+					say("X stop: " + LimbWalk.stop(level, WBASE[0]));
+				});
+			}
+			case 12 -> {
+				if (!wait(t, 2.5)) return true;
+				server.execute(() -> {
+					xDebris = xDebrisServer(level);
+					Vec3 a = xBlock(level, 1, 2, false);
+					if (a == null) {
+						check(false, "X RF's ankle joint found for the HEAT jet");
+						return;
+					}
+					Vec3 d = new Vec3(-1, -1, 0).normalize();
+					com.yourname.radaraddon.limb.damage.LimbArmor.heat(level, a.subtract(d.scale(2.0)), d, 4.0);
+					say("X HEAT jet at RF's ankle joint " + a);
+				});
+			}
+			case 13 -> {
+				if (!wait(t, 1.0)) return true;
+				server.execute(() -> {
+					LimbBaseBlockEntity rf = be(level, WBASE[1]);
+					say("X points after the HEAT jet:" + xHp(level));
+					check(rf != null && !rf.legUsable() && rf.damage().core().broken() == 2 && com.yourname.radaraddon.limb.damage.LimbArmor.heatHits == 1
+							&& xDebrisServer(level) == xDebris + 1, "X a HEAT jet at RF's ankle joint breaks it there (the foot segment falls)");
+				});
+				shot("X-06-heat");
+			}
+			case 14 -> {
+				// the first debris (LF's, at xT of case 5) live 30 s
+				if (!wait(t, 4.0)) return true;
+				server.execute(() -> {
+					int d = xDebrisServer(level);
+					check(d == 1, "X debris gone after 30 s (" + d + " left: RF's from the HEAT jet)");
+					say("X relax: " + LimbWalk.relax(level, WBASE[0]));
+				});
+			}
+			// ---- a lone leg on a pillar, in the world (no ship: the break, the fall and the repair seen on their own) ----
+			case 15 -> {
+				if (!wait(t, 3.0)) return true;
+				server.execute(() -> {
+					rbasamoyai.createbigcannons.config.CBCConfigs.SERVER.munitions.damageRestriction.set(
+							rbasamoyai.createbigcannons.config.CBCCfgMunitions.GriefState.NO_DAMAGE);
+					level.getChunk(330 >> 4, 20 >> 4);
+					int g = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, 330, 20);
+					wGround = g;
+					for (int y = 0; y < 6; y++) {
+						level.setBlock(new BlockPos(330, g + y, 20), Blocks.STONE_BRICKS.defaultBlockState(), 3);
+					}
+					xLone = build(level, new BlockPos(330, g + 6, 20), Direction.EAST, new int[] {1, 1, 1}, new int[] {1, 1, 2}, 0);
+					xLoneGround = g;
+					say("X lone leg built on a pillar at 330 " + (g + 6) + " 20, east");
+				});
+			}
+			case 16 -> {
+				if (!wait(t, 1.5)) return true;
+				shot("X-06b-lone-built");   // the hinge blocks as placed (their block model)
+				server.execute(() -> toggle(server, xLone));
+			}
+			case 17 -> {
+				if (!wait(t, 2.0)) return true;
+				server.execute(() -> {
+					LimbBaseBlockEntity b = be(level, baseOf(xLone));
+					check(b != null && b.assembled() && parts(level, baseOf(xLone)).size() == 3, "X lone leg assembled (3 parts)");
+					List<CranePartEntity> ps = b == null ? List.of() : b.boundParts();
+					CranePartEntity knee = ps.size() > 1 ? ps.get(1) : null;
+					Vec3 k = knee == null ? null : knee.toGlobalVector(Vec3.atCenterOf(BlockPos.ZERO), 1.0F);
+					// the knee joint: the part's hinge block
+					if (knee != null && knee.getContraption() != null) {
+						for (Map.Entry<BlockPos, net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate.StructureBlockInfo> e
+								: knee.getContraption().getBlocks().entrySet()) {
+							if (e.getValue().state().getBlock() instanceof LimbHingeBlock) {
+								k = knee.toGlobalVector(Vec3.atCenterOf(e.getKey()), 1.0F);
+							}
+						}
+					}
+					xLoneKnee = k;
+					xFire(level, "ap_shot", k, new Vec3(0.0, 6.0, -6.0), 4.0);
+				});
+			}
+			case 18 -> {
+				if (!wait(t, 0.4)) return true;
+				shot("X-07-lone-breaking");
+			}
+			case 19 -> {
+				if (!wait(t, 4.0)) return true;
+				server.execute(() -> {
+					LimbBaseBlockEntity b = be(level, baseOf(xLone));
+					int debris = level.getEntitiesOfClass(com.yourname.radaraddon.limb.damage.LimbDebrisEntity.class,
+							new AABB(baseOf(xLone)).inflate(16)).size();
+					double low = 1e9;
+					for (com.yourname.radaraddon.limb.damage.LimbDebrisEntity e : level.getEntitiesOfClass(com.yourname.radaraddon.limb.damage.LimbDebrisEntity.class,
+							new AABB(baseOf(xLone)).inflate(16))) {
+						low = Math.min(low, e.getY() - xLoneGround);
+					}
+					check(b != null && !b.legUsable() && b.damage().core().broken() == 1 && debris == 2, String.format(Locale.ROOT,
+							"X lone leg: the knee shot through, broken there, 2 pieces fell (%d debris)", debris));
+					check(debris > 0 && Math.abs(low) < 0.05, String.format(Locale.ROOT, "X lone leg: the debris lies on the ground, not in it (lowest box bottom %.2f above)", low));
+					ServerPlayer pl = player(server);
+					pl.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(
+							new net.minecraft.resources.ResourceLocation("create", "wrench"))));
+				});
+				shot("X-08-lone-broken");
+				// reset here, on the client thread the repair loop reads them on (the walker's repair left them set)
+				xRepaired = false;
+				xUses = 0;
+				xRepairFrom = -1;
+			}
+			case 20 -> {
+				if (xRepairFrom < 0) {
+					xRepairFrom = t;
+				}
+				server.execute(() -> xWrench(server, baseOf(xLone)));
+				if (!xRepaired && t - xRepairFrom < 15.0) {
+					nextAt = t + 0.05;
+					return true;
+				}
+				nextAt = -1;
+				server.execute(() -> {
+					LimbBaseBlockEntity b = be(level, baseOf(xLone));
+					check(xRepaired && b != null && b.legUsable() && parts(level, baseOf(xLone)).size() == 3,
+							String.format(Locale.ROOT, "X lone leg repaired with the wrench (%d uses), its segments back", xUses));
+					player(server).setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+				});
+			}
+			case 21 -> {
+				if (!wait(t, 2.0)) return true;
+				shot("X-09-lone-repaired");
+			}
+			// ---- the 2x2 / 3x3 / 5x5 hinges' look (user 11-17 「开始做2x2 3x3 5x5」): as placed, then assembled and bent ----
+			case 22 -> {
+				if (!wait(t, 1.0)) return true;
+			}
+			case 23 -> {
+				if (!wait(t, 2.0)) return true;
+				server.execute(() -> {
+					level.getChunk(340 >> 4, 52 >> 4);
+					int g = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, 340, 52);
+					wGround = g;
+					xBig[0] = build(level, new BlockPos(340, g + 8, 40), Direction.EAST, new int[] {2, 2, 2}, new int[] {1, 1, 1}, 1);
+					xBig[1] = build(level, new BlockPos(340, g + 8, 52), Direction.EAST, new int[] {3, 3, 3}, new int[] {1, 1, 1}, 1);
+					xBig[2] = build(level, new BlockPos(340, g + 8, 68), Direction.EAST, new int[] {5, 5, 5}, new int[] {1, 1, 1}, 1);
+					say("X big hinges built: 2x2 / 3x3 / 5x5 limbs at 340 " + (g + 8) + " z 40 / 52 / 68, east");
+				});
+			}
+			case 24, 25, 26 -> {
+				// as placed: each one close up
+				xBigFocus = s - 24;
+				if (!wait(t, s == 24 ? 3.0 : 1.2)) return true;
+				shot("X-10-big-built-" + BIG_N[s - 24] + "x" + BIG_N[s - 24]);
+				if (s == 26) {
+					server.execute(() -> {
+						for (int i : xBig) toggle(server, i);
+					});
+				}
+			}
+			case 27 -> {
+				if (!wait(t, 2.5)) return true;
+				server.execute(() -> {
+					int ok = 0;
+					for (int i : xBig) {
+						LimbBaseBlockEntity b = be(level, baseOf(i));
+						if (b != null && b.assembled()) ok++;
+					}
+					check(ok == 3, "X big hinges: the 2x2, 3x3 and 5x5 limbs assembled (" + ok + ")");
+					for (int i : xBig) command(server, i, new double[] {35, 10, -45, 0, 30, -10});
+				});
+			}
+			case 28, 29, 30 -> {
+				// assembled and bent: each one close up
+				xBigFocus = s - 28;
+				if (!wait(t, s == 28 ? 4.0 : 1.2)) return true;
+				shot("X-11-big-bent-" + BIG_N[s - 28] + "x" + BIG_N[s - 28]);
+			}
+			// ---- LIMB-4 (R3h, user 11-18 「让玩家自己正放反放铰链」): the wide-angle joint's 1x1 look, placed down and placed up ----
+			case 31 -> {
+				if (!wait(t, 1.0)) return true;
+				server.execute(() -> {
+					int g = wGround;
+					xWide[0] = build(level, new BlockPos(340, g + 8, 84), Direction.EAST, new int[] {-1, -1}, new int[] {2, 2}, 1);
+					xWide[1] = build(level, new BlockPos(340, g + 8, 88), Direction.EAST, new int[] {-1, -1}, new int[] {2, 2}, 1);
+					Map<BlockPos, BlockState> built = builtOf(xWide[1]);
+					int up = 0;
+					for (BlockPos p : List.copyOf(built.keySet())) {
+						BlockState st = built.get(p);
+						if (st.getBlock() instanceof com.yourname.radaraddon.limb.LimbWideJointBlock) {
+							st = st.setValue(com.yourname.radaraddon.limb.LimbWideJointBlock.BEND, com.yourname.radaraddon.limb.LimbBend.UP);
+							level.setBlock(p, st, 2 | 16);
+							built.put(p, st);
+							up++;
+						}
+					}
+					say("X wide joints built: placed down at z 84, placed up at z 88 (" + up + " turned up), east");
+					// LIMB-4 (user 11-18 「这贴图不烂了吗」): a base on its own on a stone block, the leg face (south) open, stone on its
+					// west (the neighbour's face against it must be drawn: no holes)
+					BlockPos bp = new BlockPos(336, g + 9, 94);
+					level.setBlock(bp.below(), Blocks.STONE.defaultBlockState(), 3);
+					level.setBlock(bp.west(), Blocks.STONE.defaultBlockState(), 3);
+					level.setBlock(bp, LimbRegistry.BASE.get().defaultBlockState().setValue(LimbBaseBlock.FACING, Direction.SOUTH), 3);
+				});
+			}
+			case 32 -> {
+				xWideFocus = 0;
+				if (!wait(t, 3.0)) return true;
+				shot("X-12-wide-built-down");
+				xWideFocus = 1;
+			}
+			case 33 -> {
+				if (!wait(t, 1.2)) return true;
+				shot("X-12-wide-built-up");
+				server.execute(() -> {
+					for (int i : xWide) toggle(server, i);
+				});
+			}
+			case 34 -> {
+				if (!wait(t, 2.5)) return true;
+				server.execute(() -> {
+					int ok = 0;
+					for (int i : xWide) {
+						LimbBaseBlockEntity b = be(level, baseOf(i));
+						if (b != null && b.assembled()) ok++;
+					}
+					check(ok == 2, "X wide joints: both limbs assembled, placed down and placed up (" + ok + ")");
+					command(server, xWide[0], new double[] {-60, 10, -122, -10});
+					command(server, xWide[1], new double[] {60, 10, 122, -10});
+				});
+			}
+			case 35 -> {
+				if (!wait(t, 8.0)) return true;
+				server.execute(() -> {
+					// each bends its own way only (R3h): the down one to -60 / -122, the up one to +60 / +122
+					double worst = 0;
+					double[][] want = {{-60, 10, -122, -10}, {60, 10, 122, -10}};
+					for (int k = 0; k < 2; k++) {
+						LimbBaseBlockEntity b = be(level, baseOf(xWide[k]));
+						for (int j = 0; j < 4; j++) {
+							worst = Math.max(worst, b == null || b.servo() == null ? 999 : Math.abs(b.servo().value(j) - want[k][j]));
+						}
+					}
+					check(worst < 1.0, String.format(Locale.ROOT, "X wide joints bent their own way (down -60 / -122, up +60 / +122; worst off %.2f deg)", worst));
+				});
+				clientMatches(server, baseOf(xWide[1]), "X wide placed up, bent");
+				shot("X-13-wide-bent-up");
+				xWideFocus = 0;
+			}
+			case 36 -> {
+				if (!wait(t, 1.2)) return true;
+				shot("X-13-wide-bent-down");
+				xWideFocus = 2;
+			}
+			case 37 -> {
+				// LIMB-4 (user 11-18 「这个像机械动力的方块的方块还没美化吧」): the leg's base, close up
+				if (!wait(t, 1.2)) return true;
+				shot("X-14-base");
+				xWideFocus = 3;
+			}
+			case 38 -> {
+				if (!wait(t, 1.2)) return true;
+				shot("X-15-base-front");
+				xWideFocus = 4;
+			}
+			case 39 -> {
+				if (!wait(t, 1.2)) return true;
+				shot("X-15-base-back");
+			}
+			case 40 -> {
+				if (!wait(t, 1.0)) return true;
+				return false;
+			}
+			default -> {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	private static final int[] xWide = new int[2];
+	private static volatile int xWideFocus;
+	private static int xLone = -1, xLoneGround;
+	private static final boolean X_LONE_ONLY = "1".equals(System.getenv("LIMB_X_LONE"));
+	private static final boolean X_BIG_ONLY = "1".equals(System.getenv("LIMB_X_BIG"));
+	private static final int[] xBig = new int[3];
+	private static final int[] BIG_N = {2, 3, 5}, BIG_Z = {40, 52, 68};
+	private static volatile int xBigFocus = -1;
+	private static volatile Vec3 xLoneKnee;
 }

@@ -1,0 +1,9 @@
+{
+ "parent": "minecraft:block/block",
+ "loader": "radaraddon:limb_hinge",
+ "kind": "wide",
+ "textures": {
+  "particle": "radaraddon:block/limb/plate"
+ },
+ "bend": "up"
+}

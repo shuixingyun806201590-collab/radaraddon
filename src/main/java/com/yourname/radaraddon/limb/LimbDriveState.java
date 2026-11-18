@@ -10,8 +10,8 @@ public final class LimbDriveState {
 	 * a walking walker - the first ticks ask both again, so they match the keys).
 	 */
 	public double throttleSent = Double.NaN, turnSent = Double.NaN;
-	/** The walk's speed (m/s) chosen at the start (LimbDriveLogic#SLOW / #FAST). */
-	public double gearSpeed = LimbDriveLogic.SLOW;
+	/** The walk's speed (m/s) chosen at the start (LimbDriveLogic#CRUISE / #TOP). */
+	public double gearSpeed = LimbDriveLogic.CRUISE;
 	/** Ticks walking at no throttle with W up; ticks standing with the brake held. */
 	public int idle, parkHeld;
 	/** The jump key a tick ago (a jump on the press only). */

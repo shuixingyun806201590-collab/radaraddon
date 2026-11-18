@@ -804,6 +804,8 @@ def main():
                 break
         for cell in range(n ** 3):
             m = json.loads((RES / f"assets/radaraddon/models/block/{bid if n == 1 else bid + '/c' + str(cell)}.json").read_text(encoding="utf-8"))
+            if m.get("loader") == "radaraddon:limb_hinge":
+                continue   # LIMB-4: the approved look (loader model; tools/ai/test_limb_art.py checks it), not voxel quads
             quads = set()
             for e in m["elements"]:
                 thin = [a for a in range(3) if e["from"][a] == e["to"][a]]
@@ -994,12 +996,43 @@ def main():
                                                              "public boolean beginGait(int mode, long start, LimbGaitParams g)"))
           and "c.throttle = throttle;" in rd("limb/LimbGaitParams.java") and "b.setThrottle(now, to)" in lwk3
           and "g.stride = s[0] * thr;" in rd("limb/LimbLegControl.java") and "g.stride *= thr;" in rd("limb/LimbLegControl.java")
-          and "boolean idle = walk && throttleNow(now) <= 0.0;" in gtg and "gaitStop >= 0L && (idle || LimbGait.stopped(stopTicks, gaitRamp))" in gtg
+          and "boolean idle = walk && throttleNow(now) <= 0.0" in gtg and "gaitStop >= 0L && (idle || LimbGait.stopped(stopTicks, gaitRamp))" in gtg
           and "!LimbDrive.drives(VsPhysics.shipId(VsPhysics.shipAt(own, worldPosition)))" in gtg and "stopGait(now);" in gtg
           and "b.driven(now);" in drv and "if (!walking() || thrAt >= 0L) {" in body(bee, "public void driven(long now)"),
           f"LIMB-5: the throttle saved under new gait keys (TA / TF / TT / TR; absent: full) and synced, set only on a walk (not on the spot), "
           f"cleared by a new gait / relax / its end; the gait's copy carries it; it scales the stride where the legs steer (both sides); "
           f"a stop at no throttle ends the walk at once; a driver's walk (marked driven) with no driver for its ship stops itself - {gkeys}")
+    # LIMB-5 R1 (user 11-18 「最高挡位至少20m/s」): the gears, the turn by the speed, the brake; the numbers: test_limb_walk.py
+    dlg = rd("limb/LimbDriveLogic.java")
+    gears = re.search(r"public static final double CRUISE = ([\d.]+), TOP = ([\d.]+);", dlg)
+    idle = re.search(r"public static final int IDLE_TICKS = (\d+), PARK_TICKS = (\d+);", dlg)
+    check(gears is not None and float(gears.group(2)) >= 18.0 and float(gears.group(1)) < float(gears.group(2))
+          and "st.gearSpeed = (keys & SPRINT) != 0 ? TOP : CRUISE;" in dlg and "go ? turn * turnRate(st.gearSpeed) : 0.0" in dlg
+          and "Math.min(TURN_RATE, Math.toDegrees(LAT_MAX / speed))" in body(dlg, "public static double turnRate(double speed)")
+          and "d.state.gearSpeed = legs.get(0).gaitSpeed();" in drv and "if (state == LimbDriveLogic.WALKING && legs.get(0).gaitSpeed() > 0.0) {" in drv
+          and "thrRate = thrTo < thrFrom ? LimbDriveMath.rateDown(gaitSpeed, gaitRamp) : LimbDriveMath.rate(gaitSpeed, gaitRamp);" in bee
+          and "thrRate = LimbDriveMath.rate(gaitSpeed, gaitRamp);" in body(bee, "public void driven(long now)")
+          and "LimbDriveMath.rate(" not in body(bee, "public void driven(long now)").replace("LimbDriveMath.rate(gaitSpeed, gaitRamp)", "")
+          and idle is not None and int(idle.group(1)) * 2 <= 20,
+          f"LIMB-5 R1: sprint + W starts the top gear (18 m/s, user 11-18: {gears and gears.group(2)}), W the cruise ({gears and gears.group(1)}); a walking "
+          f"turn at most what LAT_MAX allows at the walk's real speed (taken from the legs, a driver taking over a fast walk too); the "
+          f"throttle up at the walk's own start, down at the run's braking; it stands half a second at none (IDLE_TICKS "
+          f"{idle and idle.group(1)})")
+    # R1 real game: the turn in / out by LAT_JERK, each leg ends a driver's stop with its foot down, the joints back faster
+    # after a driver's walk (both sides), a driver's walk with no driver brakes as a driver letting go
+    pose = rd("limb/LimbPose.java")
+    check("double rate = slew(st.turnSent, go ? turn * turnRate(st.gearSpeed) : 0.0, turnStep(st.gearSpeed));" in dlg
+          and "Math.toDegrees(LAT_JERK / speed) / 20.0" in body(dlg, "public static double turnStep(double speed)")
+          and "boolean idle = walk && throttleNow(now) <= 0.0 && (gaitStop < 0L || now < gaitStart || !stepping(ticks));" in gtg
+          and "return LimbLegControl.phaseOf(params(gait), ticks)[1] > 0.5;" in body(bee, "private boolean stepping(double ticks)")
+          and "public static final double RETURN_SERVO = 60.0;" in pose and "public static final int RETURN_TICKS = 40;" in pose
+          and "speed = Math.max(speed, LimbPose.RETURN_SERVO);" in gtg and "now - walkEnded < LimbPose.RETURN_TICKS" in gtg
+          and gtg.index("walkEnded = now;") < gtg.index("gait = LimbGait.STAND;")
+          and "walkEnded = level.getGameTime();" in body(bee, "protected void read(CompoundTag compound, boolean clientPacket)")
+          and "setThrottle(now, 0.0);" in gtg and "if (spinning() || throttleNow(now) <= 0.0) {" in gtg,
+          "LIMB-5 R1: a walking turn's rate changes at most LAT_JERK (the turn in and out, not in a tick); a driver's stop ends each leg "
+          "with its foot down; after a driver's walk the joints go back to the stand at RETURN_SERVO for RETURN_TICKS (the client "
+          "as the server, from the synced end); a driver's walk with no driver brakes by the throttle, then stands")
     dkeys = ("stand", "walk", "walk_fast", "spin_left", "spin_right", "spin_stop", "stop", "jump", "lie", "refused")
     check(all(f"message.radaraddon.limb_drive.{k}" in en and f"message.radaraddon.limb_drive.{k}" in zh for k in dkeys)
           and '"message.radaraddon.limb_drive." + key' in drv and '"message.radaraddon.limb_drive.refused", said' in drv,
