@@ -130,7 +130,7 @@ public final class ParaP3Flow {
     static final Map<UUID, Long> looseFrom = new LinkedHashMap<>(), pulledAt = new HashMap<>();
     static final Map<UUID, Double> pullAlt = new HashMap<>();
     static final Set<UUID> sawChute = new HashSet<>();
-    static long ownerPondAt = -1, ownerAshoreAt = -1;
+    static long ownerPondAt = -1, ownerAshoreAt = -1, ownerBoatAt = -1;
     static long playerOutAt = -1, playerChuteAt = -1, playerLandedAt = -1, k4At = -1, lastLandingAt = -1, rallySeenAt = -1;
     static float playerLandDamage = -1;
 
@@ -156,7 +156,7 @@ public final class ParaP3Flow {
 
     /** full and ownerwater (user 11-18: the player jumps and comes down in a pond, walks ashore). */
     static boolean fullFamily() {
-        return mode().equals("full") || mode().equals("ownerwater");
+        return mode().equals("full") || mode().equals("ownerwater") || mode().equals("ownerboat");
     }
 
     @SubscribeEvent
@@ -200,6 +200,10 @@ public final class ParaP3Flow {
             case "ownerwater" -> {
                 full(level, player, s, t);
                 ownerWater(level, player, t);
+            }
+            case "ownerboat" -> {
+                full(level, player, s, t);
+                ownerBoat(level, player, t);
             }
             case "k4", "k4low" -> k4(level, player, s, t);
             default -> stay(level, player, s, t);
@@ -937,6 +941,34 @@ public final class ParaP3Flow {
         cap("玩家走出水塘、站稳：集合点 = 他第一次站稳的地方");
     }
 
+    /**
+     * ownerboat (code review 8.5 N2): under the player's canopy 15 over the ground a 9 x 9 deck ship is parked (as boat); he
+     * comes down on the deck and stays there (never steady: the world under the deck is air). The gather must still close:
+     * after OWNER_UNSTEADY_MAX counted ticks his point is taken where he is. The old code never closes - cut off 1500 ticks
+     * after his landing.
+     */
+    static void ownerBoat(ServerLevel level, ServerPlayer player, long t) {
+        if (ownerBoatAt < 0 && player.getVehicle() instanceof ParachuteEntity ch && player.getY() - ground <= 15) {
+            Vec3 v = ch.getDeltaMovement();
+            double ticks = (player.getY() - ground) / Math.max(0.1, -v.y);
+            int px = (int) Math.floor(player.getX() + v.x * ticks), pz = (int) Math.floor(player.getZ() + v.z * ticks), sy = (int) ground;
+            DenseBlockPosSet set = new DenseBlockPosSet();
+            for (int dx = -4; dx <= 4; dx++) for (int dz = -4; dz <= 4; dz++) {
+                BlockPos p = new BlockPos(px + dx, sy, pz + dz);
+                level.setBlock(p, Blocks.OAK_PLANKS.defaultBlockState(), 2 | 16);
+                set.add(p.getX(), p.getY(), p.getZ());
+            }
+            ServerShip b = ShipAssemblyKt.createNewShipWithBlocks(new BlockPos(px, sy, pz), set, level);
+            ownerBoatAt = t;
+            say(String.format(Locale.ROOT, "OWNER BOAT t=%d under the player (%.1f over the ground): a 9 x 9 deck ship %d parked at (%d, %d)", t, player.getY() - ground, b.getId(), px, pz));
+            cap("玩家伞下离地 15 格：他的落点停一艘小船（VS 船）；他落在甲板上一直不下来");
+        }
+        if (playerLandedAt >= 0 && doneAt < 0 && endAt < 0 && t - playerLandedAt > 1500) {
+            say("OWNER BOAT: the gather still open 1500 t after the player came down on the deck - cut off");
+            endAt = t;
+        }
+    }
+
     static void water(ServerLevel level, long t) {
         UUID first = exitOrder.isEmpty() ? null : exitOrder.get(0);
         ParatrooperEntity f = first == null ? null : trooper(level, first);
@@ -1499,6 +1531,13 @@ public final class ParaP3Flow {
             boolean wet = playerLandPos != null && !level.getFluidState(BlockPos.containing(playerLandPos)).isEmpty() | !level.getFluidState(BlockPos.containing(playerLandPos).below()).isEmpty();
             check(String.format(Locale.ROOT, "user 11-18 the player came down in the pond (%s): the rally point is where he first stood steady ashore (%.2f off), not his landing in the water (%.1f from it, > 1.5)",
                     wet, off, fromPond), wet && off <= 1.5 && fromPond > 1.5);
+        }
+        if (m.equals("ownerboat")) {
+            double off = rallyFinal == null || playerLandPos == null ? Double.NaN : Math.hypot(rallyFinal.x - playerLandPos.x, rallyFinal.z - playerLandPos.z);
+            check(String.format(Locale.ROOT, "8.5 N2 the player came down on the parked ship's deck (landing y %.2f over the ground) and stayed",
+                    playerLandPos == null ? Double.NaN : playerLandPos.y - ground), ownerBoatAt >= 0 && playerLandPos != null && playerLandPos.y - ground > 0.5);
+            check(String.format(Locale.ROOT, "8.5 N2 the gather closed although he never stood steady (closed t=%d, landed t=%d, %d t after), rally point %.2f from his landing (<= 3)",
+                    doneAt, playerLandedAt, doneAt < 0 || playerLandedAt < 0 ? -1 : doneAt - playerLandedAt, off), doneAt >= 0 && off <= 3.0);
         }
         if (fullFamily()) {
             check(String.format(Locale.ROOT, "acc3 the player out, canopy (t=%d), LANDED (t=%d) hurt %.1f, hurt events %s", playerChuteAt, playerLandedAt, playerLandDamage, hurtPlayer),

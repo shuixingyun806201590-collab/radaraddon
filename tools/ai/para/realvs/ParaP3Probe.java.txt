@@ -50,6 +50,7 @@ public final class ParaP3Probe {
 
     static final Map<UUID, Walk> WALK = new HashMap<>();
     static final Map<UUID, Long> STILL_FROM = new HashMap<>();
+    static final Map<UUID, Integer> LOW = new HashMap<>();
     static final List<String> WALKS = new ArrayList<>();
     static int standFrames, standOff;
     static int cabinHookFrames, cabinHookInBe, cabinHookSkipped, outLineFrames, outLineInBe, outLineSkipped;
@@ -75,7 +76,15 @@ public final class ParaP3Probe {
             for (Entity en : mc.level.entitiesForRendering()) {
                 if (!(en instanceof com.yourname.radaraddon.para.ParatrooperEntity t)) continue;
                 double mv = t.getVehicle() instanceof com.yourname.radaraddon.para.ParaCarrierEntity c ? CARRIER_MOVE.getOrDefault(c.getId(), 0.0) : -1;
-                if (mv < MOVING) close(t.getUUID(), gt);
+                // the carrier's moves reach the client unevenly (0.30 then 0.00 a tick): a walk ends after 4 ticks without one
+                if (mv >= MOVING) {
+                    LOW.put(t.getUUID(), 0);
+                    WALK.computeIfAbsent(t.getUUID(), k -> {
+                        Walk n = new Walk();
+                        n.from = gt;
+                        return n;
+                    }).last = gt;
+                } else if (LOW.merge(t.getUUID(), 1, Integer::sum) >= 4 || mv < 0) close(t.getUUID(), gt);
                 if (mv >= 0 && mv < 0.005) STILL_FROM.putIfAbsent(t.getUUID(), gt);
                 else STILL_FROM.remove(t.getUUID());
             }
@@ -102,13 +111,8 @@ public final class ParaP3Probe {
         long gt = t.level().getGameTime();
         double mv = CARRIER_MOVE.getOrDefault(c.getId(), 0.0);
         float leg = m.rightLeg.xRot;
-        if (mv >= MOVING) {
-            Walk w = WALK.computeIfAbsent(t.getUUID(), k -> {
-                Walk n = new Walk();
-                n.from = gt;
-                return n;
-            });
-            w.last = gt;
+        Walk w = WALK.get(t.getUUID());
+        if (w != null) {
             w.min = Math.min(w.min, leg);
             w.max = Math.max(w.max, leg);
             w.acts.merge(ParaP3Flow.actName(P3Api.act(t)), 1, Integer::sum);
@@ -126,9 +130,10 @@ public final class ParaP3Probe {
         if (!ON || e.getStage() != net.minecraftforge.client.event.RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || ParaP3Flow.yardO == null) return;
-        net.minecraft.core.BlockPos cp = ParaP3Flow.yardO.offset(13, ParaP3Flow.CABLE_Y, ParaP3Flow.CABLE_Z);
-        Object be = mc.level.getBlockEntity(cp);
-        java.util.Collection<?> hooks = be instanceof com.yourname.radaraddon.parachute.StaticLineCableBlockEntity cb ? cb.hooks() : List.of();
+        List<Object> hooks = new ArrayList<>();
+        for (int cx = ParaP3Flow.CABLE_X0; cx <= ParaP3Flow.CABLE_X1; cx++)
+            if (mc.level.getBlockEntity(ParaP3Flow.yardO.offset(cx, ParaP3Flow.CABLE_Y, ParaP3Flow.CABLE_Z)) instanceof com.yourname.radaraddon.parachute.StaticLineCableBlockEntity cb)
+                hooks.addAll(cb.hooks());
         for (Entity en : mc.level.entitiesForRendering()) {
             if (!(en instanceof com.yourname.radaraddon.para.ParatrooperEntity t)) continue;
             boolean onLine = false;
