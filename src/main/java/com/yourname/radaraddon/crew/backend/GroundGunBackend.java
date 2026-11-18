@@ -11,12 +11,12 @@ import com.yourname.radaraddon.ai.ground.gun.GroundGunSpec;
 import com.yourname.radaraddon.ai.ground.gun.GroundGunnery;
 import com.yourname.radaraddon.ai.ground.gun.GroundTurretMount;
 import com.yourname.radaraddon.cannon.CannonScopeAttachments;
-import com.yourname.radaraddon.cannon.CannonScopeOccupancy;
 import com.yourname.radaraddon.cannon.ScopeTaovBridge;
 import com.yourname.radaraddon.crew.CrewAmmoRules;
 import com.yourname.radaraddon.crew.CrewAmmoStore;
 import com.yourname.radaraddon.crew.CrewGun;
 import com.yourname.radaraddon.crew.CrewGunBackend;
+import com.yourname.radaraddon.crew.CrewGunOptics;
 import com.yourname.radaraddon.crew.CrewGunReadout;
 import com.yourname.radaraddon.crew.CrewGunRules;
 import com.yourname.radaraddon.crew.CrewSeats;
@@ -24,7 +24,6 @@ import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -45,8 +44,11 @@ import java.util.Map;
  * laying it by the gun scope ({@link ScopeTaovBridge}) and to a TAOV cannon controller linked to the mount (a running player
  * controller, an AI / auto one, or one it cannot read; card review 8.2 H3) - TK-018 #6. Card review 8.1 B1: {@link #present}
  * and {@link #owner} read the mount position / assembly / controllers without a {@link GroundTurretMount} (whose every read
- * lays the mount); the mount object exists only while the gun is the crew's. Not compiled on the test bench (it records
- * instead). Registers itself at common setup. Server thread. Top-level.
+ * lays the mount); the mount object exists only while the gun is the crew's. CREW-P3S: the T0 gun scope hung on this mount
+ * ({@link CannonScopeAttachments}) is the sight - its eyepiece is the sight point, its item settings the optics (read-only,
+ * cached 20 ticks; the crew never occupies the scope, review B1 (b')); those reads are {@link CrewScopeRead}, shared with the
+ * test bench. This class is not compiled on the bench (no TAOV there: it records instead).
+ * Registers itself at common setup. Server thread. Top-level.
  */
 @Mod.EventBusSubscriber(modid = "radaraddon", bus = Mod.EventBusSubscriber.Bus.MOD)
 public final class GroundGunBackend implements CrewGunBackend {
@@ -81,6 +83,8 @@ public final class GroundGunBackend implements CrewGunBackend {
     private final Map<Long, long[]> owners = new HashMap<>();        // {tick, owner, from a TAOV scan}
     /** Tick the crew took each ship's gun (single writer: nothing written that tick). */
     private final Map<Long, Long> takenAt = new HashMap<>();
+    /** CREW-P3S: the T0 scope reads (optics cached 20 ticks per ship; forget / clear drop them, TK-018 #1). */
+    private final CrewScopeRead scope = new CrewScopeRead();
 
     @SubscribeEvent
     public static void setup(FMLCommonSetupEvent e) {
@@ -173,7 +177,7 @@ public final class GroundGunBackend implements CrewGunBackend {
         long[] o = owners.get(id);
         // code review r1 H1: a player's gun scope is looked at every tick (online players only); the TAOV controller scan is
         // kept OWNER_TICKS, only 2 while the crew lays this gun (a controller started then takes over within 2 ticks)
-        if (scopeHeld(level, ship, at)) {
+        if (CrewScopeRead.handHeld(level, ship, at)) {
             if (o == null || o[1] != CrewGunRules.OWNER_HAND) CrewSeats.log("gun ship %d: owner %d", id, CrewGunRules.OWNER_HAND);
             owners.put(id, new long[]{now, CrewGunRules.OWNER_HAND, 0});
             return CrewGunRules.OWNER_HAND;
@@ -203,31 +207,37 @@ public final class GroundGunBackend implements CrewGunBackend {
         return d != null && d.byShip(id) != null;
     }
 
-    /**
-     * A player lays this very mount by his own hands (they beat the crew): a TAOV-bridged scope claim, or (code review r1 M5) the
-     * gun scope occupied alone - the optical scope fires by redstone without a claim.
-     */
-    private static boolean scopeHeld(ServerLevel level, Object ship, BlockPos mountYard) {
-        Level yl = VsPhysics.shipLevel(level, ship);
-        if (CannonScopeOccupancy.occupant(level, mountYard) != null) return true;
-        if (yl instanceof ServerLevel yard && yard != level && CannonScopeOccupancy.occupant(yard, mountYard) != null) return true;
-        String dim = CannonScopeAttachments.dimKey(yl == null ? level : yl);
-        for (ServerPlayer p : level.getServer().getPlayerList().getPlayers()) {
-            ScopeTaovBridge.Claim c = ScopeTaovBridge.claimForPlayer(p.getUUID());
-            if (c != null && mountYard.equals(c.mount()) && dim.equals(c.dimKey())) return true;
-        }
-        return false;
-    }
-
     @Nullable
     @Override
     public Vec3 sightLocal(ServerLevel level, Object ship) {
         Gun g = gun(level, ship);
         if (g == null) return null;
+        // CREW-P3S card 3.1: a T0 scope on the mount - the sight is its eyepiece (unreadable: logged once, trunnion + 0.8)
+        Vec3 eye = scope.eyepiece(level, ship, g.mountYard, optics(level, ship));
+        if (eye != null) return eye;
         double[] t = g.mount.trunnionWorld();
         if (t == null) return null;
         Vec3 local = VsPhysics.pointToLocal(ship, new Vec3(t[0], t[1], t[2]), false);
         return local == null ? null : local.add(0, SIGHT_UP, 0);
+    }
+
+    /** CREW-P3S (card 3.1 back end): the T0 scope hung on this mount ({@link CrewScopeRead#optics}). Null = no mount. */
+    @Nullable
+    @Override
+    public CrewGunOptics optics(ServerLevel level, Object ship) {
+        return scope.optics(level, ship, mountAt(level, ship));
+    }
+
+    /** CREW-P3S user 11-18 (card 3.4, Z1): the zero of the T0 scope on this mount ({@link CrewScopeRead#setZero}). */
+    @Override
+    public boolean zero(ServerLevel level, Object ship, int rangeZero) {
+        return scope.setZero(level, ship, mountAt(level, ship), rangeZero);
+    }
+
+    /** CREW-P3S user 11-18 (card 3.4, Z2): the T0 scope item in a hand ({@link CrewScopeRead#setHandZero}). */
+    @Override
+    public boolean zeroHand(net.minecraft.server.level.ServerPlayer player, net.minecraft.world.InteractionHand hand, int rangeZero) {
+        return CrewScopeRead.setHandZero(player, hand, rangeZero);
     }
 
     @Override
@@ -322,6 +332,7 @@ public final class GroundGunBackend implements CrewGunBackend {
         missedAt.remove(shipId);
         mounts.remove(shipId);
         owners.remove(shipId);
+        scope.forget(shipId);
     }
 
     @Override
@@ -332,5 +343,6 @@ public final class GroundGunBackend implements CrewGunBackend {
         missedAt.clear();
         mounts.clear();
         owners.clear();
+        scope.clear();
     }
 }

@@ -24,4 +24,7 @@ final class CrewGunSession {
     int lastOwner = CrewGunRules.OWNER_FREE;
     @Nullable ServerLevel level;
     @Nullable Object ship;
+    /** CREW-P3S: the gun's optics this tick (the back end's read; NONE = no scope) and its log line. */
+    CrewGunOptics optics = CrewGunOptics.NONE;
+    @Nullable String opticsLine;
 }

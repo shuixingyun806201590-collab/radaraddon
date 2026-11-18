@@ -1,6 +1,10 @@
 package com.yourname.radaraddon.crew.client;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.cannon.CannonScopeBallistics;
+import com.yourname.radaraddon.client.CannonScopeOptics;
+import com.yourname.radaraddon.crew.CrewGunOptics;
 import com.yourname.radaraddon.crew.CrewGunRules;
 import com.yourname.radaraddon.crew.CrewGunStatusPacket;
 import net.minecraft.client.Minecraft;
@@ -22,13 +26,20 @@ import org.valkyrienskies.mod.common.world.RaycastUtilsKt;
  * CREW-P3 (card 3.1): the gun sight's display - a centre cross (white while laying / loading, green when laid and loaded),
  * the next round's kind and the rounds aboard, loaded / loading, the range under the cross (client ray, own hull skipped,
  * at most {@link CrewGunRules#AIM_RAY}) and why it would not fire now. Vanilla's crosshair is hidden while the sight is open.
- * Client only. Top-level.
+ * <p>CREW-P3S (card 3.1, review M4'): with a T0 scope on the gun its reticle and mil table ({@link CannonScopeOptics#renderBattery},
+ * the scope's own drawing; table from {@link CannonScopeBallistics} for the breech round) are drawn about the line of sight -
+ * by hand the gun lays for the zero range along it, so the marks stand as the scope's (each range's mil less the zero's); with
+ * the mouse the gun corrects for the range under the cross itself, so the marks are dimmed (reference only) and the centre is
+ * what counts. The zero range, magnification and the aim mode are written on screen; by hand a marker shows where the barrel
+ * actually points. Client only. Top-level.
  */
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT)
 public final class CrewGunHud {
     private CrewGunHud() {}
 
-    static final int WHITE = 0xFFFFFFFF, GREEN = 0xFF55FF55, SHADE = 0x80000000;
+    static final int WHITE = 0xFFFFFFFF, GREEN = 0xFF55FF55, SHADE = 0x80000000, AMBER = 0xFFFFCC55, BARREL = 0xFFFF8A3D;
+    /** Mouse aim: the scope's range marks are drawn at this alpha (reference only, review M4'). */
+    static final float DIM = 0.4f;
 
     @SubscribeEvent
     public static void pre(RenderGuiOverlayEvent.Pre e) {
@@ -45,27 +56,107 @@ public final class CrewGunHud {
         int w = g.guiWidth(), h = g.guiHeight(), cx = w / 2, cy = h / 2;
         boolean ready = (s.flags & CrewGunStatusPacket.F_LAID) != 0 && (s.flags & CrewGunStatusPacket.F_LOADED) != 0;
         int col = ready ? GREEN : WHITE;
-        g.fill(cx - 12, cy, cx - 3, cy + 1, col);
-        g.fill(cx + 3, cy, cx + 12, cy + 1, col);
-        g.fill(cx, cy + 3, cx + 1, cy + 14, col);
-        g.fill(cx - 1, cy - 1, cx + 2, cy + 2, col);
+        CrewGunOptics o = CrewGunView.scope();
+        boolean manual = CrewGunView.manual();
+        int zero = o == null ? 0 : manual ? CrewGunRules.manualZero(o.rangeZero()) : o.rangeZero();
+        if (o != null) {
+            scope(g, mc, o, zero, manual);
+            g.fill(cx - 1, cy - 1, cx + 2, cy + 2, col);                   // the reticle is the aim mark: a ready dot only
+        } else {
+            g.fill(cx - 12, cy, cx - 3, cy + 1, col);
+            g.fill(cx + 3, cy, cx + 12, cy + 1, col);
+            g.fill(cx, cy + 3, cx + 1, cy + 14, col);
+            g.fill(cx - 1, cy - 1, cx + 2, cy + 2, col);
+        }
+        if (manual) barrel(g, mc, (float) e.getPartialTick(), w, h);
         Font f = mc.font;
         int y = h - 70;
+        int left = o == null ? -1 : 4;                                     // with a scope: the left margin, off its range marks
         String kind = (s.flags & CrewGunStatusPacket.F_HE) != 0 ? "HE" : "AP";
-        line(g, f, Component.translatable("crew.radaraddon.gun_hud_rounds", kind, s.ap, s.he, s.carts), cx, y, WHITE);
+        String sens = String.format(java.util.Locale.ROOT, "%.2f", CrewGunView.sensitivity());
+        line(g, f, manual ? Component.translatable("crew.radaraddon.scope_hud_manual", sens) : Component.translatable("crew.radaraddon.scope_hud_mouse"),
+                cx, left, y - 11, manual ? AMBER : WHITE);
+        if (o != null) {
+            line(g, f, Component.translatable("crew.radaraddon.scope_hud_zero", zero, String.format(java.util.Locale.ROOT, "%.1f", CrewGunView.zoom())),
+                    cx, left, y - 22, WHITE);
+        }
+        line(g, f, Component.translatable("crew.radaraddon.gun_hud_rounds", kind, s.ap, s.he, s.carts), cx, left, y, WHITE);
         line(g, f, Component.translatable((s.flags & CrewGunStatusPacket.F_LOADED) != 0 ? "crew.radaraddon.gun_hud_loaded" : "crew.radaraddon.gun_hud_loading"),
-                cx, y + 11, (s.flags & CrewGunStatusPacket.F_LOADED) != 0 ? GREEN : WHITE);
+                cx, left, y + 11, (s.flags & CrewGunStatusPacket.F_LOADED) != 0 ? GREEN : WHITE);
         double r = range(mc);
         line(g, f, Component.translatable("crew.radaraddon.gun_hud_range", Double.isNaN(r) ? "---" : String.valueOf(Math.round(r)),
-                String.format(java.util.Locale.ROOT, "%.0f", CrewGunView.zoom())), cx, y + 22, WHITE);
+                String.format(java.util.Locale.ROOT, o == null ? "%.0f" : "%.1f", CrewGunView.zoom())), cx, left, y + 22, WHITE);
         if (s.state == CrewGunRules.IDLE || s.reason != CrewGunRules.R_NONE && !ready)
-            line(g, f, Component.translatable("crew.radaraddon.gun_why." + s.reason), cx, y + 33, 0xFFFFCC55);
+            line(g, f, Component.translatable("crew.radaraddon.gun_why." + s.reason), cx, left, y + 33, AMBER);
     }
 
-    private static void line(GuiGraphics g, Font f, Component c, int cx, int y, int col) {
-        int tw = f.width(c);
-        g.fill(cx - tw / 2 - 2, y - 1, cx + tw / 2 + 2, y + 9, SHADE);
-        g.drawString(f, c, cx - tw / 2, y, col, false);
+    /**
+     * The T0 scope's reticle about the line of sight: each range's mil less the zero range's (the aim mark at the centre). Mouse
+     * aim: drawn dimmed - the vignette and the opaque surround first, then the reticle with the shader colour at {@link #DIM}
+     * for every batch it flushes (container run 11-18: drawing it inside renderBattery left the marks opaque - its vignette
+     * resets the shader colour and each fill / text switch flushes the batch before - (6, 6, 6) black on the sky in mouse aim
+     * as by hand).
+     */
+    private static void scope(GuiGraphics g, Minecraft mc, CrewGunOptics o, int zero, boolean manual) {
+        float[] table = CrewGunView.milTable();
+        float zeroMil = CannonScopeBallistics.milAt(table, zero);
+        float[] rel = new float[table.length];
+        for (int i = 0; i < table.length; i++) rel[i] = table[i] - zeroMil;
+        float fov = (float) CrewGunView.fovDeg();
+        if (manual) {
+            CannonScopeOptics.renderBattery(g, mc, o.reticle(), rel, 0f, fov, zero);
+            return;
+        }
+        CannonScopeOptics.renderVignette(g, mc);
+        surround(g);
+        g.flush();
+        RenderSystem.setShaderColor(1f, 1f, 1f, DIM);
+        try {
+            CannonScopeOptics.renderBatteryReticle(g, mc, o.reticle(), rel, 0f, fov, zero);
+            g.flush();
+        } finally {
+            RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
+        }
+    }
+
+    /** Black outside the scope's vignette square (the same geometry as CannonScopeOptics' vignette), drawn opaque. */
+    private static void surround(GuiGraphics g) {
+        int sw = g.guiWidth(), sh = g.guiHeight(), cx = sw / 2, cy = sh / 2;
+        int radius = Math.min(sw, sh) * 46 / 100;
+        int blit = Math.max(64, Math.round(radius / 0.40f));
+        int x0 = cx - blit / 2, y0 = cy - blit / 2;
+        if (x0 > 0) g.fill(0, 0, x0, sh, 0xFF000000);
+        if (x0 + blit < sw) g.fill(x0 + blit, 0, sw, sh, 0xFF000000);
+        if (y0 > 0) g.fill(Math.max(0, x0), 0, Math.min(sw, x0 + blit), y0, 0xFF000000);
+        if (y0 + blit < sh) g.fill(Math.max(0, x0), y0 + blit, Math.min(sw, x0 + blit), sh, 0xFF000000);
+    }
+
+    /** Manual traverse (review M2'): where the barrel actually points, projected into the sight (the camera = the wanted line). */
+    private static void barrel(GuiGraphics g, Minecraft mc, float pt, int w, int h) {
+        Vec3 b = CrewGunView.barrelWorld(mc, pt), f = CrewGunView.lookWorld(mc, pt);
+        if (b == null || f == null) return;
+        double[] cam = CrewGunRules.worldAngles(new double[]{f.x, f.y, f.z});
+        if (cam == null) return;
+        double[] r = CrewGunRules.dir(cam[0] + 90, 0);               // the camera's right (roll 0)
+        if (r == null) return;
+        Vec3 right = new Vec3(r[0], r[1], r[2]), up = right.cross(f);
+        double depth = b.dot(f);
+        if (!(depth > 1e-3)) return;
+        double k = (h / 2.0) / Math.tan(Math.toRadians(CrewGunView.fovDeg()) / 2.0);
+        int x = (int) Math.round(w / 2.0 + b.dot(right) / depth * k), y = (int) Math.round(h / 2.0 - b.dot(up) / depth * k);
+        x = Math.max(4, Math.min(w - 5, x));
+        y = Math.max(4, Math.min(h - 5, y));
+        g.fill(x - 4, y - 4, x + 5, y - 3, BARREL);
+        g.fill(x - 4, y + 4, x + 5, y + 5, BARREL);
+        g.fill(x - 4, y - 4, x - 3, y + 5, BARREL);
+        g.fill(x + 4, y - 4, x + 5, y + 5, BARREL);
+    }
+
+    /** One HUD line: centred on {@code cx}, or from {@code left} when that is >= 0. */
+    private static void line(GuiGraphics g, Font f, Component c, int cx, int left, int y, int col) {
+        int tw = f.width(c), x = left >= 0 ? left : cx - tw / 2;
+        g.fill(x - 2, y - 1, x + tw + 2, y + 9, SHADE);
+        g.drawString(f, c, x, y, col, false);
     }
 
     /** Distance to whatever is under the cross (blocks and other ships; the own hull skipped); NaN = nothing within reach. */
@@ -73,7 +164,8 @@ public final class CrewGunHud {
         Vec3 from = CrewGunView.sightWorld(mc);
         CrewGunStatusPacket s = CrewGunView.status();
         if (from == null || s == null || mc.level == null || mc.player == null) return Double.NaN;
-        Vec3 look = mc.player.getViewVector(1.0F);
+        Vec3 look = CrewGunView.lookWorld(mc, 1.0F);
+        if (look == null) return Double.NaN;
         Vec3 to = from.add(look.scale(CrewGunRules.AIM_RAY));
         try {
             BlockHitResult hit = RaycastUtilsKt.clipIncludeShips(mc.level, new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, mc.player),

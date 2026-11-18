@@ -10,10 +10,14 @@ import net.minecraftforge.network.simple.SimpleChannel;
  * Protocol 1 (CREW-UI1): 0 = {@link CrewOrderPacket} (C2S, a command from the crew wheel).
  * Protocol 2 (CREW-P3): 1 = {@link CrewGunPacket} (C2S, the gun sight's intent), 2 = {@link CrewGunStatusPacket} (S2C, the
  * gun's state for the seated players).
+ * Protocol 3 (CREW-P3S): {@link CrewGunPacket}'s flags byte gains bit 1 = manual traverse; 3 = {@link CrewGunOpticsPacket}
+ * (S2C, the T0 gun scope on the vehicle's gun); 4 = {@link CrewGunZeroPacket} (C2S, a T0 scope's zero range from the crew view
+ * or the item screen; user 11-18, added inside P3S before it merged, so still protocol 3). Both sides check with
+ * {@code PROTOCOL::equals}: a 2 / 3 mix is refused at the login handshake (review L3'). Next free message id: 5.
  * Changing a packet's fields / ids / meaning on either side raises the protocol. Top-level.
  */
 public final class CrewNetwork {
-    private static final String PROTOCOL = "2";
+    private static final String PROTOCOL = "3";
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation("radaraddon", "crew"), () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
     private static boolean ready;
@@ -29,6 +33,10 @@ public final class CrewNetwork {
                 CrewGunPacket::handle, java.util.Optional.of(NetworkDirection.PLAY_TO_SERVER));
         CHANNEL.registerMessage(2, CrewGunStatusPacket.class, CrewGunStatusPacket::encode, CrewGunStatusPacket::decode,
                 CrewGunStatusPacket::handle, java.util.Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(3, CrewGunOpticsPacket.class, CrewGunOpticsPacket::encode, CrewGunOpticsPacket::decode,
+                CrewGunOpticsPacket::handle, java.util.Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(4, CrewGunZeroPacket.class, CrewGunZeroPacket::encode, CrewGunZeroPacket::decode,
+                CrewGunZeroPacket::handle, java.util.Optional.of(NetworkDirection.PLAY_TO_SERVER));
     }
 
     public static void sendToServer(Object pkt) {

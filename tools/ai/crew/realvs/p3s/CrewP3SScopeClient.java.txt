@@ -1,0 +1,84 @@
+package com.yourname.radaraddon.selftest;
+
+import com.yourname.radaraddon.cannon.CannonScopeAim;
+import com.yourname.radaraddon.cannon.CannonScopeAttachments;
+import com.yourname.radaraddon.cannon.CannonScopeInteract;
+import com.yourname.radaraddon.client.CannonScopeEnterClient;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import rbasamoyai.createbigcannons.cannon_control.contraption.PitchOrientedContraptionEntity;
+
+import java.util.Locale;
+
+/**
+ * CREW-P3S container driver, client side of S1 (old and new code): registers the real CannonScopeEnterClient as the real client
+ * setup does (CannonScopeClientController's init: EVENT_BUS.register), then on the server's cue looks at the scope model (its
+ * client attachment + client gun entity, CannonScopeAttachments.scopeWorldOnPoce) and presses the real use key; a screenshot of
+ * the hint. Top-level.
+ */
+@Mod.EventBusSubscriber(modid = "radaraddon", value = Dist.CLIENT)
+public final class CrewP3SScopeClient {
+    private CrewP3SScopeClient() {}
+
+    static boolean registered, shot;
+    static int s1 = -1;
+
+    @SubscribeEvent
+    public static void onClientTick(TickEvent.ClientTickEvent e) {
+        if (e.phase != TickEvent.Phase.START || !CrewP3SScope.on()) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (!registered) {
+            registered = true;
+            MinecraftForge.EVENT_BUS.register(CannonScopeEnterClient.class);
+        }
+        if (CrewP3SScope.stopped) {
+            mc.stop();
+            return;
+        }
+        if (mc.player == null || mc.level == null) return;
+        if (CrewP3SScope.s1Go && s1 < 0) s1 = 0;
+        if (s1 < 0) return;
+        s1++;
+        BlockPos mount = CrewP3SScope.mountYard;
+        if (s1 == 10) {
+            CannonScopeAttachments.Attachment a = CannonScopeAttachments.peek(mc.level, mount);
+            PitchOrientedContraptionEntity poce = CannonScopeAim.contraptionOf(mc.level.getBlockEntity(mount));
+            if (a == null || poce == null) {
+                CrewP3SScope.s1Client = "client has attachment " + (a != null) + ", gun entity " + (poce != null);
+                say(CrewP3SScope.s1Client);
+                return;
+            }
+            Vec3 scope = CannonScopeAttachments.scopeWorldOnPoce(poce, a.side(), 1f, null), eye = mc.player.getEyePosition(1f);
+            Vec3 d = scope.subtract(eye);
+            float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z)), pitch = (float) -Math.toDegrees(Math.atan2(d.y, Math.hypot(d.x, d.z)));
+            mc.player.setYRot(yaw);
+            mc.player.setXRot(pitch);
+            mc.player.yRotO = yaw;
+            mc.player.xRotO = pitch;
+            say(String.format(Locale.ROOT, "S1 looking at the scope model (%.2f, %.2f, %.2f) from (%.2f, %.2f, %.2f), %.2f away", scope.x, scope.y, scope.z, eye.x, eye.y, eye.z, d.length()));
+        }
+        if (s1 == 14) {
+            BlockPos looked = CannonScopeInteract.findLookedScopeMount(mc.level, mc.player);
+            CrewP3SScope.s1Client = "the client raycast finds the scope on mount " + looked + " (expected " + mount + "), main hand empty " + mc.player.getMainHandItem().isEmpty();
+            say(CrewP3SScope.s1Client);
+            KeyMapping.click(mc.options.keyUse.getKey());
+            say("S1 right click (use key)");
+        }
+        if (s1 == 24 && !shot) {
+            shot = true;
+            Screenshot.grab(mc.gameDirectory, "p3s-s1-refused.png", mc.getMainRenderTarget(), m -> say("screenshot " + m.getString()));
+        }
+    }
+
+    static void say(String s) {
+        CrewP3SScope.say("CLIENT " + s);
+    }
+}

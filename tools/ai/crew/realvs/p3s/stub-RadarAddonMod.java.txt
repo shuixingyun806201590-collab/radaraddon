@@ -1,0 +1,57 @@
+package com.yourname.radaraddon;
+
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+import net.minecraftforge.registries.DeferredRegister;
+import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraftforge.registries.RegistryObject;
+
+/**
+ * CREW-P3S bench stand-in for the real mod class (replaces the CREW-P1 one in this jar): the logger, the parachute registries as
+ * before, plus the T0 scope item - the real {@code item.CannonScopeItem} (hang it on a mount) on a plain block (the legacy
+ * placed scope block is not on this bench) - and the bench's main channel with the scope packets
+ * ({@code network.RadarAddonNetwork}).
+ */
+@Mod(RadarAddonMod.MOD_ID)
+public class RadarAddonMod {
+    public static final String MOD_ID = "radaraddon";
+    public static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger("radaraddon");
+
+    static final DeferredRegister<Block> BLOCKS = DeferredRegister.create(ForgeRegistries.BLOCKS, MOD_ID);
+    static final DeferredRegister<Item> ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, MOD_ID);
+    public static final RegistryObject<Block> CANNON_SCOPE_BLOCK = BLOCKS.register("cannon_scope",
+            () -> new Block(BlockBehaviour.Properties.of().strength(2.5F, 4.0F).sound(SoundType.METAL).noOcclusion()));
+    public static final RegistryObject<Item> CANNON_SCOPE_ITEM = ITEMS.register("cannon_scope",
+            () -> new com.yourname.radaraddon.item.CannonScopeItem(CANNON_SCOPE_BLOCK.get(), new Item.Properties().stacksTo(16)));
+
+    public RadarAddonMod() {
+        LOGGER.info("[CREW self-test] mod constructed (P3S bench)");
+        IEventBus bus = FMLJavaModLoadingContext.get().getModEventBus();
+        BLOCKS.register(bus);
+        ITEMS.register(bus);
+        bus.addListener((FMLCommonSetupEvent e) -> e.enqueueWork(com.yourname.radaraddon.network.RadarAddonNetwork::register));
+        try {
+            Class.forName("com.yourname.radaraddon.parachute.ParachuteRegistry").getMethod("register", IEventBus.class).invoke(null, bus);
+            LOGGER.info("[CREW self-test] parachute registries registered");
+            bus.addListener((FMLCommonSetupEvent e) -> e.enqueueWork(() -> {
+                for (String c : new String[]{"com.yourname.radaraddon.parachute.DragChuteNetwork", "com.yourname.radaraddon.parachute.ParachuteNetwork"}) {
+                    try {
+                        Class.forName(c).getMethod("register").invoke(null);
+                    } catch (ReflectiveOperationException ex) {
+                        LOGGER.warn("[CREW self-test] {} not registered: {}", c, ex.toString());
+                    }
+                }
+            }));
+        } catch (ClassNotFoundException ex) {
+            LOGGER.info("[CREW self-test] no parachute package in this build");
+        } catch (ReflectiveOperationException ex) {
+            throw new IllegalStateException("parachute registries", ex);
+        }
+    }
+}

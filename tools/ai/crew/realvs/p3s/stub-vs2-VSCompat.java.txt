@@ -1,0 +1,13 @@
+package com.yourname.radaraddon.vs2;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
+
+/** CREW-P3S bench stand-in: the one VSCompat call the scope classes make (the real one forwards to VS2ReflectionHelper too). */
+public final class VSCompat {
+    private VSCompat() {}
+
+    public static Object getShipAt(Level level, BlockPos pos) {
+        return VS2ReflectionHelper.getShipManagingPos(level, pos);
+    }
+}

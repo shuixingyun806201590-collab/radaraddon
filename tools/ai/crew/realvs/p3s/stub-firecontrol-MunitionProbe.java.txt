@@ -1,0 +1,25 @@
+package com.yourname.radaraddon.firecontrol;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import rbasamoyai.createbigcannons.cannon_control.contraption.PitchOrientedContraptionEntity;
+
+/**
+ * CREW-P3S bench stand-in: the real probe pulls in the rocket / naval / CBC-MS families. The crew optics read it inside a
+ * try/catch and keep the default ballistics when it answers null (as here); the mil table's numbers are not a bench check.
+ */
+public final class MunitionProbe {
+    private MunitionProbe() {}
+
+    public static MunitionLoadout probeMount(ServerLevel level, BlockPos mountPos) {
+        return null;
+    }
+
+    public static MunitionLoadout probeFromPoce(BlockPos mountPos, PitchOrientedContraptionEntity poce) {
+        return null;
+    }
+
+    public static boolean isVacant(MunitionLoadout load) {
+        return load == null;
+    }
+}

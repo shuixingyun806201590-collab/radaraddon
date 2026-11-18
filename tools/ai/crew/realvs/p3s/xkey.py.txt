@@ -1,0 +1,36 @@
+"""xkey.py <cmd file>: CREW-P3S zero bench sidecar - a real X key (XTest, the X server's own input path) for the game window, so
+GLFW's raw key state (InputConstants.isKeyDown, what the crew view reads for X + wheel) sees a real press. The game client
+writes "<seq> down|up <keysym hex>" into the file; each new seq is played once. Runs inside the same xvfb-run as the game."""
+import ctypes, os, sys, time
+x11 = ctypes.CDLL("libX11.so.6")
+xt = ctypes.CDLL("libXtst.so.6")
+x11.XOpenDisplay.restype = ctypes.c_void_p
+x11.XOpenDisplay.argtypes = [ctypes.c_char_p]
+x11.XKeysymToKeycode.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
+x11.XFlush.argtypes = [ctypes.c_void_p]
+xt.XTestFakeKeyEvent.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_int, ctypes.c_ulong]
+path = sys.argv[1]
+d = None
+for _ in range(100):
+    d = x11.XOpenDisplay(None)
+    if d:
+        break
+    time.sleep(0.2)
+if not d:
+    print("xkey: no display", os.environ.get("DISPLAY"), flush=True)
+    sys.exit(1)
+print("xkey: display", os.environ.get("DISPLAY"), "watching", path, flush=True)
+last = None
+while True:
+    try:
+        s = open(path).read().strip()
+    except OSError:
+        s = ""
+    if s and s != last:
+        last = s
+        seq, what, sym = s.split()
+        kc = x11.XKeysymToKeycode(d, int(sym, 16))
+        xt.XTestFakeKeyEvent(d, kc, 1 if what == "down" else 0, 0)
+        x11.XFlush(d)
+        print("xkey:", seq, what, sym, "keycode", kc, flush=True)
+    time.sleep(0.01)
