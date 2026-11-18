@@ -147,23 +147,21 @@ def hull(m: Model, bmpt=False):
             thick = 1 if mat == RHA else (3 if f % 2 == 0 else 2)
             m.cc(4 * side, 1, f, "copycat_layer", mat, facing=hug, layers=thick)
             m.cc(4 * side, 0, f, "copycat_slice", mat, facing=hug, half="top", layers=max(2, thick))
-        m.cc(r, 2, F_FRONT + 1, "copycat_slope_layer", RHA, facing="north", layers=2)      # 前挡泥板斜伸
+    for side in (1, -1):                       # 车鼻全宽：挡泥板列也收成同样的尖鼻
+        r = 3 * side
+        m.cc(r, 2, F_FRONT + 1, "copycat_slope", NERA, facing="north")
+        m.cc(r, 1, F_FRONT + 1, "copycat_slope", RHA, facing="north", half="top")
     for r in range(-2, 3):
+        # v12（用户“连续斜面很别扭”）：车顶平铺到车头（前两格爆反砖），车鼻 = 短陡首上（45°）+ 往后收的下首（45°），侧面成尖鼻
         for f in range(F_REAR, F_FRONT):
             m.put(r, 0, f, RHA)
-        for f in range(F_REAR, F_FRONT - 1):
+        m.cc(r, 0, F_FRONT, "copycat_slope", RHA, facing="north", half="top")
+        for f in range(F_REAR, F_FRONT + 1):
             m.put(r, 1, f, RHA)
-        for f in range(F_REAR, F_FRONT - 2):
-            m.put(r, 2, f, RHA)
-        # 车首：上首装甲 = 3 格长缓坡（覆爆反砖），下首装甲 = 倒挂楔，推土铲
-        m.cc(r, 2, F_FRONT - 2, "copycat_slope_layer", NERA, facing="north", layers=6)
-        m.cc(r, 2, F_FRONT - 1, "copycat_slope_layer", NERA, facing="north", layers=2)
-        m.put(r, 1, F_FRONT - 1, RHA)
-        m.cc(r, 1, F_FRONT, "copycat_slope_layer", NERA, facing="north", layers=6)
-        m.cc(r, 1, F_FRONT + 1, "copycat_slope_layer", NERA, facing="north", layers=2)
-        m.put(r, 0, F_FRONT, RHA)
-        m.cc(r, 0, F_FRONT + 1, "copycat_slope", RHA, facing="north", half="top")
-        m.cc(r, 0, F_FRONT + 2, "copycat_slice", RIV, facing="north", half="bottom", layers=3)
+        m.cc(r, 1, F_FRONT + 1, "copycat_slope", RHA, facing="north", half="top")
+        for f in range(F_REAR, F_FRONT + 1):
+            m.put(r, 2, f, NERA if f >= F_FRONT - 1 else RHA, {"facing": "south"} if f >= F_FRONT - 1 else None)
+        m.cc(r, 2, F_FRONT + 1, "copycat_slope", NERA, facing="north")
         # 车尾竖板；上沿两侧附加油桶，中间自救木
         m.cc(r, 0, F_REAR - 1, "copycat_layer", RHA, facing="south", layers=1)
         m.cc(r, 1, F_REAR - 1, "copycat_layer", RHA, facing="south", layers=1)
@@ -227,9 +225,6 @@ def build_mbt():
     for u in (4, 5, 6):
         m.tput(1, u, -2, CHAIN, {"axis": "y"})
     shift_turret(m, m.ring_f)
-    # 前挡泥板大灯
-    for side in (1, -1):
-        m.cc(3 * side, 2, F_FRONT, "copycat_slice", LAMP, facing="south", half="bottom", layers=2)
     return m
 
 
