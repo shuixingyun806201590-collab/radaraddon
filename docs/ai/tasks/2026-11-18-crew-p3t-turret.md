@@ -192,3 +192,56 @@
   - 要经 `VsPhysics` 给船补质量，TURRET 没在做，需整合会话另派。
 - `bearing` 的偏航约定（相对搭建朝向）和 `GroundGunnery` 的船本地约定不同，换算放在 A 的 `groundPort` 里。B 只看 `GroundTurretPort`，避免两边各算一遍。
 - 机关炮的 `GroundGunSpec`（射速、弹匣）P3 是否覆盖，执行时核对；不覆盖就只给“按住连发”，不给弹道修正，并写在 §6。
+
+## 8 审查结论
+- 审查者：Opus 5.5 审卡会话（11-18，整合会话指派）。对象 `card/crew-p3t-turret@db3dc37d4`，卡基线 `1ca425ec7` 在整合线上（整合线现为 `34369cf67`），本分支只改卡。
+- 读过的代码（基线）：`turret/TurretLease`（全文）、`TurretRingBlockEntity`（`command / halt / toggle` L236-330）、`TurretTrunnionBlockEntity`（`command / halt / fire / ceaseFire` L165-230）、`TurretCommands`；P3 已合的 `CrewGun / GroundGunBackend / GroundGunnery / GroundGunHold`；PL-023、TK-022 不变量。
+- **结论：修后可开工。** 无阻断；2 高、4 中、3 低，全部只需改卡。修完我复看差异一次。
+- **流程提醒（交整合会话）**：A 段执行者是 Fable 5.2，卡头写的审查者是 Opus 5.5。ROSTER 规定“审查者档位不低于执行者”，A 段的代码审查应改派 Fable，或由整合会话写明例外。B 段（Opus 执行）不受影响。
+
+### 8.1 高
+- **H1 租约会在车组持炮期间过期，IDLE 时也续不上（单写者交接，重点 1）。**
+  - `TurretLease` 只在 `ring.command(who, …)` 里续期，40 刻不写就让出（`TurretLease.TIMEOUT`）。但 `GroundGunnery` 对端口的 `command` 有节流（P3 卡 §2：`send()` 节流调 `port.command`），炮已瞄准、目标不动时可能 40 刻以上不发命令；IDLE 状态（玩家坐炮手座、没开视角）车组根本不发命令。
+  - 场景：车组炮手瞄着一个静止目标 2 秒，租约让出，AI（以后的 AI 炮塔）或别人此时一写就拿走炮，车组下一发 `fire(CREW)` 被拒；Q9 要求的“玩家坐上炮手座就接管”在 IDLE 时也只维持 40 刻。
+  - 修法：
+    - A 段加只读以外的续期口 `TurretGunPort.hold(ring, who, now)`（只 `claim`，不改目标）；
+    - B 段在 P3 的 `take()` 里每刻调用它（GUN 和 IDLE 都调）；
+    - `letGo()` = `ring.halt(CREW)` + `gun.halt(CREW)` + `gun.ceaseFire(CREW)`（holder 已不是 CREW 时，`halt` 本来就不写，见 `TurretRingBlockEntity` L262-270）。
+    - 写明 `TurretGunBackend.take / letGo` **不碰** `GroundGunHold`：那是 P3 给 CBC 炮座 AI 用的，同船若还有 AI 的 CBC 炮，车组接管炮塔时不能让那门炮也静音。
+    - owner 映射里 lease holder 为 `CREW` 时要明确映射到 `OWNER_FREE`（P3 的 `CrewGunRules` 没有“车组”这个 owner 值）。
+    - §4.5 加纯测试：瞄准静止 60 刻后租约仍归 CREW；IDLE 状态 60 刻后仍归 CREW；去掉续期的变异要被杀。
+- **H2 旧的不带 who 方法“按 HAND 走”会误伤炮塔自己的内部写入；耳轴的 who 版本没写收起时拒绝（重点 1、2）。**
+  - 证据：炮塔收起时，座圈自己调 `t.command(0.0, NaN)` 把炮放平（`TurretRingBlockEntity` L297），这是旧的不带 who 方法。按 §3.1“旧方法保留，按 HAND 走”，收起这一下会以 HAND 身份拿走租约：车组会显示“有人在手动操炮”。以后若有别的内部调用（殉爆、残骸、修理）走旧方法，也一样。
+  - 另外，座圈的 `command(who, …)` 在 `stowing` 时拒绝（L243），但 §3.1 没写耳轴的 who 版本也要拒；收起过程中车组若继续给耳轴下俯仰命令，就和“炮放平”抢写。
+  - 修法：§3.1 写死三点：
+    1. 只有 `/radar_turret`（`TurretCommands`）按 HAND 进租约；炮塔内部的写入（收起放平等）走不进租约的内部方法，或用单独的 SYSTEM 写者，不计为 HAND；
+    2. 耳轴的 `command / fire(who)` 在所属座圈 `!active || stowing` 时一律拒绝；
+    3. `TurretGunPort.nearest` 只返回 `active && !stowing` 的座圈。
+  - A1 加一条纯测试：收起过程中 CREW 的耳轴命令被拒，且租约不变成 HAND。
+
+### 8.2 中
+- **M1 各生命周期事件下的释放没列全（重点 2）。** §3.2 只写了“回池、删船、座圈收起、停服时清缓存”。请在 §3.2 写成一张表，每行写明：事件 → 车组看到的状态 → 调不调 `release` / `letGo` → 碰不碰已失效的方块实体。至少包括：
+  - 激活（`present` 由假变真）；
+  - 开始收起（`stowing`：`present = false`，这一刻 `letGo`；收起中座圈的 `halt` 本来就不写）；
+  - 收起完成；
+  - 殉爆或残骸（座圈 / 耳轴方块实体被移除：只丢缓存，**不调用**已移除方块实体的任何方法，先查 `isRemoved()`）；
+  - 炮被拆（`gun() == null`）；
+  - 入库或删船（走 `shipGone → forget`，不写）；
+  - 区块卸载；
+  - 停服。
+  - §4.5 的“释放路径每条恰好一次”要按这张表逐行列出来。
+- **M2 `gunYawLocal / gunPitchLocal` 要读炮管实际朝向，不能读伺服的设定值（重点 3）。** §3.1 写的是“读耳轴与座圈”。`GroundGunnery` 判断“对准”靠的是读回角与想要角的差（P3 卡 §2：“从 CBC 构件读回的炮膛方向”）；若读的是伺服设定值或座圈的 `yaw()`，命令一下就“对准”了，开火闸形同虚设，炮还在转就开火。修法：`groundPort` 与 `GroundTurretMount.boreLocal` 同法，从耳轴 POCE 的 `toGlobalVector` 量出炮膛方向，再换到船本地。TURRET 已确认 POCE 的偏航含炮塔转角。§4 A1 加一条：炮塔在转动中时，`gunYawLocal` 和伺服设定值不同，`GroundGunnery.ready()` 为假。
+- **M3 Q-T1 “A3 证明可用就并入”目前不可机械判定（重点 4）。** 修法：
+  - A3 拆成可判的子项，全部过 = 并入：
+    - (a) 弹丸 `insert` 后同一刻 `bore()` 由 EMPTY 变 SHOT，药筒同理 SHOT→READY。这条正好在容器里证掉 P3 留下的必查项 R1-M4（同刻判膛），台上有 CBC；
+    - (b) CBC 冷却中 `insertItem(simulate)` 返回原栈；
+    - (c) 车组装填一次后车上实物恰好 −1；
+    - (d) `fire(CREW)` 为真时，同一刻 `shots()` +1。
+  - 任一项不过 = 不并入：B 段删去装填，按 §4 规矩申请把 §4.6 第 4 小项（“弹从炮塔存储扣……”）改为“只打膛内已装的一发”。
+  - 另外，§7 写“Q-T1（用户定）”和 §5 的“按 A3 结果定”互相矛盾：要么写“按 A3 机械判定，结果告知用户”，要么写“A3 过了仍由用户拍板”，二选一。
+- **M4 多座炮塔时，控制者换座和 `present` 判定会改选另一座炮塔，交接没写。** §3.2 说“没有控制者时用船上第一个乘员座做 `present` 判定”；控制者一出现就可能换到另一座炮塔。改选那一刻，旧炮塔必须先 `letGo`（停转、放租约），新炮塔再 `take`，同一刻不能两座都持有 CREW 租约。§4.5 的“控制者换座后重选”要加断言：旧座圈的租约当刻放掉。
+
+### 8.3 低
+- **L1** A1 的 `bearing` 测试再加一组：车体前倾 10°、侧倾 10°，炮塔转 30°。座圈轴随车体倾斜，只测船偏航覆盖不到。
+- **L2** T0 炮镜挂到耳轴上：要写明激活状态下点耳轴是走 `TurretLiveInteraction` 还是只能在收起时挂；收起、再激活之后挂件仍按同一个耳轴 BlockPos 认得到（耳轴是“留位方块”，位置不变）。§4.8 加一条“收起、再激活后炮镜仍在”。
+- **L3** 机关炮的扳机也要受 P3 的 `mayWrite`（接管当刻不写）和租约约束；“按住连发”每刻续的 `fire(CREW)` 在租约丢失时要立即 `ceaseFire`，免得 CBC 按 `TRIGGER_TICKS` 继续打完一串（`TurretTrunnionBlockEntity.fire` L198-216）。
