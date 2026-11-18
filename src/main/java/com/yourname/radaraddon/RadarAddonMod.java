@@ -1251,6 +1251,23 @@ public class RadarAddonMod {
             )
             .build(null)
    );
+   // VART-1 精细伪装块（新增 ID fine_shape，用户 11-18 授权）：1 px 零件拼外形、贴图取材质方块；见 docs/ai/tasks/2026-11-18-vart1-block-vehicles.md
+   public static final RegistryObject<Block> FINE_SHAPE_BLOCK = BLOCKS.register(
+      "fine_shape", () -> new com.yourname.radaraddon.art.FineShapeBlock(
+         Properties.of().mapColor(MapColor.COLOR_GREEN).strength(3.0F).sound(SoundType.METAL).noOcclusion().dynamicShape()
+      )
+   );
+   public static final RegistryObject<Item> FINE_SHAPE_ITEM = ITEMS.register(
+      "fine_shape", () -> new BlockItem((Block)FINE_SHAPE_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
+   );
+   public static final RegistryObject<BlockEntityType<com.yourname.radaraddon.art.FineShapeBlockEntity>> FINE_SHAPE_BE = BLOCK_ENTITIES.register(
+      "fine_shape",
+      () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(
+               (pos, state) -> new com.yourname.radaraddon.art.FineShapeBlockEntity(RadarAddonMod.FINE_SHAPE_BE.get(), pos, state),
+               new Block[]{(Block)FINE_SHAPE_BLOCK.get()}
+            )
+            .build(null)
+   );
    // GT-1 巨型履带（模块化，新增 ID）：主动轮 / 诱导轮 3×3×4、负重轮 2×2×4、悬挂 2×1×4，一个物品放下占满；摆在同一竖直面里自动识别连履带。
    // 见 docs/ai/tasks/2026-11-12-track-giant.md
    public static final RegistryObject<Block> TRACK_GIANT_SPROCKET_BLOCK = BLOCKS.register(

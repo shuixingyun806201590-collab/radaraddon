@@ -74,6 +74,14 @@ public class ClientSetup {
         for (var loc : keys) {
             String p = loc.getPath();
             if (RadarAddonMod.MOD_ID.equals(loc.getNamespace())) {
+                if ("fine_shape".equals(p)) {                           // VART-1 精细伪装块：按方块实体零件烘焙
+                    var inner = map.get(loc);
+                    if (inner != null && !(inner instanceof com.yourname.radaraddon.client.FineShapeModel)) {
+                        map.put(loc, new com.yourname.radaraddon.client.FineShapeModel(inner));
+                    }
+                    com.yourname.radaraddon.client.FineShapeModel.clearCache();
+                    continue;
+                }
                 if ("sensor_display".equals(p) || "hud_display".equals(p)) {
                     var inner = map.get(loc);
                     if (inner == null || inner instanceof com.yourname.radaraddon.client.display.SensorDisplayInsetModel) {

@@ -71,6 +71,62 @@ EXTERNAL = PLAIN | {CHAIN, GRATE, "create:shaft", CBC + "steel_quickfiring_breec
 SIDES = {1: "west", -1: "east"}   # +r = 西
 
 
+FINE = M + "fine_shape"           # VART-1 精细伪装块（本模组新增，src/.../art/FineShape*.java）
+
+
+class IntArray(list):
+    """NBT int 数组（标签 11）。"""
+
+
+def fpart(r0, u0, f0, r1, u1, f1, cut=None):
+    """精细零件（车体局部 px：r 0..16 朝 +r（右 = 西），u 朝上，f 朝车头 = 南）→ 方块内 [kind, x0, y0, z0, x1, y1, z1]。
+    cut = 去掉的那条棱，两个带号轴，如 ("u+", "r+") = 去掉上外棱 → 三角楔（同 FineShapeParts：kind = 1 + axis*4 + corner）。"""
+    x0, x1 = 16 - r1, 16 - r0
+    if cut is None:
+        return [0, x0, u0, f0, x1, u1, f1]
+    hi = {}
+    for c in cut:
+        a, sg = c[0], c[1]
+        hi[{"r": "x", "u": "y", "f": "z"}[a]] = (sg == "+") != (a == "r")      # r 与 x 反向
+    axis = ({"x", "y", "z"} - set(hi)).pop()
+    o = [a for a in "xyz" if a != axis]
+    corner = {(False, False): 0, (True, False): 1, (True, True): 2, (False, True): 3}[(hi[o[0]], hi[o[1]])]
+    return [1 + "xyz".index(axis) * 4 + corner, x0, u0, f0, x1, u1, f1]
+
+
+def fine_faces(parts):
+    """同 FineShapeParts.faces（Java）：每个零件的凸多边形面（方块单位），外法向朝外。预览用。"""
+    out = []
+    for i in range(len(parts) // 7):
+        k, *c = parts[i * 7:(i + 1) * 7]
+        b = [v / 16.0 for v in c]
+        axis = 2 if k == 0 else (k - 1) // 4
+        corner = -1 if k == 0 else (k - 1) % 4
+        ua = 1 if axis == 0 else 0
+        va = 1 if axis == 2 else 2
+        rect = [(b[ua], b[va]), (b[ua + 3], b[va]), (b[ua + 3], b[va + 3]), (b[ua], b[va + 3])]
+        sec = rect if corner < 0 else [rect[j] for j in range(4) if j != corner]
+
+        def pt(u, v, a):
+            p = [0.0, 0.0, 0.0]
+            p[axis], p[ua], p[va] = a, u, v
+            return p
+        cap0 = [pt(u, v, b[axis]) for u, v in sec]
+        cap1 = [pt(u, v, b[axis + 3]) for u, v in sec]
+        polys = [cap0, cap1] + [[cap0[j], cap0[(j + 1) % len(sec)], cap1[(j + 1) % len(sec)], cap1[j]] for j in range(len(sec))]
+        ctr = [sum(p[j] for p in cap0 + cap1) / (2 * len(sec)) for j in range(3)]
+        for poly in polys:
+            a, bb, cc = poly[0], poly[1], poly[2]
+            u = [bb[j] - a[j] for j in range(3)]
+            v = [cc[j] - a[j] for j in range(3)]
+            n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]
+            fc = [sum(p[j] for p in poly) / len(poly) for j in range(3)]
+            if sum(n[j] * (fc[j] - ctr[j]) for j in range(3)) < 0:
+                poly = poly[::-1]
+            out.append(poly)
+    return out
+
+
 class B:
     def __init__(self, name, props=None, nbt=None):
         self.name, self.props, self.nbt = name, dict(props or {}), nbt
@@ -93,6 +149,15 @@ class Model:
     def cc(self, r, u, f, kind, mat=RHA, **props):
         self.put(r, u, f, CC + kind, {k: str(v).lower() if isinstance(v, bool) else str(v) for k, v in props.items()},
                  cs.copycat_nbt(mat))
+
+    def fine(self, r, u, f, mat, *parts):
+        """精细伪装块：材质 + 零件（fpart）。"""
+        flat = IntArray(v for p in parts for v in p)
+        self.put(r, u, f, FINE, None, {"id": FINE, "Material": {"Name": mat}, "Parts": flat})
+
+    def tfine(self, r, u, f, mat, *parts):
+        self.fine(r, u, f, mat, *parts)
+        self.turret.add((r, u, f))
 
     # 炮塔件：记进 turret，胶框按它们的外包盒自动算（座圈上方、不含车体）
     def tput(self, r, u, f, name, props=None, nbt=None):
@@ -139,14 +204,20 @@ def hull(m: Model, bmpt=False):
                 m.cc(r, 2, f, "copycat_layer", (RHA, BOX, PANEL)[k], facing="up", layers=(5, 4, 5)[k])
             else:
                 m.cc(r, 2, f, "copycat_layer", RHA, facing="up", layers=1)
-            # 侧裙（贴履带外侧）：u=1 整格 + u=0 上半格，盖上段履带，负重轮露出
+            # 侧裙（v13 精细件，贴履带外侧）：上格整高薄板，下格上半薄板 + 下沿倒角，负重轮露出；
+            # T-72B3 中前段 / BMPT 最前两格是 5 px 厚、前后留 1 px 缝的爆反盒（一块块分开）
             if bmpt:
-                mat = NERA if f >= F_FRONT - 2 else RHA
+                era = f >= F_FRONT - 1
+                mat = NERA if era else RHA
             else:
-                mat = ERA_LIGHT if f >= -3 else RHA
-            thick = 1 if mat == RHA else (3 if f % 2 == 0 else 2)
-            m.cc(4 * side, 1, f, "copycat_layer", mat, facing=hug, layers=thick)
-            m.cc(4 * side, 0, f, "copycat_slice", mat, facing=hug, half="top", layers=max(2, thick))
+                era = f >= -3
+                mat = ERA_LIGHT if era else RHA
+            t = 5 if era else 3
+            lr = (0, t) if side > 0 else (16 - t, 16)
+            out = "r+" if side > 0 else "r-"
+            f0, f1 = (1, 15) if era else (0, 16)
+            m.fine(4 * side, 1, f, mat, fpart(lr[0], 0, f0, lr[1], 16, f1))
+            m.fine(4 * side, 0, f, mat, fpart(lr[0], 12, f0, lr[1], 16, f1), fpart(lr[0], 9, f0, lr[1], 12, f1, ("u-", out)))
     for side in (1, -1):                       # 车鼻全宽：挡泥板列也收成同样的尖鼻
         r = 3 * side
         m.cc(r, 2, F_FRONT + 1, "copycat_slope", NERA, facing="north")
@@ -190,39 +261,52 @@ def shift_turret(m: Model, df):
 
 def build_mbt():
     m = Model("mbt_t72b3")
-    m.ring_f = -1                     # 炮塔前留一格平车顶再接首上装甲（不连成一道坡）
+    m.ring_f = -1                     # 炮塔前留一格平车顶再接首上装甲
     hull(m)
-    # 炮塔（按座圈 f=0 搭，长 7 格 ≈ 3.2 m）：u=3 本体（底下 2 px 座圈缝），两侧竖直 12 px + 斜收成圆顶
+    # 炮塔（v13 精细件；按座圈 f=0 搭，长 7 格 ≈ 3.2 m）。u=3 本体：底下 2 px 座圈缝；中间 3 列实心
     for f in range(-2, 3):
         for r in (-1, 0, 1):
-            m.tc(r, 3, f, "copycat_layer", RHA, facing="down", layers=7)
+            if (r, f) != (0, 2):
+                m.tfine(r, 3, f, RHA, fpart(0, 2, 0, 16, 16, 16))
+    # 两侧内倾（下外 → 上内约 30°），后角俯视斜切
+    for side in (1, -1):
+        out = "r+" if side > 0 else "r-"
+        lo, hi = (0, 12) if side > 0 else (4, 16)
+        for f in range(-1, 2):
+            m.tfine(2 * side, 3, f, RHA, fpart(lo, 2, 0, hi, 16, 16, ("u+", out)))
+        m.tfine(2 * side, 3, -2, RHA, fpart(lo, 2, 0, hi, 16, 16, ("f-", out)))
+        m.tfine(2 * side, 3, 2, LIGHT, fpart(lo, 2, 0, hi, 14, 16, ("f+", out)))          # V 形楔块外段
+    # u=4 圆顶顶面：中列 5 px 平顶，两侧向外低下去
     for f in range(-2, 2):
-        m.tc(2, 3, f, "copycat_slope_layer", RHA, facing="east", layers=6 if f == -2 else 7)
-        m.tc(-2, 3, f, "copycat_slope_layer", RHA, facing="west", layers=6 if f == -2 else 7)
-    for r in (-1, 0, 1):                                                       # 尾舱（略低、后探）+ 伪装网
-        m.tc(r, 3, -3, "copycat_layer", BOX, facing="down", layers=6)
-        m.tput(r, 4, -3, NET, {"face": "floor", "facing": "south"})
-    for f in range(-2, 2):                                                     # u=4 圆顶顶面
-        m.tc(0, 4, f, "copycat_layer", RHA, facing="up", layers=3)
-        m.tc(1, 4, f, "copycat_slope_layer", RHA, facing="east", layers=3)
-        m.tc(-1, 4, f, "copycat_slope_layer", RHA, facing="west", layers=3)
-    # 前缘 Kontakt-5 楔块（浅橄榄）：俯视 V 形（内侧前伸到 f=3，外侧到 f=2），前脸高 12 px，顶面后抬接圆顶
+        m.tfine(0, 4, f, RHA, fpart(0, 0, 0, 16, 5, 16))
+        m.tfine(1, 4, f, RHA, fpart(0, 0, 0, 16, 5, 16, ("u+", "r+")))
+        m.tfine(-1, 4, f, RHA, fpart(0, 0, 0, 16, 5, 16, ("u+", "r-")))
+    # 尾舱：比炮塔低一截、后探一格
+    for r in (-1, 0, 1):
+        m.tfine(r, 3, -3, BOX, fpart(0, 3, 4, 16, 13, 16))
+    # Kontakt-5 楔块（浅橄榄）：俯视 45° V 形——炮两侧那格前伸到 f=3 末，外侧那格从 f=2 末斜退；前脸竖直 14 px，顶面向前压低
     for side in (1, -1):
-        m.tc(2 * side, 3, 2, "copycat_slope_layer", LIGHT, facing="north", layers=7)
-        m.tc(side, 3, 3, "copycat_slope_layer", LIGHT, facing="north", layers=7)
-        m.tc(side, 4, 2, "copycat_slope_layer", LIGHT, facing="north", layers=3)
-    # 防盾 + 125 mm 炮（热护套细梁，抽烟器一圈深色）
-    m.tc(0, 3, 3, "copycat_beam", RHA, axis="z")
+        out = "r+" if side > 0 else "r-"
+        m.tfine(side, 3, 3, LIGHT, fpart(0, 2, 0, 16, 14, 16, ("f+", out)))
+        m.tfine(side, 4, 2, LIGHT, fpart(0, 0, 0, 16, 4, 16, ("u+", "f+")))
+    # 防盾 + 125 mm 炮：8 px 热护套、抽烟器 11 px、炮口 7 px
+    m.tfine(0, 3, 2, RHA, fpart(2, 3, 0, 14, 15, 16))
+    m.tfine(0, 3, 3, RHA, fpart(3, 4, 0, 13, 14, 8), fpart(4, 5, 8, 12, 13, 16))
     for f in range(4, 16):
-        m.tc(0, 3, f, "copycat_beam", BOX if f == 9 else GUN, axis="z")
-    # 炮塔顶：车长指挥塔 + 机枪、炮长瞄准镜箱、舱盖、烟幕弹、天线
-    m.tput(-1, 4, -1, RHA)
+        if f == 9:
+            m.tfine(0, 3, f, BOX, fpart(2, 3, 2, 14, 14, 14), fpart(4, 5, 0, 12, 13, 2), fpart(4, 5, 14, 12, 13, 16))
+        elif f == 15:
+            m.tfine(0, 3, f, GUN, fpart(4, 5, 0, 12, 13, 8), fpart(5, 6, 8, 11, 12, 16))
+        else:
+            m.tfine(0, 3, f, GUN, fpart(4, 5, 0, 12, 13, 16))
+    # 炮塔顶：车长指挥塔（圆台）+ 机枪、炮长瞄准镜箱、舱盖、烟幕弹、天线
+    m.tfine(-1, 4, -1, RHA, fpart(1, 0, 1, 15, 9, 15), fpart(3, 9, 3, 13, 11, 13))
     m.tface(-1, 5, -1, MG)
-    m.tc(1, 4, 0, "copycat_slice", BOX, facing="south", half="bottom", layers=4)
-    m.tc(1, 4, -1, "copycat_layer", PANEL, facing="up", layers=4)
-    for side in (1, -1):
-        m.tface(2 * side, 3, 1, SMOKE3)
-    for u in (4, 5, 6):
+    m.tfine(1, 4, 0, BOX, fpart(3, 0, 2, 13, 9, 14), fpart(4, 9, 12, 12, 13, 15))
+    m.tfine(1, 4, -1, PANEL, fpart(2, 0, 2, 14, 7, 14))
+    for side in (1, -1):                                                       # 烟幕弹：炮塔顶前沿两侧
+        m.tface(side, 4, 1, SMOKE3)
+    for u in (5, 6):
         m.tput(1, u, -2, CHAIN, {"axis": "y"})
     shift_turret(m, m.ring_f)
     return m
@@ -241,11 +325,12 @@ def build_bmpt():
         m.tc(r, 3, 2, "copycat_slope_layer", LIGHT, facing="north", layers=7)
         for f in range(-3, 0):
             m.tc(r, 4, f, "copycat_layer", RHA, facing="up", layers=3)
-    # 双 30 mm 机关炮：u=4 两根 4 px 细杆贴中列两侧（间距 1 格 ≈ 0.45 m），炮架在中列
-    m.tc(0, 4, 0, "copycat_layer", RHA, facing="up", layers=6)
-    for side in (1, -1):
-        for f in range(0, 8):
-            m.tc(side, 4, f, "copycat_slice", GUN, facing=SIDES[-side], half="bottom", layers=2)
+    # 双 30 mm 机关炮（v13 精细件）：同一列两根 4 px 炮管，间距 8 px（≈ 0.22 m），炮架在中列
+    m.tfine(0, 4, 0, RHA, fpart(1, 0, 0, 15, 9, 16))
+    for f in range(1, 8):
+        tip = f == 7
+        m.tfine(0, 4, f, GUN, fpart(2, 3, 0, 6, 7, 16 if not tip else 12), fpart(10, 3, 0, 14, 7, 16 if not tip else 12),
+                *([fpart(1, 2, 12, 7, 8, 16), fpart(9, 2, 12, 15, 8, 16)] if tip else []))
     # 两侧导弹发射筒（支臂 + 上下两层、每层两节）
     for side in (1, -1):
         for f in (-2, -1):
@@ -271,6 +356,8 @@ MODELS = (build_mbt, build_bmpt)
 # ---------------- 结构 NBT ----------------
 
 def _v(v):
+    if isinstance(v, IntArray):
+        return (11, __import__("struct").pack(">%di" % len(v), *v))
     if isinstance(v, bool):
         return (1, 1 if v else 0)
     if isinstance(v, int):
@@ -345,6 +432,11 @@ def check(m: Model):
     ccs = [b for b in m.cells.values() if b.name.startswith(CC)]
     ok = all(b.nbt and b.nbt["Item"]["id"] == b.nbt["Material"]["Name"] for b in ccs)
     rows.append((ok, f"{m.key}:copycat-item", f"copycat {len(ccs)} 个都带同材质 Item"))
+    fines = [b for b in m.cells.values() if b.name == FINE]
+    bad_f = [p for b in fines for p in [list(b.nbt["Parts"])]
+             if len(p) % 7 or len(p) > 7 * 64 or any(not (0 <= p[i + 1 + j] < p[i + 4 + j] <= 16) or not 0 <= p[i] <= 12
+                                                     for i in range(0, len(p), 7) for j in range(3))]
+    rows.append((not bad_f, f"{m.key}:fine-parts", f"精细伪装块 {len(fines)} 个，零件都在 0..16 px、kind 0..12、≤ 64 个"))
     (lo, hi), = m.glue
     inside = lambda k: all(lo[i] <= k[i] <= hi[i] for i in range(3))  # noqa: E731
     stray = [k for k in m.cells if inside(k) and k not in m.turret]
@@ -366,6 +458,24 @@ def _material_texture(assets, mc, name):
         if k in tex:
             return tex[k]
     return next(iter(tex.values()), "minecraft:block/stone")
+
+
+def _obj_polys(polys):
+    """多边形表 → OBJ（贴图坐标按主法向平面投影）。"""
+    out, vi = ["usemtl #t"], 1
+    for pts in polys:
+        a, b, c = pts[0], pts[1], pts[2]
+        u = [b[j] - a[j] for j in range(3)]
+        v = [c[j] - a[j] for j in range(3)]
+        n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]
+        ax = max(range(3), key=lambda i: abs(n[i]))
+        uax = [k for k in range(3) if k != ax]
+        for q in pts:
+            out.append("v %.4f %.4f %.4f" % tuple(q))
+            out.append("vt %.4f %.4f" % (q[uax[0]], 1 - q[uax[1]] if uax[1] == 1 else q[uax[1]]))
+        out.append("f " + " ".join(f"{vi + k}/{vi + k}" for k in range(len(pts))))
+        vi += len(pts)
+    return "\n".join(out) + "\n"
 
 
 def _obj(name, props):
@@ -491,6 +601,12 @@ def render(models, jars: Path, out: Path):
                 if key not in cache:
                     tex = _material_texture(assets, mc, key[2])
                     cache[key] = standin({"t": tex, "particle": tex}, _obj(b.name, b.props))
+                st = cache[key]
+            elif b.name == FINE:
+                key = (FINE, tuple(b.nbt["Parts"]), b.nbt["Material"]["Name"])
+                if key not in cache:
+                    tex = _material_texture(assets, mc, key[2])
+                    cache[key] = standin({"t": tex, "particle": tex}, _obj_polys(fine_faces(list(b.nbt["Parts"]))))
                 st = cache[key]
             elif b.name == TRACK:
                 st = track_state(b)

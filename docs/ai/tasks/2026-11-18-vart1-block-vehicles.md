@@ -65,6 +65,9 @@
 - v9（用户“炮塔嵌在车体里”）：去掉甲板板与挡泥板储物箱，车体顶一片平，炮塔整个露在上面。
 - v10（用户同意放大重做，“那你做吧”）：1 格 ≈ 0.45 m（**再次改比例**）。车体 15–17 格长、3 层高（顶离地 ≈ 1.5 m），首上装甲 3 格长缓坡；履带每侧 14 格（负重轮变小变密）；T-72B3 炮塔 5 宽 × 7 长 × 2 层独立圆顶（底下 2 px 座圈缝、侧面竖直 + 斜收），前缘 V 形楔块，炮塔前留一格平车顶再接首上装甲；125 mm 炮用 8 px 细梁。BMPT 武器站 3 × 6 方箱 + 双 30 mm（间距 1 格）+ 两侧上下两层导弹筒。方块数 430 / 417。
 - v11–v12（用户“首上太别扭”→“就是因为连续斜面才别扭”）：去掉悬空的挡泥板翘片 / 推土铲；车顶平铺到车头（前两格爆反砖），车鼻 = 短陡首上 45° + 往后收的下首 45°（侧面尖鼻），挡泥板列同样收鼻。
+- v13（用户 11-18 给 99A 类方块车参考图 2 张：“copycat 不够就自己做个类似的伪装方块，形状更细”——授权新增注册）：
+  - 新方块 `radaraddon:fine_shape`（精细伪装块）+ 方块实体 `radaraddon:fine_shape`：NBT `Material`（方块状态）、`Parts`（int 数组，每零件 7 个数 `[kind,x0,y0,z0,x1,y1,z1]`，0..16 px；kind 0 长方体、1..12 沿 x/y/z 拉伸的直角三角楔、去掉 4 角之一，任意角度斜面），≤ 64 零件。类：`art/FineShapeParts`（纯几何）、`FineShapeBlock`（碰撞 = 零件外包盒并、`dynamicShape`、手持完整方块右键换材质）、`FineShapeBlockEntity`、`FineShapeSnapshot`、`client/FineShapeModel`（IDynamicBakedModel，按材质各面贴图烘焙、按快照缓存）；`ClientSetup.onModifyBaking` 包模型。不改已有 ID / NBT / 通道。
+  - 车：炮管 8 px 热护套 + 抽烟器 + 防盾；炮塔俯视 45° V 形楔块、两侧内倾、后角俯视倒角、圆顶顶面；侧裙 3 px 薄板 + 下沿倒角，B3 爆反 5 px 盒前后留缝；BMPT 双 30 mm 同格两管。脚本 `fpart()`（车体局部 px → 方块内，含 r 轴镜像）+ `fine_faces()`（与 Java 同算法，预览用）。
 - 预览：copycat 按 `copycat_shapes` 真斜面画（OBJ）；履带 = 方块静态模型 + `geo/track_heavy.geo.json` 的负重轮 / 诱导轮 / 主动轮 / 履带板静止姿态。
 - 文件：`structures/vehicle_art/mbt_t72b3.nbt`（159 块，7×5×12）、`bmpt_terminator.nbt`（160 块）；预览 `docs/ai/previews/vart1/*-{iso,side}.png`。
 - 离线已验：`vehicle_art.py check` 10 项 PASS。未编译 / 未部署；运行待验同上（放置、座圈激活、耳轴组炮）。
