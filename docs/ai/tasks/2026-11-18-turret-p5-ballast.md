@@ -448,6 +448,22 @@
   - 对 `origin/integrate-20261014@d53af5da6` 试合并无冲突。
 - 整模组编译仍未做，合线前提不变。
 
+### 8.7 整合会话要求的补查（11-18）：增量 `c8c00ff82`（合进 `13f373f4e` 的 P5 头）..`836811bdc`，通过
+- **范围**：8 个文件，即 8.6 审过的 `6393bdc38`，加上 `836811bdc`（只改激活提示的两行文字）。整合会话转告用户 11-18 已同意 Q5，8.6 里请确认的那一条就此了结。
+- **空手不能收起后，原先靠空手收起的地方都还有出口**（逐个查了 `requestToggle`、`disassemble()`、`putBack` 的调用方）：
+  - 入库 / 蓝图：`BlueprintControlCraft` 走 `ring.disassemble()`，不经过点击，不受影响。
+  - 回正后落回：座圈自己 tick 里的 `putBack`（`TurretRingBlockEntity.java:936`），不受影响。
+  - 指令：`TurretCommands` 的 toggle 不经过点击，仍能收起。
+  - AI / 车组：P3T 的 `TurretGunPort`、`TurretGroundPort` 只读 `active()` / `stowing()`，从来不收起，不受影响。TAOV 地面车走自己的炮座，不经过座圈。
+  - 其他模组的假玩家：Create 机械手（`DeployerFakePlayer` 是 `ServerPlayer`）手持扳手仍能收起，空手只收到提示、什么都不改。自动化要收起，给机械手放扳手即可。
+  - 耳轴：在激活的炮塔里本来就拒绝点击（`in_turret`），不存在空手收炮的路径。
+  - 提示文字：`how` 和 `activated` 已改为"收起要用扳手"。`reattached` 写"右键激活"，激活仍可空手，是对的。仓库里没有 ponder、指南或教程提到座圈空手收起。
+- **语言文件**：en_us 2925 键、zh_cn 2987 键，用 `object_pairs_hook` 逐键数过，**无重复**；`turret_ring.stow_wrench` 两边都有。
+- **复跑**（`836811bdc`）：纯测试 94 过 0 败，变异 39/39。
+- **试合并**：对最新整合线 `origin/integrate-20261014@f50e43084` 无冲突。
+- **容器日志**（第 38 轮 163/0）里的两条 Q5：空手点激活的座圈不收起、扳手点才收起，都通过。
+- 整模组编译仍未做（整合线构建时验）。不涉及部署。
+
 ## 9 改卡对照（执行会话，11-18，第 2 版）
 | 审查项 | 改在哪 | 怎么改的 |
 |---|---|---|
