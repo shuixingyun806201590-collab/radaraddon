@@ -163,3 +163,60 @@
 - 旧放置的 `cannon_scope` 方块（`CannonScopeBlock`）只关掉进镜，不迁移成挂件；要不要自动迁移另行再定。
 
 ## 8 审查结论（审查者填，写明实际模型）
+- 审查者：Opus 5.5 审卡会话（11-18，整合会话指派）。**独立性说明**：这张卡的草稿是我写的，按 ROSTER 的流程，任务卡最好由 Fable 审。我这次只按 REVIEW 逐条核对基线事实和用户拍板，不替自己的设计背书；整合会话认为需要时，可以请 Fable 抽查 §3。
+- 交付物：`card/crew-p3s-scope@23cc253e1`，基线 `integrate-20261014@09904ea42` 确实在整合线上，且含 P3 合并 `172001867`；本分支只改了卡。
+- **结论：修后可开工。** 1 高、2 中、2 低，都只需改卡。执行者（CREW）改完，我复看差异一次即可开工。
+
+### 8.1 核对一：§2 代码引用（对着 `09904ea42` 逐条 grep）
+- 对得上：
+  - `CannonScopeItem.useOn` → `install`（L54）；
+  - 存档键 `Scopes / Pos / Side`（`CannonScopeAttachments` L422-438）；
+  - `has / peek / allClient / syncAllTo / eyeWorldOnPoce / EYE_FORWARD`（L179 / 185 / 245 / 280 / 107 / 56）；
+  - `CannonScopeBlock.use`（L73）；
+  - `ModernCannonScopeBind.TAG`（L18）；
+  - 方块实体键 `MountX / CamFwd / Rcws`（L109-115）；
+  - `enterAt`（L118）；
+  - `CannonScopeOptics.render`（L32）；
+  - `ScopeTaovBridgeInner.applySteer / tryFire`（L55 / L104，注释原文在 L102）；
+  - 登出释放（`ServerEvents` L66-72）；
+  - `GroundGunBackend.sightLocal`（L222-231）；
+  - `CrewNetwork` 协议 `"2"`；
+  - `CameraOwnership`（L28 / 47 / 56）；
+  - `CannonScopeInteract.tryEnter`（L255）。
+- 有偏差的：
+  - `CannonScopeClientController` 的 `setCameraEntity` 实际在 L346 / L440（卡写的是 L337-347 / L439），差一两行；
+  - §2 标题还写着旧基线 `7fbac5b7 + 5d4f5909e`；
+  - **“车组侧”第 2 条已经过时**，见 8.3。
+
+### 8.2 核对二：用户 11-18 的拍板是否都落实
+| 拍板 | 卡上位置 | 状态 |
+|---|---|---|
+| S1 炮镜改为车组专用，单独进镜在服务端拒绝 | §1.1、§3.0、§3.1 共享文件、§4.2 S1 | 已落实 |
+| S2 保留 WASD 手动转炮，V 切换 | §1.3、§3.0、§3.1 `steer`、§4.2 S2 | 已落实 |
+| 确认一：手动转炮时 WASD 不开车 | §3.0 “用户 11-18 已确认”、§4.2（车辆输入为 0） | 已落实 |
+| S3 只做 T0，现代炮镜以后整体重做 | 卡头“范围”、“不许碰”、§3.3 | 已落实 |
+| S4 一个炮手一具炮镜、一门炮 | §1.4、§3.0 | 已落实 |
+| S4 并列机枪 | §3.3 放到下一张卡 CREW-P3C | 用户只说“炮手操纵一门炮和并列机枪”，没说本卡就做。拆到 P3C 是我写卡时定的，用户看过没有异议；**整合会话转告用户一句即可，不阻塞** |
+| 确认二：不在 VS 船上的固定炮位不能再用 T0 炮镜 | §3.0、§7 | 已落实 |
+
+### 8.3 核对三：P3 的 `tryFire` 漏洞
+- **P3 里已经修好**：`GroundGunBackend.scopeHeld`（基线 L210-213）用 `CannonScopeOccupancy.occupant` 每刻现查，只要有人占用这门炮座的炮镜就算 HAND，不再只认 TAOV 认领。`tryFire` 本身没改（单独占用的人仍能开火，但车组会让位），这是单写者的正确做法。P3S 实施 S1 之后，单独进镜的入口也关掉了。
+- 因此卡上要改两处（见 H1、M1）。
+
+### 8.4 问题
+**高**
+- **H1 车组占用炮镜会把自己判成“亲手”，结果自己锁死。** §3.1 的设计是进 GUN 时 `holdScope` → `CannonScopeOccupancy.tryOccupy(车组玩家)`。可是 P3 已合线的 `scopeHeld`（L212-213）对**任何**占用者都返回 HAND。车组一占用，下一刻 owner 就变成 HAND → 状态 HAND_OWNED → 车组 release → `releaseScope` → 再下一刻 FREE → 又进 GUN → 又占用……来回闪烁，视角每两刻就被关一次。§3.1 里“有人占着且不是车组 → HAND”这句话只写了要求，没写怎么判断“是车组”。修法写死在卡上（二选一）：
+  - (a) 后端按船号记下车组占用者的 UUID，`scopeHeld` 在 `occupant` 等于它时不算 HAND；
+  - (b) 车组不经 `CannonScopeOccupancy` 占用，S1 之后已经没有单独进镜的入口，`holdScope` 只用来防旧档残留的占用。若选 (b)，§3.1 的 `holdScope / releaseScope` 和 §4 里与之相关的验收要一并申请修改。
+  - 推荐 (a)。并在 §4.1 加一条纯测试：车组自己占用时 owner 仍为 FREE / 车组；别人占用时为 HAND。再加一条变异（去掉例外），要被杀。
+
+**中**
+- **M1 §2 和 §3.1 有过时内容。** §2“车组侧”第 2 条还写着“`owner` 只认 `claimForPlayer`、漏洞……”，P3 合线时已修（8.3）。§3.1 的 `CrewGun` 第 3 点“owner 判定加上 P3 审查 R1-M5”也已在 P3 里做完。这两处改成“已在 P3 修（`scopeHeld` L210-213），本卡只加车组自身占用的例外（H1）”；§2 标题改为 `09904ea42` 复核。
+- **M2 和 TURRET 新炮塔的关系没写。** 整合线已合入 TURRET-P1 / P2b（`turret/*`）。PL-023 计划在 P3 把它注册成新的 `CrewGunBackend`，AI 坦克也改用新座圈。T0 炮镜只能挂在 CBC `cannon_mount` 上（`CannonScopeItem.useOn` → 按炮座 BlockPos 索引），新炮塔上挂不了。本卡的 `optics` 已经放在后端接口里，方向是对的，但 §3.3 / §7 要写明两点：
+  - “T0 炮镜挂到新炮塔耳轴上”不在本卡，留给 TURRET-P3（新后端实现 `optics` 即可）；
+  - 用户若很快全面换成新炮塔，本卡只对 CBC 炮座有效。
+  - 这一点请整合会话在派单前让用户知道。
+
+**低**
+- **L1** 改正 8.1 的两处行号偏差。
+- **L2** §4.2 的“S1 没有发 `EnterCannonScopePacket`”要写清怎么证明：客户端包日志计数，或在服务端 `tryEnter` 打拒绝日志。
