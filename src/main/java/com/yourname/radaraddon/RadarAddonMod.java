@@ -2354,9 +2354,7 @@ public class RadarAddonMod {
    public static final RegistryObject<CreativeModeTab> RADAR_ADDON_TAB = CREATIVE_MODE_TABS.register(
       "radaraddon_tab", RadarAddonCreativeTabs::all
    );
-   public static final RegistryObject<CreativeModeTab> BREAD_DECO_TAB = CREATIVE_MODE_TABS.register(
-      "bread_deco", com.yourname.radaraddon.bread.deco.BreadDecoBlocks::tab
-   );
+   // CTAB-1: bread_deco / fleet_missiles / heavy_bombs tabs folded into RADAR_ADDON_TAB (sub-category buttons).
 
    public RadarAddonMod() {
       com.yourname.radaraddon.campaign.CampaignNetwork.init();
@@ -2415,6 +2413,11 @@ public class RadarAddonMod {
          net.minecraftforge.fml.config.ModConfig.Type.COMMON,
          com.yourname.radaraddon.vs2.VsAheadConfig.SPEC,
          com.yourname.radaraddon.vs2.VsAheadConfig.FILE);
+      // PL-024 A: looking after Distant Horizons on a dedicated server (config/radaraddon-dh.toml).
+      net.minecraftforge.fml.ModLoadingContext.get().registerConfig(
+         net.minecraftforge.fml.config.ModConfig.Type.COMMON,
+         com.yourname.radaraddon.dh.DhConfig.SPEC,
+         com.yourname.radaraddon.dh.DhConfig.FILE);
       // PL-014 D3: per-world server switches for tactical radio / Milu support (serverconfig/radaraddon-radio-server.toml).
       net.minecraftforge.fml.ModLoadingContext.get().registerConfig(
          net.minecraftforge.fml.config.ModConfig.Type.SERVER,

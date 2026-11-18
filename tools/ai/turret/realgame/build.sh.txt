@@ -35,7 +35,7 @@ PY
 cp $HERE/VsPhysics.java.txt $P/vs2/VsPhysics.java
 mkdir -p $P/destruction && cp $HERE/WeaponDestruction.java.txt $P/destruction/WeaponDestruction.java
 cp $LIMB/CraneRigRenderer.java.txt $P/client/CraneRigRenderer.java
-for n in TurretClientSetup TurretGameTest TestLiveBlock TestLiveBlockEntity TestOwnRound; do cp $HERE/$n.java.txt $P/selftest/$n.java; done
+for n in TurretClientSetup TurretGameTest TurretBallastGameTest TurretBallastScenes TestLiveBlock TestLiveBlockEntity TestOwnRound; do cp $HERE/$n.java.txt $P/selftest/$n.java; done
 # CraneRigSpike: the real Params class and warnOnce, without its command / ticking (as the limb self-test)
 python3 - "$J/crane/rig/CraneRigSpike.java" "$P/crane/rig/CraneRigSpike.java" <<'PY'
 import sys
@@ -70,6 +70,7 @@ REAL="$J/turret/*.java $J/mixin/cbc/MixinAbstractCannonProjectileTurretBlocks.ja
  $J/crane/rig/CraneRigMath.java $J/crane/rig/CraneRigLayout.java $J/crane/CraneHoistMath.java $J/crane/TelescopicBoomMath.java
  $J/client/CranePartRenderer.java $J/client/FlwLightVolumeMove.java $J/client/FlwLightVolumeFlat.java $J/destruction/DestructionBreaker.java
  $J/client/TurretTrunnionClient.java $J/client/TurretTrunnionRenderer.java
+ $J/vs2/VsTurretLoadInducer.java
  $J/ai/ground/gun/GroundTurretPort.java $J/ai/ground/gun/GroundGunLoader.java $J/ai/ground/gun/GroundGunFrame.java"
 export JAVA_TOOL_OPTIONS= _JAVA_OPTIONS=
 # org.jetbrains.annotations.Nullable (compile only; source retention is enough for javac)

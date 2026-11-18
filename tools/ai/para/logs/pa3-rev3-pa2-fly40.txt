@@ -1,0 +1,78 @@
+# excerpt: [PA3] driver lines (state lines every 40 t, 1 in 8 kept; EXIT+k traces of #1/#2 and any on a deck or dragged), [jump] production lines, exceptions; cut at 260
+java.lang.IllegalStateException: Failed to open OpenAL device
+	at com.mojang.blaze3d.audio.Library.m_193472_(Library.java:283) ~[client-1.20.1-20230612.114412-srg.jar%23154!/:?]
+	at com.mojang.blaze3d.audio.Library.m_231084_(Library.java:153) ~[client-1.20.1-20230612.114412-srg.jar%23154!/:?]
+	at net.minecraft.client.sounds.SoundEngine.m_120323_(SoundEngine.java:104) ~[client-1.20.1-20230612.114412-srg.jar%23154!/:?]
+	at net.minecraft.client.sounds.SoundEngine.m_120239_(SoundEngine.java:96) ~[client-1.20.1-20230612.114412-srg.jar%23154!/:?]
+	at net.minecraft.client.sounds.SoundManager.m_5787_(SoundManager.java:125) ~[client-1.20.1-20230612.114412-srg.jar%23154!/:?]
+	at net.minecraft.client.sounds.SoundManager.m_5787_(SoundManager.java:40) ~[client-1.20.1-20230612.114412-srg.jar%23154!/:?]
+	at net.minecraft.server.packs.resources.SimplePreparableReloadListener.m_10789_(SimplePreparableReloadListener.java:13) ~[client-1.20.1-20230612.114412-srg.jar%23154!/:?]
+	at java.util.concurrent.CompletableFuture$UniAccept.tryFire(CompletableFuture.java:718) ~[?:?]
+	at java.util.concurrent.CompletableFuture$Completion.run(CompletableFuture.java:482) ~[?:?]
+	at net.minecraft.server.packs.resources.SimpleReloadInstance.m_143940_(SimpleReloadInstance.java:69) ~[client-1.20.1-20230612.114412-srg.jar%23154!/:?]
+	at net.minecraft.util.thread.BlockableEventLoop.m_6367_(BlockableEventLoop.java:156) ~[client-1.20.1-20230612.114412-srg.jar%23154!/:?]
+	at net.minecraft.util.thread.ReentrantBlockableEventLoop.m_6367_(ReentrantBlockableEventLoop.java:23) ~[client-1.20.1-20230612.114412-srg.jar%23154!/:?]
+	at net.minecraft.util.thread.BlockableEventLoop.m_7245_(BlockableEventLoop.java:130) ~[client-1.20.1-20230612.114412-srg.jar%23154!/:?]
+	at net.minecraft.util.thread.BlockableEventLoop.m_18699_(BlockableEventLoop.java:115) ~[client-1.20.1-20230612.114412-srg.jar%23154!/:?]
+	at net.minecraft.client.Minecraft.m_91383_(Minecraft.java:1106) ~[client-1.20.1-20230612.114412-srg.jar%23154!/:?]
+	at net.minecraft.client.Minecraft.m_91374_(Minecraft.java:718) ~[client-1.20.1-20230612.114412-srg.jar%23154!/:?]
+	at net.minecraft.client.main.Main.main(Main.java:218) ~[client-1.20.1-20230612.114412-srg.jar%23154!/:?]
+	at jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103) ~[?:?]
+	at java.lang.reflect.Method.invoke(Method.java:580) ~[?:?]
+	at net.minecraftforge.fml.loading.targets.CommonLaunchHandler.runTarget(CommonLaunchHandler.java:111) ~[fmlloader-1.20.1-47.2.0.jar:?]
+	at net.minecraftforge.fml.loading.targets.CommonLaunchHandler.clientService(CommonLaunchHandler.java:99) ~[fmlloader-1.20.1-47.2.0.jar:?]
+	at net.minecraftforge.fml.loading.targets.CommonClientLaunchHandler.lambda$makeService$0(CommonClientLaunchHandler.java:25) ~[fmlloader-1.20.1-47.2.0.jar:?]
+	at cpw.mods.modlauncher.LaunchServiceHandlerDecorator.launch(LaunchServiceHandlerDecorator.java:30) ~[modlauncher-10.0.9.jar:?]
+	at cpw.mods.modlauncher.LaunchServiceHandler.launch(LaunchServiceHandler.java:53) ~[modlauncher-10.0.9.jar:?]
+	at cpw.mods.modlauncher.LaunchServiceHandler.launch(LaunchServiceHandler.java:71) ~[modlauncher-10.0.9.jar:?]
+	at cpw.mods.modlauncher.Launcher.run(Launcher.java:108) ~[modlauncher-10.0.9.jar:?]
+	at cpw.mods.modlauncher.Launcher.main(Launcher.java:78) ~[modlauncher-10.0.9.jar:?]
+	at cpw.mods.modlauncher.BootstrapLaunchConsumer.accept(BootstrapLaunchConsumer.java:26) ~[modlauncher-10.0.9.jar:?]
+	at cpw.mods.modlauncher.BootstrapLaunchConsumer.accept(BootstrapLaunchConsumer.java:23) ~[modlauncher-10.0.9.jar:?]
+	at cpw.mods.bootstraplauncher.BootstrapLauncher.main(BootstrapLauncher.java:141) ~[bootstraplauncher-1.1.2.jar:?]
+10:20:33.918 [PARA] [jump] ship 3 plan: door entry(17,1,3 out 1,0) cable -28669936, 3, 12290051 (2.7) stick 6 (unreachable 0) last walk 4.7 s, zone (-751, 3) r 48 eta 28.2 s aft 1,0
+10:20:39.494 [PARA] [jump] ship 3 plan: door entry(17,1,3 out 1,0) cable -28669936, 3, 12290051 (2.7) stick 6 (unreachable 0) last walk 4.7 s, zone (-751, 3) r 48 eta 12.5 s aft 1,0
+10:20:40.293 [PARA] [jump] ship 3 tells para.radaraddon.jump.red [6, 12]
+10:20:40.294 [PARA] [jump] ship 3 tells para.radaraddon.jump.only_k [3, 6]
+10:20:40.294 [PARA] [jump] ship 3 RED: eta 11.7 s lead 11.7 s sill 56.7 over ground, 3 of 6 inside the zone, speed 40.0 m/s
+10:20:40.335 [PARA] [jump] 85e71f5e-ddea-494b-aebd-1e94940f8df6 up for the door (1/6): out phase 2 step 0/9 -> (10,1,2) along 0.00 q0
+10:20:40.360 [PARA] [jump] ship 3 conserve RED: dead 0 (of them not loaded 0) + carrier 1 + seated 5 + gathering 0 + jumped 0 + air 0 + ground 0 = 6 of 6
+10:20:40.851 [PARA] [jump] 49dbef1a-7181-4481-a628-1231e001e5d6 up for the door (2/6): out phase 2 step 0/10 -> (9,1,2) along 0.00 q0
+10:20:40.874 [PARA] [jump] ship 3 conserve RED: dead 0 (of them not loaded 0) + carrier 2 + seated 4 + gathering 0 + jumped 0 + air 0 + ground 0 = 6 of 6
+10:20:41.314 [PARA] [jump] 39bf7b43-8d23-4a58-ac76-57c48e10e2f3 up for the door (3/6): out phase 2 step 0/11 -> (8,1,2) along 0.00 q0
+10:20:41.346 [PARA] [jump] ship 3 conserve RED: dead 0 (of them not loaded 0) + carrier 3 + seated 3 + gathering 0 + jumped 0 + air 0 + ground 0 = 6 of 6
+10:20:41.802 [PARA] [jump] b0a231e7-2e8a-4374-87cd-2e246660434e up for the door (4/6): out phase 2 step 0/12 -> (7,1,2) along 0.00 q0
+10:20:41.842 [PARA] [jump] ship 3 conserve RED: dead 0 (of them not loaded 0) + carrier 4 + seated 2 + gathering 0 + jumped 0 + air 0 + ground 0 = 6 of 6
+10:20:42.312 [PARA] [jump] 47138637-0d4e-4630-a31d-3d7e11b5b4cc up for the door (5/6): out phase 2 step 0/13 -> (6,1,2) along 0.00 q0
+10:20:42.345 [PARA] [jump] ship 3 conserve RED: dead 0 (of them not loaded 0) + carrier 5 + seated 1 + gathering 0 + jumped 0 + air 0 + ground 0 = 6 of 6
+10:20:42.782 [PARA] [jump] 7668357f-0273-47fc-8b96-05c1aca3f5a0 up for the door (6/6): out phase 2 step 0/14 -> (5,1,2) along 0.00 q0
+10:20:42.923 [PARA] [jump] ship 3 conserve RED: dead 0 (of them not loaded 0) + carrier 6 + seated 0 + gathering 0 + jumped 0 + air 0 + ground 0 = 6 of 6
+10:20:53.158 [PARA] [jump] ship 3 tells para.radaraddon.jump.green []
+10:20:53.165 [PARA] [jump] ship 3 GREEN: GREEN ship 3 stick 6 up 6 jumped 0 back 0 lost 0 wait 0
+10:20:53.473 [PARA] [jump] 85e71f5e-ddea-494b-aebd-1e94940f8df6 out of the door (1/6): hooked at sill (-28669934.50, 0.00, 12290051.50), put at (-703.04, -3.47, 3.50), sill 56.5 over ground, plane 40.0 m/s
+10:20:53.882 [PARA] [jump] ship 3 conserve GREEN: dead 0 (of them not loaded 0) + carrier 5 + seated 0 + gathering 1 + jumped 0 + air 0 + ground 0 = 6 of 6
+10:20:54.442 [PARA] [jump] 49dbef1a-7181-4481-a628-1231e001e5d6 out of the door (2/6): hooked at sill (-28669934.50, 0.00, 12290051.50), put at (-741.70, -3.47, 3.50), sill 56.5 over ground, plane 40.0 m/s
+10:20:54.874 [PARA] [jump] ship 3 conserve GREEN: dead 0 (of them not loaded 0) + carrier 4 + seated 0 + gathering 2 + jumped 0 + air 0 + ground 0 = 6 of 6
+10:20:55.441 [PARA] [jump] 39bf7b43-8d23-4a58-ac76-57c48e10e2f3 out of the door (3/6): hooked at sill (-28669934.50, 0.00, 12290051.50), put at (-778.37, -3.47, 3.50), sill 56.5 over ground, plane 40.0 m/s
+10:20:55.833 [PARA] [jump] ship 3 conserve GREEN: dead 0 (of them not loaded 0) + carrier 3 + seated 0 + gathering 3 + jumped 0 + air 0 + ground 0 = 6 of 6
+10:20:56.467 [PARA] [jump] b0a231e7-2e8a-4374-87cd-2e246660434e out of the door (4/6): hooked at sill (-28669934.50, 0.00, 12290051.50), put at (-816.37, -3.48, 3.50), sill 56.5 over ground, plane 40.0 m/s
+10:20:56.875 [PARA] [jump] ship 3 conserve GREEN: dead 0 (of them not loaded 0) + carrier 2 + seated 0 + gathering 4 + jumped 0 + air 0 + ground 0 = 6 of 6
+10:20:57.439 [PARA] [jump] 47138637-0d4e-4630-a31d-3d7e11b5b4cc out of the door (5/6): hooked at sill (-28669934.50, 0.00, 12290051.50), put at (-854.37, -3.48, 3.50), sill 56.5 over ground, plane 40.0 m/s
+10:20:57.836 [PARA] [jump] ship 3 conserve GREEN: dead 0 (of them not loaded 0) + carrier 1 + seated 0 + gathering 5 + jumped 0 + air 0 + ground 0 = 6 of 6
+10:20:57.887 [PARA] [jump] 85e71f5e-ddea-494b-aebd-1e94940f8df6 landed at (-721.5, -59.7, 3.5), hurt 0.0, 20 hp
+10:20:57.887 [PARA] [jump] 85e71f5e-ddea-494b-aebd-1e94940f8df6 down at (-721.5, -59.7, 3.5) - flat ground (gather 1)
+10:20:57.887 [PARA] [jump] gather 1: rally point (-721.5, -59.7, 3.5) where 85e71f5e-ddea-494b-aebd-1e94940f8df6 came down; 6 slots for 5 members so far
+10:20:58.477 [PARA] [jump] 7668357f-0273-47fc-8b96-05c1aca3f5a0 out of the door (6/6): hooked at sill (-28669934.50, 0.00, 12290051.50), put at (-890.37, -3.48, 3.50), sill 56.5 over ground, plane 40.0 m/s
+10:20:58.523 [PARA] [jump] ship 3 tells para.radaraddon.jump.done [6, 6]
+10:20:58.524 [PARA] [jump] ship 3 conserve GREEN: dead 0 (of them not loaded 0) + carrier 0 + seated 0 + gathering 6 + jumped 0 + air 0 + ground 0 = 6 of 6
+10:20:58.524 [PARA] [jump] ship 3 DONE (all out): GREEN ship 3 stick 6 up 6 jumped 6 back 0 lost 0 wait 0
+10:20:58.888 [PARA] [jump] 49dbef1a-7181-4481-a628-1231e001e5d6 landed at (-760.2, -59.7, 3.5), hurt 0.0, 20 hp
+10:20:58.888 [PARA] [jump] 49dbef1a-7181-4481-a628-1231e001e5d6 down at (-760.2, -59.7, 3.5) - flat ground (gather 1)
+10:20:59.898 [PARA] [jump] 39bf7b43-8d23-4a58-ac76-57c48e10e2f3 landed at (-796.9, -59.7, 3.5), hurt 0.0, 20 hp
+10:20:59.898 [PARA] [jump] 39bf7b43-8d23-4a58-ac76-57c48e10e2f3 down at (-796.9, -59.7, 3.5) - flat ground (gather 1)
+10:21:00.892 [PARA] [jump] b0a231e7-2e8a-4374-87cd-2e246660434e landed at (-834.9, -59.7, 3.5), hurt 0.0, 20 hp
+10:21:00.892 [PARA] [jump] b0a231e7-2e8a-4374-87cd-2e246660434e down at (-834.9, -59.7, 3.5) - flat ground (gather 1)
+10:21:01.891 [PARA] [jump] 47138637-0d4e-4630-a31d-3d7e11b5b4cc landed at (-872.9, -59.7, 3.5), hurt 0.0, 20 hp
+10:21:01.891 [PARA] [jump] 47138637-0d4e-4630-a31d-3d7e11b5b4cc down at (-872.9, -59.7, 3.5) - flat ground (gather 1)
+10:21:02.905 [PARA] [jump] 7668357f-0273-47fc-8b96-05c1aca3f5a0 landed at (-908.7, -59.7, 3.5), hurt 0.0, 20 hp
+10:21:02.905 [PARA] [jump] 7668357f-0273-47fc-8b96-05c1aca3f5a0 down at (-908.7, -59.7, 3.5) - flat ground (gather 1)

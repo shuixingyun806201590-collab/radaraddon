@@ -8,7 +8,6 @@ import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
-import net.minecraftforge.event.BuildCreativeModeTabContentsEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.ForgeRegistries;
@@ -32,10 +31,5 @@ public final class NordenSightRegistry {
         BLOCKS.register(bus);
         ITEMS.register(bus);
         BES.register(bus);
-        bus.addListener(NordenSightRegistry::tabs);
-    }
-
-    static void tabs(BuildCreativeModeTabContentsEvent e) {
-        if (e.getTabKey().equals(HeavyBombRegistry.TAB.getKey())) e.accept(SIGHT_ITEM.get());
     }
 }
