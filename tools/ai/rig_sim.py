@@ -18,7 +18,21 @@ import math
 
 import numpy as np
 
-SPEED = {'run': [0.22], 'walklow': [0.15], 'strafel': [0.16, 0.25], 'strafer': [0.16, 0.25]}
+# SOLDIER-ANIM2 (card r8, review M4): measured in battle2 with the rig - run steady p99 0.23 (median 0.19), strafe p95 0.32,
+# walk low 0.15; the rated speed of each loop is the last of its list
+SPEED = {'run': [0.19, 0.23], 'walklow': [0.15], 'strafel': [0.16, 0.32], 'strafer': [0.16, 0.32]}
+SLEW_LIMIT, CURVE_LIMIT, SLEW_DONE, SLEW_TICKS = 30.0, 32.0, 0.5, 10.0
+# SoldierRigPlan.SWITCH_PHASE: the phase added when the gait switches between forward and sideways loops (review r8 S2)
+SWITCH_PHASE = {'side': 0.625, 'forward': 0.75, 'reverse': 0.0}   # SoldierRigPlan.SWITCH_SIDE / SWITCH_FORWARD
+DRAG = 0.6 * 0.91   # vanilla: ground friction x air drag, the speed kept per tick
+
+
+def switch_class(frm, to):
+    """Which phase shift a loop -> loop switch takes: forward <-> sideways, run <-> walk low, left <-> right."""
+    side = ('strafel', 'strafer')
+    if (frm in side) != (to in side):
+        return 'side'
+    return 'reverse' if frm in side else 'forward'
 STRIDE = {'run': 1.2, 'walklow': 0.8, 'strafel': 0.64, 'strafer': 0.64}
 LOOPS = ('run', 'walklow', 'strafel', 'strafer')
 STATIC_LOWER = ('stand', 'crouch')
@@ -29,6 +43,11 @@ LIMIT, LIMIT_CURVE = 30.0, 32.0
 MOUNT_PEAK, MOUNT_PEAK_T, MOUNT_END, LEAN_IN = 1.08, 5.0, 7.0, 3.0
 DT = 0.25
 EVENT_LIMIT = {'start': 0.6, 'stop': 0.5, 'switch': 0.9, 'other': 0.2}
+
+
+def start_limit(turn):
+    """Card r8: a start whose legs turn more than 55 degrees: min(0.9, 0.6 + 0.35 * rad(turn - 55))."""
+    return EVENT_LIMIT['start'] if turn <= 55 else min(0.9, 0.6 + 0.35 * math.radians(turn - 55))
 
 
 # ---------------- clip values (SamNode.sampleSoldier) ----------------
@@ -127,6 +146,72 @@ def mix(frm, cur, w, mask):
     return out
 
 
+# ---------------- SoldierRig.slew (card r8) ----------------
+
+def quat(rest, v):
+    x, y, z = (math.radians(rest[i] + v[i]) / 2 for i in range(3))
+    cx, sx, cy, sy, cz, sz = math.cos(x), math.sin(x), math.cos(y), math.sin(y), math.cos(z), math.sin(z)
+    return np.array([cz * cy * cx + sz * sy * sx, cz * cy * sx - sz * sy * cx, cz * sy * cx + sz * cy * sx, sz * cy * cx - cz * sy * sx])
+
+
+def slerp(a, b, t):
+    d = float(a @ b)
+    if d < 0:
+        b, d = -b, -d
+    if d > 0.9995:
+        r = (1 - t) * a + t * b
+    else:
+        th = math.acos(d)
+        r = (math.sin((1 - t) * th) * a + math.sin(t * th) * b) / math.sin(th)
+    return r / np.linalg.norm(r)
+
+
+def euler_near(q, rest, near):
+    w, x, y, z = q
+    r20, r21, r22 = 2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)
+    r10, r00, r01, r11 = 2 * (x * y + w * z), 1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 1 - 2 * (x * x + z * z)
+    ay = math.asin(max(-1, min(1, -r20)))
+    ref = [rest[i] + near[i] for i in range(3)]
+    if abs(math.cos(ay)) < 1e-6:
+        az = math.radians(ref[2])
+        ax = az + math.atan2(r01, r11) if ay > 0 else -az + math.atan2(-r01, r11)
+    else:
+        ax, az = math.atan2(r21, r22), math.atan2(r10, r00)
+    s1 = [math.degrees(ax), math.degrees(ay), math.degrees(az)]
+    s2 = [s1[0] + 180, 180 - s1[1], s1[2] + 180]
+    s1 = [ref[k] + wrap(s1[k] - ref[k]) for k in range(3)]
+    s2 = [ref[k] + wrap(s2[k] - ref[k]) for k in range(3)]
+    e = s1 if sum(abs(s1[k] - ref[k]) for k in range(3)) <= sum(abs(s2[k] - ref[k]) for k in range(3)) else s2
+    return [e[k] - rest[k] for k in range(3)]
+
+
+def slew(last, out, ref_now, ref_prev, mask, rests, dt, max_add):
+    """SoldierRig.slew: out limited in place; returns the largest turn left to the target."""
+    left = 0.0
+    for i in range(len(mask)):
+        if not mask[i]:
+            continue
+        allowed = angle(rot(rests[i], ref_prev[i, 3:6]), rot(rests[i], ref_now[i, 3:6])) + max_add * max(0.0, dt)
+        act = angle(rot(rests[i], last[i, 3:6]), rot(rests[i], out[i, 3:6]))
+        if act > allowed + 1e-4:
+            want = out[i].copy()
+            qa, qb = quat(rests[i], last[i, 3:6]), quat(rests[i], want[3:6])
+            f, ok = allowed / act, False
+            for _ in range(12):
+                e = euler_near(slerp(qa, qb, f), rests[i], want[3:6])
+                out[i, 0:3] = last[i, 0:3] + (want[0:3] - last[i, 0:3]) * f
+                out[i, 3:6] = e
+                out[i, 6:9] = last[i, 6:9] + (want[6:9] - last[i, 6:9]) * f
+                if angle(rot(rests[i], last[i, 3:6]), rot(rests[i], out[i, 3:6])) <= allowed + 1e-3:
+                    ok = True
+                    break
+                f *= 0.5
+            if not ok:
+                out[i] = last[i]
+        left = max(left, angle(rot(rests[i], out[i, 3:6]), rot(rests[i], ref_now[i, 3:6])))
+    return left
+
+
 def approach(cur, target, dt, max_per_tick=30.0, tau=0.5):
     diff = wrap(target - cur)
     step = diff * (1 - math.exp(-dt / tau))
@@ -221,6 +306,61 @@ def peak_added(clips, rests, mask, frm, to, t0, speed, T, curve):
     return worst
 
 
+def slewed_blend(clips, rests, mask, snap, to, tick_of, T, curve, limit):
+    """The renderer's blend with the slew limit (card r8): (largest added angular speed, ticks it took, ended by the time limit)."""
+    span = MOUNT_END if curve == 'mount' else LEAN_IN if curve == 'outquad' else T
+    last, ref_prev = snap.copy(), values(clips[to]['nodes'], tick_of(0.0))
+    worst, t = 0.0, 0.0
+    while True:
+        cur = values(clips[to]['nodes'], tick_of(t))
+        w = ease_mount(t) if curve == 'mount' else out_quad(t) if curve == 'outquad' else smooth(t / T)
+        drawn = mix(snap, cur, w, mask)
+        left = slew(last, drawn, cur, ref_prev, mask, rests, DT if t > 0 else 0.0, limit)
+        if t > 0:
+            for i in range(len(rests)):
+                if mask[i]:
+                    wd = angle(rot(rests[i], last[i, 3:6]), rot(rests[i], drawn[i, 3:6])) / DT
+                    wr = angle(rot(rests[i], ref_prev[i, 3:6]), rot(rests[i], cur[i, 3:6])) / DT
+                    worst = max(worst, wd - wr)
+        if t >= span and left <= SLEW_DONE:
+            return worst, t, False
+        if t > max(span, T) + SLEW_TICKS:
+            return worst, t, True
+        last, ref_prev = drawn, cur
+        t += DT
+
+
+def chains(clips, rests, mask):
+    """Lower chains (review r8 M4): standing -> loop B for t1 ticks -> loop C, the second blend from the first's middle, the phase
+    carried (and shifted) as the renderer does; slewed. Largest added angular speed and blends ended by the time limit."""
+    worst, timeouts, n = 0.0, 0, 0
+    for a in STATIC_LOWER:
+        for b in LOOPS:
+            for c in LOOPS:
+                if b == c:
+                    continue
+                for t1 in (0.5, 1.0, 1.5):
+                    vb, vc = SPEED[b][-1], SPEED[c][-1]
+                    snap = values(clips[a]['nodes'], 0.0)
+                    Tb = blend_ticks(rests, mask, snap, values(clips[b]['nodes'], 0.0))
+                    rate_b = vb / STRIDE[b] * CYCLE_TICKS
+                    last, ref_prev, t = snap.copy(), values(clips[b]['nodes'], 0.0), 0.0
+                    while t < t1 - 1e-9:   # the first blend, slewed, for t1 ticks
+                        t += DT
+                        cur = values(clips[b]['nodes'], rate_b * t % CYCLE_TICKS)
+                        drawn = mix(snap, cur, smooth(t / Tb), mask)
+                        slew(last, drawn, cur, ref_prev, mask, rests, DT, SLEW_LIMIT)
+                        last, ref_prev = drawn, cur
+                    phase_b = rate_b * t1 / CYCLE_TICKS % 1.0
+                    shift = SWITCH_PHASE[switch_class(b, c)]
+                    start = (phase_b + shift) % 1.0 * CYCLE_TICKS
+                    rate_c = vc / STRIDE[c] * CYCLE_TICKS
+                    Tc = blend_ticks(rests, mask, last, values(clips[c]['nodes'], start))
+                    pk, _, out = slewed_blend(clips, rests, mask, last, c, lambda tt: (start + rate_c * tt) % CYCLE_TICKS, Tc, None, SLEW_LIMIT)
+                    worst, timeouts, n = max(worst, pk), timeouts + out, n + 1
+    return worst, timeouts, n
+
+
 def pairs(kind_has, layer):
     names = [c for c in (('stand', 'run', 'walklow', 'strafel', 'strafer', 'crouch') if layer == 'lower'
                          else ('hold', 'aim', 'reload', 'highready', 'signal', 'throw')) if kind_has(c)]
@@ -258,7 +398,28 @@ def transitions(kind, clips, rests, masks, kind_has):
                         need = max(need, use)
             if need:
                 table.append(f"{kind} {layer} {frm} {to} {need}")
-    print(f"  {kind}: transitions checked; {len(table)} pairs need a longer blend")
+    # with the slew limit (card r8): every pair at its final length, and the lower chains - added speed within the limit, no
+    # blend ended by the time limit
+    worst_s, outs = 0.0, 0
+    for layer in ('lower', 'upper'):
+        mask = masks[layer]
+        need = {(r.split()[2], r.split()[3]): int(r.split()[4]) for r in table if r.split()[1] == layer}
+        for frm, to in pairs(kind_has, layer):
+            curve = curve_of(layer, frm, to)
+            for t0 in source_ticks(frm):
+                for speed in SPEED.get(to, [None]):
+                    snap = values(clips[frm]['nodes'], t0)
+                    tick_of = (lambda pl: (lambda tt: pl(tt)))(player(clips, to, speed, 0.0, frm == 'aim'))
+                    T = max(blend_ticks(rests, mask, snap, values(clips[to]['nodes'], tick_of(0.0))), need.get((frm, to), 0))
+                    if to == 'signal':
+                        T = min(T, SIGNAL_MAX)
+                    pk, _, out = slewed_blend(clips, rests, mask, snap, to, tick_of, T, curve, LIMIT_CURVE if curve else LIMIT)
+                    worst_s, outs = max(worst_s, pk), outs + out
+    cw, cout, cn = chains(clips, rests, masks['lower']) if kind == 'rifle' else (0.0, 0, 0)
+    good = worst_s <= LIMIT_CURVE + 0.05 and cw <= LIMIT + 0.05 and outs == 0 and cout == 0
+    ok &= good
+    print(f"  {kind}: transitions checked; {len(table)} pairs need a longer blend; slewed: largest added {worst_s:.1f}, chains ({cn}) "
+          f"{cw:.1f}, ended by the time limit {outs + cout} {'ok' if good else 'FAIL'}")
     return ok, table
 
 
@@ -294,54 +455,80 @@ AXIS = {'run': np.array([0.0, 0.0, -1.0]), 'walklow': np.array([0.0, 0.0, -1.0])
         'strafer': np.array([1.0, 0.0, 0.0]), 'strafel': np.array([-1.0, 0.0, 0.0])}
 
 
-def event_slip(clips, rests, pivots, parents, idx, mask, frm, to, t0, speed, kind):
-    """Accumulated planted-foot slip over one lower transition (T1)."""
+def event_slip(clips, rests, pivots, parents, idx, mask, frm, to, t0, v_from, v_to, kind, leg0=0.0, shift=0.0):
+    """Accumulated planted-foot slip over one lower transition (card 4.4 / T1, r8): the body's velocity goes from the source's
+    (its axis at v_from; none standing) to the target's over the blend; the drawn pose blends and slews as the renderer does;
+    a start's legs turn back from leg0. Returns (slip, ticks the blend took)."""
     snap = values(clips[frm]['nodes'], t0)
-    vel = AXIS[to] * speed if to in LOOPS else np.zeros(3)
-    phase_tick = t0 if (to in LOOPS and frm in LOOPS) else 0.0
+    v0 = AXIS[frm] * v_from if frm in LOOPS else np.zeros(3)
+    v1 = AXIS[to] * v_to if to in LOOPS else np.zeros(3)
+    if to in LOOPS and frm in LOOPS:
+        phase_tick = (t0 + shift * CYCLE_TICKS) % CYCLE_TICKS
+    else:
+        phase_tick = 0.0
     first = values(clips[to]['nodes'], phase_tick)
     T = blend_ticks(rests, mask, snap, first)
-    leg = 55.0 if kind == 'start' else 0.0
+    leg = leg0
     body = np.zeros(3)
     acc = [0.0, 0.0]
     prev = None
+    last = snap.copy()
+    ref_prev = first
     t = 0.0
-    while t <= T + 1e-9:
+    while True:
         cur = values(clips[to]['nodes'], phase_tick)
         drawn = mix(snap, cur, smooth(t / T), mask)
+        left = slew(last, drawn, cur, ref_prev, mask, rests, DT if t > 0 else 0.0, SLEW_LIMIT)
         pts = [body + f for f in feet(rests, pivots, parents, idx, drawn, leg)]
         low = 0 if pts[0][1] <= pts[1][1] else 1
         planted = pts[low][1] <= 0.05
         if prev is not None and planted and prev[1] == low and prev[2]:
             acc[low] += float(np.hypot(*(pts[low] - prev[0][low])[[0, 2]]))
         prev = (pts, low, planted)
+        if t >= T and left <= SLEW_DONE or t > T + SLEW_TICKS:
+            break
+        last, ref_prev = drawn, cur
+        vel = v1 + (v0 - v1) * DRAG ** t   # vanilla's own inertia: the speed closes in on the new one by x0.546 a tick
         body = body + vel * DT
         if to in LOOPS:
-            phase_tick = (phase_tick + speed * DT / STRIDE[to] * CYCLE_TICKS) % CYCLE_TICKS
+            phase_tick = (phase_tick + float(np.linalg.norm(vel)) * DT / STRIDE[to] * CYCLE_TICKS) % CYCLE_TICKS
         if kind == 'start':
             leg = approach(leg, 0.0, DT)
         t += DT
-    return max(acc)
+    return max(acc), t > T + SLEW_TICKS
 
 
-def lower_events(clips, rests, pivots, parents, idx, mask):
+def lower_events(clips, rests, pivots, parents, idx, mask, shift=None, quiet=False):
+    """Every lower transition at the rated speeds; starts with the legs turning back from 0..180 degrees."""
+    shift = SWITCH_PHASE if shift is None else shift
     ok = True
-    worst = {k: (0.0, '') for k in EVENT_LIMIT}
+    worst = {k: (0.0, '', 0.0) for k in EVENT_LIMIT}
+    long_blends = 0
     for frm in ('stand', 'crouch', *LOOPS):
         for to in ('stand', 'crouch', *LOOPS):
             if frm == to:
                 continue
             kind = ('start' if to in LOOPS else 'other') if frm in STATIC_LOWER else ('stop' if to in STATIC_LOWER else 'switch')
+            sh = shift[switch_class(frm, to)] if kind == 'switch' else 0.0
             for t0 in source_ticks(frm):
-                for speed in SPEED.get(to, [0.0]):
-                    v = event_slip(clips, rests, pivots, parents, idx, mask, frm, to, t0, speed, kind)
-                    if v > worst[kind][0]:
-                        worst[kind] = (v, f"{frm}->{to} from {t0:.1f} at {speed}")
-    for k, (v, where) in worst.items():
-        good = v <= EVENT_LIMIT[k]
+                for v_to in SPEED.get(to, [0.0]):
+                    # a stop shows only once the walk animation has settled (the renderer's 'moving' is off): the body is still
+                    v_from = SPEED[frm][-1] if frm in LOOPS and kind != 'stop' else 0.0
+                    for leg0 in ((0.0, 55.0, 90.0, 135.0, 180.0) if kind == 'start' else (0.0,)):
+                        v, took = event_slip(clips, rests, pivots, parents, idx, mask, frm, to, t0, v_from, v_to, kind, leg0, sh)
+                        lim = start_limit(leg0) if kind == 'start' else EVENT_LIMIT[kind]
+                        long_blends += took
+                        if v / lim > worst[kind][0] / max(1e-9, worst[kind][2] or 1):
+                            worst[kind] = (v, f"{frm}->{to} from {t0:.1f} at {v_to} legs {leg0:.0f}", lim)
+    for k, (v, where, lim) in worst.items():
+        lim = lim or EVENT_LIMIT[k]
+        good = v <= lim
         ok &= good
-        print(f"  lower {k}: largest planted-foot slip per event {v:.3f} ({where}) (<= {EVENT_LIMIT[k]}) {'ok' if good else 'FAIL'}")
-    return ok
+        if not quiet:
+            print(f"  lower {k}: worst planted-foot slip per event against its limit {v:.3f} ({where}) (<= {lim:.2f}) {'ok' if good else 'FAIL'}")
+    if not quiet:
+        print(f"  lower transitions ended by the time limit: {long_blends} (0 expected)")
+    return ok and long_blends == 0, worst
 
 
 def run(every, rig):
@@ -367,9 +554,9 @@ def run(every, rig):
             mark(n, False)
         masks = {'upper': upper, 'lower': [not u for u in upper]}
         print(f"{kind} (simulation):")
-        if kind == 'rifle':   # the lower clips are the same for every kind (same legs)
+        if kind == 'rifle':   # the lower clips are the same for every kind (same legs); the chains run with the rifle's transitions
             good &= loop_check(clips, rests)
-            good &= lower_events(clips, rests, pivots, parents, idx, masks['lower'])
+            good &= lower_events(clips, rests, pivots, parents, idx, masks['lower'])[0]
         ok, t = transitions(kind, clips, rests, masks, lambda c, k=kind: rig.has(k, c))
         good &= ok
         table += t

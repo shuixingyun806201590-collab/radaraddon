@@ -33,6 +33,11 @@ public final class SoldierRigState {
     public int kind = -1;
     /** SOLDIER-ANIM2: the legs' world yaw (legOffset = it against the pelvis, within +-55). */
     public float legYaw = Float.NaN;
+    /** SOLDIER-ANIM2 (card r8): each layer's target as sampled the frame before (the slew limit's reference motion). */
+    public float[] lowerPrev, upperPrev;
+    /** SOLDIER-ANIM2: blends ended by the time limit (harness read-back; card r8: 0 expected); the twist drawn (review r8 S3). */
+    public int slewTimeouts;
+    public float twist = Float.NaN;
     public float[] rests;
     public int carried = SoldierPose.HOLD;
     public int stanceChanged = Integer.MIN_VALUE;

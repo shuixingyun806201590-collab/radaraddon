@@ -109,6 +109,7 @@ public final class SoldierRigRenderer {
             r.frame = new float[n * 9];
             r.last = new float[n * 9];
             r.lowerFrom = r.upperFrom = null;
+            r.lowerPrev = r.upperPrev = null;
             r.lowerClip = r.upperClip = SoldierRigPlan.NONE;
             r.carried = before;
             r.stanceChanged = s.clientChanged();
@@ -178,6 +179,7 @@ public final class SoldierRigRenderer {
                 || !SamModels.sampleSoldier(SoldierRigPlan.model(kind, upperClip), upperTick, r.upper)) { READY[kind] = false; return false; }
         // each layer blends from what was last drawn when its clip changes, over its own length (SOLDIER-ANIM2)
         if (lowerDrawn != r.lowerClip) {
+            if (r.lowerPrev != null) System.arraycopy(r.lower, 0, r.lowerPrev, 0, r.lower.length);   // the new target's motion starts here
             r.lowerFrom = first ? null : r.last.clone();
             r.lowerAt = age;
             r.lowerT = Math.min(SoldierRig.BLEND_CAP, Math.max(SoldierRig.blendTicks(r.lowerFrom, r.lower, r.isUpper, false, r.rests),
@@ -188,6 +190,7 @@ public final class SoldierRigRenderer {
             // SOLDIER-ANIM-P: up into the aim with the overshooting MOUNT curve; from the aim into high ready out-quad over 3 ticks
             r.upperCurve = upperDrawn == SoldierRigPlan.AIM && (r.upperClip == SoldierRigPlan.LOW_READY || r.upperClip == SoldierRigPlan.HIGH_READY) ? SoldierRig.MOUNT
                     : upperDrawn == SoldierRigPlan.HIGH_READY && r.upperClip == SoldierRigPlan.AIM ? SoldierRig.OUT_QUAD : -1;
+            if (r.upperPrev != null) System.arraycopy(r.upper, 0, r.upperPrev, 0, r.upper.length);
             r.upperFrom = first ? null : r.last.clone();
             r.upperAt = age;
             int t = Math.min(SoldierRig.BLEND_CAP, Math.max(SoldierRig.blendTicks(r.upperFrom, r.upper, r.isUpper, true, r.rests),
@@ -200,14 +203,35 @@ public final class SoldierRigRenderer {
         float wu = r.upperFrom == null ? 1f : r.upperCurve == SoldierRig.MOUNT ? SoldierRig.ease(SoldierRig.MOUNT, tu)
                 : r.upperCurve == SoldierRig.OUT_QUAD ? SoldierRig.ease(SoldierRig.OUT_QUAD, tu / SoldierPeekView.LEAN_IN) : SoldierRig.weight(tu, r.upperT);
         boolean upperDone = r.upperCurve == SoldierRig.MOUNT ? tu >= SoldierRig.MOUNT_END : wu >= 1f;
-        if (wl >= 1f) r.lowerFrom = null;
-        if (upperDone) { r.upperFrom = null; wu = 1f; }
+        if (upperDone) wu = 1f;
         SoldierRig.blend(r.lowerFrom, r.lower, wl, r.isUpper, false, r.frame);
         SoldierRig.blend(r.upperFrom, r.upper, wu, r.isUpper, true, r.frame);
+        // SOLDIER-ANIM2 (card r8): a blend's nodes turn at most the target's own turn + 30 (32 on the MOUNT / OUT_QUAD curves) a
+        // tick beyond it; the blend ends at full weight once the drawn pose is on the target (or SLEW_TICKS past its length)
+        if (dt < 0) { r.lowerFrom = null; r.upperFrom = null; }   // review r8 S4: a gap - drawn as it is, no blend carried over
+        if (r.lowerFrom != null) {
+            float left = SoldierRig.slew(r.last, r.frame, r.lower, r.lowerPrev == null ? r.lower : r.lowerPrev, r.isUpper, false, r.rests, dt, SoldierRig.SLEW_LIMIT);
+            if (wl >= 1f && left <= SoldierRig.SLEW_DONE) r.lowerFrom = null;
+            else if (age - r.lowerAt > r.lowerT + SoldierRig.SLEW_TICKS) { r.lowerFrom = null; r.slewTimeouts++; }
+        }
+        if (r.upperFrom != null) {
+            float lim = r.upperCurve == SoldierRig.MOUNT || r.upperCurve == SoldierRig.OUT_QUAD ? SoldierRig.CURVE_LIMIT : SoldierRig.SLEW_LIMIT;
+            float left = SoldierRig.slew(r.last, r.frame, r.upper, r.upperPrev == null ? r.upper : r.upperPrev, r.isUpper, true, r.rests, dt, lim);
+            if (upperDone && left <= SoldierRig.SLEW_DONE) r.upperFrom = null;
+            else if (tu > Math.max(SoldierRig.MOUNT_END, r.upperT) + SoldierRig.SLEW_TICKS) { r.upperFrom = null; r.slewTimeouts++; }
+        }
+        if (r.lowerPrev == null || r.lowerPrev.length != r.lower.length) r.lowerPrev = new float[r.lower.length];
+        if (r.upperPrev == null || r.upperPrev.length != r.upper.length) r.upperPrev = new float[r.upper.length];
+        System.arraycopy(r.lower, 0, r.lowerPrev, 0, r.lower.length);
+        System.arraycopy(r.upper, 0, r.upperPrev, 0, r.upper.length);
         System.arraycopy(r.frame, 0, r.last, 0, r.frame.length);   // the blend base: before twist, lean, kick and the legs' turn
         r.lastUpperW = r.upperFrom == null ? 1f : wu;
         boolean dead = s.deathTime > 0;
-        float[] e = SoldierRig.extras(SoldierRig.twist(headYaw, r.pelvisYaw), pv.side * pv.lean(age), kick, r.flat, dead);
+        // review r8 S3: the twist follows its target at 30 a tick (a flip from -60 to +60 when the aim passes behind swung the
+        // chest 120 degrees in one frame)
+        float twistTarget = SoldierRig.twist(headYaw, r.pelvisYaw);
+        r.twist = first || Float.isNaN(r.twist) ? twistTarget : SoldierRig.approachTwist(r.twist, twistTarget, dt);
+        float[] e = SoldierRig.extras(r.twist, pv.side * pv.lean(age), kick, r.flat, dead);
         r.lastTwist = e[0];
         r.lastLean = e[1];
         r.lastKick = e[2];

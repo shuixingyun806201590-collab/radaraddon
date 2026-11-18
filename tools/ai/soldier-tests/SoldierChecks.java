@@ -2278,13 +2278,64 @@ public final class SoldierChecks {
         check(SoldierGait.legOffsetOf(100, 0) == (float) SoldierGait.LEG_MAX && SoldierGait.legOffsetOf(-30, 10) == -40 && SoldierGait.legOffsetOf(350, 0) == -10,
                 "anim2: the legs' turn from the pelvis, within +-55, wrapped");
         check(SoldierRigPlan.startPhase(SoldierRigPlan.STAND, SoldierRigPlan.RUN, 0.6) == 0 && SoldierRigPlan.startPhase(SoldierRigPlan.NONE, SoldierRigPlan.WALK_LOW, 0.3) == 0
-                && SoldierRigPlan.startPhase(SoldierRigPlan.RUN, SoldierRigPlan.STRAFE_L, 0.6) == 0.6 && SoldierRigPlan.startPhase(SoldierRigPlan.RUN, SoldierRigPlan.STAND, 0.6) == 0.6,
-                "anim2: a loop from standing starts at phase 0; between loops the phase carries on");
+                && Math.abs(SoldierRigPlan.startPhase(SoldierRigPlan.RUN, SoldierRigPlan.STRAFE_L, 0.6) - 0.225) < 1e-9 && SoldierRigPlan.startPhase(SoldierRigPlan.RUN, SoldierRigPlan.STAND, 0.6) == 0.6
+                && Math.abs(SoldierRigPlan.startPhase(SoldierRigPlan.RUN, SoldierRigPlan.WALK_LOW, 0.6) - 0.35) < 1e-9 && SoldierRigPlan.startPhase(SoldierRigPlan.STRAFE_L, SoldierRigPlan.STRAFE_R, 0.6) == 0.6
+                && SoldierRigPlan.startPhase(SoldierRigPlan.RUN, SoldierRigPlan.RUN, 0.6) == 0.6,
+                "anim2: a loop from standing starts at phase 0; between loops the phase carries on, shifted (forward / sideways)");
         // blend length from the turn: 60 -> 4, 90 -> 5, 105 -> 6, huge -> 8; none from nothing
         check(blendFor(60) == 4 && blendFor(90) == 5 && blendFor(105) == 6 && blendFor(175) == 8 && SoldierRig.blendTicks(null, new float[9], new boolean[]{true}, true, new float[3]) == 4,
                 "anim2: blendTicks by the largest turn (" + blendFor(60) + " " + blendFor(90) + " " + blendFor(105) + " " + blendFor(175) + ")");
         check(SoldierRig.weight(2, 4) == 0.5f && SoldierRig.weight(3, 6) == 0.5f && SoldierRig.weight(6, 6) == 1 && SoldierRig.weight(0, 6) == 0, "anim2: the blend's smoothstep over T");
         check(SoldierRigPlan.SIGNAL_BLEND_MAX + 5 + 4 + 5 <= SoldierPose.SIGNAL_LEN, "anim2: the sign is held >= 4 ticks after its longest blend");
+        // card r8: the slew limit - a blend's node turns at most the target's own turn + 30 a tick; the target alone passes free
+        {
+            boolean[] up = {true};
+            float[] rest = new float[3];
+            float[] last = node9(0), out = node9(80), ref = node9(80), refPrev = node9(78);
+            float left = SoldierRig.slew(last, out, ref, refPrev, up, true, rest, 1f, SoldierRig.SLEW_LIMIT);
+            check(Math.abs(out[4] - 32) < 0.05 && Math.abs(left - 48) < 0.1, "anim2: a jump of 80 cut to the target's 2 + 30 (" + out[4] + ", left " + left + ")");
+            float[] o2 = node9(40), l2 = node9(0), r2 = node9(40), p2 = node9(0);
+            SoldierRig.slew(l2, o2, r2, p2, up, true, rest, 1f, SoldierRig.SLEW_LIMIT);
+            check(Math.abs(o2[4] - 40) < 1e-3, "anim2: following a target that turns 40 a tick itself is not cut");
+            float[] o3 = node9(80), l3 = node9(0);
+            SoldierRig.slew(l3, o3, node9(80), node9(80), up, true, rest, 0.5f, SoldierRig.SLEW_LIMIT);
+            check(Math.abs(o3[4] - 15) < 0.05, "anim2: half a tick - half the limit (" + o3[4] + ")");
+            float[] o4 = node9(80), l4 = node9(0);
+            SoldierRig.slew(l4, o4, node9(80), node9(80), new boolean[]{false}, true, rest, 1f, SoldierRig.SLEW_LIMIT);
+            check(o4[4] == 80, "anim2: the other layer's nodes untouched");
+            // a chain: the drawn pose mid-blend, the target running away fast on three axes - every frame within the target's own
+            // turn + 30, and the drawn pose catches up (left shrinking)
+            float[] lastC = {0, 0, 0, 10, -20, 5, 1, 1, 1};
+            float prevLeft = Float.MAX_VALUE;
+            boolean within = true, closing = true;
+            float[] refP = {0, 0, 0, 60, 40, -30, 1, 1, 1};
+            for (int t = 1; t <= 12; t++) {
+                float[] refN = {0, 0, 0, 60 + 8 * t, 40 + 5 * t, -30 - 3 * t, 1, 1, 1};
+                float[] o = refN.clone();
+                float lft = SoldierRig.slew(lastC, o, refN, refP, up, true, rest, 1f, SoldierRig.SLEW_LIMIT);
+                within &= SoldierRig.nodeAngle(lastC, o, 0, rest) <= SoldierRig.nodeAngle(refP, refN, 0, rest) + SoldierRig.SLEW_LIMIT + 1e-3;
+                closing &= lft <= prevLeft + 1e-3;
+                prevLeft = lft;
+                lastC = o;
+                refP = refN;
+            }
+            check(within && closing && prevLeft < 0.5f, "anim2: a chained blend chasing a moving target - within the limit each frame, caught up (" + prevLeft + ")");
+            // near the gimbal lock (pitch 89): still within the limit (the shortest arc, not the Euler path)
+            float[] lg = {0, 0, 0, 0, 89, 0, 1, 1, 1}, og = {0, 0, 0, 170, 89, -150, 1, 1, 1};
+            float[] rg = og.clone();
+            SoldierRig.slew(lg, og, rg, rg, up, true, rest, 1f, SoldierRig.SLEW_LIMIT);
+            check(SoldierRig.nodeAngle(lg, og, 0, rest) <= SoldierRig.SLEW_LIMIT + 1e-3, "anim2: the limit holds near the gimbal lock (" + SoldierRig.nodeAngle(lg, og, 0, rest) + ")");
+            check(SoldierRig.approachTwist(-60, 60, 1) == -30 && SoldierRig.approachTwist(-60, 60, 4) == 60 && SoldierRig.approachTwist(10, 20, 0) == 10,
+                    "anim2: the twist swings through 0 at 30 a tick (review r8 S3)");
+        }
+    }
+
+    /** One node's nine values turned deg about Y (scale 1). */
+    static float[] node9(float deg) {
+        float[] v = new float[9];
+        v[4] = deg;
+        v[6] = v[7] = v[8] = 1;
+        return v;
     }
 
     static int count() {

@@ -191,7 +191,14 @@ MUTANTS = [
     ('soldier/SoldierGait.java', 'if (flat > 0) return pelvisYaw;', '', "anim2"),
     ('soldier/SoldierGait.java', 'return steps && loops ? pelvisYaw + legOffset(kind, f, s) : currentWorld;', 'return steps && loops ? currentWorld + legOffset(kind, f, s) : currentWorld;', "anim2"),
     ('soldier/SoldierGait.java', 'return (float) Math.max(-LEG_MAX, Math.min(LEG_MAX, wrap(legWorld - pelvisYaw)));', 'return (float) wrap(legWorld - pelvisYaw);', "anim2"),
-    ('soldier/SoldierRigPlan.java', 'return loops(lower) && !loops(prevLower) ? 0 : phase;', 'return phase;', "anim2"),
+    ('soldier/SoldierRigPlan.java', 'if (!loops(prevLower)) return 0;', '', "anim2"),
+    ('soldier/SoldierRigPlan.java', 'double shift = sideA != sideB ? SWITCH_SIDE : sideA ? 0 : SWITCH_FORWARD;', 'double shift = 0;', "anim2"),
+    ('soldier/SoldierRig.java', 'if (act > allowed + 1e-4) {', 'if (false) {', "anim2"),
+    ('soldier/SoldierRig.java', 'if (!ok) System.arraycopy(last, o, out, o, STRIDE);', '', "anim2"),
+    ('soldier/SoldierRig.java', 'double[] e = eulerNear(slerp(qa, qb, f), rests, q, want);', 'double[] e = {last[o + 3] + SoldierBlend.wrap(want[3] - last[o + 3]) * (float) f, last[o + 4] + SoldierBlend.wrap(want[4] - last[o + 4]) * (float) f, last[o + 5] + SoldierBlend.wrap(want[5] - last[o + 5]) * (float) f};', "anim2"),
+    ('soldier/SoldierRig.java', 'float step = Math.max(-SoldierBlend.YAW_MAX * dt, Math.min(SoldierBlend.YAW_MAX * dt, target - current));', 'float step = target - current;', "anim2"),
+    ('soldier/SoldierRig.java', 'float allowed = (float) (nodeAngle(refPrev, refNow, n, rests) + maxAdd * Math.max(0f, dt));', 'float allowed = (float) (maxAdd * Math.max(0f, dt));', "anim2"),
+    ('soldier/SoldierRig.java', 'float allowed = (float) (nodeAngle(refPrev, refNow, n, rests) + maxAdd * Math.max(0f, dt));', 'float allowed = (float) (nodeAngle(refPrev, refNow, n, rests) + maxAdd);', "anim2"),
     ('soldier/SoldierRigPlan.java', 'if (clipFor(kind, clip) == LOW_READY && clip != LOW_READY) tick = SoldierPose.mod(age, SoldierPose.HOLD_LOOP);', '', "anim2"),
 ]
 

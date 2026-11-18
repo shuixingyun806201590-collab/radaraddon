@@ -18,8 +18,11 @@ dying, before its kind's rig is ready (rig runs only).
    blocks / tick. Groups: the rig by lower clip (steady frames only), the old path by server pose x moving; the peek's side steps
    (rig: strafe l + r; old: AIM moving) and the reload on the move (RELOAD moving) also on their own. Lower transitions (the rig's
    lower blend running) are events: start (static -> loop), stop, switch (loop -> loop), other (static -> static); per event each
-   foot sums its own planted frames, the larger counts (T1). In-place turns: a static lower clip, the legs' world yaw
-   (pelvisYaw + legOffset) changing > 3 deg / tick, not in an event.
+   foot sums its own planted frames, the larger counts (T1); the frame after a blend ends counts to it; a blend started inside
+   another merges into one event (first source -> last target); limits per event (start: min(0.9, 0.6 + 0.35 rad(turn - 55))
+   when the legs turn more than 55). In-place turns: a static lower clip, the legs' world yaw (pelvisYaw + legOffset) changing
+   > 3 deg / tick, not in an event. Running turns (card r8): a loop clip, the legs' world yaw changing > 10 deg / tick, by kind.
+   Blends ended by the time limit: the rig's own count (R's last field), summed over soldiers.
 2. (a) a planted run (one foot planted in consecutive steady frames): that foot's accumulated world move.
    (b) AIM frames with the pelvis-frame sideways speed > 0.1: the thigh's swing (hip-to-knee axis in the pelvis frame, max - min
    over the last full stride cycle of the lower clip) and the muzzle's angle to the target (the anim scene's target).
@@ -51,6 +54,19 @@ STATIC = {0, 5}
 POSES = ['hold', 'walk', 'aim', 'reload', 'signal', 'crouch', 'rush', 'prone', 'throw', 'drag', 'downed']
 AIM, RELOAD = 2, 3
 ARRIVE = 0.05
+RUN_TURN = 10.0      # card r8: deg / tick of the legs' world yaw on a loop clip
+
+
+def close_event(events, e):
+    """An event closed: its group by the first source and the last target (start / stop / switch / other, start also by the
+    legs' turn and kind), its slip (the larger foot's sum, T1) and its limit (card r8: start min(0.9, 0.6 + 0.35 rad(turn - 55)))."""
+    frm, to = e['frm'], e['to']
+    kind_ev = ('start' if to in LOOP else 'other') if frm in STATIC else ('stop' if to in STATIC else 'switch')
+    lim = sim.start_limit(e['turn']) if kind_ev == 'start' else sim.EVENT_LIMIT[kind_ev]
+    group = kind_ev + (' (legs turn > 55)' if kind_ev == 'start' and e['turn'] > 55 else '')
+    what = f"{CLIPS[frm]}->{CLIPS[to]} {ART[e['kindId']]} turn {e['turn']:.0f}" + (f" chain {e['chain']}" if e['chain'] else '') + f" @{e['t0']}"
+    events[group].append((max(e['acc']), what, lim))
+    events[f'{group} [{ART[e["kindId"]]}]'].append((max(e['acc']), what, lim))
 
 
 class Tree:
@@ -201,7 +217,7 @@ def parse(path):
                 sid = int(tag[1:])
                 f = [float(x) for x in w[1:]]
                 keys = ['lowerClip', 'upperClip', 'w', 'lean', 'peek', 'side', 'count', 'lowerTick', 'pelvisYaw', 'lowerBlend', 'legOffset', 'kind',
-                        'team', 'flat', 'death', 'upperTick', 'lowerT', 'upperT', 'twist', 'kick', 'upperBlend', 'lowerAt', 'upperAt']
+                        'team', 'flat', 'death', 'upperTick', 'lowerT', 'upperT', 'twist', 'kick', 'upperBlend', 'lowerAt', 'upperAt', 'timeouts']
                 fr['sold'].setdefault(sid, {})['R'] = dict(zip(keys, f))
             elif tag[0] == 'O':
                 sid = int(tag[1:])
@@ -236,7 +252,9 @@ def main():
     gframes = collections.Counter()            # group -> steady frames (planted or not)
     changes = collections.Counter()            # server pose changes into a pose (switch windows)
     events = collections.defaultdict(list)     # start / stop / switch / other -> per-event slip
-    turns = []                                 # in-place turn frames' slip
+    turns = []                                 # in-place turns' slip
+    run_turns = collections.defaultdict(list)  # card r8: loop-clip steady frames, the legs' world yaw turning > 10 / tick; by kind
+    timeouts = {}                              # card r8: blends ended by the time limit (T + 10 ticks), the last count per soldier
     runs = []                                  # (a)
     swing, muzzle = [], []                     # (b)
     added, raw, pelvis_rate, twist = [], [], [], []
@@ -303,28 +321,41 @@ def main():
             # ---- foot slip, events, turns, planted runs
             if rig:
                 lc = int(r['lowerClip'])
-                in_event = r['lowerBlend'] > 0
+                timeouts[sid] = int(r.get('timeouts', 0))
+                # card r8: the frame after a blend ends still belongs to it (the last step to the clip)
+                in_event = r['lowerBlend'] > 0 or (p['r'] is not None and p['r']['lowerBlend'] > 0)
                 key = (sid, r['lowerAt'])
                 if in_event:
                     if key not in open_events:
                         frm = int(p['r']['lowerClip']) if p['r'] is not None else lc
-                        kind_ev = ('start' if lc in LOOP else 'other') if frm in STATIC else ('stop' if lc in STATIC else 'switch')
-                        open_events[key] = {'kind': kind_ev, 'acc': [0.0, 0.0], 'what': f'{CLIPS[frm]}->{CLIPS[lc]}', 't0': round(fr['t'], 1)}
+                        chained = [k for k in open_events if k[0] == sid]
+                        if chained and p['r'] is not None and p['r']['lowerBlend'] > 0:
+                            # card r8: a blend started inside another is one event, the first source to the last target
+                            open_events[key] = open_events.pop(chained[0])
+                            open_events[key]['chain'] += 1
+                        else:
+                            open_events[key] = {'frm': frm, 'acc': [0.0, 0.0], 't0': round(fr['t'], 1), 'turn': 0.0, 'chain': 0, 'kindId': kind}
+                    open_events[key]['to'] = lc
                     if d is not None:
                         open_events[key]['acc'][low] += d
+                    if p['r'] is not None:
+                        open_events[key]['turn'] += abs(wrap(r['pelvisYaw'] + r['legOffset'] - p['r']['pelvisYaw'] - p['r']['legOffset']))
                 for k2 in [k for k in open_events if k[0] == sid and k != key or (k == key and not in_event)]:
-                    e = open_events.pop(k2)
-                    events[e["kind"]].append((max(e["acc"]), e["what"] + " @" + str(e.get("t0"))))
+                    close_event(events, open_events.pop(k2))
                 legyaw = r['pelvisYaw'] + r['legOffset']
                 plegyaw = p['r']['pelvisYaw'] + p['r']['legOffset'] if p['r'] else legyaw
                 turning = lc in STATIC and not in_event and abs(wrap(legyaw - plegyaw)) / dt > 3
-                if not in_event and not turning:
+                run_turning = lc in LOOP and not in_event and abs(wrap(legyaw - plegyaw)) / dt > RUN_TURN
+                if not in_event and run_turning and d is not None:
+                    run_turns['all'].append(d / dt)
+                    run_turns[ART[kind]].append(d / dt)
+                if not in_event and not turning and not run_turning:
                     gframes['rig ' + ('strafe' if lc in (3, 4) else CLIPS[lc])] += 1
                     if b['want'] == RELOAD and moving:
                         gframes['rig reload moving'] += 1
                     if b['want'] == 5 and moving:
                         gframes['rig crouch moving'] += 1
-                if d is not None and not in_event:
+                if d is not None and not in_event and not run_turning:
                     if turning:
                         turns.append(d / dt)
                     else:
@@ -334,7 +365,7 @@ def main():
                             slip['rig reload moving'].append(d / dt)
                         if b['want'] == 5 and moving:
                             slip['rig crouch moving'].append(d / dt)
-                if not in_event and not turning:
+                if not in_event and not turning and not run_turning:
                     acc = run_acc.get(sid)
                     if d is not None:
                         if acc and acc[0] == low:
@@ -389,7 +420,10 @@ def main():
                 else:
                     win.clear()
             # ---- switch jumps
-            window = (rig and (r['lowerBlend'] > 0 or r['upperBlend'] > 0)) or fr['t'] - pose_change.get(sid, -99) <= 4
+            # card r8: a blend's window includes the frame after it ends
+            window = (rig and (r['lowerBlend'] > 0 or r['upperBlend'] > 0
+                               or (p['r'] is not None and (p['r']['lowerBlend'] > 0 or p['r']['upperBlend'] > 0)))) \
+                or fr['t'] - pose_change.get(sid, -99) <= 4
             if window:
                 rests = tree.rest
                 worst_a, worst_r = 0.0, 0.0
@@ -415,12 +449,17 @@ def main():
                         worst_r = max(worst_r, sim.angle(sim.rot(rests[i], p['vals'][i][3:6]), sim.rot(rests[i], vals[i][3:6])) / dt)
                 raw.append(worst_r)
     for e in open_events.values():
-        events[e['kind']].append((max(e['acc']), e['what']))
+        close_event(events, e)
     res = {'frames': {'rig': rig_frames, 'old': old_frames}, 'excluded': dict(excl),
            'foot slip (blocks/tick)': {g: dict(summary(v), frames=gframes[g]) for g, v in sorted(slip.items())},
            'pose changes (switch windows)': dict(changes),
-           'lower transitions (blocks per event)': {k: dict(summary([x for x, _ in v]), worst=max(v)[1] if v else None) for k, v in events.items()},
+           'lower transitions (blocks per event)': {k: dict(summary([x for x, _, _ in v]), worst=max(v)[1] if v else None,
+                                                         over_limit=[(round(x, 3), w, round(lim, 3)) for x, w, lim in v if x > lim])
+                                                    for k, v in sorted(events.items())},
+           'lower transitions merged from chains': sum(1 for k, v in events.items() if '[' not in k for _, w, _ in v if ' chain ' in w),
            'in-place turns (blocks/tick)': summary(turns),
+           f'running turns > {RUN_TURN} deg/tick (blocks/tick)': {k: summary(v) for k, v in sorted(run_turns.items())},
+           'blends ended by the time limit': sum(timeouts.values()),
            '(a) planted runs (blocks)': summary(runs),
            '(b) thigh swing (deg)': summary(swing), '(b) muzzle to target (deg)': summary(muzzle),
            'switch: added angular speed (deg/tick)': summary(added), 'switch: over 32': len([x for x in added if x > 32]),
