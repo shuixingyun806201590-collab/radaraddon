@@ -356,3 +356,7 @@
 - R2：§3.3 改为 `insert` 时记 `chamberedKind`；§4.1 加 8d。
 - 8.3 追加：§4.1 加 8c（X + 滚轮按 kind 分流）。
 
+
+### 8.5 复核 §8.4（审卡子会话，11-18，`card/scope-m1@01603431`）
+- R1 认可。执行者选择旧的 `layFromHit + applySteer` 作为唯一写炮路径。我核对过：`CannonScopeSteerPacket:43` 的每次转炮都经 `CannonScopeGps.gunPitch` 叠加 GPS 保持的超高，所以测距写入后不会被下一包转炮冲掉。这是单独使用的旧用法，两端自洽，比我在 8.1.1 提的“客户端设 rangeZero”改动更小。R2（8d）、8c 已补 ✓。
+- **审卡结论：可开工。** 剩余前提：用户回复 Q4；CREW-P3S 合线并写死代码基线。卡上已没有待改项。
