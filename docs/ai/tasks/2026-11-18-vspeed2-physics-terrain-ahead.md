@@ -36,7 +36,7 @@
 - `VsAheadProxy`（每世界一个，只读生成器，不碰世界，在自己的线程上跑）：
   1. 噪声生成器：在船能到的最低高度处，问生成器的最终密度（9 个角 × 3 个高度）；都不是地面 → 这列从那个分段往上全是空。约 2 ms / 列。
   2. 否则（船可能够到地面），或不是噪声生成器：对一个不属于任何世界的 `ProtoChunk` 跑生成器自己的 `fillFromNoise`（`VsNoStructures`：不认识任何结构、不向世界要区块），读出每格是 空 / 实 / 水 / 岩浆。是地面的“骨架”：没有地表方块、洞穴雕刻、树、建筑、玩家改动。
-- `VsTerrainAhead`（服务端，`LevelTickEvent` END）：每 tick 对每条已加载、非静止、水平速度 ≥ `onSpeed` 的船算走廊；走廊里 VS 还不认识（读 VS 挂在 `ServerLevel` 上的 `knownChunks`；读不到时退回“已加载且在 tick”）且我们没给到船能到的高度的列，交线程池算，算好的在服务器线程用 `addTerrainUpdates` 递给 VS。按船轮流、近的优先、每 tick 上限 `columnsPerTick`。VS 接手的列记为“VS 的”；VS 放掉后船还要就重给。`keepTicks` 内没有船需要、VS 也没接手的列，发删除更新收回。刚快过的船（30 s 内）即使停住也保留它周围 5×5 列。
+- `VsTerrainAhead`（服务端，`LevelTickEvent` END）：每 tick 对每条已加载、非静止、水平速度 ≥ `onSpeed` 的船算走廊；走廊里 VS 还不认识（读 VS 挂在 `ServerLevel` 上的 `knownChunks`；读不到时退回“已加载且在 tick”）且我们没给到船能到的高度的列，交线程池算，算好的在服务器线程用 `addTerrainUpdates` 递给 VS。按船轮流、近的优先、每 tick 上限 `columnsPerTick`。VS 接手的列记为“VS 的”；VS 放掉后船还要就重给。`keepTicks` 内没有船需要、VS 也没接手的列，发删除更新收回。刚快过的船（28 s 内，使停船后 40 s 内全部收回）即使停住也保留它周围 5×5 列。
 - 不加载、不生成任何区块，不挂票，不对船施力。
 
 ### 3.2 第二部分：被高速带着的实体不等区块（`world/RiderChunkGate` + 5 个织进原版的 Mixin）
@@ -318,7 +318,7 @@
 - **用户裁定（11-18，对话内选择）：“接受，合线”**——4.11 按“只看高速飞行段”读，合进整合线后由用户进游戏实测。
 
 ### 8.5 核对与合并
-- 审查会话 06:50 的核对（其会话状态摘要）：4.7 已达标；4.11 待用户裁定。用户已裁定接受（8.4）。
+- 审查会话 06:50 的核对（`b0ee011fc`，Claude Opus 5.5）：8.3 摘要与其原文一致；验收文字未被删改；`LINGER_TICKS` 560 与在途计数认可；4.7 判过；共享文件登记认可；4.11 申请理由认可、由用户裁定；对 `integrate@820f48a6` 试合并无冲突，合并树上 5 个测试通过数相同；“审查侧已无合并前必做项”。用户已裁定接受（8.4）。
 - 合并：`integrate-20261014@820f48a6e` 上 `--no-ff` 合入，无文字冲突；合并树上 `test_vspeed2_rider` 16、`test_vspeed2_ahead` 17、`test_vspeed2_demand` 23、`test_ai_terrain_tickets` 29、`test_crane_rig_lift` 43 全过，`workspace.py check` PASS，mixins 205 项无重复。未部署（Grok 4.6 从整合线部署）。
 
 提交：分支 `feat/vspeed2-terrain-ahead`，头见 `git log`；代码最后一次改动是 `b0ee011fc`。
