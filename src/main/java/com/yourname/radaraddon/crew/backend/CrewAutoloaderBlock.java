@@ -32,7 +32,8 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * CREW-L1 (PL-027): the carousel autoloader, a 3 x 3 x 1 footprint (user 11-18: "这种起码都有3x3x1那么大"). One block with a
+ * CREW-L1 (PL-027): the carousel autoloader, a 3 x 3 x 1 footprint (user 11-18: "这种起码都有3x3x1那么大"; the 4 x 4 x 1 is
+ * {@link CrewAutoloaderLargeBlock}, same code, the controller one of its four inner cells). One block with a
  * {@code part} state (0..8, {@link CrewAutoloaderRules#partOffset}); the centre ({@link CrewAutoloaderRules#CENTER}) carries the
  * block entity (storage, cycle, drawing), the eight others only point at it. Placing the item puts all nine, centred on the
  * clicked cell, facing the player's way (= the gun's); refused with a hint unless all nine cells are free. Breaking (or blowing
@@ -43,24 +44,45 @@ import org.jetbrains.annotations.Nullable;
  * turret's stand-in cells take the hits / clicks (dynamicShape). Right click any cell with a round: into a free carousel cell.
  * Top-level.
  */
-public final class CrewAutoloaderBlock extends BaseEntityBlock {
+public class CrewAutoloaderBlock extends BaseEntityBlock {
     public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
     public static final IntegerProperty PART = IntegerProperty.create("part", 0, CrewAutoloaderRules.PARTS - 1);
 
     public CrewAutoloaderBlock() {
         super(Properties.of().strength(3.0F, 6.0F).sound(SoundType.METAL).noOcclusion().dynamicShape());
-        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(PART, CrewAutoloaderRules.CENTER));
+        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(partProp(), ctrl()));
+    }
+
+    /** User 11-18: the 3 x 3 (this class) and the 4 x 4 ({@link CrewAutoloaderLargeBlock}) share everything but the size. */
+    public int size() {
+        return CrewAutoloaderRules.SMALL;
+    }
+
+    /** The part state (0..size²-1); a property of its own per size (called from Block's constructor: a static field only). */
+    public IntegerProperty partProp() {
+        return PART;
+    }
+
+    /** The controller's part index. */
+    public final int ctrl() {
+        return CrewAutoloaderRules.center(size());
     }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> b) {
-        b.add(FACING, PART);
+        b.add(FACING, partProp());
     }
 
-    /** The centre cell of the autoloader {@code state} at {@code pos} belongs to. */
+    /** The controller cell of the autoloader {@code state} at {@code pos} belongs to. */
     public static BlockPos center(BlockPos pos, BlockState state) {
-        int[] o = CrewAutoloaderRules.partOffset(state.getValue(PART));
+        if (!(state.getBlock() instanceof CrewAutoloaderBlock b)) return pos;
+        int[] o = CrewAutoloaderRules.partOffset(b.size(), state.getValue(b.partProp()));
         return pos.offset(-o[0], 0, -o[1]);
+    }
+
+    /** The size of the autoloader this state belongs to (3 for anything else). */
+    public static int sizeOf(BlockState state) {
+        return state.getBlock() instanceof CrewAutoloaderBlock b ? b.size() : CrewAutoloaderRules.SMALL;
     }
 
     @Nullable
@@ -68,28 +90,29 @@ public final class CrewAutoloaderBlock extends BaseEntityBlock {
     public BlockState getStateForPlacement(BlockPlaceContext ctx) {
         Level level = ctx.getLevel();
         BlockPos c = ctx.getClickedPos();
-        boolean[] free = new boolean[CrewAutoloaderRules.PARTS];
+        boolean[] free = new boolean[CrewAutoloaderRules.parts(size())];
         for (int p = 0; p < free.length; p++) {
-            int[] o = CrewAutoloaderRules.partOffset(p);
+            int[] o = CrewAutoloaderRules.partOffset(size(), p);
             BlockPos at = c.offset(o[0], 0, o[1]);
-            free[p] = p == CrewAutoloaderRules.CENTER || level.isInWorldBounds(at) && level.getBlockState(at).canBeReplaced(ctx);
+            free[p] = p == ctrl() || level.isInWorldBounds(at) && level.getBlockState(at).canBeReplaced(ctx);
         }
-        if (!CrewAutoloaderRules.footprintFree(free)) {
+        if (!CrewAutoloaderRules.footprintFree(size(), free)) {
             Player pl = ctx.getPlayer();
-            if (pl != null && !level.isClientSide()) pl.displayClientMessage(Component.translatable("crew.radaraddon.autoloader_no_room"), true);
+            if (pl != null && !level.isClientSide()) pl.displayClientMessage(Component.translatable(
+                    size() == CrewAutoloaderRules.LARGE ? "crew.radaraddon.autoloader_no_room_large" : "crew.radaraddon.autoloader_no_room"), true);
             return null;
         }
-        return defaultBlockState().setValue(FACING, ctx.getHorizontalDirection()).setValue(PART, CrewAutoloaderRules.CENTER);
+        return defaultBlockState().setValue(FACING, ctx.getHorizontalDirection()).setValue(partProp(), ctrl());
     }
 
     @Override
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
         super.setPlacedBy(level, pos, state, placer, stack);
-        if (level.isClientSide() || state.getValue(PART) != CrewAutoloaderRules.CENTER) return;
-        for (int p = 0; p < CrewAutoloaderRules.PARTS; p++) {
-            if (p == CrewAutoloaderRules.CENTER) continue;
-            int[] o = CrewAutoloaderRules.partOffset(p);
-            level.setBlock(pos.offset(o[0], 0, o[1]), state.setValue(PART, p), Block.UPDATE_ALL);
+        if (level.isClientSide() || state.getValue(partProp()) != ctrl()) return;
+        for (int p = 0; p < CrewAutoloaderRules.parts(size()); p++) {
+            if (p == ctrl()) continue;
+            int[] o = CrewAutoloaderRules.partOffset(size(), p);
+            level.setBlock(pos.offset(o[0], 0, o[1]), state.setValue(partProp(), p), Block.UPDATE_ALL);
         }
     }
 
@@ -106,7 +129,7 @@ public final class CrewAutoloaderBlock extends BaseEntityBlock {
     @Nullable
     @Override
     public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
-        return state.getValue(PART) == CrewAutoloaderRules.CENTER ? new CrewAutoloaderBlockEntity(pos, state) : null;
+        return state.getValue(partProp()) == ctrl() ? new CrewAutoloaderBlockEntity(pos, state) : null;
     }
 
     @Nullable
@@ -151,13 +174,13 @@ public final class CrewAutoloaderBlock extends BaseEntityBlock {
     /** Every other cell of the autoloader {@code pos} belongs to: the centre destroyed (drops: the item + the rounds), parts cleared. */
     private void removeAll(Level level, BlockPos pos, BlockState state, boolean drops) {
         BlockPos c = center(pos, state);
-        for (int p = 0; p < CrewAutoloaderRules.PARTS; p++) {
-            int[] o = CrewAutoloaderRules.partOffset(p);
+        for (int p = 0; p < CrewAutoloaderRules.parts(size()); p++) {
+            int[] o = CrewAutoloaderRules.partOffset(size(), p);
             BlockPos at = c.offset(o[0], 0, o[1]);
             if (at.equals(pos)) continue;
             BlockState s = level.getBlockState(at);
-            if (!s.is(this) || s.getValue(PART) != p) continue;
-            if (p == CrewAutoloaderRules.CENTER) level.destroyBlock(at, drops);
+            if (!s.is(this) || s.getValue(partProp()) != p) continue;
+            if (p == ctrl()) level.destroyBlock(at, drops);
             else level.setBlock(at, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
         }
     }

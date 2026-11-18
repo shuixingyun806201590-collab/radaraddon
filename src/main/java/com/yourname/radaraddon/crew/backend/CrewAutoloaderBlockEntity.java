@@ -426,10 +426,15 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
         return gunOff;
     }
 
-    /** The rammer reaches into the breech a block or more away: draw while any of that is in view. */
+    /** 3 (crew_autoloader) or 4 (crew_autoloader_large). */
+    public int size() {
+        return CrewAutoloaderBlock.sizeOf(getBlockState());
+    }
+
+    /** The ring (drawn up to 4.5 across) and the rammer reaching into the breech: draw while any of that is in view. */
     @Override
     public net.minecraft.world.phys.AABB getRenderBoundingBox() {
-        return new net.minecraft.world.phys.AABB(worldPosition).inflate(3);
+        return new net.minecraft.world.phys.AABB(worldPosition).inflate(4);
     }
 
     public boolean filled(int slot) {

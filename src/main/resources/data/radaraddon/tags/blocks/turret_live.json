@@ -9,6 +9,7 @@
     "radaraddon:cannonscope_1",
     "radaraddon:cannonscope_2",
     "radaraddon:ammo_magazine",
-    "radaraddon:crew_autoloader"
+    "radaraddon:crew_autoloader",
+    "radaraddon:crew_autoloader_large"
   ]
 }

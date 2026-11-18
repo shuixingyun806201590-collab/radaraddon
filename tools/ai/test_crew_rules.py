@@ -846,6 +846,31 @@ public class CrewChecks {
             fpone[7] = false;
             ok(fpOk && fpseen.size() == 9 && CrewAutoloaderRules.footprintFree(fpall) && !CrewAutoloaderRules.footprintFree(fpone)
                     && !CrewAutoloaderRules.footprintFree(new boolean[8]), "L1 3x3x1 footprint: nine distinct cells round the centre, placing needs all nine free");
+            // user 11-18 "再做一个 4x4 的": 16 cells -1..+2 from the controller (one of the four inner cells), ring on their shared corner
+            int L4 = CrewAutoloaderRules.LARGE, c4 = CrewAutoloaderRules.center(L4);
+            boolean f4 = CrewAutoloaderRules.parts(L4) == 16 && c4 == 5 && CrewAutoloaderRules.partAt(L4, 0, 0) == c4
+                    && CrewAutoloaderRules.partAt(L4, 2, 2) == 15 && CrewAutoloaderRules.partAt(L4, -1, -1) == 0
+                    && CrewAutoloaderRules.partAt(L4, 3, 0) == -1 && CrewAutoloaderRules.partAt(L4, -2, 0) == -1
+                    && CrewAutoloaderRules.center(CrewAutoloaderRules.SMALL) == CrewAutoloaderRules.CENTER;
+            java.util.Set<String> f4seen = new java.util.HashSet<>();
+            for (int q4 = 0; q4 < 16; q4++) {
+                int[] o4 = CrewAutoloaderRules.partOffset(L4, q4);
+                f4 &= o4[0] >= -1 && o4[0] <= 2 && o4[1] >= -1 && o4[1] <= 2 && CrewAutoloaderRules.partAt(L4, o4[0], o4[1]) == q4 && f4seen.add(o4[0] + "," + o4[1]);
+            }
+            boolean[] f4all = new boolean[16];
+            java.util.Arrays.fill(f4all, true);
+            boolean[] f4one = f4all.clone();
+            f4one[15] = false;
+            double rc3 = CrewAutoloaderRules.ringCentre(3), rc4 = CrewAutoloaderRules.ringCentre(4);
+            // the ring's centre is the footprint's centre: controller-relative cells span [-lo, size - lo) -> centre at size/2 - lo
+            ok(f4 && f4seen.size() == 16 && CrewAutoloaderRules.footprintFree(L4, f4all) && !CrewAutoloaderRules.footprintFree(L4, f4one)
+                    && !CrewAutoloaderRules.footprintFree(L4, fpall) && near(rc3, 0.5) && near(rc4, 1.0)
+                    && near(rc4 - 1 + 4 / 2.0, 2.0) && near(rc3 - 1 + 3 / 2.0, 1.0),
+                    "L1 4x4x1 footprint: sixteen cells, the controller an inner one, the ring on the inner cells' shared corner");
+            // user 11-18 "模型可以稍微做大一点 3.5x3.5": drawn 3.5 / 4.5 across; CBC big rounds (1 x 0.625) overlap 0.07 / not at all
+            double ov3 = CrewAutoloaderRules.innerOverlap(3, 1.0, 0.625, 2), ov4 = CrewAutoloaderRules.innerOverlap(4, 1.0, 0.625, 2);
+            ok(near(CrewAutoloaderRules.ringEdge(3), 1.75) && near(CrewAutoloaderRules.ringEdge(4), 2.25) && ov3 > 0.05 && ov3 < 0.09 && ov4 == 0,
+                    "L1 ring sizes: 3x3 drawn to 3.5 (inner overlap " + ov3 + "), 4x4 drawn to 4.5 (none)");
             // user 11-18: real-size rounds, 16 slot units, a big round (CBC's own: 10 x 16 x 10 px) takes 2 -> 8 big or 16 standard
             int UN = CrewAutoloaderRules.SLOTS;
             ok(UN == 16 && CrewAutoloaderRules.big(10) && CrewAutoloaderRules.big(12) && !CrewAutoloaderRules.big(9)

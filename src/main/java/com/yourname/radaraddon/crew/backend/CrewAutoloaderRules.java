@@ -145,26 +145,73 @@ public final class CrewAutoloaderRules {
         }
     }
 
-    // ---- the 3 x 3 x 1 footprint (user 11-18: "这种起码都有3x3x1那么大") -----------------------------------------------
+    // ---- the footprint (user 11-18: "这种起码都有3x3x1那么大"; then "3.5x3.5 之类的 然后再做一个 4x4 的") ---------------
 
-    /** Cells of the footprint (one block, a part state each); the centre one is the controller (storage, cycle, drawing). */
+    /** The two sizes: 3 x 3 x 1 ({@code crew_autoloader}) and 4 x 4 x 1 ({@code crew_autoloader_large}). */
+    public static final int SMALL = 3, LARGE = 4;
+    /** Cells of the 3 x 3 footprint (one block, a part state each); the centre one is the controller (storage, cycle, drawing). */
     public static final int PARTS = 9, CENTER = 4;
 
-    /** {dx, dz} of {@code part} from the centre, world axes (a square, so the gun's facing does not move it). */
-    public static int[] partOffset(int part) {
-        return new int[]{part % 3 - 1, part / 3 - 1};
+    /** Cells of a {@code size} x {@code size} footprint. */
+    public static int parts(int size) {
+        return size * size;
     }
 
-    /** The part at {dx, dz} from the centre; -1 outside the 3 x 3. */
-    public static int partAt(int dx, int dz) {
-        return dx < -1 || dx > 1 || dz < -1 || dz > 1 ? -1 : (dz + 1) * 3 + dx + 1;
+    /** Cells before the controller on each axis: 1 for both sizes (3: -1..1; 4: -1..2, the controller one of the 4 inner cells). */
+    static int lo(int size) {
+        return (size - 1) / 2;
     }
 
-    /** Placing it needs all nine cells free / replaceable ({@code free} by part index); else refused with a hint. */
-    public static boolean footprintFree(boolean[] free) {
-        if (free == null || free.length != PARTS) return false;
+    /** The controller's part index (offset 0, 0): 4 in the 3 x 3, 5 in the 4 x 4. */
+    public static int center(int size) {
+        return lo(size) * size + lo(size);
+    }
+
+    /** {dx, dz} of {@code part} from the controller, world axes (a square, so the gun's facing does not move it). */
+    public static int[] partOffset(int size, int part) {
+        return new int[]{part % size - lo(size), part / size - lo(size)};
+    }
+
+    /** The part at {dx, dz} from the controller; -1 outside the footprint. */
+    public static int partAt(int size, int dx, int dz) {
+        int x = dx + lo(size), z = dz + lo(size);
+        return x < 0 || x >= size || z < 0 || z >= size ? -1 : z * size + x;
+    }
+
+    /**
+     * The ring's centre in the controller block's own coordinates (x = z): its centre (0.5) in the 3 x 3; in the 4 x 4 the corner
+     * the four inner cells share (1.0: the controller is the inner cell on the -x / -z side).
+     */
+    public static double ringCentre(int size) {
+        return size / 2.0 - lo(size);
+    }
+
+    /**
+     * The ring's drawn outer edge (blocks from its centre; user 11-18 "模型可以稍微做大一点 3.5x3.5 之类的"): 1.75 for the 3 x 3
+     * (0.25 past the footprint on each side), 2.25 for the 4 x 4 (drawn to 4.5).
+     */
+    public static double ringEdge(int size) {
+        return size / 2.0 + 0.25;
+    }
+
+    /** Placing it needs every cell free / replaceable ({@code free} by part index); else refused with a hint. */
+    public static boolean footprintFree(int size, boolean[] free) {
+        if (free == null || free.length != parts(size)) return false;
         for (boolean f : free) if (!f) return false;
         return true;
+    }
+
+    /** The 3 x 3 forms (kept for the callers / tests written before the 4 x 4). */
+    public static int[] partOffset(int part) {
+        return partOffset(SMALL, part);
+    }
+
+    public static int partAt(int dx, int dz) {
+        return partAt(SMALL, dx, dz);
+    }
+
+    public static boolean footprintFree(boolean[] free) {
+        return footprintFree(SMALL, free);
     }
 
     /** Slow auto refill: one item every {@code REFILL_TICKS} while a cell of that ring is free. */
@@ -246,8 +293,8 @@ public final class CrewAutoloaderRules {
 
     // ------------------------------------------------------------ the ring at real size
 
-    /** The ring's outer edge = the 3 x 3 footprint's half width (blocks, about the centre cell's centre). */
-    public static final double RING_EDGE = 1.5;
+    /** The 3 x 3 ring's drawn outer edge ({@link #ringEdge}). */
+    public static final double RING_EDGE = 1.75;
 
     /** A round's angle (deg, about +Y as the renderer turns it): the middle of its units, after the carousel turned. */
     public static double unitDeg(int start, int units, double carouselDeg) {
@@ -260,9 +307,22 @@ public final class CrewAutoloaderRules {
         return new double[]{-Math.sin(t), -Math.cos(t)};
     }
 
-    /** A round of {@code length} at real size: its centre's radius, its outer end on the ring's edge. */
+    /** A round of {@code length} at real size: its centre's radius, its outer end on the ring's edge (3 x 3). */
     public static double centreRadius(double length) {
-        return RING_EDGE - length / 2;
+        return centreRadius(SMALL, length);
+    }
+
+    public static double centreRadius(int size, double length) {
+        return ringEdge(size) - length / 2;
+    }
+
+    /**
+     * How far (blocks, along the radius) the inner ends of real-size rounds {@code length} long and {@code width} wide still
+     * overlap their neighbours ({@code units} units each) on the ring of {@code size}: 0 = none. 3 x 3 drawn to 3.5, CBC big
+     * (1 x 0.625): inner ends at 0.75, clear from 0.82 -> 0.07; 4 x 4 drawn to 4.5: inner ends at 1.25 -> 0.
+     */
+    public static double innerOverlap(int size, double length, double width, int units) {
+        return Math.max(0, clearRadius(width, units) - (ringEdge(size) - length));
     }
 
     /**

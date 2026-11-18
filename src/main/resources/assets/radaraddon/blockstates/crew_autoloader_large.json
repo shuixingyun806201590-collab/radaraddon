@@ -1,0 +1,9 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "radaraddon:block/crew_autoloader"
+      }
+    }
+  ]
+}

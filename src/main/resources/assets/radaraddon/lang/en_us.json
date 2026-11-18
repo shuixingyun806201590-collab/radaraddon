@@ -3250,6 +3250,8 @@
   "message.radaraddon.limb_base.segment_refused": "Segment %s cannot go back into blocks now",
   "message.radaraddon.limb_base.segment_gap": "This segment no longer reaches the next joint (gap at %s)",
   "block.radaraddon.crew_autoloader": "Carousel Autoloader",
+  "block.radaraddon.crew_autoloader_large": "Large Carousel Autoloader",
+  "crew.radaraddon.autoloader_no_room_large": "Not enough room: the large carousel autoloader needs a free 4 × 4 area (1 high), the clicked block one of its four middle cells",
   "crew.radaraddon.gun_why.12": "Autoloading (carousel, about 7 s; the gun goes to the loading angle)",
   "crew.radaraddon.autoloader_full": "No room in the carousel for this: 16 units, a big round (CBC shell) takes 2, a small one 1; only projectiles and full cartridges",
   "crew.radaraddon.autoloader_no_room": "Not enough room: the carousel autoloader needs a free 3 × 3 area (1 high) centred on that block"

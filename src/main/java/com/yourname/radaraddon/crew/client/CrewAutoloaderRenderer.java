@@ -37,8 +37,8 @@ public final class CrewAutoloaderRenderer implements BlockEntityRenderer<CrewAut
     static final float CHARGE_Y = 0.13f;
     static final float DRUM = (float) CrewAutoloaderRules.clearRadius(0.625, CrewAutoloaderRules.BIG_UNITS);
     static final float LIFT_UP = 70f, RAM_STROKE = 0.9f;
-    /** The 3 x 3 x 1 footprint (user 11-18): ring half-width (its full 3 across) and the carousel's top. */
-    static final float RING_R = (float) CrewAutoloaderRules.RING_EDGE, RING_H = 0.6f;
+    /** The carousel's top (the ring's half width is per size: CrewAutoloaderRules.ringEdge, 1.75 / 2.25 - user 11-18 "3.5x3.5 之类的"). */
+    static final float RING_H = 0.6f;
     /** Rammer rod (demo run 11-18: it used to sit under the breech): tip at rest this far behind the breech cell's centre, rod length. */
     static final float RAM_REST = 1.1f, ROD = 0.9f;
 
@@ -63,12 +63,14 @@ public final class CrewAutoloaderRenderer implements BlockEntityRenderer<CrewAut
         float carousel = carouselDeg(be, phase, t);
         float liftF = liftDeg(phase, t) / LIFT_UP;                        // 0 down on the ring .. 1 up behind the breech
         float ram = ramOut(phase, t);
+        int size = be.size();
+        float c0 = (float) CrewAutoloaderRules.ringCentre(size), ringR = (float) CrewAutoloaderRules.ringEdge(size);
         // user 11-18 "起码 3x3x1": everything about the footprint's centre (this cell's centre), the gun's way = the parts' north
         pose.pushPose();
-        pose.translate(0.5, 0, 0.5);
+        pose.translate(c0, 0, c0);
         pose.mulPose(Axis.YP.rotationDegrees(facingDeg));
         if (!model(pose, buf, "base", light, overlay, -0.5f)) {
-            box(pose, buf, BASE, -RING_R, 0, -RING_R, RING_R, 0.12f, RING_R, light, overlay);           // floor plate 2.8 across
+            box(pose, buf, BASE, -ringR, 0, -ringR, ringR, 0.12f, ringR, light, overlay);           // floor plate 2.8 across
             box(pose, buf, BASE, -0.35f, 0.12f, -0.35f, 0.35f, RING_H, 0.35f, light, overlay);        // hub (the drum turns with the ring)
         }
         pose.pushPose();                                                    // carousel: turns about the centre
@@ -80,15 +82,15 @@ public final class CrewAutoloaderRenderer implements BlockEntityRenderer<CrewAut
         for (int u = 0; u < n; u++) {                                        // 16 units: a round (+ its charge) per start unit
             int units = Math.max(1, be.unitsAt(u));
             if (be.unitsAt(u) == 0 && !be.filled(n + u)) {                   // empty unit: its rail only
-                if (!frame) rail(pose, buf, light, overlay, (float) CrewAutoloaderRules.unitDeg(u, 1, carousel));
+                if (!frame) rail(pose, buf, light, overlay, (float) CrewAutoloaderRules.unitDeg(u, 1, carousel), ringR);
                 continue;
             }
             pose.pushPose();
             pose.mulPose(Axis.YP.rotationDegrees((float) CrewAutoloaderRules.unitDeg(u, units, carousel)));   // its outward = -z
             float chargeH = 0f;
-            if (n + u != onTray && be.filled(n + u)) chargeH = cell(be.stack(n + u), pose, buf, light, overlay, CHARGE_Y);
+            if (n + u != onTray && be.filled(n + u)) chargeH = cell(be.stack(n + u), pose, buf, light, overlay, CHARGE_Y, size);
             else if (be.filled(n + u)) chargeH = CrewRoundDraw.size(be.stack(n + u))[2];
-            if (u != onTray && be.unitsAt(u) > 0) cell(be.stack(u), pose, buf, light, overlay, CHARGE_Y + Math.max(chargeH, 0.0f) + 0.01f);
+            if (u != onTray && be.unitsAt(u) > 0) cell(be.stack(u), pose, buf, light, overlay, CHARGE_Y + Math.max(chargeH, 0.0f) + 0.01f, size);
             pose.popPose();
         }
         if (!frame) {                                                        // the centre drum over the rounds' inner ends
@@ -107,13 +109,13 @@ public final class CrewAutoloaderRenderer implements BlockEntityRenderer<CrewAut
             ry = g[1] + 1.5;
             rz = g[2] + 0.5 - fz * RAM_REST;
         } else {                                                            // gun not seen yet: above the ring's front edge
-            rx = 0.5 + fx * (RING_R - 0.3);
+            rx = c0 + fx * (ringR - 0.3);
             ry = 1.5;
-            rz = 0.5 + fz * (RING_R - 0.3);
+            rz = c0 + fz * (ringR - 0.3);
         }
-        double hx = rx - 0.5, hz = rz - 0.5, hl = Math.hypot(hx, hz);
+        double hx = rx - c0, hz = rz - c0, hl = Math.hypot(hx, hz);
         if (hl < 0.3) { hx = -fx; hz = -fz; hl = 1; }                        // the breech right above the centre: rise behind it
-        double sx = 0.5 + hx / hl * (RING_R - 0.35), sz = 0.5 + hz / hl * (RING_R - 0.35), sy = RING_H;   // tray start on the ring
+        double sx = c0 + hx / hl * (ringR - 0.35), sz = c0 + hz / hl * (ringR - 0.35), sy = RING_H;   // tray start on the ring
         double tx = sx + (rx - sx) * liftF, ty = sy + (ry - 0.12 - sy) * liftF, tz = sz + (rz - sz) * liftF;
         pose.pushPose();
         pose.translate(tx, ty, tz);
@@ -185,21 +187,21 @@ public final class CrewAutoloaderRenderer implements BlockEntityRenderer<CrewAut
     }
 
     /** One round at real size (user 11-18), lying radially nose outward (-z), outer end on the ring's edge, bottom at {@code y}; its height. */
-    private static float cell(net.minecraft.world.item.ItemStack s, PoseStack pose, MultiBufferSource buf, int light, int overlay, float y) {
+    private static float cell(net.minecraft.world.item.ItemStack s, PoseStack pose, MultiBufferSource buf, int light, int overlay, float y, int size) {
         if (s.isEmpty()) return 0f;
         float[] z = CrewRoundDraw.size(s);
         pose.pushPose();
-        pose.translate(0, y, -CrewAutoloaderRules.centreRadius(z[0]));
+        pose.translate(0, y, -CrewAutoloaderRules.centreRadius(size, z[0]));
         CrewRoundDraw.drawReal(s, pose, buf, light, overlay);
         pose.popPose();
         return z[2];
     }
 
     /** An empty unit's rail on the floor plate (placeholder frame). */
-    private static void rail(PoseStack pose, MultiBufferSource buf, int light, int overlay, float deg) {
+    private static void rail(PoseStack pose, MultiBufferSource buf, int light, int overlay, float deg, float ringR) {
         pose.pushPose();
         pose.mulPose(Axis.YP.rotationDegrees(deg));
-        box(pose, buf, METAL, -0.03f, 0.11f, -RING_R + 0.05f, 0.03f, CHARGE_Y, -DRUM, light, overlay);
+        box(pose, buf, METAL, -0.03f, 0.11f, -ringR + 0.05f, 0.03f, CHARGE_Y, -DRUM, light, overlay);
         pose.popPose();
     }
 
