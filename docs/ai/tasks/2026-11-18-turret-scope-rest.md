@@ -1,6 +1,6 @@
 # TURRET-SR 耳轴给旁边的炮镜伸出支撑臂
 
-- 状态：待审查（代码与容器检查完成）
+- 状态：完成，待合线（整合会话 11-18：最小验证、推送后直接合，不送审）
 - 来源：用户 11-18（CREW 会话转达原话）："这个炮耳轴做一下对这个炮镜的模型适配，自动检测在左边还是右边的相邻位置，就伸出支撑结构托住炮镜，而不让他悬空。"参考结构 paota.nbt。
 - 执行：turret-loader 执行会话；审查：整合会话指定（建议原审查会话 session_01AcTM7NFEEig29PkySvNL57）；不是执行会话
 - 基线：`feat/turret-p5-ballast@321f7262e`｜分支：`feat/turret-scope-rest`
@@ -47,5 +47,10 @@
   - `MagazineBlock` 的改动只读过代码，**没有编译过**（容器测试模组不含弹药架，整模组也编不了）；
   - 真弹药架在炮塔上：激活后原位不画、占位格画得对不对；点占位格能否打开界面（界面按真方块位置判距离，大炮塔转到远处可能够不着）；多格弹药架只有一部分在炮塔胶合范围内时的表现；
   - 占位格被打掉（未引爆）时真方块被 `destroyBlock`，库存按弹药架自己的移除逻辑处理，没看过是否掉落。
+
+## 合并整合线之后（11-18）
+- 分支已合入 `origin/integrate-20261014`（`turret_live` 标签两边条目都保留，末尾追加 `ammo_magazine`）。
+- 整合线的 `CranePartRenderer` 新引用了 `limb/art/LimbHingeRender`，炮塔容器测试台因此编不过；在 `tools/ai/turret/realgame/build.sh.txt` 里加了空替身（只动测试台）。
+- 合并后复跑（运行已验·容器）：支撑臂 + 弹药架 10 过 0 败（[日志](evidence/turret-scope-rest/support-rack-run4-merged-log.txt)）；原有全套 162 过 0 败（[日志](evidence/turret-scope-rest/turret-test-run42-main-suite-merged-log.txt)）；纯测试 94 过 0 败。
 
 ## 审查结论（审查者填）
