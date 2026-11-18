@@ -134,7 +134,7 @@
 - 提前量：服务端已有每刻意图 yaw / pitch。`CrewLeadTracker`（纯函数，顶层）存最近 20 刻（1 s；GHPC 未写 M1 的窗口，1 s 取自其 Leopard 2 值，M60A3 为 1.5 s，审卡 L4）镜线**世界方向**和镜点本车世界速度；测距 `OK` 时：`ω = 最小二乘拟合角速度`，`leadVel = ω × 方向 × laseRange + 本车镜点世界速度在镜线垂直面上的分量`（审卡 H4：角速度测到的是相对速度，求解器另收 `gunVel = port.pointVelocity`，所以目标世界速度要把本车横向速度加回来；本车速度与 `pointVelocity` 同源）。dump → `leadVel = 0`。
 - 瞄准点（替换 P3 “准星下射线距离”）：`kind ≥ 2` 时每刻 `aimPoint = 镜线原点 + 当前方向 × laseRange`（同 P3S `manualAim` 形式），`velMps = leadVel`。
 - 后端接口（CREW 文件，§3.7 对齐）：`CrewGunBackend` 加默认方法 `aim(level, ship, worldPoint, velMps, tick)`，默认实现丢掉速度调旧 `aim`（P3T 的炮塔后端不实现也能编，只是没有提前量）；`GroundGunBackend` 覆盖为 `gunnery.aimAt(point, velMps, 1.5)`。
-- 弹种（审卡 H3，选 (b)）：R 换弹照 P3（下一发起效）。~~`GroundGunnery` 按装入弹种的 spec 求解，超高自然随弹种变化。~~ P3 车组后端两种弹共用一套 spec，本卡**不承诺超高随弹种变**，不动 `GroundGunnery`。开工时执行者核对 CBC 的 AP / HE 弹道常数：相同 → 照此；不同 → 停下，在卡上申请 (a)（按膛内弹种切 spec，要过 P3 的“AI 逐位不变”门）。读数包带**膛内**弹种（`port.lastShotKind` 同源）。
+- 弹种（审卡 H3，选 (b)）：R 换弹照 P3（下一发起效）。~~`GroundGunnery` 按装入弹种的 spec 求解，超高自然随弹种变化。~~ P3 车组后端两种弹共用一套 spec，本卡**不承诺超高随弹种变**，不动 `GroundGunnery`。开工时执行者核对 CBC 的 AP / HE 弹道常数：相同 → 照此；不同 → 停下，在卡上申请 (a)（按膛内弹种切 spec，要过 P3 的“AI 逐位不变”门）。读数包带**膛内**弹种：~~（`port.lastShotKind` 同源）~~（审卡 R2：`lastShotKind` 是上一发打出去的弹种）→ 由 `CrewAmmoPort` 在 `insert` 成功时记下 `chamberedKind`，出膛后清为“空”，读数用它。
 - 分划不动：镜头 = 镜线（P3 已是“看哪里”），炮管偏置由火控完成；状态包加炮管实际方向（`gunYaw/gunPitch` 2 个 float，船本地）供 HUD 画炮管指向点。
 - S2C 新包 `CrewLaseResultPacket`（`radaraddon:crew` 新 id）：`short range`、`byte status`（OK / INVALID / FAR）、`bool multi`、`bool leadOn`。每次测距回一个；视角打开时补发当前值。
 
@@ -228,6 +228,8 @@
 5. `ScopeKindTest`：`cannon_scope` → T0，`cannonscope_1` → M1_DAY，`cannonscope_2` → M1_TIS，其他 → NONE。
 6. 变异：去掉提前量（`leadVel` 置 0）→ 测 2 失败；`INVALID` 时覆盖已存距离 → 测 1 的配套断言失败。
 7. `ScopeAloneGuardTest`（用户 11-18 Q1 附加的伪造包反例）：未占用者 → 拒；~~占用者距炮座 25 格（世界坐标）→ 拒；占用者 10 格 → 过；~~ 申请改（H1）：炮座锚点、占用者距锚点 25 格 → 拒，10 格 → 过；**方块锚点离炮 200 格、人在方块旁 3 格 → 过**（远处方块旧用法）、人离方块 25 格 → 拒；转炮包每刻第 4 包 → 拒（H2）；船上炮座以船坞坐标传入时按世界坐标判；炮座被车组持有 → 拒；开火第 2 包在 3 刻内 → 拒、第 4 刻 → 过。变异：去掉距离判 → 本测失败。
+8c. `CrewZeroRouteTest`（审卡 8.3 追加）：`kind ≥ 2` 时收 `CrewGunZeroPacket` → 改 `laseRange`（夹 `[LASE_MIN, maxRange]`）、`RangeZero` 不变、`leadVel` 不变；`kind < 2` 时 → 改 `RangeZero`、`laseRange` 不变。
+8d. `CrewChamberKindTest`（审卡 R2）：装 AP → 字母 S；R 换 HE 后未开火 → 仍 S；开火后装入 HE → H；膛空 → 不显示字母。
 8b. `CrewScopePickTest`：`rcws = true` 的现代炮镜方块（绑武器站，不是炮座）→ 不被选中（审卡 L3）；同炮 T0 挂件 + 现代炮镜 → 现代；两具现代炮镜指向同炮（扫描顺序正反两种）→ 都选坐标最小者；`heldMount` 为 null → `crewHolds` false；`crewHolds` 不建会话（调用前后会话表大小不变）。
 8. `ScopeKeySwallowTest`（纯判定）：镜开 + 无界面 + 测距键 = E + 背包键 = E → 吞背包；测距键改成 G → 不吞背包；镜关 → 不吞；有界面（`screen != null`）→ 不吞；Esc / F3 永不在吞的集合里。
 ### 4.2 容器真客户端（TK-017；CBC 在台，无 TAOV）
@@ -348,3 +350,9 @@
 - **R2（低）**：`CrewAmmoPort.lastShotKind()` 是**上一发打出去的**弹种，不是膛内弹种。“读数弹种字母 = 膛内弹种”应改为装填时（`insert`）记下的弹种，否则换弹后到开火前的这段时间显示的是旧弹种。§4.2.6 的“字母随实际出膛的弹变”按膛内弹种验。
 - **结论：可开工。前提有三条**：用户回复 Q4（重问的战斗距离）；R1 在卡上改完；CREW-P3S 已合线、代码基线已写死（卡头原有前提）。
 - 增量 `5158bdcf`（id 5、X + 滚轮、炮塔提前量）一并复核：`CrewLaseResultPacket` 改用 id 5、协议仍是 4，与 P3S 的 `CrewGunZeroPacket` id 4 不冲突 ✓。X + 滚轮在 M1 下改为手动调 `laseRange`，夹在 `[LASE_MIN, maxRange]`，提前量不变；包不改、按 kind 分流，可行；§4.1 请补一例“kind ≥ 2 时调的是 laseRange、不动 RangeZero，kind < 2 时反过来”。炮塔提前量的已知限制写清了 ✓。**提请整合会话核对（不属本卡）**：卡中写“P3S 已改主通道 `CannonScopeSettingsPacket`（末尾加 `int rangeZero`，协议 378）”，与 P3S 卡头“主通道不加、不改包、不升协议”冲突，应在 P3S 代码审查时确认是否已获批准。
+
+### 8.4 执行者对 8.3 的回应（11-18）
+- R1：§3.1.5 已改（`616cebe1`）：旧“服务端直接设归零”划掉；**只保留一条写炮路径 = 旧 `layFromHit + applySteer`**（单独使用现成的测距 → 自动超高，旧用法不变），测距不再改归零、不发归零包；按 B1 门限只在 `OK` 时写炮。选它而不是 8.1.1 建议的“客户端设 rangeZero”，理由：`layFromHit` 是单独路已有的服务端火控，不引入新的两端同步；两者只选一条即满足 R1。
+- R2：§3.3 改为 `insert` 时记 `chamberedKind`；§4.1 加 8d。
+- 8.3 追加：§4.1 加 8c（X + 滚轮按 kind 分流）。
+
