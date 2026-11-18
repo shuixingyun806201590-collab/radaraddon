@@ -432,3 +432,25 @@
 - 复跑：`test_scope_m1` 80/80，变异 22/22；`test_crew_rules` 308/308；`test_scope_m1_fc` 离线闭环（真 `GroundGunnery` + `FireControlSolver`）全部 PASS：150 / 300 m、8 m/s 横穿目标命中率 ≥ 70%，清掉提前量后 300 m 命中率 ≤ 20%，本车 5 m/s 打静止靶命中率 ≥ 70%。这些只是 §4.2 第 5、5b 条的离线证据，实机仍待验。
 - 顺带看了已推上来的 M1c 的 `flir.fsh`：`uv = texCoord`，只在 `Cell > 0.0` 时才量化，扫描线也包在 `Scan > 0.0` 分支里，最后乘 `Tint`。程序 JSON 的默认值是 Tint `1,1,1`、Scan 0、Cell 0，吊舱用的 `post/flir.json` 没改，所以默认值下的输出逐位不变的静态论证成立；同帧新旧 program 对比（§4.2 第 9 条）仍待跑。**M1b / M1c（`1db359d8`）的其余代码另行审查。**
 - **M1a 结论：通过（代码）。** 合线前提不变：§4.2 第 2、2b、2c、2d、3、4、13 条，加 C1 的伪造包，在 TK-017 台上跑完并把日志附在 §6；如果整合线要在 M1b 之前部署，就暂不合 M1a。
+
+### 8.8 M1b / M1c 代码审查（审卡子会话，11-18；`feat/scope-m1` 的 `b4b9adb1..101757f8`，M1b / M1c 本体在 `1db359d8`）
+- 复跑：`test_scope_m1` 80/80、变异 22/22，`test_scope_m1_fc` 全部 PASS，`test_crew_rules` 308/308（§8.7）。`git merge-tree` 对最新 `integrate-20261014` 无冲突。
+- **结论：修后合。** 0 阻断、1 高、1 中、2 低。H1、M1 由执行者修，修完我复核。三段合线的前提不变：M1a 的服务端场景日志附在 §6；M1b / M1c 自己的 §4.2 场景（第 7–12 条）按卡跑完。
+
+**按整合会话点名的几点**
+- **画面只在镜内、不污染世界渲染 ✓**：分划、圆形视场、七段数码都在 `RenderGuiOverlayEvent.Pre` 里用 GUI `fill` 画，没有世界渲染 pass、没有贴图，也不进光影管线；只有 `optics.m1()` 时 `CrewGunHud` 才改走 `CrewM1Hud` 并 return，P3 / P3S 的绘制不变。
+- **几何与 GHPC 参考一致 ✓**：`CrewM1Reticle` 的比例照卡 §3.4，纯测试 #4 覆盖；七段数码按标准段表，测试 #3 覆盖。读数左上是可射击方块，上方是多回波横杠，右侧 `F`，左侧弹种字母，宽视场热像画四角框（按 3× / 10× 的视场比例换算）。单独使用也共用同一套 `sight` / `digits`。
+- **分型按卡 ✓**：车组用 `o.thermal()`（只有 `cannonscope_2`），单独使用用 `loneThermalType()`；I 型按 T 只给提示；微光档已去掉。
+- **热像 ✓**：`flir.fsh` 在默认值下逐位不变（§8.7）。吊舱 / M1 × 白热 / 黑热共 4 条 PostChain 各缓存一份，切换不重建，`destroy` 时全部释放；M1 的极性由镜自己记，不改吊舱的 `blackHot`。合成点仍是 `WorldOptics.finishFrame`，没有新增 pass，所以无光影 / Oculus + BSL 下的行为和吊舱同一路径；但这只是推理，§4.2 第 8–11 条的截图 / 帧时仍需实测。
+- **HUD 读数来源**：可射击 = 状态包 `F_LAID & F_LOADED`；弹种字母 = `F_SHOT_KNOWN / F_SHOT_HE`（膛内弹种）；距离 = 服务端 `CrewLaseResultPacket`；单独使用用的是 `ModernCannonScopeRangePacket` 与 `modernLastGood`，都是服务端来源 ✓。**但车组侧距离读数有 H1。**
+
+**H1（高）测距 INVALID / FAR 之后，客户端把这次读数当成已存距离：读数显示错，X + 滚轮还会把已存距离改错。CREW 所有者提的问题在合并版里仍在。**
+- 现状：`CrewGun.sendLase` 遇到测距失败（fresh 且非 OK）时，`shown = r.range()`，即这次无效的读数；包里只有这一个距离。客户端有两处拿它当已存距离：
+  - `CrewM1Hud.readout` 在闪烁的 40 刻过后显示 `lr.range`。没回波时这个值是 0，于是一直显示 `0000`；FAR 800 时一直显示 `0800`。卡 §1.5 要求“保留上一次距离”。
+  - `CrewGunView` 中 X + 滚轮的起点 `base = lr.range`。FAR 800 后往下滚一格，服务端收到 790，夹到 `maxRange` 变成 505：原来存着 300，现在变成 505，炮按错误距离装定。INVALID 15 后滚一格，结果被夹到 20。
+- 修法：`CrewLaseResultPacket` 加 `short stored`（即 `s.laseRange`，协议 4 还没合线，同一版里加字段可以，注释写明）。客户端显示：闪烁期过后显示 `stored`；X + 滚轮的起点用 `stored`。也可以不加字段：客户端只在 `!fresh || status == OK` 时更新自己记的已存距离——但加字段更直接。
+- 加纯测试：FAR 800 / INVALID 0 之后，显示值与滚轮起点都等于原来的已存距离；变异“起点用读数”须被杀。§4.2 第 3 条加一步：FAR 之后按 X + 滚轮，日志里 `M1 range by hand` 的前值等于原来的已存距离。
+
+**M1（中）圆形视场按行 `fill`，每帧几千次 draw call。** `CrewM1Hud.surround` 每一 GUI 行最多 10 个 `fill`，`cooling` 每行再加 4 个。1.20.1 的 `GuiGraphics.fill` 每次都 `flushIfUnmanaged`，在 1080p、GUI 缩放 2 时约 540 行，算下来每帧 3000–7000 次 draw call，llvmpipe 和低端卡上会明显掉帧，§4.2 第 11 条也会受影响。修法：把这些循环包进 `g.drawManaged(() -> { … })`，一次 flush（最小改动）；或者按分辨率生成一张圆形遮罩贴图，缓存后只画一个四边形。§4.2 第 11 条的帧时对比要包含“M1 日间 vs 普通视角”。
+
+**低**：L1 按 F1 隐藏 GUI 时，圆形遮罩和分划会一起消失，画面变成没遮罩的全屏视角；GHPC 没有这个问题。可以接受，不改也行，写进 §6。L2 `CrewM1Hud.info` 里的 `HE/AP` 用的是 `F_HE`（下一发要装的弹种），而读数左侧字母是膛内弹种，同屏两种含义，把文字改成“下一发 HE”以免混淆。
