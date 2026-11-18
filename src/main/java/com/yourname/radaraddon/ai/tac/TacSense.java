@@ -44,7 +44,11 @@ public final class TacSense {
 		BlockPos col = BlockPos.containing(x, 0, z);
 		// Spark 10-25: hasChunkAt passed a chunk still generating under AiFarKeep's tickets and getHeight parked the server thread
 		// until it was done (GaPilot -> own -> ground, 8% of the tick). CampaignChunks.loaded (getChunkNow) never waits.
-		if (!CampaignChunks.loaded(l, col)) return l.getSeaLevel();
+		if (!CampaignChunks.loaded(l, col)) {
+			// VSPEED-2: no chunk, but a fast hull's physics may have been given the generator's ground here: read that (NaN otherwise)
+			double known = VsPhysics.groundAhead(l, x, z);
+			return known > l.getSeaLevel() ? known : l.getSeaLevel();
+		}
 		return l.getHeight(Heightmap.Types.MOTION_BLOCKING, col.getX(), col.getZ());
 	}
 

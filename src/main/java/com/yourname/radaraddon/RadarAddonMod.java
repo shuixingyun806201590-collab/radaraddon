@@ -2410,6 +2410,11 @@ public class RadarAddonMod {
          net.minecraftforge.fml.config.ModConfig.Type.COMMON,
          com.yourname.radaraddon.airc.game.AircConfig.SPEC,
          com.yourname.radaraddon.airc.game.AircConfig.FILE);
+      // VSPEED-2: terrain ahead of fast ships, riders do not wait for chunks (config/radaraddon-vsahead.toml).
+      net.minecraftforge.fml.ModLoadingContext.get().registerConfig(
+         net.minecraftforge.fml.config.ModConfig.Type.COMMON,
+         com.yourname.radaraddon.vs2.VsAheadConfig.SPEC,
+         com.yourname.radaraddon.vs2.VsAheadConfig.FILE);
       // PL-014 D3: per-world server switches for tactical radio / Milu support (serverconfig/radaraddon-radio-server.toml).
       net.minecraftforge.fml.ModLoadingContext.get().registerConfig(
          net.minecraftforge.fml.config.ModConfig.Type.SERVER,

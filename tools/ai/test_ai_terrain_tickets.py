@@ -75,6 +75,11 @@ public class VS2ReflectionHelper { public static int yardX=Integer.MAX_VALUE;
  public static boolean isLiveMinecraftLevel(Level l){return true;} public static Vec3 worldPosForFlightTicket(ServerLevel l,double x,double y,double z){return new Vec3(x,y,z);}
  public static boolean chunkRegionTouchesShipyard(Level l,int cx,int cz,int r){return cx+r>=yardX;} public static boolean isShipyardClaimChunk(Level l,int cx,int cz){return cx>=yardX;}
  public static Vec3 getShipPos(Object s){return null;} public static Vec3 shipyardPosToWorld(Object s,double x,double y,double z){return null;} public static Object getShipById(ServerLevel l,long id){return null;} }""",
+    # VSPEED-2: which hulls are too fast for chunks to be made about them, and which chunks are saved (x below a line)
+    "com/yourname/radaraddon/vs2/VsPhysics.java": """package com.yourname.radaraddon.vs2; import java.util.*;
+public class VsPhysics { public static final Set<Long> tooFast=new HashSet<>(); public static boolean tooFastForChunks(net.minecraft.server.level.ServerLevel l,long id){return tooFast.contains(id);} }""",
+    "com/yourname/radaraddon/world/ChunkDemand.java": """package com.yourname.radaraddon.world;
+public class ChunkDemand { public static int savedBelowX=Integer.MIN_VALUE; public static boolean saved(net.minecraft.server.level.ServerLevel l,int cx,int cz,int r){return cx+r<savedBelowX;} }""",
     "com/yourname/radaraddon/campaign/AcePilot.java": "package com.yourname.radaraddon.campaign; public class AcePilot { public static void note(Object l,long id,String n){} }",
     "com/yourname/radaraddon/campaign/CampaignBodies.java": "package com.yourname.radaraddon.campaign; public class CampaignBodies { public static boolean member(net.minecraft.server.level.ServerLevel l,long id){return false;} }",
     "com/yourname/radaraddon/campaign/CampaignShell.java": "package com.yourname.radaraddon.campaign; public class CampaignShell { public static boolean isShell(net.minecraft.server.level.ServerLevel l,long id){return false;} }",
@@ -121,6 +126,25 @@ public class TerrainProbe {
     if(w[0].equals("radaraddon_ai_air_lead")){leads++;leadNear&=t<10||(Math.abs(kx-lx)<=1&&Math.abs(kz-lz)<=1);}}}
   System.out.println("MOVES follow="+m.cache.fresh.getOrDefault("radaraddon_ai_air",0)+" lead="+m.cache.fresh.getOrDefault("radaraddon_ai_air_lead",0)
    +" followNear="+followNear+" leadNear="+leadNear+" leadSeen="+(leads>0));
+  // 9. VSPEED-2: a hull too fast for chunks to be made about it asks only for saved chunks
+  ServerLevel n=new ServerLevel(); com.yourname.radaraddon.vs2.VsPhysics.tooFast.add(30L);
+  for(int t=0;t<=40;t+=5){n.time=t;AiFarKeep.pulse(n,30L,t*10.0,120,8);}
+  int never=n.cache.held.size();
+  ServerLevel sv=new ServerLevel(); com.yourname.radaraddon.vs2.VsPhysics.tooFast.add(31L); com.yourname.radaraddon.world.ChunkDemand.savedBelowX=Integer.MAX_VALUE;
+  double sx=0; for(int t=0;t<=40;t+=5){sv.time=t;sx=t*10.0;AiFarKeep.pulse(sv,31L,sx,120,8);}
+  Set<String> sk=keyed(sv); boolean sAhead=true;for(int d=0;d<=240;d+=16){int c=(int)Math.floor(sx+d)>>4;for(int z=-1;z<=1;z++)sAhead&=sk.contains(c+","+z);}
+  boolean sFollow=sv.cache.held.keySet().stream().anyMatch(q->q.startsWith("radaraddon_ai_air ")), sLead=sv.cache.held.keySet().stream().anyMatch(q->q.startsWith("radaraddon_ai_air_lead "));
+  // (saved up to chunk x 20: a follow or lead ticket, radius 3, wants x+5 below the line; a terrain ticket, radius 1, x+3)
+  ServerLevel e=new ServerLevel(); com.yourname.radaraddon.vs2.VsPhysics.tooFast.add(32L); com.yourname.radaraddon.world.ChunkDemand.savedBelowX=20;
+  boolean edge=true; int edgeSeen=0;
+  for(int t=0;t<=60;t+=5){e.time=t;AiFarKeep.pulse(e,32L,t*10.0,120,8);
+   for(String q:e.cache.held.keySet()){if(e.cache.held.get(q)!=(long)t)continue;String[] w=q.split(" ");int kx=Integer.parseInt(w[1]);edgeSeen++;
+    edge&=w[0].equals("radaraddon_ai_air_terrain")?kx+3<20:kx+5<20;}}
+  // (no longer too fast: at the next pulse it is kept as any other hull)
+  com.yourname.radaraddon.vs2.VsPhysics.tooFast.remove(30L); n.time=45; AiFarKeep.pulse(n,30L,450.0,120,8);
+  boolean back=n.cache.held.keySet().stream().anyMatch(q->q.startsWith("radaraddon_ai_air "))&&terrain(n)>=9;
+  com.yourname.radaraddon.world.ChunkDemand.savedBelowX=Integer.MIN_VALUE; com.yourname.radaraddon.vs2.VsPhysics.tooFast.clear();
+  System.out.println("TOOFAST never="+never+" savedAhead="+sAhead+" savedFollow="+sFollow+" savedLead="+sLead+" edge="+edge+" edgeSeen="+(edgeSeen>0)+" back="+back);
   // 7. release drops the hull's current tickets at once; chunks it passed expire on their own (60 ticks)
   AiFarKeep.release(l,1L); long now=l.cache.held.values().stream().filter(v->v==40L).count();
   l.time=101;l.getChunkSource().purge(); System.out.println("RELEASE now="+now+" later="+l.cache.held.size());
@@ -182,6 +206,12 @@ else:
         check(field(out, "MOVES", "followNear") == "true", "PERF-1: the follow ticket stays within one chunk of the hull at every pulse")
         check(field(out, "MOVES", "leadNear") == "true" and field(out, "MOVES", "leadSeen") == "true",
               "PERF-1: the lead ticket stays within one chunk of the lead point at every pulse")
+        check(field(out, "TOOFAST", "never") == "0", "VSPEED-2: too fast over land never saved: no ticket of any kind")
+        check(field(out, "TOOFAST", "savedAhead") == "true" and field(out, "TOOFAST", "savedFollow") == "true" and field(out, "TOOFAST", "savedLead") == "true",
+              "VSPEED-2: too fast over saved land: follow, lead and the whole corridor as for any hull")
+        check(field(out, "TOOFAST", "edge") == "true" and field(out, "TOOFAST", "edgeSeen") == "true",
+              "VSPEED-2: too fast at the edge of saved land: tickets only where nothing would be generated (radius + 2 saved)")
+        check(field(out, "TOOFAST", "back") == "true", "VSPEED-2: no longer too fast: tickets again at the next pulse")
         base = subprocess.run(["git", "show", "d80e5dcd:src/main/java/com/yourname/radaraddon/ai/AiFarKeep.java"], cwd=ROOT,
                               capture_output=True, text=True).stdout
         before = run(base, (SRC / "ai/AiTerrainChunks.java").read_text(encoding="utf-8")) if base else None
@@ -195,6 +225,8 @@ else:
             check(False, "pre-PERF-1 AiFarKeep (d80e5dcd) runs for the move comparison")
 
     fk = (SRC / "ai/AiFarKeep.java").read_text(encoding="utf-8")
+    check("if (ask) sl.getChunkSource().addRegionTicket(TICKET, next, RADIUS, next, true);\n\t\t\tTICKETS.put(shipId, next);" in fk,
+          "VSPEED-2: the hull stays in TICKETS without a ticket (holdsChunksFor: its TAOV pilot gets no view tickets back)")
     check('"radaraddon_ai_air_terrain"' in fk and "\t\t\t60\n" in fk, "terrain ticket type has a 60-tick lifespan (expires on its own)")
     check("addRegionTicket(TERRAIN_TICKET, c, TERRAIN_R, c, true)" in fk and "TERRAIN_R = 1" in fk, "terrain ticket: radius 1 per chunk")
     check("[AiTerrain]" not in fk and "SLOW_LOG" not in fk, "the [AiTerrain] slow probe is gone (10-25 cleanup: its lines showed turns, not missing terrain)")
@@ -207,6 +239,12 @@ else:
     g = ts.split("static double ground(", 1)[1].split("\n\t}", 1)[0]
     check("CampaignChunks.loaded(l, col)" in g and "hasChunkAt" not in g.replace("// Spark 10-25: hasChunkAt", ""),
           "TacSense.ground reads only chunks already loaded (spark 10-25: hasChunkAt let getHeight wait for a generating chunk)")
+    check("VsPhysics.groundAhead(l, x, z)" in g and "known > l.getSeaLevel() ? known : l.getSeaLevel()" in g,
+          "VSPEED-2: TacSense.ground, with no chunk loaded, reads the ground a fast hull's physics was given (never below sea level, NaN falls to sea level)")
+    fp = (SRC / "ai/FighterAirPilot.java").read_text(encoding="utf-8")
+    ct = fp.split("private static double columnTop(", 1)[1].split("\n\t}", 1)[0]
+    check("VsPhysics.groundAhead(sl, x, z)" in ct and "known > BvrAirSteer.SEA ? known : BvrAirSteer.SEA" in ct and "getChunkNow" in ct,
+          "VSPEED-2: FighterAirPilot.columnTop, with no chunk loaded, reads the same ground (and still never asks for a chunk)")
     tc = (SRC / "ai/AiTerrainChunks.java").read_text(encoding="utf-8")
     check("public final class AiTerrainChunks" in tc and "class " not in tc.split("public final class AiTerrainChunks", 1)[1], "AiTerrainChunks: top-level, no nested types")
 

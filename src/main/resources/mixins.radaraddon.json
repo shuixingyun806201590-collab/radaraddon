@@ -7,6 +7,13 @@
     "plugin": "com.yourname.radaraddon.mixin.RadarMixinPlugin",
     "mixins": [
         "MixinEntityAircDry",
+        "MixinServerChunkCacheRiderNoWait",
+        "MixinEntityRiderNoSyncChunk",
+        "MixinServerLevelRiderScope",
+        "MixinServerPlayerRiderScope",
+        "MixinServerGamePacketRiderScope",
+        "MixinPlayerTicketTrackerNoNewWhileFast",
+        "MixinDistanceManagerDemandScope",
         "MixinBoatAircDry",
         "MixinLevelChunkAircChange",
         "create.MixinContraptionCampaign",

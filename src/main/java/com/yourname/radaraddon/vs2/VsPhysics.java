@@ -559,6 +559,24 @@ public final class VsPhysics {
    }
 
    /**
+    * VSPEED-2: is this ship, right now, too fast for chunks to be made about it, its physics ground given ahead of it by
+    * VsTerrainAhead instead (config noNewChunksSpeed, and two seconds after)? Whoever keeps world chunks about a ship for its
+    * physics' sake asks only for saved ones then (world/ChunkDemand.saved). Server thread.
+    */
+   public static boolean tooFastForChunks(@Nullable net.minecraft.server.level.ServerLevel level, long shipId) {
+      return VsTerrainAhead.carries(level, shipId);
+   }
+
+   /**
+    * VSPEED-2: the ground at (x, z) as the physics of a fast ship was given it ahead of the chunks (VsTerrainAhead.groundKnown):
+    * the first free y over the generator's bare ground, or NaN where nothing is known. For AI ground readings where no chunk
+    * is loaded. Server thread.
+    */
+   public static double groundAhead(@Nullable net.minecraft.server.level.ServerLevel level, double x, double z) {
+      return VsTerrainAhead.groundKnown(level, x, z);
+   }
+
+   /**
     * AIRC: the dry room of the ship's chambers under the sea lifts it with `lift` newtons at (x, y, z) of the shipyard (see
     * VsFloodInducer.lift for the rest); said once a tick, and with `most` 0 when there is none. False: the ship is not loaded.
     */

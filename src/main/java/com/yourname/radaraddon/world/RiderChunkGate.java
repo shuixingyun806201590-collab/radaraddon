@@ -1,0 +1,355 @@
+package com.yourname.radaraddon.world;
+
+import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.vs2.VsAheadConfig;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.biome.Biomes;
+import net.minecraft.world.level.chunk.EmptyLevelChunk;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+import java.util.IdentityHashMap;
+import java.util.Iterator;
+import java.util.Map;
+
+/**
+ * VSPEED-2: whatever is carried fast does not make the server's thread wait for the chunk it is in.
+ * <p>
+ * A player on a ship at 250 m/s is in a chunk that is not loaded, often not even made, most of the time: it crosses
+ * sixteen of them a second. Everything its tick does there (the fluid at its eyes, the block under its feet, its
+ * collisions, Forge's "ensure target chunk is loaded" in Entity.setPosRaw) asks the world for that chunk, and the world
+ * loads or generates it then and there and has the server's thread wait (spark, in the container: the player's tick
+ * and the waits under it were what took the server from 20 ticks a second to under 1). Here, while such an entity is
+ * being ticked or moved, a chunk that is not there reads as an empty one, as it does on a client beyond what it has
+ * been sent: air, no fluid, nothing to stand on; nothing is loaded for the asking and nothing is waited for. The
+ * chunk still comes the usual way, by the player's own view.
+ * <p>
+ * "Carried fast": a player that has gone faster than the config's riderSpeed over the last half second, by the clock
+ * and all one way (see RiderTrack; and for a second and a half after), and whatever rides on one. What flies to hit
+ * something (see {@link #munition}) is never: while it is ticked the gate is shut. The mixins bracket the entity's
+ * tick and the player's movement packets with {@link #enter} / {@link #leave}; {@link #open} is asked by the chunk
+ * source. Server thread only: asked from any other thread, it is shut.
+ */
+@Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+public final class RiderChunkGate {
+	/** Carried fast stays so for this long after it was last seen fast (ns): see {@link #fast}. */
+	private static final long LINGER = 1_500_000_000L;
+	/** See the player loop: how long after it was last fast a player whose own chunk is not there keeps the gate open; and how long "too fast for new chunks" lasts. */
+	private static final long LONG = 30_000_000_000L, TOO_FAST_LINGER = 2_000_000_000L;
+	private static final int NEAR = 12, NEAR_SHIP = 14;
+	/** Where the fast ships are: dimension (its key's hash), chunk x, chunk z, three numbers a ship. Replaced whole every tick by whoever knows the ships. */
+	private static volatile int[] HOT = new int[0];
+
+	/** The fast ships of one dimension this tick (chunk x, chunk z pairs, `n` numbers of `xz`): told by "terrain ahead". */
+	public static void fastShips(int dimension, int[] xz, int n) {
+		int[] was = HOT;
+		int keep = 0;
+		for (int i = 0; i + 2 < was.length; i += 3) if (was[i] != dimension) keep += 3;
+		int[] now = new int[keep + n / 2 * 3];
+		int o = 0;
+		for (int i = 0; i + 2 < was.length; i += 3) {
+			if (was[i] == dimension) continue;
+			now[o++] = was[i];
+			now[o++] = was[i + 1];
+			now[o++] = was[i + 2];
+		}
+		for (int i = 0; i + 1 < n; i += 2) {
+			now[o++] = dimension;
+			now[o++] = xz[i];
+			now[o++] = xz[i + 1];
+		}
+		HOT = now;
+	}
+	private static final Map<ServerPlayer, RiderTrack> PLAYERS = new IdentityHashMap<>();
+	private static final byte[] STACK = new byte[64];
+	private static final byte FAST = 1, MUNITION = 2;
+	private static final net.minecraft.tags.TagKey<net.minecraft.world.entity.EntityType<?>> WEAPONS = net.minecraft.tags.TagKey.create(Registries.ENTITY_TYPE, new net.minecraft.resources.ResourceLocation(RadarAddonMod.MOD_ID, "chunkload_weapons"));
+	private static final java.util.concurrent.atomic.AtomicInteger OFF_THREAD = new java.util.concurrent.atomic.AtomicInteger();
+	private static volatile long offThreadAt;
+	private static long offThreadShut;
+	private static int strict;
+	private static final EmptyLevelChunk[] EMPTY = new EmptyLevelChunk[8];
+	private static volatile Thread server;
+	private static int top, depth, nextEmpty, fastNow;
+	private static long tick, answered;
+	private static int hooks;
+
+	private RiderChunkGate() {
+	}
+
+	@SubscribeEvent
+	public static void onServerTick(TickEvent.ServerTickEvent e) {
+		MinecraftServer s = e.getServer();
+		if (e.phase == TickEvent.Phase.START) {
+			server = Thread.currentThread();
+			// (a tick that threw between an enter and its leave must not leave the gate open)
+			top = 0;
+			depth = 0;
+			strict = 0;
+			tick++;
+			if (TRACE && tick % 100 == 0) sayWaits();
+			return;
+		}
+		if (!VsAheadConfig.riders()) {
+			PLAYERS.clear();
+			fastNow = 0;
+			return;
+		}
+		double speed = VsAheadConfig.riderSpeed(), tooFast = VsAheadConfig.noNewSpeed();
+		long now = System.nanoTime();
+		int fast = 0;
+		// (every world's own players, not the server's list: whoever holds a view in a world is in that world's list)
+		for (ServerLevel l : s.getAllLevels()) {
+			for (ServerPlayer p : l.players()) {
+				RiderTrack was = PLAYERS.get(p);
+				int dim = l.dimension().hashCode();
+				if (was == null) PLAYERS.put(p, was = new RiderTrack());
+				// (another world: a journey, not a speed, and the end of whatever speed there was)
+				if (was.dimension != dim) was.forget();
+				was.dimension = dim;
+				// By the clock and over a stretch of time, not by one tick's step: see RiderTrack. (A server that has fallen
+				// behind runs its ticks one upon the other to catch up, a ship moves by the clock all the same, and what it
+				// carries then moves next to nothing from one tick to the next though it is as fast as ever. Reckoned by the
+				// tick, the gate shut in just those ticks, the server waited for chunks again, fell further behind, and so on:
+				// seconds-long halts in the container.)
+				was.add(now, p.getX(), p.getZ());
+				if (was.faster(speed)) {
+					was.gate = was.fast = now;
+					was.waitsForGround = true;
+				}
+				if (was.faster(tooFast)) was.tooFast = now;
+				// (where vanilla has this player's view centred: it follows the player's own packets, and can be chunks behind)
+				was.viewX = p.getLastSectionPos().x();
+				was.viewZ = p.getLastSectionPos().z();
+				// Stopped where nothing is loaded yet: shut then, the gate would have the player's own next tick wait for the
+				// chunk under it, behind everything else that is being made. It stays open until that chunk is there, once (and
+				// no longer than LONG after the player was last fast).
+				if (was.waitsForGround && now - was.gate > LINGER / 2) {
+					if (now - was.fast > LONG || l.getChunkSource().getChunkNow(p.getBlockX() >> 4, p.getBlockZ() >> 4) != null) was.waitsForGround = false;
+					else was.gate = now - LINGER / 2;
+				}
+				if (now - was.gate <= LINGER) fast++;
+			}
+		}
+		fastNow = fast;
+		if (tick % 200 == 0) {
+			for (Iterator<ServerPlayer> it = PLAYERS.keySet().iterator(); it.hasNext(); ) {
+				ServerPlayer p = it.next();
+				if (p.hasDisconnected() || p.isRemoved()) it.remove();
+			}
+		}
+	}
+
+	@SubscribeEvent
+	public static void onServerStopped(ServerStoppedEvent e) {
+		PLAYERS.clear();
+		OFF_THREAD.set(0);
+		HOT = new int[0];
+		java.util.Arrays.fill(EMPTY, null);
+		server = null;
+		top = depth = strict = fastNow = 0;
+	}
+
+	/**
+	 * For a chunk (cx, cz) that vanilla wants in some player's view. Bit 1: the world has a player too fast for chunks to be
+	 * made about it (the config's noNewChunksSpeed, and TOO_FAST_LINGER after). Bit 2: a player that is not has the chunk
+	 * within `range` chunks of where vanilla has its view centred. The bits above: how many chunks away the nearest view
+	 * centre is. As of the last tick's end. (Only the slow are asked how far: where a fast one's view is centred this very
+	 * moment is anybody's guess, and a chunk in a view that is in no slow player's is in a fast one's.)
+	 */
+	public static int viewers(int dimension, int cx, int cz, int range) {
+		int bits = 0, least = 255;
+		long now = System.nanoTime();
+		for (RiderTrack p : PLAYERS.values()) {
+			if (p.dimension != dimension) continue;
+			int d = Math.max(Math.abs(cx - p.viewX), Math.abs(cz - p.viewZ));
+			if (d < least) least = d;
+			if (now - p.tooFast <= TOO_FAST_LINGER) bits |= 1;
+			else if (d <= range) bits |= 2;
+		}
+		return bits | least << 2;
+	}
+
+	public static long ticks() {
+		return tick;
+	}
+
+	/**
+	 * Is this entity carried fast now? A player by its own track; anything else only as a rider of what is. (Not by its own
+	 * step: an arrow, a shell, a missile is fast by itself, and one whose path crosses into a chunk that is not loaded yet is
+	 * to have that chunk loaded and hit what is in it, as vanilla has it, not fly through air. What stands loose on a fast
+	 * ship is covered by where it is: see {@link #open(ServerLevel, int, int)}.)
+	 */
+	public static boolean fast(Entity e) {
+		if (e == null || !VsAheadConfig.riders()) return false;
+		if (e instanceof ServerPlayer p) {
+			RiderTrack was = PLAYERS.get(p);
+			if (was != null && System.nanoTime() - was.gate <= LINGER) return true;
+		}
+		Entity on = e.getVehicle();
+		return on != null && on != e && fast(on);
+	}
+
+	/** Before an entity is ticked or moved by its player's packet; always paired with {@link #leave}. */
+	public static void enter(Entity e, int hook) {
+		if (Thread.currentThread() != server) return;
+		hooks |= hook;
+		byte kind = munition(e) ? MUNITION : fast(e) ? FAST : 0;
+		if (top < STACK.length) STACK[top] = kind;
+		top++;
+		if (kind == FAST) depth++;
+		else if (kind == MUNITION) strict++;
+	}
+
+	public static void leave() {
+		if (Thread.currentThread() != server || top <= 0) return;
+		top--;
+		if (top >= STACK.length) return;
+		if (STACK[top] == FAST) depth--;
+		else if (STACK[top] == MUNITION) strict--;
+	}
+
+	/**
+	 * What flies to hit something: vanilla's projectiles (and whatever extends them: Create Big Cannons' shells do) and this
+	 * mod's own weapons (the entity tag radaraddon:chunkload_weapons). While one of them is being ticked the gate is shut,
+	 * wherever it is: its reads load the chunk and wait for it, as vanilla has it.
+	 */
+	public static boolean munition(Entity e) {
+		return e instanceof net.minecraft.world.entity.projectile.Projectile || e != null && e.getType().is(WEAPONS);
+	}
+
+	/** May a chunk that is not there be answered without loading it, right now? (While something carried fast is ticked or moved.) */
+	public static boolean open() {
+		return depth > 0 && strict == 0 && Thread.currentThread() == server;
+	}
+
+	/**
+	 * A thread that is not the server's asks the chunk source for a chunk (`by` 1) or has its answer (-1). Vanilla hands
+	 * such a request to the server's thread and has the asker wait; there it looks like any other, and "by place" it might
+	 * be given an empty chunk for a real one. While any such request is out, nothing is answered by place.
+	 */
+	public static void offThread(int by) {
+		if (server == null) return;
+		if (by > 0) offThreadAt = System.nanoTime();
+		if (OFF_THREAD.addAndGet(by) < 0) OFF_THREAD.set(0);
+	}
+
+	/**
+	 * The same, for the chunk (cx, cz) of a world, whoever asks: also when it lies about a player that is carried fast
+	 * (within NEAR chunks). Not only the player's own tick reads the world where the player is: the cat, phantom and
+	 * patrol spawners pick a place by a player, VS drags what stands on a ship and casts rays from it, other mods do
+	 * their own; each such read of a chunk that is not there halted the server just the same (traced in the container).
+	 */
+	public static boolean open(ServerLevel level, int cx, int cz) {
+		if (Thread.currentThread() != server || strict > 0) return false;
+		if (depth > 0) return true;
+		// (see offThread; a count that has stood for ten seconds was left by a request that never came back)
+		if (OFF_THREAD.get() > 0) {
+			if (System.nanoTime() - offThreadAt < 10_000_000_000L) {
+				offThreadShut++;
+				return false;
+			}
+			OFF_THREAD.set(0);
+		}
+		int dim = level.dimension().hashCode();
+		// (about a fast ship: whatever keeps chunks about it, an AI's fake player, a mod's tickets, has the world's own
+		// entities ticked there by the ticket alone, before their neighbour chunks are loaded, and each of their reads
+		// of such a neighbour waits for it)
+		int[] hot = HOT;
+		for (int i = 0; i + 2 < hot.length; i += 3) if (hot[i] == dim && Math.abs(cx - hot[i + 1]) <= NEAR_SHIP && Math.abs(cz - hot[i + 2]) <= NEAR_SHIP) return true;
+		if (fastNow == 0) return false;
+		long now = System.nanoTime();
+		for (RiderTrack p : PLAYERS.values()) {
+			if (now - p.gate > LINGER || p.dimension != dim) continue;
+			int px = (int) Math.floor(p.x) >> 4, pz = (int) Math.floor(p.z) >> 4;
+			if (Math.abs(cx - px) <= NEAR && Math.abs(cz - pz) <= NEAR) return true;
+		}
+		return false;
+	}
+
+	/** For /radar_vsahead: requests from other threads out right now, and how many reads were not answered by place because one was (a pack whose mods ask from other threads all the time would show it here). */
+	public static int offThreadNow() {
+		return OFF_THREAD.get();
+	}
+
+	public static long offThreadShut() {
+		return offThreadShut;
+	}
+
+	/** The server's thread, as far as this knows it. */
+	public static boolean onServerThread() {
+		return Thread.currentThread() == server;
+	}
+
+	/** An empty chunk for a place where none is loaded (a few are kept: the same few places are asked for again and again in a tick). */
+	public static EmptyLevelChunk empty(ServerLevel level, int x, int z) {
+		answered++;
+		for (EmptyLevelChunk c : EMPTY) if (c != null && c.getPos().x == x && c.getPos().z == z && c.getLevel() == level) return c;
+		EmptyLevelChunk c = new EmptyLevelChunk(level, new ChunkPos(x, z), level.registryAccess().registryOrThrow(Registries.BIOME).getHolderOrThrow(Biomes.PLAINS));
+		EMPTY[nextEmpty++ & 7] = c;
+		return c;
+	}
+
+	public static void countAnswered() {
+		answered++;
+	}
+
+	public static long answered() {
+		return answered;
+	}
+
+	public static int fastPlayers() {
+		return fastNow;
+	}
+
+	private static final boolean TRACE = Boolean.getBoolean("radaraddon.vsahead.trace");
+	private static final Map<String, int[]> WAITS = new java.util.HashMap<>();
+	private static long waits;
+
+	/**
+	 * With -Dradaraddon.vsahead.trace=true: a read on the server's thread is about to load a chunk that is not there and
+	 * wait for it, and the gate is shut. Who asks is counted (the frames between the chunk source and the tick), and the
+	 * commonest are said in the log every ten seconds: what else, beside what is carried fast, still makes the server wait.
+	 */
+	public static void noteWait(int x, int z) {
+		if (!TRACE || Thread.currentThread() != server) return;
+		waits++;
+		StackTraceElement[] st = new Throwable().getStackTrace();
+		StringBuilder b = new StringBuilder();
+		for (int i = 2, n = 0; i < st.length && n < 16; i++) {
+			String c = st[i].getClassName();
+			if (c.endsWith("ServerChunkCache") || c.endsWith(".Level") || c.endsWith("LevelReader") || c.endsWith("BlockGetter")) continue;
+			b.append(c.substring(c.lastIndexOf('.') + 1)).append('.').append(st[i].getMethodName()).append(" < ");
+			n++;
+		}
+		WAITS.computeIfAbsent(b.toString(), k -> new int[1])[0]++;
+	}
+
+	private static void sayWaits() {
+		if (WAITS.isEmpty()) return;
+		java.util.List<Map.Entry<String, int[]>> all = new java.util.ArrayList<>(WAITS.entrySet());
+		all.sort((p, q) -> q.getValue()[0] - p.getValue()[0]);
+		for (int i = 0; i < Math.min(6, all.size()); i++) RadarAddonMod.LOGGER.info("[RiderChunkGate] waited for a chunk {} times: {}", all.get(i).getValue()[0], all.get(i).getKey());
+		WAITS.clear();
+	}
+
+	public static long waits() {
+		return waits;
+	}
+
+	/** Which of the hooks have run at all (bits: 1 an entity's tick, 2 a player's tick, 4 a movement packet, 8 the chunk source, 16 Forge's load on a move). */
+	public static int hooksSeen() {
+		return hooks;
+	}
+
+	public static void sawHook(int hook) {
+		hooks |= hook;
+	}
+}

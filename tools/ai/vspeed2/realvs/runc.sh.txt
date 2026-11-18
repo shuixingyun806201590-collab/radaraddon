@@ -1,0 +1,36 @@
+#!/bin/bash
+# (runc.sh: run.sh plus C2ME=1 to add the C2ME jar and SIMD=<n> for the simulation distance)
+# one run of the speed bench in this session's set-up. Usage: run.sh <tag> <mode tp|ship> <speed> ; env: LEG VD LOD_S LOD_W LEAD_S GOV THRUST EXTRA_PROPS RUN_TIMEOUT
+S=/tmp/claude-0/-home-user-radaraddon/d6e13dd8-bfaf-5a21-9cac-06bb916f78e6/scratchpad
+T=$S/vspeed; G=$T/game; TAG=$1; MODE=$2; SPEED=$3
+OUT=$T/results/$TAG; rm -rf $OUT; mkdir -p $OUT
+rm -f $G/mods/*.jar
+[ "${C2ME:-0}" = 1 ] && cp $S/c2me/c2meF.jar $G/mods/
+cp $S/sparkmod/spark.jar $S/probe/mods/create-1.20.1-0.5.1.j.jar $T/vspeed.jar $S/run/client/game-vs/mods/valkyrienskies-120-2.3.0-beta.10.jar $S/run/client/game-vs/mods/kotlinforforge-4.11.0-all.jar $G/mods/
+if [ "${KEEP_WORLD:-0}" != 1 ]; then rm -rf $G/saves && mkdir -p $G/saves && cp -r $T/srv/world12345 $G/saves/vspeed && rm -f $G/saves/vspeed/session.lock; fi
+python3 - "$G/options.txt" <<'PY'
+import sys, os
+p = sys.argv[1]
+want = {'renderDistance': '2', 'simulationDistance': '%s' % __import__('os').environ.get('SIMD', '10'), 'maxFps': '10', 'pauseOnLostFocus': 'false', 'graphicsMode': '0', 'soundCategory_master': '0.0'}
+lines = open(p).read().splitlines() if os.path.exists(p) else []
+seen = set()
+for i, l in enumerate(lines):
+    k = l.split(':', 1)[0]
+    if k in want: lines[i] = k + ':' + want[k]; seen.add(k)
+lines += [k + ':' + v for k, v in want.items() if k not in seen]
+open(p, 'w').write('\n'.join(lines) + '\n')
+PY
+rm -rf $G/config/spark/*.sparkprofile $G/vspeed.log
+if [ -f $G/config/radaraddon-vsahead.toml ]; then
+  if [ "${VSAHEAD:-on}" = off ]; then sed -i 's/terrainAhead = true/terrainAhead = false/; s/ridersDoNotWait = true/ridersDoNotWait = false/' $G/config/radaraddon-vsahead.toml
+  else sed -i 's/terrainAhead = false/terrainAhead = true/; s/ridersDoNotWait = false/ridersDoNotWait = true/' $G/config/radaraddon-vsahead.toml; fi
+  if [ "${NONEW:-on}" = off ]; then sed -i 's/noNewChunksWhileFast = true/noNewChunksWhileFast = false/' $G/config/radaraddon-vsahead.toml
+  else sed -i 's/noNewChunksWhileFast = false/noNewChunksWhileFast = true/' $G/config/radaraddon-vsahead.toml; fi
+fi
+T0=$(date +%s)
+export EXTRA_JVM="-Dvspeed.mode=$MODE -Dvspeed.speed=$SPEED -Dvspeed.leg=${LEG:-40} -Dvspeed.vd=${VD:-10} -Dvspeed.extra=${EXTRA:-0} -Dvspeed.spark=${SPARK:-false} -Dvspeed.size=${SIZE:-5x3x3} -Dvspeed.lead=${LEAD_S:-0} -Dvspeed.leadW=${LEAD_W:-1} -Dvspeed.gov=${GOV:-false} -Dvspeed.thrust=${THRUST:-30} -Dvspeed.lod=${LOD_S:-0} -Dvspeed.lodW=${LOD_W:-1} -Dvspeed.alt=${ALT:-200} -Dvspeed.src=${SRC:-vd} -Dvspeed.aiOld=${AIOLD:-false} -Dvspeed.jump=${JUMP:-0} $EXTRA_PROPS"
+(cd $G && LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe timeout ${RUN_TIMEOUT:-420} xvfb-run -a -s "-screen 0 1280x720x24" bash $T/launch.sh > $OUT/out.txt 2>&1)
+echo "run $TAG exit $? after $(( $(date +%s) - T0 )) s"
+pkill -9 -f "Dvspeed.mode=" 2>/dev/null; sleep 2
+cp $G/vspeed.log $OUT/ 2>/dev/null; cp $G/config/spark/*.sparkprofile $OUT/ 2>/dev/null; cp $G/logs/latest.log $OUT/ 2>/dev/null
+grep -c "^S " $OUT/vspeed.log 2>/dev/null
