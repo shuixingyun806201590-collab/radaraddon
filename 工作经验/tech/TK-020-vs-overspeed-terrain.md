@@ -1,6 +1,6 @@
 # TK-020 VS 船高速（≥40 m/s）撞“未进物理的地形”与区块负担
 
-- 状态：已缓解（默认关，服主打开）｜首次：2026-11-17｜最近复发：—｜耗时：约 1 天（基线 / 原型 / 实现 / 3 轮验收，容器真 VS）
+- 状态：VSPEED-1 停止未合线（用户 11-18 交给 VSPEED-2，“不靠限速”的技术方案）；本卡的根因、不变量、无效试法仍适用｜首次：2026-11-17｜最近复发：—｜耗时：约 1 天（基线 / 原型 / 实现 / 3 轮验收，容器真 VS）
 - 关键词：VS 超速 100m/s 250m/s 越快越卡 服务器 TPS 物理 TPS 区块加载 慢动作 撞墙 清速 未加载 实心 getUnloadedLodSolidBlockState 视距票 节流 ChunkTaskPriorityQueue maxTasks 4 C2ME notickvd 走廊票 radaraddon_vs_lane 软限速 OverspeedGuard VsOverspeedInducer /radar_overspeed radaraddon-overspeed.toml
 - 牵涉模块：`vs2/Overspeed*`、`vs2/VsOverspeedInducer`、`vs2/VsPhysics`（speedLimit 等）、原版 `DistanceManager`/`ChunkMap`、VS `MixinServerLevel.postTick`、Krunch 原生库、C2ME notickvd
 - 相关任务卡 / 经验：[VSPEED-1](../../docs/ai/tasks/2026-11-17-vspeed1-overspeed-chunks.md)（证据、基线、验收全表）、[TK-017](TK-017-real-game-test-in-container.md)（测法）、[ai-terrain-tickets](../lessons/ai-terrain-tickets.md)
