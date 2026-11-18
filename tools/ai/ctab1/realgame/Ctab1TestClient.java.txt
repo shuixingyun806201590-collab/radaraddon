@@ -55,10 +55,12 @@ public final class Ctab1TestClient {
 		if (mc.player == null || mc.level == null) return;
 		ticks++;
 		if (shotIn > 0 && --shotIn == 0) shot(mc, shotName);
+		java.util.List<Runnable> due = new java.util.ArrayList<>();
 		for (java.util.Iterator<Object[]> it = LATER.iterator(); it.hasNext(); ) {
 			Object[] e2 = it.next();
-			if ((int) e2[0] <= ticks) { it.remove(); ((Runnable) e2[1]).run(); }
+			if ((int) e2[0] <= ticks) { it.remove(); due.add((Runnable) e2[1]); }
 		}
+		due.forEach(Runnable::run); // may schedule more (later() inside later())
 		int sec = ticks / 20;
 		if (ticks % 20 != 0 || sec == lastSec) return;
 		lastSec = sec;
@@ -170,6 +172,51 @@ public final class Ctab1TestClient {
 			s.mouseDragged(x, y, b, dx, dy);
 			net.minecraftforge.client.ForgeHooksClient.onScreenMouseDragPost(s, x, y, b, dx, dy);
 		}
+	}
+
+	/** Code review r3 M7: fan out, hover the SENSORS folder (most sections), log every folder's document tops. */
+	private static void smallScreenDocs(Minecraft mc, String tag, String shotName) {
+		CreativeModeInventoryScreen s = screen(mc);
+		CreativeSubTabPapers d = dropdown(s);
+		double[] h = at(s, -1);
+		press(s, h[0], h[1], 0); release(s, h[0], h[1], 0);
+		later(4, () -> {
+			CreativeModeInventoryScreen s2 = screen(mc);
+			CreativeSubTabPapers d2 = dropdown(s2);
+			int minTop = Integer.MAX_VALUE, maxBottom = 0;
+			StringBuilder sb = new StringBuilder();
+			int sensorsTop = 0;
+			for (int[] r : d2.docLayout()) {
+				minTop = Math.min(minTop, r[2] - 3);
+				maxBottom = Math.max(maxBottom, r[1] + 44);
+				sb.append(CreativeSubTab.values()[r[0]]).append(":folder=").append(r[1]).append(",docs=").append(r[2]).append("..").append(r[3])
+						.append(",n=").append(r[4]).append(",strip=").append(r[5]).append(",docX=").append(r[6]).append(' ');
+				if (r[0] == CreativeSubTab.SENSORS.ordinal()) sensorsTop = r[1];
+			}
+			log(tag + " M7 bounds y=" + d2.getY() + ".." + (d2.getY() + d2.getHeight()) + " screenH=" + s2.height
+					+ " minDocTop(incl lift)=" + minTop + " maxFolderBottom=" + maxBottom
+					+ " ok=" + (minTop >= 0 && maxBottom <= s2.height && d2.getY() >= 0 && d2.getY() + d2.getHeight() <= s2.height));
+			log(tag + " M7 " + sb.toString().trim());
+			double fx = s2.getGuiLeft() - 40, fy = sensorsTop + 6;
+			cursor(mc, fx, fy);
+			later(14, () -> {
+				shot(mc, shotName);
+				// click the first (topmost) SENSORS document: it must be reachable
+				java.util.List<String> secs = com.yourname.radaraddon.ctab.CreativeSubTabRules.sections(CreativeSubTab.SENSORS);
+				int[] row = null;
+				for (int[] r : dropdown(screen(mc)).docLayout()) if (r[0] == CreativeSubTab.SENSORS.ordinal()) row = r;
+				double ty = row[2] + 2;
+				double tx = row[6] + 6; // on the document, left of the GUI
+				cursor(mc, tx, ty);
+				later(6, () -> {
+					CreativeModeInventoryScreen s3 = screen(mc);
+					press(s3, tx, ty, 0); release(s3, tx, ty, 0);
+					log(tag + " M7 click top document x=" + (int) tx + " y=" + (int) ty + " -> sub=" + CreativeSubTabState.current() + " section=" + CreativeSubTabState.section()
+							+ " (want SENSORS/" + secs.get(0) + ")");
+					cursor(mc, 2, 2);
+				});
+			});
+		});
 	}
 
 	private static void type(CreativeModeInventoryScreen s, String text) {
@@ -347,14 +394,14 @@ public final class Ctab1TestClient {
 				mc.options.guiScale().set(3);
 			}
 			case 28 -> { mc.resizeDisplay(); }
-			case 29 -> layout(mc, "item12 960x720 scale3");
+			case 29 -> { layout(mc, "item12 960x720 scale3"); smallScreenDocs(mc, "item12 320x240", "ctab1_12_320x240_docs"); }
 			case 30 -> shot(mc, "ctab1_12_960x720_s3");
 			case 31 -> {
 				GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 854, 480);
 				mc.options.guiScale().set(0);
 			}
 			case 33 -> { mc.resizeDisplay(); }
-			case 34 -> layout(mc, "item12 854x480 auto");
+			case 34 -> { layout(mc, "item12 854x480 auto"); smallScreenDocs(mc, "item12 427x240", "ctab1_12_427x240_docs"); }
 			case 35 -> shot(mc, "ctab1_12_854x480_auto");
 			case 36 -> {
 				GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 1280, 720);

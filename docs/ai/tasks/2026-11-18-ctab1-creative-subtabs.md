@@ -140,7 +140,7 @@
 ## 5 自检（交付前逐条勾）
 - [x] 已推送，提交号：见 §6 末
 - [ ] 编译通过：容器全模组编不过（缺 libs），由整合会话 `compileJava --offline`（未做）。新类已对真 Forge 47.2.0 + JEI 15.3.0.4 javac 通过；改动的 7 个注册文件与基线比没有新增编译错误
-- [x] `test_ctab1.py`（r9 + 审查修复后实跑）：65/65 过；变异 10/10 杀；`--old` 下 `ctab_full_coverage`、`ctab_other_share` 都 FAIL（47 项失败），脚本据此判 OLD FAILS（见 `evidence/ctab1/offline-test.txt`）
+- [x] `test_ctab1.py`（r9 + 审查修复后实跑）：65/65 过；变异 10/10 杀；`--old` 下 `ctab_full_coverage`、`ctab_other_share` 都 FAIL（实跑 51 项失败、14 项过），脚本据此判 OLD FAILS（见 `evidence/ctab1/offline-test.txt`）
 - [x] 无吞异常（反射失败打 WARN 后走手动刷新）；`CreativeSubTabState.reset()` 在退出世界时调用
 - [x] 协议 / 存档键 / 物品方块 ID：未改；创造页注册减 3（§3.6）
 - [x] `git merge-tree --write-tree origin/integrate-20261014 HEAD`：只有 `AGENTS_HANDOFF.md` 一处文字冲突（本卡登记行），`mixins.radaraddon.json` 自动合并
@@ -159,7 +159,7 @@
 - 9：切原版“建筑方块”页 → 收纳栏不可见、JEI 排除区 0；切回仍是“装甲防护”。
 - 10：搜索页搜 `nerawhite`、`搜索雷达` 都能搜到（子分类不影响搜索）。
 - 11（三种点击，都走 Forge 鼠标事件）：手持 5 颗钻石，左键点收纳栏、右键点收纳栏 → 手上仍 5 颗、掉落物 0；从快捷栏第 1 格拖到收纳栏松开 → 5 颗进第 1 格、掉落物 0。对照：同样点在收纳栏左边的空白处 → 掉出 1 个（证明测试能测出掉落）。
-- 12：960×720 缩放 3（界面 320×240，`leftPos=62`）收纳栏矩形 `[8,56]-[60,70]`；854×480 自动缩放（界面 427×240）`[32,56]-[114,70]`；都在屏内、在 GUI 左侧。（按 M2 申请改后的口径。）
+- 12（r9 档案夹 + 审查 r3 M7 修复后重跑）：960×720 缩放 3（界面 320×240，`leftPos=62`）、854×480 自动缩放（界面 427×240，`leftPos=116`）下铺开并悬停“雷达电子”（小类最多，7 张文件）：整列下移 30，控件范围 `y=2..240` / `1..240`，所有文件顶 ≥ 4（含抬高 3），档案夹底 ≤ 225，`ok=true`；点最上面一张文件 → `SENSORS/radar`。窄屏时文件起点左移（320 宽 docX=18，427 宽 30），保证露出写名字。截图 `ctab1_12_320x240_docs.png`、`ctab1_12_427x240_docs.png`；日志 `realgame-log-excerpt.txt` 的 `item12 ... M7` 行。
 - 15：JEI 查询到的排除区 = 1 个，与收纳栏矩形完全一致；切到原版页后为 0。另跑一轮不装 JEI：模组正常，无 JEI 相关报错。
 - SRG 名（javap 核对）：`selectTab` = `m_98560_`（只有 1 个 RETURN）、`refreshCurrentTabContents` = `m_257687_`、`hasClickedOutside` = `m_7467_`；`selectTab` 反射调用同样用 `m_98560_`。
 
@@ -178,6 +178,8 @@
 - L3：§5 数字改为实跑结果；merge-tree 项已勾。
 - L4：扫描层已在 r7 删除，不适用。
 - L5：`updateBounds` 上下各加 `ceil((伸出 + 16)·sin(最大歪斜)) + 3`，左侧加 2（阴影）。容器实测：收起时 22 个歪斜后的外角全部在控件范围内；手持金锭点最靠边的角 → 不掉落（`L5 ...` 日志行）。诊断方法 `CreativeSubTabPapers.tiltedCorners()` 只读。
+
+- 审查 r3：M7 展开时 `columnShift()` 整列下移（先保证每份档案夹的文件至少 6 px 一条，有余量时给满 11 px，且最后一份不出屏幕底），文件条高度按 `tgtY - 5` 计算（2 px 边距 + 3 px 抬高）；控件范围上下夹在屏幕内；窄屏文件起点 `docX = clamp(伸出 - 44, 6, 26)`。L3 余项：`--old` 失败数改为实跑 51。
 
 ### 6.3 没做 / 待验
 - 13、14（三页撤掉后的旧档读入、7 个监听物品只出现一次）：替身里没有真注册表，容器测不了 → 运行待验（整合包）。源码上已删掉 7 处监听，物品仍由 `appendLeftovers` 收进主页。

@@ -131,12 +131,33 @@ public class CreativeSubTabPapers extends AbstractWidget {
 	/** Strip height for folder i's documents: STRIP, squeezed when the screen top is too close. */
 	private int strip(int i, int count) {
 		if (count == 0) return STRIP;
-		int room = (int) tgtY[i] - 2;
+		int room = (int) tgtY[i] - 5; // 2 px margin + 3 px lift of the hovered document
 		return Math.max(6, Math.min(STRIP, room / count));
+	}
+
+	/**
+	 * Code review r3 M7: how far the fanned column moves down so every folder's documents fit under the screen top
+	 * (full strips when there is room below, at least 6 px strips otherwise), without pushing the last folder off the
+	 * bottom.
+	 */
+	private int columnShift() {
+		int screenH = Minecraft.getInstance().getWindow().getGuiScaledHeight();
+		int lastBottom = guiTop - 18 + (n - 1) * STEP + FH;
+		int roomBelow = Math.max(0, screenH - 2 - lastBottom);
+		int wantFull = 0, wantMin = 0;
+		for (int i = 0; i < n; i++) {
+			int count = CreativeSubTabRules.sections(CreativeSubTab.values()[i]).size();
+			if (count == 0) continue;
+			int base = guiTop - 18 + i * STEP;
+			wantFull = Math.max(wantFull, 2 + count * STRIP + 3 - base);
+			wantMin = Math.max(wantMin, 2 + count * 6 + 3 - base);
+		}
+		return Math.max(0, Math.max(Math.min(wantFull, roomBelow), wantMin));
 	}
 
 	private void layoutTargets() {
 		int cur = CreativeSubTabState.current().ordinal();
+		int shift = expanded ? columnShift() : 0;
 		for (int i = 0; i < n; i++) {
 			tgtRise[i] = 0F;
 			if (expanded) {
@@ -147,7 +168,7 @@ public class CreativeSubTabPapers extends AbstractWidget {
 					tgtRise[i] = 1F;
 				}
 				tgtOut[i] = Math.min(maxOut, out);
-				tgtY[i] = guiTop - 18 + i * STEP;
+				tgtY[i] = guiTop - 18 + i * STEP + shift;
 				tgtRot[i] = i == hovered ? 0F : tilt(i) * 0.35F;
 			} else if (i == cur) {
 				tgtOut[i] = Math.min(maxOut, Math.max(80, tabLabelEnd(i) + 14) + (hovered >= 0 ? 8 : 0));
@@ -160,6 +181,11 @@ public class CreativeSubTabPapers extends AbstractWidget {
 				tgtRot[i] = tilt(i);
 			}
 		}
+	}
+
+	/** Document left edge inside a folder that sticks out {@code out} px: further left when there is little room. */
+	static int docX(float out) {
+		return Math.max(6, Math.min(DOC_X, Math.round(out) - 44));
 	}
 
 	/** Top y of document j of folder i at full rise (targets). */
@@ -189,6 +215,8 @@ public class CreativeSubTabPapers extends AbstractWidget {
 		int swing = (int) Math.ceil((out + 16) * Math.sin(Math.toRadians(maxTilt))) + 3;
 		top -= swing;
 		bottom += swing;
+		top = Math.max(0, top);
+		bottom = Math.min(bottom, Minecraft.getInstance().getWindow().getGuiScaledHeight());
 		setX(guiLeft - out - 2);
 		setY(top);
 		setWidth(out + 2);
@@ -204,8 +232,7 @@ public class CreativeSubTabPapers extends AbstractWidget {
 			double x0 = guiLeft - tgtOut[i];
 			int count = (expanded && i == hovered) ? docs(i).size() : 0;
 			double y0 = tgtY[i] - count * strip(i, count);
-			double dx0 = count > 0 ? Math.min(x0, guiLeft - tgtOut[i] + DOC_X) : x0;
-			if (mx >= Math.min(x0, dx0) && my >= y0 && my < tgtY[i] + FH) return i;
+			if (mx >= x0 && my >= y0 && my < tgtY[i] + FH) return i;
 		}
 		return -1;
 	}
@@ -214,7 +241,7 @@ public class CreativeSubTabPapers extends AbstractWidget {
 	private int docAt(int i, double mx, double my) {
 		if (i < 0 || !expanded || i != hovered) return -1;
 		List<String> d = docs(i);
-		double x0 = guiLeft - tgtOut[i] + DOC_X;
+		double x0 = guiLeft - tgtOut[i] + docX(tgtOut[i]);
 		if (mx < x0 || my >= tgtY[i]) return -1;
 		for (int j = d.size() - 1; j >= 0; j--) {
 			int top = docTop(i, j, d.size(), tgtY[i]);
@@ -344,7 +371,7 @@ public class CreativeSubTabPapers extends AbstractWidget {
 			int lift = (j == hoveredDoc && i == hovered) ? 3 : 0;
 			int full = y + TAB_H + 2 - (y + TAB_H + 2 - docTop(i, j, count, y));
 			int top = Math.round(y + TAB_H + 2 - (y + TAB_H + 2 - full) * rise) - lift;
-			int dx = x + DOC_X + j * 2;
+			int dx = x + docX(curOut[i]) + j * 2;
 			g.fill(dx + 1, top + 1, dx + DW + 1, top + DH, 0x26000000);
 			g.blit(DOC, dx, top, DW, DH, 0F, 0F, DW * 2, DH * 2, DW * 2, DH * 2);
 			if (j == count - 1 || st >= 9) {
@@ -367,6 +394,26 @@ public class CreativeSubTabPapers extends AbstractWidget {
 				g.drawString(font, c, cx, top + 2, INK_SOFT, false);
 			}
 		}
+	}
+
+	/**
+	 * Diagnostic (container test, code review r3 M7): per folder {index, folder top, first document top, last
+	 * document top, document count, strip, document left x} as laid out when that folder is hovered (fanned out).
+	 */
+	private static float hoverOut(int maxOut) {
+		return Math.min(maxOut, HOVER_OUT);
+	}
+
+	public java.util.List<int[]> docLayout() {
+		java.util.List<int[]> out = new java.util.ArrayList<>();
+		for (int i = 0; i < n; i++) {
+			int count = CreativeSubTabRules.sections(CreativeSubTab.values()[i]).size();
+			if (count == 0) continue;
+			int y = Math.round(tgtY[i]);
+			out.add(new int[]{i, y, docTop(i, 0, count, y), docTop(i, count - 1, count, y), count, strip(i, count),
+					Math.round(guiLeft - hoverOut(maxOut) + docX(hoverOut(maxOut)))});
+		}
+		return out;
 	}
 
 	/**

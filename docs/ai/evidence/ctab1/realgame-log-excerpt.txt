@@ -4,7 +4,7 @@
 [CTAB1T] item7 window=1280x720 scale=2.0 screen=640x360 leftPos=222 topPos=112 buttons=1 bbox=[140,102-222,174] onScreen=true leftOfGui=true
 [CTAB1T] item7 expanded=true rect=88,23 134x252
 [CTAB1T] item7 click elsewhere expanded=false
-[12:25:06] [Render thread/INFO] [radaraddon/]: [CTAB1] sub=ARMOR section=null shown=380 total=1530
+[12:34:32] [Render thread/INFO] [radaraddon/]: [CTAB1] sub=ARMOR section=null shown=380 total=1530
 [CTAB1T] item8 sub=ARMOR shown=380 allArmor=true firstSlots=ap_sammo aps aps_1rounds aps_1roundson aps_1roundsonshase
 [CTAB1T] item9 vanilla tab visible=false rects=0 shown=348
 [CTAB1T] item9 back sub=ARMOR shown=380 visible=true
@@ -22,16 +22,24 @@
 [CTAB1T] item11 control outside-click at 120,152 carried=0 air
 [CTAB1T] item11 control itemEntities=1
 [CTAB1T] L5 tilted corners on picker 22/22 bounds y=102..174
-[12:25:21] [Render thread/INFO] [radaraddon/]: [CTAB1] sub=VEHICLES section=null shown=108 total=1530
+[12:34:47] [Render thread/INFO] [radaraddon/]: [CTAB1] sub=VEHICLES section=null shown=108 total=1530
 [CTAB1T] L5 click at worst corner 180,163 carried=1 gold_ingot
 [CTAB1T] L5 after corner click itemEntities=1 (control left 1 emerald)
 [CTAB1T] item12 960x720 scale3 window=960x720 scale=3.0 screen=320x240 leftPos=62 topPos=52 buttons=1 bbox=[2,44-62,111] onScreen=true leftOfGui=true
-[CTAB1T] item12 854x480 auto window=854x480 scale=2.0 screen=427x240 leftPos=116 topPos=52 buttons=1 bbox=[21,42-116,113] onScreen=true leftOfGui=true
-[CTAB1T] item15 1280x720 scale2 window=1280x720 scale=2.0 screen=640x360 leftPos=222 topPos=112 buttons=1 bbox=[127,102-222,173] onScreen=true leftOfGui=true
+[CTAB1T] item12 320x240 M7 bounds y=2..240 screenH=240 minDocTop(incl lift)=4 maxFolderBottom=225 ok=true
+[CTAB1T] item12 320x240 M7 SENSORS:folder=77,docs=7..67,n=7,strip=10,docX=18 MISSILES:folder=90,docs=13..79,n=7,strip=11,docX=18 LAUNCHERS:folder=103,docs=37..92,n=6,strip=11,docX=18 GUNS:folder=116,docs=72..105,n=4,strip=11,docX=18 VEHICLES:folder=129,docs=63..118,n=6,strip=11,docX=18 SHIPYARD:folder=142,docs=98..131,n=4,strip=11,docX=18 ARMOR:folder=155,docs=89..144,n=6,strip=11,docX=18 INFANTRY:folder=168,docs=113..157,n=5,strip=11,docX=18 DECOR:folder=181,docs=137..170,n=4,strip=11,docX=18
+[12:34:53] [Render thread/INFO] [radaraddon/]: [CTAB1] sub=SENSORS section=radar shown=13 total=1530
+[CTAB1T] item12 320x240 M7 click top document x=24 y=9 -> sub=SENSORS section=radar (want SENSORS/radar)
+[CTAB1T] item12 854x480 auto window=854x480 scale=2.0 screen=427x240 leftPos=116 topPos=52 buttons=1 bbox=[34,42-116,121] onScreen=true leftOfGui=true
+[CTAB1T] item12 427x240 M7 bounds y=1..240 screenH=240 minDocTop(incl lift)=4 maxFolderBottom=225 ok=true
+[CTAB1T] item12 427x240 M7 SENSORS:folder=77,docs=7..67,n=7,strip=10,docX=30 MISSILES:folder=90,docs=13..79,n=7,strip=11,docX=30 LAUNCHERS:folder=103,docs=37..92,n=6,strip=11,docX=30 GUNS:folder=116,docs=72..105,n=4,strip=11,docX=30 VEHICLES:folder=129,docs=63..118,n=6,strip=11,docX=30 SHIPYARD:folder=142,docs=98..131,n=4,strip=11,docX=30 ARMOR:folder=155,docs=89..144,n=6,strip=11,docX=30 INFANTRY:folder=168,docs=113..157,n=5,strip=11,docX=30 DECOR:folder=181,docs=137..170,n=4,strip=11,docX=30
+[12:34:58] [Render thread/INFO] [radaraddon/]: [CTAB1] sub=SENSORS section=radar shown=13 total=1530
+[CTAB1T] item12 427x240 M7 click top document x=36 y=9 -> sub=SENSORS section=radar (want SENSORS/radar)
+[CTAB1T] item15 1280x720 scale2 window=1280x720 scale=2.0 screen=640x360 leftPos=222 topPos=112 buttons=1 bbox=[140,102-222,181] onScreen=true leftOfGui=true
 [CTAB1T] item15 jei exclusionAreas=1 ourButtons=1 matched=1
 [CTAB1T] item15 vanilla tab jei exclusionAreas=0
-[12:25:38] [Render thread/INFO] [radaraddon/]: [CTAB1] sub=MISSILES section=bomb shown=44 total=1530
+[12:35:04] [Render thread/INFO] [radaraddon/]: [CTAB1] sub=MISSILES section=bomb shown=44 total=1530
 [CTAB1T] sections sub=MISSILES section=bomb shown=44 expected=44 allBomb=true
-[12:25:40] [Render thread/INFO] [radaraddon/]: [CTAB1] items=1530 {SENSORS=120, MISSILES=192, LAUNCHERS=370, GUNS=110, VEHICLES=108, SHIPYARD=16, ARMOR=380, INFANTRY=56, DECOR=178} -> ctab1-registry-items.txt
+[12:35:06] [Render thread/INFO] [radaraddon/]: [CTAB1] items=1530 {SENSORS=120, MISSILES=192, LAUNCHERS=370, GUNS=110, VEHICLES=108, SHIPYARD=16, ARMOR=380, INFANTRY=56, DECOR=178} -> ctab1-registry-items.txt
 [CTAB1T] dump command ok=true
 [CTAB1T] DONE
