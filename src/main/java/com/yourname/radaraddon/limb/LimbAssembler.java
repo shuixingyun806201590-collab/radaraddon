@@ -1,11 +1,16 @@
 package com.yourname.radaraddon.limb;
 
 import com.simibubi.create.content.contraptions.BlockMovementChecks;
+import com.simibubi.create.content.contraptions.glue.SuperGlueEntity;
 import com.yourname.radaraddon.crane.rig.CranePartContraption;
 import com.yourname.radaraddon.crane.rig.CranePartEntity;
 import com.yourname.radaraddon.crane.rig.CraneRigMath;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Set;
 import java.util.Map;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
@@ -14,6 +19,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 
@@ -55,6 +61,79 @@ public final class LimbAssembler {
 		return LimbChain.BLOCK;
 	}
 
+	/** LIMB-8b: how far out of its hinge's cross-section a glued decoration may reach (cells). */
+	static final int GLUE_SIDE = 4;
+
+	/**
+	 * LIMB-8b (user 11-18: decorations outside a joint's cross-section): blocks stuck on with Create's super glue (its own
+	 * isGlued rule) go with the segment they are glued to - within the segment's own slices ({@code k0} = its hinge's ..
+	 * {@code k1}) and {@link #GLUE_SIDE} cells of its cross-section; never a cell in {@code taken} (another segment, the
+	 * fixed cells, the base), a joint or a block that cannot move (#cell). Added to {@code cells} and {@code taken}.
+	 */
+	static void glued(ServerLevel level, BlockPos base, Direction facing, List<BlockPos> cells, int[] hinge, int k1, Set<BlockPos> taken) {
+		int k0 = hinge[0], a0 = hinge[1], b0 = hinge[2], n = hinge[3];
+		Direction r = facing.getClockWise();
+		Set<SuperGlueEntity> cache = new HashSet<>();
+		ArrayDeque<BlockPos> q = new ArrayDeque<>(cells);
+		while (!q.isEmpty() && cells.size() <= LimbChain.MAX_BLOCKS) {
+			BlockPos p = q.poll();
+			for (Direction d : Direction.values()) {
+				BlockPos t = p.relative(d);
+				if (taken.contains(t)) {
+					continue;
+				}
+				int dx = t.getX() - base.getX(), dy = t.getY() - base.getY(), dz = t.getZ() - base.getZ();
+				int k = dx * facing.getStepX() + dz * facing.getStepZ(), a = dx * r.getStepX() + dz * r.getStepZ();
+				if (k < k0 || k > k1 || a < a0 - GLUE_SIDE || a >= a0 + n + GLUE_SIDE || dy < b0 - GLUE_SIDE || dy >= b0 + n + GLUE_SIDE
+						|| cell(level, t, facing) != LimbChain.BLOCK || !SuperGlueEntity.isGlued(level, p, d, cache)) {
+					continue;
+				}
+				taken.add(t);
+				cells.add(t);
+				q.add(t);
+			}
+		}
+	}
+
+	/** The super glue between blocks of {@code cells} (segment {@code seg}) not counted yet: into {@code found}. */
+	static void glueOf(ServerLevel level, List<BlockPos> cells, int seg, LinkedHashMap<SuperGlueEntity, Integer> found) {
+		Set<BlockPos> in = new HashSet<>(cells);
+		Set<SuperGlueEntity> g = new HashSet<>();
+		for (BlockPos p : cells) {
+			for (Direction d : Direction.values()) {
+				if (in.contains(p.relative(d))) {
+					SuperGlueEntity.isGlued(level, p, d, g);
+				}
+			}
+		}
+		for (SuperGlueEntity e : g) {
+			found.putIfAbsent(e, seg);
+		}
+	}
+
+	/** The glue found as boxes relative to the base, {segment, box}; the glue entities leave the world (the base keeps them). */
+	static List<double[]> takeGlue(BlockPos base, LinkedHashMap<SuperGlueEntity, Integer> found) {
+		List<double[]> out = new ArrayList<>();
+		for (Map.Entry<SuperGlueEntity, Integer> e : found.entrySet()) {
+			AABB b = e.getKey().getBoundingBox().move(-base.getX(), -base.getY(), -base.getZ());
+			out.add(new double[] {e.getValue(), b.minX, b.minY, b.minZ, b.maxX, b.maxY, b.maxZ});
+			e.getKey().discard();
+		}
+		return out;
+	}
+
+	/** Glue boxes {segment, box} (relative to the base) back into the world, those of segment {@code seg} only (-1: all). */
+	static int putGlue(ServerLevel level, BlockPos base, List<double[]> glue, int seg) {
+		int n = 0;
+		for (double[] g : glue) {
+			if (seg < 0 || (int) g[0] == seg) {
+				level.addFreshEntity(new SuperGlueEntity(level, new AABB(g[1], g[2], g[3], g[4], g[5], g[6]).move(base.getX(), base.getY(), base.getZ())));
+				n++;
+			}
+		}
+		return n;
+	}
+
 	/** The player's message for a chain that did not lay out. */
 	static Component error(LimbChain chain, BlockPos base, Direction facing) {
 		BlockPos at = base.relative(facing, chain.errorAt);
@@ -76,14 +155,35 @@ public final class LimbAssembler {
 			return LimbAssembly.failed(error(chain, base, facing));
 		}
 		int f2 = facing.get2DDataValue();
+		// LIMB-8b: every cell the chain holds (and the base, the fixed cells) is no segment's glued decoration
+		Set<BlockPos> taken = new HashSet<>();
+		taken.add(base);
+		for (int k : chain.fixed) {
+			taken.add(at(base, facing, k, 0, 0));
+		}
+		for (int[][] seg : chain.cells) {
+			for (int[] c : seg) {
+				taken.add(at(base, facing, c[0], c[1], c[2]));
+			}
+		}
+		LinkedHashMap<SuperGlueEntity, Integer> glue = new LinkedHashMap<>();
+		int total = 0;
 		// every part captures its own blocks first (nothing leaves the world if one cannot)
 		List<CranePartContraption> cons = new ArrayList<>();
 		List<BlockPos> anchors = new ArrayList<>();
 		for (int j = 0; j < chain.cells.size(); j++) {
 			List<BlockPos> ps = new ArrayList<>();
+			int k1 = Integer.MIN_VALUE;
 			for (int[] c : chain.cells.get(j)) {
 				ps.add(at(base, facing, c[0], c[1], c[2]));
+				k1 = Math.max(k1, c[0]);
 			}
+			glued(level, base, facing, ps, chain.hinges[j], j + 1 < chain.hinges.length ? chain.hinges[j + 1][0] - 1 : k1, taken);
+			total += ps.size();
+			if (total > LimbChain.MAX_BLOCKS) {
+				return LimbAssembly.failed(msg("too_many_blocks", LimbChain.MAX_BLOCKS));
+			}
+			glueOf(level, ps, j, glue);
 			int[] a = LimbKinematics.anchorCell(f2, chain.hinges[j]);
 			BlockPos anchor = base.offset(a[0], a[1], a[2]);
 			CranePartContraption c = new CranePartContraption();
@@ -96,6 +196,7 @@ public final class LimbAssembler {
 		for (CranePartContraption c : cons) {
 			c.removeBlocksFromWorld(level, BlockPos.ZERO);
 		}
+		List<double[]> glueBoxes = takeGlue(base, glue);
 		List<UUID> parts = new ArrayList<>();
 		for (int j = 0; j < cons.size(); j++) {
 			Vec3 anchor = Vec3.atLowerCornerOf(anchors.get(j));
@@ -113,7 +214,7 @@ public final class LimbAssembler {
 				parts.size(), sizes, chain.fixed.length);
 		int last = chain.cells.size() - 1;
 		int[] foot = last < 0 ? null : LimbLeg.footCell(chain.cells.get(last), chain.hinges[last]);
-		return new LimbAssembly(parts, chain.hinges, foot, msg("assembled", parts.size()));
+		return new LimbAssembly(parts, chain.hinges, foot, msg("assembled", parts.size()), glueBoxes);
 	}
 
 	/**
@@ -128,9 +229,24 @@ public final class LimbAssembler {
 		}
 		int f2 = facing.get2DDataValue();
 		List<BlockPos> ps = new ArrayList<>();
+		Set<BlockPos> taken = new HashSet<>();
+		taken.add(base);
+		int k1 = Integer.MIN_VALUE;
 		for (int[] c : chain.cells.get(0)) {
-			ps.add(at(base, facing, c[0], c[1], c[2]));
+			BlockPos p = at(base, facing, c[0], c[1], c[2]);
+			ps.add(p);
+			taken.add(p);
+			k1 = Math.max(k1, c[0]);
 		}
+		for (int k = 1; k < hinge[0]; k++) {
+			taken.add(at(base, facing, k, 0, 0));   // the line up to this hinge: the fixed cells (or other segments, gone meanwhile)
+		}
+		glued(level, base, facing, ps, hinge, next >= 0 ? next - 1 : k1, taken);
+		if (ps.size() > LimbChain.MAX_BLOCKS) {
+			return LimbAssembly.failed(msg("too_many_blocks", LimbChain.MAX_BLOCKS));
+		}
+		LinkedHashMap<SuperGlueEntity, Integer> glue = new LinkedHashMap<>();
+		glueOf(level, ps, -1, glue);
 		int[] a = LimbKinematics.anchorCell(f2, hinge);
 		BlockPos anchor = base.offset(a[0], a[1], a[2]);
 		CranePartContraption c = new CranePartContraption();
@@ -138,6 +254,7 @@ public final class LimbAssembler {
 			return LimbAssembly.failed(msg("capture_failed", anchor.toShortString()));
 		}
 		c.removeBlocksFromWorld(level, BlockPos.ZERO);
+		List<double[]> glueBoxes = takeGlue(base, glue);
 		Vec3 av = Vec3.atLowerCornerOf(anchor);
 		CranePartEntity e = CranePartEntity.create(level, c, av);
 		e.setOwner(base);
@@ -145,7 +262,7 @@ public final class LimbAssembler {
 		level.addFreshEntity(e);
 		int[] foot = next < 0 ? LimbLeg.footCell(chain.cells.get(0), hinge) : null;
 		LOG.info("[limb] segment at {} of base {} put back on ({} blocks)", anchor.toShortString(), base.toShortString(), ps.size());
-		return new LimbAssembly(List.of(e.getUUID()), chain.hinges, foot, msg("assembled", 1));
+		return new LimbAssembly(List.of(e.getUUID()), chain.hinges, foot, msg("assembled", 1), glueBoxes);
 	}
 
 	/**
