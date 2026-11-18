@@ -1326,7 +1326,7 @@ public final class SoldierChecks {
         String ss = src("campaign/soldier/SiegeSoldier.java");
         check(ss.contains("extends PathfinderMob implements SoldierBody"), "4d1: SiegeSoldier is a SoldierBody");
         String ssc = code(ss).replaceAll("\\s+", " ");
-        for (String g : new String[]{"public int side() { return SoldierSide.ENEMY; }", "public int squad() { return squad; }", "public int member() { return member; }",
+        for (String g : new String[]{"public PathfinderMob mob() { return this; }", "public int side() { return SoldierSide.ENEMY; }", "public int squad() { return squad; }", "public int member() { return member; }",
                 "public boolean hasGoal() { return hasGoal; }", "public double goalX() { return goalX; }", "public double goalZ() { return goalZ; }",
                 "public long stamp() { return SoldierSide.stamp(SoldierSide.ENEMY, town); }", "public SoldierGroup group() { return SiegeGroup.INSTANCE; }",
                 "boolean stamped = direct != null && direct.getPersistentData().contains(\"CampaignSource\");"})
@@ -1348,7 +1348,7 @@ public final class SoldierChecks {
         String fire = src("campaign/soldier/SoldierFire.java"), mus = src("campaign/soldier/SoldierMusket.java"), dmg = src("campaign/soldier/SoldierDamage.java");
         check(fire.contains("shoot(ServerLevel l, SoldierBody soldier,") && fire.contains("rocket(ServerLevel l, SoldierBody soldier,") && fire.contains("launch(ServerLevel l, SoldierBody soldier,")
                 && mus.contains("fire(ServerLevel l, SoldierBody soldier,") && dmg.contains("source(ServerLevel l, SoldierBody soldier)"), "4d1: fire / musket / damage take a SoldierBody");
-        check(fire.contains("if (soldier.stamp() != 0)") && mus.contains("if (soldier.stamp() != 0)") && !code(fire).contains("Math.max(0, s.town())"), "4d1: stamps written only when non-zero, from the body");
+        check(fire.split("if \\(soldier\\.stamp\\(\\) != 0\\)", -1).length - 1 == 2 && mus.contains("if (soldier.stamp() != 0)") && !code(fire).contains("Math.max(0, s.town())"), "4d1: stamps written only when non-zero, from the body");
         // SiegeGroup forwards one line each, to the named SiegeInfantry method
         String grp = src("campaign/soldier/SiegeGroup.java");
         String[][] fwd = {{"squad(SoldierBody b)", "return SiegeInfantry.squad(of(b));"}, {"mates(SoldierBody b)", "return SiegeInfantry.of(of(b).town());"},

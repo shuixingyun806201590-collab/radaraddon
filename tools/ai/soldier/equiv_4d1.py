@@ -98,13 +98,11 @@ GOAL_OLD = [
     r"^private final SiegeSoldier s;$",                     # field: now SoldierBody body + PathfinderMob s
     r"^public SoldierBrainGoal\(SiegeSoldier s\)\{$", r"^this\.s=s;$",   # constructor
     r"^return s\.isAlive\(\)&&!s\.level\(\)\.isClientSide;$",   # canUse: + group().mayThink (default true)
-    r"^__SIGHTED__;$",                                      # moved to SiegeGroup.sighted (compared below)
 ]
 GOAL_NEW = [
     r"^private final SoldierBody body;$", r"^private final net\.minecraft\.world\.entity\.PathfinderMob s;$",
     r"^public SoldierBrainGoal\(SoldierBody body\)\{$", r"^this\.body=body;$", r"^this\.s=body\.mob\(\);$",
     r"^return s\.isAlive\(\)&&!s\.level\(\)\.isClientSide&&body\.group\(\)\.mayThink\(body\);$",
-    r"^__SIGHTED__;$",
 ]
 FIRE = [
     ("SoldierBody soldier", "SiegeSoldier s"), ("muzzle(soldier,", "muzzle(s,"), ("shoot(l,soldier,", "shoot(l,s,"),
@@ -217,6 +215,9 @@ def main():
     for c in CALLS_OLD: ok &= fixed("old call " + c[:40], c in o_goal_raw, "base changed?")
     o_goal, o_sighted, o_blocks = cut_old_goal(norm(old("SoldierBrainGoal.java")))
     n_goal = norm(new("SoldierBrainGoal.java")).replace("if(aim!=null)body.group().sighted(body,aim,person,ship,l,l.getGameTime());", "__SIGHTED__;")
+    # the sighted marker is not whitelisted: exactly one on each side, so the diff pins its place (review r2 R2-1)
+    ok &= fixed("sighted call once, in the old block's place", o_goal.count("__SIGHTED__;") == 1 and n_goal.count("__SIGHTED__;") == 1
+                and n_goal_raw.count("group().sighted(") == 1, "sighted must be called exactly once where the old block was")
     ok &= compare("SoldierBrainGoal", o_goal, n_goal, GOAL, GOAL_OLD, GOAL_NEW)
     # moved blocks vs SiegeGroup
     grp = norm(new("SiegeGroup.java"))
