@@ -51,6 +51,16 @@ public final class ParaOrder {
     @Nullable net.minecraft.world.phys.Vec3 lastWorld;
     /** Place in the queue at its station (K7): 0 = next in. */
     int queue;
+    /**
+     * Order number, increasing in the order orders are made (a board command makes them nearest trooper first): the queue
+     * is counted by it, not by {@link #started} - a stick sent by one command shares its start tick (user 11-18).
+     */
+    final long seq;
+    private static long nextSeq;
+    /** Single file (user 11-18): the walker ahead of him at the same entry is closer than ParaRules.FILE_GAP - stand. */
+    boolean fileHold;
+    /** That walker (looked at while standing), or null. */
+    @Nullable UUID ahead;
 
     ParaOrder(UUID trooper, UUID owner, ResourceKey<Level> dim, long shipId, HullSnapshot snap, boolean exit, BlockPos seat, int[] seatL,
               List<int[]> stations, long now) {
@@ -65,6 +75,7 @@ public final class ParaOrder {
         this.stations = stations;
         this.started = now;
         this.lastRenew = now;
+        this.seq = ++nextSeq;
     }
 
     /** The station this order's route starts (boarding) or ends (leaving) at. */

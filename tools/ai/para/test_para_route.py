@@ -192,7 +192,7 @@ public class RouteChecks {
     // the queue points go straight out along the entry normal
     ShipEntry te = null; for (var e : se) if (e.x == 13) te = e;
     double[] q2 = te == null ? null : te.queuePoint(2, ParaRules.QUEUE_STEP);
-    ok(q2 != null && Math.abs(q2[0] - (14.5 + 3.0)) < 1e-9 && Math.abs(q2[2] - 3.5) < 1e-9, "queue point 2 is 3 cells further out (K7)");
+    ok(q2 != null && Math.abs(q2[0] - (14.5 + 2 * ParaRules.QUEUE_STEP)) < 1e-9 && Math.abs(q2[2] - 3.5) < 1e-9, "queue point 2 is 2 queue steps further out (K7)");
 
     // ================= detour round a parked hull (K2 / N2)
     double[] mn = {0, 0, 0}, mx = {9, 4, 5};
@@ -368,6 +368,21 @@ public class RouteChecks {
     ok(ParaRules.stationGround(1.6, 0.0) && !ParaRules.stationGround(1.61, 0.0), "station: 1.6 drop the limit");
     ok(!ParaRules.stationGround(3.0, 0.0), "station: 3 blocks up is no station");
     ok(ParaRules.stationGround(0.0, 0.5) && !ParaRules.stationGround(0.0, 0.7), "station: a 0.6 bump under the feet, not more");
+    // user 11-18 (PA-3 revision 3): single file and the queue by order number
+    ok(ParaRules.fileHold(1.9) && !ParaRules.fileHold(2.0) && !ParaRules.fileHold(5) && !ParaRules.fileHold(Double.NaN), "file: stand while the one ahead is within 2.0; none ahead -> walk");
+    ok(ParaRules.QUEUE_STEP >= ParaRules.FILE_GAP, "file: queue points no closer than the file gap");
+    ok(ParaRules.queuePlace(new long[]{}, 7) == 0, "queue: alone -> next in");
+    ok(ParaRules.queuePlace(new long[]{3, 4, 5, 9}, 6) == 3, "queue: three sent before him");
+    {   // one board command: six orders made in the same tick get places 0..5 (by tick they were all 0)
+        long[] seqs = {11, 12, 13, 14, 15, 16};
+        boolean distinct = true;
+        java.util.Set<Integer> seen = new java.util.HashSet<>();
+        for (long me : seqs) {
+            long[] others = java.util.Arrays.stream(seqs).filter(x -> x != me).toArray();
+            if (!seen.add(ParaRules.queuePlace(others, me))) distinct = false;
+        }
+        ok(distinct && seen.size() == 6 && seen.contains(0) && seen.contains(5), "queue: one command's six orders get places 0..5");
+    }
     ok(!ParaRules.stationGround(1.0, Double.NaN), "station: no ground found");
 
     System.out.println("PASS " + pass + " FAIL " + fail);
@@ -378,6 +393,10 @@ public class RouteChecks {
 
 # (name, file, old, new): each must make some check fail
 MUTATIONS = [
+    ("u1118-file-never-holds", "ParaRules.java", "return Double.isFinite(distToAhead) && distToAhead < FILE_GAP;", "return false;"),
+    ("u1118-file-gap-small", "ParaRules.java", "public static final double FILE_GAP = 2.0;", "public static final double FILE_GAP = 1.0;"),
+    ("u1118-queue-step-old", "ParaRules.java", "public static final double QUEUE_STEP = 2.0,", "public static final double QUEUE_STEP = 1.5,"),
+    ("u1118-queue-ties-zero", "ParaRules.java", "for (long s : sentBefore) if (s < mine) q++;", "for (long s : sentBefore) if (s < mine - 100) q++;"),
     ("p1c-iron-for-everybody", "HullDoorKind.java", "return wooden || crew && iron;", "return wooden || iron;"),
     ("p1c-iron-never", "HullDoorKind.java", "return wooden || crew && iron;", "return wooden;"),
     ("p1c-other-mods-open", "HullDoorKind.java", "if (!vanilla) return false;", ""),

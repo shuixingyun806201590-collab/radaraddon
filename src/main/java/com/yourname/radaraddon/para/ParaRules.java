@@ -19,8 +19,16 @@ public final class ParaRules {
     public static final double CARRIER_SPEED = 0.15, CLIMB_SPEED = 0.1, CARRIER_GAP = 1.5;
     /** K7: longest wait behind a carrier before going on anyway (two carriers meeting head-on must not lock up). */
     public static final long GAP_WAIT_MAX = 200;
-    /** queue points along an entry's outward normal (K7), arrival radius at a station, margin around the hull (K2). */
-    public static final double QUEUE_STEP = 1.5, ARRIVE = 1.0, DETOUR_MARGIN = 2.0;
+    /**
+     * queue points along an entry's outward normal (K7), arrival radius at a station, margin around the hull (K2).
+     * QUEUE_STEP 1.5 -> 2.0 (user 11-18: one by one, keeping their distance - the same gap as {@link #FILE_GAP}).
+     */
+    public static final double QUEUE_STEP = 2.0, ARRIVE = 1.0, DETOUR_MARGIN = 2.0;
+    /**
+     * User 11-18 (PA-3 revision 3): boarding walkers go in single file - a walker stands while the one ahead of him at the
+     * same entry (the next lower place in the queue, K7) is closer than this, and starts again once he is this far off.
+     */
+    public static final double FILE_GAP = 2.0;
     /**
      * An outside station counts if the ground is at most this far under its feet (a floor up on landing gear / a hovering
      * hull: container taxi run 11-17, the floor 0.15 off the ground left no station at 1.1); the carrier lifts him the rest.
@@ -57,6 +65,25 @@ public final class ParaRules {
     /** World leg timed out: only ticks while the plane stands still count (K9). */
     public static boolean worldLegTimedOut(long stillTicks) {
         return stillTicks >= WORLD_LEG_TICKS;
+    }
+
+    /**
+     * Single file (user 11-18): stand while the walker ahead of him at the same entry is closer than {@link #FILE_GAP};
+     * none ahead (not a number): walk.
+     */
+    public static boolean fileHold(double distToAhead) {
+        return Double.isFinite(distToAhead) && distToAhead < FILE_GAP;
+    }
+
+    /**
+     * Place in the queue at an entry (K7): how many walkers at the same entry were sent before him. Sent order is the order
+     * number, not the tick - one board command sends a whole stick in the same tick (user 11-18: by tick they were all 0
+     * and walked to the door as one crowd).
+     */
+    public static int queuePlace(long[] sentBefore, long mine) {
+        int q = 0;
+        for (long s : sentBefore) if (s < mine) q++;
+        return q;
     }
 
     /** Whether a carrier may move on: the one ahead on the same route is far enough (or there is none). */

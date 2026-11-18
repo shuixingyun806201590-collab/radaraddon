@@ -365,15 +365,24 @@ public final class ParaBoarding {
     static void world(ServerLevel level, ParatrooperEntity t, ParaOrder o, Object ship, long now) {
         // queue (K7): ahead of me = orders at the same station still walking / waiting that were sent earlier, or a carrier on its first cells
         int[] st = o.station();
-        int q = 0;
         boolean entryBusy = false;
+        List<Long> before = new ArrayList<>();
+        ParaOrder ahead = null;
         for (ParaOrder other : ORDERS.values()) {
-            if (other == o || other.shipId != o.shipId || other.route == null) continue;
+            if (other == o || other.shipId != o.shipId || other.route == null || other.phase != ParaOrder.WORLD) continue;
             int[] os = other.station();
             if (os == null || os[0] != st[0] || os[1] != st[1] || os[2] != st[2]) continue;
-            if (other.phase == ParaOrder.WORLD && other.started < o.started) q++;
+            before.add(other.seq);
+            if (other.seq < o.seq && (ahead == null || other.seq > ahead.seq)) ahead = other;
         }
+        long[] b = new long[before.size()];
+        for (int k = 0; k < b.length; k++) b[k] = before.get(k);
+        int q = ParaRules.queuePlace(b, o.seq);
         o.queue = q;
+        // single file (user 11-18): stand while the walker ahead at this entry is within FILE_GAP
+        ParatrooperEntity at = ahead == null ? null : level.getEntity(ahead.trooper) instanceof ParatrooperEntity p && !p.isPassenger() ? p : null;
+        o.ahead = at == null ? null : at.getUUID();
+        o.fileHold = ParaRules.fileHold(at == null ? Double.NaN : Math.hypot(at.getX() - t.getX(), at.getZ() - t.getZ()));
         // K7: the station itself must be clear of carriers (any order, in or out) by the carrier gap
         if (carrierNear(level, o.snap.yardFeet(st[0], st[1], st[2]))) entryBusy = true;
         boolean moving = VsPhysics.linearVelocity(ship).length() > ParaRules.MAX_BOARD_SPEED;

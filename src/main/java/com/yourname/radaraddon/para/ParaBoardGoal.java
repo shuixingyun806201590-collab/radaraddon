@@ -60,6 +60,12 @@ public final class ParaBoardGoal extends Goal {
     public void tick() {
         ParaOrder o = order();
         if (o == null || !(mob.level() instanceof ServerLevel level)) return;
+        if (o.fileHold) {                                                    // single file (user 11-18): the one ahead is too close
+            mob.getNavigation().stop();
+            mob.getMoveControl().setWantedPosition(mob.getX(), mob.getY(), mob.getZ(), 0);
+            if (o.ahead != null && level.getEntity(o.ahead) != null) mob.getLookControl().setLookAt(level.getEntity(o.ahead), 30, 30);
+            return;
+        }
         Vec3 goal = ParaBoarding.walkTarget(level, o);
         if (goal == null) return;
         Vec3 g = CrewSeats.stand(level, goal.x, goal.y + 0.5, goal.z);
