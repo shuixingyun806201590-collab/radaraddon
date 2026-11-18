@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：审卡 §8.1“修后可开工”已按 §8.2 改卡（B1、H1–H4、M1–M6、L1–L4），待审卡者复核 B1、H1–H4；**Q4 战斗距离因 B1 回问用户**（整合会话转达）
+- 状态：**已审，可开工**（审卡 §8.3 / §8.5，Opus 审卡会话）；开工前提：用户回复重问的 Q4（战斗距离）、CREW-P3S 合线并写死代码基线
 - 来源：[PL-025](../plans/PL-025-scope-m1-abrams-gps-20261118.md)。用户 11-18 原话：“那就是类似于GHPC的艾布拉姆斯的就行 需要你在网上查找资料”；P3S 拍板 S3：“现代炮镜估计完全重置，专门补设定的时候给你”；S1：“炮镜就专门给车组使用了”；S4：“一个炮手只能用一个炮镜，并且也只能操纵一门炮和并列机枪”。参考截图 [`assets/scope-m1/`](../assets/scope-m1/README.md)（只作内部参考，**不进模组资源**）。
 - 执行：SCOPE-M1 会话（Claude Opus 5.5 / 高，整合会话 11-18 派发）；允许替代：无
 - 准入：能推送 GitHub、能在 TK-017 容器真客户端跑（台上装 CBC，没有 TAOV；光影轮放 Oculus + BSL）
@@ -196,7 +196,7 @@
 6. 视点：M1 日间 / 热像沿用 `CrewGunView` 的 `eyeWorldOnPoce` + 船渲染变换（P3S N2），不回退服务端坐标。
 7. P3S 已在 `CannonScopeInteract` / `CannonScopeBlock` 加单人进镜拒绝（`ALONE_ENTRY=false`）；本卡改现代炮镜入口时保留它。
 
-10. （CREW 11-18 第三次）X + 滚轮：P3S 已用于车组视角调归零（C2S `CrewGunZeroPacket` id 4，与单独用炮镜的键位一致）。M1（`kind ≥ 2`）**保留这个键**，语义改为手动调已存测距距离 `laseRange`（= GHPC 的手动调距离），步长同 P3S，夹在 `[LASE_MIN, maxRange]`；提前量不变；读数显示新值。服务端收 `CrewGunZeroPacket` 时按 optics `kind` 分流，包不改。主通道 `CannonScopeSettingsPacket` P3S 已改（末尾 `int rangeZero`，协议 378），本卡不改该包；`ModernCannonScopeConfigScreen` 由 P3S 传 -1。
+10. （CREW 11-18 第三次）X + 滚轮：P3S 已用于车组视角调归零（C2S `CrewGunZeroPacket` id 4，与单独用炮镜的键位一致）。M1（`kind ≥ 2`）**保留这个键**，语义改为手动调已存测距距离 `laseRange`（= GHPC 的手动调距离），步长同 P3S，夹在 `[LASE_MIN, maxRange]`；提前量不变；读数显示新值。服务端收 `CrewGunZeroPacket` 时按 optics `kind` 分流，包不改。~~主通道 `CannonScopeSettingsPacket` P3S 已改（末尾 `int rangeZero`，协议 378），本卡不改该包；`ModernCannonScopeConfigScreen` 由 P3S 传 -1。~~（CREW 11-18 更正：P3S 不改该包，主通道仍 377；设置界面与车组视角的归零都走 `CrewGunZeroPacket` id 4；`ModernCannonScopeConfigScreen` CREW 不动。）
 11. （TURRET 11-18）耳轴可挂 / 可绑判定 `CannonScopeAim.isMount` 属 P3T **B 段**（CREW 会话），不是 TURRET A 段；耳轴方块 `turret/TurretTrunnionBlock` 激活态仍在世界里，`useOn` 已能落到耳轴（`TurretLiveInteraction`，`feat/turret-p3-port@7216f6a48`）。现代炮镜绑定耳轴随 B 段的 `isMount` 生效，本卡不另加。
 8. （用户 11-18 Q1 新增）互斥需要 CREW 侧只读查询 `CrewGun.crewHolds(level, mountPos)`。CREW 11-18 第二次回复定的实现要求（本卡加、CREW 审）：
    a. 只读、只在服务端线程；`SESSIONS.get(shipId)`，**不用 `computeIfAbsent`**（查询不得建会话）；`shipId` 由 `mountPos` 经 `VsPhysics` 查管理它的船；
