@@ -116,6 +116,12 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 	private int gait = LimbGait.OFF;
 	/** The foot pushes on the ground (VS ship only); {@code relaxing}: the feet come off once the joints are back at 0. */
 	private boolean feet, relaxing;
+	/**
+	 * R3g: lying down (LimbWalk#legLost) - the game time it began (−1: not), this leg's height from / to and the ticks it
+	 * takes (every leg of the ship the same; LimbPose#lieHeight); then the feet come off and the joints go back to 0.
+	 */
+	private long lieStart = -1L;
+	private double lieFrom = Double.NaN, lieTo = Double.NaN, lieTicks = 1.0;
 	private long gaitStart, gaitStop = -1L;
 	private double gaitCycle = Double.POSITIVE_INFINITY, gaitPhase, gaitStride, gaitLift, gaitHeight, gaitDuty = LimbGait.duty(LimbGait.TROT);
 	private int gaitDir = 1;
@@ -458,6 +464,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		heading.reset(start);
 		ctl.omega = 0.0;
 		endJump();
+		lieStart = -1L;   // R3g: a new gait ends lying down
 		if (mode == LimbGait.STAND) {
 			ctl.reset();
 		}
@@ -505,25 +512,77 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 
 	/** Every joint back to 0 at the standing speed; the feet come off once there (the body is lowered onto its belly). */
 	public boolean relax() {
+		return relax(LimbGait.STAND_SPEED);
+	}
+
+	/** R3g: as {@link #relax()} at {@code speed} deg/s (a walk left too few legs to stand: LimbGait#LIE_SPEED). */
+	public boolean relax(double speed) {
 		CraneRigServo s = servo;
 		if (!assembled || s == null) {
 			return false;
 		}
+		lieStart = -1L;
 		gait = LimbGait.OFF;
 		gaitStop = -1L;
 		relaxing = feet;
 		endJump();
 		poseKind = LimbPose.NONE;
 		for (int i = 0; i < s.size(); i++) {
-			s.setSpeed(i, LimbGait.STAND_SPEED);
+			s.setSpeed(i, speed);
 			s.setTarget(i, 0.0);
 		}
 		commanded();
 		return true;
 	}
 
+	/** R3g: lying down (LimbWalk#legLost). */
+	public boolean lyingDown() {
+		return lieStart >= 0L;
+	}
+
+	/**
+	 * R3g, server: standing, lie the body down - this leg's height from {@code from} to {@code to} over {@code ticks} from
+	 * game time {@code now} (LimbPose#lieHeight; every leg of the ship the same ticks), then the feet off and the joints back
+	 * to 0 (LimbWalk#legLost). False when not standing on its feet.
+	 */
+	public boolean lieDown(long now, double from, double to, double ticks) {
+		if (!assembled || leg() == null || !feet || gait != LimbGait.STAND || !Double.isFinite(from) || !Double.isFinite(to)) {
+			return false;
+		}
+		lieStart = now;
+		lieFrom = from;
+		lieTo = to;
+		lieTicks = Math.max(1.0, ticks);
+		commanded();
+		return true;
+	}
+
+	/** R3g, server: down - the feet come off now (the body rests on its belly) and the joints go back to 0. */
+	private void lieDone(ServerLevel sl) {
+		relax(LimbGait.LIE_SPEED);
+		relaxing = feet = false;
+		dropFoot(sl);
+		commanded();
+	}
+
+	/**
+	 * R3g: this leg was lost (LIMB-4 LimbDamage: its foot no longer bears, LimbWalk#legLost): what is left of it stops where it
+	 * is - the gait ends, every joint held (it swung on with the walk's gait).
+	 */
+	public void holdStub() {
+		CraneRigServo s = servo;
+		endGait();
+		if (s != null) {
+			for (int i = 0; i < s.size(); i++) {
+				s.setTarget(i, s.value(i));
+			}
+		}
+		commanded();
+	}
+
 	/** A manual command takes the joints over: the gait ends where it is, the feet stay on. */
 	private void endGait() {
+		lieStart = -1L;
 		gait = LimbGait.OFF;
 		gaitStop = -1L;
 		relaxing = false;
@@ -652,6 +711,10 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 				commanded();
 			}
 		}
+		if (server && lieStart >= 0L && now - lieStart >= lieTicks && level instanceof ServerLevel down) {
+			lieDone(down);   // R3g: down (before this tick's stand targets would take the joints back)
+			return;
+		}
 		LimbGaitParams g = params(pattern);
 		if (server && level instanceof ServerLevel sl) {
 			control(sl, g, l, now, ticks, stopTicks, pattern != LimbGait.STAND);
@@ -668,6 +731,9 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		}
 		// R3b: a sprint's servos faster; R3c: a jump's as a sprint's, a pitch move's faster than the stand's
 		double speed = pattern == LimbGait.STAND ? LimbPose.standServo(jumping, poseMoving(now), LimbPose.gap(s.values(), t)) : LimbGait.walkSpeed(g, l);
+		if (pattern == LimbGait.STAND && lieStart >= 0L) {
+			speed = LimbPose.standServo(true, false, 0.0);   // R3g: lying down's as a jump's
+		}
 		for (int i = 0; i < s.size(); i++) {
 			s.setSpeed(i, speed);
 			s.setTarget(i, i < t.length ? t[i] : 0.0);
@@ -741,6 +807,11 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		ground.reachBand = poseMoving(now) ? LimbPose.REACH_BAND : 0.0;   // R3c: a pitch move moves the body by position
 		groundRef = new LimbGroundProbe(sl).sample(ship, worldPosition, f2, l, g, ctl, foot, ramp, swing, ph[2], hNom,
 				VsPhysics.footControllerIfPresent(ship), LimbPose.slope(pitchAt(now)), ground);
+		if (lieStart >= 0L) {
+			// R3g: lying down - the height straight down to the fold (LimbPose#lieHeight), the ground not followed
+			ctl.lower(g, LimbPose.lieHeight(lieFrom, lieTo, lieTicks, now - lieStart), ground.reachNow, l);
+			return;
+		}
 		if (jp != null) {
 			// R3c: the jump's heights from where this leg stood, the landing giving way as the body comes down (LimbLegControl#jump)
 			double tj = now - jumpStart;
@@ -893,6 +964,9 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 			ctlAge++;
 			// R3c: a jump / a pitch move changes the legs' heights fast - the client's legs follow every tick while it lasts
 			int every = jumping || poseMoving(level.getGameTime()) ? 1 : CTL_SYNC_TICKS;
+			if (lieStart >= 0L) {
+				every = 1;   // R3g: lying down too
+			}
 			if (gait != LimbGait.OFF && (ctlAge >= every && ctlChanged(CTL_EPS, 0.2)
 					|| ctlAge >= CTL_SETTLE_TICKS && ctlChanged(CTL_SETTLED_EPS, CTL_SETTLED_EPS))) {
 				// R2: the client runs the same gait with the control's results (heights, lift, foothold, turn) from here
@@ -1024,6 +1098,12 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 			g.putDouble("NO", gaitSpinOut);
 			g.putDouble("NA", gaitSpinAlong);
 			g.putDouble("NS", gaitSpinSide);
+			if (lieStart >= 0L) {   // R3g (add-only): lying down
+				g.putLong("YS", lieStart);
+				g.putDouble("YF", lieFrom);
+				g.putDouble("YO", lieTo);
+				g.putDouble("YN", lieTicks);
+			}
 			// R3c (add-only keys): the pitch move, the jump
 			g.putInt("PK", poseKind);
 			g.putLong("PT", poseStart);
@@ -1113,6 +1193,13 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		gaitSpinOut = finite(g, "NO");
 		gaitSpinAlong = finite(g, "NA");
 		gaitSpinSide = finite(g, "NS");
+		lieStart = g != null && g.contains("YS", Tag.TAG_LONG) ? g.getLong("YS") : -1L;   // R3g (absent: not lying down)
+		lieFrom = g == null ? Double.NaN : g.getDouble("YF");
+		lieTo = g == null ? Double.NaN : g.getDouble("YO");
+		lieTicks = Math.max(1.0, finite(g, "YN"));
+		if (!Double.isFinite(lieFrom) || !Double.isFinite(lieTo)) {
+			lieStart = -1L;
+		}
 		// R3c keys (absent: level, no jump)
 		int pk = g == null ? LimbPose.NONE : g.getInt("PK");
 		poseKind = pk >= LimbPose.NONE && pk <= LimbPose.ROCK_UP ? pk : LimbPose.NONE;

@@ -301,6 +301,37 @@ public final class LimbWalkPlan {
 	public static final double SPIN_CYCLE = 0.8, SPIN_DUTY = 0.65, SPIN_RATE = 30.0, SPIN_OUT = 0.3, SPIN_SWING = 0.28, SPIN_ARC = 0.92,
 			SPIN_SHARE = 0.8;
 
+	/** R3g: a stand is refused below this margin ({@link #standMargin}, blocks): standing, the body would tip over. */
+	public static final double TIP_MIN = 0.25;
+
+	/**
+	 * R3g (LIMB-4 11-17, scene X: a quadruped shot down to three legs stood on them, tipped toward the lost corner and rolled
+	 * onto its back): how far (blocks) the centre of mass {@code com} {x, z} (null: the hips' centroid) is inside the feet,
+	 * every leg standing where the stand puts its foot - out along its own facing (LimbLeg#standOut), any layout, any facing.
+	 * Negative outside; one or two feet: minus the distance to them; none: −∞ (LimbSupport#margin).
+	 */
+	public static double standMargin(int[] facing2d, double[][] hips, LimbLeg[] legs, double[] com) {
+		int n = facing2d.length;
+		if (n == 0 || hips.length != n || legs.length != n) {
+			return Double.NEGATIVE_INFINITY;
+		}
+		double ground = Double.NEGATIVE_INFINITY, cx = 0.0, cz = 0.0;
+		for (int i = 0; i < n; i++) {
+			ground = Math.max(ground, hips[i][1] - legs[i].standHeight());
+			cx += hips[i][0] / n;
+			cz += hips[i][2] / n;
+		}
+		double[] x = new double[n], z = new double[n];
+		for (int i = 0; i < n; i++) {
+			double[] f = LimbKinematics.forward(facing2d[i]);
+			double out = legs[i].standOut(hips[i][1] - ground);
+			x[i] = hips[i][0] + f[0] * out;
+			z[i] = hips[i][2] + f[2] * out;
+		}
+		boolean known = com != null && com.length >= 2 && Double.isFinite(com[0]) && Double.isFinite(com[1]);
+		return LimbSupport.margin(x, z, null, known ? com[0] : cx, known ? com[1] : cz);
+	}
+
 	/**
 	 * R3f (user 11-17 「原地转向 大概要是15秒左右就能转360°」): a turn on the spot at {@code rate} deg/s - the legs and gait of a
 	 * {@code pattern} walk toward {@code walkFacing2d} (its phases, heights, feet), no speed, each foot stepping out to

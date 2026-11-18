@@ -721,7 +721,7 @@ def main():
     tk3 = tk3[:tk3.index("\n\t}\n")]
     check("int every = jumping || poseMoving(level.getGameTime()) ? 1 : CTL_SYNC_TICKS;" in tk3 and "ctlAge >= every && ctlChanged(CTL_EPS, 0.2)" in tk3,
           "R3c a jump / a pitch move sends the control's heights every tick (the client's legs follow the server's)")
-    for fn in ("public boolean relax()", "private void endGait()", "private void clearTable()", "public boolean beginGait(int mode, long start, LimbGaitParams g)"):
+    for fn in ("public boolean relax(double speed)", "private void endGait()", "private void clearTable()", "public boolean beginGait(int mode, long start, LimbGaitParams g)"):
         body = base[base.index(fn):]
         body = body[:body.index("\n\t}\n")]
         check("endJump();" in body, f"R3c {fn.split('(')[0].split()[-1]} ends a jump (no leg left jumping on its own)")
@@ -848,6 +848,39 @@ def main():
           and "legs.get(i).setTurn(turn, now);" in lwk, "R3f: /radar_limb turn from standing turns on the spot (the plan's spin), 0 stops it")
     check("if (walking && g.spinMax > 0.0) {\n\t\t\treturn spinTargets(" in lgt and lgc.count("if (g.spinMax > 0.0) {") >= 3,
           "R3f: the targets, the steer, the landing and its foothold take the turn on the spot (LimbGait#spinTargets, LimbLegControl)")
+    # ---- R3g (LIMB-4 11-17, scene X: a quadruped shot down to three legs stood on them, tipped and rolled onto its back) ----
+    def body(src, head):
+        b = src[src.index(head):]
+        return b[:b.index("\n\t}\n")]
+    lost = body(lwk, "public static String legLost(ServerLevel level, BlockPos pos)")
+    check("lost.holdStub();" in lost and "!lost.legUsable()" in lost and lost.index("if (legs.isEmpty()) {") < lost.index("legs.get(")
+          and "!(margin >= LimbWalkPlan.STAND_MIN)" in lost and "LimbPose.lieTicks(from[i], to[i])" in lost and "to[i] = LimbAdapt.hMin(b.leg());" in lost
+          and lost.index("from[i] = b.heightNow();") < lost.index("beginStand(level, pos, legs);") < lost.index("legs.get(i).lieDown(now, from[i], to[i], ticks);")
+          and "return walking ? stop(level, legs.get(0).getBlockPos())" in lost,
+          "R3g: a leg lost - its stub holds; too few left to stand: every leg lies the body down over the same time from its height "
+          "now (read before the stand resets it) to its fold; else a walk stops; none left: nothing")
+    st3 = body(lwk, "public static String stand(ServerLevel level, BlockPos pos)")
+    check("!(margin >= LimbWalkPlan.TIP_MIN)" in st3 and st3.index("!(margin >= LimbWalkPlan.TIP_MIN)") < st3.index("beginStand(level, pos, legs);"),
+          "R3g: /radar_limb stand refuses legs that cannot hold the mass up (it would stand, tip and roll over)")
+    gt3 = body(bee, "private void gaitTargets(")
+    check(gt3.index("lieDone(down);") < gt3.index("control(sl, g, l, now, ticks, stopTicks") and "now - lieStart >= lieTicks" in gt3
+          and "speed = LimbPose.standServo(true, false, 0.0);" in gt3,
+          "R3g: lying down ends (feet off, joints back to 0) before that tick's stand targets would take the joints back; its servos a jump's")
+    ct3 = body(bee, "private void control(ServerLevel sl")
+    check("ctl.lower(g, LimbPose.lieHeight(lieFrom, lieTo, lieTicks, now - lieStart), ground.reachNow, l);" in ct3
+          and ct3.index("ctl.lower(") < ct3.index("ctl.terrain("),
+          "R3g: lying down sets each leg's height straight (LimbPose#lieHeight), the ground not followed (it held the height and pushed over)")
+    ld3 = body(bee, "private void lieDone(ServerLevel sl)")
+    check("relax(LimbGait.LIE_SPEED);" in ld3 and "relaxing = feet = false;" in ld3 and "dropFoot(sl);" in ld3,
+          "R3g: down, the feet come off at once (left on, the straightening legs pushed the lying body over) and the joints go back to 0")
+    resets = all("lieStart = -1L;" in body(bee, fn) for fn in ("public boolean relax(double speed)", "private void endGait()",
+                                                               "public boolean beginGait(int mode, long start, LimbGaitParams g)"))
+    check(resets and {"YS", "YF", "YO", "YN"} <= set(gkeys) and 'g.contains("YS", Tag.TAG_LONG) ? g.getLong("YS") : -1L' in bee
+          and "every = 1;   // R3g: lying down too" in bee,
+          f"R3g: lying down saved under new gait keys (YS / YF / YO / YN, none reused; absent: not lying down), ended by a new gait / relax / "
+          f"manual joint, the client's heights every tick while it lasts - {gkeys}")
+    hs3 = body(bee, "public void holdStub()")
+    check("endGait();" in hs3 and "s.setTarget(i, s.value(i));" in hs3, "R3g: a lost leg's stub stops where it is (it swung on with the gait)")
     print(f"limb: {PASS}/{PASS + FAIL} checks passed")
     return 1 if FAIL else 0
 

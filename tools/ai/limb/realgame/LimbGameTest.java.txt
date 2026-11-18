@@ -1593,7 +1593,7 @@ public final class LimbGameTest {
 	private static int nGround, nWhich;
 	private static double nStand, nTrot, nStop1, nCrawl, nStop2, nTurnWalk, nTurn, nStraight, nStop3, nHeight = 5.0;
 	// R3f: the turn on the spot (asked, stopped) and what the command said
-	private static double nSpin, nStop4;
+	private static double nSpin, nStop4, nLie, nLieSecs;   // R3g: lying down asked at / its seconds
 	private static String nSpinMsg = "";
 	private static volatile String nLast = "";
 	private static volatile double nLegFrom = 1e9, nLegLast;
@@ -2021,6 +2021,55 @@ public final class LimbGameTest {
 				shot(tag + "-08-spun");
 			}
 			case 22 -> {
+				// R3g (LIMB-4 scene X: a quadruped shot down to three legs rolled onto its back): standing, every leg lies the body
+				// down the way LimbWalk#legLost does - from its height now to its fold over the same time, then the feet off (this
+				// branch cannot shoot a leg off: LimbDamage is LIMB-4's; the leg lost itself is scene X)
+				if (!wait(t, 0.5)) return true;
+				server.execute(() -> {
+					long now = level.getGameTime();
+					double[] from = new double[NBASE.length], to = new double[NBASE.length];
+					double ticks = 1.0;
+					for (int i = 0; i < NBASE.length; i++) {
+						LimbBaseBlockEntity b = be(level, NBASE[i]);
+						from[i] = b.heightNow();
+						to[i] = com.yourname.radaraddon.limb.LimbAdapt.hMin(b.leg());
+						ticks = Math.max(ticks, LimbPose.lieTicks(from[i], to[i]));
+					}
+					int ok = 0;
+					for (int i = 0; i < NBASE.length; i++) {
+						ok += be(level, NBASE[i]).lieDown(now, from[i], to[i], ticks) ? 1 : 0;
+					}
+					nLieSecs = ticks / 20.0;
+					say(String.format(Locale.ROOT, "%s lie: %d/%d legs lying down in %.1f s", tag, ok, NBASE.length, nLieSecs));
+					check(ok == NBASE.length, tag + " every standing leg takes the lying down (LimbBaseBlockEntity#lieDown)");
+				});
+				nLie = t;
+			}
+			case 23 -> {
+				if (!wait(t, Math.max(1.0, nLieSecs) + 4.0)) return true;
+				server.execute(() -> {
+					double[][] sp = nSpan(nLie, nLie + nLieSecs + 4.5);
+					if (sp == null) {
+						check(false, tag + " lies down: no samples");
+						return;
+					}
+					double tilt = sp[1][4], h = sp[1][2] - nGround;
+					int down = 0, lying = 0;
+					for (BlockPos p : NBASE) {
+						LimbBaseBlockEntity b = be(level, p);
+						down += !b.feet() && b.gait() == LimbGait.OFF ? 1 : 0;
+						lying += b.lyingDown() ? 1 : 0;
+					}
+					say(String.format(Locale.ROOT, "%s lay down: max tilt %.1f, now tilt %.1f, centre of mass %.2f above ground, %d feet off, %d still lowering",
+							tag, sp[2][0], tilt, h, down, lying));
+					check(sp[2][0] < 10.0 && tilt < 4.0 && h < 2.5 && down == NBASE.length && lying == 0, String.format(Locale.ROOT,
+							"%s lies down level on its belly, every foot off (max tilt %.1f, tilt %.1f, %.2f up, %d/%d off)", tag, sp[2][0], tilt, h, down,
+							NBASE.length));
+				});
+				clientMatches(server, NBASE[0], tag + " lying down (client = server)");
+				shot(tag + "-09-lying");
+			}
+			case 24 -> {
 				if (!wait(t, 0.5)) return true;
 				server.execute(() -> say(tag + " relax: " + LimbWalk.relax(level, NBASE[0])));
 			}
