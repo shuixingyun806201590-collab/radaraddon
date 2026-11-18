@@ -17,12 +17,14 @@ TESTS = ROOT / 'tools/ai/city-tests'
 SCENES = 'plain,hill,coast,riverside,mc-river,mc-river-hills,mc-coast,mc-hills,valley,capital,bay,estuary'
 FAILS = []
 
-# mutation number, scenes, what its failure must say
+# mutation number, scenes, what its failure must say, the planner version to plan them as (None: the current)
+# CITY-46: from v51 the capital's blocks are as wide as the department store, side streets on both its hands: its corner rule holds by
+# itself there and is checked on the v50 capital, where it still decides (towns built before v51 are planned again as v50)
 MUTANTS = {
-    'no-grand': (61, 'capital', "CITY-42 the capital's big buildings"),
-    'grand-no-corner': (62, 'capital', 'CITY-42 the department store on a corner'),
-    'no-art': (63, 'capital', "CITY-44 the capital's showpieces"),
-    'no-ruins': (65, 'capital', "CITY-45 the capital's ruins"),
+    'no-grand': (61, 'capital', "CITY-42 the capital's big buildings", None),
+    'grand-no-corner': (62, 'capital', 'CITY-42 the department store on a corner', 50),
+    'no-art': (63, 'capital', "CITY-44 the capital's showpieces", None),
+    'no-ruins': (65, 'capital', "CITY-45 the capital's ruins", None),
 }
 
 
@@ -46,9 +48,14 @@ def main():
             if 'CITY-42' in line or 'CITY-44' in line or 'CITY-45' in line or 'grand templates' in line or 'FAIL' in line:
                 print(line[:220])
         check(r.returncode == 0, 'CityChecks over the 12 scenes with the big buildings and the showpieces')
-        for name, (m, scenes, what) in MUTANTS.items():
-            r = subprocess.run(java + ['--mutation', str(m)], capture_output=True, text=True, cwd=str(ROOT), env={**os.environ, 'CITY_ONLY': scenes})
-            check(r.returncode != 0 and what in r.stdout, 'grand mutant caught: ' + name)
+        for name, (m, scenes, what, version) in MUTANTS.items():
+            env = {**os.environ, 'CITY_ONLY': scenes}
+            if version:
+                env['CITY_VERSION'] = str(version)
+                r = subprocess.run(java + ['--no-preview'], capture_output=True, text=True, cwd=str(ROOT), env=env)
+                check(r.returncode == 0, 'the same scenes pass as v%d plans them (%s)' % (version, scenes))
+            r = subprocess.run(java + ['--mutation', str(m)], capture_output=True, text=True, cwd=str(ROOT), env=env)
+            check(r.returncode != 0 and what in r.stdout, 'grand mutant caught: ' + name + (' (v%d)' % version if version else ''))
     print('ALL PASS' if not FAILS else str(len(FAILS)) + ' FAILED')
     return 0 if not FAILS else 1
 
