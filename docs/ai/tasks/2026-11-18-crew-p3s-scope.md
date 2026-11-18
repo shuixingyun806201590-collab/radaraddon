@@ -303,3 +303,11 @@
   - **L1′–L4′**：已改。`magMin` 写死为常量，灵敏度只在客户端，NBT 值组包前夹到合法范围，取下 / 翻面后 ≤ 20 刻更新，写明协议握手拒连，清理路径按四个出口列。
 - **低（建议，不阻塞）**：M4′ 手动模式的“归零抬高角”最简单的做法是把瞄准点设为 `镜线原点 + 方向 × RangeZero`，交给 P3 原来的火控去解，这样自动和 P3 用同一个弹道解，不必在 `crew/` 里另写 `zeroElevation`（`crew/` 本来也不能引用 `ai.ground` 的 `GroundGunSpec`）。若保留 `zeroElevation`，要确认它只依赖 `firecontrol` 包，并在层契约测试里覆盖。
 - **结论：通过（可开工）。** 整合会话要求抽查会话也确认通过，由抽查会话复核后开工。
+
+### 8.8 抽查复核（11-18，Opus 5.5 抽查会话；复核 `78277d49b` 与 `7b74dbbbe`，只改卡）
+- **B1 已关闭**：车组不占用，`holdScope / releaseScope`、车组占用者表、`scopeOwner` 已删，`CannonScopeOccupancy` 不改；`scopeHeld` 照 P3 判 HAND。由此 H1′、M1′ 不再适用。§4 三条改写申请（原文划掉保留）覆盖了 B1 的反证（无车组占用、现代炮镜 → HAND、伪造 `CannonScopeFirePacket` / `CannonScopeRangeZeroPacket` 无效），**作为抽查方同意这三条改写**。
+- M2′、M3′、M4′、L1′–L4′ 已按建议写死，验收补了斜坡、转炮中眼点、靶距 100 / 400 判据，均可量。
+- 新发现两条，不影响开工，不需再复审：
+  - **N1（中）手动模式“不加弹道修正”在接口上没落点。** `CrewGunBackend` 只有 `aim(level, ship, worldPoint, tick)`（`CrewGunBackend.java:29`），后端经 `GroundGunnery.aimAt` 按点解弹道。**`7b74dbbbe` 已按此改（`manualAim`），与 §8.7 原审建议一致，已关闭：**手动模式下胶水取 **瞄准点 = 目镜 + 镜线方向 × `RangeZero`**（世界坐标、过 `inWorld`）走原 `aim`，弹道解自然给出归零抬高角；不新增后端方法、不绕开 `GroundGunnery`（GV-17）。`zeroElevation` 已从 `crew/` 去掉。
+  - **N2（低）客户端合成目镜的坐标与分层。** 客户端炮实体在船坞坐标，`eyeWorldOnPoce` 的结果要再经船的渲染变换到世界（同 P3 `CrewGunView` 处理 sight 的做法）；`crew/client/` 引 `cannon.CannonScopeAttachments` 时，在 §4.1 层契约里写明允许（只引这一个公共静态算式），或经 `CrewGunBackend` 一侧的客户端适配类转一手。
+- **结论：可开工。** 抽查方与原审卡方（§8.7）一致；§4 三条改写申请抽查方同意。N2 由执行者开工时在卡上写定。
