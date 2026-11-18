@@ -446,6 +446,29 @@
   - 有录像。
 - 没改：玩家路径（PC-6 `StaticLineHooks`）用的是同一条船本地规则，玩家俯冲出门理论上也会不开伞。那段代码被旧测试按原文钉着，另提。
 
+### 空中失去静力绳时上保险（11-18，`fix/pc7-line-lost`；CREW 在 PA-3 实测发现，TK-019 7c）
+- 问题：飞行中删掉飞机（K4），钢索随船消失。还挂在绳上的伞兵被 `tickHooked` 按"钢索没了"摘钩，伞包没上保险，于是无伞坠落 70 格。CREW 侧已加兜底：离绳、未上保险、不在伞下，连续 3 刻就 `pullNow`。是否在伞降侧根治，由本会话决定。
+- 决定：在空中、人在飞机外失去静力绳时，按门口出舱上保险，相当于真人拉备份伞。之后照 `StaticLineFall` 规则：自由落体 50 格或接近地面时开伞。
+  - "失去"指三种情况：钢索所在区块不在；钢索方块实体没了；钢索的船坞方块已经没有船。
+  - "人在飞机外"指两种情况：已出门（`exited`）；或者脚下 `EXIT_CLEAR` 格内没东西——整架飞机没了，舱里挂着绳的人也算。
+  - 以下情况照旧，由 `tickHooked` 摘钩或等待：站在甲板或地板上、在舱里跳起时脚下有地板、骑着东西、伞包不能开。
+- 落实：
+  - 纯规则 `NpcJumpRules.armsOnLostLine`。
+  - `NpcParachutes.lineLostInAir` 在主循环里排在 `ticking → deckAfterExit → tickHooked` 那三行之前；上保险后跳过这三行。顺序是先 `forget`，再 `armAgain`，最后存 `PHASE_ARMED`。必须先 forget，否则 `tickHooked` 接着摘钩，会连保险一起清掉。
+  - `tickHooked` 和被旧测试钉住的主循环三行，一字未动。
+- 测试 `tools/ai/test_pc7_line_lost.py` 19/19：
+  - 纯规则 8 种情形，javac 跑真类；
+  - 源码检查，变异 7/7；
+  - `test_pc7_npc_parachute`（--quick）、`test_pc7_dive_exit` 13/13、`test_pa2_hook_at_door` 11/11、`test_static_line_freefall` 原样通过。
+- 编译通过：容器里用真 MC + Forge 编译伞降包，测试台 jar 编译成功。
+- 运行已验（容器真客户端 + VS，`tools/ai/pc7/realvs/`）：
+  - `-Dpc7.lost=true`：A 用 `hookAtDoor` 出门，C 用普通 `hook` 站在舱内两格处；A 出门 3 刻后删船。
+    - 修复前：A、C 都离绳，不上保险，不开伞，摔死。
+    - 修复后：A、C 都上保险，开伞，落地，活着。
+  - `-Dpc7.cut=true`（反例）：C 站在舱内地板上挂着绳，拆掉钢索方块。修复后 C 只是离绳，没上保险，没开伞，仍站在地板上，活着。
+  - 有录像。
+- 没改：玩家路径（PC-6 `StaticLineHooks`）在钢索消失时仍只摘钩。玩家可以自己拉开伞包；要不要也改成自动上保险，由用户定。
+
 ## 7 风险与未知
 - 【待证，Fable #3】VS 的 `ticksSinceStoodOnShip` 在 LevelTick END 时是否已经累加：已用 `SHIP_GRACE` 缓解。A11 日志打出 `onCableShip` 和 `dist`；游戏内检查"机舱里站 10 秒不掉钩"。
 - 【待证】`pointVelocity` 的单位按每秒算（除以 20）；PA-0 的 S6 会测清拖拽与不清拖拽两种，数据回来再核。

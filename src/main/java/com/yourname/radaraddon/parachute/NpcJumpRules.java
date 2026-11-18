@@ -104,6 +104,16 @@ public final class NpcJumpRules {
 		return Math.max(belowInFrame, exitY - y);
 	}
 
+	/**
+	 * PA-3 (CREW 11-18, TK-019 7c): his static line is {@code lost} (its cable, the cable's ship or the cable's chunk gone,
+	 * e.g. the aircraft deleted in flight) - arm the pack as at the door instead of letting him off with nothing to open, if
+	 * he is in the air outside the aircraft: out of the door, or nothing under him within {@link #EXIT_CLEAR} (the aircraft
+	 * gone from around him). On a deck or a floor, riding, or a pack that cannot open: no (he just comes off the line).
+	 */
+	public static boolean armsOnLostLine(boolean lost, boolean onGround, boolean riding, boolean canOpen, boolean exited, double groundBelow) {
+		return lost && !onGround && !riding && canOpen && (exited || groundBelow > EXIT_CLEAR);
+	}
+
 	/** Ticks between tries to open a pack whose seat was refused (Fable code r2 R2: not a canopy spawned every tick). */
 	public static final int PULL_RETRY = 5;
 
