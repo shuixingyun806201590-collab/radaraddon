@@ -396,6 +396,9 @@ NPC 炮手自主交战、车长指示目标、开火权限（P4）；并列机�
 - `spawnOffset` 按炮管长度算，CBC 构件 API 的块遍历若在本版本不可用，回落 4.0，出弹点与准星会差一节炮管长，游戏内看。
 - 台上没有 TAOV：真炮的转动与开火只能整模组构建后游戏内验（运行待验），容器只证输入链、视角、HUD、弹药计数与会话生命周期。
 
+- **R3-L1 已知行为（审查 r3 允许写明）**：车组自己装进膛的弹，如果中途交出炮（关视角或离座，`release` 丢掉 `Gun`）后再接回，新建的 `CrewLoadStep` 不知道这发是车组装的，打出时会多扣 AI 弹匣一发。玩家不吃亏，AI 少一发，属于安全方向。没有跨接管保留“自己装的”标记，因为交出期间 AI 也可能已经打掉、换过膛里的弹，保留反而可能让 AI 的弹被白打。
+- **R3-M1**：已按整合会话的条件加了逐位比对门（§4 末 R2-H1）：整合线基线的 `GroundGunnery` 在单独的进程里编译运行，效果等同于放到另一个包。审查建议的变异“未 hold 时也重置 `nextSolve`”被“每刻都重同步”这条覆盖（它每刻重置 `nextSolve`、`cmdInit` 和上次发送的角度），由该门杀掉。
+
 ## 8 审查结论（审查者填，写明实际模型）
 - 审查者：Opus 5.5 审卡会话（claude-code 远程，11-18），只审卡、未写代码。读：本卡、PL-020、TK-018、`GroundTurretMount` / `GroundGunLoader` / `GroundGunnery` / `GroundMountServo`、`WorldShipRayClip`、`CrewNetwork`、`ScopeTaovBridge`、`MixinLocalPlayerLandingPodSneak`、`MixinCannonMountPointInsert`、`mixins.radaraddon.json`。
 - 交付物：`feat/crew-p3-gunner@95699b969`，`merge-base` = `959a12920` 与卡头一致；`git merge-tree` 对 `origin/integrate-20261014@49d054e2` 无文字冲突。整合线已前进（CAM-1b，`VehicleChaseCam` +93 行）。
