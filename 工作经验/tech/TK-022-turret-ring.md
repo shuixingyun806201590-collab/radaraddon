@@ -1,6 +1,6 @@
 # TK-022 炮塔座圈：让 Create 构件炮塔"像 VS 结构"（按格受击、可交互），不用 CBC 炮座、不做 VS 子船
 
-- 状态：P1 已实现（座圈、转方位、Create 自带交互、CBC 炮弹按格受击、收起守恒）+ P1b 留位功能方块（机枪武器站接线未编译）+ P2 炮耳轴（真 CBC 炮装炮 / 俯仰 / 随炮塔转 / 开火）；容器真客户端 114 项过（含审查返修、殉爆 / 崩飞 / 接回场景）；整模组未 gradle 编译，用户整合包运行待验｜首次：2026-11-18｜最近复发：—
+- 状态：P1 已实现（座圈、转方位、Create 自带交互、CBC 炮弹按格受击、收起守恒）+ P1b 留位功能方块（机枪武器站接线未编译）+ P2 炮耳轴（真 CBC 炮装炮 / 俯仰 / 随炮塔转 / 开火）；容器真客户端 116 项过（含审查返修、殉爆 / 崩飞 / 接回场景）；整模组未 gradle 编译，用户整合包运行待验｜首次：2026-11-18｜最近复发：—
 - 关键词：炮塔 座圈 装载器 turret_ring 强力胶 激活 收起 按方块摧毁 逐格 穿甲 onClip calculateBlockPenetration 拉杆 活板门 构件交互 CranePartEntity TurretHits TurretPen 机炮累积伤害 回落 租约 GroundTurretPort CrewGunBackend
 - 牵涉模块：`turret/*`、`mixin/cbc/MixinAbstractCannonProjectileTurretBlocks`、复用 `crane/rig`（CranePartEntity / CranePartContraption / CraneSearchContraption / CraneRigServo / CraneRigFollow）
 - 相关：[PL-023](../../docs/ai/plans/PL-023-turret-loader-20261118.md)、[P1 卡](../../docs/ai/tasks/2026-11-18-turret-p1-ring.md)、[TK-005](TK-005-nested-contraption.md)、[TK-010](TK-010-taov-tank-turret.md)、[TK-013 CBC](TK-013-cbc-cannons.md)、[TK-013 吊机](TK-013-crane-flat-rig.md)、[TK-016](TK-016-vs-contraption-transition.md)、[TK-018](TK-018-crew-control.md)；容器台 `tools/ai/turret/realgame/`
@@ -59,7 +59,7 @@ turret_ring（方块 + 方块实体，唯一 tick 源，存档只追加 Turret* 
 - 崩服后"方块与部件两份都在"时不放回（会刷）：`bindPart` 按世界格对账。
 
 ## 殉爆 / 崩飞 / 接回（P4a、P4b，用户 11-18 定）
-座圈"被火力打掉"只认正面记号：方块的 `onProjectileHit` / `onBlockExploded` 记一刻，紧接着移除才算（VS 建船、Create 搬运、玩家拆都会走 `remove()`，不能凭"被移除"判）。残骸 = 去掉主人的同一个部件实体（吊机孤儿路径只对"有主人但主人不在"的部件触发，主人为空就没人动它），标记存在实体持久数据里；飞行由 `TurretWrecks` 的服务端 tick 推进（部件实体没有自己的运动，跟踪间隔 20 刻，飞行中每刻广播传送包）。接回只认同船同格的座圈。爆炸只调破坏服务，不另写。弹药箱被打掉（用户 11-18 方案"乙"）：大炮弹必定殉爆；机炮按 `TurretCookoff.storeChance`（20% + 该箱每份 5%，封顶 80%），没爆则弹药掉出。预审返修：座圈"被火力打掉"= 同一刻内先被记命中再被移除，记命中的只有 CBC 炮弹（方块回调；机炮由 `TurretHits.markRing`）、爆炸、破坏服务（`DestructionBreaker` 的口子）；雪球、挖、搬都不算。残骸不丢：船入库前卡死残骸落回方块（`TurretWrecks.settleForCapture`），其余一律可用扳手长按拆成物品。待办：卡死接管后留位方块 / 炮要收起再激活；飞行停在半空；崩服刷弹药。
+座圈"被火力打掉"只认正面记号：方块的 `onProjectileHit` / `onBlockExploded` 记一刻，紧接着移除才算（VS 建船、Create 搬运、玩家拆都会走 `remove()`，不能凭"被移除"判）。残骸 = 去掉主人的同一个部件实体（吊机孤儿路径只对"有主人但主人不在"的部件触发，主人为空就没人动它），标记存在实体持久数据里；飞行由 `TurretWrecks` 的服务端 tick 推进（部件实体没有自己的运动，跟踪间隔 20 刻，飞行中每刻广播传送包）。接回只认同船同格的座圈。爆炸只调破坏服务，不另写。弹药箱被打掉（用户 11-18 方案"乙"）：大炮弹必定殉爆；机炮按 `TurretCookoff.storeChance`（20% + 该箱每份 5%，封顶 80%），没爆则弹药掉出。预审返修：座圈"被火力打掉"= 同一刻内先被记命中再被移除，记命中的只有 CBC 炮弹（方块回调；机炮由 `TurretHits.markRing`）、爆炸、破坏服务（`DestructionBreaker` 的口子）；雪球、挖、搬都不算。残骸不丢：船入库前卡死残骸落回方块（`TurretWrecks.settleForCapture`），其余一律可用扳手长按拆成物品。待办：卡死接管后留位方块 / 炮要收起再激活；飞行碰到未加载区块或满 400 刻停在半空、落地只检测锚点一格；崩服刷弹药。坑：部件主人只随实体首次下发同步，客户端判断"是不是残骸"不能看自己那份主人字段（`TurretWrecks.clientMayBeWreck`）。
 
 ## 待办（审查低项，不挡合线）
 射线先裁到部件包围盒再走；每刻缓存世界系包围球做预筛；被挡下的弹多飞一刻才消失；过穿爆炸 / 崩落爆炸、`onProjectileHit`、命中音、弹药库扣 HP 未镜像；座圈被毁 = 立即落回（待用户定"卡死"）；实体晚于区块加载时点收起的提示文案；合成表；收起只认扳手；转动挡块探测（有炮管后必须）。仿形类装甲在炮塔上按默认值。

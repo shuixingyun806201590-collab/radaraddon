@@ -1390,6 +1390,7 @@ public final class TurretGameTest {
 						check(!r2.active() && level().getBlockState(C2.above(2)).is(Blocks.OAK_PLANKS), "C2: the taken-over turret stows as usual");
 						// pre-review M7 / M8 / M9: four more ground turrets with 12 units of ammunition each, and the ship's turret active again
 						cookoffSet(level(), new BlockPos[] {C7, C8, C9, C10}, 6);
+						cookoffSet(level(), new BlockPos[] {C11}, 0);
 						ring().requestToggle(null);
 					});
 					step = 117;
@@ -1415,6 +1416,11 @@ public final class TurretGameTest {
 						// C10 (M8): the destruction service's own block break (the real DestructionBreaker)
 						com.yourname.radaraddon.destruction.WeaponDestruction.breakForTest(level(), C10);
 						// the ship's turret (M9): its ring shot away, no ammunition aboard -> a jammed wreck in the shipyard
+						// C11 (final review): no ammunition, the ring shot away -> a jammed wreck where it stood, for the real wrench
+						TurretRingBlockEntity r11 = (TurretRingBlockEntity) level().getBlockEntity(C11);
+						memo.put("c11Part", r11.part());
+						r11.markHit();
+						level().destroyBlock(C11, false);
 						memo.put("shipPart", ring().part());
 						ring().markHit();
 						level().destroyBlock(ringYard, false);
@@ -1478,6 +1484,40 @@ public final class TurretGameTest {
 						}
 						check(w != null && bare && clicks == 40 && !w.isAlive() && planks == 2,
 								"M9 scrap: C5's blown-off turret taken apart with 40 wrench clicks - gone as an entity, its 2 planks lie as items (another item in hand does nothing) [clicks " + clicks + ", planks " + planks + "]");
+						for (net.minecraft.world.entity.item.ItemEntity ie : level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, sp.getBoundingBox().inflate(8.0))) ie.discard();
+					});
+					// the real use key with a wrench on C11's jammed wreck (the client still holds the owner it was sent at spawn)
+					camera(Vec3.atCenterOf(C11.above(2)).add(1.6, 0.9, -2.2), Vec3.atCenterOf(C11.above(2)));
+					step = 120;
+				}
+				case 120 -> {
+					if (!wait(t, 2.0)) return;
+					srv(() -> {
+						CranePartEntity w = (CranePartEntity) memo.get("c11Part");
+						net.minecraft.nbt.CompoundTag mk = com.yourname.radaraddon.turret.TurretWrecks.marker(w);
+						check(w != null && w.isAlive() && mk != null && mk.getInt("Kind") == com.yourname.radaraddon.turret.TurretWrecks.JAM && w.owner() == null,
+								"C11: a jammed wreck stands where its ring was shot away (no owner on the server)");
+					});
+					net.minecraft.world.entity.Entity cw = mc.level.getEntity(((CranePartEntity) memo.get("c11Part")).getId());
+					say("C11 client: the part's owner on the client is " + (cw instanceof CranePartEntity cp ? String.valueOf(cp.owner()) : "?") + " (the server's is null)");
+					mc.options.keyUse.setDown(true);
+					memo.put("holdFrom", t);
+					step = 121;
+				}
+				case 121 -> {
+					CranePartEntity w = (CranePartEntity) memo.get("c11Part");
+					double held = t - (Double) memo.get("holdFrom");
+					if (w.isAlive() && held < 40.0) return;
+					mc.options.keyUse.setDown(false);
+					double heldFor = held;
+					srv(() -> {
+						ServerPlayer sp = Minecraft.getInstance().getSingleplayerServer().getPlayerList().getPlayers().get(0);
+						int planks = 0;
+						for (net.minecraft.world.entity.item.ItemEntity ie : level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, sp.getBoundingBox().inflate(8.0))) {
+							if (ie.getItem().is(Blocks.OAK_PLANKS.asItem())) planks += ie.getItem().getCount();
+						}
+						check(!w.isAlive() && planks == 2 && heldFor > 6.0 && heldFor < 14.0,
+								f("C11 real wrench (final review): the real use key held on the wreck entity took it apart (held %.1f s, planks %d)", heldFor, planks));
 						refusals(level());
 					});
 					step = 23;
@@ -1565,6 +1605,7 @@ public final class TurretGameTest {
 	}
 
 	/** C: three ground turrets (pivot plank, a plank on it, a chest beside that): C1 12 units of ammunition, C2 none, C3 the cap. */
+	private static final BlockPos C11 = new BlockPos(-100, Y, 0);
 	private static final BlockPos C7 = new BlockPos(-80, Y, -20), C8 = new BlockPos(-80, Y, 0), C9 = new BlockPos(-80, Y, 20), C10 = new BlockPos(-80, Y, -40);
 
 	/** Ground turrets as in scene C, each with {@code n} solid shot and {@code n} powder charges in its chest. */
