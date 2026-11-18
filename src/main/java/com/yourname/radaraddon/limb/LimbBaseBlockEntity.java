@@ -267,6 +267,13 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		return true;
 	}
 
+	/** The parts' pose now (base-relative anchors, LimbKinematics#solve; null: no servo). */
+	@Nullable
+	private double[][] currentPose() {
+		CraneRigServo s = servo;
+		return s == null || s.size() != 2 * hinges.length ? null : LimbKinematics.solve(facing().get2DDataValue(), hinges, s.values());
+	}
+
 	private Map<UUID, CranePartEntity> boundNow() {
 		Map<UUID, CranePartEntity> out = new HashMap<>();
 		for (Map.Entry<UUID, WeakReference<CranePartEntity>> e : bound.entrySet()) {
@@ -308,7 +315,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		}
 		LimbAssembly o;
 		try {
-			o = assembled ? LimbAssembler.disassemble(sl, worldPosition, facing(), parts, hinges, boundNow(), false)
+			o = assembled ? LimbAssembler.disassemble(sl, worldPosition, facing(), parts, hinges, boundNow(), currentPose(), false)
 					: LimbAssembler.assemble(sl, worldPosition, facing());
 		} catch (RuntimeException e) {
 			// a throw here must not take the server down with the click; logged in full
@@ -364,7 +371,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 			dropFoot(sl);
 			damage.restore(this);   // LIMB-4: broken-off parts back first, so their blocks come back too
 			try {
-				LimbAssembler.disassemble(sl, worldPosition, facing(), parts, hinges, boundNow(), true);
+				LimbAssembler.disassemble(sl, worldPosition, facing(), parts, hinges, boundNow(), currentPose(), true);
 			} catch (RuntimeException e) {
 				LOG.error("[limb] putting back (base broken) at {} failed", worldPosition.toShortString(), e);
 			}
@@ -1089,6 +1096,10 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 			s.step();
 		}
 		double[][] pose = LimbKinematics.solve(facing().get2DDataValue(), hinges, s.values());
+		if (!client && level.getGameTime() % LimbPartChunks.EVERY == 0L) {
+			// LB-2: the chunks the parts stand in load with the base (on a ship VS loads only the ship chunks with blocks)
+			LimbPartChunks.keep((ServerLevel) level, worldPosition, pose, LimbKinematics.rest(facing().get2DDataValue(), hinges));
+		}
 		rebind(pose);
 		for (int i = 0; i < parts.size() && i < pose.length; i++) {
 			WeakReference<CranePartEntity> ref = bound.get(parts.get(i));

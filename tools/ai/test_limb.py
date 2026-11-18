@@ -522,7 +522,23 @@ def main():
           < asm_d.index("e.disassemble();") and "if (!missing.isEmpty() && !force)" in asm_d,
           "putting back: deepest first, snapped to rest, no half limb unless the base was broken")
     rm = base[base.index("public void remove() {"):]
-    check("LimbAssembler.disassemble(sl, worldPosition, facing(), parts, hinges, boundNow(), true)" in rm[:800], "base broken: the parts go back (forced)")
+    check("LimbAssembler.disassemble(sl, worldPosition, facing(), parts, hinges, boundNow(), currentPose(), true)" in rm[:800], "base broken: the parts go back (forced)")
+    # LB-2 (user 11-18: outer parts lost on putting back, assembling again did not help): a part out over a ship chunk VS
+    # does not load was skipped as gone (only its rest chunk was checked) - now it is gone only with the entities of the
+    # chunk it stands in loaded, and the base keeps those chunks loaded while the leg is assembled
+    pc = rd("limb/LimbPartChunks.java")
+    check("LimbPartChunks.entitiesLoaded(level, now)" in asm_d and "LimbPartChunks.entitiesLoaded(level, pivot)" in asm_d
+          and "LimbPartChunks.anchor(base, pose[i])" in asm_d and "level.isLoaded(pivot)" not in asm_d,
+          "LB-2: putting back counts a part gone only when the entities of its current and rest chunks are loaded")
+    tk = base[base.index("public void tick() {"):base.index("private void rebind(")]
+    check("LimbPartChunks.keep((ServerLevel) level, worldPosition, pose," in tk and "!client" in tk[tk.index("LimbPartChunks.keep") - 200:tk.index("LimbPartChunks.keep")]
+          and tk.index("LimbPartChunks.keep") < tk.index("rebind(pose);"),
+          "LB-2: the server base keeps its parts' chunks loaded every few ticks, before looking parts up")
+    check("addRegionTicket(TICKET, c, 0," in pc and "TicketType.create(\"radaraddon_limb_part\"" in pc and "LIFE = 100" in pc
+          and "areEntitiesLoaded(" in pc,
+          "LB-2: a lapsing level-33 ticket per part chunk (lapses once the base stops ticking), entities-loaded check")
+    check("LimbAssembler.disassemble(sl, worldPosition, facing(), parts, hinges, boundNow(), currentPose(), false)" in base,
+          "LB-2: the click passes the parts' current pose")
     check("isMovementAllowed" in asm and "getDestroySpeed(level, p) < 0.0F" in asm and "instanceof LimbBaseBlock" in asm,
           "cells: unbreakable / immovable blocks and another base end the limb (Create's movement rules)")
     check("LimbJointBlock.along(st, facing)" in asm and "instanceof LimbHingeBlock" in asm, "a joint (any size) must face along the limb")
