@@ -1963,6 +1963,7 @@ public final class TurretGameTest {
 					check(cw instanceof CranePartEntity cp2 && cp2.wreck(), "C11 client: the synced wreck flag is set on the client's entity");
 					CranePartEntity live1 = mc.level.getBlockEntity(C1) instanceof TurretRingBlockEntity cr ? cr.part() : null;
 					check(live1 != null && !live1.wreck(), "C1 client: the part of an active turret (put back and activated again) is no wreck on the client");
+					memo.put("c11Inv", mc.player.getInventory().countItem(Blocks.OAK_PLANKS.asItem()));
 					mc.options.keyUse.setDown(true);
 					memo.put("holdFrom", t);
 					step = 121;
@@ -1979,8 +1980,10 @@ public final class TurretGameTest {
 						for (net.minecraft.world.entity.item.ItemEntity ie : level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, sp.getBoundingBox().inflate(8.0))) {
 							if (ie.getItem().is(Blocks.OAK_PLANKS.asItem())) planks += ie.getItem().getCount();
 						}
-						check(!w.isAlive() && planks == 2 && heldFor > 6.0 && heldFor < 14.0,
-								f("C11 real wrench (final review): the real use key held on the wreck entity took it apart (held %.1f s, planks %d)", heldFor, planks));
+						// run 34: the player stands within pick-up reach, so a plank may already be in the inventory when this runs
+						int picked = sp.getInventory().countItem(Blocks.OAK_PLANKS.asItem()) - (Integer) memo.get("c11Inv");
+						check(!w.isAlive() && planks + picked == 2 && heldFor > 6.0 && heldFor < 14.0,
+								f("C11 real wrench (final review): the real use key held on the wreck entity took it apart (held %.1f s, planks %d on the ground + %d picked up)", heldFor, planks, picked));
 						p3tGun(level());
 					});
 					step = 122;
