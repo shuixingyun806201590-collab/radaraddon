@@ -169,6 +169,11 @@ MUTANTS = [
     ('soldier/SoldierBrainGoal.java', '        if (brain.tempo) { nextPeek(l, now, squad, trade, holding, watchAt); return; }\n', '', "peek"),
     ('soldier/SoldierSlide.java', 'double s = Math.min(speed, d);', 'double s = speed;', "peek"),
     ('soldier/SoldierDuel.java', '            if (side != 0) return new int[]{WIDE, side};\n            type = SHOULDER;', '            return new int[]{WIDE, side == 0 ? 1 : side};', "peek"),
+    ('soldier/SoldierBrain.java', 'if (s.newHit || waitT >= SoldierDuel.WAIT_MAX) cycle = false;', 'if (s.newHit) cycle = false;', "peek"),
+    ('soldier/SoldierBrain.java', '        if (cycle && (s.fallback || s.retreating)) {', '        if (false) {', "peek"),
+    ('soldier/SoldierBrain.java', '                else if (s.peekBlocked && lost < SoldierDuel.PEEK_WINDOW) return WAIT;', '', "peek"),
+    ('soldier/SoldierBrain.java', '            if (dryPeeks >= 3) { cycle = false; dryPeeks = 0; }', '', "peek"),
+    ('soldier/SoldierMoveControl.java', '        if (Math.hypot(mob.getX() - x, mob.getZ() - z) <= SoldierSlide.ARRIVE) { if (sliding) stopSlide(); return; }\n', '', "peek"),
 ]
 
 

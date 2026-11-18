@@ -2400,6 +2400,60 @@ public final class SoldierChecks {
         nh.newHit = true;
         nhb.step(nh, rng);
         check(nhb.state != SoldierBrain.WAIT && nhb.state != SoldierBrain.PEEK, "peek: a new hit while waiting (shooter unseen): out of the cycle (" + nhb.stateName() + ")");
+        // review M5: an old hit remembered, a target seen in the peek, no new hit: it stays out and fires its burst
+        SoldierSense oh = new SoldierSense();
+        oh.stoppedTicks = 10;
+        SoldierBrain ohb = inWait(oh, rng);
+        oh.atOrigin = true;
+        for (int t = 0; t < 45 && ohb.state == SoldierBrain.WAIT; t++) ohb.step(oh, rng);
+        oh.atOrigin = false; oh.hurt = true;
+        int ohShot = firstShot(ohb, oh, rng, 2);
+        check(ohShot >= 0 && ohShot <= bound2, "peek: an old hit remembered does not cut a peek short - it fires (" + ohShot + ")");
+        // review M5: a hit remembered all along: the wait ends by WAIT_MAX (60)
+        SoldierSense hm = new SoldierSense();
+        SoldierBrain hmb = inWait(hm, rng);
+        hm.atOrigin = true; hm.hurt = true;
+        int inWait = 0;
+        while (hmb.state == SoldierBrain.WAIT && inWait < 100) { hmb.step(hm, rng); inWait++; }
+        check(inWait >= SoldierDuel.WAIT_MAX - 1 && inWait <= SoldierDuel.WAIT_MAX + 1, "peek: a remembered hit waits on, at most WAIT_MAX (" + inWait + ")");
+        // review M2: the squad falls back - out of the cycle (no peek from the wait), a peek comes home first
+        SoldierSense fq = new SoldierSense();
+        SoldierBrain fqb = inWait(fq, rng);
+        fq.fallback = true; fq.retreating = true; fq.goal = true;
+        fqb.step(fq, rng);
+        check(fqb.state != SoldierBrain.WAIT && fqb.state != SoldierBrain.PEEK, "peek: falling back ends the cycle (" + fqb.stateName() + ")");
+        SoldierSense fp = new SoldierSense();
+        SoldierBrain fpb = inWait(fp, rng);
+        fp.atOrigin = true;
+        for (int t = 0; t < 45 && fpb.state == SoldierBrain.WAIT; t++) fpb.step(fp, rng);
+        fp.atOrigin = false; fp.fallback = true; fp.retreating = true;
+        fpb.step(fp, rng);
+        check(fpb.state == SoldierBrain.RETURN, "peek: falling back while peeking: home first (" + fpb.stateName() + ")");
+        // review M4: both lean-out cells taken by mates - it waits (up to WAIT_MAX), not out of the cycle
+        SoldierSense bl = new SoldierSense();
+        SoldierBrain blb = inWait(bl, rng);
+        bl.atOrigin = true; bl.peek = SoldierDuel.NONE; bl.peekBlocked = true;
+        int blWait = 0;
+        while (blb.state == SoldierBrain.WAIT && blWait < 100) { blb.step(bl, rng); blWait++; }
+        check(blWait >= SoldierDuel.WAIT_MAX - 1 && blWait <= SoldierDuel.WAIT_MAX + 1, "peek: both lean-out cells taken: waits for the next round (" + blWait + ")");
+        // review S4: three peeks seeing the target and unable to fire: the cycle ends
+        SoldierSense dr = new SoldierSense();
+        dr.stoppedTicks = 10;
+        SoldierBrain drb = inWait(dr, rng);
+        dr.shotRay = () -> false;
+        boolean ended = false;
+        for (int t = 0; t < 600 && !ended; t++) {
+            dr.atOrigin = drb.state == SoldierBrain.RETURN || drb.state == SoldierBrain.WAIT;
+            dr.target = drb.state == SoldierBrain.PEEK; dr.seen = dr.target; dr.atPeek = true; dr.peekReady = true;
+            drb.step(dr, rng);
+            ended = drb.state != SoldierBrain.PEEK && drb.state != SoldierBrain.RETURN && drb.state != SoldierBrain.WAIT && t > 5;
+        }
+        check(ended, "peek: three dry peeks (no shot ray) end the cycle (" + drb.stateName() + ")");
+        String gl = code(src("campaign/soldier/SoldierMoveControl.java"));
+        check(gl.contains("if (Math.hypot(mob.getX() - x, mob.getZ() - z) <= SoldierSlide.ARRIVE) { if (sliding) stopSlide(); return; }")
+                && gl.contains("if (lastStep > 0) mob.hasImpulse = true;"), "peek: contract: no slide re-armed at the spot; the impulse only while it moves");
+        String gg = code(src("campaign/soldier/SoldierBrainGoal.java"));
+        check(gg.contains("boolean walking = sense.moving || brain.tempo && slideActive();") && gg.contains("m.sliding() && m.lastStep() > 0"), "peek: contract: 'walking' only for a slide that moved the soldier (spread unchanged at the spot)");
         // 6 the gun's burst and pause do not carry into the next peek: a real burst from a peek (the gun's own burst 3-5 leaves rounds,
         // its pause 20-40 starts), home, the shortest wait, the next peek - its first round in time and a second one after it
         boolean allOk = true;

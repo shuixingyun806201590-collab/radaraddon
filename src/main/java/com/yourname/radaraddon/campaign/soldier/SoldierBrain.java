@@ -70,6 +70,7 @@ public final class SoldierBrain {
     boolean cycle, peekSeen, cycleHit;
     int peekShots, peekBurst, peekLostT, atPeekT, waitT, waitLen, cycleType;
     private boolean oneSideWait;
+    private int dryPeeks;
 
     public SoldierBrain(int kind) {
         this.kind = SoldierKind.clamp(kind);
@@ -209,6 +210,9 @@ public final class SoldierBrain {
             cycleType = peekType;
         }
         if (tempo && from == PEEK) {
+            // review S4: three peeks in a row that saw the target and could not fire (no shot ray, a mate in the line): end the cycle
+            dryPeeks = peekSeen && peekShots == 0 ? dryPeeks + 1 : 0;
+            if (dryPeeks >= 3) { cycle = false; dryPeeks = 0; }
             gun.burstLeft = 0;
             gun.cooldown = Math.min(gun.cooldown, SoldierKind.INTERVAL[kind]);
         }
@@ -224,6 +228,11 @@ public final class SoldierBrain {
         if (s.yieldTank) return YIELD;
         // SOLDIER-4A: a squad duck (aircraft / blast) - only while nothing is in sight: a soldier who sees a target fights on
         if (s.duck != SoldierThreats.NONE && !s.seen) return DUCK;
+        // SOLDIER-ANIM-P (review M2): the squad falls back - a peek comes home first, then the cycle ends (the old rules run on)
+        if (cycle && (s.fallback || s.retreating)) {
+            if (state == PEEK || state == RETURN && !s.atOrigin) return RETURN;
+            cycle = false;
+        }
         // SOLDIER-ANIM-P: a magazine run dry while peeking - back home first, the reload there
         if (cycle && gun.reloading() && (state == PEEK || state == RETURN && !s.atOrigin)) return RETURN;
         if (gun.reloading()) return RELOAD;
@@ -268,6 +277,7 @@ public final class SoldierBrain {
                 else if (gun.low()) { gun.reload(); return RELOAD; }               // topped up while waiting, then back to waiting
                 else if (waitT < waitLen || s.hurt) return WAIT;                     // a hit still remembered waits on (WAIT_MAX)
                 else if (s.peek != SoldierDuel.NONE && lost < SoldierDuel.PEEK_WINDOW) { peekType = s.peek; return PEEK; }
+                else if (s.peekBlocked && lost < SoldierDuel.PEEK_WINDOW) return WAIT;   // review M4: mates on both lean-out cells (WAIT_MAX caps)
                 else cycle = false;
             }
         }

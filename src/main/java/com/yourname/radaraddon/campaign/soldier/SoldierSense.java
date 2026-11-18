@@ -71,4 +71,6 @@ public final class SoldierSense {
      * fire; only one side to peek from (the wait is the longer one); a next peek is known (duel computed it, also while waiting).
      */
     public boolean newHit, peekReady, oneSide;
+    /** SOLDIER-ANIM-P (review M4): both lean-out cells are being peeked from by squad mates - wait for the next round. */
+    public boolean peekBlocked;
 }

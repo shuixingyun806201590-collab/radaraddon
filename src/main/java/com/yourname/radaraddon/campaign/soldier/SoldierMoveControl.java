@@ -11,7 +11,7 @@ import net.minecraft.world.phys.Vec3;
  * vanilla friction). Anything else asked of it (a path's move-to) ends the slide. Top-level class (tick path).
  */
 public final class SoldierMoveControl extends MoveControl {
-    private double slideX, slideZ, slideSpeed;
+    private double slideX, slideZ, slideSpeed, lastStep;
     private boolean sliding, stopNext;
 
     public SoldierMoveControl(Mob mob) {
@@ -20,6 +20,8 @@ public final class SoldierMoveControl extends MoveControl {
 
     /** Slide toward (x, z) at speed blocks a tick; called every tick it should go on. */
     public void slideTo(double x, double z, double speed) {
+        // review M1: at the point already - no new slide (re-arming it every tick at the spot made every shot a "moving" one)
+        if (Math.hypot(mob.getX() - x, mob.getZ() - z) <= SoldierSlide.ARRIVE) { if (sliding) stopSlide(); return; }
         slideX = x;
         slideZ = z;
         slideSpeed = speed;
@@ -28,6 +30,11 @@ public final class SoldierMoveControl extends MoveControl {
 
     public boolean sliding() {
         return sliding;
+    }
+
+    /** The horizontal step the slide set last tick (blocks; 0 when it did not move the soldier). */
+    public double lastStep() {
+        return lastStep;
     }
 
     public void stopSlide() {
@@ -47,8 +54,11 @@ public final class SoldierMoveControl extends MoveControl {
             stopNext = false;
             Vec3 v = mob.getDeltaMovement();
             mob.setDeltaMovement(0, v.y, 0);
+            // card 4.2 (debug): how far past / short of the point the soldier stands once stopped (no glide on friction)
+            if (SoldierMob.DEBUG) com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[Soldier] slide {} stop dist {}", mob.getId(),
+                    Math.round(Math.hypot(mob.getX() - slideX, mob.getZ() - slideZ) * 1000) / 1000.0);
         }
-        if (!sliding) { super.tick(); return; }
+        if (!sliding) { lastStep = 0; super.tick(); return; }
         double[] st = SoldierSlide.step(mob.getX(), mob.getZ(), slideX, slideZ, slideSpeed);
         operation = Operation.WAIT;
         mob.setZza(0);
@@ -56,7 +66,8 @@ public final class SoldierMoveControl extends MoveControl {
         mob.setSpeed(0);
         Vec3 v = mob.getDeltaMovement();
         mob.setDeltaMovement(st[0], v.y, st[1]);
-        mob.hasImpulse = true;
+        lastStep = Math.hypot(st[0], st[1]);
+        if (lastStep > 0) mob.hasImpulse = true;   // the position goes out at once only while it moves
         if (st[2] > 0) { sliding = false; stopNext = true; }
     }
 }
