@@ -317,6 +317,7 @@ public final class SoldierGameTest {
     private static SiegeSoldier peekS;
     private static FriendlySoldier peekT;
     private static boolean peekMoved;
+    private static String peekState = "";
 
     /**
      * The setup's z -9 wall (x -6..6, 3 high) cut at x -5 and 5 as in battle2: x -6 is a pillar - cover cell (-6, -10), lean-out
@@ -361,6 +362,7 @@ public final class SoldierGameTest {
             peekT.moveTo(west ? -5.5 : -3.5, y, 9.5, 180f, 0f);
         }
         String qs = brainOf(peekS)[0];
+        if (!qs.equals(peekState)) { peekState = qs; log("Q state " + qs + " t" + t); }   // ms-exact for the sample's captions
         // (the old brain has no WAIT: it moves while holding the angle or holding)
         if (t >= 60 * 20 && !peekMoved && ("wait".equals(qs) || "angle".equals(qs) || "hold".equals(qs))) {
             peekMoved = true;
