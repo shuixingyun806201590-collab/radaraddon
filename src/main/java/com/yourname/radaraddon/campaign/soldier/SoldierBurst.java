@@ -11,6 +11,9 @@ package com.yourname.radaraddon.campaign.soldier;
 public final class SoldierBurst {
     public static final int GAP = 11, HOLD_MAX = 40, STALE = 100;
     private int target = -1, hits;
+    /** The last sum dealt: its target and tick - the next sum on that target waits GAP after it (the cooldown is 10 ticks). */
+    private int dealtTarget = -1;
+    private long dealtAt = Long.MIN_VALUE / 2;
     private float total;
     private long first, last;
     private boolean projectile;
@@ -36,6 +39,8 @@ public final class SoldierBurst {
 
     public boolean due(long now, boolean burstOver) {
         if (!pending()) return false;
+        // batch r1: a sum dealt by GAP mid-burst and the burst's last hits dealt at its end 2 ticks later fell in the cooldown
+        if (target == dealtTarget && now - dealtAt < GAP) return false;
         if (burstOver && !projectile) return true;
         return now - last >= GAP || now - first >= HOLD_MAX;
     }
@@ -44,10 +49,12 @@ public final class SoldierBurst {
         return pending() && now - last > STALE;
     }
 
-    /** {target, total, hits}, then cleared; null when nothing is pending. */
-    public float[] take() {
+    /** {target, total, hits}, then cleared and noted as dealt at now; null when nothing is pending. */
+    public float[] take(long now) {
         if (!pending()) return null;
         float[] out = {target, total, hits};
+        dealtTarget = target;
+        dealtAt = now;
         clear();
         return out;
     }

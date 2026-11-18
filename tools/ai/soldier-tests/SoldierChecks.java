@@ -1956,8 +1956,15 @@ public final class SoldierChecks {
         for (int k = 0; k < 5; k++) check(!b.add(7, 3f, 100 + 2 * k, false), "4b3: same target adds (" + k + ")");
         check(!b.due(108 + 10, false) && b.due(108 + 11, false), "4b3: due GAP 11 ticks after the last hit (not 10)");
         check(b.due(109, true), "4b3: due at once when the burst is over");
-        float[] t = b.take();
+        float[] t = b.take(119);
         check(t != null && t[0] == 7 && t[1] == 15f && t[2] == 5 && !b.pending(), "4b3: take: target, sum 5 x 3, 5 hits, then empty");
+        // a sum dealt (at 119); the same target's next sum is not dealt within GAP of it, even with its burst over (batch r1)
+        b.add(7, 3f, 120, false);
+        check(!b.due(121, true) && !b.due(129, true) && b.due(130, true), "4b3: the next sum on the same target waits GAP after the last deal");
+        b.take(130);
+        b.add(9, 3f, 131, false);
+        check(b.due(131, true), "4b3: another target is not held by that wait");
+        b.clear();
         b.add(7, 3f, 200, false);
         check(b.add(8, 3f, 202, false) && b.target() == 7, "4b3: another target: settle the old one first");
         b.clear();

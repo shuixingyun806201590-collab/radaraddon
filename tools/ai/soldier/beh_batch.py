@@ -38,7 +38,7 @@ def main():
     for name, (runs, void) in sets.items():
         print(f'{name}: {len(runs)} valid runs, void {len(void)} {void}')
     rows = [('same-shooter cooldown loss (mean of runs)', 'same_shooter_loss', True), ('other-shooter cooldown loss', 'other_shooter_loss', True),
-            ('enemy soldier-seconds in the open (mean)', 'enemy_open_s', False), ('fighting under cover share', 'cover_share', True),
+            ('enemy soldier-seconds in the open (mean)', 'enemy_open_s', False), ('fighting under cover share', 'cover_share', True), ('fighting beside cover (1.5) share', 'cover_near_share', True),
             ('closest pair a second, median of runs', 'pair_median', False), ('each to its nearest mate, median of runs', 'own_median', False), ('dealt by the campaign (E)', 'dealt_E', False),
             ('dealt by the player\'s (F)', 'dealt_F', False), ('goal ns mean', 'cost_mean_ns', False), ('goal ns max', 'cost_max_ns', False),
             ('cover cells / s', 'cover_cells_per_s', False)]

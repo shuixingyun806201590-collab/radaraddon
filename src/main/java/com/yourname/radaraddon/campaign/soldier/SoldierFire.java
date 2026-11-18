@@ -63,7 +63,7 @@ public final class SoldierFire {
         SoldierBurst b = shooter.burst();
         if (b.stale(now)) b.clear();
         if (b.add(target.getId(), dmg, now, ball)) {
-            deal(l, shooter, b.take());
+            deal(l, shooter, b.take(now));
             if (!shooter.isAlive()) return;   // killed back by that sum (review S4): nothing more into a dead shooter's burst
             b.add(target.getId(), dmg, now, ball);
         }
@@ -82,7 +82,7 @@ public final class SoldierFire {
             b.clear();
             return true;
         }
-        if (b.due(now, burstOver)) deal(l, shooter, b.take());
+        if (b.due(now, burstOver)) deal(l, shooter, b.take(now));
         return shooter.isAlive();
     }
 
@@ -91,7 +91,7 @@ public final class SoldierFire {
         if (!shooter.burstPending() || !(shooter.level() instanceof ServerLevel l)) return;
         SoldierBurst b = shooter.burst();
         if (b.stale(l.getGameTime())) { b.clear(); return; }
-        deal(l, shooter, b.take());
+        deal(l, shooter, b.take(l.getGameTime()));
     }
 
     /** One sum {target id, total, hits}: a mob attack of the total on the target if it is still alive here; else dropped. */

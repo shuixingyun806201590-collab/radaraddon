@@ -172,6 +172,9 @@ def metrics4b3(test, events):
     fight = [u for s, us in alive for u in us if u['aim'] and u['los']]
     out['fight_s'] = len(fight)
     out['cover_share'] = sum(u['cov'] for u in fight) / len(fight) if fight else None
+    # batch r1: with 2-high walls a clear eye line means no chest-high block toward the enemy, so cov is always false in a fight;
+    # a second measure: of the same soldier-seconds, a wall / post cell within 1.5 blocks in any direction (fighting from beside cover)
+    out['cover_near_share'] = sum(near_wall(u['x'], u['z'], walls, 1.5) for u in fight) / len(fight) if fight else None
     # 5 spacing (closest pair a second, each side) and the time from the first aim to one side's end (censored: None)
     pair, own = [], []
     for s, us in alive:
