@@ -11,7 +11,7 @@ PURE = ["SoldierKind", "SoldierPose", "SoldierGun", "SoldierShot", "SoldierConta
         "SoldierGround", "SoldierCover", "SoldierYield", "SoldierPathBudget", "SoldierSquads", "SoldierRoster",
         "SoldierReach", "SoldierObjective", "SoldierSquad", "SoldierStuck", "SoldierSearch", "SoldierPatrol", "SoldierDuel", "SoldierRocket",
         "SoldierShout", "SoldierThreats", "SoldierDuck", "SoldierRoof", "SoldierSide",
-        "SoldierWhere", "SoldierWhereCache", "SoldierBlend", "SoldierCells", "FriendRules", "SoldierSmoke", "SoldierRetreat", "SoldierBurst", "SoldierClaims", "SoldierFirePos", "SoldierChase", "SoldierClaimView", "SoldierChaseTrack"]
+        "SoldierWhere", "SoldierWhereCache", "SoldierBlend", "SoldierCells", "FriendRules", "SoldierSmoke", "SoldierRetreat", "SoldierBurst", "SoldierClaims", "SoldierFirePos", "SoldierChase", "SoldierClaimView", "SoldierChaseTrack", "SoldierGait", "SoldierIk", "SoldierRig"]
 
 # (file under campaign/, old text, new text, section that must fail)
 MUTANTS = [
@@ -150,6 +150,14 @@ MUTANTS = [
     ('soldier/SoldierClaims.java', 'if (c == null || c[0] != x || c[1] != z) take(x, z, member, now);', 'take(x, z, member, now);', "soldier4b3"),
     ('soldier/SoldierBrain.java', 's.goal && !s.noPatrol) return PATROL;', 's.goal) return PATROL;', "soldier4b3"),
     ('soldier/SoldierBrain.java', 'pose = s.crouchWait ? SoldierPose.CROUCH : SoldierPose.HOLD;', 'pose = SoldierPose.HOLD;', "soldier4b3"),
+    ('soldier/SoldierGait.java', 'double theta = Math.toDegrees(Math.atan2(Math.abs(s), Math.abs(f)));', 'double theta = Math.toDegrees(Math.atan2(Math.abs(s), f));', "anim"),
+    ('soldier/SoldierGait.java', 'if (current == STRAFE && theta < STRAFE_OUT) return FORWARD;', 'if (current == STRAFE && theta < STRAFE_IN) return FORWARD;', "anim"),
+    ('soldier/SoldierGait.java', 'double d = kind == FORWARD ? f : Math.abs(s);', 'double d = kind == FORWARD ? Math.abs(f) : Math.abs(s);', "anim"),
+    ('soldier/SoldierGait.java', 'if (Math.abs(f) + Math.abs(s) < STILL || !(stride > 0)) return phase;', 'if (!(stride > 0)) return phase + 0.01;', "anim"),
+    ('soldier/SoldierIk.java', 'return new double[]{Math.toDegrees(phi + alpha), -Math.toDegrees(Math.PI - inner)};', 'return new double[]{Math.toDegrees(phi - alpha), Math.toDegrees(Math.PI - inner)};', "anim"),
+    ('soldier/SoldierRig.java', 'float[] src = isUpper[n] ? upper : lower;', 'float[] src = upper;', "anim"),
+    ('soldier/SoldierRig.java', 'return Math.max(-TWIST_MAX, Math.min(TWIST_MAX, d));', 'return d;', "anim"),
+    ('soldier/SoldierRig.java', 'if (torso >= 0) out[torso * STRIDE + 3] += kick * KICK_TORSO;', '', "anim"),
 ]
 
 

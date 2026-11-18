@@ -47,6 +47,7 @@ public final class SoldierChecks {
         if (only.isEmpty() || only.contains("soldier4d2a")) soldier4d2a();
         if (only.isEmpty() || only.contains("soldier4b1")) soldier4b1();
         if (only.isEmpty() || only.contains("soldier4b3")) soldier4b3();
+        if (only.isEmpty() || only.contains("anim")) anim();
         System.out.println("soldier checks: " + pass + " passed, " + fail + " failed");
         System.exit(fail == 0 ? 0 : 1);
     }
@@ -2183,5 +2184,60 @@ public final class SoldierChecks {
         check(body(fsl, "public void readAdditionalSaveData(CompoundTag tag)").contains("holdYaw = tag.contains(HOLD_YAW) ? tag.getFloat(HOLD_YAW) : yBodyRot;"), "4b3: contract: FsHoldYaw read, an older save takes the body's way");
         String fg = code(src("campaign/soldier/FriendGroup.java"));
         check(fg.contains("s.holdYaw = yaw;") && fg.contains("s.holdYaw = p.getYRot();"), "4b3: contract: attack and hold orders set the way to watch");
+    // ---------------- SOLDIER-ANIM: gait, leg IK, layered rig ----------------
+
+    static void anim() {
+        // gait: the pelvis frame (yaw 0 faces +z; right hand is -x)
+        double[] fs = SoldierGait.local(0, 1, 0);
+        check(near(fs[0], 1, 1e-9) && near(fs[1], 0, 1e-9), "anim: moving +z facing yaw 0 is forward");
+        fs = SoldierGait.local(-1, 0, 0);
+        check(near(fs[0], 0, 1e-9) && near(fs[1], 1, 1e-9), "anim: moving -x facing yaw 0 is to the right");
+        fs = SoldierGait.local(1, 0, 90);   // yaw 90 faces -x
+        check(near(fs[0], -1, 1e-9) && near(fs[1], 0, 1e-9), "anim: moving +x facing yaw 90 is backwards");
+        // kind: folded theta, hysteresis
+        int F = SoldierGait.FORWARD, S = SoldierGait.STRAFE;
+        check(SoldierGait.kind(F, -1, 0.05) == F, "anim: walking backwards stays the forward kind (theta folded)");
+        check(SoldierGait.kind(F, 0.1, 1) == S && SoldierGait.kind(F, -0.1, -1) == S, "anim: a side step is a strafe");
+        double t50 = Math.tan(Math.toRadians(50)), t40 = Math.tan(Math.toRadians(40)), t30 = Math.tan(Math.toRadians(30)), t60 = Math.tan(Math.toRadians(60));
+        check(SoldierGait.kind(F, 1, t50) == F && SoldierGait.kind(F, 1, t60) == S, "anim: forward -> strafe only above 55 degrees");
+        check(SoldierGait.kind(S, 1, t40) == S && SoldierGait.kind(S, 1, t30) == F, "anim: strafe -> forward only below 35 degrees (hysteresis)");
+        check(SoldierGait.kind(S, 0, 0) == S && SoldierGait.kind(F, 0, 0) == F, "anim: standing keeps the kind");
+        check(SoldierGait.clip(S, 0.2, 0) == SoldierGait.CLIP_STRAFE_R && SoldierGait.clip(S, -0.2, 0) == SoldierGait.CLIP_STRAFE_L && SoldierGait.clip(F, 0.9, 2) == SoldierGait.CLIP_FORWARD, "anim: strafe side by s");
+        // phase: signed forward, |s| on a strafe, still when still, wraps
+        check(near(SoldierGait.advance(0.2, F, 0.25, 0, 1), 0.45, 1e-9), "anim: forward advances by f / stride");
+        check(near(SoldierGait.advance(0.2, F, -0.25, 0, 1), 0.95, 1e-9), "anim: backwards moves the phase back (wraps to 0.95)");
+        check(near(SoldierGait.advance(0.2, S, 0.05, -0.3, 1), 0.5, 1e-9), "anim: a strafe advances by |s|");
+        check(SoldierGait.advance(0.7, F, 0, 0, 1) == 0.7, "anim: standing freezes the phase");
+        check(SoldierGait.advance(0.7, F, 5e-5, 0, 1) == 0.7 && SoldierGait.advance(0.7, F, 0.3, 0, 0) == 0.7, "anim: a jitter under STILL and a zero stride leave the phase");
+        check(near(SoldierGait.advance(0.9, F, 0.3, 0, 1), 0.2, 1e-9), "anim: the phase wraps past 1");
+        // IK: reachable -> foot on target; knee bends back (knee forward); out of reach -> straight at the target
+        double L1 = 0.375, L2 = 0.375;
+        double[][] targets = {{0, 0.6}, {0.2, 0.55}, {-0.15, 0.5}, {0.3, 0.3}, {0, 0.1}};
+        for (double[] tg : targets) {
+            double[] a = SoldierIk.twoBone(L1, L2, tg[0], tg[1]);
+            double[] f = SoldierIk.foot(L1, L2, a[0], a[1]);
+            check(Math.hypot(f[0] - tg[0], f[1] - tg[1]) <= 0.01 && a[1] <= 0, "anim: IK foot on (" + tg[0] + ", " + tg[1] + "), knee bent back (" + String.format("%.1f %.1f", a[0], a[1]) + ")");
+            // knee point is forward of the hip-foot line
+            double ka = Math.toRadians(a[0]);
+            double kx = L1 * Math.sin(ka), ky = L1 * Math.cos(ka);
+            double cross = tg[0] * ky - tg[1] * kx;   // < 0: knee on the forward side of the line from hip to foot
+            check(cross < 1e-9, "anim: knee points forward for (" + tg[0] + ", " + tg[1] + ")");
+        }
+        double[] far = SoldierIk.twoBone(L1, L2, 0.3, 2.0);
+        check(far[1] == 0 && near(far[0], Math.toDegrees(Math.atan2(0.3, 2.0)), 1e-9), "anim: out of reach: straight toward the target");
+        // rig: layers by mask, twist clamp, kick on spine and chest only
+        float[] lower = new float[3 * SoldierRig.STRIDE], upper = new float[3 * SoldierRig.STRIDE], out = new float[3 * SoldierRig.STRIDE];
+        for (int k = 0; k < lower.length; k++) { lower[k] = 1; upper[k] = 2; }
+        SoldierRig.merge(lower, upper, new boolean[]{false, true, true}, out);
+        check(out[0] == 1 && out[8] == 1 && out[9] == 2 && out[26] == 2, "anim: each node from its own layer");
+        check(SoldierRig.twist(100, 0) == SoldierRig.TWIST_MAX && SoldierRig.twist(-100, 0) == -SoldierRig.TWIST_MAX && SoldierRig.twist(30, 0) == 30, "anim: twist clamped to +-60");
+        check(SoldierRig.twist(170, -170) == -20, "anim: twist takes the short way (wrapped)");
+        float[] f9 = new float[4 * SoldierRig.STRIDE];
+        SoldierRig.apply(f9, 1, 2, 30, 1);
+        check(f9[1 * 9 + 4] == -30 && f9[1 * 9 + 3] == SoldierRig.KICK_SPINE && f9[2 * 9 + 3] == SoldierRig.KICK_TORSO, "anim: spine turns by -twist (model Y), kick tips spine and chest back");
+        boolean others = true;
+        for (int k = 0; k < f9.length; k++) if (k != 13 && k != 12 && k != 21) others &= f9[k] == 0;
+        check(others, "anim: nothing else moved by twist / kick");
+        check(SoldierRig.pelvisTarget(true, 40, 10) == 40 && SoldierRig.pelvisTarget(false, 40, 10) == 10, "anim: pelvis faces the aim while aiming, else the body");
     }
 }
