@@ -35,6 +35,9 @@ public class ParatrooperEntity extends PathfinderMob {
     @Nullable private UUID owner;
     private int state = FOLLOW;
     private long jumpActSince = Long.MIN_VALUE;
+    /** Client, walk animation (ParaWalkAnim): the carrier he rode last tick (entity id, -1 none) and its shipyard x / z then. */
+    private int strideCarrier = -1;
+    private double strideX, strideZ;
 
     public ParatrooperEntity(EntityType<? extends ParatrooperEntity> type, Level level) {
         super(type, level);
@@ -113,6 +116,25 @@ public class ParatrooperEntity extends PathfinderMob {
     @Override
     public boolean isPushable() {
         return !isPassenger() && !ParaJumpAct.holdsGround(jumpAct()) && super.isPushable();
+    }
+
+    /**
+     * PA-3 (user 11-18: no footsteps in the plane): vanilla feeds this his own position change during his tick, always 0 for a
+     * rider (he is put on his vehicle after it). On the client, riding a cabin carrier, the carrier's walk along the cabin floor
+     * this tick (shipyard coordinates: the plane's flight left out) drives the legs instead (ParaWalkAnim).
+     */
+    @Override
+    protected void updateWalkAnimation(float moved) {
+        if (level().isClientSide && getVehicle() instanceof ParaCarrierEntity c) {
+            float s = c.getId() == strideCarrier ? ParaWalkAnim.stride(strideX, strideZ, c.getX(), c.getZ()) : 0F;
+            strideCarrier = c.getId();
+            strideX = c.getX();
+            strideZ = c.getZ();
+            moved = s;
+        } else {
+            strideCarrier = -1;
+        }
+        super.updateWalkAnimation(moved);
     }
 
     @Override
