@@ -282,3 +282,28 @@
   （用户 11-18 定 Q2 照 GHPC 后：不做掌压开关；清提前量 = LCtrl + E，右键不占用。）
 
 ## 8 审查（审查者填）
+### 8.1 审卡（Opus 5.5 审卡子会话 session_01AcTM7NgFsqhDjPcHCzwJK5，11-18；审 `card/scope-m1@2ed2fea4`，即含用户 Q1–Q9 拍板与 CREW 两次对齐的版本；基线 `a03253a59` 与卡头一致）
+- 读过：AGENTS / REVIEW、P3 卡、P3S 卡（`card/crew-p3s-scope@5292879c`，(b′)）、P3T 卡、TK-018；代码 `ModernCannonScopeOps / Interact / ActionPacket`、`CannonScope1Block`、`ModernCannonScopeBlockEntity`、`GunnerSeatOps`、`ScopeTaovBridgeInner`、`CannonScopeSteerPacket / FirePacket`、`RcwsStationMenu`、`WorldShipRayClip`、`GroundGunBackend`、`GroundGunnery`、`CrewGunView / CrewWheel`、`flir.fsh / flir.json`。`git merge-tree` 对 `integrate-20261014` 无冲突（仅文档）；`workspace.py check` PASS。
+- **结论：修后可开工。** 1 阻断、4 高、6 中、4 低，全是改卡；B1、H1–H4 改完由我复核一次。B1 牵涉用户已拍的 Q4，需整合会话带数据回问。
+
+**资料可信度（抽查原文）**：afvdatabase 原文逐句支持 200–7990 m ±10 m、200–4000 自动送 / 4010–7990 闪烁不送、RANGE 首 / 末 / SAFE、三个符号、POLARITY、日间 / 热像各一根 3×/10× 杆、TIS 早期长方框 / 后期方框。GHPC m1ip 原文支持 E 测距并“自动启用提前量、更新超高”、<200 m 闪 `0000` 保留原距离、读数左上方块 = 可射击、右侧 `F` = FCS 故障、宽视场改角框、多回波未做；原文**没有**“四个”角框、主瞄倍率、M1 跟踪窗口——后两项卡已标“未读到”，“四角框”属轻微引申（L2）。结论：出处支撑结论，未读到项已标。
+
+**B1（阻断）测距 / 火控门限照搬实车尺度，与本模组弹道不兼容，验收不可达。** P3 车组后端 spec 写死（`GroundGunBackend:155`：8 格/刻、g = 0.05、阻力 0.01 线性）；我离线积分：平地最大射程 ≈ 510 m，150 m 需 3.5°、飞 1.05 s，300 m 需 8.9°、飞 2.4 s。后果：① §4.2.5、§4.2.6 在 600 m 做命中，求解器回 `MAX_RANGE` → 不开火，验收永远不过；② 有效测距下限 200 m，而 MC 交战多在视距内（10–12 区块 ≈ 160–200 m），玩家多数时候只得 `0000`、停在战斗距离；③ 用户 Q4 定的 500 m 战斗距离贴着最大射程，没测到距时打 150 m 目标会高出几十米。修法：门限改成 MC 尺度常量写进卡（建议：< 20 m 闪 `0000` 保留原值；20 m–当前弹最大射程 = OK 送火控；最大射程–`LASE_MAX` 闪烁不送；实车 200/4000/7990 降为对标说明）；§4.2.5、§4.2.6 命中距离改 150 / 300 m（§4.2.3 测距精度可留 600 / 1850，150 m 那条随新下限改）；Q4 带上述数据回问用户（建议 200 m，或“未测距前沿用 P3 准星下射线距离”）。验收改动按卡头“先在卡上申请”。
+
+**H1（高）`ScopeAloneGuard` 的距离判会废掉旧的远处方块用法。** 物品绑定后，方块可放在任意远处（`setPlacedBy` 直接写物品里的炮座，`CannonScope1Block:118-121`）；`enterFromBlock` 只判“人到方块 ≤ 24”，`enterAt(..., checkMountDist = false)`（`ModernCannonScopeOps:105-110`）。§3.1.2 第 2 条改成“人到炮座 ≤ 24”后，掩体里的远程炮镜进得去却开不了火，违背 Q1“旧用法不变”。修法：占用时记下进镜锚点（方块路 = 方块世界坐标，物品 / `Seat2Entity` 路 = 炮座），守卫判“人到锚点 ≤ 24”（船上锚点照样经 `VsPhysics` 换世界坐标）；§4.1.7 加“远处方块路、人在方块旁 → 过”的正例。
+**H2（高）守卫漏了转炮包。** `CannonScopeSteerPacket` → `ScopeTaovBridge.applySteer` 同样只查 `isOccupiedBy`（`ScopeTaovBridgeInner:59`，与 `tryFire:105` 同级），不在 §3.1.2 名单里。走远的占用者照样能转炮；车组持炮时虽然互斥挡住了新占用，但已有占用者的转炮包仍会写炮（TK-018 #6 单写者）。修法：转炮包也过守卫（占用、锚点距离、存活、`crewHolds`；速率按每刻 ≤ 3 包），§4.2.2b 增加伪造转炮包和伪造测距包（`ModernCannonScopeActionPacket OP_LASE`，它会 `layFromHit` + `applySteer`）两种情况。
+**H3（高）弹种不进求解器，“超高随弹种”不成立。** `GroundGunnery.spec` 为 final，`solve` 只用 `spec.muzzleBpt / gravity / drag`（:373-376）；`loadHe`（:238）只设 `wantHe` 供 `insert`（:400）。§2.2“弹种经 `loadHe` 进 spec”有误，§4.2.6 要么假通过（两弹同弹道）要么失败。修法（执行者查 CBC 源码 / TK-013 后二选一写死）：(a) 后端按**膛内**弹种（不是 `wantHe`）选两套 spec——会动 `GroundGunnery` 构造 / 求解输入，须按 P3“AI 逐位不变”门另行申请并用测试钉住；(b) 若 CBC 的 AP / HE 弹道常数相同，删“随弹种”承诺，§4.2.6 改为“弹种字母 = 膛内弹种，换弹后第一发仍是旧弹种”。读数里的弹种也取膛内弹种。
+**H4（高）提前量把相对速度当世界速度。** `solve` 同时传 `gunVel = port.pointVelocity`（本车）和 `tVel`（目标世界速度，:370-376）。跟踪角速度测到的是 (v目标 − v本车)⊥；§3.3“扣掉本车速度不做（求解器已含）”正好反了：本车横移 10 m/s 打静止靶、飞 1.5 s → 约 15 m 偏差（本车速度被算两次）。修法：`leadVel = ω × 方向 × R + 本车在镜点的横向世界速度`（与 `pointVelocity` 同源）；§4.1.2 加“本车动、目标静 → 世界 `leadVel` ≈ 0”；§4.2 加一条行进间打静止靶。
+
+**M1（中）测距不能复用 `laseSight`。** 它按炮座 + camSide / camFwd 取起点，射线长写死 `LASE_RANGE = 384`（:34、:234），给不了任意起点、0.5 mrad 偏角和 7990 m。改为 `CrewLaser` 直接调 `WorldShipRayClip.clip(level, from, to, skipShip)`（单独入口的 `laseOccupied` 同样改调 `CrewLaser`，`laseMount` 不动，CC 在用）。已核只读已加载区块：方块走 `getChunkNow`（:384），船体素同（:488），未加载 = 无回波 ✓（TK-018 #12）。开销：每条射线 ≤ 约 700 个区块段（`guard 1024` 够用），每 10 刻测 1 次、5 条，可接受。
+**M2（中）激光不打实体。** `WorldShipRayClip` 只测方块和 VS 船。§4.2.5 的盔甲架 / 矿车会被穿过，测到的是背景。改：用移动的 VS 小船作靶，或让靶贴着等距的墙走、测墙；卡里写明“激光只对方块和船回波”。
+**M3（中）§4.2.9“截图逐像素差 = 0”不可复现。** `flir.fsh` 有按 `Time` 的 24 Hz 噪点（:103-104），世界本身也在动。改为：(1) 静态论证：`Tint` 乘 1.0、`Scan` 乘 (1 − 0) 在 IEEE 下精确；`Cell` 必须写成 `if (Cell > 0.0)` 分支，不许用除以 `Cell` 的公式（默认值会除零）；(2) 动态：同一帧、同一组输入目标、固定 `Time`，先跑旧 program（作测试资源留一份）再跑新 program，读回逐像素差 = 0。性能与 BSL / Oculus 的结论（同一合成点、不加 pass）成立。
+**M4（中）同键双映射的点击分派需核实。** E / T 同时绑了测距 / 热像和背包 / 聊天。Forge 1.20.1 的 `KeyMapping.click` 走 `KeyMappingLookup.lookupActive`，同一按键可能只给一个映射计点击（`set` 才对全部生效）；若点击被背包映射拿走，`ScopeKeySwallow` 吞掉它的同时测距也收不到。执行者先核实；若属实，测距 / 热像按 `isDown()` 的按下沿判，不依赖 `consumeClick`。§4.2.2c 已能暴露问题，保留。
+**M5（中）伪造包验收补全。** 主通道不动 ✓；(b′) 一致：车组仍不占用，单独路的口子由守卫补。§4.2.2b 再加：车组持炮期间，旧占用者发开火 / 转炮包 → 丢包。速率“开火每 4 刻 1 次”须先确认客户端是按一次点击发一包；若自动炮按住连发，上限不得低于炮本身的射速。
+**M6（中）量化口径。** §4.2.8 写明 ROI（实体包围盒投影框）与背景取样框；§4.2.11 写明固定场景、预热帧数、同一视角。
+
+**低**：L1 PL-025 §4A 仍写挂件化，应按 Q1 改写；PL §6“见任务卡 §3.6”应为 §3.7。L2 GHPC 原文的 `F` 是 FCS 故障，“热像冷却中也显示 F”和“四角框”标成自定 / 推断。L3 §3.1.4 只认**本船**上的现代炮镜方块；放在地面、绑定船上炮的方块，车组入口找不到，写进 §6 已知限制；`rcws = true` 的方块绑的是武器站，不是炮座，自然匹配不上，但 `CrewScopePickTest` 加一例钉住。L4 `flir` / `flir_m1` 两个 PostChain 各缓存一份，切换时不重建；跟踪窗口 1 s 取的是 Leopard 的值（M1 原文没有），注明出处。
+
+**其他审点**：协议 P3S `"3"` → 本卡 `"4"`，`CrewLaseResultPacket` 用 id 4，flags 用 bit2–4，状态位从 16 起，与 P3S / P3T 不冲突 ✓。AI 逐位不变门：本卡只加 `CrewGunBackend` 默认方法和 `GroundGunBackend` 覆盖，AI 不走这条路，兼容（H3 选 (a) 时例外）。旧存档：Q1 改为保留方块后，Registry ID、BE 键、物品绑定键原样读写，RCWS 开站（`CannonScope1Block.use:151`）不受影响；建议在 §4.2 加一条 RCWS 开站回归。验收：§4.1 九条都可量、可复现（编号 7→9→8 顺序乱了，整理时不要删条）；§4.2 除第 5、6 条（B1、M2）、第 9 条（M3）、第 8 / 11 条（M6）以外，都可量。
+
+**Q1–Q9（用户已拍；审查意见）**：Q1 保留方块 + 车组入口：可行，但要先修 H1、H2。Q2 照 GHPC 键 + 吞键：可行，但要先修 M4；吞键只在镜开且无界面时生效，Esc / F 键不受影响，符合 TK-018 #16。Q3 同意。**Q4 500 m：按 B1 建议回问用户**。Q5–Q9 同意（弹种字母取膛内弹种，见 H3）。
