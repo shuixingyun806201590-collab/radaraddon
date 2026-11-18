@@ -22,7 +22,10 @@ public abstract class MixinServerChunkCacheRiderNoWait {
 	@Inject(method = {"getChunk(IILnet/minecraft/world/level/chunk/ChunkStatus;Z)Lnet/minecraft/world/level/chunk/ChunkAccess;",
 			"m_7587_(IILnet/minecraft/world/level/chunk/ChunkStatus;Z)Lnet/minecraft/world/level/chunk/ChunkAccess;"}, at = @At("HEAD"), cancellable = true, remap = false, require = 0)
 	private void radaraddon$riderNoWait(int x, int z, ChunkStatus status, boolean create, CallbackInfoReturnable<ChunkAccess> cir) {
-		if (!RiderChunkGate.onServerThread()) return;
+		if (!RiderChunkGate.onServerThread()) {
+			RiderChunkGate.offThread(1);
+			return;
+		}
 		ServerChunkCache self = (ServerChunkCache) (Object) this;
 		if (self.getChunkNow(x, z) != null) return;
 		if (!(self.getLevel() instanceof ServerLevel here) || !RiderChunkGate.open(here, x, z)) {
@@ -35,5 +38,11 @@ public abstract class MixinServerChunkCacheRiderNoWait {
 			RiderChunkGate.countAnswered();
 			cir.setReturnValue(null);
 		} else cir.setReturnValue(RiderChunkGate.empty(here, x, z));
+	}
+
+	@Inject(method = {"getChunk(IILnet/minecraft/world/level/chunk/ChunkStatus;Z)Lnet/minecraft/world/level/chunk/ChunkAccess;",
+			"m_7587_(IILnet/minecraft/world/level/chunk/ChunkStatus;Z)Lnet/minecraft/world/level/chunk/ChunkAccess;"}, at = @At("RETURN"), remap = false, require = 0)
+	private void radaraddon$riderOffThreadDone(int x, int z, ChunkStatus status, boolean create, CallbackInfoReturnable<ChunkAccess> cir) {
+		if (!RiderChunkGate.onServerThread()) RiderChunkGate.offThread(-1);
 	}
 }

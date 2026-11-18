@@ -100,7 +100,9 @@ public final class ChunkDemand {
 	 * this has it (held back, or never given and so nothing to take back).
 	 */
 	public static boolean intercept(Object tracker, long pos, boolean give) {
-		ChunkDemandWorld w = now != null ? now : BY_TRACKER.get(tracker);
+		// (the tracker's own world where it is known: `now` stands only while a world's updates run to their end)
+		ChunkDemandWorld w = BY_TRACKER.get(tracker);
+		if (w == null) w = now;
 		if (w == null || replaying || !RiderChunkGate.onServerThread()) return false;
 		if (!give) return w.held.remove(pos);
 		if (w.tracker == null) {

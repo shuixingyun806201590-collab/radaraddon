@@ -102,7 +102,7 @@
  				if (held && wall >= SETTLE && (stableSecs >= 3 || wall >= 90)) {
  					say(String.format(Locale.ROOT, "settled after %.1f s (stable %d s)", wall, stableSecs));
  					begin(server, 1, wall, "out over fresh terrain (+heading)");
-@@ -216,12 +219,13 @@
+@@ -216,12 +219,30 @@
  				move(level, player, wall, sign);
  				// BACK stops where OUT started, so that all of it is over terrain generated on the way out
  				double[] s0 = sources.get(0);
@@ -112,12 +112,29 @@
  					if (phase == 1) begin(server, 2, wall, "hold");
  					else begin(server, 4, wall, home ? "end (back at the start)" : "end");
  				}
++				// once, in flight: the gate by place is open about the fast ship, shut while a projectile is ticked, open while anything else is
++				if (!gateSaid && phase == 1 && wall - legStartWall >= 14 && "ship".equals(MODE)) {
++					gateSaid = true;
++					double[] at = sources.get(0);
++					int cx = (((int) Math.floor(at[0])) >> 4) + 3, cz = (((int) Math.floor(at[1])) >> 4) + 3;
++					net.minecraft.world.entity.Entity arrow = new net.minecraft.world.entity.projectile.Arrow(net.minecraft.world.entity.EntityType.ARROW, level);
++					net.minecraft.world.entity.Entity pig = new net.minecraft.world.entity.animal.Pig(net.minecraft.world.entity.EntityType.PIG, level);
++					boolean none = com.yourname.radaraddon.world.RiderChunkGate.open(level, cx, cz);
++					com.yourname.radaraddon.world.RiderChunkGate.enter(arrow, 0);
++					boolean a = com.yourname.radaraddon.world.RiderChunkGate.open(level, cx, cz);
++					com.yourname.radaraddon.world.RiderChunkGate.leave();
++					com.yourname.radaraddon.world.RiderChunkGate.enter(pig, 0);
++					boolean g = com.yourname.radaraddon.world.RiderChunkGate.open(level, cx, cz);
++					com.yourname.radaraddon.world.RiderChunkGate.leave();
++					say("GATECHECK chunk " + cx + " " + cz + " (loaded: " + (level.getChunkSource().getChunkNow(cx, cz) != null) + "): by place " + none + ", while an arrow is ticked " + a + ", while a pig is ticked " + g
++							+ "; the arrow is a munition " + com.yourname.radaraddon.world.RiderChunkGate.munition(arrow) + ", the pig " + com.yourname.radaraddon.world.RiderChunkGate.munition(pig));
++				}
  				if (LEAD_S > 0 && tickNo++ % 5 == 0) lead(level, sign);
 +				if (LOD_S > 0 && "ship".equals(MODE)) VSpeedLod.feed(level, sources, sign, SPEED, LOD_S, LOD_W, Integer.getInteger("vspeed.lodMargin", 8));
  				if (GOV && "ship".equals(MODE)) govern(level, sign);
  			}
  			case 2 -> {
-@@ -229,24 +233,24 @@
+@@ -229,24 +250,24 @@
  				move(level, player, wall, 0);
  				if (wall - legStartWall >= HOLD) begin(server, 3, wall, "back over the same, generated, terrain (-heading)");
  			}
@@ -137,6 +154,7 @@
 -			}
  			case 4 -> {
  				if ("ship".equals(MODE)) VSpeedShip.target(0);
+-				if (wall - legStartWall >= 18) {
 +				// one teleport to a place that is not loaded, the ship at rest: that is not speed (the gate stays shut, the view
 +				// gets its tickets, the chunk under the player loads the vanilla way)
 +				if (JUMP > 0 && jumpAt < 0 && wall - legStartWall >= 12) {
@@ -150,13 +168,13 @@
 +							com.yourname.radaraddon.world.RiderChunkGate.fastPlayers(), com.yourname.radaraddon.world.RiderChunkGate.answered() - jumpAnswered,
 +							level.getChunkSource().getChunkNow(player.getBlockX() >> 4, player.getBlockZ() >> 4) != null ? "loaded" : "NOT loaded", com.yourname.radaraddon.world.ChunkDemand.status(level)));
 +				}
- 				if (wall - legStartWall >= 18) {
++				if (wall - legStartWall >= END_WAIT) {
  					phase = 5;
 +					VSpeedSources.end(level);
  					say("done");
  					exitClient = true;
  				}
-@@ -260,6 +264,7 @@
+@@ -260,6 +281,7 @@
  		if (SPARK && (phase == 1 || phase == 3)) command(server, "spark profiler stop --save-to-file");
  		phase = next;
  		legStartWall = wall;
@@ -164,7 +182,7 @@
  		say(String.format(Locale.ROOT, "phase %d at %.1f s: %s", next, wall, what));
  		if (SPARK && (next == 1 || next == 3)) command(server, "spark profiler start --thread * --interval 4");
  	}
-@@ -283,41 +288,29 @@
+@@ -283,41 +305,29 @@
  			double[] ns = new double[]{x, z, s[2], s[3], wall};
  			sources.set(i, ns);
  			if (i == 0) {
@@ -220,11 +238,13 @@
  	/** Option A prototype: tickets on every chunk of a lane (half-width LEAD_W chunks) from the source to LEAD_S seconds ahead. */
  	private static void lead(ServerLevel level, double sign) {
  		int added = 0;
-@@ -337,8 +330,16 @@
+@@ -337,8 +347,18 @@
  	}
  
  	static int leadAdds;
 +	static final double JUMP = Double.parseDouble(System.getProperty("vspeed.jump", "0"));
++	private static boolean gateSaid;
++	static final int END_WAIT = Integer.getInteger("vspeed.endWait", 18);
 +	private static double jumpAt = -1;
 +	private static long jumpAnswered;
 +	private static boolean jumpSaid;
@@ -237,7 +257,7 @@
  	static final boolean GOV = Boolean.getBoolean("vspeed.gov");
  	static final int BAKE_TICKS = Integer.getInteger("vspeed.bake", 10);
  	private static final it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap FIRST_KNOWN = new it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap();
-@@ -431,20 +432,23 @@
+@@ -431,20 +451,23 @@
  			byType.put("ERR " + ex, 1);
  		}
  		double mean = ticksThisSec == 0 ? 0 : tickSumNs / 1e6 / ticksThisSec;

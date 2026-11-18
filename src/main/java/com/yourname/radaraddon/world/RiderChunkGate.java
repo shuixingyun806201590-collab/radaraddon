@@ -32,8 +32,8 @@ import java.util.Map;
  * chunk still comes the usual way, by the player's own view.
  * <p>
  * "Carried fast": a player that has gone faster than the config's riderSpeed over the last half second, by the clock
- * and all one way (see RiderTrack; and for a second and a half after), anything else that has moved that fast since its
- * last tick, and whatever rides on either. The mixins bracket the entity's
+ * and all one way (see RiderTrack; and for a second and a half after), and whatever rides on one. What flies to hit
+ * something (see {@link #munition}) is never: while it is ticked the gate is shut. The mixins bracket the entity's
  * tick and the player's movement packets with {@link #enter} / {@link #leave}; {@link #open} is asked by the chunk
  * source. Server thread only: asked from any other thread, it is shut.
  */
@@ -43,7 +43,6 @@ public final class RiderChunkGate {
 	private static final long LINGER = 1_500_000_000L;
 	/** See the player loop: how long after it was last fast a player whose own chunk is not there keeps the gate open; and how long "too fast for new chunks" lasts. */
 	private static final long LONG = 30_000_000_000L, TOO_FAST_LINGER = 2_000_000_000L;
-	private static final Map<Entity, long[]> OTHERS = new IdentityHashMap<>();
 	private static final int NEAR = 12, NEAR_SHIP = 14;
 	/** Where the fast ships are: dimension (its key's hash), chunk x, chunk z, three numbers a ship. Replaced whole every tick by whoever knows the ships. */
 	private static volatile int[] HOT = new int[0];
@@ -69,7 +68,12 @@ public final class RiderChunkGate {
 		HOT = now;
 	}
 	private static final Map<ServerPlayer, RiderTrack> PLAYERS = new IdentityHashMap<>();
-	private static final boolean[] STACK = new boolean[64];
+	private static final byte[] STACK = new byte[64];
+	private static final byte FAST = 1, MUNITION = 2;
+	private static final net.minecraft.tags.TagKey<net.minecraft.world.entity.EntityType<?>> WEAPONS = net.minecraft.tags.TagKey.create(Registries.ENTITY_TYPE, new net.minecraft.resources.ResourceLocation(RadarAddonMod.MOD_ID, "chunkload_weapons"));
+	private static final java.util.concurrent.atomic.AtomicInteger OFF_THREAD = new java.util.concurrent.atomic.AtomicInteger();
+	private static volatile long offThreadAt;
+	private static int strict;
 	private static final EmptyLevelChunk[] EMPTY = new EmptyLevelChunk[8];
 	private static volatile Thread server;
 	private static int top, depth, nextEmpty, fastNow;
@@ -87,6 +91,7 @@ public final class RiderChunkGate {
 			// (a tick that threw between an enter and its leave must not leave the gate open)
 			top = 0;
 			depth = 0;
+			strict = 0;
 			tick++;
 			if (TRACE && tick % 100 == 0) sayWaits();
 			return;
@@ -138,21 +143,17 @@ public final class RiderChunkGate {
 				ServerPlayer p = it.next();
 				if (p.hasDisconnected() || p.isRemoved()) it.remove();
 			}
-			for (Iterator<Map.Entry<Entity, long[]>> it = OTHERS.entrySet().iterator(); it.hasNext(); ) {
-				Map.Entry<Entity, long[]> en = it.next();
-				if (en.getKey().isRemoved() || now - en.getValue()[0] > LINGER) it.remove();
-			}
 		}
 	}
 
 	@SubscribeEvent
 	public static void onServerStopped(ServerStoppedEvent e) {
 		PLAYERS.clear();
-		OTHERS.clear();
+		OFF_THREAD.set(0);
 		HOT = new int[0];
 		java.util.Arrays.fill(EMPTY, null);
 		server = null;
-		top = depth = fastNow = 0;
+		top = depth = strict = fastNow = 0;
 	}
 
 	/**
@@ -179,24 +180,17 @@ public final class RiderChunkGate {
 		return tick;
 	}
 
-	/** Is this entity carried fast now? */
+	/**
+	 * Is this entity carried fast now? A player by its own track; anything else only as a rider of what is. (Not by its own
+	 * step: an arrow, a shell, a missile is fast by itself, and one whose path crosses into a chunk that is not loaded yet is
+	 * to have that chunk loaded and hit what is in it, as vanilla has it, not fly through air. What stands loose on a fast
+	 * ship is covered by where it is: see {@link #open(ServerLevel, int, int)}.)
+	 */
 	public static boolean fast(Entity e) {
 		if (e == null || !VsAheadConfig.riders()) return false;
 		if (e instanceof ServerPlayer p) {
 			RiderTrack was = PLAYERS.get(p);
 			if (was != null && System.nanoTime() - was.gate <= LINGER) return true;
-		} else {
-			double dx = e.getX() - e.xo, dz = e.getZ() - e.zo, per = VsAheadConfig.riderSpeed() / 20.0, d2 = dx * dx + dz * dz;
-			if (d2 >= per * per && d2 < 1.0e6) {
-				long[] until = OTHERS.get(e);
-				if (until == null) OTHERS.put(e, new long[]{System.nanoTime()});
-				else until[0] = System.nanoTime();
-				return true;
-			}
-			if (!OTHERS.isEmpty()) {
-				long[] until = OTHERS.get(e);
-				if (until != null && System.nanoTime() - until[0] <= LINGER) return true;
-			}
 		}
 		Entity on = e.getVehicle();
 		return on != null && on != e && fast(on);
@@ -206,21 +200,44 @@ public final class RiderChunkGate {
 	public static void enter(Entity e, int hook) {
 		if (Thread.currentThread() != server) return;
 		hooks |= hook;
-		boolean f = fast(e);
-		if (top < STACK.length) STACK[top] = f;
+		byte kind = munition(e) ? MUNITION : fast(e) ? FAST : 0;
+		if (top < STACK.length) STACK[top] = kind;
 		top++;
-		if (f) depth++;
+		if (kind == FAST) depth++;
+		else if (kind == MUNITION) strict++;
 	}
 
 	public static void leave() {
 		if (Thread.currentThread() != server || top <= 0) return;
 		top--;
-		if (top < STACK.length && STACK[top]) depth--;
+		if (top >= STACK.length) return;
+		if (STACK[top] == FAST) depth--;
+		else if (STACK[top] == MUNITION) strict--;
+	}
+
+	/**
+	 * What flies to hit something: vanilla's projectiles (and whatever extends them: Create Big Cannons' shells do) and this
+	 * mod's own weapons (the entity tag radaraddon:chunkload_weapons). While one of them is being ticked the gate is shut,
+	 * wherever it is: its reads load the chunk and wait for it, as vanilla has it.
+	 */
+	public static boolean munition(Entity e) {
+		return e instanceof net.minecraft.world.entity.projectile.Projectile || e != null && e.getType().is(WEAPONS);
 	}
 
 	/** May a chunk that is not there be answered without loading it, right now? (While something carried fast is ticked or moved.) */
 	public static boolean open() {
-		return depth > 0 && Thread.currentThread() == server;
+		return depth > 0 && strict == 0 && Thread.currentThread() == server;
+	}
+
+	/**
+	 * A thread that is not the server's asks the chunk source for a chunk (`by` 1) or has its answer (-1). Vanilla hands
+	 * such a request to the server's thread and has the asker wait; there it looks like any other, and "by place" it might
+	 * be given an empty chunk for a real one. While any such request is out, nothing is answered by place.
+	 */
+	public static void offThread(int by) {
+		if (server == null) return;
+		if (by > 0) offThreadAt = System.nanoTime();
+		if (OFF_THREAD.addAndGet(by) < 0) OFF_THREAD.set(0);
 	}
 
 	/**
@@ -230,8 +247,13 @@ public final class RiderChunkGate {
 	 * their own; each such read of a chunk that is not there halted the server just the same (traced in the container).
 	 */
 	public static boolean open(ServerLevel level, int cx, int cz) {
-		if (Thread.currentThread() != server) return false;
+		if (Thread.currentThread() != server || strict > 0) return false;
 		if (depth > 0) return true;
+		// (see offThread; a count that has stood for ten seconds was left by a request that never came back)
+		if (OFF_THREAD.get() > 0) {
+			if (System.nanoTime() - offThreadAt < 10_000_000_000L) return false;
+			OFF_THREAD.set(0);
+		}
 		int dim = level.dimension().hashCode();
 		// (about a fast ship: whatever keeps chunks about it, an AI's fake player, a mod's tickets, has the world's own
 		// entities ticked there by the ticket alone, before their neighbour chunks are loaded, and each of their reads

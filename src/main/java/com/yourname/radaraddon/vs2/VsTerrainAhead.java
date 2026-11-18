@@ -147,6 +147,8 @@ public final class VsTerrainAhead {
 						for (int x = 0; x < 16; x++) {
 							byte k = dense.length == 1 ? dense[0] : dense[x + 16 * z + 256 * y];
 							b.addBlock(x, y, z, k == VsAheadColumn.SOLID ? solid : k == VsAheadColumn.WATER ? water : k == VsAheadColumn.LAVA ? lava : air);
+							// (for whoever steers by the ground and has no chunk to read it from: see groundKnown)
+							if (k != VsAheadColumn.AIR && (sy << 4) + y > h.top) h.top = (sy << 4) + y;
 						}
 					}
 				}
@@ -172,6 +174,7 @@ public final class VsTerrainAhead {
 		int allowance = VsAheadConfig.perTick(), margin = VsAheadConfig.margin(), top = w.proxy.topSection(), bottom = w.proxy.bottomSection();
 		int ships = 0, fast = 0, longest = 0, hot = 0;
 		double tooFast = VsAheadConfig.noNewSpeed();
+		double gateSpeed = Math.max(on, VsAheadConfig.riderSpeed());
 		for (LoadedServerShip ship : VSGameUtilsKt.getShipObjectWorld(level).getLoadedShips()) {
 			if (ship.isStatic()) continue;
 			Vector3dc v = ship.getVelocity();
@@ -181,8 +184,9 @@ public final class VsTerrainAhead {
 			else if (tick - w.lastFast.getOrDefault(ship.getId(), Long.MIN_VALUE / 2) > LINGER_TICKS) continue;
 			AABBdc box = ship.getWorldAABB();
 			if (box == null || !Double.isFinite(box.minX()) || !Double.isFinite(box.maxX()) || box.maxX() - box.minX() > 2048 || box.maxZ() - box.minZ() > 2048) continue;
-			if (isFast) {
-				fast++;
+			if (isFast) fast++;
+			// ("hot" for the gate: as fast as what counts as carried fast there)
+			if (isFast && v.x() * v.x() + v.z() * v.z() >= gateSpeed * gateSpeed) {
 				if (2 * hot + 1 >= w.hot.length) w.hot = java.util.Arrays.copyOf(w.hot, w.hot.length * 2);
 				w.hot[2 * hot] = (int) Math.floor(0.5 * (box.minX() + box.maxX())) >> 4;
 				w.hot[2 * hot + 1] = (int) Math.floor(0.5 * (box.minZ() + box.maxZ())) >> 4;
@@ -202,8 +206,8 @@ public final class VsTerrainAhead {
 			ships++;
 		}
 		w.fastShips = fast;
-		if (fast > 0 || w.hadHot) com.yourname.radaraddon.world.RiderChunkGate.fastShips(level.dimension().hashCode(), w.hot, 2 * hot);
-		w.hadHot = fast > 0;
+		if (hot > 0 || w.hadHot) com.yourname.radaraddon.world.RiderChunkGate.fastShips(level.dimension().hashCode(), w.hot, 2 * hot);
+		w.hadHot = hot > 0;
 		for (int i = 0; i < longest; i++) {
 			for (int k = 0; k < ships; k++) {
 				if (i >= w.laneCount[k]) continue;
@@ -361,6 +365,22 @@ public final class VsTerrainAhead {
 			src.sendSuccess(() -> Component.literal(line), false);
 		}
 		return 1;
+	}
+
+	/**
+	 * The height of the ground at (x, z) as far as it was worked out for a fast ship's physics (the first free y over the
+	 * highest block of the column that is not air), where no chunk is loaded to read it from; NaN where nothing is known:
+	 * the column is not one a fast ship is about to cross, or all of it within the ship's reach is air (the ground is
+	 * further down than the ship can come in the seconds looked ahead). The bare ground of the generator: no trees, no
+	 * buildings. For AI pilots: their own ground reading (a loaded chunk's heightmap) has nothing to go by over land a
+	 * fast hull asks no chunks for, while the hull's physics has the mountain all the same. Server thread.
+	 */
+	public static double groundKnown(ServerLevel level, double x, double z) {
+		if (level == null || !Double.isFinite(x) || !Double.isFinite(z)) return Double.NaN;
+		VsAheadWorld w = WORLDS.get(level.dimension());
+		if (w == null) return Double.NaN;
+		VsAheadHeld h = w.held.get(ChunkPos.asLong((int) Math.floor(x) >> 4, (int) Math.floor(z) >> 4));
+		return h == null || h.top == VsAheadHeld.NONE ? Double.NaN : h.top + 1.0;
 	}
 
 	/**

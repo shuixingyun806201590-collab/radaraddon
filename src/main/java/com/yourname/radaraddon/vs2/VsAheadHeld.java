@@ -9,6 +9,9 @@ public final class VsAheadHeld {
 	public int have;
 	public long wanted, retry;
 	public boolean pending;
+	/** The highest block (world y) that is not air among what was worked out for the column; NONE: none is known (all air from `have` up, or nothing worked out yet). */
+	public static final int NONE = Integer.MIN_VALUE;
+	public int top = NONE;
 
 	public VsAheadHeld(int have, long wanted) {
 		this.have = have;
