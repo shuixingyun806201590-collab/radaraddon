@@ -34,8 +34,8 @@ import java.util.Set;
  *  S2 30-55  BLAST: the player is "hidden" (exempt, stub) so nobody has a target; a TNT 14 blocks east of the squad at 37 s -
  *            ARTY, flat, then to cover away from the blast. Camera 12 blocks west.
  *  S3 55-85  AIRCRAFT: a stand-in aircraft (block display + box, "ship" 7001 seen by the CampaignCiws stub) crosses 10 blocks
- *            above, 57-79 s - DRONE, crouch under the hut roofs / the tree. Camera 16 blocks west.
- *  S4 85-116 SUPPRESSION: the player shows for 3 s 28 blocks south over the wall (own sighting), hides again and the camera moves to the side;
+ *            above from the squad's spawn on, 55-79 s - DRONE, crouch under the hut roofs / the tree. Camera 16 blocks west.
+ *  S4 85-116 SUPPRESSION: the player shows for 2 s (riflemen still aiming) 28 blocks south over the wall (own sighting), hides again and the camera moves to the side;
  *            the driver marks the other fireteam as bounding (SoldierSquad.bounding - the stand-in for a mate's ADVANCE) - the
  *            covering rifleman fires bursts at the last seen spot (SUPPRESS).
  * Top-level class (project rule).
@@ -90,12 +90,12 @@ public final class SoldierGameTest {
         if (t == 30 * 20) s2(l, p);
         if (t == 37 * 20) tnt(l);
         if (t == 55 * 20) s3(l, p);
-        if (t >= 57 * 20 && t < 79 * 20) fly(l, t - 57 * 20, 22 * 20);
+        if (t > 55 * 20 && t < 79 * 20) fly(l, t - 55 * 20, 24 * 20);
         if (t % 20 == 0) poses(l, t / 20);
         if (t == 79 * 20) land(l);
         if (t == 85 * 20) s4(l, p);
-        if (t == 88 * 20) { hidden = true; side(l, p, 13, 2); log("S4 player hides again (last seen spot fresh); camera to the side"); }
-        if (t >= 88 * 20 && t < 113 * 20) bound(l);
+        if (t == 87 * 20) { hidden = true; side(l, p, 13, 2); log("S4 player hides again (last seen spot fresh); camera to the side"); }
+        if (t >= 87 * 20 && t < 113 * 20) bound(l);
         if (t == 116 * 20) { log("DONE"); done = true; }   // the client closes the game (SoldierTestClient)
     }
 
@@ -166,13 +166,13 @@ public final class SoldierGameTest {
         airZ = 10;
         side(l, p, 16, 3);
         p.teleportTo(l, p.getX(), p.getY(), p.getZ(), p.getYRot(), -6f);
-        cmd(l, "summon minecraft:block_display -40 " + (y + AIR_H) + " " + (int) airZ + " {Tags:[\"fakeair\"],block_state:{Name:\"minecraft:gray_concrete\"},"
+        cmd(l, "summon minecraft:block_display -30 " + (y + AIR_H) + " " + (int) airZ + " {Tags:[\"fakeair\"],block_state:{Name:\"minecraft:gray_concrete\"},"
                 + "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[-3f,0f,-1f],scale:[6f,1f,2f]}}");
         log("S3 AIRCRAFT fresh squad 2-4 blocks south of the huts; a stand-in aircraft crosses " + AIR_H + " blocks above (block display + box, CampaignCiws stub)");
     }
 
     private static void fly(ServerLevel l, long t, long len) {
-        double x = -40 + 80.0 * t / len, h = y + AIR_H, z = airZ;
+        double x = -30 + 70.0 * t / len, h = y + AIR_H, z = airZ;
         airBox = new AABB(x - 3, h, z - 1, x + 3, h + 1, z + 1);
         if (t % 2 == 0) cmd(l, "tp @e[tag=fakeair] " + String.format(java.util.Locale.ROOT, "%.2f %.2f %.2f", x, h, z));
     }
@@ -188,7 +188,7 @@ public final class SoldierGameTest {
         hidden = false;
         fresh(l, p);
         view(l, p, 0.5, -19.5, 0f, 8f);
-        log("S4 SUPPRESSION fresh squad; player shows for 3 s 28 blocks south, over the wall");
+        log("S4 SUPPRESSION fresh squad; player shows for 2 s 28 blocks south, over the wall");
     }
 
     /** A fresh 4-man squad 6-8 blocks north of the origin, in front of the player put there a tick before by prep. */
