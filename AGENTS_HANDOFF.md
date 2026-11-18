@@ -27,7 +27,7 @@
 - CVBG / Opus（session_01AcTM7N5CF8tNpLYrLo5bzp）：[RAIL-1](docs/ai/tasks/2026-11-12-cvbg-rail1-slide-rail.md)已合，实机验收11–16待验；[RAIL-2](docs/ai/tasks/2026-11-15-cvbg-rail2-slope.md)（`feat/cvbg-p1-rail2`）过审待合，容器真游戏20/20，实机11–15余项见卡§6.3。P3-1待排期。
 - 光影 / Fable（SHD-2）：[BSL 精进](docs/ai/tasks/2026-11-14-shd2-bsl-polish.md) `feat/shd2-bsl-polish`：第一批已合 integrate；第二批（标记与屏幕 BSL 下自发光）、第三批（全亮烟吃环境光）、第四批（墙屏嵌套渲染诊断日志 `[SHD2-NESTED]`，修复方案在卡 5.6）已推待审。离线替身+变异过，未编译，实机待验。
 - 物理气室 / Fable（AIRC，session_01AcTM7RwTmU4xiUJQxVQZV1）：`feat/airc-p1`，用户 11-16 免复审、本会话自己合线。状态与运行待验见 [AIRC-3 卡](docs/ai/tasks/2026-11-16-airc3a-dry-cabins.md)；容器真 VS 见 [TK-017](工作经验/tech/TK-017-real-game-test-in-container.md)。
-- VS 高速不限速 / Fable（VSPEED-2）：[卡](docs/ai/tasks/2026-11-18-vspeed2-physics-terrain-ahead.md)，容器已验，待用户实测。
+- VS 高速 / Fable：[2](docs/ai/tasks/2026-11-18-vspeed2-physics-terrain-ahead.md)、[2b](docs/ai/tasks/2026-11-18-vspeed2b-many-fast-ships.md) 容器已验，待实测。
 
 - 机械肢 / Claude 履带会话：[LIMB-1](docs/ai/tasks/2026-11-16-limb1-finger.md)+[LIMB-2](docs/ai/tasks/2026-11-16-limb2-hinges.md)+[LIMB-3](docs/ai/tasks/2026-11-17-limb3-walker.md) R3a–R3i、SH-1、[LIMB-5 驾驶](docs/ai/tasks/2026-11-18-limb5-walker-driver.md)(limb_drive=1) 已合（实机待验；陡台阶偶翻、转后放平倾斜为已知限制）；共享 CranePartLighter；外观/损毁 [LIMB-4](docs/ai/tasks/2026-11-17-limb4-walker-art-damage.md) `feat/mech-limb-art`。
 - CREW/Opus（session_01AcTM7PVjPjDZbNL42FkLrE）：P1–P2、PA-1/2、CAM-1 已合（实机待验）；[P3](docs/ai/tasks/2026-11-18-crew-p3-gunner.md) 审 r2 已修待复审；PA-3 审卡修中；P3S 待 P3 合线。

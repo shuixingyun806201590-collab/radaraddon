@@ -24,8 +24,14 @@ public final class RiderTrack {
 	public int dimension;
 	/** ns: when last seen carried fast as the gate has it (it runs on a while after), when last really so, when last too fast for new chunks. */
 	public long gate = Long.MIN_VALUE / 2, fast = Long.MIN_VALUE / 2, tooFast = Long.MIN_VALUE / 2;
+	/** The server ticks at which `gate` and `tooFast` were last set: a time that the server spends standing still does not run them out (see RiderChunkGate). */
+	public long gateTick = Long.MIN_VALUE / 2, tooFastTick = Long.MIN_VALUE / 2;
+	/** ns and tick: when a ship in motion was last seen to carry the player, at whatever speed. Its own reads do not wait then; nothing else changes. */
+	public long own = Long.MIN_VALUE / 2, ownTick = Long.MIN_VALUE / 2;
 	/** Was fast, has stopped, and the chunk under it has not been there since: see RiderChunkGate. */
 	public boolean waitsForGround;
+	/** That wait is for one that a ship carried slowly: kept open for its own reads only. */
+	public boolean waitsOwnOnly;
 	/** The place last added, and where vanilla has the player's view centred (chunks). */
 	public double x, z;
 	public int viewX, viewZ;
@@ -34,6 +40,8 @@ public final class RiderTrack {
 	public void forget() {
 		kept = 0;
 		waitsForGround = false;
+		gateTick = tooFastTick = ownTick = Long.MIN_VALUE / 2;
+		own = Long.MIN_VALUE / 2;
 	}
 
 	/**
