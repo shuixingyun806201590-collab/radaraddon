@@ -45,6 +45,12 @@ public class CoreSim {
 				if ((bx < -3 || bx > 8) && Math.floorMod(h, 5) == 0) return lift + 6;
 				return lift + (Math.floorMod(h, 10) < 3 ? 1 : 0);
 			}
+			case "wall": {
+				return bz <= -20 ? 10 : 0;
+			}
+			case "cave": {
+				return bz <= -20 ? 30 : 0;
+			}
 			case "rough": {
 				if (u < 0) return 0;
 				long h = ((long) (bx >> 1) * 73856093L) ^ ((long) (bz >> 1) * 19349663L) ^ 0x5DEECE66DL;
@@ -54,6 +60,16 @@ public class CoreSim {
 			}
 			default: return 0;
 		}
+	}
+
+	static final boolean HULL_UP = System.getenv("CORE_HULLUP") != null;
+
+	/** LIMB-9: solid cells (the column below its top, and the cave's overhang slab - not anyone's ground from below). */
+	static boolean solidAt(int x, int y, int z) {
+		if ("cave".equals(terrain) && z > -20 && z <= 10 && y >= 16 && y < 18) {
+			return true;
+		}
+		return y < groundAt(x + 0.5, z + 0.5);
 	}
 
 	/** Course length (blocks north of the start) of each terrain: progress past it counts as through. */
@@ -135,7 +151,15 @@ public class CoreSim {
 		CorePlanner plan = new CorePlanner(legs, comB, boxes);
 		plan.setDirection(comB, dir);
 		CoreHull hull = new CoreHull(n);
-		CoreGround ground = (x, z) -> groundAt(x + 0.5, z + 0.5);
+		CoreGround ground = new CoreGround() {
+			public double top(int x, int z) {
+				return groundAt(x + 0.5, z + 0.5);
+			}
+
+			public boolean solid(int x, int y, int z) {
+				return solidAt(x, y, z);
+			}
+		};
 		// body inertia (box W x 2 x D)
 		double ix = mass / 12.0 * (4 + D * D), iy = mass / 12.0 * (W * W + D * D), iz = mass / 12.0 * (W * W + 4);
 		CoreState s = new CoreState();
@@ -156,6 +180,10 @@ public class CoreSim {
 		double standY = s.p[1];
 		double[] start = s.p.clone();
 		double startYaw = plan.heading(s);
+		boolean nanSeen = false;
+		double wMaxY = Double.NEGATIVE_INFINITY, wRelTilt = 0, wCeil = 0;
+		int wFell = 0;
+		boolean wFalling = false;
 		double tiltMax = 0, tiltWalk = 0, beltSecs = 0, volHull = 0, volLegs = 0, volGround = 0, missMax = 0, loadMax = 0, rise = 0;
 		double stopTime = Double.NaN, vSum = 0, vN = 0, yawDrift = 0, settleT = Double.NaN, landTilt = 0, landT = Double.NaN;
 		double tiltAfterLose = 0, yawStart = Double.NaN, spun = 0, lastYaw = startYaw, spinT = Double.NaN;
@@ -202,7 +230,7 @@ public class CoreSim {
 					final double fr = legs[i].footR + 0.05;
 					double vg0 = volGround, vgi = CoreClip.volume(wps[i], legs[i].radius, 0.12, (x, y, z) -> {
 						if (Math.pow(x - footW[0], 2) + Math.pow(y - footW[1], 2) + Math.pow(z - footW[2], 2) < fr * fr) return false;
-						return y < groundAt(x, z) - 1.0e-6 + 0.0 * 0;
+						return solidAt((int) Math.floor(x), (int) Math.floor(y - 1.0e-6), (int) Math.floor(z));
 					});
 					volGround = Math.max(volGround, vgi);
 					if (System.getenv("CORE_CLIP") != null && vgi > 0.02) System.out.printf(java.util.Locale.ROOT, "C gnd t %.2f leg %d mode %d vol %.4f foot %s%n", t, i, plan.mode[i], vgi,
@@ -233,6 +261,16 @@ public class CoreSim {
 				s.v[2] += rw[2] * kickV;
 			}
 			hull.step(t, s, tg, forces);
+			if (System.getenv("CORE_NAN") != null && !nanSeen) {
+				boolean bad = !Double.isFinite(tg.hD) || tg.upT != null && !Double.isFinite(tg.upT[0] + tg.upT[1] + tg.upT[2]) || !Double.isFinite(tg.vT[0] + tg.vT[1] + tg.vT[2]);
+				for (int i = 0; i < n; i++) bad |= !Double.isFinite(forces[i][0] + forces[i][1] + forces[i][2]);
+				bad |= !Double.isFinite(s.p[0] + s.p[1] + s.p[2] + s.v[0] + s.w[0] + s.q[0]);
+				if (bad) {
+					nanSeen = true;
+					System.out.printf(java.util.Locale.ROOT, "NAN t %.3f p %s v %s w %s q %s upT %s hN %s hD %.3f vT %s%n", t, java.util.Arrays.toString(s.p), java.util.Arrays.toString(s.v), java.util.Arrays.toString(s.w), java.util.Arrays.toString(s.q), java.util.Arrays.toString(tg.upT), java.util.Arrays.toString(tg.hN), tg.hD, java.util.Arrays.toString(tg.vT));
+					for (int i = 0; i < n; i++) System.out.printf(java.util.Locale.ROOT, "NAN leg %d mode %d f %s anchor %s normal %s%n", i, plan.mode[i], java.util.Arrays.toString(forces[i]), java.util.Arrays.toString(plan.anchor[i]), tg.normal == null ? "-" : java.util.Arrays.toString(tg.normal[i]));
+				}
+			}
 			double[] F = {0, -mass * G, 0}, tau = {0, 0, 0};
 			for (int i = 0; i < n; i++) {
 				double[] at = hull.lastAt[i];
@@ -244,28 +282,50 @@ public class CoreSim {
 				tau[2] += r[0] * forces[i][1] - r[1] * forces[i][0];
 				loadMax = Math.max(loadMax, forces[i][1] / (mass * G / n));
 			}
-			// the hull's own bottom on the ground
+			// the hull's own surface against solid cells (LIMB-9: walls and ceilings too): every point of a 1-block grid on the
+			// hull box inside a solid cell is pushed out along the face of that cell it is least deep behind (no deeper than 0.5:
+			// a point switching faces deep in a block put energy in); the stiffness shared by the points touching (a hull lying on
+			// its side touches with dozens: each at the full stiffness made the explicit step diverge)
 			boolean touching = false;
 			int pts = 0;
+			java.util.List<double[]> cps = new java.util.ArrayList<>();
 			for (int ix2 = 0; ix2 <= W; ix2++) {
-				for (int iz2 = 0; iz2 <= D; iz2++) {
-					double[] w = s.toWorld(new double[] {ix2, 0, iz2});
-					double top = groundAt(w[0], w[2]), depth = top - w[1];
-					if (depth > 0 && depth < 1.5) {
-						double[] r = {w[0] - s.p[0], w[1] - s.p[1], w[2] - s.p[2]};
-						double[] vp = {s.v[0] + s.w[1] * r[2] - s.w[2] * r[1], s.v[1] + s.w[2] * r[0] - s.w[0] * r[2], s.v[2] + s.w[0] * r[1] - s.w[1] * r[0]};
-						double k = mass * G / (0.05 * 6), c = 2 * Math.sqrt(k * mass / 6);
-						double fn = Math.max(0, k * depth - c * vp[1]);
-						double ft = 0.6 * fn, vt = Math.hypot(vp[0], vp[2]);
-						double fx = vt > 1e-6 ? -vp[0] / vt * Math.min(ft, mass / 6 * vt / DT * 0.3) : 0, fz = vt > 1e-6 ? -vp[2] / vt * Math.min(ft, mass / 6 * vt / DT * 0.3) : 0;
-						F[0] += fx; F[1] += fn; F[2] += fz;
-						tau[0] += r[1] * fz - r[2] * fn;
-						tau[1] += r[2] * fx - r[0] * fz;
-						tau[2] += r[0] * fn - r[1] * fx;
-						touching = true;
-						pts++;
+				for (int iy2 = 0; iy2 <= 2; iy2++) {
+					for (int iz2 = 0; iz2 <= D; iz2++) {
+						if (ix2 != 0 && ix2 != W && iy2 != 0 && iy2 != 2 && iz2 != 0 && iz2 != D) continue;
+						double[] w = s.toWorld(new double[] {ix2, iy2, iz2});
+						int cx = (int) Math.floor(w[0]), cy = (int) Math.floor(w[1] - 1e-9), cz = (int) Math.floor(w[2]);
+						if (!solidAt(cx, cy, cz)) continue;
+						if (HULL_UP && iy2 != 0) continue;
+						double best = 9, nx = 0, ny = 0, nz = 0;
+						double[][] faces = {{cx + 1 - w[0], 1, 0, 0}, {w[0] - cx, -1, 0, 0}, {cy + 1 - w[1], 0, 1, 0}, {w[1] - cy, 0, -1, 0}, {cz + 1 - w[2], 0, 0, 1}, {w[2] - cz, 0, 0, -1}};
+						for (double[] f : faces) {
+							if (HULL_UP && f[2] != 1) continue;
+							if (f[0] < best && !solidAt(cx + (int) f[1], cy + (int) f[2], cz + (int) f[3])) { best = f[0]; nx = f[1]; ny = f[2]; nz = f[3]; }
+						}
+						if (best > 1.5) continue;
+						cps.add(new double[] {w[0], w[1], w[2], nx, ny, nz, Math.min(best, 0.5)});
 					}
 				}
+			}
+			double share = 6.0 / Math.max(6, cps.size());
+			for (double[] cp : cps) {
+				double nx = cp[3], ny = cp[4], nz = cp[5], depth = cp[6];
+				double[] r = {cp[0] - s.p[0], cp[1] - s.p[1], cp[2] - s.p[2]};
+				double[] vp = {s.v[0] + s.w[1] * r[2] - s.w[2] * r[1], s.v[1] + s.w[2] * r[0] - s.w[0] * r[2], s.v[2] + s.w[0] * r[1] - s.w[1] * r[0]};
+				double vn = vp[0] * nx + vp[1] * ny + vp[2] * nz;
+				double k = mass * G / (0.05 * 6) * share, c = 2 * Math.sqrt(k * mass / 6 * share);
+				double fn = Math.max(0, k * depth - c * vn);
+				double[] vt = {vp[0] - vn * nx, vp[1] - vn * ny, vp[2] - vn * nz};
+				double vtl = Math.sqrt(vt[0] * vt[0] + vt[1] * vt[1] + vt[2] * vt[2]);
+				double ft = vtl > 1e-6 ? Math.min(0.6 * fn, mass / 6 * share * vtl / DT * 0.3) / vtl : 0;
+				double[] fc = {fn * nx - ft * vt[0], fn * ny - ft * vt[1], fn * nz - ft * vt[2]};
+				F[0] += fc[0]; F[1] += fc[1]; F[2] += fc[2];
+				tau[0] += r[1] * fc[2] - r[2] * fc[1];
+				tau[1] += r[2] * fc[0] - r[0] * fc[2];
+				tau[2] += r[0] * fc[1] - r[1] * fc[0];
+				touching |= ny > 0.5;
+				pts++;
 			}
 			// integrate
 			for (int c = 0; c < 3; c++) s.v[c] += F[c] / mass * DT;
@@ -283,6 +343,21 @@ public class CoreSim {
 			// ---- metrics ------------------------------------------------------------------------------------------
 			double tilt = s.tilt();
 			tiltMax = Math.max(tiltMax, tilt);
+			// LIMB-9 wall metrics: highest, falls (dropping faster than 6 m/s), tilt from the target up, distance hung under a ceiling
+			wMaxY = Math.max(wMaxY, s.p[1]);
+			boolean fallingNow = s.v[1] < -6.0;
+			if (fallingNow && !wFalling) wFell++;
+			wFalling = fallingNow;
+			if (t > 1.0 && plan.jump == CorePlanner.JUMP_NONE && tg != null && tg.upT != null) {
+				double[] su = s.up();
+				double cu = su[0] * tg.upT[0] + su[1] * tg.upT[1] + su[2] * tg.upT[2];
+				wRelTilt = Math.max(wRelTilt, Math.toDegrees(Math.acos(Math.max(-1.0, Math.min(1.0, cu)))));
+			}
+			if (plan.surfaceNormal()[1] < -0.9) {
+				double[] sn = plan.surfaceNormal();
+				double vn = s.v[0] * sn[0] + s.v[1] * sn[1] + s.v[2] * sn[2];
+				wCeil += Math.sqrt(Math.max(0.0, s.v[0] * s.v[0] + s.v[1] * s.v[1] + s.v[2] * s.v[2] - vn * vn)) * DT;
+			}
 			boolean lyingNow = plan.lying;
 			if (touching && !lyingNow && plan.jump == CorePlanner.JUMP_NONE) beltSecs += DT;
 			double vh = Math.hypot(s.v[0], s.v[2]);
@@ -307,10 +382,20 @@ public class CoreSim {
 			}
 			if (lost && t > loseAt) tiltAfterLose = Math.max(tiltAfterLose, tilt);
 			if (System.getenv("CORE_TRACE") != null && step % 3 == 0 && t >= Double.parseDouble(System.getenv("CORE_TRACE"))) {
-				StringBuilder sb = new StringBuilder(String.format(java.util.Locale.ROOT, "T %.2f tilt %.2f v %.2f y %.2f yref %.2f F %.0f %.0f %.0f used %d |", t, tilt,
-						Math.hypot(s.v[0], s.v[2]), s.p[1], tg.yRef, hull.lastF[0], hull.lastF[1], hull.lastF[2], hull.lastUsed));
+				StringBuilder sb = new StringBuilder(String.format(java.util.Locale.ROOT, "T %.2f tilt %.2f v %.2f y %.2f z %.2f th %.2f sN %.0f/%.0f/%.0f yref %.2f F %.0f %.0f %.0f used %d |", t, tilt,
+						Math.sqrt(s.v[0] * s.v[0] + s.v[1] * s.v[1] + s.v[2] * s.v[2]), s.p[1], s.p[2], plan.cornerTh, plan.surfaceNormal()[0], plan.surfaceNormal()[1], plan.surfaceNormal()[2], tg.yRef, hull.lastF[0], hull.lastF[1], hull.lastF[2], hull.lastUsed));
 				for (int i = 0; i < n; i++) sb.append(String.format(java.util.Locale.ROOT, " %d:%d%s%.2f/%.0f", i, plan.mode[i], plan.group[i] == 0 ? "a" : "b",
 						plan.poses[i] == null ? -1 : plan.poses[i].miss, hull.lastFeet[i][1] / 1000));
+				System.out.println(sb);
+			}
+			if (System.getenv("CORE_LEGS") != null && step % 3 == 0 && t >= Double.parseDouble(System.getenv("CORE_LEGS").split(":")[0]) && t <= Double.parseDouble(System.getenv("CORE_LEGS").split(":")[1])) {
+				StringBuilder sb = new StringBuilder(String.format(java.util.Locale.ROOT, "P %.2f th %.2f p %.1f %.1f %.1f |", t, plan.cornerTh, s.p[0], s.p[1], s.p[2]));
+				for (int i = 0; i < n; i++) {
+					double[] hw = s.toWorld(legs[i].hip);
+					double[] an = plan.anchor[i];
+					double dd = an == null ? -1 : Math.sqrt((hw[0] - an[0]) * (hw[0] - an[0]) + (hw[1] - an[1]) * (hw[1] - an[1]) + (hw[2] - an[2]) * (hw[2] - an[2]));
+					sb.append(String.format(java.util.Locale.ROOT, " %d:m%d a(%.1f,%.1f,%.1f) r%.2f", i, plan.mode[i], an == null ? 0 : an[0], an == null ? 0 : an[1], an == null ? 0 : an[2], dd / legs[i].reachMax));
+				}
 				System.out.println(sb);
 			}
 			if (!(s.p[1] > -50) || !Double.isFinite(s.p[1])) break;
@@ -319,6 +404,8 @@ public class CoreSim {
 		double[] dw = s.dirToWorld(dir);
 		double prog = (s.p[0] - start[0]) * dir[0] + (s.p[2] - start[2]) * dir[2];
 		prog = -(s.p[2] - start[2]);   // north
+		System.out.printf(java.util.Locale.ROOT, "W maxY %.2f y %.2f z %.2f fell %d relTilt %.1f ceil %.2f surf %.0f/%.0f/%.0f%n", wMaxY, s.p[1], s.p[2], wFell, wRelTilt, wCeil,
+				plan.surfaceNormal()[0], plan.surfaceNormal()[1], plan.surfaceNormal()[2]);
 		System.out.printf(java.util.Locale.ROOT,
 				"R %s %.3f %.2f %.2f %.3f %.4f %.4f %.4f %.3f %.2f %.2f %.3f %.2f %.2f %.2f %.2f %.2f %.3f %d %.3f %.3f %.3f %.1f%n",
 				layout, vN > 0 ? vSum / vN : 0.0, tiltMax, yawDrift, beltSecs, volHull, volLegs, volGround, missMax, loadMax, rise,

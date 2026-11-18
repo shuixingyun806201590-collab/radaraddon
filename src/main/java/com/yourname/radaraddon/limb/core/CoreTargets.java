@@ -25,6 +25,11 @@ public final class CoreTargets {
 	public final double[] liftAt, readyAt;
 	/** LIMB-9: each planted foot's surface normal (world unit; null, or a null row: up). Set by the planner. */
 	public double[][] normal;
+	/** LIMB-9: a READY foot's surface {point x, y, z, normal x, y, z} (null row: the old ground height). */
+	public double[][] surf;
+	/** LIMB-9: the height is held along this unit normal at {@link #hD} (null: world up at {@link #yRef}). */
+	public double[] hN;
+	public double hD;
 
 	public CoreTargets(int mode, double yRef, double[] upT, double[] vT, double wyT, double vTakeoff, double yLandMin, int[] foot,
 			double[][] anchor, double[][] hipB, double[] reach, double[][] readyB, double[] ground, double[] readyTol,

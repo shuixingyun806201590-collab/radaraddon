@@ -35,6 +35,48 @@ public final class CoreForces {
 	/** As above, foot {@code i} on a surface of unit normal {@code nrm[i]} (null: world up) gripping up to {@code grip[i]} (null: none). */
 	public static void split(int n, double[][] r, double[] F, double[] tau, double[] nMax, double[][] nrm, double[] grip, double mu, double weight,
 			double lever, double[][] f) {
+		split(n, r, F, tau, nMax, nrm, grip, mu, weight, lever, W, f);
+	}
+
+	/**
+	 * LIMB-9: on a wall / ceiling, solved in the surface's frame (its normal as y): every force weighs as the weight does and
+	 * the tilts (torques about the surface's own axes) most, the turn about its normal least - the ground's weights, whose
+	 * least weighed torque is about world up, would leave a hull on a wall free to roll.
+	 */
+	public static void splitOn(int n, double[][] r, double[] F, double[] tau, double[] nMax, double[][] nrm, double[] grip, double mu,
+			double weight, double lever, double[] up, double[][] f) {
+		double[] ey = up.clone(), ex = Math.abs(up[1]) < 0.9 ? new double[] {0.0, 1.0, 0.0} : new double[] {1.0, 0.0, 0.0};
+		double d = ex[0] * ey[0] + ex[1] * ey[1] + ex[2] * ey[2];
+		for (int k = 0; k < 3; k++) {
+			ex[k] -= d * ey[k];
+		}
+		double el = Math.sqrt(ex[0] * ex[0] + ex[1] * ex[1] + ex[2] * ex[2]);
+		for (int k = 0; k < 3; k++) {
+			ex[k] /= el;
+		}
+		double[] ez = {ex[1] * ey[2] - ex[2] * ey[1], ex[2] * ey[0] - ex[0] * ey[2], ex[0] * ey[1] - ex[1] * ey[0]};
+		double[][] rl = new double[n][], nl = new double[n][], fl = new double[n][3];
+		for (int i = 0; i < n; i++) {
+			rl[i] = toFrame(r[i], ex, ey, ez);
+			nl[i] = toFrame(nrm[i], ex, ey, ez);
+		}
+		split(n, rl, toFrame(F, ex, ey, ez), toFrame(tau, ex, ey, ez), nMax, nl, grip, mu, weight, lever, W_ON, fl);
+		for (int i = 0; i < n; i++) {
+			for (int k = 0; k < 3; k++) {
+				f[i][k] = fl[i][0] * ex[k] + fl[i][1] * ey[k] + fl[i][2] * ez[k];
+			}
+		}
+	}
+
+	/** LIMB-9: the weights on a surface (its frame): forces as the weight, tilts most, the turn about its normal least. */
+	static final double[] W_ON = {4.0, 4.0, 4.0, 4.0, 1.0, 4.0};
+
+	private static double[] toFrame(double[] v, double[] ex, double[] ey, double[] ez) {
+		return new double[] {v[0] * ex[0] + v[1] * ex[1] + v[2] * ex[2], v[0] * ey[0] + v[1] * ey[1] + v[2] * ey[2], v[0] * ez[0] + v[1] * ez[1] + v[2] * ez[2]};
+	}
+
+	private static void split(int n, double[][] r, double[] F, double[] tau, double[] nMax, double[][] nrm, double[] grip, double mu, double weight,
+			double lever, double[] wts, double[][] f) {
 		if (n <= 0) {
 			return;
 		}
@@ -42,7 +84,7 @@ public final class CoreForces {
 		double[] c = new double[6];
 		for (int k = 0; k < 6; k++) {
 			double s = k < 3 ? sf : st;
-			c[k] = W[k] * s * s;
+			c[k] = wts[k] * s * s;
 		}
 		double[] b = {F[0], F[1], F[2], tau[0], tau[1], tau[2]};
 		// A_i (6 x 3): identity on the forces, skew(r_i) on the torques

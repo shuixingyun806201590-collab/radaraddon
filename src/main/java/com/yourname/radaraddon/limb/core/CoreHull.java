@@ -84,7 +84,23 @@ public final class CoreHull {
 			if (st[i] == CoreTargets.FOOT_PLANTED) {
 				at = t.anchor[i];
 			} else if (st[i] == CoreTargets.FOOT_READY && t.readyB[i] != null) {
-				if (!landed[i] && Double.isFinite(t.ground[i])) {
+				if (!landed[i] && t.surf != null && t.surf[i] != null) {
+					// LIMB-9: on its surface (a wall, a ceiling): touching within the tolerance of the plane, or (walking) reaching
+					// on to it along its normal while the hip still gets there
+					double[] sp = t.surf[i];
+					double[] fw = s.toWorld(t.readyB[i]);
+					double dist = (fw[0] - sp[0]) * sp[3] + (fw[1] - sp[1]) * sp[4] + (fw[2] - sp[2]) * sp[5] - LimbFootR();
+					double[] gp = {fw[0] - sp[3] * dist, fw[1] - sp[4] * dist, fw[2] - sp[5] * dist};
+					double[] hw = s.toWorld(t.hipB[i]);
+					boolean walking = t.mode == CoreTargets.NORMAL || t.mode == CoreTargets.LIE;
+					boolean down = walking && dist > 0 && Math.sqrt(sq(hw[0] - gp[0]) + sq(hw[1] - gp[1]) + sq(hw[2] - gp[2])) <= t.reach[i];
+					// only on the face it aimed for: near the planned spot (its plane runs on past the face's edge, over the air)
+					boolean onFace = sq(gp[0] - sp[0]) + sq(gp[1] - sp[1]) + sq(gp[2] - sp[2]) <= SURF_SLIP * SURF_SLIP;
+					if ((dist <= t.readyTol[i] || down) && onFace) {
+						landed[i] = true;
+						landAnchor[i] = gp;
+					}
+				} else if (!landed[i] && Double.isFinite(t.ground[i])) {
 					// touches where it reaches its ground: at the place it aimed for, or (late contact: MIT Cheetah, Bledt et
 					// al.) lower, the leg reaching on down while its hip still gets there - stepping down onto ground lower than
 					// planned instead of hanging over it
@@ -119,6 +135,9 @@ public final class CoreHull {
 		if (k == 0 || t.mode == CoreTargets.AIR || t.mode == CoreTargets.PUSH && launched) {
 			clearLast();
 			return 0;
+		}
+		if (t.hN != null && t.mode == CoreTargets.NORMAL) {
+			return stepOn(s, t, k, idx, r, m, mg, out);
 		}
 		// vertical
 		double ay;
@@ -214,6 +233,67 @@ public final class CoreHull {
 			lastF[0] += f[j][0];
 			lastF[1] += f[j][1];
 			lastF[2] += f[j][2];
+			lastTau[0] += r[j][1] * f[j][2] - r[j][2] * f[j][1];
+			lastTau[1] += r[j][2] * f[j][0] - r[j][0] * f[j][2];
+			lastTau[2] += r[j][0] * f[j][1] - r[j][1] * f[j][0];
+		}
+		return k;
+	}
+
+	/**
+	 * LIMB-9: on a wall or a ceiling - the height held along the surface normal {@code t.hN} (spring-damper as the vertical),
+	 * the velocity within the surface, the weight carried as always (world up), the up to the surface's normal; the feet
+	 * pull and shear within their grip (CoreForces).
+	 */
+	/** LIMB-9: a foot lands on its planned face no further than this from the planned spot (blocks). */
+	static final double SURF_SLIP = 0.75;
+
+	private int stepOn(CoreState s, CoreTargets t, int k, int[] idx, double[][] r, double m, double mg, double[][] out) {
+		double[] hn = t.hN;
+		double err = t.hD - (s.p[0] * hn[0] + s.p[1] * hn[1] + s.p[2] * hn[2]);
+		double vn = s.v[0] * hn[0] + s.v[1] * hn[1] + s.v[2] * hn[2];
+		double an = Math.max(-2.0 * G, Math.min(2.0 * G, H_W * H_W * err - 2.0 * H_Z * H_W * vn));
+		double[] e = {t.vT[0] - s.v[0], t.vT[1] - s.v[1], t.vT[2] - s.v[2]};
+		double en = e[0] * hn[0] + e[1] * hn[1] + e[2] * hn[2];
+		double[] at = {V_K * (e[0] - en * hn[0]), V_K * (e[1] - en * hn[1]), V_K * (e[2] - en * hn[2])};
+		double al = Math.sqrt(at[0] * at[0] + at[1] * at[1] + at[2] * at[2]);
+		if (al > V_ACC) {
+			for (int c = 0; c < 3; c++) {
+				at[c] *= V_ACC / al;
+			}
+		}
+		double[] F = {m * (an * hn[0] + at[0]), m * (G + an * hn[1] + at[1]), m * (an * hn[2] + at[2])};
+		double[] u = s.up(), ut = t.upT;
+		double[] ee = {u[1] * ut[2] - u[2] * ut[1], u[2] * ut[0] - u[0] * ut[2], u[0] * ut[1] - u[1] * ut[0]};
+		double wu = s.w[0] * u[0] + s.w[1] * u[1] + s.w[2] * u[2];
+		double[] wt = {s.w[0] - wu * u[0], s.w[1] - wu * u[1], s.w[2] - wu * u[2]};
+		double kp = A_W * A_W, kd = 2.0 * A_Z * A_W, yaw = YAW_K * (t.wyT - wu);
+		double[] alpha = {kp * ee[0] - kd * wt[0] + yaw * u[0], kp * ee[1] - kd * wt[1] + yaw * u[1], kp * ee[2] - kd * wt[2] + yaw * u[2]};
+		double[] tau = CoreState.mul(s.inertia, alpha);
+		int alive = 0;
+		for (int i = 0; i < t.foot.length; i++) {
+			alive += t.foot[i] != CoreTargets.FOOT_LOST ? 1 : 0;
+		}
+		double[] nMax = new double[k], grip = new double[k];
+		double[][] nrm = new double[k][];
+		double lever = 0.0;
+		for (int j = 0; j < k; j++) {
+			int i = idx[j];
+			nMax[j] = PEAK * mg / k * (k > 1 ? 1.5 : 1.0);
+			grip[j] = GRIP * mg / Math.max(1, alive);
+			nrm[j] = t.normal != null && t.normal[i] != null ? t.normal[i] : CoreForces.UP;
+			lever = Math.max(lever, Math.sqrt(r[j][0] * r[j][0] + r[j][1] * r[j][1] + r[j][2] * r[j][2]));
+		}
+		double[][] f = new double[k][3];
+		CoreForces.splitOn(k, r, F, tau, nMax, nrm, grip, CoreForces.MU, mg, Math.max(1.0, lever), hn, f);
+		clearLast();
+		for (int j = 0; j < k; j++) {
+			int i = idx[j];
+			for (int c = 0; c < 3; c++) {
+				out[i][c] = f[j][c];
+				lastFeet[i][c] = f[j][c];
+				lastF[c] += f[j][c];
+			}
 			lastTau[0] += r[j][1] * f[j][2] - r[j][2] * f[j][1];
 			lastTau[1] += r[j][2] * f[j][0] - r[j][0] * f[j][2];
 			lastTau[2] += r[j][0] * f[j][1] - r[j][1] * f[j][0];

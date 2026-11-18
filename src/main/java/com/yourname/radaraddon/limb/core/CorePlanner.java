@@ -116,6 +116,12 @@ public final class CorePlanner {
 	public CorePose[] poses;
 	/** Each leg's stance centre along the walk from its neutral point (blocks): midway between its AEP and PEP. */
 	private final double[] mid;
+	/** LIMB-9: each foot's surface normal planted (world unit) and the one its swing is going to. */
+	private final double[][] nrmA, readyN;
+	/** LIMB-9: a swing with nothing in reach to land on (it hangs, does not land). */
+	private final boolean[] noHold;
+	/** LIMB-9: how far the hull's up is off world up (0: upright, 1: on a wall or under a ceiling; bench / logs). */
+	public double wallW;
 	/** Each leg's half stroke (blocks): from its stance centre to its AEP / PEP. */
 	private final double[] halfRange;
 	/** The tick's time (s), for the stroke limit in #targets. */
@@ -143,6 +149,9 @@ public final class CorePlanner {
 		poses = new CorePose[n];
 		mid = new double[n];
 		halfRange = new double[n];
+		nrmA = new double[n][];
+		readyN = new double[n][];
+		noHold = new boolean[n];
 		double h = 0.0, stand = Double.POSITIVE_INFINITY, rise = Double.POSITIVE_INFINITY;
 		for (CoreLeg l : legs) {
 			double[] nb = l.neutral();
@@ -288,6 +297,8 @@ public final class CorePlanner {
 			}
 			double[] w = s.toWorld(home(i));
 			anchor[i] = snap(w[0], w[2], g, legs[i].footR);
+			nrmA[i] = CoreForces.UP.clone();
+			noHold[i] = false;
 			mode[i] = CoreTargets.FOOT_PLANTED;
 		}
 	}
@@ -320,6 +331,7 @@ public final class CorePlanner {
 	public CoreTargets tick(double now, CoreState s, CoreCommand c, CoreGround g, CoreHull hull) {
 		tickNow = now;
 		double dt = Double.isFinite(last) ? Math.max(0.0, Math.min(0.25, now - last)) : DT;
+		tickDt = dt;
 		last = now;
 		if (c.dir != null && (Math.abs(c.dir[0] - dirB[0]) > 1.0e-6 || Math.abs(c.dir[2] - dirB[2]) > 1.0e-6)) {
 			setDirection(s.comB, c.dir);
@@ -332,6 +344,7 @@ public final class CorePlanner {
 				double[] at = hull.landedAt(i);
 				if (at != null) {
 					anchor[i] = at;
+					nrmA[i] = readyN[i] != null && jump == JUMP_NONE ? readyN[i].clone() : CoreForces.UP.clone();
 					mode[i] = CoreTargets.FOOT_PLANTED;
 					pending[i] = false;
 				}
@@ -478,8 +491,8 @@ public final class CorePlanner {
 			// its swing ended is late, and the lift waits for it (Walknet's first rule: no lift until the neighbours stand)
 			int hold = 0, others = 0;
 			for (int j = 0; j < n; j++) {
-				if (group[j] == gi || mode[j] == CoreTargets.FOOT_LOST) {
-					continue;
+				if (group[j] == gi || mode[j] == CoreTargets.FOOT_LOST || mode[j] == CoreTargets.FOOT_READY && noHold[j]) {
+					continue;   // lost, or with nothing to land on: not waited for
 				}
 				others++;
 				boolean down = mode[j] == CoreTargets.FOOT_PLANTED && !(pending[j] && t0[j] <= tc)
@@ -497,9 +510,24 @@ public final class CorePlanner {
 				owed[gi] = false;
 			}
 			lastCross[gi] = tc;
+			// LIMB-9: on a wall / ceiling / round a ledge the feet hold the weight by their grip alone - one foot of the group
+			// steps at its turn (a wave gait, as climbing robots walk), the group's feet in turn (the one longest since its last
+			// lift); the stroke and reach limits slow the hull to match
+			boolean climbing = lgF != null || surfN[1] < 0.9;
+			int only = -1;
+			if (climbing) {
+				double oldest = Double.POSITIVE_INFINITY;
+				for (int i = 0; i < n; i++) {
+					boolean free = mode[i] == CoreTargets.FOOT_PLANTED && !pending[i] || mode[i] == CoreTargets.FOOT_READY;
+					if (group[i] == gi && free && t0[i] < oldest) {
+						oldest = t0[i];
+						only = i;
+					}
+				}
+			}
 			for (int i = 0; i < n; i++) {
 				boolean free = mode[i] == CoreTargets.FOOT_PLANTED && !pending[i] || mode[i] == CoreTargets.FOOT_READY;
-				if (group[i] == gi && free && (moving || urgent == gi || offNeutral(i, s) > 0.15)) {
+				if (group[i] == gi && free && (moving || urgent == gi || offNeutral(i, s) > 0.15) && (!climbing || i == only)) {
 					lift(i, now, tc, s, sw, moving ? ts : 0.0, g);
 				}
 			}
@@ -537,9 +565,10 @@ public final class CorePlanner {
 	/** Foot {@code i}'s landing {@code tr} seconds from now, and what the physics reaches for when its swing is up. */
 	private void aim(int i, CoreState s, double tr, double ts, CoreGround g) {
 		to[i] = landing(i, s, tr, ts, g);
-		lift[i] = liftFor(i, from[i], to[i], g);
+		boolean flat = readyN[i] != null && readyN[i][1] > 0.9 && (nrmA[i] == null || nrmA[i][1] > 0.9);
+		lift[i] = flat ? liftFor(i, from[i], to[i], g) : LIFT_MIN + 0.3;   // LIMB-9: off the ground, lifted off its surface
 		readyB[i] = toB[i].clone();
-		ground[i] = to[i][1] - legs[i].footR;
+		ground[i] = noHold[i] ? Double.NaN : to[i][1] - legs[i].footR;
 		readyTol[i] = TOUCH_TOL;
 	}
 
@@ -552,69 +581,156 @@ public final class CorePlanner {
 	/** Where foot {@code i} lands, {@code tr} seconds from now, for a stance {@code ts} long (world). */
 	double[] landing(int i, CoreState s, double tr, double ts, CoreGround g) {
 		CoreLeg l = legs[i];
-		double[] dw = s.dirToWorld(dirB);
-		double dl = Math.hypot(dw[0], dw[2]);
-		double vtx = dl > 0 ? dw[0] / dl * vCmd : 0.0, vtz = dl > 0 ? dw[2] / dl * vCmd : 0.0;
-		double wy = -wCmd;
-		double px = s.p[0] + 0.5 * (s.v[0] + vtx) * tr, pz = s.p[2] + 0.5 * (s.v[2] + vtz) * tr;
-		double[] nb = home(i);
-		double[] r = s.dirToWorld(new double[] {nb[0] - s.comB[0], 0.0, nb[2] - s.comB[2]});
-		double ang = s.w[1] * tr, ca = Math.cos(ang), sa = Math.sin(ang);
-		double rx = r[0] * ca + r[2] * sa, rz = -r[0] * sa + r[2] * ca;
-		double nx = px + rx, nz = pz + rz;
-		double kr = K_RAIBERT * Math.sqrt(h0 / CoreHull.G);
-		double tx = nx + vtx * ts * 0.5 + kr * (s.v[0] - vtx) + wy * rz * ts * 0.5;
-		double tz = nz + vtz * ts * 0.5 + kr * (s.v[2] - vtz) - wy * rx * ts * 0.5;
-		// pull in toward the neutral point until the leg reaches it clear of the hull and its neighbours
+		// the hull at touchdown (LIMB-9: in 3D - on a wall too): on by the mean of its velocity and the commanded one, turned
+		// by its angular velocity
+		double[] dwv = s.dirToWorld(dirB);
 		CoreState at = s.copy();
-		at.p[0] = px;
-		at.p[2] = pz;
-		// no further from the neutral point than half a stride along the walk (a neighbour's foot is a stride's gap away) and
-		// a block across
-		{
-			double[] tb = at.toBody(new double[] {tx, 0.0, tz}), nbb = home(i);
-			double dx = tb[0] - nbb[0], dz = tb[2] - nbb[2];
-			double al = dx * dirB[0] + dz * dirB[2], lt = -dx * dirB[2] + dz * dirB[0];
-			double half = 0.5 * 0.85 * strideMax;
-			al = Math.max(-half, Math.min(half, al));
-			lt = Math.max(-1.0, Math.min(1.0, lt));
-			double[] cw = at.toWorld(new double[] {nbb[0] + dirB[0] * al - dirB[2] * lt, nbb[1], nbb[2] + dirB[2] * al + dirB[0] * lt});
-			tx = cw[0];
-			tz = cw[2];
+		for (int c = 0; c < 3; c++) {
+			at.p[c] += 0.5 * (s.v[c] + dwv[c] * vCmd) * tr;
 		}
+		double[] dq = {0.0, s.w[0] * tr * 0.5, s.w[1] * tr * 0.5, s.w[2] * tr * 0.5};
+		double[] qd = CraneRigMath.mul(dq, s.q);
+		at.q = CraneRigMath.normalize(new double[] {s.q[0] + qd[0], s.q[1] + qd[1], s.q[2] + qd[2], s.q[3] + qd[3]});
+		// Raibert in the body frame: half the stance's travel, the velocity error (capture point gain), the turn
+		double[] vb = CraneRigMath.unrotate(s.q, s.v[0], s.v[1], s.v[2]);
+		double[] lat = {-dirB[2], 0.0, dirB[0]};
+		double vAl = vb[0] * dirB[0] + vb[2] * dirB[2], vLat = vb[0] * lat[0] + vb[2] * lat[2];
+		double kr = K_RAIBERT * Math.sqrt(h0 / CoreHull.G), wy = -wCmd;
+		double[] nb = home(i);
+		double rx = nb[0] - s.comB[0], rz = nb[2] - s.comB[2];
+		double al = vCmd * ts * 0.5 + kr * (vAl - vCmd), lt = kr * vLat;
+		double[] tb = {nb[0] + dirB[0] * al + lat[0] * lt + wy * rz * ts * 0.5, nb[1], nb[2] + dirB[2] * al + lat[2] * lt - wy * rx * ts * 0.5};
 		// the foothold (ANYmal's online foothold choice, simplified): the Raibert point first, then candidates on rings around
-		// it nearest first, each kept inside the leg's stroke; the first clear of the hull, the ground and the neighbours at
-		// touchdown, mid-stance and the stance's end. None clear: the stance centre.
+		// it nearest first, each kept inside the leg's stroke and laid on the surface found by LIMB-9's rays; the first clear of
+		// the hull, the ground and the neighbours at touchdown, mid-stance and the stance's end. None clear: the stance centre.
 		double[] best = null;
 		java.util.Set<Long> seen = new java.util.HashSet<>();
 		for (int ring = -1; ring < RINGS.length && best == null; ring++) {
 			for (int w = 0; w < (ring < 0 ? 1 : 8) && best == null; w++) {
 				double cang = w * Math.PI / 4.0, rr = ring < 0 ? 0.0 : RINGS[ring];
-				double[] cw = clampStroke(i, at, tx + rr * Math.cos(cang), tz + rr * Math.sin(cang));
-				double[] c = snap(cw[0], cw[1], g, l.footR);
-				if (!seen.add(Math.round(c[0] * 20.0) * 1_000_003L + Math.round(c[2] * 20.0)) || !clearLanding(i, at, c, g, Math.abs(vCmd) * ts)) {
+				double ca = rr * Math.cos(cang), cl = rr * Math.sin(cang);
+				double[] cb = clampStroke(i, new double[] {tb[0] + dirB[0] * ca + lat[0] * cl, tb[1], tb[2] + dirB[2] * ca + lat[2] * cl});
+				double[] c = foothold(i, at, at.toWorld(cb), g);
+				if (c == null || !seen.add(Math.round(c[0] * 20.0) * 1_000_003L + Math.round(c[1] * 20.0) * 7919L + Math.round(c[2] * 20.0))
+						|| !clearLanding(i, at, c, g, Math.abs(vCmd) * ts)) {
 					continue;
 				}
 				best = c;
 			}
 		}
 		if (best == null) {
-			best = snap(nx, nz, g, l.footR);
+			best = foothold(i, at, at.toWorld(nb), g);
 		}
-		toB[i] = at.toBody(best);
-		return best;
+		noHold[i] = best == null;
+		if (best == null) {
+			// nothing in reach to stand on (over a drop, past a wall's edge): the foot hangs at its stance centre and does not
+			// land - no foot on the air - and steps again at its group's next turn
+			double[] w0 = at.toWorld(nb);
+			best = new double[] {w0[0], w0[1], w0[2], Double.NaN, Double.NaN, Double.NaN};
+		}
+		readyN[i] = noHold[i] ? null : new double[] {best[3], best[4], best[5]};
+		double[] foot = {best[0], best[1], best[2]};
+		toB[i] = at.toBody(foot);
+		return foot;
 	}
 
-	/** World (x, z) moved into leg {@code i}'s stroke: within half a stride of its stance centre along the walk, a block across. */
-	private double[] clampStroke(int i, CoreState at, double x, double z) {
-		double[] tb = at.toBody(new double[] {x, 0.0, z}), nbb = home(i);
+	/** LIMB-9: a step this high or lower is stepped onto (its top), a taller one climbed (its face), when the hull stands up. */
+	public static final double STEP_MAX = 2.5;
+
+	/**
+	 * LIMB-9 (the procedural spider's rays): where foot {@code i} goes for target {@code tw} (world) with the hull at
+	 * {@code at}: down the body from the hip's height over the target (the ground, a step's top); that inside a block (a wall
+	 * in the way): from the hip to the target (floor to wall); nothing below: back along the walk from below it (round an edge: wall top to plateau, wall to
+	 * ceiling). A top face - or the side of a low step under an upright hull - is stood on as the ground column (its edges
+	 * kept off, LIMB-7a); any other face is gripped where hit. {foot centre x, y, z, normal x, y, z}; null: nothing in reach.
+	 */
+	double[] foothold(int i, CoreState at, double[] tw, CoreGround g) {
+		CoreLeg l = legs[i];
+		boolean onWall = lgF != null || surfN[1] < 0.9;
+		// on the ground "down" is the world's (the column under the target, as before LIMB-9); on a wall the body's
+		double[] h = at.toWorld(l.hip), up = onWall ? at.up() : CoreForces.UP;
+		java.util.List<double[]> hits = new java.util.ArrayList<>(8);
+		// down from the hip's height over the target: the ground (a step's top) under it
+		double hh = (h[0] - tw[0]) * up[0] + (h[1] - tw[1]) * up[1] + (h[2] - tw[2]) * up[2];
+		double[] o = {tw[0] + up[0] * hh, tw[1] + up[1] * hh, tw[2] + up[2] * hh};
+		double[] hit = g.cast(o, new double[] {-up[0], -up[1], -up[2]}, hh + l.reachMax + 1.0);
+		if (hit != null && hit[6] <= 0.0) {
+			// that is inside a block (a wall in the way): from the hip to the target, the wall's face
+			double[] d = {tw[0] - h[0], tw[1] - h[1], tw[2] - h[2]};
+			double len = Math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+			hit = len > 1.0e-6 ? g.cast(h, new double[] {d[0] / len, d[1] / len, d[2] / len}, len + l.footR + 0.5) : null;
+		}
+		if (hit != null) {
+			hits.add(hit);
+		}
+		if (hit == null) {
+			// nothing below: back along the walk from below the target (round an edge: wall top to plateau, wall to ceiling)
+			double[] wd = at.dirToWorld(dirB);
+			double wl = Math.sqrt(wd[0] * wd[0] + wd[1] * wd[1] + wd[2] * wd[2]);
+			double sg = vCmd < 0 ? -1.0 : 1.0;
+			double[] ob = {tw[0] - up[0] * 0.5 * l.standH, tw[1] - up[1] * 0.5 * l.standH, tw[2] - up[2] * 0.5 * l.standH};
+			double[] hb = g.cast(ob, new double[] {-sg * wd[0] / wl, -sg * wd[1] / wl, -sg * wd[2] / wl}, l.reachMax);
+			if (hb != null) {
+				hits.add(hb);
+			}
+		}
+		if (onWall) {
+			// on a wall / round a ledge: also the nearest face to the target along each axis (the procedural spider's fan)
+			for (int ax = 0; ax < 6; ax++) {
+				double[] dir = new double[3];
+				dir[ax >> 1] = (ax & 1) == 0 ? 1.0 : -1.0;
+				double[] ha = g.cast(tw, dir, l.reachMax);
+				if (ha != null && ha[6] > 0.0) {
+					hits.add(ha);
+				}
+			}
+		}
+		// the one the leg reaches at touchdown nearest the target, else the nearest the target
+		double[] best = null, bestAny = null;
+		double bd = Double.POSITIVE_INFINITY, ba = Double.POSITIVE_INFINITY, keep = REACH_KEEP * l.reachMax;
+		for (double[] hc : hits) {
+			double[] c = place(l, hc, up, g);
+			double dt2 = sq3(c[0] - tw[0], c[1] - tw[1], c[2] - tw[2]);
+			if (dt2 < ba) {
+				ba = dt2;
+				bestAny = c;
+			}
+			if (sq3(c[0] - h[0], c[1] - h[1], c[2] - h[2]) <= keep * keep && dt2 < bd) {
+				bd = dt2;
+				best = c;
+			}
+		}
+		// on a wall / round a ledge a foothold out of reach is none (the foot would hold nothing there): it hangs instead
+		return best != null ? best : onWall ? null : bestAny;
+	}
+
+	/** A ray's hit as a foothold: a top face - or the side of a low step under an upright hull - stood on as the ground column (its edges kept off, LIMB-7a); any other face gripped where hit. */
+	private double[] place(CoreLeg l, double[] hit, double[] up, CoreGround g) {
+		double nx = hit[3], ny = hit[4], nz = hit[5];
+		int cx = (int) Math.floor(hit[0] - nx * 0.5), cz = (int) Math.floor(hit[2] - nz * 0.5);
+		double colTop = g.top(cx, cz);
+		boolean top = ny > 0.9 && Math.abs(colTop - hit[1]) < 0.01;
+		boolean lowStep = Math.abs(ny) < 0.1 && up[1] > 0.8 && Double.isFinite(colTop) && colTop - hit[1] <= STEP_MAX;
+		if (top || lowStep) {
+			double[] c = snap(hit[0] - nx * 0.5, hit[2] - nz * 0.5, g, l.footR);
+			return new double[] {c[0], c[1], c[2], 0.0, 1.0, 0.0};
+		}
+		return new double[] {hit[0] + nx * l.footR, hit[1] + ny * l.footR, hit[2] + nz * l.footR, nx, ny, nz};
+	}
+
+	private static double sq3(double x, double y, double z) {
+		return x * x + y * y + z * z;
+	}
+
+	/** Body point {@code tb} moved into leg {@code i}'s stroke: within half a stride of its stance centre along the walk, a block across. */
+	private double[] clampStroke(int i, double[] tb) {
+		double[] nbb = home(i);
 		double dx = tb[0] - nbb[0], dz = tb[2] - nbb[2];
 		double al = dx * dirB[0] + dz * dirB[2], lt = -dx * dirB[2] + dz * dirB[0];
 		double half = 0.5 * 0.85 * strideMax;
 		al = Math.max(-half, Math.min(half, al));
 		lt = Math.max(-1.0, Math.min(1.0, lt));
-		double[] cw = at.toWorld(new double[] {nbb[0] + dirB[0] * al - dirB[2] * lt, nbb[1], nbb[2] + dirB[2] * al + dirB[0] * lt});
-		return new double[] {cw[0], cw[2]};
+		return new double[] {nbb[0] + dirB[0] * al - dirB[2] * lt, nbb[1], nbb[2] + dirB[2] * al + dirB[0] * lt};
 	}
 
 	private boolean clearLanding(int i, CoreState at, double[] c, CoreGround g, double travel) {
@@ -1001,18 +1117,7 @@ public final class CorePlanner {
 				double[] fbb = s.toBody(anchor[i]), hm = home(i);
 				double along = (fbb[0] - hm[0]) * dirB[0] + (fbb[2] - hm[2]) * dirB[2];
 				double left = halfRange[i] + sign * along + STROKE_SLACK;
-				double until;
-				if (pending[i]) {
-					until = t0[i] - tickNow;
-				} else if (owed[group[i]]) {
-					until = DT;
-				} else if (Double.isFinite(period)) {
-					double off = 0.5 * group[i];
-					until = (off - phase - Math.floor(off - phase)) * period;
-				} else {
-					until = Double.POSITIVE_INFINITY;
-				}
-				cap = Math.min(cap, Math.max(0.0, left) / Math.max(DT, until));
+				cap = Math.min(cap, Math.max(0.0, left) / Math.max(DT, untilLift(i)));
 			}
 			vt = sign * cap;
 		}
@@ -1038,7 +1143,392 @@ public final class CorePlanner {
 			readyAt[i] = step ? t1[i] : Double.POSITIVE_INFINITY;
 		}
 		double landMin = c0 + h0 - 1.5 * crouchDepth;
-		return new CoreTargets(m, yRef, up, vT, -wCmd + K_HEAD * headErr, vTakeoff, landMin, foot, anc, hips, reach, ready, gr, tol, liftAt, readyAt);
+		// LIMB-9 (U13): on a wall / ceiling, or going round a corner onto one, the hull keeps to that surface (#surface): its
+		// up, its height along the up, its velocity within it; no lean and no heading hold there
+		double[] hN = null;
+		double hD = 0.0;
+		wallW = 0.0;
+		if (jump == JUMP_NONE && !lying) {
+			double[] fw = s.dirToWorld(dirB);
+			double sg = vCmd < 0 ? -1.0 : 1.0;
+			double[] sf = surface(s, g, new double[] {fw[0] * sg, fw[1] * sg, fw[2] * sg});
+			if (sf != null) {
+				up = new double[] {sf[0], sf[1], sf[2]};
+				hN = up;
+				hD = sf[3];
+				wallW = Math.max(0.0, Math.min(1.0, 1.0 - up[1]));
+				// the heading held within the surface (as on the ground): a reference walk direction in it, turned by the
+				// command about its up, carried round a corner by projecting it onto the new surface each tick
+				double[] fd = s.dirToWorld(dirB);
+				double fdn = dot(fd, up);
+				fd = new double[] {fd[0] - fdn * up[0], fd[1] - fdn * up[1], fd[2] - fdn * up[2]};
+				double fdl = Math.sqrt(dot(fd, fd));
+				double he = 0.0;
+				if (fdl > 1.0e-6) {
+					for (int c = 0; c < 3; c++) {
+						fd[c] /= fdl;
+					}
+					if (surfHead != null) {
+						double ang = -wCmd * tickDt, ca = Math.cos(ang), sa = Math.sin(ang);
+						double[] kx = cross(up, surfHead);
+						double kd = dot(up, surfHead);
+						double[] r = new double[3];
+						for (int c = 0; c < 3; c++) {
+							r[c] = surfHead[c] * ca + kx[c] * sa + up[c] * kd * (1.0 - ca);
+						}
+						double rn = dot(r, up);
+						r = new double[] {r[0] - rn * up[0], r[1] - rn * up[1], r[2] - rn * up[2]};
+						double rl = Math.sqrt(dot(r, r));
+						surfHead = rl > 1.0e-6 ? new double[] {r[0] / rl, r[1] / rl, r[2] / rl} : null;
+					}
+					if (surfHead == null) {
+						surfHead = fd.clone();
+					}
+					he = Math.atan2(dot(cross(fd, surfHead), up), dot(fd, surfHead));
+					if (Math.abs(he) > 0.5) {
+						surfHead = fd.clone();   // knocked far round: hold the new heading
+						he = 0.0;
+					}
+				}
+				headErr = he;
+				headRef = Double.NaN;
+				double fn = fw[0] * up[0] + fw[1] * up[1] + fw[2] * up[2];
+				double[] ft = {fw[0] - fn * up[0], fw[1] - fn * up[1], fw[2] - fn * up[2]};
+				double fl = Math.sqrt(ft[0] * ft[0] + ft[1] * ft[1] + ft[2] * ft[2]);
+				vT = fl > 1.0e-6 ? new double[] {ft[0] / fl * vt, ft[1] / fl * vt, ft[2] / fl * vt} : new double[3];
+				// the reach limit (as the stroke limit, for a hull turning round a ledge or moving off its feet across the
+				// walk): no planted foot is left past its reach before its lift
+				double vs = Math.sqrt(dot(vT, vT));
+				if (vs > 1.0e-6) {
+					double kcap = 1.0;
+					for (int i = 0; i < n; i++) {
+						if (mode[i] != CoreTargets.FOOT_PLANTED || anchor[i] == null) {
+							continue;
+						}
+						double[] hw = s.toWorld(legs[i].hip);
+						double[] d = {hw[0] - anchor[i][0], hw[1] - anchor[i][1], hw[2] - anchor[i][2]};
+						double dd = Math.sqrt(dot(d, d));
+						double away = dd > 1.0e-6 ? dot(d, vT) / (dd * vs) : 0.0;
+						if (away <= 0.0 || dd > legs[i].reachMax) {   // a foot out of reach already holds nothing: it steps anew
+							continue;
+						}
+						double left = REACH_KEEP * legs[i].reachMax - dd;
+						kcap = Math.min(kcap, Math.max(0.0, left) / (away * vs * Math.max(DT, untilLift(i))));
+					}
+					for (int c = 0; c < 3; c++) {
+						vT[c] *= kcap;
+					}
+				}
+			}
+		} else {
+			lgF = null;
+		}
+		if (hN == null) {
+			surfHead = null;
+		}
+		CoreTargets out = new CoreTargets(m, yRef, up, vT, -wCmd + K_HEAD * headErr, vTakeoff, landMin, foot, anc, hips, reach, ready, gr, tol, liftAt, readyAt);
+		out.normal = new double[n][];
+		out.surf = new double[n][];
+		for (int i = 0; i < n; i++) {
+			out.normal[i] = nrmA[i] == null ? null : nrmA[i].clone();
+			boolean walkStep = jump == JUMP_NONE && readyN[i] != null && readyN[i][1] <= 0.9 && to[i] != null
+					&& (mode[i] == CoreTargets.FOOT_SWING || mode[i] == CoreTargets.FOOT_READY || mode[i] == CoreTargets.FOOT_PLANTED && pending[i]);
+			if (walkStep) {
+				double fr = legs[i].footR;
+				double[] nn = readyN[i];
+				out.surf[i] = new double[] {to[i][0] - nn[0] * fr, to[i][1] - nn[1] * fr, to[i][2] - nn[2] * fr, nn[0], nn[1], nn[2]};
+			}
+		}
+		out.hN = hN;
+		out.hD = hD;
+		return out;
+	}
+
+	/** How long until planted foot {@code i} lifts (s; +inf: the gait clock stopped). */
+	private double untilLift(int i) {
+		if (pending[i]) {
+			return t0[i] - tickNow;
+		} else if (owed[group[i]]) {
+			return DT;
+		} else if (Double.isFinite(period)) {
+			double off = 0.5 * group[i];
+			return (off - phase - Math.floor(off - phase)) * period;
+		}
+		return Double.POSITIVE_INFINITY;
+	}
+
+	// ---- LIMB-9: surfaces and ledges ---------------------------------------------------------------------------------
+
+	/** LIMB-9: the surface the hull walks on - its normal (world up: the ground, as before) and offset (normal · x on it). */
+	private double[] surfN = CoreForces.UP.clone();
+	private double surfC;
+	/**
+	 * LIMB-9: the ledge being gone round (null: none) - a floor (normal, offset), a face across it (normal, offset; block
+	 * faces: at right angles) standing {@link #lgH} over the floor with a top beyond (the floor's normal), the rolling
+	 * radius of the closing.
+	 */
+	private double[] lgF, lgT;
+	private double lgCF, lgCT, lgH, lgR;
+	/** LIMB-9: the walk direction held on a wall / ceiling (world unit, in the surface; null: on the ground), the tick's length (s). */
+	private double[] surfHead;
+	private double tickDt = DT;
+	/** LIMB-9: the hull's up from the ledge's floor normal (rad; NaN: no ledge; bench / logs). */
+	public double cornerTh = Double.NaN;
+	/** A face further than this over its floor counts as endless (blocks). */
+	static final double LEDGE_MAX = 48.0;
+
+	/** The surface's normal the hull walks on (world; up: the ground). */
+	public double[] surfaceNormal() {
+		return surfN.clone();
+	}
+
+	/**
+	 * LIMB-9 (U13): the hull's up and its height along it {up x, y, z, height} on a wall or ceiling or round a ledge; null on
+	 * the ground (#targets as before). The reference surface is the offset by h0 of the terrain closed by a ball of radius
+	 * R (morphological closing: concave corners filled with a fillet of radius R, convex ones kept): the centre of mass keeps
+	 * h0 from it, R - h0 from the nearest centre of a ball of radius R clear of the blocks, its up toward that centre - on the
+	 * flat h0 over it, round a concave corner on an arc R - h0 from the fillet's centre (the hull's nose clears the wall, its
+	 * tail the floor: #filletRadius), round a convex one on an arc h0 from the edge, one continuous path over a ledge as low
+	 * as the walker is long. A ledge starts at a face across the walk taller than {@link #STEP_MAX} (floor to wall, wall to
+	 * ceiling) or where the surface ends ahead (wall top: its face the surface, its floor the plateau beyond). {@code fw}:
+	 * the walk direction (world unit).
+	 */
+	private double[] surface(CoreState s, CoreGround g, double[] fw) {
+		double[] p = s.p;
+		double sc = 0.0, ground = 0.0;
+		int ks = 0, kp = 0;
+		for (int i = 0; i < n; i++) {
+			if (mode[i] != CoreTargets.FOOT_PLANTED || nrmA[i] == null || anchor[i] == null) {
+				continue;
+			}
+			double fr = legs[i].footR;
+			ground += anchor[i][1] - fr;
+			kp++;
+			if (dot(nrmA[i], surfN) > 0.9) {
+				sc += dot(anchor[i], surfN) - fr;
+				ks++;
+			}
+		}
+		boolean onGround = surfN[1] > 0.9;
+		if (lgF == null && !onGround) {
+			if (ks > 0) {
+				surfC = sc / ks;
+			} else if (kp > 0) {
+				surfN = CoreForces.UP.clone();   // no foot on it any more (fallen off): the ground
+				onGround = true;
+			}
+		}
+		if (lgF == null) {
+			double fn = dot(fw, surfN);
+			double[] f = {fw[0] - fn * surfN[0], fw[1] - fn * surfN[1], fw[2] - fn * surfN[2]};
+			double fl = Math.sqrt(dot(f, f));
+			if (fl > 0.3 && Math.abs(vCmd) > 0.05) {
+				for (int c = 0; c < 3; c++) {
+					f[c] /= fl;
+				}
+				double r = filletRadius(s.comB);
+				double cFrom = onGround ? (kp > 0 ? ground / kp : p[1] - h0) : surfC;
+				// a face across the walk - from the centre of mass, and low over the surface: floor to wall, wall to ceiling
+				for (int ray = 0; ray < 2 && lgF == null; ray++) {
+					double lift = ray == 0 ? 0.0 : -(h0 - 0.5);
+					double[] o = {p[0] + surfN[0] * lift, p[1] + surfN[1] * lift, p[2] + surfN[2] * lift};
+					double[] hit = g.cast(o, f, r + 1.0);
+					if (hit == null || hit[6] <= 0.0) {
+						continue;
+					}
+					double[] nh = {hit[3], hit[4], hit[5]};
+					if (Math.abs(dot(nh, surfN)) > 0.1 || dot(nh, f) > -0.5) {
+						continue;
+					}
+					double[] fh = faceHeight(g, hit, nh, surfN);
+					if (fh[0] <= STEP_MAX) {
+						continue;   // a step (a stair's riser): walked up as on the ground
+					}
+					ledge(surfN, cFrom, nh, dot(nh, hit), fh[1] - cFrom, r);
+				}
+				// the surface ends a block ahead (a wall's top): its face the surface, its floor the face beyond, far below
+				if (lgF == null && !onGround) {
+					double[] a = {p[0] + f[0], p[1] + f[1], p[2] + f[2]};
+					if (g.cast(a, neg(surfN), h0 + 1.5) == null) {
+						double[] b = {a[0] - surfN[0] * (h0 + 0.5), a[1] - surfN[1] * (h0 + 0.5), a[2] - surfN[2] * (h0 + 0.5)};
+						double[] hit = g.cast(b, neg(f), 4.0);
+						if (hit != null && hit[6] > 0.0) {
+							double[] nh = {hit[3], hit[4], hit[5]};
+							if (Math.abs(dot(nh, surfN)) < 0.1 && dot(nh, f) > 0.3) {
+								double deep = 2.0 * r + 4.0;
+								ledge(nh, dot(nh, hit) - deep, surfN.clone(), surfC, deep, r);
+							}
+						}
+					}
+				}
+			}
+		}
+		if (lgF != null) {
+			double u = dot(lgT, p) - lgCT, v = dot(lgF, p) - lgCF;
+			double[] c = nearestFree(u, v, lgH, lgR);
+			double du = c[0] - u, dv = c[1] - v, dl = Math.hypot(du, dv);
+			double[] up = new double[3];
+			for (int k = 0; k < 3; k++) {
+				up[k] = dl > 1.0e-6 ? (lgT[k] * du + lgF[k] * dv) / dl : lgF[k];
+			}
+			double hD = dot(up, p) + dl - (lgR - h0);
+			cornerTh = Math.acos(Math.max(-1.0, Math.min(1.0, dot(up, lgF))));
+			int region = (int) c[2];
+			double[] nN = null;
+			double nC = 0.0;
+			if (region == FREE_TOP && u < -0.5) {
+				nN = lgF;
+				nC = lgCF + lgH;   // over the edge: on the top
+			} else if (region == FREE_FACE && lgH - v > lgR + 2.0) {
+				nN = lgT;
+				nC = lgCT;   // up the face, its top far off: on it
+			} else if (region == FREE_FLOOR && u > lgR + 1.5 || region == FREE_IN) {
+				nN = lgF;
+				nC = lgCF;   // backed away from it, or off it altogether
+			}
+			if (nN != null) {
+				surfN = nN.clone();
+				surfC = nC;
+				lgF = null;
+				cornerTh = Double.NaN;
+				if (surfN[1] > 0.9) {
+					return null;
+				}
+				return new double[] {surfN[0], surfN[1], surfN[2], surfC + h0};
+			}
+			return new double[] {up[0], up[1], up[2], hD};
+		}
+		if (surfN[1] > 0.9) {
+			return null;
+		}
+		return new double[] {surfN[0], surfN[1], surfN[2], surfC + h0};
+	}
+
+	private void ledge(double[] nF, double cF, double[] nT, double cT, double hgt, double r) {
+		lgF = nF.clone();
+		lgCF = cF;
+		lgT = nT.clone();
+		lgCT = cT;
+		lgH = hgt;
+		lgR = r;
+	}
+
+	/** Which part of the free ball centres' boundary the nearest one is on (#nearestFree). */
+	static final int FREE_IN = 0, FREE_FLOOR = 1, FREE_CORNER = 2, FREE_FACE = 3, FREE_EDGE = 4, FREE_TOP = 5;
+
+	/**
+	 * In a ledge's section - u out from its face, v up from its floor, the block {u ≤ 0, v ≤ h} on the floor {v ≤ 0} - the
+	 * nearest point to (u, v) at least {@code r} from both (a ball of radius r there is clear): {cu, cv, part}. Pure.
+	 */
+	static double[] nearestFree(double u, double v, double h, double r) {
+		if (free(u, v, h, r)) {
+			return new double[] {u, v, FREE_IN};
+		}
+		double[][] cand = new double[6][];
+		cand[0] = new double[] {u, r, FREE_FLOOR};
+		cand[1] = new double[] {r, Math.max(r, Math.min(h, v)), FREE_FACE};
+		double phi = Math.atan2(v - h, u);
+		phi = Math.max(0.0, Math.min(0.5 * Math.PI, phi));
+		cand[2] = new double[] {r * Math.cos(phi), h + r * Math.sin(phi), FREE_EDGE};
+		cand[3] = new double[] {Math.min(u, 0.0), h + r, FREE_TOP};
+		cand[4] = new double[] {r, r, FREE_CORNER};
+		cand[5] = h < r ? new double[] {Math.sqrt(Math.max(0.0, r * r - (r - h) * (r - h))), r, FREE_CORNER} : null;
+		double[] best = null;
+		double bd = Double.POSITIVE_INFINITY;
+		for (double[] c : cand) {
+			if (c == null || !free(c[0], c[1], h, r)) {
+				continue;
+			}
+			double d = Math.hypot(c[0] - u, c[1] - v);
+			if (d < bd) {
+				bd = d;
+				best = c;
+			}
+		}
+		return best != null ? best : new double[] {r, h + r, FREE_TOP};
+	}
+
+	/** Whether (u, v) of a ledge's section is at least r from its floor and its block. */
+	static boolean free(double u, double v, double h, double r) {
+		double tol = 1.0e-7;
+		if (v < r - tol) {
+			return false;
+		}
+		double d2;
+		if (u <= 0.0) {
+			return v - h >= r - tol;
+		} else if (v <= h) {
+			return u >= r - tol;
+		} else {
+			d2 = u * u + (v - h) * (v - h);
+			return d2 >= (r - tol) * (r - tol);
+		}
+	}
+
+	/**
+	 * The face hit at {@code hit} (normal {@code nh}) across a surface of normal {@code nF}: {its exposed height - from the
+	 * surface in front of it up to its top -, its top's offset along nF}; a face more than {@link #LEDGE_MAX} tall: endless.
+	 */
+	private static double[] faceHeight(CoreGround g, double[] hit, double[] nh, double[] nF) {
+		double cx = hit[0] - nh[0] * 0.5, cy = hit[1] - nh[1] * 0.5, cz = hit[2] - nh[2] * 0.5;
+		double fx = hit[0] + nh[0] * 0.5, fy = hit[1] + nh[1] * 0.5, fz = hit[2] + nh[2] * 0.5;
+		double base = Math.floor(cx * nF[0] + cy * nF[1] + cz * nF[2]);
+		double top = Double.POSITIVE_INFINITY, front = Double.NEGATIVE_INFINITY;
+		for (int k = 1; k <= LEDGE_MAX; k++) {
+			if (!g.solid((int) Math.floor(cx + nF[0] * k), (int) Math.floor(cy + nF[1] * k), (int) Math.floor(cz + nF[2] * k))) {
+				top = base + k;
+				break;
+			}
+		}
+		for (int k = 1; k <= LEDGE_MAX; k++) {
+			if (g.solid((int) Math.floor(fx - nF[0] * k), (int) Math.floor(fy - nF[1] * k), (int) Math.floor(fz - nF[2] * k))) {
+				front = base + 1 - k;
+				break;
+			}
+		}
+		if (!Double.isFinite(top)) {
+			return new double[] {1.0e9, 1.0e9};
+		}
+		return new double[] {Double.isFinite(front) ? top - front : 1.0e9, top};
+	}
+
+	/** Clearance kept round a concave corner between the hull and either surface (blocks). */
+	public static final double CORNER_GAP = 0.5;
+
+	/**
+	 * The concave corner's fillet radius R: the hull - reaching {@code a} from the centre of mass along the walk (its boxes,
+	 * else the hips) and {@code b} below it - turned by θ with its centre of mass on the arc (R - h0 from the fillet's
+	 * centre) keeps its nose off the wall ahead, R - a cos θ - (R - h0 + b) sin θ ≥ gap for every θ (and its tail off the
+	 * floor behind, the same by symmetry): R - sqrt(a² + (R - h0 + b)²) ≥ gap, R ≥ (a² + (h0 - b)² - gap²) / (2 (h0 - b - gap)).
+	 */
+	private double filletRadius(double[] comB) {
+		double a = rFar, b = 0.0;
+		if (hullBoxes != null) {
+			for (double[] bx : hullBoxes) {
+				for (int c = 0; c < 8; c++) {
+					double x = (c & 1) == 0 ? bx[0] : bx[3], z = (c & 4) == 0 ? bx[2] : bx[5];
+					a = Math.max(a, Math.abs((x - comB[0]) * dirB[0] + (z - comB[2]) * dirB[2]));
+				}
+				b = Math.max(b, comB[1] - bx[1]);
+			}
+		}
+		double k = h0 - b - CORNER_GAP;
+		if (k < 0.2) {
+			return a + h0;
+		}
+		return Math.max(h0 + CORNER_GAP, (a * a + (h0 - b) * (h0 - b) - CORNER_GAP * CORNER_GAP) / (2.0 * k));
+	}
+
+	private static double dot(double[] a, double[] b) {
+		return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+	}
+
+	private static double[] cross(double[] a, double[] b) {
+		return new double[] {a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]};
+	}
+
+	private static double[] neg(double[] a) {
+		return new double[] {-a[0], -a[1], -a[2]};
 	}
 
 	/** The centre of mass over the ground with the hull's bottom on it. */
