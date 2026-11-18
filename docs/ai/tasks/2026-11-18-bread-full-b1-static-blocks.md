@@ -81,3 +81,44 @@
 - 合成旧档与真原版面包存档可能有差异（例如原版写过的额外 NBT 字段）；真旧档在用户整合包里复核。
 
 ## 8 审查结论（审查者填，见 [REVIEW](../REVIEW.md)）
+
+### 审卡 r1（审卡会话；对象 `feat/bread-full-b1@bad13fe8b`，2026-11-18）
+**结论：修后可开工**。无阻断，2 高、2 中、1 低。改卡 r2 后我复审一次，只看下列各条。
+- 核对：基线 `5dfe3d9b2` 是 HEAD 祖先 ✓；本分支只加了卡和两份 csv ✓。总卡复审 r2 交给本卡的 M6、L3、L4、L5 都已写进 §3.4 ✓（L4 的"标签"部分要撤回，见 H1）。
+- **名单独立复核**：我用 javap 逐个查了 225 个类（按类名匹配 id，225/225 匹配上）。全部直接 `extends net.minecraft.world.level.block.Block` ✓，没有一个和 BreadDecoBlocks 的 id 重名 ✓。属性方法只用到 `of / sound / strength / isRedstoneConductor / noOcclusion / requiresCorrectToolForDrops / noCollission`，都在白名单内 ✓。
+
+**高**
+- H1 漏了方块标签，而且总卡"标签全为空"的说法不对。jar 里有内容的标签，及其中属于 B1 的方块数：
+  - `minecraft:mineable/pickaxe` 170 个（B1 148 个）；
+  - `minecraft:needs_iron_tool` 49 个（B1 30 个）。这 30 个正好是设了 `requiresCorrectToolForDrops` 的方块，不移植这两个标签，玩家用铁镐挖它们**什么也不掉**；
+  - `createbigcannons:spark_effect_on_impact` 90 个（B1 90 个）；
+  - 面包自己的 `era` 58 个（B1 28 个）、`fencearmor` 40 个（B1 30 个）；
+  - 另有 `entity_types/projectile` 94 个、`no_effect_by_aps` 39 个、`missile`、`rocket`、`items/bomb` 等，属于 B2 及以后。
+  - 修法：
+    - §3.2 加标签抽取：只取本批 id；并入本模组已有的 `data/minecraft/tags/blocks/mineable/pickaxe.json`（共享文件，`replace:false`，只追加）；`needs_iron_tool` 和 CBC 标签新建文件或追加；`era`、`fencearmor` 改成 `radaraddon:` 命名空间（B2 的 APS/爆反逻辑要用）。
+    - 自检把标签也算进去。
+    - 验收加一条：容器里用铁镐挖 `needs_iron_tool` 中的一个方块，会掉方块物品；空手挖不掉。
+    - 总卡 §2.3、§3.3c 那句"原版/第三方命名空间标签全为空、不移植"要改，csv 里 46 个标签不能标 `dropped`。我总卡复审 r2 的 L4 关于标签那一半作废。
+- H2 `BreadStaticBlock` 没覆盖到这 225 个类实际覆写的方法。javap 统计：
+  - `getLightBlock` 68 个、`propagatesSkylightDown` 66 个：影响光照，漏了会让方块下面变黑或透光不对；
+  - Forge 的 `canConnectRedstone` 14 个：影响红石线连接；
+  - `getVisualShape` 106 个、`getShape` 38 个；
+  - 另有 3 个类**没有** `createBlockStateDefinition`，即没有 `FACING`。照现在的写法统一加 `FACING`，这 3 个的方块状态就和旧档对不上（读档时会落到默认状态，问题不大，但属于非同名改动）。
+  - 修法：
+    - §3.1 写出"覆写方法白名单"全表（含以上 6 种和 `getStateForPlacement / rotate / mirror`），每种的取值方式写清，例如 `getLightBlock` 返回常量几、`propagatesSkylightDown` 返回 true/false；
+    - `BreadStaticBlock` 用参数表达，并支持"无朝向"；
+    - 生成器遇到返回值不是常量的就失败。
+
+**中**
+- M1 验收 2 的独立核对范围太窄，只比强度、声音、外形盒。应扩到：
+  - 全部属性方法：`noOcclusion`、`isRedstoneConductor`、`requiresCorrectToolForDrops`、`noCollission`；
+  - H2 那些覆写的返回值；
+  - 方块状态属性集合，和 jar 里 `blockstates/<id>.json` 的变体键比对；
+  - 方块物品存在。
+  - 验收 6 打印碰撞盒时，同时打印 `getLightBlock` 和 `propagatesSkylightDown`。
+- M2 合成旧档没改写物品：§3.5 只列了区块调色板、BE id、能力键、效果。玩家背包、箱子里的物品，以及掉落物实体的 `id` 也要从 `radaraddon:` 改成 `mianbaos_modernwarfare:`。
+  - 验收 7 加"背包和箱子里各放几个 B1 方块物品，读回后还在"。
+  - 效果注意 1.20.1 同时存数字 `Id` 和 `forge:id`，数字 id 依赖注册表快照，两处都要改写，否则测不出真实情况。
+
+**低**
+- L1 资源改命名空间时，只替换 `mianbaos_modernwarfare:` 前缀。模型 JSON 里的 `"render_type"`（jar 里 844 个 solid、113 个 cutout_mipped、6 个 cutout）和 `minecraft:` 引用要原样保留；`--check` 抽查几个 cutout 模型。
