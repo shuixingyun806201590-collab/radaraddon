@@ -2449,6 +2449,18 @@ public final class SoldierChecks {
         fp.atOrigin = false; fp.fallback = true; fp.retreating = true;
         fpb.step(fp, rng);
         check(fpb.state == SoldierBrain.RETURN, "peek: falling back while peeking: home first (" + fpb.stateName() + ")");
+        // review r2 N1: home reached -> out of the cycle (the fall-back walk); never home (a mate on the cell, no path) -> out by COVER_RUN
+        fp.atOrigin = true;
+        fpb.step(fp, rng);
+        check(fpb.state != SoldierBrain.RETURN && fpb.state != SoldierBrain.WAIT && fpb.state != SoldierBrain.PEEK, "peek: falling back, home reached: the fall-back runs (" + fpb.stateName() + ")");
+        SoldierSense fn = new SoldierSense();
+        SoldierBrain fnb = inWait(fn, rng);
+        fn.atOrigin = true;
+        for (int t = 0; t < 45 && fnb.state == SoldierBrain.WAIT; t++) fnb.step(fn, rng);
+        fn.atOrigin = false; fn.fallback = true; fn.retreating = true; fn.goal = true;
+        int fnT = 0;
+        while (fnb.state != SoldierBrain.PEEK && fnb.state == SoldierBrain.RETURN || fnT == 0) { fnb.step(fn, rng); fnT++; if (fnT > 200) break; }
+        check(fnT >= SoldierBrain.COVER_RUN - 1 && fnT <= SoldierBrain.COVER_RUN + 2 && fnb.state != SoldierBrain.RETURN, "peek: falling back, never home: out of RETURN by COVER_RUN (" + fnT + ", " + fnb.stateName() + ")");
         // review M4: both lean-out cells taken by mates - it waits (up to WAIT_MAX), not out of the cycle
         SoldierSense bl = new SoldierSense();
         SoldierBrain blb = inWait(bl, rng);

@@ -238,7 +238,7 @@ public final class SoldierBrain {
         if (s.duck != SoldierThreats.NONE && !s.seen) return DUCK;
         // SOLDIER-ANIM-P (review M2): the squad falls back - a peek comes home first, then the cycle ends (the old rules run on)
         if (cycle && (s.fallback || s.retreating)) {
-            if (state == PEEK || state == RETURN && !s.atOrigin) return RETURN;
+            if (state == PEEK || state == RETURN && !s.atOrigin && returnT < COVER_RUN) return RETURN;   // review r2 N1: capped as the cycle's own
             cycle = false;
         }
         // SOLDIER-ANIM-P: a magazine run dry while peeking - back home first, the reload there
