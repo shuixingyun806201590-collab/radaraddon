@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：代码审查 r1 修后合，r2 已修（tools、死代码、卡），待复审
+- 状态：代码审查 r2 修后合，r3 已修（只动 tools 和卡），待复审确认 R2-1 到 R2-3
 - 来源：策划卡 [PL-022](../plans/PL-022-infantry-drama-friendly-20261117.md) 第 6 段 4D1；审卡 M5 / M13（"阵营参数化"实际要重写三条链路，先单独抽一层）
 - 执行：soldier 会话（session_01AcTM7NHRCTVq31fGTHdZyN），Claude Opus 5.5 / 高；允许替代：无
 - 准入：能推送 GitHub；能跑 `tools/ai/test_soldier_rules.py`、`test_siege_*` 和本卡的等价检查脚本
@@ -232,14 +232,14 @@
   - "坐车进城，RPG 兵开不开火"：新旧 jar 对照，两边应该一样。
 
 ## 5 自检（交付前逐条勾）
-- [x] 已推送。代码头是审查 r1 所看的 `4acb79484`；r2（审查修正，只动 tools、两处死代码和卡）的提交号见第 8 段。
+- [x] 已推送。代码头：r1 `4acb79484`；r2 `948d0fe80`、`d9af3ca5c`；r3 `bcb6d0b52`。r2 和 r3 只动 tools、两段死代码和卡。
 - [x] 编译：未编译，容器里没有 Gradle。审查者逐处核对了 1.20.1 的 API，交整合会话构建。
 - [x] `equiv_4d1.py` 输出 `EQUIVALENT`。用审查者的 23 个故意改动复核，r2 全部抓到（r1 漏 13 个）。真值表、转调合同测试都通过。
 - [x] 旁证：`test_soldier_rules` r2 跑了 15698 项，0 失败；SIM_GATES 两次输出逐行 diff 为空；SIEGE 测试全过，预览图已还原。
 - [x] 回归：`4d1: regression - old formula immune, new rule not (FRIENDLY hit by ENEMY)` 通过。
 - [x] 无吞异常；没有新增静态状态（`SiegeGroup` 无状态）。
 - [x] 协议、存档键、注册 ID 都没改；2.4 列出的 public 签名都没改，有合同检查守着。
-- [x] 与整合线：`git merge-tree --write-tree origin/integrate-20261014(cd0ff8526) HEAD` 无冲突，tree `e9360001…`；审查者在试合并后的树上测试也全过。
+- [x] 与整合线：`git merge-tree --write-tree origin/integrate-20261014(cd0ff8526) bcb6d0b52` 无冲突，tree `42174ea5…`。审查者对 r2 头试合并也无冲突，并在合并后的树上跑测试全过。
 - [x] **接口通知**（PL-022：签名一定下就通知）：11-18 已发 GV-21（session_01AcTM7NdPzJfnZQHKZMHdDT）和 SIEGE（session_01AcTM7Q6ZtjE8ux86JwEXEM），内容如下：
   - GV-21：`SoldierBody` / `SoldierSide` 的签名；同轴机枪继续按 `SiegeSoldier` 排除，或者改成"实现 `SoldierBody` 且 `side()==ENEMY`"，**不能只判是否实现 `SoldierBody`**；
   - SIEGE：报点路径改走 `SiegeGroup.sighted`，规则不变。
@@ -291,6 +291,11 @@
 - `SoldierGroup` 的方法每兵每 tick 都通过接口调用一次。只有一个实现时 JIT 会内联掉，开销远小于 HashMap 查找和射线。
 
 ## 8 审查结论（审查者填，见 [REVIEW](../REVIEW.md)）
+- **代码审查 r2 复审**（同一子会话）：修后合。生产代码可以合；r2 在 src 里只删了两段死代码。r3（`bcb6d0b52`）已改：
+  - R2-1（中，r2 引入的回归）：`__SIGHTED__;` 的白名单删掉了。脚本改为断言新旧两边各有一个标记、新代码里 `group().sighted(` 只出现一次，并由 diff 钉住位置。审查者的 H1–H7 探针（挪位置、多调、删掉后在别处补上等）和原来 23 个探针全部抓到。两个探针脚本收进仓库：`tools/ai/soldier/equiv_4d1_probes.py`、`equiv_4d1_probes2.py`。
+  - R2-2（低）：第 5 段补上 r2、r3 的提交号和 r3 头的 merge-tree tree；合同补上 `mob()`，现在钉住的是 9 个 getter 加 `stamped` 那一行，与第 8 段 r2 的措辞一致。
+  - R2-3（低）：`SoldierFire` 里两处 `stamp() != 0` 判断都钉住（按出现次数等于 2 检查）。
+  - r3 测试：`test_soldier_rules` 15699 项、0 失败；`equiv_4d1.py` 输出 EQUIVALENT。审查者在 r2 头跑过 40 个变异体，全部被杀；r3 没有新增变异体。
 - **代码审查 r1**（Opus 5.5 / 最高 子会话，11-18）：修后合。生产代码已核实与基线等价，编译方面没发现问题。r2 已改：
   - 问题 1（中）：`equiv_4d1.py` 白名单过宽，审查者的 23 个故意改动漏抓 13 个。r2 改为：
     - getter 按"方法名 + 方法体"整段钉住；
