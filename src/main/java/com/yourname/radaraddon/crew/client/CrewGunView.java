@@ -94,6 +94,8 @@ public final class CrewGunView {
     private static boolean lastReturn;
     /** The thermal channel (II type) is wanted / black hot; client only (M1c draws it). */
     private static boolean thermal, blackHot;
+    /** Client game time the thermal channel first came on in this sight (card 7 Q7 cooling); MIN = not yet. */
+    private static long thermalSince = Long.MIN_VALUE;
     /** The last rangefinder reading (CrewLaseResultPacket) and when it came (client game time). */
     @Nullable
     private static volatile CrewLaseResultPacket lase;
@@ -131,6 +133,12 @@ public final class CrewGunView {
     public static boolean m1Thermal() {
         CrewGunOptics o = scope();
         return m1Open() && o.thermal() && thermal;
+    }
+
+    /** Ticks since the thermal channel first came on in this sight (cooling, card 7 Q7); large when never / long ago. */
+    public static long m1ThermalAge() {
+        Minecraft mc = Minecraft.getInstance();
+        return thermalSince == Long.MIN_VALUE || mc.level == null ? Long.MAX_VALUE / 2 : mc.level.getGameTime() - thermalSince;
     }
 
     public static boolean m1BlackHot() {
@@ -284,6 +292,7 @@ public final class CrewGunView {
         send(mc, false);
         manual = false;                                          // CREW-P3S: closing the sight ends manual traverse
         thermal = false;                                         // SCOPE-M1: the thermal channel and its presses go with the sight
+        thermalSince = Long.MIN_VALUE;
         sendLase = false;
         sendDump = false;
         m1Zoom = 0;
@@ -334,6 +343,7 @@ public final class CrewGunView {
         if (o != null && o.thermal()) {
             if (ScopeM1Keys.has(a, ScopeM1Keys.THERMAL)) {
                 thermal = !thermal;
+                if (thermal && thermalSince == Long.MIN_VALUE && mc.level != null) thermalSince = mc.level.getGameTime();
                 RadarAddonMod.LOGGER.info("[CREW] M1 thermal {}", thermal ? "on" : "off");
             }
             if (ScopeM1Keys.has(a, ScopeM1Keys.POLARITY)) blackHot = !blackHot;

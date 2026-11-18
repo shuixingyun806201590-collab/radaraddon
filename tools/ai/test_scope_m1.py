@@ -18,7 +18,7 @@ SRC = os.path.join(ROOT, "src", "main", "java")
 BASE = os.path.join("com", "yourname", "radaraddon")
 REAL = [os.path.join(BASE, "crew", n) for n in ("CrewLaser.java", "CrewLaseResult.java", "CrewLeadTracker.java", "CrewScopePick.java",
                                                 "CrewGunOptics.java", "CrewAmmoRules.java")] + \
-       [os.path.join(BASE, "crew", "client", n) for n in ("ScopeKeyRules.java", "ScopeM1Keys.java")] + \
+       [os.path.join(BASE, "crew", "client", n) for n in ("ScopeKeyRules.java", "ScopeM1Keys.java", "CrewSevenSeg.java", "CrewM1Reticle.java")] + \
        [os.path.join(BASE, "cannon", "ScopeAloneRules.java")]
 
 HARNESS = r'''
@@ -92,6 +92,28 @@ public class ScopeM1Checks {
     ok(len(CrewLaser.layVelocity(true, new double[]{5, 0, 0})) == 0, "2: by hand the gun lays with no lead");
     ok(CrewLaser.layVelocity(false, new double[]{5, 0, 0})[0] == 5, "2: by mouse the lead is laid");
     ok(CrewLaser.leadOn(new double[]{1, 0, 0}) && !CrewLaser.leadOn(new double[3]), "2: lead shown only when there is one");
+
+    // ---- 4.1 #3 CrewSevenSegTest
+    int[] std = {0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F};
+    boolean all = true;
+    for (int i = 0; i < 10; i++) all &= CrewSevenSeg.mask(i) == std[i];
+    ok(all, "3: 0-9 masks = the standard seven-segment table");
+    ok(Arrays.equals(CrewSevenSeg.masks(1850), new int[]{std[1], std[8], std[5], std[0]}), "3: 1850 -> 1 8 5 0");
+    ok(Arrays.equals(CrewSevenSeg.masks(200), new int[]{std[0], std[2], std[0], std[0]}), "3: battlesight 200 -> 0 2 0 0");
+    ok(CrewSevenSeg.bars(std[8], 0, 0, 18).length == 7 && CrewSevenSeg.bars(std[1], 0, 0, 18).length == 2, "3: 8 lights 7 bars, 1 lights 2");
+
+    // ---- 4.1 #4 CrewM1ReticleTest (1280 x 720 -> D = 662)
+    ok(CrewM1Reticle.diameter(720) == 662, "4: D = 662 at 720 high");
+    List<int[]> L = CrewM1Reticle.lines(1280, 720);
+    int[] top = L.get(0), left = L.get(2);
+    int side = top[2] - top[0];
+    ok(Math.abs(side - 36) <= 1, "4: box side 36 +-1 px (got " + side + ")");
+    double bcx = (top[0] + top[2]) / 2.0, bcy = (left[1] + left[3]) / 2.0;
+    ok(Math.abs(bcx - 640) <= 0.5 && Math.abs(bcy - 360) <= 0.5, "4: box centred on the screen centre (" + bcx + ", " + bcy + ")");
+    int[] sl = L.get(10), sr = L.get(11);   // the upper side lines, left and right
+    ok(Math.abs((640 - sl[2]) - (sr[0] - 640)) <= 1 && Math.abs((640 - sl[0]) - (sr[2] - 640)) <= 1, "4: side lines symmetric within 1 px");
+    ok(CrewM1Reticle.halfChord(1280, 720, 360) == 331 && CrewM1Reticle.halfChord(1280, 720, 0) == 0 || CrewM1Reticle.halfChord(1280, 720, 0) < 40,
+        "4: the field circle: full width at the centre row, none / little at the top row");
 
     // ---- 4.1 #5 ScopeKindTest (by registry path)
     ok(CrewScopePick.kindOfId("cannon_scope") == CrewGunOptics.KIND_T0, "5: cannon_scope -> T0");
@@ -194,6 +216,8 @@ MUTATIONS = [
     ("pick-rcws-counts", "crew/CrewScopePick.java", "return boundToThisMount && !rcws;", "return boundToThisMount;"),
     ("zero-route-swapped", "crew/CrewLaser.java", "return m1 ? new int[]{clampRange(value, maxRange), rangeZero} : new int[]{laseRange, value};", "return new int[]{laseRange, value};"),
     ("chamber-last-asked", "crew/CrewAmmoRules.java", "return loaded && (lastShotKind == AP || lastShotKind == HE) ? lastShotKind : NONE;", "return (lastShotKind == AP || lastShotKind == HE) ? lastShotKind : NONE;"),
+    ("sevenseg-wrong-table", "crew/client/CrewSevenSeg.java", "0x3F, 0x06, 0x5B", "0x3F, 0x06, 0x5F"),
+    ("reticle-off-centre", "crew/client/CrewM1Reticle.java", "double cx = w / 2.0, cy = h / 2.0;", "double cx = w / 2.0 + 3, cy = h / 2.0;"),
     ("keys-ctrl-ignored", "crew/client/ScopeM1Keys.java", "out |= 1 << (ctrl ? DUMP : LASE);", "out |= 1 << LASE;"),
 ]
 

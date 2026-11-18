@@ -57,6 +57,10 @@ public final class CrewGunHud {
         boolean ready = (s.flags & CrewGunStatusPacket.F_LAID) != 0 && (s.flags & CrewGunStatusPacket.F_LOADED) != 0;
         int col = ready ? GREEN : WHITE;
         CrewGunOptics o = CrewGunView.scope();
+        if (o != null && o.m1()) {                                         // SCOPE-M1 (card 3.4): the M1 gunner's primary sight
+            CrewM1Hud.render(g, mc, s, o, (float) e.getPartialTick());
+            return;
+        }
         boolean manual = CrewGunView.manual();
         int zero = o == null ? 0 : manual ? CrewGunRules.manualZero(o.rangeZero()) : o.rangeZero();
         if (o != null) {

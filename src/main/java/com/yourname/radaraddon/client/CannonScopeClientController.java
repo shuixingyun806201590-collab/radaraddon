@@ -188,6 +188,8 @@ public final class CannonScopeClientController {
         enter(mountPos, mountPos, defaultMag, maxMag, CannonScopeSettings.RETICLE_US_M70,
                 savedRangeZero, enableTaovSteer);
         modern = true;
+        modernLastGood = com.yourname.radaraddon.crew.CrewLaser.BATTLESIGHT;   // SCOPE-M1: battlesight until a good lase
+        modernLaseAt = Long.MIN_VALUE / 2;
         camFwd = fwd < 0 ? -1 : (fwd > 0 ? 1 : 0);
         camSide = side < 0 ? -1 : (side > 0 ? 1 : 0);
         if (camFwd == 0 && camSide == 0) camSide = 1;
@@ -200,6 +202,8 @@ public final class CannonScopeClientController {
 
     public static void applyModernRange(BlockPos mountPos, boolean hit, int range) {
         if (!isActive || !modern) return;
+        modernLaseAt = mc.level == null ? 0 : mc.level.getGameTime();          // SCOPE-M1: the readout's blink timing
+        if (hit) modernLastGood = Math.max(0, range);
         if (activeMountPos != null && mountPos != null && !activeMountPos.equals(mountPos)) return;
         laseHit = hit;
         laseRange = Math.max(0, range);
@@ -680,6 +684,18 @@ public final class CannonScopeClientController {
 
     public static int modernLaseRange() {
         return laseRange;
+    }
+
+    /** SCOPE-M1: client game time of the last lase answer; the last good reading (battlesight 200 until one). */
+    private static long modernLaseAt = Long.MIN_VALUE / 2;
+    private static int modernLastGood = com.yourname.radaraddon.crew.CrewLaser.BATTLESIGHT;
+
+    public static long modernLaseAt() {
+        return modernLaseAt;
+    }
+
+    public static int modernLastGood() {
+        return modernLastGood;
     }
 
     public static boolean modernLaseHit() {

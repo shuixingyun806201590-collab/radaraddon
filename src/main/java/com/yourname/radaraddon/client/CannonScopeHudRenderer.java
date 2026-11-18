@@ -56,7 +56,27 @@ public final class CannonScopeHudRenderer {
         g.drawString(mc.font, line, 8, mc.getWindow().getGuiScaledHeight() - 14, 0xFFC8C0A0, true);
     }
 
+    /**
+     * SCOPE-M1 (card 3.1.5): the lone modern scope is the M1 sight too - the same field, reticle and seven-segment readout as the
+     * crew's ({@code CrewM1Hud}); the range is the last lase (a miss blinks 0000 for 2 s, then the last good reading). The old
+     * bracket / "GPS" drawing below stays unused.
+     */
     private static void renderModern(GuiGraphics g, Minecraft mc) {
+        boolean tis = CannonScopeClientController.modernViewMode() == CannonScopeClientController.VIEW_TIS;
+        double fov = mc.options.fov().get() / Math.max(1.0, CannonScopeClientController.currentMagnification());
+        com.yourname.radaraddon.crew.client.CrewM1Hud.sight(g, tis, tis && CannonScopeClientController.currentMagnification() < 5.0, fov);
+        long now = mc.level == null ? 0 : mc.level.getGameTime();
+        long age = now - CannonScopeClientController.modernLaseAt();
+        boolean miss = !CannonScopeClientController.modernLaseHit() && age <= 40;
+        int value = miss ? 0 : CannonScopeClientController.modernLastGood();
+        boolean show = !miss || (now / 5) % 2 == 0;
+        com.yourname.radaraddon.crew.client.CrewM1Hud.digits(g, mc, value, show, CannonScopeClientController.modernReady(), false, miss, null);
+        String line = "[左键开火 · 滚轮变焦 · E 测距 · T 热像 · Ctrl+T 黑/白热 · 右键退出]";
+        g.drawString(mc.font, line, 8, mc.getWindow().getGuiScaledHeight() - 14, 0xFFB0B0B0, true);
+    }
+
+    @SuppressWarnings("unused")
+    private static void renderModernOld(GuiGraphics g, Minecraft mc) {
         int sw = mc.getWindow().getGuiScaledWidth();
         int sh = mc.getWindow().getGuiScaledHeight();
         int cx = sw / 2;
