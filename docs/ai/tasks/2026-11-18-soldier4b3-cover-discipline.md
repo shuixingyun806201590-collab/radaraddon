@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：r3。r1 有条件通过（M1–M11），r2 核对仍需改 R1–R8，都已改入，待审卡者核对
+- 状态：r4（r3 核对还剩 N1、N2，已改）。原 r3：r1 有条件通过（M1–M11），r2 核对仍需改 R1–R8，都已改入，待审卡者核对
 - 来源：[SOLDIER-BEH](2026-11-18-soldier-beh-dumb-review.md)（审卡通过 r5）第 4 段 B2、B3、B4①、B5、B7，以及 B6 的台架部分。用户 11-18 拍板（整合会话转达）：
   - 掩体纪律敌我都用；
   - B2 兵打兵选 b：同一连发合计一次结算，打玩家照旧；
@@ -107,7 +107,7 @@
 - **侧翼点**：单号成员朝原侧翼点方向，半径 6–12，找对目标的射击位；**补上 cover 配额**；找不到就不去侧翼。
 - **撤退**（4B1 的 `retreatSpot`）：不变。
 - **暴露交火时去射击位**（B7 的 AI 部分）：ENGAGE 状态、看得见目标、自己不在掩体里，并且 `engageT ≥ 20`、`coverRest == 0`。
-  - look 时用 `SoldierFirePos.near(g, x,y,z, tx,tz, 8, claims, …)` **全向**找射击位（cover 配额），按离兵本人的距离打分，不用朝敌扇形（R4）。找到就 `sense.firePosNear = true`，并作为 `cover` 的候选。
+  - look 时用 `SoldierFirePos.near(g, x,y,z, tx,tz, 8, claims, …, used)` **全向**找射击位（cover 配额），不用朝敌扇形（R4）。照 `SoldierCover.find` 的做法按圈由近到远，找到就停，最多 `NEAR_CELLS = 170` 列，`used[0]` 报查过的列数，计入 `coverCells`（N2）。找到就 `sense.firePosNear = true`，并作为 `cover` 的候选。
   - 优先级：挨打、换弹找掩体（现有 `needCover`）时，`cover` 取原有的 `SoldierCover.find` 结果；只有不需要那种掩体、并且暴露交火时，才取射击位。
   - `SoldierBrain` 的目标分支加一条：满足以上条件就进 COVER（复用"换掩体"那条路），在现有的 hurt→COVER 规则之后、ADVANCE 之前。
   - 这属于"敌兵少站空地"，用户 11-18 已同意。
@@ -143,7 +143,7 @@
 - **士兵追击点**：只在 `seenSoldier` 为真时，于**丢失目标的那一刻**算一次（`aim` 从有变无的那一刻）；拿不到 cover 配额就下一刻重试，结果缓存到下次丢失目标（R2）。
   - 用 `SoldierFirePos.fan(朝 lastSeen, 2, 8)` 找射击位，带 claims。
   - 找到：`hunt` 设成它，到点容差 1 格。
-  - 找不到：只令 `hunt = null`，**`lastSeen` 保留**，ANGLE、PEEK 和机枪的压制照旧（`SoldierBrainGoal.java:220`、`SoldierBrain.java:180,206-208`）。等 `lost ≥ PEEK_WINDOW`，或者离开 ENGAGE/ANGLE/PEEK/RETURN 之后，再一起清掉 `lastSeen` 和 `seenSoldier`，`hunt` 退回原逻辑（全城搜索点），不会卡住。
+  - 找不到：只令 `hunt = null`，**`lastSeen` 保留**，PEEK 和机枪的压制照旧（`SoldierBrainGoal.java:220`、`SoldierBrain.java:180,206-208`）。ANGLE 也照旧：ANGLE 原本要求 `s.searchPoint`（`SoldierBrain.java:190`），`hunt = null` 会让它进不去，所以新加 `SoldierSense.lastKnown`（`lastSeen != null`）。**只在士兵追击这一路**，ANGLE 的条件改为 `searchPoint || lastKnown`；追玩家那一路 `lastKnown` 恒为假，逐字不变（N1）。等 `lost ≥ PEEK_WINDOW`，或者离开 ENGAGE/ANGLE/PEEK/RETURN 之后，再一起清掉 `lastSeen` 和 `seenSoldier`，`hunt` 退回原逻辑（全城搜索点），不会卡住。
 - `seenSoldier` 为假（追玩家）：`hunt` 的计算和基线逐字相同。
 
 ### 3.6 友方的方向来源与存档
@@ -196,7 +196,7 @@
    - 斜向 30° 和 45° 的威胁，墙在 x 向时探身格取 z±1；
    - 反例：墙后第二排的格子，从探身格到目标的射线会撞墙，判假；
    - 只有对角邻格实心：假；
-   - `fan` 只返回射击位，跳过被占的格；`near` 全向搜索，按离兵的距离选最近的；
+   - `fan` 只返回射击位，跳过被占的格；`near` 全向、按圈由近到远选最近的，超过 `NEAR_CELLS` 就停（`used[0] ≤ 170`）；
    - `clearLine`：首格实心判挡，未加载判挡；
    - 变异体："不要求探身格没有掩护"、"不查射线"、"探身轴取错"、"首格实心却判通"要被杀。
 4. **占位**：
@@ -211,7 +211,7 @@
    - 变异体："watchPeek 放在 HUNT 之前"要被杀。
 7. **暴露交火去射击位**（离线大脑）：ENGAGE、不在掩体里、`firePosNear`、`engageT ≥ 20` 时进 COVER；对照：在掩体里时不进。
 8. **追兵限距**：
-   - `seenSoldier` 为真：只在丢失目标那一刻算射击位；找不到时 `hunt` 为 null、`lastSeen` 保留（压制、PEEK、ANGLE 照旧），等 `lost ≥ PEEK_WINDOW` 后才清掉，退回原逻辑；
+   - `seenSoldier` 为真：只在丢失目标那一刻算射击位；找不到时 `hunt` 为 null、`lastSeen` 保留，压制、PEEK 照旧，ANGLE 靠 `lastKnown` 照旧（大脑测试：`hunt` 为 null 且 `lastKnown` 时能进 ANGLE），等 `lost ≥ PEEK_WINDOW` 后才清掉，退回原逻辑；
    - `seenSoldier` 为假：`hunt` 和基线逐字相同（把 hunt 的选择抽成纯方法再单测）；
    - 报仇偏移只在 `tradeSoldier` 为真时生效，并且不改 `lastSeen`。
 9. **存档**：`FsHoldYaw` 能写能读，旧档默认取身体朝向；attack 命令记录方向。台架里做一次存读档验证。
@@ -280,3 +280,4 @@
   - R7 被墙挡日志复用 sees，不另打射线；
   - R8 不许碰写明 M_NPC 例外、删 SoldierRigPlan 名字、STALE 100 丢弃、battle2 先传送玩家再生成。
   - r3 已改入。
+- **核对 r3（同一子会话）：仍需改两条**。N1：找不到射击位时 ANGLE 进不去，加 `lastKnown`，只在士兵追击那一路生效；N2：`near` 按圈搜索，找到即停，上限 170 列。r4 已改入。
