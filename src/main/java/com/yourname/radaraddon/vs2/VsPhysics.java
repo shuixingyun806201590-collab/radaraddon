@@ -627,6 +627,31 @@ public final class VsPhysics {
       return VsHelmInducer.peek(ship);
    }
 
+   /**
+    * VSPEED-1: limit this ship's horizontal speed so that it can still stop before terrain VS has not taken into physics
+    * ({@link VsOverspeedInducer}, physics thread, every step). `snapshot`: the ready columns and the hull's footprint as the
+    * server sees it now; null or invalid lifts the limit. False: the ship is not loaded.
+    */
+   public static boolean speedLimit(@Nullable Object ship, @Nullable OverspeedSnapshot snapshot) {
+      VsOverspeedInducer o = snapshot != null ? VsOverspeedInducer.getOrCreate(ship) : VsOverspeedInducer.peek(ship);
+      if (o == null) return snapshot == null;
+      o.publish(snapshot);
+      return true;
+   }
+
+   /** VSPEED-1: lifts the limit of {@link #speedLimit} (the inducer stays attached, idle). */
+   public static void clearSpeedLimit(@Nullable Object ship) {
+      VsOverspeedInducer o = VsOverspeedInducer.peek(ship);
+      if (o != null) o.clear();
+   }
+
+   /** VSPEED-1: the limiter's numbers since the last call ({@link VsOverspeedInducer#takeStats}); null when it never ran. */
+   @Nullable
+   public static double[] speedLimitStats(@Nullable Object ship) {
+      VsOverspeedInducer o = VsOverspeedInducer.peek(ship);
+      return o == null ? null : o.takeStats();
+   }
+
    public static boolean applyDeltaV(@Nullable Object ship, Vec3 deltaV) {
       if (ship != null && deltaV != null) {
          wake(ship);

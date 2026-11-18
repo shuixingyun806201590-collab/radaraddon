@@ -1,0 +1,30 @@
+package com.yourname.radaraddon.vs2;
+
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
+
+/** VSPEED-1 bench stand-in: asLoadedServerShip (as the LIMB bench, VS's own API) and chunkRegionTouchesShipyard. */
+public final class VS2ReflectionHelper {
+	private VS2ReflectionHelper() {}
+
+	public static Object asLoadedServerShip(Object ship) {
+		if (ship instanceof org.valkyrienskies.core.api.ships.LoadedServerShip) return ship;
+		if (!(ship instanceof org.valkyrienskies.core.api.ships.Ship s)) return null;
+		net.minecraft.server.MinecraftServer server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+		if (server == null) return null;
+		for (ServerLevel level : server.getAllLevels()) {
+			Object found = org.valkyrienskies.mod.common.VSGameUtilsKt.getShipObjectWorld(level).getLoadedShips().getById(s.getId());
+			if (found != null) return found;
+		}
+		return null;
+	}
+
+	public static boolean chunkRegionTouchesShipyard(Level level, int cx, int cz, int radius) {
+		for (int dx = -radius; dx <= radius; dx++) {
+			for (int dz = -radius; dz <= radius; dz++) {
+				if (org.valkyrienskies.mod.common.VSGameUtilsKt.isChunkInShipyard(level, cx + dx, cz + dz)) return true;
+			}
+		}
+		return false;
+	}
+}

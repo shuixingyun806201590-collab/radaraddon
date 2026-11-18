@@ -36,7 +36,10 @@ final class VSpeedShip {
 		volatile int steps;
 		volatile long lastNs, maxGapNs;
 		volatile double vx, vy, vz;
-		double prevAlong;
+		double prevAlong, prevH, prevUx, prevUz;
+		/** Circle path (4.17): centre, radius; the heading follows the tangent, with a pull back onto the circle. */
+		volatile boolean circle;
+		volatile double ccx, ccz, radius;
 		/** Option E prototype: heading (ux, uz) and the coordinate along it of the first chunk edge that is not ready. */
 		volatile double ux, uz, sEnd = Double.POSITIVE_INFINITY;
 		volatile int limitedSteps;
@@ -57,11 +60,15 @@ final class VSpeedShip {
 			steps++;
 			if (!(ps instanceof PhysShipImpl p) || ps.isStatic()) return;
 			Vector3dc v = p.getPoseVel().getVel();
-			double along = (v.x() * dx + v.z() * dz) * Math.signum(speed);
-			if (prevAlong - along > 20 && Math.abs(speed) > 1) {
+			// a wall hit: the speed along the last step's direction falls by more than 20 m/s in one step
+			double along = prevH > 0.5 ? (v.x() * prevUx + v.z() * prevUz) : Math.hypot(v.x(), v.z());
+			if (prevH - along > 20 && Math.abs(speed) > 1) {
 				Vector3dc at = ps.getTransform().getPositionInWorld();
-				if (events.size() < 200) events.add(String.format(Locale.ROOT, "drop %.1f -> %.1f m/s at %.1f %.1f %.1f (step %d)", prevAlong, along, at.x(), at.y(), at.z(), steps));
+				if (events.size() < 200) events.add(String.format(Locale.ROOT, "drop %.1f -> %.1f m/s at %.1f %.1f %.1f (step %d)", prevH, along, at.x(), at.y(), at.z(), steps));
 			}
+			prevH = Math.hypot(v.x(), v.z());
+			prevUx = prevH > 0.5 ? v.x() / prevH : 0;
+			prevUz = prevH > 0.5 ? v.z() / prevH : 0;
 			prevAlong = along;
 			Vector3dc w = p.getPoseVel().getOmega();
 			vx = v.x();
@@ -81,7 +88,19 @@ final class VSpeedShip {
 			}
 			double k = 0.3 * 60.0;
 			// a pilot's throttle: horizontal acceleration at most THRUST (m/s^2, section 4 of the card: 30); height is held hard
-			double ax = (dx * want - v.x()) * k, az = (dz * want - v.z()) * k, ah = Math.hypot(ax, az);
+			double hx = dx, hz = dz;
+			if (circle) {
+				Vector3dc at = ps.getTransform().getPositionInWorld();
+				double rx = at.x() - ccx, rz = at.z() - ccz, r = Math.max(1, Math.hypot(rx, rz));
+				// counter-clockwise tangent (+x at the start, the centre lies +z of it) and a gentle pull to the radius
+				double tx = -rz / r, tz = rx / r, pull = Math.max(-0.3, Math.min(0.3, (radius - r) / radius * 4));
+				hx = tx - rx / r * pull;
+				hz = tz - rz / r * pull;
+				double hn = Math.hypot(hx, hz);
+				hx /= hn;
+				hz /= hn;
+			}
+			double ax = (hx * want - v.x()) * k, az = (hz * want - v.z()) * k, ah = Math.hypot(ax, az);
 			if (ah > THRUST) {
 				ax *= THRUST / ah;
 				az *= THRUST / ah;
@@ -115,7 +134,14 @@ final class VSpeedShip {
 			}
 			ServerShip ship = ShipAssemblyKt.createNewShipWithBlocks(new BlockPos(x0 + d[0] / 2, y0 + d[1] / 2, z0 + d[2] / 2), set, level);
 			made.add(ship);
-			holds.add(new Hold(s[2], s[3], d[0] / 2.0));
+			Hold h = new Hold(s[2], s[3], d[0] / 2.0);
+			if (i == 0 && VSpeedTest.CIRCLE) {
+				h.circle = true;
+				h.radius = VSpeedTest.RADIUS;
+				h.ccx = x0 + d[0] / 2.0;
+				h.ccz = z0 + d[2] / 2.0 + VSpeedTest.RADIUS;
+			}
+			holds.add(h);
 			VSpeedTest.say(String.format(Locale.ROOT, "ship %d: VS id %d at %d %d %d heading %.2f %.2f", i, ship.getId(), x0, y0, z0, s[2], s[3]));
 		}
 	}

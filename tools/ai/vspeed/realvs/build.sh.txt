@@ -1,27 +1,98 @@
 #!/bin/bash
-# VSPEED-1 bench: compile the driver (+ later: the real fix sources) against MC official names + Forge + VS,
-# pack, rename to SRG. Env: RG (TK-017 work dir), SRC (repo checkout, default this repo), FIX="space separated repo
-# source files to compile in" (empty for the baseline). Output: $RG/vspeed/vspeed.jar
+# VSPEED-1 bench: compile the driver against MC official names + Forge + VS, pack, rename to SRG.
+# Env: RG (TK-017 work dir), SRC (repo checkout, default this repo), OUT (output dir, default $RG/vspeed),
+#      FIX=1: also compile the REAL overspeed sources of the repo (vs2/Overspeed*, VsOverspeedInducer, ReflectCache) with
+#      stand-ins for VsPhysics (+ the real speedLimit / clearSpeedLimit / speedLimitStats copied out of the real class),
+#      VS2ReflectionHelper, AiFarKeep, and the real VsWheelInducer's static helpers (copied out, as the LIMB bench does).
+# Output: $OUT/vspeed.jar
 set -e
 export JAVA_TOOL_OPTIONS=
 RG=${RG:-/home/user/rg}
 SRC=${SRC:-$(cd "$(dirname "$0")/../../../.." && pwd)}
 H=$SRC/tools/ai/vspeed/realvs
-T=$RG/vspeed
+J=$SRC/src/main/java/com/yourname/radaraddon
+T=${OUT:-$RG/vspeed}
 rm -rf $T/src $T/out $T/jar && mkdir -p $T/src/com/yourname/radaraddon/selftest $T/jar/META-INF
-cp $H/RadarAddonMod.java.txt $T/src/com/yourname/radaraddon/RadarAddonMod.java
-for c in VSpeedTest VSpeedShip VSpeedVs VSpeedClient; do cp $H/$c.java.txt $T/src/com/yourname/radaraddon/selftest/$c.java; done
-FIXFILES=""
-for f in $FIX; do FIXFILES="$FIXFILES $SRC/src/main/java/com/yourname/radaraddon/$f"; done
+P=$T/src/com/yourname/radaraddon
+cp $H/RadarAddonMod.java.txt $P/RadarAddonMod.java
+for c in VSpeedTest VSpeedShip VSpeedVs VSpeedClient; do cp $H/$c.java.txt $P/selftest/$c.java; done
+REAL=""
+if [ "$FIX" = 1 ]; then
+  mkdir -p $P/vs2 $P/ai
+  cp $H/VS2ReflectionHelper.java.txt $P/vs2/VS2ReflectionHelper.java
+  cp $H/AiFarKeep.java.txt $P/ai/AiFarKeep.java
+  # VsPhysics stand-in + the real overspeed entry points, copied out of the real class unchanged
+  python3 - "$J/vs2/VsPhysics.java" "$H/VsPhysics.java.txt" "$P/vs2/VsPhysics.java" <<'PY'
+import sys
+src = open(sys.argv[1], encoding="utf-8").read()
+def method(sig):
+    i = src.index(sig)
+    i = src.rfind("\n\n", 0, i) + 2
+    depth, j = 0, src.index("{", src.index(sig))
+    while True:
+        depth += {"{": 1, "}": -1}.get(src[j], 0)
+        j += 1
+        if depth == 0:
+            return src[i:j] + "\n\n"
+body = "".join(method(s) for s in ("public static boolean speedLimit(", "public static void clearSpeedLimit(", "public static double[] speedLimitStats("))
+open(sys.argv[3], "w", encoding="utf-8").write(open(sys.argv[2], encoding="utf-8").read() + body + "}\n")
+PY
+  # VsWheelInducer: only the real class's static helpers the limiter uses
+  python3 - "$J/vs2/VsWheelInducer.java" "$P/vs2/VsWheelInducer.java" <<'PY'
+import sys
+src = open(sys.argv[1], encoding="utf-8").read()
+def method(sig):
+    i = src.index(sig)
+    i = src.rfind("\n\n", 0, i) + 2
+    depth, j = 0, src.index("{", src.index(sig))
+    while True:
+        depth += {"{": 1, "}": -1}.get(src[j], 0)
+        j += 1
+        if depth == 0:
+            return src[i:j] + "\n\n"
+body = "".join(method(s) for s in ("static double physicsDt(", "static Vector3dc[] kinematics(", "private static Method[] resolveKinematics(",
+                                    "static double massOf(", "private static void logOnce("))
+body = body.replace("WheelTuning.PHYS_DT", "(1.0 / 60.0)")
+open(sys.argv[2], "w", encoding="utf-8").write("""package com.yourname.radaraddon.vs2;
+
+import java.lang.reflect.Method;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
+import javax.annotation.Nullable;
+import org.joml.Vector3dc;
+import org.valkyrienskies.core.api.ships.PhysShip;
+
+/** VSPEED-1 bench stand-in: the real VsWheelInducer's static helpers (extracted by build.sh), no wheels. */
+public final class VsWheelInducer {
+	private static final Map<Class<?>, Method[]> KINEMATICS = new ConcurrentHashMap<>();
+	private static final AtomicLong ERRORS = new AtomicLong();
+	private static volatile double physDt = 1.0 / 60.0;
+	private static volatile long physDtRead = Long.MIN_VALUE;
+
+	private VsWheelInducer() {}
+
+""" + body + "}\n")
+PY
+  for f in OverspeedMath OverspeedSnapshot OverspeedShipState OverspeedConfig OverspeedGuard VsOverspeedInducer ReflectCache; do REAL="$REAL $J/vs2/$f.java"; done
+  mkdir -p $T/jar/assets/radaraddon/lang
+  python3 - "$SRC/src/main/resources/assets/radaraddon/lang" "$T/jar/assets/radaraddon/lang" <<'PY'
+import json, sys, os
+for f in ("en_us.json", "zh_cn.json"):
+    d = json.load(open(os.path.join(sys.argv[1], f), encoding="utf-8"))
+    json.dump({k: v for k, v in d.items() if k.startswith("radaraddon.overspeed.")}, open(os.path.join(sys.argv[2], f), "w", encoding="utf-8"), ensure_ascii=False)
+PY
+fi
 source $RG/vs-cp.sh
-$RG/compile.sh $T/out $(find $T/src -name "*.java") $FIXFILES 2>&1 | grep -v "^Note:" || true
+$RG/compile.sh $T/out $(find $T/src -name "*.java") $REAL 2>&1 | grep -v "^Note:" || true
 [ -f $T/out/com/yourname/radaraddon/selftest/VSpeedTest.class ] || { echo "BUILD FAILED"; exit 1; }
+[ "$FIX" != 1 ] || [ -f $T/out/com/yourname/radaraddon/vs2/OverspeedGuard.class ] || { echo "BUILD FAILED (overspeed sources)"; exit 1; }
 cp -r $T/out/* $T/jar/
 cp $H/mods.toml.txt $T/jar/META-INF/mods.toml
-[ -f $H/mixins.radaraddon.json.txt ] && [ -n "$FIX" ] && cp $H/mixins.radaraddon.json.txt $T/jar/mixins.radaraddon.json
 printf '{"pack":{"description":"vspeed bench","pack_format":15}}' > $T/jar/pack.mcmeta
-if [ -f $T/jar/mixins.radaraddon.json ]; then printf 'Manifest-Version: 1.0\nMixinConfigs: mixins.radaraddon.json\n' > $T/manifest.txt; else printf 'Manifest-Version: 1.0\n' > $T/manifest.txt; fi
+printf 'Manifest-Version: 1.0\n' > $T/manifest.txt
 (cd $T/jar && jar cfm ../vspeed-official.jar ../manifest.txt .)
 java -jar $RG/server/libraries/net/minecraftforge/ForgeAutoRenamingTool/0.1.22/ForgeAutoRenamingTool-0.1.22-all.jar --input $T/vspeed-official.jar --output $T/vspeed.jar \
-  --names $RG/official2srg.tsrg --lib $RG/mc-forge-official.jar --lib $RG/jars/create-1.20.1-0.5.1.j.jar 2>&1 | tail -1
+  --names $RG/official2srg.tsrg --lib $RG/mc-forge-official.jar --lib $RG/jars/create-1.20.1-0.5.1.j.jar \
+  --lib $RG/jars/valkyrienskies-120-2.3.0-beta.10.jar 2>&1 | tail -1
 ls -la $T/vspeed.jar

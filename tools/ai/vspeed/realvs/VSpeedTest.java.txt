@@ -59,6 +59,11 @@ public final class VSpeedTest {
 	static final int VD = Integer.getInteger("vspeed.vd", 10);
 	static final double ALT = Double.parseDouble(System.getProperty("vspeed.alt", "200"));
 	static final boolean SPARK = Boolean.getBoolean("vspeed.spark");
+	/** Player kept this many metres beside source 0 (z) instead of on it: a pilotless ship for the overspeed scope (4.15). */
+	static final double CREW_OFFSET = Double.parseDouble(System.getProperty("vspeed.crewOffset", "0"));
+	/** "line" (default) or "circle": source 0 flies a circle of RADIUS (4.17); BACK flies it the other way round. */
+	static final boolean CIRCLE = "circle".equals(System.getProperty("vspeed.path", "line"));
+	static final double RADIUS = Double.parseDouble(System.getProperty("vspeed.radius", "400"));
 	static final int SETTLE = 15;
 	static final int[] SIZE = java.util.Arrays.stream(System.getProperty("vspeed.size", "5x3x3").split("x")).mapToInt(Integer::parseInt).toArray();
 
@@ -151,7 +156,7 @@ public final class VSpeedTest {
 		// the integrated server follows the client's (small) render distance; the bench wants the server's VD
 		cache.setViewDistance(VD);
 		step(server, level, player, wall);
-		if ((phase == 1 || phase == 3) && !sources.isEmpty()) horizon(level, phase == 1 ? 1 : -1);
+		if ((phase == 1 || phase == 3) && !sources.isEmpty() && !CIRCLE) horizon(level, phase == 1 ? 1 : -1);
 		if (now - secStart >= 1_000_000_000L) {
 			sec++;
 			report(server, level, player, (now - secStart) / 1e9);
@@ -192,7 +197,7 @@ public final class VSpeedTest {
 				move(level, player, wall, sign);
 				// BACK stops where OUT started, so that all of it is over terrain generated on the way out
 				double[] s0 = sources.get(0);
-				boolean home = phase == 3 && (s0[0] - pos0[0]) * s0[2] + (s0[1] - pos0[1]) * s0[3] <= 0;
+				boolean home = !CIRCLE && phase == 3 && (s0[0] - pos0[0]) * s0[2] + (s0[1] - pos0[1]) * s0[3] <= 0;
 				if (wall - legStartWall >= LEG || home) {
 					if (phase == 1) begin(server, 2, wall, "hold");
 					else begin(server, 4, wall, home ? "end (back at the start)" : "end");
@@ -245,7 +250,7 @@ public final class VSpeedTest {
 			double[] ns = new double[]{x, z, s[2], s[3], wall};
 			sources.set(i, ns);
 			if (i == 0) {
-				player.teleportTo(level, x, ALT + 3, z, sign >= 0 ? -90f : 90f, 10f);
+				player.teleportTo(level, x, ALT + 3, z + CREW_OFFSET, sign >= 0 ? -90f : 90f, 10f);
 			} else {
 				ChunkPos cp = new ChunkPos(BlockPos.containing(x, ALT, z));
 				ChunkPos old = ticketAt.get(i);
@@ -255,6 +260,28 @@ public final class VSpeedTest {
 					ticketAt.set(i, cp);
 				}
 			}
+		}
+	}
+
+	private static java.lang.reflect.Method overspeedStatus;
+	private static boolean overspeedTried;
+
+	/** With the real overspeed sources built in (FIX=1): its /radar_overspeed lines, once a second, prefixed "O ". */
+	@SuppressWarnings("unchecked")
+	private static void overspeedStatus(MinecraftServer server) {
+		if (!overspeedTried) {
+			overspeedTried = true;
+			try {
+				overspeedStatus = Class.forName("com.yourname.radaraddon.vs2.OverspeedGuard").getMethod("status", MinecraftServer.class);
+			} catch (ReflectiveOperationException e) {
+				overspeedStatus = null;
+			}
+		}
+		if (overspeedStatus == null) return;
+		try {
+			for (String line : (List<String>) overspeedStatus.invoke(null, server)) say("O " + line);
+		} catch (ReflectiveOperationException e) {
+			RadarAddonMod.LOGGER.error("[VSPEED] overspeed status", e);
 		}
 	}
 
@@ -371,6 +398,10 @@ public final class VSpeedTest {
 			byType.put("ERR " + ex, 1);
 		}
 		double mean = ticksThisSec == 0 ? 0 : tickSumNs / 1e6 / ticksThisSec;
+		// 4.14: chunks FULL within the view distance square round the player
+		int vdFull = 0, pcx = player.getBlockX() >> 4, pcz = player.getBlockZ() >> 4;
+		for (int dx = -VD; dx <= VD; dx++) for (int dz = -VD; dz <= VD; dz++) if (cache.getChunkNow(pcx + dx, pcz + dz) != null) vdFull++;
+		overspeedStatus(server);
 		stableSecs = pendingFull == 0 && ticksThisSec / secs >= 18 ? stableSecs + 1 : 0;
 		String vs = ModList.get().isLoaded("valkyrienskies") ? VSpeedVs.line(server, level) : "vs -";
 		String ship = "ship".equals(MODE) ? VSpeedShip.line(level) : "";
@@ -378,8 +409,8 @@ public final class VSpeedTest {
 		String ahead = aheadFullMin == 99 ? "ahead -" : "aheadFull " + aheadFullMin + " aheadVs " + aheadVsMin;
 		aheadFullMin = 99;
 		aheadVsMin = 99;
-		say(String.format(Locale.ROOT, "S %d t %.1f ph %d tps %.1f mspt %.1f max %.0f | %s | load %d new %d unload %d loaded %d holders %d pendFull %d | %s | px %.0f pz %.0f | %s | tickets %s | heap %d",
-				sec, (System.nanoTime() - t0Wall) / 1e9, phase, ticksThisSec / secs, mean, tickMaxNs / 1e6, ahead, LOADS.getAndSet(0), NEW.getAndSet(0), UNLOADS.getAndSet(0), cache.getLoadedChunksCount(), holders, pendingFull,
+		say(String.format(Locale.ROOT, "S %d t %.1f ph %d tps %.1f mspt %.1f max %.0f vdFull %d | %s | load %d new %d unload %d loaded %d holders %d pendFull %d | %s | px %.0f pz %.0f | %s | tickets %s | heap %d",
+				sec, (System.nanoTime() - t0Wall) / 1e9, phase, ticksThisSec / secs, mean, tickMaxNs / 1e6, vdFull, ahead, LOADS.getAndSet(0), NEW.getAndSet(0), UNLOADS.getAndSet(0), cache.getLoadedChunksCount(), holders, pendingFull,
 				vs, player.getX(), player.getZ(), ship, byType, (rt.totalMemory() - rt.freeMemory()) >> 20));
 	}
 }

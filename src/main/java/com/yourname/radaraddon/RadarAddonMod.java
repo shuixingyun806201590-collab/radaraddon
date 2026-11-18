@@ -2356,6 +2356,11 @@ public class RadarAddonMod {
          net.minecraftforge.fml.config.ModConfig.Type.COMMON,
          com.yourname.radaraddon.airc.game.AircConfig.SPEC,
          com.yourname.radaraddon.airc.game.AircConfig.FILE);
+      // VSPEED-1: fast crewed VS ships, lane tickets and the readiness speed limit (config/radaraddon-overspeed.toml, off by default).
+      net.minecraftforge.fml.ModLoadingContext.get().registerConfig(
+         net.minecraftforge.fml.config.ModConfig.Type.COMMON,
+         com.yourname.radaraddon.vs2.OverspeedConfig.SPEC,
+         com.yourname.radaraddon.vs2.OverspeedConfig.FILE);
       // PL-014 D3: per-world server switches for tactical radio / Milu support (serverconfig/radaraddon-radio-server.toml).
       net.minecraftforge.fml.ModLoadingContext.get().registerConfig(
          net.minecraftforge.fml.config.ModConfig.Type.SERVER,

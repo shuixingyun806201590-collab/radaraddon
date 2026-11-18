@@ -2,13 +2,25 @@ package com.yourname.radaraddon;
 
 import net.minecraftforge.fml.common.Mod;
 
-/** VSPEED-1 bench stand-in for the real mod class: a name and a logger (the bench drives vanilla / VS only). */
+/**
+ * VSPEED-1 bench stand-in for the real mod class: a name, a logger, and (when the bench is built with the real overspeed sources)
+ * the same config registration as the real class.
+ */
 @Mod(RadarAddonMod.MOD_ID)
 public class RadarAddonMod {
 	public static final String MOD_ID = "radaraddon";
 	public static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger("radaraddon");
 
 	public RadarAddonMod() {
-		LOGGER.info("[VSPEED bench] mod constructed");
+		try {
+			Class<?> c = Class.forName("com.yourname.radaraddon.vs2.OverspeedConfig");
+			net.minecraftforge.fml.ModLoadingContext.get().registerConfig(net.minecraftforge.fml.config.ModConfig.Type.COMMON,
+					(net.minecraftforge.common.ForgeConfigSpec) c.getField("SPEC").get(null), (String) c.getField("FILE").get(null));
+			LOGGER.info("[VSPEED bench] mod constructed with the real overspeed sources");
+		} catch (ClassNotFoundException e) {
+			LOGGER.info("[VSPEED bench] mod constructed (baseline: no overspeed sources)");
+		} catch (ReflectiveOperationException e) {
+			throw new IllegalStateException("overspeed config", e);
+		}
 	}
 }

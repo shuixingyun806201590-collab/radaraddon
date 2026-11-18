@@ -1,0 +1,59 @@
+package com.yourname.radaraddon.vs2;
+
+import java.util.ArrayList;
+import java.util.List;
+import javax.annotation.Nullable;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import org.valkyrienskies.core.api.ships.LoadedServerShip;
+import org.valkyrienskies.core.api.ships.Ship;
+import org.valkyrienskies.mod.common.VSGameUtilsKt;
+
+/**
+ * VSPEED-1 bench stand-in: the VsPhysics methods OverspeedGuard uses, on VS's own API; the real speedLimit / clearSpeedLimit /
+ * speedLimitStats are appended by build.sh, copied out of the real class unchanged.
+ */
+public final class VsPhysics {
+	private static final List<java.util.function.Consumer<Object>> DELETING = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+	private VsPhysics() {}
+
+	public static List<Object> allShips(Level level) {
+		List<Object> out = new ArrayList<>();
+		if (!(level instanceof ServerLevel sl)) return out;
+		for (LoadedServerShip s : VSGameUtilsKt.getShipObjectWorld(sl).getLoadedShips()) out.add(s);
+		return out;
+	}
+
+	public static boolean isShipInDimension(Level level, @Nullable Object ship) {
+		return ship instanceof Ship s && level != null && s.getChunkClaimDimension().equals(VSGameUtilsKt.getDimensionId(level));
+	}
+
+	public static long shipId(@Nullable Object ship) {
+		return ship instanceof Ship s ? s.getId() : 0L;
+	}
+
+	public static Vec3 linearVelocity(@Nullable Object ship) {
+		if (!(ship instanceof Ship s)) return Vec3.ZERO;
+		org.joml.Vector3dc v = s.getVelocity();
+		return new Vec3(v.x(), v.y(), v.z());
+	}
+
+	@Nullable
+	public static AABB worldBounds(Object ship) {
+		if (!(ship instanceof Ship s)) return null;
+		org.joml.primitives.AABBdc b = s.getWorldAABB();
+		return new AABB(b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ());
+	}
+
+	@Nullable
+	public static Object loadedShipById(Level level, long id) {
+		return level instanceof ServerLevel sl ? VSGameUtilsKt.getShipObjectWorld(sl).getLoadedShips().getById(id) : null;
+	}
+
+	public static void onShipDeleting(java.util.function.Consumer<Object> listener) {
+		if (listener != null) DELETING.add(listener);
+	}
+

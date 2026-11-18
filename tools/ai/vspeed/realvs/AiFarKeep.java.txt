@@ -1,0 +1,12 @@
+package com.yourname.radaraddon.ai;
+
+import net.minecraft.server.level.ServerLevel;
+
+/** VSPEED-1 bench stand-in: no AI pilots here; -Dvspeed.ai=true makes every hull count as one AiFarKeep holds (acceptance 4.16). */
+public final class AiFarKeep {
+	private AiFarKeep() {}
+
+	public static boolean holdsChunksFor(ServerLevel sl, long id) {
+		return Boolean.getBoolean("vspeed.ai");
+	}
+}
