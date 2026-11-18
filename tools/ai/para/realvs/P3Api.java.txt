@@ -116,6 +116,15 @@ public final class P3Api {
         }
     }
 
+    /** ParachuteSkippedDraw.extraDraws() (the parachute session's canopy redraw, fix/chute-skip-draw), "absent" on code without it. */
+    public static String chuteDrawExtra() {
+        try {
+            return String.valueOf(Class.forName("com.yourname.radaraddon.client.ParachuteSkippedDraw").getMethod("extraDraws").invoke(null));
+        } catch (ReflectiveOperationException ex) {
+            return "absent";
+        }
+    }
+
     /** A public static int of a production class (ParaJumpPoses / ParaRallyRules), else the given value (old code). */
     public static int intConst(String cls, String field, int dflt) {
         try {

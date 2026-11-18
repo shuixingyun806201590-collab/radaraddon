@@ -18,5 +18,5 @@ for f in world/LoadedBlocks mixin/vs/MixinVsServerDeleteShip campaign/soldier/So
   client/ParachuteKeys client/RoundCanopyDraw client/AirdropCrateRenderer client/RetroCanopyRenderer client/DragCanopyRenderer client/RetroPlumeParticle client/CrossCanopyDraw; do echo $R/$f.java; done
 find $W/pa2stubs $W/taovstub -name '*.java'
 # optional (newer checkouts only): P3 crew sight view's camera helper
-for f in client/CameraPositions; do [ -f $R/$f.java ] && echo $R/$f.java; done
+for f in client/CameraPositions client/ParachuteSkippedDraw; do [ -f $R/$f.java ] && echo $R/$f.java; done
 true

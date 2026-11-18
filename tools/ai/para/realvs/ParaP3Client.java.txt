@@ -78,8 +78,8 @@ public final class ParaP3Client {
     static final Map<UUID, net.minecraft.world.phys.Vec3> LAST_DRAWN = new HashMap<>();
 
     public static synchronized String frameSummary() {
-        return String.format(java.util.Locale.ROOT, "P3-FRAME canopies: in view %d frames, skipped by vanilla (section uncompiled) %d, their paratrooper riders so skipped %d (redrawn by ParatrooperShipDraw)%n",
-                chuteFrames, chuteSkipped, chuteRiderSkipped) + String.format(java.util.Locale.ROOT, "P3-FRAME summary: trooper frames %d, drawn outside the cabin %d (worst %.2f), hidden by the renderer %d, jumps > 1 block frame to frame %d (worst %.2f), in view but not drawn %d, culled (dispatcher said no) %d, extra draws (ParatrooperShipDraw) %s",
+        return String.format(java.util.Locale.ROOT, "P3-FRAME canopies: in view %d frames, skipped by vanilla (section uncompiled) %d (canopy redraws by ParachuteSkippedDraw %s), their paratrooper riders so skipped %d (redrawn by ParatrooperShipDraw)%n",
+                chuteFrames, chuteSkipped, P3Api.chuteDrawExtra(), chuteRiderSkipped) + String.format(java.util.Locale.ROOT, "P3-FRAME summary: trooper frames %d, drawn outside the cabin %d (worst %.2f), hidden by the renderer %d, jumps > 1 block frame to frame %d (worst %.2f), in view but not drawn %d, culled (dispatcher said no) %d, extra draws (ParatrooperShipDraw) %s",
                 frames, outFrames, worstOut, hidFrames, jumpFrames, worstJump, notDrawn, culled, P3Api.shipDrawExtra());
     }
 

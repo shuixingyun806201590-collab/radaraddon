@@ -128,6 +128,10 @@ public final class ParaP3Flow {
     static long boardAt = -1, seatedAt = -1, takeoffAt = -1, redAt = -1, greenAt = -1, allOutAt = -1, doneAt = -1, circleFrom = -1;
     static Vec3 rallyFirst, rallyFinal, playerLandPos, ownerShore;
     static final Map<UUID, Long> looseFrom = new LinkedHashMap<>(), pulledAt = new HashMap<>();
+    /** Task 4 (PC-7 fix/pc7-line-lost vs H1 pullLoose): per jumper out before K4 - armed by PC-7 when his line went, canopies ridden, opening height. */
+    static final Map<UUID, Long> pc7ArmedAt = new HashMap<>();
+    static final Map<UUID, java.util.Set<Integer>> chuteIds = new HashMap<>();
+    static final Map<UUID, Double> chuteAlt = new HashMap<>();
     static final Map<UUID, Double> pullAlt = new HashMap<>();
     static final Set<UUID> sawChute = new HashSet<>();
     static long ownerPondAt = -1, ownerAshoreAt = -1, ownerBoatAt = -1;
@@ -443,6 +447,13 @@ public final class ParaP3Flow {
             } else {
                 boardWalk.remove(u);
             }
+            if (k4At >= 0 && exitOrder.contains(u)) {
+                if (com.yourname.radaraddon.parachute.NpcParachutes.armed(tr) && !com.yourname.radaraddon.parachute.NpcParachutes.hooked(tr) && !pc7ArmedAt.containsKey(u)) {
+                    pc7ArmedAt.put(u, t);
+                    say(String.format(Locale.ROOT, "TASK4 %s armed by PC-7 at t=%d (K4 t=%d), %.1f over the ground", id(u), t, k4At, tr.getY() - ground));
+                }
+                if (tr.getVehicle() instanceof ParachuteEntity pe) chuteIds.computeIfAbsent(u, k -> new java.util.HashSet<>()).add(pe.getId());
+            }
             if (k4At >= 0 && exitOrder.contains(u) && !pulledAt.containsKey(u)) {        // H1: off the line in the air -> pulled
                 boolean under = tr.getVehicle() instanceof ParachuteEntity;
                 if (under && !looseFrom.containsKey(u)) sawChute.add(u);          // opened by his line before K4: not a loose one
@@ -491,6 +502,7 @@ public final class ParaP3Flow {
             }
             if (outAt.containsKey(u) && !chuteAt.containsKey(u) && tr.getVehicle() instanceof ParachuteEntity) {
                 chuteAt.put(u, t);
+                chuteAlt.put(u, tr.getY() - ground);
                 say(String.format(Locale.ROOT, "%s canopy open at t=%d (%.2f s out), %.1f over the ground", id(u), t, (t - outAt.get(u)) / 20.0, tr.getY() - ground));
                 if (chuteAt.size() == 1) cap(String.format(Locale.ROOT, "静力绳拉开伞：出门 %.1f 秒，离地约 %.0f 格", (t - outAt.get(u)) / 20.0, tr.getY() - ground));
             }
@@ -1619,6 +1631,29 @@ public final class ParaP3Flow {
             float worstHurt = 0;
             for (UUID u : looseFrom.keySet()) worstHurt = Math.max(worstHurt, landDamage.getOrDefault(u, 99f));
             check(String.format(Locale.ROOT, "H1 those pulled landed unhurt (worst %.1f)", worstHurt), !looseFrom.isEmpty() && worstHurt == 0);
+            // task 4: with fix/pc7-line-lost a jumper whose line went with the plane is armed by PC-7 (opens after his free fall);
+            // H1's pullLoose is for the ones nobody armed - exactly one of them may open him, one canopy each, opened high enough
+            StringBuilder t4 = new StringBuilder();
+            boolean one = true, high = true, unhurt = true;
+            int byPc7 = 0, byPull = 0, outAtK4 = 0;
+            for (UUID u : exitOrder) {
+                Long c = chuteAt.get(u);
+                if (c != null && c < k4At) continue;                              // opened by his line before K4
+                outAtK4++;
+                boolean a = pc7ArmedAt.containsKey(u), p = pulledAt.containsKey(u);
+                if (a) byPc7++;
+                if (p) byPull++;
+                int n = chuteIds.getOrDefault(u, java.util.Set.of()).size();
+                double alt = chuteAlt.getOrDefault(u, Double.NaN);
+                float hurt = landDamage.getOrDefault(u, 99f);
+                if (a == p || n != 1) one = false;
+                if (!(alt >= 20)) high = false;
+                if (hurt != 0) unhurt = false;
+                t4.append(String.format(Locale.ROOT, " %s: %s, canopies %d, opened %.1f over the ground (%.2f s after K4), landing hurt %.1f;", id(u),
+                        a && p ? "BOTH PC-7 armed and pulled" : a ? "PC-7 armed" : p ? "pulled (H1)" : "nobody", n, alt, c == null ? Double.NaN : (c - k4At) / 20.0, hurt));
+            }
+            check(String.format(Locale.ROOT, "task4 line lost at K4 (%d out): opened once by one side (PC-7 %d, H1 pull %d), one canopy each, opened >= 20 over the ground, unhurt:%s",
+                    outAtK4, byPc7, byPull, t4), outAtK4 > 0 && one && high && unhurt);
             check("acc15 K4 at t=" + k4At + ": " + aboardAtK4.size() + " aboard; their JUMP_ACT all NONE from 25 t after", k4At >= 0 && k4ActsOk && !aboardAtK4.isEmpty());
             int joined = 0;
             for (UUID u : aboardAtK4) if (phaseFirst.get(u)[AIR] >= 0 || phaseFirst.get(u)[ROLL] >= 0) joined++;
