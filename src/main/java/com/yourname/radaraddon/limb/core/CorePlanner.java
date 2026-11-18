@@ -41,6 +41,10 @@ public final class CorePlanner {
 	public static final double ACCEL = 3.0, BRAKE = 4.0, TURN_ACC = Math.toRadians(60.0), LAT_MAX = 3.0, SPIN_MAX = Math.toRadians(24.0);
 	/** Back up at most (m/s). */
 	public static final double BACK_MAX = 5.0;
+	/** The stroke limit: a planted foot may run this far past its PEP before the hull waits for it to lift (blocks). */
+	public static final double STROKE_SLACK = 0.2;
+	/** Foothold candidates: rings around the Raibert point (blocks), 8 ways each. */
+	static final double[] RINGS = {0.5, 1.0, 1.5};
 	/** A planted foot stays within this share of its leg's reach (the hull goes no higher). */
 	public static final double REACH_KEEP = 0.97;
 	/** The hull's up turns this share of the way to the plane of the terrain under the feet. */
@@ -102,6 +106,10 @@ public final class CorePlanner {
 	public CorePose[] poses;
 	/** Each leg's stance centre along the walk from its neutral point (blocks): midway between its AEP and PEP. */
 	private final double[] mid;
+	/** Each leg's half stroke (blocks): from its stance centre to its AEP / PEP. */
+	private final double[] halfRange;
+	/** The tick's time (s), for the stroke limit in #targets. */
+	private double tickNow;
 
 	public CorePlanner(CoreLeg[] legs, double[] comB, double[][] hullBoxes) {
 		this.legs = legs;
@@ -124,6 +132,7 @@ public final class CorePlanner {
 		tsOf = new double[n];
 		poses = new CorePose[n];
 		mid = new double[n];
+		halfRange = new double[n];
 		double h = 0.0, stand = Double.POSITIVE_INFINITY, rise = Double.POSITIVE_INFINITY;
 		for (CoreLeg l : legs) {
 			double[] nb = l.neutral();
@@ -190,6 +199,7 @@ public final class CorePlanner {
 			l.standOut = bestOut;
 			double aep = reachAlong(l, 1.0), pep = reachAlong(l, -1.0);
 			mid[i] = aep >= 0.0 && pep >= 0.0 ? 0.5 * (aep - pep) : 0.0;
+			halfRange[i] = aep >= 0.0 && pep >= 0.0 ? 0.5 * (aep + pep) : 0.0;
 			least = Math.min(least, aep >= 0.0 && pep >= 0.0 ? 0.5 * (aep + pep) : 0.0);
 			rise = Math.min(rise, Math.sqrt(Math.max(0.0, 0.97 * l.reachMax * 0.97 * l.reachMax - l.standOut * l.standOut)) - l.standH);
 		}
@@ -298,6 +308,7 @@ public final class CorePlanner {
 
 	/** One server tick; {@code s} the body as the server sees it, {@code hull} for the feet that landed in the physics. */
 	public CoreTargets tick(double now, CoreState s, CoreCommand c, CoreGround g, CoreHull hull) {
+		tickNow = now;
 		double dt = Double.isFinite(last) ? Math.max(0.0, Math.min(0.25, now - last)) : DT;
 		last = now;
 		if (c.dir != null && (Math.abs(c.dir[0] - dirB[0]) > 1.0e-6 || Math.abs(c.dir[2] - dirB[2]) > 1.0e-6)) {
@@ -551,24 +562,39 @@ public final class CorePlanner {
 			tx = cw[0];
 			tz = cw[2];
 		}
-		double[] best = snap(nx, nz, g, l.footR);
-		toB[i] = at.toBody(best);
-		double lo = 0.0, hi = 1.0;
-		for (int it = 0; it < 12; it++) {
-			double u = it == 0 ? 1.0 : 0.5 * (lo + hi);
-			double[] c = snap(nx + (tx - nx) * u, nz + (tz - nz) * u, g, l.footR);
-			if (clearLanding(i, at, c, g, Math.abs(vCmd) * ts)) {
-				best = c;
-				toB[i] = at.toBody(c);
-				if (it == 0) {
-					break;
+		// the foothold (ANYmal's online foothold choice, simplified): the Raibert point first, then candidates on rings around
+		// it nearest first, each kept inside the leg's stroke; the first clear of the hull, the ground and the neighbours at
+		// touchdown, mid-stance and the stance's end. None clear: the stance centre.
+		double[] best = null;
+		java.util.Set<Long> seen = new java.util.HashSet<>();
+		for (int ring = -1; ring < RINGS.length && best == null; ring++) {
+			for (int w = 0; w < (ring < 0 ? 1 : 8) && best == null; w++) {
+				double cang = w * Math.PI / 4.0, rr = ring < 0 ? 0.0 : RINGS[ring];
+				double[] cw = clampStroke(i, at, tx + rr * Math.cos(cang), tz + rr * Math.sin(cang));
+				double[] c = snap(cw[0], cw[1], g, l.footR);
+				if (!seen.add(Math.round(c[0] * 20.0) * 1_000_003L + Math.round(c[2] * 20.0)) || !clearLanding(i, at, c, g, Math.abs(vCmd) * ts)) {
+					continue;
 				}
-				lo = u;
-			} else {
-				hi = u;
+				best = c;
 			}
 		}
+		if (best == null) {
+			best = snap(nx, nz, g, l.footR);
+		}
+		toB[i] = at.toBody(best);
 		return best;
+	}
+
+	/** World (x, z) moved into leg {@code i}'s stroke: within half a stride of its stance centre along the walk, a block across. */
+	private double[] clampStroke(int i, CoreState at, double x, double z) {
+		double[] tb = at.toBody(new double[] {x, 0.0, z}), nbb = home(i);
+		double dx = tb[0] - nbb[0], dz = tb[2] - nbb[2];
+		double al = dx * dirB[0] + dz * dirB[2], lt = -dx * dirB[2] + dz * dirB[0];
+		double half = 0.5 * 0.85 * strideMax;
+		al = Math.max(-half, Math.min(half, al));
+		lt = Math.max(-1.0, Math.min(1.0, lt));
+		double[] cw = at.toWorld(new double[] {nbb[0] + dirB[0] * al - dirB[2] * lt, nbb[1], nbb[2] + dirB[2] * al + dirB[0] * lt});
+		return new double[] {cw[0], cw[2]};
 	}
 
 	private boolean clearLanding(int i, CoreState at, double[] c, CoreGround g, double travel) {
@@ -578,13 +604,18 @@ public final class CorePlanner {
 		if (travel <= 0.0) {
 			return true;
 		}
-		// where the stance ends: the hull moved on by the stance's travel
-		CoreState end = at.copy();
+		// mid-stance and where the stance ends: the hull moved on by half and all of the stance's travel
 		double[] dw = at.dirToWorld(dirB);
 		double dl = Math.hypot(dw[0], dw[2]);
-		end.p[0] += dw[0] / dl * travel * Math.signum(vCmd);
-		end.p[2] += dw[2] / dl * travel * Math.signum(vCmd);
-		return clearPose(i, end, c, g);
+		for (double share : new double[] {0.5, 1.0}) {
+			CoreState end = at.copy();
+			end.p[0] += dw[0] / dl * travel * share * Math.signum(vCmd);
+			end.p[2] += dw[2] / dl * travel * share * Math.signum(vCmd);
+			if (!clearPose(i, end, c, g)) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	private boolean clearPose(int i, CoreState at, double[] c, CoreGround g) {
@@ -919,7 +950,34 @@ public final class CorePlanner {
 		double[] up = {-fa / nl, 1.0 / nl, -fb / nl};
 		double[] dw = s.dirToWorld(dirB);
 		double dl = Math.hypot(dw[0], dw[2]);
-		double[] vT = {dl > 0 ? dw[0] / dl * vCmd : 0.0, 0.0, dl > 0 ? dw[2] / dl * vCmd : 0.0};
+		// the stroke limit (hexapod walkers since Walknet: the body goes no faster than the legs can follow): no planted foot
+		// runs past its PEP before its lift - a lift held back (a neighbour not down yet) holds the hull back with it
+		double vt = vCmd;
+		if (Math.abs(vCmd) > 0.05 && jump == JUMP_NONE && !lying) {
+			double cap = Math.abs(vCmd), sign = Math.signum(vCmd);
+			for (int i = 0; i < n; i++) {
+				if (mode[i] != CoreTargets.FOOT_PLANTED) {
+					continue;
+				}
+				double[] fbb = s.toBody(anchor[i]), hm = home(i);
+				double along = (fbb[0] - hm[0]) * dirB[0] + (fbb[2] - hm[2]) * dirB[2];
+				double left = halfRange[i] + sign * along + STROKE_SLACK;
+				double until;
+				if (pending[i]) {
+					until = t0[i] - tickNow;
+				} else if (owed[group[i]]) {
+					until = DT;
+				} else if (Double.isFinite(period)) {
+					double off = 0.5 * group[i];
+					until = (off - phase - Math.floor(off - phase)) * period;
+				} else {
+					until = Double.POSITIVE_INFINITY;
+				}
+				cap = Math.min(cap, Math.max(0.0, left) / Math.max(DT, until));
+			}
+			vt = sign * cap;
+		}
+		double[] vT = {dl > 0 ? dw[0] / dl * vt : 0.0, 0.0, dl > 0 ? dw[2] / dl * vt : 0.0};
 		int m = switch (jump) {
 			case JUMP_PUSH -> CoreTargets.PUSH;
 			case JUMP_AIR -> CoreTargets.AIR;

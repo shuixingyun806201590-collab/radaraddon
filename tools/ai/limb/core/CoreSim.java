@@ -199,10 +199,13 @@ public class CoreSim {
 					for (int k = 0; k < p.points.length; k++) wps[i][k] = s.toWorld(p.points[k]);
 					final double[] footW = wps[i][wps[i].length - 1];
 					final double fr = legs[i].footR + 0.05;
-					volGround = Math.max(volGround, CoreClip.volume(wps[i], legs[i].radius, 0.12, (x, y, z) -> {
+					double vg0 = volGround, vgi = CoreClip.volume(wps[i], legs[i].radius, 0.12, (x, y, z) -> {
 						if (Math.pow(x - footW[0], 2) + Math.pow(y - footW[1], 2) + Math.pow(z - footW[2], 2) < fr * fr) return false;
 						return y < groundAt(x, z) - 1.0e-6 + 0.0 * 0;
-					}));
+					});
+					volGround = Math.max(volGround, vgi);
+					if (System.getenv("CORE_CLIP") != null && vgi > 0.02) System.out.printf(java.util.Locale.ROOT, "C gnd t %.2f leg %d mode %d vol %.4f foot %s%n", t, i, plan.mode[i], vgi,
+							java.util.Arrays.toString(java.util.Arrays.stream(p.foot).map(x -> Math.round(x * 100) / 100.0).toArray()));
 				}
 				for (int i = 0; i < n; i++) {
 					for (int j = i + 1; j < n; j++) {
