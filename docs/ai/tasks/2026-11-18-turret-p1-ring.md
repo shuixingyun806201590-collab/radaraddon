@@ -1,6 +1,6 @@
 # TURRET-P1 炮塔座圈最小切片：激活 / 转方位 / 构件交互 / CBC 炮弹按格受击 / 收起
 
-- 状态：**审查 11-18：P1 及返修可合（8.9）；P1b 可合；P2 驳回返修（1 阻断 / 1 高 / 1 中，见 8.10）→ 已返修待复审（9.2）；P4 预审 3 中已修待终审（9.3），整条分支待 P2 复审后合线**；初审（第 8 段）2 阻断 / 1 高 / 4 中已修；原报：`feat/turret-loader` 已推；离线 28 项 + 4 变异过；容器真客户端全过，见第 6 段；整模组未 gradle 编译，用户整合包运行待验
+- 状态：**审查 11-18：P1（8.9）、P1b（8.10）、P2 返修（8.12）、P4（8.13）全部通过，整条分支可合线；合线前整合会话补登 `CranePartEntity` / `BlueprintContraptionPrep` 两个共享文件并解决 lang 末尾冲突**；初审（第 8 段）2 阻断 / 1 高 / 4 中已修；原报：`feat/turret-loader` 已推；离线 28 项 + 4 变异过；容器真客户端全过，见第 6 段；整模组未 gradle 编译，用户整合包运行待验
 - 来源：策划卡 [PL-023](../plans/PL-023-turret-loader-20261118.md) P1；用户 11-18 "直接把这个做了"（先策划后任务卡的顺序因此压缩：本卡由执行会话自己写，**事后**交审卡 + 审代码）
 - 执行：本会话（turret-loader 会话）；允许替代：无
 - 准入：推送 GitHub；能跑容器真客户端（`tools/ai/turret/realgame/`）
@@ -334,6 +334,45 @@
   - 试合并 `integrate-20261014@46177db4`：仍只有两个 lang 文件末尾冲突（L16）。
 - **新存档键**：`TrunnionRate`，属于新方块实体，只追加。
 - **运行待验**：附属模组的炮、速射炮闩、L10 / L11 / L14 的实机效果、整模组编译。
+
+### 8.13 P4a / P4b 终审（审查会话，11-18，`6d0376a2` 修 8.11 的 M7 / M8 / M9；分支头含审查提交）
+**结论：P4 通过，整条分支（P1、P1b、P2、P4）审查完毕，可以合线。** 合线前两件事：
+- 整合会话补登两个共享文件：`crane/rig/CranePartEntity`（本卡卡头写着"不许碰 crane/*"）、`blueprint/BlueprintContraptionPrep`。
+- 合线时解决 lang 两个文件的末尾冲突（L16）。
+
+- **M7（非战斗触发）已修**：
+  - `onProjectileHit` 只对 CBC 的 `AbstractCannonProjectile` 记命中；
+  - `TurretCookoff.byFire` 要求移除与命中在**同一刻**；
+  - 容器 C7（雪球加同刻破坏，不炸）、C8（命中 1 秒后挖掉，不炸）。
+- **M8（我们的武器不触发）已修**：
+  - `DestructionBreaker.breakBlock` 只多一句：要破坏的是座圈时先 `markHit()`，其余方块逐位不变。
+  - CBC 机炮弹由 `TurretHits.markRing` 检查本刻线段是否穿过座圈格（船上先换到船坞坐标）。
+  - 容器 C9（真 CBC 机炮打掉座圈，殉爆）、C10（破坏服务打掉，殉爆）。
+  - C10 用的是容器里的破坏服务替身，真 `DestructionBreaker` 那一句要在整模组里运行验证。
+- **M9（残骸会丢）已修**：
+  - 入库前落回：`TurretWrecks.settleForCapture` 挂在 `disassembleControlCraftFlaps` 开头，把本船的卡死残骸按搭建朝向放回成方块。
+    - 已查到三条路径都经 `FullShipIO.captureKeepItems` 走到这里：入库 / 机库 `ShipYardOps:674 / 1312 / 1378`、自动排障 `PhysAutoRemediation:261`；蓝图 `BlueprintControlCraft:508` 也经过这里。
+    - 被掀飞的残骸在世界里，不随船走，用扳手拆。
+  - 兜底拆成物品：`CranePartEntity.handlePlayerInteraction` 加了一个分支，只在 `owner == null` 且是残骸时生效，扳手按住 40 次。
+    - 先把储存物全部掉出，再按每块的掉落表掉物品，然后实体消失、标记清除，没有复制路径。
+    - 有主的部件和非残骸照旧走 Create 的处理。
+  - 接回仍然只认本车。
+  - 容器 M9 两条（入库前卡死残骸放回 1 座；40 次扳手拆出 2 块木板，拿别的物品无效）。
+- **预审低项也一并修了**：
+  - 被击穿弹药箱里的非弹药物品，炸后在命中点掉出；
+  - `cookoff()` 没炸成时不再 `clearTable()`，炮塔仍归这个座圈。
+- **证据**：本环境在含 `6d0376a2` 的分支头上跑 `test_turret_pure.sh --mutate`：50 过，变异 22 / 22；第 21 轮容器日志 `turret-test-run21-p4-prereview-log.txt` 114 过、0 失败，M7 / M8 / M9 各条已读。
+- **仍是低项，记 TK-022 即可**：
+  - 飞行碰到未加载区块或满 400 刻会停在半空；落地只检测锚点一格。
+  - 崩服时序下可能少量刷弹药。
+  - 卡死接管后要收起再激活，炮和留位方块才恢复。
+  - 拆残骸时，非储存类方块实体里的数据随方块丢失（拆成废料，可以接受）。
+- **整条分支运行待验**：
+  - 整模组 gradle 编译（rcws / blueprint / destruction / crane 的改动在容器里都编不了）；
+  - 用户整合包实机；
+  - 船上掀飞；
+  - 真破坏服务的效果；
+  - 5.8.3edited 上 `TurretHits` 反射的字段（8.5）。
 
 ## 9 返修（执行会话，11-18；针对第 8 段，代码基线 = 审查提交之上的 `306eb634`）
 证据：[第 13 轮容器日志](evidence/turret-p1/turret-test-run13-review-fixes-log.txt) `TURRET_TEST done: 72 pass, 0 fail`、GL 错误 0；离线 `test_turret_pure.sh --mutate` 39 过、变异 13 / 13（含审查的 R1–R8）。日志此前被 `.gitignore` 的 `*.log` 吃掉，全部改名 `.txt` 入库（第 4、6、10、13 轮）。整模组仍未 gradle 编译。
