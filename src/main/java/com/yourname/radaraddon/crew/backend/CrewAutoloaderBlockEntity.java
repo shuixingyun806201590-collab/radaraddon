@@ -34,8 +34,9 @@ import java.util.Map;
 import java.util.WeakHashMap;
 
 /**
- * CREW-L1 (PL-027): the carousel autoloader under a turret's gun. 22 projectile cells (slots 0..21) over 22 charge cells
- * (22..43), one item per cell, one item handler on every side (hoppers / the turret's own counting and cook-off clearing,
+ * CREW-L1 (PL-027): the carousel autoloader under a turret's gun. 16 slot units (user 11-18): projectile cells 0..15 over
+ * charge cells 16..31, one item per cell; a big round (CBC's own shells) starts on an even unit and takes the next one too
+ * ({@link CrewAutoloaderRules#placeShot}), so 8 big or 16 standard; one item handler on every side (hoppers / the turret's own counting and cook-off clearing,
  * TURRET 11-18: a live block's side=null ITEM_HANDLER counts with TurretAmmo.units). Works only as a live block of an active
  * turret (turret_live): it loads that turret's trunnion gun through the turret's ground port, its elevation by the crew lease
  * (TurretGunPort.hold / the trunnion's command(CREW)), while the crew holds the turret. The load cycle is
@@ -53,8 +54,7 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
 
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
-            int k = CrewAmmoStore.kind(stack);
-            return slot < CrewAutoloaderRules.SLOTS ? k == CrewAmmoRules.AP || k == CrewAmmoRules.HE : k == CrewAmmoRules.CARTRIDGE;
+            return legal(slot, stack);
         }
 
         @Override
@@ -264,6 +264,75 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
         level.addFreshEntity(new net.minecraft.world.entity.item.ItemEntity(level, t[0], t[1], t[2], left));
     }
 
+    // ---- slot units (user 11-18: real-size rounds, 16 units, big = 2) ----------------------------------------------
+
+    private static final Map<net.minecraft.world.item.Item, Boolean> BIG = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * A big round: a block item whose block shape's cross-section is at least {@link CrewAutoloaderRules#BIG_MIN_PX} px (the same
+     * answer on both sides: the block's default-state shape); anything else is standard. Cached per item.
+     */
+    public static boolean bigItem(ItemStack s) {
+        if (s.isEmpty() || !(s.getItem() instanceof net.minecraft.world.item.BlockItem bi)) return false;
+        return BIG.computeIfAbsent(s.getItem(), it -> {
+            net.minecraft.world.phys.shapes.VoxelShape sh;
+            try {
+                sh = bi.getBlock().defaultBlockState().getShape(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
+            } catch (RuntimeException e) {                                  // a shape that needs a real level: standard, said once
+                CrewSeats.log("autoloader: no shape for %s (%s) - counted as a standard round", it, e);
+                return false;
+            }
+            if (sh.isEmpty()) return false;
+            net.minecraft.world.phys.AABB b = sh.bounds();
+            return CrewAutoloaderRules.big(CrewAutoloaderRules.crossPx(b.getXsize(), b.getYsize(), b.getZsize()));
+        });
+    }
+
+    /** Projectile sizes per start unit (0 / 1 / 2) and the charge cells filled. */
+    int[] sizes() {
+        int[] z = new int[CrewAutoloaderRules.SLOTS];
+        for (int u = 0; u < z.length; u++) {
+            ItemStack p = inv.getStackInSlot(u);
+            z[u] = p.isEmpty() ? 0 : CrewAutoloaderRules.units(bigItem(p));
+        }
+        return z;
+    }
+
+    boolean[] charges() {
+        boolean[] c = new boolean[CrewAutoloaderRules.SLOTS];
+        for (int u = 0; u < c.length; u++) c[u] = !inv.getStackInSlot(CrewAutoloaderRules.SLOTS + u).isEmpty();
+        return c;
+    }
+
+    /** May this one item go into {@code slot} now (hoppers ask cell by cell; placement rules of {@link CrewAutoloaderRules}). */
+    boolean legal(int slot, ItemStack stack) {
+        int k = CrewAmmoStore.kind(stack);
+        int n = CrewAutoloaderRules.SLOTS;
+        if (slot < 0 || slot >= 2 * n || !inv.getStackInSlot(slot).isEmpty()) return false;
+        int[] z = sizes();
+        boolean[] c = charges();
+        boolean[] o = CrewAutoloaderRules.occupied(z, c);
+        if (slot < n) {
+            if (k != CrewAmmoRules.AP && k != CrewAmmoRules.HE) return false;
+            boolean free = !o[slot] || (z[slot] == 0 && c[slot]);
+            if (!bigItem(stack)) return free;
+            return free && slot % 2 == 0 && slot + 1 < n && !o[slot + 1];
+        }
+        int u = slot - n;
+        return k == CrewAmmoRules.CARTRIDGE && (z[u] > 0 || !o[u]);
+    }
+
+    /** Units in use (0..16), for the status line. */
+    public int usedUnits() {
+        return CrewAutoloaderRules.usedUnits(sizes(), charges());
+    }
+
+    /** The units the round starting at unit {@code u} takes: 0 none, 1, 2 (client: where to draw it). */
+    public int unitsAt(int u) {
+        ItemStack p = inv.getStackInSlot(u);
+        return p.isEmpty() ? 0 : CrewAutoloaderRules.units(bigItem(p));
+    }
+
     /** Projectile cells holding {@code kind}. */
     private boolean[] wanted(int kind) {
         boolean[] w = new boolean[CrewAutoloaderRules.SLOTS];
@@ -271,8 +340,9 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
         return w;
     }
 
-    /** The charge cell the lift takes from: under the lift if filled, else the next filled one; -1 none. */
+    /** The charge cell the lift takes from: the selected round's own (its pair) if filled, else the next filled one; -1 none. */
     private int chargeCell() {
+        if (cell >= 0 && cell < CrewAutoloaderRules.SLOTS && filled(CrewAutoloaderRules.SLOTS + cell)) return CrewAutoloaderRules.SLOTS + cell;
         boolean[] w = new boolean[CrewAutoloaderRules.SLOTS];
         for (int i = 0; i < w.length; i++) w[i] = !inv.getStackInSlot(CrewAutoloaderRules.SLOTS + i).isEmpty();
         int c = CrewAutoloaderRules.nextCell(w, under);
@@ -304,10 +374,13 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
         }
     }
 
-    /** A free cell of the ring this item belongs to; -1 none / not a round. */
+    /** The cell this item goes to by the unit rules ({@link CrewAutoloaderRules#placeShot} / placeCharge); -1 none / not a round. */
     int freeCellFor(ItemStack one) {
-        for (int i = 0; i < inv.getSlots(); i++) {
-            if (inv.getStackInSlot(i).isEmpty() && inv.isItemValid(i, one)) return i;
+        int k = CrewAmmoStore.kind(one);
+        if (k == CrewAmmoRules.AP || k == CrewAmmoRules.HE) return CrewAutoloaderRules.placeShot(sizes(), charges(), bigItem(one));
+        if (k == CrewAmmoRules.CARTRIDGE) {
+            int u = CrewAutoloaderRules.placeCharge(sizes(), charges());
+            return u < 0 ? -1 : CrewAutoloaderRules.SLOTS + u;
         }
         return -1;
     }
@@ -398,7 +471,10 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
     @Override
     public void load(CompoundTag tag) {
         super.load(tag);
-        if (tag.contains("AlInv")) inv.deserializeNBT(tag.getCompound("AlInv"));
+        if (tag.contains("AlInv")) {
+            inv.deserializeNBT(tag.getCompound("AlInv"));
+            if (inv.getSlots() != 2 * CrewAutoloaderRules.SLOTS) relayout();   // a save from the 22-cell version (never shipped)
+        }
         phase = tag.getInt("AlPhase");
         ticks = tag.getInt("AlTicks");
         selectTicks = Math.max(1, tag.getInt("AlSel"));
@@ -433,6 +509,19 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
     public void invalidateCaps() {
         super.invalidateCaps();
         cap.invalidate();
+    }
+
+    /** Old 22-cell contents into the 16-unit layout; what no longer fits is logged (only test saves had 22 cells). */
+    private void relayout() {
+        java.util.List<ItemStack> all = new java.util.ArrayList<>();
+        for (int i = 0; i < inv.getSlots(); i++) if (!inv.getStackInSlot(i).isEmpty()) all.add(inv.getStackInSlot(i).copy());
+        inv.setSize(2 * CrewAutoloaderRules.SLOTS);
+        all.sort(java.util.Comparator.comparingInt(x -> CrewAmmoStore.kind(x) == CrewAmmoRules.CARTRIDGE ? 1 : 0));
+        for (ItemStack x : all) {
+            int to = freeCellFor(x);
+            if (to >= 0) inv.setStackInSlot(to, x);
+            else CrewSeats.log("autoloader %s: %s no longer fits the 16-unit ring (old save)", worldPosition.toShortString(), x);
+        }
     }
 
     /** The block broken: every round dropped where the block is. */

@@ -53,6 +53,24 @@ public final class CrewRoundDraw {
         pose.popPose();
     }
 
+    /**
+     * User 11-18: {@code s} at its REAL model size (no shrink-to-fit) lying nose -z, centred on x / z, bottom at y = 0. Block
+     * items as their block (FACING north), other items as their item model laid flat at half a block.
+     */
+    public static void drawReal(ItemStack s, PoseStack pose, MultiBufferSource buf, int light, int overlay) {
+        if (s == null || s.isEmpty()) return;
+        float[] z = size(s);
+        draw(s, pose, buf, light, overlay, z[0], z[1], z[2]);
+    }
+
+    /** The round's real size lying: {length along z, width x, height y} (block units). */
+    public static float[] size(ItemStack s) {
+        if (s == null || s.isEmpty()) return new float[]{0, 0, 0};
+        if (!(s.getItem() instanceof BlockItem bi)) return new float[]{0.5f, 0.25f, 0.05f};
+        float[] b = BOUNDS.computeIfAbsent(lying(bi.getBlock().defaultBlockState()), CrewRoundDraw::measure);
+        return new float[]{Math.max(1e-3f, b[5] - b[2]), Math.max(1e-3f, b[3] - b[0]), Math.max(1e-3f, b[4] - b[1])};
+    }
+
     /** The state lying nose -z: FACING / HORIZONTAL_FACING north when the block has one, else its default. */
     static BlockState lying(BlockState st) {
         if (st.hasProperty(BlockStateProperties.FACING)) return st.setValue(BlockStateProperties.FACING, Direction.NORTH);

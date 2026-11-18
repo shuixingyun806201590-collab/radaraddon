@@ -789,7 +789,7 @@ public class CrewChecks {
         ok(!CrewAutoloaderRules.mayStart(true, alRD, true, true) && !CrewAutoloaderRules.mayStart(true, alUN, true, true), "L1 start: never on a loaded albore or an unknown breech");
         ok(CrewAutoloaderRules.nextCell(new boolean[]{false, false, true, false, true}, 3) == 4 && CrewAutoloaderRules.nextCell(new boolean[]{false, true, false}, 2) == 1
                 && CrewAutoloaderRules.nextCell(new boolean[3], 0) == -1, "L1 carousel: next wanted cell turning one way (wraps)");
-        ok(CrewAutoloaderRules.cellsBetween(20, 2) == 4 && CrewAutoloaderRules.selectTicks(5, 5) == 1 && CrewAutoloaderRules.selectTicks(0, 3) == 3 * CrewAutoloaderRules.TICKS_PER_CELL,
+        ok(CrewAutoloaderRules.cellsBetween(14, 2) == 4 && CrewAutoloaderRules.selectTicks(5, 5) == 1 && CrewAutoloaderRules.selectTicks(0, 3) == 3 * CrewAutoloaderRules.TICKS_PER_CELL,
                 "L1 carousel: cells and ticks to turn");
         ok(CrewAutoloaderRules.loadAngle(-10, 60) == 0.0 && CrewAutoloaderRules.loadAngle(5, 60) == 5.0 && CrewAutoloaderRules.loadAngle(-20, -3) == -3.0,
                 "L1 loading angle clamped into the gun's range");
@@ -846,6 +846,69 @@ public class CrewChecks {
             fpone[7] = false;
             ok(fpOk && fpseen.size() == 9 && CrewAutoloaderRules.footprintFree(fpall) && !CrewAutoloaderRules.footprintFree(fpone)
                     && !CrewAutoloaderRules.footprintFree(new boolean[8]), "L1 3x3x1 footprint: nine distinct cells round the centre, placing needs all nine free");
+            // user 11-18: real-size rounds, 16 slot units, a big round (CBC's own: 10 x 16 x 10 px) takes 2 -> 8 big or 16 standard
+            int UN = CrewAutoloaderRules.SLOTS;
+            ok(UN == 16 && CrewAutoloaderRules.big(10) && CrewAutoloaderRules.big(12) && !CrewAutoloaderRules.big(9)
+                    && near(CrewAutoloaderRules.crossPx(0.625, 1.0, 0.625), 10) && near(CrewAutoloaderRules.crossPx(1.0, 0.5, 0.75), 12),
+                    "L1 units: 16; big from a 10 px cross-section (CBC ProjectileBlock is 10 px, the middle of its shape's sizes)");
+            int[] uz = new int[UN];
+            boolean[] uc = new boolean[UN];
+            int nBig = 0;
+            for (int k = 0; k < 10; k++) {
+                int at = CrewAutoloaderRules.placeShot(uz, uc, true);
+                if (at < 0) break;
+                ok(at % 2 == 0, "L1 units: a big round starts on an even unit (" + at + ")");
+                uz[at] = 2;
+                nBig++;
+            }
+            ok(nBig == 8 && CrewAutoloaderRules.usedUnits(uz, uc) == 16 && CrewAutoloaderRules.placeShot(uz, uc, false) == -1,
+                    "L1 units: 8 big fill the ring, then nothing fits");
+            int[] sz = new int[UN];
+            boolean[] sc = new boolean[UN];
+            int nStd = 0;
+            for (int k = 0; k < 20; k++) {
+                int at = CrewAutoloaderRules.placeShot(sz, sc, false);
+                if (at < 0) break;
+                sz[at] = 1;
+                nStd++;
+            }
+            ok(nStd == 16 && CrewAutoloaderRules.placeShot(sz, sc, true) == -1, "L1 units: 16 standard fill the ring, then nothing fits");
+            int[] umz = new int[UN];
+            boolean[] umc = new boolean[UN];
+            for (int k = 0; k < 4; k++) umz[CrewAutoloaderRules.placeShot(umz, umc, true)] = 2;
+            for (int k = 0; k < 8; k++) umz[CrewAutoloaderRules.placeShot(umz, umc, false)] = 1;
+            ok(CrewAutoloaderRules.usedUnits(umz, umc) == 16 && CrewAutoloaderRules.placeShot(umz, umc, false) == -1 && CrewAutoloaderRules.placeShot(umz, umc, true) == -1,
+                    "L1 units: a mix (4 big + 8 standard) uses exactly 16 units");
+            int[] uhz = new int[UN];
+            boolean[] uhc = new boolean[UN];
+            uhz[0] = 1;                                                         // a standard round at 0 -> a big one cannot start at 1 (odd)
+            int ub1 = CrewAutoloaderRules.placeShot(uhz, uhc, true);
+            uhz[ub1] = 2;
+            boolean[] uho = CrewAutoloaderRules.occupied(uhz, uhc);
+            ok(ub1 == 2 && uho[2] && uho[3] && !uho[1] && CrewAutoloaderRules.placeShot(uhz, uhc, false) == 1, "L1 units: a big round takes its unit and the next; a standard one fills the gap");
+            int[] upz = new int[UN];
+            boolean[] upc = new boolean[UN];
+            upz[4] = 2;
+            ok(CrewAutoloaderRules.placeCharge(upz, upc) == 4, "L1 pairs: a charge goes to the round that has none");
+            upc[4] = true;
+            int ulone = CrewAutoloaderRules.placeCharge(upz, upc);
+            upc[ulone] = true;                                                   // a charge alone keeps its unit ...
+            ok(ulone == 0 && CrewAutoloaderRules.placeShot(upz, upc, true) == 0, "L1 pairs: a ulone charge's unit is taken by the next projectile");
+            upc[1] = true;                                                      // ... a big one needs the next unit free too
+            ok(CrewAutoloaderRules.placeShot(upz, upc, true) == 2 && CrewAutoloaderRules.placeShot(upz, upc, false) == 0, "L1 pairs: a big round skips a ulone charge whose next unit is taken");
+            boolean noseOk = true;
+            for (int u = 0; u < UN; u++) for (int un : new int[]{1, 2}) for (double cd : new double[]{0, 37.5, -200}) {
+                double[] nd = CrewAutoloaderRules.noseDir(u, un, cd);
+                double tr = Math.toRadians(CrewAutoloaderRules.unitDeg(u, un, cd));
+                double rc = CrewAutoloaderRules.centreRadius(1.0);
+                double px = -Math.sin(tr) * rc, pz2 = -Math.cos(tr) * rc;         // the round's centre: the renderer's (0, 0, -rc) turned
+                noseOk &= Math.abs(Math.hypot(nd[0], nd[1]) - 1) < 1e-9 && (nd[0] * px + nd[1] * pz2) > 0.99 * rc;
+            }
+            ok(noseOk && near(CrewAutoloaderRules.unitDeg(2, 2, 0), 2.5 * 22.5) && near(CrewAutoloaderRules.unitDeg(3, 1, 22.5), 2 * 22.5)
+                    && near(CrewAutoloaderRules.centreRadius(1.0) + 0.5, CrewAutoloaderRules.RING_EDGE),
+                    "L1 ring: noses outward, a big round centred on its two units, outer ends on the ring's edge, turning with the carousel");
+            double cr = CrewAutoloaderRules.clearRadius(0.625, 2);
+            ok(cr > 0.8 && cr < 0.84, "L1 ring: real-size CBC rounds touch inside r " + cr + " (the drum covers that)");
         }
         ok(CrewAutoloaderRules.keepBack(true, true, false) && CrewAutoloaderRules.keepBack(true, true, true) && !CrewAutoloaderRules.keepBack(false, true, true)
                 && CrewAutoloaderRules.keepBack(false, true, false) && !CrewAutoloaderRules.keepBack(true, false, false),

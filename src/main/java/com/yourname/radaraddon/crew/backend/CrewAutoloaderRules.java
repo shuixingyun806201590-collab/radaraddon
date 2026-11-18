@@ -13,7 +13,7 @@ public final class CrewAutoloaderRules {
 
     public static final int IDLE = 0, SELECT = 1, TO_ANGLE = 2, LIFT = 3, RAM_SHOT = 4, RAM_CHARGE = 5, RETURN = 6;
     /** Rounds the carousel holds: 22 projectile cells over 22 charge cells (T-72 AZ). */
-    public static final int SLOTS = 22;
+    public static final int SLOTS = 16;   // slot UNITS (user 11-18: 16 units; a big round takes 2, a standard 1)
     /** Carousel turn per cell, lift, each ram, the hand-back (ticks); waiting for the loading angle gives up after ANGLE_MAX. */
     public static final int TICKS_PER_CELL = 2, LIFT_TICKS = 35, RAM_TICKS = 25, RETURN_TICKS = 20, ANGLE_MAX = 80;
     /**
@@ -172,5 +172,104 @@ public final class CrewAutoloaderRules {
 
     public static boolean refillNow(long gameTime, int freeCells) {
         return freeCells > 0 && gameTime % REFILL_TICKS == 0;
+    }
+
+    // ------------------------------------------------------------ slot units (user 11-18, overrides PL-027's "22")
+
+    /**
+     * User 11-18: rounds are drawn at their REAL model size, so the ring holds 16 slot units; a big round (cross-section at
+     * least {@link #BIG_MIN_PX} px, e.g. every CBC big-cannon projectile: ProjectileBlock's shape is 10 x 16 x 10 px) takes 2
+     * units, a standard one (smaller add-on shells, non-block items) 1 -> 8 big or 16 standard, mixed while the units last.
+     * Each slot is a projectile + its charge (T-72): projectile cell u over charge cell u.
+     */
+    public static final int BIG_UNITS = 2, STD_UNITS = 1;
+    /** Cross-section (px of 16) from which a round is big. CBC's own shells are exactly 10 px (not 12), so the bound is >= 10. */
+    public static final double BIG_MIN_PX = 10.0;
+
+    public static boolean big(double crossPx) {
+        return crossPx >= BIG_MIN_PX - 1e-6;
+    }
+
+    /** A projectile block's cross-section in px: the middle of its shape's three sizes (the longest is its length). */
+    public static double crossPx(double dx, double dy, double dz) {
+        double[] d = {dx * 16, dy * 16, dz * 16};
+        java.util.Arrays.sort(d);
+        return d[1];
+    }
+
+    public static int units(boolean big) {
+        return big ? BIG_UNITS : STD_UNITS;
+    }
+
+    /**
+     * Units taken: {@code sizes[u]} = the projectile starting at unit u (0 none, 1 standard, 2 big - a big one also takes u + 1),
+     * {@code charge[u]} = charge cell u filled (a charge alone keeps its unit for the projectile that pairs with it).
+     */
+    public static boolean[] occupied(int[] sizes, boolean[] charge) {
+        boolean[] o = new boolean[SLOTS];
+        for (int u = 0; u < SLOTS; u++) {
+            if (sizes[u] > 0 || charge[u]) o[u] = true;
+            if (sizes[u] >= BIG_UNITS && u + 1 < SLOTS) o[u + 1] = true;
+        }
+        return o;
+    }
+
+    public static int usedUnits(int[] sizes, boolean[] charge) {
+        int n = 0;
+        for (boolean b : occupied(sizes, charge)) if (b) n++;
+        return n;
+    }
+
+    /**
+     * Where a projectile goes: first a unit whose charge waits alone, then a free unit; a big round only on an even unit with the
+     * next unit free too (8 big fill the ring exactly). -1 = no room (refused, with a hint).
+     */
+    public static int placeShot(int[] sizes, boolean[] charge, boolean big) {
+        boolean[] o = occupied(sizes, charge);
+        for (int pass = 0; pass < 2; pass++) {
+            for (int u = 0; u < SLOTS; u++) {
+                if (big && (u % 2 != 0 || u + 1 >= SLOTS || o[u + 1])) continue;
+                boolean lone = sizes[u] == 0 && charge[u];
+                if (pass == 0 ? lone : !o[u]) return u;
+            }
+        }
+        return -1;
+    }
+
+    /** Where a charge goes: the first projectile without its charge, else a free unit (kept for its projectile); -1 none. */
+    public static int placeCharge(int[] sizes, boolean[] charge) {
+        for (int u = 0; u < SLOTS; u++) if (sizes[u] > 0 && !charge[u]) return u;
+        boolean[] o = occupied(sizes, charge);
+        for (int u = 0; u < SLOTS; u++) if (!o[u]) return u;
+        return -1;
+    }
+
+    // ------------------------------------------------------------ the ring at real size
+
+    /** The ring's outer edge = the 3 x 3 footprint's half width (blocks, about the centre cell's centre). */
+    public static final double RING_EDGE = 1.5;
+
+    /** A round's angle (deg, about +Y as the renderer turns it): the middle of its units, after the carousel turned. */
+    public static double unitDeg(int start, int units, double carouselDeg) {
+        return (start + (units - 1) / 2.0) * 360.0 / SLOTS - carouselDeg;
+    }
+
+    /** The outward (nose) direction {x, z} of a round: (0, 0, -1) turned by {@link #unitDeg} (its FACING north lies along -z). */
+    public static double[] noseDir(int start, int units, double carouselDeg) {
+        double t = Math.toRadians(unitDeg(start, units, carouselDeg));
+        return new double[]{-Math.sin(t), -Math.cos(t)};
+    }
+
+    /** A round of {@code length} at real size: its centre's radius, its outer end on the ring's edge. */
+    public static double centreRadius(double length) {
+        return RING_EDGE - length / 2;
+    }
+
+    /**
+     * The radius from which {@code units} units' arc is wide enough for a round {@code width} wide: inside it neighbours at real
+     * size would touch (the renderer covers that part with the centre drum). CBC big: 0.625 / (2 sin 22.5 deg) = 0.82.
+     */
+    public static double clearRadius(double width, int units) {
+        return width / (2 * Math.sin(units * Math.PI / SLOTS));
     }
 }

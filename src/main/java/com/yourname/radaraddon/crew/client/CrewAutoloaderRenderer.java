@@ -28,11 +28,17 @@ import net.minecraftforge.client.model.data.ModelData;
 public final class CrewAutoloaderRenderer implements BlockEntityRenderer<CrewAutoloaderBlockEntity> {
     static final String[] PARTS = {"base", "carousel", "lift", "rammer"};
     private static final BlockState BASE = Blocks.GRAY_CONCRETE.defaultBlockState(), METAL = Blocks.IRON_BLOCK.defaultBlockState();
-    /** A ring cell's round box (radial length, width, height): charge on the tray, projectile on the charge. */
-    static final float CELL_LEN = 0.62f, CELL_W = 0.2f, CELL_H = 0.2f, CELL_Z = -0.97f, CHARGE_Y = 0.16f;
+    /**
+     * User 11-18: every round at its REAL model size, lying radially nose outward with its outer end on the ring's edge
+     * ({@link CrewAutoloaderRules#centreRadius}), at the middle of its units ({@link CrewAutoloaderRules#unitDeg}); the charge on
+     * the floor plate, its projectile on top of it. Inside {@link #DRUM} real-size big rounds would touch their neighbours
+     * ({@link CrewAutoloaderRules#clearRadius}, CBC: 0.82), so a centre drum covers their inner ends.
+     */
+    static final float CHARGE_Y = 0.13f;
+    static final float DRUM = (float) CrewAutoloaderRules.clearRadius(0.625, CrewAutoloaderRules.BIG_UNITS);
     static final float LIFT_UP = 70f, RAM_STROKE = 0.9f;
-    /** The 3 x 3 x 1 footprint (user 11-18): ring half-width (2.8 across) and the carousel's top. */
-    static final float RING_R = 1.4f, RING_H = 0.6f;
+    /** The 3 x 3 x 1 footprint (user 11-18): ring half-width (its full 3 across) and the carousel's top. */
+    static final float RING_R = (float) CrewAutoloaderRules.RING_EDGE, RING_H = 0.6f;
     /** Rammer rod (demo run 11-18: it used to sit under the breech): tip at rest this far behind the breech cell's centre, rod length. */
     static final float RAM_REST = 1.1f, ROD = 0.9f;
 
@@ -63,22 +69,34 @@ public final class CrewAutoloaderRenderer implements BlockEntityRenderer<CrewAut
         pose.mulPose(Axis.YP.rotationDegrees(facingDeg));
         if (!model(pose, buf, "base", light, overlay, -0.5f)) {
             box(pose, buf, BASE, -RING_R, 0, -RING_R, RING_R, 0.12f, RING_R, light, overlay);           // floor plate 2.8 across
-            box(pose, buf, BASE, -0.35f, 0.12f, -0.35f, 0.35f, RING_H, 0.35f, light, overlay);        // hub
+            box(pose, buf, BASE, -0.35f, 0.12f, -0.35f, 0.35f, RING_H, 0.35f, light, overlay);        // hub (the drum turns with the ring)
         }
         pose.pushPose();                                                    // carousel: turns about the centre
         pose.mulPose(Axis.YP.rotationDegrees(-carousel));
         boolean frame = model(pose, buf, "carousel", light, overlay, -0.5f);
+        pose.popPose();
         int onTray = be.trayCell();
-        for (int i = 0; i < CrewAutoloaderRules.SLOTS; i++) {              // 22 cells: charge below, projectile above, lying radially
+        int n = CrewAutoloaderRules.SLOTS;
+        for (int u = 0; u < n; u++) {                                        // 16 units: a round (+ its charge) per start unit
+            int units = Math.max(1, be.unitsAt(u));
+            if (be.unitsAt(u) == 0 && !be.filled(n + u)) {                   // empty unit: its rail only
+                if (!frame) rail(pose, buf, light, overlay, (float) CrewAutoloaderRules.unitDeg(u, 1, carousel));
+                continue;
+            }
             pose.pushPose();
-            pose.mulPose(Axis.YP.rotationDegrees(i * 360f / CrewAutoloaderRules.SLOTS));
-            if (!frame) box(pose, buf, METAL, -0.08f, 0.12f, -1.32f, 0.08f, CHARGE_Y, -0.62f, light, overlay);
-            int c = CrewAutoloaderRules.SLOTS + i;
-            if (c != onTray) cell(be.stack(c), pose, buf, light, overlay, CHARGE_Y);
-            if (i != onTray) cell(be.stack(i), pose, buf, light, overlay, CHARGE_Y + CELL_H);
+            pose.mulPose(Axis.YP.rotationDegrees((float) CrewAutoloaderRules.unitDeg(u, units, carousel)));   // its outward = -z
+            float chargeH = 0f;
+            if (n + u != onTray && be.filled(n + u)) chargeH = cell(be.stack(n + u), pose, buf, light, overlay, CHARGE_Y);
+            else if (be.filled(n + u)) chargeH = CrewRoundDraw.size(be.stack(n + u))[2];
+            if (u != onTray && be.unitsAt(u) > 0) cell(be.stack(u), pose, buf, light, overlay, CHARGE_Y + Math.max(chargeH, 0.0f) + 0.01f);
             pose.popPose();
         }
-        pose.popPose();
+        if (!frame) {                                                        // the centre drum over the rounds' inner ends
+            pose.pushPose();
+            pose.mulPose(Axis.YP.rotationDegrees(-carousel));
+            box(pose, buf, BASE, -DRUM * 0.75f, 0.12f, -DRUM * 0.75f, DRUM * 0.75f, 1.32f, DRUM * 0.75f, light, overlay);
+            pose.popPose();
+        }
         pose.popPose();
         // lift: a tray from the ring's edge nearest the breech's rear up to the rammer's start behind the breech, along the gun
         int[] g = be.gunOffset();
@@ -106,7 +124,7 @@ public final class CrewAutoloaderRenderer implements BlockEntityRenderer<CrewAut
         if (onTray >= 0) {                                                  // the real round riding up, then pushed with the rammer
             pose.pushPose();
             pose.translate(0, 0, -Math.min(ram, RAM_STROKE));               // the gun is -z here
-            CrewRoundDraw.draw(be.stack(onTray), pose, buf, light, overlay, 0.54f, 0.26f, 0.26f);
+            CrewRoundDraw.drawReal(be.stack(onTray), pose, buf, light, overlay);   // real size (user 11-18)
             pose.popPose();
         }
         pose.popPose();
@@ -166,12 +184,22 @@ public final class CrewAutoloaderRenderer implements BlockEntityRenderer<CrewAut
         return true;
     }
 
-    /** One ring cell's real round (user 11-18), lying radially nose outward (-z), at height {@code y}. */
-    private static void cell(net.minecraft.world.item.ItemStack s, PoseStack pose, MultiBufferSource buf, int light, int overlay, float y) {
-        if (s.isEmpty()) return;
+    /** One round at real size (user 11-18), lying radially nose outward (-z), outer end on the ring's edge, bottom at {@code y}; its height. */
+    private static float cell(net.minecraft.world.item.ItemStack s, PoseStack pose, MultiBufferSource buf, int light, int overlay, float y) {
+        if (s.isEmpty()) return 0f;
+        float[] z = CrewRoundDraw.size(s);
         pose.pushPose();
-        pose.translate(0, y, CELL_Z);
-        CrewRoundDraw.draw(s, pose, buf, light, overlay, CELL_LEN, CELL_W, CELL_H);
+        pose.translate(0, y, -CrewAutoloaderRules.centreRadius(z[0]));
+        CrewRoundDraw.drawReal(s, pose, buf, light, overlay);
+        pose.popPose();
+        return z[2];
+    }
+
+    /** An empty unit's rail on the floor plate (placeholder frame). */
+    private static void rail(PoseStack pose, MultiBufferSource buf, int light, int overlay, float deg) {
+        pose.pushPose();
+        pose.mulPose(Axis.YP.rotationDegrees(deg));
+        box(pose, buf, METAL, -0.03f, 0.11f, -RING_R + 0.05f, 0.03f, CHARGE_Y, -DRUM, light, overlay);
         pose.popPose();
     }
 
