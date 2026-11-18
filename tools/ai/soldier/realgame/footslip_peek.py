@@ -63,12 +63,13 @@ def main():
             pts.append((px + wx, py + f[1], pz + wz))
         low = 0 if pts[0][1] <= pts[1][1] else 1
         planted = pts[low][1] - py <= 0.05
-        if prev and planted and prev[2] == low and prev[3] and t > prev[0]:
+        moved = math.hypot(px - prev[4], pz - prev[5]) / (t - prev[0]) if prev and t > prev[0] else 0
+        if prev and planted and prev[2] == low and prev[3] and t > prev[0] and moved < 0.6:   # (a teleport is not a step)
             d = math.hypot(pts[low][0] - prev[1][low][0], pts[low][2] - prev[1][low][2]) / (t - prev[0])
             slip_all.append(d)
             if clip in STRAFE:
                 slip_side.append(d)
-        prev = (t, pts, low, planted)
+        prev = (t, pts, low, planted, px, pz)
 
     def q(xs, p):
         xs = sorted(xs)

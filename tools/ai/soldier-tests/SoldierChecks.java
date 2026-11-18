@@ -2324,5 +2324,7 @@ public final class SoldierChecks {
                 && SoldierRigPlan.lowerPeek(SoldierPose.AIM, SoldierPose.CROUCH, true, SoldierGait.CLIP_STRAFE_R, true, 2) == SoldierRigPlan.STRAFE_R
                 && SoldierRigPlan.lowerPeek(SoldierPose.AIM, SoldierPose.CROUCH, false, 0, false, 0) == SoldierRigPlan.CROUCH, "animp: stand / kneel take turns at the spot");
         check(SoldierRigPlan.model("rifle", SoldierRigPlan.HIGH_READY).equals("soldier_rifle_rigs_highready"), "animp: the high-ready clip's name matches build_soldier_rig.py");
+        check(SoldierRigPlan.lower(SoldierPose.CROUCH, SoldierPose.AIM, true, SoldierGait.CLIP_STRAFE_L) == SoldierRigPlan.STRAFE_L
+                && SoldierRigPlan.lower(SoldierPose.CROUCH, SoldierPose.AIM, true, SoldierGait.CLIP_FORWARD) == SoldierRigPlan.WALK_LOW, "animp: a crouched sideways step (the way back) strafes; forward still walks low");
     }
 }

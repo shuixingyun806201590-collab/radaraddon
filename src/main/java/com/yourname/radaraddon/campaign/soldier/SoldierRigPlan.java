@@ -33,7 +33,7 @@ public final class SoldierRigPlan {
         int step = gaitClip == SoldierGait.CLIP_STRAFE_L ? STRAFE_L : gaitClip == SoldierGait.CLIP_STRAFE_R ? STRAFE_R : WALK_LOW;
         switch (pose) {
             case SoldierPose.WALK: case SoldierPose.RUSH: return moving ? RUN : STAND;
-            case SoldierPose.CROUCH: return moving ? WALK_LOW : CROUCH;
+            case SoldierPose.CROUCH: return moving ? step : CROUCH;   // ANIM-P: a sideways crouched step (the way back) strafes
             case SoldierPose.AIM: case SoldierPose.RELOAD: return moving ? step : before == SoldierPose.CROUCH ? CROUCH : STAND;
             default: return moving ? WALK_LOW : STAND;   // HOLD (a walk's last 6 ticks after settle included)
         }
