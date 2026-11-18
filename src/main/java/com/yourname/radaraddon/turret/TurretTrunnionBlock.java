@@ -84,6 +84,9 @@ public class TurretTrunnionBlock extends Block implements IBE<TurretTrunnionBloc
 		if (!player.mayBuild()) {
 			return InteractionResult.FAIL;
 		}
+		if (hand != InteractionHand.MAIN_HAND) {
+			return InteractionResult.PASS;   // review L10: only the main hand decides (an empty off hand must not toggle)
+		}
 		if (player.isShiftKeyDown() || !(player.getItemInHand(hand).isEmpty() || AllItems.WRENCH.isIn(player.getItemInHand(hand)))) {
 			return InteractionResult.PASS;
 		}

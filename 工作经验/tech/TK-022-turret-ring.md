@@ -1,6 +1,6 @@
 # TK-022 炮塔座圈：让 Create 构件炮塔"像 VS 结构"（按格受击、可交互），不用 CBC 炮座、不做 VS 子船
 
-- 状态：P1 已实现（座圈、转方位、Create 自带交互、CBC 炮弹按格受击、收起守恒）+ P1b 留位功能方块（机枪武器站接线未编译）+ P2 炮耳轴（真 CBC 炮装炮 / 俯仰 / 随炮塔转 / 开火）；容器真客户端 94 项过（含审查返修、殉爆 / 崩飞 / 接回场景）；整模组未 gradle 编译，用户整合包运行待验｜首次：2026-11-18｜最近复发：—
+- 状态：P1 已实现（座圈、转方位、Create 自带交互、CBC 炮弹按格受击、收起守恒）+ P1b 留位功能方块（机枪武器站接线未编译）+ P2 炮耳轴（真 CBC 炮装炮 / 俯仰 / 随炮塔转 / 开火）；容器真客户端 106 项过（含审查返修、殉爆 / 崩飞 / 接回场景）；整模组未 gradle 编译，用户整合包运行待验｜首次：2026-11-18｜最近复发：—
 - 关键词：炮塔 座圈 装载器 turret_ring 强力胶 激活 收起 按方块摧毁 逐格 穿甲 onClip calculateBlockPenetration 拉杆 活板门 构件交互 CranePartEntity TurretHits TurretPen 机炮累积伤害 回落 租约 GroundTurretPort CrewGunBackend
 - 牵涉模块：`turret/*`、`mixin/cbc/MixinAbstractCannonProjectileTurretBlocks`、复用 `crane/rig`（CranePartEntity / CranePartContraption / CraneSearchContraption / CraneRigServo / CraneRigFollow）
 - 相关：[PL-023](../../docs/ai/plans/PL-023-turret-loader-20261118.md)、[P1 卡](../../docs/ai/tasks/2026-11-18-turret-p1-ring.md)、[TK-005](TK-005-nested-contraption.md)、[TK-010](TK-010-taov-tank-turret.md)、[TK-013 CBC](TK-013-cbc-cannons.md)、[TK-013 吊机](TK-013-crane-flat-rig.md)、[TK-016](TK-016-vs-contraption-transition.md)、[TK-018](TK-018-crew-control.md)；容器台 `tools/ai/turret/realgame/`
@@ -32,6 +32,7 @@ turret_ring（方块 + 方块实体，唯一 tick 源，存档只追加 Turret* 
 
 ## 炮耳轴（P2）
 `turret_trunnion` = 我们自己的矮炮座：方块实体实现 CBC `ControlPitchContraption.Block`，炮实体（CBC 的 `PitchOrientedContraptionEntity`）按 `controllerPos` 找它，不用混入。装炮照抄 `CannonMountBlockEntity.assemble`（取上方那格的 `CannonContraptionProviderBlock`），所以附属模组的炮自动兼容。每刻两端写炮实体的 `yaw / pitch / 位置`（CBC 炮座也是这样写）：yaw = 搭建朝向 + 炮塔转角，pitch = 仰角 × CBC 的符号（朝向为 +X 或 −Y/−Z 时为 +），位置 = `TurretFrames.point(耳轴上方那格底面中心)`。事实：CBC 铸铁炮尾 `facing` 朝炮口反方向才组装；CBC 对未知控制器的俯仰限位取不到数据包值（返回默认），限位由耳轴自己管；带方块模型的留位方块要有 `carried` 状态，否则原位还画一个不转的。
+耳轴返修（11-18）：拆炮前先 `saveWithoutId`（CBC 只在存实体时把活方块实体写回方块表，漏了就按装炮时的数据放回 = 刷弹）；CBC 机关炮只要炮闩射速 > 0 就每刻自己开火，耳轴必须把射速压在 0，开火 / 停火都走 `onRedstoneUpdate`（机关炮 `fire()` = 按住 10 刻）；炮塔上的炮归座圈管，耳轴 `isAssembled()` 在炮塔里为 false；握把式机关炮拒装。待办：大半径炮塔在加载边缘被 CBC 自拆（审查 L13）。
 
 ## 不变量
 - 炮的姿态只有耳轴伺服 + 炮塔伺服两个来源，都在服务端；拆炮前必须先摆回搭建姿态（CBC 按实体当前姿态写回方块）。

@@ -107,7 +107,7 @@ public final class TurretAssembler {
 		level.addFreshEntity(e);
 		LOG.info("[turret] activated at {}: {} blocks, {} live blocks left in place, {} glue boxes, part {}", ring.toShortString(), count, live.size(),
 				glueBoxes.size(), e.getUUID());
-		return new TurretAssembly(true, e.getUUID(), List.copyOf(glueBoxes), List.copyOf(live), count, msg("activated", count + live.size()));
+		return new TurretAssembly(true, e.getUUID(), List.copyOf(glueBoxes), List.copyOf(live), count, msg("activated", count + live.size()), search.cannonCells());
 	}
 
 	/**
@@ -147,6 +147,6 @@ public final class TurretAssembler {
 			level.addFreshEntity(new SuperGlueEntity(level, g.move(ring.getX(), ring.getY(), ring.getZ())));
 		}
 		LOG.info("[turret] stowed at {}: {} blocks put back, {} glue boxes{}", ring.toShortString(), count, glue.size(), force ? " (ring broken)" : "");
-		return new TurretAssembly(true, null, List.of(), List.of(), count, msg("stowed", count));
+		return new TurretAssembly(true, null, List.of(), List.of(), count, msg("stowed", count), List.of());
 	}
 }

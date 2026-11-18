@@ -24,6 +24,7 @@ import rbasamoyai.createbigcannons.cannons.CannonContraptionProviderBlock;
 public class TurretSearchContraption extends Contraption {
 
 	private final BlockPos base;
+	private final List<BlockPos> cannonCells = new ArrayList<>();
 
 	public TurretSearchContraption(BlockPos base) {
 		this.base = base.immutable();
@@ -32,6 +33,11 @@ public class TurretSearchContraption extends Contraption {
 	/** Search from the cell on the ring; Create's failures (unloaded chunk, unmovable block, too big) are thrown. */
 	public boolean search(Level level) throws AssemblyException {
 		return searchMovedStructure(level, base.above(), null);
+	}
+
+	/** Cells of the cannon blocks passed over (review L14: the ring checks afterwards that a trunnion took each). */
+	public List<BlockPos> cannonCells() {
+		return List.copyOf(cannonCells);
 	}
 
 	/** World (or shipyard) positions of every block found. */
@@ -49,6 +55,7 @@ public class TurretSearchContraption extends Contraption {
 		if (pos != null && world.isLoaded(pos) && world.getBlockState(pos).getBlock() instanceof CannonContraptionProviderBlock) {
 			frontier.poll();
 			visited.add(pos);
+			cannonCells.add(pos.immutable());
 			return true;
 		}
 		return super.moveBlock(world, forcedDirection, frontier, visited);

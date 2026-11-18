@@ -2861,6 +2861,8 @@
   "message.radaraddon.turret_trunnion.assembled": "Cannon assembled on the trunnion",
   "message.radaraddon.turret_trunnion.put_back": "Cannon put back",
   "message.radaraddon.turret_trunnion.no_cannon": "No cannon to assemble right above the trunnion: put one block of the cannon on top of it, the cannon in a line along the trunnion's facing",
+  "message.radaraddon.turret_trunnion.handle": "A handle autocannon is aimed by its rider; it cannot go on a trunnion",
+  "message.radaraddon.turret_ring.loose_cannon": "%s cannon block(s) of the turret are on no trunnion: they stay where they were built and do not turn with the turret",
   "message.radaraddon.turret_trunnion.axis": "The cannon does not run along the trunnion's facing (%s): turn the trunnion or the cannon",
   "message.radaraddon.turret_trunnion.in_turret": "This trunnion is in an active turret: its cannon comes and goes with the turret",
   "message.radaraddon.turret_trunnion.internal_error": "Assembling the cannon failed; see the server log",

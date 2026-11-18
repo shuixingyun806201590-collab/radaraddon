@@ -319,6 +319,67 @@ public final class TurretGameTest {
 
 	private static List<BlockPos> tgCells;
 
+	// ---- review B3 / H2 / M5 / L12: CBC autocannons on trunnions -----------------------------------------------------------
+	private static final BlockPos A1 = new BlockPos(-20, Y, 50), A2 = new BlockPos(-28, Y, 50), A3 = new BlockPos(-36, Y, 50), A4 = new BlockPos(-44, Y, 50);
+
+	/** A cast-iron autocannon firing south on {@code trunnion}: breech (32 AP rounds in a magazine) + barrel. */
+	private static void placeAutocannon(ServerLevel level, BlockPos trunnion, boolean handle) {
+		net.minecraft.world.level.block.state.properties.DirectionProperty F = net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING;
+		BlockPos c = trunnion.above();
+		level.setBlock(c, rbasamoyai.createbigcannons.index.CBCBlocks.CAST_IRON_AUTOCANNON_BREECH.getDefaultState().setValue(F, Direction.SOUTH)
+				.setValue(rbasamoyai.createbigcannons.cannons.autocannon.breech.AutocannonBreechBlock.HANDLE, handle), 3);
+		level.setBlock(c.south(), rbasamoyai.createbigcannons.index.CBCBlocks.CAST_IRON_AUTOCANNON_BARREL.getDefaultState().setValue(F, Direction.SOUTH), 3);
+		rbasamoyai.createbigcannons.cannons.autocannon.AutocannonBlock.onPlace(level, c);
+		rbasamoyai.createbigcannons.cannons.autocannon.AutocannonBlock.onPlace(level, c.south());
+		net.minecraft.world.item.ItemStack cartridge = new net.minecraft.world.item.ItemStack(rbasamoyai.createbigcannons.index.CBCItems.AUTOCANNON_CARTRIDGE.get(), 32);
+		rbasamoyai.createbigcannons.munitions.autocannon.AutocannonCartridgeItem.writeProjectile(
+				new net.minecraft.world.item.ItemStack(rbasamoyai.createbigcannons.index.CBCItems.AP_AUTOCANNON_ROUND.get()), cartridge);
+		net.minecraft.world.item.ItemStack mag = new net.minecraft.world.item.ItemStack(rbasamoyai.createbigcannons.index.CBCBlocks.AUTOCANNON_AMMO_CONTAINER.get().asItem());
+		mag.getOrCreateTag().put("Ammo", cartridge.save(new net.minecraft.nbt.CompoundTag()));
+		((rbasamoyai.createbigcannons.cannons.autocannon.breech.AbstractAutocannonBreechBlockEntity) level.getBlockEntity(c)).setMagazine(mag);
+	}
+
+	private static void autoGuns(ServerLevel level) {
+		for (BlockPos a : new BlockPos[] {A1, A3, A4}) {
+			level.setBlock(a, trunnionState(), 3);
+			placeAutocannon(level, a, a == A4);
+			trunnionAt(a).requestToggle(null);
+		}
+		level.setBlock(A2, TurretRegistry.RING.get().defaultBlockState(), 3);
+		level.setBlock(A2.above(), Blocks.OAK_PLANKS.defaultBlockState(), 3);
+		level.setBlock(A2.above(2), trunnionState(), 3);
+		placeAutocannon(level, A2.above(2), false);
+		level.addFreshEntity(new SuperGlueEntity(level, new AABB(A2.getX(), A2.getY() + 1, A2.getZ(), A2.getX() + 1, A2.getY() + 3, A2.getZ() + 1)));
+		((TurretRingBlockEntity) level.getBlockEntity(A2)).requestToggle(null);
+	}
+
+	private static rbasamoyai.createbigcannons.cannons.autocannon.breech.AbstractAutocannonBreechBlockEntity gunBreech(com.yourname.radaraddon.turret.TurretTrunnionBlockEntity tr) {
+		if (tr == null || tr.gun() == null || !(tr.gun().getContraption() instanceof rbasamoyai.createbigcannons.cannon_control.contraption.MountedAutocannonContraption c)) {
+			return null;
+		}
+		return c.presentBlockEntities.get(c.getStartPos()) instanceof rbasamoyai.createbigcannons.cannons.autocannon.breech.AbstractAutocannonBreechBlockEntity b ? b : null;
+	}
+
+	/** Rounds in the magazine of the assembled autocannon on {@code tr}; −1: no such gun. */
+	private static int gunAmmo(com.yourname.radaraddon.turret.TurretTrunnionBlockEntity tr) {
+		var b = gunBreech(tr);
+		return b == null ? -1 : rbasamoyai.createbigcannons.munitions.autocannon.ammo_container.AutocannonAmmoContainerItem.getTotalAmmoCount(b.getMagazine()) + b.getInputBuffer().size();
+	}
+
+	private static int gunRate(com.yourname.radaraddon.turret.TurretTrunnionBlockEntity tr) {
+		var b = gunBreech(tr);
+		return b == null ? -1 : b.getFireRate();
+	}
+
+	private static int blockAmmo(BlockPos breech) {
+		return level().getBlockEntity(breech) instanceof rbasamoyai.createbigcannons.cannons.autocannon.breech.AbstractAutocannonBreechBlockEntity b
+				? rbasamoyai.createbigcannons.munitions.autocannon.ammo_container.AutocannonAmmoContainerItem.getTotalAmmoCount(b.getMagazine()) + b.getInputBuffer().size() : -1;
+	}
+
+	private static int blockRate(BlockPos breech) {
+		return level().getBlockEntity(breech) instanceof rbasamoyai.createbigcannons.cannons.autocannon.breech.AbstractAutocannonBreechBlockEntity b ? b.getFireRate() : -1;
+	}
+
 	private static void groundGun(ServerLevel level) {
 		level.setBlock(TG, trunnionState(), 3);
 		tgCells = placeCannon(level, TG, null);
@@ -539,6 +600,89 @@ public final class TurretGameTest {
 						int back = 0;
 						for (BlockPos p : tgCells) if (level().getBlockState(p).getBlock() instanceof rbasamoyai.createbigcannons.cannons.CannonContraptionProviderBlock) back++;
 						check(!trunnionAt(TG).running() && back == 4, "T put back: the cannon is blocks again where it was built (" + back + " of 4)");
+						autoGuns(level());
+					});
+					step = 186;
+				}
+				case 186 -> {
+					if (!wait(t, 1.5)) return;
+					srv(() -> {
+						com.yourname.radaraddon.turret.TurretTrunnionBlockEntity a1 = trunnionAt(A1), a2 = trunnionAt(A2.above(2)), a3 = trunnionAt(A3), a4 = trunnionAt(A4);
+						TurretRingBlockEntity r2 = (TurretRingBlockEntity) level().getBlockEntity(A2);
+						check(a1.running() && a3.running() && r2.active() && a2.running() && gunAmmo(a1) == 32 && gunAmmo(a2) == 32 && gunAmmo(a3) == 32,
+								"A assemble: three CBC autocannons (breech + barrel, 32 rounds in the magazine) on trunnions - two alone, one in a turret [" + gunAmmo(a1) + " " + gunAmmo(a2) + " " + gunAmmo(a3) + "]");
+						check(gunRate(a1) == 0 && gunRate(a2) == 0 && gunRate(a3) == 0, "A cease fire (review H2): every breech's fire rate is 0 from assembly [" + gunRate(a1) + " " + gunRate(a2) + " " + gunRate(a3) + "]");
+						check(!a4.running() && level().getBlockState(A4.above()).getBlock() instanceof rbasamoyai.createbigcannons.cannons.CannonContraptionProviderBlock,
+								"A handle (review L12): a handle autocannon is refused, its blocks untouched");
+						check(a1.isAssembled() && !a2.isAssembled() && r2.isAssembled(), "A owners (review M5): the lone trunnion answers for its gun, in an active turret the ring does");
+						// M5: 'assemble' on what is already there must change nothing (it was a toggle)
+						a1.assemble();
+						a2.assemble();
+						r2.assemble();
+					});
+					step = 187;
+				}
+				case 187 -> {
+					if (!wait(t, 10.0)) return;
+					srv(() -> {
+						com.yourname.radaraddon.turret.TurretTrunnionBlockEntity a1 = trunnionAt(A1), a2 = trunnionAt(A2.above(2)), a3 = trunnionAt(A3);
+						TurretRingBlockEntity r2 = (TurretRingBlockEntity) level().getBlockEntity(A2);
+						int flying = rounds(level(), Vec3.atCenterOf(A2)).size();
+						check(gunAmmo(a1) == 32 && gunAmmo(a2) == 32 && gunAmmo(a3) == 32 && flying == 0,
+								"A idle (review H2): ten seconds on the trunnion, no round fired [" + gunAmmo(a1) + " " + gunAmmo(a2) + " " + gunAmmo(a3) + ", rounds in flight " + flying + "]");
+						check(a1.running() && a2.running() && a3.running() && r2.active(), "A assemble() on an assembled gun / an active turret changed nothing (review M5)");
+					});
+					memo.put("aFrom", t);
+					step = 188;
+				}
+				case 188 -> {
+					// the trigger held: fire() every tick for 3 s
+					srv(() -> {
+						for (com.yourname.radaraddon.turret.TurretTrunnionBlockEntity a : new com.yourname.radaraddon.turret.TurretTrunnionBlockEntity[] {trunnionAt(A1), trunnionAt(A2.above(2)), trunnionAt(A3)}) {
+							a.fire();
+						}
+						memo.merge("aSeen", rounds(level(), Vec3.atCenterOf(A2)).size(), (x, y) -> Math.max((Integer) x, (Integer) y));
+					});
+					if (t - (Double) memo.get("aFrom") < 3.0) return;
+					step = 189;
+				}
+				case 189 -> {
+					if (!wait(t, 1.5)) return;
+					srv(() -> {
+						com.yourname.radaraddon.turret.TurretTrunnionBlockEntity a1 = trunnionAt(A1), a2 = trunnionAt(A2.above(2)), a3 = trunnionAt(A3);
+						int n1 = gunAmmo(a1), n2 = gunAmmo(a2), n3 = gunAmmo(a3);
+						int flew = (Integer) memo.getOrDefault("aSeen", 0);
+						check(n1 < 32 && n2 < 32 && n3 < 32 && n1 > 0 && n2 > 0 && n3 > 0 && flew > 0,
+								"A fire (review H2): the trigger held 3 s - rounds left the magazines [left " + n1 + " " + n2 + " " + n3 + " of 32, most rounds seen in flight at once " + flew + "]");
+						check(gunRate(a1) == 0 && gunRate(a2) == 0 && gunRate(a3) == 0, "A trigger let go: the fire rate is 0 again");
+						memo.put("aLeft", new int[] {n1, n2, n3});
+						for (AbstractCannonProjectile r : rounds(level(), Vec3.atCenterOf(A2))) r.discard();
+					});
+					step = 190;
+				}
+				case 190 -> {
+					if (!wait(t, 2.0)) return;
+					srv(() -> {
+						com.yourname.radaraddon.turret.TurretTrunnionBlockEntity a1 = trunnionAt(A1), a2 = trunnionAt(A2.above(2)), a3 = trunnionAt(A3);
+						int[] left = (int[]) memo.get("aLeft");
+						check(gunAmmo(a1) == left[0] && gunAmmo(a2) == left[1] && gunAmmo(a3) == left[2], "A cease fire holds: two seconds later the magazines are as they were");
+						// three ways back to blocks: the wrench's toggle, the turret stowed, CBC's controller interface
+						a1.requestToggle(null);
+						((TurretRingBlockEntity) level().getBlockEntity(A2)).requestToggle(null);
+						a3.disassemble();
+					});
+					step = 191;
+				}
+				case 191 -> {
+					if (!wait(t, 2.5)) return;
+					srv(() -> {
+						int[] left = (int[]) memo.get("aLeft");
+						int b1 = blockAmmo(A1.above()), b2 = blockAmmo(A2.above(3)), b3 = blockAmmo(A3.above());
+						check(!trunnionAt(A1).running() && !trunnionAt(A2.above(2)).running() && !trunnionAt(A3).running() && !((TurretRingBlockEntity) level().getBlockEntity(A2)).active(),
+								"A put back: all three autocannons are blocks again");
+						check(b1 == left[0] && b2 == left[1] && b3 == left[2],
+								"A no dupe (review B3): the breech blocks hold what was left after firing - wrench " + b1 + "/" + left[0] + ", turret stowed " + b2 + "/" + left[1] + ", disassemble() " + b3 + "/" + left[2]);
+						check(blockRate(A1.above()) == 7 && blockRate(A2.above(3)) == 7 && blockRate(A3.above()) == 7, "A put back: the breeches have the fire rate they were built with (7)");
 						buildShip(level());
 					});
 					step = 1;

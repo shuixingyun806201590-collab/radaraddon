@@ -22,7 +22,7 @@ import net.minecraftforge.fml.common.Mod;
  * the player looks at (8 blocks; on a ship the hit is in shipyard coordinates, VS2's Level.clip):
  * {@code status}; {@code yaw <deg> [deg/s]} (relative to the turret as built, clockwise seen from above); {@code stop};
  * {@code toggle} (activate / stow, as a right-click); P2: {@code pitch <deg> [deg/s]} (every gun trunnion of the turret,
- * up positive), {@code fire} (CBC's own fireShot on every gun). Operators only; writes as a hand ({@link TurretLease#HAND}).
+ * up positive), {@code fire} (every gun: a big cannon one shot, an autocannon a short burst - {@link TurretTrunnionBlockEntity#fire()}). Operators only; writes as a hand ({@link TurretLease#HAND}).
  * Top-level class.
  */
 @Mod.EventBusSubscriber(modid = "radaraddon")

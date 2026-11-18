@@ -2923,6 +2923,8 @@
   "message.radaraddon.turret_trunnion.assembled": "火炮已装上耳轴",
   "message.radaraddon.turret_trunnion.put_back": "火炮已拆回",
   "message.radaraddon.turret_trunnion.no_cannon": "耳轴正上方没有可组装的火炮：把炮身的一块放在耳轴正上方，炮身沿耳轴朝向排成一条线",
+  "message.radaraddon.turret_trunnion.handle": "握把式机关炮由乘员自己转动，不能装在耳轴上",
+  "message.radaraddon.turret_ring.loose_cannon": "炮塔里有 %s 块炮件没有装在任何耳轴上：它们留在原地，不会跟着炮塔转",
   "message.radaraddon.turret_trunnion.axis": "炮身方向和耳轴朝向（%s）不在一条线上：转一下耳轴或炮身",
   "message.radaraddon.turret_trunnion.in_turret": "这个耳轴在激活的炮塔里：火炮随炮塔一起激活和收起",
   "message.radaraddon.turret_trunnion.internal_error": "火炮组装出错，详情见服务端日志",

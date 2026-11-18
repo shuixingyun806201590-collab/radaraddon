@@ -67,6 +67,7 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 	/** P1b: the turret's live blocks (TurretFrames): real blocks left in the world, by position. Saved and synced. */
 	private List<BlockPos> live = List.of();
 	private boolean toggleNextTick;
+	private boolean assembleNextTick;
 	@Nullable
 	private UUID toggleBy;
 	/** Server: turning back to 0 to be put back as blocks. */
@@ -211,10 +212,8 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 
 	/** Activated from this block entity's next tick (nothing when already active). */
 	public void assemble() {
-		if (!active) {
-			toggleNextTick = true;
-			toggleBy = null;
-		}
+		// review M5: "activate unless active", decided when it runs - never a toggle that could stow what something else activated
+		assembleNextTick = true;
 	}
 
 	/** Local → world (shipyard) rotation of the turret at {@code yawDeg}: about +Y by −yaw (Minecraft's yaw turns the other way). */
@@ -326,6 +325,19 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 				net.minecraft.network.chat.Component said = t.assembleGun();
 				if (!t.running() && player != null) {
 					player.sendSystemMessage(said);
+				}
+			}
+			// review L14: cannon blocks glued into the turret that no trunnion took stay where they were built
+			int loose = 0;
+			for (BlockPos c : o.cannons()) {
+				if (sl.isLoaded(c) && sl.getBlockState(c).getBlock() instanceof rbasamoyai.createbigcannons.cannons.CannonContraptionProviderBlock) {
+					loose++;
+				}
+			}
+			if (loose > 0) {
+				LOG.warn("[turret] ring {}: {} cannon block(s) of the turret are on no trunnion - they stay where they were built", worldPosition.toShortString(), loose);
+				if (player != null) {
+					player.sendSystemMessage(TurretAssembler.msg("loose_cannon", loose));
 				}
 			}
 		}
@@ -730,6 +742,12 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 			toggleNextTick = false;
 			toggle(toggleBy == null ? null : sl.getServer().getPlayerList().getPlayer(toggleBy));
 			toggleBy = null;
+		}
+		if (assembleNextTick && level instanceof ServerLevel) {
+			assembleNextTick = false;
+			if (!active) {
+				toggle(null);
+			}
 		}
 		if (cookoffNextTick && level instanceof ServerLevel sl) {
 			cookoffNextTick = false;
