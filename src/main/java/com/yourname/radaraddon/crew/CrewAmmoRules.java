@@ -1,19 +1,40 @@
 package com.yourname.radaraddon.crew;
 
 /**
- * CREW-P3 (card 3.1, 4-2; TK-018 #17): which real item the QF breech takes next, pure. The breech wants a shot first, then a
- * full cartridge (GroundGunnery.reload asks for {@code cartridge} once the shot is in). HE chosen but none left aboard → an AP
- * shot if there is one (the gun keeps fighting; never an HE shell made up); nothing of the kind → NONE. Top-level.
+ * CREW-P3 (card 3.1; TK-018 #17; card review 8.2 H5 / H6, 8.3 M1): the vehicle's real rounds through the QF breech, pure.
+ * <ul>
+ *   <li>{@link #pick}: the breech wants a shot first, then a full cartridge (GroundGunnery.reload asks for {@code cartridge} once
+ *       the shot is in). A shot goes in only with a full cartridge also aboard (M1: never a shot stuck in the bore waiting);
+ *       only the chosen kind (H6 / Q8a: HE chosen and none left → nothing loads, the player switches with R; never an AP shot in
+ *       its place, never anything made up);</li>
+ *   <li>{@link #accepted}: CBC took the item only when the bore state moved the way that item moves it (EMPTY → SHOT for a shot,
+ *       SHOT → READY for a cartridge) - not "the stack handed back is another one" (a cancelled load or a shrunk stack would
+ *       otherwise eat or duplicate a real round, H5). Bore states: GroundTurretPort.BORE_* (0 empty, 1 shot, 2 ready).</li>
+ * </ul>
+ * Top-level.
  */
 public final class CrewAmmoRules {
     private CrewAmmoRules() {}
 
     public static final int NONE = 0, AP = 1, HE = 2, CARTRIDGE = 3;
+    /** GroundTurretPort bore states (copied: crew/ does not import the ground AI). */
+    public static final int BORE_EMPTY = 0, BORE_SHOT = 1, BORE_READY = 2;
 
     /** The item kind to take for this insert, or NONE when the vehicle has none to give. */
     public static int pick(boolean cartridge, boolean he, int ap, int heCount, int carts) {
         if (cartridge) return carts > 0 ? CARTRIDGE : NONE;
-        if (he && heCount > 0) return HE;
+        if (carts <= 0) return NONE;                                   // a shot only with its cartridge aboard
+        if (he) return heCount > 0 ? HE : NONE;
         return ap > 0 ? AP : NONE;
+    }
+
+    /** The bore state an insert of this item starts from. */
+    public static int needs(boolean cartridge) {
+        return cartridge ? BORE_SHOT : BORE_EMPTY;
+    }
+
+    /** CBC really took the item: the bore moved from {@link #needs} to the next state. */
+    public static boolean accepted(int before, int after, boolean cartridge) {
+        return cartridge ? before == BORE_SHOT && after == BORE_READY : before == BORE_EMPTY && after == BORE_SHOT;
     }
 }

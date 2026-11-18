@@ -53,7 +53,8 @@ public final class CrewP3Gun {
     static final List<String> results = new ArrayList<>();
     static boolean failed;
     public static volatile long seatedAt = -1;
-    static int firesAtKill = -1;
+    static int firesAtKill = -1, aimsAt60 = -1, shiftRun, shiftRunMax;
+    static net.minecraft.world.entity.vehicle.Boat boat;
 
     public static boolean on() {
         return "gun".equals(System.getProperty("crew.p3"));
@@ -135,6 +136,18 @@ public final class CrewP3Gun {
             CrewP1bTest.cap("玩家在车长座 → 轻按 Shift 进炮手视角（不下车）→ 转视线 → 左键开火 → R 换高爆");
         }
         if (seatedAt >= 0 && t == seatedAt + 70) check("Shift tap kept the player seated", player.getVehicle() instanceof CrewSeatEntity);
+        // card review 8.5-D: how long the server saw Shift held in one press (the client's taps: 3 t, 10 t; the hold: 25 t)
+        if (player.getVehicle() instanceof CrewSeatEntity && player.isShiftKeyDown()) shiftRun++;
+        else if (shiftRun > 0) {
+            say("SERVER Shift press seen for " + shiftRun + " t (still riding " + (player.getVehicle() instanceof CrewSeatEntity) + ")");
+            shiftRunMax = Math.max(shiftRunMax, shiftRun);
+            shiftRun = 0;
+        }
+        if (seatedAt >= 0 && t == seatedAt + 60) aimsAt60 = rec.aims;
+        if (seatedAt >= 0 && t == seatedAt + 160) {
+            int n = rec.aims - aimsAt60;
+            check("8.5-C the sight's intent reached the gun every tick: " + n + " of 100 t", n >= 95);
+        }
         if (seatedAt >= 0 && t == seatedAt + 105 && rec.lastAim != null) {
             // the last aim point lies along the player's line of sight from the sight
             Vec3 sight = VsPhysics.pointToWorld(ship(level), rec.sightLocal(level, ship(level)), false);
@@ -150,6 +163,15 @@ public final class CrewP3Gun {
             check(String.format(Locale.ROOT, "reload took real rounds: HE / cartridge out of the chest (ap %d he %d carts %d)", n[0], n[1], n[2]),
                     n[2] == 3 && n[0] + n[1] == 4);
         }
+        if (seatedAt >= 0 && t == seatedAt + 192) {
+            rec.ownerOverride = CrewGunRules.OWNER_HAND;
+            say("TAKEOVER: a player's own hands on the gun at t=" + t);
+        }
+        if (seatedAt >= 0 && t == seatedAt + 197) {
+            check("takeover -> state HAND_OWNED, released without a write (" + CrewGun.state(shipId) + ", releases " + rec.releases + ", stops " + rec.stops + ")",
+                    CrewGun.state(shipId) == CrewGunRules.HAND_OWNED && rec.releases == 1 && rec.stops == 0);
+            rec.ownerOverride = CrewGunRules.OWNER_FREE;
+        }
         if (seatedAt >= 0 && t == seatedAt + 200) {
             firesAtKill = rec.fires;
             gunnerMan.kill();
@@ -158,9 +180,10 @@ public final class CrewP3Gun {
         }
         if (seatedAt >= 0 && t == seatedAt + 260) {
             check("gunner dead -> state NO_GUNNER (" + CrewGun.state(shipId) + ")", CrewGun.state(shipId) == CrewGunRules.NO_GUNNER);
-            check("gun released exactly once (" + rec.releases + ")", rec.releases == 1);
+            check("after the gunner died: one more release, this one stopping the mount (" + rec.releases + " / " + rec.stops + ")", rec.releases == 2 && rec.stops == 1);
             check("no round after the gunner died (" + rec.fires + " vs " + firesAtKill + ")", rec.fires == firesAtKill);
         }
+        if (seatedAt >= 0 && t == seatedAt + 290) check("8.5-D a 10-tick Shift press kept the player seated (server)", player.getVehicle() instanceof CrewSeatEntity);
         if (seatedAt >= 0 && t == seatedAt + 340) {
             check("Shift held 0.6 s -> got off", !(player.getVehicle() instanceof CrewSeatEntity));
             CrewP1bTest.cap("按住 Shift 约 0.6 秒 → 下车；再坐上后用 /radar_crew leave 下车");
@@ -171,7 +194,15 @@ public final class CrewP3Gun {
             server.getCommands().performPrefixedCommand(player.createCommandSourceStack(), "radar_crew leave");
             check("/radar_crew leave -> got off (seated before: " + was + ")", was && !(player.getVehicle() instanceof CrewSeatEntity));
         }
-        if (seatedAt >= 0 && t == seatedAt + 390) {
+        if (seatedAt >= 0 && t == seatedAt + 380) {
+            // card review 8.5-B: on a seat that is not ours (a vanilla boat) Shift is still vanilla - off at once
+            boat = net.minecraft.world.entity.EntityType.BOAT.create(level);
+            boat.moveTo(player.getX() + 2, level.getHeight(Heightmap.Types.MOTION_BLOCKING, (int) player.getX() + 2, (int) player.getZ()), player.getZ(), 0, 0);
+            level.addFreshEntity(boat);
+            say("player in a boat: " + player.startRiding(boat, true));
+        }
+        if (seatedAt >= 0 && t == seatedAt + 420) check("8.5-B Shift in a boat (not a crew seat) gets off at once", player.getVehicle() == null);
+        if (seatedAt >= 0 && t == seatedAt + 430) {
             say("RESULT mode gun: " + (failed ? "FAIL" : "PASS") + " " + results);
             say("END");
             stopped = true;
@@ -215,6 +246,10 @@ public final class CrewP3Gun {
                 for (int k = 0; k < (int) it[1]; k++) {
                     ItemStack s = new ItemStack(item);
                     if ((int) it[2] > 0) s.getOrCreateTag().putInt("Power", (int) it[2]);
+                    if ("he_shell".equals(it[0])) {                       // a fuzed HE shell (an unfuzed one is a dud: not counted)
+                        Item fuze = ForgeRegistries.ITEMS.getValue(new ResourceLocation("createbigcannons", "impact_fuze"));
+                        if (fuze != null) s.getOrCreateTagElement("BlockEntityTag").put("Fuze", new ItemStack(fuze).save(new net.minecraft.nbt.CompoundTag()));
+                    }
                     ItemStack left = h.insertItem(slot++, s, false);
                     if (!left.isEmpty()) say("chest refused " + left);
                 }

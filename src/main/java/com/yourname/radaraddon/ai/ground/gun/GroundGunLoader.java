@@ -84,7 +84,7 @@ public final class GroundGunLoader {
 		if (stack.isEmpty()) {
 			return false;
 		}
-		return insertStack(cannon, poce, stack) != stack;
+		return insertStack(cannon, poce, stack, false) != stack;
 	}
 
 	/**
@@ -92,11 +92,12 @@ public final class GroundGunLoader {
 	 * anything else (the rest, or the spent cartridge it pulled out to make room) means the round went in - the AI drops that,
 	 * the crew port keeps it (real ammo).
 	 */
-	public static ItemStack insertStack(@Nullable MountedBigCannonContraption cannon, @Nullable PitchOrientedContraptionEntity poce, ItemStack stack) {
+	public static ItemStack insertStack(@Nullable MountedBigCannonContraption cannon, @Nullable PitchOrientedContraptionEntity poce, ItemStack stack,
+			boolean simulate) {
 		if (cannon == null || poce == null || !poce.isAlive() || stack == null || stack.isEmpty()) {
 			return stack;
 		}
-		return CannonMountPoint.bigCannonInsert(stack, false, cannon, poce);
+		return CannonMountPoint.bigCannonInsert(stack, simulate, cannon, poce);
 	}
 
 	/** A CBC HE shell with an impact fuze (BlockEntityTag.Fuze, as CBC's FuzedProjectileBlockItem reads it); empty if either is missing. */

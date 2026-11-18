@@ -15,10 +15,11 @@ import net.minecraft.world.level.Level;
 /**
  * CREW-P3 (card 3.1, TK-018 #17): the ground AI's turret port with the vehicle's real rounds. Everything goes to the
  * {@link GroundTurretMount} except {@link #insert(boolean, boolean)}: the kind comes from {@link CrewAmmoRules#pick} over what the
- * ship's containers hold, one item is really taken ({@link CrewAmmoStore#take}) and pushed through the breech
- * ({@link GroundTurretMount#insertItem}); a refused item goes back into a container, the spent cartridge CBC hands back goes
- * into one too, else drops at the trunnion (world point). Nothing is ever made up. After a refusal (CBC's loading cooldown)
- * the next try waits {@link #RETRY_TICKS}, so items are not taken and put back every tick. Top-level.
+ * ship's storage holds; CBC's dry run first, then one item is really taken ({@link CrewAmmoStore#take}) and pushed through the
+ * breech ({@link GroundTurretMount#insertItem}). It counts as loaded only when the bore moved accordingly
+ * ({@link CrewAmmoRules#accepted}; card review 8.2 H5) - else the kept copy goes back into storage (nothing eaten, nothing
+ * doubled). The spent cartridge CBC hands back goes into storage too, else drops at the trunnion (world point). Nothing is ever
+ * made up. After a refusal the next try waits {@link #RETRY_TICKS}. Top-level.
  */
 public final class CrewAmmoPort implements GroundTurretPort {
     static final long RETRY_TICKS = 5;
@@ -51,9 +52,17 @@ public final class CrewAmmoPort implements GroundTurretPort {
         if (ship == null) return false;
         Level yl = VsPhysics.shipLevel(level, ship);
         if (!(yl instanceof ServerLevel yard)) return false;
+        int before = mount.bore();
+        if (before != CrewAmmoRules.needs(cartridge)) return false;           // the bore is not where this item goes in
         int[] n = CrewAmmoStore.counts(yard, ship, now, true);
         int kind = CrewAmmoRules.pick(cartridge, he, n[0], n[1], n[2]);
         if (kind == CrewAmmoRules.NONE) {
+            retryAt = now + RETRY_TICKS;
+            return false;
+        }
+        // card review 8.2 H5: CBC's dry run first (nothing taken while it would refuse: loading cooldown, wrong order)
+        ItemStack probe = CrewAmmoStore.peek(yard, ship, kind);
+        if (probe.isEmpty() || mount.insertItem(probe, true) == probe) {
             retryAt = now + RETRY_TICKS;
             return false;
         }
@@ -62,13 +71,16 @@ public final class CrewAmmoPort implements GroundTurretPort {
             retryAt = now + RETRY_TICKS;
             return false;
         }
-        ItemStack back = mount.insertItem(item);
-        if (back == item) {                                               // refused (cooldown / wrong order): back in the box
-            keep(yard, ship, item);
+        ItemStack copy = item.copy();                                         // CBC may shrink the stack it is handed
+        ItemStack back = mount.insertItem(item, false);
+        int after = mount.bore();
+        if (!CrewAmmoRules.accepted(before, after, cartridge)) {               // refused, or a load cancelled after CBC took it
+            keep(yard, ship, copy);
             retryAt = now + RETRY_TICKS;
+            CrewSeats.log("gun ship %d: %s not taken by the breech (bore %d -> %d): back in the vehicle", mount.shipId(), copy, before, after);
             return false;
         }
-        if (back != null && !back.isEmpty()) keep(yard, ship, back);      // the spent cartridge (real) stays with the vehicle
+        if (back != null && back != item && !back.isEmpty()) keep(yard, ship, back);   // the spent cartridge (real) stays aboard
         if (kind != CrewAmmoRules.CARTRIDGE) lastShotKind = kind;
         CrewSeats.log("gun ship %d: loaded %s from the vehicle (left ap %d he %d carts %d)", mount.shipId(),
                 kind == CrewAmmoRules.CARTRIDGE ? "a cartridge" : kind == CrewAmmoRules.HE ? "an HE shell" : "an AP shot",

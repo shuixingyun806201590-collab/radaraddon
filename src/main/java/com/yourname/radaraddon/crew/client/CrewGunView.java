@@ -82,7 +82,7 @@ public final class CrewGunView {
             held = 0;
             return;
         }
-        boolean down = CrewGunKeys.VIEW.isDown() && mc.screen == null;
+        boolean down = (mc.options.keyShift.isDown() || CrewGunKeys.VIEW.isDown()) && mc.screen == null;
         if (down) {
             held++;
         } else {
@@ -133,7 +133,8 @@ public final class CrewGunView {
         Object ship = VsPhysics.shipAt(mc.level, se.blockPosition());
         if (ship == null) ship = VsPhysics.entityShip(se);
         if (ship == null || VsPhysics.shipId(ship) != s.shipId) return null;
-        return VsPhysics.pointToWorld(ship, new Vec3(s.sx, s.sy, s.sz), true);
+        // the status carries the sight as an offset from this seat's block (card review 8.2 H4)
+        return VsPhysics.pointToWorld(ship, Vec3.atLowerCornerOf(se.blockPosition()).add(s.sx, s.sy, s.sz), true);
     }
 
     @SubscribeEvent(priority = EventPriority.LOW)
@@ -186,5 +187,6 @@ public final class CrewGunView {
         active = false;
         last = null;
         held = 0;
+        seq = 0;                                                // the server forgets the old sequence too (8.3 M3)
     }
 }

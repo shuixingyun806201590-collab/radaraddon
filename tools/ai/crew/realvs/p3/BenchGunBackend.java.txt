@@ -19,10 +19,12 @@ import java.util.Locale;
  * taken out of the vehicle's containers through the real CrewAmmoStore (nothing aboard: it stays empty). Top-level.
  */
 public final class BenchGunBackend implements CrewGunBackend {
-    public int aims, releases, fires, heCalls;
+    public int aims, releases, stops, fires, heCalls;
     public volatile Vec3 lastAim;
     public long aimSince = -1, reloadAt = -1;
     public boolean loaded = true, he;
+    /** The driver hands the gun to "a player's own hands" for a few ticks (card review 8.2 H3 / 8.1 B1 takeover). */
+    public volatile int ownerOverride = CrewGunRules.OWNER_FREE;
 
     @Override
     public boolean present(ServerLevel level, Object ship) {
@@ -31,7 +33,7 @@ public final class BenchGunBackend implements CrewGunBackend {
 
     @Override
     public int owner(ServerLevel level, Object ship) {
-        return CrewGunRules.OWNER_FREE;
+        return ownerOverride;
     }
 
     @Override
@@ -88,9 +90,10 @@ public final class BenchGunBackend implements CrewGunBackend {
     }
 
     @Override
-    public void release(ServerLevel level, Object ship, long tick) {
+    public void release(ServerLevel level, Object ship, long tick, boolean stopMount) {
         releases++;
+        if (stopMount) stops++;
         aimSince = -1;
-        CrewP3Gun.say("BACKEND released #" + releases + " at t=" + tick);
+        CrewP3Gun.say("BACKEND released #" + releases + " at t=" + tick + (stopMount ? " (mount stopped)" : " (taken over: nothing written)"));
     }
 }

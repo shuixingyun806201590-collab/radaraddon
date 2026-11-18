@@ -455,8 +455,20 @@ public class CrewChecks {
     ok(CrewGunRules.pressed(3, 4) && !CrewGunRules.pressed(4, 4), "P3 a press = the counter changed (the same counter never fires twice)");
     ok(!CrewGunRules.ammoToggle(false, 5, 0) && CrewGunRules.ammoToggle(false, 5, 2) && !CrewGunRules.ammoToggle(true, 1, 2) && CrewGunRules.ammoToggle(true, 0, 2), "P3 R switches only to a kind aboard");
     ok(CrewAmmoRules.pick(false, false, 2, 0, 1) == CrewAmmoRules.AP && CrewAmmoRules.pick(false, true, 2, 1, 1) == CrewAmmoRules.HE, "P3 ammo: the chosen kind");
-    ok(CrewAmmoRules.pick(false, true, 2, 0, 1) == CrewAmmoRules.AP && CrewAmmoRules.pick(false, true, 0, 0, 1) == CrewAmmoRules.NONE, "P3 ammo: HE chosen, none aboard -> AP if any; never made up");
+    ok(CrewAmmoRules.pick(false, true, 2, 0, 1) == CrewAmmoRules.NONE && CrewAmmoRules.pick(false, true, 0, 0, 1) == CrewAmmoRules.NONE, "P3 ammo (review H6 / Q8a): HE chosen, none aboard -> nothing loads (no AP in its place, nothing made up)");
     ok(CrewAmmoRules.pick(true, false, 0, 0, 1) == CrewAmmoRules.CARTRIDGE && CrewAmmoRules.pick(true, true, 9, 9, 0) == CrewAmmoRules.NONE && CrewAmmoRules.pick(false, false, 0, 3, 3) == CrewAmmoRules.NONE, "P3 ammo: cartridge when asked; none -> NONE; AP chosen with only HE -> NONE");
+    ok(CrewAmmoRules.pick(false, false, 5, 5, 0) == CrewAmmoRules.NONE, "P3 ammo (review M1): no shot without a full cartridge aboard (none stuck in the bore)");
+    ok(CrewAmmoRules.accepted(CrewAmmoRules.BORE_EMPTY, CrewAmmoRules.BORE_SHOT, false) && CrewAmmoRules.accepted(CrewAmmoRules.BORE_SHOT, CrewAmmoRules.BORE_READY, true), "P3 load (review H5): taken = the bore moved the way the item moves it");
+    ok(!CrewAmmoRules.accepted(CrewAmmoRules.BORE_EMPTY, CrewAmmoRules.BORE_EMPTY, false) && !CrewAmmoRules.accepted(CrewAmmoRules.BORE_SHOT, CrewAmmoRules.BORE_SHOT, true)
+       && !CrewAmmoRules.accepted(CrewAmmoRules.BORE_EMPTY, CrewAmmoRules.BORE_SHOT, true) && !CrewAmmoRules.accepted(-1, CrewAmmoRules.BORE_SHOT, false), "P3 load: refused / cancelled (bore unchanged) or a wrong move = not taken");
+    ok(CrewAmmoRules.needs(false) == CrewAmmoRules.BORE_EMPTY && CrewAmmoRules.needs(true) == CrewAmmoRules.BORE_SHOT, "P3 load: a shot needs an empty bore, a cartridge a seated shot");
+    ok(CrewGunRules.reason("reloading", false, false, 2, 0, 0) == CrewGunRules.R_NO_AMMO && CrewGunRules.reason("reloading", false, true, 2, 0, 3) == CrewGunRules.R_NO_HE
+       && CrewGunRules.reason("reloading", false, false, 2, 0, 3) == CrewGunRules.R_RELOADING && CrewGunRules.reason("laying", true, false, 0, 0, 0) == CrewGunRules.R_LAYING, "P3 reasons: dry / no HE from the rounds aboard, else the fire control's");
+    ok(CrewGunRules.reason("", false, false, 0, 0, 0) == CrewGunRules.R_NONE && CrewGunRules.reason("hull rolling", true, false, 1, 1, 1) == CrewGunRules.R_HULL && CrewGunRules.reason("odd", true, false, 1, 1, 1) == CrewGunRules.R_OTHER, "P3 reasons: ready / hull / other");
+    ok(CrewGunRules.holdsMount(CrewGunRules.GUN) && CrewGunRules.holdsMount(CrewGunRules.IDLE) && !CrewGunRules.holdsMount(CrewGunRules.AI_OWNED) && !CrewGunRules.holdsMount(CrewGunRules.HAND_OWNED)
+       && !CrewGunRules.holdsMount(CrewGunRules.NO_GUNNER) && !CrewGunRules.holdsMount(CrewGunRules.NO_GUN), "P3 (review B1): the mount is touched only while the gun is the crew's");
+    ok(CrewGunRules.stopOnRelease(CrewGunRules.NO_GUNNER) && CrewGunRules.stopOnRelease(CrewGunRules.IDLE) && !CrewGunRules.stopOnRelease(CrewGunRules.AI_OWNED)
+       && !CrewGunRules.stopOnRelease(CrewGunRules.HAND_OWNED) && !CrewGunRules.stopOnRelease(CrewGunRules.NO_GUN), "P3 (review B1): released to AI / own hands -> no stop written (the new writer writes)");
     CrewGunIntent gi = new CrewGunIntent(true, 10, 95, 0, 0, 1);
     ok(!gi.valid() && new CrewGunIntent(true, 10, -90, 0, 0, 1).valid() && !new CrewGunIntent(true, Double.POSITIVE_INFINITY, 0, 0, 0, 1).valid(), "P3 intent: finite, pitch within [-90, 90]");
     // ---------------- CREW-UI1 command wheel (card 4.1)
@@ -525,8 +537,13 @@ MUTATIONS = [
     ("p3-fire-unready", "CrewGunRules.java", "return ready ? FW_FIRE : FW_WAIT;", "return FW_FIRE;"),
     ("p3-fire-without-press", "CrewGunRules.java", "if (pendingSince == Long.MIN_VALUE) return FW_NONE;", ""),
     ("p3-toggle-to-nothing", "CrewGunRules.java", "return he > 0;", "return true;"),
-    ("p3-ammo-made-up-he", "CrewAmmoRules.java", "if (he && heCount > 0) return HE;", "if (he) return HE;"),
-    ("p3-ammo-he-blocks-ap", "CrewAmmoRules.java", "if (he && heCount > 0) return HE;", "if (he) return heCount > 0 ? HE : NONE;"),
+    ("p3-ammo-made-up-he", "CrewAmmoRules.java", "if (he) return heCount > 0 ? HE : NONE;", "if (he) return HE;"),
+    ("p3-ammo-he-falls-back-to-ap", "CrewAmmoRules.java", "if (he) return heCount > 0 ? HE : NONE;", "if (he && heCount > 0) return HE;"),
+    ("p3-shot-without-cartridge", "CrewAmmoRules.java", "if (carts <= 0) return NONE;                                   // a shot only with its cartridge aboard", ""),
+    ("p3-accepted-by-any-reply", "CrewAmmoRules.java", "return cartridge ? before == BORE_SHOT && after == BORE_READY : before == BORE_EMPTY && after == BORE_SHOT;", "return true;"),
+    ("p3-holds-mount-always", "CrewGunRules.java", "return state == GUN || state == IDLE;", "return true;"),
+    ("p3-stop-on-takeover", "CrewGunRules.java", "return now == NO_GUNNER || now == IDLE;", "return true;"),
+    ("p3-reason-no-he-hidden", "CrewGunRules.java", "if (loading && wantHe && he <= 0) return R_NO_HE;", ""),
     ("p3-cartridge-made-up", "CrewAmmoRules.java", "if (cartridge) return carts > 0 ? CARTRIDGE : NONE;", "if (cartridge) return CARTRIDGE;"),
     ("p3-intent-no-pitch-limit", "CrewGunIntent.java", "&& pitchDeg >= -90 && pitchDeg <= 90", ""),
     ("ui1-off-on-foot", "CrewWheelModel.java", ": new int[]{K_FOLLOW, K_HOLD, K_POINT, K_ALL, K_DISMISS};", ": new int[]{K_FOLLOW, K_HOLD, K_POINT, K_OFF, K_ALL, K_DISMISS};"),

@@ -1,6 +1,9 @@
 package com.yourname.radaraddon.cannon;
 
 import com.verr1.controlcraft.utils.MathUtils;
+import com.verr1.taov.blocks.cannon_control.CannonControllerBlockEntity;
+import com.verr1.taov.blocks.cannon_control.auto_player_cannon.AutoPlayerCannonControllerBlockEntity;
+import com.verr1.taov.blocks.cannon_control.big_cannon.AIBigCannonControllerBlockEntity;
 import com.verr1.taov.blocks.cannon_control.player_cannon_control.PlayerCannonControllerBlockEntity;
 import com.verr1.taov.mixinduck.ICannonAccess;
 import net.minecraft.core.BlockPos;
@@ -161,6 +164,37 @@ final class ScopeTaovBridgeInner {
             }
         }
         return null;
+    }
+
+    /** CREW-P3 (card review 8.2 H3): see {@link ScopeTaovBridge#taovHold}. */
+    static int taovHold(ServerLevel yard, BlockPos mount) {
+        int cx0 = (mount.getX() >> 4) - SEARCH_CHUNK_RADIUS, cx1 = (mount.getX() >> 4) + SEARCH_CHUNK_RADIUS;
+        int cz0 = (mount.getZ() >> 4) - SEARCH_CHUNK_RADIUS, cz1 = (mount.getZ() >> 4) + SEARCH_CHUNK_RADIUS;
+        int hold = ScopeTaovBridge.TAOV_FREE;
+        for (int cx = cx0; cx <= cx1; cx++) {
+            for (int cz = cz0; cz <= cz1; cz++) {
+                LevelChunk chunk = com.yourname.radaraddon.world.LoadedBlocks.chunk(yard, cx, cz);
+                if (chunk == null) continue;
+                for (BlockEntity be : chunk.getBlockEntities().values()) {
+                    if (!(be instanceof CannonControllerBlockEntity ctrl) || !linksAny(ctrl, mount)) continue;
+                    if (be instanceof AIBigCannonControllerBlockEntity || be instanceof AutoPlayerCannonControllerBlockEntity) {
+                        hold = Math.max(hold, ScopeTaovBridge.TAOV_AI);
+                    } else if (be instanceof PlayerCannonControllerBlockEntity p) {
+                        if (p.running()) return ScopeTaovBridge.TAOV_HELD;
+                    } else {
+                        return ScopeTaovBridge.TAOV_HELD;
+                    }
+                }
+            }
+        }
+        return hold;
+    }
+
+    private static boolean linksAny(CannonControllerBlockEntity ctrl, BlockPos mount) {
+        for (ICannonAccess c : ctrl.all()) {
+            if (c != null && mount.equals(c.taov$getBlockPos())) return true;
+        }
+        return false;
     }
 
     private static boolean linksMount(PlayerCannonControllerBlockEntity ctrl, BlockPos mount) {

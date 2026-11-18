@@ -326,14 +326,14 @@ public final class GroundTurretMount implements GroundTurretPort {
 	}
 
 	/**
-	 * CREW-P3: one real round / cartridge from the vehicle through the QF breech ({@link GroundGunLoader#insertStack}). Returns what
-	 * CBC hands back: the very same stack when it refused (the caller puts it back), else the rest / the spent cartridge it pulled
-	 * out (possibly empty).
+	 * CREW-P3: one real round / cartridge from the vehicle through the QF breech ({@link GroundGunLoader#insertStack}); {@code
+	 * simulate} = CBC's own dry run. Returns what CBC hands back (the very same stack when it refused). Whether the round really
+	 * went in is the caller's to judge by the bore state before / after (card review 8.2 H5), not by this reply.
 	 */
-	public net.minecraft.world.item.ItemStack insertItem(net.minecraft.world.item.ItemStack stack) {
+	public net.minecraft.world.item.ItemStack insertItem(net.minecraft.world.item.ItemStack stack, boolean simulate) {
 		resolve();
 		try {
-			return GroundGunLoader.insertStack(cannon, poce, stack);
+			return GroundGunLoader.insertStack(cannon, poce, stack, simulate);
 		} catch (RuntimeException e) {
 			warnOnce("insertItem", e);
 			return stack;

@@ -116,16 +116,19 @@ public final class CrewGunRules {
     }
 
     /** Why the gun would not fire now (status packet {@code reason} byte, lang key {@code crew.radaraddon.gun_why.<n>}; append only). */
-    public static final int R_NONE = 0, R_LAYING = 1, R_RELOADING = 2, R_REACH = 3, R_HULL = 4, R_NO_AMMO = 5, R_DAMAGED = 6, R_NO_GUN = 7, R_OTHER = 8;
+    public static final int R_NONE = 0, R_LAYING = 1, R_RELOADING = 2, R_REACH = 3, R_HULL = 4, R_NO_AMMO = 5, R_DAMAGED = 6, R_NO_GUN = 7, R_OTHER = 8,
+            R_NO_HE = 9;
 
     /**
-     * The fire control's own reason (GroundGunnery.blockReason, English) → a reason index; with nothing to load aboard
-     * ({@code ap + he == 0} or {@code carts == 0}) an empty / loading gun reads "no ammo" rather than "reloading".
+     * The fire control's own reason (GroundGunnery.blockReason, English) → a reason index. Running dry is read from the rounds
+     * aboard (CrewAmmoStore counts), not from the fire control (its magazine is unlimited for the crew, card review 8.2 H6): an
+     * empty / loading gun with HE chosen and no HE reads "no HE", with nothing to load at all "no ammo".
      */
-    public static int reason(String why, boolean loaded, int ap, int he, int carts) {
+    public static int reason(String why, boolean loaded, boolean wantHe, int ap, int he, int carts) {
         if (why == null || why.isEmpty()) return R_NONE;
-        boolean dry = ap + he <= 0 || carts <= 0;
-        if (!loaded && dry && (why.equals("reloading") || why.equals("out of ammo"))) return R_NO_AMMO;
+        boolean loading = !loaded && (why.equals("reloading") || why.equals("out of ammo"));
+        if (loading && (carts <= 0 || ap + he <= 0)) return R_NO_AMMO;
+        if (loading && wantHe && he <= 0) return R_NO_HE;
         return switch (why) {
             case "laying", "no target" -> R_LAYING;
             case "reloading" -> R_RELOADING;
@@ -136,6 +139,23 @@ public final class CrewGunRules {
             case "no turret", "turret position not in the world" -> R_NO_GUN;
             default -> R_OTHER;
         };
+    }
+
+    /**
+     * Card review 8.1 B1: the crew holds (reads or writes through) the turret mount only in these states - the gun is the
+     * crew's (no AI, nobody's own hands) and a session is on; in every other state its reads go the side-effect-free way.
+     */
+    public static boolean holdsMount(int state) {
+        return state == GUN || state == IDLE;
+    }
+
+    /**
+     * Laying stopped, going from {@code was} to {@code now}: stop the mount (zero speed) only while the gun stays the crew's -
+     * the gunner died, the sight closed, nobody aims; when the AI or a player's own hands took it (or it is gone) the new
+     * writer is writing and the crew must not (TK-018 #6).
+     */
+    public static boolean stopOnRelease(int now) {
+        return now == NO_GUNNER || now == IDLE;
     }
 
     /** R pressed: the kind the next round should be - switched only if the vehicle carries the other kind. */

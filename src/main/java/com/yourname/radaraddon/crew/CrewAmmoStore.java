@@ -21,12 +21,15 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * CREW-P3 (card 3.1, TK-018 #12 / #17): the CBC rounds the vehicle carries - AP shots, HE shells and full big cartridges in any
- * container on the ship (block entities with an item handler, read through {@link ExistingBlockEntities}: loaded chunks only,
- * no getBlockEntity probing). Counts are refreshed every {@link #SCAN_TICKS}; {@link #take} really extracts one item (the
- * caller hands it to the breech or puts it back with {@link #putBack}). Item ids only (no CBC classes): a full cartridge is
- * {@code createbigcannons:big_cartridge} with its root tag {@code Power} &gt; 0 (CBC 5.8 BigCartridgeBlockItem.getPower).
- * Server thread; memory only, by ship id, dropped with the ship (TK-018 #1). Top-level.
+ * CREW-P3 (card 3.1, TK-018 #12 / #17): the CBC rounds the vehicle carries - AP shots, fuzed HE shells and full big cartridges
+ * in the ship's storage (card review 8.4 L2: vanilla containers - chests, barrels, shulker boxes - and Create item vaults, not
+ * every block with an item handler: no cannon mount, CBC block, funnel or machine), read through {@link ExistingBlockEntities}
+ * (loaded chunks only, no getBlockEntity probing). Counts are refreshed every {@link #SCAN_TICKS}; {@link #take} really
+ * extracts one item, looking the block entities up again each time (no kept handles, 8.3 M7). Item ids only (no CBC classes):
+ * a full cartridge is {@code createbigcannons:big_cartridge} with root tag {@code Power} == {@link #FULL_POWER} (8.3 M2: a
+ * smaller charge would fly short of what the fire control solves for; CBC 5.8 BigCartridgeBlockItem.getPower); an HE shell
+ * counts only with a fuze ({@code BlockEntityTag.Fuze}, as CBC's FuzedProjectileBlockItem reads it; Q8b: an unfuzed shell is
+ * a dud). Server thread; memory only, by ship id, dropped with the ship (TK-018 #1). Top-level.
  */
 public final class CrewAmmoStore {
     private CrewAmmoStore() {}
@@ -35,6 +38,8 @@ public final class CrewAmmoStore {
     public static final ResourceLocation HE_SHELL = new ResourceLocation("createbigcannons", "he_shell");
     public static final ResourceLocation CARTRIDGE = new ResourceLocation("createbigcannons", "big_cartridge");
     static final long SCAN_TICKS = 20;
+    /** The cartridge power the fire control solves for (GroundGunLoader.CARTRIDGE_POWER: 4 = 8 blocks/tick). */
+    public static final int FULL_POWER = 4;
 
     /** Counts {ap, he, full cartridges} of one ship at the last scan. */
     record Counts(int ap, int he, int carts, long at) {}
@@ -46,10 +51,13 @@ public final class CrewAmmoStore {
         if (s == null || s.isEmpty()) return CrewAmmoRules.NONE;
         ResourceLocation id = ForgeRegistries.ITEMS.getKey(s.getItem());
         if (AP_SHOT.equals(id)) return CrewAmmoRules.AP;
-        if (HE_SHELL.equals(id)) return CrewAmmoRules.HE;
+        if (HE_SHELL.equals(id)) {
+            CompoundTag bet = s.getTagElement("BlockEntityTag");
+            return bet != null && bet.contains("Fuze", net.minecraft.nbt.Tag.TAG_COMPOUND) && !bet.getCompound("Fuze").isEmpty() ? CrewAmmoRules.HE : CrewAmmoRules.NONE;
+        }
         if (CARTRIDGE.equals(id)) {
             CompoundTag t = s.getTag();
-            return t != null && t.getInt("Power") > 0 ? CrewAmmoRules.CARTRIDGE : CrewAmmoRules.NONE;
+            return t != null && t.getInt("Power") == FULL_POWER ? CrewAmmoRules.CARTRIDGE : CrewAmmoRules.NONE;
         }
         return CrewAmmoRules.NONE;
     }
@@ -88,6 +96,18 @@ public final class CrewAmmoStore {
         return ItemStack.EMPTY;
     }
 
+    /** A copy of one item of {@code kind} in the ship's storage, nothing taken (CBC's dry run uses it); empty if none. */
+    public static ItemStack peek(ServerLevel yard, Object ship, int kind) {
+        if (kind == CrewAmmoRules.NONE) return ItemStack.EMPTY;
+        for (IItemHandler h : handlers(yard, ship)) {
+            for (int i = 0; i < h.getSlots(); i++) {
+                ItemStack s = h.getStackInSlot(i);
+                if (kind(s) == kind) return s.copyWithCount(1);
+            }
+        }
+        return ItemStack.EMPTY;
+    }
+
     /** Puts an item into the first container on the ship with room; returns what did not fit. */
     public static ItemStack putBack(ServerLevel yard, Object ship, ItemStack stack) {
         ItemStack left = stack;
@@ -109,8 +129,15 @@ public final class CrewAmmoStore {
     }
 
     private static void handler(@Nullable BlockEntity be, List<IItemHandler> out) {
-        if (be == null || be.isRemoved()) return;
+        if (be == null || be.isRemoved() || !storage(be)) return;
         be.getCapability(ForgeCapabilities.ITEM_HANDLER, (Direction) null).ifPresent(out::add);
+    }
+
+    /** Storage only (L2): vanilla containers (chest, barrel, shulker box, ...) and Create item vaults. */
+    static boolean storage(BlockEntity be) {
+        if (be instanceof net.minecraft.world.level.block.entity.BaseContainerBlockEntity c) return !(c instanceof net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity)
+                && !(c instanceof net.minecraft.world.level.block.entity.BrewingStandBlockEntity) && !(c instanceof net.minecraft.world.level.block.entity.HopperBlockEntity);
+        return be instanceof com.simibubi.create.content.logistics.vault.ItemVaultBlockEntity;
     }
 
     /** Ship deleted / pooled, or the server stops. */

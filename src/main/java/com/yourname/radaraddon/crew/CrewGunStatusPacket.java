@@ -9,8 +9,9 @@ import java.util.function.Supplier;
 
 /**
  * CREW-P3: the gun's state for a player seated on the vehicle (S2C, {@link CrewNetwork} id 2), every 5 ticks: state
- * ({@link CrewGunRules} GUN..IDLE), laid / loaded / next-HE flags, rounds aboard, the sight in ship-local coordinates (the
- * client carries it with the ship's render transform) and why it would not fire now. The client side is reached only
+ * ({@link CrewGunRules} GUN..IDLE), laid / loaded / next-HE flags, rounds aboard, the sight as an offset from the receiving
+ * player's seat entity's block ({@code sx, sy, sz}; card review 8.2 H4: small numbers, exact in a float - shipyard coordinates
+ * would not be; the client adds its seat block and carries it with the ship's render transform) and why it would not fire now. The client side is reached only
  * through {@link DistExecutor} (no client class on a dedicated server). Top-level.
  */
 public final class CrewGunStatusPacket {

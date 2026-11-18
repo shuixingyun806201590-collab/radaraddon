@@ -105,6 +105,18 @@ public final class CrewEvents {
         }
     }
 
+    /** CREW-P3 (card review 8.3 M3): a player's gun sight state and Shift count start over after a logout / dimension change. */
+    @SubscribeEvent
+    public static void onLogout(net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent e) {
+        CrewGun.forgetPlayer(e.getEntity().getUUID());
+        CrewShiftGate.forget(e.getEntity().getUUID());
+    }
+
+    @SubscribeEvent
+    public static void onDimension(net.minecraftforge.event.entity.player.PlayerEvent.PlayerChangedDimensionEvent e) {
+        CrewGun.forgetPlayer(e.getEntity().getUUID());
+    }
+
     @SubscribeEvent
     public static void onLevelUnload(LevelEvent.Unload e) {
         if (e.getLevel() instanceof ServerLevel sl) CrewSeatIndex.clearLevel(sl.dimension());

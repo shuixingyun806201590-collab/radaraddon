@@ -3,6 +3,7 @@ package com.yourname.radaraddon.crew.backend;
 import com.simibubi.create.content.contraptions.Contraption;
 import com.yourname.radaraddon.ai.ground.GroundPilots;
 import com.yourname.radaraddon.ai.ground.body.GroundTankBuild;
+import com.yourname.radaraddon.ai.ground.body.GroundTaovTurret;
 import com.yourname.radaraddon.ai.ground.gun.GroundGunRegistry;
 import com.yourname.radaraddon.ai.ground.gun.GroundGunSpec;
 import com.yourname.radaraddon.ai.ground.gun.GroundGunnery;
@@ -37,9 +38,12 @@ import java.util.Map;
  * CREW-P3 (card 3.1): the crew gun on a CBC cannon mount (TAOV structure turret), through the ground AI's own fire control -
  * one {@link GroundGunnery} per ship over a {@link CrewAmmoPort} (the AI's {@link GroundTurretMount} with the vehicle's real
  * rounds). The gunnery's laying, stabiliser and fire gate are untouched (GV-17); the mount is laid by TAOV's law (TK-010).
- * The crew yields to the ground AI (an AI core pilots the ship, or the AI's fire control already holds this gun) and to a
- * player laying it by the gun scope ({@link ScopeTaovBridge}) - TK-018 #6. Not compiled on the test bench (it records instead).
- * Registers itself at common setup. Server thread. Top-level.
+ * The crew yields to the ground AI (an AI core pilots the ship, or the AI's fire control already holds this gun), to a player
+ * laying it by the gun scope ({@link ScopeTaovBridge}) and to a TAOV cannon controller linked to the mount (a running player
+ * controller, an AI / auto one, or one it cannot read; card review 8.2 H3) - TK-018 #6. Card review 8.1 B1: {@link #present}
+ * and {@link #owner} read the mount position / assembly / controllers without a {@link GroundTurretMount} (whose every read
+ * lays the mount); the mount object exists only while the gun is the crew's. Not compiled on the test bench (it records
+ * instead). Registers itself at common setup. Server thread. Top-level.
  */
 @Mod.EventBusSubscriber(modid = "radaraddon", bus = Mod.EventBusSubscriber.Bus.MOD)
 public final class GroundGunBackend implements CrewGunBackend {
@@ -63,40 +67,58 @@ public final class GroundGunBackend implements CrewGunBackend {
         }
     }
 
+    /** Owner reads (TAOV controllers scan nearby chunks) are kept this many ticks. */
+    static final long OWNER_TICKS = 20;
+
     private final Map<Long, Gun> guns = new HashMap<>();
     private final Map<Long, Long> missedAt = new HashMap<>();
+    /** Mount position per ship (read-only lookups). */
+    private final Map<Long, BlockPos> mounts = new HashMap<>();
+    private final Map<Long, long[]> owners = new HashMap<>();        // {tick, owner}
 
     @SubscribeEvent
     public static void setup(FMLCommonSetupEvent e) {
         e.enqueueWork(() -> CrewGun.setBackend(new GroundGunBackend()));
     }
 
+    /** The mount's shipyard position, found read-only (no GroundTurretMount); null = none (looked at again after MISS_RETRY). */
+    @Nullable
+    BlockPos mountAt(ServerLevel level, Object ship) {
+        long id = VsPhysics.shipId(ship);
+        BlockPos at = mounts.get(id);
+        long now = level.getGameTime();
+        Level yl = VsPhysics.shipLevel(level, ship);
+        if (!(yl instanceof ServerLevel yard)) return null;
+        if (at != null && GroundTaovTurret.isAssembled(yard, at)) return at;
+        Long miss = missedAt.get(id);
+        if (at == null && miss != null && now - miss < MISS_RETRY) return null;
+        at = GroundTankBuild.findMountPublic(yard, ship);
+        if (at == null || !GroundTaovTurret.isAssembled(yard, at)) {   // the crew does not assemble a turret for the player
+            mounts.remove(id);
+            missedAt.put(id, now);
+            return null;
+        }
+        mounts.put(id, at);
+        missedAt.remove(id);
+        return at;
+    }
+
+    /** The crew's fire control on the mount - called only while the gun is the crew's (holdsMount). */
     @Nullable
     Gun gun(ServerLevel level, Object ship) {
         long id = VsPhysics.shipId(ship);
         Gun g = guns.get(id);
-        if (g != null && g.mount.alive()) return g;
-        long now = level.getGameTime();
-        Long miss = missedAt.get(id);
-        if (g == null && miss != null && now - miss < MISS_RETRY) return null;
-        Level yl = VsPhysics.shipLevel(level, ship);
-        BlockPos at = yl instanceof ServerLevel yard ? GroundTankBuild.findMountPublic(yard, ship) : null;
+        BlockPos at = mountAt(level, ship);
         if (at == null) {
             guns.remove(id);
-            missedAt.put(id, now);
             return null;
         }
+        if (g != null && g.mountYard.equals(at)) return g;
         GroundTurretMount mount = new GroundTurretMount(level, id, at, 24.0);
-        if (!mount.alive()) {                                   // not assembled: the crew does not assemble it for the player
-            guns.remove(id);
-            missedAt.put(id, now);
-            return null;
-        }
         CrewAmmoPort port = new CrewAmmoPort(level, mount);
         GroundGunnery gunnery = new GroundGunnery(port, spec(mount, id), id, Integer.MAX_VALUE);
         g = new Gun(mount, port, gunnery, at);
         guns.put(id, g);
-        missedAt.remove(id);
         CrewSeats.log("gun ship %d: crew gun on the mount at %s", id, at.toShortString());
         return g;
     }
@@ -128,16 +150,28 @@ public final class GroundGunBackend implements CrewGunBackend {
 
     @Override
     public boolean present(ServerLevel level, Object ship) {
-        return gun(level, ship) != null;
+        return mountAt(level, ship) != null;
     }
 
     @Override
     public int owner(ServerLevel level, Object ship) {
         long id = VsPhysics.shipId(ship);
         if (GroundPilots.pilot(id) != null || GroundGunRegistry.get(id) != null) return CrewGunRules.OWNER_AI;
-        Gun g = guns.get(id);
-        if (g != null && scopeHeld(level, ship, g.mountYard)) return CrewGunRules.OWNER_HAND;
-        return CrewGunRules.OWNER_FREE;
+        BlockPos at = mountAt(level, ship);
+        if (at == null) return CrewGunRules.OWNER_FREE;
+        long now = level.getGameTime();
+        long[] o = owners.get(id);
+        if (o != null && now - o[0] < OWNER_TICKS) return (int) o[1];
+        int who = CrewGunRules.OWNER_FREE;
+        Level yl = VsPhysics.shipLevel(level, ship);
+        if (scopeHeld(level, ship, at)) who = CrewGunRules.OWNER_HAND;
+        else if (yl instanceof ServerLevel yard) {
+            int t = ScopeTaovBridge.taovHold(yard, at);
+            who = t == ScopeTaovBridge.TAOV_AI ? CrewGunRules.OWNER_AI : t == ScopeTaovBridge.TAOV_HELD ? CrewGunRules.OWNER_HAND : CrewGunRules.OWNER_FREE;
+        }
+        if (o == null || o[1] != who) CrewSeats.log("gun ship %d: owner %d", id, who);
+        owners.put(id, new long[]{now, who});
+        return who;
     }
 
     /** A player lays this very mount by the gun scope (their own hands beat the crew). */
@@ -186,19 +220,19 @@ public final class GroundGunBackend implements CrewGunBackend {
 
     @Override
     public CrewGunReadout readout(ServerLevel level, Object ship) {
-        Gun g = guns.get(VsPhysics.shipId(ship));
+        Gun g = gun(level, ship);
         if (g == null) return CrewGunReadout.NONE;
         boolean loaded = g.gunnery.loaded();
         boolean laid = g.gunnery.aimError() <= g.gunnery.errLimit();
         int[] n = CrewAmmoStore.counts((ServerLevel) VsPhysics.shipLevel(level, ship), ship, level.getGameTime(), false);
         return new CrewGunReadout(laid, loaded, g.port.lastShotKind == CrewAmmoRules.HE,
-                CrewGunRules.reason(g.gunnery.ready() ? "" : g.gunnery.blockReason(), loaded, n[0], n[1], n[2]));
+                CrewGunRules.reason(g.gunnery.ready() ? "" : g.gunnery.blockReason(), loaded, g.he, n[0], n[1], n[2]));
     }
 
     @Override
-    public void release(ServerLevel level, Object ship, long tick) {
-        Gun g = guns.get(VsPhysics.shipId(ship));
-        if (g == null) return;
+    public void release(ServerLevel level, Object ship, long tick, boolean stopMount) {
+        Gun g = guns.remove(VsPhysics.shipId(ship));
+        if (g == null || !stopMount) return;                 // taken over: drop the fire control, write nothing
         g.gunnery.hold();
         g.mount.idle();
     }
@@ -207,5 +241,15 @@ public final class GroundGunBackend implements CrewGunBackend {
     public void forget(long shipId) {
         guns.remove(shipId);
         missedAt.remove(shipId);
+        mounts.remove(shipId);
+        owners.remove(shipId);
+    }
+
+    @Override
+    public void clear() {
+        guns.clear();
+        missedAt.clear();
+        mounts.clear();
+        owners.clear();
     }
 }

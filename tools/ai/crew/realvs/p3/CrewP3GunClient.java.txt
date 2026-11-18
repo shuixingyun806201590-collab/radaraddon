@@ -28,7 +28,7 @@ import java.util.Locale;
 public final class CrewP3GunClient {
     private CrewP3GunClient() {}
 
-    static int ride = -1, rides;
+    static int ride = -1, rides, boatRide = -1;
     static volatile Vec3 camAt;
     static volatile boolean shot;
 
@@ -41,6 +41,13 @@ public final class CrewP3GunClient {
             return;
         }
         if (mc.player == null) return;
+        boolean inBoat = mc.player.getVehicle() instanceof net.minecraft.world.entity.vehicle.Boat;
+        boatRide = inBoat ? boatRide + 1 : -1;
+        if (inBoat) {                                       // card review 8.5-B: a 3-tick Shift tap in a boat
+            mc.options.keyShift.setDown(boatRide >= 10 && boatRide < 13);
+            if (boatRide == 10) say("Shift tap in a boat");
+            return;
+        }
         boolean riding = mc.player.getVehicle() instanceof com.yourname.radaraddon.crew.CrewSeatEntity;
         if (riding && ride < 0) rides++;
         ride = riding ? ride + 1 : -1;
@@ -52,7 +59,7 @@ public final class CrewP3GunClient {
         }
         if (r == 10) mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
         if (r == 30) say("before the sight: chase camera active " + VehicleChaseCam.active() + ", sight " + CrewGunView.active());
-        boolean tap = r >= 40 && r < 43 || r >= 280 && r < 283, hold = r >= 300 && r < 325;
+        boolean tap = r >= 40 && r < 43 || r >= 260 && r < 270, hold = r >= 300 && r < 325;     // 8.5-D: the second tap is 10 t
         mc.options.keyShift.setDown(riding && (tap || hold));
         CrewGunKeys.VIEW.setDown(riding && (tap || hold));
         if (r == 50) {
@@ -78,6 +85,7 @@ public final class CrewP3GunClient {
             if (s != null) say(String.format(Locale.ROOT, "status r=%d: state %d flags %d ap %d he %d carts %d reason %d", r, s.state, s.flags, s.ap, s.he, s.carts, s.reason));
         }
         if (r == 230) say("after the gunner died: sight open " + CrewGunView.active() + ", chase camera active " + VehicleChaseCam.active());
+        if (r == 275) say("8.5-D after a 10-tick Shift press: client still riding " + riding + ", sight open " + CrewGunView.active());
         if (r == 250) {
             KeyMapping.click(mc.options.keyAttack.getKey());
             say("left click with the gunner dead");

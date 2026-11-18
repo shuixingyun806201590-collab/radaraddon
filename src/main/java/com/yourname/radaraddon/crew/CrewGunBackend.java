@@ -7,13 +7,15 @@ import org.jetbrains.annotations.Nullable;
 /**
  * CREW-P3 (card 3.1, TK-018 4b): what the gunner function needs from a gun, whatever moves it. The crew layer sends a world
  * point to lay on, a trigger, the next round's kind and an explicit release; the back end ({@code crew/backend}, the only
- * crew package that may import the ground-AI gun classes) turns them into the mount's own law. Server thread. Top-level.
+ * crew package that may import the ground-AI gun classes) turns them into the mount's own law. Card review 8.1 B1:
+ * {@link #present} and {@link #owner} never touch the mount (no side effect: the AI / a player may be laying it); the others
+ * are called only while the gun is the crew's ({@link CrewGunRules#holdsMount}). Server thread. Top-level.
  */
 public interface CrewGunBackend {
-    /** The vehicle has a gun this back end can lay (assembled). */
+    /** The vehicle has a gun this back end can lay (assembled). Read-only. */
     boolean present(ServerLevel level, Object ship);
 
-    /** Who else holds the gun: CrewGunRules.OWNER_FREE / OWNER_AI / OWNER_HAND. */
+    /** Who else holds the gun: CrewGunRules.OWNER_FREE / OWNER_AI / OWNER_HAND. Read-only. */
     int owner(ServerLevel level, Object ship);
 
     /** The gun sight (trunnion, a little above) in ship-local coordinates; null if unknown. */
@@ -32,11 +34,19 @@ public interface CrewGunBackend {
     /** State for the sight's display. */
     CrewGunReadout readout(ServerLevel level, Object ship);
 
-    /** Nobody lays the gun any more: hold where it is and stop the mount (no last speed left running). */
-    void release(ServerLevel level, Object ship, long tick);
+    /**
+     * Nobody of the crew lays the gun any more. {@code stopMount}: the gun stays the crew's (gunner dead, sight closed) - hold
+     * and stop the mount (no last speed left running); false: the AI / a player's own hands took it - drop the crew's fire
+     * control and write nothing (the new writer writes; TK-018 #6, card review 8.1 B1).
+     */
+    void release(ServerLevel level, Object ship, long tick, boolean stopMount);
 
     /** The ship is gone or pooled: drop anything kept for it. */
     default void forget(long shipId) {
+    }
+
+    /** Server stopping: drop everything (card review 8.3 M7). */
+    default void clear() {
     }
 
     CrewGunBackend NONE = new CrewGunBackend() {
@@ -67,7 +77,7 @@ public interface CrewGunBackend {
             return CrewGunReadout.NONE;
         }
 
-        public void release(ServerLevel level, Object ship, long tick) {
+        public void release(ServerLevel level, Object ship, long tick, boolean stopMount) {
         }
     };
 }

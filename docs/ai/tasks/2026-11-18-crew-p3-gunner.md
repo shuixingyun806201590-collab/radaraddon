@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：已实现待审（卡草稿送审期间，按用户 11-18“赶紧做”先实现；编译通过于测试台、容器运行已验，真 TAOV 炮塔运行待验）
+- 状态：审卡 8“修后可开工”已按 §3.4 改完，待审卡者复看 §3 / §4 差异，并做代码审查（实现按用户 11-18“赶紧做”与审卡同时进行；编译通过于测试台，容器运行已验，真 TAOV 炮塔运行待验）
 - 来源：[PL-020](../plans/PL-020-crew-control-20261117.md) 阶段 P3。用户 11-17 原话：“按 Shift 打开炮手视角，用鼠标操控炮手视角”；11-18：“做完赶紧开始做炮手”。PL-020 7.1 中本阶段涉及、用户未单独拍板的题（Q6 Shift、Q8 弹药、Q10 视角、Q9 互斥）按 PL-020 建议执行，见 3.0；用户可随时改。
 - 执行：CREW 会话（Claude Opus 5.5 / 高）；允许替代：无
 - 准入：能推送 GitHub、能在 TK-017 容器真客户端跑；整模组 `compileJava` 本容器做不到（缺 TAOV 等 libs），合线后 Grok 构建
@@ -38,7 +38,11 @@
 - `CrewDrive.tickEnd`（ServerTick END）：每船一个输入者（`CrewDriveRules.pick`，`controlRank` 驾驶 0 / 车长 1 / 炮手 2）、`backend.aiCore` 互斥、离座 / 掉线 / 驾驶员死驻车一次；后端接口 `CrewDriveBackend`，实现 `crew/backend/TrackDriveBackend`（`FMLCommonSetupEvent` 自注册），测试台不编 `crew/backend`、换记录用后端。
 - 通道 `radaraddon:crew`（`CrewNetwork`，`PROTOCOL = "1"`，L14）只有 id 0 `CrewOrderPacket`（C2S）。驾驶输入走原版乘客输入包。
 - 船生命周期钩子：`VsPhysics.onShipDeleting` / `onShipPooled`（`CrewContent` L38–42）。
-- 原版下车：`Player.wantsToStopRiding()`（官方→SRG `m_36342_`，`mcdev/official2srg.tsrg` 核对）返回 `isShiftKeyDown()`，服务端 `rideTick` 见到就 `stopRiding`；Shift 状态由原版乘客输入包带到服务端。
+- 原版下车（审卡 H1 后，javap 核对 1.20.1 官方名 jar `mcdev/mc-forge-official-at.jar`）：
+  - `Player.wantsToStopRiding()`（SRG `m_36342_`）返回 `isShiftKeyDown()`；`LocalPlayer` 没有覆盖它，其 `isShiftKeyDown()` 读的是 `input.shiftKeyDown`。
+  - `Player.rideTick()`：`if (!level().isClientSide && wantsToStopRiding() && isPassenger()) { stopRiding(); setShiftKeyDown(false); }`，即只有服务端会下车。
+  - `LocalPlayer.rideTick()`：`super.rideTick(); if (wantsToStopRiding() && isPassenger()) input.shiftKeyDown = false;`。客户端**不会本地下车**，只清掉本刻的 Shift；下一刻 `KeyboardInput.tick` 按键位重读，乘客输入包每刻照样带上 Shift。`MixinLocalPlayerLandingPodSneak` 注释里“客户端会本地 stopRiding”与此不符。
+  - 容器实测：轻按 3 刻、10 刻，服务端分别看到连续 3 刻、10 刻，两端都仍骑乘；按住 25 刻，服务端在第 12 刻下车（§6.2）。
 - 镜头：`client/CameraOwnership.detachedWorldCamera()`（L53）列出所有接管镜头的模式（CAM-1 `VehicleChaseCam` 在内）；位置经 `client/CameraPositions.set`，角度在 `ViewportEvent.ComputeCameraAngles` 设（CAM-1 做法）。
 
 **TK-018 不变量（本卡涉及，违反 = 阻断）**：0 乘员实体只判死与沉浸，瞄准 / 开火是虚拟计算；1 按船号的运行期缓存在回池（`GroundShipReset.pooled`）与删船时清，新车先删同号旧条目；3 跨刻租约有释放路径（停服、卸区块、删船、回池、掉线、死亡）；4b 职能层只发通用意图，后端翻译，`crew/` 与 `crew/client/` 不 import `ai.ground`；6 每门炮一个写者，玩家亲手操作优先于 NPC；10 炮口、准星点参与距离 / 射线前换世界坐标并过 `inWorld`；11 炮座只按 TAOV 控制律，“打不打得着”含俯仰限位；12 只读已加载区块与已有方块实体；13 开火只走 CBC/TAOV 原入口，以扣弹 / 膛空为发出凭据；14 车组包走 `radaraddon:crew`，只带意图，服务端校验；15 事件 / Screen / tick / 渲染 / 网络字段的类型全顶层，客户端类不进专用服路径；16 新键可改键，Shift 冲突有方案且有兜底下车；17 弹药以车上实物为准，不凭空生成。
@@ -47,7 +51,7 @@
 
 ## 3 设计（定死）
 ### 3.0 按 PL-020 建议定下的题（用户未单独拍板）
-- Q6：乘员座上**轻按 Shift（< 12 刻松开）= 切炮手视角**，**按住 ≥ 12 刻 = 下车**。视角键另设可改键（默认左 Shift）；改掉以后 Shift 仍是“按住下车”。
+- Q6：乘员座上**轻按 Shift（< 12 刻松开）= 切炮手视角**，**按住 ≥ 12 刻 = 下车**。视角键另设可改键（默认左 Shift）；改掉以后 Shift 仍是“按住下车”。（审卡 L1 后：不再另注册一个 Shift 键，直接读原版潜行键；另给一个默认未绑定的“炮手视角”键。）
 - Q8：弹药取车上容器实物，换弹时间固定（`GroundGunSpec` 150 刻，无装填手职能）；R 切弹种，没有就不切。
 - Q10：炮手视角 = 炮瞄镜（贴炮耳轴、2 档倍率、十字线、距离读数）；无热像。车长视角与指示目标（T）留 P4。
 - Q9：车组与 AI 核心 / 战役 AI 同车互斥，AI 优先（同 P2）。
@@ -101,6 +105,35 @@
 ### 3.3 明确不做
 NPC 炮手自主交战、车长指示目标、开火权限（P4）；并列机枪、热像、装填手、导弹 / 武器站 / 多级转台；炮塔统一租约（只在车组侧判 owner 让位）；`OrdinanceTelGunner` 认 NPC。
 
+### 3.4 审卡 8 后的修改（11-18，执行者；对应 §8 各条）
+- **B1** 后端拆成两条路径。
+  - `present` / `owner` 只读：`findMountPublic` + `GroundTaovTurret.isAssembled` + 各种 owner 判定，**不创建、不调用** `GroundTurretMount`。
+  - 只有车组持炮时（`CrewGunRules.holdsMount`：GUN / IDLE）才创建 `GroundGunnery` / `GroundTurretMount`。
+  - 交出炮按新状态分两种（`CrewGunRules.stopOnRelease`）：炮手死、视角关、没人瞄 → 停转（`idle()`：命令清成 NaN 并写 0，之后 resolve 只会写 0）；被 AI / 亲手 / TAOV 炮控器接管 → 只丢掉火控，**什么都不写**（`CrewGunBackend.release(..., stopMount)`）。
+- **H1** 事实已写进 §2。客户端不本地下车，不另加客户端门；两端轻按 / 按住都在容器核对（8.5-D）。
+- **H2** Mixin 改 `require = 0`。注入方法每次在服务端被调用就置 `CrewShiftGate.hooked`；有人坐乘员座 20 刻仍未置位 → WARN 一次，并提示该玩家去给“炮手视角”键绑键。此时 Shift 按原版一按下车，视角键照常可用。容器去掉 mixin 跑过：WARN 出现，Shift 照原版下车。
+- **H3** `owner` 增加 TAOV 炮控器判定：`ScopeTaovBridge.taovHold(yard, mount)`（实现在 `ScopeTaovBridgeInner`，那里本来就能引用 TAOV，`crew/` 里不加 TAOV 引用）。
+  - 范围：炮座附近已加载区块里绑了这门炮的 `CannonControllerBlockEntity`；
+  - AI / 自动炮控器 → AI；玩家炮控器正在运行，或炮控器类型不认识、读不出来 → HAND（宁可不接管）；
+  - 每船 20 刻重判一次。
+- **H4** 状态包里的瞄准点改为“相对接收玩家座位实体所在方块的偏移”（float 足够精确）。客户端加上自己座位的方块坐标，再经船渲染变换到世界。服务端射线起点用同一个点（M4）。
+- **H5** 装弹判据改为膛状态变化（`CrewAmmoRules.accepted`：EMPTY→SHOT 或 SHOT→READY）：
+  1. 先查膛状态，必须是这件物品该进的状态；
+  2. 用 CBC 的 `bigCannonInsert(simulate=true)` 预检（拿 `peek` 出的拷贝，不取实物）；
+  3. 再真取一件，留一份拷贝；
+  4. 真装后膛状态没按预期变化 → 把拷贝放回容器；
+  5. 返回的不是原栈且非空 → 当作推出的空药筒留在车上。
+  共享改动：`GroundGunLoader.insertStack` / `GroundTurretMount.insertItem` 加 `simulate` 参数；AI 的 `insert` 照旧。
+- **H6 / Q8a** 选了 HE、车上没有 → 不装，不自动换 AP；原因“车内没有高爆（按 R 换回穿甲）”。验收申请见 §4 末。“没有弹药 / 没有高爆”这类原因按 `CrewAmmoStore` 的计数给，不来自 `GroundGunnery.why()`。
+- **M1** 车上有满药筒才取弹丸（`CrewAmmoRules.pick`），不会把一发弹卡在膛里。
+- **M2 / Q8b** 药筒只认 `Power == 4`（与 `GroundGunLoader.CARTRIDGE_POWER` 同值）；HE 弹要有引信（`BlockEntityTag.Fuze`）才算可用。
+- **M3** 每玩家每刻最多处理 3 个意图包，多的丢弃并计数（每 200 刻记一次）。登出、换维度时清掉该玩家的意图和序号（`PlayerLoggedOutEvent` / `PlayerChangedDimensionEvent`），客户端登出时序号归零。上一次是 `view=false` 时，新的 `view=true` 不比较序号。会话在该船有人坐乘员座时建立。
+- **M4** 见 H4。
+- **M5** `CrewGun.tickEnd` 和 `CrewDrive.tickEnd` 在同一个订阅者里先后调用，顺序固定。
+- **M6** 已并入整合线 `6d0b11a6b`（含 CAM-1b、PA-2）。`VehicleChaseCam.eligibleShip` / `CameraOwnership` 的让位行照旧生效（容器核对）。
+- **M7** `GroundGunBackend` 的炮表、炮座位置表、owner 缓存在删船 / 回池时清（`forget`），停服时清（`clear`，由 `CrewGun.clear` 调用）。`take` 每次重新找方块实体和物品能力。
+- **L1** 见 §3.0 Q6。**L2** 只认容器：`BaseContainerBlockEntity`（不含熔炉、酿造台、漏斗）和 Create 保险库。**L3** `INTENT_FRESH` = 20 刻。**L4** HUD 计数每 20 刻更新。
+
 ## 4 验收（不许删改；要改先在卡上申请）
 1. 纯测试 `tools/ai/test_crew_rules.py`（真实 `crew/` 纯类经 javac）：
    - `shift`：11 刻松开 = TAP、12 刻 = HOLD；`decide` 全分支；`pick` 炮手优先、同级先到；`aimPoint` 命中 / 未中 / 非有限；`fireWindow` 就绪即发、40 刻超时、同一 `fireSeq` 不重发；`ammoToggle` 没有就不切；`CrewAmmoRules.pick` 各分支。
@@ -118,6 +151,15 @@ NPC 炮手自主交战、车长指示目标、开火权限（P4）；并列机�
    - 炮手视角开着时 `VehicleChaseCam.active()` 为 false。
 4. 源码检查：不改已有 ID / NBT / 主通道；`crew` 通道协议为 `"2"`；`git diff` 中 `GroundGunnery`、`GroundTactician`、`GroundPlanner`、`GroundDriver`、`GroundPilots` 零改动；`GroundTurretMount`、`GroundGunLoader` 只有新增方法（现有 `insert` 委托新方法，行为不变）。
 - 游戏内检查（运行待验，整模组构建后）：真 TAOV 结构炮塔 / CBC 炮座限速转动、按距离抬炮、开火扣实物、打完停火；与 AI 核心 / 炮镜互斥；炮手死后炮塔停住不乱转；多人同车只有一人操炮；专用服启动不加载客户端类。
+- **审卡 8 申请（11-18，执行者；以上原文保留不动）**：
+  - 第 2 条第 2 项（“要 HE 但车里没有 → 仍装 AP”）按审卡 H6 / Q8a 建议改为：**要 HE 但车里没有 → 不装填、不自动改装 AP、不凭空出 HE，原因“车内没有高爆”**。若用户定为自动改装 AP，再改回。
+  - 新增：
+    - **A**：GV 台架里，交出后的炮座（命令清空）在任何角度下转速都是 0；车组侧只在 GUN / IDLE 碰炮座，被接管时不写（纯测试 + 容器“接管”核对）。
+    - **B**：非车组座位（原版船）上 Shift 仍是一按即下车。
+    - **C**：瞄准点方向与视线夹角 ≤ 0.5°；100 刻内意图到达 ≥ 95 次。
+    - **D**：轻按 10 刻两端都仍骑乘（服务端日志记录看到的连续刻数）。
+    - 另：GV 台架补 H5 两条，CBC 拒收 → 容器数不变；装填被取消 → 容器数、膛都不变。
+  - 不改的地方：第 3 条“`release` 正好 1 次”是指炮手阵亡那一次停转；本次场景另加了“接管”，所以总计 2 次 release、其中 1 次停转，§6.2 照实写。
 
 ## 5 自检（交付前逐条勾）
 - [x] 已推送，提交号见 `git log feat/crew-p3-gunner`（§6.0）
@@ -131,62 +173,73 @@ NPC 炮手自主交战、车长指示目标、开火权限（P4）；并列机�
 
 ## 6 结果（执行者填）
 ### 6.0 提交与改动
-- 基线 `integrate-20261014@959a12920`，分支 `feat/crew-p3-gunner`：卡 `95699b969`，实现见本卡所在提交。
+- 基线 `integrate-20261014@959a12920`，分支 `feat/crew-p3-gunner`：卡 `95699b969`，第一版实现 `803b343d3`，审卡 `6c53dcf68`，并入整合线 `6d0b11a6b`；按审卡修改见本卡所在提交。
 - 新增（`crew/`）：`CrewGunIntent`、`CrewGunRules`、`CrewAmmoRules`、`CrewAmmoStore`、`CrewGun`、`CrewGunBackend`、`CrewGunReadout`、`CrewGunPacket`、`CrewGunStatusPacket`、`CrewShiftGate`；`crew/client/`：`CrewGunKeys`、`CrewGunView`、`CrewGunHud`；`crew/backend/`：`GroundGunBackend`、`CrewAmmoPort`；`mixin/MixinPlayerCrewShift`。
 - 修改：`CrewNetwork`（协议 2，id 1 / 2）、`CrewEvents`（Shift 计数在刻 START，`CrewGun.tickEnd` 在 `CrewDrive` 之后，停服清）、`CrewSeats`（删船 / 回池时 `CrewGun.shipGone`；`log` 改 public 供后端用）、`CrewCommands`（`leave`）、`mixins.radaraddon.json`（加一行）、`client/CameraOwnership`、`client/vehcam/VehicleChaseCam`（炮手视角让位，各一行）、语言键 zh / en 各 23 条。
 - 共享文件（只加，默认行为不变）：
   - `GroundTurretMount.idle()`；
-  - `GroundTurretMount.insertItem(ItemStack)`：卡里没列，是 `CrewAmmoPort` 需要的薄封装，转调 `GroundGunLoader.insertStack`；
-  - `GroundGunLoader.insertStack(...)`：原 `insert` 改为先造物品再调它，返回值判定同前。
+  - `GroundTurretMount.insertItem(ItemStack, boolean simulate)`：卡里没列，是 `CrewAmmoPort` 需要的薄封装，转调 `GroundGunLoader.insertStack`；
+  - `GroundGunLoader.insertStack(..., simulate)`：原 `insert` 改为先造物品再调它（simulate = false），返回值判定同前；
+  - `ScopeTaovBridge.taovHold` + `ScopeTaovBridgeInner.taovHold`（H3，只读）。
 - 与卡的出入（§3 未改，记在这里）：
   - `INTENT_FRESH` 4 → 20 刻。容器第一次跑时，视角刚开客户端卡了一下，4 刻窗口把炮释放了一次；关视角本来就会显式发包。
   - 后端只接 CBC 炮座（`findMountPublic` 本来就排除 TEL），所以 HAND 只判炮镜认领；TEL 炮位不在本卡范围。
-  - 选了 HE 但车上没有时装 AP（验收 2 原文）。
+  - 选了 HE 但车上没有：第一版装 AP（验收 2 原文），审卡后改为不装（§3.4 H6，已在 §4 末申请）。
 - 测试台用 CBC 5.8.2（Modrinth，自带 RPL），没有降级。
 
-### 6.1 离线（编译通过 + 台架；`tools/ai/crew/logs/p3-offline.txt`）
-- `test_crew_rules.py`：231/231（P3 新增 25 条）。变异 102/102 全杀，P3 新增 18 条：Shift 轻按 / 按住边界、AI / 亲手优先、无炮手、炮手优先、未中点、方向未归一、yaw 符号、开火窗口超时 / 未就绪 / 无按键、弹种切换、HE / 药筒凭空出、意图俯仰限位。层契约：`crew/`、`crew/client/` 不引用 `ai.ground` / `vehicle.wheel`，通过。
+### 6.1 离线（编译通过 + 台架；`tools/ai/crew/logs/p3-offline.txt`；审卡修改后重跑）
+- `test_crew_rules.py`：239/239（P3 新增 33 条）。变异 107/107 全杀，P3 新增 23 条：
+  - Shift 轻按 / 按住边界；AI / 亲手优先；无炮手；炮手优先；
+  - 未中点；方向未归一；yaw 符号；开火窗口超时 / 未就绪 / 无按键；
+  - 弹种切换；HE / 药筒凭空出；HE 用完改装 AP；无药筒先取弹；
+  - 膛状态判收下；`holdsMount` / `stopOnRelease`；“没有高爆”原因；意图俯仰限位。
+  - 层契约通过：`crew/`、`crew/client/` 不引用 `ai.ground` / `vehicle.wheel`，`crew/` 不引用 TAOV。
 - `--old-shift`（一按即下车）：失败 1 条，符合预期。
-- `test_ground_gunnery.py`：ALL PASSED (102 gates)。新增 6 门：
-  - 2 发弹 + 2 个药筒正好 2 发；
-  - 弹 3 个、药筒 1 个，只打 1 发；
-  - HE 没有时装 AP；HE 有就装 HE；
-  - 未对准不发，第一发在第 101 刻，未对准就打出的 0 发。
-  变异 18/18，新增“端口凭空造药筒 / HE”两条都被杀。
+- `test_ground_gunnery.py`：ALL PASSED (106 gates)。新增 10 门：
+  - 2 发弹 + 2 个药筒正好 2 发；弹 3 个、药筒 1 个只打 1 发，不多取弹；
+  - HE 用完不装；HE 有就装 HE；
+  - 未对准不发（第一发在第 101 刻，未对准就打出的 0 发）；
+  - CBC 拒收 → 容器数不变；装填被取消 400 次 → 容器数、膛都不变；
+  - 膛里已有弹、无药筒 → 等待，不造药筒；
+  - 交出后的炮座转速为 0（8.5-A）。
+  - 变异 21/21，新增 5 条都被杀：造药筒、造 HE、HE 改 AP、无药筒取弹、任何回包都算收下。
 
-### 6.2 容器真客户端（运行已验，TK-017；`tools/ai/crew/logs/p3-gun.txt`，测试台 `tools/ai/crew/realvs/p3/`）
-场景：P1c 仿真坦克，车内箱子放 3 发穿甲、2 发高爆、4 个满药筒；驾驶员、炮手乘员入座，玩家坐车长座；镜头为第三人称（CAM-1 跟车镜头在工作）。测试客户端按真键位。炮用记录用后端，弹药计数与取弹走真实的 `CrewAmmoStore`。**11 项全部 PASS**：
+### 6.2 容器真客户端（运行已验，TK-017；`tools/ai/crew/logs/p3-gun.txt`，测试台 `tools/ai/crew/realvs/p3/`；审卡修改后重跑）
+场景：P1c 仿真坦克，车内箱子放 3 发穿甲、2 发带引信的高爆、4 个满药筒；驾驶员、炮手乘员入座，玩家坐车长座；镜头为第三人称（CAM-1 跟车镜头在工作）。测试客户端按真键位。炮用记录用后端，弹药计数与取弹走真实的 `CrewAmmoStore`。**16 项全部 PASS**：
 - 箱子计数 3 / 2 / 4，与状态包、HUD 一致。
-- 轻按 Shift（原版 Shift 与视角键同按 3 刻）：视角开、人没下车；镜头与瞄准点距离 0.000；`VehicleChaseCam.active()` 由 true 变 false。
-- 转视线 30°：服务端每刻收到意图，最后的瞄准点与玩家视线差 0.43°。
-- 左键一次 → 开火 1 发，`fireSeq` 不重发；R → 下一发 HE；开火 60 刻后装填从箱子取出 1 发高爆弹和 1 个药筒（剩 3 / 1 / 3）。
-- 炮手被杀 → 状态 NO_GUNNER，视角自动关（客户端提示），跟车镜头恢复，`release` 正好 1 次，之后左键不开火。
-- 按住 Shift 25 刻 → 下车；重新坐上后 `/radar_crew leave` → 下车。
-- HUD 截图：`tools/ai/crew/realvs/p3/p3-sight.jpg`。
-- **回归**：同一驱动，测试台 mixin 配置去掉 `MixinPlayerCrewShift`，即原版 Shift 一按就下车。轻按 Shift 直接下车，后面开火、换弹、炮手阵亡各项随之 FAIL（`tools/ai/crew/logs/p3-gun-without-shift-mixin.txt`）。
+- 轻按 Shift（原版潜行键按 3 刻）：服务端看到连续 3 刻，视角开，两端都没下车；镜头与瞄准点距离 0.000；`VehicleChaseCam.active()` 由 true 变 false。
+- 转视线 30°：瞄准点与玩家视线差 0.43°（≤ 0.5°，8.5-C）；100 刻内意图到达 100 次（8.5-C）。
+- 左键一次 → 开火 1 发，`fireSeq` 不重发；R → 下一发 HE；开火 60 刻后装填从箱子取出 1 发高爆和 1 个药筒（剩 3 / 1 / 3）。
+- 接管（8.5-A / B1 / H3）：记录用后端把 owner 改成“亲手”5 刻 → 状态 HAND_OWNED，release 1 次、**不写停转**；视角自动关。
+- 炮手被杀 → 状态 NO_GUNNER，视角保持关闭，跟车镜头恢复；release 再 1 次，这次停转（共 2 次 / 1 次停转）；之后左键不开火。
+- 8.5-D：轻按 10 刻 → 服务端看到连续 10 刻，客户端、服务端都仍骑乘。按住 25 刻 → 服务端在第 12 刻让下车。重新坐上后 `/radar_crew leave` → 下车。
+- 8.5-B：原版船上 Shift 3 刻 → 立刻下船（mixin 只拦乘员座）。
+- HUD 截图：`tools/ai/crew/realvs/p3/p3-sight.jpg`（第一版实现时截，HUD 布局没变）。
+- **回归 + H2 降级**：同一驱动，测试台 mixin 配置去掉 `MixinPlayerCrewShift`。服务端 WARN“Shift hold hook is not woven”；轻按 Shift 直接下车，之后瞄准、开火、换弹、接管、炮手阵亡、10 刻轻按各项随之 FAIL（`tools/ai/crew/logs/p3-gun-without-shift-mixin.txt`）。
 
 ### 6.3 TK-018 不变量对照
 - 0：炮手实体只用来判存活；瞄准和开火都是 `GroundGunnery` 的虚拟计算。
 - 1 / 3：会话、意图、Shift 计数、弹数缓存、后端炮表在停服、删船、回池时清；意图过期 20 刻释放。
 - 4b：`crew/` 只经 `CrewGunBackend`，层契约测试通过。
-- 6：AI 核心或 GV 火控已登记 → 让位；炮镜认领 → 让位；一船一个瞄准者。
+- 6：AI 核心或 GV 火控已登记 → 让位；炮镜认领、TAOV 炮控器绑定并在用 → 让位；让位时不写炮座（B1）；一船一个瞄准者。
 - 10：瞄准点与瞄准原点都过 `inWorld`。
 - 11：炮座仍由 `GroundTurretMount` 按 TAOV 控制律驱动；俯仰限位走 `GroundGunnery`。
 - 12：容器只经 `ExistingBlockEntities` 扫描。
 - 13：开火走 `fireShot`。
-- 14：通道 2，服务端校验在座、同船、有限值、`seq` 递增。
+- 14：通道 2，服务端校验在座、同船、有限值、`seq` 递增（重开视角 / 登出后重置），每刻最多 3 包。
 - 15：新类全部顶层；客户端只经 `DistExecutor` 进入。
-- 16：键可改，按住下车 + `leave` 兜底，代码下车不经 mixin。
+- 16：键可改（Shift 读原版潜行键，另有未绑定的视角键），按住下车 + `leave` 兜底，代码下车不经 mixin；mixin 未织入时 WARN 并按原版下车。
 - 17：弹药取实物。
 
 ### 6.4 运行待验（整模组构建后，游戏内）
 - 真 TAOV 结构炮塔 / CBC 炮座：限速转动、按距离抬炮、开火扣实物、空药筒回箱、打完停火、炮手死后炮座停转（`idle`）。
-- 与 AI 核心 / 炮镜互斥；多人同车；专用服启动。
+- 与 AI 核心 / 炮镜 / TAOV 炮控器互斥（`taovHold` 认的类型：AI、自动、玩家炮控器；它们是否都继承 `CannonControllerBlockEntity` 待游戏内确认）；多人同车；专用服启动。
+- CBC 拒收、我们的 `MixinCannonMountPointInsert` 取消装填时容器数不变（GV 台架已证，真 CBC 待验）。
 - `crew/backend` 与 `GroundTurretMount` / `GroundGunLoader` 新增方法的整模组编译（Grok）。
 
 ## 7 风险与未知
 - 用户 11-18：炮塔判定以后改用自制“炮塔装载器”，不再用 CBC 原装炮座，由新会话 TURRET-1 做（session_01AcTM7NnnYVpQoXMGdj6qam，分支 `feat/turret-loader`）。本卡职能层只经 `CrewGunBackend` 接口，到时加一个后端即可；`GroundGunBackend` 是过渡后端。
-- TAOV 自己的炮塔控制器（`shouldSkipScheduleAim` 所跳过的那条）在没有玩家坐 TAOV 炮位时是否写炮座：AI 坦克走的就是 `GroundTurretMount` 同一路径并已在游戏里打过，推断不写；游戏内检查项里确认。
+- TAOV 炮控器：审卡 H3 后，凡是绑了这门炮的炮控器都按“占用”处理（玩家炮控器没运行的除外）。玩家自造的 TAOV 炮塔若常设一个 AI / 自动炮控器，车组就一直不接管；需要时再细分。
 - 炮手视角里鼠标灵敏度不随倍率缩放（8× 时偏快），本卡不做，玩家可调灵敏度；不合适再开卡。
 - `spawnOffset` 按炮管长度算，CBC 构件 API 的块遍历若在本版本不可用，回落 4.0，出弹点与准星会差一节炮管长，游戏内看。
 - 台上没有 TAOV：真炮的转动与开火只能整模组构建后游戏内验（运行待验），容器只证输入链、视角、HUD、弹药计数与会话生命周期。
