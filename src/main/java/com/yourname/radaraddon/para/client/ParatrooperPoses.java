@@ -51,7 +51,10 @@ public final class ParatrooperPoses {
         m.hat.copyFrom(m.head);
     }
 
-    /** {lean, roll, drop, pivot} to draw now, or null when the body is the renderer's own (all left to it). */
+    /**
+     * {lean, roll, drop, pivot} to draw now, or null when the body is the renderer's own (all left to it). His own buffer
+     * (review 8.8 A1), written again by the next call for him.
+     */
     public static float[] body(ParatrooperEntity t, float pt) {
         ParatrooperPoseTrack k = TRACKS.get(t);
         if (k == null) {
@@ -61,7 +64,17 @@ public final class ParatrooperPoses {
         if (Float.isNaN(lean) && Float.isNaN(roll) && Float.isNaN(drop)) {
             return null;
         }
-        return new float[] {nz(lean), nz(roll), nz(drop), Float.isNaN(pivot) ? 0.75F : pivot};
+        float[] b = k.body;
+        b[0] = nz(lean);
+        b[1] = nz(roll);
+        b[2] = nz(drop);
+        b[3] = Float.isNaN(pivot) ? 0.75F : pivot;
+        return b;
+    }
+
+    /** His pose state (ParatrooperBodyPose), or null if he has not been drawn yet. */
+    static ParatrooperPoseTrack track(ParatrooperEntity t) {
+        return TRACKS.get(t);
     }
 
     /** The pose being shown (for probes / logs), or -1 if none seen. */
@@ -105,7 +118,7 @@ public final class ParatrooperPoses {
                 k.since = pose == EXIT ? k.onCarrierAt + 1 : k.tick;
             }
             System.arraycopy(k.shown, 0, k.prev, 0, N);
-            ParaJumpPoses.step(k.shown, ParaJumpPoses.target(pose, k.tick - k.since, k.tick), k.model);
+            ParaJumpPoses.step(k.shown, ParaJumpPoses.target(pose, k.tick - k.since, k.tick, k.target), k.model);
         }
     }
 

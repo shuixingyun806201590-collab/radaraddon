@@ -13,13 +13,15 @@
      - which(): carrier -> off it -> EXIT for EXIT_TICKS -> FREEFALL -> canopy -> the synced LAND_ROLL; pushed out of a
        cabin never on a carrier -> FREEFALL; the door states kept while on the carrier and dropped once out; standing
        up in the seat; LAND_ROLL / GATHER / CLIMB always win;
+     - review 8.8 A1: target into one reused buffer = a fresh target, every pose and tick; the shared key poses unchanged;
   4  the shared numbers on the source: the count and the round canopy's grip are client.ParachutePose's, CLIMB is
      ParatrooperModel's ladder pose, the sitting pose vanilla's;
   5  mutants (card 3.7: the inference taken out, a duration 0, the blend taken out; and more), each must fail a check;
   6  the client part on the comment-stripped source: ParatrooperModel only gains the one call, last in setupAnim, and
      ParatrooperRenderer (staleCarrier) none; the new client classes are top-level, Dist.CLIENT, no packet / NBT, used
      only from para/client (a dedicated server never loads them); every ParaJumpAct number maps to the same-named pose;
-     the body pose pops only what it pushed; mutants on these too.
+     the body pose pushes nothing - the frame changed in place, put back by the same trooper's Post (review 8.8 A2);
+     body() and the tick's target reuse the track's buffers (A1); mutants on these too.
 Run: python tools/ai/para/test_para_jump_poses.py
 """
 import re
@@ -95,8 +97,24 @@ public class PoseHarness {
     }
     return m;
   }
+  static final int[] ALL = {NONE, STAND_UP, HOOK_UP, IN_DOOR, EXIT, FREEFALL, CANOPY, LAND_ROLL, GATHER, CLIMB};
+  /** Every pose at ticks 0..60 (and the age), as fresh targets. */
+  static float[][] every() {
+    float[][] r = new float[ALL.length * 61][];
+    for (int i = 0; i < ALL.length; i++) for (int t = 0; t <= 60; t++) r[i * 61 + t] = target(ALL[i], t, t * 1.3F);
+    return r;
+  }
   public static void main(String[] a) {
     double e = 0.05;
+    // review 8.8 A1: one buffer reused for every pose = a fresh target each time
+    float[][] fresh = every();
+    float[] buf = new float[N];
+    boolean same = true;
+    for (int i = 0; i < ALL.length; i++) for (int t = 0; t <= 60; t++) {
+      java.util.Arrays.fill(buf, 123.0F);
+      same &= target(ALL[i], t, t * 1.3F, buf) == buf && java.util.Arrays.equals(buf, fresh[i * 61 + t]);
+    }
+    ok(same, "3 the client's buffer: target into one array, every pose and tick = a fresh target");
     // continuity along a jump
     double[] g = {
       gap(at(STAND_UP, 0), vanillaSit(), 0, N),
@@ -197,6 +215,8 @@ public class PoseHarness {
       "IN_DOOR on the carrier: kept", "IN_DOOR once out: dropped for EXIT", "STAND_UP in the seat: kept",
       "GATHER: kept", "CLIMB: kept"};
     for (int i = 0; i < want.length; i++) ok(w[i] == want[i], "3 which " + wn[i] + " (" + w[i] + ")");
+    // the key poses are built once and shared: none written by all of the above
+    ok(java.util.Arrays.deepEquals(every(), fresh), "3 the shared key poses unchanged by use");
   }
 }
 '''
@@ -312,6 +332,8 @@ MUTANTS = [
     ("the pulls do not come back to the kneel", "PULL_TICKS = 12.0F", "PULL_TICKS = 10.0F"),
     ("STAND_UP holds the legs while the carrier walks", "                if (t <= STAND_UP_TICKS) {\n", "                if (true) {\n"),
     ("HOOK_UP locks the legs", "                legsToModel(p);                          // shuffling", "                // shuffling"),
+    ("review 8.8 A1: the buffer not cleared", "        clear(p);\n        float t", "        float t"),
+    ("review 8.8 A1: a shared key pose written", "case FREEFALL -> copy(p, COUNT);", "case FREEFALL -> { copy(p, COUNT); COUNT[RA_X] += 0.01F; }"),
 ]
 
 
@@ -370,9 +392,23 @@ def client_checks(F, poses_src):
         and "com.yourname.radaraddon.client.StaticLineCabinHooks.show(t.level(), t, c.blockPosition());" in ap
         and ap.index("advance(t, k,") < ap.index("StaticLineCabinHooks.show("))
     bp = code(F[CLIENT[2]])
-    res["6 the body pose pops only what it pushed, a new frame forgets"] = (
-        bp.count("ms.pushPose();") == 1 and "PUSHED.push(did);" in bp and "Boolean did = PUSHED.poll();" in bp
-        and "if (did != null && did) {\n            e.getPoseStack().popPose();" in bp and "Stage.AFTER_SKY" in bp)
+    pre, post = bp[bp.find("public static void pre("):], bp[bp.find("public static void post("):]
+    pre, post = pre[:pre.find("\n    }\n")], post[:post.find("\n    }\n")]
+    # review 8.8 A2 (replaces "pops only what it pushed"): a Pre cancelled after this listener has no Post, so nothing
+    # may be pushed; the frame is changed in place and put back by the same trooper's Post only
+    res["6 the body pose pushes nothing: the frame changed in place, put back by his own Post, a new frame forgets"] = (
+        "pushPose" not in bp and "popPose" not in bp
+        and "k.drawnPose.set(top.pose());" in pre and "k.drawnNormal.set(top.normal());" in pre and "k.drawnOn = top;" in pre
+        and pre.index("k.drawnOn = top;") < pre.index("ms.translate(") and "DRAWN.push(k);" in pre
+        and "if (k == null || !DRAWN.contains(k)) {" in post and "while (DRAWN.pop() != k) {" in post
+        and "k.drawnOn.pose().set(k.drawnPose);" in post and "k.drawnOn.normal().set(k.drawnNormal);" in post
+        and "Stage.AFTER_SKY" in bp and "forget();" in bp)
+    pz = code(F[CLIENT[0]])
+    pz = pz[pz.find("public static float[] body("):]
+    pz = pz[:pz.find("\n    }\n")]
+    res["6 review 8.8 A1: body() and the tick's target reuse the track's buffers"] = (
+        "new float" not in pz and "float[] b = k.body;" in pz
+        and "ParaJumpPoses.target(pose, k.tick - k.since, k.tick, k.target)" in code(F[CLIENT[0]]))
     return res
 
 
@@ -380,7 +416,11 @@ CLIENT_MUTANTS = [
     ("the model's call taken out", MODEL, "        ParatrooperPoses.apply(this, t, age);\n", ""),
     ("CLIMB not mapped", CLIENT[0], "            case ParaJumpAct.CLIMB -> CLIMB;\n", ""),
     ("a nested class", CLIENT[1], "    final float[] model = new float[ParaJumpPoses.N];", "    final float[] model = new float[ParaJumpPoses.N];\n    static final class X {}"),
-    ("popped though not pushed", CLIENT[2], "if (did != null && did) {", "if (did != null) {"),
+    ("pushed (a cancelled Pre leaves it on the stack)", CLIENT[2], "            PoseStack.Pose top = ms.last();\n",
+     "            ms.pushPose();\n            PoseStack.Pose top = ms.last();\n"),
+    ("put back on another trooper's Post", CLIENT[2], "if (k == null || !DRAWN.contains(k)) {", "if (k == null || DRAWN.isEmpty()) {"),
+    ("not put back", CLIENT[2], "            k.drawnOn.pose().set(k.drawnPose);\n", ""),
+    ("a new body array a frame", CLIENT[0], "        float[] b = k.body;\n", "        float[] b = new float[4];\n"),
     ("no cabin line", CLIENT[0], "            com.yourname.radaraddon.client.StaticLineCabinHooks.show(t.level(), t, c.blockPosition());\n", ""),
 ]
 

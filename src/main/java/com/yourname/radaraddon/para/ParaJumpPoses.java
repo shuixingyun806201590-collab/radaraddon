@@ -95,6 +95,13 @@ public final class ParaJumpPoses {
     static final double PC6_ROLL_TICKS = 22.0, ROLL_PIVOT = 0.75;
 
     /**
+     * The key poses, built once (review 8.8 A1: nothing allocated a tick); read only - copied or blended into the target.
+     * After every number above (static fields start in the order written).
+     */
+    private static final float[] SIT = sit(), STANDING = standing(), HOOK = hook(), DOOR = door(), COUNT = count(),
+            GRIP = grip(), TUCK = tuck(), KNEEL = kneel();
+
+    /**
      * Which pose to show. {@code act}: the synced one as a pose here (NONE..CLIMB); {@code ticksOffCarrier}: ticks since he
      * was last seen riding a carrier (0 = this is the first tick off it), -1 if never. The door states are stale once he
      * is out (the clear may come a tick after the jump); out of a carrier in the air for the first {@link #EXIT_TICKS} -
@@ -119,25 +126,30 @@ public final class ParaJumpPoses {
         return falling ? FREEFALL : NONE;
     }
 
-    /** The pose {@code ticksIn} ticks after it began; {@code time}: the entity's age (CLIMB's hand over hand). */
+    /** The pose {@code ticksIn} ticks after it began; {@code time}: the entity's age (CLIMB's hand over hand). A new array. */
     public static float[] target(int pose, float ticksIn, float time) {
-        float[] p = blank();
+        return target(pose, ticksIn, time, new float[N]);
+    }
+
+    /** {@link #target(int, float, float)} into {@code p} (all of it written; the client's buffer, review 8.8 A1); {@code p}. */
+    public static float[] target(int pose, float ticksIn, float time, float[] p) {
+        clear(p);
         float t = Math.max(0.0F, ticksIn);
         switch (pose) {
             case STAND_UP -> {
                 // user 11-18 ("伞兵在飞机上没有脚步动画"): the server keeps STAND_UP until HOOK_UP (card M3) - once up, the
                 // carrier's own walk / climb is the model's again
                 if (t <= STAND_UP_TICKS) {
-                    lerp(p, sit(), standing(), ease(t / STAND_UP_TICKS));
+                    lerp(p, SIT, STANDING, ease(t / STAND_UP_TICKS));
                 }
             }
             case HOOK_UP -> {
-                lerp(p, standing(), hook(), ease(t / HOOK_UP_TICKS));
+                lerp(p, STANDING, HOOK, ease(t / HOOK_UP_TICKS));
                 legsToModel(p);                          // shuffling up the queue: the carrier's walk moves the legs
             }
-            case IN_DOOR -> lerp(p, hook(), door(), ease(t / IN_DOOR_TICKS));
+            case IN_DOOR -> lerp(p, HOOK, DOOR, ease(t / IN_DOOR_TICKS));
             case EXIT -> exit(p, t);
-            case FREEFALL -> copy(p, count());
+            case FREEFALL -> copy(p, COUNT);
             case CANOPY -> canopy(p, t);
             case LAND_ROLL -> landRoll(p, t);
             case GATHER -> gather(p, t);
@@ -170,7 +182,11 @@ public final class ParaJumpPoses {
 
     /** Everything left to the model (NONE). */
     public static float[] blank() {
-        float[] p = new float[N];
+        return clear(new float[N]);
+    }
+
+    /** {@code p} made {@link #blank()}; {@code p}. */
+    static float[] clear(float[] p) {
         java.util.Arrays.fill(p, 0, PIVOT, Float.NaN);
         p[PIVOT] = (float) ROLL_PIVOT;
         return p;
@@ -289,7 +305,7 @@ public final class ParaJumpPoses {
 
     /** From the door to the count; the lean goes 20 -> 35 degrees ({@link #EXIT_PEAK} in) -> upright. */
     static void exit(float[] p, float t) {
-        lerp(p, door(), count(), ease(t / EXIT_TICKS));
+        lerp(p, DOOR, COUNT, ease(t / EXIT_TICKS));
         p[LEAN] = t <= EXIT_PEAK ? DOOR_LEAN + (EXIT_LEAN - DOOR_LEAN) * ease(t / EXIT_PEAK)
                 : EXIT_LEAN * (1.0F - ease((t - EXIT_PEAK) / (EXIT_TICKS - EXIT_PEAK)));
     }
@@ -306,9 +322,9 @@ public final class ParaJumpPoses {
     /** Arms in from the risers, over onto the right side and back up (PC-6's curve, squeezed), then standing. */
     static void landRoll(float[] p, float t) {
         if (t <= TUCK_TICKS) {
-            lerp(p, grip(), tuck(), ease(t / TUCK_TICKS));
+            lerp(p, GRIP, TUCK, ease(t / TUCK_TICKS));
         } else {
-            lerp(p, tuck(), standing(), ease((t - TUCK_TICKS) / (LAND_ROLL_TICKS - TUCK_TICKS)));
+            lerp(p, TUCK, STANDING, ease((t - TUCK_TICKS) / (LAND_ROLL_TICKS - TUCK_TICKS)));
         }
         double s = t * PC6_ROLL_TICKS / LAND_ROLL_TICKS;
         if (s > 0.0 && s < PC6_ROLL_TICKS) {
@@ -323,11 +339,11 @@ public final class ParaJumpPoses {
     /** Down on the knees, hand over hand on the lines (two pulls a hand), up again. */
     static void gather(float[] p, float t) {
         if (t <= KNEEL_TICKS) {
-            lerp(p, standing(), kneel(), ease(t / KNEEL_TICKS));
+            lerp(p, STANDING, KNEEL, ease(t / KNEEL_TICKS));
         } else if (t >= GATHER_TICKS - KNEEL_TICKS) {
-            lerp(p, kneel(), standing(), ease((t - (GATHER_TICKS - KNEEL_TICKS)) / KNEEL_TICKS));
+            lerp(p, KNEEL, STANDING, ease((t - (GATHER_TICKS - KNEEL_TICKS)) / KNEEL_TICKS));
         } else {
-            copy(p, kneel());
+            copy(p, KNEEL);
             float s = PULL * (float) Math.sin(2.0 * Math.PI * (t - KNEEL_TICKS) / PULL_TICKS);
             p[RA_X] = KNEEL_ARM_X + s;
             p[LA_X] = KNEEL_ARM_X - s;
@@ -336,7 +352,7 @@ public final class ParaJumpPoses {
 
     static void climb(float[] p, float time) {
         float s = (float) Math.sin(time * CLIMB_RATE);
-        copy(p, standing());
+        copy(p, STANDING);
         p[RA_X] = CLIMB_ARM_X + s * CLIMB_SWING;
         p[LA_X] = CLIMB_ARM_X - s * CLIMB_SWING;
         p[RA_Z] = CLIMB_ARM_OUT;
