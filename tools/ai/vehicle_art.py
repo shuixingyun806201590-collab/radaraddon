@@ -41,6 +41,8 @@ LIGHT = "minecraft:lime_terracotta"
 BOX = "minecraft:green_concrete"
 RIV = "minecraft:gray_concrete"
 GUN = "minecraft:gray_concrete"
+PANEL = M + "spacedarmourlightgreen"     # 带边框纹理的面板：只做凸起面板，跟纯色底子成对比（学 createmod 拼法）
+LAMP = "minecraft:sea_lantern"
 GRATE = "minecraft:iron_trapdoor"
 LOG = "minecraft:spruce_log"
 SMOKE3 = M + "smokelaunchersanxing"
@@ -131,7 +133,8 @@ def hull(m: Model, bmpt=False):
                                    "front": str(f < F_FRONT).lower(), "back": str(f > F_REAR).lower(), "skirt": "false"})
             # 挡泥板（履带顶上 2 px，伸出到侧裙外沿）；挡泥板上一排储物箱 / 油箱（14–16 px，盖住车体侧壁）
             if F_REAR + 1 <= f <= F_FRONT - 1:
-                m.cc(r, 1, f, "copycat_layer", BOX if f % 2 else RHA, facing="up", layers=7 if f % 2 else 8)
+                k = f % 3                                                       # 三种材质 × 三种高度轮换，一箱一箱分得开
+                m.cc(r, 1, f, "copycat_layer", (PANEL, RHA, BOX)[k], facing="up", layers=(8, 7, 6)[k])
             else:
                 m.cc(r, 1, f, "copycat_layer", RHA, facing="up", layers=1)
             m.cc(3 * side, 1, f, "copycat_slice", RHA, facing=hug, half="bottom", layers=1)
@@ -202,6 +205,10 @@ def build_mbt():
     m.tface(-1, 3, -1, MG)
     m.tc(1, 3, 0, "copycat_slice", BOX, facing="south", half="bottom", layers=4)
     m.tc(1, 3, -1, "copycat_layer", BOX, facing="up", layers=1)                # 炮长舱盖
+    for f in (-1, 0):                                                          # 炮塔顶中列凸起面板
+        m.tc(0, 3, f, "copycat_layer", PANEL, facing="up", layers=1)
+    for side in (1, -1):                                                       # 前挡泥板上的大灯
+        m.cc(2 * side, 1, F_FRONT, "copycat_slice", LAMP, facing="south", half="bottom", layers=3)
     m.tput(-1, 3, 0, CHAIN, {"axis": "y"})
     m.tput(-1, 4, 0, CHAIN, {"axis": "y"})
     return m
