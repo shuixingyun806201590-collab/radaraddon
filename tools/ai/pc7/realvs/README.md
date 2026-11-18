@@ -1,0 +1,48 @@
+# PC-7 `hookAtDoor`：VS 机舱门口真游戏（容器，11-18）
+
+PA-2 前置 P1 的运行验证：伞兵在 VS 飞机舱门门槛上挂钩，出门、拉绳开伞、落地；另做一段对照，用普通 `hook`。
+
+底座同 [TK-017](../../../../工作经验/tech/TK-017-real-game-test-in-container.md)，运行环境沿用钩锁炮那套带 VS 的客户端：Forge 47.2.0、VS 2.3.0-beta.10、KFF、Create、CBC。测试模组的组成：
+- 伞降包的**真源码**（取自 integrate，含 `hookAtDoor`）；
+- PC-7 的替身（[`../realgame/stubs/`](../realgame/README.md)，去掉其中的 `VsPhysics`）；
+- 本目录的文件。
+
+文件都带 `.txt` 后缀，用时去掉。
+
+| 文件 | 作用 |
+|---|---|
+| `VsPhysics.java.txt` | 门面替身，签名同真门面。伞降包调到的方法都有；门口那条路直接调 VS 2.3 API，算法照真类：`shipAt`、`isShipyardBlock`、`pointToLocal` / `pointToWorld`、`shipId`、`entityShip`、`clearShipDrag`、`pointVelocity`。施力、施矩、区块占用这里不用，什么都不做。 |
+| `Pc7DoorTest.java.txt` | 服务端驱动（`-Dpc7.door=true`），场景见下 |
+| `Pc7DoorClient.java.txt` | 截图，结束后退出 |
+| `Pc7TestLayers.java.txt` | 同 realgame，只是开关换成 `Pc7DoorTest.ON` |
+| `RadarAddonMod.java.txt` | 同 realgame：只注册伞降包和它的两个通道 |
+| `build.sh.txt` | 编译 → 打包（带 radaraddon 的 assets）→ ForgeAutoRenamingTool 改 SRG 名。`REPO=<integrate 的 worktree>` |
+| `record-pc7vs.sh.txt` | 用 `grpsea-clean` 平海存档，在 Xvfb 下跑客户端，ffmpeg 每秒 15 帧录屏 |
+| `pc7-door.log` | 11-18 第 2 轮的逐 tick 日志 |
+| `video/` | 两段剪好的录像（0.5 倍速，带中文标注） |
+
+游戏目录 `mods/` 放 VS、KFF、Create、CBC 和 `pc7vs.jar`，不放钩锁炮测试包（两者 modid 相同）。
+
+## 场景
+- 9×5×5 的空心木板舱，海面上方 70 格，做成 VS 船后设为静止。南墙 x=0 开一个 1 宽 2 高的门，下方铺石台。
+- 船造好后，在船坞里补一排静力绳钢索：舱顶下、靠门那一格。
+- **A（`hookAtDoor`）**：
+  - 穿 T-5、戴头盔的僵尸放在门槛上（模仿 CREW 的载体把人放下）；
+  - 调 `NpcParachutes.hookAtDoor(僵尸, 钢索, 门槛船坞点)`；
+  - 同一 tick 把他放到门外一格（世界点，脚下是空气）；
+  - 之后全由 `tickHooked` 接手。
+- **B（对照）**：同一机舱、同一门槛，用普通的 `hook`，其余相同。
+- 镜头：开场对着舱门；出门后在门口停 14 tick，再跟拍。客户端画实体比服务端晚两三 tick，所以跟拍瞄准点按速度往回补。
+
+## 结果（11-18，两轮相同，`RESULT … PASS`）
+- **A**：
+  - 出门第 9 tick 解锁，`hooked` 变为 false、`armed` 变为 true，此时比门槛低 2.69 格，和离线测试 `test_pa2_hook_at_door.py` 算的 tick 9 一致；
+  - 自由落体约 48 格后开伞；
+  - 第 96 tick 落地，触发 `ParachuteLandEvent` LANDED，伤害 0。
+- **B**：
+  - 一直不解锁，静力绳拖着他往下掉（录像里能看到绳）；
+  - 约 32 格处摘钩；
+  - 不开伞，落地摔死（hp 0）。
+- 运行待验：
+  - 飞行中（非静止）的 VS 机身：机速继承由 `leaveAircraft` 负责，这里机舱静止，测不到；
+  - CREW 载体实际交接的整条流程：属 PA-2 验收。

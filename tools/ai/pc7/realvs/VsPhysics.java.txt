@@ -1,0 +1,210 @@
+package com.yourname.radaraddon.vs2;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import javax.annotation.Nullable;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3d;
+import org.joml.Vector3dc;
+import org.joml.primitives.AABBdc;
+import org.joml.primitives.AABBic;
+import org.valkyrienskies.core.api.ships.LoadedShip;
+import org.valkyrienskies.core.api.ships.ServerShip;
+import org.valkyrienskies.core.api.ships.Ship;
+import org.valkyrienskies.mod.common.VSGameUtilsKt;
+import org.valkyrienskies.mod.common.util.EntityDraggingInformation;
+import org.valkyrienskies.mod.common.util.IEntityDraggingInformationProvider;
+
+/**
+ * PC-7 hookAtDoor real-VS test only: every facade method the parachute package calls, with the real facade's signatures,
+ * answered with the VS 2.3 API directly (the real facade goes through its reflection helper, QoS and the rest of the mod).
+ * The door path - shipAt, isShipyardBlock, pointToLocal / pointToWorld, shipId, entityShip, clearShipDrag, pointVelocity -
+ * does what the real one does; forces, torques and chunk claims are not used by it and do nothing here.
+ */
+public final class VsPhysics {
+	private VsPhysics() {}
+
+	public static boolean isLiveLevel(Level level) {
+		return level != null && !level.getClass().getName().contains("Fake");
+	}
+
+	@Nullable
+	public static Object shipAt(Level level, BlockPos pos) {
+		return level == null || pos == null ? null : VSGameUtilsKt.getShipManagingPos(level, pos);
+	}
+
+	public static boolean isShipyardBlock(Level level, BlockPos pos) {
+		return level != null && pos != null && VSGameUtilsKt.isBlockInShipyard(level, pos);
+	}
+
+	public static long shipId(@Nullable Object ship) {
+		return ship instanceof Ship s ? s.getId() : 0L;
+	}
+
+	@Nullable
+	public static Object loadedShipById(Level level, long id) {
+		if (!(level instanceof ServerLevel sl)) return null;
+		return VSGameUtilsKt.getShipObjectWorld(sl).getLoadedShips().getById(id);
+	}
+
+	@Nullable
+	public static Object shipById(Level level, long id) {
+		return loadedShipById(level, id);
+	}
+
+	public static List<Object> allShips(Level level) {
+		if (!(level instanceof ServerLevel sl)) return Collections.emptyList();
+		return new ArrayList<>(VSGameUtilsKt.getShipObjectWorld(sl).getLoadedShips());
+	}
+
+	public static List<Object> rayShips(Level level, Vec3 from, Vec3 to) {
+		return Collections.emptyList();
+	}
+
+	public static Level shipLevel(Level fallback, Object ship) {
+		return fallback;
+	}
+
+	public static String shipName(Object ship) {
+		return ship instanceof Ship s ? s.getSlug() : "";
+	}
+
+	public static boolean knownElsewhere(@Nullable Level level, @Nullable Object ship) {
+		return false;
+	}
+
+	/** As the real VsEntityShip: a seat in the shipyard, else the deck VS saw him on this tick (never the lingering drag). */
+	@Nullable
+	public static Object entityShip(Entity entity) {
+		if (entity == null || !isLiveLevel(entity.level())) return null;
+		for (Entity at = entity; at != null; at = at.getVehicle()) {
+			Object ship = shipAt(entity.level(), at.blockPosition());
+			if (ship != null) return ship;
+		}
+		if (!entity.onGround() || !(entity instanceof IEntityDraggingInformationProvider p)) return null;
+		EntityDraggingInformation d = p.getDraggingInformation();
+		if (d == null || d.getTicksSinceStoodOnShip() != 0 || d.getLastShipStoodOn() == null) return null;
+		return loadedShipById(entity.level(), d.getLastShipStoodOn());
+	}
+
+	/** As VS2ReflectionHelper.clearEntityShipDrag: VS stops carrying {@code e} with the ship it last stood on. */
+	public static boolean clearShipDrag(Entity e) {
+		if (!(e instanceof IEntityDraggingInformationProvider p)) return false;
+		EntityDraggingInformation d = p.getDraggingInformation();
+		if (d == null) return false;
+		d.setLastShipStoodOn(null);
+		d.setAddedMovementLastTick(new Vector3d());
+		d.setAddedYawRotLastTick(0.0);
+		return true;
+	}
+
+	/** World velocity of a world point carried by the ship, blocks a second: v + w x (p - centre of mass). */
+	public static Vec3 pointVelocity(Object ship, Vec3 worldPoint) {
+		if (!(ship instanceof Ship s) || worldPoint == null) return Vec3.ZERO;
+		Vector3dc v = s.getVelocity(), w = s.getOmega(), c = s.getTransform().getPositionInWorld();
+		Vector3d r = new Vector3d(worldPoint.x - c.x(), worldPoint.y - c.y(), worldPoint.z - c.z());
+		Vector3d out = new Vector3d(w).cross(r).add(v);
+		return new Vec3(out.x, out.y, out.z);
+	}
+
+	@Nullable
+	public static Vec3 pointToWorld(Object ship, Vec3 local, boolean render) {
+		if (!(ship instanceof Ship s) || local == null) return null;
+		Vector3d p = s.getTransform().getShipToWorld().transformPosition(new Vector3d(local.x, local.y, local.z));
+		return new Vec3(p.x, p.y, p.z);
+	}
+
+	@Nullable
+	public static Vec3 pointToLocal(Object ship, Vec3 world, boolean render) {
+		if (!(ship instanceof Ship s) || world == null) return null;
+		Vector3d p = s.getTransform().getWorldToShip().transformPosition(new Vector3d(world.x, world.y, world.z));
+		return new Vec3(p.x, p.y, p.z);
+	}
+
+	@Nullable
+	public static Vec3 directionToWorld(Object ship, Vec3 local, boolean render) {
+		if (!(ship instanceof Ship s) || local == null) return null;
+		Vector3d d = s.getTransform().getShipToWorld().transformDirection(new Vector3d(local.x, local.y, local.z));
+		return new Vec3(d.x, d.y, d.z);
+	}
+
+	@Nullable
+	public static Vec3 directionToLocal(Object ship, Vec3 world, boolean render) {
+		if (!(ship instanceof Ship s) || world == null) return null;
+		Vector3d d = s.getTransform().getWorldToShip().transformDirection(new Vector3d(world.x, world.y, world.z));
+		return new Vec3(d.x, d.y, d.z);
+	}
+
+	@Nullable
+	public static AABB worldBounds(Object ship) {
+		if (!(ship instanceof Ship s)) return null;
+		AABBdc b = s.getWorldAABB();
+		return new AABB(b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ());
+	}
+
+	@Nullable
+	public static AABB localBounds(Object ship) {
+		if (!(ship instanceof Ship s)) return null;
+		AABBic b = s.getShipAABB();
+		return b == null ? null : new AABB(b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ());
+	}
+
+	public static Vec3 linearVelocity(@Nullable Object ship) {
+		if (!(ship instanceof Ship s)) return Vec3.ZERO;
+		Vector3dc v = s.getVelocity();
+		return new Vec3(v.x(), v.y(), v.z());
+	}
+
+	public static Vec3 angularVelocity(@Nullable Object ship) {
+		if (!(ship instanceof Ship s)) return Vec3.ZERO;
+		Vector3dc w = s.getOmega();
+		return new Vec3(w.x(), w.y(), w.z());
+	}
+
+	@Nullable
+	public static Vec3 worldPos(@Nullable Object ship) {
+		if (!(ship instanceof Ship s)) return null;
+		Vector3dc p = s.getTransform().getPositionInWorld();
+		return new Vec3(p.x(), p.y(), p.z());
+	}
+
+	public static double inertiaMass(@Nullable Object ship) {
+		return ship instanceof ServerShip s ? s.getInertiaData().getMass() : 0.0;
+	}
+
+	public static boolean wake(@Nullable Object ship) {
+		return ship instanceof ServerShip s && !s.isStatic();
+	}
+
+	public static boolean inChunkClaim(@Nullable Object ship, int chunkX, int chunkZ) {
+		return ship instanceof Ship s && s.getChunkClaim().contains(chunkX, chunkZ);
+	}
+
+	public static long[] activeChunks(@Nullable Object ship) {
+		return new long[0];
+	}
+
+	@Nullable
+	public static Object attachApplier(@Nullable Object ship) {
+		return null;
+	}
+
+	public static void applyForce(@Nullable Object ship, Vec3 forceNewtons) {}
+
+	public static void applyForce(@Nullable Object ship, @Nullable Object applier, Vec3 forceNewtons) {}
+
+	public static void applyTorque(@Nullable Object ship, @Nullable Object applier, Vec3 torque) {}
+
+	public static void applyTorque(@Nullable Object ship, Vec3 torque) {}
+
+	/** Test only: hold the aircraft still in the air. */
+	public static void setStatic(@Nullable Object ship, boolean value) {
+		if (ship instanceof ServerShip s) s.setStatic(value);
+	}
+}
