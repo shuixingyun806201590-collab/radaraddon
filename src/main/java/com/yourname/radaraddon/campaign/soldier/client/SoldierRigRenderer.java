@@ -98,7 +98,9 @@ public final class SoldierRigRenderer {
         SoldierRig.blend(r.lowerFrom, r.lower, wl, r.isUpper, false, r.frame);
         SoldierRig.blend(r.upperFrom, r.upper, wu, r.isUpper, true, r.frame);
         System.arraycopy(r.frame, 0, r.last, 0, r.frame.length);   // the blend base: before twist, lean and kick
-        SoldierRig.lean(r.frame, r.spine, -pv.side * pv.lean(age));   // + side = the soldier's right = model -Rz (model faces -z)
+        r.lastUpperW = r.upperFrom == null ? 1f : wu;
+        r.lastLean = pv.side * pv.lean(age);
+        SoldierRig.lean(r.frame, r.spine, -r.lastLean);   // + side = the soldier's right = model -Rz (model faces -z)
         SoldierRig.apply(r.frame, r.spine, r.torso, SoldierRig.twist(headYaw, r.pelvisYaw), s.deathTime > 0 ? 0f : kick);
         pose.pushPose();
         pose.mulPose(Axis.YP.rotationDegrees(180f - r.pelvisYaw));

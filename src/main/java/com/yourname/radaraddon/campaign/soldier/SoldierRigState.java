@@ -17,4 +17,6 @@ public final class SoldierRigState {
     /** SOLDIER-ANIM-P: the peek as the client tells it; the upper layer's blend curve (-1: the 4-tick default, else SoldierRig.ease kind). */
     public final SoldierPeekView peek = new SoldierPeekView();
     public int upperCurve = -1;
+    /** SOLDIER-ANIM-P harness read-back: the upper layer's weight and the spine's lean drawn last (degrees, signed). */
+    public float lastUpperW = 1, lastLean;
 }
