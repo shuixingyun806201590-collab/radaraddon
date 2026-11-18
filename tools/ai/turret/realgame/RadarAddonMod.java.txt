@@ -1,0 +1,50 @@
+package com.yourname.radaraddon;
+
+import com.yourname.radaraddon.crane.rig.CranePartEntity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MobCategory;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+import net.minecraftforge.registries.DeferredRegister;
+import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraftforge.registries.RegistryObject;
+
+/** PL-023 real-game self-test stand-in for the mod class: the crane part entity (as the real one) and the turret registry. */
+@Mod(RadarAddonMod.MOD_ID)
+public class RadarAddonMod {
+	public static final String MOD_ID = "radaraddon";
+	public static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger("radaraddon");
+	public static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(ForgeRegistries.ENTITY_TYPES, MOD_ID);
+	public static final RegistryObject<EntityType<CranePartEntity>> CRANE_PART = ENTITIES.register(
+			"crane_part",
+			() -> EntityType.Builder.<CranePartEntity>of(CranePartEntity::new, MobCategory.MISC)
+					.sized(1.0F, 1.0F)
+					.fireImmune()
+					.setShouldReceiveVelocityUpdates(false)
+					.setTrackingRange(160)
+					.setUpdateInterval(20)
+					.setCustomClientFactory((pkt, level) -> new CranePartEntity(pkt, level))
+					.clientTrackingRange(160)
+					.updateInterval(20)
+					.build("crane_part"));
+
+	public static final DeferredRegister<net.minecraft.world.level.block.Block> TEST_BLOCKS = DeferredRegister.create(ForgeRegistries.BLOCKS, MOD_ID);
+	public static final DeferredRegister<net.minecraft.world.level.block.entity.BlockEntityType<?>> TEST_BES = DeferredRegister.create(ForgeRegistries.BLOCK_ENTITY_TYPES, MOD_ID);
+	/** P1b: a stand-in for a functional block of ours (in the live tag by the test jar's own tag file). */
+	public static final RegistryObject<net.minecraft.world.level.block.Block> TEST_LIVE = TEST_BLOCKS.register("test_live",
+			com.yourname.radaraddon.selftest.TestLiveBlock::new);
+	public static final RegistryObject<net.minecraft.world.level.block.entity.BlockEntityType<com.yourname.radaraddon.selftest.TestLiveBlockEntity>> TEST_LIVE_BE =
+			TEST_BES.register("test_live", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
+					.of(com.yourname.radaraddon.selftest.TestLiveBlockEntity::new, TEST_LIVE.get()).build(null));
+
+	public RadarAddonMod() {
+		IEventBus bus = FMLJavaModLoadingContext.get().getModEventBus();
+		ENTITIES.register(bus);
+		TEST_BLOCKS.register(bus);
+		TEST_BES.register(bus);
+		com.yourname.radaraddon.turret.TurretRegistry.register(bus);
+		LOGGER.info("[TURRET self-test] mod constructed, contraption type {}",
+				com.yourname.radaraddon.bread.cannon.RadarAddonContraptionTypes.CRANE_PART);
+	}
+}

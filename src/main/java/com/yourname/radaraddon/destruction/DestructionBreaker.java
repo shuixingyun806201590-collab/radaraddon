@@ -27,6 +27,9 @@ final class DestructionBreaker {
         BlockState state=level.getBlockState(pos);
         if(state.isAir())return false;
         var fluid=level.getFluidState(pos);
+        // PL-023 §10 (review M8): a turret ring broken by the destruction service was destroyed by fire - told before it goes
+        if(state.getBlock() instanceof com.yourname.radaraddon.turret.TurretRingBlock
+                &&level.getBlockEntity(pos) instanceof com.yourname.radaraddon.turret.TurretRingBlockEntity ring)ring.markHit();
         if(!(state.getBlock() instanceof BaseFireBlock))level.levelEvent(2001,pos,Block.getId(state));
         if(drop){
             BlockEntity entity=state.hasBlockEntity()?level.getBlockEntity(pos):null;

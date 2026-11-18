@@ -1,0 +1,84 @@
+#!/bin/bash
+# PL-023 real-game self-test mod: the real turret + crane-part sources of a checkout + the stand-ins here, compiled against
+# official-name jars (Minecraft + Forge with its access transformers; Create / Flywheel / Registrate / CBC / RPL / VS turned
+# back to official names with ForgeAutoRenamingTool --reverse), then renamed to SRG.
+# Env: RG (work dir, see README), SRC (checkout, default: this repo).
+set -e
+HERE=$(cd "$(dirname "$0")" && pwd)
+SRC=${SRC:-$(cd "$HERE/../../../.." && pwd)}
+RG=${RG:?set RG to the work dir}
+LIMB=$SRC/tools/ai/limb/realgame
+J=$SRC/src/main/java/com/yourname/radaraddon
+T=$RG/turretmod
+rm -rf $T && mkdir -p $T/out $T/ann $T/jar $T/src/com/yourname/radaraddon/{bread/cannon,crane/rig,vs2,client,selftest} $T/annsrc/org/jetbrains/annotations
+P=$T/src/com/yourname/radaraddon
+cp $HERE/RadarAddonMod.java.txt $P/RadarAddonMod.java
+cp $LIMB/RadarAddonContraptionTypes.java.txt $P/bread/cannon/RadarAddonContraptionTypes.java
+for n in CraneBaseBlockEntity CraneRigProbeLog; do cp $LIMB/$n.java.txt $P/crane/rig/$n.java; done
+cp $LIMB/VS2ReflectionHelper.java.txt $P/vs2/VS2ReflectionHelper.java
+cp $HERE/VsPhysics.java.txt $P/vs2/VsPhysics.java
+mkdir -p $P/destruction && cp $HERE/WeaponDestruction.java.txt $P/destruction/WeaponDestruction.java
+cp $LIMB/CraneRigRenderer.java.txt $P/client/CraneRigRenderer.java
+for n in TurretClientSetup TurretGameTest TestLiveBlock TestLiveBlockEntity TestOwnRound; do cp $HERE/$n.java.txt $P/selftest/$n.java; done
+# CraneRigSpike: the real Params class and warnOnce, without its command / ticking (as the limb self-test)
+python3 - "$J/crane/rig/CraneRigSpike.java" "$P/crane/rig/CraneRigSpike.java" <<'PY'
+import sys
+src = open(sys.argv[1], encoding="utf-8").read()
+params = src[src.index("\tpublic static final class Params {"):src.index("\t// ---- command")]
+open(sys.argv[2], "w", encoding="utf-8").write("""package com.yourname.radaraddon.crane.rig;
+
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.phys.Vec3;
+
+/** Self-test stand-in: the real spike Params (copied) and warnOnce; no command, no spike ticking. */
+public final class CraneRigSpike {
+	private static final org.slf4j.Logger LOG = com.mojang.logging.LogUtils.getLogger();
+	private static final Set<String> WARNED = ConcurrentHashMap.newKeySet();
+
+	private CraneRigSpike() {}
+
+""" + params + """	static void warnOnce(String what) {
+		if (WARNED.add(what)) {
+			LOG.warn("[crane-rig] {}", what);
+		}
+	}
+}
+""")
+PY
+REAL="$J/turret/*.java $J/mixin/cbc/MixinAbstractCannonProjectileTurretBlocks.java
+ $J/crane/rig/CranePartEntity.java $J/crane/rig/CranePartOwner.java $J/crane/rig/CranePartContraption.java $J/crane/rig/CraneSearchContraption.java
+ $J/crane/rig/CranePartLighter.java $J/crane/rig/CraneRigLightMath.java $J/crane/rig/CraneRigServo.java $J/crane/rig/CraneRigFollow.java
+ $J/crane/rig/CraneRigMath.java $J/crane/rig/CraneRigLayout.java $J/crane/CraneHoistMath.java $J/crane/TelescopicBoomMath.java
+ $J/client/CranePartRenderer.java $J/client/FlwLightVolumeMove.java $J/destruction/DestructionBreaker.java"
+export JAVA_TOOL_OPTIONS= _JAVA_OPTIONS=
+# org.jetbrains.annotations.Nullable (compile only; source retention is enough for javac)
+printf 'package org.jetbrains.annotations;\npublic @interface Nullable {}\n' > $T/annsrc/org/jetbrains/annotations/Nullable.java
+javac -nowarn -d $T/ann $T/annsrc/org/jetbrains/annotations/Nullable.java
+CP="$RG/mc-forge-official-at.jar:$(paste -sd: $RG/libs.txt):$(ls $RG/off/*.jar | paste -sd:):$(ls $RG/modsrc/vs/META-INF/jars/*.jar | paste -sd:):$RG/game/mods/kotlinforforge-4.11.0-all.jar:$(ls $RG/modsrc/kffx/META-INF/jarjar/*.jar | paste -sd:):$T/ann"
+javac -nowarn -encoding UTF-8 --release 17 -proc:none -cp "$CP" -d $T/out $(find $T/src -name '*.java') $REAL 2>&1 | grep -v '^Note:' | head -${ERRS:-60} || true
+[ -f $T/out/com/yourname/radaraddon/selftest/TurretGameTest.class ] || { echo "COMPILE FAILED"; exit 1; }
+cp -r $T/out/* $T/jar/
+R=$SRC/src/main/resources
+mkdir -p $T/jar/META-INF $T/jar/assets/radaraddon/lang $T/jar/data/radaraddon/loot_tables/blocks
+for d in blockstates models/block models/item; do
+  mkdir -p $T/jar/assets/radaraddon/$d
+  cp $R/assets/radaraddon/$d/turret_ring.json $T/jar/assets/radaraddon/$d/
+  cp $R/assets/radaraddon/$d/turret_trunnion*.json $T/jar/assets/radaraddon/$d/
+done
+cp $R/data/radaraddon/loot_tables/blocks/turret_ring.json $T/jar/data/radaraddon/loot_tables/blocks/
+cp $R/assets/radaraddon/lang/en_us.json $R/assets/radaraddon/lang/zh_cn.json $T/jar/assets/radaraddon/lang/
+# the live tag as shipped plus the test block
+mkdir -p $T/jar/data/radaraddon/tags/blocks
+printf '{"replace": false, "values": [{"id": "radaraddon:weaponcontrolsystem_2", "required": false}, "radaraddon:turret_trunnion", "radaraddon:test_live"]}\n' > $T/jar/data/radaraddon/tags/blocks/turret_live.json
+cp $HERE/mods.toml.txt $T/jar/META-INF/mods.toml
+cp $HERE/mixins.turrettest.json.txt $T/jar/mixins.turrettest.json
+printf '{"pack":{"description":"turret self-test","pack_format":15}}\n' > $T/jar/pack.mcmeta
+printf 'Manifest-Version: 1.0\nMixinConfigs: mixins.turrettest.json\n' > $T/manifest.txt
+(cd $T/jar && jar cfm ../turrettest-official.jar ../manifest.txt .)
+java -jar $RG/client/libraries/net/minecraftforge/ForgeAutoRenamingTool/0.1.22/ForgeAutoRenamingTool-0.1.22-all.jar \
+  --input $T/turrettest-official.jar --output $T/turrettest.jar --names $RG/official2srg.tsrg \
+  --lib $RG/mc-forge-official-at.jar $(ls $RG/off/*.jar | sed 's/^/--lib /') 2>&1 | tail -1
+ls -la $T/turrettest.jar

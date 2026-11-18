@@ -1,0 +1,58 @@
+package com.yourname.radaraddon.selftest;
+
+import com.yourname.radaraddon.turret.TurretFrames;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
+
+/**
+ * PL-023 P1b self-test stand-in for one of our functional blocks (the weapon station cannot be compiled here: it needs
+ * most of the mod): a block with a block entity, in the live tag, whose shapes ask TurretFrames exactly as MgRcwsBlock
+ * does and whose {@code use} counts server clicks by position.
+ */
+public class TestLiveBlock extends Block implements EntityBlock {
+	public static final Map<Long, Integer> USES = new ConcurrentHashMap<>();
+
+	public TestLiveBlock() {
+		super(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_GREEN).strength(2.0F, 3.0F).sound(SoundType.METAL).dynamicShape());
+	}
+
+	@Override
+	public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+		return new TestLiveBlockEntity(pos, state);
+	}
+
+	@Override
+	public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
+		if (!level.isClientSide()) {
+			USES.merge(pos.asLong(), 1, Integer::sum);
+		}
+		return InteractionResult.SUCCESS;
+	}
+
+	@Override
+	public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+		return TurretFrames.live(level, pos) ? Shapes.empty() : super.getShape(state, level, pos, context);
+	}
+
+	@Override
+	public VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+		return TurretFrames.live(level, pos) ? Shapes.empty() : super.getCollisionShape(state, level, pos, context);
+	}
+}

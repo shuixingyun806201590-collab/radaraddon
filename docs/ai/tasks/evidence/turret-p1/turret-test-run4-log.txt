@@ -1,0 +1,52 @@
+in the world; Create 0.5.1.j, Create Big Cannons 5.8.2, Valkyrien Skies 2.3.0-beta.10
+ship 3 made: 11x11 iron deck, ring, 65 turret blocks (lever, trapdoor, iron block, two holes), 4 control blocks
+PASS S build: the ship's shipyard holds the turret as built (65 of 65 cells), ring at -28669947, -59, 12290053
+ship lifted: ring centre in the world 5.69 -52.53 5.86, ship rotation ( 6.738E-2  2.582E-1 -1.805E-2  9.636E-1)
+PASS S activate: active, the part holds 65 blocks (built 65)
+PASS S activate: every turret cell in the shipyard is empty (0 left)
+PASS S activate: ring, deck and control blocks untouched
+PASS S activate: the glue entity left the world (kept by the ring), found 0
+shot turret-1-active
+PASS S yaw: command 37 deg at 45 deg/s accepted
+PASS S yaw: server yaw 37.000 (want 37), stopped
+PASS S yaw: Create's transform puts the south point where yaw 37 says (off by 0.00000)
+PASS S lease: an AI write is refused while a hand holds the turret
+PASS S yaw: the client's part is turned as the server's (off by 0.0000 deg)
+shot turret-2-yaw37
+PASS S interact: the use key on the lever flipped it on the server (was false)
+PASS S interact: the client's turret shows the same lever state
+shot turret-3-lever
+PASS S interact: the use key on the trapdoor toggled it on the server (was open=false)
+PASS S interact: the client's turret shows the same trapdoor state
+shot turret-4-trapdoor
+CBC numbers: solid shot mass 3.00; toughness planks 3.00, iron 9.00; fast shot 4.0, slow shot 0.400 blocks/tick
+control (deck, CBC's own path): planks fast shot gone=true, iron fast shot gone=true, planks slow shot gone=false
+PASS S hit: planks, fast shot - turret block gone=true, deck block gone=true
+PASS S hit: iron, fast shot - turret block gone=true, deck block gone=true
+PASS S hit: planks, slow shot - turret block gone=false, deck block gone=false
+PASS S hit: the blocks next to the planks target are still there (3 of 3)
+PASS S hit: at least one turret block was shot away (else nothing was tested)
+PASS S hit: the stopped round is gone (removed=true)
+PASS S hit: the client's turret agrees about the planks target (client Block{minecraft:air})
+shot turret-5-hit
+PASS S gap: a shot through the two holes took no turret block
+PASS S gap: the world block beyond the turret took the shot (now Block{minecraft:air})
+PASS S autocannon: rounds to destroy planks - turret 4 (gone=true), deck 4 (gone=true)
+shot turret-6-after-fire
+PASS S stow: the ring counted the blocks shot away (5, part shows 5)
+PASS S stow: the ring is stowed
+PASS S stow: every cell is back as built, less the 5 shot away, lever / trapdoor as left (0 differ)
+PASS S stow: the lever and the trapdoor kept the state they were clicked to
+PASS S stow: the glue is back (1)
+PASS S stow: no part entity left (0)
+shot turret-7-stowed
+PASS S again: activated again with 60 blocks
+PASS S again: yaw -90.00 (want -90)
+PASS S again: stowed from -90, every cell as before (0 differ)
+PASS G: a ring on the ground activated its 3-block column
+shot turret-8-ground
+PASS G hit: the top plank of the ground turret gone=true (deck control gone=true)
+PASS G stow: the column is back (top Block{minecraft:air})
+PASS X: a ring with nothing on it stays stowed
+PASS X: a ring with another ring in its turret refuses, the world untouched
+TURRET_TEST done: 38 pass, 0 fail
