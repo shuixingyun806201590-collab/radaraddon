@@ -26,9 +26,11 @@ if [ -f $G/config/radaraddon-vsahead.toml ]; then
   else sed -i 's/terrainAhead = false/terrainAhead = true/; s/ridersDoNotWait = false/ridersDoNotWait = true/' $G/config/radaraddon-vsahead.toml; fi
   if [ "${NONEW:-on}" = off ]; then sed -i 's/noNewChunksWhileFast = true/noNewChunksWhileFast = false/' $G/config/radaraddon-vsahead.toml
   else sed -i 's/noNewChunksWhileFast = false/noNewChunksWhileFast = true/' $G/config/radaraddon-vsahead.toml; fi
+  if [ "${COARSE:-on}" = off ]; then sed -i 's/fastPlayersPlacedCoarsely = true/fastPlayersPlacedCoarsely = false/' $G/config/radaraddon-vsahead.toml
+  else sed -i 's/fastPlayersPlacedCoarsely = false/fastPlayersPlacedCoarsely = true/' $G/config/radaraddon-vsahead.toml; fi
 fi
 T0=$(date +%s)
-export EXTRA_JVM="-Dvspeed.mode=$MODE -Dvspeed.speed=$SPEED -Dvspeed.leg=${LEG:-40} -Dvspeed.vd=${VD:-10} -Dvspeed.extra=${EXTRA:-0} -Dvspeed.spark=${SPARK:-false} -Dvspeed.size=${SIZE:-5x3x3} -Dvspeed.lead=${LEAD_S:-0} -Dvspeed.leadW=${LEAD_W:-1} -Dvspeed.gov=${GOV:-false} -Dvspeed.thrust=${THRUST:-30} -Dvspeed.lod=${LOD_S:-0} -Dvspeed.lodW=${LOD_W:-1} -Dvspeed.alt=${ALT:-200} -Dvspeed.src=${SRC:-vd} -Dvspeed.aiOld=${AIOLD:-false} -Dvspeed.jump=${JUMP:-0} $EXTRA_PROPS"
+export EXTRA_JVM="-Dvspeed.mode=$MODE -Dvspeed.speed=$SPEED -Dvspeed.leg=${LEG:-40} -Dvspeed.vd=${VD:-10} -Dvspeed.extra=${EXTRA:-0} -Dvspeed.spark=${SPARK:-false} -Dvspeed.size=${SIZE:-5x3x3} -Dvspeed.lead=${LEAD_S:-0} -Dvspeed.leadW=${LEAD_W:-1} -Dvspeed.gov=${GOV:-false} -Dvspeed.thrust=${THRUST:-30} -Dvspeed.lod=${LOD_S:-0} -Dvspeed.lodW=${LOD_W:-1} -Dvspeed.alt=${ALT:-200} -Dvspeed.src=${SRC:-vd} -Dvspeed.aiOld=${AIOLD:-false} -Dvspeed.jump=${JUMP:-0} -Dvspeed.altStep=${ALT_STEP:-8} -Dvspeed.watcher=${WATCHER:-0} $EXTRA_PROPS"
 (cd $G && LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe timeout ${RUN_TIMEOUT:-420} xvfb-run -a -s "-screen 0 1280x720x24" bash $T/launch.sh > $OUT/out.txt 2>&1)
 echo "run $TAG exit $? after $(( $(date +%s) - T0 )) s"
 pkill -9 -f "Dvspeed.mode=" 2>/dev/null; sleep 2

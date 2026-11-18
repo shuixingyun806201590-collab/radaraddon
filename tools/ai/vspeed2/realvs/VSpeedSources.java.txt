@@ -125,6 +125,12 @@ public final class VSpeedSources {
 			if (view) sl.addNewPlayer(fp);
 			fakes.put(id, fp);
 		}
+		// (as VS has a real player that stands on the deck: the ship it stands on, seen this tick)
+		long ship = id < 99 && !Boolean.getBoolean("vspeed.noStand") ? VSpeedShip.id(id) : 0L;
+		if (ship != 0L && (Object) fp instanceof org.valkyrienskies.mod.common.util.IEntityDraggingInformationProvider p) {
+			p.getDraggingInformation().setLastShipStoodOn(ship);
+			p.getDraggingInformation().setTicksSinceStoodOnShip(0);
+		}
 		fp.setPos(x, y, z);
 		if (view) sl.getChunkSource().move(fp);
 	}

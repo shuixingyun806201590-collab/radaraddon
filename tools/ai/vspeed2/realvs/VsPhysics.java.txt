@@ -2,9 +2,13 @@ package com.yourname.radaraddon.vs2;
 
 import net.minecraft.world.level.Level;
 
-/** Bench stand-in: the one method VSPEED-2 uses of the real VsPhysics. */
+/** Bench stand-in: the methods VSPEED-2 uses of the real VsPhysics. */
 public final class VsPhysics {
 	private VsPhysics() {
+	}
+
+	public static double carrierSpeed2(net.minecraft.world.entity.Entity entity) {
+		return entity == null ? -1 : VsCarried.speed2(entity);
 	}
 
 	public static boolean isLiveLevel(Level level) {

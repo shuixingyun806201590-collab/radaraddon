@@ -8,7 +8,10 @@
     "MixinEntityRiderNoSyncChunk",
     "MixinServerLevelRiderScope",
     "MixinServerPlayerRiderScope",
-    "MixinServerGamePacketRiderScope"
+    "MixinServerGamePacketRiderScope",
+    "MixinPlayerTicketTrackerNoNewWhileFast",
+    "MixinDistanceManagerDemandScope",
+    "MixinChunkMapFastPlayerMove"
   ],
   "injectors": {
     "defaultRequire": 0
