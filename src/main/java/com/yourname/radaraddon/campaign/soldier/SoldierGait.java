@@ -44,6 +44,25 @@ public final class SoldierGait {
         return lastClip == CLIP_FORWARD ? CLIP_STRAFE_R : lastClip;
     }
 
+    /**
+     * SOLDIER-ANIM-P (review: the peek's slide is not square to the aim - its forward part slid the planted foot): how far the
+     * legs turn (Minecraft yaw degrees, + to the right) so that this movement runs along the clip's own axis - forward (or back)
+     * for the forward kind, to the side for a strafe; within +-LEG_MAX (the hysteresis keeps it under 55 anyway).
+     */
+    public static float legOffset(int kind, double f, double s) {
+        if (Math.abs(f) + Math.abs(s) < STILL) return 0;
+        double phi = Math.toDegrees(Math.atan2(s, f));   // from the facing toward the right hand
+        double o = kind == FORWARD ? (f >= 0 ? phi : wrap(phi - 180)) : (s >= 0 ? phi - 90 : phi + 90);
+        return (float) Math.max(-LEG_MAX, Math.min(LEG_MAX, wrap(o)));
+    }
+
+    public static final double LEG_MAX = 55;
+
+    private static double wrap(double d) {
+        d %= 360;
+        return d >= 180 ? d - 360 : d < -180 ? d + 360 : d;
+    }
+
     /** The phase after moving (f, s) with this kind over a stride of the given length (blocks per full cycle). */
     public static double advance(double phase, int kind, double f, double s, double stride) {
         if (Math.abs(f) + Math.abs(s) < STILL || !(stride > 0)) return phase;

@@ -2,7 +2,8 @@
 
 python3 footslip_peek.py <soldier-frames.log>
 Per frame: the soldier's interpolated feet position (the log's soldier fields), the lower clip, its tick and the drawn pelvis yaw
-(" | R<id> lower upper w lean peek side count lowerTick pelvisYaw blending"). Each foot's world point = feet position +
+(" | R<id> lower upper w lean peek side count lowerTick pelvisYaw blending [legOffset]": the legs are drawn turned by
+legOffset more than the pelvis yaw). Each foot's world point = feet position +
 Ry(180 - pelvisYaw) * (the shin's world transform at the clip tick, applied to the sole point (shin pivot x, 0, 0)) - the
 renderer's own placement (SoldierRigRenderer: pose.mulPose(YP(180 - pelvisYaw)), model units are blocks). A foot is planted when it
 is the lower one and within 0.05 of the ground; slip = its horizontal motion between consecutive frames, in blocks per tick.
@@ -44,11 +45,11 @@ def main():
     slip_all, slip_side = [], []
     for line in open(sys.argv[1], encoding='utf-8', errors='replace'):
         m = re.match(r'\d+ F (\d+) ([\d.]+) ', line)
-        r = re.search(r'\| R(\d+) (-?\d+) (-?\d+) [\d.]+ -?[\d.]+ \d -?\d+ \d+ ([\d.]+) (-?[\d.]+) (\d)', line)
+        r = re.search(r'\| R(\d+) (-?\d+) (-?\d+) [\d.]+ -?[\d.]+ \d -?\d+ \d+ ([\d.]+) (-?[\d.]+) (\d)(?: (-?[\d.]+))?', line)
         if not m or not r:
             prev = None
             continue
-        sid, clip, tick, yaw, blending = r.group(1), int(r.group(2)), float(r.group(4)), float(r.group(5)), r.group(6) == '1'
+        sid, clip, tick, yaw, blending = r.group(1), int(r.group(2)), float(r.group(4)), float(r.group(5)) + float(r.group(7) or 0), r.group(6) == '1'
         e = re.search(r'\| ' + sid + r' (-?[\d.]+) (-?[\d.]+) (-?[\d.]+) ', line)
         t = int(m.group(1)) + float(m.group(2))
         if not e or clip not in LOOPS or blending:

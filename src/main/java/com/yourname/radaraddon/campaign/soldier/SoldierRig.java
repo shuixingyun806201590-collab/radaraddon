@@ -71,6 +71,39 @@ public final class SoldierRig {
         if (torso >= 0) out[torso * STRIDE + 2] += kick * KICK_BACK;   // SOLDIER-ANIM-P: back (+z: the art faces -z), weapon and arms with it
     }
 
+    /**
+     * SOLDIER-ANIM-P: turns the legs by legYaw (Minecraft degrees, + right) at the pelvis node and gives the spine the exact
+     * opposite turn, so everything from the spine up is drawn where it was (its lean, twist and kick included): the spine's
+     * rotation R (SamNode order Rz * Ry * Rx) becomes Ry(+a) * R with a the pelvis' model turn (model Y turns the other way
+     * from Minecraft yaw: the pelvis gets -legYaw), decomposed back to Z-Y-X.
+     */
+    public static void turnLegs(float[] out, int pelvis, int spine, float legYaw) {
+        if (pelvis < 0 || spine < 0 || legYaw == 0) return;
+        out[pelvis * STRIDE + 4] += -legYaw;
+        int o = spine * STRIDE;
+        double[][] r = mul(rotY(legYaw), mul(rotZ(out[o + 5]), mul(rotY(out[o + 4]), rotX(out[o + 3]))));
+        double y = Math.asin(Math.max(-1, Math.min(1, -r[2][0])));
+        double x, z;
+        if (Math.abs(Math.cos(y)) > 1e-6) { x = Math.atan2(r[2][1], r[2][2]); z = Math.atan2(r[1][0], r[0][0]); }
+        else {   // gimbal lock (y = +-90): keep z, solve x
+            z = Math.toRadians(out[o + 5]);
+            x = y > 0 ? z + Math.atan2(r[0][1], r[1][1]) : -z + Math.atan2(-r[0][1], r[1][1]);
+        }
+        out[o + 3] = (float) Math.toDegrees(x);
+        out[o + 4] = (float) Math.toDegrees(y);
+        out[o + 5] = (float) Math.toDegrees(z);
+    }
+
+    public static double[][] rotX(double deg) { double c = Math.cos(Math.toRadians(deg)), s = Math.sin(Math.toRadians(deg)); return new double[][]{{1, 0, 0}, {0, c, -s}, {0, s, c}}; }
+    public static double[][] rotY(double deg) { double c = Math.cos(Math.toRadians(deg)), s = Math.sin(Math.toRadians(deg)); return new double[][]{{c, 0, s}, {0, 1, 0}, {-s, 0, c}}; }
+    public static double[][] rotZ(double deg) { double c = Math.cos(Math.toRadians(deg)), s = Math.sin(Math.toRadians(deg)); return new double[][]{{c, -s, 0}, {s, c, 0}, {0, 0, 1}}; }
+
+    public static double[][] mul(double[][] a, double[][] b) {
+        double[][] m = new double[3][3];
+        for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) for (int k = 0; k < 3; k++) m[i][j] += a[i][k] * b[k][j];
+        return m;
+    }
+
     /** The pelvis' target yaw: the aim while the upper layer aims or reloads, else the body's. */
     public static float pelvisTarget(boolean upperAims, float aimYaw, float bodyYaw) {
         return upperAims ? aimYaw : bodyYaw;

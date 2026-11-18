@@ -44,6 +44,7 @@ public final class SoldierRigRenderer {
             if (r.isUpper == null) return false;
             r.spine = SamModels.soldierNode(base, "spine");
             r.torso = SamModels.soldierNode(base, "torso");
+            r.pelvis = SamModels.soldierNode(base, "pelvis");
             r.lower = new float[n * 9];
             r.upper = new float[n * 9];
             r.frame = new float[n * 9];
@@ -81,7 +82,14 @@ public final class SoldierRigRenderer {
         boolean stepping = dt > 0 ? Math.hypot(fs[0], fs[1]) / dt > SoldierPeekView.SIDE_MOVE : r.stepping;
         r.stepping = stepping;
         int lowerClip = SoldierRigPlan.lowerPeek(want, before, pv.peek ? stepping : moving, r.gaitClip, pv.peek, pv.count);
-        if (SoldierRigPlan.loops(lowerClip)) r.phase = SoldierGait.advance(r.phase, r.gaitKind, fs[0], fs[1], SoldierRigPlan.STRIDE[lowerClip]);
+        // SOLDIER-ANIM-P (review: foot slip): the legs turn toward the movement (within +-55) so that it runs along the clip's
+        // axis; held while standing in a loop clip (a planted foot must not pivot), back to 0 out of the loops; the gait's phase
+        // then advances in the legs' own frame
+        boolean steps = dt > 0 && Math.hypot(fs[0], fs[1]) / dt > SoldierPeekView.SIDE_MOVE;
+        float legTarget = !SoldierRigPlan.loops(lowerClip) ? 0f : steps ? SoldierGait.legOffset(r.gaitKind, fs[0], fs[1]) : r.legOffset;
+        r.legOffset = fresh ? legTarget : SoldierBlend.approachYaw(r.legOffset, legTarget, dt, SoldierBlend.YAW_MAX, SoldierBlend.YAW_TAU);
+        double[] fl = SoldierGait.local(dx, dz, r.pelvisYaw + r.legOffset);
+        if (SoldierRigPlan.loops(lowerClip)) r.phase = SoldierGait.advance(r.phase, r.gaitKind, fl[0], fl[1], SoldierRigPlan.STRIDE[lowerClip]);
         float lowerTick = SoldierRigPlan.loops(lowerClip) ? (float) (r.phase * SoldierRigPlan.CYCLE_TICKS) : 0;
         r.lastLowerTick = lowerTick;
         String lowerId = SoldierRigPlan.model(art, lowerClip), upperId = SoldierRigPlan.model(art, upperClip);
@@ -108,6 +116,7 @@ public final class SoldierRigRenderer {
         r.lastLean = pv.side * pv.lean(age);
         SoldierRig.lean(r.frame, r.spine, -r.lastLean);   // + side = the soldier's right = model -Rz (model faces -z)
         SoldierRig.apply(r.frame, r.spine, r.torso, SoldierRig.twist(headYaw, r.pelvisYaw), s.deathTime > 0 ? 0f : kick);
+        SoldierRig.turnLegs(r.frame, r.pelvis, r.spine, r.legOffset);
         pose.pushPose();
         pose.mulPose(Axis.YP.rotationDegrees(180f - r.pelvisYaw));
         if (s.deathTime > 0) {

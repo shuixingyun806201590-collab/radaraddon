@@ -76,9 +76,9 @@ public final class SoldierTestClient {
             }
             if (nodes != null) { PREV.put(s.getId(), nodes.clone()); PREV_FRAME.put(s.getId(), frameNo); }
             // SOLDIER-ANIM-P: the layered rig's own state (sample renderer): lower / upper clip, upper weight, lean, peek, side, count
-            if (s.rig != null) b.append(String.format(Locale.ROOT, " | R%d %d %d %.3f %.2f %d %d %d %.3f %.2f %d", s.getId(), s.rig.lowerClip, s.rig.upperClip,
+            if (s.rig != null) b.append(String.format(Locale.ROOT, " | R%d %d %d %.3f %.2f %d %d %d %.3f %.2f %d %.2f", s.getId(), s.rig.lowerClip, s.rig.upperClip,
                     s.rig.lastUpperW, s.rig.lastLean, s.rig.peek.peek ? 1 : 0, s.rig.peek.side, s.rig.peek.count, s.rig.lastLowerTick, s.rig.pelvisYaw,
-                    s.rig.lowerFrom == null ? 0 : 1));
+                    s.rig.lowerFrom == null ? 0 : 1, s.rig.legOffset));
             b.append(String.format(Locale.ROOT, " | %d %.3f %.3f %.3f %.1f %.1f %d %d %.2f %.3f %.2f %.3f %.3f %.3f %.3f %d %.2f %.4f %d",
                     s.getId(), Mth.lerp(pt, s.xo, s.getX()), Mth.lerp(pt, s.yo, s.getY()), Mth.lerp(pt, s.zo, s.getZ()),
                     Mth.rotLerp(pt, s.yBodyRotO, s.yBodyRot), Mth.rotLerp(pt, s.yHeadRotO, s.yHeadRot), want, (int) f[0], f[1], s.walkAnimation.speed(pt),

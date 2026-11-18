@@ -2285,6 +2285,33 @@ public final class SoldierChecks {
             prev = v;
         }
         check(up && down && peak >= 1.06f && peak <= 1.10f && Math.abs(peakT - 5) <= 0.5f, "animp: mount curve up to " + peak + " at " + peakT + ", then down to 1");
+        // review (foot slip): the legs turn toward the movement so it runs along the clip's axis, within +-55
+        check(Math.abs(SoldierGait.legOffset(SoldierGait.FORWARD, 1, 0)) < 1e-6 && Math.abs(SoldierGait.legOffset(SoldierGait.FORWARD, 1, Math.tan(Math.toRadians(30))) - 30) < 1e-3
+                && Math.abs(SoldierGait.legOffset(SoldierGait.FORWARD, -1, Math.tan(Math.toRadians(30))) + 30) < 1e-3, "animp: forward legs turn by the movement's angle (backwards mirrored)");
+        check(Math.abs(SoldierGait.legOffset(SoldierGait.STRAFE, 0, 1)) < 1e-6 && Math.abs(SoldierGait.legOffset(SoldierGait.STRAFE, 0.5, 1) - (Math.toDegrees(Math.atan2(1, 0.5)) - 90)) < 1e-3
+                && Math.abs(SoldierGait.legOffset(SoldierGait.STRAFE, 0.5, -1) - (Math.toDegrees(Math.atan2(-1, 0.5)) + 90)) < 1e-3, "animp: strafing legs turn so the step is square to them");
+        check(SoldierGait.legOffset(SoldierGait.FORWARD, 0.1, 1) == (float) SoldierGait.LEG_MAX && SoldierGait.legOffset(SoldierGait.STRAFE, 1, 0.1) == (float) -SoldierGait.LEG_MAX
+                && SoldierGait.legOffset(SoldierGait.STRAFE, 0, 0) == 0, "animp: leg turn within +-55; none standing");
+        {   // in the turned legs' frame a diagonal slide is a pure side step (the phase then follows the whole step)
+            float o = SoldierGait.legOffset(SoldierGait.STRAFE, 0.1, 0.2);
+            double[] w = {0, 0};   // world step for (f 0.1, s 0.2) at pelvis yaw 20: right hand (-cos, -sin), facing (-sin, cos)
+            double ya = Math.toRadians(20);
+            w[0] = 0.1 * -Math.sin(ya) + 0.2 * -Math.cos(ya); w[1] = 0.1 * Math.cos(ya) + 0.2 * -Math.sin(ya);
+            double[] fl = SoldierGait.local(w[0], w[1], 20 + o);
+            check(Math.abs(fl[0]) < 1e-6 && Math.abs(fl[1] - Math.hypot(0.1, 0.2)) < 1e-6, "animp: turned legs see a pure side step " + fl[0] + " " + fl[1]);
+        }
+        {   // turnLegs: the pelvis turns, the spine's world rotation (pelvis * spine) is unchanged - lean, twist and kick kept
+            float[] fr = new float[3 * 9];
+            int pel = 0, spi = 1, leg = 2;
+            fr[spi * 9 + 3] = 4; fr[spi * 9 + 4] = -25; fr[spi * 9 + 5] = 12;
+            double[][] before = SoldierRig.mul(SoldierRig.rotZ(fr[spi * 9 + 5]), SoldierRig.mul(SoldierRig.rotY(fr[spi * 9 + 4]), SoldierRig.rotX(fr[spi * 9 + 3])));
+            SoldierRig.turnLegs(fr, pel, spi, 30);
+            double[][] pr = SoldierRig.rotY(fr[pel * 9 + 4]);
+            double[][] after = SoldierRig.mul(pr, SoldierRig.mul(SoldierRig.rotZ(fr[spi * 9 + 5]), SoldierRig.mul(SoldierRig.rotY(fr[spi * 9 + 4]), SoldierRig.rotX(fr[spi * 9 + 3]))));
+            double err = 0;
+            for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) err = Math.max(err, Math.abs(after[i][j] - before[i][j]));
+            check(fr[pel * 9 + 4] == -30 && err < 1e-5 && fr[leg * 9 + 4] == 0, "animp: legs turned, spine kept in place (err " + err + ")");
+        }
         // blend: w > 1 carries on past the target (the overshoot); w == 1 is the target
         float[] fr = {0, 0, 0, 0, 0, 0, 1, 1, 1}, cur = {0, 0, 0, 10, 0, 0, 1, 1, 1}, out = new float[9];
         SoldierRig.blend(fr, cur, 1.08f, new boolean[]{true}, true, out);

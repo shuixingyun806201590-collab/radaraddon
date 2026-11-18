@@ -13,7 +13,9 @@ public final class SoldierRigState {
     public float[] lowerFrom, upperFrom, last, lower, upper, frame;
     public float lowerAt, upperAt;
     public boolean[] isUpper;
-    public int spine = -1, torso = -1;
+    public int spine = -1, torso = -1, pelvis = -1;
+    /** SOLDIER-ANIM-P: the legs' turn toward the movement (Minecraft degrees, + right; SoldierGait.legOffset). */
+    public float legOffset;
     /** SOLDIER-ANIM-P: the peek as the client tells it; the upper layer's blend curve (-1: the 4-tick default, else SoldierRig.ease kind). */
     public final SoldierPeekView peek = new SoldierPeekView();
     public int upperCurve = -1;
