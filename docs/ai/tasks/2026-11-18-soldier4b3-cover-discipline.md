@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：r4（r3 核对还剩 N1、N2，已改）。原 r3：r1 有条件通过（M1–M11），r2 核对仍需改 R1–R8，都已改入，待审卡者核对
+- 状态：**审卡通过**（r4；r1 有条件 → r2/r3 核对 → r4 通过）。可开工
 - 来源：[SOLDIER-BEH](2026-11-18-soldier-beh-dumb-review.md)（审卡通过 r5）第 4 段 B2、B3、B4①、B5、B7，以及 B6 的台架部分。用户 11-18 拍板（整合会话转达）：
   - 掩体纪律敌我都用；
   - B2 兵打兵选 b：同一连发合计一次结算，打玩家照旧；
@@ -143,7 +143,7 @@
 - **士兵追击点**：只在 `seenSoldier` 为真时，于**丢失目标的那一刻**算一次（`aim` 从有变无的那一刻）；拿不到 cover 配额就下一刻重试，结果缓存到下次丢失目标（R2）。
   - 用 `SoldierFirePos.fan(朝 lastSeen, 2, 8)` 找射击位，带 claims。
   - 找到：`hunt` 设成它，到点容差 1 格。
-  - 找不到：只令 `hunt = null`，**`lastSeen` 保留**，PEEK 和机枪的压制照旧（`SoldierBrainGoal.java:220`、`SoldierBrain.java:180,206-208`）。ANGLE 也照旧：ANGLE 原本要求 `s.searchPoint`（`SoldierBrain.java:190`），`hunt = null` 会让它进不去，所以新加 `SoldierSense.lastKnown`（`lastSeen != null`）。**只在士兵追击这一路**，ANGLE 的条件改为 `searchPoint || lastKnown`；追玩家那一路 `lastKnown` 恒为假，逐字不变（N1）。等 `lost ≥ PEEK_WINDOW`，或者离开 ENGAGE/ANGLE/PEEK/RETURN 之后，再一起清掉 `lastSeen` 和 `seenSoldier`，`hunt` 退回原逻辑（全城搜索点），不会卡住。
+  - 找不到：只令 `hunt = null`，**`lastSeen` 保留**，PEEK 和机枪的压制照旧（`SoldierBrainGoal.java:220`、`SoldierBrain.java:180,206-208`）。ANGLE 也照旧：ANGLE 原本要求 `s.searchPoint`（`SoldierBrain.java:190`），`hunt = null` 会让它进不去，所以新加 `SoldierSense.lastKnown`（= `seenSoldier && lastSeen != null`）。**只在士兵追击这一路**，ANGLE 的条件改为 `searchPoint || lastKnown`；追玩家那一路 `lastKnown` 恒为假，逐字不变（N1）。等 `lost ≥ PEEK_WINDOW`，或者离开 ENGAGE/ANGLE/PEEK/RETURN 之后，再一起清掉 `lastSeen` 和 `seenSoldier`，`hunt` 退回原逻辑（全城搜索点），不会卡住。
 - `seenSoldier` 为假（追玩家）：`hunt` 的计算和基线逐字相同。
 
 ### 3.6 友方的方向来源与存档
@@ -281,3 +281,4 @@
   - R8 不许碰写明 M_NPC 例外、删 SoldierRigPlan 名字、STALE 100 丢弃、battle2 先传送玩家再生成。
   - r3 已改入。
 - **核对 r3（同一子会话）：仍需改两条**。N1：找不到射击位时 ANGLE 进不去，加 `lastKnown`，只在士兵追击那一路生效；N2：`near` 按圈搜索，找到即停，上限 170 列。r4 已改入。
+- **核对 r4（同一子会话）：通过**。提示一条，留给代码审查：`lastKnown` 写成 `seenSoldier && lastSeen != null`（卡里已改），验收 8 的测试加对照："`seenSoldier` 为假时 `lastKnown` 为假"。
