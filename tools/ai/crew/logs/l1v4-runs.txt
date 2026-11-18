@@ -1,0 +1,207 @@
+CREW-L1 v4 bench runs (11-18), excerpts: [L1D] bench lines + [CREW] autoloader lines + [turret] cook-off lines. Full logs: scratchpad only.
+
+===== v4/tour
+20:39:52.061 [CREW] autoloader item: centred on -28669942, 12290060 (spot -28669943, -57, 12290059, turret column -28669942, -56, 12290060)
+20:39:52.102 [L1D] item placement: CONSUME, controller BlockPos{x=-28669942, y=-57, z=12290059} (5,2,0), 8 carousel cells, stand still a plank: true
+20:39:52.124 [L1D] yard: ring BlockPos{x=-28669943, y=-59, z=12290060} trunnion BlockPos{x=-28669942, y=-56, z=12290060} autoloader BlockPos{x=-28669942, y=-57, z=12290059}, rounds in 16, spare in the chest 16
+20:39:52.816 [CREW] autoloader -28669942, -57, 12290059: clip check (built frame + gun sweep -10..60 deg) CLEAR (8 parts, catcher side 1, roof no: open top)
+20:39:52.835 [CREW] autoloader -28669942, -57, 12290059: clip check hull at yaw 0 CLEAR
+20:39:52.852 [CREW] autoloader -28669942, -57, 12290059: clip check hull at yaw 90 CLEAR
+20:39:52.864 [CREW] autoloader -28669942, -57, 12290059: clip check hull at yaw 180 CLEAR
+20:39:52.884 [CREW] autoloader -28669942, -57, 12290059: clip check hull at yaw 270 CLEAR
+20:39:52.902 [CREW] autoloader -28669942, -57, 12290059: clip check hull at yaw 0 CLEAR
+20:39:54.411 [L1D] active true, gun true, autoloader of(ring) true, live true
+20:39:56.403 [CREW] autoloader -28669942, -57, 12290059: cycle starts (AP, bore 0, cell 0, loading angle 0.0)
+20:39:58.751 [CREW] autoloader -28669942, -57, 12290059: rammed ap_shot from cell 0 (bore 0 -> 1)
+20:39:59.152 [CREW] autoloader -28669942, -57, 12290059: refilled he_shell into cell 0 (17 free before)
+20:39:59.949 [CREW] autoloader -28669942, -57, 12290059: the breech refused big_cartridge from cell 16 (bore 1) - trying again every 4 ticks, up to 40
+20:40:00.748 [CREW] autoloader -28669942, -57, 12290059: rammed big_cartridge from cell 16 (bore 1 -> 2) after 5 tries
+20:40:02.949 [CREW] autoloader -28669942, -57, 12290059: cycle done - loaded (bore 2)
+20:40:02.959 [L1D] COUNT after load 1: aboard+bore 32, carousel used units 16
+20:40:05.719 [L1D] fire true (yaw 0)
+20:40:05.761 [CREW] autoloader -28669942, -57, 12290059: cycle starts (HE, bore 0, cell 0, loading angle 0.0)
+20:40:07.501 [CREW] autoloader -28669942, -57, 12290059: rammed he_shell from cell 0 (bore 0 -> 1), kept the big_cartridge it pushed out
+20:40:08.699 [CREW] autoloader -28669942, -57, 12290059: the breech refused big_cartridge from cell 16 (bore 1) - trying again every 4 ticks, up to 40
+20:40:09.505 [CREW] autoloader -28669942, -57, 12290059: rammed big_cartridge from cell 16 (bore 1 -> 2) after 5 tries
+20:40:11.706 [CREW] autoloader -28669942, -57, 12290059: cycle done - loaded (bore 2)
+20:40:11.712 [L1D] COUNT after load 2: aboard+bore 30, carousel used units 16
+20:40:14.451 [L1D] fire true (yaw 0)
+20:40:14.504 [CREW] autoloader -28669942, -57, 12290059: cycle starts (AP, bore 0, cell 4, loading angle 0.0)
+20:40:20.754 [CREW] autoloader -28669942, -57, 12290059: rammed ap_shot from cell 4 (bore 0 -> 1), kept the big_cartridge it pushed out
+20:40:21.949 [CREW] autoloader -28669942, -57, 12290059: the breech refused big_cartridge from cell 20 (bore 1) - trying again every 4 ticks, up to 40
+20:40:22.750 [CREW] autoloader -28669942, -57, 12290059: rammed big_cartridge from cell 20 (bore 1 -> 2) after 5 tries
+20:40:24.951 [CREW] autoloader -28669942, -57, 12290059: cycle done - loaded (bore 2)
+20:40:24.953 [L1D] COUNT after load 3: aboard+bore 28, carousel used units 16
+20:40:26.952 [L1D] traverse to 90.0
+20:40:27.913 [CREW] autoloader -28669942, -57, 12290059: clip check hull at yaw 27 CLEAR
+20:40:28.908 [CREW] autoloader -28669942, -57, 12290059: clip check hull at yaw 57 CLEAR
+20:40:29.917 [CREW] autoloader -28669942, -57, 12290059: clip check hull at yaw 87 CLEAR
+20:40:30.003 [L1D] turret at yaw 90
+20:40:30.756 [L1D] fire true (yaw 90)
+20:40:30.803 [CREW] autoloader -28669942, -57, 12290059: cycle starts (HE, bore 0, cell 4, loading angle 0.0)
+20:40:32.549 [CREW] autoloader -28669942, -57, 12290059: rammed he_shell from cell 4 (bore 0 -> 1), kept the big_cartridge it pushed out
+20:40:33.755 [CREW] autoloader -28669942, -57, 12290059: the breech refused big_cartridge from cell 20 (bore 1) - trying again every 4 ticks, up to 40
+20:40:34.559 [CREW] autoloader -28669942, -57, 12290059: rammed big_cartridge from cell 20 (bore 1 -> 2) after 5 tries
+20:40:36.750 [CREW] autoloader -28669942, -57, 12290059: cycle done - loaded (bore 2)
+20:40:36.754 [L1D] COUNT after load 4: aboard+bore 26, carousel used units 16
+20:40:39.548 [L1D] fire true (yaw 90)
+20:40:39.598 [CREW] autoloader -28669942, -57, 12290059: cycle starts (AP, bore 0, cell 8, loading angle 0.0)
+20:40:45.802 [CREW] autoloader -28669942, -57, 12290059: rammed ap_shot from cell 8 (bore 0 -> 1), kept the big_cartridge it pushed out
+20:40:46.999 [CREW] autoloader -28669942, -57, 12290059: the breech refused big_cartridge from cell 24 (bore 1) - trying again every 4 ticks, up to 40
+20:40:47.801 [CREW] autoloader -28669942, -57, 12290059: rammed big_cartridge from cell 24 (bore 1 -> 2) after 5 tries
+20:40:49.998 [CREW] autoloader -28669942, -57, 12290059: cycle done - loaded (bore 2)
+20:40:49.999 [L1D] COUNT after load 5: aboard+bore 24, carousel used units 16
+20:40:52.749 [L1D] fire true (yaw 90)
+20:40:52.798 [CREW] autoloader -28669942, -57, 12290059: cycle starts (HE, bore 0, cell 10, loading angle 0.0)
+20:40:56.803 [CREW] autoloader -28669942, -57, 12290059: rammed he_shell from cell 10 (bore 0 -> 1), kept the big_cartridge it pushed out
+20:40:57.997 [CREW] autoloader -28669942, -57, 12290059: the breech refused big_cartridge from cell 26 (bore 1) - trying again every 4 ticks, up to 40
+20:40:58.797 [CREW] autoloader -28669942, -57, 12290059: rammed big_cartridge from cell 26 (bore 1 -> 2) after 5 tries
+20:41:01.000 [CREW] autoloader -28669942, -57, 12290059: cycle done - loaded (bore 2)
+20:41:01.001 [L1D] COUNT after load 6: aboard+bore 22, carousel used units 16
+20:41:03.000 [L1D] traverse to 180.0
+20:41:03.903 [CREW] autoloader -28669942, -57, 12290059: clip check hull at yaw 116 CLEAR
+20:41:04.908 [CREW] autoloader -28669942, -57, 12290059: clip check hull at yaw 146 CLEAR
+20:41:05.901 [CREW] autoloader -28669942, -57, 12290059: clip check hull at yaw 176 CLEAR
+20:41:06.051 [L1D] turret at yaw -180
+20:41:06.807 [L1D] fire true (yaw -180)
+20:41:06.852 [CREW] autoloader -28669942, -57, 12290059: cycle starts (AP, bore 0, cell 10, loading angle 0.0)
+20:41:08.601 [CREW] autoloader -28669942, -57, 12290059: rammed ap_shot from cell 10 (bore 0 -> 1), kept the big_cartridge it pushed out
+20:41:09.797 [CREW] autoloader -28669942, -57, 12290059: the breech refused big_cartridge from cell 26 (bore 1) - trying again every 4 ticks, up to 40
+20:41:10.601 [CREW] autoloader -28669942, -57, 12290059: rammed big_cartridge from cell 26 (bore 1 -> 2) after 5 tries
+20:41:12.797 [CREW] autoloader -28669942, -57, 12290059: cycle done - loaded (bore 2)
+20:41:12.798 [L1D] COUNT after load 7: aboard+bore 20, carousel used units 16
+20:41:15.552 [L1D] fire true (yaw -180)
+20:41:15.598 [CREW] autoloader -28669942, -57, 12290059: cycle starts (HE, bore 0, cell 14, loading angle 0.0)
+20:41:21.851 [CREW] autoloader -28669942, -57, 12290059: rammed he_shell from cell 14 (bore 0 -> 1), kept the big_cartridge it pushed out
+20:41:23.050 [CREW] autoloader -28669942, -57, 12290059: the breech refused big_cartridge from cell 30 (bore 1) - trying again every 4 ticks, up to 40
+20:41:23.849 [CREW] autoloader -28669942, -57, 12290059: rammed big_cartridge from cell 30 (bore 1 -> 2) after 5 tries
+20:41:26.048 [CREW] autoloader -28669942, -57, 12290059: cycle done - loaded (bore 2)
+20:41:26.051 [L1D] COUNT after load 8: aboard+bore 18, carousel used units 16
+20:41:28.809 [L1D] fire true (yaw -180)
+20:41:28.849 [CREW] autoloader -28669942, -57, 12290059: cycle starts (AP, bore 0, cell 14, loading angle 0.0)
+20:41:30.603 [CREW] autoloader -28669942, -57, 12290059: rammed ap_shot from cell 14 (bore 0 -> 1), kept the big_cartridge it pushed out
+20:41:31.797 [CREW] autoloader -28669942, -57, 12290059: the breech refused big_cartridge from cell 30 (bore 1) - trying again every 4 ticks, up to 40
+20:41:32.599 [CREW] autoloader -28669942, -57, 12290059: rammed big_cartridge from cell 30 (bore 1 -> 2) after 5 tries
+20:41:34.803 [CREW] autoloader -28669942, -57, 12290059: cycle done - loaded (bore 2)
+20:41:34.804 [L1D] COUNT after load 9: aboard+bore 16, carousel used units 14
+20:41:36.802 [L1D] traverse to 270.0
+20:41:37.405 [CREW] autoloader -28669942, -57, 12290059: clip check hull at yaw -164 CLEAR
+20:41:38.401 [CREW] autoloader -28669942, -57, 12290059: clip check hull at yaw -134 CLEAR
+20:41:39.406 [CREW] autoloader -28669942, -57, 12290059: clip check hull at yaw -104 CLEAR
+20:41:39.848 [L1D] turret at yaw -90
+20:41:40.601 [L1D] fire true (yaw -90)
+20:41:40.648 [CREW] autoloader -28669942, -57, 12290059: cycle starts (HE, bore 0, cell 0, loading angle 0.0)
+20:41:44.654 [CREW] autoloader -28669942, -57, 12290059: rammed he_shell from cell 0 (bore 0 -> 1), kept the big_cartridge it pushed out
+20:41:45.848 [CREW] autoloader -28669942, -57, 12290059: the breech refused big_cartridge from cell 16 (bore 1) - trying again every 4 ticks, up to 40
+20:41:46.653 [CREW] autoloader -28669942, -57, 12290059: rammed big_cartridge from cell 16 (bore 1 -> 2) after 5 tries
+20:41:48.848 [CREW] autoloader -28669942, -57, 12290059: cycle done - loaded (bore 2)
+20:41:48.849 [L1D] COUNT after load 10: aboard+bore 14, carousel used units 12
+20:41:51.600 [L1D] fire true (yaw -90)
+20:41:51.648 [CREW] autoloader -28669942, -57, 12290059: cycle starts (AP, bore 0, cell 8, loading angle 0.0)
+20:42:02.402 [CREW] autoloader -28669942, -57, 12290059: rammed ap_shot from cell 8 (bore 0 -> 1), kept the big_cartridge it pushed out
+20:42:03.598 [CREW] autoloader -28669942, -57, 12290059: the breech refused big_cartridge from cell 24 (bore 1) - trying again every 4 ticks, up to 40
+20:42:04.398 [CREW] autoloader -28669942, -57, 12290059: rammed big_cartridge from cell 24 (bore 1 -> 2) after 5 tries
+20:42:06.598 [CREW] autoloader -28669942, -57, 12290059: cycle done - loaded (bore 2)
+20:42:06.599 [L1D] COUNT after load 11: aboard+bore 12, carousel used units 10
+20:42:09.349 [L1D] fire true (yaw -90)
+20:42:09.398 [CREW] autoloader -28669942, -57, 12290059: cycle starts (HE, bore 0, cell 2, loading angle 0.0)
+20:42:17.900 [CREW] autoloader -28669942, -57, 12290059: rammed he_shell from cell 2 (bore 0 -> 1), kept the big_cartridge it pushed out
+20:42:19.097 [CREW] autoloader -28669942, -57, 12290059: the breech refused big_cartridge from cell 18 (bore 1) - trying again every 4 ticks, up to 40
+20:42:19.899 [CREW] autoloader -28669942, -57, 12290059: rammed big_cartridge from cell 18 (bore 1 -> 2) after 5 tries
+20:42:22.099 [CREW] autoloader -28669942, -57, 12290059: cycle done - loaded (bore 2)
+20:42:22.102 [L1D] COUNT after load 12: aboard+bore 10, carousel used units 8
+20:42:23.602 [L1D] END loads 12 shots 11
+
+===== l1v4-edge
+21:06:38.356 [CREW] autoloader item: centred on -28669941, 12290048 (spot -28669942, -57, 12290047, turret column -28669941, -56, 12290048)
+21:06:38.388 [L1D] item placement: CONSUME, controller BlockPos{x=-28669941, y=-57, z=12290047} (5,2,0), 8 carousel cells, stand still a plank: true
+21:06:38.430 [L1D] yard: ring BlockPos{x=-28669942, y=-59, z=12290048} trunnion BlockPos{x=-28669941, y=-56, z=12290048} autoloader BlockPos{x=-28669941, y=-57, z=12290047}, rounds in 16, spare in the chest 16
+21:06:38.471 [L1D] EDGE all-live turret (ring + trunnion only): assembled false, message 座圈上只有武器站这类留位方块：炮塔至少要有一块普通方块（放在座圈正上方），武器站装在它上面
+21:06:38.920 [CREW] autoloader -28669941, -57, 12290047: clip check (built frame + gun sweep -10..60 deg) CLEAR (8 parts, catcher side 1, roof no: open top)
+21:06:38.944 [CREW] autoloader -28669941, -57, 12290047: clip check hull at yaw 0 CLEAR
+21:06:38.961 [CREW] autoloader -28669941, -57, 12290047: clip check hull at yaw 90 CLEAR
+21:06:38.988 [CREW] autoloader -28669941, -57, 12290047: clip check hull at yaw 180 CLEAR
+21:06:39.006 [CREW] autoloader -28669941, -57, 12290047: clip check hull at yaw 270 CLEAR
+21:06:39.031 [CREW] autoloader -28669941, -57, 12290047: clip check hull at yaw 0 CLEAR
+21:06:40.572 [L1D] active true, gun true, autoloader of(ring) true, live true
+21:06:42.576 [CREW] autoloader -28669941, -57, 12290047: cycle starts (AP, bore 0, cell 0, loading angle 0.0)
+21:06:42.584 [L1D] COUNT at cycle start: aboard+bore 32, carousel 16
+21:06:44.023 [L1D] EDGE stow in the middle of a cycle (phase 3, cassette up)
+21:06:44.097 [CREW] autoloader -28669941, -57, 12290047: cycle aborted - the turret is not active
+21:06:47.042 [L1D] COUNT after the stow: aboard+bore 32 (before 32) -> nothing lost or gained; phase 0, turret active false, stowing false, carousel 16, chest 16, loose live rounds 0
+21:06:49.028 [L1D] EDGE activate again
+21:06:49.124 [CREW] autoloader -28669941, -57, 12290047: cycle starts (AP, bore 0, cell 0, loading angle 0.0)
+21:06:50.777 [CREW] autoloader -28669941, -57, 12290047: rammed ap_shot from cell 0 (bore 0 -> 1)
+21:06:51.322 [CREW] autoloader -28669941, -57, 12290047: refilled he_shell into cell 0 (17 free before)
+21:06:51.974 [CREW] autoloader -28669941, -57, 12290047: the breech refused big_cartridge from cell 16 (bore 1) - trying again every 4 ticks, up to 40
+21:06:52.776 [CREW] autoloader -28669941, -57, 12290047: rammed big_cartridge from cell 16 (bore 1 -> 2) after 5 tries
+21:06:54.976 [CREW] autoloader -28669941, -57, 12290047: cycle done - loaded (bore 2)
+21:06:54.981 [L1D] COUNT after load 1: aboard+bore 32, carousel used units 16
+21:06:55.977 [L1D] EDGE cook-off: the carousel's stand-in pierced by a big round (carousel holds 16 items, chest 0, loose live rounds 0)
+21:06:55.982 [L1D] breakBlock true
+21:06:56.036 [turret] turret of ring -28669942, -59, 12290048 blown off (part 8ff4bb18-cef6-4268-8be6-74e649468fb3), thrown from (9.999946426600218, -58.00000072464706, 15.999981168657541)
+21:06:56.036 [turret] ring -28669942, -59, 12290048: 30.0 units of ammunition went off, power 17.5 at (10.499946426600218, -57.50000072464706, 16.49998116865754)
+21:06:57.979 [L1D] COUNT after the cook-off: carousel 0 items (block there: false), turret active false, loose live rounds 0 -> the rounds went off (none left, none dropped)
+21:06:57.979 [L1D] END loads 1 shots 0
+
+===== l1v4-save
+21:07:44.184 [CREW] autoloader item: centred on -28669948, 12290063 (spot -28669949, -57, 12290062, turret column -28669948, -56, 12290063)
+21:07:44.221 [L1D] item placement: CONSUME, controller BlockPos{x=-28669948, y=-57, z=12290062} (5,2,0), 8 carousel cells, stand still a plank: true
+21:07:44.237 [L1D] yard: ring BlockPos{x=-28669949, y=-59, z=12290063} trunnion BlockPos{x=-28669948, y=-56, z=12290063} autoloader BlockPos{x=-28669948, y=-57, z=12290062}, rounds in 16, spare in the chest 16
+21:07:44.607 [CREW] autoloader -28669948, -57, 12290062: clip check (built frame + gun sweep -10..60 deg) CLEAR (8 parts, catcher side 1, roof no: open top)
+21:07:44.618 [CREW] autoloader -28669948, -57, 12290062: clip check hull at yaw 0 CLEAR
+21:07:44.627 [CREW] autoloader -28669948, -57, 12290062: clip check hull at yaw 90 CLEAR
+21:07:44.636 [CREW] autoloader -28669948, -57, 12290062: clip check hull at yaw 180 CLEAR
+21:07:44.646 [CREW] autoloader -28669948, -57, 12290062: clip check hull at yaw 270 CLEAR
+21:07:44.655 [CREW] autoloader -28669948, -57, 12290062: clip check hull at yaw 0 CLEAR
+21:07:46.591 [L1D] active true, gun true, autoloader of(ring) true, live true
+21:07:48.622 [CREW] autoloader -28669948, -57, 12290062: cycle starts (AP, bore 0, cell 0, loading angle 0.0)
+21:07:48.625 [L1D] COUNT at cycle start: aboard+bore 32, carousel 16
+21:07:50.088 [L1D] SAVE in the middle of a cycle: phase 3, carousel 16, aboard+bore 32, ring -28669949, -59, 12290063, autoloader -28669948, -57, 12290062, ship 3
+
+===== l1v4-reload
+21:08:28.078 [CREW] autoloader -28669948, -57, 12290062: cycle aborted - loaded from a save in the middle of a cycle - it starts again
+21:08:28.156 [CREW] autoloader -28669948, -57, 12290062: clip check (built frame + gun sweep -10..60 deg) CLEAR (8 parts, catcher side 1, roof no: open top)
+21:08:28.181 [CREW] autoloader -28669948, -57, 12290062: clip check hull at yaw 0 CLEAR
+21:08:28.188 [CREW] autoloader -28669948, -57, 12290062: clip check hull at yaw 90 CLEAR
+21:08:28.199 [CREW] autoloader -28669948, -57, 12290062: clip check hull at yaw 180 CLEAR
+21:08:28.205 [CREW] autoloader -28669948, -57, 12290062: clip check hull at yaw 270 CLEAR
+21:08:28.208 [CREW] autoloader -28669948, -57, 12290062: clip check hull at yaw 0 CLEAR
+21:08:28.355 [L1D] RELOAD: ring -28669949, -59, 12290063, autoloader -28669948, -57, 12290062, saved aboard+bore 32
+21:08:30.322 [L1D] RELOAD t60: turret active true, phase 0, carousel 16, aboard+bore 32
+21:08:30.348 [CREW] autoloader -28669948, -57, 12290062: cycle starts (AP, bore 0, cell 0, loading angle 0.0)
+21:08:30.349 [L1D] RELOAD t61: turret active true, phase 1, carousel 16, aboard+bore 32
+21:08:32.008 [CREW] autoloader -28669948, -57, 12290062: rammed ap_shot from cell 0 (bore 0 -> 1)
+21:08:32.447 [CREW] autoloader -28669948, -57, 12290062: refilled he_shell into cell 0 (17 free before)
+21:08:33.196 [CREW] autoloader -28669948, -57, 12290062: the breech refused big_cartridge from cell 16 (bore 1) - trying again every 4 ticks, up to 40
+21:08:33.992 [CREW] autoloader -28669948, -57, 12290062: rammed big_cartridge from cell 16 (bore 1 -> 2) after 5 tries
+21:08:36.192 [CREW] autoloader -28669948, -57, 12290062: cycle done - loaded (bore 2)
+21:08:36.195 [L1D] COUNT after the reloaded cycle: aboard+bore 32 (saved 32) -> kept
+21:08:36.196 [L1D] END loads 1 shots 0
+
+===== l1v4-4x4
+21:09:19.078 [CREW] autoloader item: centred on -28669939, 12290062 (spot -28669939, -57, 12290062, turret column -28669938, -56, 12290063), hint crew.radaraddon.autoloader_tight
+21:09:19.123 [L1D] item placement: CONSUME, controller BlockPos{x=-28669939, y=-57, z=12290061} (4,2,-1), 12 carousel cells, stand still a plank: true
+21:09:19.137 [L1D] yard: ring BlockPos{x=-28669939, y=-59, z=12290063} trunnion BlockPos{x=-28669938, y=-56, z=12290063} autoloader BlockPos{x=-28669939, y=-57, z=12290061}, rounds in 16, spare in the chest 16
+21:09:19.569 [CREW] autoloader -28669939, -57, 12290061: clip check (built frame + gun sweep -10..60 deg) CLEAR (8 parts, catcher side 1, roof no: open top)
+21:09:19.604 [CREW] autoloader -28669939, -57, 12290061: clip check hull at yaw 0 CLEAR
+21:09:19.636 [CREW] autoloader -28669939, -57, 12290061: clip check hull at yaw 90 CLEAR
+21:09:19.667 [CREW] autoloader -28669939, -57, 12290061: clip check hull at yaw 180 CLEAR
+21:09:19.708 [CREW] autoloader -28669939, -57, 12290061: clip check hull at yaw 270 CLEAR
+21:09:19.734 [CREW] autoloader -28669939, -57, 12290061: clip check hull at yaw 0 CLEAR
+21:09:21.758 [L1D] active true, gun true, autoloader of(ring) true, live true
+21:09:23.791 [CREW] autoloader -28669939, -57, 12290061: cycle starts (AP, bore 0, cell 0, loading angle 0.0)
+21:09:26.142 [CREW] autoloader -28669939, -57, 12290061: rammed ap_shot from cell 0 (bore 0 -> 1)
+21:09:26.639 [CREW] autoloader -28669939, -57, 12290061: refilled he_shell into cell 0 (17 free before)
+21:09:27.343 [CREW] autoloader -28669939, -57, 12290061: the breech refused big_cartridge from cell 16 (bore 1) - trying again every 4 ticks, up to 40
+21:09:28.146 [CREW] autoloader -28669939, -57, 12290061: rammed big_cartridge from cell 16 (bore 1 -> 2) after 5 tries
+21:09:30.340 [CREW] autoloader -28669939, -57, 12290061: cycle done - loaded (bore 2)
+21:09:30.345 [L1D] COUNT after load 1: aboard+bore 32, carousel used units 16
+21:09:33.106 [L1D] fire true (yaw 0)
+21:09:33.150 [CREW] autoloader -28669939, -57, 12290061: cycle starts (HE, bore 0, cell 0, loading angle 0.0)
+21:09:34.895 [CREW] autoloader -28669939, -57, 12290061: rammed he_shell from cell 0 (bore 0 -> 1), kept the big_cartridge it pushed out
+21:09:36.091 [CREW] autoloader -28669939, -57, 12290061: the breech refused big_cartridge from cell 16 (bore 1) - trying again every 4 ticks, up to 40
+21:09:36.891 [CREW] autoloader -28669939, -57, 12290061: rammed big_cartridge from cell 16 (bore 1 -> 2) after 5 tries
+21:09:39.101 [CREW] autoloader -28669939, -57, 12290061: cycle done - loaded (bore 2)
+21:09:39.107 [L1D] COUNT after load 2: aboard+bore 30, carousel used units 16
+21:09:40.594 [L1D] END loads 2 shots 1

@@ -10,8 +10,8 @@ package com.yourname.radaraddon.crew.backend;
  * the charge tray to the line, the chain rams the charge; the empty cassette goes back down. T-90: after the shot the stub is
  * caught and thrown out through a hatch in the turret's rear roof.
  * <p>
- * Frame: the turret's frame AS BUILT (the ship's block coordinates: the turret parts are drawn from here and turned by the
- * turret's yaw about the ring's axis). Inputs: the ring's axis (x, z), the carousel's floor (y), the gun's anchor centre
+ * Frame: the turret's frame AS BUILT (the ship's block coordinates; v4, user 11-18: the whole autoloader stands ON the turret
+ * structure and turns with it - the carousel round the turret's column, the hoist / rammer / catcher at the gun). Inputs: the ring's axis (x, z), the carousel's floor (y), the gun's anchor centre
  * (the cell above the trunnion), its firing direction F (horizontal, unit), the loading elevation. Lengths in blocks.
  * Top-level.
  */
@@ -37,9 +37,9 @@ public final class CrewAutoloaderGeom {
     /** The ejection chute (a square duct from the catcher up) and the hatch on its top (above the breech line). */
     public static final double CHUTE_W = 0.46, HATCH_UP = 1.10, HATCH_W = 0.62;
 
-    /** The ring's drawn outer edge (3 x 3 drawn to 3.5, 4 x 4 drawn to 4.5; user 11-18). */
+    /** The ring's drawn outer edge (3 x 3 drawn to ~3.5, 4 x 4 to 4.5; user 11-18): {@link CrewAutoloaderRules#ringEdge}. */
     public static double edge(int size) {
-        return size / 2.0 + 0.25;
+        return CrewAutoloaderRules.ringEdge(size);
     }
 
     /** The radius of a cassette's centre on the carousel (its outer end on the edge). */
@@ -57,6 +57,18 @@ public final class CrewAutoloaderGeom {
     public static double[] up(double fx, double fz, double deg) {
         double a = Math.toRadians(deg);
         return new double[]{-fx * Math.sin(a), Math.cos(a), -fz * Math.sin(a)};
+    }
+
+    /**
+     * v4 (the gun sweeps over the carousel as it elevates): a point {@code q} (as built) seen from the gun elevated {@code deg}
+     * about its anchor centre {@code a} - i.e. where that point sits in the gun's own frame at 0 deg (the gun's cells as built):
+     * its parts along the bore / across it / sideways at {@code deg} put back on F / up / side.
+     */
+    public static double[] unpitch(double[] q, double[] a, double fx, double fz, double deg) {
+        double[] d = bore(fx, fz, deg), u = up(fx, fz, deg), s = side(fx, fz);
+        double[] r = {q[0] - a[0], q[1] - a[1], q[2] - a[2]};
+        double along = r[0] * d[0] + r[1] * d[1] + r[2] * d[2], acrossUp = r[0] * u[0] + r[1] * u[1] + r[2] * u[2], sideways = r[0] * s[0] + r[1] * s[1] + r[2] * s[2];
+        return new double[]{a[0] + fx * along + s[0] * sideways, a[1] + acrossUp, a[2] + fz * along + s[2] * sideways};
     }
 
     /** The side (the gunner's right of the gun as built, horizontal): F turned -90 deg about +Y. */

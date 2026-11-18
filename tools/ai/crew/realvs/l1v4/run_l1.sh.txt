@@ -1,0 +1,15 @@
+#!/bin/bash
+# CREW-L1 v4: one bench run. run_l1.sh <log name> <keep|fresh> <JVM extra...>
+W=/tmp/claude-0/-home-user-radaraddon/98683cb5-a104-5fe3-bc48-a40250506a74/scratchpad/realgame
+cd $W
+NAME=$1; KEEP=$2; shift 2
+printf 'lang:zh_cn\ntutorialStep:none\njoinedFirstServer:true\n' > game/options.txt
+if [ "$KEEP" = keep ]; then
+  SAVE=l1keep JVM_EXTRA="$*" TIMEOUT=${TIMEOUT:-420} bash run_keep.sh testmods/l1.jar dl/cbc/createbigcannons-5.8.2-mc.1.20.1-forge.jar > build/$NAME.out 2>&1
+else
+  SAVE=l1keep JVM_EXTRA="$*" TIMEOUT=${TIMEOUT:-420} bash run.sh testmods/l1.jar dl/cbc/createbigcannons-5.8.2-mc.1.20.1-forge.jar > build/$NAME.out 2>&1
+fi
+cp game/logs/latest.log build/$NAME.log
+mkdir -p build/l1v4-shots && for f in game/screenshots/l1v4-*.png; do [ -f "$f" ] && cp "$f" build/l1v4-shots/$NAME-$(basename $f); done
+echo "$NAME: $(tail -1 build/$NAME.out)"
+grep -a "\[L1D\] \(EDGE\|COUNT\|SAVE\|RELOAD\|END\|breakBlock\|item placement\)\|EXCEPTION\|Exception in\|aborted\|cook\|clip check (built" build/$NAME.log | cut -c60-330 | head -40

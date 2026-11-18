@@ -847,42 +847,61 @@ public class CrewChecks {
             }
             ok(dupeFree, "L1 dupe guard: bore moved to loaded <=> the round leaves its cell (all bore before/after x shot/charge)");
         }
-        {   // user 11-18 "起码 3x3x1": the footprint
-            boolean fpOk = CrewAutoloaderRules.PARTS == 9 && CrewAutoloaderRules.partAt(0, 0) == CrewAutoloaderRules.CENTER
-                    && CrewAutoloaderRules.partAt(2, 0) == -1 && CrewAutoloaderRules.partAt(0, -2) == -1;
-            java.util.Set<String> fpseen = new java.util.HashSet<>();
+        {   // user 11-18 "起码 3x3x1" / "再做一个 4x4 的"; v4 "必须加在上面": a ring round a hollow centre the turret's column passes through
+            int L3 = CrewAutoloaderRules.SMALL, L4 = CrewAutoloaderRules.LARGE;
+            boolean fpOk = CrewAutoloaderRules.PARTS == 9 && CrewAutoloaderRules.parts(L4) == 16 && CrewAutoloaderRules.partAt(2, 0) == -1 && CrewAutoloaderRules.partAt(0, -2) == -1
+                    && CrewAutoloaderRules.partAt(L4, 3, 0) == -1 && CrewAutoloaderRules.partAt(L4, -2, 0) == -1;
+            java.util.Set<String> fpseen = new java.util.HashSet<>(), f4seen = new java.util.HashSet<>();
+            int hol3 = 0, hol4 = 0;
             for (int fpp = 0; fpp < 9; fpp++) {
                 int[] fpo = CrewAutoloaderRules.partOffset(fpp);
                 fpOk &= Math.abs(fpo[0]) <= 1 && Math.abs(fpo[1]) <= 1 && CrewAutoloaderRules.partAt(fpo[0], fpo[1]) == fpp && fpseen.add(fpo[0] + "," + fpo[1]);
+                if (CrewAutoloaderRules.hollowPart(L3, fpp)) { hol3++; fpOk &= fpo[0] == 0 && fpo[1] == 0; }
             }
-            boolean[] fpall = new boolean[9];
-            java.util.Arrays.fill(fpall, true);
-            boolean[] fpone = fpall.clone();
-            fpone[7] = false;
-            ok(fpOk && fpseen.size() == 9 && CrewAutoloaderRules.footprintFree(fpall) && !CrewAutoloaderRules.footprintFree(fpone)
-                    && !CrewAutoloaderRules.footprintFree(new boolean[8]), "L1 3x3x1 footprint: nine distinct cells round the centre, placing needs all nine free");
-            // user 11-18 "再做一个 4x4 的": 16 cells -1..+2 from the controller (one of the four inner cells), ring on their shared corner
-            int L4 = CrewAutoloaderRules.LARGE, c4 = CrewAutoloaderRules.center(L4);
-            boolean f4 = CrewAutoloaderRules.parts(L4) == 16 && c4 == 5 && CrewAutoloaderRules.partAt(L4, 0, 0) == c4
-                    && CrewAutoloaderRules.partAt(L4, 2, 2) == 15 && CrewAutoloaderRules.partAt(L4, -1, -1) == 0
-                    && CrewAutoloaderRules.partAt(L4, 3, 0) == -1 && CrewAutoloaderRules.partAt(L4, -2, 0) == -1
-                    && CrewAutoloaderRules.center(CrewAutoloaderRules.SMALL) == CrewAutoloaderRules.CENTER;
-            java.util.Set<String> f4seen = new java.util.HashSet<>();
             for (int q4 = 0; q4 < 16; q4++) {
                 int[] o4 = CrewAutoloaderRules.partOffset(L4, q4);
-                f4 &= o4[0] >= -1 && o4[0] <= 2 && o4[1] >= -1 && o4[1] <= 2 && CrewAutoloaderRules.partAt(L4, o4[0], o4[1]) == q4 && f4seen.add(o4[0] + "," + o4[1]);
+                fpOk &= o4[0] >= -1 && o4[0] <= 2 && o4[1] >= -1 && o4[1] <= 2 && CrewAutoloaderRules.partAt(L4, o4[0], o4[1]) == q4 && f4seen.add(o4[0] + "," + o4[1]);
+                if (CrewAutoloaderRules.hollowPart(L4, q4)) { hol4++; fpOk &= o4[0] >= 0 && o4[0] <= 1 && o4[1] >= 0 && o4[1] <= 1; }
             }
-            boolean[] f4all = new boolean[16];
-            java.util.Arrays.fill(f4all, true);
-            boolean[] f4one = f4all.clone();
-            f4one[15] = false;
-            double rc3 = CrewAutoloaderRules.ringCentre(3), rc4 = CrewAutoloaderRules.ringCentre(4);
-            // the ring's centre is the footprint's centre: controller-relative cells span [-lo, size - lo) -> centre at size/2 - lo
-            ok(f4 && f4seen.size() == 16 && CrewAutoloaderRules.footprintFree(L4, f4all) && !CrewAutoloaderRules.footprintFree(L4, f4one)
-                    && !CrewAutoloaderRules.footprintFree(L4, fpall) && near(rc3, 0.5) && near(rc4, 0.5),
-                    "L1 v3 footprints: sixteen cells for the 4x4; both carousels centred on the ring's axis = the controller cell's centre");
-            ok(near(CrewAutoloaderRules.ringEdge(3), 1.75) && near(CrewAutoloaderRules.ringEdge(4), 2.25) && near(CrewAutoloaderGeom.edge(3), 1.75)
-                    && near(CrewAutoloaderGeom.pickRadius(4), 2.25 - CrewAutoloaderGeom.LEN / 2), "L1 ring sizes: 3x3 drawn to 3.5, 4x4 to 4.5");
+            int c3 = CrewAutoloaderRules.controller(L3), c4 = CrewAutoloaderRules.controller(L4);
+            ok(fpOk && fpseen.size() == 9 && f4seen.size() == 16 && hol3 == 1 && hol4 == 4 && CrewAutoloaderRules.ringCells(L3) == 8 && CrewAutoloaderRules.ringCells(L4) == 12
+                    && c3 == CrewAutoloaderRules.partAt(L3, 0, -1) && c4 == CrewAutoloaderRules.partAt(L4, 0, -1) && !CrewAutoloaderRules.hollowPart(L3, c3) && !CrewAutoloaderRules.hollowPart(L4, c4),
+                    "L1 v4 footprints: the 3x3 a ring of 8 round its centre cell, the 4x4 a ring of 12 round its inner 2x2 (hollow, never placed); the controller a ring cell (0,-1)");
+            boolean[] f3 = new boolean[9];
+            java.util.Arrays.fill(f3, true);
+            f3[CrewAutoloaderRules.partAt(0, 0)] = false;                      // something in the hollow: the turret's column - fine
+            boolean[] f3b = f3.clone();
+            f3b[CrewAutoloaderRules.partAt(1, 1)] = false;                     // a ring cell taken: refused
+            boolean[] f4 = new boolean[16];
+            java.util.Arrays.fill(f4, true);
+            for (int[] h : new int[][]{{0, 0}, {1, 0}, {0, 1}, {1, 1}}) f4[CrewAutoloaderRules.partAt(L4, h[0], h[1])] = false;
+            boolean[] f4b = f4.clone();
+            f4b[CrewAutoloaderRules.partAt(L4, 2, 2)] = false;
+            ok(CrewAutoloaderRules.footprintFree(f3) && !CrewAutoloaderRules.footprintFree(f3b) && CrewAutoloaderRules.footprintFree(L4, f4) && !CrewAutoloaderRules.footprintFree(L4, f4b)
+                    && !CrewAutoloaderRules.footprintFree(L4, f3) && !CrewAutoloaderRules.footprintFree(new boolean[8]),
+                    "L1 v4 placing: every ring cell free, whatever stands in the hollow");
+            int[] k3 = CrewAutoloaderRules.centreFor(L3, 9, 19, 10, 20, true), k4a = CrewAutoloaderRules.centreFor(L4, 9, 19, 10, 20, true),
+                    k4b = CrewAutoloaderRules.centreFor(L4, 11, 21, 10, 20, true), k0 = CrewAutoloaderRules.centreFor(L4, 7, 8, 10, 20, false);
+            ok(k3[0] == 10 && k3[1] == 20 && k4a[0] == 9 && k4a[1] == 19 && k4b[0] == 10 && k4b[1] == 20 && k0[0] == 7 && k0[1] == 8
+                    && CrewAutoloaderRules.hollow(L4, 10 - k4a[0], 20 - k4a[1]) && CrewAutoloaderRules.hollow(L4, 10 - k4b[0], 20 - k4b[1])
+                    && CrewAutoloaderRules.partAt(L4, 9 - k4a[0], 19 - k4a[1]) >= 0 && CrewAutoloaderRules.partAt(L4, 11 - k4b[0], 21 - k4b[1]) >= 0,
+                    "L1 v4 placing: centred on the turret column near the spot (the column in the hollow, the spot inside the footprint); no column: on the spot");
+            double[] ax3 = CrewAutoloaderRules.axisOn(L3, 0, 0, true), ax3d = CrewAutoloaderRules.axisFromController(L3);
+            double[] ax4 = CrewAutoloaderRules.axisOn(L4, 1, 0, true), ax4d = CrewAutoloaderRules.axisOn(L4, 3, 3, true), ax4u = CrewAutoloaderRules.axisOn(L4, 1, 0, false);
+            ok(near(ax3[0], 0.5) && near(ax3[1], 1.5) && near(ax3d[0], 0.5) && near(ax3d[1], 1.5) && near(ax4[0], 1.5) && near(ax4[1], 1.5)
+                    && near(ax4d[0], 1.0) && near(ax4d[1], 2.0) && near(ax4u[0], 1.0) && near(ax4u[1], 2.0),
+                    "L1 v4 axis: round the turret column's centre when it stands in the hollow, else the hollow's middle (from the controller's corner)");
+            double in3 = CrewAutoloaderRules.ringEdge(L3) - CrewAutoloaderGeom.LEN, in4 = CrewAutoloaderRules.ringEdge(L4) - CrewAutoloaderGeom.LEN;
+            ok(in3 > Math.sqrt(0.5) && in4 > Math.sqrt(0.5) && near(CrewAutoloaderGeom.edge(L3), CrewAutoloaderRules.ringEdge(L3)) && near(CrewAutoloaderRules.ringEdge(L4), 2.25)
+                    && CrewAutoloaderRules.ringEdge(L3) <= 1.8 && near(CrewAutoloaderGeom.pickRadius(L4), 2.25 - CrewAutoloaderGeom.LEN / 2),
+                    "L1 v4 ring sizes: 3x3 drawn to ~3.5 (cassettes' inner ends " + in3 + " clear the column cell's corners 0.707), 4x4 to 4.5");
+            ok(CrewAutoloaderRules.gunClear(5, 7) && !CrewAutoloaderRules.gunClear(5, 6) && CrewAutoloaderRules.TOP > 1.5 && CrewAutoloaderRules.TOP < 2,
+                    "L1 v4 clearance: the cassettes stand " + CrewAutoloaderRules.TOP + " high - the gun two layers above the carousel");
+            double[] upa = {5.5, 4.5, 1.5};
+            double[] q30 = CrewAutoloaderGeom.add(upa, CrewAutoloaderGeom.bore(-1, 0, 30), 2.0), u30 = CrewAutoloaderGeom.add(upa, CrewAutoloaderGeom.up(-1, 0, 30), 1.0);
+            double[] g30 = CrewAutoloaderGeom.unpitch(q30, upa, -1, 0, 30), h30 = CrewAutoloaderGeom.unpitch(u30, upa, -1, 0, 30);
+            ok(near(g30[0], 3.5) && near(g30[1], 4.5) && near(g30[2], 1.5) && near(h30[0], 5.5) && near(h30[1], 5.5) && near(h30[2], 1.5),
+                    "L1 v4 gun sweep: a point on the bore 2 out at +30 deg is the gun's cell 2 out at 0 deg; 'up' stays up");
             // user 11-18: real-size rounds, 16 slot units, a big round (CBC's own: 10 x 16 x 10 px) takes 2 -> 8 big or 16 standard
             int UN = CrewAutoloaderRules.SLOTS;
             ok(UN == 16 && CrewAutoloaderRules.big(10) && CrewAutoloaderRules.big(12) && !CrewAutoloaderRules.big(9)

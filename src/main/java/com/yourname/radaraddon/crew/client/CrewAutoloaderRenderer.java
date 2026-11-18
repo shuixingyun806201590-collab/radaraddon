@@ -26,16 +26,19 @@ import org.joml.Quaternionf;
  * CREW-L1 v3 (user 11-18: "材质一眼有问题；没有认真参照；动画有逻辑错误、不够丝滑；穿模很多；抛壳动画不行"; coordinator: "一大块黑的"):
  * the T-72 / T-90 style autoloader, every part where {@link CrewAutoloaderGeom} puts it, every part our own textured model
  * ({@code radaraddon:block/crew_autoloader/*}, tools/ai/crew/art/build_autoloader_art.py), every round CBC's own model:
+ * v4 (user 11-18 "必须加在上面"): the whole autoloader stands on the turret structure and turns with it (TK-022 turret_live:
+ * drawn turned about the ring's pivot by the turret's yaw now; at rest when the turret is not active):
  * <ul>
- *   <li>hull side (fixed): the base plates of the footprint;</li>
- *   <li>turret side (turned with the ring above): the hub, the turntable (spokes, rim) and its cassettes - two trays,
+ *   <li>the base plates of the ring cells (none in the hollow centre the turret's column passes through);</li>
+ *   <li>the hub, the turntable (spokes, rim) and its cassettes - two trays,
  *   projectile below, charge above, tips toward the centre - the carousel turning (eased) to bring the selected one to the
  *   loading position behind the gun; the hoist: two rails from the carousel to above the breech line and the carriage
  *   gripping the cassette's end, lifting it, stepping it a tray, lowering it; the chain rammer: housing behind the hoist,
  *   articulated links running out of its mouth along the bore with the head pushing the round's base until the round is in
- *   (it is no longer drawn once its base passes the breech face); the stub catcher beside the breech, the chute and the roof
- *   hatch - after a shot the stub drops out of the breech into the catcher, rides up the chute, the hatch opens and the stub
- *   is thrown out end over end and lies where it lands until the real spent cartridge is put there.</li>
+ *   (it is no longer drawn once its base passes the breech face); the stub catcher beside the breech, the chute and - only
+ *   where the turret has a roof over it - the roof hatch: after a shot the stub drops out of the breech into the catcher,
+ *   rides up the chute, (the hatch opens and) the stub is thrown out end over end and lies where it lands until the real
+ *   spent cartridge is put there.</li>
  * </ul>
  * Smooth: every motion is timed from the synced phase start ({@code gameTime - phaseAt + partialTick}) and eased. Light: each
  * part samples the light where it is (its cell turned with the turret, or the cell above when that one is solid) - never the
@@ -77,15 +80,7 @@ public final class CrewAutoloaderRenderer implements BlockEntityRenderer<CrewAut
         BlockPos pos = be.getBlockPos();
         int size = be.size();
         Ctx c = new Ctx(be, level, pos, buf, pt);
-        // ---- hull side: the base plates (the footprint does not turn)
-        for (int p = 0; p < CrewAutoloaderRules.parts(size); p++) {
-            int[] o = CrewAutoloaderRules.partOffset(size, p);
-            pose.pushPose();
-            pose.translate(o[0], 0, o[1]);
-            c.model(pose, "base_tile", new double[]{pos.getX() + o[0] + 0.5, pos.getY() + 1.2, pos.getZ() + o[1] + 0.5}, false);
-            pose.popPose();
-        }
-        // ---- turret side
+        // v4: everything turns with the turret (the carousel is a live block of it)
         pose.pushPose();
         if (c.ring != null) {
             Vec3 pv = c.ring.pivotCentre();
@@ -93,6 +88,17 @@ public final class CrewAutoloaderRenderer implements BlockEntityRenderer<CrewAut
             pose.translate(pv.x - pos.getX(), pv.y - pos.getY(), pv.z - pos.getZ());
             pose.mulPose(Axis.YP.rotationDegrees((float) -yaw));
             pose.translate(-(pv.x - pos.getX()), -(pv.y - pos.getY()), -(pv.z - pos.getZ()));
+        }
+        // the base plates of the ring cells (the hollow centre is the turret column's)
+        BlockPos hs = be.hollowStart();
+        for (int p = 0; p < CrewAutoloaderRules.parts(size); p++) {
+            if (CrewAutoloaderRules.hollowPart(size, p)) continue;
+            int[] o = CrewAutoloaderRules.partOffset(size, p);
+            int ox = hs.getX() + o[0] - pos.getX(), oz = hs.getZ() + o[1] - pos.getZ();
+            pose.pushPose();
+            pose.translate(ox, 0, oz);
+            c.model(pose, "base_tile", new double[]{pos.getX() + ox + 0.5, pos.getY() + 1.2, pos.getZ() + oz + 0.5}, false);
+            pose.popPose();
         }
         long now = level.getGameTime();
         int phase = be.phase();
@@ -174,8 +180,10 @@ public final class CrewAutoloaderRenderer implements BlockEntityRenderer<CrewAut
             }
             double tf = (now - be.firedAt()) + pt;
             double lid = tf >= 0 && tf < 200 ? CrewAutoloaderGeom.hatchDeg(tf) : 0;
-            c.at(pose, h, yawF, 0, () -> c.model(pose, "hatch_frame", CrewAutoloaderGeom.add(h, new double[]{0, 1, 0}, 0.4), true));
-            c.atHinge(pose, h, yawF, lid, () -> c.model(pose, "hatch_lid", CrewAutoloaderGeom.add(h, new double[]{0, 1, 0}, 0.4), true));
+            if (be.roof()) {                                                    // v4: a hatch only in a roof; else the open top
+                c.at(pose, h, yawF, 0, () -> c.model(pose, "hatch_frame", CrewAutoloaderGeom.add(h, new double[]{0, 1, 0}, 0.4), true));
+                c.atHinge(pose, h, yawF, lid, () -> c.model(pose, "hatch_lid", CrewAutoloaderGeom.add(h, new double[]{0, 1, 0}, 0.4), true));
+            }
             boolean real = be.droppedAt() >= be.firedAt();
             if (tf >= 0 && tf < LIE_MAX) {
                 double rest = be.landY(c.ring, pt) + c.stubHalf();                 // centre at rest: standing on what is there
@@ -202,10 +210,10 @@ public final class CrewAutoloaderRenderer implements BlockEntityRenderer<CrewAut
             this.pos = pos;
             this.buf = buf;
             this.pt = pt;
-            this.ring = be.ringAbove();
+            this.ring = be.ring();
         }
 
-        /** Light where a point of the turret frame (as built) is now: its cell, or the cell above when that one is solid. */
+        /** Light where a point of the turret frame (as built) is now (turned with the turret): its cell, or the cell above when that is lighter. */
         int light(double[] built) {
             Vec3 v = ring == null ? new Vec3(built[0], built[1], built[2]) : CrewAutoloaderBlockEntity.turned(ring, built, pt);
             BlockPos p = BlockPos.containing(v);

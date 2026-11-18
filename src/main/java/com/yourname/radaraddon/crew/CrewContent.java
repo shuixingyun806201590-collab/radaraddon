@@ -74,8 +74,8 @@ public final class CrewContent {
             h.register(id("crew_seat_commander"), new BlockItem(SEAT_COMMANDER, new Item.Properties()));
             ROSTER = new CrewRosterItem(new Item.Properties().stacksTo(1));
             h.register(id("crew_roster"), ROSTER);
-            h.register(id("crew_autoloader"), new BlockItem(AUTOLOADER, new Item.Properties()));
-            h.register(id("crew_autoloader_large"), new BlockItem(AUTOLOADER_LARGE, new Item.Properties()));
+            h.register(id("crew_autoloader"), new com.yourname.radaraddon.crew.backend.CrewAutoloaderItem(AUTOLOADER, new Item.Properties()));
+            h.register(id("crew_autoloader_large"), new com.yourname.radaraddon.crew.backend.CrewAutoloaderItem(AUTOLOADER_LARGE, new Item.Properties()));
         });
         e.register(Registries.BLOCK_ENTITY_TYPE, h -> {
             // PA-1 (card 3.1, the one allowed change to crew/*): the troop seat shares this block entity type (same id)

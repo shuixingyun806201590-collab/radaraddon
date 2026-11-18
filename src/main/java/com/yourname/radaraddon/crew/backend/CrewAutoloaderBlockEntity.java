@@ -34,21 +34,25 @@ import java.util.Map;
 import java.util.WeakHashMap;
 
 /**
- * CREW-L1 (PL-027): the carousel autoloader under a turret's gun. v3 (user 11-18, after the T-72 / T-90 reference,
- * {@link CrewAutoloaderGeom}): a plain hull block right UNDER the turret ring (not a turret_live block any more), the
- * carousel drawn on the ring's axis and turning with the turret; the hoist, chain rammer, stub catcher, chute and roof hatch
- * are drawn in the turret's frame from the gun's real geometry; a self-check logs whatever those parts would cut through
- * (turret cells, gun cells, hull cells). After a shot the stub is shown going into the catcher, up the chute and out of the
- * hatch; the real spent cartridge CBC hands back on the next load is put down where that throw lands. 16 slot units (user 11-18): projectile cells 0..15 over
- * charge cells 16..31, one item per cell; a big round (CBC's own shells) starts on an even unit and takes the next one too
- * ({@link CrewAutoloaderRules#placeShot}), so 8 big or 16 standard; one item handler on every side (hoppers / the turret's own counting and cook-off clearing,
- * TURRET 11-18: a live block's side=null ITEM_HANDLER counts with TurretAmmo.units). Works only as a live block of an active
- * turret (turret_live): it loads that turret's trunnion gun through the turret's ground port, its elevation by the crew lease
- * (TurretGunPort.hold / the trunnion's command(CREW)), while the crew holds the turret. The load cycle is
- * {@link CrewAutoloaderRules}; a CBC hull mount is not served (L1 scope). Top-level.
+ * CREW-L1 (PL-027): the carousel autoloader of a turret's gun. v4 (user 11-18: "车体层不行 因为炮塔结构的问题 必须加在上面 … 得加到
+ * 组成炮塔结构的方块的上面一层"): it stands ON the turret structure as a turret_live block (TK-022) and turns with the turret -
+ * everything is drawn in the turret's frame as built ({@link CrewAutoloaderGeom}): the carousel round the turret's column (the
+ * trunnion's stand in the hollow centre), the hoist, chain rammer, stub catcher and chute from the gun's real geometry, the
+ * roof hatch only where the turret has a roof over its rear (else the stub goes out of the open top). A self-check logs
+ * whatever those parts would cut through: the turret's own cells and the gun's (as built; the gun also swept over its whole
+ * elevation range against the carousel) and the hull's cells at turret yaw 0 / 90 / 180 / 270 and wherever it is turned to
+ * (logged per 30 deg while traversing). After a shot the stub is shown going into the catcher, up the chute and out; the real
+ * spent cartridge CBC hands back on the next load is put down where that throw lands. 16 slot units (user 11-18): projectile
+ * cells 0..15 over charge cells 16..31, one item per cell; a big round (CBC's own shells) starts on an even unit and takes the
+ * next one too ({@link CrewAutoloaderRules#placeShot}), so 8 big or 16 standard; one item handler on every side (hoppers /
+ * the turret's own counting and cook-off clearing, TURRET 11-18: a live block's side=null ITEM_HANDLER counts with
+ * TurretAmmo.units). It serves only the gun of ITS turret (the ring that carries it as a live block,
+ * {@link com.yourname.radaraddon.turret.TurretFrames#ringAt}): it loads that trunnion's gun through the turret's ground port,
+ * its elevation by the crew lease (TurretGunPort.hold / the trunnion's command(CREW)), while the crew holds the turret. The
+ * load cycle is {@link CrewAutoloaderRules}; a CBC hull mount is not served (L1 scope). Top-level.
  */
 public final class CrewAutoloaderBlockEntity extends BlockEntity {
-    /** The carousel under each active turret (server; filled by the carousel's own tick, read by TurretGunBackend). */
+    /** The carousel on each active turret (server; filled by the carousel's own tick, read by TurretGunBackend). */
     private static final Map<TurretRingBlockEntity, CrewAutoloaderBlockEntity> BY_RING = new WeakHashMap<>();
 
     final ItemStackHandler inv = new ItemStackHandler(2 * CrewAutoloaderRules.SLOTS) {
@@ -108,6 +112,12 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
     int catchSide = 1;
     /** v3: the layout the clipping self-check last ran for (and its result, logged once per layout / 30 deg of turret yaw). */
     private String checkedKey = "";
+    /** v4, synced: the turret has a roof over the stub's way out (a hatch is drawn there); else the stub leaves by the open top. */
+    boolean roof;
+    /** v4: loaded from a save in the middle of a cycle - the first tick ends it cleanly (rounds stay where they are). */
+    private boolean resumed;
+    /** v4: the game time of the last self-check look (every 10 ticks; it only runs when the layout or the 30 deg yaw changed). */
+    private long lastCheck = Long.MIN_VALUE / 2;
 
     public CrewAutoloaderBlockEntity(BlockPos pos, BlockState state) {
         super(CrewContent.AUTOLOADER_BE, pos, state);
@@ -121,7 +131,7 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
     public static CrewAutoloaderBlockEntity of(@Nullable TurretRingBlockEntity ring) {
         CrewAutoloaderBlockEntity be = ring == null ? null : BY_RING.get(ring);
         if (be == null) return null;
-        if (be.isRemoved() || be.level == null || be.ringAbove() != ring) {
+        if (be.isRemoved() || be.level == null || be.ring() != ring) {
             BY_RING.remove(ring);
             return null;
         }
@@ -156,7 +166,11 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
         if (level == null) return;
         if (level.isClientSide()) return;                                    // v3: the client times every motion from phaseAt
         if (!(level instanceof ServerLevel sl) || !VS2ReflectionHelper.isLiveMinecraftLevel(sl)) return;
-        TurretRingBlockEntity ring = ringAbove();
+        TurretRingBlockEntity ring = ring();
+        if (resumed) {                                                      // v4: a save taken mid-cycle - end it, nothing moved
+            resumed = false;
+            if (phase != CrewAutoloaderRules.IDLE) end("loaded from a save in the middle of a cycle - it starts again", true);
+        }
         if (ring == null) {
             if (phase != CrewAutoloaderRules.IDLE) end("the turret is not active", true);
             return;
@@ -186,6 +200,10 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
                 sync();
             }
         }
+        if (gun != null && now - lastCheck >= 10) {                         // v4: the layout / every 30 deg of traverse
+            lastCheck = now;
+            selfCheck(sl, ring, gun);
+        }
         boolean ok = port != null && ring.active() && !ring.stowing() && ring.lease().holder(now) == TurretLease.CREW;
         int bore = port == null ? CrewAutoloaderRules.BORE_UNKNOWN : port.bore();
         if (phase == CrewAutoloaderRules.IDLE) {
@@ -201,7 +219,6 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
             carFrom = carDeg;
             carDelta = CrewAutoloaderGeom.shortest(carDeg, to);
             selectTicks = CrewAutoloaderRules.selectTicks(carDeg, to);
-            selfCheck(sl, ring, gun);
             aborted = false;
             this.chargeOnly = chargeOnly;
             enter(CrewAutoloaderRules.firstPhase(bore));
@@ -337,12 +354,13 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
 
     // ---- v3: the turret's frame ------------------------------------------------------------------------------------
 
-    /** The active turret ring right above this carousel (v3: the carousel sits under the ring); null: none / not active. */
+    /**
+     * v4: the active turret that carries this carousel as a live block ({@link com.yourname.radaraddon.turret.TurretFrames#ringAt},
+     * both sides); null: none / not active (the carousel stays idle, drawn at rest).
+     */
     @Nullable
-    public TurretRingBlockEntity ringAbove() {
-        if (level == null) return null;
-        BlockEntity be = com.yourname.radaraddon.world.ExistingBlockEntities.get(level, worldPosition.above());
-        return be instanceof TurretRingBlockEntity r && !r.isRemoved() && r.active() ? r : null;
+    public TurretRingBlockEntity ring() {
+        return level == null ? null : com.yourname.radaraddon.turret.TurretFrames.ringAt(level, worldPosition);
     }
 
     /** The gun's anchor centre (the cell above the trunnion) in this block's coordinates as built; null until known. */
@@ -352,9 +370,36 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
         return g == null ? null : new double[]{worldPosition.getX() + g[0] + 0.5, worldPosition.getY() + g[1] + 1.5, worldPosition.getZ() + g[2] + 0.5};
     }
 
-    /** The ring's axis (x, z) as built: the centre of this block (v3: the controller sits right under the ring). */
+    /**
+     * v4: the carousel's axis (x, z) as built - the turret column's centre when the trunnion stands in the hollow (the 3 x 3:
+     * its centre cell), else the hollow's middle ({@link CrewAutoloaderRules#axisOn}).
+     */
     public double[] axis() {
-        return new double[]{worldPosition.getX() + 0.5, worldPosition.getZ() + 0.5};
+        int[] g = gunOff;
+        double[] a = g == null ? CrewAutoloaderRules.axisFromController(size())
+                : CrewAutoloaderRules.axisOn(size(), g[0] + CrewAutoloaderRules.CTRL_DX, g[2] + CrewAutoloaderRules.CTRL_DZ, true);
+        return new double[]{worldPosition.getX() + a[0], worldPosition.getZ() + a[1]};
+    }
+
+    /** The hollow's first cell C (every part offset is from it). */
+    public BlockPos hollowStart() {
+        return worldPosition.offset(-CrewAutoloaderRules.CTRL_DX, 0, -CrewAutoloaderRules.CTRL_DZ);
+    }
+
+    /** The ring cells this carousel occupies (built). */
+    public java.util.Set<BlockPos> ownCells() {
+        java.util.Set<BlockPos> out = new java.util.HashSet<>();
+        BlockPos c = hollowStart();
+        for (int p = 0; p < CrewAutoloaderRules.parts(size()); p++) {
+            if (CrewAutoloaderRules.hollowPart(size(), p)) continue;
+            int[] o = CrewAutoloaderRules.partOffset(size(), p);
+            out.add(c.offset(o[0], 0, o[1]));
+        }
+        return out;
+    }
+
+    public boolean roof() {
+        return roof;
     }
 
     /** The top of the fixed base plate (the turntable's spokes and rim stand on it). */
@@ -386,7 +431,7 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
     }
 
     private double surfaceUnder(double x, double z, int top) {
-        int bottom = worldPosition.getY() - 1;
+        int bottom = worldPosition.getY() - 8;                               // v4: the hull deck lies below the turret
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
         for (int by = top; by >= bottom; by--) {
             m.set(net.minecraft.util.Mth.floor(x), by, net.minecraft.util.Mth.floor(z));
@@ -416,28 +461,44 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
         return ship == null ? yard : VsPhysics.pointToWorld(ship, yard, false);
     }
 
+    /** v4: the turret yaws the self-check always looks at (the hull under a turning turret), besides the yaw it is at. */
+    static final double[] CHECK_YAWS = {0, 90, 180, 270};
+
     /**
-     * The clipping self-check (user 11-18 "穿模很多"): the hoist's rails, the cassette along its whole lift and at both rams,
-     * the chain at full reach, the rammer housing, the catcher, the chute and the hatch - sampled every 1/8 block - against
-     * (a) the turret's own cells (its part's blocks and its live blocks), (b) the gun's cells, (c) the hull's blocks at the
-     * turret's yaw now (the hoist passes the ring's layer and the turret's floor: real tanks have a hole there; in a ship the
-     * builder leaves one), and the carousel itself against the hull round it. Logs every part that cuts something (cells),
-     * once per layout and 30 deg of yaw; picks the catcher's clear side. Server.
+     * The clipping self-check (user 11-18 "穿模很多"; v4 "every phase at turret yaw 0/90/180/270 AND while traversing"): the
+     * hoist's rails, the cassette along its whole lift and at both rams, the chain at full reach, the rammer housing, the
+     * catcher / chute / hatch and the carousel all round - sampled every 1/8 block - against (a) the turret's own cells (its
+     * part's blocks and its live blocks, this carousel's own ring cells excepted) and (b) the gun's cells, both in the turret's
+     * frame as built (they turn together: one look), (c) the gun swept over its whole elevation range against the carousel,
+     * and (d) the hull's blocks under the turret turned to 0 / 90 / 180 / 270 deg and to where it is now. Logs every part that
+     * cuts something (cells), once per layout and 30 deg of yaw ("clip check ... CLEAR" when nothing); picks the catcher's
+     * clear side; notes whether the turret has a roof over the stub's way out (the hatch is drawn only then). Server.
      */
     void selfCheck(ServerLevel sl, TurretRingBlockEntity ring, @Nullable TurretTrunnionBlockEntity gun) {
         double[] a = anchor();
         if (a == null || gun == null) return;
         double fx = gunFacing.getStepX(), fz = gunFacing.getStepZ();
-        String key = java.util.Arrays.toString(gunOff) + gunFacing + "|" + Math.round(angle) + "|" + size() + "|" + Math.floorMod((int) Math.round(ring.yaw(1f) / 30), 12);
+        double yawNow = ring.yaw(1f);
+        String key = java.util.Arrays.toString(gunOff) + gunFacing + "|" + Math.round(angle) + "|" + size() + "|" + Math.floorMod((int) Math.round(yawNow / 30), 12);
         if (key.equals(checkedKey)) return;
+        boolean first = !checkedKey.startsWith(java.util.Arrays.toString(gunOff) + gunFacing + "|" + Math.round(angle) + "|" + size() + "|");
         checkedKey = key;
         java.util.Set<BlockPos> turretCells = turretCells(ring), gunCells = gunCells(gun);
+        turretCells.removeAll(ownCells());
+        boolean hasRoof = roofOver(turretCells, a, fx, fz);
+        if (hasRoof != roof) {
+            roof = hasRoof;
+            setChanged();
+            sync();
+        }
         java.util.Map<String, java.util.List<double[]>> parts = CrewAutoloaderCheck.parts(axis(), floorY(), a, fx, fz, angle, size(), catchSide);
+        if (!roof) parts.remove("roof hatch");
         int best = catchSide;
         for (int sd : new int[]{catchSide, -catchSide}) {                  // the catcher on the side that is clear
             java.util.Map<String, java.util.List<double[]>> c = CrewAutoloaderCheck.stubParts(a, fx, fz, sd);
+            if (!roof) c.remove("roof hatch");
             boolean clear = true;
-            for (java.util.List<double[]> pts : c.values()) for (double[] q : pts) if (hit(sl, ring, turretCells, gunCells, q) != null) clear = false;
+            for (java.util.List<double[]> pts : c.values()) for (double[] q : pts) if (built(turretCells, gunCells, q) != null || hull(sl, ring, q, yawNow) != null) clear = false;
             if (clear) { best = sd; break; }
         }
         if (best != catchSide) {
@@ -445,40 +506,101 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
             setChanged();
             sync();
             parts = CrewAutoloaderCheck.parts(axis(), floorY(), a, fx, fz, angle, size(), catchSide);
+            if (!roof) parts.remove("roof hatch");
         }
         int bad = 0;
-        for (var e : parts.entrySet()) {
-            java.util.Map<String, java.util.Set<BlockPos>> by = new java.util.TreeMap<>();
-            for (double[] q : e.getValue()) {
-                String[] h = hit(sl, ring, turretCells, gunCells, q);
-                if (h != null) by.computeIfAbsent(h[0], k -> new java.util.TreeSet<>()).add(BlockPos.containing(q[0], q[1], q[2]));
+        if (first) {                                                        // (a) (b) (c): yaw does not change them - once per layout
+            for (var e : parts.entrySet()) {
+                java.util.Map<String, java.util.Set<BlockPos>> by = new java.util.TreeMap<>();
+                for (double[] q : e.getValue()) {
+                    String h = built(turretCells, gunCells, q);
+                    if (h != null) by.computeIfAbsent(h, k -> new java.util.TreeSet<>()).add(BlockPos.containing(q[0], q[1], q[2]));
+                }
+                bad += logCells(e.getKey(), by, "built frame");
             }
-            for (var b : by.entrySet()) {
-                bad++;
-                java.util.List<BlockPos> cells = new java.util.ArrayList<>(b.getValue());
-                CrewSeats.log("autoloader %s: CLIP %s cuts %s cells %s%s (built frame)", worldPosition.toShortString(), e.getKey(), b.getKey(),
-                        cells.subList(0, Math.min(6, cells.size())).stream().map(BlockPos::toShortString).toList(), cells.size() > 6 ? " +" + (cells.size() - 6) : "");
+            java.util.List<double[]> car = parts.get("carousel (all round)");
+            double[] pr = gun.pitchRange();
+            java.util.Map<String, java.util.Set<BlockPos>> sweep = new java.util.TreeMap<>();
+            if (car != null && Double.isFinite(pr[0]) && Double.isFinite(pr[1])) {
+                for (double pitch = pr[0]; pitch <= pr[1] + 1e-6; pitch += 2.5) {
+                    for (double[] q : car) {
+                        double[] g = CrewAutoloaderGeom.unpitch(q, a, fx, fz, pitch);
+                        BlockPos c = BlockPos.containing(g[0], g[1], g[2]);
+                        if (gunCells.contains(c)) sweep.computeIfAbsent(String.format(java.util.Locale.ROOT, "gun at %.1f deg", pitch), k -> new java.util.TreeSet<>()).add(c);
+                    }
+                }
             }
+            bad += logCells("carousel vs the gun's elevation range", sweep, "gun frame");
+            CrewSeats.log("autoloader %s: clip check (built frame + gun sweep %.0f..%.0f deg) %s (%d parts, catcher side %d, roof %s)", worldPosition.toShortString(),
+                    pr[0], pr[1], bad == 0 ? "CLEAR" : bad + " finding(s)", parts.size(), catchSide, roof ? "yes: hatch" : "no: open top");
         }
-        CrewSeats.log("autoloader %s: clip check %s (yaw %.0f, catcher side %d, %d parts checked)", worldPosition.toShortString(),
-                bad == 0 ? "CLEAR" : bad + " finding(s)", ring.yaw(1f), catchSide, parts.size());
+        java.util.List<Double> yaws = new java.util.ArrayList<>();
+        if (first) for (double y : CHECK_YAWS) yaws.add(y);
+        yaws.add(yawNow);
+        for (double yaw : yaws) {                                           // (d) the hull under the turned turret
+            int hb = 0;
+            for (var e : parts.entrySet()) {
+                java.util.Map<String, java.util.Set<BlockPos>> by = new java.util.TreeMap<>();
+                for (double[] q : e.getValue()) {
+                    String h = hull(sl, ring, q, yaw);
+                    if (h != null) by.computeIfAbsent(h, k -> new java.util.TreeSet<>()).add(BlockPos.containing(turnedAt(ring, q, yaw)));
+                }
+                hb += logCells(e.getKey(), by, String.format(java.util.Locale.ROOT, "hull at yaw %.0f", yaw));
+            }
+            CrewSeats.log("autoloader %s: clip check hull at yaw %.0f %s", worldPosition.toShortString(), yaw, hb == 0 ? "CLEAR" : hb + " finding(s)");
+        }
     }
 
-    /** What the point (turret frame as built) cuts: {"turret"} / {"gun"} / {"hull"}; null: clear. */
+    private int logCells(String part, java.util.Map<String, java.util.Set<BlockPos>> by, String frame) {
+        int bad = 0;
+        for (var b : by.entrySet()) {
+            bad++;
+            java.util.List<BlockPos> cells = new java.util.ArrayList<>(b.getValue());
+            CrewSeats.log("autoloader %s: CLIP %s cuts %s cells %s%s (%s)", worldPosition.toShortString(), part, b.getKey(),
+                    cells.subList(0, Math.min(6, cells.size())).stream().map(BlockPos::toShortString).toList(), cells.size() > 6 ? " +" + (cells.size() - 6) : "", frame);
+        }
+        return bad;
+    }
+
+    /** What a point (turret frame as built) cuts there: "gun" / "turret"; null: clear. */
     @Nullable
-    private String[] hit(ServerLevel sl, TurretRingBlockEntity ring, java.util.Set<BlockPos> turretCells, java.util.Set<BlockPos> gunCells, double[] q) {
+    private static String built(java.util.Set<BlockPos> turretCells, java.util.Set<BlockPos> gunCells, double[] q) {
         BlockPos c = BlockPos.containing(q[0], q[1], q[2]);
-        if (gunCells.contains(c)) return new String[]{"gun"};
-        if (turretCells.contains(c)) return new String[]{"turret"};
-        BlockPos now = BlockPos.containing(turned(ring, q, 1f));            // the hull does not turn
-        if (now.equals(ring.getBlockPos())) return new String[]{"hull(ring)"};
-        BlockState st = sl.getBlockState(now);
-        if (st.getBlock() instanceof CrewAutoloaderBlock) return null;
-        if (!st.isAir() && !st.getCollisionShape(sl, now).isEmpty()) return new String[]{"hull"};
+        if (gunCells.contains(c)) return "gun";
+        if (turretCells.contains(c)) return "turret";
         return null;
     }
 
-    /** The turret's cells as built: its part's blocks (keyed from the pivot cell) and its live blocks. */
+    /** What a point (turret frame as built) cuts in the hull with the turret turned to {@code yaw}: "hull" / "hull(ring)"; null: clear. */
+    @Nullable
+    private String hull(ServerLevel sl, TurretRingBlockEntity ring, double[] q, double yaw) {
+        BlockPos now = BlockPos.containing(turnedAt(ring, q, yaw));       // the hull does not turn
+        if (now.equals(ring.getBlockPos())) return "hull(ring)";
+        if (ring.isLive(now)) return null;                                  // a live block's own cell: the turret's, drawn turned
+        BlockState st = sl.getBlockState(now);
+        if (st.getBlock() instanceof CrewAutoloaderBlock) return null;
+        if (!st.isAir() && !st.getCollisionShape(sl, now).isEmpty()) return "hull";
+        return null;
+    }
+
+    /** A turret block over the stub's way out (above the catcher, up to two blocks over the hatch's height): a roof there. */
+    private boolean roofOver(java.util.Set<BlockPos> turretCells, double[] a, double fx, double fz) {
+        for (int sd : new int[]{-1, 1}) {
+            double[] h = CrewAutoloaderGeom.hatch(a, fx, fz, sd);
+            int x = net.minecraft.util.Mth.floor(h[0]), z = net.minecraft.util.Mth.floor(h[2]), y0 = net.minecraft.util.Mth.floor(h[1]);
+            for (int y = y0; y <= y0 + 2; y++) if (turretCells.contains(new BlockPos(x, y, z))) return true;
+        }
+        return false;
+    }
+
+    /** A point of the turret's frame as built -> where the turret turned to {@code yawDeg} carries it (same coordinates). */
+    public static Vec3 turnedAt(TurretRingBlockEntity ring, double[] built, double yawDeg) {
+        Vec3 c = ring.pivotCentre();
+        double[] v = com.yourname.radaraddon.crane.rig.CraneRigMath.rotate(TurretRingBlockEntity.rotation(yawDeg), built[0] - c.x, built[1] - c.y, built[2] - c.z);
+        return new Vec3(c.x + v[0], c.y + v[1], c.z + v[2]);
+    }
+
+    /** The turret's cells as built: its part's blocks (keyed from the pivot cell) and its live blocks (this carousel's own included). */
     static java.util.Set<BlockPos> turretCells(TurretRingBlockEntity ring) {
         java.util.Set<BlockPos> out = new java.util.HashSet<>(ring.liveCells());
         BlockPos pivotCell = BlockPos.containing(ring.pivotCentre());
@@ -664,11 +786,11 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
         return CrewAutoloaderBlock.sizeOf(getBlockState());
     }
 
-    /** The ring (drawn up to 4.5 across), the hoist up to the gun and the hatch above it, the thrown stub: all in view. */
+    /** The ring (drawn up to 4.5 across), the hoist up to the gun and the hatch above it, the thrown stub, the turret turning it: all in view. */
     @Override
     public net.minecraft.world.phys.AABB getRenderBoundingBox() {
         int up = gunOff == null ? 6 : Math.max(4, gunOff[1] + 4);
-        return new net.minecraft.world.phys.AABB(worldPosition).inflate(5, 0, 5).expandTowards(0, up, 0).expandTowards(0, -1, 0);
+        return new net.minecraft.world.phys.AABB(worldPosition).inflate(8, 0, 8).expandTowards(0, up, 0).expandTowards(0, -8, 0);
     }
 
     // ---- v3 client view ----------------------------------------------------------------------------------------------
@@ -765,6 +887,7 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
         tag.putLong("AlFiredAt", firedAt);
         tag.putLong("AlDroppedAt", droppedAt);
         tag.putInt("AlCatchSide", catchSide);
+        tag.putBoolean("AlRoof", roof);
     }
 
     @Override
@@ -799,6 +922,8 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
         firedAt = tag.contains("AlFiredAt") ? tag.getLong("AlFiredAt") : Long.MIN_VALUE / 2;
         droppedAt = tag.contains("AlDroppedAt") ? tag.getLong("AlDroppedAt") : Long.MIN_VALUE / 2;
         catchSide = tag.getInt("AlCatchSide") < 0 ? -1 : 1;
+        roof = tag.getBoolean("AlRoof");
+        if (phase != CrewAutoloaderRules.IDLE && (level == null || !level.isClientSide())) resumed = true;   // the server's own load
     }
 
     @Override

@@ -182,60 +182,109 @@ public final class CrewAutoloaderRules {
         return new int[]{raised(phase) ? LOWER_CASSETTE : IDLE, A_ABORT};
     }
 
-    // ---- the footprint (user 11-18: "这种起码都有3x3x1那么大"; then "3.5x3.5 之类的 然后再做一个 4x4 的") ---------------
+    // ---- the footprint (user 11-18: "这种起码都有3x3x1那么大"; then "3.5x3.5 之类的 然后再做一个 4x4 的"; v4: "车体层不行 因为炮塔结构的问题
+    // 必须加在上面 … 得加到组成炮塔结构的方块的上面一层")
 
     /** The two sizes: 3 x 3 x 1 ({@code crew_autoloader}) and 4 x 4 x 1 ({@code crew_autoloader_large}). */
     public static final int SMALL = 3, LARGE = 4;
-    /** Cells of the 3 x 3 footprint (one block, a part state each); the centre one is the controller (storage, cycle, drawing). */
-    public static final int PARTS = 9, CENTER = 4;
+    /** Part indices of the 3 x 3 (one block, a part state each; the hollow centre's index is never placed). */
+    public static final int PARTS = 9;
+    /** v4: the controller (storage, cycle, drawing) is the ring cell at (0, -1) from the hollow's first cell, both sizes. */
+    public static final int CTRL_DX = 0, CTRL_DZ = -1;
 
-    /** Cells of a {@code size} x {@code size} footprint. */
+    /** Part indices of a {@code size} x {@code size} footprint (hollow ones included: index space of the part state). */
     public static int parts(int size) {
         return size * size;
     }
 
-    /** Cells before the controller on each axis: 1 for both sizes (3: -1..1; 4: -1..2, the controller one of the 4 inner cells). */
+    /** Cells before the hollow's first cell C on each axis: 1 for both sizes (3: -1..1; 4: -1..2). */
     static int lo(int size) {
         return (size - 1) / 2;
     }
 
-    /** The controller's part index (offset 0, 0): 4 in the 3 x 3, 5 in the 4 x 4. */
-    public static int center(int size) {
-        return lo(size) * size + lo(size);
-    }
-
-    /** {dx, dz} of {@code part} from the controller, world axes (a square, so the gun's facing does not move it). */
+    /** {dx, dz} of {@code part} from the hollow's first cell C (world axes; a square, the gun's facing does not move it). */
     public static int[] partOffset(int size, int part) {
         return new int[]{part % size - lo(size), part / size - lo(size)};
     }
 
-    /** The part at {dx, dz} from the controller; -1 outside the footprint. */
+    /** The part at {dx, dz} from C; -1 outside the footprint. */
     public static int partAt(int size, int dx, int dz) {
         int x = dx + lo(size), z = dz + lo(size);
         return x < 0 || x >= size || z < 0 || z >= size ? -1 : z * size + x;
     }
 
     /**
-     * v3: the carousel is centred on the turret ring's axis - the controller sits right under the ring, so the ring's centre is
-     * the controller cell's centre (0.5) for both sizes (the 4 x 4's footprint is then half a block off centre: its drawing
-     * reaches 0.75 past the footprint on the -x / -z sides, 0.25 short of it on the others).
+     * v4: the footprint is a RING round a hollow centre the turret's central column passes through (the trunnion's stand /
+     * pillar, as on the user's turret): the 3 x 3's centre cell, the 4 x 4's inner 2 x 2. A hollow cell is never placed and
+     * may hold any block.
      */
-    public static double ringCentre(int size) {
-        return 0.5;
+    public static boolean hollow(int size, int dx, int dz) {
+        if (size == LARGE) return dx >= 0 && dx <= 1 && dz >= 0 && dz <= 1;
+        return dx == 0 && dz == 0;
+    }
+
+    public static boolean hollowPart(int size, int part) {
+        int[] o = partOffset(size, part);
+        return hollow(size, o[0], o[1]);
+    }
+
+    /** The cells actually placed: 8 for the 3 x 3, 12 for the 4 x 4. */
+    public static int ringCells(int size) {
+        int n = 0;
+        for (int p = 0; p < parts(size); p++) if (!hollowPart(size, p)) n++;
+        return n;
+    }
+
+    /** The controller's part index (a ring cell, (0, -1) from C): 1 in the 3 x 3, 1 in the 4 x 4. */
+    public static int controller(int size) {
+        return partAt(size, CTRL_DX, CTRL_DZ);
     }
 
     /**
-     * The ring's drawn outer edge (blocks from its centre; user 11-18 "模型可以稍微做大一点 3.5x3.5 之类的"): 1.75 for the 3 x 3
-     * (0.25 past the footprint on each side), 2.25 for the 4 x 4 (drawn to 4.5).
+     * The carousel's axis (x, z) from the controller cell's corner, when the turret's column is not known: the hollow's middle
+     * - the 3 x 3's centre cell's centre (0.5, 1.5), the 4 x 4's inner corner (1.0, 2.0). With the column known it is that
+     * column's centre ({@link #axisOn}).
      */
-    public static double ringEdge(int size) {
-        return size / 2.0 + 0.25;
+    public static double[] axisFromController(int size) {
+        double h = size == LARGE ? 1.0 : 0.5;
+        return new double[]{h - CTRL_DX, h - CTRL_DZ};
     }
 
-    /** Placing it needs every cell free / replaceable ({@code free} by part index); else refused with a hint. */
+    /**
+     * v4: the carousel turns round the turret's column when that column (the trunnion's) stands in the hollow: {dx, dz} of the
+     * column from C; else the hollow's middle. From the controller cell's corner.
+     */
+    public static double[] axisOn(int size, int colDx, int colDz, boolean colKnown) {
+        if (colKnown && hollow(size, colDx, colDz)) return new double[]{colDx + 0.5 - CTRL_DX, colDz + 0.5 - CTRL_DZ};
+        return axisFromController(size);
+    }
+
+    /**
+     * Placing it: C from the spot the player points at ({@code px, pz}) and the turret column found near it ({@code cx, cz},
+     * {@code found}): the column goes into the hollow - the 3 x 3's centre is the column; the 4 x 4 takes the column into the
+     * inner 2 x 2 on the side the player stands (so the spot stays inside the footprint). No column: C is the spot. {C.x, C.z}.
+     */
+    public static int[] centreFor(int size, int px, int pz, int cx, int cz, boolean found) {
+        if (!found) return new int[]{px, pz};
+        if (size != LARGE) return new int[]{cx, cz};
+        return new int[]{cx - (px < cx ? 1 : 0), cz - (pz < cz ? 1 : 0)};
+    }
+
+    /**
+     * Height a two-tier cassette reaches above the carousel's layer (its floor 2.5 px up + the cassette); the layer above must
+     * leave that free inside the ring and the gun must sit at least two layers up ({@link #gunClear}).
+     */
+    public static final double TOP = 2.5 / 16.0 + 23 / 16.0;
+
+    /** The gun's lowest cell {@code gunY} clears the cassettes on a carousel in layer {@code y}. */
+    public static boolean gunClear(int y, int gunY) {
+        return gunY >= y + (int) Math.ceil(TOP);
+    }
+
+    /** Placing needs every RING cell free / replaceable ({@code free} by part index; hollow ones are not looked at). */
     public static boolean footprintFree(int size, boolean[] free) {
         if (free == null || free.length != parts(size)) return false;
-        for (boolean f : free) if (!f) return false;
+        for (int p = 0; p < free.length; p++) if (!hollowPart(size, p) && !free[p]) return false;
         return true;
     }
 
@@ -250,6 +299,14 @@ public final class CrewAutoloaderRules {
 
     public static boolean footprintFree(boolean[] free) {
         return footprintFree(SMALL, free);
+    }
+
+    /**
+     * The ring's drawn outer edge (blocks from its axis; user 11-18 "3.5x3.5 之类的"): 1.78 for the 3 x 3 (its cassettes' inner
+     * ends then clear the hollow centre's block, corners 0.707 out), 2.25 for the 4 x 4 (drawn to 4.5).
+     */
+    public static double ringEdge(int size) {
+        return size == LARGE ? 2.25 : 1.78;
     }
 
     /** Slow auto refill: one item every {@code REFILL_TICKS} while a cell of that ring is free. */
