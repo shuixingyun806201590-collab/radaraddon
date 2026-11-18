@@ -2954,7 +2954,7 @@
   "message.radaraddon.turret_ring.internal_error": "Turret operation failed; see the server log",
   "message.radaraddon.turret_ring.look": "Look at a turret ring (within 8 blocks)",
   "message.radaraddon.turret_ring.not_active": "The turret is not active, is being stowed, or is held by another operator",
-  "message.radaraddon.turret_ring.live_only": "Only weapon stations on the ring: a turret needs at least one ordinary block (right above the ring) to carry them",
+  "message.radaraddon.turret_ring.live_only": "Only blocks that stay in place (weapon stations, seats, racks) are glued on the ring: a turret needs at least one ordinary block, anywhere in it",
   "block.radaraddon.turret_trunnion": "Gun Trunnion",
   "message.radaraddon.turret_trunnion.assembled": "Cannon assembled on the trunnion",
   "message.radaraddon.turret_trunnion.put_back": "Cannon put back",
