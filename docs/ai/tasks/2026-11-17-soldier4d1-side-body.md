@@ -270,7 +270,8 @@
 - **旁证**：
   - `test_soldier_rules.py --no-mutants`：15676 项通过、0 失败。4 条旧合同检查（`soldierInLine`、`relocate`、`sighted` / `visited` / `searchSpot`、Musket 的 `source`）已等价迁移到 `SiegeGroup` 和新的参数名，没有删。
   - SIM_GATES：基线和新代码各 6 行，`diff` 为空。
-  - 变异体和 SIEGE 测试的结果见下一行。
+  - 完整测试：`test_soldier_rules.py` 全部 37 个变异体被杀。新增的 36 号（`friendly()` 改成只看戳）第一次跑时存活：`SiegeSoldier` 离线不编译，只能靠合同检查抓，审卡 M7 预料到了这一点。已加合同检查，要求 `friendly()` 只把来源阵营和戳交给 `SoldierSide.immune`；单跑 36 号，确认被杀。
+  - SIEGE：`air_entry` / `air_trace` / `glue` / `hud_cache` / `rules` 全过，`tanks --no-mutants` 4503 项 0 失败。跑完已还原 `docs/ai/previews/pl016/`。
 - **编译**：未编译（容器里没有 Gradle）。
 
 ## 7 风险与未知
