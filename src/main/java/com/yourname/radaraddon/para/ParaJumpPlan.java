@@ -50,6 +50,8 @@ public final class ParaJumpPlan {
     String said = "";
     /** The last head count logged (conservation, 3.2-7). */
     String counted = "";
+    /** PA-3: the gather (ParaRally stick) of those out of this plan's door; -1 until the first is out. */
+    long rallyId = -1;
 
     ParaJumpPlan(long shipId, ResourceKey<Level> dim, HullSnapshot snap, ShipEntry door, BlockPos cable, ParaZone zone,
                  List<UUID> order, Map<UUID, BlockPos> seats, Map<UUID, UUID> ownerOf, double lastRouteSec, long now) {

@@ -39,6 +39,7 @@ public final class ParaCommands {
                 .then(Commands.literal("board").executes(c -> ParaBoarding.board(c.getSource().getPlayerOrException().serverLevel(), c.getSource().getPlayerOrException())))
                 .then(Commands.literal("unboard").executes(c -> unboard(c.getSource().getPlayerOrException())))
                 .then(Commands.literal("status").executes(c -> status(c.getSource().getPlayerOrException())))
+                .then(Commands.literal("follow").executes(c -> follow(c.getSource().getPlayerOrException())))
                 .then(Commands.literal("clear").executes(c -> clear(c.getSource().getPlayerOrException())))
                 .then(Commands.literal("zone")
                         .then(Commands.literal("set").executes(c -> zoneSet(c.getSource().getPlayerOrException(), ParaZones.R_DEFAULT))
@@ -91,6 +92,22 @@ public final class ParaCommands {
         return n;
     }
 
+    /**
+     * PA-3 (card 3.1, L1): your loaded paratroopers standing by (IDLE) in this dimension follow you again - not those still
+     * gathering. They walk (user 11-18: never teleported, however far).
+     */
+    static int follow(ServerPlayer p) {
+        int n = 0;
+        for (ParatrooperEntity t : p.serverLevel().getEntities(ParaContent.PARATROOPER, e -> e.isAlive() && p.getUUID().equals(e.owner()))) {
+            if (t.paraState() != ParatrooperEntity.IDLE || ParaRally.busy(t.getUUID())) continue;
+            t.setParaState(ParatrooperEntity.FOLLOW);
+            n++;
+        }
+        p.displayClientMessage(Component.translatable(n == 0 ? "para.radaraddon.follow.none" : "para.radaraddon.rally.follow", n), false);
+        ParaJumps.log("%s: follow -> %d paratroopers", p.getGameProfile().getName(), n);
+        return n;
+    }
+
     static int status(ServerPlayer p) {
         List<ParatrooperEntity> all = alive(p);
         int mine = 0, seated = 0, boarding = 0;
@@ -106,6 +123,7 @@ public final class ParaCommands {
         p.sendSystemMessage(Component.literal(String.format(Locale.ROOT, "[para] drop zones here %d (memory only: cleared when the server stops)",
                 ParaZones.in(p.level().dimension()).size())));
         for (String line : ParaJumps.describe()) p.sendSystemMessage(Component.literal("  drop: " + line));
+        for (String line : ParaRally.describe()) p.sendSystemMessage(Component.literal("  " + line));
         for (ParatrooperEntity t : all) {
             if (!p.getUUID().equals(t.owner())) continue;
             ParaOrder o = ParaBoarding.get(t.getUUID());

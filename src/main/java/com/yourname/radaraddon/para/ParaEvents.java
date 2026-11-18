@@ -27,6 +27,7 @@ public final class ParaEvents {
         if (e.phase != TickEvent.Phase.END) return;
         ParaBoarding.tickEnd(e.getServer());
         ParaJumps.tickEnd(e.getServer());
+        ParaRally.tickEnd(e.getServer());                // PA-3: the gather, after the drop (same END, fixed order)
     }
 
     @SubscribeEvent
@@ -38,18 +39,23 @@ public final class ParaEvents {
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onDeath(LivingDeathEvent e) {
-        if (e.getEntity() instanceof ParatrooperEntity t && t.level() instanceof ServerLevel level) ParaBoarding.forget(level, t.getUUID());
+        if (e.getEntity() instanceof ParatrooperEntity t && t.level() instanceof ServerLevel level) {
+            ParaBoarding.forget(level, t.getUUID());
+            ParaRally.forget(t.getUUID());
+        }
     }
 
     @SubscribeEvent
     public static void onLand(ParachuteLandEvent e) {
         ParaJumps.landed(e);
+        ParaRally.landed(e);                             // PA-3: a paratrooper of a stick, or an owner of one
     }
 
     @SubscribeEvent
     public static void onStopped(ServerStoppedEvent e) {
         ParaBoarding.clear();
         ParaJumps.clear();
+        ParaRally.clear();
         ParaZones.clearAll();
     }
 }

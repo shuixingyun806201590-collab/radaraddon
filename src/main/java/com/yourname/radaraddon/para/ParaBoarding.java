@@ -420,6 +420,11 @@ public final class ParaBoarding {
         log("%s on carrier %s at %s (%s)", t.getStringUUID(), c.getStringUUID(), a, o.exit ? "leaving" : "boarding");
     }
 
+    /** PA-3 (card 3.1, 3.8 M3): a jumper whose carrier stands in the cabin hooks up - once STAND_UP has played out. */
+    static void hookUp(ParatrooperEntity t, long now) {
+        if (ParaRallyRules.mayHookUp(t.jumpAct(), now, t.jumpActSince())) t.setJumpAct(ParaJumpAct.HOOK_UP);
+    }
+
     static void carry(ServerLevel level, ParatrooperEntity t, ParaOrder o, Object ship, long now) {
         if (!(t.getVehicle() instanceof ParaCarrierEntity c) || !c.getUUID().equals(o.carrier)) {
             end(level, t, o, ship, "fell off the carrier");
@@ -435,6 +440,7 @@ public final class ParaBoarding {
         // PA-2: a jumper waits on his carrier inside the door (ParaJumps takes him out)
         if (o.jump && o.i >= r.size() - 1) {
             ParaCarrierTicker.move(c, c.position(), ParaCarrierEntity.ACT_STAND, now);
+            hookUp(t, now);
             return;
         }
         // PA-1 re-review L4 / PA-2 code review 8.3 M1: getting off while the plane flies (moving, or hovering over 3 blocks up)
@@ -494,6 +500,7 @@ public final class ParaBoarding {
                 // a jumper queued for the door waits as long as it takes (the queue only goes one way; PA-2 3.2-2)
                 if (now - o.waitSince < ParaRules.GAP_WAIT_MAX || o.jump) {
                     ParaCarrierTicker.move(c, c.position(), ParaCarrierEntity.ACT_STAND, now);
+                    if (o.jump) hookUp(t, now);
                     return;
                 }
                 log("%s waited %d t for the carrier ahead (gap %.2f): going on (head-on guard)", t.getStringUUID(), now - o.waitSince, gap);
