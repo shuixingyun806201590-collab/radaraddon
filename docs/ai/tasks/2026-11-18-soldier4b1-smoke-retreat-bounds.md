@@ -287,16 +287,46 @@
   - spark：同场景 ≤ 4A 基线 × 1.10。
 
 ## 5 自检（交付前逐条勾）
-- [ ] 已推送，提交号：
-- [ ] 编译通过（命令 + 输出末几行）：容器无 Gradle 时写"未编译"，合线前由整合会话构建
-- [ ] 相关测试全跑，各自通过数；失败照实写
-- [ ] 回归测试在旧代码上失败（贴输出）
-- [ ] 无吞异常；新增静态状态在停服/换存档时清理（`SoldierSquad` 随 `SiegeInfantry.SQUADS` 清）
-- [ ] 协议 / 存档键 / 注册 ID：未改
-- [ ] 与整合线冲突文件（`git merge-tree --write-tree origin/integrate-20261014 HEAD`）
-- [ ] 没有违反相关技术卡的不变量
+- [x] 已推送，提交号：实现 c405793b6 → 纯化 / 测试 47dbe1f67 → 出手点 26616767f → 录像见本段末提交（`feat/soldier-3`）
+- [x] 编译：容器无 Gradle、无 Create/CBC 依赖，**未做整包编译**。做了两种检查：
+  - 用 `compile.sh` 带 `-sourcepath src/main/java` 编 `campaign/soldier/*.java`：soldier 包 0 个错误，其余 3852 个错误都是缺 Create/CBC 依赖、出在别的包；
+  - 真机台架（`build.sh.txt`）把 soldier 包、真 `eo/Optical*` 和替身一起编过并跑通。
+  合线前由整合会话做整包 `reobfJar`。
+- [x] 测试：`python3 tools/ai/test_soldier_rules.py` 16014 条通过 0 失败；变异体全部杀死（新增 4B1 21 个，旧的 2 个因 `!s.throwing` 改了锚点、已同步）；pre-S8 回归照旧失败。
+  - 没列的变异体：`land()` 里"没升到 dy 就提前返回 null"这一行，删掉后 400 tick 循环照样返回 null，属于等价变异。
+- [x] 新测试在基线 3bdef7b1f 上失败：`soldier4b1` 段编译不过，122 个错误，例如 `symbol: variable throwPending / location: variable t of type SoldierSquad`，rc 2。
+- [x] 无吞异常：`SoldierSmokeThrow.toss` 的 catch 打 warn；新增状态都在 `SoldierSquad` 上，随 `SiegeInfantry.SQUADS` 清；`SiegeSoldier.seen` 随实体走。
+- [x] 协议 / 存档键 / 注册 ID：未改。`ai_smoke_life` 沿用烟雾弹现有的持久数据键。
+- [x] 与整合线冲突：`git merge-tree origin/integrate-20261014(7fbac5b7d) HEAD` 只有两个 lang 文件冲突，都来自尚未合线的 4D2a。4B1 本身不改 `src/main/resources`（`git diff --stat 3bdef7b1f HEAD -- src/main/resources` 为空）。
+- [x] 不变量：都是顶层类；只读已加载区块（`SoldierWorld`、`getChunkNow`）；没有新网络包；服务端主线程；兵只在真实世界。
 
 ## 6 结果（执行者填）
+**实现**：
+- 新增 `SoldierSmoke`、`SoldierRetreat`（纯规则）和 `SoldierSmokeThrow`（投烟胶水）。
+- `SoldierSquad`：投烟时钟 `throwStep` / `released`；撤退时钟 `startRetreat` / `fallStep` / `samePick`；`leader`；4 参数 `mayMove`。
+- `SoldierCover.fan` / `ahead`，`SoldierShout`（`FALL_BACK` 紧急句、5 参数 `forState`），`SoldierSense`（`fallback`、`retreating`、`throwing`），`SoldierBrain`（守点和撤退的分支、投烟时不开火）。
+- `SoldierBrainGoal`：看的时候过烟场；`nextTactic` / `retreatSpot` / `planSmoke` / `leader` / `throwStep`。
+- `SiegeInfantry.fallBack`，`size` 计数，`tradeKnown`，`SoldierBody.ownSighting` / `threat` / `threatAt`。
+
+**和卡的偏差**（都是小改动，留给代码审查判断）：
+1. 出手点改成眼高 + 0.6、水平前移 0.6（卡里写的是眼高）。真机证据：第一轮里，跃进兵从投掷者面前斜穿过去，烟弹在投掷者前方 1.5 格撞上他，烟在跃进路线上炸开，没挡到敌人（`smoke registered at 0 -59 7`，计划落点是 -2.6, -0.5）。改后三次投烟都落在计划点（`hit block -3, -61, -1`）。
+2. `leader` 的参数是 `boolean[] mg`，卡里写的是 `int[] kinds`，判断口径相同。
+3. 撤退点除了"能站"，还要求和班中心高差 ≤ 4，免得选到屋顶上。
+4. RPG 打"最后见到的位置"的那条射线（`shell`）不过烟场：朝最后位置打本来就是"看不见时压制"。
+
+**真客户端录像**（`tools/ai/soldier/realgame/video/4b1-*.mp4`，台架 `SCENE=smoke`，剪辑 `cut_smoke.py`）：
+- ① `4b1-1-smoke-bound.mp4`，25 s，2.0 MB：跃进兵要跨 9 格开阔地。日志顺序是 `smoke planned by 388 for 389`、`smoke thrown`（速度 0.62、19.5 tick）、`smoke registered at -3 -60 -1`。烟落在跃进路线和玩家之间，跃进兵在烟后冲到矮墙。
+- ② `4b1-2-player-smoke.mp4`，18 s，1.7 MB：玩家自己的烟在中间炸开。之后 1 s 内全员丢失目标（P 行没有 `aim`），转去搜寻最后见到的位置（`hunt`）。
+- ③ `4b1-3-fall-back.mp4`，24 s，1.3 MB：6 人班被打掉 4 人。紧接着是 `shout fall_back`、`falls back to 0 23 (alive 2/6, threat -8 -14, smoke by 1)`，烟落在班和玩家之间。全班退约 22 格，机枪手也撤。6 s 后 `holds`，30 s 后 `leaves`，回原扇区。中间守点的一段剪掉了。
+- 日志：`4b1-smoke-test.log.txt`（驱动日志，P 行每 2 s 一条），`4b1-smoke-events.log.txt`（烟和撤退事件，玩家名已去掉）。
+
+**替身**：
+- 烟雾弹实体是台架替身：构造、引信、撞方块和实体起爆都和真的一样，但用原版粒子画烟。烟场是真的 `OpticalObscurants`。
+- 真烟雾弹依赖物品、粒子、音效、VS 安全、火焰几个类，编不进台架。
+- 所以"真烟雾弹在游戏里的样子"和"撞 VS 船的处理"还待游戏内验证。
+
+**运行待验**（交整合卡）：第 4 段游戏内检查项全部，以及 spark 性能。
+**已知**：③ 里幸存的两人到点后就站着守，看不出"反向交替"，这是 4 人 / 6 人班阵亡过半后人太少的结果，第 7 段已写。
 
 ## 7 风险与未知
 - **难度变化（用户 11-18 已全部同意，经整合会话转达）**：
