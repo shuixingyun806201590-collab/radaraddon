@@ -1325,6 +1325,9 @@ public final class SoldierChecks {
         check(!code(src("campaign/soldier/SoldierThreatEvents.java")).contains("SiegeSightings") && !code(src("campaign/soldier/SoldierThreatEvents.java")).contains("instanceof SiegeSoldier"), "4d1: threat events go by side");
         String ss = src("campaign/soldier/SiegeSoldier.java");
         check(ss.contains("extends PathfinderMob implements SoldierBody"), "4d1: SiegeSoldier is a SoldierBody");
+        check(code(ss).contains("return SoldierSide.immune(SoldierSide.ENEMY, from, stamped);")
+                && code(ss).contains("int from = source.getEntity() instanceof SoldierBody b ? b.side() : direct instanceof SoldierBody d ? d.side() : SoldierSide.NONE;"),
+                "4d1: friendly() is only the adapter onto SoldierSide.immune (side of the source, stamp)");
         for (String m : new String[]{"public void setSoldierPose(int pose)", "public void shout(int line, long now)", "public boolean hitDirectlySince(int ticks)", "public boolean recentlyHurt()"})
             check(ss.contains(m), "4d1: public " + m);
         String fire = src("campaign/soldier/SoldierFire.java"), mus = src("campaign/soldier/SoldierMusket.java"), dmg = src("campaign/soldier/SoldierDamage.java");
