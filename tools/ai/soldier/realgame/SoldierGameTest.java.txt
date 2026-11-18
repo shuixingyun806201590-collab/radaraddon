@@ -26,16 +26,18 @@ import java.util.Set;
 /**
  * SOLDIER-4A real-game harness driver (-Dsoldier.test=true). Lives in the soldier package to reach SiegeInfantry's package members
  * (test town, squads). A flat world: one test town (town 0, one square sector around the origin, besieged via the stub), three
- * roofed huts and a tree north of the squad, a wall between the squad and the player. Scenes (seconds from the start, written to
- * soldier-test.log with wall-clock ms so the recording can be cut):
- *  S1 0-30   CONTACT: the player stands 18 blocks south in view; a 4-man squad sees him - call-outs above heads, hand sign, fire.
- *  S2 30-55  BLAST: the player is "hidden" (exempt, stub) so nobody sees a target; a TNT 10 blocks east of the squad - ARTY, flat,
- *            then to cover away from the blast.
- *  S3 55-85  AIRCRAFT: a stand-in aircraft (block display + box, "ship" 7001 seen by the CampaignCiws stub) crosses 14 blocks above -
- *            DRONE, crouch under the huts / the tree.
- *  S4 85-115 SUPPRESSION: the player shows for 3 s (own sighting), hides again; the driver marks the other fireteam as bounding
- *            (SoldierSquad.bounding - the stand-in for a mate's ADVANCE) - the covering rifleman fires 3-round bursts at the
- *            last seen spot (SUPPRESS).
+ * roofed huts and a tree just north of where the squads spawn, a wall to the south. Every scene starts with a fresh 4-man squad
+ * (SiegeInfantry.testSquad, 6-8 blocks north of the origin) so the scenes do not depend on where the last one wandered off to.
+ * The player is the camera (creative, flying). Seconds from the start, written to soldier-test.log with wall-clock ms so the
+ * recording can be cut; a "P" line a second gives every soldier's pose and spot:
+ *  S1 0-30   CONTACT: the camera 8 blocks south in view - call-outs above heads, the leader's hand sign, fire.
+ *  S2 30-55  BLAST: the player is "hidden" (exempt, stub) so nobody has a target; a TNT 14 blocks east of the squad at 37 s -
+ *            ARTY, flat, then to cover away from the blast. Camera 12 blocks west.
+ *  S3 55-85  AIRCRAFT: a stand-in aircraft (block display + box, "ship" 7001 seen by the CampaignCiws stub) crosses 10 blocks
+ *            above, 57-79 s - DRONE, crouch under the hut roofs / the tree. Camera 16 blocks west.
+ *  S4 85-116 SUPPRESSION: the player shows for 3 s 14 blocks south (own sighting), hides again and the camera moves to the side;
+ *            the driver marks the other fireteam as bounding (SoldierSquad.bounding - the stand-in for a mate's ADVANCE) - the
+ *            covering rifleman fires bursts at the last seen spot (SUPPRESS).
  * Top-level class (project rule).
  */
 @Mod.EventBusSubscriber(modid = "radaraddon")
@@ -131,19 +133,17 @@ public final class SoldierGameTest {
     private static void s1(ServerLevel l, ServerPlayer p) {
         scene = "S1";
         hidden = false;
-        // spawn the squad 6-8 blocks ahead of a player standing at the origin facing north (+z), then step back south
-        p.teleportTo(l, 0.5, y, 0.5, 0f, 0f);
-        String r = SiegeInfantry.testSquad(p, 4);
-        view(l, p, 0.5, -3.5, 0f, 12f);
-        // the squad's point: hold where it is (no walking off to the sector seed)
+        String r = fresh(l, p);
+        view(l, p, 0.5, 0.5, 0f, 14f);
         log("S1 CONTACT squad: " + r.replaceAll("§.", ""));
     }
 
     private static void s2(ServerLevel l, ServerPlayer p) {
         scene = "S2";
         hidden = true;
-        side(l, p, 14, 4);
-        log("S2 BLAST player hidden (nobody has a target); TNT in 7 s");
+        fresh(l, p);
+        side(l, p, 12, 3);
+        log("S2 BLAST fresh squad, player hidden (nobody has a target); TNT in 7 s");
     }
 
     private static void tnt(ServerLevel l) {
@@ -158,16 +158,13 @@ public final class SoldierGameTest {
     private static void s3(ServerLevel l, ServerPlayer p) {
         scene = "S3";
         hidden = true;
-        double[] c = squadCentre(l);
-        airZ = c[1];
-        // two roofs 4 blocks either side of the squad (posts skip soldiers)
-        hut(l, (int) Math.floor(c[0]) - 4, (int) Math.floor(c[1]) + 2);
-        hut(l, (int) Math.floor(c[0]) + 4, (int) Math.floor(c[1]) + 2);
-        side(l, p, 18, 3);
-        p.teleportTo(l, p.getX(), p.getY(), p.getZ(), p.getYRot(), -4f);
+        fresh(l, p);
+        airZ = 10;
+        side(l, p, 16, 3);
+        p.teleportTo(l, p.getX(), p.getY(), p.getZ(), p.getYRot(), -6f);
         cmd(l, "summon minecraft:block_display -40 " + (y + AIR_H) + " " + (int) airZ + " {Tags:[\"fakeair\"],block_state:{Name:\"minecraft:gray_concrete\"},"
                 + "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[-3f,0f,-1f],scale:[6f,1f,2f]}}");
-        log("S3 AIRCRAFT roofs at squad +-4; a stand-in aircraft crosses " + AIR_H + " blocks above the squad (block display + box, CampaignCiws stub)");
+        log("S3 AIRCRAFT fresh squad 2-4 blocks south of the huts; a stand-in aircraft crosses " + AIR_H + " blocks above (block display + box, CampaignCiws stub)");
     }
 
     private static void fly(ServerLevel l, long t, long len) {
@@ -185,9 +182,16 @@ public final class SoldierGameTest {
     private static void s4(ServerLevel l, ServerPlayer p) {
         scene = "S4";
         hidden = false;
-        double[] c = squadCentre(l);
-        view(l, p, c[0], c[1] - 14, 0f, 12f);
-        log("S4 SUPPRESSION player shows for 3 s");
+        fresh(l, p);
+        view(l, p, 0.5, -5.5, 0f, 10f);
+        log("S4 SUPPRESSION fresh squad; player shows for 3 s 14 blocks south");
+    }
+
+    /** A fresh 4-man squad 6-8 blocks north of the origin (the old one removed): spawned in front of the player at the origin. */
+    private static String fresh(ServerLevel l, ServerPlayer p) {
+        for (SiegeSoldier s : new java.util.ArrayList<>(SiegeInfantry.of(0))) s.discard();
+        p.teleportTo(l, 0.5, y, 0.5, 0f, 0f);
+        return SiegeInfantry.testSquad(p, 4);
     }
 
     /** Marks the fireteam opposite a rifleman as bounding (the stand-in for a squad mate's ADVANCE). */
