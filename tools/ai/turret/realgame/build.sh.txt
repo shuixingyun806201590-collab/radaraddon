@@ -52,7 +52,8 @@ REAL="$J/turret/*.java $J/mixin/cbc/MixinAbstractCannonProjectileTurretBlocks.ja
  $J/crane/rig/CranePartEntity.java $J/crane/rig/CranePartOwner.java $J/crane/rig/CranePartContraption.java $J/crane/rig/CraneSearchContraption.java
  $J/crane/rig/CranePartLighter.java $J/crane/rig/CraneRigLightMath.java $J/crane/rig/CraneRigServo.java $J/crane/rig/CraneRigFollow.java
  $J/crane/rig/CraneRigMath.java $J/crane/rig/CraneRigLayout.java $J/crane/CraneHoistMath.java $J/crane/TelescopicBoomMath.java
- $J/client/CranePartRenderer.java $J/client/FlwLightVolumeMove.java $J/destruction/DestructionBreaker.java"
+ $J/client/CranePartRenderer.java $J/client/FlwLightVolumeMove.java $J/destruction/DestructionBreaker.java
+ $J/client/TurretTrunnionClient.java $J/client/TurretTrunnionRenderer.java"
 export JAVA_TOOL_OPTIONS= _JAVA_OPTIONS=
 # org.jetbrains.annotations.Nullable (compile only; source retention is enough for javac)
 printf 'package org.jetbrains.annotations;\npublic @interface Nullable {}\n' > $T/annsrc/org/jetbrains/annotations/Nullable.java
@@ -68,6 +69,7 @@ for d in blockstates models/block models/item; do
   cp $R/assets/radaraddon/$d/turret_ring.json $T/jar/assets/radaraddon/$d/
   cp $R/assets/radaraddon/$d/turret_trunnion*.json $T/jar/assets/radaraddon/$d/
 done
+mkdir -p $T/jar/assets/radaraddon/textures/block && cp $R/assets/radaraddon/textures/block/turret_trunnion*.png $T/jar/assets/radaraddon/textures/block/
 cp $R/data/radaraddon/loot_tables/blocks/turret_ring.json $T/jar/data/radaraddon/loot_tables/blocks/
 cp $R/assets/radaraddon/lang/en_us.json $R/assets/radaraddon/lang/zh_cn.json $T/jar/assets/radaraddon/lang/
 # the live tag as shipped plus the test block

@@ -37,16 +37,31 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  */
 public class TurretTrunnionBlock extends Block implements IBE<TurretTrunnionBlockEntity> {
 	public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
+	/** P2b: what of the model lies inside the block - base plate, gearbox, hydraulic unit (8 px); the posts and the cradle are not in it. */
+	static final VoxelShape FIXED = Block.box(0.0, 0.0, 0.0, 16.0, 8.0, 16.0);
 
 	public TurretTrunnionBlock() {
 		// dynamicShape: the shapes depend on whether a turret carries the block (a state caches them otherwise, TK-022)
-		super(BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(4.0F, 12.0F).sound(SoundType.METAL).dynamicShape());
-		registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(TurretRegistry.CARRIED, false));
+		// noOcclusion: the model is no full cube (P2b; a neighbour's face against it must stay, TK-ART-001)
+		super(BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(4.0F, 12.0F).sound(SoundType.METAL).dynamicShape().noOcclusion());
+		registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(TurretRegistry.CARRIED, false)
+				.setValue(TurretRegistry.PAINT, TurretPaint.TAN));
 	}
 
 	@Override
 	protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-		builder.add(FACING, TurretRegistry.CARRIED);
+		builder.add(FACING, TurretRegistry.CARRIED, TurretRegistry.PAINT);
+	}
+
+	@Override
+	@SuppressWarnings("deprecation")
+	public float getShadeBrightness(BlockState state, BlockGetter level, BlockPos pos) {
+		return 1.0F;
+	}
+
+	@Override
+	public boolean propagatesSkylightDown(BlockState state, BlockGetter level, BlockPos pos) {
+		return true;
 	}
 
 	@Override
@@ -69,13 +84,13 @@ public class TurretTrunnionBlock extends Block implements IBE<TurretTrunnionBloc
 	@Override
 	@SuppressWarnings("deprecation")
 	public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-		return TurretFrames.live(level, pos) ? Shapes.empty() : super.getShape(state, level, pos, context);
+		return TurretFrames.live(level, pos) ? Shapes.empty() : FIXED;
 	}
 
 	@Override
 	@SuppressWarnings("deprecation")
 	public VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-		return TurretFrames.live(level, pos) ? Shapes.empty() : super.getCollisionShape(state, level, pos, context);
+		return TurretFrames.live(level, pos) ? Shapes.empty() : FIXED;
 	}
 
 	@Override
@@ -86,6 +101,27 @@ public class TurretTrunnionBlock extends Block implements IBE<TurretTrunnionBloc
 		}
 		if (hand != InteractionHand.MAIN_HAND) {
 			return InteractionResult.PASS;   // review L10: only the main hand decides (an empty off hand must not toggle)
+		}
+		// P2b: a dye repaints the fixed carriage (before the wrench / empty-hand toggle)
+		TurretPaint paint = TurretPaint.ofDye(player.getItemInHand(hand).getItem());
+		if (paint != null && !player.isShiftKeyDown() && state.hasProperty(TurretRegistry.PAINT)) {
+			if (state.getValue(TurretRegistry.PAINT) == paint) {
+				return InteractionResult.PASS;
+			}
+			if (level.isClientSide()) {
+				return InteractionResult.SUCCESS;
+			}
+			if (TurretFrames.ringAt(level, pos) != null) {
+				// the turning part shows the paint the block had when the turret was activated: no repainting meanwhile
+				player.displayClientMessage(Component.translatable("message.radaraddon.turret_trunnion.paint_in_turret"), true);
+				return InteractionResult.SUCCESS;
+			}
+			level.setBlock(pos, state.setValue(TurretRegistry.PAINT, paint), 3);
+			if (!player.getAbilities().instabuild) {
+				player.getItemInHand(hand).shrink(1);
+			}
+			level.playSound(null, pos, net.minecraft.sounds.SoundEvents.DYE_USE, net.minecraft.sounds.SoundSource.BLOCKS, 1.0F, 1.0F);
+			return InteractionResult.SUCCESS;
 		}
 		if (player.isShiftKeyDown() || !(player.getItemInHand(hand).isEmpty() || AllItems.WRENCH.isIn(player.getItemInHand(hand)))) {
 			return InteractionResult.PASS;
