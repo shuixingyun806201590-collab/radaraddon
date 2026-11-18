@@ -16,5 +16,6 @@ public final class SoldierTestClient {
         if (e.phase != TickEvent.Phase.END || !Boolean.getBoolean("soldier.test")) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.player != null) { mc.options.hideGui = true; mc.options.renderDebug = false; }
+        if (com.yourname.radaraddon.campaign.soldier.SoldierGameTest.done) mc.stop();
     }
 }

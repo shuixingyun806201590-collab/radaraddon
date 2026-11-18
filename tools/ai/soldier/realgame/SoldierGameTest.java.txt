@@ -44,6 +44,8 @@ public final class SoldierGameTest {
     /** Stub hooks: the player is not a target (CampaignIntel.exempt); the stand-in aircraft's box (CampaignCiws.pickAir). */
     public static volatile boolean hidden;
     public static volatile AABB airBox;
+    /** Set at the end: the client quits (integrated server, same JVM). */
+    public static volatile boolean done;
 
     private static long start = -1, seen = -1;
     private static int y;
@@ -86,7 +88,7 @@ public final class SoldierGameTest {
         if (t == 85 * 20) s4(l, p);
         if (t == 88 * 20) { hidden = true; log("S4 player hides again (last seen spot fresh)"); }
         if (t >= 88 * 20 && t < 113 * 20) bound(l);
-        if (t == 116 * 20) { log("DONE"); server.halt(false); }
+        if (t == 116 * 20) { log("DONE"); done = true; }   // the client closes the game (SoldierTestClient)
     }
 
     // ---------------- scenes ----------------
