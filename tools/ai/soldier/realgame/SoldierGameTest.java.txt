@@ -360,7 +360,9 @@ public final class SoldierGameTest {
             boolean west = peekT.getX() > -4.5;
             peekT.moveTo(west ? -5.5 : -3.5, y, 9.5, 180f, 0f);
         }
-        if (t >= 60 * 20 && !peekMoved && "wait".equals(brainOf(peekS)[0])) {
+        String qs = brainOf(peekS)[0];
+        // (the old brain has no WAIT: it moves while holding the angle or holding)
+        if (t >= 60 * 20 && !peekMoved && ("wait".equals(qs) || "angle".equals(qs) || "hold".equals(qs))) {
             peekMoved = true;
             peekS.moveTo(-3.5, y, -9.5, peekS.getYRot(), 0f);
             log("Q moved to the wall end's cover cell (-4,-10) while waiting");
