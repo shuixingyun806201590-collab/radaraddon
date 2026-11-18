@@ -551,6 +551,31 @@ B-a 期（11-17，审查 r2 返修后补，对应其第 6 节第 1 条；C 期�
 - 审查 r2 第 3 节：A3 场景说明和 INVALID 计数见上面"A 期返修"。
 - 审查 r2 第 4 节（低）：技术卡索引 TK-021 状态已改。
 - 本次没有处理的：审查 r1 问题 4（真门面主线程耗时）、问题 5（`ships()` 拒绝原因、物理步计时范围），仍随 B 期整包。
+
+### B-a 正式首审 r1 返修（11-18：386786f73、a4eeb8098；另 44abd6289 技术卡改号 TK-021）
+- 中 1（`SHOTS` 可能永久泄漏）：
+  - 已核实：区块卸载走 `setRemoved(UNLOADED_TO_CHUNK)`，不经过 `remove()`；Forge 在 `ServerLevel$EntityCallbacks.onTrackingEnd` 里调 `Entity.onRemovedFromWorld()`（字节码）。
+  - 修法：钩弹覆写 `onRemovedFromWorld`，所有离开世界的方式都清掉它的 shot 和绳。
+  - `/radar_grapple list` 显示飞行中钩弹数（`GrappleCannons.inFlight`）。
+- 中 2（命中声）：用户 11-18 定小口径撞击声，写进 §3.2。改动在整合线的 `HitSfxBridge.caliber()`，本分支没有这个文件，合线时由整合会话改：对 `GrappleHookProjectile` 返回 `SMALL`，已附改法。
+- 中 3（经速射炮闩手动装其他弹）：
+  - 第 11 轮真游戏测出 bug：手持实心弹或推进剂交互，CBC 返回 true、手里少一发，炮管仍空。
+  - 原因（CBC 5.8.2 字节码）：`QuickfiringBreechBlock.onInteractWhileAssembled` 用 `tryLoadingBlock` 装弹，丢掉返回值，然后照常扣一发。钩锁炮管拒收，但物品已被吃掉。
+  - 修法：`GrappleBreechBlock` 覆写 `onInteractWhileAssembled`，钩弹以外的弹药在交给 CBC 之前拒绝：物品留在手里，提示"钩锁炮只能装钩弹"（新语言键 `message.radaraddon.grapple.hook_only`，插在 grapple 段中间，不改末行）。
+- 低 1：`bind` 先松开本炮的旧绳和旧 shot，再查 64 根上限。
+- 低 2：标脏没做，只有 20 tick 轮询，已写进 §3.1 那一条。
+- 低 3：
+  - B1 删船改为断言"2 tick 内断"；
+  - §6 只做源码检查的清单补了"未绑定钩头自毁"；
+  - 每轮实测的驱动都随提交入库（本轮的在 `tools/ai/grp/realgame/`）。
+- 测试：
+  - `test_grapple.py`：PASS，新增源码检查 3 条，变异 48 个全部抓到；
+  - B1 第 11 轮（修中 3 之前）21/22，中 3 那一项 FAIL：solid shot、powder 都被吃掉；
+  - B1 第 12 轮（全部修复）22/22，新增三项都过：
+    - 在飞钩头随区块卸载后不留 shot：0 → 1 → 0；
+    - 炮闩手动装实心弹、推进剂被拒，手里仍 3 发；
+    - 删船 1 tick 断；
+  - 修复前代码对照：见下一条。
 ## 7 风险与未知
 - 5.8.3edited 和 5.8.2 的差别：开火 `shoot` 的重定向目标、`addUntouchableEntity`、落地 400 tick 的常数、`QuickfiringBreechBlock` 的构造参数。执行时先核对。
 - VS 的 `Level.clip` 命中位置是不是世界坐标（落地舱按"是"处理，TK-013 写的是未证实）。
