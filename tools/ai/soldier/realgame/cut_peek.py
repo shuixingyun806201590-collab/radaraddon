@@ -1,6 +1,6 @@
 """SOLDIER-ANIM-P: the peek sample (card 3.5 / 4.5) from two recorded `SCENE=peek ANIMSAMPLE=1` runs (before / after).
 
-python3 cut_peek.py <dir> <out.mp4> [crop]
+python3 cut_peek.py <dir> <out.mp4> [crop] [zoom crop] [wall-end crop]
   dir holds peek-{before,after}.{mp4,rec,test.log,events.log}; crop = w:h:x:y of the recording around the rifleman (default
   640:360:400:250). Three parts, one file, 1280x720 / 30 fps, Chinese captions:
   1. side by side, 20 s from the rifleman's return to cover (left: before - the old brain and the ANIM sample's drawing;
@@ -76,6 +76,8 @@ def main():
     w, h, cx, cy = (int(v) for v in (sys.argv[3] if len(sys.argv) > 3 else '640:360:400:250').split(':'))
     # the close parts (slow motion, kneel turns): a tighter crop around the soldier
     zw, zh, zx, zy = (int(v) for v in (sys.argv[4] if len(sys.argv) > 4 else f'{w // 2}:{h // 2}:{cx + w // 4}:{cy + h // 4}').split(':'))
+    # the wall end (part 3) sits left of the pillar: its own crop (default: the zoom crop moved left by 160)
+    ww, wh, wx, wy = (int(v) for v in (sys.argv[5] if len(sys.argv) > 5 else f'{zw}:{zh}:{zx - 160}:{zy - 10}').split(':'))
     env = dict(os.environ)
     env.pop('JAVA_TOOL_OPTIONS', None)
     tmp = os.path.join(d, 'cut')
@@ -123,7 +125,7 @@ def main():
         lab = [label(10, 10, '墙端（只有一侧能出）：同一侧连续探身，站姿与跪姿交替', 0, b1 - b0, 22),
                label(10, 660, '同一侧：这一次与上一次一站一跪（客户端按同侧次数的奇偶选）', 0, b1 - b0, 22)]
         subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-ss', f'{b0:.2f}', '-i', amp4, '-t', f'{b1 - b0:.2f}', '-vf',
-                        f"crop={zw}:{zh}:{zx}:{zy},scale=1280:720:flags=lanczos,fps=30," + ','.join(lab),
+                        f"crop={ww}:{wh}:{wx}:{wy},scale=1280:720:flags=lanczos,fps=30," + ','.join(lab),
                         '-c:v', 'libx264', '-preset', 'slow', '-crf', '30', '-pix_fmt', 'yuv420p', '-an', os.path.join(tmp, 'p3.mp4')], check=True, env=env)
     parts = [os.path.join(tmp, f) for f in ('p1.mp4', 'p2.mp4', 'p3.mp4') if os.path.exists(os.path.join(tmp, f))]
     with open(os.path.join(tmp, 'list.txt'), 'w') as f:

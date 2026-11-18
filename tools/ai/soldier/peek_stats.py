@@ -8,7 +8,7 @@ python3 tools/ai/soldier/peek_stats.py <test.log> <events.log> [--json]
               "peek <id> <out|at|seen|shot|back|home> +<ticks>" and "peek <id> wait <ticks>" (before the next start)
 Segments by driver seconds: pillar (two sides) up to the move, wall end (one side) up to the player, player after. The first
 peek of each segment is left out (its way in is not the cycle's). A peek without back / home is censored (exposure >= what
-was seen until the next start or the end). Prints per segment and type: first round, at the spot, rounds, way back (home - back),
+was seen until the next start or the end). Prints per segment and type: first round, way out (start -> at), rounds, way back (home - back),
 exposure (home - out), the wait before; medians and maxima; consecutive shoulder peeks to the same side; player hurts a minute.
 """
 import collections
@@ -94,7 +94,10 @@ def main():
                 continue
             first = [p['shots'][0] if p['shots'] else None for p in q]
             way_back = [p['home'] - p['back'] if 'home' in p and 'back' in p else None for p in q]
-            way_out = [p['at'] - p['out'] if 'at' in p and 'out' in p else None for p in q]
+            # the way out: from the peek's start (the pose change) to entering the lean-out cell ("out" is logged by the same
+            # cell test a few ticks late - the same tick as "at" - so it does not measure the slide); compared with the way back
+            # (back -> re-entering the home cell, the same cell test)
+            way_out = [p['at'] if 'at' in p else None for p in q]
             exposure = [p['home'] - p['out'] if 'home' in p and 'out' in p else None for p in q]
             censored = sum(1 for p in q if 'out' in p and 'home' not in p)
             res[f'{seg}/{typ}'] = {'peeks': len(q), 'first_shot': stats(first), 'rounds': stats([len(p['shots']) for p in q]),

@@ -1,829 +1,932 @@
-09:17:00 [Soldier] rays peak/tick 0 (budget 48), soldiers 0
-09:17:01 [Soldier] rays peak/tick 0 (budget 48), soldiers 0
-09:17:02 [Soldier] rays peak/tick 0 (budget 48), soldiers 0
-09:17:03 [Soldier] rays peak/tick 0 (budget 48), soldiers 0
-09:17:04 [Soldier] rays peak/tick 0 (budget 48), soldiers 0
-09:17:05 [Soldier] rays peak/tick 0 (budget 48), soldiers 0
-09:17:06 [Soldier] rays peak/tick 0 (budget 48), soldiers 0
-09:17:07 [Soldier] rays peak/tick 0 (budget 48), soldiers 0
-09:17:08 [Soldier] rays peak/tick 0 (budget 48), soldiers 0
-09:17:09 [Soldier] rays peak/tick 0 (budget 48), soldiers 0
-09:17:10 [Soldier] rays peak/tick 0 (budget 48), soldiers 0
-09:17:11 [Soldier] rays peak/tick 0 (budget 48), soldiers 0
-09:17:12 [Soldier] cost goalNs 1914051/26112752 coverCells 186 peekLookDenied 0
-09:17:12 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:17:12 [Soldier] blocked 199 -> 200 19.0
-09:17:13 [Soldier] cost goalNs 1011754/8257239 coverCells 184 peekLookDenied 0
-09:17:13 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:17:14 [Soldier] cost goalNs 418143/4147221 coverCells 0 peekLookDenied 0
-09:17:14 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:17:14 [Soldier] blocked 199 -> 200 19.0
-09:17:15 [Soldier] cost goalNs 508761/3441687 coverCells 0 peekLookDenied 0
-09:17:15 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:17:16 [Soldier] cost goalNs 213918/329022 coverCells 0 peekLookDenied 0
-09:17:16 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:17:16 [Soldier] peek 199 start side 1 type W n 1 slide true
-09:17:17 [Soldier] peek 199 out +4
-09:17:17 [Soldier] peek 199 seen +4
-09:17:17 [Soldier] cost goalNs 1340441/5548882 coverCells 0 peekLookDenied 0
-09:17:17 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:17:17 [Soldier] shot 199 kind 0
-09:17:17 [Soldier] peek 199 shot +19
-09:17:17 [Soldier] shot 199 kind 0
-09:17:17 [Soldier] peek 199 shot +21
-09:17:17 [Soldier] npc hit 199 side 0 -> 200 side 1 dmg 4.5 hits 1 dealt 0.0 hurt false health 20.0
-09:17:17 [Soldier] peek 199 back +22
-09:17:18 [Soldier] cost goalNs 1989972/30567325 coverCells 62 peekLookDenied 0
-09:17:18 [Soldier] peek 199 home +34
-09:17:18 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
-09:17:18 [Soldier] blocked 199 -> 200 19.1
-09:17:19 [Soldier] cost goalNs 223929/555927 coverCells 109 peekLookDenied 0
-09:17:19 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:17:20 [Soldier] peek 199 wait 37 +71
-09:17:20 [Soldier] peek 199 start side -1 type S n 1 slide true
-09:17:20 [Soldier] cost goalNs 520426/2927486 coverCells 0 peekLookDenied 0
-09:17:20 [Soldier] peek 199 out +3
-09:17:20 [Soldier] peek 199 at +3
-09:17:20 [Soldier] peek 199 seen +3
-09:17:20 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:17:20 [Soldier] shot 199 kind 0
-09:17:20 [Soldier] peek 199 shot +7
-09:17:20 [Soldier] shot 199 kind 0
-09:17:20 [Soldier] peek 199 shot +9
-09:17:20 [Soldier] shot 199 kind 0
-09:17:20 [Soldier] peek 199 shot +11
-09:17:21 [Soldier] npc hit 199 side 0 -> 200 side 1 dmg 9.0 hits 2 dealt 0.0 hurt false health 20.0
-09:17:21 [Soldier] peek 199 back +12
-09:17:21 [Soldier] peek 199 home +14
-09:17:21 [Soldier] blocked 199 -> 200 19.1
-09:17:21 [Soldier] cost goalNs 634398/3068535 coverCells 47 peekLookDenied 0
-09:17:21 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
-09:17:22 [Soldier] cost goalNs 225829/859123 coverCells 0 peekLookDenied 0
-09:17:22 [Soldier] peek 199 wait 27 +41
-09:17:22 [Soldier] peek 199 start side 1 type W n 1 slide true
-09:17:22 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:17:22 [Soldier] peek 199 out +4
-09:17:22 [Soldier] peek 199 seen +4
-09:17:23 [Soldier] peek 199 at +17
-09:17:23 [Soldier] shot 199 kind 0
-09:17:23 [Soldier] peek 199 shot +19
-09:17:23 [Soldier] cost goalNs 330801/909588 coverCells 0 peekLookDenied 0
-09:17:23 [Soldier] shot 199 kind 0
-09:17:23 [Soldier] peek 199 shot +21
-09:17:23 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
-09:17:23 [Soldier] shot 199 kind 0
-09:17:23 [Soldier] peek 199 shot +23
-09:17:23 [Soldier] npc hit 199 side 0 -> 200 side 1 dmg 4.5 hits 1 dealt 0.0 hurt false health 20.0
-09:17:23 [Soldier] peek 199 back +24
-09:17:24 [Soldier] peek 199 home +37
-09:17:24 [Soldier] blocked 199 -> 200 19.0
-09:17:24 [Soldier] cost goalNs 816650/5321042 coverCells 124 peekLookDenied 0
-09:17:24 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
-09:17:25 [Soldier] cost goalNs 438072/2955072 coverCells 51 peekLookDenied 0
-09:17:25 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:17:26 [Soldier] peek 199 wait 38 +75
-09:17:26 [Soldier] peek 199 start side 1 type W n 2 slide true
-09:17:26 [Soldier] peek 199 out +4
-09:17:26 [Soldier] peek 199 seen +4
-09:17:26 [Soldier] cost goalNs 728952/4756081 coverCells 0 peekLookDenied 0
-09:17:26 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:17:27 [Soldier] shot 199 kind 0
-09:17:27 [Soldier] peek 199 shot +19
-09:17:27 [Soldier] shot 199 kind 0
-09:17:27 [Soldier] peek 199 shot +21
-09:17:27 [Soldier] npc hit 199 side 0 -> 200 side 1 dmg 4.5 hits 1 dealt 0.0 hurt false health 20.0
-09:17:27 [Soldier] peek 199 back +22
-09:17:27 [Soldier] cost goalNs 432531/1644553 coverCells 0 peekLookDenied 0
-09:17:27 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
-09:17:27 [Soldier] peek 199 home +34
-09:17:28 [Soldier] blocked 199 -> 200 19.1
-09:17:28 [Soldier] cost goalNs 347915/2320755 coverCells 171 peekLookDenied 0
-09:17:28 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:17:29 [Soldier] cost goalNs 287734/1277579 coverCells 0 peekLookDenied 0
-09:17:29 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:17:29 [Soldier] peek 199 wait 37 +71
-09:17:29 [Soldier] peek 199 start side -1 type S n 1 slide true
-09:17:29 [Soldier] peek 199 out +3
-09:17:29 [Soldier] peek 199 at +3
-09:17:29 [Soldier] peek 199 seen +3
-09:17:30 [Soldier] shot 199 kind 0
-09:17:30 [Soldier] peek 199 shot +7
-09:17:30 [Soldier] shot 199 kind 0
-09:17:30 [Soldier] peek 199 shot +9
-09:17:30 [Soldier] npc hit 199 side 0 -> 200 side 1 dmg 4.5 hits 1 dealt 0.0 hurt false health 20.0
-09:17:30 [Soldier] peek 199 back +10
-09:17:30 [Soldier] peek 199 home +12
-09:17:30 [Soldier] cost goalNs 902411/8359977 coverCells 0 peekLookDenied 0
-09:17:30 [Soldier] blocked 199 -> 200 19.1
-09:17:30 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
-09:17:31 [Soldier] cost goalNs 431926/2103144 coverCells 47 peekLookDenied 0
-09:17:31 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:17:31 [Soldier] peek 199 wait 26 +38
-09:17:31 [Soldier] peek 199 start side 1 type S n 1 slide true
-09:17:31 [Soldier] peek 199 out +4
-09:17:31 [Soldier] peek 199 at +4
-09:17:31 [Soldier] peek 199 seen +4
-09:17:32 [Soldier] shot 199 kind 0
-09:17:32 [Soldier] peek 199 shot +8
-09:17:32 [Soldier] shot 199 kind 0
-09:17:32 [Soldier] peek 199 shot +10
-09:17:32 [Soldier] peek 199 back +11
-09:17:32 [Soldier] peek 199 home +13
-09:17:32 [Soldier] cost goalNs 468251/2317246 coverCells 0 peekLookDenied 0
-09:17:32 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
-09:17:32 [Soldier] blocked 199 -> 200 19.0
-09:17:33 [Soldier] cost goalNs 229767/540190 coverCells 51 peekLookDenied 0
-09:17:33 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:17:33 [Soldier] peek 199 wait 32 +45
-09:17:33 [Soldier] peek 199 start side -1 type S n 1 slide true
-09:17:34 [Soldier] peek 199 out +3
-09:17:34 [Soldier] peek 199 at +3
-09:17:34 [Soldier] peek 199 seen +4
-09:17:34 [Soldier] shot 199 kind 0
-09:17:34 [Soldier] peek 199 shot +8
-09:17:34 [Soldier] shot 199 kind 0
-09:17:34 [Soldier] peek 199 shot +10
-09:17:34 [Soldier] cost goalNs 668403/5728486 coverCells 0 peekLookDenied 0
-09:17:34 [Soldier] shot 199 kind 0
-09:17:34 [Soldier] peek 199 shot +12
-09:17:34 [Soldier] npc hit 199 side 0 -> 200 side 1 dmg 13.5 hits 3 dealt 0.0 hurt false health 20.0
-09:17:34 [Soldier] peek 199 back +13
-09:17:34 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
-09:17:34 [Soldier] peek 199 home +15
-09:17:34 [Soldier] blocked 199 -> 200 19.0
-09:17:35 [Soldier] cost goalNs 450667/3672217 coverCells 391 peekLookDenied 0
-09:17:35 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:17:36 [Soldier] cost goalNs 285204/1110335 coverCells 680 peekLookDenied 0
-09:17:36 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:17:36 [Soldier] blocked 199 -> 200 19.1
-09:17:37 [Soldier] cost goalNs 598322/4061457 coverCells 680 peekLookDenied 0
-09:17:37 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:17:38 [Soldier] cost goalNs 177658/357672 coverCells 340 peekLookDenied 0
-09:17:38 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:17:38 [Soldier] blocked 199 -> 200 19.1
-09:17:39 [Soldier] cost goalNs 217820/1063492 coverCells 0 peekLookDenied 0
-09:17:39 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:17:39 [Soldier] peek 199 wait 101 +116
-09:17:39 [Soldier] peek 199 start side 1 type S n 1 slide true
-09:17:39 [Soldier] peek 199 out +4
-09:17:39 [Soldier] peek 199 at +4
-09:17:39 [Soldier] peek 199 seen +4
-09:17:40 [Soldier] shot 199 kind 0
-09:17:40 [Soldier] peek 199 shot +8
-09:17:40 [Soldier] shot 199 kind 0
-09:17:40 [Soldier] peek 199 shot +10
-09:17:40 [Soldier] peek 199 back +11
-09:17:40 [Soldier] peek 199 home +13
-09:17:40 [Soldier] cost goalNs 873732/8976216 coverCells 0 peekLookDenied 0
-09:17:40 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
-09:17:40 [Soldier] blocked 199 -> 200 19.1
-09:17:41 [Soldier] cost goalNs 199908/596621 coverCells 47 peekLookDenied 0
-09:17:41 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:17:41 [Soldier] peek 199 wait 27 +40
-09:17:41 [Soldier] peek 199 start side 1 type W n 2 slide true
-09:17:41 [Soldier] peek 199 out +4
-09:17:41 [Soldier] peek 199 seen +4
-09:17:42 [Soldier] cost goalNs 383508/2498978 coverCells 0 peekLookDenied 0
-09:17:42 [Soldier] peek 199 at +17
-09:17:42 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:17:42 [Soldier] shot 199 kind 0
-09:17:42 [Soldier] peek 199 shot +19
-09:17:42 [Soldier] shot 199 kind 0
-09:17:42 [Soldier] peek 199 shot +21
-09:17:42 [Soldier] shot 199 kind 0
-09:17:42 [Soldier] peek 199 shot +23
-09:17:42 [Soldier] peek 199 back +24
-09:17:43 [Soldier] cost goalNs 323026/1077791 coverCells 62 peekLookDenied 0
-09:17:43 [Soldier] peek 199 home +37
-09:17:43 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
-09:17:43 [Soldier] blocked 199 -> 200 19.0
-09:17:44 [Soldier] cost goalNs 719432/7009538 coverCells 113 peekLookDenied 0
-09:17:44 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:17:45 [Soldier] peek 199 wait 37 +74
-09:17:45 [Soldier] peek 199 start side -1 type S n 1 slide true
-09:17:45 [Soldier] cost goalNs 365601/2792111 coverCells 0 peekLookDenied 0
-09:17:45 [Soldier] peek 199 out +3
-09:17:45 [Soldier] peek 199 at +3
-09:17:45 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:17:45 [Soldier] peek 199 seen +4
-09:17:45 [Soldier] shot 199 kind 0
-09:17:45 [Soldier] peek 199 shot +8
-09:17:45 [Soldier] shot 199 kind 0
-09:17:45 [Soldier] peek 199 shot +10
-09:17:46 [Soldier] shot 199 kind 0
-09:17:46 [Soldier] peek 199 shot +12
-09:17:46 [Soldier] npc hit 199 side 0 -> 200 side 1 dmg 4.5 hits 1 dealt 0.0 hurt false health 20.0
-09:17:46 [Soldier] peek 199 back +13
-09:17:46 [Soldier] peek 199 home +15
-09:17:46 [Soldier] blocked 199 -> 200 19.0
-09:17:46 [Soldier] cost goalNs 1074375/11206609 coverCells 51 peekLookDenied 0
-09:17:46 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
-09:17:47 [Soldier] peek 199 wait 23 +38
-09:17:47 [Soldier] peek 199 start side 1 type S n 1 slide true
-09:17:47 [Soldier] cost goalNs 357913/2155729 coverCells 0 peekLookDenied 0
-09:17:47 [Soldier] peek 199 out +4
-09:17:47 [Soldier] peek 199 at +4
-09:17:47 [Soldier] peek 199 seen +4
-09:17:47 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:17:47 [Soldier] shot 199 kind 0
-09:17:47 [Soldier] peek 199 shot +8
-09:17:47 [Soldier] shot 199 kind 0
-09:17:47 [Soldier] peek 199 shot +10
-09:17:47 [Soldier] shot 199 kind 0
-09:17:47 [Soldier] peek 199 shot +12
-09:17:47 [Soldier] peek 199 back +13
-09:17:48 [Soldier] peek 199 home +15
-09:17:48 [Soldier] blocked 199 -> 200 19.1
-09:17:48 [Soldier] cost goalNs 315271/1292684 coverCells 47 peekLookDenied 0
-09:17:48 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
-09:17:49 [Soldier] peek 199 wait 24 +39
-09:17:49 [Soldier] peek 199 start side 1 type W n 2 slide true
-09:17:49 [Soldier] cost goalNs 172836/728357 coverCells 0 peekLookDenied 0
-09:17:49 [Soldier] peek 199 out +4
-09:17:49 [Soldier] peek 199 seen +5
-09:17:49 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:17:50 [Soldier] peek 199 at +17
-09:17:50 [Soldier] shot 199 kind 0
-09:17:50 [Soldier] peek 199 shot +19
-09:17:50 [Soldier] shot 199 kind 0
-09:17:50 [Soldier] peek 199 shot +21
-09:17:50 [Soldier] shot 199 kind 0
-09:17:50 [Soldier] peek 199 shot +23
-09:17:50 [Soldier] cost goalNs 288811/670285 coverCells 0 peekLookDenied 0
-09:17:50 [Soldier] npc hit 199 side 0 -> 200 side 1 dmg 4.5 hits 1 dealt 0.0 hurt false health 20.0
-09:17:50 [Soldier] peek 199 back +24
-09:17:50 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
-09:17:51 [Soldier] peek 199 home +37
-09:17:51 [Soldier] blocked 199 -> 200 19.1
-09:17:51 [Soldier] cost goalNs 237445/1904486 coverCells 171 peekLookDenied 0
-09:17:51 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:17:52 [Soldier] cost goalNs 122416/252567 coverCells 0 peekLookDenied 0
-09:17:52 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:17:52 [Soldier] peek 199 wait 36 +73
-09:17:52 [Soldier] peek 199 start side 1 type W n 3 slide true
-09:17:53 [Soldier] peek 199 out +4
-09:17:53 [Soldier] peek 199 seen +4
-09:17:53 [Soldier] cost goalNs 820624/7493795 coverCells 0 peekLookDenied 0
-09:17:53 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:17:53 [Soldier] peek 199 at +17
-09:17:53 [Soldier] shot 199 kind 0
-09:17:53 [Soldier] peek 199 shot +19
-09:17:53 [Soldier] shot 199 kind 0
-09:17:53 [Soldier] peek 199 shot +21
-09:17:54 [Soldier] peek 199 back +22
-09:17:54 [Soldier] cost goalNs 717036/8959257 coverCells 62 peekLookDenied 0
-09:17:54 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
-09:17:54 [Soldier] peek 199 home +35
-09:17:54 [Soldier] blocked 199 -> 200 19.0
-09:17:55 [Soldier] cost goalNs 186850/1153813 coverCells 453 peekLookDenied 0
-09:17:55 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:17:56 [Soldier] cost goalNs 131597/369012 coverCells 680 peekLookDenied 0
-09:17:56 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:17:56 [Soldier] blocked 199 -> 200 19.1
-09:17:57 [Soldier] cost goalNs 181948/690601 coverCells 680 peekLookDenied 0
-09:17:57 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:17:58 [Soldier] cost goalNs 96788/230688 coverCells 340 peekLookDenied 0
-09:17:58 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:17:58 [Soldier] blocked 199 -> 200 19.1
-09:17:59 [Soldier] cost goalNs 342902/4681954 coverCells 0 peekLookDenied 0
-09:17:59 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:18:00 [Soldier] peek 199 wait 107 +142
-09:18:00 [Soldier] peek 199 start side 1 type W n 4 slide true
-09:18:00 [Soldier] peek 199 out +4
-09:18:00 [Soldier] peek 199 seen +4
-09:18:00 [Soldier] cost goalNs 161782/504421 coverCells 0 peekLookDenied 0
-09:18:00 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:18:00 [Soldier] shot 199 kind 0
-09:18:00 [Soldier] peek 199 shot +19
-09:18:01 [Soldier] shot 199 kind 0
-09:18:01 [Soldier] peek 199 shot +21
-09:18:01 [Soldier] shot 199 kind 0
-09:18:01 [Soldier] peek 199 shot +23
-09:18:01 [Soldier] npc hit 199 side 0 -> 200 side 1 dmg 4.5 hits 1 dealt 0.0 hurt false health 20.0
-09:18:01 [Soldier] peek 199 back +24
-09:18:01 [Soldier] cost goalNs 544543/5276664 coverCells 0 peekLookDenied 0
-09:18:01 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
-09:18:01 [Soldier] peek 199 home +36
-09:18:01 [Soldier] blocked 199 -> 200 19.0
-09:18:02 [Soldier] cost goalNs 280043/1574738 coverCells 175 peekLookDenied 0
-09:18:02 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:18:03 [Soldier] cost goalNs 136810/293632 coverCells 0 peekLookDenied 0
-09:18:03 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:18:03 [Soldier] peek 199 wait 42 +78
-09:18:03 [Soldier] peek 199 start side -1 type S n 1 slide true
-09:18:04 [Soldier] peek 199 out +3
-09:18:04 [Soldier] peek 199 at +3
-09:18:04 [Soldier] peek 199 seen +4
-09:18:04 [Soldier] shot 199 kind 0
-09:18:04 [Soldier] peek 199 shot +8
-09:18:04 [Soldier] shot 199 kind 0
-09:18:04 [Soldier] peek 199 shot +10
-09:18:04 [Soldier] cost goalNs 357718/3860131 coverCells 0 peekLookDenied 0
-09:18:04 [Soldier] peek 199 back +11
-09:18:04 [Soldier] peek 199 home +13
-09:18:04 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
-09:18:04 [Soldier] blocked 199 -> 200 19.0
-09:18:05 [Soldier] cost goalNs 155615/513899 coverCells 51 peekLookDenied 0
-09:18:05 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:18:05 [Soldier] peek 199 wait 26 +39
-09:18:05 [Soldier] peek 199 start side 1 type W n 1 slide true
-09:18:06 [Soldier] peek 199 out +4
-09:18:06 [Soldier] peek 199 seen +4
-09:18:06 [Soldier] cost goalNs 234011/1408857 coverCells 0 peekLookDenied 0
-09:18:06 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:18:06 [Soldier] shot 199 kind 0
-09:18:06 [Soldier] peek 199 shot +19
-09:18:06 [Soldier] shot 199 kind 0
-09:18:06 [Soldier] peek 199 shot +21
-09:18:06 [Soldier] peek 199 back +22
-09:18:07 [Soldier] cost goalNs 180282/654042 coverCells 62 peekLookDenied 0
-09:18:07 [Soldier] peek 199 home +34
-09:18:07 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
-09:18:07 [Soldier] blocked 199 -> 200 19.1
-09:18:08 [Soldier] cost goalNs 180767/721203 coverCells 109 peekLookDenied 0
-09:18:08 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:18:09 [Soldier] cost goalNs 160096/452256 coverCells 0 peekLookDenied 0
-09:18:09 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:18:09 [Soldier] peek 199 wait 41 +75
-09:18:09 [Soldier] peek 199 start side -1 type S n 1 slide true
-09:18:09 [Soldier] peek 199 out +3
-09:18:09 [Soldier] peek 199 at +3
-09:18:09 [Soldier] peek 199 seen +3
-09:18:09 [Soldier] shot 199 kind 0
-09:18:09 [Soldier] peek 199 shot +7
-09:18:10 [Soldier] shot 199 kind 0
-09:18:10 [Soldier] peek 199 shot +9
-09:18:10 [Soldier] peek 199 back +10
-09:18:10 [Soldier] peek 199 home +12
-09:18:10 [Soldier] blocked 199 -> 200 19.1
-09:18:10 [Soldier] cost goalNs 658958/5811559 coverCells 47 peekLookDenied 0
-09:18:10 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
-09:18:11 [Soldier] cost goalNs 172020/448278 coverCells 0 peekLookDenied 0
-09:18:11 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:18:12 [Soldier] peek 199 wait 39 +51
-09:18:12 [Soldier] peek 199 start side 1 type S n 1 slide true
-09:18:12 [Soldier] peek 199 seen +3
-09:18:12 [Soldier] peek 199 out +4
-09:18:12 [Soldier] peek 199 at +4
-09:18:12 [Soldier] cost goalNs 181804/484333 coverCells 0 peekLookDenied 0
-09:18:12 [Soldier] shot 199 kind 0
-09:18:12 [Soldier] peek 199 shot +7
-09:18:12 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
-09:18:12 [Soldier] shot 199 kind 0
-09:18:12 [Soldier] peek 199 shot +9
-09:18:12 [Soldier] shot 199 kind 0
-09:18:12 [Soldier] peek 199 shot +11
-09:18:12 [Soldier] peek 199 back +12
-09:18:12 [Soldier] peek 199 home +14
-09:18:12 [Soldier] blocked 199 -> 200 19.1
-09:18:13 [Soldier] cost goalNs 364863/2432286 coverCells 47 peekLookDenied 0
-09:18:13 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
-09:18:14 [Soldier] cost goalNs 268393/2720224 coverCells 0 peekLookDenied 0
-09:18:14 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:18:14 [Soldier] peek 199 wait 39 +53
-09:18:14 [Soldier] peek 199 start side 1 type S n 2 slide true
-09:18:14 [Soldier] peek 199 seen +3
-09:18:15 [Soldier] peek 199 out +4
-09:18:15 [Soldier] peek 199 at +4
-09:18:15 [Soldier] shot 199 kind 0
-09:18:15 [Soldier] peek 199 shot +7
-09:18:15 [Soldier] shot 199 kind 0
-09:18:15 [Soldier] peek 199 shot +9
-09:18:15 [Soldier] shot 199 kind 0
-09:18:15 [Soldier] peek 199 shot +11
-09:18:15 [Soldier] peek 199 back +12
-09:18:15 [Soldier] cost goalNs 751080/7803336 coverCells 0 peekLookDenied 0
-09:18:15 [Soldier] peek 199 home +14
-09:18:15 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
-09:18:15 [Soldier] blocked 199 -> 200 19.1
-09:18:16 [Soldier] cost goalNs 182710/710531 coverCells 47 peekLookDenied 0
-09:18:16 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:18:17 [Soldier] cost goalNs 289990/1975939 coverCells 0 peekLookDenied 0
-09:18:17 [Soldier] peek 199 wait 40 +54
-09:18:17 [Soldier] peek 199 start side 1 type S n 3 slide true
-09:18:17 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:18:17 [Soldier] peek 199 out +4
-09:18:17 [Soldier] peek 199 at +4
-09:18:17 [Soldier] peek 199 seen +4
-09:18:17 [Soldier] shot 199 kind 0
-09:18:17 [Soldier] peek 199 shot +8
-09:18:18 [Soldier] shot 199 kind 0
-09:18:18 [Soldier] peek 199 shot +10
-09:18:18 [Soldier] npc hit 199 side 0 -> 200 side 1 dmg 4.5 hits 1 dealt 0.0 hurt false health 20.0
-09:18:18 [Soldier] peek 199 back +11
-09:18:18 [Soldier] peek 199 home +13
-09:18:18 [Soldier] blocked 199 -> 200 19.0
-09:18:18 [Soldier] cost goalNs 330825/1170389 coverCells 51 peekLookDenied 0
-09:18:18 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
-09:18:19 [Soldier] cost goalNs 130803/260969 coverCells 680 peekLookDenied 0
-09:18:19 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:18:20 [Soldier] blocked 199 -> 200 19.0
-09:18:20 [Soldier] cost goalNs 144529/497782 coverCells 680 peekLookDenied 0
-09:18:20 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:18:21 [Soldier] cost goalNs 149243/267838 coverCells 680 peekLookDenied 0
-09:18:21 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:18:22 [Soldier] blocked 199 -> 200 19.1
-09:18:22 [Soldier] cost goalNs 173875/485798 coverCells 0 peekLookDenied 0
-09:18:22 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:18:23 [Soldier] peek 199 wait 102 +115
-09:18:23 [Soldier] peek 199 start side 1 type S n 4 slide true
-09:18:23 [Soldier] peek 199 seen +3
-09:18:23 [Soldier] cost goalNs 1352831/20696771 coverCells 0 peekLookDenied 0
-09:18:23 [Soldier] peek 199 out +4
-09:18:23 [Soldier] peek 199 at +4
-09:18:23 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:18:23 [Soldier] shot 199 kind 0
-09:18:23 [Soldier] peek 199 shot +7
-09:18:23 [Soldier] shot 199 kind 0
-09:18:23 [Soldier] peek 199 shot +9
-09:18:23 [Soldier] npc hit 199 side 0 -> 200 side 1 dmg 9.0 hits 2 dealt 0.0 hurt false health 20.0
-09:18:23 [Soldier] peek 199 back +10
-09:18:23 [Soldier] peek 199 home +12
-09:18:24 [Soldier] cost goalNs 286603/1437115 coverCells 47 peekLookDenied 0
-09:18:24 [Soldier] blocked 199 -> 200 19.1
-09:18:24 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
-09:18:25 [Soldier] cost goalNs 189536/1073825 coverCells 0 peekLookDenied 0
-09:18:25 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:18:25 [Soldier] peek 199 wait 40 +52
-09:18:25 [Soldier] peek 199 start side 1 type S n 5 slide true
-09:18:26 [Soldier] peek 199 seen +3
-09:18:26 [Soldier] peek 199 out +4
-09:18:26 [Soldier] peek 199 at +4
-09:18:26 [Soldier] shot 199 kind 0
-09:18:26 [Soldier] peek 199 shot +7
-09:18:26 [Soldier] shot 199 kind 0
-09:18:26 [Soldier] peek 199 shot +9
-09:18:26 [Soldier] shot 199 kind 0
-09:18:26 [Soldier] peek 199 shot +11
-09:18:26 [Soldier] cost goalNs 246980/909214 coverCells 0 peekLookDenied 0
-09:18:26 [Soldier] npc hit 199 side 0 -> 200 side 1 dmg 4.5 hits 1 dealt 0.0 hurt false health 20.0
-09:18:26 [Soldier] peek 199 back +12
-09:18:26 [Soldier] peek 199 home +14
-09:18:26 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
-09:18:26 [Soldier] blocked 199 -> 200 19.0
-09:18:27 [Soldier] cost goalNs 204651/978835 coverCells 51 peekLookDenied 0
-09:18:27 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:18:28 [Soldier] peek 199 wait 33 +47
-09:18:28 [Soldier] peek 199 start side 1 type S n 6 slide true
-09:18:28 [Soldier] peek 199 out +4
-09:18:28 [Soldier] peek 199 at +4
-09:18:28 [Soldier] peek 199 seen +4
-09:18:28 [Soldier] cost goalNs 254840/1523260 coverCells 0 peekLookDenied 0
-09:18:28 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:18:28 [Soldier] shot 199 kind 0
-09:18:28 [Soldier] peek 199 shot +8
-09:18:28 [Soldier] shot 199 kind 0
-09:18:28 [Soldier] peek 199 shot +10
-09:18:28 [Soldier] peek 199 back +11
-09:18:28 [Soldier] peek 199 home +13
-09:18:28 [Soldier] blocked 199 -> 200 19.0
-09:18:29 [Soldier] cost goalNs 241123/824165 coverCells 51 peekLookDenied 0
-09:18:29 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
-09:18:30 [Soldier] peek 199 wait 31 +44
-09:18:30 [Soldier] peek 199 start side 1 type S n 7 slide true
-09:18:30 [Soldier] cost goalNs 117063/278489 coverCells 0 peekLookDenied 0
-09:18:30 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:18:30 [Soldier] peek 199 out +4
-09:18:30 [Soldier] peek 199 at +4
-09:18:30 [Soldier] peek 199 seen +4
-09:18:30 [Soldier] shot 199 kind 0
-09:18:30 [Soldier] peek 199 shot +8
-09:18:30 [Soldier] shot 199 kind 0
-09:18:30 [Soldier] peek 199 shot +10
-09:18:30 [Soldier] peek 199 back +11
-09:18:31 [Soldier] peek 199 home +13
-09:18:31 [Soldier] blocked 199 -> 200 19.0
-09:18:31 [Soldier] cost goalNs 269530/1062152 coverCells 51 peekLookDenied 0
-09:18:31 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
-09:18:32 [Soldier] cost goalNs 110103/202033 coverCells 0 peekLookDenied 0
-09:18:32 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:18:32 [Soldier] peek 199 wait 31 +44
-09:18:32 [Soldier] peek 199 start side 1 type S n 8 slide true
-09:18:32 [Soldier] peek 199 seen +3
-09:18:32 [Soldier] peek 199 out +4
-09:18:32 [Soldier] peek 199 at +4
-09:18:32 [Soldier] shot 199 kind 0
-09:18:32 [Soldier] peek 199 shot +7
-09:18:33 [Soldier] shot 199 kind 0
-09:18:33 [Soldier] peek 199 shot +9
-09:18:33 [Soldier] shot 199 kind 0
-09:18:33 [Soldier] peek 199 shot +11
-09:18:33 [Soldier] npc hit 199 side 0 -> 200 side 1 dmg 4.5 hits 1 dealt 0.0 hurt false health 20.0
-09:18:33 [Soldier] peek 199 back +12
-09:18:33 [Soldier] peek 199 home +14
-09:18:33 [Soldier] blocked 199 -> 200 19.1
-09:18:33 [Soldier] cost goalNs 466927/3451603 coverCells 0 peekLookDenied 0
-09:18:33 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
-09:18:34 [Soldier] cost goalNs 157159/480529 coverCells 47 peekLookDenied 0
-09:18:34 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:18:35 [Soldier] peek 199 wait 38 +52
-09:18:35 [Soldier] peek 199 start side 1 type S n 9 slide true
-09:18:35 [Soldier] peek 199 seen +3
-09:18:35 [Soldier] peek 199 out +4
-09:18:35 [Soldier] peek 199 at +4
-09:18:35 [Soldier] cost goalNs 200681/1203084 coverCells 0 peekLookDenied 0
-09:18:35 [Soldier] shot 199 kind 0
-09:18:35 [Soldier] peek 199 shot +7
-09:18:35 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
-09:18:35 [Soldier] shot 199 kind 0
-09:18:35 [Soldier] peek 199 shot +9
-09:18:35 [Soldier] shot 199 kind 0
-09:18:35 [Soldier] peek 199 shot +11
-09:18:35 [Soldier] peek 199 back +12
-09:18:35 [Soldier] peek 199 home +14
-09:18:36 [Soldier] blocked 199 -> 200 19.1
-09:18:36 [Soldier] cost goalNs 1422811/22196383 coverCells 47 peekLookDenied 0
-09:18:36 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
-09:18:37 [Soldier] cost goalNs 197338/1633770 coverCells 0 peekLookDenied 0
-09:18:37 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:18:37 [Soldier] peek 199 wait 37 +51
-09:18:37 [Soldier] peek 199 start side 1 type S n 10 slide true
-09:18:37 [Soldier] peek 199 out +4
-09:18:37 [Soldier] peek 199 at +4
-09:18:37 [Soldier] peek 199 seen +4
-09:18:38 [Soldier] shot 199 kind 0
-09:18:38 [Soldier] peek 199 shot +8
-09:18:38 [Soldier] shot 199 kind 0
-09:18:38 [Soldier] peek 199 shot +10
-09:18:38 [Soldier] npc hit 199 side 0 -> 200 side 1 dmg 9.0 hits 2 dealt 0.0 hurt false health 20.0
-09:18:38 [Soldier] peek 199 back +11
-09:18:38 [Soldier] peek 199 home +13
-09:18:38 [Soldier] cost goalNs 542519/7027288 coverCells 0 peekLookDenied 0
-09:18:38 [Soldier] blocked 199 -> 200 19.0
-09:18:38 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
-09:18:39 [Soldier] cost goalNs 188076/1140362 coverCells 561 peekLookDenied 0
-09:18:39 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:18:40 [Soldier] cost goalNs 112895/226885 coverCells 680 peekLookDenied 0
-09:18:40 [Soldier] blocked 199 -> 200 19.0
-09:18:40 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:18:41 [Soldier] cost goalNs 120248/342949 coverCells 680 peekLookDenied 0
-09:18:41 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:18:42 [Soldier] cost goalNs 137481/584529 coverCells 170 peekLookDenied 0
-09:18:42 [Soldier] blocked 199 -> 200 19.1
-09:18:42 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:18:43 [Soldier] cost goalNs 132514/462211 coverCells 0 peekLookDenied 0
-09:18:43 [Soldier] peek 199 wait 103 +116
-09:18:43 [Soldier] peek 199 start side 1 type S n 11 slide true
-09:18:43 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:18:43 [Soldier] peek 199 seen +3
-09:18:43 [Soldier] peek 199 out +4
-09:18:43 [Soldier] peek 199 at +4
-09:18:43 [Soldier] shot 199 kind 0
-09:18:43 [Soldier] peek 199 shot +7
-09:18:44 [Soldier] shot 199 kind 0
-09:18:44 [Soldier] peek 199 shot +9
-09:18:44 [Soldier] shot 199 kind 0
-09:18:44 [Soldier] peek 199 shot +11
-09:18:44 [Soldier] npc hit 199 side 0 -> 200 side 1 dmg 4.5 hits 1 dealt 0.0 hurt false health 20.0
-09:18:44 [Soldier] peek 199 back +12
-09:18:44 [Soldier] peek 199 home +14
-09:18:44 [Soldier] cost goalNs 431401/2772101 coverCells 47 peekLookDenied 0
-09:18:44 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
-09:18:44 [Soldier] blocked 199 -> 200 19.1
-09:18:45 [Soldier] cost goalNs 283848/3165252 coverCells 0 peekLookDenied 0
-09:18:45 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:18:46 [Soldier] peek 199 wait 37 +51
-09:18:46 [Soldier] peek 199 start side 1 type S n 12 slide true
-09:18:46 [Soldier] peek 199 seen +3
-09:18:46 [Soldier] peek 199 out +4
-09:18:46 [Soldier] peek 199 at +4
-09:18:46 [Soldier] cost goalNs 183294/637669 coverCells 0 peekLookDenied 0
-09:18:46 [Soldier] shot 199 kind 0
-09:18:46 [Soldier] peek 199 shot +7
-09:18:46 [Soldier] shot 199 kind 0
-09:18:46 [Soldier] peek 199 shot +9
-09:18:46 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
-09:18:46 [Soldier] npc hit 199 side 0 -> 200 side 1 dmg 4.5 hits 1 dealt 0.0 hurt false health 20.0
-09:18:46 [Soldier] peek 199 back +10
-09:18:46 [Soldier] peek 199 home +12
-09:18:46 [Soldier] blocked 199 -> 200 19.0
-09:18:47 [Soldier] cost goalNs 254432/1331864 coverCells 51 peekLookDenied 0
-09:18:47 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:18:48 [Soldier] peek 199 wait 32 +44
-09:18:48 [Soldier] peek 199 start side 1 type S n 13 slide true
-09:18:48 [Soldier] cost goalNs 106861/385152 coverCells 0 peekLookDenied 0
-09:18:48 [Soldier] peek 199 out +4
-09:18:48 [Soldier] peek 199 at +4
-09:18:48 [Soldier] peek 199 seen +4
-09:18:48 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:18:48 [Soldier] shot 199 kind 0
-09:18:48 [Soldier] peek 199 shot +8
-09:18:48 [Soldier] shot 199 kind 0
-09:18:48 [Soldier] peek 199 shot +10
-09:18:48 [Soldier] shot 199 kind 0
-09:18:48 [Soldier] peek 199 shot +12
-09:18:48 [Soldier] peek 199 back +13
-09:18:49 [Soldier] peek 199 home +15
-09:18:49 [Soldier] blocked 199 -> 200 19.0
-09:18:49 [Soldier] cost goalNs 229933/559259 coverCells 51 peekLookDenied 0
-09:18:49 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
-09:18:50 [Soldier] cost goalNs 121289/376858 coverCells 0 peekLookDenied 0
-09:18:50 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:18:50 [Soldier] peek 199 wait 36 +51
-09:18:50 [Soldier] peek 199 start side 1 type S n 14 slide true
-09:18:51 [Soldier] peek 199 out +4
-09:18:51 [Soldier] peek 199 at +4
-09:18:51 [Soldier] peek 199 seen +4
-09:18:51 [Soldier] shot 199 kind 0
-09:18:51 [Soldier] peek 199 shot +8
-09:18:51 [Soldier] shot 199 kind 0
-09:18:51 [Soldier] peek 199 shot +10
-09:18:51 [Soldier] cost goalNs 247016/1367905 coverCells 0 peekLookDenied 0
-09:18:51 [Soldier] shot 199 kind 0
-09:18:51 [Soldier] peek 199 shot +12
-09:18:51 [Soldier] peek 199 back +13
-09:18:51 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
-09:18:51 [Soldier] peek 199 home +15
-09:18:51 [Soldier] blocked 199 -> -1 19.1
-09:18:52 [Soldier] cost goalNs 199507/1328175 coverCells 0 peekLookDenied 0
-09:18:52 [Soldier] rays peak/tick 3 (budget 48), soldiers 1
-09:18:53 [Soldier] peek 199 wait 36 +51
-09:18:53 [Soldier] peek 199 start side 1 type S n 15 slide true
-09:18:53 [Soldier] cost goalNs 112557/216959 coverCells 0 peekLookDenied 0
-09:18:53 [Soldier] peek 199 seen +3
-09:18:53 [Soldier] rays peak/tick 3 (budget 48), soldiers 1
-09:18:53 [Soldier] peek 199 out +4
-09:18:53 [Soldier] peek 199 at +4
-09:18:53 [Soldier] shot 199 kind 0
-09:18:53 [Soldier] peek 199 shot +7
-09:18:53 [Soldier] shot 199 kind 0
-09:18:53 [Soldier] peek 199 shot +9
-09:18:53 [Soldier] peek 199 back +10
-09:18:54 [Soldier] peek 199 home +12
-09:18:54 [Soldier] blocked 199 -> -1 19.1
-09:18:54 [Soldier] cost goalNs 258084/781536 coverCells 0 peekLookDenied 0
-09:18:54 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:18:55 [Soldier] cost goalNs 110166/311188 coverCells 0 peekLookDenied 0
-09:18:55 [Soldier] peek 199 wait 31 +43
-09:18:55 [Soldier] peek 199 start side 1 type S n 16 slide true
-09:18:55 [Soldier] rays peak/tick 3 (budget 48), soldiers 1
-09:18:55 [Soldier] peek 199 seen +3
-09:18:55 [Soldier] peek 199 out +4
-09:18:55 [Soldier] peek 199 at +4
-09:18:55 [Soldier] shot 199 kind 0
-09:18:55 [Soldier] peek 199 shot +7
-09:18:55 [Soldier] shot 199 kind 0
-09:18:56 [Soldier] peek 199 shot +9
-09:18:56 [Soldier] peek 199 back +10
-09:18:56 [Soldier] peek 199 home +12
-09:18:56 [Soldier] blocked 199 -> -1 19.7
-09:18:56 [Soldier] cost goalNs 1020291/11024726 coverCells 0 peekLookDenied 0
-09:18:56 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:18:57 [Soldier] cost goalNs 100244/181946 coverCells 0 peekLookDenied 0
-09:18:57 [Soldier] rays peak/tick 3 (budget 48), soldiers 1
-09:18:58 [Soldier] peek 199 wait 39 +51
-09:18:58 [Soldier] peek 199 start side 1 type S n 17 slide true
-09:18:58 [Soldier] peek 199 seen +3
-09:18:58 [Soldier] peek 199 out +4
-09:18:58 [Soldier] peek 199 at +4
-09:18:58 [Soldier] cost goalNs 147128/391959 coverCells 0 peekLookDenied 0
-09:18:58 [Soldier] shot 199 kind 0
-09:18:58 [Soldier] peek 199 shot +7
-09:18:58 [Soldier] shot 199 kind 0
-09:18:58 [Soldier] peek 199 shot +9
-09:18:58 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:18:58 [Soldier] shot 199 kind 0
-09:18:58 [Soldier] peek 199 shot +11
-09:18:58 [Soldier] peek 199 back +12
-09:18:58 [Soldier] peek 199 home +14
-09:18:58 [Soldier] blocked 199 -> -1 20.7
-09:18:59 [Soldier] cost goalNs 212920/872612 coverCells 170 peekLookDenied 0
-09:18:59 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:19:00 [Soldier] cost goalNs 132638/297828 coverCells 680 peekLookDenied 0
-09:19:00 [Soldier] rays peak/tick 3 (budget 48), soldiers 1
-09:19:00 [Soldier] blocked 199 -> -1 21.1
-09:19:01 [Soldier] cost goalNs 142966/520746 coverCells 680 peekLookDenied 0
-09:19:01 [Soldier] rays peak/tick 3 (budget 48), soldiers 1
-09:19:02 [Soldier] cost goalNs 130183/373938 coverCells 510 peekLookDenied 0
-09:19:02 [Soldier] rays peak/tick 3 (budget 48), soldiers 1
-09:19:02 [Soldier] blocked 199 -> -1 21.1
-09:19:03 [Soldier] cost goalNs 107693/463836 coverCells 0 peekLookDenied 0
-09:19:03 [Soldier] rays peak/tick 3 (budget 48), soldiers 1
-09:19:04 [Soldier] peek 199 wait 106 +120
-09:19:04 [Soldier] peek 199 start side 1 type S n 18 slide true
-09:19:04 [Soldier] peek 199 seen +3
-09:19:04 [Soldier] peek 199 out +4
-09:19:04 [Soldier] peek 199 at +4
-09:19:04 [Soldier] cost goalNs 200940/1481099 coverCells 0 peekLookDenied 0
-09:19:04 [Soldier] shot 199 kind 0
-09:19:04 [Soldier] peek 199 shot +7
-09:19:04 [Soldier] shot 199 kind 0
-09:19:04 [Soldier] peek 199 shot +9
-09:19:04 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:19:04 [Soldier] peek 199 back +10
-09:19:04 [Soldier] peek 199 home +12
-09:19:05 [Soldier] blocked 199 -> -1 22.1
-09:19:05 [Soldier] cost goalNs 266812/1893700 coverCells 0 peekLookDenied 0
-09:19:05 [Soldier] rays peak/tick 3 (budget 48), soldiers 1
-09:19:06 [Soldier] peek 199 wait 32 +44
-09:19:06 [Soldier] peek 199 start side 1 type S n 19 slide true
-09:19:06 [Soldier] cost goalNs 197265/1033177 coverCells 0 peekLookDenied 0
-09:19:06 [Soldier] peek 199 seen +3
-09:19:06 [Soldier] peek 199 out +4
-09:19:06 [Soldier] peek 199 at +4
-09:19:06 [Soldier] rays peak/tick 3 (budget 48), soldiers 1
-09:19:06 [Soldier] shot 199 kind 0
-09:19:06 [Soldier] peek 199 shot +7
-09:19:06 [Soldier] shot 199 kind 0
-09:19:06 [Soldier] peek 199 shot +9
-09:19:06 [Soldier] shot 199 kind 0
-09:19:06 [Soldier] peek 199 shot +11
-09:19:06 [Soldier] peek 199 back +12
-09:19:06 [Soldier] peek 199 home +14
-09:19:07 [Soldier] blocked 199 -> -1 22.1
-09:19:07 [Soldier] cost goalNs 2535305/39453741 coverCells 0 peekLookDenied 0
-09:19:07 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:19:08 [Soldier] cost goalNs 137552/361019 coverCells 0 peekLookDenied 0
-09:19:08 [Soldier] rays peak/tick 3 (budget 48), soldiers 1
-09:19:08 [Soldier] peek 199 wait 32 +46
-09:19:08 [Soldier] peek 199 start side 1 type S n 20 slide true
-09:19:08 [Soldier] peek 199 seen +3
-09:19:08 [Soldier] peek 199 out +4
-09:19:08 [Soldier] peek 199 at +4
-09:19:08 [Soldier] shot 199 kind 0
-09:19:08 [Soldier] peek 199 shot +7
-09:19:09 [Soldier] shot 199 kind 0
-09:19:09 [Soldier] peek 199 shot +9
-09:19:09 [Soldier] shot 199 kind 0
-09:19:09 [Soldier] peek 199 shot +11
-09:19:09 [Soldier] peek 199 back +12
-09:19:09 [Soldier] peek 199 home +14
-09:19:09 [Soldier] blocked 199 -> -1 22.1
-09:19:09 [Soldier] cost goalNs 571719/4111120 coverCells 0 peekLookDenied 0
-09:19:09 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:19:10 [Soldier] cost goalNs 121646/418111 coverCells 0 peekLookDenied 0
-09:19:10 [Soldier] rays peak/tick 3 (budget 48), soldiers 1
-09:19:11 [Soldier] peek 199 wait 35 +49
-09:19:11 [Soldier] peek 199 start side 1 type S n 21 slide true
-09:19:11 [Soldier] peek 199 seen +3
-09:19:11 [Soldier] peek 199 out +4
-09:19:11 [Soldier] peek 199 at +4
-09:19:11 [Soldier] shot 199 kind 0
-09:19:11 [Soldier] peek 199 shot +7
-09:19:11 [Soldier] cost goalNs 172135/650603 coverCells 0 peekLookDenied 0
-09:19:11 [Soldier] shot 199 kind 0
-09:19:11 [Soldier] peek 199 shot +9
-09:19:11 [Soldier] peek 199 back +10
-09:19:11 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:19:11 [Soldier] peek 199 home +12
-09:19:11 [Soldier] blocked 199 -> -1 22.1
-09:19:12 [Soldier] cost goalNs 323384/1780680 coverCells 0 peekLookDenied 0
-09:19:12 [Soldier] rays peak/tick 3 (budget 48), soldiers 1
-09:19:13 [Soldier] cost goalNs 114201/212521 coverCells 0 peekLookDenied 0
-09:19:13 [Soldier] peek 199 wait 37 +49
-09:19:13 [Soldier] peek 199 start side 1 type S n 22 slide true
-09:19:13 [Soldier] rays peak/tick 3 (budget 48), soldiers 1
-09:19:13 [Soldier] peek 199 seen +3
-09:19:13 [Soldier] peek 199 out +4
-09:19:13 [Soldier] peek 199 at +4
-09:19:13 [Soldier] shot 199 kind 0
-09:19:13 [Soldier] peek 199 shot +7
-09:19:13 [Soldier] shot 199 kind 0
-09:19:13 [Soldier] peek 199 shot +9
-09:19:14 [Soldier] shot 199 kind 0
-09:19:14 [Soldier] peek 199 shot +11
-09:19:14 [Soldier] peek 199 back +12
-09:19:14 [Soldier] peek 199 home +14
-09:19:14 [Soldier] blocked 199 -> -1 22.1
-09:19:14 [Soldier] cost goalNs 416310/3644547 coverCells 0 peekLookDenied 0
-09:19:14 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:19:15 [Soldier] cost goalNs 121354/262465 coverCells 0 peekLookDenied 0
-09:19:15 [Soldier] rays peak/tick 3 (budget 48), soldiers 1
-09:19:16 [Soldier] peek 199 wait 37 +51
-09:19:16 [Soldier] peek 199 start side 1 type S n 23 slide true
-09:19:16 [Soldier] peek 199 seen +3
-09:19:16 [Soldier] peek 199 out +4
-09:19:16 [Soldier] peek 199 at +4
-09:19:16 [Soldier] shot 199 kind 0
-09:19:16 [Soldier] peek 199 shot +7
-09:19:16 [Soldier] cost goalNs 262027/2232801 coverCells 0 peekLookDenied 0
-09:19:16 [Soldier] shot 199 kind 0
-09:19:16 [Soldier] peek 199 shot +9
-09:19:16 [Soldier] peek 199 back +10
-09:19:16 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:19:16 [Soldier] peek 199 home +12
-09:19:16 [Soldier] blocked 199 -> -1 22.1
-09:19:17 [Soldier] cost goalNs 182851/576414 coverCells 0 peekLookDenied 0
-09:19:17 [Soldier] rays peak/tick 3 (budget 48), soldiers 1
-09:19:18 [Soldier] cost goalNs 90823/160924 coverCells 0 peekLookDenied 0
-09:19:18 [Soldier] peek 199 wait 38 +50
-09:19:18 [Soldier] peek 199 start side 1 type S n 24 slide true
-09:19:18 [Soldier] rays peak/tick 3 (budget 48), soldiers 1
-09:19:18 [Soldier] peek 199 seen +3
-09:19:18 [Soldier] peek 199 out +4
-09:19:18 [Soldier] peek 199 at +4
-09:19:18 [Soldier] shot 199 kind 0
-09:19:18 [Soldier] peek 199 shot +7
-09:19:19 [Soldier] shot 199 kind 0
-09:19:19 [Soldier] peek 199 shot +9
-09:19:19 [Soldier] shot 199 kind 0
-09:19:19 [Soldier] peek 199 shot +11
-09:19:19 [Soldier] peek 199 back +12
-09:19:19 [Soldier] peek 199 home +14
-09:19:19 [Soldier] blocked 199 -> -1 22.9
-09:19:19 [Soldier] cost goalNs 408397/2984784 coverCells 0 peekLookDenied 0
-09:19:19 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
-09:19:20 [Soldier] cost goalNs 101287/302061 coverCells 680 peekLookDenied 0
-09:19:20 [Soldier] rays peak/tick 3 (budget 48), soldiers 1
-09:19:21 [Soldier] blocked 199 -> -1 23.1
-09:19:21 [Soldier] cost goalNs 272464/3531711 coverCells 680 peekLookDenied 0
+10:38:46 [Soldier] rays peak/tick 0 (budget 48), soldiers 0
+10:38:47 [Soldier] rays peak/tick 0 (budget 48), soldiers 0
+10:38:48 [Soldier] rays peak/tick 0 (budget 48), soldiers 0
+10:38:49 [Soldier] rays peak/tick 0 (budget 48), soldiers 0
+10:38:50 [Soldier] rays peak/tick 0 (budget 48), soldiers 0
+10:38:51 [Soldier] rays peak/tick 0 (budget 48), soldiers 0
+10:38:52 [Soldier] rays peak/tick 0 (budget 48), soldiers 0
+10:38:53 [Soldier] rays peak/tick 0 (budget 48), soldiers 0
+10:38:54 [Soldier] rays peak/tick 0 (budget 48), soldiers 0
+10:38:55 [Soldier] rays peak/tick 0 (budget 48), soldiers 0
+10:38:56 [Soldier] rays peak/tick 0 (budget 48), soldiers 0
+10:38:58 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:38:58 [Soldier] cost goalNs 1932857/29139393 coverCells 248 peekLookDenied 0
+10:38:58 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:38:59 [Soldier] blocked 178 -> 179 19.0
+10:38:59 [Soldier] cost goalNs 2104196/20661760 coverCells 122 peekLookDenied 0
+10:38:59 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:39:00 [Soldier] cost goalNs 187228/332437 coverCells 0 peekLookDenied 0
+10:39:00 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:39:01 [Soldier] blocked 178 -> 179 19.0
+10:39:01 [Soldier] cost goalNs 519546/4821268 coverCells 0 peekLookDenied 0
+10:39:01 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:39:02 [Soldier] cost goalNs 277654/950620 coverCells 0 peekLookDenied 0
+10:39:02 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:39:03 [Soldier] peek 178 start side 1 type W n 1 slide true
+10:39:03 [Soldier] peek 178 out +4
+10:39:03 [Soldier] peek 178 seen +4
+10:39:03 [Soldier] cost goalNs 389484/2032086 coverCells 0 peekLookDenied 0
+10:39:03 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:39:03 [Soldier] slide 178 stop dist 0.045
+10:39:03 [Soldier] shot 178 kind 0
+10:39:04 [Soldier] peek 178 shot +19
+10:39:04 [Soldier] shot 178 kind 0
+10:39:04 [Soldier] peek 178 shot +21
+10:39:04 [Soldier] shot 178 kind 0
+10:39:04 [Soldier] peek 178 shot +23
+10:39:04 [Soldier] npc hit 178 side 0 -> 179 side 1 dmg 9.0 hits 2 dealt 0.0 hurt false health 20.0
+10:39:04 [Soldier] peek 178 back +24
+10:39:04 [Soldier] cost goalNs 983598/7115422 coverCells 62 peekLookDenied 0
+10:39:04 [Soldier] peek 178 home +36
+10:39:04 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
+10:39:04 [Soldier] slide 178 stop dist 0.0
+10:39:05 [Soldier] blocked 178 -> 179 19.1
+10:39:05 [Soldier] cost goalNs 203379/513341 coverCells 109 peekLookDenied 0
+10:39:05 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:39:06 [Soldier] peek 178 wait 35 +71
+10:39:06 [Soldier] peek 178 start side -1 type S n 1 slide true
+10:39:06 [Soldier] cost goalNs 298490/1730104 coverCells 0 peekLookDenied 0
+10:39:06 [Soldier] peek 178 out +3
+10:39:06 [Soldier] peek 178 at +3
+10:39:06 [Soldier] peek 178 seen +3
+10:39:06 [Soldier] slide 178 stop dist 0.0
+10:39:06 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:39:06 [Soldier] shot 178 kind 0
+10:39:06 [Soldier] peek 178 shot +7
+10:39:07 [Soldier] shot 178 kind 0
+10:39:07 [Soldier] peek 178 shot +9
+10:39:07 [Soldier] npc hit 178 side 0 -> 179 side 1 dmg 9.0 hits 2 dealt 0.0 hurt false health 20.0
+10:39:07 [Soldier] peek 178 back +10
+10:39:07 [Soldier] peek 178 home +12
+10:39:07 [Soldier] slide 178 stop dist 0.0
+10:39:07 [Soldier] blocked 178 -> 179 19.1
+10:39:07 [Soldier] cost goalNs 964257/5822002 coverCells 47 peekLookDenied 0
+10:39:07 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
+10:39:08 [Soldier] peek 178 wait 26 +38
+10:39:08 [Soldier] peek 178 start side 1 type S n 1 slide true
+10:39:08 [Soldier] peek 178 out +4
+10:39:08 [Soldier] peek 178 at +4
+10:39:08 [Soldier] peek 178 seen +4
+10:39:08 [Soldier] cost goalNs 1122616/7550695 coverCells 0 peekLookDenied 0
+10:39:08 [Soldier] slide 178 stop dist 0.0
+10:39:08 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:39:08 [Soldier] shot 178 kind 0
+10:39:08 [Soldier] peek 178 shot +8
+10:39:09 [Soldier] shot 178 kind 0
+10:39:09 [Soldier] peek 178 shot +10
+10:39:09 [Soldier] peek 178 back +11
+10:39:09 [Soldier] peek 178 home +13
+10:39:09 [Soldier] slide 178 stop dist 0.0
+10:39:09 [Soldier] blocked 178 -> 179 19.0
+10:39:09 [Soldier] cost goalNs 504485/3102601 coverCells 51 peekLookDenied 0
+10:39:09 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
+10:39:10 [Soldier] cost goalNs 335176/2894421 coverCells 0 peekLookDenied 0
+10:39:10 [Soldier] peek 178 wait 34 +47
+10:39:10 [Soldier] peek 178 start side -1 type S n 1 slide true
+10:39:10 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:39:11 [Soldier] peek 178 out +3
+10:39:11 [Soldier] peek 178 at +3
+10:39:11 [Soldier] peek 178 seen +4
+10:39:11 [Soldier] slide 178 stop dist 0.0
+10:39:11 [Soldier] shot 178 kind 0
+10:39:11 [Soldier] peek 178 shot +8
+10:39:11 [Soldier] shot 178 kind 0
+10:39:11 [Soldier] peek 178 shot +10
+10:39:11 [Soldier] shot 178 kind 0
+10:39:11 [Soldier] peek 178 shot +12
+10:39:11 [Soldier] npc hit 178 side 0 -> 179 side 1 dmg 4.5 hits 1 dealt 0.0 hurt false health 20.0
+10:39:11 [Soldier] peek 178 back +13
+10:39:11 [Soldier] peek 178 home +15
+10:39:11 [Soldier] slide 178 stop dist 0.0
+10:39:11 [Soldier] blocked 178 -> 179 19.0
+10:39:11 [Soldier] cost goalNs 858733/5415898 coverCells 0 peekLookDenied 0
+10:39:11 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
+10:39:12 [Soldier] cost goalNs 403908/4312838 coverCells 51 peekLookDenied 0
+10:39:12 [Soldier] peek 178 wait 25 +40
+10:39:12 [Soldier] peek 178 start side 1 type S n 1 slide true
+10:39:12 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:39:13 [Soldier] peek 178 out +4
+10:39:13 [Soldier] peek 178 at +4
+10:39:13 [Soldier] peek 178 seen +4
+10:39:13 [Soldier] slide 178 stop dist 0.0
+10:39:13 [Soldier] shot 178 kind 0
+10:39:13 [Soldier] peek 178 shot +8
+10:39:13 [Soldier] shot 178 kind 0
+10:39:13 [Soldier] peek 178 shot +10
+10:39:13 [Soldier] shot 178 kind 0
+10:39:13 [Soldier] peek 178 shot +12
+10:39:13 [Soldier] peek 178 back +13
+10:39:13 [Soldier] peek 178 home +15
+10:39:13 [Soldier] slide 178 stop dist 0.0
+10:39:13 [Soldier] blocked 178 -> 179 19.1
+10:39:13 [Soldier] cost goalNs 932387/7304876 coverCells 0 peekLookDenied 0
+10:39:13 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
+10:39:14 [Soldier] cost goalNs 281849/1168011 coverCells 47 peekLookDenied 0
+10:39:14 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:39:14 [Soldier] peek 178 wait 28 +43
+10:39:14 [Soldier] peek 178 start side -1 type S n 1 slide true
+10:39:15 [Soldier] peek 178 out +3
+10:39:15 [Soldier] peek 178 at +3
+10:39:15 [Soldier] peek 178 seen +3
+10:39:15 [Soldier] slide 178 stop dist 0.0
+10:39:15 [Soldier] shot 178 kind 0
+10:39:15 [Soldier] peek 178 shot +7
+10:39:15 [Soldier] shot 178 kind 0
+10:39:15 [Soldier] peek 178 shot +9
+10:39:15 [Soldier] shot 178 kind 0
+10:39:15 [Soldier] peek 178 shot +11
+10:39:15 [Soldier] npc hit 178 side 0 -> 179 side 1 dmg 9.0 hits 2 dealt 0.0 hurt false health 20.0
+10:39:15 [Soldier] peek 178 back +12
+10:39:15 [Soldier] peek 178 home +14
+10:39:15 [Soldier] cost goalNs 539832/2403773 coverCells 0 peekLookDenied 0
+10:39:15 [Soldier] slide 178 stop dist 0.0
+10:39:15 [Soldier] blocked 178 -> 179 19.1
+10:39:15 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
+10:39:16 [Soldier] cost goalNs 365977/2909454 coverCells 557 peekLookDenied 0
+10:39:16 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:39:17 [Soldier] cost goalNs 206575/697615 coverCells 680 peekLookDenied 0
+10:39:17 [Soldier] blocked 178 -> 179 19.0
+10:39:17 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:39:18 [Soldier] cost goalNs 387660/3409761 coverCells 680 peekLookDenied 0
+10:39:18 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:39:19 [Soldier] cost goalNs 540409/7016580 coverCells 170 peekLookDenied 0
+10:39:19 [Soldier] blocked 178 -> 179 19.0
+10:39:19 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:39:20 [Soldier] cost goalNs 368170/2874642 coverCells 0 peekLookDenied 0
+10:39:20 [Soldier] peek 178 wait 102 +116
+10:39:20 [Soldier] peek 178 start side 1 type W n 1 slide true
+10:39:20 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:39:20 [Soldier] peek 178 out +4
+10:39:20 [Soldier] peek 178 seen +4
+10:39:21 [Soldier] peek 178 at +17
+10:39:21 [Soldier] cost goalNs 365783/2515194 coverCells 0 peekLookDenied 0
+10:39:21 [Soldier] shot 178 kind 0
+10:39:21 [Soldier] peek 178 shot +19
+10:39:21 [Soldier] slide 178 stop dist 0.0
+10:39:21 [Soldier] shot 178 kind 0
+10:39:21 [Soldier] peek 178 shot +21
+10:39:21 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
+10:39:21 [Soldier] shot 178 kind 0
+10:39:21 [Soldier] peek 178 shot +23
+10:39:22 [Soldier] npc hit 178 side 0 -> 179 side 1 dmg 4.5 hits 1 dealt 0.0 hurt false health 20.0
+10:39:22 [Soldier] peek 178 back +24
+10:39:22 [Soldier] peek 178 home +37
+10:39:22 [Soldier] cost goalNs 872530/9235135 coverCells 124 peekLookDenied 0
+10:39:22 [Soldier] blocked 178 -> 179 19.1
+10:39:22 [Soldier] slide 178 stop dist 0.0
+10:39:22 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
+10:39:23 [Soldier] cost goalNs 342930/2330011 coverCells 47 peekLookDenied 0
+10:39:23 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:39:24 [Soldier] peek 178 wait 32 +69
+10:39:24 [Soldier] peek 178 start side 1 type W n 2 slide true
+10:39:24 [Soldier] peek 178 out +4
+10:39:24 [Soldier] peek 178 seen +5
+10:39:24 [Soldier] cost goalNs 226004/468641 coverCells 0 peekLookDenied 0
+10:39:24 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:39:25 [Soldier] peek 178 at +17
+10:39:25 [Soldier] shot 178 kind 0
+10:39:25 [Soldier] peek 178 shot +19
+10:39:25 [Soldier] slide 178 stop dist 0.0
+10:39:25 [Soldier] shot 178 kind 0
+10:39:25 [Soldier] peek 178 shot +21
+10:39:25 [Soldier] shot 178 kind 0
+10:39:25 [Soldier] peek 178 shot +23
+10:39:25 [Soldier] npc hit 178 side 0 -> 179 side 1 dmg 4.5 hits 1 dealt 0.0 hurt false health 20.0
+10:39:25 [Soldier] peek 178 back +24
+10:39:25 [Soldier] cost goalNs 339771/918885 coverCells 0 peekLookDenied 0
+10:39:25 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
+10:39:26 [Soldier] peek 178 home +37
+10:39:26 [Soldier] blocked 178 -> 179 19.1
+10:39:26 [Soldier] slide 178 stop dist 0.0
+10:39:26 [Soldier] cost goalNs 667040/5370242 coverCells 171 peekLookDenied 0
+10:39:26 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:39:27 [Soldier] cost goalNs 1768990/31373089 coverCells 0 peekLookDenied 0
+10:39:27 [Soldier] peek 178 wait 35 +72
+10:39:27 [Soldier] peek 178 start side -1 type S n 1 slide true
+10:39:27 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:39:27 [Soldier] peek 178 out +3
+10:39:27 [Soldier] peek 178 at +3
+10:39:28 [Soldier] peek 178 seen +4
+10:39:28 [Soldier] slide 178 stop dist 0.0
+10:39:28 [Soldier] shot 178 kind 0
+10:39:28 [Soldier] peek 178 shot +8
+10:39:28 [Soldier] shot 178 kind 0
+10:39:28 [Soldier] peek 178 shot +10
+10:39:28 [Soldier] npc hit 178 side 0 -> 179 side 1 dmg 4.5 hits 1 dealt 0.0 hurt false health 20.0
+10:39:28 [Soldier] peek 178 back +11
+10:39:28 [Soldier] peek 178 home +13
+10:39:28 [Soldier] slide 178 stop dist 0.0
+10:39:28 [Soldier] blocked 178 -> 179 19.0
+10:39:28 [Soldier] cost goalNs 858123/7198716 coverCells 51 peekLookDenied 0
+10:39:28 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
+10:39:29 [Soldier] cost goalNs 189821/843392 coverCells 0 peekLookDenied 0
+10:39:29 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:39:30 [Soldier] peek 178 wait 39 +52
+10:39:30 [Soldier] peek 178 start side 1 type S n 1 slide true
+10:39:30 [Soldier] peek 178 out +4
+10:39:30 [Soldier] peek 178 at +4
+10:39:30 [Soldier] peek 178 seen +4
+10:39:30 [Soldier] cost goalNs 516223/4313661 coverCells 0 peekLookDenied 0
+10:39:30 [Soldier] slide 178 stop dist 0.0
+10:39:30 [Soldier] shot 178 kind 0
+10:39:30 [Soldier] peek 178 shot +8
+10:39:30 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
+10:39:30 [Soldier] shot 178 kind 0
+10:39:30 [Soldier] peek 178 shot +10
+10:39:31 [Soldier] shot 178 kind 0
+10:39:31 [Soldier] peek 178 shot +12
+10:39:31 [Soldier] npc hit 178 side 0 -> 179 side 1 dmg 13.5 hits 3 dealt 0.0 hurt false health 20.0
+10:39:31 [Soldier] peek 178 back +13
+10:39:31 [Soldier] peek 178 home +15
+10:39:31 [Soldier] slide 178 stop dist 0.0
+10:39:31 [Soldier] blocked 178 -> 179 19.0
+10:39:31 [Soldier] cost goalNs 485123/1819743 coverCells 51 peekLookDenied 0
+10:39:31 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
+10:39:32 [Soldier] peek 178 wait 25 +40
+10:39:32 [Soldier] peek 178 start side -1 type S n 1 slide true
+10:39:32 [Soldier] peek 178 out +3
+10:39:32 [Soldier] peek 178 at +3
+10:39:32 [Soldier] peek 178 seen +4
+10:39:32 [Soldier] cost goalNs 200572/562759 coverCells 0 peekLookDenied 0
+10:39:32 [Soldier] slide 178 stop dist 0.0
+10:39:32 [Soldier] shot 178 kind 0
+10:39:32 [Soldier] peek 178 shot +8
+10:39:32 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
+10:39:32 [Soldier] shot 178 kind 0
+10:39:32 [Soldier] peek 178 shot +10
+10:39:33 [Soldier] shot 178 kind 0
+10:39:33 [Soldier] peek 178 shot +12
+10:39:33 [Soldier] npc hit 178 side 0 -> 179 side 1 dmg 9.0 hits 2 dealt 0.0 hurt false health 20.0
+10:39:33 [Soldier] peek 178 back +13
+10:39:33 [Soldier] peek 178 home +15
+10:39:33 [Soldier] slide 178 stop dist 0.0
+10:39:33 [Soldier] blocked 178 -> 179 19.1
+10:39:33 [Soldier] cost goalNs 404418/3083674 coverCells 47 peekLookDenied 0
+10:39:33 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
+10:39:34 [Soldier] cost goalNs 141134/330171 coverCells 0 peekLookDenied 0
+10:39:34 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:39:35 [Soldier] peek 178 wait 36 +51
+10:39:35 [Soldier] peek 178 start side 1 type S n 1 slide true
+10:39:35 [Soldier] peek 178 out +4
+10:39:35 [Soldier] peek 178 at +4
+10:39:35 [Soldier] peek 178 seen +4
+10:39:35 [Soldier] slide 178 stop dist 0.0
+10:39:35 [Soldier] shot 178 kind 0
+10:39:35 [Soldier] peek 178 shot +8
+10:39:35 [Soldier] shot 178 kind 0
+10:39:35 [Soldier] peek 178 shot +10
+10:39:35 [Soldier] npc hit 178 side 0 -> 179 side 1 dmg 9.0 hits 2 dealt 0.0 hurt false health 20.0
+10:39:35 [Soldier] peek 178 back +11
+10:39:35 [Soldier] peek 178 home +13
+10:39:35 [Soldier] cost goalNs 236933/787199 coverCells 0 peekLookDenied 0
+10:39:35 [Soldier] slide 178 stop dist 0.0
+10:39:35 [Soldier] blocked 178 -> 179 19.1
+10:39:35 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
+10:39:36 [Soldier] cost goalNs 828485/10807415 coverCells 557 peekLookDenied 0
+10:39:36 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:39:37 [Soldier] cost goalNs 133593/328135 coverCells 680 peekLookDenied 0
+10:39:37 [Soldier] blocked 178 -> 179 19.0
+10:39:37 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:39:38 [Soldier] cost goalNs 315442/3641421 coverCells 680 peekLookDenied 0
+10:39:38 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:39:39 [Soldier] cost goalNs 121896/254184 coverCells 170 peekLookDenied 0
+10:39:39 [Soldier] blocked 178 -> 179 19.0
+10:39:39 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:39:40 [Soldier] peek 178 wait 90 +103
+10:39:40 [Soldier] peek 178 start side -1 type S n 1 slide true
+10:39:40 [Soldier] peek 178 out +3
+10:39:40 [Soldier] peek 178 at +3
+10:39:40 [Soldier] peek 178 seen +4
+10:39:40 [Soldier] slide 178 stop dist 0.0
+10:39:40 [Soldier] shot 178 kind 0
+10:39:40 [Soldier] peek 178 shot +8
+10:39:40 [Soldier] shot 178 kind 0
+10:39:40 [Soldier] peek 178 shot +10
+10:39:40 [Soldier] peek 178 back +11
+10:39:40 [Soldier] cost goalNs 270919/987682 coverCells 0 peekLookDenied 0
+10:39:40 [Soldier] peek 178 home +13
+10:39:40 [Soldier] slide 178 stop dist 0.0
+10:39:40 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
+10:39:41 [Soldier] cost goalNs 483173/3647531 coverCells 51 peekLookDenied 0
+10:39:41 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:39:41 [Soldier] blocked 178 -> 179 19.0
+10:39:42 [Soldier] peek 178 wait 27 +40
+10:39:42 [Soldier] peek 178 start side 1 type W n 1 slide true
+10:39:42 [Soldier] peek 178 out +4
+10:39:42 [Soldier] peek 178 seen +4
+10:39:42 [Soldier] cost goalNs 662209/9808779 coverCells 0 peekLookDenied 0
+10:39:42 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:39:43 [Soldier] slide 178 stop dist 0.045
+10:39:43 [Soldier] shot 178 kind 0
+10:39:43 [Soldier] peek 178 shot +19
+10:39:43 [Soldier] shot 178 kind 0
+10:39:43 [Soldier] peek 178 shot +21
+10:39:43 [Soldier] npc hit 178 side 0 -> 179 side 1 dmg 4.5 hits 1 dealt 0.0 hurt false health 20.0
+10:39:43 [Soldier] peek 178 back +22
+10:39:43 [Soldier] cost goalNs 669138/9509015 coverCells 62 peekLookDenied 0
+10:39:43 [Soldier] peek 178 home +34
+10:39:43 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
+10:39:43 [Soldier] slide 178 stop dist 0.0
+10:39:44 [Soldier] blocked 178 -> 179 19.1
+10:39:44 [Soldier] cost goalNs 323313/4226515 coverCells 109 peekLookDenied 0
+10:39:44 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:39:45 [Soldier] cost goalNs 106452/264042 coverCells 0 peekLookDenied 0
+10:39:45 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:39:45 [Soldier] peek 178 wait 41 +75
+10:39:45 [Soldier] peek 178 start side -1 type S n 1 slide true
+10:39:46 [Soldier] peek 178 out +3
+10:39:46 [Soldier] peek 178 at +3
+10:39:46 [Soldier] peek 178 seen +3
+10:39:46 [Soldier] slide 178 stop dist 0.0
+10:39:46 [Soldier] shot 178 kind 0
+10:39:46 [Soldier] peek 178 shot +7
+10:39:46 [Soldier] shot 178 kind 0
+10:39:46 [Soldier] peek 178 shot +9
+10:39:46 [Soldier] npc hit 178 side 0 -> 179 side 1 dmg 4.5 hits 1 dealt 0.0 hurt false health 20.0
+10:39:46 [Soldier] peek 178 back +10
+10:39:46 [Soldier] peek 178 home +12
+10:39:46 [Soldier] slide 178 stop dist 0.0
+10:39:46 [Soldier] blocked 178 -> 179 19.1
+10:39:46 [Soldier] cost goalNs 294961/820970 coverCells 47 peekLookDenied 0
+10:39:46 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
+10:39:47 [Soldier] cost goalNs 138332/469348 coverCells 0 peekLookDenied 0
+10:39:47 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:39:48 [Soldier] peek 178 wait 35 +47
+10:39:48 [Soldier] peek 178 start side 1 type S n 1 slide true
+10:39:48 [Soldier] peek 178 out +4
+10:39:48 [Soldier] peek 178 at +4
+10:39:48 [Soldier] peek 178 seen +4
+10:39:48 [Soldier] slide 178 stop dist 0.0
+10:39:48 [Soldier] shot 178 kind 0
+10:39:48 [Soldier] peek 178 shot +8
+10:39:48 [Soldier] cost goalNs 488156/4217083 coverCells 0 peekLookDenied 0
+10:39:48 [Soldier] shot 178 kind 0
+10:39:48 [Soldier] peek 178 shot +10
+10:39:48 [Soldier] peek 178 back +11
+10:39:48 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
+10:39:48 [Soldier] peek 178 home +13
+10:39:48 [Soldier] slide 178 stop dist 0.0
+10:39:48 [Soldier] blocked 178 -> 179 19.0
+10:39:49 [Soldier] cost goalNs 639641/8427451 coverCells 51 peekLookDenied 0
+10:39:49 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:39:50 [Soldier] peek 178 wait 34 +47
+10:39:50 [Soldier] peek 178 start side -1 type S n 1 slide true
+10:39:50 [Soldier] cost goalNs 471389/4315216 coverCells 0 peekLookDenied 0
+10:39:50 [Soldier] peek 178 out +3
+10:39:50 [Soldier] peek 178 at +3
+10:39:50 [Soldier] peek 178 seen +4
+10:39:50 [Soldier] slide 178 stop dist 0.0
+10:39:50 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:39:51 [Soldier] shot 178 kind 0
+10:39:51 [Soldier] peek 178 shot +8
+10:39:51 [Soldier] shot 178 kind 0
+10:39:51 [Soldier] peek 178 shot +10
+10:39:51 [Soldier] peek 178 back +11
+10:39:51 [Soldier] peek 178 home +13
+10:39:51 [Soldier] slide 178 stop dist 0.0
+10:39:51 [Soldier] blocked 178 -> 179 19.0
+10:39:51 [Soldier] cost goalNs 6114393/115785098 coverCells 51 peekLookDenied 0
+10:39:51 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
+10:39:52 [Soldier] cost goalNs 114305/231460 coverCells 0 peekLookDenied 0
+10:39:52 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:39:53 [Soldier] peek 178 wait 41 +54
+10:39:53 [Soldier] peek 178 start side 1 type S n 1 slide true
+10:39:53 [Soldier] peek 178 out +4
+10:39:53 [Soldier] peek 178 at +4
+10:39:53 [Soldier] peek 178 seen +4
+10:39:53 [Soldier] slide 178 stop dist 0.0
+10:39:53 [Soldier] shot 178 kind 0
+10:39:53 [Soldier] peek 178 shot +8
+10:39:53 [Soldier] cost goalNs 165362/430280 coverCells 0 peekLookDenied 0
+10:39:53 [Soldier] shot 178 kind 0
+10:39:53 [Soldier] peek 178 shot +10
+10:39:53 [Soldier] npc hit 178 side 0 -> 179 side 1 dmg 4.5 hits 1 dealt 0.0 hurt false health 20.0
+10:39:53 [Soldier] peek 178 back +11
+10:39:53 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
+10:39:53 [Soldier] peek 178 home +13
+10:39:53 [Soldier] slide 178 stop dist 0.0
+10:39:54 [Soldier] blocked 178 -> 179 19.1
+10:39:54 [Soldier] cost goalNs 329423/2606897 coverCells 47 peekLookDenied 0
+10:39:54 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:39:55 [Soldier] peek 178 wait 28 +41
+10:39:55 [Soldier] peek 178 start side -1 type S n 1 slide true
+10:39:55 [Soldier] peek 178 out +3
+10:39:55 [Soldier] peek 178 at +3
+10:39:55 [Soldier] peek 178 seen +3
+10:39:55 [Soldier] slide 178 stop dist 0.0
+10:39:55 [Soldier] shot 178 kind 0
+10:39:55 [Soldier] peek 178 shot +7
+10:39:55 [Soldier] cost goalNs 681999/8232424 coverCells 0 peekLookDenied 0
+10:39:55 [Soldier] shot 178 kind 0
+10:39:55 [Soldier] peek 178 shot +9
+10:39:55 [Soldier] peek 178 back +10
+10:39:55 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
+10:39:55 [Soldier] peek 178 home +12
+10:39:55 [Soldier] slide 178 stop dist 0.0
+10:39:56 [Soldier] blocked 178 -> 179 19.1
+10:39:56 [Soldier] cost goalNs 287509/2942562 coverCells 47 peekLookDenied 0
+10:39:56 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:39:57 [Soldier] peek 178 wait 26 +38
+10:39:57 [Soldier] peek 178 start side 1 type W n 1 slide true
+10:39:57 [Soldier] peek 178 out +4
+10:39:57 [Soldier] peek 178 seen +5
+10:39:57 [Soldier] cost goalNs 158404/496182 coverCells 0 peekLookDenied 0
+10:39:57 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:39:58 [Soldier] peek 178 at +17
+10:39:58 [Soldier] shot 178 kind 0
+10:39:58 [Soldier] peek 178 shot +19
+10:39:58 [Soldier] slide 178 stop dist 0.0
+10:39:58 [Soldier] shot 178 kind 0
+10:39:58 [Soldier] peek 178 shot +21
+10:39:58 [Soldier] npc hit 178 side 0 -> 179 side 1 dmg 4.5 hits 1 dealt 0.0 hurt false health 20.0
+10:39:58 [Soldier] peek 178 back +22
+10:39:58 [Soldier] cost goalNs 282529/2456956 coverCells 62 peekLookDenied 0
+10:39:58 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
+10:39:59 [Soldier] peek 178 home +35
+10:39:59 [Soldier] blocked 178 -> 179 19.0
+10:39:59 [Soldier] slide 178 stop dist 0.0
+10:39:59 [Soldier] cost goalNs 116279/598963 coverCells 453 peekLookDenied 0
+10:39:59 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:40:00 [Soldier] cost goalNs 160557/1020282 coverCells 680 peekLookDenied 0
+10:40:00 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:40:01 [Soldier] blocked 178 -> 179 19.1
+10:40:01 [Soldier] cost goalNs 189890/1821569 coverCells 680 peekLookDenied 0
+10:40:01 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:40:02 [Soldier] cost goalNs 108986/332391 coverCells 340 peekLookDenied 0
+10:40:02 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:40:03 [Soldier] blocked 178 -> 179 19.0
+10:40:03 [Soldier] cost goalNs 163710/806889 coverCells 0 peekLookDenied 0
+10:40:03 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:40:04 [Soldier] peek 178 wait 106 +141
+10:40:04 [Soldier] peek 178 start side 1 type S n 2 slide true
+10:40:04 [Soldier] peek 178 out +4
+10:40:04 [Soldier] peek 178 at +4
+10:40:04 [Soldier] peek 178 seen +4
+10:40:04 [Soldier] slide 178 stop dist 0.0
+10:40:04 [Soldier] shot 178 kind 0
+10:40:04 [Soldier] peek 178 shot +8
+10:40:04 [Soldier] cost goalNs 420071/3561200 coverCells 0 peekLookDenied 0
+10:40:04 [Soldier] shot 178 kind 0
+10:40:04 [Soldier] peek 178 shot +10
+10:40:04 [Soldier] npc hit 178 side 0 -> 179 side 1 dmg 4.5 hits 1 dealt 0.0 hurt false health 20.0
+10:40:04 [Soldier] peek 178 back +11
+10:40:04 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
+10:40:04 [Soldier] peek 178 home +13
+10:40:04 [Soldier] slide 178 stop dist 0.0
+10:40:05 [Soldier] blocked 178 -> 179 19.0
+10:40:05 [Soldier] cost goalNs 326946/2283309 coverCells 51 peekLookDenied 0
+10:40:05 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:40:06 [Soldier] peek 178 wait 32 +45
+10:40:06 [Soldier] peek 178 start side 1 type S n 3 slide true
+10:40:06 [Soldier] cost goalNs 525800/6737732 coverCells 0 peekLookDenied 0
+10:40:06 [Soldier] peek 178 out +4
+10:40:06 [Soldier] peek 178 at +4
+10:40:06 [Soldier] peek 178 seen +4
+10:40:06 [Soldier] slide 178 stop dist 0.0
+10:40:06 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:40:06 [Soldier] shot 178 kind 0
+10:40:06 [Soldier] peek 178 shot +8
+10:40:07 [Soldier] shot 178 kind 0
+10:40:07 [Soldier] peek 178 shot +10
+10:40:07 [Soldier] npc hit 178 side 0 -> 179 side 1 dmg 9.0 hits 2 dealt 0.0 hurt false health 20.0
+10:40:07 [Soldier] peek 178 back +11
+10:40:07 [Soldier] peek 178 home +13
+10:40:07 [Soldier] slide 178 stop dist 0.0
+10:40:07 [Soldier] blocked 178 -> 179 19.0
+10:40:07 [Soldier] cost goalNs 411515/2500162 coverCells 51 peekLookDenied 0
+10:40:07 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
+10:40:08 [Soldier] cost goalNs 107914/307978 coverCells 0 peekLookDenied 0
+10:40:08 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:40:09 [Soldier] peek 178 wait 37 +50
+10:40:09 [Soldier] peek 178 start side 1 type S n 4 slide true
+10:40:09 [Soldier] peek 178 seen +3
+10:40:09 [Soldier] peek 178 out +4
+10:40:09 [Soldier] peek 178 at +4
+10:40:09 [Soldier] slide 178 stop dist 0.0
+10:40:09 [Soldier] shot 178 kind 0
+10:40:09 [Soldier] peek 178 shot +7
+10:40:09 [Soldier] shot 178 kind 0
+10:40:09 [Soldier] peek 178 shot +9
+10:40:09 [Soldier] npc hit 178 side 0 -> 179 side 1 dmg 4.5 hits 1 dealt 0.0 hurt false health 20.0
+10:40:09 [Soldier] peek 178 back +10
+10:40:09 [Soldier] peek 178 home +12
+10:40:09 [Soldier] cost goalNs 224012/602600 coverCells 0 peekLookDenied 0
+10:40:09 [Soldier] slide 178 stop dist 0.0
+10:40:09 [Soldier] blocked 178 -> 179 19.1
+10:40:09 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
+10:40:10 [Soldier] cost goalNs 120033/390876 coverCells 47 peekLookDenied 0
+10:40:10 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:40:11 [Soldier] peek 178 wait 40 +52
+10:40:11 [Soldier] peek 178 start side 1 type S n 5 slide true
+10:40:11 [Soldier] cost goalNs 112975/349707 coverCells 0 peekLookDenied 0
+10:40:11 [Soldier] peek 178 seen +3
+10:40:11 [Soldier] peek 178 out +4
+10:40:11 [Soldier] peek 178 at +4
+10:40:11 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:40:11 [Soldier] slide 178 stop dist 0.0
+10:40:12 [Soldier] shot 178 kind 0
+10:40:12 [Soldier] peek 178 shot +7
+10:40:12 [Soldier] shot 178 kind 0
+10:40:12 [Soldier] peek 178 shot +9
+10:40:12 [Soldier] shot 178 kind 0
+10:40:12 [Soldier] peek 178 shot +11
+10:40:12 [Soldier] npc hit 178 side 0 -> 179 side 1 dmg 13.5 hits 3 dealt 0.0 hurt false health 20.0
+10:40:12 [Soldier] peek 178 back +12
+10:40:12 [Soldier] peek 178 home +14
+10:40:12 [Soldier] slide 178 stop dist 0.0
+10:40:12 [Soldier] blocked 178 -> 179 19.1
+10:40:12 [Soldier] cost goalNs 282483/602941 coverCells 47 peekLookDenied 0
+10:40:12 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
+10:40:13 [Soldier] cost goalNs 97550/204137 coverCells 0 peekLookDenied 0
+10:40:13 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:40:14 [Soldier] peek 178 wait 38 +52
+10:40:14 [Soldier] peek 178 start side 1 type S n 6 slide true
+10:40:14 [Soldier] peek 178 out +4
+10:40:14 [Soldier] peek 178 at +4
+10:40:14 [Soldier] peek 178 seen +4
+10:40:14 [Soldier] slide 178 stop dist 0.0
+10:40:14 [Soldier] shot 178 kind 0
+10:40:14 [Soldier] peek 178 shot +8
+10:40:14 [Soldier] cost goalNs 265219/2603632 coverCells 0 peekLookDenied 0
+10:40:14 [Soldier] shot 178 kind 0
+10:40:14 [Soldier] peek 178 shot +10
+10:40:14 [Soldier] shot 178 kind 0
+10:40:14 [Soldier] peek 178 shot +12
+10:40:14 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
+10:40:14 [Soldier] npc hit 178 side 0 -> 179 side 1 dmg 4.5 hits 1 dealt 0.0 hurt false health 20.0
+10:40:14 [Soldier] peek 178 back +13
+10:40:14 [Soldier] peek 178 home +15
+10:40:15 [Soldier] slide 178 stop dist 0.0
+10:40:15 [Soldier] blocked 178 -> 179 19.0
+10:40:15 [Soldier] cost goalNs 189908/921252 coverCells 51 peekLookDenied 0
+10:40:15 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:40:16 [Soldier] cost goalNs 117278/534988 coverCells 0 peekLookDenied 0
+10:40:16 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:40:16 [Soldier] peek 178 wait 39 +54
+10:40:16 [Soldier] peek 178 start side 1 type S n 7 slide true
+10:40:17 [Soldier] peek 178 out +4
+10:40:17 [Soldier] peek 178 at +4
+10:40:17 [Soldier] peek 178 seen +4
+10:40:17 [Soldier] slide 178 stop dist 0.0
+10:40:17 [Soldier] shot 178 kind 0
+10:40:17 [Soldier] peek 178 shot +8
+10:40:17 [Soldier] shot 178 kind 0
+10:40:17 [Soldier] peek 178 shot +10
+10:40:17 [Soldier] shot 178 kind 0
+10:40:17 [Soldier] peek 178 shot +12
+10:40:17 [Soldier] npc hit 178 side 0 -> 179 side 1 dmg 9.0 hits 2 dealt 0.0 hurt false health 20.0
+10:40:17 [Soldier] peek 178 back +13
+10:40:17 [Soldier] peek 178 home +15
+10:40:17 [Soldier] cost goalNs 262594/912000 coverCells 0 peekLookDenied 0
+10:40:17 [Soldier] slide 178 stop dist 0.0
+10:40:17 [Soldier] blocked 178 -> 179 19.1
+10:40:17 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
+10:40:18 [Soldier] cost goalNs 103099/353445 coverCells 47 peekLookDenied 0
+10:40:18 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:40:19 [Soldier] peek 178 wait 37 +52
+10:40:19 [Soldier] peek 178 start side 1 type S n 8 slide true
+10:40:19 [Soldier] peek 178 seen +3
+10:40:19 [Soldier] cost goalNs 130336/615891 coverCells 0 peekLookDenied 0
+10:40:19 [Soldier] peek 178 out +4
+10:40:19 [Soldier] peek 178 at +4
+10:40:19 [Soldier] slide 178 stop dist 0.0
+10:40:19 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:40:19 [Soldier] shot 178 kind 0
+10:40:19 [Soldier] peek 178 shot +7
+10:40:19 [Soldier] shot 178 kind 0
+10:40:19 [Soldier] peek 178 shot +9
+10:40:20 [Soldier] shot 178 kind 0
+10:40:20 [Soldier] peek 178 shot +11
+10:40:20 [Soldier] npc hit 178 side 0 -> 179 side 1 dmg 4.5 hits 1 dealt 0.0 hurt false health 20.0
+10:40:20 [Soldier] peek 178 back +12
+10:40:20 [Soldier] peek 178 home +14
+10:40:20 [Soldier] slide 178 stop dist 0.0
+10:40:20 [Soldier] blocked 178 -> 179 19.1
+10:40:20 [Soldier] cost goalNs 229234/631142 coverCells 217 peekLookDenied 0
+10:40:20 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
+10:40:21 [Soldier] cost goalNs 100258/442667 coverCells 680 peekLookDenied 0
+10:40:21 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:40:22 [Soldier] blocked 178 -> 179 19.1
+10:40:22 [Soldier] cost goalNs 178021/1934175 coverCells 680 peekLookDenied 0
+10:40:22 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:40:23 [Soldier] cost goalNs 194445/955213 coverCells 510 peekLookDenied 0
+10:40:23 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:40:24 [Soldier] blocked 178 -> 179 19.0
+10:40:24 [Soldier] cost goalNs 128233/411692 coverCells 0 peekLookDenied 0
+10:40:24 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:40:25 [Soldier] peek 178 wait 104 +118
+10:40:25 [Soldier] peek 178 start side 1 type S n 9 slide true
+10:40:25 [Soldier] peek 178 out +4
+10:40:25 [Soldier] peek 178 at +4
+10:40:25 [Soldier] peek 178 seen +4
+10:40:25 [Soldier] cost goalNs 313832/2064974 coverCells 0 peekLookDenied 0
+10:40:25 [Soldier] slide 178 stop dist 0.0
+10:40:25 [Soldier] shot 178 kind 0
+10:40:25 [Soldier] peek 178 shot +8
+10:40:25 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
+10:40:25 [Soldier] shot 178 kind 0
+10:40:25 [Soldier] peek 178 shot +10
+10:40:25 [Soldier] npc hit 178 side 0 -> 179 side 1 dmg 9.0 hits 2 dealt 0.0 hurt false health 20.0
+10:40:25 [Soldier] peek 178 back +11
+10:40:26 [Soldier] peek 178 home +13
+10:40:26 [Soldier] slide 178 stop dist 0.0
+10:40:26 [Soldier] blocked 178 -> 179 19.0
+10:40:26 [Soldier] cost goalNs 288964/1639691 coverCells 51 peekLookDenied 0
+10:40:26 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
+10:40:27 [Soldier] cost goalNs 570226/8020740 coverCells 0 peekLookDenied 0
+10:40:27 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:40:28 [Soldier] peek 178 wait 40 +53
+10:40:28 [Soldier] peek 178 start side 1 type S n 10 slide true
+10:40:28 [Soldier] peek 178 seen +3
+10:40:28 [Soldier] peek 178 out +4
+10:40:28 [Soldier] peek 178 at +4
+10:40:28 [Soldier] slide 178 stop dist 0.0
+10:40:28 [Soldier] shot 178 kind 0
+10:40:28 [Soldier] peek 178 shot +7
+10:40:28 [Soldier] shot 178 kind 0
+10:40:28 [Soldier] peek 178 shot +9
+10:40:28 [Soldier] npc hit 178 side 0 -> 179 side 1 dmg 9.0 hits 2 dealt 0.0 hurt false health 20.0
+10:40:28 [Soldier] peek 178 back +10
+10:40:28 [Soldier] peek 178 home +12
+10:40:28 [Soldier] cost goalNs 873767/12248562 coverCells 0 peekLookDenied 0
+10:40:28 [Soldier] slide 178 stop dist 0.0
+10:40:28 [Soldier] blocked 178 -> 179 19.1
+10:40:28 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
+10:40:29 [Soldier] cost goalNs 151234/453150 coverCells 47 peekLookDenied 0
+10:40:29 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:40:30 [Soldier] peek 178 wait 35 +47
+10:40:30 [Soldier] peek 178 start side 1 type S n 11 slide true
+10:40:30 [Soldier] peek 178 seen +3
+10:40:30 [Soldier] peek 178 out +4
+10:40:30 [Soldier] peek 178 at +4
+10:40:30 [Soldier] cost goalNs 214292/856836 coverCells 0 peekLookDenied 0
+10:40:30 [Soldier] slide 178 stop dist 0.0
+10:40:30 [Soldier] shot 178 kind 0
+10:40:30 [Soldier] peek 178 shot +7
+10:40:30 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
+10:40:30 [Soldier] shot 178 kind 0
+10:40:30 [Soldier] peek 178 shot +9
+10:40:30 [Soldier] npc hit 178 side 0 -> 179 side 1 dmg 9.0 hits 2 dealt 0.0 hurt false health 20.0
+10:40:30 [Soldier] peek 178 back +10
+10:40:31 [Soldier] peek 178 home +12
+10:40:31 [Soldier] slide 178 stop dist 0.0
+10:40:31 [Soldier] blocked 178 -> 179 19.1
+10:40:31 [Soldier] cost goalNs 253696/1695764 coverCells 47 peekLookDenied 0
+10:40:31 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
+10:40:32 [Soldier] cost goalNs 86824/207508 coverCells 0 peekLookDenied 0
+10:40:32 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:40:33 [Soldier] peek 178 wait 40 +52
+10:40:33 [Soldier] peek 178 start side 1 type S n 12 slide true
+10:40:33 [Soldier] peek 178 out +4
+10:40:33 [Soldier] peek 178 at +4
+10:40:33 [Soldier] peek 178 seen +4
+10:40:33 [Soldier] slide 178 stop dist 0.0
+10:40:33 [Soldier] shot 178 kind 0
+10:40:33 [Soldier] peek 178 shot +8
+10:40:33 [Soldier] shot 178 kind 0
+10:40:33 [Soldier] peek 178 shot +10
+10:40:33 [Soldier] npc hit 178 side 0 -> 179 side 1 dmg 4.5 hits 1 dealt 0.0 hurt false health 20.0
+10:40:33 [Soldier] peek 178 back +11
+10:40:33 [Soldier] peek 178 home +13
+10:40:33 [Soldier] cost goalNs 215752/800387 coverCells 0 peekLookDenied 0
+10:40:33 [Soldier] slide 178 stop dist 0.0
+10:40:33 [Soldier] blocked 178 -> 179 19.0
+10:40:33 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
+10:40:34 [Soldier] cost goalNs 120232/487543 coverCells 51 peekLookDenied 0
+10:40:34 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:40:35 [Soldier] cost goalNs 86886/173267 coverCells 0 peekLookDenied 0
+10:40:35 [Soldier] peek 178 wait 41 +54
+10:40:35 [Soldier] peek 178 start side 1 type S n 13 slide true
+10:40:35 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:40:35 [Soldier] peek 178 out +4
+10:40:35 [Soldier] peek 178 at +4
+10:40:35 [Soldier] peek 178 seen +4
+10:40:36 [Soldier] slide 178 stop dist 0.0
+10:40:36 [Soldier] shot 178 kind 0
+10:40:36 [Soldier] peek 178 shot +8
+10:40:36 [Soldier] shot 178 kind 0
+10:40:36 [Soldier] peek 178 shot +10
+10:40:36 [Soldier] npc hit 178 side 0 -> 179 side 1 dmg 4.5 hits 1 dealt 0.0 hurt false health 20.0
+10:40:36 [Soldier] peek 178 back +11
+10:40:36 [Soldier] peek 178 home +13
+10:40:36 [Soldier] slide 178 stop dist 0.0
+10:40:36 [Soldier] blocked 178 -> 179 19.0
+10:40:36 [Soldier] cost goalNs 264848/932607 coverCells 51 peekLookDenied 0
+10:40:36 [Soldier] rays peak/tick 5 (budget 48), soldiers 1
+10:40:37 [Soldier] cost goalNs 88098/160008 coverCells 0 peekLookDenied 0
+10:40:37 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:40:38 [Soldier] peek 178 wait 33 +46
+10:40:38 [Soldier] peek 178 start side 1 type S n 14 slide true
+10:40:38 [Soldier] peek 178 seen +3
+10:40:38 [Soldier] peek 178 out +4
+10:40:38 [Soldier] peek 178 at +4
+10:40:38 [Soldier] slide 178 stop dist 0.0
+10:40:38 [Soldier] shot 178 kind 0
+10:40:38 [Soldier] peek 178 shot +7
+10:40:38 [Soldier] shot 178 kind 0
+10:40:38 [Soldier] peek 178 shot +9
+10:40:38 [Soldier] shot 178 kind 0
+10:40:38 [Soldier] peek 178 shot +11
+10:40:38 [Soldier] peek 178 back +12
+10:40:38 [Soldier] cost goalNs 454433/2391658 coverCells 0 peekLookDenied 0
+10:40:38 [Soldier] peek 178 home +14
+10:40:38 [Soldier] slide 178 stop dist 0.0
+10:40:38 [Soldier] blocked 178 -> -1 19.1
+10:40:38 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:40:39 [Soldier] cost goalNs 178202/782137 coverCells 0 peekLookDenied 0
+10:40:39 [Soldier] rays peak/tick 3 (budget 48), soldiers 1
+10:40:40 [Soldier] peek 178 wait 33 +47
+10:40:40 [Soldier] peek 178 start side 1 type S n 15 slide true
+10:40:40 [Soldier] peek 178 seen +3
+10:40:40 [Soldier] peek 178 out +4
+10:40:40 [Soldier] peek 178 at +4
+10:40:40 [Soldier] slide 178 stop dist 0.0
+10:40:40 [Soldier] cost goalNs 136552/286431 coverCells 0 peekLookDenied 0
+10:40:40 [Soldier] shot 178 kind 0
+10:40:40 [Soldier] peek 178 shot +7
+10:40:40 [Soldier] shot 178 kind 0
+10:40:40 [Soldier] peek 178 shot +9
+10:40:40 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:40:40 [Soldier] shot 178 kind 0
+10:40:40 [Soldier] peek 178 shot +11
+10:40:40 [Soldier] peek 178 back +12
+10:40:41 [Soldier] peek 178 home +14
+10:40:41 [Soldier] slide 178 stop dist 0.0
+10:40:41 [Soldier] blocked 178 -> -1 19.8
+10:40:41 [Soldier] cost goalNs 598435/7604046 coverCells 170 peekLookDenied 0
+10:40:41 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:40:42 [Soldier] cost goalNs 99760/308498 coverCells 680 peekLookDenied 0
+10:40:42 [Soldier] rays peak/tick 3 (budget 48), soldiers 1
+10:40:43 [Soldier] blocked 178 -> -1 20.1
+10:40:43 [Soldier] cost goalNs 97636/346749 coverCells 680 peekLookDenied 0
+10:40:43 [Soldier] rays peak/tick 3 (budget 48), soldiers 1
+10:40:44 [Soldier] cost goalNs 95164/405168 coverCells 510 peekLookDenied 0
+10:40:44 [Soldier] rays peak/tick 3 (budget 48), soldiers 1
+10:40:45 [Soldier] blocked 178 -> -1 20.1
+10:40:45 [Soldier] cost goalNs 121084/645534 coverCells 0 peekLookDenied 0
+10:40:45 [Soldier] rays peak/tick 3 (budget 48), soldiers 1
+10:40:45 [Soldier] peek 178 wait 96 +110
+10:40:45 [Soldier] peek 178 start side 1 type S n 16 slide true
+10:40:46 [Soldier] peek 178 seen +3
+10:40:46 [Soldier] peek 178 out +4
+10:40:46 [Soldier] peek 178 at +4
+10:40:46 [Soldier] slide 178 stop dist 0.0
+10:40:46 [Soldier] shot 178 kind 0
+10:40:46 [Soldier] peek 178 shot +7
+10:40:46 [Soldier] shot 178 kind 0
+10:40:46 [Soldier] peek 178 shot +9
+10:40:46 [Soldier] peek 178 back +10
+10:40:46 [Soldier] peek 178 home +12
+10:40:46 [Soldier] slide 178 stop dist 0.0
+10:40:46 [Soldier] cost goalNs 258137/924149 coverCells 0 peekLookDenied 0
+10:40:46 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:40:47 [Soldier] blocked 178 -> -1 20.1
+10:40:47 [Soldier] cost goalNs 233630/2800880 coverCells 0 peekLookDenied 0
+10:40:47 [Soldier] rays peak/tick 3 (budget 48), soldiers 1
+10:40:48 [Soldier] peek 178 wait 32 +44
+10:40:48 [Soldier] peek 178 start side 1 type S n 17 slide true
+10:40:48 [Soldier] peek 178 seen +3
+10:40:48 [Soldier] peek 178 out +4
+10:40:48 [Soldier] peek 178 at +4
+10:40:48 [Soldier] slide 178 stop dist 0.0
+10:40:48 [Soldier] shot 178 kind 0
+10:40:48 [Soldier] peek 178 shot +7
+10:40:48 [Soldier] shot 178 kind 0
+10:40:48 [Soldier] peek 178 shot +9
+10:40:48 [Soldier] shot 178 kind 0
+10:40:48 [Soldier] peek 178 shot +11
+10:40:48 [Soldier] peek 178 back +12
+10:40:48 [Soldier] cost goalNs 302659/1243399 coverCells 0 peekLookDenied 0
+10:40:48 [Soldier] peek 178 home +14
+10:40:48 [Soldier] slide 178 stop dist 0.0
+10:40:48 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:40:49 [Soldier] blocked 178 -> -1 21.1
+10:40:49 [Soldier] cost goalNs 119685/327133 coverCells 0 peekLookDenied 0
+10:40:49 [Soldier] rays peak/tick 3 (budget 48), soldiers 1
+10:40:50 [Soldier] peek 178 wait 32 +46
+10:40:50 [Soldier] peek 178 start side 1 type S n 18 slide true
+10:40:50 [Soldier] peek 178 seen +3
+10:40:50 [Soldier] peek 178 out +4
+10:40:50 [Soldier] peek 178 at +4
+10:40:50 [Soldier] slide 178 stop dist 0.0
+10:40:50 [Soldier] cost goalNs 149786/711071 coverCells 0 peekLookDenied 0
+10:40:50 [Soldier] shot 178 kind 0
+10:40:50 [Soldier] peek 178 shot +7
+10:40:50 [Soldier] shot 178 kind 0
+10:40:50 [Soldier] peek 178 shot +9
+10:40:50 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:40:50 [Soldier] shot 178 kind 0
+10:40:50 [Soldier] peek 178 shot +11
+10:40:50 [Soldier] peek 178 back +12
+10:40:51 [Soldier] peek 178 home +14
+10:40:51 [Soldier] slide 178 stop dist 0.0
+10:40:51 [Soldier] blocked 178 -> -1 22.1
+10:40:51 [Soldier] cost goalNs 267678/2154655 coverCells 0 peekLookDenied 0
+10:40:51 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:40:52 [Soldier] cost goalNs 76858/129825 coverCells 0 peekLookDenied 0
+10:40:52 [Soldier] peek 178 wait 33 +47
+10:40:52 [Soldier] peek 178 start side 1 type S n 19 slide true
+10:40:52 [Soldier] rays peak/tick 3 (budget 48), soldiers 1
+10:40:52 [Soldier] peek 178 seen +3
+10:40:52 [Soldier] peek 178 out +4
+10:40:52 [Soldier] peek 178 at +4
+10:40:52 [Soldier] slide 178 stop dist 0.0
+10:40:53 [Soldier] shot 178 kind 0
+10:40:53 [Soldier] peek 178 shot +7
+10:40:53 [Soldier] shot 178 kind 0
+10:40:53 [Soldier] peek 178 shot +9
+10:40:53 [Soldier] shot 178 kind 0
+10:40:53 [Soldier] peek 178 shot +11
+10:40:53 [Soldier] peek 178 back +12
+10:40:53 [Soldier] peek 178 home +14
+10:40:53 [Soldier] slide 178 stop dist 0.0
+10:40:53 [Soldier] blocked 178 -> -1 22.8
+10:40:53 [Soldier] cost goalNs 322436/1399238 coverCells 0 peekLookDenied 0
+10:40:53 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:40:54 [Soldier] cost goalNs 392787/3924344 coverCells 0 peekLookDenied 0
+10:40:54 [Soldier] rays peak/tick 3 (budget 48), soldiers 1
+10:40:55 [Soldier] peek 178 wait 33 +47
+10:40:55 [Soldier] peek 178 start side 1 type S n 20 slide true
+10:40:55 [Soldier] peek 178 seen +3
+10:40:55 [Soldier] peek 178 out +4
+10:40:55 [Soldier] peek 178 at +4
+10:40:55 [Soldier] slide 178 stop dist 0.0
+10:40:55 [Soldier] shot 178 kind 0
+10:40:55 [Soldier] peek 178 shot +7
+10:40:55 [Soldier] shot 178 kind 0
+10:40:55 [Soldier] peek 178 shot +9
+10:40:55 [Soldier] peek 178 back +10
+10:40:55 [Soldier] peek 178 home +12
+10:40:55 [Soldier] cost goalNs 204054/702039 coverCells 0 peekLookDenied 0
+10:40:55 [Soldier] slide 178 stop dist 0.0
+10:40:55 [Soldier] blocked 178 -> -1 23.1
+10:40:55 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:40:56 [Soldier] cost goalNs 105928/306333 coverCells 0 peekLookDenied 0
+10:40:56 [Soldier] rays peak/tick 3 (budget 48), soldiers 1
+10:40:57 [Soldier] cost goalNs 89712/173249 coverCells 0 peekLookDenied 0
+10:40:57 [Soldier] peek 178 wait 41 +53
+10:40:57 [Soldier] peek 178 start side 1 type S n 21 slide true
+10:40:57 [Soldier] rays peak/tick 3 (budget 48), soldiers 1
+10:40:57 [Soldier] peek 178 seen +3
+10:40:57 [Soldier] peek 178 out +4
+10:40:57 [Soldier] peek 178 at +4
+10:40:57 [Soldier] slide 178 stop dist 0.0
+10:40:58 [Soldier] shot 178 kind 0
+10:40:58 [Soldier] peek 178 shot +7
+10:40:58 [Soldier] shot 178 kind 0
+10:40:58 [Soldier] peek 178 shot +9
+10:40:58 [Soldier] shot 178 kind 0
+10:40:58 [Soldier] peek 178 shot +11
+10:40:58 [Soldier] peek 178 back +12
+10:40:58 [Soldier] peek 178 home +14
+10:40:58 [Soldier] slide 178 stop dist 0.0
+10:40:58 [Soldier] blocked 178 -> -1 23.8
+10:40:58 [Soldier] cost goalNs 420087/2487319 coverCells 0 peekLookDenied 0
+10:40:58 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:40:59 [Soldier] cost goalNs 107021/271317 coverCells 680 peekLookDenied 0
+10:40:59 [Soldier] rays peak/tick 3 (budget 48), soldiers 1
+10:41:00 [Soldier] blocked 178 -> -1 24.0
+10:41:00 [Soldier] cost goalNs 82380/294657 coverCells 680 peekLookDenied 0
+10:41:00 [Soldier] rays peak/tick 3 (budget 48), soldiers 1
+10:41:01 [Soldier] cost goalNs 85043/235577 coverCells 680 peekLookDenied 0
+10:41:01 [Soldier] rays peak/tick 3 (budget 48), soldiers 1
+10:41:02 [Soldier] blocked 178 -> -1 24.0
+10:41:02 [Soldier] cost goalNs 94674/268901 coverCells 0 peekLookDenied 0
+10:41:02 [Soldier] rays peak/tick 3 (budget 48), soldiers 1
+10:41:03 [Soldier] peek 178 wait 99 +113
+10:41:03 [Soldier] peek 178 start side 1 type S n 22 slide true
+10:41:03 [Soldier] peek 178 seen +3
+10:41:03 [Soldier] peek 178 out +4
+10:41:03 [Soldier] peek 178 at +4
+10:41:03 [Soldier] slide 178 stop dist 0.0
+10:41:03 [Soldier] cost goalNs 613213/5977547 coverCells 0 peekLookDenied 0
+10:41:03 [Soldier] shot 178 kind 0
+10:41:03 [Soldier] peek 178 shot +7
+10:41:03 [Soldier] shot 178 kind 0
+10:41:03 [Soldier] peek 178 shot +9
+10:41:03 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:41:03 [Soldier] peek 178 back +10
+10:41:03 [Soldier] peek 178 home +12
+10:41:04 [Soldier] slide 178 stop dist 0.0
+10:41:04 [Soldier] blocked 178 -> -1 24.0
+10:41:04 [Soldier] cost goalNs 380139/3470367 coverCells 0 peekLookDenied 0
+10:41:04 [Soldier] rays peak/tick 3 (budget 48), soldiers 1
+10:41:05 [Soldier] peek 178 wait 34 +46
+10:41:05 [Soldier] peek 178 start side 1 type S n 23 slide true
+10:41:05 [Soldier] cost goalNs 499379/8178242 coverCells 0 peekLookDenied 0
+10:41:05 [Soldier] peek 178 seen +3
+10:41:05 [Soldier] rays peak/tick 3 (budget 48), soldiers 1
+10:41:05 [Soldier] peek 178 out +4
+10:41:05 [Soldier] peek 178 at +4
+10:41:05 [Soldier] slide 178 stop dist 0.0
+10:41:06 [Soldier] shot 178 kind 0
+10:41:06 [Soldier] peek 178 shot +7
+10:41:06 [Soldier] shot 178 kind 0
+10:41:06 [Soldier] peek 178 shot +9
+10:41:06 [Soldier] peek 178 back +10
+10:41:06 [Soldier] peek 178 home +12
+10:41:06 [Soldier] slide 178 stop dist 0.0
+10:41:06 [Soldier] blocked 178 -> -1 25.0
+10:41:06 [Soldier] cost goalNs 615782/6074573 coverCells 0 peekLookDenied 0
+10:41:06 [Soldier] rays peak/tick 4 (budget 48), soldiers 1
+10:41:07 [Soldier] cost goalNs 88349/193601 coverCells 0 peekLookDenied 0

@@ -1,286 +1,292 @@
-1794993420061 driver tick alive, soldier.test=true
-1794993431639 SETUP town 0 sectors 1 ground y -60
-1794993431677 Q setup: pillar x -6 (cover -6,-10; lean -7,-10 / -5,-10), wall end cover -4,-10; player at the cover cell
-1794993431920 Q rifleman [攻城] 第 0 城：在 -6, -60, -18 生成 1/1 名士兵 [1]（0 步枪 1 机枪 2 精确射手 3 肩扛防空 4 火箭筒；城内现有 1） id 199; target radaraddon.soldier.squad.spawned id 200
-1794993431928 Q state - t3
-1794993431972 Q state engage t4
-1794993431979 Q first sighting from the lean-out cell (-7,-10)
-1794993432491 P 1s | Q199 p2 -6.50,-9.50 stengage aim | player h20
-1794993432662 Q state cover t24
-1794993432706 Q back to the pillar's cover cell; camera south-west, 8 blocks
-1794993432801 Q state engage t26
-1794993433585 P 2s | Q199 p2 -5.50,-9.50 stengage | player h20
-1794993433912 Q state angle t48
-1794993434456 P 3s | Q199 p2 -5.50,-9.50 stangle | player h20
-1794993435461 P 4s | Q199 p2 -5.50,-9.50 stangle | player h20
-1794993436458 P 5s | Q199 p2 -5.50,-9.50 stangle | player h20
-1794993436853 Q state peek t108
-1794993437456 P 6s | Q199 p2 -8.30,-8.47 stpeek aim | player h20
-1794993437961 Q state return t130
-1794993438450 P 7s | Q199 p5 -6.30,-9.33 streturn aim | player h20
-1794993438655 Q state wait t144
-1794993439456 P 8s | Q199 p5 -5.50,-9.50 stwait | player h20
-1794993440402 Q state peek t179
-1794993440452 P 9s | Q199 p2 -5.25,-9.50 stpeek | player h20
-1794993441006 Q state return t191
-1794993441152 Q state wait t194
-1794993441456 P 10s | Q199 p5 -5.50,-9.50 stwait | player h20
-1794993442454 Q state peek t220
-1794993442454 P 11s | Q199 p2 -5.50,-9.50 stpeek | player h20
-1794993443458 P 12s | Q199 p2 -9.32,-7.59 stpeek aim | player h20
-1794993443653 Q state return t244
-1794993444407 Q state wait t259
-1794993444456 P 13s | Q199 p5 -5.50,-9.50 stwait | player h20
-1794993445461 P 14s | Q199 p5 -5.50,-9.50 stwait | player h20
-1794993446207 Q state peek t295
-1794993446452 P 15s | Q199 p2 -6.67,-9.12 stpeek aim | player h20
-1794993447301 Q state return t317
-1794993447449 P 16s | Q199 p5 -8.18,-8.49 streturn aim | player h20
-1794993447999 Q state wait t331
-1794993448451 P 17s | Q199 p5 -5.50,-9.50 stwait | player h20
-1794993449451 P 18s | Q199 p5 -5.50,-9.50 stwait | player h20
-1794993449751 Q state peek t366
-1794993450252 Q state return t376
-1794993450411 tick 600 level true players 1 seen 21 start 221 time 600
-1794993450411 Q state wait t379
-1794993450456 P 19s | Q199 p5 -5.50,-9.50 stwait | player h20
-1794993451460 P 20s | Q199 p5 -5.50,-9.50 stwait | player h20
-1794993451655 Q state peek t404
-1794993452200 Q state return t415
-1794993452349 Q state wait t418
-1794993452456 P 21s | Q199 p5 -5.50,-9.50 stwait | player h20
-1794993453452 P 22s | Q199 p5 -5.50,-9.50 stwait | player h20
-1794993453907 Q state peek t449
-1794993454453 P 23s | Q199 p2 -4.50,-9.50 stpeek aim | player h20
-1794993454552 Q state return t462
-1794993454703 Q state wait t465
-1794993454754 Q state reload t466
-1794993455458 P 24s | Q199 p3 -5.50,-9.50 streload | player h20
-1794993456450 P 25s | Q199 p3 -5.50,-9.50 streload | player h20
-1794993457453 P 26s | Q199 p3 -5.50,-9.50 streload | player h20
-1794993457951 Q state wait t530
-1794993458456 P 27s | Q199 p5 -5.50,-9.50 stwait | player h20
-1794993459450 P 28s | Q199 p5 -5.50,-9.50 stwait | player h20
-1794993459704 Q state peek t565
-1794993460258 Q state return t576
-1794993460410 Q state wait t579
-1794993460451 P 29s | Q199 p5 -5.50,-9.50 stwait | player h20
-1794993461450 P 30s | Q199 p5 -5.50,-9.50 stwait | player h20
-1794993461718 Q state peek t605
-1794993462459 P 31s | Q199 p2 -8.81,-7.87 stpeek aim | player h20
-1794993462902 Q state return t629
-1794993463459 P 32s | Q199 p5 -6.30,-9.36 streturn aim | player h20
-1794993463650 Q state wait t644
-1794993464452 P 33s | Q199 p5 -5.50,-9.50 stwait | player h20
-1794993465402 Q state peek t679
-1794993465456 P 34s | Q199 p2 -5.25,-9.50 stpeek | player h20
-1794993466053 Q state return t692
-1794993466200 Q state wait t695
-1794993466450 P 35s | Q199 p5 -5.50,-9.50 stwait | player h20
-1794993467304 Q state peek t717
-1794993467454 P 36s | Q199 p2 -6.25,-9.50 stpeek | player h20
-1794993467950 Q state return t730
-1794993468099 Q state wait t733
-1794993468450 P 37s | Q199 p5 -5.50,-9.50 stwait | player h20
-1794993469260 Q state peek t756
-1794993469455 P 38s | Q199 p2 -6.39,-9.18 stpeek | player h20
-1794993470449 Q state return t780
-1794993470449 P 39s | Q199 p5 -9.02,-7.74 streturn aim | player h20
-1794993471203 Q state wait t795
-1794993471453 P 40s | Q199 p5 -5.50,-9.50 stwait | player h20
-1794993472450 P 41s | Q199 p5 -5.50,-9.50 stwait | player h20
-1794993472907 Q state peek t829
-1794993473454 P 42s | Q199 p2 -7.93,-8.35 stpeek aim | player h20
-1794993474009 Q state return t851
-1794993474456 P 43s | Q199 p5 -6.30,-9.11 streturn aim | player h20
-1794993474756 Q state wait t866
-1794993474800 Q state reload t867
-1794993475450 P 44s | Q199 p3 -5.50,-9.50 streload | player h20
-1794993476453 P 45s | Q199 p3 -5.50,-9.50 streload | player h20
-1794993477451 P 46s | Q199 p3 -5.50,-9.50 streload | player h20
-1794993478008 Q state wait t931
-1794993478452 P 47s | Q199 p5 -5.50,-9.50 stwait | player h20
-1794993479456 P 48s | Q199 p5 -5.50,-9.50 stwait | player h20
-1794993480002 Q state peek t971
-1794993480402 tick 1200 level true players 1 seen 21 start 221 time 1200
-1794993480450 P 49s | Q199 p2 -7.60,-8.75 stpeek aim | player h20
-1794993481200 Q state return t995
-1794993481451 P 50s | Q199 p5 -7.55,-8.73 streturn aim | player h20
-1794993481904 Q state wait t1009
-1794993482449 P 51s | Q199 p5 -5.50,-9.50 stwait | player h20
-1794993483482 P 52s | Q199 p5 -5.50,-9.50 stwait | player h20
-1794993483907 Q state peek t1049
-1794993484453 Q state return t1060
-1794993484453 P 53s | Q199 p5 -4.84,-9.50 streturn aim | player h20
-1794993484603 Q state wait t1063
-1794993485454 P 54s | Q199 p5 -5.50,-9.50 stwait | player h20
-1794993485852 Q state peek t1088
-1794993486454 P 55s | Q199 p2 -8.30,-8.47 stpeek aim | player h20
-1794993486954 Q state return t1110
-1794993487455 P 56s | Q199 p5 -6.30,-9.33 streturn aim | player h20
-1794993487656 Q state wait t1124
-1794993488450 P 57s | Q199 p5 -5.50,-9.50 stwait | player h20
-1794993489453 P 58s | Q199 p5 -5.50,-9.50 stwait | player h20
-1794993489610 Q state peek t1163
-1794993490101 Q state return t1173
-1794993490252 Q state wait t1176
-1794993490454 P 59s | Q199 p5 -5.50,-9.50 stwait | player h20
-1794993491452 Q moved to the wall end's cover cell (-4,-10) while waiting
-1794993491453 P 60s | Q199 p5 -3.50,-9.50 stwait | player h20
-1794993492155 Q state peek t1214
-1794993492450 P 61s | Q199 p2 -4.50,-9.50 stpeek aim | player h20
-1794993492752 Q state return t1226
-1794993492909 Q state wait t1229
-1794993493449 P 62s | Q199 p5 -3.50,-9.50 stwait | player h20
-1794993494450 P 63s | Q199 p5 -3.50,-9.50 stwait | player h20
-1794993494800 Q state peek t1267
-1794993495406 Q state return t1279
-1794993495454 P 64s | Q199 p5 -3.82,-9.50 streturn aim | player h20
-1794993495550 Q state wait t1282
-1794993496453 P 65s | Q199 p5 -3.50,-9.50 stwait | player h20
-1794993497455 P 66s | Q199 p5 -3.50,-9.50 stwait | player h20
-1794993497504 Q state peek t1321
-1794993498052 Q state return t1332
-1794993498202 Q state wait t1335
-1794993498253 Q state reload t1336
-1794993498451 P 67s | Q199 p3 -3.50,-9.50 streload | player h20
-1794993499452 P 68s | Q199 p3 -3.50,-9.50 streload | player h20
-1794993500456 P 69s | Q199 p3 -3.50,-9.50 streload | player h20
-1794993501458 Q state wait t1400
-1794993501458 P 70s | Q199 p5 -3.50,-9.50 stwait | player h20
-1794993502448 P 71s | Q199 p5 -3.50,-9.50 stwait | player h20
-1794993503250 Q state peek t1436
-1794993503450 P 72s | Q199 p2 -4.50,-9.50 stpeek aim | player h20
-1794993503752 Q state return t1446
-1794993503907 Q state wait t1449
-1794993504459 P 73s | Q199 p5 -3.50,-9.50 stwait | player h20
-1794993505450 P 74s | Q199 p5 -3.50,-9.50 stwait | player h20
-1794993505856 Q state peek t1488
-1794993506450 Q state return t1500
-1794993506450 P 75s | Q199 p5 -4.16,-9.50 streturn aim | player h20
-1794993506600 Q state wait t1503
-1794993507451 P 76s | Q199 p5 -3.50,-9.50 stwait | player h20
-1794993508203 Q state peek t1535
-1794993508451 P 77s | Q199 p2 -4.50,-9.50 stpeek aim | player h20
-1794993508758 Q state return t1546
-1794993508901 Q state wait t1549
-1794993509450 P 78s | Q199 p5 -3.50,-9.50 stwait | player h20
-1794993510407 tick 1800 level true players 1 seen 21 start 221 time 1800
-1794993510409 Q state peek t1579
-1794993510449 P 79s | Q199 p2 -3.75,-9.50 stpeek | player h20
-1794993510950 Q state return t1590
-1794993511100 Q state wait t1593
-1794993511448 P 80s | Q199 p5 -3.50,-9.50 stwait | player h20
-1794993512454 P 81s | Q199 p5 -3.50,-9.50 stwait | player h20
-1794993512606 Q state peek t1623
-1794993513200 Q state return t1635
-1794993513351 Q state wait t1638
-1794993513454 P 82s | Q199 p5 -3.50,-9.50 stwait | player h20
-1794993514448 P 83s | Q199 p5 -3.50,-9.50 stwait | player h20
-1794993515200 Q state peek t1675
-1794993515449 P 84s | Q199 p2 -4.50,-9.50 stpeek aim | player h20
-1794993515826 Q state return t1687
-1794993515949 Q state wait t1690
-1794993516452 P 85s | Q199 p5 -3.50,-9.50 stwait | player h20
-1794993517460 P 86s | Q199 p5 -3.50,-9.50 stwait | player h20
-1794993517756 Q state peek t1726
-1794993518299 Q state return t1737
-1794993518449 Q state wait t1740
-1794993518449 P 87s | Q199 p5 -3.50,-9.50 stwait | player h20
-1794993518499 Q state reload t1741
-1794993519454 P 88s | Q199 p3 -3.50,-9.50 streload | player h20
-1794993520455 P 89s | Q199 p3 -3.50,-9.50 streload | player h20
-1794993521454 P 90s | Q199 p3 -3.50,-9.50 streload | player h20
-1794993521700 Q state wait t1805
-1794993522448 P 91s | Q199 p5 -3.50,-9.50 stwait | player h20
-1794993523450 P 92s | Q199 p5 -3.50,-9.50 stwait | player h20
-1794993523556 Q state peek t1842
-1794993524148 Q state return t1854
-1794993524300 Q state wait t1857
-1794993524450 P 93s | Q199 p5 -3.50,-9.50 stwait | player h20
-1794993525458 P 94s | Q199 p5 -3.50,-9.50 stwait | player h20
-1794993526103 Q state peek t1893
-1794993526452 P 95s | Q199 p2 -4.50,-9.50 stpeek aim | player h20
-1794993526598 Q state return t1903
-1794993526749 Q state wait t1906
-1794993527449 P 96s | Q199 p5 -3.50,-9.50 stwait | player h20
-1794993528301 Q state peek t1937
-1794993528449 P 97s | Q199 p2 -4.25,-9.50 stpeek | player h20
-1794993528953 Q state return t1950
-1794993529106 Q state wait t1953
-1794993529449 P 98s | Q199 p5 -3.50,-9.50 stwait | player h20
-1794993530449 P 99s | Q199 p5 -3.50,-9.50 stwait | player h20
-1794993530848 Q state peek t1988
-1794993531454 Q the player takes the target's place (survival, resistance)
-1794993531454 P 100s | Q199 p2 -4.50,-9.50 stpeek aim | player h20
-1794993531508 Q state return t2001
-1794993531651 Q state wait t2004
-1794993532449 P 101s | Q199 p5 -3.50,-9.50 stwait | player h20
-1794993533404 Q state peek t2039
-1794993533448 P 102s | Q199 p2 -3.75,-9.50 stpeek | player h20
-1794993533899 Q state return t2049
-1794993534049 Q state wait t2052
-1794993534448 P 103s | Q199 p5 -3.50,-9.50 stwait | player h20
-1794993535451 P 104s | Q199 p5 -3.50,-9.50 stwait | player h20
-1794993535550 Q state peek t2082
-1794993536000 PH player hurt 4.5 by SiegeSoldier side 0
-1794993536050 Q state return t2092
-1794993536200 Q state wait t2095
-1794993536450 P 105s | Q199 p5 -3.50,-9.50 stwait | player h20
-1794993537450 P 106s | Q199 p5 -3.50,-9.50 stwait | player h20
-1794993538098 Q state peek t2133
-1794993538450 P 107s | Q199 p2 -4.50,-9.50 stpeek aim | player h20
-1794993538652 PH player hurt 4.5 by SiegeSoldier side 0
-1794993538699 Q state return t2145
-1794993538849 Q state wait t2148
-1794993538912 Q state reload t2149
-1794993539450 P 108s | Q199 p3 -3.50,-9.50 streload | player h20
-1794993540400 tick 2400 level true players 1 seen 21 start 221 time 2400
-1794993540448 P 109s | Q199 p3 -3.50,-9.50 streload | player h20
-1794993541452 P 110s | Q199 p3 -3.50,-9.50 streload | player h20
-1794993542103 Q state wait t2213
-1794993542448 P 111s | Q199 p5 -3.50,-9.50 stwait | player h20
-1794993543448 P 112s | Q199 p5 -3.50,-9.50 stwait | player h20
-1794993544101 Q state peek t2253
-1794993544448 PH player hurt 4.5 by SiegeSoldier side 0
-1794993544449 P 113s | Q199 p2 -4.50,-9.50 stpeek aim | player h20
-1794993544601 Q state return t2263
-1794993544755 Q state wait t2266
-1794993545449 P 114s | Q199 p5 -3.50,-9.50 stwait | player h20
-1794993546301 Q state peek t2297
-1794993546450 P 115s | Q199 p2 -4.25,-9.50 stpeek aim | player h20
-1794993546901 Q state return t2309
-1794993547052 Q state wait t2312
-1794993547454 P 116s | Q199 p5 -3.50,-9.50 stwait | player h20
-1794993548449 P 117s | Q199 p5 -3.50,-9.50 stwait | player h20
-1794993548599 Q state peek t2343
-1794993549205 Q state return t2355
-1794993549349 Q state wait t2358
-1794993549448 P 118s | Q199 p5 -3.50,-9.50 stwait | player h20
-1794993550453 P 119s | Q199 p5 -3.50,-9.50 stwait | player h20
-1794993551048 Q state peek t2392
-1794993551449 P 120s | Q199 p2 -4.50,-9.50 stpeek aim | player h20
-1794993551552 Q state return t2402
-1794993551704 Q state wait t2405
-1794993552449 P 121s | Q199 p5 -3.50,-9.50 stwait | player h20
-1794993553448 P 122s | Q199 p5 -3.50,-9.50 stwait | player h20
-1794993553500 Q state peek t2441
-1794993554098 Q state return t2453
-1794993554253 Q state wait t2456
-1794993554449 P 123s | Q199 p5 -3.50,-9.50 stwait | player h20
-1794993555451 P 124s | Q199 p5 -3.50,-9.50 stwait | player h20
-1794993556048 Q state peek t2492
-1794993556448 P 125s | Q199 p2 -4.50,-9.50 stpeek aim | player h20
-1794993556548 Q state return t2502
-1794993556708 Q state wait t2505
-1794993557452 P 126s | Q199 p5 -3.50,-9.50 stwait | player h20
-1794993558448 P 127s | Q199 p5 -3.50,-9.50 stwait | player h20
-1794993558548 Q state peek t2542
-1794993558898 PH player hurt 4.5 by SiegeSoldier side 0
-1794993559153 Q state return t2554
-1794993559299 Q state wait t2557
-1794993559350 Q state reload t2558
-1794993559448 P 128s | Q199 p3 -3.50,-9.50 streload | player h20
-1794993560454 P 129s | Q199 p3 -3.50,-9.50 streload | player h20
-1794993561448 P 130s | Q199 p3 -3.50,-9.50 streload | player h20
-1794993561448 DONE
+1794998326156 driver tick alive, soldier.test=true
+1794998337913 SETUP town 0 sectors 1 ground y -60
+1794998337926 Q setup: pillar x -6 (cover -6,-10; lean -7,-10 / -5,-10), wall end cover -4,-10; player at the cover cell
+1794998338018 Q rifleman [攻城] 第 0 城：在 -6, -60, -18 生成 1/1 名士兵 [1]（0 步枪 1 机枪 2 精确射手 3 肩扛防空 4 火箭筒；城内现有 1） id 178; target radaraddon.soldier.squad.spawned id 179
+1794998338035 Q state - t3
+1794998338156 Q state engage t4
+1794998338178 Q first sighting from the lean-out cell (-7,-10)
+1794998338684 P 1s | Q178 p2 -6.50,-9.50 stengage aim | player h20
+1794998338870 Q state cover t24
+1794998338913 Q back to the pillar's cover cell; camera south-west, 8 blocks
+1794998338979 Q state engage t26
+1794998339652 P 2s | Q178 p2 -5.50,-9.50 stengage | player h20
+1794998340072 Q state angle t48
+1794998340666 P 3s | Q178 p2 -5.50,-9.50 stangle | player h20
+1794998341656 P 4s | Q178 p2 -5.50,-9.50 stangle | player h20
+1794998342653 P 5s | Q178 p2 -5.50,-9.50 stangle | player h20
+1794998343051 Q state peek t108
+1794998343668 P 6s | Q178 p2 -8.30,-8.47 stpeek aim | player h20
+1794998344260 Q state return t132
+1794998344655 P 7s | Q178 p5 -6.59,-9.09 streturn aim | player h20
+1794998344951 Q state wait t146
+1794998345655 P 8s | Q178 p5 -5.50,-9.50 stwait | player h20
+1794998346605 Q state peek t179
+1794998346659 P 9s | Q178 p2 -5.25,-9.50 stpeek | player h20
+1794998347128 Q state return t189
+1794998347252 Q state wait t192
+1794998347660 P 10s | Q178 p5 -5.50,-9.50 stwait | player h20
+1794998348506 Q state peek t217
+1794998348650 P 11s | Q178 p2 -6.25,-9.50 stpeek | player h20
+1794998349063 Q state return t228
+1794998349213 Q state wait t231
+1794998349652 P 12s | Q178 p5 -5.50,-9.50 stwait | player h20
+1794998350654 P 13s | Q178 p5 -5.50,-9.50 stwait | player h20
+1794998350849 Q state peek t264
+1794998351507 Q state return t277
+1794998351650 Q state wait t280
+1794998351650 P 14s | Q178 p5 -5.50,-9.50 stwait | player h20
+1794998352649 P 15s | Q178 p5 -5.50,-9.50 stwait | player h20
+1794998352850 Q state peek t304
+1794998353507 Q state return t317
+1794998353656 Q state wait t320
+1794998353656 P 16s | Q178 p5 -5.50,-9.50 stwait | player h20
+1794998354649 P 17s | Q178 p5 -5.50,-9.50 stwait | player h20
+1794998355000 Q state peek t347
+1794998355609 Q state return t359
+1794998355648 P 18s | Q178 p5 -5.18,-9.50 streturn aim | player h20
+1794998355748 Q state wait t362
+1794998355804 Q state reload t363
+1794998356650 P 19s | Q178 p3 -5.50,-9.50 streload | player h20
+1794998356709 tick 600 level true players 1 seen 19 start 219 time 600
+1794998357656 P 20s | Q178 p3 -5.50,-9.50 streload | player h20
+1794998358653 P 21s | Q178 p3 -5.50,-9.50 streload | player h20
+1794998359007 Q state wait t427
+1794998359663 P 22s | Q178 p5 -5.50,-9.50 stwait | player h20
+1794998360650 P 23s | Q178 p5 -5.50,-9.50 stwait | player h20
+1794998360800 Q state peek t463
+1794998361662 P 24s | Q178 p2 -9.25,-7.63 stpeek aim | player h20
+1794998362008 Q state return t487
+1794998362658 P 25s | Q178 p5 -5.63,-9.48 streturn aim | player h20
+1794998362752 Q state wait t502
+1794998363651 P 26s | Q178 p5 -5.50,-9.50 stwait | player h20
+1794998364256 Q state peek t532
+1794998364653 P 27s | Q178 p2 -7.27,-8.70 stpeek aim | player h20
+1794998365452 Q state return t556
+1794998365652 P 28s | Q178 p5 -7.80,-8.35 streturn aim | player h20
+1794998366219 Q state wait t571
+1794998366652 P 29s | Q178 p5 -5.50,-9.50 stwait | player h20
+1794998367650 P 30s | Q178 p5 -5.50,-9.50 stwait | player h20
+1794998367852 Q state peek t604
+1794998368402 Q state return t615
+1794998368555 Q state wait t618
+1794998368665 P 31s | Q178 p5 -5.50,-9.50 stwait | player h20
+1794998369654 P 32s | Q178 p5 -5.50,-9.50 stwait | player h20
+1794998370455 Q state peek t656
+1794998370654 P 33s | Q178 p2 -6.50,-9.50 stpeek aim | player h20
+1794998371103 Q state return t669
+1794998371256 Q state wait t672
+1794998371655 P 34s | Q178 p5 -5.50,-9.50 stwait | player h20
+1794998372453 Q state peek t696
+1794998372658 P 35s | Q178 p2 -4.50,-9.50 stpeek aim | player h20
+1794998373101 Q state return t709
+1794998373251 Q state wait t712
+1794998373651 P 36s | Q178 p5 -5.50,-9.50 stwait | player h20
+1794998374648 P 37s | Q178 p5 -5.50,-9.50 stwait | player h20
+1794998375002 Q state peek t747
+1794998375550 Q state return t758
+1794998375650 P 38s | Q178 p5 -5.50,-9.50 streturn aim | player h20
+1794998375701 Q state wait t761
+1794998375750 Q state reload t762
+1794998376650 P 39s | Q178 p3 -5.50,-9.50 streload | player h20
+1794998377650 P 40s | Q178 p3 -5.50,-9.50 streload | player h20
+1794998378649 P 41s | Q178 p3 -5.50,-9.50 streload | player h20
+1794998378952 Q state wait t826
+1794998379649 P 42s | Q178 p5 -5.50,-9.50 stwait | player h20
+1794998380150 Q state peek t850
+1794998380649 P 43s | Q178 p2 -4.50,-9.50 stpeek aim | player h20
+1794998380704 Q state return t861
+1794998380848 Q state wait t864
+1794998381653 P 44s | Q178 p5 -5.50,-9.50 stwait | player h20
+1794998382150 Q state peek t890
+1794998382650 P 45s | Q178 p2 -7.83,-8.66 stpeek aim | player h20
+1794998383309 Q state return t912
+1794998383648 P 46s | Q178 p5 -6.59,-9.09 streturn aim | player h20
+1794998383950 Q state wait t926
+1794998384655 P 47s | Q178 p5 -5.50,-9.50 stwait | player h20
+1794998385653 P 48s | Q178 p5 -5.50,-9.50 stwait | player h20
+1794998385901 Q state peek t965
+1794998386403 Q state return t975
+1794998386548 Q state wait t978
+1794998386652 P 49s | Q178 p5 -5.50,-9.50 stwait | player h20
+1794998386700 tick 1200 level true players 1 seen 19 start 219 time 1200
+1794998387660 P 50s | Q178 p5 -5.50,-9.50 stwait | player h20
+1794998388250 Q state peek t1012
+1794998388650 P 51s | Q178 p2 -6.50,-9.50 stpeek aim | player h20
+1794998388800 Q state return t1023
+1794998388950 Q state wait t1026
+1794998389654 P 52s | Q178 p5 -5.50,-9.50 stwait | player h20
+1794998390604 Q state peek t1059
+1794998390648 P 53s | Q178 p2 -5.25,-9.50 stpeek | player h20
+1794998391148 Q state return t1070
+1794998391300 Q state wait t1073
+1794998391649 P 54s | Q178 p5 -5.50,-9.50 stwait | player h20
+1794998392649 P 55s | Q178 p5 -5.50,-9.50 stwait | player h20
+1794998393309 Q state peek t1113
+1794998393665 P 56s | Q178 p2 -6.50,-9.50 stpeek aim | player h20
+1794998393853 Q state return t1124
+1794998394000 Q state wait t1127
+1794998394648 P 57s | Q178 p5 -5.50,-9.50 stwait | player h20
+1794998395349 Q state peek t1154
+1794998395651 P 58s | Q178 p2 -4.50,-9.50 stpeek aim | player h20
+1794998395848 Q state return t1164
+1794998395998 Q state wait t1167
+1794998396650 P 59s | Q178 p5 -5.50,-9.50 stwait | player h20
+1794998397251 Q state peek t1192
+1794998397650 P 60s | Q178 p2 -7.27,-8.70 stpeek aim | player h20
+1794998398354 Q state return t1214
+1794998398647 P 61s | Q178 p5 -7.19,-8.65 streturn aim | player h20
+1794998399103 Q state wait t1229
+1794998399103 Q moved to the wall end's cover cell (-4,-10) while waiting
+1794998399152 Q state reload t1230
+1794998399653 P 62s | Q178 p3 -3.50,-9.50 streload | player h20
+1794998400652 P 63s | Q178 p3 -3.50,-9.50 streload | player h20
+1794998401651 P 64s | Q178 p3 -3.50,-9.50 streload | player h20
+1794998402348 Q state wait t1294
+1794998402656 P 65s | Q178 p5 -3.50,-9.50 stwait | player h20
+1794998403648 P 66s | Q178 p5 -3.50,-9.50 stwait | player h20
+1794998404312 Q state peek t1333
+1794998404655 P 67s | Q178 p2 -4.50,-9.50 stpeek aim | player h20
+1794998404854 Q state return t1344
+1794998404999 Q state wait t1347
+1794998405653 P 68s | Q178 p5 -3.50,-9.50 stwait | player h20
+1794998406551 Q state peek t1378
+1794998406660 P 69s | Q178 p2 -4.00,-9.50 stpeek | player h20
+1794998407103 Q state return t1389
+1794998407255 Q state wait t1392
+1794998407656 P 70s | Q178 p5 -3.50,-9.50 stwait | player h20
+1794998408670 P 71s | Q178 p5 -3.50,-9.50 stwait | player h20
+1794998409051 Q state peek t1428
+1794998409554 Q state return t1438
+1794998409653 P 72s | Q178 p5 -3.50,-9.50 streturn aim | player h20
+1794998409701 Q state wait t1441
+1794998410650 P 73s | Q178 p5 -3.50,-9.50 stwait | player h20
+1794998411650 Q state peek t1480
+1794998411650 P 74s | Q178 p2 -3.50,-9.50 stpeek | player h20
+1794998412250 Q state return t1492
+1794998412399 Q state wait t1495
+1794998412653 P 75s | Q178 p5 -3.50,-9.50 stwait | player h20
+1794998413647 P 76s | Q178 p5 -3.50,-9.50 stwait | player h20
+1794998414248 Q state peek t1532
+1794998414648 P 77s | Q178 p2 -4.50,-9.50 stpeek aim | player h20
+1794998414899 Q state return t1545
+1794998415048 Q state wait t1548
+1794998415647 P 78s | Q178 p5 -3.50,-9.50 stwait | player h20
+1794998416647 P 79s | Q178 p5 -3.50,-9.50 stwait | player h20
+1794998416697 tick 1800 level true players 1 seen 19 start 219 time 1800
+1794998416948 Q state peek t1586
+1794998417604 Q state return t1599
+1794998417648 P 80s | Q178 p5 -3.82,-9.50 streturn aim | player h20
+1794998417749 Q state wait t1602
+1794998418649 P 81s | Q178 p5 -3.50,-9.50 stwait | player h20
+1794998419553 Q state peek t1638
+1794998419647 P 82s | Q178 p2 -4.00,-9.50 stpeek | player h20
+1794998420148 Q state return t1650
+1794998420299 Q state wait t1653
+1794998420349 Q state reload t1654
+1794998420647 P 83s | Q178 p3 -3.50,-9.50 streload | player h20
+1794998421651 P 84s | Q178 p3 -3.50,-9.50 streload | player h20
+1794998422647 P 85s | Q178 p3 -3.50,-9.50 streload | player h20
+1794998423554 Q state wait t1718
+1794998423651 P 86s | Q178 p5 -3.50,-9.50 stwait | player h20
+1794998424652 P 87s | Q178 p5 -3.50,-9.50 stwait | player h20
+1794998425453 Q state peek t1756
+1794998425653 P 88s | Q178 p2 -4.50,-9.50 stpeek aim | player h20
+1794998425999 Q state return t1767
+1794998426149 Q state wait t1770
+1794998426650 P 89s | Q178 p5 -3.50,-9.50 stwait | player h20
+1794998427649 P 90s | Q178 p5 -3.50,-9.50 stwait | player h20
+1794998428119 Q state peek t1809
+1794998428598 Q state return t1819
+1794998428647 P 91s | Q178 p5 -3.82,-9.50 streturn aim | player h20
+1794998428749 Q state wait t1822
+1794998429649 P 92s | Q178 p5 -3.50,-9.50 stwait | player h20
+1794998430448 Q state peek t1856
+1794998430649 P 93s | Q178 p2 -4.50,-9.50 stpeek aim | player h20
+1794998430948 Q state return t1866
+1794998431098 Q state wait t1869
+1794998431649 P 94s | Q178 p5 -3.50,-9.50 stwait | player h20
+1794998432648 P 95s | Q178 p5 -3.50,-9.50 stwait | player h20
+1794998433048 Q state peek t1908
+1794998433603 Q state return t1919
+1794998433647 P 96s | Q178 p5 -3.82,-9.50 streturn aim | player h20
+1794998433748 Q state wait t1922
+1794998434647 P 97s | Q178 p5 -3.50,-9.50 stwait | player h20
+1794998435647 P 98s | Q178 p5 -3.50,-9.50 stwait | player h20
+1794998435747 Q state peek t1962
+1794998436300 Q state return t1973
+1794998436451 Q state wait t1976
+1794998436649 P 99s | Q178 p5 -3.50,-9.50 stwait | player h20
+1794998437659 Q the player takes the target's place (survival, resistance)
+1794998437659 P 100s | Q178 p5 -3.50,-9.50 stwait | player h20
+1794998438048 Q state peek t2008
+1794998438650 Q state return t2020
+1794998438651 P 101s | Q178 p5 -4.16,-9.50 streturn aim | player h20
+1794998438801 Q state wait t2023
+1794998439649 P 102s | Q178 p5 -3.50,-9.50 stwait | player h20
+1794998440397 Q state peek t2055
+1794998440647 P 103s | Q178 p2 -4.50,-9.50 stpeek aim | player h20
+1794998440852 PH player hurt 4.5 by SiegeSoldier side 0
+1794998440999 Q state return t2067
+1794998441153 Q state wait t2070
+1794998441205 Q state reload t2071
+1794998441647 P 104s | Q178 p3 -3.50,-9.50 streload | player h20
+1794998442648 P 105s | Q178 p3 -3.50,-9.50 streload | player h20
+1794998443649 P 106s | Q178 p3 -3.50,-9.50 streload | player h20
+1794998444400 Q state wait t2135
+1794998444647 P 107s | Q178 p5 -3.50,-9.50 stwait | player h20
+1794998445648 P 108s | Q178 p5 -3.50,-9.50 stwait | player h20
+1794998445898 Q state peek t2165
+1794998446401 Q state return t2175
+1794998446549 Q state wait t2178
+1794998446651 P 109s | Q178 p5 -3.50,-9.50 stwait | player h20
+1794998446700 tick 2400 level true players 1 seen 19 start 219 time 2400
+1794998447647 P 110s | Q178 p5 -3.50,-9.50 stwait | player h20
+1794998448098 Q state peek t2209
+1794998448448 PH player hurt 4.5 by SiegeSoldier side 0
+1794998448648 P 111s | Q178 p2 -4.50,-9.50 stpeek aim | player h20
+1794998448697 Q state return t2221
+1794998448850 Q state wait t2224
+1794998449647 P 112s | Q178 p5 -3.50,-9.50 stwait | player h20
+1794998450397 Q state peek t2255
+1794998450648 P 113s | Q178 p2 -4.50,-9.50 stpeek aim | player h20
+1794998450849 PH player hurt 4.5 by SiegeSoldier side 0
+1794998450997 Q state return t2267
+1794998451149 Q state wait t2270
+1794998451647 P 114s | Q178 p5 -3.50,-9.50 stwait | player h20
+1794998452650 P 115s | Q178 p5 -3.50,-9.50 stwait | player h20
+1794998452754 Q state peek t2302
+1794998453198 PH player hurt 4.5 by SiegeSoldier side 0
+1794998453349 Q state return t2314
+1794998453500 Q state wait t2317
+1794998453648 P 116s | Q178 p5 -3.50,-9.50 stwait | player h20
+1794998454650 P 117s | Q178 p5 -3.50,-9.50 stwait | player h20
+1794998455103 Q state peek t2349
+1794998455599 Q state return t2359
+1794998455647 P 118s | Q178 p5 -3.82,-9.50 streturn aim | player h20
+1794998455751 Q state wait t2362
+1794998456656 P 119s | Q178 p5 -3.50,-9.50 stwait | player h20
+1794998457648 P 120s | Q178 p5 -3.50,-9.50 stwait | player h20
+1794998457747 Q state peek t2402
+1794998458197 PH player hurt 4.5 by SiegeSoldier side 0
+1794998458346 Q state return t2414
+1794998458498 Q state wait t2417
+1794998458551 Q state reload t2418
+1794998458647 P 121s | Q178 p3 -3.50,-9.50 streload | player h20
+1794998459649 P 122s | Q178 p3 -3.50,-9.50 streload | player h20
+1794998460647 P 123s | Q178 p3 -3.50,-9.50 streload | player h20
+1794998461647 P 124s | Q178 p3 -3.50,-9.50 streload | player h20
+1794998461747 Q state wait t2482
+1794998462647 P 125s | Q178 p5 -3.50,-9.50 stwait | player h20
+1794998463397 Q state peek t2515
+1794998463650 P 126s | Q178 p2 -4.50,-9.50 stpeek aim | player h20
+1794998463897 Q state return t2525
+1794998464052 Q state wait t2528
+1794998464646 P 127s | Q178 p5 -3.50,-9.50 stwait | player h20
+1794998465647 P 128s | Q178 p5 -3.50,-9.50 stwait | player h20
+1794998465699 Q state peek t2561
+1794998466147 PH player hurt 4.5 by SiegeSoldier side 0
+1794998466199 Q state return t2571
+1794998466347 Q state wait t2574
+1794998466649 P 129s | Q178 p5 -3.50,-9.50 stwait | player h20
+1794998467650 P 130s | Q178 p5 -3.50,-9.50 stwait | player h20
+1794998467650 DONE
