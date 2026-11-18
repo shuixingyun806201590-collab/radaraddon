@@ -104,6 +104,52 @@ public final class SoldierRig {
         return m;
     }
 
+    /** SOLDIER-ANIM2 (card 3.2, review P1): blend length bounds (ticks) and the turn per tick the formula aims under. */
+    public static final int BLEND_MIN = 4, BLEND_MAX = 8, BLEND_CAP = 10;
+
+    /**
+     * SOLDIER-ANIM2 (card 3.2): a layer's blend length from the largest turn between from and to over its nodes (rotation
+     * matrices of rest + values: rests 3 floats a node), T = clamp(ceil(1.5 * d / 30), 4, 8). from null: BLEND_MIN.
+     */
+    public static int blendTicks(float[] from, float[] to, boolean[] isUpper, boolean upper, float[] rests) {
+        if (from == null || rests == null) return BLEND_MIN;
+        double d = 0;
+        for (int n = 0; n < isUpper.length; n++) {
+            if (isUpper[n] != upper) continue;
+            int o = n * STRIDE, q = n * 3;
+            double[][] a = mul(rotZ(rests[q + 2] + from[o + 5]), mul(rotY(rests[q + 1] + from[o + 4]), rotX(rests[q] + from[o + 3])));
+            double[][] b = mul(rotZ(rests[q + 2] + to[o + 5]), mul(rotY(rests[q + 1] + to[o + 4]), rotX(rests[q] + to[o + 3])));
+            double tr = 0;
+            for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) tr += a[j][i] * b[j][i];
+            d = Math.max(d, Math.toDegrees(Math.acos(Math.max(-1, Math.min(1, (tr - 1) / 2)))));
+        }
+        return Math.max(BLEND_MIN, Math.min(BLEND_MAX, (int) Math.ceil(1.5 * d / 30.0 - 1e-9)));
+    }
+
+    /** SOLDIER-ANIM2: the blend's smoothstep (SoldierBlend.weight's shape) stretched over T ticks. */
+    public static float weight(float since, int ticks) {
+        if (!(since > 0)) return 0;
+        if (since >= ticks) return 1;
+        float u = since / ticks;
+        return u * u * (3 - 2 * u);
+    }
+
+    /**
+     * SOLDIER-ANIM2 (card 3.4): how flat the rig lies, 0..1, toward the pose's (PRONE / DOWNED) over FLAT_DOWN, back up over
+     * FLAT_UP; a first frame takes it as it is. Not the old path's drawFlat (that one depends on the old art).
+     */
+    public static float flatStep(float prev, int pose, float dt, boolean first) {
+        boolean on = SoldierPose.flat(pose);
+        if (first) return on ? 1f : 0f;
+        return SoldierBlend.amount(prev, on, dt, SoldierBlend.FLAT_DOWN, SoldierBlend.FLAT_UP);
+    }
+
+    /** SOLDIER-ANIM2 (card 3.4): twist and lean scaled by (1 - flat), no kick while flat or dead: {twist, lean, kick}. */
+    public static float[] extras(float twist, float lean, float kick, float flat, boolean dead) {
+        float up = 1f - Math.max(0f, Math.min(1f, flat));
+        return new float[]{twist * up, lean * up, flat > 0 || dead ? 0f : kick};
+    }
+
     /** The pelvis' target yaw: the aim while the upper layer aims or reloads, else the body's. */
     public static float pelvisTarget(boolean upperAims, float aimYaw, float bodyYaw) {
         return upperAims ? aimYaw : bodyYaw;

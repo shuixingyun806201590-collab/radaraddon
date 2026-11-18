@@ -193,6 +193,12 @@ public final class SamNode {
   if(soldierIndex>=0&&soldierIndex<upper.length)upper[soldierIndex]=in;
   for(SamNode child:children)child.markSoldier(top,in,upper);
  }
+ /** SOLDIER-ANIM2: this node's (and its children's) rest rotation (degrees x, y, z) into out (3 floats a node at soldierIndex). */
+ void restSoldier(float[] out){
+  int o=soldierIndex*3;
+  if(o>=0&&o+3<=out.length){out[o]=rotation[0];out[o+1]=rotation[1];out[o+2]=rotation[2];}
+  for(SamNode child:children)child.restSoldier(out);
+ }
  /** SOLDIER-ANIM: soldierIndex of the node with this name, or -1. */
  int findSoldier(String n){
   if(name.equals(n))return soldierIndex;

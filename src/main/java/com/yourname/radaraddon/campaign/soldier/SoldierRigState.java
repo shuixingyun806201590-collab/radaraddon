@@ -25,4 +25,16 @@ public final class SoldierRigState {
     public boolean stepping;
     /** Harness read-back: the lower clip's tick drawn last (foot slip from the clip data). */
     public float lastLowerTick;
+    /**
+     * SOLDIER-ANIM2: the kind these arrays were made for; each node's rest rotation (blend lengths); the stance carried across
+     * signs / throws / aim-reload (SoldierRigPlan.stance) and the pose change it was taken at; how flat the rig lies; each layer's
+     * blend length; harness read-back: upper clip tick, twist / lean / kick as drawn, the age last drawn by the rig.
+     */
+    public int kind = -1;
+    public float[] rests;
+    public int carried = SoldierPose.HOLD;
+    public int stanceChanged = Integer.MIN_VALUE;
+    public float flat;
+    public int lowerT = SoldierRig.BLEND_MIN, upperT = SoldierRig.BLEND_MIN;
+    public float lastUpperTick, lastTwist, lastKick, drawnAge = Float.NaN;
 }

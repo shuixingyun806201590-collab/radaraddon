@@ -49,6 +49,7 @@ public final class SoldierChecks {
         if (only.isEmpty() || only.contains("soldier4b3")) soldier4b3();
         if (only.isEmpty() || only.contains("anim")) anim();
         if (only.isEmpty() || only.contains("animp")) animPeek();
+        if (only.isEmpty() || only.contains("anim2")) anim2(root);
         System.out.println("soldier checks: " + pass + " passed, " + fail + " failed");
         System.exit(fail == 0 ? 0 : 1);
     }
@@ -2187,6 +2188,115 @@ public final class SoldierChecks {
         check(fg.contains("s.holdYaw = yaw;") && fg.contains("s.holdYaw = p.getYRot();"), "4b3: contract: attack and hold orders set the way to watch");
     }
 
+    // ---------------- SOLDIER-ANIM2: every kind, every pose ----------------
+
+    static void anim2(java.nio.file.Path root) {
+        int R = SoldierRigPlan.RELOAD, H = SoldierRigPlan.HIGH_READY, L = SoldierRigPlan.LOW_READY;
+        boolean all = true;
+        for (int p = SoldierPose.HOLD; p <= SoldierPose.LAST; p++) all &= SoldierRigPlan.covers(p);
+        check(all, "anim2: every pose drawn by the rig");
+        check(SoldierRigPlan.clipFor(SoldierKind.VERBA, R) == L && SoldierRigPlan.clipFor(SoldierKind.RPG, H) == L && SoldierRigPlan.clipFor(SoldierKind.RPG, R) == L
+                && SoldierRigPlan.clipFor(SoldierKind.VERBA, H) == L && SoldierRigPlan.clipFor(SoldierKind.LMG, R) == R && SoldierRigPlan.clipFor(SoldierKind.SNIPER, H) == H
+                && SoldierRigPlan.clipFor(SoldierKind.RIFLE, SoldierRigPlan.SIGNAL) == SoldierRigPlan.SIGNAL, "anim2: launchers have no reload / high ready, the others do");
+        check(SoldierRigPlan.model(SoldierKind.VERBA, R).equals("soldier_verba_rigs_hold") && SoldierRigPlan.model(SoldierKind.LMG, SoldierRigPlan.THROW).equals("soldier_lmg_rigs_throw"),
+                "anim2: model(kind, clip) applies clipFor");
+        // the builder's table and files (rig_kinds.txt) against has()
+        try {
+            java.util.Set<String> lines = new java.util.HashSet<>(Files.readAllLines(root.resolve("tools/ai/soldier-tests/rig_kinds.txt")));
+            boolean same = true, files = true;
+            for (int k = 0; k < SoldierKind.COUNT; k++)
+                for (int c = 0; c < SoldierRigPlan.NAMES.length; c++) {
+                    String id = SoldierRigPlan.model(SoldierKind.ART[k], c);
+                    boolean in = lines.contains(SoldierKind.ART[k] + " " + SoldierRigPlan.NAMES[c]);
+                    same &= in == SoldierRigPlan.has(k, c);
+                    files &= Files.exists(root.resolve("src/main/resources/assets/radaraddon/sam_models/" + id + ".json")) == SoldierRigPlan.has(k, c);
+                }
+            check(same && lines.size() == count(), "anim2: rig_kinds.txt is has()'s table");
+            check(files, "anim2: a clip file exactly where has() says");
+            java.util.Set<String> blend = new java.util.HashSet<>(Files.readAllLines(root.resolve("tools/ai/soldier-tests/rig_blend.txt")));
+            java.util.Set<String> mine = new java.util.HashSet<>();
+            for (String[] e : SoldierRigPlan.minBlendRows()) mine.add(String.join(" ", e));
+            boolean lookup = true;
+            for (String[] e : SoldierRigPlan.minBlendRows()) {
+                int k = java.util.Arrays.asList(SoldierKind.ART).indexOf(e[0]);
+                int a = java.util.Arrays.asList(SoldierRigPlan.NAMES).indexOf(e[2]), b = java.util.Arrays.asList(SoldierRigPlan.NAMES).indexOf(e[3]);
+                lookup &= SoldierRigPlan.minBlend(k, e[1].equals("upper"), a, b) == Integer.parseInt(e[4]);
+            }
+            check(blend.equals(mine) && lookup && SoldierRigPlan.minBlend(SoldierKind.RIFLE, true, SoldierRigPlan.AIM, L) == 0, "anim2: minBlend is rig_blend.txt's table");
+        } catch (java.io.IOException ex) {
+            check(false, "anim2: rig tables readable (" + ex + ")");
+        }
+        // upper clip and tick: a sign / throw from the change (not the aim's lowering), clamped; launchers breathe for a reload
+        float[] u = SoldierRigPlan.upperPick(SoldierKind.RIFLE, SoldierPose.SIGNAL, 1.5f, 100, SoldierPose.AIM, 50);
+        check(u[0] == SoldierRigPlan.SIGNAL && u[1] == 1.5f, "anim2: AIM -> SIGNAL: the sign's own clip from its first tick (" + u[0] + " " + u[1] + ")");
+        u = SoldierRigPlan.upperPick(SoldierKind.RIFLE, SoldierPose.SIGNAL, 99, 1000, SoldierPose.SIGNAL, 20);
+        check(u[1] == SoldierPose.SIGNAL_LEN, "anim2: the sign's tick clamped to its length");
+        u = SoldierRigPlan.upperPick(SoldierKind.LMG, SoldierPose.THROW, 3, 1000, SoldierPose.AIM, 50);
+        check(u[0] == SoldierRigPlan.THROW && u[1] == 3, "anim2: THROW's own clip on the change's clock");
+        u = SoldierRigPlan.upperPick(SoldierKind.VERBA, SoldierPose.RELOAD, 10, 70, SoldierPose.RELOAD, 10);
+        check(u[0] == R && u[1] == SoldierPose.mod(70, SoldierPose.HOLD_LOOP), "anim2: a launcher's reload breathes in low ready (tick on the age)");
+        u = SoldierRigPlan.upperPick(SoldierKind.RIFLE, SoldierPose.AIM, 3, 70, SoldierPose.AIM, 3);
+        check(u[0] == SoldierRigPlan.AIM && u[1] == SoldierPose.SHOULDERED, "anim2: aim at the shouldered frame");
+        check(SoldierRigPlan.aims(SoldierRigPlan.SIGNAL) && SoldierRigPlan.aims(SoldierRigPlan.THROW) && !SoldierRigPlan.aims(L), "anim2: the pelvis faces the aim through a sign / throw");
+        // stance: what a static sign / aim / reload kneels or stands on
+        int c = stanceRun(SoldierPose.CROUCH, SoldierPose.SIGNAL, SoldierPose.AIM);
+        check(SoldierRigPlan.lower(SoldierPose.AIM, c, false, 0) == SoldierRigPlan.CROUCH, "anim2: CROUCH -> SIGNAL -> AIM kneels");
+        c = stanceRun(SoldierPose.CROUCH, SoldierPose.AIM, SoldierPose.SIGNAL, SoldierPose.AIM);
+        check(SoldierRigPlan.lower(SoldierPose.AIM, c, false, 0) == SoldierRigPlan.CROUCH, "anim2: CROUCH -> AIM -> SIGNAL -> AIM kneels");
+        c = stanceRun(SoldierPose.HOLD, SoldierPose.AIM, SoldierPose.SIGNAL);
+        check(SoldierRigPlan.lower(SoldierPose.SIGNAL, c, false, 0) == SoldierRigPlan.STAND, "anim2: HOLD -> AIM -> SIGNAL stands");
+        c = stanceRun(SoldierPose.CROUCH, SoldierPose.AIM, SoldierPose.RELOAD);
+        check(SoldierRigPlan.lower(SoldierPose.RELOAD, c, false, 0) == SoldierRigPlan.CROUCH, "anim2: CROUCH -> AIM -> RELOAD kneels");
+        // a peek's settled stance written back: an odd (standing) peek into a reload stands on
+        int carried = SoldierRigPlan.stanceOf(SoldierRigPlan.lowerPeek(SoldierPose.AIM, SoldierPose.CROUCH, false, 0, true, 1));
+        carried = SoldierRigPlan.stance(carried, SoldierPose.RELOAD, SoldierPose.AIM);
+        check(SoldierRigPlan.lower(SoldierPose.RELOAD, carried, false, 0) == SoldierRigPlan.STAND, "anim2: an odd peek (standing) into a reload stands");
+        // a sign over a peek's aim does not change the legs (the renderer maps SIGNAL to AIM for the peek)
+        check(SoldierRigPlan.lowerPeek(SoldierPose.AIM, SoldierPose.CROUCH, false, 0, true, 1) == SoldierRigPlan.STAND
+                && SoldierRigPlan.lowerPeek(SoldierPose.AIM, SoldierPose.CROUCH, false, 0, true, 2) == SoldierRigPlan.CROUCH, "anim2: a sign in a peek keeps the peek's stand / kneel");
+        check(SoldierRigPlan.lower(SoldierPose.DRAG, SoldierPose.HOLD, true, 0) == SoldierRigPlan.WALK_LOW && SoldierRigPlan.lower(SoldierPose.DOWNED, SoldierPose.HOLD, false, 0) == SoldierRigPlan.STAND
+                && SoldierRigPlan.upper(SoldierPose.PRONE) == L, "anim2: drag walks low, downed / prone stand (laid flat), low ready");
+        // lying: flat eases in over 12 ticks, out over 8; extras: twist / lean scale by (1 - flat), no kick flat or dead
+        float fl = SoldierRig.flatStep(0, SoldierPose.PRONE, 6, false);
+        check(near(fl, 0.5, 1e-6) && SoldierRig.flatStep(1, SoldierPose.HOLD, 4, false) == 0.5f && SoldierRig.flatStep(0, SoldierPose.PRONE, 1, true) == 1f
+                && SoldierRig.flatStep(0, SoldierPose.AIM, 5, false) == 0f, "anim2: lying eases in 12 / out 8 ticks, from the pose");
+        float[] e = SoldierRig.extras(40, 10, 0.8f, 0.5f, false);
+        check(near(e[0], 20, 1e-6) && near(e[1], 5, 1e-6) && e[2] == 0, "anim2: half flat - half twist and lean, no kick");
+        e = SoldierRig.extras(40, 10, 0.8f, 0, true);
+        check(e[0] == 40 && e[2] == 0, "anim2: dead - no kick");
+        e = SoldierRig.extras(40, 10, 0.8f, 0, false);
+        check(e[0] == 40 && e[1] == 10 && near(e[2], 0.8, 1e-6), "anim2: standing - all as is");
+        // legs' turn: back to 0 while lying, kept standing, toward the step while stepping in a loop
+        check(SoldierGait.legTarget(40, true, true, 0.1f, SoldierGait.FORWARD, 1, 1) == 0 && SoldierGait.legTarget(40, false, false, 0, SoldierGait.FORWARD, 0, 0) == 40
+                && SoldierGait.legTarget(40, true, true, 0, SoldierGait.FORWARD, 1, 0) == 0, "anim2: legs' turn none lying, kept standing, toward the step");
+        // blend length from the turn: 60 -> 4, 90 -> 5, 105 -> 6, huge -> 8; none from nothing
+        check(blendFor(60) == 4 && blendFor(90) == 5 && blendFor(105) == 6 && blendFor(175) == 8 && SoldierRig.blendTicks(null, new float[9], new boolean[]{true}, true, new float[3]) == 4,
+                "anim2: blendTicks by the largest turn (" + blendFor(60) + " " + blendFor(90) + " " + blendFor(105) + " " + blendFor(175) + ")");
+        check(SoldierRig.weight(2, 4) == 0.5f && SoldierRig.weight(3, 6) == 0.5f && SoldierRig.weight(6, 6) == 1 && SoldierRig.weight(0, 6) == 0, "anim2: the blend's smoothstep over T");
+        check(SoldierRigPlan.SIGNAL_BLEND_MAX + 5 + 4 + 5 <= SoldierPose.SIGNAL_LEN, "anim2: the sign is held >= 4 ticks after its longest blend");
+    }
+
+    static int count() {
+        int n = 0;
+        for (int k = 0; k < SoldierKind.COUNT; k++) for (int c = 0; c < SoldierRigPlan.NAMES.length; c++) if (SoldierRigPlan.has(k, c)) n++;
+        return n;
+    }
+
+    /** The carried stance after a run of poses (the renderer's rule: stance(carried, pose, before) at each change). */
+    static int stanceRun(int... poses) {
+        int carried = poses[0];
+        for (int i = 1; i < poses.length; i++) carried = SoldierRigPlan.stance(carried, poses[i], poses[i - 1]);
+        return carried;
+    }
+
+    /** blendTicks for one node turned deg about Y (rest 0). */
+    static int blendFor(float deg) {
+        float[] a = new float[9], b = new float[9];
+        a[6] = a[7] = a[8] = b[6] = b[7] = b[8] = 1;
+        b[4] = deg;
+        return SoldierRig.blendTicks(a, b, new boolean[]{true}, true, new float[3]);
+    }
+
     // ---------------- SOLDIER-ANIM: gait, leg IK, layered rig ----------------
 
     static void anim() {
@@ -2256,7 +2366,8 @@ public final class SoldierChecks {
         check(SoldierRigPlan.lower(P_AIM, P_HOLD, true, SoldierGait.CLIP_STRAFE_L) == SoldierRigPlan.STRAFE_L && SoldierRigPlan.lower(P_AIM, P_HOLD, true, SoldierGait.CLIP_FORWARD) == SoldierRigPlan.WALK_LOW, "anim: aiming on the move: strafe or walk low by the gait");
         check(SoldierRigPlan.lower(P_REL, P_CR, false, 0) == SoldierRigPlan.CROUCH && SoldierRigPlan.lower(P_AIM, P_HOLD, false, 0) == SoldierRigPlan.STAND, "anim: still after a crouch: crouched, else standing");
         check(SoldierRigPlan.lower(P_CR, P_HOLD, false, 0) == SoldierRigPlan.CROUCH && SoldierRigPlan.lower(P_HOLD, P_HOLD, false, 0) == SoldierRigPlan.STAND, "anim: crouch / hold");
-        check(SoldierRigPlan.lower(SoldierPose.PRONE, P_HOLD, false, 0) == SoldierRigPlan.NONE && !SoldierRigPlan.covers(SoldierPose.SIGNAL), "anim: prone / signal not covered (old drawing)");
+        // SOLDIER-ANIM2 (card 4.2): this sample-era check ("prone / signal not covered") is superseded - every pose is drawn
+        check(SoldierRigPlan.covers(SoldierPose.SIGNAL) && SoldierRigPlan.lower(SoldierPose.PRONE, P_HOLD, false, 0) == SoldierRigPlan.STAND, "anim: prone / signal covered (ANIM2)");
         check(SoldierRigPlan.upper(P_AIM) == SoldierRigPlan.AIM && SoldierRigPlan.upper(P_WALK) == SoldierRigPlan.LOW_READY && SoldierRigPlan.aims(SoldierRigPlan.RELOAD) && !SoldierRigPlan.aims(SoldierRigPlan.LOW_READY), "anim: upper clips");
         check(SoldierRigPlan.model("rifle", SoldierRigPlan.STRAFE_R).equals("soldier_rifle_rigs_strafer") && SoldierRigPlan.loops(SoldierRigPlan.RUN) && !SoldierRigPlan.loops(SoldierRigPlan.CROUCH), "anim: model names match build_soldier_rig.py");
     }

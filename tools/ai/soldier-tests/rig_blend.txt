@@ -1,0 +1,16 @@
+rifle lower stand run 5
+rifle lower stand walklow 5
+rifle upper reload highready 5
+lmg lower stand run 5
+lmg lower stand walklow 5
+lmg upper reload aim 6
+lmg upper reload highready 6
+lmg upper reload signal 6
+sniper lower stand run 5
+sniper lower stand walklow 5
+verba lower stand run 5
+verba lower stand walklow 5
+verba upper throw hold 5
+rpg lower stand run 5
+rpg lower stand walklow 5
+rpg upper throw hold 5

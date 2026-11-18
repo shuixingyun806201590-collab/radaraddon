@@ -58,6 +58,15 @@ public final class SoldierGait {
 
     public static final double LEG_MAX = 55;
 
+    /**
+     * SOLDIER-ANIM2 (card 3.4): the legs' turn to approach - lying (flat > 0): none (a turn left on a flat body rolls the legs
+     * about it); stepping in a loop clip: toward the movement; otherwise kept (review r2 S2: no twist of the planted feet).
+     */
+    public static float legTarget(float current, boolean steps, boolean loops, float flat, int kind, double f, double s) {
+        if (flat > 0) return 0f;
+        return steps && loops ? legOffset(kind, f, s) : current;
+    }
+
     private static double wrap(double d) {
         d %= 360;
         return d >= 180 ? d - 360 : d < -180 ? d + 360 : d;

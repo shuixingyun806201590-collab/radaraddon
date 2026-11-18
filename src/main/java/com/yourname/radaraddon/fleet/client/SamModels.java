@@ -98,6 +98,15 @@ public final class SamModels {
   for(SamNode node:model)node.markSoldier(top,false,upper);
   return upper;
  }
+ /** SOLDIER-ANIM2: each node's rest rotation (3 floats a node, by soldierIndex); null while parsing. */
+ public static float[] soldierRests(String id){
+  List<SamNode> model=MODELS.get(id);
+  int n=soldierNodes(id);
+  if(model==null||n<=0)return null;
+  float[] out=new float[n*3];
+  for(SamNode node:model)node.restSoldier(out);
+  return out;
+ }
  /** SOLDIER-ANIM: soldierIndex of a named node, or -1 (also while parsing). */
  public static int soldierNode(String id,String name){
   List<SamNode> model=MODELS.get(id);

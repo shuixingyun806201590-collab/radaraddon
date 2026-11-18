@@ -13,35 +13,94 @@ import com.yourname.radaraddon.campaign.soldier.SoldierRig;
 import com.yourname.radaraddon.campaign.soldier.SoldierRigPlan;
 import com.yourname.radaraddon.campaign.soldier.SoldierRigState;
 import com.yourname.radaraddon.fleet.client.SamModels;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.util.Mth;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
 /**
- * SOLDIER-ANIM sample (off unless -Dradaraddon.soldier.animSample=true; riflemen only): the layered rig. The legs play the lower
- * clip (stand / run / walk low / strafe / crouch) at the gait's phase from the movement in the pelvis frame (SoldierGait); the
- * body from the spine up plays the upper clip (low ready / aim / reload) on the pose clock; each layer blends 4 ticks when its
- * clip changes; the pelvis turns toward the aim while aiming (SoldierRig.pelvisTarget, 30 degrees a tick), the spine twists the
- * rest (+-60) and takes the recoil. False: not drawn here (another pose, another kind, the models still parsing) - the caller
- * draws the old way. Render thread. Top-level class.
+ * SOLDIER-ANIM2 (on unless -Dradaraddon.soldier.rig=false - only "false" turns it off; every kind, every pose): the layered rig.
+ * The legs play the lower clip (stand / run / walk low / strafe / crouch) at the gait's phase from the movement in the legs'
+ * frame (SoldierGait); the body from the spine up plays the upper clip (low ready / aim / reload / high ready / sign / throw;
+ * SoldierRigPlan.upperPick) on its own clock; each layer blends from what was last drawn when its clip changes, over
+ * SoldierRig.blendTicks or the clip pair's minimum (SoldierRigPlan.minBlend), into the aim with the MOUNT curve, from the aim to
+ * high ready out-quad; the pelvis turns toward the aim while the upper layer aims (30 degrees a tick), the spine twists the rest
+ * (+-60), leans in a peek and takes the recoil; PRONE / DOWNED lie the whole rig flat. A kind draws here only once all its clips
+ * are parsed (the old drawing until then, never back after: no flicker between the two); its mesh is the kind's hold model
+ * (the other clips carry tracks only). False: not drawn here - the caller draws the old way. Render thread. Top-level class.
  */
 public final class SoldierRigRenderer {
-    public static final boolean ON = Boolean.getBoolean("radaraddon.soldier.animSample");
+    public static final boolean ON = !"false".equalsIgnoreCase(System.getProperty("radaraddon.soldier.rig", "true"));
+    /** Per kind: all clip files present (checked at each resource reload); all parsed; failed (empty model). */
+    private static final boolean[] PRESENT = new boolean[SoldierKind.COUNT], READY = new boolean[SoldierKind.COUNT],
+            BROKEN = new boolean[SoldierKind.COUNT];
 
     private SoldierRigRenderer() {}
 
-    static boolean render(SoldierMob s, float partial, float age, float dt, boolean first, float kick, int level, PoseStack pose,
+    /**
+     * Each resource reload (SiegeSoldierRenderer's constructor): which kinds have every clip, and their parses (plus the old
+     * drawing's own, given) started after the reload's FleetModels.reset - Minecraft.tell runs after the current reload task,
+     * whose AddLayers event clears the parsed models.
+     */
+    static void reload(ResourceManager resources, List<String> also) {
+        Arrays.fill(PRESENT, false);
+        Arrays.fill(READY, false);
+        Arrays.fill(BROKEN, false);
+        List<String> parse = new ArrayList<>(also);
+        for (int k = 0; k < SoldierKind.COUNT; k++) {
+            List<String> missing = new ArrayList<>();
+            List<String> ids = new ArrayList<>();
+            for (int c = 0; c < SoldierRigPlan.NAMES.length; c++) {
+                if (!SoldierRigPlan.has(k, c)) continue;
+                String id = SoldierRigPlan.model(k, c);
+                ids.add(id);
+                if (resources.getResource(new ResourceLocation("radaraddon", "sam_models/" + id + ".json")).isEmpty()) missing.add(id + " json");
+                if (c == SoldierRigPlan.LOW_READY && resources.getResource(SamModels.texture(id)).isEmpty()) missing.add(id + " png");
+            }
+            PRESENT[k] = missing.isEmpty();
+            if (PRESENT[k]) parse.addAll(ids);
+            else com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[Soldier] rig: {} missing {} - drawn the old way", SoldierKind.ART[k], missing);
+        }
+        if (ON) Minecraft.getInstance().tell(() -> { for (String id : parse) SamModels.ready(id); });
+    }
+
+    /** All the kind's clips parsed (each call re-issues a parse a reset cleared); logs once when it gets there. */
+    static boolean kindReady(int k) {
+        if (!PRESENT[k] || BROKEN[k]) return false;
+        if (READY[k]) return true;
+        boolean all = true;
+        for (int c = 0; c < SoldierRigPlan.NAMES.length; c++)
+            if (SoldierRigPlan.has(k, c) && !SamModels.ready(SoldierRigPlan.model(k, c))) all = false;
+        if (all) {
+            READY[k] = true;
+            com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[Soldier] rig ready {}", SoldierKind.ART[k]);
+        }
+        return all;
+    }
+
+    static boolean render(SoldierMob s, float partial, float age, float dt, float kick, int level, PoseStack pose,
                           MultiBufferSource buffers, int light, int overlay) {
-        if (!ON || s.kind() != SoldierKind.RIFLE) return false;
-        int want = s.clientPose(), before = s.clientBefore();
-        if (!SoldierRigPlan.covers(want)) return false;
-        String art = SoldierKind.ART[SoldierKind.RIFLE];
-        String base = SoldierRigPlan.model(art, SoldierRigPlan.LOW_READY);
+        if (!ON) return false;
+        int kind = SoldierKind.clamp(s.kind());
+        if (!kindReady(kind)) return false;
+        String base = SoldierRigPlan.model(kind, SoldierRigPlan.LOW_READY);
         int n = SamModels.soldierNodes(base);
-        if (n <= 0) return false;
+        if (n == 0) { broken(kind, base); return false; }
+        if (n < 0) { READY[kind] = false; return false; }   // cleared by a reset after all: parse again (kindReady)
         SoldierRigState r = s.rig == null ? (s.rig = new SoldierRigState()) : s.rig;
-        if (r.isUpper == null || r.isUpper.length != n) {
+        // review r4 S1: the first frame is the rig's own (no state yet, or a gap) - not the old path's array allocation
+        boolean first = dt < 0;
+        int want = s.clientPose(), before = s.clientBefore();
+        if (r.isUpper == null || r.isUpper.length != n || r.kind != kind) {
             r.isUpper = SamModels.soldierLayer(base, "spine");
-            if (r.isUpper == null) return false;
+            r.rests = SamModels.soldierRests(base);
+            if (r.isUpper == null || r.rests == null) return false;
+            r.kind = kind;
             r.spine = SamModels.soldierNode(base, "spine");
             r.torso = SamModels.soldierNode(base, "torso");
             r.pelvis = SamModels.soldierNode(base, "pelvis");
@@ -51,7 +110,14 @@ public final class SoldierRigRenderer {
             r.last = new float[n * 9];
             r.lowerFrom = r.upperFrom = null;
             r.lowerClip = r.upperClip = SoldierRigPlan.NONE;
+            r.carried = before;
+            r.stanceChanged = s.clientChanged();
             first = true;
+        }
+        // SOLDIER-ANIM2: the stance under signs, throws and aim / reload (SoldierRigPlan.stance)
+        if (s.clientChanged() != r.stanceChanged) {
+            r.carried = SoldierRigPlan.stance(r.carried, want, before);
+            r.stanceChanged = s.clientChanged();
         }
         // the gait: this frame's movement in the pelvis frame
         double x = Mth.lerp(partial, s.xo, s.getX()), z = Mth.lerp(partial, s.zo, s.getZ());
@@ -63,69 +129,104 @@ public final class SoldierRigRenderer {
         float since = s.tickCount - s.clientChanged() + partial;
         boolean moving = s.walkAnimation.speed() >= 0.01f;
         float[] f = SoldierPose.frame(want, before, since, age, s.walkAnimation.position(partial), !moving);
-        int upperClip = (int) f[0] == SoldierPose.AIM ? SoldierRigPlan.AIM : (int) f[0] == SoldierPose.RELOAD ? SoldierRigPlan.RELOAD : SoldierRigPlan.LOW_READY;
-        // SOLDIER-ANIM-P: the aim clip at the shouldered frame - the raise is the blend's curve (MOUNT), not the clip's 24 ticks
-        if (upperClip == SoldierRigPlan.AIM) f[1] = SoldierPose.SHOULDERED;
+        float[] up = SoldierRigPlan.upperPick(kind, want, since, age, f[0], f[1]);
+        int upperClip = (int) up[0];
+        float upperTick = up[1];
+        r.flat = SoldierRig.flatStep(r.flat, want, dt, first);
         float target = SoldierRig.pelvisTarget(SoldierRigPlan.aims(upperClip), headYaw, bodyYaw);
         r.pelvisYaw = fresh ? target : SoldierBlend.approachYaw(r.pelvisYaw, target, dt, SoldierBlend.YAW_MAX, SoldierBlend.YAW_TAU);
         double[] fs = SoldierGait.local(dx, dz, r.pelvisYaw);
         r.gaitKind = SoldierGait.kind(r.gaitKind, fs[0], fs[1]);
         r.gaitClip = SoldierGait.clip(r.gaitKind, fs[1], r.gaitClip);
-        // SOLDIER-ANIM-P: the peek from the pose and the sideways motion; on the way back the muzzle up (high ready) until home
+        // SOLDIER-ANIM-P: the peek from the pose and the sideways motion (SOLDIER-ANIM2: a hand sign over the peek's aim is the aim);
+        // on the way back the muzzle up (high ready) until home
+        int peekPose = want == SoldierPose.SIGNAL ? SoldierPose.AIM : want;
         SoldierPeekView pv = r.peek;
-        if (dt > 0) pv.frame(want, age, fs[1] / dt);   // review S2: a second pass in the same frame (shadows) does not count as standing still
+        if (dt > 0) pv.frame(peekPose, age, fs[1] / dt);   // review S2: a second pass in the same frame (shadows) does not count as standing still
         float sinceReturn = age - pv.returnAge;
-        if (want == SoldierPose.CROUCH && !Float.isNaN(pv.returnAge) && (sinceReturn < SoldierPeekView.LEAN_IN || moving && sinceReturn < 20)) upperClip = SoldierRigPlan.HIGH_READY;   // S3: the way back only
-        float upperTick = upperClip == SoldierRigPlan.LOW_READY ? SoldierPose.mod(age, SoldierPose.HOLD_LOOP) : upperClip == SoldierRigPlan.HIGH_READY ? 0 : f[1];
+        if (want == SoldierPose.CROUCH && !Float.isNaN(pv.returnAge) && (sinceReturn < SoldierPeekView.LEAN_IN || moving && sinceReturn < 20)) {
+            upperClip = SoldierRigPlan.HIGH_READY;   // S3: the way back only
+            upperTick = 0;
+        }
         // in a peek "moving" is this frame's own step (the walk animation decays for ticks after a slide: the strafe clip stayed on
         // at the spot and the stand / kneel turn never showed)
         boolean stepping = dt > 0 ? Math.hypot(fs[0], fs[1]) / dt > SoldierPeekView.SIDE_MOVE : r.stepping;
         r.stepping = stepping;
-        int lowerClip = SoldierRigPlan.lowerPeek(want, before, pv.peek ? stepping : moving, r.gaitClip, pv.peek, pv.count);
+        int lowerClip = SoldierRigPlan.lowerPeek(peekPose, r.carried, pv.peek ? stepping : moving, r.gaitClip, pv.peek, pv.count);
+        // SOLDIER-ANIM2 (review r4 S3): a peek's settled stand / kneel is the stance a reload from it keeps
+        if (pv.peek && peekPose == SoldierPose.AIM && !stepping) r.carried = SoldierRigPlan.stanceOf(lowerClip);
         // SOLDIER-ANIM-P (review: foot slip): the legs turn toward the movement (within +-55) so that it runs along the clip's
-        // axis; held while standing (a planted foot must not pivot); the gait's phase
+        // axis; held while standing (a planted foot must not pivot), none while lying (SoldierGait.legTarget); the gait's phase
         // then advances in the legs' own frame
         boolean steps = dt > 0 && Math.hypot(fs[0], fs[1]) / dt > SoldierPeekView.SIDE_MOVE;
-        // review r2 S2: kept when stopping (turning the legs back at the spot twisted the planted feet); changed on the next step
-        float legTarget = steps && SoldierRigPlan.loops(lowerClip) ? SoldierGait.legOffset(r.gaitKind, fs[0], fs[1]) : r.legOffset;
+        float legTarget = SoldierGait.legTarget(r.legOffset, steps, SoldierRigPlan.loops(lowerClip), r.flat, r.gaitKind, fs[0], fs[1]);
         r.legOffset = fresh ? legTarget : SoldierBlend.approachYaw(r.legOffset, legTarget, dt, SoldierBlend.YAW_MAX, SoldierBlend.YAW_TAU);
         double[] fl = SoldierGait.local(dx, dz, r.pelvisYaw + r.legOffset);
         if (SoldierRigPlan.loops(lowerClip)) r.phase = SoldierGait.advance(r.phase, r.gaitKind, fl[0], fl[1], SoldierRigPlan.STRIDE[lowerClip]);
         float lowerTick = SoldierRigPlan.loops(lowerClip) ? (float) (r.phase * SoldierRigPlan.CYCLE_TICKS) : 0;
         r.lastLowerTick = lowerTick;
-        String lowerId = SoldierRigPlan.model(art, lowerClip), upperId = SoldierRigPlan.model(art, upperClip);
-        if (!SamModels.sampleSoldier(lowerId, lowerTick, r.lower) || !SamModels.sampleSoldier(upperId, upperTick, r.upper)) return false;
-        // each layer blends from what was last drawn when its clip changes
-        if (lowerClip != r.lowerClip) { r.lowerFrom = first ? null : r.last.clone(); r.lowerAt = age; r.lowerClip = lowerClip; }
-        if (upperClip != r.upperClip) {
-            // SOLDIER-ANIM-P: up into the aim with the overshooting MOUNT curve; into high ready out-quad over 3 ticks; else 4 ticks
-            r.upperCurve = upperClip == SoldierRigPlan.AIM && (r.upperClip == SoldierRigPlan.LOW_READY || r.upperClip == SoldierRigPlan.HIGH_READY) ? SoldierRig.MOUNT
-                    : upperClip == SoldierRigPlan.HIGH_READY ? SoldierRig.OUT_QUAD : -1;
-            r.upperFrom = first ? null : r.last.clone(); r.upperAt = age; r.upperClip = upperClip;
+        r.lastUpperTick = upperTick;
+        // the clips drawn (a kind's missing clip is low ready); the mesh is always the kind's hold model
+        int lowerDrawn = SoldierRigPlan.clipFor(kind, lowerClip), upperDrawn = SoldierRigPlan.clipFor(kind, upperClip);
+        if (!SamModels.sampleSoldier(SoldierRigPlan.model(kind, lowerClip), lowerTick, r.lower)
+                || !SamModels.sampleSoldier(SoldierRigPlan.model(kind, upperClip), upperTick, r.upper)) { READY[kind] = false; return false; }
+        // each layer blends from what was last drawn when its clip changes, over its own length (SOLDIER-ANIM2)
+        if (lowerDrawn != r.lowerClip) {
+            r.lowerFrom = first ? null : r.last.clone();
+            r.lowerAt = age;
+            r.lowerT = Math.min(SoldierRig.BLEND_CAP, Math.max(SoldierRig.blendTicks(r.lowerFrom, r.lower, r.isUpper, false, r.rests),
+                    SoldierRigPlan.minBlend(kind, false, r.lowerClip, lowerDrawn)));
+            r.lowerClip = lowerDrawn;
         }
-        float wl = r.lowerFrom == null ? 1f : SoldierBlend.weight(age - r.lowerAt);
+        if (upperDrawn != r.upperClip) {
+            // SOLDIER-ANIM-P: up into the aim with the overshooting MOUNT curve; from the aim into high ready out-quad over 3 ticks
+            r.upperCurve = upperDrawn == SoldierRigPlan.AIM && (r.upperClip == SoldierRigPlan.LOW_READY || r.upperClip == SoldierRigPlan.HIGH_READY) ? SoldierRig.MOUNT
+                    : upperDrawn == SoldierRigPlan.HIGH_READY && r.upperClip == SoldierRigPlan.AIM ? SoldierRig.OUT_QUAD : -1;
+            r.upperFrom = first ? null : r.last.clone();
+            r.upperAt = age;
+            int t = Math.min(SoldierRig.BLEND_CAP, Math.max(SoldierRig.blendTicks(r.upperFrom, r.upper, r.isUpper, true, r.rests),
+                    SoldierRigPlan.minBlend(kind, true, r.upperClip, upperDrawn)));
+            r.upperT = upperDrawn == SoldierRigPlan.SIGNAL ? Math.min(t, SoldierRigPlan.SIGNAL_BLEND_MAX) : t;   // the hand sign holds >= 4 ticks
+            r.upperClip = upperDrawn;
+        }
+        float wl = r.lowerFrom == null ? 1f : SoldierRig.weight(age - r.lowerAt, r.lowerT);
         float tu = age - r.upperAt;
         float wu = r.upperFrom == null ? 1f : r.upperCurve == SoldierRig.MOUNT ? SoldierRig.ease(SoldierRig.MOUNT, tu)
-                : r.upperCurve == SoldierRig.OUT_QUAD ? SoldierRig.ease(SoldierRig.OUT_QUAD, tu / SoldierPeekView.LEAN_IN) : SoldierBlend.weight(tu);
+                : r.upperCurve == SoldierRig.OUT_QUAD ? SoldierRig.ease(SoldierRig.OUT_QUAD, tu / SoldierPeekView.LEAN_IN) : SoldierRig.weight(tu, r.upperT);
         boolean upperDone = r.upperCurve == SoldierRig.MOUNT ? tu >= SoldierRig.MOUNT_END : wu >= 1f;
         if (wl >= 1f) r.lowerFrom = null;
         if (upperDone) { r.upperFrom = null; wu = 1f; }
         SoldierRig.blend(r.lowerFrom, r.lower, wl, r.isUpper, false, r.frame);
         SoldierRig.blend(r.upperFrom, r.upper, wu, r.isUpper, true, r.frame);
-        System.arraycopy(r.frame, 0, r.last, 0, r.frame.length);   // the blend base: before twist, lean and kick
+        System.arraycopy(r.frame, 0, r.last, 0, r.frame.length);   // the blend base: before twist, lean, kick and the legs' turn
         r.lastUpperW = r.upperFrom == null ? 1f : wu;
-        r.lastLean = pv.side * pv.lean(age);
-        SoldierRig.lean(r.frame, r.spine, -r.lastLean);   // + side = the soldier's right = model -Rz (model faces -z)
-        SoldierRig.apply(r.frame, r.spine, r.torso, SoldierRig.twist(headYaw, r.pelvisYaw), s.deathTime > 0 ? 0f : kick);
+        boolean dead = s.deathTime > 0;
+        float[] e = SoldierRig.extras(SoldierRig.twist(headYaw, r.pelvisYaw), pv.side * pv.lean(age), kick, r.flat, dead);
+        r.lastTwist = e[0];
+        r.lastLean = e[1];
+        r.lastKick = e[2];
+        SoldierRig.lean(r.frame, r.spine, -e[1]);   // + side = the soldier's right = model -Rz (model faces -z)
+        SoldierRig.apply(r.frame, r.spine, r.torso, e[0], e[2]);
         SoldierRig.turnLegs(r.frame, r.pelvis, r.spine, r.legOffset);
         pose.pushPose();
         pose.mulPose(Axis.YP.rotationDegrees(180f - r.pelvisYaw));
-        if (s.deathTime > 0) {
+        if (dead) {
             float d = Mth.sqrt((s.deathTime + partial - 1f) / 20f * 1.6f);
             pose.mulPose(Axis.ZP.rotationDegrees(Math.min(1f, d) * 90f));
         }
-        boolean drawn = SamModels.drawSoldierRig(lowerId, r.frame, level, SoldierLod.EDGE, pose, buffers, light, overlay);
+        if (r.flat > 0) {
+            // SOLDIER-ANIM2: lying - the old drawing's lay (face down on the collision box, lifted by the body's front depth)
+            pose.translate(0, 0.4f * r.flat, 0.95f * r.flat);
+            pose.mulPose(Axis.XP.rotationDegrees(-90f * r.flat));
+        }
+        boolean drawn = SamModels.drawSoldierRig(base, r.frame, level, SoldierLod.EDGE, pose, buffers, light, overlay);
         pose.popPose();
+        if (drawn) r.drawnAge = age;
         return drawn;
+    }
+
+    private static void broken(int kind, String id) {
+        if (!BROKEN[kind]) com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[Soldier] rig: {} parsed empty - {} drawn the old way", id, SoldierKind.ART[kind]);
+        BROKEN[kind] = true;
     }
 }

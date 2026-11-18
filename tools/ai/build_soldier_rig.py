@@ -23,11 +23,32 @@ import sys
 
 import numpy as np
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 MODELS = ROOT / "src/main/resources/assets/radaraddon/sam_models"
 TEX = ROOT / "src/main/resources/assets/radaraddon/textures/sam"
 POSES = ["hold", "walk", "aim", "reload"]
-KIND = "rifle"
+# SOLDIER-ANIM2 (card 3.1): every kind; each kind's mesh lives in soldier_<kind>_rigs_hold only (the renderer draws that one),
+# every other clip is the same tree, pivots and rests with empty faces and only its own layer's tracks
+KINDS = ["rifle", "lmg", "sniper", "verba", "rpg"]
+LOWER = ["stand", "run", "walklow", "strafel", "strafer", "crouch"]
+UPPER = ["hold", "aim", "reload", "highready", "signal", "throw"]
+LOWER_NODES = ("root", "pelvis", "right_leg", "left_leg", "right_shin", "left_shin")
+
+
+def has(kind, clip):
+    """SoldierRigPlan.has: launchers (verba, rpg) have no reload and no high ready."""
+    if clip in ("reload", "highready"):
+        return kind not in ("verba", "rpg")
+    return clip in LOWER or clip in UPPER
+
+
+def out_name(kind, clip):
+    return f"soldier_{kind}_rigs_{clip}"
+
+
+KIND = "rifle"   # the kind being built (set per kind by main)
 OUT = "soldier_rifle_rigs_{}"
 KEY_TOL, MID_TOL = 1e-3, 1e-2
 
@@ -101,6 +122,28 @@ def euler_zyx(r):
 
 def unwrap(prev, cur):
     return [c + 360.0 * round((p - c) / 360.0) for p, c in zip(prev, cur)]
+
+
+def euler_near(r, prev):
+    """SOLDIER-ANIM2 (card 3.1, review M4): Z-Y-X angles of r nearest to prev. Two solutions (x, y, z) and (x + 180, 180 - y,
+    z + 180); each unwrapped toward prev (+-360 per axis), the closer one wins. Gimbal lock (|cos y| < 1e-6): z stays prev's,
+    x solved. No prev: the |y| <= 90 one."""
+    sy = max(-1.0, min(1.0, -r[2, 0]))
+    y = math.asin(sy)
+    if abs(math.cos(y)) < 1e-6:
+        z = math.radians(prev[2]) if prev is not None else 0.0
+        x = z + math.atan2(r[0, 1], r[1, 1]) if y > 0 else -z + math.atan2(-r[0, 1], r[1, 1])
+        a = [math.degrees(x), math.degrees(y), math.degrees(z)]
+        return a if prev is None else unwrap(prev, a)
+    x, z = math.atan2(r[2, 1], r[2, 2]), math.atan2(r[1, 0], r[0, 0])
+    a = [math.degrees(x), math.degrees(y), math.degrees(z)]
+    b = [a[0] + 180.0, 180.0 - a[1], a[2] + 180.0]
+    if prev is None:
+        return a
+    a, b = unwrap(prev, a), unwrap(prev, b)
+    da = sum(abs(p - c) for p, c in zip(prev, a))
+    db = sum(abs(p - c) for p, c in zip(prev, b))
+    return a if da <= db else b
 
 
 # ---------------- tree edits ----------------
@@ -181,9 +224,7 @@ def reparent_weapon(old_nodes, torso_new, weapon):
         w = worlds(old_nodes, t)
         loc = np.linalg.inv(w['torso']) @ w['weapon']
         r = loc[0:3, 0:3]
-        e = euler_zyx(r)
-        if prev is not None:
-            e = unwrap(prev, e)
+        e = euler_near(r, prev)
         prev = e
         tpos = loc[0:3, 3] - pv + r @ pv   # T(pv + pos) R T(-pv): translation = pv + pos - R pv
         eul.append(e)
@@ -195,8 +236,8 @@ def reparent_weapon(old_nodes, torso_new, weapon):
     return weapon
 
 
-def build(pose):
-    src = json.loads((MODELS / f"soldier_{KIND}_{pose}.json").read_text())
+def build(pose, kind=None):
+    src = json.loads((MODELS / f"soldier_{kind or KIND}_{pose}.json").read_text())
     old = src['nodes']
     nodes = copy.deepcopy(old)
     root = nodes[0]
@@ -225,7 +266,7 @@ KEYS = 32
 LOWER_CLIPS = {
     # name: (kind, reach (blocks, half a step), lift, pelvis drop, crouch foot offsets)
     'stand': ('still', 0.0, 0.0, 0.0),
-    'run': ('forward', 0.30, 0.18, 0.06),
+    'run': ('forward', 0.30, 0.18, 0.12),   # SOLDIER-ANIM2 (card 3.1 S2): deeper drop - the leg off the straight-knee IK singularity
     'walklow': ('forward', 0.20, 0.08, 0.14),
     'strafel': ('side', 0.16, 0.08, 0.10),
     'strafer': ('side', 0.16, 0.08, 0.10),
@@ -251,7 +292,7 @@ def foot_path(phase, reach, lift):
     if phase < 0.5:
         return reach - 4 * reach * phase, 0.0
     u = (phase - 0.5) * 2
-    return -reach + 2 * reach * u, lift * math.sin(math.pi * u)
+    return -reach + 2 * reach * u, lift * math.sin(math.pi * u) ** 2   # SOLDIER-ANIM2 (card 3.1 S2): lifts from zero speed (no knee snap)
 
 
 def lower_keys(name, hip_y, thigh, shin):
@@ -323,10 +364,16 @@ def check_lower(name, clip):
     sign = 1.0 if kind == 'forward' else (-1.0 if name == 'strafer' else 1.0)
     for i in range(n):
         t0, t1 = i / n * CYCLE, (i + 1) / n * CYCLE
+        fa = {sd: foot_world(nodes, sd, t0) for sd in ('left', 'right')}
+        fb = {sd: foot_world(nodes, sd, t1) for sd in ('left', 'right')}
+        low_a = min(fa, key=lambda sd: fa[sd][1])
+        low_b = min(fb, key=lambda sd: fb[sd][1])
         for side in ('left', 'right'):
-            a, b = foot_world(nodes, side, t0), foot_world(nodes, side, t1)
-            if max(a[1], b[1]) > 0.003:
-                continue   # swinging (or lifting off / touching down)
+            a, b = fa[side], fb[side]
+            # SOLDIER-ANIM2: only the lower foot counts as planted (card 3.7's rule); a swing foot lifting from zero speed is
+            # still near the ground while the other one is already down
+            if side != low_a or side != low_b or max(a[1], b[1]) > 0.003:
+                continue
             # planted: in the body's frame the foot moves back by body_step (model forward is -z; right is +x)
             moved = (b[axis] - a[axis]) * (1 if kind == 'forward' else -sign)
             slip = abs(moved - body_step) if kind == 'forward' else abs(abs(b[axis] - a[axis]) - body_step)
@@ -435,58 +482,206 @@ def check_high(clip, aim_nodes, rw, d):
     return ok
 
 
-def main():
-    check = '--check' in sys.argv
-    good = True
-    for pose in POSES:
-        new, old = build(pose)
-        out = MODELS / (OUT.format(pose) + '.json')
-        text = json.dumps(new, separators=(',', ':'))
-        good &= check_weapon(old, new, pose)
-        if check:
-            same = out.exists() and out.read_text() == text
-            print(f"{out.name}: {'same' if same else 'DIFFERS / missing'}")
-            good &= same
-        else:
-            out.write_text(text)
-            shutil.copyfile(TEX / f"soldier_{KIND}_{pose}.png", TEX / (OUT.format(pose) + '.png'))
-    base = json.loads((MODELS / (OUT.format('hold') + '.json')).read_text())['nodes'] if not check else build('hold')[0]['nodes']
-    for name in LOWER_CLIPS:
-        clip = build_lower(name, base)
-        good &= check_lower(name, clip)
-        out = MODELS / (OUT.format(name) + '.json')
-        text = json.dumps(clip, separators=(',', ':'))
-        if check:
-            same = out.exists() and out.read_text() == text
-            print(f"{out.name}: {'same' if same else 'DIFFERS / missing'}")
-            good &= same
-        else:
-            out.write_text(text)
-            shutil.copyfile(TEX / f"soldier_{KIND}_hold.png", TEX / (OUT.format(name) + '.png'))
-    aim_nodes = json.loads((MODELS / (OUT.format('aim') + '.json')).read_text())['nodes'] if not check else build('aim')[0]['nodes']
-    clip, rw, d = build_high(aim_nodes)
-    good &= check_high(clip, aim_nodes, rw, d)
-    out = MODELS / (OUT.format('highready') + '.json')
+# ---------------- SOLDIER-ANIM2: signal / throw placeholders (card 3.2) ----------------
+# From the aim pose at the shouldered time (every track frozen there), only the left upper arm moves (Rx: + swings the hand
+# forward / up, the art faces -Z); the right hand, the weapon and the rest stay put. Keys in ticks: (tick, delta Rx).
+SIGNAL_KEYS = [(0, 0.0), (6, 0.0), (11, 60.0), (15, 60.0), (20, 0.0)]   # held at the shoulder while the entry blend runs (<= 6)
+THROW_KEYS = [(0, 0.0), (4, -35.0), (7, 40.0), (18, 0.0)]                # back, forward (release at 6: SoldierSmoke.RELEASE), back
+
+
+def freeze_at(nodes, t):
+    def freeze(n):
+        tr = n.get('launch', {})
+        for k in ('p', 'r', 's'):
+            v = sample(tr.get(k, []), t)
+            tr[k] = [] if v is None else [[0.0] + [float(x) for x in v]]
+        n['launch'] = tr
+        for c in n['children']:
+            freeze(c)
+    for n in nodes:
+        freeze(n)
+
+
+def build_gesture(aim_nodes, keys):
+    nodes = copy.deepcopy(aim_nodes)
+    freeze_at(nodes, SHOULDERED_S)
+    arm = find(nodes, 'left_arm')
+    base = arm['launch']['r'][0][1:] if arm['launch']['r'] else [0.0, 0.0, 0.0]
+    arm['launch']['r'] = [[round(tk / 20.0, 5), base[0] + dx, base[1], base[2]] for tk, dx in keys]
+    if not arm['launch']['p']:
+        arm['launch']['p'] = [[0.0, 0.0, 0.0, 0.0]]
+    return {'nodes': nodes}
+
+
+def check_gesture(name, clip, aim_nodes, keys):
+    """The right hand and the weapon stay where the shouldered aim has them; the left arm turns at most 25 degrees a tick."""
+    ref = worlds(aim_nodes, SHOULDERED_S)
+    err = 0.0
+    for tk, _ in keys:
+        w = worlds(clip['nodes'], tk / 20.0)
+        err = max(err, max(float(np.abs(w[n] - ref[n]).max()) for n in ('right_forearm', 'weapon', 'magazine')))
+    speed = max(abs(b[1] - a[1]) / (b[0] - a[0]) for a, b in zip(keys, keys[1:]))
+    ok = err <= KEY_TOL and speed <= 25.0 + 1e-9
+    print(f"  {name}: hand / weapon held {err:.2e} (<= {KEY_TOL}), left arm {speed:.1f} deg/tick (<= 25) {'ok' if ok else 'FAIL'}")
+    return ok
+
+
+def strip(clip, layer):
+    """Faces off; only this layer's tracks (lower: root, pelvis, legs; upper: the spine's subtree)."""
+    nodes = copy.deepcopy(clip['nodes'])
+
+    def walk(n, inside):
+        n['q'] = []
+        inside = inside or n['name'] == 'spine'
+        keep = n['name'] in LOWER_NODES if layer == 'lower' else inside
+        if not keep:
+            n['launch'] = {'p': [], 'r': [], 's': []}
+        n['ready'] = {'p': [], 'r': [], 's': []}
+        for c in n['children']:
+            walk(c, inside)
+    for n in nodes:
+        walk(n, False)
+    return {'nodes': nodes}
+
+
+def shape(nodes, out=None):
+    """The tree as (name, pivot, rest) in pre-order (SamNode's soldierIndex order)."""
+    out = [] if out is None else out
+    for n in nodes:
+        out.append((n['name'], tuple(n['p']), tuple(n['r'])))
+        shape(n['children'], out)
+    return out
+
+
+def layer_ok(clip, layer):
+    bad = []
+
+    def walk(n, inside):
+        inside = inside or n['name'] == 'spine'
+        mine = n['name'] in LOWER_NODES if layer == 'lower' else inside
+        if n['q']:
+            bad.append(n['name'] + ' faces')
+        if not mine and any(n['launch'][k] for k in ('p', 'r', 's')):
+            bad.append(n['name'] + ' tracks')
+        for c in n['children']:
+            walk(c, inside)
+    for n in clip['nodes']:
+        walk(n, False)
+    return bad
+
+
+def emit(name, clip, check, good):
+    out = MODELS / (name + '.json')
     text = json.dumps(clip, separators=(',', ':'))
     if check:
         same = out.exists() and out.read_text() == text
-        print(f"{out.name}: {'same' if same else 'DIFFERS / missing'}")
-        good &= same
+        if not same:
+            print(f"  {out.name}: DIFFERS / missing")
+        return good and same
+    out.write_text(text)
+    return good
+
+
+def build_kind(kind, check):
+    global KIND, OUT
+    KIND, OUT = kind, f"soldier_{kind}_rigs_" + "{}"
+    good = True
+    print(f"{kind}:")
+    built = {}
+    for pose in POSES:
+        if not (MODELS / f"soldier_{kind}_{pose}.json").exists():
+            continue
+        new, old = build(pose, kind)
+        good &= check_weapon(old, new, f"  {pose}")
+        built[pose] = new
+    hold = built['hold']
+    clips = {'hold': hold}
+    if 'aim' in built:
+        clips['aim'] = strip(built['aim'], 'upper')
+    if has(kind, 'reload'):
+        clips['reload'] = strip(built['reload'], 'upper')
+    for name in LOWER:
+        clip = build_lower(name, hold['nodes'])
+        good &= check_lower(name, clip)
+        clips[name] = strip(clip, 'lower')
+    aim_nodes = built['aim']['nodes']
+    if has(kind, 'highready'):
+        clip, rw, d = build_high(aim_nodes)
+        good &= check_high(clip, aim_nodes, rw, d)
+        clips['highready'] = strip(clip, 'upper')
+    for name, keys in (('signal', SIGNAL_KEYS), ('throw', THROW_KEYS)):
+        clip = build_gesture(aim_nodes, keys)
+        good &= check_gesture(name, clip, aim_nodes, keys)
+        clips[name] = strip(clip, 'upper')
+    # one tree, pivots and rests for every clip of the kind; faces only in hold; each clip its own layer's tracks only
+    ref = shape(hold['nodes'])
+    for name, clip in clips.items():
+        if name == 'hold':
+            continue
+        if shape(clip['nodes']) != ref:
+            print(f"  {name}: tree / pivots / rests differ from hold FAIL")
+            good = False
+        bad = layer_ok(clip, 'lower' if name in LOWER else 'upper')
+        if bad:
+            print(f"  {name}: off-layer {bad[:4]} FAIL")
+            good = False
+    for name in LOWER + UPPER:
+        if has(kind, name) != (name in clips):
+            print(f"  {name}: table vs built differ FAIL")
+            good = False
+    for name, clip in clips.items():
+        good = emit(out_name(kind, name), clip, check, good)
+    if not check:
+        shutil.copyfile(TEX / f"soldier_{kind}_hold.png", TEX / (out_name(kind, 'hold') + '.png'))
+    good &= check_turn_legs(clips, kind)
+    return good, clips
+
+
+def check_turn_legs(clips, kind):
+    """SOLDIER-ANIM-P (review r2 S1): SoldierRig.turnLegs is exact only while pelvis and spine share a pivot, the pelvis has
+    no rest turn and no rotation keys, the spine no rest turn and no moves."""
+    ok = True
+    for name, clip in clips.items():
+        pel, spi = find(clip['nodes'], 'pelvis'), find(clip['nodes'], 'spine')
+        good = (pel['p'] == spi['p'] and all(v == 0 for v in pel['r']) and all(v == 0 for v in spi['r'])
+                and all(all(v == 0 for v in k[1:]) for k in pel['launch']['r']) and all(all(v == 0 for v in k[1:]) for k in spi['launch']['p']))
+        if not good:
+            print(f"  {kind}/{name}: turnLegs precondition FAILS")
+        ok &= good
+    return ok
+
+
+def main():
+    check = '--check' in sys.argv
+    good = True
+    every = {}
+    for kind in KINDS:
+        g, clips = build_kind(kind, check)
+        good &= g
+        every[kind] = clips
+    # the table the Java side checks against (SoldierRigPlan.has)
+    table = ''.join(f"{k} {c}\n" for k in KINDS for c in LOWER + UPPER if has(k, c))
+    tpath = ROOT / 'tools/ai/soldier-tests/rig_kinds.txt'
+    if check:
+        good &= tpath.exists() and tpath.read_text() == table
     else:
-        out.write_text(text)
-        shutil.copyfile(TEX / f"soldier_{KIND}_aim.png", TEX / (OUT.format('highready') + '.png'))
-    # SOLDIER-ANIM-P (review r2 S1): SoldierRig.turnLegs turns the pelvis and gives the spine the exact opposite turn - exact only
-    # while pelvis and spine share a pivot, the pelvis has no rest turn and no rotation keys, the spine no rest turn and no moves
-    names = [OUT.format(p) for p in POSES] + [OUT.format(n) for n in LOWER_CLIPS] + [OUT.format('highready')]
-    for name in names:
-        nodes = json.loads((MODELS / (name + '.json')).read_text())['nodes']
-        pel, spi = find(nodes, 'pelvis'), find(nodes, 'spine')
-        ok = (pel['p'] == spi['p'] and all(v == 0 for v in pel['r']) and all(v == 0 for v in spi['r'])
-              and all(all(v == 0 for v in k[1:]) for k in pel['launch']['r']) and all(all(v == 0 for v in k[1:]) for k in spi['launch']['p']))
-        if not ok:
-            print(f"{name}: turnLegs precondition FAILS (pelvis / spine pivot, rests, pelvis rotation keys, spine position keys)")
-        good &= ok
-    print(f"turnLegs preconditions (shared pivot, no pelvis turn, no spine move) on {len(names)} models: {'ok' if good else 'see above'}")
+        tpath.write_text(table)
+        # files the new rule no longer makes (each kind's mesh only in hold; walk only checked in memory)
+        for kind in KINDS:
+            for p_ in list(MODELS.glob(f"soldier_{kind}_rigs_*.json")) + list(TEX.glob(f"soldier_{kind}_rigs_*.png")):
+                clip = p_.stem[len(f"soldier_{kind}_rigs_"):]
+                if (p_.suffix == '.png' and clip != 'hold') or (p_.suffix == '.json' and not has(kind, clip)):
+                    p_.unlink()
+    try:
+        import rig_sim
+        good &= rig_sim.run(every, sys.modules[__name__])
+    except ImportError as e:
+        print(f"rig_sim missing ({e}) FAIL")
+        good = False
+    size = sum(p_.stat().st_size for p_ in list(MODELS.glob("soldier_*_rigs_*.json")) + list(TEX.glob("soldier_*_rigs_*.png")))
+    print(f"_rigs_ json + png: {size / 1e6:.2f} MB (<= 8)")
+    good &= size <= 8e6
+    print("ALL OK" if good else "FAILED")
     sys.exit(0 if good else 1)
 
 

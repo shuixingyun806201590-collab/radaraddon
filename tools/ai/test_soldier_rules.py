@@ -158,7 +158,7 @@ MUTANTS = [
     ('soldier/SoldierRig.java', 'float[] src = isUpper[n] ? upper : lower;', 'float[] src = upper;', "anim"),
     ('soldier/SoldierRig.java', 'return Math.max(-TWIST_MAX, Math.min(TWIST_MAX, d));', 'return d;', "anim"),
     ('soldier/SoldierRig.java', 'if (torso >= 0) out[torso * STRIDE + 3] += kick * KICK_TORSO;', '', "anim"),
-    ('soldier/SoldierRigPlan.java', 'case SoldierPose.AIM: case SoldierPose.RELOAD: return moving ? step : before == SoldierPose.CROUCH ? CROUCH : STAND;', 'case SoldierPose.AIM: case SoldierPose.RELOAD: return moving ? WALK_LOW : STAND;', "anim"),
+    ('soldier/SoldierRigPlan.java', 'return moving ? step : before == SoldierPose.CROUCH ? CROUCH : STAND;', 'return moving ? WALK_LOW : STAND;', "anim"),
     ('soldier/SoldierRig.java', 'out[o + k] = k >= 3 && k < 6 ? f + SoldierBlend.wrap(c - f) * w : f + (c - f) * w;', 'out[o + k] = f + (c - f) * w;', "anim"),
     ('soldier/SoldierRig.java', '            if (isUpper[n] != upper) continue;\n', '', "anim"),
     # SOLDIER-ANIM-P (client)
@@ -174,6 +174,22 @@ MUTANTS = [
     ('soldier/SoldierRig.java', '        if (torso >= 0) out[torso * STRIDE + 2] += kick * KICK_BACK;', '', "anim"),
     ('soldier/SoldierPeekView.java', 'boolean fresh = age - aimAge <= WINDOW, sustained = dir != 0 && age - stepAge >= SUSTAIN;', 'boolean fresh = true, sustained = true;', "animp"),
     ('soldier/SoldierRigPlan.java', 'case SoldierPose.CROUCH: return moving ? step : CROUCH;', 'case SoldierPose.CROUCH: return moving ? WALK_LOW : CROUCH;', "animp"),
+    # SOLDIER-ANIM2 (card 4.2)
+    ('soldier/SoldierRigPlan.java', 'if (clip == RELOAD || clip == HIGH_READY) return !SoldierKind.launcher(SoldierKind.clamp(kind));', 'if (clip == HIGH_READY) return !SoldierKind.launcher(SoldierKind.clamp(kind));', "anim2"),
+    ('soldier/SoldierRigPlan.java', 'if (clip == RELOAD || clip == HIGH_READY) return !SoldierKind.launcher(SoldierKind.clamp(kind));', 'if (clip == RELOAD) return !SoldierKind.launcher(SoldierKind.clamp(kind));', "anim2"),
+    ('soldier/SoldierRigPlan.java', 'return pose >= SoldierPose.HOLD && pose <= SoldierPose.LAST;', 'return pose >= SoldierPose.HOLD && pose <= SoldierPose.LAST && pose != SoldierPose.THROW;', "anim2"),
+    ('soldier/SoldierRig.java', 'boolean on = SoldierPose.flat(pose);', 'boolean on = false;', "anim2"),
+    ('soldier/SoldierRigPlan.java', 'if (pose == SoldierPose.SIGNAL) { clip = SIGNAL; tick = Math.max(0, Math.min(SoldierPose.SIGNAL_LEN, since)); }', 'if (pose == SoldierPose.SIGNAL) { clip = SIGNAL; tick = Math.max(0, Math.min(SoldierPose.SIGNAL_LEN, age)); }', "anim2"),
+    ('soldier/SoldierRigPlan.java', 'if (pose == SoldierPose.SIGNAL) { clip = SIGNAL; tick = Math.max(0, Math.min(SoldierPose.SIGNAL_LEN, since)); }', 'if (pose == SoldierPose.SIGNAL && (int) f0 != SoldierPose.AIM) { clip = SIGNAL; tick = Math.max(0, Math.min(SoldierPose.SIGNAL_LEN, since)); }', "anim2"),
+    ('soldier/SoldierRigPlan.java', 'return upper == AIM || upper == RELOAD || upper == SIGNAL || upper == THROW;', 'return upper == AIM || upper == RELOAD || upper == THROW;', "anim2"),
+    ('soldier/SoldierRigPlan.java', 'if (armed(pose) && (interject(before) || armed(before))) return carried;', 'if (armed(pose) && interject(before)) return carried;', "anim2"),
+    ('soldier/SoldierRigPlan.java', 'if (interject(pose) && (interject(before) || armed(before))) return carried;', '', "anim2"),
+    ('soldier/SoldierRig.java', 'return new float[]{twist * up, lean * up, flat > 0 || dead ? 0f : kick};', 'return new float[]{twist * up, lean * up, dead ? 0f : kick};', "anim2"),
+    ('soldier/SoldierRig.java', 'return new float[]{twist * up, lean * up, flat > 0 || dead ? 0f : kick};', 'return new float[]{twist, lean * up, flat > 0 || dead ? 0f : kick};', "anim2"),
+    ('soldier/SoldierRig.java', 'return Math.max(BLEND_MIN, Math.min(BLEND_MAX, (int) Math.ceil(1.5 * d / 30.0 - 1e-9)));', 'return BLEND_MIN;', "anim2"),
+    ('soldier/SoldierRigPlan.java', 'return lowerClip == CROUCH ? SoldierPose.CROUCH : SoldierPose.HOLD;', 'return SoldierPose.CROUCH;', "anim2"),
+    ('soldier/SoldierGait.java', 'if (flat > 0) return 0f;', '', "anim2"),
+    ('soldier/SoldierRigPlan.java', 'if (clipFor(kind, clip) == LOW_READY && clip != LOW_READY) tick = SoldierPose.mod(age, SoldierPose.HOLD_LOOP);', '', "anim2"),
 ]
 
 
