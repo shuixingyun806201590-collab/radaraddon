@@ -289,6 +289,12 @@ def source_contract():
         s = open(os.path.join(PKG, f), encoding="utf-8").read()
         if re.search(r"^import\s+net\.minecraft", s, re.M):
             out.append(f + " imports Minecraft (must stay pure)")
+    # GRP-1 (user 11-18): the grapple hook strikes with a small-calibre sound, checked before the autocannon / LARGE fallback
+    bridge = read("sfx/hit/HitSfxBridge.java")
+    cal = bridge[bridge.find("static HitSfxCaliber caliber(Entity e)"):]
+    hook = cal.find("instanceof com.yourname.radaraddon.grapple.GrappleHookProjectile")
+    if hook < 0 or "return HitSfxCaliber.SMALL" not in cal[hook:hook + 200] or hook > cal.find("return HitSfxCaliber.LARGE"):
+        out.append("HitSfxBridge.caliber: grapple hook is not SMALL ahead of the LARGE fallback")
     return out
 
 

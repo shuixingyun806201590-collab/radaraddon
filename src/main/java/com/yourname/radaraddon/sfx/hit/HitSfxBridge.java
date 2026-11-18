@@ -80,6 +80,9 @@ public final class HitSfxBridge {
 	}
 
 	static HitSfxCaliber caliber(Entity e) {
+		if (e instanceof com.yourname.radaraddon.grapple.GrappleHookProjectile) {
+			return HitSfxCaliber.SMALL;   // GRP-1: the grapple hook strikes with a small thunk (user 11-18: whaling gun, quiet)
+		}
 		if (e instanceof AbstractAutocannonProjectile ac) {
 			return HitSfxRules.cbcCaliber(false, ac.getAutocannonRoundType() == AutocannonAmmoType.MACHINE_GUN);
 		}
