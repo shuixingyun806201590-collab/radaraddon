@@ -1,0 +1,225 @@
+package com.yourname.radaraddon.selftest;
+
+import com.yourname.radaraddon.crew.CrewAmmoStore;
+import com.yourname.radaraddon.crew.CrewContent;
+import com.yourname.radaraddon.crew.CrewGun;
+import com.yourname.radaraddon.crew.CrewGunRules;
+import com.yourname.radaraddon.crew.CrewMember;
+import com.yourname.radaraddon.crew.CrewSeatBlock;
+import com.yourname.radaraddon.crew.CrewSeatEntity;
+import com.yourname.radaraddon.crew.CrewSeats;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.registries.ForgeRegistries;
+import org.valkyrienskies.core.util.datastructures.DenseBlockPosSet;
+import org.valkyrienskies.mod.common.assembly.ShipAssemblyKt;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * CREW-P3 container scenario (-Dcrew.p3=gun), card acceptance 3: the P1c tank hull (crew seats: commander, gunner, driver) with
+ * a stand-in wheel (so CAM-1 calls it a ground vehicle) and a chest of real CBC rounds; driver and gunner crew seated, the
+ * player in the commander's seat. The client side (CrewP3GunClient) presses the real keys: Shift tap (sight), turn, left click,
+ * R, Shift held; here: the gunner killed, the leave command, checks. Gun = BenchGunBackend (records; no TAOV on the bench).
+ */
+@Mod.EventBusSubscriber(modid = "radaraddon")
+public final class CrewP3Gun {
+    private CrewP3Gun() {}
+
+    static volatile boolean stopped;
+    static long t0 = -1;
+    public static volatile long shipId = -1;
+    static BenchGunBackend rec;
+    static BlockPos gunnerYard, driverYard, cmdYard, chestYard;
+    static CrewMember gunnerMan, driverMan;
+    static final List<String> results = new ArrayList<>();
+    static boolean failed;
+    public static volatile long seatedAt = -1;
+    static int firesAtKill = -1;
+
+    public static boolean on() {
+        return "gun".equals(System.getProperty("crew.p3"));
+    }
+
+    public static void say(String s) {
+        CrewP1bTest.say("[P3] " + s);
+    }
+
+    static void check(String name, boolean ok) {
+        say("CHECK " + (ok ? "PASS " : "FAIL ") + name);
+        results.add((ok ? "PASS " : "FAIL ") + name);
+        if (!ok) failed = true;
+    }
+
+    @SubscribeEvent
+    public static void onServerTick(TickEvent.ServerTickEvent e) {
+        if (!on() || stopped || e.phase != TickEvent.Phase.END) return;
+        MinecraftServer server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+        if (server == null || server.getPlayerList().getPlayers().isEmpty()) return;
+        ServerLevel level = server.overworld();
+        ServerPlayer player = server.getPlayerList().getPlayers().get(0);
+        if (t0 < 0) t0 = level.getGameTime();
+        long t = level.getGameTime() - t0;
+        try {
+            step(server, level, player, t);
+        } catch (Throwable ex) {
+            say("EXCEPTION t=" + t + ": " + ex);
+            for (StackTraceElement s : ex.getStackTrace()) say("   at " + s);
+            stopped = true;
+            server.halt(false);
+        }
+    }
+
+    static void step(MinecraftServer server, ServerLevel level, ServerPlayer player, long t) throws Exception {
+        if (t == 20) {
+            level.setDayTime(5000);
+            level.setWeatherParameters(6000, 0, false, false);
+            player.setGameMode(GameType.CREATIVE);
+            int x = (int) Math.floor(player.getX()) + 6, z = (int) Math.floor(player.getZ()) + 6;
+            CrewP1bTest.o = new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z), z);
+            DenseBlockPosSet set = new DenseBlockPosSet();
+            CrewP1bTest.buildReal(level, set);
+            CrewP1bTest.put(level, set, 1, 1, 3, Blocks.CHEST.defaultBlockState());          // rounds aboard
+            CrewP1bTest.put(level, set, 0, 0, 0, CamTestWheel.BLOCK.defaultBlockState());   // stand-in wheel: a ground vehicle for CAM-1
+            shipId = ShipAssemblyKt.createNewShipWithBlocks(CrewP1bTest.o.offset(4, 0, 2), set, level).getId();
+            rec = new BenchGunBackend();
+            CrewGun.setBackend(rec);
+            CrewP1bTest.cam = new double[]{12, 4, 9, 140, 18};
+            CrewP1bTest.camera(player, level);
+            say("built tank, ship " + shipId);
+            CrewP1bTest.cap("CREW-P3：仿真坦克（VS 船），车内箱子里放真实 CBC 炮弹与药筒；驾驶员、炮手乘员入座，玩家坐车长座");
+        }
+        if (t == 40) {
+            Object ship = ship(level);
+            var box = ((org.valkyrienskies.core.api.ships.Ship) ship).getShipAABB();
+            for (BlockPos p : BlockPos.betweenClosed(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ())) {
+                BlockState s = level.getBlockState(p);
+                if (s.getBlock() instanceof CrewSeatBlock b) {
+                    if (b.role() == 0) driverYard = p.immutable();
+                    if (b.role() == 1) gunnerYard = p.immutable();
+                    if (b.role() == 2) cmdYard = p.immutable();
+                }
+                if (s.getBlock() == Blocks.CHEST) chestYard = p.immutable();
+            }
+            fillChest(level);
+            driverMan = crew(level, player, 10.5);
+            gunnerMan = crew(level, player, 11.5);
+        }
+        if (t == 45) {
+            say("driver seated: " + CrewSeats.sit(level, driverYard, driverMan) + ", gunner seated: " + CrewSeats.sit(level, gunnerYard, gunnerMan));
+            int[] n = CrewAmmoStore.counts(level, ship(level), level.getGameTime(), true);
+            say(String.format(Locale.ROOT, "rounds aboard: ap %d he %d carts %d", n[0], n[1], n[2]));
+            check("rounds counted from the chest: ap 3 / he 2 / carts 4 (" + n[0] + " / " + n[1] + " / " + n[2] + ")", n[0] == 3 && n[1] == 2 && n[2] == 4);
+        }
+        if (t == 60) {
+            say("player seated in the commander seat: " + CrewSeats.sit(level, cmdYard, player));
+            seatedAt = t;
+            CrewP1bTest.cap("玩家在车长座 → 轻按 Shift 进炮手视角（不下车）→ 转视线 → 左键开火 → R 换高爆");
+        }
+        if (seatedAt >= 0 && t == seatedAt + 70) check("Shift tap kept the player seated", player.getVehicle() instanceof CrewSeatEntity);
+        if (seatedAt >= 0 && t == seatedAt + 105 && rec.lastAim != null) {
+            // the last aim point lies along the player's line of sight from the sight
+            Vec3 sight = VsPhysics.pointToWorld(ship(level), rec.sightLocal(level, ship(level)), false);
+            Vec3 want = rec.lastAim.subtract(sight).normalize(), look = Vec3.directionFromRotation(player.getXRot(), player.getYRot());
+            double deg = Math.toDegrees(Math.acos(Math.max(-1, Math.min(1, want.dot(look)))));
+            say(String.format(Locale.ROOT, "aims %d, last aim (%.1f, %.1f, %.1f), %.2f deg off the player's line of sight", rec.aims, rec.lastAim.x, rec.lastAim.y, rec.lastAim.z, deg));
+            check("the gun is laid along the line of sight (" + String.format(Locale.ROOT, "%.2f", deg) + " deg)", rec.aims > 20 && deg < 2.0);
+        }
+        if (seatedAt >= 0 && t == seatedAt + 190) {
+            check("one trigger press -> one round (" + rec.fires + ")", rec.fires == 1);
+            check("R -> next round HE (" + rec.he + ")", rec.he && rec.heCalls == 1);
+            int[] n = CrewAmmoStore.counts(level, ship(level), level.getGameTime(), true);
+            check(String.format(Locale.ROOT, "reload took real rounds: HE / cartridge out of the chest (ap %d he %d carts %d)", n[0], n[1], n[2]),
+                    n[2] == 3 && n[0] + n[1] == 4);
+        }
+        if (seatedAt >= 0 && t == seatedAt + 200) {
+            firesAtKill = rec.fires;
+            gunnerMan.kill();
+            say("GUNNER KILLED at t=" + t);
+            CrewP1bTest.cap("炮手阵亡 → 炮手视角应退出、炮塔停住（释放一次）、之后左键不再开火");
+        }
+        if (seatedAt >= 0 && t == seatedAt + 260) {
+            check("gunner dead -> state NO_GUNNER (" + CrewGun.state(shipId) + ")", CrewGun.state(shipId) == CrewGunRules.NO_GUNNER);
+            check("gun released exactly once (" + rec.releases + ")", rec.releases == 1);
+            check("no round after the gunner died (" + rec.fires + " vs " + firesAtKill + ")", rec.fires == firesAtKill);
+        }
+        if (seatedAt >= 0 && t == seatedAt + 340) {
+            check("Shift held 0.6 s -> got off", !(player.getVehicle() instanceof CrewSeatEntity));
+            CrewP1bTest.cap("按住 Shift 约 0.6 秒 → 下车；再坐上后用 /radar_crew leave 下车");
+        }
+        if (seatedAt >= 0 && t == seatedAt + 350) say("player seated again: " + CrewSeats.sit(level, cmdYard, player));
+        if (seatedAt >= 0 && t == seatedAt + 370) {
+            boolean was = player.getVehicle() instanceof CrewSeatEntity;
+            server.getCommands().performPrefixedCommand(player.createCommandSourceStack(), "radar_crew leave");
+            check("/radar_crew leave -> got off (seated before: " + was + ")", was && !(player.getVehicle() instanceof CrewSeatEntity));
+        }
+        if (seatedAt >= 0 && t == seatedAt + 390) {
+            say("RESULT mode gun: " + (failed ? "FAIL" : "PASS") + " " + results);
+            say("END");
+            stopped = true;
+            server.halt(false);
+        }
+        if (t > 1200) {
+            say("TIMEOUT");
+            stopped = true;
+            server.halt(false);
+        }
+    }
+
+    static CrewMember crew(ServerLevel level, ServerPlayer player, double dx) {
+        CrewMember m = CrewContent.CREW_MEMBER.create(level);
+        m.setOwner(player.getUUID());
+        m.moveTo(CrewP1bTest.o.getX() + dx, CrewP1bTest.o.getY(), CrewP1bTest.o.getZ() + 2.5, 0, 0);
+        level.addFreshEntity(m);
+        return m;
+    }
+
+    static Object ship(ServerLevel level) {
+        for (var s : org.valkyrienskies.mod.common.VSGameUtilsKt.getShipObjectWorld(level).getLoadedShips()) if (s.getId() == shipId) return s;
+        return null;
+    }
+
+    /** 3 AP shots, 2 HE shells, 4 full big cartridges (CBC 5.8 items; a cartridge's root tag Power = 4). */
+    static void fillChest(ServerLevel level) {
+        BlockEntity be = level.getBlockEntity(chestYard);
+        if (be == null) {
+            say("no chest block entity at " + chestYard);
+            return;
+        }
+        be.getCapability(ForgeCapabilities.ITEM_HANDLER, null).ifPresent(h -> {
+            int slot = 0;
+            for (Object[] it : new Object[][]{{"ap_shot", 3, 0}, {"he_shell", 2, 0}, {"big_cartridge", 4, 4}}) {
+                Item item = ForgeRegistries.ITEMS.getValue(new ResourceLocation("createbigcannons", (String) it[0]));
+                if (item == null || item == net.minecraft.world.item.Items.AIR) {
+                    say("CBC item missing: " + it[0]);
+                    continue;
+                }
+                for (int k = 0; k < (int) it[1]; k++) {
+                    ItemStack s = new ItemStack(item);
+                    if ((int) it[2] > 0) s.getOrCreateTag().putInt("Power", (int) it[2]);
+                    ItemStack left = h.insertItem(slot++, s, false);
+                    if (!left.isEmpty()) say("chest refused " + left);
+                }
+            }
+        });
+        say("chest at " + chestYard + " filled");
+    }
+}

@@ -1,0 +1,266 @@
+package com.yourname.radaraddon.crew;
+
+import com.yourname.radaraddon.vs2.VsPhysics;
+import com.yourname.radaraddon.vs2.WorldShipRayClip;
+import com.yourname.radaraddon.vs2.WorldShipRayHit;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.network.PacketDistributor;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * CREW-P3 (card 3.1): a player in any of our crew seats lays and fires the vehicle's gun through its gunner. The client's gun
+ * sight sends the line of sight and press counters ({@link CrewGunPacket}); server tick END (after {@link CrewDrive}): per
+ * vehicle with seated players, the one at an open sight with the best rank aims ({@link CrewGunRules#pick}); the gun is laid
+ * only when it is ours to lay and a live gunner sits in the gunner's seat ({@link CrewGunRules#decide}). The sight ray runs
+ * from the gun sight's world point (own hull skipped) to the point the gun lays on; a trigger press waits up to
+ * {@link CrewGunRules#FIRE_WINDOW} ticks for the gun to be laid and loaded. When laying stops (sight closed, player off,
+ * gunner dead, AI or a player's own hands on the gun) the back end releases the gun once - held, mount stopped. Every 5 ticks
+ * the seated players get the gun's state ({@link CrewGunStatusPacket}). Sessions by ship id, memory only, dropped when the
+ * ship is deleted / pooled (TK-018 #1). Server thread. Top-level.
+ */
+public final class CrewGun {
+    private CrewGun() {}
+
+    static final class Session {
+        boolean active;
+        @Nullable UUID controller;
+        int fireSeen, ammoSeen;
+        long pendingSince = Long.MIN_VALUE;
+        boolean wantHe;
+        int lastState = -1;
+        @Nullable ServerLevel level;
+        @Nullable Object ship;
+    }
+
+    record Last(CrewGunIntent intent, long at, long shipId) {}
+
+    record Cand(ServerPlayer player, ServerLevel level, Object ship, BlockPos seat, int role, long since) {}
+
+    private static volatile CrewGunBackend backend = CrewGunBackend.NONE;
+    private static final Map<Long, Session> SESSIONS = new HashMap<>();
+    private static final Map<UUID, Last> INTENTS = new HashMap<>();
+    private static final Map<UUID, Long> SEATED_SINCE = new HashMap<>();
+    static final int STATUS_EVERY = 5;
+
+    public static void setBackend(CrewGunBackend b) {
+        backend = b == null ? CrewGunBackend.NONE : b;
+        CrewSeats.log("gun back end: %s", backend == CrewGunBackend.NONE ? "none" : backend.getClass().getSimpleName());
+    }
+
+    public static CrewGunBackend backend() {
+        return backend;
+    }
+
+    /** A sight intent from a client: kept only from a player in one of our crew seats on a ship, newer than the last. */
+    public static void onIntent(ServerPlayer p, CrewGunIntent in) {
+        if (in == null || !in.valid() || !(p.getVehicle() instanceof CrewSeatEntity se) || se.seatPos() == null) return;
+        Object ship = VsPhysics.shipAt(p.serverLevel(), se.seatPos());
+        if (ship == null) return;
+        long id = VsPhysics.shipId(ship);
+        Last prev = INTENTS.get(p.getUUID());
+        if (prev != null && prev.shipId() == id && in.seq() <= prev.intent().seq()) return;      // stale / repeated
+        INTENTS.put(p.getUUID(), new Last(in, p.serverLevel().getGameTime(), id));
+    }
+
+    public static void tickEnd(MinecraftServer server) {
+        long now = server.overworld().getGameTime();
+        Map<Long, List<Cand>> byShip = new HashMap<>();
+        Set<UUID> seated = new HashSet<>();
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+            if (!p.isAlive() || !(p.getVehicle() instanceof CrewSeatEntity se) || se.seatPos() == null) continue;
+            ServerLevel l = p.serverLevel();
+            Object ship = VsPhysics.shipAt(l, se.seatPos());
+            if (ship == null) continue;
+            BlockState s = l.getBlockState(se.seatPos());
+            int role = s.getBlock() instanceof CrewSeatBlock b ? b.role() : CrewSeatAssign.ROLE_OTHER;
+            seated.add(p.getUUID());
+            long since = SEATED_SINCE.computeIfAbsent(p.getUUID(), k -> now);
+            byShip.computeIfAbsent(VsPhysics.shipId(ship), k -> new ArrayList<>()).add(new Cand(p, l, ship, se.seatPos(), role, since));
+        }
+        SEATED_SINCE.keySet().retainAll(seated);
+        INTENTS.keySet().retainAll(seated);
+        for (Map.Entry<Long, List<Cand>> en : byShip.entrySet()) step(en.getKey(), en.getValue(), now);
+        SESSIONS.entrySet().removeIf(en -> {
+            if (byShip.containsKey(en.getKey())) return false;
+            release(en.getKey(), en.getValue(), now, "no player in a crew seat");
+            return true;
+        });
+    }
+
+    private static void step(long shipId, List<Cand> cands, long now) {
+        Session s = SESSIONS.computeIfAbsent(shipId, k -> new Session());
+        Cand any = cands.get(0);
+        s.level = any.level();
+        s.ship = any.ship();
+        CrewGunBackend b = backend;
+        // who has an open, fresh sight on this ship
+        List<Cand> viewers = new ArrayList<>();
+        for (Cand c : cands) {
+            Last l = INTENTS.get(c.player().getUUID());
+            if (l != null && l.shipId() == shipId && l.intent().view() && now - l.at() <= CrewGunRules.INTENT_FRESH) viewers.add(c);
+        }
+        @Nullable Cand ctl = null;
+        if (!viewers.isEmpty()) {
+            int[] ranks = new int[viewers.size()];
+            long[] since = new long[viewers.size()];
+            for (int i = 0; i < ranks.length; i++) {
+                ranks[i] = CrewGunRules.controlRank(viewers.get(i).role());
+                since[i] = viewers.get(i).since();
+            }
+            ctl = viewers.get(CrewGunRules.pick(ranks, since));
+        }
+        boolean present = b.present(any.level(), any.ship());
+        int owner = present ? b.owner(any.level(), any.ship()) : CrewGunRules.OWNER_FREE;
+        boolean gunner = gunnerPresent(any.level(), any.seat());
+        int state = CrewGunRules.decide(present, owner, gunner, ctl != null);
+        if (state != s.lastState) {
+            CrewSeats.log("gun ship %d: state %d (gun %s, owner %d, gunner %s, sight %s)", shipId, state, present, owner, gunner,
+                    ctl == null ? "-" : ctl.player().getGameProfile().getName());
+        }
+        int[] rounds = present ? CrewAmmoStore.counts(any.level(), any.ship(), now, false) : new int[3];
+        int reason = CrewGunRules.R_NONE;
+        if (state == CrewGunRules.GUN) {
+            reason = lay(shipId, s, ctl, rounds, now);
+        } else {
+            if (s.active) release(shipId, s, now, "state " + state);
+            s.controller = null;
+            s.pendingSince = Long.MIN_VALUE;
+            if (s.lastState == CrewGunRules.GUN && state == CrewGunRules.NO_GUNNER) tellSeated(cands, "crew.radaraddon.gun_no_gunner");
+        }
+        boolean changed = state != s.lastState;
+        s.lastState = state;
+        if (now % STATUS_EVERY == 0 || changed) status(shipId, s, cands, state, rounds, reason);
+    }
+
+    /** One tick at the sight: lay on the sight point, handle the trigger and the ammo key. Returns the why-not-fire index. */
+    private static int lay(long shipId, Session s, Cand ctl, int[] rounds, long now) {
+        CrewGunBackend b = backend;
+        ServerLevel level = ctl.level();
+        Object ship = ctl.ship();
+        CrewGunIntent in = INTENTS.get(ctl.player().getUUID()).intent();
+        if (s.controller == null || !s.controller.equals(ctl.player().getUUID())) {
+            s.controller = ctl.player().getUUID();
+            s.fireSeen = in.fireSeq();
+            s.ammoSeen = in.ammoSeq();
+            s.pendingSince = Long.MIN_VALUE;
+            CrewSeats.log("gun ship %d: %s at the sight (seat role %d)", shipId, ctl.player().getGameProfile().getName(), ctl.role());
+        }
+        Vec3 local = b.sightLocal(level, ship);
+        Vec3 origin = local == null ? null : VsPhysics.pointToWorld(ship, local, false);
+        double[] dir = CrewGunRules.dir(in.yawDeg(), in.pitchDeg());
+        if (origin == null || dir == null || !CrewRules.inWorld(origin.x, origin.z)) return CrewGunRules.R_NO_GUN;
+        Vec3 far = origin.add(dir[0] * CrewGunRules.AIM_RAY, dir[1] * CrewGunRules.AIM_RAY, dir[2] * CrewGunRules.AIM_RAY);
+        WorldShipRayHit hit = WorldShipRayClip.clip(level, origin, far, shipId);
+        double hitDist = hit == null || hit.miss() ? Double.NaN : origin.distanceTo(hit.location());
+        double[] pt = CrewGunRules.aimPoint(new double[]{origin.x, origin.y, origin.z}, dir, hitDist);
+        if (pt == null || !CrewRules.inWorld(pt[0], pt[2])) return CrewGunRules.R_NO_GUN;
+        b.aim(level, ship, new Vec3(pt[0], pt[1], pt[2]), now);
+        if (!s.active) CrewSeats.log("gun ship %d: laying (sight %.1f %.1f %.1f)", shipId, origin.x, origin.y, origin.z);
+        s.active = true;
+        // the ammo key: switch the next round only to a kind aboard
+        if (CrewGunRules.pressed(s.ammoSeen, in.ammoSeq())) {
+            s.ammoSeen = in.ammoSeq();
+            boolean next = CrewGunRules.ammoToggle(s.wantHe, rounds[0], rounds[1]);
+            if (next != s.wantHe) {
+                s.wantHe = next;
+                b.he(level, ship, next);
+                CrewSeats.log("gun ship %d: next round %s", shipId, next ? "HE" : "AP");
+            } else {
+                ctl.player().displayClientMessage(Component.translatable(s.wantHe ? "crew.radaraddon.gun_no_ap" : "crew.radaraddon.gun_no_he"), true);
+            }
+        }
+        // the trigger
+        if (CrewGunRules.pressed(s.fireSeen, in.fireSeq())) {
+            s.fireSeen = in.fireSeq();
+            s.pendingSince = now;
+            CrewSeats.log("gun ship %d: trigger", shipId);
+        }
+        CrewGunReadout r = b.readout(level, ship);
+        int fw = CrewGunRules.fireWindow(s.pendingSince, now, r.ready());
+        if (fw == CrewGunRules.FW_FIRE && b.fire(level, ship, now)) {
+            s.pendingSince = Long.MIN_VALUE;
+            CrewSeats.log("gun ship %d: fired (%s)", shipId, r.he() ? "HE" : "AP");
+        } else if (fw == CrewGunRules.FW_EXPIRED) {
+            s.pendingSince = Long.MIN_VALUE;
+            CrewSeats.log("gun ship %d: trigger expired (reason %d)", shipId, r.reason());
+            ctl.player().displayClientMessage(Component.translatable("crew.radaraddon.gun_why." + r.reason()), true);
+        }
+        return r.reason();
+    }
+
+    private static void release(long shipId, Session s, long now, String why) {
+        if (s.active && s.level != null && s.ship != null) {
+            backend.release(s.level, s.ship, now);
+            CrewSeats.log("gun ship %d: released (%s)", shipId, why);
+        }
+        s.active = false;
+        s.pendingSince = Long.MIN_VALUE;
+    }
+
+    private static void status(long shipId, Session s, List<Cand> cands, int state, int[] rounds, int reason) {
+        CrewGunBackend b = backend;
+        @Nullable Vec3 local = s.level == null || s.ship == null || state == CrewGunRules.NO_GUN ? null : b.sightLocal(s.level, s.ship);
+        CrewGunReadout r = state == CrewGunRules.GUN && s.level != null ? b.readout(s.level, s.ship) : CrewGunReadout.NONE;
+        int flags = (r.laid() ? CrewGunStatusPacket.F_LAID : 0) | (r.loaded() ? CrewGunStatusPacket.F_LOADED : 0)
+                | (s.wantHe ? CrewGunStatusPacket.F_HE : 0) | (local != null ? CrewGunStatusPacket.F_SIGHT : 0);
+        CrewGunStatusPacket pkt = new CrewGunStatusPacket(shipId, (byte) state, (byte) flags, (short) Math.min(rounds[0], Short.MAX_VALUE),
+                (short) Math.min(rounds[1], Short.MAX_VALUE), (short) Math.min(rounds[2], Short.MAX_VALUE),
+                local == null ? 0 : (float) local.x, local == null ? 0 : (float) local.y, local == null ? 0 : (float) local.z, (byte) reason);
+        for (Cand c : cands) CrewNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(c::player), pkt);
+    }
+
+    private static void tellSeated(List<Cand> cands, String key) {
+        for (Cand c : cands) c.player().displayClientMessage(Component.translatable(key), true);
+    }
+
+    /** Somebody alive sits in the gunner's seat: one of our crew, a TAOV crew member, or a player. */
+    static boolean gunnerPresent(ServerLevel level, BlockPos seat) {
+        for (BlockPos p : CrewBoarding.vehicleSeats(level, seat)) {
+            BlockState s = level.getBlockState(p);
+            if (!(s.getBlock() instanceof CrewSeatBlock b) || b.role() != CrewSeatAssign.ROLE_GUNNER) continue;
+            CrewSeatEntity se = CrewSeats.seatEntityAt(level, p);
+            if (se == null) continue;
+            for (Entity e : se.getPassengers()) {
+                if (e instanceof LivingEntity le && le.isAlive() && (e instanceof Player || CrewKinds.isCrew(e))) return true;
+            }
+        }
+        return false;
+    }
+
+    /** The ship was deleted / pooled: its session goes (nothing left to release), the back end forgets it. */
+    public static void shipGone(long shipId) {
+        SESSIONS.remove(shipId);
+        CrewAmmoStore.forget(shipId);
+        backend.forget(shipId);
+    }
+
+    public static void clear() {
+        SESSIONS.clear();
+        INTENTS.clear();
+        SEATED_SINCE.clear();
+        CrewAmmoStore.clear();
+    }
+
+    /** Tests / debug: the state of a ship's gun session, or -1. */
+    public static int state(long shipId) {
+        Session s = SESSIONS.get(shipId);
+        return s == null ? -1 : s.lastState;
+    }
+}

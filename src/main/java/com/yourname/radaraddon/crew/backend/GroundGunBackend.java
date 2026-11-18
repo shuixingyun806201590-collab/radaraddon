@@ -1,0 +1,211 @@
+package com.yourname.radaraddon.crew.backend;
+
+import com.simibubi.create.content.contraptions.Contraption;
+import com.yourname.radaraddon.ai.ground.GroundPilots;
+import com.yourname.radaraddon.ai.ground.body.GroundTankBuild;
+import com.yourname.radaraddon.ai.ground.gun.GroundGunRegistry;
+import com.yourname.radaraddon.ai.ground.gun.GroundGunSpec;
+import com.yourname.radaraddon.ai.ground.gun.GroundGunnery;
+import com.yourname.radaraddon.ai.ground.gun.GroundTurretMount;
+import com.yourname.radaraddon.cannon.CannonScopeAttachments;
+import com.yourname.radaraddon.cannon.ScopeTaovBridge;
+import com.yourname.radaraddon.crew.CrewAmmoRules;
+import com.yourname.radaraddon.crew.CrewAmmoStore;
+import com.yourname.radaraddon.crew.CrewGun;
+import com.yourname.radaraddon.crew.CrewGunBackend;
+import com.yourname.radaraddon.crew.CrewGunReadout;
+import com.yourname.radaraddon.crew.CrewGunRules;
+import com.yourname.radaraddon.crew.CrewSeats;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
+import org.jetbrains.annotations.Nullable;
+import rbasamoyai.createbigcannons.cannon_control.contraption.MountedBigCannonContraption;
+import rbasamoyai.createbigcannons.cannon_control.contraption.PitchOrientedContraptionEntity;
+
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * CREW-P3 (card 3.1): the crew gun on a CBC cannon mount (TAOV structure turret), through the ground AI's own fire control -
+ * one {@link GroundGunnery} per ship over a {@link CrewAmmoPort} (the AI's {@link GroundTurretMount} with the vehicle's real
+ * rounds). The gunnery's laying, stabiliser and fire gate are untouched (GV-17); the mount is laid by TAOV's law (TK-010).
+ * The crew yields to the ground AI (an AI core pilots the ship, or the AI's fire control already holds this gun) and to a
+ * player laying it by the gun scope ({@link ScopeTaovBridge}) - TK-018 #6. Not compiled on the test bench (it records instead).
+ * Registers itself at common setup. Server thread. Top-level.
+ */
+@Mod.EventBusSubscriber(modid = "radaraddon", bus = Mod.EventBusSubscriber.Bus.MOD)
+public final class GroundGunBackend implements CrewGunBackend {
+    /** A ship without a mount is looked at again after this many ticks. */
+    static final long MISS_RETRY = 40;
+    /** Sight: this far above the trunnion (blocks). */
+    static final double SIGHT_UP = 0.8;
+
+    static final class Gun {
+        final GroundTurretMount mount;
+        final CrewAmmoPort port;
+        final GroundGunnery gunnery;
+        final BlockPos mountYard;
+        boolean he;
+
+        Gun(GroundTurretMount mount, CrewAmmoPort port, GroundGunnery gunnery, BlockPos mountYard) {
+            this.mount = mount;
+            this.port = port;
+            this.gunnery = gunnery;
+            this.mountYard = mountYard;
+        }
+    }
+
+    private final Map<Long, Gun> guns = new HashMap<>();
+    private final Map<Long, Long> missedAt = new HashMap<>();
+
+    @SubscribeEvent
+    public static void setup(FMLCommonSetupEvent e) {
+        e.enqueueWork(() -> CrewGun.setBackend(new GroundGunBackend()));
+    }
+
+    @Nullable
+    Gun gun(ServerLevel level, Object ship) {
+        long id = VsPhysics.shipId(ship);
+        Gun g = guns.get(id);
+        if (g != null && g.mount.alive()) return g;
+        long now = level.getGameTime();
+        Long miss = missedAt.get(id);
+        if (g == null && miss != null && now - miss < MISS_RETRY) return null;
+        Level yl = VsPhysics.shipLevel(level, ship);
+        BlockPos at = yl instanceof ServerLevel yard ? GroundTankBuild.findMountPublic(yard, ship) : null;
+        if (at == null) {
+            guns.remove(id);
+            missedAt.put(id, now);
+            return null;
+        }
+        GroundTurretMount mount = new GroundTurretMount(level, id, at, 24.0);
+        if (!mount.alive()) {                                   // not assembled: the crew does not assemble it for the player
+            guns.remove(id);
+            missedAt.put(id, now);
+            return null;
+        }
+        CrewAmmoPort port = new CrewAmmoPort(level, mount);
+        GroundGunnery gunnery = new GroundGunnery(port, spec(mount, id), id, Integer.MAX_VALUE);
+        g = new Gun(mount, port, gunnery, at);
+        guns.put(id, g);
+        missedAt.remove(id);
+        CrewSeats.log("gun ship %d: crew gun on the mount at %s", id, at.toShortString());
+        return g;
+    }
+
+    /**
+     * A player-built vehicle has no T-72 hull outline: the depression floor is flat at the gun's lowest (the mount's own range
+     * caps it each tick through pitchRange), up to +30; the spawn point is one block behind the last barrel block of the gun
+     * actually mounted (4.0, the T-72's, when the contraption cannot be read). Fixed reload (no loader role): the T-72's 150 t.
+     */
+    static GroundGunSpec spec(GroundTurretMount mount, long shipId) {
+        double spawn = 4.0;
+        PitchOrientedContraptionEntity poce = mount.gun();
+        try {
+            if (poce != null && poce.getContraption() instanceof MountedBigCannonContraption c && c.initialOrientation() != null) {
+                Direction d = c.initialOrientation();
+                int last = 0;
+                for (int k = 1; k < 64; k++) {
+                    if (((Contraption) c).getBlocks().containsKey(new BlockPos(d.getStepX() * k, d.getStepY() * k, d.getStepZ() * k))) last = k;
+                    else break;
+                }
+                if (last >= 2) spawn = last - 1;
+            }
+        } catch (RuntimeException ex) {
+            CrewSeats.log("gun ship %d: barrel length unreadable (%s), spawn offset 4.0", shipId, ex);
+        }
+        CrewSeats.log("gun ship %d: spawn offset %.1f", shipId, spawn);
+        return new GroundGunSpec(24.0, 6.0, -30.0, 30.0, new double[]{-30.0}, 5, 0.0, 150, 8.0, -0.05, 0.01, true, 200, spawn, Integer.MAX_VALUE);
+    }
+
+    @Override
+    public boolean present(ServerLevel level, Object ship) {
+        return gun(level, ship) != null;
+    }
+
+    @Override
+    public int owner(ServerLevel level, Object ship) {
+        long id = VsPhysics.shipId(ship);
+        if (GroundPilots.pilot(id) != null || GroundGunRegistry.get(id) != null) return CrewGunRules.OWNER_AI;
+        Gun g = guns.get(id);
+        if (g != null && scopeHeld(level, ship, g.mountYard)) return CrewGunRules.OWNER_HAND;
+        return CrewGunRules.OWNER_FREE;
+    }
+
+    /** A player lays this very mount by the gun scope (their own hands beat the crew). */
+    private static boolean scopeHeld(ServerLevel level, Object ship, BlockPos mountYard) {
+        Level yl = VsPhysics.shipLevel(level, ship);
+        String dim = CannonScopeAttachments.dimKey(yl == null ? level : yl);
+        for (ServerPlayer p : level.getServer().getPlayerList().getPlayers()) {
+            ScopeTaovBridge.Claim c = ScopeTaovBridge.claimForPlayer(p.getUUID());
+            if (c != null && mountYard.equals(c.mount()) && dim.equals(c.dimKey())) return true;
+        }
+        return false;
+    }
+
+    @Nullable
+    @Override
+    public Vec3 sightLocal(ServerLevel level, Object ship) {
+        Gun g = gun(level, ship);
+        if (g == null) return null;
+        double[] t = g.mount.trunnionWorld();
+        if (t == null) return null;
+        Vec3 local = VsPhysics.pointToLocal(ship, new Vec3(t[0], t[1], t[2]), false);
+        return local == null ? null : local.add(0, SIGHT_UP, 0);
+    }
+
+    @Override
+    public void aim(ServerLevel level, Object ship, Vec3 worldPoint, long tick) {
+        Gun g = gun(level, ship);
+        if (g == null) return;
+        g.gunnery.aimAt(new double[]{worldPoint.x, worldPoint.y, worldPoint.z}, new double[3], 1.5);
+        g.gunnery.tick();
+    }
+
+    @Override
+    public boolean fire(ServerLevel level, Object ship, long tick) {
+        Gun g = gun(level, ship);
+        return g != null && g.gunnery.fire();
+    }
+
+    @Override
+    public void he(ServerLevel level, Object ship, boolean he) {
+        Gun g = gun(level, ship);
+        if (g == null) return;
+        g.he = he;
+        g.gunnery.loadHe(he);
+    }
+
+    @Override
+    public CrewGunReadout readout(ServerLevel level, Object ship) {
+        Gun g = guns.get(VsPhysics.shipId(ship));
+        if (g == null) return CrewGunReadout.NONE;
+        boolean loaded = g.gunnery.loaded();
+        boolean laid = g.gunnery.aimError() <= g.gunnery.errLimit();
+        int[] n = CrewAmmoStore.counts((ServerLevel) VsPhysics.shipLevel(level, ship), ship, level.getGameTime(), false);
+        return new CrewGunReadout(laid, loaded, g.port.lastShotKind == CrewAmmoRules.HE,
+                CrewGunRules.reason(g.gunnery.ready() ? "" : g.gunnery.blockReason(), loaded, n[0], n[1], n[2]));
+    }
+
+    @Override
+    public void release(ServerLevel level, Object ship, long tick) {
+        Gun g = guns.get(VsPhysics.shipId(ship));
+        if (g == null) return;
+        g.gunnery.hold();
+        g.mount.idle();
+    }
+
+    @Override
+    public void forget(long shipId) {
+        guns.remove(shipId);
+        missedAt.remove(shipId);
+    }
+}

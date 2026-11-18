@@ -159,7 +159,8 @@
         "MixinBlockEntityRackVisualShift",
         "MixinLevelLadderParts",
         "MixinServerLevelLadderParts",
-        "MixinServerLevelCallbacksLadderParts"
+        "MixinServerLevelCallbacksLadderParts",
+        "MixinPlayerCrewShift"
     ],
     "client": [
         "client.MixinCameraAircDry",

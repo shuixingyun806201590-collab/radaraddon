@@ -29,6 +29,9 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 GUN = REPO / "src/main/java/com/yourname/radaraddon/ai/ground/gun"
 FC = REPO / "src/main/java/com/yourname/radaraddon/firecontrol"
+# CREW-P3 (card 4-2): the crew port's ammo choice is the real pure class; the harness port counts a vehicle's containers with it
+CREW = REPO / "src/main/java/com/yourname/radaraddon/crew"
+CREW_FILES = ["CrewAmmoRules"]
 PURE = ["GroundGunFrame", "GroundGunSpec", "GroundTurretPort", "GroundGunnery", "GroundMountServo"]
 FC_FILES = ["FireControlSolver", "FireControlSolution", "FireControlPitchResult", "FireControlSimHit",
             "FireControlWarmStart", "FireControlWarmEntry"]
@@ -557,8 +560,78 @@ public class GroundGunSimProbe {
   for (double[] s : sim.shots) System.out.println("D shot hit=" + s[8] + " miss=" + s[9]);
  }
 
+ // ---------------- CREW-P3: real ammo from the vehicle (CrewAmmoRules over counted containers, as CrewAmmoPort does) ----------------
+ static class CrewSim extends Sim {
+  int ap, he, carts, lastKind = -1;
+  final List<Integer> firedKinds = new ArrayList<>();               // the kind of each round that left the barrel
+  CrewSim(Hull h, long seed) { super(h, seed); }
+  @Override public boolean fire() { boolean f = super.fire(); if (f) firedKinds.add(lastKind); return f; }
+  @Override public boolean insert(boolean cartridge, boolean wantHe) {
+   int kind = com.yourname.radaraddon.crew.CrewAmmoRules.pick(cartridge, wantHe, ap, he, carts);
+   if (kind == com.yourname.radaraddon.crew.CrewAmmoRules.NONE) return false;
+   if (!super.insert(cartridge)) return false;                       // CBC did not take it: the item stays in the container
+   if (kind == com.yourname.radaraddon.crew.CrewAmmoRules.CARTRIDGE) carts--;
+   else { lastKind = kind; if (kind == com.yourname.radaraddon.crew.CrewAmmoRules.HE) he--; else ap--; }
+   return true;
+  }
+ }
+
+ /** One crew gun for {@code ticks}: steady far aim, the trigger pulled whenever ready; returns rounds fired. */
+ static int crewRun(CrewSim sim, GroundGunnery g, int ticks, double azDeg) {
+  int fired = 0;
+  for (int k = 0; k < ticks; k++) {
+   sim.tick = k; sim.beTick();
+   double[] o = sim.hull.origin(k * DT);
+   g.aimAt(new double[] {o[0] + 250 * Math.sin(Math.toRadians(-azDeg)), 1.25, o[2] + 250 * Math.cos(Math.toRadians(azDeg))}, new double[3]);
+   g.tick();
+   if (g.ready() && g.fire()) fired++;
+  }
+  return fired;
+ }
+
+ static void crewAmmo() {
+  GroundGunSpec spec = GroundGunSpec.t72(null);
+  // a: 2 AP shots + 2 cartridges in the vehicle, bore empty: exactly 2 rounds in 60 s, then out of ammo with nothing made up
+  CrewSim a = new CrewSim(new Hull("static", 26, 501, 0), 501); a.spec = spec; a.bore = Sim.BORE_EMPTY; a.ap = 2; a.carts = 2;
+  GroundGunnery ga = new GroundGunnery(a, spec, 501, Integer.MAX_VALUE);
+  int fa = crewRun(a, ga, 20 * 60, 0);
+  check("crew-real-ammo-two-rounds", fa == 2 && a.ap == 0 && a.carts == 0 && a.shots.size() == 2, "fired " + fa + ", left ap " + a.ap + " carts " + a.carts);
+  check("crew-real-ammo-then-stops", !ga.ready() && a.bore == Sim.BORE_EMPTY, "ready " + ga.ready() + ", bore " + a.bore + ", reason " + ga.blockReason());
+  // a2: 3 AP shots but 1 cartridge: 1 round, the cartridge is what runs out (no cartridge made up)
+  CrewSim a2 = new CrewSim(new Hull("static", 26, 505, 0), 505); a2.spec = spec; a2.bore = Sim.BORE_EMPTY; a2.ap = 3; a2.carts = 1;
+  GroundGunnery ga2 = new GroundGunnery(a2, spec, 505, Integer.MAX_VALUE);
+  int fa2 = crewRun(a2, ga2, 20 * 60, 0);
+  check("crew-real-cartridges-run-out", fa2 == 1 && a2.carts == 0 && a2.shots.size() == 1, "fired " + fa2 + ", left ap " + a2.ap + " carts " + a2.carts);
+  // b: HE chosen, none aboard, 1 AP: the AP goes in (never an HE shell made up)
+  CrewSim b = new CrewSim(new Hull("static", 26, 502, 0), 502); b.spec = spec; b.bore = Sim.BORE_EMPTY; b.ap = 1; b.he = 0; b.carts = 1;
+  GroundGunnery gb = new GroundGunnery(b, spec, 502, Integer.MAX_VALUE); gb.loadHe(true);
+  int fb = crewRun(b, gb, 20 * 30, 0);
+  check("crew-he-none-loads-ap", fb == 1 && b.firedKinds.equals(List.of(com.yourname.radaraddon.crew.CrewAmmoRules.AP)) && b.he == 0, "fired " + b.firedKinds);
+  // c: HE chosen and aboard: HE goes in
+  CrewSim c = new CrewSim(new Hull("static", 26, 503, 0), 503); c.spec = spec; c.bore = Sim.BORE_EMPTY; c.ap = 3; c.he = 1; c.carts = 1;
+  GroundGunnery gc = new GroundGunnery(c, spec, 503, Integer.MAX_VALUE); gc.loadHe(true);
+  int fc = crewRun(c, gc, 20 * 30, 0);
+  check("crew-he-loads-he", fc == 1 && c.firedKinds.equals(List.of(com.yourname.radaraddon.crew.CrewAmmoRules.HE)) && c.he == 0, "fired " + c.firedKinds + " (then an AP shot waits in the breech for a cartridge: ap " + c.ap + ")");
+  // d: the fire gate is the AI's own: loaded, target swung 120 deg away -> no round leaves until laid and steady
+  CrewSim d = new CrewSim(new Hull("static", 26, 504, 0), 504); d.spec = spec; d.bore = Sim.BORE_READY; d.ap = 0; d.carts = 0;
+  GroundGunnery gd = new GroundGunnery(d, spec, 504, Integer.MAX_VALUE);
+  int early = 0, firstAt = -1;
+  for (int k = 0; k < 20 * 20; k++) {
+   d.tick = k; d.beTick();
+   double[] o = d.hull.origin(k * DT);
+   gd.aimAt(new double[] {o[0] + 250 * Math.sin(Math.toRadians(-120)), 1.25, o[2] + 250 * Math.cos(Math.toRadians(120))}, new double[3]);
+   gd.tick();
+   double err = gd.aimError();
+   boolean f = gd.fire();
+   if (f && firstAt < 0) firstAt = k;
+   if (f && !(err <= gd.errLimit())) early++;
+  }
+  check("crew-fire-gate-unchanged", early == 0 && firstAt > 20, "first round at tick " + firstAt + ", fired unlaid " + early);
+ }
+
  public static void main(String[] a) {
   if (Boolean.getBoolean("debug")) { debug(); return; }
+  crewAmmo();
   frames();
   reload();
   swing();
@@ -651,6 +724,9 @@ GATES = [
 
 # 变异：(名, 文件, 原文, 替换, 必须失败的门（场景:指标）中至少一个)
 MUTATIONS = [
+    ("crew-port-makes-up-cartridges", "CrewAmmoRules.java", "if (cartridge) return carts > 0 ? CARTRIDGE : NONE;", "if (cartridge) return CARTRIDGE;",
+     ["C:crew-real-ammo-two-rounds", "C:crew-real-cartridges-run-out"]),
+    ("crew-port-makes-up-he", "CrewAmmoRules.java", "if (he && heCount > 0) return HE;", "if (he) return HE;", ["C:crew-he-none-loads-ap"]),
     ("no-stab-prediction", "GroundGunnery.java", "static final double LEAD_S = 0.05;", "static final double LEAD_S = 0.0;",
      ["stab_pivot:errP50", "stab_turning:errP95", "stab_rough:errP50"]),
     ("world-dir-as-ship-dir", "GroundGunFrame.java",
@@ -705,6 +781,11 @@ def run(javac, java, overrides=None, n=60, extra=()):
             p = src / "com/yourname/radaraddon/ai/ground/gun" / f"{name}.java"
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text(overrides.get(name + ".java", (GUN / f"{name}.java").read_text(encoding="utf-8")), encoding="utf-8")
+            files.append(p)
+        for name in CREW_FILES:
+            p = src / "com/yourname/radaraddon/crew" / f"{name}.java"
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(overrides.get(name + ".java", (CREW / f"{name}.java").read_text(encoding="utf-8")), encoding="utf-8")
             files.append(p)
         for name in FC_FILES:
             p = src / "com/yourname/radaraddon/firecontrol" / f"{name}.java"
@@ -844,7 +925,7 @@ def main():
         return 0
     killed = 0
     for name, fname, old, new, must in MUTATIONS:
-        src = (GUN / fname).read_text(encoding="utf-8")
+        src = ((CREW if fname[:-5] in CREW_FILES else GUN) / fname).read_text(encoding="utf-8")
         if old not in src:
             print(f"MUTATION {name}: anchor missing in {fname}")
             return 1

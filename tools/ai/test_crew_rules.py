@@ -20,7 +20,7 @@ PKG = os.path.join(ROOT, "src", "main", "java", "com", "yourname", "radaraddon",
 REAL = ["CrewRules.java", "CrewApproach.java", "CrewSeatAssign.java", "CrewBoardState.java", "CrewSeatCheck.java",
         "CrewSeatCandidate.java", "CrewSeatVerdict.java", "CrewAssignSeat.java", "CrewAssignCrew.java", "CrewAssignPick.java",
         "CrewBoardIn.java", "CrewBoardOut.java", "CrewMoves.java", "CrewDriveIntent.java", "CrewDriveRules.java",
-        "CrewCommandRules.java", "CrewWheelModel.java"]
+        "CrewCommandRules.java", "CrewWheelModel.java", "CrewGunIntent.java", "CrewGunRules.java", "CrewAmmoRules.java"]
 
 HARNESS = r'''
 import com.yourname.radaraddon.crew.*;
@@ -429,6 +429,36 @@ public class CrewChecks {
     double[] p2c0 = CrewDriveRules.car(new CrewDriveIntent(0, 1, 0), 16, 4, 4.5, 6.25, 0.61);
     ok(near(p2c0[0], 0) && near(p2c0[1], 0) && near(p2c0[2], 1), "P2 car cannot turn on the spot (only the wheels turn)");
     ok(CrewDriveRules.car(new CrewDriveIntent(1, 1, 0), 16, 4, 0, 6.25, 0.61)[0] == 16, "P2 car with no wheelbase: no differential");
+    // ---------------- CREW-P3 gunner (card 4.1)
+    ok(CrewGunRules.shift(11, true) == CrewGunRules.SHIFT_TAP && CrewGunRules.shift(1, true) == CrewGunRules.SHIFT_TAP, "P3 Shift released within 11 t = tap (sight on / off)");
+    ok(CrewGunRules.shift(12, false) == CrewGunRules.SHIFT_HOLD && CrewGunRules.shift(12, true) == CrewGunRules.SHIFT_NONE && CrewGunRules.shift(13, false) == CrewGunRules.SHIFT_NONE, "P3 Shift held 12 t = hold, once; released after = no tap");
+    ok(CrewGunRules.shift(0, true) == CrewGunRules.SHIFT_NONE && CrewGunRules.shift(5, false) == CrewGunRules.SHIFT_NONE, "P3 Shift: nothing while still held short / without a press");
+    ok(!CrewGunRules.shiftMayDismount(1) && !CrewGunRules.shiftMayDismount(11) && CrewGunRules.shiftMayDismount(12) && CrewGunRules.shiftMayDismount(40), "P3 vanilla Shift gets off a crew seat only once held 12 t (0.6 s)");
+    ok(CrewGunRules.SHIFT_HOLD_TICKS == 12, "P3 hold = 0.6 s");
+    ok(CrewGunRules.decide(false, CrewGunRules.OWNER_FREE, true, true) == CrewGunRules.NO_GUN, "P3 decide: no gun");
+    ok(CrewGunRules.decide(true, CrewGunRules.OWNER_AI, true, true) == CrewGunRules.AI_OWNED && CrewGunRules.decide(true, CrewGunRules.OWNER_HAND, true, true) == CrewGunRules.HAND_OWNED, "P3 decide: AI / a player's own hands on the gun win");
+    ok(CrewGunRules.decide(true, CrewGunRules.OWNER_FREE, false, true) == CrewGunRules.NO_GUNNER && CrewGunRules.decide(true, CrewGunRules.OWNER_AI, false, true) == CrewGunRules.AI_OWNED, "P3 decide: no live gunner -> nothing (after the owners)");
+    ok(CrewGunRules.decide(true, CrewGunRules.OWNER_FREE, true, true) == CrewGunRules.GUN && CrewGunRules.decide(true, CrewGunRules.OWNER_FREE, true, false) == CrewGunRules.IDLE, "P3 decide: gun / idle without anybody at the sight");
+    ok(CrewGunRules.pick(new int[]{CrewGunRules.controlRank(CrewSeatAssign.ROLE_COMMANDER), CrewGunRules.controlRank(CrewSeatAssign.ROLE_GUNNER)}, new long[]{1, 50}) == 1, "P3 a player in the gunner's seat aims before the commander");
+    ok(CrewGunRules.pick(new int[]{CrewGunRules.controlRank(CrewSeatAssign.ROLE_DRIVER), CrewGunRules.controlRank(CrewSeatAssign.ROLE_COMMANDER)}, new long[]{1, 50}) == 1, "P3 commander before driver");
+    ok(CrewGunRules.pick(new int[]{2, 2}, new long[]{30, 10}) == 1 && CrewGunRules.pick(new int[0], new long[0]) == -1 && CrewGunRules.controlRank(CrewSeatAssign.ROLE_OTHER) == 3, "P3 equal rank: first seated; nobody: -1; other seats last");
+    double[] gd = CrewGunRules.dir(90, 0), gu = CrewGunRules.dir(0, -90);
+    ok(near(gd[0], -1) && near(gd[1], 0) && Math.abs(gd[2]) < 1e-9 && near(gu[1], 1) && CrewGunRules.dir(Double.NaN, 0) == null, "P3 sight direction: MC yaw 90 = -x, pitch -90 = up, NaN = null");
+    double[] ah = CrewGunRules.aimPoint(new double[]{10, 64, 10}, new double[]{0, 0, 2}, 25), am = CrewGunRules.aimPoint(new double[]{10, 64, 10}, new double[]{0, 0, 1}, Double.NaN);
+    ok(near(ah[2], 35) && near(ah[0], 10) && near(am[2], 10 + CrewGunRules.AIM_FAR), "P3 aim point: the hit (direction normalised), else AIM_FAR along the line");
+    ok(CrewGunRules.aimPoint(new double[]{Double.NaN, 0, 0}, new double[]{0, 0, 1}, 5) == null && CrewGunRules.aimPoint(new double[]{0, 0, 0}, new double[]{0, 0, 0}, 5) == null
+       && CrewGunRules.aimPoint(new double[]{0, 0, 0}, new double[]{0, 0, 1}, -1)[2] == CrewGunRules.AIM_FAR, "P3 aim point: non-finite / zero direction -> null; negative hit = miss");
+    ok(CrewGunRules.AIM_FAR <= 390 && CrewGunRules.AIM_RAY >= CrewGunRules.AIM_FAR, "P3 a miss lays inside the gun's reach (~390 m at +14)");
+    ok(CrewGunRules.fireWindow(Long.MIN_VALUE, 100, true) == CrewGunRules.FW_NONE, "P3 no press: nothing fires even when ready");
+    ok(CrewGunRules.fireWindow(100, 100, true) == CrewGunRules.FW_FIRE && CrewGunRules.fireWindow(100, 130, false) == CrewGunRules.FW_WAIT && CrewGunRules.fireWindow(100, 140, true) == CrewGunRules.FW_FIRE, "P3 a press fires the first ready tick within 40 t");
+    ok(CrewGunRules.fireWindow(100, 141, true) == CrewGunRules.FW_EXPIRED && CrewGunRules.FIRE_WINDOW == 40, "P3 a press expires after 40 t (2 s)");
+    ok(CrewGunRules.pressed(3, 4) && !CrewGunRules.pressed(4, 4), "P3 a press = the counter changed (the same counter never fires twice)");
+    ok(!CrewGunRules.ammoToggle(false, 5, 0) && CrewGunRules.ammoToggle(false, 5, 2) && !CrewGunRules.ammoToggle(true, 1, 2) && CrewGunRules.ammoToggle(true, 0, 2), "P3 R switches only to a kind aboard");
+    ok(CrewAmmoRules.pick(false, false, 2, 0, 1) == CrewAmmoRules.AP && CrewAmmoRules.pick(false, true, 2, 1, 1) == CrewAmmoRules.HE, "P3 ammo: the chosen kind");
+    ok(CrewAmmoRules.pick(false, true, 2, 0, 1) == CrewAmmoRules.AP && CrewAmmoRules.pick(false, true, 0, 0, 1) == CrewAmmoRules.NONE, "P3 ammo: HE chosen, none aboard -> AP if any; never made up");
+    ok(CrewAmmoRules.pick(true, false, 0, 0, 1) == CrewAmmoRules.CARTRIDGE && CrewAmmoRules.pick(true, true, 9, 9, 0) == CrewAmmoRules.NONE && CrewAmmoRules.pick(false, false, 0, 3, 3) == CrewAmmoRules.NONE, "P3 ammo: cartridge when asked; none -> NONE; AP chosen with only HE -> NONE");
+    CrewGunIntent gi = new CrewGunIntent(true, 10, 95, 0, 0, 1);
+    ok(!gi.valid() && new CrewGunIntent(true, 10, -90, 0, 0, 1).valid() && !new CrewGunIntent(true, Double.POSITIVE_INFINITY, 0, 0, 0, 1).valid(), "P3 intent: finite, pitch within [-90, 90]");
     // ---------------- CREW-UI1 command wheel (card 4.1)
     int[] w1 = CrewWheelModel.items(CrewWheelModel.LAYER_ONE, true, false), w1s = CrewWheelModel.items(CrewWheelModel.LAYER_ONE, true, true);
     ok(java.util.Arrays.equals(w1, new int[]{CrewWheelModel.K_FOLLOW, CrewWheelModel.K_HOLD, CrewWheelModel.K_POINT, CrewWheelModel.K_ALL, CrewWheelModel.K_DISMISS}), "UI1 one man on foot: follow, hold, point, all, dismiss");
@@ -479,7 +509,26 @@ public class CrewChecks {
 '''
 
 # (name, file, old, new): each must make some check fail
+OLD_SHIFT = ("p3-old-shift-tap-gets-off", "CrewGunRules.java", "return heldTicks >= SHIFT_HOLD_TICKS;", "return heldTicks >= 1;")
 MUTATIONS = [
+    OLD_SHIFT,
+    ("p3-shift-tap-boundary", "CrewGunRules.java", "heldTicks < SHIFT_HOLD_TICKS ? SHIFT_TAP", "heldTicks <= SHIFT_HOLD_TICKS ? SHIFT_TAP"),
+    ("p3-shift-hold-repeats", "CrewGunRules.java", "return heldTicks == SHIFT_HOLD_TICKS ? SHIFT_HOLD : SHIFT_NONE;", "return heldTicks >= SHIFT_HOLD_TICKS ? SHIFT_HOLD : SHIFT_NONE;"),
+    ("p3-crew-over-ai", "CrewGunRules.java", "if (owner == OWNER_AI) return AI_OWNED;", ""),
+    ("p3-crew-over-hand", "CrewGunRules.java", "if (owner == OWNER_HAND) return HAND_OWNED;", ""),
+    ("p3-gun-without-gunner", "CrewGunRules.java", "if (!gunnerAlive) return NO_GUNNER;", ""),
+    ("p3-commander-before-gunner", "CrewGunRules.java", "return role == CrewSeatAssign.ROLE_GUNNER ? 0 : role == CrewSeatAssign.ROLE_COMMANDER ? 1", "return role == CrewSeatAssign.ROLE_GUNNER ? 1 : role == CrewSeatAssign.ROLE_COMMANDER ? 0"),
+    ("p3-miss-aims-at-origin", "CrewGunRules.java", "double d = Double.isFinite(hitDist) && hitDist >= 0 ? hitDist : AIM_FAR;", "double d = Double.isFinite(hitDist) ? hitDist : 0;"),
+    ("p3-aim-dir-not-normalised", "CrewGunRules.java", "origin[0] + dir[0] / n * d, origin[1] + dir[1] / n * d, origin[2] + dir[2] / n * d", "origin[0] + dir[0] * d, origin[1] + dir[1] * d, origin[2] + dir[2] * d"),
+    ("p3-yaw-sign", "CrewGunRules.java", "return new double[]{-Math.sin(y) * c, -Math.sin(p), Math.cos(y) * c};", "return new double[]{Math.sin(y) * c, -Math.sin(p), Math.cos(y) * c};"),
+    ("p3-fire-window-never-expires", "CrewGunRules.java", "if (now - pendingSince > FIRE_WINDOW) return FW_EXPIRED;", ""),
+    ("p3-fire-unready", "CrewGunRules.java", "return ready ? FW_FIRE : FW_WAIT;", "return FW_FIRE;"),
+    ("p3-fire-without-press", "CrewGunRules.java", "if (pendingSince == Long.MIN_VALUE) return FW_NONE;", ""),
+    ("p3-toggle-to-nothing", "CrewGunRules.java", "return he > 0;", "return true;"),
+    ("p3-ammo-made-up-he", "CrewAmmoRules.java", "if (he && heCount > 0) return HE;", "if (he) return HE;"),
+    ("p3-ammo-he-blocks-ap", "CrewAmmoRules.java", "if (he && heCount > 0) return HE;", "if (he) return heCount > 0 ? HE : NONE;"),
+    ("p3-cartridge-made-up", "CrewAmmoRules.java", "if (cartridge) return carts > 0 ? CARTRIDGE : NONE;", "if (cartridge) return CARTRIDGE;"),
+    ("p3-intent-no-pitch-limit", "CrewGunIntent.java", "&& pitchDeg >= -90 && pitchDeg <= 90", ""),
     ("ui1-off-on-foot", "CrewWheelModel.java", ": new int[]{K_FOLLOW, K_HOLD, K_POINT, K_ALL, K_DISMISS};", ": new int[]{K_FOLLOW, K_HOLD, K_POINT, K_OFF, K_ALL, K_DISMISS};"),
     ("ui1-dismiss-on-release", "CrewWheelModel.java", "return k == K_FOLLOW || k == K_HOLD || k == K_POINT || k == K_OFF", "return k == K_DISMISS || k == K_FOLLOW || k == K_HOLD || k == K_POINT || k == K_OFF"),
     ("ui1-all-hold-for-one", "CrewWheelModel.java", "return k == K_ALL_FOLLOW || k == K_ALL_HOLD || k == K_ALL_POINT || k == K_ALL_OFF;\n    }\n\n    /** The command", "return k == K_ALL_FOLLOW || k == K_ALL_POINT || k == K_ALL_OFF;\n    }\n\n    /** The command"),
@@ -657,6 +706,16 @@ def mutated_copy(mut):
 def main():
     args = sys.argv[1:]
     only = next((x.split("=", 1)[1] for x in args if x.startswith("--only=")), None)
+    if "--old-shift" in args:
+        # CREW-P3 regression: vanilla Shift gets off a crew seat on the first tick again (before P3) -> must fail
+        d = mutated_copy(OLD_SHIFT)
+        try:
+            good, text = run(d, OLD_SHIFT[0])
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+        print("\n".join(l for l in text.splitlines() if l.startswith("FAIL") or l.startswith("RESULT")))
+        print("REGRESSION Shift tap gets off at once (before P3):", "PASSES (bad)" if good else "fails as expected")
+        sys.exit(0 if not good else 1)
     if "--mutate" in args or only:
         killed = 0
         muts = [m for m in MUTATIONS if not only or only in m[0]]

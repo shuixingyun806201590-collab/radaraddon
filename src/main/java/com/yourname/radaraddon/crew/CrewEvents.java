@@ -91,11 +91,13 @@ public final class CrewEvents {
     @SubscribeEvent
     public static void onServerTick(TickEvent.ServerTickEvent e) {
         CrewSeatTicker.tick(e.phase == TickEvent.Phase.END);
+        if (e.phase == TickEvent.Phase.START && e.getServer() != null) CrewShiftGate.tickStart(e.getServer());   // CREW-P3 Q6
         if (e.phase != TickEvent.Phase.END || e.getServer() == null) return;
         CrewPlayerRescue.tick(e.getServer());
         CrewSeats.drainLater();
         CrewRoutes.tickEnd(e.getServer());                      // CREW-P1b R13: hull routes move at tick END
         CrewDrive.tickEnd(e.getServer());                       // CREW-P2: a seated player drives through the driver
+        CrewGun.tickEnd(e.getServer());                         // CREW-P3: ... and lays / fires the gun through the gunner
         long now = e.getServer().overworld().getGameTime();
         if (now % 200 == 0) {
             int n = CrewOrders.purge(now);
@@ -113,6 +115,8 @@ public final class CrewEvents {
         CrewRoutes.clear(e.getServer());                        // before the save: physics back on (R8)
         CrewDrills.clear();
         CrewDrive.clear();
+        CrewGun.clear();
+        CrewShiftGate.clear();
         CrewCommandOps.clear();
         CrewSeatIndex.clear();
         CrewSeatTicker.clear();

@@ -1,0 +1,38 @@
+# CREW-P3 offline (11-18)
+RESULT pass=231 fail=0
+SOURCE crew/ imports com.verr1 outside CrewTaovBridge: none
+LAYER crew/ + crew/client/ use track / ground-AI types: none
+STUBS TAOV stand-ins vs decompiled 0.7.21: PASS 7/7
+FAIL P3 vanilla Shift gets off a crew seat only once held 12 t (0.6 s)
+RESULT pass=230 fail=1
+REGRESSION Shift tap gets off at once (before P3): fails as expected
+KILLED p3-old-shift-tap-gets-off
+KILLED p3-shift-tap-boundary
+KILLED p3-shift-hold-repeats
+KILLED p3-crew-over-ai
+KILLED p3-crew-over-hand
+KILLED p3-gun-without-gunner
+KILLED p3-commander-before-gunner
+KILLED p3-miss-aims-at-origin
+KILLED p3-aim-dir-not-normalised
+KILLED p3-yaw-sign
+KILLED p3-fire-window-never-expires
+KILLED p3-fire-unready
+KILLED p3-fire-without-press
+KILLED p3-toggle-to-nothing
+KILLED p3-ammo-made-up-he
+KILLED p3-ammo-he-blocks-ap
+KILLED p3-cartridge-made-up
+KILLED p3-intent-no-pitch-limit
+MUTATIONS killed=102/102
+# GV gunnery bench (tools/ai/test_ground_gunnery.py --verbose): crew gates, totals, mutations
+PASS C:crew-real-ammo-two-rounds  fired 2, left ap 0 carts 0
+PASS C:crew-real-ammo-then-stops  ready false, bore 0, reason reloading
+PASS C:crew-real-cartridges-run-out  fired 1, left ap 1 carts 0
+PASS C:crew-he-none-loads-ap  fired [1]
+PASS C:crew-he-loads-he  fired [2] (then an AP shot waits in the breech for a cartridge: ap 2)
+PASS C:crew-fire-gate-unchanged  first round at tick 101, fired unlaid 0
+ALL PASSED (102 gates)
+MUTATION crew-port-makes-up-cartridges: killed by C:crew-real-cartridges-run-out
+MUTATION crew-port-makes-up-he: killed by C:crew-he-none-loads-ap
+MUTATIONS killed 18/18

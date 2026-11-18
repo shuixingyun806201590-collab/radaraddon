@@ -301,6 +301,45 @@ public final class GroundTurretMount implements GroundTurretPort {
 		}
 	}
 
+	/**
+	 * CREW-P3 (card 3.1): nobody lays the gun any more - the mount stops instead of keeping the last interface speed (nothing
+	 * else rewrites it once this port is no longer ticked): commands cleared, both interfaces at 0; a TEL holds its current yaw.
+	 * The AI never calls this (its gunnery ticks every tick).
+	 */
+	public void idle() {
+		resolve();
+		servo.cmdYaw = Double.NaN;
+		servo.cmdPitch = Double.NaN;
+		ICannonAccess m = mount;
+		if (m != null) {
+			CannonMountInterfaceBlockEntity yawIf = m.taov$getYawInterface(), pitchIf = m.taov$getPitchInterface();
+			if (yawIf != null) yawIf.setSpeed(0.0F);
+			if (pitchIf != null) pitchIf.setSpeed(0.0F);
+			return;
+		}
+		OrdinanceTelBlockEntity t = tel;
+		if (t != null && cannon != null) {
+			double y = gunYawLocal();
+			t.taov$setYaw((float) y);
+			sentYaw = y;
+		}
+	}
+
+	/**
+	 * CREW-P3: one real round / cartridge from the vehicle through the QF breech ({@link GroundGunLoader#insertStack}). Returns what
+	 * CBC hands back: the very same stack when it refused (the caller puts it back), else the rest / the spent cartridge it pulled
+	 * out (possibly empty).
+	 */
+	public net.minecraft.world.item.ItemStack insertItem(net.minecraft.world.item.ItemStack stack) {
+		resolve();
+		try {
+			return GroundGunLoader.insertStack(cannon, poce, stack);
+		} catch (RuntimeException e) {
+			warnOnce("insertItem", e);
+			return stack;
+		}
+	}
+
 	@Override
 	public boolean fire() {
 		resolve();
