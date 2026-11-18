@@ -99,6 +99,8 @@ public final class SoldierSquad {
     // ---- SOLDIER-4B3 (not saved) ----
     /** Claimed cover / firing cells, one per member. */
     public final SoldierClaims claims = new SoldierClaims();
+    /** SOLDIER-ANIM-P: lean-out cells being peeked from, one soldier at a time (claimed at the peek, released at home / death). */
+    public final SoldierClaims leanClaims = new SoldierClaims();
     /** The last contact was another side's soldier (watching from cover then does not patrol); the trade's killer was a soldier. */
     public boolean lastContactSoldier, tradeSoldier;
 

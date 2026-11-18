@@ -66,4 +66,9 @@ public final class SoldierSense {
     public int peekLook = SoldierDuel.SHOULDER_LOOK;
     /** SOLDIER-4B3: holding a watch in a fight with soldiers - no patrol walks; waiting crouched behind the cover. */
     public boolean noPatrol, crouchWait;
+    /**
+     * SOLDIER-ANIM-P: hit directly this tick; at the peek spot and settled (within 0.3, horizontal speed under 0.1) - a peek may
+     * fire; only one side to peek from (the wait is the longer one); a next peek is known (duel computed it, also while waiting).
+     */
+    public boolean newHit, peekReady, oneSide;
 }

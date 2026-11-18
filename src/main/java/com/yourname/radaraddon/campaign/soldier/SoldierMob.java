@@ -56,6 +56,7 @@ public abstract class SoldierMob extends PathfinderMob implements SoldierBody {
 
     protected SoldierMob(EntityType<? extends SoldierMob> type, Level level) {
         super(type, level);
+        moveControl = new SoldierMoveControl(this);   // SOLDIER-ANIM-P: vanilla plus a peek's straight slide
         if (getNavigation() instanceof GroundPathNavigation g) {
             g.setCanOpenDoors(true);
             g.setCanPassDoors(true);

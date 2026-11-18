@@ -11,7 +11,7 @@ PURE = ["SoldierKind", "SoldierPose", "SoldierGun", "SoldierShot", "SoldierConta
         "SoldierGround", "SoldierCover", "SoldierYield", "SoldierPathBudget", "SoldierSquads", "SoldierRoster",
         "SoldierReach", "SoldierObjective", "SoldierSquad", "SoldierStuck", "SoldierSearch", "SoldierPatrol", "SoldierDuel", "SoldierRocket",
         "SoldierShout", "SoldierThreats", "SoldierDuck", "SoldierRoof", "SoldierSide",
-        "SoldierWhere", "SoldierWhereCache", "SoldierBlend", "SoldierCells", "FriendRules", "SoldierSmoke", "SoldierRetreat", "SoldierBurst", "SoldierClaims", "SoldierFirePos", "SoldierChase", "SoldierClaimView", "SoldierChaseTrack"]
+        "SoldierWhere", "SoldierWhereCache", "SoldierBlend", "SoldierCells", "FriendRules", "SoldierSmoke", "SoldierRetreat", "SoldierBurst", "SoldierClaims", "SoldierFirePos", "SoldierChase", "SoldierClaimView", "SoldierChaseTrack", "SoldierSlide"]
 
 # (file under campaign/, old text, new text, section that must fail)
 MUTANTS = [
@@ -152,6 +152,23 @@ MUTANTS = [
     ('soldier/SoldierBrain.java', 's.goal && !s.noPatrol) return PATROL;', 's.goal) return PATROL;', "soldier4b3"),
     ('soldier/SoldierBrain.java', 'pose = s.crouchWait ? SoldierPose.CROUCH : SoldierPose.HOLD;', 'pose = SoldierPose.HOLD;', "soldier4b3"),
     ('soldier/SoldierBrain.java', 'lost < SoldierDuel.PEEK_WINDOW && state != PEEK) { peekType = s.peek; return PEEK; }', 'lost < SoldierDuel.PEEK_WINDOW) { peekType = s.peek; return PEEK; }', "soldier4b3"),
+    # SOLDIER-ANIM-P
+    ('soldier/SoldierBrain.java', '        if (cycle && s.target) {', '        if (false && cycle && s.target) {', "peek"),
+    ('soldier/SoldierBrain.java', '            gun.raised = Math.max(gun.raised, SoldierKind.RAISE - SoldierDuel.MOUNT);\n            if (!watchCycle) cycle = true;', '            if (!watchCycle) cycle = true;', "peek"),
+    ('soldier/SoldierBrain.java', '            if (state == RETURN) return s.atOrigin || returnT >= COVER_RUN ? WAIT : RETURN;\n            if (state == RELOAD)', '            if (state == RETURN) return s.atOrigin || returnT >= COVER_RUN ? ANGLE : RETURN;\n            if (state == RELOAD)', "peek"),
+    ('soldier/SoldierBrain.java', '        if (tempo && state == PEEK && s.target && !had) react = SoldierDuel.REACT_PREAIM;\n', '', "peek"),
+    ('soldier/SoldierBrain.java', '                    if (peekShots == 0) gun.burstLeft = peekBurst;\n', '', "peek"),
+    ('soldier/SoldierBrain.java', '            gun.cooldown = Math.min(gun.cooldown, SoldierKind.INTERVAL[kind]);\n', '', "peek"),
+    ('soldier/SoldierDuel.java', 'if (leftOk && rightOk) return lastSide == -1 ? 1 : -1;', 'if (leftOk && rightOk) return -1;', "peek"),
+    ('soldier/SoldierBrain.java', '            if (state == PEEK) return RETURN;\n            if (state == RETURN) return s.atOrigin', '            if (state == PEEK) return PEEK;\n            if (state == RETURN) return s.atOrigin', "peek"),
+    ('soldier/SoldierBrain.java', '            if (state == WAIT) { cycle = false; gun.raised', '            if (state == WAIT) return WAIT;\n            if (state == WAIT) { cycle = false; gun.raised', "peek"),
+    ('soldier/SoldierBrain.java', '            if (state == PEEK && cycleHit) return RETURN;', '            if (cycleHit) return state == WAIT ? WAIT : RETURN;', "peek"),
+    ('soldier/SoldierBrain.java', 'if (s.newHit || waitT >= SoldierDuel.WAIT_MAX) cycle = false;', 'if (waitT >= SoldierDuel.WAIT_MAX) cycle = false;', "peek"),
+    ('soldier/SoldierBrain.java', 'peekSeen && peekLostT >= SoldierDuel.PEEK_LOST', 'lost >= SoldierDuel.PEEK_LOST', "peek"),
+    ('soldier/SoldierBrain.java', '            if (state == PEEK && cycleHit) return RETURN;', '            if (state == PEEK && (cycleHit || s.hurt)) return RETURN;', "peek"),
+    ('soldier/SoldierBrainGoal.java', '        if (brain.tempo) { nextPeek(l, now, squad, trade, holding, watchAt); return; }\n', '', "peek"),
+    ('soldier/SoldierSlide.java', 'double s = Math.min(speed, d);', 'double s = speed;', "peek"),
+    ('soldier/SoldierDuel.java', '            if (side != 0) return new int[]{WIDE, side};\n            type = SHOULDER;', '            return new int[]{WIDE, side == 0 ? 1 : side};', "peek"),
 ]
 
 

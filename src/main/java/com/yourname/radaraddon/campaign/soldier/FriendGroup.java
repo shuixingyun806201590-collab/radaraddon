@@ -277,6 +277,7 @@ public final class FriendGroup implements SoldierGroup {
             q.tradeSoldier = true;   // SOLDIER-4B3
         }
         q.claims.release(s.member());
+        q.leanClaims.release(s.member());
         if (!(s.level() instanceof ServerLevel l)) return;
         List<FriendlySoldier> mates = new ArrayList<>();
         for (FriendlySoldier o : of(l, s.owner)) if (o != s && o.isAlive() && o.squad == s.squad) mates.add(o);
