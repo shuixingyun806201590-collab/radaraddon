@@ -480,3 +480,10 @@
 ### 8.9 CREW 复看（11-18，`feat/scope-m1@65bffb60`；原文要点）
 crew/* 部分通过，待 `test_crew_rules --mutate` 结果后可合。M1 已修：`CrewLaseResultPacket` 带 stored（服务端 laseRange，追加在 range 之后，协议 4 不变），客户端以 `CrewLaser.wheelBase(stored)` 起步，INVALID / FAR 只闪 40 刻后回到已存距离。复跑：test_crew_rules 308/308，分层检查 none，替身对照 7/7；test_scope_m1 85/85。L1–L4 处理认可。范围说明：M1b/c 新增的 CrewM1Hud / CrewM1Reticle / CrewSevenSeg 和 M1_FLIP_READS 改动只用分层契约和测试核对过，没有逐行审，逐行审由卡头审查者负责。意见：M1_FLIP_READS = 60 意味着现代炮镜拆掉后 M1 视场最多还会保持约 3 s，已与 L2 合并写入 §6.1 已知限制。
 
+
+### 8.9 M1b / M1c 复核（审卡子会话，11-18，`feat/scope-m1@e21471c1`，范围 `101757f8..e21471c1`）
+- **H1 已关闭**：`CrewLaseResultPacket` 加了 `short stored`（= `s.laseRange`），编码与解码顺序一致（range、stored、status、flags），协议 4 尚未合线，同版加字段可以。显示改走 `CrewLaser.displayRange`：INVALID 闪 `0000`、FAR 闪本次读数，各 40 刻，之后显示 stored；X + 滚轮起点改为 `wheelBase(stored)`。纯测试已补，变异“滚轮起点用读数”“FAR 一直显示”都被杀。
+- **M1 已关闭**：车组 `sight + cooling`、`digits`，以及单独使用路径的 `sight` / `digits`，都已包进 `g.drawManaged(...)`，一批提交；帧时实测见 §4.2 第 11 条（含新加的“M1 日间 vs 普通视角”）。
+- L1 写进 §6 ✓。L2 接受执行者的说明：P3 原文已是“下一发 %s”，与膛内弹种字母不同源，§6 写明即可。
+- 复跑：`test_scope_m1` 85/85、变异 24/24；`test_crew_rules` 308/308；`git merge-tree` 对最新 `integrate-20261014` 无冲突。
+- **M1b / M1c 结论：通过（代码）。三段代码审查均已通过**（M1a §8.7，M1b / M1c 本节）。合线前提只剩运行验证：§4.2 第 2、2b、2c、2d、3（含 FAR 后 X + 滚轮）、4、13 条和 C1 伪造包，以及 M1b / M1c 的第 7–12 条，日志和截图附到 §6。附齐后由我核对，不需要再做代码审查。
