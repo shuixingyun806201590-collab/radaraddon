@@ -25,6 +25,16 @@ public final class CoreHull {
 	public static final double REACH_SLACK = 0.1;
 	/** LIMB-9 (U12 / U14): each foot grips its surface up to this times its share of the weight (it may pull that hard). */
 	public static final double GRIP = 2.5;
+	/**
+	 * LIMB-9 (U15, user 11-18 "都做"): in the air (a jump, a fall), landing from a fall, or tipped past 45° with no foot
+	 * holding (on its back, its legs in the air), the hull is turned upright: its tilt rate driven (gain {@link #RIGHT_W}
+	 * 1/s, at most {@link #RIGHT_ACC} rad/s²) to turn it at the rate the planner gives (fast in the air, a slow roll near the
+	 * ground - a quick one about an edge on the ground pried the hull off it); walking it never is. A falling foot touches
+	 * only once the hull is within {@link #RIGHT_LAND} degrees of upright (one side's feet braking a tipped hull threw it
+	 * back over). Not physical (nothing pushes on it): the user allowed it, so a walker that falls off a ceiling lands on its
+	 * feet and one that tips over gets up.
+	 */
+	public static final double RIGHT_W = 10.0, RIGHT_ACC = 40.0, RIGHT_LAND = 25.0, RIGHT_SLOW = 1.5;
 	/** How far outside the pushing feet the zero-moment point may go (blocks: a foot's contact patch). */
 	public static final double ZMP_PAD = 0.25;
 
@@ -34,6 +44,8 @@ public final class CoreHull {
 	/** Last step's totals and per-foot forces (logs, tests). */
 	public final double[] lastF = new double[3], lastTau = new double[3];
 	public final double[][] lastFeet;
+	/** U15: the righting torque this step (world; the caller applies it to the hull as it is - zero while feet hold it). */
+	public final double[] airTau = new double[3];
 	/** Where each foot pushed from last step (null: it did not). */
 	public final double[][] lastAt;
 	public int lastUsed;
@@ -63,6 +75,7 @@ public final class CoreHull {
 		for (double[] o : out) {
 			o[0] = o[1] = o[2] = 0.0;
 		}
+		airTau[0] = airTau[1] = airTau[2] = 0.0;
 		if (t.mode != CoreTargets.PUSH && t.mode != CoreTargets.AIR) {
 			launched = false;
 		}
@@ -84,7 +97,10 @@ public final class CoreHull {
 			if (st[i] == CoreTargets.FOOT_PLANTED) {
 				at = t.anchor[i];
 			} else if (st[i] == CoreTargets.FOOT_READY && t.readyB[i] != null) {
-				if (!landed[i] && t.surf != null && t.surf[i] != null) {
+				boolean mayLand = !(t.right && s.tilt() > RIGHT_LAND);
+				if (!mayLand) {
+					// a fall still tipped: not yet
+				} else if (!landed[i] && t.surf != null && t.surf[i] != null) {
 					// LIMB-9: on its surface (a wall, a ceiling): touching within the tolerance of the plane, or (walking) reaching
 					// on to it along its normal while the hip still gets there
 					double[] sp = t.surf[i];
@@ -132,6 +148,12 @@ public final class CoreHull {
 			k++;
 		}
 		lastUsed = k;
+		double tl = s.tilt();
+		if (t.mode == CoreTargets.AIR || t.right && tl > 5.0 || k == 0 && tl > 45.0 && t.mode != CoreTargets.PUSH) {
+			right(s, t.rightRate > 0.0 ? t.rightRate : RIGHT_SLOW);
+		} else {
+			rightAxis = null;
+		}
 		if (k == 0 || t.mode == CoreTargets.AIR || t.mode == CoreTargets.PUSH && launched) {
 			clearLast();
 			return 0;
@@ -299,6 +321,43 @@ public final class CoreHull {
 			lastTau[2] += r[j][0] * f[j][1] - r[j][1] * f[j][0];
 		}
 		return k;
+	}
+
+	/** U15: the axis the hull is being turned over about (null: not far over). */
+	private double[] rightAxis;
+
+	/** U15: the torque turning the hull's up to world up (its tilt rate damped; its yaw left alone) into {@link #airTau}. */
+	private void right(CoreState s, double rate) {
+		double[] u = s.up();
+		double[] e = {-u[2], 0.0, u[0]};   // u x (0, 1, 0): turning u about it brings u to up
+		double sn = Math.sqrt(e[0] * e[0] + e[2] * e[2]), cs = u[1], ang = Math.atan2(sn, cs);
+		double[] axis;
+		if (sn > 1.0e-6) {
+			axis = new double[] {e[0] / sn, 0.0, e[2] / sn};
+		} else if (cs < 0.0) {
+			axis = s.dirToWorld(new double[] {0.0, 0.0, 1.0});   // upside down exactly: roll about the body's length
+		} else {
+			axis = new double[3];
+		}
+		// far over, the shortest way round flips with every wobble: keep turning about the axis it started on
+		if (ang > 2.0 && rightAxis != null && axis[0] * rightAxis[0] + axis[1] * rightAxis[1] + axis[2] * rightAxis[2] < 0.0) {
+			axis = rightAxis;
+		}
+		rightAxis = ang > 1.0 ? axis.clone() : null;
+		double wu = s.w[0] * u[0] + s.w[1] * u[1] + s.w[2] * u[2];
+		double wt = Math.min(rate, 2.0 * ang);   // the tilt rate wanted: the rate given, slowing over the last half radian
+		double[] a = new double[3];
+		for (int c = 0; c < 3; c++) {
+			a[c] = RIGHT_W * (wt * axis[c] - (s.w[c] - wu * u[c]));
+		}
+		double al = Math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]);
+		if (al > RIGHT_ACC) {
+			for (int c = 0; c < 3; c++) {
+				a[c] *= RIGHT_ACC / al;
+			}
+		}
+		double[] tq = CoreState.mul(s.inertia, a);
+		System.arraycopy(tq, 0, airTau, 0, 3);
 	}
 
 	private void clearLast() {

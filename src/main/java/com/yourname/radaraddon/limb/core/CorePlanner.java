@@ -98,6 +98,8 @@ public final class CorePlanner {
 	public static final double SETTLE_SWING = 0.3;
 	/** Heading hold (1/s): a straight walk keeps the heading it was given. */
 	public static final double K_HEAD = 1.0;
+	/** LIMB-9: the heading hold on a wall / ceiling (1/s). */
+	public static final double K_HEAD_ON = 3.0;
 	private double headRef = Double.NaN;
 	/** The centre of mass over the ground standing (blocks). */
 	public final double h0;
@@ -106,6 +108,13 @@ public final class CorePlanner {
 	public boolean lying;
 	private double[] dirB = {0.0, 0.0, -1.0};
 	private double headErr;
+	/** U15: a fall is detected after no planted foot reached for this long (s) while dropping faster than FALL_V (m/s) or tipped past FALL_TILT (deg). */
+	public static final double FALL_SECS = 0.1, FALL_V = 3.0, FALL_TILT = 50.0;
+	/** U15: how fast a falling hull is turned upright high in the air (rad/s). */
+	public static final double RIGHT_FAST = 4.0;
+	private double fallSince = Double.NaN;
+	/** U15: the air phase is a fall, not a jump (bench / logs). */
+	public boolean falling;
 	/** U10: a jump asked for while walking - it starts once the feet in the air are down (no new step meanwhile). */
 	private boolean jumpWanted;
 	/** The command ramp's acceleration this tick (m/s², along the walk), for the lean. */
@@ -911,6 +920,44 @@ public final class CorePlanner {
 	private void stepJump(double now, CoreState s, CoreCommand c, CoreGround g, CoreHull hull) {
 		switch (jump) {
 			case JUMP_NONE -> {
+				// U15: a fall (off a wall, a ceiling, an edge, knocked over) - no planted foot in reach while dropping fast or
+				// tipped far: the jump's air phase without its push (legs reach down, the hull rights itself, lands, stands)
+				if (!lying) {
+					int held = 0;
+					for (int i = 0; i < n; i++) {
+						if (mode[i] == CoreTargets.FOOT_PLANTED && anchor[i] != null) {
+							double[] hw = s.toWorld(legs[i].hip);
+							held += sq3(hw[0] - anchor[i][0], hw[1] - anchor[i][1], hw[2] - anchor[i][2]) <= sq(legs[i].reachMax + CoreHull.REACH_SLACK) ? 1 : 0;
+						}
+					}
+					boolean dropping = s.v[1] < -FALL_V || s.tilt() > FALL_TILT;
+					if (held > 0 || !dropping) {
+						fallSince = Double.NaN;
+					} else if (Double.isNaN(fallSince)) {
+						fallSince = now;
+					}
+					if (Double.isFinite(fallSince) && now - fallSince >= FALL_SECS) {
+						fallSince = Double.NaN;
+						falling = true;
+						jump = JUMP_AIR;
+						jumpT = now;
+						jumpWanted = false;
+						lgF = null;
+						surfN = CoreForces.UP.clone();
+						surfHead = null;
+						cornerTh = Double.NaN;
+						for (int i = 0; i < n; i++) {
+							if (mode[i] != CoreTargets.FOOT_LOST) {
+								mode[i] = CoreTargets.FOOT_READY;
+								pending[i] = false;
+								noHold[i] = false;
+							}
+						}
+						reachDown(s, g);
+						crouch = 0.0;
+						return;
+					}
+				}
 				boolean all = true;
 				for (int i = 0; i < n; i++) {
 					all &= mode[i] == CoreTargets.FOOT_PLANTED && !pending[i] || mode[i] == CoreTargets.FOOT_LOST;
@@ -966,8 +1013,21 @@ public final class CorePlanner {
 					jump = JUMP_LAND;
 					jumpT = now;
 				}
-				if (jump == JUMP_LAND && (all && Math.abs(s.v[1]) < 0.3 || now - jumpT > 2.5)) {
+				// a jump lands within 2.5 s; a fall stands once its feet are down (righted first if it landed on its back), or
+				// half of them with the hull upright and still
+				int down = 0, alive = 0;
+				for (int i = 0; i < n; i++) {
+					if (mode[i] != CoreTargets.FOOT_LOST) {
+						alive++;
+						down += mode[i] == CoreTargets.FOOT_PLANTED ? 1 : 0;
+					}
+				}
+				boolean settled = all && Math.abs(s.v[1]) < 0.3;
+				boolean done = falling ? settled || now - jumpT > 3.0 && s.tilt() < 30.0 && 2 * down >= alive && Math.abs(s.v[1]) < 0.3
+						: settled || now - jumpT > 2.5;
+				if (jump == JUMP_LAND && done) {
 					jump = JUMP_NONE;
+					falling = false;
 					for (int i = 0; i < n; i++) {
 						if (mode[i] == CoreTargets.FOOT_READY) {
 							double[] w = s.toWorld(readyB[i]);
@@ -1190,7 +1250,7 @@ public final class CorePlanner {
 						he = 0.0;
 					}
 				}
-				headErr = he;
+				headErr = he * K_HEAD_ON / K_HEAD;   // held harder than on the ground: gravity turns a hull on a wall
 				headRef = Double.NaN;
 				double fn = fw[0] * up[0] + fw[1] * up[1] + fw[2] * up[2];
 				double[] ft = {fw[0] - fn * up[0], fw[1] - fn * up[1], fw[2] - fn * up[2]};
@@ -1241,6 +1301,10 @@ public final class CorePlanner {
 		}
 		out.hN = hN;
 		out.hD = hD;
+		out.right = falling;
+		// U15: turned over quickly high in the air, rolled over slowly near the ground
+		double gtop = g.top((int) Math.floor(s.p[0]), (int) Math.floor(s.p[2]));
+		out.rightRate = Double.isFinite(gtop) && s.p[1] - gtop > h0 + 1.5 ? RIGHT_FAST : CoreHull.RIGHT_SLOW;
 		return out;
 	}
 
@@ -1371,7 +1435,12 @@ public final class CorePlanner {
 			for (int k = 0; k < 3; k++) {
 				up[k] = dl > 1.0e-6 ? (lgT[k] * du + lgF[k] * dv) / dl : lgF[k];
 			}
-			double hD = dot(up, p) + dl - (lgR - h0);
+			// on the face, away from both arcs, the hull crouches to the wall (#hOn); back to h0 over the last two blocks to either
+			double hh = h0;
+			if ((int) c[2] == FREE_FACE) {
+				hh = h0 - (h0 - hOn()) * smooth(Math.min(v - lgR, lgH - v) / 2.0);
+			}
+			double hD = dot(up, p) + dl - (lgR - hh);
 			cornerTh = Math.acos(Math.max(-1.0, Math.min(1.0, dot(up, lgF))));
 			int region = (int) c[2];
 			double[] nN = null;
@@ -1394,14 +1463,22 @@ public final class CorePlanner {
 				if (surfN[1] > 0.9) {
 					return null;
 				}
-				return new double[] {surfN[0], surfN[1], surfN[2], surfC + h0};
+				return new double[] {surfN[0], surfN[1], surfN[2], surfC + hOn()};
 			}
 			return new double[] {up[0], up[1], up[2], hD};
 		}
 		if (surfN[1] > 0.9) {
 			return null;
 		}
-		return new double[] {surfN[0], surfN[1], surfN[2], surfC + h0};
+		return new double[] {surfN[0], surfN[1], surfN[2], surfC + hOn()};
+	}
+
+	/**
+	 * LIMB-9: the hull's height on a wall or ceiling: crouched as for a jump (a pose the legs reach), the centre of mass
+	 * nearer the surface - the weight's lever peeling the upper feet off is that height (climbing robots hug the wall).
+	 */
+	double hOn() {
+		return h0 - crouchDepth;
 	}
 
 	private void ledge(double[] nF, double cF, double[] nT, double cT, double hgt, double r) {

@@ -48,6 +48,9 @@ public class CoreSim {
 			case "wall": {
 				return bz <= -20 ? 10 : 0;
 			}
+			case "wall20": {
+				return bz <= -20 ? 20 : 0;
+			}
 			case "cave": {
 				return bz <= -20 ? 30 : 0;
 			}
@@ -87,6 +90,7 @@ public class CoreSim {
 	public static void main(String[] a) {
 		String layout = "four";
 		double secs = 20, speed = 0, stopAt = Double.NaN, turn = 0, turnAt = Double.POSITIVE_INFINITY, kickV = 0, kickAt = Double.NaN;
+		double dropAt = Double.NaN, dropH = 0;
 		double jumpAt = Double.NaN, loseAt = Double.NaN, mass = 40000, spin = 0;
 		int lagJit = 0, loseLeg = -1;
 		long seed = 1;
@@ -94,6 +98,7 @@ public class CoreSim {
 		for (String s : a) {
 			if (s.startsWith("layout=")) layout = s.substring(7);
 			else if (s.startsWith("terrain=")) terrain = s.substring(8);
+			else if (s.startsWith("drop=")) { String[] dp = s.substring(5).split("@"); dropH = Double.parseDouble(dp[0]); dropAt = Double.parseDouble(dp[1]); }
 			else if (s.startsWith("secs=")) secs = Double.parseDouble(s.substring(5));
 			else if (s.startsWith("speed=")) speed = Double.parseDouble(s.substring(6));
 			else if (s.startsWith("stop=")) stopAt = Double.parseDouble(s.substring(5));
@@ -260,6 +265,12 @@ public class CoreSim {
 				s.v[0] += rw[0] * kickV;
 				s.v[2] += rw[2] * kickV;
 			}
+			if (Double.isFinite(dropAt) && Math.abs(t - dropAt) < DT / 2) {
+				// U15 bench: lifted dropH blocks, turned over about the walk's axis, let go (a fall off a ceiling)
+				s.p[1] += dropH;
+				s.q = CraneRigMath.normalize(CraneRigMath.mul(new double[] {0.0, 0.0, 0.0, 1.0}, s.q));
+				for (int c = 0; c < 3; c++) { s.v[c] = 0; s.w[c] = 0; }
+			}
 			hull.step(t, s, tg, forces);
 			if (System.getenv("CORE_NAN") != null && !nanSeen) {
 				boolean bad = !Double.isFinite(tg.hD) || tg.upT != null && !Double.isFinite(tg.upT[0] + tg.upT[1] + tg.upT[2]) || !Double.isFinite(tg.vT[0] + tg.vT[1] + tg.vT[2]);
@@ -327,6 +338,9 @@ public class CoreSim {
 				touching |= ny > 0.5;
 				pts++;
 			}
+			if (System.getenv("CORE_RIGHT") != null && step % 6 == 0 && t > dropAt - 0.1 && t < dropAt + 6) System.out.printf(java.util.Locale.ROOT, "RT %.2f jump %d falling %b used %d y %.2f vy %.2f F %.0f airTau %.0f %.0f %.0f w %.2f %.2f %.2f tilt %.1f%n", t, plan.jump, plan.falling, hull.lastUsed, s.p[1], s.v[1], hull.lastF[1], hull.airTau[0], hull.airTau[1], hull.airTau[2], s.w[0], s.w[1], s.w[2], s.tilt());
+			// U15: the righting torque the hull asks for with no foot holding
+			tau[0] += hull.airTau[0]; tau[1] += hull.airTau[1]; tau[2] += hull.airTau[2];
 			// integrate
 			for (int c = 0; c < 3; c++) s.v[c] += F[c] / mass * DT;
 			double[] iw = CoreState.mul(s.inertia, s.w);

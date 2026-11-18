@@ -30,6 +30,10 @@ public final class CoreTargets {
 	/** LIMB-9: the height is held along this unit normal at {@link #hD} (null: world up at {@link #yRef}). */
 	public double[] hN;
 	public double hD;
+	/** LIMB-9 (U15): landing from a fall - the hull rights itself (CoreHull#right) on top of what its feet do. */
+	public boolean right;
+	/** U15: how fast the hull is turned upright (rad/s; 0: slowly). */
+	public double rightRate;
 
 	public CoreTargets(int mode, double yRef, double[] upT, double[] vT, double wyT, double vTakeoff, double yLandMin, int[] foot,
 			double[][] anchor, double[][] hipB, double[] reach, double[][] readyB, double[] ground, double[] readyTol,

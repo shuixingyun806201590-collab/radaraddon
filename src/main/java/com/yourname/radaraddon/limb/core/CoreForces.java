@@ -39,9 +39,8 @@ public final class CoreForces {
 	}
 
 	/**
-	 * LIMB-9: on a wall / ceiling, solved in the surface's frame (its normal as y): every force weighs as the weight does and
-	 * the tilts (torques about the surface's own axes) most, the turn about its normal least - the ground's weights, whose
-	 * least weighed torque is about world up, would leave a hull on a wall free to roll.
+	 * LIMB-9: on a wall / ceiling, solved in the surface's frame (its normal as y), every force and torque weighed as the
+	 * weight - the ground's weights, whose least weighed torque is about world up, would leave a hull on a wall free to roll.
 	 */
 	public static void splitOn(int n, double[][] r, double[] F, double[] tau, double[] nMax, double[][] nrm, double[] grip, double mu,
 			double weight, double lever, double[] up, double[][] f) {
@@ -68,8 +67,11 @@ public final class CoreForces {
 		}
 	}
 
-	/** LIMB-9: the weights on a surface (its frame): forces as the weight, tilts most, the turn about its normal least. */
-	static final double[] W_ON = {4.0, 4.0, 4.0, 4.0, 1.0, 4.0};
+	/**
+	 * LIMB-9: the weights on a surface (its frame): all as the weight - on a wall the turn about its normal works against
+	 * gravity too (the hull swings round under its feet like a pendulum: it drifted 8 blocks sideways up a 20-block wall).
+	 */
+	static final double[] W_ON = {4.0, 4.0, 4.0, 4.0, 4.0, 4.0};
 
 	private static double[] toFrame(double[] v, double[] ex, double[] ey, double[] ez) {
 		return new double[] {v[0] * ex[0] + v[1] * ex[1] + v[2] * ex[2], v[0] * ey[0] + v[1] * ey[1] + v[2] * ey[2], v[0] * ez[0] + v[1] * ez[1] + v[2] * ez[2]};
