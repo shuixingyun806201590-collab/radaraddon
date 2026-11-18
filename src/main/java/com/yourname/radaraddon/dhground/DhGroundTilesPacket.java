@@ -1,0 +1,53 @@
+package com.yourname.radaraddon.dhground;
+
+import java.util.function.Supplier;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraftforge.network.NetworkEvent;
+
+/** S2C: tiles of rough ground a client asked for, and the world they are of (a client that has left it drops them). */
+public final class DhGroundTilesPacket {
+	public static final int MOST = 8;
+	/** The world's name, hashed ({@code dimension().location().hashCode()}). */
+	public final int world;
+	public final DhGroundTile[] tiles;
+
+	public DhGroundTilesPacket(int world, DhGroundTile[] tiles) {
+		this.world = world;
+		this.tiles = tiles;
+	}
+
+	public static void encode(DhGroundTilesPacket m, FriendlyByteBuf b) {
+		b.writeInt(m.world);
+		int n = Math.min(MOST, m.tiles.length);
+		b.writeByte(n);
+		for (int i = 0; i < n; i++) {
+			DhGroundTile t = m.tiles[i];
+			b.writeVarInt(t.tx);
+			b.writeVarInt(t.tz);
+			b.writeShort(t.sea);
+			b.writeShort(t.floor);
+			for (short h : t.heights) b.writeShort(h);
+			for (short k : t.biomes) b.writeShort(k);
+		}
+	}
+
+	public static DhGroundTilesPacket decode(FriendlyByteBuf b) {
+		int world = b.readInt(), n = b.readUnsignedByte();
+		if (n > MOST) throw new IllegalArgumentException("rough ground tiles sent " + n);
+		DhGroundTile[] tiles = new DhGroundTile[n];
+		for (int i = 0; i < n; i++) {
+			int tx = b.readVarInt(), tz = b.readVarInt();
+			short sea = b.readShort(), floor = b.readShort();
+			short[] heights = new short[DhGroundTile.LATTICE * DhGroundTile.LATTICE], biomes = new short[DhGroundTile.N * DhGroundTile.N];
+			for (int k = 0; k < heights.length; k++) heights[k] = b.readShort();
+			for (int k = 0; k < biomes.length; k++) biomes[k] = b.readShort();
+			tiles[i] = new DhGroundTile(tx, tz, sea, floor, heights, biomes);
+		}
+		return new DhGroundTilesPacket(world, tiles);
+	}
+
+	public static void handle(DhGroundTilesPacket m, Supplier<NetworkEvent.Context> ctx) {
+		ctx.get().enqueueWork(() -> com.yourname.radaraddon.network.SafeClientDispatch.run(DhGroundNetwork.CLIENT_HOOKS, "tiles", DhGroundTilesPacket.class, m));
+		ctx.get().setPacketHandled(true);
+	}
+}

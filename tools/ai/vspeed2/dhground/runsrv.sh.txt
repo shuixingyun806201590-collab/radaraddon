@@ -1,0 +1,16 @@
+#!/bin/bash
+# one run of the dedicated test server, stopped the proper way. Usage: runsrv.sh <tag> <seconds> [nodh] ; env: SRV_JVM (extra -D), VIEW (view distance)
+S=/tmp/claude-0/-home-user-radaraddon/d6e13dd8-bfaf-5a21-9cac-06bb916f78e6/scratchpad
+T=$S/dhsrv; TAG=$1; SECS=$2
+cd $T/srv
+rm -f mods/*.jar logs/latest.log
+cp $T/dhtest.jar mods/
+[ "$3" = nodh ] || cp $S/dh/dl/dh245.jar mods/
+sed -i "s/^view-distance=.*/view-distance=${VIEW:-10}/; s/^simulation-distance=.*/simulation-distance=${VIEW:-10}/" server.properties
+sha256sum config/DistantHorizons.toml 2>/dev/null > $T/sha-$TAG-before.txt
+cp config/DistantHorizons.toml $T/toml-$TAG-before.toml 2>/dev/null
+(sleep $SECS; echo stop; sleep 40) | timeout $((SECS + 120)) java -Xmx2G $SRV_JVM @libraries/net/minecraftforge/forge/1.20.1-47.2.0/unix_args.txt nogui > $T/srv-$TAG.txt 2>&1
+sha256sum config/DistantHorizons.toml 2>/dev/null > $T/sha-$TAG-after.txt
+cp config/DistantHorizons.toml $T/toml-$TAG-after.toml 2>/dev/null
+cp logs/latest.log $T/srvlog-$TAG.log
+echo "server $TAG done"
