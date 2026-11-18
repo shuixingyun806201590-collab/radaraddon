@@ -475,6 +475,18 @@ def main():
     else:
         out.write_text(text)
         shutil.copyfile(TEX / f"soldier_{KIND}_aim.png", TEX / (OUT.format('highready') + '.png'))
+    # SOLDIER-ANIM-P (review r2 S1): SoldierRig.turnLegs turns the pelvis and gives the spine the exact opposite turn - exact only
+    # while pelvis and spine share a pivot, the pelvis has no rest turn and no rotation keys, the spine no rest turn and no moves
+    names = [OUT.format(p) for p in POSES] + [OUT.format(n) for n in LOWER_CLIPS] + [OUT.format('highready')]
+    for name in names:
+        nodes = json.loads((MODELS / (name + '.json')).read_text())['nodes']
+        pel, spi = find(nodes, 'pelvis'), find(nodes, 'spine')
+        ok = (pel['p'] == spi['p'] and all(v == 0 for v in pel['r']) and all(v == 0 for v in spi['r'])
+              and all(all(v == 0 for v in k[1:]) for k in pel['launch']['r']) and all(all(v == 0 for v in k[1:]) for k in spi['launch']['p']))
+        if not ok:
+            print(f"{name}: turnLegs precondition FAILS (pelvis / spine pivot, rests, pelvis rotation keys, spine position keys)")
+        good &= ok
+    print(f"turnLegs preconditions (shared pivot, no pelvis turn, no spine move) on {len(names)} models: {'ok' if good else 'see above'}")
     sys.exit(0 if good else 1)
 
 

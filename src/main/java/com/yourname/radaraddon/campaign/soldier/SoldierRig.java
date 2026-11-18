@@ -74,7 +74,7 @@ public final class SoldierRig {
     /**
      * SOLDIER-ANIM-P: turns the legs by legYaw (Minecraft degrees, + right) at the pelvis node and gives the spine the exact
      * opposite turn, so everything from the spine up is drawn where it was (its lean, twist and kick included): the spine's
-     * rotation R (SamNode order Rz * Ry * Rx) becomes Ry(+a) * R with a the pelvis' model turn (model Y turns the other way
+     * rotation R (SamNode order Rz * Ry * Rx) becomes Ry(+legYaw) * R, undoing the pelvis' model turn Ry(-legYaw) (model Y turns the other way
      * from Minecraft yaw: the pelvis gets -legYaw), decomposed back to Z-Y-X.
      */
     public static void turnLegs(float[] out, int pelvis, int spine, float legYaw) {

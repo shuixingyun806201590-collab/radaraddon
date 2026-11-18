@@ -83,10 +83,11 @@ public final class SoldierRigRenderer {
         r.stepping = stepping;
         int lowerClip = SoldierRigPlan.lowerPeek(want, before, pv.peek ? stepping : moving, r.gaitClip, pv.peek, pv.count);
         // SOLDIER-ANIM-P (review: foot slip): the legs turn toward the movement (within +-55) so that it runs along the clip's
-        // axis; held while standing in a loop clip (a planted foot must not pivot), back to 0 out of the loops; the gait's phase
+        // axis; held while standing (a planted foot must not pivot); the gait's phase
         // then advances in the legs' own frame
         boolean steps = dt > 0 && Math.hypot(fs[0], fs[1]) / dt > SoldierPeekView.SIDE_MOVE;
-        float legTarget = !SoldierRigPlan.loops(lowerClip) ? 0f : steps ? SoldierGait.legOffset(r.gaitKind, fs[0], fs[1]) : r.legOffset;
+        // review r2 S2: kept when stopping (turning the legs back at the spot twisted the planted feet); changed on the next step
+        float legTarget = steps && SoldierRigPlan.loops(lowerClip) ? SoldierGait.legOffset(r.gaitKind, fs[0], fs[1]) : r.legOffset;
         r.legOffset = fresh ? legTarget : SoldierBlend.approachYaw(r.legOffset, legTarget, dt, SoldierBlend.YAW_MAX, SoldierBlend.YAW_TAU);
         double[] fl = SoldierGait.local(dx, dz, r.pelvisYaw + r.legOffset);
         if (SoldierRigPlan.loops(lowerClip)) r.phase = SoldierGait.advance(r.phase, r.gaitKind, fl[0], fl[1], SoldierRigPlan.STRIDE[lowerClip]);
