@@ -140,10 +140,10 @@
 ## 5 自检（交付前逐条勾）
 - [x] 已推送，提交号：见 §6 末
 - [ ] 编译通过：容器全模组编不过（缺 libs），由整合会话 `compileJava --offline`（未做）。新类已对真 Forge 47.2.0 + JEI 15.3.0.4 javac 通过；改动的 7 个注册文件与基线比没有新增编译错误
-- [x] `test_ctab1.py`：71/71 过；变异 8/8 杀；`--old` 失败（见 §6.1）
+- [x] `test_ctab1.py`（r9 + 审查修复后实跑）：65/65 过；变异 10/10 杀；`--old` 下 `ctab_full_coverage`、`ctab_other_share` 都 FAIL（47 项失败），脚本据此判 OLD FAILS（见 `evidence/ctab1/offline-test.txt`）
 - [x] 无吞异常（反射失败打 WARN 后走手动刷新）；`CreativeSubTabState.reset()` 在退出世界时调用
 - [x] 协议 / 存档键 / 物品方块 ID：未改；创造页注册减 3（§3.6）
-- [ ] `git merge-tree --write-tree origin/integrate-20261014 HEAD` 无冲突
+- [x] `git merge-tree --write-tree origin/integrate-20261014 HEAD`：只有 `AGENTS_HANDOFF.md` 一处文字冲突（本卡登记行），`mixins.radaraddon.json` 自动合并
 - [x] 截图入 `docs/ai/evidence/ctab1/`（13、14 不能在容器测，见 §6）；SRG 名见 §6
 
 ## 6 结果（执行者填）
@@ -170,6 +170,14 @@
 - r7 纸张：容器截图 `ctab1_07_all.png`（收起的一摞）、`ctab1_anim_unfold.png`（铺开途中）、`ctab1_papers_hover.png`（指着“装甲防护”：抽出、摆正、盾牌示意图 + 380）、`ctab1_07b_expanded.png`（铺开）；验收 7–12、15 重跑全过（`realgame-log-excerpt.txt`）。320×240 时纸张最多伸出 58（`[4,53]-[62,89]`），不越屏。
 
 - r9 容器：`ctab1_docs_hover.png`（悬停“导弹弹药”，7 张文件升起）、`ctab1_docs_picked.png`（点“航弹”后：shown=44 = 该小类件数，全部是航弹）、`ctab1_papers_hover.png`、`ctab1_07_all.png`；验收 7–12、15 重跑全过。离线 65/65、变异 10/10（新增“航弹规则排序丢失”变异）。小类件数见 `offline-test.txt` 的 SECTIONS 行。
+
+### 6.2b 代码审查 r1/r2 修复
+- M1：`--old` 改为替换 `classify(String, boolean)`，并要求 `ctab_full_coverage`、`ctab_other_share` 都 FAIL 才判通过；实跑两项都 FAIL（OTHER 1530/1530）。
+- L1：`onInit`、`onClosing` 清 `swallowedButton`。
+- L2：Mixin 的 `hasClickedOutside` 回调入口无条件调 `CreativeSubTabState.noteOutsideHook()`；`insideVisibleButton` 不再置位。
+- L3：§5 数字改为实跑结果；merge-tree 项已勾。
+- L4：扫描层已在 r7 删除，不适用。
+- L5：`updateBounds` 上下各加 `ceil((伸出 + 16)·sin(最大歪斜)) + 3`，左侧加 2（阴影）。容器实测：收起时 22 个歪斜后的外角全部在控件范围内；手持金锭点最靠边的角 → 不掉落（`L5 ...` 日志行）。诊断方法 `CreativeSubTabPapers.tiltedCorners()` 只读。
 
 ### 6.3 没做 / 待验
 - 13、14（三页撤掉后的旧档读入、7 个监听物品只出现一次）：替身里没有真注册表，容器测不了 → 运行待验（整合包）。源码上已删掉 7 处监听，物品仍由 `appendLeftovers` 收进主页。

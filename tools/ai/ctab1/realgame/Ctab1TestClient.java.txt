@@ -316,8 +316,32 @@ public final class Ctab1TestClient {
 				release(s, x, y, 0);
 				log("item11 control outside-click at " + (int) x + "," + (int) y + " carried=" + s.getMenu().getCarried());
 			}
-			case 24 -> log("item11 control itemEntities=" + itemEntitiesNear(mc));
-			case 25 -> shot(mc, "ctab1_11_after_clicks");
+			case 24 -> {
+				log("item11 control itemEntities=" + itemEntitiesNear(mc));
+				// code review r2 L5: every tilted corner of the collapsed pile is on the picker; click the worst one
+				CreativeModeInventoryScreen s = screen(mc);
+				CreativeSubTabPapers d = dropdown(s);
+				int inside = 0, total = 0;
+				double[] worst = null;
+				double worstDy = -1;
+				for (double[] c : d.tiltedCorners()) {
+					total++;
+					if (c[0] >= s.getGuiLeft() - 0.5) { inside++; continue; } // under the GUI: hidden, not clickable
+					double cx = c[0] + 0.5, cy = c[1] + (c[1] < d.getY() + d.getHeight() / 2.0 ? 0.6 : -0.6);
+					if (CreativeSubTabState.overVisibleButton(cx, cy)) inside++;
+					double dy = Math.min(Math.abs(c[1] - d.getY()), Math.abs(c[1] - (d.getY() + d.getHeight())));
+					if (worst == null || dy < worstDy) { worst = new double[]{cx, cy}; worstDy = dy; }
+				}
+				log("L5 tilted corners on picker " + inside + "/" + total + " bounds y=" + d.getY() + ".." + (d.getY() + d.getHeight()));
+				s.getMenu().setCarried(new ItemStack(Items.GOLD_INGOT, 1));
+				press(s, worst[0], worst[1], 0); release(s, worst[0], worst[1], 0);
+				if (d.expanded()) { press(s, worst[0], worst[1], 0); release(s, worst[0], worst[1], 0); }
+				log("L5 click at worst corner " + (int) worst[0] + "," + (int) worst[1] + " carried=" + s.getMenu().getCarried());
+			}
+			case 25 -> {
+				log("L5 after corner click itemEntities=" + itemEntitiesNear(mc) + " (control left 1 emerald)");
+				shot(mc, "ctab1_11_after_clicks");
+			}
 			case 26 -> {
 				GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 960, 720);
 				mc.options.guiScale().set(3);

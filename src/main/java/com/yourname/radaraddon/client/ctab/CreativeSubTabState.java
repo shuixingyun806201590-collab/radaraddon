@@ -225,10 +225,14 @@ public final class CreativeSubTabState {
 		return out;
 	}
 
-	/** Mixin on {@code hasClickedOutside}: a click on a visible button is not "outside" (no item drop). */
+	/** Mixin on {@code hasClickedOutside}: a click on the visible picker is not "outside" (no item drop). */
 	public static boolean insideVisibleButton(double mx, double my) {
-		outsideHookSeen = true;
 		return overVisibleButton(mx, my);
+	}
+
+	/** Called at the entry of every hasClickedOutside callback (code review r1 L2: proves the hook is live). */
+	public static void noteOutsideHook() {
+		outsideHookSeen = true;
 	}
 
 	/** True when (mx, my) is on the picker while it is shown. */

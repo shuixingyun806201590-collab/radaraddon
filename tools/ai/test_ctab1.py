@@ -144,8 +144,10 @@ MUTATIONS = [
     ("priority words dropped", "CreativeSubTabRules.java", r'\t\trule\(CreativeSubTab\.VEHICLES, "\^track_"\);\n', ''),
 ]
 
+# Code review r1 M1: the coverage test calls classify(path, deco), so the regression stubs out that one.
 OLD = ("everything OTHER", "CreativeSubTabRules.java",
-       r'(public static CreativeSubTab classify\(String path\) \{)', r'\1 if (true) return CreativeSubTab.OTHER;')
+       r'(public static CreativeSubTab classify\(String path, boolean deco\) \{)', r'\1 if (true) return CreativeSubTab.OTHER;')
+OLD_MUST_FAIL = ("ctab_full_coverage", "ctab_other_share")
 
 
 def deco_ids():
@@ -219,7 +221,7 @@ def run(mutation=None, quiet=False):
         if not quiet:
             for line in lines:
                 print(line)
-        return (p_, f_)
+        return (p_, f_, lines)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
@@ -238,8 +240,11 @@ def main():
     if "--old" in sys.argv:
         print("REGRESSION --old: classification removed, tests must fail")
         res = run(OLD)
-        print("OLD %s" % ("FAILS as expected" if res and res[1] > 0 else "DID NOT FAIL"))
-        sys.exit(0 if res and res[1] > 0 else 1)
+        failed = {l.split()[1] for l in (res[2] if res else []) if l.startswith("FAIL ")}
+        missing = [t for t in OLD_MUST_FAIL if t not in failed]
+        ok = res is not None and not missing
+        print("OLD %s" % ("FAILS as expected (%s)" % ", ".join(OLD_MUST_FAIL) if ok else "DID NOT FAIL: %s still pass" % missing))
+        sys.exit(0 if ok else 1)
     res = run()
     ok = res is not None and res[1] == 0
     if "--mutate" in sys.argv:

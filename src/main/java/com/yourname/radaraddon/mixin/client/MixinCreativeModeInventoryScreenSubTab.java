@@ -31,6 +31,7 @@ public abstract class MixinCreativeModeInventoryScreenSubTab {
 	@Inject(method = {"hasClickedOutside", "m_7467_"}, at = @At("RETURN"), cancellable = true, remap = false, require = 0)
 	private void radaraddon$ctabOutside(double mx, double my, int left, int top, int button,
 			CallbackInfoReturnable<Boolean> cir) {
+		CreativeSubTabState.noteOutsideHook();
 		if (cir.getReturnValueZ() && CreativeSubTabState.insideVisibleButton(mx, my)) {
 			cir.setReturnValue(false);
 		}

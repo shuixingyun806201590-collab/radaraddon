@@ -44,6 +44,7 @@ public final class CreativeSubTabClientEvents {
 		if (!(event.getScreen() instanceof CreativeModeInventoryScreen screen)) {
 			return;
 		}
+		swallowedButton = -1; // code review r1 L1: a press swallowed on an earlier screen must not eat this one's release
 		CreativeSubTabPapers d = new CreativeSubTabPapers(screen.getGuiLeft(), screen.getGuiTop());
 		event.addListener(d);
 		CreativeSubTabState.setDropdown(d);
@@ -110,6 +111,7 @@ public final class CreativeSubTabClientEvents {
 	@SubscribeEvent
 	public static void onClosing(ScreenEvent.Closing event) {
 		if (event.getScreen() instanceof CreativeModeInventoryScreen) {
+			swallowedButton = -1;
 			CreativeSubTabState.clearButtons();
 		}
 	}

@@ -182,9 +182,16 @@ public class CreativeSubTabPapers extends AbstractWidget {
 				top = Math.min(top, (int) tgtY[i] - count * strip(i, count)); // room for any folder's documents
 			}
 		}
-		setX(guiLeft - out);
+		// code review r2 L5: tilted folders swing their visible end up / down around the pivot (guiLeft + 16);
+		// grow the bounds by that swing (+ shadow) so a click on a tilted corner is still "on the picker".
+		float maxTilt = 0F;
+		for (int i = 0; i < n; i++) maxTilt = Math.max(maxTilt, Math.abs(tgtRot[i]));
+		int swing = (int) Math.ceil((out + 16) * Math.sin(Math.toRadians(maxTilt))) + 3;
+		top -= swing;
+		bottom += swing;
+		setX(guiLeft - out - 2);
 		setY(top);
-		setWidth(out);
+		setWidth(out + 2);
 		height = bottom - top;
 	}
 
@@ -360,6 +367,25 @@ public class CreativeSubTabPapers extends AbstractWidget {
 				g.drawString(font, c, cx, top + 2, INK_SOFT, false);
 			}
 		}
+	}
+
+	/**
+	 * Diagnostic (container test, code review r2 L5): the outer (left) corners of every folder, top and bottom, after
+	 * its target tilt around the pivot - {x, y} pairs in GUI coordinates.
+	 */
+	public java.util.List<double[]> tiltedCorners() {
+		java.util.List<double[]> out = new java.util.ArrayList<>();
+		double px = guiLeft + 16;
+		for (int i = 0; i < n; i++) {
+			double a = Math.toRadians(tgtRot[i]);
+			double x = guiLeft - tgtOut[i];
+			double py = tgtY[i] + FH / 2.0;
+			for (double y : new double[]{tgtY[i] + TAB_H, tgtY[i] + FH}) {
+				double dx = x - px, dy = y - py;
+				out.add(new double[]{px + dx * Math.cos(a) - dy * Math.sin(a), py + dx * Math.sin(a) + dy * Math.cos(a)});
+			}
+		}
+		return out;
 	}
 
 	@Override
