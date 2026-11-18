@@ -22,10 +22,13 @@ Made to docs/ai/reference/munition-modeling.md: every part for a reason, 16 px a
 bearing races, handwheel, teeth, hydraulic line); fixed parts in the vehicle's paint ("tan" as an Abrams, "green" as a
 T-90M), the cradle in gun-metal greys so it reads as part of the gun; shapes the cuboids cannot give (the gear sector, the
 guard's lightening holes) cut by transparent pixels (render type cutout).
-Run: python tools/ai/gen_turret_trunnion_art.py --paint tan|green --out DIR   (preview: DIR/radaraddon/{models,textures})
-     python tools/ai/gen_turret_trunnion_art.py --paint tan|green --mod       (into src/main/resources: the two models +
-         textures only; the block state (facing x carried), the item model and the renderer belong to
-         turret/TurretTrunnionBlock's owner)
+Both paints are kept (user 11-18: "可能两个颜色都保留"): one block with a paint state, tan its default; the cradle is
+the same for both.
+Run: python tools/ai/gen_turret_trunnion_art.py --paint tan|green --out DIR   (preview: DIR/radaraddon/{models,textures},
+         the fixed model under the block's own name, and the cradle)
+     python tools/ai/gen_turret_trunnion_art.py --mod                         (into src/main/resources: turret_trunnion
+         (tan), turret_trunnion_green, turret_trunnion_cradle and their sheets; the block state (facing x carried x
+         paint), the item model and the renderer belong to turret/TurretTrunnionBlock's owner)
 """
 from pathlib import Path
 import hashlib
@@ -364,28 +367,45 @@ def model(elems, sheet_name, credit, item_display):
     return m
 
 
-def build(paint):
+def fixed_name(paint, ship):
+    """The fixed model's (and its sheet's) name: shipped, tan keeps the block's own name and green is a variant beside it
+    (user 11-18: "可能两个颜色都保留" - one block, a paint state); a preview always uses the block's own name."""
+    return NAME if paint == "tan" or not ship else f"{NAME}_{paint}"
+
+
+def build(paint, ship=False):
     P = PAINTS[paint]
-    fe, ce = fixed_elements(), cradle_elements()
-    fs, cs = atlas(fe, fixed_colour, P), atlas(ce, cradle_colour, P)
+    fe = fixed_elements()
+    fs = atlas(fe, fixed_colour, P)
     credit = f"PL-023 turret trunnion v3, {paint} (tools/ai/gen_turret_trunnion_art.py)"
-    return [(NAME, model(fe, NAME, credit, True), fs), (CRADLE, model(ce, CRADLE, credit + ", cradle", False), cs)]
+    name = fixed_name(paint, ship)
+    return [(name, model(fe, name, credit, True), fs)]
+
+
+def build_cradle():
+    """The cradle is gun-metal whatever the paint: one model for both."""
+    ce = cradle_elements()
+    cs = atlas(ce, cradle_colour, PAINTS["tan"])
+    return [(CRADLE, model(ce, CRADLE, "PL-023 turret trunnion v3, cradle (tools/ai/gen_turret_trunnion_art.py)", False), cs)]
 
 
 def main():
     mod = "--mod" in sys.argv
-    if not mod and "--out" not in sys.argv or "--paint" not in sys.argv:
-        sys.exit("usage: --paint tan|green  and  --out DIR (preview) or --mod (write into src/main/resources)")
-    paint = sys.argv[sys.argv.index("--paint") + 1]
-    if paint not in PAINTS:
-        sys.exit("paint: " + " / ".join(PAINTS))
-    base = RES if mod else Path(sys.argv[sys.argv.index("--out") + 1]) / "radaraddon"
+    if not mod and ("--out" not in sys.argv or "--paint" not in sys.argv):
+        sys.exit("usage: --paint tan|green --out DIR (preview)  or  --mod (both paints and the cradle into src/main/resources)")
+    if mod:
+        base, outs = RES, build("tan", True) + build("green", True) + build_cradle()
+    else:
+        paint = sys.argv[sys.argv.index("--paint") + 1]
+        if paint not in PAINTS:
+            sys.exit("paint: " + " / ".join(PAINTS))
+        base, outs = Path(sys.argv[sys.argv.index("--out") + 1]) / "radaraddon", build(paint) + build_cradle()
     (base / "textures/block").mkdir(parents=True, exist_ok=True)
     (base / "models/block").mkdir(parents=True, exist_ok=True)
-    for name, m, sheet in build(paint):
+    for name, m, sheet in outs:
         sheet.save(base / "textures/block" / f"{name}.png")
         (base / "models/block" / f"{name}.json").write_text(json.dumps(m, indent=2) + "\n", encoding="utf-8")
-        print(f"{name} v3 {paint}: {len(m['elements'])} elements, one {sheet.width}x{sheet.height} sheet")
+        print(f"{name} v3: {len(m['elements'])} elements, one {sheet.width}x{sheet.height} sheet")
     print("->", base)
 
 

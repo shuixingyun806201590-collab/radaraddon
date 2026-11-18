@@ -1500,6 +1500,9 @@ public final class TurretGameTest {
 					});
 					net.minecraft.world.entity.Entity cw = mc.level.getEntity(((CranePartEntity) memo.get("c11Part")).getId());
 					say("C11 client: the part's owner on the client is " + (cw instanceof CranePartEntity cp ? String.valueOf(cp.owner()) : "?") + " (the server's is null)");
+					check(cw instanceof CranePartEntity cp2 && cp2.wreck(), "C11 client: the synced wreck flag is set on the client's entity");
+					CranePartEntity live1 = mc.level.getBlockEntity(C1) instanceof TurretRingBlockEntity cr ? cr.part() : null;
+					check(live1 != null && !live1.wreck(), "C1 client: the part of an active turret (put back and activated again) is no wreck on the client");
 					mc.options.keyUse.setDown(true);
 					memo.put("holdFrom", t);
 					step = 121;

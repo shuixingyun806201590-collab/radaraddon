@@ -44,6 +44,9 @@ public class CranePartEntity extends AbstractContraptionEntity {
 	/** Game time (server) the synced ROT belongs to. */
 	private static final EntityDataAccessor<Integer> ROT_TICK = SynchedEntityData.defineId(CranePartEntity.class,
 			EntityDataSerializers.INT);
+	/** PL-023 §10: this part is a turret wreck (set by {@code turret.TurretWrecks} on the server; a client reads it). */
+	private static final EntityDataAccessor<Boolean> WRECK = SynchedEntityData.defineId(CranePartEntity.class,
+			EntityDataSerializers.BOOLEAN);
 
 	private double[] rot = CraneRigMath.IDENTITY.clone();
 	private double[] prevRot = CraneRigMath.IDENTITY.clone();
@@ -89,6 +92,16 @@ public class CranePartEntity extends AbstractContraptionEntity {
 		super.defineSynchedData();
 		entityData.define(ROT, new Quaternionf());
 		entityData.define(ROT_TICK, 0);
+		entityData.define(WRECK, false);
+	}
+
+	/** PL-023 §10: a turret wreck (synced; the owner is sent to a client only with the spawn, so a client cannot go by it). */
+	public boolean wreck() {
+		return entityData.get(WRECK);
+	}
+
+	public void setWreck(boolean wreck) {
+		entityData.set(WRECK, wreck);
 	}
 
 	// ---- pose ----------------------------------------------------------------------------------------------------------
@@ -324,14 +337,13 @@ public class CranePartEntity extends AbstractContraptionEntity {
 	}
 
 	/**
-	 * PL-023 §10 (review M9): a wrench on a part nobody owns (server) / nobody poses (client) that is a turret wreck takes it apart into items
+	 * PL-023 §10 (review M9): a wrench on a part that is a turret wreck (the synced flag, both sides) takes it apart into items
 	 * ({@code turret.TurretWrecks}); every other click is Create's, unchanged.
 	 */
 	@Override
 	public boolean handlePlayerInteraction(net.minecraft.world.entity.player.Player player, BlockPos localPos, net.minecraft.core.Direction side,
 			net.minecraft.world.InteractionHand hand) {
-		// the owner is sent to a client only with the entity's spawn: a client may still hold the old one, so it asks too
-		if ((owner == null || level().isClientSide()) && com.yourname.radaraddon.turret.TurretWrecks.wrenchOnWreck(this, player, hand)) {
+		if (wreck() && com.yourname.radaraddon.turret.TurretWrecks.wrenchOnWreck(this, player, hand)) {
 			return true;
 		}
 		return super.handlePlayerInteraction(player, localPos, side, hand);
