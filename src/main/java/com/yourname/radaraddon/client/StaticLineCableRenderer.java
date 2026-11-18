@@ -113,13 +113,29 @@ public final class StaticLineCableRenderer implements BlockEntityRenderer<Static
 		double rest = Math.max(1.0, StaticLineMath.LINE - snap.distanceTo(door));
 		Vec3 p1 = Math.abs(wind.y) < 0.9 ? new Vec3(0.0, 1.0, 0.0) : new Vec3(1.0, 0.0, 0.0);
 		Vec3 side = wind.cross(p1).normalize(), up = side.cross(wind).normalize();
-		ribbon(vc, m, nm, snap, door, origin, light, T5PackModel.WHITE_U, T5PackModel.WHITE_V);
-		Vec3 prev = door, last = door;
+		Vec3[] pts = new Vec3[SEGMENTS + 2];
+		pts[0] = snap;
+		pts[1] = door;
 		double ph = index * 1.7;
 		for (int k = 1; k <= SEGMENTS; k++) {
 			double s = (double) k / SEGMENTS;
-			Vec3 q = door.add(wind.scale(rest * s)).add(side.scale(Math.sin(time * 0.9 + s * 5.0 + ph) * flutter * s))
+			pts[k + 1] = door.add(wind.scale(rest * s)).add(side.scale(Math.sin(time * 0.9 + s * 5.0 + ph) * flutter * s))
 					.add(up.scale(Math.cos(time * 0.7 + s * 4.0 + ph) * flutter * 1.2 * s));
+		}
+		// user 11-18: reeling back to the cable - only the first part of the line is left, the end (and cover) sliding back
+		double total = 0.0;
+		for (int k = 1; k < pts.length; k++) {
+			total += pts[k].distanceTo(pts[k - 1]);
+		}
+		double keep = StaticLineMath.lineLeft(time, t.reelFrom) * total;
+		if (keep <= 1.0E-3) {
+			return;
+		}
+		Vec3 prev = pts[0], last = pts[0];
+		for (int k = 1; k < pts.length && keep > 1.0E-6; k++) {
+			double len = pts[k].distanceTo(prev);
+			Vec3 q = len <= keep ? pts[k] : prev.add(pts[k].subtract(prev).scale(keep / len));
+			keep -= Math.min(len, keep);
 			ribbon(vc, m, nm, prev, q, origin, light, T5PackModel.WHITE_U, T5PackModel.WHITE_V);
 			last = prev;
 			prev = q;
