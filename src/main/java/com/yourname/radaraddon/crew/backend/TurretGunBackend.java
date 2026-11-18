@@ -305,7 +305,14 @@ public final class TurretGunBackend implements CrewGunBackend {
         Gun g = gun(level, ship);
         if (g == null) return null;
         // card 3.3: a T0 scope on the trunnion - its eyepiece (unreadable: logged once, the gun's own sight point)
-        Vec3 eye = scope.eyepiece(level, ship, g.trunnion.getBlockPos(), optics(level, ship));
+        CrewGunOptics o = optics(level, ship);
+        Vec3 eye = scope.eyepiece(level, ship, g.trunnion.getBlockPos(), o);
+        // user 11-18: a T0 eyepiece is kept while it is clear of the turret's cells; otherwise (and for a modern scope or no
+        // scope at all) the eye is where the barrel leaves the turret (TurretEye) - the client's camera walks the same way
+        boolean t0 = o != null && o.present() && !o.m1();
+        if (t0 && eye != null && TurretEye.clear(g.ring, eye, 1f)) return eye;
+        Vec3 auto = TurretEye.eye(g.ring, g.trunnion.gun(), 1f);
+        if (auto != null) return auto;
         return eye != null ? eye : TurretGunPort.sightLocal(g.ring, g.trunnion);
     }
 

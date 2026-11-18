@@ -27,12 +27,15 @@ REAL = ["CrewRules.java", "CrewApproach.java", "CrewSeatAssign.java", "CrewBoard
         "CrewCommandRules.java", "CrewWheelModel.java", "CrewGunIntent.java", "CrewGunRules.java", "CrewAmmoRules.java",
         "CrewGunOptics.java", "CrewGunOpticsCache.java", "CrewGunSightBook.java",
         # CREW-P3T part B: the turret gunner's pure rules / hold (crew/backend) and TURRET's lease they run over (pure)
-        "backend/TurretCrewRules.java", "backend/TurretCrewHold.java", "../turret/TurretLease.java", "../turret/TurretLeaseRules.java"]
+        "backend/TurretCrewRules.java", "backend/TurretCrewHold.java", "../turret/TurretLease.java", "../turret/TurretLeaseRules.java",
+        # user 11-18: the crew's eye on a turret - where the barrel leaves it
+        "backend/TurretEyeRules.java"]
 
 HARNESS = r'''
 import com.yourname.radaraddon.crew.*;
 import com.yourname.radaraddon.crew.backend.TurretCrewHold;
 import com.yourname.radaraddon.crew.backend.TurretCrewRules;
+import com.yourname.radaraddon.crew.backend.TurretEyeRules;
 import com.yourname.radaraddon.turret.TurretLease;
 import com.yourname.radaraddon.turret.TurretLeaseRules;
 import java.util.*;
@@ -732,6 +735,26 @@ public class CrewChecks {
     int[] tot = TurretCrewRules.total(new int[]{1, 2, 3}, new int[]{10, 0, 4});
     ok(tot[0] == 11 && tot[1] == 2 && tot[2] == 7 && TurretCrewRules.total(null, new int[]{1, 1, 1})[2] == 1, "P3T rounds: the sight counts both");
     ok(TurretCrewRules.shotsBetween(5, 9) == 4 && TurretCrewRules.shotsBetween(9, 2) == 0, "P3T autocannon: rounds of a burst from the monotonic counter, a reloaded counter counts none");
+    // user 11-18: the crew's eye on a turret gun - where the barrel leaves the turret (TurretEyeRules)
+    double[] e0 = {0, 0, 0}, ex = {1, 0, 0}, ey = {0, 1, 0};
+    TurretEyeRules.Solid box = (x, y, z) -> x >= -2 && x < 2 && y >= -1 && y < 2 && z >= -2 && z < 2;          // a closed turret
+    double[] eb = TurretEyeRules.eye(e0, ex, ey, 5, box);
+    ok(eb[0] >= 2.0 + TurretEyeRules.AHEAD - 1e-9 && eb[0] <= 2.0 + TurretEyeRules.AHEAD + TurretEyeRules.STEP + 1e-9 && near(eb[1], TurretEyeRules.LIFT) && near(eb[2], 0) && TurretEyeRules.clear(eb, box), "turret eye: just past the mantlet face, lifted, clear of the turret");
+    TurretEyeRules.Solid shell = (x, y, z) -> box.at(x, y, z) && (Math.abs(x) >= 1.5 || y >= 1.5 || y < -0.5 || Math.abs(z) >= 1.5);   // hollow inside
+    double[] es = TurretEyeRules.eye(e0, ex, ey, 5, shell);
+    ok(es[0] >= 2.0 && TurretEyeRules.clear(es, shell), "turret eye: the air pocket around the breech is still inside the turret");
+    double[] eo = TurretEyeRules.eye(e0, ex, ey, 5, (x, y, z) -> false);
+    ok(near(eo[0], TurretEyeRules.AHEAD) && near(eo[1], TurretEyeRules.LIFT), "turret eye: an open turret - above the breech");
+    TurretEyeRules.Solid roof = (x, y, z) -> box.at(x, y, z) || (x >= 2 && x < 3.5 && y >= 0.6 && y < 1.2 && Math.abs(z) < 1);   // a roof over the barrel
+    double[] er = TurretEyeRules.eye(e0, ex, ey, 5, roof);
+    ok(TurretEyeRules.clear(er, roof) && er[0] >= 3.5 + TurretEyeRules.CLEAR - 1e-9, "turret eye: walks on until clear of a roof over the barrel");
+    double[] em = TurretEyeRules.eye(e0, ex, ey, 5, (x, y, z) -> true);
+    ok(near(em[0], 5 + TurretEyeRules.AHEAD) && near(em[1], TurretEyeRules.LIFT), "turret eye: never out of the turret - at the muzzle");
+    double ea = Math.toRadians(10), ec = Math.cos(ea), esn = Math.sin(ea);
+    double[] bp = {ec, esn, 0}, eup = {-esn, ec, 0};
+    double[] ep = TurretEyeRules.eye(e0, bp, eup, 5, box);
+    double along = ep[0] * bp[0] + ep[1] * bp[1], lift = ep[0] * eup[0] + ep[1] * eup[1];
+    ok(near(lift, TurretEyeRules.LIFT) && along > 2.0 && TurretEyeRules.clear(ep, box), "turret eye: follows the elevation (lift along the gun's up)");
     // CREW-P3S user 11-18 "两种都要" (card 3.6): the zero range from the crew view (X + wheel) and from the item screen
     oc.put(3, oa, 200);
     ok(oc.stale(3) && oc.fresh(3, 201) == null && oc.last(3) == oa && !oc.stale(3), "P3S zero: the cache read again the same tick, the last read (ballistics) kept");
@@ -1021,7 +1044,7 @@ def layer_contract():
         bad.append("backend/CrewScopeRead.java -> ground AI / TAOV")
     # CREW-P3T: the turret gunner's rules / hold are pure (the turret's lease only); its back end never reaches TAOV or the
     # CBC-mount AI's lease (review H1: GroundGunHold is not the turret's)
-    for name in ("TurretCrewRules.java", "TurretCrewHold.java"):
+    for name in ("TurretCrewRules.java", "TurretCrewHold.java", "TurretEyeRules.java"):
         with open(os.path.join(PKG, "backend", name), encoding="utf-8") as f:
             txt = code_only(f.read())
         for m in re.finditer(r"^\s*import\s+([\w.]+);", txt, re.M):
