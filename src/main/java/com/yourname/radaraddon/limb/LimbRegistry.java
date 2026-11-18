@@ -36,6 +36,9 @@ public final class LimbRegistry {
 	/** R3e: the wide-angle joint (1x1, pitch to LimbKinematics#PITCH_WIDE - R3h one way, its bend state; new id). */
 	public static final RegistryObject<Block> JOINT_WIDE = BLOCKS.register("limb_joint_wide", LimbWideJointBlock::new);
 	public static final RegistryObject<Item> JOINT_WIDE_ITEM = ITEMS.register("limb_joint_wide", () -> new BlockItem(JOINT_WIDE.get(), new Item.Properties()));
+	// LIMB-10: the four-blade claw (a limb's tip: the limb assembles as a tentacle)
+	public static final RegistryObject<Block> CLAW = BLOCKS.register("limb_claw", LimbClawBlock::new);
+	public static final RegistryObject<Item> CLAW_ITEM = ITEMS.register("limb_claw", () -> new BlockItem(CLAW.get(), new Item.Properties()));
 	public static final RegistryObject<BlockEntityType<LimbBaseBlockEntity>> BASE_BE = BES.register("limb_base",
 			() -> BlockEntityType.Builder.of((pos, state) -> new LimbBaseBlockEntity(LimbRegistry.BASE_BE.get(), pos, state), BASE.get())
 					.build(null));

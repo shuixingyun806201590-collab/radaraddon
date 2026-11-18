@@ -20,14 +20,22 @@ public final class LimbJointsPacket {
 
 	public final long[] bases;
 	public final float[][] rows;
+	/** LIMB-10 (protocol 3): each limb's claw, where it goes (0 closed .. 1 open); NaN: none / not told. */
+	public final float[] claws;
 
-	public LimbJointsPacket(long[] bases, float[][] rows) {
+	public LimbJointsPacket(long[] bases, float[][] rows, float[] claws) {
 		this.bases = bases;
 		this.rows = rows;
+		this.claws = claws;
 	}
 
 	/** Server: the angles of the legs at {@code bases} to whoever tracks the chunk of {@code at}. */
 	static void send(ServerLevel level, BlockPos at, long[] bases, double[][] angles) {
+		send(level, at, bases, angles, null);
+	}
+
+	/** Server: as {@link #send(ServerLevel, BlockPos, long[], double[][])}, with each limb's claw (null: none). */
+	static void send(ServerLevel level, BlockPos at, long[] bases, double[][] angles, float[] claws) {
 		int n = Math.min(MAX_LEGS, bases.length);
 		float[][] rows = new float[n][];
 		for (int i = 0; i < n; i++) {
@@ -38,7 +46,11 @@ public final class LimbJointsPacket {
 			}
 		}
 		long[] b = java.util.Arrays.copyOf(bases, n);
-		LimbDriveNetwork.CHANNEL.send(PacketDistributor.TRACKING_CHUNK.with(() -> level.getChunkAt(at)), new LimbJointsPacket(b, rows));
+		float[] c = new float[n];
+		for (int i = 0; i < n; i++) {
+			c[i] = claws != null && i < claws.length ? claws[i] : Float.NaN;
+		}
+		LimbDriveNetwork.CHANNEL.send(PacketDistributor.TRACKING_CHUNK.with(() -> level.getChunkAt(at)), new LimbJointsPacket(b, rows, c));
 	}
 
 	public static void encode(LimbJointsPacket m, FriendlyByteBuf buf) {
@@ -49,6 +61,7 @@ public final class LimbJointsPacket {
 			for (float f : m.rows[i]) {
 				buf.writeFloat(f);
 			}
+			buf.writeFloat(m.claws[i]);
 		}
 	}
 
@@ -59,6 +72,7 @@ public final class LimbJointsPacket {
 		}
 		long[] bases = new long[n];
 		float[][] rows = new float[n][];
+		float[] claws = new float[n];
 		for (int i = 0; i < n; i++) {
 			bases[i] = buf.readLong();
 			int m = buf.readVarInt();
@@ -69,8 +83,9 @@ public final class LimbJointsPacket {
 			for (int j = 0; j < m; j++) {
 				rows[i][j] = buf.readFloat();
 			}
+			claws[i] = buf.readFloat();
 		}
-		return new LimbJointsPacket(bases, rows);
+		return new LimbJointsPacket(bases, rows, claws);
 	}
 
 	public static void handle(LimbJointsPacket m, Supplier<NetworkEvent.Context> ctx) {

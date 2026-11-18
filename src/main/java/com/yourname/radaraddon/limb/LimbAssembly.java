@@ -19,12 +19,19 @@ public final class LimbAssembly {
 	public final Component message;
 	/** LIMB-8b: the super glue taken off with the parts: {segment, minX, minY, minZ, maxX, maxY, maxZ} relative to the base. */
 	public final List<double[]> glue;
+	/** LIMB-10: a claw on the tip cell (the limb is a tentacle; for a segment put back: the last segment's tip). */
+	public final boolean claw;
 
 	LimbAssembly(@Nullable List<UUID> parts, int[][] hinges, @Nullable int[] foot, Component message) {
 		this(parts, hinges, foot, message, List.of());
 	}
 
 	LimbAssembly(@Nullable List<UUID> parts, int[][] hinges, @Nullable int[] foot, Component message, List<double[]> glue) {
+		this(parts, hinges, foot, message, glue, false);
+	}
+
+	LimbAssembly(@Nullable List<UUID> parts, int[][] hinges, @Nullable int[] foot, Component message, List<double[]> glue, boolean claw) {
+		this.claw = claw;
 		this.glue = glue;
 		this.parts = parts;
 		this.hinges = hinges;

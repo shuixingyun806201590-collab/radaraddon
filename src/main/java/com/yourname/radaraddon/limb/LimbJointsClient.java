@@ -30,6 +30,9 @@ public final class LimbJointsClient {
 					t[j] = r[j];
 				}
 				base.coreDrive(t, until);
+				if (Float.isFinite(m.claws[i])) {
+					base.clawTo(m.claws[i]);   // LIMB-10
+				}
 			}
 		}
 	}

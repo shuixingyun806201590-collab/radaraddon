@@ -26,8 +26,11 @@ public final class LimbChain {
 	/** Error codes ({@link #OK} = laid out). */
 	public static final int OK = 0, NO_JOINT = 1, JOINT_AXIS = 2, TOO_MANY_JOINTS = 3, TOO_LONG = 4, BROKEN_HINGE = 5,
 			JOINT_OFF_LINE = 6, TOO_MANY_BLOCKS = 7, SEGMENT_GAP = 8;
-	/** Slices per cell of the largest hinge, hinges in one limb, moving blocks in one limb. */
-	public static final int MAX_CELLS = 16, MAX_JOINTS = 6, MAX_BLOCKS = 4096;
+	/**
+	 * Slices per cell of the largest hinge, hinges in one limb, moving blocks in one limb. LIMB-10 (user 11-18 「机械肢要能支持超过10个
+	 * 甚至20个的关节」): 6 → 24 hinges, 16 → 64 slices (a 1x1 limb of 24 hinges with a link block between each is 48 long).
+	 */
+	public static final int MAX_CELLS = 64, MAX_JOINTS = 24, MAX_BLOCKS = 4096;
 
 	/** {@code error} (with the slice it is at, 1-based; 0 = none). */
 	public final int error, errorAt;

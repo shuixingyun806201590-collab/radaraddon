@@ -2460,6 +2460,161 @@ public final class LimbGameTest {
 		}).join();
 	}
 
+	// Scene T (LIMB-10): a tentacle on the ground - a base facing south on a pillar, 20 1x1 hinges (every other cell, iron
+	// between) and the claw on cell 40; assembled it is a tentacle (no leg). Its controller (as /radar_limb tentacle) aims the
+	// claw's grip point at five points in turn (each within 0.5 after 4 s), opens and closes the claw (the client draws it:
+	// LimbBaseBlockEntity#clawOpen), and the client's joint targets are the server's.
+	private static BlockPos tBase;
+	private static final int T_JOINTS = 20;
+	private static final double[][] T_AIMS = {{0, -1, 22}, {9, 4, 26}, {-11, 1, 16}, {4, 9, 12}, {0, 2, 36}};
+
+	private static boolean tentacleScene(IntegratedServer server, double t, int s) {
+		ServerLevel level = server.overworld();
+		Minecraft mc = Minecraft.getInstance();
+		int aims = T_AIMS.length;
+		if (s == 0) {
+			int x0 = 160, z0 = 160;
+			server.execute(() -> {
+				int g = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, x0, z0);
+				tBase = new BlockPos(x0, g + 6, z0);
+				for (BlockPos p : BlockPos.betweenClosed(tBase.offset(-14, -8, -2), tBase.offset(14, 14, 46))) {
+					level.setBlock(p, Blocks.AIR.defaultBlockState(), 2);
+				}
+				for (int y = g - 2; y < tBase.getY(); y++) {
+					level.setBlock(new BlockPos(x0, y, z0), Blocks.STONE.defaultBlockState(), 2);
+				}
+				level.setBlock(tBase, LimbRegistry.BASE.get().defaultBlockState().setValue(LimbBaseBlock.FACING, Direction.SOUTH), 3);
+				for (int k = 1; k <= 2 * T_JOINTS; k++) {
+					BlockPos p = tBase.relative(Direction.SOUTH, k);
+					BlockState st = k == 2 * T_JOINTS ? LimbRegistry.CLAW.get().defaultBlockState().setValue(com.yourname.radaraddon.limb.LimbClawBlock.FACING, Direction.SOUTH)
+							: k % 2 == 1 ? LimbRegistry.JOINT.get().defaultBlockState().setValue(LimbHingeBlock.FACING, Direction.SOUTH) : Blocks.IRON_BLOCK.defaultBlockState();
+					level.setBlock(p, st, 3);
+				}
+			});
+			return true;   // the camera when the base is known (next step)
+		}
+		if (s == 1) {
+			if (!wait(t, 2.0)) return true;
+			camera(tBase.getX() + 28, tBase.getY() + 10, tBase.getZ() + 8, tBase.getX(), tBase.getY(), tBase.getZ() + 22);
+			shot("T-01-built");
+			server.execute(() -> {
+				LimbBaseBlockEntity b = be(level, tBase);
+				if (b != null) b.requestToggle(player(server));
+			});
+			return true;
+		}
+		if (s == 2) {
+			if (!wait(t, 3.0)) return true;
+			server.execute(() -> {
+				LimbBaseBlockEntity b = be(level, tBase);
+				boolean ok = b != null && b.assembled();
+				check(ok && b.tentacle() && b.leg() == null && b.hinges().length == T_JOINTS, "T 20-joint limb with a claw assembled as a tentacle (assembled "
+						+ ok + ", tentacle " + (ok && b.tentacle()) + ", leg " + (ok ? b.leg() : null) + ", joints " + (ok ? b.hinges().length : -1) + ")");
+			});
+			shot("T-02-assembled");
+			return true;
+		}
+		int a = s - 3;
+		if (a < aims) {
+			// aim at point a; next step looks 4 s later
+			if (a > 0 && !wait(t, 4.0)) return true;
+			if (a > 0) tCheckAim(server, a - 1);
+			double[] d = T_AIMS[a];
+			Vec3 at = new Vec3(tBase.getX() + 0.5 + d[0], tBase.getY() + 0.5 + d[1], tBase.getZ() + 0.5 + d[2]);
+			server.execute(() -> {
+				LimbBaseBlockEntity b = be(level, tBase);
+				com.yourname.radaraddon.limb.LimbTentacle c = b == null ? null : b.tentacleControl();
+				if (c != null) {
+					c.aim(at, null, com.yourname.radaraddon.limb.LimbTentacle.SPEED);
+					if (a == 1) c.claw(true);
+				}
+				level.setBlock(BlockPos.containing(at).below(2), Blocks.GOLD_BLOCK.defaultBlockState(), 2);   // a marker under the point
+			});
+			return true;
+		}
+		if (a == aims) {
+			if (!wait(t, 4.0)) return true;
+			tCheckAim(server, aims - 1);
+			double off = tJointsOff(server);
+			check(off < 1.0, String.format(Locale.ROOT, "T the client's joint targets the server's (most off %.3f deg, < 1)", off));
+			server.execute(() -> {
+				LimbBaseBlockEntity b = be(level, tBase);
+				if (b != null && b.tentacleControl() != null) b.tentacleControl().claw(true);
+			});
+			return true;
+		}
+		if (a == aims + 1) {
+			if (!wait(t, 1.5)) return true;
+			LimbBaseBlockEntity cb = mc.level != null && mc.level.getBlockEntity(tBase) instanceof LimbBaseBlockEntity x ? x : null;
+			float open = cb == null ? -1 : cb.clawOpen(1.0F);
+			shot("T-08-claw-open");
+			check(open > 0.95F, String.format(Locale.ROOT, "T claw opened: the client draws it %.2f open (> 0.95)", open));
+			server.execute(() -> {
+				LimbBaseBlockEntity b = be(level, tBase);
+				if (b != null && b.tentacleControl() != null) b.tentacleControl().claw(false);
+			});
+			return true;
+		}
+		if (a == aims + 2) {
+			if (!wait(t, 1.5)) return true;
+			LimbBaseBlockEntity cb = mc.level != null && mc.level.getBlockEntity(tBase) instanceof LimbBaseBlockEntity x ? x : null;
+			float open = cb == null ? -1 : cb.clawOpen(1.0F);
+			shot("T-09-claw-closed");
+			check(open >= 0.0F && open < 0.05F, String.format(Locale.ROOT, "T claw closed: the client draws it %.2f open (< 0.05)", open));
+			server.execute(() -> {
+				LimbBaseBlockEntity b = be(level, tBase);
+				if (b != null && b.tentacleControl() != null) b.tentacleControl().rest();
+			});
+			return true;
+		}
+		if (a == aims + 3) {
+			if (!wait(t, 5.0)) return true;
+			shot("T-10-rest");
+			double rest = server.submit(() -> {
+				LimbBaseBlockEntity b = be(level, tBase);
+				CraneRigServo sv = b == null ? null : b.servo();
+				double w = sv == null ? 999 : 0;
+				for (int j = 0; sv != null && j < sv.size(); j++) w = Math.max(w, Math.abs(sv.value(j)));
+				return w;
+			}).join();
+			check(rest < 0.5, String.format(Locale.ROOT, "T rest: back to how it was built (most joint off %.2f deg)", rest));
+			return true;
+		}
+		return false;
+	}
+
+	/** Scene T: the claw's grip point (server, the joints as they are) within 0.5 of aim {@code i}. */
+	private static void tCheckAim(IntegratedServer server, int i) {
+		double[] d = T_AIMS[i];
+		Vec3 at = new Vec3(tBase.getX() + 0.5 + d[0], tBase.getY() + 0.5 + d[1], tBase.getZ() + 0.5 + d[2]);
+		double[] r = server.submit(() -> {
+			LimbBaseBlockEntity b = be(server.overworld(), tBase);
+			com.yourname.radaraddon.limb.LimbTentacle c = b == null ? null : b.tentacleControl();
+			Vec3 g = c == null ? null : c.grip();
+			return g == null ? new double[] {999, Double.NaN} : new double[] {g.distanceTo(at), c.residual()};
+		}).join();
+		shot(String.format(Locale.ROOT, "T-%02d-aim%d", 3 + i, i + 1));
+		check(r[0] < 0.5, String.format(Locale.ROOT, "T aim %d (%+.0f %+.0f %+.0f from the base): the grip point %.2f from it (< 0.5; solver %.2f)", i + 1, d[0], d[1], d[2], r[0], r[1]));
+	}
+
+	/** Scene T: the client's joint targets against the server's (deg). */
+	private static double tJointsOff(IntegratedServer server) {
+		double[] srv = server.submit(() -> {
+			LimbBaseBlockEntity b = be(server.overworld(), tBase);
+			CraneRigServo sv = b == null ? null : b.servo();
+			if (sv == null) return null;
+			double[] o = new double[sv.size()];
+			for (int j = 0; j < o.length; j++) o[j] = sv.target(j);
+			return o;
+		}).join();
+		Minecraft mc = Minecraft.getInstance();
+		CraneRigServo cv = mc.level != null && mc.level.getBlockEntity(tBase) instanceof LimbBaseBlockEntity x ? x.servo() : null;
+		if (srv == null || cv == null || cv.size() != srv.length) return Double.NaN;
+		double w = 0;
+		for (int j = 0; j < srv.length; j++) w = Math.max(w, Math.abs(cv.target(j) - srv[j]));
+		return w;
+	}
+
 	private static boolean driveScene(IntegratedServer server, double t, int s) {
 		ServerLevel level = server.overworld();
 		Minecraft mc = Minecraft.getInstance();
@@ -3247,6 +3402,15 @@ public final class LimbGameTest {
 				case 18 -> {
 					// LIMB-5: driving from a Create seat with the keys (scene K); after X's 17 (merge 11-18: both had taken 17)
 					if (!SCENES.contains("K") || !driveScene(server, t, sub)) {
+						sub = 0;
+						step++;
+					} else if (nextAt < 0) {
+						sub++;
+					}
+				}
+				case 19 -> {
+					// LIMB-10: a 20-joint tentacle with a claw (scene T; LIMB_SCENES=T - not in the default set)
+					if (!SCENES.contains("T") || !tentacleScene(server, t, sub)) {
 						sub = 0;
 						step++;
 					} else if (nextAt < 0) {

@@ -109,7 +109,8 @@ public class LimbHarness {
   chain("end_mid", B, Jt, B, E, Jt, B);
   chain("nojoint", B, B, B);
   chain("axis", B, Jt, B, X, B);
-  chain("many", Jt, Jt, Jt, Jt, Jt, Jt, Jt);
+  int[] many = new int[LimbChain.MAX_JOINTS + 1]; Arrays.fill(many, Jt);   // LIMB-10: one past the cap (24)
+  chain("many", many);
   int[] longc = new int[LimbChain.MAX_CELLS + 1]; Arrays.fill(longc, B); longc[2] = Jt;
   chain("toolong", longc);
   int[] max = new int[LimbChain.MAX_CELLS + 1]; Arrays.fill(max, B); max[2] = Jt; max[LimbChain.MAX_CELLS] = E;
@@ -133,9 +134,10 @@ public class LimbHarness {
   chain3("offline", new Table().block(1, 0, 0).hinge(2, -1, -1, 3).slab(5, -1, -1, 3).block(6, 0, 0).hinge(6, 1, 1, 1));
   Table cr = new Table().block(1, 0, 0).hinge(2, -1, -1, 3); cr.m.put(Table.key(2, 0, 0), new int[] {LimbChain.JOINT, 3, 1, 1, 1});
   chain3("corrupt", cr);
-  Table l5 = new Table().hinge(1, -2, -2, 5); for (int k = 6; k <= 80; k++) l5.slab(k, -2, -2, 5);
+  // LIMB-10: one block a slice (320 full 5x5 slices would be 8000 blocks, past MAX_BLOCKS before the length limit)
+  Table l5 = new Table().hinge(1, -2, -2, 5); for (int k = 6; k <= 5 * LimbChain.MAX_CELLS; k++) l5.block(k, 0, 0);
   chain3("long5", l5);
-  Table t5 = new Table().hinge(1, -2, -2, 5); for (int k = 6; k <= 81; k++) t5.slab(k, -2, -2, 5);
+  Table t5 = new Table().hinge(1, -2, -2, 5); for (int k = 6; k <= 5 * LimbChain.MAX_CELLS + 1; k++) t5.block(k, 0, 0);
   chain3("toolong5", t5);
   int[][] e2 = {{1, 0, 0, 2}, {4, -1, 0, 2}, {7, 0, -1, 2}}, tp = {{2, -2, -2, 5}, {8, -1, -1, 3}, {12, 0, 0, 1}}, o3 = {{3, -1, -1, 3}, {7, -1, -1, 3}};
   for (int f = 0; f < 4; f++) {
@@ -405,7 +407,7 @@ def main():
     check(em["err"] == 0 and em["j"] == "[2]" and em["s"] == ["[2,3]"], f"the chain ends at the first gap - {em}")
     check(C["nojoint"]["err"] == 1, "no joint: refused (nothing moves)")
     check(C["axis"]["err"] == 2 and C["axis"]["at"] == 4, "a joint turned across the limb: refused, at that cell")
-    check(C["many"]["err"] == 3 and C["many"]["at"] == 7, "more than 6 joints: refused")
+    check(C["many"]["err"] == 3 and C["many"]["at"] == 25, f"more than 24 joints (LIMB-10; was 6): refused - {C['many']}")
     check(C["toolong"]["err"] == 4, "more than 16 cells in front of the base: refused")
     check(C["maxlen"]["err"] == 0, "exactly 16 cells: fine")
     # ---- LIMB-2 layouts (hinges of any size) ----
@@ -429,8 +431,8 @@ def main():
     check(H("badface")["err"] == 2 and H("badface")["at"] == 2, f"a hinge facing the wrong way: refused - {H('badface')}")
     check(H("offline")["err"] == 6 and H("offline")["at"] == 6, f"a hinge beside the line inside a segment: refused - {H('offline')}")
     check(H("corrupt")["err"] == 5 and H("corrupt")["at"] == 2, f"the line entering a hinge anywhere but its first slice: refused - {H('corrupt')}")
-    check(H("long5")["err"] == 0 and H("toolong5")["err"] == 4 and H("toolong5")["at"] == 81,
-          f"length limit scales with the largest hinge: 16 slices per cell (80 with a 5x5) - {H('long5')['err']} / {H('toolong5')}")
+    check(H("long5")["err"] == 0 and H("toolong5")["err"] == 4 and H("toolong5")["at"] == 321,
+          f"length limit scales with the largest hinge: 64 slices per cell (LIMB-10; 320 with a 5x5) - {H('long5')['err']} / {H('toolong5')}")
     bad3 = kin3_checks(V)
     check(not bad3, "hinge kinematics (2x2 off-centre, 5x5 -> 3x3 -> 1x1, 3x3; 4 facings; rest + 7 random poses): every cube corner "
           "and the next cell carried where an independent matrix chain puts them; anchor block = pivot cell / half a cell below"
@@ -1041,14 +1043,14 @@ def main():
     dnet, dpk, drv, dev, dcl = (rd(x) for x in ("limb/LimbDriveNetwork.java", "limb/LimbDrivePacket.java", "limb/LimbDrive.java",
                                                 "limb/LimbDriveEvents.java", "client/LimbDriveClient.java"))
     mod = rd("RadarAddonMod.java")
-    check('new ResourceLocation("radaraddon", "limb_drive")' in dnet and 'PROTOCOL = "2";' in dnet and "() -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals" in dnet
+    check('new ResourceLocation("radaraddon", "limb_drive")' in dnet and 'PROTOCOL = "3";' in dnet and "() -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals" in dnet
           and "CHANNEL.registerMessage(0, LimbDrivePacket.class, LimbDrivePacket::encode, LimbDrivePacket::decode, LimbDrivePacket::handle," in dnet
           and "Optional.of(NetworkDirection.PLAY_TO_SERVER)" in dnet and mod.count("LimbDriveNetwork.register();") == 1
           and "CHANNEL.registerMessage(1, LimbJointsPacket.class, LimbJointsPacket::encode, LimbJointsPacket::decode, LimbJointsPacket::handle," in dnet
           and "Optional.of(NetworkDirection.PLAY_TO_CLIENT)" in dnet and dnet.count("CHANNEL.registerMessage(") == 2
           and "LimbDrive" not in rd("network/RadarAddonNetwork.java") and "LimbJoints" not in rd("network/RadarAddonNetwork.java"),
-          "LIMB-5 / 7b: its own channel radaraddon:limb_drive, protocol 2 (7b), id 0 client to server, id 1 the new core's joints server "
-          "to client, registered once from the mod (main channel untouched)")
+          "LIMB-5 / 7b / 10: its own channel radaraddon:limb_drive, protocol 3 (7b: 2; LIMB-10: the claw in id 1), id 0 client to "
+          "server, id 1 the joints server to client, registered once from the mod (main channel untouched)")
     check("buf.writeByte(m.keys);" in dpk and "buf.writeVarInt(m.seq);" in dpk and "new LimbDrivePacket(buf.readUnsignedByte(), buf.readVarInt())" in dpk
           and "this.keys = keys & LimbDriveLogic.ALL;" in dpk and "c.enqueueWork(() -> LimbDrive.receive(c.getSender(), m.keys, m.seq));" in dpk
           and "c.setPacketHandled(true);" in dpk,
@@ -1073,6 +1075,22 @@ def main():
           and "fwd && w.cmd.speed == 0.0 && speedNow < STILL" in cws,
           "LIMB-7b: the new core's keys as the old driver's: the gear chosen setting off, the walking turn LimbDriveLogic#turnRate, "
           "the turn on the spot SPIN_RATE (real client: 45-60 deg/s turned the heading past 180 in a check)")
+    # ---- LIMB-10 (user 11-18 「做一个1x1大小的四刃机械爪」): the claw, 24 joints, tentacles ----
+    asm10, base10, jp10, reg10 = rd("limb/LimbAssembler.java"), rd("limb/LimbBaseBlockEntity.java"), rd("limb/LimbJointsPacket.java"), rd("limb/LimbRegistry.java")
+    a10 = body(asm10, "public static LimbAssembly assemble(ServerLevel level, BlockPos base, Direction facing)")
+    check('BLOCKS.register("limb_claw", LimbClawBlock::new)' in reg10 and 'ITEMS.register("limb_claw"' in reg10
+          and a10.index("boolean claw = clawAt(level, base, facing, foot);") < a10.index("c.removeBlocksFromWorld(level, BlockPos.ZERO);")
+          and "boolean claw = clawAt(level, base, facing, foot);" in body(asm10, "public static LimbAssembly assembleSegment(")
+          and "foot != null && !claw" in body(base10, "public LimbLeg leg()") and 'NBT_CLAW = "Claw"' in base10
+          and "claw = assembled && compound.getBoolean(NBT_CLAW);" in base10,
+          "LIMB-10: limb_claw added (no ID changed); a claw on the tip cell is read before the blocks leave the world (both assembly "
+          "paths), saved add-only as Claw, and such a limb is no leg (LimbWalk / the new core never walk it)")
+    check("buf.writeFloat(m.claws[i]);" in jp10 and "claws[i] = buf.readFloat();" in jp10
+          and jp10.index("buf.writeFloat(m.claws[i]);") > jp10.index("for (float f : m.rows[i])")
+          and "tentacleCtl.tick((ServerLevel) level, this, s);" in base10
+          and base10.index("tentacleCtl.tick((ServerLevel) level, this, s);") < base10.index("boolean core = coreDriven();"),
+          "LIMB-10: the joints packet carries each limb's claw after its row (protocol 3); the tentacle's controller drives it "
+          "before the joints follow (coreDrive, as the new core)")
     rcv = body(drv, "public static void receive(ServerPlayer p, int keys, int seq)")
     check("!(p.getVehicle() instanceof SeatEntity seat)" in rcv and "if (ship == null) {" in rcv and "LimbWalk.legs(level, at).isEmpty()" in rcv
           and "LimbDriveLogic.fresh(now, d.lastTick)" in rcv and "return;   // someone else drives it" in rcv
