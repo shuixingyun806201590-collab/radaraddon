@@ -756,6 +756,7 @@ public final class ParaJumps {
     // ------------------------------------------------------------------ notices / lifecycle
 
     static void tellAll(ServerLevel level, ParaJumpPlan p, String key, Object... args) {
+        log("ship %d tells %s %s", p.shipId, key, java.util.Arrays.toString(args));
         for (UUID o : p.owners) ParaBoarding.tell(level, o, key, args);
     }
 
@@ -763,6 +764,7 @@ public final class ParaJumps {
     static void notice(ServerLevel level, long ship, Collection<UUID> owners, String key, Object... args) {
         if (key.equals(NOTICE.get(ship))) return;
         NOTICE.put(ship, key);
+        log("ship %d tells %s %s", ship, key, java.util.Arrays.toString(args));
         for (UUID o : owners) ParaBoarding.tell(level, o, key, args);
     }
 
@@ -771,6 +773,12 @@ public final class ParaJumps {
         if (why.equals(p.said)) return;
         p.said = why;
         tellAll(level, p, "para.radaraddon.jump.hold", Component.translatable("para.radaraddon.jump.why." + why));
+    }
+
+    /** The plan state of a ship (ParaJumpPlan.IDLE..DONE), -1 without one. */
+    public static int stateOf(long shipId) {
+        ParaJumpPlan p = PLANS.get(shipId);
+        return p == null ? -1 : p.state;
     }
 
     /** {@code /radar_para status}: one line a plan. */
