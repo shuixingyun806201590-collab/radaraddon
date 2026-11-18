@@ -15,3 +15,6 @@
 
 测试模组 = **真** `sfx/hit/*`、`client/HitSfxClient|HitSfxFlybyClient|HitSfxClientConfig`、5 个 `mixin/cbc/*HitSfx*|*SfxMute|*HitEffectContext`、`network/SafeClientDispatch`，加 `hitsfx/` 里的替身（主类只注册音效/通道/客户端配置；`VS2ReflectionHelper`、`BlastWorldPoint`、`TrackArmor`、`WheelArmor`、`OwnShipCbcBridge` 无 VS 版本）和驱动 `HitSfxTestDriver`（`-Dsfx.test=true`，可选 `-Dsfx.only=E` 只打水面道）。资源 = `sounds.json` 里 `hit_*`/`flyby_*` 条目 + `sounds/hit/*.ogg`。`mods.toml` 版本号必须是数字（`sfxhit-test` 会被 Forge 拒）。
 运行加 `-Dradaraddon.hitsfx.log=true`，结果用 `hitsfx/analyze.py <run.out>` 汇总；关开关的对照在 `game/config/radaraddon-hitsfx-client.toml` 设 `enabled = false`。
+
+## 录像（带声音，11-18）
+`hitsfx/HitSfxVideoDriver.java.txt`（替换驱动，`-Dsfx.video=true`：白天、镜头固定朝靶场、各道间隔约 3 秒、每发记毫秒 `MARK`）+ `hitsfx/record_video.sh.txt`：Xvfb `:77` + `ffmpeg x11grab -copyts`（视频时间戳是墙钟）录屏；声音用 OpenAL Soft 自带的 wave 输出（`ALSOFT_DRIVERS=wave` + `ALSOFT_CONF` 指定 `[wave] file=`），实时写游戏混音 WAV；按“WAV 出现时刻 − 视频首帧墙钟”对齐，按 `MARK` 生成字幕。剪辑命令要用输入端 `-ss`（输出端 `-ss` 会让字幕时间对不上）。

@@ -1,0 +1,140 @@
+package com.yourname.radaraddon.selftest;
+
+import java.util.*;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.client.event.sound.PlaySoundEvent;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.fml.DistExecutor;
+import rbasamoyai.createbigcannons.munitions.autocannon.AbstractAutocannonProjectile;
+
+/** SFX-HIT-1 container real-game driver (-Dsfx.test=true): builds a firing range, fires CBC rounds, counts sounds. Test only. */
+public final class HitSfxTestDriver {
+  static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger("radaraddon");
+  static final int Y = -60;
+  static volatile boolean done;
+  static long t = -1;
+  static final String ONLY = System.getProperty("sfx.only", "");
+
+  public static void install() {
+    MinecraftForge.EVENT_BUS.addListener(HitSfxTestDriver::onServerTick);
+    DistExecutor.unsafeRunWhenOn(net.minecraftforge.api.distmarker.Dist.CLIENT, () -> Client::init);
+    LOG.info("[SFXTEST] driver installed");
+  }
+
+  static void onServerTick(TickEvent.ServerTickEvent e) {
+    if (e.phase != TickEvent.Phase.END) return;
+    MinecraftServer srv = e.getServer();
+    if (srv.getPlayerList().getPlayers().isEmpty()) return;
+    ServerPlayer pl = srv.getPlayerList().getPlayers().get(0);
+    t++;
+    step(pl.serverLevel(), pl);
+  }
+
+  static void fill(ServerLevel lv, int x0, int y0, int z0, int x1, int y1, int z1, BlockState s) {
+    for (int x = x0; x <= x1; x++) for (int y = y0; y <= y1; y++) for (int z = z0; z <= z1; z++) lv.setBlock(new BlockPos(x, y, z), s, Block.UPDATE_CLIENTS);
+  }
+
+  static void shoot(ServerLevel lv, String id, Vec3 from, Vec3 vel) {
+    Entity en = EntityType.byString(id).orElseThrow().create(lv);
+    en.setPos(from.x, from.y, from.z);
+    en.setDeltaMovement(vel);
+    if (en instanceof AbstractAutocannonProjectile ac) ac.setLifetime(60);
+    lv.addFreshEntity(en);
+  }
+
+  static Vec3 dir(double speed, double downDeg) {
+    double r = Math.toRadians(downDeg);
+    return new Vec3(speed * Math.cos(r), -speed * Math.sin(r), 0);
+  }
+
+  static void mark(String label) { LOG.info("[SFXTEST] MARK {} {}", System.currentTimeMillis(), label); }
+
+  static void step(ServerLevel lv, ServerPlayer pl) {
+    double eye = Y + 1.5;
+    if (Boolean.getBoolean("sfx.video")) { video(lv, pl); return; }
+    if (t == 20) { pl.setGameMode(GameType.CREATIVE); pl.teleportTo(lv, 25.5, Y, -4.5, 180f, 0f); }
+    if (t == 480) { LOG.info("[SFXTEST] END"); done = true; }
+  }
+
+  /** -Dsfx.video=true: the same lanes, spaced out and filmed from a stand facing the range (camera east-south-east, slightly down). */
+  static void video(ServerLevel lv, ServerPlayer pl) {
+    double eye = Y + 1.5;
+    if (t == 20) {
+      pl.setGameMode(GameType.CREATIVE);
+      lv.setDayTime(6000);
+      lv.setWeatherParameters(6000, 0, false, false);
+      pl.getAbilities().flying = true; pl.onUpdateAbilities();
+    }
+    if (t == 40) {
+      fill(lv, 0, Y, -12, 90, Y + 10, 100, Blocks.AIR.defaultBlockState());
+      fill(lv, 40, Y, -2, 40, Y + 4, 2, Blocks.IRON_BLOCK.defaultBlockState());        // A thin iron
+      fill(lv, 40, Y, 8, 43, Y + 4, 12, Blocks.IRON_BLOCK.defaultBlockState());        // B thick iron
+      fill(lv, 25, Y - 1, 17, 70, Y - 1, 23, Blocks.IRON_BLOCK.defaultBlockState());   // C iron floor
+      fill(lv, 40, Y, 28, 42, Y + 4, 32, Blocks.DIRT.defaultBlockState());             // D dirt
+      fill(lv, 20, Y - 3, 36, 75, Y - 1, 44, Blocks.WATER.defaultBlockState());        // E water
+      fill(lv, 40, Y, 48, 43, Y + 4, 52, Blocks.IRON_BLOCK.defaultBlockState());       // F autocannon target
+      fill(lv, 40, Y, 58, 41, Y + 4, 62, Blocks.OAK_PLANKS.defaultBlockState());       // G planks
+      fill(lv, 40, Y, 68, 42, Y + 4, 72, Blocks.STONE.defaultBlockState());            // H stone
+    }
+    if (t >= 40 && t < 700) pl.teleportTo(lv, 22.5, Y + 3, -9.5, -28f, 14f);          // hold the camera still
+    if (t == 120) mark("CAMERA READY");
+    if (t == 160) { mark("A  AP shot -> 1-block iron wall (penetration) / passes the camera"); shoot(lv, "createbigcannons:ap_shot", new Vec3(5, eye, 0.5), dir(8, 0)); }
+    if (t == 220) { mark("B  AP shot -> 4-block iron (non-pen / pen)"); shoot(lv, "createbigcannons:ap_shot", new Vec3(20, eye, 10.5), dir(4, 0)); }
+    if (t >= 280 && t < 290 && t % 2 == 0) { if (t == 280) mark("C  AP shots grazing an iron floor (ricochet)"); shoot(lv, "createbigcannons:ap_shot", new Vec3(20, Y + 2.0, 20.5), dir(8, 8)); }
+    if (t == 340) { mark("D  AP shot -> dirt"); shoot(lv, "createbigcannons:ap_shot", new Vec3(25, eye, 30.5), dir(6, 0)); }
+    if (t >= 390 && t < 396 && t % 2 == 0) { if (t == 390) mark("E  AP shots skipping on water"); shoot(lv, "createbigcannons:ap_shot", new Vec3(15, Y + 1.0, 40.5), dir(8, 6)); }
+    if (t >= 450 && t < 470) { if (t == 450) mark("F  autocannon burst -> iron"); for (int i = 0; i < 3; i++) shoot(lv, "createbigcannons:ap_autocannon", new Vec3(30, eye + (i - 1) * 0.3, 50.5 + (i - 1) * 0.3), dir(6, 0)); }
+    if (t >= 520 && t < 530) { if (t == 520) mark("G  machine gun -> planks"); shoot(lv, "createbigcannons:machine_gun_bullet", new Vec3(30, eye, 60.5), dir(6, 0)); }
+    if (t == 580) { mark("H  AP shot -> stone"); shoot(lv, "createbigcannons:ap_shot", new Vec3(20, eye, 70.5), dir(8, 0)); }
+    if (t == 630) { mark("I  autocannon round passing 2.5 blocks from the camera (supersonic crack)"); shoot(lv, "createbigcannons:ap_autocannon", new Vec3(5, Y + 4.6, -6.5), dir(6, 0)); }
+    if (t == 700) { mark("END"); LOG.info("[SFXTEST] END"); done = true; }
+  }
+
+  /** Client side: counts every sound the client plays (ours and CBC's) per client tick. */
+  public static final class Client {
+    static final Map<String, Integer> COUNT = new TreeMap<>();
+    static final Map<Long, Integer> PER_TICK = new HashMap<>();
+    static long tick;
+    static int quitIn = -1;
+
+    public static void init() {
+      MinecraftForge.EVENT_BUS.addListener(Client::onSound);
+      MinecraftForge.EVENT_BUS.addListener(Client::onTick);
+    }
+
+    static void onSound(PlaySoundEvent e) {
+      if (e.getSound() == null) return;
+      String loc = e.getSound().getLocation().toString();
+      if (loc.contains("ambient") || loc.contains("music") || loc.contains("step")) return;
+      COUNT.merge(loc, 1, Integer::sum);
+      if (loc.startsWith("radaraddon:hit_") || loc.startsWith("radaraddon:flyby_")) PER_TICK.merge(tick, 1, Integer::sum);
+      Vec3 cam = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+      LOG.info("[SFXTEST] SOUND {} dist={}", loc,
+          String.format("%.1f", cam.distanceTo(new Vec3(e.getSound().getX(), e.getSound().getY(), e.getSound().getZ()))));
+    }
+
+    static void onTick(TickEvent.ClientTickEvent e) {
+      if (e.phase != TickEvent.Phase.END) return;
+      tick++;
+      if (done && quitIn < 0) quitIn = 60;
+      if (quitIn > 0 && --quitIn == 0) {
+        COUNT.forEach((k, v) -> LOG.info("[SFXTEST] COUNT {} = {}", k, v));
+        int max = PER_TICK.values().stream().mapToInt(Integer::intValue).max().orElse(0);
+        LOG.info("[SFXTEST] CLIENT max new sounds started per tick = {} over {} ticks", max, PER_TICK.size());
+        Minecraft.getInstance().stop();
+      }
+    }
+  }
+}
