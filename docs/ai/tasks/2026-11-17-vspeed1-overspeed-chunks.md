@@ -331,3 +331,64 @@
     - “有人”这个判断也加滞回：最近 40 tick 内满足过一次就算有人。
   - 4.13 的切换次数 ≤ 2，会把这个问题一起量出来。
 - **N2 `aOther` 的短时尖峰（低）。** 爆炸、碰撞冲量会让某一步测得的推进加速度偏大，刹车随之加大；总和被 `aMax` 封顶，问题不大。建议对 `aOther` 做 5 步滑动平均。4.17 测的“净减速 ≤ decel + 5”能发现这个问题。
+
+### 8.3 静态审代码（Opus 5.5，审 fc0290e4 + cff6ff00；验收数据未到，只审代码）
+**结论：修后合。** C1、C2 必须修；其余随手改。数据跑完后审第 4 段，那一轮单独出结论。
+
+**本机实测**
+- `python3 tools/ai/test_vspeed_overspeed.py`：53 passed、0 failed（含 HARNESS 26）。
+- 同一测试放到基线 `b76003c7` 的工作树上跑：10 passed、18 failed，满足 4.11“在基线上必须失败”。
+- 约束逐条核对：
+  - 没有新增或改动 Mixin；钉哈希的 5 个类没碰；没有 Registry、NBT、SavedData、网络改动。
+  - 新类都是顶层类。`OverspeedGuard` 不 import VS 类。inducer 用 `getPositionInWorld`。
+  - 异常一律打日志（附堆栈，限前 5 次），没有吞掉。
+  - `VsPhysics` 只追加了 3 个方法，`RadarAddonMod` 只追加了 1 处配置注册。
+- 对 `origin/integrate-20261014`（`52fbe4d6`）跑 `merge-tree`：`VsPhysics`、`RadarAddonMod` 自动合并干净；`lang/en_us.json`、`lang/zh_cn.json`、`AGENTS_HANDOFF.md` 有文字冲突（见 C6）。
+
+**问题（场景 → 错误结果 → 建议修法 → 严重度）**
+
+- **C1 快照的参照点和物理线程用的参照点不是同一个点。**
+  - 位置：`OverspeedGuard.java:275-277` 发布的 `centreX/Z` 是服务端世界包围盒的中心；`VsOverspeedInducer.java:140` 拿物理线程的 `getPositionInWorld()`（船的质心）减它，得到偏移 `ox/oz`。
+  - 场景：质心不在包围盒中心的船，比如船尾装了重发动机、或者船身不对称。玩家的船大多是这样。
+  - 错误结果：快照里的船体轮廓被整体平移“质心 − 包围盒中心”这么多，恒定偏差。
+    - 往后偏：room 算多了，船开进还没进物理的区块，撞墙。
+    - 往前偏：限速比该限的更紧。
+    - 容器里的测试船是对称的 5×3×3 铁块，两点几乎重合，验收量不出来。
+  - 修法：快照里带服务端当时的 `VsPhysics.worldPos(ship)`（同一 transform 的 positionInWorld），偏移改成“当步 pos − 发布时 pos”。离线测试加一条：质心偏 20 m 时，room 和不偏时一样。
+  - 严重度：**高**。
+
+- **C2 判断“船上有人”只看玩家包围盒，不认座椅上的人。**
+  - 位置：`OverspeedGuard.hasCrew`。
+  - 依据：项目里已有 `campaign/CampaignPlayerShip.resolve`，它的注释写明“Seats (Create/TAOV seat entities) stay in the shipyard even when VS shows the rider in world space”，所以它依次查脚下的船 → 座椅所在的船 → `VsMountedShip.of`（VS 骑乘）→ 包围盒。
+  - 场景：玩家坐在 Create 或 TAOV 的座椅上开船，这正是主要用法。容器驱动是每 tick 把玩家传送到船上，不坐座椅，测不到这条路。
+  - 错误结果：有可能一直判成“无人”，整个功能对真正开船的玩家不起作用。在用户整合包里属于运行待验。
+  - 修法：把 `CampaignPlayerShip.of(p) == id` 作为另一种命中方式（它在 campaign 包里，只读调用；或者按它的顺序在 vs2 里写一个只读小函数），包围盒判断保留。驱动如果能让玩家坐上一把 VS 座椅（Create 座椅不在场就算了），再补一轮；做不到的话，交付报告把这条列进“运行待验”。
+  - 严重度：**高**。
+
+- **C3 转弯后旧走廊的在途票不计入上限。**
+  - 位置：`OverspeedGuard.java:226-231`。`inflight` 只数“当前走廊里、有本类票、还没 ticking”的块。
+  - 场景：转弯后，旧走廊上的票还要最多 40 tick 才过期，期间区块还在生成。
+  - 错误结果：在途上限被暂时突破，最多约为上限的 2 倍、持续 2 s。
+  - 修法：在途改成“`s.held` 里所有还没 ticking 的块”。
+  - 严重度：低。
+
+- **C4 撞墙那一步混进了最大净减速度统计。**
+  - 位置：`VsOverspeedInducer.java:135`。`maxNetDecel` 在 `prevBrake > 0` 的每一步都更新。
+  - 错误结果：限速期间只要撞一次墙，`maxNetDecel` 就会到几百。4.17 判据“≤ decel + 5”量的就不再是刹车本身。
+  - 修法：被计成撞墙的那一步不更新 `maxNetDecel`。
+  - 严重度：低。
+
+- **C5 快照 10 s 过期就撤销限速，类注释还写着相反的话。**
+  - 位置：`VsOverspeedInducer.java:20` 的注释写 “A snapshot is never ignored for being old”，和 `STALE_NS` 的 10 s 过期矛盾。
+  - 评价：这个保底本身可以接受。只有服务端整整 10 s 没跑完一个 tick 才会触发，例如存档卡死。
+  - 修法：改掉那句注释，并在卡 3.2 补一行说明这个保底。
+  - 严重度：低。
+
+- **C6 和整合线有文字冲突。**
+  - 位置：`lang/en_us.json`、`lang/zh_cn.json`（都在末尾追加键，和整合线新加的键挨着）、`AGENTS_HANDOFF.md`。
+  - 修法：交付前把分支 rebase 到最新的 `origin/integrate-20261014` 并解决冲突（只保留双方追加的内容），在新树上重跑离线测试；或者在交付报告里写明由整合会话解决。
+  - 严重度：中（流程）。
+
+**另外两处（执行者自己加的）**
+- “不在列表里的船用 `loadedShipById` 找回来再撤限速”：没问题。
+- 10 s 过期保底：见 C5。
