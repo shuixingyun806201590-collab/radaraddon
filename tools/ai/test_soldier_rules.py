@@ -188,7 +188,10 @@ MUTANTS = [
     ('soldier/SoldierRig.java', 'return new float[]{twist * up, lean * up, flat > 0 || dead ? 0f : kick};', 'return new float[]{twist, lean * up, flat > 0 || dead ? 0f : kick};', "anim2"),
     ('soldier/SoldierRig.java', 'return Math.max(BLEND_MIN, Math.min(BLEND_MAX, (int) Math.ceil(1.5 * d / 30.0 - 1e-9)));', 'return BLEND_MIN;', "anim2"),
     ('soldier/SoldierRigPlan.java', 'return lowerClip == CROUCH ? SoldierPose.CROUCH : SoldierPose.HOLD;', 'return SoldierPose.CROUCH;', "anim2"),
-    ('soldier/SoldierGait.java', 'if (flat > 0) return 0f;', '', "anim2"),
+    ('soldier/SoldierGait.java', 'if (flat > 0) return pelvisYaw;', '', "anim2"),
+    ('soldier/SoldierGait.java', 'return steps && loops ? pelvisYaw + legOffset(kind, f, s) : currentWorld;', 'return steps && loops ? currentWorld + legOffset(kind, f, s) : currentWorld;', "anim2"),
+    ('soldier/SoldierGait.java', 'return (float) Math.max(-LEG_MAX, Math.min(LEG_MAX, wrap(legWorld - pelvisYaw)));', 'return (float) wrap(legWorld - pelvisYaw);', "anim2"),
+    ('soldier/SoldierRigPlan.java', 'return loops(lower) && !loops(prevLower) ? 0 : phase;', 'return phase;', "anim2"),
     ('soldier/SoldierRigPlan.java', 'if (clipFor(kind, clip) == LOW_READY && clip != LOW_READY) tick = SoldierPose.mod(age, SoldierPose.HOLD_LOOP);', '', "anim2"),
 ]
 

@@ -31,6 +31,8 @@ public final class SoldierRigState {
      * blend length; harness read-back: upper clip tick, twist / lean / kick as drawn, the age last drawn by the rig.
      */
     public int kind = -1;
+    /** SOLDIER-ANIM2: the legs' world yaw (legOffset = it against the pelvis, within +-55). */
+    public float legYaw = Float.NaN;
     public float[] rests;
     public int carried = SoldierPose.HOLD;
     public int stanceChanged = Integer.MIN_VALUE;

@@ -159,8 +159,14 @@ public final class SoldierRigRenderer {
         // axis; held while standing (a planted foot must not pivot), none while lying (SoldierGait.legTarget); the gait's phase
         // then advances in the legs' own frame
         boolean steps = dt > 0 && Math.hypot(fs[0], fs[1]) / dt > SoldierPeekView.SIDE_MOVE;
-        float legTarget = SoldierGait.legTarget(r.legOffset, steps, SoldierRigPlan.loops(lowerClip), r.flat, r.gaitKind, fs[0], fs[1]);
-        r.legOffset = fresh ? legTarget : SoldierBlend.approachYaw(r.legOffset, legTarget, dt, SoldierBlend.YAW_MAX, SoldierBlend.YAW_TAU);
+        // SOLDIER-ANIM2: the legs' yaw is kept in the world (a body turning on the run does not swing the planted foot round)
+        if (fresh || Float.isNaN(r.legYaw)) r.legYaw = r.pelvisYaw + r.legOffset;
+        float legTarget = SoldierGait.legTarget(r.legYaw, r.pelvisYaw, steps, SoldierRigPlan.loops(lowerClip), r.flat, r.gaitKind, fs[0], fs[1]);
+        r.legYaw = fresh ? legTarget : SoldierBlend.approachYaw(r.legYaw, legTarget, dt, SoldierBlend.YAW_MAX, SoldierBlend.YAW_TAU);
+        r.legOffset = SoldierGait.legOffsetOf(r.legYaw, r.pelvisYaw);
+        r.legYaw = r.pelvisYaw + r.legOffset;   // dragged along past +-55
+        // SOLDIER-ANIM2: a loop started from standing starts with the left foot down (the transition simulation's start)
+        r.phase = SoldierRigPlan.startPhase(r.lowerClip, SoldierRigPlan.clipFor(kind, lowerClip), r.phase);
         double[] fl = SoldierGait.local(dx, dz, r.pelvisYaw + r.legOffset);
         if (SoldierRigPlan.loops(lowerClip)) r.phase = SoldierGait.advance(r.phase, r.gaitKind, fl[0], fl[1], SoldierRigPlan.STRIDE[lowerClip]);
         float lowerTick = SoldierRigPlan.loops(lowerClip) ? (float) (r.phase * SoldierRigPlan.CYCLE_TICKS) : 0;

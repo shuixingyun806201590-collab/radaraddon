@@ -2267,8 +2267,19 @@ public final class SoldierChecks {
         e = SoldierRig.extras(40, 10, 0.8f, 0, false);
         check(e[0] == 40 && e[1] == 10 && near(e[2], 0.8, 1e-6), "anim2: standing - all as is");
         // legs' turn: back to 0 while lying, kept standing, toward the step while stepping in a loop
-        check(SoldierGait.legTarget(40, true, true, 0.1f, SoldierGait.FORWARD, 1, 1) == 0 && SoldierGait.legTarget(40, false, false, 0, SoldierGait.FORWARD, 0, 0) == 40
-                && SoldierGait.legTarget(40, true, true, 0, SoldierGait.FORWARD, 1, 0) == 0, "anim2: legs' turn none lying, kept standing, toward the step");
+        check(SoldierGait.legTarget(40, 10, true, true, 0.1f, SoldierGait.FORWARD, 1, 1) == 10 && SoldierGait.legTarget(40, 10, false, false, 0, SoldierGait.FORWARD, 0, 0) == 40
+                && SoldierGait.legTarget(40, 10, true, true, 0, SoldierGait.FORWARD, 1, 0) == 10
+                && Math.abs(SoldierGait.legTarget(40, 10, true, true, 0, SoldierGait.FORWARD, 1, Math.tan(Math.toRadians(20))) - 30) < 1e-3,
+                "anim2: the legs' world yaw - the pelvis' lying, kept standing, the movement's stepping");
+        // a body turning on the run: the legs keep the movement's yaw in the world (the pelvis' turn does not carry them)
+        float l0 = SoldierGait.legTarget(0, 0, true, true, 0, SoldierGait.FORWARD, 1, Math.tan(Math.toRadians(30)));
+        float l20 = SoldierGait.legTarget(0, 20, true, true, 0, SoldierGait.FORWARD, Math.cos(Math.toRadians(10)), Math.sin(Math.toRadians(10)));
+        check(Math.abs(l0 - 30) < 1e-3 && Math.abs(l20 - 30) < 1e-3, "anim2: the same movement, the pelvis turned 20: the legs' world yaw stays (" + l0 + ", " + l20 + ")");
+        check(SoldierGait.legOffsetOf(100, 0) == (float) SoldierGait.LEG_MAX && SoldierGait.legOffsetOf(-30, 10) == -40 && SoldierGait.legOffsetOf(350, 0) == -10,
+                "anim2: the legs' turn from the pelvis, within +-55, wrapped");
+        check(SoldierRigPlan.startPhase(SoldierRigPlan.STAND, SoldierRigPlan.RUN, 0.6) == 0 && SoldierRigPlan.startPhase(SoldierRigPlan.NONE, SoldierRigPlan.WALK_LOW, 0.3) == 0
+                && SoldierRigPlan.startPhase(SoldierRigPlan.RUN, SoldierRigPlan.STRAFE_L, 0.6) == 0.6 && SoldierRigPlan.startPhase(SoldierRigPlan.RUN, SoldierRigPlan.STAND, 0.6) == 0.6,
+                "anim2: a loop from standing starts at phase 0; between loops the phase carries on");
         // blend length from the turn: 60 -> 4, 90 -> 5, 105 -> 6, huge -> 8; none from nothing
         check(blendFor(60) == 4 && blendFor(90) == 5 && blendFor(105) == 6 && blendFor(175) == 8 && SoldierRig.blendTicks(null, new float[9], new boolean[]{true}, true, new float[3]) == 4,
                 "anim2: blendTicks by the largest turn (" + blendFor(60) + " " + blendFor(90) + " " + blendFor(105) + " " + blendFor(175) + ")");

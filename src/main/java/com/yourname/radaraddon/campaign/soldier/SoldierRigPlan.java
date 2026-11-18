@@ -155,6 +155,14 @@ public final class SoldierRigPlan {
         return upper == AIM || upper == RELOAD || upper == SIGNAL || upper == THROW;
     }
 
+    /**
+     * SOLDIER-ANIM2: the gait's phase when the lower clip changes - a loop started from standing (or nothing) starts with the
+     * left foot down (phase 0, as the transition simulation assumes); between loops the phase carries on (shared feet timing).
+     */
+    public static double startPhase(int prevLower, int lower, double phase) {
+        return loops(lower) && !loops(prevLower) ? 0 : phase;
+    }
+
     public static boolean loops(int lower) {
         return lower == RUN || lower == WALK_LOW || lower == STRAFE_L || lower == STRAFE_R;
     }

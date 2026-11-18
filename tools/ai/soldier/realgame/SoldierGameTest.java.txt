@@ -361,10 +361,10 @@ public final class SoldierGameTest {
         long k = k0 % ROUND;
         var nav = s.getNavigation();
         if (round < ROUNDS) {
-            if (k == 0) {
-                if (round > 0) s.moveTo(-6.5, y, 2.5, -90f, 0f);
-                s.setSoldierPose(SoldierPose.WALK); nav.moveTo(1.5, y, 2.5, 1.25); log("A run (round " + round + ")");
-            }
+            // no teleports (the client spreads one over its interpolation: it reads as a run); each round runs out and back
+            if (k == 0) { s.setSoldierPose(SoldierPose.WALK); nav.moveTo(-10.5, y, 2.5, 1.25); log("A run out (round " + round + ")"); }
+            if (k == 70) { nav.moveTo(1.5, y, 2.5, 1.25); log("A run (round " + round + ")"); }
+            k -= 85;
             if (k == 50) { nav.stop(); s.setSoldierPose(SoldierPose.CROUCH); log("A crouch behind the wall"); }
             if (k == 60) { s.setSoldierPose(SoldierPose.AIM); animZ0 = s.getZ(); log("A aim, side-step out"); }
             if (k >= 64 && k < 115) {
@@ -403,7 +403,7 @@ public final class SoldierGameTest {
         if (t % 5 == 0) log(String.format(java.util.Locale.ROOT, "A t%d p%d %.2f,%.2f yaw %.0f", k0, s.pose(), s.getX(), s.getZ(), s.getYRot()));
     }
 
-    static final int ROUND = 320, ROUNDS = 3;
+    static final int ROUND = 405, ROUNDS = 3;
 
     // ---------------- SOLDIER-ANIM2: render cost (card 3.6 rigperf) ----------------
 
@@ -413,7 +413,7 @@ public final class SoldierGameTest {
      * each, four times. Same script with the rig on or off (RIG=0).
      */
     private static void rigperf(ServerLevel l, ServerPlayer p, long t) {
-        if (t == 1) { hidden = true; cam(l, p, 0.5, 3.0, -10.5, 0f, 12f); log("R setup"); }
+        if (t == 1) { hidden = true; cam(l, p, 0.5, 3.0, -7.5, 0f, 12f); log("R setup"); }   // the grid's centre (0.5, 2.5) 10 blocks off
         if (t == 2) {
             String r = SiegeInfantry.testSquad(p, 1);
             SiegeSoldier tpl = null;

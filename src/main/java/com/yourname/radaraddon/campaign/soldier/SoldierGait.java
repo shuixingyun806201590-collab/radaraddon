@@ -59,12 +59,19 @@ public final class SoldierGait {
     public static final double LEG_MAX = 55;
 
     /**
-     * SOLDIER-ANIM2 (card 3.4): the legs' turn to approach - lying (flat > 0): none (a turn left on a flat body rolls the legs
-     * about it); stepping in a loop clip: toward the movement; otherwise kept (review r2 S2: no twist of the planted feet).
+     * SOLDIER-ANIM2 (card 3.4): the legs' world yaw to approach (Minecraft degrees) - lying (flat > 0): the pelvis' (no turn: one
+     * left on a flat body rolls the legs about it); stepping in a loop clip: the movement's (pelvis + legOffset; f, s in the
+     * pelvis frame); otherwise kept where it is (review r2 S2). Kept in the world, not against the pelvis: a body turning while
+     * it runs (an AI soldier's path, its aim) no longer swings the planted foot round with it (battle2: foot slip in the run).
      */
-    public static float legTarget(float current, boolean steps, boolean loops, float flat, int kind, double f, double s) {
-        if (flat > 0) return 0f;
-        return steps && loops ? legOffset(kind, f, s) : current;
+    public static float legTarget(float currentWorld, float pelvisYaw, boolean steps, boolean loops, float flat, int kind, double f, double s) {
+        if (flat > 0) return pelvisYaw;
+        return steps && loops ? pelvisYaw + legOffset(kind, f, s) : currentWorld;
+    }
+
+    /** SOLDIER-ANIM2: the legs' turn from the pelvis for a world yaw, within +-LEG_MAX. */
+    public static float legOffsetOf(float legWorld, float pelvisYaw) {
+        return (float) Math.max(-LEG_MAX, Math.min(LEG_MAX, wrap(legWorld - pelvisYaw)));
     }
 
     private static double wrap(double d) {
