@@ -169,3 +169,19 @@
 **测试设计评价**：验收 1–6 能量化（按 path 判 PASS/FAIL、≥30 条断言、≥5 个变异、`--old` 回归、OTHER ≤2%），加上 M4、M5 后覆盖够用；验收 7–15 有截图加日志计数，加上 H2 的三种点击和 M2 的改写后，界面风险基本覆盖。
 
 **复审只看**：H1、H2、M1–M5 改卡后的文字；低档执行时顺手处理即可。
+
+### 复审 r2（审卡会话；对象 `feat/ctab1-subtabs@8e214bb89`，2026-11-18）
+**结论：可开工**。r1 的 H1、H2、M1–M5 都已关闭；**同意**验收 12 的改写（960×720 缩放 3 正好是 320×240；854×480 最大缩放是 2，界面 427×240）。下面 1 条中、3 条低，执行时照写法改，记进 §6，不必再复审卡。
+- 核对：H1 的 7 处行号和源码一致；H2 的 `hasClickedOutside` 方案、按钮矩形只存一份，都写进了 §3.1、§3.2 和验收 11；§3.8 的降级写法与 `MixinScreenShaderGui.java:20` 一致；§3.3 判定顺序和表格顺序一致；状态行与 §5 已改。
+
+**中**
+- M6（新）装饰块分不进 DECOR，"其他"会超 2%。§3.6 要求装饰块归 DECOR，但 `CreativeSubTabRules` 规定只看 path、不引 MC 类，看不到 `BreadDecoBlocks.isDeco`。装饰块约 164 个，名字多是 `frontlightlvse`、`l_3frontlightshase`、`h_1backlightlvse` 这一类：`light` 按整词匹配不会命中，`lightbelt` 也不会命中。结果这 164 个都掉进 OTHER，约占 1700 的 9.6%，验收 6 必挂；执行者容易为了过线临时乱加关键词。
+  - 修法：加 `classify(String path, boolean deco)`，`deco == true` 时直接返回 DECOR，排在显式表之后、关键词规则之前。客户端传 `BreadDecoBlocks.isDeco(path)`；离线 harness 用注册表转储里的装饰标记，或者用 regex 从 `BreadDecoBlocks.java` 抽 ID。
+  - 验收 1、6 照此统计，变异测试加一条"去掉 deco 分支"，它应被第 1、6 条杀掉。
+
+**低**
+- L5 `light` 正好 5 个字母，按"≥5 字母用子串匹配"的规则会走子串，又同时列在短词清单里。写明"短词清单优先"。
+- L6 关键词 `nightvision` 按子串匹配，命中不了 `night_vision` 这样的 path。两种写法都列上，或者先去掉 `_` 再匹配。
+- L7 短词清单里的 `ur`、`rim` 在表格里没对应任何子分类。要么写明用途，要么删掉。
+
+已核对：分支在 `de8bcf13` 之上只改了本卡。
