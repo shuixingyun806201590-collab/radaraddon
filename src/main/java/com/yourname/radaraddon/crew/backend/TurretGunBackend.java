@@ -298,11 +298,25 @@ public final class TurretGunBackend implements CrewGunBackend {
         return eye != null ? eye : TurretGunPort.sightLocal(g.ring, g.trunnion);
     }
 
-    /** Card 3.3: the T0 scope hung on the turret's trunnion ({@link CrewScopeRead#optics}, read-only). Null = no turret. */
+    /**
+     * Card 3.3: the T0 scope hung on the turret's trunnion ({@link CrewScopeRead#optics}, read-only), with the elevation range the
+     * trunnion's own ({@code pitchRange()}, card 3.3: manual traverse stops there) - the gun entity on a trunnion reports no
+     * limits of its own (container run 2: 0..0, manual traverse could not raise the gun). Null = no turret.
+     */
     @Nullable
     @Override
     public CrewGunOptics optics(ServerLevel level, Object ship) {
-        return scope.optics(level, ship, heldMount(level, ship));
+        BlockPos at = heldMount(level, ship);
+        CrewGunOptics o = scope.optics(level, ship, at);
+        TurretTrunnionBlockEntity t = o == null || at == null ? null : (level.getBlockEntity(at) instanceof TurretTrunnionBlockEntity x ? x : null);
+        if (t == null) {
+            Level yl = VsPhysics.shipLevel(level, ship);
+            t = o == null || at == null || !(yl instanceof ServerLevel yard) ? null : (yard.getBlockEntity(at) instanceof TurretTrunnionBlockEntity x ? x : null);
+        }
+        if (t == null) return o;
+        double[] pr = t.pitchRange();
+        return new CrewGunOptics(o.present(), o.reticle(), o.magMax(), o.magDefault(), o.rangeZero(), o.poceId(), o.side(), (float) pr[0], (float) pr[1],
+                o.charge(), o.gravity(), o.drag(), o.quadratic());
     }
 
     /** CREW-P3S zero (card 3.4, Z1) for a T0 scope on the turret's trunnion ({@link CrewScopeRead#setZero}). */
