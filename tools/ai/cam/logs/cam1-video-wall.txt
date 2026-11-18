@@ -1,0 +1,10 @@
+# CAM-1 video run -Dcam.test=wall (11-18): driver lines (CAMT) only
+01:44:31.327 CAMT mode wall: built hull(s) at 6, -58, 7, ship 3
+01:44:32.103 CAMT seated, riding crew_seat
+01:44:32.779 CAMT CAP 1794966272777 ① 第三人称跟车（边开边晃）
+01:44:36.780 CAMT CAP 1794966276780 ② 停车，车后 3 格立石墙：镜头拉到墙前，不穿墙
+01:44:36.783 CAMT PHASE 4 frames 72 chaseActive 72 | camera roll mean 0.00 max 0.00 deg | hull roll mean 1.04 max 1.92 deg | camera y std 0.026 m, hull centre y std 0.073 m | pivot distance 11.60..11.60 (rule 11.60) | frames behind the wall 0 | frames with the camera in a block 0 | camera-to-player 13.39 | pitch std camera 0.000 deg, hull 0.801 deg
+01:44:46.782 CAMT CAP 1794966286782 ③ 换成车后一排树（树干 + 树叶）：镜头拉到树前，不钻进树叶
+01:44:46.811 CAMT PHASE 2 frames 242 chaseActive 242 | camera roll mean 0.00 max 0.00 deg | hull roll mean 1.08 max 2.01 deg | camera y std 0.070 m, hull centre y std 0.076 m | pivot distance 7.13..11.60 (rule 11.60) | frames behind the wall 0 | frames with the camera in a block 0 | camera-to-player 9.76 | pitch std camera 0.000 deg, hull 0.826 deg
+01:44:57.758 CAMT END wall
+01:44:57.779 CAMT PHASE 8 frames 251 chaseActive 251 | camera roll mean 0.00 max 0.00 deg | hull roll mean 1.04 max 1.96 deg | camera y std 0.041 m, hull centre y std 0.074 m | pivot distance 5.75..7.83 (rule 11.60) | frames behind the wall 0 | frames with the camera in a block 0 | camera-to-player 7.70 | pitch std camera 0.000 deg, hull 0.818 deg

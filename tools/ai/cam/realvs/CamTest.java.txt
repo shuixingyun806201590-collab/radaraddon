@@ -40,6 +40,8 @@ public final class CamTest {
     public static volatile long t;
     public static volatile long shipId = -1;
     public static volatile String shot;
+    /** Video modes, first person road shake: 0 none, 1 the formula before CAM-1, 2 CAM-1's (CamShakeDemo). */
+    public static volatile int shakeMode;
     static long t0 = -1;
     static BlockPos o;
     static CamRockInducer rock;
@@ -72,7 +74,15 @@ public final class CamTest {
         return VsPhysics.loadedShipById(level, shipId);
     }
 
+    static String mode() {
+        return System.getProperty("cam.test");
+    }
+
     static void step(ServerLevel level, ServerPlayer player) {
+        if (!"rock".equals(mode())) {
+            video(level, player);
+            return;
+        }
         if (t == 20) {
             level.setDayTime(5000);
             level.setWeatherParameters(6000, 0, false, false);
@@ -143,6 +153,155 @@ public final class CamTest {
             stopped = true;
             level.getServer().halt(false);
         }
+    }
+
+    // ------------------------------------------------------------------ CAM-1 videos (user 11-18): shake / size / wall / exit
+    static long bigId = -1;
+    static CamRockInducer bigRock;
+
+    /** A hull lx (x) by lz (z) with side walls, an optional box on top, a driver seat in the middle and a stand-in wheel. */
+    static long hull(ServerLevel level, BlockPos at, int lx, int lz, int topH, CamRockInducer ind) {
+        BlockPos keep = o;
+        o = at;
+        DenseBlockPosSet set = new DenseBlockPosSet();
+        BlockState plank = Blocks.SPRUCE_PLANKS.defaultBlockState(), side = Blocks.DARK_OAK_PLANKS.defaultBlockState();
+        for (int i = 0; i < lx; i++) for (int k = 0; k < lz; k++) {
+            put(level, set, i, 0, k, plank);
+            if (i == 0 || i == lx - 1) put(level, set, i, 1, k, side);
+        }
+        int cx = lx / 2, cz = lz / 2;
+        if (topH > 0)
+            for (int i = cx - 2; i <= cx + 2; i++) for (int k = cz - 3 - lz / 6; k <= cz - 3 + lz / 6; k++) for (int y = 2; y < 2 + topH; y++)
+                put(level, set, i, y, k, Blocks.GREEN_CONCRETE.defaultBlockState());
+        put(level, set, cx, 1, cz + 2, CrewContent.SEAT_DRIVER.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.SOUTH));
+        put(level, set, cx, 1, 0, CamTestWheel.BLOCK.defaultBlockState());                 // behind the seat, out of the driver's view
+        ServerShip s = ShipAssemblyKt.createNewShipWithBlocks(o.offset(cx, 0, cz), set, level);
+        ind.holdY = o.getY() + 0.5;
+        s.saveAttachment(CamRockInducer.class, ind);
+        o = keep;
+        return s.getId();
+    }
+
+    static BlockPos seatOf(ServerLevel level, long id) {
+        AABB lb = VsPhysics.localBounds(VsPhysics.loadedShipById(level, id));
+        for (BlockPos p : BlockPos.betweenClosed((int) lb.minX, (int) lb.minY, (int) lb.minZ, (int) lb.maxX, (int) lb.maxY, (int) lb.maxZ))
+            if (level.getBlockState(p).getBlock() == CrewContent.SEAT_DRIVER) return p.immutable();
+        return null;
+    }
+
+    static double rule(ServerLevel level, long id) {
+        AABB lb = VsPhysics.localBounds(VsPhysics.loadedShipById(level, id));
+        return com.yourname.radaraddon.client.vehcam.VehicleCamRules.distance(lb.getXsize(), lb.getYsize(), lb.getZsize());
+    }
+
+    static AABB trees;
+
+    static void video(ServerLevel level, ServerPlayer player) {
+        String m = mode();
+        if (t == 20) {
+            level.setDayTime(5000);
+            level.setWeatherParameters(6000, 0, false, false);
+            int x = (int) Math.floor(player.getX()) + 4, z = (int) Math.floor(player.getZ()) + 4;
+            o = new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) + 2, z);
+            rock = new CamRockInducer();
+            shipId = hull(level, o, 5, 9, 0, rock);
+            if (m.equals("size")) {
+                bigRock = new CamRockInducer();
+                bigId = hull(level, o.offset(14, 0, -6), 11, 23, 3, bigRock);
+            }
+            say("mode " + m + ": built hull(s) at " + o.toShortString() + ", ship " + shipId + (bigId > 0 ? ", big ship " + bigId : ""));
+        }
+        if (t == 40) {
+            CrewSeats.playerUse(level, seatOf(level, shipId), player);
+            say("seated, riding " + (player.getVehicle() == null ? "none" : player.getVehicle().getType().toShortString()));
+        }
+        switch (m) {
+            case "shake" -> {
+                if (t == 60) {
+                    phase = 3;
+                    shakeMode = 1;
+                    cap("① 旧版（CAM-1 前公式）第一人称越野：路面抖动最大 1.2°、7.5 Hz，车身同样在晃（横滚 ±4°、俯仰 ±2°）");
+                }
+                if (t == 360) {
+                    phase = 6;
+                    shakeMode = 2;
+                    cap("② 新版（CAM-1）同一路面：路面抖动 ≤ 0.25°、2.6 Hz，换档 / 中弹减半；车身晃动照 VS 原样");
+                }
+                if (t == 660) end();
+            }
+            case "size" -> {
+                if (t == 60) {
+                    phase = 1;
+                    cap(String.format(Locale.ROOT, "① 战雷式第三人称，小车 5×2×9：镜头距车 %.1f 格（0.9×长 + 0.5×高 + 2.5）", rule(level, shipId)));
+                }
+                if (t == 320) {
+                    player.stopRiding();
+                    CrewSeats.playerUse(level, seatOf(level, bigId), player);
+                    shipId = bigId;
+                    phase = 7;
+                    cap(String.format(Locale.ROOT, "② 换坐大车 11×5×23：镜头自动拉远到 %.1f 格", rule(level, bigId)));
+                }
+                if (t == 580) end();
+            }
+            case "wall" -> {
+                if (t == 60) {
+                    phase = 4;
+                    cap("① 第三人称跟车（边开边晃）");
+                }
+                if (t == 140) {
+                    rock.speed = 0;
+                    AABB b = VsPhysics.worldBounds(ship(level));
+                    int z = (int) Math.floor(b.minZ) - 3;
+                    for (int x = (int) Math.floor(b.minX) - 8; x <= (int) Math.ceil(b.maxX) + 8; x++)
+                        for (int y = o.getY() - 3; y <= o.getY() + 12; y++) level.setBlock(new BlockPos(x, y, z), Blocks.STONE.defaultBlockState(), 2);
+                    wall = new AABB(b.minX - 8, o.getY() - 3, z, b.maxX + 8, o.getY() + 12, z + 1);
+                    phase = 2;
+                    cap("② 停车，车后 3 格立石墙：镜头拉到墙前，不穿墙");
+                }
+                if (t == 340) {
+                    for (int x = (int) wall.minX; x <= (int) wall.maxX; x++)
+                        for (int y = (int) wall.minY; y <= (int) wall.maxY; y++) level.setBlock(new BlockPos(x, y, (int) wall.minZ), Blocks.AIR.defaultBlockState(), 2);
+                    AABB b = VsPhysics.worldBounds(ship(level));
+                    int z = (int) Math.floor(b.minZ) - 4, g = level.getHeight(Heightmap.Types.MOTION_BLOCKING, (int) b.getCenter().x, z);
+                    for (int x = (int) Math.floor(b.minX) - 9; x <= (int) Math.ceil(b.maxX) + 9; x += 3) {
+                        for (int y = 0; y < 7; y++) level.setBlock(new BlockPos(x, g + y, z), Blocks.OAK_LOG.defaultBlockState(), 2);
+                        for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) for (int y = 4; y <= 8; y++)
+                            if ((dx != 0 || dz != 0 || y > 6) && Math.abs(dx) + Math.abs(dz) + Math.max(0, y - 7) <= 3)
+                                level.setBlock(new BlockPos(x + dx, g + y, z + dz), Blocks.OAK_LEAVES.defaultBlockState().setValue(BlockStateProperties.PERSISTENT, true), 2);
+                    }
+                    trees = new AABB(b.minX - 11, g, z - 2, b.maxX + 11, g + 9, z + 3);
+                    phase = 8;
+                    cap("③ 换成车后一排树（树干 + 树叶）：镜头拉到树前，不钻进树叶");
+                }
+                if (t == 560) end();
+            }
+            case "exit" -> {
+                if (t == 60) {
+                    phase = 4;
+                    cap("① 战雷式第三人称跟车");
+                }
+                if (t == 240) {
+                    rock.speed = 0;
+                }
+                if (t == 260) {
+                    player.stopRiding();
+                    phase = 5;
+                    cap("② 起身下车：镜头交还给玩家（原版第三人称跟着玩家）");
+                }
+                if (t == 400) {
+                    phase = 9;
+                    cap("③ 切回第一人称：玩家自己的视角");
+                }
+                if (t == 480) end();
+            }
+            default -> end();
+        }
+    }
+
+    static void end() {
+        say("END " + mode());
+        stopped = true;
+        net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer().halt(false);
     }
 
     static void put(ServerLevel level, DenseBlockPosSet set, int x, int y, int z, BlockState s) {

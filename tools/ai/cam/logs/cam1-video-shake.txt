@@ -1,0 +1,8 @@
+# CAM-1 video run -Dcam.test=shake (11-18): driver lines (CAMT) only
+01:42:17.322 CAMT mode shake: built hull(s) at 7, -58, -1, ship 3
+01:42:18.030 CAMT seated, riding crew_seat
+01:42:18.779 CAMT CAP 1794966138778 ① 旧版（CAM-1 前公式）第一人称越野：路面抖动最大 1.2°、7.5 Hz，车身同样在晃（横滚 ±4°、俯仰 ±2°）
+01:42:33.726 CAMT CAP 1794966153726 ② 新版（CAM-1）同一路面：路面抖动 ≤ 0.25°、2.6 Hz，换档 / 中弹减半；车身晃动照 VS 原样
+01:42:33.739 CAMT PHASE 3 frames 318 chaseActive 0 | camera roll mean 1.05 max 1.97 deg | hull roll mean 1.05 max 1.97 deg | camera y std 0.078 m, hull centre y std 0.071 m | pivot distance NaN..-1.00 (rule NaN) | frames behind the wall 0 | frames with the camera in a block 0 | camera-to-player 0.00 | pitch std camera 0.831 deg, hull 0.831 deg
+01:42:48.743 CAMT END shake
+01:42:48.758 CAMT PHASE 6 frames 387 chaseActive 0 | camera roll mean 1.04 max 1.98 deg | hull roll mean 1.04 max 1.98 deg | camera y std 0.079 m, hull centre y std 0.074 m | pivot distance NaN..-1.00 (rule NaN) | frames behind the wall 0 | frames with the camera in a block 0 | camera-to-player 0.00 | pitch std camera 0.826 deg, hull 0.826 deg
