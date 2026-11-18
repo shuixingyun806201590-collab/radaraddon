@@ -872,7 +872,8 @@ def source_contract():
 
 
 # CREW-P3S card 4.1 / review N2: the gun scope classes crew/client may use (the real packages: CannonScopeOptics is in client/)
-SCOPE_ALLOWED_CLIENT = {"cannon.CannonScopeAttachments", "cannon.CannonScopeBallistics", "client.CannonScopeOptics"}
+# SCOPE-M1 (card 3.7 #9c): + cannon.ModernScopeEye, the modern scope's eyepiece geometry (read-only, no occupancy)
+SCOPE_ALLOWED_CLIENT = {"cannon.CannonScopeAttachments", "cannon.CannonScopeBallistics", "client.CannonScopeOptics", "cannon.ModernScopeEye"}
 
 
 def code_only(txt):

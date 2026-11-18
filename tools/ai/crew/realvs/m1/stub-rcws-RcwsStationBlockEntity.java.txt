@@ -1,0 +1,5 @@
+package com.yourname.radaraddon.rcws;
+/** scope-m1 bench stand-in: no weapon stations on the bench (instanceof only). */
+public abstract class RcwsStationBlockEntity extends net.minecraft.world.level.block.entity.BlockEntity {
+    protected RcwsStationBlockEntity(net.minecraft.world.level.block.entity.BlockEntityType<?> t, net.minecraft.core.BlockPos p, net.minecraft.world.level.block.state.BlockState s) { super(t, p, s); }
+}

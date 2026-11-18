@@ -39,6 +39,9 @@ public final class CrewGunOpticsPacket {
         b.writeFloat(o.gravity());
         b.writeFloat(o.drag());
         b.writeBoolean(o.quadratic());
+        b.writeByte(o.kind());                                   // SCOPE-M1, protocol 4
+        b.writeByte(o.camSide());
+        b.writeByte(o.camFwd());
     }
 
     public static CrewGunOpticsPacket decode(FriendlyByteBuf b) {
@@ -52,8 +55,9 @@ public final class CrewGunOpticsPacket {
         float pMin = b.readFloat(), pMax = b.readFloat();
         float charge = b.readFloat(), gravity = b.readFloat(), drag = b.readFloat();
         boolean quadratic = b.readBoolean();
+        int kind = b.readByte(), camSide = b.readByte(), camFwd = b.readByte();
         return new CrewGunOpticsPacket(ship, new CrewGunOptics(present, reticle, magMax, magDefault, zero, poce, side, pMin, pMax,
-                charge, gravity, drag, quadratic));
+                charge, gravity, drag, quadratic, kind, camSide, camFwd));
     }
 
     public static void handle(CrewGunOpticsPacket p, Supplier<NetworkEvent.Context> ctx) {

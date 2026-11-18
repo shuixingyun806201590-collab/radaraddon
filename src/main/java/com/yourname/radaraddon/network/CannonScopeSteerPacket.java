@@ -38,6 +38,7 @@ public class CannonScopeSteerPacket {
             ServerPlayer sp = ctx.get().getSender();
             if (sp == null || !(sp.level() instanceof ServerLevel sl)) return;
             if (pkt.mountPos == null) return;
+            if (!com.yourname.radaraddon.cannon.ScopeAloneGuard.allow(sp, sl, pkt.mountPos, com.yourname.radaraddon.cannon.ScopeAloneRules.STEER)) return;   // SCOPE-M1 3.1.2
             CannonScopeGps.noteSight(sp.getUUID(), pkt.mountPos, pkt.targetYaw, pkt.targetPitch);
             ScopeTaovBridge.applySteer(sp, sl, pkt.mountPos, pkt.targetYaw,
                     CannonScopeGps.gunPitch(sp.getUUID(), pkt.targetPitch));
