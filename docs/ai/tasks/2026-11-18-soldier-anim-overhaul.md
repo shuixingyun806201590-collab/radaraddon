@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。第 4 段方案已定，照着做；第 5 段验收不许删改。本卡只做第一阶段：参考表、方案定稿、最小样片。用户认可样片后，另写第二阶段的卡。
 
-- 状态：r4。r1 有条件通过（M1–M10），r2 核对改 N1–N8，r3 核对改 R1–R8，都已改入，待审卡者核对 R1–R5 和第 5 段的相应改动。用户 11-18 已定方案 a
+- 状态：r5（核对 r4 的 S1–S4 和低项已改）。原 r4：r1 有条件通过（M1–M10），r2 核对改 N1–N8，r3 核对改 R1–R8，都已改入，待审卡者核对 R1–R5 和第 5 段的相应改动。用户 11-18 已定方案 a
 - 来源：用户 11-18 看完 4D2a 录像后的原话（整合会话转达）："感觉很蠢 动作很僵硬 还需要你参考地狱尖兵这个电影来大改士兵的动作"。
   - 参考片写作"《Солнцепёк》制作方的俄乌战争片（用户称《地狱尖兵》）"。用户截图的片头字幕是"ОТ СОЗДАТЕЛЕЙ ФИЛЬМА «СОЛНЦЕПЕК»"；公开检索找不到能把具体片名对上的资料，所以不写片名。
 - 优先级：排在手榴弹/烟雾弹和 4B1 后续项之前（整合会话 11-18）。行为上的"蠢"另见 [SOLDIER-BEH](2026-11-18-soldier-beh-dumb-review.md)。
@@ -13,7 +13,7 @@
   - 能跑 Python 3 加 PIL，跑新写的 `tools/ai/build_soldier_rig.py`。美术源头不是手改 `.bbmodel`：art 分支的 `art/soldier_20261106/build.py` 是用代码生成模型、再写出 bbmodel 和 SamModels，而且依赖 scipy，容器里没有。所以本卡照 `tools/ai/build_soldier_rpg.py` 的先例，从现有 `soldier_rifle_*.json` 派生新骨架。
 - 审查：Claude Opus 5.5 子会话，审卡最高强度、代码审查高强度。
   - 审卡 r1 提的疑问：按 roster，"新系统架构"属于 Fable 档。是否升档由整合会话决定；本卡沿用 4A-S 的先例。
-- 基线：开工时 `feat/soldier-3` 上本卡审卡通过的那个提交（含已过代码审查 r2 的 4B1，4B1 已在整合会话本地合线），在结果段写死提交号 ｜ 分支名：`feat/soldier-anim`，从该提交新开。4B1 合线后，本分支变基到整合线。
+- 基线：`feat/soldier-3@cd073b4e9`（含已过代码审查 r2 的 4B1；本卡以后有改动，随审卡结论更新）｜ 分支名：`feat/soldier-anim`，从该提交新开。4B1 合线后，本分支变基到整合线。
 - 部署：**不合线、不部署。** 样片代码默认关闭，只有 `-Dradaraddon.soldier.animSample=true` 时才走新画法；用户认可之前，现有士兵的画法逐字不变。
 - 相关技术卡：
   - [TK-017](../../../工作经验/tech/TK-017-real-game-test-in-container.md)：容器实跑与录像；
@@ -25,7 +25,7 @@
   - `campaign/soldier/` 下新增纯 Java 类：`SoldierRig`（按骨骼分组掩码合并两层的每节点 9 个数，再加扭转和后坐）、`SoldierGait`（有符号的步态相位、按骨盆系速度选片段）、`SoldierIk`（两骨 IK）。采样（读轨道，依赖 gson）由 SamModels 的新方法输出数组，纯类不碰 gson；
   - `SoldierPose`、`SoldierBlend`：只加东西，不改现有方法；
   - `fleet/client/SamModels.java`、`SamNode.java`：只加士兵专用的新方法，舰队用到的方法逐字不变；
-  - 美术：新写 `tools/ai/build_soldier_rig.py`。它读现有 `soldier_rifle_{hold,walk,aim,reload}.json`，拆腿、加 pelvis 和 spine、把 weapon 改挂到 torso 下，写出 `src/main/resources/assets/radaraddon/sam_models/soldier_rifle_rig_*.json`（只做步枪兵一种，另起新文件名，不覆盖现有文件；新片段的占位关键帧也由它生成；带 `--check` 模式）。`art/soldier_20261106/` 不动（它只在 art 分支上）；
+  - 美术：新写 `tools/ai/build_soldier_rig.py`。它读现有 `soldier_rifle_{hold,walk,aim,reload}.json`，拆腿、加 pelvis 和 spine、把 weapon 改挂到 torso 下，写出 `src/main/resources/assets/radaraddon/sam_models/soldier_rifle_rigs_*.json`（只做步枪兵一种，另起新文件名，不覆盖现有文件；新片段的占位关键帧也由它生成；带 `--check` 模式）。文件名用 `_rigs_`，不用 4F 一期的 `_rig_`：样片期间两边各管各的文件，GPT 交付 `soldier_<kind>_rig_*` 不会覆盖样片，`--check` 也不受影响。用户认可样片后，第二阶段再统一到 4F 的 `_rig_` 文件。`art/soldier_20261106/` 不动（它只在 art 分支上）；
   - `tools/ai/test_soldier_rules.py`、`tools/ai/soldier-tests/`；
   - `tools/ai/soldier/realgame/`：样片场景、逐帧日志字段、`frames.py` 正向运动学。
 - 不许碰：
@@ -110,7 +110,7 @@
 **定稿**：样片用 a。理由：枪的网格、LOD、4A-S 的混合和指标都能保留；新逻辑是纯 Java，可以离线测试；台架不加依赖。
 - 如果用户坚持要 GeckoLib，就改用 c，并写死这些缓解办法：枪用 SamModels 挂在手部骨骼上；LOD 自己做；控制器按骨骼集合分开；用 `GeoReplacedEntityRenderer`；禁止 `triggerAnim`；台架补 jar。这时另写一张卡（用户 11-18 已选 a，不走这条路）。
 
-### 4.2 新骨骼（步枪兵，样片专用文件 `soldier_rifle_rig_*`；保留旧名字，减少 4F 返工）
+### 4.2 新骨骼（步枪兵，样片专用文件 `soldier_rifle_rigs_*`；保留旧名字，减少 4F 返工）
 ```
 root
   pelvis                 枢轴 (0, 0.75, 0)            新增：骨盆朝向 = 腿的朝向
@@ -124,7 +124,7 @@ root
 - 腿的方块按膝盖高度拆成两段，由 `build_soldier_rig.py` 完成。
 - **weapon 换父节点要做坐标换算**：SamNode 的枢轴是模型空间的绝对坐标，子节点继承父节点的矩阵；torso 静止时自带 40° 偏航（`r=[0,40,0]`），片段里也有关键帧。所以脚本要把 weapon 的静止旋转和每一帧的关键帧都换算到 torso 的局部坐标系：先算世界矩阵，再左乘 torso 世界矩阵的逆，按 SamNode 的 Z→Y→X 顺序分解成欧拉角。这样在旧片段的每个采样时刻，weapon 的世界变换和旧文件一致，误差 ≤ 1e-3（验收 2）。
 
-### 4.3 动作片段（样片只做这几段，都放进 `soldier_rifle_rig_*`）
+### 4.3 动作片段（样片只做这几段，都放进 `soldier_rifle_rigs_*`）
 | 片段 | 用途 | 驱动方式 |
 |---|---|---|
 | `stand` | 下身：站立（HOLD、静止瞄准、静止换弹、WALK 停后 6 tick） | 静止 |
@@ -140,8 +140,8 @@ root
 - `SoldierRig.evaluate(lower, lowerT, upper, upperT, pelvisYaw, aimYaw, aimPitch, kick, out float[nodes*9])`：
   - 下身组（pelvis、腿、小腿）从 lower 片段采样；
   - 上身组（spine 及以下）从 upper 片段采样；
-  - **骨盆的目标朝向**（R1）：上身层是 aim 或 reload，并且有瞄准方向时，取瞄准方向；其他时候取实体身体朝向。骨盆以 `approachYaw`（30°/tick）逼近目标朝向。spine 补上 `aimYaw − pelvisYaw` 的扭转，上限 ±60°（`TWIST_MAX`），只用来吸收骨盆还没转到位的差值；
-  - **下身片段不要求骨盆朝向速度方向**：每帧把位移换算到骨盆坐标系（前向 f、侧向 s）。前进类和横移类按位移方向和骨盆前向的夹角 θ 选择，**带滞回**：当前是前进类时，θ > 55° 才切到横移类；当前是横移类时，θ < 35° 才切回前进类。前进类相位增量取 f（有符号，倒走为负）；横移类按 s 的符号选 `strafe_r` / `strafe_l`，相位增量取 |s|。两类片段共用一个相位，各片段的左脚触地都在相位 0、右脚触地都在相位 0.5，切换时脚步不乱。PEEK 时骨盆朝瞄准方向，位移在骨盆系里几乎全是侧向，所以选横移片段，腿横着迈步，不会侧滑（R1）；
+  - **骨盆的目标朝向**（R1）：上身层是 aim 或 reload 时，取瞄准方向（yHeadRot）；其他时候取实体身体朝向。骨盆以 `approachYaw`（30°/tick）逼近目标朝向。spine 补上 `aimYaw − pelvisYaw` 的扭转，上限 ±60°（`TWIST_MAX`），只用来吸收骨盆还没转到位的差值；
+  - **下身片段不要求骨盆朝向速度方向**：每帧把位移换算到骨盆坐标系（前向 f、侧向 s）。前进类和横移类按 θ = atan2(|s|, |f|)（取值 0–90°，前进和后退都算前进类）选择，**带滞回**：当前是前进类时，θ > 55° 才切到横移类；当前是横移类时，θ < 35° 才切回前进类。前进类相位增量取 f（有符号，倒走为负）；横移类按 s 的符号选 `strafe_r` / `strafe_l`，相位增量取 |s|。两类片段共用一个相位，各片段的左脚触地都在相位 0、右脚触地都在相位 0.5，切换时脚步不乱。PEEK 时骨盆朝瞄准方向，位移在骨盆系里几乎全是侧向，所以选横移片段，腿横着迈步，不会侧滑（R1）；
   - 后坐作用在 spine 和 torso，用 4A-S 的 `kick` 曲线，不再整个模型后仰。
 - `SoldierIk.twoBone(hip, knee, ankleTarget)`：两骨 IK。样片里只用于蹲姿时让脚保持着地，跑步循环不用 IK。
 - `SoldierGait.step(phase, dx, dz, pelvisYaw)` 返回 {新相位, 片段 id}：把位移换算到骨盆系，按上面的规则选片段；相位按**有符号**分量除以步幅累加（不是累计距离），静止时冻结，倒走时减小。
@@ -172,7 +172,7 @@ root
 - 台架新场景 `SCENE=anim`：驱动脚本让一个步枪兵按固定路线和固定姿态序列走完第 1 段那串动作，新旧两版输入完全相同：
   - 关掉这个兵的 `SoldierBrainGoal`：台架用反射把它从 goalSelector 移除；
   - 驱动直接设导航目标和 `setSoldierPose`；
-  - 朝向（R2）：同一 tick 里，`face()` 写进去的 yRot 会被后面运行的 MoveControl 覆盖。所以驱动在**实体自己的 tick 之后**再设 yHeadRot 和 xRot（服务端 tick 的 END 阶段），PEEK 段用 MoveControl 的 `strafe` 让身体保持对着目标。这和生产环境的 PEEK（导航横移加 `face()`）不同，结果段要写明。
+  - 朝向（R2）：同一 tick 里，`face()` 写进去的 yRot 会被后面运行的 MoveControl 覆盖。所以驱动在**实体自己的 tick 之后**再设 yHeadRot 和 xRot（服务端 tick 的 END 阶段），PEEK 段用 MoveControl 的 `strafe` 让身体保持对着目标：进入 PEEK 段先调 `getNavigation().stop()`（导航有路径时每 tick 都会把 strafe 覆盖掉），横移距离用 strafe 速度和持续 tick 数控制，PEEK 段结束后再恢复导航。这和生产环境的 PEEK（导航横移加 `face()`）不同，结果段要写明。
 - 两份录像用同一个场景跑两遍，差别只在 `-Dradaraddon.soldier.animSample` 开或关。
 - 上身瞄准方向用 `yHeadRot` 和 `xRot`。
   - 脚本场景里，这只能证明驱动脚本本身是对的。
@@ -182,7 +182,7 @@ root
 
 ## 5 验收（第一阶段，不许删改）
 1. **参考表**：第 2 段每一条有出处（写到章节或页），或写明"推断"。收到用户素材后，补"对应镜头"一列。
-2. **骨架与资源**：`soldier_rifle_rig_*.json` 由 `tools/ai/build_soldier_rig.py` 从现有文件派生，`--check` 能复现。骨骼名、层级、枢轴与 4.2 一致。离线测试读入这些文件，校验节点树、枢轴和腿段高度；还要按正向运动学算 weapon 的世界变换，和旧文件比：在旧片段的关键帧时刻误差 ≤ 1e-3，在相邻关键帧的中点误差 ≤ 1e-2（查插值偏差）。分解出来的欧拉角要解卷绕：相邻关键帧之间差值小于 180°，因为 SamTrack 是对欧拉角做线性插值的。脚本还要写出 `soldier_rifle_rig_*.png`：复制现有步枪贴图，现有 4 张的 md5 相同。
+2. **骨架与资源**：`soldier_rifle_rigs_*.json` 由 `tools/ai/build_soldier_rig.py` 从现有文件派生，`--check` 能复现。骨骼名、层级、枢轴与 4.2 一致。离线测试读入这些文件，校验节点树、枢轴和腿段高度；还要按正向运动学算 weapon 的世界变换，和旧文件比：在旧片段的关键帧时刻误差 ≤ 1e-3，在相邻关键帧的中点误差 ≤ 1e-2（查插值偏差）。误差用 4×4 世界矩阵元素的最大差（位置以格计）。分解出来的欧拉角要解卷绕：相邻关键帧之间差值小于 180°，因为 SamTrack 是对欧拉角做线性插值的。脚本还要写出 `soldier_rifle_rigs_*.png`：复制现有步枪贴图，现有 4 张的 md5 相同。
 3. **纯类测试**（`SoldierChecks` 新增 `anim` 段）：
    - `SoldierRig`：两组骨骼各自只从自己的片段采样；扭转在 ±60° 截住；超出部分转给骨盆；`kick` 只作用在 spine 和 torso。
    - `SoldierIk`：目标点可达时脚落在目标点，误差 ≤ 0.01 格；不可达时腿伸直、指向目标；膝盖朝前。
@@ -277,3 +277,10 @@ root
     - R7 基线；
     - R8 方阵距离改为 10 格，并实测核对 LOD 档。
   - r4 已改入。
+- **核对 r4（同一子会话）：仍需改，S1–S4 四处小改**：
+  - S1：θ 折叠到 0–90°，倒走不会再被选成横移片段；
+  - S2：PEEK 段用 strafe 时先停掉导航；
+  - S3：基线写死；
+  - S4：样片文件改名为 `_rigs_`，和 4F 的 `_rig_` 分开。
+  - 低项也改了：误差单位、骨盆朝向的条件。
+  - r5 已改入。
