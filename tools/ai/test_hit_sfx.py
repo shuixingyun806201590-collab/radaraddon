@@ -141,7 +141,15 @@ public class HitSfxChecks {
     ok(!s.allow("ow", 6, HitSfxKind.SURFACE, 0.9, 20) && s.allow("ow", 6, HitSfxKind.SURFACE, 1.1, 20), "1g speed 0.9 dropped, 1.1 reported");
     ok(s.allow("ow", 9, HitSfxKind.SURFACE, 8, 11), "1g another round unaffected");
     ok(s.allow("nether", 5, HitSfxKind.SURFACE, 8, 15), "1g key has the dimension");
-    ok(s.allow("ow", 5, HitSfxKind.RICOCHET, 8, 15), "1g non-surface never gated");
+    ok(s.allow("ow", 5, HitSfxKind.RICOCHET, 8, 15), "1g non-surface not gated by the quiet window");
+    // r7 (user 11-18): one per round per tick; after a main hit only the first landing; surface-first rounds: hit + first landing
+    HitSfxShotGate q = new HitSfxShotGate();
+    ok(q.allow("ow", 1, HitSfxKind.PENETRATE, 8, 100) && !q.allow("ow", 1, HitSfxKind.PENETRATE, 8, 100) && !q.allow("ow", 1, HitSfxKind.NONPEN, 8, 100), "r7 one per round per tick");
+    ok(q.allow("ow", 1, HitSfxKind.SURFACE, 6, 110), "r7 first landing after penetration kept");
+    ok(!q.allow("ow", 1, HitSfxKind.SURFACE, 6, 120) && !q.allow("ow", 1, HitSfxKind.SURFACE, 6, 130), "r7 later skips silent");
+    ok(q.allow("ow", 1, HitSfxKind.RICOCHET, 6, 140) && q.allow("ow", 1, HitSfxKind.SURFACE, 6, 150) && !q.allow("ow", 1, HitSfxKind.SURFACE, 6, 160), "r7 new main hit gets its own first landing");
+    ok(q.allow("ow", 2, HitSfxKind.SURFACE, 6, 100) && q.allow("ow", 2, HitSfxKind.SURFACE, 6, 110) && !q.allow("ow", 2, HitSfxKind.SURFACE, 6, 120), "r7 dirt wall + first landing, then silent");
+    ok(q.allow("ow", 3, HitSfxKind.FLYBY_SUPER, 6, 100) && q.allow("ow", 3, HitSfxKind.PENETRATE, 6, 101), "r7 flyby is not a main hit and does not block one");
     s.prune(1000); ok(s.size() == 0, "1g prune");
     s.allow("ow", 1, HitSfxKind.NONPEN, 5, 1); s.allow("nether", 1, HitSfxKind.NONPEN, 5, 1); s.clearDimension("ow"); ok(s.size() == 1, "1g clear dimension");
     // L7 call tag
@@ -183,6 +191,9 @@ MUTATIONS = [
     ("client-gate-cap-17", "HitSfxClientGate.java", "MAX_PLAY_PER_TICK = 16;", "MAX_PLAY_PER_TICK = 17;"),
     ("client-gate-counts-receive-tick", "HitSfxClientGate.java", "int n = playedAt.getOrDefault(playTick, 0);", "int n = 0;"),
     ("shot-gate-no-speed", "HitSfxShotGate.java", "if (speedBlocksPerTick < MIN_SURFACE_SPEED) return false;", ""),
+    ("shot-gate-many-per-tick", "HitSfxShotGate.java", "if (r != null && r[0] == tick) return false;", ""),
+    ("shot-gate-every-landing", "HitSfxShotGate.java", "if (r[3] == 1 ? r[2] >= SURFACE_AFTER_MAIN : r[1] >= SURFACE_MAX) return false;", ""),
+    ("shot-gate-no-new-landing-after-main", "HitSfxShotGate.java", "\t\t\tr[2] = 0;", ""),
     ("shot-gate-key-no-dimension", "HitSfxShotGate.java", 'return dimension + "#" + entityId;', 'return "#" + entityId;'),
     ("autocannon-never-pen", "HitSfxRules.java", "if (kineticRound && cbc == HitSfxOutcome.STOP && blockWasSolid && blockNowAir) return HitSfxOutcome.PENETRATE;", ""),
     ("fuzed-autocannon-counts-as-pen", "HitSfxRules.java", "if (kineticRound && cbc == HitSfxOutcome.STOP", "if (cbc == HitSfxOutcome.STOP"),

@@ -1,0 +1,6 @@
+server reports by kind: {'PENETRATE': 9, 'SURFACE(EARTH)': 70, 'RICOCHET': 1, 'SURFACE(CONCRETE)': 3, 'SURFACE(WATER)': 3, 'NONPEN': 16, 'SURFACE(WOOD)': 10}
+gated by shot gate: 187 | muted CBC hit sounds (client): 101 | fallbacks: {}
+server: ticks with events 67 max merged events/tick 3 max entries sent/tick 3
+client: plays 52 kinds 14 max started/tick (2, 48)
+CBC/vanilla sounds heard: {'createbigcannons:autocannon_round_flyby': 1, 'createbigcannons:shell_flying': 5, 'minecraft:block.grass.break': 26, 'minecraft:block.gravel.break': 1, 'minecraft:block.metal.break': 4, 'minecraft:block.stone.break': 2, 'minecraft:entity.slime.jump': 9, 'minecraft:entity.slime.squish': 10}
+ours heard: 52 ['flyby_large_super_mid', 'flyby_medium_super_near', 'hit_nonpen_medium_mid', 'hit_penetrate_large_near', 'hit_penetrate_medium_mid', 'hit_ricochet_large_near', 'hit_surface_large_concrete_mid', 'hit_surface_large_concrete_near', 'hit_surface_large_earth_mid', 'hit_surface_large_earth_near', 'hit_surface_large_water_near', 'hit_surface_medium_earth_far', 'hit_surface_medium_earth_mid', 'hit_surface_small_wood_far']
