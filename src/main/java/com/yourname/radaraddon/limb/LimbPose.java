@@ -57,6 +57,33 @@ public final class LimbPose {
 	 * A standing leg's servo speed (deg/s): a jump's legs as fast as a sprint's, a pitch move's {@link #PITCH_SERVO} while its
 	 * joints are within {@link #SETTLED_GAP} of their targets ({@code gap}, the largest), else the stand's.
 	 */
+	/**
+	 * R3g: legs left too few to stand lie the body down by their heights (LimbWalk#legLost): every leg from where it stands
+	 * down to its fold (LimbAdapt#hMin) at this rate (blocks/s), all over the same time ({@link #lieTicks}), feet under the
+	 * hips; then the feet come off together and the joints go back to 0. Offline: left standing, a quadruped on three legs
+	 * tipped toward the lost corner and rolled onto its back (the legs kept their height and pushed it over); every joint
+	 * straight back to 0 instead, an arched leg first lifted the body, then left its feet in the air - it fell 50° onto the
+	 * lost corner (rolled over, trotting). Lying down by height at this average rate, easing out ({@link #lieHeight}): it
+	 * leant 6° standing, 9-11° trotting, 19° crawling (a leg up when the other went) and came down softly; at 2 15-19°;
+	 * at 4 the servos cannot follow and the belly lands harder.
+	 */
+	public static final double LIE_RATE = 3.0;
+
+	/** R3g: ticks a leg takes from height {@code from} down to {@code to} at {@link #LIE_RATE} (at least 1). */
+	public static double lieTicks(double from, double to) {
+		double t = (from - to) / LIE_RATE * 20.0;
+		return Double.isFinite(t) ? Math.max(1.0, t) : 1.0;
+	}
+
+	/**
+	 * R3g: the height {@code t} ticks into lying down from {@code from} to {@code to} over {@code ticks} (then {@code to}):
+	 * fast at first (the body tips toward a lost corner while it is high), at rest when it gets there (the feet then come off).
+	 */
+	public static double lieHeight(double from, double to, double ticks, double t) {
+		double s = ticks > 0.0 ? Math.max(0.0, Math.min(1.0, t / ticks)) : 1.0;
+		return from + (to - from) * (1.0 - (1.0 - s) * (1.0 - s));
+	}
+
 	public static double standServo(boolean jumping, boolean moving, double gap) {
 		return jumping ? LimbJoints.SERVO_SPRINT : moving && gap < SETTLED_GAP ? PITCH_SERVO : LimbGait.STAND_SPEED;
 	}

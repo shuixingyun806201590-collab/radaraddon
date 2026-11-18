@@ -74,6 +74,24 @@ public final class LimbWalk {
 				return "[limb] jumping: wait for the landing";
 			}
 		}
+		// R3g: legs that cannot hold the mass up (a quadruped down to three: it stood, tipped and rolled onto its back)
+		double margin = standMargin(legs);
+		if (!(margin >= LimbWalkPlan.TIP_MIN)) {
+			return String.format(Locale.ROOT, "[limb] %d legs: the mass %s - standing it would tip over (repair a leg, or put legs around it)",
+					legs.size(), massSays(margin));
+		}
+		LimbWalkPlan frame = beginStand(level, pos, legs);
+		String tip = frame != null && frame.error == LimbWalkPlan.UNSTABLE && Double.isFinite(frame.support) && frame.support < LimbWalkPlan.STAND_MIN
+				? String.format(Locale.ROOT, " - the mass is %.1f blocks %s the feet: it may tip", Math.abs(frame.support),
+						frame.support < 0 ? "outside" : "inside the edge of") : "";
+		return String.format(Locale.ROOT, "[limb] %d legs standing up (%.0f deg/s)%s", legs.size(), LimbGait.STAND_SPEED, tip);
+	}
+
+	/**
+	 * Every leg of {@code legs} begins standing (the stand's plan, framed as a walk toward where the base at {@code pos}
+	 * faces when they could walk; a pitch levelled); the ship wakes. Returns that walk's plan (null: no base at {@code pos}).
+	 */
+	private static LimbWalkPlan beginStand(ServerLevel level, BlockPos pos, List<LimbBaseBlockEntity> legs) {
 		LimbWalkPlan plan = plan(legs, LimbGait.STAND, 0.0, 0);
 		LimbWalkPlan frame = level.getBlockEntity(pos) instanceof LimbBaseBlockEntity from
 				? plan(legs, LimbGait.TROT, LimbWalkPlan.SPEED_MIN, from.facing().get2DDataValue()) : null;
@@ -93,10 +111,7 @@ public final class LimbWalk {
 			}
 		}
 		VsPhysics.wake(VsPhysics.shipAt(level, pos));
-		String tip = frame != null && frame.error == LimbWalkPlan.UNSTABLE && Double.isFinite(frame.support) && frame.support < LimbWalkPlan.STAND_MIN
-				? String.format(Locale.ROOT, " - the mass is %.1f blocks %s the feet: it may tip", Math.abs(frame.support),
-						frame.support < 0 ? "outside" : "inside the edge of") : "";
-		return String.format(Locale.ROOT, "[limb] %d legs standing up (%.0f deg/s)%s", legs.size(), LimbGait.STAND_SPEED, tip);
+		return frame;
 	}
 
 	/** R3d: the gait a plan chose, for the chat (trot / crawl, how the legs take turns). */
@@ -270,17 +285,74 @@ public final class LimbWalk {
 	}
 
 	/**
-	 * LIMB-4 calls this (server) after the leg whose base is at {@code pos} became unusable (LimbDamage#usable): the walk's
-	 * other legs stop and stand on what is left (re-planning the walk on the rest: LIMB-3 R3e). A leg left standing or lying
-	 * changes nothing.
+	 * LIMB-4 calls this (server) after the leg whose base is at {@code pos} became unusable (LimbDamage#usable). R3g: that
+	 * leg's stub stops where it is (LimbBaseBlockEntity#holdStub). The legs left stand on their own feet if those keep the
+	 * centre of mass {@link LimbWalkPlan#STAND_MIN} inside them (a walk stops; walking again re-plans on the rest); otherwise
+	 * they lie the body down by their heights (LimbBaseBlockEntity#lieDown, LimbPose#LIE_RATE; LIMB-4 scene X: a quadruped
+	 * left standing on three legs tipped toward the lost corner and rolled onto its back - the legs kept their height and
+	 * pushed it over; offline the same). None left: nothing to do.
 	 */
 	public static String legLost(ServerLevel level, BlockPos pos) {
+		if (level.getBlockEntity(pos) instanceof LimbBaseBlockEntity lost && !lost.legUsable()) {
+			lost.holdStub();
+		}
 		List<LimbBaseBlockEntity> legs = legs(level, pos);
+		if (legs.isEmpty()) {
+			return "[limb] no legs left";
+		}
+		double margin = standMargin(legs);
+		if (!(margin >= LimbWalkPlan.STAND_MIN)) {
+			// lie down: every leg standing from its height now to its fold over the same time (LimbPose#lieHeight), then feet off
+			int n = legs.size(), on = 0;
+			double[] from = new double[n], to = new double[n];
+			double ticks = 1.0;
+			for (int i = 0; i < n; i++) {
+				LimbBaseBlockEntity b = legs.get(i);
+				on += b.feet() ? 1 : 0;
+				from[i] = b.heightNow();
+				to[i] = LimbAdapt.hMin(b.leg());
+				ticks = Math.max(ticks, LimbPose.lieTicks(from[i], to[i]));
+			}
+			if (on == 0) {
+				return String.format(Locale.ROOT, "[limb] %d legs left, too few to stand (the mass %s): lying", n, massSays(margin));
+			}
+			beginStand(level, pos, legs);
+			long now = level.getGameTime();
+			for (int i = 0; i < n; i++) {
+				legs.get(i).lieDown(now, from[i], to[i], ticks);
+			}
+			return String.format(Locale.ROOT, "[limb] %d legs left, too few to stand (the mass %s): lying down in %.1f s", n, massSays(margin), ticks / 20.0);
+		}
 		boolean walking = false;
 		for (LimbBaseBlockEntity b : legs) {
 			walking |= b.walking();
 		}
 		return walking ? stop(level, legs.get(0).getBlockPos()) : "[limb] " + legs.size() + " legs left";
+	}
+
+	/** R3g: how far the mass is inside / outside the feet, in words ({@link LimbWalkPlan#standMargin}). */
+	private static String massSays(double margin) {
+		return !Double.isFinite(margin) ? "has no feet round it"
+				: String.format(Locale.ROOT, "is %.1f blocks %s the feet", Math.abs(margin), margin < 0 ? "outside" : "inside the edge of");
+	}
+
+	/** R3g: {@link LimbWalkPlan#standMargin} of these legs around the ship's centre of mass (unknown: the hips' centroid). */
+	static double standMargin(List<LimbBaseBlockEntity> legs) {
+		int n = legs.size();
+		int[] facing = new int[n];
+		double[][] hips = new double[n][];
+		LimbLeg[] geometry = new LimbLeg[n];
+		for (int i = 0; i < n; i++) {
+			LimbBaseBlockEntity b = legs.get(i);
+			LimbLeg leg = b.leg();
+			BlockPos p = b.getBlockPos();
+			facing[i] = b.facing().get2DDataValue();
+			hips[i] = new double[] {p.getX() + leg.hip[0], p.getY() + leg.hip[1], p.getZ() + leg.hip[2]};
+			geometry[i] = leg;
+		}
+		Vec3 com = n == 0 || !(legs.get(0).getLevel() instanceof ServerLevel sl) ? null
+				: VsPhysics.centerOfMassInShip(VsPhysics.shipAt(sl, legs.get(0).getBlockPos()));
+		return LimbWalkPlan.standMargin(facing, hips, geometry, com == null ? null : new double[] {com.x, com.z});
 	}
 
 	/** Every leg's joints back to 0; the feet come off when there (the body goes down on its belly). */

@@ -93,6 +93,12 @@ public final class LimbGait {
 	public static final int SETTLE_TICKS = 20;
 	/** Joint speeds (deg/s): standing / settling, walking (R3b: a sprint's servos faster, {@link #walkSpeed}). */
 	public static final double STAND_SPEED = 20.0, WALK_SPEED = LimbJoints.SPEED_MAX;
+	/**
+	 * R3g: joint speed (deg/s) back to 0 once a body lying down is down (LimbBaseBlockEntity#lieDown: the feet are off, nothing
+	 * pushes). Lying down by joints instead (every joint straight back to 0, the feet on) an arched leg first lifted the body,
+	 * then left its feet in the air: it fell onto the lost corner (LimbPose#LIE_RATE).
+	 */
+	public static final double LIE_SPEED = 2.0 * STAND_SPEED;
 
 	private LimbGait() {}
 
