@@ -11,7 +11,7 @@ PURE = ["SoldierKind", "SoldierPose", "SoldierGun", "SoldierShot", "SoldierConta
         "SoldierGround", "SoldierCover", "SoldierYield", "SoldierPathBudget", "SoldierSquads", "SoldierRoster",
         "SoldierReach", "SoldierObjective", "SoldierSquad", "SoldierStuck", "SoldierSearch", "SoldierPatrol", "SoldierDuel", "SoldierRocket",
         "SoldierShout", "SoldierThreats", "SoldierDuck", "SoldierRoof", "SoldierSide",
-        "SoldierWhere", "SoldierWhereCache", "SoldierBlend", "SoldierCells", "FriendRules", "SoldierSmoke", "SoldierRetreat", "SoldierBurst", "SoldierClaims", "SoldierFirePos", "SoldierChase", "SoldierClaimView", "SoldierChaseTrack", "SoldierGait", "SoldierIk", "SoldierRig", "SoldierRigPlan", "SoldierRigState"]
+        "SoldierWhere", "SoldierWhereCache", "SoldierBlend", "SoldierCells", "FriendRules", "SoldierSmoke", "SoldierRetreat", "SoldierBurst", "SoldierClaims", "SoldierFirePos", "SoldierChase", "SoldierClaimView", "SoldierChaseTrack", "SoldierGait", "SoldierIk", "SoldierRig", "SoldierRigPlan", "SoldierRigState", "SoldierPeekView"]
 
 # (file under campaign/, old text, new text, section that must fail)
 MUTANTS = [
@@ -161,6 +161,14 @@ MUTANTS = [
     ('soldier/SoldierRigPlan.java', 'case SoldierPose.AIM: case SoldierPose.RELOAD: return moving ? step : before == SoldierPose.CROUCH ? CROUCH : STAND;', 'case SoldierPose.AIM: case SoldierPose.RELOAD: return moving ? WALK_LOW : STAND;', "anim"),
     ('soldier/SoldierRig.java', 'out[o + k] = k >= 3 && k < 6 ? f + SoldierBlend.wrap(c - f) * w : f + (c - f) * w;', 'out[o + k] = f + (c - f) * w;', "anim"),
     ('soldier/SoldierRig.java', '            if (isUpper[n] != upper) continue;\n', '', "anim"),
+    # SOLDIER-ANIM-P (client)
+    ('soldier/SoldierRig.java', 'case OUT_QUAD: { float x = clamp01(t); return 1 - (1 - x) * (1 - x); }', 'case OUT_QUAD: { float x = clamp01(t); return x; }', "animp"),
+    ('soldier/SoldierRig.java', 'public static final float MOUNT_PEAK = 1.08f,', 'public static final float MOUNT_PEAK = 1.0f,', "animp"),
+    ('soldier/SoldierRig.java', 'if (from == null || w == 1) { out[o + k] = c; continue; }', 'if (from == null || w >= 1) { out[o + k] = c; continue; }', "animp"),
+    ('soldier/SoldierPeekView.java', 'count = s == side && count > 0 ? count + 1 : 1;', 'count = count + 1;', "animp"),
+    ('soldier/SoldierPeekView.java', 'if (pose == SoldierPose.AIM && !peek && Math.abs(lateral) > SIDE_MOVE) {', 'if (pose == SoldierPose.AIM && !peek) {', "animp"),
+    ('soldier/SoldierRigPlan.java', 'return sameSideCount % 2 == 0 ? CROUCH : STAND;', 'return STAND;', "animp"),
+    ('soldier/SoldierRig.java', '        if (torso >= 0) out[torso * STRIDE + 2] += kick * KICK_BACK;', '', "anim"),
 ]
 
 

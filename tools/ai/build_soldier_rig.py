@@ -361,6 +361,80 @@ def check_weapon(old, new, pose):
     return ok
 
 
+# ---------------- SOLDIER-ANIM-P: high ready (card 3.3-5) ----------------
+# The aim pose at the shouldered time, with both arms (and their forearms) and the weapon (and its magazine) turned together
+# HIGH_DEG muzzle-up about one horizontal axis through the shoulders (perpendicular to the weapon's line): the hands stay on the
+# weapon. A static clip (one key per track).
+HIGH_DEG = 35.0
+SHOULDERED_S = 36 / 20.0   # SoldierPose.SHOULDERED ticks, in clip seconds
+HIGH_NODES = ('right_arm', 'left_arm', 'weapon')
+
+
+def decompose(m, node, near):
+    """Keys (p, r) for a local matrix m = T(pv + p) Rz Ry Rx T(-pv) of this node; r unwrapped toward near (rest + key)."""
+    pv = np.array(node['p'], dtype=float)
+    r_tot = unwrap(near, euler_zyx(m[:3, :3]))
+    p = m[:3, 3] + m[:3, :3] @ pv - pv
+    return [float(v) for v in p], [r_tot[i] - node['r'][i] for i in range(3)]
+
+
+def build_high(aim_nodes):
+    nodes = copy.deepcopy(aim_nodes)
+    t = SHOULDERED_S
+    w = worlds(nodes, t)
+    torso = find(nodes, 'torso')
+    tw = w['torso']
+    shoulder = tw @ np.array([0.0, find(nodes, 'right_arm')['p'][1], 0.0, 1.0])
+    d = w['weapon'][:3, :3] @ np.array([0.0, 0.0, -1.0])
+    axis = np.cross(d, [0.0, 1.0, 0.0])
+    axis /= np.linalg.norm(axis)
+
+    def about(deg):
+        a, c, s_ = axis, math.cos(math.radians(deg)), math.sin(math.radians(deg))
+        k = np.array([[0, -a[2], a[1]], [a[2], 0, -a[0]], [-a[1], a[0], 0]])
+        r = np.eye(3) + s_ * k + (1 - c) * (k @ k)
+        m = np.eye(4)
+        m[:3, :3] = r
+        return trans(shoulder[:3]) @ m @ trans(-shoulder[:3])
+    rw = about(HIGH_DEG)
+    if (rw[:3, :3] @ d)[1] < d[1]:   # the turn must lift the muzzle
+        rw = about(-HIGH_DEG)
+    # every track to one key at t (a static pose)
+    def freeze(n):
+        tr = n.get('launch', {})
+        for k in ('p', 'r', 's'):
+            v = sample(tr.get(k, []), t)
+            tr[k] = [] if v is None else [[0.0] + [float(x) for x in v]]
+        n['launch'] = tr
+        for c in n['children']:
+            freeze(c)
+    for n in nodes:
+        freeze(n)
+    for name in HIGH_NODES:
+        n = find(torso['children'], name)
+        old_local = np.linalg.inv(tw) @ w[name]
+        new_local = np.linalg.inv(tw) @ rw @ w[name]
+        near = [n['r'][i] + (n['launch']['r'][0][i + 1] if n['launch']['r'] else 0) for i in range(3)]
+        p, r = decompose(new_local, n, near)
+        n['launch']['p'] = [[0.0] + p]
+        n['launch']['r'] = [[0.0] + r]
+        assert np.allclose(local(n, 0.0), new_local, atol=1e-6), name
+        _ = old_local
+    return {'nodes': nodes}, rw, d
+
+
+def check_high(clip, aim_nodes, rw, d):
+    """The hands stay on the weapon: forearm tips and the weapon move by the same rigid turn; the muzzle rises HIGH_DEG."""
+    old = worlds(aim_nodes, SHOULDERED_S)
+    new = worlds(clip['nodes'], 0.0)
+    err = max(float(np.abs(new[n] - rw @ old[n]).max()) for n in ('right_forearm', 'left_forearm', 'weapon', 'magazine'))
+    nd = new['weapon'][:3, :3] @ np.array([0.0, 0.0, -1.0])
+    lift = math.degrees(math.asin(max(-1.0, min(1.0, nd[1])))) - math.degrees(math.asin(max(-1.0, min(1.0, d[1]))))
+    ok = err <= KEY_TOL and abs(lift - HIGH_DEG) <= 1.0
+    print(f"highready: rigid error {err:.2e}, muzzle lift {lift:.1f} deg -> {'ok' if ok else 'FAIL'}")
+    return ok
+
+
 def main():
     check = '--check' in sys.argv
     good = True
@@ -389,6 +463,18 @@ def main():
         else:
             out.write_text(text)
             shutil.copyfile(TEX / f"soldier_{KIND}_hold.png", TEX / (OUT.format(name) + '.png'))
+    aim_nodes = json.loads((MODELS / (OUT.format('aim') + '.json')).read_text())['nodes'] if not check else build('aim')[0]['nodes']
+    clip, rw, d = build_high(aim_nodes)
+    good &= check_high(clip, aim_nodes, rw, d)
+    out = MODELS / (OUT.format('highready') + '.json')
+    text = json.dumps(clip, separators=(',', ':'))
+    if check:
+        same = out.exists() and out.read_text() == text
+        print(f"{out.name}: {'same' if same else 'DIFFERS / missing'}")
+        good &= same
+    else:
+        out.write_text(text)
+        shutil.copyfile(TEX / f"soldier_{KIND}_aim.png", TEX / (OUT.format('highready') + '.png'))
     sys.exit(0 if good else 1)
 
 

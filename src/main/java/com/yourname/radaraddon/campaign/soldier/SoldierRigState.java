@@ -14,4 +14,7 @@ public final class SoldierRigState {
     public float lowerAt, upperAt;
     public boolean[] isUpper;
     public int spine = -1, torso = -1;
+    /** SOLDIER-ANIM-P: the peek as the client tells it; the upper layer's blend curve (-1: the 4-tick default, else SoldierRig.ease kind). */
+    public final SoldierPeekView peek = new SoldierPeekView();
+    public int upperCurve = -1;
 }

@@ -62,26 +62,42 @@ public final class SoldierRigRenderer {
         boolean moving = s.walkAnimation.speed() >= 0.01f;
         float[] f = SoldierPose.frame(want, before, since, age, s.walkAnimation.position(partial), !moving);
         int upperClip = (int) f[0] == SoldierPose.AIM ? SoldierRigPlan.AIM : (int) f[0] == SoldierPose.RELOAD ? SoldierRigPlan.RELOAD : SoldierRigPlan.LOW_READY;
-        float upperTick = upperClip == SoldierRigPlan.LOW_READY ? SoldierPose.mod(age, SoldierPose.HOLD_LOOP) : f[1];
+        // SOLDIER-ANIM-P: the aim clip at the shouldered frame - the raise is the blend's curve (MOUNT), not the clip's 24 ticks
+        if (upperClip == SoldierRigPlan.AIM) f[1] = SoldierPose.SHOULDERED;
         float target = SoldierRig.pelvisTarget(SoldierRigPlan.aims(upperClip), headYaw, bodyYaw);
         r.pelvisYaw = fresh ? target : SoldierBlend.approachYaw(r.pelvisYaw, target, dt, SoldierBlend.YAW_MAX, SoldierBlend.YAW_TAU);
         double[] fs = SoldierGait.local(dx, dz, r.pelvisYaw);
         r.gaitKind = SoldierGait.kind(r.gaitKind, fs[0], fs[1]);
         r.gaitClip = SoldierGait.clip(r.gaitKind, fs[1], r.gaitClip);
-        int lowerClip = SoldierRigPlan.lower(want, before, moving, r.gaitClip);
+        // SOLDIER-ANIM-P: the peek from the pose and the sideways motion; on the way back the muzzle up (high ready) until home
+        SoldierPeekView pv = r.peek;
+        pv.frame(want, age, dt > 0 ? fs[1] / dt : 0);
+        if (want == SoldierPose.CROUCH && !Float.isNaN(pv.returnAge) && (age - pv.returnAge < SoldierPeekView.LEAN_IN || moving)) upperClip = SoldierRigPlan.HIGH_READY;
+        float upperTick = upperClip == SoldierRigPlan.LOW_READY ? SoldierPose.mod(age, SoldierPose.HOLD_LOOP) : upperClip == SoldierRigPlan.HIGH_READY ? 0 : f[1];
+        int lowerClip = SoldierRigPlan.lowerPeek(want, before, moving, r.gaitClip, pv.peek, pv.count);
         if (SoldierRigPlan.loops(lowerClip)) r.phase = SoldierGait.advance(r.phase, r.gaitKind, fs[0], fs[1], SoldierRigPlan.STRIDE[lowerClip]);
         float lowerTick = SoldierRigPlan.loops(lowerClip) ? (float) (r.phase * SoldierRigPlan.CYCLE_TICKS) : 0;
         String lowerId = SoldierRigPlan.model(art, lowerClip), upperId = SoldierRigPlan.model(art, upperClip);
         if (!SamModels.sampleSoldier(lowerId, lowerTick, r.lower) || !SamModels.sampleSoldier(upperId, upperTick, r.upper)) return false;
         // each layer blends from what was last drawn when its clip changes
         if (lowerClip != r.lowerClip) { r.lowerFrom = first ? null : r.last.clone(); r.lowerAt = age; r.lowerClip = lowerClip; }
-        if (upperClip != r.upperClip) { r.upperFrom = first ? null : r.last.clone(); r.upperAt = age; r.upperClip = upperClip; }
-        float wl = r.lowerFrom == null ? 1f : SoldierBlend.weight(age - r.lowerAt), wu = r.upperFrom == null ? 1f : SoldierBlend.weight(age - r.upperAt);
+        if (upperClip != r.upperClip) {
+            // SOLDIER-ANIM-P: up into the aim with the overshooting MOUNT curve; into high ready out-quad over 3 ticks; else 4 ticks
+            r.upperCurve = upperClip == SoldierRigPlan.AIM && (r.upperClip == SoldierRigPlan.LOW_READY || r.upperClip == SoldierRigPlan.HIGH_READY) ? SoldierRig.MOUNT
+                    : upperClip == SoldierRigPlan.HIGH_READY ? SoldierRig.OUT_QUAD : -1;
+            r.upperFrom = first ? null : r.last.clone(); r.upperAt = age; r.upperClip = upperClip;
+        }
+        float wl = r.lowerFrom == null ? 1f : SoldierBlend.weight(age - r.lowerAt);
+        float tu = age - r.upperAt;
+        float wu = r.upperFrom == null ? 1f : r.upperCurve == SoldierRig.MOUNT ? SoldierRig.ease(SoldierRig.MOUNT, tu)
+                : r.upperCurve == SoldierRig.OUT_QUAD ? SoldierRig.ease(SoldierRig.OUT_QUAD, tu / SoldierPeekView.LEAN_IN) : SoldierBlend.weight(tu);
+        boolean upperDone = r.upperCurve == SoldierRig.MOUNT ? tu >= SoldierRig.MOUNT_END : wu >= 1f;
         if (wl >= 1f) r.lowerFrom = null;
-        if (wu >= 1f) r.upperFrom = null;
+        if (upperDone) { r.upperFrom = null; wu = 1f; }
         SoldierRig.blend(r.lowerFrom, r.lower, wl, r.isUpper, false, r.frame);
         SoldierRig.blend(r.upperFrom, r.upper, wu, r.isUpper, true, r.frame);
-        System.arraycopy(r.frame, 0, r.last, 0, r.frame.length);   // the blend base: before twist and kick
+        System.arraycopy(r.frame, 0, r.last, 0, r.frame.length);   // the blend base: before twist, lean and kick
+        SoldierRig.lean(r.frame, r.spine, -pv.side * pv.lean(age));   // + side = the soldier's right = model -Rz (model faces -z)
         SoldierRig.apply(r.frame, r.spine, r.torso, SoldierRig.twist(headYaw, r.pelvisYaw), s.deathTime > 0 ? 0f : kick);
         pose.pushPose();
         pose.mulPose(Axis.YP.rotationDegrees(180f - r.pelvisYaw));

@@ -48,6 +48,7 @@ public final class SoldierChecks {
         if (only.isEmpty() || only.contains("soldier4b1")) soldier4b1();
         if (only.isEmpty() || only.contains("soldier4b3")) soldier4b3();
         if (only.isEmpty() || only.contains("anim")) anim();
+        if (only.isEmpty() || only.contains("animp")) animPeek();
         System.out.println("soldier checks: " + pass + " passed, " + fail + " failed");
         System.exit(fail == 0 ? 0 : 1);
     }
@@ -2238,8 +2239,8 @@ public final class SoldierChecks {
         SoldierRig.apply(f9, 1, 2, 30, 1);
         check(f9[1 * 9 + 4] == -30 && f9[1 * 9 + 3] == SoldierRig.KICK_SPINE && f9[2 * 9 + 3] == SoldierRig.KICK_TORSO, "anim: spine turns by -twist (model Y), kick tips spine and chest back");
         boolean others = true;
-        for (int k = 0; k < f9.length; k++) if (k != 13 && k != 12 && k != 21) others &= f9[k] == 0;
-        check(others, "anim: nothing else moved by twist / kick");
+        for (int k = 0; k < f9.length; k++) if (k != 13 && k != 12 && k != 21 && k != 20) others &= f9[k] == 0;
+        check(others && f9[2 * 9 + 2] == SoldierRig.KICK_BACK, "anim: nothing else moved by twist / kick (ANIM-P: the chest also back, weapon and arms with it)");
         check(SoldierRig.pelvisTarget(true, 40, 10) == 40 && SoldierRig.pelvisTarget(false, 40, 10) == 10, "anim: pelvis faces the aim while aiming, else the body");
         // layer blend: only this layer's nodes, rotations the short way, w >= 1 / no snapshot -> as it is
         float[] cur = new float[2 * 9], fr = new float[2 * 9], bo = new float[2 * 9];
@@ -2258,5 +2259,67 @@ public final class SoldierChecks {
         check(SoldierRigPlan.lower(SoldierPose.PRONE, P_HOLD, false, 0) == SoldierRigPlan.NONE && !SoldierRigPlan.covers(SoldierPose.SIGNAL), "anim: prone / signal not covered (old drawing)");
         check(SoldierRigPlan.upper(P_AIM) == SoldierRigPlan.AIM && SoldierRigPlan.upper(P_WALK) == SoldierRigPlan.LOW_READY && SoldierRigPlan.aims(SoldierRigPlan.RELOAD) && !SoldierRigPlan.aims(SoldierRigPlan.LOW_READY), "anim: upper clips");
         check(SoldierRigPlan.model("rifle", SoldierRigPlan.STRAFE_R).equals("soldier_rifle_rigs_strafer") && SoldierRigPlan.loops(SoldierRigPlan.RUN) && !SoldierRigPlan.loops(SoldierRigPlan.CROUCH), "anim: model names match build_soldier_rig.py");
+    }
+
+    // ---------------- SOLDIER-ANIM-P: easing, the peek as the client tells it, kneel turns ----------------
+
+    static void animPeek() {
+        // curves: end points; quads monotone; the mount rises to its peak by 5 ticks, then down to 1 by 7
+        check(SoldierRig.ease(SoldierRig.OUT_QUAD, 0) == 0 && SoldierRig.ease(SoldierRig.OUT_QUAD, 1) == 1 && SoldierRig.ease(SoldierRig.IN_OUT_QUAD, 0) == 0
+                && SoldierRig.ease(SoldierRig.IN_OUT_QUAD, 1) == 1 && SoldierRig.ease(SoldierRig.MOUNT, 0) == 0 && SoldierRig.ease(SoldierRig.MOUNT, 7) == 1, "animp: curve end points");
+        boolean mono = true;
+        float a = 0, b = 0;
+        for (int k = 1; k <= 100; k++) {
+            float x = k / 100f, oa = SoldierRig.ease(SoldierRig.OUT_QUAD, x), ob = SoldierRig.ease(SoldierRig.IN_OUT_QUAD, x);
+            mono &= oa >= a && ob >= b;
+            a = oa; b = ob;
+        }
+        check(mono && SoldierRig.ease(SoldierRig.OUT_QUAD, 0.5f) > 0.5f + 0.2f, "animp: quads monotone; out-quad front-loaded (not linear)");
+        float peak = 0, peakT = 0, prev = -1;
+        boolean up = true, down = true;
+        for (int k = 0; k <= 80; k++) {
+            float t = k / 10f, v = SoldierRig.ease(SoldierRig.MOUNT, t);
+            if (v > peak) { peak = v; peakT = t; }
+            if (t <= SoldierRig.MOUNT_PEAK_T && prev >= 0) up &= v >= prev - 1e-6f;
+            if (t > SoldierRig.MOUNT_PEAK_T && t <= SoldierRig.MOUNT_END) down &= v <= prev + 1e-6f;
+            prev = v;
+        }
+        check(up && down && peak >= 1.06f && peak <= 1.10f && Math.abs(peakT - 5) <= 0.5f, "animp: mount curve up to " + peak + " at " + peakT + ", then down to 1");
+        // blend: w > 1 carries on past the target (the overshoot); w == 1 is the target
+        float[] fr = {0, 0, 0, 0, 0, 0, 1, 1, 1}, cur = {0, 0, 0, 10, 0, 0, 1, 1, 1}, out = new float[9];
+        SoldierRig.blend(fr, cur, 1.08f, new boolean[]{true}, true, out);
+        float[] out1 = new float[9];
+        SoldierRig.blend(fr, cur, 1f, new boolean[]{true}, true, out1);
+        check(Math.abs(out[3] - 10.8f) < 1e-4 && out1[3] == 10, "animp: blend extrapolates past 1 (overshoot), exact at 1");
+        // the peek as the client tells it
+        SoldierPeekView v = new SoldierPeekView();
+        v.frame(SoldierPose.CROUCH, 0, 0);
+        v.frame(SoldierPose.AIM, 10, 0);
+        v.frame(SoldierPose.AIM, 11, 0);
+        check(!v.peek, "animp: AIM without sideways motion: no peek");
+        v.frame(SoldierPose.AIM, 12, 0.2);
+        check(v.peek && v.side == 1 && v.count == 1 && v.raisedForIt(), "animp: AIM then a step right within 4 ticks: a peek to the right (raised for it)");
+        check(v.lean(12) == 0 && v.lean(15) >= SoldierPeekView.LEAN_MAX - 1e-4 && v.lean(13.5f) > 0.5f * SoldierPeekView.LEAN_MAX, "animp: the lean grows to 12 in 3 ticks (out-quad)");
+        v.frame(SoldierPose.AIM, 16, 0);
+        check(Math.abs(v.lean(19) - SoldierPeekView.LEAN_AT) < 1e-4, "animp: stopped at the spot: back to 4 degrees");
+        v.frame(SoldierPose.CROUCH, 25, -0.3);
+        check(!v.peek && Math.abs(v.lean(25) - SoldierPeekView.LEAN_AT) < 1e-4 && v.lean(28) == 0, "animp: the way back: the lean to 0 in 3 ticks");
+        v.frame(SoldierPose.AIM, 50, 0);
+        v.frame(SoldierPose.AIM, 51, 0.2);
+        check(v.peek && v.count == 2, "animp: a second peek to the same side counts 2");
+        v.frame(SoldierPose.CROUCH, 60, 0);
+        v.frame(SoldierPose.AIM, 80, 0);
+        v.frame(SoldierPose.AIM, 81, -0.2);
+        check(v.peek && v.side == -1 && v.count == 1, "animp: the other side starts counting again");
+        SoldierPeekView g = new SoldierPeekView();
+        g.frame(SoldierPose.AIM, 0, 0);
+        g.frame(SoldierPose.AIM, 30, 0.2);
+        check(g.peek && !g.raisedForIt(), "animp: a step while already aiming (from holding an angle): a peek, no new raise");
+        // kneel turns: settled at the spot, the even-numbered peek to a side kneels; moving: the strafe step; not peeking: as before
+        check(SoldierRigPlan.lowerPeek(SoldierPose.AIM, SoldierPose.CROUCH, false, 0, true, 1) == SoldierRigPlan.STAND
+                && SoldierRigPlan.lowerPeek(SoldierPose.AIM, SoldierPose.CROUCH, false, 0, true, 2) == SoldierRigPlan.CROUCH
+                && SoldierRigPlan.lowerPeek(SoldierPose.AIM, SoldierPose.CROUCH, true, SoldierGait.CLIP_STRAFE_R, true, 2) == SoldierRigPlan.STRAFE_R
+                && SoldierRigPlan.lowerPeek(SoldierPose.AIM, SoldierPose.CROUCH, false, 0, false, 0) == SoldierRigPlan.CROUCH, "animp: stand / kneel take turns at the spot");
+        check(SoldierRigPlan.model("rifle", SoldierRigPlan.HIGH_READY).equals("soldier_rifle_rigs_highready"), "animp: the high-ready clip's name matches build_soldier_rig.py");
     }
 }

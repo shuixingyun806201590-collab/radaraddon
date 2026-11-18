@@ -9,8 +9,8 @@ package com.yourname.radaraddon.campaign.soldier;
 public final class SoldierRigPlan {
     public static final int NONE = -1;
     public static final int STAND = 0, RUN = 1, WALK_LOW = 2, STRAFE_L = 3, STRAFE_R = 4, CROUCH = 5;
-    public static final int LOW_READY = 6, AIM = 7, RELOAD = 8;
-    public static final String[] NAMES = {"stand", "run", "walklow", "strafel", "strafer", "crouch", "hold", "aim", "reload"};
+    public static final int LOW_READY = 6, AIM = 7, RELOAD = 8, HIGH_READY = 9;
+    public static final String[] NAMES = {"stand", "run", "walklow", "strafel", "strafer", "crouch", "hold", "aim", "reload", "highready"};
     /** One stride cycle of the lower loop clips, in clip ticks (1 s); blocks per cycle per clip (4 x reach). */
     public static final float CYCLE_TICKS = 20;
     public static final double[] STRIDE = {0, 1.2, 0.8, 0.64, 0.64, 0};
@@ -37,6 +37,15 @@ public final class SoldierRigPlan {
             case SoldierPose.AIM: case SoldierPose.RELOAD: return moving ? step : before == SoldierPose.CROUCH ? CROUCH : STAND;
             default: return moving ? WALK_LOW : STAND;   // HOLD (a walk's last 6 ticks after settle included)
         }
+    }
+
+    /**
+     * SOLDIER-ANIM-P: the lower clip during a peek (SoldierPeekView): moving - the strafe step as before; settled at the spot -
+     * standing, kneeling on the even-numbered peeks to the same side (stand and kneel take turns); not peeking: lower() as before.
+     */
+    public static int lowerPeek(int pose, int before, boolean moving, int gaitClip, boolean peek, int sameSideCount) {
+        if (!peek || pose != SoldierPose.AIM || moving) return lower(pose, before, moving, gaitClip);
+        return sameSideCount % 2 == 0 ? CROUCH : STAND;
     }
 
     public static int upper(int pose) {
