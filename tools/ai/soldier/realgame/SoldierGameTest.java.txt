@@ -345,7 +345,7 @@ public final class SoldierGameTest {
                 } catch (Throwable ex) { log("A goal not removed: " + ex); }
                 animS.moveTo(-6.5, y, 2.5, -90f, 0f);
             }
-            cam(l, p, -1.5, 0.9, -3.5, 0f, 4f);
+            cam(l, p, -1.0, 0.9, 11.5, 180f, 4f);
             log("A soldier: " + r.replaceAll("§.", "") + " id " + (animS == null ? -1 : animS.getId()));
         }
         SiegeSoldier s = animS;
