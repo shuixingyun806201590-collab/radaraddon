@@ -118,104 +118,118 @@ class Model:
 
 
 # ---------------- 车体（两台共用：T-72 系底盘） ----------------
-# v5（用户 11-18“你看不出来和图片的差别吗”）：按参考图实测（负重轮 ≈ 0.7 格）改为 1 格 ≈ 0.85 m；
-# 每侧 8 格履带 = 诱导轮 + 6 负重轮 + 主动轮（同真车）；细节一律在格内用 copycat 薄板 / 细条 / 细梁 / 斜面拼。
-F_REAR, F_FRONT = -4, 3
-SHAFT = "create:shaft"           # 4 px 居中细杆：主炮 / 机炮炮管
+# v10（用户 11-18：炮塔“像无炮塔坦歼 / 嵌在车体里”→ 同意放大重做）：1 格 ≈ 0.45 m。
+# 车体 15 格长、3 层高（顶离地 ≈ 1.5 m）；履带每侧 14 格（负重轮变小变密，履带模块一格一对轮）；
+# 炮塔 5 格宽、2 层高的独立圆顶，炮轴离地 ≈ 1.7 m。
+F_REAR, F_FRONT = -7, 6          # 履带排
+SHAFT = "create:shaft"
 
 
 def hull(m: Model, bmpt=False):
-    """履带 = 本模组 track_heavy（关自带沙色侧裙；负重轮 / 诱导轮 / 主动轮 / 环带由 GeckoLib 画）。
-    v7（用户“整体的模型就不像”）：车体压低一格——座圈在 u=0，车体顶只是 u=1 底部 4 px 甲板（离地 ≈ 1.5 m），炮塔坐在甲板上。"""
+    """履带 = 本模组 track_heavy（关自带沙色侧裙；负重轮 / 诱导轮 / 主动轮 / 环带由 GeckoLib 画）。"""
     for side in (1, -1):
-        r = 2 * side
+        r = 3 * side
         hug = SIDES[-side]
         for f in range(F_REAR, F_FRONT + 1):
             m.put(r, 0, f, TRACK, {"facing": "south", "side": "right" if side > 0 else "left",
                                    "front": str(f < F_FRONT).lower(), "back": str(f > F_REAR).lower(), "skirt": "false"})
-            # 挡泥板上一排储物箱 / 油箱（半格上下，三材质 × 三高度轮换），两头只留挡泥板
-            # v9（用户“炮塔嵌在车体里”）：挡泥板只留 2 px 薄板，不放储物箱，炮塔四周一片平
-            m.cc(r, 1, f, "copycat_layer", RHA, facing="up", layers=1)
-            # 侧裙：贴履带外侧 4 px 薄条盖上段履带；T-72B3 中前段浅灰爆反块（高低错落），BMPT 最前两格深色爆反
-            if bmpt:
-                mat = NERA if f >= F_FRONT - 1 else RHA
+            # 挡泥板（u=2 底 2 px，离地 ≈ 1.1 m）+ 中后段挡泥板上的储物箱 / 油箱（低于炮塔底）
+            if F_REAR + 1 <= f <= 1:
+                k = f % 3
+                m.cc(r, 2, f, "copycat_layer", (RHA, BOX, PANEL)[k], facing="up", layers=(5, 4, 5)[k])
             else:
-                mat = ERA_LIGHT if f >= -2 else RHA
-            m.cc(3 * side, 0, f, "copycat_slice", mat, facing=hug, half="top", layers=2 if mat == RHA or f % 2 else 3)
-    for r in (-1, 0, 1):
+                m.cc(r, 2, f, "copycat_layer", RHA, facing="up", layers=1)
+            # 侧裙（贴履带外侧）：u=1 整格 + u=0 上半格，盖上段履带，负重轮露出
+            if bmpt:
+                mat = NERA if f >= F_FRONT - 2 else RHA
+            else:
+                mat = ERA_LIGHT if f >= -3 else RHA
+            thick = 1 if mat == RHA else (3 if f % 2 == 0 else 2)
+            m.cc(4 * side, 1, f, "copycat_layer", mat, facing=hug, layers=thick)
+            m.cc(4 * side, 0, f, "copycat_slice", mat, facing=hug, half="top", layers=max(2, thick))
+        m.cc(r, 2, F_FRONT + 1, "copycat_slope_layer", RHA, facing="north", layers=2)      # 前挡泥板斜伸
+    for r in range(-2, 3):
         for f in range(F_REAR, F_FRONT):
             m.put(r, 0, f, RHA)
-        # 车首：上首装甲 = 下 8 px 竖直 + 上 8 px 斜面；推土铲
-        m.cc(r, 0, F_FRONT, "copycat_slope_layer", NERA, facing="north", layers=6)
-        m.cc(r, 0, F_FRONT + 1, "copycat_slice", RIV, facing="north", half="bottom", layers=3)
-        # 车尾：竖板；上沿两侧附加油桶，中间自救木
-        m.cc(r, 0, F_REAR - 1, "copycat_beam", LOG if r == 0 else BOX, axis="x")       # 贴车尾的油桶 / 自救木
-    # 车体顶 = u=0 顶面（平的，离地 ≈ 1.3 m）；只有发动机舱格栅（铁活板门 3 px）
+        for f in range(F_REAR, F_FRONT - 1):
+            m.put(r, 1, f, RHA)
+        for f in range(F_REAR, F_FRONT - 2):
+            m.put(r, 2, f, RHA)
+        # 车首：上首装甲 = 3 格长缓坡（覆爆反砖），下首装甲 = 倒挂楔，推土铲
+        m.cc(r, 2, F_FRONT - 2, "copycat_slope_layer", NERA, facing="north", layers=6)
+        m.cc(r, 2, F_FRONT - 1, "copycat_slope_layer", NERA, facing="north", layers=2)
+        m.put(r, 1, F_FRONT - 1, RHA)
+        m.cc(r, 1, F_FRONT, "copycat_slope_layer", NERA, facing="north", layers=6)
+        m.cc(r, 1, F_FRONT + 1, "copycat_slope_layer", NERA, facing="north", layers=2)
+        m.put(r, 0, F_FRONT, RHA)
+        m.cc(r, 0, F_FRONT + 1, "copycat_slope", RHA, facing="north", half="top")
+        m.cc(r, 0, F_FRONT + 2, "copycat_slice", RIV, facing="north", half="bottom", layers=3)
+        # 车尾竖板；上沿两侧附加油桶，中间自救木
+        m.cc(r, 0, F_REAR - 1, "copycat_layer", RHA, facing="south", layers=1)
+        m.cc(r, 1, F_REAR - 1, "copycat_layer", RHA, facing="south", layers=1)
+        if abs(r) <= 1:
+            m.cc(r, 2, F_REAR - 1, "copycat_beam", LOG if r == 0 else BOX, axis="x")
+        else:
+            m.cc(r, 2, F_REAR - 1, "copycat_layer", RHA, facing="south", layers=1)
+    # 发动机舱格栅（车顶上平铺铁活板门）
     for r in (-1, 0, 1):
-        for f in range(F_REAR, F_FRONT):
-            if (r, f) in m.deck_free:
-                continue
-            if f in (F_REAR, F_REAR + 1):
-                m.put(r, 1, f, GRATE, {"facing": "north", "half": "bottom", "open": "false", "powered": "false",
-                                       "waterlogged": "false"})
-    m.put(0, 0, m.ring_f, RING)
+        for f in (F_REAR, F_REAR + 1):
+            m.put(r, 3, f, GRATE, {"facing": "north", "half": "bottom", "open": "false", "powered": "false",
+                                   "waterlogged": "false"})
+    m.put(0, 2, m.ring_f, RING)
 
 
 def shift_turret(m: Model, df):
-    """炮塔件整体沿 f 平移 df（炮塔按座圈 f=0 搭，再挪到 ring_f）。"""
+    """炮塔件整体沿 f 平移 df（按座圈 f=0 搭，再挪到 ring_f）。"""
+    if not df:
+        return
     moved = {(k[0], k[1], k[2] + df): m.cells.pop(k) for k in sorted(m.turret)}
     m.cells.update(moved)
     m.turret = set(moved)
-
-
-def cannon_tube(m: Model, r, u, f0, f1, sleeve=(), mat=GUN):
-    """装饰炮管：create:shaft（4 px）沿 z，sleeve 里的格用 copycat 细梁（8 px，抽烟器鼓包）。"""
-    for f in range(f0, f1 + 1):
-        if f in sleeve:
-            m.tc(r, u, f, "copycat_beam", mat, axis="z")
-        else:
-            m.tput(r, u, f, SHAFT, {"axis": "z"})
 
 
 # ---------------- T-72B3 类主战坦克 ----------------
 
 def build_mbt():
     m = Model("mbt_t72b3")
-    m.ring_f = -1                     # 炮塔中心在车体中部偏后一点，前面留一段平甲板（同真车）
-    m.deck_free = {(r, f) for r in (-1, 0, 1) for f in range(-3, 3)}
+    m.ring_f = -1                     # 炮塔前留一格平车顶再接首上装甲（不连成一道坡）
     hull(m)
-    # 炮塔（v8，用户“做得像无炮塔坦歼”）：一块独立坐在车体上的炮塔——侧面竖直、底下留 2 px 座圈缝（贴顶的厚板），
-    # 四角矮一截收圆；正面是一堵高墙（楔块在炮塔顶高度向前探），炮从正面防盾伸出；尾舱略低后探
-    # 圆顶：每格下 12 px 竖直、上 4 px 斜收向中心（slope_layer 7 层），四角矮一截（6 层），中心最高
-    dome = {(0, 0): None, (0, 1): None,
-            (1, 0): ("east", 7), (-1, 0): ("west", 7), (1, 1): ("east", 7), (-1, 1): ("west", 7),
-            (0, -1): ("north", 7), (1, -1): ("east", 6), (-1, -1): ("west", 6)}
-    for (r, f), sh in dome.items():
-        if sh is None:
-            m.tput(r, 1, f, RHA)
-        else:
-            m.tc(r, 1, f, "copycat_slope_layer", RHA, facing=sh[0], layers=sh[1])
-    for r in (-1, 0, 1):
-        m.tc(r, 1, -2, "copycat_slope_layer", BOX, facing="north", layers=6)   # 尾舱：后低前高
-    for side in (1, -1):                                                        # Kontakt-5 楔块：前脸高 12 px，顶面向后抬
-        m.tc(side, 1, 2, "copycat_slope_layer", LIGHT, facing="north", layers=7)
-    m.tc(0, 1, 2, "copycat_beam", RHA, axis="z")                             # 防盾
-    cannon_tube(m, 0, 1, 3, 8, sleeve=(5,))
-    # 炮塔顶：车长机枪、炮长瞄准镜箱、舱盖、凸起面板、烟幕弹、尾舱伪装网、天线
-    m.tface(-1, 2, -1, MG)
-    m.tc(1, 2, 0, "copycat_slice", BOX, facing="south", half="bottom", layers=4)
-    m.tc(1, 2, -1, "copycat_layer", BOX, facing="up", layers=1)
-    m.tc(0, 2, 0, "copycat_layer", PANEL, facing="up", layers=1)
+    # 炮塔（按座圈 f=0 搭，长 7 格 ≈ 3.2 m）：u=3 本体（底下 2 px 座圈缝），两侧竖直 12 px + 斜收成圆顶
+    for f in range(-2, 3):
+        for r in (-1, 0, 1):
+            m.tc(r, 3, f, "copycat_layer", RHA, facing="down", layers=7)
+    for f in range(-2, 2):
+        m.tc(2, 3, f, "copycat_slope_layer", RHA, facing="east", layers=6 if f == -2 else 7)
+        m.tc(-2, 3, f, "copycat_slope_layer", RHA, facing="west", layers=6 if f == -2 else 7)
+    for r in (-1, 0, 1):                                                       # 尾舱（略低、后探）+ 伪装网
+        m.tc(r, 3, -3, "copycat_layer", BOX, facing="down", layers=6)
+        m.tput(r, 4, -3, NET, {"face": "floor", "facing": "south"})
+    for f in range(-2, 2):                                                     # u=4 圆顶顶面
+        m.tc(0, 4, f, "copycat_layer", RHA, facing="up", layers=3)
+        m.tc(1, 4, f, "copycat_slope_layer", RHA, facing="east", layers=3)
+        m.tc(-1, 4, f, "copycat_slope_layer", RHA, facing="west", layers=3)
+    # 前缘 Kontakt-5 楔块（浅橄榄）：俯视 V 形（内侧前伸到 f=3，外侧到 f=2），前脸高 12 px，顶面后抬接圆顶
     for side in (1, -1):
-        m.tface(side, 2, 1, SMOKE3)
-    for r in (-1, 0, 1):
-        m.tput(r, 2, -2, NET, {"face": "floor", "facing": "south"})
-    m.tput(0, 2, -1, CHAIN, {"axis": "y"})
-    m.tput(0, 3, -1, CHAIN, {"axis": "y"})
+        m.tc(2 * side, 3, 2, "copycat_slope_layer", LIGHT, facing="north", layers=7)
+        m.tc(side, 3, 3, "copycat_slope_layer", LIGHT, facing="north", layers=7)
+        m.tc(side, 4, 2, "copycat_slope_layer", LIGHT, facing="north", layers=3)
+    # 防盾 + 125 mm 炮（热护套细梁，抽烟器一圈深色）
+    m.tc(0, 3, 3, "copycat_beam", RHA, axis="z")
+    for f in range(4, 16):
+        m.tc(0, 3, f, "copycat_beam", BOX if f == 9 else GUN, axis="z")
+    # 炮塔顶：车长指挥塔 + 机枪、炮长瞄准镜箱、舱盖、烟幕弹、天线
+    m.tput(-1, 4, -1, RHA)
+    m.tface(-1, 5, -1, MG)
+    m.tc(1, 4, 0, "copycat_slice", BOX, facing="south", half="bottom", layers=4)
+    m.tc(1, 4, -1, "copycat_layer", PANEL, facing="up", layers=4)
+    for side in (1, -1):
+        m.tface(2 * side, 3, 1, SMOKE3)
+    for u in (4, 5, 6):
+        m.tput(1, u, -2, CHAIN, {"axis": "y"})
     shift_turret(m, m.ring_f)
     # 前挡泥板大灯
     for side in (1, -1):
-        m.cc(2 * side, 1, F_FRONT, "copycat_slice", LAMP, facing="south", half="bottom", layers=2)
+        m.cc(3 * side, 2, F_FRONT, "copycat_slice", LAMP, facing="south", half="bottom", layers=2)
     return m
 
 
@@ -223,29 +237,36 @@ def build_mbt():
 
 def build_bmpt():
     m = Model("bmpt_terminator")
-    m.deck_free = {(r, f) for r in (-1, 0, 1) for f in range(-3, 3)}
+    m.ring_f = -1
     hull(m, bmpt=True)
-    # 紧凑武器站：独立方箱（侧面竖直、底下 2 px 缝），前脸高墙 + 浅色顶沿
+    # 武器站本体 u=3：3 宽 × 5 长方箱（底下 2 px 缝），前缘浅色楔；u=4 顶板
     for r in (-1, 0, 1):
-        for f in (-3, -2, -1, 0):
-            m.tc(r, 1, f, "copycat_layer", RHA, facing="down", layers=6 if abs(r) == 1 and f in (-3, 0) else 7)
-        m.tc(r, 1, 1, "copycat_slope_layer", LIGHT, facing="north", layers=7)
-    # 双 30 mm 机关炮：u=2 两根 4 px 细条贴中列两边，炮架在中列
-    m.tc(0, 2, -1, "copycat_slice", RHA, facing="south", half="bottom", layers=4)
+        for f in range(-3, 2):
+            m.tc(r, 3, f, "copycat_layer", RHA, facing="down", layers=7)
+        m.tc(r, 3, 2, "copycat_slope_layer", LIGHT, facing="north", layers=7)
+        for f in range(-3, 0):
+            m.tc(r, 4, f, "copycat_layer", RHA, facing="up", layers=3)
+    # 双 30 mm 机关炮：u=4 两根 4 px 细杆贴中列两侧（间距 1 格 ≈ 0.45 m），炮架在中列
+    m.tc(0, 4, 0, "copycat_layer", RHA, facing="up", layers=6)
     for side in (1, -1):
-        for f in range(-1, 4):
-            m.tc(side, 2, f, "copycat_slice", GUN, facing=SIDES[-side], half="bottom", layers=2)
-    # 两侧导弹发射筒（上下两层，武器站后段两侧）
+        for f in range(0, 8):
+            m.tc(side, 4, f, "copycat_slice", GUN, facing=SIDES[-side], half="bottom", layers=2)
+    # 两侧导弹发射筒（支臂 + 上下两层、每层两节）
     for side in (1, -1):
-        m.tface(side, 2, -2, ATGM)
-        m.tface(side, 3, -2, ATGM)
-    # 舱盖、车长瞄准镜（高杆）、天线
-    m.tc(0, 2, -2, "copycat_layer", BOX, facing="up", layers=1)
-    m.tput(0, 2, -3, CHAIN, {"axis": "y"})
-    m.tc(0, 3, -3, "copycat_slice", BOX, facing="south", half="bottom", layers=4)
+        for f in (-2, -1):
+            m.tc(2 * side, 3, f, "copycat_layer", RHA, facing="down", layers=4)
+            m.tface(2 * side, 4, f, ATGM)
+            m.tface(2 * side, 5, f, ATGM)
+    # 车长瞄准镜（高杆）、舱盖、天线
+    m.tput(0, 4, -3, CHAIN, {"axis": "y"})
+    m.tc(0, 5, -3, "copycat_slice", BOX, facing="south", half="bottom", layers=4)
+    m.tc(1, 4, -3, "copycat_layer", PANEL, facing="up", layers=4)
+    for u in (5, 6):
+        m.tput(-1, u, -3, CHAIN, {"axis": "y"})
+    shift_turret(m, m.ring_f)
     # 车首两侧挡泥板上的榴弹发射器
     for side in (1, -1):
-        m.face(2 * side, 1, F_FRONT, AGS)
+        m.face(3 * side, 2, F_FRONT - 1, AGS)
     return m
 
 
@@ -306,7 +327,7 @@ def encode(m: Model) -> bytes:
         a, c = to_struct(m, *lo), to_struct(m, *hi)
         mn = [min(a[i], c[i]) for i in range(3)]
         mx = [max(a[i], c[i]) + 1 for i in range(3)]
-        ring = to_struct(m, 0, 0, m.ring_f)
+        ring = to_struct(m, 0, 2, m.ring_f)
         pos = [ring[0] + 0.5, float(mn[1]), ring[2] + 0.5]
         nbt = {"id": "create:super_glue", "Pos": [float(x) for x in pos],
                "From": [float(mn[i] - pos[i]) for i in range(3)], "To": [float(mx[i] - pos[i]) for i in range(3)]}
@@ -332,12 +353,12 @@ def check(m: Model):
     (lo, hi), = m.glue
     inside = lambda k: all(lo[i] <= k[i] <= hi[i] for i in range(3))  # noqa: E731
     stray = [k for k in m.cells if inside(k) and k not in m.turret]
-    rows.append((m.cells.get((0, 0, m.ring_f), B("")).name == RING and lo[1] >= 1 and not stray, f"{m.key}:glue",
-                 f"座圈 (0,0,{m.ring_f})；胶框 {lo}–{hi} 框住炮塔 {len(m.turret)} 格，不含车体 / 别的方块" + (f"；混入 {stray}" if stray else "")))
+    rows.append((m.cells.get((0, 2, m.ring_f), B("")).name == RING and lo[1] >= 3 and not stray, f"{m.key}:glue",
+                 f"座圈 (0,2,{m.ring_f})；胶框 {lo}–{hi} 框住炮塔 {len(m.turret)} 格，不含车体 / 别的方块" + (f"；混入 {stray}" if stray else "")))
     rmax, fmin = frame(m)
     size = [rmax - min(k[0] for k in m.cells) + 1, max(k[1] for k in m.cells) + 1, max(k[2] for k in m.cells) - fmin + 1]
-    rows.append((size[0] <= 7 and size[1] <= 5 and 10 <= size[2] <= 14, f"{m.key}:size",
-                 f"宽×高×长 = {size[0]}×{size[1]}×{size[2]} 格（≈ {size[0]*0.85:.1f}×{size[1]*0.85:.1f}×{size[2]*0.85:.1f} m）"))
+    rows.append((size[0] <= 9 and size[1] <= 8 and 16 <= size[2] <= 26, f"{m.key}:size",
+                 f"宽×高×长 = {size[0]}×{size[1]}×{size[2]} 格（≈ {size[0]*0.45:.1f}×{size[1]*0.45:.1f}×{size[2]*0.45:.1f} m）"))
     return rows
 
 
@@ -486,7 +507,7 @@ def render(models, jars: Path, out: Path):
         dst = out / f"{m.key}.png"
         cmd = [sys.executable, str(REPO / "tools/ai/mc-render/mc_render.py"), "--assets",
                ",".join([str(tmp)] + [str(s) for s in srcs]), "--blocks", str(bl), "--out", str(dst),
-               "--view", "iso,side", "--size", "1400x900", "--zoom", "1.05"]
+               "--view", "iso,side", "--size", "1400x900", "--zoom", "1.0"]
         subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         shutil.rmtree(out / f"{m.key}.scene", ignore_errors=True)   # 渲染器中间文件，不入库
         written += sorted(out.glob(m.key + "*.png"))
