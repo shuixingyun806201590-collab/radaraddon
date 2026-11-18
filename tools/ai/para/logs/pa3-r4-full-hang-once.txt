@@ -1,0 +1,38 @@
+# final tree bf07f0c1, full 30 m/s, run 'fin-full-30': the client went silent at t~120 (boarding) and the run hung until the 1500 s timeout; no thread dump (no watcher on that run). Last lines:
+415 12:12:37.067 [Server thread/INFO] [radaraddon/]: [PARA] 765a1931-f3ec-4e55-9535-8546d3dd0450 route in to seat -28669950, -59, 12290057: [(18,1,3), (17,1,3), (16,1,3), (15,1,3), (14,1,3), (13,1,3), (12,1,3), (11,1,3), (10,1,3), (9,1,3), 
+416 12:12:37.068 [Server thread/INFO] [radaraddon/]: [PARA] 5a06c6cb-5fb7-491c-a3ec-60a4f81f276e route in to seat -28669949, -59, 12290057: [(18,1,3), (17,1,3), (16,1,3), (15,1,3), (14,1,3), (13,1,3), (12,1,3), (11,1,3), (10,1,3), (9,1,3), 
+417 12:12:37.068 [Server thread/INFO] [radaraddon/]: [PARA] bf88088c-8fc0-4855-9950-192a1c2da2d7 route in to seat -28669948, -59, 12290057: [(18,1,3), (17,1,3), (16,1,3), (15,1,3), (14,1,3), (13,1,3), (12,1,3), (11,1,3), (10,1,3), (9,1,3), 
+418 12:12:37.069 [Server thread/INFO] [radaraddon/]: [PARA] d345e074-d484-4475-bf32-f72532dd1a8d route in to seat -28669947, -59, 12290057: [(18,1,3), (17,1,3), (16,1,3), (15,1,3), (14,1,3), (13,1,3), (12,1,3), (11,1,3), (10,1,3), (9,1,3), 
+419 12:12:37.086 [Render thread/INFO] [net.minecraft.client.gui.components.ChatComponent/]: [System] [CHAT] 伞兵登机：出发 6 人，没座位 0 人
+420 12:12:37.098 [Server thread/INFO] [radaraddon/]: [PARA] a78e75bc-a65d-4f03-8745-341905a8a352 route in to seat -28669946, -59, 12290057: [(18,1,3), (17,1,3), (16,1,3), (15,1,3), (14,1,3), (13,1,3), (12,1,3), (12,1,2), (11,1,2), (10,1,2),
+421 12:12:37.098 [Server thread/INFO] [radaraddon/]: [PARA] dea4a45f-8667-463b-a582-8f844a6dbf88 route in to seat -28669945, -59, 12290057: [(18,1,3), (17,1,3), (16,1,3), (15,1,3), (14,1,3), (13,1,3), (12,1,3), (12,1,2), (11,1,2), (10,1,2),
+422 12:12:37.900 [Server thread/INFO] [radaraddon/]: [PA3] t=80 plan - eta Infinity speed 0.0 sill 0.0 over ground; player (42.5, -60.0, 11.5) | dea4 foot - NONE st2 (43.3, 0.0, 11.5) | d345 foot - NONE st2 (40.3, 0.0, 12.2) | 5a06 foot - N
+423 12:12:38.708 [Server thread/INFO] [radaraddon/]: [PARA] 765a1931-f3ec-4e55-9535-8546d3dd0450 on carrier 1cb6e0b0-8ffd-42fe-95a8-c91cb5c60587 at (18,1,3) (boarding)
+424 12:12:39.242 [Server thread/INFO] [radaraddon/]: [PARA] 5a06c6cb-5fb7-491c-a3ec-60a4f81f276e on carrier 0901dcf2-28d1-4639-a57c-5fd27bdbcf65 at (18,1,3) (boarding)
+425 12:12:39.892 [Server thread/INFO] [radaraddon/]: [PA3] t=120 plan - eta Infinity speed 0.0 sill -0.0 over ground; player (40.9, -60.0, 11.5) | dea4 foot - NONE st2 (39.4, 0.0, 11.5) | d345 foot - NONE st2 (34.2, 0.0, 11.5) | 5a06 CARRIE
+426 12:12:40.119 [Server thread/INFO] [radaraddon/]: [PARA] bf88088c-8fc0-4855-9950-192a1c2da2d7 on carrier 9eb28550-5eeb-4d14-bbe6-e8c1f6e88655 at (18,1,3) (boarding)
+427 12:12:40.905 [Server thread/INFO] [radaraddon/]: [PARA] d345e074-d484-4475-bf32-f72532dd1a8d on carrier 12a1a8c5-3e5b-49e3-825b-7b40a70ff398 at (18,1,3) (boarding)
+428 12:12:41.268 [Server thread/INFO] [net.minecraft.server.network.ServerGamePacketListenerImpl/]: Tester lost connection: Internal Exception: java.nio.channels.ClosedChannelException
+429 12:12:41.269 [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Tester退出了游戏
+430 12:12:41.321 [Server thread/INFO] [net.minecraft.server.network.ServerGamePacketListenerImpl/]: Stopping singleplayer server as player logged out
+431 12:12:41.329 [Server thread/INFO] [radaraddon/]: [PARA] 765a1931-f3ec-4e55-9535-8546d3dd0450 order ended (owner offline / away): in phase 2 step 7/15 -> (10,1,3) along 0.30 q0
+432 12:12:41.330 [Server thread/INFO] [radaraddon/]: [PARA] 5a06c6cb-5fb7-491c-a3ec-60a4f81f276e order ended (owner offline / away): in phase 2 step 4/14 -> (13,1,3) along 0.90 q0
+433 12:12:41.330 [Server thread/INFO] [radaraddon/]: [PARA] bf88088c-8fc0-4855-9950-192a1c2da2d7 order ended (owner offline / away): in phase 2 step 2/13 -> (15,1,3) along 0.45 q0
+434 12:12:41.331 [Server thread/INFO] [radaraddon/]: [PARA] d345e074-d484-4475-bf32-f72532dd1a8d order ended (owner offline / away): in phase 2 step 0/12 -> (17,1,3) along 0.00 q0 waiting
+435 12:12:41.331 [Server thread/INFO] [radaraddon/]: [PARA] a78e75bc-a65d-4f03-8745-341905a8a352 order ended (owner offline / away): in phase 1 step 0/11 -> (17,1,3) along 0.00 q0
+436 12:12:41.331 [Server thread/INFO] [radaraddon/]: [PARA] dea4a45f-8667-463b-a582-8f844a6dbf88 order ended (owner offline / away): in phase 1 step 0/10 -> (17,1,3) along 0.00 q1
+437 12:12:41.353 [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Stopping server
+438 12:12:41.356 [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Saving players
+439 12:12:41.356 [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Saving worlds
+440 12:12:41.355 [Physics thread/INFO] [Burger Factory/]: Deleting VSPhysicsPipelineStage resources!
+441 12:12:41.358 [Physics thread/WARN] [org.valkyrienskies.core.impl.shadow.Ap/]: Physics pipeline ending
+442 12:12:41.418 [DefaultDispatcher-worker-1/INFO] [Burger Factory/]: VSPhysicsPipelineStage is fully deleted!
+443 12:12:42.455 [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Saving chunks for level 'ServerLevel[world]'/minecraft:overworld
+444 12:12:42.701 [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Saving chunks for level 'ServerLevel[world]'/minecraft:the_nether
+445 12:12:42.702 [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Saving chunks for level 'ServerLevel[world]'/minecraft:the_end
+446 12:12:42.718 [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: ThreadedAnvilChunkStorage (smoke): All chunks are saved
+447 12:12:42.718 [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: ThreadedAnvilChunkStorage (DIM-1): All chunks are saved
+448 12:12:42.718 [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: ThreadedAnvilChunkStorage (DIM1): All chunks are saved
+449 12:12:42.718 [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: ThreadedAnvilChunkStorage: All dimensions are saved
+
+# repeats with tools/hangwatch.sh (dump after 90 s of silence): hang1..hang5 full 30 all PASS, no dump
