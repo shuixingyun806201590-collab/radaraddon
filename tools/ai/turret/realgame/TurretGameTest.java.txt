@@ -2114,24 +2114,15 @@ public final class TurretGameTest {
 						}
 						copy.discard();
 						check(n2 == 4 && c2 == 5, "P3T takeAmmo (AM3): the active part saved and read back holds 4 shot and the 5 charges - nothing duplicated, nothing lost [" + n2 + " shot, " + c2 + " charges]");
-						ringClick(KT, net.minecraft.world.item.ItemStack.EMPTY);   // Q5: an empty hand on an active ring does not stow it
+						ringClick(KT, net.minecraft.world.item.ItemStack.EMPTY);   // Q5 (user 11-18): an empty hand stows an active turret, as a wrench does
 					});
 					step = 1275;
 				}
 				case 1275 -> {
-					if (!wait(t, 0.5)) return;
-					srv(() -> {
-						TurretRingBlockEntity ring = (TurretRingBlockEntity) level().getBlockEntity(KT);
-						check(ring.active() && !ring.stowing(), "Q5: the block's own use with an empty hand on an active ring - the turret stays active, not stowing");
-						ringClick(KT, com.simibubi.create.AllItems.WRENCH.asStack());
-					});
-					step = 1276;
-				}
-				case 1276 -> {
 					if (!wait(t, 0.3)) return;
 					srv(() -> {
 						TurretRingBlockEntity ring = (TurretRingBlockEntity) level().getBlockEntity(KT);
-						check(ring.stowing() || !ring.active(), "Q5: the same click with a wrench stows it");
+						check(ring.stowing() || !ring.active(), "Q5 (user 11-18): the block's own use with an empty hand on an active ring stows the turret");
 					});
 					step = 128;
 				}

@@ -472,3 +472,6 @@
 - **PL-023 Q5 收起只认扳手**（同一提交）：空手点**已激活**的座圈只提示"收起要用扳手"，不收起；激活仍然空手或扳手都行。用户 11-18 说"做就可以了"，我理解为按策划卡的建议做（这是我的理解）。改 `TurretRingBlock.use`，语言文件两处各加一条、改一条。
 - **验证（运行已验·容器）**：纯测试 94 过、变异 39 / 39；P5 场景第 7 轮 39 过 0 败（[日志](evidence/turret-p5/turret-p5-run7-after-low-items-log.txt)）；原有全套第 38 轮 **163 过 0 败**（[日志](evidence/turret-p5/turret-test-run38-main-suite-q5-log.txt)，新增两条 Q5：空手点激活的座圈不收起、扳手点才收起）。整模组编译仍没做。
 - **录像**：[turret-p5-ballast-container.mp4](evidence/turret-p5/turret-p5-ballast-container.mp4)（水池场景，1.5 倍速，字幕标状态）。
+
+### 10.1 Q5 撤回（11-18）
+整合会话转达用户更正："空手也能收起"，不要"收起只认扳手"。我把"做就可以了"理解成按建议做，理解错了。已撤回：`TurretRingBlock.use` 恢复原样；语言文件新增的 `stow_wrench` 删掉，`how`、`activated` 两条恢复原文；容器里的 Q5 检查改成"空手点已激活的座圈会收起"。8.5 的三条低项保留。PL-023 Q5、TK-022 已改记。验证见本段下方提交说明与日志。
