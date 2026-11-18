@@ -98,13 +98,13 @@ GOAL_OLD = [
     r"^private final SiegeSoldier s;$",                     # field: now SoldierBody body + PathfinderMob s
     r"^public SoldierBrainGoal\(SiegeSoldier s\)\{$", r"^this\.s=s;$",   # constructor
     r"^return s\.isAlive\(\)&&!s\.level\(\)\.isClientSide;$",   # canUse: + group().mayThink (default true)
-    r"^__SIGHTED__$",                                       # moved to SiegeGroup.sighted (compared below)
+    r"^__SIGHTED__;$",                                      # moved to SiegeGroup.sighted (compared below)
 ]
 GOAL_NEW = [
     r"^private final SoldierBody body;$", r"^private final net\.minecraft\.world\.entity\.PathfinderMob s;$",
     r"^public SoldierBrainGoal\(SoldierBody body\)\{$", r"^this\.body=body;$", r"^this\.s=body\.mob\(\);$",
     r"^return s\.isAlive\(\)&&!s\.level\(\)\.isClientSide&&body\.group\(\)\.mayThink\(body\);$",
-    r"^__SIGHTED__$",
+    r"^__SIGHTED__;$",
 ]
 FIRE = [
     ("SoldierBody soldier", "SiegeSoldier s"), ("muzzle(soldier,", "muzzle(s,"), ("shoot(l,soldier,", "shoot(l,s,"),
@@ -113,18 +113,20 @@ FIRE = [
     ('if(soldier.stamp()!=0)arrow.getPersistentData().putLong("CampaignSource",soldier.stamp());', 'arrow.getPersistentData().putLong("CampaignSource",SOURCE-Math.max(0,s.town()));'),
     ('if(soldier.stamp()!=0)r.getPersistentData().putLong("CampaignSource",soldier.stamp());', 'r.getPersistentData().putLong("CampaignSource",SOURCE-Math.max(0,s.town()));'),
 ]
-FIRE_OLD = [r"^static final long SOURCE=-870000L;$"]            # moved to SoldierSide.SOURCE (same value, test 4d1)
-FIRE_NEW = [r"^static final long SOURCE=SoldierSide\.SOURCE;$"]
+FIRE_OLD = [r"^static final long SOURCE=-870000L;$"]            # moved to SoldierSide.SOURCE (same value, test 4d1); unused here now
+FIRE_NEW = []
 MUSKET = [("SoldierBody soldier", "SiegeSoldier s"), ("var s=soldier.mob();", ""),
           ('if(soldier.stamp()!=0)b.getPersistentData().putLong("CampaignSource",soldier.stamp());', 'b.getPersistentData().putLong("CampaignSource",SoldierFire.SOURCE-Math.max(0,s.town()));')]
 DAMAGE = [("SoldierBody soldier", "SiegeSoldier s"), ("var s=soldier.mob();", "")]
-DAMAGE_OLD = [r"instanceof SiegeSoldier s\)"]                   # attack filter: SiegeSoldier <=> SoldierBody with side ENEMY (only implementer)
-DAMAGE_NEW = [r"instanceof SoldierBody s\)\|\|s\.side\(\)!=SoldierSide\.ENEMY"]
+# attack filter: SiegeSoldier <=> SoldierBody with side ENEMY (its only implementer); whole statements, anchored (review 1b)
+DAMAGE_OLD = ["^" + re.escape("if(isShot(d)||!(d.getEntity()instanceof SiegeSoldier s)||FarCoordEntityGuard.isForgeFakePlayer(p))return;") + "$"]
+DAMAGE_NEW = ["^" + re.escape("if(isShot(d)||!(d.getEntity()instanceof SoldierBody s)||s.side()!=SoldierSide.ENEMY||FarCoordEntityGuard.isForgeFakePlayer(p))return;") + "$"]
 THREAT = [("Collection<? extends SoldierBody>members", "Collection<SiegeSoldier>members"), ("SoldierBody lead=null", "SiegeSoldier lead=null"),
           ("for(SoldierBody s:members)", "for(SiegeSoldier s:members)"), ("s.mob().isAlive()", "s.isAlive()"), ("s.member()", "s.member"),
           ("lead.member()", "lead.member"), ("lead.mob().", "lead.")]
-THREAT_OLD = [r"SoldierThreats\.ownSource\(e instanceof SiegeSoldier,"]     # own(): SoldierSide.own(ENEMY, ...) = baseline (truth table)
-THREAT_NEW = [r"SoldierSide\.own\(SoldierSide\.ENEMY,e instanceof SoldierBody b\?b\.side\(\):SoldierSide\.NONE,"]
+# own(): SoldierSide.own(ENEMY, ...) = baseline (truth table); whole statements, anchored (review 1b)
+THREAT_OLD = ["^" + re.escape('return e!=null&&SoldierThreats.ownSource(e instanceof SiegeSoldier,e.getPersistentData().contains("CampaignSource"));') + "$"]
+THREAT_NEW = ["^" + re.escape('return e!=null&&SoldierSide.own(SoldierSide.ENEMY,e instanceof SoldierBody b?b.side():SoldierSide.NONE,e.getPersistentData().contains("CampaignSource"));') + "$"]
 INF = [("java.util.Collection<? extends SoldierBody>members,SoldierBody who", "java.util.Collection<SiegeSoldier>members,SiegeSoldier who"),
        ("for(SoldierBody s:members)if(s.mob().isAlive()&&(who==null||s.member()<who.member()))", "for(SiegeSoldier s:members)if(s.isAlive()&&(who==null||s.member<who.member))")]
 SOLDIER = [("extends PathfinderMob implements SoldierBody{", "extends PathfinderMob{")]
@@ -134,10 +136,6 @@ SOLDIER_OLD = [r"^void setSoldierPose\(int pose\)\{$", r"^void shout\(int line,l
                r"^return direct!=null&&\(direct instanceof SiegeSoldier\|\|direct\.getPersistentData\(\)\.contains\(\"CampaignSource\"\)\);$"]
 SOLDIER_NEW = [r"^public void setSoldierPose\(int pose\)\{$", r"^public void shout\(int line,long now\)\{$", r"^public boolean hitDirectlySince\(int ticks\)\{$",
                r"^public boolean recentlyHurt\(\)\{$",
-               # the SoldierBody getters (new methods returning existing fields / constants)
-               r"^public (PathfinderMob mob|int side|int squad|int member|boolean hasGoal|double goalX|double goalZ|long stamp|SoldierGroup group)\(\)\{$",
-               r"^return (this|SoldierSide\.ENEMY|squad|member|hasGoal|goalX|goalZ|SoldierSide\.stamp\(SoldierSide\.ENEMY,town\)|SiegeGroup\.INSTANCE);$",
-               r"^\}$",
                # friendly(): SoldierSide.immune(ENEMY, ...) = baseline (truth table, 4d1)
                r"^int from=source\.getEntity\(\)instanceof SoldierBody b\?b\.side\(\):direct instanceof SoldierBody d\?d\.side\(\):SoldierSide\.NONE;$",
                r"^boolean stamped=direct!=null&&direct\.getPersistentData\(\)\.contains\(\"CampaignSource\"\);$",
@@ -174,8 +172,49 @@ def method(src, sig):
     return src[b0 + 1:k - 1]
 
 
+# SiegeSoldier's SoldierBody getters: each method whole, name paired with its body (review 1a); removed before the diff
+GETTERS = ["public PathfinderMob mob(){return this;}", "public int side(){return SoldierSide.ENEMY;}", "public int squad(){return squad;}",
+           "public int member(){return member;}", "public boolean hasGoal(){return hasGoal;}", "public double goalX(){return goalX;}",
+           "public double goalZ(){return goalZ;}", "public long stamp(){return SoldierSide.stamp(SoldierSide.ENEMY,town);}",
+           "public SoldierGroup group(){return SiegeGroup.INSTANCE;}"]
+# moved blocks: exact signatures, old and new (review 1c) - parameter names and order are part of the equivalence
+SIGS_OLD = ["private boolean soldierInLine(Vec3 eye,Vec3 aim){", "private double nearestPlayer(ServerLevel l){"]
+SIGS_NEW = ["public void sighted(SoldierBody b,Vec3 aim,UUID person,long ship,ServerLevel l,long now){",
+            "public boolean friendInLine(SoldierBody b,Vec3 eye,Vec3 aim){", "public double referenceDistance(SoldierBody b,ServerLevel l){"]
+CALLS_NEW = ["body.group().referenceDistance(body,l)", "body.group().friendInLine(body,eye,aim)",
+             "body.group().friendInLine(body,s.getEyePosition(),lastSeen)", "if(aim!=null)body.group().sighted(body,aim,person,ship,l,l.getGameTime());"]
+# SiegeGroup forwarders, each the whole method (review: G3 caught here as well as by the contract test)
+FORWARDS = ["public SoldierSquad squad(SoldierBody b){return SiegeInfantry.squad(of(b));}",
+            "public Collection<?extends SoldierBody>mates(SoldierBody b){return SiegeInfantry.of(of(b).town());}",
+            "public double[]aside(SoldierBody b){return SiegeInfantry.aside(of(b));}",
+            "public Vec3 searchSpot(SoldierBody b,long now){return SiegeInfantry.searchSpot(of(b),now);}",
+            "public void visited(SoldierBody b){SiegeInfantry.visited(of(b));}",
+            "public SoldierSearch searchOf(SoldierBody b){return SiegeInfantry.searchOf(of(b).town());}",
+            "public boolean relocate(ServerLevel l,SoldierBody b){return SiegeInfantry.relocate(l,of(b));}",
+            "private static SiegeSoldier of(SoldierBody b){return(SiegeSoldier)b;}"]
+CALLS_OLD = ["nearestPlayer(l)", "soldierInLine(eye,aim)", "soldierInLine(s.getEyePosition(),lastSeen)"]
+
+
+def fixed(name, ok, why):
+    print(f"{name}: {'ok' if ok else 'FAILED - ' + why}")
+    return ok
+
+
 def main():
     ok = True
+    sold = norm(new("SiegeSoldier.java"))
+    for g in GETTERS:
+        ok &= fixed("getter " + g.split("(")[0].split()[-1], sold.count(g) == 1, "expected exactly: " + g)
+        sold = sold.replace(g, "")
+    grp_raw, iface = norm(new("SiegeGroup.java")), norm(new("SoldierGroup.java"))
+    ok &= fixed("mayThink default true, overridden nowhere (review 1d)",
+                "default boolean mayThink(SoldierBody b){return true;}" in iface and "mayThink" not in grp_raw and "mayThink" not in norm(new("SiegeSoldier.java")), "SoldierGroup.mayThink must be return true; and not overridden")
+    for sig in SIGS_NEW: ok &= fixed("signature " + sig[:40], sig in grp_raw, "expected " + sig)
+    for f in FORWARDS: ok &= fixed("forward " + f[:45], f in grp_raw, "expected exactly " + f)
+    o_goal_raw, n_goal_raw = norm(old("SoldierBrainGoal.java")), norm(new("SoldierBrainGoal.java"))
+    for sig in SIGS_OLD: ok &= fixed("old signature " + sig[:40], sig in o_goal_raw, "base changed?")
+    for c in CALLS_NEW: ok &= fixed("call " + c[:50], c in n_goal_raw, "argument order / call missing")
+    for c in CALLS_OLD: ok &= fixed("old call " + c[:40], c in o_goal_raw, "base changed?")
     o_goal, o_sighted, o_blocks = cut_old_goal(norm(old("SoldierBrainGoal.java")))
     n_goal = norm(new("SoldierBrainGoal.java")).replace("if(aim!=null)body.group().sighted(body,aim,person,ship,l,l.getGameTime());", "__SIGHTED__;")
     ok &= compare("SoldierBrainGoal", o_goal, n_goal, GOAL, GOAL_OLD, GOAL_NEW)
@@ -192,7 +231,7 @@ def main():
     ok &= compare("SoldierDamage", norm(old("SoldierDamage.java")), norm(new("SoldierDamage.java")), DAMAGE, DAMAGE_OLD, DAMAGE_NEW)
     ok &= compare("SoldierThreatEvents", norm(old("SoldierThreatEvents.java")), norm(new("SoldierThreatEvents.java")), THREAT, THREAT_OLD, THREAT_NEW)
     ok &= compare("SiegeInfantry", norm(old("SiegeInfantry.java")), norm(new("SiegeInfantry.java")), INF, [], [])
-    ok &= compare("SiegeSoldier", norm(old("SiegeSoldier.java")), norm(new("SiegeSoldier.java")), SOLDIER, SOLDIER_OLD, SOLDIER_NEW)
+    ok &= compare("SiegeSoldier", norm(old("SiegeSoldier.java")), sold, SOLDIER, SOLDIER_OLD, SOLDIER_NEW)
     print("EQUIVALENT" if ok else "NOT EQUIVALENT")
     return 0 if ok else 1
 

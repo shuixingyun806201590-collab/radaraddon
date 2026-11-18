@@ -41,11 +41,6 @@ public final class SoldierThreats {
         return horizontal <= AIR_RANGE && agl >= MIN_AGL && agl < MAX_AGL;
     }
 
-    /** The campaign's own fire does not make its soldiers duck: a soldier's round / missile, or one stamped CampaignSource. */
-    public static boolean ownSource(boolean fromSoldier, boolean stampedCampaign) {
-        return fromSoldier || stampedCampaign;
-    }
-
     /** Does this soldier follow its squad's duck: the shoulder SAM not for aircraft; one hit directly (not by a blast) leaves it. */
     public static boolean follows(int duckKind, boolean antiAir, boolean leftByHit) {
         return duckKind != NONE && !(duckKind == AIR && antiAir) && !leftByHit;

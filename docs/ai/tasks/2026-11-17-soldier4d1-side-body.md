@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：代码 r1 已推（未编译），待代码审查
+- 状态：代码审查 r1 修后合，r2 已修（tools、死代码、卡），待复审
 - 来源：策划卡 [PL-022](../plans/PL-022-infantry-drama-friendly-20261117.md) 第 6 段 4D1；审卡 M5 / M13（"阵营参数化"实际要重写三条链路，先单独抽一层）
 - 执行：soldier 会话（session_01AcTM7NHRCTVq31fGTHdZyN），Claude Opus 5.5 / 高；允许替代：无
 - 准入：能推送 GitHub；能跑 `tools/ai/test_soldier_rules.py`、`test_siege_*` 和本卡的等价检查脚本
@@ -109,7 +109,7 @@
   - `SoldierSearch searchOf(SoldierBody b)`：**只读**，等于 `SiegeInfantry.searchOf`，不新建记忆。
   - `void sighted(SoldierBody b, Vec3 aim, UUID personOrNull, long shipOrZero, long now)`：调用条件写死为 `aim != null`。敌方实现原样照抄 2.2 那三条规则（查玩家放在实现里面），4D2 的友方实现是空方法。
   - `boolean relocate(ServerLevel l, SoldierBody b)`
-  - `boolean friendInLine(SoldierBody b, Vec3 eye, Vec3 aim)`：敌方实现就是现有的 `soldierInLine`，原样搬过去：检查同镇所有兵，不加班内过滤，和基线一致。
+  - `boolean friendInLine(SoldierBody b, Vec3 eye, Vec3 aim)`：敌方实现就是现有的 `soldierInLine`，原样搬过去，`mates` 加班内过滤。**（r1 更正，见第 6 段第 3 条：基线不分班，以基线为准）**
   - `double referenceDistance(SoldierBody b, ServerLevel l)`：敌方实现就是现有的 `nearestPlayer`，原样搬过去，偏差也原样保留，见第 7 段。
   - `default boolean mayThink(SoldierBody b) { return true; }`：给 4E 用，坐着时大脑让出。
 - **`SiegeGroup implements SoldierGroup`**：无状态单例 `INSTANCE`，内部用 `(SiegeSoldier) b` 强转，不往 `SoldierBody` 里加 `town()`。每个方法都只是一行转调：
@@ -166,6 +166,7 @@
 | 寻路配额 | `take` 没有优先级 | 离主人超过 12 格的跟随优先 |
 | 听觉 | 玩家 3 格内的枪声算成玩家发出的 | 决定友方兵开的枪算不算 |
 | 主人位置当目标点 | `hasGoal` / `goalX` / `goalZ` 只读快照 | 组定时写快照：坐标用 `CampaignIntel.playerPos` 取并过 `inWorld`；主人坐船时 `hasGoal = false` |
+| 4E 坐车时让出大脑 | `canUse` 已带 `group().mayThink`，但 BrainGoal 没有覆写 `stop()`：`mayThink` 变成 false 时 goal 会停，上一条路径和姿态却留着 | 4E / 4D2 覆写 `stop()`，停导航、姿态回到 HOLD |
 
 ## 4 验收（不许删改）
 ### 4.1 主证据：行为不变（审卡 M1）
@@ -231,15 +232,15 @@
   - "坐车进城，RPG 兵开不开火"：新旧 jar 对照，两边应该一样。
 
 ## 5 自检（交付前逐条勾）
-- [ ] 已推送，提交号：
-- [ ] 编译：未编译（写明）
-- [ ] `equiv_4d1.py` 比对通过（贴输出）；真值表、转调合同测试通过
-- [ ] 旁证：各项测试通过数，SIM_GATES 逐行 diff 为空，预览图已还原
-- [ ] 回归测试：新旧公式断言不同（贴输出）
-- [ ] 无吞异常；没有新增静态状态（`SiegeGroup` 无状态）
-- [ ] 协议 / 存档键 / 注册 ID：未改；2.4 的 public 签名未改
-- [ ] 与整合线冲突文件（`git merge-tree --write-tree origin/integrate-20261014 HEAD`）
-- [ ] **接口通知**（PL-022：签名一定下就通知）：
+- [x] 已推送。代码头是审查 r1 所看的 `4acb79484`；r2（审查修正，只动 tools、两处死代码和卡）的提交号见第 8 段。
+- [x] 编译：未编译，容器里没有 Gradle。审查者逐处核对了 1.20.1 的 API，交整合会话构建。
+- [x] `equiv_4d1.py` 输出 `EQUIVALENT`。用审查者的 23 个故意改动复核，r2 全部抓到（r1 漏 13 个）。真值表、转调合同测试都通过。
+- [x] 旁证：`test_soldier_rules` r2 跑了 15698 项，0 失败；SIM_GATES 两次输出逐行 diff 为空；SIEGE 测试全过，预览图已还原。
+- [x] 回归：`4d1: regression - old formula immune, new rule not (FRIENDLY hit by ENEMY)` 通过。
+- [x] 无吞异常；没有新增静态状态（`SiegeGroup` 无状态）。
+- [x] 协议、存档键、注册 ID 都没改；2.4 列出的 public 签名都没改，有合同检查守着。
+- [x] 与整合线：`git merge-tree --write-tree origin/integrate-20261014(cd0ff8526) HEAD` 无冲突，tree `e9360001…`；审查者在试合并后的树上测试也全过。
+- [x] **接口通知**（PL-022：签名一定下就通知）：11-18 已发 GV-21（session_01AcTM7NdPzJfnZQHKZMHdDT）和 SIEGE（session_01AcTM7Q6ZtjE8ux86JwEXEM），内容如下：
   - GV-21：`SoldierBody` / `SoldierSide` 的签名；同轴机枪继续按 `SiegeSoldier` 排除，或者改成"实现 `SoldierBody` 且 `side()==ENEMY`"，**不能只判是否实现 `SoldierBody`**；
   - SIEGE：报点路径改走 `SiegeGroup.sighted`，规则不变。
 
@@ -255,6 +256,7 @@
   1. BrainGoal 里装 mob 的字段名沿用 `s`，没有改成 `m`。这样改动行数最少，反向替换表也最短。
   2. `SoldierGroup.sighted` 多了一个参数 `ServerLevel l`：在实现里查玩家需要它，调用方传入 `l.getGameTime()` 作为 now。
   3. `friendInLine` 原样搬过去，**不加班内过滤**。基线 `soldierInLine` 检查的是同镇所有兵，第 3 段"`mates` 加班内过滤"这句写错了，以基线为准。
+  4. `SoldierFire` / `SoldierMusket` / `SoldierDamage` 的形参叫 `soldier`，不叫卡上写的 `body`：`SoldierFire.java:74` 已经有一个局部变量 `ServerPlayer body`，叫 `body` 会编译不过。
 - **主证据**：
   - `python3 tools/ai/soldier/equiv_4d1.py` 输出 `EQUIVALENT`，覆盖 7 个文件和 3 段搬走的代码块。
   - 自证：故意在 BrainGoal 改一个阈值（`<= 3` 改成 `<= 4`），或在 `SiegeGroup.friendInLine` 改一个常数（`0.5` 改成 `0.4`），脚本都报 `NOT EQUIVALENT` 并指出是哪条语句；随后已还原。
@@ -289,6 +291,24 @@
 - `SoldierGroup` 的方法每兵每 tick 都通过接口调用一次。只有一个实现时 JIT 会内联掉，开销远小于 HashMap 查找和射线。
 
 ## 8 审查结论（审查者填，见 [REVIEW](../REVIEW.md)）
+- **代码审查 r1**（Opus 5.5 / 最高 子会话，11-18）：修后合。生产代码已核实与基线等价，编译方面没发现问题。r2 已改：
+  - 问题 1（中）：`equiv_4d1.py` 白名单过宽，审查者的 23 个故意改动漏抓 13 个。r2 改为：
+    - getter 按"方法名 + 方法体"整段钉住；
+    - `attack` / `own` 整句锚定；
+    - 搬走的三块连同签名、调用处的实参顺序一起比；
+    - 7 个转调方法和 `of()` 整段钉住；
+    - 检查 `mayThink` 默认为 true，且城镇一侧没有覆写。
+
+    用审查者的脚本复跑，23 个全部抓到。
+  - 问题 2（中）：第 5 段自检已逐条勾选并附证据；GV-21 和 SIEGE 的通知已发。
+  - 问题 3（低）：合同检查钉住 `SiegeSoldier` 的 9 个 getter 和 `stamped` 那一行、`own()`、`attack` 的过滤条件、`mayThink`；新增变异体：`stamp()` 返回 0、`own` 不看戳、`friendInLine` 提前返回。
+  - 问题 4（低）：`friendInLine` 的合同改为检查去掉注释后的代码（三处关键写法）。
+  - 问题 5（低）：第 3 段恢复原句，加注"r1 更正"；第 6 段补上第 4 处偏差（形参叫 `soldier`）。
+  - 问题 6（低）：
+    - 删掉死代码 `SoldierThreats.ownSource` 和 `SoldierFire.SOURCE`，4A 的那条测试改用 `SoldierSide.own`；
+    - `hostile` 的真值表补满 9 格；
+    - 白名单里永远匹配不到的 `__SIGHTED__` 改成能匹配的写法；
+    - 3.4 接缝表补上"4E 坐车时让出大脑：要覆写 `stop()`"。
 - **审卡 r1**（Opus 5.5 / 最高 子会话，11-17）：有条件通过。必须改 M1–M10，r2 已全部改：
   - M1：原定主证据证明不了行为不变，改为反向替换等价检查、真值表、转调合同三项；
   - M2：`owner()` 和 `CrewOwned.owner()` 撞名，改名为 `group()`；

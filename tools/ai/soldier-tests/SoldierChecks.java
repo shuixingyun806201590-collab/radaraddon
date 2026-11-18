@@ -1066,7 +1066,7 @@ public final class SoldierChecks {
         // aircraft rule
         check(SoldierThreats.airQualifies(48, 6) && SoldierThreats.airQualifies(10, 39), "4a: low close aircraft qualifies");
         check(!SoldierThreats.airQualifies(49, 20) && !SoldierThreats.airQualifies(10, 5) && !SoldierThreats.airQualifies(10, 40), "4a: far / parked / high do not");
-        check(SoldierThreats.ownSource(true, false) && SoldierThreats.ownSource(false, true) && !SoldierThreats.ownSource(false, false), "4a: the campaign's own rounds do not count");
+        check(SoldierSide.own(SoldierSide.ENEMY, SoldierSide.ENEMY, false) && SoldierSide.own(SoldierSide.ENEMY, SoldierSide.NONE, true) && !SoldierSide.own(SoldierSide.ENEMY, SoldierSide.NONE, false), "4a: the campaign's own rounds do not count (SoldierSide.own, 4D1)");
         // duck: blast idempotent, cap, aircraft cooldown, blast overrides aircraft
         SoldierDuck d = new SoldierDuck();
         check(d.blast(100, 1, 2, 3) && d.kind == SoldierThreats.BLAST && d.until == 100 + SoldierThreats.BLAST_HOLD, "4a: blast starts a duck");
@@ -1283,7 +1283,7 @@ public final class SoldierChecks {
 
     // ---------------- SOLDIER-4D1: side / body / group (behaviour unchanged) ----------------
 
-    /** The baseline rule for the campaign's soldiers (SiegeSoldier.friendly / SoldierThreats.ownSource at 52fbe4d6f). */
+    /** The baseline rule for the campaign's soldiers (SiegeSoldier.friendly / SoldierThreats.ownSource at 52fbe4d6f; ownSource removed in 4D1 review). */
     static boolean baseline(boolean fromSoldier, boolean stamped) {
         return fromSoldier || stamped;
     }
@@ -1310,7 +1310,7 @@ public final class SoldierChecks {
         // hostile
         check(SoldierSide.hostile(SoldierSide.ENEMY, SoldierSide.FRIENDLY) && SoldierSide.hostile(SoldierSide.FRIENDLY, SoldierSide.ENEMY), "4d1: different sides hostile");
         check(!SoldierSide.hostile(SoldierSide.ENEMY, SoldierSide.ENEMY) && !SoldierSide.hostile(SoldierSide.FRIENDLY, SoldierSide.FRIENDLY), "4d1: same side not hostile");
-        check(!SoldierSide.hostile(SoldierSide.NONE, SoldierSide.ENEMY) && !SoldierSide.hostile(SoldierSide.FRIENDLY, SoldierSide.NONE), "4d1: NONE never hostile here");
+        for (int a : sides) for (int b : sides) check(SoldierSide.hostile(a, b) == (a != SoldierSide.NONE && b != SoldierSide.NONE && a != b), "4d1: hostile(" + a + ", " + b + ")");
         // stamp
         for (int t : new int[]{-1, 0, 3, 1002}) {
             long st = SoldierSide.stamp(SoldierSide.ENEMY, t);
@@ -1325,6 +1325,20 @@ public final class SoldierChecks {
         check(!code(src("campaign/soldier/SoldierThreatEvents.java")).contains("SiegeSightings") && !code(src("campaign/soldier/SoldierThreatEvents.java")).contains("instanceof SiegeSoldier"), "4d1: threat events go by side");
         String ss = src("campaign/soldier/SiegeSoldier.java");
         check(ss.contains("extends PathfinderMob implements SoldierBody"), "4d1: SiegeSoldier is a SoldierBody");
+        String ssc = code(ss).replaceAll("\\s+", " ");
+        for (String g : new String[]{"public int side() { return SoldierSide.ENEMY; }", "public int squad() { return squad; }", "public int member() { return member; }",
+                "public boolean hasGoal() { return hasGoal; }", "public double goalX() { return goalX; }", "public double goalZ() { return goalZ; }",
+                "public long stamp() { return SoldierSide.stamp(SoldierSide.ENEMY, town); }", "public SoldierGroup group() { return SiegeGroup.INSTANCE; }",
+                "boolean stamped = direct != null && direct.getPersistentData().contains(\"CampaignSource\");"})
+            check(ssc.contains(g), "4d1: SiegeSoldier pins " + g);
+        String te = code(src("campaign/soldier/SoldierThreatEvents.java")).replaceAll("\\s+", " ");
+        check(te.contains("return e != null && SoldierSide.own(SoldierSide.ENEMY, e instanceof SoldierBody b ? b.side() : SoldierSide.NONE, e.getPersistentData().contains(\"CampaignSource\"));"), "4d1: own() pinned");
+        String dm = code(src("campaign/soldier/SoldierDamage.java")).replaceAll("\\s+", " ");
+        check(dm.contains("if (isShot(d) || !(d.getEntity() instanceof SoldierBody s) || s.side() != SoldierSide.ENEMY || FarCoordEntityGuard.isForgeFakePlayer(p)) return;"), "4d1: Musket attack filter pinned");
+        String gi = code(src("campaign/soldier/SoldierGroup.java")).replaceAll("\\s+", " ");
+        check(gi.contains("default boolean mayThink(SoldierBody b) { return true; }") && !src("campaign/soldier/SiegeGroup.java").contains("mayThink"), "4d1: mayThink default true, not overridden for the town");
+        String gc = code(src("campaign/soldier/SiegeGroup.java"));
+        check(gc.contains("for (SiegeSoldier o : SiegeInfantry.of(s.town()))") && gc.contains("along < 0.5 || along > len") && gc.contains("lengthSqr() < 1.0"), "4d1: friendInLine keeps the town-wide line check (code)");
         check(code(ss).contains("return SoldierSide.immune(SoldierSide.ENEMY, from, stamped);")
                 && code(ss).contains("int from = source.getEntity() instanceof SoldierBody b ? b.side() : direct instanceof SoldierBody d ? d.side() : SoldierSide.NONE;"),
                 "4d1: friendly() is only the adapter onto SoldierSide.immune (side of the source, stamp)");

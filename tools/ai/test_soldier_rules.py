@@ -53,6 +53,9 @@ MUTANTS = [
     ("soldier/SoldierSide.java", "return side == ENEMY ? SOURCE - Math.max(0, town) : 0L;", "return SOURCE - Math.max(0, town);", "soldier4d1"),
     ("soldier/SiegeGroup.java", "return SiegeInfantry.searchOf(of(b).town());", "return SiegeInfantry.search(of(b).town());", "soldier4d1"),
     ("soldier/SiegeSoldier.java", "return SoldierSide.immune(SoldierSide.ENEMY, from, stamped);", "return stamped;", "soldier4d1"),
+    ("soldier/SiegeSoldier.java", "return SoldierSide.stamp(SoldierSide.ENEMY, town);", "return 0L;", "soldier4d1"),
+    ("soldier/SoldierThreatEvents.java", "SoldierSide.NONE, e.getPersistentData().contains(\"CampaignSource\"));", "SoldierSide.NONE, false);", "soldier4d1"),
+    ("soldier/SiegeGroup.java", "if (along < 0.5 || along > len) continue;", "if (along < 0.5 || along > len) return false;", "soldier4d1"),
 ]
 
 

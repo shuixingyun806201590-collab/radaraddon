@@ -38,8 +38,6 @@ import java.util.Random;
  * on the chosen aircraft. Top-level class; server thread.
  */
 public final class SoldierFire {
-    /** Campaign-side stamp on the soldier's missile (CampaignCombat / CampaignBases never intercept a stamped round; resolves to no unit). */
-    static final long SOURCE = SoldierSide.SOURCE;
     private static final long SEEKER_RACK = 0x534f4c4449455200L;   // "SOLDIER"
     static final float[] PITCH = {1.25f, 1.0f, 0.7f, 1.0f, 1.0f}, VOLUME = {1.6f, 2.0f, 2.6f, 2.0f, 2.0f};
 

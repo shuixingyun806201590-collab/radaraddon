@@ -9,7 +9,7 @@ package com.yourname.radaraddon.campaign.soldier;
  */
 public final class SoldierSide {
     public static final int NONE = -1, ENEMY = 0, FRIENDLY = 1;
-    /** Campaign-side stamp base for soldiers' rounds (SoldierFire.SOURCE points here; CampaignCombat / CampaignBases ignore stamped rounds). */
+    /** Campaign-side stamp base for soldiers' rounds (CampaignCombat / CampaignBases ignore stamped rounds; was SoldierFire.SOURCE). */
     public static final long SOURCE = -870000L;
 
     private SoldierSide() {}
