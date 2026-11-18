@@ -2918,5 +2918,13 @@
   "message.radaraddon.turret_ring.internal_error": "炮塔操作出错，详情见服务端日志",
   "message.radaraddon.turret_ring.look": "请看着一个炮塔座圈（8 格内）",
   "message.radaraddon.turret_ring.not_active": "炮塔没有激活、正在收起，或正被别的操作者占用",
-  "message.radaraddon.turret_ring.live_only": "座圈上只有武器站这类留位方块：炮塔至少要有一块普通方块（放在座圈正上方），武器站装在它上面"
+  "message.radaraddon.turret_ring.live_only": "座圈上只有武器站这类留位方块：炮塔至少要有一块普通方块（放在座圈正上方），武器站装在它上面",
+  "block.radaraddon.turret_trunnion": "炮耳轴",
+  "message.radaraddon.turret_trunnion.assembled": "火炮已装上耳轴",
+  "message.radaraddon.turret_trunnion.put_back": "火炮已拆回",
+  "message.radaraddon.turret_trunnion.no_cannon": "耳轴正上方没有可组装的火炮：把炮身的一块放在耳轴正上方，炮身沿耳轴朝向排成一条线",
+  "message.radaraddon.turret_trunnion.axis": "炮身方向和耳轴朝向（%s）不在一条线上：转一下耳轴或炮身",
+  "message.radaraddon.turret_trunnion.in_turret": "这个耳轴在激活的炮塔里：火炮随炮塔一起激活和收起",
+  "message.radaraddon.turret_trunnion.internal_error": "火炮组装出错，详情见服务端日志",
+  "message.radaraddon.turret_ring.no_gun": "这座炮塔上没有装好火炮的耳轴"
 }

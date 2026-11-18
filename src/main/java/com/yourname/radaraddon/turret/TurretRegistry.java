@@ -15,7 +15,7 @@ import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.RegistryObject;
 
 /**
- * PL-023 turret loader: new ids only (block / item / block entity "turret_ring"). The turning turret reuses the flat
+ * PL-023 turret loader: new ids only (blocks / items / block entities "turret_ring", "turret_trunnion"). The turning turret reuses the flat
  * crane's part entity and structure type (no new entity, channel or packet). Top-level class.
  */
 public final class TurretRegistry {
@@ -28,11 +28,25 @@ public final class TurretRegistry {
 			() -> BlockEntityType.Builder.of((pos, state) -> new TurretRingBlockEntity(TurretRegistry.RING_BE.get(), pos, state), RING.get())
 					.build(null));
 
+	/** P2: the gun trunnion (our own low cannon mount; new ids). */
+	public static final RegistryObject<Block> TRUNNION = BLOCKS.register("turret_trunnion", TurretTrunnionBlock::new);
+	public static final RegistryObject<Item> TRUNNION_ITEM = ITEMS.register("turret_trunnion", () -> new BlockItem(TRUNNION.get(), new Item.Properties()));
+	public static final RegistryObject<BlockEntityType<TurretTrunnionBlockEntity>> TRUNNION_BE = BES.register("turret_trunnion",
+			() -> BlockEntityType.Builder.of((pos, state) -> new TurretTrunnionBlockEntity(TurretRegistry.TRUNNION_BE.get(), pos, state), TRUNNION.get())
+					.build(null));
 	/**
 	 * P1b: our functional blocks that stay real blocks on an active turret ({@link TurretFrames}). Only blocks whose own
 	 * code maps through TurretFrames belong here.
 	 */
 	public static final TagKey<Block> LIVE = BlockTags.create(new ResourceLocation("radaraddon", "turret_live"));
+
+	/**
+	 * P2: a live block with a block model sets this while a turret carries it, so its model is not drawn at the built
+	 * cell (the stand-in in the turret part, without it, is what is seen). Blocks drawn by a block entity renderer turn
+	 * themselves ({@link TurretFrames#renderTurn}) and need no such property.
+	 */
+	public static final net.minecraft.world.level.block.state.properties.BooleanProperty CARRIED =
+			net.minecraft.world.level.block.state.properties.BooleanProperty.create("carried");
 
 	private TurretRegistry() {}
 

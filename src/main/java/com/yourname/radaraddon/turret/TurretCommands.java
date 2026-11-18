@@ -21,7 +21,8 @@ import net.minecraftforge.fml.common.Mod;
  * PL-023 P1 test controls (the gun, the crew gunner and the AI come in P2 / P3): {@code /radar_turret} on the turret ring
  * the player looks at (8 blocks; on a ship the hit is in shipyard coordinates, VS2's Level.clip):
  * {@code status}; {@code yaw <deg> [deg/s]} (relative to the turret as built, clockwise seen from above); {@code stop};
- * {@code toggle} (activate / stow, as a right-click). Operators only; writes as a hand ({@link TurretLease#HAND}).
+ * {@code toggle} (activate / stow, as a right-click); P2: {@code pitch <deg> [deg/s]} (every gun trunnion of the turret,
+ * up positive), {@code fire} (CBC's own fireShot on every gun). Operators only; writes as a hand ({@link TurretLease#HAND}).
  * Top-level class.
  */
 @Mod.EventBusSubscriber(modid = "radaraddon")
@@ -43,6 +44,20 @@ public final class TurretCommands {
 				.then(Commands.literal("stop").executes(c -> {
 					ring(c).halt(TurretLease.HAND);
 					return status(c);
+				}))
+				.then(Commands.literal("pitch")
+						.then(Commands.argument("deg", DoubleArgumentType.doubleArg(-90.0, 90.0))
+								.executes(c -> pitch(c, Double.NaN))
+								.then(Commands.argument("speed", DoubleArgumentType.doubleArg(0.5, TurretTrunnionBlockEntity.RATE_MAX))
+										.executes(c -> pitch(c, DoubleArgumentType.getDouble(c, "speed"))))))
+				.then(Commands.literal("fire").executes(c -> {
+					int n = 0;
+					for (TurretTrunnionBlockEntity t : ring(c).trunnions()) {
+						if (t.fire()) n++;
+					}
+					int fired = n;
+					c.getSource().sendSuccess(() -> Component.literal("guns fired: " + fired), false);
+					return n;
 				}))
 				.then(Commands.literal("yaw")
 						.then(Commands.argument("deg", DoubleArgumentType.doubleArg(-360.0, 360.0))
@@ -71,12 +86,30 @@ public final class TurretCommands {
 		return status(c);
 	}
 
+	private static int pitch(CommandContext<CommandSourceStack> c, double speed) throws CommandSyntaxException {
+		TurretRingBlockEntity be = ring(c);
+		int n = 0;
+		for (TurretTrunnionBlockEntity t : be.trunnions()) {
+			if (t.command(DoubleArgumentType.getDouble(c, "deg"), speed)) n++;
+		}
+		if (n == 0) {
+			c.getSource().sendFailure(Component.translatable("message.radaraddon.turret_ring.no_gun"));
+			return 0;
+		}
+		return status(c);
+	}
+
 	private static int status(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
 		TurretRingBlockEntity be = ring(c);
 		String line = String.format(Locale.ROOT, "turret ring %s: %s, yaw %.1f -> %.1f%s, blocks lost %d", be.getBlockPos().toShortString(),
 				be.active() ? (be.stowing() ? "stowing" : "active") : "stowed", be.yaw(), be.yawTarget(), be.turning() ? " (turning)" : "",
 				be.lostBlocks());
 		c.getSource().sendSuccess(() -> Component.literal(line), false);
+		for (TurretTrunnionBlockEntity t : be.trunnions()) {
+			String g = String.format(Locale.ROOT, "  trunnion %s: %s, elevation %.1f -> %.1f (%.0f..%.0f)", t.getBlockPos().toShortString(),
+					t.running() ? "gun assembled" : "no gun", t.pitch(), t.pitchTarget(), t.pitchRange()[0], t.pitchRange()[1]);
+			c.getSource().sendSuccess(() -> Component.literal(g), false);
+		}
 		return 1;
 	}
 }

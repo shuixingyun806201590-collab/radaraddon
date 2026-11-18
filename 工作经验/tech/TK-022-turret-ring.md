@@ -1,6 +1,6 @@
 # TK-022 炮塔座圈：让 Create 构件炮塔"像 VS 结构"（按格受击、可交互），不用 CBC 炮座、不做 VS 子船
 
-- 状态：P1 已实现（座圈、转方位、Create 自带交互、CBC 炮弹按格受击、收起守恒）+ P1b 留位功能方块（机枪武器站接线未编译）；容器真客户端 47 项过；整模组未 gradle 编译，用户整合包运行待验｜首次：2026-11-18｜最近复发：—
+- 状态：P1 已实现（座圈、转方位、Create 自带交互、CBC 炮弹按格受击、收起守恒）+ P1b 留位功能方块（机枪武器站接线未编译）+ P2 炮耳轴（真 CBC 炮装炮 / 俯仰 / 随炮塔转 / 开火）；容器真客户端 61 项过；整模组未 gradle 编译，用户整合包运行待验｜首次：2026-11-18｜最近复发：—
 - 关键词：炮塔 座圈 装载器 turret_ring 强力胶 激活 收起 按方块摧毁 逐格 穿甲 onClip calculateBlockPenetration 拉杆 活板门 构件交互 CranePartEntity TurretHits TurretPen 机炮累积伤害 回落 租约 GroundTurretPort CrewGunBackend
 - 牵涉模块：`turret/*`、`mixin/cbc/MixinAbstractCannonProjectileTurretBlocks`、复用 `crane/rig`（CranePartEntity / CranePartContraption / CraneSearchContraption / CraneRigServo / CraneRigFollow）
 - 相关：[PL-023](../../docs/ai/plans/PL-023-turret-loader-20261118.md)、[P1 卡](../../docs/ai/tasks/2026-11-18-turret-p1-ring.md)、[TK-005](TK-005-nested-contraption.md)、[TK-010](TK-010-taov-tank-turret.md)、[TK-013 CBC](TK-013-cbc-cannons.md)、[TK-013 吊机](TK-013-crane-flat-rig.md)、[TK-016](TK-016-vs-contraption-transition.md)、[TK-018](TK-018-crew-control.md)；容器台 `tools/ai/turret/realgame/`
@@ -30,7 +30,12 @@ turret_ring（方块 + 方块实体，唯一 tick 源，存档只追加 Turret* 
 ## 留位功能方块（P1b）
 我们自己的功能方块（武器站）按"方块位置"被界面、遥控、AI、网络包寻址，搬进构件就全断。做法：标签 `radaraddon:turret_live` 的方块激活时留在原位当真方块，`TurretFrames`（两端各一张弱引用表，座圈每刻登记）给出炮塔转角，方块自己的代码在出世界坐标前过它；构件里放同状态占位格管碰撞 / 点击 / 受击。接一种方块要做四件事：进标签；位置 / 方向出口过 `TurretFrames.point / direction / directionToBuilt`；渲染器用 `renderTurn`；形状在 `TurretFrames.live` 时返回空并给方块属性加 `dynamicShape()`。
 
+## 炮耳轴（P2）
+`turret_trunnion` = 我们自己的矮炮座：方块实体实现 CBC `ControlPitchContraption.Block`，炮实体（CBC 的 `PitchOrientedContraptionEntity`）按 `controllerPos` 找它，不用混入。装炮照抄 `CannonMountBlockEntity.assemble`（取上方那格的 `CannonContraptionProviderBlock`），所以附属模组的炮自动兼容。每刻两端写炮实体的 `yaw / pitch / 位置`（CBC 炮座也是这样写）：yaw = 搭建朝向 + 炮塔转角，pitch = 仰角 × CBC 的符号（朝向为 +X 或 −Y/−Z 时为 +），位置 = `TurretFrames.point(耳轴上方那格底面中心)`。事实：CBC 铸铁炮尾 `facing` 朝炮口反方向才组装；CBC 对未知控制器的俯仰限位取不到数据包值（返回默认），限位由耳轴自己管；带方块模型的留位方块要有 `carried` 状态，否则原位还画一个不转的。
+
 ## 不变量
+- 炮的姿态只有耳轴伺服 + 炮塔伺服两个来源，都在服务端；拆炮前必须先摆回搭建姿态（CBC 按实体当前姿态写回方块）。
+- 炮件不进炮塔构件（搜索跳过 `CannonContraptionProviderBlock`）；开火只调 CBC 的 `fireShot`。
 - 留位方块只收自己代码已过 `TurretFrames` 的方块；占位格与真方块同生死（占位被打掉 → 毁真方块；真方块没了 → 撤占位）；收起前剔除占位格（否则会在原位再写一个没有方块实体的同名方块）。
 - 姿态只有座圈伺服一个来源；渲染、碰撞、受击、收起都用部件实体的同一姿态。客户端不自己按 20 Hz 跑。
 - 炮塔方块的受击数值只从 CBC 取（装甲表、弹的弹道属性、CBC 配置），算式与 CBC 一致；改 `TurretPen` 先跑 `tools/ai/turret/test_turret_pure.sh --mutate`，再跑容器对照（同弹同速打车体与炮塔，结果必须一致）。
@@ -47,7 +52,7 @@ turret_ring（方块 + 方块实体，唯一 tick 源，存档只追加 Turret* 
 - 方案 B（炮塔做 VS 子船 + 约束）、C（沿用 TAOV 结构炮塔）：见 PL-023 §4，未做。
 
 ## P1 没做（PL-023 P2–P6）
-炮（耳轴、CBC 炮件、俯仰、开火）与 `GroundTurretPort` / `CrewGunBackend`；跳弹改向（现在跳弹 = 弹被挡下）；过穿爆炸、榴弹 / 我们自己的武器打炮塔；悬空碎块；座圈被毁的后果；非 Create 自带的交互（按钮、铁活板门、其他模组舱门）；炮塔等效配重（激活后炮塔不计入船质量，TK-010）；带方块实体的格被打掉后的存储 / 实体清理；红石激活。
+`GroundTurretPort` / `CrewGunBackend` 实现；跳弹改向（现在跳弹 = 弹被挡下）；过穿爆炸、榴弹 / 我们自己的武器打炮塔；悬空碎块；座圈被毁的后果；非 Create 自带的交互（按钮、铁活板门、其他模组舱门）；炮塔等效配重（激活后炮塔不计入船质量，TK-010）；带方块实体的格被打掉后的存储 / 实体清理；红石激活。
 
 ## 回归保护
 - `tools/ai/turret/test_turret_pure.sh --mutate`：28 项 + 4 变异。

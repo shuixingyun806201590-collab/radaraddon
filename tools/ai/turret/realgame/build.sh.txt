@@ -65,12 +65,13 @@ mkdir -p $T/jar/META-INF $T/jar/assets/radaraddon/lang $T/jar/data/radaraddon/lo
 for d in blockstates models/block models/item; do
   mkdir -p $T/jar/assets/radaraddon/$d
   cp $R/assets/radaraddon/$d/turret_ring.json $T/jar/assets/radaraddon/$d/
+  cp $R/assets/radaraddon/$d/turret_trunnion*.json $T/jar/assets/radaraddon/$d/
 done
 cp $R/data/radaraddon/loot_tables/blocks/turret_ring.json $T/jar/data/radaraddon/loot_tables/blocks/
 cp $R/assets/radaraddon/lang/en_us.json $R/assets/radaraddon/lang/zh_cn.json $T/jar/assets/radaraddon/lang/
 # the live tag as shipped plus the test block
 mkdir -p $T/jar/data/radaraddon/tags/blocks
-printf '{"replace": false, "values": [{"id": "radaraddon:weaponcontrolsystem_2", "required": false}, "radaraddon:test_live"]}\n' > $T/jar/data/radaraddon/tags/blocks/turret_live.json
+printf '{"replace": false, "values": [{"id": "radaraddon:weaponcontrolsystem_2", "required": false}, "radaraddon:turret_trunnion", "radaraddon:test_live"]}\n' > $T/jar/data/radaraddon/tags/blocks/turret_live.json
 cp $HERE/mods.toml.txt $T/jar/META-INF/mods.toml
 cp $HERE/mixins.turrettest.json.txt $T/jar/mixins.turrettest.json
 printf '{"pack":{"description":"turret self-test","pack_format":15}}\n' > $T/jar/pack.mcmeta

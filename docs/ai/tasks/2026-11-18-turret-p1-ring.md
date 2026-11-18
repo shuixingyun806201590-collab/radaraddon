@@ -83,6 +83,21 @@
 - **运行待验（用户整合包）**：真机枪武器站装在炮塔上——模型是否画在转过去的位置、炮镜遥控进入、瞄准与弹着（两层旋转）、AI / ECS 使用、装弹箱（右键占位格）、被 CBC 打掉；`rcws` 这几处改动的整模组编译。
 - **限制**：座圈上至少要有一块普通方块（留位方块不能直接当枢轴）；重机炮武器站（带独立炮管方块）与机炮吊舱还没进标签；其他模组的功能方块不在此列。
 
+### 6c P2 炮耳轴（用户 11-18："做一个类似于 cbc 的火炮底座的方块，包含适配 cbc 及其附属 mod 的火炮结构，让他能俯仰"）
+- **做了**：新方块 `turret_trunnion`（炮耳轴，只追加 id；方块 / 物品 / 方块实体）。炮身的一块放在耳轴正上方、炮身沿耳轴朝向排成一条线，那一块就是俯仰轴。
+  - **装炮用 CBC 自己的代码**：取耳轴上方那块的 `CannonContraptionProviderBlock.getCannonContraption()` → `assemble` → `PitchOrientedContraptionEntity.create(…, 本方块实体)`，和 CBC 炮座的流程一样。所以 CBC 及其附属模组里凡是能装上 CBC 炮座的炮，都能装上耳轴；装填、开火、炸膛、存档仍是 CBC 的。耳轴方块实体实现 CBC 的 `ControlPitchContraption.Block`，CBC 的炮实体按位置认它当控制器（不需要混入）。
+  - **俯仰**：自己的伺服（`CraneRigServo` 一行，服务端权威、客户端跟随），大炮 −10…+60、机关炮 −10…+85，默认 12°/s；每刻两端把炮实体摆到"耳轴上方那格 + 朝向 + 仰角"。
+  - **在炮塔里**：耳轴是留位功能方块（6b）。炮塔激活时装炮、收起前先放平再拆炮；炮的位置经 `TurretFrames` 跟着炮塔走，偏航直接加上炮塔转角（两次都绕竖直轴，相加即可，没有嵌套旋转）。耳轴用方块模型，所以加了 `carried` 状态：激活期间原位不画，看到的是构件里的占位格。
+  - **单独使用**：不在炮塔里时，扳手 / 空手右键耳轴装炮 / 拆炮，就是一座固定的俯仰炮架。
+  - **搜索**：新 `TurretSearchContraption` 跳过所有炮件（`CannonContraptionProviderBlock`），炮件不进炮塔构件，也避开了用户包里"Create 不许搬散装炮件"的限制（TK-010）。
+  - 命令：`/radar_turret pitch <度> [度/秒]`、`/radar_turret fire`（看着座圈，作用于炮塔上所有耳轴）。
+- **容器真客户端（运行已验·容器，第 10 轮，[日志](evidence/turret-p1/turret-test-run10-gun.log)）**：`TURRET_TEST done: 61 pass, 0 fail`，GL 错误 0。新增 14 项，用**真 CBC 铸铁炮**（炮尾 + 药室 + 两节炮管，程序连接并装了火药包和实心弹）：
+  - T 地面单独耳轴：CBC 装上；仰 30° 后炮膛方向 (0, 0.5, 0.866)；超限命令被夹到 60；`fireShot` 发出 1 发，出膛速度 (0, 1.00, 1.73) = 正好 30°；拆回 4 块。
+  - P 炮塔上（倾斜的 VS 船）：激活时装炮、耳轴标 `carried`；炮塔转 37° 后炮膛方向与轴位置都对；仰 20° 后炮膛 = 偏航 37° + 仰 20°（差 0.0001）；客户端炮实体姿态 = 服务端；开火 1 发，出膛方向与炮膛世界方向差 0.7°；收起时炮放平、拆回原位 4 块、无残留炮实体；再激活炮再次装上。
+  - 截图：`turret-0-ground-gun.png`、`turret-2b-gun-elevated.png`。
+- **容器里踩到的**：CBC 铸铁炮尾的 `facing` 要朝**炮口反方向**（朝炮口不组装；与 TK-013"方向件朝炮口"对炮尾端不符，已在 TK-022 记）；量出膛方向要在 `fireShot` 的同一刻读（0.3 秒后重力已把 30° 拉到 20°）。
+- **没做 / 运行待验**：`GroundTurretPort`、`CrewGunBackend` 实现（下一步，等 CREW-P3 合入的签名）；红石开火 / 组装；仰角限位按车体遮挡；机关炮、速射闩、附属模组的炮在耳轴上（走同一条 CBC 组装路径，未逐个验）；用户包 5.8.3edited；炮身（CBC 炮实体）被炮弹打——仍打不到，和 CBC 原装炮座一样；耳轴占位格被打掉后炮按搭建朝向落回（炮塔转着时位置不对）；后坐。
+
 ## 7 风险与未知
 - 用户包是 CBC 5.8.3edited：`TurretHits` 反射的三个成员名（`getBallisticProperties`、`lastPenetratedBlock`、`penetrationTime`）、`CBCConfigs.SERVER.munitions.*` 四个配置、`ClientboundPlayBlockHitEffectPacket` 构造器须在本机 jar 上核对；对不上时炮塔块打不动并记一次 WARN，不崩。
 - 装甲表按世界坐标取（`BlockArmorPropertiesProvider.toughness(level, state, pos, …)`）：仿形 / Copycat 这类要读方块实体的装甲，在炮塔上取不到 → 按方块默认值（P4）。

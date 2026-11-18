@@ -5,7 +5,6 @@ import com.simibubi.create.content.contraptions.glue.SuperGlueEntity;
 import com.yourname.radaraddon.crane.rig.CranePartContraption;
 import com.yourname.radaraddon.crane.rig.CranePartEntity;
 import com.yourname.radaraddon.crane.rig.CraneRigMath;
-import com.yourname.radaraddon.crane.rig.CraneSearchContraption;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -15,6 +14,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
@@ -42,9 +42,9 @@ public final class TurretAssembler {
 	}
 
 	public static TurretAssembly assemble(ServerLevel level, BlockPos ring) {
-		CraneSearchContraption search = new CraneSearchContraption(ring);
+		TurretSearchContraption search = new TurretSearchContraption(ring);
 		try {
-			if (!search.search(level, Direction.UP)) {
+			if (!search.search(level)) {
 				return TurretAssembly.failed(msg("no_structure"));
 			}
 		} catch (AssemblyException e) {
@@ -90,7 +90,12 @@ public final class TurretAssembler {
 			g.discard();
 		}
 		for (BlockPos p : live) {
-			part.addStandIn(p, level.getBlockState(p));
+			BlockState st = level.getBlockState(p);
+			part.addStandIn(p, st);
+			if (st.hasProperty(TurretRegistry.CARRIED)) {
+				// its model is drawn by the stand-in from here on (flag 2 | 16: clients told, no neighbour reactions)
+				level.setBlock(p, st.setValue(TurretRegistry.CARRIED, true), 2 | 16);
+			}
 		}
 		if (!live.isEmpty()) {
 			part.fitBounds();
@@ -131,6 +136,12 @@ public final class TurretAssembler {
 			part.snapPose(Vec3.atLowerCornerOf(pivot), CraneRigMath.IDENTITY);
 			part.setOwner(null);
 			part.disassemble();
+		}
+		for (BlockPos p : live) {
+			BlockState st = level.isLoaded(p) ? level.getBlockState(p) : null;
+			if (st != null && st.hasProperty(TurretRegistry.CARRIED) && st.getValue(TurretRegistry.CARRIED)) {
+				level.setBlock(p, st.setValue(TurretRegistry.CARRIED, false), 2 | 16);
+			}
 		}
 		for (AABB g : glue) {
 			level.addFreshEntity(new SuperGlueEntity(level, g.move(ring.getX(), ring.getY(), ring.getZ())));

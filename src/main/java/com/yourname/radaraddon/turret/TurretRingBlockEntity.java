@@ -155,6 +155,19 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 		return null;
 	}
 
+	/** P2: the gun trunnions among this turret's live blocks (loaded ones). */
+	public List<TurretTrunnionBlockEntity> trunnions() {
+		List<TurretTrunnionBlockEntity> out = new ArrayList<>();
+		if (level != null) {
+			for (BlockPos p : live) {
+				if (level.isLoaded(p) && level.getBlockEntity(p) instanceof TurretTrunnionBlockEntity t) {
+					out.add(t);
+				}
+			}
+		}
+		return out;
+	}
+
 	/** Local → world (shipyard) rotation of the turret at {@code yawDeg}: about +Y by −yaw (Minecraft's yaw turns the other way). */
 	public static double[] rotation(double yawDeg) {
 		return CraneRigMath.axisAngle(0.0, 1.0, 0.0, -yawDeg);
@@ -227,6 +240,9 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 				stowing = true;
 				s.setSpeed(0, Math.max(s.speed(0), 45.0));
 				s.setTarget(0, s.value(0) + CraneRigMath.wrap(0.0 - s.value(0)));
+				for (TurretTrunnionBlockEntity t : trunnions()) {
+					t.command(0.0, Double.NaN);   // P2: the guns come level while the turret turns back
+				}
 				if (player != null) {
 					player.displayClientMessage(TurretAssembler.msg("stowing"), true);
 				}
@@ -253,6 +269,13 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 			stowing = false;
 			lost = 0;
 			partial.clear();
+			// P2: every trunnion in the turret puts its cannon together (CBC's own assembly); a miss is told, the turret stays
+			for (TurretTrunnionBlockEntity t : trunnions()) {
+				net.minecraft.network.chat.Component said = t.assembleGun();
+				if (!t.running() && player != null) {
+					player.sendSystemMessage(said);
+				}
+			}
 		}
 		if (player != null) {
 			player.displayClientMessage(o.message(), true);
@@ -263,6 +286,9 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 	private void putBack(ServerLevel sl, boolean force, @Nullable ServerPlayer player) {
 		TurretAssembly o;
 		try {
+			for (TurretTrunnionBlockEntity t : trunnions()) {
+				t.disassembleGun();   // P2: the guns first, as built
+			}
 			o = TurretAssembler.disassemble(sl, worldPosition, part(), glue, live, force);
 		} catch (RuntimeException e) {
 			LOG.error("[turret] stowing at {} failed", worldPosition.toShortString(), e);
@@ -299,6 +325,9 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 		super.remove();
 		if (level instanceof ServerLevel sl && active && VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
 			try {
+				for (TurretTrunnionBlockEntity t : trunnions()) {
+					t.disassembleGun();
+				}
 				TurretAssembler.disassemble(sl, worldPosition, part(), glue, live, true);
 			} catch (RuntimeException e) {
 				LOG.error("[turret] putting back (ring broken) at {} failed", worldPosition.toShortString(), e);
@@ -468,7 +497,7 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 		checkLive();
 		healPartial(sl.getGameTime());
 		boolean moving = s.moving();
-		if (stowing && !moving && Math.abs(CraneRigMath.wrap(s.value(0))) < 1.0e-6) {
+		if (stowing && !moving && Math.abs(CraneRigMath.wrap(s.value(0))) < 1.0e-6 && gunsLevel()) {
 			putBack(sl, false, null);
 			return;
 		}
@@ -479,6 +508,16 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 			sendData();
 		}
 		wasMoving = moving;
+	}
+
+	/** P2: every gun of the turret is level and at rest (the turret is only put back then). */
+	private boolean gunsLevel() {
+		for (TurretTrunnionBlockEntity t : trunnions()) {
+			if (t.running() && (t.elevating() || Math.abs(t.pitch()) > 1.0e-6)) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	// ---- save / sync ----------------------------------------------------------------------------------------------------
