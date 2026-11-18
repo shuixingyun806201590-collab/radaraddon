@@ -19,14 +19,17 @@ import net.minecraftforge.client.model.data.ModelData;
 /**
  * CREW-L1 (PL-027): the carousel autoloader (3 x 3 x 1 since user 11-18; drawn from the centre cell only) drawn by its block entity (placeholder until ART-AL1: a part's model
  * {@code radaraddon:block/crew_autoloader_<base|carousel|lift|rammer>} is used when that file exists, else simple boxes).
+ * The rounds are the stored stacks drawn with their own CBC / add-on models ({@link CrewRoundDraw}, user 11-18), in the ring
+ * and on the lift tray (the tray's round leaves the ring and rides the rammer's stroke into the breech).
  * Base still; carousel turns cell by cell in SELECT; the lift arm rises in LIFT and stays up through the rams; the rammer
  * pushes toward the gun in each ram. Turns with the turret (TurretFrames.renderTurn) and faces the gun as built. Draws
  * into the buffer the block entity dispatcher gives (no own batch). Top-level.
  */
 public final class CrewAutoloaderRenderer implements BlockEntityRenderer<CrewAutoloaderBlockEntity> {
     static final String[] PARTS = {"base", "carousel", "lift", "rammer"};
-    private static final BlockState BASE = Blocks.GRAY_CONCRETE.defaultBlockState(), METAL = Blocks.IRON_BLOCK.defaultBlockState(),
-            ROUND = Blocks.CUT_COPPER.defaultBlockState(), CHARGE = Blocks.WAXED_EXPOSED_CUT_COPPER.defaultBlockState();
+    private static final BlockState BASE = Blocks.GRAY_CONCRETE.defaultBlockState(), METAL = Blocks.IRON_BLOCK.defaultBlockState();
+    /** A ring cell's round box (radial length, width, height): charge on the tray, projectile on the charge. */
+    static final float CELL_LEN = 0.62f, CELL_W = 0.2f, CELL_H = 0.2f, CELL_Z = -0.97f, CHARGE_Y = 0.16f;
     static final float LIFT_UP = 70f, RAM_STROKE = 0.9f;
     /** The 3 x 3 x 1 footprint (user 11-18): ring half-width (2.8 across) and the carousel's top. */
     static final float RING_R = 1.4f, RING_H = 0.6f;
@@ -64,15 +67,16 @@ public final class CrewAutoloaderRenderer implements BlockEntityRenderer<CrewAut
         }
         pose.pushPose();                                                    // carousel: turns about the centre
         pose.mulPose(Axis.YP.rotationDegrees(-carousel));
-        if (!model(pose, buf, "carousel", light, overlay, -0.5f)) {
-            for (int i = 0; i < CrewAutoloaderRules.SLOTS; i++) {          // 22 cells: a tray each, charge below, projectile above, lying radially
-                pose.pushPose();
-                pose.mulPose(Axis.YP.rotationDegrees(i * 360f / CrewAutoloaderRules.SLOTS));
-                box(pose, buf, METAL, -0.08f, 0.12f, -1.32f, 0.08f, 0.16f, -0.62f, light, overlay);
-                if (be.filled(CrewAutoloaderRules.SLOTS + i)) box(pose, buf, CHARGE, -0.07f, 0.16f, -1.25f, 0.07f, 0.3f, -0.7f, light, overlay);
-                if (be.filled(i)) box(pose, buf, ROUND, -0.05f, 0.3f, -1.28f, 0.05f, 0.4f, -0.74f, light, overlay);
-                pose.popPose();
-            }
+        boolean frame = model(pose, buf, "carousel", light, overlay, -0.5f);
+        int onTray = be.trayCell();
+        for (int i = 0; i < CrewAutoloaderRules.SLOTS; i++) {              // 22 cells: charge below, projectile above, lying radially
+            pose.pushPose();
+            pose.mulPose(Axis.YP.rotationDegrees(i * 360f / CrewAutoloaderRules.SLOTS));
+            if (!frame) box(pose, buf, METAL, -0.08f, 0.12f, -1.32f, 0.08f, CHARGE_Y, -0.62f, light, overlay);
+            int c = CrewAutoloaderRules.SLOTS + i;
+            if (c != onTray) cell(be.stack(c), pose, buf, light, overlay, CHARGE_Y);
+            if (i != onTray) cell(be.stack(i), pose, buf, light, overlay, CHARGE_Y + CELL_H);
+            pose.popPose();
         }
         pose.popPose();
         pose.popPose();
@@ -98,8 +102,12 @@ public final class CrewAutoloaderRenderer implements BlockEntityRenderer<CrewAut
         pose.mulPose(Axis.YP.rotationDegrees(facingDeg));
         if (!model(pose, buf, "lift", light, overlay, 0f)) {
             box(pose, buf, METAL, -0.15f, -0.06f, -0.3f, 0.15f, 0f, 0.3f, light, overlay);           // the tray
-            if ((phase == CrewAutoloaderRules.LIFT) || (phase == CrewAutoloaderRules.RAM_SHOT && ram < RAM_STROKE * 0.5f))
-                box(pose, buf, ROUND, -0.05f, 0f, -0.27f, 0.05f, 0.1f, 0.27f, light, overlay);       // the round riding up
+        }
+        if (onTray >= 0) {                                                  // the real round riding up, then pushed with the rammer
+            pose.pushPose();
+            pose.translate(0, 0, -Math.min(ram, RAM_STROKE));               // the gun is -z here
+            CrewRoundDraw.draw(be.stack(onTray), pose, buf, light, overlay, 0.54f, 0.26f, 0.26f);
+            pose.popPose();
         }
         pose.popPose();
         float armTop = (float) (ty - 0.06), armX = (float) tx, armZ = (float) tz;
@@ -156,6 +164,15 @@ public final class CrewAutoloaderRenderer implements BlockEntityRenderer<CrewAut
                 light, overlay, ModelData.EMPTY, RenderType.cutout());
         pose.popPose();
         return true;
+    }
+
+    /** One ring cell's real round (user 11-18), lying radially nose outward (-z), at height {@code y}. */
+    private static void cell(net.minecraft.world.item.ItemStack s, PoseStack pose, MultiBufferSource buf, int light, int overlay, float y) {
+        if (s.isEmpty()) return;
+        pose.pushPose();
+        pose.translate(0, y, CELL_Z);
+        CrewRoundDraw.draw(s, pose, buf, light, overlay, CELL_LEN, CELL_W, CELL_H);
+        pose.popPose();
     }
 
     private static void box(PoseStack pose, MultiBufferSource buf, BlockState s, float x0, float y0, float z0, float x1, float y1, float z1,

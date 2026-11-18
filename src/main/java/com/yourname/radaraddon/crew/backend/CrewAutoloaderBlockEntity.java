@@ -76,6 +76,11 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
     /** The trunnion relative to this block, as built (client: the rammer pushes into the breech one block above it); null until known. */
     @Nullable int[] gunOff;
     private int lastRefillLog = -1;
+    /**
+     * User 11-18 (rounds drawn with CBC's own models): the slot whose round is on the lift tray now (projectile from the lift
+     * to its ram, the charge in its ram), -1 none; synced so the client draws that real stack on the tray, not in the ring.
+     */
+    int tray = -1;
 
     public CrewAutoloaderBlockEntity(BlockPos pos, BlockState state) {
         super(CrewContent.AUTOLOADER_BE, pos, state);
@@ -191,6 +196,9 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
 
     private void enter(int p) {
         phase = p;
+        tray = p == CrewAutoloaderRules.LIFT ? (cell >= 0 && filled(cell) ? cell : chargeCell())
+                : p == CrewAutoloaderRules.RAM_SHOT ? (cell >= 0 && filled(cell) ? cell : -1)
+                : p == CrewAutoloaderRules.RAM_CHARGE ? chargeCell() : -1;
         ticks = 0;
         ramAt = -1;
         tries = 0;
@@ -205,6 +213,7 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
         ramAt = -1;
         tries = 0;
         cell = -1;
+        tray = -1;
         setChanged();
         sync();
     }
@@ -232,6 +241,7 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
                     worldPosition.toShortString(), s.getItem(), slot, after, CrewAutoloaderRules.RAM_RETRY, CrewAutoloaderRules.RAM_WAIT);
             return false;
         }
+        if (slot == tray) tray = -1;                                       // into the breech: off the tray (synced by the slot change)
         inv.setStackInSlot(slot, ItemStack.EMPTY);
         CrewSeats.log("autoloader %s: rammed %s from cell %d (bore %d -> %d)%s%s", worldPosition.toShortString(), s.getItem(), slot, before, after,
                 tries > 1 ? " after " + tries + " tries" : "", other ? ", kept the " + back.getItem() + " it pushed out" : "");
@@ -353,6 +363,16 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
         return !inv.getStackInSlot(slot).isEmpty();
     }
 
+    /** The stack in a slot (client: the renderer draws it with its own model; user 11-18). Do not modify. */
+    public ItemStack stack(int slot) {
+        return inv.getStackInSlot(slot);
+    }
+
+    /** The slot whose round rides the lift tray now, -1 none ({@link #tray}). */
+    public int trayCell() {
+        return tray;
+    }
+
     private void sync() {
         if (level != null && !level.isClientSide()) level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
     }
@@ -372,6 +392,7 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
         tag.putDouble("AlAngle", angle);
         tag.putInt("AlFacing", gunFacing.get3DDataValue());
         if (gunOff != null) tag.putIntArray("AlGunOff", gunOff);
+        tag.putInt("AlTray", tray);
     }
 
     @Override
@@ -389,6 +410,7 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
         gunFacing = d.getAxis().isHorizontal() ? d : Direction.NORTH;
         int[] off = tag.getIntArray("AlGunOff");
         gunOff = off.length == 3 ? off : null;
+        tray = tag.contains("AlTray") ? tag.getInt("AlTray") : -1;
     }
 
     @Override
