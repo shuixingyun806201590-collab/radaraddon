@@ -2,6 +2,9 @@
   "replace": false,
   "values": [
     "radaraddon:weaponcontrolsystem_2",
-    "radaraddon:turret_trunnion"
+    "radaraddon:turret_trunnion",
+    "radaraddon:crew_seat_driver",
+    "radaraddon:crew_seat_gunner",
+    "radaraddon:crew_seat_commander"
   ]
 }

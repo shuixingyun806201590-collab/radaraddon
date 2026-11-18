@@ -35,6 +35,13 @@ public class CrewSeatEntity extends Entity {
             K_LAST_T = "CrewLastTick", K_MISS = "CrewMisses", K_GONE = "CrewShipGoneAt";
     /** Rider's feet sit this far above the seat entity (0.5 above the block; the seat's cushion top is 6/16). */
     static final double RIDE_OFFSET = 0.15;
+    /**
+     * User 11-18 (a seat on a turret): the seat's own cell, synced so the client's seat entity follows an active turret's turn
+     * as well ({@link #followTurret}); the server's {@link #seatPos} is the same cell. Entity data only (nothing saved twice).
+     */
+    private static final net.minecraft.network.syncher.EntityDataAccessor<java.util.Optional<BlockPos>> ANCHOR =
+            net.minecraft.network.syncher.SynchedEntityData.defineId(CrewSeatEntity.class,
+                    net.minecraft.network.syncher.EntityDataSerializers.OPTIONAL_BLOCK_POS);
 
     @Nullable UUID seatId;
     @Nullable BlockPos seatPos;
@@ -60,6 +67,7 @@ public class CrewSeatEntity extends Entity {
         seatPos = pos.immutable();
         misses = 0;
         goneAt = -1;
+        entityData.set(ANCHOR, java.util.Optional.of(seatPos));
     }
 
     @Nullable
@@ -86,12 +94,40 @@ public class CrewSeatEntity extends Entity {
 
     @Override
     protected void defineSynchedData() {
+        entityData.define(ANCHOR, java.util.Optional.empty());
+    }
+
+    /** The seat's cell: {@link #seatPos} on the server, the synced anchor on the client; null before binding. */
+    @Nullable
+    BlockPos anchor() {
+        return seatPos != null ? seatPos : entityData.get(ANCHOR).orElse(null);
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        followTurret();
+    }
+
+    /**
+     * User 11-18 ("炮塔一激活就掉下来了"): a crew seat on an active turret stays a real block in its built cell (turret_live tag,
+     * TK-022) and the seat entity - with its rider - rides where the turret carries that cell now ({@link
+     * com.yourname.radaraddon.turret.TurretFrames#point}), both sides every tick; stowed (or never on a turret) it is back at its
+     * own cell. Coordinates are the seat's own (world or the ship's shipyard), as everywhere else for this entity.
+     */
+    void followTurret() {
+        BlockPos a = anchor();
+        if (a == null || !level().isLoaded(a)) return;
+        Vec3 built = new Vec3(a.getX() + 0.5, a.getY() + CrewSeats.SEAT_ENTITY_Y, a.getZ() + 0.5);
+        Vec3 to = com.yourname.radaraddon.turret.TurretFrames.point(level(), a, built, 1f);
+        if (to.distanceToSqr(position()) > 1.0e-6) setPos(to.x, to.y, to.z);
     }
 
     @Override
     protected void readAdditionalSaveData(CompoundTag tag) {
         seatId = tag.hasUUID(K_ID) ? tag.getUUID(K_ID) : null;
         seatPos = tag.contains(K_POS, Tag.TAG_LONG) ? BlockPos.of(tag.getLong(K_POS)) : null;
+        entityData.set(ANCHOR, java.util.Optional.ofNullable(seatPos));
         ListTag l = tag.getList(K_LAST, Tag.TAG_DOUBLE);
         lastWorld = l.size() == 3 ? new double[]{l.getDouble(0), l.getDouble(1), l.getDouble(2)} : null;
         lastSpeed = tag.getDouble(K_SPEED);
@@ -136,10 +172,14 @@ public class CrewSeatEntity extends Entity {
 
     /** Yaw of the seat block's facing (seatPos on the server; the client's seat entity stands in its own block). */
     float seatYaw(float otherwise) {
-        BlockPos p = seatPos != null ? seatPos : blockPosition();
+        BlockPos p = anchor() != null ? anchor() : blockPosition();
         if (!level().isLoaded(p)) return otherwise;
         BlockState s = level().getBlockState(p);
-        return s.getBlock() instanceof CrewSeatBlock ? s.getValue(CrewSeatBlock.FACING).toYRot() : otherwise;
+        if (!(s.getBlock() instanceof CrewSeatBlock)) return otherwise;
+        net.minecraft.core.Direction f = s.getValue(CrewSeatBlock.FACING);
+        // user 11-18: on an active turret the seat faces where the turret has turned it (unchanged when not live)
+        Vec3 d = com.yourname.radaraddon.turret.TurretFrames.direction(level(), p, Vec3.atLowerCornerOf(f.getNormal()), 1f);
+        return d == null ? f.toYRot() : (float) Math.toDegrees(Math.atan2(-d.x, d.z));
     }
 
     @Override

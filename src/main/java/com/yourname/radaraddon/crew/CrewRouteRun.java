@@ -44,6 +44,8 @@ public final class CrewRouteRun {
     int scriptTick = -1, scriptLen;
     double[] scriptFrom;
     boolean physicsOff;
+    /** User 11-18: the route index whose step up is climbed (higher than a jump from the ground; CrewRules.stepNeedsClimb); -1 none. */
+    int climbAt = -1;
     /** CREW-P1c: the hatch of the current hatch move, opened once the hand is up ({@link CrewMoves#hatchOpenAt}). */
     long[] pendingOpen;
 

@@ -43,9 +43,10 @@ public class CrewSeatBlock extends Block implements EntityBlock {
     private final int role;
 
     public CrewSeatBlock(int role) {
-        super(Properties.of().strength(2.0F, 6.0F).sound(SoundType.METAL).noOcclusion());
+        // dynamicShape: the shape depends on whether an active turret carries the seat (turret_live tag, TK-022; user 11-18)
+        super(Properties.of().strength(2.0F, 6.0F).sound(SoundType.METAL).noOcclusion().dynamicShape());
         this.role = role;
-        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH));
+        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(com.yourname.radaraddon.turret.TurretRegistry.CARRIED, false));
     }
 
     /** {@link CrewSeatAssign#ROLE_DRIVER} etc. */
@@ -55,7 +56,7 @@ public class CrewSeatBlock extends Block implements EntityBlock {
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> b) {
-        b.add(FACING);
+        b.add(FACING, com.yourname.radaraddon.turret.TurretRegistry.CARRIED);   // CARRIED (added 11-18, default false): drawn by the turret's stand-in
     }
 
     @Nullable
@@ -107,7 +108,9 @@ public class CrewSeatBlock extends Block implements EntityBlock {
     @Override
     @SuppressWarnings("deprecation")
     public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext ctx) {
-        return SHAPE;
+        // user 11-18: on an active turret the seat stays a real block here (turret_live); the turret's stand-in at the turning
+        // position takes collision / clicks (TurretLiveInteraction forwards the click here)
+        return com.yourname.radaraddon.turret.TurretFrames.live(level, pos) ? net.minecraft.world.phys.shapes.Shapes.empty() : SHAPE;
     }
 
     @Override

@@ -96,6 +96,7 @@ public final class CrewEvents {
         CrewPlayerRescue.tick(e.getServer());
         CrewSeats.drainLater();
         CrewRoutes.tickEnd(e.getServer());                      // CREW-P1b R13: hull routes move at tick END
+        CrewSeats.tickLandings(e.getServer());                  // user 11-18: a crew member set down inside the ground is lifted (logged)
         CrewDrive.tickEnd(e.getServer());                       // CREW-P2: a seated player drives through the driver
         CrewGun.tickEnd(e.getServer());                         // CREW-P3: ... and lays / fires the gun through the gunner
         long now = e.getServer().overworld().getGameTime();
