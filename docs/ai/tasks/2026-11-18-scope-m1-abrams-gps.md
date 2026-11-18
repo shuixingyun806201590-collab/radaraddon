@@ -307,7 +307,10 @@
   - **运行（容器）**：P3S 回归 `-Dcrew.p3s=gun` 带真 X 键 42/0 PASS；P3 回归 `-Dcrew.p3=gun` 21/0 PASS；crew 协议 4 握手正常。
   - **M1 专属的 §4.2 场景还没跑**：测距、提前量命中、守卫拦截、吞键都要在台上放现代炮镜方块并写 M1 驱动，与 M1b / M1c 一起做。所以现在是**运行待验**。
   - 整模组 `compileJava` 待合线后由 Grok 做。
-- **已知限制 / 运行待验（8.7 L2 / L3）**：拆掉现代炮镜方块后车组视角最多 1 s 才回到 P3 视角；GroundGunBackend 四参 aim 与 P3 逐位相同只在代码层面成立，运行待验（需 TAOV）。
+- **已知限制（8.7 L2 + 8.6 L2 / M1_FLIP_READS，CREW 11-18 要求合并成一条）**：拆掉现代炮镜方块后，车组视角要等 optics 缓存过期（≤ 20 刻）且连续 60 次读不到（约 3 s），才会回到 P3 / T0 视角，合计最多约 4 s；在此期间仍是 M1 视场。这是有意防抖，避免区块时载时卸把已存距离和提前量反复清零。
+- **已知限制（M1b/M1c 审查 8.8 L1）**：按 F1 隐藏 GUI 时，M1 的圆形遮罩和分划也会一起隐藏（它们在 GUI 层绘制）。
+- **说明（8.8 L2）**：P3 文字行里的“下一发 %s”是下一发要装的弹；七段数码左侧的 S / H 是膛内弹种（装填时写入），两者来源不同。
+- **运行待验（8.7 L3）**：GroundGunBackend 四参 aim 与 P3 逐位相同，目前只在代码层面成立（需 TAOV，离线和测试台都测不了）。
 - 已知限制（CREW 11-18 §3.7.1 第 2d 条；TURRET 11-18 回复后更新）：新炮塔的端口 `turret/TurretGroundPort` 实现 `GroundTurretPort`（含 `pointVelocity`），提前量链不受端口阻挡——P3T B 段的 `TurretGunBackend` 只要也覆盖 `aim(..., velMps, tick)` 走 `GroundGunnery.aimAt(pos, velMps)` 就有提前量（由 CREW 在 B 段决定）；走默认实现则只有超高。`TurretGroundPort` 只对大口径炮返回，机炮返回 null（机炮炮塔无 M1 火控）。
 - 已知限制（审卡 L3）：车组入口只认**本船上**的现代炮镜方块；放在地面、绑定船上炮的方块，车组入口找不到（单独使用仍可）。
 - 已知限制（审卡 H3）：超高不随弹种变（P3 后端两弹共用弹道参数）。
@@ -473,4 +476,7 @@
 - 8.7 L2：写为已知限制（§6.1）：拆掉现代炮镜方块后，车组视角最多 20 刻（1 s）后才回到 P3 视角；不加方块实体移除回调（共享方块实体类不动）。
 - 8.7 L3：§6.1 列为运行待验：GroundGunBackend 四参 aim 与 P3 逐位相同（代码层面：四参委托五参传零向量，`aimAt` 同一调用；真类依赖 TAOV，离线与测试台都测不了）。
 - 8.7 L4：合线提示，已知；后合者删重复的 `heldMount`。
+
+### 8.9 CREW 复看（11-18，`feat/scope-m1@65bffb60`；原文要点）
+crew/* 部分通过，待 `test_crew_rules --mutate` 结果后可合。M1 已修：`CrewLaseResultPacket` 带 stored（服务端 laseRange，追加在 range 之后，协议 4 不变），客户端以 `CrewLaser.wheelBase(stored)` 起步，INVALID / FAR 只闪 40 刻后回到已存距离。复跑：test_crew_rules 308/308，分层检查 none，替身对照 7/7；test_scope_m1 85/85。L1–L4 处理认可。范围说明：M1b/c 新增的 CrewM1Hud / CrewM1Reticle / CrewSevenSeg 和 M1_FLIP_READS 改动只用分层契约和测试核对过，没有逐行审，逐行审由卡头审查者负责。意见：M1_FLIP_READS = 60 意味着现代炮镜拆掉后 M1 视场最多还会保持约 3 s，已与 L2 合并写入 §6.1 已知限制。
 
