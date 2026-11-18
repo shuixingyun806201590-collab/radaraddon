@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：草稿 r2（审卡 r1 驳回，已按 14 条改，待复审）
+- 状态：草稿 r3（审卡 r1、r2 驳回，均已改入；r3 只复核 r2 的新问题）
 - 来源：用户看 4A 录像后的反馈（11-18，经整合会话转达）："soldier的问题是还是动作有点卡一卡的"。整合会话定的顺序：本卡先做，然后双方小队互打，4B1/4B2 排在这两项之后。
 - 执行：soldier 会话（session_01AcTM7NHRCTVq31fGTHdZyN），Claude Opus 5.5 / 高；允许替代：无
 - 准入：能推送 GitHub；能跑 `tools/ai/test_soldier_rules.py`；能用 `tools/ai/soldier/realgame/` 台架在容器里起真客户端、录像、逐帧记录。
@@ -66,7 +66,10 @@
   - 开枪后 1 tick 内从 `startValue` 线性升到 1，之后 3 tick 内按 `(1 − u)²` 降到 0（u = (sinceShot − 1) / 3）；
   - `sinceShot < 0` 或 ≥ 4 返回 0。
   - 连射时，新一枪的 `startValue` 取开枪那一刻的当前值，不会回零再升。
-- `float clampDt(float age, float lastAge)`：返回 `age - lastAge`。差值 < 0（客户端重建了实体）或 > 4（卡顿）时返回 -1，表示"按首帧处理：直接取目标值、不过渡"。
+- `float clampDt(float age, float lastAge)`：返回 `age - lastAge`。三种情况返回 -1，表示"按首帧处理：直接取目标值、不过渡"：
+  - `lastAge` 是 NaN：没画过，`SiegeSoldier` 里 `lastAge` 初始化为 `Float.NaN`；
+  - 差值 < 0；
+  - 差值 > 4（卡顿）。
 
 `SoldierPose` 加防抖：
 - `static int settle(int current, int wanted, int heldTicks)`：
@@ -84,7 +87,7 @@
     - `SoldierFire.shoot`：在 `:63` 的发射器 / 非活世界守卫之后，`:103` 的 Musket 早退之前，调 `soldier.fired()`。脱靶也算。
     - `launch`：`addFreshEntity` 成功之后（`:171` 附近）。
     - `rocket`：`addFreshEntity` 成功之后（`:200` 附近）。
-  - 客户端在 `onSyncedDataUpdated` 里：第一次收到这个值只记下，不算开枪（兵刚进视距时的初始值）；之后值每变一次，记 `clientShotAt = tickCount` 和 `clientKickFrom = 当前后坐量`。
+  - 客户端在 `onSyncedDataUpdated` 里：`tickCount == 0` 时收到的值（实体随生成包带来的初始数据）只记下、不算开枪；之后值每变一次，记 `clientShotAt = tickCount` 和 `clientKickFrom = 当前后坐量`。默认值 0 不会随初始数据发过来，所以进视距后真开的第一枪不会被吞掉。
 
 ### 3.3 客户端（`client/SiegeSoldierRenderer`；状态放在 `SiegeSoldier` 的字段上）
 `SiegeSoldier` 加客户端字段（普通 float 和数组，不引用任何客户端类）：
@@ -92,7 +95,7 @@
 - `String blendModel`：上一帧成功画出的模型 id。
 - `int blendChanged`：上次看到的 `clientChanged`。
 - `float blendAt`：过渡开始时的 age。
-- `float drawYaw, drawFlat, drawCrouch, lastAge`。
+- `float drawYaw, drawFlat, drawCrouch`；`float lastAge = Float.NaN`；`float lastDt`（本帧 `clampDt` 的结果，给台架判断首帧）。
 - 加公开只读 getter，给台架读真实画出的值。
 
 渲染流程（每帧一次）：
@@ -102,8 +105,9 @@
    - `clientChanged != blendChanged`（姿态变了，哪怕模型没变，比如 AIM 片段从放枪跳回举枪）。
    `dt == -1`（首帧或卡顿）时不开始过渡，直接画目标。
 3. 绘制：`SamModels.rawSoldierBlend(id, f[1], from, weight(age - blendAt), last, level, edges, pose, buffers, light, overlay)`。
-   - 返回 true（模型已载入）：`blendModel = id`、`blendChanged = clientChanged`，`last` 已由方法写好。
-   - 返回 false（还在解析）：改画 hold，**也用 `rawSoldierBlend`**，同样的 from/last。`blendModel` 和 `blendChanged` 不更新，等目标模型载入后再按第 2 步从 hold 过渡过去。
+   - 返回 true（模型已载入）：`blendModel = id`。
+   - 返回 false（还在解析或加载失败）：改画 hold，**也用 `rawSoldierBlend`**，同样的 from/last；`blendModel` 记成 hold 的 id。目标模型载入后，它和 hold 的 id 不同，第 2 步自然再开始一次从 hold 出发的过渡。加载失败时就一直画 hold 循环，不冻结。
+   - 无论成败，`blendChanged = clientChanged`。
 4. **身体朝向**：渲染用 `drawYaw = approachYaw(drawYaw, rotLerp(partial, yBodyRotO, yBodyRot), dt, YAW_MAX, YAW_TAU)`，代替原来的 `body`。`dt == -1` 时直接取目标。只改画面：字幕、碰撞箱、实体朝向数据都不动。
 5. **卧倒 / 下蹲**（只在 fallback 路径，4F 交付真模型后不走这里）：
    - `drawFlat = amount(drawFlat, flat(want), dt, 12, 8)`，`drawCrouch = amount(drawCrouch, want == CROUCH, dt, 4, 4)`；`dt == -1` 时直接取 0 或 1。
@@ -111,7 +115,7 @@
 6. **后坐**：`k = kick(age - clientShotAt, clientKickFrom)`。卧倒程度 > 0 或 `deathTime > 0` 时 k = 0。整个模型绕脚底后仰 `4° × k`、后移 `0.04 × k`，放在朝向旋转之后、卧倒变换之前。
 
 `SamNode` / `SamModels`（只加不改）：
-- 节点编号：`SamModels.rawSoldierBlend` 第一次遇到一个模型时，和 `rawSoldier` 一样建 LOD 表（`SOLDIER_LOD.add(id)` → `soldierLod`），并按前序给每个节点设好 `soldierIndex`（`SamNode` 新字段）。编号是预先算好的，被跳过的子树不影响后面节点的编号。
+- LOD 和节点编号：`SamModels.rawSoldierBlend` 和 `rawSoldier` 一样走 `SOLDIER_LOD.add(id)` 建 LOD 表。节点编号用单独的标记：`SamNode` 新字段 `soldierIndex` 初始为 -1；`rawSoldierBlend` 发现模型第一个节点的 `soldierIndex < 0` 时，按前序给整棵树编号。这样即使别的路径先调过 `rawSoldier`，编号也照样会设。编号是预先算好的，被跳过的子树不影响后面节点的编号。
 - `SamNode.drawSoldierBlend(PoseStack, VertexConsumer, light, overlay, float t, int level, float[] s, float[] from, float w, float[] last)`：
   - 按 `soldierIndex` 读写 `from` 和 `last`；
   - 目标变换取样同 `drawSoldier`；有 `from` 且 w < 1 时逐分量插值，旋转用最短角度；
@@ -153,7 +157,7 @@
    - `kick(t, 0)` 在 t = 0、0.5、1、2.5、4、5 时，分别是 0、0.5、1、在 (0,1) 之间、0、0；
    - 连射：每 2 tick 开一枪、每枪的 `startValue` 取当时的值，连打 6 枪，第 2 枪到第 6 枪之间 k 始终 ≥ 0.4，不回零；
    - 第一次同步不算开枪（离线测"首个值只记录"的纯方法，或写进游戏内检查项）。
-6. **`clampDt`**：(10, 9.5) 得 0.5；(5, 9)（实体重建）得 −1；(20, 10)（卡顿）得 −1。
+6. **`clampDt`**：(10, 9.5) 得 0.5；(0.3, NaN)（新对象首帧）得 −1；(5, 9) 得 −1；(20, 10)（卡顿）得 −1。
 7. **防抖**：
    - walk→hold 在 `heldTicks` 为 5 时保持 walk，为 6 时切；
    - rush→crouch 同样；
@@ -161,14 +165,14 @@
    - crouch→prone、hold→aim 立即切。
    - 胶水：姿态写入经过 `settle`（变异体"直接写 want"要被杀）。
 8. **实测**（台架，新 jar，同一驱动场景，30 fps；按每 tick 归一，排除首帧、帧间 > 1 tick 的帧和重建帧），每项写出修复前 → 修复后：
-   - 节点转角变化：所有帧、所有兵，每 tick 最大值 ≤ 25°/tick。修复前按关键帧复算：模型硬切那一帧中位 13°、最大 61°，按当帧 tick 数折算后另列。
+   - 节点转角变化：所有帧、所有兵，每 tick 最大值 ≤ 32°/tick。阈值按关键帧数据定：同一 aim 片段放枪中途又举枪，单分量最大差 70°，乘 smoothstep 最大斜率 0.375/tick 是 26.3°/tick，再加片段本身的运动。修复前按关键帧复算：模型硬切那一帧中位 13°、最大 61°，按当帧 tick 数折算后另列。
    - 下蹲头顶高度变化 ≤ 0.1 格/tick（修复前一帧 0.36 格）；卧倒头顶高度变化 ≤ 0.35 格/tick，卧倒转角 ≤ 12°/tick（修复前一帧 90°）。
    - 渲染朝向变化 ≤ 31°/tick；稳态跟随误差另列。
    - "停下"方向（WALK/RUSH → HOLD/CROUCH）的姿态保持不到 DWELL 的次数为 0；移动类姿态保持不到 5 tick 的总次数另列（修复前 21）；移动中画 hold 的帧数不比修复前多。
-   - 后坐：每次 `clientShotAt` 变化后 4 tick 内，记录里的 k > 0。
+   - 后坐：每次 `clientShotAt` 变化后 4 tick 内，记录里的 k > 0。排除 `drawFlat > 0` 和死亡中的帧，这时 k 按设计为 0。
 9. **舰队绘制不受影响**：`SamNode.draw`、`SamNode.drawSoldier`、`SamModels.raw`、`SamModels.rawSoldier` 的源码与基线逐字相同（`git diff` 只有新增的方法和字段）。
 10. **回归**：
-    - 4A、4D1、FIX1 各段离线测试全过，旧变异体全杀；
+    - 4A、4D1、FIX1 各段离线测试全过，旧变异体全杀。唯一允许改的旧断言：`tools/ai/soldier-tests/SoldierChecks.java:997` 要求渲染器源码里有 `if (!SamModels.rawSoldier(`。等价改成 `rawSoldierBlend`，语义不变：先画当前片段，解析中画 hold；
     - 新变异体全杀，至少包括：`weight` 改成线性、`angle` 不 wrap、`approachYaw` 去掉截断、`settle` 去掉 DWELL、`settle` 连起步也延迟、`kick` 不衰减、`kick` 不从 `startValue` 起、`clampDt` 不处理负数；
     - 新增测试在基线代码上失败（贴输出）。
 11. **前后对比录像**一段，≤ 5 MB，左右并排，中文字幕；另附前后两轮的 `frames.py` 输出。
@@ -185,7 +189,7 @@
 - [ ] 编译通过（命令 + 输出末几行）：容器里用台架的 javac 编真源码，以台架为准；`reobfJar` 合线前由整合会话构建
 - [ ] 相关测试全跑，各自通过数；失败照实写
 - [ ] 回归测试在旧代码上失败（贴输出）
-- [ ] 无吞异常；`SoldierPoseBlend` 用弱引用表，实体卸载后不残留
+- [ ] 无吞异常；客户端过渡状态是实体自己的字段，随实体回收
 - [ ] 协议 / 存档键 / 注册 ID：未改（新增的是实体数据 `DATA_FIRE`，不是网络包）
 - [ ] 与整合线冲突文件（`git merge-tree --write-tree origin/integrate-20261014 HEAD`）
 - [ ] 没有违反相关技术卡的不变量
@@ -194,7 +198,7 @@
 
 ## 7 风险与未知
 - 4 tick 过渡会让"举枪"在画面上晚约 0.1 s 到位。服务端开火时机不变，所以可能出现"枪还没举平就看到枪口火"。如果明显，就把进 AIM 的过渡缩到 2 tick。
-- 渲染朝向会比实体朝向慢一点：匀速转 20°/tick 时稳态滞后约 23°，急转时受 30°/tick 截断。只影响画面，命中判定不受影响。
+- 渲染朝向会比实体朝向慢一点：匀速转 20°/tick 时稳态滞后约 23°，急转时受 30°/tick 截断。只影响画面，命中判定不受影响。`YAW_TAU = 0.5` 几乎不再平滑，朝向主要靠 30°/tick 截断来限速（审卡 r2 指出，接受）。
 - 每兵每帧多一份 14×9 的数组拷贝和插值，48 格内 24 个兵约 3 万次浮点运算/帧，可以忽略。LOD 表照建，远档照样走插值。
 - `DATA_FIRE` 每开一枪同步一次（每兵约每秒 2–10 次），走原版实体数据追踪，带宽很小。
 - "开始过渡"的两个触发条件、`fired()` 的三个调用点没有离线变异体，只能靠台架实测和游戏内检查项兜底。
@@ -214,3 +218,14 @@
   - 睡眠分支同步 `poseNow`；
   - 台架改读真实值；
   - 写明卧倒和下蹲的变换顺序。
+- **审卡 r2：驳回（小改）**。5 条新问题和小项已在 r3 改入：
+  - `lastAge` 初始化为 NaN，用来识别首帧；
+  - 解析中的备用绘制记 hold 的 id，`blendChanged` 无论成败都同步，不再冻结；
+  - 节点转角阈值按数据定为 32°/tick；
+  - 节点编号改用独立标记；
+  - 授权等价修改 `SoldierChecks:997`；
+  - 首次同步改用 `tickCount == 0` 判断；
+  - 后坐验收排除卧倒和死亡的帧；
+  - 加 `lastDt` 给台架；
+  - 自检残留已删；
+  - τ 的说明写进第 7 段。
