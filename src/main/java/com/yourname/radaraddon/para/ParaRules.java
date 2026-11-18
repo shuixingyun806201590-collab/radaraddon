@@ -35,6 +35,18 @@ public final class ParaRules {
     /** shipyard coordinates start near 2.8e7: a paratrooper is never allowed this far out (K4). */
     public static final double WORLD_LIMIT = 2.7e7;
 
+    /** A ground step above the station's feet still counts (a bump under a hull edge). */
+    public static final double STATION_RISE = 0.6;
+
+    /**
+     * An outside station counts: the ground found under / near its feet is at most {@link #STATION_DROP} below them and at
+     * most {@link #STATION_RISE} above. Not a number (no ground found): no.
+     */
+    public static boolean stationGround(double feetY, double groundY) {
+        double drop = feetY - groundY;
+        return Double.isFinite(drop) && drop <= STATION_DROP && -drop <= STATION_RISE;
+    }
+
     public static int spawnCode(int n, int alive) {
         if (n < 1) return SPAWN_BAD;
         if (n > SPAWN_MAX) return SPAWN_TOO_MANY;

@@ -49,6 +49,20 @@ public final class LimbGaitParams {
 	 * (a foot further forward reaches further down when the nose is up) - walking (standing the foot does not move along).
 	 */
 	public double pitch;
+	/**
+	 * R3f (user 11-17 「原地转向 大概要是15秒左右就能转360°」): a turn on the spot - the most it turns (deg/s, the plan's;
+	 * 0 = a walk, not a turn on the spot) and this tick's rate (deg/s, + right; LimbLegControl#steer): every foot runs along
+	 * its arc about the centre of mass ({@link #spinAlong}; LimbGait#spinFoot).
+	 */
+	public double spinMax, spin;
+	/** R3f: how much further out than {@link #out} the foot stands turning on the spot (blocks; it steps there, LimbGait#spinFoot). */
+	public double spinOut;
+	/**
+	 * R3f: what the body turns about on the spot - its centre of mass - from the hips' centroid (walk frame, blocks): a
+	 * player's walker need not carry its mass in the middle of its legs (offline the legs on the front half turning about
+	 * their hips' centroid carried the mass round a 2.5-block circle).
+	 */
+	public double spinAlong, spinSide;
 
 	public LimbGaitParams copy() {
 		LimbGaitParams c = new LimbGaitParams();
@@ -78,6 +92,11 @@ public final class LimbGaitParams {
 		c.uprightStand = uprightStand;
 		c.pitchLean = pitchLean;
 		c.pitch = pitch;
+		c.spinMax = spinMax;
+		c.spin = spin;
+		c.spinOut = spinOut;
+		c.spinAlong = spinAlong;
+		c.spinSide = spinSide;
 		return c;
 	}
 }

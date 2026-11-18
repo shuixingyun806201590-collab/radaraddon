@@ -1,0 +1,13 @@
+package com.yourname.radaraddon;
+
+import com.yourname.radaraddon.vehicle.tree.TreeFallRegistry;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+
+/** TC-1 真机台架：主类替身，只注册倒下的树实体（真主类同一行）。 */
+@Mod("radaraddon")
+public class TreeTestMod {
+	public TreeTestMod() {
+		TreeFallRegistry.register(FMLJavaModLoadingContext.get().getModEventBus());
+	}
+}

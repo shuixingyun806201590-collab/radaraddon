@@ -19,8 +19,9 @@
 - 已合待验：[IFF-1](docs/ai/tasks/2026-11-04-iff1-intercept-friendly.md)、[BAL-2](docs/ai/tasks/2026-11-04-bal2-small-ad-damage.md)、ART-INT[1](docs/ai/tasks/2026-11-04-art-int1.md)[2](docs/ai/tasks/2026-11-05-art-int2.md)、[RAM-1](docs/ai/tasks/2026-11-05-ram1.md)、[WCAM-3](docs/ai/tasks/2026-11-05-wcam3-wt-chase.md)、AAM、[LANCE-1](docs/ai/tasks/2026-11-06-lance1-light-lance.md)、[LZ-1](docs/ai/tasks/2026-11-06-lz1-beam-pd.md)
 - 本会话 / Grok C：EW-02 第 7 步日志+崩溃已填第 6 段（`build=d79d78ddb019`）。下一步 R0 四格对照，用三包现 jar、不改代码。不覆盖三包。
 - 本会话 / Grok 4.6：R6 已推 `origin/r6-rcws-naming` `28dc557`，已合 integrate `25854d8`，**未部署三包**。隔离 `r6-rcws-test` 用基线 jar 建档再换 R6 jar 读入，无 `laser_targeting_pod` 缺块；6a/b/d/e/f 与 VS 组装仍运行待验。EW-12 复核仍无新类加载崩溃（仅 EW-02 F3+C）。
+- TC-1碾树/Claude：[卡](docs/ai/tasks/2026-11-17-tc1-track-tree-crush.md)已合，新 ID falling_tree；实机待验
 - 已合待验：履带[IL-1](docs/ai/tasks/2026-11-02-track-interleave.md)+[CH-1](docs/ai/tasks/2026-11-02-track-christie.md)；`feat/track-bigend` 待合：应力减半、反转刹车、VVSS、大端轮、大号 VVSS / 交错、[巨型模块+损伤](docs/ai/tasks/2026-11-12-track-giant.md)（细节见各卡）；GV-8–[20](docs/ai/tasks/2026-11-05-gv20-road-city-driving.md)。
-- 地面 AI / Claude（session_01AcTM7NdPzJfnZQHKZMHdDT）：S5 + [GV-21](docs/ai/tasks/2026-11-12-gv21-wot-ai.md)（含 P4 城市机动、遥测 `gv_tank`、AI 车不走 RB-1）11-14 已合，未部署，实机待验；待查 CITY-38 后 `wenc_capital` 卡 10 次。[CZ-G](docs/ai/tasks/2026-11-15-czg-contest-ground.md) 据点争夺地面反攻（T-72 + 步兵班从据点节点的公路上来）`feat/czg-contest-ground` 已推待合，离线已验，实机待验。
+- 地面 AI / Claude（session_01AcTM7NdPzJfnZQHKZMHdDT）：GV-21、[CZ-G](docs/ai/tasks/2026-11-15-czg-contest-ground.md) 已合，实机待验。[GV-RG](docs/ai/tasks/2026-11-17-gvrg-real-game-tanks.md) 容器真游戏测 AI 坦克 `feat/gvrg-real-game`：S0 已验；等用户 libs / TAOV 链 jar 与建城会话测试图。
 - 已合待验：[EV-1](docs/ai/tasks/2026-11-03-event-vehicles.md)、吊机BOOM-1–3/KD-1/[LIFT](docs/ai/tasks/2026-11-03-crane-lift.md)、CITY-6–15+RD-7（ext13、event1）；[PL-013](docs/ai/plans/PL-013-crane-flat-rig-20261104.md) RIG-0–9+P、[PL-015](docs/ai/plans/PL-015-gantry-crane-20261105.md)龙门吊GAN-1/2/4
 - RADIO/Claude：R6/RW/BP-1已合(radionet4)；CBU-AT/[GA-8b](docs/ai/tasks/2026-11-06-ga8b-cbu-release-lag.md)/[CL-OWN](docs/ai/tasks/2026-11-06-cl-own-cluster-carrier.md)已合
 - [PL-016](docs/ai/plans/PL-016-city-siege-20261106.md)S2-5(S5坦克接线)/[S8](docs/ai/tasks/2026-11-06-soldier1-siege-infantry.md)、[PERF-PHYS](docs/ai/tasks/2026-11-06-perf-ship-phys.md)已合;城防视线射线只读已加载区块(spark qShWKCxNww)
@@ -30,9 +31,10 @@
 - 光影 / Fable（SHD-2）：[BSL 精进](docs/ai/tasks/2026-11-14-shd2-bsl-polish.md) `feat/shd2-bsl-polish`：第一批已合 integrate；第二批（标记与屏幕 BSL 下自发光）、第三批（全亮烟吃环境光）、第四批（墙屏嵌套渲染诊断日志 `[SHD2-NESTED]`，修复方案在卡 5.6）已推待审。离线替身+变异过，未编译，实机待验。
 - 物理气室 / Fable（AIRC，session_01AcTM7RwTmU4xiUJQxVQZV1）：分支 `feat/airc-p1`，用户 11-16 免复审、授权本会话自己合线。状态、共享文件清单、逐条运行待验都在 [AIRC-3 卡](docs/ai/tasks/2026-11-16-airc3a-dry-cabins.md)（含舱底泵 `airc_pump`、气室浮力）；容器真 VS 已验部分场景（[TK-017](工作经验/tech/TK-017-real-game-test-in-container.md)），整合包运行待验。
 
-- 机械肢 / Claude 履带会话：[LIMB-1](docs/ai/tasks/2026-11-16-limb1-finger.md)+[LIMB-2](docs/ai/tasks/2026-11-16-limb2-hinges.md)+[LIMB-3 步行机](docs/ai/tasks/2026-11-17-limb3-walker.md)（R3a、R3b 80 km/h、R3c 俯仰/跳跃、R3d-1 任意搭法 4/6/8/N 足、R3e 大角度关节+拱腿已推；余项：侧向腿、双足/三足、坑与墙；外观/损毁另开 [LIMB-4](docs/ai/tasks/2026-11-17-limb4-walker-art-damage.md) `feat/mech-limb-art`）`feat/mech-limb` 待合；共享文件改动见各卡头（吊机行为不变）。容器真机已验。
+- 机械肢 / Claude 履带会话：[LIMB-1](docs/ai/tasks/2026-11-16-limb1-finger.md)+[LIMB-2](docs/ai/tasks/2026-11-16-limb2-hinges.md)+[LIMB-3](docs/ai/tasks/2026-11-17-limb3-walker.md) R3a–R3f 已合 integrate（实机待验）；下一步 R3g 断腿站稳、R3h 宽角单向130°；外观/损毁 [LIMB-4](docs/ai/tasks/2026-11-17-limb4-walker-art-damage.md) `feat/mech-limb-art`。
 - CREW/Opus（session_01AcTM7PVjPjDZbNL42FkLrE）：P1→P1b→P1c→P2→[UI1](docs/ai/tasks/2026-11-17-crew-ui1-wheel.md) 已合，实机待验（P1b 复审未完；通道 radaraddon:crew v1）；[PA-1](docs/ai/tasks/2026-11-17-para-p1-board.md) `feat/para-p1-board` 第 3 步已推（owner `para/*`；只加 troop_seat/paratrooper、`CrewContent` SEAT_BE 1 实参）；[CAM-1](docs/ai/tasks/2026-11-17-cam1-vehicle-camera.md) `feat/cam1-vehicle-camera`：owner `client/vehcam/*`，共享 `TrackDriveFx.camera`/`WheelHitFx.camera` 抖动幅度、`CameraOwnership` 1 行（履带会话知悉）。
-- SFX-HIT / Opus：[SFX-HIT-1](docs/ai/tasks/2026-11-17-sfx-hit1-impact-audio.md) 已合 integrate（Opus 复审过；未编译 Forge）：命中/跳弹/击穿/飞越音效，新通道 hitsfx=1；部署前按卡第 7 段 javap + 5 行 `[HITSFX] active`。
+- SFX-HIT/Opus：[SFX-HIT-1](docs/ai/tasks/2026-11-17-sfx-hit1-impact-audio.md)已合；通道 hitsfx=1；部署前按卡§7 javap+5 行`[HITSFX] active`。
+- soldier/Opus：[PL-022](docs/ai/plans/PL-022-infantry-drama-friendly-20261117.md) 4A 已合 integrate（未编译、实机待验）；owner campaign/soldier/*；共享 CbcExplosionHooks 1 行、lang；下一张 4D1。
 
 ## 发布
 - 三包/协议：[记录](docs/ai/deploy-log.md)，核对[G5](docs/ai/tasks/2026-10-14-cr-g5-deployed-jar.md)。

@@ -589,9 +589,12 @@ public final class GroundChainBench {
 		String only = args.length > 1 ? args[1] : null;
 		StringBuilder all = new StringBuilder();
 		if (mode.equals("convert") || mode.equals("all")) all.append(convert());
-		if (mode.equals("scenarios") || mode.equals("all")) {
+		if (mode.equals("scenarios") || mode.equals("all") || mode.equals("tours")) {
 			List<Callable<String>> jobs = new ArrayList<>();
-			for (Scenario sc : scenarios()) {
+			// GV-RG: "tours" runs only the TK-020 reference-town tours (T-72 and car; -Dtour.towns), never part of "all"
+			List<Scenario> list = mode.equals("tours") ? new ArrayList<>(WorldScenes.tours(false)) : scenarios();
+			if (mode.equals("tours")) list.addAll(WorldScenes.tours(true));
+			for (Scenario sc : list) {
 				if (only != null && !Arrays.asList(only.split(",")).contains(sc.name)) continue;
 				jobs.add(() -> run(sc));
 				if (DIRECT.contains(sc.name)) jobs.add(() -> runDirect(sc));

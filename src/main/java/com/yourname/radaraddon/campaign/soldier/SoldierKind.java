@@ -78,6 +78,14 @@ public final class SoldierKind {
             case SoldierPose.WALK: p = "walk"; break;
             case SoldierPose.AIM: p = "aim"; break;
             case SoldierPose.RELOAD: p = launcher(k) ? "hold" : "reload"; break;
+            // SOLDIER-4A: the new poses' art (SOLDIER-4F); the renderer falls back (SoldierPose.fallback) while one is missing
+            case SoldierPose.SIGNAL: p = "signal"; break;
+            case SoldierPose.CROUCH: p = "crouch"; break;
+            case SoldierPose.RUSH: p = "rush"; break;
+            case SoldierPose.PRONE: p = "prone"; break;
+            case SoldierPose.THROW: p = "throw"; break;
+            case SoldierPose.DRAG: p = "drag"; break;
+            case SoldierPose.DOWNED: p = "downed"; break;
             default: p = "hold";
         }
         return "soldier_" + ART[k] + "_" + p;

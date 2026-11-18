@@ -102,11 +102,17 @@ public final class ParaBoarding {
         return s.reservedBy() == null || s.reservedUntil() <= now || s.reservedBy().equals(me);
     }
 
-    static void reserve(ServerLevel level, BlockPos seat, @Nullable UUID who, long until) {
-        if (ExistingBlockEntities.get(level, seat) instanceof CrewSeatBlockEntity s) {
-            if (who == null && s.reservedBy() != null && !ORDERS.containsKey(s.reservedBy())) return;
-            s.reserve(who, until);
-        }
+    static void reserve(ServerLevel level, BlockPos seat, UUID who, long until) {
+        if (ExistingBlockEntities.get(level, seat) instanceof CrewSeatBlockEntity s) s.reserve(who, until);
+    }
+
+    /**
+     * Code review 8.7 R1: free {@code seat} only if {@code who} holds it (never someone else's - a crew member or another
+     * stick). Called whether or not the order is still in the table (the old guard looked the holder up in ORDERS, so every
+     * path that removed the order first kept the seat for the full 600 t).
+     */
+    static void release(ServerLevel level, BlockPos seat, UUID who) {
+        if (ExistingBlockEntities.get(level, seat) instanceof CrewSeatBlockEntity s && who.equals(s.reservedBy())) s.reserve(null, 0);
     }
 
     /** Outside stations (snapshot-local feet cells) with ground under them in the world (within one cell). */
@@ -117,7 +123,7 @@ public final class ParaBoarding {
             Vec3 w = world(ship, snap, s[0] + 0.5, s[1], s[2] + 0.5);
             if (w == null || !ParaRules.inWorld(w.x, w.z)) continue;
             Vec3 g = CrewSeats.stand(level, w.x, w.y, w.z);
-            boolean ok = g != null && w.y - g.y <= ParaRules.STATION_DROP && g.y - w.y <= 0.6;
+            boolean ok = g != null && ParaRules.stationGround(w.y, g.y);
             if (ok) out.add(s);
             log("entry (%d,%d,%d) station (%d,%d,%d) world (%.1f, %.1f, %.1f) ground %s: %s", en.x, en.y, en.z, s[0], s[1], s[2], w.x, w.y, w.z,
                     g == null ? "none" : String.format(java.util.Locale.ROOT, "%.1f", g.y), ok ? "ok" : "no");
@@ -245,7 +251,7 @@ public final class ParaBoarding {
             Entity e = level == null ? null : level.getEntity(o.trooper);
             if (!(e instanceof ParatrooperEntity t) || !t.isAlive()) {
                 // dead / unloaded: only the bookkeeping (an unloaded trooper on a carrier is saved with it - N1)
-                if (level != null) reserve(level, o.seat, null, 0);
+                if (level != null) release(level, o.seat, o.trooper);
                 ORDERS.remove(o.trooper);
                 continue;
             }
@@ -401,7 +407,7 @@ public final class ParaBoarding {
             end(level, t, o, ship, "could not get on the carrier");
             return;
         }
-        if (o.exit) reserve(level, o.seat, null, 0);
+        if (o.exit) release(level, o.seat, o.trooper);
         ParaCarrierTicker.move(c, at, ParaCarrierEntity.ACT_STAND, now);
         o.carrier = c.getUUID();
         o.onCarrierAt = now;
@@ -423,7 +429,19 @@ public final class ParaBoarding {
             return;
         }
         if (o.exit && o.i >= r.size() - 1) {
+            // code review 8.7 R2 / TK-019 invariant 3: the plane started moving while he walked out -> wait on the carrier
+            if (VsPhysics.linearVelocity(ship).length() > ParaRules.MAX_BOARD_SPEED) {
+                if (o.waitSince < 0) {
+                    o.waitSince = now;
+                    log("%s at the station but the plane moves (%.1f m/s): waiting on the carrier", t.getStringUUID(), VsPhysics.linearVelocity(ship).length());
+                }
+                ParaCarrierTicker.move(c, c.position(), ParaCarrierEntity.ACT_STAND, now);
+                return;
+            }
+            o.waitSince = -1;
             t.stopRiding();                                                  // K4: lands at the carrier's world point (the station)
+            Vec3 g = CrewSeats.stand(level, t.getX(), t.getY(), t.getZ());   // 8.7 L1: on the ground, not into a block / in the air
+            if (g != null && Math.abs(g.y - t.getY()) <= ParaRules.STATION_DROP + 0.5) t.teleportTo(g.x, g.y, g.z);
             c.discard();
             ORDERS.remove(o.trooper);
             t.setParaState(ParatrooperEntity.FOLLOW);
@@ -528,7 +546,7 @@ public final class ParaBoarding {
         boolean sat = CrewSeats.sit(level, o.seat, t);
         if (sat) {
             c.discard();
-            reserve(level, o.seat, null, 0);
+            release(level, o.seat, o.trooper);
             ORDERS.remove(o.trooper);
             log("%s seated at %s after %.1f s", t.getStringUUID(), o.seat.toShortString(), (level.getGameTime() - o.started) / 20.0);
             return;
@@ -544,7 +562,7 @@ public final class ParaBoarding {
             int[] sl = local(o.snap, s);
             List<ShipRouteStep> r = ShipRoute.search(o.snap.cells, from, null, ShipRoute.seatGoal(sl), ParaRules.ROUTE_NODES, ShipRouteOptions.PARA);
             if (r == null || r.size() < 2) continue;
-            reserve(level, o.seat, null, 0);
+            release(level, o.seat, o.trooper);
             o.seat = s;
             o.seatL = sl;
             o.route = r;
@@ -564,7 +582,7 @@ public final class ParaBoarding {
      */
     static void end(ServerLevel level, ParatrooperEntity t, ParaOrder o, @Nullable Object ship, @Nullable String why) {
         ORDERS.remove(o.trooper);
-        if (!o.exit) reserve(level, o.seat, null, 0);
+        if (!o.exit) release(level, o.seat, o.trooper);
         if (t.getVehicle() instanceof ParaCarrierEntity c) {
             Vec3 land = ship == null ? null : stationWorld(o, ship);
             if (land == null && ship != null) {
@@ -579,23 +597,93 @@ public final class ParaBoarding {
                 if (g != null) land = g;
                 t.teleportTo(land.x, land.y, land.z);
                 c.discard();
-            } else {
-                ParaCarrierTicker.release(c, why == null ? "order ended" : why);
+            } else if (o.lastWorld != null && ParaRules.inWorld(o.lastWorld.x, o.lastWorld.z)) {
+                // K4: the plane is gone - his last world point on this order (container: ship deleted on the carrier's 1st tick)
+                t.stopRiding();
+                Vec3 g = CrewSeats.stand(level, o.lastWorld.x, o.lastWorld.y, o.lastWorld.z);
+                Vec3 w = g != null ? g : o.lastWorld;
+                t.teleportTo(w.x, w.y, w.z);
+                c.discard();
+                log("%s set down at his last world point (%.1f, %.1f, %.1f)", t.getStringUUID(), w.x, w.y, w.z);
+            } else if (!ParaCarrierTicker.release(c, why == null ? "order ended" : why)) {
+                log("%s stays on carrier %s: no world point known yet, the orphan check retries", t.getStringUUID(), c.getStringUUID());
             }
         }
         if (!t.isPassenger() && !ParaRules.inWorld(t.getX(), t.getZ())) {
-            // K4: never left standing in shipyard coordinates (container: ship deleted while his carrier was 1 tick old)
+            // not riding and in shipyard coordinates (should not happen: every path above lands him or keeps him riding)
             if (o.lastWorld != null) {
                 Vec3 g = CrewSeats.stand(level, o.lastWorld.x, o.lastWorld.y, o.lastWorld.z);
                 Vec3 w = g != null ? g : o.lastWorld;
                 t.teleportTo(w.x, w.y, w.z);
                 log("%s set down at his last world point (%.1f, %.1f, %.1f)", t.getStringUUID(), w.x, w.y, w.z);
             } else {
-                log("%s left at a shipyard point with no world point known: kept for the orphan check", t.getStringUUID());
+                log("%s is on foot at a shipyard point and no world point is known (K4 not met)", t.getStringUUID());
             }
         }
         t.setParaState(ParatrooperEntity.FOLLOW);
         log("%s order ended%s: %s", t.getStringUUID(), why == null ? "" : " (" + why + ")", o);
+    }
+
+    /**
+     * Code review 8.7 R3 / card 3.2-6: a carrier nobody drives (read back from a save, its order dropped by a chunk unload).
+     * Its ship still there: the paratrooper sits back in the nearest free troop seat of that ship, else is set down at the
+     * nearest entry's outside station (world point, on the ground); otherwise / for any other rider: the carrier's world
+     * point. Carriers whose riders could not be set down anywhere are kept (tried again next tick).
+     */
+    static void orphan(ServerLevel level, ParaCarrierEntity c, long now) {
+        Object ship = VsPhysics.shipAt(level, c.blockPosition());
+        boolean all = true;
+        for (Entity r : new ArrayList<>(c.getPassengers())) {
+            if (ship != null && r instanceof ParatrooperEntity t && !has(t.getUUID())) {
+                if (seatBack(level, ship, t, c, now) || toStation(level, ship, t, c)) continue;
+            }
+            if (!ParaCarrierTicker.setDown(c, r, "orphan (no boarding order drives it)")) all = false;
+        }
+        if (all) c.discard();
+    }
+
+    static boolean seatBack(ServerLevel level, Object ship, ParatrooperEntity t, ParaCarrierEntity c, long now) {
+        BlockPos best = null;
+        double bd = Double.POSITIVE_INFINITY;
+        for (BlockPos s : troopSeats(level, ship)) {
+            if (!seatFree(level, s, now, t.getUUID())) continue;
+            double d = s.distSqr(c.blockPosition());
+            if (d < bd) {
+                bd = d;
+                best = s;
+            }
+        }
+        if (best == null) return false;
+        t.stopRiding();
+        if (CrewSeats.sit(level, best, t)) {
+            log("orphan carrier %s: %s sat back in troop seat %s", c.getStringUUID(), t.getStringUUID(), best.toShortString());
+            return true;
+        }
+        t.startRiding(c, true);                                              // seat refused: on to the station
+        return false;
+    }
+
+    static boolean toStation(ServerLevel level, Object ship, ParatrooperEntity t, ParaCarrierEntity c) {
+        HullSnapshot snap = HullSnapshot.take(level, ship);
+        if (snap == null) return false;
+        Vec3 best = null;
+        double bd = Double.POSITIVE_INFINITY;
+        for (int[] s : stations(level, ship, snap)) {
+            Vec3 y = snap.yardFeet(s[0], s[1], s[2]);
+            double d = y.distanceToSqr(c.position());
+            if (d >= bd) continue;
+            Vec3 w = world(ship, snap, s[0] + 0.5, s[1], s[2] + 0.5);
+            if (w == null || !ParaRules.inWorld(w.x, w.z)) continue;
+            bd = d;
+            best = w;
+        }
+        if (best == null) return false;
+        Vec3 g = CrewSeats.stand(level, best.x, best.y, best.z);
+        if (g != null) best = g;
+        t.stopRiding();
+        t.teleportTo(best.x, best.y, best.z);
+        log("orphan carrier %s: %s set down at the nearest entry's station (%.1f, %.1f, %.1f)", c.getStringUUID(), t.getStringUUID(), best.x, best.y, best.z);
+        return true;
     }
 
     // ------------------------------------------------------------------ lifecycle
@@ -608,7 +696,7 @@ public final class ParaBoarding {
     /** {@code /radar_para clear}: the player's orders end quietly (their troopers are removed by the command). */
     public static void forget(ServerLevel level, UUID trooper) {
         ParaOrder o = ORDERS.remove(trooper);
-        if (o != null && !o.exit) reserve(level, o.seat, null, 0);
+        if (o != null && !o.exit) release(level, o.seat, o.trooper);
     }
 
     public static void clear() {

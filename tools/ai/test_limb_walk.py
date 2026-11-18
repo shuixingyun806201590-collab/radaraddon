@@ -61,6 +61,15 @@ public class WalkSim {
   int bx = (int) Math.floor(x), bz = (int) Math.floor(z);
   int u = -bz - 12;                                   // blocks past the start of the course, going north
   switch (terrain) {
+   // R3f: under a walker turning on the spot (it starts on x -1..5, z 0..8): a terrace a block up east of x 6 - the feet
+   // circling past x 6 step up onto it and down again; 2x2 bumps a block high everywhere but where the feet stand at first
+   case "spinstep": return bx >= 6 ? 1 : 0;
+   // ... in a round pit a block deep (6.5 from the centre of mass): its rim runs along the feet's arcs
+   case "spinpit": return Math.hypot(bx + 0.5 - 2.5, bz + 0.5 - 4.0) > 6.5 ? 1 : 0;
+   case "spinbumps": {
+    if ((bx <= 0 || bx >= 4) && (bz <= 1 || bz >= 6) && bx >= -2 && bx <= 6 && bz >= -3 && bz <= 10) return 0;
+    return Math.floorMod((bx >> 1) + (bz >> 1), 2) == 0 && Math.floorMod(bx * 7 + bz * 3, 5) < 3 ? 1 : 0;
+   }
    case "hill": {                                     // up 1 every 3 blocks (18 deg) for 6, 12 flat, down the same
     if (u < 0) return 0;
     if (u < 18) return u / 3 + 1;
@@ -115,7 +124,7 @@ public class WalkSim {
   // sees the body as it was lag physics steps ago (the server's pose behind the ship's physics)
   int poseKind = LimbPose.NONE; double poseAmp = 0, poseSec = Double.NaN, jumpRise = Double.NaN, jumpSec = Double.NaN;
   int lag = 0;
-  boolean noSteerArg = false;
+  boolean noSteerArg = false, spinArg = false;
   for (int k = 5; k < a.length; k++) {
    if (a[k].equals("lying")) lying = true;
    else if (a[k].equals("legs3")) HINGES = new int[][] {{1, 0, 0, 1}, {3, 0, 0, 1}, {5, 0, 0, 1}};
@@ -137,6 +146,7 @@ public class WalkSim {
    else if (a[k].startsWith("lag=")) lag = Integer.parseInt(a[k].substring(4));
    else if (a[k].startsWith("layout=")) layout = a[k].substring(7);
    else if (a[k].equals("nosteer")) noSteerArg = true;   // R3d: no heading hold, no turning (as WALK_NOSTEER)
+   else if (a[k].equals("spin")) spinArg = true;          // R3f: a turn on the spot (LimbWalkPlan#spin)
   }
   BASES = new double[][] {{-1, 1, 1}, {W, 1, 1}, {-1, 1, D - 2}, {W, 1, D - 2}};   // LF, RF, LH, RH: hips at z 0.5 / D - 0.5
   // R3d (「做双足和4足6足8足和更多足的」): other walkers - the body longer, legs along each side (front ones face north, hind
@@ -175,7 +185,8 @@ public class WalkSim {
    ctl[i] = new LimbLegControl();
   }
   // R3d: the body's centre of mass (a box: its middle) for the gait's support
-  LimbWalkPlan plan = LimbWalkPlan.of(pattern, speed, 2, F2, hips, leg, new double[] {W / 2.0, D / 2.0});
+  LimbWalkPlan plan = spinArg ? LimbWalkPlan.spin(pattern, 2, F2, hips, leg, new double[] {W / 2.0, D / 2.0}, turnCmd)
+    : LimbWalkPlan.of(pattern, speed, 2, F2, hips, leg, new double[] {W / 2.0, D / 2.0});
   double[] hipC = new double[3];
   for (int i = 0; i < n; i++) for (int k = 0; k < 3; k++) hipC[k] += hips[i][k] / n;
   LimbWalkPlan standPlan = LimbWalkPlan.of(LimbGait.STAND, 0, 2, F2, hips, leg);
@@ -191,6 +202,8 @@ public class WalkSim {
   // R3e: the first leg as a walker sees it - arched, its stand height and how far out, its band (LimbAdapt), its size
   System.out.println(String.format(java.util.Locale.ROOT, "A %d %.4f %.4f %.4f %.4f %.4f", leg[0].arch() ? 1 : 0, leg[0].standHeight(),
     leg[0].standOut(leg[0].standHeight()), LimbAdapt.hMin(leg[0]), LimbAdapt.hMax(leg[0]), leg[0].size()));
+  // R3f: a turn on the spot's plan - the most it turns (deg/s), its cycle (s)
+  System.out.println(String.format(java.util.Locale.ROOT, "Z %.4f %.4f", plan.spinMax, plan.cycleTicks / 20.0));
   // R3c: the stand in the walk's frame (as LimbWalk#stand: the nose the way the looked-at base faces; a stand-only run: a trot's)
   LimbWalkPlan frame = pattern == LimbGait.STAND ? LimbWalkPlan.of(LimbGait.TROT, speed, 2, F2, hips, leg, new double[] {W / 2.0, D / 2.0}) : plan;
   LimbGaitParams[] stand = new LimbGaitParams[n];
@@ -234,6 +247,8 @@ public class WalkSim {
   LimbHeading hd = new LimbHeading();
   boolean turnAsked = false, straightAsked = false;
   double yawAsk = 0, overshoot = 0;
+  double t360 = -1, yawAtStop = Double.NaN, yawStood = Double.NaN;   // R3f: seconds from the turn asked until 360 deg turned; the turn
+  // when the stop was asked, a second after the legs stand again
   int ticks = (int) Math.round(seconds * 20);
   int walkAsked = mode.equals("standwalk") ? 60 : 0, walkFrom = Integer.MAX_VALUE;
   int stopAt = mode.equals("walkstop") ? ticks - 100 : Double.isFinite(stopSec) ? (int) Math.round(stopSec * 20) : Integer.MAX_VALUE;
@@ -276,6 +291,9 @@ public class WalkSim {
    if (tk >= walkFrom && !turnAsked && tWalk >= turnAt) { hd.ask(turnCmd, tk); turnAsked = true; }
    if (tk >= walkFrom && !straightAsked && tWalk >= straightAt) { hd.ask(0.0, tk); straightAsked = true; yawAsk = turned; }
    if (straightAsked) overshoot = Math.max(overshoot, Math.signum(turnCmd) * (turned - yawAsk));
+   if (turnAsked && t360 < 0 && Math.abs(turned) >= 360.0) t360 = tWalk - turnAt;
+   if (tk == stopAt) yawAtStop = turned;
+   if (stopAt < Integer.MAX_VALUE && tk == stopAt + (int) Math.ceil(plan.rampTicks) + 20) yawStood = turned;
    double target = tk >= walkFrom ? hd.target(tk, headingNow) : headingNow;
    // the legs' ground plane (as VsFootInducer#groundPlane: each leg's last ground, where it sampled it, body frame)
    // R3c: the pitch asked this tick (LimbWalk: clamped to what the legs allow then), the jump's start
@@ -311,7 +329,7 @@ public class WalkSim {
     if (!walking) g.pattern = LimbGait.STAND;
     double hNom = g.height, baseLift = g.lift;
     double since = tk - walkFrom, stopT = tk >= stopAt ? tk - stopAt : -1;
-    double ramp = walking ? LimbGait.ramp(since, stopT, g.rampTicks) : 0.0;
+    double ramp = walking ? LimbGait.ramp(g, since, stopT) : 0.0;   // R3f: a turn on the spot's own
     if (walking && !noSteer) {
      ctl[i].turn(hd.rate, target, headingNow);
      ctl[i].steer(g);
@@ -321,11 +339,11 @@ public class WalkSim {
     // the ground (world): under the foot now, where it lands (the body moves on until then), the highest on the way
     double[] fw = toWorld(qC, posC, com, footNow[i]);
     double gNow = ground(fw[0], fw[2]);
-    double[] land = LimbLegControl.landing(g), lh = ctl[i].landingHeld(g);
+    double[] land = LimbLegControl.landing(g), lh = ctl[i].landingHeld(g, ramp, ph[2]);   // R3f: turning on the spot, on its arc
     // where the foot will be in the body frame (below the hip by its height: a tilted body puts it off the hip's column),
     // with its foothold (LimbAdapt#foothold); the footholds' ground along the path around the plain landing
     double hLand = Double.isFinite(ctl[i].height) ? ctl[i].height : hNom;
-    double[] o = LimbLegControl.outAt(g, ramp, leg[i]);   // R3: the foot out from under the hip (not scaled by the ramp)
+    double[] o = LimbLegControl.outAt(g, ramp, leg[i], ph[2]);   // R3: the foot out from under the hip (not scaled by the ramp)
     double[] lb = {hips[i][0] + lh[1] * ramp + o[1], hips[i][1] - hLand, hips[i][2] - lh[0] * ramp - o[0]};   // walk frame: forward = -z, right = +x
     double[] lw = toWorld(qC, posC, com, lb);
     lw[0] += vC[0] * ph[2]; lw[2] += vC[2] * ph[2];
@@ -485,6 +503,8 @@ public class WalkSim {
     yaw, maxTilt, minH, maxH, maxSlip, bellyHits, Double.isNaN(zAtStop) ? 0 : zAtStop - pos[2], cycle / 20.0,
     walkFrom == Integer.MAX_VALUE ? 0 : (ticks - walkFrom) / 20.0, plan.speed, maxLag, minAbove, maxTiltAll, yawAsk, overshoot, footTilt,
     vSteady, Math.hypot(v[0], v[2])));
+  // R3f: the turn on the spot - seconds from the ask to a full circle (-1 none), the turn when the stop was asked (NaN none)
+  System.out.println(String.format(java.util.Locale.ROOT, "Y %.4f %.4f %.4f", t360, yawAtStop, yawStood));
   // R3e: leg 0's joints at the end (hip, knee, ankle pitch)
   System.out.println(String.format(java.util.Locale.ROOT, "Q %.4f %.4f %.4f", servo[0].value(0), servo[0].size() > 2 ? servo[0].value(2) : 0.0,
     servo[0].size() > 4 ? servo[0].value(4) : 0.0));
@@ -911,6 +931,67 @@ public class WalkUnit {
    u(Math.abs(ja[LimbPose.J_UP] - 0.55 * 1.5) < 1e-9 && Math.abs(ja[LimbPose.J_RISE] - 1.5) < 0.05 && Math.abs(jpl[LimbPose.J_UP] - 0.52) < 1e-9
      && Math.abs(jpl[LimbPose.J_RISE] - 1.5) < 0.05, "arch_jump_push", ja[LimbPose.J_UP] + " rise " + ja[LimbPose.J_RISE] + " / plain " + jpl[LimbPose.J_UP]);
   }
+  // R3f (user 11-17 「原地转向 大概要是15秒左右就能转360°」): a turn on the spot, the test quadruped's three-link legs
+  {
+   int[][] rh3 = {{1, 0, 0, 1}, {3, 0, 0, 1}, {5, 0, 0, 1}};
+   double[][] bq = {{-1, 1, 1}, {5, 1, 1}, {-1, 1, 6}, {5, 1, 6}}, bh = {{-1, 1, 1}, {5, 1, 1}, {-1, 1, 5}, {5, 1, 5}, {-1, 1, 10}, {5, 1, 10}};
+   int[] fq = {2, 2, 0, 0}, fh = {2, 2, 2, 2, 0, 0};
+   LimbLeg[] lq = new LimbLeg[4], lh = new LimbLeg[6];
+   double[][] hq = new double[4][], hh = new double[6][];
+   for (int i = 0; i < 6; i++) {
+    if (i < 4) { lq[i] = LimbLeg.of(fq[i], rh3, new int[] {7, 0, 0}); hq[i] = new double[] {bq[i][0] + lq[i].hip[0], bq[i][1] + lq[i].hip[1], bq[i][2] + lq[i].hip[2]}; }
+    lh[i] = LimbLeg.of(fh[i], rh3, new int[] {7, 0, 0});
+    hh[i] = new double[] {bh[i][0] + lh[i].hip[0], bh[i][1] + lh[i].hip[1], bh[i][2] + lh[i].hip[2]};
+   }
+   LimbWalkPlan s24 = LimbWalkPlan.spin(LimbGait.TROT, 2, fq, hq, lq, new double[] {2.5, 4.0}, 24.0);
+   LimbWalkPlan s12 = LimbWalkPlan.spin(LimbGait.TROT, 2, fq, hq, lq, new double[] {2.5, 4.0}, 12.0);
+   LimbWalkPlan rsh = LimbWalkPlan.spin(LimbGait.TROT, 2, fh, hh, lh, new double[] {2.5, 6.0}, 24.0);
+   LimbWalkPlan sc = LimbWalkPlan.spin(LimbGait.CRAWL, 2, fq, hq, lq, new double[] {2.5, 4.0}, 24.0);
+   // the quadruped up to 30 deg/s on a 0.8 s cycle; asked half as fast it steps half as fast (up to 15); a hexapod's end legs
+   // stand furthest from its centre of mass: it turns slower; a crawl's swing at least a quarter second
+   u(s24.ok() && Math.abs(s24.cycleTicks - 16.0) < 0.5 && Math.abs(s24.spinMax - 30.0) < 0.5 && s12.cycleTicks > 1.9 * s24.cycleTicks
+     && s12.spinMax < 16.0 && rsh.ok() && rsh.spinMax < s24.spinMax - 3.0 && rsh.spinMax > 18.0 && sc.ok() && (1.0 - sc.duty) * sc.cycleTicks / 20.0 >= 0.25,
+     "spin_plan", s24.cycleTicks + "/" + s24.spinMax + " " + s12.cycleTicks + "/" + s12.spinMax + " hex " + rsh.spinMax + " crawl " + sc.duty + "/" + sc.cycleTicks);
+   LimbGaitParams rg = s24.params(1);
+   rg.spin = 24.0;
+   // not yet under way: the stand (out along its facing, no yaw); the feet step out to SPIN_OUT of the leg
+   double[] f0 = LimbGait.spinFoot(rg, 0.3, 0.0);
+   u(Math.abs(f0[0] - rg.out) < 1e-9 && f0[2] == 0.0 && Math.abs(f0[1] + rg.height) < 1e-9 && Math.abs(rg.out + rg.spinOut - LimbWalkPlan.SPIN_OUT * lq[1].size()) < 1e-9,
+     "spin_stand", f0[0] + " " + f0[1] + " " + f0[2] + " out " + rg.out + "+" + rg.spinOut);
+   // a stance within the yaw's reach keeps the foot on its circle about the centre of mass (it does not slip); turning
+   // faster the hip yaw stays within YAW_MAX and moves no more a tick than the servo follows (a swing does not flip it)
+   rg.spin = 6.0;
+   double rLo = 1e9, rHi = 0;
+   for (int k = 0; k < 40; k++) {
+    double rc = 0.65 * k / 40.0;
+    double[] rf = LimbGait.spinFoot(rg, rc, 1.0);
+    double ra = Math.toRadians(rf[2]), px = rg.along + rf[0] * Math.cos(ra) - rg.spinAlong, py = rg.side + rf[0] * Math.sin(ra) - rg.spinSide, rr = Math.hypot(px, py);
+    rLo = Math.min(rLo, rr);
+    rHi = Math.max(rHi, rr);
+   }
+   rg.spin = 30.0;
+   double yawMax = 0, yawStep = 0, rprev = Double.NaN;
+   for (int k = 0; k <= 4 * 16 * 2; k++) {
+    double[] rf = LimbGait.spinFoot(rg, k / (4.0 * 16.0), 1.0);
+    yawMax = Math.max(yawMax, Math.abs(rf[2]));
+    if (!Double.isNaN(rprev)) yawStep = Math.max(yawStep, 4.0 * Math.abs(rf[2] - rprev));
+    rprev = rf[2];
+   }
+   u(rHi - rLo < 1e-6 && yawMax <= LimbKinematics.YAW_MAX + 1e-9 && yawStep < LimbGait.JOINT_TICK_MAX, "spin_arc",
+     "radius " + rLo + ".." + rHi + " yaw " + yawMax + " step " + yawStep);
+   // the ground is sampled where the foot comes down: on along its arc by what the body turns until then (24 deg/s, 0.5 s: 12°)
+   rg.spin = 24.0;
+   double[] l0 = LimbGait.spinLanding(rg, 1.0, 0.0), l1 = LimbGait.spinLanding(rg, 1.0, 0.5);
+   double turnOn = Math.toDegrees(Math.atan2(l0[4] * l1[5] - l0[5] * l1[4], l0[4] * l1[4] + l0[5] * l1[5]));
+   u(Math.abs(turnOn - 12.0) < 1e-6 && Math.abs(Math.hypot(l0[2], l0[3]) - 1.0) < 1e-9 && Math.abs(l0[2] * l0[4] + l0[3] * l0[5]) < 1e-9, "spin_landing",
+     "turned on " + turnOn);
+   // a foothold keeps the whole sole on one height: a landing a quarter of a block in from an edge moves in (the walk's, a
+   // step either side, keeps it)
+   double[] redge = new double[LimbAdapt.HOLD_SAMPLES];
+   for (int k = 0; k < redge.length; k++) redge[k] = k >= 5 ? 1.0 : 0.0;
+   u(LimbAdapt.foothold(redge, 1.0) == 0.0 && LimbAdapt.foothold(redge, 1.0, LimbAdapt.SPIN_HOLD_STEPS) > 0.2, "spin_foothold",
+     LimbAdapt.foothold(redge, 1.0) + " / " + LimbAdapt.foothold(redge, 1.0, LimbAdapt.SPIN_HOLD_STEPS));
+  }
 
  }
 }
@@ -934,6 +1015,12 @@ def run(javac, java, args):
     a = [l for l in out.stdout.splitlines() if l.startswith("A ")]
     if a:
         res.update(zip(["arch", "standH", "standOut", "hMin", "hMax", "size"], [float(x) for x in a[-1].split()[1:]]))
+    z = [l for l in out.stdout.splitlines() if l.startswith("Z ")]
+    if z:
+        res.update(zip(["spinMax", "spinCycle"], [float(x) for x in z[-1].split()[1:]]))
+    y = [l for l in out.stdout.splitlines() if l.startswith("Y ")]
+    if y:
+        res.update(zip(["t360", "yawStop", "yawStood"], [float(x) for x in y[-1].split()[1:]]))
     q = [l for l in out.stdout.splitlines() if l.startswith("Q ")]
     if q:
         res.update(zip(["qHip", "qKnee", "qAnkle"], [float(x) for x in q[-1].split()[1:]]))
@@ -1021,6 +1108,25 @@ MUTANTS = [
      "TURN_OUT_FREE * leg.size());", "Double.POSITIVE_INFINITY);", ["archstop", "archturn"]),
     ("a jump's push stretches the legs as far as they reach", "limb/LimbPose.java", "Math.min(JUMP_UP_SHARE * r, Double.isFinite(hi) ? hi : 0.0)",
      "Math.min(1.0e9 * r, Double.isFinite(hi) ? hi : 0.0)", ["archjump"]),
+    # R3f (user 11-17 「原地转向 大概要是15秒左右就能转360°」)
+    ("a turn on the spot walks the plain gait (a stride along a yawed leg turns no body on the spot)", "limb/LimbGait.java",
+     "if (walking && g.spinMax > 0.0) {", "if (false) {", ["spinquad"]),
+    ("a turn on the spot's swing follows the arc (its yaw flips past the hip's line)", "limb/LimbGait.java",
+     "if (t < duty || turn == 0.0 && outFrom == outTo && shFrom == shTo) {", "if (true) {", ["spinquad", "units"]),
+    ("the feet do not step out to turn on the spot", "limb/LimbWalkPlan.java", "SPIN_OUT = 0.3,", "SPIN_OUT = 0.0,", ["spinquad"]),
+    ("a turn on the spot about the hips' centroid (not the centre of mass)", "limb/LimbWalkPlan.java",
+     "ca = (com[0] - cx) * f[0] + (com[1] - cz) * f[2];", "ca = 0.0;", ["spinfront", "spinmid"]),
+    ("a spinning foot's landing sampled where the body was (not where it will have turned)", "limb/LimbGait.java",
+     "double ahead = Double.isFinite(secondsLeft) && secondsLeft > 0.0 ? rate * secondsLeft : 0.0;", "double ahead = 0.0;", ["units"]),
+    ("every walker turns on the spot as fast as the quadruped (no arc cap)", "limb/LimbWalkPlan.java",
+     "p.spinMax = Double.isFinite(arc) ? Math.min(SPIN_RATE, arc / (duty * cycle / 20.0)) : SPIN_RATE;", "p.spinMax = SPIN_RATE;", ["units"]),
+    ("a turn on the spot always on its shortest cycle (not by the rate asked)", "limb/LimbWalkPlan.java",
+     "double secs = Double.isFinite(arc) && asked > 0.0 ? SPIN_SHARE * arc / (duty * asked) : least;", "double secs = least;", ["units"]),
+    ("a crawl's spin swing as short as its duty makes it", "limb/LimbWalkPlan.java", "SPIN_SWING = 0.28,", "SPIN_SWING = 0.0,", ["units", "spinmid"]),
+    ("a turn on the spot stops in one cycle (feet still stepped out when the legs stand: dragged in, slipping)", "limb/LimbWalkPlan.java",
+     "p.rampTicks = 2.0 * cycle;", "p.rampTicks = cycle;", ["spinstop"]),
+    ("a spinning foot's foothold as narrow as a walk's (its sole over an edge)", "limb/LimbAdapt.java", "SPIN_HOLD_STEPS = 2;", "SPIN_HOLD_STEPS = 1;",
+     ["units", "archspinstep"]),
     ("an arched leg walks as big as its length", "limb/LimbLeg.java", "return arch() ? standHeight() / LimbGait.HEIGHT : length();", "return length();",
      ["units", "archsprint"]),
     ("a slope taken up past an arched leg's fold room (the body stays level)", "limb/LimbAdapt.java",
@@ -1300,6 +1406,41 @@ def arch_ok(s, name):
             and abs(s["yaw"]) < 10.0 and s["lag"] < 1.0 and s["slip"] < 4.0)
 
 
+# R3f (user 11-17 「原地转向 大概要是15秒左右就能转360°」): a turn on the spot from standing, asked two seconds into the walk -
+# {name: (kind, limit)}: "full" a full circle within limit s of the ask (the quadrupeds: 24 deg/s asked, 360 in ~15 s), level,
+# in its place; "share" (longer walkers, one leg at a time) at least limit of what its legs allow (LimbWalkPlan#spinMax),
+# level, in its place; "stop" turns on at most limit deg after the stop (its two-cycle ramp down) and stands; "rough" (a terrace's edge, 1-block
+# bumps under its feet) never down, tilt under limit, turning. Offline: the quadrupeds 360 in 15.2 s (24) / 14.1 (30), tilt 0,
+# slip 3.1, 12° on after the stop; hexapod 19, octopod 16, five legs 25 deg/s at most, slip 3-4; one leg at a time (a leg on the centre line, legs
+# on the front half) 12 deg/s, tilt 2-3; on the terrace tilt 3-7 (the quadruped slid 3 blocks at 24), on bumps 13.
+SPINS = {"spinquad": ("full", 16.0), "spinfast": ("full", 14.5), "spinleft": ("full", 16.0), "spintwo": ("full", 16.0), "spinarch": ("full", 16.0),
+         "spinheavy": ("full", 16.0), "spinlag": ("full", 16.0), "spinstop": ("stop", 15.0),
+         "spinhex": ("share", 0.7), "spinoct": ("share", 0.7), "spinfive": ("share", 0.7), "spinmid": ("share", 0.6), "spinfront": ("share", 0.6),
+         "spinstep": ("rough", 10.0), "spinstepslow": ("rough", 10.0), "archspinstep": ("rough", 10.0), "spinpit": ("rough", 10.0), "spinbumps": ("rough", 20.0)}
+
+
+def spin_ok(s, name):
+    """R3f: a turn on the spot's gate (SPINS)."""
+    kind, limit = SPINS[name]
+    asked = float([a for a in CASE_ARGS[name] if a.startswith("turn=")][0][5:].split("@")[0])
+    secs = s["walkSecs"] - 2.0
+    most = min(abs(asked), s.get("spinMax", 0.0))
+    up = s["belly"] == 0 and s["yaw"] * asked > 0
+    if kind == "rough":
+        # (over bumps a block high the ground under the centre of mass is a block up as often: 3 blocks clear)
+        return up and s["minAbove"] > 3.0 and s["tiltAll"] < limit and abs(s["yaw"]) >= 0.5 * most * secs
+    up = up and s["minAbove"] > 4.0
+    moved = math.hypot(s["walked"], s["drift"])
+    level = up and s["lag"] < 1.0
+    if kind == "full":
+        return level and s["slip"] < 4.5 and s["tiltAll"] < 2.0 and moved < 0.3 and 0.0 < s["t360"] <= limit
+    if kind == "share":
+        return level and s["slip"] < 5.0 and s["tiltAll"] < 5.0 and moved < 1.0 and abs(s["yaw"]) >= limit * most * secs
+    # (a second after the legs stand: standing, the offline body yaws on slowly after any gait's stop - a trot's 10° in 12 s,
+    # the same before R3f; card 15)
+    return level and s["slip"] < 4.5 and s["tiltAll"] < 2.0 and moved < 0.3 and abs(s["yawStood"] - s["yawStop"]) < limit and s["vEnd"] < 0.1
+
+
 def walking_ok(s, name, stand_h):
     """The walking gates in one: about the planned speed (= asked below the cap), level, up, straight; R1: the joints keep
     up (servo lag < 1 deg), no braking touchdowns (foot slip < 4 m/s), the full-speed trot fast; R2: the three-link
@@ -1324,6 +1465,8 @@ def walking_ok(s, name, stand_h):
         return legs_ok(s, name, stand_h)
     if name in ARCH:
         return arch_ok(s, name)
+    if name in SPINS:
+        return spin_ok(s, name)
     return plain_ok(s, name, stand_h)
 
 
@@ -1467,6 +1610,26 @@ def main():
             "archhex": ["standwalk", "2", "1.0", "60000", "25", "legsarch", "layout=hex"],
             "archhexcrawl": ["standwalk", "3", "0.5", "60000", "25", "legsarch", "layout=hex"],
             "archhexturn": ["standwalk", "2", "1.0", "60000", "30", "legsarch", "layout=hex", "turn=15@3"],
+            # R3f (user 11-17 「原地转向 大概要是15秒左右就能转360°」): from standing, a turn on the spot asked two seconds into
+            # the walk (LimbWalkPlan#spin; the speed unused)
+            "spinquad": ["standwalk", "2", "0.05", "40000", "25", "legs3", "spin", "turn=24@2"],
+            "spinfast": ["standwalk", "2", "0.05", "40000", "25", "legs3", "spin", "turn=30@2"],
+            "spinleft": ["standwalk", "2", "0.05", "40000", "25", "legs3", "spin", "turn=-24@2"],
+            "spintwo": ["standwalk", "2", "0.05", "40000", "25", "spin", "turn=24@2"],
+            "spinarch": ["standwalk", "2", "0.05", "40000", "25", "legsarch", "spin", "turn=24@2"],
+            "spinheavy": ["standwalk", "2", "0.05", "200000", "25", "legs3", "spin", "turn=24@2"],
+            "spinlag": ["standwalk", "2", "0.05", "40000", "25", "legs3", "spin", "turn=24@2", "lag=6"],
+            "spinstop": ["standwalk", "2", "0.05", "40000", "22", "legs3", "spin", "turn=24@2", "stop=14"],
+            "spinhex": ["standwalk", "2", "0.05", "60000", "25", "legs3", "layout=hex", "spin", "turn=24@2"],
+            "spinoct": ["standwalk", "2", "0.05", "80000", "25", "legs3", "layout=oct", "spin", "turn=24@2"],
+            "spinfive": ["standwalk", "2", "0.05", "45000", "25", "legs3", "layout=five", "spin", "turn=24@2"],
+            "spinmid": ["standwalk", "2", "0.05", "40000", "25", "legs3", "layout=mid", "spin", "turn=24@2"],
+            "spinfront": ["standwalk", "2", "0.05", "40000", "25", "legs3", "layout=front", "spin", "turn=24@2"],
+            "spinstep": ["standwalk", "2", "0.05", "40000", "25", "legs3", "terrain=spinstep", "spin", "turn=24@2"],
+            "spinstepslow": ["standwalk", "2", "0.05", "40000", "25", "legs3", "terrain=spinstep", "spin", "turn=12@2"],
+            "archspinstep": ["standwalk", "2", "0.05", "40000", "25", "legsarch", "terrain=spinstep", "spin", "turn=12@2"],
+            "spinpit": ["standwalk", "2", "0.05", "40000", "25", "legs3", "terrain=spinpit", "spin", "turn=24@2"],
+            "spinbumps": ["standwalk", "2", "0.05", "40000", "25", "legs3", "terrain=spinbumps", "spin", "turn=12@2"],
         }
         CASE_ARGS.update(cases)
         R = {}
@@ -1552,6 +1715,13 @@ def main():
                   + ("stands arched: shank level, foot link back under the body, the wide ankle past 95 deg" if ARCH[name] == "stand"
                      else "stands up from its belly, not thrown up (under the stand + 0.6)" if ARCH[name] == "rise"
                      else "walks arched as a walk does") + f" - {s}")
+        for name in SPINS:
+            s = R[name]
+            check(spin_ok(s, name), f"R3f {name}: {' '.join(cases[name][3:4] + cases[name][5:])} - turns on the spot "
+                  + {"full": f"a full circle within {SPINS[name][1]} s of the ask ({s['t360']:.1f}), level, in its place",
+                     "share": f"at least {SPINS[name][1]:.0%} of the {s.get('spinMax', 0):.1f} deg/s its legs allow, level, in its place",
+                     "stop": f"and stops when asked (on {abs(s['yawStood'] - s['yawStop']):.1f} deg past it), stands",
+                     "rough": f"over uneven ground, never down, tilt under {SPINS[name][1]}"}[SPINS[name][0]] + f" - {s}")
         ap, an, af = variants(javac, java, "legsarch")
         check(ap >= ARCH_VARIANTS_MIN * an, f"R3e arched terrain variants (5 courses x 3 speeds x 2 masses): {ap}/{an} through, at least "
               f"{ARCH_VARIANTS_MIN:.0%} - failed {af}")
