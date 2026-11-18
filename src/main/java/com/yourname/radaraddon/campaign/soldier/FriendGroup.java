@@ -36,8 +36,8 @@ public final class FriendGroup implements SoldierGroup {
     public static final int PER_OWNER = FriendRules.PER_OWNER, ALL = FriendRules.ALL, SQUAD = FriendRules.SQUAD;
 
     private static final Map<ServerLevel, Map<UUID, List<FriendlySoldier>>> REG = new IdentityHashMap<>();
-    /** Per owner: its squads, each four slots (null = free). */
-    private static final Map<UUID, List<FriendlySoldier[]>> SLOTS = new LinkedHashMap<>();
+    /** Per level and owner: its squads, each four slots (null = free) - a squad never spans two levels. */
+    private static final Map<ServerLevel, Map<UUID, List<FriendlySoldier[]>>> SLOTS = new IdentityHashMap<>();
     private static final Map<FriendlySoldier[], SoldierSquad> SQUADS = new IdentityHashMap<>();
 
     private FriendGroup() {}
@@ -83,7 +83,7 @@ public final class FriendGroup implements SoldierGroup {
             return;
         }
         s.idle = false;
-        List<FriendlySoldier[]> squads = SLOTS.computeIfAbsent(s.owner, k -> new ArrayList<>());
+        List<FriendlySoldier[]> squads = SLOTS.computeIfAbsent(l, k -> new LinkedHashMap<>()).computeIfAbsent(s.owner, k -> new ArrayList<>());
         boolean mg = s.kind() == SoldierKind.LMG;
         for (FriendlySoldier[] q : squads) {
             int m = FriendRules.slot(taken(q), mg);
@@ -111,11 +111,16 @@ public final class FriendGroup implements SoldierGroup {
 
     static void leave(FriendlySoldier s) {
         if (s.owner == null) return;
-        for (Map<UUID, List<FriendlySoldier>> m : REG.values()) { List<FriendlySoldier> v = m.get(s.owner); if (v != null) v.remove(s); }
-        List<FriendlySoldier[]> squads = SLOTS.get(s.owner);
-        if (squads != null) {
+        for (Map<UUID, List<FriendlySoldier>> m : REG.values()) {
+            List<FriendlySoldier> v = m.get(s.owner);
+            if (v != null && v.remove(s) && v.isEmpty()) m.remove(s.owner);
+        }
+        for (Map<UUID, List<FriendlySoldier[]>> byOwner : SLOTS.values()) {
+            List<FriendlySoldier[]> squads = byOwner.get(s.owner);
+            if (squads == null) continue;
             for (FriendlySoldier[] q : squads) for (int i = 0; i < q.length; i++) if (q[i] == s) q[i] = null;
             squads.removeIf(q -> { boolean empty = true; for (FriendlySoldier o : q) if (o != null) empty = false; if (empty) SQUADS.remove(q); return empty; });
+            if (squads.isEmpty()) byOwner.remove(s.owner);
         }
         s.squadData = null;
         s.squad = -1;
@@ -126,6 +131,8 @@ public final class FriendGroup implements SoldierGroup {
         if (e.getLevel() instanceof ServerLevel l) {
             Map<UUID, List<FriendlySoldier>> m = REG.remove(l);
             if (m != null) for (List<FriendlySoldier> v : m.values()) for (FriendlySoldier s : new ArrayList<>(v)) leave(s);
+            Map<UUID, List<FriendlySoldier[]>> slots = SLOTS.remove(l);
+            if (slots != null) for (List<FriendlySoldier[]> squads : slots.values()) for (FriendlySoldier[] q : squads) SQUADS.remove(q);
         }
     }
 
@@ -156,7 +163,7 @@ public final class FriendGroup implements SoldierGroup {
         Vec3 at = owner != null && owner.level() == l && !owner.isPassenger() && CampaignIntel.playerShip(owner) == 0 ? SoldierPlayers.at(l, owner) : null;
         boolean ok = at != null && SoldierWhere.inWorld(at.x, at.z);
         // a squad's point to move on, reached by most of it: hold there from now on
-        List<FriendlySoldier[]> squads = SLOTS.getOrDefault(ownerId, Collections.emptyList());
+        List<FriendlySoldier[]> squads = SLOTS.getOrDefault(l, Collections.emptyMap()).getOrDefault(ownerId, Collections.emptyList());
         for (FriendlySoldier[] q : squads) {
             Vec3 a = null;
             List<double[]> pos = new ArrayList<>();
@@ -216,7 +223,9 @@ public final class FriendGroup implements SoldierGroup {
             s.yHeadRot = yaw;
             if (l.addFreshEntity(s)) made++;
         }
-        return new FriendReply("radaraddon.soldier.squad.spawned", made, n);
+        // card 3.5: a cut by the limits is said in the reply
+        return n < Math.min(want, PER_OWNER) ? new FriendReply("radaraddon.soldier.squad.spawned_capped", made, want, PER_OWNER, ALL)
+                : new FriendReply("radaraddon.soldier.squad.spawned", made, want);
     }
 
     /** hold / follow / dismiss for all the owner's loaded soldiers; returns how many. */

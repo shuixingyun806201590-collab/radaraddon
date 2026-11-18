@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：已审（审卡 r2 有条件通过，N1–N4 和低项已改入，可开工）
+- 状态：代码审查修后合，按意见改完，待复审。离线测试通过；台架编真源码并实跑；完整 jar 未编译（合线前由整合会话 `reobfJar --offline`）
 - 来源：用户 11-18（经整合会话转达）："需要双方小队互打"。整合会话定的范围：用 4D1 已有的 `SoldierSide` / `SoldierGroup`，把友方步兵（4D2）提前到 4B 之前做，至少做到：
   - 友方班和敌方班互相识别、互相射击、互相压制、各自找掩体、有伤亡、会喊话；
   - 寻路和性能预算照 PL-022；
@@ -312,16 +312,62 @@
   - spark：同场景按上限（敌 24 + 友 32）≤ 4A 基线 × 1.10。
 
 ## 5 自检（交付前逐条勾）
-- [ ] 已推送，提交号：
-- [ ] 编译通过（命令 + 输出末几行）：台架编真源码；完整 jar 合线前由整合会话 `reobfJar --offline`
-- [ ] 相关测试全跑，各自通过数；失败照实写
-- [ ] 回归测试在旧代码上失败（贴输出）
-- [ ] 无吞异常；新增静态表在卸载世界和停服时清理
-- [ ] 协议 / 存档键 / 注册 ID：新增 `radaraddon:friendly_soldier`、NBT `FsOwner/FsKind/FsHold`（PL-022 已定），其余未改
-- [ ] 与整合线冲突文件（`git merge-tree --write-tree origin/integrate-20261014 HEAD`）
-- [ ] 没有违反相关技术卡的不变量
+- [x] 已推送，提交号见第 6 段
+- [x] 编译：台架 `build.sh.txt` 用 javac 编真源码通过，输出 `built …/soldier-4a.jar`；完整 jar 合线前由整合会话 `reobfJar --offline`
+- [x] 测试：`test_soldier_rules.py` 15881 通过、0 失败，变异体结果见第 6 段；`equiv_4d2a.py` 结果 EQUIVALENT（64 个成员）；`test_siege_*` 由审查者跑过：air_entry / air_trace / glue / hud_cache / rules 全过，tank_rebuild 编译失败（基线已知），tanks 跑满 600 s 超时、超时前没有 FAIL（这个脚本不编士兵包）
+- [x] 回归：新测试在基线上失败（缺 `SoldierMob` / `FriendRules` 等类，编译失败）
+- [x] 无吞异常；`FriendGroup` 的登记表和班位表在卸载世界、停服时清理
+- [x] 协议 / 存档键 / 注册 ID：新增 `radaraddon:friendly_soldier`、NBT `FsOwner/FsKind/FsHold`（PL-022 已定），其余未改；没有新网络包
+- [x] 与整合线冲突：`merge-tree` 只有 `en_us.json` / `zh_cn.json` 末尾追加处的文字冲突，没有同名键，两边都保留即可
+- [x] 没有违反相关技术卡的不变量（TK-004：跟随只用世界坐标，主人坐着就原地待命；TK-018 #4：防消失，原地存盘）
 
 ## 6 结果（执行者填）
+**提交**：
+- `b03842479` 实现（一）；
+- `d41199819` 离线测试和等价脚本；
+- `f6d48c818`、`a8af22ca0`、`bb01ad1e5` 台架；
+- `b151985e1` 录像；
+- 审查后的修改见其后的提交。
+
+**做了**：第 3 段全部，以及第 4 段 1–9 项。有四处偏差，代码审查已接受：
+- (a) 纯规则放在 `FriendRules`（`room / slot / assign / behind / goal / nextSquadId`）和 `SoldierTargets.nearest`，不放在 `FriendGroup` / `SoldierBodies`：后两个类引用了 Minecraft，没法离线编译。`FriendGroup` 和 `SoldierBodies` 调用它们。
+- (b) 命令回执 `FriendReply`、方块查询接口 `SoldierCells` 做成顶层类型（项目规则：顶层类）。
+- (c) `SoldierDamage.attack` 整段重写成 `SoldierSide.musket` 规则表。敌兵打真玩家、假玩家放行这两支，由 `equiv_4d2a.py` 钉住。
+- (d) `lookFriendly` 复制了选中目标之后的那段逻辑。和敌兵相比只少对空兵、Gepard 火线、船号三支，对步枪和机枪没有影响。
+
+**测试**：
+- `test_soldier_rules.py`：15881 通过、0 失败；新增 soldier4d2a 段和 10 个变异体；4.7 授权的旧断言改写（:959、:1330、:1340、:1349-1350 和变异体锚点）意思不变。
+- `equiv_4d2a.py`：EQUIVALENT。人为改 `HURT_MEMORY`、去掉一行寻路惩罚、改 Fire 的伤害句，都能报 NOT EQUIVALENT。
+
+**台架实跑**（真客户端，`SCENE=battle`，录了三轮，选第三轮做录像）：
+
+| 轮次 | 结果 | 命中 NPC（敌→友 / 友→敌） | 喊话 |
+|---|---|---|---|
+| 1 | 约 102 s，敌方全灭，友方剩 1 | 52 / 65 | 两边都有 contact、flank、moving、man_down |
+| 2 | 约 61 s，友方全灭，敌方剩 3 | 62 / 27 | 两边都有 contact、flank；man_down 只有友方 |
+| 3（录像） | 约 70 s，友方全灭，敌方剩 3 | 52 / 47 | 两边都有 contact、flank、moving、man_down；covering、reload 只有敌方 |
+
+- 第 3 轮阵亡顺序（录屏时间，交火从 27 s 开始）：友 52 s、敌 66 s、友 75 s、友 81 s、友 97 s。
+- 友方子弹不伤玩家：第 60–80 s，测试玩家（隐身、生存模式）站在一个友方兵枪口前 2 格。三轮里玩家受伤只记到敌兵（side 0，机枪 3.4）打来的一发，**没有一发来自友方兵**。
+- "命中但没扣血"（hurt false）占了近一半：原版受伤后 10 tick 无敌，连射时后面几发落在无敌期里。这对玩家同样成立（`SoldierDamage` 本来就保留原版无敌时间），不是新问题，记在这里。
+- 三轮里友方输了两轮：友方在守点（hold），敌兵会按扇区目标推进、包抄。是否要调，等用户看录像再说。
+
+**录像**：`tools/ai/soldier/realgame/video/4d2a-squad-battle.mp4`（76 s，3.1 MB，1280×720，中文字幕：标题，加上发现、包抄、交替跃进、每次阵亡、镜头切换、玩家站在枪口前等事件）。驱动日志在 `4d2a-battle-test.log.txt`，命中和喊话在 `4d2a-battle-events.log.txt`。
+
+**代码审查修改**（r1 修后合）：
+- 中 1：敌兵"看"时只给本世界实际存在的友方兵留射线（`SoldierBodies.count`），没有友方兵的攻城和原来一样每次 6 条；
+- 中 2：班位表按（世界，主人）分开，`LevelEvent.Unload` 一起清；
+- 低：
+  - 刷兵回执带上请求数，被限额截掉时用 `spawned_capped` 说明；
+  - 两处 javadoc 放回原方法；
+  - "不是 Raider / Monster"合同改用原来的正则，并加查 import；
+  - `equiv_4d2a.py` 钉住 `SoldierDamage` 敌兵两支；
+  - `leave` 清掉空的主人表；
+  - 读档时主人变了，先 leave 再 join。
+
+**运行待验**（完整 jar，游戏内）：见第 4 段游戏内检查项，另加两条：
+- 超额 idle 的兵在名额空出后不会自动转正，要等区块重载或管理员遣散；
+- 装 Musket Mod 时两边的伤害要一致。
 
 ## 7 风险与未知
 - **难度**：
@@ -353,3 +399,4 @@
   - N3：`lookEnemy` 列明四处允许改动句；
   - N4：Musket 规则加假玩家一列，敌兵行为变化写进第 7 段；
   - 低项：`friendInLine` 用 `SoldierPlayers`；非 Raider 合同扩到新类；`march` 取撞墙前的最后一个空格。
+- **代码审查 r1（Opus 5.5 子会话，最高强度）：修后合**。没有阻断或高问题；四处偏差都接受。中 1（多占射线）、中 2（班位跨世界）和低项已按第 6 段修改，待复审。

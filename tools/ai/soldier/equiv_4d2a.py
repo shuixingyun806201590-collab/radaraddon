@@ -141,6 +141,20 @@ for name, (path, head, ok) in CARD.items():
         if l[:2] in ("- ", "+ ") and l[2:] not in ok:
             bad.append(f"{name}: line not on the card's list: {l}")
 
+# SoldierDamage.attack was rewritten whole (card 4.7); the campaign's rows that must stay as before are pinned here:
+# a real player hit by its Musket bullet -> cancelled and hurt with soldier_shot (the player table); a fake player (AI seat) left alone
+att = norm(method(new(PKG + "SoldierDamage.java"), "public static void attack(LivingAttackEvent e)"))
+for need in ["if (isShot(d) || !(d.getEntity() instanceof SoldierBody s)) return;",
+             'if (direct == null || !direct.getClass().getName().startsWith("ewewukek.musketmod")) return;',
+             "FarCoordEntityGuard.isForgeFakePlayer(p) ? SoldierSide.T_FAKE : SoldierSide.T_PLAYER",
+             "case SoldierSide.M_PLAYER -> { e.setCanceled(true); target.hurt(source(l, s), SoldierKind.PLAYER_DAMAGE[s.kind()]); }"]:
+    if norm(need) not in att:
+        bad.append("SoldierDamage.attack: the campaign's row is gone: " + need)
+oatt = norm(method(old(PKG + "SoldierDamage.java"), "public static void attack(LivingAttackEvent e)"))
+for need in ["e.setCanceled(true);", "p.hurt(source(l, s), SoldierKind.PLAYER_DAMAGE[s.kind()]);", "FarCoordEntityGuard.isForgeFakePlayer(p)"]:
+    if norm(need) not in oatt:
+        bad.append("base SoldierDamage.attack changed shape (script out of date): " + need)
+
 print("SiegeSoldier members:", len(o), "checked")
 if bad:
     print("NOT EQUIVALENT")

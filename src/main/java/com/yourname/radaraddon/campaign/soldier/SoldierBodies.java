@@ -13,6 +13,17 @@ import java.util.List;
 public final class SoldierBodies {
     private SoldierBodies() {}
 
+    /**
+     * How many of the other side's soldiers this level has, capped at max (SoldierBrainGoal.lookRays: a look budgets rays only
+     * for candidates that exist - none at all in a siege without the player's soldiers).
+     */
+    public static int count(ServerLevel l, SoldierBody me, int max) {
+        int n = 0;
+        if (me.side() == SoldierSide.ENEMY) n = FriendGroup.all(l).size();
+        else if (me.side() == SoldierSide.FRIENDLY) for (SiegeSoldier o : SiegeInfantry.everyone()) if (o.level() == l && o.isAlive()) n++;
+        return Math.min(n, max);
+    }
+
     public static List<SoldierMob> hostiles(ServerLevel l, SoldierBody me, double range, int max) {
         List<SoldierMob> pool = new ArrayList<>();
         if (me.side() == SoldierSide.ENEMY) pool.addAll(FriendGroup.all(l));

@@ -2806,6 +2806,7 @@
   "radaraddon.soldier.squad.seated": "[Squad] Not while seated in a vehicle - get out first",
   "radaraddon.soldier.squad.full": "[Squad] At the limit (%s each, %s on the server)",
   "radaraddon.soldier.squad.spawned": "[Squad] Spawned %s (asked %s)",
+  "radaraddon.soldier.squad.spawned_capped": "[Squad] Spawned %s of the %s asked: the rest is over the limit (%s each, %s on the server)",
   "radaraddon.soldier.squad.no_point": "[Squad] Not looking at loaded ground",
   "radaraddon.soldier.squad.attack": "[Squad] %s soldiers move on %s %s %s",
   "radaraddon.soldier.squad.hold": "[Squad] %s soldiers hold",

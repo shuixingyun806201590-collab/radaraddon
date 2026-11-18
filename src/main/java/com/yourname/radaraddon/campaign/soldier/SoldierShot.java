@@ -14,7 +14,6 @@ public final class SoldierShot {
 
     private SoldierShot() {}
 
-    /** Unit aim direction from muzzle to target point, scattered by sigma degrees (Gaussian, each axis across the line). */
     /**
      * SOLDIER-4D2a: is any of pts (x, y, z) within radius of the segment eye -> aim, between half a block past the eye and the aim
      * (the line-of-fire check: a friend in the way).
@@ -53,6 +52,7 @@ public final class SoldierShot {
         return null;
     }
 
+    /** Unit aim direction from muzzle to target point, scattered by sigma degrees (Gaussian, each axis across the line). */
     public static double[] scatter(double[] muzzle, double[] target, double sigmaDeg, Random rng) {
         double[] d = unit(sub(target, muzzle));
         if (sigmaDeg <= 0) return d;

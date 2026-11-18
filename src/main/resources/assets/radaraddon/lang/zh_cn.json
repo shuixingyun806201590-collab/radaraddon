@@ -2868,6 +2868,7 @@
   "radaraddon.soldier.squad.seated": "[友军] 坐在载具上时不能下这个命令，下车后再试",
   "radaraddon.soldier.squad.full": "[友军] 已到上限（每人 %s 个，全服 %s 个）",
   "radaraddon.soldier.squad.spawned": "[友军] 刷出 %s 个（想要 %s 个）",
+  "radaraddon.soldier.squad.spawned_capped": "[友军] 刷出 %s 个：想要 %s 个，超过上限（每人 %s 个，全服 %s 个）的部分没有刷",
   "radaraddon.soldier.squad.no_point": "[友军] 准星没有指到已加载的地面",
   "radaraddon.soldier.squad.attack": "[友军] %s 个兵向 %s %s %s 推进",
   "radaraddon.soldier.squad.hold": "[友军] %s 个兵原地守",

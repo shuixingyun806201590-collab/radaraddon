@@ -128,7 +128,16 @@ public final class FriendlySoldier extends SoldierMob {
     @Override
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
+        UUID was = owner;
         owner = tag.hasUUID(OWNER) ? tag.getUUID(OWNER) : null;
+        // an owner changed while in a level (/data merge): leave the old owner's register and squad, join the new one's
+        if (was != null && !java.util.Objects.equals(was, owner) && level() instanceof ServerLevel l && isAddedToWorld()) {
+            UUID now = owner;
+            owner = was;
+            FriendGroup.leave(this);
+            owner = now;
+            if (VS2ReflectionHelper.isLiveMinecraftLevel(l)) FriendGroup.join(this);
+        }
         setKind(SoldierKind.friendly(tag.getByte(KIND)));
         hold = tag.contains(HOLD) ? BlockPos.of(tag.getLong(HOLD)) : null;
     }

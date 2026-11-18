@@ -51,7 +51,6 @@ public final class SoldierFire {
         return d.lengthSqr() < 1e-6 ? eye : eye.add(d.normalize().scale(0.7));
     }
 
-    /** One round from a gunner at the aim point. Returns what it met (SoldierShot.MISS/BODY/BLOCK/HULL). */
     /** SOLDIER-4D2a: NPC bodies a round is tested against at most (the shooter's other side, nearest). */
     static final int NPC_BODIES = 8;
 
@@ -61,6 +60,7 @@ public final class SoldierFire {
                 shooter.mob().getId(), shooter.side(), target.getId(), target instanceof SoldierBody b ? b.side() : SoldierSide.NONE, SoldierKind.NPC_DAMAGE[kind], hurt, target.getHealth());
     }
 
+    /** One round from a gunner at the aim point. Returns what it met (SoldierShot.MISS/BODY/BLOCK/HULL). */
     static int shoot(ServerLevel l, SoldierBody soldier, Vec3 aim, boolean walking, Random rng) {
         return shoot(l, soldier, aim, walking, Integer.MAX_VALUE, rng);
     }

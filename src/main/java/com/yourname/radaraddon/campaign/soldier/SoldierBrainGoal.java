@@ -520,7 +520,7 @@ public final class SoldierBrainGoal extends Goal {
         int n = 0;
         // SOLDIER-4D2a: the player's soldiers look at NPCs only; the campaign's at players and the nearest NPCs
         if (body.side() != SoldierSide.FRIENDLY) for (ServerPlayer p : SoldierPlayers.of(l)) if (p.distanceToSqr(s) <= r * r) n++;
-        return Math.min(n + SoldierPathBudget.NPC_CANDIDATES + 2, SoldierPathBudget.RAYS_PER_TICK);
+        return Math.min(n + SoldierBodies.count(l, body, SoldierPathBudget.NPC_CANDIDATES) + 2, SoldierPathBudget.RAYS_PER_TICK);
     }
 
     /** SOLDIER-4A: the squad calls a line through this soldier (rate-checked by the squad). */

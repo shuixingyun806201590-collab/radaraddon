@@ -1580,9 +1580,14 @@ public final class SoldierChecks {
                 "4d2a: contract: never despawns, no leash, no portal");
         check(body(fs, "public void tick()").contains("owner == null) discard();"), "4d2a: contract: nobody's soldier leaves at once");
         check(body(fs, "public void onAddedToWorld()").contains("VS2ReflectionHelper.isLiveMinecraftLevel(l)) FriendGroup.join(this);"), "4d2a: contract: joins live levels only");
-        check(fs.contains("extends SoldierMob") && !fs.contains("Raider") && !fs.contains("Monster") && !fs.contains("Enemy"), "4d2a: contract: not a raider / monster / enemy");
-        String smo = code(src("campaign/soldier/SoldierMob.java"));
-        check(!smo.contains("Raider") && !smo.contains("Monster") && !smo.contains("Enemy"), "4d2a: contract: SoldierMob not a raider / monster / enemy");
+        check(fs.contains("extends SoldierMob"), "4d2a: contract: FriendlySoldier extends SoldierMob");
+        // the same checks as the campaign soldier's contract (no raider / illager / pillager / monster / enemy / villager, no raid or monster imports)
+        for (String file : new String[]{"campaign/soldier/FriendlySoldier.java", "campaign/soldier/SoldierMob.java"}) {
+            String text = src(file);
+            for (String bad : new String[]{"Raider", "AbstractIllager", "Pillager", "PatrollingMonster", "Monster", "Enemy", "AbstractVillager"})
+                check(!java.util.regex.Pattern.compile("\\b(extends|implements)\\s+[^{]*\\b" + bad + "\\b").matcher(text).find(), "4d2a: contract: " + file + " not a " + bad);
+            check(!text.contains("import net.minecraft.world.entity.raid") && !text.contains("import net.minecraft.world.entity.monster"), "4d2a: contract: " + file + " no raid / monster imports");
+        }
         String goal = code(src("campaign/soldier/SoldierBrainGoal.java"));
         String lf = body(goal, "private void lookFriendly(");
         check(!lf.isEmpty() && !lf.contains("SoldierPlayers") && !lf.contains("pickGround") && !lf.contains("pickAir") && !lf.contains("CampaignIntel"), "4d2a: contract: the player's soldier looks at NPCs only");
