@@ -14,13 +14,18 @@ import org.valkyrienskies.mod.common.VSGameUtilsKt;
 public final class VsPhysics {
     private VsPhysics() {}
 
+    public static Object entityShip(net.minecraft.world.entity.Entity e) {
+        return e == null ? null : VSGameUtilsKt.getShipManagingPos(e.level(), e.blockPosition());
+    }
+
     public static Object shipAt(Level level, BlockPos pos) {
         return level == null || pos == null ? null : VSGameUtilsKt.getShipManagingPos(level, pos);
     }
 
     public static Vec3 pointToWorld(Object ship, Vec3 local, boolean render) {
         if (!(ship instanceof Ship s) || local == null) return null;
-        Vector3d v = s.getTransform().getShipToWorld().transformPosition(new Vector3d(local.x, local.y, local.z));
+        var tf = render && s instanceof org.valkyrienskies.core.api.ships.ClientShip cs ? cs.getRenderTransform() : s.getTransform();
+        Vector3d v = tf.getShipToWorld().transformPosition(new Vector3d(local.x, local.y, local.z));
         return new Vec3(v.x, v.y, v.z);
     }
 
@@ -110,5 +115,83 @@ public final class VsPhysics {
         if (!(ship instanceof Ship s) || world == null) return null;
         Vector3d v = s.getTransform().getWorldToShip().transformPosition(new Vector3d(world.x, world.y, world.z));
         return new Vec3(v.x, v.y, v.z);
+    }
+
+    // ---- PA-2 bench: the members parachute/* calls (PC-7 compile stub had them answer "no VS"; here the VS API answers)
+
+    public static Vec3 worldPos(Object ship) {
+        if (!(ship instanceof Ship s)) return null;
+        Vector3dc p = s.getTransform().getPositionInWorld();
+        return new Vec3(p.x(), p.y(), p.z());
+    }
+
+    public static Vec3 angularVelocity(Object ship) {
+        if (!(ship instanceof Ship s)) return Vec3.ZERO;
+        Vector3dc w = s.getOmega();
+        return new Vec3(w.x(), w.y(), w.z());
+    }
+
+    /** As the facade (VS2ReflectionHelper.getPointWorldVelocity): linear + omega x r about the ship's world position. */
+    public static Vec3 pointVelocity(Object ship, Vec3 worldPoint) {
+        if (ship == null || worldPoint == null) return Vec3.ZERO;
+        Vec3 lin = linearVelocity(ship), com = worldPos(ship), w = angularVelocity(ship);
+        if (com == null || w.lengthSqr() < 1.0e-12) return lin;
+        return lin.add(w.cross(worldPoint.subtract(com)));
+    }
+
+    public static double inertiaMass(Object ship) {
+        try {
+            Object in = ship == null ? null : ship.getClass().getMethod("getInertiaData").invoke(ship);
+            Object m = in == null ? null : in.getClass().getMethod("getMass").invoke(in);
+            return m instanceof Number n ? n.doubleValue() : 0;
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return 0;
+        }
+    }
+
+    public static boolean isLiveLevel(Level level) {
+        return VS2ReflectionHelper.isLiveMinecraftLevel(level);
+    }
+
+    public static boolean isShipyardBlock(Level level, BlockPos pos) {
+        return level != null && pos != null && VSGameUtilsKt.isBlockInShipyard(level, pos);
+    }
+
+    /** As the facade (VS2ReflectionHelper.clearEntityShipDrag): VS stops carrying {@code e} with the ship it last stood on. */
+    public static boolean clearShipDrag(net.minecraft.world.entity.Entity e) {
+        if (!(e instanceof org.valkyrienskies.mod.common.util.IEntityDraggingInformationProvider p)) return false;
+        var info = p.getDraggingInformation();
+        if (info == null) return false;
+        info.setLastShipStoodOn(null);
+        info.setAddedMovementLastTick(new Vector3d());
+        info.setAddedYawRotLastTick(0.0);
+        return true;
+    }
+
+    public static Vec3 directionToLocal(Object ship, Vec3 world, boolean render) {
+        if (!(ship instanceof Ship s) || world == null) return null;
+        Vector3d v = s.getTransform().getWorldToShip().transformDirection(new Vector3d(world.x, world.y, world.z));
+        return new Vec3(v.x, v.y, v.z);
+    }
+
+    /** Drag / retro chutes only (not in the PA-2 runs): no force applied on the bench. */
+    public static boolean wake(Object ship) {
+        return false;
+    }
+
+    public static Object attachApplier(Object ship) {
+        return null;
+    }
+
+    public static void applyForce(Object ship, Vec3 forceNewtons) {
+    }
+
+    public static void applyForce(Object ship, Object applier, Vec3 forceNewtons) {
+    }
+
+    public static void applyTorque(Object ship, Object applier, Vec3 torque) {
+    }
+
+    public static void applyTorque(Object ship, Vec3 torque) {
     }
 }

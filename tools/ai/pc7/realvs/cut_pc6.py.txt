@@ -1,0 +1,60 @@
+#!/usr/bin/env python3
+"""Cut a PC-6 player-dive recording: cut_pc6.py <tag> <title> -> vid/pc6-<tag>.mp4 (0.5x, Chinese captions).
+The clip runs from 2 s before he is put out to 1.5 s after the result; captions at the log's events."""
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+C = Path(__file__).resolve().parent
+FONT = "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc"
+tag, title = sys.argv[1], sys.argv[2]
+starts = dict(reversed(l.split()) for l in (C / "rec-starts.txt").read_text().split("\n") if l.strip())
+rec0 = int(starts[f"pc6dive-{tag}.mp4"])
+log = (C / f"vid/pc6dive-{tag}.log").read_text().splitlines()
+
+
+def ms(pred):
+    for l in log:
+        if pred(l):
+            m = re.search(r" ms=(\d+) ", l)
+            if m:
+                return int(m.group(1))
+    return None
+
+
+out = ms(lambda l: "put out at" in l or "two blocks into the cabin" in l)
+end = ms(lambda l: l.split(" ", 2)[-1].startswith("RESULT"))
+events = [
+    (out, "进舱内两格" if any("two blocks into the cabin" in l for l in log) else "挂着静力绳出门"),
+    (ms(lambda l: "the cabin dives" in l), "机舱以 30 m/s 俯冲"),
+    (ms(lambda l: "jumps in the cabin" in l), "舱内起跳"),
+    (ms(lambda l: " P pos" in l and "armed=true" in l), "静力绳拉开，上保险"),
+    (ms(lambda l: " P pos" in l and "vehicle=chute" in l), "开伞"),
+    (ms(lambda l: "EVENT outcome=LANDED" in l), "落地"),
+    (ms(lambda l: " P pos" in l and "hp=0.0" in l), "摔死"),
+]
+if not any("EVENT outcome=LANDED" in l for l in log):
+    events.append((ms(lambda l: " P done" in l), "落地，伞没开"))
+t0 = (out - rec0) / 1000.0 - 2.0
+t1 = (end - rec0) / 1000.0 + 1.5
+result = next(l for l in log if "RESULT" in l).split("RESULT ", 1)[1]
+
+
+def esc(s):
+    return s.replace("\\", "\\\\").replace(":", "\\:").replace("'", "\\'").replace(",", "\\,").replace("%", "\\%")
+
+
+f = [f"setpts=2.0*PTS",
+     f"drawtext=fontfile={FONT}:text='{esc(title)}':x=20:y=20:fontsize=30:fontcolor=white:box=1:boxcolor=black@0.55:boxborderw=8"]
+shown = [(e, s) for e, s in events if e is not None]
+shown.sort()
+for i, (e, s) in enumerate(shown):
+    a = 2.0 * ((e - rec0) / 1000.0 - t0)
+    b = 2.0 * ((shown[i + 1][0] - rec0) / 1000.0 - t0) if i + 1 < len(shown) else 2.0 * (t1 - t0)
+    f.append(f"drawtext=fontfile={FONT}:text='{esc(s)}':x=(w-tw)/2:y=h-90:fontsize=36:fontcolor=yellow:box=1:boxcolor=black@0.55:boxborderw=10:enable='between(t,{a:.2f},{b:.2f})'")
+f.append(f"drawtext=fontfile={FONT}:text='{esc(result)}':x=20:y=h-36:fontsize=20:fontcolor=white:box=1:boxcolor=black@0.55:boxborderw=6:enable='gte(t,{2.0 * ((end - rec0) / 1000.0 - t0):.2f})'")
+dst = C / f"vid/pc6-{tag}.mp4"
+subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-ss", f"{t0:.2f}", "-t", f"{t1 - t0:.2f}", "-i", str(C / f"pc6dive-{tag}.mp4"),
+                "-vf", ",".join(f), "-c:v", "libx264", "-crf", "27", "-preset", "medium", "-pix_fmt", "yuv420p", "-an", str(dst)], check=True)
+print(dst, f"{2 * (t1 - t0):.1f}s", [s for _, s in shown])

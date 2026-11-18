@@ -5,6 +5,7 @@ import com.mojang.math.Axis;
 import com.yourname.radaraddon.campaign.soldier.SiegeSoldier;
 import com.yourname.radaraddon.campaign.soldier.SoldierKind;
 import com.yourname.radaraddon.campaign.soldier.SoldierLod;
+import com.yourname.radaraddon.campaign.soldier.SoldierBlend;
 import com.yourname.radaraddon.campaign.soldier.SoldierPose;
 import com.yourname.radaraddon.fleet.client.SamModels;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -94,27 +95,70 @@ public final class SiegeSoldierRenderer extends EntityRenderer<SiegeSoldier> {
         float[] f = SoldierPose.frame(drawPose, own ? before : SoldierPose.fallback(before), since, soldier.tickCount + partial,
                 soldier.walkAnimation.position(partial), still);
         int level = SoldierLod.level(entityRenderDispatcher.distanceToSqr(soldier));
+        // SOLDIER-4A-S: frame gap (-1: first frame of this entity object, or a hitch - targets drawn as they are, no blend)
+        float age = soldier.tickCount + partial;
+        float dt = SoldierBlend.clampDt(age, soldier.lastAge);
+        soldier.lastAge = age;
+        soldier.lastDt = dt;
+        boolean first = dt < 0;
+        // the model drawn this frame: this frame's clip, or hold while it is still parsing (or failed) - so a parse never freezes
+        String target = SoldierKind.model(kind, (int) f[0]), hold = SoldierKind.model(kind, SoldierPose.HOLD);
+        boolean ready = SamModels.ready(target);
+        String id = ready ? target : hold;
+        float tick = ready ? f[1] : SoldierPose.mod(age, SoldierPose.HOLD_LOOP);
+        int nodes = SamModels.soldierNodes(id);
+        if (nodes > 0 && (soldier.blendLast == null || soldier.blendLast.length != nodes * 9)) {
+            soldier.blendLast = new float[nodes * 9];
+            soldier.blendFrom = null;
+            soldier.blendModel = null;
+            first = true;
+            soldier.lastDt = -1;   // drawn as a first frame (the harness leaves it out)
+        }
+        // a new blend from what was last drawn: another model, or a pose change (the same model's clip may restart)
+        if (!first && soldier.blendModel != null && (!id.equals(soldier.blendModel) || soldier.clientChanged() != soldier.blendChanged)) {
+            soldier.blendFrom = soldier.blendLast.clone();
+            soldier.blendAt = age;
+        }
+        if (first) soldier.blendFrom = null;
+        float w = soldier.blendFrom == null ? 1f : SoldierBlend.weight(age - soldier.blendAt);
+        if (w >= 1f) soldier.blendFrom = null;
+        // drawn body yaw: follows the entity's at most YAW_MAX a tick (the entity's own yaw, hit box and call-out are untouched)
+        float bodyNow = Mth.rotLerp(partial, soldier.yBodyRotO, soldier.yBodyRot);
+        soldier.drawYaw = first ? bodyNow : SoldierBlend.approachYaw(soldier.drawYaw, bodyNow, dt, SoldierBlend.YAW_MAX, SoldierBlend.YAW_TAU);
+        boolean flatOn = !own && SoldierPose.flat(want), crouchOn = !own && want == SoldierPose.CROUCH;
+        soldier.drawFlat = first ? (flatOn ? 1f : 0f) : SoldierBlend.amount(soldier.drawFlat, flatOn, dt, SoldierBlend.FLAT_DOWN, SoldierBlend.FLAT_UP);
+        soldier.drawCrouch = first ? (crouchOn ? 1f : 0f) : SoldierBlend.amount(soldier.drawCrouch, crouchOn, dt, SoldierBlend.CROUCH_DOWN, SoldierBlend.CROUCH_UP);
+        float kick = soldier.drawFlat > 0 || soldier.deathTime > 0 ? 0f : SoldierBlend.kick(age - soldier.clientShotAt, soldier.clientKickFrom);
+        soldier.drawKick = kick;
         pose.pushPose();
-        float body = Mth.rotLerp(partial, soldier.yBodyRotO, soldier.yBodyRot);
-        pose.mulPose(Axis.YP.rotationDegrees(180f - body));
+        pose.mulPose(Axis.YP.rotationDegrees(180f - soldier.drawYaw));
         if (soldier.deathTime > 0) {
             float d = Mth.sqrt((soldier.deathTime + partial - 1f) / 20f * 1.6f);
             pose.mulPose(Axis.ZP.rotationDegrees(Math.min(1f, d) * 90f));
         }
-        if (!own && SoldierPose.flat(want)) {
+        if (kick > 0) {
+            // recoil: the whole model rocks back about the feet (the art faces -Z: back is +Z)
+            pose.translate(0, 0, 0.04f * kick);
+            pose.mulPose(Axis.XP.rotationDegrees(4f * kick));
+        }
+        if (soldier.drawFlat > 0) {
             // fallback prone: lay the standing model face down, centred on the collision box; lifted by the body's front depth
             // (head front about 0.375 ahead of the feet) so the body rests on the ground; the held weapon reaches further and dips
-            // into it - the real prone art (SOLDIER-4F) fixes that
-            pose.translate(0, 0.4, 0.95);
-            pose.mulPose(Axis.XP.rotationDegrees(-90f));
-        } else if (!own && want == SoldierPose.CROUCH) {
-            pose.scale(1f, 0.8f, 1f);
+            // into it - the real prone art (SOLDIER-4F) fixes that. SOLDIER-4A-S: eased in (12 ticks) and out (8 ticks)
+            pose.translate(0, 0.4f * soldier.drawFlat, 0.95f * soldier.drawFlat);
+            pose.mulPose(Axis.XP.rotationDegrees(-90f * soldier.drawFlat));
         }
+        if (soldier.drawCrouch > 0) pose.scale(1f, 1f - 0.2f * soldier.drawCrouch * (1f - soldier.drawFlat), 1f);
         int overlay = LivingEntityRenderer.getOverlayCoords(soldier, 0f);
-        // the soldier-only SamModels path (one binary search per track, LOD); a pose still parsing shows hold meanwhile
-        if (!SamModels.rawSoldier(SoldierKind.model(kind, (int) f[0]), f[1], level, SoldierLod.EDGE, pose, buffers, light, overlay))
-            SamModels.rawSoldier(SoldierKind.model(kind, SoldierPose.HOLD), SoldierPose.mod(soldier.tickCount + partial, SoldierPose.HOLD_LOOP),
-                    level, SoldierLod.EDGE, pose, buffers, light, overlay);
+        // the soldier-only SamModels path (one binary search per track, LOD) with the SOLDIER-4A-S blend; a pose still parsing
+        // shows hold meanwhile (chosen above; the second call only covers a model dropped between ready() and the draw)
+        boolean drawn = SamModels.rawSoldierBlend(id, tick, soldier.blendFrom, w, soldier.blendLast, level, SoldierLod.EDGE, pose, buffers, light, overlay);
+        if (!drawn) {
+            id = hold;
+            drawn = SamModels.rawSoldierBlend(hold, SoldierPose.mod(age, SoldierPose.HOLD_LOOP), soldier.blendFrom, w, soldier.blendLast, level, SoldierLod.EDGE, pose, buffers, light, overlay);
+        }
+        if (drawn && soldier.blendLast != null) soldier.blendModel = id;   // a blend starts only from something actually drawn
+        soldier.blendChanged = soldier.clientChanged();
         pose.popPose();
         shout(soldier, pose, buffers, light);
         super.render(soldier, yaw, partial, pose, buffers, light);

@@ -38,3 +38,6 @@
 - `攻城坦克 建好就删 ground_ai 0`→[攻城坦克建删循环](lessons/siege-tank-rebuild-loop.md)（11-09 整合挂入；索引已满）
 - `守城坦克 不动 建不出 铁轨 住宅区 节点重建 停火`→[守城坦克全线审查](lessons/siege-defenders-town.md)（11-12；索引已满）
 - `CONSTRUCT Flak Shadow level`→[CBC父类字段](lessons/cbc-flak-parent-shadow.md)（11-09 自索引移入，BSL 合线腾预算）
+
+## 自索引移入（11-18，预算）
+- `机载雷达自锁 附属船 AESA 串台 ANT 光栅`→[本机](lessons/airborne-own-airframe.md)/[AR-ANT](lessons/airborne-ant-crosstalk.md)/[AR-1](lessons/airborne-radar-raster.md)

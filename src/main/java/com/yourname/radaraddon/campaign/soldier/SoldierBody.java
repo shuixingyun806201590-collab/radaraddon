@@ -33,6 +33,10 @@ public interface SoldierBody {
 
     void setSoldierPose(int pose);
 
+    /** SOLDIER-4A-S: a round, rocket or missile left the weapon (clients draw the recoil); nothing by default. */
+    default void fired() {
+    }
+
     /** CampaignSource value its rounds carry; 0 = none (SoldierSide.stamp). */
     long stamp();
 

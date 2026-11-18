@@ -19,6 +19,9 @@ public final class Pc7DoorClient {
 		}
 		Minecraft mc = Minecraft.getInstance();
 		mc.options.hideGui = true;
+		if (Pc7DoorTest.PLAYER && mc.options.getCameraType() != net.minecraft.client.CameraType.THIRD_PERSON_BACK) {
+			mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+		}
 		String s = Pc7DoorTest.shot;
 		if (s != null && mc.level != null) {
 			Pc7DoorTest.shot = null;

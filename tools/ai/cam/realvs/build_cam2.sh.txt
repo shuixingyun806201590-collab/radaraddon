@@ -5,13 +5,15 @@ set -e
 W=/tmp/claude-0/-home-user-radaraddon/98683cb5-a104-5fe3-bc48-a40250506a74/scratchpad/realgame
 P=/tmp/claude-0/-home-user-radaraddon/98683cb5-a104-5fe3-bc48-a40250506a74/scratchpad/pa2wt
 R=$P/src/main/java/com/yourname/radaraddon
+# VEHCAM=<checkout>: client/vehcam from another branch (CAM-1b measures before / after with the same bench)
+V=${VEHCAM:-$P}/src/main/java/com/yourname/radaraddon
 M=$W/build/cam2mod
 rm -rf $M && mkdir -p $M/java
 cp -r $W/testmods/crew/java/. $M/java/ && find $M/java -name T5PackHumanoidLayer.java -delete
 cp -r $W/testmods/crew/resources $M/resources
 python3 $W/pa2assets.py $P/src/main/resources/assets/radaraddon $M/resources/assets/radaraddon
 cd $W && rm -f testmods/cam2.jar && MIXIN_CONFIGS=mixins.camtest.json bash build_mod.sh $M testmods/cam2.jar $($W/pa2files.sh) \
-  $(find $R/client/vehcam -name '*.java') $R/client/CameraPositions.java $R/client/DetachedWorldCamera.java $R/mixin/vs/MixinVSGameUtilsKtLaserPodCamera.java \
+  $(find $V/client/vehcam -name '*.java') $R/client/CameraPositions.java $R/client/DetachedWorldCamera.java $R/mixin/vs/MixinVSGameUtilsKtLaserPodCamera.java \
   $(find $W/camstub $W/camtest -name '*.java') 2>&1 | grep -E "error|COMPILE|warning: \[" -A3 | head -30
 zip -q -d testmods/cam2.jar 'com/verr1/*' || true
 ls -la testmods/cam2.jar

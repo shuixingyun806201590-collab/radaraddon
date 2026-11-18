@@ -1,0 +1,18 @@
+#!/bin/bash
+# PC-6 player dive real-VS recording: record-pc6dive.sh <jar> <tag> [timeout]; env WAIT (ticks hooked on the sill, default 10;
+# 0 = hooked and out in the same tick), HOP=true (the cabin check). Fresh sea world, Xvfb :96, ffmpeg 15 fps
+JAR=$1; TAG=$2; export TAG WAIT HOP; shift 2
+S=$(cd "$(dirname "$0")/.." && pwd); C=$S/client; G=$C/game-pc7vs
+cp $S/pc7vs/$JAR $G/mods/pc7vs.jar
+rm -rf $G/saves/grpsea $G/pc7-door.log $G/screenshots $G/logs $C/pc6dive-$TAG.mp4
+cp -r $G/saves/grpsea-clean $G/saves/grpsea && rm -f $G/saves/grpsea/session.lock
+export JAVA_TOOL_OPTIONS= LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe
+cd $C
+timeout ${1:-1500} xvfb-run -n 96 -s "-screen 0 1280x720x24" bash -c '
+  date +%s%3N > rec-start-pc7.txt
+  ffmpeg -loglevel error -y -f x11grab -video_size 1280x720 -framerate 15 -i $DISPLAY -c:v libx264 -preset veryfast -crf 26 -pix_fmt yuv420p pc6dive-$TAG.mp4 &
+  FF=$!
+  sed "s/-Dpc7.player=true/-Dpc7.player=true -Dpc7.playerWait=${WAIT:-10} -Dpc7.playerHop=${HOP:-false}/" launch-pc7pdive.sh > launch-pc7pdive-run.sh
+  bash launch-pc7pdive-run.sh > game-pc7vs/run-pdive-$TAG.out 2>&1
+  kill -INT $FF; wait $FF'
+echo "exit $?"

@@ -47,9 +47,20 @@ public final class ParatrooperRenderer extends HumanoidMobRenderer<ParatrooperEn
         return w != null && p.distanceToSqr(w) > 16 * 16;
     }
 
+    /**
+     * PA-2 (container probe 11-18, acceptance 6): a carrier at most 3 ticks old that the client still holds at a world point
+     * (later the client has it at its shipyard point) - observed for the first 1-2 ticks of every carrier, rider and carrier
+     * both at that point while the plane flies on: drawn there the rider is 2-4 blocks aft of his place at 40 m/s. Not drawn
+     * for those frames (at most 2 a stand-up). Cause on the client side not found; noted in the PA-2 card.
+     */
+    public static boolean staleCarrier(ParatrooperEntity t) {
+        if (!(t.getVehicle() instanceof ParaCarrierEntity c) || c.tickCount > 3) return false;
+        return !com.yourname.radaraddon.vs2.VsPhysics.isShipyardBlock(t.level(), c.blockPosition());
+    }
+
     @Override
     public boolean shouldRender(ParatrooperEntity t, net.minecraft.client.renderer.culling.Frustum frustum, double x, double y, double z) {
-        return !inconsistent(t) && super.shouldRender(t, frustum, x, y, z);
+        return !inconsistent(t) && !staleCarrier(t) && super.shouldRender(t, frustum, x, y, z);
     }
 
     @Override

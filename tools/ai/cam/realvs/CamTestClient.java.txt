@@ -26,7 +26,7 @@ import java.util.Locale;
 public final class CamTestClient {
     private CamTestClient() {}
 
-    static int seenPhase;
+    static int seenPhase, seenPhaseLook;
     static final Stats S = new Stats();
 
     static final class Stats {
@@ -73,14 +73,23 @@ public final class CamTestClient {
             if (seenPhase > 0) CamTest.say(S.line(seenPhase));
             S.reset();
             seenPhase = p;
-            if (p == 1 || p == 2 || p == 4 || p == 5 || p == 7 || p == 8) mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+            if (p == 1 || p == 2 || p == 4 || p == 5 || p == 7 || p == 8 || p >= 11 && p <= 21) mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
             if (p == 3 || p == 6 || p == 9) mc.options.setCameraType(CameraType.FIRST_PERSON);
         }
-        if (mc.player != null && p >= 1) {
+        if (mc.player != null && p >= 11 && p <= 21) {
+            // CAM-1b jitter phases: the look is set once a phase and left alone (VS may turn a seated player with the hull)
+            if (seenPhaseLook != p) {
+                seenPhaseLook = p;
+                mc.player.setYRot(0);
+                mc.player.yRotO = 0;
+                mc.player.setXRot(CamTest.lookPitch);
+                mc.player.xRotO = CamTest.lookPitch;
+            }
+        } else if (mc.player != null && p >= 1) {
             mc.player.setYRot(0);
             mc.player.yRotO = 0;
-            mc.player.setXRot(15);
-            mc.player.xRotO = 15;
+            mc.player.setXRot(CamTest.lookPitch);
+            mc.player.xRotO = CamTest.lookPitch;
         }
         String shot = CamTest.shot;
         if (shot != null) {

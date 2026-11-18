@@ -35,6 +35,7 @@
 - 船角点用“世界角点经变换取整”定位 → 偏一格、整套局部坐标错位；改用 `getShipAABB()` 的最小角。
 - 载体用 `teleportTo` 移动 → 乘客被拉进船坞坐标、画面错位；载体用 `setPos`，乘客交给 VS 摆放。
 - 在地面机身上开 / 关 `aiOnShips` 让原版寻路进舱 → 两种都失败（见已证 2）。
+- PA-2 飞行中起身，新载体头 1–2 刻客户端画在世界点（见下“待查”）：首次 `positionRider` 同步旧位置、按载体渲染点平移骑者 → 都无效（这两帧载体自己就在那个世界点）。
 
 ## 回归保护
 - `tools/ai/para/test_para_exits.py`（出口识别 14 条）；容器驱动 `tools/ai/para/realvs/ParaSpikeTest|ParaGroundTest|ParaFlyInducer.java.txt`（`-Dpara.spike=fly -Dpara.att=… [-Dpara.speeds=…] [-Dpara.film=true]`、`-Dpara.spike=ground [-Dpara.steer=true] [-Dpara.aiOff=true]`），搭环境见 TK-017 与 `tools/ai/crew/realvs/README.md`。
@@ -45,6 +46,7 @@
 - 约 12° 俯仰停放（后三点式）未测。
 - 用户 N3 已定（PL-021 D-A12）：机舱里一律用隐形载体 + 走路动画；“真走的客户端落后能否修”不再追。
 - 同速的“清 / 不清拖拽”对照、登机梯、12° 停放、铁门、带座椅和转角的机舱 + ≥ 6 人排队：PA-1 开工补测（审查 G4/G5）。
+- **待查（PA-2 审查 8.3 知会 1，根因未明）**：飞行中刚生成的船坞内载体，客户端头 1–2 刻（最多 3 刻）把它和骑者放在一个世界点，40 m/s 时画在本位后方 2–4 格；之后才是船坞点（`tools/ai/para/logs/pa2-jump-fly40-probe-before.txt`）。推测：VS 对船坞内实体的生成包按世界坐标发，后续移动包才是船坞坐标，未证。现只在 `ParatrooperRenderer.staleCarrier` 让骑者这几帧不画（每次起身 ≤ 2 帧），只限此处，别处不复用这个遮挡。
 
 ## 复发记录
 （无）

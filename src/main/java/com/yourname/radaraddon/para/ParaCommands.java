@@ -23,7 +23,8 @@ import java.util.Locale;
 /**
  * PA-1 (card 3.1, acceptance 11): {@code /radar_para spawn <n>|board|unboard|status|clear}, permission 2. The server-wide
  * alive count is the loaded paratrooper entities (unloaded ones are not counted; {@code status} says so). {@code clear}
- * removes only the caller's own. Top-level.
+ * removes only the caller's own. PA-2 (card 1-1): {@code zone set [r]|clear|list} - drop zones round the caller's world
+ * point, memory only. Top-level.
  */
 @Mod.EventBusSubscriber(modid = "radaraddon", bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class ParaCommands {
@@ -38,7 +39,13 @@ public final class ParaCommands {
                 .then(Commands.literal("board").executes(c -> ParaBoarding.board(c.getSource().getPlayerOrException().serverLevel(), c.getSource().getPlayerOrException())))
                 .then(Commands.literal("unboard").executes(c -> unboard(c.getSource().getPlayerOrException())))
                 .then(Commands.literal("status").executes(c -> status(c.getSource().getPlayerOrException())))
-                .then(Commands.literal("clear").executes(c -> clear(c.getSource().getPlayerOrException()))));
+                .then(Commands.literal("clear").executes(c -> clear(c.getSource().getPlayerOrException())))
+                .then(Commands.literal("zone")
+                        .then(Commands.literal("set").executes(c -> zoneSet(c.getSource().getPlayerOrException(), ParaZones.R_DEFAULT))
+                                .then(Commands.argument("r", IntegerArgumentType.integer((int) ParaZones.R_MIN, (int) ParaZones.R_MAX))
+                                        .executes(c -> zoneSet(c.getSource().getPlayerOrException(), IntegerArgumentType.getInteger(c, "r")))))
+                        .then(Commands.literal("clear").executes(c -> zoneClear(c.getSource().getPlayerOrException())))
+                        .then(Commands.literal("list").executes(c -> zoneList(c.getSource().getPlayerOrException())))));
     }
 
     /** Loaded paratroopers in every dimension. */
@@ -96,6 +103,9 @@ public final class ParaCommands {
         p.sendSystemMessage(Component.literal(String.format(Locale.ROOT,
                 "[para] loaded paratroopers %d/%d (unloaded ones are not counted); yours %d: seated %d, boarding %d; orders %d, carriers %d",
                 all.size(), ParaRules.ALIVE_MAX, mine, seated, boarding, ParaBoarding.size(), ParaCarrierTicker.size())));
+        p.sendSystemMessage(Component.literal(String.format(Locale.ROOT, "[para] drop zones here %d (memory only: cleared when the server stops)",
+                ParaZones.in(p.level().dimension()).size())));
+        for (String line : ParaJumps.describe()) p.sendSystemMessage(Component.literal("  drop: " + line));
         for (ParatrooperEntity t : all) {
             if (!p.getUUID().equals(t.owner())) continue;
             ParaOrder o = ParaBoarding.get(t.getUUID());
@@ -105,6 +115,34 @@ public final class ParaCommands {
                     w == null ? Double.NaN : w.x, w == null ? Double.NaN : w.y, w == null ? Double.NaN : w.z, t.getHealth())));
         }
         return mine;
+    }
+
+    /** Review 8.1 M6: the caller's world point (a player seated on a ship is in shipyard coordinates, TK-004). */
+    public static int zoneSet(ServerPlayer p, double r) {
+        Vec3 w = CrewSeats.worldPos(p);
+        if (w == null || !ParaRules.inWorld(w.x, w.z)) {
+            p.displayClientMessage(Component.translatable("para.radaraddon.zone.bad_pos"), false);
+            return 0;
+        }
+        ParaZone z = ParaZones.set(p.level().dimension(), w.x, w.z, r);
+        ParaCarrierTicker.log("zone set by %s: (%.1f, %.1f) r %.0f in %s", p.getGameProfile().getName(), z.x(), z.z(), z.r(), p.level().dimension().location());
+        p.displayClientMessage(Component.translatable("para.radaraddon.zone.set", Math.round(z.x()), Math.round(z.z()), Math.round(z.r())), false);
+        return 1;
+    }
+
+    static int zoneClear(ServerPlayer p) {
+        int n = ParaZones.clear(p.level().dimension());
+        ParaCarrierTicker.log("zone clear by %s: %d", p.getGameProfile().getName(), n);
+        p.displayClientMessage(Component.translatable("para.radaraddon.zone.cleared", n), false);
+        return n;
+    }
+
+    static int zoneList(ServerPlayer p) {
+        List<ParaZone> l = ParaZones.in(p.level().dimension());
+        if (l.isEmpty()) p.displayClientMessage(Component.translatable("para.radaraddon.zone.none"), false);
+        for (ParaZone z : l)
+            p.displayClientMessage(Component.translatable("para.radaraddon.zone.item", Math.round(z.x()), Math.round(z.z()), Math.round(z.r())), false);
+        return l.size();
     }
 
     static String stateName(int s) {

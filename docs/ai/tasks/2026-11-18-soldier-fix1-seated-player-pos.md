@@ -230,6 +230,7 @@
 - **待核实**：原版的实体追踪、区块 entity-ticking、`playSound` / `sendParticles` 的广播都按玩家原始坐标判断。坐车时可能看不到枪口烟、听不到枪声，甚至城里的兵根本不 tick。如果是最后一种，本卡修完也看不出变化。要看 VS 有没有对应的 mixin。新 jar 下兵仍然不动时，先看 debug 日志里 `rays peak/tick … soldiers N` 和喊话行。
 - `playerPos` 在换算链回退时会打一次 warn，只打一次。
 - `testSquad` 的看向方向换算标为运行待验。
+- **已知项（11-18 实机录像发现，用户定为保持现状）**：`SoldierPlayers` 的坐标按 tick 缓存（`SoldierWhereCache`）。同一 tick 里先传送再刷班（`testSquad`），会按传送前的位置刷。正常游玩只差一 tick 的移动，影响很小；台架提前一 tick 传送来绕开。
 
 ## 9 审查结论（审查者填，见 [REVIEW](../REVIEW.md)）
 - **审卡 r1**（Opus 5.5 / 高 子会话，11-18）：退回。M1–M10 已在 r2 改完：

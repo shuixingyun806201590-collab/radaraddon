@@ -23,7 +23,8 @@ public final class ParaOrder {
     final ResourceKey<Level> dim;
     final long shipId;
     final HullSnapshot snap;
-    final boolean exit;
+    /** Leaving (walks the boarding route backwards); a jump order turned back becomes a boarding one (PA-2 BACK). */
+    boolean exit;
     /** Seat block (shipyard) and its snapshot-local cell; for a leaving order the seat being left. */
     BlockPos seat;
     int[] seatL;
@@ -35,6 +36,15 @@ public final class ParaOrder {
     int i;
     double along;
     long started, stillTicks, lastRenew, waitSince = -1;
+    /**
+     * PA-2: a jump order (out of the seat to the jump door's inside cell, waits there on the carrier; its seat stays reserved
+     * - review 8.1 M2) and a stay order (in flight a failure keeps him on his carrier in the cabin until the plane is down,
+     * review 8.1 B1). {@code hookFails}: hook-up refusals at the door (H1).
+     */
+    boolean jump, stay;
+    int hookFails;
+    /** PA-2: a jump order turned back to a seat - its route starts in the cabin, not at an outside station. */
+    boolean back;
     /** Tick he got on his carrier: who goes first where two routes meet (K7). */
     long onCarrierAt;
     /** Last world point known for him on this order (K4: where he is set down if the plane is gone). */

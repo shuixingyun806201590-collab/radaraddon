@@ -1,0 +1,25 @@
+# SOLDIER-4A-S frames.py output (same driver scene, 30 fps capture; 'before' = integrate 9af8ef76c, 'after' = feat/soldier-3 92dc4287a)
+## before
+frames 5244 over 125.9 s; fps median 44.0, frame gap ms median 22 p95 36 max 143; game ticks per frame median 0.44 max 10.12
+soldier frame pairs 19480
+body yaw jump per frame: median 0.0 p99 14.8 max 43.0 deg; over 30 deg 14; rate p99 30.9 deg/tick
+head yaw jump per frame: median 0.0 p99 10.8 max 69.0 deg; over 30 deg 11
+speed blocks/tick: p50 0.000 p95 0.195; speed change per frame while moving p50 0.006 p95 0.085; stalls (feet animating, no motion) 4
+model swaps (drawn as snaps) 99: hold->walk 32, walk->hold 27, aim->walk 15, walk->aim 12, hold->aim 8, aim->reload 3, reload->walk 1, reload->aim 1
+node jump at a model swap (one frame): rotation median 13 max 59 deg; position median 0.00 max 0.14 model units
+clip tick jumps inside one model 43; flat on/off snaps 8; crouch on/off snaps 42
+server pose changes 133, held under 5 ticks 25
+stopping (walk/rush -> hold/crouch) after under 6 ticks: 3; frames drawing hold while moving: 299
+## after
+frames 4893 over 125.8 s; fps median 43, frame gap ms median 23 p95 43 max 249; game ticks per frame median 0.46 max 10.62
+soldier frame pairs 18227
+body yaw jump per frame: median 0.0 p99 16.4 max 50.3 deg; over 30 deg 27; rate p99 32.0 deg/tick
+head yaw jump per frame: median 0.0 p99 10.8 max 86.2 deg; over 30 deg 18
+speed blocks/tick: p50 0.000 p95 0.195; speed change per frame while moving p50 0.005 p95 0.095; stalls (feet animating, no motion) 7
+model swaps (drawn as snaps) 98: hold->walk 31, walk->hold 24, aim->walk 15, walk->aim 14, hold->aim 8, aim->reload 2, aim->hold 2, reload->walk 1, reload->aim 1
+node jump at a model swap (one frame): rotation median 11 max 58 deg; position median 0.00 max 0.14 model units
+clip tick jumps inside one model 46; flat on/off snaps 8; crouch on/off snaps 39
+server pose changes 131, held under 5 ticks 24
+stopping (walk/rush -> hold/crouch) after under 6 ticks: 0; frames drawing hold while moving: 228
+[drawn, per tick over 14742 soldier frames] node rotation max 22.9 p99 11.3 deg/tick; drawn yaw max 30.0 deg/tick (steady follow error p99 19.2 max 131.1 deg); head height max 0.303 blocks/tick; prone angle max 11.5 deg/tick; shots with a kick within 4 ticks 180, without (not lying) 0
+crouch-only head height max 0.090 blocks/tick (after)
