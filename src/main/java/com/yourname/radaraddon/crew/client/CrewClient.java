@@ -20,6 +20,17 @@ public final class CrewClient {
     public static void renderers(EntityRenderersEvent.RegisterRenderers e) {
         e.registerEntityRenderer(CrewContent.SEAT_ENTITY, NoopRenderer::new);
         e.registerEntityRenderer(CrewContent.CREW_MEMBER, CrewMemberRenderer::new);
+        e.registerBlockEntityRenderer(CrewContent.AUTOLOADER_BE, CrewAutoloaderRenderer::new);   // CREW-L1
+    }
+
+    /** CREW-L1: ART-AL1's carousel part models, each only when its file is there (else the renderer draws boxes). */
+    @SubscribeEvent
+    public static void models(net.minecraftforge.client.event.ModelEvent.RegisterAdditional e) {
+        net.minecraft.server.packs.resources.ResourceManager rm = net.minecraft.client.Minecraft.getInstance().getResourceManager();
+        for (String p : CrewAutoloaderRenderer.PARTS) {
+            net.minecraft.resources.ResourceLocation m = CrewAutoloaderRenderer.part(p);
+            if (rm.getResource(new net.minecraft.resources.ResourceLocation(m.getNamespace(), "models/" + m.getPath() + ".json")).isPresent()) e.register(m);
+        }
     }
 
     @SubscribeEvent
