@@ -62,6 +62,7 @@ public class ServerEvents {
                 com.yourname.radaraddon.MissileChaseChunkSupport.release(sl, sp.getUUID());
             }
             LaserPodRegistry.clearOperator(sp.getUUID());
+            com.yourname.radaraddon.cannon.CannonScopeInteract.forgetPlayer(sp.getUUID());   // CREW-P3S: refusal-log throttle entry
             try {
                 com.yourname.radaraddon.cannon.CannonScopeOccupancy.releasePlayer(sp.getUUID());
             } catch (Throwable ignored) {}

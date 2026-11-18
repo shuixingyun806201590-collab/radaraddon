@@ -84,6 +84,14 @@ public final class Pc7DoorTest {
 	 */
 	public static final boolean SKIP2 = Boolean.getBoolean("pc7.skip2");
 	static UUID skipId;
+	/**
+	 * User 11-18 (PA-3: the cable drew no line to a jumper hooked up in the cabin - NPCs hook on only at the door): a zombie
+	 * standing two blocks inside, not hooked on the server; the client shows him as hooked up in the cabin every tick
+	 * (client.StaticLineCabinHooks, by reflection - absent before the fix); the camera inside the cabin on him; a screenshot.
+	 */
+	public static final boolean CABIN = Boolean.getBoolean("pc7.cabin");
+	public static volatile int cabinZombie = -1;
+	public static volatile BlockPos cabinNear;
 	static int skipChuteAt = -1, skipView0, skipSkipped0, skipFix0;
 	static int chuteAt = -1, reelAt = -1, goneAt = -1, trailAt = -1;
 	static UUID cId;
@@ -202,6 +210,26 @@ public final class Pc7DoorTest {
 			log("SKIP2 canopy spawned at " + fmt(c.position()) + " (east, never in view)");
 		}
 		if (SKIP2 && phase == 6) { skip2Follow(l, p); return; }
+		if (t == START + 60 && CABIN) {
+			Vec3 in = world(new Vec3(sillYard.getX() + 0.5, sillYard.getY() + 1.0, sillYard.getZ() - 1.5));
+			Zombie z = zombie(l, in);
+			z.setNoAi(true);
+			cabinNear = sillYard.above();
+			cabinZombie = z.getId();
+			phase = 7;
+			phaseAt = t;
+			look(p, l, world(new Vec3(sillYard.getX() - 3.0, sillYard.getY() + 2.6, sillYard.getZ() - 3.2)), in.add(0, 1.2, 0));
+			log("CABIN zombie " + z.getId() + " standing inside at " + fmt(in) + ", not hooked on the server: " + NpcParachutes.hooked(z));
+		}
+		if (CABIN && phase == 7) {
+			if (t - phaseAt == 30) shot = "pc7-cabin";
+			if (t - phaseAt == 40) {
+				log("RESULT cabin line: client shows the hook " + Pc7DoorClient.cabinShows + " times, the class there " + (Pc7DoorClient.cabinShows >= 0));
+				phase = 4;
+				phaseAt = t;
+			}
+			return;
+		}
 		if (t == START + 60) {
 			if (PLAYER) playerOnSill(l, p);
 			else if (CUT) { inside(l); phase = 5; phaseAt = t; }

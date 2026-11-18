@@ -268,6 +268,11 @@ public final class CannonScopeInteract {
     /** Per player: game time of the last refusal logged, refusals not logged since. Dropped at logout. Server thread. */
     private static final java.util.Map<java.util.UUID, long[]> REFUSE_LOGGED = new java.util.HashMap<>();
 
+    /** Re-review L (11-18): the player's refusal-log entry, dropped at logout (ServerEvents.onPlayerLogout). Server thread. */
+    public static void forgetPlayer(java.util.UUID player) {
+        REFUSE_LOGGED.remove(player);
+    }
+
     /**
      * CREW-P3S S1: the refusal - a hint to the player every time, and a log line at most once per player per
      * {@link #REFUSE_LOG_TICKS} (review L2: clicking did flood the log); acceptance 4.2 S1: no EnterCannonScopePacket goes out.

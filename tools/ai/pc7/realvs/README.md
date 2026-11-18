@@ -143,3 +143,9 @@ PA-2 实测发现，出门那一刻飞机若开始俯冲，伞兵会摔死（`fe
 
 日志：`pc7-skip2-old-log.txt`、`pc7-skip2-fix-log.txt`。构建脚本 `build.sh.txt` 在修复类存在时把它一起编进去。
 
+## 舱内挂着绳时画出静力绳（11-18，`feat/static-line-cabin`；用户："钢索在飞机里面没渲染，但是在伞兵出去后才渲染"）
+NPC 只在出门那一刻挂钩（`ParaJumps.jump` → `NpcParachutes.hookAtDoor`），舱内扣绳、站门时钢索上没有他，所以没有绳可画。改为客户端登记：调用方（`para.client.ParatrooperPoses`，扣绳/站门且骑着载体）每帧登记他，`client.StaticLineCabinHooks` 找最近的钢索格，钢索渲染器画到他的包顶。
+- `-Dpc7.cabin=true`：舱内离门两格放一个僵尸（服务端不挂钩，`NpcParachutes.hooked` = false）；客户端每刻用反射调 `StaticLineCabinHooks.show(level, 他, 门槛上一格)`（修复前的包里没有这个类）；镜头在舱里对着他，第 30 刻截图。
+- 修复前：没有绳（`shots/pc7-cabin-old.png`）。修复后：一根绳从舱顶钢索垂到他的包顶（`shots/pc7-cabin-fix.png`），客户端登记 40 次。日志 `pc7-cabin-old-log.txt`、`pc7-cabin-fix-log.txt`。
+- 真伞兵（骑载体、扣绳/站门）那一路要在 PA-3 测试台验。
+
