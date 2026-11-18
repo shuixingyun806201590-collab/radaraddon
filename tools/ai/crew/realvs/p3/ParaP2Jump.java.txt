@@ -1,0 +1,11 @@
+package com.yourname.radaraddon.selftest;
+
+/** CREW-P3 bench only: integrate has no PA-2 yet - the PA-2 probe hooks in CrewTestClient see this inert stand-in. */
+public final class ParaP2Jump {
+    private ParaP2Jump() {}
+    public static volatile boolean stopped;
+    public static volatile net.minecraft.core.BlockPos yardO;
+    public static volatile long shipId = -1;
+    public static final java.util.Map<java.util.UUID, net.minecraft.world.phys.Vec3> serverLocal = new java.util.concurrent.ConcurrentHashMap<>();
+    public static boolean on() { return false; }
+}
