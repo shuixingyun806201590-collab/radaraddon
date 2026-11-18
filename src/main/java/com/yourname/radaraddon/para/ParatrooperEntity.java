@@ -28,8 +28,13 @@ public class ParatrooperEntity extends PathfinderMob {
     public static final String K_OWNER = "ParaOwner", K_STATE = "ParaState";
     public static final int IDLE = 0, FOLLOW = 1, BOARDING = 2, SEATED = 3;
 
+    /** PA-3 (card 3.1): the synced jump act (ParaJumpAct.*), not saved; {@code jumpActSince} = server tick it was set. */
+    static final net.minecraft.network.syncher.EntityDataAccessor<Byte> JUMP_ACT =
+            net.minecraft.network.syncher.SynchedEntityData.defineId(ParatrooperEntity.class, net.minecraft.network.syncher.EntityDataSerializers.BYTE);
+
     @Nullable private UUID owner;
     private int state = FOLLOW;
+    private long jumpActSince = Long.MIN_VALUE;
 
     public ParatrooperEntity(EntityType<? extends ParatrooperEntity> type, Level level) {
         super(type, level);
@@ -51,6 +56,29 @@ public class ParatrooperEntity extends PathfinderMob {
         goalSelector.addGoal(1, new ParaBoardGoal(this));
         goalSelector.addGoal(2, new ParaFollowGoal(this));
         goalSelector.addGoal(8, new LookAtPlayerGoal(this, Player.class, 8.0F));
+    }
+
+    @Override
+    protected void defineSynchedData() {
+        super.defineSynchedData();
+        entityData.define(JUMP_ACT, ParaJumpAct.NONE);
+    }
+
+    /** PA-3: the jump act now (ParaJumpAct.*), synced to clients. */
+    public byte jumpAct() {
+        return entityData.get(JUMP_ACT);
+    }
+
+    /** Server tick the current jump act was set (Long.MIN_VALUE: never this session). */
+    public long jumpActSince() {
+        return jumpActSince;
+    }
+
+    /** PA-3 (server): sets the jump act, only when it changes (its start tick is kept). */
+    public void setJumpAct(byte act) {
+        if (!ParaJumpAct.valid(act) || entityData.get(JUMP_ACT) == act) return;
+        entityData.set(JUMP_ACT, act);
+        jumpActSince = level().getGameTime();
     }
 
     @Nullable
