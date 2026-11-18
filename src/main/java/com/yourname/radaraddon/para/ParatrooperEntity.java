@@ -79,6 +79,11 @@ public class ParatrooperEntity extends PathfinderMob {
         if (!ParaJumpAct.valid(act) || entityData.get(JUMP_ACT) == act) return;
         entityData.set(JUMP_ACT, act);
         jumpActSince = level().getGameTime();
+        // container 11-18: set at the server tick's END the byte waited for the next tick's entity sync and reached the client
+        // 2-3 ticks late (acceptance 6 asks <= 2); sent now to those tracking him (the next sync sends it once more: harmless)
+        if (level() instanceof net.minecraft.server.level.ServerLevel sl)
+            sl.getChunkSource().broadcast(this, new net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket(getId(),
+                    java.util.List.of(net.minecraft.network.syncher.SynchedEntityData.DataValue.create(JUMP_ACT, act))));
     }
 
     @Nullable
