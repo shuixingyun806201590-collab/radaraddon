@@ -313,3 +313,11 @@
 - 构建提交 f1277f9a01910bfa69bbf9e4bb79c693d3731a3b。离线 reobfJar 和 sealCores 通过，2m57s。包版本、提交、CRC、封存及安装哈希通过。
 - 乘员规则和机械腿基础专项通过，limb_walk 达 150 秒上限。日志 D:/5-package-20261117-build.log 和 D:/5-package-20261117-tests.json。游戏待验，专服未同步。
 - 产物 build/release-candidates/0.1.6.4-f1277f9a0/early-warning-0.1.6.4.jar，SHA256 10E31C8B44CDF0AD75AA0755710FDE1A4B5ACE62B032B67E166B21071592D2A0。已原子覆盖海猴，旧包备份 radaraddon-backups/20261117-230005。
+
+
+## 11-18 整合 a27233256，海猴 0.1.6.5
+
+- 版本升为 0.1.6.5。首轮缺 JOML AABBdc，第二轮缺 Create 内嵌 Registrate 和 VS 编译接口船速方法。复用 VS 边界盒和船速接口，并引入仅编译的内嵌 Registrate。日志 D:/5-package-20261118-build.log 与 D:/5-package-20261118-fixed-build.log。
+- 构建提交 6fc67c9ba0696c38682da8824837850718c5f795。离线 reobfJar 与 sealCores 通过，2m40s。版本、CRC、封存、Registrate 未随包打入及安装哈希验证通过。日志 D:/5-package-20261118-final-build.log。
+- crew_rules、grapple、vspeed2_ahead 通过。pc7_npc_parachute 达 150 秒上限。VS 接线、NPC 降落伞等游戏待验，专服未同步。
+- 产物 build/release-candidates/0.1.6.5-6fc67c9ba/early-warning-0.1.6.5.jar，SHA256 B911D8ECD774C8428BADA2B3FF1D58553F55B0870DACFB4CBAF850983BAC9BCF。海猴仅保留新版，旧 0.1.6.4 备份 radaraddon-backups/20261118-193523。
