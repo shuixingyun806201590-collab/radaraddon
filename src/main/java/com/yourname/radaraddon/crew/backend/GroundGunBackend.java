@@ -231,6 +231,18 @@ public final class GroundGunBackend implements CrewGunBackend {
         return scope.optics(level, ship, mountAt(level, ship));
     }
 
+    /** CREW-P3S user 11-18 (card 3.4, Z1): the zero of the T0 scope on this mount ({@link CrewScopeRead#setZero}). */
+    @Override
+    public boolean zero(ServerLevel level, Object ship, int rangeZero) {
+        return scope.setZero(level, ship, mountAt(level, ship), rangeZero);
+    }
+
+    /** CREW-P3S user 11-18 (card 3.4, Z2): the T0 scope item in a hand ({@link CrewScopeRead#setHandZero}). */
+    @Override
+    public boolean zeroHand(net.minecraft.server.level.ServerPlayer player, net.minecraft.world.InteractionHand hand, int rangeZero) {
+        return CrewScopeRead.setHandZero(player, hand, rangeZero);
+    }
+
     @Override
     public void aim(ServerLevel level, Object ship, Vec3 worldPoint, long tick) {
         if (!CrewGunRules.mayWrite(takenAt.getOrDefault(VsPhysics.shipId(ship), Long.MIN_VALUE), tick)) return;   // the takeover tick

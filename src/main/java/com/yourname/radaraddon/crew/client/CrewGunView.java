@@ -229,6 +229,7 @@ public final class CrewGunView {
         active = false;
         send(mc, false);
         manual = false;                                          // CREW-P3S: closing the sight ends manual traverse
+        CrewScopeZero.reset();                                   // user 11-18: no zero request pending
         if (key != null && mc.player != null) mc.player.displayClientMessage(Component.translatable(key), true);
         RadarAddonMod.LOGGER.info("[CREW] gun sight closed{}", key == null ? "" : " (" + key + ")");
     }
@@ -464,13 +465,17 @@ public final class CrewGunView {
         if (!active()) return;
         int dir = e.getScrollDelta() > 0 ? 1 : e.getScrollDelta() < 0 ? -1 : 0;
         CrewGunOptics o = scope();
-        if (manual && Screen.hasControlDown()) {                 // Ctrl + wheel: traverse speed (by hand)
+        Minecraft mcw = Minecraft.getInstance();
+        int what = CrewGunRules.wheel(Screen.hasControlDown(), CrewScopeZero.xDown(mcw), manual, o != null);
+        if (what == CrewGunRules.W_SENS) {                       // Ctrl + wheel: traverse speed (by hand)
             if (dir != 0) {
                 sens = CrewGunRules.sens(sens, dir);
                 Minecraft mc = Minecraft.getInstance();
                 if (mc.player != null) mc.player.displayClientMessage(Component.translatable("crew.radaraddon.scope_sens",
                         String.format(java.util.Locale.ROOT, "%.2f", sens)), true);
             }
+        } else if (what == CrewGunRules.W_ZERO) {               // X + wheel: the T0 scope's zero range (user 11-18, card 3.4)
+            if (dir != 0 && mcw.level != null) CrewScopeZero.stepGun(dir, o.rangeZero(), mcw.level.getGameTime());
         } else if (o != null) {                                  // the scope's own magnification range
             mag = CrewGunRules.mag(mag, dir, CrewGunOptics.MAG_MIN, o.magMax());
         } else {
@@ -513,5 +518,6 @@ public final class CrewGunView {
         seq = 0;                                                // the server forgets the old sequence too (8.3 M3)
         optics = null;                                          // CREW-P3S
         manual = false;
+        CrewScopeZero.reset();
     }
 }

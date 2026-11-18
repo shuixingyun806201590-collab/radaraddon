@@ -11,11 +11,14 @@ import com.yourname.radaraddon.crew.CrewRules;
 import com.yourname.radaraddon.crew.CrewSeats;
 import com.yourname.radaraddon.firecontrol.MunitionLoadout;
 import com.yourname.radaraddon.firecontrol.MunitionProbe;
+import com.yourname.radaraddon.item.CannonScopeItem;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import com.yourname.radaraddon.world.ExistingBlockEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -139,6 +142,34 @@ public final class CrewScopeRead {
             if (c != null && mountYard.equals(c.mount()) && dim.equals(c.dimKey())) return true;
         }
         return false;
+    }
+
+    /**
+     * CREW-P3S user 11-18 (card 3.4, Z1): the crew's gunner set the zero of the T0 scope on the mount at {@code mountYard} -
+     * written into the hung scope's item ({@link CannonScopeAttachments#updateRangeZero}: saved, synced to the clients, clamped
+     * by {@code CannonScopeBallistics}); the optics are read again on the next {@link #optics} call (the same tick). False = no
+     * mount / no T0 scope hung on it (nothing written).
+     */
+    public boolean setZero(ServerLevel level, Object ship, @Nullable BlockPos mountYard, int rangeZero) {
+        Level yl = VsPhysics.shipLevel(level, ship);
+        if (mountYard == null || !(yl instanceof ServerLevel yard)) return false;
+        CannonScopeAttachments.Attachment att = CannonScopeAttachments.peek(yard, mountYard);
+        if (att == null || att.isEmpty() || !CannonScopeAttachments.updateRangeZero(yard, mountYard, rangeZero)) return false;
+        optics.stale(VsPhysics.shipId(ship));
+        return true;
+    }
+
+    /**
+     * CREW-P3S user 11-18 (card 3.4, Z2): the zero preset of the T0 scope item in the player's hand, judged now (on receipt) -
+     * only a T0 {@link CannonScopeItem} (not a modern scope: its item is no CannonScopeItem). Written like the scope's own
+     * settings (into the stack's NBT, synced by the inventory); a scope hung on a mount later keeps it (install stores the
+     * stack). False = not a T0 scope in that hand (nothing written).
+     */
+    public static boolean setHandZero(ServerPlayer player, InteractionHand hand, int rangeZero) {
+        ItemStack stack = player.getItemInHand(hand);
+        if (stack.isEmpty() || !(stack.getItem() instanceof CannonScopeItem)) return false;
+        CannonScopeSettings.writeRangeZero(stack, rangeZero);
+        return true;
     }
 
     /** Ship deleted / back to the pool (TK-018 #1). */

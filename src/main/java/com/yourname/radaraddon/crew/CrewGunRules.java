@@ -360,4 +360,59 @@ public final class CrewGunRules {
     public static double[] layPoint(boolean manual, double[] origin, double[] dir, double hitDist, double rangeZero) {
         return manual ? manualAim(origin, dir, rangeZero) : aimPoint(origin, dir, hitDist);
     }
+
+    // ---- CREW-P3S, user 11-18 "两种都要" (card 3.4): the T0 scope's zero range from the crew view (X + wheel) and from the item
+
+    /** {@code CrewGunZeroPacket} targets: the scope on the crew's gun (crew view) / the T0 scope item in a hand (its screen). */
+    public static final int ZT_GUN = 0, ZT_HAND = 1;
+    /** Zero range change verdicts (log / the refusal's message key {@code crew.radaraddon.scope_zero_why.<n>}; append only). */
+    public static final int Z_OK = 0, Z_NO_SEAT = 1, Z_NO_SESSION = 2, Z_NOT_GUNNER = 3, Z_NO_SCOPE = 4, Z_RATE = 5, Z_TARGET = 6,
+            Z_NOT_T0 = 7;
+    /** Zero range packets accepted per player per tick (both targets; a fast wheel gives a few per tick, the rest dropped). */
+    public static final int ZERO_PER_TICK = 4;
+    /** The client's own last request is its base for the next wheel step this many ticks, unless the server's optics show it. */
+    public static final int ZERO_PENDING_TICKS = 20;
+
+    /** The zero range written: 0..{@link CrewGunOptics#RANGE_MAX} (the scope's own clamp, CannonScopeBallistics). */
+    public static int zeroValue(int rangeZero) {
+        return Math.max(0, Math.min(CrewGunOptics.RANGE_MAX, rangeZero));
+    }
+
+    /**
+     * Who may change the zero of the scope on the crew's gun: a player in one of our crew seats on that ship, whose gun session
+     * lays it ({@link #GUN}) with him at the sight - the one whose sight lays the gun. The scope itself (a T0 scope on that mount) is
+     * the back end's check.
+     */
+    public static int zeroGun(boolean seatedOnShip, boolean session, int state, boolean atSight) {
+        if (!seatedOnShip) return Z_NO_SEAT;
+        if (!session) return Z_NO_SESSION;
+        if (state != GUN || !atSight) return Z_NOT_GUNNER;
+        return Z_OK;
+    }
+
+    /** Packets this tick from one player (counted before this one): over {@link #ZERO_PER_TICK} → {@link #Z_RATE}. */
+    public static int zeroRate(int countedThisTick) {
+        return countedThisTick >= ZERO_PER_TICK ? Z_RATE : Z_OK;
+    }
+
+    /**
+     * The client's base for the next X + wheel step: its own last request while that is younger than {@link #ZERO_PENDING_TICKS}
+     * and not yet in the optics (two notches within a tick go 250 → 300 → 350, not 300 twice), else the optics' zero.
+     */
+    public static int zeroBase(int opticsZero, int pending, long pendingAt, long now) {
+        return pending >= 0 && pending != opticsZero && now - pendingAt >= 0 && now - pendingAt < ZERO_PENDING_TICKS ? pending : opticsZero;
+    }
+
+    /** What the wheel does at the crew's sight (user 11-18 / review: Ctrl + wheel by hand stays the traverse speed). */
+    public static final int W_ZOOM = 0, W_MAG = 1, W_SENS = 2, W_ZERO = 3;
+
+    /**
+     * Ctrl (manual traverse) → speed; X with a T0 scope → its zero range (the scope's own binding); with a scope → its
+     * magnification; no scope → the P3 zoom.
+     */
+    public static int wheel(boolean ctrl, boolean x, boolean manual, boolean scope) {
+        if (manual && ctrl) return W_SENS;
+        if (x && scope) return W_ZERO;
+        return scope ? W_MAG : W_ZOOM;
+    }
 }

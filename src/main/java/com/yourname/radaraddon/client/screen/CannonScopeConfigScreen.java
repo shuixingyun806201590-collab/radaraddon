@@ -1,6 +1,8 @@
 package com.yourname.radaraddon.client.screen;
 
+import com.yourname.radaraddon.cannon.CannonScopeBallistics;
 import com.yourname.radaraddon.cannon.CannonScopeSettings;
+import com.yourname.radaraddon.crew.client.CrewScopeZero;
 import com.yourname.radaraddon.network.CannonScopeSettingsPacket;
 import com.yourname.radaraddon.network.RadarAddonNetwork;
 import net.minecraft.client.Minecraft;
@@ -15,7 +17,9 @@ import net.minecraftforge.api.distmarker.OnlyIn;
 import org.lwjgl.glfw.GLFW;
 
 /**
- * 手持炮镜右键：倍率 + 二战准星样式。松开右键保存。
+ * 手持炮镜右键：倍率 + 二战准星样式 + 归零距离。松开右键保存。
+ * CREW-P3S（用户 11-18“两种都要”，卡 3.4）：归零一行，挂上前在物品上预设；经车组通道 {@link CrewScopeZero#sendHand} 发，
+ * 服务端收到时再看那只手里是不是 T0 炮镜。倍率 / 样式仍走原来的主通道包，没改。
  */
 @OnlyIn(Dist.CLIENT)
 public class CannonScopeConfigScreen extends Screen {
@@ -24,12 +28,17 @@ public class CannonScopeConfigScreen extends Screen {
     private float defaultMag;
     private float maxMag;
     private String reticle;
+    /** CREW-P3S: the zero range preset (RANGE_STEPS) and the value the item had when the screen opened. */
+    private int rangeZero;
+    private final int rangeZeroOpened;
     private boolean saved;
     private int openTicks;
 
     private int barDefaultX, barDefaultY, barDefaultW, barDefaultH;
     private int barMaxX, barMaxY, barMaxW, barMaxH;
     private int reticleY;
+    private int zeroY;
+    private static final int ZERO_BTN_W = 20;
     private int btnW = 72;
     private int btnH = 16;
     private int btnGap = 6;
@@ -43,6 +52,8 @@ public class CannonScopeConfigScreen extends Screen {
         this.defaultMag = d.defaultMag();
         this.maxMag = d.maxMag();
         this.reticle = d.reticle();
+        this.rangeZero = CannonScopeSettings.readRangeZero(stack);
+        this.rangeZeroOpened = this.rangeZero;
     }
 
     @Override
@@ -63,6 +74,7 @@ public class CannonScopeConfigScreen extends Screen {
         barMaxX = cx - barMaxW / 2;
         barMaxY = cy - 30;
         reticleY = cy + 8;
+        zeroY = cy + 70;
     }
 
     private boolean physicalRmbDown() {
@@ -98,6 +110,17 @@ public class CannonScopeConfigScreen extends Screen {
             maxMag = magFromBar(mx, barMaxX, barMaxW);
             if (maxMag < defaultMag) maxMag = defaultMag;
             return true;
+        }
+        if (my >= zeroY && my <= zeroY + btnH) {                          // CREW-P3S: zero range - / +
+            int cx = width / 2;
+            if (mx >= cx - 60 && mx <= cx - 60 + ZERO_BTN_W) {
+                rangeZero = CannonScopeBallistics.stepRange(rangeZero, -1);
+                return true;
+            }
+            if (mx >= cx + 40 && mx <= cx + 40 + ZERO_BTN_W) {
+                rangeZero = CannonScopeBallistics.stepRange(rangeZero, 1);
+                return true;
+            }
         }
         String[] ids = CannonScopeSettings.builtinReticles();
         // 第一行 3 个，第二行 2 个
@@ -136,9 +159,10 @@ public class CannonScopeConfigScreen extends Screen {
 
     @Override
     public void render(GuiGraphics g, int mx, int my, float pt) {
-        g.fill(width / 2 - 140, height / 2 - 88, width / 2 + 140, height / 2 + 78, 0xC0101018);
+        g.fill(width / 2 - 140, height / 2 - 88, width / 2 + 140, height / 2 + 104, 0xC0101018);
         g.drawCenteredString(font, "光学炮镜设置", width / 2, height / 2 - 80, 0xE8D090);
-        g.drawCenteredString(font, "松开右键保存 · Esc 退出", width / 2, height / 2 + 66, 0x88998870);
+        g.drawCenteredString(font, "松开右键保存 · Esc 退出", width / 2, height / 2 + 92, 0x88998870);
+        drawZero(g);
 
         drawMagBar(g, "通常倍率", defaultMag, barDefaultX, barDefaultY, barDefaultW, barDefaultH, 0xFFC0A050);
         drawMagBar(g, "放大上限", maxMag, barMaxX, barMaxY, barMaxW, barMaxH, 0xFF70A0C0);
@@ -159,6 +183,24 @@ public class CannonScopeConfigScreen extends Screen {
         g.drawCenteredString(font, CannonScopeSettings.reticleHint(reticle),
                 width / 2, reticleY + 2 * (btnH + 6) + 2, 0x8890A080);
         super.render(g, mx, my, pt);
+    }
+
+    /** CREW-P3S: "归零距离  [-]  250 格  [+]" - the preset the scope takes onto the mount (the crew changes it there with X + wheel). */
+    private void drawZero(GuiGraphics g) {
+        int cx = width / 2;
+        g.drawString(font, "归零距离", cx - 120, zeroY + 4, 0xFFD0C8A0, false);
+        g.fill(cx - 60, zeroY, cx - 60 + ZERO_BTN_W, zeroY + btnH, 0xFF282830);
+        g.drawCenteredString(font, "-", cx - 60 + ZERO_BTN_W / 2, zeroY + 4, 0xFFE8F0C0);
+        g.drawCenteredString(font, rangeZero > 0 ? rangeZero + " 格" : "未设（50 格交会）", cx, zeroY + 4, 0xFFE8D090);
+        g.fill(cx + 40, zeroY, cx + 40 + ZERO_BTN_W, zeroY + btnH, 0xFF282830);
+        g.drawCenteredString(font, "+", cx + 40 + ZERO_BTN_W / 2, zeroY + 4, 0xFFE8F0C0);
+    }
+
+    /** CREW-P3S: a changed zero preset goes to the server (crew channel); the item shows it at once, the server's write wins. */
+    private void sendZero(ItemStack stack) {
+        if (rangeZero == rangeZeroOpened) return;
+        CannonScopeSettings.writeRangeZero(stack, rangeZero);
+        CrewScopeZero.sendHand(hand, rangeZero);
     }
 
     private void drawMagBar(GuiGraphics g, String label, float mag, int x, int y, int w, int h, int fill) {
@@ -191,6 +233,7 @@ public class CannonScopeConfigScreen extends Screen {
             CannonScopeSettings.write(stack, data);
             RadarAddonNetwork.INSTANCE.sendToServer(
                     new CannonScopeSettingsPacket(hand, data.defaultMag(), data.maxMag(), data.reticle()));
+            sendZero(stack);
         }
         onClose();
     }
@@ -206,6 +249,7 @@ public class CannonScopeConfigScreen extends Screen {
                 CannonScopeSettings.write(stack, data);
                 RadarAddonNetwork.INSTANCE.sendToServer(
                         new CannonScopeSettingsPacket(hand, data.defaultMag(), data.maxMag(), data.reticle()));
+                sendZero(stack);
             }
         }
         super.onClose();

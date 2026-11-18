@@ -1,6 +1,8 @@
 package com.yourname.radaraddon.crew;
 
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
@@ -126,4 +128,22 @@ public interface CrewGunBackend {
             return CrewGunOptics.NONE;
         }
     };
+
+    /**
+     * CREW-P3S user 11-18 (card 3.4, Z1): write {@code rangeZero} (already 0..500) as the zero of the T0 scope hung on this
+     * ship's gun, and read the optics afresh on the next {@link #optics} call (the same tick). False = no T0 scope on the mount
+     * (nothing written). Called only for the crew's gunner at the sight ({@link CrewGunRules#zeroGun}).
+     */
+    default boolean zero(ServerLevel level, Object ship, int rangeZero) {
+        return false;
+    }
+
+    /**
+     * CREW-P3S user 11-18 (card 3.4, Z2): write {@code rangeZero} into the T0 scope item the player holds in {@code hand} now
+     * (judged on receipt: a modern scope / anything else = false, nothing written). Not about a gun: a back end that knows the T0
+     * scope item answers (crew/ itself may not name scope classes, layer contract); the first that returns true wins.
+     */
+    default boolean zeroHand(ServerPlayer player, InteractionHand hand, int rangeZero) {
+        return false;
+    }
 }

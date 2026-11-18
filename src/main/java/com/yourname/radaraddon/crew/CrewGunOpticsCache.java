@@ -35,6 +35,14 @@ public final class CrewGunOpticsCache {
         at.put(shipId, now);
     }
 
+    /**
+     * CREW-P3S user 11-18 (card 3.4): the crew changed the scope's zero - the next {@link #fresh} reads it again (the same tick),
+     * the last read (its breech ballistics) kept. True when a fresh read was there.
+     */
+    public boolean stale(long shipId) {
+        return at.remove(shipId) != null;
+    }
+
     /** Ship deleted / pooled / its gun gone: true when something was dropped. */
     public boolean forget(long shipId) {
         at.remove(shipId);

@@ -255,52 +255,36 @@ public final class CannonScopeInteract {
     /**
      * CREW-P3S S1 (user 11-18): the T0 optical scope is the crew's only - used from a crew seat (a Shift tap opens the gunner's
      * sight through it, {@code crew/}); entering it alone is refused here, where every way in passes (the client's request, the
-     * gun entity, the cannon parts). Hanging it on, taking it off and flipping it stay as they were. The request packet and the
-     * enter packet are unchanged; the old entry below is kept for reference only.
+     * gun entity, the cannon parts). Hanging it on, taking it off and flipping it stay as they were. The old entry (occupy,
+     * TAOV claim, EnterCannonScopePacket) was removed by code review L1 (card docs/ai/tasks/2026-11-18-crew-p3s-scope.md
+     * 8.8; it is in git before 3fa3d94a9).
      */
-    static final boolean ALONE_ENTRY = false;
-
     public static void tryEnter(ServerPlayer player, ServerLevel level, BlockPos mount) {
-        if (!ALONE_ENTRY) {
-            refuseAlone(player, level, mount, "mount");
-            return;
-        }
-        BlockEntity be = level.getBlockEntity(mount);
-        if (!CannonScopeAim.isMount(be)) {
-            player.displayClientMessage(Component.literal("§c炮架已失效，卸下重装"), true);
-            ItemStack removed = CannonScopeAttachments.remove(level, mount);
-            if (removed != null) {
-                if (!player.getInventory().add(removed)) player.drop(removed, false);
-            }
-            return;
-        }
-        if (!CannonScopeAim.isAssembled(be)) {
-            player.displayClientMessage(Component.literal("§e炮架未组装，请先组装再进镜"), true);
-            return;
-        }
-
-        if (!CannonScopeOccupancy.tryOccupy(level, mount, player.getUUID())) {
-            player.displayClientMessage(Component.literal("§c炮镜正在被其他玩家使用"), true);
-            return;
-        }
-
-        CannonScopeAttachments.Attachment att = CannonScopeAttachments.peek(level, mount);
-        CannonScopeSettings.Data settings = att != null
-                ? CannonScopeSettings.read(att.stack())
-                : CannonScopeSettings.defaults();
-        int rangeZero = att != null ? CannonScopeSettings.readRangeZero(att.stack()) : 0;
-        boolean taovSteer = ScopeTaovBridge.tryClaim(player, level, mount);
-        RadarAddonNetwork.sendToClient(player,
-                new EnterCannonScopePacket(mount, mount, settings.defaultMag(), settings.maxMag(),
-                        settings.reticle(), rangeZero, taovSteer));
-        CannonScopeOccupancy.sendLoadout(player, level, mount);
+        refuseAlone(player, level, mount, "mount");
     }
 
-    /** CREW-P3S S1: the refusal - a hint to the player and one log line (acceptance 4.2 S1: no EnterCannonScopePacket goes out). */
+    /** CREW-P3S code review L2: a refusal is logged once per player per this many ticks (5 s; clicks in between are counted). */
+    static final long REFUSE_LOG_TICKS = 100;
+    /** Per player: game time of the last refusal logged, refusals not logged since. Dropped at logout. Server thread. */
+    private static final java.util.Map<java.util.UUID, long[]> REFUSE_LOGGED = new java.util.HashMap<>();
+
+    /**
+     * CREW-P3S S1: the refusal - a hint to the player every time, and a log line at most once per player per
+     * {@link #REFUSE_LOG_TICKS} (review L2: clicking did flood the log); acceptance 4.2 S1: no EnterCannonScopePacket goes out.
+     */
     public static void refuseAlone(ServerPlayer player, Level level, BlockPos at, String what) {
         player.displayClientMessage(Component.translatable("crew.radaraddon.scope_crew_only"), true);
-        RadarAddonMod.LOGGER.info("[CREW] T0 scope entry refused: {} at {} {} in {} (crew seats only, Shift tap)",
-                player.getGameProfile().getName(), what, at.toShortString(), CannonScopeAttachments.dimKey(level));
+        long now = level.getGameTime();
+        long[] last = REFUSE_LOGGED.computeIfAbsent(player.getUUID(), k -> new long[]{Long.MIN_VALUE / 2, 0});
+        if (now - last[0] < REFUSE_LOG_TICKS && now >= last[0]) {
+            last[1]++;
+            return;
+        }
+        RadarAddonMod.LOGGER.info("[CREW] T0 scope entry refused: {} at {} {} in {} (crew seats only, Shift tap){}",
+                player.getGameProfile().getName(), what, at.toShortString(), CannonScopeAttachments.dimKey(level),
+                last[1] > 0 ? " - " + last[1] + " more refused since the last line" : "");
+        last[0] = now;
+        last[1] = 0;
     }
 
     @SubscribeEvent

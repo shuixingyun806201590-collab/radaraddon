@@ -2,6 +2,7 @@ package com.yourname.radaraddon.selftest;
 
 import com.yourname.radaraddon.cannon.CannonScopeAim;
 import com.yourname.radaraddon.cannon.CannonScopeAttachments;
+import com.yourname.radaraddon.cannon.CannonScopeInteract;
 import com.yourname.radaraddon.cannon.CannonScopeOccupancy;
 import com.yourname.radaraddon.cannon.CannonScopeSettings;
 import com.yourname.radaraddon.crew.CrewAmmoStore;
@@ -22,6 +23,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.TickEvent;
@@ -66,6 +70,15 @@ public final class CrewP3SGun {
     static int firesBefore, rzBefore;
     static int[] roundsBefore;
     static float pitchMin = Float.NaN;
+    /** CREW-P3S zero (card 3.4, Z1 / Z2): the client opened the T0 item screen (the server then swaps the hand item, Z2 swap). */
+    public static volatile boolean screenOpened;
+    static boolean swapped;
+    static int okBefore, handOkBefore, handNoBefore;
+
+    static int attZero(ServerLevel level, BlockPos mount) {
+        CannonScopeAttachments.Attachment a = CannonScopeAttachments.peek(level, mount);
+        return a == null || a.isEmpty() ? -1 : CannonScopeSettings.readRangeZero(a.stack());
+    }
 
     public static boolean on() {
         return "gun".equals(CrewP3SScope.mode());
@@ -160,8 +173,16 @@ public final class CrewP3SGun {
             seatedAt = t;
             CrewP1bTest.cap("玩家坐车长座 → 轻按 Shift：炮手视角就是这具 T0 炮镜（目镜眼点、苏式分划、倍率 1–8）");
         }
+        if (t == CrewP3SScope.S1_END + 3) {                   // review L2: five more refusals right after S1's - not logged
+            for (int i = 0; i < 5; i++) CannonScopeInteract.tryEnter(player, level, mount);
+            say("L2: 5 more alone entries refused within 100 t of S1's (expect no log line now; the next logged line counts them)");
+        }
         if (seatedAt < 0) return;
         long r = t - seatedAt;
+        if (r == 200) {
+            CannonScopeInteract.tryEnter(player, level, mount);
+            say("L2: one more alone entry refused >= 100 t later (expect one line: '5 more refused since the last line')");
+        }
         // the server's eye every tick (client frames compare against the same tick)
         Vec3 sl = rec.sightLocal(level, ship);
         if (sl != null) {
@@ -296,12 +317,91 @@ public final class CrewP3SGun {
             check(String.format(Locale.ROOT, "hull %.1f deg nose down, S held: local pitch %.2f vs the mount's lower limit %.2f (+-0.5); world pitch %.2f", tilt, la[1], pitchMin, world),
                     tilt >= 10 && Math.abs(la[1] - pitchMin) <= 0.5);
         }
-        if (r == 540) {
+        zero(server, level, player, ship, mount, r);
+        if (r == 700) {
             server.getCommands().performPrefixedCommand(player.createCommandSourceStack(), "radar_crew leave");
             say("leave command; riding " + player.getVehicle());
         }
-        if (r == 552) check("got off (" + !(player.getVehicle() instanceof CrewSeatEntity) + ")", !(player.getVehicle() instanceof CrewSeatEntity));
-        if (r == 560) CrewP3SScope.finish(server);
+        if (r == 712) check("got off (" + !(player.getVehicle() instanceof CrewSeatEntity) + ")", !(player.getVehicle() instanceof CrewSeatEntity));
+        if (r == 725) {
+            check(String.format(Locale.ROOT, "Z1 off the seat: a CrewGunZeroPacket(GUN, 450) refused - attachment %d (350), back end calls %d -> %d",
+                    attZero(level, mount), okBefore, rec.gunZeroOk), attZero(level, mount) == 350 && rec.gunZeroOk == okBefore);
+        }
+        if (r == 740) CrewP3SScope.finish(server);
+    }
+
+    /** CREW-P3S zero (user 11-18 "两种都要", card 3.4): Z1 crew view (X + wheel) and Z2 item screen, client in CrewP3SGunClient. */
+    static void zero(MinecraftServer server, ServerLevel level, ServerPlayer player, Object ship, BlockPos mount, long r) {
+        if (r == 540) {
+            okBefore = rec.gunZeroOk;
+            say(String.format(Locale.ROOT, "Z1: attachment zero %d, optics zero %d, lay point %.3f from the sight (manual since r 420)", attZero(level, mount),
+                    rec.optics(level, ship).rangeZero(), aimRange()));
+            CrewP1bTest.cap("车组视角按住 X + 滚轮：T0 炮镜归零 250 → 300（服务端写回挂件，HUD 当刻更新）");
+        }
+        if (r == 556) {
+            int z = attZero(level, mount), oz = rec.optics(level, ship).rangeZero();
+            double d = aimRange();
+            check(String.format(Locale.ROOT, "Z1 X + wheel one notch: attachment RangeZero %d (250 -> 300), optics %d, manual lay point %.3f (300 +-0.01), back end writes %d",
+                    z, oz, d, rec.gunZeroOk - okBefore), z == 300 && oz == 300 && Math.abs(d - 300) <= 0.01 && rec.gunZeroOk - okBefore == 1);
+        }
+        if (r == 588) check("Z1 wheel without X: zoom only, attachment zero still " + attZero(level, mount), attZero(level, mount) == 300 && rec.gunZeroOk - okBefore == 1);
+        if (r == 598) {
+            int z = attZero(level, mount);
+            check(String.format(Locale.ROOT, "Z1 forged CrewGunZeroPacket(GUN, 9999) from the gunner at the sight: clamped -> attachment %d, optics %d", z, rec.optics(level, ship).rangeZero()),
+                    z == 500 && rec.optics(level, ship).rangeZero() == 500);
+            okBefore = rec.gunZeroOk;
+        }
+        if (r == 618) {
+            check(String.format(Locale.ROOT, "Z1 sight closed (state %d): CrewGunZeroPacket(GUN, 100) refused - attachment %d (500), back end calls %d -> %d",
+                    CrewGun.state(CrewP3SScope.shipId), attZero(level, mount), okBefore, rec.gunZeroOk), attZero(level, mount) == 500 && rec.gunZeroOk == okBefore);
+        }
+        if (r == 620) {
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(com.yourname.radaraddon.RadarAddonMod.CANNON_SCOPE_ITEM.get()));
+            handOkBefore = rec.handOk;
+            handNoBefore = rec.handNo;
+            say("Z2: a fresh T0 scope item in the main hand, zero " + CannonScopeSettings.readRangeZero(player.getMainHandItem()));
+            CrewP1bTest.cap("手持 T0 炮镜右键设置界面：归零一行，+ 点 7 下 → 350 格（车组通道发，服务端收到时再看手里）");
+        }
+        if (r == 640) {
+            ItemStack h = player.getMainHandItem();
+            int hz = CannonScopeSettings.readRangeZero(h);
+            check(String.format(Locale.ROOT, "Z2 item screen (+ x7): main-hand T0 scope RangeZero %d (350), accepted %d", hz, rec.handOk - handOkBefore),
+                    hz == 350 && rec.handOk - handOkBefore == 1);
+            ItemStack old = CannonScopeAttachments.remove(level, mount);
+            boolean in = CannonScopeAttachments.install(level, mount, h.copy(), (byte) 1);
+            check(String.format(Locale.ROOT, "Z2 that item hung on the mount: installed %b, attachment RangeZero %d (350; the old scope off: %s)", in, attZero(level, mount),
+                    old == null ? "none" : "zero " + CannonScopeSettings.readRangeZero(old)), in && attZero(level, mount) == 350);
+        }
+        if (screenOpened && !swapped && r > 640) {
+            swapped = true;
+            ItemStack t0 = player.getMainHandItem().copy();
+            player.getInventory().setItem(8, t0);
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIRT));
+            say("Z2 swap: the client opened the screen (r " + r + ") - the T0 scope moved to slot 8, dirt in the main hand before the screen sends");
+        }
+        if (r == 662) {
+            ItemStack dirt = player.getMainHandItem(), t0 = player.getInventory().getItem(8);
+            check(String.format(Locale.ROOT, "Z2 hand item swapped to dirt after the screen opened: refused (refusals %d), dirt NBT %s, the T0 scope (slot 8) still %d; crew optics now %d (350, cache 20 t)",
+                            rec.handNo - handNoBefore, dirt.getTag(), CannonScopeSettings.readRangeZero(t0), rec.optics(level, ship).rangeZero()),
+                    swapped && dirt.is(Items.DIRT) && dirt.getTag() == null && rec.handNo - handNoBefore == 1 && rec.handOk - handOkBefore == 1
+                            && CannonScopeSettings.readRangeZero(t0) == 350 && rec.optics(level, ship).rangeZero() == 350);
+        }
+        if (r == 672) {
+            check(String.format(Locale.ROOT, "Z2 empty off hand: CrewGunZeroPacket(HAND, off, 200) refused (refusals %d), off hand %s", rec.handNo - handNoBefore, player.getOffhandItem()),
+                    rec.handNo - handNoBefore == 2 && player.getOffhandItem().isEmpty() && rec.handOk - handOkBefore == 1);
+        }
+        if (r == 676) {
+            player.setItemInHand(InteractionHand.MAIN_HAND, player.getInventory().getItem(8).copy());
+            player.getInventory().setItem(8, ItemStack.EMPTY);
+            handOkBefore = rec.handOk;
+            say("Z2 rate: the T0 scope back in the main hand (zero " + CannonScopeSettings.readRangeZero(player.getMainHandItem()) + ")");
+        }
+        if (r == 692) {
+            int hz = CannonScopeSettings.readRangeZero(player.getMainHandItem());
+            check(String.format(Locale.ROOT, "Z2 50 HAND packets in one client tick: %d accepted (limit %d a tick), item zero %d", rec.handOk - handOkBefore, CrewGunRules.ZERO_PER_TICK, hz),
+                    rec.handOk - handOkBefore == CrewGunRules.ZERO_PER_TICK && (hz == 100 || hz == 150));
+            okBefore = rec.gunZeroOk;
+        }
     }
 
     /** The CBC mount turned by the bench (the gun itself is the recording back end: nothing else turns it). */
