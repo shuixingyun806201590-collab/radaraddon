@@ -1,0 +1,8 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="self-test"
+[[mods]]
+modId="radaraddon"
+version="0.0.0-ctab1-selftest"
+displayName="CTAB-1 self-test"
+description="radaraddon creative sub-tabs (real ctab sources) with one stand-in item per real item path"

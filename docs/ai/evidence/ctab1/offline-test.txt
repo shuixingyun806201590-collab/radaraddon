@@ -1,0 +1,151 @@
+ITEMS item models 1530 (no registry dump at docs/ai/evidence/ctab1/registry-items.txt yet)
+PASS ctab_deco_all_decor  167 deco, wrong []
+PASS ctab_full_coverage  0 unclassified []
+PASS ctab_new_item_other
+PASS ctab_new_item_caught
+PASS case search_radar  want SENSORS got SENSORS
+PASS case tactical_radio  want SENSORS got SENSORS
+PASS case ew_pod  want SENSORS got SENSORS
+PASS case tracking_radar  want SENSORS got SENSORS
+PASS case console_part_knob  want SENSORS got SENSORS
+PASS case ai_esm  want SENSORS got SENSORS
+PASS case aim54c  want MISSILES got MISSILES
+PASS case kh31p  want MISSILES got MISSILES
+PASS case fab3000_umpk  want MISSILES got MISSILES
+PASS case s400_48n6  want MISSILES got MISSILES
+PASS case antitankmine  want MISSILES got MISSILES
+PASS case mortarammo  want MISSILES got MISSILES
+PASS case cannon_missile  want MISSILES got MISSILES
+PASS case medium_missile_rack  want LAUNCHERS got LAUNCHERS
+PASS case kh31p_rack  want LAUNCHERS got LAUNCHERS
+PASS case mk41_essm_cell  want LAUNCHERS got LAUNCHERS
+PASS case smokelaunchersanxing  want LAUNCHERS got LAUNCHERS
+PASS case mine_rail_rear  want LAUNCHERS got LAUNCHERS
+PASS case rocketpod  want LAUNCHERS got LAUNCHERS
+PASS case cannonscope_1  want GUNS got GUNS
+PASS case naval_cannon_barrel  want GUNS got GUNS
+PASS case mortar  want GUNS got GUNS
+PASS case light_lance_muzzle  want GUNS got GUNS
+PASS case heli_rotor  want VEHICLES got VEHICLES
+PASS case track_heavy_vvss  want VEHICLES got VEHICLES
+PASS case emals_track  want VEHICLES got VEHICLES
+PASS case landing_gear_pod  want VEHICLES got VEHICLES
+PASS case crane_hook  want VEHICLES got VEHICLES
+PASS case ship_recycle_bin  want SHIPYARD got SHIPYARD
+PASS case company_hall  want SHIPYARD got SHIPYARD
+PASS case ammo_magazine  want SHIPYARD got SHIPYARD
+PASS case nerawhite  want ARMOR got ARMOR
+PASS case neralightgreen  want ARMOR got ARMOR
+PASS case compositearmourgreen  want ARMOR got ARMOR
+PASS case second_aps_1rounds  want ARMOR got ARMOR
+PASS case light_era_1  want ARMOR got ARMOR
+PASS case torpedo_net  want ARMOR got ARMOR
+PASS case sandbag_1  want ARMOR got ARMOR
+PASS case medicalkits  want INFANTRY got INFANTRY
+PASS case portableantitankrocketlauncher  want INFANTRY got INFANTRY
+PASS case antimangrenade_3  want INFANTRY got INFANTRY
+PASS case scorchedland  want DECOR got DECOR
+PASS case lightbeltred_4  want DECOR got DECOR
+PASS case pla_sign_2  want DECOR got DECOR
+PASS case redstar  want DECOR got DECOR
+PASS case bulletshelldeco  want DECOR got DECOR
+PASS case white_7  want DECOR got DECOR
+PASS case fabric_x  want OTHER got OTHER
+PASS case minecart_x  want OTHER got OTHER
+PASS case khaki_x  want OTHER got OTHER
+PASS case cellar_x  want OTHER got OTHER
+PASS case esmerald_x  want OTHER got OTHER
+PASS case starboard_x  want OTHER got OTHER
+PASS case lighthouse_x  want OTHER got OTHER
+PASS case old_white_9  want OTHER got OTHER
+PASS case zz_new_widget  want OTHER got OTHER
+COUNTS total=1530 SENSORS=120 MISSILES=192 LAUNCHERS=370 GUNS=110 VEHICLES=108 SHIPYARD=16 ARMOR=380 INFANTRY=56 DECOR=178 OTHER=0
+PASS ctab_sections_cover  0 []
+PASS ctab_sections_nonempty  []
+SECTIONS {ARMOR/aps=45, ARMOR/era=25, ARMOR/hatch=49, ARMOR/plate=260, ARMOR/works=1, DECOR/ground=35, DECOR/light=96, DECOR/misc=20, DECOR/sign=27, GUNS/barrel=17, GUNS/sight=76, GUNS/turret=17, INFANTRY/gear=5, INFANTRY/medical=2, INFANTRY/misc=1, INFANTRY/summon=9, INFANTRY/weapon=39, LAUNCHERS/launcher=37, LAUNCHERS/pod=48, LAUNCHERS/rack=84, LAUNCHERS/smoke=196, LAUNCHERS/vls=5, MISSILES/bomb=44, MISSILES/missile=65, MISSILES/naval=18, MISSILES/part=25, MISSILES/rocket=10, MISSILES/shell=30, SENSORS/ai=6, SENSORS/console=51, SENSORS/eo=30, SENSORS/ew=11, SENSORS/fc=7, SENSORS/misc=2, SENSORS/radar=13, SHIPYARD/facility=5, SHIPYARD/hull=4, SHIPYARD/logistics=7, VEHICLES/air=46, VEHICLES/crane=11, VEHICLES/drive=18, VEHICLES/misc=1, VEHICLES/seat=11, VEHICLES/track=21}
+PASS ctab_other_share  OTHER 0/1530
+PASS ctab_lang_zh_cn  41 keys, missing []
+PASS ctab_lang_en_us  41 keys, missing []
+RESULT pass=65 fail=0
+MUTANT drop ARMOR rule                     killed
+MUTANT MISSILES before LAUNCHERS           killed
+MUTANT whitelist lets everything through   killed
+MUTANT short words as substrings           killed
+MUTANT prefix as substring                 killed
+MUTANT no split at digits                  killed
+MUTANT no explicit table                   killed
+MUTANT no deco branch                      killed
+MUTANT sections: bomb before missile lost  killed
+MUTANT priority words dropped              killed
+MUTATIONS killed=10/10
+REGRESSION --old: classification removed, tests must fail
+ITEMS item models 1530 (no registry dump at docs/ai/evidence/ctab1/registry-items.txt yet)
+FAIL ctab_deco_all_decor  167 deco, wrong [shelldecoblock_3=OTHER, shelldecoblock_4=OTHER, lightbeltred_7=OTHER, sandbag_23=OTHER, shelldecoblock_5=OTHER, lightbeltred_8=OTHER, sandbag_24=OTHER, shelldecoblock_6=OTHER, sandbag_21=OTHER, sandbag_22=OTHER, shelldecoblock_1=OTHER, sandbag_20=OTHER, shelldecoblock_2=OTHER, lightbeltred_2=OTHER, frontlightshase=OTHER, l_6frontlightlvse=OTHER, lightbeltred_5=OTHER, shelldecoblock_7=OTHER, lightbeltred_6=OTHER, shelldecoblock_8=OTHER, lightbeltred_3=OTHER, shelldecoblock_9=OTHER, lightbeltred_4=OTHER, h_3backlightrightlvse=OTHER, h_5backlightlvse=OTHER, lightbeltred=OTHER, backlightrightlvse=OTHER, sandbag_18=OTHER, h_4backlightshase=OTHER, sandbag_19=OTHER, sandbag_16=OTHER, lightbeltblue=OTHER, sandbag_17=OTHER, ironcrosssign_2=OTHER, lightbeltblue_8=OTHER, lightbeltblue_6=OTHER, lightbeltblue_7=OTHER, h_4backlightlvse=OTHER, lightbeltblue_4=OTHER, h_5backlightrightlvse=OTHER, lightbeltblue_5=OTHER, lightbeltblue_2=OTHER, lightbeltblue_3=OTHER, insideglassarmor=OTHER, h_1backlightlvse=OTHER, h_4backlightrightlvse=OTHER, pla_sign_4=OTHER, pla_sign_3=OTHER, l_1frontlightrightshase=OTHER, l_3frontlightlvse=OTHER, pla_sign_2=OTHER, backlightarmourbrown=OTHER, l_2frontlightshase=OTHER, france_flag=OTHER, backlightarmourlightblue=OTHER, backlightarmourblack=OTHER, l_5frontlightshase=OTHER, pla_sign=OTHER, backlightarmourlightgray=OTHER, l_3frontlightshase=OTHER, uk_flag=OTHER, supply_pallet=OTHER, l_7frontlightrightshase=OTHER, frontlightlvse=OTHER, russia_flag=OTHER, l_5frontlightlvse=OTHER, sandbag_14=OTHER, h_5backlightshase=OTHER, lightbeltgreen_2=OTHER, sandbag_15=OTHER, lightbeltgreen_3=OTHER, sandbag_12=OTHER, lightbeltgreen_4=OTHER, sandbag_13=OTHER, sandbag_10=OTHER, sandbag_11=OTHER, l_4frontlight=OTHER, l_7frontlightshase=OTHER, lightbeltgreen_5=OTHER, h_2backlightrightlvse=OTHER, lightbeltgreen_6=OTHER, lightbeltgreen_7=OTHER, lightbeltgreen_8=OTHER, victory_day_mark=OTHER, h_2backlightrightshase=OTHER, h_1backlightrightshase=OTHER, lightbeltgreen=OTHER, h_5backlightrightshase=OTHER, h_3backlightrightshase=OTHER, h_4backlightrightshase=OTHER, insideglassarmorvertical=OTHER, l_4frontlightshase=OTHER, sandbag_1=OTHER, sandbag_2=OTHER, france_air_force=OTHER, l_5frontlightrightshase=OTHER, backlightarmourdarksand=OTHER, sandbag_7=OTHER, sandbag_8=OTHER, sandbag_9=OTHER, backlightarmourgreen=OTHER, uk_air_force=OTHER, sandbag_3=OTHER, sandbag_4=OTHER, sandbag_5=OTHER, radio=OTHER, sandbag_6=OTHER, l_2frontlightlvse=OTHER, backlightarmourdarkchartreuse=OTHER, l_1frontlightrightlvse=OTHER, backlightarmourdirt=OTHER, bulletshelldeco=OTHER, whitestar=OTHER, backlightarmoursand=OTHER, frontlightrightlvse=OTHER, backlightrightshase=OTHER, h_3backlightlvse=OTHER, l_1frontlightshase=OTHER, l_7frontlightlvse=OTHER, usa_air_force=OTHER, backlightarmourlightgreen=OTHER, backlightshase=OTHER, frontlightrightshase=OTHER, h_2backlightlvse=OTHER, snowcamo=OTHER, h_3backlightshase=OTHER, l_6frontlightrightshase=OTHER, forestcamo=OTHER, backlightarmourwhite=OTHER, l_2frontlightrightshase=OTHER, backlightarmourblue=OTHER, usa_air_force_2=OTHER, sandcamo=OTHER, u_sflag=OTHER, h_2backlightshase=OTHER, medicalkitsbenti_2=OTHER, medicalkitsbenti_1=OTHER, white_9=OTHER, white_8=OTHER, backlightarmourchartreuse=OTHER, white_7=OTHER, white_6=OTHER, ironcrosssign=OTHER, shelldecoblock_10=OTHER, white_1=OTHER, white_0=OTHER, white_5=OTHER, white_4=OTHER, white_3=OTHER, white_2=OTHER, l_3frontlightrightlvse=OTHER, l_4frontlightrightshase=OTHER, l_2frontlightrightlvse=OTHER, l_5frontlightrightlvse=OTHER, l_3frontlightrightshase=OTHER, backlightlvse=OTHER, l_4frontlightrightlvse=OTHER, l_7frontlightrightlvse=OTHER, l_6frontlightrightlvse=OTHER, medicalkitsbenti=OTHER, redstar=OTHER, backlightarmourgray=OTHER, h_1backlightshase=OTHER, backlightarmourgraygreen=OTHER, l_1frontlightlvse=OTHER, l_6frontlightshase=OTHER, h_1backlightrightlvse=OTHER]
+FAIL ctab_full_coverage  1530 unclassified [3s14_vls=OTHER, acceleration_update=OTHER, adventure_daily=OTHER, adventure_floater=OTHER, aesa_array=OTHER, ag_mmissilemixed_rack=OTHER, agm_missile_1rack=OTHER, agm_missile_2rack=OTHER, agm_missile_3rack=OTHER, agm_missile_4rack=OTHER, agmmissile_1=OTHER, agmmissile_2=OTHER, agmmissile_3=OTHER, agmmissile_4=OTHER, ai_ciws=OTHER, ai_deny_zone=OTHER, ai_esm=OTHER, ai_ground_ew=OTHER, ai_missile=OTHER, aim260a=OTHER]
+PASS ctab_new_item_other
+PASS ctab_new_item_caught
+FAIL case search_radar  want SENSORS got OTHER
+FAIL case tactical_radio  want SENSORS got OTHER
+FAIL case ew_pod  want SENSORS got OTHER
+FAIL case tracking_radar  want SENSORS got OTHER
+FAIL case console_part_knob  want SENSORS got OTHER
+FAIL case ai_esm  want SENSORS got OTHER
+FAIL case aim54c  want MISSILES got OTHER
+FAIL case kh31p  want MISSILES got OTHER
+FAIL case fab3000_umpk  want MISSILES got OTHER
+FAIL case s400_48n6  want MISSILES got OTHER
+FAIL case antitankmine  want MISSILES got OTHER
+FAIL case mortarammo  want MISSILES got OTHER
+FAIL case cannon_missile  want MISSILES got OTHER
+FAIL case medium_missile_rack  want LAUNCHERS got OTHER
+FAIL case kh31p_rack  want LAUNCHERS got OTHER
+FAIL case mk41_essm_cell  want LAUNCHERS got OTHER
+FAIL case smokelaunchersanxing  want LAUNCHERS got OTHER
+FAIL case mine_rail_rear  want LAUNCHERS got OTHER
+FAIL case rocketpod  want LAUNCHERS got OTHER
+FAIL case cannonscope_1  want GUNS got OTHER
+FAIL case naval_cannon_barrel  want GUNS got OTHER
+FAIL case mortar  want GUNS got OTHER
+FAIL case light_lance_muzzle  want GUNS got OTHER
+FAIL case heli_rotor  want VEHICLES got OTHER
+FAIL case track_heavy_vvss  want VEHICLES got OTHER
+FAIL case emals_track  want VEHICLES got OTHER
+FAIL case landing_gear_pod  want VEHICLES got OTHER
+FAIL case crane_hook  want VEHICLES got OTHER
+FAIL case ship_recycle_bin  want SHIPYARD got OTHER
+FAIL case company_hall  want SHIPYARD got OTHER
+FAIL case ammo_magazine  want SHIPYARD got OTHER
+FAIL case nerawhite  want ARMOR got OTHER
+FAIL case neralightgreen  want ARMOR got OTHER
+FAIL case compositearmourgreen  want ARMOR got OTHER
+FAIL case second_aps_1rounds  want ARMOR got OTHER
+FAIL case light_era_1  want ARMOR got OTHER
+FAIL case torpedo_net  want ARMOR got OTHER
+FAIL case sandbag_1  want ARMOR got OTHER
+FAIL case medicalkits  want INFANTRY got OTHER
+FAIL case portableantitankrocketlauncher  want INFANTRY got OTHER
+FAIL case antimangrenade_3  want INFANTRY got OTHER
+FAIL case scorchedland  want DECOR got OTHER
+FAIL case lightbeltred_4  want DECOR got OTHER
+FAIL case pla_sign_2  want DECOR got OTHER
+FAIL case redstar  want DECOR got OTHER
+FAIL case bulletshelldeco  want DECOR got OTHER
+FAIL case white_7  want DECOR got OTHER
+PASS case fabric_x  want OTHER got OTHER
+PASS case minecart_x  want OTHER got OTHER
+PASS case khaki_x  want OTHER got OTHER
+PASS case cellar_x  want OTHER got OTHER
+PASS case esmerald_x  want OTHER got OTHER
+PASS case starboard_x  want OTHER got OTHER
+PASS case lighthouse_x  want OTHER got OTHER
+PASS case old_white_9  want OTHER got OTHER
+PASS case zz_new_widget  want OTHER got OTHER
+COUNTS total=1530 SENSORS=0 MISSILES=0 LAUNCHERS=0 GUNS=0 VEHICLES=0 SHIPYARD=0 ARMOR=0 INFANTRY=0 DECOR=0 OTHER=1530
+PASS ctab_sections_cover  0 []
+FAIL ctab_sections_nonempty  [SENSORS/radar, SENSORS/ew, SENSORS/eo, SENSORS/fc, SENSORS/console, SENSORS/ai, MISSILES/missile, MISSILES/bomb, MISSILES/rocket, MISSILES/naval, MISSILES/shell, MISSILES/part, LAUNCHERS/rack, LAUNCHERS/launcher, LAUNCHERS/vls, LAUNCHERS/pod, LAUNCHERS/smoke, GUNS/barrel, GUNS/turret, GUNS/sight, VEHICLES/air, VEHICLES/track, VEHICLES/crane, VEHICLES/seat, VEHICLES/drive, SHIPYARD/hull, SHIPYARD/facility, SHIPYARD/logistics, ARMOR/plate, ARMOR/era, ARMOR/aps, ARMOR/works, ARMOR/hatch, INFANTRY/weapon, INFANTRY/medical, INFANTRY/gear, INFANTRY/summon, DECOR/light, DECOR/sign, DECOR/ground]
+SECTIONS {}
+FAIL ctab_other_share  OTHER 1530/1530
+PASS ctab_lang_zh_cn  41 keys, missing []
+PASS ctab_lang_en_us  41 keys, missing []
+RESULT pass=14 fail=51
+OLD FAILS as expected (ctab_full_coverage, ctab_other_share)

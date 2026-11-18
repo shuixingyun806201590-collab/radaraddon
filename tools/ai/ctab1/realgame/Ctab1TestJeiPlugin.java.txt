@@ -1,0 +1,22 @@
+package com.yourname.radaraddon.selftest;
+
+import mezz.jei.api.IModPlugin;
+import mezz.jei.api.JeiPlugin;
+import mezz.jei.api.runtime.IJeiRuntime;
+import net.minecraft.resources.ResourceLocation;
+
+/** Test only: keeps the JEI runtime so the driver can ask JEI which exclusion areas it sees. */
+@JeiPlugin
+public class Ctab1TestJeiPlugin implements IModPlugin {
+	static volatile IJeiRuntime runtime;
+
+	@Override
+	public ResourceLocation getPluginUid() {
+		return new ResourceLocation("radaraddon", "ctab1_test");
+	}
+
+	@Override
+	public void onRuntimeAvailable(IJeiRuntime r) {
+		runtime = r;
+	}
+}
