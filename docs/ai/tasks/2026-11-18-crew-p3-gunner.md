@@ -285,3 +285,26 @@ NPC 炮手自主交战、车长指示目标、开火权限（P4）；并列机�
 - **Q8** 同意车上实物、固定换弹时间、R 切弹种没有就不切。★Q8a：选了 HE 打光后要不要自动改装 AP（建议不自动，提示；H6 依此改验收）。★Q8b：没引信的 HE 算不算可用弹（建议不算，提示“缺引信”）。只认满装药药筒、空药筒回箱 / 掉落按卡执行，不需用户定。
 - **Q9** 同意同车 AI 核心 / 战役 AI 优先、车组让位（与 P2 一致，单写者最简单）。★用户确认：玩家坐进带 AI 核心的车时是“车组让位”而不是“玩家接管 AI 的炮”（TK-018 #6“玩家亲手优先于 NPC”在这里不适用，因为车组炮手本身也是 NPC 代打）。不阻塞开工。
 - **Q10** 同意炮瞄镜、贴炮耳轴、3× / 8×、无热像，车长视角留 P4。8× 下鼠标灵敏度偏快（§7）可留后卡。不需用户定。
+
+### 8.7 复看 §3 / §4 与代码审查 r1（11-18，Opus 5.5 审卡会话；`feat/crew-p3-gunner@5d4f5909e`）
+- **卡复看：通过。** §3.4 逐条对上 8.1–8.4；H1 以 javap 事实和容器日志为据（`p3-gun.txt`：轻按 3 刻、10 刻两端都还坐着），我这边容器里没有 `mc-forge-official-at.jar`，未亲自复跑 javap，按日志采信。§4 末的验收申请（第 2 条第 2 项改为“要 HE、车里没有 → 不装”，新增 8.5 A–D）**同意**；Q8a 用户若定为“自动改 AP”再改回。
+- 交付物：基线 `merge-base` = `6d0b11a6b`（整合线现为 `7fbac5b7`）；`git merge-tree` 只有 `AGENTS_HANDOFF.md` 文字冲突（文档，合线时处理）。
+- 本审查环境复跑：`test_crew_rules.py` 239/239，`--old-shift` 238/1（按预期失败）；`test_ground_gunnery.py` ALL PASSED（106 门），变异 21/21。`crew/backend`、`GroundTurretMount` / `GroundGunLoader` / `ScopeTaovBridgeInner` 新增部分本容器编不了（缺 TAOV），我按源码核过签名：`GroundGunSpec` 15 个参数顺序对、`GroundTurretMount.gun()/trunnionWorld()/shipId()`、`VsPhysics.pointToLocal/localBounds`、`ScopeTaovBridge.Claim` 均存在；TAOV 侧 `CannonControllerBlockEntity.all()`、`PlayerCannonControllerBlockEntity.running()` 只能等 Grok 编译。
+- **代码结论：修后合。** 无阻断；1 高、4 中、4 低，由执行者修，修完我复审一次。
+
+**高**
+- **R1-H1 owner 缓存 20 刻，接管瞬间会两方同时写炮座（TK-018 #6）。** `GroundGunBackend.owner`（L162–174）把炮镜认领 `scopeHeld` 和 TAOV 炮控器扫描一起缓存了 `OWNER_TICKS = 20` 刻。玩家拿起炮镜，或启动 TAOV 玩家炮控器时，车组最多再按 GUN 写 20 刻（或在 IDLE 写 0），和 `ScopeTaovBridge` / TAOV 控制器抢同一个炮座接口，炮塔会抖约 1 s。修法：`scopeHeld` 每刻现查（只遍历在线玩家，开销很小）；TAOV 扫描可以继续缓存，但车组处于 GUN 时缩短到 ≤ 2 刻，或在缓存有效期内只要炮座角度出现非本车组命令造成的偏移就立即重扫。补一条纯测试或 GV 台架：owner 由 FREE 变 HAND 后，下一刻 `aim` 不再被调用。
+
+**中**
+- **R1-M1 弹数重复计数。** `CrewAmmoStore.handlers` 对每个方块实体取 `ITEM_HANDLER`：双箱子的两半在 Forge 1.20.1 下都会返回合并后的整箱处理器；Create 保险库多方块里每一块都返回整个保险库的处理器。结果 HUD 显示的 AP / HE / 药筒数会翻 2 倍到 N 倍，`R_NO_AMMO` 判断也会偏晚（`take` / `putBack` 取放的是真物品，不刷物品）。容器台只放了单箱，所以没测出来。修法：双箱只取主半边，或改用 `new InvWrapper((Container) be)` 只读本格；保险库只取控制器（`ItemVaultBlockEntity.isController()`），或按处理器身份 / 底层库存去重。§4.3 补一条双箱场景。
+- **R1-M2 H5 的台架测的是仿写，不是真端口。** `test_ground_gunnery.py` 的 `CrewSim.insert`（L571–582）把 `CrewAmmoPort.insert` 的步骤用真实的 `CrewAmmoRules` 重写了一遍；真 `CrewAmmoPort` 的这些分支都没被执行过：`peek`、`insertItem(probe, true) == probe` 的身份判断、`copy` / `back` 处理、`RETRY_TICKS`。§6.1 的“GV 台架已证 H5”要改成“规则已证，端口逻辑为仿写”。建议把“预检 → 取 → 装 → 判膛 → 放回 / 留空药筒”这串步骤抽成 `crew/` 下的纯类，用函数接口注入炮座和容器操作，台架直接驱动这段真代码（REVIEW §3：断言的必须是真实代码）。
+- **R1-M3 `ScopeTaovBridge.taovHold` 吞了 `Throwable`。** L46–50 遇到 TAOV 类签名变化（`NoSuchMethodError` 等）时静默返回 HELD，车组就永远让位，而且没有任何日志，无从排查。宁可让位的做法保留，但要带堆栈打一次 WARN（`warnOnce` 写法）。
+- **R1-M4 正常装填的“同刻判膛”待验，判错会刷弹。** `CrewAmmoPort` 在 `insertItem` 之后同一刻读 `bore()`。如果 CBC 在真游戏里把弹写进膛要延后一刻，`accepted` 会判 false，把拷贝放回箱子，结果膛里一发、箱里一发。台架的 `Sim` 是同刻改膛，证明不了这一点。§6.4 运行待验要加一条必查：“正常装填：容器 −1、膛状态同刻变化、日志无 `not taken by the breech`”。若实测是延后的，就改成判定挂起一刻（留着拷贝，下一刻再判，判完再决定放回还是丢弃）。
+
+**低**
+- **R1-L1** `CrewGunRules.reason` 没映射 `GroundGunnery` 的 `"above elevation limit"` / `"below depression limit"`（`GroundGunnery` L287），会落到 `R_OTHER`“暂时不能开火”，而 §1.3 要的是“超出俯仰限位”。加两条 case 到 `R_REACH`，或新增一个原因并补语言键。
+- **R1-L2** 装填被取消的那条路径里，CBC 若已推出空药筒（`back` 非空），现在只放回 `copy`，空药筒就丢了。在不收下的分支里，`back` 非空且不是原栈时同样 `keep`。
+- **R1-L3** §6.2 说“按住 25 刻，服务端在第 12 刻下车”，日志 `p3-gun.txt` L162 却是“Shift press seen for 11 t (still riding false)”。请写清测试台计数和门计数的差一（门在刻 START 计数，台在下车前一刻停止计数），确认真实阈值仍是 12；离线 11 / 12 边界已覆盖。
+- **R1-L4** `AGENTS_HANDOFF.md` 与整合线 `7fbac5b7` 有文字冲突，合线前 rebase 或由合线者处理。
+
+**已核实无问题（摘要）**：`present` / `owner` 不碰 `GroundTurretMount`，`release(stop=false)` 什么都不写，`idle()` 清命令后 `resolve` 只会写 0（B1 修好）；Mixin `require = 0`，未织入时 WARN 加提示，有对照日志（H2）；客户端只经 `DistExecutor` 进入，键位默认未绑定，Shift 读原版潜行键（L1）；C2S 包每刻限 3 个，`seq` 在登出 / 换维度 / 重开视角时重置（M3）；瞄准点以座位方块为偏移，服务端射线起点与客户端准星同点，容器测得偏差 0.000（H4 / M4）；射线经 `WorldShipRayClip` 只读已加载区块（#12）；`CrewGun` 的表在删船 / 回池 / 停服时清（#1 / #3）；主通道未动，`crew` 协议为 2。
