@@ -1,0 +1,6 @@
+package com.yourname.radaraddon;
+/** scope-m1 bench stand-in: no IFF on the bench (the real registry pulls in the campaign). */
+public final class IffRegistry {
+    private IffRegistry() {}
+    public static int get(net.minecraft.server.level.ServerLevel level, long shipId) { return 0; }
+}

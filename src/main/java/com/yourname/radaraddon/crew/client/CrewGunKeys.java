@@ -25,11 +25,26 @@ public final class CrewGunKeys {
             "key.categories.radaraddon");
     public static final KeyMapping AIM_MODE = new KeyMapping("key.radaraddon.crew_gun_aim_mode", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_V,
             "key.categories.radaraddon");
+    /**
+     * SCOPE-M1 (card 3.5, user 11-18 Q2: GHPC keys): the M1 sight's rangefinder (E; LCtrl + it = lead dump), thermal channel
+     * (T; LCtrl + it = white / black hot) and first / last return (unbound). E and T are vanilla's inventory / chat keys too: while
+     * an M1 sight is open {@link ScopeKeySwallow} eats those vanilla clicks; these are read by their held edge ({@code isDown},
+     * review M4: Forge gives a shared key's click to one mapping only). Used by the crew sight and the lone modern scope.
+     */
+    public static final KeyMapping LASE = new KeyMapping("key.radaraddon.scope_m1_lase", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_E,
+            "key.categories.radaraddon");
+    public static final KeyMapping THERMAL = new KeyMapping("key.radaraddon.scope_m1_thermal", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_T,
+            "key.categories.radaraddon");
+    public static final KeyMapping LAST_RETURN = new KeyMapping("key.radaraddon.scope_m1_last_return", InputConstants.Type.KEYSYM,
+            InputConstants.UNKNOWN.getValue(), "key.categories.radaraddon");
 
     @SubscribeEvent
     public static void register(RegisterKeyMappingsEvent e) {
         e.register(VIEW);
         e.register(AMMO);
         e.register(AIM_MODE);
+        e.register(LASE);
+        e.register(THERMAL);
+        e.register(LAST_RETURN);
     }
 }

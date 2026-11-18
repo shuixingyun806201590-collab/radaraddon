@@ -1,0 +1,14 @@
+"""m1excerpt.py <latest.log> <out.txt>: SCOPE-M1 bench run excerpt - [P3S] M1 driver / client lines, CHECK / RESULT, [ScopeGuard],
+[M1-BENCH], [CREW] M1 / lase / sight lines, the bench main channel's handled-at lines; cut at 260."""
+import re, sys
+keep = []
+for line in open(sys.argv[1], encoding="utf-8", errors="replace"):
+    m = re.match(r"\[\d+\w+\d+ (\d\d:\d\d:\d\d\.\d+)\] \[[^\]]+\] \[[^\]]*\]: (.*)$", line.rstrip("\n"))
+    if not m: continue
+    ts, msg = m.groups()
+    if ("[P3S] M1" in msg or "CHECK" in msg or "RESULT" in msg or "[ScopeGuard]" in msg or "[M1-BENCH]" in msg or "server handles" in msg
+            or re.search(r"\[CREW\].*(M1|lase|sight|optics)", msg) or "Exception" in msg and "Error loading class" not in msg and "blockstate" not in msg):
+        s = ts + " " + msg
+        keep.append(s if len(s) <= 260 else s[:257] + "...")
+open(sys.argv[2], "w", encoding="utf-8").write("# SCOPE-M1 bench run (feat/scope-m1 e21471c1, run_xkey, -Dcrew.p3s=m1 -Dcrew.m1=run)\n" + "\n".join(keep) + "\n")
+print(sys.argv[2], len(keep))

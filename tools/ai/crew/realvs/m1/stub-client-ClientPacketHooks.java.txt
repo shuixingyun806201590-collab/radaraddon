@@ -1,0 +1,23 @@
+package com.yourname.radaraddon.client;
+
+import com.yourname.radaraddon.network.EnterModernCannonScopePacket;
+import com.yourname.radaraddon.network.ExitCannonScopePacket;
+import com.yourname.radaraddon.network.ModernCannonScopeRangePacket;
+
+/** scope-m1 bench stand-in: the three modern-scope hooks of the real ClientPacketHooks (verbatim bodies; SafeClientDispatch reflects here). */
+public final class ClientPacketHooks {
+    private ClientPacketHooks() {}
+
+    public static void enterModernCannonScope(EnterModernCannonScopePacket pkt) {
+        com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[M1-BENCH] client: EnterModernCannonScopePacket mount {} -> CannonScopeClientController.enterModern", pkt.mountPos);
+        CannonScopeClientController.enterModern(pkt.mountPos, pkt.defaultMag, pkt.maxMag, pkt.rangeZero, pkt.taovSteer, pkt.camFwd, pkt.camSide);
+    }
+
+    public static void modernCannonScopeRange(ModernCannonScopeRangePacket pkt) {
+        CannonScopeClientController.applyModernRange(pkt.mountPos, pkt.hit, pkt.range);
+    }
+
+    public static void exitCannonScopeClient(ExitCannonScopePacket pkt) {
+        CannonScopeClientController.forceExitFromServer();
+    }
+}

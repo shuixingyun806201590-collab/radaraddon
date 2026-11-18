@@ -1,0 +1,490 @@
+# SCOPE-M1 bench run (feat/scope-m1 e21471c1, run_xkey, -Dcrew.p3s=m1 -Dcrew.m1=run)
+13:41:39.404 Unable to load model: 'minecraft:valkyrienskies' referenced from: valkyrienskies:test_flap#facing=north: java.io.FileNotFoundException: minecraft:models/valkyrienskies.json
+13:41:39.425 Unable to load model: 'valkyrienskies:test_sphere#inventory' referenced from: valkyrienskies:test_sphere#inventory: java.io.FileNotFoundException: valkyrienskies:models/item/test_sphere.json
+13:41:39.425 Unable to load model: 'valkyrienskies:ship_assembler#inventory' referenced from: valkyrienskies:ship_assembler#inventory: java.io.FileNotFoundException: valkyrienskies:models/item/ship_assembler.json
+13:41:39.425 Unable to load model: 'radaraddon:cannon_scope#inventory' referenced from: radaraddon:cannon_scope#inventory: java.io.FileNotFoundException: radaraddon:models/item/cannon_scope.json
+13:41:39.425 Unable to load model: 'radaraddon:paraglider#inventory' referenced from: radaraddon:paraglider#inventory: java.io.FileNotFoundException: radaraddon:models/item/paraglider.json
+13:41:39.425 Unable to load model: 'radaraddon:cargo_chute#inventory' referenced from: radaraddon:cargo_chute#inventory: java.io.FileNotFoundException: radaraddon:models/item/cargo_chute.json
+13:41:39.425 Unable to load model: 'radaraddon:heavy_cargo_chute#inventory' referenced from: radaraddon:heavy_cargo_chute#inventory: java.io.FileNotFoundException: radaraddon:models/item/heavy_cargo_chute.json
+13:41:39.425 Unable to load model: 'radaraddon:airdrop_crate#inventory' referenced from: radaraddon:airdrop_crate#inventory: java.io.FileNotFoundException: radaraddon:models/item/airdrop_crate.json
+13:41:39.426 Unable to load model: 'radaraddon:retro_chute#inventory' referenced from: radaraddon:retro_chute#inventory: java.io.FileNotFoundException: radaraddon:models/item/retro_chute.json
+13:41:39.426 Unable to load model: 'radaraddon:drag_chute#inventory' referenced from: radaraddon:drag_chute#inventory: java.io.FileNotFoundException: radaraddon:models/item/drag_chute.json
+13:41:39.426 Unable to load model: 'radaraddon:twin_drag_chute#inventory' referenced from: radaraddon:twin_drag_chute#inventory: java.io.FileNotFoundException: radaraddon:models/item/twin_drag_chute.json
+13:41:39.427 Unable to load model: 'radaraddon:troop_seat#inventory' referenced from: radaraddon:troop_seat#inventory: java.io.FileNotFoundException: radaraddon:models/item/troop_seat.json
+13:41:39.427 Unable to load model: 'radaraddon:crew_seat_driver#inventory' referenced from: radaraddon:crew_seat_driver#inventory: java.io.FileNotFoundException: radaraddon:models/item/crew_seat_driver.json
+13:41:39.427 Unable to load model: 'radaraddon:crew_seat_gunner#inventory' referenced from: radaraddon:crew_seat_gunner#inventory: java.io.FileNotFoundException: radaraddon:models/item/crew_seat_gunner.json
+13:41:39.427 Unable to load model: 'radaraddon:crew_seat_commander#inventory' referenced from: radaraddon:crew_seat_commander#inventory: java.io.FileNotFoundException: radaraddon:models/item/crew_seat_commander.json
+13:41:39.427 Unable to load model: 'radaraddon:crew_roster#inventory' referenced from: radaraddon:crew_roster#inventory: java.io.FileNotFoundException: radaraddon:models/item/crew_roster.json
+13:41:51.925 [P3S] M1 CLIENT registered CannonScopeClientController / CannonScopeHudRenderer / LaserPodFlirEffects on the Forge bus
+13:41:55.868 [P3S] CHECK PASS the CBC mount assembled in the shipyard (gun entity 3)
+13:41:56.212 [P3S] CHECK PASS hang the T0 scope on the mount (use-on): attached true, side -1, reticle su_tsh
+13:41:56.397 [P3S] CHECK PASS flip the scope with a wrench: side -1 -> 1
+13:41:56.546 [P3S] CHECK PASS take the scope off (Shift + empty hand): attached false, back in the inventory true
+13:41:56.823 [P3S] CHECK PASS hang it again: attached true
+13:41:58.118 [P3S-MAIN] server handles RequestEnterCannonScopePacket #1 at game time 1060
+13:41:59.922 [P3S] CHECK PASS S1 the client's right click reached the server as a request to enter (1)
+13:41:59.923 [P3S] CHECK PASS S1 entry refused: EnterCannonScopePacket sent 0, received on the client 0, scope occupant null
+13:41:59.923 [P3S] CHECK PASS S1 the scope is still hung after the refusal
+13:42:01.258 [P3S] M1 placed cannonscope_2 at BlockPos{x=-28669950, y=-56, z=12290047} bound to BlockPos{x=-28669950, y=-56, z=12290048} rcws false
+13:42:01.259 [P3S] M1 placed cannonscope_1 at BlockPos{x=-28669951, y=-56, z=12290047} bound to BlockPos{x=-28669950, y=-56, z=12290048} rcws true
+13:42:01.259 [P3S] M1 mount F (shipyard) BlockPos{x=-28669950, y=-56, z=12290048}, II scope S2 BlockPos{x=-28669950, y=-56, z=12290047}, rcws block R BlockPos{x=-28669951, y=-56, z=12290047} (sorts before S2: true)
+13:42:01.271 [P3S] M1 gun G at BlockPos{x=-15, y=-60, z=16} assembled true (gun entity 7)
+13:42:01.271 [P3S] M1 placed cannonscope_1 at BlockPos{x=-15, y=-60, z=14} bound to BlockPos{x=-15, y=-60, z=16} rcws false
+13:42:01.548 [P3S] M1 S2 world (18.5, -55.5, 15.5), B (-14.5, -59.5, 14.5): 33.3 apart (C1 needs > 24)
+13:42:01.548 [P3S] CHECK PASS M1 setup: S2 bound to F, R rcws bound to F (sorts first), G assembled, B bound to G, S2-B > 24
+13:42:01.674 [M1-BENCH] RcwsStationOpener.openFromBlock BlockPos{x=-28669951, y=-56, z=12290047} -> BlockPos{x=-28669950, y=-56, z=12290048}
+13:42:01.675 [P3S] M1 use-on (empty hand) Block{radaraddon:cannonscope_1} at BlockPos{x=-28669951, y=-56, z=12290047} -> CONSUME
+13:42:01.962 [P3S] CHECK PASS M1 4.2#13 rcws block right-click -> RcwsStationOpener.openFromBlock (1), not occupied (null), no lone view on the client (false)
+13:42:02.169 [P3S] M1 use-on (empty hand) Block{radaraddon:cannonscope_2} at BlockPos{x=-28669950, y=-56, z=12290047} -> CONSUME
+13:42:02.188 [M1-BENCH] client: EnterModernCannonScopePacket mount BlockPos{x=-28669950, y=-56, z=12290048} -> CannonScopeClientController.enterModern
+13:42:02.452 [P3S] CHECK PASS M1 4.2#1a lone entry (click the II block): occupied by the player true, EnterModernCannonScopePacket sent 1
+13:42:03.349 [P3S] CHECK PASS M1 4.2#1a the client opened the lone M1 view (CannonScopeClientController.isModernOpen true)
+13:42:03.349 [P3S] M1 CMD shot m1-lone.png
+13:42:03.494 [P3S] M1 CLIENT screenshot m1-lone.png: Saved screenshot as m1-lone.png
+13:42:03.655 [P3S] M1 CMD pkt steer -28669950 -56 12290048
+13:42:03.676 [P3S] M1 CLIENT forged steer packet for BlockPos{x=-28669950, y=-56, z=12290048}
+13:42:03.678 [P3S-MAIN] server handles CannonScopeSteerPacket #1 at game time 1171
+13:42:03.951 [P3S] CHECK PASS M1 4.2#2b occupant beside the gun: steer packet passed (GPS hold BlockPos{x=-28669950, y=-56, z=12290048}, drops 0), fire passes the guard (true)
+13:42:04.252 [P3S] M1 CMD pkt fire -15 -60 16
+13:42:04.298 [P3S] M1 CLIENT forged fire packet for BlockPos{x=-15, y=-60, z=16}
+13:42:04.298 [P3S-MAIN] server handles CannonScopeFirePacket #1 at game time 1184
+13:42:04.299 [ScopeGuard] drop fire why 1 player Tester mount -15, -60, 16 dist ?
+13:42:04.448 [P3S] M1 CMD burst fire -28669950 -56 12290048 20
+13:42:04.510 [P3S] M1 CLIENT burst: one fire packet a tick for 20 ticks, mount -28669950 -56 12290048
+13:42:04.560 [P3S-MAIN] server handles CannonScopeFirePacket #2 at game time 1189
+13:42:04.611 [P3S-MAIN] server handles CannonScopeFirePacket #3 at game time 1190
+13:42:04.614 [P3S-MAIN] server handles CannonScopeFirePacket #4 at game time 1190
+13:42:04.675 [P3S-MAIN] server handles CannonScopeFirePacket #5 at game time 1191
+13:42:04.750 [P3S-MAIN] server handles CannonScopeFirePacket #6 at game time 1193
+13:42:04.818 [P3S-MAIN] server handles CannonScopeFirePacket #7 at game time 1194
+13:42:04.823 [P3S-MAIN] server handles CannonScopeFirePacket #8 at game time 1194
+13:42:04.886 [P3S-MAIN] server handles CannonScopeFirePacket #9 at game time 1195
+13:42:04.956 [P3S-MAIN] server handles CannonScopeFirePacket #10 at game time 1197
+13:42:05.020 [P3S-MAIN] server handles CannonScopeFirePacket #11 at game time 1198
+13:42:05.020 [P3S-MAIN] server handles CannonScopeFirePacket #12 at game time 1198
+13:42:05.078 [P3S-MAIN] server handles CannonScopeFirePacket #13 at game time 1199
+13:42:05.161 [P3S-MAIN] server handles CannonScopeFirePacket #14 at game time 1200
+13:42:05.228 [P3S-MAIN] server handles CannonScopeFirePacket #15 at game time 1202
+13:42:05.236 [P3S-MAIN] server handles CannonScopeFirePacket #16 at game time 1202
+13:42:05.312 [P3S-MAIN] server handles CannonScopeFirePacket #17 at game time 1204
+13:42:05.317 [P3S-MAIN] server handles CannonScopeFirePacket #18 at game time 1204
+13:42:05.370 [P3S-MAIN] server handles CannonScopeFirePacket #19 at game time 1205
+13:42:05.437 [P3S-MAIN] server handles CannonScopeFirePacket #20 at game time 1206
+13:42:05.514 [P3S] M1 CLIENT burst done
+13:42:05.514 [P3S-MAIN] server handles CannonScopeFirePacket #21 at game time 1208
+13:42:05.908 [P3S] CHECK PASS M1 4.2#2b (c) 20 fire packets in 20 ticks from the occupant: dropped 15, through 5 (<= 5; the game times they were handled at: [P3S-MAIN] server handles lines)
+13:42:09.617 [P3S] M1 wait guardquiet done after 0 t
+13:42:09.654 [P3S] M1 CMD dropLoneLocal
+13:42:09.655 [P3S] M1 CMD pkt fire -28669950 -56 12290048
+13:42:09.655 [P3S] M1 CMD pkt steer -28669950 -56 12290048
+13:42:09.655 [P3S] M1 CMD pkt zero -28669950 -56 12290048
+13:42:09.655 [P3S] M1 CMD pkt lase -28669950 -56 12290048
+13:42:09.655 [P3S] M1 forged fire / steer / zero / lase (OP_LASE) for mount BlockPos{x=-28669950, y=-56, z=12290048}: (b) occupant 30 blocks from the anchor
+13:42:09.658 [P3S] M1 CLIENT lone view closed locally (cleanupLocal, no ExitCannonScopePacket - a forging client keeps the occupancy)
+13:42:09.754 [P3S] M1 CLIENT forged fire packet for BlockPos{x=-28669950, y=-56, z=12290048}
+13:42:09.754 [P3S-MAIN] server handles CannonScopeFirePacket #22 at game time 1292
+13:42:09.756 [ScopeGuard] drop fire why 4 player Tester mount -28669950, -56, 12290048 dist 30.2 (15 more dropped since)
+13:42:09.766 [P3S] M1 CLIENT forged steer packet for BlockPos{x=-28669950, y=-56, z=12290048}
+13:42:09.795 [P3S-MAIN] server handles CannonScopeSteerPacket #2 at game time 1293
+13:42:09.890 [P3S] M1 CLIENT forged zero packet for BlockPos{x=-28669950, y=-56, z=12290048}
+13:42:09.893 [P3S-MAIN] server handles CannonScopeRangeZeroPacket #1 at game time 1295
+13:42:09.901 [P3S-MAIN] server handles ModernCannonScopeActionPacket #1 at game time 1295
+13:42:09.901 [P3S] M1 CLIENT forged lase packet for BlockPos{x=-28669950, y=-56, z=12290048}
+13:42:10.274 [P3S] CHECK PASS M1 4.2#2b (b) occupied, 30 from the anchor: [ScopeGuard] drops 4 (want 4: fire / steer / zero / lase), T0 zero 250 -> 250, lone lase replies 0, mount yaw / pitch 270.00 / 0.00 -> 270.00 / 0.00
+13:42:10.950 [P3S] CHECK PASS M1 lone released (server releasePlayer): occupant null
+13:42:15.653 [P3S] M1 wait guardquiet done after 0 t
+13:42:15.653 [P3S] M1 CMD pkt fire -28669950 -56 12290048
+13:42:15.653 [P3S] M1 CMD pkt steer -28669950 -56 12290048
+13:42:15.653 [P3S] M1 CMD pkt zero -28669950 -56 12290048
+13:42:15.653 [P3S] M1 CMD pkt lase -28669950 -56 12290048
+13:42:15.653 [P3S] M1 forged fire / steer / zero / lase (OP_LASE) for mount BlockPos{x=-28669950, y=-56, z=12290048}: (a) not occupied
+13:42:15.710 [P3S] M1 CLIENT forged fire packet for BlockPos{x=-28669950, y=-56, z=12290048}
+13:42:15.711 [P3S-MAIN] server handles CannonScopeFirePacket #23 at game time 1412
+13:42:15.711 [ScopeGuard] drop fire why 1 player Tester mount -28669950, -56, 12290048 dist ?
+13:42:15.714 [P3S] M1 CLIENT forged steer packet for BlockPos{x=-28669950, y=-56, z=12290048}
+13:42:15.714 [P3S-MAIN] server handles CannonScopeSteerPacket #3 at game time 1412
+13:42:15.777 [P3S] M1 CLIENT forged zero packet for BlockPos{x=-28669950, y=-56, z=12290048}
+13:42:15.779 [P3S-MAIN] server handles CannonScopeRangeZeroPacket #2 at game time 1413
+13:42:15.842 [P3S] M1 CLIENT forged lase packet for BlockPos{x=-28669950, y=-56, z=12290048}
+13:42:15.849 [P3S-MAIN] server handles ModernCannonScopeActionPacket #2 at game time 1415
+13:42:16.249 [P3S] CHECK PASS M1 4.2#2b (a) not occupied: [ScopeGuard] drops 4 (want 4: fire / steer / zero / lase), T0 zero 250 -> 250, lone lase replies 0, mount yaw / pitch 270.00 / 0.00 -> 270.00 / 0.00
+13:42:16.649 [P3S] M1 C1: enterAt(F, anchor S2) -> occupant 00000000-0000-0000-0000-000000000001
+13:42:16.704 [M1-BENCH] client: EnterModernCannonScopePacket mount BlockPos{x=-28669950, y=-56, z=12290048} -> CannonScopeClientController.enterModern
+13:42:16.753 [P3S] M1 C1: enterAt(G, anchor B) -> occupant 00000000-0000-0000-0000-000000000001; F occupied by the player true, G true; the player now beside B, 33.3 from S2
+13:42:16.760 [M1-BENCH] client: EnterModernCannonScopePacket mount BlockPos{x=-15, y=-60, z=16} -> CannonScopeClientController.enterModern
+13:42:21.149 [P3S] M1 wait guardquiet done after 0 t
+13:42:21.151 [P3S] M1 CMD pkt fire -28669950 -56 12290048
+13:42:21.151 [P3S] M1 CMD pkt steer -28669950 -56 12290048
+13:42:21.167 [P3S] M1 CLIENT forged fire packet for BlockPos{x=-28669950, y=-56, z=12290048}
+13:42:21.168 [P3S-MAIN] server handles CannonScopeFirePacket #24 at game time 1521
+13:42:21.168 [ScopeGuard] drop fire why 4 player Tester mount -28669950, -56, 12290048 dist 33.3 (3 more dropped since)
+13:42:21.232 [P3S] M1 CLIENT forged steer packet for BlockPos{x=-28669950, y=-56, z=12290048}
+13:42:21.232 [P3S-MAIN] server handles CannonScopeSteerPacket #4 at game time 1522
+13:42:21.457 [P3S] M1 C1: F packets dropped 2
+13:42:21.459 [P3S] M1 CMD pkt fire -15 -60 16
+13:42:21.460 [P3S] M1 CMD pkt steer -15 -60 16
+13:42:21.474 [P3S-MAIN] server handles CannonScopeFirePacket #25 at game time 1527
+13:42:21.474 [P3S] M1 CLIENT forged fire packet for BlockPos{x=-15, y=-60, z=16}
+13:42:21.479 [P3S] M1 CLIENT forged steer packet for BlockPos{x=-15, y=-60, z=16}
+13:42:21.479 [P3S-MAIN] server handles CannonScopeSteerPacket #5 at game time 1527
+13:42:21.762 [P3S] CHECK PASS M1 C1 F + G both held, player at B: F fire / steer dropped 2 of 2 (F yaw / pitch 270.00 / 0.00 -> 270.00 / 0.00); G fire / steer dropped 0, G steer noted (GPS BlockPos{x=-15, y=-60, z=16}); guard F false G true
+13:42:21.762 [P3S] M1 CMD exitLone
+13:42:21.798 [P3S] M1 CLIENT lone view open true -> CannonScopeClientController.exit()
+13:42:21.812 [P3S-MAIN] server handles ExitCannonScopePacket #1 at game time 1534
+13:42:22.360 [P3S] M1 C1 done: occupant F null, G null
+13:42:22.856 [P3S] M1 driver seated: true, gunner seated: true
+13:42:23.148 [P3S] M1 player seated in the commander seat: true
+13:42:23.148 [P3S] M1 CMD wait 10
+13:42:23.148 [P3S] M1 CMD shift
+13:42:23.156 [CREW] gun ship 3: optics T0 scope us_m1_gps x3.0-10.0 zero 0 side 1 (gun entity 3, pitch -30..60)
+13:42:23.157 [CREW] gun ship 3: M1 sight - battlesight 200
+13:42:23.157 [CREW] gun ship 3: state 5 (gun true, owner 0, gunner 1, sight -)
+13:42:23.200 [CREW] gun sight optics (ship 3): T0 scope reticle us_m1_gps, x3.0 (x1.0..x10.0), zero 0, side 1, gun entity 3
+13:42:23.745 [P3S] M1 CLIENT Shift tap (sight open before: false)
+13:42:23.901 [CREW] gun sight open (ship 3, T0 scope us_m1_gps)
+13:42:23.953 [CREW] gun ship 3: state 0 (gun true, owner 0, gunner 1, sight Tester)
+13:42:23.953 [CREW] gun ship 3: Tester at the sight (seat role 2)
+13:42:23.953 [CREW] gun ship 3: laying with the M1 sight (sight 18.5 -53.4 17.5, range 200)
+13:42:23.969 [P3S] M1 CLIENT LASE reading: range 200 status 0 (0 OK / 1 INVALID / 2 FAR) multi false lead false fresh false stored 200, last-return mode false
+13:42:24.004 [P3S] M1 wait sight done after 16 t
+13:42:25.474 [P3S] M1 optics CrewGunOptics[present=true, reticle=us_m1_gps, magMax=10.0, magDefault=3.0, rangeZero=0, poceId=3, side=1, pitchMin=-30.0, pitchMax=60.0, charge=4.0, gravity=-0.05, drag=0.01, quadratic=false, kind=3, camSide=1, camFwd=0]
+13:42:25.475 [P3S] CHECK PASS M1 4.2#1b crew entry: optics kind 3 (3 = M1 thermal), reticle us_m1_gps (us_m1_gps), m1 true - the II block wins over the T0 scope hung on the same mount and over the rcws block R (lower coordinate)
+13:42:25.475 [P3S] CHECK PASS M1 4.2#1b client: M1 HUD open (CrewGunView.m1Open true)
+13:42:25.475 [P3S] CHECK PASS M1 crew holds F (CrewGun.crewHolds true, state 0)
+13:42:25.475 [P3S] M1 CMD look hull
+13:42:25.475 [P3S] M1 CMD wait 10
+13:42:25.475 [P3S] M1 CMD shot m1-day.png
+13:42:25.494 [P3S] M1 CLIENT looking along the hull: (0.9999999997161295, -3.5696216503610824E-8, -2.38272883361979E-5)
+13:42:26.167 [P3S] M1 CLIENT screenshot m1-day.png: Saved screenshot as m1-day.png
+13:42:26.454 [P3S] CHECK PASS M1 4.2#2d (take, then lone entry): enterAt refused - occupant null, crew holds true, owner 0, state 0
+13:42:27.952 [P3S] M1 wait guardquiet done after 0 t
+13:42:27.952 [P3S] M1 CMD pkt fire -28669950 -56 12290048
+13:42:27.952 [P3S] M1 CMD pkt steer -28669950 -56 12290048
+13:42:27.952 [P3S] M1 CMD pkt zero -28669950 -56 12290048
+13:42:27.952 [P3S] M1 CMD pkt lase -28669950 -56 12290048
+13:42:27.952 [P3S] M1 forged fire / steer / zero / lase (OP_LASE) for mount BlockPos{x=-28669950, y=-56, z=12290048}: crew holds the gun (the seated player is not the scope's occupant)
+13:42:27.954 [P3S] M1 CLIENT forged fire packet for BlockPos{x=-28669950, y=-56, z=12290048}
+13:42:27.955 [P3S-MAIN] server handles CannonScopeFirePacket #26 at game time 1657
+13:42:27.955 [ScopeGuard] drop fire why 1 player Tester mount -28669950, -56, 12290048 dist ?
+13:42:28.007 [P3S] M1 CLIENT forged steer packet for BlockPos{x=-28669950, y=-56, z=12290048}
+13:42:28.008 [P3S-MAIN] server handles CannonScopeSteerPacket #6 at game time 1658
+13:42:28.071 [P3S] M1 CLIENT forged zero packet for BlockPos{x=-28669950, y=-56, z=12290048}
+13:42:28.071 [P3S-MAIN] server handles CannonScopeRangeZeroPacket #3 at game time 1659
+13:42:28.075 [P3S] M1 CLIENT forged lase packet for BlockPos{x=-28669950, y=-56, z=12290048}
+13:42:28.077 [P3S-MAIN] server handles ModernCannonScopeActionPacket #3 at game time 1659
+13:42:28.551 [P3S] CHECK PASS M1 4.2#2b crew holds F, the seated player not the occupant: [ScopeGuard] drops 4 (want 4: fire / steer / zero / lase), T0 zero 250 -> 250, lone lase replies 0, mount yaw / pitch 270.00 / 0.00 -> 270.00 / 0.00
+13:42:28.748 [P3S] M1 CMD shift
+13:42:28.775 [P3S] M1 CLIENT Shift tap (sight open before: true)
+13:42:28.929 [CREW] gun sight closed
+13:42:28.950 [CREW] gun ship 3: state 5 (gun true, owner 0, gunner 1, sight -)
+13:42:28.999 [P3S] M1 wait nosight done after 4 t
+13:42:29.447 [P3S] M1 2d order 1: sight closed, crew holds false; lone occupancy (tryOccupy + anchor, enterAt's own two steps, no client view) true
+13:42:29.447 [P3S] M1 CMD shift
+13:42:29.447 [CREW] gun ship 3: state 3 (gun true, owner 2, gunner 1, sight -)
+13:42:29.481 [P3S] M1 CLIENT Shift tap (sight open before: false)
+13:42:30.951 [P3S] CHECK PASS M1 4.2#2d (lone first, then the crew view): owner 2 (HAND 2), state 3 (HAND_OWNED 3), crew holds false, takes +0, occupant 00000000-0000-0000-0000-000000000001
+13:42:30.951 [P3S] M1 2d order 1: lone released; Shift tap to reopen the crew sight (it stayed closed: state HAND_OWNED refuses the view)
+13:42:30.951 [P3S] M1 CMD wait 10
+13:42:30.951 [P3S] M1 CMD shift
+13:42:30.952 [CREW] gun ship 3: state 5 (gun true, owner 0, gunner 1, sight -)
+13:42:31.542 [P3S] M1 CLIENT Shift tap (sight open before: false)
+13:42:31.672 [CREW] gun sight open (ship 3, T0 scope us_m1_gps)
+13:42:31.698 [CREW] gun ship 3: state 0 (gun true, owner 0, gunner 1, sight Tester)
+13:42:31.698 [CREW] gun ship 3: Tester at the sight (seat role 2)
+13:42:31.698 [CREW] gun ship 3: laying with the M1 sight (sight 18.5 -53.4 17.5, range 200)
+13:42:31.721 [P3S] M1 CLIENT LASE reading: range 200 status 0 (0 OK / 1 INVALID / 2 FAR) multi false lead false fresh false stored 200, last-return mode false
+13:42:31.749 [P3S] M1 wait sight done after 15 t
+13:42:32.907 [P3S] CHECK PASS M1 lone released -> the crew holds F again (true, state 0)
+13:42:34.900 [P3S] M1 wall placed at 10 (3x3, chunk 1,1 forced true): centre (28.50, -53.38, 17.50)
+13:42:35.198 [P3S] M1 RANGE wall 10: true distance from the sight point 9.50 (sight (18.50, -53.38, 17.50) dir (1.0000, 0.0000, -0.0000))
+13:42:35.301 [P3S] M1 RANGE wall 10: real E press
+13:42:35.301 [P3S] M1 CMD key E
+13:42:35.306 [P3S] M1 CLIENT real key E down (seq 1)
+13:42:35.408 [P3S] M1 CLIENT real key E up (seq 2)
+13:42:35.415 [CREW] gun ship 3: M1 lase INVALID range 10 (1 return(s), max 500) -> stored 200, lead 0.00 m/s over 20 samples (Tester)
+13:42:35.458 [CREW] M1 lase ship 3: 10 status 1
+13:42:35.458 [P3S] M1 CLIENT LASE reading: range 10 status 1 (0 OK / 1 INVALID / 2 FAR) multi false lead false fresh true stored 200, last-return mode false
+13:42:35.996 [P3S] M1 RANGE wall 10: real E press
+13:42:35.996 [P3S] M1 CMD key E
+13:42:36.027 [P3S] M1 CLIENT real key E down (seq 3)
+13:42:36.148 [P3S] M1 CLIENT real key E up (seq 4)
+13:42:36.150 [CREW] gun ship 3: M1 lase INVALID range 10 (1 return(s), max 500) -> stored 200, lead 0.00 m/s over 20 samples (Tester)
+13:42:36.191 [CREW] M1 lase ship 3: 10 status 1
+13:42:36.191 [P3S] M1 CLIENT LASE reading: range 10 status 1 (0 OK / 1 INVALID / 2 FAR) multi false lead false fresh true stored 200, last-return mode false
+13:42:36.697 [P3S] M1 RANGE wall 10: real E press
+13:42:36.697 [P3S] M1 CMD key E
+13:42:36.711 [P3S] M1 CLIENT real key E down (seq 5)
+13:42:36.801 [CREW] gun ship 3: M1 lase INVALID range 10 (1 return(s), max 500) -> stored 200, lead 0.00 m/s over 20 samples (Tester)
+13:42:36.815 [CREW] M1 lase ship 3: 10 status 1
+13:42:36.816 [P3S] M1 CLIENT LASE reading: range 10 status 1 (0 OK / 1 INVALID / 2 FAR) multi false lead false fresh true stored 200, last-return mode false
+13:42:36.817 [P3S] M1 CLIENT real key E up (seq 6)
+13:42:38.197 [P3S] M1 wall removed at 10 (3x3, chunk 1,1 forced false): centre (28.50, -53.38, 17.50)
+13:42:38.401 [P3S] M1 wall placed at 150 (7x7, chunk 10,1 forced true): centre (168.50, -53.38, 17.50)
+13:42:38.704 [P3S] M1 RANGE wall 150: true distance from the sight point 149.50 (sight (18.50, -53.38, 17.50) dir (1.0000, 0.0000, -0.0000))
+13:42:38.798 [P3S] M1 RANGE wall 150: real E press
+13:42:38.798 [P3S] M1 CMD key E
+13:42:38.826 [P3S] M1 CLIENT real key E down (seq 7)
+13:42:38.896 [CREW] gun ship 3: M1 lase OK range 150 (1 return(s), max 500) -> stored 150, lead 0.00 m/s over 20 samples (Tester)
+13:42:38.920 [CREW] M1 lase ship 3: 150 status 0
+13:42:38.921 [P3S] M1 CLIENT LASE reading: range 150 status 0 (0 OK / 1 INVALID / 2 FAR) multi false lead false fresh true stored 150, last-return mode false
+13:42:38.921 [P3S] M1 CLIENT real key E up (seq 8)
+13:42:39.502 [P3S] M1 RANGE wall 150: real E press
+13:42:39.502 [P3S] M1 CMD key E
+13:42:39.553 [P3S] M1 CLIENT real key E down (seq 9)
+13:42:39.640 [P3S] M1 CLIENT real key E up (seq 10)
+13:42:39.646 [CREW] gun ship 3: M1 lase OK range 150 (1 return(s), max 500) -> stored 150, lead 0.00 m/s over 20 samples (Tester)
+13:42:39.683 [CREW] M1 lase ship 3: 150 status 0
+13:42:39.683 [P3S] M1 CLIENT LASE reading: range 150 status 0 (0 OK / 1 INVALID / 2 FAR) multi false lead false fresh true stored 150, last-return mode false
+13:42:40.198 [P3S] M1 RANGE wall 150: real E press
+13:42:40.198 [P3S] M1 CMD key E
+13:42:40.242 [P3S] M1 CLIENT real key E down (seq 11)
+13:42:40.299 [CREW] gun ship 3: M1 lase OK range 150 (1 return(s), max 500) -> stored 150, lead 0.00 m/s over 20 samples (Tester)
+13:42:40.339 [CREW] M1 lase ship 3: 150 status 0
+13:42:40.339 [P3S] M1 CLIENT LASE reading: range 150 status 0 (0 OK / 1 INVALID / 2 FAR) multi false lead false fresh true stored 150, last-return mode false
+13:42:40.340 [P3S] M1 CLIENT real key E up (seq 12)
+13:42:41.699 [P3S] M1 wall removed at 150 (7x7, chunk 10,1 forced false): centre (168.50, -53.38, 17.50)
+13:42:41.993 [P3S] M1 wall placed at 300 (7x7, chunk 19,1 forced true): centre (318.50, -53.38, 17.49)
+13:42:42.202 [P3S] M1 RANGE wall 300: true distance from the sight point 299.50 (sight (18.50, -53.38, 17.50) dir (1.0000, 0.0000, -0.0000))
+13:42:42.300 [P3S] M1 RANGE wall 300: real E press
+13:42:42.301 [P3S] M1 CMD key E
+13:42:42.350 [P3S] M1 CLIENT real key E down (seq 13)
+13:42:42.453 [CREW] gun ship 3: M1 lase OK range 300 (1 return(s), max 500) -> stored 300, lead 0.00 m/s over 20 samples (Tester)
+13:42:42.459 [CREW] M1 lase ship 3: 300 status 0
+13:42:42.459 [P3S] M1 CLIENT LASE reading: range 300 status 0 (0 OK / 1 INVALID / 2 FAR) multi false lead false fresh true stored 300, last-return mode false
+13:42:42.459 [P3S] M1 CLIENT real key E up (seq 14)
+13:42:43.002 [P3S] M1 RANGE wall 300: real E press
+13:42:43.002 [P3S] M1 CMD key E
+13:42:43.036 [P3S] M1 CLIENT real key E down (seq 15)
+13:42:43.096 [CREW] gun ship 3: M1 lase OK range 300 (1 return(s), max 500) -> stored 300, lead 0.00 m/s over 20 samples (Tester)
+13:42:43.121 [CREW] M1 lase ship 3: 300 status 0
+13:42:43.121 [P3S] M1 CLIENT LASE reading: range 300 status 0 (0 OK / 1 INVALID / 2 FAR) multi false lead false fresh true stored 300, last-return mode false
+13:42:43.122 [P3S] M1 CLIENT real key E up (seq 16)
+13:42:43.707 [P3S] M1 RANGE wall 300: real E press
+13:42:43.707 [P3S] M1 CMD key E
+13:42:43.707 [P3S] M1 CMD shots3
+13:42:43.730 [P3S] M1 CLIENT real key E down (seq 17)
+13:42:43.797 [CREW] gun ship 3: M1 lase OK range 300 (1 return(s), max 500) -> stored 300, lead 0.00 m/s over 20 samples (Tester)
+13:42:43.835 [CREW] M1 lase ship 3: 300 status 0
+13:42:43.835 [P3S] M1 CLIENT LASE reading: range 300 status 0 (0 OK / 1 INVALID / 2 FAR) multi false lead false fresh true stored 300, last-return mode false
+13:42:43.836 [P3S] M1 CLIENT real key E up (seq 18)
+13:42:43.836 [P3S] M1 CLIENT three screenshots at +2 / +8 / +16 ticks after this lase
+13:42:44.028 [P3S] M1 CLIENT screenshot m1-steady-1.png: Saved screenshot as m1-steady-1.png
+13:42:44.320 [P3S] M1 CLIENT screenshot m1-steady-2.png: Saved screenshot as m1-steady-2.png
+13:42:44.706 [P3S] M1 CLIENT screenshot m1-steady-3.png: Saved screenshot as m1-steady-3.png
+13:42:45.202 [P3S] M1 wall removed at 300 (7x7, chunk 19,1 forced false): centre (318.50, -53.38, 17.49)
+13:42:45.605 [P3S] M1 wall placed at 1200 (7x7, chunk 76,1 forced true): centre (1218.50, -53.38, 17.47)
+13:42:46.108 [P3S] M1 RANGE wall 1200: true distance from the sight point 1199.50 (sight (18.50, -53.38, 17.50) dir (1.0000, 0.0000, -0.0000))
+13:42:46.118 [CREW] gun: 1 sight packets dropped (more than 3 a tick from one player)
+13:42:46.141 [P3S] M1 RANGE wall 1200: real E press
+13:42:46.141 [P3S] M1 CMD key E
+13:42:46.167 [P3S] M1 CLIENT real key E down (seq 19)
+13:42:46.246 [P3S] M1 CLIENT real key E up (seq 20)
+13:42:46.609 [CREW] gun ship 3: M1 lase FAR range 1200 (1 return(s), max 500) -> stored 300, lead 0.00 m/s over 20 samples (Tester)
+13:42:46.644 [CREW] M1 lase ship 3: 1200 status 2
+13:42:46.644 [P3S] M1 CLIENT LASE reading: range 1200 status 2 (0 OK / 1 INVALID / 2 FAR) multi false lead false fresh true stored 300, last-return mode false
+13:42:46.654 [P3S] M1 RANGE wall 1200: real E press
+13:42:46.654 [P3S] M1 CMD key E
+13:42:46.720 [P3S] M1 CLIENT real key E down (seq 21)
+13:42:46.815 [P3S] M1 CLIENT real key E up (seq 22)
+13:42:47.064 [CREW] gun ship 3: M1 lase FAR range 1200 (1 return(s), max 500) -> stored 300, lead 0.00 m/s over 20 samples (Tester)
+13:42:47.079 [CREW] M1 lase ship 3: 1200 status 2
+13:42:47.079 [P3S] M1 CLIENT LASE reading: range 1200 status 2 (0 OK / 1 INVALID / 2 FAR) multi false lead false fresh true stored 300, last-return mode false
+13:42:47.242 [P3S] M1 RANGE wall 1200: real E press
+13:42:47.242 [P3S] M1 CMD key E
+13:42:47.311 [P3S] M1 CLIENT real key E down (seq 23)
+13:42:47.326 [P3S] M1 CLIENT real key E up (seq 24)
+13:42:48.001 [P3S] M1 RANGE (a): after the FAR reading - real X held + wheel down one notch
+13:42:48.001 [P3S] M1 CMD keydown X
+13:42:48.001 [P3S] M1 CMD wait 2
+13:42:48.001 [P3S] M1 CMD scroll -1
+13:42:48.001 [P3S] M1 CMD wait 2
+13:42:48.001 [P3S] M1 CMD keyup X
+13:42:48.032 [P3S] M1 CLIENT real key X down (seq 25)
+13:42:48.225 [CREW] gun ship 3: M1 range by hand 300 -> 250 (Tester, asked 250)
+13:42:48.226 [P3S] M1 CLIENT wheel -1.0 (real MouseScrollingEvent)
+13:42:48.275 [P3S] M1 CLIENT LASE reading: range 250 status 0 (0 OK / 1 INVALID / 2 FAR) multi false lead false fresh false stored 250, last-return mode false
+13:42:48.444 [P3S] M1 CLIENT real key X up (seq 26)
+13:42:48.705 [P3S] M1 wall removed at 1200 (7x7, chunk 76,1 forced false): centre (1218.50, -53.38, 17.47)
+13:42:49.411 [P3S] M1 wall placed at 300 (7x7, chunk 19,1 forced true): centre (318.50, -53.38, 17.49)
+13:42:49.412 [P3S] M1 fence row (9 oak fences) at 150, block y -55 (collision top -53.50), line height there -53.380
+13:42:49.811 [P3S] M1 MULTI: look -90.0014 / 0.2483 at (168.50, -54.030, 17.50) from the sight (18.499, -53.380, 17.502)
+13:42:50.196 [P3S] M1 MULTI: look -90.0014 / 0.2483 at (168.50, -54.030, 17.50) from the sight (18.499, -53.380, 17.502)
+13:42:51.859 [P3S] M1 MULTI true distances: line 149.88, the spot's upper ray (+0.5 mrad) 299.50, straight at the fence top -0.03 149.88; dir (0.99999, -0.004333, -0.00002), line height at 150 -54.030; fence BlockPos{x=168, y=-55, z=17} = Block{minecraft:oa...
+13:42:51.859 [P3S] M1 CMD key E
+13:42:51.874 [P3S] M1 CLIENT real key E down (seq 27)
+13:42:52.031 [P3S] M1 CLIENT real key E up (seq 28)
+13:42:52.223 [CREW] gun ship 3: M1 lase OK range 150 (2 return(s), max 500) -> stored 150, lead 0.00 m/s over 20 samples (Tester)
+13:42:52.239 [CREW] M1 lase ship 3: 150 status 0 multi
+13:42:52.239 [P3S] M1 CLIENT LASE reading: range 150 status 0 (0 OK / 1 INVALID / 2 FAR) multi true lead false fresh true stored 150, last-return mode false
+13:42:52.746 [P3S] M1 CMD lastret true
+13:42:52.746 [P3S] M1 CMD key E
+13:42:52.759 [P3S] M1 CLIENT CrewGunView.lastReturn := true (the last-return key has no default binding)
+13:42:52.832 [P3S] M1 CLIENT real key E down (seq 29)
+13:42:52.947 [P3S] M1 CLIENT real key E up (seq 30)
+13:42:53.942 [CREW] gun ship 3: M1 lase OK range 300 (2 return(s), last return, max 500) -> stored 300, lead 0.00 m/s over 20 samples (Tester)
+13:42:54.029 [CREW] M1 lase ship 3: 300 status 0 multi
+13:42:54.029 [P3S] M1 CLIENT LASE reading: range 300 status 0 (0 OK / 1 INVALID / 2 FAR) multi true lead false fresh true stored 300, last-return mode true
+13:42:54.539 [P3S] M1 CMD lastret false
+13:42:54.539 [P3S] M1 CMD look hull
+13:42:54.544 [P3S] M1 CLIENT CrewGunView.lastReturn := false (the last-return key has no default binding)
+13:42:54.630 [P3S] M1 CLIENT looking along the hull: (0.9999999997891835, -3.569621700707779E-8, -2.053367329503976E-5)
+13:42:54.643 [P3S] M1 fence row removed
+13:42:54.644 [P3S] M1 wall removed at 300 (7x7, chunk 19,1 forced false): centre (318.50, -54.68, 17.49)
+13:42:55.142 [P3S] M1 LEAD: target wall 3 x 5 at 150 moving along (2.0506340392240456E-5, 0.0, 0.9999999997897451) at 8 m/s (0.4 / tick)
+13:42:55.143 [P3S] M1 LEAD target centre (168.50, -53.38, 11.50) k 1, look -92.292 / -0.000
+13:42:55.601 [P3S] M1 LEAD target centre (168.50, -53.38, 15.50) k 11, look -90.765 / 0.000
+13:42:56.102 [P3S] M1 LEAD target centre (168.50, -53.38, 19.50) k 21, look -89.237 / 0.000
+13:42:56.598 [P3S] M1 LEAD target centre (168.50, -53.38, 23.50) k 31, look -87.711 / 0.000
+13:42:56.697 [P3S] M1 LEAD: real E press while tracking
+13:42:56.697 [P3S] M1 CMD key E
+13:42:56.720 [P3S] M1 CLIENT real key E down (seq 31)
+13:42:56.837 [P3S] M1 CLIENT real key E up (seq 32)
+13:42:56.849 [CREW] gun ship 3: M1 lase OK range 150 (1 return(s), max 500) -> stored 150, lead 7.99 m/s over 20 samples (Tester)
+13:42:56.876 [CREW] M1 lase ship 3: 150 status 0 lead
+13:42:56.876 [P3S] M1 CLIENT LASE reading: range 150 status 0 (0 OK / 1 INVALID / 2 FAR) multi false lead true fresh true stored 150, last-return mode false
+13:42:57.102 [P3S] M1 LEAD target centre (168.50, -53.38, 27.50) k 41, look -86.187 / 0.000
+13:42:57.306 [P3S] M1 LEAD: BenchGunBackend last aim (168.1, -53.4, 28.3), velMps (-0.404, -0.000, 7.981) |v| 7.991, along the target's motion 7.981 (truth 8.000)
+13:42:57.306 [P3S] CHECK PASS M1 lead (info, card 4.2#5 not on the bench): velMps along the target's motion 7.98 vs 8.00 (within 1.0)
+13:42:57.308 [P3S] M1 CMD look hull
+13:42:57.308 [P3S] M1 CMD wait 6
+13:42:57.355 [P3S] M1 CLIENT looking along the hull: (0.9999999997944518, -3.569621851424044E-8, -2.0275488393411984E-5)
+13:42:58.109 [P3S] M1 THERMAL: a cow (no AI) on a pillar 25 ahead at (43.5, -55, 17.5), id 46
+13:42:58.109 [P3S] M1 CMD closescreen
+13:42:58.109 [P3S] M1 CMD wait 2
+13:42:58.109 [P3S] M1 CMD screen before-E
+13:42:58.110 [P3S] M1 CMD key E
+13:42:58.110 [P3S] M1 CMD wait 4
+13:42:58.110 [P3S] M1 CMD screen after-E-in-sight
+13:42:58.143 [P3S] M1 CLIENT closing screen null
+13:42:58.325 [P3S] M1 CLIENT screen [before-E]: mc.screen = null, M1 open true, thermal false, black hot false
+13:42:58.369 [P3S] M1 CLIENT real key E down (seq 33)
+13:42:58.466 [P3S] M1 CLIENT real key E up (seq 34)
+13:42:58.762 [P3S] M1 CLIENT screen [after-E-in-sight]: mc.screen = null, M1 open true, thermal false, black hot false
+13:42:59.643 [CREW] gun ship 3: M1 lase INVALID range 0 (0 return(s), max 500) -> stored 150, lead 7.99 m/s over 20 samples (Tester)
+13:42:59.644 [CREW] gun: 62 sight packets dropped (more than 3 a tick from one player)
+13:42:59.705 [CREW] M1 lase ship 3: 0 status 1 lead
+13:42:59.705 [P3S] M1 CLIENT LASE reading: range 0 status 1 (0 OK / 1 INVALID / 2 FAR) multi false lead true fresh true stored 150, last-return mode false
+13:43:00.030 [P3S] CHECK PASS M1 4.2#2c E in the M1 sight: a lase went out (client readings 17 -> 18), screen null (null)
+13:43:00.031 [P3S] M1 CMD key T
+13:43:00.031 [P3S] M1 CMD wait 4
+13:43:00.031 [P3S] M1 CMD screen after-T-in-sight
+13:43:00.099 [P3S] M1 CLIENT real key T down (seq 35)
+13:43:00.102 [P3S] CHECK PASS M1 4.2#2c T in the M1 sight: no chat (screen null), thermal on (see CLIENT m1Thermal)
+13:43:00.174 [CREW] M1 thermal on
+13:43:00.176 [P3S] M1 CLIENT real key T up (seq 36)
+13:43:00.460 [P3S] M1 CLIENT screen [after-T-in-sight]: mc.screen = null, M1 open true, thermal true, black hot false
+13:43:03.097 [P3S] M1 CMD roi
+13:43:03.097 [P3S] M1 CMD shot m1-thermal-white.png
+13:43:03.097 [P3S] M1 CMD wait 6
+13:43:03.097 [P3S] M1 CMD roi
+13:43:03.097 [P3S] M1 CMD shot m1-thermal-white-2.png
+13:43:03.097 [P3S] M1 CMD wait 6
+13:43:03.097 [P3S] M1 CMD keydown Control_L
+13:43:03.097 [P3S] M1 CMD wait 2
+13:43:03.097 [P3S] M1 CMD key T
+13:43:03.097 [P3S] M1 CMD wait 2
+13:43:03.097 [P3S] M1 CMD keyup Control_L
+13:43:03.097 [P3S] M1 CMD wait 8
+13:43:03.097 [P3S] M1 CMD roi
+13:43:03.097 [P3S] M1 CMD shot m1-thermal-black.png
+13:43:03.097 [P3S] M1 CMD wait 6
+13:43:03.097 [P3S] M1 CMD roi
+13:43:03.098 [P3S] M1 CMD shot m1-thermal-black-2.png
+13:43:03.098 [P3S] M1 CMD wait 4
+13:43:03.098 [P3S] M1 CMD keydown Control_L
+13:43:03.098 [P3S] M1 CMD wait 2
+13:43:03.098 [P3S] M1 CMD key T
+13:43:03.098 [P3S] M1 CMD wait 2
+13:43:03.098 [P3S] M1 CMD keyup Control_L
+13:43:03.098 [P3S] M1 CMD wait 4
+13:43:03.098 [P3S] M1 CMD key T
+13:43:03.098 [P3S] M1 CMD wait 4
+13:43:03.098 [P3S] M1 CMD key Escape
+13:43:03.098 [P3S] M1 CMD wait 4
+13:43:03.098 [P3S] M1 CMD screen after-Esc-in-sight
+13:43:03.098 [P3S] M1 CMD closescreen
+13:43:03.098 [P3S] M1 CMD wait 4
+13:43:03.126 [P3S] M1 CLIENT ROI cow 46: 608 375 672 475 (framebuffer 1280x720), thermal true black hot false; event projection fovY 23.33, RenderSystem projection fovY 23.33 (box 608 375 672 475), CrewGunView.fovDeg 23.33, zoom 3.00
+13:43:03.316 [P3S] M1 CLIENT screenshot m1-thermal-white.png: Saved screenshot as m1-thermal-white.png
+13:43:03.542 [P3S] M1 CLIENT ROI cow 46: 608 375 672 475 (framebuffer 1280x720), thermal true black hot false; event projection fovY 23.33, RenderSystem projection fovY 23.33 (box 608 375 672 475), CrewGunView.fovDeg 23.33, zoom 3.00
+13:43:03.700 [P3S] M1 CLIENT screenshot m1-thermal-white-2.png: Saved screenshot as m1-thermal-white-2.png
+13:43:04.036 [P3S] M1 CLIENT real key Control_L down (seq 37)
+13:43:04.221 [P3S] M1 CLIENT real key T down (seq 38)
+13:43:04.309 [P3S] M1 CLIENT real key T up (seq 39)
+13:43:04.446 [P3S] M1 CLIENT real key Control_L up (seq 40)
+13:43:04.975 [P3S] M1 CLIENT ROI cow 46: 608 375 672 475 (framebuffer 1280x720), thermal true black hot true; event projection fovY 23.33, RenderSystem projection fovY 23.33 (box 608 375 672 475), CrewGunView.fovDeg 23.33, zoom 3.00
+13:43:05.127 [P3S] M1 CLIENT screenshot m1-thermal-black.png: Saved screenshot as m1-thermal-black.png
+13:43:05.397 [P3S] M1 CLIENT ROI cow 46: 608 375 672 475 (framebuffer 1280x720), thermal true black hot true; event projection fovY 23.33, RenderSystem projection fovY 23.33 (box 608 375 672 475), CrewGunView.fovDeg 23.33, zoom 3.00
+13:43:05.562 [P3S] M1 CLIENT screenshot m1-thermal-black-2.png: Saved screenshot as m1-thermal-black-2.png
+13:43:05.731 [P3S] M1 CLIENT real key Control_L down (seq 41)
+13:43:05.923 [P3S] M1 CLIENT real key T down (seq 42)
+13:43:06.099 [P3S] M1 CLIENT real key T up (seq 43)
+13:43:06.183 [P3S] M1 CLIENT real key Control_L up (seq 44)
+13:43:06.523 [P3S] M1 CLIENT real key T down (seq 45)
+13:43:06.608 [P3S] M1 CLIENT real key T up (seq 46)
+13:43:06.610 [CREW] M1 thermal off
+13:43:06.828 [P3S] M1 CLIENT real key Escape down (seq 47)
+13:43:06.958 [P3S] M1 CLIENT real key Escape up (seq 48)
+13:43:07.170 [P3S] M1 CLIENT screen [after-Esc-in-sight]: mc.screen = net.minecraft.client.gui.screens.PauseScreen, M1 open true, thermal false, black hot false
+13:43:07.212 [P3S] M1 CLIENT closing screen PauseScreen
+13:43:07.551 [P3S] M1 wait idle done after 80 t
+13:43:08.000 [P3S] M1 CMD frames m1day
+13:43:08.044 [P3S] M1 CLIENT frame timing 'm1day': 200 warm-up frames, then 600 (sight open true, M1 true)
+13:43:46.951 [P3S] M1 CLIENT FRAMES m1day: 600 frames after 200 warm-up: mean 48.16 ms, p95 59.61 ms, min 33.88 ms, max 78.09 ms (sight open true, M1 true)
+13:43:47.002 [P3S] M1 wait frames done after 779 t
+13:43:47.004 [P3S] M1 P3 view / 4.2#1: the II block S2 broken (setBlock air), the T0 scope taken off (1 cannon_scope) - ticks until the crew sight leaves M1 follow
+13:43:47.753 [CREW] gun ship 3: optics no scope (gun entity 3, pitch -30..60)
+13:43:47.779 [CREW] gun sight optics (ship 3): no scope (P3 sight)
+13:43:47.847 [P3S] M1 wait p3view done after 15 t
+13:43:47.847 [P3S] M1 P3 view reached (optics CrewGunOptics[present=false, reticle=, magMax=1.0, magDefault=1.0, rangeZero=0, poceId=3, side=1, pitchMin=-30.0, pitchMax=60.0, charge=4.0, gravity=-0.05, drag=0.01, quadratic=false, kind=0, camSide=0, camFwd=0])
+13:43:47.848 [P3S] CHECK PASS M1 4.2#1 II block broken -> the client's crew sight left M1 (P3 view, no scope) after 16 ticks (<= 20)
+13:43:47.848 [P3S] M1 CMD wait 20
+13:43:47.848 [P3S] M1 CMD shot p3-generic-sight.png
+13:43:47.848 [P3S] M1 CMD frames p3
+13:43:48.927 [P3S] M1 CLIENT frame timing 'p3': 200 warm-up frames, then 600 (sight open true, M1 false)
+13:43:48.944 [P3S] M1 CLIENT screenshot p3-generic-sight.png: Saved screenshot as p3-generic-sight.png
+13:44:21.820 [P3S] M1 CLIENT FRAMES p3: 600 frames after 200 warm-up: mean 41.50 ms, p95 51.62 ms, min 28.80 ms, max 74.72 ms (sight open true, M1 false)
+13:44:21.849 [P3S] M1 wait frames done after 680 t
+13:44:21.850 [P3S] M1 placed cannonscope_2 at BlockPos{x=-28669950, y=-56, z=12290047} bound to BlockPos{x=-28669950, y=-56, z=12290048} rcws false
+13:44:21.850 [P3S] M1 S2 placed again and bound to F
+13:44:22.746 [CREW] gun ship 3: optics T0 scope us_m1_gps x3.0-10.0 zero 0 side 1 (gun entity 3, pitch -30..60)
+13:44:22.746 [CREW] gun ship 3: M1 sight - battlesight 200
+13:44:22.783 [CREW] gun sight optics (ship 3): T0 scope reticle us_m1_gps, x3.0 (x1.0..x10.0), zero 0, side 1, gun entity 3
+13:44:22.881 [P3S] M1 wait m1view done after 19 t
+13:44:22.881 [P3S] M1 CMD key T
+13:44:22.881 [P3S] M1 CMD wait 6
+13:44:22.881 [P3S] M1 CMD state before-leave
+13:44:22.918 [P3S] M1 CLIENT real key T down (seq 49)
+13:44:22.972 [CREW] M1 thermal on
+13:44:23.061 [P3S] M1 CLIENT real key T up (seq 50)
+13:44:23.359 [P3S] M1 CLIENT state [before-leave]: sight open true, M1 open true, m1Thermal true, black hot false, LaserPodFlirEffects.isFlirActive true, optics kind 3, riding crew seat true
+13:44:23.664 [P3S] M1 leave command; riding null
+13:44:23.664 [P3S] M1 CMD wait 4
+13:44:23.664 [P3S] M1 CMD state after-leave
+13:44:23.728 [CREW] gun sight closed
+13:44:23.929 [P3S] M1 CLIENT state [after-leave]: sight open false, M1 open false, m1Thermal false, black hot false, LaserPodFlirEffects.isFlirActive false, optics null, riding crew seat false
+13:44:23.947 [P3S] M1 CMD closescreen
+13:44:23.947 [P3S] M1 CMD wait 4
+13:44:23.947 [P3S] M1 CMD screen before-E-off-sight
+13:44:23.989 [P3S] M1 CLIENT closing screen null
+13:44:24.146 [P3S] CHECK PASS M1 4.2#12 /radar_crew leave: off the seat true, crew state -1, crew holds false (client lines: CLIENT state after-leave)
+13:44:24.146 [P3S] M1 CMD key E
+13:44:24.146 [P3S] M1 CMD wait 4
+13:44:24.146 [P3S] M1 CMD screen after-E-off-sight
+13:44:24.146 [P3S] M1 CMD closescreen
+13:44:24.146 [P3S] M1 CMD wait 4
+13:44:24.146 [P3S] M1 CMD key T
+13:44:24.146 [P3S] M1 CMD wait 4
+13:44:24.146 [P3S] M1 CMD screen after-T-off-sight
+13:44:24.146 [P3S] M1 CMD closescreen
+13:44:24.300 [P3S] M1 CLIENT screen [before-E-off-sight]: mc.screen = null, M1 open false, thermal false, black hot false
+13:44:24.302 [P3S] M1 CLIENT real key E down (seq 51)
+13:44:24.678 [P3S] M1 CLIENT real key E up (seq 52)
+13:44:24.691 [P3S] M1 CLIENT screen [after-E-off-sight]: mc.screen = net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen, M1 open false, thermal false, black hot false
+13:44:24.750 [P3S] M1 CLIENT closing screen CreativeModeInventoryScreen
+13:44:25.010 [P3S] M1 CLIENT real key T down (seq 53)
+13:44:25.109 [P3S] M1 CLIENT real key T up (seq 54)
+13:44:25.360 [P3S] M1 CLIENT screen [after-T-off-sight]: mc.screen = net.minecraft.client.gui.screens.ChatScreen, M1 open false, thermal false, black hot false
+13:44:25.418 [P3S] M1 CLIENT closing screen ChatScreen
+13:44:25.501 [P3S] M1 wait idle done after 26 t
+13:44:25.501 [P3S] RESULT mode m1: PASS [PASS the CBC mount assembled in the shipyard (gun entity 3), PASS hang the T0 scope on the mount (use-on): attached true, side -1, reticle su_tsh, PASS flip the scope with a wrench: side -1 -> 1, PASS take the scope ...
