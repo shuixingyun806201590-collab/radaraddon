@@ -189,7 +189,15 @@ public final class ParaBoarding {
             for (int[] q : stf) m = Math.min(m, Math.abs(l[0] - q[0]) + Math.abs(l[1] - q[1]) + Math.abs(l[2] - q[2]));
             return m;
         }).reversed());
-        troops.sort(Comparator.comparingDouble(e -> e.position().distanceTo(me)));
+        // nearest the entry first (K7 "the trooper nearest the plane"; user 11-18: sorted by the distance to the player, who
+        // stood behind the stick, the first in the queue was the one farthest from the door and walked through the others)
+        List<Vec3> doors = new ArrayList<>();
+        for (int[] s : st) doors.add(world(best, snap, s[0] + 0.5, s[1], s[2] + 0.5));
+        troops.sort(Comparator.comparingDouble(e -> {
+            double m = Double.POSITIVE_INFINITY;
+            for (Vec3 d : doors) if (d != null) m = Math.min(m, Math.hypot(d.x - e.getX(), d.z - e.getZ()));
+            return Double.isFinite(m) ? m : e.position().distanceTo(me);
+        }));
         int n = 0;
         long id = VsPhysics.shipId(best);
         for (int k = 0; k < troops.size() && k < bestSeats.size(); k++) {
