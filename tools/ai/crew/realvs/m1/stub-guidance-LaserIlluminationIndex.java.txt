@@ -1,0 +1,7 @@
+package com.yourname.radaraddon.guidance;
+/** scope-m1 bench stand-in: laser spots are not consumed on the bench (no guided munitions); the puts are counted. */
+public final class LaserIlluminationIndex {
+    private LaserIlluminationIndex() {}
+    public static volatile int handheldPuts;
+    public static void putHandheld(net.minecraft.server.level.ServerLevel level, java.util.UUID player, LaserIlluminationSnap snap) { handheldPuts++; }
+}

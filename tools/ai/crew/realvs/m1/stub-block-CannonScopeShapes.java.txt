@@ -1,0 +1,26 @@
+package com.yourname.radaraddon.block;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.phys.shapes.VoxelShape;
+
+/** scope-m1 bench stand-in: the real base shapes without the rack visual shift (aam.RackVisualShift is not on the bench). */
+public final class CannonScopeShapes {
+    private CannonScopeShapes() {}
+    public static VoxelShape at(int kind, Direction facing, BlockGetter world, BlockPos pos) {
+        if (kind == 2) return switch (facing) {
+            case NORTH -> Block.box(3.5, 3, 0, 12.5, 15, 5);
+            case WEST -> Block.box(0, 3, 3.5, 5, 15, 12.5);
+            case EAST -> Block.box(11, 3, 3.5, 16, 15, 12.5);
+            default -> Block.box(3.5, 3, 11, 12.5, 15, 16);
+        };
+        return switch (facing) {
+            case NORTH -> Block.box(0, 4.4, 0, 16, 15, 6.1);
+            case WEST -> Block.box(0, 4.4, 0, 6.1, 15, 16);
+            case EAST -> Block.box(9.9, 4.4, 0, 16, 15, 16);
+            default -> Block.box(0, 4.4, 9.9, 16, 15, 16);
+        };
+    }
+}

@@ -4,7 +4,10 @@ import com.yourname.radaraddon.cannon.CannonScopeAim;
 import com.yourname.radaraddon.cannon.CannonScopeAttachments;
 import com.yourname.radaraddon.cannon.CannonScopeOccupancy;
 import com.yourname.radaraddon.cannon.CannonScopeSettings;
+import com.yourname.radaraddon.cannon.ModernScopeEye;
 import com.yourname.radaraddon.cannon.ScopeTaovBridge;
+import com.yourname.radaraddon.block.entity.ModernCannonScopeBlockEntity;
+import com.yourname.radaraddon.crew.CrewScopePick;
 import com.yourname.radaraddon.crew.CrewGunOptics;
 import com.yourname.radaraddon.crew.CrewGunOpticsCache;
 import com.yourname.radaraddon.crew.CrewRules;
@@ -24,7 +27,9 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import rbasamoyai.createbigcannons.cannon_control.contraption.PitchOrientedContraptionEntity;
 
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -42,6 +47,8 @@ public final class CrewScopeRead {
     private final Set<Long> eyeMissLogged = new HashSet<>();
     /** Ships whose breech round could not be read (logged once). */
     private final Set<Long> loadMissLogged = new HashSet<>();
+    /** SCOPE-M1 (3.7 #9a): the mount each ship's cached optics were read for (another mount: read again). */
+    private final Map<Long, BlockPos> readFor = new HashMap<>();
 
     /**
      * The T0 scope hung on the mount at {@code at} (shipyard) - its item's {@code CannonScope{DefaultMag, MaxMag, Reticle,
@@ -52,6 +59,7 @@ public final class CrewScopeRead {
     @Nullable
     public CrewGunOptics optics(ServerLevel level, Object ship, @Nullable BlockPos at) {
         long id = VsPhysics.shipId(ship), now = level.getGameTime();
+        if (at != null && !at.equals(readFor.get(id))) optics.stale(id);       // SCOPE-M1: keyed by ship + mount (3.7 #9a)
         CrewGunOptics o = optics.fresh(id, now);
         if (o != null) return o;
         Level yl = VsPhysics.shipLevel(level, ship);
@@ -81,7 +89,14 @@ public final class CrewScopeRead {
             }
         }
         CannonScopeAttachments.Attachment att = CannonScopeAttachments.peek(yard, at);
-        if (att == null || att.isEmpty()) {
+        ModernCannonScopeBlockEntity modern = modernFor(yard, ship, at);
+        int kind = CrewScopePick.choose(modern == null ? CrewGunOptics.KIND_NONE : modernKind(modern), att != null && !att.isEmpty());
+        readFor.put(id, at.immutable());
+        if (kind >= CrewGunOptics.KIND_M1_DAY) {
+            // SCOPE-M1 card 3.1.4: a modern scope block bound to this mount - the M1 sight (3x / 10x, eyepiece offsets on the gun)
+            o = new CrewGunOptics(true, M1_RETICLE, CrewGunOptics.M1_NARROW, CrewGunOptics.M1_WIDE, 0, poceId, 1, pMin, pMax,
+                    charge, gravity, drag, quadratic, kind, modern.camSide(), modern.camFwd());
+        } else if (att == null || att.isEmpty()) {
             o = new CrewGunOptics(false, "", CrewGunOptics.MAG_MIN, CrewGunOptics.MAG_MIN, 0, poceId, 1, pMin, pMax, charge, gravity, drag, quadratic);
         } else {
             CannonScopeSettings.Data d = CannonScopeSettings.read(att.stack());
@@ -90,6 +105,34 @@ public final class CrewScopeRead {
         }
         optics.put(id, o, now);
         return o;
+    }
+
+    /** SCOPE-M1: the M1 sight's reticle id (drawn by the crew sight's own M1 HUD, card 3.4). */
+    public static final String M1_RETICLE = "us_m1_gps";
+
+    /**
+     * SCOPE-M1 (card 3.1.4, 3.7 #9a / #9b): the modern scope block bound to the mount at {@code at} among the ship's existing
+     * block entities (loaded chunks only, no getBlockEntity probing - TK-018 #12; once per optics read, i.e. ≤ every 20 ticks),
+     * not a weapon station's; several: the lowest position ({@link CrewScopePick}). Null if none.
+     */
+    @Nullable
+    static ModernCannonScopeBlockEntity modernFor(ServerLevel yard, Object ship, BlockPos at) {
+        net.minecraft.world.phys.AABB b = VsPhysics.localBounds(ship);
+        if (b == null || at == null) return null;
+        ModernCannonScopeBlockEntity[] best = new ModernCannonScopeBlockEntity[1];
+        ExistingBlockEntities.forEachBox(yard, (int) Math.floor(b.minX), (int) Math.floor(b.minY), (int) Math.floor(b.minZ),
+                (int) Math.floor(b.maxX), (int) Math.floor(b.maxY), (int) Math.floor(b.maxZ), be -> {
+                    if (!(be instanceof ModernCannonScopeBlockEntity m) || m.isRemoved()) return;
+                    if (!CrewScopePick.counts(at.equals(m.mountPos()), m.rcws())) return;
+                    BlockPos p = m.getBlockPos(), q = best[0] == null ? null : best[0].getBlockPos();
+                    if (q == null || CrewScopePick.before(p.getX(), p.getY(), p.getZ(), q.getX(), q.getY(), q.getZ())) best[0] = m;
+                });
+        return best[0];
+    }
+
+    static int modernKind(ModernCannonScopeBlockEntity m) {
+        net.minecraft.resources.ResourceLocation key = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(m.getBlockState().getBlock());
+        return key == null ? CrewGunOptics.KIND_NONE : CrewScopePick.kindOfId(key.getPath());
     }
 
     /**
@@ -101,7 +144,7 @@ public final class CrewScopeRead {
     public Vec3 eyepiece(ServerLevel level, Object ship, BlockPos mountYard, @Nullable CrewGunOptics o) {
         if (o == null || !o.present()) return null;
         long id = VsPhysics.shipId(ship);
-        Vec3 eye = eyepieceLocal(level, ship, mountYard);
+        Vec3 eye = o.m1() ? modernEyeLocal(level, ship, mountYard, o.camSide(), o.camFwd()) : eyepieceLocal(level, ship, mountYard);
         if (eye != null) {
             eyeMissLogged.remove(id);
             return eye;
@@ -124,6 +167,24 @@ public final class CrewScopeRead {
         Vec3 look = CannonScopeAim.worldLookFromPoce(poce, 1f, ship);
         Vec3 eye = CannonScopeAttachments.eyeWorldOnPoce(poce, att.side(), 1f, look);
         if (eye == null || !Double.isFinite(eye.x + eye.y + eye.z) || !CrewRules.inWorld(eye.x, eye.z)) return null;   // TK-018 #10
+        Vec3 local = VsPhysics.pointToLocal(ship, eye, false);
+        return local == null || !Double.isFinite(local.x + local.y + local.z) ? null : local;
+    }
+
+    /**
+     * SCOPE-M1 (card 3.7 #9c): a modern scope's eyepiece in ship-local (shipyard) coordinates - {@link ModernScopeEye} on the
+     * mount's gun entity (its own frame is the shipyard on a ship; in the world it is taken back through the ship). Null if
+     * unreadable.
+     */
+    @Nullable
+    public static Vec3 modernEyeLocal(ServerLevel level, Object ship, BlockPos mountYard, int camSide, int camFwd) {
+        Level yl = VsPhysics.shipLevel(level, ship);
+        if (!(yl instanceof ServerLevel yard)) return null;
+        PitchOrientedContraptionEntity poce = CannonScopeAim.contraptionOf(ExistingBlockEntities.get(yard, mountYard));
+        Vec3 eye = ModernScopeEye.inGunFrame(poce, camSide, camFwd, 1f);
+        if (eye == null) return null;
+        if (CannonScopeAttachments.looksShipyard(eye)) return eye;
+        if (!CrewRules.inWorld(eye.x, eye.z)) return null;                                     // TK-018 #10
         Vec3 local = VsPhysics.pointToLocal(ship, eye, false);
         return local == null || !Double.isFinite(local.x + local.y + local.z) ? null : local;
     }
@@ -175,6 +236,7 @@ public final class CrewScopeRead {
     /** Ship deleted / back to the pool (TK-018 #1). */
     public void forget(long shipId) {
         optics.forget(shipId);
+        readFor.remove(shipId);
         eyeMissLogged.remove(shipId);
         loadMissLogged.remove(shipId);
     }
@@ -182,6 +244,7 @@ public final class CrewScopeRead {
     /** Server stopping. */
     public void clear() {
         optics.clear();
+        readFor.clear();
         eyeMissLogged.clear();
         loadMissLogged.clear();
     }

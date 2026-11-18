@@ -1,0 +1,15 @@
+"""roi.py <png> x0 y0 x1 y1: green-channel mean (0..1) inside the ROI box vs a ring (the box grown 2x around its centre, minus
+the box, minus rows above the box top = sky side). Card 4.2#8: hot - background >= 0.30 white hot, <= -0.20 black hot."""
+import sys
+from PIL import Image
+im = Image.open(sys.argv[1]).convert('RGB'); W, H = im.size; px = im.load()
+x0, y0, x1, y1 = (int(round(float(v))) for v in sys.argv[2:6])
+cx, cy, hw, hh = (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0), (y1 - y0)
+X0, Y0, X1, Y1 = int(cx - hw), int(cy - hh), int(cx + hw), int(cy + hh)
+def mean(pts):
+    v = [px[x, y][1] / 255 for x, y in pts]
+    return sum(v) / len(v) if v else float('nan'), len(v)
+roi = [(x, y) for x in range(max(0, x0), min(W, x1 + 1)) for y in range(max(0, y0), min(H, y1 + 1))]
+ring = [(x, y) for x in range(max(0, X0), min(W, X1 + 1)) for y in range(max(0, y0), min(H, Y1 + 1)) if not (x0 <= x <= x1 and y0 <= y <= y1)]
+(a, n), (b, m) = mean(roi), mean(ring)
+print(f"{sys.argv[1].split('/')[-1]}: ROI {x0},{y0}-{x1},{y1} green {a:.3f} ({n} px), ring {b:.3f} ({m} px), diff {a-b:+.3f}")

@@ -11,7 +11,17 @@ package com.yourname.radaraddon.crew;
  * to legal values (also one decoded from the network). Pure (no Minecraft). Top-level (packet field source).
  */
 public record CrewGunOptics(boolean present, String reticle, float magMax, float magDefault, int rangeZero, int poceId, int side,
-                            float pitchMin, float pitchMax, float charge, float gravity, float drag, boolean quadratic) {
+                            float pitchMin, float pitchMax, float charge, float gravity, float drag, boolean quadratic,
+                            int kind, int camSide, int camFwd) {
+    /**
+     * SCOPE-M1 (card 3.2, 3.7.1 #1): which sight - {@link #KIND_NONE} the P3 sight, {@link #KIND_T0} the T0 scope hung on the gun,
+     * {@link #KIND_M1_DAY} / {@link #KIND_M1_TIS} a modern scope ({@code cannonscope_1} / {@code _2}) bound to the gun. For the M1
+     * kinds {@code camSide / camFwd} (-1..1) are the block's eyepiece offsets on the gun (CannonScopeAim.sampleModern).
+     */
+    public static final int KIND_NONE = 0, KIND_T0 = 1, KIND_M1_DAY = 2, KIND_M1_TIS = 3;
+    /** The M1 sight's two magnifications (card 1.4: wide / narrow). */
+    public static final float M1_WIDE = 3f, M1_NARROW = 10f;
+
     /** Lowest magnification: CannonScopeSettings.MAG_MIN, the floor of CannonScopeClientController's zoom (1x). */
     public static final float MAG_MIN = 1f;
     /** Highest legal magnification (CannonScopeSettings.MAG_MAX). */
@@ -25,6 +35,13 @@ public record CrewGunOptics(boolean present, String reticle, float magMax, float
 
     public static final CrewGunOptics NONE = new CrewGunOptics(false, "", MAG_MIN, MAG_MIN, 0, -1, 1, Float.NaN, Float.NaN,
             CHARGE_DEFAULT, GRAVITY_DEFAULT, DRAG_DEFAULT, false);
+
+    /** P3S's shape: kind T0 when present, else none; no eyepiece offsets. */
+    public CrewGunOptics(boolean present, String reticle, float magMax, float magDefault, int rangeZero, int poceId, int side,
+                         float pitchMin, float pitchMax, float charge, float gravity, float drag, boolean quadratic) {
+        this(present, reticle, magMax, magDefault, rangeZero, poceId, side, pitchMin, pitchMax, charge, gravity, drag, quadratic,
+                present ? KIND_T0 : KIND_NONE, 0, 0);
+    }
 
     /** Review L1': finite, {@code MAG_MIN <= magDefault <= magMax <= MAG_CAP}, zero range in range, side -1 / +1. */
     public CrewGunOptics {
@@ -40,6 +57,20 @@ public record CrewGunOptics(boolean present, String reticle, float magMax, float
         charge = Float.isFinite(charge) && charge > 0 ? charge : CHARGE_DEFAULT;
         gravity = Float.isFinite(gravity) && gravity != 0 ? gravity : GRAVITY_DEFAULT;
         drag = Float.isFinite(drag) && drag > 0 ? drag : DRAG_DEFAULT;
+        kind = present && kind >= KIND_T0 && kind <= KIND_M1_TIS ? kind : present ? KIND_T0 : KIND_NONE;
+        camSide = Integer.signum(camSide);
+        camFwd = Integer.signum(camFwd);
+        if (kind >= KIND_M1_DAY && camSide == 0 && camFwd == 0) camSide = 1;
+    }
+
+    /** SCOPE-M1: a modern (M1) sight. */
+    public boolean m1() {
+        return kind >= KIND_M1_DAY;
+    }
+
+    /** SCOPE-M1 (card 7 Q3): the M1 sight has a thermal channel (II type). */
+    public boolean thermal() {
+        return kind == KIND_M1_TIS;
     }
 
     /** The mount's pitch range is known. */

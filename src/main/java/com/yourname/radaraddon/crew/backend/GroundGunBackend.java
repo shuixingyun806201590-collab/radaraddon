@@ -156,8 +156,14 @@ public final class GroundGunBackend implements CrewGunBackend {
             CrewSeats.log("gun ship %d: barrel length unreadable (%s), spawn offset 4.0", shipId, ex);
         }
         CrewSeats.log("gun ship %d: spawn offset %.1f", shipId, spawn);
-        return new GroundGunSpec(24.0, 6.0, -30.0, 30.0, new double[]{-30.0}, 5, 0.0, 150, 8.0, -0.05, 0.01, true, 200, spawn, Integer.MAX_VALUE);
+        return new GroundGunSpec(24.0, 6.0, -30.0, SPEC_ELEV_MAX, new double[]{-30.0}, 5, 0.0, 150, SPEC_MUZZLE, SPEC_GRAVITY, SPEC_DRAG,
+                SPEC_QUADRATIC, SPEC_FLIGHT_TICKS, spawn, Integer.MAX_VALUE);
     }
+
+    /** The crew gun's ballistics (P3; named for SCOPE-M1's max range, values unchanged). */
+    static final double SPEC_MUZZLE = 8.0, SPEC_GRAVITY = -0.05, SPEC_DRAG = 0.01, SPEC_ELEV_MAX = 30.0;
+    static final boolean SPEC_QUADRATIC = true;
+    static final int SPEC_FLIGHT_TICKS = 200;
 
     @Override
     public boolean present(ServerLevel level, Object ship) {
@@ -217,14 +223,6 @@ public final class GroundGunBackend implements CrewGunBackend {
         return local == null ? null : local.add(0, SIGHT_UP, 0);
     }
 
-    /** SCOPE-M1 (3.7 #8c): the mount the crew lays - this ship's mount while the crew's fire control is on it. */
-    @Nullable
-    @Override
-    public BlockPos heldMount(ServerLevel level, Object ship) {
-        Gun g = guns.get(VsPhysics.shipId(ship));
-        return g == null ? null : g.mountYard;
-    }
-
     /** CREW-P3S (card 3.1 back end): the T0 scope hung on this mount ({@link CrewScopeRead#optics}). Null = no mount. */
     @Nullable
     @Override
@@ -246,11 +244,39 @@ public final class GroundGunBackend implements CrewGunBackend {
 
     @Override
     public void aim(ServerLevel level, Object ship, Vec3 worldPoint, long tick) {
+        aim(level, ship, worldPoint, new double[3], tick);
+    }
+
+    /**
+     * SCOPE-M1 (card 3.3, CREW 3.7.1 #2a): lay on a point moving at {@code velMps} (world, blocks/s = m/s) - the fire control
+     * leads it by the time of flight (GroundGunnery.solve; the hull's own velocity goes in separately as gunVel). A zero
+     * velocity is exactly P3's aim (same call). The takeover-tick guard and the gunnery tick stay as they were.
+     */
+    @Override
+    public void aim(ServerLevel level, Object ship, Vec3 worldPoint, double[] velMps, long tick) {
         if (!CrewGunRules.mayWrite(takenAt.getOrDefault(VsPhysics.shipId(ship), Long.MIN_VALUE), tick)) return;   // the takeover tick
         Gun g = gun(level, ship);
         if (g == null) return;
-        g.gunnery.aimAt(new double[]{worldPoint.x, worldPoint.y, worldPoint.z}, new double[3], 1.5);
+        double[] v = velMps == null || velMps.length < 3 ? new double[3] : new double[]{velMps[0], velMps[1], velMps[2]};
+        g.gunnery.aimAt(new double[]{worldPoint.x, worldPoint.y, worldPoint.z}, v, 1.5);
         g.gunnery.tick();
+    }
+
+    /** SCOPE-M1 (3.7 #8c): the mount the crew lays - this ship's mount while the crew's fire control is on it. */
+    @Nullable
+    @Override
+    public BlockPos heldMount(ServerLevel level, Object ship) {
+        Gun g = guns.get(VsPhysics.shipId(ship));
+        return g == null ? null : g.mountYard;
+    }
+
+    /** SCOPE-M1 (review B1): {@link #spec}'s ballistics never change - integrated once (≈ 510 blocks). */
+    private static final double MAX_RANGE = com.yourname.radaraddon.crew.CrewLaser.maxRange(SPEC_MUZZLE, SPEC_GRAVITY, SPEC_DRAG,
+            SPEC_QUADRATIC, SPEC_ELEV_MAX, SPEC_FLIGHT_TICKS);
+
+    @Override
+    public double maxRange(ServerLevel level, Object ship) {
+        return MAX_RANGE;
     }
 
     @Override
@@ -285,7 +311,8 @@ public final class GroundGunBackend implements CrewGunBackend {
         boolean laid = g.gunnery.aimError() <= g.gunnery.errLimit();
         int[] n = CrewAmmoStore.counts((ServerLevel) VsPhysics.shipLevel(level, ship), ship, level.getGameTime(), false);
         return new CrewGunReadout(laid, loaded, g.port.lastShotKind() == CrewAmmoRules.HE,
-                CrewGunRules.reason(g.gunnery.ready() ? "" : g.gunnery.blockReason(), loaded, g.he, n[0], n[1], n[2]));
+                CrewGunRules.reason(g.gunnery.ready() ? "" : g.gunnery.blockReason(), loaded, g.he, n[0], n[1], n[2]),
+                CrewAmmoRules.chambered(loaded, g.port.lastShotKind()) != CrewAmmoRules.NONE);   // SCOPE-M1 review R2
     }
 
     /**

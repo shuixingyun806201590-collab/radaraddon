@@ -31,6 +31,7 @@ public class CannonScopeFirePacket {
             ServerPlayer sp = ctx.get().getSender();
             if (sp == null || !(sp.level() instanceof ServerLevel sl)) return;
             if (pkt.mountPos == null) return;
+            if (!com.yourname.radaraddon.cannon.ScopeAloneGuard.allow(sp, sl, pkt.mountPos, com.yourname.radaraddon.cannon.ScopeAloneRules.FIRE)) return;   // SCOPE-M1 3.1.2
             ScopeTaovBridge.tryFire(sp, sl, pkt.mountPos);
         });
         ctx.get().setPacketHandled(true);

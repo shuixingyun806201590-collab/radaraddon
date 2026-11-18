@@ -1,0 +1,3 @@
+package com.yourname.radaraddon.client.bombsight;
+/** scope-m1 bench stand-in. */
+public final class NordenSightEffects { private NordenSightEffects() {} public static void destroy() {} public static void render(float pt) {} }

@@ -1,0 +1,10 @@
+package com.yourname.radaraddon.client;
+/** scope-m1 bench stand-in: the real finishFrame's thermal step (the feed captures / NV / Norden passes are not on the bench). */
+public final class WorldOptics {
+    private WorldOptics() {}
+    public static void finishFrame(float partialTick) {
+        if (ShaderPipelineCompat.shadowPass()) return;
+        LaserPodFlirEffects.composite(partialTick);
+    }
+    public static void finishFeeds() {}
+}

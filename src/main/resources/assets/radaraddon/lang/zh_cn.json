@@ -3064,5 +3064,13 @@
   "crew.radaraddon.scope_zero_why.4": "炮上没有挂 T0 炮镜",
   "crew.radaraddon.scope_zero_why.5": "调得太快",
   "crew.radaraddon.scope_zero_why.6": "无效请求",
-  "crew.radaraddon.scope_zero_why.7": "手里不是 T0 光学炮镜"
+  "crew.radaraddon.scope_zero_why.7": "手里不是 T0 光学炮镜",
+  "key.radaraddon.scope_m1_lase": "M1 炮镜：激光测距（Ctrl+ 此键清提前量）",
+  "key.radaraddon.scope_m1_thermal": "M1 炮镜：热像（Ctrl+ 此键切白热/黑热）",
+  "key.radaraddon.scope_m1_last_return": "M1 炮镜：首/末回波切换",
+  "radaraddon.scope_m1.crew_busy": "车组正在使用这具炮镜",
+  "crew.radaraddon.m1_last_return": "测距：末回波",
+  "crew.radaraddon.m1_first_return": "测距：首回波",
+  "crew.radaraddon.m1_no_thermal": "这具炮镜没有热像（II 型才有）",
+  "crew.radaraddon.m1_key_conflict_note": "M1 炮镜的 E / T 与背包 / 聊天同键：炮镜打开时只算炮镜，关闭后恢复"
 }

@@ -1,0 +1,63 @@
+#!/bin/bash
+# Bench version of tools/ai/crew/realvs/p3s/build_p3s.sh.txt (this container's paths; testmods/crew rebuilt from the repo's .txt
+# stand-ins into benchsrc/). P3SRC = the checkout root (default: the work tree); EXTRA_SRC = extra .java files (feat/scope-m1);
+# M1STUB=dir with extra stand-ins (feat/scope-m1). Prints every javac error line.
+set -e
+W=/tmp/claude-0/-home-user-radaraddon/7050fd75-4673-5ef4-ac75-ae8533f7c86e/scratchpad/bench
+P=${P3SRC:-/home/user/radaraddon}
+OUT=${OUT:-testmods/p3s.jar}
+R=$P/src/main/java/com/yourname/radaraddon
+M=$W/build/p3smod${TAG}
+CBC=$W/dl/cbc/createbigcannons-5.8.2-mc.1.20.1-forge.jar
+rm -rf $M && mkdir -p $M/java $W/build/pa2patch${TAG}
+cp -r $W/benchsrc/crewjava/. $M/java/
+cp -r $W/benchsrc/p3test/. $M/java/
+cp -r $W/benchsrc/p3stest/. $M/java/      # P3S BenchGunBackend replaces the P3 one
+cp -r $W/benchsrc/res $M/resources
+python3 -I $W/scripts/pa2assets.py $P/src/main/resources/assets/radaraddon $M/resources/assets/radaraddon
+cp -r $P/src/main/resources/assets/radaraddon/shaders $M/resources/assets/radaraddon/   # scope-m1: the thermal chain's shaders
+mkdir -p $M/resources/assets/radaraddon/textures/gui && cp -r $P/src/main/resources/assets/radaraddon/textures/gui/cannon_scope $M/resources/assets/radaraddon/textures/gui/
+python3 -I - "$P" "$M" <<'PY'
+import json, sys, os
+P, M = sys.argv[1], sys.argv[2]
+for f in ("zh_cn", "en_us"):
+    real = json.load(open(f"{P}/src/main/resources/assets/radaraddon/lang/{f}.json", encoding="utf-8"))
+    p = f"{M}/resources/assets/radaraddon/lang/{f}.json"
+    d = json.load(open(p, encoding="utf-8"))
+    for k, v in real.items():
+        if k.startswith(("para.radaraddon", "crew.radaraddon", "key.radaraddon.crew")) or "parachute" in k or "static_line" in k or "jump_light" in k or "cannon_scope" in k or "scope" in k: d[k] = v
+    json.dump(d, open(p, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+m = f"{M}/resources/mixins.crewtest.json"
+d = json.load(open(m))
+for mx in ("vs.MixinVSGameUtilsKtLaserPodCamera", "MixinPlayerCrewShift"):
+    if mx not in d["mixins"]: d["mixins"].append(mx)
+if os.environ.get("M1THERM"):
+    d.setdefault("client", [])
+    if "client.MixinGameRendererThermal" not in d["client"]: d["client"].append("client.MixinGameRendererThermal")
+json.dump(d, open(m, "w"), indent=1)
+PY
+# pa2files.sh (PA2SRC=$R) with the two bench copies
+PP=$W/build/pa2patch${TAG}
+sed 's/new SimpleParticleType(true))/new SimpleParticleType(true) {})/g' $R/parachute/ParachuteRegistry.java > $PP/ParachuteRegistry.java
+# scope-m1 bench copy: CrewM1Hud.COOL_TICKS is package-private but client/LaserPodFlirEffects reads it (javac error on 101757f8)
+mkdir -p $PP/m1 && if [ -n "$NOPATCH" ]; then cp $R/crew/client/CrewM1Hud.java $PP/m1/; else sed "s/^    static final long COOL_TICKS/    public static final long COOL_TICKS/" $R/crew/client/CrewM1Hud.java > $PP/m1/CrewM1Hud.java; fi
+PA2="$PP/ParachuteRegistry.java $PP/m1/CrewM1Hud.java $(find $R/crew $R/hullwalk $R/para $R/parachute -name '*.java' -not -path '*/crew/backend/*' -not -name ParachuteRegistry.java -not -name CrewM1Hud.java)"
+for f in world/LoadedBlocks mixin/vs/MixinVsServerDeleteShip campaign/soldier/SoldierKind campaign/soldier/SoldierPose campaign/soldier/SoldierLod \
+  fleet/client/SamNode fleet/client/SamTrack client/GuiShaderSafeMesh client/RadioRoseModel client/RadioWheelChrome radionet/RadioMarkSnap \
+  client/StaticLineClient client/ParachuteClientInput client/LandingRoll client/StaticLineCableRenderer client/T5PackLayer client/T5PackHumanoidLayer \
+  client/T5PackModel client/ParachutePose client/ParachuteRenderer client/ParachuteClientSetup client/ParachuteClientEvents client/LandingRollRender \
+  client/ParachuteKeys client/StaticLineCabinHooks client/StaticLineCabinHook client/RoundCanopyDraw client/AirdropCrateRenderer client/RetroCanopyRenderer client/DragCanopyRenderer client/RetroPlumeParticle client/CrossCanopyDraw; do PA2="$PA2 $R/$f.java"; done
+SCOPE=""
+for f in cannon/CannonScopeAttachments cannon/CannonScopeAim cannon/CannonScopeAimSample cannon/CannonScopeSettings cannon/CannonScopeInteract \
+  cannon/CannonScopeOccupancy cannon/CannonScopeBallistics cannon/ScopeTaovBridge cannon/ModernCannonScopeBind firecontrol/FireControlSolver \
+  firecontrol/FireControlSolution firecontrol/FireControlSimHit firecontrol/FireControlPitchResult firecontrol/FireControlWarmStart firecontrol/FireControlWarmEntry firecontrol/FireControlPrediction firecontrol/MunitionLoadout client/CannonScopeOptics client/CannonScopeEnterClient item/CannonScopeItem \
+  network/CannonScopeSyncPacket network/CannonScopeLoadoutPacket network/EnterCannonScopePacket network/RequestEnterCannonScopePacket \
+  network/FlipCannonScopeSidePacket network/CannonScopeFirePacket network/CannonScopeRangeZeroPacket network/SafeClientDispatch \
+  network/CannonScopeSettingsPacket client/screen/CannonScopeConfigScreen crew/backend/CrewScopeRead $EXTRA; do SCOPE="$SCOPE $R/$f.java"; done
+STUBS="$(find $W/benchsrc/pa2stubs $W/benchsrc/taovstub $W/benchsrc/p3stub $W/benchsrc/p3sstub $W/benchsrc/camstub $W/benchsrc/camtest -name '*.java')"
+[ -n "$M1STUB" ] && STUBS="$STUBS $(find $M1STUB -name '*.java')"
+cd $W && rm -f $OUT && MIXIN_CONFIGS=mixins.crewtest.json EXTRA_CP=$CBC bash build_mod.sh $M $OUT $PA2 \
+  $R/client/CameraPositions.java $R/client/DetachedWorldCamera.java $R/mixin/MixinPlayerCrewShift.java $R/mixin/vs/MixinVSGameUtilsKtLaserPodCamera.java \
+  $(find $R/client/vehcam -name '*.java') $STUBS $SCOPE 2>&1 | tee $W/build/javac${TAG}.out | grep -E "error|COMPILE|warning: \[" -A3 | head -${HEAD:-80}
+zip -q -d $OUT 'com/verr1/*' || true
+ls -la $OUT

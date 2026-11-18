@@ -50,12 +50,29 @@ public interface CrewGunBackend {
     void aim(ServerLevel level, Object ship, Vec3 worldPoint, long tick);
 
     /**
-     * SCOPE-M1 (card 3.7 #8c): the mount the crew lays now (shipyard), for {@code CrewGun.crewHolds}; null = unknown (then
+     * SCOPE-M1 (card 3.3, CREW 11-18 3.7.1 #2): lay on a world point that moves at {@code velMps} (m/s, world; the target's
+     * velocity for the lead). The default drops the velocity (a back end without a lead: superelevation only, card 6) - with a
+     * zero velocity every back end must behave exactly as {@link #aim(ServerLevel, Object, Vec3, long)}.
+     */
+    default void aim(ServerLevel level, Object ship, Vec3 worldPoint, double[] velMps, long tick) {
+        aim(level, ship, worldPoint, tick);
+    }
+
+    /**
+     * SCOPE-M1 (card 3.7 #8c): the mount the crew lays now (shipyard), for {@link CrewGun#crewHolds}; null = unknown (then
      * never "held"). CREW-P3T: on a turret, its trunnion (the gun's control block).
      */
     @Nullable
     default net.minecraft.core.BlockPos heldMount(ServerLevel level, Object ship) {
         return null;
+    }
+
+    /**
+     * SCOPE-M1 (card 3.3, review B1): the gun's flat-ground maximum range (blocks) - the M1 rangefinder sends a range to the fire
+     * control only up to this; ≤ 0 = unknown ({@link CrewLaser#MAX_RANGE_FALLBACK}).
+     */
+    default double maxRange(ServerLevel level, Object ship) {
+        return CrewLaser.MAX_RANGE_FALLBACK;
     }
 
     /** Fire if laid, loaded and steady; true = a round left the barrel. */

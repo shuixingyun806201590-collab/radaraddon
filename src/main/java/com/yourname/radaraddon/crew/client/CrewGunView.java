@@ -9,6 +9,7 @@ import com.yourname.radaraddon.crew.CrewGunOpticsPacket;
 import com.yourname.radaraddon.crew.CrewGunPacket;
 import com.yourname.radaraddon.crew.CrewGunRules;
 import com.yourname.radaraddon.crew.CrewGunStatusPacket;
+import com.yourname.radaraddon.crew.CrewLaseResultPacket;
 import com.yourname.radaraddon.crew.CrewNetwork;
 import com.yourname.radaraddon.crew.CrewSeatEntity;
 import com.yourname.radaraddon.vs2.VsPhysics;
@@ -83,6 +84,23 @@ public final class CrewGunView {
     /** The vertical FOV the sight set this frame (deg; the HUD's mil scale). */
     private static double fovDeg = 70;
 
+    // ---- SCOPE-M1 (card 3.3 - 3.5)
+    /** M1 sight magnification: 0 = 3x (wide), 1 = 10x (narrow). */
+    private static int m1Zoom;
+    private static final ScopeM1Keys M1_KEYS = new ScopeM1Keys();
+    /** Presses to send with the next intent (latched server side). */
+    private static boolean sendLase, sendDump;
+    /** First (false) / last (true) return - the rangefinder's switch, client state sent with every intent. */
+    private static boolean lastReturn;
+    /** The thermal channel (II type) is wanted / black hot; client only (M1c draws it). */
+    private static boolean thermal, blackHot;
+    /** Client game time the thermal channel first came on in this sight (card 7 Q7 cooling); MIN = not yet. */
+    private static long thermalSince = Long.MIN_VALUE;
+    /** The last rangefinder reading (CrewLaseResultPacket) and when it came (client game time). */
+    @Nullable
+    private static volatile CrewLaseResultPacket lase;
+    private static long laseAt = Long.MIN_VALUE;
+
     /** This frame the gun sight owns the camera. */
     public static boolean active() {
         return active && !broken;
@@ -93,9 +111,66 @@ public final class CrewGunView {
         return last;
     }
 
-    /** The sight's magnification now (the scope's when one hangs on the gun, else P3's 3x / 8x). */
+    /** The sight's magnification now (the scope's when one hangs on the gun, else P3's 3x / 8x; the M1 sight 3x / 10x). */
     public static double zoom() {
-        return scope() != null ? mag : ZOOMS[zoom];
+        CrewGunOptics o = scope();
+        if (o != null && o.m1()) return m1Zoom == 0 ? CrewGunOptics.M1_WIDE : CrewGunOptics.M1_NARROW;
+        return o != null ? mag : ZOOMS[zoom];
+    }
+
+    /** SCOPE-M1: an M1 sight is open now (the crew's view through a modern scope). */
+    public static boolean m1Open() {
+        CrewGunOptics o = scope();
+        return active() && o != null && o.m1();
+    }
+
+    /** SCOPE-M1: the M1 sight's wide field (3x) now. */
+    public static boolean m1Wide() {
+        return m1Zoom == 0;
+    }
+
+    /** SCOPE-M1 (M1c): the thermal channel shows now (II type, toggled on). */
+    public static boolean m1Thermal() {
+        CrewGunOptics o = scope();
+        return m1Open() && o.thermal() && thermal;
+    }
+
+    /** Ticks since the thermal channel first came on in this sight (cooling, card 7 Q7); large when never / long ago. */
+    public static long m1ThermalAge() {
+        Minecraft mc = Minecraft.getInstance();
+        return thermalSince == Long.MIN_VALUE || mc.level == null ? Long.MAX_VALUE / 2 : mc.level.getGameTime() - thermalSince;
+    }
+
+    public static boolean m1BlackHot() {
+        return blackHot;
+    }
+
+    public static boolean m1LastReturn() {
+        return lastReturn;
+    }
+
+    /** SCOPE-M1: the last rangefinder reading for this ship, null if none. */
+    @Nullable
+    public static CrewLaseResultPacket m1Lase() {
+        CrewLaseResultPacket p = lase;
+        CrewGunStatusPacket s = last;
+        return p != null && s != null && p.shipId == s.shipId ? p : null;
+    }
+
+    /** SCOPE-M1: client game time the last reading came (flash timing). */
+    public static long m1LaseAt() {
+        return laseAt;
+    }
+
+    /** SCOPE-M1: the rangefinder reading (main thread). */
+    public static void onLase(CrewLaseResultPacket p) {
+        Minecraft mc = Minecraft.getInstance();
+        lase = p;
+        laseAt = mc.level == null ? 0 : mc.level.getGameTime();
+        if (p.fresh) {
+            RadarAddonMod.LOGGER.info("[CREW] M1 lase ship {}: {} status {}{}{}", p.shipId, p.range, p.status, p.multi ? " multi" : "",
+                    p.leadOn ? " lead" : "");
+        }
     }
 
     /** CREW-P3S: the T0 scope on the gun this sight looks through, null = none (the P3 sight). */
@@ -183,6 +258,7 @@ public final class CrewGunView {
             held = 0;
         }
         while (CrewGunKeys.AMMO.consumeClick()) if (active) ammoSeq++;
+        m1Keys(mc);
         while (CrewGunKeys.AIM_MODE.consumeClick()) if (active()) setManual(mc, !manual);
         if (active() && manual) steer(mc);
         // CREW-P3T: an autocannon fires while the button is held - the press repeats every tick (the server renews its trigger)
@@ -229,6 +305,11 @@ public final class CrewGunView {
         active = false;
         send(mc, false);
         manual = false;                                          // CREW-P3S: closing the sight ends manual traverse
+        thermal = false;                                         // SCOPE-M1: the thermal channel and its presses go with the sight
+        thermalSince = Long.MIN_VALUE;
+        sendLase = false;
+        sendDump = false;
+        m1Zoom = 0;
         CrewScopeZero.reset();                                   // user 11-18: no zero request pending
         if (key != null && mc.player != null) mc.player.displayClientMessage(Component.translatable(key), true);
         RadarAddonMod.LOGGER.info("[CREW] gun sight closed{}", key == null ? "" : " (" + key + ")");
@@ -247,7 +328,42 @@ public final class CrewGunView {
                 byHand = false;                                  // no ship attitude this tick: the plain view (P3)
             }
         }
-        CrewNetwork.sendToServer(new CrewGunPacket(++seq, view, yaw, pitch, fireSeq, ammoSeq, byHand));
+        boolean m1 = view && m1Open();
+        CrewNetwork.sendToServer(new CrewGunPacket(++seq, view, yaw, pitch, fireSeq, ammoSeq, byHand, m1 && sendLase, m1 && sendDump,
+                m1 && lastReturn));
+        sendLase = false;
+        sendDump = false;
+    }
+
+    /**
+     * SCOPE-M1 (card 3.5): the M1 sight's keys by their held edge (review M4) - E lase / LCtrl+E lead dump (sent with the next
+     * intent), T thermal / LCtrl+T polarity (client only, II type), the last-return switch. Outside an open M1 sight the edges
+     * are only tracked (a key held while opening does not press).
+     */
+    private static void m1Keys(Minecraft mc) {
+        boolean l = CrewGunKeys.LASE.isDown(), t = CrewGunKeys.THERMAL.isDown(), r = CrewGunKeys.LAST_RETURN.isDown();
+        if (!m1Open() || mc.screen != null) {
+            M1_KEYS.reset(l, t, r);
+            return;
+        }
+        int a = M1_KEYS.step(l, t, r, Screen.hasControlDown());
+        CrewGunOptics o = scope();
+        if (ScopeM1Keys.has(a, ScopeM1Keys.LASE)) sendLase = true;
+        if (ScopeM1Keys.has(a, ScopeM1Keys.DUMP)) sendDump = true;
+        if (ScopeM1Keys.has(a, ScopeM1Keys.LAST_RETURN)) {
+            lastReturn = !lastReturn;
+            mc.player.displayClientMessage(Component.translatable(lastReturn ? "crew.radaraddon.m1_last_return" : "crew.radaraddon.m1_first_return"), true);
+        }
+        if (o != null && o.thermal()) {
+            if (ScopeM1Keys.has(a, ScopeM1Keys.THERMAL)) {
+                thermal = !thermal;
+                if (thermal && thermalSince == Long.MIN_VALUE && mc.level != null) thermalSince = mc.level.getGameTime();
+                RadarAddonMod.LOGGER.info("[CREW] M1 thermal {}", thermal ? "on" : "off");
+            }
+            if (ScopeM1Keys.has(a, ScopeM1Keys.POLARITY)) blackHot = !blackHot;
+        } else if (ScopeM1Keys.has(a, ScopeM1Keys.THERMAL) || ScopeM1Keys.has(a, ScopeM1Keys.POLARITY)) {
+            mc.player.displayClientMessage(Component.translatable("crew.radaraddon.m1_no_thermal"), true);
+        }
     }
 
     /** CREW-P3S: mouse aim ⇄ manual traverse; manual starts from the barrel's direction, mouse resumes where the sight was. */
@@ -388,6 +504,13 @@ public final class CrewGunView {
         PitchOrientedContraptionEntity poce = o == null ? null : gunEntity(mc);
         Vec3 look = poce == null ? null : bore(poce, pt);
         if (look == null) return null;
+        if (o.m1()) {                                            // SCOPE-M1 (3.7 #9c): the modern scope's offsets on the gun
+            Vec3 eye = com.yourname.radaraddon.cannon.ModernScopeEye.inGunFrame(poce, o.camSide(), o.camFwd(), pt);
+            if (eye == null) return null;
+            if (!CannonScopeAttachments.looksShipyard(eye)) return eye;
+            Object ship = ship(mc);
+            return ship == null ? null : VsPhysics.pointToWorld(ship, eye, true);
+        }
         Vec3 attach = poce.toGlobalVector(CannonScopeAttachments.localAttachOnPoce(poce.getInitialOrientation(), o.side()), pt);
         Vec3 eye = attach.add(look.scale(CannonScopeAttachments.EYE_FORWARD));
         if (!CannonScopeAttachments.looksShipyard(eye)) return eye;
@@ -475,7 +598,13 @@ public final class CrewGunView {
                         String.format(java.util.Locale.ROOT, "%.2f", sens)), true);
             }
         } else if (what == CrewGunRules.W_ZERO) {               // X + wheel: the T0 scope's zero range (user 11-18, card 3.4)
-            if (dir != 0 && mcw.level != null) CrewScopeZero.stepGun(dir, o.rangeZero(), mcw.level.getGameTime());
+            // SCOPE-M1 (3.7.1 #10): in the M1 sight the same keys set the stored range by hand - stepped from the shown range
+            CrewLaseResultPacket lr = o.m1() ? m1Lase() : null;
+            int base = o.m1() ? com.yourname.radaraddon.crew.CrewLaser.wheelBase(lr == null ? com.yourname.radaraddon.crew.CrewLaser.BATTLESIGHT : lr.stored)
+                    : o.rangeZero();                                 // CREW review M1: from the stored range, never a failed reading
+            if (dir != 0 && mcw.level != null) CrewScopeZero.stepGun(dir, base, mcw.level.getGameTime());
+        } else if (o != null && o.m1()) {                        // SCOPE-M1: two fields of view, 3x / 10x (card 1.4)
+            m1Zoom = dir > 0 ? 1 : dir < 0 ? 0 : m1Zoom;
         } else if (o != null) {                                  // the scope's own magnification range
             mag = CrewGunRules.mag(mag, dir, CrewGunOptics.MAG_MIN, o.magMax());
         } else {
