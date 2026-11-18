@@ -1,8 +1,8 @@
 # SOLDIER-4A 实机录像（真源码 + 替身台架）
 
 同一轮录制（真 Forge 1.20.1-47.2.0 客户端 + 集成服务端，Xvfb + llvmpipe 软件渲染，中文客户端）按驱动日志剪成四段，1280x720 / 20 fps。
-台架见 [../README.md](../README.md)；驱动日志 `soldier-test.log`（每秒一行 `P`：实体号、k 兵种 0 步枪 1 机枪、p 姿态 0 持枪 1 走 2 瞄准
-3 换弹 4 手势 5 蹲 6 冲 7 卧倒、x,z），喊话日志 `soldier-shouts.log`（`-Dradaraddon.soldier.debug=true`）。时间轴里的秒是驱动场景时钟。
+台架见 [../README.md](../README.md)；驱动日志 `soldier-test.log.txt`（每秒一行 `P`：实体号、k 兵种 0 步枪 1 机枪、p 姿态 0 持枪 1 走 2 瞄准
+3 换弹 4 手势 5 蹲 6 冲 7 卧倒、x,z），喊话日志 `soldier-shouts.log.txt`（`-Dradaraddon.soldier.debug=true`）。时间轴里的秒是驱动场景时钟。
 每段开头重刷一个 4 人班（1 机枪班长 + 3 步枪）。整轮单 tick 射线峰值 16（预算 48）。
 
 | 文件 | 长度 / 大小 | 看什么 | 日志对应 |
