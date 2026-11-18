@@ -31,7 +31,9 @@ REAL = ["CrewRules.java", "CrewApproach.java", "CrewSeatAssign.java", "CrewBoard
         # user 11-18: the crew's eye on a turret - where the barrel leaves it
         "backend/TurretEyeRules.java",
         # CREW-L1 (PL-027): the carousel autoloader's load cycle
-        "backend/CrewAutoloaderRules.java"]
+        "backend/CrewAutoloaderRules.java",
+        # CREW-L1 v3 (user 11-18, T-72 / T-90 reference): where every part is, and the clipping self-check's sample points
+        "backend/CrewAutoloaderGeom.java", "backend/CrewAutoloaderCheck.java"]
 
 HARNESS = r'''
 import com.yourname.radaraddon.crew.*;
@@ -39,6 +41,8 @@ import com.yourname.radaraddon.crew.backend.TurretCrewHold;
 import com.yourname.radaraddon.crew.backend.TurretCrewRules;
 import com.yourname.radaraddon.crew.backend.TurretEyeRules;
 import com.yourname.radaraddon.crew.backend.CrewAutoloaderRules;
+import com.yourname.radaraddon.crew.backend.CrewAutoloaderGeom;
+import com.yourname.radaraddon.crew.backend.CrewAutoloaderCheck;
 import com.yourname.radaraddon.turret.TurretLease;
 import com.yourname.radaraddon.turret.TurretLeaseRules;
 import java.util.*;
@@ -789,17 +793,28 @@ public class CrewChecks {
         ok(!CrewAutoloaderRules.mayStart(true, alRD, true, true) && !CrewAutoloaderRules.mayStart(true, alUN, true, true), "L1 start: never on a loaded albore or an unknown breech");
         ok(CrewAutoloaderRules.nextCell(new boolean[]{false, false, true, false, true}, 3) == 4 && CrewAutoloaderRules.nextCell(new boolean[]{false, true, false}, 2) == 1
                 && CrewAutoloaderRules.nextCell(new boolean[3], 0) == -1, "L1 carousel: next wanted cell turning one way (wraps)");
-        ok(CrewAutoloaderRules.cellsBetween(14, 2) == 4 && CrewAutoloaderRules.selectTicks(5, 5) == 1 && CrewAutoloaderRules.selectTicks(0, 3) == 3 * CrewAutoloaderRules.TICKS_PER_CELL,
-                "L1 carousel: cells and ticks to turn");
+        {   // v3: the carousel turns the shortest way; time from the angle (T-72: ~6 s a load next door, ~15 s half a turn away)
+            int sNext = CrewAutoloaderRules.selectTicks(0, 22.5), sHalf = CrewAutoloaderRules.selectTicks(0, 180), sBack = CrewAutoloaderRules.selectTicks(337.5, 0);
+            ok(near(CrewAutoloaderGeom.shortest(350, 10), 20) && near(CrewAutoloaderGeom.shortest(10, 350), -20) && near(CrewAutoloaderGeom.shortest(0, 180), 180)
+                    && sNext == sBack && sNext < sHalf && CrewAutoloaderRules.selectTicks(45, 45) == CrewAutoloaderRules.SELECT_BASE,
+                    "L1 v3 carousel: shortest way, either direction (" + sNext + " / " + sHalf + " ticks)");
+            int rest = CrewAutoloaderRules.LIFT_TICKS + 2 * CrewAutoloaderRules.RAM_TICKS + CrewAutoloaderRules.STEP_TICKS + CrewAutoloaderRules.LOWER_TICKS
+                    + CrewAutoloaderRules.RETURN_TICKS + 10;                     // + ~0.5 s to the loading angle
+            ok(sNext + rest >= 100 && sNext + rest <= 140 && sHalf + rest >= 240 && sHalf + rest <= 320,
+                    "L1 v3 load time ~6 s next door (" + (sNext + rest) + " t), ~13-15 s half a turn away (" + (sHalf + rest) + " t)");
+            double ca0 = CrewAutoloaderRules.carouselAt(10, -40, 0, 30), ca1 = CrewAutoloaderRules.carouselAt(10, -40, 30, 30), cam = CrewAutoloaderRules.carouselAt(10, -40, 15, 30);
+            double va0 = CrewAutoloaderRules.carouselAt(10, -40, 1, 30) - ca0, vam = CrewAutoloaderRules.carouselAt(10, -40, 16, 30) - cam;
+            ok(near(ca0, 10) && near(ca1, -30) && near(cam, -10) && Math.abs(va0) < Math.abs(vam) / 3, "L1 v3 carousel accelerates and brakes (eased)");
+        }
         ok(CrewAutoloaderRules.loadAngle(-10, 60) == 0.0 && CrewAutoloaderRules.loadAngle(5, 60) == 5.0 && CrewAutoloaderRules.loadAngle(-20, -3) == -3.0,
                 "L1 loading angle clamped into the gun's range");
         ok(CrewAutoloaderRules.atAngle(0.2, 0, false) && !CrewAutoloaderRules.atAngle(0.2, 0, true) && !CrewAutoloaderRules.atAngle(3, 0, false), "L1 alat the loading angle only when still");
         // a full cycle, every tick ok, counting ticks and actions
-        int alph = alSEL, alt = 0, alsel = CrewAutoloaderRules.selectTicks(0, 11), altotal = 0, alshotRams = 0, alchargeRams = 0, aldone = 0, albore = alE;
+        int alph = alSEL, alt = 0, alsel = CrewAutoloaderRules.selectTicks(0, 22.5), altotal = 0, alshotRams = 0, alchargeRams = 0, aldone = 0, albore = alE;
         // the block entity's loop: phase change -> ticks 0, ramAt -1; else ticks++; then a ram action; taken -> ramAt = ticks.
         // cycool: the breech refuses the cartridge this many ticks after the projectile (demo run 11-18 saw it refused at once)
         for (int cycool : new int[]{0, 45}) {                                     // 45: still refused 20 ticks into RAM_CHARGE
-            int cyph = alSEL, cyt = 0, cysel = CrewAutoloaderRules.selectTicks(0, 11), cytotal = 0, cyshotRams = 0, cychargeRams = 0, cydone = 0, cybore = alE;
+            int cyph = alSEL, cyt = 0, cysel = CrewAutoloaderRules.selectTicks(0, 22.5), cytotal = 0, cyshotRams = 0, cychargeRams = 0, cydone = 0, cybore = alE;
             int cyramAt = -1, cyaborts = 0, cyshotAt = -1;
             while (cyph != alI && cytotal < 1000) {
                 boolean cyat = cyph == alTA && cyt >= 10;                            // the gun arrives after 10 ticks
@@ -816,7 +831,7 @@ public class CrewChecks {
             }
             ok(cyaborts == 0 && cyshotRams == 1 && cydone == 1 && cybore == alRD && (cycool == 0 ? cychargeRams == 1 : cychargeRams > 1),
                     "L1 cycle (charge cooldown " + cycool + "): one projectile, the charge retried in place until taken, done (" + cychargeRams + " charge rams)");
-            ok(cytotal >= 120 && cytotal <= 160 + cycool, "L1 cycle about 7 s (" + cytotal + " ticks, cooldown " + cycool + ")");
+            ok(cytotal >= 100 && cytotal <= 150 + cycool, "L1 cycle about 6 s next door (" + cytotal + " ticks, cooldown " + cycool + ")");
         }
         // demo run 11-18: CBC accepts the shell and hands back the spent cartridge it pushed out - taken, keep the cartridge
         ok(CrewAutoloaderRules.taken(alE, alSH, false) && !CrewAutoloaderRules.taken(alE, alE, false) && CrewAutoloaderRules.taken(alSH, alRD, true)
@@ -864,13 +879,10 @@ public class CrewChecks {
             double rc3 = CrewAutoloaderRules.ringCentre(3), rc4 = CrewAutoloaderRules.ringCentre(4);
             // the ring's centre is the footprint's centre: controller-relative cells span [-lo, size - lo) -> centre at size/2 - lo
             ok(f4 && f4seen.size() == 16 && CrewAutoloaderRules.footprintFree(L4, f4all) && !CrewAutoloaderRules.footprintFree(L4, f4one)
-                    && !CrewAutoloaderRules.footprintFree(L4, fpall) && near(rc3, 0.5) && near(rc4, 1.0)
-                    && near(rc4 - 1 + 4 / 2.0, 2.0) && near(rc3 - 1 + 3 / 2.0, 1.0),
-                    "L1 4x4x1 footprint: sixteen cells, the controller an inner one, the ring on the inner cells' shared corner");
-            // user 11-18 "模型可以稍微做大一点 3.5x3.5": drawn 3.5 / 4.5 across; CBC big rounds (1 x 0.625) overlap 0.07 / not at all
-            double ov3 = CrewAutoloaderRules.innerOverlap(3, 1.0, 0.625, 2), ov4 = CrewAutoloaderRules.innerOverlap(4, 1.0, 0.625, 2);
-            ok(near(CrewAutoloaderRules.ringEdge(3), 1.75) && near(CrewAutoloaderRules.ringEdge(4), 2.25) && ov3 > 0.05 && ov3 < 0.09 && ov4 == 0,
-                    "L1 ring sizes: 3x3 drawn to 3.5 (inner overlap " + ov3 + "), 4x4 drawn to 4.5 (none)");
+                    && !CrewAutoloaderRules.footprintFree(L4, fpall) && near(rc3, 0.5) && near(rc4, 0.5),
+                    "L1 v3 footprints: sixteen cells for the 4x4; both carousels centred on the ring's axis = the controller cell's centre");
+            ok(near(CrewAutoloaderRules.ringEdge(3), 1.75) && near(CrewAutoloaderRules.ringEdge(4), 2.25) && near(CrewAutoloaderGeom.edge(3), 1.75)
+                    && near(CrewAutoloaderGeom.pickRadius(4), 2.25 - CrewAutoloaderGeom.LEN / 2), "L1 ring sizes: 3x3 drawn to 3.5, 4x4 to 4.5");
             // user 11-18: real-size rounds, 16 slot units, a big round (CBC's own: 10 x 16 x 10 px) takes 2 -> 8 big or 16 standard
             int UN = CrewAutoloaderRules.SLOTS;
             ok(UN == 16 && CrewAutoloaderRules.big(10) && CrewAutoloaderRules.big(12) && !CrewAutoloaderRules.big(9)
@@ -921,21 +933,8 @@ public class CrewChecks {
             ok(ulone == 0 && CrewAutoloaderRules.placeShot(upz, upc, true) == 0, "L1 pairs: a ulone charge's unit is taken by the next projectile");
             upc[1] = true;                                                      // ... a big one needs the next unit free too
             ok(CrewAutoloaderRules.placeShot(upz, upc, true) == 2 && CrewAutoloaderRules.placeShot(upz, upc, false) == 0, "L1 pairs: a big round skips a ulone charge whose next unit is taken");
-            boolean noseOk = true;
-            for (int u = 0; u < UN; u++) for (int un : new int[]{1, 2}) for (double cd : new double[]{0, 37.5, -200}) {
-                double[] nd = CrewAutoloaderRules.noseDir(u, un, cd);
-                double tr = Math.toRadians(CrewAutoloaderRules.unitDeg(u, un, cd));
-                double rc = CrewAutoloaderRules.centreRadius(1.0);
-                double px = Math.sin(tr) * rc, pz2 = Math.cos(tr) * rc;           // the round's centre: the renderer's (0, 0, +rc) turned
-                double[] od = CrewAutoloaderRules.outDir(u, un, cd);
-                noseOk &= Math.abs(Math.hypot(nd[0], nd[1]) - 1) < 1e-9 && (nd[0] * px + nd[1] * pz2) < -0.99 * rc   // T-90: nose inward
-                        && (od[0] * px + od[1] * pz2) > 0.99 * rc;
-            }
-            ok(noseOk && near(CrewAutoloaderRules.unitDeg(2, 2, 0), 2.5 * 22.5) && near(CrewAutoloaderRules.unitDeg(3, 1, 22.5), 2 * 22.5)
-                    && near(CrewAutoloaderRules.centreRadius(1.0) + 0.5, CrewAutoloaderRules.RING_EDGE),
-                    "L1 ring: noses inward (T-90), a big round centred on its two units, outer ends on the ring's edge, turning with the carousel");
-            double cr = CrewAutoloaderRules.clearRadius(0.625, 2);
-            ok(cr > 0.8 && cr < 0.84, "L1 ring: real-size CBC rounds touch inside r " + cr + " (the drum covers that)");
+            ok(near(CrewAutoloaderGeom.cassetteDeg(2, 2), 2.5 * 22.5) && near(CrewAutoloaderGeom.cassetteDeg(3, 1), 3 * 22.5),
+                    "L1 v3 a cassette's angle: the middle of its units (a big one centred on its two)");
         }
         ok(CrewAutoloaderRules.keepBack(true, true, false) && CrewAutoloaderRules.keepBack(true, true, true) && !CrewAutoloaderRules.keepBack(false, true, true)
                 && CrewAutoloaderRules.keepBack(false, true, false) && !CrewAutoloaderRules.keepBack(true, false, false),
@@ -991,19 +990,94 @@ public class CrewChecks {
             String chargeOnly = alSEL + "," + alTA + "," + alLI + "," + alST + "," + alRC + "," + alLO + "," + alRE + "," + alI;
             ok(full.equals(seqs[0]) && chargeOnly.equals(seqs[1]),
                     "L1 T-90 order: SELECT, TO_ANGLE, LIFT_CASSETTE, RAM_PROJECTILE, STEP_TIER, RAM_CHARGE, LOWER_CASSETTE, RETURN (" + seqs[0] + " / " + seqs[1] + ")");
-            // the carriage: up to the line (projectile tier), one tier down for the charge, back to rest; charge-only straight to the charge tier
-            double ln = 2.0, tr = 0.66;
-            ok(near(CrewAutoloaderRules.carriage(alLI, CrewAutoloaderRules.LIFT_TICKS, ln, tr, false), ln)
-                    && near(CrewAutoloaderRules.carriage(alRS, 3, ln, tr, false), ln)
-                    && near(CrewAutoloaderRules.carriage(alST, CrewAutoloaderRules.STEP_TICKS, ln, tr, false), ln - tr)
-                    && near(CrewAutoloaderRules.carriage(alRC, 3, ln, tr, false), ln - tr)
-                    && near(CrewAutoloaderRules.carriage(alLO, CrewAutoloaderRules.LOWER_TICKS, ln, tr, false), 0)
-                    && near(CrewAutoloaderRules.carriage(alLI, CrewAutoloaderRules.LIFT_TICKS, ln, tr, true), ln - tr)
-                    && CrewAutoloaderRules.carriage(alLI, 0, ln, tr, false) == 0 && CrewAutoloaderRules.carriage(alI, 5, ln, tr, false) == 0,
-                    "L1 T-90 carriage: lift to the projectile tier, step one tier for the charge, lower to rest");
-            ok(near(CrewAutoloaderRules.chain(0), 0) && near(CrewAutoloaderRules.chain(CrewAutoloaderRules.RAM_TICKS / 2.0), 1)
-                    && near(CrewAutoloaderRules.chain(CrewAutoloaderRules.RAM_TICKS), 0) && CrewAutoloaderRules.chain(-1) > 0 && CrewAutoloaderRules.chain(-1) < 1,
-                    "L1 T-90 chain: out to full reach and back within one ram; pressing (part way) while refused");
+            // v3 geometry (T-72 / T-90 reference): a gun facing -x at (4.5, 3.5, 1.5) on a ring axis at (4.5, 1.5), carousel floor y -0.84
+            double[] ga = {5.5, 3.5, 1.5};
+            double gfx = -1, gfz = 0, gdeg = 0;
+            double[] gpick = CrewAutoloaderGeom.pick(4.5, 1.5, -0.84, gfx, gfz, 3);
+            double[] gr0 = CrewAutoloaderGeom.ram(ga, gfx, gfz, gdeg, 0), gr1 = CrewAutoloaderGeom.ram(ga, gfx, gfz, gdeg, 1);
+            double[] gface = CrewAutoloaderGeom.breechFace(ga, CrewAutoloaderGeom.bore(gfx, gfz, gdeg));
+            double frontX = gr0[0] + CrewAutoloaderGeom.LEN / 2 * gfx;                 // the lifted cassette's nose end (x)
+            ok(near(gface[0], 6.0) && near(frontX, 6.0 + CrewAutoloaderGeom.GAP) && near(gr0[1] + CrewAutoloaderGeom.FLOOR + CrewAutoloaderGeom.ROUND_R, 3.5)
+                    && near(gr1[1], gr0[1] - CrewAutoloaderGeom.TIER) && near(gpick[0], 4.5 + CrewAutoloaderGeom.pickRadius(3)) && near(gpick[1], -0.84),
+                    "L1 v3 hoist: picks behind the axis (-F) on the carousel; the lifted cassette's nose GAP behind the breech gface, tray 0 on the bore line, the charge tray one TIER above it");
+            double[] gcL = CrewAutoloaderGeom.carriage(alLI, CrewAutoloaderRules.LIFT_TICKS, gpick, new double[]{4.5, 1.5}, ga, gfx, gfz, gdeg, false);
+            double[] gcLo = CrewAutoloaderGeom.carriage(alLI, CrewAutoloaderRules.LIFT_TICKS, gpick, new double[]{4.5, 1.5}, ga, gfx, gfz, gdeg, true);
+            double[] gcS = CrewAutoloaderGeom.carriage(alST, CrewAutoloaderRules.STEP_TICKS, gpick, new double[]{4.5, 1.5}, ga, gfx, gfz, gdeg, false);
+            double[] gcD = CrewAutoloaderGeom.carriage(alLO, CrewAutoloaderRules.LOWER_TICKS, gpick, new double[]{4.5, 1.5}, ga, gfx, gfz, gdeg, false);
+            double[] gc0 = CrewAutoloaderGeom.carriage(alLI, 0, gpick, new double[]{4.5, 1.5}, ga, gfx, gfz, gdeg, false);
+            double[] gcH = CrewAutoloaderGeom.carriage(alLI, CrewAutoloaderRules.LIFT_TICKS / 2.0, gpick, new double[]{4.5, 1.5}, ga, gfx, gfz, gdeg, false);
+            double[] gcE = CrewAutoloaderGeom.carriage(alLI, 1, gpick, new double[]{4.5, 1.5}, ga, gfx, gfz, gdeg, false);
+            boolean mono = true, outside = true;
+            double prevY = -1e9;
+            for (int k = 0; k <= 26; k++) {
+                double[] q = CrewAutoloaderGeom.carriage(alLI, k, gpick, new double[]{4.5, 1.5}, ga, gfx, gfz, gdeg, false);
+                mono &= q[1] >= prevY - 1e-9;
+                prevY = q[1];
+                outside &= q[0] >= gpick[0] - 1e-9 && q[0] <= gr0[0] + 1e-9;
+            }
+            ok(near(gcL[1], gr0[1]) && near(gcL[0], gr0[0]) && near(gcLo[1], gr1[1]) && near(gcS[1], gr1[1]) && near(gcD[1], gpick[1]) && near(gc0[1], gpick[1])
+                    && near(gcE[1], gpick[1]) && gcE[0] > gpick[0] && mono && outside,
+                    "L1 v3 carriage: slides out along its spoke first (the line is farther out), then straight up behind the breech to tray 0 on the line; charge-only to tray 1; STEP down a tray; lowered back");
+            double gst = CrewAutoloaderGeom.stroke(), gbs = CrewAutoloaderGeom.baseStart();
+            double gout = CrewAutoloaderRules.RAM_TICKS * 0.45;
+            ok(near(CrewAutoloaderGeom.chainReach(0, gst, gbs), 0) && near(CrewAutoloaderGeom.chainReach(gout, gst, gbs), gst)
+                    && near(CrewAutoloaderGeom.chainReach(CrewAutoloaderRules.RAM_TICKS, gst, gbs), 0) && near(CrewAutoloaderGeom.chainReach(-1, gst, gbs), gbs)
+                    && near(CrewAutoloaderGeom.roundTravel(gst), CrewAutoloaderGeom.ROUND_LEN + CrewAutoloaderGeom.GAP) && CrewAutoloaderGeom.roundTravel(gbs) == 0
+                    && CrewAutoloaderGeom.roundVisible(CrewAutoloaderGeom.roundTravel(gst) - 0.1) && !CrewAutoloaderGeom.roundVisible(CrewAutoloaderGeom.roundTravel(gst)),
+                    "L1 v3 chain: gout to the breech gface (the round's base goes in flush, then it is not drawn), back; pressing on the base while refused");
+            boolean gin = true, gmono = true;
+            double gprev = -1;
+            for (double gage = 0; gage <= CrewAutoloaderRules.RAM_TICKS + 4; gage += 0.25) {
+                double gtr = CrewAutoloaderGeom.roundTravelAt(gage);
+                gmono &= gtr >= gprev - 1e-9;
+                gprev = gtr;
+                if (gage >= gout) gin &= !CrewAutoloaderGeom.roundVisible(gtr);
+            }
+            ok(gmono && gin && CrewAutoloaderGeom.roundTravelAt(-1) == 0 && CrewAutoloaderGeom.roundVisible(CrewAutoloaderGeom.roundTravelAt(gout * 0.5)),
+                    "L1 v3 round: goes in with the chain tip and stays in the bore while the chain goes back (frame sheets 11-18: it came back out)");
+            double[] gmo = CrewAutoloaderGeom.mouth(ga, gfx, gfz, gdeg);
+            ok(near(gmo[0] - gst * gfx * -1, gface[0]) || near(gmo[0] + gst * gfx, gface[0]), "L1 v3 chain: mouth to breech gface = stroke");
+            // the stub (T-90): gout of the breech into the catcher, up the chute to the hatch, thrown back over the turret's rear, lands
+            double gland = 2.0;
+            double[] s0 = CrewAutoloaderGeom.stub(0, ga, gfx, gfz, 1, gland), sC = CrewAutoloaderGeom.stub(CrewAutoloaderGeom.EJ_CATCH, ga, gfx, gfz, 1, gland);
+            double[] gh = CrewAutoloaderGeom.hatch(ga, gfx, gfz, 1), gcc = CrewAutoloaderGeom.catcher(ga, gfx, gfz, 1);
+            double[] sH = CrewAutoloaderGeom.stub(CrewAutoloaderGeom.EJ_CATCH + CrewAutoloaderGeom.EJ_LIFT - 1e-6, ga, gfx, gfz, 1, gland);
+            double[] sF = CrewAutoloaderGeom.stub(CrewAutoloaderGeom.EJ_CATCH + CrewAutoloaderGeom.EJ_LIFT + 6, ga, gfx, gfz, 1, gland);
+            double[] sL = CrewAutoloaderGeom.stub(1e6, ga, gfx, gfz, 1, gland), glp = CrewAutoloaderGeom.landing(ga, gfx, gfz, 1, gland);
+            ok(near(s0[0], gface[0]) && near(sC[0], gcc[0]) && near(sC[2], gcc[2]) && sC[4] == 1 && near(sH[1], gh[1] + 0.05) && sF[4] == 2
+                    && sF[1] > gh[1] && sF[0] > gh[0] && sL[4] == 3 && near(sL[1], gland) && near(glp[0], sL[0]) && glp[0] > ga[0] + 1,
+                    "L1 v3 stub: breech gface -> catcher -> chute -> thrown back (-F) and up -> lands behind the turret where the real cartridge is put");
+            double hO = CrewAutoloaderGeom.EJ_CATCH + CrewAutoloaderGeom.EJ_LIFT - CrewAutoloaderGeom.EJ_HATCH_OPEN;
+            ok(CrewAutoloaderGeom.hatchDeg(0) == 0 && CrewAutoloaderGeom.hatchDeg(hO + CrewAutoloaderGeom.EJ_HATCH_OPEN) == 105
+                    && CrewAutoloaderGeom.hatchDeg(CrewAutoloaderGeom.EJ_CATCH + CrewAutoloaderGeom.EJ_LIFT + 2) == 105 && CrewAutoloaderGeom.hatchDeg(200) == 0,
+                    "L1 v3 hatch: opens before the stub reaches it, open while it is thrown, closed after");
+            // the clipping self-check's sample points cover every part (and the gun's anchor cell is never inside the lifted cassette)
+            var gparts = CrewAutoloaderCheck.parts(new double[]{4.5, 1.5}, -0.84, ga, gfx, gfz, gdeg, 3, 1);
+            boolean allSampled = gparts.size() >= 8;
+            for (var ge : gparts.values()) allSampled &= ge.size() > 4;
+            boolean casClear = true;
+            for (double[] q : gparts.get("cassette (lift / ram / lower)")) if (Math.floor(q[0]) == 5 && Math.floor(q[1]) == 3 && Math.floor(q[2]) == 1) casClear = false;
+            boolean chainClear = true;
+            for (double[] q : gparts.get("chain at full reach")) if (q[0] < 6.0) chainClear = false;
+            ok(allSampled && casClear && chainClear, "L1 v3 self-check: " + gparts.size() + " gparts sampled; the cassette and chain never enter the breech's cell");
+            // the catcher's stay: from the catcher's rear face to the near rail, never in the breech's cell or the cassette up top
+            double[] gpk = CrewAutoloaderGeom.pick(4.5, 1.5, -0.84, gfx, gfz, 3);
+            double[][][] gstay = CrewAutoloaderGeom.stay(gpk, new double[]{4.5, 1.5}, ga, gfx, gfz, gdeg, 1);
+            double[][] grl = CrewAutoloaderGeom.rails(gpk, new double[]{4.5, 1.5}, ga, gfx, gfz, gdeg);
+            double[] gpost = CrewAutoloaderGeom.add(grl[0], CrewAutoloaderGeom.side(gfx, gfz), CrewAutoloaderGeom.RAIL_HALF);
+            double[] gcat = CrewAutoloaderGeom.catcher(ga, gfx, gfz, 1);
+            boolean stayOk = near(gstay[1][1][0], gpost[0]) && near(gstay[1][1][2], gpost[2]) && near(gstay[0][1][0], gstay[1][0][0])
+                    && near(gstay[0][0][1], gcat[1] + CrewAutoloaderGeom.CATCH_H / 2) && gpost[1] <= gstay[1][1][1] && grl[1][1] >= gstay[1][1][1];
+            double[] gtop = CrewAutoloaderGeom.carriage(CrewAutoloaderRules.RAM_PROJECTILE, 0, gpk, new double[]{4.5, 1.5}, ga, gfx, gfz, gdeg, false);
+            double[] gtd = CrewAutoloaderGeom.bore(gfx, gfz, gtop[3]), gtu = CrewAutoloaderGeom.up(gfx, gfz, gtop[3]), gts = CrewAutoloaderGeom.side(gfx, gfz);
+            double[] gtm = CrewAutoloaderGeom.add(new double[]{gtop[0], gtop[1], gtop[2]}, gtu, CrewAutoloaderGeom.HEIGHT / 2);
+            for (double[] q : gparts.get("catcher stay")) {
+                if (Math.floor(q[0]) == 5 && Math.floor(q[1]) == 3 && Math.floor(q[2]) == 1) stayOk = false;
+                double[] gq = {q[0] - gtm[0], q[1] - gtm[1], q[2] - gtm[2]};
+                double pd = gq[0] * gtd[0] + gq[1] * gtd[1] + gq[2] * gtd[2], pu = gq[0] * gtu[0] + gq[1] * gtu[1] + gq[2] * gtu[2], ps = gq[0] * gts[0] + gq[2] * gts[2];
+                if (Math.abs(pd) < CrewAutoloaderGeom.LEN / 2 && Math.abs(pu) < CrewAutoloaderGeom.HEIGHT / 2 && Math.abs(ps) < CrewAutoloaderGeom.BIG_W / 2) stayOk = false;
+            }
+            ok(stayOk, "L1 v3 catcher stay: catcher's rear face -> rails' plane -> near rail (on it), clear of the breech's cell and the cassette up top");
             // abort with the cassette up: down, then RETURN ends it - no ram after the abort
             int ph = alRS, tk = 0, rams = 0, guard = 0;
             int[] ar = CrewAutoloaderRules.step(ph, CrewAutoloaderRules.RAM_WAIT - 1, 1, true, true, alE, -1);

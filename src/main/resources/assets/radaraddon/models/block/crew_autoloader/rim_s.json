@@ -1,0 +1,79 @@
+{
+ "credit": "radaraddon CREW-L1 v3 (tools/ai/crew/art/build_autoloader_art.py)",
+ "textures": {
+  "stripe": "radaraddon:block/crew_autoloader/stripe",
+  "gunmetal": "radaraddon:block/crew_autoloader/gunmetal",
+  "steel": "radaraddon:block/crew_autoloader/steel",
+  "particle": "radaraddon:block/crew_autoloader/stripe"
+ },
+ "elements": [
+  {
+   "from": [
+    2.237,
+    0,
+    7.25
+   ],
+   "to": [
+    13.763,
+    3,
+    8.75
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      2.237,
+      13,
+      13.763,
+      16
+     ],
+     "texture": "#stripe"
+    },
+    "south": {
+     "uv": [
+      2.237,
+      13,
+      13.763,
+      16
+     ],
+     "texture": "#gunmetal"
+    },
+    "east": {
+     "uv": [
+      7.25,
+      13,
+      8.75,
+      16
+     ],
+     "texture": "#gunmetal"
+    },
+    "west": {
+     "uv": [
+      7.25,
+      13,
+      8.75,
+      16
+     ],
+     "texture": "#gunmetal"
+    },
+    "up": {
+     "uv": [
+      2.237,
+      7.25,
+      13.763,
+      8.75
+     ],
+     "texture": "#steel"
+    },
+    "down": {
+     "uv": [
+      2.237,
+      7.25,
+      13.763,
+      8.75
+     ],
+     "texture": "#gunmetal"
+    }
+   }
+  }
+ ]
+}

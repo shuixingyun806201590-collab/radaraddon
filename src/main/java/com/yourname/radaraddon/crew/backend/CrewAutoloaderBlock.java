@@ -1,7 +1,6 @@
 package com.yourname.radaraddon.crew.backend;
 
 import com.yourname.radaraddon.crew.CrewContent;
-import com.yourname.radaraddon.turret.TurretFrames;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -39,10 +38,12 @@ import org.jetbrains.annotations.Nullable;
  * clicked cell, facing the player's way (= the gun's); refused with a hint unless all nine cells are free. Breaking (or blowing
  * up) any cell removes all nine and drops ONE item (loot: centre only) plus the rounds inside (the centre's block entity).
  * <p>
- * No block model (drawn by the centre's block entity renderer, which turns with the turret - TK-022 "renderTurn"), so no
- * {@code carried} state is needed. Live in an active turret (turret_live, every part - one block id): empty shape, the
- * turret's stand-in cells take the hits / clicks (dynamicShape). Right click any cell with a round: into a free carousel cell.
- * Top-level.
+ * No block model (drawn by the centre's block entity renderer). v3 (user 11-18, T-72 / T-90 reference): it is placed in
+ * the hull layer right UNDER a turret ring (the centre under the ring; refused elsewhere with a hint) and is a plain ship
+ * block - not turret_live; the renderer turns the carousel and the turret-side parts with the ring above. It lets light
+ * through (its cells are mostly open machinery; a dark cell would draw the parts black). Blown up with rounds aboard it
+ * cooks off (TURRET's charge rule: TurretAmmo units -> TurretCookoff.power). Right click any cell with a round: into a free
+ * carousel cell. Top-level.
  */
 public class CrewAutoloaderBlock extends BaseEntityBlock {
     public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
@@ -96,6 +97,11 @@ public class CrewAutoloaderBlock extends BaseEntityBlock {
             BlockPos at = c.offset(o[0], 0, o[1]);
             free[p] = p == ctrl() || level.isInWorldBounds(at) && level.getBlockState(at).canBeReplaced(ctx);
         }
+        if (!level.getBlockState(c.above()).is(com.yourname.radaraddon.turret.TurretRegistry.RING.get())) {
+            Player pl = ctx.getPlayer();
+            if (pl != null && !level.isClientSide()) pl.displayClientMessage(Component.translatable("crew.radaraddon.autoloader_no_ring"), true);
+            return null;
+        }
         if (!CrewAutoloaderRules.footprintFree(size(), free)) {
             Player pl = ctx.getPlayer();
             if (pl != null && !level.isClientSide()) pl.displayClientMessage(Component.translatable(
@@ -123,7 +129,25 @@ public class CrewAutoloaderBlock extends BaseEntityBlock {
 
     @Override
     public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext ctx) {
-        return TurretFrames.live(level, pos) ? Shapes.empty() : Shapes.block();
+        return Shapes.block();
+    }
+
+    /** v3 (user 11-18 "一大块黑的"): light passes the carousel's cells, so the parts drawn in them are lit. */
+    @Override
+    public boolean propagatesSkylightDown(BlockState state, BlockGetter level, BlockPos pos) {
+        return true;
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public int getLightBlock(BlockState state, BlockGetter level, BlockPos pos) {
+        return 0;
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public float getShadeBrightness(BlockState state, BlockGetter level, BlockPos pos) {
+        return 1.0F;
     }
 
     @Nullable
@@ -165,8 +189,34 @@ public class CrewAutoloaderBlock extends BaseEntityBlock {
         super.playerWillDestroy(level, pos, state, player);
     }
 
+    /** Guards the cook-off's own explosion from cooking off again. */
+    private static boolean cooking;
+
+    /**
+     * Blown up: with rounds aboard the carousel cooks off (user 11-18 "会殉爆"; TURRET's rule: TurretAmmo units ->
+     * TurretCookoff.power), the rounds are gone; else the whole carousel goes as when broken.
+     */
     @Override
     public void onBlockExploded(BlockState state, Level level, BlockPos pos, net.minecraft.world.level.Explosion explosion) {
+        if (!level.isClientSide() && !cooking && level.getBlockEntity(center(pos, state)) instanceof CrewAutoloaderBlockEntity be) {
+            net.minecraftforge.items.IItemHandler h = be.getCapability(net.minecraftforge.common.capabilities.ForgeCapabilities.ITEM_HANDLER, null).orElse(null);
+            double units = h == null ? 0 : com.yourname.radaraddon.turret.TurretAmmo.units(h);
+            if (units > 0) {
+                com.yourname.radaraddon.turret.TurretAmmo.consume(h);
+                double power = com.yourname.radaraddon.turret.TurretCookoff.power(units);
+                com.yourname.radaraddon.crew.CrewSeats.log("autoloader %s: COOK-OFF %.1f units -> power %.1f", be.getBlockPos().toShortString(), units, power);
+                BlockPos c = be.getBlockPos();
+                cooking = true;
+                try {
+                    removeAll(level, pos, state, false);
+                    level.explode(null, c.getX() + 0.5, c.getY() + 0.7, c.getZ() + 0.5, (float) power, Level.ExplosionInteraction.BLOCK);
+                } finally {
+                    cooking = false;
+                }
+                super.onBlockExploded(state, level, pos, explosion);
+                return;
+            }
+        }
         if (!level.isClientSide()) removeAll(level, pos, state, true);
         super.onBlockExploded(state, level, pos, explosion);
     }

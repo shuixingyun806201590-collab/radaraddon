@@ -1,0 +1,282 @@
+{
+ "credit": "radaraddon CREW-L1 v3 (tools/ai/crew/art/build_autoloader_art.py)",
+ "textures": {
+  "stripe": "radaraddon:block/crew_autoloader/stripe",
+  "gunmetal": "radaraddon:block/crew_autoloader/gunmetal",
+  "particle": "radaraddon:block/crew_autoloader/stripe"
+ },
+ "elements": [
+  {
+   "from": [
+    3,
+    0,
+    3
+   ],
+   "to": [
+    13,
+    1.5,
+    4.2
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      3,
+      14.5,
+      13,
+      16.0
+     ],
+     "texture": "#gunmetal"
+    },
+    "south": {
+     "uv": [
+      3,
+      14.5,
+      13,
+      16.0
+     ],
+     "texture": "#gunmetal"
+    },
+    "east": {
+     "uv": [
+      3,
+      14.5,
+      4.2,
+      16.0
+     ],
+     "texture": "#gunmetal"
+    },
+    "west": {
+     "uv": [
+      3,
+      14.5,
+      4.2,
+      16.0
+     ],
+     "texture": "#gunmetal"
+    },
+    "up": {
+     "uv": [
+      3,
+      3,
+      13,
+      4.2
+     ],
+     "texture": "#stripe"
+    },
+    "down": {
+     "uv": [
+      3,
+      3,
+      13,
+      4.2
+     ],
+     "texture": "#gunmetal"
+    }
+   }
+  },
+  {
+   "from": [
+    3,
+    0,
+    11.8
+   ],
+   "to": [
+    13,
+    1.5,
+    13
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      3,
+      14.5,
+      13,
+      16.0
+     ],
+     "texture": "#gunmetal"
+    },
+    "south": {
+     "uv": [
+      3,
+      14.5,
+      13,
+      16.0
+     ],
+     "texture": "#gunmetal"
+    },
+    "east": {
+     "uv": [
+      11.8,
+      14.5,
+      13.0,
+      16.0
+     ],
+     "texture": "#gunmetal"
+    },
+    "west": {
+     "uv": [
+      11.8,
+      14.5,
+      13.0,
+      16.0
+     ],
+     "texture": "#gunmetal"
+    },
+    "up": {
+     "uv": [
+      3,
+      11.8,
+      13,
+      13.0
+     ],
+     "texture": "#stripe"
+    },
+    "down": {
+     "uv": [
+      3,
+      11.8,
+      13,
+      13.0
+     ],
+     "texture": "#gunmetal"
+    }
+   }
+  },
+  {
+   "from": [
+    3,
+    0,
+    4.2
+   ],
+   "to": [
+    4.2,
+    1.5,
+    11.8
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      3,
+      14.5,
+      4.2,
+      16.0
+     ],
+     "texture": "#gunmetal"
+    },
+    "south": {
+     "uv": [
+      3,
+      14.5,
+      4.2,
+      16.0
+     ],
+     "texture": "#gunmetal"
+    },
+    "east": {
+     "uv": [
+      4.2,
+      14.5,
+      11.8,
+      16.0
+     ],
+     "texture": "#gunmetal"
+    },
+    "west": {
+     "uv": [
+      4.2,
+      14.5,
+      11.8,
+      16.0
+     ],
+     "texture": "#gunmetal"
+    },
+    "up": {
+     "uv": [
+      3,
+      4.2,
+      4.2,
+      11.8
+     ],
+     "texture": "#stripe"
+    },
+    "down": {
+     "uv": [
+      3,
+      4.2,
+      4.2,
+      11.8
+     ],
+     "texture": "#gunmetal"
+    }
+   }
+  },
+  {
+   "from": [
+    11.8,
+    0,
+    4.2
+   ],
+   "to": [
+    13,
+    1.5,
+    11.8
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      11.8,
+      14.5,
+      13.0,
+      16.0
+     ],
+     "texture": "#gunmetal"
+    },
+    "south": {
+     "uv": [
+      11.8,
+      14.5,
+      13.0,
+      16.0
+     ],
+     "texture": "#gunmetal"
+    },
+    "east": {
+     "uv": [
+      4.2,
+      14.5,
+      11.8,
+      16.0
+     ],
+     "texture": "#gunmetal"
+    },
+    "west": {
+     "uv": [
+      4.2,
+      14.5,
+      11.8,
+      16.0
+     ],
+     "texture": "#gunmetal"
+    },
+    "up": {
+     "uv": [
+      11.8,
+      4.2,
+      13.0,
+      11.8
+     ],
+     "texture": "#stripe"
+    },
+    "down": {
+     "uv": [
+      11.8,
+      4.2,
+      13.0,
+      11.8
+     ],
+     "texture": "#gunmetal"
+    }
+   }
+  }
+ ]
+}

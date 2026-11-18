@@ -3,284 +3,386 @@ package com.yourname.radaraddon.crew.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import com.yourname.radaraddon.crew.backend.CrewAutoloaderBlockEntity;
+import com.yourname.radaraddon.crew.backend.CrewAutoloaderGeom;
 import com.yourname.radaraddon.crew.backend.CrewAutoloaderRules;
-import com.yourname.radaraddon.turret.TurretFrames;
+import com.yourname.radaraddon.turret.TurretRingBlockEntity;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.client.model.data.ModelData;
+import org.joml.Quaternionf;
 
 /**
- * CREW-L1 (PL-027): the carousel autoloader, drawn by its controller's block entity (3 x 3 drawn to 3.5, 4 x 4 drawn to 4.5;
- * user 11-18). User 11-18 "这个装弹臂细节约等于0 需要重新设计 完全参考 t90 的自动装弹机": placeholder parts after the T-72 / T-90
- * AZ autoloader, each replaced by ART-AL1's model {@code radaraddon:block/crew_autoloader_<part>} once that file exists:
+ * CREW-L1 v3 (user 11-18: "材质一眼有问题；没有认真参照；动画有逻辑错误、不够丝滑；穿模很多；抛壳动画不行"; coordinator: "一大块黑的"):
+ * the T-72 / T-90 style autoloader, every part where {@link CrewAutoloaderGeom} puts it, every part our own textured model
+ * ({@code radaraddon:block/crew_autoloader/*}, tools/ai/crew/art/build_autoloader_art.py), every round CBC's own model:
  * <ul>
- *   <li>base plate and centre drum; the carousel of two-tier CASSETTES (one per round, 2 units wide for a big round): the
- *   projectile lies in the lower tier, its charge in the upper, both radial with the NOSE INWARD; the carousel turns the
- *   cassettes so the selected one comes to the loading position (behind the gun, the frame's +z);</li>
- *   <li>the elevator: a lift frame with two guide rails at the loading position and a carriage that grips the whole cassette and
- *   lifts it until the projectile tier is on the breech line, then steps it one tier (down) for the charge, then lowers it;</li>
- *   <li>the chain rammer: a housing behind the lift and a chain of linked segments that runs out along the line into the
- *   breech and back, once for the projectile and once for the charge (the rammed round rides in front of it);</li>
- *   <li>the spent-cartridge catcher beside the breech: the cartridge CBC hands back on the next load drops into it.</li>
+ *   <li>hull side (fixed): the base plates of the footprint;</li>
+ *   <li>turret side (turned with the ring above): the hub, the turntable (spokes, rim) and its cassettes - two trays,
+ *   projectile below, charge above, tips toward the centre - the carousel turning (eased) to bring the selected one to the
+ *   loading position behind the gun; the hoist: two rails from the carousel to above the breech line and the carriage
+ *   gripping the cassette's end, lifting it, stepping it a tray, lowering it; the chain rammer: housing behind the hoist,
+ *   articulated links running out of its mouth along the bore with the head pushing the round's base until the round is in
+ *   (it is no longer drawn once its base passes the breech face); the stub catcher beside the breech, the chute and the roof
+ *   hatch - after a shot the stub drops out of the breech into the catcher, rides up the chute, the hatch opens and the stub
+ *   is thrown out end over end and lies where it lands until the real spent cartridge is put there.</li>
  * </ul>
- * Rounds are the stored stacks drawn with their own CBC / add-on models at real size ({@link CrewRoundDraw}, user 11-18).
- * Turns with the turret (TurretFrames.renderTurn), faces the gun as built; draws into the buffer the dispatcher gives.
- * Top-level.
+ * Smooth: every motion is timed from the synced phase start ({@code gameTime - phaseAt + partialTick}) and eased. Light: each
+ * part samples the light where it is (its cell turned with the turret, or the cell above when that one is solid) - never the
+ * block's own cell for everything (that drew the earlier carousel black). Model sheet: the entity cutout sheet (faces shaded
+ * by normal, as TurretTrunnionRenderer). Top-level.
  */
 public final class CrewAutoloaderRenderer implements BlockEntityRenderer<CrewAutoloaderBlockEntity> {
-    /** ART-AL1 part models (registered by CrewClient when the file exists). */
-    static final String[] PARTS = {"base", "drum", "cassette", "cassette_large", "lift_frame", "lift_carriage", "rammer_housing", "chain", "catcher"};
-    private static final BlockState PLATE_S = Blocks.GRAY_CONCRETE.defaultBlockState(), METAL = Blocks.IRON_BLOCK.defaultBlockState(),
-            DARK = Blocks.BLACK_CONCRETE.defaultBlockState(), GREEN = Blocks.GREEN_TERRACOTTA.defaultBlockState(),
-            LINK_A = Blocks.IRON_BLOCK.defaultBlockState(), LINK_B = Blocks.GRAY_CONCRETE.defaultBlockState();
-    /** Base plate thickness, a tray floor's thickness, the gap between the two tiers' round bottoms (≈ 0.625 round + floor). */
-    static final float PLATE = 0.03f, FLOOR = 0.025f, TIER = 0.66f;
-    /** The lower tier's round bottom above the carousel's base; a cassette's length (radial) and its frame height. */
-    static final float Y0 = PLATE + FLOOR, CASSETTE_LEN = 1.04f, FRAME_H = 1.32f;
-    /** Ticks a spent cartridge is drawn dropping into the catcher. */
-    static final int EJECT_TICKS = 16;
+    /** Our part models (registered by CrewClient). */
+    static final String[] PARTS = {"base_tile", "hub", "arm_s", "arm_l", "rim_s", "rim_l", "cassette_big", "cassette_std", "rail",
+            "carriage", "housing", "link", "head", "catcher", "chute", "hatch_frame", "hatch_lid"};
+    /** Chain link pitch (blocks). */
+    static final double LINK = 0.17;
+    /** How long a landed stub is drawn lying (ticks) when no real cartridge comes (no next load). */
+    static final int LIE_MAX = 600;
+    /** Ticks the landed stub takes to shrink away once the real spent cartridge lies there (no pop to the small dropped item). */
+    static final double STUB_SHRINK = 6;
+    private static ItemStack stub = ItemStack.EMPTY;
 
     public CrewAutoloaderRenderer(BlockEntityRendererProvider.Context ctx) {}
 
     public static ResourceLocation part(String name) {
-        return new ResourceLocation("radaraddon", "block/crew_autoloader_" + name);
+        return new ResourceLocation("radaraddon", "block/crew_autoloader/" + name);
+    }
+
+    @Override
+    public boolean shouldRenderOffScreen(CrewAutoloaderBlockEntity be) {
+        return true;
+    }
+
+    @Override
+    public int getViewDistance() {
+        return 96;
     }
 
     @Override
     public void render(CrewAutoloaderBlockEntity be, float pt, PoseStack pose, MultiBufferSource buf, int light, int overlay) {
-        pose.pushPose();
-        double[] turn = TurretFrames.renderTurn(be.getLevel(), be.getBlockPos(), pt);
-        if (turn != null) {
-            pose.translate(turn[0], turn[1], turn[2]);
-            pose.mulPose(Axis.YP.rotationDegrees((float) -turn[3]));
-            pose.translate(-turn[0], -turn[1], -turn[2]);
-        }
-        int phase = be.phase();
+        Level level = be.getLevel();
+        if (level == null) return;
+        BlockPos pos = be.getBlockPos();
         int size = be.size();
-        float t = be.phaseTicks() + (phase == CrewAutoloaderRules.IDLE ? 0f : pt);
-        float c0 = (float) CrewAutoloaderRules.ringCentre(size), edge = (float) CrewAutoloaderRules.ringEdge(size);
-        float facingDeg = 180f - be.gunFacing().toYRot();
-        float carousel = carouselDeg(be, phase, t);
+        Ctx c = new Ctx(be, level, pos, buf, pt);
+        // ---- hull side: the base plates (the footprint does not turn)
+        for (int p = 0; p < CrewAutoloaderRules.parts(size); p++) {
+            int[] o = CrewAutoloaderRules.partOffset(size, p);
+            pose.pushPose();
+            pose.translate(o[0], 0, o[1]);
+            c.model(pose, "base_tile", new double[]{pos.getX() + o[0] + 0.5, pos.getY() + 1.2, pos.getZ() + o[1] + 0.5}, false);
+            pose.popPose();
+        }
+        // ---- turret side
+        pose.pushPose();
+        if (c.ring != null) {
+            Vec3 pv = c.ring.pivotCentre();
+            double yaw = c.ring.yaw(pt);
+            pose.translate(pv.x - pos.getX(), pv.y - pos.getY(), pv.z - pos.getZ());
+            pose.mulPose(Axis.YP.rotationDegrees((float) -yaw));
+            pose.translate(-(pv.x - pos.getX()), -(pv.y - pos.getY()), -(pv.z - pos.getZ()));
+        }
+        long now = level.getGameTime();
+        int phase = be.phase();
+        double t = phase == CrewAutoloaderRules.IDLE ? 0 : (now - be.phaseAt()) + pt;
+        double fx = be.gunFacing().getStepX(), fz = be.gunFacing().getStepZ();
+        double[] axis = be.axis();
+        double floor = be.floorY(), baseTop = be.baseTopY();
+        double[] anchor = be.anchor();
+        double deg = be.loadAngle();
+        // hub
+        c.at(pose, new double[]{axis[0], baseTop, axis[1]}, 0, 0, () -> c.model(pose, "hub", new double[]{axis[0], floor + 0.5, axis[1]}, true));
+        // turntable + cassettes, turned so the selected cassette is at the loading position (-F)
+        double load = Math.toDegrees(Math.atan2(-fx, -fz));
+        double car = be.carousel(t);
         int lifted = be.trayCell();
         boolean up = lifted >= 0 && (CrewAutoloaderRules.raised(phase) || phase == CrewAutoloaderRules.LOWER_CASSETTE);
-
-        pose.pushPose();
-        pose.translate(c0, 0, c0);
-        pose.mulPose(Axis.YP.rotationDegrees(facingDeg));               // the gun's way = -z, the loading position = +z
-        // ---- base plate + drum
-        if (!model(pose, buf, "base", light, overlay)) box(pose, buf, PLATE_S, -edge, 0, -edge, edge, PLATE, edge, light, overlay);
-        float rIn = edge - CASSETTE_LEN;
-        pose.pushPose();
-        pose.mulPose(Axis.YP.rotationDegrees(-carousel));
-        float hw = Math.max(0.2f, rIn - 0.03f) * 0.72f;                   // a box inside the inner ends' circle
-        if (!model(pose, buf, "drum", light, overlay)) box(pose, buf, GREEN, -hw, PLATE, -hw, hw, FRAME_H, hw, light, overlay);
-        pose.popPose();
-        // ---- the carousel's cassettes (one per round start unit; an empty unit: an empty one-unit cassette)
-        int n = CrewAutoloaderRules.SLOTS;
-        for (int u = 0; u < n; u++) {
-            if (u > 0 && be.unitsAt(u - 1) >= CrewAutoloaderRules.BIG_UNITS) continue;      // the second unit of a big round
+        double edge = CrewAutoloaderGeom.edge(size), rc = CrewAutoloaderGeom.pickRadius(size);
+        String sfx = size == CrewAutoloaderRules.LARGE ? "_l" : "_s";
+        for (int k = 0; k < CrewAutoloaderRules.SLOTS; k++) {
+            double a = load + k * 22.5 - car;
+            double ar = a + 11.25;
+            c.radial(pose, axis, baseTop, ar, 0.45, () -> c.modelOff(pose, "arm" + sfx, c.polar(axis, floor + 0.1, ar, edge * 0.7), 0.5, 0, 0));
+            c.radial(pose, axis, baseTop, a, edge - 0.05, () -> c.modelOff(pose, "rim" + sfx, c.polar(axis, floor + 0.2, a, edge - 0.1), 0.5, 0, 0.5));
+        }
+        for (int u = 0; u < CrewAutoloaderRules.SLOTS; u++) {
+            if (u > 0 && be.unitsAt(u - 1) >= CrewAutoloaderRules.BIG_UNITS) continue;   // the second unit of a big round
+            if (up && u == lifted) continue;                                            // on the hoist
             int units = Math.max(1, be.unitsAt(u));
-            if (up && u == lifted) continue;                                 // on the elevator
-            pose.pushPose();
-            pose.mulPose(Axis.YP.rotationDegrees((float) CrewAutoloaderRules.unitDeg(u, units, carousel)));   // outward = +z
-            cassette(be, u, units, pose, buf, light, overlay, edge);
-            pose.popPose();
+            double a = load + CrewAutoloaderGeom.cassetteDeg(u, units) - car;
+            double[] where = c.polar(axis, floor, a, rc);
+            final int uu = u, un = units;
+            c.at(pose, where, a, 0, () -> c.cassette(pose, uu, un, where, null, 0));   // model +z outward, nose (-z) inward
         }
-        // ---- the elevator at the loading position (+z): rails, crossbar, carriage + the lifted cassette
-        float line = lineY(be);                                             // the breech line above the base
-        float liftTo = line - (Y0 + 0.3125f);                               // puts the lower tier's centre on the line
-        float h = up ? (float) CrewAutoloaderRules.carriage(phase, t, liftTo, TIER, be.chargeOnly()) : 0f;
-        float railX = 0.46f, railZ = edge + 0.07f, railTop = line + TIER + 0.45f;
-        if (!model(pose, buf, "lift_frame", light, overlay)) {
-            box(pose, buf, DARK, -railX - 0.04f, 0, railZ - 0.04f, -railX + 0.04f, railTop, railZ + 0.04f, light, overlay);
-            box(pose, buf, DARK, railX - 0.04f, 0, railZ - 0.04f, railX + 0.04f, railTop, railZ + 0.04f, light, overlay);
-            box(pose, buf, DARK, -railX - 0.04f, railTop - 0.08f, railZ - 0.04f, railX + 0.04f, railTop, railZ + 0.04f, light, overlay);
-        }
-        pose.pushPose();
-        pose.translate(0, h, 0);
-        if (!model(pose, buf, "lift_carriage", light, overlay)) {
-            box(pose, buf, METAL, -railX, 0.02f, railZ - 0.06f, railX, 0.16f, railZ + 0.06f, light, overlay);          // crosshead on the rails
-            box(pose, buf, METAL, -0.40f, 0.0f, rIn, -0.36f, 0.06f, railZ, light, overlay);                            // two arms under the cassette
-            box(pose, buf, METAL, 0.36f, 0.0f, rIn, 0.40f, 0.06f, railZ, light, overlay);
-            box(pose, buf, METAL, -0.40f, 0.06f, edge - 0.06f, -0.36f, 0.5f, edge, light, overlay);                    // grips on its end plate
-            box(pose, buf, METAL, 0.36f, 0.06f, edge - 0.06f, 0.40f, 0.5f, edge, light, overlay);
-        }
-        if (up) cassette(be, lifted, Math.max(1, be.unitsAt(lifted)), pose, buf, light, overlay, edge);
-        pose.popPose();
-        // ---- the chain rammer: housing behind the lift, chain out along the line into the breech
-        float[] b = breechLocal(be, c0, facingDeg, line);                   // the breech's centre in this frame
-        float baseZ = edge;                                                 // a lifted round's base (outer end)
-        float dx = b[0], dz = b[2] - baseZ, len = (float) Math.hypot(dx, dz);
-        if (len < 0.3f) { dx = 0; dz = -1; len = 1; }
-        float ux = dx / len, uz = dz / len;                                 // the ram direction (toward the breech)
-        float housingZ = railZ + 0.42f;
-        if (!model(pose, buf, "rammer_housing", light, overlay)) {
-            box(pose, buf, DARK, -0.2f, line - 0.18f, housingZ - 0.28f, 0.2f, line + 0.18f, housingZ + 0.28f, light, overlay);
-            box(pose, buf, METAL, -0.08f, line - 0.08f, housingZ - 0.34f, 0.08f, line + 0.08f, housingZ - 0.28f, light, overlay);
-        }
-        boolean ramming = phase == CrewAutoloaderRules.RAM_PROJECTILE || phase == CrewAutoloaderRules.RAM_CHARGE;
-        int takenAt = be.ramTakenAt();
-        float age = takenAt < 0 ? -1f : t - takenAt;
-        float reach = ramming ? (float) CrewAutoloaderRules.chain(age) : 0f;
-        float stroke = len;                                                  // the round's base from the cassette's edge to the breech centre
-        float tipX = ux * stroke * reach, tipZ = baseZ + 0.02f + uz * stroke * reach;
-        chain(pose, buf, light, overlay, 0, line, housingZ - 0.34f, tipX, tipZ);
-        // the round being rammed rides in front of the chain until it is in (half the stroke), then it is the breech's
-        ItemStack fly = be.flying();
-        if (ramming && !fly.isEmpty() && age >= 0 && age < CrewAutoloaderRules.RAM_TICKS / 2f) {
-            float[] z = CrewRoundDraw.size(fly);
-            pose.pushPose();
-            pose.translate(tipX + ux * z[0] / 2, line - z[2] / 2, tipZ + uz * z[0] / 2);
-            pose.mulPose(Axis.YP.rotationDegrees((float) Math.toDegrees(Math.atan2(-ux, -uz))));
-            CrewRoundDraw.drawReal(fly, pose, buf, light, overlay);
-            pose.popPose();
-        }
-        // ---- the spent-cartridge catcher beside the breech (one side of the ram line), and a cartridge dropping into it
-        float sx = uz, sz = -ux;                                             // the side (the gunner's right as built)
-        float cx = b[0] + sx * 0.85f, cz = b[2] + sz * 0.85f, cy = line - 0.85f;
-        if (!model(pose, buf, "catcher", light, overlay)) {
-            box(pose, buf, DARK, cx - 0.3f, cy, cz - 0.35f, cx + 0.3f, cy + 0.04f, cz + 0.35f, light, overlay);
-            box(pose, buf, DARK, cx - 0.3f, cy, cz - 0.35f, cx - 0.27f, cy + 0.32f, cz + 0.35f, light, overlay);
-            box(pose, buf, DARK, cx + 0.27f, cy, cz - 0.35f, cx + 0.3f, cy + 0.32f, cz + 0.35f, light, overlay);
-            box(pose, buf, DARK, cx - 0.3f, cy, cz - 0.35f, cx + 0.3f, cy + 0.32f, cz - 0.32f, light, overlay);
-            box(pose, buf, DARK, cx - 0.3f, cy, cz + 0.32f, cx + 0.3f, cy + 0.32f, cz + 0.35f, light, overlay);
-        }
-        ItemStack ej = be.ejected();
-        long now = be.getLevel() == null ? 0 : be.getLevel().getGameTime();
-        float ea = (now - be.ejectedAt()) + pt;
-        if (!ej.isEmpty() && ea >= 0 && ea < EJECT_TICKS) {
-            float f = ea / EJECT_TICKS;
-            float ex0 = b[0] - ux * 0.55f, ez0 = b[2] - uz * 0.55f;          // out of the breech's rear
-            float ex = ex0 + (cx - ex0) * f, ez = ez0 + (cz - ez0) * f;
-            float ey = line + 0.15f * (1 - f) + (cy + 0.06f - line) * f * f;
-            pose.pushPose();
-            pose.translate(ex, ey, ez);
-            pose.mulPose(Axis.XP.rotationDegrees(90f * f));
-            pose.scale(0.8f, 0.8f, 0.8f);
-            CrewRoundDraw.drawReal(ej, pose, buf, light, overlay);
-            pose.popPose();
-        }
-        pose.popPose();
-        pose.popPose();
-    }
-
-    /** The breech line's height above the base: the cell above the trunnion (TK-022: the gun sits on it), its middle. */
-    static float lineY(CrewAutoloaderBlockEntity be) {
-        int[] g = be.gunOffset();
-        return g == null ? 1.5f : g[1] + 1.5f;
-    }
-
-    /** The breech's centre in the renderer's frame (ring centre, gun = -z); straight above the ring centre until known. */
-    static float[] breechLocal(CrewAutoloaderBlockEntity be, float c0, float facingDeg, float line) {
-        int[] g = be.gunOffset();
-        if (g == null) return new float[]{0, line, 0};
-        double wx = g[0] + 0.5 - c0, wz = g[2] + 0.5 - c0, a = Math.toRadians(facingDeg);
-        return new float[]{(float) (wx * Math.cos(a) - wz * Math.sin(a)), line, (float) (wx * Math.sin(a) + wz * Math.cos(a))};
-    }
-
-    /**
-     * One two-tier cassette in a frame whose +z is outward ({@code edge} its outer end): end plate, floor per tier with side
-     * lips, the projectile lying in the lower tier and the charge in the upper, nose inward, outer ends on the end plate.
-     */
-    private static void cassette(CrewAutoloaderBlockEntity be, int u, int units, PoseStack pose, MultiBufferSource buf, int light, int overlay, float edge) {
-        float w = units >= CrewAutoloaderRules.BIG_UNITS ? 0.36f : 0.19f, in = edge - CASSETTE_LEN;
-        if (!model(pose, buf, units >= CrewAutoloaderRules.BIG_UNITS ? "cassette_large" : "cassette", light, overlay)) {
-            box(pose, buf, DARK, -w, PLATE, edge - 0.03f, w, FRAME_H, edge, light, overlay);                         // end plate
-            for (float fy : new float[]{PLATE, PLATE + TIER}) {
-                box(pose, buf, METAL, -w, fy, in, w, fy + FLOOR, edge - 0.03f, light, overlay);                       // tier floor
-                box(pose, buf, DARK, -w, fy, in, -w + 0.025f, fy + 0.12f, edge - 0.03f, light, overlay);              // side lips
-                box(pose, buf, DARK, w - 0.025f, fy, in, w, fy + 0.12f, edge - 0.03f, light, overlay);
+        if (anchor != null && c.ring != null) {
+            double[] pick = CrewAutoloaderGeom.pick(axis[0], axis[1], floor, fx, fz, size);
+            // ---- the hoist: rails + carriage (+ the lifted cassette)
+            double[][] rl = CrewAutoloaderGeom.rails(pick, axis, anchor, fx, fz, deg);
+            double[] s = CrewAutoloaderGeom.side(fx, fz);
+            for (int k : new int[]{-1, 1}) c.rail(pose, CrewAutoloaderGeom.add(rl[0], s, k * CrewAutoloaderGeom.RAIL_HALF), CrewAutoloaderGeom.add(rl[1], s, k * CrewAutoloaderGeom.RAIL_HALF));
+            double[] cr = CrewAutoloaderGeom.carriage(up ? phase : CrewAutoloaderRules.IDLE, t, pick, axis, anchor, fx, fz, deg, be.chargeOnly());
+            double[] bottom = {cr[0], cr[1], cr[2]};
+            double tilt = cr[3];
+            double[] grip = CrewAutoloaderGeom.carriageOnRails(bottom, rl);       // rides the rails; its claws hold the cassette's lugs
+            double yawF = load;                                                     // model +z toward -F (rear), its nose (-z) along +F
+            c.at(pose, grip, yawF, 0, () -> c.model(pose, "carriage", CrewAutoloaderGeom.add(grip, new double[]{0, 1, 0}, 0.7), true));
+            boolean ramming = phase == CrewAutoloaderRules.RAM_PROJECTILE || phase == CrewAutoloaderRules.RAM_CHARGE;
+            double age = !ramming || be.ramTakenAt() < 0 ? -1 : t - be.ramTakenAt();
+            double reach = ramming ? CrewAutoloaderGeom.chainReach(age, CrewAutoloaderGeom.stroke(), CrewAutoloaderGeom.baseStart()) : 0;
+            if (up) {
+                ItemStack fly = ramming && age >= 0 ? be.flying() : ItemStack.EMPTY;
+                int tier = phase == CrewAutoloaderRules.RAM_CHARGE ? 1 : 0;
+                double travel = CrewAutoloaderGeom.roundTravelAt(age);              // in with the chain, stays in
+                double[] fl = fly.isEmpty() || !CrewAutoloaderGeom.roundVisible(travel) ? null : new double[]{tier, travel};
+                c.at(pose, bottom, yawF, tilt, () -> c.cassette(pose, lifted, Math.max(1, be.unitsAt(lifted)), bottom, fl == null ? null : fly, fl == null ? 0 : fl[1]));
+            }
+            // ---- the chain rammer: housing, chain from its mouth, head at the tip
+            double[] hc = CrewAutoloaderGeom.housing(anchor, fx, fz, deg);
+            c.at(pose, hc, yawF, deg, () -> c.modelMid(pose, "housing", hc));
+            double[] m = CrewAutoloaderGeom.mouth(anchor, fx, fz, deg);
+            double[] d = CrewAutoloaderGeom.bore(fx, fz, deg);
+            int n = (int) Math.floor(reach / LINK);
+            for (int i = 0; i <= n; i++) {
+                double[] p = CrewAutoloaderGeom.add(m, d, reach - i * LINK);
+                final double roll = (i & 1) == 0 ? 0 : 90;
+                if (i == 0) c.at(pose, p, yawF, deg, () -> c.modelMid(pose, "head", p));
+                else c.atRoll(pose, p, yawF, deg, roll, () -> c.modelMid(pose, "link", p));
+            }
+            // ---- stub: catcher, chute, hatch, and the stub itself after a shot
+            int side = be.catchSide();
+            double[] cat = CrewAutoloaderGeom.catcher(anchor, fx, fz, side);
+            c.at(pose, cat, yawF, 0, () -> c.model(pose, "catcher", CrewAutoloaderGeom.add(cat, new double[]{0, 1, 0}, 0.3), true));
+            for (double[][] g : CrewAutoloaderGeom.stay(pick, axis, anchor, fx, fz, deg, side)) c.rail(pose, g[0], g[1]);   // held off the hoist
+            double[] h = CrewAutoloaderGeom.hatch(anchor, fx, fz, side);
+            double y0 = cat[1] + CrewAutoloaderGeom.CATCH_H;
+            for (double y = y0; y < h[1] - 1e-3; y += 1.0) {
+                final double yy = y, segH = Math.min(1.0, h[1] - y);
+                double[] q = {cat[0], yy, cat[2]};
+                c.atScaled(pose, q, yawF, segH, () -> c.model(pose, "chute", new double[]{q[0], q[1] + segH / 2, q[2]}, true));
+            }
+            double tf = (now - be.firedAt()) + pt;
+            double lid = tf >= 0 && tf < 200 ? CrewAutoloaderGeom.hatchDeg(tf) : 0;
+            c.at(pose, h, yawF, 0, () -> c.model(pose, "hatch_frame", CrewAutoloaderGeom.add(h, new double[]{0, 1, 0}, 0.4), true));
+            c.atHinge(pose, h, yawF, lid, () -> c.model(pose, "hatch_lid", CrewAutoloaderGeom.add(h, new double[]{0, 1, 0}, 0.4), true));
+            boolean real = be.droppedAt() >= be.firedAt();
+            if (tf >= 0 && tf < LIE_MAX) {
+                double rest = be.landY(c.ring, pt) + c.stubHalf();                 // centre at rest: standing on what is there
+                double landed = CrewAutoloaderGeom.EJ_CATCH + CrewAutoloaderGeom.EJ_LIFT + CrewAutoloaderGeom.landTime(h[1] + 0.05, rest);
+                double k = real ? (tf - Math.max(be.droppedAt() - be.firedAt(), landed)) / STUB_SHRINK : 0;   // gives way to the real item
+                if (k < 1) c.stub(pose, CrewAutoloaderGeom.stub(tf, anchor, fx, fz, side, rest), yawF, k <= 0 ? 1 : 1 - 0.65 * CrewAutoloaderGeom.ease(k));
             }
         }
-        round(be.stack(u), pose, buf, light, overlay, Y0, edge);
-        round(be.stack(CrewAutoloaderRules.SLOTS + u), pose, buf, light, overlay, Y0 + TIER, edge);
-    }
-
-    /** A round at real size lying radially, nose inward (-z), outer end at the end plate, bottom at {@code y}. */
-    private static void round(ItemStack s, PoseStack pose, MultiBufferSource buf, int light, int overlay, float y, float edge) {
-        if (s.isEmpty()) return;
-        float[] z = CrewRoundDraw.size(s);
-        pose.pushPose();
-        pose.translate(0, y, edge - 0.035f - z[0] / 2);
-        CrewRoundDraw.drawReal(s, pose, buf, light, overlay);
         pose.popPose();
     }
 
-    /** The chain: linked segments from the housing's mouth to its tip, then a ram head at the tip. */
-    private static void chain(PoseStack pose, MultiBufferSource buf, int light, int overlay, float x0, float y, float z0, float x1, float z1) {
-        float dx = x1 - x0, dz = z1 - z0, len = (float) Math.hypot(dx, dz);
-        if (len < 1e-3f) return;
-        float step = 0.16f;
-        int segs = Math.max(1, (int) Math.ceil(len / step));
-        pose.pushPose();
-        pose.translate(x0, y, z0);
-        pose.mulPose(Axis.YP.rotationDegrees((float) Math.toDegrees(Math.atan2(-dx, -dz))));   // -z along the chain
-        for (int i = 0; i < segs; i++) {
-            float a = i * step, bb = Math.min(len, a + step - 0.02f);
-            boolean even = (i & 1) == 0;
-            if (!model(pose, buf, "chain", light, overlay, -a)) {
-                box(pose, buf, even ? LINK_A : LINK_B, even ? -0.05f : -0.03f, even ? -0.03f : -0.05f, -bb, even ? 0.05f : 0.03f, even ? 0.03f : 0.05f, -a, light, overlay);
+    /** One frame's drawing state: the block entity, the ring above (null: none), the light sampler. */
+    static final class Ctx {
+        final CrewAutoloaderBlockEntity be;
+        final Level level;
+        final BlockPos pos;
+        final MultiBufferSource buf;
+        final float pt;
+        final TurretRingBlockEntity ring;
+
+        Ctx(CrewAutoloaderBlockEntity be, Level level, BlockPos pos, MultiBufferSource buf, float pt) {
+            this.be = be;
+            this.level = level;
+            this.pos = pos;
+            this.buf = buf;
+            this.pt = pt;
+            this.ring = be.ringAbove();
+        }
+
+        /** Light where a point of the turret frame (as built) is now: its cell, or the cell above when that one is solid. */
+        int light(double[] built) {
+            Vec3 v = ring == null ? new Vec3(built[0], built[1], built[2]) : CrewAutoloaderBlockEntity.turned(ring, built, pt);
+            BlockPos p = BlockPos.containing(v);
+            int a = LevelRenderer.getLightColor(level, p), b = LevelRenderer.getLightColor(level, p.above());
+            int block = Math.max(a & 0xFFFF, b & 0xFFFF), sky = Math.max(a >>> 16, b >>> 16);
+            return block | (sky << 16);
+        }
+
+        /** Pose at {@code p} (turret frame, built), turned {@code yawDeg} about +Y, pitched {@code pitchDeg} about +X. */
+        void at(PoseStack pose, double[] p, double yawDeg, double pitchDeg, Runnable draw) {
+            pose.pushPose();
+            pose.translate(p[0] - pos.getX(), p[1] - pos.getY(), p[2] - pos.getZ());
+            pose.mulPose(Axis.YP.rotationDegrees((float) yawDeg));
+            if (pitchDeg != 0) pose.mulPose(Axis.XP.rotationDegrees((float) pitchDeg));
+            draw.run();
+            pose.popPose();
+        }
+
+        void atRoll(PoseStack pose, double[] p, double yawDeg, double pitchDeg, double rollDeg, Runnable draw) {
+            at(pose, p, yawDeg, pitchDeg, () -> {
+                pose.mulPose(Axis.ZP.rotationDegrees((float) rollDeg));
+                draw.run();
+            });
+        }
+
+        void atScaled(PoseStack pose, double[] p, double yawDeg, double sy, Runnable draw) {
+            at(pose, p, yawDeg, 0, () -> {
+                pose.scale(1, (float) sy, 1);
+                draw.run();
+            });
+        }
+
+        /** The hatch lid about its hinge (the lid's rear edge, 5/16 behind the hatch centre), opened {@code deg}. */
+        void atHinge(PoseStack pose, double[] h, double yawDeg, double deg, Runnable draw) {
+            at(pose, h, yawDeg, 0, () -> {
+                pose.translate(0, 0, 5 / 16.0);
+                pose.mulPose(Axis.XP.rotationDegrees((float) deg));
+                pose.translate(0, 0, -5 / 16.0);
+                draw.run();
+            });
+        }
+
+        /** About the carousel's axis, turned {@code deg} (0 = +z), out {@code r} along the turned +z. */
+        void radial(PoseStack pose, double[] axis, double floor, double deg, double r, Runnable draw) {
+            pose.pushPose();
+            pose.translate(axis[0] - pos.getX(), floor - pos.getY(), axis[1] - pos.getZ());
+            pose.mulPose(Axis.YP.rotationDegrees((float) deg));
+            pose.translate(0, 0, r);
+            draw.run();
+            pose.popPose();
+        }
+
+        /** A point at radius {@code r}, angle {@code deg} round the axis (turret frame, built). */
+        double[] polar(double[] axis, double y, double deg, double r) {
+            double a = Math.toRadians(deg);
+            return new double[]{axis[0] + Math.sin(a) * r, y, axis[1] + Math.cos(a) * r};
+        }
+
+        /** A part model with its origin at the pose's origin (models' origin px (8, 0, 8) = bottom centre). */
+        void model(PoseStack pose, String name, double[] lightAt, boolean centred) {
+            BakedModel m = get(name);
+            if (m == null) return;
+            pose.pushPose();
+            if (centred) pose.translate(-0.5, 0, -0.5);
+            render(pose, m, light(lightAt));
+            pose.popPose();
+        }
+
+        /** A part model whose origin is at ({@code ox}, {@code oy}, {@code oz}) blocks of its own 0..1 box. */
+        void modelOff(PoseStack pose, String name, double[] lightAt, double ox, double oy, double oz) {
+            BakedModel m = get(name);
+            if (m == null) return;
+            pose.pushPose();
+            pose.translate(-ox, -oy, -oz);
+            render(pose, m, light(lightAt));
+            pose.popPose();
+        }
+
+        /** A part model whose origin px is (8, 8, 8) (housing, links, head). */
+        void modelMid(PoseStack pose, String name, double[] lightAt) {
+            BakedModel m = get(name);
+            if (m == null) return;
+            pose.pushPose();
+            pose.translate(-0.5, -0.5, -0.5);
+            render(pose, m, light(lightAt));
+            pose.popPose();
+        }
+
+        BakedModel get(String name) {
+            Minecraft mc = Minecraft.getInstance();
+            BakedModel m = mc.getModelManager().getModel(part(name));
+            return m == null || m == mc.getModelManager().getMissingModel() ? null : m;
+        }
+
+        void render(PoseStack pose, BakedModel m, int light) {
+            Minecraft.getInstance().getBlockRenderer().getModelRenderer().renderModel(pose.last(), buf.getBuffer(Sheets.cutoutBlockSheet()), null, m,
+                    1f, 1f, 1f, light, OverlayTexture.NO_OVERLAY, ModelData.EMPTY, null);
+        }
+
+        /**
+         * A cassette in a frame whose -z is its nose (toward the carousel's centre / the breech), origin its bottom centre:
+         * our model, the projectile on the lower tray, the charge on the upper; {@code fly} (the round being rammed, tray 0 or
+         * 1 by the phase) drawn moved {@code travel} toward the nose instead.
+         */
+        void cassette(PoseStack pose, int u, int units, double[] where, ItemStack fly, double travel) {
+            int li = light(new double[]{where[0], where[1] + 0.5, where[2]});
+            BakedModel m = get(units >= CrewAutoloaderRules.BIG_UNITS ? "cassette_big" : "cassette_std");
+            if (m != null) {
+                pose.pushPose();
+                pose.translate(-0.5, 0, -0.5);
+                render(pose, m, li);
+                pose.popPose();
+            }
+            round(pose, be.stack(u), CrewAutoloaderGeom.FLOOR, 0, li);
+            round(pose, be.stack(CrewAutoloaderRules.SLOTS + u), CrewAutoloaderGeom.FLOOR + CrewAutoloaderGeom.TIER, 0, li);
+            if (fly != null && !fly.isEmpty()) {
+                int tier = be.phase() == CrewAutoloaderRules.RAM_CHARGE ? 1 : 0;
+                round(pose, fly, CrewAutoloaderGeom.FLOOR + tier * CrewAutoloaderGeom.TIER, travel, li);
             }
         }
-        box(pose, buf, METAL, -0.11f, -0.11f, -len - 0.04f, 0.11f, 0.11f, -len, light, overlay);   // ram head
-        pose.popPose();
-    }
 
-    /**
-     * The carousel's turn (deg): a SELECT turns one way from where it stood to the selected cassette (centred on its units, so it
-     * stops square on the loading position); afterwards it stays there. Client-side memory on the block entity, no jump.
-     */
-    static float carouselDeg(CrewAutoloaderBlockEntity be, int phase, float t) {
-        float step = 360f / CrewAutoloaderRules.SLOTS;
-        if (Float.isNaN(be.clientDeg)) be.clientDeg = be.cellUnder() * step;
-        int target = be.targetCell();
-        if (phase == CrewAutoloaderRules.SELECT && be.clientPhaseSeen != CrewAutoloaderRules.SELECT && target >= 0) {
-            be.clientFrom = be.clientDeg;
-            be.clientTo = (target + (be.unitsAt(target) >= CrewAutoloaderRules.BIG_UNITS ? 0.5f : 0f)) * step;
+        /** A round lying in a tray, nose at the nose stop (-z), moved {@code travel} further toward -z. */
+        void round(PoseStack pose, ItemStack s, double y, double travel, int li) {
+            if (s == null || s.isEmpty()) return;
+            float[] z = CrewRoundDraw.size(s);
+            pose.pushPose();
+            pose.translate(0, y, -CrewAutoloaderGeom.LEN / 2 + 1 / 16.0 + z[0] / 2 - travel);
+            CrewRoundDraw.drawReal(s, pose, buf, li, OverlayTexture.NO_OVERLAY);
+            pose.popPose();
         }
-        be.clientPhaseSeen = phase;
-        if (phase == CrewAutoloaderRules.SELECT && !Float.isNaN(be.clientTo)) {
-            float d = ((be.clientTo - be.clientFrom) % 360f + 360f) % 360f;
-            return be.clientFrom + d * Math.min(1f, t / Math.max(1, be.selectTicks()));
+
+        /** A hoist rail from {@code a} to {@code b}: one-block pieces along the line (the last one shortened). */
+        void rail(PoseStack pose, double[] a, double[] b) {
+            double[] d = {b[0] - a[0], b[1] - a[1], b[2] - a[2]};
+            double len = Math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+            if (len < 1e-3) return;
+            Quaternionf q = new Quaternionf().rotationTo(0, 1, 0, (float) (d[0] / len), (float) (d[1] / len), (float) (d[2] / len));
+            for (double s = 0; s < len - 1e-3; s += 1.0) {
+                double segL = Math.min(1.0, len - s);
+                double[] p = CrewAutoloaderGeom.add(a, d, s / len);
+                double[] mid = CrewAutoloaderGeom.add(a, d, (s + segL / 2) / len);
+                pose.pushPose();
+                pose.translate(p[0] - pos.getX(), p[1] - pos.getY(), p[2] - pos.getZ());
+                pose.mulPose(q);
+                pose.scale(1, (float) segL, 1);
+                model(pose, "rail", mid, true);
+                pose.popPose();
+            }
         }
-        if (phase != CrewAutoloaderRules.IDLE && !Float.isNaN(be.clientTo)) be.clientDeg = be.clientTo;
-        return be.clientDeg;
+
+        /** The stub {x, y, z, spin, phase}: a spent CBC cartridge, lying along F, rising upright in the chute, tumbling in the air. */
+        /** The stub's half length (it lands standing); the Geom default without CBC's cartridge. */
+        double stubHalf() {
+            stubStack();
+            return stub.isEmpty() ? CrewAutoloaderGeom.STUB_HALF : CrewRoundDraw.size(stub)[0] / 2;
+        }
+
+        private void stubStack() {
+            if (stub.isEmpty()) {
+                var it = net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(new ResourceLocation("createbigcannons", "big_cartridge"));
+                if (it != null) stub = new ItemStack(it);
+            }
+        }
+
+        /** The stub at {@code st} ({@link CrewAutoloaderGeom#stub}); {@code scale} < 1 only once landed: shrunk onto its foot. */
+        void stub(PoseStack pose, double[] st, double yawF, double scale) {
+            stubStack();
+            if (stub.isEmpty()) return;
+            float[] z = CrewRoundDraw.size(stub);
+            double[] p = {st[0], st[1] - z[0] / 2 * (1 - scale), st[2]};
+            int li = light(p);
+            at(pose, p, yawF, -st[3], () -> {
+                pose.scale((float) scale, (float) scale, (float) scale);
+                pose.translate(0, -z[2] / 2, 0);
+                CrewRoundDraw.drawReal(stub, pose, buf, li, OverlayTexture.NO_OVERLAY);
+            });
+        }
     }
 
-    private static boolean model(PoseStack pose, MultiBufferSource buf, String name, int light, int overlay) {
-        return model(pose, buf, name, light, overlay, 0f);
-    }
-
-    /**
-     * ART-AL1's part model when its file exists (registered by CrewClient); false: draw the placeholder. The model's 0..16 is
-     * one block about this frame's origin (x / z centred: -8..8 px), {@code dz} shifts it along z (chain segments).
-     */
-    private static boolean model(PoseStack pose, MultiBufferSource buf, String name, int light, int overlay, float dz) {
-        Minecraft mc = Minecraft.getInstance();
-        BakedModel m = mc.getModelManager().getModel(part(name));
-        if (m == null || m == mc.getModelManager().getMissingModel()) return false;
-        pose.pushPose();
-        pose.translate(-0.5f, 0, -0.5f + dz);
-        mc.getBlockRenderer().getModelRenderer().renderModel(pose.last(), buf.getBuffer(RenderType.cutout()), null, m, 1f, 1f, 1f,
-                light, overlay, ModelData.EMPTY, RenderType.cutout());
-        pose.popPose();
-        return true;
-    }
-
-    private static void box(PoseStack pose, MultiBufferSource buf, BlockState s, float x0, float y0, float z0, float x1, float y1, float z1,
-                            int light, int overlay) {
-        pose.pushPose();
-        pose.translate(Math.min(x0, x1), Math.min(y0, y1), Math.min(z0, z1));
-        pose.scale(Math.max(1e-3f, Math.abs(x1 - x0)), Math.max(1e-3f, Math.abs(y1 - y0)), Math.max(1e-3f, Math.abs(z1 - z0)));
-        Minecraft.getInstance().getBlockRenderer().renderSingleBlock(s, pose, buf, light, overlay, ModelData.EMPTY, RenderType.solid());
-        pose.popPose();
-    }
 }

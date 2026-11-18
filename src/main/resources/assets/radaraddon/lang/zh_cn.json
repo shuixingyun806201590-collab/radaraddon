@@ -3315,5 +3315,6 @@
   "crew.radaraddon.autoloader_no_room_large": "放不下：大型自动装弹机要 4×4（1 格高）都空着，点的这一格是中间四格之一",
   "crew.radaraddon.gun_why.12": "自动装填中（转盘约 7 秒一发，炮管回到装填角）",
   "crew.radaraddon.autoloader_full": "转盘放不下这一发：转盘共 16 个单位，大弹（CBC 炮弹）占 2 个、小弹占 1 个；只收弹丸和满装药筒",
-  "crew.radaraddon.autoloader_no_room": "放不下：转盘自动装弹机要以这一格为中心、3×3（1 格高）都空着"
+  "crew.radaraddon.autoloader_no_room": "放不下：转盘自动装弹机要以这一格为中心、3×3（1 格高）都空着",
+  "crew.radaraddon.autoloader_no_ring": "自动装弹机要放在炮塔座圈正下方的车体层里（中心格对准座圈）"
 }

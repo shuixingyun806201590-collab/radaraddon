@@ -6,7 +6,8 @@ package com.yourname.radaraddon.crew.backend;
  * CASSETTE (projectile lying in the lower tier, its charge in the upper); the carousel turns cassettes; an elevator carriage
  * lifts the whole cassette to the breech line; a chain rammer rams the projectile, the carriage steps the cassette one tier
  * (down: the charge rides above the projectile) to bring the charge to the line, the chain rams the charge, the empty cassette
- * goes back down into the carousel. One cycle ≈ 7 s: SELECT → TO_ANGLE → LIFT_CASSETTE → RAM_PROJECTILE → STEP_TIER →
+ * goes back down into the carousel. v3: the carousel sits in the hull under the ring; a load takes ~6.5 s next door, longer
+ * the farther the carousel turns (up to ~15 s): SELECT → TO_ANGLE → LIFT_CASSETTE → RAM_PROJECTILE → STEP_TIER →
  * RAM_CHARGE → LOWER_CASSETTE → RETURN → IDLE. Nothing leaves a cassette before its ram is taken (the bore moved on), so an
  * abort loses or duplicates nothing; an abort with the cassette up lowers it first (rounds stay in it). A bore with only the
  * projectile in starts a charge-only cycle (its cassette: SELECT → TO_ANGLE → LIFT → STEP → RAM_CHARGE → LOWER → RETURN).
@@ -22,11 +23,14 @@ public final class CrewAutoloaderRules {
     /** Slot UNITS (user 11-18: 16 units; a big round takes 2, a standard 1); a cassette per round. */
     public static final int SLOTS = 16;
     /**
-     * Carousel turn per unit; the elevator lift (~1.5 s); each chain ram, out and back (~0.8 s); the one-tier step; the lowering
-     * (~1 s); the hand-back (ticks). Waiting for the loading angle gives up after ANGLE_MAX.
+     * v3 (reference: a T-72 loads in ~6 s, up to ~15 s when the carousel must turn far): the carousel turns the shortest way,
+     * {@code SELECT_BASE} + {@code TICKS_PER_DEG} per degree (a cassette next door ~1.4 s, half a turn ~9 s); the hoist's
+     * lift (~1.3 s); each chain ram out and back (0.8 s); the one-tray step; the lowering (~1.1 s); the hand-back (ticks).
+     * Waiting for the loading angle gives up after ANGLE_MAX.
      */
-    public static final int TICKS_PER_CELL = 2, LIFT_TICKS = 30, RAM_TICKS = 16, STEP_TICKS = 8, LOWER_TICKS = 20, RETURN_TICKS = 10,
+    public static final int SELECT_BASE = 6, LIFT_TICKS = 26, RAM_TICKS = 16, STEP_TICKS = 8, LOWER_TICKS = 22, RETURN_TICKS = 6,
             ANGLE_MAX = 80;
+    public static final double TICKS_PER_DEG = 1.0;
     /**
      * Demo run 11-18: right after the projectile the QF breech refuses the cartridge for ~15 ticks (its cooldown) - a ram the
      * breech refuses is tried again every {@code RAM_RETRY} ticks in the same phase, and only after {@code RAM_WAIT} ticks
@@ -69,11 +73,6 @@ public final class CrewAutoloaderRules {
         return !elevating && Double.isFinite(pitch) && Math.abs(pitch - want) <= ANGLE_TOL;
     }
 
-    /** Cells the carousel turns (one way only) from {@code from} to {@code to}. */
-    public static int cellsBetween(int from, int to) {
-        return Math.floorMod(to - from, SLOTS);
-    }
-
     /** The next cell at or after {@code from} (turning one way) whose round is wanted; -1: none. */
     public static int nextCell(boolean[] wanted, int from) {
         if (wanted == null) return -1;
@@ -85,9 +84,17 @@ public final class CrewAutoloaderRules {
         return -1;
     }
 
-    /** Ticks SELECT takes to bring {@code cell} under the lift from {@code under}. */
-    public static int selectTicks(int under, int cell) {
-        return Math.max(1, cellsBetween(under, cell) * TICKS_PER_CELL);
+    /** Ticks SELECT takes to turn the carousel from {@code fromDeg} to {@code toDeg} the shortest way (v3). */
+    public static int selectTicks(double fromDeg, double toDeg) {
+        return SELECT_BASE + (int) Math.round(Math.abs(CrewAutoloaderGeom.shortest(fromDeg, toDeg)) * TICKS_PER_DEG);
+    }
+
+    /**
+     * The carousel's angle (deg) {@code t} ticks into SELECT, turning from {@code from} by {@code delta} (signed, the shortest
+     * way): accelerates and brakes ({@link CrewAutoloaderGeom#ease}).
+     */
+    public static double carouselAt(double from, double delta, double t, int selectTicks) {
+        return from + delta * CrewAutoloaderGeom.ease(t / Math.max(1, selectTicks));
     }
 
     /**
@@ -175,31 +182,6 @@ public final class CrewAutoloaderRules {
         return new int[]{raised(phase) ? LOWER_CASSETTE : IDLE, A_ABORT};
     }
 
-    /**
-     * The carriage's height (blocks above its rest in the carousel) in {@code phase} at {@code t} ticks (partial ok), for the
-     * renderer: {@code line} = the lift that puts the lower (projectile) tier on the breech line, {@code tier} = one tier's
-     * height (STEP_TIER steps down by it so the upper tier - the charge - comes to the line). A charge-only cycle lifts straight
-     * to the charge's height.
-     */
-    public static double carriage(int phase, double t, double line, double tier, boolean chargeOnly) {
-        double top = chargeOnly ? line - tier : line;
-        switch (phase) {
-            case LIFT_CASSETTE: return top * Math.min(1, Math.max(0, t / LIFT_TICKS));
-            case RAM_PROJECTILE: return line;
-            case STEP_TIER: return chargeOnly ? line - tier : line - tier * Math.min(1, Math.max(0, t / STEP_TICKS));
-            case RAM_CHARGE: return line - tier;
-            case LOWER_CASSETTE: return (line - tier) * Math.max(0, 1 - t / LOWER_TICKS);
-            default: return 0;
-        }
-    }
-
-    /** The chain's reach (0..1 of its stroke) in a ram phase {@code age} ticks after the breech took the round: out, then back. */
-    public static double chain(double age) {
-        if (age < 0) return 0.35;                                                   // pressing a round the breech still refuses
-        double f = Math.min(1, age / RAM_TICKS);
-        return f < 0.5 ? f * 2 : (1 - f) * 2;
-    }
-
     // ---- the footprint (user 11-18: "这种起码都有3x3x1那么大"; then "3.5x3.5 之类的 然后再做一个 4x4 的") ---------------
 
     /** The two sizes: 3 x 3 x 1 ({@code crew_autoloader}) and 4 x 4 x 1 ({@code crew_autoloader_large}). */
@@ -234,11 +216,12 @@ public final class CrewAutoloaderRules {
     }
 
     /**
-     * The ring's centre in the controller block's own coordinates (x = z): its centre (0.5) in the 3 x 3; in the 4 x 4 the corner
-     * the four inner cells share (1.0: the controller is the inner cell on the -x / -z side).
+     * v3: the carousel is centred on the turret ring's axis - the controller sits right under the ring, so the ring's centre is
+     * the controller cell's centre (0.5) for both sizes (the 4 x 4's footprint is then half a block off centre: its drawing
+     * reaches 0.75 past the footprint on the -x / -z sides, 0.25 short of it on the others).
      */
     public static double ringCentre(int size) {
-        return size / 2.0 - lo(size);
+        return 0.5;
     }
 
     /**
@@ -344,56 +327,5 @@ public final class CrewAutoloaderRules {
         boolean[] o = occupied(sizes, charge);
         for (int u = 0; u < SLOTS; u++) if (!o[u]) return u;
         return -1;
-    }
-
-    // ------------------------------------------------------------ the ring at real size
-
-    /** The 3 x 3 ring's drawn outer edge ({@link #ringEdge}). */
-    public static final double RING_EDGE = 1.75;
-
-    /** A round's angle (deg, about +Y as the renderer turns it): the middle of its units, after the carousel turned. */
-    public static double unitDeg(int start, int units, double carouselDeg) {
-        return (start + (units - 1) / 2.0) * 360.0 / SLOTS - carouselDeg;
-    }
-
-    /**
-     * T-90 (user 11-18): a round lies radially with its NOSE INWARD (toward the carousel's centre), so at the loading position
-     * (behind the breech) it points at the gun. Its outward direction {x, z} = (0, 0, +1) turned by {@link #unitDeg} (the
-     * renderer's frame, +z = behind the gun at 0 deg); the nose is the opposite.
-     */
-    public static double[] outDir(int start, int units, double carouselDeg) {
-        double t = Math.toRadians(unitDeg(start, units, carouselDeg));
-        return new double[]{Math.sin(t), Math.cos(t)};
-    }
-
-    public static double[] noseDir(int start, int units, double carouselDeg) {
-        double[] o = outDir(start, units, carouselDeg);
-        return new double[]{-o[0], -o[1]};
-    }
-
-    /** A round of {@code length} at real size: its centre's radius, its outer end on the ring's edge (3 x 3). */
-    public static double centreRadius(double length) {
-        return centreRadius(SMALL, length);
-    }
-
-    public static double centreRadius(int size, double length) {
-        return ringEdge(size) - length / 2;
-    }
-
-    /**
-     * How far (blocks, along the radius) the inner ends of real-size rounds {@code length} long and {@code width} wide still
-     * overlap their neighbours ({@code units} units each) on the ring of {@code size}: 0 = none. 3 x 3 drawn to 3.5, CBC big
-     * (1 x 0.625): inner ends at 0.75, clear from 0.82 -> 0.07; 4 x 4 drawn to 4.5: inner ends at 1.25 -> 0.
-     */
-    public static double innerOverlap(int size, double length, double width, int units) {
-        return Math.max(0, clearRadius(width, units) - (ringEdge(size) - length));
-    }
-
-    /**
-     * The radius from which {@code units} units' arc is wide enough for a round {@code width} wide: inside it neighbours at real
-     * size would touch (the renderer covers that part with the centre drum). CBC big: 0.625 / (2 sin 22.5 deg) = 0.82.
-     */
-    public static double clearRadius(double width, int units) {
-        return width / (2 * Math.sin(units * Math.PI / SLOTS));
     }
 }
