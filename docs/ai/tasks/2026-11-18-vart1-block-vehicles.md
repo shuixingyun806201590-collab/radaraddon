@@ -53,12 +53,18 @@
   - 装甲换纹理更素的 `highhardnessarmourlightgreen`；去掉车尾两层格栅墙、炮塔尾部格栅笼。
 - v2 用户评“还是不行”，选定问题：方块格子感太重、炮塔 / 车体形状不像。v3：大面积改纯色材质（车体 / copycat 材质 `minecraft:green_terracotta`，楔块 `lime_terracotta`，储物箱 `green_concrete`，推土铲 `gray_concrete`），本模组 / 面包方块只留爆反块、格栅、伪装网、武器挂件；炮塔前缘楔块俯视呈 V 形。
 - v3 用户评“还是不行，再细看差在哪”。对照参考图逐项改（v4）：①关掉履带自带沙色短侧裙（仍用 `track_heavy` 的负重轮 / 环带），外挂车体同色侧裙到上段履带，B3 前段浅灰爆反块、BMPT 前端深色爆反；②T-72B3 炮塔：楔块前脸竖直、顶面成比炮塔顶高的眉沿，炮从两楔之间凹槽伸出，顶层降到 12 px，指挥塔 / 瞄准镜垫高；③车尾斜坡改竖板；④BMPT 武器站缩成 3×4 底座 + 炮架，两侧导弹筒上下两层，车长瞄准镜上高杆。
+- v4 用户：“你看不出来和图片的差别吗”→ 同意 v5 重做（“写”）。实测参考图：负重轮 ≈ 0.7 格，参考车约 0.8–1 m/格，好看在于细节都在半格以下。v5：
+  - 比例改 1 格 ≈ 0.85 m（**推翻题 1 默认的 0.6 m**）：每侧 8 格履带 = 诱导轮 + 6 负重轮 + 主动轮，同真 T-72；
+  - 主炮改装饰炮：`create:shaft`（4 px 细杆）+ copycat 细梁抽烟器 / 防盾；**不再有耳轴与 CBC 炮（推翻题 5 的“能打”）**，座圈仍可转；BMPT 双 30 mm = 两根 4 px copycat 细条；
+  - 细节用 copycat 薄板 / 细条 / 斜面在格内拼；挡泥板储物箱、侧裙 6 px 条、发动机格栅（铁活板门）、浅色楔块、8 px 瞄准镜箱；
+  - 胶框按炮塔件外包盒自动算（不再强制以座圈对称）。
 - 预览：copycat 按 `copycat_shapes` 真斜面画（OBJ）；履带 = 方块静态模型 + `geo/track_heavy.geo.json` 的负重轮 / 诱导轮 / 主动轮 / 履带板静止姿态。
-- 文件：`structures/vehicle_art/mbt_t72b3.nbt`（9×6×18）、`bmpt_terminator.nbt`（9×6×14）；预览 `docs/ai/previews/vart1/*-{iso,side}.png`。
-- 离线已验：`vehicle_art.py check` 12 项 PASS。未编译 / 未部署；运行待验同上（放置、座圈激活、耳轴组炮）。
+- 文件：`structures/vehicle_art/mbt_t72b3.nbt`（153 块，7×5×12）、`bmpt_terminator.nbt`（158 块）；预览 `docs/ai/previews/vart1/*-{iso,side}.png`。
+- 离线已验：`vehicle_art.py check` 10 项 PASS。未编译 / 未部署；运行待验同上（放置、座圈激活、耳轴组炮）。
 
 ## 7 风险与未知
-- 强力胶实体随 `/place` 旋转：胶框已做成以座圈为中心对称，但未实机确认 Create 胶实体在结构模板里旋转是否正确。
-- BMPT 用耳轴装 CBC 机关炮（炮闩 + 复进簧 + 6 节炮管）未实机验；真车双 30 mm 这里只做一门（一座圈一耳轴最稳）。
+- 强力胶实体随 `/place` 旋转：v5 胶框不再对称（炮管伸到车首外），带旋转放置时胶框位置未实机确认。
+- v5 炮是装饰件（不能开火）；要能开火须回到粗 CBC 炮管 + 耳轴。
+- `create:shaft` 放在炮塔构件里应只当外形；未实机验。
 - 履带板在方块底下约 8 px：放置时脚下要留一格（`/place template … ~ ~1 ~`）或组装成 VS 船。
 - copycat 材质用带 facing 的本模组装甲块（`Material` 只写方块名 = 默认朝向），Copycats+ 是否接受未实机验。
