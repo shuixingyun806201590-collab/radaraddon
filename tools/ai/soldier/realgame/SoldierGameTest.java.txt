@@ -146,11 +146,12 @@ public final class SoldierGameTest {
             int held = FriendGroup.order(p, "hold");
             log("B friendly squad: " + r.key() + " " + java.util.Arrays.toString(r.args()) + ", holding " + held);
             if (BATTLE2) saveCheck(l);
-            cam(l, p, -17.5, 7, 0.5, -90f, 18f);
+            if (BATTLE2) cam(l, p, -19.5, 9, 0.5, -90f, 24f);   // SOLDIER-4B3: one wide camera, higher (both lines and the z -9 wall in view)
+            else cam(l, p, -17.5, 7, 0.5, -90f, 18f);
             log("B camera wide from the west");
         }
-        if (t == 40 * 20) { cam(l, p, -3.5, 3, -24.5, 0f, 8f); log("B camera behind the player's squad"); }
-        if (t == 60 * 20) {
+        if (t == 40 * 20 && !BATTLE2) { cam(l, p, -3.5, 3, -24.5, 0f, 8f); log("B camera behind the player's squad"); }
+        if (t == 60 * 20 && !BATTLE2) {
             // in front of one of the player's soldiers, in its line of fire, in survival: its rounds must pass through (log: PH lines)
             FriendlySoldier f = null;
             for (FriendlySoldier s : FriendGroup.all(l)) if (s.isAlive()) { f = s; break; }
@@ -162,7 +163,7 @@ public final class SoldierGameTest {
                 log("B player (survival, hidden) stands 2 blocks in front of friendly " + f.getId() + " health " + p.getHealth());
             }
         }
-        if (t == 80 * 20) { p.setGameMode(GameType.CREATIVE); cam(l, p, 3.5, 3, 25.5, 180f, 8f); log("B camera behind the campaign's squad; player health " + p.getHealth()); }
+        if (t == 80 * 20 && !BATTLE2) { p.setGameMode(GameType.CREATIVE); cam(l, p, 3.5, 3, 25.5, 180f, 8f); log("B camera behind the campaign's squad; player health " + p.getHealth()); }
         if (t % 20 == 0 && t > 22) {
             StringBuilder b = new StringBuilder("P " + t / 20 + "s");
             int enemies = 0, friends = 0;

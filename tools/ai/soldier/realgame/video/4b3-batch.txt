@@ -1,0 +1,18 @@
+before: 12 valid runs, void 0 []
+after: 10 valid runs, void 0 []
+same-shooter cooldown loss (mean of runs)    before 87.1%  after 0.5%
+other-shooter cooldown loss                  before 45.7%  after 0.0%
+enemy soldier-seconds in the open (mean)     before 59.8  after 27.3
+fighting under cover share                   before 0.3%  after 0.5%
+fighting beside cover (1.5) share            before 54.9%  after 61.6%
+closest pair a second, median of runs        before 2.9  after 3.8
+each to its nearest mate, median of runs     before 4.1  after 4.4
+dealt by the campaign (E)                    before 72.9  after 50.4
+dealt by the player's (F)                    before 71.7  after 51.4
+goal ns mean                                 before 87161.1  after 89593.4
+goal ns max                                  before 51645217.9  after 52739922.8
+cover cells / s                              before 480.2  after 291.5
+wipe time from the first aim before: 59, 98, 94, 49, 56, 54, censored, 68, 105, censored, 95, censored
+exchange (dealt E / F) before: 53/80, 80/60, 63/80, 80/76, 69/80, 80/59, 73/63, 72/80, 80/78, 68/60, 80/76, 76/69
+wipe time from the first aim after: censored, censored, censored, censored, censored, censored, censored, 65, censored, 74
+exchange (dealt E / F) after: 57/44, 73/44, 47/62, 20/38, 40/43, 60/47, 40/53, 80/60, 36/42, 52/80
