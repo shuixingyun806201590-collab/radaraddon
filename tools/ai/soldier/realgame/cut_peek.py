@@ -34,7 +34,7 @@ def load(d, v):
     # per peek: its start (the state line) and the trace's first shot / back / home ticks, in order
     trace, cur = [], None
     for line in open(os.path.join(d, f'peek-{v}.events.log'), encoding='utf-8', errors='replace'):
-        m = re.search(r'\[Soldier\] peek \d+ (start|shot|back|home) ?\S* ?\+?(\d+)?', line)
+        m = re.search(r'\[Soldier\] peek \d+ (start|shot|back|home)(?: \+(\d+))?', line)
         if not m:
             continue
         if m.group(1) == 'start':
@@ -74,6 +74,8 @@ def side_filters(states, peeks, t0, dur, x0):
 def main():
     d, dst = sys.argv[1:3]
     w, h, cx, cy = (int(v) for v in (sys.argv[3] if len(sys.argv) > 3 else '640:360:400:250').split(':'))
+    # the close parts (slow motion, kneel turns): a tighter crop around the soldier
+    zw, zh, zx, zy = (int(v) for v in (sys.argv[4] if len(sys.argv) > 4 else f'{w // 2}:{h // 2}:{cx + w // 4}:{cy + h // 4}').split(':'))
     env = dict(os.environ)
     env.pop('JAVA_TOOL_OPTIONS', None)
     tmp = os.path.join(d, 'cut')
@@ -108,20 +110,20 @@ def main():
               (0.3 + p.get('shot', 8) / 20.0, 0.3 + p.get('back', 12) / 20.0, f"开火：点射 2–3 发（首发 +{p.get('shot', '?')} tick），后坐带枪和双臂"),
               (0.3 + p.get('back', 12) / 20.0, 0.3 + p.get('home', 14) / 20.0 + 0.1, f"缩回：枪口上抬，比出去更快（回到掩体 +{p.get('home', '?')} tick）"),
               (0.3 + p.get('home', 14) / 20.0 + 0.1, span, '墙后蹲等 20–40 tick，下一次换另一边出')]
-    for a, b, txt in phases:
-        lab.append(label(10, 660, txt, a * 4, b * 4, 24))
-    subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-ss', f'{a0:.2f}', '-i', amp4, '-t', f'{span:.2f}', '-vf',
-                    f"crop={w}:{h}:{cx}:{cy},scale=1280:720:flags=lanczos,setpts=4*PTS,fps=30," + ','.join(lab),
+    for k, (a, b, txt) in enumerate(phases):
+        b = min(b, phases[k + 1][0]) if k + 1 < len(phases) else b
+        lab.append(label(10, 660, txt, a * 4, b * 4 - 0.01, 24))
+    subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-ss', f'{a0:.2f}', '-t', f'{span:.2f}', '-i', amp4, '-vf',
+                    f"crop={zw}:{zh}:{zx}:{zy},scale=1280:720:flags=lanczos,setpts=4*PTS,fps=30," + ','.join(lab),
                     '-c:v', 'libx264', '-preset', 'slow', '-crf', '30', '-pix_fmt', 'yuv420p', '-an', os.path.join(tmp, 'p2.mp4')], check=True, env=env)
     # 3 the wall end: two peeks in a row (stand, then kneel)
     wal = [q for q in apk if amk.get('moved', 1e9) <= q['t'] < amk.get('player', 1e9)]
     if len(wal) >= 3:
         b0, b1 = wal[1]['t'] - 0.5, wal[2]['t'] + 1.5
         lab = [label(10, 10, '墙端（只有一侧能出）：同一侧连续探身，站姿与跪姿交替', 0, b1 - b0, 22),
-               label(10, 660, '第 1 次：站姿', wal[1]['t'] - b0, wal[1]['t'] - b0 + 1.5, 24),
-               label(10, 660, '第 2 次：跪姿', wal[2]['t'] - b0, wal[2]['t'] - b0 + 1.5, 24)]
+               label(10, 660, '同一侧：这一次与上一次一站一跪（客户端按同侧次数的奇偶选）', 0, b1 - b0, 22)]
         subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-ss', f'{b0:.2f}', '-i', amp4, '-t', f'{b1 - b0:.2f}', '-vf',
-                        f"crop={w}:{h}:{cx}:{cy},scale=1280:720:flags=lanczos,fps=30," + ','.join(lab),
+                        f"crop={zw}:{zh}:{zx}:{zy},scale=1280:720:flags=lanczos,fps=30," + ','.join(lab),
                         '-c:v', 'libx264', '-preset', 'slow', '-crf', '30', '-pix_fmt', 'yuv420p', '-an', os.path.join(tmp, 'p3.mp4')], check=True, env=env)
     parts = [os.path.join(tmp, f) for f in ('p1.mp4', 'p2.mp4', 'p3.mp4') if os.path.exists(os.path.join(tmp, f))]
     with open(os.path.join(tmp, 'list.txt'), 'w') as f:

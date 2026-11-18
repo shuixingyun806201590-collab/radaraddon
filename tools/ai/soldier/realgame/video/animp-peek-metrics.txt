@@ -1,0 +1,12 @@
+pillar/S {'peeks': 9, 'first_shot': {'n': 9, 'median': 8, 'max': 8}, 'rounds': {'n': 9, 'median': 2, 'max': 3}, 'way_out': {'n': 9, 'median': 0, 'max': 0}, 'way_back': {'n': 9, 'median': 2, 'max': 2}, 'exposure': {'n': 9, 'median': 10, 'max': 12}, 'exposure_censored': 0, 'wait': {'n': 9, 'median': 37, 'max': 101}}
+pillar/W {'peeks': 7, 'first_shot': {'n': 7, 'median': 19, 'max': 19}, 'rounds': {'n': 7, 'median': 3, 'max': 3}, 'way_out': {'n': 4, 'median': 13.0, 'max': 13}, 'way_back': {'n': 7, 'median': 13, 'max': 13}, 'exposure': {'n': 7, 'median': 32, 'max': 33}, 'exposure_censored': 0, 'wait': {'n': 7, 'median': 27, 'max': 107}}
+pillar/same_side_pairs 0/4
+wallend/S {'peeks': 13, 'first_shot': {'n': 13, 'median': 7, 'max': 8}, 'rounds': {'n': 13, 'median': 3, 'max': 3}, 'way_out': {'n': 13, 'median': 0, 'max': 0}, 'way_back': {'n': 13, 'median': 2, 'max': 2}, 'exposure': {'n': 13, 'median': 10, 'max': 11}, 'exposure_censored': 0, 'wait': {'n': 13, 'median': 37, 'max': 103}}
+wallend/same_side_pairs 12/12
+player/S {'peeks': 9, 'first_shot': {'n': 9, 'median': 7, 'max': 7}, 'rounds': {'n': 9, 'median': 3, 'max': 3}, 'way_out': {'n': 9, 'median': 0, 'max': 0}, 'way_back': {'n': 9, 'median': 2, 'max': 2}, 'exposure': {'n': 9, 'median': 10, 'max': 10}, 'exposure_censored': 0, 'wait': {'n': 9, 'median': 37, 'max': 106}}
+player/same_side_pairs 8/8
+player_hurt_events_per_min 8.0
+raise overshoot (peak weight - 1): n 42, median 0.077, min 0.000, max 0.080
+lean within 3 ticks of the step (deg): n 42, median 11.8, min 7.2, max 12.0
+muzzle lift 3 ticks into the way back (deg): n 44, median 35.0, min 33.2, max 35.0
+lower clip at the spot by same-side count parity (0 = even: kneel 5 expected; 1 = odd: stand 0): {1: [0], 0: [5]}

@@ -100,8 +100,8 @@ def main():
             res[f'{seg}/{typ}'] = {'peeks': len(q), 'first_shot': stats(first), 'rounds': stats([len(p['shots']) for p in q]),
                                    'way_out': stats(way_out), 'way_back': stats(way_back), 'exposure': stats(exposure),
                                    'exposure_censored': censored, 'wait': stats([p.get('wait') for p in q])}
-        sh = [p for p in seg_ps if p['type'] == 'S']
-        pairs = list(zip(sh, sh[1:]))
+        # adjacent peeks that were both shoulder peeks (card 4.3: pickSide had both sides; a wide swing between breaks the pair)
+        pairs = [(a, b) for a, b in zip(seg_ps, seg_ps[1:]) if a['type'] == 'S' and b['type'] == 'S']
         if pairs:
             res[f'{seg}/same_side_pairs'] = f"{sum(1 for a, b in pairs if a['side'] == b['side'])}/{len(pairs)}"
     hurts, t0, t1 = 0, None, None
