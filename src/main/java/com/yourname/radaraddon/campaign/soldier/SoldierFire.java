@@ -54,6 +54,58 @@ public final class SoldierFire {
     /** SOLDIER-4D2a: NPC bodies a round is tested against at most (the shooter's other side, nearest). */
     static final int NPC_BODIES = 8;
 
+    /**
+     * SOLDIER-4B3: a hit on another side's soldier goes into the shooter's burst (SoldierBurst); a sum on another target pending is
+     * dealt first. ball: a Musket Mod bullet (its sum ignores the burst's end).
+     */
+    static void addHit(ServerLevel l, SoldierMob shooter, net.minecraft.world.entity.LivingEntity target, float dmg, boolean ball) {
+        long now = l.getGameTime();
+        SoldierBurst b = shooter.burst();
+        if (b.stale(now)) b.clear();
+        if (b.add(target.getId(), dmg, now, ball)) {
+            deal(l, shooter, b.take(now));
+            if (!shooter.isAlive()) return;   // killed back by that sum (review S4): nothing more into a dead shooter's burst
+            b.add(target.getId(), dmg, now, ball);
+        }
+    }
+
+    /**
+     * SOLDIER-4B3: the shooter's burst when due (burstOver: its burst ended) - dealt as one hit; stale: dropped. False when the
+     * shooter died meanwhile (a kill that killed it back): no shot this tick.
+     */
+    static boolean settle(ServerLevel l, SoldierMob shooter, boolean burstOver) {
+        if (!shooter.burstPending()) return true;
+        long now = l.getGameTime();
+        SoldierBurst b = shooter.burst();
+        if (b.stale(now)) {
+            if (SoldierMob.DEBUG) com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[Soldier] burst of {} dropped (stale)", shooter.getId());
+            b.clear();
+            return true;
+        }
+        if (b.due(now, burstOver)) deal(l, shooter, b.take(now));
+        return shooter.isAlive();
+    }
+
+    /** SOLDIER-4B3: a dying shooter's pending sum lands (not when stale). */
+    static void flush(SoldierMob shooter) {
+        if (!shooter.burstPending() || !(shooter.level() instanceof ServerLevel l)) return;
+        SoldierBurst b = shooter.burst();
+        if (b.stale(l.getGameTime())) { b.clear(); return; }
+        deal(l, shooter, b.take(l.getGameTime()));
+    }
+
+    /** One sum {target id, total, hits}: a mob attack of the total on the target if it is still alive here; else dropped. */
+    private static void deal(ServerLevel l, SoldierMob shooter, float[] t) {
+        if (t == null) return;
+        net.minecraft.world.entity.Entity e = l.getEntity((int) t[0]);
+        if (!(e instanceof net.minecraft.world.entity.LivingEntity target) || !target.isAlive()) return;
+        float before = target.getHealth();
+        boolean hurt = target.hurt(l.damageSources().mobAttack(shooter), t[1]);
+        if (SoldierMob.DEBUG) com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[Soldier] npc hit {} side {} -> {} side {} dmg {} hits {} dealt {} hurt {} health {}",
+                shooter.getId(), shooter.side(), target.getId(), target instanceof SoldierBody b ? b.side() : SoldierSide.NONE, t[1], (int) t[2],
+                before - target.getHealth(), hurt, target.getHealth());
+    }
+
     /** Debug (harness, -Dradaraddon.soldier.debug=true): a round on another side's soldier. */
     static void npcHit(SoldierBody shooter, net.minecraft.world.entity.LivingEntity target, int kind, boolean hurt) {
         if (SoldierMob.DEBUG) com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[Soldier] npc hit {} side {} -> {} side {} dmg {} hurt {} health {}",
@@ -71,6 +123,7 @@ public final class SoldierFire {
         int kind = soldier.kind();
         if (SoldierKind.launcher(kind) || !VS2ReflectionHelper.isLiveMinecraftLevel(l)) return SoldierShot.MISS;
         soldier.fired();   // SOLDIER-4A-S: a round leaves the barrel (hit or miss): the clients draw the kick
+        if (SoldierMob.DEBUG) com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[Soldier] shot {} kind {}", s.getId(), kind);   // SOLDIER-4B3
         Vec3 from = muzzle(soldier, aim);
         double range = SoldierKind.RANGE[kind];
         double[] d = SoldierShot.scatter(new double[]{from.x, from.y, from.z}, new double[]{aim.x, aim.y, aim.z}, SoldierShot.sigma(kind, walking, from.distanceTo(aim), onTarget), rng);
@@ -107,6 +160,8 @@ public final class SoldierFire {
                 // SOLDIER-2: players take the armour-ignoring player table (SoldierDamage); a Musket Mod bullet is turned into it there
                 // SOLDIER-4D2a: another side's soldier takes the NPC table as a mob attack (armour counts)
                 if (!musket && body instanceof ServerPlayer) body.hurt(SoldierDamage.source(l, soldier), SoldierKind.PLAYER_DAMAGE[kind]);
+                // SOLDIER-4B3: summed per burst (the vanilla hurt cooldown no longer eats the rest of it)
+                else if (!musket && s instanceof SoldierMob shooter) addHit(l, shooter, body, SoldierKind.NPC_DAMAGE[kind], false);
                 else if (!musket) { boolean hurt = body.hurt(l.damageSources().mobAttack(s), SoldierKind.NPC_DAMAGE[kind]); npcHit(soldier, body, kind, hurt); }
                 break;
             case SoldierShot.HULL:

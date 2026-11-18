@@ -36,3 +36,12 @@
 | `4b1-3-fall-back.mp4` | 24 s / 1.3 MB | 6 人班被打掉 4 人后喊"撤！"，朝玩家扔烟，全班往远离玩家的方向退约 22 格，守 30 s（剪掉中间），再回原扇区 |
 
 替身：烟雾弹实体（原版粒子画烟，烟场是真 `OpticalObscurants`），"隐身"同 4A。
+
+# SOLDIER-4B3 实机录像（battle2：射击位探身、连发合计、残血不冲、追兵限距）
+台架 `SCENE=battle2`（两道掩体墙每 3 格一个缺口，z=−9 墙拆 x=±5 两列造出墙端射击位），剪辑 `../cut_battle2.py`，1280x720 / 30 fps，字幕按日志自动放（三行，不重叠）。日志：`4b3-battle2-test.log.txt`（P 行加 `los`/`cov`/`st` 字段）、`4b3-battle2-events.log.txt`。
+
+| 文件 | 长度 / 大小 | 看什么 |
+|---|---|---|
+| `4b3-battle2.mp4` | 110 s / 3.4 MB | 墙端侧身探出、缩回；"连发合计"字幕对应日志 `npc hit … hits N dealt D` 一次结算；残血兵不再跃进；追丢的士兵只追到最近的射击位 |
+
+批量对比（修复前 12 轮 / 修复后 10 轮，不录像）：`4b3-batch.txt`（`../../beh_batch.py` 输出）。4B1 回归：`4b3-smoke-regression.txt`（`SCENE=smoke` 一轮的 falls back / smoke registered 行）。

@@ -13,13 +13,15 @@ XPID=$!
 sleep 2
 export DISPLAY=${XD:-:99}
 REC0=$(date +%s%3N)
-ffmpeg -loglevel error -y -f x11grab -framerate 30 -video_size 1280x720 -i ${XD:-:99} -c:v libx264 -preset ultrafast -pix_fmt yuv420p $RG/soldier-run.mp4 &
-FPID=$!
+if [ -z "$NOREC" ]; then   # SOLDIER-4B3: NOREC=1 - no recording (batch runs)
+  ffmpeg -loglevel error -y -f x11grab -framerate 30 -video_size 1280x720 -i ${XD:-:99} -c:v libx264 -preset ultrafast -pix_fmt yuv420p $RG/soldier-run.mp4 &
+  FPID=$!
+fi
 echo "rec_start $REC0" > $RG/rec.txt
-export JVM_EXTRA="-Dradaraddon.soldier.debug=true ${SCENE:+-Dsoldier.scene=$SCENE}"   # SCENE=battle: SOLDIER-4D2a squad fight
+export JVM_EXTRA="-Dradaraddon.soldier.debug=true ${SCENE:+-Dsoldier.scene=$SCENE} ${ANIMSAMPLE:+-Dradaraddon.soldier.animSample=true}"   # SCENE=battle: SOLDIER-4D2a squad fight
 START=$(date +%s)
 (cd $RG/game && LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe timeout ${TIMEOUT:-600} bash $RG/launch.sh > $RG/run.out 2>&1)
 rc=$?
-kill -INT $FPID; wait $FPID 2>/dev/null
+[ -n "$FPID" ] && { kill -INT $FPID; wait $FPID 2>/dev/null; }
 kill $XPID
 echo "exit $rc after $(( $(date +%s) - START )) s"
