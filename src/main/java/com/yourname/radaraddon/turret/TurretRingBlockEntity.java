@@ -415,6 +415,14 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 	 * on a seat there is put down (review H1).
 	 */
 	public boolean breakBlock(BlockPos local, @Nullable Vec3 dropAt) {
+		return breakBlock(local, dropAt, true, 0.0);
+	}
+
+	/**
+	 * As above, for a round: {@code bigRound} false = an autocannon broke the block. An ammunition store then goes off
+	 * only with {@link TurretCookoff#storeChance} against {@code roll} (uniform in [0, 1)); otherwise it spills.
+	 */
+	public boolean breakBlock(BlockPos local, @Nullable Vec3 dropAt, boolean bigRound, double roll) {
 		CranePartEntity p = part();
 		if (p == null || level == null || level.isClientSide()) {
 			return false;
@@ -424,8 +432,9 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 		if (info == null || info.state().isAir()) {
 			return false;
 		}
-		if (TurretAmmo.units(p, local) > 0.0) {
-			// §10 (user 11-18 "2 也要能殉爆"): an ammunition store shot through - nothing spills, the turret's ammunition goes off
+		if (TurretCookoff.storeCooksOff(bigRound, TurretAmmo.units(p, local), roll)) {
+			// §10 (user 11-18 "2 也要能殉爆", option "乙"): an ammunition store shot through - nothing spills, the turret's
+			// ammunition goes off. A big round: always; an autocannon: by chance, else the ammunition spills below
 			cookoffNextTick = true;
 		} else {
 			TurretStorageDrops.spill((ServerLevel) level, p, local, dropAt != null ? dropAt : dropPoint());

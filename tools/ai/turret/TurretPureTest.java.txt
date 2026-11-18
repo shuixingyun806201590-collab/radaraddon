@@ -121,6 +121,21 @@ public final class TurretPureTest {
 		l.release(TurretLease.AI);
 		check(l.holder(47) == TurretLease.FREE && !l.claim(0, 48) && !l.claim(9, 48), "lease: released; nonsense writers refused");
 		// ---- §10 cook-off power and putting the turret back
+		{
+			double c1 = com.yourname.radaraddon.turret.TurretCookoff.storeChance(false, 1), c4 = com.yourname.radaraddon.turret.TurretCookoff.storeChance(false, 4);
+			check(Math.abs(c1 - 0.25) < 1e-9 && Math.abs(c4 - 0.40) < 1e-9
+					&& Math.abs(com.yourname.radaraddon.turret.TurretCookoff.storeChance(false, 0.1) - 0.205) < 1e-9, "store: autocannon 20 % + 5 % per unit");
+			check(com.yourname.radaraddon.turret.TurretCookoff.storeChance(false, 12) == 0.80 && com.yourname.radaraddon.turret.TurretCookoff.storeChance(false, 128) == 0.80
+					&& Math.abs(com.yourname.radaraddon.turret.TurretCookoff.storeChance(false, 11) - 0.75) < 1e-9, "store: autocannon capped at 80 %");
+			check(com.yourname.radaraddon.turret.TurretCookoff.storeChance(true, 0.1) == 1.0 && com.yourname.radaraddon.turret.TurretCookoff.storeChance(true, 128) == 1.0,
+					"store: a big round always sets it off");
+			check(com.yourname.radaraddon.turret.TurretCookoff.storeChance(true, 0) == 0 && com.yourname.radaraddon.turret.TurretCookoff.storeChance(false, 0) == 0
+					&& com.yourname.radaraddon.turret.TurretCookoff.storeChance(false, Double.NaN) == 0
+					&& !com.yourname.radaraddon.turret.TurretCookoff.storeCooksOff(true, 0, 0.0), "store: no ammunition never goes off");
+			check(com.yourname.radaraddon.turret.TurretCookoff.storeCooksOff(false, 128, 0.7999) && !com.yourname.radaraddon.turret.TurretCookoff.storeCooksOff(false, 128, 0.80)
+					&& com.yourname.radaraddon.turret.TurretCookoff.storeCooksOff(true, 1, 0.9999) && !com.yourname.radaraddon.turret.TurretCookoff.storeCooksOff(false, 1, 0.25)
+					&& com.yourname.radaraddon.turret.TurretCookoff.storeCooksOff(false, 1, 0.2499), "store: goes off below the chance, spills at or above it");
+		}
 		check(com.yourname.radaraddon.turret.TurretCookoff.power(0) == 0 && com.yourname.radaraddon.turret.TurretCookoff.power(-3) == 0
 				&& com.yourname.radaraddon.turret.TurretCookoff.power(Double.NaN) == 0, "cook-off: no ammunition, no blast");
 		check(com.yourname.radaraddon.turret.TurretCookoff.power(1) == 3.0 && com.yourname.radaraddon.turret.TurretCookoff.power(12) == 8.5

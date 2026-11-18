@@ -1,6 +1,6 @@
 #!/bin/bash
 # PL-023 P1: offline test of the turret's pure classes (TurretRay, TurretPen, TurretLease). Needs only a JDK.
-# --mutate: also checks that the test notices four planted errors in copies of the sources.
+# --mutate: also checks that the test notices the planted errors in copies of the sources.
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd)
 SRC=$(cd "$HERE/../../.." && pwd)/src/main/java/com/yourname/radaraddon/turret
@@ -41,6 +41,10 @@ PY
   mutate TurretPen.java 'return total > 0;   // CBC' 'return false;   // CBC' 'toughness 0 never breaks'
   mutate TurretCookoff.java 'if (!(units > 0.0)) {' 'if (units < 0.0) {' 'cook-off: a blast with no ammunition'
   mutate TurretCookoff.java 'return Math.min(CAP, BASE + PER_UNIT * Math.max(0.0, units - 1.0));' 'return BASE + PER_UNIT * Math.max(0.0, units - 1.0);' 'cook-off: no cap'
+  mutate TurretCookoff.java 'return bigRound ? 1.0 : Math.min(STORE_MAX, STORE_BASE + STORE_PER_UNIT * units);' 'return 1.0;' 'store: an autocannon always sets it off'
+  mutate TurretCookoff.java 'return bigRound ? 1.0 : Math.min(STORE_MAX, STORE_BASE + STORE_PER_UNIT * units);' 'return Math.min(STORE_MAX, STORE_BASE + STORE_PER_UNIT * units);' 'store: a big round only by chance'
+  mutate TurretCookoff.java 'return bigRound ? 1.0 : Math.min(STORE_MAX, STORE_BASE + STORE_PER_UNIT * units);' 'return bigRound ? 1.0 : STORE_BASE + STORE_PER_UNIT * units;' 'store: no 80 % cap'
+  mutate TurretCookoff.java 'return roll < storeChance(bigRound, units);' 'return roll <= storeChance(bigRound, units);' 'store: goes off at the chance itself'
   mutate TurretCookoff.java 'now - lastClick > REATTACH_KEEP' 'now - lastClick > REATTACH_KEEP * 100' 'reattach: progress never lapses'
-  echo "mutants caught: $n of 16"
+  echo "mutants caught: $n of 20"
 fi

@@ -272,7 +272,7 @@ public final class TurretHits {
 			round.setProjectileMass((float) r.mass);
 		}
 		if (broken) {
-			h.ring.breakBlock(h.cell, h.world);
+			h.ring.breakBlock(h.cell, h.world, !auto, level.getRandom().nextDouble());
 			SoundType sound = state.getSoundType();
 			level.playSound(null, h.world.x, h.world.y, h.world.z, sound.getBreakSound(), SoundSource.BLOCKS, sound.getVolume(), sound.getPitch());
 		}

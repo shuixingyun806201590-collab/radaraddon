@@ -1086,7 +1086,7 @@ public final class TurretGameTest {
 				case 110 -> {
 					if (!wait(t, 2.0)) return;
 					srv(() -> {
-						for (BlockPos r : new BlockPos[] {C1, C2, C3}) {
+						for (BlockPos r : new BlockPos[] {C1, C2, C3, C4, C5, C6}) {
 							TurretRingBlockEntity be = (TurretRingBlockEntity) level().getBlockEntity(r);
 							check(be.active() && be.command(TurretLease.HAND, 30.0, 90.0), "C: ring " + r.toShortString() + " active, turning to 30");
 						}
@@ -1106,6 +1106,16 @@ public final class TurretGameTest {
 						fire(level(), CBCEntityTypes.SHOT.get(), Vec3.atCenterOf(C2), new Vec3(1, 0, 0), 8.0, 4.0);
 						CranePartEntity p3 = (CranePartEntity) memo.get("c3Part");
 						fire(level(), CBCEntityTypes.SHOT.get(), p3.toGlobalVector(Vec3.atCenterOf(new BlockPos(1, 1, 0)), 1.0F), p3.applyRotation(new Vec3(0, 0, 1), 1.0F), 4.0, 4.0);
+						// option "乙": an autocannon breaking the store (128 units: chance 0.8). C4: the roll is the chance itself -> spills;
+						// C5: just under -> goes off; C6: real autocannon rounds until the chest breaks, CBC's own random roll
+						TurretRingBlockEntity r4 = (TurretRingBlockEntity) level().getBlockEntity(C4), r5 = (TurretRingBlockEntity) level().getBlockEntity(C5);
+						check(r4.breakBlock(new BlockPos(1, 1, 0), null, false, 0.80) && r5.breakBlock(new BlockPos(1, 1, 0), null, false, 0.7999),
+								"C4 / C5: the ammunition chests broken as by an autocannon round");
+						CranePartEntity p6 = ((TurretRingBlockEntity) level().getBlockEntity(C6)).part();
+						memo.put("c6Part", p6);
+						for (int i = 0; i < 16; i++) {
+							fire(level(), CBCEntityTypes.AP_AUTOCANNON.get(), p6.toGlobalVector(Vec3.atCenterOf(new BlockPos(1, 1, 0)), 1.0F), p6.applyRotation(new Vec3(0, 0, 1), 1.0F), 3.0, 3.0);
+						}
 					});
 					step = 112;
 				}
@@ -1138,6 +1148,27 @@ public final class TurretGameTest {
 						check(level().getBlockState(C3).is(TurretRegistry.RING.get()) && !((TurretRingBlockEntity) level().getBlockEntity(C3)).active() && near3 == 1 && Math.abs(pw3 - 24.0) < 1.0e-6
 								&& com.yourname.radaraddon.turret.TurretWrecks.marker(p3) != null,
 								f("C3 store shot through: the turret's ammunition went off (power %.1f = the cap 24), the turret is blown off, the ring stands", pw3) + " [" + near3 + "]");
+						int near4 = 0, near5 = 0, near6 = 0;
+						double pw5 = 0;
+						for (double[] bl : blasts) {
+							Vec3 at = new Vec3(bl[0], bl[1], bl[2]);
+							if (at.distanceTo(Vec3.atCenterOf(C4.above())) < 1.0) near4++;
+							if (at.distanceTo(Vec3.atCenterOf(C5.above())) < 1.0) { near5++; pw5 = bl[3]; }
+							if (at.distanceTo(Vec3.atCenterOf(C6.above())) < 1.0) near6++;
+						}
+						TurretRingBlockEntity r4 = (TurretRingBlockEntity) level().getBlockEntity(C4), r5 = (TurretRingBlockEntity) level().getBlockEntity(C5),
+								r6 = (TurretRingBlockEntity) level().getBlockEntity(C6);
+						int it4 = ammoItems(level(), C4), it5 = ammoItems(level(), C5), it6 = ammoItems(level(), C6);
+						check(near4 == 0 && r4.active() && r4.part() != null && com.yourname.radaraddon.turret.TurretWrecks.marker(r4.part()) == null && it4 == 128
+								&& r4.part().getContraption().getBlocks().get(new BlockPos(1, 1, 0)).state().isAir(),
+								"C4 autocannon, roll at the chance (0.80 of 0.80): no blast, the turret stays active, the chest is gone and its ammunition lies as items [" + near4 + " blasts, " + it4 + " items]");
+						check(near5 == 1 && Math.abs(pw5 - 24.0) < 1.0e-6 && !r5.active() && it5 == 0,
+								f("C5 autocannon, roll under the chance (0.7999): the ammunition went off (power %.1f), the turret is blown off, nothing spilled", pw5) + " [" + near5 + " blasts, " + it5 + " items]");
+						CranePartEntity p6 = (CranePartEntity) memo.get("c6Part");
+						boolean went = near6 == 1 && !r6.active() && it6 == 0 && com.yourname.radaraddon.turret.TurretWrecks.marker(p6) != null;
+						boolean spilt = near6 == 0 && r6.active() && it6 == 128 && r6.part() == p6 && p6.getContraption().getBlocks().get(new BlockPos(1, 1, 0)).state().isAir();
+						check(went != spilt, "C6 real autocannon rounds broke the chest: exactly one of 'went off' / 'spilled' (" + (went ? "went off" : spilt ? "spilled" : "NEITHER")
+								+ ") [" + near6 + " blasts, " + it6 + " items, active " + r6.active() + "]");
 					});
 					step = 113;
 				}
@@ -1279,17 +1310,31 @@ public final class TurretGameTest {
 	}
 
 	private static final BlockPos C1 = new BlockPos(-40, Y, -20), C2 = new BlockPos(-40, Y, 0), C3 = new BlockPos(-40, Y, 20);
+	/** Option "乙": C4 an autocannon breaks the full store and the roll says no, C5 the roll says yes, C6 real autocannon rounds. */
+	private static final BlockPos C4 = new BlockPos(-60, Y, -20), C5 = new BlockPos(-60, Y, 0), C6 = new BlockPos(-60, Y, 20);
+
+	/** Solid shot + powder charges lying as items within 6 blocks of {@code at}. */
+	private static int ammoItems(ServerLevel level, BlockPos at) {
+		int n = 0;
+		for (net.minecraft.world.entity.item.ItemEntity ie : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new AABB(at).inflate(6.0))) {
+			if (ie.getItem().is(rbasamoyai.createbigcannons.index.CBCBlocks.SOLID_SHOT.get().asItem())
+					|| ie.getItem().is(rbasamoyai.createbigcannons.index.CBCBlocks.POWDER_CHARGE.get().asItem())) {
+				n += ie.getItem().getCount();
+			}
+		}
+		return n;
+	}
 
 	/** C: three ground turrets (pivot plank, a plank on it, a chest beside that): C1 12 units of ammunition, C2 none, C3 the cap. */
 	private static void cookoffScenes(ServerLevel level) {
 		int k = 0;
-		for (BlockPos r : new BlockPos[] {C1, C2, C3}) {
+		for (BlockPos r : new BlockPos[] {C1, C2, C3, C4, C5, C6}) {
 			level.setBlock(r, TurretRegistry.RING.get().defaultBlockState(), 3);
 			level.setBlock(r.above(), Blocks.OAK_PLANKS.defaultBlockState(), 3);
 			level.setBlock(r.above(2), Blocks.OAK_PLANKS.defaultBlockState(), 3);
 			level.setBlock(r.above(2).east(), Blocks.CHEST.defaultBlockState(), 3);
 			net.minecraft.world.level.block.entity.ChestBlockEntity chest = (net.minecraft.world.level.block.entity.ChestBlockEntity) level.getBlockEntity(r.above(2).east());
-			int n = k == 0 ? 6 : k == 1 ? 0 : 64;
+			int n = k == 0 ? 6 : k == 1 ? 0 : 64;   // C3..C6: 128 units
 			if (n > 0) {
 				chest.setItem(0, new net.minecraft.world.item.ItemStack(rbasamoyai.createbigcannons.index.CBCBlocks.SOLID_SHOT.get(), n));
 				chest.setItem(1, new net.minecraft.world.item.ItemStack(rbasamoyai.createbigcannons.index.CBCBlocks.POWDER_CHARGE.get(), n));
