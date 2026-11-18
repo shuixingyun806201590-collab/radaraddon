@@ -1,7 +1,8 @@
-"""PL-023 turret trunnion preview, v2 (user 11-18 on v1: "要更现代 比如说艾布拉姆斯或者t90m"): the trunnion alone; on a
-turret ring with a CBC steel gun lying on it (screw breech, chamber over the trunnion, three barrels); and the gun turned
-about the chamber's centre to +25 and -10 degrees, to see that the gun clears the cheeks and the cradle bed. For checking the art only (tools/ai/model_study_page.py:
-a three.js page, not a Minecraft render).
+"""PL-023 turret trunnion preview, v3 (user 11-18 on v2: "要超脱于cbc火炮底座的样式 你看我给你说的那俩的内构张什么样子"):
+the fixed mount with its cradle alone; on a turret ring with a CBC steel gun lying on it (screw breech, chamber over the
+trunnion, three barrels); and the gun with its cradle turned about the chamber's centre to +25 and -10 degrees (the
+cradle model turned as the block entity renderer would turn it), to see that nothing that moves cuts the fixed parts.
+For checking the art only (tools/ai/model_study_page.py: a three.js page, not a Minecraft render).
 Run: python tools/ai/gen_turret_trunnion_art.py --paint tan|green --out ART
      python tools/ai/build_turret_trunnion_preview.py --art ART --three DIR (three.min.js + OrbitControls.js r128)
          --cbc <CBC 5.8.2 jar's assets/> --create <Create 0.5.1.j jar's assets/> --out PAGES_DIR
@@ -20,11 +21,11 @@ import model_study_page as M  # noqa: E402
 ROOT = Path(__file__).resolve().parents[2]
 # (scene, camera (px, py, pz), target (tx, ty, tz), caption) for the shots; one page per scene, so nothing else shows behind
 VIEWS = [
-    ("alone", (-2.6, 2.2, -2.9), (0.5, 0.85, 0.5), "耳轴（朝北＝炮口方向）前左看：装甲侧板带 45° 前斜面，扁八角轴承盖在炮轴高度，炮架底座前端也是斜面"),
-    ("alone", (3.4, 2.4, 3.4), (0.5, 0.85, 0.5), "后右看：右侧板外的液压高低机油缸（涂漆缸体＋镀铬活塞杆），从底座支架斜着顶进轴承盖下沿"),
-    ("ring", (-3.8, 4.2, -5.6), (0.5, 1.6, -0.6), "放在座圈上并装 CBC 钢制炮：药室直接压在耳轴上，两块侧板夹住炮身，炮尾空着好装填"),
-    ("up", (8.1, 1.9, -0.4), (0.5, 1.6, -0.4), "侧视仰 +25°（绕药室中心转）：炮尾下沉，不碰炮架底座"),
-    ("down", (8.1, 1.9, -0.4), (0.5, 1.6, -0.4), "侧视俯 -10°：炮身前下角离底座斜面最近处仍有空隙"),
+    ("alone", (-2.6, 2.2, -2.9), (0.5, 0.85, 0.5), "前左看：固定部分刷车体漆，是两根耳轴轴承座立柱、左侧高低机齿轮箱和手轮、右侧稳定器液压站；钢灰色的是随炮俯仰的摇架，前颈套住炮管"),
+    ("alone", (3.4, 2.4, 3.4), (0.5, 0.85, 0.5), "后右看：摇架下的两根驻退复进油缸（镀铬杆朝炮尾），右侧带减重孔的炮尾防护板，左侧摇架下沿的齿弧咬着齿轮箱的小齿轮"),
+    ("ring", (-3.8, 4.2, -5.6), (0.5, 1.6, -0.6), "装 CBC 钢制炮：摇架两侧板夹住药室，前颈套住炮管，耳轴落在两侧轴承座里，炮尾空着好装填"),
+    ("up", (8.1, 1.9, -0.4), (0.5, 1.6, -0.4), "仰 +25°：摇架、齿弧、驻退机、防护板跟炮一起转（游戏里由方块实体渲染器按仰角画），齿弧仍咬着小齿轮"),
+    ("down", (8.1, 1.9, -0.4), (0.5, 1.6, -0.4), "俯 -10°：摇架最低处仍在固定件之上，任何仰角都碰不到"),
 ]
 
 
@@ -55,6 +56,15 @@ def gun(anchor, pitch_deg):
     return out
 
 
+def cradle(trunnion, pitch_deg):
+    """The cradle model (drawn in the trunnion's frame) turned about the gun's axis - the centre of the block above the
+    trunnion - by the elevation: the page turns a model about its block's centre, so it is shifted to turn about the axis."""
+    s, c = math.sin(math.radians(pitch_deg)), math.cos(math.radians(pitch_deg))
+    q = [[1, 0, 0], [0, c, s], [0, -s, c]]            # images of model x, y, z (a turn about +x: the muzzle goes up)
+    at = [trunnion[0] - q[1][0], trunnion[1] + 1 - q[1][1], trunnion[2] - q[1][2]]
+    return {"model": "radaraddon:block/turret_trunnion_cradle", "at": at, "q": q}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--art", required=True)
@@ -67,10 +77,11 @@ def main():
     stand_ins(stand)
     t = "radaraddon:block/turret_trunnion"
     scenes = {
-        "alone": [{"model": t, "at": [0, 0, 0]}],
-        "ring": [{"model": "radaraddon:block/turret_ring", "at": [0, 0, 0]}, {"model": t, "at": [0, 1, 0]}] + gun([0, 2, 0], 0),
-        "up": [{"model": t, "at": [0, 0, 0]}] + gun([0, 1, 0], 25),
-        "down": [{"model": t, "at": [0, 0, 0]}] + gun([0, 1, 0], -10),
+        "alone": [{"model": t, "at": [0, 0, 0]}, cradle([0, 0, 0], 0)],
+        "ring": [{"model": "radaraddon:block/turret_ring", "at": [0, 0, 0]}, {"model": t, "at": [0, 1, 0]}, cradle([0, 1, 0], 0)]
+                + gun([0, 2, 0], 0),
+        "up": [{"model": t, "at": [0, 0, 0]}, cradle([0, 0, 0], 25)] + gun([0, 1, 0], 25),
+        "down": [{"model": t, "at": [0, 0, 0]}, cradle([0, 0, 0], -10)] + gun([0, 1, 0], -10),
     }
     roots = [a.art, str(ROOT / "src/main/resources/assets"), a.cbc, a.create, str(stand)]
     out = Path(a.out)
