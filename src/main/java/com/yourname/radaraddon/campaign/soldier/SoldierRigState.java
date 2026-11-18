@@ -1,0 +1,17 @@
+package com.yourname.radaraddon.campaign.soldier;
+
+/**
+ * SOLDIER-ANIM client draw state of one soldier for the layered rig (render thread; plain fields, made on first use): the gait
+ * (kind, clip, phase, last drawn position), the pelvis yaw drawn, each layer's clip and its blend (snapshot and start), the
+ * frame last drawn (9 floats a node), and the scratch arrays. Top-level (project rule).
+ */
+public final class SoldierRigState {
+    public int gaitKind = SoldierGait.FORWARD, gaitClip = SoldierGait.CLIP_FORWARD;
+    public double phase, lastX = Double.NaN, lastZ;
+    public float pelvisYaw = Float.NaN;
+    public int lowerClip = SoldierRigPlan.NONE, upperClip = SoldierRigPlan.NONE;
+    public float[] lowerFrom, upperFrom, last, lower, upper, frame;
+    public float lowerAt, upperAt;
+    public boolean[] isUpper;
+    public int spine = -1, torso = -1;
+}

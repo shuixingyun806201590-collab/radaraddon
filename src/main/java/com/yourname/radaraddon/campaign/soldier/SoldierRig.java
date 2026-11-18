@@ -46,4 +46,21 @@ public final class SoldierRig {
     public static float pelvisTarget(boolean upperAims, float aimYaw, float bodyYaw) {
         return upperAims ? aimYaw : bodyYaw;
     }
+
+    /**
+     * A layer's blend: for the nodes of this layer (isUpper[n] == upper), out = from + (cur - from) * w, rotations the short way;
+     * from null or w >= 1: cur as it is. Other nodes untouched.
+     */
+    public static void blend(float[] from, float[] cur, float w, boolean[] isUpper, boolean upper, float[] out) {
+        for (int n = 0; n < isUpper.length; n++) {
+            if (isUpper[n] != upper) continue;
+            int o = n * STRIDE;
+            for (int k = 0; k < STRIDE; k++) {
+                float c = cur[o + k];
+                if (from == null || w >= 1) { out[o + k] = c; continue; }
+                float f = from[o + k];
+                out[o + k] = k >= 3 && k < 6 ? f + SoldierBlend.wrap(c - f) * w : f + (c - f) * w;
+            }
+        }
+    }
 }

@@ -2239,5 +2239,22 @@ public final class SoldierChecks {
         for (int k = 0; k < f9.length; k++) if (k != 13 && k != 12 && k != 21) others &= f9[k] == 0;
         check(others, "anim: nothing else moved by twist / kick");
         check(SoldierRig.pelvisTarget(true, 40, 10) == 40 && SoldierRig.pelvisTarget(false, 40, 10) == 10, "anim: pelvis faces the aim while aiming, else the body");
+        // layer blend: only this layer's nodes, rotations the short way, w >= 1 / no snapshot -> as it is
+        float[] cur = new float[2 * 9], fr = new float[2 * 9], bo = new float[2 * 9];
+        cur[3] = 10; fr[3] = 350; cur[0] = 1; fr[0] = 0; cur[9] = 5; fr[9] = -5;
+        java.util.Arrays.fill(bo, 99);
+        SoldierRig.blend(fr, cur, 0.5f, new boolean[]{false, true}, false, bo);
+        check(near(SoldierBlend.wrap(bo[3]), 0, 1e-4) && near(bo[0], 0.5, 1e-6) && bo[9] == 99, "anim: lower blend the short way (350 -> 10 half way = 0), upper node untouched");
+        SoldierRig.blend(null, cur, 0.2f, new boolean[]{false, true}, true, bo);
+        check(bo[9] == 5 && near(SoldierBlend.wrap(bo[3]), 0, 1e-4), "anim: no snapshot: the clip as it is, only the upper layer written");
+        // clip plan
+        int P_HOLD = SoldierPose.HOLD, P_WALK = SoldierPose.WALK, P_AIM = SoldierPose.AIM, P_REL = SoldierPose.RELOAD, P_CR = SoldierPose.CROUCH;
+        check(SoldierRigPlan.lower(P_WALK, P_HOLD, true, SoldierGait.CLIP_FORWARD) == SoldierRigPlan.RUN && SoldierRigPlan.lower(P_WALK, P_HOLD, false, 0) == SoldierRigPlan.STAND, "anim: walk: run, stopped (settle) stand");
+        check(SoldierRigPlan.lower(P_AIM, P_HOLD, true, SoldierGait.CLIP_STRAFE_L) == SoldierRigPlan.STRAFE_L && SoldierRigPlan.lower(P_AIM, P_HOLD, true, SoldierGait.CLIP_FORWARD) == SoldierRigPlan.WALK_LOW, "anim: aiming on the move: strafe or walk low by the gait");
+        check(SoldierRigPlan.lower(P_REL, P_CR, false, 0) == SoldierRigPlan.CROUCH && SoldierRigPlan.lower(P_AIM, P_HOLD, false, 0) == SoldierRigPlan.STAND, "anim: still after a crouch: crouched, else standing");
+        check(SoldierRigPlan.lower(P_CR, P_HOLD, false, 0) == SoldierRigPlan.CROUCH && SoldierRigPlan.lower(P_HOLD, P_HOLD, false, 0) == SoldierRigPlan.STAND, "anim: crouch / hold");
+        check(SoldierRigPlan.lower(SoldierPose.PRONE, P_HOLD, false, 0) == SoldierRigPlan.NONE && !SoldierRigPlan.covers(SoldierPose.SIGNAL), "anim: prone / signal not covered (old drawing)");
+        check(SoldierRigPlan.upper(P_AIM) == SoldierRigPlan.AIM && SoldierRigPlan.upper(P_WALK) == SoldierRigPlan.LOW_READY && SoldierRigPlan.aims(SoldierRigPlan.RELOAD) && !SoldierRigPlan.aims(SoldierRigPlan.LOW_READY), "anim: upper clips");
+        check(SoldierRigPlan.model("rifle", SoldierRigPlan.STRAFE_R).equals("soldier_rifle_rigs_strafer") && SoldierRigPlan.loops(SoldierRigPlan.RUN) && !SoldierRigPlan.loops(SoldierRigPlan.CROUCH), "anim: model names match build_soldier_rig.py");
     }
 }

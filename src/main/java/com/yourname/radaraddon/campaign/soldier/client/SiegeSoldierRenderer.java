@@ -150,6 +150,13 @@ public final class SiegeSoldierRenderer extends EntityRenderer<SoldierMob> {
         soldier.drawCrouch = first ? (crouchOn ? 1f : 0f) : SoldierBlend.amount(soldier.drawCrouch, crouchOn, dt, SoldierBlend.CROUCH_DOWN, SoldierBlend.CROUCH_UP);
         float kick = soldier.drawFlat > 0 || soldier.deathTime > 0 ? 0f : SoldierBlend.kick(age - soldier.clientShotAt, soldier.clientKickFrom);
         soldier.drawKick = kick;
+        // SOLDIER-ANIM sample (off by default): the layered rig draws the poses it covers; else the path below, unchanged
+        if (SoldierRigRenderer.render(soldier, partial, age, dt, first, kick, level, pose, buffers, light, LivingEntityRenderer.getOverlayCoords(soldier, 0f))) {
+            shout(soldier, pose, buffers, light);
+            if (soldier.side() == SoldierSide.FRIENDLY) friendlyTag(soldier, pose, buffers, light);
+            super.render(soldier, yaw, partial, pose, buffers, light);
+            return;
+        }
         pose.pushPose();
         pose.mulPose(Axis.YP.rotationDegrees(180f - soldier.drawYaw));
         if (soldier.deathTime > 0) {

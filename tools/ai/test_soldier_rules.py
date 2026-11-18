@@ -11,7 +11,7 @@ PURE = ["SoldierKind", "SoldierPose", "SoldierGun", "SoldierShot", "SoldierConta
         "SoldierGround", "SoldierCover", "SoldierYield", "SoldierPathBudget", "SoldierSquads", "SoldierRoster",
         "SoldierReach", "SoldierObjective", "SoldierSquad", "SoldierStuck", "SoldierSearch", "SoldierPatrol", "SoldierDuel", "SoldierRocket",
         "SoldierShout", "SoldierThreats", "SoldierDuck", "SoldierRoof", "SoldierSide",
-        "SoldierWhere", "SoldierWhereCache", "SoldierBlend", "SoldierCells", "FriendRules", "SoldierSmoke", "SoldierRetreat", "SoldierBurst", "SoldierClaims", "SoldierFirePos", "SoldierChase", "SoldierClaimView", "SoldierChaseTrack", "SoldierGait", "SoldierIk", "SoldierRig"]
+        "SoldierWhere", "SoldierWhereCache", "SoldierBlend", "SoldierCells", "FriendRules", "SoldierSmoke", "SoldierRetreat", "SoldierBurst", "SoldierClaims", "SoldierFirePos", "SoldierChase", "SoldierClaimView", "SoldierChaseTrack", "SoldierGait", "SoldierIk", "SoldierRig", "SoldierRigPlan", "SoldierRigState"]
 
 # (file under campaign/, old text, new text, section that must fail)
 MUTANTS = [
@@ -158,6 +158,9 @@ MUTANTS = [
     ('soldier/SoldierRig.java', 'float[] src = isUpper[n] ? upper : lower;', 'float[] src = upper;', "anim"),
     ('soldier/SoldierRig.java', 'return Math.max(-TWIST_MAX, Math.min(TWIST_MAX, d));', 'return d;', "anim"),
     ('soldier/SoldierRig.java', 'if (torso >= 0) out[torso * STRIDE + 3] += kick * KICK_TORSO;', '', "anim"),
+    ('soldier/SoldierRigPlan.java', 'case SoldierPose.AIM: case SoldierPose.RELOAD: return moving ? step : before == SoldierPose.CROUCH ? CROUCH : STAND;', 'case SoldierPose.AIM: case SoldierPose.RELOAD: return moving ? WALK_LOW : STAND;', "anim"),
+    ('soldier/SoldierRig.java', 'out[o + k] = k >= 3 && k < 6 ? f + SoldierBlend.wrap(c - f) * w : f + (c - f) * w;', 'out[o + k] = f + (c - f) * w;', "anim"),
+    ('soldier/SoldierRig.java', '            if (isUpper[n] != upper) continue;\n', '', "anim"),
 ]
 
 
