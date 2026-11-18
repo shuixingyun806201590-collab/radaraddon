@@ -2,7 +2,8 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：待审卡。用户 11-18 已拍板 S1–S4 及两项确认（§3.0）；P3 已合线，基线已写死，§2 的代码引用已对着基线复核（11-18）
+- 状态：审卡结论“修后可开工”（§8，`7ace7f5f8`）；H1、M1、M2、L1、L2 已改卡（11-18，见下“改卡”），待审卡会话复看差异，再由整合会话另开独立 Opus 抽查 §3，通过后开工。用户 11-18 已拍板 S1–S4 及两项确认（§3.0）
+- 改卡（11-18，审卡 §8.4）：H1 → §3.1 `CrewGun` 第 3 点、§3.1 后端、§4.1 加一条纯测试 + 一条变异；M1 → §2 标题、§2“车组侧”第 2 条、§3.1；M2 → §3.3、§7（新炮塔归联合卡 CREW-P3T）；L1 → §2 行号；L2 → §4.2 S1 的证明方式。原文改动处都标了“审卡 H1 / M1 / …”。
 - 来源：
   - 用户 11-18 原话：“我们 mod 之前做过两个炮镜……他们几乎没什么关联性，差不多就只能专门一个使用，比如没有和我们的炮手视角挂钩，无法 Shift 进入使用不了”。
   - 拍板：“s1 不保留了，炮镜就专门给车组使用了；s2 这个可以保留，就是换成开关；s3 现代炮镜估计完全重置，专门补设定的时候给你；s4 一个炮手只能用一个炮镜，并且也只能操纵一门炮和并列机枪，之后再做多炮手多炮管”。
@@ -36,7 +37,7 @@
 4. **一个炮手一具炮镜、一门炮（S4）**：车组只认这辆车上的那一门炮（P3 已定：一船一门、一个操炮者），只用挂在这门炮上的那具 T0 炮镜。其他炮上的炮镜不参与，打开视角时不提示、不报错。并列机枪本卡不做，见 §3.3。
 5. 兜底：退出视角、下车、掉线、死亡、删船、回池时，炮镜占用全部放开；多人同车时只有一人在镜里。
 
-## 2 已证事实（`integrate-20261014@7fbac5b7` + `feat/crew-p3-gunner@5d4f5909e`；审卡会话 11-18 读，子代理逐行核对，关键处主审亲查）
+## 2 已证事实（初稿读 `integrate-20261014@7fbac5b7` + `feat/crew-p3-gunner@5d4f5909e`；11-18 对着基线 `09904ea42` 复核，审卡 §8.1 逐条 grep；审卡 M1）
 **两套炮镜（各自独立，和车组无任何引用）**
 - T0 光学炮镜 `cannon_scope`：
   - 主路径是把物品挂在 CBC 炮座上（`item/CannonScopeItem.java:34-60` → `CannonScopeAttachments.install`）。存档 `radaraddon_cannon_scopes`，键 `Scopes[{Pos, Item, Side}]`，按“维度 + 炮座 BlockPos”索引；船上用的是船坞坐标（`cannon/CannonScopeAttachments.java:414-443`）。
@@ -48,7 +49,7 @@
   - 方块实体键 `MountX/Y/Z, CamFwd, CamSide, Rcws`（`block/entity/ModernCannonScopeBlockEntity.java:109-129`）。
   - 进镜入口 `ModernCannonScopeOps.enterAt`（L118-155）。
   - 激光测距最远 384 m，射线跳过本船（`ModernCannonScopeLase`）。
-- 单独使用时的镜头：`client/CannonScopeClientController` 用客户端相机实体 `PeriscopeCameraEntity` + `mc.setCameraEntity`（L337-347），每刻重新设回（L439）；WASD 改 `steerYaw/Pitch`，按住鼠标右键退出（L560）。
+- 单独使用时的镜头：`client/CannonScopeClientController` 用客户端相机实体 `PeriscopeCameraEntity` + `mc.setCameraEntity`（L346），每刻重新设回（L440；审卡 L1 改正行号）；WASD 改 `steerYaw/Pitch`，按住鼠标右键退出（L560）。
 - HUD：`client/CannonScopeHudRenderer`（L45-102），分划由 `client/CannonScopeOptics.render(GuiGraphics, Minecraft, String reticleId)`（L32，public）画，密位表来自 `CannonScopeBallistics`。
 - 转炮与开火：
   - `ScopeTaovBridge.applySteer` 只在有 TAOV 玩家炮控器、且由本玩家操作并认领时才转炮（`ScopeTaovBridgeInner.java:55-98`）。
@@ -59,7 +60,7 @@
 
 **车组侧（CREW-P3）**
 - `CrewGunView` 自己接管镜头（`ComputeCameraAngles` + `CameraPositions.set`）。眼点 = 状态包里相对座位方块的偏移，后端 `sightLocal` = 炮耳轴 + 0.8（`GroundGunBackend.java:222-231`）。倍率 3× / 8×，Shift 轻按 / 视角键开关。
-- `GroundGunBackend.owner` 只认 `ScopeTaovBridge.claimForPlayer`（TAOV 认领）为 HAND。**漏洞：有人单独占用炮镜、没有 TAOV 认领时照样能 `tryFire`，车组却看到 FREE**（已作为 P3 审查补充发给执行者）。
+- ~~`GroundGunBackend.owner` 只认 `claimForPlayer`，单独占用炮镜时车组看到 FREE~~：**已在 P3 修**（审卡 M1）。`GroundGunBackend.scopeHeld`（基线 L210-213）用 `CannonScopeOccupancy.occupant` 每刻现查，**任何人**占着这门炮座的炮镜都判 HAND；`tryFire` 本身没改（单独占用的人仍能开火，车组让位）。本卡只加“车组自己占用”的例外（§3.1，审卡 H1）。
 - 通道 `radaraddon:crew`，P3 后协议为 `"2"`（id 0–2）。
 - `CameraOwnership.detachedWorldCamera()` 已列入 `CrewGunView`（L56）和 `CannonScopeClientController`（L28 / L47）。
 
@@ -87,7 +88,7 @@
 - `CrewGun`：
   - 进 GUN 时 `holdScope`；
   - 离开 GUN / IDLE 的所有路径（视角关、离座、掉线、死亡、删船、回池、停服）各 `releaseScope` 恰好一次；
-  - owner 判定加上 P3 审查 R1-M5：有人占着这门炮的炮镜且不是车组 → HAND（S1 之后理论上只剩旧档残留的占用）。
+  - owner 判定：“别人占着炮镜 → HAND”已在 P3 做完（`scopeHeld` L210-213，审卡 M1）。**本卡只加车组自身占用的例外（审卡 H1，方案 a）**：`holdScope` 成功时后端按船号记下车组占用者的 UUID；`scopeHeld` 遇到的占用者等于它时不算 HAND。这个记录在 `releaseScope`、回池、删船、停服时清（不变量 1、3）。否则车组一占用，下一刻自己被判 HAND → 放开 → 又占用，视角每两刻被关一次。
 - `CrewGunRules`（纯函数）：
   - `steer(yaw, pitch, keys, sens, pitchMin, pitchMax)`：手动转炮一步，俯仰夹在炮座 `pitchRange` 内，`pitchRange` 由状态包带回；
   - `scopeRelease(...)`：释放路径表。
@@ -96,6 +97,7 @@
 - `optics`：`CannonScopeAttachments.peek(yard, mountAt)`，读挂件物品的 `CannonScope{DefaultMag, MaxMag, Reticle, RangeZero}` 设置；按船缓存 20 刻，回池 / 删船清（#1）。
 - `sightLocal`：有挂件时返回目镜点：`CannonScopeAttachments.eyeWorldOnPoce(poce, side, …)` 换成船坞坐标；读不到就退回炮耳轴 + 0.8，并记一次日志。
 - `holdScope / releaseScope`：经 `CannonScopeOccupancy` 现有的 `tryOccupy / releasePlayer`，只在内存里占用，不加存档。
+- 车组占用者（审卡 H1）：`Map<Long 船号, UUID>`，`holdScope` 成功时写，`releaseScope` 和 `clear / forget`（回池 / 删船 / 停服）时删；`scopeHeld` 判 HAND 前先排除它。判断本身放进 `CrewGunRules` 的纯函数（`scopeOwner(occupant, crewHolder)` → 无人 / 车组 / 亲手），便于纯测试和变异。
 
 **共享文件（交接登记）**
 - `CannonScopeInteract.tryEnter`：开头加一个服务端拒绝分支（S1），发提示后返回。挂、取、翻转分支不改。
@@ -127,16 +129,18 @@
 - 炮队镜（`BatteryTelescope*`）、RCWS；
 - 车长指示目标（P4）；
 - 旧放置方块迁移成挂件。
+- **T0 炮镜挂到 TURRET 新炮塔（耳轴）上**（审卡 M2）：T0 炮镜只能挂在 CBC `cannon_mount` 上（按炮座 BlockPos 索引），新炮塔挂不了。这部分归联合卡 **CREW-P3T**（用户 11-18：炮手、炮塔、炮镜由 CREW 牵头整合；TURRET 会话提供 `turret/TurretGunPort`，新后端实现 `optics` 即可）。
 
 ## 4 验收（不许删改；要改先在卡上申请）
 1. 纯测试 `tools/ai/test_crew_rules.py`（真实 `crew/` 类）：
    - `steer`：WASD 各方向的步长 = 灵敏度，俯仰夹在 `pitchRange` 内；
    - 释放路径表：GUN→离座 / 掉线 / 死亡 / 删船 / 回池 / 停服，每条恰好 1 次 `releaseScope`；
    - 别人占着炮镜 → HAND；
+   - 车组自己占着炮镜 → 仍为 FREE / 车组，不判 HAND；去掉这个例外的变异要被杀（审卡 H1 加）；
    - 变异 ≥ 6 全杀，原有用例照过；
    - 层契约：`crew/`、`crew/client/` 不 import `ai.ground`、TAOV。
 2. 容器真客户端（TK-017，CBC 炮座 + 真实的 `CannonScopeAttachments` / `CannonScopeOccupancy`，炮仍用 P3 的记录用后端）：
-   - **S1**：给船上的炮座挂 T0 炮镜，站在旁边空手右键 → 进不了镜，收到提示（日志与截图），没有发 `EnterCannonScopePacket`；挂、取、翻转照旧可用。
+   - **S1**：给船上的炮座挂 T0 炮镜，站在旁边空手右键 → 进不了镜，收到提示（日志与截图），没有发 `EnterCannonScopePacket`（证明：服务端 `tryEnter` 打拒绝日志一行，测试台在客户端主通道数 `EnterCannonScopePacket` 收包为 0；审卡 L2 补）；挂、取、翻转照旧可用。
    - **视角**：坐车长座轻按 Shift → 视角打开：镜头与 `eyeWorldOnPoce` 换算点距离 ≤ 0.05 格；HUD 分划 id 与挂件设置一致（截图 + 日志）；滚轮倍率不超出 `magMin..magMax`。
    - **S2**：按 V 切手动 → 按住 W 20 刻，记录后端收到的俯仰增量 = 20 × 灵敏度（±0.1°，未到限位时）；同期车辆输入为 0（P2 日志）。再按 V 切回鼠标 → 瞄准点与视线夹角 ≤ 0.5°。
    - **占用与兜底**：视角开着时炮镜被车组占用（日志）；退出视角、`/kill`、删船后都放开（日志），且各只放开一次。
@@ -161,6 +165,7 @@
 - `CannonScopeOccupancy` 死亡不释放、距离只在客户端判（§2）。S1 之后单独进镜关掉了，占用只剩车组一个来源，由 `CrewGun` 的释放路径兜住。
 - 手动转炮时把客户端移动输入清零，P2 会理解为松油门。这辆车如果由别的玩家在驾驶座开，不受影响（P2 一船只取一个输入者，驾驶座优先）；需要在容器里确认。
 - 旧放置的 `cannon_scope` 方块（`CannonScopeBlock`）只关掉进镜，不迁移成挂件；要不要自动迁移另行再定。
+- 用户若很快全面换成 TURRET 新炮塔，本卡只对 CBC 炮座有效；新炮塔上的炮镜由 CREW-P3T 补（审卡 M2，整合会话派单前告诉用户）。
 
 ## 8 审查结论（审查者填，写明实际模型）
 - 审查者：Opus 5.5 审卡会话（11-18，整合会话指派）。**独立性说明**：这张卡的草稿是我写的，按 ROSTER 的流程，任务卡最好由 Fable 审。我这次只按 REVIEW 逐条核对基线事实和用户拍板，不替自己的设计背书；整合会话认为需要时，可以请 Fable 抽查 §3。
