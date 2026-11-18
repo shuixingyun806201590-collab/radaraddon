@@ -152,7 +152,11 @@ public final class SiegeInfantry {
         return ground(l, s.getX(), s.getY(), s.getZ());
     }
 
-    /** Ground height under a point; its own height when the chunk is not loaded (same rule as CampaignCitySiege.ground). */
+    /**
+     * Ground height under a point; its own height when the chunk is not loaded. As CampaignCitySiege.ground, except that it asks
+     * getChunkNow where that asks isLoaded(BlockPos) (which also says "not loaded" outside the build height): differs only for a
+     * point above / below the world (review L2).
+     */
     static int ground(ServerLevel l, double px, double py, double pz) {
         int x = Mth.floor(px), z = Mth.floor(pz);
         if (l.getChunkSource().getChunkNow(x >> 4, z >> 4) == null) return Mth.floor(py);
@@ -653,7 +657,9 @@ public final class SiegeInfantry {
         // SOLDIER-FIX1 (TK-004): the player's world position (seated on a hull: converted, never the shipyard)
         net.minecraft.world.phys.Vec3 me = SoldierPlayers.at(l, p);
         if (me == null) return "§c[攻城] 无法确定你的世界坐标（坐在载具上且换算失败），下车后再试";
-        Object ship = SoldierWhere.inWorld(p.getX(), p.getZ()) ? null : com.yourname.radaraddon.campaign.CampaignPlayerShip.ship(p);
+        // the hull the player is on (seated or standing on its deck); the look is turned only when the raw position is in the shipyard
+        Object hull = com.yourname.radaraddon.campaign.CampaignPlayerShip.ship(p);
+        Object ship = SoldierWhere.inWorld(p.getX(), p.getZ()) ? null : hull;
         int town = -1;
         SiegeSectors sec = null;
         for (Map.Entry<Integer, SiegeSectors> e : SECTORS.entrySet()) {
@@ -670,8 +676,8 @@ public final class SiegeInfantry {
         if (n < full.length && full[full.length - 1] == SoldierKind.VERBA && n > 1) kinds[n - 1] = SoldierKind.VERBA;
         for (int k : full) if (k == SoldierKind.RPG && n > 1 && kinds[n - 1] != SoldierKind.VERBA) kinds[n - 1] = SoldierKind.RPG;
         // a floor 6-10 blocks ahead of the player, near the player's height; else the ground under the player.
-        // SOLDIER-FIX1: on a hull the look turns with it (ship -> world; runtime to verify) and the search starts 2 blocks
-        // outside the hull's box; the fallback is the loaded ground under the player, never the player's (shipyard) cell
+        // SOLDIER-FIX1: on a hull the look turns with it (ship -> world; runtime to verify) and the search starts 2 blocks past where
+        // the look leaves the hull's box (review M1 / L1: any hull the player is on); the fallback is the loaded ground there
         net.minecraft.world.phys.Vec3 look = p.getLookAngle();
         if (ship != null) {
             net.minecraft.world.phys.Vec3 wl = com.yourname.radaraddon.vs2.VsPhysics.directionToWorld(ship, look, false);
@@ -681,9 +687,10 @@ public final class SiegeInfantry {
         if (look.lengthSqr() < 1e-6) look = new net.minecraft.world.phys.Vec3(0, 0, 1);
         look = look.normalize();
         int out = 0;
-        if (ship != null) {
-            net.minecraft.world.phys.AABB box = com.yourname.radaraddon.vs2.VsPhysics.worldBounds(ship);
-            if (box != null && SoldierWhere.inWorld(box.minX, box.minZ)) out = (int) Math.ceil(Math.max(box.getXsize(), box.getZsize()) / 2) + 2;
+        if (hull != null) {
+            net.minecraft.world.phys.AABB box = com.yourname.radaraddon.vs2.VsPhysics.worldBounds(hull);
+            if (box != null && SoldierWhere.inWorld(box.minX, box.minZ))
+                out = (int) Math.ceil(SoldierWhere.exit(me.x, me.z, look.x, look.z, box.minX, box.minZ, box.maxX, box.maxZ)) + 2;
         }
         SoldierWorld w = new SoldierWorld(l);
         BlockPos at = null;
@@ -693,7 +700,7 @@ public final class SiegeInfantry {
                 if (w.standable(x, y, z)) at = new BlockPos(x, y, z);
             }
         if (at == null) {
-            int gx = Mth.floor(me.x), gz = Mth.floor(me.z);
+            int gx = Mth.floor(me.x + look.x * out), gz = Mth.floor(me.z + look.z * out);
             if (l.getChunkSource().getChunkNow(gx >> 4, gz >> 4) == null) return "§c[攻城] 你脚下的区块未加载，无法刷兵";
             at = new BlockPos(gx, l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, gx, gz), gz);
         }
@@ -811,5 +818,6 @@ public final class SiegeInfantry {
         enabled = false;
         SoldierPathBudget.clear();
         SoldierPlayers.WHERE.clear();   // SOLDIER-FIX1
+        SoldierHearing.clear();         // SOLDIER-FIX1 review H1
     }
 }

@@ -22,7 +22,15 @@ import net.minecraftforge.fml.common.Mod;
 public final class SoldierHearing {
     public static final float LOUD = 0.8f;
     public static final double RADIUS = 24, MAX = 96, NEAR_PLAYER = 3;
-    private static long lastTick = Long.MIN_VALUE;
+    /**
+     * SOLDIER-FIX1 (review H1): MIN_VALUE / 2, not MIN_VALUE - now - MIN_VALUE overflowed negative, so the once-a-second gate never
+     * opened and the soldiers never heard anything since SOLDIER-2b. Reset on overworld unload (a new world's clock starts low).
+     */
+    private static long lastTick = Long.MIN_VALUE / 2;
+
+    static void clear() {
+        lastTick = Long.MIN_VALUE / 2;
+    }
 
     private SoldierHearing() {}
 

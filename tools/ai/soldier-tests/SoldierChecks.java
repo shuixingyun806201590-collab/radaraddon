@@ -1421,20 +1421,34 @@ public final class SoldierChecks {
                 java.util.List.of(new com.yourname.radaraddon.campaign.siege.SiegeZone(com.yourname.radaraddon.campaign.siege.SiegeZone.SQUARE, "A", 0, 0, 64)), cells);
         check(com.yourname.radaraddon.campaign.siege.SiegeTally.sectorOf(sec, 5, 66, 5, 64, false) == 0, "fix1: tank driver near the ground: in the sector");
         check(com.yourname.radaraddon.campaign.siege.SiegeTally.sectorOf(sec, 5, 94, 5, 64, true) == -1, "fix1: aircraft 30 above the ground: not taking the sector");
+        check(com.yourname.radaraddon.campaign.siege.SiegeTally.sectorOf(sec, 5, 76, 5, 64, true) == -1
+                && com.yourname.radaraddon.campaign.siege.SiegeTally.sectorOf(sec, 5, 76, 5, 64, false) == 0, "fix1: 12 up: aboard an aircraft out (FLY), on a roof in (review L4)");
         check(com.yourname.radaraddon.campaign.siege.SiegeTally.sectorOf(sec, 5, 64, 5, 89, false) == -1, "fix1: walker 25 under the roof top: not taking the sector");
-        // contract: the soldier package reads world positions (raw reads only on the whitelist, card 2.4)
+        // hull exit (review L1): from inside a 10 x 4 box looking +x, leaves after 5; outside: 0
+        check(Math.abs(SoldierWhere.exit(0, 0, 1, 0, -5, -2, 5, 2) - 5) < 1e-9 && Math.abs(SoldierWhere.exit(0, 0, 0, -1, -5, -2, 5, 2) - 2) < 1e-9
+                && SoldierWhere.exit(9, 0, 1, 0, -5, -2, 5, 2) == 0, "fix1: hull exit distance along the look");
+        // contract: the soldier package reads world positions (raw reads only on the whitelist, card 2.4; each exactly once - review M2)
         String[][] files = {{"campaign/soldier/SiegeInfantry.java", "var k = killer.position();", "SoldierWhere.inWorld(p.getX(), p.getZ())"},
                 {"campaign/soldier/SiegeGroup.java"}, {"campaign/soldier/SoldierHearing.java"},
                 {"campaign/soldier/SoldierBrainGoal.java", "p.position().add(0, p.getBbHeight() * 0.62, 0)", "p.distanceToSqr(s) <= r * r"}};
-        java.util.regex.Pattern rawRead = java.util.regex.Pattern.compile("\\b(p|killer)\\.(getX|getZ|position|blockPosition|distanceToSqr|getEyePosition)\\(");
+        java.util.regex.Pattern rawRead = java.util.regex.Pattern.compile("(\\b(p|killer|sp)|\\(\\(ServerPlayer\\)\\s*\\w+\\))\\.(getX|getY|getZ|position|blockPosition|distanceToSqr|getEyePosition)\\(");
         for (String[] f : files) {
             String code = code(src(f[0]));
-            for (int i = 1; i < f.length; i++) code = code.replace(f[i], "");
+            check(!code.contains("CampaignIntel.playerPos("), "fix1: " + f[0] + " goes through SoldierPlayers.at, never playerPos directly");
+            for (int i = 1; i < f.length; i++) {
+                check(code.split(java.util.regex.Pattern.quote(f[i]), -1).length - 1 == 1, "fix1: whitelist entry exactly once: " + f[i]);
+                code = code.replace(f[i], "");
+            }
             java.util.regex.Matcher m = rawRead.matcher(code);
             boolean found = m.find();
             check(!found, "fix1: " + f[0] + " reads no raw player position" + (found ? " (found: " + code.substring(Math.max(0, m.start() - 40), Math.min(code.length(), m.end() + 30)).replace('\n', ' ') + ")" : ""));
         }
         String inf = code(src("campaign/soldier/SiegeInfantry.java")), hear = code(src("campaign/soldier/SoldierHearing.java"));
+        String sp = code(src("campaign/soldier/SoldierPlayers.java"));
+        check(inf.contains("if (SoldierWhere.inWorld(k.x, k.z)) at = k;") && inf.contains("if (player && known) sighted(s, at.x, at.z, now);"), "fix1: down() pinned (other killers in-world only; memory only when known)");
+        check(sp.contains("SoldierWhere.pick(p.getX(), p.getY(), p.getZ(), () -> {") && sp.contains("Vec3 c = CampaignIntel.playerPos(p);"), "fix1: SoldierPlayers.at converts through playerPos inside pick");
+        check(inf.split("double\\[\\]\\[\\] pts = SoldierPlayers\\.points\\(l, near\\);", -1).length - 1 == 2, "fix1: spawnPoint and spawnContest take the players' world points");
+        check(hear.contains("private static long lastTick = Long.MIN_VALUE / 2;") && inf.contains("SoldierHearing.clear();"), "fix1: hearing throttle starts at MIN_VALUE / 2 and resets on unload (review H1)");
         check(inf.contains("SoldierPlayers.WHERE.clear();"), "fix1: the cache is cleared on unload");
         check(hear.contains("BlastWorldPoint.worldOrNull(l, at)") && hear.contains("if (at == null || !SoldierWhere.inWorld(at.x, at.z)) return;"), "fix1: a hull sound is put in the world and checked again");
         check(inf.contains("SiegeTally.sectorOf(sec, w.x, w.y, w.z, ground(l, w.x, w.y, w.z), CampaignIntel.airborne(l, p))"), "fix1: objectives use the siege's capture rule");

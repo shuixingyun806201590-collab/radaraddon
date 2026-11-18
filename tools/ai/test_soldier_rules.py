@@ -62,6 +62,8 @@ MUTANTS = [
     ("soldier/SoldierWhereCache.java", "if (now != tick) { map.clear(); tick = now; }", "tick = now;", "soldierfix1"),
     ("soldier/SiegeGroup.java", "if (w != null) best = Math.min(best, Math.hypot(w.x - s.getX(), w.z - s.getZ()));", "best = Math.min(best, Math.hypot(p.getX() - s.getX(), p.getZ() - s.getZ()));", "soldierfix1"),
     ("soldier/SiegeInfantry.java", "if (player) at = SoldierPlayers.at((ServerLevel) s.level(), (ServerPlayer) killer);", "if (player) at = killer.position();", "soldierfix1"),
+    ("soldier/SoldierHearing.java", "private static long lastTick = Long.MIN_VALUE / 2;", "private static long lastTick = Long.MIN_VALUE;", "soldierfix1"),
+    ("soldier/SoldierWhere.java", "if (lx > 1e-9) t = Math.min(t, (maxX - px) / lx);", "", "soldierfix1"),
 ]
 
 

@@ -36,6 +36,20 @@ public final class SoldierWhere {
         return best;
     }
 
+    /**
+     * SOLDIER-FIX1 (review L1): how far from (px, pz) along the unit direction (lx, lz) the ray leaves the box (horizontal);
+     * 0 when the point is outside the box already.
+     */
+    public static double exit(double px, double pz, double lx, double lz, double minX, double minZ, double maxX, double maxZ) {
+        if (px < minX || px > maxX || pz < minZ || pz > maxZ) return 0;
+        double t = Double.MAX_VALUE;
+        if (lx > 1e-9) t = Math.min(t, (maxX - px) / lx);
+        if (lx < -1e-9) t = Math.min(t, (minX - px) / lx);
+        if (lz > 1e-9) t = Math.min(t, (maxZ - pz) / lz);
+        if (lz < -1e-9) t = Math.min(t, (minZ - pz) / lz);
+        return t == Double.MAX_VALUE ? 0 : Math.max(0, t);
+    }
+
     /** Points within r (horizontal) of (x, z). */
     public static int count(double[][] pts, double x, double z, double r) {
         int n = 0;
