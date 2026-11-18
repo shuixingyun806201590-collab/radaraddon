@@ -85,6 +85,8 @@ public class TurretTrunnionBlockEntity extends SmartBlockEntity implements Contr
 	private long triggerUntil = Long.MIN_VALUE;
 	/** Game time up to which a drop of the magazine counts as rounds fired (AM2: only while the trigger is or just was held). */
 	private long countUntil = Long.MIN_VALUE;
+	/** Every so many ticks a trunnion looks for a sight beside its gun (its support arm). */
+	static final long SUPPORT_TICKS = 10L;
 	/**
 	 * TURRET-P5: the mass (kg) of this trunnion's gun that left the ship's shipyard when it was put together inside an
 	 * active turret, and its centre from that turret's pivot as built. 0: nothing put back (a gun put together on a trunnion
@@ -683,6 +685,15 @@ public class TurretTrunnionBlockEntity extends SmartBlockEntity implements Contr
 			assembleNextTick = false;
 			if (!running && TurretFrames.ringAt(level, worldPosition) == null) {
 				assembleGun();
+			}
+		}
+		if (!level.isClientSide() && (level.getGameTime() + worldPosition.asLong()) % SUPPORT_TICKS == 0L && getBlockState().hasProperty(TurretRegistry.SUPPORT)
+				&& !getBlockState().getValue(TurretRegistry.CARRIED)) {
+			// the support arm follows the sight beside the gun (a sight stands diagonally of this block: no neighbour update
+			// reaches it, so it is looked for). Not while a turret carries the block: its stand-in in the part was taken as it was.
+			TurretSupport want = TurretSupport.detect(level, worldPosition, facing());
+			if (want != getBlockState().getValue(TurretRegistry.SUPPORT)) {
+				level.setBlock(worldPosition, getBlockState().setValue(TurretRegistry.SUPPORT, want), 3);
 			}
 		}
 		if (!level.isClientSide() && level.getGameTime() % 100L == 0L && getBlockState().hasProperty(TurretRegistry.CARRIED)

@@ -50,6 +50,11 @@ public final class TurretRegistry {
 	/** P2b: the paint of a trunnion's fixed carriage (default {@link TurretPaint#TAN}). */
 	public static final net.minecraft.world.level.block.state.properties.EnumProperty<TurretPaint> PAINT =
 			net.minecraft.world.level.block.state.properties.EnumProperty.create("paint", TurretPaint.class);
+	/** A gun trunnion's support arm for a sight block beside its gun (default none; appended, old saves read none). */
+	public static final net.minecraft.world.level.block.state.properties.EnumProperty<TurretSupport> SUPPORT =
+			net.minecraft.world.level.block.state.properties.EnumProperty.create("support", TurretSupport.class);
+	/** Blocks a trunnion holds up with its support arm when they stand beside its gun (the modern gun sight). */
+	public static final TagKey<Block> SCOPE_REST = BlockTags.create(new ResourceLocation("radaraddon", "turret_scope_rest"));
 	public static final net.minecraft.world.level.block.state.properties.BooleanProperty CARRIED =
 			net.minecraft.world.level.block.state.properties.BooleanProperty.create("carried");
 

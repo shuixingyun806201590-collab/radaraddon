@@ -386,6 +386,82 @@ def build(paint, ship=False):
     return [(name, model(fe, name, credit, True), fs)]
 
 
+SUPPORTS = {"right": (1, 0), "right_back": (1, -1), "right_front": (1, 1), "left": (-1, 0), "left_back": (-1, -1), "left_front": (-1, 1)}
+
+
+def arm_elements(side, along):
+    """The support arm for a sight block beside the gun (user 11-18: the modern sight must not hang in the air). Model
+    frame: the trunnion faces north, so right is +x and "front" (toward the muzzle) is -z; the sight's cell is the one
+    beside the gun's cell (x 16..32, y 16..32), level with the breech or one cell before / behind it. A tray lies in the
+    3 px under the sight's body (its body starts 3 px above its cell's floor, on whichever wall it is turned to), on two
+    cross beams from a collar round the bearing post; a strut under it. Fixed carriage part: it turns with the turret,
+    not with the cradle. The left arm is the right one mirrored."""
+    c0 = -16 * along                                    # the sight cell's z range is c0 .. c0 + 16
+    e = [
+        el("arm_tray", (18, 17.5, c0 + 1), (31, 19, c0 + 15)),
+        el("arm_lip_out", (30, 19, c0 + 1), (31, 20, c0 + 15), faces=("north", "south", "east", "west", "up")),
+        el("arm_beam_a", (19.1, 15.5, c0 + 3), (30, 17.5, c0 + 5), faces=("north", "south", "east", "down")),
+        el("arm_beam_b", (19.1, 15.5, c0 + 11), (30, 17.5, c0 + 13), faces=("north", "south", "east", "down")),
+        # collar round the post (0.1 px proud of it on every side: nothing coplanar with the post's faces)
+        el("arm_collar", (16.9, 15.5, min(4.9, c0 + 3)), (19.1, 17.5, max(11.1, c0 + 13))),
+    ]
+    if along == 0:
+        # strut from low on the post out under the cross beams
+        e.append(el("arm_strut", (17.5, 11.2, 7.25), (28.5, 12.7, 8.75), rot={"origin": [23, 12, 8], "axis": "z", "angle": 45}))
+    else:
+        zc = 8 - 12 * along                             # between the post and the sight cell
+        e.append(el("arm_strut", (17.25, 11.2, zc - 5.5), (18.75, 12.7, zc + 5.5),
+                    rot={"origin": [18, 12, zc], "axis": "x", "angle": 45 if along > 0 else -45}))
+    if side < 0:
+        for q in e:
+            (x0, y0, z0), (x1, y1, z1) = q["from"], q["to"]
+            m = el(q["name"], (16 - x1, y0, z0), (16 - x0, y1, z1), faces=tuple({"east": "west", "west": "east"}.get(d, d) for d in q["faces"]))
+            if "rotation" in q:
+                r = dict(q["rotation"])
+                r["origin"] = [16 - r["origin"][0], r["origin"][1], r["origin"][2]]
+                if r["axis"] == "z":
+                    r["angle"] = -r["angle"]
+                m["rotation"] = r
+            q.clear()
+            q.update(m)
+    return e
+
+
+def arm_name(key, paint):
+    return f"{NAME}_arm_{key}" + ("" if paint == "tan" else f"_{paint}")
+
+
+def build_arms(paint):
+    out = []
+    for key, (side, along) in SUPPORTS.items():
+        ae = arm_elements(side, along)
+        sheet = atlas(ae, fixed_colour, PAINTS[paint])
+        name = arm_name(key, paint)
+        m = model(ae, name, f"PL-023 turret trunnion support arm {key}, {paint} (tools/ai/gen_turret_trunnion_art.py)", False)
+        m["ambientocclusion"] = False                   # as the fixed carriage (TURRET-L1): it reaches outside its cell
+        out.append((name, m, sheet))
+    return out
+
+
+def blockstate():
+    """facing x carried x paint x support as a multipart: the carriage (nothing while a turret carries the block - its
+    stand-in in the turret's part is drawn instead), plus the arm for the sight's place."""
+    rot = {"north": 0, "east": 90, "south": 180, "west": 270}
+    parts = [{"when": {"carried": "true"}, "apply": {"model": f"radaraddon:block/{NAME}_carried"}}]
+    for facing, y in rot.items():
+        for paint in PAINTS:
+            ap = {"model": f"radaraddon:block/{fixed_name(paint, True)}"}
+            if y:
+                ap["y"] = y
+            parts.append({"when": {"carried": "false", "facing": facing, "paint": paint}, "apply": ap})
+            for key in SUPPORTS:
+                ap = {"model": f"radaraddon:block/{arm_name(key, paint)}"}
+                if y:
+                    ap["y"] = y
+                parts.append({"when": {"carried": "false", "facing": facing, "paint": paint, "support": key}, "apply": ap})
+    return {"multipart": parts}
+
+
 def build_cradle():
     """The cradle is gun-metal whatever the paint: one model for both."""
     ce = cradle_elements()
@@ -398,12 +474,13 @@ def main():
     if not mod and ("--out" not in sys.argv or "--paint" not in sys.argv):
         sys.exit("usage: --paint tan|green --out DIR (preview)  or  --mod (both paints and the cradle into src/main/resources)")
     if mod:
-        base, outs = RES, build("tan", True) + build("green", True) + build_cradle()
+        base, outs = RES, build("tan", True) + build("green", True) + build_cradle() + build_arms("tan") + build_arms("green")
+        (RES / "blockstates" / f"{NAME}.json").write_text(json.dumps(blockstate(), indent=2) + "\n", encoding="utf-8")
     else:
         paint = sys.argv[sys.argv.index("--paint") + 1]
         if paint not in PAINTS:
             sys.exit("paint: " + " / ".join(PAINTS))
-        base, outs = Path(sys.argv[sys.argv.index("--out") + 1]) / "radaraddon", build(paint) + build_cradle()
+        base, outs = Path(sys.argv[sys.argv.index("--out") + 1]) / "radaraddon", build(paint) + build_cradle() + build_arms(paint)
     (base / "textures/block").mkdir(parents=True, exist_ok=True)
     (base / "models/block").mkdir(parents=True, exist_ok=True)
     for name, m, sheet in outs:

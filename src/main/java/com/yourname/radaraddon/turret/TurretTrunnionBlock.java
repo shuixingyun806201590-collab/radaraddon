@@ -45,12 +45,12 @@ public class TurretTrunnionBlock extends Block implements IBE<TurretTrunnionBloc
 		// noOcclusion: the model is no full cube (P2b; a neighbour's face against it must stay, TK-ART-001)
 		super(BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(4.0F, 12.0F).sound(SoundType.METAL).dynamicShape().noOcclusion());
 		registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(TurretRegistry.CARRIED, false)
-				.setValue(TurretRegistry.PAINT, TurretPaint.TAN));
+				.setValue(TurretRegistry.PAINT, TurretPaint.TAN).setValue(TurretRegistry.SUPPORT, TurretSupport.NONE));
 	}
 
 	@Override
 	protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-		builder.add(FACING, TurretRegistry.CARRIED, TurretRegistry.PAINT);
+		builder.add(FACING, TurretRegistry.CARRIED, TurretRegistry.PAINT, TurretRegistry.SUPPORT);
 	}
 
 	@Override
@@ -66,7 +66,8 @@ public class TurretTrunnionBlock extends Block implements IBE<TurretTrunnionBloc
 
 	@Override
 	public BlockState getStateForPlacement(BlockPlaceContext context) {
-		return defaultBlockState().setValue(FACING, context.getHorizontalDirection());
+		Direction facing = context.getHorizontalDirection();
+		return defaultBlockState().setValue(FACING, facing).setValue(TurretRegistry.SUPPORT, TurretSupport.detect(context.getLevel(), context.getClickedPos(), facing));
 	}
 
 	@Override
