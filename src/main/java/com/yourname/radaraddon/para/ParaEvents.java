@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.para;
 
 import com.yourname.radaraddon.crew.CrewRules;
+import com.yourname.radaraddon.parachute.ParachuteLandEvent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.living.LivingAttackEvent;
@@ -14,7 +15,8 @@ import net.minecraftforge.fml.common.Mod;
  * PA-1 forge-bus events: boarding orders driven at server tick END (after entity ticks, so a carrier is moved after VS moved
  * the plane - same as CREW routes); the environmental-damage guard while riding a carrier through the cabin (a hull block
  * brushing the head would otherwise suffocate him: the crew seat guard does not cover the carrier); death ends an order;
- * stop clears the memory-only orders. Top-level.
+ * stop clears the memory-only orders. PA-2: the drop runs right after the boarding orders (same END); a landing ends a jumper's
+ * JUMPED; stop also clears the drop zones and plans. Top-level.
  */
 @Mod.EventBusSubscriber(modid = "radaraddon", bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class ParaEvents {
@@ -22,7 +24,9 @@ public final class ParaEvents {
 
     @SubscribeEvent(priority = EventPriority.HIGH)
     public static void onServerTick(TickEvent.ServerTickEvent e) {
-        if (e.phase == TickEvent.Phase.END) ParaBoarding.tickEnd(e.getServer());
+        if (e.phase != TickEvent.Phase.END) return;
+        ParaBoarding.tickEnd(e.getServer());
+        ParaJumps.tickEnd(e.getServer());
     }
 
     @SubscribeEvent
@@ -38,7 +42,14 @@ public final class ParaEvents {
     }
 
     @SubscribeEvent
+    public static void onLand(ParachuteLandEvent e) {
+        ParaJumps.landed(e);
+    }
+
+    @SubscribeEvent
     public static void onStopped(ServerStoppedEvent e) {
         ParaBoarding.clear();
+        ParaJumps.clear();
+        ParaZones.clearAll();
     }
 }

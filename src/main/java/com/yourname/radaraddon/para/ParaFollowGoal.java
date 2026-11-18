@@ -11,7 +11,8 @@ import java.util.EnumSet;
 /**
  * PA-1 (card 3.2-0): a paratrooper follows the player who ordered it (FOLLOW) or stands (IDLE). Never while boarding / seated /
  * on a carrier (R17). The owner's position is taken as a world point ({@link CrewSeats#worldPos}, K10): an owner sitting in a
- * shipyard seat or out of this dimension is not followed. Far away on the ground → set down beside him. Top-level.
+ * shipyard seat or out of this dimension is not followed. Far away on the ground → set down beside him. PA-2: not while out of
+ * the door and not landed ({@link ParaJumps#jumping}). Top-level.
  */
 public class ParaFollowGoal extends Goal {
     static final double START = 6, STOP = 3, TELEPORT = 32;
@@ -36,7 +37,7 @@ public class ParaFollowGoal extends Goal {
 
     @Override
     public boolean canUse() {
-        if (mob.isPassenger() || ParaBoarding.has(mob.getUUID()) || mob.paraState() != ParatrooperEntity.FOLLOW) return false;
+        if (mob.isPassenger() || ParaBoarding.has(mob.getUUID()) || ParaJumps.jumping(mob.getUUID()) || mob.paraState() != ParatrooperEntity.FOLLOW) return false;
         ServerPlayer p = owner();
         double d = p == null ? Double.NaN : dist(p);
         return d > START;
@@ -44,7 +45,7 @@ public class ParaFollowGoal extends Goal {
 
     @Override
     public boolean canContinueToUse() {
-        if (mob.isPassenger() || ParaBoarding.has(mob.getUUID())) return false;
+        if (mob.isPassenger() || ParaBoarding.has(mob.getUUID()) || ParaJumps.jumping(mob.getUUID())) return false;
         ServerPlayer p = owner();
         double d = p == null ? Double.NaN : dist(p);
         return d > STOP;

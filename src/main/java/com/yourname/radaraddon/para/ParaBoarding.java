@@ -261,12 +261,13 @@ public final class ParaBoarding {
                 continue;
             }
             ServerPlayer owner = server.getPlayerList().getPlayer(o.owner);
-            if (owner == null || owner.level() != level) {
+            // a stay / jump order does not depend on its owner being here (PA-2: the drop and the cabin safety run on)
+            if ((owner == null || owner.level() != level) && !o.stay && !o.jump && !o.back) {
                 end(level, t, o, ship, "owner offline / away");
                 continue;
             }
             long now = level.getGameTime();
-            if (!o.exit && now - o.lastRenew >= ParaRules.RESERVE_RENEW_TICKS) {
+            if ((!o.exit || o.jump) && now - o.lastRenew >= ParaRules.RESERVE_RENEW_TICKS) {
                 reserve(level, o.seat, o.trooper, now + CrewRules.RESERVATION_TICKS);
                 o.lastRenew = now;
             }
@@ -291,6 +292,7 @@ public final class ParaBoarding {
         // into the ladder-top hatch cell; the boarding search is the one PA-1 proves, and its reverse is always walkable)
         r = ShipRoute.search(c, o.stations, null, ShipRoute.seatGoal(o.seatL), ParaRules.ROUTE_NODES, ShipRouteOptions.PARA);
         if (o.exit && r != null) r = reversed(r);
+        if (o.jump && r != null && r.size() >= 3) r = new ArrayList<>(r.subList(0, r.size() - 1));   // PA-2: stop inside the door
         if (r == null || r.size() < 2) {
             end(level, t, o, ship, null);
             tell(level, o.owner, "para.radaraddon.no_route", t.getDisplayName());
@@ -407,7 +409,7 @@ public final class ParaBoarding {
             end(level, t, o, ship, "could not get on the carrier");
             return;
         }
-        if (o.exit) release(level, o.seat, o.trooper);
+        if (o.exit && !o.jump) release(level, o.seat, o.trooper);       // PA-2 M2: a jumper keeps his seat until he is out
         ParaCarrierTicker.move(c, at, ParaCarrierEntity.ACT_STAND, now);
         o.carrier = c.getUUID();
         o.onCarrierAt = now;
@@ -423,6 +425,26 @@ public final class ParaBoarding {
             return;
         }
         List<ShipRouteStep> r = o.route;
+        // PA-2 B1: a stay order holds him in the cabin until the plane is down, then the usual ending (off at the station)
+        if (o.stay) {
+            ParaCarrierTicker.move(c, c.position(), ParaCarrierEntity.ACT_STAND, now);
+            if (!ParaJumps.inFlight(level, ship)) end(level, t, o, ship, "the plane is down");
+            return;
+        }
+        // PA-2: a jumper waits on his carrier inside the door (ParaJumps takes him out)
+        if (o.jump && o.i >= r.size() - 1) {
+            ParaCarrierTicker.move(c, c.position(), ParaCarrierEntity.ACT_STAND, now);
+            return;
+        }
+        // PA-1 re-review L4: getting off while the plane moves waits inside the door, not on the outside station
+        if (o.exit && !o.jump && o.i == r.size() - 2 && o.along == 0 && VsPhysics.linearVelocity(ship).length() > ParaRules.MAX_BOARD_SPEED) {
+            if (o.waitSince < 0) {
+                o.waitSince = now;
+                log("%s inside the door but the plane moves (%.1f m/s): waiting on the carrier", t.getStringUUID(), VsPhysics.linearVelocity(ship).length());
+            }
+            ParaCarrierTicker.move(c, c.position(), ParaCarrierEntity.ACT_STAND, now);
+            return;
+        }
         // boarding: standing in the cell before the seat -> sit; leaving: at the station -> off
         if (!o.exit && o.i >= r.size() - 2) {
             sitDown(level, t, o, c, ship);
@@ -456,8 +478,9 @@ public final class ParaBoarding {
                 char ch = o.snap.reread(level, b.x, b.y + dy, b.z);
                 if (ch == ShipCells.SOLID || ch == ShipCells.HALF || ch == ShipCells.SEAT && !o.exit) {
                     log("%s route blocked at (%d,%d,%d)", t.getStringUUID(), b.x, b.y + dy, b.z);
+                    boolean air = ParaJumps.inFlight(level, ship);
                     end(level, t, o, ship, null);
-                    tell(level, o.owner, "para.radaraddon.blocked", t.getDisplayName(), o.i + 1);
+                    tell(level, o.owner, air ? "para.radaraddon.blocked_air" : "para.radaraddon.blocked", t.getDisplayName(), o.i + 1);
                     return;
                 }
             }
@@ -465,7 +488,8 @@ public final class ParaBoarding {
             double gap = gapAhead(o, c);
             if (!ParaRules.mayAdvance(gap)) {
                 if (o.waitSince < 0) o.waitSince = now;
-                if (now - o.waitSince < ParaRules.GAP_WAIT_MAX) {
+                // a jumper queued for the door waits as long as it takes (the queue only goes one way; PA-2 3.2-2)
+                if (now - o.waitSince < ParaRules.GAP_WAIT_MAX || o.jump) {
                     ParaCarrierTicker.move(c, c.position(), ParaCarrierEntity.ACT_STAND, now);
                     return;
                 }
@@ -572,8 +596,9 @@ public final class ParaBoarding {
             log("%s seat taken: re-routed to %s: %s", t.getStringUUID(), s.toShortString(), r);
             return;
         }
+        boolean air = ParaJumps.inFlight(level, ship);
         end(level, t, o, ship, null);
-        tell(level, o.owner, "para.radaraddon.seat_taken", t.getDisplayName());
+        tell(level, o.owner, air ? "para.radaraddon.seat_taken_air" : "para.radaraddon.seat_taken", t.getDisplayName());
     }
 
     /**
@@ -581,10 +606,32 @@ public final class ParaBoarding {
      * (K4): the plane still there → off at his station (or the nearest entry's), else at the carrier's last world point.
      */
     static void end(ServerLevel level, ParatrooperEntity t, ParaOrder o, @Nullable Object ship, @Nullable String why) {
+        // PA-2 review 8.1 B1: in flight nobody is set down outside the cabin - he stays on his carrier in the cabin (a stay
+        // order, ended the usual way once the plane is down) or, a jumper, walks back to a seat
+        if (ship != null && t.getVehicle() instanceof ParaCarrierEntity && ParaJumps.inFlight(level, ship)) {
+            if (o.jump && ParaJumps.turnBack(level, t, o, ship)) return;
+            if (!o.stay) {
+                o.stay = true;
+                o.jump = false;
+                log("%s in flight (%s): stays on his carrier in the cabin until the plane is down", t.getStringUUID(), why == null ? "order ended" : why);
+            }
+            return;
+        }
+        // PA-2: a jump / stay / turned-back order's route starts or ends in the cabin, not at an outside station - on the ground
+        // he is set down at the nearest entry's station
+        if (ship != null && (o.jump || o.stay || o.back) && t.getVehicle() instanceof ParaCarrierEntity c0 && toStation(level, ship, t, c0)) {
+            ORDERS.remove(o.trooper);
+            release(level, o.seat, o.trooper);
+            c0.discard();
+            t.setParaState(ParatrooperEntity.FOLLOW);
+            log("%s order ended%s: off at the nearest station: %s", t.getStringUUID(), why == null ? "" : " (" + why + ")", o);
+            return;
+        }
         ORDERS.remove(o.trooper);
-        if (!o.exit) release(level, o.seat, o.trooper);
+        release(level, o.seat, o.trooper);                                  // only if he holds it (R1): a jumper's kept seat too
         if (t.getVehicle() instanceof ParaCarrierEntity c) {
-            Vec3 land = ship == null ? null : stationWorld(o, ship);
+            // a jump / stay / turned-back order's own "station" is a cabin cell: only its outside stations (if any) count
+            Vec3 land = ship == null || o.jump || o.stay || o.back ? null : stationWorld(o, ship);
             if (land == null && ship != null) {
                 for (int[] s : o.stations) {
                     land = world(ship, o.snap, s[0] + 0.5, s[1], s[2] + 0.5);
@@ -601,10 +648,12 @@ public final class ParaBoarding {
                 // K4: the plane is gone - his last world point on this order (container: ship deleted on the carrier's 1st tick)
                 t.stopRiding();
                 Vec3 g = CrewSeats.stand(level, o.lastWorld.x, o.lastWorld.y, o.lastWorld.z);
-                Vec3 w = g != null ? g : o.lastWorld;
+                Vec3 w = g != null && o.lastWorld.y - g.y <= ParaJumpRules.GROUNDED_SILL ? g : o.lastWorld;
                 t.teleportTo(w.x, w.y, w.z);
                 c.discard();
                 log("%s set down at his last world point (%.1f, %.1f, %.1f)", t.getStringUUID(), w.x, w.y, w.z);
+                // PA-2 B1: the plane vanished in the air - open his canopy now rather than let him fall
+                if (g == null || o.lastWorld.y - g.y > ParaJumpRules.GROUNDED_SILL) ParaJumps.pullNow(t);
             } else if (!ParaCarrierTicker.release(c, why == null ? "order ended" : why)) {
                 log("%s stays on carrier %s: no world point known yet, the orphan check retries", t.getStringUUID(), c.getStringUUID());
             }
@@ -635,11 +684,54 @@ public final class ParaBoarding {
         boolean all = true;
         for (Entity r : new ArrayList<>(c.getPassengers())) {
             if (ship != null && r instanceof ParatrooperEntity t && !has(t.getUUID())) {
-                if (seatBack(level, ship, t, c, now) || toStation(level, ship, t, c)) continue;
+                if (seatBack(level, ship, t, c, now)) continue;
+                // PA-1 re-review L5 / PA-2 B1: in flight never to the outside station - a stay order keeps him in the cabin
+                if (ParaJumps.inFlight(level, ship)) {
+                    if (stayOrder(level, t, c, ship, now)) continue;
+                    all = false;
+                    continue;
+                }
+                if (toStation(level, ship, t, c)) continue;
             }
             if (!ParaCarrierTicker.setDown(c, r, "orphan (no boarding order drives it)")) all = false;
         }
         if (all) c.discard();
+    }
+
+    /** In flight an orphan with no free seat: a stay order drives his carrier where it is until the plane is down (B1). */
+    static boolean stayOrder(ServerLevel level, ParatrooperEntity t, ParaCarrierEntity c, Object ship, long now) {
+        HullSnapshot snap = HullSnapshot.take(level, ship);
+        if (snap == null) return false;
+        BlockPos here = c.blockPosition();
+        int[] l = local(snap, here);
+        ParaOrder o = new ParaOrder(t.getUUID(), t.owner() == null ? t.getUUID() : t.owner(), level.dimension(), VsPhysics.shipId(ship), snap, true,
+                here, l, new ArrayList<>(), now);
+        List<ShipRouteStep> r = new ArrayList<>();
+        r.add(new ShipRouteStep(l[0], l[1], l[2], ShipRoute.WALK, false));
+        r.add(new ShipRouteStep(l[0], l[1], l[2], ShipRoute.WALK, false));
+        o.route = r;
+        o.phase = ParaOrder.CARRIER;
+        o.carrier = c.getUUID();
+        o.onCarrierAt = now;
+        o.stay = true;
+        ORDERS.put(t.getUUID(), o);
+        log("orphan carrier %s in flight: %s stays on it in the cabin (stay order)", c.getStringUUID(), t.getStringUUID());
+        return true;
+    }
+
+    /**
+     * PA-2: {@code t} (seated on {@code seat}) gets up and walks to the jump door's inside cell on a carrier; his seat stays
+     * reserved (M2). Route = the boarding route from the door's outside cell, walked backwards, less its last (outside) cell.
+     */
+    @Nullable
+    static ParaOrder jumpOrder(ServerLevel level, ParatrooperEntity t, BlockPos seat, Object ship, HullSnapshot snap, int[] doorStation, UUID owner, long now) {
+        List<int[]> st = new ArrayList<>();
+        st.add(doorStation);
+        ParaOrder o = new ParaOrder(t.getUUID(), owner, level.dimension(), VsPhysics.shipId(ship), snap, true, seat, local(snap, seat), st, now);
+        o.jump = true;
+        ORDERS.put(t.getUUID(), o);
+        plan(level, t, o, ship);
+        return ORDERS.get(t.getUUID()) == o && o.phase == ParaOrder.CARRIER ? o : null;
     }
 
     static boolean seatBack(ServerLevel level, Object ship, ParatrooperEntity t, ParaCarrierEntity c, long now) {
@@ -696,7 +788,13 @@ public final class ParaBoarding {
     /** {@code /radar_para clear}: the player's orders end quietly (their troopers are removed by the command). */
     public static void forget(ServerLevel level, UUID trooper) {
         ParaOrder o = ORDERS.remove(trooper);
-        if (o != null && !o.exit) release(level, o.seat, o.trooper);
+        if (o != null) release(level, o.seat, o.trooper);
+    }
+
+    /** PA-2: {@code o}'s trooper is out of the door (hooked up): the order is done, his kept seat freed. */
+    static void out(ServerLevel level, ParaOrder o) {
+        ORDERS.remove(o.trooper);
+        release(level, o.seat, o.trooper);
     }
 
     public static void clear() {
