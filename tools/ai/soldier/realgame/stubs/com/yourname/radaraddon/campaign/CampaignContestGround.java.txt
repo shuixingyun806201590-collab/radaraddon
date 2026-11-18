@@ -1,0 +1,6 @@
+package com.yourname.radaraddon.campaign;
+
+import net.minecraft.server.level.ServerLevel;
+public final class CampaignContestGround {
+    public static boolean wantsSoldiers(ServerLevel l, int site) { return false; }
+}

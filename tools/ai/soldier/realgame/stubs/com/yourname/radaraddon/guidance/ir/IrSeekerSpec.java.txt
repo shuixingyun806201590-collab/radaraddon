@@ -1,0 +1,3 @@
+package com.yourname.radaraddon.guidance.ir;
+
+public final class IrSeekerSpec { public static final IrSeekerSpec MANPADS = new IrSeekerSpec(); }

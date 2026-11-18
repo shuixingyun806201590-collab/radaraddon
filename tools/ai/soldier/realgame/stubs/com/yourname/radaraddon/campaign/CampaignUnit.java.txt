@@ -1,0 +1,8 @@
+package com.yourname.radaraddon.campaign;
+
+public final class CampaignUnit {
+    public CampaignKind kind = CampaignKind.T72;
+    public long shipId;
+    public net.minecraft.world.phys.Vec3 pos;
+    public boolean alive() { return false; }
+}

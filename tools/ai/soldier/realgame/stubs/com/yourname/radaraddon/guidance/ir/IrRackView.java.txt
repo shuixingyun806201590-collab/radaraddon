@@ -1,0 +1,7 @@
+package com.yourname.radaraddon.guidance.ir;
+
+import net.minecraft.world.phys.Vec3;
+public final class IrRackView {
+    public final IrCue cue = null; public final long tick = 0;
+    public boolean captured() { return false; }
+}

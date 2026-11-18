@@ -1,0 +1,3 @@
+package com.yourname.radaraddon.guidance.ir;
+
+public final class IrHeatSource { public static final int SHIP = 0, LIVING = 1, FLARE = 2, CAMPAIGN = 3, SUN = 4; }

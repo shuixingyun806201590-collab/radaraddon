@@ -1,0 +1,27 @@
+# SOLDIER-4A 实机录像（真源码 + 替身台架）
+
+同一轮录制（真 Forge 1.20.1-47.2.0 客户端 + 集成服务端，Xvfb + llvmpipe 软件渲染，中文客户端）按驱动日志剪成四段，1280x720 / 20 fps。
+台架见 [../README.md](../README.md)；驱动日志 `soldier-test.log.txt`（每秒一行 `P`：实体号、k 兵种 0 步枪 1 机枪、p 姿态 0 持枪 1 走 2 瞄准
+3 换弹 4 手势 5 蹲 6 冲 7 卧倒、x,z），喊话日志 `soldier-shouts.log.txt`（`-Dradaraddon.soldier.debug=true`）。时间轴里的秒是驱动场景时钟。
+每段开头重刷一个 4 人班（1 机枪班长 + 3 步枪）。整轮单 tick 射线峰值 16（预算 48）。
+
+| 文件 | 长度 / 大小 | 看什么 | 日志对应 |
+|---|---|---|---|
+| `4a-1-shouts-gestures.mp4` | 25 s / 1.6 MB | 玩家（摄像机）在班南 8 格悬停。0–1 s 班长（机枪）举手 SIGNAL，头顶"前面有人！"；随后步枪手"包过去！"冲向两侧（RUSH），"掩护我！"/"掩护你！"成对出现；弹着点粒子打在镜头前（玩家创造模式不掉血） | `P 2s` 335 `p4`；`shout contact by 335`、`flank by 401`、`moving by 406` + `covering by 401`（同一秒） |
+| `4a-2-blast-prone-cover.mp4` | 20 s / 0.6 MB | 玩家隐身（替身 exempt，无人有目标），机位在班西 12 格。约 3 s 处 TNT 在班东 14 格爆炸 → 头顶"炮击！趴下！"，四人同时卧倒约 3 s，再起身蹲进掩体 | `blast at 15 -59 2 via detonate -> squad 2 … (fresh true)` 只一次；`P 39s`–`41s` 四人 `p7`，`42s` 起 `p5` |
+| `4a-3-aircraft-roof.mp4` | 22 s / 0.5 MB | 替身飞机（灰色方块，离地 10 格）自西向东飞过；"无人机！"后四人立刻蹲下。一人走 2 格到北侧长顶棚边，另三人原地蹲（见下"发现"） | `shout drone by 480`；`P 56s` 四人 `p5`，480 从 z 6.5 走到 8.7 |
+| `4a-4-rifle-suppression.mp4` | 25 s / 0.9 MB | 玩家在墙后 28 格露头 2 s（远景），隐身后机位移到侧面。0 号火力组（机枪班长 493、步枪 495）向南跃进，1 号组步枪手 496 原地瞄准、喊"压制！"，对最后见到的位置打点射 | `contact by 493`；4 s 后 `suppress by 496`；`P 89s`–`91s` 493/495 `p1` 移动，494/496 `p2` 不动 |
+
+## 替身（录像里不算真机验证的部分）
+- 飞机不是 VS 船：`block_display` + 驱动每 tick 写的碰撞盒，经替身 `CampaignCiws.pickAir` 交给真 `SoldierThreats` / `SoldierRoof`。
+- 爆炸是 TNT（`ExplosionEvent.Detonate`）；CBC 炮弹后备分支（`CbcExplosionHooks`）要 CBC 本体，没录。
+- "隐身"= 替身 `CampaignIntel.exempt` 返回真。
+- 第 4 段的"跃进"标记由驱动每 tick 调 `SoldierSquad.bounding`（另一组真的在走，但标记不是它们自己发的）。
+
+## 实机发现（待定，不在本次改）
+1. **蹲顶棚只有一人进得去**：`SoldierRoof` 搜 64 格（约 5 格曼哈顿半径）+ 蹲点间距 5 格（`SoldierThreats.SPREAD`），一个班通常只分到 1–2 个
+   有顶的点，其余原地蹲。到点判据 1.2 格，这一人停在离棚檐 0.3 格的地方，身体没完全进棚。要"班长带人都蹲到有顶的格子下"需要放宽搜索格数或
+   间距、到点判据收到 0.5 格——改参数要用户定。
+2. **刷班用旧坐标**：FIX1 的 `SoldierPlayers` 按 tick 缓存玩家坐标，同一 tick 里先传送再 `/campaign siege soldiers` 会按传送前的位置刷班
+   （台架提前一 tick 传送绕开）。正常游玩里只差一 tick 的移动，影响小。
+3. 早期一轮里 TNT 放在班中心 10 格，有一人被炸倒（"倒了一个！"）；14 格无伤亡。

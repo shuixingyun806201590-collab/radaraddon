@@ -1,0 +1,4 @@
+package com.yourname.radaraddon.guidance.aam;
+
+import java.util.UUID;
+public final class IrCaptureSession { public static long playerKey(UUID id) { return id.getMostSignificantBits(); } }

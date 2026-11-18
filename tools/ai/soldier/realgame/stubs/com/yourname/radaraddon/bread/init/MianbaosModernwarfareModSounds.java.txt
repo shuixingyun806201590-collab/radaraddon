@@ -1,0 +1,10 @@
+package com.yourname.radaraddon.bread.init;
+
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import java.util.function.Supplier;
+/** Harness stand-in: vanilla sounds in place of the mod's own. */
+public final class MianbaosModernwarfareModSounds {
+    public static final Supplier<SoundEvent> MUSKET_FIRE = () -> SoundEvents.CROSSBOW_SHOOT;
+    public static final Supplier<SoundEvent> ROCKET_LAUNCHER = () -> SoundEvents.FIREWORK_ROCKET_LAUNCH;
+}

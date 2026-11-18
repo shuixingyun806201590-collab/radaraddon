@@ -1,0 +1,6 @@
+package com.yourname.radaraddon.campaign;
+
+import net.minecraft.server.level.ServerPlayer;
+public final class CampaignPlayerShip {
+    public static Object ship(ServerPlayer p) { return null; }
+}

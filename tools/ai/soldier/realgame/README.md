@@ -1,28 +1,49 @@
 # 士兵实跑场景（SOLDIER-4A 起，4B–4D 复用）
 
-真游戏里验士兵行为、采 spark 基线的固定流程。用**完整模组 jar**（整合线构建的那一份）跑，不用替身。
+两条路：
+- **A. 容器里的真源码 + 替身台架**（TK-017 做法，本目录 `*.java.txt` / `stubs/` / `build.sh.txt` / `run.sh.txt` / `cut.py`）：录像用，`video/` 里是成品。
+- **B. 完整模组 jar**（整合线构建的那一份）：spark 基线、CBC 炮弹、真 VS 飞机这类替身做不到的项目。
 
-为什么不用 TK-017 的"真源码 + 替身"测试模组：士兵包依赖战役（`CampaignCiws`、`CampaignIntel`、`CampaignSavedData`、`CampaignGepardGun`）、围城（`campaign/siege/*`）、VS 射线（`WorldShipRayClip`、`VsShipCache`）、红外（`IrCue`）等几十个类，替身量接近整个模组。所以这里只给场景脚本和日志判据，在能构建完整 jar 的机器上跑（本机，或装了 Gradle 的容器）。
+## A. 真源码 + 替身台架
 
-## 开关
-- JVM 参数 `-Dradaraddon.soldier.debug=true`：服务端日志打这些行：
-  - `[Soldier] shout <台词> by <实体> town <镇> squad <班>`：每次喊话；
-  - `[Soldier] blast at x y z via detonate|cbc-fallback -> squad <班> duck until <tick> (fresh true|false)`：每次爆炸登记，`via` 是来源分支；
-  - `[Soldier] rays peak/tick <n> (budget 48), soldiers <n>`：每秒一行，上一秒单 tick 射线用量的峰值。
-- spark：见 TK-017"容器里自己采 spark"（`spark-1.10.53-forge.jar`）。
+**编进去的真源码**：`campaign/soldier/**`（含 client 渲染器）、`campaign/siege/**`、`campaign/city/**`、`campaign/rail/**`、
+`CampaignSiegeInfantryOrder`、`campaign/contest/ContestGroundPlan`、`fleet/client/SamNode`、`SamTrack`、`SamModels`（删掉导弹 / 发射架两个方法）；
+士兵模型、贴图、zh_cn / en_us 语言、`soldier_shot` 伤害类型。
 
-## 场景（`scenario-4a.txt` 里是可以逐条粘贴的命令）
-1. 战役开启、`city_siege` 开启；玩家站在一个被围城镇的街上，创造模式（不被打死），记下坐标。
-2. 刷满一个镇：`/campaign siege soldiers 6` 连刷 4 次，共 24 个兵。等 10 s。
-3. **喊话**：玩家切到生存模式，走进士兵视线 10 s。判据：日志里至少 2 条 `shout`（contact、moving / covering、reload 之类）；屏幕上兵头顶有字幕；换个角度隔墙看不到字幕。
-4. **炮击**：玩家先躲到所有兵的视线之外（墙后），在离最近的兵 12–20 格处 `/summon minecraft:tnt ~ ~ ~ {Fuse:1}`。判据：日志里这个班 `blast ... fresh true` 只出现一次；之后 2–4 s 兵趴下，再跑向掩体。
-5. **CBC 炮弹**：用 CBC 高爆弹打一次兵附近。判据：日志里这一炮的 `[Soldier] blast ... via detonate|cbc-fallback` 只出现一次，`via` 后面写的就是走的分支。
-6. **低空飞机**：开一条 VS 小飞机，在兵头顶 10–30 格悬停。判据：日志 `shout drone`；兵躲到屋檐或树下，蹲着不动；玩家从地面露头时，看得见他的兵照常开火。
-7. **spark 基线**（改动前 jar 与改动后 jar 各跑 3 次）：
-   - 步骤 2 之后站在固定点，`spark profiler start --thread *`，等 60 s，`spark profiler stop --save-to-file`。
-   - 读：`python3 tools/ai/spark_report.py <文件> "campaign.soldier" "Server thread"`。
-   - 记 3 次的中位数，以及日志里 `rays peak/tick` 的 P95。
-   - 判据：改动后 ≤ 改动前 ×1.10。士兵用随机 UUID 做随机种子，结果固定不了，所以取中位数。
+**替身**（`stubs/`，42 个类，只写士兵包真正调到的方法）：主类 `RadarAddonMod`；`vs2/*`（`isLiveMinecraftLevel` 恒真、射线走原版 `level.clip`、
+无船缓存；`getLoadedShipById` / `getShipAABB` 只认替身飞机 7001）；`CampaignSavedData` / `CampaignUnit` / `CampaignIntel`（`exempt` = 驱动的
+`hidden` 开关）/ `CampaignCitySiege`（0 号城被围）/ `CampaignCiws.pickAir`（返回替身飞机盒）；`BlastWorldPoint`、音效、`rcws` 枪口焰、
+`bread/*` 炮弹实体、`guidance/*`、`FleetIconCache.baking()`。
+
+**替身做不到、录像里不算数的**：
+- 飞机是 `block_display` + 驱动每 tick 更新的碰撞盒（`SoldierGameTest.airBox`），不是 VS 船；`CampaignCiws.pickAir` 的真实筛选（排除战役船、
+  玩家船类型）没跑。真 VS 飞机要走 B。
+- 爆炸只录了 TNT（`ExplosionEvent.Detonate` 分支）；CBC 炮弹的 `CbcExplosionHooks` 后备分支要 CBC 本体，走 B。
+- "隐身"是替身 `CampaignIntel.exempt` 返回真，不是真潜行 / 观察者模式。
+- S4 的"队友跃进"由驱动每 tick 调 `SoldierSquad.bounding` 标记，不是队友自己进入 ADVANCE。
+
+**搭法**：台架目录 `$RG` 照 [AIRC 从零搭建](../../airc/realvs/README.md) 的 Forge 部分（安装器、`fetch.py`、官方名 jar + `cp.txt`、
+`official2srg.tsrg`、`launch.py`）。再：
+1. 超平坦世界：服务端 `server.properties` 写 `level-type=minecraft\:flat`，起一次到 `Done`，`world/` 拷成 `$RG/world-pristine`。
+2. `launch.py` 打印的命令存成 `$RG/launch.sh`：`-Dairc.client=1` 换成 **`-Dsoldier.test=true $JVM_EXTRA`**（`Boolean.getBoolean` 只认 `true`，
+   写 `=1` 驱动不跑）、`--gameDir $RG/game`、`--quickPlaySingleplayer soldier`。
+3. `RG=$RG bash build.sh.txt` → `$RG/game/mods/soldier-4a.jar`；`RG=$RG bash run.sh.txt` 录一轮（约 145 s）；
+   `python3 cut.py $RG/soldier-run.mp4 $RG/rec.txt $RG/game/soldier-test.log video/` 按日志剪四段。
+
+**踩过的坑**：Xvfb 窗口没焦点 → 集成服务端暂停（`options.txt` 写 `pauseOnLostFocus:false`，`run.sh.txt` 已写）；FIX1 的
+`SoldierPlayers` 按 tick 缓存玩家坐标，传送和刷班放在同一 tick 会用旧坐标刷班（驱动提前一 tick 传送）。
+
+**驱动时间线**（`SoldierGameTest.java.txt` 头注释；每段开头重刷一个 4 人班，`soldier-test.log` 每秒一行 `P` 记每个兵的姿态与位置，
+姿态号见 `SoldierPose`：0 持枪 1 走 2 瞄准 3 换弹 4 手势 5 蹲 6 冲 7 卧倒）。
+
+## B. 完整 jar（`scenario-4a.txt` 里是可以逐条粘贴的命令）
+- JVM 参数 `-Dradaraddon.soldier.debug=true`：服务端日志打 `[Soldier] shout …`、`[Soldier] blast at … via detonate|cbc-fallback …`、
+  `[Soldier] rays peak/tick …`（台架 A 也开着）。
+1. 战役开启、`city_siege` 开启；玩家站在被围城镇街上，创造模式。`/campaign siege soldiers 6` 连刷 4 次，等 10 s。
+2. **CBC 炮弹**：用 CBC 高爆弹打一次兵附近。判据：这一炮 `[Soldier] blast … via …` 只出现一次。
+3. **真 VS 小飞机**：在兵头顶 10–30 格悬停。判据：`shout drone`；兵躲到屋檐或树下；看得见玩家的兵照常开火。
+4. **spark 基线**（改动前后 jar 各 3 次）：`spark profiler start --thread *`，60 s，`spark profiler stop --save-to-file`；
+   `python3 tools/ai/spark_report.py <文件> "campaign.soldier" "Server thread"`；改动后 ≤ 改动前 ×1.10（取中位数）。
 
 ## 记录
-结果写进对应任务卡第 6 段：每步的日志摘录（玩家名写成"玩家"，不贴 IP）、截图文件名、spark 数字。
+结果写进对应任务卡第 6 段：日志摘录（玩家名写成"玩家"，不贴 IP）、录像文件名、spark 数字。

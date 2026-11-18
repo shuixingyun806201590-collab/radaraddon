@@ -1,0 +1,278 @@
+package com.yourname.radaraddon.campaign.soldier;
+
+import com.yourname.radaraddon.campaign.city.CityPlan;
+import com.yourname.radaraddon.campaign.siege.SiegeSectors;
+import com.yourname.radaraddon.campaign.siege.SiegeZone;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.item.PrimedTnt;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+import java.io.FileWriter;
+import java.io.IOException;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * SOLDIER-4A real-game harness driver (-Dsoldier.test=true). Lives in the soldier package to reach SiegeInfantry's package members
+ * (test town, squads). A flat world: one test town (town 0, one square sector around the origin, besieged via the stub), three
+ * roofed huts and a tree just north of where the squads spawn, a wall to the south. Every scene starts with a fresh 4-man squad
+ * (SiegeInfantry.testSquad, 6-8 blocks north of the origin) so the scenes do not depend on where the last one wandered off to.
+ * The player is the camera (creative, flying). Seconds from the start, written to soldier-test.log with wall-clock ms so the
+ * recording can be cut; a "P" line a second gives every soldier's pose and spot:
+ *  S1 0-30   CONTACT: the camera 8 blocks south in view - call-outs above heads, the leader's hand sign, fire.
+ *  S2 30-55  BLAST: the player is "hidden" (exempt, stub) so nobody has a target; a TNT 14 blocks east of the squad at 37 s -
+ *            ARTY, flat, then to cover away from the blast. Camera 12 blocks west.
+ *  S3 55-85  AIRCRAFT: a stand-in aircraft (block display + box, "ship" 7001 seen by the CampaignCiws stub) crosses 10 blocks
+ *            above from the squad's spawn on, 55-79 s - DRONE, crouch under the roof (a long awning x -8..8, z 9..13 is added
+ *            for this scene so the spots 5 blocks apart fit the 64-cell search). Camera 16 blocks west.
+ *  S4 85-116 SUPPRESSION: the player shows for 2 s (riflemen still aiming) 28 blocks south over the wall (own sighting), hides again and the camera moves to the side;
+ *            the driver marks the other fireteam as bounding (SoldierSquad.bounding - the stand-in for a mate's ADVANCE) - the
+ *            covering rifleman fires bursts at the last seen spot (SUPPRESS).
+ * Top-level class (project rule).
+ */
+@Mod.EventBusSubscriber(modid = "radaraddon")
+public final class SoldierGameTest {
+    public static final boolean ON = Boolean.getBoolean("soldier.test");
+    /** Stub hooks: the player is not a target (CampaignIntel.exempt); the stand-in aircraft's box (CampaignCiws.pickAir). */
+    public static volatile boolean hidden;
+    public static volatile AABB airBox;
+    /** Set at the end: the client quits (integrated server, same JVM). */
+    public static volatile boolean done;
+
+    private static long start = -1, seen = -1;
+    private static int y;
+    private static String scene = "";
+    private static FileWriter log;
+    private static int display = -1;
+    private static boolean pinged;
+    private static double airZ = 8;
+    private static final int AIR_H = 10;
+
+    private SoldierGameTest() {}
+
+    static void log(String s) {
+        try {
+            if (log == null) log = new FileWriter("soldier-test.log", true);
+            log.write(System.currentTimeMillis() + " " + s + "\n");
+            log.flush();
+        } catch (IOException ignored) {
+        }
+        com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[SoldierTest] {}", s);
+    }
+
+    @SubscribeEvent
+    public static void tick(TickEvent.ServerTickEvent e) {
+        if (!pinged) { pinged = true; log("driver tick alive, soldier.test=" + System.getProperty("soldier.test")); }
+        if (!ON || e.phase != TickEvent.Phase.END) return;
+        MinecraftServer server = e.getServer();
+        ServerLevel l = server == null ? null : server.overworld();
+        if (server != null && server.getTickCount() % 600 == 0) log("tick " + server.getTickCount() + " level " + (l != null) + " players " + (l == null ? -1 : l.players().size()) + " seen " + seen + " start " + start + " time " + (l == null ? -1 : l.getGameTime()));
+        if (l == null || l.players().isEmpty()) return;
+        ServerPlayer p = l.players().get(0);
+        if (seen < 0) seen = l.getGameTime();
+        if (l.getGameTime() - seen < 200) return;   // the client settles in
+        if (start < 0) { setup(l, p); start = l.getGameTime(); return; }
+        long t = l.getGameTime() - start;
+        // a fresh squad: the old one goes and the player steps to the origin one tick before the spawn (SoldierPlayers caches
+        // the player's spot per tick, so a spawn in the teleport's own tick would use the old spot)
+        if (t == 19 || t == 30 * 20 - 1 || t == 85 * 20 - 1) prep(l, p, 0.5);
+        if (t == 55 * 20 - 1) prep(l, p, -1.5);   // S3: the squad 2-3 blocks short of the long roof
+        if (t == 20) s1(l, p);
+        if (t == 30 * 20) s2(l, p);
+        if (t == 37 * 20) tnt(l);
+        if (t == 55 * 20) s3(l, p);
+        if (t > 55 * 20 && t < 79 * 20) fly(l, t - 55 * 20, 24 * 20);
+        if (t % 20 == 0) poses(l, t / 20);
+        if (t == 79 * 20) land(l);
+        if (t == 85 * 20) s4(l, p);
+        if (t == 87 * 20) { hidden = true; side(l, p, 13, 2); log("S4 player hides again (last seen spot fresh); camera to the side"); }
+        if (t >= 87 * 20 && t < 113 * 20) bound(l);
+        if (t == 116 * 20) { log("DONE"); done = true; }   // the client closes the game (SoldierTestClient)
+    }
+
+    // ---------------- scenes ----------------
+
+    private static void setup(ServerLevel l, ServerPlayer p) {
+        y = p.getBlockY();
+        p.setGameMode(GameType.CREATIVE);
+        l.setDayTime(6000);
+        l.setWeatherParameters(6000, 0, false, false);
+        cmd(l, "gamerule doDaylightCycle false");
+        cmd(l, "gamerule doMobSpawning false");
+        cmd(l, "kill @e[type=!player]");
+        // the test town: one square sector, cells -40..40 around the origin
+        Set<Long> cells = new HashSet<>();
+        for (int x = -40; x <= 40; x++) for (int z = -40; z <= 40; z++) cells.add(CityPlan.cell(x, z));
+        SiegeSectors sec = SiegeSectors.cut(java.util.List.of(new SiegeZone(SiegeZone.SQUARE, "A", 0, 0, y)), cells);
+        try {
+            var f = SiegeInfantry.class.getDeclaredField("SECTORS");
+            f.setAccessible(true);
+            @SuppressWarnings("unchecked") Map<Integer, SiegeSectors> m = (Map<Integer, SiegeSectors>) f.get(null);
+            m.put(0, sec);
+            var en = SiegeInfantry.class.getDeclaredField("enabled");
+            en.setAccessible(true);
+            en.setBoolean(null, true);
+        } catch (ReflectiveOperationException ex) {
+            log("SETUP FAILED " + ex);
+        }
+        // three roofed huts and a tree north of the squad, a wall between the squad and the player
+        // within reach of the squad's roof search (SoldierThreats.ROOF_NODES = 64 cells, about 5 blocks) from its spawn at z 8-10
+        hut(l, -6, 12);
+        hut(l, 0, 13);
+        hut(l, 6, 12);
+        tree(l, 13, 4);
+        for (int x = -6; x <= 6; x++) for (int dy = 0; dy < 3; dy++) set(l, x, y + dy, -9, Blocks.STONE_BRICKS.defaultBlockState());
+        log("SETUP town 0 sectors " + sec.zones.size() + " ground y " + y);
+    }
+
+    private static void s1(ServerLevel l, ServerPlayer p) {
+        scene = "S1";
+        hidden = false;
+        String r = fresh(l, p);
+        view(l, p, 0.5, 0.5, 0f, 14f);
+        log("S1 CONTACT squad: " + r.replaceAll("§.", ""));
+    }
+
+    private static void s2(ServerLevel l, ServerPlayer p) {
+        scene = "S2";
+        hidden = true;
+        fresh(l, p);
+        side(l, p, 12, 3);
+        log("S2 BLAST fresh squad, player hidden (nobody has a target); TNT in 7 s");
+    }
+
+    private static void tnt(ServerLevel l) {
+        double[] c = squadCentre(l);
+        PrimedTnt t = new PrimedTnt(EntityType.TNT, l);
+        t.setPos(c[0] + 14, y, c[1]);
+        t.setFuse(30);
+        l.addFreshEntity(t);
+        log("S2 TNT at " + (int) (c[0] + 14) + " " + y + " " + (int) c[1] + " (14 blocks east of the squad centre)");
+    }
+
+    private static void s3(ServerLevel l, ServerPlayer p) {
+        scene = "S3";
+        hidden = true;
+        // a long roof (a market awning) joining the huts: x -8..8, z 9..13, 3 up - room for the spots 5 blocks apart
+        for (int x = -8; x <= 8; x++) for (int z = 9; z <= 13; z++) set(l, x, y + 3, z, Blocks.SPRUCE_PLANKS.defaultBlockState());
+        fresh(l, p);
+        airZ = 10;
+        side(l, p, 16, 3);
+        p.teleportTo(l, p.getX(), p.getY(), p.getZ(), p.getYRot(), -6f);
+        cmd(l, "summon minecraft:block_display -30 " + (y + AIR_H) + " " + (int) airZ + " {Tags:[\"fakeair\"],block_state:{Name:\"minecraft:gray_concrete\"},"
+                + "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[-3f,0f,-1f],scale:[6f,1f,2f]}}");
+        log("S3 AIRCRAFT fresh squad 2-3 blocks south of a long roof (x -8..8, z 9..13); a stand-in aircraft crosses " + AIR_H + " blocks above (block display + box, CampaignCiws stub)");
+    }
+
+    private static void fly(ServerLevel l, long t, long len) {
+        double x = -30 + 70.0 * t / len, h = y + AIR_H, z = airZ;
+        airBox = new AABB(x - 3, h, z - 1, x + 3, h + 1, z + 1);
+        if (t % 2 == 0) cmd(l, "tp @e[tag=fakeair] " + String.format(java.util.Locale.ROOT, "%.2f %.2f %.2f", x, h, z));
+    }
+
+    private static void land(ServerLevel l) {
+        airBox = null;
+        cmd(l, "kill @e[tag=fakeair]");
+        log("S3 aircraft gone");
+    }
+
+    private static void s4(ServerLevel l, ServerPlayer p) {
+        scene = "S4";
+        hidden = false;
+        fresh(l, p);
+        view(l, p, 0.5, -19.5, 0f, 8f);
+        log("S4 SUPPRESSION fresh squad; player shows for 2 s 28 blocks south, over the wall");
+    }
+
+    /** A fresh 4-man squad 6-8 blocks north of the origin, in front of the player put there a tick before by prep. */
+    private static String fresh(ServerLevel l, ServerPlayer p) {
+        return SiegeInfantry.testSquad(p, 4);
+    }
+
+    private static void prep(ServerLevel l, ServerPlayer p, double z) {
+        for (SiegeSoldier s : new java.util.ArrayList<>(SiegeInfantry.of(0))) s.discard();
+        p.teleportTo(l, 0.5, y, z, 0f, 0f);
+    }
+
+    /** Marks the fireteam opposite a rifleman as bounding (the stand-in for a squad mate's ADVANCE). */
+    private static void bound(ServerLevel l) {
+        for (SiegeSoldier s : SiegeInfantry.of(0)) {
+            if (!s.isAlive() || s.kind() != SoldierKind.RIFLE) continue;
+            SoldierSquad q = SiegeInfantry.squad(s);
+            if (q != null) { q.bounding(s.member + 1, l.getGameTime()); q.sawEnemy(l.getGameTime()); }
+            return;
+        }
+    }
+
+    // ---------------- helpers ----------------
+
+    /** The camera: the (creative) player hovers 5 blocks up, above the wall, so he sees the squad and the squad sees him. */
+    private static void view(ServerLevel l, ServerPlayer p, double x, double z, float yaw, float pitch) {
+        p.getAbilities().flying = true;
+        p.onUpdateAbilities();
+        p.teleportTo(l, x, y + 5, z, yaw, pitch);
+    }
+
+    /** The camera beside the squad: dist blocks west of its centre, h up, looking at it. */
+    private static void side(ServerLevel l, ServerPlayer p, double dist, double h) {
+        double[] c = squadCentre(l);
+        p.getAbilities().flying = true;
+        p.onUpdateAbilities();
+        float pitch = (float) Math.toDegrees(Math.atan2(h, dist));
+        p.teleportTo(l, c[0] - dist, y + h, c[1], -90f, pitch);
+    }
+
+    /** One line a second: every soldier's pose (0 hold 1 walk 2 aim 3 reload 4 signal 5 crouch 6 rush 7 prone) and spot. */
+    private static void poses(ServerLevel l, long sec) {
+        StringBuilder b = new StringBuilder("P " + sec + "s");
+        for (SiegeSoldier s : SiegeInfantry.of(0))
+            b.append(String.format(java.util.Locale.ROOT, " | %d k%d p%d %.1f,%.1f%s", s.getId(), s.kind(), s.pose(), s.getX(), s.getZ(), s.isAlive() ? "" : " dead"));
+        log(b.toString());
+    }
+
+    private static double[] squadCentre(ServerLevel l) {
+        double x = 0, z = 0;
+        int n = 0;
+        for (SiegeSoldier s : SiegeInfantry.of(0)) if (s.isAlive()) { x += s.getX(); z += s.getZ(); n++; }
+        return n == 0 ? new double[]{0, 8} : new double[]{x / n, z / n};
+    }
+
+    private static void hut(ServerLevel l, int cx, int cz) {
+        BlockState post = Blocks.OAK_LOG.defaultBlockState(), roof = Blocks.SPRUCE_PLANKS.defaultBlockState();
+        for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) set(l, cx + dx, y + 3, cz + dz, roof);
+        for (int[] c : new int[][]{{-2, -2}, {2, -2}, {-2, 2}, {2, 2}}) {
+            if (!l.getEntities((net.minecraft.world.entity.Entity) null, new AABB(cx + c[0], y, cz + c[1], cx + c[0] + 1, y + 3, cz + c[1] + 1), en -> true).isEmpty()) continue;
+            for (int dy = 0; dy < 3; dy++) set(l, cx + c[0], y + dy, cz + c[1], post);
+        }
+    }
+
+    private static void tree(ServerLevel l, int cx, int cz) {
+        for (int dy = 0; dy < 5; dy++) set(l, cx, y + dy, cz, Blocks.OAK_LOG.defaultBlockState());
+        for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) for (int dy = 4; dy <= 5; dy++)
+            if (dx != 0 || dz != 0 || dy == 5) set(l, cx + dx, y + dy, cz + dz, Blocks.OAK_LEAVES.defaultBlockState().setValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT, true));
+    }
+
+    private static void set(ServerLevel l, int x, int yy, int z, BlockState s) {
+        l.setBlock(new BlockPos(x, yy, z), s, 3);
+    }
+
+    private static void cmd(ServerLevel l, String c) {
+        l.getServer().getCommands().performPrefixedCommand(l.getServer().createCommandSourceStack().withSuppressedOutput().withLevel(l), c);
+    }
+
+    /** Debug lines of the soldier package go to the main log; the scene name prefixes nothing - kept for readers. */
+    static String scene() {
+        return scene;
+    }
+}

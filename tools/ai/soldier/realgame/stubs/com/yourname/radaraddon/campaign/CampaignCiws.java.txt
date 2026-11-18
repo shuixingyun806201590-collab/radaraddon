@@ -1,0 +1,20 @@
+package com.yourname.radaraddon.campaign;
+
+import com.yourname.radaraddon.aps.CiwsVsTargeting;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.phys.Vec3;
+import java.util.function.Predicate;
+/** Harness stand-in: no hull targets except the drone scene's fake aircraft (SoldierGameTest.airBox, "ship" 7001). */
+public final class CampaignCiws {
+    public static CiwsVsTargeting.Aim pickGround(ServerLevel l, Vec3 muzzle, long keep, double range) { return null; }
+    public static CiwsVsTargeting.Aim pickAir(ServerLevel l, Vec3 muzzle, long keep, double range) { return pickAir(l, muzzle, keep, range, a -> true); }
+    public static CiwsVsTargeting.Aim pickAir(ServerLevel l, Vec3 muzzle, long keep, double range, Predicate<CiwsVsTargeting.Aim> ok) {
+        var box = com.yourname.radaraddon.campaign.soldier.SoldierGameTest.airBox;
+        if (box == null) return null;
+        Vec3 pos = box.getCenter();
+        double d = muzzle.distanceTo(pos);
+        if (d > range) return null;
+        CiwsVsTargeting.Aim a = new CiwsVsTargeting.Aim(7001, pos, Vec3.ZERO, true, d);
+        return ok.test(a) ? a : null;
+    }
+}

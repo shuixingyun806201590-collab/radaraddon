@@ -1,0 +1,3 @@
+package com.yourname.radaraddon.bread.cannon;
+
+public final class ManpadsLauncherOps { public static final String NBT_MANPADS = "radaraddon_manpads"; }
