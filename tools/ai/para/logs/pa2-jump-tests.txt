@@ -1,0 +1,7 @@
+# python3 -I tools/ai/para/test_para_jump.py --mutate   (83292e241)
+RESULT pass=39 fail=0
+MUTATIONS killed=14/14
+
+# python3 -I tools/ai/para/test_para_jump.py --old-red  (regression: stand up only inside the zone -> must fail)
+FAIL R12: red 5 s before the zone when the stick needs 11 s
+RESULT pass=38 fail=1

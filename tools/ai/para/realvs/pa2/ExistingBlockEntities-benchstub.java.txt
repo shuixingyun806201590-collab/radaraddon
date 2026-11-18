@@ -1,0 +1,61 @@
+package com.yourname.radaraddon.world;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.chunk.LevelChunk;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+/** CREW-P1 spike stand-in: the real get() verbatim (the rest of the real class pulls in radar classes). */
+public final class ExistingBlockEntities {
+    private ExistingBlockEntities() {}
+
+    public static void forEachBox(@Nullable Level level, int minX, int minY, int minZ,
+	                              int maxX, int maxY, int maxZ, Consumer<BlockEntity> consumer) {
+		if (level == null || consumer == null) return;
+		int cx0 = minX >> 4;
+		int cx1 = maxX >> 4;
+		int cz0 = minZ >> 4;
+		int cz1 = maxZ >> 4;
+		for (int cx = cx0; cx <= cx1; cx++) {
+			for (int cz = cz0; cz <= cz1; cz++) {
+				net.minecraft.world.level.chunk.ChunkAccess now = level.getChunkSource().getChunkNow(cx, cz);
+				if (!(now instanceof LevelChunk)) continue;
+				LevelChunk chunk = (LevelChunk) now;
+				List<BlockEntity> copy = new ArrayList<>(chunk.getBlockEntities().values());
+				for (BlockEntity be : copy) {
+					if (be == null) continue;
+					BlockPos p = be.getBlockPos();
+					if (p.getX() < minX || p.getX() > maxX) continue;
+					if (p.getY() < minY || p.getY() > maxY) continue;
+					if (p.getZ() < minZ || p.getZ() > maxZ) continue;
+					consumer.accept(be);
+				}
+			}
+		}
+	}
+
+    @Nullable
+    public static BlockEntity get(@Nullable Level level, @Nullable BlockPos pos) {
+        if (level == null || pos == null) return null;
+        int cx = pos.getX() >> 4;
+        int cz = pos.getZ() >> 4;
+        net.minecraft.world.level.chunk.ChunkAccess now = level.getChunkSource().getChunkNow(cx, cz);
+        if (!(now instanceof LevelChunk)) return null;
+        LevelChunk chunk = (LevelChunk) now;
+        return chunk.getBlockEntities().get(pos);
+    }
+
+    /** PA-2 bench: drag chute HUD only (radar BE lookup), not used in the runs. */
+    public static BlockEntity radarAction(@Nullable net.minecraft.server.level.ServerPlayer player, @Nullable BlockPos asked) {
+        return null;
+    }
+
+    public static boolean radarActionNear(@Nullable net.minecraft.server.level.ServerPlayer player, @Nullable BlockPos asked, @Nullable BlockEntity be) {
+        return false;
+    }
+}

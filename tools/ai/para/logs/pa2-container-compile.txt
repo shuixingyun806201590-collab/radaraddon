@@ -1,0 +1,10 @@
+# PA-2 container compile (83292e241): javac --release 17 against the bench MC/Forge/VS/Create classpath (mcdev/cp.txt)
+# sources: tools/ai/para/realvs/pa2/pa2files.sh.txt (this branch's crew, hullwalk, para, parachute + parachute client classes) + the bench test mod (drivers, *-benchstub) as build_p2.sh.txt puts it together
+javac exit 0, errors 0
+crew: 61 classes
+hullwalk: 15 classes
+para: 22 classes
+parachute: 47 classes
+client: 22 classes
+selftest: 17 classes
+para/ParaJumps.class 37101 bytes
