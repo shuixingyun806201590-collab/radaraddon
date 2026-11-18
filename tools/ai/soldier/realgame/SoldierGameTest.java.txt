@@ -83,6 +83,9 @@ public final class SoldierGameTest {
         if (l.getGameTime() - seen < 200) return;   // the client settles in
         if (start < 0) { setup(l, p); start = l.getGameTime(); return; }
         long t = l.getGameTime() - start;
+        // a fresh squad: the old one goes and the player steps to the origin one tick before the spawn (SoldierPlayers caches
+        // the player's spot per tick, so a spawn in the teleport's own tick would use the old spot)
+        if (t == 19 || t == 30 * 20 - 1 || t == 55 * 20 - 1 || t == 85 * 20 - 1) prep(l, p);
         if (t == 20) s1(l, p);
         if (t == 30 * 20) s2(l, p);
         if (t == 37 * 20) tnt(l);
@@ -187,11 +190,14 @@ public final class SoldierGameTest {
         log("S4 SUPPRESSION fresh squad; player shows for 3 s 14 blocks south");
     }
 
-    /** A fresh 4-man squad 6-8 blocks north of the origin (the old one removed): spawned in front of the player at the origin. */
+    /** A fresh 4-man squad 6-8 blocks north of the origin, in front of the player put there a tick before by prep. */
     private static String fresh(ServerLevel l, ServerPlayer p) {
+        return SiegeInfantry.testSquad(p, 4);
+    }
+
+    private static void prep(ServerLevel l, ServerPlayer p) {
         for (SiegeSoldier s : new java.util.ArrayList<>(SiegeInfantry.of(0))) s.discard();
         p.teleportTo(l, 0.5, y, 0.5, 0f, 0f);
-        return SiegeInfantry.testSquad(p, 4);
     }
 
     /** Marks the fireteam opposite a rifleman as bounding (the stand-in for a squad mate's ADVANCE). */
