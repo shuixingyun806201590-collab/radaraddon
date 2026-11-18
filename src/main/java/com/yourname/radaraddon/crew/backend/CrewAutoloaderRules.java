@@ -16,6 +16,12 @@ public final class CrewAutoloaderRules {
     public static final int SLOTS = 22;
     /** Carousel turn per cell, lift, each ram, the hand-back (ticks); waiting for the loading angle gives up after ANGLE_MAX. */
     public static final int TICKS_PER_CELL = 2, LIFT_TICKS = 35, RAM_TICKS = 25, RETURN_TICKS = 20, ANGLE_MAX = 80;
+    /**
+     * Demo run 11-18: right after the projectile the QF breech refuses the cartridge for ~15 ticks (its cooldown) - a ram the
+     * breech refuses is tried again every {@code RAM_RETRY} ticks in the same phase, and only after {@code RAM_WAIT} ticks
+     * without success does the cycle give up (before: abort + restart every tick).
+     */
+    public static final int RAM_RETRY = 4, RAM_WAIT = 40;
     /** The loading angle (deg, the trunnion's own elevation), clamped into the gun's range; arrival tolerance (deg). */
     public static final double LOAD_ANGLE = 0.0, ANGLE_TOL = 0.5;
 
@@ -84,12 +90,31 @@ public final class CrewAutoloaderRules {
     }
 
     /**
+     * Demo run 11-18 (a round both in the bore and still in its cell): did the breech take what was rammed? Decided by the bore
+     * moving to the next state ({@link com.yourname.radaraddon.crew.CrewAmmoRules#accepted}, the crew loader's rule), never by
+     * the stack handed back: CBC returns the very same stack when it refuses, but when it accepts it may hand back the spent
+     * cartridge it pulled out to make room - a non-empty stack that still means "taken".
+     */
+    public static boolean taken(int boreBefore, int boreAfter, boolean charge) {
+        return com.yourname.radaraddon.crew.CrewAmmoRules.accepted(boreBefore, boreAfter, charge);
+    }
+
+    /**
+     * A stack the breech handed back that is not the one passed in (identity) and not empty: keep it aboard (a spent cartridge
+     * is real), unless the round was refused and the stack is our own round returned (the cell still holds it).
+     */
+    public static boolean keepBack(boolean taken, boolean backIsOther, boolean backSameKind) {
+        return backIsOther && (taken || !backSameKind);
+    }
+
+    /**
      * One tick of a running cycle: {next phase, action}. {@code ticks} = ticks already spent in {@code phase};
      * {@code selectTicks} = how long SELECT takes this cycle; {@code ok} = turret up, crew's lease, not stowing; {@code atAngle} =
-     * the gun is at the loading angle; {@code bore} = the bore now; {@code rammed} = the last ram's insert was taken (only read
-     * on the tick after an A_RAM_*). Abort leaves every round in its cell.
+     * the gun is at the loading angle; {@code bore} = the bore now; {@code ramAge} = in a ram phase, ticks since the breech
+     * took the round ({@link #taken}), -1 while not yet (the ram is tried again every {@link #RAM_RETRY} ticks until
+     * {@link #RAM_WAIT}). Abort leaves every round in its cell.
      */
-    public static int[] step(int phase, int ticks, int selectTicks, boolean ok, boolean atAngle, int bore, boolean rammed) {
+    public static int[] step(int phase, int ticks, int selectTicks, boolean ok, boolean atAngle, int bore, int ramAge) {
         if (phase == IDLE) return new int[]{IDLE, A_NONE};
         if (!ok) return new int[]{IDLE, A_ABORT};
         switch (phase) {
@@ -103,11 +128,16 @@ public final class CrewAutoloaderRules {
                 if (bore != BORE_EMPTY) return new int[]{IDLE, A_ABORT};
                 return ticks + 1 >= LIFT_TICKS ? new int[]{RAM_SHOT, A_RAM_SHOT} : new int[]{LIFT, A_NONE};
             case RAM_SHOT:
-                if (ticks == 0 && !rammed) return new int[]{IDLE, A_ABORT};         // the breech refused the projectile
-                return ticks + 1 >= RAM_TICKS ? new int[]{RAM_CHARGE, A_RAM_CHARGE} : new int[]{RAM_SHOT, A_NONE};
-            case RAM_CHARGE:
-                if (ticks == 0 && !rammed) return new int[]{IDLE, A_ABORT};         // projectile in, charge refused: next cycle charge-only
-                return ticks + 1 >= RAM_TICKS ? new int[]{RETURN, A_NONE} : new int[]{RAM_CHARGE, A_NONE};
+            case RAM_CHARGE: {
+                int act = phase == RAM_SHOT ? A_RAM_SHOT : A_RAM_CHARGE;
+                if (ramAge < 0) {                                                   // not taken yet: wait out the breech
+                    if (bore != (phase == RAM_SHOT ? BORE_EMPTY : BORE_SHOT)) return new int[]{IDLE, A_ABORT};   // loaded by someone else
+                    if (ticks + 1 >= RAM_WAIT) return new int[]{IDLE, A_ABORT};    // refused too long: rounds stay in their cells
+                    return (ticks + 1) % RAM_RETRY == 0 ? new int[]{phase, act} : new int[]{phase, A_NONE};
+                }
+                if (ramAge + 1 < RAM_TICKS) return new int[]{phase, A_NONE};
+                return phase == RAM_SHOT ? new int[]{RAM_CHARGE, A_RAM_CHARGE} : new int[]{RETURN, A_NONE};
+            }
             case RETURN:
                 return ticks + 1 >= RETURN_TICKS ? new int[]{IDLE, A_DONE} : new int[]{RETURN, A_NONE};
             default:

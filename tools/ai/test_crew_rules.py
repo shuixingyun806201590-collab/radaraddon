@@ -796,31 +796,65 @@ public class CrewChecks {
         ok(CrewAutoloaderRules.atAngle(0.2, 0, false) && !CrewAutoloaderRules.atAngle(0.2, 0, true) && !CrewAutoloaderRules.atAngle(3, 0, false), "L1 alat the loading angle only when still");
         // a full cycle, every tick ok, counting ticks and actions
         int alph = alSEL, alt = 0, alsel = CrewAutoloaderRules.selectTicks(0, 11), altotal = 0, alshotRams = 0, alchargeRams = 0, aldone = 0, albore = alE;
-        boolean alrammed = false;
-        while (alph != alI && altotal < 1000) {
-            boolean alat = alph == alTA && alt >= 10;                                // the gun arrives after 10 ticks
-            int[] alr = CrewAutoloaderRules.step(alph, alt, alsel, true, alat, albore, alrammed);
-            if (alr[1] == CrewAutoloaderRules.A_RAM_SHOT) { alshotRams++; alrammed = true; albore = alSH; }
-            else if (alr[1] == CrewAutoloaderRules.A_RAM_CHARGE) { alchargeRams++; alrammed = true; albore = alRD; }
-            else if (alr[1] == CrewAutoloaderRules.A_DONE) aldone++;
-            if (alr[0] != alph) { alph = alr[0]; alt = 0; if (alr[1] != CrewAutoloaderRules.A_RAM_SHOT && alr[1] != CrewAutoloaderRules.A_RAM_CHARGE) alrammed = false; } else alt++;
-            altotal++;
+        // the block entity's loop: phase change -> ticks 0, ramAt -1; else ticks++; then a ram action; taken -> ramAt = ticks.
+        // cycool: the breech refuses the cartridge this many ticks after the projectile (demo run 11-18 saw it refused at once)
+        for (int cycool : new int[]{0, 45}) {                                     // 45: still refused 20 ticks into RAM_CHARGE
+            int cyph = alSEL, cyt = 0, cysel = CrewAutoloaderRules.selectTicks(0, 11), cytotal = 0, cyshotRams = 0, cychargeRams = 0, cydone = 0, cybore = alE;
+            int cyramAt = -1, cyaborts = 0, cyshotAt = -1;
+            while (cyph != alI && cytotal < 1000) {
+                boolean cyat = cyph == alTA && cyt >= 10;                            // the gun arrives after 10 ticks
+                int[] cyr = CrewAutoloaderRules.step(cyph, cyt, cysel, true, cyat, cybore, cyramAt < 0 ? -1 : cyt - cyramAt);
+                if (cyr[1] == CrewAutoloaderRules.A_ABORT) { cyaborts++; break; }
+                if (cyr[0] != cyph) { cyph = cyr[0]; cyt = 0; cyramAt = -1; } else cyt++;
+                if (cyr[1] == CrewAutoloaderRules.A_RAM_SHOT) { cyshotRams++; int b0 = cybore; cybore = alSH; cyshotAt = cytotal;
+                    if (CrewAutoloaderRules.taken(b0, cybore, false)) cyramAt = cyt; }
+                else if (cyr[1] == CrewAutoloaderRules.A_RAM_CHARGE) { cychargeRams++; int b0 = cybore;
+                    if (cytotal - cyshotAt >= cycool) cybore = alRD;
+                    if (CrewAutoloaderRules.taken(b0, cybore, true)) cyramAt = cyt; }
+                else if (cyr[1] == CrewAutoloaderRules.A_DONE) cydone++;
+                cytotal++;
+            }
+            ok(cyaborts == 0 && cyshotRams == 1 && cydone == 1 && cybore == alRD && (cycool == 0 ? cychargeRams == 1 : cychargeRams > 1),
+                    "L1 cycle (charge cooldown " + cycool + "): one projectile, the charge retried in place until taken, done (" + cychargeRams + " charge rams)");
+            ok(cytotal >= 120 && cytotal <= 160 + cycool, "L1 cycle about 7 s (" + cytotal + " ticks, cooldown " + cycool + ")");
         }
-        ok(alshotRams == 1 && alchargeRams == 1 && aldone == 1 && albore == alRD, "L1 cycle: one projectile, one charge, aldone");
-        ok(altotal >= 120 && altotal <= 160, "L1 cycle about 7 s (" + altotal + " ticks)");
+        // demo run 11-18: CBC accepts the shell and hands back the spent cartridge it pushed out - taken, keep the cartridge
+        ok(CrewAutoloaderRules.taken(alE, alSH, false) && !CrewAutoloaderRules.taken(alE, alE, false) && CrewAutoloaderRules.taken(alSH, alRD, true)
+                && !CrewAutoloaderRules.taken(alSH, alSH, true) && !CrewAutoloaderRules.taken(alSH, alRD, false), "L1 a ram is taken iff the bore moved on");
+        // integration 11-18 (the dupe that got L1 reverted): whenever the bore ends up a state further on - the breech loaded what
+        // was rammed - the carousel MUST take that round out of its cell, whatever stack CBC handed back; and never otherwise
+        {
+            boolean dupeFree = true;
+            int[] bores = {alE, alSH, alRD, alUN};
+            for (int b0 : bores) for (int b1 : bores) for (boolean ch : new boolean[]{false, true}) {
+                boolean loaded = ch ? (b0 == alSH && b1 == alRD) : (b0 == alE && b1 == alSH);
+                if (CrewAutoloaderRules.taken(b0, b1, ch) != loaded) dupeFree = false;
+            }
+            ok(dupeFree, "L1 dupe guard: bore moved to loaded <=> the round leaves its cell (all bore before/after x shot/charge)");
+        }
+        ok(CrewAutoloaderRules.keepBack(true, true, false) && CrewAutoloaderRules.keepBack(true, true, true) && !CrewAutoloaderRules.keepBack(false, true, true)
+                && CrewAutoloaderRules.keepBack(false, true, false) && !CrewAutoloaderRules.keepBack(true, false, false),
+                "L1 a stack handed back: kept unless it is our refused round (the cell still holds it)");
         ok(CrewAutoloaderRules.holdsPitch(alTA) && CrewAutoloaderRules.holdsPitch(alRC) && !CrewAutoloaderRules.holdsPitch(alSEL) && !CrewAutoloaderRules.holdsPitch(alRE)
                 && !CrewAutoloaderRules.holdsPitch(alI), "L1 the gunner's pitch suppressed TO_ANGLE..RAM_CHARGE only");
-        int[] alab = CrewAutoloaderRules.step(alLI, 5, 1, false, true, alE, false);
+        int[] alab = CrewAutoloaderRules.step(alLI, 5, 1, false, true, alE, -1);
         ok(alab[0] == alI && alab[1] == CrewAutoloaderRules.A_ABORT, "L1 abort when the turret is no longer the crew's / stowing");
-        int[] alrf = CrewAutoloaderRules.step(alRS, 0, 1, true, true, alE, false);
-        ok(alrf[0] == alI && alrf[1] == CrewAutoloaderRules.A_ABORT, "L1 abort when the breech refused the projectile");
-        int[] alrc = CrewAutoloaderRules.step(alRC, 0, 1, true, true, alSH, false);
-        ok(alrc[0] == alI && alrc[1] == CrewAutoloaderRules.A_ABORT, "L1 charge refused: abort (projectile stays in -> next cycle charge-only)");
-        int[] alta = CrewAutoloaderRules.step(alTA, CrewAutoloaderRules.ANGLE_MAX - 1, 1, true, false, alE, false);
+        int[] alrf = CrewAutoloaderRules.step(alRS, 0, 1, true, true, alE, -1);
+        int[] alrf2 = CrewAutoloaderRules.step(alRS, CrewAutoloaderRules.RAM_RETRY - 1, 1, true, true, alE, -1);
+        int[] alrf3 = CrewAutoloaderRules.step(alRS, CrewAutoloaderRules.RAM_WAIT - 1, 1, true, true, alE, -1);
+        ok(alrf[0] == alRS && alrf[1] == CrewAutoloaderRules.A_NONE && alrf2[0] == alRS && alrf2[1] == CrewAutoloaderRules.A_RAM_SHOT
+                && alrf3[0] == alI && alrf3[1] == CrewAutoloaderRules.A_ABORT, "L1 projectile refused: wait, retry every RAM_RETRY, give up after RAM_WAIT");
+        int[] alrc = CrewAutoloaderRules.step(alRC, 0, 1, true, true, alSH, -1);
+        int[] alrc3 = CrewAutoloaderRules.step(alRC, CrewAutoloaderRules.RAM_WAIT - 1, 1, true, true, alSH, -1);
+        ok(alrc[0] == alRC && alrc[1] == CrewAutoloaderRules.A_NONE && alrc3[0] == alI && alrc3[1] == CrewAutoloaderRules.A_ABORT,
+                "L1 charge refused (breech cooldown): stays in RAM_CHARGE, aborts only after RAM_WAIT (projectile in -> next cycle charge-only)");
+        int[] alrx = CrewAutoloaderRules.step(alRC, 3, 1, true, true, alRD, -1);
+        ok(alrx[0] == alI && alrx[1] == CrewAutoloaderRules.A_ABORT, "L1 waiting on the charge but the bore was loaded by someone else: abort");
+        int[] alta = CrewAutoloaderRules.step(alTA, CrewAutoloaderRules.ANGLE_MAX - 1, 1, true, false, alE, -1);
         ok(alta[0] == alI && alta[1] == CrewAutoloaderRules.A_ABORT, "L1 gives up when the gun never reaches the loading angle");
-        int[] alco = CrewAutoloaderRules.step(alTA, 3, 1, true, true, alSH, false);
+        int[] alco = CrewAutoloaderRules.step(alTA, 3, 1, true, true, alSH, -1);
         ok(alco[0] == alRC && alco[1] == CrewAutoloaderRules.A_RAM_CHARGE, "L1 charge-only cycle rams the charge on reaching the angle");
-        int[] alhand = CrewAutoloaderRules.step(alSEL, 0, 5, true, false, alSH, false);
+        int[] alhand = CrewAutoloaderRules.step(alSEL, 0, 5, true, false, alSH, -1);
         ok(alhand[0] == alI && alhand[1] == CrewAutoloaderRules.A_ABORT, "L1 someone loaded by alhand during SELECT: abort");
         ok(CrewAutoloaderRules.refillNow(40, 3) && !CrewAutoloaderRules.refillNow(41, 3) && !CrewAutoloaderRules.refillNow(40, 0), "L1 slow refill only with a free cell");
     }

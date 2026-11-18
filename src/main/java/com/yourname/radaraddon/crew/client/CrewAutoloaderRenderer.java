@@ -27,7 +27,9 @@ public final class CrewAutoloaderRenderer implements BlockEntityRenderer<CrewAut
     static final String[] PARTS = {"base", "carousel", "lift", "rammer"};
     private static final BlockState BASE = Blocks.GRAY_CONCRETE.defaultBlockState(), METAL = Blocks.IRON_BLOCK.defaultBlockState(),
             ROUND = Blocks.CUT_COPPER.defaultBlockState(), CHARGE = Blocks.WAXED_EXPOSED_CUT_COPPER.defaultBlockState();
-    static final float LIFT_UP = 70f, RAM_STROKE = 0.8f;
+    static final float LIFT_UP = 70f, RAM_STROKE = 0.9f;
+    /** Rammer rod (demo run 11-18: it used to sit under the breech): tip at rest this far behind the breech cell's centre, rod length. */
+    static final float RAM_REST = 1.1f, ROD = 0.9f;
 
     public CrewAutoloaderRenderer(BlockEntityRendererProvider.Context ctx) {}
 
@@ -44,10 +46,12 @@ public final class CrewAutoloaderRenderer implements BlockEntityRenderer<CrewAut
             pose.mulPose(Axis.YP.rotationDegrees((float) -turn[3]));
             pose.translate(-turn[0], -turn[1], -turn[2]);
         }
-        pose.translate(0.5, 0, 0.5);                                   // the gun's way as built is the parts' north
-        pose.mulPose(Axis.YP.rotationDegrees(180f - be.gunFacing().toYRot()));
-        pose.translate(-0.5, 0, -0.5);
         int phase = be.phase();
+        float facingDeg = 180f - be.gunFacing().toYRot();
+        pose.pushPose();
+        pose.translate(0.5, 0, 0.5);                                   // the gun's way as built is the parts' north
+        pose.mulPose(Axis.YP.rotationDegrees(facingDeg));
+        pose.translate(-0.5, 0, -0.5);
         float t = be.phaseTicks() + (phase == CrewAutoloaderRules.IDLE ? 0f : pt);
         float carousel = carouselDeg(be, phase, t);
         float lift = liftDeg(phase, t);
@@ -74,10 +78,24 @@ public final class CrewAutoloaderRenderer implements BlockEntityRenderer<CrewAut
         pose.translate(-0.5, -0.3, -0.85);
         if (!model(pose, buf, "lift", light, overlay)) box(pose, buf, METAL, 0.42f, 0.3f, 0.3f, 0.58f, 0.36f, 0.85f, light, overlay);
         pose.popPose();
-        pose.pushPose();                                                // rammer: pushes toward the gun (north)
-        pose.translate(0, 0, -ram);
-        if (!model(pose, buf, "rammer", light, overlay)) box(pose, buf, METAL, 0.46f, 0.62f, 0.55f, 0.54f, 0.7f, 1.0f, light, overlay);
+        int[] g = be.gunOffset();
+        if (g == null) {                                                // gun not seen yet: the old spot on the block
+            pose.pushPose();
+            pose.translate(0, 0, -ram);
+            if (!model(pose, buf, "rammer", light, overlay)) box(pose, buf, METAL, 0.46f, 0.62f, 0.55f, 0.54f, 0.7f, 1.0f, light, overlay);
+            pose.popPose();
+        }
         pose.popPose();
+        if (g != null) {
+            // rammer (demo run 11-18): along the gun's axis into the breech, the cell above the trunnion (TK-022: the gun sits
+            // on top of it); the loading angle is level, so the stroke is horizontal toward the muzzle
+            pose.pushPose();
+            pose.translate(g[0] + 0.5, g[1] + 1.5, g[2] + 0.5);
+            pose.mulPose(Axis.YP.rotationDegrees(facingDeg));
+            float tip = RAM_REST - ram;                                 // + = behind the breech centre (the gun points to -z here)
+            if (!model(pose, buf, "rammer", light, overlay)) box(pose, buf, METAL, -0.05f, -0.05f, tip, 0.05f, 0.05f, tip + ROD, light, overlay);
+            pose.popPose();
+        }
         pose.popPose();
     }
 

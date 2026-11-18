@@ -67,10 +67,14 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
 
     /** The cycle (server-authoritative; the client copy drives the parts). */
     int phase = CrewAutoloaderRules.IDLE, ticks, selectTicks = 1, under, cell = -1;
-    boolean he, rammed;
+    boolean he;
+    /** In a ram phase: the phase tick the breech took the round (-1: not yet); ram attempts this phase (one log line per series). */
+    int ramAt = -1, tries;
     double angle = CrewAutoloaderRules.LOAD_ANGLE;
     /** The gun's facing on the turret as built (client: which way the rammer pushes); NORTH until known. */
     Direction gunFacing = Direction.NORTH;
+    /** The trunnion relative to this block, as built (client: the rammer pushes into the breech one block above it); null until known. */
+    @Nullable int[] gunOff;
     private int lastRefillLog = -1;
 
     public CrewAutoloaderBlockEntity(BlockPos pos, BlockState state) {
@@ -137,6 +141,15 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
             gunFacing = gun.facing();
             sync();
         }
+        if (gun != null) {
+            BlockPos g = gun.getBlockPos();
+            int[] off = {g.getX() - worldPosition.getX(), g.getY() - worldPosition.getY(), g.getZ() - worldPosition.getZ()};
+            if (gunOff == null || !java.util.Arrays.equals(gunOff, off)) {
+                gunOff = off;
+                setChanged();
+                sync();
+            }
+        }
         boolean ok = port != null && ring.active() && !ring.stowing() && ring.lease().holder(now) == TurretLease.CREW;
         int bore = port == null ? CrewAutoloaderRules.BORE_UNKNOWN : port.bore();
         if (phase == CrewAutoloaderRules.IDLE) {
@@ -156,9 +169,10 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
         if (ok) TurretGunPort.hold(ring, TurretLease.CREW, now);
         if (ok && gun != null && CrewAutoloaderRules.holdsPitch(phase)) gun.command(TurretLease.CREW, angle, TurretTrunnionBlockEntity.RATE_MAX);
         boolean at = gun != null && CrewAutoloaderRules.atAngle(gun.pitch(), angle, gun.elevating());
-        int[] r = CrewAutoloaderRules.step(phase, ticks, selectTicks, ok, at, bore, rammed);
+        int ramAge = ramAt < 0 ? -1 : ticks - ramAt;
+        int[] r = CrewAutoloaderRules.step(phase, ticks, selectTicks, ok, at, bore, ramAge);
         if (r[1] == CrewAutoloaderRules.A_ABORT) {
-            end(!ok ? "the turret is not the crew's / stowing" : "phase " + phase + " gave up (bore " + bore + ", rammed " + rammed + ")", true);
+            end(!ok ? "the turret is not the crew's / stowing" : "phase " + phase + " gave up (bore " + bore + ", " + tries + " ram tries)", true);
             return;
         }
         if (r[0] != phase) {
@@ -167,15 +181,18 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
         } else {
             ticks++;
         }
-        if (r[1] == CrewAutoloaderRules.A_RAM_SHOT) rammed = ram(port, cell);
-        else if (r[1] == CrewAutoloaderRules.A_RAM_CHARGE) rammed = ram(port, chargeCell());
+        if (r[1] == CrewAutoloaderRules.A_RAM_SHOT || r[1] == CrewAutoloaderRules.A_RAM_CHARGE) {
+            boolean charge = r[1] == CrewAutoloaderRules.A_RAM_CHARGE;
+            if (ram(port, ring, charge ? chargeCell() : cell, charge)) ramAt = ticks;
+        }
         else if (r[1] == CrewAutoloaderRules.A_DONE) end("loaded (bore " + bore + ")", false);
     }
 
     private void enter(int p) {
         phase = p;
         ticks = 0;
-        rammed = false;
+        ramAt = -1;
+        tries = 0;
         setChanged();
         sync();
     }
@@ -184,25 +201,56 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
         CrewSeats.log("autoloader %s: cycle %s - %s", worldPosition.toShortString(), abort ? "aborted" : "done", why);
         phase = CrewAutoloaderRules.IDLE;
         ticks = 0;
-        rammed = false;
+        ramAt = -1;
+        tries = 0;
         cell = -1;
         setChanged();
         sync();
     }
 
-    /** One round through the breech out of {@code slot}: it leaves the carousel only if the breech took it. */
-    private boolean ram(@Nullable TurretGroundPort port, int slot) {
+    /**
+     * One round through the breech out of {@code slot}: it leaves the carousel iff the breech took it - decided by the bore
+     * moving on ({@link CrewAutoloaderRules#taken}), not by the stack handed back (demo run 11-18: after a shot CBC hands back
+     * the spent cartridge it pushed out while accepting the new round; reading that as "refused" kept the HE shell in its cell
+     * as well as in the bore). A spent cartridge handed back stays aboard ({@link #keep}).
+     */
+    private boolean ram(@Nullable TurretGroundPort port, TurretRingBlockEntity ring, int slot, boolean charge) {
         if (port == null || slot < 0) return false;
         ItemStack s = inv.getStackInSlot(slot);
         if (s.isEmpty()) return false;
-        ItemStack rest = port.insertItem(s.copy(), false);
-        if (!rest.isEmpty() && rest.getCount() >= s.getCount()) {
-            CrewSeats.log("autoloader %s: the breech refused %s from cell %d", worldPosition.toShortString(), s.getItem(), slot);
+        int before = port.bore();
+        ItemStack item = s.copy();
+        ItemStack back = port.insertItem(item, false);
+        int after = port.bore();
+        boolean taken = CrewAutoloaderRules.taken(before, after, charge);
+        boolean other = back != null && back != item && !back.isEmpty();
+        if (CrewAutoloaderRules.keepBack(taken, other, other && back.getItem() == s.getItem())) keep(back, ring, port);
+        tries++;
+        if (!taken) {
+            if (tries == 1) CrewSeats.log("autoloader %s: the breech refused %s from cell %d (bore %d) - trying again every %d ticks, up to %d",
+                    worldPosition.toShortString(), s.getItem(), slot, after, CrewAutoloaderRules.RAM_RETRY, CrewAutoloaderRules.RAM_WAIT);
             return false;
         }
         inv.setStackInSlot(slot, ItemStack.EMPTY);
-        CrewSeats.log("autoloader %s: rammed %s from cell %d", worldPosition.toShortString(), s.getItem(), slot);
+        CrewSeats.log("autoloader %s: rammed %s from cell %d (bore %d -> %d)%s%s", worldPosition.toShortString(), s.getItem(), slot, before, after,
+                tries > 1 ? " after " + tries + " tries" : "", other ? ", kept the " + back.getItem() + " it pushed out" : "");
         return true;
+    }
+
+    /** A stack the breech pushed out (a spent cartridge): into the turret's stores (not this carousel), else dropped at the trunnion. */
+    private void keep(ItemStack back, TurretRingBlockEntity ring, TurretGroundPort port) {
+        ItemStack left = back;
+        for (IItemHandler h : TurretGunPort.stores(ring)) {
+            if (h == inv) continue;
+            for (int i = 0; i < h.getSlots() && !left.isEmpty(); i++) left = h.insertItem(i, left, false);
+            if (left.isEmpty()) return;
+        }
+        double[] t = port.trunnionWorld();
+        if (t == null || level == null) {
+            CrewSeats.log("autoloader %s: no room for %s and no world point to drop it - lost", worldPosition.toShortString(), left);
+            return;
+        }
+        level.addFreshEntity(new net.minecraft.world.entity.item.ItemEntity(level, t[0], t[1], t[2], left));
     }
 
     /** Projectile cells holding {@code kind}. */
@@ -288,6 +336,18 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
         return gunFacing;
     }
 
+    /** The trunnion relative to this block as built; null until the server has seen the gun. */
+    @Nullable
+    public int[] gunOffset() {
+        return gunOff;
+    }
+
+    /** The rammer reaches into the breech a block or more away: draw while any of that is in view. */
+    @Override
+    public net.minecraft.world.phys.AABB getRenderBoundingBox() {
+        return new net.minecraft.world.phys.AABB(worldPosition).inflate(3);
+    }
+
     public boolean filled(int slot) {
         return !inv.getStackInSlot(slot).isEmpty();
     }
@@ -310,6 +370,7 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
         tag.putBoolean("AlHe", he);
         tag.putDouble("AlAngle", angle);
         tag.putInt("AlFacing", gunFacing.get3DDataValue());
+        if (gunOff != null) tag.putIntArray("AlGunOff", gunOff);
     }
 
     @Override
@@ -325,6 +386,8 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
         angle = tag.contains("AlAngle") ? tag.getDouble("AlAngle") : CrewAutoloaderRules.LOAD_ANGLE;
         Direction d = Direction.from3DDataValue(tag.getInt("AlFacing"));
         gunFacing = d.getAxis().isHorizontal() ? d : Direction.NORTH;
+        int[] off = tag.getIntArray("AlGunOff");
+        gunOff = off.length == 3 ? off : null;
     }
 
     @Override
