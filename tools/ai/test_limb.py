@@ -804,6 +804,8 @@ def main():
                 break
         for cell in range(n ** 3):
             m = json.loads((RES / f"assets/radaraddon/models/block/{bid if n == 1 else bid + '/c' + str(cell)}.json").read_text(encoding="utf-8"))
+            if m.get("loader") == "radaraddon:limb_hinge":
+                continue   # LIMB-4: the approved look (loader model; tools/ai/test_limb_art.py checks it), not voxel quads
             quads = set()
             for e in m["elements"]:
                 thin = [a for a in range(3) if e["from"][a] == e["to"][a]]

@@ -39,7 +39,9 @@ public class LimbBaseBlock extends Block implements IBE<LimbBaseBlockEntity> {
 	public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
 
 	public LimbBaseBlock() {
-		super(BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(3.0F, 10.0F).sound(SoundType.METAL));
+		// LIMB-4 (user 11-18 「这贴图不烂了吗」): its look does not fill the cell (as the hinges') - no occlusion, or the neighbours'
+		// faces against it are culled and their insides show through the gaps (black), and its inset faces get no light
+		super(BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(3.0F, 10.0F).sound(SoundType.METAL).noOcclusion());
 		registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH));
 	}
 
@@ -116,6 +118,14 @@ public class LimbBaseBlock extends Block implements IBE<LimbBaseBlockEntity> {
 		}
 		if (player.isShiftKeyDown()) {
 			return InteractionResult.PASS;
+		}
+		// LIMB-4: a Create wrench held on a damaged leg's base repairs it (no materials, TR-4); the game repeats it while held
+		if (com.yourname.radaraddon.block.SensorDisplayWrench.isWrench(player.getItemInHand(hand))
+				&& level.getBlockEntity(pos) instanceof LimbBaseBlockEntity be && be.damage().core().damaged()) {
+			if (!level.isClientSide()) {
+				com.yourname.radaraddon.limb.damage.LimbDamageEvents.repairUse(be, player);
+			}
+			return InteractionResult.sidedSuccess(level.isClientSide());
 		}
 		if (!player.getItemInHand(hand).isEmpty()) {
 			if (hand == InteractionHand.MAIN_HAND && !level.isClientSide() && !(player.getItemInHand(hand).getItem() instanceof BlockItem)) {

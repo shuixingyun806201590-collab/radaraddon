@@ -278,6 +278,16 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		return out;
 	}
 
+	/** LIMB-4: the part entities in part order (null: not bound here, or broken off). */
+	public List<CranePartEntity> boundParts() {
+		List<CranePartEntity> out = new ArrayList<>(parts.size());
+		for (UUID id : parts) {
+			WeakReference<CranePartEntity> r = bound.get(id);
+			out.add(r == null ? null : r.get());
+		}
+		return out;
+	}
+
 	// ---- assembly ---------------------------------------------------------------------------------------------------------
 
 	/** A player's click: assembled / put back in this block entity's next tick (as Create's bearing). */
@@ -288,6 +298,12 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 
 	private void toggle(@Nullable ServerPlayer player) {
 		if (!(level instanceof ServerLevel sl) || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
+			return;
+		}
+		if (assembled && !damage.usable()) {   // LIMB-4: a broken leg is repaired (wrench) before it is put back
+			if (player != null) {
+				player.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.radaraddon.limb_base.broken"), true);
+			}
 			return;
 		}
 		LimbAssembly o;
@@ -346,6 +362,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		super.remove();
 		if (level instanceof ServerLevel sl && assembled && VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
 			dropFoot(sl);
+			damage.restore(this);   // LIMB-4: broken-off parts back first, so their blocks come back too
 			try {
 				LimbAssembler.disassemble(sl, worldPosition, facing(), parts, hinges, boundNow(), true);
 			} catch (RuntimeException e) {
@@ -986,7 +1003,8 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 	/** Server: the foot to the ship's physics (or taken off it). */
 	private void publishFoot(ServerLevel sl, CraneRigServo s) {
 		LimbLeg l = leg();
-		Object ship = feet && l != null ? VsPhysics.shipAt(sl, worldPosition) : null;
+		// LIMB-4: a broken leg has no foot (its foot part fell off): the physics must not stand on it
+		Object ship = feet && l != null && damage.usable() ? VsPhysics.shipAt(sl, worldPosition) : null;
 		if (ship == null) {
 			dropFoot(sl);
 			return;
@@ -1050,6 +1068,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		if (level == null || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
 			return;
 		}
+		damage.tick(this);   // LIMB-4: hit registry, repair timeout, damaged look
 		if (toggleNextTick && level instanceof ServerLevel sl) {
 			toggleNextTick = false;
 			toggle(toggleBy == null ? null : sl.getServer().getPlayerList().getPlayer(toggleBy));
@@ -1187,6 +1206,9 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		// LIMB-4: the damage state (left out while undamaged)
 		CompoundTag dmg = new CompoundTag();
 		damage.write(dmg);
+		if (clientPacket) {
+			dmg.remove(LimbDamage.NBT_LOST);   // LIMB-4: the fallen parts' saved entities stay on the server
+		}
 		if (!dmg.isEmpty()) {
 			compound.put(LimbDamage.NBT, dmg);
 		}

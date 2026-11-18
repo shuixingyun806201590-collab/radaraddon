@@ -43,6 +43,7 @@
 !/art/track/
 !/art/radar_console/
 !/art/ground/
+!/art/limb/
 
 **/.env
 **/mcp.json

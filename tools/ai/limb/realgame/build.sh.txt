@@ -9,7 +9,7 @@ RG=${RG:?set RG to the work dir}
 CP=${CP:-$RG/cp.txt}
 J=$SRC/src/main/java/com/yourname/radaraddon
 T=$RG/limbmod
-rm -rf $T && mkdir -p $T/out $T/jar $T/src/com/yourname/radaraddon/{bread/cannon,crane/rig,vs2,client,selftest}
+rm -rf $T && mkdir -p $T/out $T/jar $T/src/com/yourname/radaraddon/{bread/cannon,crane/rig,vs2,client,selftest,vehicle/wheel}
 P=$T/src/com/yourname/radaraddon
 cp $HERE/RadarAddonMod.java.txt $P/RadarAddonMod.java
 cp $HERE/RadarAddonContraptionTypes.java.txt $P/bread/cannon/RadarAddonContraptionTypes.java
@@ -55,6 +55,28 @@ public final class VsWheelInducer {
 
 """ + body + "}\n")
 PY
+# LIMB-4: TrackArmor / TrackDamage - only the round kinds the leg armour uses (roundOf / fast / armourPiercing, copied out)
+python3 - "$J/vehicle/wheel/TrackArmor.java" "$J/vehicle/wheel/TrackDamage.java" "$P/vehicle/wheel" <<'PY'
+import sys
+def method(src, sig):
+    i = src.index(sig)
+    i = src.rfind("\n\n", 0, i) + 2
+    depth, j = 0, src.index("{", src.index(sig))
+    while True:
+        depth += {"{": 1, "}": -1}.get(src[j], 0)
+        j += 1
+        if depth == 0:
+            return src[i:j] + "\n\n"
+arm, dmg = (open(f, encoding="utf-8").read() for f in sys.argv[1:3])
+kinds = next(l for l in dmg.splitlines() if "public static final int BIG_AP" in l)
+pk = "package com.yourname.radaraddon.vehicle.wheel;\n\n"
+open(sys.argv[3] + "/TrackDamage.java", "w", encoding="utf-8").write(pk + "/** Self-test stand-in: the real TrackDamage's round kinds (extracted by build.sh). */\n"
+    "public final class TrackDamage {\n" + kinds + "\n\n\tprivate TrackDamage() {}\n\n" + method(dmg, "public static boolean armourPiercing(") + "}\n")
+open(sys.argv[3] + "/TrackArmor.java", "w", encoding="utf-8").write(pk + "import java.util.Locale;\nimport javax.annotation.Nullable;\n"
+    "import net.minecraft.core.registries.BuiltInRegistries;\nimport net.minecraft.resources.ResourceLocation;\nimport net.minecraft.world.entity.Entity;\n\n"
+    "/** Self-test stand-in: the real TrackArmor's round kinds (extracted by build.sh), no tracks. */\npublic final class TrackArmor {\n\tprivate TrackArmor() {}\n\n"
+    + "".join(method(arm, s) for s in ("public static int roundOf(", "public static boolean fast(", "private static String key(")) + "}\n")
+PY
 cp $HERE/CraneRigRenderer.java.txt $P/client/CraneRigRenderer.java
 for n in LimbClientSetup LimbGameTest; do cp $HERE/$n.java.txt $P/selftest/$n.java; done
 # CraneRigSpike: the real Params class and warnOnce, without its command / ticking
@@ -89,7 +111,8 @@ REAL="$J/limb/*.java $J/vs2/VsFootInducer.java $J/vs2/ReflectCache.java $J/vehic
  $J/vehicle/wheel/WheelHeightProbe.java $J/world/LoadedBlocks.java $J/crane/rig/CranePartEntity.java $J/crane/rig/CranePartOwner.java $J/crane/rig/CranePartContraption.java
  $J/crane/rig/CranePartLighter.java $J/crane/rig/CraneRigLightMath.java $J/crane/rig/CraneRigServo.java $J/crane/rig/CraneRigFollow.java
  $J/crane/rig/CraneRigMath.java $J/crane/rig/CraneRigLayout.java $J/crane/CraneHoistMath.java $J/crane/TelescopicBoomMath.java
- $J/client/CranePartRenderer.java $J/client/FlwLightVolumeMove.java $J/client/FlwLightVolumeFlat.java $J/client/LimbDriveClient.java"
+ $J/client/CranePartRenderer.java $J/client/FlwLightVolumeMove.java $J/client/FlwLightVolumeFlat.java $J/client/LimbDriveClient.java
+ $J/limb/damage/*.java $J/limb/art/*.java $J/block/SensorDisplayWrench.java $J/mixin/cbc/MixinAbstractCannonProjectileLimbArmor.java"   # LIMB-4 (CBC on CP)
 export JAVA_TOOL_OPTIONS=
 # LIMB-4 (11-18): javac's own exit status - an error in any source fails the build (it used to pass with a part of the classes
 # missing when LimbGameTest itself compiled: a stand-in without a method R3i's LimbWalk calls)
@@ -108,11 +131,18 @@ for d in blockstates models/block models/item; do
   cp -r $R/assets/radaraddon/$d/limb_* $T/jar/assets/radaraddon/$d/ 2>/dev/null || true
 done
 cp $R/data/radaraddon/loot_tables/blocks/limb_* $T/jar/data/radaraddon/loot_tables/blocks/
+# LIMB-4: the hinge's look (textures, the part data the model loader reads)
+mkdir -p $T/jar/assets/radaraddon/textures/block
+cp -r $R/assets/radaraddon/textures/block/limb $T/jar/assets/radaraddon/textures/block/
+cp -r $R/assets/radaraddon/limb $T/jar/assets/radaraddon/
 cp $R/assets/radaraddon/lang/en_us.json $R/assets/radaraddon/lang/zh_cn.json $T/jar/assets/radaraddon/lang/
 cp $HERE/mods.toml.txt $T/jar/META-INF/mods.toml
+# LIMB-4: the CBC leg armour hook (not required: without CBC in mods/ it is skipped, scene X needs CBC 5.8.x there)
+printf '{"required":false,"minVersion":"0.8","package":"com.yourname.radaraddon.mixin","compatibilityLevel":"JAVA_17","mixins":["cbc.MixinAbstractCannonProjectileLimbArmor"],"injectors":{"defaultRequire":1}}\n' > $T/jar/limbtest.mixins.json
+printf 'Manifest-Version: 1.0\nMixinConfigs: limbtest.mixins.json\n' > $T/manifest.txt
 printf '{"pack":{"description":"limb self-test","pack_format":15}}\n' > $T/jar/pack.mcmeta
-(cd $T/jar && jar cf ../limbtest-official.jar .)
+(cd $T/jar && jar cfm ../limbtest-official.jar $T/manifest.txt .)
 java -jar $RG/server/libraries/net/minecraftforge/ForgeAutoRenamingTool/0.1.22/ForgeAutoRenamingTool-0.1.22-all.jar \
   --input $T/limbtest-official.jar --output $T/limbtest.jar --names $RG/official2srg.tsrg \
-  $(tr ':' '\n' < $CP | grep -E 'forge-1.20.1-47.2.0_mapped|create-1.20.1|flywheel|Registrate|valkyrienskies-120' | sed 's/^/--lib /') 2>&1 | tail -1
+  $(tr ':' '\n' < $CP | grep -E 'forge-1.20.1-47.2.0_mapped|create-1.20.1|flywheel|Registrate|valkyrienskies-120|createbigcannons' | sed 's/^/--lib /') 2>&1 | tail -1
 ls -la $T/limbtest.jar
