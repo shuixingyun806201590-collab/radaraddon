@@ -47,12 +47,13 @@ public final class DhCompanion {
 	private static String state = "not looked yet";
 	/** What DH had when the server started: the governor's full strength. */
 	private static int baseThreads = -1, baseRequests = -1;
+	private static double baseRatio = 1.0;
 	private static int level, easyChecks;
 	/** Pre-generation: the ring being made (index into RINGS), whether DH is at it, ticks without a player. */
 	private static int ring, quietTicks;
 	private static boolean pregenRunning, pregenDone;
 	private static long pregenStartedMs;
-	private static String pregenSaid = "";
+	private static String pregenSaid = "", pregenHeard = "";
 
 	private DhCompanion() {
 	}
@@ -82,7 +83,9 @@ public final class DhCompanion {
 			RadarAddonMod.LOGGER.warn("[DhCompanion] {}", state);
 			return;
 		}
-		baseThreads = settings.number(DhSettings.THREADS, -1);
+		// (the user's own: what "given back" means)
+		baseThreads = (int) settings.ownNumber(DhSettings.THREADS, -1);
+		baseRatio = settings.ownNumber(DhSettings.RUN_RATIO, 1.0);
 		baseRequests = Math.min(settings.number(DhSettings.REQUESTS, DhConfig.requests()), DhConfig.requests());
 		int player = settings.number(DhSettings.PLAYER_KB, 0), global = settings.number(DhSettings.GLOBAL_KB, 0), far = settings.number(DhSettings.DISTANCE, 0);
 		// (0 means "no limit" to DH: whatever the user has, never more than this mod's)
@@ -96,11 +99,14 @@ public final class DhCompanion {
 		pregenDone = ring >= RINGS.length || ring > 0 && RINGS[ring - 1] >= DhConfig.radius();
 		state = "looking after Distant Horizons" + (settings.missing.isEmpty() ? "" : " (not found in this DH: " + settings.missing + ")");
 		RadarAddonMod.LOGGER.info("[DhCompanion] {}: {}", state, describe());
+		RadarAddonMod.LOGGER.info("[DhCompanion] {}", settings.how());
 	}
 
 	@SubscribeEvent
 	public static void onServerStopping(ServerStoppingEvent e) {
 		if (active && pregenRunning) dh(e.getServer(), "dh pregen stop");
+		// (nothing of this mod's is left on DH's settings when it shuts down and saves whatever it saves)
+		if (settings != null) settings.release();
 		pregenRunning = false;
 		active = false;
 	}
@@ -131,8 +137,9 @@ public final class DhCompanion {
 			}
 		} else easyChecks = 0;
 		if (level == was) return;
-		if (baseThreads > 0) settings.set(DhSettings.THREADS, Math.max(1, baseThreads >> level));
-		settings.set(DhSettings.RUN_RATIO, level == 0 ? 1.0 : level == 1 ? 0.5 : 0.25);
+		// (given back all the way: this mod's value is taken off, and the user's own is in force, whatever it is)
+		if (baseThreads > 0) settings.set(DhSettings.THREADS, level == 0 ? null : (Object) Math.max(1, baseThreads >> level));
+		settings.set(DhSettings.RUN_RATIO, level == 0 ? null : (Object) (baseRatio * (level == 1 ? 0.5 : 0.25)));
 		if (baseRequests > 0) settings.set(DhSettings.REQUESTS, Math.max(1, baseRequests >> level));
 		RadarAddonMod.LOGGER.info("[DhCompanion] the server's tick averages {} ms: Distant Horizons {} ({})", String.format(Locale.ROOT, "%.1f", tick),
 				level > was ? "turned down" : "given back", describe());
@@ -151,11 +158,14 @@ public final class DhCompanion {
 			if (players > 0 || tick > DhConfig.busyMs()) {
 				dh(server, "dh pregen stop");
 				pregenRunning = false;
+				// (not at once again when the ticks ease because it has stopped: a minute first)
+				quietTicks = 0;
 				pregenSaid = "stopped at ring " + RINGS[ring] + " (" + (players > 0 ? "a player joined" : "slow ticks") + "); it is taken up again when the server is idle";
 				RadarAddonMod.LOGGER.info("[DhCompanion] pre-generation {}", pregenSaid);
 				return;
 			}
 			String said = dh(server, "dh pregen status");
+			pregenHeard = said.trim();
 			if (said.contains("not running")) {
 				pregenRunning = false;
 				long seconds = (System.currentTimeMillis() - pregenStartedMs) / 1000;
@@ -244,7 +254,8 @@ public final class DhCompanion {
 			if (active) {
 				c.getSource().sendSuccess(() -> Component.literal("[DhCompanion] now: " + describe() + "; turned down " + level + " of 2 steps"), false);
 				c.getSource().sendSuccess(() -> Component.literal("[DhCompanion] pre-generation: " + (!DhConfig.pregen() ? "switched off" : pregenSaid.isEmpty() ? "waiting for the server to be idle" : pregenSaid)
-						+ "; DH's database " + databaseMb(c.getSource().getServer()) + " MB"), false);
+						+ "; DH's database " + databaseMb(c.getSource().getServer()) + " MB" + (pregenHeard.isEmpty() ? "" : "; DH last said: \"" + (pregenHeard.length() > 200 ? pregenHeard.substring(0, 200) : pregenHeard) + "\"")), false);
+				c.getSource().sendSuccess(() -> Component.literal("[DhCompanion] " + settings.how()), false);
 			}
 			return 1;
 		}));

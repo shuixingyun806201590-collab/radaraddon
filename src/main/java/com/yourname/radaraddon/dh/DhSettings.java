@@ -19,6 +19,8 @@ public final class DhSettings {
 	private static final String[] ALL = {REQUESTS, DISTANCE, PLAYER_KB, GLOBAL_KB, ADAPTIVE, THREADS, RUN_RATIO};
 	private final Map<String, Object> entries = new LinkedHashMap<>();
 	public String missing = "";
+	/** The entries this mod has set a value of its own on, and those DH does not let another mod set: those are not touched at all. */
+	private final java.util.Set<String> ours = new java.util.LinkedHashSet<>(), notAllowed = new java.util.LinkedHashSet<>();
 
 	private DhSettings() {
 	}
@@ -73,31 +75,60 @@ public final class DhSettings {
 		return v instanceof Number n ? n.intValue() : or;
 	}
 
+	/** The user's own value as a number (DH keeps some as text). */
+	public double ownNumber(String key, double or) {
+		Object v = own(key);
+		if (v instanceof Number n) return n.doubleValue();
+		try {
+			return v == null ? or : Double.parseDouble(v.toString().trim());
+		} catch (NumberFormatException e) {
+			return or;
+		}
+	}
+
 	/**
-	 * Sets the value "by another mod", kept within the entry's own bounds; null takes it back. Where DH does not let an
-	 * entry be set that way, the value in memory is set without DH writing its file. False: the entry is not there, or
-	 * DH refused.
+	 * Sets the value "by another mod", kept within the entry's own bounds; null takes it back, and the user's own value
+	 * is in force again. That is the only way a value is ever set here: DH keeps such a value beside the user's and never
+	 * writes it to its file. An entry DH does not let another mod set is not touched at all (the one other way, setting
+	 * the user's value in memory, would end up in DH's file the next time DH saves it for whatever reason). False: the
+	 * entry is not there, DH does not allow it, or DH refused.
 	 */
 	public boolean set(String key, Object value) {
 		Object entry = entries.get(key);
 		if (entry == null) return false;
 		try {
 			Class<?> c = entry.getClass();
+			if (!Boolean.TRUE.equals(c.getMethod("getAllowApiOverride").invoke(entry))) {
+				notAllowed.add(key);
+				return false;
+			}
 			if (value instanceof Number n) {
 				Object min = c.getMethod("getMin").invoke(entry), max = c.getMethod("getMax").invoke(entry), now = c.getMethod("getDefaultValue").invoke(entry);
 				double v = n.doubleValue();
 				if (min instanceof Number lo) v = Math.max(v, lo.doubleValue());
 				if (max instanceof Number hi) v = Math.min(v, hi.doubleValue());
-				value = now instanceof Double ? (Object) v : now instanceof Long ? (Object) (long) v : (Object) (int) Math.round(v);
+				value = now instanceof Double ? (Object) v : now instanceof Float ? (Object) (float) v : now instanceof Long ? (Object) (long) v : now instanceof String ? (Object) Double.toString(v) : (Object) (int) Math.round(v);
 			}
-			boolean api = Boolean.TRUE.equals(c.getMethod("getAllowApiOverride").invoke(entry));
-			Method m = find(c, api ? "setApiValue" : "setWithoutSaving");
-			if (m == null || (!api && value == null)) return false;
+			Method m = find(c, "setApiValue");
+			if (m == null) return false;
 			m.invoke(entry, value);
+			if (value == null) ours.remove(key);
+			else ours.add(key);
 			return true;
 		} catch (ReflectiveOperationException | RuntimeException e) {
 			return false;
 		}
+	}
+
+	/** Every value this mod has set is taken back: DH is as the user has it. */
+	public void release() {
+		for (String key : new java.util.ArrayList<>(ours)) set(key, null);
+	}
+
+	/** Which entries carry a value of this mod's now, and which DH does not let another mod set. */
+	public String how() {
+		return "set as another mod's value (DH's file is not written): " + (ours.isEmpty() ? "none" : String.join(", ", ours))
+				+ (notAllowed.isEmpty() ? "" : "; left alone because DH does not let another mod set them: " + String.join(", ", notAllowed));
 	}
 
 	private static Method find(Class<?> c, String name) {

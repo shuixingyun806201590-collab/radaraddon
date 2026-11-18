@@ -58,13 +58,20 @@ public class Probe { public static void main(String[] a){ DhSettings s=DhSetting
   System.out.println("BOOL ok="+s.set(DhSettings.ADAPTIVE, Boolean.TRUE)+" value="+s.get(DhSettings.ADAPTIVE));
   s.set(DhSettings.PLAYER_KB, null);
   System.out.println("BACK inForce="+s.get(DhSettings.PLAYER_KB));
+  s.set(DhSettings.PLAYER_KB, 200); s.set(DhSettings.THREADS, 2);
+  String how=s.how().replace(' ','_');
+  s.release();
+  System.out.println("RELEASE player="+s.get(DhSettings.PLAYER_KB)+" threads="+s.get(DhSettings.THREADS)+" requests="+s.get(DhSettings.REQUESTS)+" adaptive="+s.get(DhSettings.ADAPTIVE)+" quiet="+(Config.Server.playerBandwidthLimit.quiet+Config.Common.MultiThreading.numberOfThreads.quiet)+" how="+how);
+  System.out.println("OWN threads="+s.ownNumber(DhSettings.THREADS,-1)+" none="+s.ownNumber(DhSettings.RUN_RATIO,0.75));
  } }""",
 }
 NONE = {"com/yourname/radaraddon/dh/Probe.java": """package com.yourname.radaraddon.dh;
 public class Probe { public static void main(String[] a){ System.out.println("NONE found="+(DhSettings.find()!=null)); } }"""}
 
 MUTATIONS = [
-    ("the user's own value is overwritten", 'Method m = find(c, api ? "setApiValue" : "setWithoutSaving");', 'Method m = find(c, "set");', "API"),
+    ("the user's own value is overwritten", 'Method m = find(c, "setApiValue");', 'Method m = find(c, "set");', "API"),
+    ("an entry DH does not let others set is set in memory all the same", 'if (!Boolean.TRUE.equals(c.getMethod("getAllowApiOverride").invoke(entry))) {', 'if (!Boolean.TRUE.equals(c.getMethod("getAllowApiOverride").invoke(entry)) && find(c, "setWithoutSaving").invoke(entry, value) == null) {', "QUIET"),
+    ("values of this mod's are left on DH when it lets go", "for (String key : new java.util.ArrayList<>(ours)) set(key, null);", "", "RELEASE"),
     ("a number is not kept within the entry's bounds", "if (max instanceof Number hi) v = Math.min(v, hi.doubleValue());", "", "BOUNDS"),
     ("the lower bound is not kept", "if (min instanceof Number lo) v = Math.max(v, lo.doubleValue());", "", "BOUNDS"),
     ("an entry that is not there counts as found", "s.missing += (s.missing.isEmpty() ? \"\" : \", \") + key;", "s.entries.put(key, new Object());", "FOUND"),
@@ -106,10 +113,13 @@ def verdicts(out):
         "FOUND": f("FOUND", "missing") == "Common$MultiThreading.threadRunTimeRatio" and f("FOUND", "hasThreads") == "true" and f("FOUND", "hasRatio") == "false",
         "API": f("API", "ok") == "true" and f("API", "inForce") == "200" and f("API", "own") == "500" and f("API", "users") == "500" and f("API", "saved") == "false",
         "BOUNDS": f("BOUNDS", "requests") == "100" and f("BOUNDS", "threads") == "1" and f("BOUNDS", "distance") == "513" and f("BOUNDS", "type") == "Integer",
-        "QUIET": f("QUIET", "ok") == "true" and f("QUIET", "value") == "1500" and f("QUIET", "quiet") == "1" and f("QUIET", "saved") == "false",
+        "QUIET": f("QUIET", "ok") == "false" and f("QUIET", "value") == "0" and f("QUIET", "quiet") == "0" and f("QUIET", "saved") == "false",
         "MISSING": f("MISSING", "set") == "false" and f("MISSING", "get") == "null",
         "BOOL": f("BOOL", "ok") == "true" and f("BOOL", "value") == "true",
         "BACK": f("BACK", "inForce") == "500",
+        "RELEASE": f("RELEASE", "player") == "500" and f("RELEASE", "threads") == "4" and f("RELEASE", "requests") == "20" and f("RELEASE", "adaptive") == "false" and f("RELEASE", "quiet") == "0"
+        and "Server.playerBandwidthLimit" in (f("RELEASE", "how") or "") and "left_alone" in (f("RELEASE", "how") or "") and "Server.globalBandwidthLimit" in (f("RELEASE", "how") or "").split("left_alone")[-1],
+        "OWN": f("OWN", "threads") == "4.0" and f("OWN", "none") == "0.75",
     }
 
 
@@ -123,10 +133,12 @@ if out is not None:
         "FOUND": "the entries that are there are found, the one that is not is named",
         "API": "set as another mod's value: in force, and the user's own value untouched and not saved over",
         "BOUNDS": "numbers kept within the entry's bounds, in the entry's own type",
-        "QUIET": "where DH does not allow another mod's value: set in memory, DH's file not written",
+        "QUIET": "where DH does not allow another mod's value: not touched at all, neither in memory nor on file",
         "MISSING": "an entry this DH does not have: setting it does nothing",
         "BOOL": "a switch is set",
         "BACK": "taking another mod's value back leaves the user's own in force",
+        "RELEASE": "letting go takes every value of this mod's back; what was set and what was left alone is named",
+        "OWN": "the user's own value is read as a number, and the fallback where there is none",
     }
     for k, text in names.items():
         check(v.get(k), text)
