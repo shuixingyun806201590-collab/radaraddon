@@ -1,0 +1,112 @@
+package com.yourname.radaraddon.vs2;
+
+import net.minecraftforge.common.ForgeConfigSpec;
+
+/** VSPEED-2: the switches of "terrain ahead of a fast ship" and of "no waiting for chunks that are not there" (config/radaraddon-vsahead.toml). */
+public final class VsAheadConfig {
+	public static final String FILE = "radaraddon-vsahead.toml";
+	public static final ForgeConfigSpec SPEC;
+	private static final ForgeConfigSpec.BooleanValue TERRAIN, RIDERS;
+	private static final ForgeConfigSpec.DoubleValue ON_SPEED, SECONDS, MAX_AHEAD, RIDER_SPEED;
+	private static final ForgeConfigSpec.IntValue PER_TICK, THREADS, KEEP_TICKS, MARGIN;
+
+	static {
+		ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
+		b.push("vsahead");
+		TERRAIN = b.comment("A fast ship's physics is given the ground ahead of it without waiting for the chunks: asked of the world's generator, no chunk is made or loaded. (Valkyrien Skies takes every part of the world it has not been given for solid, and is given a chunk only once that chunk ticks: a ship faster than chunks load runs into that.)").define("terrainAhead", true);
+		ON_SPEED = b.comment("Ships at least this fast over the ground (m/s) get terrain ahead.").defineInRange("onSpeed", 24.0, 1.0, 1000.0);
+		SECONDS = b.comment("How far ahead, in seconds of the ship's flight.").defineInRange("aheadSeconds", 4.0, 0.5, 30.0);
+		MAX_AHEAD = b.comment("How far ahead at the most, in metres.").defineInRange("aheadMost", 1600.0, 64.0, 8000.0);
+		MARGIN = b.comment("Blocks left over the generator's own ground before the air above it is taken for empty (trees and buildings stand on the ground).").defineInRange("groundMargin", 16, 0, 128);
+		PER_TICK = b.comment("At most this many columns are asked for in a tick, all ships together.").defineInRange("columnsPerTick", 96, 1, 4096);
+		THREADS = b.comment("Threads that work the ground out (they never touch the world).").defineInRange("threads", 2, 1, 16);
+		KEEP_TICKS = b.comment("Ticks a column that no fast ship needs any more is kept before it is taken out of the physics again.").defineInRange("keepTicks", 200, 20, 6000);
+		RIDERS = b.comment("Whatever is carried fast (a player on a ship, in a plane) does not make the server's thread load or generate the chunk it is in and wait for it: until that chunk is there it reads as air, as it does on a client.").define("ridersDoNotWait", true);
+		RIDER_SPEED = b.comment("Carried at least this fast over the ground (m/s) counts for the above.").defineInRange("riderSpeed", 30.0, 5.0, 1000.0);
+		b.pop();
+		SPEC = b.build();
+	}
+
+	private VsAheadConfig() {
+	}
+
+	public static boolean terrain() {
+		try {
+			return TERRAIN.get();
+		} catch (IllegalStateException e) {
+			return true;
+		}
+	}
+
+	public static boolean riders() {
+		try {
+			return RIDERS.get();
+		} catch (IllegalStateException e) {
+			return true;
+		}
+	}
+
+	public static double onSpeed() {
+		try {
+			return ON_SPEED.get();
+		} catch (IllegalStateException e) {
+			return 24.0;
+		}
+	}
+
+	public static double seconds() {
+		try {
+			return SECONDS.get();
+		} catch (IllegalStateException e) {
+			return 4.0;
+		}
+	}
+
+	public static double maxAhead() {
+		try {
+			return MAX_AHEAD.get();
+		} catch (IllegalStateException e) {
+			return 1600.0;
+		}
+	}
+
+	public static int margin() {
+		try {
+			return MARGIN.get();
+		} catch (IllegalStateException e) {
+			return 16;
+		}
+	}
+
+	public static int perTick() {
+		try {
+			return PER_TICK.get();
+		} catch (IllegalStateException e) {
+			return 96;
+		}
+	}
+
+	public static int threads() {
+		try {
+			return THREADS.get();
+		} catch (IllegalStateException e) {
+			return 2;
+		}
+	}
+
+	public static int keepTicks() {
+		try {
+			return KEEP_TICKS.get();
+		} catch (IllegalStateException e) {
+			return 200;
+		}
+	}
+
+	public static double riderSpeed() {
+		try {
+			return RIDER_SPEED.get();
+		} catch (IllegalStateException e) {
+			return 30.0;
+		}
+	}
+}
