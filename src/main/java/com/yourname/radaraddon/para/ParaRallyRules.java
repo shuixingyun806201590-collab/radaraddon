@@ -215,4 +215,21 @@ public final class ParaRallyRules {
     public static boolean ownerRallyNow(boolean landedFlat, int steadyTicks) {
         return landedFlat || steadyTicks >= STEADY_TICKS;
     }
+
+    /**
+     * Code review 8.5 N2: down but never steady this long (on a ship's deck, a slope, in water, on a horse or a boat) - his
+     * point is taken where he is then (a spot to stand on near him), so the gather always closes. Only ticks he is there,
+     * off his canopy, and his position entity-ticking count.
+     */
+    public static final int OWNER_UNSTEADY_MAX = 600;
+
+    /** The owner's not-yet-steady count this tick (see {@link #OWNER_UNSTEADY_MAX}). */
+    public static int unsteady(int ticks, boolean underCanopy, boolean ticking) {
+        return !underCanopy && ticking ? ticks + 1 : ticks;
+    }
+
+    /** Give up waiting for the owner to stand steady: take his point where he is now. */
+    public static boolean ownerGiveUp(int unsteadyTicks) {
+        return unsteadyTicks >= OWNER_UNSTEADY_MAX;
+    }
 }

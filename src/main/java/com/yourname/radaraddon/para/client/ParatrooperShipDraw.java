@@ -3,6 +3,7 @@ package com.yourname.radaraddon.para.client;
 import com.yourname.radaraddon.crew.CrewSeatEntity;
 import com.yourname.radaraddon.para.ParaCarrierEntity;
 import com.yourname.radaraddon.para.ParatrooperEntity;
+import com.mojang.blaze3d.vertex.BufferBuilder;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
@@ -34,7 +35,7 @@ import java.util.Set;
  * <p>
  * Fix: a trooper riding a carrier / troop seat, or in the air (not on the ground, not in water: out of the door, under a canopy),
  * that the dispatcher wants drawn (frustum, his renderer's own hide rules) but vanilla skipped this frame because his section is
- * uncompiled is drawn here, right after the entity pass, with the same transform vanilla uses. Nothing is drawn twice: a trooper
+ * uncompiled is drawn here, right after the entity pass, with the same transform vanilla uses, into this class's own buffers. Nothing is drawn twice: a trooper
  * vanilla drew (RenderLivingEvent.Post seen) is left alone; one skipped for any other reason too. On the ground an uncompiled
  * section means the terrain is not drawn either - left to vanilla. Client only, top-level.
  */
@@ -45,6 +46,11 @@ public final class ParatrooperShipDraw {
     /** Entity ids of paratroopers drawn this frame (render thread). */
     private static final Set<Integer> DRAWN = new HashSet<>();
     private static int extra;
+    /**
+     * Code review 8.5 N1 (AGENTS.md: world rendering uses its own buffers): vanilla's shared bufferSource holds batches it has
+     * not flushed yet at AFTER_ENTITIES (block entities, translucent); ending it here would flush them early, out of order.
+     */
+    private static final MultiBufferSource.BufferSource BUFFERS = MultiBufferSource.immediate(new BufferBuilder(16384));
 
     /** Frames' extra draws since start (probe / log). */
     public static int extraDraws() {
@@ -78,18 +84,18 @@ public final class ParatrooperShipDraw {
         EntityRenderDispatcher d = mc.getEntityRenderDispatcher();
         Vec3 cam = e.getCamera().getPosition();
         float pt = e.getPartialTick();
-        MultiBufferSource.BufferSource buf = null;
+        boolean any = false;
         for (Entity en : mc.level.entitiesForRendering()) {
             if (!mayDraw(en) || DRAWN.contains(en.getId())) continue;
             if (!d.shouldRender(en, e.getFrustum(), cam.x, cam.y, cam.z)) continue;
             if (mc.levelRenderer.isChunkCompiled(en.blockPosition())) continue;   // skipped for another reason: leave it
-            if (buf == null) buf = mc.renderBuffers().bufferSource();
+            any = true;
             double x = Mth.lerp(pt, en.xOld, en.getX()), y = Mth.lerp(pt, en.yOld, en.getY()), z = Mth.lerp(pt, en.zOld, en.getZ());
             float yaw = Mth.lerp(pt, en.yRotO, en.getYRot());
-            d.render(en, x - cam.x, y - cam.y, z - cam.z, yaw, pt, e.getPoseStack(), buf, d.getPackedLightCoords(en, pt));
+            d.render(en, x - cam.x, y - cam.y, z - cam.z, yaw, pt, e.getPoseStack(), BUFFERS, d.getPackedLightCoords(en, pt));
             extra++;
         }
-        if (buf != null) buf.endBatch();
+        if (any) BUFFERS.endBatch();                                            // ours only
         DRAWN.clear();
     }
 }

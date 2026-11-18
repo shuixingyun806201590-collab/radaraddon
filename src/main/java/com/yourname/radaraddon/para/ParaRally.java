@@ -214,6 +214,7 @@ public final class ParaRally {
         s.ownerJumped = owner;
         s.ownerSteady = 0;
         s.ownerGone = 0;
+        s.ownerUnsteady = 0;
         if (s.rally != null) {
             ParaJumps.log("gather %d: the owner %s jumped - the rally point (%.1f, %.1f, %.1f) from %s is dropped, it will be where he comes down",
                     s.id, owner, s.rally.x, s.rally.y, s.rally.z, s.rallyBy);
@@ -272,7 +273,16 @@ public final class ParaRally {
         s.ownerGone = 0;
         boolean down = !p.isPassenger() && p.onGround();
         s.ownerSteady = ParaRallyRules.steady(s.ownerSteady, down, p.isInWater() || p.isInLava(), down && flatAt(level, p.position()));
-        if (ParaRallyRules.ownerRallyNow(false, s.ownerSteady)) setOwnerRally(level, s, p.position(), p.getUUID(), "stood steady " + s.ownerSteady + " t");
+        if (ParaRallyRules.ownerRallyNow(false, s.ownerSteady)) {
+            setOwnerRally(level, s, p.position(), p.getUUID(), "stood steady " + s.ownerSteady + " t");
+            return;
+        }
+        // code review 8.5 N2: never steady (deck, slope, water, mount) -> his point where he is now, so the gather closes
+        s.ownerUnsteady = ParaRallyRules.unsteady(s.ownerUnsteady, p.getVehicle() instanceof ParachuteEntity, level.isPositionEntityTicking(p.blockPosition()));
+        if (ParaRallyRules.ownerGiveUp(s.ownerUnsteady)) {
+            Vec3 at = CrewSeats.stand(level, p.getX(), p.getY(), p.getZ());
+            setOwnerRally(level, s, at != null ? at : p.position(), p.getUUID(), "never stood steady in " + s.ownerUnsteady + " t (taken where he is" + (at != null ? ", a spot to stand on" : "") + ")");
+        }
     }
 
     /** The next slot of the ring (M6: one he can stand on, else the next angle, else the rally point itself). */

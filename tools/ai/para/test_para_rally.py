@@ -51,6 +51,14 @@ public class RallyTest {
         }
         ok(ParaRallyRules.steady(15, true, false, false) == 0 && ParaRallyRules.steady(15, false, false, true) == 0 && ParaRallyRules.steady(15, true, true, true) == 0, "steady: off flat ground / in the air / in liquid -> starts again");
         ok(ParaRallyRules.steady(4, true, false, true) == 5, "steady: on flat ground, out of liquid -> +1");
+        // code review 8.5 N2: an owner who never stands steady (deck / slope / water / mount) still closes the gather
+        { int u = 0, k = 0;
+          for (; k < 5000 && !ParaRallyRules.ownerGiveUp(u); k++) u = ParaRallyRules.unsteady(u, k < 100, k % 2 == 0 || k > 300);
+          ok(k < 5000 && u == ParaRallyRules.OWNER_UNSTEADY_MAX, "N2: never steady -> his point taken after " + ParaRallyRules.OWNER_UNSTEADY_MAX + " counted ticks (took " + k + ")"); }
+        ok(ParaRallyRules.unsteady(7, true, true) == 7 && ParaRallyRules.unsteady(7, false, false) == 7 && ParaRallyRules.unsteady(7, false, true) == 8,
+                "N2: not counted under his canopy or while his position does not tick");
+        ok(!ParaRallyRules.ownerGiveUp(ParaRallyRules.OWNER_UNSTEADY_MAX - 1) && ParaRallyRules.ownerGiveUp(ParaRallyRules.OWNER_UNSTEADY_MAX), "N2: gives up at the cap, not before");
+        ok(ParaRallyRules.OWNER_UNSTEADY_MAX > ParaRallyRules.STEADY_TICKS * 10, "N2: the cap leaves him time to walk ashore and stand steady");
         // ---------------- landing event (code review 8.4 M2)
         ok(ParaRallyRules.onLanding(false, false, false) == ParaRallyRules.LAND_WAIT, "landing: CUT with the jumper not in the event -> wait (step() looks him up), not DEAD");
         ok(ParaRallyRules.onLanding(false, false, true) == ParaRallyRules.LAND_WAIT, "landing: no jumper in the event at all -> wait");
@@ -183,6 +191,9 @@ MUT = [
     ("u1118 owner never decides", "ParaRallyRules.java", "return ownerJumped ? RALLY_OWNER : RALLY_FIRST;", "return RALLY_FIRST;"),
     ("u1118 owner's water landing counts", "ParaRallyRules.java", "return landedFlat || steadyTicks >= STEADY_TICKS;", "return true;"),
     ("u1118 steady ignores liquid", "ParaRallyRules.java", "return onGround && !inLiquid && flat ? ticks + 1 : 0;", "return onGround && flat ? ticks + 1 : 0;"),
+    ("N2 never gives up", "ParaRallyRules.java", "return unsteadyTicks >= OWNER_UNSTEADY_MAX;", "return false;"),
+    ("N2 counts under the canopy", "ParaRallyRules.java", "return !underCanopy && ticking ? ticks + 1 : ticks;", "return ticking ? ticks + 1 : ticks;"),
+    ("N2 counts unticked", "ParaRallyRules.java", "return !underCanopy && ticking ? ticks + 1 : ticks;", "return !underCanopy ? ticks + 1 : ticks;"),
     ("m2 unknown jumper is dead (old)", "ParaRallyRules.java", "if (!jumperKnown) return LAND_WAIT;", "if (!jumperKnown) return LAND_DEAD;"),
     ("m2 dead jumper waits", "ParaRallyRules.java", "if (!alive) return LAND_DEAD;", "if (!alive) return LAND_WAIT;"),
     ("rally-latest-lander", "ParaRallyRules.java", "landedAt[i] < landedAt[best]", "landedAt[i] > landedAt[best]"),

@@ -37,7 +37,7 @@ final class ParaRallyStick {
      * rally point is then his point ({@link ParaRallyRules#RALLY_OWNER}). His steady ticks, ticks gone, his point fixed.
      */
     @Nullable UUID ownerJumped;
-    int ownerSteady, ownerGone;
+    int ownerSteady, ownerGone, ownerUnsteady;
     boolean ownerRally;
     long doneAt = -1;
     long lastTicked = Long.MIN_VALUE;
