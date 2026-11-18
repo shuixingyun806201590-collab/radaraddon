@@ -1,14 +1,30 @@
 package com.yourname.radaraddon.campaign.soldier.client;
 
+import com.yourname.radaraddon.campaign.soldier.SiegeSoldier;
+import com.yourname.radaraddon.campaign.soldier.SoldierKind;
+import com.yourname.radaraddon.campaign.soldier.SoldierPose;
 import net.minecraft.client.Minecraft;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
-/** SOLDIER-4A harness, client side: hides the HUD for a clean recording (-Dsoldier.test=true). Top-level. */
+import java.io.FileWriter;
+import java.io.IOException;
+import java.util.Locale;
+
+/**
+ * SOLDIER-4A harness, client side (-Dsoldier.test=true): hides the HUD for a clean recording, quits at the end, and (SOLDIER-4A-S)
+ * writes one line per rendered frame to soldier-frames.log: wall ms, game tick, partial tick, fps, then for every soldier within
+ * 48 blocks what the renderer draws this frame - interpolated feet position, body and head yaw, the server pose, the clip
+ * {model pose, clip tick} (SoldierPose.frame, the renderer's own fallback rule), walk animation speed. Top-level.
+ */
 @Mod.EventBusSubscriber(modid = "radaraddon", value = Dist.CLIENT)
 public final class SoldierTestClient {
+    private static FileWriter frames;
+
     private SoldierTestClient() {}
 
     @SubscribeEvent
@@ -16,6 +32,36 @@ public final class SoldierTestClient {
         if (e.phase != TickEvent.Phase.END || !Boolean.getBoolean("soldier.test")) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.player != null) { mc.options.hideGui = true; mc.options.renderDebug = false; }
-        if (com.yourname.radaraddon.campaign.soldier.SoldierGameTest.done) mc.stop();
+        if (com.yourname.radaraddon.campaign.soldier.SoldierGameTest.done) {
+            try { if (frames != null) frames.close(); } catch (IOException ignored) { }
+            mc.stop();
+        }
+    }
+
+    @SubscribeEvent
+    public static void frame(TickEvent.RenderTickEvent e) {
+        if (e.phase != TickEvent.Phase.END || !Boolean.getBoolean("soldier.test")) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || mc.player == null) return;
+        float pt = e.renderTickTime;
+        StringBuilder b = new StringBuilder();
+        b.append(System.currentTimeMillis()).append(" F ").append(mc.level.getGameTime()).append(String.format(Locale.ROOT, " %.3f %d", pt, mc.getFps()));
+        for (Entity en : mc.level.entitiesForRendering()) {
+            if (!(en instanceof SiegeSoldier s) || s.distanceTo(mc.player) > 48) continue;
+            int kind = s.kind(), want = s.clientPose(), before = s.clientBefore();
+            boolean own = SiegeSoldierRenderer.AVAILABLE[SoldierKind.clamp(kind)][SoldierPose.clamp(want)];
+            int drawPose = own ? want : SoldierPose.fallback(want);
+            boolean still = s.walkAnimation.speed() < 0.01f;
+            float since = s.tickCount - s.clientChanged() + pt;
+            float[] f = SoldierPose.frame(drawPose, own ? before : SoldierPose.fallback(before), since, s.tickCount + pt, s.walkAnimation.position(pt), still);
+            b.append(String.format(Locale.ROOT, " | %d %.3f %.3f %.3f %.1f %.1f %d %d %.2f %.3f",
+                    s.getId(), Mth.lerp(pt, s.xo, s.getX()), Mth.lerp(pt, s.yo, s.getY()), Mth.lerp(pt, s.zo, s.getZ()),
+                    Mth.rotLerp(pt, s.yBodyRotO, s.yBodyRot), Mth.rotLerp(pt, s.yHeadRotO, s.yHeadRot), want, (int) f[0], f[1], s.walkAnimation.speed(pt)));
+        }
+        try {
+            if (frames == null) frames = new FileWriter("soldier-frames.log", false);
+            frames.write(b.append('\n').toString());
+        } catch (IOException ignored) {
+        }
     }
 }
