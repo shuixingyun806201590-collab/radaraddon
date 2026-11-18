@@ -1,0 +1,10 @@
+"""reticle.py <png...>: the M1 reticle's centre box - white/light pixels (all channels > 200) in a 120x120 window round the
+screen centre; prints their bounding box and centroid per screenshot (card 4.2#7: centre unchanged within 1 px)."""
+import sys
+from PIL import Image
+for f in sys.argv[1:]:
+    im = Image.open(f).convert('RGB'); W, H = im.size; px = im.load()
+    pts = [(x, y) for x in range(W // 2 - 30, W // 2 + 30) for y in range(H // 2 - 30, H // 2 + 30) if min(px[x, y]) > 200]
+    if not pts: print(f, 'no reticle pixels'); continue
+    xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+    print(f"{f.split('/')[-1]}: {len(pts)} px, box {min(xs)},{min(ys)}-{max(xs)},{max(ys)}, centroid {sum(xs)/len(xs):.2f},{sum(ys)/len(ys):.2f}")

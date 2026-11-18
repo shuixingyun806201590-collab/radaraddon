@@ -1,0 +1,19 @@
+package com.yourname.radaraddon.campaign;
+
+import com.yourname.radaraddon.vs2.VsPhysics;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.phys.Vec3;
+
+/** scope-m1 bench stand-in (the real class pulls in the radar sensors): only playerPos, the real conversion less the
+ *  CampaignPlayerShip fallback (a player standing on a ship -> the world point through the ship; otherwise the raw position). */
+public final class CampaignIntel {
+    private CampaignIntel() {}
+
+    public static Vec3 playerPos(ServerPlayer p) {
+        Vec3 raw = p.position();
+        Object ship = VsPhysics.shipAt(p.level(), p.blockPosition());
+        if (ship == null) return raw;
+        Vec3 w = VsPhysics.pointToWorld(ship, raw, false);
+        return w != null ? w : raw;
+    }
+}

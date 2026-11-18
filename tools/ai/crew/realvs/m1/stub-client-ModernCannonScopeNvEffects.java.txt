@@ -1,0 +1,3 @@
+package com.yourname.radaraddon.client;
+/** scope-m1 bench stand-in: no NV entry any more (card 3.6); resets only. */
+public final class ModernCannonScopeNvEffects { private ModernCannonScopeNvEffects() {} public static void onNvChanged(boolean enabled) {} public static void render(float pt) {} }
