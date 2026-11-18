@@ -34,6 +34,11 @@ S44《Reign of Steel》91.25 s，30 fps，n 为帧号，每帧 33 ms：
 | ⑦ 地面榴弹 | HLL U15 35.5 s | 0–67 ms 黄白火球，地面被照亮；+134 ms 火团加土色尘云；+267–434 ms 黑色土块抛射，尘云翻滚；镜头晃 | 火球、地面照亮、材质色尘云、土块 |
 | ⑧ 远处雪地 | S44 61.27 s | 0–200 ms 红橙闪光 5 帧；+400–666 ms 白色雪柱竖直升起并滞留 ~2 s | 闪光、材质色竖柱 |
 | ⑨ 殉爆（不在本范围） | S44 99.9 s | 满屏白橙闪光 → 火球、黑烟、火花、碎块 | — |
+| ⑩ 碉堡中弹 | S44《太平洋战线公布预告》13.6 s | 0–67 ms 满屏白橙闪光，墙面被照成橙色；+334 ms 带黑斑的翻滚火球；+534–767 ms 带小火苗的碎块下落，黑烟 | 闪光、动态光、火球、燃烧碎块 |
+| ⑪ 黑沙地爆炸 | 同片 21.7 s | 深灰色**冠状**土柱，许多尖刺状喷流从一点向上散开；约 1 s 后变成浅灰烟 | 材质色冠状喷流（不是一团圆云） |
+| ⑫ 远处榴弹 | 同片 53.6 s | 橙色闪光圆顶 → +200–400 ms 火球加几十块黑色碎块沿抛物线飞出，夹杂细白火花 → +1 s 翻滚的橙黑火云；前景头盔被照出红边 | 火球、碎块、细火花、动态光 |
+
+《太平洋战线公布预告》以过场为主，没有坦克跳弹或击穿画面，只用来参考落地和榴弹效果。
 
 ### 1.1 共同规律
 - **闪光最多 3 帧（≤100 ms）**，接着是火花（100–500 ms），再是余烬和热斑（0.5–1.5 s），最后是烟尘（1–3 s）。层次靠颜色和寿命拉开。
@@ -70,6 +75,19 @@ S44《Reign of Steel》91.25 s，30 fps，n 为帧号，每帧 33 ms：
 - 长条火花要自己写渲染，半透明排序和帧率开销要实测。
 - 不装光影时没法照亮车体，只能做到“像”而不是“同”。
 - OP-01 和 CBC 实弹是否重叠未核实。
+
+## 6 还能补充的素材（容器里下不了）
+- Steam 商店现在只挂了 4 部 S44 预告片，已经全部切过：《Reign of Steel》《Welcome to Squad 44》《Chapter 3》《The Pacific Front Announcement》。
+- 更早的《Post Scriptum》预告片和开发日志只在 YouTube 上，Steam 公告里有链接。YouTube 对容器要求“确认你不是机器人”，换了几种客户端都过不去。
+- 按标题看，和装甲命中最相关的是下面几部（**内容没看过，只是按标题推断**）：
+  - 2021-11-24 Armoured Update Now Available — https://www.youtube.com/watch?v=Rv6t_X_3TEs
+  - 2021-04-15 Armour Devblog #1 — https://www.youtube.com/watch?v=VONqWkIqZTg
+  - 2019-03-08 Post Scriptum - Armoured is out — https://www.youtube.com/watch?v=MmARMlqTXrY
+  - 2022-09-14 Chapter 4 “Watch On The Rhine” — https://www.youtube.com/watch?v=Rh2r-edUbcI
+  - 2020-04-03 Chapter 3 Reveal Trailer — https://www.youtube.com/watch?v=BfrB77spXNs
+  - 2024-12-11 Update 1.5 — https://www.youtube.com/watch?v=YJt6w69Msr8
+  - 2025-02-19 2.0 The Pacific Front: Iwo Jima — https://www.youtube.com/watch?v=s1oVFCd5mnM
+- 用户在本机下载其中一部，发 mp4 过来，就能按同样流程切片。
 
 ## 来源
 - Steam 商店 API：https://store.steampowered.com/api/appdetails?appids=686810 ，https://store.steampowered.com/api/appdetails?appids=736220 （预告片列表与 HLS 地址）
