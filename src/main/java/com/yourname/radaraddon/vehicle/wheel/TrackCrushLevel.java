@@ -3,6 +3,8 @@ package com.yourname.radaraddon.vehicle.wheel;
 import com.yourname.radaraddon.destruction.WeaponDestructionService;
 import com.yourname.radaraddon.radionet.MiluStrikeOps;
 import com.yourname.radaraddon.strike.StrikeZoneOps;
+import com.yourname.radaraddon.vehicle.tree.TreeLevel;
+import com.yourname.radaraddon.vehicle.tree.TreeWorld;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -20,13 +22,34 @@ import net.minecraftforge.fml.ModList;
  * <p>
  * 方块事实（原 TrackCrushService.facts，G R1 起）：在不在船上（{@link VsPhysics#shipAt}：船坞方块一律不拆，本船、别的船都一样）、
  * 空气 / 流体 / 方块实体 / 碰撞箱 / 硬度、天然地形、项目破坏保护（米卢打击区、打击区、装了 CBC 再看它的禁止方块破坏）。
+ * <p>
+ * TC-1 碾树：同时是 {@link TreeWorld}（交给 {@link TreeLevel}，"不许动" = 在船上或受上面这些保护），{@link TrackCrushPlan} 据此认树。
  */
-public final class TrackCrushLevel implements TrackCrushWorld {
+public final class TrackCrushLevel implements TrackCrushWorld, TreeWorld {
 	private final ServerLevel level;
 	private final BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+	private final TreeLevel trees;
 
 	public TrackCrushLevel(ServerLevel level) {
 		this.level = level;
+		this.trees = new TreeLevel(level, p -> VsPhysics.shipAt(level, p) != null || guarded(p));
+	}
+
+	@Override
+	public int part(int x, int y, int z) { return trees.part(x, y, z); }
+
+	@Override
+	public int leafDistance(int x, int y, int z) { return trees.leafDistance(x, y, z); }
+
+	@Override
+	public boolean blocked(int x, int y, int z) { return trees.blocked(x, y, z); }
+
+	@Override
+	public boolean ground(int x, int y, int z) { return trees.ground(x, y, z); }
+
+	/** 这一格受项目破坏保护或在船上（巨型履带推树用）。 */
+	public boolean guardedOrShip(BlockPos p) {
+		return VsPhysics.shipAt(level, p) != null || guarded(p);
 	}
 
 	@Override

@@ -1,0 +1,31 @@
+"""PA-2 bench: copy the parachute assets (blockstates, models and the textures they name, entity textures) into a resources dir."""
+import json, os, re, shutil, sys
+SRC, OUT = sys.argv[1], sys.argv[2]   # SRC = .../assets/radaraddon, OUT = .../resources/assets/radaraddon
+want_bs = ["static_line_cable", "jump_light"]
+want_items = ["parachute", "static_line_cable", "jump_light"]
+tex = {"entity/round_canopy", "entity/parachute_canopy", "entity/t5_pack"}
+models, done = [], set()
+for b in want_bs:
+    p = f"{SRC}/blockstates/{b}.json"
+    os.makedirs(f"{OUT}/blockstates", exist_ok=True); shutil.copy(p, f"{OUT}/blockstates/")
+    models += re.findall(r'"model"\s*:\s*"radaraddon:([^"]+)"', open(p).read())
+models += [f"item/{i}" for i in want_items]
+while models:
+    m = models.pop()
+    if m in done: continue
+    done.add(m)
+    p = f"{SRC}/models/{m}.json"
+    if not os.path.exists(p): print("missing model", m); continue
+    os.makedirs(os.path.dirname(f"{OUT}/models/{m}.json"), exist_ok=True); shutil.copy(p, f"{OUT}/models/{m}.json")
+    j = json.load(open(p))
+    par = j.get("parent", "")
+    if par.startswith("radaraddon:"): models.append(par.split(":", 1)[1])
+    for v in j.get("textures", {}).values():
+        if isinstance(v, str) and v.startswith("radaraddon:"): tex.add(v.split(":", 1)[1])
+for t in tex:
+    for ext in (".png", ".png.mcmeta"):
+        p = f"{SRC}/textures/{t}{ext}"
+        if os.path.exists(p):
+            os.makedirs(os.path.dirname(f"{OUT}/textures/{t}{ext}"), exist_ok=True); shutil.copy(p, f"{OUT}/textures/{t}{ext}")
+        elif ext == ".png": print("missing texture", t)
+print("models", len(done), "textures", len(tex))

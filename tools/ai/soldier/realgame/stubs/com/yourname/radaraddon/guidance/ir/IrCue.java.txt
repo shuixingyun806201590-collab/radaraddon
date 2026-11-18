@@ -1,0 +1,8 @@
+package com.yourname.radaraddon.guidance.ir;
+
+import net.minecraft.world.phys.Vec3;
+import java.util.UUID;
+public final class IrCue {
+    public final int kind; public final long shipId, contact; public final UUID entity; public final Vec3 pos;
+    public IrCue(int kind, long shipId, long contact, UUID entity, Vec3 pos) { this.kind = kind; this.shipId = shipId; this.contact = contact; this.entity = entity; this.pos = pos == null ? Vec3.ZERO : pos; }
+}

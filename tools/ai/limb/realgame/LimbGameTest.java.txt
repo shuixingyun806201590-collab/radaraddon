@@ -6,6 +6,9 @@ import com.yourname.radaraddon.crane.rig.CranePartEntity;
 import com.yourname.radaraddon.crane.rig.CraneRigServo;
 import com.yourname.radaraddon.limb.LimbBaseBlock;
 import com.yourname.radaraddon.limb.LimbBaseBlockEntity;
+import com.yourname.radaraddon.limb.LimbDrive;
+import com.yourname.radaraddon.limb.LimbDriveLogic;
+import com.yourname.radaraddon.limb.LimbDriveNetwork;
 import com.yourname.radaraddon.limb.LimbGait;
 import com.yourname.radaraddon.limb.LimbHingeBlock;
 import com.yourname.radaraddon.limb.LimbLeg;
@@ -69,7 +72,14 @@ import org.valkyrienskies.mod.common.assembly.ShipAssemblyKt;
  *       every client tick (height, tilt, heading, distance). Env LIMB_SCENES=W runs only this.</li>
  *   <li>N (R3d): a hexapod (5 x 2 x 12) and an octopod (5 x 2 x 16), the inner legs a block out: stand, trot 1 m/s (the
  *       gait from where the feet stand: tripods / four and four), stop, crawl 0.5 m/s (one leg at a time / mirror pairs),
- *       stop, trot and turn right 15 deg/s, straight on, stop, lie down. LIMB_SCENES=N runs only these.</li>
+ *       stop, trot and turn right 15 deg/s, straight on, stop, lie down. LIMB_SCENES=N runs only these. R3e: an arched
+ *       quadruped; R3f: a plain three-link quadruped, and every N walker turns on the spot from standing (turn 24 deg/s for
+ *       16 s - a quadruped 360 within 15.5 s -, turn 0 stops it).</li>
+ *   <li>K (LIMB-5): the plain quadruped with a Create seat on its back, the player sat on it, driven with the vanilla key
+ *       mappings pressed as the keyboard presses them (the client's own LimbDriveClient, the radaraddon:limb_drive packets):
+ *       W stands it up, W walks where the driver looks, let go stops it, A turns it on the spot, W + D turns the walk, sprint
+ *       + W runs, space jumps, S held lies it down, W stands it again, shift gets off (it stops), keys from a player not on a
+ *       seat move nothing. LIMB_SCENES=K runs only this.</li>
  * </ul>
  * After every move each block of every part is located with Create's own transform (toGlobalVector) and compared with
  * an independent forward kinematics: rest point x of segment j -> W_j + R_j (x - P_j), P_j = the hinge cube's centre,
@@ -79,7 +89,7 @@ import org.valkyrienskies.mod.common.assembly.ShipAssemblyKt;
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class LimbGameTest {
 	private static final boolean ON = System.getProperty("limb.test") != null;
-	private static final String SCENES = System.getenv().getOrDefault("LIMB_SCENES", "ABCDEFWN");
+	private static final String SCENES = System.getenv().getOrDefault("LIMB_SCENES", "ABCDEFWNK");
 	private static final Block[] SEG = {Blocks.WHITE_CONCRETE, Blocks.ORANGE_CONCRETE, Blocks.LIME_CONCRETE, Blocks.LIGHT_BLUE_CONCRETE};
 	private static final double TOL = 0.02;
 	private static PrintWriter log;
@@ -721,6 +731,8 @@ public final class LimbGameTest {
 	// R3c (user 11-17 「做跳跃和车身前俯后仰和前仰后俯」): the pitch holds, the rocks, the jump, a pitched walk (LIMB_W_POSE=1: right
 	// after standing up); the camera from the side while they run
 	private static final boolean POSE_ONLY = "1".equals(System.getenv("LIMB_W_POSE"));
+	// LIMB_W_COURSE=1: right after standing up, the R2 course (11-18: bisecting the course rolling over)
+	private static final boolean COURSE_ONLY = "1".equals(System.getenv("LIMB_W_COURSE"));
 	private static double wPose, wJump, wJumpY, wPitchWalk;
 	private static volatile boolean wSide;
 
@@ -993,6 +1005,7 @@ public final class LimbGameTest {
 			}
 			case 2 -> {
 				if (!wait(t, 2.0)) return true;
+				if (stillAssembling(server, WBASE, t)) return true;
 				shot("W-01-lying");
 				server.execute(() -> {
 					int legs = 0;
@@ -1024,6 +1037,9 @@ public final class LimbGameTest {
 				}
 				if (POSE_ONLY) {
 					sub = 36;   // R3c: straight on to the body moves (the driver steps to 37)
+				}
+				if (COURSE_ONLY) {
+					sub = 16;   // straight on to the course (the driver steps to 17)
 				}
 			}
 			case 4 -> {
@@ -1163,12 +1179,20 @@ public final class LimbGameTest {
 				});
 				wCourse = t;
 				wShot = 0;
+				if ("1".equals(System.getenv("LIMB_W_COURSE_LEGS"))) {   // 11-18: per-leg rows over the course (it rolled off the stairs' side twice)
+					wLegFrom = t;
+					wLegTo = t + 150.0;
+				}
 			}
 			case 19 -> {
 				// walk the course: a look every second until the walker is past its end (or 150 s)
 				if (!wait(t, 1.0)) return true;
 				double[] r = wLastSample();
 				double u = r == null ? 0 : wCz - r[3] + 4.0;   // the front hips, about 4 ahead of the centre
+				if (r != null && r.length > 7) {   // 11-18: where it goes on the course, every second (it rolled off the stairs' side)
+					say(String.format(Locale.ROOT, "W course trace %.0f s: along %.1f, off centre %.2f, heading %.1f, pitch %.1f, roll %.1f, h %.2f",
+							t - wCourse, u, r[1] - wCx, r[5], r[6], r[7], r[2] - wGround));
+				}
 				if (wShot < W_SHOTS.length && u >= W_SHOTS[wShot]) {
 					shot(String.format(Locale.ROOT, "W-R2-%02d-course-%.0f", wShot, W_SHOTS[wShot]));
 					wShot++;
@@ -1590,15 +1614,19 @@ public final class LimbGameTest {
 	private static final List<double[]> NS = java.util.Collections.synchronizedList(new ArrayList<>());
 	private static int nGround, nWhich;
 	private static double nStand, nTrot, nStop1, nCrawl, nStop2, nTurnWalk, nTurn, nStraight, nStop3, nHeight = 5.0;
+	// R3f: the turn on the spot (asked, stopped) and what the command said
+	private static double nSpin, nStop4, nLie, nLieSecs;   // R3g: lying down asked at / its seconds
+	private static String nSpinMsg = "";
 	private static volatile String nLast = "";
 	private static volatile double nLegFrom = 1e9, nLegLast;
 	/**
 	 * {legs, body length, expected trot words, expected crawl words, arched}: a hexapod (tripods; one leg at a time), an
 	 * octopod (four and four; mirror pairs); R3e: an arched quadruped (2 / 3 / 5 legs, a wide-angle ankle: the user's
-	 * reference picture).
+	 * reference picture); R3f: a plain quadruped (hip / knee / ankle, foot at 7 - the offline walker's legs3), for the turn on
+	 * the spot.
 	 */
 	private static final Object[][] N_KIND = {{6, 12, "trot (3 + 3", "crawl (one leg at a time)", false}, {8, 16, "trot (4 + 4", "crawl (pairs across)", false},
-			{4, 8, "trot", "crawl", true}};
+			{4, 8, "trot", "crawl", true}, {4, 8, "trot", "crawl", false}};
 
 	/**
 	 * A 5 x 2 x len iron body lying on its belly, {@code n} legs (hip, knee, ankle 1x1, foot at 7) along each side, the front
@@ -1615,6 +1643,11 @@ public final class LimbGameTest {
 			BlockPos p = o.offset(x, y, z);
 			level.setBlock(p, Blocks.IRON_BLOCK.defaultBlockState(), 3);
 			set.add(p.getX(), p.getY(), p.getZ());
+		}
+		if (nSeatOn) {   // LIMB-5 scene K: a Create seat on the body's back, its middle
+			kSeatBuilt = o.offset(2, 2, len / 2);
+			level.setBlock(kSeatBuilt, com.simibubi.create.AllBlocks.SEATS.get(net.minecraft.world.item.DyeColor.RED).getDefaultState(), 3);
+			set.add(kSeatBuilt.getX(), kSeatBuilt.getY(), kSeatBuilt.getZ());
 		}
 		int pairs = n / 2;
 		for (int k = 0; k < pairs; k++) {
@@ -1677,7 +1710,10 @@ public final class LimbGameTest {
 		org.joml.Vector3d up = q.transform(new org.joml.Vector3d(0, 1, 0)), fw = q.transform(new org.joml.Vector3d(0, 0, -1));
 		double tilt = Math.toDegrees(Math.acos(Math.max(-1, Math.min(1, up.y))));
 		double heading = Math.toDegrees(Math.atan2(fw.x, -fw.z));
-		NS.add(new double[] {t, c.x(), c.y(), c.z(), tilt, heading});
+		org.joml.Vector3d rt = q.transform(new org.joml.Vector3d(1, 0, 0));
+		// 6 / 7: nose up and right side up (deg), for the lying-down trace
+		NS.add(new double[] {t, c.x(), c.y(), c.z(), tilt, heading, Math.toDegrees(Math.asin(Math.max(-1, Math.min(1, fw.y)))),
+				Math.toDegrees(Math.asin(Math.max(-1, Math.min(1, rt.y))))});
 		if (t >= nLegFrom && t <= nLegFrom + 8.0 && (int) (t * 4) != (int) (nLegLast * 4)) {
 			// diagnosis rows (4 a second): per leg load kN / slip m/s / foot y (shipyard) / ctl height
 			nLegLast = t;
@@ -1699,6 +1735,132 @@ public final class LimbGameTest {
 		}
 		nLast = String.format(Locale.ROOT, "t %.1f com %.2f %.2f %.2f (%.2f above ground) tilt %.1f heading %.1f", t, c.x(), c.y(), c.z(), c.y() - nGround,
 				tilt, heading);
+	}
+
+	// ---- SH-1 (user 11-18 「你没看出来有阴影bug吗」: leg parts go dark in patches while the walker turns) -------------------
+	// Each client tick, every part of the walker as Create's contraption shader lights it: the shader samples the part's
+	// light volume (a 3D texture over shipyard cells, GL_LINEAR, GL_MIRRORED_REPEAT) at (uModel * v - lightBox.min) /
+	// lightBox.size, both the uniforms FlwContraption holds (VS: uModel = ship render transform x part, lightBox = the
+	// world AABB of the shipyard volume box). Done here on the CPU at 8 points inside each of the part's blocks, from the
+	// real uniforms and the real texture data, against the same texture read where the point really is (its shipyard
+	// position). Sky light 0..15 (block light is 0 in this world).
+	private static Object shWorlds;
+	private static java.lang.reflect.Field shInfos, shBox, shMv;
+	private static double shVs = 99, shTrue = 99, shHead;
+	private static final double[] SH_BY_HEAD = new double[12];
+	private static int shPoints, shNotFlw;
+	private static String shWorst = "";
+
+	private static void shReset() {
+		shVs = 99;
+		shTrue = 99;
+		shPoints = 0;
+		shNotFlw = 0;
+		shWorst = "";
+		java.util.Arrays.fill(SH_BY_HEAD, 99);
+	}
+
+	private static void shProbe() {
+		Minecraft mc = Minecraft.getInstance();
+		ServerShip walker = nWalker;
+		if (mc.level == null || walker == null) {
+			return;
+		}
+		try {
+			if (shInfos == null) {
+				java.lang.reflect.Field w = com.simibubi.create.content.contraptions.render.ContraptionRenderDispatcher.class.getDeclaredField("WORLDS");
+				w.setAccessible(true);
+				shWorlds = w.get(null);
+				shInfos = com.simibubi.create.content.contraptions.render.ContraptionRenderingWorld.class.getDeclaredField("renderInfos");
+				shInfos.setAccessible(true);
+				shBox = com.simibubi.create.content.contraptions.render.FlwContraption.class.getDeclaredField("lightBox");
+				shBox.setAccessible(true);
+				shMv = com.simibubi.create.content.contraptions.render.FlwContraption.class.getDeclaredField("modelViewPartial");
+				shMv.setAccessible(true);
+			}
+			Object rw = ((com.jozufozu.flywheel.util.WorldAttached<?>) shWorlds).get(mc.level);
+			Map<?, ?> infos = (Map<?, ?>) shInfos.get(rw);
+			for (Entity e : mc.level.entitiesForRendering()) {
+				if (!(e instanceof CranePartEntity part) || part.getContraption() == null) {
+					continue;
+				}
+				org.valkyrienskies.core.api.ships.Ship ship = org.valkyrienskies.mod.common.VSGameUtilsKt.getShipManaging(e);
+				if (!(ship instanceof org.valkyrienskies.core.api.ships.ClientShip cs) || ship.getId() != walker.getId()) {
+					continue;
+				}
+				Object info = infos.get(e.getId());
+				if (!(info instanceof com.simibubi.create.content.contraptions.render.FlwContraption fc)) {
+					shNotFlw++;
+					continue;
+				}
+				net.minecraft.world.phys.AABB lb = (net.minecraft.world.phys.AABB) shBox.get(fc);
+				org.joml.Matrix4f mv = (org.joml.Matrix4f) shMv.get(fc);
+				if (lb == null || mv == null || fc.getLighter() == null) {
+					continue;
+				}
+				com.jozufozu.flywheel.light.GPULightVolume vol = fc.getLighter().lightVolume;
+				int[] mn = {vol.getMinX(), vol.getMinY(), vol.getMinZ()}, sz = {vol.sizeX(), vol.sizeY(), vol.sizeZ()};
+				org.joml.Vector3d fw = cs.getRenderTransform().getShipToWorldRotation().transform(new org.joml.Vector3d(0, 0, -1));
+				double head = Math.toDegrees(Math.atan2(fw.x, -fw.z));
+				int bucket = Math.floorMod((int) Math.floor(head / 30.0), 12);
+				for (BlockPos p : part.getContraption().getBlocks().keySet()) {
+					for (int c = 0; c < 8; c++) {
+						double lx = p.getX() + ((c & 1) == 0 ? 0.1 : 0.9), ly = p.getY() + ((c & 2) == 0 ? 0.1 : 0.9),
+								lz = p.getZ() + ((c & 4) == 0 ? 0.1 : 0.9);
+						org.joml.Vector4f w = mv.transform(new org.joml.Vector4f((float) lx, (float) ly, (float) lz, 1f));
+						double vs = shSky(vol, mn, sz, new double[] {(w.x - lb.minX) / (lb.maxX - lb.minX), (w.y - lb.minY) / (lb.maxY - lb.minY),
+								(w.z - lb.minZ) / (lb.maxZ - lb.minZ)});
+						Vec3 sp = part.toGlobalVector(new Vec3(lx, ly, lz), 1f);
+						double tr = shSky(vol, mn, sz, new double[] {(sp.x - mn[0]) / sz[0], (sp.y - mn[1]) / sz[1], (sp.z - mn[2]) / sz[2]});
+						shPoints++;
+						shTrue = Math.min(shTrue, tr);
+						SH_BY_HEAD[bucket] = Math.min(SH_BY_HEAD[bucket], vs);
+						if (vs < shVs) {
+							shVs = vs;
+							shHead = head;
+							shWorst = String.format(Locale.ROOT, "part %d block %s at heading %.0f: shader sample %.1f, where it is %.1f (volume %d %d %d + %dx%dx%d)",
+									e.getId(), p.toShortString(), head, vs, tr, mn[0], mn[1], mn[2], sz[0], sz[1], sz[2]);
+						}
+					}
+				}
+			}
+		} catch (ReflectiveOperationException x) {
+			throw new IllegalStateException(x);
+		}
+	}
+
+	/** The sky light the shader reads at texture coordinates {@code bc} (0..1 across the volume box): trilinear, mirrored. */
+	private static double shSky(com.jozufozu.flywheel.light.GPULightVolume vol, int[] mn, int[] sz, double[] bc) {
+		int[] i0 = new int[3];
+		double[] f = new double[3];
+		for (int k = 0; k < 3; k++) {
+			double u = bc[k] * sz[k] - 0.5;
+			i0[k] = (int) Math.floor(u);
+			f[k] = u - i0[k];
+		}
+		double sum = 0;
+		for (int c = 0; c < 8; c++) {
+			double wgt = 1;
+			int[] ix = new int[3];
+			for (int k = 0; k < 3; k++) {
+				int hi = (c >> k) & 1;
+				wgt *= hi == 0 ? 1 - f[k] : f[k];
+				int m = Math.floorMod(i0[k] + hi, 2 * sz[k]);
+				ix[k] = m >= sz[k] ? 2 * sz[k] - 1 - m : m;
+			}
+			short packed = vol.getPackedLight(mn[0] + ix[0], mn[1] + ix[1], mn[2] + ix[2]);
+			sum += wgt * ((packed >> 12) & 0xF);
+		}
+		return sum;
+	}
+
+	private static String shSummary(String what) {
+		StringBuilder b = new StringBuilder();
+		for (int i = 0; i < 12; i++) {
+			b.append(String.format(Locale.ROOT, " %d:%s", i * 30, SH_BY_HEAD[i] > 50 ? "-" : String.format(Locale.ROOT, "%.1f", SH_BY_HEAD[i])));
+		}
+		return String.format(Locale.ROOT, "%s light (SH-1): %d points, darkest shader sample %.1f (where they are: darkest %.1f), "
+				+ "not instanced %d; darkest by heading:%s; worst %s", what, shPoints, shVs, shTrue, shNotFlw, b, shWorst);
 	}
 
 	/** Samples from t0 to t1: {first, last, {max tilt, min height, max height, max |heading - first's|}}. */
@@ -1757,6 +1919,29 @@ public final class LimbGameTest {
 				"N %s: goes straight (%.2f m east, heading within %.1f)", what, east, sp == null ? -1 : sp[2][3]));
 	}
 
+	/**
+	 * R3f: {degrees turned (headings unwrapped, + right), seconds from t0 until 360 were turned (-1 none), max tilt, the
+	 * furthest the centre of mass got from where it was at t0 (horizontal), lowest and highest above ground} over [t0, t1].
+	 */
+	private static double[] nTurnStats(double t0, double t1) {
+		double turned = 0, t360 = -1, maxTilt = 0, moved = 0, minH = 1e9, maxH = -1e9;
+		double[] first = null, prev = null;
+		synchronized (NS) {
+			for (double[] r : NS) {
+				if (r[0] < t0 || r[0] > t1) continue;
+				if (first == null) first = r;
+				if (prev != null) turned += wrap(r[5] - prev[5]);
+				if (t360 < 0 && Math.abs(turned) >= 360.0) t360 = r[0] - t0;
+				maxTilt = Math.max(maxTilt, r[4]);
+				moved = Math.max(moved, Math.hypot(r[1] - first[1], r[3] - first[3]));
+				minH = Math.min(minH, r[2] - nGround);
+				maxH = Math.max(maxH, r[2] - nGround);
+				prev = r;
+			}
+		}
+		return new double[] {turned, t360, maxTilt, moved, minH, maxH};
+	}
+
 	private static void nStopCheck(ServerLevel level, String what, double tStop) {
 		double[][] sp = nSpan(tStop + 4.0, tStop + 5.0);
 		double moved = sp == null ? 99 : Math.hypot(sp[1][1] - sp[0][1], sp[1][3] - sp[0][3]);
@@ -1796,15 +1981,17 @@ public final class LimbGameTest {
 		if (s >= 2) {
 			server.execute(() -> nSample(t));
 			nCamera();
+			shProbe();
 		}
 		switch (s) {
 			case 0 -> {
 				int x0 = which < 2 ? 160 + 60 * which : 190;   // R3e: the arched quadruped between them (x 280 is past the generated world)
+				int z0 = which == 3 ? 40 : 0;                  // R3f: the plain quadruped beside the arched one
 				server.execute(() -> {
-					nGround = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, x0, 0);
-					nBuild(level, new BlockPos(x0, nGround, 0), n, len, (Boolean) N_KIND[which][4]);
+					nGround = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, x0, z0);
+					nBuild(level, new BlockPos(x0, nGround, z0), n, len, (Boolean) N_KIND[which][4]);
 				});
-				camera(x0 - 14, nGround + 8.5, -8, x0 + 2, nGround + 1.5, len / 2.0);
+				camera(x0 - 14, nGround + 8.5, z0 - 8, x0 + 2, nGround + 1.5, z0 + len / 2.0);
 			}
 			case 1 -> {
 				if (!wait(t, 3.0)) return true;
@@ -1815,7 +2002,9 @@ public final class LimbGameTest {
 			}
 			case 2 -> {
 				if (!wait(t, 2.0)) return true;
+				if (stillAssembling(server, NBASE, t)) return true;
 				shot(tag + "-01-lying");
+				shReset();
 				server.execute(() -> {
 					int legs = 0;
 					for (BlockPos p : NBASE) {
@@ -1946,11 +2135,477 @@ public final class LimbGameTest {
 				shot(tag + "-06-stopped");
 			}
 			case 18 -> {
+				// R3f (user 11-17 「原地转向 大概要是15秒左右就能转360°」): from standing, turn on the spot 24 deg/s right
+				if (!wait(t, 0.5)) return true;
+				say(shSummary(tag + " before the spin"));
+				shReset();
+				server.execute(() -> {
+					nSpinMsg = LimbWalk.turn(level, NBASE[0], 24.0);
+					say(tag + " spin: " + nSpinMsg);
+					check(nSpinMsg.contains("turning on the spot 24.0 deg/s right"), tag + " standing, turn asks a turn on the spot: " + nSpinMsg);
+				});
+				nSpin = t;
+				nLegFrom = t;
+			}
+			case 19 -> {
+				if (!wait(t, 8.0)) return true;
+				shot(tag + "-07-spin");
+			}
+			case 20 -> {
+				if (!wait(t, 9.0)) return true;
+				say(shSummary(tag + " spin"));
+				// SH-1: every point of every part as the shader lights it, the whole turn round: no dark patches
+				check(shPoints > 0 && shVs >= 13.0, String.format(Locale.ROOT, "%s parts lit all the way round the spin (darkest shader light sample %.1f, at "
+						+ "least 13; %d points)", tag, shVs, shPoints));
+				server.execute(() -> {
+					double[] st = nTurnStats(nSpin + 1.0, nSpin + 17.0);
+					java.util.regex.Matcher mm = java.util.regex.Pattern.compile("up to ([0-9.]+) deg/s").matcher(nSpinMsg);
+					double most = mm.find() ? Double.parseDouble(mm.group(1)) : 0.0, rate = Math.min(24.0, most);
+					double t360 = nTurnStats(nSpin, nSpin + 17.0)[1];
+					say(String.format(Locale.ROOT, "%s spin 16 s at 24 deg/s asked (up to %.1f): turned %.1f deg, 360 after %.1f s, max tilt %.1f, "
+							+ "centre of mass moved %.2f, height %.2f..%.2f", tag, most, st[0], t360, st[2], st[3], st[4], st[5]));
+					// a quadruped turns a full circle within 15.5 s of the ask (the user's 15 s); longer walkers at least 0.6 of what
+					// their legs allow (LimbWalkPlan#spinMax: the hexapod's end legs ~19, the octopod's ~16 deg/s offline)
+					if (n == 4) {
+						check(t360 > 0.0 && t360 <= 15.5, String.format(Locale.ROOT, "%s turns 360 deg on the spot within 15.5 s (%.1f s)", tag, t360));
+					} else {
+						check(st[0] >= 0.6 * rate * 16.0, String.format(Locale.ROOT, "%s turns on the spot at least 0.6 of %.1f deg/s (%.1f deg in 16 s)", tag,
+								rate, st[0]));
+					}
+					check(st[2] < 6.0 && st[3] < 1.0 && st[4] > 3.5, String.format(Locale.ROOT, "%s turns on the spot up and level, in its place (tilt %.1f, "
+							+ "moved %.2f)", tag, st[2], st[3]));
+					nLoads(level, tag + " spinning", false);
+					say(tag + " spin stop: " + LimbWalk.turn(level, NBASE[0], 0.0));
+				});
+				nStop4 = t;
+			}
+			case 21 -> {
+				if (!wait(t, 5.0)) return true;
+				server.execute(() -> nStopCheck(level, tag + " spin stopped", nStop4));
+				clientMatches(server, NBASE[0], tag + " spun and stopped (client = server)");
+				shot(tag + "-08-spun");
+			}
+			case 22 -> {
+				// R3g (LIMB-4 scene X: a quadruped shot down to three legs rolled onto its back): standing, every leg lies the body
+				// down the way LimbWalk#legLost does - from its height now to its fold over the same time, then the feet off (this
+				// branch cannot shoot a leg off: LimbDamage is LIMB-4's; the leg lost itself is scene X)
+				if (!wait(t, 0.5)) return true;
+				server.execute(() -> {
+					long now = level.getGameTime();
+					double[] from = new double[NBASE.length], to = new double[NBASE.length];
+					double ticks = 1.0;
+					for (int i = 0; i < NBASE.length; i++) {
+						LimbBaseBlockEntity b = be(level, NBASE[i]);
+						from[i] = b.heightNow();
+						to[i] = com.yourname.radaraddon.limb.LimbAdapt.hMin(b.leg());
+						ticks = Math.max(ticks, LimbPose.lieTicks(from[i], to[i]));
+					}
+					int ok = 0;
+					for (int i = 0; i < NBASE.length; i++) {
+						ok += be(level, NBASE[i]).lieDown(now, from[i], to[i], ticks) ? 1 : 0;
+					}
+					nLieSecs = ticks / 20.0;
+					say(String.format(Locale.ROOT, "%s lie: %d/%d legs lying down in %.1f s", tag, ok, NBASE.length, nLieSecs));
+					check(ok == NBASE.length, tag + " every standing leg takes the lying down (LimbBaseBlockEntity#lieDown)");
+				});
+				nLie = t;
+			}
+			case 23 -> {
+				if (!wait(t, Math.max(1.0, nLieSecs) + 4.0)) return true;
+				server.execute(() -> {
+					double[][] sp = nSpan(nLie, nLie + nLieSecs + 4.5);
+					if (sp == null) {
+						check(false, tag + " lies down: no samples");
+						return;
+					}
+					double tilt = sp[1][4], h = sp[1][2] - nGround;
+					int down = 0, lying = 0;
+					for (BlockPos p : NBASE) {
+						LimbBaseBlockEntity b = be(level, p);
+						down += !b.feet() && b.gait() == LimbGait.OFF ? 1 : 0;
+						lying += b.lyingDown() ? 1 : 0;
+					}
+					say(String.format(Locale.ROOT, "%s lay down: max tilt %.1f, now tilt %.1f, centre of mass %.2f above ground, %d feet off, %d still lowering",
+							tag, sp[2][0], tilt, h, down, lying));
+					// the way down, every 0.1 s: seconds since asked / height / nose up / right side up
+					StringBuilder tr = new StringBuilder(tag + " lying trace (s / h / nose up / right up):");
+					double next = nLie;
+					synchronized (NS) {
+						for (double[] r : NS) {
+							if (r[0] < next || r[0] > nLie + nLieSecs + 4.5) continue;
+							tr.append(String.format(Locale.ROOT, " %.1f/%.2f/%.1f/%.1f", r[0] - nLie, r[2] - nGround, r.length > 7 ? r[6] : 0, r.length > 7 ? r[7] : 0));
+							next = r[0] + 0.1;
+						}
+					}
+					say(tr.toString());
+					check(sp[2][0] < 10.0 && tilt < 4.0 && h < 2.5 && down == NBASE.length && lying == 0, String.format(Locale.ROOT,
+							"%s lies down level on its belly, every foot off (max tilt %.1f, tilt %.1f, %.2f up, %d/%d off)", tag, sp[2][0], tilt, h, down,
+							NBASE.length));
+				});
+				clientMatches(server, NBASE[0], tag + " lying down (client = server)");
+				shot(tag + "-09-lying");
+			}
+			case 24 -> {
 				if (!wait(t, 0.5)) return true;
 				server.execute(() -> say(tag + " relax: " + LimbWalk.relax(level, NBASE[0])));
 			}
 			default -> {
 				if (!wait(t, 4.0)) return true;
+				nWalker = null;
+				return false;
+			}
+		}
+		return true;
+	}
+
+
+	// ---- LIMB-5 (user 11-18 「那现在能否让驾驶员去操作了」): driving the walker from a Create seat with the keys ----------------
+	// Scene K (the card's new scene - the letter D is the 5x5 limb's here): the plain quadruped (N4: hip / knee / ankle, foot at
+	// 7) built with a Create seat on its back, the player sat on it (SeatBlock#sitDown), then the vanilla key mappings pressed
+	// as the keyboard presses them (KeyMapping#set): the client's own LimbDriveClient reads the movement input and sends it on
+	// radaraddon:limb_drive; the walker's pose sampled every client tick (nSample).
+	private static boolean nSeatOn;
+	private static BlockPos kSeatBuilt, kSeat;
+	private static double kMark, kHead, kH;
+	private static double[] kAt;
+	private static Vec3 kLook;
+	private static int kSeq = 1_000_000;
+	private static final String[] K_KEYS = {"w", "a", "s", "d", "space", "left.control", "left.shift"};
+
+	/** Presses / lets go of the key bound by default to {@code name} ("w", "space", "left.control"...), as the keyboard does. */
+	private static void key(String name, boolean down) {
+		net.minecraft.client.KeyMapping.set(com.mojang.blaze3d.platform.InputConstants.getKey("key.keyboard." + name), down);
+	}
+
+	private static boolean kFindSeat(ServerLevel level) {
+		ServerShip s = nWalker;
+		org.joml.primitives.AABBic box = s == null ? null : s.getShipAABB();
+		if (box == null || kSeatBuilt == null) {
+			return false;
+		}
+		for (int x = box.minX(); x <= box.maxX(); x++) for (int y = box.minY(); y <= box.maxY(); y++) for (int z = box.minZ(); z <= box.maxZ(); z++) {
+			BlockPos p = new BlockPos(x, y, z);
+			if (level.getBlockState(p).getBlock() instanceof com.simibubi.create.content.contraptions.actors.seat.SeatBlock
+					&& shipToWorld(s, Vec3.atCenterOf(p)).distanceTo(Vec3.atCenterOf(kSeatBuilt)) < 0.6) {
+				kSeat = p;
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** The walker's state as the driver code sees it (LimbDrive#walkerState: LimbDriveLogic LYING / STANDING / ...), -1: no legs. */
+	private static int kState(IntegratedServer server) {
+		return server.submit(() -> {
+			List<LimbBaseBlockEntity> legs = LimbWalk.legs(server.overworld(), NBASE[0]);
+			return legs.isEmpty() ? -1 : LimbDrive.walkerState(legs);
+		}).join();
+	}
+
+	private static double[] kLast() {
+		synchronized (NS) {
+			return NS.isEmpty() ? null : NS.get(NS.size() - 1);
+		}
+	}
+
+	/** Horizontal speed over the last {@code secs} of samples (m/s). */
+	private static double kSpeed(double t, double secs) {
+		double[][] sp = nSpan(t - secs, t);
+		return sp == null || sp[1][0] - sp[0][0] < 0.5 * secs ? Double.NaN : Math.hypot(sp[1][1] - sp[0][1], sp[1][3] - sp[0][3]) / (sp[1][0] - sp[0][0]);
+	}
+
+	/** The first time from {@code t0} the speed over half a second went under {@code v}, seconds after t0 (-1: never). */
+	private static double kUnder(double t0, double t1, double v) {
+		for (double u = t0 + 0.5; u <= t1; u += 0.05) {
+			if (kSpeed(u, 0.5) < v) return u - t0;
+		}
+		return -1;
+	}
+
+	/** Where the camera looks (world, horizontal unit). */
+	private static Vec3 kCamLook() {
+		org.joml.Vector3f l = Minecraft.getInstance().gameRenderer.getMainCamera().getLookVector();
+		Vec3 h = new Vec3(l.x(), 0.0, l.z());
+		return h.lengthSqr() > 1e-6 ? h.normalize() : new Vec3(0, 0, -1);
+	}
+
+	private static String kDriver(IntegratedServer server) {
+		return server.submit(() -> {
+			com.yourname.radaraddon.limb.LimbDriver d = nWalker == null ? null : LimbDrive.driverOf(nWalker.getId());
+			return d == null ? "no driver" : String.format(Locale.ROOT, "driver keys %d look %s seat %s", d.keys, d.look, d.seat.toShortString());
+		}).join();
+	}
+
+	private static boolean driveScene(IntegratedServer server, double t, int s) {
+		ServerLevel level = server.overworld();
+		Minecraft mc = Minecraft.getInstance();
+		if (s >= 2) {
+			server.execute(() -> nSample(t));
+		}
+		switch (s) {
+			case 0 -> {
+				int x0 = 130, z0 = 120;
+				server.execute(() -> {
+					nGround = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, x0, z0);
+					nSeatOn = true;
+					nBuild(level, new BlockPos(x0, nGround, z0), 4, 8, false);
+					nSeatOn = false;
+				});
+				camera(x0 - 14, nGround + 8.5, z0 - 8, x0 + 2, nGround + 1.5, z0 + 4.0);
+			}
+			case 1 -> {
+				if (!wait(t, 3.0)) return true;
+				server.execute(() -> {
+					check(nFindBases(level) && kFindSeat(level), "K the 4 leg bases and the seat found on the ship (seat " + kSeat + ")");
+					for (int i = 0; i < 4; i++) if (NBASE[i] != null) toggle(server, NLEG[i]);
+				});
+			}
+			case 2 -> {
+				if (!wait(t, 2.0)) return true;
+				if (stillAssembling(server, NBASE, t)) return true;
+				server.execute(() -> {
+					int legs = 0;
+					for (BlockPos p : NBASE) {
+						LimbBaseBlockEntity b = be(level, p);
+						if (b != null && b.assembled() && b.leg() != null) legs++;
+					}
+					check(legs == 4, "K 4 legs assembled on the ship (" + legs + ")");
+					LimbBaseBlockEntity b0 = be(level, NBASE[0]);
+					nHeight = b0 != null && b0.leg() != null ? b0.leg().standHeight() : 5.0;
+				});
+				eye = null;   // from here the player sits: no camera moves (place() would teleport them off the seat)
+			}
+			case 3 -> {
+				if (!wait(t, 0.5)) return true;
+				server.execute(() -> com.simibubi.create.content.contraptions.actors.seat.SeatBlock.sitDown(level, kSeat, player(server)));
+			}
+			case 4 -> {
+				if (!wait(t, 1.5)) return true;
+				boolean client = mc.player != null && mc.player.getVehicle() instanceof com.simibubi.create.content.contraptions.actors.seat.SeatEntity;
+				boolean srv = server.submit(() -> player(server).getVehicle() instanceof com.simibubi.create.content.contraptions.actors.seat.SeatEntity).join();
+				check(client && srv, "K sat on the walker's seat (client " + client + ", server " + srv + ")");
+				mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+				if (mc.player != null) {
+					mc.player.setYRot(180.0F);   // north: along the front legs (the ship as built: its frame the world's)
+					mc.player.setXRot(25.0F);
+				}
+				say("K lying: " + nLast);
+				key("w", true);   // lying: W stands it up
+				kMark = t;
+			}
+			case 5 -> {
+				if (!wait(t, 0.5)) return true;
+				key("w", false);
+				say("K after the W tap: " + kDriver(server) + ", state " + kState(server));
+			}
+			case 6 -> {
+				if (!wait(t, 8.0)) return true;
+				double[][] sp = nSpan(t - 1.5, t);
+				int st = kState(server);
+				check(st == LimbDriveLogic.STANDING && sp != null && Math.abs(sp[1][2] - nGround - nHeight) < 0.6 && sp[2][0] < 5.0, String.format(Locale.ROOT,
+						"K lying, W stood it up: state %d (standing %d), centre of mass %.2f above ground (%.2f), tilt %.1f", st, LimbDriveLogic.STANDING,
+						sp == null ? -1 : sp[1][2] - nGround, nHeight, sp == null ? -1 : sp[2][0]));
+				shot("K-01-standing");
+				kLook = kCamLook();
+				kAt = kLast();
+				key("w", true);   // W held 10 s: walks where the driver looks
+				kMark = t;
+			}
+			case 7 -> {
+				if (!wait(t, 10.0)) return true;
+				double[] now = kLast();
+				double dx = now[1] - kAt[1], dz = now[3] - kAt[3], along = dx * kLook.x + dz * kLook.z, across = Math.abs(dx * kLook.z - dz * kLook.x);
+				double[][] sp = nSpan(kMark, t);
+				say("K walking: " + kDriver(server) + "; " + nLast);
+				shot("K-02-walking");
+				check(along > 8.0 && sp != null && sp[2][0] < 10.0, String.format(Locale.ROOT, "K W held 10 s: %.1f m along where the driver looks (> 8; look %.2f %.2f), "
+						+ "%.1f m across, tilt at most %.1f (< 10)", along, kLook.x, kLook.z, across, sp == null ? -1 : sp[2][0]));
+				key("w", false);
+				kMark = t;
+			}
+			case 8 -> {
+				if (!wait(t, 3.0)) return true;
+				double v = kSpeed(t, 0.5), under = kUnder(kMark, t, 0.2);
+				int st = kState(server);
+				check(v < 0.2 && st == LimbDriveLogic.STANDING, String.format(Locale.ROOT, "K W let go: within 3 s stopped (%.2f m/s over the last 0.5 s; under 0.2 "
+						+ "%.2f s after) and standing (state %d)", v, under, st));
+				kHead = kLast()[5];
+				kAt = kLast();
+				key("a", true);   // A held, standing: turns left on the spot
+				kMark = t;
+			}
+			case 9 -> {
+				if (!wait(t, 4.0)) return true;
+				double[] now = kLast();
+				double turned = -wrap(now[5] - kHead), moved = Math.hypot(now[1] - kAt[1], now[3] - kAt[3]);
+				shot("K-03-spin");
+				check(turned > 60.0, String.format(Locale.ROOT, "K A held standing: turned left %.0f deg in 4 s (> 60), on the spot (moved %.2f)", turned, moved));
+				key("a", false);
+				kMark = t;
+			}
+			case 10 -> {
+				if (!wait(t, 4.0)) return true;
+				double[][] sp = nSpan(t - 1.0, t);
+				double rate = sp == null ? 99 : Math.abs(wrap(sp[1][5] - sp[0][5]));
+				int st = kState(server);
+				check(rate < 2.0 && st == LimbDriveLogic.STANDING, String.format(Locale.ROOT, "K A let go: stopped turning (%.1f deg over the last second), standing (state %d)",
+						rate, st));
+				kLook = kCamLook();
+				kAt = kLast();
+				key("w", true);   // W + D: walking, then turning right
+				kMark = t;
+			}
+			case 11 -> {
+				if (!wait(t, 3.0)) return true;
+				double[] now = kLast();
+				double dx = now[1] - kAt[1], dz = now[3] - kAt[3], d = Math.hypot(dx, dz);
+				say(String.format(Locale.ROOT, "K walking after the turn: %.1f m, along the look %.2f of it (look %.2f %.2f); %s", d,
+						d > 1e-6 ? (dx * kLook.x + dz * kLook.z) / d : 0, kLook.x, kLook.z, kDriver(server)));
+				// (3 s from the press: the walk waits for the legs at their stand, then ramps up - 11-18 run 1.2 m)
+				check(d > 0.8 && (dx * kLook.x + dz * kLook.z) > 0.8 * d, String.format(Locale.ROOT,
+						"K turned 60+ deg, W walks where the driver looks now (the look in the ship's frame, TK-004): %.1f m, %.0f%% along it", d,
+						d > 1e-6 ? 100 * (dx * kLook.x + dz * kLook.z) / d : 0));
+				kHead = now[5];
+				key("d", true);
+				kMark = t;
+			}
+			case 12 -> {
+				if (!wait(t, 8.0)) return true;   // 15 deg/s asked; a 1.5 m/s walk turns at what its outer strides allow (11-18 run: 28 deg in 4 s)
+				double turned = wrap(kLast()[5] - kHead);
+				double[][] sp = nSpan(kMark, t);
+				check(turned > 30.0 && sp != null && sp[2][0] < 10.0, String.format(Locale.ROOT, "K W + D: turned right %.0f deg on the walk in 8 s (> 30), tilt at most %.1f",
+						turned, sp == null ? -1 : sp[2][0]));
+				key("d", false);
+				key("w", false);
+				kMark = t;
+			}
+			case 13 -> {
+				if (!wait(t, 4.0)) return true;
+				int st = kState(server);
+				check(st == LimbDriveLogic.STANDING, "K let go again: standing (state " + st + ")");
+				key("left.control", true);   // sprint + W: the fast gear
+				key("w", true);
+				kMark = t;
+			}
+			case 14 -> {
+				if (!wait(t, 9.0)) return true;
+				double v = kSpeed(t, 2.0);
+				double[][] sp = nSpan(kMark, t);
+				shot("K-04-run");
+				say("K running: " + kDriver(server) + "; " + nLast);
+				check(v >= 3.0 && sp != null && sp[2][0] < 15.0, String.format(Locale.ROOT, "K sprint + W: steady %.2f m/s over the last 2 s (>= 3), tilt at most %.1f",
+						v, sp == null ? -1 : sp[2][0]));
+				key("w", false);
+				key("left.control", false);
+				kMark = t;
+			}
+			case 15 -> {
+				if (!wait(t, 7.0)) return true;   // 5 m/s: the throttle down in 3.3 s, a second at none, then it stands
+				int st = kState(server);
+				check(st == LimbDriveLogic.STANDING && kSpeed(t, 0.5) < 0.2, String.format(Locale.ROOT, "K let go from the run: stopped (under 0.2 m/s %.2f s after) and "
+						+ "standing (state %d)", kUnder(kMark, t, 0.2), st));
+				kH = kLast()[2];
+				key("space", true);   // space: a jump
+				kMark = t;
+			}
+			case 16 -> {
+				if (!wait(t, 0.3)) return true;
+				key("space", false);
+			}
+			case 17 -> {
+				if (!wait(t, 3.5)) return true;
+				double[][] sp = nSpan(kMark, t);
+				double rise = sp == null ? -1 : sp[2][2] + nGround - kH;
+				check(rise > 1.0 && sp[2][0] < 15.0, String.format(Locale.ROOT, "K space: jumped, rose %.2f (> 1), tilt at most %.1f", rise, sp == null ? -1 : sp[2][0]));
+				key("s", true);   // S held 1.5 s: lies down
+				kMark = t;
+			}
+			case 18 -> {
+				if (!wait(t, 1.5)) return true;
+				key("s", false);
+			}
+			case 19 -> {
+				if (!wait(t, 6.0)) return true;
+				double[][] sp = nSpan(t - 1.0, t);
+				int st = kState(server);
+				shot("K-05-lying");
+				check(st == LimbDriveLogic.LYING && sp != null && sp[1][2] - nGround < 2.5, String.format(Locale.ROOT, "K S held 1.5 s: lay down (state %d, centre of mass "
+						+ "%.2f above ground), tilt %.1f", st, sp == null ? -1 : sp[1][2] - nGround, sp == null ? -1 : sp[1][4]));
+				key("w", true);   // lying: W stands it again
+			}
+			case 20 -> {
+				if (!wait(t, 0.5)) return true;
+				key("w", false);
+			}
+			case 21 -> {
+				if (!wait(t, 8.0)) return true;
+				double[][] sp = nSpan(t - 1.5, t);
+				int st = kState(server);
+				check(st == LimbDriveLogic.STANDING && sp != null && Math.abs(sp[1][2] - nGround - nHeight) < 0.6, String.format(Locale.ROOT,
+						"K lying, W again: stood up (state %d, %.2f above ground)", st, sp == null ? -1 : sp[1][2] - nGround));
+				key("w", true);   // walking, then off the seat with shift
+			}
+			case 22 -> {
+				if (!wait(t, 4.0)) return true;
+				key("left.shift", true);
+				kMark = t;
+			}
+			case 23 -> {
+				if (!wait(t, 0.3)) return true;
+				key("left.shift", false);
+				key("w", false);
+				boolean off = mc.player != null && !(mc.player.getVehicle() instanceof com.simibubi.create.content.contraptions.actors.seat.SeatEntity);
+				check(off, "K shift: off the seat");
+			}
+			case 24 -> {
+				if (!wait(t, 1.7)) return true;   // 2 s after shift
+				double v = kSpeed(t, 0.5);
+				shot("K-06-off-seat");
+				check(v < 0.2, String.format(Locale.ROOT, "K off the seat: the walker stopped within 2 s (%.2f m/s over the last 0.5 s; under 0.2 %.2f s after)", v,
+						kUnder(kMark, t, 0.2)));
+				kAt = kLast();
+				kMark = t;
+			}
+			case 25 -> {
+				// keys from a player not on a seat (W, sequence going up, every tick): ignored
+				LimbDriveNetwork.send(LimbDriveLogic.W, kSeq++);
+				if (!wait(t, 2.5)) return true;
+				double[] now = kLast();
+				double moved = Math.hypot(now[1] - kAt[1], now[3] - kAt[3]);
+				int st = kState(server);
+				check(moved < 0.3 && st == LimbDriveLogic.STANDING, String.format(Locale.ROOT, "K W packets from a player not on a seat: the walker stays (moved %.2f, "
+						+ "state %d, %s)", moved, st, kDriver(server)));
+			}
+			case 26 -> {
+				if (!wait(t, 0.5)) return true;
+				server.execute(() -> com.simibubi.create.content.contraptions.actors.seat.SeatBlock.sitDown(level, kSeat, player(server)));
+			}
+			case 27 -> {
+				if (!wait(t, 1.0)) return true;
+				key("w", true);   // driving again
+			}
+			case 28 -> {
+				if (!wait(t, 5.0)) return true;
+				double v = kSpeed(t, 1.0);
+				// review 11-18: as after a server restart (or the chunks unloaded and back) mid-walk - no driver, the walk as saved:
+				// the player off the seat, the drivers' table empty
+				server.execute(() -> {
+					player(server).stopRiding();
+					LimbDrive.clear();
+				});
+				key("w", false);
+				say(String.format(Locale.ROOT, "K driving again: %.2f m/s, then no driver (as after a restart)", v));
+				kMark = t;
+			}
+			case 29 -> {
+				if (!wait(t, 3.5)) return true;
+				double v = kSpeed(t, 0.5);
+				int st = kState(server);
+				check(v < 0.2 && st == LimbDriveLogic.STANDING, String.format(Locale.ROOT, "K a driver's walk with no driver (as after a restart) stops "
+						+ "itself: %.2f m/s, state %d (under 0.2 %.2f s after)", v, st, kUnder(kMark, t, 0.2)));
+			}
+			default -> {
+				for (String k : K_KEYS) key(k, false);
 				nWalker = null;
 				return false;
 			}
@@ -1976,6 +2631,36 @@ public final class LimbGameTest {
 		}
 		nextAt = -1;
 		return true;
+	}
+
+	private static double asmSince = -1;
+
+	/**
+	 * After a walker's toggles (11-18 run: a fresh ship's block entities started ticking about 4.7 s after it was made, so
+	 * the clicks took 2.0 s instead of one tick and a fixed 2 s wait raced them): true - look again in 0.25 s - while fewer
+	 * than all of {@code bases} are assembled and less than 8 s have gone since the first look.
+	 */
+	private static boolean stillAssembling(IntegratedServer server, BlockPos[] bases, double t) {
+		int n = server.submit(() -> {
+			int k = 0;
+			for (BlockPos p : bases) {
+				LimbBaseBlockEntity b = p == null ? null : be(server.overworld(), p);
+				k += b != null && b.assembled() && b.leg() != null ? 1 : 0;
+			}
+			return k;
+		}).join();
+		if (asmSince < 0) {
+			asmSince = t;
+		}
+		if (n < bases.length && t - asmSince < 8.0) {
+			nextAt = t + 0.25;
+			return true;
+		}
+		if (t - asmSince > 0.01) {
+			say(String.format(Locale.ROOT, "legs assembled %.2f s after the first look (%d/%d)", t - asmSince, n, bases.length));
+		}
+		asmSince = -1;
+		return false;
 	}
 
 	private static final int[] A = new int[4];
@@ -2347,11 +3032,21 @@ public final class LimbGameTest {
 						sub++;
 					}
 				}
-				case 13, 14, 15 -> {
-					// R3d: the hexapod, then the octopod; R3e: the arched quadruped (LIMB_N=6 / 8 / 4: only that one)
+				case 13, 14, 15, 16 -> {
+					// R3d: the hexapod, then the octopod; R3e: the arched quadruped; R3f: the plain quadruped (LIMB_N=6 / 8 / 4: only
+					// that one - 4: both quadrupeds)
 					nWhich = step - 13;
 					String only = System.getenv().getOrDefault("LIMB_N", "");
 					if (!SCENES.contains("N") || !only.isEmpty() && !only.equals(String.valueOf(N_KIND[nWhich][0])) || !nScene(server, t, sub, nWhich)) {
+						sub = 0;
+						step++;
+					} else if (nextAt < 0) {
+						sub++;
+					}
+				}
+				case 17 -> {
+					// LIMB-5: driving from a Create seat with the keys (scene K)
+					if (!SCENES.contains("K") || !driveScene(server, t, sub)) {
 						sub = 0;
 						step++;
 					} else if (nextAt < 0) {

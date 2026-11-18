@@ -19,5 +19,7 @@ public final class SoldierClient {
         }
         e.registerEntityRenderer(SoldierContent.SOLDIER, SiegeSoldierRenderer::new);
         com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[Siege] soldier renderer registered for {}", SoldierContent.ID);
+        // SOLDIER-4D2a: the player's soldiers draw the same way (plus a friend mark)
+        if (SoldierContent.FRIENDLY != null) e.registerEntityRenderer(SoldierContent.FRIENDLY, SiegeSoldierRenderer::new);
     }
 }

@@ -1,0 +1,216 @@
+package com.yourname.radaraddon.campaign.soldier;
+
+import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.UUID;
+
+/**
+ * SOLDIER-4D2a (PL-022 4D2, ground part): a player's soldier (radaraddon:friendly_soldier) - the same brain as the campaign's,
+ * on the FRIENDLY side: it follows its owner, holds a spot or moves on a point (SoldierCommands), sees and fights the campaign's
+ * soldiers only, and is spared only by its own side (players - its owner too - and the campaign hurt it). Rifleman or MG gunner
+ * only (PL-022 #1). Saved with its chunk under three keys of its own (FsOwner, FsKind, FsHold); squad and member are given again
+ * when it joins a level (FriendGroup). One without an owner (a /summon, a broken save) leaves at once. Never despawns, never
+ * goes through a portal, drops nothing. Top-level class.
+ */
+public final class FriendlySoldier extends SoldierMob {
+    static final String OWNER = "FsOwner", KIND = "FsKind", HOLD = "FsHold";
+    /** SOLDIER-4B3 (card r1 approved): the way a held spot faces (degrees, Minecraft yaw); written only with FsHold. */
+    static final String HOLD_YAW = "FsHoldYaw";
+
+    /** Server: whose it is, its squad (FriendGroup's id, -1 = none) and place in it, its point. */
+    UUID owner;
+    int squad = -1, member;
+    double goalX, goalZ;
+    boolean hasGoal;
+    /** Hold here (null: follow the owner); move on this point (null: none; not saved). */
+    BlockPos hold;
+    /** SOLDIER-4B3: the way it watches while holding (the owner's look at the hold order, owner -> point at the attack order). */
+    float holdYaw;
+    Vec3 attack;
+    /** Over the owner's 8 / the server's 32 when it joined: does not think (FriendGroup). */
+    boolean idle;
+    /** Following and over 12 blocks from the owner (its path searches go first). */
+    boolean catchingUp;
+    /** Its squad's shared state (FriendGroup's), null while idle. */
+    SoldierSquad squadData;
+
+    public FriendlySoldier(EntityType<? extends FriendlySoldier> type, Level level) {
+        super(type, level);
+        xpReward = 0;
+    }
+
+    @Override
+    protected void registerGoals() {
+        goalSelector.addGoal(1, new SoldierBrainGoal(this));
+    }
+
+    // ---- SoldierBody (the player's side; its group is the owner's soldiers) ----
+
+    @Override
+    public PathfinderMob mob() {
+        return this;
+    }
+
+    @Override
+    public int side() {
+        return SoldierSide.FRIENDLY;
+    }
+
+    @Override
+    public int squad() {
+        return squad;
+    }
+
+    @Override
+    public int member() {
+        return member;
+    }
+
+    @Override
+    public boolean hasGoal() {
+        return hasGoal;
+    }
+
+    @Override
+    public double goalX() {
+        return goalX;
+    }
+
+    @Override
+    public double goalZ() {
+        return goalZ;
+    }
+
+    @Override
+    public long stamp() {
+        return SoldierSide.stamp(SoldierSide.FRIENDLY, 0);
+    }
+
+    @Override
+    public SoldierGroup group() {
+        return FriendGroup.INSTANCE;
+    }
+
+    @Override
+    public boolean followPriority() {
+        return catchingUp;
+    }
+
+    @Override
+    public Vec3 watchPoint(ServerLevel l) {
+        float yaw;
+        if (hold != null) yaw = holdYaw;
+        else {
+            net.minecraft.world.entity.player.Player p = owner == null ? null : l.getPlayerByUUID(owner);
+            if (p == null) return null;
+            yaw = p.getYRot();
+        }
+        double a = Math.toRadians(yaw);
+        return new Vec3(getX() - Math.sin(a) * 20, getEyeY(), getZ() + Math.cos(a) * 20);
+    }
+
+    public UUID owner() {
+        return owner;
+    }
+
+    /** Spared only by its own side (PL-022 #3: players, its owner included, and the campaign's fire hurt it). */
+    @Override
+    protected boolean immuneTo(DamageSource source) {
+        if (source == null) return false;
+        Entity direct = source.getDirectEntity();
+        int from = source.getEntity() instanceof SoldierBody b ? b.side() : direct instanceof SoldierBody d ? d.side() : SoldierSide.NONE;
+        boolean stamped = direct != null && direct.getPersistentData().contains("CampaignSource");
+        return SoldierSide.immune(SoldierSide.FRIENDLY, from, stamped);
+    }
+
+    // ---- saving (PL-022 #8: three keys of its own, nothing else) ----
+
+    @Override
+    public void addAdditionalSaveData(CompoundTag tag) {
+        super.addAdditionalSaveData(tag);
+        if (owner != null) tag.putUUID(OWNER, owner);
+        tag.putByte(KIND, (byte) SoldierKind.friendly(kind()));
+        if (hold != null) tag.putLong(HOLD, hold.asLong());
+        if (hold != null) tag.putFloat(HOLD_YAW, holdYaw);
+    }
+
+    @Override
+    public void readAdditionalSaveData(CompoundTag tag) {
+        super.readAdditionalSaveData(tag);
+        UUID was = owner;
+        owner = tag.hasUUID(OWNER) ? tag.getUUID(OWNER) : null;
+        // an owner changed while in a level (/data merge): leave the old owner's register and squad, join the new one's
+        if (was != null && !java.util.Objects.equals(was, owner) && level() instanceof ServerLevel l && isAddedToWorld()) {
+            UUID now = owner;
+            owner = was;
+            FriendGroup.leave(this);
+            owner = now;
+            if (VS2ReflectionHelper.isLiveMinecraftLevel(l)) FriendGroup.join(this);
+        }
+        setKind(SoldierKind.friendly(tag.getByte(KIND)));
+        hold = tag.contains(HOLD) ? BlockPos.of(tag.getLong(HOLD)) : null;
+        // an older save: the body's way (Entity.load set yBodyRot from the saved yRot before this)
+        holdYaw = tag.contains(HOLD_YAW) ? tag.getFloat(HOLD_YAW) : yBodyRot;
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        // nobody's soldier (a /summon, a save without FsOwner): gone before it does anything
+        if (!level().isClientSide && owner == null) discard();
+    }
+
+    @Override
+    public void onAddedToWorld() {
+        super.onAddedToWorld();
+        if (level() instanceof ServerLevel l && VS2ReflectionHelper.isLiveMinecraftLevel(l)) FriendGroup.join(this);
+    }
+
+    @Override
+    public void onRemovedFromWorld() {
+        super.onRemovedFromWorld();
+        if (!level().isClientSide) FriendGroup.leave(this);
+    }
+
+    @Override
+    public void die(DamageSource source) {
+        SoldierFire.flush(this);   // SOLDIER-4B3: its pending burst lands first
+        super.die(source);
+        if (level() instanceof ServerLevel l) FriendGroup.down(this, source == null ? null : source.getEntity(), l.getGameTime());
+    }
+
+    /** Never despawns (it stays where it is when its chunk unloads: TK-018 #4). */
+    @Override
+    public boolean removeWhenFarAway(double distance) {
+        return false;
+    }
+
+    @Override
+    public void checkDespawn() {
+    }
+
+    @Override
+    public boolean canBeLeashed(net.minecraft.world.entity.player.Player player) {
+        return false;
+    }
+
+    /** Not through a portal (its owner's squad is per level). */
+    @Override
+    public boolean canChangeDimensions() {
+        return false;
+    }
+
+    /** No weapons or items (PL-022 #7: nothing to farm). */
+    @Override
+    protected void dropCustomDeathLoot(DamageSource source, int looting, boolean recentlyHit) {
+    }
+}

@@ -1,0 +1,42 @@
+# excerpt (code review 8.7 R4): conclusion / event lines kept, per-second state lines 1 in 5, station probes dropped, long lines cut at 240
+17:18:13.791 PARAB built cabin at 8, -60, -2, ship 3
+17:18:13.793 PARAB CAP 1794935893791 PA-1：停放的机舱（VS 船，玻璃便于看）。橡木尾门关着、侧门敞开；梯子 + 木活板门舱口通上层；6 个运兵座（下 4 上 2）
+17:18:14.444 PARAB cabin corner in the shipyard -28669944, -60, 12290046 block Block{minecraft:spruce_planks}, seat (6,1,1): Block{radaraddon:troop_seat}
+17:18:14.797 [PARA] spawn 6 by Tester at (3.5, -60.0, 1.5): 6 made
+17:18:14.800 PARAB spawn 6 -> 6
+17:18:14.800 PARAB CAP 1794935894800 在机舱另一侧（离尾门最远）/radar_para spawn 6 → 6 名伞兵
+17:18:14.893 [System] [CHAT] 刷出 6 名伞兵
+17:18:15.160 [PARA] board by Tester: ship 3, 6 free troop seats, 2 stations, 6 sent, 0 without a seat
+17:18:15.160 PARAB board -> 6 sent
+17:18:15.160 PARAB CAP 1794935895160 /radar_para board → 派出 6 人（最里面的座位先走；世界段绕机身到入口，机身段载体带着走）
+17:18:15.194 [System] [CHAT] 伞兵登机：出发 6 人，没座位 0 人
+17:18:15.200 [PARA] eefb8011-8329-48dd-954b-d18700082950 route in to seat -28669943, -55, 12290047: [(10,1,7), (10,1,6), (10,1,5), (9,1,5), (8,1,5), (7,1,5), (6,1,5), (5,1,5), (5,1,4), (4,1,4), (4,1,3), (4,2,3)L^, (4,3,3)L^+open, (4,4,3)L^+ …
+17:18:15.201 [PARA] 4ff07946-32d6-4f16-a835-b0d5e6222cad route in to seat -28669942, -55, 12290047: [(10,1,7), (10,1,6), (10,1,5), (9,1,5), (8,1,5), (7,1,5), (6,1,5), (5,1,5), (5,1,4), (4,1,4), (4,1,3), (4,2,3)L^, (4,3,3)L^+open, (4,4,3)L^+ …
+17:18:15.201 [PARA] cb267d0f-ffe2-4e55-b1c1-06f1f3d2a725 route in to seat -28669938, -59, 12290047: [(10,1,7), (10,1,6), (10,1,5), (9,1,5), (8,1,5), (7,1,5), (7,1,4), (7,1,3), (7,1,2), (6,1,2), (6,1,1)]
+17:18:15.201 [PARA] 8df7b01d-b48f-4dd2-97f2-37f298e0ef3d route in to seat -28669937, -59, 12290047: [(10,1,7), (10,1,6), (10,1,5), (9,1,5), (8,1,5), (7,1,5), (7,1,4), (7,1,3), (7,1,2), (7,1,1)]
+17:18:15.248 [PARA] ce22bafc-9dc0-45e3-914f-36f2a50b5724 route in to seat -28669936, -59, 12290047: [(10,1,7), (10,1,6), (10,1,5), (10,1,4), (10,1,3), (10,1,2), (9,1,2), (8,1,2), (8,1,1)]
+17:18:15.249 [PARA] 5a761eaf-30bb-449a-ae97-9ad194d08ee5 route in to seat -28669935, -59, 12290047: [(10,1,7), (10,1,6), (10,1,5), (10,1,4), (10,1,3), (10,1,2), (10,1,1), (9,1,1)]
+17:18:17.757 [PARA] cb267d0f-ffe2-4e55-b1c1-06f1f3d2a725 on carrier df5cdb78-f978-45b1-9dd2-5f6395325b46 at (10,1,7) (boarding)
+17:18:18.291 [PARA] ce22bafc-9dc0-45e3-914f-36f2a50b5724 on carrier ef7b23c3-ac9a-40f7-963a-115983fb6804 at (10,1,7) (boarding)
+17:18:18.293 PARAB deleting the ship with 2 carriers in the cabin
+17:18:18.294 PARAB CAP 1794935898294 验收 13：机身段有 2 个载体时删船
+17:18:18.345 [PARA] eefb8011-8329-48dd-954b-d18700082950 order ended (the plane is gone): in phase 1 step 0/18 -> (10,1,6) along 0.00 q0
+17:18:18.345 [PARA] 4ff07946-32d6-4f16-a835-b0d5e6222cad order ended (the plane is gone): in phase 1 step 0/17 -> (10,1,6) along 0.00 q0
+17:18:18.347 [PARA] cb267d0f-ffe2-4e55-b1c1-06f1f3d2a725 set down at his last world point (18.5, -60.0, 3.9)
+17:18:18.347 [PARA] cb267d0f-ffe2-4e55-b1c1-06f1f3d2a725 order ended (the plane is gone): in phase 2 step 1/10 -> (10,1,5) along 0.60 q0
+17:18:18.347 [PARA] 8df7b01d-b48f-4dd2-97f2-37f298e0ef3d order ended (the plane is gone): in phase 1 step 0/9 -> (10,1,6) along 0.00 q0
+17:18:18.348 [PARA] ce22bafc-9dc0-45e3-914f-36f2a50b5724 set down at his last world point (18.2, -60.0, 6.0)
+17:18:18.348 [PARA] ce22bafc-9dc0-45e3-914f-36f2a50b5724 order ended (the plane is gone): in phase 2 step 0/8 -> (10,1,6) along 0.00 q0
+17:18:18.348 [PARA] 5a761eaf-30bb-449a-ae97-9ad194d08ee5 order ended (the plane is gone): in phase 1 step 0/7 -> (10,1,6) along 0.00 q0
+17:18:19.094 PARAB t=140 orders=0 carriers=0 | eefb foot - w(17.7,-60.0,7.0) | cb26 foot - w(18.5,-60.0,3.9) | ce22 foot - w(17.1,-60.0,8.4) | 4ff0 foot - w(17.2,-60.0,7.8) | 8df7 foot - w(16.3,-60.0,8.4) | 5a76 foot - w(16.6,-60.0,8.7)
+17:18:23.292 PARAB after delete eefb8011 at (15.5, -60.0, 13.4) vehicle=none
+17:18:23.296 PARAB after delete cb267d0f at (15.7, -60.0, 12.3) vehicle=none
+17:18:23.296 PARAB after delete ce22bafc at (16.7, -60.0, 13.9) vehicle=none
+17:18:23.296 PARAB after delete 4ff07946 at (16.7, -60.0, 13.2) vehicle=none
+17:18:23.296 PARAB after delete 8df7b01d at (16.0, -60.0, 14.0) vehicle=none
+17:18:23.296 PARAB after delete 5a761eaf at (15.3, -60.0, 14.9) vehicle=none
+17:18:23.297 PARAB DELETED alive 6, on world points 6, orders 0, carriers 0, breach false
+17:18:23.297 PARAB CAP 1794935903297 删船后：活着 6 人，都在世界点 6，登机单 0，载体 0，逐刻越界 false
+17:18:24.081 PARAB t=240 orders=0 carriers=0 | eefb foot - w(15.5,-60.0,13.4) | cb26 foot - w(15.7,-60.0,12.3) | ce22 foot - w(16.7,-60.0,13.9) | 4ff0 foot - w(16.7,-60.0,13.2) | 8df7 foot - w(15.7,-60.0,14.3) | 5a76 foot - w(15.1,-60.0,15. …
+17:18:24.286 PARAB END delete
+17:18:26.423 PARAB AFTER STOP orders 0 carriers 0

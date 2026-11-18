@@ -1,0 +1,53 @@
+t=20 ms=1794968270756 sea surface y -21, cabin floor y 49
+t=300 ms=1794968285192 cabin is VS ship 6, static true
+t=340 ms=1794968286638 sill: world (0,49,4) -> yard BlockPos{x=-28669952, y=49, z=12290052} = Block{minecraft:spruce_planks}
+t=340 ms=1794968286646 cable under the roof by the door: yard BlockPos{x=-28669952, y=52, z=12290051} = com.yourname.radaraddon.parachute.StaticLineCableBlockEntity@15cb898
+t=360 ms=1794968287657 A hookAtDoor -> true; sill world (0.50,50.00,4.50), put out at (0.50,50.00,5.50) | pos=(0.50,50.00,5.50) sill_y=50.00 below_sill=0.00 vy=0.000 ground=false hooked=true armed=false vehicle=none hp=20.0
+t=360 ms=1794968287657 A pos=(0.50,50.00,5.50) sill_y=50.00 below_sill=0.00 vy=0.000 ground=false hooked=true armed=false vehicle=none hp=20.0
+t=361 ms=1794968287722 A pos=(0.50,50.00,5.50) sill_y=50.00 below_sill=0.00 vy=-0.078 ground=false hooked=true armed=false vehicle=none hp=20.0
+t=362 ms=1794968287741 the cabin dives: static false, velocity (0, -30, 0) m/s
+t=362 ms=1794968287741 A pos=(0.50,49.92,5.50) sill_y=50.00 below_sill=0.08 vy=-0.155 ground=false hooked=true armed=false vehicle=none hp=20.0
+t=363 ms=1794968287777 A pos=(0.50,49.77,5.50) sill_y=50.00 below_sill=0.23 vy=-0.231 ground=false hooked=true armed=false vehicle=none hp=20.0
+t=364 ms=1794968287825 A pos=(0.50,49.54,5.50) sill_y=48.99 below_sill=-0.54 vy=-0.304 ground=false hooked=true armed=false vehicle=none hp=20.0
+t=365 ms=1794968287874 A pos=(0.50,49.23,5.50) sill_y=47.46 below_sill=-1.77 vy=-0.377 ground=false hooked=true armed=false vehicle=none hp=20.0
+t=366 ms=1794968287921 A pos=(0.50,48.85,5.50) sill_y=45.91 below_sill=-2.94 vy=-0.447 ground=false hooked=true armed=false vehicle=none hp=20.0
+t=367 ms=1794968287976 A pos=(0.50,48.41,5.50) sill_y=44.86 below_sill=-3.55 vy=-0.517 ground=false hooked=true armed=false vehicle=none hp=20.0
+t=368 ms=1794968288029 A pos=(0.50,47.89,5.50) sill_y=42.73 below_sill=-5.16 vy=-0.585 ground=false hooked=true armed=false vehicle=none hp=20.0
+t=369 ms=1794968288085 A pos=(0.50,47.31,5.50) sill_y=41.10 below_sill=-6.21 vy=-0.652 ground=false hooked=false armed=true vehicle=none hp=20.0
+t=370 ms=1794968288132 A pos=(0.50,46.65,5.50) sill_y=39.44 below_sill=-7.21 vy=-0.717 ground=false hooked=false armed=true vehicle=none hp=20.0
+t=371 ms=1794968288171 A pos=(0.50,45.94,5.50) sill_y=37.76 below_sill=-8.17 vy=-0.781 ground=false hooked=false armed=true vehicle=none hp=20.0
+t=372 ms=1794968288228 A pos=(0.50,45.16,5.50) sill_y=36.63 below_sill=-8.53 vy=-0.844 ground=false hooked=false armed=true vehicle=none hp=20.0
+t=373 ms=1794968288290 A pos=(0.50,44.31,5.50) sill_y=34.91 below_sill=-9.40 vy=-0.905 ground=false hooked=false armed=true vehicle=none hp=20.0
+t=374 ms=1794968288357 A pos=(0.50,43.41,5.50) sill_y=32.58 below_sill=-10.83 vy=-0.966 ground=false hooked=false armed=true vehicle=none hp=20.0
+t=375 ms=1794968288387 A pos=(0.50,42.44,5.50) sill_y=30.20 below_sill=-12.24 vy=-1.025 ground=false hooked=false armed=true vehicle=none hp=20.0
+t=376 ms=1794968288438 A pos=(0.50,41.42,5.50) sill_y=28.99 below_sill=-12.42 vy=-1.083 ground=false hooked=false armed=true vehicle=none hp=20.0
+t=377 ms=1794968288480 A pos=(0.50,40.33,5.50) sill_y=27.78 below_sill=-12.56 vy=-1.139 ground=false hooked=false armed=true vehicle=none hp=20.0
+t=378 ms=1794968288529 A pos=(0.50,39.19,5.50) sill_y=25.93 below_sill=-13.26 vy=-1.195 ground=false hooked=false armed=true vehicle=none hp=20.0
+t=379 ms=1794968288570 A pos=(0.50,38.00,5.50) sill_y=24.06 below_sill=-13.94 vy=-1.250 ground=false hooked=false armed=true vehicle=none hp=20.0
+t=380 ms=1794968288628 A pos=(0.50,36.75,5.50) sill_y=22.80 below_sill=-13.95 vy=-1.303 ground=false hooked=false armed=true vehicle=none hp=20.0
+t=381 ms=1794968288673 A pos=(0.50,35.45,5.50) sill_y=20.24 below_sill=-15.21 vy=-1.355 ground=false hooked=false armed=true vehicle=none hp=20.0
+t=382 ms=1794968288735 A pos=(0.50,34.09,5.50) sill_y=18.95 below_sill=-15.14 vy=-1.407 ground=false hooked=false armed=true vehicle=none hp=20.0
+t=383 ms=1794968288775 A pos=(0.50,32.68,5.50) sill_y=16.32 below_sill=-16.36 vy=-1.457 ground=false hooked=false armed=true vehicle=none hp=20.0
+t=384 ms=1794968288827 A pos=(0.50,31.23,5.50) sill_y=15.00 below_sill=-16.23 vy=-1.506 ground=false hooked=false armed=true vehicle=none hp=20.0
+t=385 ms=1794968288878 A pos=(0.50,29.72,5.50) sill_y=12.98 below_sill=-16.74 vy=-1.554 ground=false hooked=false armed=true vehicle=none hp=20.0
+t=386 ms=1794968288925 A pos=(0.50,28.17,5.50) sill_y=10.95 below_sill=-17.22 vy=-1.602 ground=false hooked=false armed=true vehicle=none hp=20.0
+t=387 ms=1794968288974 A pos=(0.50,26.56,5.50) sill_y=9.57 below_sill=-16.99 vy=-1.648 ground=false hooked=false armed=true vehicle=none hp=20.0
+t=388 ms=1794968289030 A pos=(0.50,24.92,5.50) sill_y=7.49 below_sill=-17.42 vy=-1.694 ground=false hooked=false armed=true vehicle=none hp=20.0
+t=389 ms=1794968289070 A pos=(0.50,23.22,5.50) sill_y=5.39 below_sill=-17.83 vy=-1.738 ground=false hooked=false armed=true vehicle=none hp=20.0
+t=390 ms=1794968289125 A pos=(0.50,21.49,5.50) sill_y=3.26 below_sill=-18.23 vy=-1.782 ground=false hooked=false armed=true vehicle=none hp=20.0
+t=395 ms=1794968289380 A pos=(0.50,12.16,5.50) sill_y=-7.01 below_sill=-19.17 vy=-1.987 ground=false hooked=false armed=true vehicle=none hp=20.0
+t=400 ms=1794968289631 A pos=(0.50,2.15,5.51) sill_y=-18.61 below_sill=-20.76 vy=-0.078 ground=false hooked=false armed=false vehicle=chute(state=0) hp=20.0
+t=405 ms=1794968289875 A pos=(0.50,-3.98,5.67) sill_y=-16.88 below_sill=-12.92 vy=-0.078 ground=false hooked=false armed=false vehicle=chute(state=0) hp=20.0
+t=410 ms=1794968290136 A pos=(0.50,-6.83,5.93) sill_y=-14.42 below_sill=-7.66 vy=-0.078 ground=false hooked=false armed=false vehicle=chute(state=0) hp=20.0
+t=415 ms=1794968290368 A pos=(0.50,-8.80,6.21) sill_y=-12.50 below_sill=-3.84 vy=-0.078 ground=false hooked=false armed=false vehicle=chute(state=0) hp=20.0
+t=420 ms=1794968290624 A pos=(0.50,-10.39,6.51) sill_y=-11.05 below_sill=-0.91 vy=-0.078 ground=false hooked=false armed=false vehicle=chute(state=0) hp=20.0
+t=425 ms=1794968290876 A pos=(0.50,-11.78,6.80) sill_y=-10.21 below_sill=1.15 vy=-0.078 ground=false hooked=false armed=false vehicle=chute(state=0) hp=20.0
+t=430 ms=1794968291120 A pos=(0.50,-13.09,7.10) sill_y=-9.99 below_sill=2.48 vy=-0.078 ground=false hooked=false armed=false vehicle=chute(state=0) hp=20.0
+t=435 ms=1794968291377 A pos=(0.50,-14.37,7.40) sill_y=-10.32 below_sill=3.20 vy=-0.078 ground=false hooked=false armed=false vehicle=chute(state=0) hp=20.0
+t=440 ms=1794968291624 A pos=(0.50,-15.63,7.70) sill_y=-11.26 below_sill=3.26 vy=-0.078 ground=false hooked=false armed=false vehicle=chute(state=0) hp=20.0
+t=445 ms=1794968291874 A pos=(0.50,-16.88,8.00) sill_y=-12.83 below_sill=2.70 vy=-0.078 ground=false hooked=false armed=false vehicle=chute(state=0) hp=20.0
+t=450 ms=1794968292123 A pos=(0.50,-18.14,8.30) sill_y=-14.85 below_sill=1.72 vy=-0.078 ground=false hooked=false armed=false vehicle=chute(state=0) hp=20.0
+t=455 ms=1794968292394 A pos=(0.50,-19.39,8.60) sill_y=-17.41 below_sill=0.27 vy=-0.078 ground=false hooked=false armed=false vehicle=chute(state=0) hp=20.0
+t=456 ms=1794968292474 EVENT outcome=LANDED damage=0.00 at=(0.5,-19.89,8.7) jumper=c3dd7f7c-6727-41a8-b28a-94ea4558c65e alive=true
+t=457 ms=1794968292489 A done: armed true, canopy true, landed event true | pos=(0.50,-19.89,8.72) sill_y=-18.41 below_sill=-0.13 vy=-0.078 ground=false hooked=false armed=false vehicle=none hp=20.0
+t=497 ms=1794968294484 RESULT dive: A armed true, canopy true, landed true

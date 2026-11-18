@@ -1,0 +1,11 @@
+#!/bin/bash
+# CAM-1b review 8.4: -Dcam.test=events (J10 stalls, J11 dead stops) with the as-reviewed and the fixed vehcam; csv + log per jar
+W=/tmp/claude-0/-home-user-radaraddon/98683cb5-a104-5fe3-bc48-a40250506a74/scratchpad/realgame
+cd $W
+for v in "$@"; do
+  rm -f game/cam-jitter.csv
+  JVM_EXTRA="-Dcam.test=events" TIMEOUT=400 bash run.sh testmods/cam2-$v.jar > build/cam1b-events-$v.out 2>&1
+  cp game/logs/latest.log build/cam1b-events-$v.log
+  cp game/cam-jitter.csv build/cam1b-events-$v.csv 2>/dev/null
+  echo "$v: $(grep -c 'client stalled' build/cam1b-events-$v.log) stalls, $(grep -c 'END events' build/cam1b-events-$v.log) end; $(tail -1 build/cam1b-events-$v.out)"
+done

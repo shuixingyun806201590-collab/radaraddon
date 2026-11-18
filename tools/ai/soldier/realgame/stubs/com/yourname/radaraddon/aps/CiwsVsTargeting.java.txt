@@ -1,0 +1,6 @@
+package com.yourname.radaraddon.aps;
+
+import net.minecraft.world.phys.Vec3;
+public final class CiwsVsTargeting {
+    public record Aim(long shipId, Vec3 pos, Vec3 velTick, boolean aircraft, double dist) {}
+}

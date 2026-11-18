@@ -17,7 +17,9 @@ public final class SoldierWorld implements SoldierGround {
         this.level = level;
     }
 
-    private boolean loaded(int x, int z) {
+    /** SOLDIER-4B3: the cell's chunk is loaded (SoldierGround.loaded). */
+    @Override
+    public boolean loaded(int x, int z) {
         return level.getChunkSource().getChunkNow(x >> 4, z >> 4) != null;
     }
 

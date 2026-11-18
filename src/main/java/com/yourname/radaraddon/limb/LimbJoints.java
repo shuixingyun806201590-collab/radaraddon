@@ -74,12 +74,16 @@ public final class LimbJoints {
 		limit(s, null);
 	}
 
-	/** R3e: as {@link #limit(CraneRigServo)}, a wide-angle joint's pitch ±PITCH_WIDE ({@code hinges} null: none wide). */
+	/** R3e: as {@link #limit(CraneRigServo)}, a wide-angle joint's pitch its own way (R3h: LimbKinematics#pitchMin / #pitchMax; {@code hinges} null: none wide). */
 	public static void limit(CraneRigServo s, int[][] hinges) {
 		for (int i = 0; i < s.size(); i++) {
 			int j = i / 2;
-			double lim = i % 2 == 0 ? LimbKinematics.pitchLimit(hinges != null && j < hinges.length ? hinges[j] : null) : LimbKinematics.YAW_MAX;
-			s.setLimits(i, -lim, lim);
+			int[] h = hinges != null && j < hinges.length ? hinges[j] : null;
+			if (i % 2 == 0) {
+				s.setLimits(i, LimbKinematics.pitchMin(h), LimbKinematics.pitchMax(h));
+			} else {
+				s.setLimits(i, -LimbKinematics.YAW_MAX, LimbKinematics.YAW_MAX);
+			}
 		}
 	}
 

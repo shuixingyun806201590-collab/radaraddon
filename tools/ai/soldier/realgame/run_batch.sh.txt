@@ -1,0 +1,16 @@
+#!/bin/bash
+# SOLDIER-4B3: run_batch.sh N SCENE JAR OUT - N runs of one scene with one mod jar, each on a fresh copy of the world, no recording.
+# Each run's driver log and the game's [Soldier] lines go to OUT/run<i>.test.log / OUT/run<i>.events.log (player names / IPs are
+# not in them: only the driver's and the soldier package's lines are kept). env: RG (the harness), TIMEOUT per run (default 420).
+set -u
+N=$1; SCENE=$2; JAR=$3; OUT=$4
+RG=${RG:?set RG}
+HERE=$(cd "$(dirname "$0")" && pwd)
+mkdir -p "$OUT"
+cp "$JAR" $RG/game/mods/soldier-4a.jar
+for i in $(seq 1 $N); do
+  SCENE=$SCENE NOREC=1 TIMEOUT=${TIMEOUT:-420} bash $HERE/run.sh.txt > "$OUT/run$i.out" 2>&1
+  cp $RG/game/soldier-test.log "$OUT/run$i.test.log" 2>/dev/null
+  grep -a '\[Soldier\]' $RG/game/logs/latest.log | sed -E 's/^\[[0-9]+[A-Za-z]+[0-9]+ ([0-9:]+)\.[0-9]+\] \[[^]]*\] \[[^]]*\]: /\1 /' > "$OUT/run$i.events.log"
+  echo "run $i: $(tail -1 "$OUT/run$i.out") $(grep -c '^' "$OUT/run$i.events.log") soldier lines"
+done

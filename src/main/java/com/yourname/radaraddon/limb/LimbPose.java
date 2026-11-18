@@ -57,6 +57,48 @@ public final class LimbPose {
 	 * A standing leg's servo speed (deg/s): a jump's legs as fast as a sprint's, a pitch move's {@link #PITCH_SERVO} while its
 	 * joints are within {@link #SETTLED_GAP} of their targets ({@code gap}, the largest), else the stand's.
 	 */
+	/**
+	 * R3g: legs left too few to stand lie the body down by their heights (LimbWalk#legLost): every leg from where it stands
+	 * down to its fold (LimbAdapt#hMin) at this rate (blocks/s), all over the same time ({@link #lieTicks}), feet under the
+	 * hips; then the feet come off together and the joints go back to 0. Offline: left standing, a quadruped on three legs
+	 * tipped toward the lost corner and rolled onto its back (the legs kept their height and pushed it over); every joint
+	 * straight back to 0 instead, an arched leg first lifted the body, then left its feet in the air - it fell 50° onto the
+	 * lost corner (rolled over, trotting). Lying down by height at this average rate, easing out ({@link #lieHeight}): it
+	 * leant 6° standing, 9-11° trotting, 19° crawling (a leg up when the other went) and came down softly; at 2 15-19°;
+	 * at 4 the servos cannot follow and the belly lands harder.
+	 */
+	public static final double LIE_RATE = 3.0;
+
+	/** R3g: ticks a leg takes from height {@code from} down to {@code to} at {@link #LIE_RATE} (at least 1). */
+	public static double lieTicks(double from, double to) {
+		double t = (from - to) / LIE_RATE * 20.0;
+		return Double.isFinite(t) ? Math.max(1.0, t) : 1.0;
+	}
+
+	/**
+	 * R3g: the height {@code t} ticks into lying down from {@code from} to {@code to} over {@code ticks} (then {@code to}):
+	 * fast at first (the body tips toward a lost corner while it is high), at rest when it gets there (the feet then come off).
+	 */
+	public static double lieHeight(double from, double to, double ticks, double t) {
+		double s = ticks > 0.0 ? Math.max(0.0, Math.min(1.0, t / ticks)) : 1.0;
+		return from + (to - from) * (1.0 - (1.0 - s) * (1.0 - s));
+	}
+
+	/**
+	 * R3i (user 11-18 「尽量站着 如果不能保持平衡就趴下」): ticks the body takes to move over the feet a lost leg left
+	 * (LimbWalkPlan#standShift), fast at first and at rest at the end (1 − (1 − s)², the servos as a jump's meanwhile). Offline
+	 * (a quadruped down to three, its mass 5 up): the far leg's spring, no longer matched by the lost one, lifts its foot off in
+	 * 0.2 s and the body tips toward the lost corner from then - eased in (cosine, 0.6-2 s) the move came too late and it
+	 * rolled over every time; at once and slowing, 0.6 s: 5° at most, standing on three.
+	 */
+	public static final double HOLD_TICKS = 12.0;
+
+	/** R3i: how far (0..1) into its move over the feet left the body is, {@code t} ticks after it began (negative: 1). */
+	public static double holdShare(double t) {
+		double s = t < 0.0 ? 1.0 : Math.min(1.0, t / HOLD_TICKS);
+		return 1.0 - (1.0 - s) * (1.0 - s);
+	}
+
 	public static double standServo(boolean jumping, boolean moving, double gap) {
 		return jumping ? LimbJoints.SERVO_SPRINT : moving && gap < SETTLED_GAP ? PITCH_SERVO : LimbGait.STAND_SPEED;
 	}

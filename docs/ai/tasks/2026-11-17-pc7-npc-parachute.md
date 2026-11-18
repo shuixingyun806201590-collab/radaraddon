@@ -397,6 +397,92 @@
   - 停服时自动灯按红石重读；
   - 整合包整模组编译。
 
+### PA-2 前置 P1：`hookAtDoor`（11-17，CREW 请求，用户同意由本会话做；分支 `feat/pc7-hook-at-door`，基线 integrate@a614559e3）
+- 原因（PA-2 卡 §0，用户 11-17 选方案 A：伞兵在门口挂钩）：伞兵到门口才下 CREW 的载体，服务端看不见他脚下的 VS 甲板。用 `hook` 挂上后：
+  - `ref.deck` 为空，`belowDeck` 为 0，静力绳永不解锁；
+  - 掉到离钢索 32 格时摘钩，不开伞；
+  - `onShipAt` 从没设过，`leaveAircraft` 不走。
+- 加了 `NpcParachutes.hookAtDoor(mob, cable, sillLocal)`：
+  - 条件、副作用同 `hook`，另外设三个字段：
+    - `ref.deck = sillLocal`：门槛上的脚点，钢索那一帧的坐标——钢索在船上用船本地坐标，否则用世界坐标，与 `tickHooked` 一致；
+    - `ref.onShipAt = 当前刻`；
+    - `ref.airborne = 0`。
+  - 玩家、门槛点为空或不是有限数时，返回 false，什么都不改。玩家走 PC-6，有自己的甲板记录。
+  - `hook`、`tickHooked` 一字未改，之后全由 `tickHooked` 接手：出舱 → `leaveAircraft` → 离船 → 解锁 → 静力绳开伞。
+- 测试 `tools/ai/test_pa2_hook_at_door.py` 11/11：
+  - 纯规则（javac 跑真类）：从门外一格往下掉。门口挂钩的第 9 tick 解锁；普通挂钩永不解锁，第 28 tick 在 32 格处摘钩；
+  - 源码检查：先拒绝再挂钩、三条记录、`hook` 和 `tickHooked` 与基线相同；
+  - 变异 5/5；
+  - `test_pc7_npc_parachute.py --quick --compile`：79/79，含 A11a 真 MC 1.20.1 + Forge 47.2.0 编译；
+  - 在基线代码上跑：新检查 FAIL。
+- 运行已验（11-18，容器真客户端加 VS，`tools/ai/pc7/realvs/`，用户经整合会话要求补录像）：
+  - 场景：VS 静止木板机舱，离地 70 格。穿 T-5 的僵尸站在门槛上，调 `hookAtDoor`，再被放到门外一格。
+  - 结果：第 9 tick 解锁，约 48 格后开伞，落地 LANDED，伤害 0。
+  - 对照：用普通 `hook` 时一直不解锁，约 32 格处摘钩，不开伞，摔死。
+  - 录像：`video/pc7-door-hookatdoor.mp4`（13.8 秒）、`video/pc7-door-control.mp4`（10.4 秒）。
+- 运行待验：
+  - 飞行中的机身（继承机速）；
+  - CREW 载体交接的整条流程（PA-2 验收）。
+
+### 俯冲出门照样解锁（11-18，`feat/pc7-dive-exit`；证据来自 PA-2）
+- 问题：PA-2 实测（`feat/para-p2-jump` 的 `tools/ai/para/logs/pa2-jump-descend-dive-on-exit.txt`）发现，出门那一刻飞机开始俯冲：
+  - 飞机比人掉得快，按船本地坐标他一直在门槛上方，`belowDeck` < 0.5，静力绳不解锁；
+  - 飞机拉平时离地只剩 9 格才开伞，摔死。
+- 修法：出门以后，"在门下多远"取两者中较大的——船本地坐标下低于门槛的量，和世界坐标下比出门时低了多少（新增纯函数 `NpcJumpRules.belowAfterExit`）。
+  - 平飞时两者相等，结果不变；爬升时船本地那个更大，结果也不变；没出门时只看船本地，在机舱里跳一下不会解锁。
+  - 落实方式：`NpcParachutes.deckAfterExit` 在主循环里先于 `tickHooked` 跑，把他的甲板高度在钢索坐标系里往上抬（只抬不降）。`StaticLineRef.exitY` 记下他出门后第一 tick 的世界高度，回到甲板就清掉。
+  - `tickHooked` 一字未动，因为 PA-2 P1 的测试钉住了它。
+- 已知副作用：俯冲出门时，解锁那一刻拉绳的门口点在门正上方，高出飞机已下降的那段距离，只影响画面。
+- 测试 `tools/ai/test_pc7_dive_exit.py` 13/13：
+  - 纯规则（javac 跑真类）：
+    - 俯冲：旧规则在第 26 tick 摘钩，不开伞；新规则第 9 tick 解锁；
+    - 平飞、爬升：解锁时刻和以前相同；
+  - 源码检查，变异 6/6；
+  - `test_pc7_npc_parachute.py`（78/78）、`test_pa2_hook_at_door.py`（11/11）原样通过；
+  - 容器里用真 MC + Forge 编译通过（79/79）。
+- 运行已验（容器真客户端 + VS，`tools/ai/pc7/realvs/` 的 `-Dpc7.dive=true`）：
+  - 修复前：一直不解锁，摔死，受伤 51.8；
+  - 修复后：第 9 tick 解锁，开伞，伤害 0。
+  - 有录像。
+- 没改：玩家路径（PC-6 `StaticLineHooks`）用的是同一条船本地规则，玩家俯冲出门理论上也会不开伞。那段代码被旧测试按原文钉着，另提。
+
+### 空中失去静力绳时上保险（11-18，`fix/pc7-line-lost`；CREW 在 PA-3 实测发现，TK-019 7c）
+- 问题：飞行中删掉飞机（K4），钢索随船消失。还挂在绳上的伞兵被 `tickHooked` 按"钢索没了"摘钩，伞包没上保险，于是无伞坠落 70 格。CREW 侧已加兜底：离绳、未上保险、不在伞下，连续 3 刻就 `pullNow`。是否在伞降侧根治，由本会话决定。
+- 决定：在空中、人在飞机外失去静力绳时，按门口出舱上保险，相当于真人拉备份伞。之后照 `StaticLineFall` 规则：自由落体 50 格或接近地面时开伞。
+  - "失去"指三种情况：钢索所在区块不在；钢索方块实体没了；钢索的船坞方块已经没有船。
+  - "人在飞机外"指两种情况：已出门（`exited`）；或者脚下 `EXIT_CLEAR` 格内没东西——整架飞机没了，舱里挂着绳的人也算。
+  - 以下情况照旧，由 `tickHooked` 摘钩或等待：站在甲板或地板上、在舱里跳起时脚下有地板、骑着东西、伞包不能开。
+- 落实：
+  - 纯规则 `NpcJumpRules.armsOnLostLine`。
+  - `NpcParachutes.lineLostInAir` 在主循环里排在 `ticking → deckAfterExit → tickHooked` 那三行之前；上保险后跳过这三行。顺序是先 `forget`，再 `armAgain`，最后存 `PHASE_ARMED`。必须先 forget，否则 `tickHooked` 接着摘钩，会连保险一起清掉。
+  - `tickHooked` 和被旧测试钉住的主循环三行，一字未动。
+- 测试 `tools/ai/test_pc7_line_lost.py` 19/19：
+  - 纯规则 8 种情形，javac 跑真类；
+  - 源码检查，变异 7/7；
+  - `test_pc7_npc_parachute`（--quick）、`test_pc7_dive_exit` 13/13、`test_pa2_hook_at_door` 11/11、`test_static_line_freefall` 原样通过。
+- 编译通过：容器里用真 MC + Forge 编译伞降包，测试台 jar 编译成功。
+- 运行已验（容器真客户端 + VS，`tools/ai/pc7/realvs/`）：
+  - `-Dpc7.lost=true`：A 用 `hookAtDoor` 出门，C 用普通 `hook` 站在舱内两格处；A 出门 3 刻后删船。
+    - 修复前：A、C 都离绳，不上保险，不开伞，摔死。
+    - 修复后：A、C 都上保险，开伞，落地，活着。
+  - `-Dpc7.cut=true`（反例）：C 站在舱内地板上挂着绳，拆掉钢索方块。修复后 C 只是离绳，没上保险，没开伞，仍站在地板上，活着。
+  - 有录像。
+- 没改：玩家路径（PC-6 `StaticLineHooks`）在钢索消失时仍只摘钩。玩家可以自己拉开伞包；要不要也改成自动上保险，由用户定。
+  - 用户 11-18 决定不做："飞机在空中被删这个概率很小，其实不用考虑"。
+
+### 伞在未编译区段被原版漏画：补画（11-18，`fix/chute-skip-draw`；CREW 的 PA-3 探针发现）
+- 现象：CREW 的探针统计，伞在视野里 775 帧，有 31 帧因所在区段未编译被原版跳过。骑伞的伞兵由 CREW 的 `para.client.ParatrooperShipDraw` 补画，伞本身没人补。
+- 根因：原版 `LevelRenderer.renderLevel` 只画所在区段已编译（或在建筑高度外）的实体。从没进过视野的天空区段，要进了视野几帧后才编译，伞在这几帧里不画。这一点核对过 1.20.1 的字节码。
+- 修法：新增 `client.ParachuteSkippedDraw`。
+  - 在 `AFTER_ENTITIES` 阶段，对分发器判"该画"、但原版因区段未编译而跳过的 `ParachuteEntity`，照原版的变换补画一次，用自有 buffer。
+  - 判定和原版完全相同。区段在实体循环之前编译，到这个阶段之间不会再编译，所以不会画两次。
+- 测试 `tools/ai/test_chute_skip_draw.py` 7/7（源码检查，变异 6/6）。
+- 编译通过：容器里用真 MC + Forge 编译。
+- 运行已验（容器真客户端，`tools/ai/pc7/realvs/` 的 `-Dpc7.skip2=true`）：一顶伞放在镜头从没看过的天空里，20 刻后镜头转向它。
+  - 修复前：转向后 65 帧里有 3 帧伞没画。
+  - 修复后：76 帧里原版跳过 4 帧，补画正好 4 帧。
+- 运行待验：飞行中跟着飞机拍的视角，也就是 CREW 那 31 帧的场景，待 PA-3 下次录像时由探针再计一次。
+
 ## 7 风险与未知
 - 【待证，Fable #3】VS 的 `ticksSinceStoodOnShip` 在 LevelTick END 时是否已经累加：已用 `SHIP_GRACE` 缓解。A11 日志打出 `onCableShip` 和 `dist`；游戏内检查"机舱里站 10 秒不掉钩"。
 - 【待证】`pointVelocity` 的单位按每秒算（除以 20）；PA-0 的 S6 会测清拖拽与不清拖拽两种，数据回来再核。

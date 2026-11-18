@@ -1,0 +1,82 @@
+package com.yourname.radaraddon.world;
+
+/**
+ * VSPEED-2 ({@link RiderChunkGate}): where a player has been in the last second or so, and whether that is speed. No game
+ * types (tools/ai/test_vspeed2_rider.py runs it as it is).
+ * <p>
+ * Speed is not the length of one tick's step. On the server a player's place follows its own packets and whatever
+ * carries it, and goes back and forth between the two when the client is behind: steps of twenty blocks either way at
+ * a ship's 20 m/s (seen in the container: such a player counted as fast), none at all for a tick or two at 250 m/s.
+ * And one long step is a teleport. So: the way made over each of the last two stretches of HALF seconds or more, by the
+ * clock, both long enough for the speed asked and both the same way. Back and forth cancels out; a teleport fills one
+ * stretch only; ticks run one upon the other to catch up change nothing, the clock is what is read.
+ */
+public final class RiderTrack {
+	private static final int KEPT = 32;
+	/** ns: the least each of the two stretches is to span. */
+	public static final long HALF = 200_000_000L;
+	private static final long SPACING = 20_000_000L;
+	private final long[] at = new long[KEPT];
+	private final double[] xs = new double[KEPT], zs = new double[KEPT];
+	private int next, kept;
+	private long now;
+	/** The world (its key's hash) the places are in. */
+	public int dimension;
+	/** ns: when last seen carried fast as the gate has it (it runs on a while after), when last really so, when last too fast for new chunks. */
+	public long gate = Long.MIN_VALUE / 2, fast = Long.MIN_VALUE / 2, tooFast = Long.MIN_VALUE / 2;
+	/** The server ticks at which `gate` and `tooFast` were last set: a time that the server spends standing still does not run them out (see RiderChunkGate). */
+	public long gateTick = Long.MIN_VALUE / 2, tooFastTick = Long.MIN_VALUE / 2;
+	/** ns and tick: when a ship in motion was last seen to carry the player, at whatever speed. Its own reads do not wait then; nothing else changes. */
+	public long own = Long.MIN_VALUE / 2, ownTick = Long.MIN_VALUE / 2;
+	/** Was fast, has stopped, and the chunk under it has not been there since: see RiderChunkGate. */
+	public boolean waitsForGround;
+	/** That wait is for one that a ship carried slowly: kept open for its own reads only. */
+	public boolean waitsOwnOnly;
+	/** The place last added, and where vanilla has the player's view centred (chunks). */
+	public double x, z;
+	public int viewX, viewZ;
+
+	/** Another world, or a new life: what was before says nothing. */
+	public void forget() {
+		kept = 0;
+		waitsForGround = false;
+		gateTick = tooFastTick = ownTick = Long.MIN_VALUE / 2;
+		own = Long.MIN_VALUE / 2;
+	}
+
+	/**
+	 * The player's place now. Kept for looking back at: one place in SPACING at the most, so that ticks run one upon the
+	 * other do not push the half second that is looked back over out of what is kept.
+	 */
+	public void add(long now, double x, double z) {
+		this.x = x;
+		this.z = z;
+		this.now = now;
+		if (kept > 0 && now - at[(next - 1 + KEPT) % KEPT] < SPACING) return;
+		at[next] = now;
+		xs[next] = x;
+		zs[next] = z;
+		next = (next + 1) % KEPT;
+		if (kept < KEPT) kept++;
+	}
+
+	/** At least `speed` m/s over the ground over each of the last two stretches, the same way? (As of the place last added.) */
+	public boolean faster(double speed) {
+		if (kept < 2) return false;
+		int a = -1, b = -1;
+		for (int i = 1; i <= kept; i++) {
+			int k = (next - i + KEPT) % KEPT;
+			if (a < 0) {
+				if (now - at[k] >= HALF) a = k;
+			} else if (at[a] - at[k] >= HALF) {
+				b = k;
+				break;
+			}
+		}
+		if (b < 0) return false;
+		double t1 = (now - at[a]) / 1.0e9, t2 = (at[a] - at[b]) / 1.0e9;
+		double ax = x - xs[a], az = z - zs[a], bx = xs[a] - xs[b], bz = zs[a] - zs[b];
+		double la = Math.sqrt(ax * ax + az * az), lb = Math.sqrt(bx * bx + bz * bz), need = 0.8 * speed;
+		return la >= need * t1 && lb >= need * t2 && ax * bx + az * bz >= 0.5 * la * lb;
+	}
+}

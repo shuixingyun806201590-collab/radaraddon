@@ -58,6 +58,55 @@ public final class SamNode {
   for(SamNode child:children)child.draw(p,out,light,overlay,mask,ages,icon);
   p.popPose();
  }
+ /** SOLDIER-4A-S: this node's slot in a soldier blend array (pre-order over the model), -1 until numbered. */
+ int soldierIndex=-1;
+ /** SOLDIER-4A-S: numbers this node and its subtree in pre-order from next; returns the next free number. */
+ int indexSoldier(int next){
+  soldierIndex=next++;
+  for(SamNode child:children)next=child.indexSoldier(next);
+  return next;
+ }
+ /** SOLDIER-4A-S: nodes in this subtree (this one included). */
+ int soldierCount(){int n=1;for(SamNode child:children)n+=child.soldierCount();return n;}
+ private static float wrapDeg(float a){float r=(a+180f)%360f;if(r<0)r+=360f;return r-180f;}
+ /**
+  * SOLDIER-4A-S soldier draw with a blend: the same clip sample as drawSoldier, each component taken w of the way from the
+  * snapshot in from (9 floats a node at soldierIndex: position, rotation, scale; rotations by the short way) when from is given
+  * and w is under 1; what is drawn goes into last. A node scaled away (blended scale under .001) is not drawn and neither is its
+  * subtree, but every node's transform still goes into last. Same LOD lists as drawSoldier.
+  */
+ void drawSoldierBlend(PoseStack p,VertexConsumer out,int light,int overlay,float t,int level,float[] s,float[] from,float w,float[] last,boolean draw){
+  float px=0,py=0,pz=0,rx=0,ry=0,rz=0,sx=1,sy=1,sz=1;
+  if(!launch[0].empty()||!launch[1].empty()||!launch[2].empty()){
+   launch[0].sample3(t,0,s);px=s[0];py=s[1];pz=s[2];
+   launch[1].sample3(t,0,s);rx=s[0];ry=s[1];rz=s[2];
+   launch[2].sample3(t,1,s);sx=s[0];sy=s[1];sz=s[2];
+  }
+  int o=soldierIndex*9;
+  if(from!=null&&w<1&&o>=0&&o+9<=from.length){
+   px=from[o]+(px-from[o])*w;py=from[o+1]+(py-from[o+1])*w;pz=from[o+2]+(pz-from[o+2])*w;
+   rx=from[o+3]+wrapDeg(rx-from[o+3])*w;ry=from[o+4]+wrapDeg(ry-from[o+4])*w;rz=from[o+5]+wrapDeg(rz-from[o+5])*w;
+   sx=from[o+6]+(sx-from[o+6])*w;sy=from[o+7]+(sy-from[o+7])*w;sz=from[o+8]+(sz-from[o+8])*w;
+  }
+  if(last!=null&&o>=0&&o+9<=last.length){last[o]=px;last[o+1]=py;last[o+2]=pz;last[o+3]=rx;last[o+4]=ry;last[o+5]=rz;last[o+6]=sx;last[o+7]=sy;last[o+8]=sz;}
+  boolean shown=draw&&Math.min(sx,Math.min(sy,sz))>=.001;
+  if(!shown){for(SamNode child:children)child.drawSoldierBlend(p,out,light,overlay,t,level,s,from,w,last,false);return;}
+  float az=rotation[2]+rz,ay=rotation[1]+ry,ax=rotation[0]+rx;
+  boolean still=px==0&&py==0&&pz==0&&az==0&&ay==0&&ax==0&&sx==1&&sy==1&&sz==1;
+  if(!still){
+   p.pushPose();p.translate(pivot[0]+px,pivot[1]+py,pivot[2]+pz);
+   if(az!=0)p.mulPose(Axis.ZP.rotationDegrees(az));
+   if(ay!=0)p.mulPose(Axis.YP.rotationDegrees(ay));
+   if(ax!=0)p.mulPose(Axis.XP.rotationDegrees(ax));
+   if(sx!=1||sy!=1||sz!=1)p.scale(sx,sy,sz);
+   p.translate(-pivot[0],-pivot[1],-pivot[2]);
+  }
+  var pose=p.last();
+  List<float[]> list=soldierQuads!=null&&level>=0&&level<soldierQuads.length?soldierQuads[level]:quads;
+  for(float[] q:list)for(int i=0;i<32;i+=8)out.vertex(pose.pose(),q[i],q[i+1],q[i+2]).color(1f,1f,1f,1f).uv(q[i+3],q[i+4]).overlayCoords(overlay).uv2(light).normal(pose.normal(),q[i+5],q[i+6],q[i+7]).endVertex();
+  for(SamNode child:children)child.drawSoldierBlend(p,out,light,overlay,t,level,s,from,w,last,true);
+  if(!still)p.popPose();
+ }
  /** Soldier LOD lists (PL-016 S8): level i keeps quads whose longest edge is at least edges[i]; built once per model load. */
  private List<float[]>[] soldierQuads;
  @SuppressWarnings("unchecked")

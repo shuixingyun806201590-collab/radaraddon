@@ -1,0 +1,81 @@
+1794978392227 driver tick alive, soldier.test=true
+1794978403315 SETUP town 0 sectors 1 ground y -60
+1794978403327 K setup: low wall z -2 (x -10..10, 2 high, gaps); camera / target at -8.5 -14.5 up 5.0
+1794978404253 K1 SMOKED BOUND squad: [攻城] 第 0 城：在 0, -60, 8 生成 4/4 名士兵 [1, 0, 0, 0]（0 步枪 1 机枪 2 精确射手 3 肩扛防空 4 火箭筒；城内现有 4）
+1794978422602 tick 600 level true players 1 seen 12 start 212 time 600
+1794978443204 K2 PLAYER SMOKE squad: [攻城] 第 0 城：在 0, -60, 8 生成 4/4 名士兵 [1, 0, 0, 0]（0 步枪 1 机枪 2 精确射手 3 肩扛防空 4 火箭筒；城内现有 4）
+1794978449201 K2 the player's smoke bursts half way at -5 -60 -5
+1794978452599 tick 1200 level true players 1 seen 12 start 212 time 1200
+1794978473206 K3 FALL BACK squad: [攻城] 第 0 城：在 0, -60, 8 生成 6/6 名士兵 [1, 2, 0, 0, 0, 0]（0 步枪 1 机枪 2 精确射手 3 肩扛防空 4 火箭筒；城内现有 6）
+1794978481213 K3 the player kills 4 of the squad (members 2..5): 2 left of 6
+1794978482598 tick 1800 level true players 1 seen 12 start 212 time 1800
+1794978483200 K3 camera to the side (player hidden: the squad runs and holds with no target)
+1794978512598 tick 2400 level true players 1 seen 12 start 212 time 2400
+1794978538198 DONE
+1794978405207 P 2s | 387 m0 k1 p4 -0.5,8.5 engage aim | 388 m1 k0 p2 0.5,8.5 engage aim | 389 m2 k0 p2 1.5,8.5 engage aim | 390 m3 k0 p2 -0.5,9.5 engage aim
+1794978407202 P 4s | 387 m0 k1 p2 -0.5,8.5 engage aim | 388 m1 k0 p2 0.4,8.6 engage aim | 389 m2 k0 p6 -1.4,3.8 advance aim | 390 m3 k0 p2 -0.5,9.5 engage aim
+1794978409205 P 6s | 387 m0 k1 p2 -0.4,8.4 engage | 388 m1 k0 p1 -0.3,5.6 hunt | 389 m2 k0 p1 -2.3,0.7 hunt | 390 m3 k0 p1 -3.3,6.6 hunt
+1794978411203 P 8s | 387 m0 k1 p1 -3.5,2.9 hunt | 388 m1 k0 p2 -2.9,0.4 peek | 389 m2 k0 p1 -3.4,-0.4 move | 390 m3 k0 p1 -3.7,0.0 hunt
+1794978413202 P 10s | 387 m0 k1 p1 -3.9,-2.7 hunt | 388 m1 k0 p1 -3.1,0.2 move | 389 m2 k0 p2 -4.4,-3.3 engage aim | 390 m3 k0 p2 -5.3,-4.3 engage aim
+1794978415203 P 12s | 387 m0 k1 p2 -4.3,-3.1 engage aim | 388 m1 k0 p0 -0.1,0.5 hold | 389 m2 k0 p6 -4.5,-5.0 advance aim | 390 m3 k0 p2 -5.3,-4.3 engage aim
+1794978417202 P 14s | 387 m0 k1 p2 -4.3,-3.1 engage aim | 388 m1 k0 p0 -0.1,0.5 hold | 389 m2 k0 p2 -6.0,-7.1 engage aim | 390 m3 k0 p2 -5.3,-4.3 engage aim
+1794978419201 P 16s | 387 m0 k1 p2 -4.3,-3.1 engage aim | 388 m1 k0 p0 1.1,-2.6 hold | 389 m2 k0 p2 -6.0,-7.1 engage aim | 390 m3 k0 p6 -14.4,-6.7 advance aim
+1794978421200 P 18s | 387 m0 k1 p1 -3.5,-2.5 cover aim | 388 m1 k0 p0 1.1,-2.6 hold | 389 m2 k0 p2 -6.0,-7.1 engage aim | 390 m3 k0 p2 -15.2,-7.2 engage aim
+1794978423204 P 20s | 387 m0 k1 p3 -3.3,-2.2 reload aim | 388 m1 k0 p2 1.1,-2.6 engage aim | 389 m2 k0 p5 -6.0,-7.1 cover aim | 390 m3 k0 p2 -15.2,-7.2 engage aim
+1794978425199 P 22s | 387 m0 k1 p2 -3.3,-2.2 engage aim | 388 m1 k0 p2 1.1,-2.6 engage aim | 389 m2 k0 p5 -6.0,-7.1 cover aim | 390 m3 k0 p2 -15.2,-7.2 engage aim
+1794978427202 P 24s | 387 m0 k1 p2 -3.3,-2.2 engage aim | 388 m1 k0 p2 1.1,-2.6 engage aim | 389 m2 k0 p2 -6.0,-7.1 engage aim | 390 m3 k0 p2 -15.2,-7.2 engage aim
+1794978429201 P 26s | 387 m0 k1 p2 -3.3,-2.2 engage aim | 388 m1 k0 p2 0.4,-1.7 engage aim | 389 m2 k0 p2 -6.0,-7.1 engage aim | 390 m3 k0 p6 -17.6,-16.3 advance aim
+1794978431202 P 28s | 387 m0 k1 p2 -3.3,-2.2 engage aim | 388 m1 k0 p2 3.9,-5.8 engage | 389 m2 k0 p2 -6.0,-7.1 engage aim | 390 m3 k0 p2 -18.3,-17.3 engage aim
+1794978433201 P 30s | 387 m0 k1 p5 -3.5,-0.0 cover aim | 388 m1 k0 p3 3.9,-5.8 reload | 389 m2 k0 p3 -6.0,-7.1 reload aim | 390 m3 k0 p2 -18.3,-17.3 engage aim
+1794978435202 P 32s | 387 m0 k1 p5 -3.5,-0.0 cover aim | 388 m1 k0 p1 3.0,-5.9 hunt | 389 m2 k0 p2 -6.0,-7.1 engage aim | 390 m3 k0 p3 -18.3,-17.3 reload aim
+1794978437200 P 34s | 387 m0 k1 p2 -3.5,-0.0 engage aim | 388 m1 k0 p2 2.1,-4.8 engage aim | 389 m2 k0 p2 -6.0,-7.1 engage aim | 390 m3 k0 p3 -18.3,-17.3 reload aim
+1794978439201 P 36s | 387 m0 k1 p2 -3.5,-0.0 engage aim | 388 m1 k0 p2 4.4,-6.3 engage | 389 m2 k0 p2 -6.0,-7.1 engage aim | 390 m3 k0 p2 -18.3,-17.3 engage aim
+1794978441200 P 38s | 387 m0 k1 p2 -3.5,-0.0 engage aim | 388 m1 k0 p1 2.4,-6.5 move | 389 m2 k0 p5 -6.0,-7.1 cover aim | 390 m3 k0 p6 -10.8,-25.2 advance aim
+1794978443205 P 40s | 454 m0 k1 p0 -0.5,8.5 - | 455 m1 k0 p0 0.5,8.5 - | 456 m2 k0 p0 1.5,8.5 - | 457 m3 k0 p0 -0.5,9.5 -
+1794978445201 P 42s | 454 m0 k1 p2 -0.5,8.5 engage aim | 455 m1 k0 p2 0.5,8.5 engage aim | 456 m2 k0 p2 1.5,8.5 engage aim | 457 m3 k0 p2 -0.5,9.5 engage aim
+1794978447201 P 44s | 454 m0 k1 p2 -0.5,8.5 engage | 455 m1 k0 p2 0.4,8.6 engage | 456 m2 k0 p6 -2.3,0.7 advance aim | 457 m3 k0 p2 -0.5,9.5 engage
+1794978449202 P 46s | 454 m0 k1 p1 -2.2,6.4 hunt | 455 m1 k0 p1 -2.9,5.0 hunt | 456 m2 k0 p1 -3.5,-1.3 hunt | 457 m3 k0 p1 -2.7,5.7 hunt
+1794978451201 P 48s | 454 m0 k1 p1 -3.5,-0.9 hunt | 455 m1 k0 p1 -3.8,-2.6 hunt | 456 m2 k0 p2 -6.4,-7.4 engage aim | 457 m3 k0 p1 -3.5,-1.9 hunt
+1794978453201 P 50s | 454 m0 k1 p1 -6.5,-7.7 hunt | 455 m1 k0 p1 -7.0,-9.2 hunt | 456 m2 k0 p2 -7.5,-9.8 engage aim | 457 m3 k0 p1 -6.9,-8.6 hunt
+1794978455201 P 52s | 454 m0 k1 p2 -6.9,-8.9 engage aim | 455 m1 k0 p2 -6.8,-9.6 engage aim | 456 m2 k0 p2 -7.7,-10.1 engage aim | 457 m3 k0 p2 -7.6,-8.8 engage aim
+1794978457204 P 54s | 454 m0 k1 p2 -6.9,-8.9 engage aim | 455 m1 k0 p2 -6.8,-9.6 engage aim | 456 m2 k0 p2 -7.7,-10.1 engage aim | 457 m3 k0 p2 -7.6,-8.8 engage aim
+1794978459205 P 56s | 454 m0 k1 p2 -6.9,-8.9 engage aim | 455 m1 k0 p6 1.0,-12.8 advance aim | 456 m2 k0 p2 -7.7,-10.1 engage aim | 457 m3 k0 p6 -16.2,-9.2 advance aim
+1794978461201 P 58s | 454 m0 k1 p2 -7.1,-8.8 engage aim | 455 m1 k0 p2 1.6,-13.5 engage aim | 456 m2 k0 p3 -6.5,-7.3 reload | 457 m3 k0 p2 -16.2,-9.2 engage aim
+1794978463201 P 60s | 454 m0 k1 p3 -6.7,-7.8 reload | 455 m1 k0 p2 1.6,-13.5 engage aim | 456 m2 k0 p3 -6.3,-6.9 reload | 457 m3 k0 p2 -16.2,-9.2 engage aim
+1794978465200 P 62s | 454 m0 k1 p2 -7.1,-8.2 engage aim | 455 m1 k0 p2 1.6,-13.5 engage aim | 456 m2 k0 p2 -6.1,-7.7 engage aim | 457 m3 k0 p2 -16.2,-9.2 engage aim
+1794978467201 P 64s | 454 m0 k1 p2 -7.1,-8.2 engage aim | 455 m1 k0 p3 1.6,-13.5 reload aim | 456 m2 k0 p2 -6.1,-7.7 engage aim | 457 m3 k0 p2 -16.2,-9.2 engage aim
+1794978469201 P 66s | 454 m0 k1 p2 -7.1,-8.2 engage aim | 455 m1 k0 p2 1.6,-13.5 engage aim | 456 m2 k0 p2 -6.1,-7.7 engage aim | 457 m3 k0 p6 -16.8,-18.7 advance aim
+1794978471200 P 68s | 454 m0 k1 p2 -7.1,-8.2 engage aim | 455 m1 k0 p6 -1.1,-16.3 advance aim | 456 m2 k0 p5 -6.4,-7.6 cover aim | 457 m3 k0 p2 -17.2,-19.2 engage aim
+1794978473208 P 70s | 470 m0 k1 p0 -0.5,8.5 - | 471 m1 k2 p0 0.5,8.5 - | 472 m2 k0 p0 1.5,8.5 - | 473 m3 k0 p0 -0.5,9.5 - | 474 m4 k0 p0 0.5,9.5 - | 475 m5 k0 p0 1.5,9.5 -
+1794978475201 P 72s | 470 m0 k1 p2 -0.5,8.5 engage aim | 471 m1 k2 p2 0.5,8.5 engage aim | 472 m2 k0 p2 1.5,8.5 engage aim | 473 m3 k0 p2 -0.5,9.5 engage aim | 474 m4 k0 p2 0.5,9.5 engage aim | 475 m5 k0 p2 1.5,9.5 engage aim
+1794978477201 P 74s | 470 m0 k1 p2 -0.8,8.7 engage aim | 471 m1 k2 p2 0.6,8.3 engage aim | 472 m2 k0 p6 -2.5,0.3 advance aim | 473 m3 k0 p2 -0.5,9.5 engage aim | 474 m4 k0 p6 -2.4,1.2 advance aim | 475 m5 k0 p2 1.5,9.5 engage aim
+1794978479201 P 76s | 470 m0 k1 p1 -1.9,7.1 hunt | 471 m1 k2 p1 -2.1,5.8 hunt | 472 m2 k0 p2 -2.6,-0.7 peek | 473 m3 k0 p1 -2.5,6.6 hunt | 474 m4 k0 p1 -3.5,-2.1 hunt | 475 m5 k0 p1 -1.2,6.8 hunt
+1794978481213 P 78s | 470 m0 k1 p1 -3.5,0.6 hunt | 471 m1 k2 p1 -3.5,-1.7 hunt
+1794978483200 P 80s | 470 m0 k1 p1 -5.5,5.3 move RET | 471 m1 k2 p1 -3.8,1.2 move RET
+1794978485199 P 82s | 470 m0 k1 p1 -3.9,12.2 move RET | 471 m1 k2 p1 -2.1,8.0 move RET
+1794978487199 P 84s | 470 m0 k1 p1 -1.4,18.8 move RET | 471 m1 k2 p1 -0.2,14.9 move RET
+1794978489198 P 86s | 470 m0 k1 p0 -1.5,20.0 hold HOLD | 471 m1 k2 p0 1.5,20.1 hold HOLD
+1794978491201 P 88s | 470 m0 k1 p0 -1.5,20.0 hold HOLD | 471 m1 k2 p0 1.5,20.1 hold HOLD
+1794978493199 P 90s | 470 m0 k1 p0 -1.5,20.0 hold HOLD | 471 m1 k2 p0 1.5,20.1 hold HOLD
+1794978495201 P 92s | 470 m0 k1 p0 -1.5,20.0 hold HOLD | 471 m1 k2 p0 1.5,20.1 hold HOLD
+1794978497199 P 94s | 470 m0 k1 p0 -1.5,20.0 hold HOLD | 471 m1 k2 p0 1.5,20.1 hold HOLD
+1794978499198 P 96s | 470 m0 k1 p0 -1.5,20.0 hold HOLD | 471 m1 k2 p0 1.5,20.1 hold HOLD
+1794978501200 P 98s | 470 m0 k1 p0 -1.5,20.0 hold HOLD | 471 m1 k2 p0 1.5,20.1 hold HOLD
+1794978503198 P 100s | 470 m0 k1 p0 -1.5,20.0 hold HOLD | 471 m1 k2 p0 1.5,20.1 hold HOLD
+1794978505204 P 102s | 470 m0 k1 p0 -1.5,20.0 hold HOLD | 471 m1 k2 p0 1.5,20.1 hold HOLD
+1794978507200 P 104s | 470 m0 k1 p0 -1.5,20.0 hold HOLD | 471 m1 k2 p0 1.5,20.1 hold HOLD
+1794978509198 P 106s | 470 m0 k1 p0 -1.5,20.0 hold HOLD | 471 m1 k2 p0 1.5,20.1 hold HOLD
+1794978511199 P 108s | 470 m0 k1 p0 -1.5,20.0 hold HOLD | 471 m1 k2 p0 1.5,20.1 hold HOLD
+1794978513201 P 110s | 470 m0 k1 p0 -1.5,20.0 hold HOLD | 471 m1 k2 p0 1.5,20.1 hold HOLD
+1794978515203 P 112s | 470 m0 k1 p0 -1.5,20.0 hold HOLD | 471 m1 k2 p0 1.5,20.1 hold HOLD
+1794978517201 P 114s | 470 m0 k1 p0 -1.5,20.0 hold HOLD | 471 m1 k2 p0 1.5,20.1 hold HOLD
+1794978519199 P 116s | 470 m0 k1 p1 -2.5,15.2 hunt | 471 m1 k2 p1 -0.0,15.2 hunt
+1794978521202 P 118s | 470 m0 k1 p1 -2.5,7.4 hunt | 471 m1 k2 p1 -2.1,8.0 hunt
+1794978523199 P 120s | 470 m0 k1 p1 -3.5,-0.2 hunt | 471 m1 k2 p1 -3.5,0.6 hunt
+1794978525198 P 122s | 470 m0 k1 p1 -6.4,-7.2 hunt | 471 m1 k2 p1 -6.2,-6.2 hunt
+1794978527198 P 124s | 470 m0 k1 p1 -8.0,-11.2 hunt | 471 m1 k2 p1 -7.3,-11.8 hunt
+1794978529199 P 126s | 470 m0 k1 p1 -13.8,-13.5 hunt | 471 m1 k2 p1 -1.1,-14.2 hunt
+1794978531200 P 128s | 470 m0 k1 p1 -14.3,-18.3 hunt | 471 m1 k2 p1 -1.7,-21.6 hunt
+1794978533201 P 130s | 470 m0 k1 p1 -16.0,-23.8 hunt | 471 m1 k2 p1 5.9,-21.7 hunt
+1794978535199 P 132s | 470 m0 k1 p1 -21.7,-21.5 hunt | 471 m1 k2 p1 9.5,-21.3 hunt
+1794978537199 P 134s | 470 m0 k1 p1 -24.5,-20.9 hunt | 471 m1 k2 p1 14.4,-18.5 hunt

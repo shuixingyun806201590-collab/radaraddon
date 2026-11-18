@@ -1,0 +1,26 @@
+package com.yourname.radaraddon.mixin;
+
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.chunk.LevelChunk;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Redirect;
+
+/**
+ * Prototype (bench only, -Dvspeed.nosync=true): Forge makes every entity that moves into a chunk load that chunk at once,
+ * on the server's thread (Entity.setPosRaw: "ensure target chunk is loaded"). A player carried at 250 m/s over ground
+ * that is not made yet makes the server's thread generate a chunk and wait for it sixteen times a second. Here the chunk
+ * is only taken when it is there.
+ */
+@Mixin(Entity.class)
+public abstract class MixinEntityNoSyncChunk {
+	private static final boolean ON = Boolean.getBoolean("vspeed.nosync");
+
+	@Redirect(method = {"setPosRaw(DDD)V", "m_20343_(DDD)V"}, at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;m_6325_(II)Lnet/minecraft/world/level/chunk/LevelChunk;"), remap = false, require = 0)
+	private LevelChunk vspeed$noSyncLoad(Level level, int cx, int cz) {
+		if (ON && level instanceof ServerLevel sl) return sl.getChunkSource().getChunkNow(cx, cz);
+		return level.getChunk(cx, cz);
+	}
+}

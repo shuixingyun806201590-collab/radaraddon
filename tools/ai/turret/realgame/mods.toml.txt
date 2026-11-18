@@ -1,0 +1,20 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="self-test"
+[[mods]]
+modId="radaraddon"
+version="0.0.0-turret-selftest"
+displayName="PL-023 turret self-test"
+description="radaraddon's turret ring (real sources) with stand-ins for the rest of the mod"
+[[dependencies.radaraddon]]
+modId="create"
+mandatory=true
+versionRange="[0.5.1,)"
+ordering="AFTER"
+side="BOTH"
+[[dependencies.radaraddon]]
+modId="createbigcannons"
+mandatory=true
+versionRange="[5.8,)"
+ordering="AFTER"
+side="BOTH"

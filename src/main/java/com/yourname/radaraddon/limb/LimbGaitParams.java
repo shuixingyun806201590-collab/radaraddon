@@ -49,6 +49,34 @@ public final class LimbGaitParams {
 	 * (a foot further forward reaches further down when the nose is up) - walking (standing the foot does not move along).
 	 */
 	public double pitch;
+	/**
+	 * R3f (user 11-17 「原地转向 大概要是15秒左右就能转360°」): a turn on the spot - the most it turns (deg/s, the plan's;
+	 * 0 = a walk, not a turn on the spot) and this tick's rate (deg/s, + right; LimbLegControl#steer): every foot runs along
+	 * its arc about the centre of mass ({@link #spinAlong}; LimbGait#spinFoot).
+	 */
+	public double spinMax, spin;
+	/** R3f: how much further out than {@link #out} the foot stands turning on the spot (blocks; it steps there, LimbGait#spinFoot). */
+	public double spinOut;
+	/**
+	 * R3f: what the body turns about on the spot - its centre of mass - from the hips' centroid (walk frame, blocks): a
+	 * player's walker need not carry its mass in the middle of its legs (offline the legs on the front half turning about
+	 * their hips' centroid carried the mass round a 2.5-block circle).
+	 */
+	public double spinAlong, spinSide;
+	/**
+	 * R3i (user 11-18 「尽量站着 如果不能保持平衡就趴下」): standing, the foot held off its stand point (blocks, in its own
+	 * frame: along its facing, to its right - the hip's yaw) - the body moved over the feet a lost leg left
+	 * (LimbWalkPlan#standShift). 0 / 0: where the stand puts it.
+	 */
+	public double holdAlong, holdSide;
+	/**
+	 * LIMB-5 (user 11-18 「那现在能否让驾驶员去操作了」): the driver's throttle, 0..1 - the stride at this share
+	 * (LimbLegControl#steer: the targets and the ground sampled where the feet land alike), the cadence and the lift as
+	 * planned: at 0 the feet step in place and hold the body (offline, the whole ramp scaled - the lift too - the trot
+	 * rocked onto a diagonal pair and coasted 0.4 m/s for seconds). The speed changes without a new plan or a jump in the
+	 * legs' phase (LimbDriveMath#throttleAt). 1 for a walk asked by command.
+	 */
+	public double throttle = 1.0;
 
 	public LimbGaitParams copy() {
 		LimbGaitParams c = new LimbGaitParams();
@@ -78,6 +106,14 @@ public final class LimbGaitParams {
 		c.uprightStand = uprightStand;
 		c.pitchLean = pitchLean;
 		c.pitch = pitch;
+		c.spinMax = spinMax;
+		c.spin = spin;
+		c.spinOut = spinOut;
+		c.spinAlong = spinAlong;
+		c.spinSide = spinSide;
+		c.holdAlong = holdAlong;
+		c.holdSide = holdSide;
+		c.throttle = throttle;
 		return c;
 	}
 }

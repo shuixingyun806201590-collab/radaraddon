@@ -1,0 +1,13 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="test"
+[[mods]]
+modId="sfxprobe"
+version="1.0"
+displayName="SFX hit probe"
+[[dependencies.sfxprobe]]
+modId="createbigcannons"
+mandatory=true
+versionRange="[5.0,)"
+ordering="AFTER"
+side="BOTH"

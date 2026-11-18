@@ -456,6 +456,8 @@ public final class LimbAdapt {
 	/** Foothold: ground samples along the foot's path around where it lands, {@link #HOLD_STEP} apart, the landing in the middle. */
 	public static final int HOLD_SAMPLES = 13;
 	public static final double HOLD_STEP = 0.25;
+	/** R3f: a turning-on-the-spot foot's foothold - flat this many samples either side (its radius). */
+	public static final int SPIN_HOLD_STEPS = 2;
 	/** Footholds tried (blocks along the path from the plain landing), nearest first. */
 	private static final double[] HOLD_SHIFTS = {0.0, 0.25, -0.25, 0.5, -0.5, 0.75, -0.75};
 	/** The highest step a foothold may be above the ground the foot leaves (higher: a trunk, a wall - not a step). */
@@ -474,18 +476,28 @@ public final class LimbAdapt {
 	 * column tops at {@link #holdAt}(k) (NaN = unknown). None fits: the flattest of them; nothing known: 0.
 	 */
 	public static double foothold(double[] ground, double from) {
+		return foothold(ground, from, 1);
+	}
+
+	/**
+	 * R3f: as {@link #foothold(double[], double)}, the foot standing on one height {@code steps} samples either side
+	 * ({@link #HOLD_STEP} apart; the walk's 1). A turn on the spot takes 2 - the foot's radius: its feet come down beside
+	 * edges that run along their arcs, and a foot whose centre stood a quarter of a block in from a terrace's edge slid off it
+	 * (offline, the body rolled 36°).
+	 */
+	public static double foothold(double[] ground, double from, int steps) {
 		if (ground == null || ground.length < HOLD_SAMPLES) {
 			return 0.0;
 		}
-		int mid = (HOLD_SAMPLES - 1) / 2;
+		int mid = (HOLD_SAMPLES - 1) / 2, w = Math.max(1, steps);
 		double best = 0.0, bestSpread = Double.POSITIVE_INFINITY;
 		for (double s : HOLD_SHIFTS) {
 			int k = mid + (int) Math.round(s / HOLD_STEP);
-			if (k - 1 < 0 || k + 1 >= HOLD_SAMPLES || !Double.isFinite(ground[k])) {
+			if (k - w < 0 || k + w >= HOLD_SAMPLES || !Double.isFinite(ground[k])) {
 				continue;
 			}
 			double lo = ground[k], hi = ground[k];
-			for (int d = -1; d <= 1; d++) {
+			for (int d = -w; d <= w; d++) {
 				double gk = ground[k + d];
 				lo = Math.min(lo, Double.isFinite(gk) ? gk : Double.NEGATIVE_INFINITY);
 				hi = Math.max(hi, Double.isFinite(gk) ? gk : Double.POSITIVE_INFINITY);

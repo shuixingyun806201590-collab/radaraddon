@@ -1,0 +1,34 @@
+VFX-HIT-2 acceptance 4f: where the vanilla eyes shader lands under Oculus 1.8.0 (Modrinth oculus-mc1.20.1-1.8.0.jar, sha512 checked).
+Decompiled with CFR from net/irisshaders/iris/mixin/MixinGameRenderer.class:
+
+    @Inject(method={"getParticleShader"}, at={@At(value="HEAD")}, cancellable=true)
+    private static void iris$overrideParticleShader(CallbackInfoReturnable<ShaderInstance> cir) {
+        if (MixinGameRenderer.isPhase(WorldRenderingPhase.RAIN_SNOW)) {
+            MixinGameRenderer.override(ShaderKey.WEATHER, cir);
+        } else if (ShadowRenderer.ACTIVE) {
+            MixinGameRenderer.override(ShaderKey.SHADOW_PARTICLES, cir);
+        } else if (MixinGameRenderer.shouldOverrideShaders()) {
+            MixinGameRenderer.override(ShaderKey.PARTICLES, cir);
+        }
+    }
+    ...
+    @Inject(method={"getRendertypeEyesShader"}, at={@At(value="HEAD")}, cancellable=true)
+    private static void iris$overrideEntityEyesShader(CallbackInfoReturnable<ShaderInstance> cir) {
+        if (ShadowRenderer.ACTIVE) {
+            MixinGameRenderer.override(ShaderKey.SHADOW_ENTITIES_CUTOUT, cir);
+        } else if (MixinGameRenderer.isBlockEntities()) {
+            MixinGameRenderer.override(ShaderKey.BLOCK_ENTITY, cir);
+        } else if (MixinGameRenderer.shouldOverrideShaders()) {
+            MixinGameRenderer.override(ShaderKey.ENTITIES_EYES, cir);
+        }
+    }
+
+    ...
+    private static boolean isBlockEntities() {
+        WorldRenderingPipeline pipeline = Iris.getPipelineManager().getPipelineNullable();
+        return pipeline != null && pipeline.getPhase() == WorldRenderingPhase.BLOCK_ENTITIES;
+    }
+
+Reading: in the particle phase (not shadow, not block entities) getRendertypeEyesShader -> ShaderKey.ENTITIES_EYES
+(BSL gbuffers_spidereyes, unlit), so HitVfxRenderType's eyes batches are self-lit under BSL. In the shadow pass it would be
+SHADOW_ENTITIES_CUTOUT; HitVfxRenderType leaves its batches empty there (ShaderPipelineCompat.shadowPass()).

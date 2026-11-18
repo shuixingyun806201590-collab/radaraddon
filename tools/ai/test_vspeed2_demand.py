@@ -1,0 +1,280 @@
+"""VSPEED-2 part 3: nothing new is generated for a view that will be gone before it is made (world/ChunkDemand).
+
+Runs the real ChunkDemand + ChunkDemandWorld against small stand-ins (no Minecraft, no fastutil: the few types used are
+written out below, backed by java.util). The stand-in RiderChunkGate says who has a chunk in view; the stand-in storage
+says which chunks are saved whole; a stand-in tracker and distance manager record what is handed back to vanilla.
+
+Checked: a view chunk's ticket is held back only when a too-fast player has it and no slow one does and the chunk with
+its neighbourhood is not saved whole; what is held is handed back the vanilla way once the player is slow, a slow
+player looks, or the look-ups come back "saved"; a ticket never given is not taken back; over land never saved nothing
+is asked of the storage (no region file); the priority handed to vanilla's throttle is one of its levels; another
+mod's view tickets (a type named like C2ME's) follow the same rule, vanilla's player ticket and any other type do not
+go that way; with the switch off nothing is held. Then each rule is broken in a copy of the source (mutations) and the
+checks must notice.
+Run: python tools/ai/test_vspeed2_demand.py
+"""
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[2]
+SRC = ROOT / "src/main/java/com/yourname/radaraddon"
+PASS = FAIL = 0
+
+
+def check(cond, msg):
+    global PASS, FAIL
+    if cond:
+        PASS += 1
+    else:
+        FAIL += 1
+        print("FAIL", msg)
+
+
+FU = "it/unimi/dsi/fastutil/"
+STUBS = {
+    FU + "longs/LongIterator.java": "package it.unimi.dsi.fastutil.longs; public interface LongIterator { boolean hasNext(); long nextLong(); void remove(); }",
+    FU + "longs/LongOpenHashSet.java": """package it.unimi.dsi.fastutil.longs; import java.util.*;
+public class LongOpenHashSet { final LinkedHashSet<Long> s=new LinkedHashSet<>(); public boolean add(long k){return s.add(k);} public boolean remove(long k){return s.remove(k);}
+ public boolean contains(long k){return s.contains(k);} public boolean isEmpty(){return s.isEmpty();} public int size(){return s.size();} public void clear(){s.clear();}
+ public LongIterator iterator(){Iterator<Long> i=s.iterator();return new LongIterator(){public boolean hasNext(){return i.hasNext();} public long nextLong(){return i.next();} public void remove(){i.remove();}};} }""",
+    FU + "longs/Long2LongOpenHashMap.java": """package it.unimi.dsi.fastutil.longs; import java.util.*;
+public class Long2LongOpenHashMap { final HashMap<Long,Long> m=new HashMap<>(); public long get(long k){Long v=m.get(k);return v==null?0L:v;} public long put(long k,long v){Long o=m.put(k,v);return o==null?0L:o;}
+ public long remove(long k){Long o=m.remove(k);return o==null?0L:o;} public int size(){return m.size();} public void clear(){m.clear();} public Collection<Long> values(){return m.values();}
+ public boolean isEmpty(){return m.isEmpty();}
+ public class Keys { public LongIterator iterator(){Iterator<Long> i=m.keySet().iterator();return new LongIterator(){public boolean hasNext(){return i.hasNext();} public long nextLong(){return i.next();} public void remove(){i.remove();}};} }
+ public Keys keySet(){return new Keys();} }""",
+    FU + "longs/Long2ObjectMap.java": "package it.unimi.dsi.fastutil.longs; public interface Long2ObjectMap<V> { interface Entry<V> { long getLongKey(); V getValue(); } }",
+    FU + "objects/ObjectIterator.java": "package it.unimi.dsi.fastutil.objects; public interface ObjectIterator<T> extends java.util.Iterator<T> {}",
+    FU + "longs/Long2ObjectOpenHashMap.java": """package it.unimi.dsi.fastutil.longs; import java.util.*; import it.unimi.dsi.fastutil.objects.ObjectIterator;
+public class Long2ObjectOpenHashMap<V> implements Long2ObjectMap<V> { final LinkedHashMap<Long,V> m=new LinkedHashMap<>(); public V put(long k,V v){return m.put(k,v);} public V remove(long k){return m.remove(k);}
+ public boolean isEmpty(){return m.isEmpty();} public int size(){return m.size();}
+ public class Set { public ObjectIterator<Long2ObjectMap.Entry<V>> fastIterator(){Iterator<Map.Entry<Long,V>> i=m.entrySet().iterator();
+  return new ObjectIterator<Long2ObjectMap.Entry<V>>(){public boolean hasNext(){return i.hasNext();} public void remove(){i.remove();}
+   public Long2ObjectMap.Entry<V> next(){Map.Entry<Long,V> e=i.next();return new Long2ObjectMap.Entry<V>(){public long getLongKey(){return e.getKey();} public V getValue(){return e.getValue();}};}};} }
+ public Set long2ObjectEntrySet(){return new Set();} }""",
+    "net/minecraft/world/level/ChunkPos.java": """package net.minecraft.world.level; public class ChunkPos { public final int x,z; public ChunkPos(int x,int z){this.x=x;this.z=z;}
+ public static long asLong(int x,int z){return (long)x&0xFFFFFFFFL|((long)z&0xFFFFFFFFL)<<32;} public static int getX(long p){return (int)(p&0xFFFFFFFFL);} public static int getZ(long p){return (int)(p>>>32&0xFFFFFFFFL);} }""",
+    "net/minecraft/nbt/Tag.java": "package net.minecraft.nbt; public interface Tag {}",
+    "net/minecraft/nbt/TagType.java": "package net.minecraft.nbt; public class TagType<T> {}",
+    "net/minecraft/nbt/StreamTagVisitor.java": "package net.minecraft.nbt; public interface StreamTagVisitor {}",
+    "net/minecraft/nbt/StringTag.java": "package net.minecraft.nbt; public class StringTag implements Tag { public static final TagType<StringTag> TYPE=new TagType<>(); }",
+    "net/minecraft/nbt/CompoundTag.java": "package net.minecraft.nbt; public class CompoundTag implements Tag { public String status=\"\"; public String getString(String k){return k.equals(\"Status\")?status:\"\";} }",
+    "net/minecraft/nbt/visitors/FieldSelector.java": "package net.minecraft.nbt.visitors; public class FieldSelector { public final String name; public FieldSelector(net.minecraft.nbt.TagType<?> t,String n){name=n;} }",
+    "net/minecraft/nbt/visitors/CollectFields.java": """package net.minecraft.nbt.visitors; public class CollectFields implements net.minecraft.nbt.StreamTagVisitor { public net.minecraft.nbt.Tag result; public final FieldSelector[] fields;
+ public CollectFields(FieldSelector... f){fields=f;} public net.minecraft.nbt.Tag getResult(){return result;} }""",
+    "net/minecraft/world/level/chunk/storage/ChunkScanAccess.java": """package net.minecraft.world.level.chunk.storage; import java.util.concurrent.CompletableFuture;
+public interface ChunkScanAccess { CompletableFuture<Void> scanChunk(net.minecraft.world.level.ChunkPos p, net.minecraft.nbt.StreamTagVisitor v); }""",
+    "net/minecraft/resources/ResourceKey.java": "package net.minecraft.resources; public class ResourceKey<T> {}",
+    "net/minecraft/world/level/storage/LevelResource.java": "package net.minecraft.world.level.storage; public class LevelResource { public static final LevelResource ROOT=new LevelResource(); }",
+    "net/minecraft/world/level/dimension/DimensionType.java": """package net.minecraft.world.level.dimension; public class DimensionType {
+ public static java.nio.file.Path getStorageFolder(net.minecraft.resources.ResourceKey<?> k, java.nio.file.Path root){return root;} }""",
+    "net/minecraft/server/players/PlayerList.java": "package net.minecraft.server.players; public class PlayerList { public int view=6; public int getViewDistance(){return view;} }",
+    "net/minecraft/server/MinecraftServer.java": """package net.minecraft.server; import java.util.*; import net.minecraft.server.level.ServerLevel;
+public class MinecraftServer { public final List<ServerLevel> levels=new ArrayList<>(); public final net.minecraft.server.players.PlayerList list=new net.minecraft.server.players.PlayerList(); public java.nio.file.Path root;
+ public Iterable<ServerLevel> getAllLevels(){return levels;} public net.minecraft.server.players.PlayerList getPlayerList(){return list;} public java.nio.file.Path getWorldPath(net.minecraft.world.level.storage.LevelResource r){return root;} }""",
+    "net/minecraft/server/level/TicketType.java": """package net.minecraft.server.level; public class TicketType<T> { public static final TicketType<Object> PLAYER=new TicketType<>("player"); final String name;
+ public TicketType(String n){name=n;} public String toString(){return name;} }""",
+    "net/minecraft/server/level/Ticket.java": "package net.minecraft.server.level; public class Ticket<T> { final TicketType<T> type; public Ticket(TicketType<T> t){type=t;} public TicketType<T> getType(){return type;} }",
+    "net/minecraft/server/level/DistanceManager.java": """package net.minecraft.server.level; import java.util.*;
+public class DistanceManager { public final List<Long> put=new ArrayList<>(); void addTicket(long pos, Ticket<?> t){put.add(pos);} }""",
+    "net/minecraft/server/level/ChunkMap.java": """package net.minecraft.server.level; import java.util.*; import java.util.concurrent.CompletableFuture; import net.minecraft.world.level.ChunkPos;
+public class ChunkMap { public final DistanceManager manager=new DistanceManager(); public final Set<Long> savedWhole=new HashSet<>(); public int scans; public boolean failScans;
+ public DistanceManager getDistanceManager(){return manager;}
+ public net.minecraft.world.level.chunk.storage.ChunkScanAccess chunkScanner(){return (p,v)->{scans++;
+  if(failScans){CompletableFuture<Void> f=new CompletableFuture<>();f.completeExceptionally(new RuntimeException("io"));return f;}
+  if(savedWhole.contains(ChunkPos.asLong(p.x,p.z))){net.minecraft.nbt.CompoundTag c=new net.minecraft.nbt.CompoundTag();c.status="minecraft:full";((net.minecraft.nbt.visitors.CollectFields)v).result=c;}
+  return CompletableFuture.completedFuture(null);};} }""",
+    "net/minecraft/server/level/ServerChunkCache.java": """package net.minecraft.server.level; import java.util.*;
+public class ServerChunkCache { public final ChunkMap chunkMap=new ChunkMap(); public final Set<Long> loaded=new HashSet<>();
+ public Object getChunkNow(int x,int z){return loaded.contains(net.minecraft.world.level.ChunkPos.asLong(x,z))?this:null;} }""",
+    "net/minecraft/server/level/ServerLevel.java": """package net.minecraft.server.level;
+public class ServerLevel { public final ServerChunkCache cache=new ServerChunkCache(); public net.minecraft.server.MinecraftServer server; final net.minecraft.resources.ResourceKey<Object> key=new net.minecraft.resources.ResourceKey<>();
+ public ServerChunkCache getChunkSource(){return cache;} public net.minecraft.server.MinecraftServer getServer(){return server;} public net.minecraft.resources.ResourceKey<Object> dimension(){return key;} }""",
+    "net/minecraftforge/event/level/LevelEvent.java": "package net.minecraftforge.event.level; public class LevelEvent { public static class Unload extends LevelEvent { public Object getLevel(){return null;} } }",
+    "net/minecraftforge/event/server/ServerStoppedEvent.java": "package net.minecraftforge.event.server; public class ServerStoppedEvent {}",
+    "net/minecraftforge/eventbus/api/SubscribeEvent.java": "package net.minecraftforge.eventbus.api; public @interface SubscribeEvent {}",
+    "net/minecraftforge/fml/common/Mod.java": """package net.minecraftforge.fml.common; public @interface Mod { String value() default "";
+ @interface EventBusSubscriber { String modid() default ""; Bus bus() default Bus.FORGE; enum Bus { FORGE, MOD } } }""",
+    "net/minecraftforge/server/ServerLifecycleHooks.java": "package net.minecraftforge.server; public class ServerLifecycleHooks { public static net.minecraft.server.MinecraftServer server; public static net.minecraft.server.MinecraftServer getCurrentServer(){return server;} }",
+    "com/yourname/radaraddon/RadarAddonMod.java": """package com.yourname.radaraddon; public class RadarAddonMod { public static final String MOD_ID="radaraddon"; public static final Log LOGGER=new Log();
+ public static class Log { public int warns, errors; public void warn(String s,Object... a){warns++;} public void error(String s,Object... a){errors++;} public void info(String s,Object... a){} } }""",
+    "com/yourname/radaraddon/vs2/VsAheadConfig.java": "package com.yourname.radaraddon.vs2; public class VsAheadConfig { public static boolean on=true; public static boolean noNewChunks(){return on;} }",
+    # (its own test: tools/ai/test_vspeed2_place.py)
+    "com/yourname/radaraddon/world/FastPlayerPlace.java": "package com.yourname.radaraddon.world; public class FastPlayerPlace { public static int settles; public static void settle(Object manager){settles++;} }",
+    # who has a chunk in view: a too-fast player anywhere in the world (bit 1), slow players' view centres (bit 2 within range)
+    "com/yourname/radaraddon/world/RiderChunkGate.java": """package com.yourname.radaraddon.world; import java.util.*;
+public class RiderChunkGate { public static long tick; public static boolean tooFast; public static int fastX, fastZ; public static final List<int[]> slow=new ArrayList<>(); public static int lastRange;
+ public static boolean onServerThread(){return true;} public static long ticks(){return tick;}
+ public static int viewers(int dim,int cx,int cz,int range){int bits=0,least=255; if(range<64)lastRange=range;
+  if(tooFast){bits|=1;least=Math.max(Math.abs(cx-fastX),Math.abs(cz-fastZ));}
+  for(int[] p:slow){int d=Math.max(Math.abs(cx-p[0]),Math.abs(cz-p[1]));if(d<least)least=d;if(d<=range)bits|=2;}
+  return bits|least<<2;} }""",
+    "com/yourname/radaraddon/world/DemandProbe.java": """package com.yourname.radaraddon.world;
+import java.util.*; import net.minecraft.server.level.*; import net.minecraft.world.level.ChunkPos;
+public class DemandProbe {
+ public static class Tracker { public int viewDistance=12; public final List<long[]> given=new ArrayList<>();
+  private void onLevelChange(long pos,int level,boolean had,boolean has){given.add(new long[]{pos,level,had?1:0,has?1:0});} }
+ static ServerLevel level; static Tracker tracker;
+ static void turn(int n){for(int i=0;i<n;i++){RiderChunkGate.tick++;ChunkDemand.begin(level.getChunkSource().chunkMap.getDistanceManager());ChunkDemand.end();}}
+ static boolean give(int x,int z){ChunkDemand.begin(level.getChunkSource().chunkMap.getDistanceManager());boolean r=ChunkDemand.intercept(tracker,ChunkPos.asLong(x,z),true);ChunkDemand.end();return r;}
+ static boolean take(int x,int z){return ChunkDemand.intercept(tracker,ChunkPos.asLong(x,z),false);}
+ static boolean back(int x,int z){for(long[] g:tracker.given)if(g[0]==ChunkPos.asLong(x,z)&&g[2]==0&&g[3]==1)return true;return false;}
+ public static void main(String[] a) throws Exception {
+  java.nio.file.Path root=java.nio.file.Paths.get(a[0]); java.nio.file.Files.createDirectories(root.resolve("region"));
+  net.minecraft.server.MinecraftServer s=new net.minecraft.server.MinecraftServer(); s.root=root; level=new ServerLevel(); level.server=s; s.levels.add(level);
+  net.minecraftforge.server.ServerLifecycleHooks.server=s; tracker=new Tracker(); ChunkMap map=level.getChunkSource().chunkMap;
+  // saved whole: every chunk with |x|, |z| <= 10 (region 0,0 and its three neighbours have files; the land out east has none)
+  for(String r:new String[]{"r.0.0.mca","r.-1.0.mca","r.0.-1.mca","r.-1.-1.mca"})java.nio.file.Files.createFile(root.resolve("region").resolve(r));
+  for(int x=-10;x<=10;x++)for(int z=-10;z<=10;z++)map.savedWhole.add(ChunkPos.asLong(x,z));
+  turn(1);
+  // 1. nobody is too fast
+  System.out.println("NOBODY held="+give(200,0));
+  // 2. too fast, over land never saved: held; taken back before it was ever given: nothing to take; the storage is not asked
+  RiderChunkGate.tooFast=true; RiderChunkGate.fastX=200; RiderChunkGate.fastZ=0; int scans=map.scans;
+  boolean h=give(200,0), t=take(200,0), t2=take(200,0);
+  System.out.println("NEVER held="+h+" taken="+t+" takenAgain="+t2+" scans="+(map.scans-scans)+" range="+RiderChunkGate.lastRange);
+  // 3. a slow player has the chunk in view too
+  RiderChunkGate.slow.add(new int[]{205,0}); System.out.println("SLOWTOO held="+give(200,0)); RiderChunkGate.slow.clear();
+  // 4. too fast over saved land: held until the look-ups are back, then handed to vanilla
+  RiderChunkGate.fastX=0; boolean first=give(0,0); turn(8);
+  long[] g=tracker.given.isEmpty()?new long[4]:tracker.given.get(0);
+  System.out.println("SAVED first="+first+" back="+back(0,0)+" level="+g[1]+" again="+give(0,0)+" scans="+map.scans);
+  // 5. the edge of saved land: (8,0) has (12,0) within 4, which is not saved
+  boolean e=give(8,0); turn(8); System.out.println("EDGE held="+e+" back="+back(8,0)+" inside="+give(6,0));
+  // 6. loaded whole counts as saved
+  for(int x=36;x<=44;x++)for(int z=-4;z<=4;z++)level.getChunkSource().loaded.add(ChunkPos.asLong(x,z));
+  RiderChunkGate.fastX=40; System.out.println("LOADED held="+give(40,0));
+  // 7. held, then the player slows down: handed back, with a priority vanilla's throttle has a list for
+  RiderChunkGate.fastX=300; boolean far=give(300,0), far2=give(340,0); int before=tracker.given.size(); turn(4); int still=tracker.given.size()-before;
+  RiderChunkGate.tooFast=false; RiderChunkGate.slow.add(new int[]{300,0}); turn(2);
+  long top=0; for(long[] q:tracker.given)top=Math.max(top,q[1]);
+  System.out.println("SLOWS held="+far+" whileFast="+still+" back="+back(300,0)+" backFar="+back(340,0)+" topLevel="+top);
+  RiderChunkGate.slow.clear();
+  // 8. another mod's view tickets
+  TicketType<Object> c2me=new TicketType<>("c2me_no_tick_vd"), other=new TicketType<>("radaraddon_ai_air");
+  DistanceManager dm=map.getDistanceManager(); RiderChunkGate.tooFast=true; RiderChunkGate.fastX=500;
+  boolean v=ChunkDemand.interceptView(dm,ChunkPos.asLong(500,0),new Ticket<>(c2me),true), vp=ChunkDemand.interceptView(dm,ChunkPos.asLong(500,1),new Ticket<>(TicketType.PLAYER),true),
+   vo=ChunkDemand.interceptView(dm,ChunkPos.asLong(500,2),new Ticket<>(other),true), vt=ChunkDemand.interceptView(dm,ChunkPos.asLong(500,0),new Ticket<>(c2me),false),
+   vt2=ChunkDemand.interceptView(dm,ChunkPos.asLong(500,0),new Ticket<>(c2me),false);
+  for(int x=480;x<=520;x++)for(int z=-20;z<=20;z++)ChunkDemand.interceptView(dm,ChunkPos.asLong(x,z),new Ticket<>(c2me),true);
+  turn(4); int putFast=dm.put.size(); RiderChunkGate.tooFast=false; RiderChunkGate.slow.add(new int[]{500,0}); turn(2); int firstTurn=dm.put.size();
+  boolean nearFirst=true; for(long p:dm.put)nearFirst&=Math.max(Math.abs(ChunkPos.getX(p)-500),Math.abs(ChunkPos.getZ(p)))<=1;
+  // none of them loads: no more than a few are out; then each loads the turn after it was put on: all go back in the end
+  turn(60); int out=dm.put.size();
+  for(int i=0;i<400;i++){for(long p:dm.put)level.getChunkSource().loaded.add(p);turn(1);}
+  System.out.println("VIEW held="+v+" player="+vp+" other="+vo+" taken="+vt+" takenAgain="+vt2+" putWhileFast="+putFast+" firstTurn="+firstTurn+" nearFirst="+nearFirst+" out="+out+" all="+dm.put.size());
+  RiderChunkGate.slow.clear();
+  // 9. the switch off: nothing held, what was held goes back
+  RiderChunkGate.tooFast=true; RiderChunkGate.fastX=700; boolean on=give(700,0); com.yourname.radaraddon.vs2.VsAheadConfig.on=false; boolean off=give(701,0); turn(2);
+  System.out.println("SWITCH on="+on+" off="+off+" back="+back(700,0)); com.yourname.radaraddon.vs2.VsAheadConfig.on=true;
+  // 10. the question others ask (AI aircraft): saved within a radius
+  turn(1); boolean q1=false,q2=false; for(int i=0;i<12;i++){q1=ChunkDemand.saved(level,0,0,5);q2=ChunkDemand.saved(level,7,0,5);turn(1);}
+  System.out.println("ASK inside="+q1+" edge="+q2+" never="+ChunkDemand.saved(level,900,0,3));
+  // 11. a look-up that fails counts as not saved, and is said once
+  map.failScans=true; RiderChunkGate.fastX=-9; int w0=com.yourname.radaraddon.RadarAddonMod.LOGGER.warns; boolean f1=give(-9,-9); turn(6);
+  System.out.println("FAILS held="+f1+" back="+back(-9,-9)+" warned="+(com.yourname.radaraddon.RadarAddonMod.LOGGER.warns-w0));
+ } }""",
+}
+
+MUTATIONS = [
+    ("a slow player's view is ignored", "if ((v & 2) != 0) return 3;", "", "SLOWTOO"),
+    ("held although nobody is too fast", "if ((v & 1) == 0) return 2;", "", "NOBODY"),
+    ("saved land is held back all the same", "return saved(w, cx, cz, AREA) ? 4 : 0;", "return 0;", "SAVED"),
+    ("the neighbourhood is not looked at", "if (own > 0) {\n\t\t\taround:", "if (own > 0 && radius < 0) {\n\t\t\taround:", "EDGE"),
+    ("a ticket never given is taken back by vanilla", "if (!give) return w.held.remove(pos);", "if (!give) { w.held.remove(pos); return false; }", "NEVER"),
+    ("the priority is not kept to vanilla's levels", "Math.max(0, Math.min(near, 32))", "near", "SLOWS"),
+    ("every ticket type is taken for a view ticket", 'VIEW_TYPES.put(type, view = name.contains("no_tick") || name.contains("notick"));', "VIEW_TYPES.put(type, view = true);", "VIEW"),
+    ("held view tickets all go back in one turn", "if (done >= room || (RiderChunkGate.viewers(w.dimension, cx, cz, 64) >> 2) > w.ring) {", "if (false) {", "VIEW"),
+    ("there is no limit to how many are out", "if (room <= 0) return;", "room = 1000;", "VIEW"),
+    ("land without a region file is asked of the storage", "if (!region(w, cx >> 5, cz >> 5, tick)) {", "if (false) {", "NEVER"),
+    ("the switch is not looked at", "if (!VsAheadConfig.noNewChunks()) return 1;", "", "SWITCH"),
+]
+
+
+def run(demand_src):
+    javac, java = shutil.which("javac"), shutil.which("java")
+    if not javac or not java:
+        print("SKIP probe: no JDK")
+        return None
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t)
+        for rel, text in STUBS.items():
+            p = t / "src" / rel
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(text, encoding="utf-8")
+        (t / "src/com/yourname/radaraddon/world/ChunkDemand.java").write_text(demand_src, encoding="utf-8")
+        (t / "src/com/yourname/radaraddon/world/ChunkDemandWorld.java").write_text((SRC / "world/ChunkDemandWorld.java").read_text(encoding="utf-8"), encoding="utf-8")
+        r = subprocess.run([javac, "-encoding", "UTF-8", "-proc:none", "-nowarn", "-d", str(t / "out")] + [str(x) for x in (t / "src").rglob("*.java")],
+                           capture_output=True, text=True)
+        if r.returncode != 0:
+            return "COMPILE " + r.stderr[-3000:]
+        r = subprocess.run([java, "-cp", str(t / "out"), "com.yourname.radaraddon.world.DemandProbe", str(t / "world")], capture_output=True, text=True)
+        return r.stdout + ("\nRUN " + r.stderr[-2000:] if r.returncode != 0 else "")
+
+
+def field(out, line, key):
+    for row in out.splitlines():
+        if row.startswith(line + " "):
+            for part in row.split()[1:]:
+                k, _, v = part.partition("=")
+                if k == key:
+                    return v
+    return None
+
+
+def verdicts(out):
+    """One true / false per line of the probe: is everything that line is to show as it should be?"""
+    f = lambda line, key: field(out, line, key)
+    return {
+        "NOBODY": f("NOBODY", "held") == "false",
+        "NEVER": f("NEVER", "held") == "true" and f("NEVER", "taken") == "true" and f("NEVER", "takenAgain") == "false" and f("NEVER", "scans") == "0" and f("NEVER", "range") == "11",
+        "SLOWTOO": f("SLOWTOO", "held") == "false",
+        "SAVED": f("SAVED", "first") == "true" and f("SAVED", "back") == "true" and f("SAVED", "again") == "false" and f("SAVED", "level") == "0",
+        "EDGE": f("EDGE", "held") == "true" and f("EDGE", "back") == "false" and f("EDGE", "inside") == "false",
+        "LOADED": f("LOADED", "held") == "false",
+        "SLOWS": f("SLOWS", "held") == "true" and f("SLOWS", "whileFast") == "0" and f("SLOWS", "back") == "true" and f("SLOWS", "backFar") == "true"
+                 and (f("SLOWS", "topLevel") or "99").isdigit() and int(f("SLOWS", "topLevel") or 99) <= 32,
+        "VIEW": f("VIEW", "held") == "true" and f("VIEW", "player") == "false" and f("VIEW", "other") == "false" and f("VIEW", "taken") == "true"
+                and f("VIEW", "takenAgain") == "false" and f("VIEW", "putWhileFast") == "0" and 0 < int(f("VIEW", "firstTurn") or 0) <= 24
+                and f("VIEW", "nearFirst") == "true" and 0 < int(f("VIEW", "out") or 99) <= 24 and f("VIEW", "all") == str(41 * 41),
+        "SWITCH": f("SWITCH", "on") == "true" and f("SWITCH", "off") == "false" and f("SWITCH", "back") == "true",
+        "ASK": f("ASK", "inside") == "true" and f("ASK", "edge") == "false" and f("ASK", "never") == "false",
+        "FAILS": f("FAILS", "held") == "true" and f("FAILS", "back") == "false" and f("FAILS", "warned") == "1",
+    }
+
+
+src = (SRC / "world/ChunkDemand.java").read_text(encoding="utf-8")
+out = run(src)
+if out is not None:
+    print(out)
+    check(not out.startswith("COMPILE") and "\nRUN " not in out, "ChunkDemand compiles and runs against the stand-ins")
+    v = verdicts(out)
+    names = {
+        "NOBODY": "nobody too fast: the ticket is given as vanilla has it",
+        "NEVER": "too fast over land never saved: held; never given, so not taken back; no look-up without a region file; view range from the tracker (12 - 1)",
+        "SLOWTOO": "a slow player has the chunk in view too: given",
+        "SAVED": "too fast over saved land: held until the look-ups are back, then handed to vanilla (nearest: level 0), given at once the next time",
+        "EDGE": "the edge of saved land (something within 4 not saved): held, not handed back; one chunk further in: given",
+        "LOADED": "loaded whole counts as saved",
+        "SLOWS": "held chunks are handed back when the player slows, not before, with a priority of at most 32",
+        "VIEW": "another mod's view tickets (c2me_no_tick_vd): held and handed back by the same rule, nearest first, at most 24 out at a time, all in the end; player and other types untouched",
+        "SWITCH": "the switch off: nothing held, what was held goes back",
+        "ASK": "saved(level, x, z, radius): yes inside saved land, no at its edge, no over land never saved",
+        "FAILS": "a look-up that fails counts as not saved and is said once",
+    }
+    for k, text in names.items():
+        check(v.get(k), text)
+    if all(v.values()):
+        for what, old, new, line in MUTATIONS:
+            if src.count(old) != 1:
+                check(False, f"mutation '{what}': its place in the source was not found exactly once")
+                continue
+            m = run(src.replace(old, new))
+            bad = m is None or m.startswith("COMPILE") or "\nRUN " in m or not verdicts(m).get(line)
+            check(bad, f"mutation '{what}' goes unnoticed by {line}")
+
+print(("PASS" if FAIL == 0 else "FAIL"), "vspeed2_demand", PASS, "passed,", FAIL, "failed")
+sys.exit(1 if FAIL else 0)

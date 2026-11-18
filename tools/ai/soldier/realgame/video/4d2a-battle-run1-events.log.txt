@@ -1,0 +1,178 @@
+04:01:42 [Soldier] rays peak/tick 0 (budget 48), soldiers 0
+04:01:43 [Soldier] rays peak/tick 0 (budget 48), soldiers 0
+04:01:44 [Soldier] rays peak/tick 0 (budget 48), soldiers 0
+04:01:45 [Soldier] rays peak/tick 0 (budget 48), soldiers 0
+04:01:46 [Soldier] rays peak/tick 0 (budget 48), soldiers 0
+04:01:47 [Soldier] rays peak/tick 0 (budget 48), soldiers 0
+04:01:48 [Soldier] rays peak/tick 0 (budget 48), soldiers 0
+04:01:49 [Soldier] rays peak/tick 0 (budget 48), soldiers 0
+04:01:50 [Soldier] rays peak/tick 0 (budget 48), soldiers 0
+04:01:51 [Soldier] rays peak/tick 0 (budget 48), soldiers 0
+04:01:52 [Soldier] rays peak/tick 0 (budget 48), soldiers 0
+04:01:53 [Soldier] rays peak/tick 0 (budget 48), soldiers 0
+04:01:54 [Soldier] rays peak/tick 28 (budget 48), soldiers 4
+04:01:55 [Soldier] rays peak/tick 28 (budget 48), soldiers 4
+04:01:56 [Soldier] rays peak/tick 28 (budget 48), soldiers 4
+04:01:57 [Soldier] rays peak/tick 28 (budget 48), soldiers 4
+04:01:58 [Soldier] rays peak/tick 28 (budget 48), soldiers 4
+04:01:59 [Soldier] rays peak/tick 28 (budget 48), soldiers 4
+04:02:00 [Soldier] rays peak/tick 28 (budget 48), soldiers 4
+04:02:01 [Soldier] rays peak/tick 28 (budget 48), soldiers 4
+04:02:02 [Soldier] rays peak/tick 28 (budget 48), soldiers 4
+04:02:03 [Soldier] rays peak/tick 28 (budget 48), soldiers 4
+04:02:04 [Soldier] rays peak/tick 28 (budget 48), soldiers 4
+04:02:04 [Soldier] shout contact by 503 side 1 squad 1000000
+04:02:05 [Soldier] shout contact by 428 side 0 squad 1
+04:02:05 [Soldier] rays peak/tick 28 (budget 48), soldiers 4
+04:02:06 [Soldier] npc hit 428 side 0 -> 503 side 1 dmg 4.5 hurt true health 15.5720005
+04:02:06 [Soldier] npc hit 428 side 0 -> 503 side 1 dmg 4.5 hurt false health 15.5720005
+04:02:06 [Soldier] rays peak/tick 29 (budget 48), soldiers 4
+04:02:07 [Soldier] rays peak/tick 28 (budget 48), soldiers 4
+04:02:08 [Soldier] rays peak/tick 29 (budget 48), soldiers 4
+04:02:09 [Soldier] rays peak/tick 29 (budget 48), soldiers 4
+04:02:10 [Soldier] rays peak/tick 28 (budget 48), soldiers 4
+04:02:11 [Soldier] rays peak/tick 28 (budget 48), soldiers 4
+04:02:12 [Soldier] npc hit 503 side 1 -> 428 side 0 dmg 3.4 hurt true health 16.6544
+04:02:12 [Soldier] rays peak/tick 28 (budget 48), soldiers 4
+04:02:13 [Soldier] npc hit 503 side 1 -> 428 side 0 dmg 3.4 hurt true health 13.3088
+04:02:13 [Soldier] rays peak/tick 29 (budget 48), soldiers 4
+04:02:13 [Soldier] npc hit 503 side 1 -> 428 side 0 dmg 3.4 hurt false health 13.3088
+04:02:14 [Soldier] npc hit 503 side 1 -> 428 side 0 dmg 3.4 hurt true health 9.9632
+04:02:14 [Soldier] npc hit 503 side 1 -> 428 side 0 dmg 3.4 hurt false health 9.9632
+04:02:14 [Soldier] rays peak/tick 29 (budget 48), soldiers 4
+04:02:15 [Soldier] npc hit 503 side 1 -> 428 side 0 dmg 3.4 hurt true health 6.6175995
+04:02:15 [Soldier] npc hit 503 side 1 -> 428 side 0 dmg 3.4 hurt false health 6.6175995
+04:02:15 [Soldier] rays peak/tick 29 (budget 48), soldiers 4
+04:02:15 [Soldier] npc hit 503 side 1 -> 428 side 0 dmg 3.4 hurt false health 6.6175995
+04:02:16 [Soldier] rays peak/tick 28 (budget 48), soldiers 4
+04:02:17 [Soldier] rays peak/tick 28 (budget 48), soldiers 4
+04:02:17 [Soldier] npc hit 428 side 0 -> 503 side 1 dmg 4.5 hurt true health 11.144001
+04:02:17 [Soldier] npc hit 428 side 0 -> 503 side 1 dmg 4.5 hurt false health 11.144001
+04:02:17 [Soldier] npc hit 428 side 0 -> 503 side 1 dmg 4.5 hurt false health 11.144001
+04:02:18 [Soldier] npc hit 428 side 0 -> 503 side 1 dmg 4.5 hurt false health 11.144001
+04:02:18 [Soldier] shout flank by 428 side 0 squad 1
+04:02:18 [Soldier] rays peak/tick 29 (budget 48), soldiers 4
+04:02:18 [Soldier] shout flank by 506 side 1 squad 1000000
+04:02:19 [Soldier] rays peak/tick 28 (budget 48), soldiers 4
+04:02:20 [Soldier] npc hit 503 side 1 -> 428 side 0 dmg 3.4 hurt true health 3.2719994
+04:02:20 [Soldier] npc hit 503 side 1 -> 428 side 0 dmg 3.4 hurt false health 3.2719994
+04:02:20 [Soldier] npc hit 503 side 1 -> 428 side 0 dmg 3.4 hurt false health 3.2719994
+04:02:20 [Soldier] rays peak/tick 28 (budget 48), soldiers 4
+04:02:21 [Soldier] npc hit 504 side 1 -> 428 side 0 dmg 4.5 hurt true health 0.0
+04:02:21 [Soldier] rays peak/tick 29 (budget 48), soldiers 3
+04:02:22 [Soldier] rays peak/tick 24 (budget 48), soldiers 3
+04:02:23 [Soldier] npc hit 427 side 0 -> 503 side 1 dmg 4.5 hurt true health 6.716001
+04:02:23 [Soldier] rays peak/tick 24 (budget 48), soldiers 3
+04:02:23 [Soldier] npc hit 427 side 0 -> 503 side 1 dmg 4.5 hurt false health 6.716001
+04:02:23 [Soldier] npc hit 425 side 0 -> 503 side 1 dmg 3.4 hurt false health 6.716001
+04:02:23 [Soldier] npc hit 427 side 0 -> 503 side 1 dmg 4.5 hurt false health 6.716001
+04:02:23 [Soldier] npc hit 506 side 1 -> 427 side 0 dmg 4.5 hurt true health 15.5720005
+04:02:23 [Soldier] npc hit 425 side 0 -> 503 side 1 dmg 3.4 hurt false health 6.716001
+04:02:23 [Soldier] npc hit 506 side 1 -> 427 side 0 dmg 4.5 hurt false health 15.5720005
+04:02:24 [Soldier] npc hit 506 side 1 -> 427 side 0 dmg 4.5 hurt false health 15.5720005
+04:02:24 [Soldier] rays peak/tick 26 (budget 48), soldiers 3
+04:02:25 [Soldier] rays peak/tick 25 (budget 48), soldiers 3
+04:02:26 [Soldier] npc hit 425 side 0 -> 503 side 1 dmg 3.4 hurt true health 3.370401
+04:02:26 [Soldier] npc hit 425 side 0 -> 503 side 1 dmg 3.4 hurt false health 3.370401
+04:02:26 [Soldier] npc hit 425 side 0 -> 503 side 1 dmg 3.4 hurt false health 3.370401
+04:02:26 [Soldier] npc hit 425 side 0 -> 506 side 1 dmg 3.4 hurt true health 16.6544
+04:02:26 [Soldier] npc hit 426 side 0 -> 503 side 1 dmg 4.5 hurt true health 2.3342009
+04:02:26 [Soldier] rays peak/tick 26 (budget 48), soldiers 3
+04:02:26 [Soldier] shout man_down by 506 side 1 squad 1000000
+04:02:26 [Soldier] npc hit 425 side 0 -> 503 side 1 dmg 3.4 hurt true health 0.0
+04:02:27 [Soldier] rays peak/tick 24 (budget 48), soldiers 3
+04:02:28 [Soldier] rays peak/tick 21 (budget 48), soldiers 3
+04:02:29 [Soldier] npc hit 506 side 1 -> 427 side 0 dmg 4.5 hurt true health 11.144001
+04:02:29 [Soldier] npc hit 506 side 1 -> 427 side 0 dmg 4.5 hurt false health 11.144001
+04:02:29 [Soldier] npc hit 506 side 1 -> 427 side 0 dmg 4.5 hurt false health 11.144001
+04:02:29 [Soldier] rays peak/tick 22 (budget 48), soldiers 3
+04:02:29 [Soldier] npc hit 427 side 0 -> 506 side 1 dmg 4.5 hurt true health 12.2264
+04:02:29 [Soldier] shout flank by 506 side 1 squad 1000000
+04:02:30 [Soldier] rays peak/tick 22 (budget 48), soldiers 3
+04:02:31 [Soldier] npc hit 427 side 0 -> 506 side 1 dmg 4.5 hurt true health 7.7984004
+04:02:31 [Soldier] npc hit 427 side 0 -> 506 side 1 dmg 4.5 hurt false health 7.7984004
+04:02:31 [Soldier] npc hit 427 side 0 -> 506 side 1 dmg 4.5 hurt false health 7.7984004
+04:02:31 [Soldier] rays peak/tick 22 (budget 48), soldiers 3
+04:02:32 [Soldier] npc hit 425 side 0 -> 506 side 1 dmg 3.4 hurt true health 4.4528003
+04:02:32 [Soldier] npc hit 426 side 0 -> 506 side 1 dmg 4.5 hurt true health 3.4166002
+04:02:32 [Soldier] npc hit 425 side 0 -> 506 side 1 dmg 3.4 hurt false health 3.4166002
+04:02:32 [Soldier] npc hit 426 side 0 -> 506 side 1 dmg 4.5 hurt false health 3.4166002
+04:02:32 [Soldier] npc hit 426 side 0 -> 506 side 1 dmg 4.5 hurt false health 3.4166002
+04:02:32 [Soldier] npc hit 425 side 0 -> 506 side 1 dmg 3.4 hurt false health 3.4166002
+04:02:32 [Soldier] npc hit 426 side 0 -> 506 side 1 dmg 4.5 hurt false health 3.4166002
+04:02:32 [Soldier] npc hit 425 side 0 -> 506 side 1 dmg 3.4 hurt false health 3.4166002
+04:02:32 [Soldier] npc hit 425 side 0 -> 506 side 1 dmg 3.4 hurt true health 0.0710001
+04:02:32 [Soldier] npc hit 425 side 0 -> 506 side 1 dmg 3.4 hurt false health 0.0710001
+04:02:32 [Soldier] rays peak/tick 23 (budget 48), soldiers 3
+04:02:32 [Soldier] npc hit 425 side 0 -> 506 side 1 dmg 3.4 hurt false health 0.0710001
+04:02:33 [Soldier] npc hit 427 side 0 -> 506 side 1 dmg 4.5 hurt true health 0.0
+04:02:33 [Soldier] rays peak/tick 21 (budget 48), soldiers 3
+04:02:34 [Soldier] rays peak/tick 22 (budget 48), soldiers 3
+04:02:35 [Soldier] rays peak/tick 21 (budget 48), soldiers 3
+04:02:35 [Soldier] npc hit 426 side 0 -> 505 side 1 dmg 4.5 hurt true health 15.5720005
+04:02:35 [Soldier] npc hit 426 side 0 -> 505 side 1 dmg 4.5 hurt false health 15.5720005
+04:02:36 [Soldier] npc hit 426 side 0 -> 505 side 1 dmg 4.5 hurt false health 15.5720005
+04:02:36 [Soldier] rays peak/tick 22 (budget 48), soldiers 3
+04:02:37 [Soldier] npc hit 426 side 0 -> 505 side 1 dmg 4.5 hurt true health 11.144001
+04:02:37 [Soldier] shout flank by 426 side 0 squad 1
+04:02:37 [Soldier] rays peak/tick 22 (budget 48), soldiers 3
+04:02:38 [Soldier] rays peak/tick 22 (budget 48), soldiers 3
+04:02:39 [Soldier] npc hit 425 side 0 -> 505 side 1 dmg 3.4 hurt true health 7.798401
+04:02:39 [Soldier] rays peak/tick 21 (budget 48), soldiers 3
+04:02:39 [Soldier] npc hit 505 side 1 -> 426 side 0 dmg 4.5 hurt true health 15.5720005
+04:02:40 [Soldier] npc hit 505 side 1 -> 426 side 0 dmg 4.5 hurt false health 15.5720005
+04:02:40 [Soldier] npc hit 505 side 1 -> 426 side 0 dmg 4.5 hurt false health 15.5720005
+04:02:40 [Soldier] npc hit 505 side 1 -> 426 side 0 dmg 4.5 hurt false health 15.5720005
+04:02:40 [Soldier] npc hit 505 side 1 -> 426 side 0 dmg 4.5 hurt false health 15.5720005
+04:02:40 [Soldier] rays peak/tick 22 (budget 48), soldiers 3
+04:02:40 [Soldier] npc hit 426 side 0 -> 505 side 1 dmg 4.5 hurt true health 3.370401
+04:02:40 [Soldier] npc hit 426 side 0 -> 505 side 1 dmg 4.5 hurt false health 3.370401
+04:02:40 [Soldier] npc hit 426 side 0 -> 505 side 1 dmg 4.5 hurt false health 3.370401
+04:02:41 [Soldier] npc hit 426 side 0 -> 505 side 1 dmg 4.5 hurt false health 3.370401
+04:02:41 [Soldier] shout flank by 426 side 0 squad 1
+04:02:41 [Soldier] rays peak/tick 22 (budget 48), soldiers 3
+04:02:41 [Soldier] shout man_down by 504 side 1 squad 1000000
+04:02:41 [Soldier] npc hit 427 side 0 -> 505 side 1 dmg 4.5 hurt true health 0.0
+04:02:42 [Soldier] rays peak/tick 23 (budget 48), soldiers 3
+04:02:43 [Soldier] rays peak/tick 21 (budget 48), soldiers 3
+04:02:44 [Soldier] rays peak/tick 21 (budget 48), soldiers 3
+04:02:45 [Soldier] rays peak/tick 21 (budget 48), soldiers 3
+04:02:46 [Soldier] npc hit 504 side 1 -> 425 side 0 dmg 4.5 hurt true health 15.5720005
+04:02:46 [Soldier] rays peak/tick 22 (budget 48), soldiers 3
+04:02:46 [Soldier] npc hit 504 side 1 -> 425 side 0 dmg 4.5 hurt false health 15.5720005
+04:02:46 [Soldier] npc hit 504 side 1 -> 425 side 0 dmg 4.5 hurt false health 15.5720005
+04:02:46 [Soldier] npc hit 504 side 1 -> 425 side 0 dmg 4.5 hurt false health 15.5720005
+04:02:47 [Soldier] shout flank by 504 side 1 squad 1000000
+04:02:47 [Soldier] rays peak/tick 21 (budget 48), soldiers 3
+04:02:48 [Soldier] rays peak/tick 21 (budget 48), soldiers 3
+04:02:48 [Soldier] npc hit 426 side 0 -> 504 side 1 dmg 4.5 hurt true health 15.5720005
+04:02:48 [Soldier] npc hit 426 side 0 -> 504 side 1 dmg 4.5 hurt false health 15.5720005
+04:02:48 [Soldier] npc hit 426 side 0 -> 504 side 1 dmg 4.5 hurt false health 15.5720005
+04:02:49 [Soldier] npc hit 426 side 0 -> 504 side 1 dmg 4.5 hurt false health 15.5720005
+04:02:49 [Soldier] npc hit 426 side 0 -> 504 side 1 dmg 4.5 hurt false health 15.5720005
+04:02:49 [Soldier] shout flank by 426 side 0 squad 1
+04:02:49 [Soldier] rays peak/tick 22 (budget 48), soldiers 3
+04:02:50 [Soldier] npc hit 427 side 0 -> 504 side 1 dmg 4.5 hurt true health 11.144001
+04:02:50 [Soldier] rays peak/tick 21 (budget 48), soldiers 3
+04:02:50 [Soldier] npc hit 425 side 0 -> 504 side 1 dmg 3.4 hurt false health 11.144001
+04:02:50 [Soldier] npc hit 425 side 0 -> 504 side 1 dmg 3.4 hurt false health 11.144001
+04:02:51 [Soldier] npc hit 425 side 0 -> 504 side 1 dmg 3.4 hurt true health 7.798401
+04:02:51 [Soldier] npc hit 425 side 0 -> 504 side 1 dmg 3.4 hurt false health 7.798401
+04:02:51 [Soldier] npc hit 425 side 0 -> 504 side 1 dmg 3.4 hurt false health 7.798401
+04:02:51 [Soldier] rays peak/tick 22 (budget 48), soldiers 3
+04:02:52 [Soldier] npc hit 425 side 0 -> 504 side 1 dmg 3.4 hurt true health 4.4528008
+04:02:52 [Soldier] npc hit 425 side 0 -> 504 side 1 dmg 3.4 hurt false health 4.4528008
+04:02:52 [Soldier] rays peak/tick 22 (budget 48), soldiers 3
+04:02:52 [Soldier] npc hit 425 side 0 -> 504 side 1 dmg 3.4 hurt false health 4.4528008
+04:02:52 [Soldier] npc hit 425 side 0 -> 504 side 1 dmg 3.4 hurt true health 1.1072006
+04:02:52 [Soldier] npc hit 425 side 0 -> 504 side 1 dmg 3.4 hurt false health 1.1072006
+04:02:53 [Soldier] npc hit 425 side 0 -> 504 side 1 dmg 3.4 hurt false health 1.1072006
+04:02:53 [Soldier] npc hit 425 side 0 -> 504 side 1 dmg 3.4 hurt false health 1.1072006
+04:02:53 [Soldier] rays peak/tick 22 (budget 48), soldiers 3
+04:02:54 [Soldier] npc hit 425 side 0 -> 504 side 1 dmg 3.4 hurt true health 0.0
+04:02:54 [Soldier] rays peak/tick 22 (budget 48), soldiers 3
+04:02:55 [Soldier] rays peak/tick 21 (budget 48), soldiers 3
+04:02:56 [Soldier] rays peak/tick 21 (budget 48), soldiers 3
+04:02:57 [Soldier] rays peak/tick 21 (budget 48), soldiers 3
+04:02:58 [Soldier] rays peak/tick 21 (budget 48), soldiers 3
+04:02:59 [Soldier] rays peak/tick 21 (budget 48), soldiers 3

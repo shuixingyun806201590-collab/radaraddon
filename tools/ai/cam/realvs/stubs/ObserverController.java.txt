@@ -1,0 +1,10 @@
+package com.yourname.radaraddon.client.observer;
+
+/** CAM-1 bench stand-in. */
+public final class ObserverController {
+    private ObserverController() {}
+
+    public static boolean active() {
+        return false;
+    }
+}

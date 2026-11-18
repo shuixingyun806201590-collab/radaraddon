@@ -20,6 +20,9 @@ import com.yourname.radaraddon.campaign.CampaignCitySiege;
 public final class SoldierContent {
     public static final ResourceLocation ID = new ResourceLocation("radaraddon", "siege_soldier");
     public static EntityType<SiegeSoldier> SOLDIER;
+    /** SOLDIER-4D2a: the player's soldier - a second additive ID (radaraddon:friendly_soldier), saved with its chunk. */
+    public static final ResourceLocation FRIENDLY_ID = new ResourceLocation("radaraddon", "friendly_soldier");
+    public static EntityType<FriendlySoldier> FRIENDLY;
 
     private SoldierContent() {}
 
@@ -29,6 +32,9 @@ public final class SoldierContent {
             SOLDIER = EntityType.Builder.<SiegeSoldier>of(SiegeSoldier::new, MobCategory.MISC)
                     .sized(0.6f, 1.95f).clientTrackingRange(10).updateInterval(3).build(ID.toString());
             h.register(ID, SOLDIER);
+            FRIENDLY = EntityType.Builder.<FriendlySoldier>of(FriendlySoldier::new, MobCategory.MISC)
+                    .sized(0.6f, 1.95f).clientTrackingRange(10).updateInterval(3).build(FRIENDLY_ID.toString());
+            h.register(FRIENDLY_ID, FRIENDLY);
         });
     }
 
@@ -42,5 +48,6 @@ public final class SoldierContent {
     @SubscribeEvent
     public static void attributes(EntityAttributeCreationEvent e) {
         if (SOLDIER != null) e.put(SOLDIER, SiegeSoldier.attributes().build());
+        if (FRIENDLY != null) e.put(FRIENDLY, SoldierMob.attributes().build());
     }
 }

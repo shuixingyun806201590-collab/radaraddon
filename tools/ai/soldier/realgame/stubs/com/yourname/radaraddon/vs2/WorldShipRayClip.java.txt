@@ -1,0 +1,15 @@
+package com.yourname.radaraddon.vs2;
+
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+/** Harness stand-in: vanilla block ray only (no hulls). */
+public final class WorldShipRayClip {
+    public static WorldShipRayHit clip(Level level, Vec3 from, Vec3 to, long skip) {
+        BlockHitResult r = level.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, null));
+        if (r == null || r.getType() == HitResult.Type.MISS) return new WorldShipRayHit(to, WorldShipRayKind.MISS, 0, null);
+        return new WorldShipRayHit(r.getLocation(), WorldShipRayKind.BLOCK, 0, r.getBlockPos());
+    }
+}

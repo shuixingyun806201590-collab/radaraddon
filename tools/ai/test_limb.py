@@ -478,7 +478,7 @@ def main():
         ("step from the base instead of from the previous joint", "double[] d = CraneRigMath.rotate(q, p[0] - prev[0], p[1] - prev[1], p[2] - prev[2]);",
          "double[] d = CraneRigMath.rotate(q, p[0] - 0.5, p[1] - 0.5, p[2] - 0.5);"),
         ("pitch about the forward axis", "CraneRigMath.axisAngle(s[0], s[1], s[2], pitch)", "CraneRigMath.axisAngle(s[2], 0.0, -s[0], pitch)"),
-        ("limits ignored", "double pitch = clamp(value(values, 2 * j), pitchLimit(hinges[j])), yaw = clamp(value(values, 2 * j + 1), YAW_MAX);",
+        ("limits ignored", "double pitch = clamp(value(values, 2 * j), pitchMin(hinges[j]), pitchMax(hinges[j])), yaw = clamp(value(values, 2 * j + 1), YAW_MAX);",
          "double pitch = value(values, 2 * j), yaw = value(values, 2 * j + 1);"),
         ("even hinge: anchor offset not turned with the part", "double[] o = CraneRigMath.rotate(q, a[0] + 0.5 - p[0], a[1] + 0.5 - p[1], a[2] + 0.5 - p[2]);",
          "double[] o = {a[0] + 0.5 - p[0], a[1] + 0.5 - p[1], a[2] + 0.5 - p[2]};"),
@@ -568,6 +568,28 @@ def main():
           and "if (nx != was[0] || ny != was[1] || nz != was[2])" in fit
           and "volume.bind();" in flw and "volume.unbind();" in flw and "GlTextureUnit.fromGlEnum(was[3]).makeActive();" in flw,
           "light texture re-allocated only when the size changed, in Flywheel's own format (RG8 / RG / unsigned byte); texture unit restored")
+    # SH-1 (user 11-18 「你没看出来有阴影bug吗」): on a VS ship the shader reads the volume through the world AABB of its box
+    # (right only while the ship is not turned) - a part on a ship keeps its volume one light all through after every fill
+    flat = rd("client/FlwLightVolumeFlat.java")
+    ctor = lit[lit.index("public CranePartLighter(CranePartContraption contraption) {"):]
+    ctor = ctor[:ctor.index("\n\t}\n")]
+    on_ship = lit[lit.index("private static boolean onShip("):]
+    on_ship = on_ship[:on_ship.index("\n\t}\n")]
+    hooks = [lit[lit.index(sig):] for sig in ("public void onLightUpdate(", "public void onLightPacket(")]
+    hooks = [h[:h.index("\n\t}\n")] for h in hooks]
+    check(ctor.index("super(contraption);") < ctor.index("flat = onShip(contraption);") < ctor.index("FlwLightVolumeFlat.flatten(lightVolume);")
+          and "VS2ReflectionHelper.isOfficialShipyardChunk(lv, p.getX() >> 4, p.getZ() >> 4)" in on_ship
+          and all(h.index("super.") < h.index("if (flat)") < h.index("FlwLightVolumeFlat.flatten(lightVolume);") for h in hooks)
+          and tl.index("FlwLightVolumeMove.unbind(lightVolume, was)") < tl.index("if (flat) {") < tl.index("FlwLightVolumeFlat.flatten(lightVolume);")
+          < tl.index("return true;"),
+          "part lighter on a ship: the volume evened out after the first fill, each move and each light update (SH-1)")
+    fl = flat[flat.index("public static void flatten("):]
+    fl = fl[:fl.index("\n\t}\n")]
+    check('LightVolume.class.getDeclaredField("lightData")' in fl and 'LightVolume.class.getDeclaredMethod("markDirty")' in fl
+          and "volume.getVolume().forEachContained(" in fl and "buf.order() == ByteOrder.LITTLE_ENDIAN" in fl
+          and "for (int i = 0; i + 1 < buf.capacity(); i += 2)" in fl and "dirty.invoke(volume);" in fl
+          and "broken = true;" in fl and "if (broken || volume == null)" in fl,
+          "even light: brightest sampled cell (block, sky) over the whole buffer, marked for upload; a reflection failure logged once, then left alone")
     # ---- LIMB-3 test walker (user 11-17) wiring; the walk itself: tools/ai/test_limb_walk.py ----
     tk3 = base[base.index("public void tick() {"):]
     tk3 = tk3[:tk3.index("\n\t}\n")]
@@ -595,7 +617,8 @@ def main():
     check("LimbLeg.footCell(chain.cells.get(last), chain.hinges[last])" in asm, "assembly finds the foot: the tip cell of the last segment")
     gt = base[base.index("private void gaitTargets("):]
     gt = gt[:gt.index("\n\t}\n")]
-    check("now < gaitStart || gaitStop >= 0L && LimbGait.stopped(stopTicks, gaitRamp)" in gt
+    check(("now < gaitStart || gaitStop >= 0L && LimbGait.stopped(stopTicks, gaitRamp)" in gt
+           or "now < gaitStart || gaitStop >= 0L && (idle || LimbGait.stopped(stopTicks, gaitRamp))" in gt)   # LIMB-5: at no throttle at once
           and ("LimbGait.STAND_SPEED : LimbGait.walkSpeed(g, l)" in gt or "LimbPose.standServo(jumping, poseMoving(now), LimbPose.gap(s.values(), t)) : LimbGait.walkSpeed(g, l)" in gt)
           and "if (server && gaitStop >= 0L)" in gt and 'g.contains("A", Tag.TAG_DOUBLE) ? g.getDouble("A") : gaitCycle' in base,
           "gait: standing until the shared start tick, slowing down over a cycle after a stop (then the server ends the walk); 20 / 180 deg/s "
@@ -721,7 +744,7 @@ def main():
     tk3 = tk3[:tk3.index("\n\t}\n")]
     check("int every = jumping || poseMoving(level.getGameTime()) ? 1 : CTL_SYNC_TICKS;" in tk3 and "ctlAge >= every && ctlChanged(CTL_EPS, 0.2)" in tk3,
           "R3c a jump / a pitch move sends the control's heights every tick (the client's legs follow the server's)")
-    for fn in ("public boolean relax()", "private void endGait()", "private void clearTable()", "public boolean beginGait(int mode, long start, LimbGaitParams g)"):
+    for fn in ("public boolean relax(double speed)", "private void endGait()", "private void clearTable()", "public boolean beginGait(int mode, long start, LimbGaitParams g)"):
         body = base[base.index(fn):]
         body = body[:body.index("\n\t}\n")]
         check("endJump();" in body, f"R3c {fn.split('(')[0].split()[-1]} ends a jump (no leg left jumping on its own)")
@@ -819,20 +842,168 @@ def main():
           and "radaraddon:limb_joint_wide" in tag and all("block.radaraddon.limb_joint_wide" in d for d in (en, zh)),
           "R3e: limb_joint_wide registered (new id, block + item), mineable with a pickaxe, en / zh names")
     wst = json.loads((RES / "assets/radaraddon/blockstates/limb_joint_wide.json").read_text(encoding="utf-8"))["variants"]
-    check(set(wst) == {f"facing={d}" for d in ("north", "east", "south", "west")}
-          and all(v.get("y", 0) == HM.FACING_Y[k.split("=")[1]] for k, v in wst.items())
+    # (R3h, user 11-18: + bend=down / up - the R3e check's four facings, each both ways)
+    check(set(wst) == {f"bend={b},facing={d}" for b in ("down", "up") for d in ("north", "east", "south", "west")}
+          and all(v.get("y", 0) == HM.FACING_Y[k.split("facing=")[1]] for k, v in wst.items())
           and all((RES / ("assets/radaraddon/models/" + v["model"].split(":")[1] + ".json")).exists() for v in wst.values())
           and (RES / "data/radaraddon/loot_tables/blocks/limb_joint_wide.json").exists(),
           f"R3e: the wide joint's blockstate covers its four facings (turned), its model and loot table present - {sorted(wst)}")
-    check("extends LimbJointBlock" in wjb and "public boolean wide()" in wjb and "return true;" in wjb and "h.wide() ? 1 : 0" in hgb
-          and "h.length > 4 ? h[4] : 0" in chn, "R3e: the wide flag rides each hinge row ([4]) from the block to the chain")
-    check("PITCH_WIDE = 150.0" in kin and "clamp(value(values, 2 * j), pitchLimit(hinges[j]))" in kin
-          and "LimbKinematics.pitchLimit(hinges != null && j < hinges.length ? hinges[j] : null)" in jnt,
-          "R3e: a wide joint pitches ±150 in the kinematics and its servo (the others ±90)")
-    check('t.putInt("W", 1)' in bee and 't.getInt("W")' in bee and bee.count("LimbJoints.fresh(hinges)") >= 2 and "LimbJoints.limit(got, hinges)" in bee,
+    check("extends LimbJointBlock" in wjb and "public boolean wide()" in wjb and "return true;" in wjb and "h.wideCode(state)" in hgb
+          and "h.length > 4 ? h[4] : 0" in chn, "R3e: the wide flag rides each hinge row ([4]) from the block to the chain (R3h: which way it bends)")
+    # (R3h, user 11-18 「我要求改成130度」: R3e's ±150 is now 0..130 one way)
+    check("PITCH_WIDE = 130.0" in kin and "clamp(value(values, 2 * j), pitchMin(hinges[j]), pitchMax(hinges[j]))" in kin
+          and "s.setLimits(i, LimbKinematics.pitchMin(h), LimbKinematics.pitchMax(h));" in jnt,
+          "R3e: a wide joint pitches past ±90 in the kinematics and its servo (R3h: one way, 0..130 down or up; the others ±90)")
+    check('t.putInt("W", hinges[i][4])' in bee and 't.getInt("W")' in bee and bee.count("LimbJoints.fresh(hinges)") >= 2 and "LimbJoints.limit(got, hinges)" in bee,
           "R3e: the BE saves the wide flag (add-only W) and limits its servo per hinge on assembly and on load")
     check("LimbPose.foldFirst(l, s.values(), t);" in bee and "pattern == LimbGait.STAND && !jumping" in bee,
           "R3e: a standing arched leg folds its ankle before hip and knee move (LimbPose#foldFirst, as offline)")
+    # ---- R3f (user 11-17 「原地转向 大概要是15秒左右就能转360°」): a turn on the spot ----
+    lwk, lgt, lgc = rd("limb/LimbWalk.java"), rd("limb/LimbGait.java"), rd("limb/LimbLegControl.java")
+    gsec = bee[bee.index("CompoundTag g = new CompoundTag();"):bee.index("compound.put(NBT_GAIT, g);")]
+    gkeys = re.findall(r'g\.put\w+\("(\w+)"', gsec)
+    check(len(gkeys) == len(set(gkeys)) and {"NM", "NO", "NA", "NS"} <= set(gkeys)
+          and all(f'finite(g, "{k}")' in bee for k in ("NM", "NO", "NA", "NS")),
+          f"R3f: the BE saves a turn on the spot under new gait keys (NM / NO / NA / NS, none reused) and reads them back - {gkeys}")
+    check(all(f"g.spin{x} = gaitSpin{x};" in bee for x in ("Max", "Out", "Along", "Side"))
+          and all(f"gaitSpin{x} = g.spin{x};" in bee for x in ("Out", "Along", "Side")) and "gaitSpinMax = Double.isFinite(g.spinMax)" in bee,
+          "R3f: a turn on the spot rides the gait from the plan to the BE and back into each tick's targets (server and client)")
+    check("return degPerSecond == 0.0 ? \"[limb] standing: not turning\" : spin(level, pos, legs, degPerSecond);" in lwk
+          and "if (spinning && degPerSecond == 0.0) {\n\t\t\treturn stop(level, pos);" in lwk and "LimbWalkPlan.spin(pattern, walkFacing" in lwk and "plan(legs, LimbGait.TROT, degPerSecond," in lwk
+          and "legs.get(i).setTurn(turn, now);" in lwk, "R3f: /radar_limb turn from standing turns on the spot (the plan's spin), 0 stops it")
+    check("if (walking && g.spinMax > 0.0) {\n\t\t\treturn spinTargets(" in lgt and lgc.count("if (g.spinMax > 0.0) {") >= 3,
+          "R3f: the targets, the steer, the landing and its foothold take the turn on the spot (LimbGait#spinTargets, LimbLegControl)")
+    # ---- R3g (LIMB-4 11-17, scene X: a quadruped shot down to three legs stood on them, tipped and rolled onto its back) ----
+    def body(src, head):
+        b = src[src.index(head):]
+        return b[:b.index("\n\t}\n")]
+    lost = body(lwk, "public static String legLost(ServerLevel level, BlockPos pos)")
+    check("lost.holdStub();" in lost and "!lost.legUsable()" in lost and lost.index("if (legs.isEmpty()) {") < lost.index("legs.get(")
+          and "!(margin >= LimbWalkPlan.STAND_MIN)" in lost and "LimbPose.lieTicks(from[i], to[i])" in lost and "to[i] = LimbAdapt.hMin(b.leg());" in lost
+          and lost.index("from[i] = b.heightNow();") < lost.index("beginStand(level, pos, legs);") < lost.index("legs.get(i).lieDown(now, from[i], to[i], ticks);")
+          and "return walking ? stop(level, legs.get(0).getBlockPos())" in lost,
+          "R3g: a leg lost - its stub holds; too few left to stand: every leg lies the body down over the same time from its height "
+          "now (read before the stand resets it) to its fold; else a walk stops; none left: nothing")
+    st3 = body(lwk, "public static String stand(ServerLevel level, BlockPos pos)")
+    check("!(margin >= LimbWalkPlan.TIP_MIN)" in st3 and st3.index("!(margin >= LimbWalkPlan.TIP_MIN)") < st3.index("beginStand(level, pos, legs);"),
+          "R3g: /radar_limb stand refuses legs that cannot hold the mass up (it would stand, tip and roll over)")
+    gt3 = body(bee, "private void gaitTargets(")
+    check(gt3.index("lieDone(down);") < gt3.index("control(sl, g, l, now, ticks, stopTicks") and "now - lieStart >= lieTicks" in gt3
+          and "speed = LimbPose.standServo(true, false, 0.0);" in gt3,
+          "R3g: lying down ends (feet off, joints back to 0) before that tick's stand targets would take the joints back; its servos a jump's")
+    ct3 = body(bee, "private void control(ServerLevel sl")
+    check("ctl.lower(g, LimbPose.lieHeight(lieFrom, lieTo, lieTicks, now - lieStart), ground.reachNow, l);" in ct3
+          and ct3.index("ctl.lower(") < ct3.index("ctl.terrain("),
+          "R3g: lying down sets each leg's height straight (LimbPose#lieHeight), the ground not followed (it held the height and pushed over)")
+    ld3 = body(bee, "private void lieDone(ServerLevel sl)")
+    check("relax(LimbGait.LIE_SPEED);" in ld3 and "relaxing = feet = false;" in ld3 and "dropFoot(sl);" in ld3,
+          "R3g: down, the feet come off at once (left on, the straightening legs pushed the lying body over) and the joints go back to 0")
+    resets = all("lieStart = -1L;" in body(bee, fn) for fn in ("public boolean relax(double speed)", "private void endGait()",
+                                                               "public boolean beginGait(int mode, long start, LimbGaitParams g)"))
+    check(resets and {"YS", "YF", "YO", "YN"} <= set(gkeys) and 'g.contains("YS", Tag.TAG_LONG) ? g.getLong("YS") : -1L' in bee
+          and "every = 1;   // R3g: lying down too" in bee,
+          f"R3g: lying down saved under new gait keys (YS / YF / YO / YN, none reused; absent: not lying down), ended by a new gait / relax / "
+          f"manual joint, the client's heights every tick while it lasts - {gkeys}")
+    hs3 = body(bee, "public void holdStub()")
+    check("endGait();" in hs3 and "s.setTarget(i, s.value(i));" in hs3, "R3g: a lost leg's stub stops where it is (it swung on with the gait)")
+    # ---- R3g-fix (LIMB-4 11-18 scene X: repaired after lying down, the stub's stand angle came back with it - 56° over) ----
+    lost2, rlx2 = body(lwk, "public static String legLost(ServerLevel level, BlockPos pos)"), body(lwk, "public static String relax(ServerLevel level, BlockPos pos)")
+    check("return onShip(level, pos, false);" in body(lwk, "public static List<LimbBaseBlockEntity> stubs(ServerLevel level, BlockPos pos)")
+          and "return onShip(level, pos, true);" in body(lwk, "public static List<LimbBaseBlockEntity> legs(ServerLevel level, BlockPos pos)")
+          and "b.legUsable() == usable" in lwk
+          and 0 <= lost2.find("legs.get(i).lieDown(now, from[i], to[i], ticks);") < lost2.find("for (LimbBaseBlockEntity stub : stubs(level, pos)) {")
+          < lost2.find("stub.relax(LimbGait.LIE_SPEED);") and "stub.relax();" in rlx2 and "stubs(level, pos)" in rlx2,
+          "R3g-fix: lying down (a leg lost, or /radar_limb relax) every lost leg's stub folds back to 0 with the rest - repaired, the leg "
+          "comes back as the others are")
+    # ---- R3i (user 11-18 「尽量站着 如果不能保持平衡就趴下」): down to three, the body moves over the feet left and stands ----
+    lost3, gt4 = body(lwk, "public static String legLost(ServerLevel level, BlockPos pos)"), body(bee, "private void gaitTargets(")
+    check(0 <= lost3.find("from[i] = b.heightNow();") < lost3.find("double[] shift = tilt(level, pos) < LimbWalkPlan.HOLD_TILT_MAX ? standShift(level, legs) : null;")
+          < lost3.find("b.holdOver(at, o[0], o[1]);") < lost3.find("legs.get(i).lieDown(now, from[i], to[i], ticks);")
+          and "LimbWalkPlan.holdOffset(b.facing().get2DDataValue(), shift)" in lost3
+          and "VsPhysics.directionToLocal(ship, vw, false)" in body(lwk, "static double[] standShift(ServerLevel level, List<LimbBaseBlockEntity> legs)"),
+          "R3i: a leg lost, too few left to stand where they are: first the body moves over the feet left (LimbWalkPlan#standShift: "
+          "its mass, its velocity) and they stand - unless it leans already; none: they lie it down (R3g)")
+    check(0 <= gt4.find("lieDone(down);") < gt4.find("LimbWalk.tilt(held, worldPosition) > LimbWalkPlan.HOLD_TILT_MAX")
+          < gt4.find("LimbWalk.legLost(held, worldPosition);") < gt4.find("LimbGaitParams g = params(pattern);")
+          < gt4.find("double share = LimbPose.holdShare(now - holdStart);") < gt4.find("LimbGait.targets(g, ticks, stopTicks, l, hinges.length)")
+          and "holdStart >= 0L && now - holdStart < LimbPose.HOLD_TICKS" in gt4,
+          "R3i: standing on the feet left that leans past HOLD_TILT_MAX lies down (legLost again) before this tick's targets; the "
+          "holds eased in; the servos a jump's while the body moves")
+    check({"HA", "HS", "HT"} <= set(gkeys) and len(gkeys) == len(set(gkeys)) and 'g.contains("HT", Tag.TAG_LONG) ? g.getLong("HT") : -1L' in bee
+          and all("holdStart = -1L;" in body(bee, fn) for fn in ("public boolean relax(double speed)", "private void endGait()",
+                                                                 "public boolean beginGait(int mode, long start, LimbGaitParams g)"))
+          and "c.holdAlong = holdAlong;" in rd("limb/LimbGaitParams.java") and "c.holdSide = holdSide;" in rd("limb/LimbGaitParams.java"),
+          f"R3i: holding over the feet left saved under new gait keys (HA / HS / HT, none reused; absent: not holding), ended by a new "
+          f"gait / relax / manual joint; the gait's copy carries the holds - {gkeys}")
+    # ---- R3h (user 11-18 「我要求改成130度 无非就是让玩家自己正放反放铰链」): the wide joint bends one way, 0..130 ----
+    lbend = rd("limb/LimbBend.java")
+    check('DOWN("down"), UP("up")' in lbend and "implements StringRepresentable" in lbend and 'EnumProperty.create("bend", LimbBend.class)' in wjb
+          and "builder.add(BEND);" in wjb and "setValue(BEND, LimbBend.DOWN)" in wjb,
+          "R3h: limb_joint_wide has a bend state (down / up; down by default), a top-level enum")
+    check("d == Direction.DOWN || d != Direction.UP && ctx.getClickLocation().y - ctx.getClickedPos().getY() > 0.5" in wjb
+          and "implements IWrenchable" in wjb and "public InteractionResult onWrenched(" in wjb,
+          "R3h: placed on a face's upper half (or under a block) it bends up, else down; the Create wrench turns it over")
+    check("WIDE_DOWN = 1, WIDE_UP = 2" in kin and "return w == WIDE_UP ? 0.0 : w != 0 ? -PITCH_WIDE : -PITCH_MAX;" in kin
+          and "return w == WIDE_UP ? PITCH_WIDE : w != 0 ? 0.0 : PITCH_MAX;" in kin
+          and "LimbKinematics.WIDE_UP : LimbKinematics.WIDE_DOWN" in wjb,
+          "R3h: hinge[4] 1 = bending down (R3e's saved 1 reads as down), 2 = up; its range -130..0 / 0..130")
+    lwk3 = rd("limb/LimbWalk.java")
+    check(lwk3.count("String wrong = wrongWay(legs);") >= 3 and "l.wrongWay()" in lwk3 and "public boolean wrongWay()" in rd("limb/LimbLeg.java"),
+          "R3h: stand / walk / turn on the spot refuse a leg whose wide joint bends the wrong way for it, and say how to turn it over")
+    # ---- LIMB-5 (user 11-18 「那现在能否让驾驶员去操作了」): driving from a Create seat; the logic: tools/ai/test_limb_walk.py ----
+    dnet, dpk, drv, dev, dcl = (rd(x) for x in ("limb/LimbDriveNetwork.java", "limb/LimbDrivePacket.java", "limb/LimbDrive.java",
+                                                "limb/LimbDriveEvents.java", "client/LimbDriveClient.java"))
+    mod = rd("RadarAddonMod.java")
+    check('new ResourceLocation("radaraddon", "limb_drive")' in dnet and 'PROTOCOL = "1";' in dnet and "() -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals" in dnet
+          and "CHANNEL.registerMessage(0, LimbDrivePacket.class, LimbDrivePacket::encode, LimbDrivePacket::decode, LimbDrivePacket::handle," in dnet
+          and "Optional.of(NetworkDirection.PLAY_TO_SERVER)" in dnet and mod.count("LimbDriveNetwork.register();") == 1
+          and "LimbDrive" not in rd("network/RadarAddonNetwork.java"),
+          "LIMB-5: its own channel radaraddon:limb_drive, protocol 1, id 0 client to server only, registered once from the mod (main channel untouched)")
+    check("buf.writeByte(m.keys);" in dpk and "buf.writeVarInt(m.seq);" in dpk and "new LimbDrivePacket(buf.readUnsignedByte(), buf.readVarInt())" in dpk
+          and "this.keys = keys & LimbDriveLogic.ALL;" in dpk and "c.enqueueWork(() -> LimbDrive.receive(c.getSender(), m.keys, m.seq));" in dpk
+          and "c.setPacketHandled(true);" in dpk,
+          "LIMB-5 packet: key bits (masked to the six keys) and a var-int sequence; handled on the server thread with the sender")
+    rcv = body(drv, "public static void receive(ServerPlayer p, int keys, int seq)")
+    check("!(p.getVehicle() instanceof SeatEntity seat)" in rcv and "if (ship == null) {" in rcv and "LimbWalk.legs(level, at).isEmpty()" in rcv
+          and "LimbDriveLogic.fresh(now, d.lastTick)" in rcv and "return;   // someone else drives it" in rcv
+          and "d.seq != Integer.MIN_VALUE && seq - d.seq <= 0" in rcv and "d.lastTick == now && ++d.inTick > PER_TICK" in rcv
+          and "p.isSpectator()" in rcv and "if (id < 0L) {" in rcv and "d.keys = keys & LimbDriveLogic.ALL;" in rcv
+          and rcv.index("d.lastTick == now") < rcv.index("d.seq = seq;") < rcv.index("d.lastTick = now;"),
+          "LIMB-5 server: keys only from a living non-spectator on a Create seat on a ship with legs, sequence going up (the newest of a "
+          "tick wins, at most 4 a tick), one driver a walker until the lease runs out (TK-007 §5)")
+    dtk = body(drv, "private static boolean tick(MinecraftServer server, LimbDriver d)")
+    dtl = body(drv, "public static void tick(MinecraftServer server)")
+    check("boolean fresh = seated && LimbDriveLogic.fresh(now, d.lastTick);" in dtk and "int keys = fresh ? d.keys : 0;" in dtk
+          and "p.level().dimension() == d.dim" in dtk and "d.holdUntil = now + REFUSED_TICKS;" in dtk and "now - d.lastTick <= ORPHAN_TICKS" in dtk
+          and "} catch (RuntimeException e) {" in dtl and "RadarAddonMod.LOGGER.error(" in dtl and "TickEvent.Phase.END" in dev and "LimbDrive.tick(e.getServer());" in dev
+          and "public static void onServerStopped(ServerStoppedEvent e)" in dev and "LimbDrive.clear();" in dev
+          and "VsPhysics.directionToLocal(ship, look, false)" in drv,
+          "LIMB-5 server tick: a driver off the seat (or in another dimension) or silent past the lease counts as all keys let go; a refused "
+          "action not retried for a second; a driver gone 20 s dropped; one walker's failure logged and dropped, not the server tick's; the "
+          "table emptied when the server stops; the look turned into the ship's frame (TK-004)")
+    check("value = Dist.CLIENT" in dcl and "mc.screen == null && p.getVehicle() instanceof SeatEntity seat && onShip(seat) ? keys(p.input, mc) : 0" in dcl
+          and "VS2ReflectionHelper.isOfficialShipyardChunk(" in dcl and "static final int RESEND = 8;" in dcl
+          and "if (keys != last || keys != 0 && since >= RESEND) {" in dcl and "LimbDriveNetwork.send(keys, ++seq);" in dcl
+          and "KeyMapping" not in dcl and dcl.index("if (mc.getConnection() == null) {") < dcl.index("LimbDriveNetwork.send(keys, ++seq);"),
+          "LIMB-5 client: sends only seated on a ship's Create seat with no screen open - the game's own movement input (no new keys), "
+          "on change and every 8 ticks while held")
+    gtg = body(bee, "private void gaitTargets(")
+    check({"TA", "TF", "TT", "TR"} <= set(gkeys) and 'g.contains("TA", Tag.TAG_LONG) ? g.getLong("TA") : -1L' in bee
+          and "g.throttle = throttleNow(now);" in gtg and "if (!walking() || spinning()) {" in body(bee, "public boolean setThrottle(long now, double to)")
+          and all("thrAt = -1L;" in body(bee, fn) for fn in ("public boolean relax(double speed)", "private void endGait()",
+                                                             "public boolean beginGait(int mode, long start, LimbGaitParams g)"))
+          and "c.throttle = throttle;" in rd("limb/LimbGaitParams.java") and "b.setThrottle(now, to)" in lwk3
+          and "g.stride = s[0] * thr;" in rd("limb/LimbLegControl.java") and "g.stride *= thr;" in rd("limb/LimbLegControl.java")
+          and "boolean idle = walk && throttleNow(now) <= 0.0;" in gtg and "gaitStop >= 0L && (idle || LimbGait.stopped(stopTicks, gaitRamp))" in gtg
+          and "!LimbDrive.drives(VsPhysics.shipId(VsPhysics.shipAt(own, worldPosition)))" in gtg and "stopGait(now);" in gtg
+          and "b.driven(now);" in drv and "if (!walking() || thrAt >= 0L) {" in body(bee, "public void driven(long now)"),
+          f"LIMB-5: the throttle saved under new gait keys (TA / TF / TT / TR; absent: full) and synced, set only on a walk (not on the spot), "
+          f"cleared by a new gait / relax / its end; the gait's copy carries it; it scales the stride where the legs steer (both sides); "
+          f"a stop at no throttle ends the walk at once; a driver's walk (marked driven) with no driver for its ship stops itself - {gkeys}")
+    dkeys = ("stand", "walk", "walk_fast", "spin_left", "spin_right", "spin_stop", "stop", "jump", "lie", "refused")
+    check(all(f"message.radaraddon.limb_drive.{k}" in en and f"message.radaraddon.limb_drive.{k}" in zh for k in dkeys)
+          and '"message.radaraddon.limb_drive." + key' in drv and '"message.radaraddon.limb_drive.refused", said' in drv,
+          "LIMB-5: the driver's action-bar messages in both languages")
     print(f"limb: {PASS}/{PASS + FAIL} checks passed")
     return 1 if FAIL else 0
 

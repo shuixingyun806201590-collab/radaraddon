@@ -179,6 +179,55 @@
   - 改动的 Java 只做了 javac 语法解析，编译、实机待验。
 - 实机待验：挂钩跳出去，动作栏倒数，约 50 格自动开伞；倒数时空手右键或按键能提前开；从 20–40 格低空跳出也来得及开伞、不摔伤；门外拉绳不带包盖。
 
+### r4 俯冲出门（用户 11-18："玩家路径也要修"，照 PC-7 `feat/pc7-dive-exit`）
+- 分支 `feat/pc6-dive-exit`（从 integrate-20261014@d492cc7e4）。
+- 问题：解锁条件里"在门槛下方多少"（`belowDeck`）按钢索所在船的本地坐标量。飞机在出门时俯冲、比人掉得快，按本地坐标他一直在门槛上方，不解锁，到 FAR 摘钩，伞不开。
+- 改法（`StaticLineHooks.tick`），与 NPC 路径同一条规则：
+  - 在空中、脚下 `EXIT_CLEAR` 格内没有方块（含 VS 船）的第一个 tick，记下出门高度 `StaticLineRef.exitY`；站到甲板上清掉。
+  - `belowDeck` 改为 `NpcJumpRules.belowAfterExit(本地坐标下的值, exitY, 当前 y)`，取本地坐标下的值和出门后在世界里掉了多少，两者中的大值。
+  - `StaticLineMath.opens(...)` 的调用和其余判断不变。
+- 离线：
+  - `python tools/ai/test_pc6_dive_exit.py` 16/16，变异 5/5。
+  - 俯冲：修复前一直不解锁，到 FAR 摘钩；修复后第 9 tick 解锁。
+  - 平飞、爬升：解锁 tick 与修复前相同。
+  - 俯冲中在舱内跳：不解锁。
+  - 旧测试原样通过，旧断言未改：`test_t5_static_line` 109、`test_static_line_freefall` 27、`test_parachute` 123、`test_pc7_npc_parachute` 81、`test_pc7_dive_exit` 13、`test_pa2_hook_at_door` 11。
+  - 用户允许把旧测试的钉死文本放宽成行为断言，结果用不上。
+- 编译：容器 TK-017 底座，伞降包连同改动编译通过。
+- 真 VS 运行（测试账号本人跳，详见 `tools/ai/pc7/realvs/README.md` 的"PC-6 玩家俯冲出门"）：
+  - 甲板已记下（先在门槛上站着挂钩）：修复前后都在出门第 10 tick 解锁、开伞、落地伤害 0。原因是 VS 会把站过船的实体随船拖 20 tick，俯冲对他相当于平飞。
+  - 甲板没记下（挂钩同 tick 出门）：修复前一直不解锁、不开伞（第一轮摔死，第二轮落地没扣血）；修复后第 12 tick 解锁、开伞、落地伤害 0。
+  - 俯冲中在舱内起跳 3 次：修复后出门高度一次也没记，没有解锁。
+  - 录像：`tools/ai/pc7/realvs/video/pc6-dive-*.mp4`。
+- 结论：玩家正常站着挂钩出门时，VS 拖带已经掩盖了这个问题；修复补的是没被拖、或甲板没记下的情形，平飞、爬升行为不变。
+- 运行待验：多人、高延迟；真 `WorldShipRayClip`（测试用的是替身加 VS 的 `clip_replace`）。
+
+### 空中失去静力绳（玩家路径）：用户决定不做（11-18）
+- NPC 那条路径已改：空中失去静力绳就上保险，`fix/pc7-line-lost`，见 PC-7 卡 §6。
+- 玩家路径维持现状：钢索消失时只摘钩，玩家可以自己拉开伞包。
+- 用户原话（经整合会话转达）："飞机在空中被删这个概率很小，其实不用考虑"。
+
+### r5 用过的静力绳开伞后自动收回（用户 11-18）
+- 起因：PA-3 录像里，伞兵全部出门后，几根用过的静力绳从舱顶钢索斜着拖出尾门，挂 30 秒（`TRAIL_TICKS`）。NPC 流程里没人去收。用户原话："那个线缆都被他们拉扯到飞机外了"。
+- 用户的选择：开伞后自动收回。
+- 分支 `feat/static-line-reel`，基线 integrate-20261014@1ca425ec7。
+- 改法：
+  - 每根用过的绳记下是谁的（`StaticLineTrail.who`，只在服务端）。`hookToTrail` 本来就收伞兵的 UUID，调用处被旧测试钉住，不用改。
+  - 服务端每 tick 检查：伞兵已骑上 `ParachuteEntity`，就从这一刻开始收绳（`reelFrom`，经 update tag 的 `R` 同步）。如果伞兵一直没开伞（死了、走远了），出门后 `REEL_AFTER` = 200 tick 也开始收。
+  - 收绳持续 `REEL_TICKS` = 40 tick（2 秒），之后服务端删掉这根绳。`TRAIL_TICKS` 的上限和潜行空手右键手动收绳都照旧。
+  - 客户端只画还没收进去的那一段：从末端往回缩，带缓动，包盖跟着末端滑回。
+  - 纯函数 `StaticLineMath.reelNow` / `lineLeft`。
+  - 不存盘，不标脏，不加包。
+- 编译通过：容器里用真 MC + Forge 编译伞降包，抓出并修好了一处 Java 17 不允许的写法（对已是 `Entity` 类型的值做 `instanceof Entity e`）。
+- 离线：`python tools/ai/test_static_line_reel.py`。
+  - 纯规则（javac）、源码检查，变异 7/7；
+  - 旧测试原样通过：`test_t5_static_line`、`test_static_line_freefall`、`test_pc7_npc_parachute`（--quick）、`test_pc6_dive_exit`。
+- 运行已验（容器真客户端 + VS，`tools/ai/pc7/realvs/` 的 `-Dpc7.reel=true`，镜头对着舱门，逐 tick 记钢索上的绳）：
+  - 修复前：出门第 9 tick 拉出绳，第 36 tick 开伞；开伞后 300 tick 绳仍挂在门外。
+  - 修复后：第 9 tick 拉出绳，第 36 tick 开伞，第 37 tick 开始收，第 77 tick 收完（开伞后 41 tick）。
+  - 有录像。
+- 运行待验：飞行中的 VS 机身（这里机舱静止，绳是垂着的，没有迎风飘）；多人时其他玩家看到的收绳。
+
 ## 7 风险与未知
 - 出舱时 VS 是否把飞机速度带给玩家：带了，伞在身后拖着开；没带，就竖着开。两种都不出错，只影响观感。
 - 服务端玩家位置落后船体变换（延迟 × 船速）：站在钢索船上时不按距离判；出舱后距离被高估，最多早开一点。

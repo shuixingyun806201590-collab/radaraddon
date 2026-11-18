@@ -1,0 +1,11 @@
+02:24:57 [Soldier] shout contact by 335 town 0 squad 1
+02:25:01 [Soldier] shout flank by 401 town 0 squad 1
+02:25:10 [Soldier] shout moving by 406 town 0 squad 1
+02:25:10 [Soldier] shout covering by 401 town 0 squad 1
+02:25:15 [Soldier] shout flank by 401 town 0 squad 1
+02:25:24 [Soldier] shout flank by 401 town 0 squad 1
+02:25:35 [Soldier] blast at 15 -59 2 via detonate -> squad 2 duck until 1121 (fresh true)
+02:25:35 [Soldier] shout arty by 453 town 0 squad 2
+02:25:52 [Soldier] shout drone by 480 town 0 squad 3
+02:26:21 [Soldier] shout contact by 493 town 0 squad 4
+02:26:25 [Soldier] shout suppress by 496 town 0 squad 4

@@ -1,0 +1,20 @@
+#!/bin/bash
+# PC-7 real-VS recording in a mode: record-pc7mode.sh <jar> <tag> "<-D props>" [timeout]. Fresh sea world, Xvfb :96,
+# ffmpeg 15 fps; the launch line is launch-pc7vs.sh with the props added after -Dpc7.door=true.
+JAR=$1; TAG=$2; PROPS=$3; export TAG PROPS; shift 3
+S=$(cd "$(dirname "$0")/.." && pwd); C=$S/client; G=$C/game-pc7vs
+cp $S/pc7vs/$JAR $G/mods/pc7vs.jar
+rm -rf $G/saves/grpsea $G/pc7-door.log $G/screenshots $G/logs $C/pc7mode-$TAG.mp4
+cp -r $G/saves/grpsea-clean $G/saves/grpsea && rm -f $G/saves/grpsea/session.lock
+export JAVA_TOOL_OPTIONS= LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe
+cd $C
+sed "s/-Dpc7.door=true/-Dpc7.door=true $PROPS/" launch-pc7vs.sh > launch-pc7mode-run.sh
+timeout ${1:-1500} xvfb-run -n 96 -s "-screen 0 1280x720x24" bash -c '
+  date +%s%3N > rec-start-pc7.txt
+  cp rec-start-pc7.txt rec-start-$TAG.txt
+  ffmpeg -loglevel error -y -f x11grab -video_size 1280x720 -framerate 15 -i $DISPLAY -c:v libx264 -preset veryfast -crf 26 -pix_fmt yuv420p pc7mode-$TAG.mp4 &
+  FF=$!
+  bash launch-pc7mode-run.sh > game-pc7vs/run-mode-$TAG.out 2>&1
+  kill -INT $FF; wait $FF'
+cp $G/pc7-door.log $C/vid/pc7mode-$TAG.log
+echo "exit $?"

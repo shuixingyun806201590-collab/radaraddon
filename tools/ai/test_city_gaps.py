@@ -16,7 +16,9 @@ FAILS = []
 
 # mutation number, scenes, what its failure must say
 MUTANTS = {
-    'no-gap-streets': (55, 'mc-capital-bay', 'CITY-39 no empty patch'),
+    # CITY-46: from v51 (streets 4 wider) the bay capital without its gap streets falls short of its houses (399 of 420), its
+    # largest far patch 309: either of the bay capital's CITY-39 gates
+    'no-gap-streets': (55, 'mc-capital-bay', 'mc-capital-bay: CITY-39'),
     'ravine-cone': (56, 'ravine', 'CITY-39 a dry ravine filled'),
 }
 

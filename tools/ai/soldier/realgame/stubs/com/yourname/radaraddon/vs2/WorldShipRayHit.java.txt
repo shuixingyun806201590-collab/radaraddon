@@ -1,0 +1,7 @@
+package com.yourname.radaraddon.vs2;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.Vec3;
+public record WorldShipRayHit(Vec3 location, WorldShipRayKind kind, long shipId, BlockPos blockPos) {
+    public boolean miss() { return kind == WorldShipRayKind.MISS; }
+}

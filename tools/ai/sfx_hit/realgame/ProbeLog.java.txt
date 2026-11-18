@@ -1,0 +1,84 @@
+package sfxprobe;
+import java.io.*;
+import java.util.*;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.*;
+import rbasamoyai.createbigcannons.munitions.AbstractCannonProjectile;
+public final class ProbeLog {
+  private ProbeLog() {}
+  private static PrintWriter out;
+  public static volatile boolean mute = Boolean.getBoolean("sfx.mute");
+  public static int tickEvents, maxTickEvents, totalEvents;
+  private static final Map<String,Integer> counts = new TreeMap<>();
+  private static BlockState pendingState; // state before clip (server thread only)
+  public static synchronized void line(String s) {
+    try {
+      if (out == null) out = new PrintWriter(new FileWriter(new File("sfxprobe.log"), true), true);
+      out.println(String.format(Locale.ROOT, "[%s] %s", Thread.currentThread().getName(), s));
+    } catch (IOException e) { throw new UncheckedIOException(e); }
+  }
+  public static void before(AbstractCannonProjectile p, BlockState s, BlockHitResult h) { pendingState = s; }
+  public static void block(String fam, AbstractCannonProjectile p, BlockState s, BlockHitResult h,
+                           AbstractCannonProjectile.ImpactResult r) {
+    boolean client = p.level().isClientSide;
+    BlockPos bp = h.getBlockPos();
+    boolean broke = !client && p.level().getBlockState(bp).isAir();
+    Vec3 v = p.getDeltaMovement();
+    String key = (client ? "C " : "S ") + fam + " " + r.kinematics() + (broke ? " broke" : "");
+    synchronized (counts) { counts.merge(key, 1, Integer::sum); }
+    if (!client) { tickEvents++; totalEvents++; }
+    line(String.format(Locale.ROOT, "HIT %s side=%s type=%s block=%s sound=%s outcome=%s shatter=%s broke=%s speed=%.2f mass=%.2f at=%.1f,%.1f,%.1f",
+        fam, client ? "C" : "S", net.minecraftforge.registries.ForgeRegistries.ENTITY_TYPES.getKey(p.getType()),
+        net.minecraftforge.registries.ForgeRegistries.BLOCKS.getKey(s.getBlock()), soundKey(s), r.kinematics(), r.shouldRemove(), broke,
+        v.length(), p.getProjectileMass(), h.getLocation().x, h.getLocation().y, h.getLocation().z));
+  }
+  public static void fluid(AbstractCannonProjectile p, Vec3 at, boolean bounced) {
+    boolean client = p.level().isClientSide;
+    synchronized (counts) { counts.merge((client ? "C " : "S ") + "FLUID bounced=" + bounced, 1, Integer::sum); }
+    if (!client) { tickEvents++; totalEvents++; }
+    line(String.format(Locale.ROOT, "FLUID side=%s type=%s bounced=%s speed=%.2f at=%.1f,%.1f,%.1f", client ? "C" : "S",
+        net.minecraftforge.registries.ForgeRegistries.ENTITY_TYPES.getKey(p.getType()), bounced, p.getDeltaMovement().length(), at.x, at.y, at.z));
+  }
+  public static boolean cbcHitSound(String loc, double x, double y, double z) {
+    synchronized (counts) { counts.merge("C CBC_HIT_SOUND " + loc + (mute ? " MUTED" : ""), 1, Integer::sum); }
+    line(String.format(Locale.ROOT, "CBC_HIT_SOUND %s at=%.1f,%.1f,%.1f muted=%s", loc, x, y, z, mute));
+    return mute;
+  }
+  public static void count(String key) { synchronized (counts) { counts.merge(key, 1, Integer::sum); } }
+  static String soundKey(BlockState s) {
+    net.minecraft.world.level.block.SoundType t = s.getSoundType();
+    if (t == net.minecraft.world.level.block.SoundType.METAL) return "METAL";
+    if (t == net.minecraft.world.level.block.SoundType.ANVIL) return "ANVIL";
+    if (t == net.minecraft.world.level.block.SoundType.NETHERITE_BLOCK) return "NETHERITE_BLOCK";
+    if (t == net.minecraft.world.level.block.SoundType.COPPER) return "COPPER";
+    if (t == net.minecraft.world.level.block.SoundType.CHAIN) return "CHAIN";
+    if (t == net.minecraft.world.level.block.SoundType.WOOD) return "WOOD";
+    if (t == net.minecraft.world.level.block.SoundType.BAMBOO_WOOD) return "BAMBOO_WOOD";
+    if (t == net.minecraft.world.level.block.SoundType.CHERRY_WOOD) return "CHERRY_WOOD";
+    if (t == net.minecraft.world.level.block.SoundType.NETHER_WOOD) return "NETHER_WOOD";
+    if (t == net.minecraft.world.level.block.SoundType.STEM) return "STEM";
+    if (t == net.minecraft.world.level.block.SoundType.GRASS) return "GRASS";
+    if (t == net.minecraft.world.level.block.SoundType.GRAVEL) return "GRAVEL";
+    if (t == net.minecraft.world.level.block.SoundType.SAND) return "SAND";
+    if (t == net.minecraft.world.level.block.SoundType.ROOTED_DIRT) return "ROOTED_DIRT";
+    if (t == net.minecraft.world.level.block.SoundType.MUD) return "MUD";
+    if (t == net.minecraft.world.level.block.SoundType.SNOW) return "SNOW";
+    if (t == net.minecraft.world.level.block.SoundType.STONE) return "STONE";
+    if (t == net.minecraft.world.level.block.SoundType.DEEPSLATE) return "DEEPSLATE";
+    if (t == net.minecraft.world.level.block.SoundType.TUFF) return "TUFF";
+    if (t == net.minecraft.world.level.block.SoundType.BASALT) return "BASALT";
+    if (t == net.minecraft.world.level.block.SoundType.GLASS) return "GLASS";
+    if (t == net.minecraft.world.level.block.SoundType.WOOL) return "WOOL";
+    if (t == net.minecraft.world.level.block.SoundType.MUD_BRICKS) return "MUD_BRICKS";
+    return "OTHER";
+  }
+  public static void endTick(long t) {
+    if (tickEvents > 0) line("TICK " + t + " serverHitEvents=" + tickEvents);
+    maxTickEvents = Math.max(maxTickEvents, tickEvents); tickEvents = 0;
+  }
+  public static void summary() {
+    line("SUMMARY totalServerEvents=" + totalEvents + " maxPerTick=" + maxTickEvents);
+    synchronized (counts) { counts.forEach((k, n) -> line("COUNT " + k + " = " + n)); }
+  }
+}

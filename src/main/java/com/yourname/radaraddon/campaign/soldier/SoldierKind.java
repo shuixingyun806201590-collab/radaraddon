@@ -20,6 +20,8 @@ public final class SoldierKind {
      * a full 20-health player falls to 5 rifle, 6 MG or 3 marksman rounds. VERBA: the missile decides.
      */
     public static final float[] PLAYER_DAMAGE = {4.5f, 3.4f, 8.0f, 0f, 0f};
+    /** SOLDIER-4D2a (PL-022 #2): a round on another side's soldier - its own table (today the same numbers: 4-5 rounds a 20-health soldier). */
+    public static final float[] NPC_DAMAGE = {4.5f, 3.4f, 8.0f, 0f, 0f};
     /** Damage per round to anything but a player (other mobs, Musket Mod bullets at non-players): unchanged by SOLDIER-2. */
     public static final float[] DAMAGE = {3.0f, 2.5f, 9.0f, 0f, 0f};
     /** Ticks between rounds inside a burst (rifle 600/min, MG 650/min, marksman one aimed shot per 1.6 s). */
@@ -51,6 +53,11 @@ public final class SoldierKind {
         return kind >= 0 && kind < COUNT;
     }
 
+    /** SOLDIER-4D2a (PL-022 #1): a player's soldier is a rifleman or an MG gunner only - anything else becomes a rifleman. */
+    public static int friendly(int kind) {
+        return kind == LMG ? LMG : RIFLE;
+    }
+
     public static int clamp(int kind) {
         return valid(kind) ? kind : RIFLE;
     }
@@ -78,6 +85,14 @@ public final class SoldierKind {
             case SoldierPose.WALK: p = "walk"; break;
             case SoldierPose.AIM: p = "aim"; break;
             case SoldierPose.RELOAD: p = launcher(k) ? "hold" : "reload"; break;
+            // SOLDIER-4A: the new poses' art (SOLDIER-4F); the renderer falls back (SoldierPose.fallback) while one is missing
+            case SoldierPose.SIGNAL: p = "signal"; break;
+            case SoldierPose.CROUCH: p = "crouch"; break;
+            case SoldierPose.RUSH: p = "rush"; break;
+            case SoldierPose.PRONE: p = "prone"; break;
+            case SoldierPose.THROW: p = "throw"; break;
+            case SoldierPose.DRAG: p = "drag"; break;
+            case SoldierPose.DOWNED: p = "downed"; break;
             default: p = "hold";
         }
         return "soldier_" + ART[k] + "_" + p;

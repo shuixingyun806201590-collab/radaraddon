@@ -35,4 +35,35 @@ public final class SoldierSense {
     /** SOLDIER-3: the peek the goal picked (SoldierDuel NONE / SHOULDER / WIDE), its spot reached, back at where it started. */
     public int peek;
     public boolean atPeek, atOrigin = true;
+    /** SOLDIER-4A: a target is actually in sight (aim) - not just an RPG soldier's old spot to shell (target may be true for that). */
+    public boolean seen;
+    /** SOLDIER-4A: the squad's duck (SoldierThreats NONE / AIR / BLAST; NONE when this soldier is exempt or was hit directly). */
+    public int duck;
+    /** SOLDIER-4A: still flat after the blast; a ducking spot (roof / cover) is known, and reached. */
+    public boolean duckProne, duckSpot, atDuckSpot;
+    /** SOLDIER-4A #3: a squad mate is bounding while this one covers; own sighting of the target within 100 ticks (not a trade). */
+    public boolean overwatch, seenFresh;
+    /**
+     * SOLDIER-4A: asked as the last condition, at the moment the trigger would be pulled: takes the shot's ray
+     * (SoldierPathBudget.ray); false - no shot this tick, no round spent. Nothing is taken for a shot that is not fired.
+     */
+    public java.util.function.BooleanSupplier shotRay = () -> true;
+    /**
+     * SOLDIER-4B1: the squad falls back or holds its fall-back point (SoldierSquad.skipPick): with nothing in sight no hunt,
+     * angle, peek or patrol - only the walk to the point. retreating: on the way back only - every kind may bound (away).
+     */
+    public boolean fallback, retreating;
+    /** SOLDIER-4B1: throwing the squad's smoke this tick - no shot (nothing taken: no round, no ray). */
+    public boolean throwing;
+    /** SOLDIER-4B3: under half health - no forward bound (falling back, ducking, cover runs still go). */
+    public boolean weak;
+    /** SOLDIER-4B3: fighting in the open with a firing position near (the goal's cover is set to it). */
+    public boolean firePosNear;
+    /** SOLDIER-4B3: a lost soldier's last spot is known (seenSoldier && lastSeen): the angle may be held without a hunt point. */
+    public boolean lastKnown;
+    /** SOLDIER-4B3: a watch look out from cover this tick (a shoulder peek to the lean-out cell); and how long to look (ticks). */
+    public boolean watchPeek;
+    public int peekLook = SoldierDuel.SHOULDER_LOOK;
+    /** SOLDIER-4B3: holding a watch in a fight with soldiers - no patrol walks; waiting crouched behind the cover. */
+    public boolean noPatrol, crouchWait;
 }

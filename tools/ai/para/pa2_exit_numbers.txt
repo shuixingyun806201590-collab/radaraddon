@@ -1,0 +1,21 @@
+tick  sink(blocks)  fall(b/t)  lag behind the door at 20 / 40 / 60 m/s
+   1        -0.00      0.078     1.0 /   2.0 /   3.0
+   2         0.08      0.155     1.0 /   2.0 /   3.0
+   3         0.23      0.231     1.1 /   2.2 /   3.3
+   4         0.46      0.304     1.3 /   2.5 /   3.8
+   5         0.77      0.377     1.5 /   3.0 /   4.5
+   6         1.15      0.447     1.8 /   3.6 /   5.5
+   7         1.59      0.517     2.2 /   4.4 /   6.6
+   8         2.11      0.585     2.6 /   5.3 /   7.9
+   9         2.69      0.652     3.1 /   6.2 /   9.3
+  10         3.35      0.717     3.6 /   7.3 /  10.9
+  11         4.06      0.781     4.2 /   8.4 /  12.6
+  12         4.84      0.844     4.8 /   9.7 /  14.5
+  13         5.69      0.905     5.5 /  10.9 /  16.4
+  14         6.59      0.966     6.1 /  12.3 /  18.4
+  15         7.56      1.025     6.9 /  13.7 /  20.6
+  16         8.58      1.083     7.6 /  15.2 /  22.8
+
+arming tick 9: sunk 2.69, falling 0.652 b/t; safeHeight 18.5 (canopy needs about 13.9)
+lowest sill height that still opens in time: 21.2; with 15 blocks for terrain rising outside the zone: 36.2 -> MIN_ALT 40
+tail clearance: the sweep behind the door has to cover the whole hull aft of the door, 0-6 below the sill (he is still within 6 below the sill until tick 14)

@@ -1,0 +1,13 @@
+package com.yourname.radaraddon.campaign;
+
+import net.minecraft.server.level.ServerLevel;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.UUID;
+public final class CampaignSavedData {
+    public boolean enabled = true;
+    public long clock;
+    public final Map<UUID, CampaignUnit> units = new LinkedHashMap<>();
+    private static final CampaignSavedData ONE = new CampaignSavedData();
+    public static CampaignSavedData get(ServerLevel l) { ONE.clock = l.getGameTime(); return ONE; }
+}

@@ -1,0 +1,6 @@
+package com.yourname.radaraddon.sfx.hit;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+public final class HitSfxProbe { public static HitSfxMaterial material(Level l, BlockPos p, BlockState s) { return HitSfxMaterial.EARTH; } }

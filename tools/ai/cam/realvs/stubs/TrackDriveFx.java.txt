@@ -1,0 +1,10 @@
+package com.yourname.radaraddon.client;
+
+/** CAM-1 bench stand-in: the bench carries no tracks; the real class answers from its client ship table. */
+public final class TrackDriveFx {
+    private TrackDriveFx() {}
+
+    public static boolean isTrackShip(long id) {
+        return false;
+    }
+}

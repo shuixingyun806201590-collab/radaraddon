@@ -1,0 +1,115 @@
+package com.yourname.radaraddon.para;
+
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.goal.FloatGoal;
+import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.UUID;
+
+/**
+ * PA-1 (card 3.1): the paratrooper ({@code radaraddon:paratrooper}). A real entity so it can die and be seen; it follows the
+ * player who spawned / ordered it, walks to a plane on {@code board} ({@link ParaBoardGoal}: the world leg) and is carried
+ * through the cabin by a {@link ParaCarrierEntity} ({@link ParaBoarding}: the cabin leg). Wears the T-5 pack (PC-6 item
+ * {@code radaraddon:parachute}) in the chest slot - never dropped (R16); hooking up and jumping are PA-2. Saved; new optional
+ * NBT keys {@code ParaOwner} (UUID), {@code ParaState} (IDLE / FOLLOW; BOARDING is transient and saves as FOLLOW, SEATED comes
+ * back through the riding link). Never despawns. Top-level.
+ */
+public class ParatrooperEntity extends PathfinderMob {
+    public static final String K_OWNER = "ParaOwner", K_STATE = "ParaState";
+    public static final int IDLE = 0, FOLLOW = 1, BOARDING = 2, SEATED = 3;
+
+    @Nullable private UUID owner;
+    private int state = FOLLOW;
+
+    public ParatrooperEntity(EntityType<? extends ParatrooperEntity> type, Level level) {
+        super(type, level);
+        setPersistenceRequired();
+        // T-5 pack (PC-6) looked up by id: no compile-time link into parachute/* (card 3.5: parachute/* untouched)
+        net.minecraft.world.item.Item pack = net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(new net.minecraft.resources.ResourceLocation("radaraddon", "parachute"));
+        if (pack != null && pack != net.minecraft.world.item.Items.AIR) setItemSlot(EquipmentSlot.CHEST, new ItemStack(pack));
+        setDropChance(EquipmentSlot.CHEST, 0F);                     // R16: the pack never drops
+    }
+
+    public static AttributeSupplier.Builder attributes() {
+        return Mob.createMobAttributes().add(Attributes.MAX_HEALTH, 20.0).add(Attributes.MOVEMENT_SPEED, 0.3)
+                .add(Attributes.FOLLOW_RANGE, 48.0);
+    }
+
+    @Override
+    protected void registerGoals() {
+        goalSelector.addGoal(0, new FloatGoal(this));
+        goalSelector.addGoal(1, new ParaBoardGoal(this));
+        goalSelector.addGoal(2, new ParaFollowGoal(this));
+        goalSelector.addGoal(8, new LookAtPlayerGoal(this, Player.class, 8.0F));
+    }
+
+    @Nullable
+    public UUID owner() {
+        return owner;
+    }
+
+    public void setOwner(@Nullable UUID owner) {
+        this.owner = owner;
+    }
+
+    public int paraState() {
+        if (getVehicle() instanceof com.yourname.radaraddon.crew.CrewSeatEntity) return SEATED;
+        if (getVehicle() instanceof ParaCarrierEntity || ParaBoarding.has(getUUID())) return BOARDING;
+        return state;
+    }
+
+    public void setParaState(int s) {
+        state = s == IDLE ? IDLE : FOLLOW;
+    }
+
+    @Override
+    public boolean removeWhenFarAway(double distance) {
+        return false;
+    }
+
+    @Override
+    public boolean isPushable() {
+        return !isPassenger() && super.isPushable();
+    }
+
+    @Override
+    public void addAdditionalSaveData(CompoundTag tag) {
+        super.addAdditionalSaveData(tag);
+        if (owner != null) tag.putUUID(K_OWNER, owner);
+        tag.putByte(K_STATE, (byte) (state == IDLE ? IDLE : FOLLOW));
+    }
+
+    @Override
+    public void readAdditionalSaveData(CompoundTag tag) {
+        super.readAdditionalSaveData(tag);
+        owner = tag.hasUUID(K_OWNER) ? tag.getUUID(K_OWNER) : null;
+        state = tag.getByte(K_STATE) == IDLE ? IDLE : FOLLOW;
+    }
+
+    /**
+     * Getting on / off a carrier he jumps between a world point and a shipyard point (millions of blocks): the client's 3-step
+     * position lerp would slide him through nonsense points in between (container probe 11-17: a frame drawn 4.6e6 blocks off).
+     * A jump that far is taken at once.
+     */
+    @Override
+    public void lerpTo(double x, double y, double z, float yRot, float xRot, int steps, boolean teleport) {
+        if (distanceToSqr(x, y, z) > 64 * 64) {
+            setPos(x, y, z);
+            xo = xOld = x;
+            yo = yOld = y;
+            zo = zOld = z;
+            steps = 1;
+        }
+        super.lerpTo(x, y, z, yRot, xRot, steps, teleport);
+    }
+}

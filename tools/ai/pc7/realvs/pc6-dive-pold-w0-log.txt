@@ -1,0 +1,43 @@
+t=20 ms=1794970809020 sea surface y -21, cabin floor y 49
+t=300 ms=1794970823391 cabin is VS ship 6, static true
+t=340 ms=1794970824881 sill: world (0,49,4) -> yard BlockPos{x=-28669952, y=49, z=12290052} = Block{minecraft:spruce_planks}
+t=340 ms=1794970824890 cable under the roof by the door: yard BlockPos{x=-28669952, y=52, z=12290051} = com.yourname.radaraddon.parachute.StaticLineCableBlockEntity@58f30dc5
+t=360 ms=1794970825843 player on the sill (0.50,50.00,4.50), survival, T-5 worn true
+t=380 ms=1794970826843 player before the hook: onGround true, stood on ship 6 (cabin 6)
+t=380 ms=1794970826856 player hooked on the sill true, out after 0 ticks | ref deck_below_sill=NaN airborne=0 exitY=NaN
+t=380 ms=1794970826856 player before the step out | ref deck_below_sill=NaN airborne=0 exitY=NaN
+t=380 ms=1794970826858 player hooked true, put out at (0.50,50.00,5.50) | pos=(0.50,50.00,5.50) sill_y=50.00 below_sill=0.00 vy=0.000 ground=true hooked=true armed=false vehicle=none hp=20.0 | ref deck_below_sill=NaN airborne=0 exitY=NaN
+t=380 ms=1794970826859 P pos=(0.50,50.00,5.50) sill_y=50.00 below_sill=0.00 vy=0.000 ground=true hooked=true armed=false vehicle=none hp=20.0 | ref deck_below_sill=NaN airborne=0 exitY=NaN
+t=381 ms=1794970826897 P pos=(0.50,50.00,5.50) sill_y=50.00 below_sill=0.00 vy=-0.078 ground=false hooked=true armed=false vehicle=none hp=20.0 | ref deck_below_sill=NaN airborne=1 exitY=NaN
+t=382 ms=1794970826946 the cabin dives: static false, velocity (0, -30, 0) m/s
+t=382 ms=1794970826946 P pos=(0.50,50.00,5.50) sill_y=50.00 below_sill=0.00 vy=-0.155 ground=false hooked=true armed=false vehicle=none hp=20.0 | ref deck_below_sill=NaN airborne=2 exitY=NaN
+t=383 ms=1794970826998 P pos=(0.50,49.92,5.50) sill_y=50.00 below_sill=0.08 vy=-0.231 ground=false hooked=true armed=false vehicle=none hp=20.0 | ref deck_below_sill=NaN airborne=3 exitY=NaN
+t=384 ms=1794970827029 P pos=(0.50,48.41,5.50) sill_y=48.49 below_sill=0.08 vy=-0.304 ground=false hooked=true armed=false vehicle=none hp=20.0 | ref deck_below_sill=NaN airborne=4 exitY=NaN
+t=385 ms=1794970827081 P pos=(0.50,47.90,5.50) sill_y=47.98 below_sill=0.08 vy=-0.377 ground=false hooked=true armed=false vehicle=none hp=20.0 | ref deck_below_sill=NaN airborne=5 exitY=NaN
+t=386 ms=1794970827133 P pos=(0.50,45.51,5.50) sill_y=46.43 below_sill=0.92 vy=-0.447 ground=false hooked=true armed=false vehicle=none hp=20.0 | ref deck_below_sill=NaN airborne=6 exitY=NaN
+t=387 ms=1794970827179 P pos=(0.50,43.94,5.50) sill_y=44.86 below_sill=0.92 vy=-0.517 ground=false hooked=true armed=false vehicle=none hp=20.0 | ref deck_below_sill=NaN airborne=7 exitY=NaN
+t=388 ms=1794970827239 P pos=(0.50,42.87,5.50) sill_y=43.26 below_sill=0.39 vy=-0.585 ground=false hooked=true armed=false vehicle=none hp=20.0 | ref deck_below_sill=NaN airborne=8 exitY=NaN
+t=389 ms=1794970827278 P pos=(0.50,41.89,5.50) sill_y=41.64 below_sill=-0.25 vy=-0.652 ground=false hooked=true armed=false vehicle=none hp=20.0 | ref deck_below_sill=NaN airborne=9 exitY=NaN
+t=390 ms=1794970827330 P pos=(0.50,40.79,5.50) sill_y=40.55 below_sill=-0.25 vy=-0.717 ground=false hooked=true armed=false vehicle=none hp=20.0 | ref deck_below_sill=NaN airborne=10 exitY=NaN
+t=391 ms=1794970827383 P pos=(0.50,36.19,5.50) sill_y=38.89 below_sill=2.70 vy=-0.781 ground=false hooked=true armed=false vehicle=none hp=20.0 | ref deck_below_sill=NaN airborne=11 exitY=NaN
+t=392 ms=1794970827437 P pos=(0.50,34.50,5.50) sill_y=37.20 below_sill=2.70 vy=-0.844 ground=false hooked=true armed=false vehicle=none hp=20.0 | ref deck_below_sill=NaN airborne=12 exitY=NaN
+t=393 ms=1794970827478 P pos=(0.50,31.20,5.50) sill_y=35.49 below_sill=4.29 vy=-0.905 ground=false hooked=true armed=false vehicle=none hp=20.0 | ref deck_below_sill=NaN airborne=13 exitY=NaN
+t=394 ms=1794970827532 P pos=(0.50,29.46,5.50) sill_y=33.75 below_sill=4.29 vy=-0.966 ground=false hooked=true armed=false vehicle=none hp=20.0 | ref deck_below_sill=NaN airborne=14 exitY=NaN
+t=395 ms=1794970827592 P pos=(0.50,26.78,5.50) sill_y=32.58 below_sill=5.79 vy=-1.025 ground=false hooked=true armed=false vehicle=none hp=20.0 | ref deck_below_sill=NaN airborne=15 exitY=NaN
+t=396 ms=1794970827637 P pos=(0.50,24.41,5.50) sill_y=30.20 below_sill=5.79 vy=-1.083 ground=false hooked=true armed=false vehicle=none hp=20.0 | ref deck_below_sill=NaN airborne=16 exitY=NaN
+t=397 ms=1794970827679 P pos=(0.50,21.55,5.50) sill_y=28.99 below_sill=7.44 vy=-1.139 ground=false hooked=true armed=false vehicle=none hp=20.0 | ref deck_below_sill=NaN airborne=17 exitY=NaN
+t=398 ms=1794970827738 P pos=(0.50,19.73,5.50) sill_y=27.16 below_sill=7.44 vy=-1.195 ground=false hooked=true armed=false vehicle=none hp=20.0 | ref deck_below_sill=NaN airborne=18 exitY=NaN
+t=399 ms=1794970827788 P pos=(0.50,14.58,5.50) sill_y=25.31 below_sill=10.73 vy=-1.250 ground=false hooked=true armed=false vehicle=none hp=20.0 | ref deck_below_sill=NaN airborne=19 exitY=NaN
+t=400 ms=1794970827829 P pos=(0.50,12.70,5.50) sill_y=23.43 below_sill=10.73 vy=-1.303 ground=false hooked=true armed=false vehicle=none hp=20.0 | ref deck_below_sill=NaN airborne=20 exitY=NaN
+t=401 ms=1794970827880 P pos=(0.50,9.15,5.50) sill_y=22.16 below_sill=13.01 vy=-1.355 ground=false hooked=true armed=false vehicle=none hp=20.0 | ref deck_below_sill=NaN airborne=21 exitY=NaN
+t=402 ms=1794970827929 P pos=(0.50,6.00,5.50) sill_y=20.24 below_sill=14.24 vy=-1.407 ground=false hooked=true armed=false vehicle=none hp=20.0 | ref deck_below_sill=NaN airborne=22 exitY=NaN
+t=403 ms=1794970827993 P pos=(0.50,2.98,5.50) sill_y=18.29 below_sill=15.31 vy=-1.457 ground=false hooked=true armed=false vehicle=none hp=20.0 | ref deck_below_sill=NaN airborne=23 exitY=NaN
+t=404 ms=1794970828032 P pos=(0.50,1.75,5.50) sill_y=16.32 below_sill=14.57 vy=-1.506 ground=false hooked=true armed=false vehicle=none hp=20.0 | ref deck_below_sill=NaN airborne=24 exitY=NaN
+t=405 ms=1794970828085 P pos=(0.50,-2.72,5.50) sill_y=14.33 below_sill=17.05 vy=-1.554 ground=false hooked=true armed=false vehicle=none hp=20.0 | ref deck_below_sill=NaN airborne=25 exitY=NaN
+t=406 ms=1794970828131 P pos=(0.50,-3.72,5.50) sill_y=12.98 below_sill=16.70 vy=-1.602 ground=false hooked=true armed=false vehicle=none hp=20.0 | ref deck_below_sill=NaN airborne=26 exitY=NaN
+t=407 ms=1794970828191 P pos=(0.50,-8.08,5.50) sill_y=10.95 below_sill=19.03 vy=-1.648 ground=false hooked=true armed=false vehicle=none hp=20.0 | ref deck_below_sill=NaN airborne=27 exitY=NaN
+t=408 ms=1794970828228 P pos=(0.50,-8.89,5.50) sill_y=8.88 below_sill=17.78 vy=-1.694 ground=false hooked=true armed=false vehicle=none hp=20.0 | ref deck_below_sill=NaN airborne=28 exitY=NaN
+t=409 ms=1794970828280 P pos=(0.50,-13.20,5.50) sill_y=7.49 below_sill=20.69 vy=-1.738 ground=false hooked=true armed=false vehicle=none hp=20.0 | ref deck_below_sill=NaN airborne=29 exitY=NaN
+t=410 ms=1794970828328 P pos=(0.50,-13.85,5.50) sill_y=4.68 below_sill=18.54 vy=-1.782 ground=false hooked=true armed=false vehicle=none hp=20.0 | ref deck_below_sill=NaN airborne=30 exitY=NaN
+t=412 ms=1794970828432 P done | pos=(0.50,-18.67,5.50) sill_y=1.11 below_sill=19.78 vy=-0.078 ground=true hooked=false armed=false vehicle=none hp=20.0
+t=412 ms=1794970828432 RESULT player dive: armed false, canopy false, alive true, hp 20.0

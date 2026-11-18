@@ -33,9 +33,21 @@ public final class CrewCommands {
         CommandDispatcher<CommandSourceStack> d = e.getDispatcher();
         d.register(Commands.literal("radar_crew")
                 .then(Commands.literal("status").executes(c -> status(c.getSource().getPlayerOrException())))
+                .then(Commands.literal("leave").executes(c -> leave(c.getSource().getPlayerOrException())))
                 .then(Commands.literal("dismiss").then(Commands.literal("all").executes(c -> dismissAll(c.getSource().getPlayerOrException()))))
                 .then(Commands.literal("forget").then(Commands.argument("crew", UuidArgument.uuid())
                         .executes(c -> forget(c.getSource().getPlayerOrException(), UuidArgument.getUuid(c, "crew"))))));
+    }
+
+    /** CREW-P3 (TK-018 #16): get off a crew seat whatever the keys are bound to (Shift held is the usual way). */
+    static int leave(ServerPlayer p) {
+        if (!(p.getVehicle() instanceof CrewSeatEntity)) {
+            p.sendSystemMessage(Component.translatable("crew.radaraddon.leave_not_seated"));
+            return 0;
+        }
+        p.stopRiding();
+        CrewSeats.log("%s left a crew seat by command", p.getGameProfile().getName());
+        return 1;
     }
 
     /** Code review 5: crew can be in any dimension; loaded chunks only (getEntity). */

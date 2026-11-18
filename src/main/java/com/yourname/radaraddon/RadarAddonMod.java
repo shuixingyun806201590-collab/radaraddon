@@ -453,6 +453,57 @@ public class RadarAddonMod {
          return type;
       }
    );
+   // GRP-1 grapple cannon (docs/ai/tasks/2026-11-17-grp1-grapple-cannon.md 3.2): its own CBC material, block entity
+   // types in the box pattern, the hook shell; GrappleMaterial is first touched in these suppliers (review r1 item 21).
+   public static final RegistryObject<Block> GRAPPLE_BARREL_BLOCK = BLOCKS.register(
+      "grapple_barrel", () -> new com.yourname.radaraddon.grapple.GrappleBarrelBlock(
+            Properties.of().mapColor(MapColor.METAL).strength(5.0F, 6.0F).sound(SoundType.NETHERITE_BLOCK).noOcclusion())
+   );
+   public static final RegistryObject<Item> GRAPPLE_BARREL_ITEM = ITEMS.register(
+      "grapple_barrel", () -> new BigCannonBlockItem<>((com.yourname.radaraddon.grapple.GrappleBarrelBlock) GRAPPLE_BARREL_BLOCK.get(), new Item.Properties())
+   );
+   public static final RegistryObject<Block> GRAPPLE_BREECH_BLOCK = BLOCKS.register(
+      "grapple_breech", () -> new com.yourname.radaraddon.grapple.GrappleBreechBlock(
+            Properties.of().mapColor(MapColor.METAL).strength(5.0F, 6.0F).sound(SoundType.NETHERITE_BLOCK).noOcclusion())
+   );
+   public static final RegistryObject<Item> GRAPPLE_BREECH_ITEM = ITEMS.register(
+      "grapple_breech", () -> new BigCannonBlockItem<>((com.yourname.radaraddon.grapple.GrappleBreechBlock) GRAPPLE_BREECH_BLOCK.get(), new Item.Properties())
+   );
+   public static final RegistryObject<BlockEntityType<BigCannonBlockEntity>> GRAPPLE_BARREL_BE = BLOCK_ENTITIES.register(
+      "grapple_barrel",
+      () -> {
+         BlockEntityType<BigCannonBlockEntity>[] box = new BlockEntityType[1];
+         BlockEntityType<BigCannonBlockEntity> type = BlockEntityType.Builder.<BigCannonBlockEntity>of(
+               (pos, state) -> new com.yourname.radaraddon.grapple.GrappleBarrelBlockEntity(box[0], pos, state),
+               GRAPPLE_BARREL_BLOCK.get()).build(null);
+         box[0] = type;
+         return type;
+      }
+   );
+   public static final RegistryObject<BlockEntityType<rbasamoyai.createbigcannons.cannons.big_cannons.breeches.quickfiring_breech.QuickfiringBreechBlockEntity>> GRAPPLE_BREECH_BE = BLOCK_ENTITIES.register(
+      "grapple_breech",
+      () -> {
+         BlockEntityType<rbasamoyai.createbigcannons.cannons.big_cannons.breeches.quickfiring_breech.QuickfiringBreechBlockEntity>[] box = new BlockEntityType[1];
+         BlockEntityType<rbasamoyai.createbigcannons.cannons.big_cannons.breeches.quickfiring_breech.QuickfiringBreechBlockEntity> type =
+               BlockEntityType.Builder.<rbasamoyai.createbigcannons.cannons.big_cannons.breeches.quickfiring_breech.QuickfiringBreechBlockEntity>of(
+               (pos, state) -> new com.yourname.radaraddon.grapple.GrappleBreechBlockEntity(box[0], pos, state),
+               GRAPPLE_BREECH_BLOCK.get()).build(null);
+         box[0] = type;
+         return type;
+      }
+   );
+   public static final RegistryObject<Block> GRAPPLE_HOOK_BLOCK = BLOCKS.register(
+      "grapple_hook", () -> new com.yourname.radaraddon.grapple.GrappleHookBlock(
+            Properties.of().mapColor(MapColor.COLOR_GRAY).strength(2.0F).sound(SoundType.METAL).noOcclusion())
+   );
+   public static final RegistryObject<Item> GRAPPLE_HOOK_ITEM = ITEMS.register(
+      "grapple_hook", () -> new ProjectileBlockItem(GRAPPLE_HOOK_BLOCK.get(), new Item.Properties())
+   );
+   public static final RegistryObject<EntityType<com.yourname.radaraddon.grapple.GrappleHookProjectile>> GRAPPLE_HOOK_ENTITY = ENTITIES.register(
+      "grapple_hook",
+      () -> Builder.of(com.yourname.radaraddon.grapple.GrappleHookProjectile::new, MobCategory.MISC).sized(0.6F, 0.6F).fireImmune()
+            .updateInterval(1).clientTrackingRange(32).build("grapple_hook")
+   );
    public static final RegistryObject<Block> NAVAL_AP_SHELL_BLOCK = BLOCKS.register(
       "naval_ap_shell", () -> new NavalApShellBlock(Properties.of().mapColor(MapColor.COLOR_GRAY).strength(2.0F).sound(SoundType.METAL))
    );
@@ -2315,6 +2366,7 @@ public class RadarAddonMod {
       com.yourname.radaraddon.cannon.lance.LanceRegistry.register(bus); // LANCE-1 CBC light lance (own channel radaraddon:light_lance)
       com.yourname.radaraddon.rappel.RappelRegistry.register(bus); // RP-1 helicopter rappel anchor
       com.yourname.radaraddon.parachute.ParachuteRegistry.register(bus); // PC-1 parachute
+      com.yourname.radaraddon.vehicle.tree.TreeFallRegistry.register(bus); // TC-1 falling tree entity (new id: falling_tree)
       com.yourname.radaraddon.ai.ship.core.ShipCoreRegistry.register(bus); // SH-2 ship AI core block
       com.yourname.radaraddon.ai.ground.core.GroundCoreRegistry.register(bus); // GV-1 ground AI core block (PL-007)
       com.yourname.radaraddon.vehicle.ladder.BoardingLadderRegistry.register(bus);
@@ -2325,8 +2377,10 @@ public class RadarAddonMod {
       com.yourname.radaraddon.beampd.BeamPdRegistry.register(bus);
       com.yourname.radaraddon.bombsight.NordenSightRegistry.register(bus); // NB-1 Norden bombsight
       com.yourname.radaraddon.limb.LimbRegistry.register(bus); // LIMB-1 mechanical limb (new ids: limb_base, limb_joint)
+      com.yourname.radaraddon.turret.TurretRegistry.register(bus); // PL-023 turret loader (new id: turret_ring)
       ModParticles.PARTICLE_TYPES.register(bus);
       ModSounds.SOUND_EVENTS.register(bus);
+      com.yourname.radaraddon.sfx.hit.HitSfxSounds.SOUND_EVENTS.register(bus); // SFX-HIT-1: 81 new hit / flyby sound ids
       BLOCKS.register(bus);
       ITEMS.register(bus);
       // IB-1 大号交错负重轮：VS 方块质量按叠的层数（只管这个方块，其余照 VS 数据包 / 默认）
@@ -2356,6 +2410,11 @@ public class RadarAddonMod {
          net.minecraftforge.fml.config.ModConfig.Type.COMMON,
          com.yourname.radaraddon.airc.game.AircConfig.SPEC,
          com.yourname.radaraddon.airc.game.AircConfig.FILE);
+      // VSPEED-2: terrain ahead of fast ships, riders do not wait for chunks (config/radaraddon-vsahead.toml).
+      net.minecraftforge.fml.ModLoadingContext.get().registerConfig(
+         net.minecraftforge.fml.config.ModConfig.Type.COMMON,
+         com.yourname.radaraddon.vs2.VsAheadConfig.SPEC,
+         com.yourname.radaraddon.vs2.VsAheadConfig.FILE);
       // PL-014 D3: per-world server switches for tactical radio / Milu support (serverconfig/radaraddon-radio-server.toml).
       net.minecraftforge.fml.ModLoadingContext.get().registerConfig(
          net.minecraftforge.fml.config.ModConfig.Type.SERVER,
@@ -2374,6 +2433,10 @@ public class RadarAddonMod {
             net.minecraftforge.fml.config.ModConfig.Type.CLIENT,
             com.yourname.radaraddon.client.vsr.ShipRenderHealConfig.SPEC,
             com.yourname.radaraddon.client.vsr.ShipRenderHealConfig.FILE);
+         net.minecraftforge.fml.ModLoadingContext.get().registerConfig(
+            net.minecraftforge.fml.config.ModConfig.Type.CLIENT,
+            com.yourname.radaraddon.client.HitSfxClientConfig.SPEC,
+            com.yourname.radaraddon.client.HitSfxClientConfig.FILE); // SFX-HIT-1
       }
       com.yourname.radaraddon.vs2.RadarShipForceInducer.register();
       bus.addListener((net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent event) -> event.enqueueWork(
@@ -2387,6 +2450,7 @@ public class RadarAddonMod {
                   com.yourname.radaraddon.compat.create.RadarCreateMovement.boot();
                   RadarAddonNetwork.register();
                   com.yourname.radaraddon.network.RcwsNetwork.register();
+                  com.yourname.radaraddon.sfx.hit.HitSfxNetwork.register(); // SFX-HIT-1: radaraddon:hitsfx protocol 1
                   com.yourname.radaraddon.network.RadioNetChannel.register(); // PL-014 R2/D7: radaraddon:radionet (protocol in RadioNetChannel)
                   com.yourname.radaraddon.network.ExtNetwork.register();
                   com.yourname.radaraddon.network.CatapultNetwork.register();
@@ -2398,6 +2462,7 @@ public class RadarAddonMod {
                   com.yourname.radaraddon.airc.game.AircNetwork.register(); // AIRC-3: radaraddon:airc protocol 1 (the water in ships' pools, server to client)
                   com.yourname.radaraddon.parachute.DragChuteNetwork.register(); // PC-5 r5: radaraddon:drag_chute protocol 1 (HUD drag chute key)
                   com.yourname.radaraddon.parachute.ParachuteNetwork.register(); // PC-6: radaraddon:parachute protocol 1 (pull the worn T-5 pack)
+                  com.yourname.radaraddon.limb.LimbDriveNetwork.register(); // LIMB-5: radaraddon:limb_drive protocol 1 (a walker driver's keys)
                   com.yourname.radaraddon.ecs2.Ecs2Network.register();
                   com.yourname.radaraddon.munition.runtime.net.MunitionNetwork.register();
                   com.yourname.radaraddon.observer.net.ObserverNetwork.register();
@@ -2440,6 +2505,9 @@ public class RadarAddonMod {
                   );
                   MunitionPropertiesHandler.registerProjectileHandler(
                      (EntityType)NAVAL_LANDING_POD_ENTITY.get(), CBCMunitionPropertiesHandlers.INERT_BIG_CANNON_PROJECTILE
+                  );
+                  MunitionPropertiesHandler.registerProjectileHandler(
+                     (EntityType)GRAPPLE_HOOK_ENTITY.get(), CBCMunitionPropertiesHandlers.INERT_BIG_CANNON_PROJECTILE
                   );
                   MunitionPropertiesHandler.registerBlockPropellantHandler(
                      NAVAL_POWDER_CHARGE_BLOCK.get(), CBCMunitionPropertiesHandlers.POWDER_CHARGE

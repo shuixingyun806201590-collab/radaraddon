@@ -1,0 +1,108 @@
+{
+  "variants": {
+    "facing=up,power=0": {
+      "model": "radaraddon:block/grapple_breech_p0"
+    },
+    "facing=up,power=1": {
+      "model": "radaraddon:block/grapple_breech_p1"
+    },
+    "facing=up,power=2": {
+      "model": "radaraddon:block/grapple_breech_p2"
+    },
+    "facing=up,power=3": {
+      "model": "radaraddon:block/grapple_breech_p3"
+    },
+    "facing=down,power=0": {
+      "model": "radaraddon:block/grapple_breech_p0",
+      "x": 180
+    },
+    "facing=down,power=1": {
+      "model": "radaraddon:block/grapple_breech_p1",
+      "x": 180
+    },
+    "facing=down,power=2": {
+      "model": "radaraddon:block/grapple_breech_p2",
+      "x": 180
+    },
+    "facing=down,power=3": {
+      "model": "radaraddon:block/grapple_breech_p3",
+      "x": 180
+    },
+    "facing=north,power=0": {
+      "model": "radaraddon:block/grapple_breech_p0",
+      "x": 90
+    },
+    "facing=north,power=1": {
+      "model": "radaraddon:block/grapple_breech_p1",
+      "x": 90
+    },
+    "facing=north,power=2": {
+      "model": "radaraddon:block/grapple_breech_p2",
+      "x": 90
+    },
+    "facing=north,power=3": {
+      "model": "radaraddon:block/grapple_breech_p3",
+      "x": 90
+    },
+    "facing=south,power=0": {
+      "model": "radaraddon:block/grapple_breech_p0",
+      "x": 90,
+      "y": 180
+    },
+    "facing=south,power=1": {
+      "model": "radaraddon:block/grapple_breech_p1",
+      "x": 90,
+      "y": 180
+    },
+    "facing=south,power=2": {
+      "model": "radaraddon:block/grapple_breech_p2",
+      "x": 90,
+      "y": 180
+    },
+    "facing=south,power=3": {
+      "model": "radaraddon:block/grapple_breech_p3",
+      "x": 90,
+      "y": 180
+    },
+    "facing=east,power=0": {
+      "model": "radaraddon:block/grapple_breech_p0",
+      "x": 90,
+      "y": 90
+    },
+    "facing=east,power=1": {
+      "model": "radaraddon:block/grapple_breech_p1",
+      "x": 90,
+      "y": 90
+    },
+    "facing=east,power=2": {
+      "model": "radaraddon:block/grapple_breech_p2",
+      "x": 90,
+      "y": 90
+    },
+    "facing=east,power=3": {
+      "model": "radaraddon:block/grapple_breech_p3",
+      "x": 90,
+      "y": 90
+    },
+    "facing=west,power=0": {
+      "model": "radaraddon:block/grapple_breech_p0",
+      "x": 90,
+      "y": 270
+    },
+    "facing=west,power=1": {
+      "model": "radaraddon:block/grapple_breech_p1",
+      "x": 90,
+      "y": 270
+    },
+    "facing=west,power=2": {
+      "model": "radaraddon:block/grapple_breech_p2",
+      "x": 90,
+      "y": 270
+    },
+    "facing=west,power=3": {
+      "model": "radaraddon:block/grapple_breech_p3",
+      "x": 90,
+      "y": 270
+    }
+  }
+}

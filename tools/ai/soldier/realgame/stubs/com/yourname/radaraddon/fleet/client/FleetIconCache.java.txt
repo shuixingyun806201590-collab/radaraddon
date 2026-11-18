@@ -1,0 +1,6 @@
+package com.yourname.radaraddon.fleet.client;
+
+/** Harness stand-in: no fleet icon baking in the soldier test. */
+public final class FleetIconCache {
+    public static boolean baking() { return false; }
+}

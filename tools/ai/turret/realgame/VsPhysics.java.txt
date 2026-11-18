@@ -1,0 +1,62 @@
+package com.yourname.radaraddon.vs2;
+
+import javax.annotation.Nullable;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+import org.valkyrienskies.core.api.ships.Ship;
+import org.valkyrienskies.mod.common.VSGameUtilsKt;
+
+/**
+ * PL-023 self-test stand-in: the VsPhysics methods the turret uses, on VS's own API instead of the real class's
+ * reflection (same meaning: the loaded ship first, the simulation transform).
+ */
+public final class VsPhysics {
+	private VsPhysics() {}
+
+	@Nullable
+	public static Object shipAt(Level level, BlockPos pos) {
+		if (level == null || pos == null) {
+			return null;
+		}
+		Ship loaded = VSGameUtilsKt.getShipObjectManagingPos(level, pos);
+		return loaded != null ? loaded : VSGameUtilsKt.getShipManagingPos(level, pos);
+	}
+
+	public static long shipId(@Nullable Object ship) {
+		return ship instanceof Ship s ? s.getId() : 0L;
+	}
+
+	/** The ship's rotation (ship → world), as the real one. */
+	@Nullable
+	public static org.joml.Quaterniond rotation(Object ship) {
+		return ship instanceof Ship s ? new org.joml.Quaterniond(s.getTransform().getShipToWorldRotation()) : null;
+	}
+
+	@Nullable
+	public static Vec3 pointToWorld(Object ship, Vec3 local, boolean render) {
+		if (!(ship instanceof Ship s) || local == null) {
+			return null;
+		}
+		org.joml.Vector3d w = s.getTransform().getShipToWorld().transformPosition(new org.joml.Vector3d(local.x, local.y, local.z));
+		return new Vec3(w.x, w.y, w.z);
+	}
+
+	@Nullable
+	public static Vec3 pointToLocal(Object ship, Vec3 world, boolean render) {
+		if (!(ship instanceof Ship s) || world == null) {
+			return null;
+		}
+		org.joml.Vector3d w = s.getTransform().getWorldToShip().transformPosition(new org.joml.Vector3d(world.x, world.y, world.z));
+		return new Vec3(w.x, w.y, w.z);
+	}
+
+	@Nullable
+	public static Vec3 directionToWorld(Object ship, Vec3 local, boolean render) {
+		if (!(ship instanceof Ship s) || local == null) {
+			return null;
+		}
+		org.joml.Vector3d w = s.getTransform().getShipToWorldRotation().transform(new org.joml.Vector3d(local.x, local.y, local.z));
+		return new Vec3(w.x, w.y, w.z);
+	}
+}

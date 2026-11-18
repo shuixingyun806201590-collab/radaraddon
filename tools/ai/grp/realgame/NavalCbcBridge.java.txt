@@ -1,0 +1,66 @@
+package com.yourname.radaraddon.cannon.naval;
+
+import javax.annotation.Nullable;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import rbasamoyai.createbigcannons.cannon_control.contraption.MountedBigCannonContraption;
+import rbasamoyai.createbigcannons.cannon_control.contraption.PitchOrientedContraptionEntity;
+
+/**
+ * GRP-1 B-a self-test stand-in for the bridge the real CBC mixins reflect: every method they look up, the naval parts
+ * neutral, the grapple parts exactly as in the repository's NavalCbcBridge (binding at fire, the loading rule).
+ */
+public final class NavalCbcBridge {
+	public static void pushPoce(@Nullable PitchOrientedContraptionEntity poce) {}
+
+	public static void popPoce() {}
+
+	public static float extraSpreadFromPoce(@Nullable PitchOrientedContraptionEntity poce) {
+		return 0.0F;
+	}
+
+	public static boolean isAllNavalCannon(@Nullable MountedBigCannonContraption cannon) {
+		return false;
+	}
+
+	public static int maxSafeStress() {
+		return 0;
+	}
+
+	public static float muzzleVelocity(@Nullable Entity projectile, float requested) {
+		return requested;
+	}
+
+	public static void onProjectileShot(ServerLevel level, PitchOrientedContraptionEntity poce,
+			MountedBigCannonContraption cannon, @Nullable Entity projectile, float requested) {
+		com.yourname.radaraddon.munitions.OwnShipCbcBridge.stampLaunch(level, poce, projectile);
+		// GRP-1: a grapple hook is bound to its cannon here, before it enters the world (bind never throws)
+		if (projectile instanceof com.yourname.radaraddon.grapple.GrappleHookProjectile hook) {
+			com.yourname.radaraddon.grapple.GrappleCannons.bind(level, poce, cannon, hook);
+		}
+	}
+
+	public static void addHulls(MountedBigCannonContraption cannon, Level level, BlockPos anchor) {}
+
+	/** Real: NavalCannonIds.isNavalMunition - no naval munition in this jar. */
+	public static boolean isNavalMunition(@Nullable Block block) {
+		return false;
+	}
+
+	/** Real: NavalCannonIds.isNavalBlock - here the test's naval tube stand-in. */
+	public static boolean isNavalBlock(@Nullable Block block) {
+		return block instanceof com.yourname.radaraddon.selftest.GrappleTestNavalTube;
+	}
+
+	public static boolean refusesHook(@Nullable Block munition, @Nullable Block host) {
+		return com.yourname.radaraddon.grapple.GrappleCannons.isHook(munition)
+				&& !com.yourname.radaraddon.grapple.GrappleCannons.isGrappleBlock(host);
+	}
+
+	public static boolean allowsJoin(@Nullable Block here, @Nullable Block other) {
+		return true;
+	}
+}

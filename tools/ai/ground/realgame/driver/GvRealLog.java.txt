@@ -1,0 +1,35 @@
+package gvreal;
+
+import java.io.IOException;
+import java.io.PrintWriter;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.util.Locale;
+
+/** gvreal.log in the game directory: every line starts with the wall-clock milliseconds since the driver loaded. Any thread. */
+public final class GvRealLog {
+    private static final long T0 = System.currentTimeMillis();
+    private static PrintWriter out;
+
+    private GvRealLog() {}
+
+    public static synchronized void say(String line) {
+        try {
+            if (out == null) {
+                Path p = GvRealScenario.inGame(System.getProperty("gvreal.log", "gvreal.log"));
+                out = new PrintWriter(Files.newBufferedWriter(p, StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING));
+            }
+            out.println(String.format(Locale.ROOT, "%8d %s", System.currentTimeMillis() - T0, line));
+            out.flush();
+        } catch (IOException e) {
+            System.err.println("[gvreal] log: " + e + " / " + line);
+        }
+    }
+
+    public static synchronized void close() {
+        if (out != null) out.close();
+        out = null;
+    }
+}

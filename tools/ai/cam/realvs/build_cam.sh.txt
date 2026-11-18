@@ -1,0 +1,14 @@
+#!/bin/bash
+# CAM-1 bench jar: crew/hullwalk/para from REPO (the branch under test) + client/vehcam + the VS seat-camera skip mixin;
+# camstub/ = stand-ins (TrackDriveFx, CameraOwnership, ObserverController, WheelBlockEntityBase); camtest/ = the scenario.
+: "${BENCH:?set BENCH}" "${REPO:?set REPO}" "${PA1:?set PA1 (para/* the bench drivers use)}"
+R=$REPO/src/main/java/com/yourname/radaraddon
+cd "$BENCH" && rm -f testmods/cam.jar && MIXIN_CONFIGS=mixins.camtest.json bash build_mod.sh testmods/crew testmods/cam.jar \
+  $(find $R/crew $R/hullwalk -name '*.java' -not -path '*/crew/backend/*') $(find $PA1/src/main/java/com/yourname/radaraddon/para -name "*.java") $R/world/LoadedBlocks.java $R/mixin/vs/MixinVsServerDeleteShip.java \
+  $R/campaign/soldier/SoldierKind.java $R/campaign/soldier/SoldierPose.java $R/campaign/soldier/SoldierLod.java $R/fleet/client/SamNode.java \
+  $R/fleet/client/SamTrack.java $R/client/GuiShaderSafeMesh.java $R/client/RadioRoseModel.java $R/client/RadioWheelChrome.java \
+  $R/radionet/RadioMarkSnap.java $(find "$BENCH/taovstub" -name '*.java') \
+  $(find $R/client/vehcam -name '*.java') $R/client/CameraPositions.java $R/client/DetachedWorldCamera.java $R/mixin/vs/MixinVSGameUtilsKtLaserPodCamera.java \
+  $(find "$BENCH/camstub" "$BENCH/camtest" -name '*.java') 2>&1 | grep -E "error|COMPILE|warning: \[" -A3 | head -40
+zip -q -d testmods/cam.jar 'com/verr1/*'
+ls -la testmods/cam.jar

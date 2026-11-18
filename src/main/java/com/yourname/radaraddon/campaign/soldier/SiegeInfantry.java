@@ -12,6 +12,7 @@ import com.yourname.radaraddon.campaign.contest.ContestGroundPlan;
 import com.yourname.radaraddon.campaign.siege.SiegeSectors;
 import com.yourname.radaraddon.campaign.siege.SiegeTally;
 import com.yourname.radaraddon.campaign.siege.SiegeZone;
+import com.yourname.radaraddon.vs2.FarCoordEntityGuard;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.VsShipCache;
 import net.minecraft.core.BlockPos;
@@ -98,6 +99,13 @@ public final class SiegeInfantry {
         return set == null ? Collections.emptySet() : Collections.unmodifiableSet(set);
     }
 
+    /** SOLDIER-4D2a: every campaign soldier of every town (read only; the player's soldiers look for targets here). */
+    static List<SiegeSoldier> everyone() {
+        List<SiegeSoldier> out = new ArrayList<>();
+        for (Set<SiegeSoldier> set : BY_TOWN.values()) out.addAll(set);
+        return out;
+    }
+
     public static int alive(int town) {
         int n = 0;
         for (SiegeSoldier s : of(town)) if (s.isAlive()) n++;
@@ -140,15 +148,25 @@ public final class SiegeInfantry {
             if (!s.isAlive()) continue;
             for (ServerPlayer p : SoldierPlayers.of(l)) {
                 if (CampaignIntel.exempt(d, p)) continue;
-                if (CampaignIntel.playerPos(p).distanceToSqr(s.position()) <= range * range) { n++; break; }
+                var w = SoldierPlayers.at(l, p);   // SOLDIER-FIX1: cached, in-world checked
+                if (w != null && w.distanceToSqr(s.position()) <= range * range) { n++; break; }
             }
         }
         return n;
     }
 
     private static int ground(ServerLevel l, SiegeSoldier s) {
-        int x = Mth.floor(s.getX()), z = Mth.floor(s.getZ());
-        if (l.getChunkSource().getChunkNow(x >> 4, z >> 4) == null) return Mth.floor(s.getY());
+        return ground(l, s.getX(), s.getY(), s.getZ());
+    }
+
+    /**
+     * Ground height under a point; its own height when the chunk is not loaded. As CampaignCitySiege.ground, except that it asks
+     * getChunkNow where that asks isLoaded(BlockPos) (which also says "not loaded" outside the build height): differs only for a
+     * point above / below the world (review L2).
+     */
+    static int ground(ServerLevel l, double px, double py, double pz) {
+        int x = Mth.floor(px), z = Mth.floor(pz);
+        if (l.getChunkSource().getChunkNow(x >> 4, z >> 4) == null) return Mth.floor(py);
         return l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
     }
 
@@ -168,6 +186,8 @@ public final class SiegeInfantry {
             return;
         }
         tanks = lanes(l, d);
+        // SOLDIER-4A: spark baseline helper - the peak rays per tick over the last second (debug switch only)
+        if (SiegeSoldier.DEBUG) RadarAddonMod.LOGGER.info("[Soldier] rays peak/tick {} (budget {}), soldiers {}", SoldierPathBudget.peakRays(), SoldierPathBudget.RAYS_PER_TICK, countAlive());
         List<CampaignSiegeInfantryOrder> dropped = new ArrayList<>();
         int spawned = 0;
         for (CampaignSiegeInfantryOrder o : SoldierRoster.take(CampaignCitySiege.infantryOrders, d.clock, SoldierRoster.ORDER_TTL, dropped)) {
@@ -216,14 +236,16 @@ public final class SiegeInfantry {
         List<ServerPlayer> near = new ArrayList<>();
         boolean flying = false;
         CampaignSavedData d = CampaignSavedData.get(l);
+        // SOLDIER-FIX1 (TK-004): world positions (a seated player's raw position is in the shipyard); a player whose position
+        // cannot be put in the world is skipped
         for (ServerPlayer p : SoldierPlayers.of(l)) {
             if (CampaignIntel.exempt(d, p)) continue;
-            if (Math.hypot(p.getX() - o.x, p.getZ() - o.z) > IN_TOWN + REACH) continue;
+            var w = SoldierPlayers.at(l, p);
+            if (w == null || Math.hypot(w.x - o.x, w.z - o.z) > IN_TOWN + REACH) continue;
             near.add(p);
             if (CampaignIntel.airborne(l, p)) flying = true;
         }
-        int players = 0;
-        for (ServerPlayer p : near) if (Math.hypot(p.getX() - o.x, p.getZ() - o.z) <= IN_TOWN) players++;
+        int players = SoldierWhere.count(SoldierPlayers.points(l, near), o.x, o.z, IN_TOWN);
         boolean vehicles = false;
         for (ServerPlayer p : near) if (CampaignIntel.playerShip(p) != 0 && !CampaignIntel.airborne(l, p)) vehicles = true;
         int[] kinds = SoldierRoster.squad(o.count, players, alive(o.town), flying, vehicles);
@@ -242,8 +264,8 @@ public final class SiegeInfantry {
                     o.town, squad, java.util.Arrays.toString(kinds), o.sector, near.size(), s);
         } else {
             long waited = Math.max(0, CampaignSavedData.get(l).clock - o.at) / 20;
-            RadarAddonMod.LOGGER.info("[Siege] town {} infantry squad {}: {} of {} spawned {} -> sector {} at {} ({} alive in town) {} s after its order{}", o.town, squad, made,
-                    kinds.length, java.util.Arrays.toString(kinds), o.sector, at.toShortString(), alive(o.town), waited, retry ? " (had waited for a player)" : "");
+            RadarAddonMod.LOGGER.info("[Siege] town {} infantry squad {}: {} of {} spawned {} -> sector {} at {} ({} alive in town) {} s after its order{} (players {} in town, flying {}, vehicles {})", o.town, squad, made,
+                    kinds.length, java.util.Arrays.toString(kinds), o.sector, at.toShortString(), alive(o.town), waited, retry ? " (had waited for a player)" : "", players, flying, vehicles);
             if (made > 0 && FIRST.add(o.town))
                 RadarAddonMod.LOGGER.info("[Siege] town {} first soldiers on the ground {} s after they were ordered (the garrison is ordered when the siege begins)", o.town, waited);
             return true;
@@ -305,12 +327,65 @@ public final class SiegeInfantry {
     static void down(SiegeSoldier s, net.minecraft.world.entity.Entity killer, long now) {
         SoldierSquad q = squad(s);
         if (q == null) return;
-        var at = killer != null ? killer.position() : s.position();
+        // SOLDIER-FIX1 (TK-004): a real player killer's world position; any other killer's (a TAOV AI seat, a hull's gun) only if it
+        // is in the world. Unknown -> the soldier's own spot, nothing for the town's memory.
+        boolean player = killer instanceof ServerPlayer sp && !FarCoordEntityGuard.isForgeFakePlayer(sp);
+        net.minecraft.world.phys.Vec3 at = null;
+        if (player) at = SoldierPlayers.at((ServerLevel) s.level(), (ServerPlayer) killer);
+        else if (killer != null) {
+            var k = killer.position();
+            if (SoldierWhere.inWorld(k.x, k.z)) at = k;
+        }
+        boolean known = at != null;
+        if (!known) at = s.position();
         q.tradeX = at.x;
         q.tradeY = at.y;
         q.tradeZ = at.z;
         q.tradeAt = now;
-        if (killer instanceof ServerPlayer) sighted(s, at.x, at.z, now);
+        q.tradeKnown = known;   // SOLDIER-4B1: a fall-back runs away from a real killer's spot only
+        q.tradeSoldier = known && killer instanceof SoldierMob;   // SOLDIER-4B3: trade offsets only against a soldier
+        q.claims.release(s.member);
+        if (player && known) sighted(s, at.x, at.z, now);
+        // SOLDIER-4A #5 / #11: the nearest squad mate within 24 blocks calls "man down" (no slower fire: user 11-17)
+        List<SiegeSoldier> mates = new ArrayList<>();
+        for (SiegeSoldier o : of(s.town)) if (o != s && o.isAlive() && o.squad == s.squad) mates.add(o);
+        double[] dist = new double[mates.size()];
+        for (int i = 0; i < dist.length; i++) dist[i] = mates.get(i).distanceTo(s);
+        int i = SoldierShout.nearestWithin(dist, SoldierShout.MAN_DOWN_RANGE);
+        if (i >= 0 && q.shout(SoldierShout.MAN_DOWN, now)) mates.get(i).shout(SoldierShout.MAN_DOWN, now);
+    }
+
+    static int countAlive() {
+        int n = 0;
+        for (Set<SiegeSoldier> set : BY_TOWN.values()) for (SiegeSoldier s : set) if (s.isAlive()) n++;
+        return n;
+    }
+
+    /** SOLDIER-4A: any soldier alive (threat events return at once otherwise). */
+    static boolean anyAlive() {
+        for (Set<SiegeSoldier> set : BY_TOWN.values()) for (SiegeSoldier s : set) if (s.isAlive()) return true;
+        return false;
+    }
+
+    /** SOLDIER-4A #15: a blast at a world point: every squad with a living member within 24 blocks (3-D) ducks; its leader calls ARTY. */
+    static void blast(ServerLevel l, net.minecraft.world.phys.Vec3 w, long now, String via) {
+        Map<Integer, List<SiegeSoldier>> hit = new HashMap<>();
+        for (Set<SiegeSoldier> set : BY_TOWN.values())
+            for (SiegeSoldier s : set)
+                if (s.isAlive() && SoldierThreats.blastHits(s.getX() - w.x, s.getY() + 0.9 - w.y, s.getZ() - w.z)) hit.computeIfAbsent(s.squad, k -> new ArrayList<>()).add(s);
+        for (Map.Entry<Integer, List<SiegeSoldier>> e : hit.entrySet()) {
+            SoldierSquad q = SQUADS.get(e.getKey());
+            if (q == null) continue;
+            boolean fresh = q.duck.blast(now, w.x, w.y, w.z);
+            if (SiegeSoldier.DEBUG) RadarAddonMod.LOGGER.info("[Soldier] blast at {} {} {} via {} -> squad {} duck until {} (fresh {})", (int) w.x, (int) w.y, (int) w.z, via, q.id, q.duck.until, fresh);
+            if (fresh) call(q, e.getValue(), null, SoldierShout.ARTY, now);
+        }
+    }
+
+    /** SOLDIER-4A: the squad calls a line (rate-checked) through one member - who, else its leader. */
+    static void call(SoldierSquad q, java.util.Collection<? extends SoldierBody> members, SoldierBody who, int line, long now) {
+        if (who == null) for (SoldierBody s : members) if (s.mob().isAlive() && (who == null || s.member() < who.member())) who = s;
+        if (who != null && q.shout(line, now)) who.shout(line, now);
     }
 
     /** SOLDIER-2: squad state (bounding turns, objective) by squad number. */
@@ -335,7 +410,11 @@ public final class SiegeInfantry {
         for (SoldierSquad q : SQUADS.values()) {
             List<SiegeSoldier> m = members.get(q.id);
             SiegeSectors sec = SECTORS.get(q.town);
-            if (m != null && !m.isEmpty() && sec != null) patrolAndSearch(q, m, sec, now);
+            // SOLDIER-4B1: falling back / holding the fall-back point - before the patrol and the REPICK gate; no pick meanwhile
+            boolean back = m != null && !m.isEmpty() && sec != null && fallBack(l, q, m, sec, now);
+            if (!back && m != null && !m.isEmpty() && sec != null) patrolAndSearch(q, m, sec, now);
+            if (m != null && !m.isEmpty()) SoldierThreatEvents.air(l, q, m, now);   // SOLDIER-4A #14
+            if (back) continue;
             if (m == null || m.isEmpty() || sec == null || now - q.lastPick < SoldierObjective.REPICK) continue;
             q.lastPick = now;
             int n = sec.zones.size();
@@ -351,11 +430,15 @@ public final class SiegeInfantry {
             }
             for (ServerPlayer p : players) {
                 if (CampaignIntel.exempt(CampaignSavedData.get(l), p)) continue;
-                int at = sec.at(Mth.floor(p.getX()), Mth.floor(p.getZ()));
+                // SOLDIER-FIX1: world position, and the siege's own capture rule (SiegeTally.sectorOf: near the ground, not aboard an aircraft)
+                var w = SoldierPlayers.at(l, p);
+                if (w == null) continue;
+                int at = com.yourname.radaraddon.campaign.siege.SiegeTally.sectorOf(sec, w.x, w.y, w.z, ground(l, w.x, w.y, w.z), CampaignIntel.airborne(l, p));
                 if (at >= 0) inside[at]++;
             }
             int pick = SoldierObjective.pick(holder, inside, dist, q.ordered);
-            if (pick < 0 || pick >= n || pick == q.objective && q.lastPick > 0 && m.get(0).hasGoal) continue;
+            if (pick < 0 || pick >= n || q.samePick(pick, m.get(0).hasGoal)) continue;
+            q.forcePick = false;   // SOLDIER-4B1: back from the fall-back point - the goals are written again
             q.objective = pick;
             q.route = null;   // a new sector: a new patrol loop
             q.goalX = sec.zones.get(pick).x + .5;
@@ -368,6 +451,79 @@ public final class SiegeInfantry {
             }
             RadarAddonMod.LOGGER.debug("[Siege] town {} squad {} objective -> sector {}", q.town, q.id, pick);
         }
+    }
+
+    /**
+     * SOLDIER-4B1 (PL-022 #10): a squad that has lost more than half its men in a fight falls back about 24 blocks away from the
+     * threat (the real killer's spot, else the latest own sighting of a member) to a standable point in town, the member nearest
+     * the threat throwing a smoke toward it and the leader calling "fall back!"; there (or after SoldierRetreat.MAX_RUN) it holds
+     * SoldierRetreat.HOLD ticks, then picks its objective again (forcePick). True while it falls back or holds (no pick, no patrol).
+     */
+    private static boolean fallBack(ServerLevel l, SoldierSquad q, List<SiegeSoldier> m, SiegeSectors sec, long now) {
+        double cx = 0, cy = 0, cz = 0;
+        for (SiegeSoldier s : m) { cx += s.getX(); cy += s.getY(); cz += s.getZ(); }
+        cx /= m.size();
+        cy /= m.size();
+        cz /= m.size();
+        long was = q.holdUntil;
+        int st = q.fallStep(now, Math.hypot(cx - q.retreatX, cz - q.retreatZ));
+        if (SiegeSoldier.DEBUG && was == Long.MIN_VALUE / 2 && q.holdUntil != was) RadarAddonMod.LOGGER.info("[Soldier] squad {} holds its fall-back point until {}", q.id, q.holdUntil);
+        if (st == SoldierSquad.FALL_ON) return true;
+        if (st == SoldierSquad.FALL_OVER) {
+            if (SiegeSoldier.DEBUG) RadarAddonMod.LOGGER.info("[Soldier] squad {} leaves its fall-back point", q.id);
+            return false;
+        }
+        if (!SoldierRetreat.trigger(m.size(), q.size, now - q.lastContact, q.retreatDone)) return false;
+        q.retreatDone = true;
+        double[][] seen = new double[m.size()][];
+        long[] seenAt = new long[m.size()];
+        for (int i = 0; i < seen.length; i++) {
+            net.minecraft.world.phys.Vec3 t = m.get(i).threat();
+            seen[i] = t == null ? null : new double[]{t.x, t.z};
+            seenAt[i] = m.get(i).threatAt();
+        }
+        double[] th = SoldierRetreat.threat(SoldierRetreat.tradeFresh(q.tradeKnown, now - q.tradeAt), q.tradeX, q.tradeZ, seen, seenAt);
+        if (th == null) {
+            if (SiegeSoldier.DEBUG) RadarAddonMod.LOGGER.info("[Soldier] squad {} would fall back but knows no threat", q.id);
+            return false;
+        }
+        double tx = th[0], tz = th[1];
+        double[][] cands = SoldierRetreat.candidates(cx, cz, tx, tz);
+        SoldierWorld w = new SoldierWorld(l);
+        final double fy = cy;
+        int pick = SoldierRetreat.choose(cands, i -> {
+            int x = Mth.floor(cands[i][0]), z = Mth.floor(cands[i][1]);
+            if (l.getChunkSource().getChunkNow(x >> 4, z >> 4) == null || sec.at(x, z) < 0) return false;
+            int y = ground(l, cands[i][0], fy, cands[i][1]);
+            return Math.abs(y - fy) <= 4 && w.standable(x, y, z);   // not a roof
+        });
+        if (pick < 0) {
+            if (SiegeSoldier.DEBUG) RadarAddonMod.LOGGER.info("[Soldier] squad {} would fall back but finds no point", q.id);
+            return false;
+        }
+        q.startRetreat(now, cands[pick][0], cands[pick][1]);
+        SiegeSoldier nearest = null;
+        for (SiegeSoldier s : m) {
+            double[] off = SoldierSquads.offset(s.member, Math.max(m.size(), SoldierSquads.MIN));
+            s.goalX = q.retreatX + off[0];
+            s.goalZ = q.retreatZ + off[1];
+            s.hasGoal = true;
+            if (nearest == null || Math.hypot(s.getX() - tx, s.getZ() - tz) < Math.hypot(nearest.getX() - tx, nearest.getZ() - tz)) nearest = s;
+        }
+        // the member nearest the threat smokes the way back: 6 blocks from the squad's centre toward the threat
+        double d = Math.max(1e-3, Math.hypot(tx - cx, tz - cz)), sx = cx + (tx - cx) / d * 6, sz = cz + (tz - cz) / d * 6;
+        if (nearest != null && !q.pending(now) && Math.hypot(nearest.getX() - sx, nearest.getZ() - sz) <= SoldierSmoke.THROW_MAX)
+            q.startThrow(nearest.member, now, sx, ground(l, sx, cy, sz), sz);
+        int[] mem = new int[m.size()];
+        boolean[] mg = new boolean[mem.length], alive = new boolean[mem.length];
+        for (int i = 0; i < mem.length; i++) { mem[i] = m.get(i).member; mg[i] = m.get(i).kind() == SoldierKind.LMG; alive[i] = true; }
+        int lead = SoldierSquad.leader(mem, mg, alive);
+        SiegeSoldier who = null;
+        for (SiegeSoldier s : m) if (s.member == lead) who = s;
+        call(q, m, who, SoldierShout.FALL_BACK, now);
+        if (SiegeSoldier.DEBUG) RadarAddonMod.LOGGER.info("[Soldier] squad {} falls back to {} {} (alive {}/{}, threat {} {}, smoke by {})",
+                q.id, (int) q.retreatX, (int) q.retreatZ, m.size(), q.size, (int) tx, (int) tz, q.throwPending ? q.throwBy : -1);
+        return true;
     }
 
     /**
@@ -469,7 +625,10 @@ public final class SiegeInfantry {
         s.goalX = o.x + off[0];
         s.goalZ = o.z + off[1];
         s.hasGoal = true;
-        return l.addFreshEntity(s);
+        if (!l.addFreshEntity(s)) return false;
+        SoldierSquad q = SQUADS.get(squad);
+        if (q != null) q.size++;   // SOLDIER-4B1: the squad's strength (its fall-back counts losses against it)
+        return true;
     }
 
     /**
@@ -503,6 +662,7 @@ public final class SiegeInfantry {
             sz[i] = z.z;
         }
         List<Integer> order = SoldierRoster.spawnOrder(target, sec.touch, holder, loaded, sx, sz);
+        double[][] pts = SoldierPlayers.points(l, near);   // SOLDIER-FIX1: world positions, once (not per try)
         SoldierWorld w = new SoldierWorld(l);
         long now = l.getGameTime();
         int[] floods = {0};
@@ -515,8 +675,7 @@ public final class SiegeInfantry {
                         int x = Mth.floor(z.x + .5 + Math.cos(a) * r), zz = Mth.floor(z.z + .5 + Math.sin(a) * r);
                         if (sec.at(x, zz) != id) { why[0]++; continue; }
                         if (l.getChunkSource().getChunkNow(x >> 4, zz >> 4) == null) { why[1]++; continue; }
-                        double nearest = Double.MAX_VALUE;
-                        for (ServerPlayer p : near) nearest = Math.min(nearest, Math.hypot(p.getX() - x, p.getZ() - zz));
+                        double nearest = SoldierWhere.nearest(pts, x, zz);
                         if (nearest < far) { why[2]++; continue; }
                         if (nearest > REACH) { why[3]++; continue; }
                         int top = l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, zz);
@@ -585,11 +744,17 @@ public final class SiegeInfantry {
         ServerLevel l = p.serverLevel();
         if (!enabled) return "§c[攻城] city_siege 未开（/campaign config city_siege 1）";
         if (SoldierContent.SOLDIER == null) return "§c[攻城] 士兵实体未注册";
+        // SOLDIER-FIX1 (TK-004): the player's world position (seated on a hull: converted, never the shipyard)
+        net.minecraft.world.phys.Vec3 me = SoldierPlayers.at(l, p);
+        if (me == null) return "§c[攻城] 无法确定你的世界坐标（坐在载具上且换算失败），下车后再试";
+        // the hull the player is on (seated or standing on its deck); the look is turned only when the raw position is in the shipyard
+        Object hull = com.yourname.radaraddon.campaign.CampaignPlayerShip.ship(p);
+        Object ship = SoldierWhere.inWorld(p.getX(), p.getZ()) ? null : hull;
         int town = -1;
         SiegeSectors sec = null;
         for (Map.Entry<Integer, SiegeSectors> e : SECTORS.entrySet()) {
             if (!CampaignCitySiege.besieged(e.getKey())) continue;
-            if (town < 0 || e.getValue().at(Mth.floor(p.getX()), Mth.floor(p.getZ())) >= 0) { town = e.getKey(); sec = e.getValue(); }
+            if (town < 0 || e.getValue().at(Mth.floor(me.x), Mth.floor(me.z)) >= 0) { town = e.getKey(); sec = e.getValue(); }
         }
         if (town < 0) return "§c[攻城] 没有进行中的攻城（先 /campaign siege test，等 1–2 秒区块切好）";
         int room = SoldierSquads.room(alive(town));
@@ -600,20 +765,37 @@ public final class SiegeInfantry {
         int[] kinds = java.util.Arrays.copyOf(full, n);
         if (n < full.length && full[full.length - 1] == SoldierKind.VERBA && n > 1) kinds[n - 1] = SoldierKind.VERBA;
         for (int k : full) if (k == SoldierKind.RPG && n > 1 && kinds[n - 1] != SoldierKind.VERBA) kinds[n - 1] = SoldierKind.RPG;
-        // a floor 6-10 blocks ahead of the player, near the player's height; else the player's own cell
-        net.minecraft.world.phys.Vec3 look = p.getLookAngle().multiply(1, 0, 1);
+        // a floor 6-10 blocks ahead of the player, near the player's height; else the ground under the player.
+        // SOLDIER-FIX1: on a hull the look turns with it (ship -> world; runtime to verify) and the search starts 2 blocks past where
+        // the look leaves the hull's box (review M1 / L1: any hull the player is on); the fallback is the loaded ground there
+        net.minecraft.world.phys.Vec3 look = p.getLookAngle();
+        if (ship != null) {
+            net.minecraft.world.phys.Vec3 wl = com.yourname.radaraddon.vs2.VsPhysics.directionToWorld(ship, look, false);
+            if (wl != null && Double.isFinite(wl.x) && Double.isFinite(wl.z)) look = wl;
+        }
+        look = look.multiply(1, 0, 1);
         if (look.lengthSqr() < 1e-6) look = new net.minecraft.world.phys.Vec3(0, 0, 1);
         look = look.normalize();
+        int out = 0;
+        if (hull != null) {
+            net.minecraft.world.phys.AABB box = com.yourname.radaraddon.vs2.VsPhysics.worldBounds(hull);
+            if (box != null && SoldierWhere.inWorld(box.minX, box.minZ))
+                out = (int) Math.ceil(SoldierWhere.exit(me.x, me.z, look.x, look.z, box.minX, box.minZ, box.maxX, box.maxZ)) + 2;
+        }
         SoldierWorld w = new SoldierWorld(l);
         BlockPos at = null;
-        for (int d = 8; d >= 2 && at == null; d -= 2)
+        for (int d = out + 8; d >= out + 2 && at == null; d -= 2)
             for (int dy = 3; dy >= -4 && at == null; dy--) {
-                int x = Mth.floor(p.getX() + look.x * d), y = Mth.floor(p.getY()) + dy, z = Mth.floor(p.getZ() + look.z * d);
+                int x = Mth.floor(me.x + look.x * d), y = Mth.floor(me.y) + dy, z = Mth.floor(me.z + look.z * d);
                 if (w.standable(x, y, z)) at = new BlockPos(x, y, z);
             }
-        if (at == null) at = p.blockPosition();
+        if (at == null) {
+            int gx = Mth.floor(me.x + look.x * out), gz = Mth.floor(me.z + look.z * out);
+            if (l.getChunkSource().getChunkNow(gx >> 4, gz >> 4) == null) return "§c[攻城] 刷兵点的区块未加载（载具外侧），无法刷兵";
+            at = new BlockPos(gx, l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, gx, gz), gz);
+        }
         int sector = sec.at(at.getX(), at.getZ());
-        CampaignSiegeInfantryOrder o = new CampaignSiegeInfantryOrder(town, 0, n, Math.max(0, sector), p.getX(), p.getZ(), CampaignSavedData.get(l).clock);
+        CampaignSiegeInfantryOrder o = new CampaignSiegeInfantryOrder(town, 0, n, Math.max(0, sector), me.x, me.z, CampaignSavedData.get(l).clock);
         int squad = ++squads, made = 0;
         for (int i = 0; i < kinds.length; i++) if (spawn(l, o, kinds[i], squad, i, kinds.length, at)) made++;
         RadarAddonMod.LOGGER.info("[Siege] town {} test squad {} by {}: {} of {} spawned {} at {} ({} alive in town)", town, squad, p.getGameProfile().getName(),
@@ -639,13 +821,14 @@ public final class SiegeInfantry {
         boolean flying = false, vehicles = false;
         for (ServerPlayer p : SoldierPlayers.of(l)) {
             if (CampaignIntel.exempt(d, p)) continue;
-            if (Math.hypot(p.getX() - goalX, p.getZ() - goalZ) > IN_TOWN + REACH) continue;
+            var wp = SoldierPlayers.at(l, p);   // SOLDIER-FIX1 (TK-004; GV-21 11-18: all three places together)
+            if (wp == null || Math.hypot(wp.x - goalX, wp.z - goalZ) > IN_TOWN + REACH) continue;
             near.add(p);
             if (CampaignIntel.airborne(l, p)) flying = true;
             else if (CampaignIntel.playerShip(p) != 0) vehicles = true;
         }
-        int players = 0;
-        for (ServerPlayer p : near) if (Math.hypot(p.getX() - goalX, p.getZ() - goalZ) <= IN_TOWN) players++;
+        double[][] pts = SoldierPlayers.points(l, near);
+        int players = SoldierWhere.count(pts, goalX, goalZ, IN_TOWN);
         int[] kinds = SoldierRoster.squad(count, players, alive(key), flying, vehicles);
         if (kinds.length == 0 || near.isEmpty()) return -1;
         SoldierWorld w = new SoldierWorld(l);
@@ -657,8 +840,7 @@ public final class SiegeInfantry {
             for (int i = 0; i < n; i++) {
                 int x = xs[i], z = zs[i];
                 if (l.getChunkSource().getChunkNow(x >> 4, z >> 4) == null) { why[1]++; continue; }
-                double nearest = Double.MAX_VALUE;
-                for (ServerPlayer p : near) nearest = Math.min(nearest, Math.hypot(p.getX() - x, p.getZ() - z));
+                double nearest = SoldierWhere.nearest(pts, x, z);
                 if (nearest < far) { why[2]++; continue; }
                 if (nearest > REACH) { why[3]++; continue; }
                 int floorY = Integer.MIN_VALUE;
@@ -725,5 +907,7 @@ public final class SiegeInfantry {
         tanks = List.of();
         enabled = false;
         SoldierPathBudget.clear();
+        SoldierPlayers.WHERE.clear();   // SOLDIER-FIX1
+        SoldierHearing.clear();         // SOLDIER-FIX1 review H1
     }
 }

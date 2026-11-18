@@ -1,0 +1,5 @@
+package com.yourname.radaraddon.munitions;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.Entity;
+/** TEST STAND-IN: no ships, so never the own hull. */
+public final class OwnShipCbcBridge { private OwnShipCbcBridge() {} public static boolean isOwnHull(Entity projectile, BlockPos cell) { return false; } }

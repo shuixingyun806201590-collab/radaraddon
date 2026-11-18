@@ -269,6 +269,7 @@ public final class CrewSeats {
     public static void shipDeleting(Object ship) {
         long id = VsPhysics.shipId(ship);
         if (onServerThread()) CrewDrive.shipGone(id);               // CREW-P2: no drive session kept for a deleted ship
+        if (onServerThread()) CrewGun.shipGone(id);                 // CREW-P3: nor a gun session / ammo count
         // code review 9: thread first, before touching the (not thread-safe) seat registry
         if (!onServerThread()) {
             if (!warnedOffThread) {
@@ -303,6 +304,7 @@ public final class CrewSeats {
             return;
         }
         CrewDrive.shipGone(id);                                       // CREW-P2 (TK-018 #1): no session inherited by the next AI
+        CrewGun.shipGone(id);                                         // CREW-P3: the same for the gun
         for (CrewSeatEntity seat : CrewSeatTicker.snapshot()) {
             if (seat.isRemoved() || seat.seatPos == null || !(seat.level() instanceof ServerLevel level)) continue;
             Object on = VsPhysics.shipAt(level, seat.seatPos);
@@ -532,7 +534,7 @@ public final class CrewSeats {
         return null;
     }
 
-    static void log(String fmt, Object... args) {
+    public static void log(String fmt, Object... args) {
         com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[CREW] " + String.format(fmt, args));
     }
 

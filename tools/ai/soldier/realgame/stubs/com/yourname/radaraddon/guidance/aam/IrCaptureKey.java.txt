@@ -1,0 +1,3 @@
+package com.yourname.radaraddon.guidance.aam;
+
+public final class IrCaptureKey { public IrCaptureKey(long player, long rack) {} }

@@ -1,0 +1,17 @@
+package gvreal;
+
+import java.util.concurrent.ConcurrentLinkedQueue;
+
+/** Server thread -> client thread requests (both in one JVM: the integrated server). */
+public final class GvRealBus {
+    /** Screenshot names to take. */
+    public static final ConcurrentLinkedQueue<String> SHOTS = new ConcurrentLinkedQueue<>();
+    /** Camera: "player" or "marker". */
+    public static volatile String camera = "player";
+    /** The client has been in the world and drawn frames for a while: the scenario clock may start. */
+    public static volatile boolean clientReady;
+    /** The scenario is over: the client saves and quits. */
+    public static volatile boolean quit;
+
+    private GvRealBus() {}
+}

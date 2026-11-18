@@ -93,6 +93,12 @@ public final class LimbGait {
 	public static final int SETTLE_TICKS = 20;
 	/** Joint speeds (deg/s): standing / settling, walking (R3b: a sprint's servos faster, {@link #walkSpeed}). */
 	public static final double STAND_SPEED = 20.0, WALK_SPEED = LimbJoints.SPEED_MAX;
+	/**
+	 * R3g: joint speed (deg/s) back to 0 once a body lying down is down (LimbBaseBlockEntity#lieDown: the feet are off, nothing
+	 * pushes). Lying down by joints instead (every joint straight back to 0, the feet on) an arched leg first lifted the body,
+	 * then left its feet in the air: it fell onto the lost corner (LimbPose#LIE_RATE).
+	 */
+	public static final double LIE_SPEED = 2.0 * STAND_SPEED;
 
 	private LimbGait() {}
 
@@ -206,6 +212,15 @@ public final class LimbGait {
 		if (pattern == STAND || pattern == OFF || !(Math.abs(stride) > 0.0)) {
 			return new double[] {0.0, -height};
 		}
+		return path(duty, c, stride, lift, height, heightFrom, power, shift, shiftFrom);
+	}
+
+	/**
+	 * The walking foot's path as {@link #foot(int, double, double, double, double, double, double, double, double, double)}
+	 * at any stride (R3f: a stride of nothing still steps - a turn on the spot steps in place before it turns).
+	 */
+	static double[] path(double duty, double c, double stride, double lift, double height, double heightFrom, double power, double shift,
+			double shiftFrom) {
 		double sh = Double.isFinite(shift) ? shift : 0.0, shFrom = Double.isFinite(shiftFrom) ? shiftFrom : sh;
 		double t = c - Math.floor(c);
 		if (t < duty) {
@@ -257,6 +272,28 @@ public final class LimbGait {
 		double up = Math.min(1.0, Math.max(0.0, ticks) / rampTicks);
 		double down = stopTicks < 0 ? 1.0 : Math.max(0.0, 1.0 - stopTicks / rampTicks);
 		return Math.min(up, down);
+	}
+
+	/**
+	 * R2: a gait's ramp {@code ticks} into it, {@code stopTicks} after its stop (negative = not stopping): {@link #ramp(double,
+	 * double, double)} over LimbGaitParams#rampTicks; R3f: a turn on the spot up over half of it (a cycle, LimbWalkPlan#spin),
+	 * down over all of it (two: its feet step back in, {@link #spinRamp}).
+	 */
+	public static double ramp(LimbGaitParams g, double ticks, double stopTicks) {
+		if (g.spinMax > 0.0 && Double.isFinite(g.rampTicks) && g.rampTicks > 0.0) {
+			double up = Math.min(1.0, Math.max(0.0, ticks) / (0.5 * g.rampTicks));
+			double down = stopTicks < 0 ? 1.0 : Math.max(0.0, 1.0 - stopTicks / g.rampTicks);
+			return Math.min(up, down);
+		}
+		return ramp(ticks, stopTicks, g.rampTicks);
+	}
+
+	/**
+	 * LIMB-5: the driver's throttle (LimbGaitParams#throttle) within 0..1; 1 when not set (x 1.0: a commanded walk's stride
+	 * bit for bit). LimbLegControl#steer scales the stride by it.
+	 */
+	public static double throttle(LimbGaitParams g) {
+		return Double.isFinite(g.throttle) ? Math.max(0.0, Math.min(1.0, g.throttle)) : 1.0;
 	}
 
 	/** Stopped: the ramp's length after the stop (the legs are standing again). */
@@ -317,7 +354,10 @@ public final class LimbGait {
 	public static double[] targets(LimbGaitParams g, double ticks, double stopTicks, LimbLeg leg, int joints) {
 		boolean walking = g.pattern != STAND && g.pattern != OFF && Double.isFinite(g.cycleTicks) && g.cycleTicks > 0;
 		double c = walking ? Math.max(0.0, ticks) / g.cycleTicks + g.phase : 0.0;
-		double ramp = walking ? ramp(ticks, stopTicks, g.rampTicks) : 0.0;
+		double ramp = walking ? ramp(g, ticks, stopTicks) : 0.0;
+		if (walking && g.spinMax > 0.0) {
+			return spinTargets(g, ticks, stopTicks, c, ramp, leg, joints);
+		}
 		double lean = walking && Double.isFinite(g.lean) ? g.lean * ramp : 0.0;
 		double[] f = foot(walking ? g.pattern : STAND, g.duty, c, g.stride * ramp, g.lift * ramp, g.height, walking ? g.heightFrom : Double.NaN,
 				g.liftPower, walking ? g.shift * ramp + lean : 0.0, walking ? g.shiftFrom * ramp + lean : 0.0);
@@ -332,6 +372,16 @@ public final class LimbGait {
 		double[] turned = turnAbout(f[0], Double.isFinite(g.out) ? g.out : 0.0, walking ? LimbKinematics.clamp(g.yaw * ramp, LimbKinematics.YAW_MAX) : 0.0,
 				TURN_OUT_FREE * leg.size());
 		f[0] = turned[0];
+		// R3i: standing over the feet a lost leg left (LimbWalkPlan#standShift): the foot held off its stand point - along its
+		// facing, and across by the hip's yaw
+		double yawOut = turned[1];
+		if (!walking && (g.holdAlong != 0.0 || g.holdSide != 0.0)) {
+			f[0] += g.holdAlong;
+			if (g.holdSide != 0.0) {
+				yawOut = LimbKinematics.clamp(Math.toDegrees(Math.atan2(g.holdSide, f[0])), LimbKinematics.YAW_MAX);
+				f[0] = Math.hypot(f[0], g.holdSide);
+			}
+		}
 		// never quite straight: a target past REACH_TARGET of the leg comes in along its line from the hip (the knee turns
 		// fastest as the leg straightens - offline a foot out from under the hip stood at 5.7 of a 6 leg, the knee jumping 0 to 56°)
 		double d = Math.hypot(f[0], f[1]), dMax = REACH_TARGET * leg.length();
@@ -343,7 +393,7 @@ public final class LimbGait {
 		double[] a = leg.joints(f[0], f[1], tucked(posture(g, walking, ramp), swing, g.lift * ramp, g.liftPower));
 		double[] out = new double[2 * Math.max(1, joints)];
 		out[0] = a[0];
-		out[1] = turned[1];
+		out[1] = yawOut;
 		if (joints > 1) {
 			out[2] = a[1];
 		}
@@ -351,6 +401,180 @@ public final class LimbGait {
 			out[4] = a[2];
 		}
 		return out;
+	}
+
+	/**
+	 * R3f: a turn on the spot's joint targets at cycle position {@code c}, {@code ramp} into the walk (as
+	 * {@link #targets(LimbGaitParams, double, double, LimbLeg, int)}: the foot link's posture, its tuck, the reach clamp).
+	 */
+	static double[] spinTargets(LimbGaitParams g, double ticks, double stopTicks, double c, double ramp, LimbLeg leg, int joints) {
+		// the feet go out to LimbGaitParams#spinOut (and back) in their swings: as far as the ramp was where this stance
+		// landed / where the next lands
+		double t = c - Math.floor(c), landPrev = ticks - t * g.cycleTicks, landNext = landPrev + g.cycleTicks;
+		// stopping, the arcs are gone after the first half of the ramp down (a cycle): the body stops turning, the feet step
+		// back in over the second
+		double arc = stopTicks >= 0.0 && g.rampTicks > 0.0 ? Math.min(ramp, Math.max(0.0, 1.0 - stopTicks / (0.5 * g.rampTicks))) : ramp;
+		double[] f = spinFoot(g, c, ramp, arc, spinRamp(g, ticks, stopTicks, landPrev), spinRamp(g, ticks, stopTicks, landNext));
+		double d = Math.hypot(f[0], f[1]), dMax = REACH_TARGET * leg.length();
+		if (d > dMax) {
+			f[0] *= dMax / d;
+			f[1] *= dMax / d;
+		}
+		double swing = ((c % 1.0 + 1.0) % 1.0 - g.duty) / (1.0 - g.duty);
+		double[] a = leg.joints(f[0], f[1], tucked(posture(g, true, ramp), swing, g.lift * ramp, g.liftPower));
+		double[] out = new double[2 * Math.max(1, joints)];
+		out[0] = a[0];
+		out[1] = f[2];
+		if (joints > 1) {
+			out[2] = a[1];
+		}
+		if (joints > 2 && a.length > 2) {
+			out[4] = a[2];
+		}
+		return out;
+	}
+
+	/**
+	 * R3f (user 11-17 「原地转向 大概要是15秒左右就能转360°」): {the foot's place along the leg (blocks from the hip), its
+	 * height (blocks, − down), hip yaw (degrees)} of a leg turning the body on the spot at {@link LimbGaitParams#spin} deg/s:
+	 * the foot stands where it stands still ({@code out} along its facing) and runs, down, along its arc about the hips'
+	 * centroid - over a stance the body turns {@code spin}·duty·cycle, the foot back by that much - and swings back over
+	 * it (the walk's swing, {@link #path}). The hip yaw points the leg at the foot (within {@link LimbKinematics#YAW_MAX}:
+	 * past it the foot's place is the arc's point projected on the leg turned that far - it slips the rest). A walk's
+	 * straight stride along a yawed leg turns no body on the spot: a foot out at a corner has to run ~45° off its facing,
+	 * the yaw gives 20° (R3 offline: 0.05 m/s turning 24 deg/s asked, 19° in 19 s).
+	 */
+	public static double[] spinFoot(LimbGaitParams g, double c, double ramp) {
+		return spinFoot(g, c, ramp, ramp, ramp, ramp);
+	}
+
+	/**
+	 * R3f: how far out (0..1 of LimbGaitParams#spinOut) a turning-on-the-spot foot stands that lands at tick {@code at} of a
+	 * walk now {@code ticks} in ({@code stopTicks} after its stop; negative = not stopping): the second half of the ramp
+	 * ({@link #ramp(LimbGaitParams, double, double)}) - over a stop every foot lands once more after it is back to nothing,
+	 * at the stand's place (offline, out to the end of a one-cycle stop, the stand dragged two feet in and the body turned
+	 * on 22° standing).
+	 */
+	static double spinRamp(LimbGaitParams g, double ticks, double stopTicks, double at) {
+		return Math.max(0.0, 2.0 * ramp(g, at, stopTicks >= 0.0 ? stopTicks + (at - ticks) : -1.0) - 1.0);
+	}
+
+	/**
+	 * R3f: as {@link #spinFoot(LimbGaitParams, double, double)}, its arcs {@code arc} of the way to the full (the ramp, or less
+	 * stopping), the foot {@code rampFrom} (this stance / the swing's start) and {@code rampTo} (the swing's end) of the way out
+	 * to {@link LimbGaitParams#spinOut}.
+	 */
+	public static double[] spinFoot(LimbGaitParams g, double c, double ramp, double arc, double rampFrom, double rampTo) {
+		double turn = Math.toRadians(Double.isFinite(g.spin) ? g.spin : 0.0) * g.duty * g.cycleTicks / 20.0 * arc;
+		if (!Double.isFinite(turn)) {
+			turn = 0.0;
+		}
+		double[] f = path(g.duty, c, turn, g.lift * ramp, g.height, g.heightFrom, g.liftPower, 0.0, 0.0);
+		double t = c - Math.floor(c), duty = g.duty, extra = Double.isFinite(g.spinOut) ? g.spinOut : 0.0;
+		double outFrom = extra * rampFrom, outTo = extra * rampTo;
+		// the foothold (LimbAdapt#foothold, blocks along the arc at the landing) as an angle on the arc: this stance's, the last's
+		double shFrom = (Double.isFinite(g.shiftFrom) ? g.shiftFrom : 0.0) * ramp / spinRadius(g, outFrom);
+		double sh = (Double.isFinite(g.shift) ? g.shift : 0.0) * ramp, shStance = sh / spinRadius(g, outFrom), shTo = sh / spinRadius(g, outTo);
+		double[] p;
+		if (t < duty || turn == 0.0 && outFrom == outTo && shFrom == shTo) {
+			p = spinPlace(g, f[0] + (t < duty ? shStance : 0.0), ramp, outFrom);
+		} else {
+			// the swing in the leg's own terms (place along it, yaw): from where the stance left it to where the next one
+			// starts, the walk's swing (holds at the stance's speed, a Hermite between). Along the arc instead, a foot whose
+			// arc runs past the yaw's reach at both ends flips its yaw ±20° in a tick or two as it passes the hip's line
+			// (offline 24 deg/s: 90 deg a tick, the servo 10° behind, the foot landing at 10 m/s)
+			double s = (t - duty) / (1.0 - duty), half = 0.5 * turn, m = -turn * (1.0 - duty) / duty, e = 1.0e-5;
+			double[] a0 = spinPlace(g, -half + shFrom, ramp, outFrom), a1 = spinPlace(g, half + shTo, ramp, outTo);
+			double[] v0 = spinRate(g, -half + shFrom, ramp, outFrom, e, m), v1 = spinRate(g, half + shTo, ramp, outTo, e, m);
+			p = new double[3];
+			for (int k = 0; k < 3; k++) {
+				if (s < HOLD) {
+					p[k] = a0[k] + v0[k] * s;
+				} else if (s > 1.0 - HOLD_LAND) {
+					p[k] = a1[k] + v1[k] * (s - 1.0);
+				} else {
+					double w = 1.0 - HOLD - HOLD_LAND, u = (s - HOLD) / w, u2 = u * u, u3 = u2 * u;
+					double p0 = a0[k] + v0[k] * HOLD, p1 = a1[k] - v1[k] * HOLD_LAND;
+					p[k] = (2 * u3 - 3 * u2 + 1) * p0 + (u3 - 2 * u2 + u) * v0[k] * w + (-2 * u3 + 3 * u2) * p1 + (u3 - u2) * v1[k] * w;
+				}
+			}
+		}
+		// R3c: the path tilts with the body's pitch (the foot's way along the walk from where it stands)
+		double y = f[1] - (Double.isFinite(g.pitch) ? g.pitch : 0.0) * p[2];
+		return new double[] {p[0], y, LimbKinematics.clamp(p[1], LimbKinematics.YAW_MAX)};
+	}
+
+	/**
+	 * R3f: {place along the leg, hip yaw (degrees), the foot's way along the walk from where it stands (blocks)} of a
+	 * turning-on-the-spot foot at angle {@code th} (radians, clockwise from above) on its arc about the hips' centroid.
+	 */
+	static double[] spinPlace(LimbGaitParams g, double th, double ramp, double extra) {
+		double s = g.dir < 0 ? -1.0 : 1.0, out = (Double.isFinite(g.out) ? g.out : 0.0) + extra;
+		double ca = Double.isFinite(g.spinAlong) ? g.spinAlong : 0.0, cr = Double.isFinite(g.spinSide) ? g.spinSide : 0.0;
+		double nf = g.along + s * out, nr = g.side, cs = Math.cos(th), sn = Math.sin(th);
+		double vf = nf - ca, vr = nr - cr;
+		// the foot's place (walk frame, from the hips' centroid): that turned θ clockwise from above about the centre of mass
+		double ff = ca + vf * cs - vr * sn, fr = cr + vf * sn + vr * cs;
+		double lean = (Double.isFinite(g.lean) ? g.lean * ramp : 0.0) + (Double.isFinite(g.pitchLean) ? g.pitchLean : 0.0);
+		double pf = ff - g.along + lean, pr = fr - g.side;
+		double yaw = 0.0;
+		if (Math.hypot(pf, pr) > 1.0e-9) {
+			yaw = Math.toDegrees(Math.atan2(pr, pf));
+			yaw = yaw > 90.0 ? yaw - 180.0 : yaw < -90.0 ? yaw + 180.0 : yaw;   // the leg's line, either way along it
+		}
+		yaw = LimbKinematics.clamp(yaw, LimbKinematics.YAW_MAX);
+		double a = Math.toRadians(yaw), along = pf * Math.cos(a) + pr * Math.sin(a);
+		return new double[] {s * along, yaw, ff - nf + lean};
+	}
+
+	/**
+	 * R3f: where a turning-on-the-spot foot comes down, from its hip in the walk frame, which way its arc runs on there and
+	 * which way is out from the centre of mass {forward, right, arc forward, arc right, out forward, out right} (blocks,
+	 * units): the start of its next stance on its arc, out as far as {@code ramp} takes it, before its foothold (the ground is
+	 * sampled there along the arc, LimbGroundProbe; the foothold moves it along the arc, LimbLegControl#landingHeld).
+	 */
+	public static double[] spinLanding(LimbGaitParams g, double ramp) {
+		return spinLanding(g, ramp, 0.0);
+	}
+
+	/**
+	 * R3f: as {@link #spinLanding(LimbGaitParams, double)} where the body will have turned by then - {@code secondsLeft}
+	 * until the swing lands at {@link LimbGaitParams#spin} (in the body's frame now: on along the arc by that much; a
+	 * walk's caller adds the body's speed times the same). Sampled where the body was, a 6-block foot's ground was 0.8
+	 * off at 30 deg/s.
+	 */
+	public static double[] spinLanding(LimbGaitParams g, double ramp, double secondsLeft) {
+		double rate = Math.toRadians(Double.isFinite(g.spin) ? g.spin : 0.0), turn = rate * g.duty * g.cycleTicks / 20.0 * ramp;
+		double ahead = Double.isFinite(secondsLeft) && secondsLeft > 0.0 ? rate * secondsLeft : 0.0;
+		double th = (Double.isFinite(turn) ? 0.5 * turn : 0.0) + (Double.isFinite(ahead) ? ahead : 0.0);
+		double extra = (Double.isFinite(g.spinOut) ? g.spinOut : 0.0) * ramp;
+		double[] p = spinPlace(g, th, ramp, extra);
+		double along = (g.dir < 0 ? -1.0 : 1.0) * p[0], a = Math.toRadians(p[1]);
+		// the arc's way on (θ growing) at the landing - the foot's place from the centre of mass turned a further 90° - and
+		// out from the centre of mass there
+		double[] v = spinFromPivot(g, extra);
+		double cs = Math.cos(th), sn = Math.sin(th), vf = v[0] * cs - v[1] * sn, vr = v[0] * sn + v[1] * cs, r = Math.hypot(vf, vr);
+		return r > 1.0e-9 ? new double[] {along * Math.cos(a), along * Math.sin(a), -vr / r, vf / r, vf / r, vr / r}
+				: new double[] {along * Math.cos(a), along * Math.sin(a), 1.0, 0.0, 0.0, 1.0};
+	}
+
+	/** R3f: where a turning-on-the-spot foot stands ({@code extra} further out) from the centre of mass, walk frame. */
+	static double[] spinFromPivot(LimbGaitParams g, double extra) {
+		double s = g.dir < 0 ? -1.0 : 1.0, out = (Double.isFinite(g.out) ? g.out : 0.0) + extra;
+		double ca = Double.isFinite(g.spinAlong) ? g.spinAlong : 0.0, cr = Double.isFinite(g.spinSide) ? g.spinSide : 0.0;
+		return new double[] {g.along + s * out - ca, g.side - cr};
+	}
+
+	/** R3f: how far (blocks, at least a tenth) a turning-on-the-spot foot stands from the centre of mass. */
+	static double spinRadius(LimbGaitParams g, double extra) {
+		double[] v = spinFromPivot(g, extra);
+		return Math.max(0.1, Math.hypot(v[0], v[1]));
+	}
+
+	/** R3f: how fast {@link #spinPlace} changes per unit of swing at angle {@code th} (the stance's θ per swing: {@code m}). */
+	private static double[] spinRate(LimbGaitParams g, double th, double ramp, double extra, double e, double m) {
+		double[] a = spinPlace(g, th + e, ramp, extra), b = spinPlace(g, th - e, ramp, extra);
+		return new double[] {(a[0] - b[0]) / (2 * e) * m, (a[1] - b[1]) / (2 * e) * m, (a[2] - b[2]) / (2 * e) * m};
 	}
 
 	/**

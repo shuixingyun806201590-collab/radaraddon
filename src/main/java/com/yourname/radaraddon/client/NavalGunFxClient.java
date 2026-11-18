@@ -267,7 +267,8 @@ public final class NavalGunFxClient {
 			return;
 		}
 		boolean he = e.kind() == NavalGunFxKinds.SPLASH_HE;
-		level.playLocalSound(e.x(), e.y(), e.z(), SoundEvents.GENERIC_SPLASH, SoundSource.BLOCKS,
+		// SFX-HIT-1 M2: with the new sounds on, the water entry is heard from the onImpactFluid event only; this is the fallback
+		if (!HitSfxClientConfig.enabled()) level.playLocalSound(e.x(), e.y(), e.z(), SoundEvents.GENERIC_SPLASH, SoundSource.BLOCKS,
 				he ? 4.0F : 2.5F, he ? 0.55F : 0.8F, false);
 	}
 

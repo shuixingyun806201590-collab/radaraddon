@@ -358,8 +358,8 @@ public final class VsPhysics {
       return ids;
    }
 
-   /** VS 侧当前是否 static（读不到按 false）。 */
-   static boolean isStaticNow(@Nullable Object ship) {
+   /** VS 侧当前是否 static（读不到按 false）。GRP-1 钩锁绳用它判"固定端"，故公开。 */
+   public static boolean isStaticNow(@Nullable Object ship) {
       if (ship == null) return false;
       Method m = ReflectCache.publicMethod(ship.getClass(), "isStatic");
       if (m == null) return false;
@@ -559,6 +559,32 @@ public final class VsPhysics {
    }
 
    /**
+    * VSPEED-2: is this ship, right now, too fast for chunks to be made about it, its physics ground given ahead of it by
+    * VsTerrainAhead instead (config noNewChunksSpeed, and two seconds after)? Whoever keeps world chunks about a ship for its
+    * physics' sake asks only for saved ones then (world/ChunkDemand.saved). Server thread.
+    */
+   public static boolean tooFastForChunks(@Nullable net.minecraft.server.level.ServerLevel level, long shipId) {
+      return VsTerrainAhead.carries(level, shipId);
+   }
+
+   /**
+    * VSPEED-2b: the square of the speed over the ground (m/s) of the ship that carries this entity right now (it stands on
+    * it, or sits in a seat of it), or -1 when none does. Server thread.
+    */
+   public static double carrierSpeed2(net.minecraft.world.entity.Entity entity) {
+      return entity == null ? -1 : VsCarried.speed2(entity);
+   }
+
+   /**
+    * VSPEED-2: the ground at (x, z) as the physics of a fast ship was given it ahead of the chunks (VsTerrainAhead.groundKnown):
+    * the first free y over the generator's bare ground, or NaN where nothing is known. For AI ground readings where no chunk
+    * is loaded. Server thread.
+    */
+   public static double groundAhead(@Nullable net.minecraft.server.level.ServerLevel level, double x, double z) {
+      return VsTerrainAhead.groundKnown(level, x, z);
+   }
+
+   /**
     * AIRC: the dry room of the ship's chambers under the sea lifts it with `lift` newtons at (x, y, z) of the shipyard (see
     * VsFloodInducer.lift for the rest); said once a tick, and with `most` 0 when there is none. False: the ship is not loaded.
     */
@@ -613,6 +639,12 @@ public final class VsPhysics {
    @Nullable
    public static VsDeckInducer deckController(@Nullable Object ship) {
       return VsDeckInducer.getOrCreate(ship);
+   }
+
+   /** GRP-1：钩锁绳两端的船挂这个（发布带逆惯量的快照、收反作用力、算分给本船的绳）；业务代码只经此取得。 */
+   @Nullable
+   public static VsTetherInducer tetherController(@Nullable Object ship) {
+      return VsTetherInducer.getOrCreate(ship);
    }
 
    /** SH-2：舰船 AI 一体核心的舵机物理（VsHelmInducer，物理线程）；舰船 AI 只经此取得。 */

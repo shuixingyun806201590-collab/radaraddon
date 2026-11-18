@@ -1,0 +1,9 @@
+#!/bin/bash
+# PA-2 failure scenarios one after another (no video): logs in build/pa2-<mode>.log
+W=/tmp/claude-0/-home-user-radaraddon/98683cb5-a104-5fe3-bc48-a40250506a74/scratchpad/realgame
+cd $W
+for m in "$@"; do
+  JVM_EXTRA="-Dpara.jump=$m" TIMEOUT=700 bash run.sh testmods/pa2.jar > build/pa2-$m.out 2>&1
+  cp game/logs/latest.log build/pa2-$m.log
+  echo "$m: $(grep -o 'RESULT mode .*: [A-Z]*' build/pa2-$m.log | head -1) $(tail -1 build/pa2-$m.out)"
+done

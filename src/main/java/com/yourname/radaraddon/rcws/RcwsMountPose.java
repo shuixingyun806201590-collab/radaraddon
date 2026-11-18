@@ -124,6 +124,8 @@ public final class RcwsMountPose {
     /** 方块坐标换成世界坐标。不在船上就原样返回。 */
     public static Vec3 worldPoint(Level level, BlockPos pos, Vec3 blockPoint) {
         if (blockPoint == null) return null;
+        // PL-023 P1b: a station on an active turret is carried round with it first (unchanged otherwise)
+        blockPoint = com.yourname.radaraddon.turret.TurretFrames.point(level, pos, blockPoint, 1.0F);
         Object ship = shipOf(level, pos);
         if (ship == null) return blockPoint;
         Vec3 world = VS2ReflectionHelper.shipyardPosToWorld(ship, blockPoint.x, blockPoint.y, blockPoint.z);
@@ -131,7 +133,7 @@ public final class RcwsMountPose {
     }
 
     public static Vec3 worldLook(Level level, BlockPos pos, float yaw, float pitch) {
-        Vec3 local = look(yaw, pitch);
+        Vec3 local = com.yourname.radaraddon.turret.TurretFrames.direction(level, pos, look(yaw, pitch), 1.0F);
         Object ship = shipOf(level, pos);
         if (ship == null) return local;
         Vec3 world = VS2ReflectionHelper.transformDirectionToWorld(ship, local);
@@ -143,7 +145,8 @@ public final class RcwsMountPose {
     public static Vec3 localDir(Level level, BlockPos pos, Vec3 worldDir) {
         if (worldDir == null) return null;
         Object ship = shipOf(level, pos);
-        if (ship == null) return worldDir;
+        // PL-023 P1b: after the carrier, back through the turret's turn (unchanged when not on an active turret)
+        if (ship == null) return com.yourname.radaraddon.turret.TurretFrames.directionToBuilt(level, pos, worldDir, 1.0F);
         Vec3 origin = worldPoint(level, pos, Vec3.atCenterOf(pos));
         if (origin == null) return worldDir;
         Vec3 a = VS2ReflectionHelper.worldPosToShipyard(ship, origin.x, origin.y, origin.z);
@@ -152,7 +155,7 @@ public final class RcwsMountPose {
         if (a == null || b == null) return worldDir;
         Vec3 local = b.subtract(a);
         if (local.lengthSqr() < 1.0E-8) return worldDir;
-        return local.normalize();
+        return com.yourname.radaraddon.turret.TurretFrames.directionToBuilt(level, pos, local.normalize(), 1.0F);
     }
 
     public static long ownShip(Level level, BlockPos pos) {

@@ -1,0 +1,8 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="test"
+[[mods]]
+modId="radaraddon"
+version="1.0.0"
+displayName="SOLDIER-4A real-game harness"
+description="Real-client test of the campaign soldiers (campaign/soldier, real sources + stubs)"

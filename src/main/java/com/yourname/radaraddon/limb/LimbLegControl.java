@@ -73,8 +73,22 @@ public final class LimbLegControl {
 	 * hip's stride cap first (LimbAdapt#fit: every leg gets the same), then this hip's share (LimbAdapt#steer).
 	 */
 	public void steer(LimbGaitParams g) {
+		if (g.spinMax > 0.0) {
+			// R3f: a turn on the spot - no walk speed, the turn rate within what the plan's arcs allow (LimbGait#spinFoot)
+			reach = Math.hypot(g.reachAlong, g.reachSide);
+			omega = Math.max(-g.spinMax, Math.min(g.spinMax, omega));
+			g.spin = omega;
+			g.stride = 0.0;
+			g.yaw = 0.0;
+			yawWas = 0.0;
+			return;
+		}
+		// LIMB-5: a driver's throttle - the stride and the turn's hip yaw at its share, the cadence and lift as planned (at 0
+		// stepping in place); here, before the targets and the ground sampled where the feet land (#landingHeld), so both see it
+		double thr = LimbGait.throttle(g);
 		if (!(g.speed > 0.0 && g.strideMax > 0.0 && g.cycleTicks > 0.0 && Double.isFinite(g.cycleTicks))) {
 			g.yaw = 0.0;   // no walk speed / stride cap known (an R1 gait): the plan's stride, straight
+			g.stride *= thr;
 			yawWas = 0.0;
 			return;
 		}
@@ -87,8 +101,8 @@ public final class LimbLegControl {
 		// R3c: from where the foot is (out from the hip, against the pitch), the yaw turning at most LimbAdapt#YAW_RATE
 		double[] s = LimbAdapt.steer(f[0], f[1], footAlong(g) + (Double.isFinite(pitchLean) ? pitchLean : 0.0), g.side, g.duty, g.cycleTicks,
 				g.strideMax, yawWas);
-		g.stride = s[0];
-		g.yaw = s[1];
+		g.stride = s[0] * thr;
+		g.yaw = s[1] * thr;   // LIMB-5: the turn's hip yaw too (at no stride, a yaw alone shuffled the body round, offline 0.3-0.95 m/s)
 		yawWas = s[1];
 	}
 
@@ -108,6 +122,18 @@ public final class LimbLegControl {
 	 * LimbGait#turnAbout); not scaled by the ramp (it stands out standing too).
 	 */
 	public static double[] outAt(LimbGaitParams g, double ramp, LimbLeg leg) {
+		return outAt(g, ramp, leg, 0.0);
+	}
+
+	/**
+	 * R3f: as {@link #outAt(LimbGaitParams, double, LimbLeg)}, the swing landing {@code secondsLeft} from now: turning on the
+	 * spot, where the foot comes down on its arc in the body's frame now (LimbGait#spinLanding).
+	 */
+	public static double[] outAt(LimbGaitParams g, double ramp, LimbLeg leg, double secondsLeft) {
+		if (g.spinMax > 0.0) {
+			double[] l = LimbGait.spinLanding(g, ramp, secondsLeft);
+			return new double[] {l[0], l[1]};
+		}
 		double s = g.dir < 0 ? -1.0 : 1.0, out = Double.isFinite(g.out) ? g.out : 0.0, a = Math.toRadians(g.yaw * ramp);
 		double free = leg == null ? out : Math.min(out, LimbGait.TURN_OUT_FREE * leg.size()), far = out - free;
 		return new double[] {s * (far + free * Math.cos(a)), s * free * Math.sin(a)};
@@ -123,6 +149,20 @@ public final class LimbLegControl {
 	 * unit direction of the path: {forward, right, path forward, path right} (the caller samples LimbGround#hold along it).
 	 */
 	public double[] landingHeld(LimbGaitParams g) {
+		return landingHeld(g, 1.0, 0.0);
+	}
+
+	/**
+	 * R3f: as {@link #landingHeld(LimbGaitParams)}; turning on the spot ({@code ramp} into it, landing {@code secondsLeft}
+	 * from now) the foothold moves the landing along the foot's arc there (the caller adds outAt and scales these by the
+	 * ramp, as a walk's).
+	 */
+	public double[] landingHeld(LimbGaitParams g, double ramp, double secondsLeft) {
+		if (g.spinMax > 0.0) {
+			double[] l = LimbGait.spinLanding(g, ramp, secondsLeft);
+			double sh = Double.isFinite(shift) ? shift : 0.0;
+			return new double[] {sh * l[2], sh * l[3], l[2], l[3]};
+		}
 		double a = Math.toRadians(g.yaw), half = 0.5 * g.stride + (Double.isFinite(shift) ? shift : 0.0);
 		return new double[] {half * Math.cos(a), half * Math.sin(a), Math.cos(a), Math.sin(a)};
 	}
@@ -159,6 +199,10 @@ public final class LimbLegControl {
 			}
 			if (swingPhase < HOLD_FREEZE) {
 				shift = LimbAdapt.foothold(gr.hold, gr.now);
+				if (g.spinMax > 0.0) {
+					// R3f: turning on the spot, along the foot's arc (landingHeld), its whole sole on one height
+					shift = LimbAdapt.foothold(gr.hold, gr.now, LimbAdapt.SPIN_HOLD_STEPS);
+				}
 			}
 			boolean landKnown = Double.isFinite(gr.land);
 			height = LimbAdapt.height(hNom, gr.ref, gr.plane, gr.planeHip, gr.deep, landKnown ? gr.land : gr.now, leg, gr.below,
@@ -216,6 +260,14 @@ public final class LimbLegControl {
 		swing = false;
 		apply(g);
 		return landing && jumpFell && jumpTouched && Double.isFinite(vy) && vy >= -LimbPose.SETTLE_VY;
+	}
+
+	/**
+	 * R3g: lying down (LimbPose#lieHeight) - the height set straight to {@code h}, within the leg's band; the ground is not
+	 * followed (left to it, the legs held their height under a tipping body and pushed it over).
+	 */
+	public void lower(LimbGaitParams g, double h, double reach, LimbLeg leg) {
+		jump(g, h, false, reach, Double.NaN, 0.0, leg);
 	}
 
 	/** Puts the kept control into {@code g} (the client: from the server's last values). */

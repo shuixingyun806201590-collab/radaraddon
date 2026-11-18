@@ -1,0 +1,6 @@
+set -e
+G=$GAME; cd $G/probe; export JAVA_TOOL_OPTIONS=
+rm -rf out jar && EXTRA_CP="$G/../cbc_jar/cbc-5.8.2.jar:$G/dl/create-1.20.1-0.5.1.j.jar" $G/mcdev/compile.sh out $(find src -name '*.java') 2>&1 | grep -v '^Note' || true
+mkdir jar && cp -r out/* res/* jar/ && (cd jar && jar cfm ../sfxprobe-official.jar ../manifest.txt .)
+java -jar $G/client/libraries/net/minecraftforge/ForgeAutoRenamingTool/0.1.22/ForgeAutoRenamingTool-0.1.22-all.jar --input sfxprobe-official.jar --output sfxprobe.jar --names $G/official2srg.tsrg --lib $G/mcdev/mc-forge-official.jar --lib $G/../cbc_jar/cbc-5.8.2.jar --lib $G/dl/create-1.20.1-0.5.1.j.jar > art.log 2>&1
+cp sfxprobe.jar $G/client/game/mods/

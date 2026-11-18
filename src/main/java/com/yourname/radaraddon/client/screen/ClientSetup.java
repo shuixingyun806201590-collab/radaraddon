@@ -294,6 +294,12 @@ public class ClientSetup {
                 com.yourname.radaraddon.client.particle.SonicBoomVaporParticle.Provider::new);
         event.registerSpriteSet(ModParticles.BACKFACE_CHIP.get(),
                 com.yourname.radaraddon.client.particle.BackfaceChipParticle.Provider::new);
+        event.registerSpriteSet(ModParticles.HIT_SPARK.get(),
+                com.yourname.radaraddon.client.particle.HitSparkParticleProvider::new);   // VFX-HIT-1
+        event.registerSpriteSet(ModParticles.HIT_GLOW.get(),
+                com.yourname.radaraddon.client.particle.HitGlowParticleProvider::new);
+        event.registerSpriteSet(ModParticles.HIT_DECAL.get(),
+                com.yourname.radaraddon.client.particle.HitDecalParticleProvider::new);   // VFX-HIT-2
     }
 
     @SubscribeEvent

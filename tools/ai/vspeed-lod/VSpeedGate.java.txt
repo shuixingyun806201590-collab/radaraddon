@@ -1,0 +1,11 @@
+package com.yourname.radaraddon.selftest;
+
+/** Bench switch for the prototype mixins: on only while the bench flies (-Dvspeed.nosync=true). */
+public final class VSpeedGate {
+	public static final boolean WANTED = Boolean.getBoolean("vspeed.nosync");
+	public static volatile boolean active;
+	public static volatile long skipped;
+
+	private VSpeedGate() {
+	}
+}

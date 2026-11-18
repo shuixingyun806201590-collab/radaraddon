@@ -362,6 +362,13 @@ public class RouteChecks {
     ok(!ParaRules.mayAdvance(1.0) && ParaRules.mayAdvance(1.6) && ParaRules.mayAdvance(Double.NaN), "carrier gap 1.5 (K7)");
     ok(ParaRules.inWorld(100, -40) && !ParaRules.inWorld(28_700_000, 12_000_000) && !ParaRules.inWorld(Double.NaN, 0), "inWorld rejects shipyard / NaN (K4)");
     ok(ParaRules.speedFor(ShipRoute.CLIMB_UP) < ParaRules.speedFor(ShipRoute.WALK), "climbing is slower");
+    // code review 8.7 L1: the outside station's ground rule (a floor up on landing gear / a hovering hull counts up to 1.6)
+    ok(ParaRules.stationGround(1.0, 0.0), "station: ground one block under the feet");
+    ok(ParaRules.stationGround(1.15, 0.0), "station: hull floor 0.15 off the ground (taxi run)");
+    ok(ParaRules.stationGround(1.6, 0.0) && !ParaRules.stationGround(1.61, 0.0), "station: 1.6 drop the limit");
+    ok(!ParaRules.stationGround(3.0, 0.0), "station: 3 blocks up is no station");
+    ok(ParaRules.stationGround(0.0, 0.5) && !ParaRules.stationGround(0.0, 0.7), "station: a 0.6 bump under the feet, not more");
+    ok(!ParaRules.stationGround(1.0, Double.NaN), "station: no ground found");
 
     System.out.println("PASS " + pass + " FAIL " + fail);
     System.exit(fail == 0 ? 0 : 1);
@@ -406,6 +413,9 @@ MUTATIONS = [
     ("no-node-budget", "ShipRoute.java", "if (++expanded > maxNodes) return null;", ""),
     ("trapdoor-not-opened", "ShipCells.java", "return a == DOOR || a == TRAPDOOR || b == DOOR || b == TRAPDOOR;", "return a == DOOR || b == DOOR;"),
     ("spawn-cap-off-by-one", "ParaRules.java", "if (n > SPAWN_MAX) return SPAWN_TOO_MANY;", "if (n > SPAWN_MAX + 1) return SPAWN_TOO_MANY;"),
+    ("station-drop-1.1", "ParaRules.java", "STATION_DROP = 1.6;", "STATION_DROP = 1.1;"),
+    ("station-drop-5", "ParaRules.java", "STATION_DROP = 1.6;", "STATION_DROP = 5.0;"),
+    ("station-rise-any", "ParaRules.java", "&& -drop <= STATION_RISE;", ";"),
     ("detour-long-way", "HullDetour.java", "return length(p, fwd, t) <= length(p, back, t) ? fwd : back;", "return fwd;"),
     ("no-headroom-on-step", "ShipRoute.java", "if (c.passable(x, y + 2, z) && enterable(c, o, nx, y + 1, nz, goals))", "if (enterable(c, o, nx, y + 1, nz, goals))"),
 ]

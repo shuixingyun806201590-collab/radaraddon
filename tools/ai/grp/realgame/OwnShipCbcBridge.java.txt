@@ -1,0 +1,14 @@
+package com.yourname.radaraddon.munitions;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+
+/** GRP-1 B-a self-test stand-in: own-ship transparency is TC-2's (not under test here) - nothing is transparent. */
+public final class OwnShipCbcBridge {
+	public static void stampLaunch(ServerLevel level, Entity cannonEntity, Entity projectile) {}
+
+	public static boolean transparent(Entity projectile, BlockPos cell) {
+		return false;
+	}
+}

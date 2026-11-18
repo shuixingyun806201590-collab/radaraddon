@@ -1,0 +1,12 @@
+# SFX-HIT-1 real game r6 (priority 500, gate by start tick, flyby capped), enabled=on
+server reports by kind: {'PENETRATE': 147, 'SURFACE(EARTH)': 615, 'NONPEN': 553, 'RICOCHET': 37, 'SURFACE(CONCRETE)': 10, 'SURFACE(WATER)': 5, 'SURFACE(WOOD)': 10}
+gated by shot gate: 109 | muted CBC hit sounds (client): 805 | fallbacks: {}
+server: ticks with events 206 max merged events/tick 18 max entries sent/tick 18
+client: plays 387 kinds 20 max started/tick (12, 151)
+CBC/vanilla sounds heard: {'createbigcannons:autocannon_round_flyby': 1, 'createbigcannons:shell_flying': 18, 'minecraft:block.grass.break': 104, 'minecraft:block.gravel.break': 1, 'minecraft:block.metal.break': 10, 'minecraft:block.stone.break': 10}
+ours heard: 387 ['flyby_large_sub_far', 'flyby_large_super_far', 'flyby_large_super_near', 'flyby_medium_super_near', 'hit_nonpen_large_near', 'hit_nonpen_medium_mid', 'hit_nonpen_medium_near', 'hit_penetrate_large_near', 'hit_penetrate_medium_mid', 'hit_ricochet_large_near', 'hit_ricochet_medium_mid', 'hit_surface_large_concrete_mid', 'hit_surface_large_concrete_near', 'hit_surface_large_earth_far', 'hit_surface_large_earth_mid', 'hit_surface_large_earth_near', 'hit_surface_large_water_near', 'hit_surface_medium_earth_far', 'hit_surface_medium_earth_mid', 'hit_surface_small_wood_far']
+[Render thread] [HITSFX] context inject CBCClientHandlers.playBlockHitEffect active (SFX-HIT-1; require = 0: absent line = not applied on this CBC)
+[Render thread] [HITSFX] mute redirect BackupBlockHitEffects active (SFX-HIT-1; require = 0: absent line = not applied on this CBC)
+[Render thread] [HITSFX] mute redirect BlockHitEffect.playEffect active (SFX-HIT-1; require = 0: absent line = not applied on this CBC)
+[Server thread] [HITSFX] call-site redirect clipAndDamage active (SFX-HIT-1; require = 0: absent line = not applied on this CBC)
+[Server thread] [HITSFX] water inject onImpactFluid active (SFX-HIT-1; require = 0: absent line = not applied on this CBC)
