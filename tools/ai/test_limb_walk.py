@@ -141,6 +141,7 @@ public class WalkSim {
   // R3g-fix (LIMB-4 scene X): the lost leg repaired at second repairSec, then every leg stands up (LimbWalk#stand); stubhold:
   // lying down the stub held where it was (R3g as pushed: the repaired leg came back so and pried its corner up)
   double repairSec = Double.NaN; boolean stubHold = false;
+  boolean holdFast = false;   // R3i: try to stand on the feet left whatever the speed (its fall-back - lying down when it leans too far - tested)
   boolean noSteerArg = false, spinArg = false;
   for (int k = 5; k < a.length; k++) {
    if (a[k].equals("lying")) lying = true;
@@ -154,6 +155,7 @@ public class WalkSim {
    else if (a[k].startsWith("lose=")) { String[] p = a[k].substring(5).split("@"); loseLeg = Integer.parseInt(p[0]); loseSec = Double.parseDouble(p[1]); }
    else if (a[k].startsWith("repair=")) repairSec = Double.parseDouble(a[k].substring(7));
    else if (a[k].equals("stubhold")) stubHold = true;
+   else if (a[k].equals("holdfast")) holdFast = true;
    else if (a[k].startsWith("steady=")) steadySec = Double.parseDouble(a[k].substring(7));
    else if (a[k].startsWith("pitch=")) { String[] p = a[k].substring(6).split("@"); poseKind = LimbPose.HOLD; poseAmp = Double.parseDouble(p[0]); poseSec = Double.parseDouble(p[1]); }
    else if (a[k].startsWith("rock=")) {
@@ -180,6 +182,9 @@ public class WalkSim {
    case "mid" -> { BASES = new double[][] {{-1, 1, 1}, {W, 1, 1}, {-1, 1, D - 2}, {2, 1, D}}; F2 = new int[] {2, 2, 0, 0}; }
    case "oneside" -> { BASES = new double[][] {{-1, 1, 1}, {-1, 1, 3}, {-1, 1, 5}, {-1, 1, D - 2}}; F2 = new int[] {2, 2, 0, 0}; }   // every leg on the left
    case "narrow" -> { BASES = new double[][] {{1, 1, -1}, {3, 1, -1}, {1, 1, D}, {3, 1, D}}; F2 = new int[] {2, 2, 0, 0}; }        // legs at the ends, 2 apart
+   // R3i: a long quadruped (legs at the corners of a 16-long body): down to three, no move over the feet left within the
+   // legs' reach puts the mass inside them
+   case "long" -> { D = 16; BASES = new double[][] {{-1, 1, 1}, {W, 1, 1}, {-1, 1, D - 2}, {W, 1, D - 2}}; }
    case "front" -> { D = 10; BASES = new double[][] {{-1, 1, 1}, {W, 1, 1}, {-1, 1, 5}, {W, 1, 5}}; F2 = new int[] {2, 2, 0, 0}; }   // legs on the front half: the mass behind them
    case "wide" -> { BASES = new double[][] {{-1, 1, 1}, {W, 1, 1}, {-1, 1, D - 2}, {W, 1, D - 2}, {-1, 1, 3}, {W, 1, 3}, {-1, 1, 4}, {W, 1, 4}};
     F2 = new int[] {2, 2, 0, 0, 2, 2, 0, 0}; }                                                                                         // eight legs on a short body
@@ -288,6 +293,10 @@ public class WalkSim {
   int repairTick = loseLeg >= 0 && Double.isFinite(repairSec) ? (int) Math.round(repairSec * 20) : Integer.MAX_VALUE;
   double repTilt = 0, repHMax = 0, repLoadMin = 0;   // R3g-fix: after the repair - the most it leant, its highest, the least a foot bore over the last second (share)
   double[] repLoad = new double[n];
+  // R3i: too few left to stand where they are, the body moves over the feet left (LimbWalkPlan#standShift) and they stand -
+  // each foot held off its stand point (LimbGaitParams#holdAlong / #holdSide), eased in (LimbPose#holdShare)
+  boolean[] hold = new boolean[n]; double[] holdA = new double[n], holdS = new double[n]; int holdTick = -1; double holdLen = 0;
+  boolean holdBroke = false; double tiltWas = 0;   // R3i: leaning past HOLD_TILT_MAX while it stood on the feet left - lying down instead
   boolean[] lost = new boolean[n], relaxed = new boolean[n], off = new boolean[n], lieDown = new boolean[n];
   double[] lieFrom = new double[n], lieTo = new double[n];   // R3g: lying down - each leg's height from / to (LimbPose#lieHeight)
   int lieTick = -1; double lieTicks = 0, hFold = 0;   // hFold: the highest fold of the legs lying down (their hips' height then)
@@ -306,7 +315,19 @@ public class WalkSim {
     int[] fL = new int[left]; double[][] hL = new double[left][]; LimbLeg[] gL = new LimbLeg[left];
     for (int i = 0, j = 0; i < n; i++) if (!lost[i]) { fL[j] = F2[i]; hL[j] = hips[i]; gL[j++] = leg[i]; }
     lossMargin = LimbWalkPlan.standMargin(fL, hL, gL, new double[] {W / 2.0, D / 2.0});
-    if (!(lossMargin >= LimbWalkPlan.STAND_MIN)) {   // lie down: every leg from its height to its fold over the same time
+    // the body's velocity in its own frame (LimbWalk#legLost: the ship's, VsPhysics#linearVelocity)
+    double[] bx = CraneRigMath.rotate(q, 1, 0, 0), bz = CraneRigMath.rotate(q, 0, 0, 1);
+    double[] vb = {v[0] * bx[0] + v[1] * bx[1] + v[2] * bx[2], v[0] * bz[0] + v[1] * bz[1] + v[2] * bz[2]};
+    double[] sh = lossMargin >= LimbWalkPlan.STAND_MIN || !(tiltWas < LimbWalkPlan.HOLD_TILT_MAX) ? null
+      : LimbWalkPlan.standShift(fL, hL, gL, new double[] {W / 2.0, D / 2.0}, holdFast ? null : vb);
+    if (sh != null) {   // R3i: as LimbWalk#legLost - a fresh stand (LimbWalk#beginStand), every foot held where the move leaves it
+     holdTick = tk; holdLen = Math.hypot(sh[0], sh[1]);
+     if (System.getenv("LOSS_TRACE") != null) System.out.println("LT hold " + sh[0] + " " + sh[1]);
+     for (int i = 0; i < n; i++) if (!lost[i]) {
+      double[] o = LimbWalkPlan.holdOffset(F2[i], sh);
+      hold[i] = true; holdA[i] = o[0]; holdS[i] = o[1]; ctl[i].reset();
+     }
+    } else if (!(lossMargin >= LimbWalkPlan.STAND_MIN)) {   // lie down: every leg from its height to its fold over the same time
      lieTick = tk;
      for (int i = 0; i < n; i++) if (!lost[i]) {
       lieDown[i] = true;
@@ -318,6 +339,18 @@ public class WalkSim {
     }
     if (tk >= walkFrom && stopAt > tk) stopAt = tk;
    }
+   if (holdTick >= 0 && !holdBroke && lieTick < 0 && tiltWas > LimbWalkPlan.HOLD_TILT_MAX) {   // R3i: not keeping its balance - as legLost again: lie down
+    holdBroke = true;
+    lieTick = tk;
+    for (int i = 0; i < n; i++) if (hold[i]) {
+     hold[i] = false;
+     lieDown[i] = true;
+     lieFrom[i] = Double.isFinite(ctl[i].height) ? ctl[i].height : stand[i].height;
+     lieTo[i] = LimbAdapt.hMin(leg[i]);
+     lieTicks = Math.max(lieTicks, LimbPose.lieTicks(lieFrom[i], lieTo[i]));
+     hFold = Math.max(hFold, lieTo[i]);
+    }
+   }
    if (lieTick >= 0 && tk - lieTick >= lieTicks && Double.isNaN(hOff)) {
     double sum = 0; int cnt = 0;
     for (int i = 0; i < n; i++) if (lieDown[i]) { double[] hw = toWorld(q, pos, com, hips[i]); sum += hw[1] - ground(hw[0], hw[2]); cnt++; }
@@ -326,7 +359,7 @@ public class WalkSim {
    if (lieTick >= 0 && tk - lieTick >= lieTicks) for (int i = 0; i < n; i++) if (lieDown[i]) { lieDown[i] = false; relaxed[i] = off[i] = true; }   // down: feet off
    if (tk == repairTick) {   // R3g-fix: repaired as its stub is; every leg stands up from where it is (LimbWalk#stand: a fresh stand)
     lost[loseLeg] = false;
-    for (int i = 0; i < n; i++) { relaxed[i] = off[i] = lieDown[i] = false; ctl[i] = new LimbLegControl(); }
+    for (int i = 0; i < n; i++) { relaxed[i] = off[i] = lieDown[i] = hold[i] = false; ctl[i] = new LimbLegControl(); }
    }
    boolean done = tk >= stopAt && LimbGait.stopped(tk - stopAt, plan.rampTicks);
    // as the walk command: every leg starts the same tick, when the slowest could stand (LimbGait.startDelay)
@@ -402,8 +435,10 @@ public class WalkSim {
      spec[i] = new LimbFootSpec(i, footPrev[i], footNow[i], LimbLeg.RADIUS, cxR, czR, ggR, 0L, groundRef[i], footAlong[i]);
      continue;
     }
-    boolean walking = pat != LimbGait.STAND && !lieDown[i], standing = !walking;   // R3g: lying down stands
+    boolean walking = pat != LimbGait.STAND && !lieDown[i] && !hold[i], standing = !walking;   // R3g: lying down stands; R3i: holding too
     LimbGaitParams g = walking ? plan.params(i) : stand[i].copy();
+    double holdNow = hold[i] ? LimbPose.holdShare(tk - holdTick) : 1.0;
+    if (hold[i]) { g.holdAlong = holdA[i] * holdNow; g.holdSide = holdS[i] * holdNow; }
     if (!walking) g.pattern = LimbGait.STAND;
     double hNom = g.height, baseLift = g.lift;
     double since = tk - walkFrom, stopT = tk >= stopAt ? tk - stopAt : -1;
@@ -469,7 +504,7 @@ public class WalkSim {
     double[] t = LimbGait.targets(g, since, stopT, leg[i], HINGES.length);
     if (standing && !jumping[i]) LimbPose.foldFirst(leg[i], servo[i].values(), t);   // R3e: as the base block entity
     for (int r = 0; r < servo[i].size(); r++) {
-     servo[i].setSpeed(r, standing ? LimbPose.standServo(jumping[i] || lieDown[i], poseMoving, LimbPose.gap(servo[i].values(), t)) : LimbGait.walkSpeed(g, leg[i]));
+     servo[i].setSpeed(r, standing ? LimbPose.standServo(jumping[i] || lieDown[i] || hold[i] && holdNow < 1.0, poseMoving, LimbPose.gap(servo[i].values(), t)) : LimbGait.walkSpeed(g, leg[i]));
      servo[i].setTarget(r, t[r]);
     }
     footPrev[i] = footNow[i];
@@ -556,6 +591,7 @@ public class WalkSim {
    }
    if (tk == walkFrom) { startZ = pos[2]; startX = pos[0]; }
    if (tk == loseTick) bellyAtLoss = bellyHits;
+   tiltWas = tilt;
    if (tk > repairTick) {   // R3g-fix
     repTilt = Math.max(repTilt, tilt); repHMax = Math.max(repHMax, pos[1] - ground(pos[0], pos[2]));
     if (tk >= ticks - 20) for (int i = 0; i < n; i++) repLoad[i] += footLoad[i];   // the last second
@@ -566,7 +602,7 @@ public class WalkSim {
     }
    }
    if (tk > loseTick) { lossTilt = Math.max(lossTilt, tilt); lossH = Math.min(lossH, pos[1] - ground(pos[0], pos[2])); }
-   if (tk >= loseTick && (tk - loseTick) % 10 == 0 && System.getenv("LOSS_TRACE") != null) {   // R3g: every half second after the loss
+   if (tk >= loseTick && (tk - loseTick) % (System.getenv("LOSS_FINE") != null ? 2 : 10) == 0 && System.getenv("LOSS_TRACE") != null) {   // R3g: every half second after the loss
     StringBuilder lt = new StringBuilder(String.format(java.util.Locale.ROOT, "LT %.1f tilt %.1f h %.2f |", (tk - loseTick) / 20.0, tilt, pos[1] - ground(pos[0], pos[2])));
     for (int i = 0; i < n; i++) lt.append(String.format(java.util.Locale.ROOT, " %s%.0f/%.0f/%.0f %.0fk", lost[i] ? "x" : off[i] ? "o" : "", servo[i].value(0), servo[i].value(2), servo[i].size() > 4 ? servo[i].value(4) : 0.0, footLoad[i] / 1000));
     System.out.println(lt);
@@ -597,9 +633,9 @@ public class WalkSim {
   System.out.print(trace);
   if (loseTick < Integer.MAX_VALUE) {   // R3g: after the loss - the most it leant, its lowest, how it ends, the legs left's margin
    double[] upE = CraneRigMath.rotate(q, 0, 1, 0);
-   System.out.println(String.format(java.util.Locale.ROOT, "L %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f", lossTilt, lossH,
+   System.out.println(String.format(java.util.Locale.ROOT, "L %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %d", lossTilt, lossH,
      Math.toDegrees(Math.acos(Math.max(-1, Math.min(1, upE[1])))), pos[1] - ground(pos[0], pos[2]), lossMargin, Double.isNaN(touchVy) ? 0.0 : touchVy,
-     Double.isNaN(hOff) ? 0.0 : hOff, hFold));
+     Double.isNaN(hOff) ? 0.0 : hOff, hFold, holdLen, holdBroke ? 1 : 0));
   }
   if (repairTick < Integer.MAX_VALUE) {   // R3g-fix: after the repair - the most it leant, its highest, the least foot's share at the end
    System.out.println(String.format(java.util.Locale.ROOT, "X %.4f %.4f %.4f", repTilt, repHMax, repLoadMin));
@@ -1198,6 +1234,42 @@ public class WalkUnit {
    u(LimbPose.lieHeight(5.0, 2.0, 20.0, 0.0) == 5.0 && LimbPose.lieHeight(5.0, 2.0, 20.0, 20.0) == 2.0 && LimbPose.lieHeight(5.0, 2.0, 20.0, 40.0) == 2.0
      && gdown && gfirst > 1.8 * 3.0 / 20.0 && glast < 0.2 * 3.0 / 20.0 && Math.abs(LimbPose.lieTicks(5.0, 2.0) - 3.0 / LimbPose.LIE_RATE * 20.0) < 1e-9
      && LimbPose.lieTicks(2.0, 5.0) == 1.0, "lie_height", gfirst + " / " + glast + " ticks " + LimbPose.lieTicks(5.0, 2.0));
+   // R3i (user 11-18 「尽量站着 如果不能保持平衡就趴下」): down to three, the shortest move of the body over the feet left that
+   // puts the mass STAND_MIN inside them - back from the lost front corner, every foot within its reach; four legs: none;
+   // moving faster than HOLD_SPEED_MAX: none; a front leg lost going forward slowly: its mass taken where it will stop (further
+   // to go); a long body (16): none within reach
+   double[] gsh3 = LimbWalkPlan.standShift(gf3, gh3, gl3, new double[] {gcx, gcz}, null), gsh4 = LimbWalkPlan.standShift(gf, gh, gl, null, null);
+   double[] gfast = LimbWalkPlan.standShift(gf3, gh3, gl3, new double[] {gcx, gcz}, new double[] {0.0, -1.0});
+   double[] gslow = LimbWalkPlan.standShift(gf3, gh3, gl3, new double[] {gcx, gcz}, new double[] {0.0, -0.3});
+   double gafter = gsh3 == null ? -1 : LimbWalkPlan.standMargin(gf3, gh3, gl3, new double[] {gcx + gsh3[0], gcz + gsh3[1]});
+   boolean greach = gsh3 != null;
+   for (int i = 0; greach && i < 3; i++) greach = Math.abs(LimbWalkPlan.holdOffset(gf3[i], gsh3)[0]) <= LimbWalkPlan.HOLD_REACH * gl3[i].size() + 1e-9;
+   double[][] glb = {{-1, 1, 1}, {5, 1, 1}, {-1, 1, 14}, {5, 1, 14}};
+   double[][] glh = new double[3][];
+   double glx = 0, glz = 0;
+   for (int i = 1; i < 4; i++) glh[i - 1] = new double[] {glb[i][0] + gl[i].hip[0], glb[i][1] + gl[i].hip[1], glb[i][2] + gl[i].hip[2]};
+   for (int i = 0; i < 4; i++) { glx += (glb[i][0] + gl[i].hip[0]) / 4; glz += (glb[i][2] + gl[i].hip[2]) / 4; }
+   double[] glong = LimbWalkPlan.standShift(gf3, glh, gl3, new double[] {glx, glz}, null);
+   u(gsh3 != null && gsh3[1] > 0.3 && Math.abs(gsh3[0]) < 1e-9 && gafter >= LimbWalkPlan.STAND_MIN && greach && gsh4 != null && gsh4[0] == 0.0
+     && gsh4[1] == 0.0 && gfast == null && (gslow == null || Math.hypot(gslow[0], gslow[1]) > Math.hypot(gsh3[0], gsh3[1]) + 0.1) && glong == null,
+     "stand_shift", (gsh3 == null ? "-" : gsh3[0] + "/" + gsh3[1]) + " then " + gafter + " slow " + (gslow == null ? "none" : gslow[0] + "/" + gslow[1]));
+   // a foot held where the body moving over it leaves it: a north-facing foot, the body 1 east and 0.5 back (south): 0.5
+   // further along its facing, 1 to its left; through the real chain (LimbGait#targets, standing): its foot there - the hip's
+   // yaw turns it across (its sign the chain's)
+   double[] go = LimbWalkPlan.holdOffset(2, new double[] {1.0, 0.5});
+   LimbGaitParams gs = new LimbGaitParams();
+   gs.height = gl[0].standHeight(); gs.out = gl[0].standOut(gs.height); gs.holdAlong = 0.3; gs.holdSide = 0.2;
+   double[] gq = LimbGait.targets(gs, 0, -1, gl[0], 3);
+   double[][] gpose = LimbKinematics.solve(2, g3, gq);
+   double[] gfoot = LimbKinematics.carry(gpose, g3, 2, 2, gl[0].foot[0], gl[0].foot[1], gl[0].foot[2]);
+   double gal = -(gfoot[2] - gl[0].hip[2]), gsd = gfoot[0] - gl[0].hip[0];   // facing north: along = -z, its right = +x
+   u(Math.abs(go[0] - 0.5) < 1e-9 && Math.abs(go[1] + 1.0) < 1e-9 && gq[1] > 0.0 && Math.abs(gal - (gs.out + 0.3)) < 0.02 && Math.abs(gsd - 0.2) < 0.02,
+     "hold_offset", go[0] + "/" + go[1] + " foot " + gal + "/" + gsd + " yaw " + gq[1]);
+   // the move: fast at first, at rest at the end (eased in it came too late - the far leg's foot off in 0.2 s)
+   boolean gup = true;
+   for (int k = 0; k < (int) LimbPose.HOLD_TICKS; k++) gup &= LimbPose.holdShare(k + 1) > LimbPose.holdShare(k);
+   u(LimbPose.holdShare(0) == 0.0 && LimbPose.holdShare(LimbPose.HOLD_TICKS) == 1.0 && LimbPose.holdShare(100) == 1.0 && gup
+     && LimbPose.holdShare(LimbPose.HOLD_TICKS / 4) > 0.4, "hold_share", "quarter " + LimbPose.holdShare(LimbPose.HOLD_TICKS / 4));
   }
  }
 }
@@ -1226,7 +1298,7 @@ def run(javac, java, args):
         res.update(zip(["spinMax", "spinCycle"], [float(x) for x in z[-1].split()[1:]]))
     lo = [l for l in out.stdout.splitlines() if l.startswith("L ")]
     if lo:
-        res.update(zip(["lossTilt", "lossH", "tiltEnd", "hEnd", "lossMargin", "touchVy", "hOff", "hFold"], [float(x) for x in lo[-1].split()[1:]]))
+        res.update(zip(["lossTilt", "lossH", "tiltEnd", "hEnd", "lossMargin", "touchVy", "hOff", "hFold", "hold", "holdBroke"], [float(x) for x in lo[-1].split()[1:]]))
     xr = [l for l in out.stdout.splitlines() if l.startswith("X ")]
     if xr:
         res.update(zip(["repTilt", "repHMax", "repLoadMin"], [float(x) for x in xr[-1].split()[1:]]))
@@ -1342,9 +1414,10 @@ MUTANTS = [
      ["units", "archspinstep"]),
     # R3g (LIMB-4 11-17: a quadruped down to three legs rolled onto its back)
     ("lying down keeps the legs' height (they push the tipping body over)", "limb/LimbLegControl.java",
-     "\t\tjump(g, h, false, reach, Double.NaN, 0.0, leg);\n\t}\n\n\t/** Puts the kept control", "\t\tapply(g);\n\t}\n\n\t/** Puts the kept control", ["loststand"]),
+     "\t\tjump(g, h, false, reach, Double.NaN, 0.0, leg);\n\t}\n\n\t/** Puts the kept control", "\t\tapply(g);\n\t}\n\n\t/** Puts the kept control",
+     ["lostlong", "losttrot"]),   # (R3i: loststand stands on three now)
     ("lying down as slow as a stand (the body tips far toward the lost corner while high)", "limb/LimbPose.java", "LIE_RATE = 3.0;", "LIE_RATE = 1.0;",
-     ["loststand", "lostarch"]),
+     ["lostlong", "losttrot", "lostarchtrot"]),   # (R3i: loststand / lostarch stand on three now)
     ("lying down at an even rate (the body still falling when the feet come off)", "limb/LimbPose.java",
      "return from + (to - from) * (1.0 - (1.0 - s) * (1.0 - s));", "return from + (to - from) * s;", ["units"]),
     ("the stand's margin about the hips' centroid (not the ship's centre of mass)", "limb/LimbWalkPlan.java",
@@ -1364,6 +1437,19 @@ MUTANTS = [
      "if (q[k] < lo[k] - 0.5 || q[k] > hi[k] + 0.5) {", "if (false) {", ["units"]),
     ("the arched stand's shank level (the ankle at its 130 limit as it stands)", "limb/LimbLeg.java",
      "ARCH_SHANK = Math.toRadians(10.0);", "ARCH_SHANK = Math.toRadians(0.0);", ["units"]),
+    # R3i (user 11-18 「尽量站着 如果不能保持平衡就趴下」)
+    ("no move over the feet left (a quadruped down to three lies down, as R3g)", "limb/LimbWalkPlan.java",
+     "\t\treturn best;\n\t}\n\n\t/** R3i: every foot can be held", "\t\treturn null;\n\t}\n\n\t/** R3i: every foot can be held", ["units", "loststand"]),
+    ("the move over the feet left eased in (too late: the far foot off, the body tips toward the lost corner)", "limb/LimbPose.java",
+     "\t\treturn 1.0 - (1.0 - s) * (1.0 - s);", "\t\treturn s * s * (3.0 - 2.0 * s);", ["units", "loststand"]),
+    ("a standing foot never held off its stand point (the move never happens)", "limb/LimbGait.java",
+     "\t\t\tf[0] += g.holdAlong;", "\t\t\tf[0] += 0.0;", ["units", "loststand"]),
+    ("a moving body's mass taken where it is (no capture point)", "limb/LimbWalkPlan.java", "double on = Math.sqrt(h / 9.81);",
+     "double on = 0.0;", ["units", "lostslowfront"]),
+    ("a body moving fast tries to stand on three (no speed cap)", "limb/LimbWalkPlan.java", "if (Math.hypot(vel[0], vel[1]) > HOLD_SPEED_MAX) {",
+     "if (false) {", ["units", "lostrun"]),
+    ("a stand on three that leans on never lies down (no fall-back)", "limb/LimbWalkPlan.java", "HOLD_TILT_MAX = 8.0;", "HOLD_TILT_MAX = 1000.0;",
+     ["lostholdbreak"]),
 ]
 SPEED = {"pitchwalk": 2.0, "pitchslow": 0.1, "pitchrun": 5.0, "rockwalk": 1.0, "trot": 0.8, "crawl": 0.5, "slowcrawl": 0.3, "slow": 0.3, "heavy": 0.8, "risewalk": 0.8, "fast": 2.0, "run": 5.0, "run3": 5.0,
          "overspeed": 30.0, "sprint": 23.0, "sprintstop": 23.0, "steep": 1.0, "turn3": 1.5, "turnrough": 1.0, "turnstop": 1.5, "walk3": 1.0, "slowwalk3": 0.1, "slowcrawl3": 0.1, "slowturn": 0.2, "tightturn": 0.5, "hill": 1.0, "hillslow": 0.8, "hillfast": 1.6, "logs": 1.0, "rough": 1.0,
@@ -1655,6 +1741,11 @@ SPINS = {"spinquad": ("full", 16.0), "spinfast": ("full", 14.5), "spinleft": ("f
 LOSSES = {"loststand": ("lie", 12.0), "losttrot": ("lie", 25.0), "lostcrawl": ("lie", 25.0), "lostrun": ("lie", 25.0),
           "lostheavy": ("lie", 25.0), "lostarch": ("lie", 12.0), "lostarchtrot": ("lie", 25.0), "lostarchcrawl": ("lie", 25.0),
           "losttwo": ("fall", 25.0), "losthex": ("stand", 8.0), "losthexcorner": ("stand", 8.0), "lostoct": ("stand", 8.0)}
+# R3i (user 11-18 「尽量站着 如果不能保持平衡就趴下」): standing still or slow, a quadruped down to three moves its body over the
+# feet left and stands (loststand / lostarch: lying down was R3g's); moving faster, a move past the legs' reach, a long body:
+# lying down at once; a try at standing that leans past HOLD_TILT_MAX lies down from there
+LOSSES.update({"loststand": ("hold", 8.0), "lostarch": ("hold", 8.0), "lostslow": ("hold", 8.0), "losttwostand": ("hold", 8.0),
+               "lostheavystand": ("hold", 8.0), "lostslowfront": ("lie", 25.0), "lostlong": ("lie", 12.0), "lostholdbreak": ("broke", 25.0)})
 
 
 # R3g-fix (LIMB-4 11-18, scene X: repaired after lying down on three legs, the quadruped stood up 56° over, one foot bearing):
@@ -1684,9 +1775,16 @@ def loss_ok(s, name):
         return s["lossMargin"] < 0.5 and s["lossTilt"] < limit and s["tiltEnd"] < 2.0 and s["hEnd"] < 1.5
     if kind == "lie":
         # (lowered before the feet come off: the hips as low as the legs fold - a two-link leg's knee stops them 4.3 up, a
-        # three-link's at 2.1; left standing they are near 5)
+        # three-link's at 2.1; left standing they are near 5; R3i: lying down at once - no try at standing on them)
         return (s["lossMargin"] < 0.5 and s["lossTilt"] < limit and s["tiltEnd"] < 2.0 and s["hEnd"] < 1.5
-                and 0.0 < s["hOff"] < s["hFold"] + 0.3)
+                and 0.0 < s["hOff"] < s["hFold"] + 0.3 and s.get("hold", 0.0) == 0.0 and s.get("holdBroke", 0.0) == 0.0)
+    if kind == "hold":
+        # R3i: the body moved over the feet left and stands on them - never leaning past the limit, level and up at the end
+        return (s["lossMargin"] < 0.5 and s.get("hold", 0.0) > 0.0 and s.get("holdBroke", 1.0) == 0.0 and s["lossTilt"] < limit
+                and s["tiltEnd"] < 2.0 and s["hEnd"] > 4.0 and s["belly"] == 0)
+    if kind == "broke":
+        # R3i: it tried to stand on them, leant past HOLD_TILT_MAX and lay down from there - level, never over
+        return s.get("holdBroke", 0.0) == 1.0 and s["lossTilt"] < limit and s["tiltEnd"] < 2.0 and s["hEnd"] < 1.5
     return s["lossMargin"] >= 0.5 and s["lossTilt"] < limit and s["tiltEnd"] < 2.0 and s["hEnd"] > 4.0 and s["belly"] == 0
 
 
@@ -1918,6 +2016,15 @@ def main():
             "losthex": ["standwalk", "2", "1.0", "60000", "16", "legs3", "layout=hex", "lose=2@8"],
             "losthexcorner": ["stand", "2", "0", "60000", "12", "legs3", "layout=hex", "lose=0@4"],
             "lostoct": ["standwalk", "2", "1.0", "80000", "16", "legs3", "layout=oct", "lose=3@8"],
+            # R3i: standing on the feet left - a slow trot losing a hind leg, two-link legs, 200 t standing; lying at once - a
+            # slow trot losing a front leg (where it goes carries its mass past the legs' reach), a 16-long body; a try that
+            # leans too far (a trot at 1 m/s losing a front leg, trying whatever the speed)
+            "lostslow": ["standwalk", "2", "0.5", "40000", "16", "legs3", "lose=3@8"],
+            "losttwostand": ["stand", "2", "0", "40000", "12", "lose=0@4"],
+            "lostheavystand": ["stand", "2", "0", "200000", "12", "legs3", "lose=0@4"],
+            "lostslowfront": ["standwalk", "2", "0.5", "40000", "16", "legs3", "lose=0@8"],
+            "lostlong": ["stand", "2", "0", "40000", "12", "legs3", "layout=long", "lose=0@4"],
+            "lostholdbreak": ["standwalk", "2", "1.0", "40000", "16", "legs3", "lose=0@8", "holdfast"],
             # R3g-fix: lost, lying down, repaired (its stub as the rest), standing up - quadrupeds of each leg kind, trotting
             # when lost, a hexapod that stood on
             "lostrepair": ["stand", "2", "0", "40000", "20", "legs3", "lose=0@4", "repair=9"],

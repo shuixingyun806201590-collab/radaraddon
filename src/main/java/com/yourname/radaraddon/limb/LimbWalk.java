@@ -343,6 +343,20 @@ public final class LimbWalk {
 			if (on == 0) {
 				return String.format(Locale.ROOT, "[limb] %d legs left, too few to stand (the mass %s): lying", n, massSays(margin));
 			}
+			// R3i (user 11-18 「尽量站着 如果不能保持平衡就趴下」): first the body moves over the feet left and they stand - unless
+			// no move within their reach balances it, it moves too fast, or it already leans past keeping its balance (a stand
+			// on them that tips that far comes back here: LimbBaseBlockEntity#gaitTargets)
+			double[] shift = tilt(level, pos) < LimbWalkPlan.HOLD_TILT_MAX ? standShift(level, legs) : null;
+			if (shift != null) {
+				beginStand(level, pos, legs);
+				long at = level.getGameTime();
+				for (LimbBaseBlockEntity b : legs) {
+					double[] o = LimbWalkPlan.holdOffset(b.facing().get2DDataValue(), shift);
+					b.holdOver(at, o[0], o[1]);
+				}
+				return String.format(Locale.ROOT, "[limb] %d legs left: the body moves %.1f blocks over them and stands (the mass %s)", n,
+						Math.hypot(shift[0], shift[1]), massSays(margin));
+			}
 			beginStand(level, pos, legs);
 			long now = level.getGameTime();
 			for (int i = 0; i < n; i++) {
@@ -398,6 +412,43 @@ public final class LimbWalk {
 		Vec3 com = n == 0 || !(legs.get(0).getLevel() instanceof ServerLevel sl) ? null
 				: VsPhysics.centerOfMassInShip(VsPhysics.shipAt(sl, legs.get(0).getBlockPos()));
 		return LimbWalkPlan.standMargin(facing, hips, geometry, com == null ? null : new double[] {com.x, com.z});
+	}
+
+	/**
+	 * R3i: the move of the body over the feet of {@code legs} (ship blocks {x, z}) that balances it on them
+	 * (LimbWalkPlan#standShift: its mass, its velocity in its own frame); null: none does.
+	 */
+	static double[] standShift(ServerLevel level, List<LimbBaseBlockEntity> legs) {
+		int n = legs.size();
+		if (n == 0) {
+			return null;
+		}
+		int[] facing = new int[n];
+		double[][] hips = new double[n][];
+		LimbLeg[] geometry = new LimbLeg[n];
+		for (int i = 0; i < n; i++) {
+			LimbBaseBlockEntity b = legs.get(i);
+			LimbLeg leg = b.leg();
+			BlockPos p = b.getBlockPos();
+			facing[i] = b.facing().get2DDataValue();
+			hips[i] = new double[] {p.getX() + leg.hip[0], p.getY() + leg.hip[1], p.getZ() + leg.hip[2]};
+			geometry[i] = leg;
+		}
+		Object ship = VsPhysics.shipAt(level, legs.get(0).getBlockPos());
+		Vec3 com = VsPhysics.centerOfMassInShip(ship), vw = VsPhysics.linearVelocity(ship);
+		Vec3 v = ship == null || vw == null ? null : VsPhysics.directionToLocal(ship, vw, false);
+		return LimbWalkPlan.standShift(facing, hips, geometry, com == null ? null : new double[] {com.x, com.z},
+				v == null ? null : new double[] {v.x, v.z});
+	}
+
+	/** R3i: how far (degrees) the ship of the base at {@code pos} leans off upright (0: not on a ship). */
+	public static double tilt(ServerLevel level, BlockPos pos) {
+		Object ship = VsPhysics.shipAt(level, pos);
+		if (ship == null) {
+			return 0.0;
+		}
+		org.joml.Vector3d up = VsPhysics.rotation(ship).transform(new org.joml.Vector3d(0.0, 1.0, 0.0));
+		return Math.toDegrees(Math.acos(Math.max(-1.0, Math.min(1.0, up.y))));
 	}
 
 	/** Every leg's joints back to 0; the feet come off when there (the body goes down on its belly). */

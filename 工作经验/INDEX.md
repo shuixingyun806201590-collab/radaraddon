@@ -50,5 +50,5 @@
 - `拱腿 大角度关节 蜘蛛腿 逆解连续 膝反弯 高度带 转弯绕脚 脚站在髋外 坡上余量 跳跃推程`→[拱腿步行](lessons/walker-arch-leg.md)；离线已验
 - `宽角关节 单向130 放置定弯向 扳手翻转 装反检测 踝余量 膝髋补位 落脚跳变 单例混沌`→[宽角单向](lessons/walker-wide-joint-one-way.md)；离线已验
 - `原地转向 绕质心圆弧 偏航跟脚 摆动腿坐标插值 脚外伸 转速上限 跨弧落脚点 停转坡道 站立慢偏`→[原地转向](lessons/walker-spin-in-place.md)；离线已验
-- `断腿 翻车 剩腿撑不住 按高度放平 缓出 趴平后脚离地 残段跟着回0 修好后起身 两段腿折不低 stand 拒绝`→[步行机断腿](lessons/walker-leg-loss.md)；离线已验，实机趴平已过
+- `断腿 翻车 尽量站着 挪车身 捕获点 剩腿撑不住 按高度放平 缓出 趴平后脚离地 残段跟着回0 修好后起身 两段腿折不低 stand 拒绝`→[步行机断腿](lessons/walker-leg-loss.md)；离线已验，实机趴平已过
 - Krunch：[计数](tech/TK-ACM-native-lifetime.md)/[快照](lessons/vs-krunch-voxel-remove.md)/[互卡](lessons/vs-collision-budget.md)；待验
