@@ -66,8 +66,16 @@ public final class SoldierGait {
      */
     public static float legTarget(float currentWorld, float pelvisYaw, boolean steps, boolean loops, float flat, int kind, double f, double s) {
         if (flat > 0) return pelvisYaw;
-        return steps && loops ? pelvisYaw + legOffset(kind, f, s) : currentWorld;
+        if (!steps || !loops) return currentWorld;
+        if (kind != FORWARD) return pelvisYaw + legOffset(kind, f, s);
+        // r8 (scripted run out and back: a start turning round slid 1.3 blocks): a forward clip runs along the movement either way
+        // (backwards: the phase runs back) - the legs take the one nearer their own yaw, so the target does not jump 110 degrees as
+        // the movement passes square to the pelvis (the pelvis-frame sign of f flipping)
+        double m = pelvisYaw + Math.toDegrees(Math.atan2(s, f));
+        double back = m + 180;
+        return (float) wrap(Math.abs(wrap(m - currentWorld)) <= Math.abs(wrap(back - currentWorld)) ? m : back);
     }
+
 
     /** SOLDIER-ANIM2: the legs' turn from the pelvis for a world yaw, within +-LEG_MAX. */
     public static float legOffsetOf(float legWorld, float pelvisYaw) {

@@ -459,13 +459,13 @@ def main():
                     # the extras (twist, lean, kick, legs) the frame before's
                     rp = dict(p['r'])
                     if int(r['lowerClip']) != int(p['r']['lowerClip']):
-                        rp.update(lowerClip=r['lowerClip'], lowerTick=r['lowerTick'], lowerW=r['lowerW'],
+                        rp.update(lowerClip=r['lowerClip'], lowerTick=r['lowerTick'], lowerW=r.get('lowerW', 1.0),
                                   fromClip=p['r']['lowerClip'] if r.get('fromClip', -1) >= 0 else -1, fromTick=p['r']['lowerTick'])
                         ptl, same = tl, True
                     if int(r['upperClip']) != int(p['r']['upperClip']):
                         rp.update(upperClip=r['upperClip'], upperTick=r['upperTick'])
                         ptu = tu
-                    ref, pref = reference(tl, tu, r, kind, rests), reference(ptl, ptu, rp, kind, rests, r['lowerW'] if same else None)
+                    ref, pref = reference(tl, tu, r, kind, rests), reference(ptl, ptu, rp, kind, rests, r.get('lowerW', 1.0) if same else None)
                     for i in range(len(rests)):
                         wd = sim.angle(sim.rot(rests[i], p['vals'][i][3:6]), sim.rot(rests[i], vals[i][3:6])) / dt
                         wr = sim.angle(sim.rot(rests[i], pref[i][3:6]), sim.rot(rests[i], ref[i][3:6])) / dt

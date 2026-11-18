@@ -2283,7 +2283,14 @@ public final class SoldierChecks {
                 && SoldierRigPlan.legKind(SoldierRigPlan.STRAFE_L) == SoldierGait.STRAFE && SoldierRigPlan.legKind(SoldierRigPlan.STRAFE_R) == SoldierGait.STRAFE
                 && SoldierRigPlan.legKind(SoldierRigPlan.STAND) == SoldierGait.FORWARD, "anim2: the legs' kind is the drawn lower clip's");
         double fwd53 = Math.cos(Math.toRadians(53)), left53 = -Math.sin(Math.toRadians(53));
-        float runLegs = SoldierGait.legTarget(0, -82, true, true, 0, SoldierRigPlan.legKind(SoldierRigPlan.RUN), fwd53, left53);
+        float runLegs = SoldierGait.legTarget(-82, -82, true, true, 0, SoldierRigPlan.legKind(SoldierRigPlan.RUN), fwd53, left53);
+        // r8: a forward clip - the legs take the movement's way or its back, whichever is nearer their own yaw (no jump as the
+        // movement passes square to the pelvis): movement 89 / 91 degrees right of the pelvis, legs at -50 -> back (-91 / -89)
+        float sq1 = SoldierGait.legTarget(-50, 0, true, true, 0, SoldierGait.FORWARD, Math.cos(Math.toRadians(89)), Math.sin(Math.toRadians(89)));
+        float sq2 = SoldierGait.legTarget(-50, 0, true, true, 0, SoldierGait.FORWARD, Math.cos(Math.toRadians(91)), Math.sin(Math.toRadians(91)));
+        float fwdNear = SoldierGait.legTarget(60, 0, true, true, 0, SoldierGait.FORWARD, Math.cos(Math.toRadians(91)), Math.sin(Math.toRadians(91)));
+        check(Math.abs(sq1 + 91) < 1e-3 && Math.abs(sq2 + 89) < 1e-3 && Math.abs(fwdNear - 91) < 1e-3,
+                "anim2: a forward clip's legs - the nearer of the movement's way and its back (" + sq1 + ", " + sq2 + ", " + fwdNear + ")");
         check(Math.abs(runLegs - (-82 - 53)) < 1e-3, "anim2: a run 53 degrees left of the pelvis turns the legs to it (" + runLegs + ")");
         check(SoldierRigPlan.startPhase(SoldierRigPlan.STAND, SoldierRigPlan.RUN, 0.6) == 0 && SoldierRigPlan.startPhase(SoldierRigPlan.NONE, SoldierRigPlan.WALK_LOW, 0.3) == 0
                 && Math.abs(SoldierRigPlan.startPhase(SoldierRigPlan.RUN, SoldierRigPlan.STRAFE_L, 0.6) - 0.225) < 1e-9 && SoldierRigPlan.startPhase(SoldierRigPlan.RUN, SoldierRigPlan.STAND, 0.6) == 0.6
