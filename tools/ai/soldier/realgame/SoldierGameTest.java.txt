@@ -392,7 +392,8 @@ public final class SoldierGameTest {
             if (g == 195) { s.setSoldierPose(SoldierPose.HOLD); log("A up"); }
             if (g == 220) { log("DONE"); done = true; }
         }
-        if (k0 >= 50) {
+        // the look at the target, but not while it runs or walks (navigation turns the body to the path: forcing the look stalled it)
+        if (k0 >= 50 && (round >= ROUNDS || k >= 50 && k < 190)) {
             // the look: at the target (END of the tick: after the soldier's own move control)
             float yaw = (float) (Mth.atan2(TZ - s.getZ(), TX - s.getX()) * Mth.RAD_TO_DEG) - 90f;
             s.setYRot(yaw);
