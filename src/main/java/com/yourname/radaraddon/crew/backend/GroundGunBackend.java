@@ -206,11 +206,7 @@ public final class GroundGunBackend implements CrewGunBackend {
      * only: {@code DimensionDataStorage.get} never creates the data; no contact-id lookups, those could collide with a ship id).
      */
     static boolean campaignUnit(ServerLevel level, long id) {
-        if (id <= 0) return false;
-        if (com.yourname.radaraddon.campaign.CampaignGroundTanks.byShip(id) != null) return true;
-        ServerLevel ow = level.getServer().overworld();
-        com.yourname.radaraddon.campaign.CampaignSavedData d = ow.getDataStorage().get(com.yourname.radaraddon.campaign.CampaignSavedData::load, "radaraddon_campaign");
-        return d != null && d.byShip(id) != null;
+        return CrewCampaignUnits.campaignUnit(level, id);           // CREW-P3T: shared with the turret back end, unchanged
     }
 
     @Nullable

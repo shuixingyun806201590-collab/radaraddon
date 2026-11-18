@@ -1,0 +1,24 @@
+13:04:43 [CREW] gun back end: TurretGunBackend (priority 1, 1 registered)
+13:04:56 [CREW] gun ship 3: gun chosen from the seat at -28669940, -59, 12290050
+13:04:56 [CREW] gun ship 3: turret none (of 0 with a gun; seat -28669940, -59, 12290050)
+13:04:56 [CREW] gun ship 3: optics no scope (gun entity -1, pitch NaN..NaN)
+13:04:56 [CREW] gun ship 3: state 1 (gun false, owner 0, gunner 0, sight -)
+13:04:57 [CREW] gun sight optics (ship 3): no scope (P3 sight)
+13:04:58 [CREW] gun ship 3: turret -28669952, -59, 12290052 (of 1 with a gun; seat -28669940, -59, 12290050)
+13:04:58 [CREW] gun ship 3: turret owner 0 (lease 0)
+13:04:58 [CREW] gun ship 3: optics T0 scope su_tsh x4.0-8.0 zero 200 side -1 (gun entity 23, pitch -10..60)
+13:04:58 [CREW] gun ship 3: state 5 (gun true, owner 0, gunner 1, sight -)
+13:04:58 [CREW] gun ship 3: crew holds the turret at -28669952, -59, 12290052 (let go -) t=1070
+13:04:58 [CREW] gun ship 3: crew takes the turret at t=1070 (lease only this tick)
+13:04:58 [CREW] gun ship 3: crew takes the gun (owner 0)
+13:04:58 [CREW] gun ship 3: turret gun spawn offset 1.0, elevation -10..60
+13:04:58 [CREW] gun ship 3: crew gun on the turret at -28669952, -59, 12290052, trunnion -28669952, -57, 12290052 (big cannon: P3 fire control)
+13:04:58 [CREW] gun sight optics (ship 3): T0 scope reticle su_tsh, x4.0 (x1.0..x8.0), zero 200, side -1, gun entity 23
+13:05:00 [P3T] reload: ship 3 loaded true, ring A BlockPos{x=-28669952, y=-59, z=12290052}, saved store ap 1 he 0 carts 0
+13:05:00 [CREW] gun ship 3: released (no player in a crew seat, mount stopped)
+13:05:00 [CREW] gun ship 3: crew lets the gun go
+13:05:04 [P3T] CHECK PASS AM3 after save + restart the active turret A's store still holds ap 1 he 0 carts 0: ap 1 he 0 carts 0
+13:05:04 [turret] stowed at -28669952, -59, 12290052: 2 blocks put back, 1 glue boxes
+13:05:09 [P3T] CHECK PASS AM3 stowed after the restart: the chest block holds ap 1 he 0 carts 0 (saved ap 1 he 0 carts 0) - nothing duplicated, nothing lost
+13:05:09 [P3T] RESULT mode reload: PASS 2 checks, 0 failed
+13:05:09 [P3T] END

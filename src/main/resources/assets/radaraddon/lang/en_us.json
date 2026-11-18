@@ -2991,6 +2991,8 @@
   "message.radaraddon.limb_drive.jump": "Walker: jump",
   "message.radaraddon.limb_drive.lie": "Walker: lying down (W / A / D stand it up)",
   "message.radaraddon.limb_drive.refused": "Walker: %s",
+  "crew.radaraddon.gun_why.10": "The crew cannot load this breech (only a closed quick-firing breech)",
+  "crew.radaraddon.gun_why.11": "Magazine empty (the autocannon does not change magazines by itself)",
   "crew.radaraddon.scope_zero_set": "Scope zero %s m",
   "crew.radaraddon.scope_zero_item": "Scope item zero preset %s m (takes effect on the mount)",
   "crew.radaraddon.scope_zero_refused": "Zero not changed: %s",

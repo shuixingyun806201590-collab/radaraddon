@@ -272,19 +272,6 @@ public final class CrewGun {
         CrewGunCand any = cands.get(0);
         s.level = any.level();
         s.ship = any.ship();
-        CrewGunBackend b = pickBackend(s, any.level(), any.ship());          // read-only (present)
-        if (b != s.backend) {
-            if (s.backend != CrewGunBackend.NONE) {
-                release(shipId, s, now, "gun back end changed", -1);
-                letGo(s, now);
-                // CREW-P3S exit 4 (mount broken / disassembled): the sight state and the old back end's optics go
-                int n = BOOK.backendChanged(shipId);
-                s.backend.forget(shipId);
-                CrewSeats.log("gun ship %d: gun back end changed - sight state of %d player(s) and the optics dropped", shipId, n);
-            }
-            s.backend = b;
-            s.optics = CrewGunOptics.NONE;
-        }
         // who has an open, fresh sight on this ship
         List<CrewGunCand> viewers = new ArrayList<>();
         for (CrewGunCand c : cands) {
@@ -300,6 +287,20 @@ public final class CrewGun {
                 since[i] = viewers.get(i).since();
             }
             ctl = viewers.get(CrewGunRules.pick(ranks, since));
+        }
+        gunSeat(s, cands, ctl);                                              // CREW-P3T: the seat the gun is chosen from
+        CrewGunBackend b = pickBackend(s, any.level(), any.ship());          // read-only (present)
+        if (b != s.backend) {
+            if (s.backend != CrewGunBackend.NONE) {
+                release(shipId, s, now, "gun back end changed", -1);
+                letGo(s, now);
+                // CREW-P3S exit 4 (mount broken / disassembled): the sight state and the old back end's optics go
+                int n = BOOK.backendChanged(shipId);
+                s.backend.forget(shipId);
+                CrewSeats.log("gun ship %d: gun back end changed - sight state of %d player(s) and the optics dropped", shipId, n);
+            }
+            s.backend = b;
+            s.optics = CrewGunOptics.NONE;
         }
         boolean present = b != CrewGunBackend.NONE;                                 // b.present was true (read-only, 8.1 B1)
         int owner = present ? b.owner(any.level(), any.ship()) : CrewGunRules.OWNER_FREE;
@@ -326,7 +327,8 @@ public final class CrewGun {
             CrewSeats.log("gun ship %d: state %d (gun %s, owner %d, gunner %d, sight %s)", shipId, state, present, owner, gunner,
                     ctl == null ? "-" : ctl.player().getGameProfile().getName());
         }
-        int[] rounds = present ? CrewAmmoStore.counts(any.level(), any.ship(), now, false) : new int[3];
+        int[] own = present ? b.rounds(any.level(), any.ship(), now) : null;   // CREW-P3T: a turret's own stores counted in
+        int[] rounds = !present ? new int[3] : own != null ? own : CrewAmmoStore.counts(any.level(), any.ship(), now, false);
         int reason = CrewGunRules.R_NONE;
         if (s.active && state != CrewGunRules.GUN) release(shipId, s, now, "state " + state, state);
         if (!CrewGunRules.holdsMount(state) && s.held) release(shipId, s, now, "state " + state, state);
@@ -580,6 +582,41 @@ public final class CrewGun {
             }
         }
         return kind;
+    }
+
+    /**
+     * CREW-P3T (card 3.2, user 11-18 Q-T2): the crew seat a ship's gun is chosen from - the sight's controller's; with no sight
+     * open, the last controller's while he still sits; else the first occupied crew seat in shipyard order. Same every tick
+     * while nobody changes seat (no flapping between two turrets).
+     */
+    private static void gunSeat(CrewGunSession s, List<CrewGunCand> cands, @Nullable CrewGunCand ctl) {
+        int[][] seats = new int[cands.size()][];
+        int ctlAt = -1, lastAt = -1;
+        for (int i = 0; i < seats.length; i++) {
+            CrewGunCand c = cands.get(i);
+            seats[i] = new int[]{c.seat().getX(), c.seat().getY(), c.seat().getZ()};
+            if (c == ctl) ctlAt = i;
+            if (s.seatPlayer != null && s.seatPlayer.equals(c.player().getUUID())) lastAt = i;
+        }
+        int i = CrewGunRules.gunSeat(ctlAt, lastAt, seats);
+        if (i < 0) {
+            s.seat = null;
+            return;
+        }
+        if (ctl != null) s.seatPlayer = ctl.player().getUUID();
+        BlockPos seat = cands.get(i).seat().immutable();
+        if (!seat.equals(s.seat)) CrewSeats.log("gun ship %d: gun chosen from the seat at %s", VsPhysics.shipId(cands.get(i).ship()), seat.toShortString());
+        s.seat = seat;
+    }
+
+    /**
+     * CREW-P3T: the crew seat (shipyard) this ship's gun is chosen from this tick ({@link #gunSeat}); null: no crew aboard. Read
+     * by a back end with several guns on one ship (the turret nearest to it, user 11-18 Q-T2). Server thread.
+     */
+    @Nullable
+    public static BlockPos gunnerSeat(long shipId) {
+        CrewGunSession s = SESSIONS.get(shipId);
+        return s == null ? null : s.seat;
     }
 
     /** The ship was deleted / pooled: its session goes (nothing left to release), the back end forgets it. */

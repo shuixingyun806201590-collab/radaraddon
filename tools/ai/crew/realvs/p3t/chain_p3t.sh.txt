@@ -1,0 +1,17 @@
+#!/bin/bash
+# CREW-P3T: the container batch - turret (+ save), reload, auto, old code, P3 and P3S regressions on the P3T jar
+W=/tmp/claude-0/-home-user-radaraddon/98683cb5-a104-5fe3-bc48-a40250506a74/scratchpad/realgame
+cd $W
+TIMEOUT=420 bash run_p3t.sh turret p3t-final
+TIMEOUT=240 bash run_p3t.sh reload p3t-final-reload keep
+SAVE=p3tauto TIMEOUT=300 bash run_p3t.sh auto p3t-auto
+SAVE=p3told TIMEOUT=240 bash run_p3t.sh old p3t-old "" testmods/p3told.jar
+while pgrep -f "realgame/launch.sh" > /dev/null; do sleep 15; done
+printf 'lang:zh_cn\ntutorialStep:none\njoinedFirstServer:true\n' > game/options.txt
+JVM_EXTRA="-Dcrew.p3=gun" TIMEOUT=480 bash run.sh testmods/p3t.jar dl/cbc/createbigcannons-5.8.2-mc.1.20.1-forge.jar > build/p3t-reg-p3.out 2>&1
+cp game/logs/latest.log build/p3t-reg-p3.log
+echo "p3t-reg-p3: $(grep -a 'RESULT mode' build/p3t-reg-p3.log | tail -1)"
+while pgrep -f "realgame/launch.sh" > /dev/null; do sleep 15; done
+JVM_EXTRA="-Dcrew.p3s=gun" TIMEOUT=480 bash run_xkey.sh testmods/p3t.jar dl/cbc/createbigcannons-5.8.2-mc.1.20.1-forge.jar > build/p3t-reg-p3s.out 2>&1
+cp game/logs/latest.log build/p3t-reg-p3s.log
+echo "p3t-reg-p3s: $(grep -a 'RESULT mode' build/p3t-reg-p3s.log | tail -1)"
