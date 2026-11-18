@@ -1,11 +1,7 @@
 package com.yourname.radaraddon.bread.deco;
 
-import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.BlockItem;
-import net.minecraft.world.item.CreativeModeTab;
-import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -18,7 +14,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-/** 面包军火库装饰方块。创造标签单独一页，不进主背包。 */
+/** 面包军火库装饰方块。CTAB-1 起并入主创造页（建筑装饰子分类）。 */
 public final class BreadDecoBlocks {
 
     public static final DeferredRegister<Block> BLOCKS = DeferredRegister.create(ForgeRegistries.BLOCKS, "radaraddon");
@@ -28,7 +24,6 @@ public final class BreadDecoBlocks {
     private static final List<RegistryObject<Item>> TAB = new ArrayList<>();
     private static final List<RegistryObject<Block>> CUTOUT = new ArrayList<>();
     private static final List<RegistryObject<Block>> TRANSLUCENT = new ArrayList<>();
-    private static RegistryObject<Item> icon;
 
     static {
         boot();
@@ -48,17 +43,9 @@ public final class BreadDecoBlocks {
         return TRANSLUCENT;
     }
 
-    public static CreativeModeTab tab() {
-        return CreativeModeTab.builder()
-                .withTabsBefore(CreativeModeTabs.SPAWN_EGGS)
-                .icon(() -> icon == null ? ItemStack.EMPTY : new ItemStack(icon.get()))
-                .title(Component.translatable("itemGroup.radaraddon.bread_deco"))
-                .displayItems((params, out) -> {
-                    for (RegistryObject<Item> item : TAB) {
-                        if (item.isPresent()) out.accept(item.get());
-                    }
-                })
-                .build();
+    /** CTAB-1: deco items in registration order; listed at the end of the main radaraddon tab (DECOR sub-tab). */
+    public static List<RegistryObject<Item>> tabItems() {
+        return java.util.Collections.unmodifiableList(TAB);
     }
 
     private static BlockBehaviour.Properties props(SoundType sound, float hard, float boom, int light, boolean ghost) {
@@ -81,8 +68,6 @@ public final class BreadDecoBlocks {
         IDS.add(id);
         RegistryObject<Item> item = ITEMS.register(id, () -> new BlockItem(block.get(), new Item.Properties()));
         TAB.add(item);
-        if (icon == null) icon = item;
-        if ("frontlightlvse".equals(id)) icon = item;
         if (layer == 1) CUTOUT.add(block);
         else if (layer == 2) TRANSLUCENT.add(block);
     }

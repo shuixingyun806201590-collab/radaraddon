@@ -1,0 +1,339 @@
+package com.yourname.radaraddon.selftest;
+
+import com.mojang.blaze3d.platform.Window;
+import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.client.ctab.CreativeSubTabDropdown;
+import com.yourname.radaraddon.client.ctab.CreativeSubTabState;
+import com.yourname.radaraddon.ctab.CreativeSubTab;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
+import net.minecraft.client.renderer.Rect2i;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.CreativeModeTabs;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.AABB;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.ModList;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.util.ObfuscationReflectionHelper;
+import org.lwjgl.glfw.GLFW;
+
+import java.lang.reflect.Method;
+import java.util.List;
+
+/**
+ * CTAB-1 card §4 items 7-12 and 15 in a real 1.20.1 client: scripted creative screen, screenshots, [CTAB1T] log lines.
+ * Enabled with -Dctab1.test=true. Times are seconds after the player joined.
+ */
+@Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
+public final class Ctab1TestClient {
+	private static final boolean ON = Boolean.getBoolean("ctab1.test");
+	private static int ticks = -1;
+	private static int lastSec = -1;
+
+	private Ctab1TestClient() {}
+
+	static void log(String s) {
+		System.out.println("[CTAB1T] " + s);
+	}
+
+	@SubscribeEvent
+	public static void onClientTick(TickEvent.ClientTickEvent e) {
+		if (!ON || e.phase != TickEvent.Phase.END) return;
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.player == null || mc.level == null) return;
+		ticks++;
+		int sec = ticks / 20;
+		if (ticks % 20 != 0 || sec == lastSec) return;
+		lastSec = sec;
+		try {
+			step(mc, sec);
+		} catch (Throwable t) {
+			log("ERROR at t=" + sec + " " + t);
+			t.printStackTrace();
+		}
+	}
+
+	private static CreativeModeInventoryScreen screen(Minecraft mc) {
+		return mc.screen instanceof CreativeModeInventoryScreen s ? s : null;
+	}
+
+	private static void selectTab(CreativeModeInventoryScreen s, CreativeModeTab tab) throws Exception {
+		Method m = ObfuscationReflectionHelper.findMethod(CreativeModeInventoryScreen.class, "m_98560_", CreativeModeTab.class);
+		m.invoke(s, tab);
+	}
+
+	private static CreativeSubTabDropdown dropdown(CreativeModeInventoryScreen s) {
+		for (GuiEventListener l : s.children()) {
+			if (l instanceof CreativeSubTabDropdown d) return d;
+		}
+		return null;
+	}
+
+	/** Centre of the header (row < 0) or of category row i of the expanded list. */
+	private static double[] at(CreativeSubTabDropdown d, int row) {
+		double x = d.getX() + d.getWidth() / 2.0;
+		double y = row < 0 ? d.getY() + 7 : d.getY() + 14 + 1 + row * 12 + 6;
+		return new double[]{x, y};
+	}
+
+	/** Open the list and click the row of {@code sub}, through the real mouse path. */
+	private static void pick(CreativeModeInventoryScreen s, CreativeSubTab sub) {
+		CreativeSubTabDropdown d = dropdown(s);
+		double[] h = at(d, -1);
+		press(s, h[0], h[1], 0); release(s, h[0], h[1], 0);
+		double[] r = at(d, sub.ordinal());
+		press(s, r[0], r[1], 0); release(s, r[0], r[1], 0);
+	}
+
+	private static void shot(Minecraft mc, String name) {
+		Screenshot.grab(mc.gameDirectory, name + ".png", mc.getMainRenderTarget(), m -> log("screenshot " + name));
+	}
+
+	private static void layout(Minecraft mc, String tag) {
+		CreativeModeInventoryScreen s = screen(mc);
+		if (s == null) { log(tag + " no creative screen"); return; }
+		List<Rect2i> rects = CreativeSubTabState.visibleButtonRects();
+		int minX = Integer.MAX_VALUE, minY = Integer.MAX_VALUE, maxX = 0, maxY = 0;
+		for (Rect2i r : rects) {
+			minX = Math.min(minX, r.getX()); minY = Math.min(minY, r.getY());
+			maxX = Math.max(maxX, r.getX() + r.getWidth()); maxY = Math.max(maxY, r.getY() + r.getHeight());
+		}
+		boolean inside = rects.isEmpty() || (minX >= 0 && minY >= 0 && maxX <= s.width && maxY <= s.height);
+		boolean clearOfGui = rects.isEmpty() || maxX <= s.getGuiLeft();
+		Window w = mc.getWindow();
+		log(tag + " window=" + w.getWidth() + "x" + w.getHeight() + " scale=" + w.getGuiScale() + " screen=" + s.width + "x" + s.height
+				+ " leftPos=" + s.getGuiLeft() + " topPos=" + s.getGuiTop() + " buttons=" + rects.size()
+				+ " bbox=[" + minX + "," + minY + "-" + maxX + "," + maxY + "] onScreen=" + inside + " leftOfGui=" + clearOfGui);
+	}
+
+	private static int itemEntitiesNear(Minecraft mc) {
+		MinecraftServer server = mc.getSingleplayerServer();
+		if (server == null) return -1;
+		var level = server.getLevel(mc.level.dimension());
+		var p = level.getPlayerByUUID(mc.player.getUUID());
+		return level.getEntitiesOfClass(ItemEntity.class, new AABB(p.blockPosition()).inflate(16)).size();
+	}
+
+	private static int diamonds(Minecraft mc) {
+		int n = mc.player.containerMenu.getCarried().is(Items.DIAMOND) ? mc.player.containerMenu.getCarried().getCount() : 0;
+		for (ItemStack st : mc.player.getInventory().items) if (st.is(Items.DIAMOND)) n += st.getCount();
+		return n;
+	}
+
+	/** Same order as MouseHandler: Forge Pre event, the screen, Forge Post event. */
+	private static void press(CreativeModeInventoryScreen s, double x, double y, int b) {
+		if (!net.minecraftforge.client.ForgeHooksClient.onScreenMouseClickedPre(s, x, y, b)) {
+			boolean h = s.mouseClicked(x, y, b);
+			net.minecraftforge.client.ForgeHooksClient.onScreenMouseClickedPost(s, x, y, b, h);
+		}
+	}
+
+	private static void release(CreativeModeInventoryScreen s, double x, double y, int b) {
+		if (!net.minecraftforge.client.ForgeHooksClient.onScreenMouseReleasedPre(s, x, y, b)) {
+			boolean h = s.mouseReleased(x, y, b);
+			net.minecraftforge.client.ForgeHooksClient.onScreenMouseReleasedPost(s, x, y, b, h);
+		}
+	}
+
+	private static void drag(CreativeModeInventoryScreen s, double x, double y, int b, double dx, double dy) {
+		if (!net.minecraftforge.client.ForgeHooksClient.onScreenMouseDragPre(s, x, y, b, dx, dy)) {
+			s.mouseDragged(x, y, b, dx, dy);
+			net.minecraftforge.client.ForgeHooksClient.onScreenMouseDragPost(s, x, y, b, dx, dy);
+		}
+	}
+
+	private static void type(CreativeModeInventoryScreen s, String text) {
+		EditBox box = ObfuscationReflectionHelper.getPrivateValue(CreativeModeInventoryScreen.class, s, "f_98510_");
+		box.setValue("");
+		for (char c : text.toCharArray()) s.charTyped(c, 0);
+	}
+
+	private static boolean shown(CreativeModeInventoryScreen s, String path) {
+		for (ItemStack st : s.getMenu().items) {
+			var id = BuiltInRegistries.ITEM.getKey(st.getItem());
+			if (id.getNamespace().equals("radaraddon") && id.getPath().equals(path)) return true;
+		}
+		return false;
+	}
+
+	private static void step(Minecraft mc, int t) throws Exception {
+		MinecraftServer server = mc.getSingleplayerServer();
+		switch (t) {
+			case 2 -> server.execute(() -> server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "gamemode creative @a"));
+			case 4 -> {
+				mc.options.guiScale().set(2);
+				mc.resizeDisplay();
+				mc.setScreen(new CreativeModeInventoryScreen(mc.player, mc.player.connection.enabledFeatures(), false));
+				log("jei loaded=" + ModList.get().isLoaded("jei"));
+			}
+			case 6 -> {
+				CreativeModeInventoryScreen s = screen(mc);
+				selectTab(s, RadarAddonMod.RADAR_ADDON_TAB.get());
+				log("item7 ours selected sub=" + CreativeSubTabState.current() + " shown=" + s.getMenu().items.size()
+						+ " total=" + RadarAddonMod.RADAR_ADDON_TAB.get().getDisplayItems().size() + " visible=" + CreativeSubTabState.buttonsVisible());
+				StringBuilder sb = new StringBuilder();
+				for (CreativeSubTab sub : CreativeSubTab.values()) sb.append(sub).append('=').append(CreativeSubTabState.count(sub)).append(' ');
+				log("counts " + sb.toString().trim());
+				layout(mc, "item7");
+			}
+			case 7 -> {
+				shot(mc, "ctab1_07_all");
+				CreativeModeInventoryScreen s = screen(mc);
+				CreativeSubTabDropdown d = dropdown(s);
+				double[] h = at(d, -1);
+				press(s, h[0], h[1], 0); release(s, h[0], h[1], 0);
+				log("item7 expanded=" + d.expanded() + " rect=" + d.getX() + "," + d.getY() + " " + d.getWidth() + "x" + d.getHeight());
+			}
+			case 8 -> {
+				shot(mc, "ctab1_07b_expanded");
+				CreativeModeInventoryScreen s = screen(mc);
+				CreativeSubTabDropdown d = dropdown(s);
+				// clicking elsewhere (a creative slot) closes the list
+				press(s, s.getGuiLeft() + 50, s.getGuiTop() + 50, 0); release(s, s.getGuiLeft() + 50, s.getGuiTop() + 50, 0);
+				mc.player.containerMenu.setCarried(ItemStack.EMPTY);
+				log("item7 click elsewhere expanded=" + d.expanded());
+			}
+			case 9 -> {
+				CreativeModeInventoryScreen s = screen(mc);
+				pick(s, CreativeSubTab.ARMOR);
+				boolean allArmor = s.getMenu().items.stream().allMatch(st -> CreativeSubTabState.subOf(st) == CreativeSubTab.ARMOR);
+				StringBuilder first = new StringBuilder();
+				for (int i = 0; i < 5; i++) first.append(BuiltInRegistries.ITEM.getKey(s.getMenu().getSlot(i).getItem().getItem()).getPath()).append(' ');
+				log("item8 sub=" + CreativeSubTabState.current() + " shown=" + s.getMenu().items.size() + " allArmor=" + allArmor
+						+ " firstSlots=" + first.toString().trim());
+			}
+			case 10 -> shot(mc, "ctab1_08_armor");
+			case 11 -> {
+				CreativeModeInventoryScreen s = screen(mc);
+				selectTab(s, BuiltInRegistries.CREATIVE_MODE_TAB.getOrThrow(CreativeModeTabs.BUILDING_BLOCKS));
+				log("item9 vanilla tab visible=" + CreativeSubTabState.buttonsVisible() + " rects=" + CreativeSubTabState.visibleButtonRects().size()
+						+ " shown=" + s.getMenu().items.size());
+			}
+			case 12 -> { shot(mc, "ctab1_09_vanilla"); selectTab(screen(mc), RadarAddonMod.RADAR_ADDON_TAB.get()); }
+			case 13 -> {
+				CreativeModeInventoryScreen s = screen(mc);
+				log("item9 back sub=" + CreativeSubTabState.current() + " shown=" + s.getMenu().items.size() + " visible=" + CreativeSubTabState.buttonsVisible());
+			}
+			case 14 -> {
+				CreativeModeInventoryScreen s = screen(mc);
+				selectTab(s, BuiltInRegistries.CREATIVE_MODE_TAB.getOrThrow(CreativeModeTabs.SEARCH));
+				type(s, "nerawhite");
+				log("item10 search nerawhite shown=" + s.getMenu().items.size() + " found=" + shown(s, "nerawhite")
+						+ " visible=" + CreativeSubTabState.buttonsVisible());
+			}
+			case 15 -> {
+				shot(mc, "ctab1_10_search_armor");
+				CreativeModeInventoryScreen s = screen(mc);
+				type(s, "搜索雷达");
+				log("item10 search 搜索雷达 shown=" + s.getMenu().items.size() + " found=" + shown(s, "search_radar"));
+			}
+			case 16 -> {
+				CreativeModeInventoryScreen s = screen(mc);
+				selectTab(s, RadarAddonMod.RADAR_ADDON_TAB.get());
+				mc.player.getInventory().clearContent();
+				s.getMenu().setCarried(new ItemStack(Items.DIAMOND, 5));
+			}
+			case 17 -> {
+				CreativeModeInventoryScreen s = screen(mc);
+				CreativeSubTabDropdown b = dropdown(s);
+				double x = at(b, -1)[0], y = at(b, -1)[1];
+				Method out = ObfuscationReflectionHelper.findMethod(net.minecraft.client.gui.screens.inventory.AbstractContainerScreen.class, "m_7467_",
+						double.class, double.class, int.class, int.class, int.class);
+				log("item11 hasClickedOutside(button)=" + out.invoke(s, x, y, s.getGuiLeft(), s.getGuiTop(), 0)
+						+ " (control left of picker)=" + out.invoke(s, Math.max(1, b.getX() - 20), y, s.getGuiLeft(), s.getGuiTop(), 0)
+						+ " entities0=" + itemEntitiesNear(mc));
+				StringBuilder who = new StringBuilder();
+				for (GuiEventListener l : s.children()) if (l.isMouseOver(x, y)) who.append(l.getClass().getSimpleName()).append(' ');
+				log("item11 over=" + who + " visible=" + b.visible + " children=" + s.children().size());
+				press(s, x, y, 0);
+				log("item11 left press expanded=" + b.expanded() + " carried=" + s.getMenu().getCarried());
+				release(s, x, y, 0);
+				log("item11 left release carried=" + s.getMenu().getCarried());
+				press(s, x, y, 1);
+				log("item11 right press carried=" + s.getMenu().getCarried());
+				release(s, x, y, 1);
+				log("item11 right release carried=" + s.getMenu().getCarried());
+			}
+			case 18 -> log("item11 after clicks itemEntities=" + itemEntitiesNear(mc) + " diamonds=" + diamonds(mc));
+			case 19 -> {
+				CreativeModeInventoryScreen s = screen(mc);
+				CreativeSubTabDropdown b = dropdown(s);
+				b.collapse();
+				// drag: press on the first hotbar slot with an item held, move across it to the button, release there
+				int sx = s.getGuiLeft() + 9 + 8, sy = s.getGuiTop() + 112 + 8;
+				int bx = b.getX() + b.getWidth() / 2, by = b.getY() + 7;
+				press(s, sx, sy, 0);
+				drag(s, sx + 1, sy, 0, 1, 0);
+				drag(s, (sx + bx) / 2.0, (sy + by) / 2.0, 0, (bx - sx) / 2.0, (by - sy) / 2.0);
+				drag(s, bx, by, 0, (bx - sx) / 2.0, (by - sy) / 2.0);
+				release(s, bx, by, 0);
+				log("item11 drag carried=" + s.getMenu().getCarried() + " hotbar0=" + mc.player.getInventory().getItem(0));
+			}
+			case 21 -> log("item11 after drag itemEntities=" + itemEntitiesNear(mc) + " diamonds=" + diamonds(mc));
+			case 22 -> {
+				// control: the same left click 30 px left of the button column (outside GUI, no button) must drop
+				CreativeModeInventoryScreen s = screen(mc);
+				s.getMenu().setCarried(new ItemStack(Items.EMERALD, 1));
+				CreativeSubTabDropdown d = dropdown(s);
+				double x = Math.max(1, d.getX() - 20), y = s.getGuiTop() + 40;
+				press(s, x, y, 0);
+				release(s, x, y, 0);
+				log("item11 control outside-click at " + (int) x + "," + (int) y + " carried=" + s.getMenu().getCarried());
+			}
+			case 24 -> log("item11 control itemEntities=" + itemEntitiesNear(mc));
+			case 25 -> shot(mc, "ctab1_11_after_clicks");
+			case 26 -> {
+				GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 960, 720);
+				mc.options.guiScale().set(3);
+			}
+			case 28 -> { mc.resizeDisplay(); }
+			case 29 -> layout(mc, "item12 960x720 scale3");
+			case 30 -> shot(mc, "ctab1_12_960x720_s3");
+			case 31 -> {
+				GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 854, 480);
+				mc.options.guiScale().set(0);
+			}
+			case 33 -> { mc.resizeDisplay(); }
+			case 34 -> layout(mc, "item12 854x480 auto");
+			case 35 -> shot(mc, "ctab1_12_854x480_auto");
+			case 36 -> {
+				GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 1280, 720);
+				mc.options.guiScale().set(2);
+			}
+			case 38 -> {
+				mc.resizeDisplay();
+				layout(mc, "item15 1280x720 scale2");
+				if (!ModList.get().isLoaded("jei")) { log("item15 jei not installed, skipped"); break; }
+				var rt = Ctab1TestJeiPlugin.runtime;
+				if (rt == null) { log("item15 jei runtime missing"); break; }
+				List<Rect2i> ours = CreativeSubTabState.visibleButtonRects();
+				List<Rect2i> jei = rt.getScreenHelper().getGuiExclusionAreas(mc.screen).toList();
+				int matched = 0;
+				for (Rect2i r : ours) for (Rect2i j : jei) if (j.getX() == r.getX() && j.getY() == r.getY() && j.getWidth() == r.getWidth() && j.getHeight() == r.getHeight()) { matched++; break; }
+				log("item15 jei exclusionAreas=" + jei.size() + " ourButtons=" + ours.size() + " matched=" + matched);
+				CreativeModeInventoryScreen s = screen(mc);
+				selectTab(s, BuiltInRegistries.CREATIVE_MODE_TAB.getOrThrow(CreativeModeTabs.BUILDING_BLOCKS));
+				log("item15 vanilla tab jei exclusionAreas=" + rt.getScreenHelper().getGuiExclusionAreas(mc.screen).count());
+				selectTab(s, RadarAddonMod.RADAR_ADDON_TAB.get());
+			}
+			case 39 -> shot(mc, "ctab1_15_jei");
+			case 40 -> {
+				mc.setScreen(null);
+				boolean ok = net.minecraftforge.client.ClientCommandHandler.runCommand("radar_ctab dump");
+				log("dump command ok=" + ok);
+			}
+			case 42 -> { log("DONE"); mc.stop(); }
+			default -> { }
+		}
+	}
+}

@@ -1,0 +1,225 @@
+package com.yourname.radaraddon.client.ctab;
+
+import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.ctab.CreativeSubTab;
+import com.yourname.radaraddon.ctab.CreativeSubTabRules;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
+import net.minecraft.client.renderer.Rect2i;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraftforge.fml.util.ObfuscationReflectionHelper;
+import net.minecraftforge.registries.ForgeRegistries;
+
+import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * CTAB-1: client-only state of the sub-category buttons in the radaraddon creative tab (render thread only).
+ * Filters {@code menu.items} after vanilla filled it; nothing here touches the server, saves or registries.
+ */
+public final class CreativeSubTabState {
+
+	private static CreativeSubTab current = CreativeSubTab.ALL;
+	private static boolean ourTabSelected;
+	private static CreativeModeTab lastTab;
+	private static boolean selectHookSeen;
+	private static boolean outsideHookSeen;
+	private static boolean pressedOnce;
+	private static final Map<CreativeSubTab, Integer> COUNTS = new EnumMap<>(CreativeSubTab.class);
+	private static final Map<Item, CreativeSubTab> CACHE = new IdentityHashMap<>();
+	private static CreativeSubTabDropdown dropdown;
+	private static Method selectTab;
+	private static boolean selectTabLookedUp;
+
+	private CreativeSubTabState() {}
+
+	public static CreativeSubTab current() {
+		return current;
+	}
+
+	public static int count(CreativeSubTab sub) {
+		return COUNTS.getOrDefault(sub, 0);
+	}
+
+	/** Called by the Mixin at the end of {@code selectTab}: vanilla has just refilled {@code menu.items}. */
+	public static void onSelectTab(CreativeModeInventoryScreen screen, CreativeModeTab tab) {
+		selectHookSeen = true;
+		lastTab = tab;
+		ourTabSelected = tab != null && tab == RadarAddonMod.RADAR_ADDON_TAB.get();
+		syncVisibility();
+		if (ourTabSelected) {
+			recount(tab);
+			filter(screen);
+		}
+	}
+
+	/** Called by the Mixin at the end of {@code refreshCurrentTabContents} (op items / feature flags changed). */
+	public static void onRefreshContents(CreativeModeInventoryScreen screen) {
+		if (ourTabSelected && lastTab != null) {
+			recount(lastTab);
+			filter(screen);
+		}
+	}
+
+	/** Button press: switch sub-category and let vanilla re-select the tab (resets the scroll bar too). */
+	static void select(CreativeSubTab sub) {
+		pressedOnce = true;
+		current = sub;
+		if (!(Minecraft.getInstance().screen instanceof CreativeModeInventoryScreen screen) || !ourTabSelected) {
+			return;
+		}
+		CreativeModeTab tab = RadarAddonMod.RADAR_ADDON_TAB.get();
+		Method m = selectTabMethod();
+		if (m != null) {
+			try {
+				m.invoke(screen, tab);
+				log(screen);
+				return;
+			} catch (ReflectiveOperationException | RuntimeException e) {
+				RadarAddonMod.LOGGER.warn("[CTAB1] selectTab call failed, refilling by hand: {}", e.toString());
+				selectTab = null;
+			}
+		}
+		// Fallback: same refill vanilla does; only the scroll bar thumb may stay where it was.
+		CreativeModeInventoryScreen.ItemPickerMenu menu = screen.getMenu();
+		menu.items.clear();
+		menu.items.addAll(tab.getDisplayItems());
+		filter(screen);
+		log(screen);
+	}
+
+	private static void log(CreativeModeInventoryScreen screen) {
+		RadarAddonMod.LOGGER.info("[CTAB1] sub={} shown={} total={}", current, screen.getMenu().items.size(),
+				RadarAddonMod.RADAR_ADDON_TAB.get().getDisplayItems().size());
+	}
+
+	private static void filter(CreativeModeInventoryScreen screen) {
+		if (current == CreativeSubTab.ALL) {
+			return;
+		}
+		CreativeModeInventoryScreen.ItemPickerMenu menu = screen.getMenu();
+		menu.items.removeIf(stack -> subOf(stack) != current);
+		menu.scrollTo(0.0F);
+	}
+
+	/** Sub-category of a stack; non-radaraddon items only show under ALL. */
+	public static CreativeSubTab subOf(ItemStack stack) {
+		Item item = stack.getItem();
+		CreativeSubTab hit = CACHE.get(item);
+		if (hit == null) {
+			ResourceLocation id = ForgeRegistries.ITEMS.getKey(item);
+			hit = id == null || !RadarAddonMod.MOD_ID.equals(id.getNamespace())
+					? CreativeSubTab.ALL
+					: CreativeSubTabRules.classify(id.getPath(),
+							com.yourname.radaraddon.bread.deco.BreadDecoBlocks.isDeco(id.getPath()));
+			CACHE.put(item, hit);
+		}
+		return hit;
+	}
+
+	private static void recount(CreativeModeTab tab) {
+		COUNTS.clear();
+		int all = 0;
+		for (ItemStack stack : tab.getDisplayItems()) {
+			all++;
+			COUNTS.merge(subOf(stack), 1, Integer::sum);
+		}
+		COUNTS.put(CreativeSubTab.ALL, all);
+	}
+
+	private static Method selectTabMethod() {
+		if (!selectTabLookedUp) {
+			selectTabLookedUp = true;
+			try {
+				selectTab = ObfuscationReflectionHelper.findMethod(CreativeModeInventoryScreen.class, "m_98560_",
+						CreativeModeTab.class);
+			} catch (RuntimeException e) {
+				RadarAddonMod.LOGGER.warn("[CTAB1] selectTab not found, sub-tab switch refills by hand: {}", e.toString());
+			}
+		}
+		return selectTab;
+	}
+
+	// ---- the dropdown and its rectangle (shared by the click-outside Mixin and the JEI plugin) ----
+
+	static void setDropdown(CreativeSubTabDropdown d) {
+		dropdown = d;
+		syncVisibility();
+	}
+
+	static CreativeSubTabDropdown dropdown() {
+		return dropdown;
+	}
+
+	/** Visibility follows the selected tab at once (not one frame later), so clicks and the outside test agree. */
+	private static void syncVisibility() {
+		if (dropdown != null) {
+			dropdown.visible = buttonsVisible();
+			if (!dropdown.visible) dropdown.collapse();
+		}
+	}
+
+	static void clearButtons() {
+		dropdown = null;
+	}
+
+	/** The picker shows only while the creative screen is open on the radaraddon tab. */
+	public static boolean buttonsVisible() {
+		return ourTabSelected && Minecraft.getInstance().screen instanceof CreativeModeInventoryScreen;
+	}
+
+	/** Rectangle of the picker as drawn now (grows when expanded); empty when hidden. Computed fresh each call. */
+	public static List<Rect2i> visibleButtonRects() {
+		List<Rect2i> out = new ArrayList<>();
+		if (!buttonsVisible()) {
+			return out;
+		}
+		CreativeSubTabDropdown d = dropdown;
+		if (d != null && d.visible) {
+			out.add(new Rect2i(d.getX(), d.getY(), d.getWidth(), d.getHeight()));
+		}
+		return out;
+	}
+
+	/** Mixin on {@code hasClickedOutside}: a click on a visible button is not "outside" (no item drop). */
+	public static boolean insideVisibleButton(double mx, double my) {
+		outsideHookSeen = true;
+		return overVisibleButton(mx, my);
+	}
+
+	/** True when (mx, my) is on the picker while it is shown. */
+	public static boolean overVisibleButton(double mx, double my) {
+		for (Rect2i r : visibleButtonRects()) {
+			if (mx >= r.getX() && mx < r.getX() + r.getWidth() && my >= r.getY() && my < r.getY() + r.getHeight()) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	static boolean selectHookSeen() {
+		return selectHookSeen;
+	}
+
+	static boolean outsideHookMissing() {
+		return pressedOnce && !outsideHookSeen;
+	}
+
+	/** Leaving the world: back to ALL. */
+	public static void reset() {
+		current = CreativeSubTab.ALL;
+		ourTabSelected = false;
+		lastTab = null;
+		pressedOnce = false;
+		COUNTS.clear();
+		CACHE.clear();
+		dropdown = null;
+	}
+}

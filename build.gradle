@@ -359,6 +359,9 @@ dependencies {
     // Embeddium：船坞面剔除修补（compileOnly，运行时由整合包提供）
     compileOnly files('libs/embeddium-0.3.31+mc1.20.1.jar')
 
+    // JEI：创造页子分类按钮让位（CTAB-1，compileOnly，不打包，mods.toml 不声明依赖）
+    compileOnly fg.deobf(files('libs/jei-1.20.1-forge-15.3.0.4.jar'))
+
     // 如果需要通过 Maven 自动拉取 CBC / RPL，取消下面注释：
     // compileOnly fg.deobf("curse.maven:createbigcannons-646668:6064368")
     // compileOnly fg.deobf("com.rbasamoyai:ritchiesprojectilelib:2.0.0+mc.1.20.1-forge-build.182") { transitive = false }

@@ -35,7 +35,7 @@
 - soldier/Opus：[PL-022](docs/ai/plans/PL-022-infantry-drama-friendly-20261117.md) 4A/4A-S/4D1/FIX1/4D2a(friendly_soldier) 已合（未编译、实机待验）；owner campaign/soldier/*；共享 CbcExplosionHooks 1 行、lang。
 - GRP-1 钩锁炮 / Claude（session_01AcTM7PBK7ujiyuffYrC6zX）：[卡](docs/ai/tasks/2026-11-17-grp1-grapple-cannon.md) A、B-a 已合（Opus r2 过；整包编译待验）；共享 RadarAddonMod、NavalCbcBridge、VsPhysics、WeaponFlightChunkSupport、MixinBigCannonNavalMunition、chunkload_weapons.json、lang；遗留 A_MAX 待 B 期真船体。
 - TURRET/Fable（session_01AcTM7NnnYVpQoXMGdj6qam）：[PL-023](docs/ai/plans/PL-023-turret-loader-20261118.md) P1/P1b/P2/P4 已合；owner turret/*；共享 rcws 4 文件（整合会话代管）、BlueprintControlCraft、BlueprintContraptionPrep、DestructionBreaker、CranePartEntity 各 1 处。
-- CTAB-1/Opus：[卡](docs/ai/tasks/2026-11-18-ctab1-creative-subtabs.md)待审
+- CTAB-1/Opus：[卡](docs/ai/tasks/2026-11-18-ctab1-creative-subtabs.md)代码待审
 
 ## 发布
 - 三包/协议：[记录](docs/ai/deploy-log.md)，核对[G5](docs/ai/tasks/2026-10-14-cr-g5-deployed-jar.md)。

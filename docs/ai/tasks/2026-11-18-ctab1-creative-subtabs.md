@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：草稿 r4（按审卡 r1 的 H1、H2、M1–M5 改完，待复审）
+- 状态：待审（代码）。卡 r4 未经复审，用户 11-18 指示“不用等复审，直接开始写代码”；用户看图后要求按钮改成本模组 GUI 风格的文字收纳栏（§3.4 r5）
 - 来源：用户 11-18（整合会话 session_01SwoeVDMmcxhb1tnsJRg9fP 转述）：物品页太乱，不想分很多页，在我们的页里按功能分子分类；BREAD-FULL 的前提工程。
 - 执行：Claude Opus 5.5 / 高（session_01AcTM7SJaWMzLVzCG6nTwts）；允许替代：无
 - 准入：能推送 GitHub；能跑 javac 离线测试；能按 [TK-017](../../../工作经验/tech/TK-017-real-game-test-in-container.md) 在容器真客户端截图。全模组 `compileJava` 容器缺 `libs/` 编不过 → 由整合会话编译。
@@ -30,20 +30,20 @@
 ### 3.1 类（都是顶层类）
 | 类 | 包 | 端 | 职责 |
 |---|---|---|---|
-| `CreativeSubTab`（enum） | `com.yourname.radaraddon.ctab` | 双端可加载，只被客户端用 | 子分类：`ALL, SENSORS, MISSILES, LAUNCHERS, GUNS, VEHICLES, SHIPYARD, ARMOR, INFANTRY, DECOR, OTHER`；每项带语言键 `ctab.radaraddon.<小写名>` 和图标物品 path |
+| `CreativeSubTab`（enum） | `com.yourname.radaraddon.ctab` | 双端可加载，只被客户端用 | 子分类：`ALL, SENSORS, MISSILES, LAUNCHERS, GUNS, VEHICLES, SHIPYARD, ARMOR, INFANTRY, DECOR, OTHER`；每项带语言键 `ctab.radaraddon.<小写名>`（r5 去掉图标） |
 | `CreativeSubTabRules` | 同上 | 纯 Java，不引 MC 类 | `static CreativeSubTab classify(String path)`；唯一的分类表；`static final Set<String> OTHER_ALLOWED`（允许落进"其他"的 path 白名单） |
-| `CreativeSubTabState` | `com.yourname.radaraddon.client.ctab` | 客户端 | 静态：当前子分类（默认 ALL）、"我们的页是否选中"；`apply(ItemPickerMenu menu, CreativeModeTab tab)`；`reset()` |
-| `CreativeSubTabButton` | 同上 | 客户端 | `extends AbstractButton`：16×16 物品图标 + 选中高亮 + 悬停提示 |
-| `CreativeSubTabClientEvents` | 同上 | 客户端 `@EventBusSubscriber(value = Dist.CLIENT)` | `ScreenEvent.Init.Post` 加按钮；`ClientPlayerNetworkEvent.LoggingOut` 调 `reset()` |
+| `CreativeSubTabState` | `com.yourname.radaraddon.client.ctab` | 客户端 | 静态：当前子分类（默认 ALL）、"我们的页是否选中"、各类件数；`onSelectTab` / `onRefreshContents` / `select` / `reset()` |
+| `CreativeSubTabDropdown` | 同上 | 客户端 | r5：`extends AbstractWidget`，一个可收起的文字列表（§3.4）；展开时自身高度变大，点击/让位/防掉落都跟着它的矩形 |
+| `CreativeSubTabClientEvents` | 同上 | 客户端 `@EventBusSubscriber(value = Dist.CLIENT)` | `ScreenEvent.Init.Post` 加收纳栏；`MouseButtonPressed/Released.Pre` 吞掉落在收纳栏上的按键（见 §3.2-3）；`LoggingOut` 调 `reset()`；客户端命令 `/radar_ctab dump`（写注册表清单，供验收 1） |
 | `MixinCreativeModeInventoryScreenSubTab` | `…mixin.client` | 客户端 Mixin | `selectTab` TAIL、`refreshCurrentTabContents` TAIL → 调 `CreativeSubTabState.onTabContents(...)`；`hasClickedOutside` RETURN → 坐标落在任一**可见**按钮矩形内则改返回 false（H2）。只做转发，不放逻辑；写法见 §3.8 |
 | `CtabJeiPlugin` | `com.yourname.radaraddon.compat.jei` | 客户端，仅 JEI 加载 | §3.7；除 JEI 外没有任何类引用它 |
 
-按钮矩形只有一份：`CreativeSubTabState.visibleButtonRects()`（每次现算，按钮不可见时返回空表），`hasClickedOutside` 的 Mixin 和 JEI 让位共用。
+收纳栏矩形只有一份：`CreativeSubTabState.visibleButtonRects()`（每次现算，不可见时返回空表），`hasClickedOutside` 的 Mixin 和 JEI 让位共用。
 
 ### 3.2 数据流（全在客户端渲染线程）
 1. 原版 `selectTab(tab)` 填好 `menu.items` → Mixin TAIL：记录 `ourTabSelected = (tab == RadarAddonMod.RADAR_ADDON_TAB.get())`；若是我们的页且子分类 ≠ ALL，按 `classify(物品 path)` 过滤 `menu.items`，`menu.scrollTo(0)`。
 2. 点按钮：设子分类 → `menu.items.clear(); addAll(tab.getDisplayItems())` → 过滤 → `scrollTo(0)`。顺序沿用 `getDisplayItems()` 的原顺序。
-3. 按钮每帧 `visible = ourTabSelected`；不可见时不吃点击。手持物品时：按下由按钮先消费；松开、拖拽分堆结束时原版会走 `hasClickedOutside`，由 Mixin 对按钮矩形返回 false，物品不扔出（H2）。
+3. 收纳栏 `visible` 在选页时立即同步（不等下一帧）；不可见时不吃点击。手持物品时（H2，容器实测后补强）：按下落在收纳栏上 → 记下这个键；左键交给收纳栏，右/中键直接吞掉；对应的松开一律吞掉并 `setDragging(false)`。只靠 `hasClickedOutside` 不够：实测左键松开、右键都会扔出物品。从格子开始的拖拽在收纳栏上松开不吞，走原版（物品放进起点格）。`hasClickedOutside` 的 Mixin 保留作兜底。
 4. 搜索页、其他页：不过滤、按钮隐藏。子分类选择在本次登录内保留（关开背包仍记得），退出世界 `reset()` 回 ALL。
 5. 非 radaraddon 命名空间的物品（主页里若有原版/他模组物品）只在"全部"里出现，不进任何子分类，也不算未归类（测试只管 `radaraddon:*`）。
 
@@ -56,7 +56,7 @@
 
 匹配方式（M5）：
 - **长词按子串**匹配（≥5 字母，例：`armour`、`launcher`、`cannon`、`lightbelt`）。
-- **短词按整词**匹配：path 按 `_` 和数字边界切成词，整词相等才算。短词清单：`kh, fab, cell, esm, ew, star, light, mine, ai, iff, aps, hud, tv, sign, ur, rim`。例：`fab_500` 命中 `fab`，`fabric_x` 不命中；`mine_rail` 命中 `mine`，`minecart_x` 不命中。
+- **短词按整词**匹配：path 按 `_` 和数字边界切成词，整词相等才算。短词清单：`kh, fab, cell, esm, ew, star, light, mine, ai, iff, aps, hud, sign`（复审 L7：删去未用的 `ur, rim, tv`；L5：由标记决定匹配方式，不看长度）。例：`fab_500` 命中 `fab`，`fabric_x` 不命中；`mine_rail` 命中 `mine`，`minecart_x` 不命中。
 
 | 子分类 | 中文 | 关键词示例（实现时按真实 path 调） |
 |---|---|---|
@@ -73,11 +73,11 @@
 
 `OTHER_ALLOWED` 初始应为空或很小，每条写一句原因。
 
-### 3.4 界面规格
-- 位置：GUI 左外侧两列竖排，每列最多 6 个，按钮 18×18、间距 1；右列紧贴 `leftPos - 2`，左列在其左 19 px；首行 `topPos + 4`。11 个按钮占 6 行 = 113 px < 物品栏高 136。
-- 不做退让布局（M2）：MC 自动把 GUI 缩放压到界面 ≥320×240，创造背包 `leftPos = (width-195)/2 ≥ 62`，两列只需 `leftPos ≥ 39`；顶到底 113 px < 240。所以任何窗口下两列都在屏内，退让分支是死代码。
-- 外观：原版页签灰底；选中项亮底 + 1 px 白框；图标为该类代表物品；悬停提示 = 中文名 + "（N 件）"。
-- 和 JEI：按钮在左，避开右侧物品列表；左侧书签栏用 §3.7 的插件让位。
+### 3.4 界面规格（r5，用户 11-18 看图后改：“太丑，沿用本模组 GUI 风格，不要物品图标换成文字，不要这么多按钮改成收纳的栏位”）
+- 一个收纳栏，右边缘在 `leftPos - 2`，顶在 `topPos + 4`。收起时只有一行（高 14）：当前分类名 + 件数 + ▾；点开向下展开 11 行（每行 12），选中后自动收起；点别处也收起（那次点击照常生效）。
+- 宽度 = 最长“名称 + 件数”；放不下（左侧空间不够）时去掉件数、名称按宽度截断。最小界面 320×240 时 `leftPos = 62`，收纳栏宽 52，展开后底边 `56 + 148 = 204 < 240`，不越屏，所以不做退让布局（M2）。
+- 外观：配色抄 `client/screen/RadarGuiTheme`（深绿底渐变 `C_BG→C_BG_LIGHT`、边框 `C_BORDER`、荧光绿 `C_ACCENT` 四角、文字 `C_TEXT`、件数 `C_MUTED`、选中行 `C_ROW_SEL` + 左侧 2 px 荧光条、悬停 `C_ROW_HOVER`、投影）。颜色是复制常量，不引用 `RadarGuiTheme` 类（那个类连着别的模块）。
+- 和 JEI：收纳栏在左，JEI 通过 §3.7 让开它当前的矩形（展开时更大）。
 - 语言：`ctab.radaraddon.*` 写进 `zh_cn.json`、`en_us.json`（新增键，不改旧键）。
 
 ### 3.5 明确不做
@@ -124,18 +124,41 @@
 游戏内检查项（交整合卡，用户整合包）：JEI 是否遮挡按钮；1554 件物品切类卡顿肉眼不可见；服务端不换 jar 也能进。
 
 ## 5 自检（交付前逐条勾）
-- [ ] 已推送，提交号：
-- [ ] 编译通过：容器全模组编不过（缺 libs），由整合会话 `compileJava --offline`；容器内改动类用 TK-017 javac 编过
-- [ ] `test_ctab1.py` 通过数 / 变异 / 回归输出
-- [ ] 无吞异常；`CreativeSubTabState` 在退出世界清理
-- [ ] 协议 / 存档键 / 物品方块 ID：未改；创造页注册减 3（§3.6）
+- [x] 已推送，提交号：见 §6 末
+- [ ] 编译通过：容器全模组编不过（缺 libs），由整合会话 `compileJava --offline`（未做）。新类已对真 Forge 47.2.0 + JEI 15.3.0.4 javac 通过；改动的 7 个注册文件与基线比没有新增编译错误
+- [x] `test_ctab1.py`：71/71 过；变异 8/8 杀；`--old` 失败（见 §6.1）
+- [x] 无吞异常（反射失败打 WARN 后走手动刷新）；`CreativeSubTabState.reset()` 在退出世界时调用
+- [x] 协议 / 存档键 / 物品方块 ID：未改；创造页注册减 3（§3.6）
 - [ ] `git merge-tree --write-tree origin/integrate-20261014 HEAD` 无冲突
-- [ ] 截图 7–15 入 `docs/ai/evidence/ctab1/`；三处 Mixin 的 SRG 名写进 §6
+- [x] 截图入 `docs/ai/evidence/ctab1/`（13、14 不能在容器测，见 §6）；SRG 名见 §6
 
 ## 6 结果（执行者填）
+### 6.1 离线（`python tools/ai/test_ctab1.py --mutate` / `--old`，输出存 `docs/ai/evidence/ctab1/offline-test.txt`）
+- 物品清单：还没有真注册表转储，暂用 1530 个物品模型名（脚本输出会注明）。真转储：用户整合包里执行客户端命令 `/radar_ctab dump`，把游戏目录下的 `ctab1-registry-items.txt` 放到 `docs/ai/evidence/ctab1/registry-items.txt`，脚本会自动改用它并打印两边差集。
+- RESULT pass=61 fail=0（全覆盖 1、新物品兜底 2、55 条手写断言含短词反例 3、装饰块全进 DECOR（M6）、件数/占比 6）。
+- COUNTS：雷达电子 120、导弹弹药 192、发射挂架 370、火炮炮塔 110、载具动力 108、船坞工业 16、装甲防护 380、步兵装备 56、建筑装饰 178、其他 0（OTHER_ALLOWED 为空）。
+- 变异 9/9 杀（含复审 M6 要求的“去掉 deco 分支”）；`--old`（不分类，全进其他）→ 49 条失败。
+
+### 6.2 容器真客户端（运行已验·容器；Forge 47.2.0 + JEI 15.3.0.4；替身注册 1530 个真 path；日志 `realgame-log-excerpt.txt`，搭法 `tools/ai/ctab1/realgame/README.md`）
+- 7：选中本页，收纳栏可见、默认“全部 1530”；展开截图 `ctab1_07b_expanded.png`；点物品区后自动收起。
+- 8：选“装甲防护”→ `shown=380`，全部属于装甲类，各类件数与离线完全一致（`ctab1_08_armor.png`）。
+- 9：切原版“建筑方块”页 → 收纳栏不可见、JEI 排除区 0；切回仍是“装甲防护”。
+- 10：搜索页搜 `nerawhite`、`搜索雷达` 都能搜到（子分类不影响搜索）。
+- 11（三种点击，都走 Forge 鼠标事件）：手持 5 颗钻石，左键点收纳栏、右键点收纳栏 → 手上仍 5 颗、掉落物 0；从快捷栏第 1 格拖到收纳栏松开 → 5 颗进第 1 格、掉落物 0。对照：同样点在收纳栏左边的空白处 → 掉出 1 个（证明测试能测出掉落）。
+- 12：960×720 缩放 3（界面 320×240，`leftPos=62`）收纳栏矩形 `[8,56]-[60,70]`；854×480 自动缩放（界面 427×240）`[32,56]-[114,70]`；都在屏内、在 GUI 左侧。（按 M2 申请改后的口径。）
+- 15：JEI 查询到的排除区 = 1 个，与收纳栏矩形完全一致；切到原版页后为 0。另跑一轮不装 JEI：模组正常，无 JEI 相关报错。
+- SRG 名（javap 核对）：`selectTab` = `m_98560_`（只有 1 个 RETURN）、`refreshCurrentTabContents` = `m_257687_`、`hasClickedOutside` = `m_7467_`；`selectTab` 反射调用同样用 `m_98560_`。
+
+- 复审 r2 落实：M6 加 `classify(path, deco)`，装饰判定排在显式表之后、关键词之前；客户端传 `BreadDecoBlocks.isDeco`，离线从 `BreadDecoBlocks.java` 的 `boot()` 抽 167 个 ID。L5 规则词全部带标记（`#` 整词 / `^` 前缀 / `$` 后缀 / 无标记子串），由标记决定、不看长度（类注释已写）。L6 加 `night_vision`。L7 短词 `ur`、`rim` 代码里本来没有，§3.3 清单删掉。
+
+### 6.3 没做 / 待验
+- 13、14（三页撤掉后的旧档读入、7 个监听物品只出现一次）：替身里没有真注册表，容器测不了 → 运行待验（整合包）。源码上已删掉 7 处监听，物品仍由 `appendLeftovers` 收进主页。
+- 全模组编译：待整合会话 `compileJava --offline`（需 `libs/jei-1.20.1-forge-15.3.0.4.jar`）。
+- 实机：收纳栏外观、JEI 书签栏让位、1530 件切类是否卡顿、服务端不换 jar 能否进。
 
 ## 7 风险与未知
 - 降级行为见 §3.8。
+- 替身包里 81 个 `radaraddon:custom/*` 模型报 FileNotFound（文件在 jar 里），格子显示紫黑块；与本卡无关，整合包里是否一样未验。
 - 官方名核对：`selectTab`、`refreshCurrentTabContents`、`ItemPickerMenu.items/scrollTo`、`leftPos/topPos/imageHeight` 在 1.20.1 官方名下的签名，实现前用 TK-017 的官方名 jar javap 核对；`refreshCurrentTabContents` 若不存在，改为 Mixin 只挂 `selectTab` 并在 `containerTick` 检测 `menu.items` 被重建。
 - 主页里约 1500 件，切类时每次 O(n) 过滤一次，只在点击时发生，不每帧。
 - 别的模组 Mixin 同一方法（如 JEI 不改 `selectTab`；创造页美化类模组可能改）→ 实机检查项。
