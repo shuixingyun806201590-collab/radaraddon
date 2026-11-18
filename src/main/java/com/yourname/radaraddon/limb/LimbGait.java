@@ -288,6 +288,14 @@ public final class LimbGait {
 		return ramp(ticks, stopTicks, g.rampTicks);
 	}
 
+	/**
+	 * LIMB-5: the driver's throttle (LimbGaitParams#throttle) within 0..1; 1 when not set (x 1.0: a commanded walk's stride
+	 * bit for bit). LimbLegControl#steer scales the stride by it.
+	 */
+	public static double throttle(LimbGaitParams g) {
+		return Double.isFinite(g.throttle) ? Math.max(0.0, Math.min(1.0, g.throttle)) : 1.0;
+	}
+
 	/** Stopped: the ramp's length after the stop (the legs are standing again). */
 	public static boolean stopped(double stopTicks, double rampTicks) {
 		return stopTicks >= 0 && !(stopTicks < rampTicks);

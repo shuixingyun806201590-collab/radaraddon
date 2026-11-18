@@ -2724,5 +2724,15 @@
   "message.radaraddon.limb_base.capture_failed": "Could not take the blocks of the segment at %s",
   "message.radaraddon.limb_base.parts_missing": "Some segments are in unloaded chunks (%s): come closer and try again",
   "message.radaraddon.limb_base.internal_error": "Something went wrong (see the log); nothing was changed",
-  "message.radaraddon.limb_base.empty_hand": "Right click the limb base with an empty hand to assemble or put back"
+  "message.radaraddon.limb_base.empty_hand": "Right click the limb base with an empty hand to assemble or put back",
+  "message.radaraddon.limb_drive.stand": "Walker: standing up",
+  "message.radaraddon.limb_drive.walk": "Walker: forward (slow, %s m/s; let go of W to slow and stop, S brakes)",
+  "message.radaraddon.limb_drive.walk_fast": "Walker: forward (fast, %s m/s; let go of W to slow and stop, S brakes)",
+  "message.radaraddon.limb_drive.spin_left": "Walker: turning left on the spot",
+  "message.radaraddon.limb_drive.spin_right": "Walker: turning right on the spot",
+  "message.radaraddon.limb_drive.spin_stop": "Walker: stops turning",
+  "message.radaraddon.limb_drive.stop": "Walker: stopping",
+  "message.radaraddon.limb_drive.jump": "Walker: jump",
+  "message.radaraddon.limb_drive.lie": "Walker: lying down (W / A / D stand it up)",
+  "message.radaraddon.limb_drive.refused": "Walker: %s"
 }

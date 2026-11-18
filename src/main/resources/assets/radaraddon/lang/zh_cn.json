@@ -2786,5 +2786,15 @@
   "message.radaraddon.limb_base.capture_failed": "%s 那一段的方块取不下来",
   "message.radaraddon.limb_base.parts_missing": "有几段在没加载的区块里（%s）：走近一点再试",
   "message.radaraddon.limb_base.internal_error": "出错了（见日志），没有改动",
-  "message.radaraddon.limb_base.empty_hand": "空手右键机械肢基座来组装或拆回"
+  "message.radaraddon.limb_base.empty_hand": "空手右键机械肢基座来组装或拆回",
+  "message.radaraddon.limb_drive.stand": "步行机：站起",
+  "message.radaraddon.limb_drive.walk": "步行机：前进（慢档 %s m/s，松开 W 减速停下，S 刹车）",
+  "message.radaraddon.limb_drive.walk_fast": "步行机：前进（快档 %s m/s，松开 W 减速停下，S 刹车）",
+  "message.radaraddon.limb_drive.spin_left": "步行机：原地左转",
+  "message.radaraddon.limb_drive.spin_right": "步行机：原地右转",
+  "message.radaraddon.limb_drive.spin_stop": "步行机：停止原地转",
+  "message.radaraddon.limb_drive.stop": "步行机：停下",
+  "message.radaraddon.limb_drive.jump": "步行机：起跳",
+  "message.radaraddon.limb_drive.lie": "步行机：趴下（W / A / D 站起）",
+  "message.radaraddon.limb_drive.refused": "步行机：%s"
 }
