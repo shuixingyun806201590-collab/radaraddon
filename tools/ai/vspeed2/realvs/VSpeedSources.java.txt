@@ -121,7 +121,7 @@ public final class VSpeedSources {
 		if (fp == null) {
 			fp = FakePlayerFactory.get(sl, new GameProfile(UUID.nameUUIDFromBytes(("vspeed" + id).getBytes()), "vspeed" + id));
 			fp.setPos(x, y, z);
-			sl.getServer().getPlayerList().getPlayers().add(fp);
+			list(sl).add(fp);
 			if (view) sl.addNewPlayer(fp);
 			fakes.put(id, fp);
 		}
@@ -129,8 +129,23 @@ public final class VSpeedSources {
 		if (view) sl.getChunkSource().move(fp);
 	}
 
+	/** The player list's own list (what getPlayers hands out cannot be added to). */
+	@SuppressWarnings("unchecked")
+	private static java.util.List<ServerPlayer> list(ServerLevel sl) {
+		for (String name : new String[]{"f_11196_", "players"}) {
+			try {
+				java.lang.reflect.Field f = net.minecraft.server.players.PlayerList.class.getDeclaredField(name);
+				f.setAccessible(true);
+				return (java.util.List<ServerPlayer>) f.get(sl.getServer().getPlayerList());
+			} catch (ReflectiveOperationException e) {
+				// the other name
+			}
+		}
+		throw new IllegalStateException("PlayerList.players not found");
+	}
+
 	static void end(ServerLevel sl) {
-		for (ServerPlayer fp : fakes.values()) sl.getServer().getPlayerList().getPlayers().remove(fp);
+		for (ServerPlayer fp : fakes.values()) list(sl).remove(fp);
 		fakes.clear();
 	}
 }

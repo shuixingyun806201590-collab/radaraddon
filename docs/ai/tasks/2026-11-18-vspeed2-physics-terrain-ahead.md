@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：进行中（第一、二部分已写完并在容器验证；第三部分未做，见 3.3）
+- 状态：三部分都已写完并在容器验证，待独立审查与用户整合包实测
 - 来源：紧急 bug，接 VSPEED-1。用户 11-18 原话：“我想的是能不能通过技术升级的手段去解决这个问题 而不是限速”；看过原型数字后：“你接手做吧”；压力要求：“你可能要多拉5～8个超速（200m/s）的vs实体 在不同方向上飞行”
 - 执行：Claude Fable 5.2，会话 session_01AcTM7RwTmU4xiUJQxVQZV1；允许替代：无
 - 准入：能推送 GitHub；能按 TK-017 在容器里跑真 Forge 47.2.0 + VS 2.3.0-beta.10 + Create 0.5.1.j + spark
@@ -23,6 +23,10 @@
 4. 服务器落后时会连着补 tick，船按墙钟走，被带着的实体“每 tick 位移”此时接近 0：按 tick 位移判“快”会在这几 tick 关门，又去等区块，越等越落后（实测 5–36 s 的停顿）。必须按墙钟判。
 5. 6 条船各带一片 VD=10 的区域票（测速驱动的合成负载，不经原版“同时 4 块”节流）以 200 m/s 飞：每秒新请求约 1600 块，生成能力约 15 块/s；主线程耗在给这些区块排生成依赖（`ChunkMap.schedule… / CompletableFuture.allOf`）和卸载存盘（`ChunkSerializer.write`），持有 13000+ 区块、待生成 4500，3 GB 堆溢出。这是需求侧问题，本卡第三部分。
 
+6. **积压的根因（容器，单玩家单船 250 m/s，40 s，`real7-250` 与 `p3b-250` 的票统计）**：原版给玩家视野挂票是“同时 4 张、区块离开视野就撤”，对步行够用；高速时区块进视野拿到票、1 秒后离开视野票被撤，远在它生成完之前。但区块一旦被要求到“完整”，生成流程自己会给它挂一张 `light` 票（`ChunkMap.schedule…`：`status == LIGHT` 时 `addTicket(TicketType.LIGHT, …)`，等级等同完整），直到它的光照阶段做完才放。所以视野扫过的每个区块最终都会被生成到底，不管玩家走了多久：飞行结束时 `light` 票 2400 张、已加载区块 2.1 万、堆 2.8 GB，之后一次性存盘（`ChunkSerializer.write` 的 1 s 级停顿、一次 100 s 停顿）。这不是“生成慢”，是“永远不放弃已经没人要的活”。
+7. VS 只给服务器玩家列表（`PlayerList.getPlayers`，VS `MixinMinecraftServer`）里的玩家附近的船保持加载（`shipLoadDistance` 128 / `shipUnloadDistance` 196）。测速驱动的额外船飞出后被 VS 卸载、速度读成 0：本卡 11-18 早先几轮“另外五条船停住”（`real11`、`ai6-*`、第一次 `p3-pl6`）是这个，不是撞墙；这几轮的多船速度作废，只有服务器负载数字可用。修正后的驱动给每条额外船放一个进了玩家列表的假玩家。
+8. 本模组自己的 AI 机（`ai/AiFarKeep`）：跟随票半径 3 + 前导票半径 3 + 每块一张半径 1 的地形票，都不经原版节流；TAOV 给每架 AI 机放一个 `AiBoundFakePlayer`，本模组的机体用 `MixinChunkMapSkipAiPilot` 把它的视野票关掉（PERF-3），“野生”TAOV AI 机仍带一整片原版玩家视野。
+
 不变量 / 无效试法（VSPEED-1 与本卡）：走廊只挂中线一列（船侧在区块边界时照撞）；半径 0 的票（VS 不收）；按 tick 位移判“快”；按船轮流之前先到先得的配额（第一条船的远端排在第二条船脚下那列之前）；刚被拦停的船不再“快”就不管了（它站在“实心”里永远起不来）。
 
 ## 3 设计
@@ -41,13 +45,20 @@
 - 门开时 `ServerChunkCache.getChunk(x, z, status, create)`：区块已加载照常；没加载：`create=false` 立刻返回 null，`create=true` 返回一个 `EmptyLevelChunk`（空气，和客户端读没收到的区块一样），都不加载、不等。`Entity.setPosRaw` 里 Forge 那次加载同理跳过。
 - 区块照旧由玩家视野的票异步加载，本部分不改任何票。
 
-### 3.3 第三部分：区块需求跟着“做得完”走（未做）
-现象见 2.5。方向：高速移动体周围的区块需求按“做得完”收敛（已在盘上的才加载、没生成的不在高速时生成；原版玩家票在 `PlayerTicketTracker.onLevelChange` 逐块处拦，慢下来后补；其他来源的票在中心点“热”时缓挂），需要按用户整合包的真实票源（C2ME notickvd、TAOV 假玩家、本模组各类票）设计并各自验证，不能盲写。先做的事：把测速驱动的额外负载源换成假玩家（走原版节流），拿到“真实票源下 6–8 船”的基线。
+### 3.3 第三部分：快到做不完的视野，不再新生成（`world/ChunkDemand` + 2 个织进原版的 Mixin）
+- 规则一句话：**高速时只加载盘上已有的，不生成新的；慢下来立刻按原版补。**
+- “高速”：玩家按墙钟连续 3 tick 达到 `noNewChunksSpeed`（默认 100 m/s），之后保持 2 s；船按 VS 速度（`VsTerrainAhead.carries`）。
+- 玩家视野：`MixinPlayerTicketTrackerNoNewWhileFast` 在原版 `DistanceManager$PlayerTicketTracker.onLevelChange(JIZZ)` 头部问 `ChunkDemand.intercept`。要给票时，若这个世界有高速玩家、没有任何不高速的玩家把这块放在自己视野里（按原版记的视野中心 `getLastSectionPos`，范围取跟踪器自己的 `viewDistance`），且“这块及其周围 4 格内不是全部已存盘完整”，就先不给、记下来；要撤票时，没给过的直接作废。每 2 tick 复查记下来的：理由没了（慢下来了 / 有慢玩家在看 / 查盘结果回来是完整的）就用原版自己的方法（反射调同一个 `onLevelChange`）交还，从此走原版节流、原版撤票。
+- “已存盘完整”：原版存储线程的 `ChunkScanAccess.scanChunk` 只读区块 NBT 的 `Status` 字段（含未落盘的待写），每块查一次，“不是”600 tick 后可再查；区域文件不存在的直接算“不是”，不向存储线程发请求（否则每飞过一个区域留下一个空 `.mca`）。每 tick 至多 96 次、同时至多 512 次查询，查不过来的当“不是”。
+- 周围 4 格的理由：玩家票等级 31，要求 2 格内完整、3 格有地物、4 格有地形；4 格内都已完整，这张票就什么也不生成。
+- 本模组 AI 机（`AiFarKeep.pulse / lead / terrain`）：`VsPhysics.tooFastForChunks(level, shipId)` 为真时，三种票都只挂在 `ChunkDemand.saved(…, 半径 + 2)` 为真的位置；没生成过的地方一张不挂，但 `TICKETS / DIM` 照记（`holdsChunksFor` 仍为真，驾驶员的视野票不会回来）。低于阈值与以前完全一样。
+- 第二部分随之改两处：判“快”要连续 3 tick（一次长位移是传送 / 末影珍珠 / 指令，落点要像原版那样等区块，不能读成空气）；玩家停下后门一直开到脚下区块加载完（上限 30 s），不再是固定 1.5 s——否则停在没生成的地方时，玩家自己的下一 tick 就排在所有待生成区块后面等。
+- 不做：别的票源（僚机、制导武器、航母、弹药租约、别的模组）各自的收敛；它们仍可能在高速时制造同样的积压，见第 7 段。
 
 ### 3.4 配置 / 命令 / 存档
-- `config/radaraddon-vsahead.toml`（COMMON）：`terrainAhead=true`、`onSpeed=24`、`aheadSeconds=4`、`aheadMost=1600`、`groundMargin=16`、`columnsPerTick=96`、`threads=2`、`keepTicks=200`、`ridersDoNotWait=true`、`riderSpeed=30`。
+- `config/radaraddon-vsahead.toml`（COMMON）：`terrainAhead=true`、`onSpeed=24`、`aheadSeconds=4`、`aheadMost=1600`、`groundMargin=16`、`columnsPerTick=96`、`threads=2`、`keepTicks=200`、`ridersDoNotWait=true`、`riderSpeed=30`、`noNewChunksWhileFast=true`（需要 `ridersDoNotWait`）、`noNewChunksSpeed=100`。
 - `/radar_vsahead`（权限 2）：两部分的开关、计数、每列耗时。`-Dradaraddon.vsahead.trace=true`：每 5 s 在日志里列出“门关着时仍在等区块”的调用者。
-- 不改存档、NBT、注册 ID、网络协议；`RadarAddonMod` 加一段配置注册；`mixins.radaraddon.json` 加 5 项。
+- 不改存档、NBT、注册 ID、网络协议；`RadarAddonMod` 加一段配置注册；`mixins.radaraddon.json` 加 7 项；`VsPhysics` 加 `tooFastForChunks`；`ai/AiFarKeep` 三处判断（`tools/ai/test_ai_terrain_tickets.py` 加 5 条）。
 
 ### 3.5 明确不做
 不限速；不挂走廊票；不改 VS / Krunch / C2ME；客户端不画“代理地形”；已生成区块的精确读盘（盘上数据直接转体素）留作后续。
@@ -66,6 +77,11 @@
 | 4.8 | 离线 `tools/ai/test_vspeed2_ahead.py` | 全过；含“只挂中线一列”的反例必须不过覆盖断言 |
 | 4.9 | 6–8 船 200 m/s 各走各向，**负载源为假玩家**（3.3） | 第三部分完成后定阈值；之前只记录 |
 | 4.10 | 约束 | 不新增票类型、不对船施力、不改存档 / 注册 / 协议；钉哈希 5 类未动；无吞异常 |
+| 4.11 | 第三部分，单船 250 全新地形（11-18 追加，不改上面各条） | 飞行中已加载区块数不增长（末 − 初 ≤ 500）；`light` 票峰值 ≤ 100；MSPT 均值不高于关掉第三部分的同场景 |
+| 4.12 | 第三部分，先 60 m/s 飞出一条已生成的带，再 250 飞过它 | 带内区块被加载（“交还”计数 > 0、已知完整 > 0）；带外不生成；TPS 均 ≥ 19.5 |
+| 4.13 | 4.9 的阈值（11-18 追加）：6 船与 8 船，每船一个玩家，200 m/s 各走各向 | 每条船全程 ≥ 190 m/s、撞停 0；TPS 均 ≥ 19.5；MSPT 均 ≤ 30 |
+| 4.14 | AI 机票源（照 `AiFarKeep` 的票形），6 船 200 | 新规则下不挂票的次数 > 0、TPS 均 ≥ 19.5；`tools/ai/test_ai_terrain_tickets.py` 全过 |
+| 4.15 | 一次传送（单 tick 位移 100–1000 格）到未加载处 | 不算高速：门不开、视野票照给（查代码与离线判断；容器未跑） |
 报告分三栏：编译通过 / 运行已验（容器）/ 运行待验（用户整合包：C2ME、TAOV、多人、专用服、真机核数、光影）。
 
 ## 5 自检
