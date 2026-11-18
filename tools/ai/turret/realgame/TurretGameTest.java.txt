@@ -189,6 +189,9 @@ public final class TurretGameTest {
 	private static final BlockPos W1 = new BlockPos(6, Y + 3, 7), IRON = new BlockPos(4, Y + 3, 3), LOW = new BlockPos(7, Y + 3, 4), AUTO = new BlockPos(3, Y + 3, 4);
 	private static final BlockPos HOLE_W = new BlockPos(3, Y + 3, 5), HOLE_E = new BlockPos(7, Y + 3, 5);
 	private static final BlockPos TRAP = new BlockPos(4, Y + 4, 4), LEVER = new BlockPos(6, Y + 5, 6);
+	// P1b: two live blocks on the roof (real blocks that stay in the shipyard; the part gets stand-ins)
+	private static final BlockPos LIVE_A = new BlockPos(5, Y + 5, 4), LIVE_B = new BlockPos(4, Y + 5, 6);
+	private static net.minecraft.world.level.block.entity.BlockEntity liveBeA;
 
 	private static void buildShip(ServerLevel level) {
 		DenseBlockPosSet set = new DenseBlockPosSet();
@@ -214,6 +217,8 @@ public final class TurretGameTest {
 		BlockState lever = Blocks.LEVER.defaultBlockState().setValue(LeverBlock.FACE, AttachFace.FLOOR).setValue(LeverBlock.FACING, Direction.NORTH);
 		put(level, set, LEVER, lever);
 		built.put(LEVER, lever);
+		put(level, set, LIVE_A, RadarAddonMod.TEST_LIVE.get().defaultBlockState());
+		put(level, set, LIVE_B, RadarAddonMod.TEST_LIVE.get().defaultBlockState());
 		put(level, set, H1, Blocks.OAK_PLANKS.defaultBlockState());
 		put(level, set, H2, Blocks.IRON_BLOCK.defaultBlockState());
 		put(level, set, H3, Blocks.OAK_PLANKS.defaultBlockState());
@@ -234,7 +239,7 @@ public final class TurretGameTest {
 			}
 		off = ringYard.subtract(ringWorld);
 		// the glue goes on the ship, as a player glues a turret built on a ship (VS does not carry entities into the shipyard)
-		level.addFreshEntity(new SuperGlueEntity(level, new AABB(yard(new BlockPos(3, Y + 2, 3)), yard(new BlockPos(8, Y + 5, 8)))));
+		level.addFreshEntity(new SuperGlueEntity(level, new AABB(yard(new BlockPos(3, Y + 2, 3)), yard(new BlockPos(8, Y + 6, 8)))));
 		int same = 0;
 		for (Map.Entry<BlockPos, BlockState> e : built.entrySet()) {
 			if (level.getBlockState(yard(e.getKey())) == e.getValue()) {
@@ -412,7 +417,12 @@ public final class TurretGameTest {
 						TurretRingBlockEntity be = ring();
 						CranePartEntity p = be == null ? null : be.part();
 						int n = p == null ? -1 : p.getContraption().getBlocks().size();
-						check(be != null && be.active() && n == built.size(), f("S activate: active, the part holds %d blocks (built %d)", n, built.size()));
+						check(be != null && be.active() && n == built.size() + 2, f("S activate: active, the part holds %d blocks (built %d + 2 stand-ins)", n, built.size()));
+						// P1b: the live blocks never left the shipyard; their block entities are the same objects
+						liveBeA = level().getBlockEntity(yard(LIVE_A));
+						check(level().getBlockState(yard(LIVE_A)).is(RadarAddonMod.TEST_LIVE.get()) && level().getBlockState(yard(LIVE_B)).is(RadarAddonMod.TEST_LIVE.get())
+								&& liveBeA != null && be.liveCells().size() == 2 && partHas(local(LIVE_A)) && partHas(local(LIVE_B)),
+								"L activate: both live blocks are still real blocks in the shipyard, listed by the ring, with stand-ins in the part");
 						int left = 0;
 						for (BlockPos b : built.keySet()) {
 							if (!level().getBlockState(yard(b)).isAir()) left++;
@@ -420,7 +430,7 @@ public final class TurretGameTest {
 						check(left == 0, "S activate: every turret cell in the shipyard is empty (" + left + " left)");
 						check(level().getBlockState(ringYard).is(TurretRegistry.RING.get()) && level().getBlockState(yard(H1)).is(Blocks.OAK_PLANKS)
 								&& level().getBlockState(ringYard.below()).is(Blocks.IRON_BLOCK), "S activate: ring, deck and control blocks untouched");
-						int glue = level().getEntitiesOfClass(SuperGlueEntity.class, new AABB(yard(new BlockPos(3, Y + 2, 3)), yard(new BlockPos(8, Y + 5, 8)))).size();
+						int glue = level().getEntitiesOfClass(SuperGlueEntity.class, new AABB(yard(new BlockPos(3, Y + 2, 3)), yard(new BlockPos(8, Y + 6, 8)))).size();
 						check(glue == 0, "S activate: the glue entity left the world (kept by the ring), found " + glue);
 					});
 					shot("turret-1-active");
@@ -442,6 +452,20 @@ public final class TurretGameTest {
 						double a = Math.toRadians(37.0);
 						Vec3 want = pc.add(-Math.sin(a) * 2.0, 0.0, Math.cos(a) * 2.0);
 						check(got.distanceTo(want) < 1.0e-3, f("S yaw: Create's transform puts the south point where yaw 37 says (off by %.5f)", got.distanceTo(want)));
+						// P1b: the frame a live block's code asks agrees with where Create carries its stand-in
+						Vec3 builtPoint = Vec3.atCenterOf(yard(LIVE_A)).add(0.3, 0.2, -0.4);
+						Vec3 viaFrames = com.yourname.radaraddon.turret.TurretFrames.point(level(), yard(LIVE_A), builtPoint, 1.0F);
+						Vec3 viaCreate = be.part().toGlobalVector(Vec3.atCenterOf(local(LIVE_A)).add(0.3, 0.2, -0.4), 1.0F);
+						check(viaFrames.distanceTo(viaCreate) < 1.0e-6 && viaFrames.distanceTo(builtPoint) > 0.5,
+								f("L frame: TurretFrames.point = Create's transform of the stand-in (off by %.7f; moved %.2f from the built cell)", viaFrames.distanceTo(viaCreate), viaFrames.distanceTo(builtPoint)));
+						Vec3 d0 = new Vec3(0.2, 0.5, -0.8).normalize();
+						Vec3 d1 = com.yourname.radaraddon.turret.TurretFrames.direction(level(), yard(LIVE_A), d0, 1.0F);
+						Vec3 back = com.yourname.radaraddon.turret.TurretFrames.directionToBuilt(level(), yard(LIVE_A), d1, 1.0F);
+						check(d1.distanceTo(be.part().applyRotation(d0, 1.0F)) < 1.0e-6 && back.distanceTo(d0) < 1.0e-9, "L frame: directions turn with the part and come back");
+						check(level().getBlockState(yard(LIVE_A)).getCollisionShape(level(), yard(LIVE_A)).isEmpty()
+								&& !level().getBlockState(yard(H1)).getCollisionShape(level(), yard(H1)).isEmpty()
+								&& com.yourname.radaraddon.turret.TurretFrames.point(level(), yard(H1), builtPoint, 1.0F) == builtPoint,
+								"L frame: a live block has no collision at its built cell; any other block is untouched");
 						check(be.command(TurretLease.HAND, 37.0, Double.NaN) && !be.command(TurretLease.AI, 0.0, Double.NaN) && Math.abs(be.yawTarget() - 37.0) < 1.0e-6,
 								"S lease: an AI write is refused while a hand holds the turret");
 					});
@@ -453,6 +477,8 @@ public final class TurretGameTest {
 						dq = Math.toDegrees(2 * Math.acos(Math.min(1.0, Math.abs(x[0] * y[0] + x[1] * y[1] + x[2] * y[2] + x[3] * y[3]))));
 					}
 					check(c != null && dq < 0.05, f("S yaw: the client's part is turned as the server's (off by %.4f deg)", dq));
+					double[] turn = com.yourname.radaraddon.turret.TurretFrames.renderTurn(mc.level, yard(LIVE_A), 1.0F);
+					check(turn != null && Math.abs(turn[3] - 37.0) < 0.5, "L frame: the client knows the live block and its turret's yaw (" + (turn == null ? "null" : f("%.2f", turn[3])) + ")");
 					shot("turret-2-yaw37");
 					// camera above the lever for the click
 					srv(() -> {
@@ -496,6 +522,25 @@ public final class TurretGameTest {
 					check(cl != null && sv != null && cl == sv, "S interact: the client's turret shows the same trapdoor state");
 					shot("turret-4-trapdoor");
 					srv(() -> {
+						Vec3 l = partToWorld(Vec3.atCenterOf(local(LIVE_A)).add(0, 0.4, 0));
+						Vec3 up = shipDir(new Vec3(0, 1, 0)), side = shipDir(new Vec3(1, 0, 0));
+						camera(l.add(up.scale(2.2)).add(side.scale(0.6)), l);
+					});
+					step = 90;
+				}
+				case 90 -> {
+					if (!wait(t, 2.0)) return;
+					useKey();
+					step = 91;
+				}
+				case 91 -> {
+					if (!wait(t, 1.5)) return;
+					srv(() -> {
+						int uses = TestLiveBlock.USES.getOrDefault(yard(LIVE_A).asLong(), 0);
+						check(uses == 1 && TestLiveBlock.USES.size() == 1, "L interact: the use key on the stand-in is one click on the real block at its built position (" + uses + ")");
+					});
+					shot("turret-4b-live-click");
+					srv(() -> {
 						Vec3 c = shipToWorld(Vec3.atCenterOf(ringYard.above(2)));
 						camera(c.add(-11, 7, -13), c);
 						// control shots at the deck blocks: planks and iron at 4 blocks/tick, into their outer faces
@@ -510,7 +555,7 @@ public final class TurretGameTest {
 						fire(level(), CBCEntityTypes.SHOT.get(), hullCentre(H2), shipDir(new Vec3(-1, 0, 0)), 4.0, 4.0);
 						fire(level(), CBCEntityTypes.SHOT.get(), hullCentre(H3), shipDir(new Vec3(1, 0, 0)), low, 2.0);
 					});
-					step++;
+					step = 10;
 				}
 				case 10 -> {
 					if (!wait(t, 3.0)) return;
@@ -525,6 +570,8 @@ public final class TurretGameTest {
 						fire(level(), CBCEntityTypes.SHOT.get(), w1, partDir(new Vec3(0, 0, -1)), 4.0, 4.0);
 						fire(level(), CBCEntityTypes.SHOT.get(), ir, partDir(new Vec3(0, 0, 1)), 4.0, 4.0);
 						lowRound = fire(level(), CBCEntityTypes.SHOT.get(), lo, partDir(new Vec3(-1, 0, 0)), (Double) memo.get("low"), 2.0);
+						// P1b: a fast shot into the second live block's stand-in
+						fire(level(), CBCEntityTypes.SHOT.get(), partToWorld(Vec3.atCenterOf(local(LIVE_B))), partDir(new Vec3(0, 0, -1)), 4.0, 4.0);
 					});
 					step++;
 				}
@@ -541,6 +588,9 @@ public final class TurretGameTest {
 						}
 						check(near == 3, "S hit: the blocks next to the planks target are still there (" + near + " of 3)");
 						check(w1 || ir || lo, "S hit: at least one turret block was shot away (else nothing was tested)");
+						check(level().getBlockState(yard(LIVE_B)).isAir() && !partHas(local(LIVE_B)) && ring().liveCells().size() == 1,
+								"L hit: the stand-in shot away took the real block with it (shipyard cell " + level().getBlockState(yard(LIVE_B)).getBlock() + ", live left " + ring().liveCells().size() + ")");
+						check(level().getBlockState(yard(LIVE_A)).is(RadarAddonMod.TEST_LIVE.get()) && partHas(local(LIVE_A)), "L hit: the other live block is untouched");
 						if (!lo) {
 							check(lowRound.isRemoved(), "S hit: the stopped round is gone (removed=" + lowRound.isRemoved() + ")");
 						}
@@ -609,7 +659,7 @@ public final class TurretGameTest {
 						}
 						memo.put("want", want);
 						memo.put("gone", gone);
-						check(gone == ring().lostBlocks(), "S stow: the ring counted the blocks shot away (" + ring().lostBlocks() + ", part shows " + gone + ")");
+						check(gone + 1 == ring().lostBlocks(), "S stow: the ring counted the blocks shot away (" + ring().lostBlocks() + ": part shows " + gone + " + 1 live)");
 						ring().requestToggle(null);
 					});
 					step++;
@@ -635,10 +685,13 @@ public final class TurretGameTest {
 						check(level().getBlockState(yard(LEVER)).getValue(LeverBlock.POWERED) != built.get(LEVER).getValue(LeverBlock.POWERED)
 								&& level().getBlockState(yard(TRAP)).getValue(TrapDoorBlock.OPEN) != built.get(TRAP).getValue(TrapDoorBlock.OPEN),
 								"S stow: the lever and the trapdoor kept the state they were clicked to");
-						int glue = level().getEntitiesOfClass(SuperGlueEntity.class, new AABB(yard(new BlockPos(3, Y + 2, 3)), yard(new BlockPos(8, Y + 5, 8)))).size();
+						int glue = level().getEntitiesOfClass(SuperGlueEntity.class, new AABB(yard(new BlockPos(3, Y + 2, 3)), yard(new BlockPos(8, Y + 6, 8)))).size();
 						check(glue == 1, "S stow: the glue is back (" + glue + ")");
 						int parts = level().getEntitiesOfClass(CranePartEntity.class, new AABB(ringYard).inflate(8)).size();
 						check(parts == 0, "S stow: no part entity left (" + parts + ")");
+						check(level().getBlockEntity(yard(LIVE_A)) == liveBeA && !level().getBlockState(yard(LIVE_A)).getCollisionShape(level(), yard(LIVE_A)).isEmpty()
+								&& level().getBlockState(yard(LIVE_B)).isAir() && be.liveCells().isEmpty(),
+								"L stow: the live block is the same block entity, solid again; the destroyed one's cell is empty");
 						be.requestToggle(null);
 					});
 					shot("turret-7-stowed");
@@ -649,7 +702,7 @@ public final class TurretGameTest {
 					srv(() -> {
 						TurretRingBlockEntity be = ring();
 						int n = be.part() == null ? -1 : be.part().getContraption().getBlocks().size();
-						check(be.active() && n == built.size() - (Integer) memo.get("gone"), "S again: activated again with " + n + " blocks");
+						check(be.active() && n == built.size() - (Integer) memo.get("gone") + 1 && be.liveCells().size() == 1, "S again: activated again with " + n + " blocks (1 stand-in)");
 						be.command(TurretLease.HAND, -90.0, 90.0);
 					});
 					step++;

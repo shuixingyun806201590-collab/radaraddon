@@ -18,7 +18,7 @@ for n in CraneBaseBlockEntity CraneRigProbeLog; do cp $LIMB/$n.java.txt $P/crane
 cp $LIMB/VS2ReflectionHelper.java.txt $P/vs2/VS2ReflectionHelper.java
 cp $HERE/VsPhysics.java.txt $P/vs2/VsPhysics.java
 cp $LIMB/CraneRigRenderer.java.txt $P/client/CraneRigRenderer.java
-for n in TurretClientSetup TurretGameTest; do cp $HERE/$n.java.txt $P/selftest/$n.java; done
+for n in TurretClientSetup TurretGameTest TestLiveBlock TestLiveBlockEntity; do cp $HERE/$n.java.txt $P/selftest/$n.java; done
 # CraneRigSpike: the real Params class and warnOnce, without its command / ticking (as the limb self-test)
 python3 - "$J/crane/rig/CraneRigSpike.java" "$P/crane/rig/CraneRigSpike.java" <<'PY'
 import sys
@@ -68,6 +68,9 @@ for d in blockstates models/block models/item; do
 done
 cp $R/data/radaraddon/loot_tables/blocks/turret_ring.json $T/jar/data/radaraddon/loot_tables/blocks/
 cp $R/assets/radaraddon/lang/en_us.json $R/assets/radaraddon/lang/zh_cn.json $T/jar/assets/radaraddon/lang/
+# the live tag as shipped plus the test block
+mkdir -p $T/jar/data/radaraddon/tags/blocks
+printf '{"replace": false, "values": [{"id": "radaraddon:weaponcontrolsystem_2", "required": false}, "radaraddon:test_live"]}\n' > $T/jar/data/radaraddon/tags/blocks/turret_live.json
 cp $HERE/mods.toml.txt $T/jar/META-INF/mods.toml
 cp $HERE/mixins.turrettest.json.txt $T/jar/mixins.turrettest.json
 printf '{"pack":{"description":"turret self-test","pack_format":15}}\n' > $T/jar/pack.mcmeta

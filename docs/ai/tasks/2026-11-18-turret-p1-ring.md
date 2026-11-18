@@ -8,6 +8,7 @@
 - 基线：`integrate-20261014@6d0b11a6`｜分支名：`feat/turret-loader`（含 `plan/turret-loader` 的策划卡）
 - 部署：本卡不部署
 - 相关技术卡：[TK-022](../../../工作经验/tech/TK-022-turret-ring.md)（本卡新建）；TK-005、TK-010、TK-013（CBC / 吊机）、TK-016、TK-018、TK-017
+- P1b 另动 `rcws/RcwsStationBlockEntity`（1 处）、`rcws/RcwsMountPose`（3 处）、`rcws/MgRcwsBlock`（形状）、`client/RcwsStationRenderer`（1 处），新增 `rcws/RcwsTurretFrame`——**需与 rcws owner 协调**，见 6b
 - 共享文件（各一行）：`RadarAddonMod`（注册 `TurretRegistry`）、`mixins.radaraddon.json`（一条混入）、`pickaxe.json`（一个 id）、`lang/zh_cn.json` `lang/en_us.json`（文件末尾追加 11 键）
 - 不许碰：`crane/*`、`limb/*`、`crew/*`、`ai/ground/*`、`GroundTurretArmor` 与它的混入、VS 物理、主通道、既有 Registry ID / NBT
 
@@ -74,6 +75,13 @@
   - 关键数值（第 4 轮日志 [evidence/turret-p1/turret-test-run4.log](evidence/turret-p1/turret-test-run4.log)）：CBC 实心弹质量 3、木板韧性 3、铁块韧性 9；4 格/刻的快弹木板与铁块在甲板和炮塔上都被打穿，0.4 格/刻的慢弹两边都打不动；机炮两边同发数。
   - 截图（同目录）：`turret-2-yaw37.png`（倾斜的船上炮塔转 37°）、`turret-4-trapdoor.png`（真按键打开活板门）、`turret-6-after-fire.png`（逐格弹孔，甲板对照块被打掉，慢弹停在对照块旁）、`turret-7-stowed.png`（收起后落回、弹孔保留）。
 - **没做 / 运行未验**：整模组 gradle 编译（无 `libs/`）；第 4 段第 6 条全部游戏内检查项；区块未加载 / 超 Create 上限两种拒绝（走的是 Create 自己的异常路径，未单独造场景）；存档重进。
+
+### 6b P1b 留位功能方块（用户 11-18："这个重机枪或者我们 mod 的武器站要能被正常使用，或者远程进入操作使用"；重机枪是以后我们自己做的内容）
+- **设计**：标签 `radaraddon:turret_live` 里的方块（先只有机枪武器站 `weaponcontrolsystem_2`）激活时**不搬进构件**，仍是原位的真方块——方块实体、界面、遥控、AI、网络包、存档都不变。`turret/TurretFrames` 回答"这一格是不是某座激活炮塔的留位方块、炮塔转了多少"，并把点 / 方向从搭建时的坐标换到炮塔现在带到的位置。构件里放同状态的占位格（`TurretContraption.addStandIn`）承担碰撞、点击、受击：右键占位格 = 对真方块 `use`（`TurretLiveInteraction`，经 Create 自己的交互注册表，无混入）；占位格被打掉 = 真方块被毁；真方块没了占位格跟着撤。座圈新增存档 / 同步键 `TurretLiveCells`（相对座圈的坐标）。
+- **武器站接线**（`rcws/*`，他人模块，各处只加一两行，未在容器编译）：服务端 `RcwsStationBlockEntity.stationFrame` 包一层新类 `RcwsTurretFrame`；客户端 / 通用 `RcwsMountPose.worldPoint / worldLook / localDir` 先过 `TurretFrames`；`RcwsStationRenderer` 画之前按炮塔转角绕枢轴转；`MgRcwsBlock` 留位时形状为空并声明 `dynamicShape()`（方块状态会缓存形状，不声明则不生效——容器第 5 轮查出）。不在激活炮塔上时这些调用都是原值返回。
+- **容器真客户端（运行已验·容器，第 6 轮，[日志](evidence/turret-p1/turret-test-run6-live.log)）**：`TURRET_TEST done: 47 pass, 0 fail`，GL 错误 0。用替身留位方块（带方块实体、形状写法与 `MgRcwsBlock` 相同、`use` 计数）新增 9 项：激活后两块留位方块仍在船坞且有占位格；`TurretFrames.point` 与 Create 对占位格的变换一致（差 0）；方向来回一致；原位无碰撞、别的方块不受影响；客户端知道转角；真使用键点占位格 = 真方块收到 1 次点击；占位格被 CBC 打掉 → 真方块消失；另一块不受影响；收起后还是**同一个方块实体对象**、碰撞恢复。
+- **运行待验（用户整合包）**：真机枪武器站装在炮塔上——模型是否画在转过去的位置、炮镜遥控进入、瞄准与弹着（两层旋转）、AI / ECS 使用、装弹箱（右键占位格）、被 CBC 打掉；`rcws` 这几处改动的整模组编译。
+- **限制**：座圈上至少要有一块普通方块（留位方块不能直接当枢轴）；重机炮武器站（带独立炮管方块）与机炮吊舱还没进标签；其他模组的功能方块不在此列。
 
 ## 7 风险与未知
 - 用户包是 CBC 5.8.3edited：`TurretHits` 反射的三个成员名（`getBallisticProperties`、`lastPenetratedBlock`、`penetrationTime`）、`CBCConfigs.SERVER.munitions.*` 四个配置、`ClientboundPlayBlockHitEffectPacket` 构造器须在本机 jar 上核对；对不上时炮塔块打不动并记一次 WARN，不崩。

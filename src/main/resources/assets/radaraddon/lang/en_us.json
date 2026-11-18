@@ -2855,5 +2855,6 @@
   "message.radaraddon.turret_ring.part_missing": "The turret's chunk is not loaded; it cannot be stowed now",
   "message.radaraddon.turret_ring.internal_error": "Turret operation failed; see the server log",
   "message.radaraddon.turret_ring.look": "Look at a turret ring (within 8 blocks)",
-  "message.radaraddon.turret_ring.not_active": "The turret is not active, is being stowed, or is held by another operator"
+  "message.radaraddon.turret_ring.not_active": "The turret is not active, is being stowed, or is held by another operator",
+  "message.radaraddon.turret_ring.live_only": "Only weapon stations on the ring: a turret needs at least one ordinary block (right above the ring) to carry them"
 }

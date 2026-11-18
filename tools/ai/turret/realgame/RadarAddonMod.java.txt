@@ -29,9 +29,20 @@ public class RadarAddonMod {
 					.updateInterval(20)
 					.build("crane_part"));
 
+	public static final DeferredRegister<net.minecraft.world.level.block.Block> TEST_BLOCKS = DeferredRegister.create(ForgeRegistries.BLOCKS, MOD_ID);
+	public static final DeferredRegister<net.minecraft.world.level.block.entity.BlockEntityType<?>> TEST_BES = DeferredRegister.create(ForgeRegistries.BLOCK_ENTITY_TYPES, MOD_ID);
+	/** P1b: a stand-in for a functional block of ours (in the live tag by the test jar's own tag file). */
+	public static final RegistryObject<net.minecraft.world.level.block.Block> TEST_LIVE = TEST_BLOCKS.register("test_live",
+			com.yourname.radaraddon.selftest.TestLiveBlock::new);
+	public static final RegistryObject<net.minecraft.world.level.block.entity.BlockEntityType<com.yourname.radaraddon.selftest.TestLiveBlockEntity>> TEST_LIVE_BE =
+			TEST_BES.register("test_live", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
+					.of(com.yourname.radaraddon.selftest.TestLiveBlockEntity::new, TEST_LIVE.get()).build(null));
+
 	public RadarAddonMod() {
 		IEventBus bus = FMLJavaModLoadingContext.get().getModEventBus();
 		ENTITIES.register(bus);
+		TEST_BLOCKS.register(bus);
+		TEST_BES.register(bus);
 		com.yourname.radaraddon.turret.TurretRegistry.register(bus);
 		LOGGER.info("[TURRET self-test] mod constructed, contraption type {}",
 				com.yourname.radaraddon.bread.cannon.RadarAddonContraptionTypes.CRANE_PART);

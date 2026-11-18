@@ -1,6 +1,6 @@
 # TK-022 炮塔座圈：让 Create 构件炮塔"像 VS 结构"（按格受击、可交互），不用 CBC 炮座、不做 VS 子船
 
-- 状态：P1 已实现（座圈、转方位、Create 自带交互、CBC 炮弹按格受击、收起守恒）；容器真客户端 38 项过；整模组未 gradle 编译，用户整合包运行待验｜首次：2026-11-18｜最近复发：—
+- 状态：P1 已实现（座圈、转方位、Create 自带交互、CBC 炮弹按格受击、收起守恒）+ P1b 留位功能方块（机枪武器站接线未编译）；容器真客户端 47 项过；整模组未 gradle 编译，用户整合包运行待验｜首次：2026-11-18｜最近复发：—
 - 关键词：炮塔 座圈 装载器 turret_ring 强力胶 激活 收起 按方块摧毁 逐格 穿甲 onClip calculateBlockPenetration 拉杆 活板门 构件交互 CranePartEntity TurretHits TurretPen 机炮累积伤害 回落 租约 GroundTurretPort CrewGunBackend
 - 牵涉模块：`turret/*`、`mixin/cbc/MixinAbstractCannonProjectileTurretBlocks`、复用 `crane/rig`（CranePartEntity / CranePartContraption / CraneSearchContraption / CraneRigServo / CraneRigFollow）
 - 相关：[PL-023](../../docs/ai/plans/PL-023-turret-loader-20261118.md)、[P1 卡](../../docs/ai/tasks/2026-11-18-turret-p1-ring.md)、[TK-005](TK-005-nested-contraption.md)、[TK-010](TK-010-taov-tank-turret.md)、[TK-013 CBC](TK-013-cbc-cannons.md)、[TK-013 吊机](TK-013-crane-flat-rig.md)、[TK-016](TK-016-vs-contraption-transition.md)、[TK-018](TK-018-crew-control.md)；容器台 `tools/ai/turret/realgame/`
@@ -27,7 +27,11 @@ turret_ring（方块 + 方块实体，唯一 tick 源，存档只追加 Turret* 
 - 受击：`onClip` 钩子反射进 `TurretHits.tryClip`：线段 世界 → 船坞 → 部件局部（当前姿态，与碰撞同源）→ `TurretRay` 逐格 → 方块碰撞形状求交 → 按距离排序逐块用 `TurretPen`（照抄 CBC 算式）+ CBC 自己的装甲表判定。碎了 = 部件里该格改成空气（Create 的方块变更包同步）并重建碰撞。
 - 单写者：`TurretLease`（手 > 车组炮手 > AI，40 刻不写即释放）；`halt` 显式停转。
 
+## 留位功能方块（P1b）
+我们自己的功能方块（武器站）按"方块位置"被界面、遥控、AI、网络包寻址，搬进构件就全断。做法：标签 `radaraddon:turret_live` 的方块激活时留在原位当真方块，`TurretFrames`（两端各一张弱引用表，座圈每刻登记）给出炮塔转角，方块自己的代码在出世界坐标前过它；构件里放同状态占位格管碰撞 / 点击 / 受击。接一种方块要做四件事：进标签；位置 / 方向出口过 `TurretFrames.point / direction / directionToBuilt`；渲染器用 `renderTurn`；形状在 `TurretFrames.live` 时返回空并给方块属性加 `dynamicShape()`。
+
 ## 不变量
+- 留位方块只收自己代码已过 `TurretFrames` 的方块；占位格与真方块同生死（占位被打掉 → 毁真方块；真方块没了 → 撤占位）；收起前剔除占位格（否则会在原位再写一个没有方块实体的同名方块）。
 - 姿态只有座圈伺服一个来源；渲染、碰撞、受击、收起都用部件实体的同一姿态。客户端不自己按 20 Hz 跑。
 - 炮塔方块的受击数值只从 CBC 取（装甲表、弹的弹道属性、CBC 配置），算式与 CBC 一致；改 `TurretPen` 先跑 `tools/ai/turret/test_turret_pure.sh --mutate`，再跑容器对照（同弹同速打车体与炮塔，结果必须一致）。
 - 不调 CBC 的 `calculateBlockPenetration`、不 pin / discard CBC 炮弹；只改弹的质量与"上次穿透"状态（CBC 自己也这样改）。
@@ -39,6 +43,7 @@ turret_ring（方块 + 方块实体，唯一 tick 源，存档只追加 Turret* 
 ## 无效试法 / 坑
 - 把构件方块的虚拟坐标喂给 CBC 自己的穿甲函数：它写世界方块（事实 2）。
 - 测试里先放胶后建船（事实 5）；在客户端线程读服务端方块实体（事实 6）。
+- 留位方块只覆写 `getCollisionShape` 不加 `dynamicShape()`：方块状态缓存了形状，覆写不被调用（容器第 5 轮）。
 - 方案 B（炮塔做 VS 子船 + 约束）、C（沿用 TAOV 结构炮塔）：见 PL-023 §4，未做。
 
 ## P1 没做（PL-023 P2–P6）

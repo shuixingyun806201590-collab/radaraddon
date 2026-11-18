@@ -83,6 +83,7 @@ public final class TurretHits {
 	@SubscribeEvent
 	public static void onServerStopped(ServerStoppedEvent event) {
 		ACTIVE.clear();
+		TurretFrames.clearServer();
 	}
 
 	/**

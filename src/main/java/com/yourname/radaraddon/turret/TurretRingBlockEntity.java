@@ -43,12 +43,12 @@ import org.slf4j.Logger;
  * west, i.e. clockwise seen from above). Stowing turns the turret back to 0 first and only then puts the blocks back.
  * <p>
  * Saved here (new keys only, nothing keyed by a ship id): {@code TurretActive}, {@code TurretPart}, {@code TurretYaw},
- * {@code TurretGlue}, {@code TurretStow}, {@code TurretLost}, {@code TurretDmg}. Top-level class.
+ * {@code TurretGlue}, {@code TurretStow}, {@code TurretLost}, {@code TurretDmg}, {@code TurretLiveCells}. Top-level class.
  */
 public class TurretRingBlockEntity extends SmartBlockEntity implements CranePartOwner {
 	private static final Logger LOG = com.mojang.logging.LogUtils.getLogger();
 	static final String NBT_ACTIVE = "TurretActive", NBT_PART = "TurretPart", NBT_YAW = "TurretYaw", NBT_GLUE = "TurretGlue",
-			NBT_STOW = "TurretStow", NBT_LOST = "TurretLost", NBT_DMG = "TurretDmg", NBT_TIME = "TurretTime";
+			NBT_STOW = "TurretStow", NBT_LOST = "TurretLost", NBT_DMG = "TurretDmg", NBT_TIME = "TurretTime", NBT_LIVE = "TurretLiveCells";
 	/** Default traverse (deg/s) and the fastest a command may ask for. */
 	public static final double SLEW_DEFAULT = 24.0, SLEW_MAX = 90.0;
 	static final int SYNC_TICKS = 10, REBIND_TICKS = 10;
@@ -64,6 +64,8 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 	private CraneRigFollow follow;
 	private WeakReference<CranePartEntity> bound = new WeakReference<>(null);
 	private List<AABB> glue = List.of();
+	/** P1b: the turret's live blocks (TurretFrames): real blocks left in the world, by position. Saved and synced. */
+	private List<BlockPos> live = List.of();
 	private boolean toggleNextTick;
 	@Nullable
 	private UUID toggleBy;
@@ -101,6 +103,26 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 
 	public TurretLease lease() {
 		return lease;
+	}
+
+	/** P1b: the live blocks' positions (never modified in place). */
+	public List<BlockPos> liveCells() {
+		return live;
+	}
+
+	public boolean isLive(BlockPos pos) {
+		return active && live.contains(pos);
+	}
+
+	/** Centre of the pivot cell: what the turret turns about (this block's coordinates: world or shipyard). */
+	public Vec3 pivotCentre() {
+		return Vec3.atCenterOf(TurretAssembler.pivot(worldPosition));
+	}
+
+	/** Yaw between the last two ticks (rendering). */
+	public double yaw(float partialTicks) {
+		CraneRigServo s = servo;
+		return s == null ? 0.0 : s.value(0, partialTicks);
 	}
 
 	/** Current yaw (deg, see the class comment); 0 when not active. */
@@ -224,6 +246,7 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 			active = true;
 			partId = o.part();
 			glue = o.glue();
+			live = o.live();
 			servo = freshServo();
 			follow = null;
 			bound = new WeakReference<>(null);
@@ -240,7 +263,7 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 	private void putBack(ServerLevel sl, boolean force, @Nullable ServerPlayer player) {
 		TurretAssembly o;
 		try {
-			o = TurretAssembler.disassemble(sl, worldPosition, part(), glue, force);
+			o = TurretAssembler.disassemble(sl, worldPosition, part(), glue, live, force);
 		} catch (RuntimeException e) {
 			LOG.error("[turret] stowing at {} failed", worldPosition.toShortString(), e);
 			o = TurretAssembly.failed(TurretAssembler.msg("internal_error"));
@@ -263,9 +286,11 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 		follow = null;
 		bound = new WeakReference<>(null);
 		glue = List.of();
+		live = List.of();
 		stowing = false;
 		partial.clear();
 		TurretHits.forget(this);
+		TurretFrames.forget(this);
 	}
 
 	/** Broken (Create calls this only when not unloading the chunk): the turret goes back into the world as built. */
@@ -274,7 +299,7 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 		super.remove();
 		if (level instanceof ServerLevel sl && active && VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
 			try {
-				TurretAssembler.disassemble(sl, worldPosition, part(), glue, true);
+				TurretAssembler.disassemble(sl, worldPosition, part(), glue, live, true);
 			} catch (RuntimeException e) {
 				LOG.error("[turret] putting back (ring broken) at {} failed", worldPosition.toShortString(), e);
 			}
@@ -300,10 +325,51 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 		}
 		p.setBlock(local.immutable(), new StructureBlockInfo(info.pos(), Blocks.AIR.defaultBlockState(), null));
 		c.invalidateColliders();
+		// P1b: a live block's stand-in was shot away - the real block goes with it
+		BlockPos real = TurretAssembler.pivot(worldPosition).offset(local);
+		if (live.contains(real)) {
+			dropLive(real);
+			if (level.getBlockState(real).is(TurretRegistry.LIVE)) {
+				level.destroyBlock(real, false);
+			}
+			sendData();
+		}
 		partial.remove(local.asLong());
 		lost++;
 		setChanged();
 		return true;
+	}
+
+	private void dropLive(BlockPos real) {
+		List<BlockPos> left = new ArrayList<>(live);
+		left.remove(real);
+		live = List.copyOf(left);
+		TurretFrames.forget(this);
+	}
+
+	/**
+	 * P1b, server, every {@link #REBIND_TICKS}: a live block that is no longer there (broken, replaced) loses its stand-in
+	 * in the part.
+	 */
+	private void checkLive() {
+		if (live.isEmpty() || level == null || level.getGameTime() % REBIND_TICKS != 0L) {
+			return;
+		}
+		for (BlockPos real : live) {
+			if (level.isLoaded(real) && !level.getBlockState(real).is(TurretRegistry.LIVE)) {
+				dropLive(real);
+				CranePartEntity p = part();
+				BlockPos local = real.subtract(TurretAssembler.pivot(worldPosition));
+				if (p != null && p.getContraption().getBlocks().containsKey(local)) {
+					StructureBlockInfo info = p.getContraption().getBlocks().get(local);
+					p.setBlock(local, new StructureBlockInfo(info.pos(), Blocks.AIR.defaultBlockState(), null));
+					p.getContraption().invalidateColliders();
+				}
+				setChanged();
+				sendData();
+				return;   // the list changed; the rest next time
+			}
+		}
 	}
 
 	/** Adds autocannon damage to a turret block; the new total. */
@@ -391,11 +457,15 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 			e.beforePose();
 			e.setPose(Vec3.atLowerCornerOf(TurretAssembler.pivot(worldPosition)), rotation(s.value(0)));
 		}
+		if (!live.isEmpty()) {
+			TurretFrames.track(this);
+		}
 		if (client) {
 			return;
 		}
 		ServerLevel sl = (ServerLevel) level;
 		TurretHits.track(this);
+		checkLive();
 		healPartial(sl.getGameTime());
 		boolean moving = s.moving();
 		if (stowing && !moving && Math.abs(CraneRigMath.wrap(s.value(0))) < 1.0e-6) {
@@ -436,6 +506,13 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 		}
 		compound.putBoolean(NBT_STOW, stowing);
 		compound.putInt(NBT_LOST, lost);
+		if (!live.isEmpty()) {
+			long[] cells = new long[live.size()];
+			for (int i = 0; i < cells.length; i++) {
+				cells[i] = live.get(i).subtract(worldPosition).asLong();   // relative: survives a ship's shipyard moving
+			}
+			compound.putLongArray(NBT_LIVE, cells);
+		}
 		if (clientPacket) {
 			return;
 		}
@@ -471,6 +548,16 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 		active = compound.getBoolean(NBT_ACTIVE) && partId != null;
 		stowing = active && compound.getBoolean(NBT_STOW);
 		lost = active ? compound.getInt(NBT_LOST) : 0;
+		List<BlockPos> cells = new ArrayList<>();
+		if (active) {
+			for (long c : compound.getLongArray(NBT_LIVE)) {
+				cells.add(worldPosition.offset(BlockPos.of(c)));
+			}
+		}
+		if (!cells.equals(live)) {
+			live = List.copyOf(cells);
+			TurretFrames.forget(this);
+		}
 		if (!clientPacket) {
 			List<AABB> boxes = new ArrayList<>();
 			ListTag g = compound.contains(NBT_GLUE, Tag.TAG_LIST) ? compound.getList(NBT_GLUE, Tag.TAG_COMPOUND) : new ListTag();

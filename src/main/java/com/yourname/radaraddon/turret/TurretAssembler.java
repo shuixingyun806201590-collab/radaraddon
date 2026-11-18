@@ -61,9 +61,14 @@ public final class TurretAssembler {
 			}
 		}
 		BlockPos pivot = pivot(ring);
-		CranePartContraption part = new CranePartContraption();
-		if (!part.fillFromWorld(level, pivot, world)) {
-			return TurretAssembly.failed(msg("no_structure"));
+		// P1b: our live blocks stay in the world; the part gets a stand-in for each (TurretFrames)
+		List<BlockPos> taken = new ArrayList<>(), live = new ArrayList<>();
+		for (BlockPos p : world) {
+			(level.getBlockState(p).is(TurretRegistry.LIVE) ? live : taken).add(p.immutable());
+		}
+		TurretContraption part = new TurretContraption();
+		if (!part.fillFromWorld(level, pivot, taken)) {
+			return TurretAssembly.failed(msg(live.isEmpty() ? "no_structure" : "live_only"));
 		}
 		Set<BlockPos> all = new HashSet<>(world);
 		Set<SuperGlueEntity> glue = new HashSet<>();
@@ -84,22 +89,30 @@ public final class TurretAssembler {
 		for (SuperGlueEntity g : glue) {
 			g.discard();
 		}
+		for (BlockPos p : live) {
+			part.addStandIn(p, level.getBlockState(p));
+		}
+		if (!live.isEmpty()) {
+			part.fitBounds();
+		}
 		Vec3 anchor = Vec3.atLowerCornerOf(pivot);
 		CranePartEntity e = CranePartEntity.create(level, part, anchor);
 		e.setOwner(ring);
 		e.setPose(anchor, CraneRigMath.IDENTITY);
 		level.addFreshEntity(e);
-		LOG.info("[turret] activated at {}: {} blocks, {} glue boxes, part {}", ring.toShortString(), count, glueBoxes.size(), e.getUUID());
-		return new TurretAssembly(true, e.getUUID(), List.copyOf(glueBoxes), count, msg("activated", count));
+		LOG.info("[turret] activated at {}: {} blocks, {} live blocks left in place, {} glue boxes, part {}", ring.toShortString(), count, live.size(),
+				glueBoxes.size(), e.getUUID());
+		return new TurretAssembly(true, e.getUUID(), List.copyOf(glueBoxes), List.copyOf(live), count, msg("activated", count + live.size()));
 	}
 
 	/**
 	 * The turret back as blocks, as built (the caller turned it back to yaw 0; {@code force}: the ring was broken,
 	 * whatever is there goes back at once). Blocks shot off the turret (air entries) are dropped from the part first, so
-	 * nothing is written over what stands there now. A part that is gone while its chunk is loaded counts as lost; one
+	 * nothing is written over what stands there now; so are the stand-ins of {@code live} blocks (P1b). A part that is gone while its chunk is loaded counts as lost; one
 	 * whose chunk is not loaded refuses the stow unless forced.
 	 */
-	public static TurretAssembly disassemble(ServerLevel level, BlockPos ring, @Nullable CranePartEntity part, List<AABB> glue, boolean force) {
+	public static TurretAssembly disassemble(ServerLevel level, BlockPos ring, @Nullable CranePartEntity part, List<AABB> glue, List<BlockPos> live,
+			boolean force) {
 		BlockPos pivot = pivot(ring);
 		int count = 0;
 		if (part == null || !part.isAlive()) {
@@ -108,7 +121,12 @@ public final class TurretAssembler {
 			}
 			LOG.warn("[turret] the part of ring {} is gone (pivot loaded): nothing to put back", ring.toShortString());
 		} else {
-			part.getContraption().getBlocks().entrySet().removeIf(en -> en.getValue().state().isAir());
+			// the stand-ins of live blocks go too: the real blocks never left their cells
+			Set<BlockPos> standIns = new HashSet<>();
+			for (BlockPos p : live) {
+				standIns.add(p.subtract(pivot));
+			}
+			part.getContraption().getBlocks().entrySet().removeIf(en -> en.getValue().state().isAir() || standIns.contains(en.getKey()));
 			count = part.getContraption().getBlocks().size();
 			part.snapPose(Vec3.atLowerCornerOf(pivot), CraneRigMath.IDENTITY);
 			part.setOwner(null);
@@ -118,6 +136,6 @@ public final class TurretAssembler {
 			level.addFreshEntity(new SuperGlueEntity(level, g.move(ring.getX(), ring.getY(), ring.getZ())));
 		}
 		LOG.info("[turret] stowed at {}: {} blocks put back, {} glue boxes{}", ring.toShortString(), count, glue.size(), force ? " (ring broken)" : "");
-		return new TurretAssembly(true, null, List.of(), count, msg("stowed", count));
+		return new TurretAssembly(true, null, List.of(), List.of(), count, msg("stowed", count));
 	}
 }
