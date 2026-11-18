@@ -234,7 +234,7 @@ public final class FriendGroup implements SoldierGroup {
         int n = 0;
         for (FriendlySoldier s : new ArrayList<>(of(l, p.getUUID()))) {
             switch (what) {
-                case "hold" -> { s.hold = s.blockPosition(); s.attack = null; }
+                case "hold" -> { s.hold = s.blockPosition(); s.attack = null; s.holdYaw = p.getYRot(); }
                 case "follow" -> { s.hold = null; s.attack = null; }
                 case "dismiss" -> s.discard();
                 default -> { continue; }
@@ -258,7 +258,8 @@ public final class FriendGroup implements SoldierGroup {
         if (c == null || !SoldierWhere.inWorld(c[0] + .5, c[2] + .5)) return new FriendReply("radaraddon.soldier.squad.no_point");
         Vec3 at = new Vec3(c[0] + .5, c[1], c[2] + .5);
         int n = 0;
-        for (FriendlySoldier s : of(l, p.getUUID())) { s.attack = at; s.hold = null; n++; }
+        float yaw = (float) (Math.toDegrees(Math.atan2(at.z - p.getZ(), at.x - p.getX())) - 90);   // SOLDIER-4B3: owner -> point
+        for (FriendlySoldier s : of(l, p.getUUID())) { s.attack = at; s.hold = null; s.holdYaw = yaw; n++; }
         return new FriendReply("radaraddon.soldier.squad.attack", n, c[0], c[1], c[2]);
     }
 
@@ -273,7 +274,9 @@ public final class FriendGroup implements SoldierGroup {
             q.tradeY = k.getY();
             q.tradeZ = k.getZ();
             q.tradeAt = now;
+            q.tradeSoldier = true;   // SOLDIER-4B3
         }
+        q.claims.release(s.member());
         if (!(s.level() instanceof ServerLevel l)) return;
         List<FriendlySoldier> mates = new ArrayList<>();
         for (FriendlySoldier o : of(l, s.owner)) if (o != s && o.isAlive() && o.squad == s.squad) mates.add(o);

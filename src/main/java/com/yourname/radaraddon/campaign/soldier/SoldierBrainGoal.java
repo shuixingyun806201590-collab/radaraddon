@@ -92,6 +92,18 @@ public final class SoldierBrainGoal extends Goal {
     private long throwPoseUntil = Long.MIN_VALUE / 2;
     /** SOLDIER-4B1: fan search for a move-up / fall-back spot: 8 blocks out to at most 12. */
     static final double FAN_MIN = 8, FAN_MAX = 12;
+    /**
+     * SOLDIER-4B3: the lost soldier's spot was this soldier's (or a trade on a soldier) - its hunt is a firing position near it
+     * (soldierHunt, looked for once when the target was lost: huntPending until the cover budget allows); a watch from cover
+     * (shoulder looks out now and then, crouched waiting); the burst sums; the debug lines' clocks.
+     */
+    private boolean seenSoldier, huntPending, hadAim, watchPeeking, coverFire;
+    private Vec3 soldierHunt;
+    private long nextWatch, blockedLogAt = Long.MIN_VALUE / 2, standoffLogAt = Long.MIN_VALUE / 2;
+    private int crouchFor, noSight;
+    /** SOLDIER-4B3: a squad's watch lasts this long after its last contact (ticks); a known threat this long; a soldier's own hunt arrives within. */
+    static final int WATCH_CONTACT = 600, WATCH_THREAT = 600, CROUCH_HYST = 10;
+    static final double SOLDIER_AT_HUNT = 1.0, FIREPOS_NEAR = 8, HUNT_MIN = 2, HUNT_MAX = 8, FLANK_MIN = 6;
 
     public SoldierBrainGoal(SoldierBody body) {
         this.body = body;
@@ -116,6 +128,13 @@ public final class SoldierBrainGoal extends Goal {
 
     @Override
     public void tick() {
+        if (!SoldierMob.DEBUG) { run(); return; }
+        long t0 = System.nanoTime();
+        run();
+        SoldierCost.goal(s.level().getGameTime(), System.nanoTime() - t0);
+    }
+
+    private void run() {
         if (!(s.level() instanceof ServerLevel l)) return;
         if (brain == null) {
             brain = new SoldierBrain(body.kind());
@@ -125,6 +144,8 @@ public final class SoldierBrainGoal extends Goal {
             sense.shotRay = SoldierKind.launcher(brain.kind) ? () -> true : () -> SoldierPathBudget.ray(s.level().getGameTime(), 1);
         }
         long now = l.getGameTime();
+        // SOLDIER-4B3: a due burst sum lands before the sleep check; the shooter killed back by it does nothing more this tick
+        if (s instanceof SoldierMob m && !SoldierFire.settle(l, m, burstOver())) return;
         throwStep(l, now);   // SOLDIER-4B1: before the sleep check - a due throw is never missed
         double near = body.group().referenceDistance(body, l);
         if (SoldierPathBudget.asleep(near)) {
@@ -164,7 +185,7 @@ public final class SoldierBrainGoal extends Goal {
         sense.moving = !s.getNavigation().isDone();
         // SOLDIER-2: the squad's bounding turn, hunting the last seen spot, the patrol spot
         SoldierSquad squad = body.group().squad(body);
-        if (squad != null && aim != null) squad.sawEnemy(now);
+        if (squad != null && aim != null) squad.sawEnemy(now, npc != null);   // SOLDIER-4B3: of a soldier or not
         // SOLDIER-4B1: falling back / holding the point (no hunt, angle, peek, patrol); on the way back every kind bounds
         boolean fallback = squad != null && squad.skipPick(now), retreating = squad != null && squad.retreating(now);
         sense.fallback = fallback;
@@ -172,9 +193,15 @@ public final class SoldierBrainGoal extends Goal {
         sense.throwing = throwing || now < throwPoseUntil;
         sense.mayMove = squad == null || squad.mayMove(body.member(), brain.kind == SoldierKind.LMG, now, retreating);
         sense.tacticPoint = tactic != null;
-        hunt = aim != null || fallback ? null : lastSeen != null ? lastSeen : (now % 20 == s.getId() % 20 || hunt == null) ? body.group().searchSpot(body, now) : hunt;
+        // SOLDIER-4B3 (B3 3): a lost soldier is hunted only to a firing position near its spot (none: stay; SoldierChase)
+        chase(l, now, squad);
+        boolean chaseSoldier = seenSoldier && lastSeen != null;
+        hunt = SoldierChase.hunt(aim != null || fallback, chaseSoldier, lastSeen, soldierHunt, now % 20 == s.getId() % 20, () -> body.group().searchSpot(body, now), hunt);
         sense.searchPoint = hunt != null;
-        sense.atSearch = hunt != null && Math.hypot(s.getX() - hunt.x, s.getZ() - hunt.z) <= 3;
+        sense.atSearch = hunt != null && Math.hypot(s.getX() - hunt.x, s.getZ() - hunt.z) <= (chaseSoldier ? SOLDIER_AT_HUNT : 3);
+        sense.lastKnown = SoldierChase.lastKnown(seenSoldier, lastSeen != null);
+        sense.weak = s.getHealth() < s.getMaxHealth() * 0.5f;   // SOLDIER-4B3 (B3 1): no move up under half health
+        if (squad != null && (now + s.getId()) % 20 == 0) squad.claims.refresh(body.member(), s.getX(), s.getZ(), now);
         // SOLDIER-2b: walking the squad's patrol loop counts as holding the objective (no running back to its seed)
         double[] wp = squad != null && !fallback && !squad.inContact(now) && !squad.searching ? squad.waypoint() : null;
         if (wp != null && Math.hypot(s.getX() - body.goalX(), s.getZ() - body.goalZ()) < 60) {
@@ -187,7 +214,19 @@ public final class SoldierBrainGoal extends Goal {
         var dm = s.getDeltaMovement();
         stopTicks = dm.x * dm.x + dm.z * dm.z < 0.0004 ? stopTicks + 1 : 0;
         sense.stoppedTicks = stopTicks;
-        duel(l, now, squad);
+        // SOLDIER-4B3: a watch from cover - no target, a way to watch (a fresh threat, else the body's watch point), the squad in a
+        // fight within 30 s; after a soldier contact it does not patrol
+        Vec3 watchAt = null;
+        if (aim == null && !SoldierKind.launcher(brain.kind) && squad != null && now - squad.lastContact <= WATCH_CONTACT) {
+            Vec3 t = body.threat();
+            watchAt = t != null && now - body.threatAt() <= WATCH_THREAT ? t : body.watchPoint(l);
+        }
+        boolean watch = watchAt != null && SoldierCover.covered(world, s.getBlockX(), s.getBlockY(), s.getBlockZ(), watchAt.x, watchAt.z);
+        sense.noPatrol = watch && squad.lastContactSoldier;
+        boolean wantCrouch = watch && brain.state == SoldierBrain.HOLD && !sense.moving;
+        if (wantCrouch == sense.crouchWait) crouchFor = 0;
+        else if (++crouchFor >= CROUCH_HYST) { sense.crouchWait = wantCrouch; crouchFor = 0; }
+        duel(l, now, squad, watch ? watchAt : null);
         duck(l, now, squad);
         // SOLDIER-4A #3 (after duel: a trade's killer spot is not an own sighting): a squad mate of the other team is moving up
         // right now while this one covers; own sighting within 100 ticks; nobody of ours on the line to that spot
@@ -198,10 +237,17 @@ public final class SoldierBrainGoal extends Goal {
         int before = brain.state;
         brain.step(sense, rng);
         calls(now, squad, before);
-        if (brain.state == SoldierBrain.PEEK && lastState != SoldierBrain.PEEK) { peekOrigin = s.position(); lastPeek = brain.peekType; }
+        if (brain.state == SoldierBrain.PEEK && lastState != SoldierBrain.PEEK) {
+            peekOrigin = s.position();
+            // SOLDIER-4B3: a watch look does not count in the bait-then-swing sequence; it stays out until after the next look
+            watchPeeking = sense.watchPeek;
+            if (!watchPeeking) lastPeek = brain.peekType;
+            sense.peekLook = watchPeeking ? SoldierPathBudget.look(near) + 1 : 0;
+        }
+        if (brain.state != SoldierBrain.PEEK) { sense.peekLook = 0; watchPeeking = false; }
         if (aim != null) lastPeek = SoldierDuel.NONE;   // a fight resets the bait-then-swing sequence
         if (brain.state != SoldierBrain.PEEK && brain.state != SoldierBrain.RETURN && lastState == SoldierBrain.RETURN) peekOrigin = null;
-        if (lastState == SoldierBrain.HUNT && brain.state != SoldierBrain.HUNT && aim == null) lastSeen = null;   // looked there: done
+        if (lastState == SoldierBrain.HUNT && brain.state != SoldierBrain.HUNT && aim == null) forget();   // looked there: done
         if (brain.state == SoldierBrain.PATROL && lastState != SoldierBrain.PATROL && wp == null) patrol = patrolSpot(l);
         if (lastState == SoldierBrain.HUNT && brain.state == SoldierBrain.HUNT && sense.atSearch) body.group().visited(body);
         if (brain.state == SoldierBrain.ENGAGE && lastState != SoldierBrain.ENGAGE) tactic = null;
@@ -215,7 +261,9 @@ public final class SoldierBrainGoal extends Goal {
         else { poseNow = next; poseHeld = 0; }
         body.setSoldierPose(next);
         move(l, now, near, aside);
-        face(sense.throwing && throwTo != null ? throwTo : threat);
+        face(sense.throwing && throwTo != null ? throwTo : threat != null ? threat : watchAt, watch);
+        diagnostics(now);
+        if (brain.fire && s instanceof SoldierMob m && !SoldierFire.settle(l, m, false)) return;   // SOLDIER-4B3: before the shot
         if (brain.fire) {
             Vec3 at = brain.suppress ? lastSeen : fireAt;
             if (at != null) {
@@ -243,11 +291,19 @@ public final class SoldierBrainGoal extends Goal {
      * player last seen standing still is probably holding an angle (swing wide more often). The spot is the first side that has
      * a standable cell; kept while the peek runs.
      */
-    private void duel(ServerLevel l, long now, SoldierSquad squad) {
+    private void duel(ServerLevel l, long now, SoldierSquad squad, Vec3 watchAt) {
         boolean trade = false;
+        sense.watchPeek = false;
         if (aim == null && squad != null && now - squad.tradeAt <= 60 && Math.hypot(squad.tradeX - s.getX(), squad.tradeZ - s.getZ()) <= 24) {
             trade = true;
-            if (lastSeen == null || seenAt < squad.tradeAt) { lastSeen = new Vec3(squad.tradeX, squad.tradeY, squad.tradeZ); seenAt = squad.tradeAt; seenOwn = false; }
+            if (lastSeen == null || seenAt < squad.tradeAt) {
+                lastSeen = new Vec3(squad.tradeX, squad.tradeY, squad.tradeZ);
+                seenAt = squad.tradeAt;
+                seenOwn = false;
+                seenSoldier = squad.tradeSoldier;   // SOLDIER-4B3: a soldier's kill is hunted to a firing position (offset per member)
+                huntPending = seenSoldier;
+                soldierHunt = null;
+            }
         }
         if (brain.state == SoldierBrain.PEEK || brain.state == SoldierBrain.RETURN) {
             sense.atPeek = peekSpot != null && Math.hypot(s.getX() - peekSpot.x, s.getZ() - peekSpot.z) <= 0.8;
@@ -258,10 +314,17 @@ public final class SoldierBrainGoal extends Goal {
         sense.atOrigin = true;
         sense.peek = SoldierDuel.NONE;
         peekSpot = null;
-        if (aim != null || lastSeen == null || SoldierKind.launcher(brain.kind)) return;
+        if (aim != null || lastSeen == null || SoldierKind.launcher(brain.kind)) { watchLook(now, watchAt); return; }
         boolean holding = seenPrev != null && seenAt - seenPrevAt >= 10 && seenPrev.distanceTo(lastSeen) <= SoldierDuel.STILL;
         int type = SoldierDuel.choose(sense.inCover, true, trade, holding, lastPeek, rng.nextDouble());
-        if (type == SoldierDuel.NONE) return;
+        if (type == SoldierDuel.NONE) { watchLook(now, watchAt); return; }
+        // SOLDIER-4B3: on a firing position the peek is its lean-out cell (round the wall's end), not the 1.3-block side step
+        int[] lean = sense.inCover ? SoldierFirePos.side(world, s.getBlockX(), s.getBlockY(), s.getBlockZ(), lastSeen.x, lastSeen.z) : null;
+        if (lean != null) {
+            peekSpot = new Vec3(lean[0] + .5, lean[1], lean[2] + .5);
+            sense.peek = type;
+            return;
+        }
         int first = rng.nextBoolean() ? 1 : -1;
         for (int side : new int[]{first, -first}) {
             double[] p = SoldierDuel.peekPoint(s.getX(), s.getZ(), lastSeen.x, lastSeen.z, type, side);
@@ -271,6 +334,83 @@ public final class SoldierBrainGoal extends Goal {
             sense.peek = type;
             return;
         }
+    }
+
+    /** SOLDIER-4B3: a watch's shoulder look - every 60-100 ticks from HOLD, to the lean-out cell of this cover against watchAt. */
+    private void watchLook(long now, Vec3 watchAt) {
+        if (watchAt == null || brain.state != SoldierBrain.HOLD || now < nextWatch) return;
+        nextWatch = now + 60 + rng.nextInt(41);
+        int[] c = SoldierFirePos.side(world, s.getBlockX(), s.getBlockY(), s.getBlockZ(), watchAt.x, watchAt.z);
+        if (c == null) return;
+        peekSpot = new Vec3(c[0] + .5, c[1], c[2] + .5);
+        sense.watchPeek = true;
+    }
+
+    /** SOLDIER-4B3: the last seen spot and what it was are done with. */
+    private void forget() {
+        lastSeen = null;
+        seenSoldier = false;
+        huntPending = false;
+        soldierHunt = null;
+    }
+
+    /**
+     * SOLDIER-4B3 (B3 3): the hunt after a lost soldier - looked for once when the target is lost (or a soldier's kill is to be
+     * traded): a firing position HUNT_MIN..HUNT_MAX toward its spot (a trade: toward the spot shifted across the line by this
+     * member's offset), claimed; none: no hunt, the spot kept for the angle / peeks / suppression until the peek window ends or
+     * the soldier is back to holding.
+     */
+    private void chase(ServerLevel l, long now, SoldierSquad squad) {
+        if (aim != null) { hadAim = true; huntPending = false; soldierHunt = null; return; }
+        if (hadAim) { hadAim = false; if (seenSoldier && lastSeen != null) { huntPending = true; soldierHunt = null; } }
+        if (!seenSoldier || lastSeen == null) return;
+        int st = brain.state;
+        boolean idle = st == SoldierBrain.HOLD || st == SoldierBrain.MOVE || st == SoldierBrain.PATROL;
+        // the spot is done with after the peek window, or once back to holding with no firing position to go to: the old hunt
+        if (brain.lost >= SoldierDuel.PEEK_WINDOW || idle && soldierHunt == null && !huntPending) { forget(); return; }
+        if (!huntPending || !SoldierPathBudget.cover(now)) return;
+        huntPending = false;
+        double px = lastSeen.x, pz = lastSeen.z;
+        if (squad != null && squad.tradeSoldier && now - squad.tradeAt <= 60 && seenAt == squad.tradeAt) {
+            double dx = px - s.getX(), dz = pz - s.getZ(), d = Math.max(1e-3, Math.hypot(dx, dz));
+            int[] ra = rank();
+            double off = SoldierChase.offset(ra[0], ra[1]);
+            px += -dz / d * off;
+            pz += dx / d * off;
+        }
+        int[] used = new int[1];
+        int[] c = SoldierFirePos.fan(world, s.getBlockX(), s.getBlockY(), s.getBlockZ(), px - s.getX(), pz - s.getZ(), HUNT_MIN, HUNT_MAX,
+                lastSeen.x, lastSeen.z, squad == null ? null : squad.claims, body.member(), now, used);
+        SoldierCost.cells(now, used[0]);
+        soldierHunt = c == null ? null : new Vec3(c[0] + .5, c[1], c[2] + .5);
+        if (c != null && squad != null) squad.claims.take(c[0] + .5, c[2] + .5, body.member(), now);
+    }
+
+    /** {this soldier's rank among its squad's living members (by member number), how many live}. */
+    private int[] rank() {
+        int below = 0, alive = 1;
+        for (SoldierBody o : body.group().mates(body)) {
+            if (o == body || !o.mob().isAlive() || o.squad() != body.squad()) continue;
+            alive++;
+            if (o.member() < body.member()) below++;
+        }
+        return new int[]{below, alive};
+    }
+
+    /** SOLDIER-4B3: the gun's burst is over (its rounds out, a reload, or out of the shooting states) - a hitscan sum lands. */
+    private boolean burstOver() {
+        int st = brain.state;
+        return brain.gun.burstLeft <= 0 || brain.gun.reloading() || st != SoldierBrain.ENGAGE && st != SoldierBrain.ANGLE && st != SoldierBrain.PEEK;
+    }
+
+    /** SOLDIER-4B3 (card 3.7): the stand-off line (debug), at most every 2 s a soldier. */
+    private void diagnostics(long now) {
+        noSight = aim != null ? 0 : noSight + 1;
+        if (!SoldierMob.DEBUG || lastSeen == null || now - standoffLogAt < 40) return;
+        double d = Math.hypot(lastSeen.x - s.getX(), lastSeen.z - s.getZ());
+        if (!SoldierDuel.standoff(brain.lost, d, noSight)) return;
+        standoffLogAt = now;
+        RadarAddonMod.LOGGER.info("[Soldier] standoff {} lost {} dist {} state {}", s.getId(), brain.lost, Math.round(d * 10) / 10.0, brain.state);
     }
 
     /**
@@ -351,6 +491,7 @@ public final class SoldierBrainGoal extends Goal {
             body.ownSighting(aim, seenAt);   // SOLDIER-4B1: the squad's fall-back direction
             // SOLDIER-4A #5: the squad's first sighting after a quiet spell - "contact!" with a hand sign
             if (squad != null && squad.freshContact(tickNow) && say(squad, SoldierShout.CONTACT, tickNow)) signalUntil = tickNow + (long) SoldierPose.SIGNAL_LEN;
+            seenSoldier = ref instanceof SoldierMob;   // SOLDIER-4B3: a lost soldier is hunted to a firing position only
             if (ref instanceof SoldierMob m) npc = m.getUUID();   // SOLDIER-4D2a: another side's soldier (not a person: no town memory)
             else if (ref instanceof UUID u) person = u;
             else {
@@ -368,7 +509,8 @@ public final class SoldierBrainGoal extends Goal {
         long now = l.getGameTime();
         // SOLDIER-2: a fire fight from one spot also looks for the next cover (repositioning); searches share a per-tick budget
         needCover |= threat != null && !SoldierKind.antiAir(kind) && brain.state == SoldierBrain.ENGAGE && brain.engageT >= brain.repositionAt - 20;
-        cover = needCover && SoldierPathBudget.cover(now) ? SoldierCover.find(world, s.getBlockX(), s.getBlockY(), s.getBlockZ(), threat.x, threat.z, body.hasGoal(), body.goalX(), body.goalZ()) : needCover ? cover : null;
+        pickCover(squad, threat, needCover, !SoldierKind.antiAir(kind), now);
+        blocked(contacts, refs, now);
         tactic = nextTactic(l, squad, tickNow, kind);
     }
 
@@ -396,6 +538,8 @@ public final class SoldierBrainGoal extends Goal {
             lastSeen = aim;
             seenAt = l.getGameTime();
             seenOwn = true;
+            body.ownSighting(aim, seenAt);   // SOLDIER-4B3: the player's soldier keeps its own too (its watch's way)
+            seenSoldier = true;
             if (squad != null && squad.freshContact(tickNow) && say(squad, SoldierShout.CONTACT, tickNow)) signalUntil = tickNow + (long) SoldierPose.SIGNAL_LEN;
             if (refs.get(pick) instanceof SoldierMob m) npc = m.getUUID();
         }
@@ -406,8 +550,49 @@ public final class SoldierBrainGoal extends Goal {
         boolean needCover = threat != null && (body.recentlyHurt() || brain.gun.reloading());
         long now = l.getGameTime();
         needCover |= threat != null && brain.state == SoldierBrain.ENGAGE && brain.engageT >= brain.repositionAt - 20;
-        cover = needCover && SoldierPathBudget.cover(now) ? SoldierCover.find(world, s.getBlockX(), s.getBlockY(), s.getBlockZ(), threat.x, threat.z, body.hasGoal(), body.goalX(), body.goalZ()) : needCover ? cover : null;
+        pickCover(squad, threat, needCover, true, now);
+        blocked(contacts, refs, now);
         tactic = nextTactic(l, squad, tickNow, kind);
+    }
+
+    /**
+     * The look's cover (SOLDIER-2: hit, reloading or repositioning - the nearest cover, cover budget) and SOLDIER-4B3's firing
+     * position: fighting in the open a while (ENGAGE, a target in sight, not in cover) - the nearest firing position all round
+     * within FIREPOS_NEAR (SoldierFirePos.near, cover budget), only when no cover of the first kind is wanted. Both skip squad
+     * mates' claims and claim what they pick; a firing position is kept while the soldier runs there (COVER).
+     */
+    private void pickCover(SoldierSquad squad, Vec3 threat, boolean needCover, boolean mayFire, long now) {
+        int bx = s.getBlockX(), by = s.getBlockY(), bz = s.getBlockZ();
+        SoldierGround g = squad == null ? world : squad.claims.view(world, body.member(), now);
+        int[] keep = coverFire && !needCover && brain.state == SoldierBrain.COVER ? cover : null;
+        int[] was = cover;
+        boolean search = needCover && SoldierPathBudget.cover(now);
+        cover = search ? SoldierCover.find(g, bx, by, bz, threat.x, threat.z, body.hasGoal(), body.goalX(), body.goalZ()) : needCover ? cover : null;
+        if (search) SoldierCost.cells(now, SoldierCover.MAX_CELLS);   // its cap (find does not count)
+        coverFire = keep != null;
+        if (keep != null) cover = keep;
+        sense.firePosNear = false;
+        boolean exposed = !needCover && keep == null && mayFire && aim != null && brain.state == SoldierBrain.ENGAGE && brain.engageT >= SoldierBrain.EXPOSED_MIN && !sense.inCover;
+        if (exposed && SoldierPathBudget.cover(now)) {
+            int[] used = new int[1];
+            int[] c = SoldierFirePos.near(world, bx, by, bz, aim.x, aim.z, (int) FIREPOS_NEAR, squad == null ? null : squad.claims, body.member(), now, used);
+            SoldierCost.cells(now, used[0]);
+            if (c != null) { cover = c; coverFire = true; sense.firePosNear = true; }
+        }
+        if (cover != null && cover != was && squad != null) squad.claims.take(cover[0] + .5, cover[2] + .5, body.member(), now);
+    }
+
+    /** SOLDIER-4B3 (card 3.7, debug): the nearest enemy within 30 blocks not seen (the look's own rays, none cast here), every 2 s. */
+    private void blocked(List<SoldierContact> contacts, List<Object> refs, long now) {
+        if (!SoldierMob.DEBUG || aim != null || now - blockedLogAt < 40) return;
+        int best = -1;
+        for (int i = 0; i < contacts.size(); i++) {
+            SoldierContact c = contacts.get(i);
+            if (c.type == SoldierContact.SOLDIER && c.dist <= 30 && (best < 0 || c.dist < contacts.get(best).dist)) best = i;
+        }
+        if (best < 0 || contacts.get(best).visible) return;
+        blockedLogAt = now;
+        RadarAddonMod.LOGGER.info("[Soldier] blocked {} -> {} {}", s.getId(), refs.get(best) instanceof SoldierMob m ? m.getId() : -1, Math.round(contacts.get(best).dist * 10) / 10.0);
     }
 
     /** SOLDIER-4D2a: the other side's nearest soldiers (SoldierBodies) as contacts; the ref is the entity, the point its chest. */
@@ -428,18 +613,25 @@ public final class SoldierBrainGoal extends Goal {
     private Vec3 tacticSpot(ServerLevel l, Vec3 target) {
         double dx = target.x - s.getX(), dz = target.z - s.getZ(), d = Math.max(1e-3, Math.hypot(dx, dz));
         double ux = dx / d, uz = dz / d;
+        long now = l.getGameTime();
+        SoldierSquad squad = squadOf();
+        SoldierClaims claims = squad == null ? null : squad.claims;
+        int[] used = new int[1], c;
         if (body.member() % 2 == 1) {
             double side = (body.member() / 2) % 2 == 0 ? 1 : -1;
             double fx = target.x - uz * side * FLANK - ux * 4, fz = target.z + ux * side * FLANK - uz * 4;
-            int bx = Mth.floor(fx), bz = Mth.floor(fz);
-            double fy = groundY(l, fx, fz);
-            return world.standable(bx, Mth.floor(fy), bz) ? new Vec3(bx + .5, fy, bz + .5) : null;
+            // SOLDIER-4B3 (B3 2): a firing position on the target 6..12 blocks toward the flank spot (cover budget); none: no flank
+            if (!SoldierPathBudget.cover(now)) return null;
+            c = SoldierFirePos.fan(world, s.getBlockX(), s.getBlockY(), s.getBlockZ(), fx - s.getX(), fz - s.getZ(), FLANK_MIN, FAN_MAX, target.x, target.z, claims, body.member(), now, used);
+        } else {
+            if (d < AHEAD + 4 || !SoldierPathBudget.cover(now)) return null;
+            // SOLDIER-4B3 (B3 2): a firing position 8..min(12, d - 4) blocks out within 45 degrees of the target; none: no move up
+            c = SoldierFirePos.fan(world, s.getBlockX(), s.getBlockY(), s.getBlockZ(), ux, uz, FAN_MIN, Math.min(FAN_MAX, d - 4), target.x, target.z, claims, body.member(), now, used);
         }
-        if (d < AHEAD + 4 || !SoldierPathBudget.cover(l.getGameTime())) return null;
-        int ax = Mth.floor(s.getX() + ux * AHEAD), az = Mth.floor(s.getZ() + uz * AHEAD);
-        // SOLDIER-4B1 (PL-022 #4): the best cover 8..min(12, d - 4) blocks out within 45 degrees of the target; else as before
-        int[] c = SoldierCover.ahead(world, s.getBlockX(), s.getBlockY(), s.getBlockZ(), ux, uz, FAN_MIN, Math.min(FAN_MAX, d - 4), target.x, target.z, ax, az, new int[1]);
-        return c == null ? null : new Vec3(c[0] + .5, c[1], c[2] + .5);
+        SoldierCost.cells(now, used[0]);
+        if (c == null) return null;
+        if (claims != null) claims.take(c[0] + .5, c[2] + .5, body.member(), now);
+        return new Vec3(c[0] + .5, c[1], c[2] + .5);
     }
 
     /**
@@ -467,8 +659,15 @@ public final class SoldierBrainGoal extends Goal {
         double ux = dx / d, uz = dz / d;
         if (SoldierPathBudget.cover(l.getGameTime())) {
             int ax = Mth.floor(s.getX() + ux * AHEAD), az = Mth.floor(s.getZ() + uz * AHEAD);
-            int[] c = SoldierCover.ahead(world, s.getBlockX(), s.getBlockY(), s.getBlockZ(), ux, uz, FAN_MIN, FAN_MAX, threat.x, threat.z, ax, az, new int[1]);
-            if (c != null) return new Vec3(c[0] + .5, c[1], c[2] + .5);
+            long now = l.getGameTime();
+            SoldierGround g = squad == null ? world : squad.claims.view(world, body.member(), now);   // SOLDIER-4B3: mates' claims skipped
+            int[] used = new int[1];
+            int[] c = SoldierCover.ahead(g, s.getBlockX(), s.getBlockY(), s.getBlockZ(), ux, uz, FAN_MIN, FAN_MAX, threat.x, threat.z, ax, az, used);
+            SoldierCost.cells(now, used[0]);
+            if (c != null) {
+                if (squad != null) squad.claims.take(c[0] + .5, c[2] + .5, body.member(), now);
+                return new Vec3(c[0] + .5, c[1], c[2] + .5);
+            }
         }
         double rx = squad.retreatX - s.getX(), rz = squad.retreatZ - s.getZ(), rd = Math.hypot(rx, rz);
         if (rd < 1) return null;
@@ -820,9 +1019,10 @@ public final class SoldierBrainGoal extends Goal {
     }
 
     /** Turn the body to the threat while fighting (the art bakes the aim into the body; there is no separate head turn). */
-    private void face(Vec3 threat) {
+    private void face(Vec3 threat, boolean watch) {
         boolean fighting = sense.throwing || brain.state == SoldierBrain.ENGAGE || brain.state == SoldierBrain.ANGLE || brain.state == SoldierBrain.PEEK
-                || brain.state == SoldierBrain.RELOAD && threat != null && !sense.moving;
+                || brain.state == SoldierBrain.RELOAD && threat != null && !sense.moving
+                || watch && brain.state == SoldierBrain.HOLD;   // SOLDIER-4B3: watching from cover faces the way watched
         if (!fighting || threat == null) return;
         s.getLookControl().setLookAt(threat.x, threat.y, threat.z, 30f, 30f);
         float yaw = (float) (Mth.atan2(threat.z - s.getZ(), threat.x - s.getX()) * Mth.RAD_TO_DEG) - 90f;
