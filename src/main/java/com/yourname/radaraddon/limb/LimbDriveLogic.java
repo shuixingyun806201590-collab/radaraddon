@@ -49,11 +49,17 @@ public final class LimbDriveLogic {
 
 	/** LIMB-5 R1: the walking turn rate (deg/s) for a walk at {@code speed} m/s: TURN_RATE, less as fast as LAT_MAX allows. */
 	public static double turnRate(double speed) {
+		if (speed == Double.POSITIVE_INFINITY) {
+			return 0.0;   // R1 review: no turn at all, not the unlimited one
+		}
 		return speed > 1.0e-6 && Double.isFinite(speed) ? Math.min(TURN_RATE, Math.toDegrees(LAT_MAX / speed)) : TURN_RATE;
 	}
 
 	/** LIMB-5 R1: the most the walking turn rate asked changes a tick (deg/s) for a walk at {@code speed} m/s (LAT_JERK). */
 	public static double turnStep(double speed) {
+		if (speed == Double.POSITIVE_INFINITY) {
+			return 0.0;
+		}
 		return speed > 1.0e-6 && Double.isFinite(speed) ? Math.toDegrees(LAT_JERK / speed) / 20.0 : Double.POSITIVE_INFINITY;
 	}
 
@@ -120,9 +126,9 @@ public final class LimbDriveLogic {
 				return NONE;
 			}
 			case WALKING -> {
-				if (brake) {
-					return STOP;
-				}
+				// R1 review (11-18): S brakes as letting W go does (the throttle's braking, the turn eased out) and stops as soon as
+				// the throttle is at 0 - it went straight to the gait's own stop, slower from the top gear (9.0 s to under 0.2 m/s
+				// against 6.6 letting go)
 				double want = go ? 1.0 : 0.0;
 				if (want != st.throttleSent) {
 					st.throttleSent = want;
@@ -139,7 +145,7 @@ public final class LimbDriveLogic {
 					return TURN;
 				}
 				if (!go && throttleNow <= NO_THROTTLE) {
-					if (++st.idle >= IDLE_TICKS) {
+					if (brake || ++st.idle >= IDLE_TICKS) {
 						st.idle = 0;
 						return STOP;
 					}

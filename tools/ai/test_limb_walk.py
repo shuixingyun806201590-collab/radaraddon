@@ -1451,7 +1451,11 @@ public class WalkUnit {
   dc(bad, ws, D, WK, 0.8, LimbDriveLogic.NONE, Double.NaN, "walk D held without W: nothing more");
   dc(bad, ws, W | D, WK, 0.7, LimbDriveLogic.THROTTLE, 1.0, "walk W+D again: throttle first");
   ds(bad, ws, W | D, WK, 0.8, LimbDriveLogic.TURN_RATE, cs, 27, "walk W+D again: then the turn");
-  dc(bad, ws, S, WK, 1.0, LimbDriveLogic.STOP, Double.NaN, "walk S");
+  // R1 review (11-18): S brakes as letting W go (throttle 0, the turn eased out) and stops once the throttle is at 0
+  dc(bad, ws, S, WK, 1.0, LimbDriveLogic.THROTTLE, 0.0, "walk S: throttle 0");
+  ds(bad, ws, S, WK, 0.9, 0.0, cs, 27, "walk S: the turn eased out");
+  dc(bad, ws, S, WK, 0.5, LimbDriveLogic.NONE, Double.NaN, "walk S: braking");
+  dc(bad, ws, S, WK, 0.0, LimbDriveLogic.STOP, Double.NaN, "walk S: stops at no throttle (no IDLE_TICKS wait)");
   LimbDriveState is = new LimbDriveState();
   dc(bad, is, W, ST, 1.0, LimbDriveLogic.WALK, LimbDriveLogic.CRUISE, "idle start");
   dc(bad, is, 0, WK, 1.0, LimbDriveLogic.THROTTLE, 0.0, "idle let go");
@@ -1480,8 +1484,10 @@ public class WalkUnit {
     "drive_gears", "top " + LimbDriveLogic.TOP + ", turn at 23 m/s " + LimbDriveLogic.turnRate(23.0));
   u(LimbDriveMath.rate(23.0, 188.0) == 1.0 / 188.0 && LimbDriveMath.rate(5.0, 66.7) == LimbDriveMath.rate(5.0) && LimbDriveMath.rate(1.5, 32.0) == LimbDriveMath.rate(1.5)
     && LimbDriveMath.rate(23.0, Double.POSITIVE_INFINITY) == LimbDriveMath.rate(23.0)
-    && LimbDriveMath.rateDown(5.0, 66.7) == LimbGait.ACCEL_SPRINT / 100.0 && LimbDriveMath.rateDown(23.0, 188.0) == LimbGait.ACCEL_SPRINT / 460.0
-    && LimbDriveMath.rateDown(1.5, 32.0) == LimbGait.ACCEL_SPRINT / 30.0, "throttle_rate_ramp", "23 m/s: " + 1.0 / LimbDriveMath.rate(23.0, 188.0) / 20.0 + " s");
+    && LimbDriveMath.rateDown(5.0, 66.7) == LimbGait.ACCEL_SPRINT / 100.0 && LimbDriveMath.rateDown(23.0, 188.0) == LimbDriveMath.BRAKE_TOP / 460.0
+    && LimbDriveMath.rateDown(18.0, 150.0) == LimbDriveMath.BRAKE_TOP / 360.0 && LimbDriveMath.BRAKE_TOP <= 2.5
+    && LimbDriveMath.rateDown(1.5, 8.0) == LimbDriveMath.rate(1.5) && LimbDriveLogic.turnRate(Double.POSITIVE_INFINITY) == 0.0
+    && LimbDriveLogic.turnStep(Double.POSITIVE_INFINITY) == 0.0, "throttle_rate_ramp", "23 m/s: " + 1.0 / LimbDriveMath.rate(23.0, 188.0) / 20.0 + " s");
  }
 
  /**
@@ -1704,6 +1710,13 @@ MUTANTS = [
      "Math.min(TURN_RATE, Math.toDegrees(LAT_MAX / speed))", "TURN_RATE", ["units"]),
     ("the top gear's throttle at the run's acceleration (15 s to stop)", "limb/LimbDriveMath.java", "Math.max(r, 1.0 / rampTicks)", "r",
      ["units", "throttletop"]),
+    # R1 review (11-18)
+    ("the top gear braking at the cruise's 3 m/s² (with the server's jitter 18-28 deg leant)", "limb/LimbDriveMath.java",
+     "speed > LimbDriveLogic.CRUISE + 1.0e-6 ? BRAKE_TOP : LimbGait.ACCEL_SPRINT", "LimbGait.ACCEL_SPRINT", ["units", "topstopjit5", "topstopjitb1"]),
+    ("a small walk braking at the faster rates (an arched walker creeps 0.36 m/s for 3.1 s)", "limb/LimbDriveMath.java",
+     "if (!(Double.isFinite(speed) && speed > BRAKE_SLOW + 0.01)) {", "if (false) {", ["units", "throttleturnarch"]),
+    ("S stops a walk at once (the gait's own stop, slower than letting go)", "limb/LimbDriveLogic.java",
+     "				double want = go ? 1.0 : 0.0;\n				if (want != st.throttleSent) {", "				if (brake) {\n					return STOP;\n				}\n				double want = go ? 1.0 : 0.0;\n				if (want != st.throttleSent) {", ["units"]),
     ("the walking turn asked at once (real game 23 m/s: 10.9 / 13.5 deg leant in and out)", "limb/LimbDriveLogic.java",
      "double rate = slew(st.turnSent, go ? turn * turnRate(st.gearSpeed) : 0.0, turnStep(st.gearSpeed));",
      "double rate = go ? turn * turnRate(st.gearSpeed) : 0.0;", ["units"]),
@@ -2003,11 +2016,12 @@ SPINS = {"spinquad": ("full", 16.0), "spinfast": ("full", 14.5), "spinleft": ("f
 # straight ones; let go while turning, the arched walker steps its feet back under the hips creeping 0.15-0.25 m/s for 1.75 s
 # (in the game the walk stops half a second after the throttle reached 0 - LimbDriveLogic#IDLE_TICKS)
 THROTTLES = {"throttle": (1.0, 0.2, 3.0), "throttlearch": (1.0, 0.2, 3.0), "throttlerun": (1.0, 0.2, 5.0), "throttleturn": (1.0, 0.2, 3.0),
-             "throttleturnarch": (3.5, 0.4, 3.0), "throttletop": (1.0, 0.2, 8.5),
-             "cruiseturnstop": (1.0, 0.2, None), "cruiseturnstoparch": (1.0, 0.2, None), "topturnstop": (3.0, 0.7, None)}
-# R1 notes: throttleturnarch braked at R1's rate (0.5 s from 1.5 m/s) creeps 0.36 m/s for 3.1 s - the arched walker after a
-# left turn creeps so by command too (0.19 m/s 2.7 s after /radar_limb stop; after a right turn 0.12 at 1 s), not the
-# throttle's; the driver's own gears (cruiseturnstop*) settle within 0.5 s. topturnstop: braking from 18 m/s out of a turn the
+             "throttleturnarch": (2.0, 0.3, 3.0), "throttletop": (1.0, 0.2, 8.5),
+             "cruiseturnstop": (1.0, 0.2, None), "cruiseturnstoparch": (1.0, 0.2, None), "topturnstop": (3.0, 0.7, None),
+             **{f"topstopjit{k}": (3.0, 0.7, None) for k in range(1, 13)}, **{f"topstopjitb{k}": (3.0, 0.7, None) for k in range(1, 13)}}
+# R1 notes: throttleturnarch braked at R1's rate (0.5 s from 1.5 m/s) crept 0.36 m/s for 3.1 s and its gate was loosened to
+# (3.5, 0.4) without a word on the card - the R1 review (11-18) put it back to (2.0, 0.3): a walk of 1.5 m/s or slower brakes as
+# R0 (LimbDriveMath#BRAKE_SLOW); the driver's own gears (cruiseturnstop*) settle within 0.5 s. topturnstop: braking from 18 m/s out of a turn the
 # body follows the throttle (3 m/s²), then slides on at up to 0.5 m/s for 1.4 s (straight on 0.5 s, throttletop) - about a
 # metre, 7.5 s from 18 m/s to still. throttletop back to 0.8 of the speed in 6.8 s (at the run's 1.5 m/s²: 10.5)
 # R1: the driver's turns at the gears' speeds (LimbDriveLogic#turnRate) - {name: (deg/s asked, from walk second)}: up, under 10°,
@@ -2318,6 +2332,12 @@ def main():
             "cruiseturnstop": ["standwalk", "2", "5.0", "40000", "18", "legs3", "turn=-15@3", "straight=6", "thr=0@6", "idlestop", "jerk"],
             "cruiseturnstoparch": ["standwalk", "2", "5.0", "40000", "18", "legsarch", "turn=-15@3", "straight=6", "thr=0@6", "idlestop", "jerk"],
             "topturnstop": ["standwalk", "2", "18", "40000", "32", "legs3", "turn=4.170@13", "straight=18", "thr=0@18", "idlestop", "jerk"],
+            # R1 review (11-18): the top gear's stop out of a turn with the control's view 0-3 physics steps late at random (the
+            # real server's jitter), 12 seeds x 2 timings - at R1's 3 m/s² seed 5 leant 18.5 deg, the other timing 27.9
+            **{f"topstopjit{k}": ["standwalk", "2", "18", "40000", "32", "legs3", "turn=4.170@13", "straight=18", "thr=0@18", "idlestop", "jerk",
+                                  "lagjit=3", f"seed={k}"] for k in range(1, 13)},
+            **{f"topstopjitb{k}": ["standwalk", "2", "18", "40000", "28", "legs3", "turn=4.170@10", "straight=14", "thr=0@14", "idlestop", "jerk",
+                                   "lagjit=3", f"seed={k}"] for k in range(1, 13)},
             # R3g: a leg lost (shot off) standing / walking - quadrupeds of every leg kind, a heavy one, a hexapod, an octopod
             "loststand": ["stand", "2", "0", "40000", "12", "legs3", "lose=0@4"],
             "losttrot": ["standwalk", "2", "1.0", "40000", "16", "legs3", "lose=0@8"],
