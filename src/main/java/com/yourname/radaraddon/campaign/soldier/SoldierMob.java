@@ -53,9 +53,12 @@ public abstract class SoldierMob extends PathfinderMob implements SoldierBody {
     public float blendAt, drawYaw, drawFlat, drawCrouch, drawKick, lastAge = Float.NaN, lastDt = -1;
     public int clientShotAt = -1000;
     public float clientKickFrom;
+    /** SOLDIER-ANIM: the layered rig's client state (null until the sample draws this soldier). */
+    public SoldierRigState rig;
 
     protected SoldierMob(EntityType<? extends SoldierMob> type, Level level) {
         super(type, level);
+        moveControl = new SoldierMoveControl(this);   // SOLDIER-ANIM-P: vanilla plus a peek's straight slide
         if (getNavigation() instanceof GroundPathNavigation g) {
             g.setCanOpenDoors(true);
             g.setCanPassDoors(true);

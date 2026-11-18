@@ -1,0 +1,33 @@
+{
+  "replace": false,
+  "values": [
+    "radaraddon:compositearmourgray",
+    "radaraddon:compositearmourchartreuse",
+    "radaraddon:compositearmourblue",
+    "radaraddon:compositearmoursand",
+    "radaraddon:neralightblue",
+    "radaraddon:neragreen",
+    "radaraddon:nerachartreuse",
+    "radaraddon:compositearmourwhite",
+    "radaraddon:compositearmourlightblue",
+    "radaraddon:neralightgray",
+    "radaraddon:nerablack",
+    "radaraddon:compositearmourdarkchartreuse",
+    "radaraddon:compositearmourblack",
+    "radaraddon:neragray",
+    "radaraddon:compositearmourdarksand",
+    "radaraddon:nerablue",
+    "radaraddon:neralightgreen",
+    "radaraddon:compositearmourlightgreen",
+    "radaraddon:neradirt",
+    "radaraddon:compositearmourgreen",
+    "radaraddon:nerawhite",
+    "radaraddon:compositearmourlightgray",
+    "radaraddon:compositearmourdirt",
+    "radaraddon:nerasand",
+    "radaraddon:compositearmourgraygreen",
+    "radaraddon:compositearmourbrown",
+    "radaraddon:nerabrown",
+    "radaraddon:neragraygreen"
+  ]
+}

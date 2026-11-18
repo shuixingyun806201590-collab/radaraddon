@@ -26,6 +26,9 @@ public class CranePartRenderer extends ContraptionEntityRenderer<CranePartEntity
 		}
 		// the entity box already holds every orientation (CranePartContraption.rotationBounds); RIG-2 adds what it draws
 		AABB extra = CraneRigRenderer.cullBox(entity);
+		if (extra == null) {
+			extra = com.yourname.radaraddon.limb.art.LimbHingeRender.cullBox(entity);   // LIMB-4: a leg's first part draws its hinges
+		}
 		AABB box = (extra != null ? extra : entity.getBoundingBox()).inflate(1.0);
 		return frustum.isVisible(box) || super.shouldRender(entity, frustum, x, y, z);
 	}
@@ -35,5 +38,6 @@ public class CranePartRenderer extends ContraptionEntityRenderer<CranePartEntity
 			int overlay) {
 		super.render(entity, yaw, partialTicks, ms, buffers, overlay);
 		CraneRigRenderer.render(entity, partialTicks, ms, buffers);
+		com.yourname.radaraddon.limb.art.LimbHingeRender.render(entity, partialTicks, ms, buffers, overlay);   // LIMB-4: hinges per joint angle
 	}
 }

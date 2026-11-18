@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "radaraddon:block/compositearmourdirt"
+    },
+    "facing=east": {
+      "model": "radaraddon:block/compositearmourdirt",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "radaraddon:block/compositearmourdirt",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "radaraddon:block/compositearmourdirt",
+      "y": 270
+    }
+  }
+}

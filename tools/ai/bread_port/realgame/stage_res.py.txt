@@ -1,0 +1,24 @@
+"""Copy the B1 resources (from the manifest), the lang files, B1 loot tables and B1-only block tags into the test jar."""
+import csv, json, shutil, sys
+from pathlib import Path
+repo, out = Path(sys.argv[1]), Path(sys.argv[2])
+res = repo / "src/main/resources"
+ids = {r["id"] for r in csv.DictReader(open(repo / "docs/ai/evidence/bread-full/b1-blocks.csv", encoding="utf-8"))}
+n = 0
+for r in csv.DictReader(open(repo / "docs/ai/evidence/bread-full/assets-manifest.csv", encoding="utf-8")):
+    src = repo / r["target"]
+    dst = out / r["target"].replace("src/main/resources/", "")
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(src, dst); n += 1
+for lg in ("en_us", "zh_cn"):
+    d = out / f"assets/radaraddon/lang/{lg}.json"; d.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(res / f"assets/radaraddon/lang/{lg}.json", d)
+tags = ["data/minecraft/tags/blocks/mineable/pickaxe.json", "data/minecraft/tags/blocks/needs_iron_tool.json",
+        "data/radaraddon/tags/blocks/era.json", "data/radaraddon/tags/blocks/fencearmor.json"]
+for t in tags:
+    j = json.loads((res / t).read_text(encoding="utf-8"))
+    vals = [v for v in j["values"] if isinstance(v, str) and v.startswith("radaraddon:") and v.split(":")[1] in ids]
+    d = out / t; d.parent.mkdir(parents=True, exist_ok=True)
+    d.write_text(json.dumps({"replace": False, "values": vals}, indent=2), encoding="utf-8")
+    print("tag", t, len(vals))
+print("staged", n, "manifest files")

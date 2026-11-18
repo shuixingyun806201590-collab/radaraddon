@@ -164,6 +164,14 @@ public final class LimbDrive {
 		boolean fresh = seated && LimbDriveLogic.fresh(now, d.lastTick);
 		int keys = fresh ? d.keys : 0;
 		int state = walkerState(legs);
+		if (state == LimbDriveLogic.WALKING && legs.get(0).gaitSpeed() > 0.0) {
+			d.state.gearSpeed = legs.get(0).gaitSpeed();   // R1: the turn's limit by the walk's real speed (a driver taking over a fast walk too)
+			if (!Double.isFinite(d.state.turnSent)) {
+				// R1 review (11-18): a driver taking over eases the turn from the legs' own rate, not in a tick from nothing
+				double r = legs.get(0).turnRate();
+				d.state.turnSent = Double.isFinite(r) ? r : 0.0;
+			}
+		}
 		if (now >= d.holdUntil) {
 			double[] out = new double[1];
 			int a = LimbDriveLogic.decide(d.state, keys, state, legs.get(0).throttleNow(now), out);
@@ -236,7 +244,7 @@ public final class LimbDrive {
 			}
 			case LimbDriveLogic.WALK -> {
 				said = LimbWalk.walk(level, base, v, LimbGait.TROT);
-				key = v >= LimbDriveLogic.FAST ? "walk_fast" : "walk";
+				key = v >= LimbDriveLogic.TOP ? "walk_fast" : "walk";
 			}
 			case LimbDriveLogic.THROTTLE -> {
 				said = LimbWalk.throttle(level, base, v);

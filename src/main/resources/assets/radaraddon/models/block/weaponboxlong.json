@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/chang_tiao_wu_qi_xiang_",
+  "textures": {
+    "all": "radaraddon:block/chang_tiao_wu_qi_xiang_",
+    "particle": "radaraddon:block/chang_tiao_wu_qi_xiang_",
+    "0": "radaraddon:block/chang_tiao_wu_qi_xiang_"
+  },
+  "render_type": "solid"
+}

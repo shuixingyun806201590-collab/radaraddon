@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "radaraddon:block/rivetedrolledhomogeneousarmourblack"
+    },
+    "facing=east": {
+      "model": "radaraddon:block/rivetedrolledhomogeneousarmourblack",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "radaraddon:block/rivetedrolledhomogeneousarmourblack",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "radaraddon:block/rivetedrolledhomogeneousarmourblack",
+      "y": 270
+    }
+  }
+}

@@ -6,6 +6,11 @@ Each cell is voxelised at 1 px; only faces between a solid voxel and an empty on
 inner faces and nothing coplanar between neighbouring cells), merged into rectangles and written as zero-thickness
 elements. Models are authored facing south (+z = toward the tip, the limb's right = -x); the blockstates turn them.
 
+LIMB-4 (user 11-17 「趁早把刚做完的铰链推上去吧」「开始做2x2 3x3 5x5」): every standard hinge's block model is the approved look
+instead (art/limb/preview/hinge.html, scaled to the size; the radaraddon:limb_hinge loader bakes it per cell,
+tools/ai/test_limb_art.py checks it); the collision / outline shape stays this D (LimbHingeShape, the material() below). The
+wide joint keeps the voxel look until its own is approved.
+
     python tools/ai/limb/hinge_models.py          # writes into src/main/resources
     python tools/ai/limb/hinge_models.py --check  # exits 1 if a written file differs
 """
@@ -19,6 +24,9 @@ SIZES = (1, 2, 3, 5)
 TEX = {"body": "create:block/industrial_iron_block", "hub": "create:block/brass_block", "axle": "create:block/railway_casing",
        "plate": "create:block/andesite_casing"}
 FACING_Y = {"south": 0, "west": 90, "north": 180, "east": 270}
+# LIMB-4: the 1x1 hinge's model - the approved look, baked by the radaraddon:limb_hinge loader (limb/art/LimbHingeGeometry)
+HINGE_ART = {"parent": "minecraft:block/block", "loader": "radaraddon:limb_hinge", "kind": "std",
+             "textures": {"particle": "radaraddon:block/limb/plate"}}
 # R3e (LIMB-3): the wide-angle joint - the 1x1 hinge's shape, copper hubs (placeholder; its own look: LIMB-4)
 WIDE_ID = "limb_joint_wide"
 WIDE_TEX = dict(TEX, hub="create:block/copper_casing")
@@ -183,7 +191,8 @@ def files():
         variants = {}
         for cell in range(n ** 3):
             name = bid if n == 1 else f"{bid}/c{cell}"
-            out[f"assets/radaraddon/models/block/{name}.json"] = model(mesh(cell_local(n, cell), n, shift=8 if n % 2 == 0 else 0))
+            # LIMB-4: the approved look (loader; each cell draws its share, user 11-17 「开始做2x2 3x3 5x5」), the collision stays the D
+            out[f"assets/radaraddon/models/block/{name}.json"] = HINGE_ART if n == 1 else dict(HINGE_ART, size=n, cell=cell)
             for facing, y in FACING_Y.items():
                 key = f"facing={facing}" if n == 1 else f"cell={cell},facing={facing}"
                 v = {"model": f"radaraddon:block/{name}"}
@@ -191,7 +200,8 @@ def files():
                     v["y"] = y
                 variants[key] = v
         out[f"assets/radaraddon/blockstates/{bid}.json"] = {"variants": variants}
-        item = model(mesh(item_local(n), n)) if n > 1 else {"parent": f"radaraddon:block/{bid}"}
+        # LIMB-4: every size's item shows the approved look at one block (the 1x1 model)
+        item = {"parent": f"radaraddon:block/{block_id(1)}"} if n > 1 else {"parent": f"radaraddon:block/{bid}"}
         out[f"assets/radaraddon/models/item/{bid}.json"] = item
         entry = {"type": "minecraft:item", "name": f"radaraddon:{bid}"}
         pool = {"rolls": 1.0, "bonus_rolls": 0.0, "entries": [entry], "conditions": [{"condition": "minecraft:survives_explosion"}]}
@@ -203,12 +213,14 @@ def files():
                                                                   "random_sequence": f"radaraddon:blocks/{bid}"}
     # R3e: the wide-angle joint (one cell, as the 1x1 hinge)
     tag.append(f"radaraddon:{WIDE_ID}")
-    out[f"assets/radaraddon/models/block/{WIDE_ID}.json"] = model(mesh(cell_local(1, 0), 1), tex=WIDE_TEX)
+    # LIMB-4: the approved style's 1x1 wide-angle look (loader kind wide); bend=up: the same turned over about the leg
+    out[f"assets/radaraddon/models/block/{WIDE_ID}.json"] = dict(HINGE_ART, kind="wide")
+    out[f"assets/radaraddon/models/block/{WIDE_ID}_up.json"] = dict(HINGE_ART, kind="wide", bend="up")
     variants = {}
-    # R3h (user 11-18): bend=down / up - which way it bends (LimbWideJointBlock#BEND); one placeholder model for both (LIMB-4's art)
+    # R3h (user 11-18): bend=down / up - which way it bends (LimbWideJointBlock#BEND)
     for bend in ("down", "up"):
         for facing, y in FACING_Y.items():
-            v = {"model": f"radaraddon:block/{WIDE_ID}"}
+            v = {"model": f"radaraddon:block/{WIDE_ID}" + ("_up" if bend == "up" else "")}   # LIMB-4: its own model per bend
             if y:
                 v["y"] = y
             variants[f"bend={bend},facing={facing}"] = v
@@ -217,6 +229,17 @@ def files():
     out[f"data/radaraddon/loot_tables/blocks/{WIDE_ID}.json"] = {"type": "minecraft:block", "pools": [
         {"rolls": 1.0, "bonus_rolls": 0.0, "entries": [{"type": "minecraft:item", "name": f"radaraddon:{WIDE_ID}"}],
          "conditions": [{"condition": "minecraft:survives_explosion"}]}], "random_sequence": f"radaraddon:blocks/{WIDE_ID}"}
+    # LIMB-4 (user 11-18 「这个像机械动力的方块的方块还没美化吧」): the leg's base in the same style (loader kind base, a fixed block;
+    # south-authored: the leg out of its south face, turned as the hinges)
+    out["assets/radaraddon/models/block/limb_base.json"] = dict(HINGE_ART, kind="base")
+    base_variants = {}
+    for facing in ("north", "east", "south", "west"):
+        v = {"model": "radaraddon:block/limb_base"}
+        if FACING_Y[facing]:
+            v["y"] = FACING_Y[facing]
+        base_variants[f"facing={facing}"] = v
+    out["assets/radaraddon/blockstates/limb_base.json"] = {"variants": base_variants}
+    out["assets/radaraddon/models/item/limb_base.json"] = {"parent": "radaraddon:block/limb_base"}
     return out, tag
 
 
@@ -241,7 +264,7 @@ def main():
         for rel in bad[:10]:
             print("differs:", rel)
         return 1 if bad else 0
-    counts = {n: sum(len(o["elements"]) for r, o in out.items() if r.startswith(f"assets/radaraddon/models/block/{block_id(n)}")) for n in SIZES}
+    counts = {n: sum(len(o.get("elements", [])) for r, o in out.items() if r.startswith(f"assets/radaraddon/models/block/{block_id(n)}")) for n in SIZES}
     print("wrote", len(out), "files; elements per size", counts)
     return 0
 

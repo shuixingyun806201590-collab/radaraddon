@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "radaraddon:block/compositearmourdarkchartreuse"
+    },
+    "facing=east": {
+      "model": "radaraddon:block/compositearmourdarkchartreuse",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "radaraddon:block/compositearmourdarkchartreuse",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "radaraddon:block/compositearmourdarkchartreuse",
+      "y": 270
+    }
+  }
+}

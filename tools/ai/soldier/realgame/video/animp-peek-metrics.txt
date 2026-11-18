@@ -1,0 +1,18 @@
+pillar/S {'peeks': 15, 'first_shot': {'n': 15, 'median': 8, 'max': 8}, 'rounds': {'n': 15, 'median': 2, 'max': 3}, 'way_out': {'n': 15, 'median': 3, 'max': 4}, 'way_back': {'n': 15, 'median': 2, 'max': 2}, 'exposure': {'n': 15, 'median': 10, 'max': 12}, 'exposure_censored': 0, 'wait': {'n': 15, 'median': 35, 'max': 90}}
+pillar/W {'peeks': 4, 'first_shot': {'n': 4, 'median': 19.0, 'max': 19}, 'rounds': {'n': 4, 'median': 2.5, 'max': 3}, 'way_out': {'n': 3, 'median': 17, 'max': 17}, 'way_back': {'n': 4, 'median': 13.0, 'max': 13}, 'exposure': {'n': 4, 'median': 32.0, 'max': 33}, 'exposure_censored': 0, 'wait': {'n': 4, 'median': 29.5, 'max': 102}}
+pillar/same_side_pairs 0/12
+wallend/S {'peeks': 11, 'first_shot': {'n': 11, 'median': 8, 'max': 8}, 'rounds': {'n': 11, 'median': 2, 'max': 3}, 'way_out': {'n': 11, 'median': 4, 'max': 4}, 'way_back': {'n': 11, 'median': 2, 'max': 2}, 'exposure': {'n': 11, 'median': 9, 'max': 11}, 'exposure_censored': 0, 'wait': {'n': 11, 'median': 39, 'max': 104}}
+wallend/same_side_pairs 10/10
+player/S {'peeks': 9, 'first_shot': {'n': 9, 'median': 7, 'max': 7}, 'rounds': {'n': 9, 'median': 3, 'max': 3}, 'way_out': {'n': 9, 'median': 4, 'max': 4}, 'way_back': {'n': 9, 'median': 2, 'max': 2}, 'exposure': {'n': 9, 'median': 10, 'max': 10}, 'exposure_censored': 0, 'wait': {'n': 9, 'median': 33, 'max': 99}}
+player/same_side_pairs 8/8
+player_hurt_events_per_min 12.0
+raise overshoot (peak weight - 1): n 42, median 0.078, min 0.000, max 0.080
+lean within 3 ticks of the step (deg): n 42, median 11.8, min 9.8, max 12.0
+muzzle lift 3 ticks into the way back (deg): n 44, median 35.0, min 34.3, max 35.0
+lower clip at the spot by same-side count parity (0 = even: kneel 5 expected; 1 = odd: stand 0): {1: [0], 0: [5]}
+foot slip loop clips: n 471, median 0.0000, p95 0.0022 blocks/tick (ANIM 5.5: p95 <= 0.03)
+foot slip strafe (peek side steps): n 471, median 0.0000, p95 0.0022 blocks/tick (ANIM 5.5: p95 <= 0.03)
+raise: muzzle height overshoot 8.2%, right hand overshoot along its path 6.6% (card 4.6: 5-12%)
+recoil: chest back 0.06 - weapon moves [0.0, 0.0, 0.06], largest difference to arms / magazine 5.55e-17 blocks (card 4.6: <= 0.01)
+before (old brain, same scene): 2 peeks, first round +10 / +29 ticks, never back (peek -> engage standing outside; censored); player_hurt_events_per_min 22.0
+after: long waits (88-104) each hold a reload (64 ticks): the reload follows WAIT and returns to it

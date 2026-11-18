@@ -1,0 +1,130 @@
+package com.yourname.radaraddon.selftest;
+
+import com.yourname.radaraddon.crew.CrewSeatEntity;
+import com.yourname.radaraddon.crew.client.CrewGunKeys;
+import com.yourname.radaraddon.crew.client.CrewGunView;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+/**
+ * CREW-P3T container driver, client side (-Dcrew.p3t=...): the server (CrewP3TTurret) hands commands, the client presses the
+ * real keys - Shift tap (the sight), the attack key (a click, or held for the autocannon), V (manual traverse), S held; it aims
+ * by turning the player's view at the server's target (what the sight sends); per frame (on "eye+") the camera against the
+ * server's sight point. Screenshots of the sight. Top-level.
+ */
+@Mod.EventBusSubscriber(modid = "radaraddon", value = Dist.CLIENT)
+public final class CrewP3TTurretClient {
+    private CrewP3TTurretClient() {}
+
+    static int seen, tap = -1;
+    static boolean aim, eye, shotDone, shot2Done;
+    static double eyeMax;
+    static int frames;
+
+    static void say(String s) {
+        CrewP3TTurret.say("CLIENT " + s);
+    }
+
+    @SubscribeEvent
+    public static void onClientTick(TickEvent.ClientTickEvent e) {
+        if (e.phase != TickEvent.Phase.START || !CrewP3TTurret.on()) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.level == null) return;
+        boolean riding = mc.player.getVehicle() instanceof CrewSeatEntity;
+        CrewP3TTurret.clientSightOpen = CrewGunView.active();
+        CrewP3TTurret.clientScope = CrewGunView.scope() != null;
+        if (CrewP3TTurret.cmdSeq != seen) {
+            seen = CrewP3TTurret.cmdSeq;
+            String c = CrewP3TTurret.cmd;
+            say("got " + c + " (riding " + riding + ", sight " + CrewGunView.active() + ")");
+            switch (c) {
+                case "tap" -> tap = 0;
+                case "aim+" -> aim = true;
+                case "aim-" -> aim = false;
+                case "click" -> {
+                    KeyMapping.click(mc.options.keyAttack.getKey());
+                    say("attack clicked");
+                }
+                case "fire+" -> {
+                    mc.options.keyAttack.setDown(true);
+                    KeyMapping.click(mc.options.keyAttack.getKey());
+                    say("attack held down");
+                }
+                case "fire-" -> {
+                    mc.options.keyAttack.setDown(false);
+                    say("attack released");
+                }
+                case "v" -> {
+                    KeyMapping.click(CrewGunKeys.AIM_MODE.getKey());
+                    say("V clicked");
+                }
+                case "s+" -> mc.options.keyDown.setDown(true);
+                case "s-" -> {
+                    mc.options.keyDown.setDown(false);
+                    try {
+                        java.lang.reflect.Field f = CrewGunView.class.getDeclaredField("wantPitch");
+                        f.setAccessible(true);
+                        CrewP3TTurret.clientWantPitch = f.getDouble(null);
+                    } catch (ReflectiveOperationException ex) {
+                        say("wantPitch unreadable " + ex);
+                    }
+                    say("S released, manual pitch " + CrewP3TTurret.clientWantPitch);
+                }
+                case "eye+" -> {
+                    eye = true;
+                    eyeMax = 0;
+                    frames = 0;
+                }
+                case "eye-" -> {
+                    eye = false;
+                    CrewP3TTurret.eyeMax = eyeMax;
+                    CrewP3TTurret.eyeFrames = frames;
+                    say(String.format(java.util.Locale.ROOT, "eye window: %d frames, max %.4f", frames, eyeMax));
+                }
+                default -> say("unknown command " + c);
+            }
+        }
+        // a Shift tap: down 2 ticks (CrewGunRules.shift: a tap below the hold time)
+        if (tap >= 0) {
+            mc.options.keyShift.setDown(tap < 2);
+            if (++tap > 3) {
+                tap = -1;
+                mc.options.keyShift.setDown(false);
+            }
+        }
+        if (aim && CrewP3TTurret.target != null && CrewGunView.active() && !CrewGunView.manual()) {
+            Vec3 from = mc.gameRenderer.getMainCamera().getPosition();
+            Vec3 d = CrewP3TTurret.target.subtract(from).normalize();
+            mc.player.setYRot((float) Math.toDegrees(Math.atan2(-d.x, d.z)));
+            mc.player.setXRot((float) -Math.toDegrees(Math.asin(d.y)));
+        }
+        if (CrewGunView.active() && CrewGunView.scope() != null && !shotDone && eye) {
+            shotDone = true;
+            Screenshot.grab(mc.gameDirectory, "p3t-scope-trunnion.png", mc.getMainRenderTarget(), m -> say("screenshot " + m.getString()));
+        }
+        if (CrewGunView.active() && CrewGunView.scope() == null && aim && !shot2Done && CrewP3TTurret.seatedAt >= 0 && mc.level.getGameTime() % 200 == 100) {
+            shot2Done = true;
+            Screenshot.grab(mc.gameDirectory, "p3t-sight-turret.png", mc.getMainRenderTarget(), m -> say("screenshot " + m.getString()));
+        }
+    }
+
+    @SubscribeEvent
+    public static void onFrame(RenderLevelStageEvent e) {
+        if (!eye || e.getStage() != RenderLevelStageEvent.Stage.AFTER_SKY) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || !CrewGunView.active()) return;
+        Vec3 cam = e.getCamera().getPosition();
+        Vec3 srv = CrewP3TTurret.EYE.get(mc.level.getGameTime());
+        if (srv == null) srv = CrewP3TTurret.EYE.get(mc.level.getGameTime() - 1);
+        if (srv == null) return;
+        eyeMax = Math.max(eyeMax, cam.distanceTo(srv));
+        frames++;
+    }
+}

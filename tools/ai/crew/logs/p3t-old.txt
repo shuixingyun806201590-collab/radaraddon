@@ -1,0 +1,21 @@
+13:13:59 [P3T] ship 3 built: 19 x 7 iron deck, two turret rings (x 2, 16), commander seats near each, gunner seat between, deck chest
+13:14:00 [P3T] yard: ring A BlockPos{x=-28669959, y=-59, z=12290055} B BlockPos{x=-28669945, y=-59, z=12290055}, trunnions BlockPos{x=-28669959, y=-57, z=12290055} BlockPos{x=-28669945, y=-57, z=12290055}, seats C1 BlockPos{x=-28669957, y=-59, z=12290053} C2 BlockPos{x=-28669947, y=-59, z=12290053} gunner BlockPos{x=-28669952, y=-59, z=12290053}, chests A BlockPos{x=-28669958, y=-58, z=12290055} B
+13:14:00 [P3T] stores: turret A ap 3 he 0 carts 1, turret B ap 2 he 0 carts 2, deck ap 3 he 2 carts 4
+13:14:00 [turret] activated at -28669945, -59, 12290055: 2 blocks, 1 live blocks left in place, 1 glue boxes, part cc8cfb9f-5d70-460b-ab88-149de16995f9
+13:14:00 [turret] trunnion -28669945, -57, 12290055: cannon assembled (MountedBigCannonContraption, along south)
+13:14:00 [turret] activated at -28669959, -59, 12290055: 2 blocks, 1 live blocks left in place, 1 glue boxes, part b0fd5ef6-8730-46bd-9be8-16408f39bfca
+13:14:00 [turret] trunnion -28669959, -57, 12290055: cannon assembled (MountedBigCannonContraption, along south)
+13:14:02 [P3T] CHECK PASS set-up: both turrets active with a gun on the ship [A MountedBigCannonContraption, B MountedBigCannonContraption; all() 2]
+13:14:02 [P3T] CHECK PASS set-up: TURRET's nearest() from seat C1 is A, from C2 is B (the seat rule the crew uses, user 11-18 Q-T2)
+13:14:02 [P3T] turret A's own store (mounted) ap 3 he 0 carts 1, deck chest ap 3 he 2 carts 4
+13:14:03 [P3T] gunner seated: true
+13:14:03 [P3T] player seated in commander seat C1 (near turret A): true
+13:14:03 [P3T] r=0 lease A 0 B 0
+13:14:03 [CREW] gun ship 3: gun chosen from the seat at -28669957, -59, 12290053
+13:14:03 [CREW] gun ship 3: optics no scope (gun entity -1, pitch NaN..NaN)
+13:14:03 [CREW] gun ship 3: state 1 (gun false, owner 0, gunner 1, sight -)
+13:14:03 [CREW] gun sight optics (ship 3): no scope (P3 sight)
+13:14:04 [P3T] client <- tap
+13:14:06 [P3T] CHECK FAIL old code (no TurretGunBackend registered): the sight lays turret A - state 1, lease A 0
+13:14:06 [P3T] RESULT mode old: FAIL 3 checks, 1 failed
+13:14:06 [P3T] END

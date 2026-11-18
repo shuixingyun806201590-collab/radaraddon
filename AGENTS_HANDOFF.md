@@ -12,7 +12,7 @@
 - OBS-07 / Claude：[管理员服务器录制](docs/ai/tasks/2026-11-06-obs07-admin-record.md) `feat/obs07-admin-record` 已推【未编译】，观战通道3→4；离线+变异过，待整合编译、实机。10-15 策划条目移[归档](docs/ai/archive/2026-11-02-handoff-archive.md)。
 - 红外/光电 / Opus：[IR-R1](docs/ai/tasks/2026-10-19-ir-seeker-reset.md)+[R2](docs/ai/tasks/2026-10-19-ir-seeker-r2.md)+[EO-R1](docs/ai/tasks/2026-10-19-eo-reset.md) 待审；旧码 `archive/pre-ir-eo-reset-20261019`。
 - 整合 / Claude：待修[CITY-4](docs/ai/tasks/2026-11-02-city4-dense-harbour.md)M1/M2；[归档](docs/ai/archive/2026-11-02-handoff-archive.md)。
-- 已合待验：[IFF-1](docs/ai/tasks/2026-11-04-iff1-intercept-friendly.md)、[BAL-2](docs/ai/tasks/2026-11-04-bal2-small-ad-damage.md)、ART-INT[1](docs/ai/tasks/2026-11-04-art-int1.md)[2](docs/ai/tasks/2026-11-05-art-int2.md)、[RAM-1](docs/ai/tasks/2026-11-05-ram1.md)、[WCAM-3](docs/ai/tasks/2026-11-05-wcam3-wt-chase.md)、AAM、[LANCE-1](docs/ai/tasks/2026-11-06-lance1-light-lance.md)、[LZ-1](docs/ai/tasks/2026-11-06-lz1-beam-pd.md)
+- 已合待验（IFF-1、BAL-2 等早期项）：明细见[交接归档](docs/ai/archive/2026-11-02-handoff-archive.md)（11-18 移出）。
 - 本会话 / Grok C：EW-02 第 7 步日志+崩溃已填第 6 段（`build=d79d78ddb019`）。下一步 R0 四格对照，用三包现 jar、不改代码。不覆盖三包。
 - 本会话 / Grok 4.6：R6 已推 `origin/r6-rcws-naming` `28dc557`，已合 integrate `25854d8`，**未部署三包**。隔离 `r6-rcws-test` 用基线 jar 建档再换 R6 jar 读入，无 `laser_targeting_pod` 缺块；6a/b/d/e/f 与 VS 组装仍运行待验。EW-12 复核仍无新类加载崩溃（仅 EW-02 F3+C）。
 - TC-1碾树/Claude：[卡](docs/ai/tasks/2026-11-17-tc1-track-tree-crush.md)已合，新 ID falling_tree；实机待验
@@ -27,15 +27,15 @@
 - 物理气室 / Fable（AIRC，session_01AcTM7RwTmU4xiUJQxVQZV1）：`feat/airc-p1`，用户 11-16 免复审、本会话自己合线。状态与运行待验见 [AIRC-3 卡](docs/ai/tasks/2026-11-16-airc3a-dry-cabins.md)；容器真 VS 见 [TK-017](工作经验/tech/TK-017-real-game-test-in-container.md)。
 - VS 高速 / Fable：[2](docs/ai/tasks/2026-11-18-vspeed2-physics-terrain-ahead.md)、[2b](docs/ai/tasks/2026-11-18-vspeed2b-many-fast-ships.md) 容器已验，待实测；DH：[A](docs/ai/tasks/2026-11-18-dh-a-server-companion.md)、[B](docs/ai/tasks/2026-11-18-dh-b-rough-ground.md)（新通道，两端同换；服务端放 DH）已并，待实测。
 
-- 机械肢 / Claude 履带会话：[LIMB-1](docs/ai/tasks/2026-11-16-limb1-finger.md)+[LIMB-2](docs/ai/tasks/2026-11-16-limb2-hinges.md)+[LIMB-3](docs/ai/tasks/2026-11-17-limb3-walker.md) R3a–R3i、SH-1、[LIMB-5 驾驶](docs/ai/tasks/2026-11-18-limb5-walker-driver.md)(limb_drive=1) 已合（实机待验；陡台阶偶翻、转后放平倾斜为已知限制）；共享 CranePartLighter；外观/损毁 [LIMB-4](docs/ai/tasks/2026-11-17-limb4-walker-art-damage.md) `feat/mech-limb-art`。
-- CREW/Opus（session_01AcTM7PVjPjDZbNL42FkLrE）：P1–P3、PA-1/2、CAM-1、[P3S](docs/ai/tasks/2026-11-18-crew-p3s-scope.md)（含归零，crew 协议 3）、P3T A 段（TurretGunPort）已合（实机待验；取弹后退出重进弹数不变、现代炮镜被拒、专用服、真 TAOV 抬高角为必查）；P3T B 段在做（顺序 A→P5→B）；步行机接乘员座 LIMB-6 由 VW-1 会话开卡，改 crew/* 须 CREW 同意。
+- 机械肢 / Claude 履带会话（session_01VW7xkLwPrwWmSVYrcC7vs3）：LIMB-1/2/3、SH-1、[LIMB-5](docs/ai/tasks/2026-11-18-limb5-walker-driver.md) 含 R1（巡航 5、最高 18 m/s，审查返修 c40736b7）与 [LIMB-4](docs/ai/tasks/2026-11-17-limb4-walker-art-damage.md) 外观+腿损毁已合（11-18 未审合入，实机待验）；新核心 PL-026（`feat/mech-limb-core`）暂停；共享 CranePartLighter、mixins 1 行。
+- CREW/Opus（session_01AcTM7PVjPjDZbNL42FkLrE）：P1–P3、PA-1/2、CAM-1、[P3S](docs/ai/tasks/2026-11-18-crew-p3s-scope.md)、P3T A+B 已合（实机待验：取弹退出重进弹数、专用服、真 TAOV；P3T 审查 M1 炮塔毁坏时炮镜丢失未做）；LIMB-6 乘员座暂停；改 crew/* 须 CREW 同意。
 - PA-3 交接（session_01AcTM7NZdmi9ipR4GN4CqEQ，owner para/*）：[PA-3](docs/ai/tasks/2026-11-18-para-p3-flow.md) 已合 integrate@87248eb8（实机待验：专用服、玩家自驾、多人、光影、偶发卡死）。
 - SFX-HIT/Opus：[SFX-HIT-1](docs/ai/tasks/2026-11-17-sfx-hit1-impact-audio.md)+[VFX-HIT-1](docs/ai/tasks/2026-11-18-vfx-hit1-impact-visuals.md)+[VFX-HIT-2](docs/ai/tasks/2026-11-18-vfx-hit2-decals-spall-shaders.md)已合；hitsfx=3；部署前按 SFX 卡§7 javap+`[HITSFX] active`。
 - soldier/Opus：[PL-022](docs/ai/plans/PL-022-infantry-drama-friendly-20261117.md) 4A/4A-S/4D1/FIX1/4D2a(friendly_soldier) 已合（未编译、实机待验）；owner campaign/soldier/*；共享 CbcExplosionHooks 1 行、lang。
 - GRP-1 钩锁炮 / Claude（session_01AcTM7PBK7ujiyuffYrC6zX）：[卡](docs/ai/tasks/2026-11-17-grp1-grapple-cannon.md) A、B-a 已合（Opus r2 过；整包编译待验）；共享 RadarAddonMod、NavalCbcBridge、VsPhysics、WeaponFlightChunkSupport、MixinBigCannonNavalMunition、chunkload_weapons.json、lang；遗留 A_MAX 待 B 期真船体。
 - TURRET/Fable（session_01AcTM7NnnYVpQoXMGdj6qam）：[PL-023](docs/ai/plans/PL-023-turret-loader-20261118.md) P1/P1b/P2/P4、P3T A 段、[P5](docs/ai/tasks/2026-11-18-turret-p5-ballast.md) 已合（P5 整包编译待 Grok，编不过退回；旧档已激活炮塔须收起再激活）；owner turret/*；共享 rcws 4 文件（整合会话代管）、BlueprintControlCraft、BlueprintContraptionPrep、DestructionBreaker、CranePartEntity 各 1 处；vs2 代管 VsPhysics.turretLoad、VsTurretLoadInducer。
 - SCOPE-M1/Opus（session_01AcTM7QjqkGdeo5E2wEzNoT）：现代炮镜 GHPC M1 主瞄 M1a/b/c 已合（卡在 `card/scope-m1` §8.10；crew 协议 4、主通道未动；单独使用键位 E/T/Ctrl+T，去微光档；实机待验：TAOV 命中/提前量/弹种、BSL、吊舱热像帧时；整包编译待 Grok，GroundGunBackend 未上台）；owner cannon/ModernCannonScope*；共享 flir.fsh、LaserPodFlirEffects、4 个主通道炮镜包 handler 各 1 行。
-- CTAB-1/Opus（session_01AcTM7SJaWMzLVzCG6nTwts）：[卡](docs/ai/tasks/2026-11-18-ctab1-creative-subtabs.md) 物品页档案夹+小类已合（审 r4 过；整包编译待 Grok，libs 需 JEI jar；整合包 `/radar_ctab dump` 后重跑验收 1、6，验收 13、14 实机）；BREAD-FULL 接着开工。
+- CTAB/BREAD/Opus（session_01AcTM7SJaWMzLVzCG6nTwts）：[CTAB-1](docs/ai/tasks/2026-11-18-ctab1-creative-subtabs.md)已合（编译待 Grok，libs 需 JEI；`/radar_ctab dump` 后重跑验收1/6，实机13/14）；[BREAD-B1](docs/ai/tasks/2026-11-18-bread-full-b1-static-blocks.md)完成待合（`feat/bread-full-b1`），B2+暂停。
 
 ## 发布
 - 三包/协议：[记录](docs/ai/deploy-log.md)，核对[G5](docs/ai/tasks/2026-10-14-cr-g5-deployed-jar.md)。

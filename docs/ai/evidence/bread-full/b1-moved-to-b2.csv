@@ -1,0 +1,72 @@
+id,behaviour
+back_light_type_1_green_left,neighborChanged+use
+back_light_type_1_green_right,neighborChanged+use
+back_light_type_1_sand_left,neighborChanged+use
+back_light_type_1_sand_right,neighborChanged+use
+commanders_scope_type_1_green_adjustable,use
+commanders_scope_type_1_sand_adjustable,use
+commanders_scope_type_2_green_adjustable,use
+commanders_scope_type_2_sand_adjustable,use
+fence_armor_down_green,use
+fence_armor_down_sand,use
+fence_armor_front_green,use
+fence_armor_front_sand,use
+fence_armor_left_green,use
+fence_armor_left_sand,use
+fence_armor_right_green,use
+fence_armor_right_sand,use
+fence_armor_up_green,use
+fence_armor_up_sand,use
+front_light_type_1_green_left,neighborChanged+use
+front_light_type_1_green_right,neighborChanged+use
+front_light_type_1_sand_left,neighborChanged+use
+front_light_type_1_sand_right,neighborChanged+use
+fueltank,onProjectileHit+use+wasExploded
+fueltank_2,onProjectileHit+use+wasExploded
+gunners_scope_type_1_green_adjustable,use
+gunners_scope_type_1_sand_adjustable,use
+gunners_scope_type_2_green_adjustable,use
+gunners_scope_type_2_sand_adjustable,use
+h_2_fueltank,onProjectileHit+use+wasExploded
+h_2_fueltank_2,onProjectileHit+use+wasExploded
+h_eshellrack,faceForDirection+onProjectileHit+wasExploded
+h_eshellrackbig,faceForDirection+onProjectileHit+wasExploded
+heavy_era_lvse,onProjectileHit
+heavy_era_lvse_2,class name differs (heavy ERA) - check in B2
+heavy_era_lvse_3,class name differs (heavy ERA) - check in B2
+heavy_era_lvse_4,class name differs (heavy ERA) - check in B2
+heavy_era_shase,class name differs (heavy ERA) - check in B2
+heavy_era_shase_2,class name differs (heavy ERA) - check in B2
+heavy_era_shase_3,class name differs (heavy ERA) - check in B2
+heavy_era_shase_4,class name differs (heavy ERA) - check in B2
+heavy_era_third_lvse,onProjectileHit
+heavy_era_thirdsand,onProjectileHit
+jumppad,entityInside+onProjectileHit
+laser_jamming_system_type_2,neighborChanged+onPlace+tick
+laser_range_finder_type_1_green,use
+laser_range_finder_type_1_sand,use
+laseralermsystem,onPlace+tick
+laseralermsystemshase,onPlace+tick
+light_belt_blue,neighborChanged+use
+light_belt_green,neighborChanged+use
+light_belt_red,neighborChanged+use
+light_era_1,onProjectileHit
+light_era_1shase,onProjectileHit
+light_era_2,onProjectileHit
+light_era_2shase,onProjectileHit
+lightblock,onPlace+tick
+medium_er_ashase,onProjectileHit
+medium_er_ashase_2,onProjectileHit
+medium_era,onProjectileHit
+medium_era_2,onProjectileHit
+red_stone_button,use
+red_stone_button_create,use
+tankers_hatch_type_1_gray,neighborChanged+use
+tankers_hatch_type_1_green,neighborChanged+use
+tankers_hatch_type_1_sand,neighborChanged+use
+tankers_hatch_type_1_white,neighborChanged+use
+tnt,neighborChanged+onPlace+onProjectileHit+tick+wasExploded
+warning_light_blue,faceForDirection+neighborChanged
+warning_light_green,faceForDirection+neighborChanged
+warning_light_red,faceForDirection+neighborChanged
+warning_light_yellow,faceForDirection+neighborChanged

@@ -43,6 +43,7 @@ public final class RadarAddonCreativeTabs {
 		fillRacks(out, seen);
 		fillAmmo(out, seen);
 		fillBreadDeco(out, seen);
+		fillBreadStatic(out, seen);
 		appendLeftovers(out, seen);
 	}
 
@@ -259,6 +260,13 @@ public final class RadarAddonCreativeTabs {
 	/** CTAB-1: the former bread_deco tab, in its own order, before the leftovers (DECOR sub-tab). */
 	private static void fillBreadDeco(CreativeModeTab.Output out, Set<Item> seen) {
 		for (RegistryObject<Item> item : com.yourname.radaraddon.bread.deco.BreadDecoBlocks.tabItems()) {
+			add(out, seen, item);
+		}
+	}
+
+	/** BREAD-B1: the generated shape-only bread blocks, in the jar's order (colour families stay together). */
+	private static void fillBreadStatic(CreativeModeTab.Output out, Set<Item> seen) {
+		for (RegistryObject<Item> item : com.yourname.radaraddon.bread.init.BreadStaticBlocks.ITEMS) {
 			add(out, seen, item);
 		}
 	}

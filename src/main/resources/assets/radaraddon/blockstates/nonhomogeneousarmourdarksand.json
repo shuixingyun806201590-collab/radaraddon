@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "radaraddon:block/nonhomogeneousarmourdarksand"
+    },
+    "facing=east": {
+      "model": "radaraddon:block/nonhomogeneousarmourdarksand",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "radaraddon:block/nonhomogeneousarmourdarksand",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "radaraddon:block/nonhomogeneousarmourdarksand",
+      "y": 270
+    }
+  }
+}

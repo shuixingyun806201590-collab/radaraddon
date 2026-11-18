@@ -1,0 +1,78 @@
+package com.yourname.radaraddon.vs2;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3d;
+import org.valkyrienskies.core.api.ships.ClientShip;
+import org.valkyrienskies.core.api.ships.Ship;
+import org.valkyrienskies.core.api.ships.properties.ShipTransform;
+import org.valkyrienskies.mod.common.VSGameUtilsKt;
+
+/**
+ * CREW-P3T bench stand-in (not the mod's; the P3S one plus what the turret / crane-part classes call): the live-level check, the
+ * three calls the T0 scope classes make, the ship's angular velocity (the turret's ground port), the shipyard-chunk check (the
+ * crane part's lighter) - answered with VS's own API (the real helper reaches the same by reflection; client ships use the
+ * render transform first, as its resolveShipTransform).
+ */
+public final class VS2ReflectionHelper {
+    private VS2ReflectionHelper() {}
+
+    public static boolean isLiveMinecraftLevel(Level level) {
+        return level instanceof ServerLevel || (level != null && level.isClientSide);
+    }
+
+    public static Object getShipManagingPos(Level level, BlockPos pos) {
+        return level == null || pos == null ? null : VSGameUtilsKt.getShipManagingPos(level, pos);
+    }
+
+    static ShipTransform transform(Object ship) {
+        if (ship instanceof ClientShip cs) return cs.getRenderTransform();
+        return ship instanceof Ship s ? s.getTransform() : null;
+    }
+
+    public static Vec3 transformDirectionToWorld(Object ship, Vec3 dir) {
+        return dir == null ? null : transformDirectionToWorld(ship, dir.x, dir.y, dir.z);
+    }
+
+    public static Vec3 transformDirectionToWorld(Object ship, double dx, double dy, double dz) {
+        ShipTransform t = transform(ship);
+        if (t == null) return null;
+        Vector3d v = t.getShipToWorld().transformDirection(new Vector3d(dx, dy, dz));
+        return new Vec3(v.x, v.y, v.z);
+    }
+
+    public static Vec3 shipyardPosToWorld(Object ship, double x, double y, double z) {
+        ShipTransform t = transform(ship);
+        if (t == null) return null;
+        Vector3d v = t.getShipToWorld().transformPosition(new Vector3d(x, y, z));
+        return new Vec3(v.x, v.y, v.z);
+    }
+
+    public static Vec3 getShipOmega(Object ship) {
+        if (!(ship instanceof Ship s)) return Vec3.ZERO;
+        org.joml.Vector3dc w = s.getOmega();
+        return new Vec3(w.x(), w.y(), w.z());
+    }
+
+    public static boolean isOfficialShipyardChunk(Level level, int chunkX, int chunkZ) {
+        return level != null && VSGameUtilsKt.isChunkInShipyard(level, chunkX, chunkZ);
+    }
+
+    public static boolean isShipyardClaimChunk(Level level, int chunkX, int chunkZ) {
+        return isOfficialShipyardChunk(level, chunkX, chunkZ);
+    }
+
+    public static Object asLoadedServerShip(Object ship) {
+        if (ship instanceof org.valkyrienskies.core.api.ships.LoadedServerShip) return ship;
+        if (!(ship instanceof Ship s)) return null;
+        net.minecraft.server.MinecraftServer server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+        if (server == null) return null;
+        for (ServerLevel level : server.getAllLevels()) {
+            Object found = VSGameUtilsKt.getShipObjectWorld(level).getLoadedShips().getById(s.getId());
+            if (found != null) return found;
+        }
+        return null;
+    }
+}

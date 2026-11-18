@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "radaraddon:block/rotarycannonbarrel"
+    },
+    "facing=east": {
+      "model": "radaraddon:block/rotarycannonbarrel",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "radaraddon:block/rotarycannonbarrel",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "radaraddon:block/rotarycannonbarrel",
+      "y": 270
+    }
+  }
+}
