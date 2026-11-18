@@ -166,7 +166,7 @@ MUTANTS = [
     ('soldier/SoldierRig.java', 'public static final float MOUNT_PEAK = 1.08f,', 'public static final float MOUNT_PEAK = 1.0f,', "animp"),
     ('soldier/SoldierRig.java', 'if (from == null || w == 1) { out[o + k] = c; continue; }', 'if (from == null || w >= 1) { out[o + k] = c; continue; }', "animp"),
     ('soldier/SoldierPeekView.java', 'count = s == side && count > 0 ? count + 1 : 1;', 'count = count + 1;', "animp"),
-    ('soldier/SoldierPeekView.java', 'if (pose == SoldierPose.AIM && !peek && Math.abs(lateral) > SIDE_MOVE) {', 'if (pose == SoldierPose.AIM && !peek) {', "animp"),
+    ('soldier/SoldierPeekView.java', 'if (pose == SoldierPose.AIM && !peek && dir != 0 && (fresh || sustained)) {', 'if (pose == SoldierPose.AIM && !peek) {', "animp"),
     ('soldier/SoldierGait.java', 'double o = kind == FORWARD ? (f >= 0 ? phi : wrap(phi - 180)) : (s >= 0 ? phi - 90 : phi + 90);', 'double o = 0;', "animp"),
     ('soldier/SoldierGait.java', 'return (float) Math.max(-LEG_MAX, Math.min(LEG_MAX, wrap(o)));', 'return (float) wrap(o);', "animp"),
     ('soldier/SoldierRig.java', 'double[][] r = mul(rotY(legYaw), mul(', 'double[][] r = mul(rotY(0), mul(', "animp"),
