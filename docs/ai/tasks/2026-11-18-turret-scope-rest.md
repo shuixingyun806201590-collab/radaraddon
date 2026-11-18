@@ -23,11 +23,29 @@
   - 炮塔里的耳轴：激活前是 right；激活后部件里的占位格带 `support=right, carried=false`，船体上的真方块隐藏、状态不变；
   - 拿走方块 → 全部回到 none。
 - 截图（自己看过）：[六种支撑臂](evidence/turret-scope-rest/support-arms.png)、[激活后转到 60°](evidence/turret-scope-rest/support-turret-yaw60.png)。客户端日志里没有耳轴模型 / 贴图 / 方块状态的加载告警。
-- 原有容器全套：见提交说明（跑完补）。
+- 原有容器全套（第 41 轮，含下面弹药架的改动）：162 过 0 败（[日志](evidence/turret-scope-rest/turret-test-run41-main-suite-log.txt)）。
 - **没验 / 运行待验**：
   - 容器测试模组里没有现代炮镜方块，用铁栏杆 + 测试标签代替；**真炮镜放上去的贴合观感没看过**（托盘高度是按炮镜模型底面离格底 3 px 算的）。
   - 激活后炮镜"留在原位"靠 CREW 那边把 `cannonscope_2` 加进 `turret_live`；没加之前，激活时炮镜会被收进部件一起转，支撑臂同样跟着转，画面也对得上。
   - 炮塔激活期间拆掉 / 放上炮镜，支撑臂要到收起后才更新。
   - 整模组编译没做。
+
+## 追加：弹药架适配炮塔（用户 11-18，整合会话派单；CREW-L1 自动装弹机依赖）
+- **做法**：`radaraddon:ammo_magazine` 进 `turret_live` 标签，炮塔激活时**留在原位当真方块**（库存、界面、分区、它自己的逻辑都不动），构件里放占位格。为此弹药架方块加了 `carried` 状态（true 时不画原位模型，方块状态文件 24 → 48 个变体，原有的逐一对应）、`dynamicShape()`，被炮塔载着时形状为空（TK-022 留位四步）。
+- **供弹口（CREW 已确认）**：
+  - `TurretGunPort.stores(ring)`：构件里的 Create 挂载存储 + 留位方块自己的存储，活句柄。
+  - `TurretGunPort.liveStores(ring)`：只留位方块那部分，按句柄去重。
+  - `ammoUnits / ammoStacks / takeAmmo` 都把留位方块的存储算进去（先构件存储，后留位方块；后者走 `extractItem`）。
+  - 通用：任何留位方块对 side=null 暴露 `ITEM_HANDLER` 就算，不认方块种类（CREW 的转盘同理）。
+- **殉爆**：当量表不变（`TurretAmmo.units`）。座圈被打掉时把留位方块存储的弹药也计入当量，殉爆后清掉；留位方块的占位格被打穿，按 `storeCooksOff` 决定是否引爆整座炮塔，引爆后那个真方块被毁。弹药架自己那套殉爆（热量、分区）在炮塔激活期间碰不到它（原位形状为空），没有接。
+- **动的共享文件（请整合会话登记）**：`block/MagazineBlock.java`（+carried、形状）、`blockstates/ammo_magazine.json`、新模型 `ammo_magazine_carried.json`、标签 `turret_live.json`（末尾追加一项，CREW 分支也在追加，合线注意）。
+- **验证（运行已验·容器，[日志](evidence/turret-scope-rest/support-rack-run3-log.txt)，10 过 0 败，其中弹药架 4 条）**：测试模组里没有弹药架，用带物品存储的测试留位方块代替——
+  - 5 发实心弹 + 3 铁锭：计 5 当量、1 个弹药栈；取 2 发后方块自己的库存剩 3；
+  - 只有留位方块里有弹药、座圈被打掉 → 崩飞（不是卡死），弹药清空、铁锭还在；
+  - `stores(ring)` 含该句柄；占位格被大口径打穿 → 当次调用真方块和弹药还在，下一刻炮塔殉爆、座圈收起、那个方块被毁。
+- **没验 / 运行待验（真弹药架只能在游戏里验）**：
+  - `MagazineBlock` 的改动只读过代码，**没有编译过**（容器测试模组不含弹药架，整模组也编不了）；
+  - 真弹药架在炮塔上：激活后原位不画、占位格画得对不对；点占位格能否打开界面（界面按真方块位置判距离，大炮塔转到远处可能够不着）；多格弹药架只有一部分在炮塔胶合范围内时的表现；
+  - 占位格被打掉（未引爆）时真方块被 `destroyBlock`，库存按弹药架自己的移除逻辑处理，没看过是否掉落。
 
 ## 审查结论（审查者填）

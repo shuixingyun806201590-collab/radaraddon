@@ -37,6 +37,8 @@ turret_ring（方块 + 方块实体，唯一 tick 源，存档只追加 Turret* 
 
 耳轴支撑臂（TURRET-SR，11-18）：状态 `support`（7 值，默认 none）；炮层左右一格、前后可差一格内有 `turret_scope_rest` 标签方块就伸臂托住。炮镜在斜上方收不到邻格更新，由方块实体每 10 刻查；被炮塔载着时不查（画的是占位格）。模型由美术生成器出，方块状态是 multipart。
 
+弹药架（11-18）：`ammo_magazine` 是留位方块（+`carried` 状态）。留位方块对 side=null 暴露的 `ITEM_HANDLER` 就是炮塔的弹药：`TurretGunPort.stores / liveStores / takeAmmo` 读写它，殉爆计入并清掉，占位格被打穿按 `storeCooksOff` 引爆。不认方块种类，新的供弹方块照此接。
+
 ## 炮手接口（CREW-P3T A 段，11-18）
 `TurretGunPort` 是车组后端唯一入口。一座炮塔一个租约（座圈方位 + 耳轴俯仰 / 扳机共用，`TurretLeaseRules`）；外部写者都带 who，炮塔自己的写入（收起放平炮）走 `lay`、不进租约；收起中只拒 `command / fire`，`halt / ceaseFire` 照常；对准后没有新命令也要每刻 `hold`，否则 40 刻丢租约。`groundPort` 只包大炮，读回的是 CBC 炮实体的炮膛方向；装填靠 `GroundGunLoader`，只认闭合的速射炮闩（容器已证在耳轴上成立）。`shots()` 不存档。
 
