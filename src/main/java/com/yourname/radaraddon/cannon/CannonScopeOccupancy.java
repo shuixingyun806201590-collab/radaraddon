@@ -39,7 +39,10 @@ public final class CannonScopeOccupancy {
         long key = mount.asLong();
         UUID cur = map.get(key);
         if (cur == null) return;
-        if (user == null || user.equals(cur)) map.remove(key);
+        if (user == null || user.equals(cur)) {
+            map.remove(key);
+            ScopeAloneGuard.release(cur, mount);                    // SCOPE-M1 review 8.6 C1 / L4: that gun's anchor goes too
+        }
     }
 
     public static void releasePlayer(UUID user) {

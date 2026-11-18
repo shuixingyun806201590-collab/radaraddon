@@ -21,6 +21,31 @@ public final class ScopeAloneRules {
     public static final int FIRE_GAP = 4, ZERO_GAP = 2, LASE_GAP = 10, STEER_PER_TICK = 3;
 
     private final Map<UUID, long[]> last = new HashMap<>();          // per player: last accepted tick per kind
+    /**
+     * Review 8.6 C1: the entry anchor per (player, mount) - a player who occupies two scopes (a modified client skips the exit
+     * packet) is judged against each gun's own anchor, never the last one he stood by.
+     */
+    private final Map<UUID, Map<Long, Long>> anchors = new HashMap<>();
+
+    /** A lone entry occupied the scope of {@code mountKey} from {@code anchorKey} (both packed block positions). */
+    public void anchor(UUID player, long mountKey, long anchorKey) {
+        anchors.computeIfAbsent(player, k -> new HashMap<>()).put(mountKey, anchorKey);
+    }
+
+    /** The anchor this player entered {@code mountKey}'s scope from; null = none (refused). */
+    public Long anchorFor(UUID player, long mountKey) {
+        Map<Long, Long> m = anchors.get(player);
+        return m == null ? null : m.get(mountKey);
+    }
+
+    /** The player's scope of {@code mountKey} was released: its anchor goes. */
+    public void release(UUID player, long mountKey) {
+        Map<Long, Long> m = anchors.get(player);
+        if (m != null) {
+            m.remove(mountKey);
+            if (m.isEmpty()) anchors.remove(player);
+        }
+    }
     private final Map<UUID, long[]> steer = new HashMap<>();         // per player: {tick, count}
 
     /** The verdict for one packet; an accepted one is counted against the rate. {@code distToAnchor} NaN = no anchor known. */
@@ -50,11 +75,13 @@ public final class ScopeAloneRules {
     public void forget(UUID player) {
         last.remove(player);
         steer.remove(player);
+        anchors.remove(player);
     }
 
     public void clear() {
         last.clear();
         steer.clear();
+        anchors.clear();
     }
 
     public static String name(int kind) {

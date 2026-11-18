@@ -39,4 +39,6 @@ final class CrewGunSession {
     final CrewLeadTracker tracker = new CrewLeadTracker();
     /** The optics were an M1 sight last tick (a change resets the range and the lead). */
     boolean m1;
+    /** Review 8.6 L2: optics reads in a row that disagree with {@link #m1} (a chunk loading / unloading must not reset it). */
+    int m1Flip;
 }

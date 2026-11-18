@@ -144,6 +144,18 @@ public class ScopeM1Checks {
     for (int k = 0; k < 20; k++) if (g.check(q, ScopeAloneRules.FIRE, 1000 + k, true, true, false, 3) == ScopeAloneRules.OK) fired++;
     ok(fired == 5, "7: a fire packet every tick for 20 ticks -> 5 shots (got " + fired + ")");
 
+    // review 8.6 C1: anchors per (player, mount) - occupy F (anchor A, far away), then G from block B: F judged against A
+    ScopeAloneRules c1 = new ScopeAloneRules();
+    long F = 1001L, Gm = 2002L, A = 31L, Bk = 42L;
+    c1.anchor(p, F, A);
+    c1.anchor(p, Gm, Bk);
+    ok(Long.valueOf(A).equals(c1.anchorFor(p, F)) && Long.valueOf(Bk).equals(c1.anchorFor(p, Gm)), "7/C1: each gun keeps its own anchor");
+    c1.release(p, F);
+    ok(c1.anchorFor(p, F) == null && Long.valueOf(Bk).equals(c1.anchorFor(p, Gm)), "7/C1: releasing F drops only F's anchor");
+    ok(c1.anchorFor(q, Gm) == null, "7/C1: another player has no anchor there");
+    c1.forget(p);
+    ok(c1.anchorFor(p, Gm) == null, "7/C1: forget drops the player's anchors");
+
     // ---- 4.1 #8 ScopeKeySwallowTest (pure verdict)
     int E = 69, G = 71, T = 84;
     ok(ScopeKeyRules.swallow(true, false, E, new int[]{E, T}), "8: sight open, no screen, inventory on E = lase key -> eaten");
@@ -210,6 +222,7 @@ MUTATIONS = [
     ("guard-no-crew-check", "cannon/ScopeAloneRules.java", "if (crewHolds) return CREW_HOLDS;", ""),
     ("guard-no-steer-cap", "cannon/ScopeAloneRules.java", "if (c[1] >= STEER_PER_TICK) return RATE;", ""),
     ("guard-no-fire-rate", "cannon/ScopeAloneRules.java", "if (now - t[kind] < gap && now >= t[kind]) return RATE;", ""),
+    ("guard-anchor-per-player", "cannon/ScopeAloneRules.java", "return m == null ? null : m.get(mountKey);", "return m == null || m.isEmpty() ? null : m.values().iterator().next();"),
     ("swallow-any-key", "crew/client/ScopeKeyRules.java", "for (int k : sightKeys) if (k == vanillaKey) return true;\n        return false;", "return true;"),
     ("swallow-with-screen", "crew/client/ScopeKeyRules.java", "if (!sightOpen || screenUp ||", "if (!sightOpen ||"),
     ("pick-t0-first", "crew/CrewScopePick.java", "if (modernKind == CrewGunOptics.KIND_M1_DAY || modernKind == CrewGunOptics.KIND_M1_TIS) return modernKind;\n        return t0Hung", "if (t0Hung) return CrewGunOptics.KIND_T0;\n        if (modernKind == CrewGunOptics.KIND_M1_DAY || modernKind == CrewGunOptics.KIND_M1_TIS) return modernKind;\n        return t0Hung"),

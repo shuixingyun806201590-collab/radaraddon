@@ -158,7 +158,7 @@ public final class ModernCannonScopeOps {
             player.displayClientMessage(Component.literal("§c炮镜正在被其他玩家使用"), true);
             return;
         }
-        ScopeAloneGuard.anchor(player.getUUID(), anchor);
+        ScopeAloneGuard.anchor(player.getUUID(), mount, anchor);
         CannonScopeSettings.Data mag = ModernCannonScopeBind.magOrDefault(stack);
         int rangeZero = CannonScopeSettings.readRangeZero(stack);
         boolean taovSteer = ScopeTaovBridge.tryClaim(player, level, mount);

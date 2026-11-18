@@ -58,6 +58,8 @@ public final class CrewGun {
      */
     private static final Set<UUID> LASE_PRESS = new HashSet<>(), DUMP_PRESS = new HashSet<>(), LASE_RESEND = new HashSet<>();
     static final int STATUS_EVERY = 5, MAX_PER_TICK = 3;
+    /** Review 8.6 L2: an M1 sight is given up only after this many disagreeing optics reads in a row (≈ 3 s, 20-tick cache). */
+    static final int M1_FLIP_READS = 60;
     private static long dropped, droppedLogged;
 
     /**
@@ -303,7 +305,9 @@ public final class CrewGun {
         int owner = present ? b.owner(any.level(), any.ship()) : CrewGunRules.OWNER_FREE;
         optics(shipId, s, b, present, cands);
         boolean m1 = s.optics != null && s.optics.m1();
-        if (m1 != s.m1) {                                                     // SCOPE-M1: a new sight starts at battlesight
+        s.m1Flip = m1 == s.m1 ? 0 : s.m1Flip + 1;
+        if (m1 != s.m1 && (s.m1Flip >= M1_FLIP_READS || !s.m1)) {             // SCOPE-M1: a new sight starts at battlesight
+            s.m1Flip = 0;
             s.m1 = m1;
             s.laseRange = CrewLaser.BATTLESIGHT;
             s.leadVel = new double[3];

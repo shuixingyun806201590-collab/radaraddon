@@ -30,14 +30,20 @@ public final class ScopeAloneGuard {
     }
 
     private static final ScopeAloneRules RULES = new ScopeAloneRules();
-    /** Per player: the entry anchor (block position; shipyard on a ship). */
-    private static final Map<UUID, BlockPos> ANCHOR = new ConcurrentHashMap<>();
     private static final Map<UUID, long[]> LOGGED = new ConcurrentHashMap<>();       // {tick of the last line, dropped since}
     static final long LOG_TICKS = 100;
 
-    /** A lone entry occupied a scope from {@code anchor} (the scope block, or the mount for an item / gunner-seat entry). */
-    public static void anchor(UUID player, BlockPos anchor) {
-        if (player != null && anchor != null) ANCHOR.put(player, anchor.immutable());
+    /**
+     * A lone entry occupied the scope of {@code mount} from {@code anchor} (the scope block, or the mount for an item /
+     * gunner-seat entry) - kept per (player, mount), review 8.6 C1.
+     */
+    public static void anchor(UUID player, BlockPos mount, BlockPos anchor) {
+        if (player != null && mount != null && anchor != null) RULES.anchor(player, mount.asLong(), anchor.asLong());
+    }
+
+    /** One scope of the player released (an exit naming its position): that mount's anchor goes. */
+    public static void release(UUID player, BlockPos mount) {
+        if (player != null && mount != null) RULES.release(player, mount.asLong());
     }
 
     /** True = let the packet through. */
@@ -46,7 +52,8 @@ public final class ScopeAloneGuard {
         UUID u = p.getUUID();
         boolean occupied = CannonScopeOccupancy.isOccupiedBy(level, mount, u);
         double dist = Double.NaN;
-        BlockPos a = ANCHOR.get(u);
+        Long ak = RULES.anchorFor(u, mount.asLong());                  // this gun's own anchor (C1)
+        BlockPos a = ak == null ? null : BlockPos.of(ak);
         if (a != null) {
             Vec3 at = CannonScopeAttachments.ensureWorldCoords(level, a, Vec3.atCenterOf(a));
             Vec3 me = CampaignIntel.playerPos(p);
@@ -71,14 +78,12 @@ public final class ScopeAloneGuard {
     /** Release / logout: the player's anchor and rates go. */
     public static void forget(@Nullable UUID player) {
         if (player == null) return;
-        ANCHOR.remove(player);
         LOGGED.remove(player);
         RULES.forget(player);
     }
 
     /** Server stopping. */
     public static void clear() {
-        ANCHOR.clear();
         LOGGED.clear();
         RULES.clear();
     }
