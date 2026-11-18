@@ -79,7 +79,7 @@
 
 ### 3.7 JEI 让位（用户 11-18：整合包装的是 JEI）
 - 新顶层类 `com.yourname.radaraddon.compat.jei.CtabJeiPlugin`（`@JeiPlugin`，`IModPlugin`）：`registerGuiHandlers` 里给 `CreativeModeInventoryScreen` 加 `IGuiContainerHandler#getGuiExtraAreas`，返回当前可见按钮的矩形（由 `CreativeSubTabState` 提供，按钮不可见时返回空表）。JEI 就会把书签/物品列表让开这块。
-- 编译：`build.gradle` 加 `compileOnly fg.deobf(files('libs/<整合包里的 jei jar>'))`，和现有 libs 写法一致；jar 由用户从整合包拷进 `libs/`（文件名在交付报告里写死）。只 compileOnly、不打包；没装 JEI 时插件类不会被加载。
+- 编译：`build.gradle` 加 `compileOnly fg.deobf(files('libs/jei-1.20.1-forge-15.3.0.4.jar'))`，和现有 libs 写法一致。jar 由用户 11-18 提供（整合包同版本，SHA256 `908a41f6…18829d17`），本机放 `D:/5/libs/`；`libs/` 被 `.gitignore` 忽略，不入库。已 javap 核对 API：`IGuiHandlerRegistration#addGuiContainerHandler(Class, IGuiContainerHandler)`、`IGuiContainerHandler#getGuiExtraAreas(T) → List<Rect2i>`。只 compileOnly、不打包；没装 JEI 时插件类不会被加载。
 - 本类只引 JEI API 与原版类，不引其他本模组实现以外的东西；不改 JEI 的任何行为。
 
 ## 4 验收（不许删改；要改先在卡上申请）
@@ -120,7 +120,7 @@
 - 主页里约 1500 件，切类时每次 O(n) 过滤一次，只在点击时发生，不每帧。
 - 别的模组 Mixin 同一方法（如 JEI 不改 `selectTab`；创造页美化类模组可能改）→ 实机检查项。
 - 用户 11-18 答复：① 三个独立页并入主页 → §3.6；② 装的是 JEI → §3.7；③ 分类名单与中文名认可，不加"面包来源"筛选。
-- 需要用户/整合会话：把整合包里的 JEI jar 拷进 `libs/`，告诉文件名（没给前 §3.7 只能在容器里用同版本 JEI 编和测）。
+- JEI jar：用户 11-18 已给 `jei-1.20.1-forge-15.3.0.4.jar`；整合会话编译前确认 `D:/5/libs/` 里有同名文件。
 - 别的模组若按 ID 引用 `radaraddon:bread_deco` 等创造页（极少见）会失效；目前未知有此依赖。
 
 ## 8 审查结论（审查者填，见 [REVIEW](../REVIEW.md)）
