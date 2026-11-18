@@ -11,7 +11,7 @@ PURE = ["SoldierKind", "SoldierPose", "SoldierGun", "SoldierShot", "SoldierConta
         "SoldierGround", "SoldierCover", "SoldierYield", "SoldierPathBudget", "SoldierSquads", "SoldierRoster",
         "SoldierReach", "SoldierObjective", "SoldierSquad", "SoldierStuck", "SoldierSearch", "SoldierPatrol", "SoldierDuel", "SoldierRocket",
         "SoldierShout", "SoldierThreats", "SoldierDuck", "SoldierRoof", "SoldierSide",
-        "SoldierWhere", "SoldierWhereCache", "SoldierBlend", "SoldierCells", "FriendRules", "SoldierSmoke", "SoldierRetreat"]
+        "SoldierWhere", "SoldierWhereCache", "SoldierBlend", "SoldierCells", "FriendRules", "SoldierSmoke", "SoldierRetreat", "SoldierBurst", "SoldierClaims", "SoldierFirePos", "SoldierChase", "SoldierClaimView", "SoldierChaseTrack"]
 
 # (file under campaign/, old text, new text, section that must fail)
 MUTANTS = [
@@ -113,6 +113,45 @@ MUTANTS = [
     ('soldier/SoldierRetreat.java', 'return gunnerOrLauncher ? TACTIC_NONE : TACTIC_FORWARD;', 'return TACTIC_FORWARD;', "soldier4b1"),
     ('soldier/SoldierRetreat.java', '&& sinceTrade <= CONTACT_WINDOW;', ';', "soldier4b1"),
     ('soldier/SoldierSquad.java', ' || retreatSince != Long.MIN_VALUE / 2 && holdUntil == Long.MIN_VALUE / 2;', ';', "soldier4b1"),
+    # SOLDIER-4B3
+    ('soldier/SoldierBurst.java', 'public static final int GAP = 11,', 'public static final int GAP = 10,', "soldier4b3"),
+    ('soldier/SoldierBurst.java', 'if (burstOver && !projectile) return true;', 'if (burstOver) return true;', "soldier4b3"),
+    ('soldier/SoldierBurst.java', '        if (at != null && now - at < GAP) return false;\n', '', "soldier4b3"),
+    ('soldier/SoldierBurst.java', '        dealt.values().removeIf(t -> now - t >= GAP);\n        dealt.put(target, now);', '        dealt.clear();\n        dealt.put(target, now);', "soldier4b3"),
+    ('soldier/SoldierBurst.java', ' || now - first >= HOLD_MAX;', ';', "soldier4b3"),
+    ('soldier/SoldierBurst.java', 'if (pending() && targetId != target) return true;', '', "soldier4b3"),
+    ('soldier/SoldierBurst.java', 'return pending() && now - last > STALE;', 'return pending() && now - last >= STALE;', "soldier4b3"),
+    ('soldier/SoldierFirePos.java', 'if (wallX) { cands[n++] = new int[]{x, z + 1}; cands[n++] = new int[]{x, z - 1}; }', 'if (wallX) { cands[n++] = new int[]{x + 1, z}; cands[n++] = new int[]{x - 1, z}; }', "soldier4b3"),
+    ('soldier/SoldierFirePos.java', 'if (!SoldierCover.covered(g, cx, cy, cz, tx, tz) && clearLine(', 'if (clearLine(', "soldier4b3"),
+    ('soldier/SoldierFirePos.java', '&& clearLine(g, cx + .5, cy + 1.5, cz + .5, tx, tz, LINE)) {', ') {', "soldier4b3"),
+    ('soldier/SoldierFirePos.java', 'for (double s = 0.5; s <= len', 'for (double s = 1.0; s <= len', "soldier4b3"),
+    ('soldier/SoldierFirePos.java', 'if (!g.loaded(cx, cz) || g.solid(cx, y, cz)) return false;', 'if (g.solid(cx, y, cz)) return false;', "soldier4b3"),
+    ('soldier/SoldierFirePos.java', 'FAN_CELLS = 80, NEAR_CELLS = 170;', 'FAN_CELLS = 80, NEAR_CELLS = 400;', "soldier4b3"),
+    ('soldier/SoldierBurst.java', 'public static final int GAP = 11,', 'public static final int GAP = 4,', "soldier4b3"),
+    ('soldier/SoldierBurst.java', 'total += dmg;', 'total = dmg;', "soldier4b3"),
+    ('soldier/SoldierFirePos.java', '                if (claims != null && !claims.free(cx + .5, cz + .5, member, now)) continue;\n                int[] c = at(g, cx, y, cz, tx, tz);\n                if (c == null) continue;\n                double score', '                int[] c = at(g, cx, y, cz, tx, tz);\n                if (c == null) continue;\n                double score', "soldier4b3"),
+    ('soldier/SoldierClaims.java', 'if (e.getKey() == member) continue;', '', "soldier4b3"),
+    ('soldier/SoldierClaims.java', 'else if (c[3] > 0 && d > LEAVE)', 'else if (d > LEAVE)', "soldier4b3"),
+    ('soldier/SoldierClaims.java', 'if (d <= ARRIVE) { c[3] = 1; c[2] = now; }', 'if (d <= ARRIVE) { c[3] = 1; }', "soldier4b3"),
+    ('soldier/SoldierChase.java', 'return seenSoldier ? firePos : lastSeen;', 'return seenSoldier && firePos != null ? firePos : lastSeen;', "soldier4b3"),
+    ('soldier/SoldierChase.java', 'return seenSoldier && hasLastSeen;', 'return hasLastSeen;', "soldier4b3"),
+    ('soldier/SoldierDuel.java', 'return lostTicks < 200 && distToLastSeen <= 8', 'return lostTicks <= 200 && distToLastSeen <= 8', "soldier4b3"),
+    ('soldier/SoldierBrain.java', 'kind != SoldierKind.LMG && !s.weak;', 'kind != SoldierKind.LMG;', "soldier4b3"),
+    ('soldier/SoldierBrain.java', 'if (s.firePosNear && !s.inCover && !anti', 'if (s.firePosNear && !anti', "soldier4b3"),
+    ('soldier/SoldierBrain.java', '            if (s.firePosNear && !s.inCover', '            if (false && s.firePosNear && !s.inCover', "soldier4b3"),
+    ('soldier/SoldierBrain.java', 'peekT >= Math.max(SoldierDuel.SHOULDER_LOOK, s.peekLook)', 'peekT >= SoldierDuel.SHOULDER_LOOK', "soldier4b3"),
+    ('soldier/SoldierBrain.java', '(s.searchPoint || s.lastKnown) && s.inCover', 's.searchPoint && s.inCover', "soldier4b3"),
+    ('soldier/SoldierBrain.java', '        if (s.searchPoint && !s.atSearch && huntT < HUNT_MAX) return HUNT;\n        if (s.goal && !s.atGoal) return MOVE;\n        // SOLDIER-4B3: a watch from cover - a shoulder look out to the lean-out cell now and then (after move, before patrol)\n        if (s.watchPeek && !launcher && state == HOLD && peekRest == 0) { peekType = SoldierDuel.SHOULDER; watchCycle = true; return PEEK; }\n', '        if (s.watchPeek && !launcher && state == HOLD && peekRest == 0) { peekType = SoldierDuel.SHOULDER; watchCycle = true; return PEEK; }\n        if (s.searchPoint && !s.atSearch && huntT < HUNT_MAX) return HUNT;\n        if (s.goal && !s.atGoal) return MOVE;\n', "soldier4b3"),
+    ('soldier/SoldierBurst.java', '        if (burstOver && !projectile) return true;\n', '', "soldier4b3"),
+    ('soldier/SoldierClaims.java', '            if (Math.hypot(c[0] - x, c[1] - z) < SPACING) return false;\n', '', "soldier4b3"),
+    ('soldier/SoldierBrain.java', 'if (state == HOLD && !(from == RETURN && watchCycle))', 'if (state == HOLD)', "soldier4b3"),
+    ('soldier/SoldierChaseTrack.java', 'return sinceSeen >= SoldierDuel.PEEK_WINDOW || idle', 'return sinceSeen >= SoldierDuel.PEEK_WINDOW || true', "soldier4b3"),
+    ('soldier/SoldierChaseTrack.java', '        if (seenSoldier && hasLastSeen) { pending = true; hunt = null; }', '        if (hasLastSeen) { pending = true; hunt = null; }', "soldier4b3"),
+    ('soldier/SoldierChaseTrack.java', '        if (!hadAim) return;\n', '', "soldier4b3"),
+    ('soldier/SoldierClaims.java', 'if (c == null || c[0] != x || c[1] != z) take(x, z, member, now);', 'take(x, z, member, now);', "soldier4b3"),
+    ('soldier/SoldierBrain.java', 's.goal && !s.noPatrol) return PATROL;', 's.goal) return PATROL;', "soldier4b3"),
+    ('soldier/SoldierBrain.java', 'pose = s.crouchWait ? SoldierPose.CROUCH : SoldierPose.HOLD;', 'pose = SoldierPose.HOLD;', "soldier4b3"),
+    ('soldier/SoldierBrain.java', 'lost < SoldierDuel.PEEK_WINDOW && state != PEEK) { peekType = s.peek; return PEEK; }', 'lost < SoldierDuel.PEEK_WINDOW) { peekType = s.peek; return PEEK; }', "soldier4b3"),
 ]
 
 

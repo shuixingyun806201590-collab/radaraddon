@@ -20,8 +20,47 @@ public final class CranePartLighter extends NonStationaryLighter<CranePartContra
 	/** What Create's growBoundsForEdgeData grows the box by before the volume reads light (Create 0.5.1: grow(2)). */
 	static final int EDGE = 2;
 
+	/**
+	 * SH-1 (user 11-18: the walker's legs dark in patches while it turned): the part is on a VS ship, whose shader lookup
+	 * of the volume is right only while the ship is not turned - its volume is kept one light all through
+	 * (FlwLightVolumeFlat) after every fill: here, each move, each light update.
+	 */
+	private final boolean flat;
+
 	public CranePartLighter(CranePartContraption contraption) {
 		super(contraption);
+		flat = onShip(contraption);
+		if (flat) {
+			com.yourname.radaraddon.client.FlwLightVolumeFlat.flatten(lightVolume);
+		}
+	}
+
+	/** The part's pivot cell in a VS shipyard chunk (false without VS). */
+	private static boolean onShip(CranePartContraption contraption) {
+		AbstractContraptionEntity e = contraption.entity;
+		net.minecraft.world.level.Level lv = e == null ? null : e.level();
+		if (lv == null) {
+			return false;
+		}
+		Vec3 a = e instanceof CranePartEntity part ? part.getAnchorVec() : e.position();
+		BlockPos p = BlockPos.containing(a.x + 0.5, a.y + 0.5, a.z + 0.5);
+		return com.yourname.radaraddon.vs2.VS2ReflectionHelper.isOfficialShipyardChunk(lv, p.getX() >> 4, p.getZ() >> 4);
+	}
+
+	@Override
+	public void onLightUpdate(net.minecraft.world.level.LightLayer type, com.jozufozu.flywheel.util.box.ImmutableBox changed) {
+		super.onLightUpdate(type, changed);
+		if (flat) {
+			com.yourname.radaraddon.client.FlwLightVolumeFlat.flatten(lightVolume);
+		}
+	}
+
+	@Override
+	public void onLightPacket(int chunkX, int chunkZ) {
+		super.onLightPacket(chunkX, chunkZ);
+		if (flat) {
+			com.yourname.radaraddon.client.FlwLightVolumeFlat.flatten(lightVolume);
+		}
 	}
 
 	/** Called from ContraptionLighter's constructor too: uses only the contraption and its entity. */
@@ -75,6 +114,9 @@ public final class CranePartLighter extends NonStationaryLighter<CranePartContra
 			com.yourname.radaraddon.client.FlwLightVolumeMove.fit(lightVolume, was);
 		} finally {
 			com.yourname.radaraddon.client.FlwLightVolumeMove.unbind(lightVolume, was);
+		}
+		if (flat) {
+			com.yourname.radaraddon.client.FlwLightVolumeFlat.flatten(lightVolume);
 		}
 		return true;
 	}

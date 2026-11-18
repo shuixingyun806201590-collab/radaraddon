@@ -44,5 +44,5 @@ for path in sys.argv[1:]:
         out.append('holders %d -> max %d | light max %d c2me max %d | heap max %d | held ever %d back %d, view %d back %d | new %d load %d | stalls %d' % (
             rows[0]['holders'], max(x['holders'] for x in rows), max(x['light'] for x in rows), max(x['c2'] for x in rows), max(x['heap'] for x in rows),
             rows[-1]['held'][1], rows[-1]['held'][2], rows[-1]['held'][4], rows[-1]['held'][5], sum(x['new'] for x in fl), sum(x['load'] for x in fl), stalls))
-    j = [l.strip() for l in open(log, errors='replace') if l.startswith('JUMP') or l.startswith('GATECHECK')]
+    j = [l.strip() for l in open(log, errors='replace') if l.startswith('JUMP') or l.startswith('WATCHER')]
     print('\n  '.join(out + j))

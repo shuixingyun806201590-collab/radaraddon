@@ -15,4 +15,9 @@ public interface SoldierGround {
     default boolean open(int x, int y, int z) {
         return false;
     }
+
+    /** SOLDIER-4B3: the cell's chunk is loaded (a line through an unloaded one counts as blocked). Offline grids: always. */
+    default boolean loaded(int x, int z) {
+        return true;
+    }
 }

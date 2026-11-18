@@ -297,6 +297,22 @@ public final class LimbWalk {
 		return begin(level, pos, legs, from, plan, plan.pattern(), degPerSecond);
 	}
 
+	/**
+	 * LIMB-5 (user 11-18 「那现在能否让驾驶员去操作了」): a driver's throttle on the walking legs, toward {@code to} (0..1 of
+	 * the walk's speed) at the gait's own acceleration (LimbBaseBlockEntity#setThrottle, LimbDriveMath). Not on the spot.
+	 */
+	public static String throttle(ServerLevel level, BlockPos pos, double to) {
+		List<LimbBaseBlockEntity> legs = legs(level, pos);
+		long now = level.getGameTime();
+		int n = 0;
+		for (LimbBaseBlockEntity b : legs) {
+			if (b.setThrottle(now, to)) {
+				n++;
+			}
+		}
+		return legs.isEmpty() ? none(level, pos) : String.format(Locale.ROOT, "[limb] %d legs: throttle %.0f%%", n, 100.0 * LimbDriveMath.clamp(to));
+	}
+
 	/** The walk slows down over one cycle and the legs stand. */
 	public static String stop(ServerLevel level, BlockPos pos) {
 		List<LimbBaseBlockEntity> legs = legs(level, pos);

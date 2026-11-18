@@ -96,6 +96,17 @@ public final class SoldierSquad {
         lastContact = now;
     }
 
+    // ---- SOLDIER-4B3 (not saved) ----
+    /** Claimed cover / firing cells, one per member. */
+    public final SoldierClaims claims = new SoldierClaims();
+    /** The last contact was another side's soldier (watching from cover then does not patrol); the trade's killer was a soldier. */
+    public boolean lastContactSoldier, tradeSoldier;
+
+    public void sawEnemy(long now, boolean soldier) {
+        lastContact = now;
+        lastContactSoldier = soldier;
+    }
+
     public boolean inContact(long now) {
         return now - lastContact <= CONTACT;
     }

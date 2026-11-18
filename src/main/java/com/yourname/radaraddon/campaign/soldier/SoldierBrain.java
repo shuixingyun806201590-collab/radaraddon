@@ -31,6 +31,8 @@ public final class SoldierBrain {
     public static final int COVER_REST = 200;
     /** A fight this long (ticks) before the soldier may move up on its team's turn; the longest single move up; rest after one. */
     public static final int ENGAGE_MIN = 40, ADVANCE_RUN = 60, ADVANCE_REST = 60;
+    /** SOLDIER-4B3: a fight in the open this long (ticks) before the soldier goes to a firing position near it. */
+    public static final int EXPOSED_MIN = 20;
     /** Change cover after this many ticks of fighting from one spot: [min, max]. */
     public static final int[] REPOSITION = {100, 160};
     /** Hunt the last seen spot at most this long. */
@@ -57,6 +59,8 @@ public final class SoldierBrain {
     /** SOLDIER-3: reaction ticks for the current target, holding-an-angle / peek / back timers, rest between peeks. */
     int react = SoldierDuel.REACT, angleT, peekT, peekRest, returnT;
     public int peekType;
+    /** SOLDIER-4B3: the running peek is a watch look (from HOLD); its RETURN goes back to the same hold. */
+    boolean watchCycle;
 
     public SoldierBrain(int kind) {
         this.kind = SoldierKind.clamp(kind);
@@ -135,7 +139,7 @@ public final class SoldierBrain {
                 break;
             }
             case MOVE: pose = SoldierPose.WALK; go = GO_GOAL; break;
-            default: pose = SoldierPose.HOLD; go = GO_NONE; holdT++;
+            default: pose = s.crouchWait ? SoldierPose.CROUCH : SoldierPose.HOLD; go = GO_NONE; holdT++;   // SOLDIER-4B3: crouched behind cover
         }
         if (state != COVER && coverT > 0) { coverT = 0; coverRest = COVER_REST; }
         // SOLDIER-4B1: throwing the squad's smoke - stands, the throw pose (no shot above)
@@ -149,7 +153,9 @@ public final class SoldierBrain {
         if (state == ENGAGE && from == ADVANCE) engageT = 0;
         if (state == ADVANCE) advanceT = 0;
         if (from == ADVANCE) advanceRest = ADVANCE_REST;
-        if (state == HOLD) { holdT = 0; patrolAt = between(rng, PATROL_AFTER); }
+        // SOLDIER-4B3 (review M4): back from a watch look the hold clock runs on (the patrol is not put off by every look)
+        if (state == HOLD && !(from == RETURN && watchCycle)) { holdT = 0; patrolAt = between(rng, PATROL_AFTER); }
+        if (state != PEEK && state != RETURN) watchCycle = false;
         if (state == PATROL) patrolT = 0;
         if (state == HUNT && from != HUNT) huntT = 0;
         if (state == ANGLE) angleT = 0;
@@ -168,10 +174,12 @@ public final class SoldierBrain {
             // hit in the open with cover close by: run there first (once in a while), then fight from it
             if (state == COVER && coverT < COVER_RUN && !s.inCover) return COVER;
             if (s.hurt && !s.inCover && s.coverNear && coverRest == 0 && !anti && state != COVER) return COVER;
+            // SOLDIER-4B3: fighting in the open a while with a firing position near: go there (cover with a lean-out)
+            if (s.firePosNear && !s.inCover && !anti && state == ENGAGE && engageT >= EXPOSED_MIN && coverRest == 0) return COVER;
             // the squad's turn to move up: to a cover spot ahead or round the target's flank (never the MG, never the SAM)
             if (state == ADVANCE && advanceT < ADVANCE_RUN && s.tacticPoint && s.mayMove) return ADVANCE;
             // SOLDIER-4B1: falling back, every kind bounds (away from the threat) on its team's turn
-            boolean bounder = s.retreating || !launcher && kind != SoldierKind.LMG;
+            boolean bounder = s.retreating || !launcher && kind != SoldierKind.LMG && !s.weak;   // SOLDIER-4B3: not under half health
             if (bounder && s.mayMove && s.tacticPoint && state == ENGAGE && engageT >= ENGAGE_MIN && advanceRest == 0) return ADVANCE;
             // a fire fight from one spot for a while: change cover (a peek from somewhere else)
             if (!anti && state == ENGAGE && engageT >= repositionAt && s.coverNear && coverRest == 0) return COVER;
@@ -184,21 +192,24 @@ public final class SoldierBrain {
             return s.goal && !s.atGoal ? MOVE : HOLD;
         }
         // SOLDIER-3 (CS2): hold the angle from cover for a moment; then peek - a shoulder look or a wide swing - and come back
-        if (state == PEEK && peekT < SoldierDuel.PEEK_RUN && !(s.atPeek && peekType == SoldierDuel.SHOULDER && peekT >= SoldierDuel.SHOULDER_LOOK)) return PEEK;
+        if (state == PEEK && peekT < SoldierDuel.PEEK_RUN && !(s.atPeek && peekType == SoldierDuel.SHOULDER && peekT >= Math.max(SoldierDuel.SHOULDER_LOOK, s.peekLook))) return PEEK;
         if (state == PEEK && peekType == SoldierDuel.SHOULDER) return RETURN;
         if (state == RETURN && returnT < COVER_RUN && !s.atOrigin) return RETURN;
-        boolean angleOk = !anti && s.searchPoint && s.inCover && lost < SoldierDuel.ANGLE_MAX + AIM_HOLD;
+        boolean angleOk = !anti && (s.searchPoint || s.lastKnown) && s.inCover && lost < SoldierDuel.ANGLE_MAX + AIM_HOLD;
         if (angleOk && (state == ENGAGE || state == ANGLE && angleT < SoldierDuel.ANGLE_MAX || state == RETURN)) return ANGLE;
         if (rifleSup && state == ANGLE) return ANGLE;
         if (rifleSup) return ENGAGE;
-        if (!launcher && s.peek != SoldierDuel.NONE && peekRest == 0 && lost < SoldierDuel.PEEK_WINDOW) { peekType = s.peek; return PEEK; }
+        // (SOLDIER-4B3 review M7: not again from PEEK itself - a wide swing past PEEK_RUN re-picked PEEK with no entered(), up to 12 s out)
+        if (!launcher && s.peek != SoldierDuel.NONE && peekRest == 0 && lost < SoldierDuel.PEEK_WINDOW && state != PEEK) { peekType = s.peek; return PEEK; }
         if (gun.low()) { gun.reload(); return RELOAD; }
         // lost the target: go and look where it was last seen, then get on with the objective
         // lost the target: look where it was last seen, or the town's search cell for this soldier (SOLDIER-2b), then the objective
         if (s.searchPoint && !s.atSearch && huntT < HUNT_MAX) return HUNT;
         if (s.goal && !s.atGoal) return MOVE;
+        // SOLDIER-4B3: a watch from cover - a shoulder look out to the lean-out cell now and then (after move, before patrol)
+        if (s.watchPeek && !launcher && state == HOLD && peekRest == 0) { peekType = SoldierDuel.SHOULDER; watchCycle = true; return PEEK; }
         if (state == PATROL && patrolT < PATROL_RUN && !s.atPatrol) return PATROL;
-        if (state == HOLD && holdT >= patrolAt && s.goal) return PATROL;
+        if (state == HOLD && holdT >= patrolAt && s.goal && !s.noPatrol) return PATROL;
         return HOLD;
     }
 

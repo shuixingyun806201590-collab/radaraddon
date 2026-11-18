@@ -23,7 +23,8 @@ J = ROOT / "src/main/java/com/yourname/radaraddon"
 PURE = ["limb/LimbGait.java", "limb/LimbFootContact.java", "limb/LimbLeg.java", "limb/LimbWalkPlan.java", "limb/LimbFootSpec.java",
         "limb/LimbGaitParams.java", "limb/LimbPose.java", "limb/LimbSupport.java", "limb/LimbAdapt.java", "limb/LimbLegControl.java", "limb/LimbGround.java", "limb/LimbHeading.java", "limb/LimbKinematics.java", "limb/LimbJoints.java", "limb/LimbChain.java",
         "limb/LimbCells.java", "limb/LimbLineCells.java", "limb/LimbHingeShape.java", "crane/rig/CraneRigMath.java",
-        "crane/rig/CraneRigServo.java", "crane/rig/CraneRigLayout.java", "crane/CraneHoistMath.java", "crane/TelescopicBoomMath.java"]
+        "crane/rig/CraneRigServo.java", "crane/rig/CraneRigLayout.java", "crane/CraneHoistMath.java", "crane/TelescopicBoomMath.java",
+        "limb/LimbDriveMath.java", "limb/LimbDriveLogic.java", "limb/LimbDriveState.java"]
 PASS = FAIL = 0
 
 
@@ -143,6 +144,7 @@ public class WalkSim {
   double repairSec = Double.NaN; boolean stubHold = false;
   boolean holdFast = false;   // R3i: try to stand on the feet left whatever the speed (its fall-back - lying down when it leans too far - tested)
   boolean noSteerArg = false, spinArg = false;
+  java.util.List<double[]> thrSched = new java.util.ArrayList<>();   // LIMB-5: the driver's throttle {to, from walk second}
   for (int k = 5; k < a.length; k++) {
    if (a[k].equals("lying")) lying = true;
    else if (a[k].equals("legs3")) HINGES = new int[][] {{1, 0, 0, 1}, {3, 0, 0, 1}, {5, 0, 0, 1}};
@@ -169,6 +171,8 @@ public class WalkSim {
    else if (a[k].startsWith("layout=")) layout = a[k].substring(7);
    else if (a[k].equals("nosteer")) noSteerArg = true;   // R3d: no heading hold, no turning (as WALK_NOSTEER)
    else if (a[k].equals("spin")) spinArg = true;          // R3f: a turn on the spot (LimbWalkPlan#spin)
+   // LIMB-5: thr=0@4,1@8 - the driver's throttle toward 0 from walk second 4, back toward 1 from 8 (LimbBaseBlockEntity#setThrottle)
+   else if (a[k].startsWith("thr=")) for (String p : a[k].substring(4).split(",")) { String[] q = p.split("@"); thrSched.add(new double[] {Double.parseDouble(q[0]), Double.parseDouble(q[1])}); }
   }
   BASES = new double[][] {{-1, 1, 1}, {W, 1, 1}, {-1, 1, D - 2}, {W, 1, D - 2}};   // LF, RF, LH, RH: hips at z 0.5 / D - 0.5
   // R3d (「做双足和4足6足8足和更多足的」): other walkers - the body longer, legs along each side (front ones face north, hind
@@ -279,6 +283,13 @@ public class WalkSim {
   int stopAt = mode.equals("walkstop") ? ticks - 100 : Double.isFinite(stopSec) ? (int) Math.round(stopSec * 20) : Integer.MAX_VALUE;
   int steadyFrom = steadySec > 0 ? ticks - (int) Math.round(steadySec * 20) : Integer.MAX_VALUE;
   double[] posSteady = null;
+  // LIMB-5: the throttle as the base block entity runs it (#setThrottle / #throttleNow: from where it is, at the gait's
+  // acceleration); what it made - seconds from the throttle at 0 until the walker went under 0.2 m/s for good (speed over
+  // half a second; until the throttle was asked back up), the most it went from a second on, seconds from that ask to 0.8
+  // of the plan's speed
+  long thrAt = -1; double thrFrom = 1, thrTo = 1, thrNow = 1; int thrNext = 0;
+  double thrZeroAt = -1, thrUpAt = -1, tLow = -1, vHeld = 0, tHigh = -1;
+  double[][] posHist = new double[ticks + 1][];
   double zAtStop = Double.NaN;
   boolean tracing = System.getenv("WALK_TRACE") != null, slipTrace = System.getenv("WALK_SLIP") != null, noSteer = noSteerArg || System.getenv("WALK_NOSTEER") != null;
   StringBuilder trace = new StringBuilder();
@@ -384,6 +395,25 @@ public class WalkSim {
    if (tk >= walkFrom && !turnAsked && tWalk >= turnAt) { hd.ask(turnCmd, tk); turnAsked = true; }
    if (tk >= walkFrom && !straightAsked && tWalk >= straightAt) { hd.ask(0.0, tk); straightAsked = true; yawAsk = turned; }
    if (straightAsked) overshoot = Math.max(overshoot, Math.signum(turnCmd) * (turned - yawAsk));
+   if (tk >= walkFrom && thrNext < thrSched.size() && tWalk >= thrSched.get(thrNext)[1]) {
+    thrFrom = thrAt < 0 ? 1.0 : LimbDriveMath.throttleAt(thrAt, thrFrom, thrTo, LimbDriveMath.rate(plan.speed), tk);
+    thrAt = tk;
+    thrTo = thrSched.get(thrNext++)[0];
+    if (thrTo > 0.5 && thrZeroAt >= 0 && thrUpAt < 0) thrUpAt = tWalk;
+   }
+   thrNow = thrAt < 0 ? 1.0 : LimbDriveMath.throttleAt(thrAt, thrFrom, thrTo, LimbDriveMath.rate(plan.speed), tk);
+   posHist[tk] = new double[] {pos[0], pos[2]};
+   double vWin = tk >= 10 ? Math.hypot(pos[0] - posHist[tk - 10][0], pos[2] - posHist[tk - 10][1]) / 0.5 : Double.NaN;
+   if (thrAt >= 0 && Double.isFinite(vWin)) {
+    if (thrZeroAt < 0 && thrTo < 0.5 && thrNow <= 1.0e-3) { thrZeroAt = tWalk; tLow = 0; }
+    if (thrZeroAt >= 0 && thrUpAt < 0) {
+     if (vWin >= 0.2) tLow = tWalk - thrZeroAt;                           // the last time since that it went 0.2 m/s or more
+     if (tWalk >= thrZeroAt + 1.0) vHeld = Math.max(vHeld, vWin);         // the most from a second on
+    }
+    if (thrUpAt >= 0 && tHigh < 0 && vWin >= 0.8 * plan.speed) tHigh = tWalk - thrUpAt;
+   }
+   if ((thrAt >= 0 || tk >= stopAt - 20) && System.getenv("THR_TRACE") != null && tk % 2 == 0)   // LIMB-5 diagnosis: the throttle, the speed over 0.5 s, now
+    System.out.println(String.format(java.util.Locale.ROOT, "THR %.2f thr %.3f vWin %.3f v %.3f", tWalk, thrNow, vWin, Math.hypot(vC[0], vC[2])));
    if (turnAsked && t360 < 0 && Math.abs(turned) >= 360.0) t360 = tWalk - turnAt;
    if (tk == stopAt) yawAtStop = turned;
    if (stopAt < Integer.MAX_VALUE && tk == stopAt + (int) Math.ceil(plan.rampTicks) + 20) yawStood = turned;
@@ -437,6 +467,7 @@ public class WalkSim {
     }
     boolean walking = pat != LimbGait.STAND && !lieDown[i] && !hold[i], standing = !walking;   // R3g: lying down stands; R3i: holding too
     LimbGaitParams g = walking ? plan.params(i) : stand[i].copy();
+    if (walking) g.throttle = thrNow;   // LIMB-5: as LimbBaseBlockEntity#gaitTargets (1 without thr=)
     double holdNow = hold[i] ? LimbPose.holdShare(tk - holdTick) : 1.0;
     if (hold[i]) { g.holdAlong = holdA[i] * holdNow; g.holdSide = holdS[i] * holdNow; }
     if (!walking) g.pattern = LimbGait.STAND;
@@ -648,6 +679,9 @@ public class WalkSim {
     vSteady, Math.hypot(v[0], v[2])));
   // R3f: the turn on the spot - seconds from the ask to a full circle (-1 none), the turn when the stop was asked (NaN none)
   System.out.println(String.format(java.util.Locale.ROOT, "Y %.4f %.4f %.4f", t360, yawAtStop, yawStood));
+  if (!thrSched.isEmpty()) {   // LIMB-5: the throttle's (-1: not reached)
+   System.out.println(String.format(java.util.Locale.ROOT, "H %.4f %.4f %.4f %.4f %.4f", tLow, vHeld, tHigh, thrZeroAt, thrUpAt));
+  }
   // R3e: leg 0's joints at the end (hip, knee, ankle pitch)
   System.out.println(String.format(java.util.Locale.ROOT, "Q %.4f %.4f %.4f", servo[0].value(0), servo[0].size() > 2 ? servo[0].value(2) : 0.0,
     servo[0].size() > 4 ? servo[0].value(4) : 0.0));
@@ -1271,6 +1305,138 @@ public class WalkUnit {
    u(LimbPose.holdShare(0) == 0.0 && LimbPose.holdShare(LimbPose.HOLD_TICKS) == 1.0 && LimbPose.holdShare(100) == 1.0 && gup
      && LimbPose.holdShare(LimbPose.HOLD_TICKS / 4) > 0.4, "hold_share", "quarter " + LimbPose.holdShare(LimbPose.HOLD_TICKS / 4));
   }
+  drive();
+ }
+
+ /**
+  * LIMB-5 (user 11-18 「那现在能否让驾驶员去操作了」): the driver's throttle over game time (LimbDriveMath#throttleAt:
+  * monotonic, arriving, the same from the same four numbers - server and client alike) and the keys' decision table
+  * (LimbDriveLogic#decide: every walker state x the keys).
+  */
+ static void drive() {
+  double r = LimbDriveMath.rate(1.5);
+  boolean down = true, up = true;
+  for (long t = 100; t < 160; t++) {
+   down &= LimbDriveMath.throttleAt(100, 1.0, 0.0, r, t + 1) <= LimbDriveMath.throttleAt(100, 1.0, 0.0, r, t);
+   up &= LimbDriveMath.throttleAt(100, 0.0, 1.0, r, t + 1) >= LimbDriveMath.throttleAt(100, 0.0, 1.0, r, t);
+  }
+  long there = 100 + (long) Math.ceil(1.0 / r);
+  u(Math.abs(r - LimbGait.ACCEL / 30.0) < 1e-12 && LimbDriveMath.rate(0.0) == 1.0 && LimbDriveMath.rate(Double.NaN) == 1.0 && down && up,
+    "throttle_monotonic", "rate " + r);
+  u(LimbDriveMath.throttleAt(100, 1.0, 0.0, r, there) == 0.0 && LimbDriveMath.throttleAt(100, 1.0, 0.0, r, there - 1) > 0.0
+    && LimbDriveMath.throttleAt(100, 1.0, 0.0, r, 100000) == 0.0 && LimbDriveMath.throttleAt(100, 0.0, 1.0, r, there) == 1.0
+    && LimbDriveMath.throttleAt(100, 0.3, 0.3, r, 200) == 0.3, "throttle_arrives", "after " + (there - 100) + " ticks");
+  // the ends: the start value at (and before) its tick; a new ask from where it is goes on without a jump; out of range clamped
+  double mid = LimbDriveMath.throttleAt(100, 1.0, 0.0, r, 107);
+  u(LimbDriveMath.throttleAt(100, 1.0, 0.0, r, 100) == 1.0 && LimbDriveMath.throttleAt(100, 1.0, 0.0, r, 50) == 1.0
+    && LimbDriveMath.throttleAt(107, mid, 1.0, r, 107) == mid && LimbDriveMath.throttleAt(107, mid, 1.0, r, 108) > mid
+    && LimbDriveMath.throttleAt(100, 1.0, 0.0, r, 107) == mid && LimbDriveMath.throttleAt(0, 7.0, -3.0, 1.0, 0) == 1.0
+    && LimbDriveMath.throttleAt(0, Double.NaN, 0.0, 1.0, 0) == 1.0 && LimbDriveMath.throttleAt(0, 1.0, 0.0, 0.0, 99) == 1.0,
+    "throttle_ends", "mid " + mid);
+  // the gait: the stride (the steered walk's and a plain gait's) at the throttle's share, the turn's yaw and the ramp as
+  // they were (1: bit for bit); a turn on the spot's no stride either way
+  double[] st = new double[4], sy = new double[4];
+  for (int k = 0; k < 4; k++) {
+   LimbLegControl sc = new LimbLegControl();
+   LimbGaitParams sg = new LimbGaitParams();
+   sg.speed = k < 2 ? 1.5 : 0.0; sg.strideMax = 1.8; sg.duty = 0.6; sg.cycleTicks = 30; sg.reachAlong = 8.4; sg.reachSide = 3.0; sg.stride = 1.0; sg.dir = 1;
+   sg.along = 3.5; sg.side = 2.0;   // a front-left hip: turning, its stride and yaw its own
+   sg.throttle = k % 2 == 0 ? 1.0 : 0.25;
+   LimbGaitParams gt = sg;
+   for (int t = 0; t < 40; t++) {   // each tick the gait's fresh params (as the BE's); the hip yaw comes up at LimbAdapt#YAW_RATE -
+    gt = sg.copy();                 // the control's state the same either way, the throttle scales only what it gives
+    sc.turn(15.0, 0.0, 0.0);
+    sc.steer(gt);
+   }
+   st[k] = gt.stride;
+   sy[k] = gt.yaw;
+  }
+  LimbGaitParams sp = new LimbGaitParams();
+  sp.spinMax = 20.0; sp.throttle = 0.5; sp.stride = 1.0; sp.rampTicks = 20;
+  new LimbLegControl().steer(sp);
+  u(st[0] > 0.0 && st[1] == st[0] * 0.25 && st[2] == 1.0 && st[3] == 0.25 && sy[0] != 0.0 && sy[1] == sy[0] * 0.25 && sp.stride == 0.0
+    && LimbGait.ramp(sp, 10, -1) == 1.0, "throttle_stride", java.util.Arrays.toString(st) + " yaw " + java.util.Arrays.toString(sy));
+  // the lease: 15 ticks since the last packet hold, 16 do not; none yet never
+  u(LimbDriveLogic.fresh(100, 85) && !LimbDriveLogic.fresh(100, 84) && !LimbDriveLogic.fresh(100, Long.MIN_VALUE) && LimbDriveLogic.fresh(0, 0),
+    "drive_lease", "");
+  int W = LimbDriveLogic.W, S = LimbDriveLogic.S, A = LimbDriveLogic.A, D = LimbDriveLogic.D, J = LimbDriveLogic.JUMP, F = LimbDriveLogic.SPRINT;
+  int LY = LimbDriveLogic.LYING, ST = LimbDriveLogic.STANDING, WK = LimbDriveLogic.WALKING, SP = LimbDriveLogic.SPINNING, BU = LimbDriveLogic.BUSY;
+  StringBuilder bad = new StringBuilder();
+  // lying: W / A / D stand it up; S, jump, none: nothing
+  int[][] lying = {{0, 0}, {W, 1}, {A, 1}, {D, 1}, {S, 0}, {J, 0}, {W | F, 1}};
+  for (int[] k : lying) dc(bad, new LimbDriveState(), k[0], LY, 1.0, k[1] == 1 ? LimbDriveLogic.STAND : LimbDriveLogic.NONE, Double.NaN, "lying " + k[0]);
+  // standing: W walks (slow; sprint held: fast), A / D turn on the spot, the jump on its press, S held 20 ticks lies down
+  dc(bad, new LimbDriveState(), W, ST, 1.0, LimbDriveLogic.WALK, LimbDriveLogic.SLOW, "stand W");
+  dc(bad, new LimbDriveState(), W | F, ST, 1.0, LimbDriveLogic.WALK, LimbDriveLogic.FAST, "stand W+sprint");
+  dc(bad, new LimbDriveState(), W | S, ST, 1.0, LimbDriveLogic.WALK, LimbDriveLogic.SLOW, "stand W+S");
+  dc(bad, new LimbDriveState(), A, ST, 1.0, LimbDriveLogic.SPIN, -LimbDriveLogic.SPIN_RATE, "stand A");
+  dc(bad, new LimbDriveState(), D, ST, 1.0, LimbDriveLogic.SPIN, LimbDriveLogic.SPIN_RATE, "stand D");
+  dc(bad, new LimbDriveState(), A | D, ST, 1.0, LimbDriveLogic.NONE, Double.NaN, "stand A+D");
+  dc(bad, new LimbDriveState(), 0, ST, 1.0, LimbDriveLogic.NONE, Double.NaN, "stand none");
+  dc(bad, new LimbDriveState(), F, ST, 1.0, LimbDriveLogic.NONE, Double.NaN, "stand sprint");
+  LimbDriveState js = new LimbDriveState();
+  dc(bad, js, J, ST, 1.0, LimbDriveLogic.JUMP_UP, Double.NaN, "stand jump press");
+  dc(bad, js, J, ST, 1.0, LimbDriveLogic.NONE, Double.NaN, "stand jump held");
+  dc(bad, js, 0, ST, 1.0, LimbDriveLogic.NONE, Double.NaN, "stand jump let go");
+  dc(bad, js, J, ST, 1.0, LimbDriveLogic.JUMP_UP, Double.NaN, "stand jump again");
+  LimbDriveState ps = new LimbDriveState();
+  for (int t = 1; t < LimbDriveLogic.PARK_TICKS; t++) dc(bad, ps, S, ST, 1.0, LimbDriveLogic.NONE, Double.NaN, "stand S " + t);
+  dc(bad, ps, S, ST, 1.0, LimbDriveLogic.LIE, Double.NaN, "stand S " + LimbDriveLogic.PARK_TICKS);
+  LimbDriveState pb = new LimbDriveState();
+  for (int t = 1; t < LimbDriveLogic.PARK_TICKS; t++) dc(bad, pb, S, ST, 1.0, LimbDriveLogic.NONE, Double.NaN, "stand S broken " + t);
+  dc(bad, pb, 0, ST, 1.0, LimbDriveLogic.NONE, Double.NaN, "stand S let go");
+  dc(bad, pb, S, ST, 1.0, LimbDriveLogic.NONE, Double.NaN, "stand S again (counts afresh)");
+  // turning on the spot: held on, let go / the other way / W: stop it
+  for (int k : new int[] {0, A, W}) {
+   LimbDriveState ss = new LimbDriveState();
+   dc(bad, ss, D, ST, 1.0, LimbDriveLogic.SPIN, LimbDriveLogic.SPIN_RATE, "spin start");
+   dc(bad, ss, D, SP, 1.0, LimbDriveLogic.NONE, Double.NaN, "spin held");
+   dc(bad, ss, k, SP, 1.0, LimbDriveLogic.SPIN_STOP, Double.NaN, "spin then " + k);
+  }
+  // walking: W held - nothing new; let go - throttle 0; again - 1; D - turn 15, let go - 0; S - stop; no throttle 20 ticks - stop
+  LimbDriveState ws = new LimbDriveState();
+  dc(bad, ws, W, ST, 1.0, LimbDriveLogic.WALK, LimbDriveLogic.SLOW, "walk start");
+  dc(bad, ws, W, WK, 1.0, LimbDriveLogic.NONE, Double.NaN, "walk W held");
+  dc(bad, ws, W | F, WK, 1.0, LimbDriveLogic.NONE, Double.NaN, "walk sprint (no gear change)");
+  dc(bad, ws, 0, WK, 1.0, LimbDriveLogic.THROTTLE, 0.0, "walk let go");
+  dc(bad, ws, 0, WK, 0.5, LimbDriveLogic.NONE, Double.NaN, "walk slowing");
+  dc(bad, ws, W, WK, 0.4, LimbDriveLogic.THROTTLE, 1.0, "walk W again");
+  dc(bad, ws, W | D, WK, 1.0, LimbDriveLogic.TURN, LimbDriveLogic.TURN_RATE, "walk D");
+  dc(bad, ws, W | D, WK, 1.0, LimbDriveLogic.NONE, Double.NaN, "walk D held");
+  dc(bad, ws, W | A, WK, 1.0, LimbDriveLogic.TURN, -LimbDriveLogic.TURN_RATE, "walk A");
+  dc(bad, ws, W, WK, 1.0, LimbDriveLogic.TURN, 0.0, "walk turn let go");
+  dc(bad, ws, W | S, WK, 1.0, LimbDriveLogic.NONE, Double.NaN, "walk W+S (W wins)");
+  dc(bad, ws, W | D, WK, 1.0, LimbDriveLogic.TURN, LimbDriveLogic.TURN_RATE, "walk D again");
+  dc(bad, ws, D, WK, 1.0, LimbDriveLogic.THROTTLE, 0.0, "walk W let go, D held: slowing");
+  dc(bad, ws, D, WK, 0.9, LimbDriveLogic.TURN, 0.0, "walk W let go, D held: the turn let go too");
+  dc(bad, ws, D, WK, 0.8, LimbDriveLogic.NONE, Double.NaN, "walk D held without W: nothing more");
+  dc(bad, ws, W | D, WK, 0.7, LimbDriveLogic.THROTTLE, 1.0, "walk W+D again: throttle first");
+  dc(bad, ws, W | D, WK, 0.8, LimbDriveLogic.TURN, LimbDriveLogic.TURN_RATE, "walk W+D again: then the turn");
+  dc(bad, ws, S, WK, 1.0, LimbDriveLogic.STOP, Double.NaN, "walk S");
+  LimbDriveState is = new LimbDriveState();
+  dc(bad, is, W, ST, 1.0, LimbDriveLogic.WALK, LimbDriveLogic.SLOW, "idle start");
+  dc(bad, is, 0, WK, 1.0, LimbDriveLogic.THROTTLE, 0.0, "idle let go");
+  for (int t = 0; t < 30; t++) dc(bad, is, 0, WK, 0.2, LimbDriveLogic.NONE, Double.NaN, "idle throttle not yet 0 " + t);
+  for (int t = 1; t < LimbDriveLogic.IDLE_TICKS; t++) dc(bad, is, 0, WK, 0.0, LimbDriveLogic.NONE, Double.NaN, "idle " + t);
+  dc(bad, is, 0, WK, 0.0, LimbDriveLogic.STOP, Double.NaN, "idle " + LimbDriveLogic.IDLE_TICKS);
+  // a new driver taking over a walking walker (review 11-18): the throttle and turn asked again first (not known), so they
+  // match the keys (with what the last driver left - throttle 0, W held - it stepped in place for ever)
+  LimbDriveState ts = new LimbDriveState();
+  dc(bad, ts, W, WK, 0.3, LimbDriveLogic.THROTTLE, 1.0, "takeover W: throttle");
+  dc(bad, ts, W, WK, 0.35, LimbDriveLogic.TURN, 0.0, "takeover W: turn");
+  dc(bad, ts, W, WK, 0.4, LimbDriveLogic.NONE, Double.NaN, "takeover W: on");
+  dc(bad, new LimbDriveState(), 0, WK, 0.5, LimbDriveLogic.THROTTLE, 0.0, "takeover none: throttle 0");
+  dc(bad, new LimbDriveState(), A, SP, 1.0, LimbDriveLogic.SPIN_STOP, Double.NaN, "takeover spinning: stop first");
+  // busy (jumping, lying down, slowing to a stop): nothing, whatever the keys
+  for (int k : new int[] {0, W, S, A, D, J, W | F}) dc(bad, new LimbDriveState(), k, BU, 1.0, LimbDriveLogic.NONE, Double.NaN, "busy " + k);
+  u(bad.length() == 0, "drive_table", bad.toString());
+ }
+
+ /** One row of the decision table: {@code keys} on walker state {@code walker} must give {@code want} (and {@code v} unless NaN). */
+ static void dc(StringBuilder bad, LimbDriveState st, int keys, int walker, double thr, int want, double v, String row) {
+  double[] out = {Double.NaN};
+  int got = LimbDriveLogic.decide(st, keys, walker, thr, out);
+  if (got != want || !Double.isNaN(v) && out[0] != v) bad.append("[").append(row).append(": ").append(got).append(" ").append(out[0]).append("]");
  }
 }
 '''
@@ -1305,6 +1471,9 @@ def run(javac, java, args):
     y = [l for l in out.stdout.splitlines() if l.startswith("Y ")]
     if y:
         res.update(zip(["t360", "yawStop", "yawStood"], [float(x) for x in y[-1].split()[1:]]))
+    h = [l for l in out.stdout.splitlines() if l.startswith("H ")]
+    if h:
+        res.update(zip(["tLow", "vHeld", "tHigh", "thrZero", "thrUp"], [float(x) for x in h[-1].split()[1:]]))
     q = [l for l in out.stdout.splitlines() if l.startswith("Q ")]
     if q:
         res.update(zip(["qHip", "qKnee", "qAnkle"], [float(x) for x in q[-1].split()[1:]]))
@@ -1450,7 +1619,16 @@ MUTANTS = [
      "if (false) {", ["units", "lostrun"]),
     ("a stand on three that leans on never lies down (no fall-back)", "limb/LimbWalkPlan.java", "HOLD_TILT_MAX = 8.0;", "HOLD_TILT_MAX = 1000.0;",
      ["lostholdbreak"]),
+    # LIMB-5 (user 11-18 「那现在能否让驾驶员去操作了」; the card's three)
+    ("the throttle not on the walk's stride (the speed never follows it)", "limb/LimbLegControl.java",
+     "g.stride = s[0] * thr;", "g.stride = s[0];", ["units", "throttle"]),
+    ("the lease never runs out (keys held for ever after a driver goes)", "limb/LimbDriveLogic.java", "return lastTick >= now - LEASE_TICKS;",
+     "return true;", ["units"]),
+    ("W standing does not start the walk", "limb/LimbDriveLogic.java", "\t\t\t\tif (go) {", "\t\t\t\tif (false) {", ["units"]),
 ]
+# LIMB-5: walks asked by command (no driver, the throttle 1) must be as before bit for bit: these cases' whole output against
+# the same build with the ramp as it was (no throttle) - a turn, the run, a stop, an arched walk, a turn on the spot
+BITWISE = ("walk3", "turn3", "run3", "stop", "archwalk", "spinquad")
 SPEED = {"pitchwalk": 2.0, "pitchslow": 0.1, "pitchrun": 5.0, "rockwalk": 1.0, "trot": 0.8, "crawl": 0.5, "slowcrawl": 0.3, "slow": 0.3, "heavy": 0.8, "risewalk": 0.8, "fast": 2.0, "run": 5.0, "run3": 5.0,
          "overspeed": 30.0, "sprint": 23.0, "sprintstop": 23.0, "steep": 1.0, "turn3": 1.5, "turnrough": 1.0, "turnstop": 1.5, "walk3": 1.0, "slowwalk3": 0.1, "slowcrawl3": 0.1, "slowturn": 0.2, "tightturn": 0.5, "hill": 1.0, "hillslow": 0.8, "hillfast": 1.6, "logs": 1.0, "rough": 1.0,
          "forest": 1.0, "forestfast": 1.3}
@@ -1736,6 +1914,25 @@ SPINS = {"spinquad": ("full", 16.0), "spinfast": ("full", 14.5), "spinleft": ("f
          "spinstep": ("rough", 10.0), "spinstepslow": ("rough", 10.0), "archspinstep": ("rough", 10.0), "spinpit": ("rough", 10.0), "spinbumps": ("rough", 20.0)}
 
 
+# LIMB-5 (user 11-18 「那现在能否让驾驶员去操作了」): a driver's throttle on a walk - 1 -> 0 -> 1 (thr=0@a,1@b): at 0 the
+# walker is under 0.2 m/s within a second and stays so, asked back to 1 it is at 0.8 of the plan's speed within the case's
+# seconds (the card: 1.5 m/s, 3 s; at 5 m/s the throttle itself takes 3.3 s at the gait's acceleration), never past 10°.
+# {name: (seconds to under 0.2 m/s for good, the most from a second on, seconds back to 0.8 of the speed)}; the card's are the
+# straight ones; let go while turning, the arched walker steps its feet back under the hips creeping 0.15-0.25 m/s for 1.75 s
+# (in the game the walk stops a second after the throttle reached 0 - LimbDriveLogic#IDLE_TICKS)
+THROTTLES = {"throttle": (1.0, 0.2, 3.0), "throttlearch": (1.0, 0.2, 3.0), "throttlerun": (1.0, 0.2, 5.0), "throttleturn": (1.0, 0.2, 3.0),
+             "throttleturnarch": (2.0, 0.3, 3.0)}
+
+
+def throttle_ok(s, name):
+    """LIMB-5: the speed follows the throttle - under 0.2 m/s for good within 1 s of the throttle at 0 (the most from then
+    under 0.2), back to 0.8 of the plan's speed within THROTTLES s of the ask - level (< 10° all along), up, the feet not
+    slipping."""
+    low, held, back = THROTTLES[name]
+    return (0.0 <= s.get("tLow", -1) <= low and s["vHeld"] < held and 0.0 < s["tHigh"] <= back and s["tiltAll"] < 10.0
+            and s["belly"] == 0 and s["minAbove"] > 2.0 and s["slip"] < 4.5)
+
+
 # R3g (LIMB-4 11-17, scene X: a quadruped shot down to three legs stood on them, tipped toward the lost corner and rolled
 # onto its back): a leg lost - too few left to stand: they lie the body down level, never far over; else they stand on
 LOSSES = {"loststand": ("lie", 12.0), "losttrot": ("lie", 25.0), "lostcrawl": ("lie", 25.0), "lostrun": ("lie", 25.0),
@@ -1840,6 +2037,8 @@ def walking_ok(s, name, stand_h):
         return repair_ok(s, name)
     if name in LOSSES:
         return loss_ok(s, name)
+    if name in THROTTLES:
+        return throttle_ok(s, name)
     return plain_ok(s, name, stand_h)
 
 
@@ -2003,6 +2202,13 @@ def main():
             "archspinstep": ["standwalk", "2", "0.05", "40000", "25", "legsarch", "terrain=spinstep", "spin", "turn=12@2"],
             "spinpit": ["standwalk", "2", "0.05", "40000", "25", "legs3", "terrain=spinpit", "spin", "turn=24@2"],
             "spinbumps": ["standwalk", "2", "0.05", "40000", "25", "legs3", "terrain=spinbumps", "spin", "turn=12@2"],
+            # LIMB-5: a driver's throttle 1 -> 0 -> 1 on a walk (the card's 1.5 m/s trot; arched legs; turning; the run)
+            "throttle": ["standwalk", "2", "1.5", "40000", "17", "legs3", "thr=0@4,1@8"],
+            "throttlearch": ["standwalk", "2", "1.5", "40000", "17", "legsarch", "thr=0@4,1@8"],
+            # turning, W let go: the throttle down and the turn let go together (LimbDriveLogic: a walk turns with W held)
+            "throttleturn": ["standwalk", "2", "1.5", "40000", "17", "legs3", "turn=15@2", "straight=4", "thr=0@4,1@8"],
+            "throttleturnarch": ["standwalk", "2", "1.5", "40000", "17", "legsarch", "turn=-15@2", "straight=4", "thr=0@4,1@8"],
+            "throttlerun": ["standwalk", "2", "5.0", "40000", "22", "legs3", "thr=0@4,1@11"],
             # R3g: a leg lost (shot off) standing / walking - quadrupeds of every leg kind, a heavy one, a hexapod, an octopod
             "loststand": ["stand", "2", "0", "40000", "12", "legs3", "lose=0@4"],
             "losttrot": ["standwalk", "2", "1.0", "40000", "16", "legs3", "lose=0@8"],
@@ -2135,6 +2341,37 @@ def main():
             s = R[name]
             check(repair_ok(s, name), f"R3g-fix {name}: {' '.join(cases[name][1:3] + cases[name][5:])} - a leg lost, repaired, standing "
                   f"up again: leant under {REPAIRS[name]} deg, level at its stand height, every foot bearing - {s}")
+        for name in THROTTLES:
+            s = R[name]
+            check(throttle_ok(s, name), f"LIMB-5 {name}: {' '.join(cases[name][1:3] + cases[name][5:])} - throttle 1 -> 0 -> 1: under 0.2 m/s "
+                  f"for good {s.get('tLow', -1):.2f} s after it reached 0 (from 1 s on at most {s.get('vHeld', -1):.2f} m/s), at 0.8 of the speed again "
+                  f"{s.get('tHigh', -1):.2f} s after the ask (gates {THROTTLES[name]}), tilt < 10 deg ({s['tiltAll']:.1f}) - {s}")
+        # LIMB-5: walks asked by command as before, bit for bit (BITWISE)
+        bd = Path(d, "bitwise")
+        bfiles = []
+        for f in files:
+            q = bd / Path(f).relative_to(Path(d, "src"))
+            q.parent.mkdir(parents=True, exist_ok=True)
+            text = Path(f).read_text(encoding="utf-8")
+            if Path(f).relative_to(Path(d, "src")).as_posix() == "limb/LimbLegControl.java":
+                text = (text.replace("g.stride = s[0] * thr;", "g.stride = s[0];", 1).replace("\t\t\tg.stride *= thr;\n", "", 1)
+                        .replace("g.yaw = s[1] * thr;", "g.yaw = s[1];", 1))
+            q.write_text(text, encoding="utf-8")
+            bfiles.append(str(q))
+        bout = str(bd / "out")
+        br = subprocess.run([javac, "-encoding", "UTF-8", "-nowarn", "-d", bout, *bfiles], capture_output=True, text=True)
+        differ = []
+        for name in BITWISE:
+            _, now_out = run(javac, java, cases[name])
+            saved = OUT
+            OUT = bout
+            _, was_out = run(javac, java, cases[name])
+            OUT = saved
+            if br.returncode or now_out != was_out:
+                differ.append(name)
+        check(br.returncode == 0 and not differ and "g.stride *= thr;" in (J / "limb/LimbLegControl.java").read_text(encoding="utf-8"),
+              f"LIMB-5: walks asked by command (throttle 1) bit for bit as without the throttle: "
+              f"{', '.join(BITWISE)}" + (f" - differ: {differ}" if differ else ""))
         ap, an, af = variants(javac, java, "legsarch")
         check(ap >= ARCH_VARIANTS_MIN * an, f"R3e arched terrain variants (5 courses x 3 speeds x 2 masses): {ap}/{an} through, at least "
               f"{ARCH_VARIANTS_MIN:.0%} - failed {af}", "R3h 130° accepted: uneven ground (R3e 28/30; R3h 25/30, the forest at 1 m/s)")

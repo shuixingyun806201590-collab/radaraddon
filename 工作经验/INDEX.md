@@ -5,10 +5,8 @@
 ## 定位
 - `Create SRG remap final IBE`→[构建入口](lessons/create-srg-render-build.md)；`多级转台 出盒`→[复审](lessons/tel-nest-review.md)
 - 战役身份/增援/回收→[收据](lessons/campaign-identity.md)；`支线战区炸不掉`→[战区开关](lessons/campaign-zone-strike-off.md)；`TAOV删战役机 一船两单位`→[互不删](lessons/taov-campaign-separation.md)/[船主](lessons/campaign-hull-owner.md)；`工业维`→[维度](lessons/campaign-dimension.md)；`核弹锁节点`→[3小时](lessons/campaign-nuke-lock.md)；岸舰RWR→[链路](lessons/campaign-asm-chain.md)；`来袭`→[CZ3](lessons/cz3-herald.md)
-- `阵面朝向 收放卡住 BB动画 倾斜拼接 紫黑缺材质`→[阵面](lessons/fixed-array-modeling.md)
 - `ECS 天线 余迹`→[观测授权](lessons/ecs-observation-authority.md)/[ECS-2](lessons/ecs2-reset.md)；`友弹被拦 电台`→[IFF](lessons/iff1.md)/[台](lessons/radio-net.md)
 - `实物弹药 实扣 断链 挂架 假发射 跨世界`→[R2武器](lessons/ds-weapon-facts.md)
-- `缺面 负缩放 开翼 挂架 红石 垂发 翻转 黑影`→[占位](lessons/fleet-model-rendering.md)；[贴图闪](lessons/zfight.md)；`透缝 孤立灰板 省面`→[封闭](lessons/block-model-closed-hull.md)；`操作台走线 3D部件`→[A3](lessons/console-3d-backwire.md)
 - `半球坑 480 限额 船心补炸 穿甲方洞 核爆拉块 接触存档`→[破坏](lessons/weapon-destruction.md)；PvP船没坑→[绝对R](lessons/absolute-destruction-radius.md)；重弹→[卡](../docs/ai/tasks/2026-10-25-heavy-bombs-ingame.md)/[UMPK](lessons/fab-umpk-glide.md)/[原创](lessons/art-bombs.md)/[六发舱缺面](lessons/kg-model-fit.md)；`5分钟才坏 卡死 rays=128`→[调度](lessons/destruction-queue-latency.md)/[防空](lessons/aadmg.md)/[射线](lessons/blast-rays.md)
 - `光电卡手 假锁 解锁误发 无人机横滚 串弹`→[光电](lessons/eo-observation-authority.md)
 - `导弹过靶 AGM回追 关车悬停`→[气动](lessons/missile-aero-energy.md)；`弹入海`→[海面](lessons/fleet-sea-level.md)；`目标点-64 抢锁`→[ONX](lessons/onx-target-point.md)
@@ -17,7 +15,7 @@
 - `jh17/直升机/串台/战区机拉开距离`→[瞄准](lessons/ga-aim.md)/[直升机](lessons/heli-aim.md)/[逼近](lessons/aggr1.md)
 - `虚拟IR丢跟踪 模块点火延迟 无尾烟 反复装配 powered`→[适配](lessons/munition-adapter-audit.md)
 - `失锁旧方向 哑弹继续飞 动态配置 穿透重复 船几何`→[寻的接触](lessons/munition-guidance-contact.md)
-- `spark 票普查 存档 genHeight 走栈 GPS`→[性能汇总](lessons/perf.md)；`UNKNOWN票`→[PERF4](lessons/perf4-sync-chunk-loads.md)；`AI交界减速`→[票](lessons/ai-terrain-tickets.md)；`高速船 空气墙 light票`→[VSPEED-2](lessons/vs-overspeed-no-new-chunks.md)；`vsphys 重启掉静态船`→[vsphys](lessons/vsphys-static-ownership.md)；`静态壳 传送朝向`→[静态壳](lessons/campaign-shell.md)；`Create 幽灵转速`→[传动](lessons/create-kinetics-guard.md)；待验
+- `spark 票普查 存档 genHeight 走栈 GPS`→[性能汇总](lessons/perf.md)；`UNKNOWN票`→[PERF4](lessons/perf4-sync-chunk-loads.md)；`AI交界减速`→[票](lessons/ai-terrain-tickets.md)；`高速船 空气墙 light票`→[VSPEED-2](lessons/vs-overspeed-no-new-chunks.md)；`多船高速 TPS低MSPT低`→[2b](lessons/vs-many-fast-players.md)；`vsphys 重启掉静态船`→[vsphys](lessons/vsphys-static-ownership.md)；`静态壳 传送朝向`→[静态壳](lessons/campaign-shell.md)；`Create 幽灵转速`→[传动](lessons/create-kinetics-guard.md)；待验
 - `滑翔定速 舵角存档 预测过期 未知高度 封存测试`→[控制预测](lessons/munition-control-prediction.md)
 - `逻辑弹 重复UUID 存档复活 代次 区块就绪 弹轴`→[逻辑弹](lessons/munition-runtime.md)
 - `EVENT 169 租约全表扫描 等待永不过期 owns kind3`→[EVENT](lessons/munition-event-leases.md)；替身过G1/G2
@@ -40,6 +38,8 @@
 - `气室 浮力 自由液面 稳心高 buoyantFactor 舱 破口`→[AIRC 静水](lessons/airc-hydrostatics.md)；`进水 满舱 困气 分段线性 水重 质心 allShips`→[AIRC 进水](lessons/airc-flooding-solver.md)；离线过，运行待验
 - `真VS 容器 水下干舱 流体高度表 区块到达 遮罩深度 窗外水面 常驻力 施力器`→[AIRC 真 VS 实跑](lessons/airc-real-vs-run.md)；容器真 VS 已验
 - `结构部件发黑 光照体积 glTexSubImage3D GPULightVolume 吊机部件 机械肢`→[Flywheel 光盒变大](lessons/flywheel-light-volume-grow.md)；容器真机已验
+- `步行机 油门 throttle 溜行 停不住 对角两腿 原地踏步 松开W 步幅 偏航`→[步行机油门](lessons/walker-throttle-stride.md)；离线已验
+- `船上部件 暗斑 阴影 转向发黑 光照体积 lightBox MixinFlwContraption 外包盒`→[船上部件光照](lessons/vs-ship-part-light-rotated.md)；容器真机已验
 - `多格方块 连带拆除 onRemove VS建船丢方块 PushReaction.BLOCK Create拒搬`→[多格方块](lessons/multiblock-cube-moves.md)；容器真机已验
 - `步行机 四足 脚掌 有效质量 横滚振荡 起身抛起 后空翻 爬行晃 VsFootInducer`→[步行机脚掌](lessons/walker-foot-contact.md)；容器真机已验
 - `步行机 爬坡 下坡 台阶 原木 森林 落脚点 棱边 膝关节限位 三段腿 抬腿擦地 转向松开多转 LimbAdapt`→[步行机地形/转向](lessons/walker-terrain.md)；容器真机已验
@@ -53,5 +53,5 @@
 - `原地转向 绕质心圆弧 偏航跟脚 摆动腿坐标插值 脚外伸 转速上限 跨弧落脚点 停转坡道 站立慢偏`→[原地转向](lessons/walker-spin-in-place.md)；离线已验
 - `断腿 翻车 尽量站着 挪车身 剩腿撑不住 按高度放平 残段跟着回0 修好后起身 stand 拒绝`→[步行机断腿](lessons/walker-leg-loss.md)；离线已验，实机趴平已过
 - Krunch：[计数](tech/TK-ACM-native-lifetime.md)/[快照](lessons/vs-krunch-voxel-remove.md)/[互卡](lessons/vs-collision-budget.md)；待验
-- `静力绳 俯冲出门 不解锁 VS拖带20tick 甲板没记下`→[静力绳俯冲](lessons/static-line-dive-exit.md)；真 VS 已验
+- `静力绳 俯冲出门 不解锁 VS拖带20tick 甲板没记下 删船摘钩`→[静力绳俯冲](lessons/static-line-dive-exit.md)；真 VS 已验
 - `粒子 公告板 quadSize 半宽 硬边矩形 加色 白天看不见 火花太细`→[公告板与混合](lessons/particle-billboard-blend.md)；容器真游戏已验

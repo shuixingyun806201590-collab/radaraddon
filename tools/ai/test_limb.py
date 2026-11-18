@@ -568,6 +568,28 @@ def main():
           and "if (nx != was[0] || ny != was[1] || nz != was[2])" in fit
           and "volume.bind();" in flw and "volume.unbind();" in flw and "GlTextureUnit.fromGlEnum(was[3]).makeActive();" in flw,
           "light texture re-allocated only when the size changed, in Flywheel's own format (RG8 / RG / unsigned byte); texture unit restored")
+    # SH-1 (user 11-18 「你没看出来有阴影bug吗」): on a VS ship the shader reads the volume through the world AABB of its box
+    # (right only while the ship is not turned) - a part on a ship keeps its volume one light all through after every fill
+    flat = rd("client/FlwLightVolumeFlat.java")
+    ctor = lit[lit.index("public CranePartLighter(CranePartContraption contraption) {"):]
+    ctor = ctor[:ctor.index("\n\t}\n")]
+    on_ship = lit[lit.index("private static boolean onShip("):]
+    on_ship = on_ship[:on_ship.index("\n\t}\n")]
+    hooks = [lit[lit.index(sig):] for sig in ("public void onLightUpdate(", "public void onLightPacket(")]
+    hooks = [h[:h.index("\n\t}\n")] for h in hooks]
+    check(ctor.index("super(contraption);") < ctor.index("flat = onShip(contraption);") < ctor.index("FlwLightVolumeFlat.flatten(lightVolume);")
+          and "VS2ReflectionHelper.isOfficialShipyardChunk(lv, p.getX() >> 4, p.getZ() >> 4)" in on_ship
+          and all(h.index("super.") < h.index("if (flat)") < h.index("FlwLightVolumeFlat.flatten(lightVolume);") for h in hooks)
+          and tl.index("FlwLightVolumeMove.unbind(lightVolume, was)") < tl.index("if (flat) {") < tl.index("FlwLightVolumeFlat.flatten(lightVolume);")
+          < tl.index("return true;"),
+          "part lighter on a ship: the volume evened out after the first fill, each move and each light update (SH-1)")
+    fl = flat[flat.index("public static void flatten("):]
+    fl = fl[:fl.index("\n\t}\n")]
+    check('LightVolume.class.getDeclaredField("lightData")' in fl and 'LightVolume.class.getDeclaredMethod("markDirty")' in fl
+          and "volume.getVolume().forEachContained(" in fl and "buf.order() == ByteOrder.LITTLE_ENDIAN" in fl
+          and "for (int i = 0; i + 1 < buf.capacity(); i += 2)" in fl and "dirty.invoke(volume);" in fl
+          and "broken = true;" in fl and "if (broken || volume == null)" in fl,
+          "even light: brightest sampled cell (block, sky) over the whole buffer, marked for upload; a reflection failure logged once, then left alone")
     # ---- LIMB-3 test walker (user 11-17) wiring; the walk itself: tools/ai/test_limb_walk.py ----
     tk3 = base[base.index("public void tick() {"):]
     tk3 = tk3[:tk3.index("\n\t}\n")]
@@ -595,7 +617,8 @@ def main():
     check("LimbLeg.footCell(chain.cells.get(last), chain.hinges[last])" in asm, "assembly finds the foot: the tip cell of the last segment")
     gt = base[base.index("private void gaitTargets("):]
     gt = gt[:gt.index("\n\t}\n")]
-    check("now < gaitStart || gaitStop >= 0L && LimbGait.stopped(stopTicks, gaitRamp)" in gt
+    check(("now < gaitStart || gaitStop >= 0L && LimbGait.stopped(stopTicks, gaitRamp)" in gt
+           or "now < gaitStart || gaitStop >= 0L && (idle || LimbGait.stopped(stopTicks, gaitRamp))" in gt)   # LIMB-5: at no throttle at once
           and ("LimbGait.STAND_SPEED : LimbGait.walkSpeed(g, l)" in gt or "LimbPose.standServo(jumping, poseMoving(now), LimbPose.gap(s.values(), t)) : LimbGait.walkSpeed(g, l)" in gt)
           and "if (server && gaitStop >= 0L)" in gt and 'g.contains("A", Tag.TAG_DOUBLE) ? g.getDouble("A") : gaitCycle' in base,
           "gait: standing until the shared start tick, slowing down over a cycle after a stop (then the server ends the walk); 20 / 180 deg/s "
@@ -927,6 +950,60 @@ def main():
     lwk3 = rd("limb/LimbWalk.java")
     check(lwk3.count("String wrong = wrongWay(legs);") >= 3 and "l.wrongWay()" in lwk3 and "public boolean wrongWay()" in rd("limb/LimbLeg.java"),
           "R3h: stand / walk / turn on the spot refuse a leg whose wide joint bends the wrong way for it, and say how to turn it over")
+    # ---- LIMB-5 (user 11-18 「那现在能否让驾驶员去操作了」): driving from a Create seat; the logic: tools/ai/test_limb_walk.py ----
+    dnet, dpk, drv, dev, dcl = (rd(x) for x in ("limb/LimbDriveNetwork.java", "limb/LimbDrivePacket.java", "limb/LimbDrive.java",
+                                                "limb/LimbDriveEvents.java", "client/LimbDriveClient.java"))
+    mod = rd("RadarAddonMod.java")
+    check('new ResourceLocation("radaraddon", "limb_drive")' in dnet and 'PROTOCOL = "1";' in dnet and "() -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals" in dnet
+          and "CHANNEL.registerMessage(0, LimbDrivePacket.class, LimbDrivePacket::encode, LimbDrivePacket::decode, LimbDrivePacket::handle," in dnet
+          and "Optional.of(NetworkDirection.PLAY_TO_SERVER)" in dnet and mod.count("LimbDriveNetwork.register();") == 1
+          and "LimbDrive" not in rd("network/RadarAddonNetwork.java"),
+          "LIMB-5: its own channel radaraddon:limb_drive, protocol 1, id 0 client to server only, registered once from the mod (main channel untouched)")
+    check("buf.writeByte(m.keys);" in dpk and "buf.writeVarInt(m.seq);" in dpk and "new LimbDrivePacket(buf.readUnsignedByte(), buf.readVarInt())" in dpk
+          and "this.keys = keys & LimbDriveLogic.ALL;" in dpk and "c.enqueueWork(() -> LimbDrive.receive(c.getSender(), m.keys, m.seq));" in dpk
+          and "c.setPacketHandled(true);" in dpk,
+          "LIMB-5 packet: key bits (masked to the six keys) and a var-int sequence; handled on the server thread with the sender")
+    rcv = body(drv, "public static void receive(ServerPlayer p, int keys, int seq)")
+    check("!(p.getVehicle() instanceof SeatEntity seat)" in rcv and "if (ship == null) {" in rcv and "LimbWalk.legs(level, at).isEmpty()" in rcv
+          and "LimbDriveLogic.fresh(now, d.lastTick)" in rcv and "return;   // someone else drives it" in rcv
+          and "d.seq != Integer.MIN_VALUE && seq - d.seq <= 0" in rcv and "d.lastTick == now && ++d.inTick > PER_TICK" in rcv
+          and "p.isSpectator()" in rcv and "if (id < 0L) {" in rcv and "d.keys = keys & LimbDriveLogic.ALL;" in rcv
+          and rcv.index("d.lastTick == now") < rcv.index("d.seq = seq;") < rcv.index("d.lastTick = now;"),
+          "LIMB-5 server: keys only from a living non-spectator on a Create seat on a ship with legs, sequence going up (the newest of a "
+          "tick wins, at most 4 a tick), one driver a walker until the lease runs out (TK-007 §5)")
+    dtk = body(drv, "private static boolean tick(MinecraftServer server, LimbDriver d)")
+    dtl = body(drv, "public static void tick(MinecraftServer server)")
+    check("boolean fresh = seated && LimbDriveLogic.fresh(now, d.lastTick);" in dtk and "int keys = fresh ? d.keys : 0;" in dtk
+          and "p.level().dimension() == d.dim" in dtk and "d.holdUntil = now + REFUSED_TICKS;" in dtk and "now - d.lastTick <= ORPHAN_TICKS" in dtk
+          and "} catch (RuntimeException e) {" in dtl and "RadarAddonMod.LOGGER.error(" in dtl and "TickEvent.Phase.END" in dev and "LimbDrive.tick(e.getServer());" in dev
+          and "public static void onServerStopped(ServerStoppedEvent e)" in dev and "LimbDrive.clear();" in dev
+          and "VsPhysics.directionToLocal(ship, look, false)" in drv,
+          "LIMB-5 server tick: a driver off the seat (or in another dimension) or silent past the lease counts as all keys let go; a refused "
+          "action not retried for a second; a driver gone 20 s dropped; one walker's failure logged and dropped, not the server tick's; the "
+          "table emptied when the server stops; the look turned into the ship's frame (TK-004)")
+    check("value = Dist.CLIENT" in dcl and "mc.screen == null && p.getVehicle() instanceof SeatEntity seat && onShip(seat) ? keys(p.input, mc) : 0" in dcl
+          and "VS2ReflectionHelper.isOfficialShipyardChunk(" in dcl and "static final int RESEND = 8;" in dcl
+          and "if (keys != last || keys != 0 && since >= RESEND) {" in dcl and "LimbDriveNetwork.send(keys, ++seq);" in dcl
+          and "KeyMapping" not in dcl and dcl.index("if (mc.getConnection() == null) {") < dcl.index("LimbDriveNetwork.send(keys, ++seq);"),
+          "LIMB-5 client: sends only seated on a ship's Create seat with no screen open - the game's own movement input (no new keys), "
+          "on change and every 8 ticks while held")
+    gtg = body(bee, "private void gaitTargets(")
+    check({"TA", "TF", "TT", "TR"} <= set(gkeys) and 'g.contains("TA", Tag.TAG_LONG) ? g.getLong("TA") : -1L' in bee
+          and "g.throttle = throttleNow(now);" in gtg and "if (!walking() || spinning()) {" in body(bee, "public boolean setThrottle(long now, double to)")
+          and all("thrAt = -1L;" in body(bee, fn) for fn in ("public boolean relax(double speed)", "private void endGait()",
+                                                             "public boolean beginGait(int mode, long start, LimbGaitParams g)"))
+          and "c.throttle = throttle;" in rd("limb/LimbGaitParams.java") and "b.setThrottle(now, to)" in lwk3
+          and "g.stride = s[0] * thr;" in rd("limb/LimbLegControl.java") and "g.stride *= thr;" in rd("limb/LimbLegControl.java")
+          and "boolean idle = walk && throttleNow(now) <= 0.0;" in gtg and "gaitStop >= 0L && (idle || LimbGait.stopped(stopTicks, gaitRamp))" in gtg
+          and "!LimbDrive.drives(VsPhysics.shipId(VsPhysics.shipAt(own, worldPosition)))" in gtg and "stopGait(now);" in gtg
+          and "b.driven(now);" in drv and "if (!walking() || thrAt >= 0L) {" in body(bee, "public void driven(long now)"),
+          f"LIMB-5: the throttle saved under new gait keys (TA / TF / TT / TR; absent: full) and synced, set only on a walk (not on the spot), "
+          f"cleared by a new gait / relax / its end; the gait's copy carries it; it scales the stride where the legs steer (both sides); "
+          f"a stop at no throttle ends the walk at once; a driver's walk (marked driven) with no driver for its ship stops itself - {gkeys}")
+    dkeys = ("stand", "walk", "walk_fast", "spin_left", "spin_right", "spin_stop", "stop", "jump", "lie", "refused")
+    check(all(f"message.radaraddon.limb_drive.{k}" in en and f"message.radaraddon.limb_drive.{k}" in zh for k in dkeys)
+          and '"message.radaraddon.limb_drive." + key' in drv and '"message.radaraddon.limb_drive.refused", said' in drv,
+          "LIMB-5: the driver's action-bar messages in both languages")
     print(f"limb: {PASS}/{PASS + FAIL} checks passed")
     return 1 if FAIL else 0
 

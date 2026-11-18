@@ -1,0 +1,7 @@
+t=20 ms=1794999848546 sea surface y -21, cabin floor y 49
+t=300 ms=1794999862884 cabin is VS ship 6, static true
+t=340 ms=1794999864481 sill: world (0,49,4) -> yard BlockPos{x=-28669952, y=49, z=12290052} = Block{minecraft:spruce_planks}
+t=340 ms=1794999864487 cable under the roof by the door: yard BlockPos{x=-28669952, y=52, z=12290051} = com.yourname.radaraddon.parachute.StaticLineCableBlockEntity@18a4fa4b
+t=360 ms=1794999865488 SKIP2 canopy spawned at (60.50,89.00,5.50) (east, never in view)
+t=380 ms=1794999866469 SKIP2 camera onto the canopy at (60.50,81.90,6.03) | before: in view 0, vanilla skipped 0, fix drew 0
+t=440 ms=1794999869471 RESULT canopy redraw: after the turn - canopy frames in view 76, vanilla skipped 4 (section uncompiled), the fix drew 4

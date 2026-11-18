@@ -44,6 +44,15 @@ public final class RiderChunkGate {
 	/** See the player loop: how long after it was last fast a player whose own chunk is not there keeps the gate open; and how long "too fast for new chunks" lasts. */
 	private static final long LONG = 30_000_000_000L, TOO_FAST_LINGER = 2_000_000_000L;
 	private static final int NEAR = 12, NEAR_SHIP = 14;
+	/**
+	 * The same lingering counted in server ticks: either holds. By the clock alone, a server that stood still for longer
+	 * than the linger (one read that waited ten seconds for a chunk did it) came back to find nobody fast any more, shut
+	 * the gate, handed every held view back at once, and waited for chunks from then on: it never got out of that again
+	 * (11-18, container). A tick that never ran cannot have seen anybody slow down.
+	 */
+	private static final int LINGER_TICKS = 30, TOO_FAST_TICKS = 40;
+	/** m/s over the ground: a ship from this on is in motion, and what it carries does not wait for chunks in its own reads. */
+	private static final double CARRIED = 2.0;
 	/** Where the fast ships are: dimension (its key's hash), chunk x, chunk z, three numbers a ship. Replaced whole every tick by whoever knows the ships. */
 	private static volatile int[] HOT = new int[0];
 
@@ -69,7 +78,11 @@ public final class RiderChunkGate {
 	}
 	private static final Map<ServerPlayer, RiderTrack> PLAYERS = new IdentityHashMap<>();
 	private static final byte[] STACK = new byte[64];
-	private static final byte FAST = 1, MUNITION = 2;
+	private static final byte FAST = 1, MUNITION = 2, OWN = 3;
+	/** For OWN: the chunk the entity was in when its tick began, by its place in STACK; and how far about it the answer holds. */
+	private static final int[] OWN_X = new int[64], OWN_Z = new int[64];
+	private static final int OWN_NEAR = 2;
+	private static int ownDepth;
 	private static final net.minecraft.tags.TagKey<net.minecraft.world.entity.EntityType<?>> WEAPONS = net.minecraft.tags.TagKey.create(Registries.ENTITY_TYPE, new net.minecraft.resources.ResourceLocation(RadarAddonMod.MOD_ID, "chunkload_weapons"));
 	private static final java.util.concurrent.atomic.AtomicInteger OFF_THREAD = new java.util.concurrent.atomic.AtomicInteger();
 	private static volatile long offThreadAt;
@@ -92,7 +105,9 @@ public final class RiderChunkGate {
 			// (a tick that threw between an enter and its leave must not leave the gate open)
 			top = 0;
 			depth = 0;
+			ownDepth = 0;
 			strict = 0;
+			FastPlayerPlace.tickStart();
 			tick++;
 			if (TRACE && tick % 100 == 0) sayWaits();
 			return;
@@ -120,22 +135,44 @@ public final class RiderChunkGate {
 				// tick, the gate shut in just those ticks, the server waited for chunks again, fell further behind, and so on:
 				// seconds-long halts in the container.)
 				was.add(now, p.getX(), p.getZ());
-				if (was.faster(speed)) {
+				// (the ship that carries the player, as VS has it this moment: right in the first tick of a take-off and after
+				// a tick that took seconds, when what is measured over the last half second is not)
+				double carried = com.yourname.radaraddon.vs2.VsPhysics.carrierSpeed2(p);
+				if (was.faster(speed) || carried >= speed * speed) {
 					was.gate = was.fast = now;
+					was.gateTick = tick;
 					was.waitsForGround = true;
+					was.waitsOwnOnly = false;
 				}
-				if (was.faster(tooFast)) was.tooFast = now;
+				if (was.faster(tooFast) || carried >= tooFast * tooFast) {
+					was.tooFast = now;
+					was.tooFastTick = tick;
+				}
+				// Carried by a ship in motion at all: the player's own reads, and VS dragging it along, do not wait for a chunk
+				// (Forge has whatever is moved into a chunk load it at once). Nothing is answered "by place" for that; and when
+				// the ship has stopped where the chunk under the player is not there yet, as for one that was fast.
+				if (carried >= CARRIED * CARRIED) {
+					was.own = now;
+					was.ownTick = tick;
+					if (!was.waitsForGround || was.waitsOwnOnly) {
+						was.fast = now;
+						was.waitsForGround = true;
+						was.waitsOwnOnly = true;
+					}
+				}
 				// (where vanilla has this player's view centred: it follows the player's own packets, and can be chunks behind)
 				was.viewX = p.getLastSectionPos().x();
 				was.viewZ = p.getLastSectionPos().z();
 				// Stopped where nothing is loaded yet: shut then, the gate would have the player's own next tick wait for the
 				// chunk under it, behind everything else that is being made. It stays open until that chunk is there, once (and
 				// no longer than LONG after the player was last fast).
-				if (was.waitsForGround && now - was.gate > LINGER / 2) {
+				if (was.waitsForGround && now - (was.waitsOwnOnly ? was.own : was.gate) > LINGER / 2) {
 					if (now - was.fast > LONG || l.getChunkSource().getChunkNow(p.getBlockX() >> 4, p.getBlockZ() >> 4) != null) was.waitsForGround = false;
+					// (one that was only carried slowly: its own reads only, as while it was carried)
+					else if (was.waitsOwnOnly) was.own = now - LINGER / 2;
 					else was.gate = now - LINGER / 2;
 				}
-				if (now - was.gate <= LINGER) fast++;
+				if (gateOn(was, now)) fast++;
 			}
 		}
 		fastNow = fast;
@@ -154,7 +191,7 @@ public final class RiderChunkGate {
 		HOT = new int[0];
 		java.util.Arrays.fill(EMPTY, null);
 		server = null;
-		top = depth = strict = fastNow = 0;
+		top = depth = strict = fastNow = ownDepth = 0;
 	}
 
 	/**
@@ -171,10 +208,24 @@ public final class RiderChunkGate {
 			if (p.dimension != dimension) continue;
 			int d = Math.max(Math.abs(cx - p.viewX), Math.abs(cz - p.viewZ));
 			if (d < least) least = d;
-			if (now - p.tooFast <= TOO_FAST_LINGER) bits |= 1;
+			if (tooFastOn(p, now)) bits |= 1;
 			else if (d <= range) bits |= 2;
 		}
 		return bits | least << 2;
+	}
+
+	/** Is this player too fast for chunks to be made about it (and TOO_FAST_LINGER after)? As of the last tick's end. */
+	public static boolean tooFast(ServerPlayer p) {
+		RiderTrack was = PLAYERS.get(p);
+		return was != null && tooFastOn(was, System.nanoTime());
+	}
+
+	private static boolean gateOn(RiderTrack p, long now) {
+		return now - p.gate <= LINGER || tick - p.gateTick <= LINGER_TICKS;
+	}
+
+	private static boolean tooFastOn(RiderTrack p, long now) {
+		return now - p.tooFast <= TOO_FAST_LINGER || tick - p.tooFastTick <= TOO_FAST_TICKS;
 	}
 
 	public static long ticks() {
@@ -188,24 +239,44 @@ public final class RiderChunkGate {
 	 * ship is covered by where it is: see {@link #open(ServerLevel, int, int)}.)
 	 */
 	public static boolean fast(Entity e) {
-		if (e == null || !VsAheadConfig.riders()) return false;
+		return carried(e) != 0;
+	}
+
+	/**
+	 * FAST: carried fast. OWN: only carried by a ship in motion, slower than that. The second opens the gate for the chunks
+	 * right about the entity alone while it is ticked, not for whatever is read wherever in that tick (another mod's code
+	 * that runs in a player's tick and reads a place far off is to get the real chunk there, as vanilla has it).
+	 */
+	private static byte carried(Entity e) {
+		if (e == null || !VsAheadConfig.riders()) return 0;
 		if (e instanceof ServerPlayer p) {
 			RiderTrack was = PLAYERS.get(p);
-			if (was != null && System.nanoTime() - was.gate <= LINGER) return true;
+			if (was != null) {
+				long now = System.nanoTime();
+				if (gateOn(was, now)) return FAST;
+				if (now - was.own <= LINGER || tick - was.ownTick <= LINGER_TICKS) return OWN;
+			}
 		}
 		Entity on = e.getVehicle();
-		return on != null && on != e && fast(on);
+		return on != null && on != e ? carried(on) : 0;
 	}
 
 	/** Before an entity is ticked or moved by its player's packet; always paired with {@link #leave}. */
 	public static void enter(Entity e, int hook) {
 		if (Thread.currentThread() != server) return;
 		hooks |= hook;
-		byte kind = munition(e) ? MUNITION : fast(e) ? FAST : 0;
-		if (top < STACK.length) STACK[top] = kind;
+		byte kind = munition(e) ? MUNITION : carried(e);
+		if (top < STACK.length) {
+			STACK[top] = kind;
+			if (kind == OWN) {
+				OWN_X[top] = e.getBlockX() >> 4;
+				OWN_Z[top] = e.getBlockZ() >> 4;
+			}
+		} else if (kind == OWN) kind = 0;
 		top++;
 		if (kind == FAST) depth++;
 		else if (kind == MUNITION) strict++;
+		else if (kind == OWN) ownDepth++;
 	}
 
 	public static void leave() {
@@ -214,6 +285,7 @@ public final class RiderChunkGate {
 		if (top >= STACK.length) return;
 		if (STACK[top] == FAST) depth--;
 		else if (STACK[top] == MUNITION) strict--;
+		else if (STACK[top] == OWN) ownDepth--;
 	}
 
 	/**
@@ -250,6 +322,11 @@ public final class RiderChunkGate {
 	public static boolean open(ServerLevel level, int cx, int cz) {
 		if (Thread.currentThread() != server || strict > 0) return false;
 		if (depth > 0) return true;
+		if (ownDepth > 0) {
+			for (int i = Math.min(top, STACK.length) - 1; i >= 0; i--) {
+				if (STACK[i] == OWN && Math.abs(cx - OWN_X[i]) <= OWN_NEAR && Math.abs(cz - OWN_Z[i]) <= OWN_NEAR) return true;
+			}
+		}
 		// (see offThread; a count that has stood for ten seconds was left by a request that never came back)
 		if (OFF_THREAD.get() > 0) {
 			if (System.nanoTime() - offThreadAt < 10_000_000_000L) {
@@ -267,7 +344,7 @@ public final class RiderChunkGate {
 		if (fastNow == 0) return false;
 		long now = System.nanoTime();
 		for (RiderTrack p : PLAYERS.values()) {
-			if (now - p.gate > LINGER || p.dimension != dim) continue;
+			if (!gateOn(p, now) || p.dimension != dim) continue;
 			int px = (int) Math.floor(p.x) >> 4, pz = (int) Math.floor(p.z) >> 4;
 			if (Math.abs(cx - px) <= NEAR && Math.abs(cz - pz) <= NEAR) return true;
 		}

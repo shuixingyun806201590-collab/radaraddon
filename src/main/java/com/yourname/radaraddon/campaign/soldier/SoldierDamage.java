@@ -64,7 +64,12 @@ public final class SoldierDamage {
         switch (SoldierSide.musket(s.side(), kind, side)) {
             case SoldierSide.M_CANCEL -> e.setCanceled(true);
             case SoldierSide.M_PLAYER -> { e.setCanceled(true); target.hurt(source(l, s), SoldierKind.PLAYER_DAMAGE[s.kind()]); }
-            case SoldierSide.M_NPC -> { e.setCanceled(true); target.hurt(l.damageSources().mobAttack(s.mob()), SoldierKind.NPC_DAMAGE[s.kind()]); }
+            case SoldierSide.M_NPC -> {
+                e.setCanceled(true);
+                // SOLDIER-4B3: a living soldier's bullet goes into its burst (a ball sum); otherwise as before
+                if (s instanceof SoldierMob m && m.isAlive()) SoldierFire.addHit(l, m, target, SoldierKind.NPC_DAMAGE[s.kind()], true);
+                else target.hurt(l.damageSources().mobAttack(s.mob()), SoldierKind.NPC_DAMAGE[s.kind()]);
+            }
             default -> { }
         }
     }

@@ -55,4 +55,15 @@ public final class SoldierSense {
     public boolean fallback, retreating;
     /** SOLDIER-4B1: throwing the squad's smoke this tick - no shot (nothing taken: no round, no ray). */
     public boolean throwing;
+    /** SOLDIER-4B3: under half health - no forward bound (falling back, ducking, cover runs still go). */
+    public boolean weak;
+    /** SOLDIER-4B3: fighting in the open with a firing position near (the goal's cover is set to it). */
+    public boolean firePosNear;
+    /** SOLDIER-4B3: a lost soldier's last spot is known (seenSoldier && lastSeen): the angle may be held without a hunt point. */
+    public boolean lastKnown;
+    /** SOLDIER-4B3: a watch look out from cover this tick (a shoulder peek to the lean-out cell); and how long to look (ticks). */
+    public boolean watchPeek;
+    public int peekLook = SoldierDuel.SHOULDER_LOOK;
+    /** SOLDIER-4B3: holding a watch in a fight with soldiers - no patrol walks; waiting crouched behind the cover. */
+    public boolean noPatrol, crouchWait;
 }

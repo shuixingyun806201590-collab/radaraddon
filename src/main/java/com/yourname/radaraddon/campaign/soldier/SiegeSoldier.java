@@ -24,9 +24,6 @@ public final class SiegeSoldier extends SoldierMob {
     int member;
     double goalX, goalZ;
     boolean hasGoal;
-    /** SOLDIER-4B1: its last own sighting of an enemy and when (the squad's fall-back direction). Not saved. */
-    net.minecraft.world.phys.Vec3 seen;
-    long seenAt = Long.MIN_VALUE / 2;
 
     public SiegeSoldier(EntityType<? extends SiegeSoldier> type, Level level) {
         super(type, level);
@@ -93,6 +90,7 @@ public final class SiegeSoldier extends SoldierMob {
     /** SOLDIER-3: a fallen soldier tells its squad where its killer was (squad mates nearby trade it). */
     @Override
     public void die(DamageSource source) {
+        SoldierFire.flush(this);   // SOLDIER-4B3: its pending burst lands first
         super.die(source);
         if (level() instanceof ServerLevel l) SiegeInfantry.down(this, source == null ? null : source.getEntity(), l.getGameTime());
     }
@@ -153,21 +151,5 @@ public final class SiegeSoldier extends SoldierMob {
     @Override
     public boolean canBeLeashed(net.minecraft.world.entity.player.Player player) {
         return false;
-    }
-
-    @Override
-    public void ownSighting(net.minecraft.world.phys.Vec3 at, long tick) {
-        seen = at;
-        seenAt = tick;
-    }
-
-    @Override
-    public net.minecraft.world.phys.Vec3 threat() {
-        return seen;
-    }
-
-    @Override
-    public long threatAt() {
-        return seenAt;
     }
 }

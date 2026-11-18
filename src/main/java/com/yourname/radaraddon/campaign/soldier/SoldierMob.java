@@ -31,6 +31,11 @@ public abstract class SoldierMob extends PathfinderMob implements SoldierBody {
     static final int HURT_MEMORY = 40;
 
     int lastHurt = -1000;
+    /** SOLDIER-4B3: hits on another soldier added up (made on first use: registerGoals runs before field initialisers). Not saved. */
+    private SoldierBurst burst;
+    /** SOLDIER-4B1 (moved here by 4B3 for the player's soldiers too): the last own sighting of an enemy and when. Not saved. */
+    net.minecraft.world.phys.Vec3 seen;
+    long seenAt = Long.MIN_VALUE / 2;
     /** SOLDIER-4A: last hit that was not a blast (a soldier hit directly leaves a duck and fights). */
     int lastDirectHit = -1000;
     /** Client: pose clock for the renderer (SoldierPose.frame). */
@@ -170,6 +175,32 @@ public abstract class SoldierMob extends PathfinderMob implements SoldierBody {
 
     public int clientChanged() {
         return clientChanged;
+    }
+
+    public SoldierBurst burst() {
+        if (burst == null) burst = new SoldierBurst();
+        return burst;
+    }
+
+    /** SOLDIER-4B3: a sum is pending (no burst made just to ask). */
+    public boolean burstPending() {
+        return burst != null && burst.pending();
+    }
+
+    @Override
+    public void ownSighting(net.minecraft.world.phys.Vec3 at, long tick) {
+        seen = at;
+        seenAt = tick;
+    }
+
+    @Override
+    public net.minecraft.world.phys.Vec3 threat() {
+        return seen;
+    }
+
+    @Override
+    public long threatAt() {
+        return seenAt;
     }
 
     @Override

@@ -83,8 +83,12 @@ public final class LimbLegControl {
 			yawWas = 0.0;
 			return;
 		}
+		// LIMB-5: a driver's throttle - the stride and the turn's hip yaw at its share, the cadence and lift as planned (at 0
+		// stepping in place); here, before the targets and the ground sampled where the feet land (#landingHeld), so both see it
+		double thr = LimbGait.throttle(g);
 		if (!(g.speed > 0.0 && g.strideMax > 0.0 && g.cycleTicks > 0.0 && Double.isFinite(g.cycleTicks))) {
 			g.yaw = 0.0;   // no walk speed / stride cap known (an R1 gait): the plan's stride, straight
+			g.stride *= thr;
 			yawWas = 0.0;
 			return;
 		}
@@ -97,8 +101,8 @@ public final class LimbLegControl {
 		// R3c: from where the foot is (out from the hip, against the pitch), the yaw turning at most LimbAdapt#YAW_RATE
 		double[] s = LimbAdapt.steer(f[0], f[1], footAlong(g) + (Double.isFinite(pitchLean) ? pitchLean : 0.0), g.side, g.duty, g.cycleTicks,
 				g.strideMax, yawWas);
-		g.stride = s[0];
-		g.yaw = s[1];
+		g.stride = s[0] * thr;
+		g.yaw = s[1] * thr;   // LIMB-5: the turn's hip yaw too (at no stride, a yaw alone shuffled the body round, offline 0.3-0.95 m/s)
 		yawWas = s[1];
 	}
 

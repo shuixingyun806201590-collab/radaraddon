@@ -75,6 +75,7 @@ public final class ChunkDemand {
 		now = w;
 		if (w != null && w.turned != RiderChunkGate.ticks()) {
 			w.turned = RiderChunkGate.ticks();
+			FastPlayerPlace.settle(manager);
 			turn(w);
 		}
 	}
