@@ -18,6 +18,8 @@ public final class Pc7DoorClient {
 	 * frames the fix (client.ParachuteSkippedDraw, if this build has it) draws instead.
 	 */
 	public static volatile int inView, skipped;
+	/** Times the client showed the cabin hook (-1: no StaticLineCabinHooks in this build). */
+	public static volatile int cabinShows;
 
 	@SubscribeEvent
 	public static void probe(net.minecraftforge.client.event.RenderLevelStageEvent e) {
@@ -59,6 +61,16 @@ public final class Pc7DoorClient {
 		mc.options.hideGui = true;
 		if (Pc7DoorTest.PLAYER && mc.options.getCameraType() != net.minecraft.client.CameraType.THIRD_PERSON_BACK) {
 			mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+		}
+		if (Pc7DoorTest.CABIN && Pc7DoorTest.cabinZombie >= 0 && mc.level != null
+				&& mc.level.getEntity(Pc7DoorTest.cabinZombie) instanceof net.minecraft.world.entity.LivingEntity z) {
+			try {
+				Class.forName("com.yourname.radaraddon.client.StaticLineCabinHooks").getMethod("show", net.minecraft.world.level.Level.class,
+						net.minecraft.world.entity.LivingEntity.class, net.minecraft.core.BlockPos.class).invoke(null, mc.level, z, Pc7DoorTest.cabinNear);
+				if (cabinShows >= 0) cabinShows++;
+			} catch (ReflectiveOperationException x) {
+				cabinShows = -1;                       // this build has no StaticLineCabinHooks
+			}
 		}
 		String s = Pc7DoorTest.shot;
 		if (s != null && mc.level != null) {
