@@ -27,6 +27,8 @@ import java.util.Map;
 public final class CreativeSubTabState {
 
 	private static CreativeSubTab current = CreativeSubTab.ALL;
+	/** Section (document) inside the current category; null = the whole category. */
+	private static String section;
 	private static boolean ourTabSelected;
 	private static CreativeModeTab lastTab;
 	private static boolean selectHookSeen;
@@ -35,6 +37,8 @@ public final class CreativeSubTabState {
 	private static long switchedAt;
 	private static final Map<CreativeSubTab, Integer> COUNTS = new EnumMap<>(CreativeSubTab.class);
 	private static final Map<Item, CreativeSubTab> CACHE = new IdentityHashMap<>();
+	private static final Map<Item, String> SECTION_CACHE = new IdentityHashMap<>();
+	private static final Map<String, Integer> SECTION_COUNTS = new java.util.HashMap<>();
 	private static CreativeSubTabPapers dropdown;
 	private static Method selectTab;
 	private static boolean selectTabLookedUp;
@@ -47,6 +51,14 @@ public final class CreativeSubTabState {
 
 	public static int count(CreativeSubTab sub) {
 		return COUNTS.getOrDefault(sub, 0);
+	}
+
+	public static String section() {
+		return section;
+	}
+
+	public static int sectionCount(CreativeSubTab sub, String key) {
+		return SECTION_COUNTS.getOrDefault(sub.name() + "/" + key, 0);
 	}
 
 	/** Called by the Mixin at the end of {@code selectTab}: vanilla has just refilled {@code menu.items}. */
@@ -71,11 +83,17 @@ public final class CreativeSubTabState {
 
 	/** Button press: switch sub-category and let vanilla re-select the tab (resets the scroll bar too). */
 	static void select(CreativeSubTab sub) {
+		select(sub, null);
+	}
+
+	/** Pick a category, or one section (document) of it when {@code sectionKey} is not null. */
+	static void select(CreativeSubTab sub, String sectionKey) {
 		pressedOnce = true;
-		if (sub != current) {
+		if (sub != current || !java.util.Objects.equals(sectionKey, section)) {
 			switchedAt = System.currentTimeMillis();
 		}
 		current = sub;
+		section = sectionKey;
 		if (!(Minecraft.getInstance().screen instanceof CreativeModeInventoryScreen screen) || !ourTabSelected) {
 			return;
 		}
@@ -100,7 +118,7 @@ public final class CreativeSubTabState {
 	}
 
 	private static void log(CreativeModeInventoryScreen screen) {
-		RadarAddonMod.LOGGER.info("[CTAB1] sub={} shown={} total={}", current, screen.getMenu().items.size(),
+		RadarAddonMod.LOGGER.info("[CTAB1] sub={} section={} shown={} total={}", current, section, screen.getMenu().items.size(),
 				RadarAddonMod.RADAR_ADDON_TAB.get().getDisplayItems().size());
 	}
 
@@ -109,7 +127,7 @@ public final class CreativeSubTabState {
 			return;
 		}
 		CreativeModeInventoryScreen.ItemPickerMenu menu = screen.getMenu();
-		menu.items.removeIf(stack -> subOf(stack) != current);
+		menu.items.removeIf(stack -> subOf(stack) != current || (section != null && !section.equals(sectionOf(stack))));
 		menu.scrollTo(0.0F);
 	}
 
@@ -128,12 +146,27 @@ public final class CreativeSubTabState {
 		return hit;
 	}
 
+	/** Section of a stack inside its category (null for ALL / OTHER / foreign items). */
+	public static String sectionOf(ItemStack stack) {
+		Item item = stack.getItem();
+		if (SECTION_CACHE.containsKey(item)) {
+			return SECTION_CACHE.get(item);
+		}
+		ResourceLocation id = ForgeRegistries.ITEMS.getKey(item);
+		String hit = id == null ? null : CreativeSubTabRules.section(subOf(stack), id.getPath());
+		SECTION_CACHE.put(item, hit);
+		return hit;
+	}
+
 	private static void recount(CreativeModeTab tab) {
 		COUNTS.clear();
+		SECTION_COUNTS.clear();
 		int all = 0;
 		for (ItemStack stack : tab.getDisplayItems()) {
 			all++;
 			COUNTS.merge(subOf(stack), 1, Integer::sum);
+			String sec = sectionOf(stack);
+			if (sec != null) SECTION_COUNTS.merge(subOf(stack).name() + "/" + sec, 1, Integer::sum);
 		}
 		COUNTS.put(CreativeSubTab.ALL, all);
 	}
@@ -224,6 +257,9 @@ public final class CreativeSubTabState {
 	/** Leaving the world: back to ALL. */
 	public static void reset() {
 		current = CreativeSubTab.ALL;
+		section = null;
+		SECTION_CACHE.clear();
+		SECTION_COUNTS.clear();
 		ourTabSelected = false;
 		lastTab = null;
 		pressedOnce = false;

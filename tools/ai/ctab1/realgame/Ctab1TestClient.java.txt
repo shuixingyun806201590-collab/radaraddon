@@ -88,8 +88,8 @@ public final class Ctab1TestClient {
 
 	/** A point on the stack (row < 0) or on the visible strip of sheet {@code row} when fanned out. */
 	private static double[] at(CreativeModeInventoryScreen s, int row) {
-		if (row < 0) return new double[]{s.getGuiLeft() - 20, s.getGuiTop() + 12};
-		return new double[]{s.getGuiLeft() - 30, s.getGuiTop() + 2 + row * 11 + 5};
+		if (row < 0) return new double[]{s.getGuiLeft() - 30, s.getGuiTop() + 20};
+		return new double[]{s.getGuiLeft() - 40, s.getGuiTop() - 18 + row * 13 + 6};
 	}
 
 	private static final java.util.List<Object[]> LATER = new java.util.ArrayList<>();
@@ -354,11 +354,36 @@ public final class Ctab1TestClient {
 			}
 			case 39 -> shot(mc, "ctab1_15_jei");
 			case 40 -> {
+				// sections: hover the MISSILES folder, its documents rise; hover then click the "bomb" document
+				CreativeModeInventoryScreen s = screen(mc);
+				selectTab(s, RadarAddonMod.RADAR_ADDON_TAB.get());
+				double[] h = at(s, -1);
+				press(s, h[0], h[1], 0); release(s, h[0], h[1], 0);
+				int m = CreativeSubTab.MISSILES.ordinal();
+				double[] f = at(s, m);
+				later(6, () -> cursor(mc, f[0], f[1]));
+				java.util.List<String> secs = com.yourname.radaraddon.ctab.CreativeSubTabRules.sections(CreativeSubTab.MISSILES);
+				int jb = secs.indexOf("bomb");
+				double fy = s.getGuiTop() - 18 + m * 13;
+				double dy = fy - (secs.size() - jb) * 11 + 5;
+				later(14, () -> cursor(mc, f[0], dy));
+				later(24, () -> shot(mc, "ctab1_docs_hover"));
+				later(28, () -> {
+					CreativeModeInventoryScreen s2 = screen(mc);
+					press(s2, f[0], dy, 0); release(s2, f[0], dy, 0);
+					boolean allBomb = s2.getMenu().items.stream().allMatch(st -> "bomb".equals(CreativeSubTabState.sectionOf(st)) && CreativeSubTabState.subOf(st) == CreativeSubTab.MISSILES);
+					log("sections sub=" + CreativeSubTabState.current() + " section=" + CreativeSubTabState.section() + " shown=" + s2.getMenu().items.size()
+							+ " expected=" + CreativeSubTabState.sectionCount(CreativeSubTab.MISSILES, "bomb") + " allBomb=" + allBomb);
+					cursor(mc, 2, 2);
+				});
+				later(40, () -> shot(mc, "ctab1_docs_picked"));
+			}
+			case 43 -> {
 				mc.setScreen(null);
 				boolean ok = net.minecraftforge.client.ClientCommandHandler.runCommand("radar_ctab dump");
 				log("dump command ok=" + ok);
 			}
-			case 42 -> { log("DONE"); mc.stop(); }
+			case 45 -> { log("DONE"); mc.stop(); }
 			default -> { }
 		}
 	}

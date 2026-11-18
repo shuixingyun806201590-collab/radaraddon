@@ -60,8 +60,13 @@ PASS case lighthouse_x  want OTHER got OTHER
 PASS case old_white_9  want OTHER got OTHER
 PASS case zz_new_widget  want OTHER got OTHER
 COUNTS total=1530 SENSORS=120 MISSILES=192 LAUNCHERS=370 GUNS=110 VEHICLES=108 SHIPYARD=16 ARMOR=380 INFANTRY=56 DECOR=178 OTHER=0
+PASS ctab_sections_cover  0 []
+PASS ctab_sections_nonempty  []
+SECTIONS {ARMOR/aps=45, ARMOR/era=25, ARMOR/hatch=49, ARMOR/plate=260, ARMOR/works=1, DECOR/ground=35, DECOR/light=96, DECOR/misc=20, DECOR/sign=27, GUNS/barrel=17, GUNS/sight=76, GUNS/turret=17, INFANTRY/gear=5, INFANTRY/medical=2, INFANTRY/misc=1, INFANTRY/summon=9, INFANTRY/weapon=39, LAUNCHERS/launcher=37, LAUNCHERS/pod=48, LAUNCHERS/rack=84, LAUNCHERS/smoke=196, LAUNCHERS/vls=5, MISSILES/bomb=44, MISSILES/missile=65, MISSILES/naval=18, MISSILES/part=25, MISSILES/rocket=10, MISSILES/shell=30, SENSORS/ai=6, SENSORS/console=51, SENSORS/eo=30, SENSORS/ew=11, SENSORS/fc=7, SENSORS/misc=2, SENSORS/radar=13, SHIPYARD/facility=5, SHIPYARD/hull=4, SHIPYARD/logistics=7, VEHICLES/air=46, VEHICLES/crane=11, VEHICLES/drive=18, VEHICLES/misc=1, VEHICLES/seat=11, VEHICLES/track=21}
 PASS ctab_other_share  OTHER 0/1530
-RESULT pass=61 fail=0
+PASS ctab_lang_zh_cn  41 keys, missing []
+PASS ctab_lang_en_us  41 keys, missing []
+RESULT pass=65 fail=0
 MUTANT drop ARMOR rule                     killed
 MUTANT MISSILES before LAUNCHERS           killed
 MUTANT whitelist lets everything through   killed
@@ -70,8 +75,9 @@ MUTANT prefix as substring                 killed
 MUTANT no split at digits                  killed
 MUTANT no explicit table                   killed
 MUTANT no deco branch                      killed
+MUTANT sections: bomb before missile lost  killed
 MUTANT priority words dropped              killed
-MUTATIONS killed=9/9
+MUTATIONS killed=10/10
 REGRESSION --old: classification removed, tests must fail
 ITEMS item models 1530 (no registry dump at docs/ai/evidence/ctab1/registry-items.txt yet)
 PASS ctab_deco_all_decor  167 deco, wrong []
@@ -135,6 +141,11 @@ PASS case lighthouse_x  want OTHER got OTHER
 PASS case old_white_9  want OTHER got OTHER
 PASS case zz_new_widget  want OTHER got OTHER
 COUNTS total=1530 SENSORS=120 MISSILES=192 LAUNCHERS=370 GUNS=110 VEHICLES=108 SHIPYARD=16 ARMOR=380 INFANTRY=56 DECOR=178 OTHER=0
+PASS ctab_sections_cover  0 []
+PASS ctab_sections_nonempty  []
+SECTIONS {ARMOR/aps=45, ARMOR/era=25, ARMOR/hatch=49, ARMOR/plate=260, ARMOR/works=1, DECOR/ground=35, DECOR/light=96, DECOR/misc=20, DECOR/sign=27, GUNS/barrel=17, GUNS/sight=76, GUNS/turret=17, INFANTRY/gear=5, INFANTRY/medical=2, INFANTRY/misc=1, INFANTRY/summon=9, INFANTRY/weapon=39, LAUNCHERS/launcher=37, LAUNCHERS/pod=48, LAUNCHERS/rack=84, LAUNCHERS/smoke=196, LAUNCHERS/vls=5, MISSILES/bomb=44, MISSILES/missile=65, MISSILES/naval=18, MISSILES/part=25, MISSILES/rocket=10, MISSILES/shell=30, SENSORS/ai=6, SENSORS/console=51, SENSORS/eo=30, SENSORS/ew=11, SENSORS/fc=7, SENSORS/misc=2, SENSORS/radar=13, SHIPYARD/facility=5, SHIPYARD/hull=4, SHIPYARD/logistics=7, VEHICLES/air=46, VEHICLES/crane=11, VEHICLES/drive=18, VEHICLES/misc=1, VEHICLES/seat=11, VEHICLES/track=21}
 PASS ctab_other_share  OTHER 0/1530
-RESULT pass=14 fail=47
+PASS ctab_lang_zh_cn  41 keys, missing []
+PASS ctab_lang_en_us  41 keys, missing []
+RESULT pass=18 fail=47
 OLD FAILS as expected

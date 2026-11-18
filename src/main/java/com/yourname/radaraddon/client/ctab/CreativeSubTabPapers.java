@@ -3,6 +3,7 @@ package com.yourname.radaraddon.client.ctab;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.math.Axis;
 import com.yourname.radaraddon.ctab.CreativeSubTab;
+import com.yourname.radaraddon.ctab.CreativeSubTabRules;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -14,44 +15,53 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
 
+import java.util.List;
+
 /**
- * CTAB-1 r7: the category picker as a stack of yellow file papers tucked under the left edge of the creative inventory.
- * Collapsed: the current category's sheet sticks out with its label, the others peek out a few pixels.
- * Click: the sheets slide out and fan down the side, one label each. Hover: that sheet slides further out and comes to
- * the top, showing its pencil sketch and item count. Pick: back to a stack with the chosen sheet on top.
- *
- * <p>The sheets are drawn from {@link CreativeSubTabClientEvents} in {@code ScreenEvent.BackgroundRendered}, i.e. before
- * the inventory panel, so the panel covers their right part ("tucked in"). If that event did not run this frame the
- * widget draws them itself (on top) so the picker never disappears. The widget's bounds always cover the part that
- * sticks out; clicks, the JEI exclusion area and the no-drop rule all use them. Art: tools/ai/build_ctab_paper_assets.py.
+ * CTAB-1 r9: the category picker as manila file folders tucked under the left edge of the creative inventory;
+ * each folder (category) holds documents (sections = sub-pages of the category).
+ * <ul>
+ * <li>Collapsed: a pile of folders, tabs at three staggered positions; the current category's folder on top, and if a
+ * section is picked its document peeks out of it with the section name.</li>
+ * <li>Click: the folders slide out and fan down the side, each showing its tab.</li>
+ * <li>Hover a folder: it is pulled out and straightened, and its documents rise out of it like index cards, one name
+ * strip each (the hovered one lifts a little more). Click a document = that section; click the folder = whole
+ * category.</li>
+ * </ul>
+ * Drawn from {@link CreativeSubTabClientEvents} in {@code ScreenEvent.BackgroundRendered} (before the inventory panel,
+ * so the panel covers the tucked-in part); if that event did not run this frame the widget draws itself. Bounds always
+ * cover what sticks out; clicks, JEI exclusion and the no-drop rule use them. Art: tools/ai/build_ctab_paper_assets.py.
  */
 public class CreativeSubTabPapers extends AbstractWidget {
 
-	static final ResourceLocation PAPER = new ResourceLocation("radaraddon", "textures/gui/ctab/paper.png");
+	static final ResourceLocation FOLDER = new ResourceLocation("radaraddon", "textures/gui/ctab/folder.png");
+	static final ResourceLocation DOC = new ResourceLocation("radaraddon", "textures/gui/ctab/doc.png");
 	static final ResourceLocation SKETCH = new ResourceLocation("radaraddon", "textures/gui/ctab/sketches.png");
-	static final int PW = 100, PH = 26;          // sheet size (GUI px), texture is 2x
-	static final int SW = 20, SH = 18;           // sketch cell (GUI px), texture is 2x
-	static final int STEP = 11;                  // vertical spacing when fanned out
-	static final int LABEL_X = 8;                // text starts after the punch holes
-	static final int INK = 0xFF3A2C14, INK_RED = 0xFFB0281E, INK_SOFT = 0xFF6E5A34;
+	static final int FW = 150, FH = 44, TAB_H = 10;              // folder (GUI px), textures are 2x
+	static final int DW = 100, DH = 42;                          // document
+	static final int DOC_X = 26;                                 // document left edge inside the folder
+	static final int STRIP = 11;                                 // visible strip of each risen document
+	static final int SW = 20, SH = 18;                           // sketch cell
+	static final int STEP = 13;                                  // folder spacing when fanned out
+	static final int HOVER_OUT = 132;
+	static final int INK = 0xFF3A2C14, INK_RED = 0xFFB0281E, INK_SOFT = 0xFF8A7650;
 
 	private final int guiLeft;
 	private final int guiTop;
-	private final int maxOut;                    // how far a sheet may stick out (room left of the GUI)
+	private final int maxOut;
 	private final int n = CreativeSubTab.values().length;
-	private final float[] curOut = new float[n];
-	private final float[] curY = new float[n];
-	private final float[] tgtOut = new float[n];
-	private final float[] tgtY = new float[n];
-	private final float[] curRot = new float[n];
-	private final float[] tgtRot = new float[n];
+	private final float[] curOut = new float[n], tgtOut = new float[n];
+	private final float[] curY = new float[n], tgtY = new float[n];
+	private final float[] curRot = new float[n], tgtRot = new float[n];
+	private final float[] curRise = new float[n], tgtRise = new float[n]; // 0..1: documents out of the folder
 	private boolean expanded;
 	private int hovered = -1;
+	private int hoveredDoc = -1;
 	private long lastFrame;
 	private boolean drawnBehind;
 
 	public CreativeSubTabPapers(int guiLeft, int guiTop) {
-		super(guiLeft - 40, guiTop, 40, PH, Component.translatable(CreativeSubTab.ALL.langKey()));
+		super(guiLeft - 60, guiTop, 60, FH, Component.translatable(CreativeSubTab.ALL.langKey()));
 		this.guiLeft = guiLeft;
 		this.guiTop = guiTop;
 		this.maxOut = Math.max(24, guiLeft - 4);
@@ -60,6 +70,7 @@ public class CreativeSubTabPapers extends AbstractWidget {
 			curOut[i] = tgtOut[i];
 			curY[i] = tgtY[i];
 			curRot[i] = tgtRot[i];
+			curRise[i] = tgtRise[i];
 		}
 		updateBounds();
 	}
@@ -91,55 +102,85 @@ public class CreativeSubTabPapers extends AbstractWidget {
 
 	@Override
 	public void playDownSound(SoundManager sounds) {
-		// paper sounds are played by open / collapse / pick instead of the button click
+		// page-turn sounds are played by open / collapse / pick instead of the button click
 	}
 
-	private int labelOut(CreativeSubTab t) {
+	static int tabX(int i) {
+		return 4 + (i % 3) * 14;
+	}
+
+	private int tabLabelEnd(int i) {
 		Font font = Minecraft.getInstance().font;
-		return LABEL_X + font.width(Component.translatable(t.langKey())) + 6;
+		return tabX(i) + 5 + font.width(Component.translatable(CreativeSubTab.values()[i].langKey())) + 6;
 	}
 
-	/** Small fixed "hand-placed" tilt per sheet, in degrees (-4..4). */
 	private static float tilt(int i) {
 		return ((i * 37 + 11) % 9 - 4) * 0.9F;
 	}
 
-	/** Where every sheet wants to be this frame (depends on expanded / hovered / current). */
+	/** Documents shown for folder i: all sections when hovered (expanded), the picked one on the collapsed top. */
+	private List<String> docs(int i) {
+		CreativeSubTab t = CreativeSubTab.values()[i];
+		if (expanded) {
+			return CreativeSubTabRules.sections(t);
+		}
+		String sec = CreativeSubTabState.section();
+		return sec != null && t == CreativeSubTabState.current() ? List.of(sec) : List.of();
+	}
+
+	/** Strip height for folder i's documents: STRIP, squeezed when the screen top is too close. */
+	private int strip(int i, int count) {
+		if (count == 0) return STRIP;
+		int room = (int) tgtY[i] - 2;
+		return Math.max(6, Math.min(STRIP, room / count));
+	}
+
 	private void layoutTargets() {
-		CreativeSubTab cur = CreativeSubTabState.current();
+		int cur = CreativeSubTabState.current().ordinal();
 		for (int i = 0; i < n; i++) {
-			CreativeSubTab t = CreativeSubTab.values()[i];
+			tgtRise[i] = 0F;
 			if (expanded) {
-				int out = Math.max(58, labelOut(t) + 10) + (i * 3) % 5;
-				if (t == cur) out += 6;
-				if (i == hovered) out = Math.max(out + 26, LABEL_X + 40 + SW + 30);
+				int out = Math.max(84, tabLabelEnd(i) + 12) + (i * 3) % 7;
+				if (i == cur) out += 8;
+				if (i == hovered) {
+					out = HOVER_OUT;
+					tgtRise[i] = 1F;
+				}
 				tgtOut[i] = Math.min(maxOut, out);
-				tgtY[i] = guiTop + 2 + i * STEP;
+				tgtY[i] = guiTop - 18 + i * STEP;
 				tgtRot[i] = i == hovered ? 0F : tilt(i) * 0.35F;
-			} else if (t == cur) {
-				int out = Math.max(46, labelOut(t) + 16) + (hovered >= 0 ? 8 : 0);
-				tgtOut[i] = Math.min(maxOut, out);
-				tgtY[i] = guiTop + 6;
+			} else if (i == cur) {
+				tgtOut[i] = Math.min(maxOut, Math.max(80, tabLabelEnd(i) + 14) + (hovered >= 0 ? 8 : 0));
+				tgtY[i] = guiTop + 4 + (CreativeSubTabState.section() != null ? STRIP : 0);
 				tgtRot[i] = hovered >= 0 ? -0.5F : -1.5F;
+				tgtRise[i] = CreativeSubTabState.section() != null ? 1F : 0F;
 			} else {
-				// the rest of the pile: sheets pushed in at different depths and angles under the top one
-				tgtOut[i] = Math.min(maxOut, 16 + (i * 5) % 15);
-				tgtY[i] = guiTop + 6 + ((i * 7) % 11) - 5;
+				tgtOut[i] = Math.min(maxOut, 30 + (i * 7) % 29);
+				tgtY[i] = guiTop + 4 + ((i * 7) % 9) - 4;
 				tgtRot[i] = tilt(i);
 			}
 		}
 	}
 
-	/** Bounds = the part that sticks out (final positions, not the animation), so clicks never miss. */
+	/** Top y of document j of folder i at full rise (targets). */
+	private int docTop(int i, int j, int count, float y) {
+		return Math.round(y - (count - j) * strip(i, count));
+	}
+
 	private void updateBounds() {
 		int top = Integer.MAX_VALUE, bottom = 0, out = 0;
 		for (int i = 0; i < n; i++) {
-			top = Math.min(top, (int) tgtY[i]);
-			bottom = Math.max(bottom, (int) tgtY[i] + PH);
+			int count = tgtRise[i] > 0 ? docs(i).size() : 0;
+			top = Math.min(top, (int) tgtY[i] - count * strip(i, count));
+			bottom = Math.max(bottom, (int) tgtY[i] + FH);
 			out = Math.max(out, (int) tgtOut[i]);
 		}
 		if (expanded) {
-			out = Math.min(maxOut, Math.max(out, LABEL_X + 40 + SW + 30)); // room for a hovered sheet
+			out = Math.min(maxOut, Math.max(out, HOVER_OUT));
+			for (int i = 0; i < n; i++) {
+				int count = CreativeSubTabRules.sections(CreativeSubTab.values()[i]).size();
+				top = Math.min(top, (int) tgtY[i] - count * strip(i, count)); // room for any folder's documents
+			}
 		}
 		setX(guiLeft - out);
 		setY(top);
@@ -147,22 +188,34 @@ public class CreativeSubTabPapers extends AbstractWidget {
 		height = bottom - top;
 	}
 
-	/**
-	 * Index of the sheet on top under (mx, my), or -1. Uses where the sheets are going (not the animation), so a quick
-	 * click right after opening still hits the sheet it aims at. Only the part left of the GUI counts; tilt is ignored.
-	 */
+	/** Folder on top under (mx, my), by target positions; a hovered folder owns the documents above it. */
 	private int sheetAt(double mx, double my) {
 		if (mx >= guiLeft) return -1;
 		int[] order = drawOrder();
 		for (int k = order.length - 1; k >= 0; k--) {
 			int i = order[k];
 			double x0 = guiLeft - tgtOut[i];
-			if (mx >= x0 && my >= tgtY[i] && my < tgtY[i] + PH) return i;
+			int count = (expanded && i == hovered) ? docs(i).size() : 0;
+			double y0 = tgtY[i] - count * strip(i, count);
+			double dx0 = count > 0 ? Math.min(x0, guiLeft - tgtOut[i] + DOC_X) : x0;
+			if (mx >= Math.min(x0, dx0) && my >= y0 && my < tgtY[i] + FH) return i;
 		}
 		return -1;
 	}
 
-	/** Back to front. Collapsed: current on top. Expanded: list order, hovered on top. */
+	/** Document of the hovered folder under (mx, my), or -1 (only the strips above the folder count). */
+	private int docAt(int i, double mx, double my) {
+		if (i < 0 || !expanded || i != hovered) return -1;
+		List<String> d = docs(i);
+		double x0 = guiLeft - tgtOut[i] + DOC_X;
+		if (mx < x0 || my >= tgtY[i]) return -1;
+		for (int j = d.size() - 1; j >= 0; j--) {
+			int top = docTop(i, j, d.size(), tgtY[i]);
+			if (my >= top && my < top + strip(i, d.size())) return j;
+		}
+		return -1;
+	}
+
 	private int[] drawOrder() {
 		int top = expanded ? hovered : CreativeSubTabState.current().ordinal();
 		int[] o = new int[n];
@@ -185,31 +238,32 @@ public class CreativeSubTabPapers extends AbstractWidget {
 			collapse();
 			return;
 		}
-		CreativeSubTab pick = CreativeSubTab.values()[i];
+		CreativeSubTab tab = CreativeSubTab.values()[i];
+		int j = docAt(i, mx, my);
+		String sec = j >= 0 ? docs(i).get(j) : null;
 		expanded = false;
 		hovered = -1;
 		paperSound(1.0F);
-		CreativeSubTabState.select(pick);
+		CreativeSubTabState.select(tab, sec);
 		layoutTargets();
 		updateBounds();
 	}
 
-	/** Called from ScreenEvent.BackgroundRendered (behind the GUI panel). */
 	void drawBehind(GuiGraphics g, int mx, int my) {
 		if (!visible) return;
-		drawSheets(g, mx, my);
+		drawFolders(g, mx, my);
 		drawnBehind = true;
 	}
 
 	@Override
 	protected void renderWidget(GuiGraphics g, int mx, int my, float partial) {
 		if (!drawnBehind) {
-			drawSheets(g, mx, my); // fallback: the background event did not run this frame
+			drawFolders(g, mx, my);
 		}
 		drawnBehind = false;
 	}
 
-	private void drawSheets(GuiGraphics g, int mx, int my) {
+	private void drawFolders(GuiGraphics g, int mx, int my) {
 		long now = System.currentTimeMillis();
 		float dt = lastFrame == 0 ? 1F : Math.min(0.1F, (now - lastFrame) / 1000F);
 		lastFrame = now;
@@ -217,57 +271,94 @@ public class CreativeSubTabPapers extends AbstractWidget {
 				? (mx < guiLeft ? sheetAt(mx, my) : -1)
 				: (isMouseOver(mx, my) ? CreativeSubTabState.current().ordinal() : -1);
 		layoutTargets();
-		updateBounds(); // a pulled-out sheet is still "on the picker" for clicks and the no-drop rule
-		// critically damped-ish slide: fast start, soft landing; later sheets lag a little (fan effect)
+		hoveredDoc = docAt(hovered, mx, my);
+		updateBounds();
 		for (int i = 0; i < n; i++) {
-			float k = 1F - (float) Math.exp(-dt * (16F - i * 0.6F));
+			float k = 1F - (float) Math.exp(-dt * (15F - i * 0.6F));
 			curOut[i] += (tgtOut[i] - curOut[i]) * k;
 			curY[i] += (tgtY[i] - curY[i]) * k;
 			curRot[i] += (tgtRot[i] - curRot[i]) * k;
+			curRise[i] += (tgtRise[i] - curRise[i]) * (1F - (float) Math.exp(-dt * 12F));
 		}
 		Font font = Minecraft.getInstance().font;
-		CreativeSubTab cur = CreativeSubTabState.current();
+		int cur = CreativeSubTabState.current().ordinal();
 		RenderSystem.enableBlend();
 		for (int i : drawOrder()) {
 			CreativeSubTab t = CreativeSubTab.values()[i];
 			int x = Math.round(guiLeft - curOut[i]);
 			int y = Math.round(curY[i]);
-			// tilt around the tucked-in end (under the GUI), so the visible end swings like a real sheet
 			g.pose().pushPose();
-			float px = guiLeft + 16F, py = y + PH / 2F;
+			float px = guiLeft + 16F, py = y + FH / 2F;
 			g.pose().translate(px, py, 0F);
 			g.pose().mulPose(Axis.ZP.rotationDegrees(curRot[i]));
 			g.pose().translate(-px, -py, 0F);
-			// soft shadow on the sheet below, then the sheet
-			g.fill(x - 1, y - 1, x + PW, y + PH + 2, 0x22000000);
-			g.fill(x + 1, y + 2, x + PW + 1, y + PH + 2, 0x38000000);
-			g.blit(PAPER, x, y, PW, PH, 0F, 0F, PW * 2, PH * 2, PW * 2, PH * 2);
-			boolean top = expanded && i == hovered;
-			boolean showLabel = expanded || t == cur;
-			if (!showLabel) {
+
+			if (curRise[i] > 0.02F) {
+				drawDocs(g, font, i, x, y);
+			}
+			g.fill(x + 1, y + TAB_H + 2, x + FW + 1, y + FH + 2, 0x40000000);
+			g.blit(FOLDER, x, y, FW, FH, 0F, (i % 3) * FH * 2, FW * 2, FH * 2, FW * 2, FH * 2 * 3);
+
+			if (expanded || i == cur) {
+				boolean picked = i == cur;
+				int lx = x + tabX(i) + 5;
+				String label = font.plainSubstrByWidth(Component.translatable(t.langKey()).getString(), Math.max(1, guiLeft - lx - 2));
+				g.drawString(font, label, lx, y + 2, picked ? INK_RED : INK, false);
+				if (picked && CreativeSubTabState.section() == null) {
+					int cx = lx + font.width(label) + 2;
+					if (cx + 9 < guiLeft) {
+						g.blit(SKETCH, cx, y, 9, 8, 11 * SW * 2, 0F, SW * 2, SH * 2, 12 * SW * 2, SH * 2);
+					}
+				}
+			}
+			// typed file number and item count on the front (top folder / hovered folder)
+			if ((expanded && i == hovered) || (!expanded && i == cur)) {
+				g.pose().pushPose();
+				g.pose().translate(x + 8, y + TAB_H + 9, 0F);
+				g.pose().scale(0.75F, 0.75F, 1F);
+				g.drawString(font, String.format("RA-%02d", i), 0, 0, INK_SOFT, false);
+				g.drawString(font, String.valueOf(CreativeSubTabState.count(t)), 0, 11, INK, false);
 				g.pose().popPose();
-				continue;
-			}
-			int ink = t == cur ? INK_RED : INK;
-			String label = font.plainSubstrByWidth(Component.translatable(t.langKey()).getString(), Math.max(1, guiLeft - x - LABEL_X - 2));
-			g.drawString(font, label, x + LABEL_X, y + 3, ink, false);
-			int lw = font.width(label);
-			if (t == cur && x + LABEL_X + lw + 12 < guiLeft) {
-				g.blit(SKETCH, x + LABEL_X + lw + 2, y + 1, 10, 9, 11 * SW * 2, 0F, SW * 2, SH * 2, 12 * SW * 2, SH * 2);
-			}
-			if (top) {
-				// the hovered sheet shows its sketch and how many items it holds
-				int sx = x + LABEL_X + 40;
-				if (sx + SW < guiLeft) {
-					g.blit(SKETCH, sx, y + 6, SW, SH, i * SW * 2, 0F, SW * 2, SH * 2, 12 * SW * 2, SH * 2);
-				}
-				String count = CreativeSubTabState.count(t) + "";
-				int cx = sx + SW + 4;
-				if (cx + font.width(count) < guiLeft) {
-					g.drawString(font, count, cx, y + 13, INK_SOFT, false);
-				}
 			}
 			g.pose().popPose();
+		}
+	}
+
+	/** Documents rising out of folder i: back (first section, highest) to front; the folder front covers the rest. */
+	private void drawDocs(GuiGraphics g, Font font, int i, int x, int y) {
+		List<String> d = docs(i);
+		int count = d.size();
+		if (count == 0) return;
+		CreativeSubTab t = CreativeSubTab.values()[i];
+		int st = strip(i, count);
+		float rise = curRise[i];
+		String picked = t == CreativeSubTabState.current() ? CreativeSubTabState.section() : null;
+		for (int j = 0; j < count; j++) {
+			int lift = (j == hoveredDoc && i == hovered) ? 3 : 0;
+			int full = y + TAB_H + 2 - (y + TAB_H + 2 - docTop(i, j, count, y));
+			int top = Math.round(y + TAB_H + 2 - (y + TAB_H + 2 - full) * rise) - lift;
+			int dx = x + DOC_X + j * 2;
+			g.fill(dx + 1, top + 1, dx + DW + 1, top + DH, 0x26000000);
+			g.blit(DOC, dx, top, DW, DH, 0F, 0F, DW * 2, DH * 2, DW * 2, DH * 2);
+			if (j == count - 1 || st >= 9) {
+				g.blit(SKETCH, dx + 5, top + 15, SW, SH, i * SW * 2, 0F, SW * 2, SH * 2, 12 * SW * 2, SH * 2);
+			}
+			String key = d.get(j);
+			boolean on = key.equals(picked);
+			String name = Component.translatable(CreativeSubTabRules.sectionLangKey(t, key)).getString();
+			int maxW = guiLeft - (dx + 4) - 2;
+			String label = font.plainSubstrByWidth(name, Math.max(1, maxW));
+			g.pose().pushPose();
+			g.pose().translate(dx + 4, top + (st >= 10 ? 2 : 1), 0F);
+			float sc = st >= 10 ? 1F : 0.75F;
+			g.pose().scale(sc, sc, 1F);
+			g.drawString(font, label, 0, 0, on || (j == hoveredDoc && i == hovered) ? INK_RED : INK, false);
+			g.pose().popPose();
+			String c = String.valueOf(CreativeSubTabState.sectionCount(t, key));
+			int cx = Math.min(dx + DW - 26, guiLeft - 4) - font.width(c);
+			if (cx > dx + 4 + font.width(label) * sc + 4 && st >= 10) {
+				g.drawString(font, c, cx, top + 2, INK_SOFT, false);
+			}
 		}
 	}
 

@@ -4,8 +4,10 @@
   python tools/ai/build_ctab_paper_assets.py
 
 Writes (deterministic, fixed seed):
-  textures/gui/ctab/paper.png     200x52  one manila sheet at 2x (drawn 100x26 GUI px): grain, darker rim, dog-ear,
-                                          faint ruled lines, two punch holes
+  textures/gui/ctab/folder.png    300x264 three manila file folders at 2x (each 150x44 GUI px, 10 px tab on top),
+                                          tab at three positions (rows 0..2) so a pile looks like a real file drawer
+  textures/gui/ctab/doc.png       200x84  a pale document (a section = sub-page of a category) at 2x (100x42 GUI px):
+                                          header band for the section name, paperclip, photo frame, typed lines
   textures/gui/ctab/sketches.png  480x36  12 cells of 40x36 at 2x (drawn 20x18): pencil sketches per category in
                                           CreativeSubTab order (ALL..OTHER), cell 11 = red check mark
 Re-run after editing; the game reads only the PNGs.
@@ -20,42 +22,8 @@ ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "src/main/resources/assets/radaraddon/textures/gui/ctab"
 RNG = random.Random(1118)
 
-PAPER = (232, 204, 120)
-PAPER_DARK = (196, 160, 82)
 INK = (70, 72, 86)
 RED = (178, 40, 32)
-
-
-def paper():
-    w, h = 200, 52
-    im = Image.new("RGBA", (w, h), PAPER + (255,))
-    px = im.load()
-    for y in range(h):
-        for x in range(w):
-            r, g, b, _ = px[x, y]
-            n = RNG.randint(-7, 7)
-            # long fibres
-            if (x * 7 + y * 13) % 53 == 0:
-                n -= 6
-            px[x, y] = (max(0, min(255, r + n)), max(0, min(255, g + n)), max(0, min(255, b + n // 2)), 255)
-    d = ImageDraw.Draw(im)
-    # faint ruled lines and a red margin line near the visible (left) side
-    for y in range(14, h - 4, 8):
-        d.line((10, y, w - 2, y), fill=(130, 150, 170, 38))
-    d.line((30, 2, 30, h - 3), fill=(200, 90, 80, 90))
-    # punch holes
-    for cy in (18, 40):
-        d.ellipse((4, cy - 3, 10, cy + 3), fill=(120, 96, 52, 255))
-        d.ellipse((5, cy - 2, 9, cy + 2), fill=(40, 34, 24, 255))
-    # darker rim + soft inner edge
-    for i, a in enumerate((255, 120, 50)):
-        c = PAPER_DARK + (a,)
-        d.rectangle((i, i, w - 1 - i, h - 1 - i), outline=c)
-    # dog-ear on the top-left corner
-    d.polygon([(0, 0), (12, 0), (0, 12)], fill=(0, 0, 0, 0))
-    d.polygon([(12, 0), (12, 12), (0, 12)], fill=(214, 182, 100, 255), outline=PAPER_DARK + (255,))
-    d.line((12, 12, 0, 12), fill=(150, 120, 60, 255))
-    return im
 
 
 def pencil(d, pts, width=2, alpha=200, jitter=0.6, color=INK):
@@ -133,11 +101,75 @@ def sketches():
     return im
 
 
+FOLDER = (228, 202, 140)
+FOLDER_DARK = (186, 154, 96)
+
+
+def grain(im, amount=6, seed_mod=53):
+    px = im.load()
+    w, h = im.size
+    for y in range(h):
+        for x in range(w):
+            r, g, b, a = px[x, y]
+            if a == 0:
+                continue
+            n = RNG.randint(-amount, amount) - (5 if (x * 7 + y * 13) % seed_mod == 0 else 0)
+            px[x, y] = (max(0, min(255, r + n)), max(0, min(255, g + n)), max(0, min(255, b + n // 2)), a)
+
+
+def folder():
+    fw, fh, tab_h, tab_w = 300, 88, 20, 92
+    im = Image.new("RGBA", (fw, fh * 3), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    for v in range(3):
+        oy = v * fh
+        tx = 8 + v * 28
+        # tab with rounded top corners
+        d.rounded_rectangle((tx, oy, tx + tab_w, oy + tab_h + 6), radius=6, fill=FOLDER + (255,), outline=FOLDER_DARK + (255,), width=2)
+        # body
+        d.rectangle((0, oy + tab_h, fw - 1, oy + fh - 1), fill=FOLDER + (255,), outline=FOLDER_DARK + (255,), width=2)
+        # cover the body's top outline under the tab so tab and body are one piece
+        d.rectangle((tx + 2, oy + tab_h - 1, tx + tab_w - 2, oy + tab_h + 3), fill=FOLDER + (255,))
+        # crease line, a printed form block and a string-tie disc on the visible (left) part
+        d.line((4, oy + tab_h + 8, fw - 4, oy + tab_h + 8), fill=FOLDER_DARK + (110,), width=1)
+        d.rectangle((10, oy + tab_h + 14, 120, oy + fh - 10), outline=(120, 90, 50, 150), width=1)
+        # underlines for the two typed rows the game prints into the block (file number, item count)
+        for yy in (oy + tab_h + 31, oy + tab_h + 47):
+            d.line((14, yy, 116, yy), fill=(120, 90, 50, 90), width=1)
+        d.ellipse((128, oy + tab_h + 18, 142, oy + tab_h + 32), outline=FOLDER_DARK + (220,), width=2)
+        d.line((135, oy + tab_h + 32, 150, oy + fh - 8), fill=(110, 70, 40, 200), width=1)
+        # worn darker bottom edge
+        d.rectangle((2, oy + fh - 5, fw - 3, oy + fh - 3), fill=FOLDER_DARK + (90,))
+    grain(im, 6)
+    return im
+
+
+def doc():
+    """A pale document sheet: blank header band on top (the game writes the section name there), clip top-right,
+    photo frame for the sketch, light typed lines."""
+    w, h = 200, 84
+    im = Image.new("RGBA", (w, h), (251, 249, 242, 255))
+    d = ImageDraw.Draw(im)
+    d.rectangle((0, 0, w - 1, h - 1), outline=(214, 208, 192, 255), width=2)
+    d.line((4, 22, w - 5, 22), fill=(205, 196, 176, 255), width=1)       # under the header band
+    d.rectangle((8, 28, 52, 74), fill=(244, 239, 224, 255), outline=(196, 188, 170, 255), width=2)
+    d.rounded_rectangle((w - 30, 2, w - 22, 26), radius=4, outline=(150, 154, 162, 255), width=2)
+    d.rounded_rectangle((w - 28, 6, w - 23, 22), radius=3, outline=(178, 182, 188, 255), width=1)
+    for yy in range(32, h - 8, 8):
+        x1 = w - 10 - RNG.randint(0, 40)
+        for xx in range(62, x1, 6):
+            if RNG.random() < 0.85:
+                d.line((xx, yy, xx + RNG.randint(2, 4), yy), fill=(120, 120, 132, 120), width=2)
+    grain(im, 3)
+    return im
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    paper().save(OUT / "paper.png")
     sketches().save(OUT / "sketches.png")
-    print("wrote", OUT / "paper.png", OUT / "sketches.png")
+    folder().save(OUT / "folder.png")
+    doc().save(OUT / "doc.png")
+    print("wrote", OUT)
 
 
 if __name__ == "__main__":

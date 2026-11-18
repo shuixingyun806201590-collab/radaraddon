@@ -13,6 +13,7 @@ output says so. The difference between the two lists is printed, never judged.
 Prints RESULT pass=N fail=M (and MUTATIONS killed=K/N).
 """
 import os
+import json
 import re
 import shutil
 import subprocess
@@ -98,6 +99,25 @@ public class CtabTest {
         StringBuilder sb = new StringBuilder();
         for (CreativeSubTab t : CreativeSubTab.values()) if (t != CreativeSubTab.ALL) sb.append(t).append('=').append(n.getOrDefault(t, 0)).append(' ');
         System.out.println("COUNTS total=" + ids.size() + " " + sb.toString().trim());
+        // Sections (documents inside a folder): every item of a category with sections lands in one of them.
+        Map<String, Integer> sec = new TreeMap<>();
+        List<String> badSec = new ArrayList<>();
+        for (String id : ids) {
+            CreativeSubTab t = cls(id);
+            String k = CreativeSubTabRules.section(t, id);
+            List<String> all = CreativeSubTabRules.sections(t);
+            if (all.isEmpty() ? k != null : (k == null || !all.contains(k))) badSec.add(id + "=" + t + "/" + k);
+            if (k != null) sec.merge(t + "/" + k, 1, Integer::sum);
+        }
+        check("ctab_sections_cover", badSec.isEmpty(), badSec.size() + " " + (badSec.size() > 10 ? badSec.subList(0, 10) : badSec));
+        List<String> empty = new ArrayList<>();
+        for (CreativeSubTab t : CreativeSubTab.values())
+            for (String k : CreativeSubTabRules.sections(t))
+                if (!k.equals(CreativeSubTabRules.MISC) && !sec.containsKey(t + "/" + k)) empty.add(t + "/" + k);
+        check("ctab_sections_nonempty", empty.isEmpty(), empty.toString());
+        System.out.println("SECTIONS " + sec);
+        for (CreativeSubTab t : CreativeSubTab.values())
+            for (String k : CreativeSubTabRules.sections(t)) System.out.println("LANGKEY " + CreativeSubTabRules.sectionLangKey(t, k));
         int other = n.getOrDefault(CreativeSubTab.OTHER, 0);
         check("ctab_other_share", other * 50 <= ids.size(), "OTHER " + other + "/" + ids.size());
         System.out.println("RESULT pass=" + pass + " fail=" + fail);
@@ -113,12 +133,14 @@ MUTATIONS = [
     ("whitelist lets everything through", "CreativeSubTabRules.java",
      r'return CreativeSubTab\.OTHER;', 'return CreativeSubTab.ALL;'),
     ("short words as substrings", "CreativeSubTabRules.java",
-     r'if \(w\.startsWith\("#"\)\) whole\.add\(w\.substring\(1\)\);\n\t\t\telse sub\.add\(w\);', 'sub.add(w.replace("#", ""));'),
+     r'(private static void rule\(CreativeSubTab tab, String\.\.\. words\) \{.*?)if \(w\.startsWith\("#"\)\) whole\.add\(w\.substring\(1\)\);\n\t\t\telse sub\.add\(w\);',
+     r'\1sub.add(w.replace("#", ""));'),
     ("prefix as substring", "CreativeSubTabRules.java",
      r"c == '\^' \? path\.startsWith\(s\.substring\(1\)\)", "c == '^' ? path.contains(s.substring(1))"),
     ("no split at digits", "CreativeSubTabRules.java", r' \|\| \(kind != -1 && k != kind\)', ''),
     ("no explicit table", "CreativeSubTabRules.java", r'CreativeSubTab hit = EXPLICIT\.get\(p\);', 'CreativeSubTab hit = null;'),
     ("no deco branch", "CreativeSubTabRules.java", r'if \(deco\) \{\n\t\t\treturn CreativeSubTab\.DECOR;\n\t\t\}', ''),
+    ("sections: bomb before missile lost", "CreativeSubTabRules.java", r'\t\tsection\(CreativeSubTab\.MISSILES, "bomb"[^\n]*\n', ''),
     ("priority words dropped", "CreativeSubTabRules.java", r'\t\trule\(CreativeSubTab\.VEHICLES, "\^track_"\);\n', ''),
 ]
 
@@ -180,11 +202,24 @@ def run(mutation=None, quiet=False):
             f.write("\n".join(deco_ids()) + "\n")
         r = subprocess.run(["java", "-cp", out, "CtabTest", ids, cases, deco], capture_output=True, text=True, env=env)
         lines = r.stdout.splitlines()
+        # every section label exists in both language files
+        keys = sorted({l.split()[1] for l in lines if l.startswith("LANGKEY ")})
+        for lang in ("zh_cn", "en_us"):
+
+            d = json.load(open(os.path.join(ROOT, "src/main/resources/assets/radaraddon/lang/%s.json" % lang), encoding="utf-8"))
+            miss = [k for k in keys if k not in d]
+            ok = bool(keys) and not miss
+            lines.append(("PASS" if ok else "FAIL") + " ctab_lang_%s  %d keys, missing %s" % (lang, len(keys), miss[:10]))
+        lines = [l for l in lines if not l.startswith("LANGKEY ")]
+        res = re.search(r"RESULT pass=(\d+) fail=(\d+)", r.stdout)
+        p_, f_ = int(res.group(1)), int(res.group(2))
+        p_ += sum(1 for l in lines if l.startswith("PASS ctab_lang_"))
+        f_ += sum(1 for l in lines if l.startswith("FAIL ctab_lang_"))
+        lines = [l for l in lines if not l.startswith("RESULT")] + ["RESULT pass=%d fail=%d" % (p_, f_)]
         if not quiet:
             for line in lines:
                 print(line)
-        m = re.search(r"RESULT pass=(\d+) fail=(\d+)", r.stdout)
-        return (int(m.group(1)), int(m.group(2))) if m else None
+        return (p_, f_)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 

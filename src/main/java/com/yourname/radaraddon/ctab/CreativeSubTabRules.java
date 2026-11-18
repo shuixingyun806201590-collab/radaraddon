@@ -2,6 +2,7 @@ package com.yourname.radaraddon.ctab;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -26,6 +27,14 @@ public final class CreativeSubTabRules {
 	)));
 
 	private static final Map<String, CreativeSubTab> EXPLICIT = new HashMap<>();
+
+	/** Fallback section inside every category that has sections. */
+	public static final String MISC = "misc";
+	// Second level ("documents inside a folder"): per category, ordered sections with the same word marks as the rules.
+	private static final Map<CreativeSubTab, List<String>> SECTION_KEYS = new EnumMap<>(CreativeSubTab.class);
+	private static final Map<CreativeSubTab, List<List<String>>> SECTION_SUBSTRINGS = new EnumMap<>(CreativeSubTab.class);
+	private static final Map<CreativeSubTab, List<Set<String>>> SECTION_TOKENS = new EnumMap<>(CreativeSubTab.class);
+	private static final Map<CreativeSubTab, List<String>> SECTION_DISPLAY = new EnumMap<>(CreativeSubTab.class);
 	// Parallel lists instead of a nested type (project rule: data types used from Screen code are top-level).
 	private static final List<CreativeSubTab> RULE_TABS = new ArrayList<>();
 	private static final List<List<String>> RULE_SUBSTRINGS = new ArrayList<>();
@@ -84,6 +93,62 @@ public final class CreativeSubTabRules {
 				"^spike", "ordinance", "_update", "munition");
 		rule(CreativeSubTab.DECOR, "scorched", "lightbelt", "#light", "frontlight", "backlight", "$sign", "#sign", "crosssign", "$star",
 				"camo", "#deco", "flag", "air_force", "^white_", "poisoned", "figurine");
+
+		// Sections (second level). First match wins; anything else in the category is MISC.
+		section(CreativeSubTab.SENSORS, "radar", "radar", "antenna", "radar_feed", "sonar", "#fcr", "^aesa");
+		section(CreativeSubTab.SENSORS, "ew", "#esm", "#ew", "jammer", "warning", "ircm", "alerm");
+		section(CreativeSubTab.SENSORS, "eo", "electrooptical", "targeting", "rangefinder", "pointer", "designator", "recon", "bombsight");
+		section(CreativeSubTab.SENSORS, "console", "console", "display", "#hud", "terminal", "radio", "changer");
+		section(CreativeSubTab.SENSORS, "fc", "fire_computer", "ballistic", "weaponcontrol", "firesupport");
+		section(CreativeSubTab.SENSORS, "ai", "#ai", "brain", "_core");
+		section(CreativeSubTab.MISSILES, "bomb", "bomb", "jdam", "#fab", "#kg", "pbk", "gbu", "mk62", "munition", "spbe");
+		section(CreativeSubTab.MISSILES, "rocket", "rocket");
+		section(CreativeSubTab.MISSILES, "naval", "torpedo", "$mine", "#mine", "airmine", "mine_");
+		section(CreativeSubTab.MISSILES, "part", "ordinance", "warhead", "thruster", "fuel_tank", "_update", "canister");
+		section(CreativeSubTab.MISSILES, "shell", "shell", "ammo", "_shot", "charge", "caisson", "#tnt", "detonat", "c4_", "frag");
+		section(CreativeSubTab.MISSILES, "missile", "missile", "^aim", "#kh", "#agm", "^patriot", "^s400", "^sm6", "^spike",
+				"^rim", "^rgm", "^r37", "^p15", "^p800", "vikhr", "^ld", "searam", "sparrow", "^s25");
+		section(CreativeSubTab.LAUNCHERS, "vls", "#vls", "#cell");
+		section(CreativeSubTab.LAUNCHERS, "smoke", "smoke");
+		section(CreativeSubTab.LAUNCHERS, "pod", "rocketpod", "rocket_pod", "#pod");
+		section(CreativeSubTab.LAUNCHERS, "rack", "rack", "pylon", "mine_rail", "bomb_bay");
+		section(CreativeSubTab.LAUNCHERS, "launcher", "launcher");
+		section(CreativeSubTab.GUNS, "sight", "scope", "periscope", "telescope");
+		section(CreativeSubTab.GUNS, "barrel", "barrel", "breech", "chamber", "muzzle", "screw_lock");
+		section(CreativeSubTab.GUNS, "turret", "turret", "rcws", "ciws", "station", "lance", "beam", "cannon", "#gun", "mortar");
+		section(CreativeSubTab.VEHICLES, "track", "track", "limb");
+		section(CreativeSubTab.VEHICLES, "crane", "crane", "gantry", "boom");
+		section(CreativeSubTab.VEHICLES, "seat", "#seat", "seatblock", "cockpit");
+		section(CreativeSubTab.VEHICLES, "air", "rotor", "landing", "tailhook", "arrest", "emals", "^carrier", "aircraft",
+				"airship", "#uav", "uavcall", "ucav", "drone", "chute", "parachute", "rappel", "static_line", "trailsmoker");
+		section(CreativeSubTab.VEHICLES, "drive", "engin", "steering", "telegraph", "hover", "submersible", "gearbox",
+				"fueltank", "wheel", "tire", "caritem", "airc_", "ladder");
+		section(CreativeSubTab.SHIPYARD, "hull", "^naval_");
+		section(CreativeSubTab.SHIPYARD, "facility", "company_hall", "industry_gate", "recycle", "slide_rail");
+		section(CreativeSubTab.SHIPYARD, "logistics", "crate", "pallet", "magazine", "fueler", "route", "adventure", "roster");
+		section(CreativeSubTab.ARMOR, "era", "#era", "heavy_er", "heavey_er", "medium_er");
+		section(CreativeSubTab.ARMOR, "aps", "^aps", "#aps", "second_ap_s", "third_ap_s", "ap_sammo", "laserpressing");
+		section(CreativeSubTab.ARMOR, "works", "sandbag", "torpedo_net");
+		section(CreativeSubTab.ARMOR, "hatch", "hatch");
+		section(CreativeSubTab.ARMOR, "plate", "armour", "armor", "^nera", "spaced", "reactive");
+		section(CreativeSubTab.INFANTRY, "summon", "spawn_egg");
+		section(CreativeSubTab.INFANTRY, "medical", "medical");
+		section(CreativeSubTab.INFANTRY, "weapon", "portable", "grenade", "cutter", "weaponbox");
+		section(CreativeSubTab.INFANTRY, "gear", "helmet", "nightvision", "night_vision", "paraglider", "grapple", "chestplate");
+		section(CreativeSubTab.DECOR, "light", "lightbelt", "#light", "frontlight", "backlight", "lamp");
+		section(CreativeSubTab.DECOR, "sign", "$sign", "#sign", "crosssign", "$star", "flag", "air_force", "^white_", "mark");
+		section(CreativeSubTab.DECOR, "ground", "scorched", "poisoned", "camo", "sandbag");
+
+		// Display order of the sections (matching order above is chosen for correctness, this one for reading).
+		display(CreativeSubTab.SENSORS, "radar", "ew", "eo", "fc", "console", "ai");
+		display(CreativeSubTab.MISSILES, "missile", "bomb", "rocket", "naval", "shell", "part");
+		display(CreativeSubTab.LAUNCHERS, "rack", "launcher", "vls", "pod", "smoke");
+		display(CreativeSubTab.GUNS, "barrel", "turret", "sight");
+		display(CreativeSubTab.VEHICLES, "air", "track", "crane", "seat", "drive");
+		display(CreativeSubTab.SHIPYARD, "hull", "facility", "logistics");
+		display(CreativeSubTab.ARMOR, "plate", "era", "aps", "works", "hatch");
+		display(CreativeSubTab.INFANTRY, "weapon", "medical", "gear", "summon");
+		display(CreativeSubTab.DECOR, "light", "sign", "ground");
 	}
 
 	private CreativeSubTabRules() {}
@@ -115,6 +180,38 @@ public final class CreativeSubTabRules {
 		return CreativeSubTab.OTHER;
 	}
 
+	/** Sections of a category in display order, MISC last; empty for ALL and OTHER. */
+	public static List<String> sections(CreativeSubTab tab) {
+		List<String> keys = SECTION_DISPLAY.getOrDefault(tab, SECTION_KEYS.get(tab));
+		if (keys == null) {
+			return Collections.emptyList();
+		}
+		List<String> out = new ArrayList<>(keys);
+		out.add(MISC);
+		return out;
+	}
+
+	/** Section of an item already classified into {@code tab}; null when the category has no sections. */
+	public static String section(CreativeSubTab tab, String path) {
+		List<String> keys = SECTION_KEYS.get(tab);
+		if (keys == null) {
+			return null;
+		}
+		String p = path.toLowerCase(Locale.ROOT);
+		List<String> tokens = tokens(p);
+		for (int i = 0; i < keys.size(); i++) {
+			if (matches(SECTION_SUBSTRINGS.get(tab).get(i), SECTION_TOKENS.get(tab).get(i), p, tokens)) {
+				return keys.get(i);
+			}
+		}
+		return MISC;
+	}
+
+	/** Language key of a section, e.g. {@code ctab.radaraddon.armor.era}; MISC shares one key. */
+	public static String sectionLangKey(CreativeSubTab tab, String key) {
+		return MISC.equals(key) ? "ctab.radaraddon.section.misc" : tab.langKey() + "." + key;
+	}
+
 	/** Path split on {@code _} and at letter/digit boundaries, e.g. {@code fab_500m62} -> fab, 500, m, 62. */
 	static List<String> tokens(String path) {
 		List<String> out = new ArrayList<>();
@@ -138,6 +235,22 @@ public final class CreativeSubTabRules {
 		for (String p : paths) {
 			EXPLICIT.put(p, tab);
 		}
+	}
+
+	private static void section(CreativeSubTab tab, String key, String... words) {
+		List<String> sub = new ArrayList<>();
+		Set<String> whole = new HashSet<>();
+		for (String w : words) {
+			if (w.startsWith("#")) whole.add(w.substring(1));
+			else sub.add(w);
+		}
+		SECTION_KEYS.computeIfAbsent(tab, t -> new ArrayList<>()).add(key);
+		SECTION_SUBSTRINGS.computeIfAbsent(tab, t -> new ArrayList<>()).add(sub);
+		SECTION_TOKENS.computeIfAbsent(tab, t -> new ArrayList<>()).add(whole);
+	}
+
+	private static void display(CreativeSubTab tab, String... keys) {
+		SECTION_DISPLAY.put(tab, List.of(keys));
 	}
 
 	/** Words starting with {@code #} are whole-token words; others are substrings. */
