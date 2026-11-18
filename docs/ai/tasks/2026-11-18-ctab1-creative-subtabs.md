@@ -211,3 +211,60 @@
 - L7 短词清单里的 `ur`、`rim` 在表格里没对应任何子分类。要么写明用途，要么删掉。
 
 已核对：分支在 `de8bcf13` 之上只改了本卡。
+
+### 代码审查 r1（审卡会话；对象 `feat/ctab1-subtabs@ce80dbcdb`，2026-11-18）
+**结论：修后合**。无阻断；1 中、3 低，由执行者修，修完我复审一次（只看下面几条）。合进整合线前还要等整合会话全模组 `compileJava --offline` 通过；运行待验项见文末。
+
+**交付与合并**
+- 分支已推送；基线 `34369cf6` ✓。
+- 试合并 `merge-tree` 对 `origin/integrate-20261014@773ba11ce`：只有 `AGENTS_HANDOFF.md` 文字冲突，整合时解决；`mixins.radaraddon.json` 自动合并。
+- 整合线上引用被删 TAB 的地方仍只有本分支删掉的那 7 处加 `BREAD_DECO_TAB`，没有新增引用，合并后不会编译断。
+
+**离线测试（审查环境实跑）**
+- 默认：pass=61 fail=0，与 §6.1 一致。
+- `--mutate`：9/9 被杀。
+- `--old`：pass=14 fail=47（§6 写的是 49）。
+
+**逐条验收**
+| 项 | 状态 | 说明 |
+|---|---|---|
+| 1 | 部分 | 还没有注册表转储，用的是 1530 个模型名；"其他 = 0"目前只证明模型名全覆盖。要在整合包执行 `/radar_ctab dump`，把输出放进 evidence，重跑脚本 → 运行待验 |
+| 2、3、4、6 | 完成 | 实跑可复现；手写断言 55 条，含短词反例 |
+| 5 | 部分 | 见 M1 |
+| 7–12、15 | 完成（容器） | 截图和日志齐；7 的布局按用户 r5 改成收纳栏；12 按 r2 已批准的口径 |
+| 13、14 | 运行待验 | 容器只有替身包，测不了，§6.3 已如实标注 ✓ |
+
+**中**
+- M1 `--old` 没让第 1 条失败，回归测试不可信一半。`test_ctab1.py` 的 `OLD` 只改了单参数 `classify(String)`，覆盖测试走的是双参数 `classify(path, deco)`；所以 `--old` 下 `ctab_full_coverage` 仍 PASS，数量表也是 OTHER=0，失败全来自手写断言。
+  - 修法：OLD 改成替换双参数版本，或两个版本都换。
+  - 断言收紧：`--old` 时必须是 `ctab_full_coverage` 和 `ctab_other_share` FAIL 才算 "OLD FAILS as expected"，不能只看 fail>0。
+
+**低**
+- L1 拖拽状态可能卡住（罕见）。在收纳栏上按住键时关掉背包（按 E 或 ESC），松开事件到不了这个界面，`swallowedButton` 会一直留着。下次打开创造背包，第一次同键松开会被吞掉：如果那次是物品格的拖拽分堆，原版的 `isQuickCrafting` 收不了尾。
+  - 修法：`onInit`、`onClosing` 时清掉 `swallowedButton`；或记下按下时的 screen 实例，松开时比对是同一个才吞。
+- L2 `outsideHookMissing()` 会误报 WARN。按下已被收纳栏消费、松开被吞，所以只点收纳栏时 `hasClickedOutside` 根本不会对收纳栏返回 true，`outsideHookSeen` 不会被置位；关掉再开就会打"hook missing"。
+  - 修法：在 Mixin 回调入口无条件置位（不只在返回 true 时），或者删掉这条 WARN。
+- L3 §5 自检与 §6 对不上：§5 写 71/71、变异 8/8，§6 是 61、9/9；`--old` 写 49 失败，实跑 47；merge-tree 一项没勾（审查已代跑，结果见上）。照实跑结果改。
+
+**整合会话点名的几项**
+- Mixin 与事件吞键，不会误吞原版或 JEI 的正常点击：
+  - 只在收纳栏可见、且坐标落在它的矩形内时才处理按下；右键、中键取消，左键交给控件。
+  - 松开只吞"在收纳栏上按下的那一次"；从物品格开始的拖拽不受影响，容器测试已验。
+  - 点别处会收起列表，原动作照常执行。
+  - JEI 已有排除区，不和收纳栏重叠。
+  - 唯一残留是 L1。
+- 3 个 `require = 0` 注入都带双名、`remap = false`，SRG 名与 §6 一致。`selectTab` 反射用 `ObfuscationReflectionHelper` 加 SRG 名，开发与生产都能解析；失败时手动重填，并打 WARN。
+- 物品没有从创造栏里消失：被删的 7 个监听，涉及的物品（`ground/ship` AI 核心、`searam`、`beam_pd`、`ur77_*`、`norden_bombsight`、`kg_*`）都在 `radaraddon` 命名空间、不在 `hidden()`，原来就由 `appendLeftovers` 同时列在主页，删监听不少任何物品。
+- 物品 ID、NBT 没动：注册行除删掉 TAB、TABS 外未改，`BreadDecoBlocks` 照旧注册同一批 ID。删掉的 3 个类（`AmCreative`、`BeamPdCreative`、`KgBombCreative`）只是监听器，仓库里没有其他引用。
+- JEI 只在编译期依赖：`CtabJeiPlugin` 和 `CtabJeiGuiHandler` 只被 JEI 的注解扫描加载，本模组没有其他类引用它们；`mods.toml` 不改；§6.2 已跑过不装 JEI 的一轮，无报错 ✓。
+- `/radar_ctab dump`：客户端命令，只在游戏目录写一个 txt 并打印件数，不碰服务端和存档；IO 发生在执行命令时，不在 tick 里。可以保留。
+- 81 个 `radaraddon:custom/*` FileNotFound：源码里物品和方块模型引用的 933 个 `custom/*` 父模型全部存在于 `models/custom/`，更像是替身包打包的问题（例如 obj/外部 parent、贴图没带进去），不是模组缺文件。**不单独开卡**：整合包实机看一眼这些物品有没有紫黑格，有再开卡。
+
+**增量 `7301d298f`（r6 动画，审查期间推送，已一并审）**：只有渲染改动，不影响状态、点击判定或 JEI 矩形——判定仍按最终大小立即生效；scissor 配对，没有新贴图。可以合。
+- L4（外观，可不修）：`Render.Post` 的扫描层在 z+400，切换分类后 350 ms 内会盖住手持物品和悬停提示。
+
+**运行待验（合并后由整合会话或用户在整合包完成）**
+1. 全模组编译；
+2. `/radar_ctab dump` 转储入库后重跑验收 1、6；
+3. 验收 13、14（旧档读入，7 个监听物品在"全部"里各出现一次）；
+4. 实机：收纳栏外观、JEI 书签栏让位、切类卡顿、服务端不换 jar 能否进。
