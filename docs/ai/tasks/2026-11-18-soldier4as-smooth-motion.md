@@ -59,11 +59,11 @@
 - `float approachYaw(float current, float target, float dt, float maxPerTick, float tau)`：
   - 差值先 wrap；一阶跟随 `diff * (1 - exp(-dt / tau))`，再按 `maxPerTick * dt` 截断；
   - `dt <= 0` 时不动；
-  - 常量 `YAW_MAX = 30`（°/tick，大于 `face()` 的 20°/tick）、`YAW_TAU = 1`（tick）。
+  - 常量 `YAW_MAX = 30`（°/tick，大于 `face()` 的 20°/tick）、`YAW_TAU = 0.5`（tick；匀速 20°/tick 时稳态滞后 20/(1−e^−2) ≈ 23.1°）。
 - `float amount(float current, boolean on, float dt, float downTicks, float upTicks)`：卧倒或下蹲的程度 0..1，线性逼近目标，下和起各用自己的速度。
   - 卧倒：倒下 12 tick（`PRONE_DROP`），起身 8 tick；下蹲：下和起都是 4 tick。
 - `float kick(float sinceShot, float startValue)`：后坐量 0..1。
-  - 开枪后 1 tick 内从 `startValue` 线性升到 1，之后 3 tick 内 ease-out 降到 0；
+  - 开枪后 1 tick 内从 `startValue` 线性升到 1，之后 3 tick 内按 `(1 − u)²` 降到 0（u = (sinceShot − 1) / 3）；
   - `sinceShot < 0` 或 ≥ 4 返回 0。
   - 连射时，新一枪的 `startValue` 取开枪那一刻的当前值，不会回零再升。
 - `float clampDt(float age, float lastAge)`：返回 `age - lastAge`。差值 < 0（客户端重建了实体）或 > 4（卡顿）时返回 -1，表示"按首帧处理：直接取目标值、不过渡"。
@@ -145,7 +145,7 @@
 2. **角度插值**：从 170° 到 −170°，w = 0.5 时得 ±180°，不能得 0°；从 10° 到 30°，w = 0.25 时得 15°。
 3. **朝向跟随**：
    - 目标差 90°、dt = 1 时，单步变化 ≤ 30°；
-   - 目标差 5°、dt = 1 时，单步变化 = 5 × (1 − e^−1) ± 0.01；
+   - 目标差 5°、dt = 1 时，单步变化 = 5 × (1 − e^−2) ± 0.01；
    - 跨 ±180 走最短路；dt ≤ 0 时不动；
    - 目标每 tick 匀速转 20°，跑 40 tick 后，跟随误差稳定在 ≤ 25°。
 4. **卧倒 / 下蹲程度**：卧倒从 0 起，6 tick 后 0.5、12 tick 后 1；起身 4 tick 后 0.5；下蹲 2 tick 后 0.5。
@@ -194,7 +194,7 @@
 
 ## 7 风险与未知
 - 4 tick 过渡会让"举枪"在画面上晚约 0.1 s 到位。服务端开火时机不变，所以可能出现"枪还没举平就看到枪口火"。如果明显，就把进 AIM 的过渡缩到 2 tick。
-- 渲染朝向会比实体朝向慢一点：匀速转 20°/tick 时稳态滞后约 20°，急转时受 30°/tick 截断。只影响画面，命中判定不受影响。
+- 渲染朝向会比实体朝向慢一点：匀速转 20°/tick 时稳态滞后约 23°，急转时受 30°/tick 截断。只影响画面，命中判定不受影响。
 - 每兵每帧多一份 14×9 的数组拷贝和插值，48 格内 24 个兵约 3 万次浮点运算/帧，可以忽略。LOD 表照建，远档照样走插值。
 - `DATA_FIRE` 每开一枪同步一次（每兵约每秒 2–10 次），走原版实体数据追踪，带宽很小。
 - "开始过渡"的两个触发条件、`fired()` 的三个调用点没有离线变异体，只能靠台架实测和游戏内检查项兜底。
@@ -210,7 +210,7 @@
   - LOD 照建；
   - 节点预先编号；
   - 后坐从当前值起、首次同步不算开枪；
-  - `YAW_MAX` 30 / τ 1，并更正朝向来源；
+  - `YAW_MAX` 30 / τ 0.5，并更正朝向来源；
   - 睡眠分支同步 `poseNow`；
   - 台架改读真实值；
   - 写明卧倒和下蹲的变换顺序。
