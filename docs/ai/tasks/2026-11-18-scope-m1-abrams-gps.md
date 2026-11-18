@@ -190,11 +190,13 @@
    d. `TurretGunBackend` 走默认实现（丢速度）允许，卡里写明“炮塔暂不支持提前量”（§6 已知限制）；
    e. `test_crew_rules` 分层契约 + 变异覆盖：速度 0 时与旧 `aim` 等价；手动模式不带提前量。
 3. 协议：P3S 升 3，本卡 4；P3T B 段不加包、版本随 P3S，无冲突。
-4. 位与 id：`CrewGunPacket.flags` bit0 view、bit1 manual 已占，本卡 bit2 lase / bit3 dump / bit4 lastReturn；`CrewGunStatusPacket.flags` 已占 1/2/4/8，本卡新位从 16 起，`gunYaw/gunPitch` 追加在包尾；`CrewNetwork` id 0–3 已占，`CrewLaseResultPacket` = **4**。
+4. 位与 id：`CrewGunPacket.flags` bit0 view、bit1 manual 已占，本卡 bit2 lase / bit3 dump / bit4 lastReturn；`CrewGunStatusPacket.flags` 已占 1/2/4/8，本卡新位从 16 起，`gunYaw/gunPitch` 追加在包尾；~~`CrewNetwork` id 0–3 已占，`CrewLaseResultPacket` = **4**。~~（CREW 11-18 更正：P3S 新增 C2S `CrewGunZeroPacket` = id 4）→ `CrewLaseResultPacket` = **5**，协议仍升到 4。
 5. 键与滚轮（本卡写死）：M1 下**保留** V 切鼠标 / 手动、手动时 WASD 转炮且车辆收不到 WASD、手动时 Ctrl + 滚轮调转速；普通滚轮在 M1 下改为 3× / 10× 两档（不连续）。LCtrl + E（清提前量）、LCtrl + T（极性）与 Ctrl + 滚轮不冲突。
 6. 视点：M1 日间 / 热像沿用 `CrewGunView` 的 `eyeWorldOnPoce` + 船渲染变换（P3S N2），不回退服务端坐标。
 7. P3S 已在 `CannonScopeInteract` / `CannonScopeBlock` 加单人进镜拒绝（`ALONE_ENTRY=false`）；本卡改现代炮镜入口时保留它。
 
+10. （CREW 11-18 第三次）X + 滚轮：P3S 已用于车组视角调归零（C2S `CrewGunZeroPacket` id 4，与单独用炮镜的键位一致）。M1（`kind ≥ 2`）**保留这个键**，语义改为手动调已存测距距离 `laseRange`（= GHPC 的手动调距离），步长同 P3S，夹在 `[LASE_MIN, maxRange]`；提前量不变；读数显示新值。服务端收 `CrewGunZeroPacket` 时按 optics `kind` 分流，包不改。主通道 `CannonScopeSettingsPacket` P3S 已改（末尾 `int rangeZero`，协议 378），本卡不改该包；`ModernCannonScopeConfigScreen` 由 P3S 传 -1。
+11. （TURRET 11-18）耳轴可挂 / 可绑判定 `CannonScopeAim.isMount` 属 P3T **B 段**（CREW 会话），不是 TURRET A 段；耳轴方块 `turret/TurretTrunnionBlock` 激活态仍在世界里，`useOn` 已能落到耳轴（`TurretLiveInteraction`，`feat/turret-p3-port@7216f6a48`）。现代炮镜绑定耳轴随 B 段的 `isMount` 生效，本卡不另加。
 8. （用户 11-18 Q1 新增）互斥需要 CREW 侧只读查询 `CrewGun.crewHolds(level, mountPos)`。CREW 11-18 第二次回复定的实现要求（本卡加、CREW 审）：
    a. 只读、只在服务端线程；`SESSIONS.get(shipId)`，**不用 `computeIfAbsent`**（查询不得建会话）；`shipId` 由 `mountPos` 经 `VsPhysics` 查管理它的船；
    b. 条件 = 会话状态 GUN、本刻已 `take`、且“持有的炮座”== `mountPos`（都是船坞坐标）；
@@ -211,7 +213,7 @@
 - 车长独立热像观察镜（CITV）、车长超越；
 - GAS 辅助瞄准镜（8×，带提前量刻线）；
 - 并列机枪（CREW-P3C）；
-- 手动调距离（GHPC 的 Ctrl + 滚轮），以及战斗距离之外的“应急火控模式”；
+- ~~手动调距离（GHPC 的 Ctrl + 滚轮）~~（CREW 11-18：P3S 的 X + 滚轮调归零在 M1 下保留，改作手动调距离，见 §3.7.1 第 10 条）；战斗距离之外的“应急火控模式”不做；
 - 实车的 TIS standby 档、对比度 / 灵敏度旋钮；
 - 现代炮镜改挂件（用户 11-18 Q1 否决）。
 
@@ -269,7 +271,7 @@
 - [ ] 参考截图未进 `src/main/resources`（`git diff --stat` 为证）
 
 ## 6 实际修改与结果（执行者填）
-- 已知限制（预写，CREW 11-18 §3.7.1 第 2d 条）：新炮塔（P3T `TurretGunBackend`）挂 M1 时只有超高、没有提前量，待 TURRET 回复后另开小卡。
+- 已知限制（CREW 11-18 §3.7.1 第 2d 条；TURRET 11-18 回复后更新）：新炮塔的端口 `turret/TurretGroundPort` 实现 `GroundTurretPort`（含 `pointVelocity`），提前量链不受端口阻挡——P3T B 段的 `TurretGunBackend` 只要也覆盖 `aim(..., velMps, tick)` 走 `GroundGunnery.aimAt(pos, velMps)` 就有提前量（由 CREW 在 B 段决定）；走默认实现则只有超高。`TurretGroundPort` 只对大口径炮返回，机炮返回 null（机炮炮塔无 M1 火控）。
 - 已知限制（审卡 L3）：车组入口只认**本船上**的现代炮镜方块；放在地面、绑定船上炮的方块，车组入口找不到（单独使用仍可）。
 - 已知限制（审卡 H3）：超高不随弹种变（P3 后端两弹共用弹道参数）。
 - 已知限制（审卡 M2）：激光不打生物 / 实体，只对方块和船回波。
