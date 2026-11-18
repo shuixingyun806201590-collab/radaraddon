@@ -18,7 +18,11 @@ if [ -z "$NOREC" ]; then   # SOLDIER-4B3: NOREC=1 - no recording (batch runs)
   FPID=$!
 fi
 echo "rec_start $REC0" > $RG/rec.txt
-export JVM_EXTRA="-Dradaraddon.soldier.debug=true ${SCENE:+-Dsoldier.scene=$SCENE} ${ANIMSAMPLE:+-Dradaraddon.soldier.animSample=true}"   # SCENE=battle: SOLDIER-4D2a squad fight
+# SOLDIER-ANIM2: RIG=0 - the old drawing (-Dradaraddon.soldier.rig=false; the rig is on by default); KIND=<0..4> the anim scene's
+# kind; LITE=1 - the frame log keeps only the soldier render cost and LOD levels (rigperf); RELOAD_AT=N - a resource reload N
+# client ticks in
+RIGF=$([ "$RIG" = 0 ] && echo "-Dradaraddon.soldier.rig=false")
+export JVM_EXTRA="-Dradaraddon.soldier.debug=true ${SCENE:+-Dsoldier.scene=$SCENE} $RIGF ${KIND:+-Dsoldier.kind=$KIND} ${LITE:+-Dsoldier.frames.lite=true} ${RELOAD_AT:+-Dsoldier.reloadAt=$RELOAD_AT}"   # SCENE=battle: SOLDIER-4D2a squad fight
 START=$(date +%s)
 (cd $RG/game && LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe timeout ${TIMEOUT:-600} bash $RG/launch.sh > $RG/run.out 2>&1)
 rc=$?
