@@ -1,0 +1,84 @@
+package com.yourname.radaraddon.selftest;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.entity.Entity;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.RenderLivingEvent;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+import java.util.Locale;
+import java.util.Map;
+import java.util.TreeMap;
+
+/**
+ * Anim review 8.8 A1/A2 (parachute session 11-18), bench only:
+ * <ul>
+ * <li>-Dpara.bodyprobe=true: every client tick, each paratrooper's shown pose (ParatrooperPoses.pose) and whole-body part
+ * (ParatrooperPoses.body(t, 1)): per pose, ticks seen, ticks with a body part, the largest |lean|, |roll|, drop. Printed
+ * as P3-BODY when the run stops - compared between the jar before and after 20bb6512 (same frames expected).</li>
+ * <li>-Dpara.cancelpre=true: a RenderLivingEvent.Pre listener at LOWEST, added at the first client tick (so after the
+ * mod's own LOWEST listeners), cancels every 3rd Pre of a paratrooper whose body() is not null. Before A2 a cancelled
+ * Pre left a pushed pose on the stack ("Pose stack not empty").</li>
+ * </ul>
+ * Top-level.
+ */
+@Mod.EventBusSubscriber(modid = "radaraddon", value = Dist.CLIENT)
+public final class ParaP3BodyProbe {
+    private ParaP3BodyProbe() {}
+
+    static final boolean STATS = Boolean.getBoolean("para.bodyprobe"), CANCEL = Boolean.getBoolean("para.cancelpre");
+    static boolean added, printed;
+    static int seenPre, cancelled;
+    /** pose name -> {ticks, ticks with body, max |lean|, max |roll|, max drop} */
+    static final Map<String, double[]> BY = new TreeMap<>();
+
+    @SubscribeEvent
+    public static void tick(TickEvent.ClientTickEvent e) {
+        if (e.phase != TickEvent.Phase.END || !ParaP3Flow.on()) return;
+        if (CANCEL && !added) {
+            added = true;
+            MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST, false, RenderLivingEvent.Pre.class, ParaP3BodyProbe::cancel);
+            com.yourname.radaraddon.RadarAddonMod.LOGGER.info("P3-CANCEL listener added (LOWEST, after the mod's own)");
+        }
+        Minecraft mc = Minecraft.getInstance();
+        if (STATS && mc.level != null) {
+            for (Entity en : mc.level.entitiesForRendering()) {
+                if (!(en instanceof com.yourname.radaraddon.para.ParatrooperEntity t)) continue;
+                int p = com.yourname.radaraddon.para.client.ParatrooperPoses.pose(t);
+                if (p < 0) continue;
+                float[] b = com.yourname.radaraddon.para.client.ParatrooperPoses.body(t, 1.0F);
+                double[] s = BY.computeIfAbsent(ParaP3Client.poseName(p), k -> new double[5]);
+                s[0]++;
+                if (b != null) {
+                    s[1]++;
+                    s[2] = Math.max(s[2], Math.abs(b[0]));
+                    s[3] = Math.max(s[3], Math.abs(b[1]));
+                    s[4] = Math.max(s[4], b[2]);
+                }
+            }
+        }
+        if (ParaP3Flow.stopped && !printed) {
+            printed = true;
+            StringBuilder sb = new StringBuilder("P3-BODY per pose {ticks, with body, max|lean|, max|roll|, max drop}:");
+            for (Map.Entry<String, double[]> en : BY.entrySet()) {
+                double[] s = en.getValue();
+                sb.append(String.format(Locale.ROOT, " %s {%d, %d, %.3f, %.3f, %.3f}", en.getKey(), (int) s[0], (int) s[1], s[2], s[3], s[4]));
+            }
+            com.yourname.radaraddon.RadarAddonMod.LOGGER.info(sb.toString());
+            com.yourname.radaraddon.RadarAddonMod.LOGGER.info(String.format(Locale.ROOT, "P3-CANCEL Pre of paratroopers with a body pose seen %d, cancelled %d", seenPre, cancelled));
+        }
+    }
+
+    static void cancel(RenderLivingEvent.Pre<?, ?> e) {
+        if (!(e.getEntity() instanceof com.yourname.radaraddon.para.ParatrooperEntity t)) return;
+        if (com.yourname.radaraddon.para.client.ParatrooperPoses.body(t, e.getPartialTick()) == null) return;
+        if (++seenPre % 3 == 0) {
+            e.setCanceled(true);
+            cancelled++;
+        }
+    }
+}

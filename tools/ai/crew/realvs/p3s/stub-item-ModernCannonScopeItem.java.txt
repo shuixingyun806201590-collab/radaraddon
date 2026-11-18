@@ -1,0 +1,11 @@
+package com.yourname.radaraddon.item;
+
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.level.block.Block;
+
+/** CREW-P3S bench stand-in: the modern scope is not on this bench (ModernCannonScopeBind only tests instanceof). Never registered. */
+public class ModernCannonScopeItem extends BlockItem {
+    public ModernCannonScopeItem(Block block, Properties properties) {
+        super(block, properties);
+    }
+}

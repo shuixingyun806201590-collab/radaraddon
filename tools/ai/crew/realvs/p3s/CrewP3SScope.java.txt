@@ -1,0 +1,292 @@
+package com.yourname.radaraddon.selftest;
+
+import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.cannon.CannonScopeAim;
+import com.yourname.radaraddon.cannon.CannonScopeAttachments;
+import com.yourname.radaraddon.cannon.CannonScopeOccupancy;
+import com.yourname.radaraddon.cannon.CannonScopeSettings;
+import com.yourname.radaraddon.crew.CrewSeatBlock;
+import com.yourname.radaraddon.network.EnterCannonScopePacket;
+import com.yourname.radaraddon.network.RadarAddonNetwork;
+import com.yourname.radaraddon.network.RequestEnterCannonScopePacket;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.Property;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.registries.ForgeRegistries;
+import org.valkyrienskies.core.util.datastructures.DenseBlockPosSet;
+import org.valkyrienskies.mod.common.assembly.ShipAssemblyKt;
+import rbasamoyai.createbigcannons.cannon_control.contraption.PitchOrientedContraptionEntity;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
+
+/**
+ * CREW-P3S container scenario, part 1 (-Dcrew.p3s=s1 | gun; compiles on the old code too - card 5 "the regression fails on the old
+ * code"): the P1c tank hull with a real CBC 5.8 cannon mount + cast-iron cannon on the turret roof (assembled in the shipyard: a
+ * real PitchOrientedContraptionEntity), a chest of rounds. The T0 scope is hung on the mount, flipped with a wrench and taken off
+ * through the server's own use-on path (ServerPlayerGameMode.useItemOn: RightClickBlock + CannonScopeItem.useOn), hung again;
+ * then S1: the player stands on the deck beside it and the client right-clicks the scope model with an empty hand (the real
+ * CannonScopeEnterClient raycast and request). Checked: the request reached the server, no EnterCannonScopePacket was sent
+ * or received on the (bench) main channel, nobody occupies the scope. In mode gun, CrewP3SGun carries on from {@link #S1_END}.
+ * Top-level.
+ */
+@Mod.EventBusSubscriber(modid = "radaraddon")
+public final class CrewP3SScope {
+    private CrewP3SScope() {}
+
+    public static final long S1_END = 150;
+    static volatile boolean stopped;
+    static long t0 = -1;
+    public static volatile long shipId = -1;
+    public static volatile BlockPos mountYard, gunnerYard, driverYard, cmdYard, chestYard;
+    public static volatile int poceId = -1;
+    static final List<String> results = new ArrayList<>();
+    static volatile boolean failed;
+    /** Client hand-off: S1 entry attempt at this server tick (client acts when it sees it), and what the client saw. */
+    public static volatile boolean s1Go;
+    public static volatile String s1Client = "";
+    static ItemStack scopeStack;
+    static int sentBefore, gotBefore, reqBefore;
+
+    public static String mode() {
+        return System.getProperty("crew.p3s");
+    }
+
+    public static boolean on() {
+        return mode() != null;
+    }
+
+    public static void say(String s) {
+        RadarAddonMod.LOGGER.info("[P3S] " + s);
+    }
+
+    public static synchronized void check(String name, boolean ok) {
+        say("CHECK " + (ok ? "PASS " : "FAIL ") + name);
+        results.add((ok ? "PASS " : "FAIL ") + name);
+        if (!ok) failed = true;
+    }
+
+    public static void finish(MinecraftServer server) {
+        say("RESULT mode " + mode() + ": " + (failed ? "FAIL" : "PASS") + " " + results);
+        say("END");
+        stopped = true;
+        server.halt(false);
+    }
+
+    @SubscribeEvent
+    public static void onServerTick(TickEvent.ServerTickEvent e) {
+        if (!on() || stopped || e.phase != TickEvent.Phase.END) return;
+        MinecraftServer server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+        if (server == null || server.getPlayerList().getPlayers().isEmpty()) return;
+        ServerLevel level = server.overworld();
+        ServerPlayer player = server.getPlayerList().getPlayers().get(0);
+        if (t0 < 0) t0 = level.getGameTime();
+        long t = level.getGameTime() - t0;
+        try {
+            if (t <= S1_END) step(server, level, player, t);
+        } catch (Throwable ex) {
+            say("EXCEPTION t=" + t + ": " + ex);
+            for (StackTraceElement s : ex.getStackTrace()) say("   at " + s);
+            stopped = true;
+            server.halt(false);
+        }
+        if (t > 2400 && !stopped) {
+            say("TIMEOUT");
+            finish(server);
+        }
+    }
+
+    static Block block(String id) {
+        return ForgeRegistries.BLOCKS.getValue(new ResourceLocation(id));
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    static BlockState with(BlockState s, String prop, String value) {
+        for (Property p : s.getProperties()) {
+            if (!p.getName().equals(prop)) continue;
+            var v = p.getValue(value);
+            if (v.isPresent()) return s.setValue(p, (Comparable) v.get());
+        }
+        say("no property " + prop + "=" + value + " on " + s);
+        return s;
+    }
+
+    static void step(MinecraftServer server, ServerLevel level, ServerPlayer player, long t) throws Exception {
+        if (t == 20) {
+            level.setDayTime(5000);
+            level.setWeatherParameters(6000, 0, false, false);
+            player.setGameMode(GameType.CREATIVE);
+            int x = (int) Math.floor(player.getX()) + 6, z = (int) Math.floor(player.getZ()) + 6;
+            CrewP1bTest.o = new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z), z);
+            DenseBlockPosSet set = new DenseBlockPosSet();
+            CrewP1bTest.buildReal(level, set);
+            for (int gx = 6; gx <= 9; gx++) {                  // the P1c stand-in barrel goes: the real gun is on the roof
+                BlockPos p = CrewP1bTest.o.offset(gx, 3, 3);
+                level.setBlock(p, Blocks.AIR.defaultBlockState(), 3);
+                set.remove(p.getX(), p.getY(), p.getZ());
+            }
+            // CBC 5.8 cannon mount on the turret roof, facing east; the cannon two blocks above it (CBC assembles mount + 2)
+            BlockState mount = with(with(block("createbigcannons:cannon_mount").defaultBlockState(), "facing", "east"), "vertical_direction", "down");
+            CrewP1bTest.put(level, set, 3, 4, 2, mount);
+            CrewP1bTest.put(level, set, 2, 6, 2, with(block("createbigcannons:cast_iron_cannon_end").defaultBlockState(), "facing", "east"));
+            CrewP1bTest.put(level, set, 3, 6, 2, with(block("createbigcannons:cast_iron_cannon_chamber").defaultBlockState(), "facing", "east"));
+            for (int k = 4; k <= 6; k++) CrewP1bTest.put(level, set, k, 6, 2, with(block("createbigcannons:cast_iron_cannon_barrel").defaultBlockState(), "facing", "east"));
+            CrewP1bTest.put(level, set, 1, 1, 3, Blocks.CHEST.defaultBlockState().setValue(net.minecraft.world.level.block.ChestBlock.FACING, Direction.NORTH)
+                    .setValue(net.minecraft.world.level.block.ChestBlock.TYPE, net.minecraft.world.level.block.state.properties.ChestType.LEFT));
+            CrewP1bTest.put(level, set, 2, 1, 3, Blocks.CHEST.defaultBlockState().setValue(net.minecraft.world.level.block.ChestBlock.FACING, Direction.NORTH)
+                    .setValue(net.minecraft.world.level.block.ChestBlock.TYPE, net.minecraft.world.level.block.state.properties.ChestType.RIGHT));
+            CrewP1bTest.put(level, set, 0, 0, 0, CamTestWheel.BLOCK.defaultBlockState());
+            shipId = ShipAssemblyKt.createNewShipWithBlocks(CrewP1bTest.o.offset(4, 0, 2), set, level).getId();
+            CrewP1bTest.cam = new double[]{11, 6, -6, 30, 22};
+            CrewP1bTest.camera(player, level);
+            say("built tank with a CBC mount, ship " + shipId);
+            CrewP1bTest.cap("CREW-P3S：仿真坦克（VS 船），炮塔顶上是真实 CBC 炮座 + 铸铁炮（船坞里组装），挂 T0 光学炮镜");
+        }
+        if (t == 40) {
+            Object ship = ship(level);
+            var box = ((org.valkyrienskies.core.api.ships.Ship) ship).getShipAABB();
+            for (BlockPos p : BlockPos.betweenClosed(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ())) {
+                BlockState s = level.getBlockState(p);
+                if (s.getBlock() instanceof CrewSeatBlock b) {
+                    if (b.role() == 0) driverYard = p.immutable();
+                    if (b.role() == 1) gunnerYard = p.immutable();
+                    if (b.role() == 2) cmdYard = p.immutable();
+                }
+                if (s.getBlock() == Blocks.CHEST) chestYard = p.immutable();
+                if (s.getBlock() == block("createbigcannons:cannon_mount")) mountYard = p.immutable();
+            }
+            say("mount (shipyard) " + mountYard + ", seats " + driverYard + " " + gunnerYard + " " + cmdYard);
+            BlockEntity be = level.getBlockEntity(mountYard);
+            // the cannon blocks joined to each other as a player's placing joins them (setPlacedBy); setBlock does not
+            int joined = 0;
+            for (int dx = -1; dx <= 3; dx++) {
+                BlockPos p = mountYard.offset(dx, 2, 0);
+                if (!(level.getBlockEntity(p) instanceof rbasamoyai.createbigcannons.cannons.big_cannons.IBigCannonBlockEntity bc)) continue;
+                for (Direction d : new Direction[]{Direction.EAST, Direction.WEST}) {
+                    if (level.getBlockEntity(p.relative(d)) instanceof rbasamoyai.createbigcannons.cannons.big_cannons.IBigCannonBlockEntity) {
+                        bc.cannonBehavior().setConnectedFace(d, true);
+                        joined++;
+                    }
+                }
+                level.getBlockEntity(p).setChanged();
+            }
+            say("cannon block faces joined: " + joined);
+            java.lang.reflect.Method asm = Class.forName("rbasamoyai.createbigcannons.cannon_control.cannon_mount.CannonMountBlockEntity").getDeclaredMethod("assemble");
+            asm.setAccessible(true);
+            try {
+                asm.invoke(be);
+            } catch (java.lang.reflect.InvocationTargetException ex) {
+                Throwable c = ex.getCause();
+                Object comp = null;
+                try {
+                    comp = c.getClass().getField("component").get(c);
+                } catch (ReflectiveOperationException ignored) {
+                    comp = c.getMessage();
+                }
+                say("assemble threw " + c + ": " + (comp instanceof net.minecraft.network.chat.Component k ? k.getString() : comp));
+            }
+            PitchOrientedContraptionEntity poce = CannonScopeAim.contraptionOf(be);
+            poceId = poce == null ? -1 : poce.getId();
+            Object why = be.getClass().getMethod("getLastAssemblyException").invoke(be);
+            say(poce == null ? "mount NOT assembled: " + why
+                    : String.format(Locale.ROOT, "mount assembled: gun entity %d at (%.1f, %.1f, %.1f) fire %s, elevation %.1f depression %.1f",
+                    poce.getId(), poce.getX(), poce.getY(), poce.getZ(), poce.getInitialOrientation(), poce.maximumElevation(), poce.maximumDepression()));
+            check("the CBC mount assembled in the shipyard (gun entity " + poceId + ")", poce != null && CannonScopeAim.isAssembled(be));
+        }
+        if (t == 50) {
+            scopeStack = new ItemStack(RadarAddonMod.CANNON_SCOPE_ITEM.get());
+            CannonScopeSettings.write(scopeStack, new CannonScopeSettings.Data(4.0f, 8.0f, CannonScopeSettings.RETICLE_SU_TSH));
+            CannonScopeSettings.writeRangeZero(scopeStack, 250);   // not AIM_FAR (300): a missed ray cannot pass for the zero range
+            say("scope item " + scopeStack + " tag " + scopeStack.getTag());
+            use(level, player, scopeStack.copy(), false);
+            CannonScopeAttachments.Attachment a = CannonScopeAttachments.peek(level, mountYard);
+            check("hang the T0 scope on the mount (use-on): attached " + (a != null) + (a == null ? "" : ", side " + a.side() + ", reticle " + CannonScopeSettings.read(a.stack()).reticle()),
+                    a != null && CannonScopeSettings.RETICLE_SU_TSH.equals(CannonScopeSettings.read(a.stack()).reticle()));
+        }
+        if (t == 56) {
+            CannonScopeAttachments.Attachment a = CannonScopeAttachments.peek(level, mountYard);
+            int before = a == null ? 0 : a.side();
+            ItemStack wrench = new ItemStack(ForgeRegistries.ITEMS.getValue(new ResourceLocation("create", "wrench")));
+            use(level, player, wrench, false);
+            CannonScopeAttachments.Attachment b = CannonScopeAttachments.peek(level, mountYard);
+            check("flip the scope with a wrench: side " + before + " -> " + (b == null ? "none" : b.side()), b != null && b.side() == -before);
+        }
+        if (t == 62) {
+            use(level, player, ItemStack.EMPTY, true);
+            boolean back = false;
+            for (ItemStack s : player.getInventory().items) back |= s.is(RadarAddonMod.CANNON_SCOPE_ITEM.get());
+            check("take the scope off (Shift + empty hand): attached " + CannonScopeAttachments.has(level, mountYard) + ", back in the inventory " + back,
+                    !CannonScopeAttachments.has(level, mountYard) && back);
+            player.getInventory().clearContent();
+        }
+        if (t == 68) {
+            use(level, player, scopeStack.copy(), false);
+            check("hang it again: attached " + CannonScopeAttachments.has(level, mountYard), CannonScopeAttachments.has(level, mountYard));
+            player.getInventory().clearContent();
+        }
+        if (t == 80) {
+            // S1: on the deck beside the gun, empty hands; the client looks at the scope model and right-clicks (real raycast)
+            Object ship = ship(level);
+            Vec3 deck = VsPhysics.pointToWorld(ship, Vec3.atLowerCornerOf(mountYard).add(2.5, 0.0, -0.5), false);
+            player.teleportTo(level, deck.x, deck.y, deck.z, player.getYRot(), player.getXRot());
+            sentBefore = RadarAddonNetwork.serverSent(EnterCannonScopePacket.class);
+            gotBefore = RadarAddonNetwork.clientGot(EnterCannonScopePacket.class);
+            reqBefore = RadarAddonNetwork.serverGot(RequestEnterCannonScopePacket.class);
+            say(String.format(Locale.ROOT, "S1: player on the deck at (%.1f, %.1f, %.1f), hands empty", deck.x, deck.y, deck.z));
+            CrewP1bTest.cap("S1：站在炮旁空手右键炮镜模型 → 应被拒绝（提示只能在车组乘员座上用）");
+            s1Go = true;
+        }
+        if (t == 130) {
+            int req = RadarAddonNetwork.serverGot(RequestEnterCannonScopePacket.class) - reqBefore;
+            int sent = RadarAddonNetwork.serverSent(EnterCannonScopePacket.class) - sentBefore;
+            int got = RadarAddonNetwork.clientGot(EnterCannonScopePacket.class) - gotBefore;
+            UUID occ = CannonScopeOccupancy.occupant(level, mountYard);
+            say("S1 client: " + s1Client);
+            check("S1 the client's right click reached the server as a request to enter (" + req + ")", req >= 1);
+            check("S1 entry refused: EnterCannonScopePacket sent " + sent + ", received on the client " + got + ", scope occupant " + occ,
+                    sent == 0 && got == 0 && occ == null);
+            check("S1 the scope is still hung after the refusal", CannonScopeAttachments.has(level, mountYard));
+        }
+        if (t == 140) {
+            CannonScopeOccupancy.releasePlayer(player.getUUID());      // old code: the stand-alone entry occupied it - start clean
+            if ("s1".equals(mode())) finish(server);
+        }
+    }
+
+    /** The server's own right-click-on-block path (what a client's use-item-on packet runs): event + item use-on. */
+    static void use(ServerLevel level, ServerPlayer player, ItemStack stack, boolean shift) {
+        player.setItemInHand(InteractionHand.MAIN_HAND, stack);
+        player.setShiftKeyDown(shift);
+        Vec3 hit = Vec3.atCenterOf(mountYard).add(0, 0.5, 0);
+        var r = player.gameMode.useItemOn(player, level, player.getItemInHand(InteractionHand.MAIN_HAND), InteractionHand.MAIN_HAND,
+                new BlockHitResult(hit, Direction.UP, mountYard, false));
+        player.setShiftKeyDown(false);
+        say("use-on " + (stack.isEmpty() ? "empty hand" : stack.getItem()) + (shift ? " (Shift)" : "") + " -> " + r);
+    }
+
+    public static Object ship(ServerLevel level) {
+        for (var s : org.valkyrienskies.mod.common.VSGameUtilsKt.getShipObjectWorld(level).getLoadedShips()) if (s.getId() == shipId) return s;
+        return null;
+    }
+}

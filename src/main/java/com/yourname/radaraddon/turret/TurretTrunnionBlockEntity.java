@@ -71,6 +71,11 @@ public class TurretTrunnionBlockEntity extends SmartBlockEntity implements Contr
 	@Nullable
 	private CraneRigFollow follow;
 	private boolean toggleNextTick;
+	/** CREW-P3T: a lone gun's own lease (in a turret the ring's is used), the rounds that left, the autocannon's ammunition last tick, whose trigger. */
+	private final TurretLease ownLease = new TurretLease();
+	private long shots;
+	private int lastAmmo = -1;
+	private int triggerWho = TurretLease.HAND;
 	private boolean assembleNextTick;
 	/** Autocannon: the breech's fire rate as built (given back when the gun is put back; the rate it fires at). */
 	private int builtRate = RATE_FALLBACK;
@@ -78,6 +83,17 @@ public class TurretTrunnionBlockEntity extends SmartBlockEntity implements Contr
 	private int builtRateRaw = RATE_FALLBACK;
 	/** Autocannon: game time until which the trigger is held. */
 	private long triggerUntil = Long.MIN_VALUE;
+	/** Game time up to which a drop of the magazine counts as rounds fired (AM2: only while the trigger is or just was held). */
+	private long countUntil = Long.MIN_VALUE;
+	/**
+	 * TURRET-P5: the mass (kg) of this trunnion's gun that left the ship's shipyard when it was put together inside an
+	 * active turret, and its centre from that turret's pivot as built. 0: nothing put back (a gun put together on a trunnion
+	 * standing alone - as CBC's own mount; no ship; a ship on wheels or legs).
+	 */
+	private double gunMass;
+	private double[] gunRel = new double[3];
+	private boolean gunSaid;
+	private long gunMissing = -1L;
 	@Nullable
 	private UUID toggleBy;
 	private int syncAge;
@@ -166,8 +182,43 @@ public class TurretTrunnionBlockEntity extends SmartBlockEntity implements Contr
 
 	// ---- commands (server) ----------------------------------------------------------------------------------------------
 
-	/** Elevate to {@code deg} at {@code rateDps} (NaN: keep the speed); clamped to the limits. False: no gun, or not finite. */
+	/** This gun's lease: its turret's (one writer per turret) while an active turret carries it, else its own (CREW-P3T). */
+	public TurretLease lease() {
+		TurretRingBlockEntity ring = level == null ? null : TurretFrames.ringAt(level, worldPosition);
+		return ring != null ? ring.lease() : ownLease;
+	}
+
+	/** The turret carrying this gun is off or stowing: {active, stowing} as the lease rules want them (a lone gun: {true, false}). */
+	private boolean[] turretState() {
+		TurretRingBlockEntity ring = level == null ? null : TurretFrames.ringAt(level, worldPosition);
+		return ring == null ? new boolean[] {true, false} : new boolean[] {ring.active(), ring.stowing()};
+	}
+
+	/** As a hand ({@code /radar_turret}): {@link #command(int, double, double)} with {@link TurretLease#HAND}. */
 	public boolean command(double deg, double rateDps) {
+		return command(TurretLease.HAND, deg, rateDps);
+	}
+
+	/**
+	 * {@code who} elevates the gun to {@code deg} at {@code rateDps} (NaN: keep the speed). False: no gun, a higher writer
+	 * holds the turret, or its turret is off / stowing (CREW-P3T H2).
+	 */
+	public boolean command(int who, double deg, double rateDps) {
+		if (!running || level == null || level.isClientSide() || !Double.isFinite(deg)) {
+			return false;
+		}
+		boolean[] st = turretState();
+		if (!TurretLeaseRules.write(lease(), who, level.getGameTime(), st[0], st[1])) {
+			return false;
+		}
+		return lay(deg, rateDps);
+	}
+
+	/**
+	 * The elevation itself, without a lease: what the turret does to its own gun (level while it stows). Clamped to the
+	 * limits. False: no gun, or not finite.
+	 */
+	boolean lay(double deg, double rateDps) {
 		if (!running || level == null || level.isClientSide() || !Double.isFinite(deg)) {
 			return false;
 		}
@@ -182,12 +233,32 @@ public class TurretTrunnionBlockEntity extends SmartBlockEntity implements Contr
 		return true;
 	}
 
-	/** Stop elevating where it is. */
+	/** Stop elevating where it is (the turret's own; no lease). */
 	public void halt() {
 		if (running && level != null && !level.isClientSide() && servo.moving()) {
 			servo.setTarget(0, servo.value(0));
 			commanded();
 		}
+	}
+
+	/** {@code who} stops elevating and lets the lease go - also while the turret stows (CREW-P3T: only command / fire are refused then). */
+	public void halt(int who) {
+		if (level == null || level.isClientSide()) {
+			return;
+		}
+		TurretLease l = lease();
+		if (TurretLeaseRules.mayStop(l, who, level.getGameTime())) {
+			boolean[] st = turretState();
+			if (!st[1]) {
+				halt();   // while it stows the gun is coming level by the turret's own order: left alone
+			}
+		}
+		l.release(who);
+	}
+
+	/** Rounds that left this gun since the block entity was loaded (monotonic; CREW-P3T). */
+	public long shots() {
+		return shots;
 	}
 
 	/**
@@ -196,26 +267,71 @@ public class TurretTrunnionBlockEntity extends SmartBlockEntity implements Contr
 	 * whether a round leaves is CBC's business (load, squib, failure).
 	 */
 	public boolean fire() {
+		return fire(TurretLease.HAND);
+	}
+
+	/**
+	 * {@code who} fires (CREW-P3T). Refused while a higher writer holds the turret or the turret is off / stowing. A big
+	 * cannon: true only when a round left the barrel in this call (new CBC projectiles near the gun; one shot in
+	 * {@link #shots()} however many projectiles the round makes). An autocannon: the trigger held for {@link #TRIGGER_TICKS} ticks from now - true when the
+	 * trigger was taken and the magazine is not empty; the rounds that leave are counted in {@link #shots()} tick by tick.
+	 */
+	public boolean fire(int who) {
 		PitchOrientedContraptionEntity g = gun();
 		if (g == null || !(level instanceof ServerLevel sl) || !(g.getContraption() instanceof AbstractMountedCannonContraption cannon)) {
+			return false;
+		}
+		boolean[] st = turretState();
+		if (!TurretLeaseRules.write(lease(), who, sl.getGameTime(), st[0], st[1])) {
 			return false;
 		}
 		try {
 			if (cannon instanceof MountedAutocannonContraption) {
 				triggerUntil = sl.getGameTime() + TRIGGER_TICKS;
+				countUntil = triggerUntil + TurretLeaseRules.COUNT_GRACE;
+				triggerWho = who;
 				trigger(sl, g, cannon);
-			} else {
-				cannon.onRedstoneUpdate(sl, g, true, 15, this);
+				return autoAmmo(cannon) > 0;
 			}
-			return true;
+			int before = roundsNear(sl, g);
+			cannon.onRedstoneUpdate(sl, g, true, 15, this);
+			int left = roundsNear(sl, g) - before;
+			int fired = TurretLeaseRules.bigShots(left);
+			shots += fired;
+			return fired > 0;
 		} catch (RuntimeException e) {
 			LOG.warn("[turret] trunnion {}: firing failed", worldPosition.toShortString(), e);
 			return false;
 		}
 	}
 
-	/** Cease fire now (an autocannon's trigger let go). */
+	/** CBC rounds within a few blocks of the gun (a big cannon's shot is spawned in the firing call itself). */
+	private static int roundsNear(ServerLevel sl, PitchOrientedContraptionEntity g) {
+		return sl.getEntitiesOfClass(rbasamoyai.createbigcannons.munitions.AbstractCannonProjectile.class, g.getBoundingBox().inflate(24.0)).size();
+	}
+
+	/** Rounds an autocannon holds: its magazine and what is queued in the breech; −1: not an autocannon. */
+	private static int autoAmmo(AbstractMountedCannonContraption cannon) {
+		AbstractAutocannonBreechBlockEntity b = breech(cannon);
+		if (b == null) {
+			return -1;
+		}
+		return rbasamoyai.createbigcannons.munitions.autocannon.ammo_container.AutocannonAmmoContainerItem.getTotalAmmoCount(b.getMagazine())
+				+ b.getInputBuffer().size();
+	}
+
+	/** {@code who} lets the trigger go (also while the turret stows); a higher writer's trigger is left alone. */
+	public void ceaseFire(int who) {
+		if (level != null && !level.isClientSide() && (triggerWho <= who || triggerUntil == Long.MIN_VALUE)) {
+			ceaseFire();
+		}
+	}
+
+	/** Cease fire now (an autocannon's trigger let go; the turret's own, no lease). */
 	public void ceaseFire() {
+		if (triggerUntil != Long.MIN_VALUE && level != null) {
+			countUntil = Math.min(countUntil, level.getGameTime() + TurretLeaseRules.COUNT_GRACE);
+		}
 		triggerUntil = Long.MIN_VALUE;
 		PitchOrientedContraptionEntity g = gun();
 		if (g != null && level instanceof ServerLevel sl && g.getContraption() instanceof AbstractMountedCannonContraption cannon) {
@@ -268,6 +384,15 @@ public class TurretTrunnionBlockEntity extends SmartBlockEntity implements Contr
 	 * untouched when it fails.
 	 */
 	public Component assembleGun() {
+		return assembleGun(TurretFrames.ringAt(level, worldPosition));
+	}
+
+	/**
+	 * {@link #assembleGun()} with the turret that carries this trunnion named by the caller: a ring that has just been
+	 * activated is not in the frame table yet (P5: the gun's weight is only put back for a gun put together inside an
+	 * active turret). Null: the trunnion stands alone.
+	 */
+	public Component assembleGun(@Nullable TurretRingBlockEntity carrier) {
 		if (!(level instanceof ServerLevel sl) || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
 			return msg("internal_error");
 		}
@@ -296,13 +421,24 @@ public class TurretTrunnionBlockEntity extends SmartBlockEntity implements Contr
 			if (!cannon.canBeTurnedByController(this)) {
 				return msg("handle");   // review L12: a handle autocannon is aimed by its rider; the trunnion would fight it
 			}
+			// P5: only a gun put together while an active turret carries this trunnion is weighed (before / after its blocks leave)
+			Object ballastShip = carrier == null ? null : com.yourname.radaraddon.vs2.VsPhysics.shipAt(sl, worldPosition);
+			double[] weighed = TurretBallastLoad.applies(ballastShip) ? TurretBallastLoad.reading(ballastShip) : null;
 			cannon.removeBlocksFromWorld(sl, BlockPos.ZERO);
+			double[] left = weighed == null ? null : TurretBallastLoad.removed(weighed, TurretBallastLoad.reading(ballastShip), carrier.getBlockPos());
+			gunMass = left == null ? 0.0 : left[0];
+			gunRel = left == null ? new double[3] : new double[] {left[1], left[2], left[3]};
+			gunMissing = -1L;
+			if (left != null) {
+				LOG.info("[turret] trunnion {}: {} kg of gun put back as weight, centre {} / {} / {} from the turret's pivot", worldPosition.toShortString(), gunMass, gunRel[0], gunRel[1], gunRel[2]);
+			}
 			PitchOrientedContraptionEntity e = PitchOrientedContraptionEntity.create(sl, cannon, along, this);
 			// review H2: an autocannon fires by itself while its breech's rate is above 0 - cease fire before its first tick
 			AbstractAutocannonBreechBlockEntity b = breech(cannon);
 			builtRateRaw = b == null ? RATE_FALLBACK : b.getFireRate();
 			builtRate = builtRateRaw > 0 ? builtRateRaw : RATE_FALLBACK;
 			triggerUntil = Long.MIN_VALUE;
+			lastAmmo = -1;
 			if (b != null) {
 				cannon.onRedstoneUpdate(sl, e, true, 0, this);
 			}
@@ -350,6 +486,7 @@ public class TurretTrunnionBlockEntity extends SmartBlockEntity implements Contr
 			}
 		}
 		running = false;
+		dropGunLoad();   // P5: the gun's blocks are mass in the shipyard again from here on - whichever way it came to this
 		if (g != null) {
 			try {
 				servo.snapTo(0, 0.0);
@@ -374,6 +511,7 @@ public class TurretTrunnionBlockEntity extends SmartBlockEntity implements Contr
 		servo = freshServo(ELEVATE);
 		follow = null;
 		triggerUntil = Long.MIN_VALUE;
+		lastAmmo = -1;
 		LOG.info("[turret] trunnion {}: cannon put back", worldPosition.toShortString());
 		commanded();
 	}
@@ -385,6 +523,52 @@ public class TurretTrunnionBlockEntity extends SmartBlockEntity implements Contr
 		if (level instanceof ServerLevel && running && VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
 			disassembleGun();
 		}
+		if (level instanceof ServerLevel && gunSaid) {
+			dropGunLoad();
+		}
+	}
+
+	/** P5: this gun's share taken back now and forgotten. */
+	private void dropGunLoad() {
+		if (gunSaid || gunMass > 0.0) {
+			TurretBallastLoad.drop(level, worldPosition, worldPosition.asLong());
+		}
+		gunSaid = false;
+		gunMass = 0.0;
+		gunRel = new double[3];
+		gunMissing = -1L;
+		setChanged();
+	}
+
+	/**
+	 * P5, every server tick while a gun is on: its share said on the ship while an active turret carries this trunnion and
+	 * the gun's entity is there (or has been missing for less than 10 s), else taken back at once.
+	 */
+	private void gunBallastTick(ServerLevel sl, @Nullable PitchOrientedContraptionEntity g) {
+		if (!(gunMass > 0.0)) {
+			return;
+		}
+		long now = sl.getGameTime();
+		if (g != null) {
+			gunMissing = -1L;
+		} else if (!sl.areEntitiesLoaded(net.minecraft.world.level.ChunkPos.asLong(BlockPos.containing(TurretFrames.point(level, worldPosition, Vec3.atBottomCenterOf(gunCell()), 1.0F))))) {
+			gunMissing = -1L;   // as the ring: entities not loaded there yet is not "missing"
+		} else if (gunMissing < 0L) {
+			gunMissing = now;
+		}
+		TurretRingBlockEntity ring = TurretFrames.ringAt(level, worldPosition);
+		boolean say = ring != null && TurretBallast.say(g != null, gunMissing < 0L ? 0L : now - gunMissing);
+		if (say && TurretBallastLoad.say(sl, ring.getBlockPos(), worldPosition.asLong(), gunMass, gunRel, 1, 1, ring.yaw())) {
+			gunSaid = true;
+		} else if (gunSaid) {
+			TurretBallastLoad.drop(sl, worldPosition, worldPosition.asLong());
+			gunSaid = false;
+		}
+	}
+
+	/** P5 (tests, logs): {mass kg, rel x, y, z}. */
+	public double[] gunBallast() {
+		return new double[] {gunMass, gunRel[0], gunRel[1], gunRel[2]};
 	}
 
 	// ---- pose -----------------------------------------------------------------------------------------------------------
@@ -523,8 +707,24 @@ public class TurretTrunnionBlockEntity extends SmartBlockEntity implements Contr
 		if (client) {
 			return;
 		}
+		if (level instanceof ServerLevel sl) {
+			gunBallastTick(sl, g);
+		}
 		if (g != null && level instanceof ServerLevel sl && g.getContraption() instanceof AbstractMountedCannonContraption cannon) {
+			// P3T L3: a held trigger whose writer lost the turret (a higher writer took it, it stows) is let go at once
+			if (triggerUntil != Long.MIN_VALUE) {
+				boolean[] st = turretState();
+				if (TurretLeaseRules.triggerLost(lease(), triggerWho, sl.getGameTime(), st[0], st[1])) {
+					triggerUntil = Long.MIN_VALUE;
+					countUntil = Math.min(countUntil, sl.getGameTime() + TurretLeaseRules.COUNT_GRACE);
+				}
+			}
 			trigger(sl, g, cannon);   // H2: the trigger let go when its hold runs out; also after a reload
+			int ammo = autoAmmo(cannon);
+			if (ammo >= 0) {
+				shots += TurretLeaseRules.autoShots(lastAmmo, ammo, sl.getGameTime(), countUntil);
+				lastAmmo = ammo;
+			}
 		}
 		boolean moving = servo.moving();
 		if (moving && ++syncAge >= SYNC_TICKS || !moving && wasMoving) {
@@ -546,6 +746,14 @@ public class TurretTrunnionBlockEntity extends SmartBlockEntity implements Contr
 		compound.putBoolean(NBT_RUNNING, running);
 		if (running && !clientPacket) {
 			compound.putInt(NBT_RATE, builtRateRaw);
+			if (gunMass > 0.0) {
+				compound.putDouble("GunBallastMass", gunMass);
+				net.minecraft.nbt.ListTag rel = new net.minecraft.nbt.ListTag();
+				for (double v : gunRel) {
+					rel.add(net.minecraft.nbt.DoubleTag.valueOf(v));
+				}
+				compound.put("GunBallastRel", rel);
+			}
 		}
 		if (running) {
 			CompoundTag t = new CompoundTag();
@@ -562,6 +770,13 @@ public class TurretTrunnionBlockEntity extends SmartBlockEntity implements Contr
 		super.read(compound, clientPacket);
 		boolean was = running;
 		running = compound.getBoolean(NBT_RUNNING);
+		if (!clientPacket) {
+			net.minecraft.nbt.ListTag rel = compound.getList("GunBallastRel", Tag.TAG_DOUBLE);
+			double m = running ? compound.getDouble("GunBallastMass") : 0.0;
+			boolean ok = m > 0.0 && Double.isFinite(m) && rel.size() == 3 && Double.isFinite(rel.getDouble(0) + rel.getDouble(1) + rel.getDouble(2));
+			gunMass = ok ? m : 0.0;
+			gunRel = ok ? new double[] {rel.getDouble(0), rel.getDouble(1), rel.getDouble(2)} : new double[3];
+		}
 		if (!running) {
 			servo = freshServo(ELEVATE);
 			follow = null;

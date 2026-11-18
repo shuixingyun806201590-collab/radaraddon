@@ -1,0 +1,17 @@
+"""p3sexcerpt.py <latest.log> <out.txt> [title]: CREW-P3S run excerpt - [P3S] driver / client lines, the bench main channel's
+[P3S-MAIN] counts, [CREW] gun / sight / scope lines (and P3's [P3] lines for the regression run); cut at 240."""
+import re, sys
+src, out = sys.argv[1], sys.argv[2]
+title = sys.argv[3] if len(sys.argv) > 3 else "CREW-P3S container run"
+keep = []
+for line in open(src, encoding="utf-8", errors="replace"):
+    m = re.match(r"\[\d+\w+\d+ (\d\d:\d\d:\d\d\.\d+)\] \[[^\]]+\] \[[^\]]*\]: (.*)$", line.rstrip("\n"))
+    if not m:
+        continue
+    ts, msg = m.groups()
+    if ("[P3S]" in msg or "[P3S-MAIN]" in msg or "[P3]" in msg or msg.startswith("[CREW] gun") or "gun sight" in msg
+            or "T0 scope" in msg or "left a crew seat" in msg or "Exception" in msg):
+        s = ts + " " + msg.replace("CREWP1B ", "")
+        keep.append(s if len(s) <= 240 else s[:237] + "...")
+open(out, "w", encoding="utf-8").write("# " + title + ": [P3S] driver / client, [P3S-MAIN] bench main channel, [CREW] gun / sight / scope lines; cut at 240\n" + "\n".join(keep) + "\n")
+print(out, len(keep))

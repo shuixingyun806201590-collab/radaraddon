@@ -27,11 +27,5 @@ public final class GroundCoreRegistry {
 		BLOCKS.register(bus);
 		ITEMS.register(bus);
 		BES.register(bus);
-		bus.addListener(GroundCoreRegistry::tab);
-	}
-
-	/** 放在舰队标签页（同舰船核心：蓝图搭建用，战役外玩家用不上）。 */
-	private static void tab(net.minecraftforge.event.BuildCreativeModeTabContentsEvent e) {
-		if (e.getTabKey().equals(com.yourname.radaraddon.fleet.FleetRegistry.TAB.getKey())) e.accept(CORE_ITEM.get());
 	}
 }

@@ -16,10 +16,26 @@ cp $HERE/RadarAddonMod.java.txt $P/RadarAddonMod.java
 cp $LIMB/RadarAddonContraptionTypes.java.txt $P/bread/cannon/RadarAddonContraptionTypes.java
 for n in CraneBaseBlockEntity CraneRigProbeLog; do cp $LIMB/$n.java.txt $P/crane/rig/$n.java; done
 cp $LIMB/VS2ReflectionHelper.java.txt $P/vs2/VS2ReflectionHelper.java
+# CREW-P3T: the ground port reads the ship's angular velocity through VS2ReflectionHelper (the limb stand-in has no such method)
+python3 - "$P/vs2/VS2ReflectionHelper.java" <<'PY'
+import sys
+p = sys.argv[1]
+s = open(p, encoding="utf-8").read()
+i = s.rindex("}")
+s = s[:i] + """
+	public static net.minecraft.world.phys.Vec3 getShipOmega(Object ship) {
+		if (!(ship instanceof org.valkyrienskies.core.api.ships.Ship s)) return net.minecraft.world.phys.Vec3.ZERO;
+		org.joml.Vector3dc w = s.getOmega();
+		return new net.minecraft.world.phys.Vec3(w.x(), w.y(), w.z());
+	}
+}
+"""
+open(p, "w", encoding="utf-8").write(s)
+PY
 cp $HERE/VsPhysics.java.txt $P/vs2/VsPhysics.java
 mkdir -p $P/destruction && cp $HERE/WeaponDestruction.java.txt $P/destruction/WeaponDestruction.java
 cp $LIMB/CraneRigRenderer.java.txt $P/client/CraneRigRenderer.java
-for n in TurretClientSetup TurretGameTest TestLiveBlock TestLiveBlockEntity TestOwnRound; do cp $HERE/$n.java.txt $P/selftest/$n.java; done
+for n in TurretClientSetup TurretGameTest TurretBallastGameTest TurretBallastScenes TestLiveBlock TestLiveBlockEntity TestOwnRound; do cp $HERE/$n.java.txt $P/selftest/$n.java; done
 # CraneRigSpike: the real Params class and warnOnce, without its command / ticking (as the limb self-test)
 python3 - "$J/crane/rig/CraneRigSpike.java" "$P/crane/rig/CraneRigSpike.java" <<'PY'
 import sys
@@ -52,8 +68,10 @@ REAL="$J/turret/*.java $J/mixin/cbc/MixinAbstractCannonProjectileTurretBlocks.ja
  $J/crane/rig/CranePartEntity.java $J/crane/rig/CranePartOwner.java $J/crane/rig/CranePartContraption.java $J/crane/rig/CraneSearchContraption.java
  $J/crane/rig/CranePartLighter.java $J/crane/rig/CraneRigLightMath.java $J/crane/rig/CraneRigServo.java $J/crane/rig/CraneRigFollow.java
  $J/crane/rig/CraneRigMath.java $J/crane/rig/CraneRigLayout.java $J/crane/CraneHoistMath.java $J/crane/TelescopicBoomMath.java
- $J/client/CranePartRenderer.java $J/client/FlwLightVolumeMove.java $J/destruction/DestructionBreaker.java
- $J/client/TurretTrunnionClient.java $J/client/TurretTrunnionRenderer.java"
+ $J/client/CranePartRenderer.java $J/client/FlwLightVolumeMove.java $J/client/FlwLightVolumeFlat.java $J/destruction/DestructionBreaker.java
+ $J/client/TurretTrunnionClient.java $J/client/TurretTrunnionRenderer.java
+ $J/vs2/VsTurretLoadInducer.java
+ $J/ai/ground/gun/GroundTurretPort.java $J/ai/ground/gun/GroundGunLoader.java $J/ai/ground/gun/GroundGunFrame.java"
 export JAVA_TOOL_OPTIONS= _JAVA_OPTIONS=
 # org.jetbrains.annotations.Nullable (compile only; source retention is enough for javac)
 printf 'package org.jetbrains.annotations;\npublic @interface Nullable {}\n' > $T/annsrc/org/jetbrains/annotations/Nullable.java

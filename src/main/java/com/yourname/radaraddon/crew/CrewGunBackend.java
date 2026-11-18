@@ -1,6 +1,8 @@
 package com.yourname.radaraddon.crew;
 
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
@@ -21,12 +23,48 @@ public interface CrewGunBackend {
      */
     int owner(ServerLevel level, Object ship);
 
-    /** The gun sight (trunnion, a little above) in ship-local coordinates; null if unknown. */
+    /** The gun sight (trunnion, a little above; CREW-P3S: the T0 scope's eyepiece when one hangs on the gun) in ship-local coordinates; null if unknown. */
     @Nullable
     Vec3 sightLocal(ServerLevel level, Object ship);
 
+    /**
+     * CREW-P3S (card 3.1): the T0 gun scope on this gun as the sight shows it ({@link CrewGunOptics#present} false = none; the
+     * mount's pitch range / gun entity may still be filled), null = this back end knows no optics (the P3 sight). Read-only
+     * like {@link #present} (no hold of the gun, never the scope's occupancy: the crew does not occupy it, review B1 (b')).
+     */
+    @Nullable
+    default CrewGunOptics optics(ServerLevel level, Object ship) {
+        return null;
+    }
+
     /** Lay on a world point this tick (rate-limited by the mount's own law; the fire control sets the range). */
     void aim(ServerLevel level, Object ship, Vec3 worldPoint, long tick);
+
+    /**
+     * SCOPE-M1 (card 3.3, CREW 11-18 3.7.1 #2): lay on a world point that moves at {@code velMps} (m/s, world; the target's
+     * velocity for the lead). The default drops the velocity (a back end without a lead: superelevation only, card 6) - with a
+     * zero velocity every back end must behave exactly as {@link #aim(ServerLevel, Object, Vec3, long)}.
+     */
+    default void aim(ServerLevel level, Object ship, Vec3 worldPoint, double[] velMps, long tick) {
+        aim(level, ship, worldPoint, tick);
+    }
+
+    /**
+     * SCOPE-M1 (card 3.7 #8c): the mount the crew lays now (shipyard), for {@link CrewGun#crewHolds}; null = unknown (then
+     * never "held").
+     */
+    @Nullable
+    default net.minecraft.core.BlockPos heldMount(ServerLevel level, Object ship) {
+        return null;
+    }
+
+    /**
+     * SCOPE-M1 (card 3.3, review B1): the gun's flat-ground maximum range (blocks) - the M1 rangefinder sends a range to the fire
+     * control only up to this; ≤ 0 = unknown ({@link CrewLaser#MAX_RANGE_FALLBACK}).
+     */
+    default double maxRange(ServerLevel level, Object ship) {
+        return CrewLaser.MAX_RANGE_FALLBACK;
+    }
 
     /** Fire if laid, loaded and steady; true = a round left the barrel. */
     boolean fire(ServerLevel level, Object ship, long tick);
@@ -93,5 +131,27 @@ public interface CrewGunBackend {
 
         public void release(ServerLevel level, Object ship, long tick, boolean stopMount) {
         }
+
+        public CrewGunOptics optics(ServerLevel level, Object ship) {
+            return CrewGunOptics.NONE;
+        }
     };
+
+    /**
+     * CREW-P3S user 11-18 (card 3.4, Z1): write {@code rangeZero} (already 0..500) as the zero of the T0 scope hung on this
+     * ship's gun, and read the optics afresh on the next {@link #optics} call (the same tick). False = no T0 scope on the mount
+     * (nothing written). Called only for the crew's gunner at the sight ({@link CrewGunRules#zeroGun}).
+     */
+    default boolean zero(ServerLevel level, Object ship, int rangeZero) {
+        return false;
+    }
+
+    /**
+     * CREW-P3S user 11-18 (card 3.4, Z2): write {@code rangeZero} into the T0 scope item the player holds in {@code hand} now
+     * (judged on receipt: a modern scope / anything else = false, nothing written). Not about a gun: a back end that knows the T0
+     * scope item answers (crew/ itself may not name scope classes, layer contract); the first that returns true wins.
+     */
+    default boolean zeroHand(ServerPlayer player, InteractionHand hand, int rangeZero) {
+        return false;
+    }
 }

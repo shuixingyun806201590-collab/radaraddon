@@ -189,7 +189,15 @@ public final class ParaBoarding {
             for (int[] q : stf) m = Math.min(m, Math.abs(l[0] - q[0]) + Math.abs(l[1] - q[1]) + Math.abs(l[2] - q[2]));
             return m;
         }).reversed());
-        troops.sort(Comparator.comparingDouble(e -> e.position().distanceTo(me)));
+        // nearest the entry first (K7 "the trooper nearest the plane"; user 11-18: sorted by the distance to the player, who
+        // stood behind the stick, the first in the queue was the one farthest from the door and walked through the others)
+        List<Vec3> doors = new ArrayList<>();
+        for (int[] s : st) doors.add(world(best, snap, s[0] + 0.5, s[1], s[2] + 0.5));
+        troops.sort(Comparator.comparingDouble(e -> {
+            double m = Double.POSITIVE_INFINITY;
+            for (Vec3 d : doors) if (d != null) m = Math.min(m, Math.hypot(d.x - e.getX(), d.z - e.getZ()));
+            return Double.isFinite(m) ? m : e.position().distanceTo(me);
+        }));
         int n = 0;
         long id = VsPhysics.shipId(best);
         for (int k = 0; k < troops.size() && k < bestSeats.size(); k++) {
@@ -365,19 +373,34 @@ public final class ParaBoarding {
     static void world(ServerLevel level, ParatrooperEntity t, ParaOrder o, Object ship, long now) {
         // queue (K7): ahead of me = orders at the same station still walking / waiting that were sent earlier, or a carrier on its first cells
         int[] st = o.station();
-        int q = 0;
         boolean entryBusy = false;
+        List<Long> before = new ArrayList<>();
+        // single file (user 11-18): stand while any walker ahead of him at this entry (a lower order number) is within
+        // FILE_GAP - the ones ahead never wait for the ones behind, so nobody waits in a circle
+        double nearest = Double.NaN;
+        ParatrooperEntity near = null;
         for (ParaOrder other : ORDERS.values()) {
-            if (other == o || other.shipId != o.shipId || other.route == null) continue;
+            if (other == o || other.shipId != o.shipId || other.route == null || other.phase != ParaOrder.WORLD) continue;
             int[] os = other.station();
             if (os == null || os[0] != st[0] || os[1] != st[1] || os[2] != st[2]) continue;
-            if (other.phase == ParaOrder.WORLD && other.started < o.started) q++;
+            before.add(other.seq);
+            if (other.seq > o.seq || !(level.getEntity(other.trooper) instanceof ParatrooperEntity p) || p.isPassenger()) continue;
+            double d = Math.hypot(p.getX() - t.getX(), p.getZ() - t.getZ());
+            if (Double.isNaN(nearest) || d < nearest) {
+                nearest = d;
+                near = p;
+            }
         }
+        long[] b = new long[before.size()];
+        for (int k = 0; k < b.length; k++) b[k] = before.get(k);
+        int q = ParaRules.queuePlace(b, o.seq);
         o.queue = q;
+        o.ahead = near == null ? null : near.getUUID();
+        o.fileHold = ParaRules.fileHold(nearest);
         // K7: the station itself must be clear of carriers (any order, in or out) by the carrier gap
         if (carrierNear(level, o.snap.yardFeet(st[0], st[1], st[2]))) entryBusy = true;
         boolean moving = VsPhysics.linearVelocity(ship).length() > ParaRules.MAX_BOARD_SPEED;
-        if (!moving) o.stillTicks++;                                         // K9: waiting for the plane does not count
+        if (ParaRules.countsStill(moving, o.fileHold, q)) o.stillTicks++;    // K9 / 8.5 N4: waiting for the plane or in line does not count
         if (ParaRules.worldLegTimedOut(o.stillTicks)) {
             end(level, t, o, ship, null);
             tell(level, o.owner, "para.radaraddon.too_far", t.getDisplayName());
@@ -420,10 +443,23 @@ public final class ParaBoarding {
         log("%s on carrier %s at %s (%s)", t.getStringUUID(), c.getStringUUID(), a, o.exit ? "leaving" : "boarding");
     }
 
+    /** PA-3 (card 3.1, 3.8 M3): a jumper whose carrier stands in the cabin hooks up - once STAND_UP has played out. */
+    static void hookUp(ParatrooperEntity t, long now) {
+        if (ParaRallyRules.mayHookUp(t.jumpAct(), now, t.jumpActSince())) t.setJumpAct(ParaJumpAct.HOOK_UP);
+    }
+
     static void carry(ServerLevel level, ParatrooperEntity t, ParaOrder o, Object ship, long now) {
         if (!(t.getVehicle() instanceof ParaCarrierEntity c) || !c.getUUID().equals(o.carrier)) {
             end(level, t, o, ship, "fell off the carrier");
             return;
+        }
+        // K4 (container k4low 11-18): his last world point every tick he rides, not only while the carrier moves along the
+        // route - a jumper waiting in the door queue stands still in the cabin while the plane flies on (his point was 253
+        // blocks behind when the plane was deleted: set down out of the simulated area, frozen there 43 ticks)
+        Vec3 lw0 = VsPhysics.pointToWorld(ship, c.position(), false);
+        if (lw0 != null && ParaRules.inWorld(lw0.x, lw0.z)) {
+            o.lastWorld = lw0;
+            c.rememberWorld(lw0);
         }
         List<ShipRouteStep> r = o.route;
         // PA-2 B1: a stay order holds him in the cabin until the plane is down, then the usual ending (off at the station)
@@ -435,6 +471,7 @@ public final class ParaBoarding {
         // PA-2: a jumper waits on his carrier inside the door (ParaJumps takes him out)
         if (o.jump && o.i >= r.size() - 1) {
             ParaCarrierTicker.move(c, c.position(), ParaCarrierEntity.ACT_STAND, now);
+            hookUp(t, now);
             return;
         }
         // PA-1 re-review L4 / PA-2 code review 8.3 M1: getting off while the plane flies (moving, or hovering over 3 blocks up)
@@ -494,6 +531,7 @@ public final class ParaBoarding {
                 // a jumper queued for the door waits as long as it takes (the queue only goes one way; PA-2 3.2-2)
                 if (now - o.waitSince < ParaRules.GAP_WAIT_MAX || o.jump) {
                     ParaCarrierTicker.move(c, c.position(), ParaCarrierEntity.ACT_STAND, now);
+                    if (o.jump) hookUp(t, now);
                     return;
                 }
                 log("%s waited %d t for the carrier ahead (gap %.2f): going on (head-on guard)", t.getStringUUID(), now - o.waitSince, gap);

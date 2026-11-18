@@ -27,6 +27,7 @@ public final class ParaEvents {
         if (e.phase != TickEvent.Phase.END) return;
         ParaBoarding.tickEnd(e.getServer());
         ParaJumps.tickEnd(e.getServer());
+        ParaRally.tickEnd(e.getServer());                // PA-3: the gather, after the drop (same END, fixed order)
     }
 
     @SubscribeEvent
@@ -38,18 +39,34 @@ public final class ParaEvents {
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onDeath(LivingDeathEvent e) {
-        if (e.getEntity() instanceof ParatrooperEntity t && t.level() instanceof ServerLevel level) ParaBoarding.forget(level, t.getUUID());
+        if (e.getEntity() instanceof ParatrooperEntity t && t.level() instanceof ServerLevel level) {
+            ParaBoarding.forget(level, t.getUUID());
+            ParaRally.forget(t.getUUID());
+        }
+    }
+
+    /**
+     * PA-3 code review 8.4 L3: a climber discarded / killed / moved to another level keeps no climb entry (unloaded with
+     * his chunk he stays paused: that is the H3 pause).
+     */
+    @SubscribeEvent
+    public static void onLeave(net.minecraftforge.event.entity.EntityLeaveLevelEvent e) {
+        if (!(e.getEntity() instanceof ParatrooperEntity t) || e.getLevel().isClientSide()) return;
+        net.minecraft.world.entity.Entity.RemovalReason r = t.getRemovalReason();
+        if (r != null && (r.shouldDestroy() || r == net.minecraft.world.entity.Entity.RemovalReason.CHANGED_DIMENSION)) ParaClimb.forget(t.getUUID());
     }
 
     @SubscribeEvent
     public static void onLand(ParachuteLandEvent e) {
         ParaJumps.landed(e);
+        ParaRally.landed(e);                             // PA-3: a paratrooper of a stick, or an owner of one
     }
 
     @SubscribeEvent
     public static void onStopped(ServerStoppedEvent e) {
         ParaBoarding.clear();
         ParaJumps.clear();
+        ParaRally.clear();
         ParaZones.clearAll();
     }
 }

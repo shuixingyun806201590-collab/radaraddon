@@ -1,0 +1,144 @@
+package com.yourname.radaraddon.selftest;
+
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
+
+import java.lang.reflect.Method;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * PA-3 bench: the PA-3 production API by reflection, so the same driver also compiles and runs on the PA-3 base
+ * (7fbac5b7d, card L3: the old-code run) where ParaRally / ParaJumpAct / ParaClimb do not exist - there every query answers
+ * "none" (-1 / null / false) and the driver's checks fail as they should. Top-level.
+ */
+public final class P3Api {
+    private P3Api() {}
+
+    static final boolean NEW;
+    private static final Method ACT, PHASE, SLOT, RALLY, BUSY, CLIMBING, DESCRIBE;
+
+    static {
+        Method act = null, phase = null, slot = null, rally = null, busy = null, climbing = null, describe = null;
+        boolean ok;
+        try {
+            Class<?> t = Class.forName("com.yourname.radaraddon.para.ParatrooperEntity");
+            act = t.getMethod("jumpAct");
+            Class<?> r = Class.forName("com.yourname.radaraddon.para.ParaRally");
+            phase = r.getMethod("phaseOf", UUID.class);
+            slot = r.getMethod("slotOf", UUID.class);
+            rally = r.getMethod("rallyOf", UUID.class);
+            busy = r.getMethod("busy", UUID.class);
+            describe = r.getMethod("describe");
+            climbing = Class.forName("com.yourname.radaraddon.para.ParaClimb").getMethod("climbing", UUID.class);
+            ok = true;
+        } catch (ReflectiveOperationException e) {
+            ok = false;
+        }
+        NEW = ok;
+        ACT = act;
+        PHASE = phase;
+        SLOT = slot;
+        RALLY = rally;
+        BUSY = busy;
+        CLIMBING = climbing;
+        DESCRIBE = describe;
+    }
+
+    private static Object call(Method m, Object self, Object... a) {
+        if (m == null) return null;
+        try {
+            return m.invoke(self, a);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("P3Api " + m.getName(), e);
+        }
+    }
+
+    /** The synced JUMP_ACT of a paratrooper (either side), -1 on the old code. */
+    public static int act(Entity e) {
+        Object v = ACT == null ? null : call(ACT, e);
+        return v == null ? -1 : ((Number) v).intValue();
+    }
+
+    public static int phase(UUID u) {
+        Object v = call(PHASE, null, u);
+        return v == null ? -1 : ((Number) v).intValue();
+    }
+
+    public static Vec3 slot(UUID u) {
+        return (Vec3) call(SLOT, null, u);
+    }
+
+    public static Vec3 rally(UUID u) {
+        return (Vec3) call(RALLY, null, u);
+    }
+
+    public static boolean busy(UUID u) {
+        Object v = call(BUSY, null, u);
+        return v != null && (Boolean) v;
+    }
+
+    public static boolean climbing(UUID u) {
+        Object v = call(CLIMBING, null, u);
+        return v != null && (Boolean) v;
+    }
+
+    @SuppressWarnings("unchecked")
+    public static List<String> describe() {
+        Object v = call(DESCRIBE, null);
+        return v == null ? List.of() : (List<String>) v;
+    }
+
+    private static Method POSE;
+    private static boolean poseLooked;
+
+    /** The client pose shown (ParatrooperPoses.pose, the anim session's class), -2 when that class is absent. */
+    public static int pose(Entity e) {
+        if (!poseLooked) {
+            poseLooked = true;
+            try {
+                POSE = Class.forName("com.yourname.radaraddon.para.client.ParatrooperPoses")
+                        .getMethod("pose", Class.forName("com.yourname.radaraddon.para.ParatrooperEntity"));
+            } catch (ReflectiveOperationException ex) {
+                POSE = null;
+            }
+        }
+        Object v = POSE == null ? null : call(POSE, null, e);
+        return v == null ? -2 : ((Number) v).intValue();
+    }
+
+    /** ParatrooperShipDraw.extraDraws() (user 11-18 flicker fix), "absent" on code without it. */
+    public static String shipDrawExtra() {
+        try {
+            return String.valueOf(Class.forName("com.yourname.radaraddon.para.client.ParatrooperShipDraw").getMethod("extraDraws").invoke(null));
+        } catch (ReflectiveOperationException ex) {
+            return "absent";
+        }
+    }
+
+    /** ParachuteSkippedDraw.extraDraws() (the parachute session's canopy redraw, fix/chute-skip-draw), "absent" on code without it. */
+    public static String chuteDrawExtra() {
+        try {
+            return String.valueOf(Class.forName("com.yourname.radaraddon.client.ParachuteSkippedDraw").getMethod("extraDraws").invoke(null));
+        } catch (ReflectiveOperationException ex) {
+            return "absent";
+        }
+    }
+
+    /** A public static int of a production class (ParaJumpPoses / ParaRallyRules), else the given value (old code). */
+    public static int intConst(String cls, String field, int dflt) {
+        try {
+            return Class.forName("com.yourname.radaraddon.para." + cls).getField(field).getInt(null);
+        } catch (ReflectiveOperationException e) {
+            return dflt;
+        }
+    }
+
+    public static double doubleConst(String cls, String field, double dflt) {
+        try {
+            return Class.forName("com.yourname.radaraddon.para." + cls).getField(field).getDouble(null);
+        } catch (ReflectiveOperationException e) {
+            return dflt;
+        }
+    }
+}

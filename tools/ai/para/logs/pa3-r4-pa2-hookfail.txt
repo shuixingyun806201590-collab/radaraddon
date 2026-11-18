@@ -1,0 +1,112 @@
+# PA-2 hookfail rerun (card 8.5 N3) on 87631d17 + anim f3bf453b + reel (pa3-new.jar): [PA2] driver and [jump] lines
+11:41:18.841 [PA2] mode hookfail speed 20: built the transport at 12, -1, 1 (ground feet -60), ship 3
+11:41:18.846 [PA2] CAP 1795002078842 PA-2：玻璃运输机（VS 船）离地 60 格悬停；尾门、机舱顶一段静力绳钢索、墙上跳伞灯；6 个运兵座
+11:41:19.456 [PA2] shipyard corner -28669956, -1, 12290049, snapshot origin -28669956, -1, 12290049, inducer holds y 1.6871726813966825
+11:41:19.995 [PA2] zone set at (-419.0, 4.5) r 48 -> 1; distance from the plane 440
+11:41:20.079 [PA2] spawn 6 -> 6
+11:41:20.213 [PA2] 0a15 T-5 true seated in -28669951, 0, 12290050: true
+11:41:20.214 [PA2] c533 T-5 true seated in -28669950, 0, 12290050: true
+11:41:20.214 [PA2] ed38 T-5 true seated in -28669949, 0, 12290050: true
+11:41:20.215 [PA2] 2ce0 T-5 true seated in -28669948, 0, 12290050: true
+11:41:20.218 [PA2] bb6d T-5 true seated in -28669947, 0, 12290050: true
+11:41:20.218 [PA2] ccd3 T-5 true seated in -28669946, 0, 12290050: true
+11:41:20.218 [PA2] CAP 1795002080218 6 名伞兵（背 T-5 伞包）坐好；空投区 /radar_para zone set 48 设在航线前方 440 格
+11:41:21.430 [PA2] flying: target 20.0 m/s along -x
+11:41:21.430 [PA2] CAP 1795002081430 起飞：平飞 20 m/s（视角在机头过道，朝机尾看）
+11:41:22.463 [PARA] [jump] ship 3 plan: door entry(17,1,3 out 1,0) cable -28669940, 3, 12290052 (2.7) stick 6 (unreachable 0) last walk 4.7 s, zone (-419, 4) r 48 eta 27.8 s aft 1,0
+11:41:22.466 [PA2] plan state IDLE at t=101
+11:41:27.486 [PA2] plan state none at t=201
+11:41:27.942 [PARA] [jump] ship 3 plan: door entry(17,1,3 out 1,0) cable -28669940, 3, 12290052 (2.7) stick 6 (unreachable 0) last walk 4.7 s, zone (-419, 4) r 48 eta 14.2 s aft 1,0
+11:41:27.942 [PA2] plan state IDLE at t=211
+11:41:30.607 [PARA] [jump] ship 3 tells para.radaraddon.jump.red [6, 12]
+11:41:30.607 [PARA] [jump] ship 3 tells para.radaraddon.jump.only_k [5, 6]
+11:41:30.607 [PARA] [jump] ship 3 RED: eta 11.6 s lead 11.7 s sill 59.0 over ground, 5 of 6 inside the zone, speed 20.0 m/s
+11:41:30.607 [PA2] plan state RED at t=264
+11:41:30.607 [PA2] CAP 1795002090607 红灯：离空投区约 12 秒，伞兵依次起身，载体带到尾门排队
+11:41:30.664 [PARA] [jump] ccd38b3c-0bc6-4bc5-9a52-98052f0fb6fc up for the door (1/6): out phase 2 step 0/9 -> (10,1,2) along 0.00 q0
+11:41:30.944 [PARA] [jump] ship 3 conserve RED: dead 0 (of them not loaded 0) + carrier 1 + seated 5 + gathering 0 + jumped 0 + air 0 + ground 0 = 6 of 6
+11:41:31.130 [PARA] [jump] bb6d6279-ee88-492a-80bd-d9939aaed5fc up for the door (2/6): out phase 2 step 0/10 -> (9,1,2) along 0.00 q0
+11:41:31.449 [PARA] [jump] ship 3 conserve RED: dead 0 (of them not loaded 0) + carrier 2 + seated 4 + gathering 0 + jumped 0 + air 0 + ground 0 = 6 of 6
+11:41:31.645 [PARA] [jump] 2ce0c5c8-3f2e-43e5-a52b-d4953a84c133 up for the door (3/6): out phase 2 step 0/11 -> (8,1,2) along 0.00 q0
+11:41:31.927 [PARA] [jump] ship 3 conserve RED: dead 0 (of them not loaded 0) + carrier 3 + seated 3 + gathering 0 + jumped 0 + air 0 + ground 0 = 6 of 6
+11:41:32.133 [PARA] [jump] ed385157-0847-4fab-9ec6-c2b9ffe786a9 up for the door (4/6): out phase 2 step 0/12 -> (7,1,2) along 0.00 q0
+11:41:32.432 [PARA] [jump] ship 3 conserve RED: dead 0 (of them not loaded 0) + carrier 4 + seated 2 + gathering 0 + jumped 0 + air 0 + ground 0 = 6 of 6
+11:41:32.634 [PARA] [jump] c53320ec-396e-40cf-ad90-7e41e83189f1 up for the door (5/6): out phase 2 step 0/13 -> (6,1,2) along 0.00 q0
+11:41:32.931 [PARA] [jump] ship 3 conserve RED: dead 0 (of them not loaded 0) + carrier 5 + seated 1 + gathering 0 + jumped 0 + air 0 + ground 0 = 6 of 6
+11:41:33.189 [PARA] [jump] 0a15a645-1d44-4569-926e-1c4b10c5063a up for the door (6/6): out phase 2 step 0/14 -> (5,1,2) along 0.00 q0
+11:41:33.445 [PARA] [jump] ship 3 conserve RED: dead 0 (of them not loaded 0) + carrier 6 + seated 0 + gathering 0 + jumped 0 + air 0 + ground 0 = 6 of 6
+11:41:33.690 [PA2] hook-up will be refused for ccd3 (T-5 worn true) standing in the door at t=326
+11:41:42.631 [PARA] [jump] ship 3 tells para.radaraddon.jump.green []
+11:41:42.639 [PARA] [jump] ship 3 GREEN: GREEN ship 3 stick 6 up 6 jumped 0 back 0 lost 0 wait 0
+11:41:42.640 [PA2] plan state GREEN at t=505
+11:41:42.640 [PA2] CAP 1795002102640 进区、离地 ≥ 40 格 → 绿灯：门口那人挂钩（门槛记为甲板）出门，每秒一人，静力绳拉开伞
+11:41:42.640 [PA2] 0a15 in place at t=355 (4.6 s after red), 7.3 s before the zone
+11:41:42.640 [PA2] c533 in place at t=348 (4.2 s after red), 7.6 s before the zone
+11:41:42.640 [PA2] ed38 in place at t=341 (3.9 s after red), 7.9 s before the zone
+11:41:42.640 [PA2] 2ce0 in place at t=338 (3.7 s after red), 8.1 s before the zone
+11:41:42.640 [PA2] bb6d in place at t=335 (3.6 s after red), 8.2 s before the zone
+11:41:42.640 [PA2] ccd3 in place at t=328 (3.2 s after red), 8.6 s before the zone
+11:41:42.640 [PA2] CHECK PASS acc3 in place before the zone (6 of 6 queued at green)
+11:41:42.979 [PARA] [jump] ccd38b3c-0bc6-4bc5-9a52-98052f0fb6fc refused at the door (para.radaraddon.jump.hook_failed) 1/3, riding his carrier
+11:41:43.989 [PARA] [jump] ccd38b3c-0bc6-4bc5-9a52-98052f0fb6fc refused at the door (para.radaraddon.jump.hook_failed) 2/3, riding his carrier
+11:41:44.976 [PARA] [jump] ccd38b3c-0bc6-4bc5-9a52-98052f0fb6fc refused at the door (para.radaraddon.jump.hook_failed) 3/3, riding his carrier
+11:41:44.976 [PARA] [jump] ccd38b3c-0bc6-4bc5-9a52-98052f0fb6fc back in a seat from the door
+11:41:45.439 [PARA] [jump] ship 3 conserve GREEN: dead 0 (of them not loaded 0) + carrier 5 + seated 1 + gathering 0 + jumped 0 + air 0 + ground 0 = 6 of 6
+11:41:45.987 [PARA] [jump] bb6d6279-ee88-492a-80bd-d9939aaed5fc out of the door (1/6): hooked at sill (-28669938.50, 0.00, 12290052.50), put at (-424.70, -1.01, 4.50), sill 59.0 over ground, plane 20.0 m/s
+11:41:45.987 [PA2] bb6d out at t=572 (1/6), eta 0.0, world (-424.7, -1.0, 4.5)
+11:41:46.430 [PARA] [jump] ship 3 conserve GREEN: dead 0 (of them not loaded 0) + carrier 4 + seated 1 + gathering 1 + jumped 0 + air 0 + ground 0 = 6 of 6
+11:41:46.986 [PARA] [jump] 2ce0c5c8-3f2e-43e5-a52b-d4953a84c133 out of the door (2/6): hooked at sill (-28669938.50, 0.00, 12290052.50), put at (-444.36, -1.01, 4.50), sill 59.0 over ground, plane 20.0 m/s
+11:41:46.987 [PA2] 2ce0 out at t=592 (2/6), eta 0.0, world (-444.4, -1.0, 4.5)
+11:41:47.429 [PARA] [jump] ship 3 conserve GREEN: dead 0 (of them not loaded 0) + carrier 3 + seated 1 + gathering 2 + jumped 0 + air 0 + ground 0 = 6 of 6
+11:41:47.531 [PA2] bb6d canopy open at t=603 (1.55 s out), 28.7 over the ground
+11:41:47.986 [PARA] [jump] ed385157-0847-4fab-9ec6-c2b9ffe786a9 out of the door (3/6): hooked at sill (-28669938.50, 0.00, 12290052.50), put at (-464.03, -1.01, 4.50), sill 59.0 over ground, plane 20.0 m/s
+11:41:47.986 [PA2] ed38 out at t=612 (3/6), eta Infinity, world (-464.0, -1.0, 4.5)
+11:41:48.428 [PARA] [jump] ship 3 conserve GREEN: dead 0 (of them not loaded 0) + carrier 2 + seated 1 + gathering 3 + jumped 0 + air 0 + ground 0 = 6 of 6
+11:41:48.536 [PA2] 2ce0 canopy open at t=623 (1.55 s out), 28.7 over the ground
+11:41:48.995 [PARA] [jump] c53320ec-396e-40cf-ad90-7e41e83189f1 out of the door (4/6): hooked at sill (-28669938.50, 0.00, 12290052.50), put at (-483.36, -1.01, 4.50), sill 59.0 over ground, plane 20.0 m/s
+11:41:48.995 [PA2] c533 out at t=632 (4/6), eta Infinity, world (-483.4, -1.0, 4.5)
+11:41:49.431 [PARA] [jump] ship 3 conserve GREEN: dead 0 (of them not loaded 0) + carrier 1 + seated 1 + gathering 4 + jumped 0 + air 0 + ground 0 = 6 of 6
+11:41:49.527 [PA2] ed38 canopy open at t=643 (1.55 s out), 28.7 over the ground
+11:41:49.980 [PARA] [jump] 0a15a645-1d44-4569-926e-1c4b10c5063a out of the door (5/6): hooked at sill (-28669938.50, 0.00, 12290052.50), put at (-503.03, -1.01, 4.50), sill 59.0 over ground, plane 20.0 m/s
+11:41:49.980 [PA2] 0a15 out at t=652 (5/6), eta Infinity, world (-503.0, -1.0, 4.5)
+11:41:49.982 [PA2] all 5 out at t=652: the plane slows down; watching the canopies
+11:41:49.982 [PA2] CAP 1795002109982 全部跳出：飞机减速；视角移到伞兵上空看开伞、落地
+11:41:50.031 [PARA] [jump] ship 3 tells para.radaraddon.jump.done [5, 6]
+11:41:50.032 [PARA] [jump] ship 3 conserve GREEN: dead 0 (of them not loaded 0) + carrier 0 + seated 1 + gathering 5 + jumped 0 + air 0 + ground 0 = 6 of 6
+11:41:50.032 [PARA] [jump] ship 3 DONE (all out): GREEN ship 3 stick 6 up 6 jumped 5 back 1 lost 0 wait 0
+11:41:50.032 [PA2] plan state none at t=653
+11:41:50.547 [PA2] c533 canopy open at t=663 (1.55 s out), 28.7 over the ground
+11:41:50.579 [PA2] bb6d LANDED event t=664 outcome 1 hurt 0.0 at (-432.3, -59.8, 4.5) alive true
+11:41:50.579 [PARA] [jump] bb6d6279-ee88-492a-80bd-d9939aaed5fc landed at (-432.3, -59.8, 4.5), hurt 0.0, 20 hp
+11:41:50.579 [PARA] [jump] bb6d6279-ee88-492a-80bd-d9939aaed5fc down at (-432.3, -59.8, 4.5) - flat ground (gather 1)
+11:41:50.579 [PARA] [jump] gather 1: rally point (-432.3, -59.8, 4.5) where bb6d6279-ee88-492a-80bd-d9939aaed5fc came down; 6 slots for 5 members so far
+11:41:51.537 [PA2] 0a15 canopy open at t=683 (1.55 s out), 28.7 over the ground
+11:41:51.621 [PA2] 2ce0 LANDED event t=684 outcome 1 hurt 0.0 at (-452.0, -59.8, 4.5) alive true
+11:41:51.621 [PARA] [jump] 2ce0c5c8-3f2e-43e5-a52b-d4953a84c133 landed at (-452.0, -59.8, 4.5), hurt 0.0, 20 hp
+11:41:51.621 [PARA] [jump] 2ce0c5c8-3f2e-43e5-a52b-d4953a84c133 down at (-452.0, -59.8, 4.5) - flat ground (gather 1)
+11:41:52.578 [PA2] ed38 LANDED event t=704 outcome 1 hurt 0.0 at (-471.6, -59.8, 4.5) alive true
+11:41:52.578 [PARA] [jump] ed385157-0847-4fab-9ec6-c2b9ffe786a9 landed at (-471.6, -59.8, 4.5), hurt 0.0, 20 hp
+11:41:52.578 [PARA] [jump] ed385157-0847-4fab-9ec6-c2b9ffe786a9 down at (-471.6, -59.8, 4.5) - flat ground (gather 1)
+11:41:53.590 [PA2] c533 LANDED event t=724 outcome 1 hurt 0.0 at (-491.0, -59.8, 4.5) alive true
+11:41:53.590 [PARA] [jump] c53320ec-396e-40cf-ad90-7e41e83189f1 landed at (-491.0, -59.8, 4.5), hurt 0.0, 20 hp
+11:41:53.590 [PARA] [jump] c53320ec-396e-40cf-ad90-7e41e83189f1 down at (-491.0, -59.8, 4.5) - flat ground (gather 1)
+11:41:54.574 [PA2] 0a15 LANDED event t=744 outcome 1 hurt 0.0 at (-510.6, -59.8, 4.5) alive true
+11:41:54.574 [PARA] [jump] 0a15a645-1d44-4569-926e-1c4b10c5063a landed at (-510.6, -59.8, 4.5), hurt 0.0, 20 hp
+11:41:54.574 [PARA] [jump] 0a15a645-1d44-4569-926e-1c4b10c5063a down at (-510.6, -59.8, 4.5) - flat ground (gather 1)
+11:41:54.576 [PA2] CAP 1795002114576 落地 5 / 5（LANDED 事件），全活
+11:41:57.529 [PA2] CHECK PASS acc7 the one without a pack: every tick on his carrier (or seated), never on foot
+11:41:57.529 [PA2] CHECK PASS acc7 back in his own seat after the refusals
+11:41:57.529 [PA2] CHECK PASS acc7 the other 5 jumped (5)
+11:41:57.577 [PA2] CHECK PASS never on foot in shipyard coordinates / past the border
+11:41:57.577 [PA2] CHECK PASS head count every 10 t: out + seated + carrier + dead = n, nobody else (0 bad)
+11:41:57.577 [PA2] CHECK PASS no hurt aboard ({})
+11:41:57.577 [PA2] CHECK PASS every jumper that landed is alive (0 dead; landing hurt {})
+11:41:57.578 [PA2] CHECK PASS acc3 out of the door 5/5
+11:41:57.578 [PA2] CHECK PASS acc3 canopies open 5/5
+11:41:57.578 [PA2] CHECK PASS acc3 LANDED events 5/5
+11:41:57.578 [PA2] CHECK PASS acc3 alive after landing 5/5
+11:41:57.578 [PA2] CHECK PASS acc8 hull contacts from the door to the canopy: 0 ticks
+11:41:57.578 [PA2] CHECK PASS acc8 no hurt out of the door before the canopy ({})
+11:41:57.578 [PA2] CHECK PASS acc3 jump light green while jumping (light 2)
+11:41:57.578 [PA2] RESULT mode hookfail: PASS [PASS acc3 in place before the zone (6 of 6 queued at green), PASS acc7 the one without a pack: every tick on his carrier (or seated), never on foot, PASS acc7 back in his own seat after the refusals, PASS acc7 the
+11:41:57.578 [PA2] END

@@ -1,0 +1,225 @@
+# PA-3 revision 3 final recording (film, -Dpara.probe=ticks): per-tick server P3-TICK / client P3-CTICK lines, kept where a trooper's act / vehicle / onGround (server) or act / pose / vehicle (client) changes; gt = game time (client and server share it)
+[PA3] P3-TICK gt=80 t=60 365a act=NONE veh=- og=1 vy=-0.078 cabin=(31.00,-0.00,3.50) world=(41.00,-60.00,7.50)
+[PA3] P3-TICK gt=80 t=60 3a0a act=NONE veh=- og=1 vy=-0.078 cabin=(30.40,-0.00,5.06) world=(40.40,-60.00,9.06)
+[PA3] P3-TICK gt=80 t=60 98ea act=NONE veh=- og=1 vy=-0.078 cabin=(28.45,-0.00,5.32) world=(38.45,-60.00,9.32)
+[PA3] P3-TICK gt=80 t=60 536c act=NONE veh=- og=1 vy=-0.078 cabin=(28.00,-0.00,3.50) world=(38.00,-60.00,7.50)
+[PA3] P3-TICK gt=80 t=60 4a64 act=NONE veh=- og=1 vy=-0.078 cabin=(28.60,-0.00,1.94) world=(38.60,-60.00,5.94)
+[PA3] P3-TICK gt=80 t=60 393e act=NONE veh=- og=1 vy=-0.078 cabin=(30.55,-0.00,1.68) world=(40.55,-60.00,5.68)
+P3-CTICK gt=71 365a act=NONE pose=-1 veh=- og=1
+P3-CTICK gt=71 3a0a act=NONE pose=-1 veh=- og=1
+P3-CTICK gt=71 98ea act=NONE pose=NONE veh=- og=1
+P3-CTICK gt=71 536c act=NONE pose=NONE veh=- og=1
+P3-CTICK gt=71 4a64 act=NONE pose=NONE veh=- og=1
+P3-CTICK gt=71 393e act=NONE pose=-1 veh=- og=1
+P3-CTICK gt=88 3a0a act=NONE pose=NONE veh=- og=1
+P3-CTICK gt=92 393e act=NONE pose=NONE veh=- og=1
+P3-CTICK gt=102 365a act=NONE pose=NONE veh=- og=1
+[PA3] P3-TICK gt=116 t=96 536c act=NONE veh=car0 og=1 vy=-0.078 cabin=(18.50,1.00,3.50) world=(29.42,-60.00,7.46)
+[PA3] P3-TICK gt=117 t=97 536c act=NONE veh=car1 og=0 vy=-0.078 cabin=(18.35,1.00,3.50) world=(28.50,-59.00,7.50)
+P3-CTICK gt=115 536c act=NONE pose=NONE veh=car1 og=1
+P3-CTICK gt=119 536c act=NONE pose=NONE veh=car5 og=0
+[PA3] P3-TICK gt=127 t=107 98ea act=NONE veh=car0 og=1 vy=-0.078 cabin=(18.50,1.00,3.50) world=(29.44,-60.00,7.56)
+[PA3] P3-TICK gt=128 t=108 98ea act=NONE veh=car1 og=0 vy=-0.078 cabin=(18.50,1.00,3.50) world=(28.50,-59.00,7.50)
+P3-CTICK gt=127 98ea act=NONE pose=NONE veh=car1 og=1
+P3-CTICK gt=129 98ea act=NONE pose=NONE veh=car3 og=0
+[PA3] P3-TICK gt=144 t=124 4a64 act=NONE veh=car0 og=1 vy=-0.078 cabin=(18.50,1.00,3.50) world=(28.53,-60.00,7.48)
+[PA3] P3-TICK gt=145 t=125 4a64 act=NONE veh=car1 og=0 vy=-0.078 cabin=(18.50,1.00,3.50) world=(28.50,-59.00,7.50)
+P3-CTICK gt=144 4a64 act=NONE pose=NONE veh=car1 og=1
+P3-CTICK gt=147 4a64 act=NONE pose=NONE veh=car4 og=0
+[PA3] P3-TICK gt=161 t=141 3a0a act=NONE veh=car0 og=1 vy=-0.078 cabin=(18.50,1.00,3.50) world=(28.48,-60.00,7.51)
+[PA3] P3-TICK gt=162 t=142 3a0a act=NONE veh=car1 og=0 vy=-0.078 cabin=(18.50,1.00,3.50) world=(28.50,-59.00,7.50)
+P3-CTICK gt=163 3a0a act=NONE pose=NONE veh=car4 og=1
+P3-CTICK gt=165 3a0a act=NONE pose=NONE veh=car6 og=0
+[PA3] P3-TICK gt=178 t=158 393e act=NONE veh=car0 og=1 vy=-0.078 cabin=(18.50,1.00,3.50) world=(28.44,-60.00,7.50)
+[PA3] P3-TICK gt=179 t=159 393e act=NONE veh=car1 og=0 vy=-0.078 cabin=(18.50,1.00,3.50) world=(28.50,-59.00,7.50)
+P3-CTICK gt=178 393e act=NONE pose=NONE veh=car1 og=1
+P3-CTICK gt=180 393e act=NONE pose=NONE veh=car3 og=0
+[PA3] P3-TICK gt=195 t=175 365a act=NONE veh=car0 og=1 vy=-0.078 cabin=(18.50,1.00,3.50) world=(28.63,-60.00,7.50)
+[PA3] P3-TICK gt=196 t=176 365a act=NONE veh=car1 og=0 vy=-0.078 cabin=(18.50,1.00,3.50) world=(28.50,-59.00,7.50)
+P3-CTICK gt=197 365a act=NONE pose=NONE veh=car1 og=1
+P3-CTICK gt=198 365a act=NONE pose=NONE veh=car2 og=0
+[PA3] P3-TICK gt=215 t=195 536c act=NONE veh=seat og=0 vy=-0.078 cabin=(5.50,1.00,2.50) world=(15.50,-59.00,6.50)
+P3-CTICK gt=216 536c act=NONE pose=NONE veh=seat og=0
+P3-CTICK gt=217 536c act=NONE pose=EXIT veh=seat og=0
+P3-CTICK gt=224 536c act=NONE pose=NONE veh=seat og=0
+[PA3] P3-TICK gt=229 t=209 98ea act=NONE veh=seat og=0 vy=-0.078 cabin=(6.50,1.00,2.50) world=(16.50,-59.00,6.50)
+P3-CTICK gt=229 98ea act=NONE pose=NONE veh=- og=0
+P3-CTICK gt=230 98ea act=NONE pose=EXIT veh=seat og=0
+P3-CTICK gt=237 98ea act=NONE pose=NONE veh=seat og=0
+[PA3] P3-TICK gt=243 t=223 4a64 act=NONE veh=seat og=0 vy=-0.078 cabin=(7.50,1.00,2.50) world=(17.50,-59.00,6.50)
+P3-CTICK gt=243 4a64 act=NONE pose=NONE veh=- og=0
+P3-CTICK gt=244 4a64 act=NONE pose=EXIT veh=seat og=0
+P3-CTICK gt=250 4a64 act=NONE pose=NONE veh=seat og=0
+[PA3] P3-TICK gt=257 t=237 3a0a act=NONE veh=seat og=0 vy=-0.078 cabin=(8.50,1.00,2.50) world=(18.50,-59.00,6.50)
+P3-CTICK gt=257 3a0a act=NONE pose=NONE veh=seat og=0
+P3-CTICK gt=258 3a0a act=NONE pose=EXIT veh=seat og=0
+[PA3] P3-TICK gt=264 t=244 393e act=NONE veh=seat og=0 vy=-0.078 cabin=(9.50,1.00,2.50) world=(19.50,-59.00,6.50)
+P3-CTICK gt=263 393e act=NONE pose=NONE veh=- og=0
+P3-CTICK gt=265 3a0a act=NONE pose=NONE veh=seat og=0
+P3-CTICK gt=265 393e act=NONE pose=EXIT veh=seat og=0
+P3-CTICK gt=270 393e act=NONE pose=NONE veh=seat og=0
+[PA3] P3-TICK gt=274 t=254 365a act=NONE veh=seat og=0 vy=-0.078 cabin=(10.50,1.00,2.50) world=(20.50,-59.00,6.50)
+P3-CTICK gt=274 365a act=NONE pose=NONE veh=- og=0
+P3-CTICK gt=275 365a act=NONE pose=EXIT veh=seat og=0
+P3-CTICK gt=281 365a act=NONE pose=NONE veh=seat og=0
+[PA3] P3-TICK gt=681 t=661 365a act=STAND_UP veh=car0 og=0 vy=-0.078 cabin=(10.50,1.00,1.50) world=(-383.95,-15.18,5.50)
+P3-CTICK gt=682 365a act=STAND_UP pose=NONE veh=car1 og=0
+[PA3] P3-TICK gt=691 t=671 393e act=STAND_UP veh=car0 og=0 vy=-0.078 cabin=(9.50,1.00,1.50) world=(-399.45,-13.67,5.50)
+P3-CTICK gt=691 393e act=STAND_UP pose=NONE veh=seat og=0
+P3-CTICK gt=692 393e act=STAND_UP pose=NONE veh=car2 og=0
+[PA3] P3-TICK gt=701 t=681 3a0a act=STAND_UP veh=car0 og=0 vy=-0.078 cabin=(8.50,1.00,1.50) world=(-414.45,-12.21,5.50)
+P3-CTICK gt=702 3a0a act=STAND_UP pose=NONE veh=car1 og=0
+[PA3] P3-TICK gt=706 t=686 393e act=HOOK_UP veh=car15 og=0 vy=-0.078 cabin=(10.50,1.00,2.50) world=(-419.45,-12.58,6.50)
+P3-CTICK gt=707 393e act=HOOK_UP pose=NONE veh=car17 og=0
+[PA3] P3-TICK gt=711 t=691 4a64 act=STAND_UP veh=car0 og=0 vy=-0.078 cabin=(7.50,1.00,1.50) world=(-429.45,-10.74,5.50)
+P3-CTICK gt=712 4a64 act=STAND_UP pose=NONE veh=car1 og=0
+P3-CTICK gt=717 365a act=STAND_UP pose=STAND_UP veh=car36 og=0
+[PA3] P3-TICK gt=721 t=701 98ea act=STAND_UP veh=car0 og=0 vy=-0.078 cabin=(6.50,1.00,1.50) world=(-445.45,-9.14,5.50)
+P3-CTICK gt=722 98ea act=STAND_UP pose=NONE veh=seat og=0
+P3-CTICK gt=723 98ea act=STAND_UP pose=NONE veh=car2 og=0
+[PA3] P3-TICK gt=730 t=710 3a0a act=HOOK_UP veh=car29 og=0 vy=-0.078 cabin=(10.50,1.00,3.50) world=(-453.95,-8.92,7.50)
+P3-CTICK gt=730 3a0a act=HOOK_UP pose=NONE veh=car30 og=0
+[PA3] P3-TICK gt=731 t=711 536c act=STAND_UP veh=car0 og=0 vy=-0.078 cabin=(5.50,1.00,1.50) world=(-460.95,-7.61,5.50)
+P3-CTICK gt=731 536c act=STAND_UP pose=NONE veh=seat og=0
+P3-CTICK gt=732 536c act=STAND_UP pose=NONE veh=car2 og=0
+P3-CTICK gt=737 393e act=HOOK_UP pose=HOOK_UP veh=car48 og=0
+[PA3] P3-TICK gt=741 t=721 536c act=HOOK_UP veh=car10 og=0 vy=0.074 cabin=(5.50,1.00,1.50) world=(-475.45,-7.21,5.50)
+P3-CTICK gt=740 536c act=HOOK_UP pose=NONE veh=car10 og=0
+[PA3] P3-TICK gt=745 t=725 365a act=HOOK_UP veh=car64 og=0 vy=-0.078 cabin=(17.50,1.00,3.50) world=(-468.95,-6.64,7.50)
+P3-CTICK gt=745 365a act=HOOK_UP pose=STAND_UP veh=car65 og=0
+P3-CTICK gt=747 365a act=HOOK_UP pose=HOOK_UP veh=car66 og=0
+P3-CTICK gt=756 3a0a act=HOOK_UP pose=HOOK_UP veh=car55 og=0
+[PA3] P3-TICK gt=758 t=738 4a64 act=HOOK_UP veh=car47 og=0 vy=-0.078 cabin=(11.50,1.00,3.50) world=(-493.95,-4.69,7.50)
+P3-CTICK gt=758 4a64 act=HOOK_UP pose=NONE veh=car47 og=0
+[PA3] P3-TICK gt=765 t=745 98ea act=HOOK_UP veh=car44 og=0 vy=-0.078 cabin=(9.50,1.00,3.50) world=(-505.45,-3.71,7.50)
+P3-CTICK gt=766 98ea act=HOOK_UP pose=NONE veh=car45 og=0
+[PA3] P3-TICK gt=925 t=905 365a act=IN_DOOR veh=car244 og=0 vy=-0.078 cabin=(17.50,1.00,3.50) world=(-727.95,13.14,7.50)
+P3-CTICK gt=924 365a act=IN_DOOR pose=HOOK_UP veh=car244 og=0
+P3-CTICK gt=925 365a act=IN_DOOR pose=IN_DOOR veh=car245 og=0
+[PA3] P3-TICK gt=931 t=911 365a act=NONE veh=- og=0 vy=0.000 cabin=(21.50,1.00,3.50) world=(-732.95,12.98,7.50)
+P3-CTICK gt=932 365a#1 act=NONE pose=IN_DOOR veh=- og=0
+[PA3] P3-TICK gt=932 t=912 365a#1 act=NONE veh=- og=0 vy=-0.105 cabin=(22.50,1.02,3.50) world=(-732.95,12.98,7.50)
+P3-CTICK gt=933 365a#1 act=NONE pose=EXIT veh=- og=0
+P3-CTICK gt=939 365a#1 act=NONE pose=FREEFALL veh=- og=0
+[PA3] P3-TICK gt=945 t=925 393e act=IN_DOOR veh=car254 og=0 vy=-0.078 cabin=(17.50,1.00,3.50) world=(-757.05,12.63,7.50)
+P3-CTICK gt=946 393e act=IN_DOOR pose=HOOK_UP veh=car256 og=0
+P3-CTICK gt=947 393e act=IN_DOOR pose=IN_DOOR veh=car257 og=0
+[PA3] P3-TICK gt=951 t=931 393e act=NONE veh=- og=0 vy=0.000 cabin=(21.50,1.00,3.50) world=(-761.45,12.49,7.50)
+[PA3] P3-TICK gt=952 t=932 393e#2 act=NONE veh=- og=0 vy=-0.102 cabin=(23.50,1.03,3.50) world=(-761.45,12.49,7.50)
+P3-CTICK gt=951 393e#2 act=NONE pose=IN_DOOR veh=- og=0
+P3-CTICK gt=952 4a64 act=HOOK_UP pose=HOOK_UP veh=car242 og=0
+P3-CTICK gt=952 393e#2 act=NONE pose=EXIT veh=- og=0
+P3-CTICK gt=958 393e#2 act=NONE pose=FREEFALL veh=- og=0
+[PA3] P3-TICK gt=965 t=945 3a0a act=IN_DOOR veh=car264 og=0 vy=-0.078 cabin=(17.50,1.00,3.50) world=(-786.05,12.19,7.50)
+P3-CTICK gt=965 3a0a act=IN_DOOR pose=HOOK_UP veh=car265 og=0
+P3-CTICK gt=967 3a0a act=IN_DOOR pose=IN_DOOR veh=car266 og=0
+[PA3] P3-TICK gt=968 t=948 365a#1 act=NONE veh=Parachute og=0 vy=-2.077 cabin=(58.39,-40.70,3.50) world=(-749.06,-29.57,7.50)
+P3-CTICK gt=970 365a#1 act=NONE pose=FREEFALL veh=Parachute og=0
+P3-CTICK gt=971 365a#1 act=NONE pose=CANOPY veh=Parachute og=0
+[PA3] P3-TICK gt=971 t=951 3a0a act=NONE veh=- og=0 vy=0.000 cabin=(21.50,1.00,3.50) world=(-790.45,12.07,7.50)
+[PA3] P3-TICK gt=972 t=952 3a0a#3 act=NONE veh=- og=0 vy=-0.097 cabin=(23.00,1.02,3.50) world=(-790.45,12.07,7.50)
+P3-CTICK gt=972 3a0a#3 act=NONE pose=IN_DOOR veh=- og=0
+P3-CTICK gt=972 98ea act=HOOK_UP pose=HOOK_UP veh=car251 og=0
+P3-CTICK gt=973 3a0a#3 act=NONE pose=EXIT veh=- og=0
+P3-CTICK gt=979 3a0a#3 act=NONE pose=FREEFALL veh=- og=0
+[PA3] P3-TICK gt=985 t=965 4a64 act=IN_DOOR veh=car274 og=0 vy=-0.078 cabin=(17.50,1.00,3.50) world=(-815.05,11.84,7.50)
+P3-CTICK gt=986 4a64 act=IN_DOOR pose=HOOK_UP veh=car275 og=0
+P3-CTICK gt=987 4a64 act=IN_DOOR pose=IN_DOOR veh=car276 og=0
+[PA3] P3-TICK gt=988 t=968 393e#2 act=NONE veh=Parachute og=0 vy=-2.075 cabin=(59.39,-40.78,3.50) world=(-777.56,-29.98,7.50)
+P3-CTICK gt=990 393e#2 act=NONE pose=FREEFALL veh=Parachute og=0
+[PA3] P3-TICK gt=991 t=971 4a64 act=NONE veh=- og=0 vy=0.000 cabin=(21.50,1.00,3.50) world=(-818.95,11.77,7.50)
+P3-CTICK gt=991 4a64#4 act=NONE pose=IN_DOOR veh=- og=0
+P3-CTICK gt=991 393e#2 act=NONE pose=CANOPY veh=Parachute og=0
+[PA3] P3-TICK gt=992 t=972 4a64#4 act=NONE veh=- og=0 vy=-0.092 cabin=(23.00,1.01,3.50) world=(-818.95,11.77,7.50)
+P3-CTICK gt=992 536c act=HOOK_UP pose=HOOK_UP veh=car261 og=0
+P3-CTICK gt=992 4a64#4 act=NONE pose=EXIT veh=- og=0
+P3-CTICK gt=999 4a64#4 act=NONE pose=FREEFALL veh=- og=0
+[PA3] P3-TICK gt=1005 t=985 98ea act=IN_DOOR veh=car284 og=0 vy=-0.078 cabin=(17.50,1.00,3.50) world=(-843.05,11.60,7.50)
+P3-CTICK gt=1005 98ea act=IN_DOOR pose=HOOK_UP veh=car284 og=0
+P3-CTICK gt=1007 98ea act=IN_DOOR pose=IN_DOOR veh=car285 og=0
+[PA3] P3-TICK gt=1007 t=987 3a0a#3 act=NONE veh=Parachute og=0 vy=-2.035 cabin=(56.95,-38.80,3.50) world=(-806.50,-28.23,7.50)
+P3-CTICK gt=1009 3a0a#3 act=NONE pose=FREEFALL veh=Parachute og=0
+P3-CTICK gt=1010 3a0a#3 act=NONE pose=CANOPY veh=Parachute og=0
+[PA3] P3-TICK gt=1011 t=991 98ea act=NONE veh=- og=0 vy=0.000 cabin=(21.50,1.00,3.50) world=(-847.45,11.54,7.50)
+P3-CTICK gt=1013 98ea#5 act=NONE pose=IN_DOOR veh=- og=0
+[PA3] P3-TICK gt=1012 t=992 98ea#5 act=NONE veh=- og=0 vy=-0.088 cabin=(23.00,1.01,3.50) world=(-847.45,11.54,7.50)
+P3-CTICK gt=1014 98ea#5 act=NONE pose=EXIT veh=- og=0
+P3-CTICK gt=1020 98ea#5 act=NONE pose=FREEFALL veh=- og=0
+[PA3] P3-TICK gt=1025 t=1005 536c act=IN_DOOR veh=car294 og=0 vy=-0.078 cabin=(17.50,1.00,3.50) world=(-872.05,11.42,7.50)
+P3-CTICK gt=1027 536c act=IN_DOOR pose=HOOK_UP veh=car295 og=0
+[PA3] P3-TICK gt=1027 t=1007 4a64#4 act=NONE veh=Parachute og=0 vy=-2.033 cabin=(57.45,-38.81,3.50) world=(-835.00,-28.41,7.50)
+P3-CTICK gt=1027 536c act=IN_DOOR pose=IN_DOOR veh=car296 og=0
+[PA3] P3-TICK gt=1028 t=1008 365a#1 act=LAND_ROLL veh=- og=0 vy=-0.078 cabin=(147.73,-70.18,3.50) world=(-746.22,-59.79,7.50)
+P3-CTICK gt=1029 365a#1 act=LAND_ROLL pose=CANOPY veh=Parachute og=0
+P3-CTICK gt=1029 4a64#4 act=NONE pose=FREEFALL veh=Parachute og=0
+P3-CTICK gt=1030 365a#1 act=LAND_ROLL pose=CANOPY veh=- og=0
+P3-CTICK gt=1030 4a64#4 act=NONE pose=CANOPY veh=Parachute og=0
+[PA3] P3-TICK gt=1030 t=1010 365a#1 act=LAND_ROLL veh=- og=1 vy=-0.078 cabin=(150.73,-70.38,3.50) world=(-746.22,-60.00,7.50)
+[PA3] P3-TICK gt=1031 t=1011 536c act=NONE veh=- og=0 vy=0.000 cabin=(21.50,1.00,3.50) world=(-877.45,11.37,7.50)
+P3-CTICK gt=1031 365a#1 act=LAND_ROLL pose=CANOPY veh=- og=1
+P3-CTICK gt=1031 536c#6 act=NONE pose=IN_DOOR veh=- og=0
+[PA3] P3-TICK gt=1032 t=1012 536c#6 act=NONE veh=- og=0 vy=-0.085 cabin=(22.00,1.00,3.50) world=(-877.45,11.37,7.50)
+P3-CTICK gt=1033 536c#6 act=NONE pose=EXIT veh=- og=0
+P3-CTICK gt=1039 536c#6 act=NONE pose=FREEFALL veh=- og=0
+[PA3] P3-TICK gt=1044 t=1024 365a#1 act=GATHER veh=- og=1 vy=-0.078 cabin=(170.73,-70.30,3.50) world=(-746.22,-60.00,7.50)
+P3-CTICK gt=1044 365a#1 act=GATHER pose=CANOPY veh=- og=1
+[PA3] P3-TICK gt=1046 t=1026 393e#2 act=LAND_ROLL veh=- og=0 vy=-0.078 cabin=(145.11,-69.98,3.50) world=(-774.84,-59.69,7.50)
+P3-CTICK gt=1047 393e#2 act=LAND_ROLL pose=CANOPY veh=Parachute og=0
+[PA3] P3-TICK gt=1047 t=1027 98ea#5 act=NONE veh=Parachute og=0 vy=-2.031 cabin=(57.45,-38.82,3.50) world=(-863.50,-28.54,7.50)
+P3-CTICK gt=1047 98ea#5 act=NONE pose=FREEFALL veh=Parachute og=0
+P3-CTICK gt=1047 393e#2 act=LAND_ROLL pose=CANOPY veh=- og=0
+[PA3] P3-TICK gt=1049 t=1029 393e#2 act=LAND_ROLL veh=- og=1 vy=-0.078 cabin=(148.61,-70.27,3.50) world=(-774.84,-60.00,7.50)
+P3-CTICK gt=1048 98ea#5 act=NONE pose=CANOPY veh=Parachute og=0
+P3-CTICK gt=1050 393e#2 act=LAND_ROLL pose=CANOPY veh=- og=1
+[PA3] P3-TICK gt=1062 t=1042 393e#2 act=GATHER veh=- og=1 vy=-0.078 cabin=(167.53,-70.22,3.50) world=(-774.84,-60.00,7.50)
+P3-CTICK gt=1062 393e#2 act=GATHER pose=CANOPY veh=- og=1
+[PA3] P3-TICK gt=1067 t=1047 536c#6 act=NONE veh=Parachute og=0 vy=-2.029 cabin=(55.53,-38.83,3.50) world=(-893.50,-28.63,7.50)
+P3-CTICK gt=1067 536c#6 act=NONE pose=FREEFALL veh=Parachute og=0
+P3-CTICK gt=1068 536c#6 act=NONE pose=CANOPY veh=Parachute og=0
+[PA3] P3-TICK gt=1074 t=1054 3a0a#3 act=LAND_ROLL veh=- og=0 vy=-0.078 cabin=(153.49,-70.03,3.50) world=(-803.28,-59.86,7.50)
+P3-CTICK gt=1074 3a0a#3 act=LAND_ROLL pose=CANOPY veh=- og=0
+[PA3] P3-TICK gt=1076 t=1056 3a0a#3 act=LAND_ROLL veh=- og=1 vy=-0.078 cabin=(155.07,-70.17,3.50) world=(-803.28,-60.00,7.50)
+P3-CTICK gt=1076 3a0a#3 act=LAND_ROLL pose=CANOPY veh=- og=1
+[PA3] P3-TICK gt=1084 t=1064 365a#1 act=NONE veh=- og=1 vy=-0.078 cabin=(218.22,-70.14,3.50) world=(-746.22,-60.00,7.50)
+[PA3] P3-TICK gt=1090 t=1070 3a0a#3 act=GATHER veh=- og=1 vy=-0.078 cabin=(163.89,-70.13,3.50) world=(-803.28,-60.00,7.50)
+P3-CTICK gt=1091 3a0a#3 act=GATHER pose=CANOPY veh=- og=1
+[PA3] P3-TICK gt=1093 t=1073 4a64#4 act=LAND_ROLL veh=- og=0 vy=-0.078 cabin=(136.41,-69.90,3.50) world=(-831.84,-59.78,7.50)
+P3-CTICK gt=1094 4a64#4 act=LAND_ROLL pose=CANOPY veh=- og=0
+[PA3] P3-TICK gt=1095 t=1075 4a64#4 act=LAND_ROLL veh=- og=1 vy=-0.078 cabin=(136.96,-70.12,3.50) world=(-831.84,-60.00,7.50)
+P3-CTICK gt=1095 4a64#4 act=LAND_ROLL pose=LAND_ROLL veh=- og=0
+P3-CTICK gt=1096 4a64#4 act=LAND_ROLL pose=LAND_ROLL veh=- og=1
+[PA3] P3-TICK gt=1102 t=1082 393e#2 act=NONE veh=- og=1 vy=-0.078 cabin=(195.20,-70.10,3.50) world=(-774.84,-60.00,7.50)
+[PA3] P3-TICK gt=1109 t=1089 4a64#4 act=GATHER veh=- og=1 vy=-0.078 cabin=(138.80,-70.09,3.50) world=(-831.84,-60.00,7.50)
+P3-CTICK gt=1110 4a64#4 act=GATHER pose=LAND_ROLL veh=- og=1
+P3-CTICK gt=1111 4a64#4 act=GATHER pose=GATHER veh=- og=1
+[PA3] P3-TICK gt=1113 t=1093 98ea#5 act=LAND_ROLL veh=- og=0 vy=-0.078 cabin=(110.51,-69.97,3.50) world=(-860.34,-59.89,7.50)
+P3-CTICK gt=1114 98ea#5 act=LAND_ROLL pose=CANOPY veh=- og=0
+[PA3] P3-TICK gt=1115 t=1095 98ea#5 act=LAND_ROLL veh=- og=1 vy=-0.078 cabin=(110.58,-70.08,3.50) world=(-860.34,-60.00,7.50)
+P3-CTICK gt=1115 98ea#5 act=LAND_ROLL pose=LAND_ROLL veh=- og=0
+P3-CTICK gt=1116 98ea#5 act=LAND_ROLL pose=LAND_ROLL veh=- og=1
+P3-CTICK gt=1122 393e#2 act=NONE pose=CANOPY veh=- og=1
+[PA3] P3-TICK gt=1129 t=1109 98ea#5 act=GATHER veh=- og=1 vy=-0.078 cabin=(110.83,-70.06,3.50) world=(-860.34,-60.00,7.50)
+P3-CTICK gt=1128 98ea#5 act=GATHER pose=LAND_ROLL veh=- og=1
+[PA3] P3-TICK gt=1130 t=1110 3a0a#3 act=NONE veh=- og=1 vy=-0.078 cabin=(167.89,-70.06,3.50) world=(-803.28,-60.00,7.50)
+P3-CTICK gt=1129 3a0a#3 act=NONE pose=CANOPY veh=- og=1
+P3-CTICK gt=1129 98ea#5 act=GATHER pose=GATHER veh=- og=1
+[PA3] P3-TICK gt=1132 t=1112 536c#6 act=LAND_ROLL veh=- og=0 vy=-0.078 cabin=(80.79,-69.78,3.50) world=(-890.40,-59.72,7.50)
+P3-CTICK gt=1132 536c#6 act=LAND_ROLL pose=CANOPY veh=- og=0
+P3-CTICK gt=1133 536c#6 act=LAND_ROLL pose=LAND_ROLL veh=- og=0
+[PA3] P3-TICK gt=1135 t=1115 536c#6 act=LAND_ROLL veh=- og=1 vy=-0.078 cabin=(80.81,-70.06,3.50) world=(-890.40,-60.00,7.50)
+P3-CTICK gt=1135 536c#6 act=LAND_ROLL pose=LAND_ROLL veh=- og=1
+[PA3] P3-TICK gt=1148 t=1128 536c#6 act=GATHER veh=- og=1 vy=-0.078 cabin=(80.84,-70.04,3.50) world=(-890.40,-60.00,7.50)
+[PA3] P3-TICK gt=1149 t=1129 4a64#4 act=NONE veh=- og=1 vy=-0.078 cabin=(139.40,-70.04,3.50) world=(-831.84,-60.00,7.50)
+P3-CTICK gt=1148 3a0a#3 act=NONE pose=NONE veh=- og=1
+P3-CTICK gt=1148 536c#6 act=GATHER pose=LAND_ROLL veh=- og=1
+P3-CTICK gt=1148 4a64#4 act=NONE pose=GATHER veh=- og=1
+P3-CTICK gt=1150 536c#6 act=GATHER pose=GATHER veh=- og=1
+P3-CTICK gt=1150 4a64#4 act=NONE pose=NONE veh=- og=1
+[PA3] P3-TICK gt=1169 t=1149 98ea#5 act=NONE veh=- og=1 vy=-0.078 cabin=(110.91,-70.03,3.50) world=(-860.34,-60.00,7.50)
+P3-CTICK gt=1169 98ea#5 act=NONE pose=GATHER veh=- og=1
+P3-CTICK gt=1170 98ea#5 act=NONE pose=NONE veh=- og=1
+[PA3] P3-TICK gt=1188 t=1168 536c#6 act=NONE veh=- og=1 vy=-0.078 cabin=(80.85,-70.02,3.50) world=(-890.40,-60.00,7.50)
+P3-CTICK gt=1188 536c#6 act=NONE pose=GATHER veh=- og=1
+P3-CTICK gt=1189 536c#6 act=NONE pose=NONE veh=- og=1
+P3-CTICK gt=1190 365a#1 act=NONE pose=-1 veh=- og=1
+P3-CTICK gt=1201 393e#2 act=NONE pose=NONE veh=- og=1

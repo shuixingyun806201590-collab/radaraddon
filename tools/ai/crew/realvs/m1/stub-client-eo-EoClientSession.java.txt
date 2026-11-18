@@ -1,0 +1,3 @@
+package com.yourname.radaraddon.client.eo;
+/** scope-m1 bench stand-in: no EO session on the bench (ThermalSurfaceCache then focuses along the camera). */
+public final class EoClientSession { private EoClientSession() {} public static EoBenchState state() { return null; } }

@@ -1,0 +1,23 @@
+package com.yourname.radaraddon.dhground;
+
+import java.util.Optional;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraftforge.network.NetworkDirection;
+import net.minecraftforge.network.NetworkRegistry;
+import net.minecraftforge.network.simple.SimpleChannel;
+
+/** PL-024 B: own channel for rough ground; no main-channel slots (RadarAddonNetwork count unchanged). */
+public final class DhGroundNetwork {
+	/** 1: a client asks for tiles by their place; the server answers with heights and biomes. */
+	public static final String VERSION = "1";
+	public static final String CLIENT_HOOKS = "com.yourname.radaraddon.dhground.client.DhGroundClientHooks";
+	public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(new ResourceLocation("radaraddon", "dh_ground"), () -> VERSION, VERSION::equals, VERSION::equals);
+
+	private DhGroundNetwork() {
+	}
+
+	public static void init() {
+		CHANNEL.registerMessage(0, DhGroundAskPacket.class, DhGroundAskPacket::encode, DhGroundAskPacket::decode, DhGroundAskPacket::handle, Optional.of(NetworkDirection.PLAY_TO_SERVER));
+		CHANNEL.registerMessage(1, DhGroundTilesPacket.class, DhGroundTilesPacket::encode, DhGroundTilesPacket::decode, DhGroundTilesPacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+	}
+}

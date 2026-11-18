@@ -1,0 +1,311 @@
+package com.yourname.radaraddon.selftest;
+
+import com.yourname.radaraddon.client.CannonScopeClientController;
+import com.yourname.radaraddon.client.LaserPodFlirEffects;
+import com.yourname.radaraddon.crew.CrewGunOptics;
+import com.yourname.radaraddon.crew.CrewLaseResultPacket;
+import com.yourname.radaraddon.crew.CrewSeatEntity;
+import com.yourname.radaraddon.crew.client.CrewGunView;
+import com.yourname.radaraddon.network.CannonScopeFirePacket;
+import com.yourname.radaraddon.network.CannonScopeRangeZeroPacket;
+import com.yourname.radaraddon.network.CannonScopeSteerPacket;
+import com.yourname.radaraddon.network.ModernCannonScopeActionPacket;
+import com.yourname.radaraddon.network.RadarAddonNetwork;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.InputEvent;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import org.joml.Matrix4f;
+import org.joml.Vector4f;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * SCOPE-M1 container driver, client side (-Dcrew.m1): runs {@link CrewM1Test#CMD} one command at a time (real keys through the
+ * xkey.py sidecar - XTest, so GLFW and the KeyMappings see real presses; screenshots; forged main-channel packets; the wheel as
+ * a real MouseScrollingEvent; frame times on RenderTickEvent END), holds the look the server asks for, reports the sight state
+ * and every M1 rangefinder reading. Bench only. Top-level.
+ */
+@Mod.EventBusSubscriber(modid = "radaraddon", value = Dist.CLIENT)
+public final class CrewM1Client {
+    private CrewM1Client() {}
+
+    static boolean registered;
+    static int wait, xseq, shiftTicks, burstLeft, roiWanted;
+    static String burstMount;
+    static CrewLaseResultPacket lastLase;
+    static final List<int[]> SHOTS3 = new ArrayList<>();
+    static int shotsBase = -1, tick;
+    // frame timing
+    static String framesLabel;
+    static int framesSeen;
+    static long lastNanos;
+    static final long[] FRAMES = new long[600];
+
+    static void say(String s) {
+        CrewP3SScope.say("M1 CLIENT " + s);
+    }
+
+    static int sym(String name) {
+        return switch (name) {
+            case "E" -> 0x65;
+            case "T" -> 0x74;
+            case "X" -> 0x78;
+            case "Escape" -> 0xff1b;
+            case "Control_L" -> 0xffe3;
+            default -> throw new IllegalArgumentException(name);
+        };
+    }
+
+    static void xkey(Minecraft mc, String name, boolean down) {
+        try {
+            java.nio.file.Files.writeString(mc.gameDirectory.toPath().resolve("xkey.cmd"), (++xseq) + (down ? " down " : " up ") + Integer.toHexString(sym(name)));
+        } catch (java.io.IOException ex) {
+            say("xkey write failed " + ex);
+        }
+        say("real key " + name + (down ? " down" : " up") + " (seq " + xseq + ")");
+    }
+
+    static String pendingUp;
+    static int pendingUpIn;
+
+    @SubscribeEvent
+    public static void onClientTick(TickEvent.ClientTickEvent e) {
+        if (e.phase != TickEvent.Phase.START || !CrewM1Test.on()) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (!registered) {                                       // as the real client setup (ClientSetup -> CannonScopeClientController.registerClientEvents,
+            registered = true;                                   // LaserPodClientController -> LaserPodFlirEffects); CannonScopeEnterClient: CrewP3SScopeClient
+            MinecraftForge.EVENT_BUS.register(CannonScopeClientController.class);
+            MinecraftForge.EVENT_BUS.register(com.yourname.radaraddon.client.CannonScopeHudRenderer.class);
+            MinecraftForge.EVENT_BUS.register(LaserPodFlirEffects.class);
+            say("registered CannonScopeClientController / CannonScopeHudRenderer / LaserPodFlirEffects on the Forge bus");
+        }
+        if (mc.player == null || mc.level == null) return;
+        tick++;
+        CrewM1Test.clientSightOpen = CrewGunView.active();
+        CrewM1Test.clientM1Open = CrewGunView.m1Open();
+        CrewM1Test.clientLoneOpen = CannonScopeClientController.isModernOpen();
+        CrewLaseResultPacket p = CrewGunView.m1Lase();
+        if (p != null && p != lastLase) {
+            lastLase = p;
+            CrewM1Test.clientLases++;
+            say(String.format(Locale.ROOT, "LASE reading: range %d status %d (0 OK / 1 INVALID / 2 FAR) multi %b lead %b fresh %b stored %d, last-return mode %b",
+                    p.range, p.status, p.multi, p.leadOn, p.fresh, p.stored, CrewGunView.m1LastReturn()));
+        }
+        float ly = CrewM1Test.lookYaw, lp = CrewM1Test.lookPitch;
+        if (!Float.isNaN(ly)) {
+            mc.player.setYRot(ly);
+            mc.player.setXRot(lp);
+            mc.player.yRotO = ly;
+            mc.player.xRotO = lp;
+        }
+        if (shiftTicks > 0) {
+            mc.options.keyShift.setDown(true);
+            if (--shiftTicks == 0) mc.options.keyShift.setDown(false);
+        }
+        if (pendingUp != null && --pendingUpIn <= 0) {
+            xkey(mc, pendingUp, false);
+            pendingUp = null;
+        }
+        if (burstLeft > 0) {
+            String[] a = burstMount.split(" ");
+            RadarAddonNetwork.sendToServer(new CannonScopeFirePacket(new BlockPos(Integer.parseInt(a[0]), Integer.parseInt(a[1]), Integer.parseInt(a[2]))));
+            if (--burstLeft == 0) say("burst done");
+        }
+        if (shotsBase >= 0) {
+            int k = tick - shotsBase;
+            if (k == 2 || k == 8 || k == 16) shot(mc, "m1-steady-" + (k == 2 ? 1 : k == 8 ? 2 : 3) + ".png");
+            if (k > 16) shotsBase = -1;
+        }
+        boolean idle = wait <= 0 && pendingUp == null && shiftTicks == 0 && burstLeft == 0 && framesLabel == null;
+        if (wait > 0) {
+            wait--;
+        } else if (pendingUp == null && framesLabel == null) {
+            String c = CrewM1Test.CMD.poll();
+            if (c != null) {
+                idle = false;
+                try {
+                    run(mc, c);
+                } catch (Throwable ex) {
+                    say("command '" + c + "' failed: " + ex);
+                }
+            }
+        }
+        CrewM1Test.clientIdle = idle && CrewM1Test.CMD.isEmpty();
+    }
+
+    static void run(Minecraft mc, String c) throws Exception {
+        String[] a = c.split(" ");
+        switch (a[0]) {
+            case "wait" -> wait = Integer.parseInt(a[1]);
+            case "key" -> {
+                xkey(mc, a[1], true);
+                pendingUp = a[1];
+                pendingUpIn = 2;
+            }
+            case "keydown" -> xkey(mc, a[1], true);
+            case "keyup" -> xkey(mc, a[1], false);
+            case "shift" -> {
+                shiftTicks = 3;
+                say("Shift tap (sight open before: " + CrewGunView.active() + ")");
+            }
+            case "shot" -> shot(mc, a[1]);
+            case "shots3" -> {
+                shotsBase = tick;
+                say("three screenshots at +2 / +8 / +16 ticks after this lase");
+            }
+            case "screen" -> {
+                String s = mc.screen == null ? "null" : mc.screen.getClass().getName();
+                CrewM1Test.clientScreen = mc.screen == null ? "null" : mc.screen.getClass().getSimpleName();
+                say("screen [" + a[1] + "]: mc.screen = " + s + ", M1 open " + CrewGunView.m1Open() + ", thermal " + CrewGunView.m1Thermal() + ", black hot " + CrewGunView.m1BlackHot());
+            }
+            case "closescreen" -> {
+                say("closing screen " + (mc.screen == null ? "null" : mc.screen.getClass().getSimpleName()));
+                mc.setScreen(null);
+            }
+            case "look" -> {
+                Object ship = mc.player.getVehicle() == null ? null : VsPhysics.shipAt(mc.level, mc.player.getVehicle().blockPosition());
+                Vec3 f = ship == null ? null : VsPhysics.directionToWorld(ship, new Vec3(1, 0, 0), true);
+                if (f != null) {
+                    CrewM1Test.lookYaw = (float) Math.toDegrees(Math.atan2(-f.x, f.z));
+                    CrewM1Test.lookPitch = 0;
+                }
+                say("looking along the hull: " + f);
+            }
+            case "pkt" -> {
+                BlockPos m = a.length > 4 ? new BlockPos(Integer.parseInt(a[2]), Integer.parseInt(a[3]), Integer.parseInt(a[4])) : null;
+                switch (a[1]) {
+                    case "fire" -> RadarAddonNetwork.sendToServer(new CannonScopeFirePacket(m));
+                    case "steer" -> RadarAddonNetwork.sendToServer(new CannonScopeSteerPacket(m, 45f, 5f));
+                    case "zero" -> RadarAddonNetwork.sendToServer(new CannonScopeRangeZeroPacket(m, 450));
+                    case "lase" -> RadarAddonNetwork.sendToServer(new ModernCannonScopeActionPacket(ModernCannonScopeActionPacket.OP_LASE, InteractionHand.MAIN_HAND, (byte) 0, (byte) 1));
+                    default -> say("unknown packet " + a[1]);
+                }
+                say("forged " + a[1] + " packet for " + m);
+            }
+            case "burst" -> {
+                burstMount = a[2] + " " + a[3] + " " + a[4];
+                burstLeft = Integer.parseInt(a[5]);
+                say("burst: one " + a[1] + " packet a tick for " + burstLeft + " ticks, mount " + burstMount);
+            }
+            case "dropLoneLocal" -> {
+                java.lang.reflect.Method cl = CannonScopeClientController.class.getDeclaredMethod("cleanupLocal");
+                cl.setAccessible(true);
+                cl.invoke(null);
+                say("lone view closed locally (cleanupLocal, no ExitCannonScopePacket - a forging client keeps the occupancy)");
+            }
+            case "exitLone" -> {
+                say("lone view open " + CannonScopeClientController.isModernOpen() + " -> CannonScopeClientController.exit()");
+                CannonScopeClientController.exit();
+            }
+            case "lastret" -> {
+                java.lang.reflect.Field f = CrewGunView.class.getDeclaredField("lastReturn");
+                f.setAccessible(true);
+                f.setBoolean(null, Boolean.parseBoolean(a[1]));
+                say("CrewGunView.lastReturn := " + a[1] + " (the last-return key has no default binding)");
+            }
+            case "scroll" -> {
+                double d = Double.parseDouble(a[1]);
+                MinecraftForge.EVENT_BUS.post(new InputEvent.MouseScrollingEvent(d, false, false, false, mc.mouseHandler.xpos(), mc.mouseHandler.ypos()));
+                say("wheel " + d + " (real MouseScrollingEvent)");
+            }
+            case "roi" -> roiWanted = 1;
+            case "frames" -> {
+                framesLabel = a[1];
+                framesSeen = -200;
+                lastNanos = 0;
+                say("frame timing '" + a[1] + "': 200 warm-up frames, then 600 (sight open " + CrewGunView.active() + ", M1 " + CrewGunView.m1Open() + ")");
+            }
+            case "state" -> {
+                boolean flir;
+                try {
+                    flir = LaserPodFlirEffects.isFlirActive();
+                } catch (Throwable t) {
+                    flir = false;
+                }
+                CrewGunOptics o = CrewGunView.scope();
+                say("state [" + a[1] + "]: sight open " + CrewGunView.active() + ", M1 open " + CrewGunView.m1Open() + ", m1Thermal " + CrewGunView.m1Thermal()
+                        + ", black hot " + CrewGunView.m1BlackHot() + ", LaserPodFlirEffects.isFlirActive " + flir + ", optics " + (o == null ? null : "kind " + o.kind())
+                        + ", riding crew seat " + (mc.player.getVehicle() instanceof CrewSeatEntity));
+            }
+            default -> say("unknown command " + c);
+        }
+    }
+
+    static void shot(Minecraft mc, String name) {
+        Screenshot.grab(mc.gameDirectory, name, mc.getMainRenderTarget(), m -> say("screenshot " + name + ": " + m.getString()));
+    }
+
+    @SubscribeEvent
+    public static void onRenderTick(TickEvent.RenderTickEvent e) {
+        if (e.phase != TickEvent.Phase.END || framesLabel == null) return;
+        long now = System.nanoTime();
+        if (lastNanos != 0) {
+            if (framesSeen >= 0) FRAMES[framesSeen] = now - lastNanos;
+            framesSeen++;
+        }
+        lastNanos = now;
+        if (framesSeen >= FRAMES.length) {
+            long[] s = FRAMES.clone();
+            Arrays.sort(s);
+            double avg = Arrays.stream(s).average().orElse(0) / 1e6, p95 = s[(int) Math.ceil(0.95 * s.length) - 1] / 1e6;
+            say(String.format(Locale.ROOT, "FRAMES %s: 600 frames after 200 warm-up: mean %.2f ms, p95 %.2f ms, min %.2f ms, max %.2f ms (sight open %b, M1 %b)",
+                    framesLabel, avg, p95, s[0] / 1e6, s[s.length - 1] / 1e6, CrewGunView.active(), CrewGunView.m1Open()));
+            framesLabel = null;
+            CrewM1Test.framesDone = true;
+        }
+    }
+
+    /** 4.2#8 ROI: the cow's bounding box, 8 corners projected with this frame's matrices, in framebuffer pixels. */
+    @SubscribeEvent
+    public static void onRender(RenderLevelStageEvent e) {
+        if (roiWanted == 0 || e.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES || CrewM1Test.cow == null) return;
+        Minecraft mc = Minecraft.getInstance();
+        var en = mc.level.getEntity(CrewM1Test.cow.getId());
+        if (en == null) return;
+        roiWanted = 0;
+        AABB b = en.getBoundingBox();
+        Vec3 cam = e.getCamera().getPosition();
+        Matrix4f view = e.getPoseStack().last().pose(), proj = e.getProjectionMatrix();
+        int w = mc.getMainRenderTarget().width, h = mc.getMainRenderTarget().height;
+        double x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+        for (int i = 0; i < 8; i++) {
+            Vector4f v = new Vector4f((float) ((i & 1) == 0 ? b.minX : b.maxX) - (float) cam.x, (float) ((i & 2) == 0 ? b.minY : b.maxY) - (float) cam.y,
+                    (float) ((i & 4) == 0 ? b.minZ : b.maxZ) - (float) cam.z, 1f);
+            view.transform(v);
+            proj.transform(v);
+            double px = (v.x / v.w * 0.5 + 0.5) * w, py = (1 - (v.y / v.w * 0.5 + 0.5)) * h;
+            x0 = Math.min(x0, px);
+            x1 = Math.max(x1, px);
+            y0 = Math.min(y0, py);
+            y1 = Math.max(y1, py);
+        }
+        // the same box through RenderSystem's projection at this point of the frame, and the vertical FOV each matrix holds
+        Matrix4f rs = new Matrix4f(com.mojang.blaze3d.systems.RenderSystem.getProjectionMatrix());
+        double rx0 = 1e9, ry0 = 1e9, rx1 = -1e9, ry1 = -1e9;
+        for (int i = 0; i < 8; i++) {
+            Vector4f v = new Vector4f((float) ((i & 1) == 0 ? b.minX : b.maxX) - (float) cam.x, (float) ((i & 2) == 0 ? b.minY : b.maxY) - (float) cam.y,
+                    (float) ((i & 4) == 0 ? b.minZ : b.maxZ) - (float) cam.z, 1f);
+            view.transform(v);
+            rs.transform(v);
+            double px = (v.x / v.w * 0.5 + 0.5) * w, py = (1 - (v.y / v.w * 0.5 + 0.5)) * h;
+            rx0 = Math.min(rx0, px); rx1 = Math.max(rx1, px); ry0 = Math.min(ry0, py); ry1 = Math.max(ry1, py);
+        }
+        double fovEvent = Math.toDegrees(2 * Math.atan(1 / proj.m11())), fovRs = Math.toDegrees(2 * Math.atan(1 / rs.m11()));
+        say(String.format(Locale.ROOT, "ROI cow %d: %.0f %.0f %.0f %.0f (framebuffer %dx%d), thermal %b black hot %b; event projection fovY %.2f, RenderSystem projection fovY %.2f (box %.0f %.0f %.0f %.0f), CrewGunView.fovDeg %.2f, zoom %.2f",
+                en.getId(), x0, y0, x1, y1, w, h, CrewGunView.m1Thermal(), CrewGunView.m1BlackHot(), fovEvent, fovRs, rx0, ry0, rx1, ry1, CrewGunView.fovDeg(), CrewGunView.zoom()));
+    }
+}

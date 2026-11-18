@@ -60,7 +60,7 @@ public final class CrewVsTest {
 
     @SubscribeEvent
     public static void onServerTick(TickEvent.ServerTickEvent e) {
-        if (stopped || System.getProperty("crew.p1") != null || System.getProperty("crew.demo") != null || System.getProperty("crew.review") != null || System.getProperty("para.spike") != null || System.getProperty("para.p1") != null || System.getProperty("crew.p1b") != null || System.getProperty("para.board") != null || System.getProperty("cam.test") != null || System.getProperty("para.jump") != null) return;
+        if (stopped || System.getProperty("crew.p1") != null || System.getProperty("crew.demo") != null || System.getProperty("crew.review") != null || System.getProperty("para.spike") != null || System.getProperty("para.p1") != null || System.getProperty("crew.p1b") != null || System.getProperty("para.board") != null || System.getProperty("cam.test") != null || System.getProperty("para.jump") != null || System.getProperty("para.flow") != null) return;
         boolean startPhase = e.phase == TickEvent.Phase.START;
         String mode = System.getProperty("crew.del", "end");
         MinecraftServer server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();

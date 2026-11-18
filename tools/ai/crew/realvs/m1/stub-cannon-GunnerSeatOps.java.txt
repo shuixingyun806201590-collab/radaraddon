@@ -1,0 +1,14 @@
+package com.yourname.radaraddon.cannon;
+
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import org.jetbrains.annotations.Nullable;
+
+/** scope-m1 bench stand-in: no Seat2Entity (bread gunner seat) on the bench - never a gunner vehicle. */
+public final class GunnerSeatOps {
+    private GunnerSeatOps() {}
+    public static boolean isGunnerVehicle(@Nullable Entity vehicle) { return false; }
+    public static ItemStack boundScopeInHands(@Nullable Player player) { return ItemStack.EMPTY; }
+    public static void forceRelease(net.minecraft.server.level.ServerPlayer player, net.minecraft.server.level.ServerLevel level) {}
+}

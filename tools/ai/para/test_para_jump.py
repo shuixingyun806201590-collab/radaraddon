@@ -54,6 +54,21 @@ public class JumpTest {
         ok(ParaJumpRules.eta(-148, 0, -20, 0, 0, 0, 48) == Double.POSITIVE_INFINITY, "eta flying away = never");
         ok(ParaJumpRules.eta(-148, 0, 0.2, 0, 0, 0, 48) == Double.POSITIVE_INFINITY, "eta standing (0.2 m/s) = never");
         ok(ParaJumpRules.eta(-148, 0, Double.NaN, 0, 0, 0, 48) == Double.POSITIVE_INFINITY, "eta NaN = never");
+        // PA-3 container 11-18: one cell out with the plane's speed was caught back through the tail door on a slow ship tick
+        ok(Math.abs(ParaJumpRules.exitClear(1.5) - 3.0) < 1e-9, "exit clear at 30 m/s (1.5 a tick) = 2 ticks of travel = 3 blocks");
+        ok(Math.abs(ParaJumpRules.exitClear(0.5) - 1.0) < 1e-9, "exit clear at 10 m/s = 1 block");
+        ok(ParaJumpRules.exitClear(2.0) == 4.0 && ParaJumpRules.exitClear(3.0) == 4.0, "exit clear at 40 m/s and over = 4 (the cap)");
+        // PA-3 container 11-18 (K4): the static line went with the plane before his pack armed -> pulled after 3 ticks loose
+        ok(ParaJumpRules.pullLoose(false, false, false, false, false, 3) && !ParaJumpRules.pullLoose(false, false, false, false, false, 2), "loose 3 t in the air: pulled (2 t: not yet)");
+        ok(!ParaJumpRules.pullLoose(true, false, false, false, false, 9) && !ParaJumpRules.pullLoose(false, true, false, false, false, 9) && !ParaJumpRules.pullLoose(false, false, true, false, false, 9),
+                "not pulled under a canopy / on the ground / in water");
+        ok(!ParaJumpRules.pullLoose(false, false, false, true, false, 9) && !ParaJumpRules.pullLoose(false, false, false, false, true, 9), "not pulled while on the line or armed (PC-7 opens him)");
+        ok(ParaJumpRules.exitClear(0) == 0 && ParaJumpRules.exitClear(-1) == 0 && ParaJumpRules.exitClear(Double.NaN) == 0, "exit clear standing / bad = 0 (the outside cell)");
+        // code review 8.4 M1: side doors keep the push inside the clearance sweep (outside cell + 1 column)
+        ok(ParaJumpRules.sideDoor(0, 1, 1, 0) && ParaJumpRules.sideDoor(0, -1, -1, 0) && ParaJumpRules.sideDoor(1, 0, 0, 1), "side door: way out square to aft");
+        ok(!ParaJumpRules.sideDoor(1, 0, 1, 0) && !ParaJumpRules.sideDoor(0, 1, 0, 0), "tail door (way out = aft) / no flight: not a side door");
+        ok(Math.abs(ParaJumpRules.exitPush(1.5, true) - 1.0) < 1e-9 && Math.abs(ParaJumpRules.exitPush(2.0, true) - 1.0) < 1e-9, "side door at 30 / 40 m/s: pushed 1 (not 3 / 4)");
+        ok(Math.abs(ParaJumpRules.exitPush(1.5, false) - 3.0) < 1e-9 && Math.abs(ParaJumpRules.exitPush(0.25, true) - 0.5) < 1e-9, "tail door keeps exitClear; a slow side door under the cap is unchanged");
         double ch = ParaJumpRules.chordSec(-148, 0, 40, 0, 0, 0, 48);
         ok(Math.abs(ch - 2.4) < 1e-9, "chord through the centre at 40 m/s, r 48 = 2.4 s (" + ch + ")");
         ok(ParaJumpRules.fits(6, ch) == 3, "40 m/s, r 48: 3 of 6 jump inside the zone");
@@ -100,6 +115,12 @@ public class JumpTest {
         ok(p2b.ok() && p2b.door.dz == 1, "the same side door without the tailplane: chosen");
         ShipCells c2c = hull(14, 7); open(c2c, 9, 6); for (int x = 12; x <= 13; x++) c2c.put(x, 1, 9, ShipCells.SOLID);   // a fin 3 out
         ok(ParaDoors.pick(c2c, cable(7, 10, 5), aft[0], aft[1], N).ok(), "an aft fin 3 cells out from the wall is past the sweep (outside cell + 1)");
+        {   // M1: through that door at 40 m/s he is put no further out than the swept column (wall z=6, outside z=7, swept z<=8, fin z=9)
+            ParaDoorPick pc = ParaDoors.pick(c2c, cable(7, 10, 5), aft[0], aft[1], N);
+            boolean side = ParaJumpRules.sideDoor(pc.door.dx, pc.door.dz, aft[0], aft[1]);
+            double outZ = pc.door.z + pc.door.dz + ParaJumpRules.exitPush(2.0, side);
+            ok(side && outZ <= 8.0 + 1e-9 && outZ < 9, "side door + fin 3 out at 40 m/s: put at z=" + outZ + ", inside the sweep, short of the fin");
+        }
         ShipCells c2d = hull(14, 7); open(c2d, 9, 6); for (int x = 12; x <= 13; x++) c2d.put(x, 1, 8, ShipCells.SOLID);   // 2 out
         ok(ParaDoors.pick(c2d, cable(7, 10, 5), aft[0], aft[1], N).code == ParaDoors.NO_CLEARANCE, "an aft fin 2 cells out from the wall is in the sweep");
         ShipCells c3 = hull(14, 7); open(c3, 13, 3); open(c3, 9, 6);
@@ -121,6 +142,14 @@ public class JumpTest {
 
 OLD_RED = [(r"return eta <= lead;", "return eta <= 0;")]
 MUT = [
+    ("m1 side door not capped", "ParaJumpRules.java", "return sideDoor ? Math.min(k, SIDE_EXIT_MAX) : k;", "return k;"),
+    ("m1 never a side door", "ParaJumpRules.java", "return (doorDx != 0 || doorDz != 0) && (aftX != 0 || aftZ != 0) && doorDx * aftX + doorDz * aftZ == 0;", "return false;"),
+    ("loose at once", "ParaJumpRules.java", "LOOSE_TICKS = 3;", "LOOSE_TICKS = 0;"),
+    ("loose while armed", "ParaJumpRules.java", "&& !hooked && !armed && looseTicks", "&& !hooked && looseTicks"),
+    ("loose under a canopy", "ParaJumpRules.java", "return !underCanopy && !onGround", "return !onGround"),
+    ("exit clear none", "ParaJumpRules.java", "return Math.min(EXIT_CLEAR_MAX, EXIT_CLEAR_TICKS * speedPerTick);", "return 0;"),
+    ("exit clear uncapped", "ParaJumpRules.java", "return Math.min(EXIT_CLEAR_MAX, EXIT_CLEAR_TICKS * speedPerTick);", "return EXIT_CLEAR_TICKS * speedPerTick;"),
+    ("exit clear one tick", "ParaJumpRules.java", "EXIT_CLEAR_TICKS = 2.0", "EXIT_CLEAR_TICKS = 1.0"),
     ("redLead ignores the stick", "ParaJumpRules.java", "(k - 1) * STAND_GAP_SEC", "0 * STAND_GAP_SEC"),
     ("redLead 0.4 s a man", "ParaJumpRules.java", "STAND_GAP_SEC = 0.5", "STAND_GAP_SEC = 0.4"),
     ("eta counts a tangent", "ParaJumpRules.java", "if (disc <= 0) return Double.POSITIVE_INFINITY;", "if (disc < 0) return Double.POSITIVE_INFINITY;"),

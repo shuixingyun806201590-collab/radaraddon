@@ -1,0 +1,26 @@
+# PA-3 hand-over, user 11-18 'no steps in the plane' / 'no static line in the cabin': ParaP3Probe (-Dpara.probe=legs), full 30 m/s, tree 'mid'
+# old = e9a078ec + anim 8cd90147 + reel 41a63c8c; mid = e9a078ec + anim f3bf453b + reel; new = 87631d17 (ParaWalkAnim) + anim f3bf453b + reel
+[PA3] RESULT mode full: PASS [PASS acc3 all 6 boarded and seated in 9.7 s (<= 60), PASS acc3 red: up and queued before the zone (6 of 6 in place with eta > 0), PASS never on foot in shipyard coordinates / past the border, PASS user 11-18 boarding in single file: walkers who had both walked >= 2 blocks kept >= 1.2 apart (closest 1.73, t=80 c303 / 2b71), PASS head count every tick: 7 exclusive group
+P3-LEGS walk 2b71 NONE 71 1.95 {NONE=40}
+P3-LEGS walk 3ecf NONE 40 1.95 {NONE=26}
+P3-LEGS walk 9618 NONE 94 1.95 {NONE=50}
+P3-LEGS walk 982e NONE 26 1.94 {NONE=19}
+P3-LEGS walk 2b71 NONE 21 1.91 {NONE=12}
+P3-LEGS walk c303 NONE 73 1.95 {NONE=46}
+P3-LEGS walk d4fa NONE 32 1.96 {NONE=21}
+P3-LEGS walk 982e NONE 35 1.96 {NONE=24}
+P3-LEGS walk 3ecf NONE 22 1.91 {NONE=15}
+P3-LEGS walk d4fa NONE 33 1.92 {NONE=22}
+P3-LEGS walk 3ecf ? 26 -198.00 {}
+P3-LEGS walk d4fa STAND_UP 59 2.28 {HOOK_UP=2, STAND_UP=17}
+P3-LEGS walk 982e HOOK_UP 39 1.94 {HOOK_UP=12}
+P3-LEGS walk 3ecf HOOK_UP 21 0.97 {HOOK_UP=3}
+P3-LEGS walk c303 ? 42 -198.00 {}
+P3-LEGS walk 2b71 ? 35 -198.00 {}
+P3-LEGS walk 9618 ? 35 -198.00 {}
+P3-LEGS walk 3ecf HOOK_UP 33 1.95 {HOOK_UP=39, IN_DOOR=4}
+P3-LEGS walk c303 HOOK_UP 47 1.94 {HOOK_UP=32, IN_DOOR=3}
+P3-LEGS walk 2b71#5 HOOK_UP 48 1.96 {HOOK_UP=31, IN_DOOR=8}
+P3-LEGS walk 9618 HOOK_UP 66 1.95 {HOOK_UP=26}
+P3-LEGS summary: walks (>= 20 t on a moving carrier) by jump act, swinging (leg range >= 0.6 rad) / all: ? 0/4 HOOK_UP 6/6 NONE 10/10 STAND_UP 1/1; standing >= 10 t on a carrier: 563 frames, legs off rest (> 0.15 rad) 3
+P3-CABLE summary: in the cabin with HOOK_UP / IN_DOOR on a carrier 1519 frames, a hook for him on the cable 0, of those skipped as a rider 0; out of the door on the line 37 frames, skipped as a rider 0

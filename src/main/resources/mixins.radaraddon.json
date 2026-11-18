@@ -195,6 +195,7 @@
         "mapsyncer.MixinMapSyncerAutoSync",
         "client.MixinMinecraftShaderGui",
         "client.MixinScreenShaderGui",
+        "client.MixinCreativeModeInventoryScreenSubTab",
         "client.MixinGuiGraphicsFleetIcon",
         "client.MixinRenderSystemFlipProbe",
         "client.MixinBlockEntityRackModelData",

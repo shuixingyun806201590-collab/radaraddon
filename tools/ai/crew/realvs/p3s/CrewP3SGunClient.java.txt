@@ -1,0 +1,265 @@
+package com.yourname.radaraddon.selftest;
+
+import com.yourname.radaraddon.cannon.CannonScopeAim;
+import com.yourname.radaraddon.cannon.CannonScopeAttachments;
+import com.yourname.radaraddon.client.screen.CannonScopeConfigScreen;
+import com.yourname.radaraddon.crew.CrewGunOptics;
+import com.yourname.radaraddon.crew.CrewGunRules;
+import com.yourname.radaraddon.crew.CrewGunZeroPacket;
+import com.yourname.radaraddon.crew.CrewNetwork;
+import com.yourname.radaraddon.crew.client.CrewScopeZero;
+import com.yourname.radaraddon.crew.CrewSeatEntity;
+import com.yourname.radaraddon.crew.client.CrewGunKeys;
+import com.yourname.radaraddon.crew.client.CrewGunView;
+import com.yourname.radaraddon.network.CannonScopeFirePacket;
+import com.yourname.radaraddon.network.CannonScopeRangeZeroPacket;
+import com.yourname.radaraddon.network.RadarAddonNetwork;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.InputEvent;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import rbasamoyai.createbigcannons.cannon_control.contraption.PitchOrientedContraptionEntity;
+
+import java.util.Locale;
+
+/**
+ * CREW-P3S container driver, client side of the crew part (-Dcrew.p3s=gun): real keys while the player rides the commander's
+ * seat - Shift tap (sight), the wheel (real MouseScrollingEvent), W / S held, V (aim mode), the forged main-channel packets; per
+ * frame the camera against the server's eyepiece of the same tick and the client's own CannonScopeAttachments.eyeWorldOnPoce on
+ * its gun entity. Screenshots of the sight (mouse, manual, tilted). Top-level.
+ */
+@Mod.EventBusSubscriber(modid = "radaraddon", value = Dist.CLIENT)
+public final class CrewP3SGunClient {
+    private CrewP3SGunClient() {}
+
+    static int ride = -1, rides;
+    static boolean wasRiding, exitChecked;
+    static int offTicks = -1;
+    public static volatile double sens = 0.4;
+    static double restServer, restClient, moveServer, moveFrames, restFrames;
+    static float zoomMax = -1, zoomMin = 99;
+    static boolean zoomOver;
+    /** CREW-P3S zero (card 3.4): when the X + wheel notch was sent / the optics showed 300 (client game time); xkey sequence. */
+    static long zeroSentAt = -1, zeroSeenAt = -1;
+    static int xseq;
+    static double zoomBeforeNoX = Double.NaN;
+    static boolean offZeroSent;
+
+    /** A real X key press / release through the X server (the xkey.py sidecar plays it with XTest; GLFW sees a real key). */
+    static void xkey(Minecraft mc, boolean down) {
+        try {
+            java.nio.file.Files.writeString(mc.gameDirectory.toPath().resolve("xkey.cmd"), (++xseq) + (down ? " down" : " up") + " 78");
+        } catch (java.io.IOException ex) {
+            say("xkey write failed " + ex);
+        }
+        say("X key " + (down ? "down" : "up") + " requested (seq " + xseq + ")");
+    }
+
+    /** The T0 item screen opened for real (CannonScopeConfigScreen), its zero button clicked {@code clicks} times (+: dir 1). */
+    static void screen(Minecraft mc, int dir, int clicks) {
+        CannonScopeConfigScreen sc = new CannonScopeConfigScreen(InteractionHand.MAIN_HAND);
+        mc.setScreen(sc);
+        double x = sc.width / 2.0 + (dir > 0 ? 50 : -50), y = sc.height / 2.0 + 70 + 8;
+        for (int i = 0; i < clicks; i++) sc.mouseClicked(x, y, 0);
+        say("T0 item screen open (" + sc.width + "x" + sc.height + "), zero button " + (dir > 0 ? "+" : "-") + " clicked " + clicks + " times at (" + x + ", " + y + ")");
+    }
+
+    static void say(String s) {
+        CrewP3SScope.say("CLIENT " + s);
+    }
+
+    @SubscribeEvent
+    public static void onClientTick(TickEvent.ClientTickEvent e) {
+        if (e.phase != TickEvent.Phase.START || !CrewP3SGun.on()) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.level == null) return;
+        boolean riding = mc.player.getVehicle() instanceof CrewSeatEntity;
+        if (riding && ride < 0 && CrewP3SGun.seatedAt >= 0) rides++;
+        ride = riding ? ride + 1 : -1;
+        if (!riding && wasRiding && rides >= 1 && CrewP3SGun.seatedAt >= 0) offTicks = 0;
+        if (offTicks >= 0 && !riding) offTicks++;
+        if (offTicks == 6 && !offZeroSent) {                   // Z1 off the seat: a zero packet for the gun is refused (server r 725)
+            offZeroSent = true;
+            CrewNetwork.sendToServer(new CrewGunZeroPacket(CrewGunRules.ZT_GUN, InteractionHand.MAIN_HAND, 450));
+            say("off the seat: CrewGunZeroPacket(GUN, 450) sent");
+        }
+        if (offTicks == 3 && !exitChecked) {                    // two client ticks off the seat (CrewGunView's END-phase exit has run)
+            exitChecked = true;
+            Object raw;
+            try {
+                java.lang.reflect.Field f = CrewGunView.class.getDeclaredField("optics");
+                f.setAccessible(true);
+                raw = f.get(null);
+            } catch (ReflectiveOperationException ex) {
+                raw = "unreadable " + ex;
+            }
+            CrewP3SScope.check("off the seat: sight closed " + !CrewGunView.active() + ", manual " + CrewGunView.manual() + ", optics state " + raw + " (L4' exit clears it)",
+                    !CrewGunView.active() && !CrewGunView.manual() && raw == null);
+        }
+        wasRiding = riding;
+        int r = ride;
+        mc.options.keyUp.setDown(riding && rides == 1 && (r >= 240 && r < 250 || r >= 310 && r < 330));
+        mc.options.keyDown.setDown(riding && rides == 1 && r >= 425 && r < 525);
+        if (!riding || rides != 1) {
+            mc.options.keyShift.setDown(false);
+            return;
+        }
+        boolean tap = r >= 20 && r < 23 || r >= 385 && r < 388 && !CrewGunView.active() || r >= 602 && r < 605;
+        mc.options.keyShift.setDown(tap);
+        if (r == 30) {
+            CrewGunOptics o = CrewGunView.scope();
+            say("sight open " + CrewGunView.active() + ", scope " + o + ", zoom " + CrewGunView.zoom());
+            CrewP3SScope.check("client sight = the T0 scope: reticle " + (o == null ? null : o.reticle()) + " (the HUD draws scope().reticle()), zoom " + CrewGunView.zoom() + " = default 4",
+                    CrewGunView.active() && o != null && "su_tsh".equals(o.reticle()) && Math.abs(CrewGunView.zoom() - 4) < 1e-6);
+        }
+        if (r == 56) CrewP3SScope.check(String.format(Locale.ROOT, "gun at rest: camera vs the server's eyepiece %.4f, vs eyeWorldOnPoce on the client gun %.4f (<= 0.05; %.0f frames)",
+                restServer, restClient, restFrames), restFrames > 5 && restServer <= 0.05 && restClient <= 0.05);
+        if (r == 146) CrewP3SScope.check(String.format(Locale.ROOT, "gun turning 30 deg/s: camera vs the same tick's server eyepiece max %.4f (<= 0.3; %.0f frames)", moveServer, moveFrames),
+                moveFrames > 20 && moveServer <= 0.3);
+        if (r == 150) shot(mc, "p3s-sight-mouse.png");
+        if (r >= 155 && r < 185 && r % 2 == 1) scroll(1);
+        if (r >= 155 && r < 186) note();
+        if (r == 186) {
+            CrewP3SScope.check(String.format(Locale.ROOT, "wheel up x15: zoom max %.2f = magMax 8, never above (%b)", zoomMax, zoomOver), Math.abs(zoomMax - 8) < 1e-6 && !zoomOver);
+            zoomMin = 99;
+        }
+        if (r >= 190 && r < 220 && r % 2 == 0) scroll(-1);
+        if (r >= 190 && r < 221) note();
+        if (r == 221) CrewP3SScope.check(String.format(Locale.ROOT, "wheel down x15: zoom min %.2f = magMin 1, never below (%b)", zoomMin, zoomOver),
+                Math.abs(zoomMin - CrewGunOptics.MAG_MIN) < 1e-6 && !zoomOver);
+        if (r >= 222 && r < 234 && r % 2 == 0) scroll(1);
+        if (r == 255) {                                          // look along the hull's forward axis, level
+            Object ship = CrewGunView.status() == null ? null : VsPhysics.shipAt(mc.level, mc.player.getVehicle().blockPosition());
+            Vec3 f = ship == null ? null : VsPhysics.directionToWorld(ship, new Vec3(1, 0, 0), true);
+            if (f != null) {
+                float yaw = (float) Math.toDegrees(Math.atan2(-f.x, f.z));
+                mc.player.setYRot(yaw);
+                mc.player.setXRot(0);
+                mc.player.yRotO = yaw;
+                mc.player.xRotO = 0;
+            }
+            say("looking along the hull: " + f);
+        }
+        if (r == 288 || r == 345 || r == 420 && !CrewGunView.manual()) {
+            KeyMapping.click(CrewGunKeys.AIM_MODE.getKey());
+            say("V (aim mode) at r=" + r);
+        }
+        if (r == 300) {
+            sens = CrewGunView.sensitivity();
+            say("manual " + CrewGunView.manual() + ", traverse " + sens + " deg/tick");
+        }
+        if (r == 340) shot(mc, "p3s-sight-manual.png");
+        if (r == 395) {
+            RadarAddonNetwork.sendToServer(new CannonScopeFirePacket(CrewP3SScope.mountYard));
+            RadarAddonNetwork.sendToServer(new CannonScopeRangeZeroPacket(CrewP3SScope.mountYard, 450));
+            say("forged CannonScopeFirePacket + CannonScopeRangeZeroPacket(450) sent as the crew gunner (sight open " + CrewGunView.active() + ")");
+        }
+        if (r == 527) shot(mc, "p3s-tilt-manual.png");
+        zero(mc, r);
+    }
+
+    /** CREW-P3S zero (user 11-18 "两种都要", card 3.4), client half - server checks in CrewP3SGun.zero. */
+    static void zero(Minecraft mc, int r) {
+        long now = mc.level.getGameTime();
+        CrewGunOptics o = CrewGunView.scope();
+        if (r == 545) xkey(mc, true);
+        if (r == 548) {
+            say("Z1 before: optics zero " + (o == null ? -1 : o.rangeZero()) + ", X held " + CrewScopeZero.xDown(mc) + ", manual " + CrewGunView.manual());
+            zeroSentAt = now;
+            scroll(1);                                           // the real MouseScrollingEvent -> CrewGunView.scroll (X raw) -> CrewScopeZero
+        }
+        if (r == 551) xkey(mc, false);
+        if (r > 548 && r <= 575 && zeroSeenAt < 0 && o != null && o.rangeZero() == 300) zeroSeenAt = now;
+        if (r == 572) {
+            CrewP3SScope.check(String.format(Locale.ROOT, "Z1 client: optics zero %d (300) %d ticks after the notch (<= 20; the HUD's zero line reads it), X was down %b",
+                            o == null ? -1 : o.rangeZero(), zeroSeenAt < 0 ? -1 : zeroSeenAt - zeroSentAt, xseq >= 2),
+                    o != null && o.rangeZero() == 300 && zeroSeenAt >= 0 && zeroSeenAt - zeroSentAt <= 20);
+        }
+        if (r == 574) shot(mc, "p3s-zero-300.png");
+        if (r == 580) {
+            zoomBeforeNoX = CrewGunView.zoom();
+            scroll(-1);
+            say(String.format(Locale.ROOT, "Z1 wheel down without X: zoom %.2f -> %.2f, X held %b", zoomBeforeNoX, CrewGunView.zoom(), CrewScopeZero.xDown(mc)));
+        }
+        if (r == 586) CrewP3SScope.check(String.format(Locale.ROOT, "Z1 wheel without X: the zoom moved (%.2f -> %.2f), zero kept %d", zoomBeforeNoX, CrewGunView.zoom(), o == null ? -1 : o.rangeZero()),
+                CrewGunView.zoom() != zoomBeforeNoX && o != null && o.rangeZero() == 300);
+        if (r == 592) {
+            CrewNetwork.sendToServer(new CrewGunZeroPacket(CrewGunRules.ZT_GUN, InteractionHand.MAIN_HAND, 9999));
+            say("Z1 forged CrewGunZeroPacket(GUN, 9999) sent");
+        }
+        if (r == 612) {
+            CrewNetwork.sendToServer(new CrewGunZeroPacket(CrewGunRules.ZT_GUN, InteractionHand.MAIN_HAND, 100));
+            say("Z1 sight closed (" + !CrewGunView.active() + "): CrewGunZeroPacket(GUN, 100) sent");
+        }
+        if (r == 626) screen(mc, 1, 7);
+        if (r == 646) {
+            screen(mc, -1, 1);
+            CrewP3SGun.screenOpened = true;
+        }
+        if (r == 666) {
+            CrewScopeZero.sendHand(InteractionHand.OFF_HAND, 200);
+            say("Z2 empty off hand: CrewScopeZero.sendHand(OFF_HAND, 200)");
+        }
+        if (r == 682) {
+            for (int i = 0; i < 50; i++) CrewScopeZero.sendHand(InteractionHand.MAIN_HAND, i % 2 == 0 ? 100 : 150);
+            say("Z2 rate: 50 CrewScopeZero.sendHand(MAIN_HAND, 100 / 150) in one client tick");
+        }
+    }
+
+    static void scroll(double d) {
+        Minecraft mc = Minecraft.getInstance();
+        MinecraftForge.EVENT_BUS.post(new InputEvent.MouseScrollingEvent(d, false, false, false, mc.mouseHandler.xpos(), mc.mouseHandler.ypos()));
+    }
+
+    static void note() {
+        float z = (float) CrewGunView.zoom();
+        zoomMax = Math.max(zoomMax, z);
+        zoomMin = Math.min(zoomMin, z);
+        if (z > 8 + 1e-6 || z < CrewGunOptics.MAG_MIN - 1e-6) zoomOver = true;
+    }
+
+    static void shot(Minecraft mc, String name) {
+        Screenshot.grab(mc.gameDirectory, name, mc.getMainRenderTarget(), m -> say("screenshot " + m.getString()));
+    }
+
+    @SubscribeEvent
+    public static void onRender(RenderLevelStageEvent e) {
+        if (!CrewP3SGun.on() || e.getStage() != RenderLevelStageEvent.Stage.AFTER_SKY || rides != 1 || !CrewGunView.active()) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) return;
+        int r = ride;
+        boolean rest = r >= 35 && r < 55, move = r >= 64 && r <= 140;
+        if (!rest && !move) return;
+        Vec3 cam = e.getCamera().getPosition();
+        Vec3 server = CrewP3SGun.EYE.get(mc.level.getGameTime());
+        if (server == null) return;
+        double ds = cam.distanceTo(server);
+        if (rest) {
+            restFrames++;
+            restServer = Math.max(restServer, ds);
+            CrewGunOptics o = CrewGunView.scope();
+            PitchOrientedContraptionEntity poce = o == null ? null : (mc.level.getEntity(o.poceId()) instanceof PitchOrientedContraptionEntity p ? p : null);
+            Vec3 look = CrewGunView.barrelWorld(mc, e.getPartialTick());
+            if (poce != null && look != null) {
+                Vec3 eye = CannonScopeAttachments.eyeWorldOnPoce(poce, o.side(), e.getPartialTick(), look);
+                restClient = Math.max(restClient, cam.distanceTo(eye));
+            } else {
+                restClient = Double.POSITIVE_INFINITY;
+            }
+        } else {
+            moveFrames++;
+            moveServer = Math.max(moveServer, ds);
+            if (((int) moveFrames) % 40 == 1) say(String.format(Locale.ROOT, "turning r=%d: camera (%.3f, %.3f, %.3f) server eye (%.3f, %.3f, %.3f) %.4f",
+                    r, cam.x, cam.y, cam.z, server.x, server.y, server.z, ds));
+        }
+    }
+}

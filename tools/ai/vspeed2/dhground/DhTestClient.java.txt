@@ -1,0 +1,64 @@
+package com.yourname.radaraddon.selftest;
+
+import com.yourname.radaraddon.RadarAddonMod;
+import net.minecraft.client.Minecraft;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+/** Server test only: once in a world, a screenshot every 20 s, the rough-ground status every 5 s, and the game quits after -Ddhtest.stay seconds (110). */
+@Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
+public final class DhTestClient {
+	private static long joined = -1;
+	private static int shot, said;
+	private static net.minecraft.world.entity.Entity camera;
+	private static double camX, camZ;
+	private static long camAt;
+
+	private DhTestClient() {
+	}
+
+	@SubscribeEvent
+	public static void onTick(TickEvent.ClientTickEvent e) {
+		Minecraft mc = Minecraft.getInstance();
+		if (e.phase != TickEvent.Phase.END || mc.player == null || !Boolean.getBoolean("dhtest.client")) return;
+		if (joined < 0) {
+			joined = System.nanoTime();
+			RadarAddonMod.LOGGER.info("[DHTEST] in the world at {} {} {}", mc.player.getBlockX(), mc.player.getBlockY(), mc.player.getBlockZ());
+		}
+		double s = (System.nanoTime() - joined) / 1e9;
+		if (s >= 20 * (shot + 1) && shot < 6) {
+			shot++;
+			String name = "srv-" + (20 * shot) + "s.png";
+			net.minecraft.client.Screenshot.grab(mc.gameDirectory, name, mc.getMainRenderTarget(), c -> RadarAddonMod.LOGGER.info("[DHTEST] screenshot {}", name));
+		}
+		if (s >= 5 * (said + 1)) {
+			said++;
+			RadarAddonMod.LOGGER.info("[DHTEST] {} s at {} {}: {}", (int) s, (int) mc.gameRenderer.getMainCamera().getPosition().x, mc.player.getBlockZ(), com.yourname.radaraddon.dhground.client.DhGroundClient.status());
+		}
+		// -Ddhtest.cam=<blocks a second>: twenty seconds in, the camera alone flies along +x at that speed, 264 high (100 under a
+		// roof), looking a little down. The player stays where it is and the server knows nothing of it: no chunk is asked for,
+		// and what is under test is the rough ground at full speed over a real connection.
+		int cam = Integer.getInteger("dhtest.cam", 0);
+		if (cam > 0 && s >= 20) {
+			if (camera == null || camera.level() != mc.level) {
+				camera = new net.minecraft.world.entity.decoration.ArmorStand(mc.level, mc.player.getX(), 264, mc.player.getZ());
+				camX = mc.player.getX();
+				camZ = mc.player.getZ();
+				camAt = System.nanoTime();
+				mc.setCameraEntity(camera);
+				RadarAddonMod.LOGGER.info("[DHTEST] the camera flies from {} {} at {} blocks a second", (int) camX, mc.player.getBlockZ(), cam);
+			}
+			long now = System.nanoTime();
+			// (-Ddhtest.camDeg=<degrees>: the heading, 0 is +x, 90 is +z)
+			double deg = Integer.getInteger("dhtest.camDeg", 0);
+			camX += Math.cos(Math.toRadians(deg)) * cam * (now - camAt) / 1e9;
+			camZ += Math.sin(Math.toRadians(deg)) * cam * (now - camAt) / 1e9;
+			camAt = now;
+			camera.setOldPosAndRot();
+			camera.moveTo(camX, mc.level.dimensionType().hasCeiling() ? 100 : 264, camZ, (float) (deg - 90), Integer.getInteger("dhtest.camPitch", 22));
+		}
+		if (s >= Integer.getInteger("dhtest.stay", 110)) mc.stop();
+	}
+}
