@@ -32,7 +32,7 @@
 - SFX-HIT/Opus：[SFX-HIT-1](docs/ai/tasks/2026-11-17-sfx-hit1-impact-audio.md)+[VFX-HIT-1](docs/ai/tasks/2026-11-18-vfx-hit1-impact-visuals.md)+[VFX-HIT-2](docs/ai/tasks/2026-11-18-vfx-hit2-decals-spall-shaders.md)已合；hitsfx=3；部署前按 SFX 卡§7 javap+`[HITSFX] active`。
 - soldier/Opus：[PL-022](docs/ai/plans/PL-022-infantry-drama-friendly-20261117.md) 4A/4A-S/4D1/FIX1/4D2a(friendly_soldier) 已合（未编译、实机待验）；owner campaign/soldier/*；共享 CbcExplosionHooks 1 行、lang。
 - GRP-1 钩锁炮 / Claude（session_01AcTM7PBK7ujiyuffYrC6zX）：[卡](docs/ai/tasks/2026-11-17-grp1-grapple-cannon.md) A、B-a 已合（Opus r2 过；整包编译待验）；共享 RadarAddonMod、NavalCbcBridge、VsPhysics、WeaponFlightChunkSupport、MixinBigCannonNavalMunition、chunkload_weapons.json、lang；遗留 A_MAX 待 B 期真船体。
-- TURRET/Fable（session_01AcTM7NnnYVpQoXMGdj6qam）：[PL-023](docs/ai/plans/PL-023-turret-loader-20261118.md) P1/P1b/P2/P4、P3T A 段已合；P5 在做；owner turret/*；共享 rcws 4 文件（整合会话代管）、BlueprintControlCraft、BlueprintContraptionPrep、DestructionBreaker、CranePartEntity 各 1 处。
+- TURRET/Fable（session_01AcTM7NnnYVpQoXMGdj6qam）：[PL-023](docs/ai/plans/PL-023-turret-loader-20261118.md) P1/P1b/P2/P4、P3T A 段、[P5](docs/ai/tasks/2026-11-18-turret-p5-ballast.md) 已合（P5 整包编译待 Grok，编不过退回；旧档已激活炮塔须收起再激活）；owner turret/*；共享 rcws 4 文件（整合会话代管）、BlueprintControlCraft、BlueprintContraptionPrep、DestructionBreaker、CranePartEntity 各 1 处；vs2 代管 VsPhysics.turretLoad、VsTurretLoadInducer。
 - SCOPE-M1/Opus（session_01AcTM7QjqkGdeo5E2wEzNoT）：现代炮镜按 GHPC M1 重做，`card/scope-m1` 审卡中；owner cannon/ModernCannonScope*。
 - CTAB-1/Opus（session_01AcTM7SJaWMzLVzCG6nTwts）：[卡](docs/ai/tasks/2026-11-18-ctab1-creative-subtabs.md) 物品页档案夹+小类已合（审 r4 过；整包编译待 Grok，libs 需 JEI jar；整合包 `/radar_ctab dump` 后重跑验收 1、6，验收 13、14 实机）；BREAD-FULL 接着开工。
 
@@ -45,7 +45,7 @@
 `RadarAddonNetwork`、`SearchRadarBlockEntity`/`AntennaBindOps`/`AntennaIndex`(PL-008)、`ShipYardOps`、`ShipYardSnapshot`、`RecycleBinScreen`、`LaserPodRackScan`、`NukeSpectacleRenderer`。
 
 ## 最近结果（最多 3 条）
-- 城市（CITY-33–46，规划 v40–v51）已合 integrate，实机待验：[地形台](工作经验/lessons/terrain-bench-1112.md)、[CITY-34](docs/ai/tasks/2026-11-12-city34-town-edge.md)、[CITY-35](docs/ai/tasks/2026-11-13-city35-town-edges.md)、[CITY-36](docs/ai/tasks/2026-11-14-city36-nature.md)、[CITY-37](docs/ai/tasks/2026-11-14-city37-sites.md)、[CITY-38](docs/ai/tasks/2026-11-14-city38-towers.md)、[CITY-39](docs/ai/tasks/2026-11-15-city39-gap-streets.md)、[CITY-40](docs/ai/tasks/2026-11-15-city40-capital-blocks.md)、[CITY-41](docs/ai/tasks/2026-11-16-city41-yards.md)、[CITY-42](docs/ai/tasks/2026-11-16-city42-grand.md)、[CITY-43](docs/ai/tasks/2026-11-17-city43-old-templates-light.md)、[CITY-44](docs/ai/tasks/2026-11-17-city44-showpieces.md)、[CITY-45](docs/ai/tasks/2026-11-17-city45-ruins-squares.md)、[CITY-46 宽街](docs/ai/tasks/2026-11-17-city46-wide-streets.md)（地面 AI 参考场景 [TK-020](工作经验/tech/TK-020-town-nav-refs.md)）、[JRN-1 存档按名字](docs/ai/tasks/2026-11-17-jrn1-state-names.md)；旧城 undo 重刷。
+- 城市（CITY-33–46，规划 v40–v51）已合 integrate，实机待验；明细见[交接归档](docs/ai/archive/2026-11-02-handoff-archive.md)（11-18 移出）。
 
 ## 索引
 - [经验](工作经验/INDEX.md) · [旧交接](docs/ai/ARCHIVE.md)。
