@@ -30,13 +30,13 @@ public final class CamTestClient {
     static final Stats S = new Stats();
 
     static final class Stats {
-        int n, active, wallBehind;
+        int n, active, wallBehind, inBlock;
         double camTiltSum, camTiltMax, hullTiltSum, hullTiltMax;
         double camYSum, camYSq, hullYSum, hullYSq, camPSum, camPSq, hullPSum, hullPSq;
         double distMin = 1e9, distMax = -1, rule = Double.NaN, playerDistSum;
 
         void reset() {
-            n = active = wallBehind = 0;
+            n = active = wallBehind = inBlock = 0;
             camTiltSum = camTiltMax = hullTiltSum = hullTiltMax = camYSum = camYSq = hullYSum = hullYSq = playerDistSum = 0;
             camPSum = camPSq = hullPSum = hullPSq = 0;
             distMin = 1e9;
@@ -50,9 +50,9 @@ public final class CamTestClient {
 
         String line(int phase) {
             return String.format(Locale.ROOT,
-                    "PHASE %d frames %d chaseActive %d | camera roll mean %.2f max %.2f deg | hull roll mean %.2f max %.2f deg | camera y std %.3f m, hull centre y std %.3f m | pivot distance %.2f..%.2f (rule %.2f) | frames behind the wall %d | camera-to-player %.2f | pitch std camera %.3f deg, hull %.3f deg",
+                    "PHASE %d frames %d chaseActive %d | camera roll mean %.2f max %.2f deg | hull roll mean %.2f max %.2f deg | camera y std %.3f m, hull centre y std %.3f m | pivot distance %.2f..%.2f (rule %.2f) | frames behind the wall %d | frames with the camera in a block %d | camera-to-player %.2f | pitch std camera %.3f deg, hull %.3f deg",
                     phase, n, active, n == 0 ? 0 : camTiltSum / n, camTiltMax, n == 0 ? 0 : hullTiltSum / n, hullTiltMax,
-                    std(camYSum, camYSq, n), std(hullYSum, hullYSq, n), distMin > 1e8 ? Double.NaN : distMin, distMax, rule, wallBehind,
+                    std(camYSum, camYSq, n), std(hullYSum, hullYSq, n), distMin > 1e8 ? Double.NaN : distMin, distMax, rule, wallBehind, inBlock,
                     n == 0 ? 0 : playerDistSum / n, std(camPSum, camPSq, n), std(hullPSum, hullPSq, n));
         }
     }
@@ -73,8 +73,8 @@ public final class CamTestClient {
             if (seenPhase > 0) CamTest.say(S.line(seenPhase));
             S.reset();
             seenPhase = p;
-            if (p == 1 || p == 2 || p == 4 || p == 5) mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
-            if (p == 3) mc.options.setCameraType(CameraType.FIRST_PERSON);
+            if (p == 1 || p == 2 || p == 4 || p == 5 || p == 7 || p == 8) mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+            if (p == 3 || p == 6 || p == 9) mc.options.setCameraType(CameraType.FIRST_PERSON);
         }
         if (mc.player != null && p >= 1) {
             mc.player.setYRot(0);
@@ -142,5 +142,8 @@ public final class CamTestClient {
         if (seenPhase == 2 && w != null && mc.level.getBlockState(net.minecraft.core.BlockPos.containing((w.minX + w.maxX) / 2, w.minY + 4, w.minZ)).isSolid()
                 && cp.z < w.maxZ + 0.05) s.wallBehind++;
         s.playerDistSum += cp.distanceTo(mc.player.getEyePosition((float) e.getPartialTick()));
+        net.minecraft.world.level.block.state.BlockState at = mc.level.getBlockState(net.minecraft.core.BlockPos.containing(cp));
+        if (!at.isAir() && !at.getCollisionShape(mc.level, net.minecraft.core.BlockPos.containing(cp)).isEmpty()
+                || at.getBlock() instanceof net.minecraft.world.level.block.LeavesBlock) s.inBlock++;
     }
 }
