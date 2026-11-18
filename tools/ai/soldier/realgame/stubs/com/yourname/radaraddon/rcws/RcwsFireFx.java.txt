@@ -1,0 +1,13 @@
+package com.yourname.radaraddon.rcws;
+
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.phys.Vec3;
+/** Harness stand-in: a little smoke at the muzzle / a tracer-ish puff line (the real FX are this mod's particles). */
+public final class RcwsFireFx {
+    public static void machineGun(ServerLevel l, Vec3 from, Vec3 dir, Vec3 at, boolean hit) {
+        l.sendParticles(ParticleTypes.SMOKE, from.x, from.y, from.z, 2, 0.02, 0.02, 0.02, 0.0);
+        if (hit && at != null) l.sendParticles(ParticleTypes.CRIT, at.x, at.y, at.z, 3, 0.05, 0.05, 0.05, 0.05);
+    }
+    public static void cannonMuzzle(ServerLevel l, Vec3 from, Vec3 dir) { l.sendParticles(ParticleTypes.CLOUD, from.x, from.y, from.z, 6, 0.2, 0.2, 0.2, 0.02); }
+}

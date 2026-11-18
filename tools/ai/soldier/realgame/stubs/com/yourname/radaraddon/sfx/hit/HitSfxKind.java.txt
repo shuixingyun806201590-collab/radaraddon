@@ -1,0 +1,3 @@
+package com.yourname.radaraddon.sfx.hit;
+
+public enum HitSfxKind { RICOCHET, PENETRATE, NONPEN, SURFACE, FLYBY_SUB, FLYBY_SUPER; }

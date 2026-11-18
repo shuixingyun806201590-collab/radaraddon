@@ -1,0 +1,12 @@
+package com.yourname.radaraddon;
+
+import net.minecraftforge.fml.common.Mod;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+/** SOLDIER-4A real-game harness: the mod's main class stand-in (the soldier package registers itself through event subscribers). */
+@Mod(RadarAddonMod.MOD_ID)
+public final class RadarAddonMod {
+    public static final String MOD_ID = "radaraddon";
+    public static final Logger LOGGER = LoggerFactory.getLogger("radaraddon");
+    public RadarAddonMod() { LOGGER.info("[SoldierTest] harness mod loaded"); }
+}

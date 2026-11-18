@@ -1,0 +1,8 @@
+package com.yourname.radaraddon.sfx.hit;
+
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
+public final class HitSfxService {
+    public static void report(ServerLevel level, Vec3 at, HitSfxKind kind, HitSfxMaterial material, HitSfxCaliber caliber, int origin, double speed, Entity round) {}
+}

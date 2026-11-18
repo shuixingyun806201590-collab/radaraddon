@@ -1,0 +1,11 @@
+package com.yourname.radaraddon.bread.entity;
+
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+public class FarrocketexplosiontansheEntity extends AbstractArrow {
+    public FarrocketexplosiontansheEntity(EntityType<? extends AbstractArrow> t, LivingEntity owner, Level l) { super(t, owner, l); }
+    @Override protected ItemStack getPickupItem() { return ItemStack.EMPTY; }
+}

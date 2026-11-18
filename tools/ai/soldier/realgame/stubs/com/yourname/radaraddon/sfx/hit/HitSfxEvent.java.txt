@@ -1,0 +1,3 @@
+package com.yourname.radaraddon.sfx.hit;
+
+public final class HitSfxEvent { public static final int ORIGIN_GENERIC = 0, ORIGIN_TURRET = 1, ORIGIN_SOLDIER = 2; }

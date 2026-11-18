@@ -1,0 +1,12 @@
+package com.yourname.radaraddon.campaign;
+
+import java.util.ArrayDeque;
+/** Harness stand-in: town 0 is besieged while the test runs; every sector held by the enemy (FOE = 1). */
+public final class CampaignCitySiege {
+    static final long ORDER_TTL = 30 * 20;
+    public static final ArrayDeque<CampaignSiegeInfantryOrder> infantryOrders = new ArrayDeque<>();
+    public static volatile com.yourname.radaraddon.campaign.siege.SiegeInfantrySource infantry;
+    public static boolean enabled(CampaignSavedData d) { return true; }
+    public static boolean besieged(int slot) { return slot == 0; }
+    public static int holder(int slot, int sector) { return -1; }   // SoldierObjective.FOE
+}

@@ -1,0 +1,48 @@
+#!/bin/bash
+# SOLDIER-4A real-game harness: real campaign/soldier (incl. client), siege / city / rail pure classes, the soldier part of
+# fleet/client SamModels (its fleet-catalogue methods cut out here) + stubs/ + driver -> test mod jar (official names, renamed to SRG).
+# Usage: RG=/path/to/harness bash tools/ai/soldier/realgame/build.sh.txt   (RG built as in README.md: Forge only, cp.txt, compile.sh,
+# official2srg.tsrg, mc-official.jar)
+set -e
+ROOT=$(cd "$(dirname "$0")/../../../.." && pwd)
+HERE=$ROOT/tools/ai/soldier/realgame
+J=$ROOT/src/main/java/com/yourname/radaraddon
+W=$RG/soldiermod
+rm -rf $W && mkdir -p $W/src $W/res/META-INF $W/classes
+# stubs and driver
+( cd $HERE/stubs && find . -name '*.java.txt' ) | while read f; do mkdir -p $W/src/$(dirname $f); cp $HERE/stubs/$f $W/src/${f%.txt}; done
+mkdir -p $W/src/com/yourname/radaraddon/campaign/soldier/client
+cp $HERE/SoldierGameTest.java.txt $W/src/com/yourname/radaraddon/campaign/soldier/SoldierGameTest.java
+cp $HERE/SoldierTestClient.java.txt $W/src/com/yourname/radaraddon/campaign/soldier/client/SoldierTestClient.java
+# SamModels: the real file without its two fleet-catalogue methods (launcher / missile)
+mkdir -p $W/src/com/yourname/radaraddon/fleet/client
+python3 - "$J/fleet/client/SamModels.java" "$W/src/com/yourname/radaraddon/fleet/client/SamModels.java" <<'PY'
+import re, sys
+s = open(sys.argv[1]).read()
+s = s.replace("import com.yourname.radaraddon.fleet.*;\n", "")
+i = s.index("\n public static void launcher(FleetLauncherKind")
+j = s.index("\n }\n", s.index("\n public static void missile(FleetRound")) + 4
+s = s[:i + 1] + s[j:]
+assert "FleetLauncherKind" not in s and "SamCatalog" not in s, "SamModels cut failed"
+open(sys.argv[2], "w").write(s)
+PY
+cp $HERE/mods.toml.txt $W/res/META-INF/mods.toml
+echo '{"pack":{"description":"soldier-4a","pack_format":15}}' > $W/res/pack.mcmeta
+# resources: the soldier art, lang, the damage type and its tags
+R=$ROOT/src/main/resources
+mkdir -p $W/res/assets/radaraddon/sam_models $W/res/assets/radaraddon/textures/sam $W/res/assets/radaraddon/lang $W/res/data
+cp $R/assets/radaraddon/sam_models/soldier_* $W/res/assets/radaraddon/sam_models/
+cp $R/assets/radaraddon/textures/sam/soldier_* $W/res/assets/radaraddon/textures/sam/
+cp $R/assets/radaraddon/lang/zh_cn.json $R/assets/radaraddon/lang/en_us.json $W/res/assets/radaraddon/lang/
+mkdir -p $W/res/data/radaraddon/damage_type $W/res/data/minecraft/tags/damage_type
+cp $R/data/radaraddon/damage_type/soldier_shot.json $W/res/data/radaraddon/damage_type/
+cp $R/data/minecraft/tags/damage_type/bypasses_armor.json $R/data/minecraft/tags/damage_type/bypasses_enchantments.json $W/res/data/minecraft/tags/damage_type/
+$RG/compile.sh $W/classes $(find $J/campaign/soldier -name '*.java') $(find $J/campaign/siege $J/campaign/city $J/campaign/rail -name '*.java') \
+  $J/campaign/CampaignSiegeInfantryOrder.java $J/campaign/contest/ContestGroundPlan.java $J/fleet/client/SamNode.java $J/fleet/client/SamTrack.java \
+  $(find $W/src -name '*.java')
+mkdir -p $W/jar && cp -r $W/classes/* $W/jar/ && cp -r $W/res/* $W/jar/
+(cd $W/jar && jar cf ../soldier-official.jar .)
+FART=$(find $RG/client/libraries -name 'ForgeAutoRenamingTool-*-all.jar' | head -1)
+mkdir -p $RG/game/mods
+java -jar $FART --input $W/soldier-official.jar --output $RG/game/mods/soldier-4a.jar --names $RG/official2srg.tsrg --lib $RG/mc-official.jar 2>&1 | tail -1
+echo "built $RG/game/mods/soldier-4a.jar"

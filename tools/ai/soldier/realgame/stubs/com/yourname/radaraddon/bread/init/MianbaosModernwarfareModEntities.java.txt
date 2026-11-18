@@ -1,0 +1,10 @@
+package com.yourname.radaraddon.bread.init;
+
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.projectile.AbstractArrow;
+import java.util.function.Supplier;
+/** Harness stand-in: the launchers are not in the test squads; these types are never asked for. */
+public final class MianbaosModernwarfareModEntities {
+    public static final Supplier<EntityType<? extends AbstractArrow>> ANTIAIRMISSILETANSHE = () -> null;
+    public static final Supplier<EntityType<? extends AbstractArrow>> FARROCKETEXPLOSIONTANSHE = () -> null;
+}

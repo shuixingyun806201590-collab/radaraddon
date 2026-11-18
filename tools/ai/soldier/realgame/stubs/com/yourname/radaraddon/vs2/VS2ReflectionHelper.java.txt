@@ -1,0 +1,13 @@
+package com.yourname.radaraddon.vs2;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
+/** Harness stand-in: no VS. The fake aircraft of the drone scene (SoldierGameTest.AIR) is "ship" 7001 with its own box. */
+public final class VS2ReflectionHelper {
+    public static boolean isLiveMinecraftLevel(Level level) { return level != null; }
+    public static Object getShipManagingPos(Level level, BlockPos pos) { return null; }
+    public static Object getLoadedShipById(Level level, long id) { return id == 7001 && com.yourname.radaraddon.campaign.soldier.SoldierGameTest.airBox != null ? "fake-aircraft" : null; }
+    public static Object getLoadedShipById(long id) { return null; }
+    public static AABB getShipAABB(Object ship) { return "fake-aircraft".equals(ship) ? com.yourname.radaraddon.campaign.soldier.SoldierGameTest.airBox : null; }
+}

@@ -1,0 +1,12 @@
+package com.yourname.radaraddon.campaign;
+
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.phys.Vec3;
+/** Harness stand-in: no hulls; the test player is "exempt" (not a target) while SoldierGameTest.hidden is set (scene 2, 3). */
+public final class CampaignIntel {
+    public static Vec3 playerPos(ServerPlayer p) { return p.position(); }
+    public static long playerShip(ServerPlayer p) { return 0; }
+    public static boolean airborne(ServerLevel l, ServerPlayer p) { return false; }
+    public static boolean exempt(CampaignSavedData d, ServerPlayer p) { return com.yourname.radaraddon.campaign.soldier.SoldierGameTest.hidden; }
+}
