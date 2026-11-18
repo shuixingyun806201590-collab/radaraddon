@@ -2182,6 +2182,7 @@ public final class SoldierChecks {
         check(goal.contains("if (squad != null && squad.tradeSoldier && seenAt == squad.tradeAt)"), "4b3: contract: trade offsets only on a soldier's kill");
         check(goal.contains("sense.atPeek = peekSpot != null && sameCell(peekSpot);") && goal.contains("sense.atOrigin = peekOrigin == null || sameCell(peekOrigin);"),
                 "4b3: contract: at the peek / back home by the cell (a 1-block lean-out is not 'home')");
+        check(goal.contains("Path exact = s.getNavigation().createPath(BlockPos.containing(tx, ty, tz), 0);"), "4b3: contract: a peek / its way back paths to the cell itself (accuracy 0)");
         String fsl = code(src("campaign/soldier/FriendlySoldier.java"));
         check(body(fsl, "public void readAdditionalSaveData(CompoundTag tag)").contains("holdYaw = tag.contains(HOLD_YAW) ? tag.getFloat(HOLD_YAW) : yBodyRot;"), "4b3: contract: FsHoldYaw read, an older save takes the body's way");
         String fg = code(src("campaign/soldier/FriendGroup.java"));

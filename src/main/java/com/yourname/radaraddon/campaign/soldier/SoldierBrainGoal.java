@@ -1019,6 +1019,12 @@ public final class SoldierBrainGoal extends Goal {
         }
         nextPath = now + SoldierPathBudget.repath(near);
         lastGo = go;
+        if (go == SoldierBrain.GO_PEEK || go == SoldierBrain.GO_RETURN) {
+            // SOLDIER-4B3 (review V1): a peek is often one block - moveTo's path takes "within 1" as there already (the soldier
+            // never stepped out; 31 % of the batch's peeks moved under 0.3); the cell itself (accuracy 0)
+            Path exact = s.getNavigation().createPath(BlockPos.containing(tx, ty, tz), 0);
+            if (exact != null && s.getNavigation().moveTo(exact, speed)) return;
+        }
         s.getNavigation().moveTo(tx, ty, tz, speed);
     }
 
