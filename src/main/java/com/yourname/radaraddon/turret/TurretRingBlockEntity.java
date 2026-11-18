@@ -199,6 +199,12 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 	/** Stowed at once, as built: no turning back first (the caller is about to capture the ship's blocks). */
 	public void disassemble() {
 		if (level instanceof ServerLevel sl && active && VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
+			if (part() == null) {
+				// re-review low item: the part entity has not come in with its chunk yet - stowing now would clear the
+				// table and leave the turret's blocks in an entity nobody owns. Said, nothing changed.
+				LOG.warn("[turret] ring {}: asked to stow for a ship capture but its part {} is not loaded yet - left active", worldPosition.toShortString(), partId);
+				return;
+			}
 			putBack(sl, true, null);
 		}
 	}
