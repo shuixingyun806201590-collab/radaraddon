@@ -127,3 +127,19 @@ CBC 及附属模组的实弹、我们的地面炮塔、RCWS、士兵子弹命中
 - ④ 问题 4（建议，已做）：`HitSfxClient.receive` 对每个事件的视觉单独 try/catch，出错时打完整堆栈（前 5 次，之后每 200 次一次），不会再连累这一批的音效。
 - ⑤ 第 5、7 段已按实情更新。
 - 注意：同一分支上已经接着做 VFX-HIT-2（[卡](2026-11-18-vfx-hit2-decals-spall-shaders.md)），hitsfx 协议现在是 "3"。复审时请把 VFX-HIT-2 一起看，或者只看上面四处。
+
+### 8.3 复审（Claude Opus 5.5 审查子会话，11-18）
+范围：返工提交 `c6ac75853`（分支头 `ebf8d58c4`），只核对 8.1 的返修清单。
+
+**结论：通过。** 8.1 的阻断已修，自检第 5 段那条现在和代码一致。本卡和 VFX-HIT-2 在同一分支上，合线要等 VFX-HIT-2 修完一起合（见该卡 §8）。
+
+逐条核对：
+- ① 阻断（TK-015 规则 1）**已修**。`vs2/ShipAnchor.storagePoint`（`ShipAnchor.java:60-66`）先用 `VsPhysics.shipById`，再用 `pointToLocal(ship, world, false)` 把世界点换回船坞点；shipId=0、找不到船或换算失败时原样返回世界点。三处上报点都改了：地面炮塔 `GroundTurretArmor.java:104,136` 用 `e.shipId()`（`:93`），RCWS `RcwsRoundService.java:244` 和士兵 `SoldierFire.java:117` 用 `hit.shipId()`。上报后 `HitSfxService.report` 里的 `ShipAnchor.at` 拿到的是船坞点，所以能带上船锚。服务端用的是物理变换，和 `WorldShipRayClip` 和炮塔 `shape()` 算世界点时用的同一个变换，前后对得上。
+- ② 船上表面查询**已修**。`HitVfxClient.surface`（`:350-359`）在船上用船坞点 `e.lx/ly/lz` 查方块，法线用船坞系的命中面；没有命中面时，用渲染变换的转置把入射方向换到船坞系再取反。
+- ③ 线格式往返测试**已补**。`tools/ai/test_hit_vfx_wire.py` 用真 `FriendlyByteBuf` 测 16 项，覆盖：不在船上、在船上（船坞 3 个 double 精确还原，字节数正好多 24 字节加 varlong 的差）、坏事件被丢弃且下一条不错位、截断包抛异常、25 条拒收、编码时截到 24 条。**本环境未跑**（没有 MC/Forge 类路径，脚本打印 SKIPPED 并退出 2）。我采信执行者的证据：`evidence/vfx-hit2-compile.txt` §3 是 16/16，`vfx-hit2-regression-old-code.txt` §2 显示测试在旧代码上编译不过。我另外人工核对了 `HitSfxBatchPacket` 的协议 3：encode 和 decode 的字段顺序对称，face 和 exit 两个字节在 `sane()` 判断之前就已经读完。
+- ④ 逐事件异常保护**已做**。`HitSfxClient.receive`（`:43-47`）对每个事件的视觉单独 `catch RuntimeException`，出错时打完整堆栈（前 5 次，之后每 200 次一次），不会再连累这一批的音效。
+- ⑤ 第 5、7 段已按实情更新，石头中口径闪光的偏差已在卡里注明。
+
+复跑（本审查容器，`ebf8d58c4`）：test_hit_vfx 99/99，变异 39/39；test_hit_sfx 188/188，变异 22/22；`vfx_textures.py --check` 通过。
+
+遗留（低，不挡合并）：地面炮塔的装甲块是 Create 装配体方块，不在船坞世界里。所以船锚只能让热斑跟车体走，不会跟炮塔转动。热斑只存在 30 tick，这点误差可以接受。另外，坦克在行驶中被打时热斑是否跟车，仍在“游戏内检查项（交整合）”里待验。

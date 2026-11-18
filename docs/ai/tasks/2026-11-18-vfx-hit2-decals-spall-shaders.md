@@ -107,3 +107,70 @@
 - OP-01 背面效果只认爆炸战斗部（第 2 段）；它对爆炸弹是否生效，本卡未验。
 
 ## 8 审查结论
+
+### 8.1 代码审查（Claude Opus 5.5 审查子会话，11-18）
+范围：`ee661765d..ebf8d58c4`，代码在 `c6ac75853`，证据和卡在 `99aa380c3`、`ebf8d58c4`。按 REVIEW.md 的 1→5 步做完。
+
+**结论：修后合。** 没有阻断。协议、光影路径、船上痕迹的变换和测试都站得住。有 2 条中等问题，都出在“没有命中面 / 打在装配体上”的来源（地面炮塔、RCWS、士兵）。第 6 段对这些来源的说法也要改。由执行者修，审查者复审一次，只看下面列的几处。返修基线是 `feat/sfx-hit-vfx@ebf8d58c4`。
+
+**1 交付物**：齐。远端 `feat/sfx-hit-vfx` 的头是 `ebf8d58c4`，`merge-base` 和基线 `ee661765d` 一致（基线是它的祖先）。提交号和第 5 段一致，自检每项都有证据文件。
+
+**2 逐条验收**
+- 4a **完成**。`test_hit_vfx.py` 调用真实的 `HitVfxMath/HitVfxMarks/HitSfxEvent`，覆盖了：
+  - 出口：1、2、4 格板（`:154-158`）；命中点在板前 0.2 格时，误差在一步以内；起步 1.5 格内没有实心时为 0.5；8 格内走不出、碰到未加载、没有方向时都为“没有”；斜穿；先隔空再碰到板。
+  - 命中面：6 个面，非轴对齐的法线算未知；面的切向轴叉乘等于法线。
+  - 痕迹：5 种痕迹的种类、尺寸按口径单调，土和水没有，超过 192 格没有，飞越没有。
+  - 车内崩落：只在击穿且有出口时出现，“最少”档只留闪光，数量随距离缩放。
+  - 量化：exit 往返，255 表示没有，超范围截到 254。
+  - 变异 39/39 全部杀死，每条都有意义（exit-gone-is-none、exit-unloaded-passes、face-loose、face-axes-wound-in 等）。
+- 4b **完成**。`HitSfxNetwork` 协议是 "3"；主通道 377、ext 13 未变（源码约定有断言）。新类都是顶层类（`HitVfxCells` 是接口，provider 单独成文件）。`HitSfxBatchPacket` 两个方向都处理 face 和 exit（`:41-42`、`:60-61`）。`git diff ee661765d` 显示 OP-01 文件没有改动。`test_hit_sfx.py` 只把协议断言从 2 改成 3。
+- 4c **完成**。我在 `ee661765d` 的检出上跑 `test_hit_vfx.py --src=…`，缺 `HitVfxCells/HitVfxMarks`，退出码 1。`test_hit_vfx_wire.py` 本环境未跑（见 §3），采信执行者的证据（在旧代码上编译不过）。
+- 4d **部分**（和 VFX-HIT-1 同样的情况）。测试模组 0 错误。全量编译只在 1.2 万条缺依赖错误的背景下数了“改动行”：4 条，都是 AT 或 JSR305 缺失造成的，我核对过这个判断成立。而且测试模组里的 `ShipAnchor` 是替身，所以 `storagePoint/directionToLocal` 只在全量编译里出现过。真正的 `reobfJar --offline` 留到整合时做。
+- 4e **部分**。
+  - 录像里看到了：凹坑（K 道）先红热再转暗并留住；擦痕（C 道，偏淡）；石头小坑（L 道，相邻方块上的留住了）；车内崩落（J 道，和 A 道同为 1 格铁板，机位在板后。我接受用它代替 A 道。服务端 A 道的 exit=0.50，说明出口算对了）。日志没有本模组的 WARN/ERROR。
+  - 黑洞只在 CBC 打掉方块前闪了约 0.4 秒。这是机制使然：CBC 击穿必定打掉被击方块，痕迹跟着移除。录像看到了，但“留住的黑洞”目前没有任何来源能产生，见问题 1。
+- 4f **完成**（允许的形式）。在 Oculus 1.8.0 + Embeddium + BSL v8.4 下真跑了两轮，用的是真 `ShaderPipelineCompat`。自发光和受光的对比有录像记录。字节码证据（`evidence/vfx-hit2-oculus-eyes.txt`）说明粒子阶段的 `getRendertypeEyesShader` 落到 `ENTITIES_EYES`，阴影阶段落到 `SHADOW_ENTITIES_CUTOUT`，我们的批次在阴影阶段不输出，推理成立。阴影阶段如实记为运行待验。
+- 第 6 段自报的偏差，**全部接受**：
+  - 痕迹尺寸放大：有第 4 轮录像为据，属于视觉取舍；客户端仍限制半尺寸 ≤0.48，不会超出一格的面。
+  - 贴图 5 张：粒子 ID 仍然只有一个 `radaraddon:hit_decal`；红热层共用 `hit_glow`。
+  - 多录 J/K/L 三道：只是多给了证据。
+  - 第 4 段验收原文没有被删改。
+
+**3 测试复跑（本审查容器，`ebf8d58c4`）**：
+- test_hit_vfx 99/99，源码约定 ok，变异 39/39。
+- test_hit_sfx 188/188，变异 22/22。
+- `vfx_textures.py --check` 通过。
+- `test_hit_vfx_wire.py` 打印 SKIPPED 并退出 2，**本环境未跑**（没有 MC/Forge 类路径），不算通过。执行者的证据是 16/16。我人工核对了 encode 和 decode 对称，两个新字节都在 `sane()` 判断之前读完。
+
+**4 问题**
+1. **中：地面炮塔的命中打在 Create 装配体方块上，服务端算出口和客户端留痕都读不到这些方块。**
+   - 场景：坦克炮塔被 CBC 大口径击穿（`GroundTurretArmor` 走 PENETRATE 分支）。
+   - 原因：炮塔块在装配体里（`shape()` 取的是 `part.getContraption().getBlocks()`，`GroundTurretArmor.java:161-167`），船坞世界里那一格是空气。命中点又是半径 0.75 的球面交点（`BLOCK_R`，`sphereT`），落在方块面外约 0.25 格。
+   - 错误结果：
+     - 服务端 `HitSfxService.cell` 沿弹道读到的全是空气，exit 恒为 `EXIT_GONE` 0.5。崩落起点在“球面外 0.25 + 0.6”处，也就是装甲块内部，而不是装甲背面。如果弹道 1.5 格内碰到车体方块，出口会落在车体后面。
+     - 客户端 `decal()` 查到空气，直接 return，炮塔命中永远不留痕。
+     - 所以第 6 段“留得住的黑洞只会来自地面炮塔装甲、RCWS、士兵”不成立：炮塔不留痕；RCWS 和士兵只上报 NONPEN/SURFACE，永远不会是黑洞。
+   - 修法：`ORIGIN_TURRET` 不做出口步进（exit=-1，不出崩落）。或者另给一个“按命中点 + 入射方向 × 装甲厚度”的固定出口，比如 1 格，然后在卡上写明。痕迹在装配体上做不了（需要装配体锚点，超出本卡范围），在第 6、7 段如实写“炮塔命中只有热斑，不留痕”，并把 4e 的黑洞记为“只闪现”。
+2. **中：RCWS 和士兵不传命中面，客户端按“入射方向的主轴”猜面，斜射时会猜错。**
+   - 场景：士兵或 RCWS 以约 40° 俯角打在方块顶面。
+   - 原因：两处 `report(..., dir, null)` 都没传 storageNormal，face 是未知。客户端 `HitVfxClient.java:205-207` 先拿零法线去吸附（失败），再用 `dominantFace(-dir, 0.6)`：水平分量 cos40≈0.77 大于竖直分量 0.64，于是取了侧面。
+   - 错误结果：方块检查用的是 `pt − nf×0.01`，仍然落在被击方块里，所以照样会生成痕迹，但贴在了同一方块的侧面上：要么埋进相邻方块看不见，要么出现在没被打的那一面。机枪连射时这种情况很常见。
+   - 修法：服务端两处调用已经有 `hit.blockPos()` 和命中点（换算后在同一坐标系），可以用“命中点离这一格哪个面最近”求出面，作为 storageNormal 传过去。这样世界和船上都能拿到准确的 face，客户端那套猜测只留给真正未知的情况。顺手给这个求面函数加 1 条纯逻辑断言。
+3. **低：** `test_hit_vfx.py` 的 OP-01 检查放过的是 git 退出码 128，但在非 git 目录里 `git -C … diff` 返回的是 1（“Could not access”），所以在导出的树上跑会误报“OP-01 files changed”。我在试合并树上碰到了，用 `git diff ee661765d <合并树>` 核对过，OP-01 确实没动。建议先用 `rev-parse` 判断是不是仓库，不是就跳过。
+4. **低：** 4a 缺一条断言：NONPEN 带 exit≥0 时也不应该出崩落（现在只有 kind 条件把关，没有测试锁住）。另外，痕迹被挤出 200 上限时，它的红热层不会一起移除。红热层最长 40 tick，可以不改。
+- 已核对，没有问题的部分：
+  - TK-015 规则 1：船上痕迹的四个角记在船坞系，每帧用该船的渲染变换换算，同一帧同一条船只查一次（`corners`，`FRAME_SHIPS` 在 `AFTER_SKY` 换帧）；船不在本机时用生成时记下的世界角。擦痕方向用渲染变换的转置求局部方向。服务端出口步进在船坞系里做（`ShipAnchor.directionToLocal`）。崩落和火花一样，生成时用锚点解析出位置，之后自由飞行，和 VFX-HIT-1 已接受的做法一致。
+  - 规则 2 / AGENTS：出口步进先 `isLoaded` 再读方块，碰到未加载就停，最多 32 步，只在击穿时做，开销可以忽略。
+  - 光影落点经验：自发光走 eyes 着色器 + `NEW_ENTITY` + `PackEmissive.mark`，顶点格式按批次的 `entity()` 切换（`HitVfxVertex`）；阴影阶段 `skip`；暗色层、碎片、尘云、烟走原版半透明并受光；其他光影包退回原版半透明。`begin`/`end` 成对，状态只在一个批次内有效。
+  - 登出时清 `DECALS` 和 `FRAME_SHIPS`。没有吞异常，没有 tick 内 IO，没碰 Registry 改名和存档。
+
+**5 试合并**：`git merge-tree --write-tree origin/integrate-20261014 ebf8d58c4`。
+- 只有文档冲突：`AGENTS_HANDOFF.md`、`工作经验/INDEX.md`。
+- `SoldierFire.java`、`HitSfxBridge.java`、`test_hit_sfx.py` 自动合并。语义核对：合并后 `SoldierFire.hitSfx` 仍调用 `storagePoint`；GRP-1 的抓钩口径分支和本卡互不影响。
+- 在合并树上重跑：test_hit_vfx 99/99，test_hit_sfx 188/188（源码约定 ok，含 GRP-1 断言），贴图检查通过。test_hit_vfx 的源码约定在导出树上误报 OP-01，原因见问题 3。
+
+**返修清单**（执行者修，审查者复审一次）：
+- ① 问题 1（必改）：炮塔不做出口步进，或改用固定出口；第 6、7 段改成实情。
+- ② 问题 2（必改）：RCWS 和士兵由服务端求出命中面并传过去，加 1 条断言。
+- ③ 问题 3、4（建议）。
+- 复审只看 `HitSfxService/GroundTurretArmor/RcwsRoundService/SoldierFire` 的改动和测试，以及卡的第 6、7 段。VFX-HIT-1 §8.3 已通过，两卡在同一分支，本卡修完后一起合线；部署时双端同 jar（hitsfx 协议 3）。
