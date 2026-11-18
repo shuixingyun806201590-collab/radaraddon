@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：r2（审卡 r1 退回，M1–M10 已改，S1–S7 已采纳），待复审
+- 状态：已审（r2 复审有条件通过，N1–N4 和 B1–B5 已在卡上改，代码审查时核对）；等 4D1 代码审查通过后开工
 - 来源：紧急 bug。4D1 审卡（S2）发现，用户 11-18 拍板：
   - 单开一张卡；
   - 改用 `CampaignIntel.playerPos` 并检查 inWorld；
@@ -77,7 +77,7 @@
 - `nearest(double[][] pts, x, z)`：水平最近距离；`pts` 为空时返回 `Double.MAX_VALUE`。
 - `count(double[][] pts, x, z, r)`：r 以内的点数。
 - **按 tick 的缓存**：新增顶层纯类 `SoldierWhereCache`。
-  - `get(long tick, UUID id, Supplier<double[]> compute)`：换 tick 时清空。同一 tick 内同一个 id 只算一次，**换算失败的结果也缓存**（用 `containsKey` 判断，或存哨兵值）。
+  - `get(long tick, UUID id, Supplier<double[]> compute)`：换 tick 时清空。只用于主世界：调用方只有主世界的围城代码，注释里写明（复审 B4）。同一 tick 内同一个 id 只算一次，**换算失败的结果也缓存**（用 `containsKey` 判断，或存哨兵值）。
   - 提供 `computed()` 计数，给测试用。
   - `clear()`。
 
@@ -93,12 +93,12 @@
 | 编号 | 位置 | 改法 |
 |---|---|---|
 | 1 | `referenceDistance` | `SoldierWhere.nearest(points, sx, sz)`，旁观者照旧排除 |
-| 2 | `spawnSquad` | `near` 和 `players` 都用 `at()`，`players` 用 `SoldierWhere.count` 算 |
-| 3 | `objectives` | 改调 `SiegeTally.sectorOf(sec, at.x, at.y, at.z, 地面高度, aboard)`，和攻城的占领口径一致：高空飞过、坐在飞机上的不算占扇区。`ground` 和 `aboard` 的取法照抄 `CampaignCitySiege.java:415-417` 的调用方式，只调用不改 |
+| 2 | `spawnSquad` | `near` 和 `players` 都用 `at()`，`players` 用 `SoldierWhere.count` 算。成功日志 `:247` 加上 `players` / `flying` / `vehicles` 三个数（复审 B2） |
+| 3 | `objectives` | 改调 `SiegeTally.sectorOf(sec, at.x, at.y, at.z, ground, aboard)`，和攻城的占领口径一致：高空飞过、坐在飞机上的不算占扇区。`aboard` 直接调 `CampaignIntel.airborne(l, p)`。`ground` 在 `SiegeInfantry` 里**同口径重写**，给现有的 `ground(l, SiegeSoldier)`（`:149-152`）加一个按 xyz 的重载：区块已加载（`getChunkNow`）时取 `MOTION_BLOCKING_NO_LEAVES` 地表高度，未加载时返回 `floor(at.y)`，和 `CampaignCitySiege.ground`（`:922`，私有方法，调不到）一致（复审 N1） |
 | 4、6 | `spawnPoint` / `spawnContest` | 开头算好 `points`，内层用 `SoldierWhere.nearest` / `count` |
-| 5 | `testSquad` | 用 `at` 找城镇；可站格从 `at` 出发，找不到时退回 `BlockPos.containing(at.x, 地表高度, at.z)`（用 heightmap 落地，不刷在飞机机体里）。原始坐标在船坞时，看向方向用 `VsPhysics.directionToWorld(ship, look, false)` 换算；找不到船就照用原方向，标为运行待验。玩家在船上时，从载具包围盒外 2 格起找可站格，避免刷进车体 |
-| 7 | `SoldierHearing` | `take()` 里先做便宜的过滤（音量、主世界、`enabledNow`、20 tick 节流）。`atEntity` 用 `at()`。`atPosition` 先拿声音位置：在世界外时才过 `BlastWorldPoint.worldOrNull`，结果**再过 inWorld**，不过就丢掉；比距离用 `at()` |
-| 8 | `down` | killer 是真玩家（排除 `FarCoordEntityGuard.isForgeFakePlayer`，即 TAOV 的 AiBoundFakePlayer）时用 `at()`。拿到 null 时不记搜索，报复点退回兵自己的位置。非玩家击杀者照旧 |
+| 5 | `testSquad` | 用 `at` 找城镇；可站格从 `at` 出发，找不到时退回 `BlockPos.containing(at.x, 地表高度, at.z)`（用 heightmap 落地，不刷在飞机机体里）。取地表高度前先用 `getChunkNow` 判断区块已加载，未加载就不刷，并告诉玩家（复审 N4：只读已加载区块）。原始坐标在船坞时，看向方向用 `VsPhysics.directionToWorld(ship, look, false)` 换算；找不到船就照用原方向，标为运行待验。玩家在船上时，从载具包围盒外 2 格起找可站格，避免刷进车体 |
+| 7 | `SoldierHearing` | `take()` 里先做便宜的过滤（音量、主世界、`enabledNow`、20 tick 节流）；`atPosition` 在开头先查一遍这些，再做换算（复审 B5）。`atEntity` 用 `at()`。`atPosition` 先拿声音位置：在世界外时才过 `BlastWorldPoint.worldOrNull`，结果**再过 inWorld**，不过就丢掉；比距离用 `at()` |
+| 8 | `down` | killer 是真玩家（排除 `FarCoordEntityGuard.isForgeFakePlayer`，即 TAOV 的 AiBoundFakePlayer）时用 `at()`。其他击杀者（含假玩家，它们坐在 AI 船上，同样在船坞里）的位置要过 `SoldierWhere.inWorld`，代码里不再出现裸的 `killer.position()`。拿到 null 或不在世界内时，不记搜索，报复点退回兵自己的位置（复审 N3） |
 | 9 | `contact` | 改走 `at()`，用缓存，并过 inWorld |
 
 ### 3.4 不做
@@ -110,16 +110,19 @@
 - 一名玩家原始坐标 (2.87e7, 64, 2.87e7)，`convert` 返回城中心旁 20 格。用 `SoldierWhere.pick` → `nearest` / `count`，再接 `SoldierPathBudget.asleep` / `look`，以及 `SiegeSectors.of(CityPlan)` 的扇区判断：
   - 最近距离 20，不睡，看目标周期是近档 5 tick；
   - 城内玩家数 1；
-  - 扇区判断等于换算后位置所在的扇区（或按 `sectorOf` 的口径）。
+  - 扇区判断按 `SiegeTally.sectorOf` 断言，至少三个用例（复审 N2）：
+    - 坦克驾驶员在地表附近：返回该扇区；
+    - 飞机上的玩家高出地表 30 格：返回 −1；
+    - 步行玩家低于楼顶 25 格：返回 −1。
 - **反例**：
   - `convert` 也返回船坞坐标，`pick` 返回 null，`nearest` 为 `MAX_VALUE`（睡），城内玩家数 0；
   - `convert` 返回 NaN，结果同上。
-- **步行玩家**：原始坐标在世界内时 `pick` 不调 `convert`（计数为 0），返回原始坐标。
+- **步行玩家**：原始坐标在世界内时 `pick` 不调 `convert`（计数为 0），返回原始坐标，逐项不变；扇区判断改按 `sectorOf`（见第 5 段第 5 条）。
 - **缓存**：同一 tick 内同一个 id 只算一次；换 tick 重算；换算失败也只算一次；`clear` 后重算。
 
 ### 4.2 回归（在旧代码上必须失败）
 - 合同"2.3 列的调用点都走 `SoldierPlayers.at` / `SoldierWhere`，除 2.4 白名单外不再读原始坐标"。白名单逐项写出（文件:方法）。
-  - 这条合同在基线树上实跑一次，证明它失败，做法同 harness 现有的 pre-S8 回归，把输出贴进第 7 段；
+  - 这条合同在基线树上实跑一次，证明它失败。做法（复审 B1）：复制当前树，用 `git show <基线>:` 还原 2.3 涉及的文件，跑 `contract` 段，断言失败。输出贴进第 7 段；
   - 在新代码上通过。
 - 合同的正则要覆盖这些写法：`p.getX()`、`p.getZ()`、`p.position()`、`p.blockPosition()`、`p.distanceToSqr(`、`p.getEyePosition()`、`killer.position()`。
 
@@ -140,7 +143,7 @@
 - **前提**：生存模式、没有被豁免（`pickGround` / `pickAir` 会排除被豁免玩家的载具，`CampaignCiws.java:60`）；开 `-Dradaraddon.soldier.debug=true`。
 - **RPG 兵**：坐坦克停在被围城镇的地面上，用 `/campaign siege soldiers 4` 刷一个班（坐车时 `testSquad` 会编入 RPG 兵，`:641-643`），然后倒车到 10 格以外（RPG 最小射程 `SoldierRocket.MIN_RANGE`）。看 RPG 兵是否朝坦克开火。
 - **增援**：坐在车里等一次增援。刷兵日志 `:247` 加上 `players` / `flying` / `vehicles` 三个数，作为"这名玩家算在城内"的证据。
-- **防空兵**：开低空飞机在城上空盘旋，等一次增援，看日志里的 kinds 是否含 3（Verba）、Verba 是否开火。
+- **防空兵**：开低空飞机在城上空盘旋，等一次增援，看日志里的 kinds 是否含 3（Verba）、Verba 是否开火。备选（复审 B3）：直升机悬停在离地 6 格以上，执行 `/campaign siege soldiers 4`，这时会编入 Verba，并刷到地面。
 - **新旧 jar 对照**：旧 jar 不要用 `testSquad`（会刷进船坞），看 `:198` 的 "waits for a player" 日志；新 jar 看到增援刷出、兵喊话、开火。
 
 ## 5 敌兵行为变化（用户要求写清；整体难度上升，以前坐车进城相当于隐身）
@@ -151,7 +154,7 @@
    - 步枪兵、机枪兵、精确射手在射程 0.8 倍内也打载具（`SoldierTargets.java:44`）。
    - 命中时按 `VEHICLE_CHIP = {0.08, 0.06, 0.20}` 的概率拆掉载具上硬度不超过木板的方块（`SoldierKind.java:40`、`RcwsGuns.java:99`）。这条会**新增载具受损**。
 4. **坐车击杀会招来报复**：同队的兵会朝你的载具位置报复、探身；RPG 兵会朝搜索记忆里的点盲射（`SoldierBrainGoal.java:262-271`）。
-5. **小队目标**：你开车进的扇区算"玩家正在占"，按攻城口径；高空飞过的飞机不算。
+5. **小队目标**：你开车进的扇区算"玩家正在占"，按攻城口径；高空飞过的飞机不算。**步行玩家也有变化**（复审 N2）：现在要求和地表的高度差在 20 格以内。以前不看高度，现在在高楼低层（地表取楼顶）或地下的玩家，不再让小队把那里当成"玩家正在占"。这和攻城判占领一致。
 6. **刷兵点**：不会刷在离你载具太近的地方。
 7. **听觉**：你在车里开枪，城镇搜索记忆记下的是世界位置。
 8. **CZ-G 据点反攻**：坐车争夺据点时，反攻步兵（含 RPG）会出现。以前从不出现。需通知 GV-21。
@@ -185,3 +188,15 @@
   - M10：第 2 段抄 TK-004 的不变量和无效试法。
 
   S1–S7 已采纳：`contact`、`points` 数组、看向方向、缓存键、风险项、变异体、行号。
+- **审卡 r2 复审**（同一子会话）：有条件通过。N1–N4 和 B1–B5 已在卡上改：
+  - N1：`ground` 同口径重写；
+  - N2：`sectorOf` 对步行玩家的影响写进第 5 段，补三个用例；
+  - N3：`down` 里非玩家击杀者也过 inWorld；
+  - N4：`testSquad` 只读已加载区块；
+  - B1：写明回归的做法；
+  - B2：日志加数；
+  - B3：防空兵备选测法；
+  - B4：缓存只用于主世界；
+  - B5：`atPosition` 先过滤再换算。
+
+  B6（`points` 按 tick 缓存）留给实现时看。按审卡人意见可以开工，不再整轮审卡。
