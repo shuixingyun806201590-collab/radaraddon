@@ -262,8 +262,8 @@ final class TurretBallastScenes {
 	static void tick(double t) {
 		switch (step) {
 			case 0 -> {
-				TurretBallastGameTest.cameraP(new Vec3(222, Y + 16, 186), new Vec3(210, Y + 5, 210));
-TurretBallastGameTest.label = "A: turret stowed, hull afloat";
+				TurretBallastGameTest.cameraP(new Vec3(221.5, Y + 11.5, 194.5), new Vec3(210.5, Y + 6.5, 210.5));
+TurretBallastGameTest.label = "A 炮塔收起，船浮在水上";
 				srv(() -> build(level()));
 				step = 1;
 			}
@@ -287,7 +287,7 @@ TurretBallastGameTest.label = "A: turret stowed, hull afloat";
 				double[] a = stats();
 				memo().put("A", a);
 				say(show("A (turret stowed)", a));
-TurretBallastGameTest.label = "B0: turret ACTIVE, weight compensation OFF (old behaviour) - the hull rises and rights itself";
+TurretBallastGameTest.label = "B0 炮塔激活·不补重（旧行为）：船变轻，浮高并回正";
 				srv(() -> {
 					VsPhysics.TEST_NO_LOAD = true;
 					ring(ringF).requestToggle(null);
@@ -309,13 +309,13 @@ TurretBallastGameTest.label = "B0: turret ACTIVE, weight compensation OFF (old b
 				check(far, "P5 regression (card 4.3): without the load the active turret's ship rides differently by more than 3 x (0.05 block / 0.5 deg) - B0 - A: " + diff(b0, a));
 				double[] tl = tol();
 				say(f("tolerances from here on (the larger of absolute and 0.2 x that change): height %.4f, lean +x %.3f deg, lean +z %.3f deg", tl[0], tl[1], tl[2]));
-TurretBallastGameTest.label = "stowing again";
+TurretBallastGameTest.label = "收起";
 				srv(() -> ring(ringF).requestToggle(null));
 				step = 5;
 			}
 			case 5 -> {
 				if (!wait(t, 3.0)) return;
-TurretBallastGameTest.label = "B: turret ACTIVE, weight compensation ON - the hull rides as it did stowed";
+TurretBallastGameTest.label = "B 炮塔激活·补重：吃水和横倾与收起时一样";
 				srv(() -> {
 					VsPhysics.TEST_NO_LOAD = false;
 					check(!ring(ringF).active() && !trunnion(ringF).running(), "F: stowed again (the load switched back on)");
@@ -357,7 +357,7 @@ TurretBallastGameTest.label = "B: turret ACTIVE, weight compensation ON - the hu
 				memo().put("B", b);
 				say(show("B (active, yaw 0)", b));
 				check(within(b, a, tol()), "P5 (card 4.2): active at yaw 0 the ship rides as it did stowed - B - A: " + diff(b, a));
-TurretBallastGameTest.label = "C: turret turned to 90 deg - the hull leans toward the gun";
+TurretBallastGameTest.label = "C 炮塔转到 90°：船向炮那一侧偏";
 				srv(() -> {
 					memo().put("pB", centre(shipF, ringF));
 					ring(ringF).command(TurretLease.HAND, 90.0, 45.0);
@@ -378,7 +378,7 @@ TurretBallastGameTest.label = "C: turret turned to 90 deg - the hull leans towar
 				boolean okX = Math.abs(dx) < 0.1 || Math.signum(c[1] - b[1]) == Math.signum(dx), okZ = Math.abs(dz) < 0.1 || Math.signum(c[2] - b[2]) == Math.signum(dz);
 				check(okX && okZ && (Math.abs(dx) >= 0.1 || Math.abs(dz) >= 0.1), f("P5 (card 4.2): turned to yaw 90 the two loads' common centre moved %+.2f toward +x and %+.2f toward +z; the hull leaned %+.3f deg toward +x and %+.3f deg toward +z - the same way", dx, dz,
 						c[1] - b[1], c[2] - b[2]));
-TurretBallastGameTest.label = "D: stowed again";
+TurretBallastGameTest.label = "D 再收起：和开始一样";
 				srv(() -> {
 					watchKey = null;
 					ring(ringF).requestToggle(null);
@@ -408,7 +408,7 @@ TurretBallastGameTest.label = "D: stowed again";
 			}
 			case 12 -> {
 				if (!wait(t, 1.0)) return;
-TurretBallastGameTest.label = "active again; the gun put back and on again by its trunnion";
+TurretBallastGameTest.label = "再激活；耳轴单独收炮、装炮";
 				srv(() -> {
 					check(count(shipF) == 2, "F: active again, two loads");
 					trunnion(ringF).requestToggle(null);   // the trunnion's own switch: the gun alone goes back
@@ -427,7 +427,7 @@ TurretBallastGameTest.label = "active again; the gun put back and on again by it
 				if (!wait(t, 0.5)) return;
 				srv(() -> {
 					check(trunnion(ringF).running() && has(shipF, ringF.above(3)) && count(shipF) == 2, "P5: the gun put together again inside the active turret - its load is back");
-TurretBallastGameTest.label = "J: ring shot away, no ammunition - the turret jams, its weight stays on the hull";
+TurretBallastGameTest.label = "J 座圈被打掉、无弹药：炮塔卡死，重量仍压在船上";
 					memo().put("gunSaid", ind(shipF).said(ringF.above(3).asLong()));
 					memo().put("partF", ring(ringF).part());
 					watched = 0;
@@ -448,7 +448,7 @@ TurretBallastGameTest.label = "J: ring shot away, no ammunition - the turret jam
 				int w = watched, miss = watchMissing;
 				check(w > 300 && miss == 0, "P5 jam (card 4.4): the turret's load was there at the end of every server tick from the hit on [" + w + " ticks, missing in " + miss + "]");
 				check(within(j, b, tol()), "P5 jam (card 4.4): jammed, the ship rides as it did active - J - B: " + diff(j, b));
-TurretBallastGameTest.label = "J': wrong version - the gun's weight counted twice: the hull sinks and leans";
+TurretBallastGameTest.label = "J′ 错误版本（炮重算两遍）：船下沉并偏";
 				srv(() -> {
 					// the wrong version (the wreck goes on saying the gun's share as well): the same load once more, by hand
 					double[] g = (double[]) memo().get("gunSaid");
@@ -503,7 +503,7 @@ TurretBallastGameTest.label = "J': wrong version - the gun's weight counted twic
 			}
 			case 17 -> {
 				if (!wait(t, 0.5)) return;
-TurretBallastGameTest.label = "a new ring takes the jammed turret over; then capture / wrench withdraw the weight";
+TurretBallastGameTest.label = "新座圈接管；入库落回 / 扳手拆解后撤掉重量";
 				srv(() -> ring(ringF).requestToggle(null));
 				step = 18;
 			}
@@ -543,7 +543,7 @@ TurretBallastGameTest.label = "a new ring takes the jammed turret over; then cap
 					check(jam && n > 0 && count(shipF) == 0, "P5 withdraw (card 4.4): the jammed wreck taken apart with the wrench (scrap) - in that call its load is gone [" + n + " blocks, loads " + count(shipF) + "]");
 					shipF.setStatic(true);
 					// ---- G (held deck): two turrets
-TurretBallastGameTest.label = "G (off screen): two turrets on a held deck - lost entities, wheels, save round trip";
+TurretBallastGameTest.label = "G（画面外）：双炮塔、丢实体、车轮、存读";
 					check(VsPhysics.inertiaMassOrNaN(shipG) > 0 && shipG.isStatic(), "G: the held deck");
 					ring(ringG1).requestToggle(null);
 					trunnion(ringG2).requestToggle(null);   // G2's gun put together before its turret is activated

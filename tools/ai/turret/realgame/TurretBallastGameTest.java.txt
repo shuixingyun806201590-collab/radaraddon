@@ -166,7 +166,7 @@ public final class TurretBallastGameTest {
 				if (mc.level == null || mc.player == null || mc.getSingleplayerServer() == null) return;
 				IntegratedServer server = mc.getSingleplayerServer();
 				say("in the world; mode " + MODE);
-				run(server, "gamemode creative @p");
+				run(server, VIDEO ? "gamemode spectator @p" : "gamemode creative @p");   // spectator: no hand, no hotbar in the recording
 				run(server, "time set noon");
 				run(server, "gamerule doDaylightCycle false");
 				run(server, "weather clear");
