@@ -125,7 +125,7 @@ final class VSpeedDhCoarse {
 				if (w.getDimensionName().contains("overworld") && (found == null || String.valueOf(w.getLevelType()).contains("SERVER"))) found = w;
 			}
 			if (found == null) return;
-			DhApiResult<Void> res = DhApi.worldGenOverrides.registerWorldGeneratorOverride(found, new VSpeedDhGen(level));
+			DhApiResult<Void> res = DhApi.worldGenOverrides.registerWorldGeneratorOverride(found, Boolean.getBoolean("vspeed.coarseLod") ? new VSpeedDhLod(level, found) : new VSpeedDhGen(level));
 			registered = true;
 			VSpeedTest.say("DHCOARSE generator registered for " + found.getDimensionName() + " " + found.getLevelType() + ": " + res.success + " " + res.message);
 		} catch (Throwable t) {

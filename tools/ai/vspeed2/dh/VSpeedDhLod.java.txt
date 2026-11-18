@@ -1,0 +1,220 @@
+package com.yourname.radaraddon.selftest;
+
+import com.seibel.distanthorizons.api.DhApi;
+import com.seibel.distanthorizons.api.enums.worldGeneration.EDhApiDistantGeneratorMode;
+import com.seibel.distanthorizons.api.enums.worldGeneration.EDhApiWorldGeneratorReturnType;
+import com.seibel.distanthorizons.api.interfaces.block.IDhApiBiomeWrapper;
+import com.seibel.distanthorizons.api.interfaces.block.IDhApiBlockStateWrapper;
+import com.seibel.distanthorizons.api.interfaces.override.worldGenerator.IDhApiWorldGenerator;
+import com.seibel.distanthorizons.api.interfaces.world.IDhApiLevelWrapper;
+import com.seibel.distanthorizons.api.objects.data.DhApiTerrainDataPoint;
+import com.seibel.distanthorizons.api.objects.data.IDhApiFullDataSource;
+import net.minecraft.core.Holder;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.ChunkGenerator;
+import net.minecraft.world.level.levelgen.DensityFunction;
+import net.minecraft.world.level.levelgen.RandomState;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Consumer;
+
+/**
+ * PL-024 card 1, second round (bench): DH's far terrain generator answered at whatever detail DH asks for, a whole
+ * section (64 x 64 columns) at a time and with no chunk made at all: each column is a few spans (stone, a top by the
+ * biome, water, air). A section of 16-block columns is a square kilometre for 4096 heights.
+ */
+final class VSpeedDhLod implements IDhApiWorldGenerator {
+	static final int MOST = Integer.getInteger("vspeed.lodMost", 4);
+	static final int LEAST = Integer.getInteger("vspeed.lodLeast", 0);
+	static final AtomicLong sections = new AtomicLong(), columns = new AtomicLong(), nanos = new AtomicLong(), failed = new AtomicLong();
+	static final long[] byDetail = new long[16];
+	private final ServerLevel level;
+	private final IDhApiLevelWrapper wrapper;
+	private final DensityFunction density;
+	private final ChunkGenerator generator;
+	private final RandomState random;
+	private final int minY, maxY, sea;
+	private final ConcurrentHashMap<Long, Integer> heights = new ConcurrentHashMap<>();
+	private final ConcurrentHashMap<BlockState, IDhApiBlockStateWrapper> states = new ConcurrentHashMap<>();
+	private final ConcurrentHashMap<Holder<Biome>, IDhApiBiomeWrapper> biomes = new ConcurrentHashMap<>();
+	private final ConcurrentHashMap<Long, Holder<Biome>> biomeAt = new ConcurrentHashMap<>();
+
+	VSpeedDhLod(ServerLevel level, IDhApiLevelWrapper wrapper) {
+		this.level = level;
+		this.wrapper = wrapper;
+		generator = level.getChunkSource().getGenerator();
+		random = level.getChunkSource().randomState();
+		density = random.router().initialDensityWithoutJaggedness();
+		minY = level.getMinBuildHeight();
+		maxY = level.getMaxBuildHeight();
+		sea = generator.getSeaLevel();
+	}
+
+	@Override
+	public byte getSmallestDataDetailLevel() {
+		return (byte) LEAST;
+	}
+
+	@Override
+	public byte getLargestDataDetailLevel() {
+		return (byte) MOST;
+	}
+
+	@Override
+	public EDhApiWorldGeneratorReturnType getReturnType() {
+		return EDhApiWorldGeneratorReturnType.API_DATA_SOURCES;
+	}
+
+	@Override
+	public boolean runApiValidation() {
+		return Boolean.getBoolean("vspeed.lodValidate");
+	}
+
+	@Override
+	public CompletableFuture<Void> generateLod(int chunkPosMinX, int chunkPosMinZ, int lodPosX, int lodPosZ, byte detailLevel, IDhApiFullDataSource out, EDhApiDistantGeneratorMode mode, ExecutorService pool,
+			Consumer<IDhApiFullDataSource> done) {
+		return CompletableFuture.runAsync(() -> {
+			long t0 = System.nanoTime();
+			try {
+				int width = out.getWidthInDataColumns(), step = 1 << detailLevel, x0 = chunkPosMinX << 4, z0 = chunkPosMinZ << 4;
+				for (int j = 0; j < width; j++) {
+					for (int i = 0; i < width; i++) out.setApiDataPointColumn(i, j, column(x0 + i * step + (step >> 1), z0 + j * step + (step >> 1), detailLevel));
+				}
+				done.accept(out);
+				sections.incrementAndGet();
+				columns.addAndGet((long) width * width);
+				synchronized (byDetail) {
+					byDetail[Math.min(15, detailLevel)]++;
+				}
+			} catch (Throwable t) {
+				if (failed.incrementAndGet() <= 2) {
+					java.io.StringWriter w = new java.io.StringWriter();
+					t.printStackTrace(new java.io.PrintWriter(w));
+					VSpeedTest.say("DHLOD failed at detail " + detailLevel + ": " + w.toString().replace('\n', ' ').substring(0, Math.min(700, w.toString().length())));
+				}
+				throw t;
+			} finally {
+				nanos.addAndGet(System.nanoTime() - t0);
+			}
+		}, pool);
+	}
+
+	private List<DhApiTerrainDataPoint> column(int x, int z, byte detail) {
+		int h = Math.max(minY + 1, Math.min(maxY - 12, height(x, z)));
+		Holder<Biome> biome = biome(x, z, h);
+		String name = biome.unwrapKey().map(k -> k.location().getPath()).orElse("");
+		boolean woods = name.contains("forest") || name.contains("taiga") || name.contains("jungle") || name.contains("grove");
+		BlockState top = name.contains("desert") || name.contains("beach") ? Blocks.SAND.defaultBlockState()
+				: name.contains("badlands") ? Blocks.RED_SAND.defaultBlockState()
+				: name.contains("snowy") || name.contains("frozen") || name.contains("ice") || name.contains("grove") || name.contains("slopes") ? Blocks.SNOW_BLOCK.defaultBlockState()
+				: name.contains("peaks") || name.contains("stony") || name.contains("windswept") ? Blocks.STONE.defaultBlockState()
+				: Blocks.GRASS_BLOCK.defaultBlockState();
+		// trees: from far off a forest is its canopy; nearer, a tree here and there
+		long mix = (x * 0x9E3779B97F4A7C15L ^ z * 0xC2B2AE3D27D4EB4FL) >>> 20;
+		boolean tree = woods && h >= sea && (detail >= 3 ? (mix & 3) != 0 : (mix & 31) == 0);
+		BlockState leaves = name.contains("taiga") || name.contains("grove") ? Blocks.SPRUCE_LEAVES.defaultBlockState() : name.contains("jungle") ? Blocks.JUNGLE_LEAVES.defaultBlockState()
+				: name.contains("birch") ? Blocks.BIRCH_LEAVES.defaultBlockState() : name.contains("dark") ? Blocks.DARK_OAK_LEAVES.defaultBlockState() : Blocks.OAK_LEAVES.defaultBlockState();
+		IDhApiBiomeWrapper b = biomes.computeIfAbsent(biome, k -> {
+			try {
+				return DhApi.Delayed.wrapperFactory.getBiomeWrapper(new Object[]{k}, wrapper);
+			} catch (Exception e) {
+				throw new IllegalStateException(e);
+			}
+		});
+		List<DhApiTerrainDataPoint> col = new ArrayList<>(5);
+		int at = minY;
+		col.add(point(detail, 0, at, h, Blocks.STONE.defaultBlockState(), b));
+		at = h;
+		if (h < sea) {
+			col.add(point(detail, 0, at, at + 1, (name.contains("ocean") || name.contains("river") ? Blocks.GRAVEL : Blocks.SAND).defaultBlockState(), b));
+			if (sea > at + 1) col.add(point(detail, 15, at + 1, sea, Blocks.WATER.defaultBlockState(), b));
+			at = Math.max(sea, at + 1);
+		} else {
+			col.add(point(detail, 15, at, at + 1, top, b));
+			at++;
+			if (tree) {
+				int up = detail >= 3 ? 4 : 5;
+				col.add(point(detail, 15, at, at + up, detail >= 3 ? leaves : Blocks.OAK_LOG.defaultBlockState(), b));
+				at += up;
+				if (detail < 3) {
+					col.add(point(detail, 15, at, at + 2, leaves, b));
+					at += 2;
+				}
+			}
+		}
+		// (DH counts heights from the world's floor, not from zero)
+		if (maxY > at) col.add(DhApiTerrainDataPoint.create((byte) 0, 0, 15, at - minY, maxY - minY, DhApi.Delayed.wrapperFactory.getAirBlockStateWrapper(), b));
+		return col;
+	}
+
+	private DhApiTerrainDataPoint point(byte detail, int sky, int bottom, int top, BlockState state, IDhApiBiomeWrapper biome) {
+		IDhApiBlockStateWrapper s = states.computeIfAbsent(state, k -> {
+			try {
+				return DhApi.Delayed.wrapperFactory.getBlockStateWrapper(new Object[]{k}, wrapper);
+			} catch (Exception e) {
+				throw new IllegalStateException(e);
+			}
+		});
+		// (a data point is always "one block" to DH; how wide the column is, is the section's matter)
+		return DhApiTerrainDataPoint.create((byte) 0, 0, sky, bottom - minY, top - minY, s, biome);
+	}
+
+	/** The ground's height, off a lattice 8 apart (worked out once, kept), with the rest in between. */
+	private int height(int x, int z) {
+		int gx = Math.floorDiv(x, 8), gz = Math.floorDiv(z, 8), rx = x - gx * 8, rz = z - gz * 8;
+		if (rx == 0 && rz == 0) return lattice(gx, gz);
+		double fx = rx / 8.0, fz = rz / 8.0;
+		return (int) Math.round(lattice(gx, gz) * (1 - fx) * (1 - fz) + lattice(gx + 1, gz) * fx * (1 - fz) + lattice(gx, gz + 1) * (1 - fx) * fz + lattice(gx + 1, gz + 1) * fx * fz);
+	}
+
+	private int lattice(int gx, int gz) {
+		long key = ((long) gx & 0xFFFFFFFFL) << 32 | ((long) gz & 0xFFFFFFFFL);
+		Integer was = heights.get(key);
+		if (was != null) return was;
+		int lo = minY, hi = maxY - 1;
+		while (hi - lo > 2) {
+			int m = (lo + hi) >> 1;
+			if (density.compute(new DensityFunction.SinglePointContext(gx * 8, m, gz * 8)) > 0) lo = m;
+			else hi = m;
+		}
+		if (heights.size() > 4_000_000) heights.clear();
+		heights.put(key, lo);
+		return lo;
+	}
+
+	private Holder<Biome> biome(int x, int z, int h) {
+		long key = ((long) (x >> 4) & 0xFFFFFFFFL) << 32 | ((long) (z >> 4) & 0xFFFFFFFFL);
+		Holder<Biome> was = biomeAt.get(key);
+		if (was != null) return was;
+		Holder<Biome> is = generator.getBiomeSource().getNoiseBiome(((x >> 4 << 4) + 8) >> 2, Math.max(h, sea) >> 2, ((z >> 4 << 4) + 8) >> 2, random.sampler());
+		if (biomeAt.size() > 2_000_000) biomeAt.clear();
+		biomeAt.put(key, is);
+		return is;
+	}
+
+	@Override
+	public void preGeneratorTaskStart() {
+	}
+
+	@Override
+	public void close() {
+	}
+
+	static String status() {
+		long n = sections.get();
+		StringBuilder d = new StringBuilder();
+		synchronized (byDetail) {
+			for (int i = 0; i < byDetail.length; i++) if (byDetail[i] > 0) d.append(" d").append(i).append('=').append(byDetail[i]);
+		}
+		return String.format(Locale.ROOT, "sections answered %d (%d columns, failed %d), %.1f ms a section; by detail:%s", n, columns.get(), failed.get(), n == 0 ? 0 : nanos.get() / 1e6 / n, d);
+	}
+}
