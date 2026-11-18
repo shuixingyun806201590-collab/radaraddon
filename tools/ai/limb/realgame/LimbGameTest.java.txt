@@ -2655,7 +2655,13 @@ public final class LimbGameTest {
 			if (s >= 32) {
 				// LIMB-4: the wide-angle joints (two 1x1 limbs at x 340, z 84 placed down / 88 placed up, reaching east): the one
 				// placed down from the north, the one placed up from the south
-				if (xWideFocus == 2) {
+				if (xWideFocus == 3) {
+					// the lone base (336, z 94, facing south): its leg face, close from the south-east
+					camera(337.9, wGround + 10.9, 96.1, 336.5, wGround + 9.5, 94.5);
+				} else if (xWideFocus == 4) {
+					// the lone base from the north-east, high: its back, a side line, the top
+					camera(338.0, wGround + 11.2, 92.6, 336.5, wGround + 9.4, 94.5);
+				} else if (xWideFocus == 2) {
 					// the base of the one placed down (340, z 84; the leg out of its east face), close from the north-west
 					camera(338.3, wGround + 9.6, 82.3, 340.6, wGround + 8.4, 84.5);
 				} else if (xWideFocus == 0) {
@@ -3084,6 +3090,12 @@ public final class LimbGameTest {
 						}
 					}
 					say("X wide joints built: placed down at z 84, placed up at z 88 (" + up + " turned up), east");
+					// LIMB-4 (user 11-18 「这贴图不烂了吗」): a base on its own on a stone block, the leg face (south) open, stone on its
+					// west (the neighbour's face against it must be drawn: no holes)
+					BlockPos bp = new BlockPos(336, g + 9, 94);
+					level.setBlock(bp.below(), Blocks.STONE.defaultBlockState(), 3);
+					level.setBlock(bp.west(), Blocks.STONE.defaultBlockState(), 3);
+					level.setBlock(bp, LimbRegistry.BASE.get().defaultBlockState().setValue(LimbBaseBlock.FACING, Direction.SOUTH), 3);
 				});
 			}
 			case 32 -> {
@@ -3139,8 +3151,18 @@ public final class LimbGameTest {
 				// LIMB-4 (user 11-18 「这个像机械动力的方块的方块还没美化吧」): the leg's base, close up
 				if (!wait(t, 1.2)) return true;
 				shot("X-14-base");
+				xWideFocus = 3;
 			}
 			case 38 -> {
+				if (!wait(t, 1.2)) return true;
+				shot("X-15-base-front");
+				xWideFocus = 4;
+			}
+			case 39 -> {
+				if (!wait(t, 1.2)) return true;
+				shot("X-15-base-back");
+			}
+			case 40 -> {
 				if (!wait(t, 1.0)) return true;
 				return false;
 			}

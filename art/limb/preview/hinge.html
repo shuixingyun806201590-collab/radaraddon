@@ -340,10 +340,12 @@ function partsBase() {
   return [
     { f: [0, 0, 0], t: [16, 2, 16], m: 'plate', n: 'footPlate' },                 // on the body: the whole back face
     ...bolts4(2, 2.6, 0.8, 'footBolt'),
-    { f: [0.6, 2, 0.6], t: [15.4, 12, 15.4], m: 'plate', n: 'housing' },          // the housing
+    { f: [1.8, 2, 0.6], t: [14.2, 12, 15.4], m: 'plate', n: 'housing' },          // the housing (narrower across: room for the lines)
     ...oct('y', 12, 14.5, 8, 8, 7.4, 'armor', 'ring'), ...bolts,                   // the bearing ring with its bolt circle
     ...oct('y', 13.5, 16, 8, 8, 3.6, 'pin', 'hub'),                                // the hub the first hinge mounts on
-    ...[1.3, 14.7].flatMap(x => oct('y', 2.4, 11.6, x, 8, 1.0, 'barrel', 'line')),   // a line down each side (proud of the housing)
+    // a line down each side, standing 1.5 px proud of the housing, held by a clamp at each end
+    ...[1.15, 14.85].flatMap(x => oct('y', 2.0, 12.0, x, 8, 0.95, 'barrel', 'line')),
+    ...[1.15, 14.85].flatMap(x => [3.2, 10.8].flatMap(y => oct('y', y - 0.6, y + 0.6, x, 8, 1.1, 'pin', 'clamp'))),
   ];
 }
 // ---------- scenes: Minecraft face shading (no lights, no cast shadows), sky colour, a floor of blocks ----------
