@@ -18,7 +18,7 @@ import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import org.joml.Vector3dc;
-import org.joml.primitives.AABBdc;
+import net.minecraft.world.phys.AABB;
 import org.valkyrienskies.core.api.ships.LoadedServerShip;
 import org.valkyrienskies.core.apigame.VSCore;
 import org.valkyrienskies.core.apigame.world.chunks.BlockType;
@@ -189,14 +189,14 @@ public final class VsTerrainAhead {
 			if (isFast) w.lastFast.put(ship.getId(), tick);
 			if (isFast && v.x() * v.x() + v.z() * v.z() >= tooFast * tooFast) w.lastTooFast.put(ship.getId(), tick);
 			else if (tick - w.lastFast.getOrDefault(ship.getId(), Long.MIN_VALUE / 2) > LINGER_TICKS) continue;
-			AABBdc box = ship.getWorldAABB();
-			if (box == null || !Double.isFinite(box.minX()) || !Double.isFinite(box.maxX()) || box.maxX() - box.minX() > 2048 || box.maxZ() - box.minZ() > 2048) continue;
+			AABB box = VsPhysics.worldBounds(ship);
+			if (box == null || !Double.isFinite(box.minX) || !Double.isFinite(box.maxX) || box.maxX - box.minX > 2048 || box.maxZ - box.minZ > 2048) continue;
 			if (isFast) fast++;
 			// ("hot" for the gate: as fast as what counts as carried fast there)
 			if (isFast && v.x() * v.x() + v.z() * v.z() >= gateSpeed * gateSpeed) {
 				if (2 * hot + 1 >= w.hot.length) w.hot = java.util.Arrays.copyOf(w.hot, w.hot.length * 2);
-				w.hot[2 * hot] = (int) Math.floor(0.5 * (box.minX() + box.maxX())) >> 4;
-				w.hot[2 * hot + 1] = (int) Math.floor(0.5 * (box.minZ() + box.maxZ())) >> 4;
+				w.hot[2 * hot] = (int) Math.floor(0.5 * (box.minX + box.maxX)) >> 4;
+				w.hot[2 * hot + 1] = (int) Math.floor(0.5 * (box.minZ + box.maxZ)) >> 4;
 				hot++;
 			}
 			if (ships == w.lanes.size()) w.lanes.add(new long[4096]);
@@ -206,11 +206,11 @@ public final class VsTerrainAhead {
 				w.laneFast = java.util.Arrays.copyOf(w.laneFast, ships * 2 + 8);
 			}
 			// (not fast now: no heading to go by, the hull's box with two chunks about it)
-			int n = isFast ? VsAheadMath.lane(box.minX(), box.minZ(), box.maxX(), box.maxZ(), v.x(), v.z(), seconds, 64, most, 6, w.lanes.get(ships))
-					: VsAheadMath.lane(box.minX(), box.minZ(), box.maxX(), box.maxZ(), 0, 0, 0, 0, 0, 32, w.lanes.get(ships));
+			int n = isFast ? VsAheadMath.lane(box.minX, box.minZ, box.maxX, box.maxZ, v.x(), v.z(), seconds, 64, most, 6, w.lanes.get(ships))
+					: VsAheadMath.lane(box.minX, box.minZ, box.maxX, box.maxZ, 0, 0, 0, 0, 0, 32, w.lanes.get(ships));
 			w.laneCount[ships] = n;
 			w.laneFast[ships] = isFast;
-			w.laneLow[ships] = VsAheadMath.lowestSection(box.minY(), v.y(), seconds, 24, bottom);
+			w.laneLow[ships] = VsAheadMath.lowestSection(box.minY, v.y(), seconds, 24, bottom);
 			longest = Math.max(longest, n);
 			ships++;
 		}
