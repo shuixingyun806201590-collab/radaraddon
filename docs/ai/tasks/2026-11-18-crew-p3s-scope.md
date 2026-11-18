@@ -2,16 +2,16 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：草稿（用户 11-18 已拍板 S1–S4 及两项确认，见 §3.0；待 CREW-P3 合线后写死基线、待审卡）
+- 状态：待审卡。用户 11-18 已拍板 S1–S4 及两项确认（§3.0）；P3 已合线，基线已写死，§2 的代码引用已对着基线复核（11-18）
 - 来源：
   - 用户 11-18 原话：“我们 mod 之前做过两个炮镜……他们几乎没什么关联性，差不多就只能专门一个使用，比如没有和我们的炮手视角挂钩，无法 Shift 进入使用不了”。
   - 拍板：“s1 不保留了，炮镜就专门给车组使用了；s2 这个可以保留，就是换成开关；s3 现代炮镜估计完全重置，专门补设定的时候给你；s4 一个炮手只能用一个炮镜，并且也只能操纵一门炮和并列机枪，之后再做多炮手多炮管”。
-  - 依赖 CREW-P3（卡 `docs/ai/tasks/2026-11-18-crew-p3-gunner.md`，在分支 `feat/crew-p3-gunner`，未合线）。
+  - 依赖 CREW-P3：[P3 卡](2026-11-18-crew-p3-gunner.md)，已合线（`172001867`，Opus 复审 r4 通过）。
 - 范围：**只做 T0 光学炮镜（`cannon_scope`）**。现代炮镜（`cannonscope_1/2`）等用户补设定后另开卡重做，本卡不碰它的代码与行为。
 - 执行：建议 CREW 会话（P3 作者，`crew/` 与 `CrewGunView` 的 owner）在 P3 合线后接，Claude Opus 5.5 / 高；允许替代：新开 Opus 5.5 会话（须先读 P3 卡全文）。**由用户 / 整合会话指定，不自动派发。**
 - 准入：能推送 GitHub、能在 TK-017 容器真客户端跑（台上装 CBC；没有 TAOV）
 - 审查：Opus 5.5 审查子会话（写卡人可审代码；不是执行会话）
-- 基线：P3 合线后的 `integrate-20261014@<开工时写死>`｜分支：`feat/crew-p3s-scope`
+- 基线：`integrate-20261014@09904ea42`（含 P3 合并 `172001867`）｜分支：`feat/crew-p3s-scope`
 - 部署：本卡不部署；合线后由 Grok 构建部署
 - 相关技术卡：[TK-018](../../../工作经验/tech/TK-018-crew-control.md)（不变量 0、1、3、6、10、12、14、15、16）、[TK-010](../../../工作经验/tech/TK-010-taov-tank-turret.md)；技术卡索引按“镜 / scope”搜过，没有炮镜专卡
 - 不许碰：
@@ -58,7 +58,7 @@
 - 包：全部在主通道（`RadarAddonNetwork` L308-338、L485-487）。
 
 **车组侧（CREW-P3）**
-- `CrewGunView` 自己接管镜头（`ComputeCameraAngles` + `CameraPositions.set`）。眼点 = 状态包里相对座位方块的偏移，后端 `sightLocal` = 炮耳轴 + 0.8（`GroundGunBackend.java:188-197`）。倍率 3× / 8×，Shift 轻按 / 视角键开关。
+- `CrewGunView` 自己接管镜头（`ComputeCameraAngles` + `CameraPositions.set`）。眼点 = 状态包里相对座位方块的偏移，后端 `sightLocal` = 炮耳轴 + 0.8（`GroundGunBackend.java:222-231`）。倍率 3× / 8×，Shift 轻按 / 视角键开关。
 - `GroundGunBackend.owner` 只认 `ScopeTaovBridge.claimForPlayer`（TAOV 认领）为 HAND。**漏洞：有人单独占用炮镜、没有 TAOV 认领时照样能 `tryFire`，车组却看到 FREE**（已作为 P3 审查补充发给执行者）。
 - 通道 `radaraddon:crew`，P3 后协议为 `"2"`（id 0–2）。
 - `CameraOwnership.detachedWorldCamera()` 已列入 `CrewGunView`（L56）和 `CannonScopeClientController`（L28 / L47）。
