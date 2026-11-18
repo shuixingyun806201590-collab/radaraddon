@@ -30,7 +30,7 @@
 - 光影 / Fable（SHD-2）：[BSL 精进](docs/ai/tasks/2026-11-14-shd2-bsl-polish.md) `feat/shd2-bsl-polish`：第一批已合 integrate；第二批（标记与屏幕 BSL 下自发光）、第三批（全亮烟吃环境光）、第四批（墙屏嵌套渲染诊断日志 `[SHD2-NESTED]`，修复方案在卡 5.6）已推待审。离线替身+变异过，未编译，实机待验。
 - 物理气室 / Fable（AIRC，session_01AcTM7RwTmU4xiUJQxVQZV1）：分支 `feat/airc-p1`，用户 11-16 免复审、授权本会话自己合线。状态、共享文件清单、逐条运行待验都在 [AIRC-3 卡](docs/ai/tasks/2026-11-16-airc3a-dry-cabins.md)（含舱底泵 `airc_pump`、气室浮力）；容器真 VS 已验部分场景（[TK-017](工作经验/tech/TK-017-real-game-test-in-container.md)），整合包运行待验。
 
-- 机械肢 / Claude 履带会话：[LIMB-1](docs/ai/tasks/2026-11-16-limb1-finger.md)+[LIMB-2](docs/ai/tasks/2026-11-16-limb2-hinges.md)+[LIMB-3](docs/ai/tasks/2026-11-17-limb3-walker.md) R3a–R3g 已合 integrate（实机待验）；下一步 R3h 宽角单向130°；外观/损毁 [LIMB-4](docs/ai/tasks/2026-11-17-limb4-walker-art-damage.md) `feat/mech-limb-art`。
+- 机械肢 / Claude 履带会话：[LIMB-1](docs/ai/tasks/2026-11-16-limb1-finger.md)+[LIMB-2](docs/ai/tasks/2026-11-16-limb2-hinges.md)+[LIMB-3](docs/ai/tasks/2026-11-17-limb3-walker.md) R3a–R3h 已合 integrate（实机待验；R3h 宽角单向130°，拱腿崎岖受限）；外观/损毁 [LIMB-4](docs/ai/tasks/2026-11-17-limb4-walker-art-damage.md) `feat/mech-limb-art`。
 - CREW/Opus（session_01AcTM7PVjPjDZbNL42FkLrE）：P1→P2、UI1、PA-1、CAM-1、[PA-2 跳伞](docs/ai/tasks/2026-11-17-para-p2-jump.md) 已合，实机待验（owner `para/*`，只调 `NpcParachutes` 公开接口）；下一张 CREW-P3 炮手、PA-3 全流程。
 - SFX-HIT/Opus：[SFX-HIT-1](docs/ai/tasks/2026-11-17-sfx-hit1-impact-audio.md)已合；通道 hitsfx=1；部署前按卡§7 javap+5 行`[HITSFX] active`。
 - soldier/Opus：[PL-022](docs/ai/plans/PL-022-infantry-drama-friendly-20261117.md) 4A/4D1/FIX1 已合（未编译、实机待验）；owner campaign/soldier/*；共享 CbcExplosionHooks 1 行、lang。

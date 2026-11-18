@@ -1038,7 +1038,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 			t.putInt("B", hinges[i][2]);
 			t.putInt("N", hinges[i][3]);
 			if (hinges[i].length > 4 && hinges[i][4] != 0) {
-				t.putInt("W", 1);   // R3e (add-only): a wide-angle joint
+				t.putInt("W", hinges[i][4]);   // R3e (add-only): a wide-angle joint; R3h: 1 bending down (R3e's), 2 up
 			}
 			rows.add(t);
 		}
