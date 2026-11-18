@@ -46,7 +46,7 @@ public final class ModernCannonScopeInteract {
             return;
         }
         BlockEntity be = ExistingBlockEntities.sensorAt(level, pos);
-        if (!CannonScopeAim.isMount(be)) return;
+        if (!CannonScopeAim.isScopeMount(be)) return;                         // user 11-18: a turret trunnion binds too
 
         event.setCanceled(true);
         event.setCancellationResult(InteractionResult.sidedSuccess(level.isClientSide));

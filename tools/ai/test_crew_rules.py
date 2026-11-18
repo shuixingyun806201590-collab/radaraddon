@@ -1031,6 +1031,10 @@ def layer_contract():
         txt = code_only(f.read())
     if re.search(r"\bcom\.verr1\.|ScopeTaovBridge|GroundGunHold|GroundGunBackend", txt):
         bad.append("backend/TurretGunBackend.java -> TAOV / the CBC-mount AI's lease / GroundGunBackend")
+    # user 11-18: the turret's optics keep the sight kind (a modern scope bound to the trunnion is the M1 sight, not T0)
+    for m in re.finditer(r"new CrewGunOptics\(([^;]*)\);", txt, re.S):
+        if "o.kind()" not in m.group(1):
+            bad.append("backend/TurretGunBackend.java -> CrewGunOptics rebuilt without o.kind() (M1 sight lost on a turret)")
     for root, _, files in os.walk(PKG):
         for name in files:
             if name.endswith(".java"):

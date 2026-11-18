@@ -80,6 +80,8 @@
 
 - （CREW-P2 GV 台架 11-17）给履带两侧都高于实际车速的目标 = 两侧都满力、车不转；无油门目标 0 履带不会自己减速。车组映射已按实际车速限领先、松油门轻刹（`CrewDriveRules.TURN_LEAD / COAST_BRAKE`）；以后改映射先跑 `test_ground_ai.py` 的 `crew_tank / crew_car`。
 
+- 炮塔上的现代炮镜只给车组用（坐车组座位轻按 Shift）；单人进镜只操 CBC 炮座，绑在炮塔耳轴上的会被拒绝并提示（用户 11-18，已知限制）。
+
 ## 回归保护
 `python tools/ai/test_crew_rules.py`（纯规则 + `--mutate`）；容器真 VS 小样 `tools/ai/crew/realvs/`（A 装船 / 8d 窒息对照 / B 拆船 / C 拆座 / D 删船）。
 

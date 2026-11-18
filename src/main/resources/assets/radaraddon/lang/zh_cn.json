@@ -3303,5 +3303,6 @@
   "block.radaraddon.weapon_station_type_1_sand": "遥控武器站",
   "block.radaraddon.weapon_station_type_2_green": "遥控武器站",
   "block.radaraddon.weapon_station_type_2_sand": "遥控武器站",
-  "block.radaraddon.weaponboxlong": "武器箱"
+  "block.radaraddon.weaponboxlong": "武器箱",
+  "radaraddon.scope_m1.turret_crew_only": "炮塔上的现代炮镜请坐车组座位，轻按 Shift 使用"
 }
