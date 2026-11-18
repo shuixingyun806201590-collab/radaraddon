@@ -307,6 +307,7 @@
   - **运行（容器）**：P3S 回归 `-Dcrew.p3s=gun` 带真 X 键 42/0 PASS；P3 回归 `-Dcrew.p3=gun` 21/0 PASS；crew 协议 4 握手正常。
   - **M1 专属的 §4.2 场景还没跑**：测距、提前量命中、守卫拦截、吞键都要在台上放现代炮镜方块并写 M1 驱动，与 M1b / M1c 一起做。所以现在是**运行待验**。
   - 整模组 `compileJava` 待合线后由 Grok 做。
+- **已知限制 / 运行待验（8.7 L2 / L3）**：拆掉现代炮镜方块后车组视角最多 1 s 才回到 P3 视角；GroundGunBackend 四参 aim 与 P3 逐位相同只在代码层面成立，运行待验（需 TAOV）。
 - 已知限制（CREW 11-18 §3.7.1 第 2d 条；TURRET 11-18 回复后更新）：新炮塔的端口 `turret/TurretGroundPort` 实现 `GroundTurretPort`（含 `pointVelocity`），提前量链不受端口阻挡——P3T B 段的 `TurretGunBackend` 只要也覆盖 `aim(..., velMps, tick)` 走 `GroundGunnery.aimAt(pos, velMps)` 就有提前量（由 CREW 在 B 段决定）；走默认实现则只有超高。`TurretGroundPort` 只对大口径炮返回，机炮返回 null（机炮炮塔无 M1 火控）。
 - 已知限制（审卡 L3）：车组入口只认**本船上**的现代炮镜方块；放在地面、绑定船上炮的方块，车组入口找不到（单独使用仍可）。
 - 已知限制（审卡 H3）：超高不随弹种变（P3 后端两弹共用弹道参数）。
@@ -454,3 +455,22 @@
 **M1（中）圆形视场按行 `fill`，每帧几千次 draw call。** `CrewM1Hud.surround` 每一 GUI 行最多 10 个 `fill`，`cooling` 每行再加 4 个。1.20.1 的 `GuiGraphics.fill` 每次都 `flushIfUnmanaged`，在 1080p、GUI 缩放 2 时约 540 行，算下来每帧 3000–7000 次 draw call，llvmpipe 和低端卡上会明显掉帧，§4.2 第 11 条也会受影响。修法：把这些循环包进 `g.drawManaged(() -> { … })`，一次 flush（最小改动）；或者按分辨率生成一张圆形遮罩贴图，缓存后只画一个四边形。§4.2 第 11 条的帧时对比要包含“M1 日间 vs 普通视角”。
 
 **低**：L1 按 F1 隐藏 GUI 时，圆形遮罩和分划会一起消失，画面变成没遮罩的全屏视角；GHPC 没有这个问题。可以接受，不改也行，写进 §6。L2 `CrewM1Hud.info` 里的 `HE/AP` 用的是 `F_HE`（下一发要装的弹种），而读数左侧字母是膛内弹种，同屏两种含义，把文字改成“下一发 HE”以免混淆。
+
+### 8.7 CREW 所有者审查（Opus 5.5，CREW 会话 session_01AcTM7PVjPjDZbNL42FkLrE，11-18；审 `feat/scope-m1@b4b9adb1` 中 crew/* 部分；原文照录）
+结论：修后合。1 中、4 低。
+- 【中】M1：测距失败后，X+滚轮会把已存距离改错。位置：crew/client/CrewGunView.java 滚轮的 W_ZERO 分支；crew/CrewGun.java 的 sendLase。原因：测距结果是 INVALID 或 FAR 时，CrewLaseResultPacket.range 发的是本次读数（INVALID 为 0，FAR 可能是 900），不是服务端保留的 laseRange。客户端以这个读数为起点步进。场景：已存 300 → 一次 INVALID → 滚轮上一格 → 已存距离变成 50；FAR(900) 之后滚轮下一格 → 变成 400，本应是 250。炮随即按错误的距离抬高。修法（二选一）：协议 4 还没合，包里加一个 stored 字段，客户端以 stored 为起点；或者改成服务端在 laseRange 上按方向步进，客户端只发方向。补一条纯测试：INVALID 或 FAR 之后步进，起点仍是已存距离。
+- 【低】L1：M1a 单独合线时，M1 镜的 HUD 仍是 P3S 的 T0 内容。屏上显示“归零 0 格”，手动模式显示 50；刻线按这个值画，而炮实际按 laseRange 放列；已存距离和测距读数都看不到。二选一：卡上写明 M1a 不单独部署，与 M1b 一起；或者给 o.m1() 加一个最小 HUD 分支，显示已存距离和最近一次测距结果。
+- 【低】L2：现代炮镜方块被拆后，CrewScopeRead 的 optics 缓存最多 20 刻才失效，而卡 §3.7 第 9a 条要求拆即失效。二选一：在方块实体移除时调 stale；或者在卡 §6 写成已知限制（最多 1 秒）。
+- 【低】L3：“速度为 0 时与旧 aim 等价”目前只在代码层面成立。四参 aim 委托给五参并传零向量，最终和 P3 的 aimAt 是同一个调用；真类依赖 TAOV，离线测不了。请在卡 §6 列为运行待验。
+- 【低】L4（合线提示）：P3T B 段也会加 CrewGunBackend.heldMount，签名相同，GroundGunBackend 里也可能各有一份覆盖。后合线的一方要删掉自己那份，否则方法重复，编译不过。
+- 【核对后成立】kind 0/1 的路径不变（四参 aim、bit0/1、状态包只新增 16/32/64、非 M1 时按键不变）；协议 4，归零包 id 4、测距结果包 id 5；手动模式速度为 0，F_LAID 用火控自己的误差；crewHolds 只读 SESSIONS.get，要求 GUN 且 taking，在船坞坐标里比对 heldMount；现代炮镜单独使用会登记占用（ModernCannonScopeOps 第 157 行），车组看到 HAND 会让出；onZero 的 M1 分支在限速、夹值、炮手校验之后才进入，只写会话里的 laseRange，不写 NBT，T0 和 HAND 两条路径不变；分层允许名单只加了 ModernScopeEye（纯几何）；CrewScopeRead 只扫已加载的现有方块实体、最多每 20 刻一次，现代炮镜优先、多个取坐标最小，视点是炮实体加偏移再经 N2 变换；新增状态在各出口都清理；注册 ID、NBT、SavedData 都没改。
+- 【测试】test_crew_rules 308/308，分层检查 none，替身对照 7/7；test_scope_m1 67/67。两组 --mutate 当时没跑（P3T 测试台在跑），合线前请补跑 test_crew_rules --mutate。
+
+### 8.8 执行者对 8.6（审卡会话）与 8.7（CREW）的回应（11-18）
+- 8.6 C1：已修（`101757f8`），锚点按（玩家, 炮座）存在 `ScopeAloneRules`，`allow` 只认该炮座自己的锚点；放掉某炮座的占用时同时清它的锚点（8.6 L4 一并解决）。§4.1.7 加 C1 用例，新变异“锚点只按玩家取”被杀。8.6 L1 加注释；8.6 L2 退出 M1 视角需连续 60 次读不到（约 3 s），进入仍立即。
+- 8.7 M1：已修（见下一提交）。`CrewLaseResultPacket` 加 `stored` 字段（协议 4 未合，仍在 4 内），客户端 X + 滚轮以 `stored` 为起点（`CrewLaser.wheelBase`），HUD 读数用 `CrewLaser.displayRange`：INVALID 闪 0000、FAR 闪读数，各 40 刻，之后显示已存距离（顺带修了“FAR 之后一直显示 900”）。纯测试 5 条 + 变异 2 条。
+- 8.7 L1：M1b（`1db359d8`）已给 `o.m1()` 加整套 M1 HUD；且整合会话 11-18 定 M1a / M1b / M1c 三段一起合，M1a 不单独部署。
+- 8.7 L2：写为已知限制（§6.1）：拆掉现代炮镜方块后，车组视角最多 20 刻（1 s）后才回到 P3 视角；不加方块实体移除回调（共享方块实体类不动）。
+- 8.7 L3：§6.1 列为运行待验：GroundGunBackend 四参 aim 与 P3 逐位相同（代码层面：四参委托五参传零向量，`aimAt` 同一调用；真类依赖 TAOV，离线与测试台都测不了）。
+- 8.7 L4：合线提示，已知；后合者删重复的 `heldMount`。
+
