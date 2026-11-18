@@ -1,0 +1,191 @@
+1794992929201 driver tick alive, soldier.test=true
+1794992940604 SETUP town 0 sectors 1 ground y -60
+1794992940617 Q setup: pillar x -6 (cover -6,-10; lean -7,-10 / -5,-10), wall end cover -4,-10; player at the cover cell
+1794992940653 Q rifleman [攻城] 第 0 城：在 -6, -60, -18 生成 1/1 名士兵 [1]（0 步枪 1 机枪 2 精确射手 3 肩扛防空 4 火箭筒；城内现有 1） id 189; target radaraddon.soldier.squad.spawned id 190
+1794992940663 Q state - t3
+1794992940728 Q state engage t4
+1794992940740 Q first sighting from the lean-out cell (-7,-10)
+1794992941489 P 1s | Q189 p2 -6.50,-9.50 stengage aim | player h20
+1794992941683 Q state cover t24
+1794992941717 Q back to the pillar's cover cell; camera south-west, 8 blocks
+1794992941767 Q state engage t26
+1794992942455 P 2s | Q189 p2 -5.50,-9.50 stengage | player h20
+1794992942859 Q state angle t48
+1794992943458 P 3s | Q189 p2 -5.50,-9.50 stangle | player h20
+1794992944463 P 4s | Q189 p2 -5.50,-9.50 stangle | player h20
+1794992945456 P 5s | Q189 p2 -5.50,-9.50 stangle | player h20
+1794992945868 Q state peek t108
+1794992946157 Q state engage t114
+1794992946463 P 6s | Q189 p2 -4.30,-8.90 stengage aim | player h20
+1794992947456 P 7s | Q189 p2 -4.30,-8.90 stengage aim | player h20
+1794992948458 P 8s | Q189 p2 -4.30,-8.90 stengage aim | player h20
+1794992949456 P 9s | Q189 p2 -4.30,-8.90 stengage aim | player h20
+1794992950459 P 10s | Q189 p2 -4.30,-8.90 stengage aim | player h20
+1794992951456 P 11s | Q189 p2 -4.30,-8.90 stengage aim | player h20
+1794992951911 Q state cover t229
+1794992952458 P 12s | Q189 p5 -4.60,-8.91 stcover aim | player h20
+1794992953458 P 13s | Q189 p5 -4.60,-8.91 stcover aim | player h20
+1794992954456 P 14s | Q189 p5 -4.60,-8.91 stcover aim | player h20
+1794992954907 Q state engage t289
+1794992955458 P 15s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794992956457 P 16s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794992957458 P 17s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794992958457 P 18s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794992959454 P 19s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794992959812 tick 600 level true players 1 seen 13 start 213 time 600
+1794992960471 P 20s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794992961458 P 21s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794992962456 P 22s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794992962958 Q state reload t450
+1794992963462 P 23s | Q189 p3 -4.60,-8.91 streload aim | player h20
+1794992964455 P 24s | Q189 p3 -4.60,-8.91 streload aim | player h20
+1794992965456 P 25s | Q189 p3 -4.60,-8.91 streload aim | player h20
+1794992966156 Q state engage t514
+1794992966454 P 26s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794992967159 Q state cover t534
+1794992967460 P 27s | Q189 p5 -4.60,-8.91 stcover aim | player h20
+1794992968456 P 28s | Q189 p5 -4.60,-8.91 stcover aim | player h20
+1794992969456 P 29s | Q189 p5 -4.60,-8.91 stcover aim | player h20
+1794992970155 Q state engage t594
+1794992970454 P 30s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794992971457 P 31s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794992972459 P 32s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794992973453 P 33s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794992974456 P 34s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794992975454 P 35s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794992976454 P 36s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794992977455 P 37s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794992978456 P 38s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794992979459 P 39s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794992980156 Q state cover t794
+1794992980456 P 40s | Q189 p5 -4.60,-8.91 stcover aim | player h20
+1794992981455 P 41s | Q189 p5 -4.60,-8.91 stcover aim | player h20
+1794992982457 P 42s | Q189 p5 -4.60,-8.91 stcover aim | player h20
+1794992983156 Q state engage t854
+1794992983454 P 43s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794992984454 P 44s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794992985458 P 45s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794992986453 P 46s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794992986656 Q state reload t924
+1794992987453 P 47s | Q189 p3 -4.60,-8.91 streload aim | player h20
+1794992988453 P 48s | Q189 p3 -4.60,-8.91 streload aim | player h20
+1794992989452 P 49s | Q189 p3 -4.60,-8.91 streload aim | player h20
+1794992989804 tick 1200 level true players 1 seen 13 start 213 time 1200
+1794992989853 Q state engage t988
+1794992990454 P 50s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794992991452 P 51s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794992992453 P 52s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794992993405 Q state cover t1059
+1794992993453 P 53s | Q189 p5 -4.60,-8.91 stcover aim | player h20
+1794992994455 P 54s | Q189 p5 -4.60,-8.91 stcover aim | player h20
+1794992995454 P 55s | Q189 p5 -4.60,-8.91 stcover aim | player h20
+1794992996404 Q state engage t1119
+1794992996453 P 56s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794992997454 P 57s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794992998453 P 58s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794992999453 P 59s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794993000455 P 60s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794993001453 P 61s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794993002455 P 62s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794993003453 P 63s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794993004453 P 64s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794993005454 P 65s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794993006403 Q state cover t1319
+1794993006454 P 66s | Q189 p5 -4.60,-8.91 stcover aim | player h20
+1794993007453 P 67s | Q189 p5 -4.60,-8.91 stcover aim | player h20
+1794993008453 P 68s | Q189 p5 -4.60,-8.91 stcover aim | player h20
+1794993009404 Q state engage t1379
+1794993009454 P 69s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794993010455 P 70s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794993010704 Q state reload t1405
+1794993011453 P 71s | Q189 p3 -4.60,-8.91 streload aim | player h20
+1794993012453 P 72s | Q189 p3 -4.60,-8.91 streload aim | player h20
+1794993013452 P 73s | Q189 p3 -4.60,-8.91 streload aim | player h20
+1794993013904 Q state engage t1469
+1794993014453 P 74s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794993015452 P 75s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794993016453 P 76s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794993017457 P 77s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794993018454 P 78s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794993019453 P 79s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794993019705 Q state cover t1585
+1794993019804 tick 1800 level true players 1 seen 13 start 213 time 1800
+1794993020453 P 80s | Q189 p5 -4.60,-8.91 stcover aim | player h20
+1794993021452 P 81s | Q189 p5 -4.60,-8.91 stcover aim | player h20
+1794993022453 P 82s | Q189 p5 -4.60,-8.91 stcover aim | player h20
+1794993022702 Q state engage t1645
+1794993023452 P 83s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794993024454 P 84s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794993025452 P 85s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794993026455 P 86s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794993027452 P 87s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794993028455 P 88s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794993029457 P 89s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794993030003 Q state reload t1791
+1794993030453 P 90s | Q189 p3 -4.60,-8.91 streload aim | player h20
+1794993031453 P 91s | Q189 p3 -4.60,-8.91 streload aim | player h20
+1794993032452 P 92s | Q189 p3 -4.60,-8.91 streload aim | player h20
+1794993033202 Q state engage t1855
+1794993033452 P 93s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794993034408 Q state cover t1879
+1794993034455 P 94s | Q189 p5 -4.60,-8.91 stcover aim | player h20
+1794993035454 P 95s | Q189 p5 -4.60,-8.91 stcover aim | player h20
+1794993036452 P 96s | Q189 p5 -4.60,-8.91 stcover aim | player h20
+1794993037406 Q state engage t1939
+1794993037453 P 97s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794993038452 P 98s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794993039453 P 99s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794993040457 Q the player takes the target's place (survival, resistance)
+1794993040458 P 100s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794993041056 PH player hurt 4.5 by SiegeSoldier side 0
+1794993041452 P 101s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794993042453 P 102s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794993042553 PH player hurt 4.5 by SiegeSoldier side 0
+1794993043453 P 103s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794993043752 PH player hurt 4.5 by SiegeSoldier side 0
+1794993044452 P 104s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794993045453 P 105s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794993045702 PH player hurt 4.5 by SiegeSoldier side 0
+1794993046452 P 106s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794993047002 PH player hurt 4.5 by SiegeSoldier side 0
+1794993047403 Q state cover t2139
+1794993047453 P 107s | Q189 p5 -4.60,-8.91 stcover aim | player h20
+1794993048452 P 108s | Q189 p5 -4.60,-8.91 stcover aim | player h20
+1794993049456 P 109s | Q189 p5 -4.60,-8.91 stcover aim | player h20
+1794993049803 tick 2400 level true players 1 seen 13 start 213 time 2400
+1794993050403 Q state engage t2199
+1794993050453 P 110s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794993051452 P 111s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794993051853 PH player hurt 4.5 by SiegeSoldier side 0
+1794993052452 P 112s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794993053452 P 113s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794993054005 PH player hurt 4.5 by SiegeSoldier side 0
+1794993054052 Q state reload t2272
+1794993054452 P 114s | Q189 p3 -4.60,-8.91 streload aim | player h20
+1794993055451 P 115s | Q189 p3 -4.60,-8.91 streload aim | player h20
+1794993056452 P 116s | Q189 p3 -4.60,-8.91 streload aim | player h20
+1794993057253 Q state engage t2336
+1794993057452 P 117s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794993058453 P 118s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794993058503 PH player hurt 4.5 by SiegeSoldier side 0
+1794993059455 P 119s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794993060353 PH player hurt 4.5 by SiegeSoldier side 0
+1794993060452 P 120s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794993060655 Q state cover t2404
+1794993061456 P 121s | Q189 p5 -4.60,-8.91 stcover aim | player h20
+1794993062452 P 122s | Q189 p5 -4.60,-8.91 stcover aim | player h20
+1794993063453 P 123s | Q189 p5 -4.60,-8.91 stcover aim | player h20
+1794993063653 Q state engage t2464
+1794993064452 P 124s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794993064902 PH player hurt 4.5 by SiegeSoldier side 0
+1794993065453 P 125s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794993066452 P 126s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794993066953 PH player hurt 4.5 by SiegeSoldier side 0
+1794993067456 P 127s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794993068351 PH player hurt 4.5 by SiegeSoldier side 0
+1794993068453 P 128s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794993069453 P 129s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794993069855 PH player hurt 2.0 by Slime side -1
+1794993070002 PH player hurt 2.5 by SiegeSoldier side 0
+1794993070452 P 130s | Q189 p2 -4.60,-8.91 stengage aim | player h20
+1794993070452 DONE

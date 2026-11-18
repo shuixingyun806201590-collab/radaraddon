@@ -24,4 +24,24 @@ final class CrewGunSession {
     int lastOwner = CrewGunRules.OWNER_FREE;
     @Nullable ServerLevel level;
     @Nullable Object ship;
+    /** CREW-P3S: the gun's optics this tick (the back end's read; NONE = no scope) and its log line. */
+    CrewGunOptics optics = CrewGunOptics.NONE;
+    @Nullable String opticsLine;
+    /** CREW-P3T: the seat the gun is chosen from this tick (CrewGun.gunSeat) and the last sight controller (kept while he sits). */
+    @Nullable net.minecraft.core.BlockPos seat;
+    @Nullable UUID seatPlayer;
+    /**
+     * SCOPE-M1 (card 3.3): the M1 sight's stored range (battlesight until the first good lase; X + wheel sets it by hand), the
+     * lead velocity laid with (world m/s; zero = no lead), the last lase and its tick, the tracking memory. Session-scoped: the
+     * four P3 exits drop them with the session (TK-018 #1, #3).
+     */
+    int laseRange = CrewLaser.BATTLESIGHT;
+    double[] leadVel = new double[3];
+    @Nullable CrewLaseResult lastLase;
+    long lastLaseAt = Long.MIN_VALUE / 2;
+    final CrewLeadTracker tracker = new CrewLeadTracker();
+    /** The optics were an M1 sight last tick (a change resets the range and the lead). */
+    boolean m1;
+    /** Review 8.6 L2: optics reads in a row that disagree with {@link #m1} (a chunk loading / unloading must not reset it). */
+    int m1Flip;
 }

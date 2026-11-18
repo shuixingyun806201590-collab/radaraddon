@@ -1,0 +1,24 @@
+diff --git a/src/main/java/com/yourname/radaraddon/campaign/soldier/client/SiegeSoldierRenderer.java b/src/main/java/com/yourname/radaraddon/campaign/soldier/client/SiegeSoldierRenderer.java
+index 5720b210a..898dbaf86 100644
+--- a/src/main/java/com/yourname/radaraddon/campaign/soldier/client/SiegeSoldierRenderer.java
++++ b/src/main/java/com/yourname/radaraddon/campaign/soldier/client/SiegeSoldierRenderer.java
+@@ -108,8 +108,19 @@ public final class SiegeSoldierRenderer extends EntityRenderer<SoldierMob> {
+         pose.popPose();
+     }
+ 
++    /** SOLDIER-ANIM2 harness only (base-rigcost.patch.txt): nanoseconds spent in render this frame, and calls. */
++    public static long costNs;
++    public static int costN;
++
+     @Override
+     public void render(SoldierMob soldier, float yaw, float partial, PoseStack pose, MultiBufferSource buffers, int light) {
++        long t0 = System.nanoTime();
++        render0(soldier, yaw, partial, pose, buffers, light);
++        costNs += System.nanoTime() - t0;
++        costN++;
++    }
++
++    private void render0(SoldierMob soldier, float yaw, float partial, PoseStack pose, MultiBufferSource buffers, int light) {
+         int kind = soldier.kind();
+         float since = soldier.tickCount - soldier.clientChanged() + partial;
+         int want = soldier.clientPose(), before = soldier.clientBefore();

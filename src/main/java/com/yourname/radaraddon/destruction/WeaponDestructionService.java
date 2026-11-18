@@ -144,6 +144,8 @@ public final class WeaponDestructionService extends SavedData {
                 new WarheadDestructionProfile(p.power(),p.radius(),rays,p.directional(),p.penetration()),request.incident(),request.snapshot());
         }
         if(!VsPhysics.isLiveLevel(level)){TerminalDiag.note("service_not_live","service blast refused: level is not a live VS level");return false;}
+        // LIMB-4: a HEAT jet also meets assembled walker legs (part entities, not blocks): the same line, as far as the jet reaches
+        if(request.profile().penetration()>0&&request.direction()!=null&&request.direction().lengthSqr()>1e-12)com.yourname.radaraddon.limb.damage.LimbArmor.heat(level,request.center(),request.direction(),Math.min(DestructionJob.JET_RANGE,request.profile().radius()));
         var explosion=descriptor(level,request,request.center());
         if(!startChecked&&MinecraftForge.EVENT_BUS.post(new ExplosionEvent.Start(level,explosion))){remember(request.id());setDirty();TerminalDiag.note("service_start_cancelled","service blast "+request.id().toString().substring(0,8)+" cancelled by an ExplosionEvent.Start listener");return false;}
         var job=new DestructionJob(request,level.getGameTime());job.domains.add(DestructionDomain.terrain(level,request.center()));

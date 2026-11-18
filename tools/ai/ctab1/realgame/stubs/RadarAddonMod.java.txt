@@ -1,0 +1,61 @@
+package com.yourname.radaraddon;
+
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.CreativeModeTabs;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+import net.minecraftforge.registries.DeferredRegister;
+import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraftforge.registries.RegistryObject;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * CTAB-1 self-test mod: registers one plain item for every real radaraddon item path (list bundled as
+ * ctab1_items.txt, same order as the real main tab is not reproduced - registry order of the list) and the real
+ * tab id radaraddon:radaraddon_tab. The ctab / client.ctab / mixin / JEI classes are the real sources.
+ */
+@Mod(RadarAddonMod.MOD_ID)
+public class RadarAddonMod {
+	public static final String MOD_ID = "radaraddon";
+	public static final Logger LOGGER = LoggerFactory.getLogger("radaraddon");
+	public static final DeferredRegister<Item> ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, MOD_ID);
+	public static final DeferredRegister<CreativeModeTab> CREATIVE_MODE_TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, MOD_ID);
+	public static final List<RegistryObject<Item>> ALL = new ArrayList<>();
+
+	static {
+		try (BufferedReader r = new BufferedReader(new InputStreamReader(
+				RadarAddonMod.class.getResourceAsStream("/ctab1_items.txt"), StandardCharsets.UTF_8))) {
+			for (String line; (line = r.readLine()) != null; ) {
+				String id = line.trim();
+				if (!id.isEmpty()) ALL.add(ITEMS.register(id, () -> new Item(new Item.Properties())));
+			}
+		} catch (Exception e) {
+			throw new RuntimeException(e);
+		}
+	}
+
+	public static final RegistryObject<CreativeModeTab> RADAR_ADDON_TAB = CREATIVE_MODE_TABS.register("radaraddon_tab",
+			() -> CreativeModeTab.builder()
+					.withTabsBefore(CreativeModeTabs.SPAWN_EGGS)
+					.icon(() -> new ItemStack(ALL.get(0).get()))
+					.title(Component.translatable("itemGroup.radaraddon"))
+					.displayItems((p, out) -> ALL.forEach(i -> out.accept(i.get())))
+					.build());
+
+	public RadarAddonMod() {
+		var bus = FMLJavaModLoadingContext.get().getModEventBus();
+		ITEMS.register(bus);
+		CREATIVE_MODE_TABS.register(bus);
+	}
+}

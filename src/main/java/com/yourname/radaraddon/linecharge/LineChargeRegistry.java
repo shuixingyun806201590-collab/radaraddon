@@ -22,10 +22,5 @@ public final class LineChargeRegistry {
     public static void register(IEventBus bus){
         LineChargeNetwork.init();
         BLOCKS.register(bus);ITEMS.register(bus);BES.register(bus);
-        bus.addListener(LineChargeRegistry::tab);
-    }
-    /** Listed in the fleet missiles tab next to the other launchers. */
-    private static void tab(net.minecraftforge.event.BuildCreativeModeTabContentsEvent e){
-        if(e.getTabKey().equals(com.yourname.radaraddon.fleet.FleetRegistry.TAB.getKey())){e.accept(LAUNCHER_ITEM.get());e.accept(CHARGE.get());}
     }
 }

@@ -13,6 +13,7 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.util.Mth;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -47,9 +48,20 @@ public final class SoldierGameTest {
     /** SOLDIER-4D2a: -Dsoldier.scene=battle - a campaign squad and the player's squad fight across two cover lines (nothing else). */
     static final boolean BATTLE2 = "battle2".equals(System.getProperty("soldier.scene"));
     static final boolean BATTLE = BATTLE2 || "battle".equals(System.getProperty("soldier.scene"));
+    /** SOLDIER-ANIM: -Dsoldier.scene=anim - one scripted rifleman: run, crouch behind a wall, side-step out aiming, fire, back, crouched reload. */
+    static final boolean ANIM = "anim".equals(System.getProperty("soldier.scene"));
+    /** SOLDIER-ANIM2: the anim scene's kind (-Dsoldier.kind, default the rifleman); -Dsoldier.scene=rigperf - 56 soldiers (render cost). */
+    static final int ANIM_KIND = Integer.getInteger("soldier.kind", SoldierKind.RIFLE);
+    static final boolean RIGPERF = "rigperf".equals(System.getProperty("soldier.scene"));
+    private static final java.util.List<SiegeSoldier> PERF = new java.util.ArrayList<>();
+    private static SiegeSoldier animS;
+    private static int strafeSign = 1;
+    private static double animZ0;
     private static int battleEnd = -1;
     /** SOLDIER-4B1: -Dsoldier.scene=smoke - a smoked bound, the player's own smoke, a squad falling back (smokeScene). */
     static final boolean SMOKE = "smoke".equals(System.getProperty("soldier.scene"));
+    /** SOLDIER-ANIM-P: -Dsoldier.scene=peek - one rifleman peeking from a pillar (two sides), then a wall end (one side), then at the player. */
+    static final boolean PEEK = "peek".equals(System.getProperty("soldier.scene"));
     /** Stub hooks: the player is not a target (CampaignIntel.exempt); the stand-in aircraft's box (CampaignCiws.pickAir). */
     public static volatile boolean hidden;
     public static volatile AABB airBox;
@@ -92,7 +104,10 @@ public final class SoldierGameTest {
         long t = l.getGameTime() - start;
         com.yourname.radaraddon.bread.entity.SmokelauncherammogoEntity.tickClouds(l);   // SOLDIER-4B1: the stand-in clouds' particles
         if (BATTLE) { battle(l, p, t); return; }
+        if (ANIM) { anim(l, p, t); return; }
+        if (RIGPERF) { rigperf(l, p, t); return; }
         if (SMOKE) { smokeScene(l, p, t); return; }
+        if (PEEK) { peekScene(l, p, t); return; }
         // a fresh squad: the old one goes and the player steps to the origin one tick before the spawn (SoldierPlayers caches
         // the player's spot per tick, so a spawn in the teleport's own tick would use the old spot)
         if (t == 19 || t == 30 * 20 - 1 || t == 85 * 20 - 1) prep(l, p, 0.5);
@@ -309,10 +324,225 @@ public final class SoldierGameTest {
         return new String[]{"-", ""};
     }
 
+    // ---------------- SOLDIER-ANIM: the sample's scripted soldier ----------------
+
+    static final double TX = 20.5, TZ = 7.5;   // the target point it aims at, past the wall's end
+
+    /**
+     * One rifleman, its brain goal removed: the driver moves it (navigation, MoveControl strafe), sets its pose and its look at the
+     * END of each server tick (after the entity's own tick, so the move control does not overwrite it) and fires it (DATA_FIRE).
+     * The wall: x = 3, z 0..5, 2 high. Sequence (ticks from 20): run to (1.5, 2.5); crouch; aim and side-step +z past the wall's
+     * end (z 6.5); three shots; back; crouch; crouched reload; hold. The camera (the player, hidden) south of it, side on.
+     */
+    private static void anim(ServerLevel l, ServerPlayer p, long t) {
+        if (t == 1) {
+            hidden = true;
+            for (int z = 0; z <= 5; z++) for (int dy = 0; dy < 2; dy++) set(l, 3, y + dy, z, Blocks.STONE_BRICKS.defaultBlockState());
+            p.teleportTo(l, -8.5, y, 2.5, -90f, 0f);   // the spawn goes 6-10 blocks ahead of the player's look (+x)
+            log("A setup: wall x 3, z 0..5; target " + TX + " " + TZ);
+        }
+        if (t == 2) {
+            String r = SiegeInfantry.testSquad(p, 1);
+            for (SiegeSoldier s : SiegeInfantry.of(0)) animS = s;
+            if (animS != null) {
+                animS.setKind(ANIM_KIND);
+                try {
+                    var gs = net.minecraftforge.fml.util.ObfuscationReflectionHelper.findField(net.minecraft.world.entity.Mob.class, "f_21345_");
+                    var sel = (net.minecraft.world.entity.ai.goal.GoalSelector) gs.get(animS);
+                    sel.getAvailableGoals().removeIf(w -> { if (w.isRunning()) w.stop(); return w.getGoal() instanceof SoldierBrainGoal; });
+                } catch (Throwable ex) { log("A goal not removed: " + ex); }
+                animS.moveTo(-6.5, y, 2.5, -90f, 0f);
+            }
+            cam(l, p, -1.0, 0.9, 11.5, 180f, 4f);
+            log("A soldier: " + r.replaceAll("§.", "") + " id " + (animS == null ? -1 : animS.getId()));
+        }
+        SiegeSoldier s = animS;
+        if (s == null || !s.isAlive() || t < 20) return;
+        // SOLDIER-ANIM2 (card 3.6): three rounds of run / peek / moving reload / crouched walk (>= 200 frames a group), then the
+        // signs, the throw and prone once
+        long k0 = t - 20;
+        int round = (int) (k0 / ROUND);
+        long k = k0 % ROUND;
+        var nav = s.getNavigation();
+        if (round < ROUNDS) {
+            // no teleports (the client spreads one over its interpolation: it reads as a run); each round runs out and back
+            if (k == 0) { s.setSoldierPose(SoldierPose.WALK); nav.moveTo(-10.5, y, 2.5, 1.25); log("A run out (round " + round + ")"); }
+            if (k == 70) { nav.moveTo(1.5, y, 2.5, 1.25); log("A run (round " + round + ")"); }
+            k -= 85;
+            if (k == 50) { nav.stop(); s.setSoldierPose(SoldierPose.CROUCH); log("A crouch behind the wall"); }
+            if (k == 60) { s.setSoldierPose(SoldierPose.AIM); animZ0 = s.getZ(); log("A aim, side-step out"); }
+            if (k >= 64 && k < 115) {
+                if (k == 67 && round == 0 && s.getZ() < animZ0 - 0.05) strafeSign = -strafeSign;   // the sign that moves it +z
+                s.getMoveControl().strafe(0f, s.getZ() < 6.4 ? 1.0f * strafeSign : 0f);
+            }
+            if (k == 115) s.getMoveControl().strafe(0f, 0f);
+            if (k == 120 || k == 128 || k == 136) { s.fired(); log("A shot"); }
+            if (k >= 145 && k < 185) s.getMoveControl().strafe(0f, s.getZ() > 2.6 ? -1.0f * strafeSign : 0f);
+            if (k == 185) { s.getMoveControl().strafe(0f, 0f); s.setSoldierPose(SoldierPose.CROUCH); log("A back behind the wall"); }
+            if (k == 190) { s.setSoldierPose(SoldierPose.RELOAD); nav.moveTo(-4.5, y, 2.5, 0.6); log("A reload on the move"); }
+            if (k == 254) { s.setSoldierPose(SoldierPose.CROUCH); nav.moveTo(1.5, y, 2.5, 0.6); log("A crouched walk"); }
+            if (k == 310) { nav.stop(); s.setSoldierPose(SoldierPose.HOLD); log("A hold"); }
+        } else {
+            long g = k0 - (long) ROUNDS * ROUND;
+            if (g == 0) { nav.stop(); s.setSoldierPose(SoldierPose.AIM); log("A aim (standing)"); }
+            if (g == 25) { s.setSoldierPose(SoldierPose.SIGNAL); log("A sign from the aim"); }
+            if (g == 45) { s.setSoldierPose(SoldierPose.AIM); log("A aim"); }
+            if (g == 60) { s.setSoldierPose(SoldierPose.CROUCH); log("A crouch"); }
+            if (g == 75) { s.setSoldierPose(SoldierPose.SIGNAL); log("A sign from the crouch"); }
+            if (g == 95) { s.setSoldierPose(SoldierPose.AIM); log("A aim (kneeling)"); }
+            if (g == 115) { s.setSoldierPose(SoldierPose.THROW); log("A throw"); }
+            if (g == 133) { s.setSoldierPose(SoldierPose.HOLD); log("A hold"); }
+            if (g == 145) { s.setSoldierPose(SoldierPose.PRONE); log("A prone"); }
+            if (g == 195) { s.setSoldierPose(SoldierPose.HOLD); log("A up"); }
+            if (g == 220) { log("DONE"); done = true; }
+        }
+        // the look at the target, but not while it runs or walks (navigation turns the body to the path: forcing the look stalled it)
+        if (k0 >= 50 && (round >= ROUNDS || k >= 50 && k < 190)) {
+            // the look: at the target (END of the tick: after the soldier's own move control)
+            float yaw = (float) (Mth.atan2(TZ - s.getZ(), TX - s.getX()) * Mth.RAD_TO_DEG) - 90f;
+            s.setYRot(yaw);
+            s.yBodyRot = yaw;
+            s.yHeadRot = yaw;
+        }
+        if (t % 5 == 0) log(String.format(java.util.Locale.ROOT, "A t%d p%d %.2f,%.2f yaw %.0f", k0, s.pose(), s.getX(), s.getZ(), s.getYRot()));
+    }
+
+    static final int ROUND = 405, ROUNDS = 3;
+
+    // ---------------- SOLDIER-ANIM2: render cost (card 3.6 rigperf) ----------------
+
+    /**
+     * 56 soldiers, 7 x 8, 2 apart, the grid's centre 10 blocks in front of the camera; kinds by column; no brains: the driver
+     * cycles them through run (1 block out and back), aim with a side step, crouch, reload, hold, sign, throw, prone, 20 ticks
+     * each, four times. Same script with the rig on or off (RIG=0).
+     */
+    private static void rigperf(ServerLevel l, ServerPlayer p, long t) {
+        if (t == 1) { hidden = true; cam(l, p, 0.5, 3.0, -7.5, 0f, 12f); log("R setup"); }   // the grid's centre (0.5, 2.5) 10 blocks off
+        if (t == 2) {
+            String r = SiegeInfantry.testSquad(p, 1);
+            SiegeSoldier tpl = null;
+            for (SiegeSoldier s : SiegeInfantry.of(0)) tpl = s;
+            log("R template: " + r.replaceAll("§.", ""));
+            if (tpl == null) return;
+            for (int i = 0; i < 7; i++)
+                for (int j = 0; j < 8; j++) {
+                    SiegeSoldier e = i == 0 && j == 0 ? tpl : SoldierContent.SOLDIER.create(l);
+                    if (e == null) continue;
+                    e.town = tpl.town;
+                    e.setKind(j % SoldierKind.COUNT);
+                    e.moveTo(-6.5 + j * 2, y, -3.5 + i * 2, 180f, 0f);
+                    if (e != tpl) l.addFreshEntity(e);
+                    noBrain(e);
+                    PERF.add(e);
+                }
+            log("R soldiers " + PERF.size());
+        }
+        if (t < 40 || PERF.isEmpty()) return;
+        long k = t - 40;
+        int phase = (int) (k / 20 % 8);
+        long in = k % 20;
+        for (int i = 0; i < PERF.size(); i++) {
+            SiegeSoldier s = PERF.get(i);
+            if (!s.isAlive()) continue;
+            double hx = -6.5 + (i % 8) * 2, hz = -3.5 + (i / 8) * 2;
+            if (in == 0) {
+                int[] poses = {SoldierPose.WALK, SoldierPose.AIM, SoldierPose.CROUCH, SoldierPose.RELOAD, SoldierPose.HOLD, SoldierPose.SIGNAL, SoldierPose.THROW, SoldierPose.PRONE};
+                s.setSoldierPose(poses[phase]);
+                if (phase == 0) s.getNavigation().moveTo(hx + 1, y, hz, 1.0);
+            }
+            if (phase == 0 && in == 10) s.getNavigation().moveTo(hx, y, hz, 1.0);
+            if (phase == 1) s.getMoveControl().strafe(0f, in < 10 ? 0.5f : -0.5f);
+            if (phase == 1 && in == 19) s.getMoveControl().strafe(0f, 0f);
+            if (phase != 0) { s.setYRot(180f); s.yBodyRot = 180f; s.yHeadRot = 180f; }
+        }
+        if (k == 4 * 160) { log("DONE"); done = true; }
+    }
+
+    private static void noBrain(SiegeSoldier s) {
+        try {
+            var gs = net.minecraftforge.fml.util.ObfuscationReflectionHelper.findField(net.minecraft.world.entity.Mob.class, "f_21345_");
+            var sel = (net.minecraft.world.entity.ai.goal.GoalSelector) gs.get(s);
+            sel.getAvailableGoals().removeIf(w -> { if (w.isRunning()) w.stop(); return w.getGoal() instanceof SoldierBrainGoal; });
+        } catch (Throwable ex) { log("R goal not removed: " + ex); }
+    }
+    // ---------------- SOLDIER-ANIM-P: the peek scene (card 3.5) ----------------
+
+    private static SiegeSoldier peekS;
+    private static FriendlySoldier peekT;
+    private static boolean peekMoved;
+    private static String peekState = "";
+
+    /**
+     * The setup's z -9 wall (x -6..6, 3 high) cut at x -5 and 5 as in battle2: x -6 is a pillar - cover cell (-6, -10), lean-out
+     * cells (-7, -10) and (-5, -10); the wall end - cover cell (-4, -10), one lean-out cell (-5, -10). One campaign rifleman (its
+     * command point: the player stands in the pillar's cover cell at the spawn) first sees the target for a second from (-7, -10),
+     * then goes back to the cover cell; the target - one of the player's riflemen without its brain, invulnerable - stands 19
+     * blocks north and moves 2 blocks every 5 s (not "holding an angle"). 60 s: the rifleman is moved to the wall end while it
+     * waits. 100 s: the target leaves, the player (survival, resistance) takes its place (PH lines). The camera (the player,
+     * hidden) 8 blocks south-west (side steps run across the view). A P line a second: the rifleman's spot, pose and brain state.
+     */
+    private static void peekScene(ServerLevel l, ServerPlayer p, long t) {
+        if (t == 1) {
+            for (int dy = 0; dy < 3; dy++) { set(l, -5, y + dy, -9, Blocks.AIR.defaultBlockState()); set(l, 5, y + dy, -9, Blocks.AIR.defaultBlockState()); }
+            hidden = true;
+            p.teleportTo(l, -5.5, y, -9.5, 180f, 0f);   // the command point: the pillar's cover cell; the spawn 6-10 ahead (south)
+            log("Q setup: pillar x -6 (cover -6,-10; lean -7,-10 / -5,-10), wall end cover -4,-10; player at the cover cell");
+        }
+        if (t == 3) {
+            String r = SiegeInfantry.testSquad(p, 1);
+            for (SiegeSoldier s : SiegeInfantry.of(0)) peekS = s;
+            if (peekS != null) peekS.setKind(SoldierKind.RIFLE);
+            FriendReply fr = FriendGroup.spawn(p, 1);
+            for (FriendlySoldier f : FriendGroup.all(l)) peekT = f;
+            if (peekT != null) {
+                try {
+                    var gs = net.minecraftforge.fml.util.ObfuscationReflectionHelper.findField(net.minecraft.world.entity.Mob.class, "f_21345_");
+                    var sel = (net.minecraft.world.entity.ai.goal.GoalSelector) gs.get(peekT);
+                    sel.getAvailableGoals().removeIf(w -> { if (w.isRunning()) w.stop(); return w.getGoal() instanceof SoldierBrainGoal; });
+                } catch (Throwable ex) { log("Q goal not removed: " + ex); }
+                peekT.setInvulnerable(true);
+                peekT.moveTo(-5.5, y, 9.5, 180f, 0f);
+            }
+            log("Q rifleman " + r.replaceAll("§.", "") + " id " + (peekS == null ? -1 : peekS.getId()) + "; target " + fr.key() + " id " + (peekT == null ? -1 : peekT.getId()));
+        }
+        if (peekS == null || !peekS.isAlive()) { if (t > 5 && t % 200 == 0) log("Q no rifleman"); if (t >= 130 * 20) { log("DONE"); done = true; } return; }
+        SoldierSquad q = SiegeInfantry.squad(peekS);
+        if (q != null) q.lastContact = l.getGameTime();   // contact all along: no patrol
+        if (t == 5) { peekS.moveTo(-6.5, y, -9.5, 0f, 0f); log("Q first sighting from the lean-out cell (-7,-10)"); }
+        if (t == 25) { peekS.moveTo(-5.5, y, -9.5, 0f, 0f); cam(l, p, -11.5, 2.5, -15.5, -40f, 10f); log("Q back to the pillar's cover cell; camera south-west, 8 blocks"); }
+        if (t > 25 && t < 100 * 20 && peekT != null && peekT.isAlive() && t % 100 == 0) {
+            boolean west = peekT.getX() > -4.5;
+            peekT.moveTo(west ? -5.5 : -3.5, y, 9.5, 180f, 0f);
+        }
+        String qs = brainOf(peekS)[0];
+        if (!qs.equals(peekState)) { peekState = qs; log("Q state " + qs + " t" + t); }   // ms-exact for the sample's captions
+        // (the old brain has no WAIT: it moves while holding the angle or holding)
+        if (t >= 60 * 20 && !peekMoved && ("wait".equals(qs) || "angle".equals(qs) || "hold".equals(qs))) {
+            peekMoved = true;
+            peekS.moveTo(-3.5, y, -9.5, peekS.getYRot(), 0f);
+            log("Q moved to the wall end's cover cell (-4,-10) while waiting");
+        }
+        if (t == 100 * 20) {
+            if (peekT != null) peekT.discard();
+            hidden = false;
+            p.setGameMode(GameType.SURVIVAL);
+            p.getAbilities().flying = false;
+            p.onUpdateAbilities();
+            p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE, 40 * 20, 255, false, false));
+            p.teleportTo(l, -5.5, y, 9.5, 180f, 0f);
+            log("Q the player takes the target's place (survival, resistance)");
+        }
+        if (t % 20 == 0) {
+            String[] st = brainOf(peekS);
+            log(String.format(java.util.Locale.ROOT, "P %ds | Q%d p%d %.2f,%.2f st%s%s | player h%.0f", t / 20, peekS.getId(), peekS.pose(), peekS.getX(), peekS.getZ(), st[0], st[1], p.getHealth()));
+        }
+        if (t == 130 * 20) { log("DONE"); done = true; }
+    }
+
     /** Battle: every hurt the test player takes, with the attacker's side (a player's soldier must never be one). */
     @SubscribeEvent
     public static void playerHurt(net.minecraftforge.event.entity.living.LivingHurtEvent e) {
-        if (!ON || !BATTLE || !(e.getEntity() instanceof ServerPlayer)) return;
+        if (!ON || !(BATTLE || PEEK) || !(e.getEntity() instanceof ServerPlayer)) return;
         var src = e.getSource().getEntity();
         log("PH player hurt " + e.getAmount() + " by " + (src == null ? "none" : src.getClass().getSimpleName()) + " side " + (src instanceof SoldierBody b ? b.side() : SoldierSide.NONE));
     }

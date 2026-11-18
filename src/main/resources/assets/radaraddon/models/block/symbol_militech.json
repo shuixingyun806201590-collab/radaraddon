@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/jun_yong_ke_ji_gong_si_",
+  "textures": {
+    "all": "radaraddon:block/jun_yong_ke_ji_gong_si_",
+    "particle": "radaraddon:block/jun_yong_ke_ji_gong_si_",
+    "0": "radaraddon:block/jun_yong_ke_ji_gong_si_"
+  },
+  "render_type": "cutout_mipped"
+}

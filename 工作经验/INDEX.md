@@ -3,9 +3,7 @@
 [模板](../docs/ai/templates/lesson.md)·[技术卡](tech/INDEX.md)
 
 ## 定位
-- `Create SRG remap final IBE`→[构建入口](lessons/create-srg-render-build.md)；`多级转台 出盒`→[复审](lessons/tel-nest-review.md)
 - 战役身份/增援/回收→[收据](lessons/campaign-identity.md)；`支线战区炸不掉`→[战区开关](lessons/campaign-zone-strike-off.md)；`TAOV删战役机 一船两单位`→[互不删](lessons/taov-campaign-separation.md)/[船主](lessons/campaign-hull-owner.md)；`工业维`→[维度](lessons/campaign-dimension.md)；`核弹锁节点`→[3小时](lessons/campaign-nuke-lock.md)；岸舰RWR→[链路](lessons/campaign-asm-chain.md)；`来袭`→[CZ3](lessons/cz3-herald.md)
-- `ECS 天线 余迹`→[观测授权](lessons/ecs-observation-authority.md)/[ECS-2](lessons/ecs2-reset.md)；`友弹被拦 电台`→[IFF](lessons/iff1.md)/[台](lessons/radio-net.md)
 - `实物弹药 实扣 断链 挂架 假发射 跨世界`→[R2武器](lessons/ds-weapon-facts.md)
 - `半球坑 480 限额 船心补炸 穿甲方洞 核爆拉块 接触存档`→[破坏](lessons/weapon-destruction.md)；PvP船没坑→[绝对R](lessons/absolute-destruction-radius.md)；重弹→[卡](../docs/ai/tasks/2026-10-25-heavy-bombs-ingame.md)/[UMPK](lessons/fab-umpk-glide.md)/[原创](lessons/art-bombs.md)/[六发舱缺面](lessons/kg-model-fit.md)；`5分钟才坏 卡死 rays=128`→[调度](lessons/destruction-queue-latency.md)/[防空](lessons/aadmg.md)/[射线](lessons/blast-rays.md)
 - `光电卡手 假锁 解锁误发 无人机横滚 串弹`→[光电](lessons/eo-observation-authority.md)
@@ -38,7 +36,7 @@
 - `气室 浮力 自由液面 稳心高 buoyantFactor 舱 破口`→[AIRC 静水](lessons/airc-hydrostatics.md)；`进水 满舱 困气 分段线性 水重 质心 allShips`→[AIRC 进水](lessons/airc-flooding-solver.md)；离线过，运行待验
 - `真VS 容器 水下干舱 流体高度表 区块到达 遮罩深度 窗外水面 常驻力 施力器`→[AIRC 真 VS 实跑](lessons/airc-real-vs-run.md)；容器真 VS 已验
 - `结构部件发黑 光照体积 glTexSubImage3D GPULightVolume 吊机部件 机械肢`→[Flywheel 光盒变大](lessons/flywheel-light-volume-grow.md)；容器真机已验
-- `步行机 油门 throttle 溜行 停不住 对角两腿 原地踏步 松开W 步幅 偏航`→[步行机油门](lessons/walker-throttle-stride.md)；离线已验
+- `步行机 油门 throttle 溜行 停不住 对角两腿 原地踏步 松开W 步幅 偏航 高速转向 侧向加速度 档位 刹车`→[步行机油门](lessons/walker-throttle-stride.md)；离线已验
 - `船上部件 暗斑 阴影 转向发黑 光照体积 lightBox MixinFlwContraption 外包盒`→[船上部件光照](lessons/vs-ship-part-light-rotated.md)；容器真机已验
 - `多格方块 连带拆除 onRemove VS建船丢方块 PushReaction.BLOCK Create拒搬`→[多格方块](lessons/multiblock-cube-moves.md)；容器真机已验
 - `步行机 四足 脚掌 有效质量 横滚振荡 起身抛起 后空翻 爬行晃 VsFootInducer`→[步行机脚掌](lessons/walker-foot-contact.md)；容器真机已验
@@ -46,8 +44,9 @@
 - `步行机 跪地 脚掌竖直 三段腿IK 外放 变体统计 单种子不可靠 慢走翻车 慢速小跑侧倾 对角支撑 占空比 周期上限 急转 原地转`→[步行机姿态/机动](lessons/walker-posture-agility.md)；离线、容器真客户端已验
 - `步行机 冲刺 80km/h 高速翻车 地面格子 物理线程姿态时差 离线复现不了 物理步抖动`→[步行机高速](lessons/walker-sprint.md)；离线、容器真客户端已验
 - `步行机 俯仰 前俯后仰 前仰后俯 跳跃 落地弹跳 按脚按髋 低头砸脚 慢走偏航翻转 滞后姿态 站立限幅`→[步行机俯仰/跳跃](lessons/walker-pitch-jump.md)；离线、容器真客户端已验
-- `乘员座 登车差一人 寻路精度 装船后座椅实体看不见 半空装船 测试驱动互扰`→[乘员座](lessons/crew-seat-boarding.md)；容器真机已验
+- `乘员座 登车差一人 寻路精度 站位差一格 座椅实体看不见 半空装船 驱动互扰`→[乘员座](lessons/crew-seat-boarding.md)；容器真机已验
 - `多足 六足 八足 任意搭建 支撑余量 质心 三脚架 镜像成对 VS质心+0.5 多脚摩擦叠加 停下滑行 转向率爬升`→[任意搭建多足](lessons/walker-any-build.md)；离线、容器真客户端已验
+- `步行机 腿损毁 CBC打不中部件实体 onClip 炮口 残骸漂浮 move不保留速度 底座露黑noOcclusion`→[腿损毁](lessons/walker-leg-damage.md)；真机已验
 - `拱腿 大角度关节 蜘蛛腿 逆解连续 膝反弯 高度带 转弯绕脚 脚站在髋外 坡上余量 跳跃推程`→[拱腿步行](lessons/walker-arch-leg.md)；离线已验
 - `宽角关节 单向130 放置定弯向 扳手翻转 装反检测 踝余量 膝髋补位 落脚跳变 单例混沌`→[宽角单向](lessons/walker-wide-joint-one-way.md)；离线已验
 - `原地转向 绕质心圆弧 偏航跟脚 摆动腿坐标插值 脚外伸 转速上限 跨弧落脚点 停转坡道 站立慢偏`→[原地转向](lessons/walker-spin-in-place.md)；离线已验

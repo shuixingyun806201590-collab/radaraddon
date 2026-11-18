@@ -1,0 +1,12 @@
+#!/bin/bash
+# the dedicated server with a client that joins it. Usage: runmp.sh <tag> <server seconds> <client joins after seconds> <client stays seconds> ; env SRV_JVM VIEW
+S=/tmp/claude-0/-home-user-radaraddon/d6e13dd8-bfaf-5a21-9cac-06bb916f78e6/scratchpad
+T=$S/dhsrv; TAG=$1
+rm -rf $T/client/screenshots $T/client/logs/latest.log; rm -f $T/client/mods/*.jar; cp $T/dhtest.jar $S/dh/dl/dh245.jar $T/client/mods/
+$T/runsrv.sh $TAG $2 $NODH > $T/runsrv-$TAG.out 2>&1 &
+sleep $3
+[ -n "$STACKS" ] && ($T/stacks.sh $TAG $STACKS &)
+(cd $T/client && EXTRA_JVM="-Ddhtest.client=true -Ddhtest.stay=$4 $CLIENT_JVM" LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe timeout $(( $4 + 150 )) xvfb-run -a -s "-screen 0 1280x720x24" bash $T/launchmp.sh > $T/client-$TAG.txt 2>&1)
+cp $T/client/logs/latest.log $T/clientlog-$TAG.log 2>/dev/null; rm -rf $T/shots-$TAG; cp -r $T/client/screenshots $T/shots-$TAG 2>/dev/null
+wait
+echo "mp $TAG done"

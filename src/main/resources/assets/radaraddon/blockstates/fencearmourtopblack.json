@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "radaraddon:block/fencearmourtopblack"
+    },
+    "facing=east": {
+      "model": "radaraddon:block/fencearmourtopblack",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "radaraddon:block/fencearmourtopblack",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "radaraddon:block/fencearmourtopblack",
+      "y": 270
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "radaraddon:block/heavymachinegunstandhigh"
+    },
+    "facing=east": {
+      "model": "radaraddon:block/heavymachinegunstandhigh",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "radaraddon:block/heavymachinegunstandhigh",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "radaraddon:block/heavymachinegunstandhigh",
+      "y": 270
+    }
+  }
+}

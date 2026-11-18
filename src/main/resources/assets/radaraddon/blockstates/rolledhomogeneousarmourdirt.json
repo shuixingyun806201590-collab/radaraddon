@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "radaraddon:block/rolledhomogeneousarmourdirt"
+    },
+    "facing=east": {
+      "model": "radaraddon:block/rolledhomogeneousarmourdirt",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "radaraddon:block/rolledhomogeneousarmourdirt",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "radaraddon:block/rolledhomogeneousarmourdirt",
+      "y": 270
+    }
+  }
+}

@@ -1,0 +1,61 @@
+diff --git a/src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierBrainGoal.java b/src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierBrainGoal.java
+index b347ffe53..a4c51f02e 100644
+--- a/src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierBrainGoal.java
++++ b/src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierBrainGoal.java
+@@ -242,6 +242,7 @@ public final class SoldierBrainGoal extends Goal {
+         int before = brain.state;
+         brain.step(sense, rng);
+         calls(now, squad, before);
++        baseTrace(now);   // SOLDIER-ANIM-P harness (baseline jar only): the peek trace lines
+         if (brain.state == SoldierBrain.PEEK && lastState != SoldierBrain.PEEK) {
+             peekOrigin = s.position();
+             // SOLDIER-4B3: a watch look does not count in the bait-then-swing sequence; it stays out until after the next look
+@@ -290,6 +291,7 @@ public final class SoldierBrainGoal extends Goal {
+                     }
+                 } else {
+                     SoldierFire.shoot(l, body, at, sense.moving, brain.onTarget, rng);
++                    if (bOut && !bHome) bTrace("shot");
+                 }
+             }
+         }
+@@ -350,6 +352,40 @@ public final class SoldierBrainGoal extends Goal {
+         }
+     }
+ 
++    // ---- SOLDIER-ANIM-P harness patch for the baseline jar: the same peek trace lines as feat/soldier-peek (start, out, at, seen,
++    // shot, back, home, wait); a peek that never comes home has no back / home line (censored) ----
++    private long bStart = Long.MIN_VALUE / 2, bHomeAt = Long.MIN_VALUE / 2;
++    private boolean bOut, bAt, bSeen, bHome;
++    private Vec3 bOrigin;
++    private int bSide, bCount;
++
++    private void baseTrace(long now) {
++        if (!SoldierMob.DEBUG || brain.kind != SoldierKind.RIFLE) return;
++        int st = brain.state;
++        if (st == SoldierBrain.PEEK && lastState != SoldierBrain.PEEK) {
++            if (bHomeAt > Long.MIN_VALUE / 2) bTrace("wait " + (now - bHomeAt));
++            bOrigin = s.position();
++            int side = peekSpot == null ? 0 : (int) Math.signum((peekSpot.x - s.getX()) * (lastSeen == null ? 0 : -(lastSeen.z - s.getZ())) + (peekSpot.z - s.getZ()) * (lastSeen == null ? 0 : lastSeen.x - s.getX()));
++            bCount = side == bSide ? bCount + 1 : 1;
++            bSide = side;
++            bStart = now;
++            bOut = bAt = bSeen = bHome = false;
++            RadarAddonMod.LOGGER.info("[Soldier] peek {} start side {} type {} n {} slide false", s.getId(), side, brain.peekType == SoldierDuel.WIDE ? "W" : "S", bCount);
++            return;
++        }
++        if (bOrigin == null || bHome) return;
++        boolean home = sameCell(bOrigin);
++        if (!bOut && !home) { bOut = true; bTrace("out"); }
++        if (!bAt && sense.atPeek && st == SoldierBrain.PEEK) { bAt = true; bTrace("at"); }
++        if (!bSeen && aim != null && bOut) { bSeen = true; bTrace("seen"); }
++        if (st == SoldierBrain.RETURN && lastState != SoldierBrain.RETURN) bTrace("back");
++        if (bOut && home) { bHome = true; bHomeAt = now; bTrace("home"); }
++    }
++
++    private void bTrace(String ev) {
++        RadarAddonMod.LOGGER.info("[Soldier] peek {} {} +{}", s.getId(), ev, s.level().getGameTime() - bStart);
++    }
++
+     /** The soldier stands in the block cell (x, z) of this point. */
+     private boolean sameCell(Vec3 p) {
+         return s.getBlockX() == Mth.floor(p.x) && s.getBlockZ() == Mth.floor(p.z);

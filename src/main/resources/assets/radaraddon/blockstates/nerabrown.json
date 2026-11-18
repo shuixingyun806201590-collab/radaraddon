@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "radaraddon:block/nerabrown"
+    },
+    "facing=east": {
+      "model": "radaraddon:block/nerabrown",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "radaraddon:block/nerabrown",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "radaraddon:block/nerabrown",
+      "y": 270
+    }
+  }
+}

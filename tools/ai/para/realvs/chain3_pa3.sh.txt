@@ -1,0 +1,28 @@
+#!/bin/bash
+# PA-3 revision 3 regressions + the final recording: PA-1 boarding (main / delete / steal), PA-2 on PA-3 (5), the old code
+# (d68d4586e) full 30 with the frame probe (single file / flicker checks must fail there), then the film run with per-tick log.
+W=/tmp/claude-0/-home-user-radaraddon/98683cb5-a104-5fe3-bc48-a40250506a74/scratchpad/realgame
+cd $W
+for m in main delete steal; do
+  printf 'lang:zh_cn\n' > game/options.txt
+  JVM_EXTRA="-Dpara.board=$m" TIMEOUT=900 bash run.sh testmods/pa3r4.jar > build/pa1on3-$m.out 2>&1
+  cp game/logs/latest.log build/pa1on3-$m.log
+  echo "pa1on3 $m: $(grep -o 'RESULT[^:]*: [A-Z]*' build/pa1on3-$m.log | head -1) $(tail -1 build/pa1on3-$m.out)"
+done
+for m in fly20 fly40 hookfail block descend; do
+  printf 'lang:zh_cn\n' > game/options.txt
+  JVM_EXTRA="-Dpara.jump=$m" TIMEOUT=900 bash run.sh testmods/pa3r4.jar > build/pa2on3r4-$m.out 2>&1
+  cp game/logs/latest.log build/pa2on3r4-$m.log
+  echo "pa2on3 $m: $(grep -o 'RESULT mode .*: [A-Z]*' build/pa2on3r4-$m.log | head -1) $(tail -1 build/pa2on3r4-$m.out)"
+done
+PROBE=frames TAG=old bash run_pa3.sh testmods/pa3old.jar full:30
+mkdir -p videos/pa3final
+printf 'lang:zh_cn\nrenderDistance:16\nsimulationDistance:16\n' > game/options.txt
+JVM_EXTRA="-Dpara.flow=full -Dpara.speed=30 -Dpara.film=true -Dpara.probe=ticks" TIMEOUT=900 bash run_rec.sh videos/pa3final/full testmods/pa3r5.jar > build/pa3final-rec.out 2>&1
+cp game/logs/latest.log build/pa3final-rec.log
+echo "rec: $(grep -o 'RESULT mode .*: [A-Z]*' build/pa3final-rec.log | head -1) $(tail -1 build/pa3final-rec.out)"
+python3 mkvideo.py videos/pa3final/full.raw.mp4 videos/pa3final/full.t0 build/pa3final-rec.log videos/pa3final/pa3-full-cut.mp4 "PA-3 伞兵全流程（修订 3：纵队登机、舱内不闪、主人落点集合、伞兵动作）容器真客户端，测试账号，HUD 隐藏" 3 4
+d=$(ffprobe -v error -show_entries format=duration -of csv=p=0 videos/pa3final/pa3-full-cut.mp4)
+f=$(python3 -c "d=$d; print('%.4f' % (max(1.0, d / 118.0)))")
+ffmpeg -y -loglevel error -i videos/pa3final/pa3-full-cut.mp4 -vf "setpts=PTS/$f" -c:v libx264 -preset slow -crf 23 -pix_fmt yuv420p -movflags +faststart -an videos/pa3final/pa3-full.mp4
+echo "video: cut $d s, speed x$f -> $(ffprobe -v error -show_entries format=duration -of csv=p=0 videos/pa3final/pa3-full.mp4) s"

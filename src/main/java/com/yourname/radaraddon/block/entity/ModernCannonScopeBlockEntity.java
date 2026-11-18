@@ -85,7 +85,7 @@ public class ModernCannonScopeBlockEntity extends BlockEntity {
             BlockPos p = be.getBlockPos();
             double d = worldPosition.distSqr(p);
             if (d >= bestD[0]) return;
-            if (!CannonScopeAim.isMount(be)) return;
+            if (!CannonScopeAim.isScopeMount(be)) return;                     // user 11-18: a turret trunnion too
             if (ownShip != null) {
                 Object other = VS2ReflectionHelper.getShipManagingPos(level, p);
                 if (other != ownShip) return;

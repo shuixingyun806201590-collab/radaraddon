@@ -10,7 +10,10 @@ package com.yourname.radaraddon.crew;
  *   <li>{@link #decide}: AI or a player's own hands on the gun win, then a live gunner is needed;</li>
  *   <li>{@link #aimPoint}: the sight line → the point the gun lays on (the hit, else {@link #AIM_FAR} along the line);</li>
  *   <li>{@link #fireWindow}: a trigger press waits up to {@link #FIRE_WINDOW} ticks for the gun to be laid and loaded;</li>
- *   <li>{@link #ammoToggle}: the next round's kind switches only to a kind the vehicle carries.</li>
+ *   <li>{@link #ammoToggle}: the next round's kind switches only to a kind the vehicle carries;</li>
+ *   <li>CREW-P3S: {@link #steer} (manual traverse in the mount's own angles), {@link #localToWorld} / {@link #worldToLocal}
+ *       (through the ship's attitude), {@link #manualAim} / {@link #layPoint} (by hand: the zero range along the sight line),
+ *       {@link #sens} / {@link #mag} (Ctrl + wheel / wheel).</li>
  * </ul>
  * Top-level.
  */
@@ -50,6 +53,23 @@ public final class CrewGunRules {
         int best = -1;
         for (int i = 0; i < ranks.length; i++) {
             if (best < 0 || ranks[i] < ranks[best] || ranks[i] == ranks[best] && seatedSince[i] < seatedSince[best]) best = i;
+        }
+        return best;
+    }
+
+    /**
+     * CREW-P3T (card 3.2, user 11-18 Q-T2): of the occupied crew seats {x, y, z} (shipyard), the one a ship's gun is chosen from -
+     * the sight's controller's ({@code ctl}); none open: the last controller's while he still sits ({@code last}); else the
+     * first seat in shipyard order (y, z, x). -1: no seat.
+     */
+    public static int gunSeat(int ctl, int last, int[][] seats) {
+        if (seats == null || seats.length == 0) return -1;
+        if (ctl >= 0 && ctl < seats.length) return ctl;
+        if (last >= 0 && last < seats.length) return last;
+        int best = 0;
+        for (int i = 1; i < seats.length; i++) {
+            int[] a = seats[i], b = seats[best];
+            if (a[1] != b[1] ? a[1] < b[1] : a[2] != b[2] ? a[2] < b[2] : a[0] < b[0]) best = i;
         }
         return best;
     }
@@ -124,7 +144,7 @@ public final class CrewGunRules {
 
     /** Why the gun would not fire now (status packet {@code reason} byte, lang key {@code crew.radaraddon.gun_why.<n>}; append only). */
     public static final int R_NONE = 0, R_LAYING = 1, R_RELOADING = 2, R_REACH = 3, R_HULL = 4, R_NO_AMMO = 5, R_DAMAGED = 6, R_NO_GUN = 7, R_OTHER = 8,
-            R_NO_HE = 9;
+            R_NO_HE = 9, R_BREECH = 10, R_MAG_EMPTY = 11;
 
     /**
      * The fire control's own reason (GroundGunnery.blockReason, English) → a reason index. Running dry is read from the rounds
@@ -194,5 +214,205 @@ public final class CrewGunRules {
     public static boolean ammoToggle(boolean wantHe, int ap, int he) {
         if (wantHe) return ap > 0 ? false : true;
         return he > 0;
+    }
+
+    // ---------------- CREW-P3S: manual traverse and the T0 gun scope (card 3.1, review M2' / M4')
+
+    /** Manual traverse keys (bit mask): W raises, S lowers the gun, A / D traverse left / right. */
+    public static final int K_UP = 1, K_DOWN = 2, K_LEFT = 4, K_RIGHT = 8;
+    /** Traverse sensitivity, degrees per tick (the gun scope's own: CannonScopeClientController steerSens, card 3.0 S2). */
+    public static final double SENS_DEFAULT = 0.4, SENS_MIN = 0.05, SENS_MAX = 4.0, SENS_STEP = 0.05;
+    /** Scope zoom step on the wheel (CannonScopeSettings.MAG_STEP). */
+    public static final double MAG_STEP = 0.5;
+    /**
+     * Manual mode with the zero range at 0 (the scope's default, or no scope): the line of sight and the barrel are made to
+     * cross this far out (blocks; the first range step of CannonScopeBallistics) - a point at the sight itself cannot be laid on.
+     */
+    public static final double MANUAL_MIN_RANGE = 50;
+
+    /**
+     * One tick of manual traverse (review M2'): in the MOUNT's own angles (deg; yaw MC convention in the ship frame, pitch up
+     * positive), each key held moves {@code sens} degrees; the pitch stays within the mount's {@code [pitchMin, pitchMax]}
+     * (unknown = ±90, the gun's own law clamps the rest). The world line of sight comes from these angles through the ship's
+     * attitude ({@link #localToWorld}) every tick, so a tilted hull never stops the gun early. Null on a non-finite input.
+     */
+    public static double[] steer(double yaw, double pitch, int keys, double sens, double pitchMin, double pitchMax) {
+        if (!Double.isFinite(yaw) || !Double.isFinite(pitch)) return null;
+        double s = Double.isFinite(sens) ? Math.max(SENS_MIN, Math.min(SENS_MAX, sens)) : SENS_DEFAULT;
+        double lo = Double.isFinite(pitchMin) ? pitchMin : -90, hi = Double.isFinite(pitchMax) ? pitchMax : 90;
+        if (lo > hi) {
+            double t = lo;
+            lo = hi;
+            hi = t;
+        }
+        double dy = ((keys & K_RIGHT) != 0 ? s : 0) - ((keys & K_LEFT) != 0 ? s : 0);
+        double dp = ((keys & K_UP) != 0 ? s : 0) - ((keys & K_DOWN) != 0 ? s : 0);
+        double p = Math.max(lo, Math.min(hi, pitch + dp));
+        return new double[]{wrap(yaw + dy), p};
+    }
+
+    /** Ctrl + wheel: the traverse sensitivity one step up ({@code dir > 0}) or down, on the 0.05 grid, within 0.05..4.0. */
+    public static double sens(double current, int dir) {
+        double c = Double.isFinite(current) ? current : SENS_DEFAULT;
+        double next = Math.round((c + Integer.signum(dir) * SENS_STEP) / SENS_STEP) * SENS_STEP;
+        return Math.max(SENS_MIN, Math.min(SENS_MAX, next));
+    }
+
+    /** The wheel on the scope: magnification one step up / down, kept within {@code [magMin, magMax]}. */
+    public static double mag(double current, int dir, double magMin, double magMax) {
+        double lo = Double.isFinite(magMin) ? magMin : 1, hi = Double.isFinite(magMax) ? Math.max(lo, magMax) : lo;
+        double c = Double.isFinite(current) ? current : lo;
+        return Math.max(lo, Math.min(hi, c + Integer.signum(dir) * MAG_STEP));
+    }
+
+    /**
+     * Mount-local angles (yaw MC convention in the ship frame, pitch up positive) → the world line of sight as MC angles
+     * {yaw, pitch positive down}. {@code basis}: the ship's local x, y, z axes in the world, 9 numbers (x0 x1 x2 y0 y1 y2 z0
+     * z1 z2; normalised here - a scaled ship is fine). Null on a bad input.
+     */
+    public static double[] localToWorld(double yaw, double pitch, double[] basis) {
+        double[] l = localDir(yaw, pitch);
+        double[][] b = axes(basis);
+        if (l == null || b == null) return null;
+        double[] w = new double[3];
+        for (int i = 0; i < 3; i++) w[i] = b[0][i] * l[0] + b[1][i] * l[1] + b[2][i] * l[2];
+        return worldAngles(w);
+    }
+
+    /** The inverse of {@link #localToWorld}: world MC angles → mount-local {yaw, pitch up positive}. Null on a bad input. */
+    public static double[] worldToLocal(double yawMc, double pitchMc, double[] basis) {
+        double[] w = dir(yawMc, pitchMc);
+        double[][] b = axes(basis);
+        if (w == null || b == null) return null;
+        double[] l = new double[3];
+        for (int i = 0; i < 3; i++) l[i] = b[i][0] * w[0] + b[i][1] * w[1] + b[i][2] * w[2];
+        return localAngles(l);
+    }
+
+    /** Unit direction of mount-local angles (yaw MC convention, pitch up positive) in the ship frame; null if not finite. */
+    public static double[] localDir(double yaw, double pitch) {
+        if (!Double.isFinite(yaw) || !Double.isFinite(pitch)) return null;
+        double y = Math.toRadians(yaw), p = Math.toRadians(pitch), c = Math.cos(p);
+        return new double[]{-Math.sin(y) * c, Math.sin(p), Math.cos(y) * c};
+    }
+
+    /** A ship-frame direction → mount-local {yaw, pitch up positive}; null on a zero / non-finite vector. */
+    public static double[] localAngles(double[] d) {
+        if (d == null || d.length < 3 || !Double.isFinite(d[0] + d[1] + d[2])) return null;
+        double h = Math.sqrt(d[0] * d[0] + d[2] * d[2]);
+        if (!(h + Math.abs(d[1]) > 1e-9)) return null;
+        return new double[]{Math.toDegrees(Math.atan2(-d[0], d[2])), Math.toDegrees(Math.atan2(d[1], h))};
+    }
+
+    /** A world direction → MC angles {yaw = atan2(-x, z), pitch positive down}; null on a zero / non-finite vector. */
+    public static double[] worldAngles(double[] w) {
+        if (w == null || w.length < 3 || !Double.isFinite(w[0] + w[1] + w[2])) return null;
+        double h = Math.sqrt(w[0] * w[0] + w[2] * w[2]);
+        if (!(h + Math.abs(w[1]) > 1e-9)) return null;
+        return new double[]{Math.toDegrees(Math.atan2(-w[0], w[2])), Math.toDegrees(Math.atan2(-w[1], h))};
+    }
+
+    private static double[][] axes(double[] basis) {
+        if (basis == null || basis.length < 9) return null;
+        double[][] b = new double[3][3];
+        for (int a = 0; a < 3; a++) {
+            double n = 0;
+            for (int i = 0; i < 3; i++) {
+                double v = basis[a * 3 + i];
+                if (!Double.isFinite(v)) return null;
+                b[a][i] = v;
+                n += v * v;
+            }
+            n = Math.sqrt(n);
+            if (!(n > 1e-9)) return null;
+            for (int i = 0; i < 3; i++) b[a][i] /= n;
+        }
+        return b;
+    }
+
+    /** Degrees into (-180, 180]. */
+    public static double wrap(double deg) {
+        double d = deg % 360.0;
+        if (d > 180) d -= 360;
+        else if (d <= -180) d += 360;
+        return d;
+    }
+
+    /**
+     * Manual mode's lay point (review M4', 8.7 / 8.8 N1): {@code origin + dir·rangeZero} - the gun's own fire control solves it,
+     * so the barrel sits the zero range's elevation above the line of sight whatever is under the cross (no correction from the
+     * range there). A zero range of 0 (unset) crosses at {@link #MANUAL_MIN_RANGE}. Null on a non-finite origin / direction.
+     */
+    public static double[] manualAim(double[] origin, double[] dir, double rangeZero) {
+        double r = Double.isFinite(rangeZero) && rangeZero > 0 ? rangeZero : MANUAL_MIN_RANGE;
+        return aimPoint(origin, dir, Math.max(r, MANUAL_MIN_RANGE));
+    }
+
+    /** The zero range manual mode actually lays for (what the sight's marks are drawn against). */
+    public static int manualZero(int rangeZero) {
+        return (int) Math.max(rangeZero, MANUAL_MIN_RANGE);
+    }
+
+    /**
+     * The point the gun lays on this tick: manual traverse → {@link #manualAim} (the range under the cross is not used); mouse
+     * aim → {@link #aimPoint} on the sight ray's hit (P3).
+     */
+    public static double[] layPoint(boolean manual, double[] origin, double[] dir, double hitDist, double rangeZero) {
+        return manual ? manualAim(origin, dir, rangeZero) : aimPoint(origin, dir, hitDist);
+    }
+
+    // ---- CREW-P3S, user 11-18 "两种都要" (card 3.4): the T0 scope's zero range from the crew view (X + wheel) and from the item
+
+    /** {@code CrewGunZeroPacket} targets: the scope on the crew's gun (crew view) / the T0 scope item in a hand (its screen). */
+    public static final int ZT_GUN = 0, ZT_HAND = 1;
+    /** Zero range change verdicts (log / the refusal's message key {@code crew.radaraddon.scope_zero_why.<n>}; append only). */
+    public static final int Z_OK = 0, Z_NO_SEAT = 1, Z_NO_SESSION = 2, Z_NOT_GUNNER = 3, Z_NO_SCOPE = 4, Z_RATE = 5, Z_TARGET = 6,
+            Z_NOT_T0 = 7;
+    /** Zero range packets accepted per player per tick (both targets; a fast wheel gives a few per tick, the rest dropped). */
+    public static final int ZERO_PER_TICK = 4;
+    /** The client's own last request is its base for the next wheel step this many ticks, unless the server's optics show it. */
+    public static final int ZERO_PENDING_TICKS = 20;
+
+    /** The zero range written: 0..{@link CrewGunOptics#RANGE_MAX} (the scope's own clamp, CannonScopeBallistics). */
+    public static int zeroValue(int rangeZero) {
+        return Math.max(0, Math.min(CrewGunOptics.RANGE_MAX, rangeZero));
+    }
+
+    /**
+     * Who may change the zero of the scope on the crew's gun: a player in one of our crew seats on that ship, whose gun session
+     * lays it ({@link #GUN}) with him at the sight - the one whose sight lays the gun. The scope itself (a T0 scope on that mount) is
+     * the back end's check.
+     */
+    public static int zeroGun(boolean seatedOnShip, boolean session, int state, boolean atSight) {
+        if (!seatedOnShip) return Z_NO_SEAT;
+        if (!session) return Z_NO_SESSION;
+        if (state != GUN || !atSight) return Z_NOT_GUNNER;
+        return Z_OK;
+    }
+
+    /** Packets this tick from one player (counted before this one): over {@link #ZERO_PER_TICK} → {@link #Z_RATE}. */
+    public static int zeroRate(int countedThisTick) {
+        return countedThisTick >= ZERO_PER_TICK ? Z_RATE : Z_OK;
+    }
+
+    /**
+     * The client's base for the next X + wheel step: its own last request while that is younger than {@link #ZERO_PENDING_TICKS}
+     * and not yet in the optics (two notches within a tick go 250 → 300 → 350, not 300 twice), else the optics' zero.
+     */
+    public static int zeroBase(int opticsZero, int pending, long pendingAt, long now) {
+        return pending >= 0 && pending != opticsZero && now - pendingAt >= 0 && now - pendingAt < ZERO_PENDING_TICKS ? pending : opticsZero;
+    }
+
+    /** What the wheel does at the crew's sight (user 11-18 / review: Ctrl + wheel by hand stays the traverse speed). */
+    public static final int W_ZOOM = 0, W_MAG = 1, W_SENS = 2, W_ZERO = 3;
+
+    /**
+     * Ctrl (manual traverse) → speed; X with a T0 scope → its zero range (the scope's own binding); with a scope → its
+     * magnification; no scope → the P3 zoom.
+     */
+    public static int wheel(boolean ctrl, boolean x, boolean manual, boolean scope) {
+        if (manual && ctrl) return W_SENS;
+        if (x && scope) return W_ZERO;
+        return scope ? W_MAG : W_ZOOM;
     }
 }

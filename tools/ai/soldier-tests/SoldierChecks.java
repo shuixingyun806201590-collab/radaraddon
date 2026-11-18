@@ -47,6 +47,10 @@ public final class SoldierChecks {
         if (only.isEmpty() || only.contains("soldier4d2a")) soldier4d2a();
         if (only.isEmpty() || only.contains("soldier4b1")) soldier4b1();
         if (only.isEmpty() || only.contains("soldier4b3")) soldier4b3();
+        if (only.isEmpty() || only.contains("anim")) anim();
+        if (only.isEmpty() || only.contains("animp")) animPeek();
+        if (only.isEmpty() || only.contains("anim2")) anim2(root);
+        if (only.isEmpty() || only.contains("peek")) peekTempo();
         System.out.println("soldier checks: " + pass + " passed, " + fail + " failed");
         System.exit(fail == 0 ? 0 : 1);
     }
@@ -2194,5 +2198,772 @@ public final class SoldierChecks {
         check(body(fsl, "public void readAdditionalSaveData(CompoundTag tag)").contains("holdYaw = tag.contains(HOLD_YAW) ? tag.getFloat(HOLD_YAW) : yBodyRot;"), "4b3: contract: FsHoldYaw read, an older save takes the body's way");
         String fg = code(src("campaign/soldier/FriendGroup.java"));
         check(fg.contains("s.holdYaw = yaw;") && fg.contains("s.holdYaw = p.getYRot();"), "4b3: contract: attack and hold orders set the way to watch");
+    }
+
+    // ---------------- SOLDIER-ANIM2: every kind, every pose ----------------
+
+    static void anim2(java.nio.file.Path root) {
+        int R = SoldierRigPlan.RELOAD, H = SoldierRigPlan.HIGH_READY, L = SoldierRigPlan.LOW_READY;
+        boolean all = true;
+        for (int p = SoldierPose.HOLD; p <= SoldierPose.LAST; p++) all &= SoldierRigPlan.covers(p);
+        check(all, "anim2: every pose drawn by the rig");
+        check(SoldierRigPlan.clipFor(SoldierKind.VERBA, R) == L && SoldierRigPlan.clipFor(SoldierKind.RPG, H) == L && SoldierRigPlan.clipFor(SoldierKind.RPG, R) == L
+                && SoldierRigPlan.clipFor(SoldierKind.VERBA, H) == L && SoldierRigPlan.clipFor(SoldierKind.LMG, R) == R && SoldierRigPlan.clipFor(SoldierKind.SNIPER, H) == H
+                && SoldierRigPlan.clipFor(SoldierKind.RIFLE, SoldierRigPlan.SIGNAL) == SoldierRigPlan.SIGNAL, "anim2: launchers have no reload / high ready, the others do");
+        check(SoldierRigPlan.model(SoldierKind.VERBA, R).equals("soldier_verba_rigs_hold") && SoldierRigPlan.model(SoldierKind.LMG, SoldierRigPlan.THROW).equals("soldier_lmg_rigs_throw"),
+                "anim2: model(kind, clip) applies clipFor");
+        // the builder's table and files (rig_kinds.txt) against has()
+        try {
+            java.util.Set<String> lines = new java.util.HashSet<>(Files.readAllLines(root.resolve("tools/ai/soldier-tests/rig_kinds.txt")));
+            boolean same = true, files = true;
+            for (int k = 0; k < SoldierKind.COUNT; k++)
+                for (int c = 0; c < SoldierRigPlan.NAMES.length; c++) {
+                    String id = SoldierRigPlan.model(SoldierKind.ART[k], c);
+                    boolean in = lines.contains(SoldierKind.ART[k] + " " + SoldierRigPlan.NAMES[c]);
+                    same &= in == SoldierRigPlan.has(k, c);
+                    files &= Files.exists(root.resolve("src/main/resources/assets/radaraddon/sam_models/" + id + ".json")) == SoldierRigPlan.has(k, c);
+                }
+            check(same && lines.size() == count(), "anim2: rig_kinds.txt is has()'s table");
+            check(files, "anim2: a clip file exactly where has() says");
+            java.util.Set<String> blend = new java.util.HashSet<>(Files.readAllLines(root.resolve("tools/ai/soldier-tests/rig_blend.txt")));
+            java.util.Set<String> mine = new java.util.HashSet<>();
+            for (String[] e : SoldierRigPlan.minBlendRows()) mine.add(String.join(" ", e));
+            boolean lookup = true;
+            for (String[] e : SoldierRigPlan.minBlendRows()) {
+                int k = java.util.Arrays.asList(SoldierKind.ART).indexOf(e[0]);
+                int a = java.util.Arrays.asList(SoldierRigPlan.NAMES).indexOf(e[2]), b = java.util.Arrays.asList(SoldierRigPlan.NAMES).indexOf(e[3]);
+                lookup &= SoldierRigPlan.minBlend(k, e[1].equals("upper"), a, b) == Integer.parseInt(e[4]);
+            }
+            check(blend.equals(mine) && lookup && SoldierRigPlan.minBlend(SoldierKind.RIFLE, true, SoldierRigPlan.AIM, L) == 0, "anim2: minBlend is rig_blend.txt's table");
+        } catch (java.io.IOException ex) {
+            check(false, "anim2: rig tables readable (" + ex + ")");
+        }
+        // upper clip and tick: a sign / throw from the change (not the aim's lowering), clamped; launchers breathe for a reload
+        float[] u = SoldierRigPlan.upperPick(SoldierKind.RIFLE, SoldierPose.SIGNAL, 1.5f, 100, SoldierPose.AIM, 50);
+        check(u[0] == SoldierRigPlan.SIGNAL && u[1] == 1.5f, "anim2: AIM -> SIGNAL: the sign's own clip from its first tick (" + u[0] + " " + u[1] + ")");
+        u = SoldierRigPlan.upperPick(SoldierKind.RIFLE, SoldierPose.SIGNAL, 99, 1000, SoldierPose.SIGNAL, 20);
+        check(u[1] == SoldierPose.SIGNAL_LEN, "anim2: the sign's tick clamped to its length");
+        u = SoldierRigPlan.upperPick(SoldierKind.LMG, SoldierPose.THROW, 3, 1000, SoldierPose.AIM, 50);
+        check(u[0] == SoldierRigPlan.THROW && u[1] == 3, "anim2: THROW's own clip on the change's clock");
+        u = SoldierRigPlan.upperPick(SoldierKind.VERBA, SoldierPose.RELOAD, 10, 70, SoldierPose.RELOAD, 10);
+        check(u[0] == R && u[1] == SoldierPose.mod(70, SoldierPose.HOLD_LOOP), "anim2: a launcher's reload breathes in low ready (tick on the age)");
+        u = SoldierRigPlan.upperPick(SoldierKind.RIFLE, SoldierPose.AIM, 3, 70, SoldierPose.AIM, 3);
+        check(u[0] == SoldierRigPlan.AIM && u[1] == SoldierPose.SHOULDERED, "anim2: aim at the shouldered frame");
+        check(SoldierRigPlan.aims(SoldierRigPlan.SIGNAL) && SoldierRigPlan.aims(SoldierRigPlan.THROW) && !SoldierRigPlan.aims(L), "anim2: the pelvis faces the aim through a sign / throw");
+        // stance: what a static sign / aim / reload kneels or stands on
+        int c = stanceRun(SoldierPose.CROUCH, SoldierPose.SIGNAL, SoldierPose.AIM);
+        check(SoldierRigPlan.lower(SoldierPose.AIM, c, false, 0) == SoldierRigPlan.CROUCH, "anim2: CROUCH -> SIGNAL -> AIM kneels");
+        c = stanceRun(SoldierPose.CROUCH, SoldierPose.AIM, SoldierPose.SIGNAL, SoldierPose.AIM);
+        check(SoldierRigPlan.lower(SoldierPose.AIM, c, false, 0) == SoldierRigPlan.CROUCH, "anim2: CROUCH -> AIM -> SIGNAL -> AIM kneels");
+        c = stanceRun(SoldierPose.HOLD, SoldierPose.AIM, SoldierPose.SIGNAL);
+        check(SoldierRigPlan.lower(SoldierPose.SIGNAL, c, false, 0) == SoldierRigPlan.STAND, "anim2: HOLD -> AIM -> SIGNAL stands");
+        c = stanceRun(SoldierPose.CROUCH, SoldierPose.AIM, SoldierPose.RELOAD);
+        check(SoldierRigPlan.lower(SoldierPose.RELOAD, c, false, 0) == SoldierRigPlan.CROUCH, "anim2: CROUCH -> AIM -> RELOAD kneels");
+        // a peek's settled stance written back: an odd (standing) peek into a reload stands on
+        int carried = SoldierRigPlan.stanceOf(SoldierRigPlan.lowerPeek(SoldierPose.AIM, SoldierPose.CROUCH, false, 0, true, 1));
+        carried = SoldierRigPlan.stance(carried, SoldierPose.RELOAD, SoldierPose.AIM);
+        check(SoldierRigPlan.lower(SoldierPose.RELOAD, carried, false, 0) == SoldierRigPlan.STAND, "anim2: an odd peek (standing) into a reload stands");
+        // a sign over a peek's aim does not change the legs (the renderer maps SIGNAL to AIM for the peek)
+        check(SoldierRigPlan.lowerPeek(SoldierPose.AIM, SoldierPose.CROUCH, false, 0, true, 1) == SoldierRigPlan.STAND
+                && SoldierRigPlan.lowerPeek(SoldierPose.AIM, SoldierPose.CROUCH, false, 0, true, 2) == SoldierRigPlan.CROUCH, "anim2: a sign in a peek keeps the peek's stand / kneel");
+        check(SoldierRigPlan.lower(SoldierPose.DRAG, SoldierPose.HOLD, true, 0) == SoldierRigPlan.WALK_LOW && SoldierRigPlan.lower(SoldierPose.DOWNED, SoldierPose.HOLD, false, 0) == SoldierRigPlan.STAND
+                && SoldierRigPlan.upper(SoldierPose.PRONE) == L, "anim2: drag walks low, downed / prone stand (laid flat), low ready");
+        // lying: flat eases in over 12 ticks, out over 8; extras: twist / lean scale by (1 - flat), no kick flat or dead
+        float fl = SoldierRig.flatStep(0, SoldierPose.PRONE, 6, false);
+        check(near(fl, 0.5, 1e-6) && SoldierRig.flatStep(1, SoldierPose.HOLD, 4, false) == 0.5f && SoldierRig.flatStep(0, SoldierPose.PRONE, 1, true) == 1f
+                && SoldierRig.flatStep(0, SoldierPose.AIM, 5, false) == 0f, "anim2: lying eases in 12 / out 8 ticks, from the pose");
+        float[] e = SoldierRig.extras(40, 10, 0.8f, 0.5f, false);
+        check(near(e[0], 20, 1e-6) && near(e[1], 5, 1e-6) && e[2] == 0, "anim2: half flat - half twist and lean, no kick");
+        e = SoldierRig.extras(40, 10, 0.8f, 0, true);
+        check(e[0] == 40 && e[2] == 0, "anim2: dead - no kick");
+        e = SoldierRig.extras(40, 10, 0.8f, 0, false);
+        check(e[0] == 40 && e[1] == 10 && near(e[2], 0.8, 1e-6), "anim2: standing - all as is");
+        // legs' turn: back to 0 while lying, kept standing, toward the step while stepping in a loop
+        check(SoldierGait.legTarget(40, 10, true, true, 0.1f, SoldierGait.FORWARD, 1, 1) == 10 && SoldierGait.legTarget(40, 10, false, false, 0, SoldierGait.FORWARD, 0, 0) == 40
+                && SoldierGait.legTarget(40, 10, true, true, 0, SoldierGait.FORWARD, 1, 0) == 10
+                && Math.abs(SoldierGait.legTarget(40, 10, true, true, 0, SoldierGait.FORWARD, 1, Math.tan(Math.toRadians(20))) - 30) < 1e-3,
+                "anim2: the legs' world yaw - the pelvis' lying, kept standing, the movement's stepping");
+        // a body turning on the run: the legs keep the movement's yaw in the world (the pelvis' turn does not carry them)
+        float l0 = SoldierGait.legTarget(0, 0, true, true, 0, SoldierGait.FORWARD, 1, Math.tan(Math.toRadians(30)));
+        float l20 = SoldierGait.legTarget(0, 20, true, true, 0, SoldierGait.FORWARD, Math.cos(Math.toRadians(10)), Math.sin(Math.toRadians(10)));
+        check(Math.abs(l0 - 30) < 1e-3 && Math.abs(l20 - 30) < 1e-3, "anim2: the same movement, the pelvis turned 20: the legs' world yaw stays (" + l0 + ", " + l20 + ")");
+        check(SoldierGait.legOffsetOf(100, 0) == (float) SoldierGait.LEG_MAX && SoldierGait.legOffsetOf(-30, 10) == -40 && SoldierGait.legOffsetOf(350, 0) == -10,
+                "anim2: the legs' turn from the pelvis, within +-55, wrapped");
+        // r8 (battle2): the legs follow the drawn clip's axis - a run drawn while the movement's kind is still the strafe's turns them
+        // toward the motion (53 degrees left: -53), not 90 degrees off it (+37)
+        check(SoldierRigPlan.legKind(SoldierRigPlan.RUN) == SoldierGait.FORWARD && SoldierRigPlan.legKind(SoldierRigPlan.WALK_LOW) == SoldierGait.FORWARD
+                && SoldierRigPlan.legKind(SoldierRigPlan.STRAFE_L) == SoldierGait.STRAFE && SoldierRigPlan.legKind(SoldierRigPlan.STRAFE_R) == SoldierGait.STRAFE
+                && SoldierRigPlan.legKind(SoldierRigPlan.STAND) == SoldierGait.FORWARD, "anim2: the legs' kind is the drawn lower clip's");
+        double fwd53 = Math.cos(Math.toRadians(53)), left53 = -Math.sin(Math.toRadians(53));
+        float runLegs = SoldierGait.legTarget(-82, -82, true, true, 0, SoldierRigPlan.legKind(SoldierRigPlan.RUN), fwd53, left53);
+        // r8: a forward clip - the legs take the movement's way or its back, whichever is nearer their own yaw (no jump as the
+        // movement passes square to the pelvis): movement 89 / 91 degrees right of the pelvis, legs at -50 -> back (-91 / -89)
+        float sq1 = SoldierGait.legTarget(-50, 0, true, true, 0, SoldierGait.FORWARD, Math.cos(Math.toRadians(89)), Math.sin(Math.toRadians(89)));
+        float sq2 = SoldierGait.legTarget(-50, 0, true, true, 0, SoldierGait.FORWARD, Math.cos(Math.toRadians(91)), Math.sin(Math.toRadians(91)));
+        float fwdNear = SoldierGait.legTarget(60, 0, true, true, 0, SoldierGait.FORWARD, Math.cos(Math.toRadians(91)), Math.sin(Math.toRadians(91)));
+        check(Math.abs(sq1 + 91) < 1e-3 && Math.abs(sq2 + 89) < 1e-3 && Math.abs(fwdNear - 91) < 1e-3,
+                "anim2: a forward clip's legs - the nearer of the movement's way and its back (" + sq1 + ", " + sq2 + ", " + fwdNear + ")");
+        check(Math.abs(runLegs - (-82 - 53)) < 1e-3, "anim2: a run 53 degrees left of the pelvis turns the legs to it (" + runLegs + ")");
+        check(SoldierRigPlan.startPhase(SoldierRigPlan.STAND, SoldierRigPlan.RUN, 0.6) == 0 && SoldierRigPlan.startPhase(SoldierRigPlan.NONE, SoldierRigPlan.WALK_LOW, 0.3) == 0
+                && Math.abs(SoldierRigPlan.startPhase(SoldierRigPlan.RUN, SoldierRigPlan.STRAFE_L, 0.6) - 0.225) < 1e-9 && SoldierRigPlan.startPhase(SoldierRigPlan.RUN, SoldierRigPlan.STAND, 0.6) == 0.6
+                && SoldierRigPlan.startPhase(SoldierRigPlan.RUN, SoldierRigPlan.WALK_LOW, 0.6) == 0.6
+                && Math.abs(SoldierRigPlan.startPhase(SoldierRigPlan.STRAFE_L, SoldierRigPlan.STRAFE_R, 0.6) - 0.9125) < 1e-9
+                && Math.abs(SoldierRigPlan.startPhase(SoldierRigPlan.STRAFE_R, SoldierRigPlan.STRAFE_L, 0.8) - 0.1125) < 1e-9
+                && SoldierRigPlan.startPhase(SoldierRigPlan.RUN, SoldierRigPlan.RUN, 0.6) == 0.6
+                && SoldierRigPlan.startPhase(SoldierRigPlan.STRAFE_L, SoldierRigPlan.STRAFE_L, 0.4) == 0.4,   // code review M3: called every frame
+                "anim2: a loop from standing starts at phase 0; between loops the phase carries on, shifted (sideways / left-right)");
+        // code review S2 / S4: a frame after one the rig did not draw starts afresh; an upper blend's nominal length
+        check(!SoldierRig.resumed(10f, 10.5f, 0.5f) && !SoldierRig.resumed(10.5f, 10.5f, 0f) && SoldierRig.resumed(9f, 10.5f, 0.5f)
+                && SoldierRig.resumed(Float.NaN, 10.5f, 0.5f), "anim2: the rig resumes afresh after a frame it did not draw");
+        check(SoldierRig.upperSpan(SoldierRig.MOUNT, 4) == SoldierRig.MOUNT_END && SoldierRig.upperSpan(SoldierRig.OUT_QUAD, 4) == 4
+                && SoldierRig.upperSpan(SoldierRig.OUT_QUAD, 2) == SoldierPeekView.LEAN_IN && SoldierRig.upperSpan(-1, 5) == 5,
+                "anim2: an upper blend's nominal length - its curve's or its own");
+        // code review M2: the renderer's glue (not compiled here) - the source contract
+        String rig = src("campaign/soldier/client/SoldierRigRenderer.java");
+        int lastAt = rig.indexOf("System.arraycopy(r.frame, 0, r.last, 0, r.frame.length)");
+        check(rig.contains("int peekPose = want == SoldierPose.SIGNAL ? SoldierPose.AIM : want;")
+                && rig.contains("SoldierRigPlan.lowerPeek(peekPose,"), "anim2 contract: a hand sign over the peek's aim is the aim (lowerPeek gets AIM)");
+        check(rig.contains("if (pv.peek && peekPose == SoldierPose.AIM && !stepping) r.carried = SoldierRigPlan.stanceOf(lowerClip);"),
+                "anim2 contract: a peek's settled stand / kneel is the stance carried");
+        check(lastAt > 0 && rig.indexOf("SoldierRig.slew(r.last, r.frame") < lastAt && lastAt < rig.indexOf("SoldierRig.extras(")
+                && rig.indexOf("SoldierRig.extras(") < rig.indexOf("SoldierRig.turnLegs(r.frame"),
+                "anim2 contract: the blend base copied after the slew, before twist / lean / kick / legs");
+        check(rig.contains("int legKind = SoldierRigPlan.legKind(lowerClip);") && rig.contains("SoldierGait.advance(r.phase, legKind,")
+                && rig.contains("r.flat, legKind, fs[0], fs[1])"), "anim2 contract: the legs' turn and phase by the drawn clip (r8)");
+        check(rig.contains("r.lowerFromClip = SoldierRigPlan.liveSource(first, r.lowerFrom != null, r.lowerClip);")
+                && rig.contains("SoldierRig.liveRef(r.lowerFrom, r.lowerFromPrev, r.lower, refPrev, wl,"), "anim2 contract: the live source and its reference (r8)");
+        check(rig.contains("SoldierRig.resumed(s.rig.drawnAge, age, dt)") && rig.contains("SoldierRigPlan.has(kind, SoldierRigPlan.HIGH_READY)"),
+                "anim2 contract: resumed afresh; high ready only for the kinds that have it");
+        check(SoldierRigPlan.backTo(SoldierRigPlan.WALK_LOW, SoldierRigPlan.WALK_LOW, 0.7, 0) == 0.7 && SoldierRigPlan.backTo(-1, SoldierRigPlan.WALK_LOW, 0.7, 0) == 0
+                && SoldierRigPlan.backTo(SoldierRigPlan.RUN, SoldierRigPlan.WALK_LOW, 0.7, 0.2) == 0.2, "anim2: back to the loop a blend still plays - its phase carries on");
+        check(rig.contains("if (r.lowerFrom != null) r.phase = SoldierRigPlan.backTo(r.lowerFromClip,"), "anim2 contract: backTo applied while a blend runs");
+        // r8 (card review M2): a one-frame stand between runs is not drawn; a stand wanted a tick is
+        check(SoldierRigPlan.settle(SoldierRigPlan.RUN, SoldierRigPlan.STAND, 0.5f) == SoldierRigPlan.RUN && SoldierRigPlan.settle(SoldierRigPlan.RUN, SoldierRigPlan.STAND, 1f) == SoldierRigPlan.STAND
+                && SoldierRigPlan.settle(SoldierRigPlan.STRAFE_L, SoldierRigPlan.CROUCH, 0f) == SoldierRigPlan.STRAFE_L && SoldierRigPlan.settle(SoldierRigPlan.STAND, SoldierRigPlan.RUN, 0f) == SoldierRigPlan.RUN
+                && SoldierRigPlan.settle(SoldierRigPlan.RUN, SoldierRigPlan.WALK_LOW, 0f) == SoldierRigPlan.WALK_LOW && SoldierRigPlan.settle(SoldierRigPlan.STAND, SoldierRigPlan.CROUCH, 0f) == SoldierRigPlan.CROUCH,
+                "anim2: a loop goes to a static clip only once wanted a tick");
+        check(rig.contains("lowerClip = SoldierRigPlan.settle(r.lowerClip, lowerClip,") && rig.indexOf("if (first) { r.lowerFrom = null; r.upperFrom = null; }") > 0
+                && rig.indexOf("if (first) { r.lowerFrom = null; r.upperFrom = null; }") < rig.indexOf("float wl = "), "anim2 contract: settle drawn; a gap ends the blends before the weights");
+        // r8: a loop source not itself in a blend keeps playing under the lower blend; frozen otherwise
+        check(SoldierRigPlan.liveSource(false, false, SoldierRigPlan.RUN) == SoldierRigPlan.RUN && SoldierRigPlan.liveSource(false, false, SoldierRigPlan.STRAFE_L) == SoldierRigPlan.STRAFE_L
+                && SoldierRigPlan.liveSource(true, false, SoldierRigPlan.RUN) == -1 && SoldierRigPlan.liveSource(false, true, SoldierRigPlan.RUN) == -1
+                && SoldierRigPlan.liveSource(false, false, SoldierRigPlan.STAND) == -1 && SoldierRigPlan.liveSource(false, false, SoldierRigPlan.CROUCH) == -1,
+                "anim2: the lower blend's source plays on - a loop, not mid-blend, not the first frame");
+        // blend length from the turn: 60 -> 4, 90 -> 5, 105 -> 6, huge -> 8; none from nothing
+        check(blendFor(60) == 4 && blendFor(90) == 5 && blendFor(105) == 6 && blendFor(175) == 8 && SoldierRig.blendTicks(null, new float[9], new boolean[]{true}, true, new float[3]) == 4,
+                "anim2: blendTicks by the largest turn (" + blendFor(60) + " " + blendFor(90) + " " + blendFor(105) + " " + blendFor(175) + ")");
+        check(SoldierRig.weight(2, 4) == 0.5f && SoldierRig.weight(3, 6) == 0.5f && SoldierRig.weight(6, 6) == 1 && SoldierRig.weight(0, 6) == 0, "anim2: the blend's smoothstep over T");
+        check(SoldierRigPlan.SIGNAL_BLEND_MAX + 5 + 4 + 5 <= SoldierPose.SIGNAL_LEN, "anim2: the sign is held >= 4 ticks after its longest blend");
+        // card r8: the slew limit - a blend's node turns at most the target's own turn + 30 a tick; the target alone passes free
+        {
+            boolean[] up = {true};
+            float[] rest = new float[3];
+            float[] last = node9(0), out = node9(80), ref = node9(80), refPrev = node9(78);
+            float left = SoldierRig.slew(last, out, ref, refPrev, up, true, rest, 1f, SoldierRig.SLEW_LIMIT);
+            check(Math.abs(out[4] - 32) < 0.05 && Math.abs(left - 48) < 0.1, "anim2: a jump of 80 cut to the target's 2 + 30 (" + out[4] + ", left " + left + ")");
+            float[] o2 = node9(40), l2 = node9(0), r2 = node9(40), p2 = node9(0);
+            SoldierRig.slew(l2, o2, r2, p2, up, true, rest, 1f, SoldierRig.SLEW_LIMIT);
+            check(Math.abs(o2[4] - 40) < 1e-3, "anim2: following a target that turns 40 a tick itself is not cut");
+            float[] o3 = node9(80), l3 = node9(0);
+            SoldierRig.slew(l3, o3, node9(80), node9(80), up, true, rest, 0.5f, SoldierRig.SLEW_LIMIT);
+            check(Math.abs(o3[4] - 15) < 0.05, "anim2: half a tick - half the limit (" + o3[4] + ")");
+            float[] o4 = node9(80), l4 = node9(0);
+            SoldierRig.slew(l4, o4, node9(80), node9(80), new boolean[]{false}, true, rest, 1f, SoldierRig.SLEW_LIMIT);
+            check(o4[4] == 80, "anim2: the other layer's nodes untouched");
+            // r8: a live source turning 80 a tick at weight 0.5 (target still): the reference is both clips at that weight (40 a tick),
+            // so the drawn mix is not cut; against the target alone it would be cut to 30
+            float[] nowR = new float[9], prevR = new float[9], o5 = new float[9];
+            SoldierRig.liveRef(node9(80), node9(0), node9(0), node9(0), 0.5f, up, true, nowR, prevR);
+            SoldierRig.blend(node9(80), node9(0), 0.5f, up, true, o5);
+            SoldierRig.slew(node9(0), o5, nowR, prevR, up, true, rest, 1f, SoldierRig.SLEW_LIMIT);
+            float[] o6 = o5.clone();
+            o6[4] = 40;
+            SoldierRig.slew(node9(0), o6, node9(0), node9(0), up, true, rest, 1f, SoldierRig.SLEW_LIMIT);
+            check(Math.abs(nowR[4] - 40) < 1e-3 && Math.abs(prevR[4]) < 1e-3 && Math.abs(o5[4] - 40) < 1e-3 && Math.abs(o6[4] - 30) < 0.05,
+                    "anim2: a live source's own turn passes the slew (" + o5[4] + "), the target's alone would cut it (" + o6[4] + ")");
+            // a chain: the drawn pose mid-blend, the target running away fast on three axes - every frame within the target's own
+            // turn + 30, and the drawn pose catches up (left shrinking)
+            float[] lastC = {0, 0, 0, 10, -20, 5, 1, 1, 1};
+            float prevLeft = Float.MAX_VALUE;
+            boolean within = true, closing = true;
+            float[] refP = {0, 0, 0, 60, 40, -30, 1, 1, 1};
+            for (int t = 1; t <= 12; t++) {
+                float[] refN = {0, 0, 0, 60 + 8 * t, 40 + 5 * t, -30 - 3 * t, 1, 1, 1};
+                float[] o = refN.clone();
+                float lft = SoldierRig.slew(lastC, o, refN, refP, up, true, rest, 1f, SoldierRig.SLEW_LIMIT);
+                within &= SoldierRig.nodeAngle(lastC, o, 0, rest) <= SoldierRig.nodeAngle(refP, refN, 0, rest) + SoldierRig.SLEW_LIMIT + 1e-3;
+                closing &= lft <= prevLeft + 1e-3;
+                prevLeft = lft;
+                lastC = o;
+                refP = refN;
+            }
+            check(within && closing && prevLeft < 0.5f, "anim2: a chained blend chasing a moving target - within the limit each frame, caught up (" + prevLeft + ")");
+            // near the gimbal lock (pitch 89): still within the limit (the shortest arc, not the Euler path)
+            float[] lg = {0, 0, 0, 0, 89, 0, 1, 1, 1}, og = {0, 0, 0, 170, 89, -150, 1, 1, 1};
+            float[] rg = og.clone();
+            SoldierRig.slew(lg, og, rg, rg, up, true, rest, 1f, SoldierRig.SLEW_LIMIT);
+            check(SoldierRig.nodeAngle(lg, og, 0, rest) <= SoldierRig.SLEW_LIMIT + 1e-3, "anim2: the limit holds near the gimbal lock (" + SoldierRig.nodeAngle(lg, og, 0, rest) + ")");
+            check(SoldierRig.approachTwist(-60, 60, 1) == -30 && SoldierRig.approachTwist(-60, 60, 4) == 60 && SoldierRig.approachTwist(10, 20, 0) == 10,
+                    "anim2: the twist swings through 0 at 30 a tick (review r8 S3)");
+        }
+    }
+
+    /** One node's nine values turned deg about Y (scale 1). */
+    static float[] node9(float deg) {
+        float[] v = new float[9];
+        v[4] = deg;
+        v[6] = v[7] = v[8] = 1;
+        return v;
+    }
+
+    static int count() {
+        int n = 0;
+        for (int k = 0; k < SoldierKind.COUNT; k++) for (int c = 0; c < SoldierRigPlan.NAMES.length; c++) if (SoldierRigPlan.has(k, c)) n++;
+        return n;
+    }
+
+    /** The carried stance after a run of poses (the renderer's rule: stance(carried, pose, before) at each change). */
+    static int stanceRun(int... poses) {
+        int carried = poses[0];
+        for (int i = 1; i < poses.length; i++) carried = SoldierRigPlan.stance(carried, poses[i], poses[i - 1]);
+        return carried;
+    }
+
+    /** blendTicks for one node turned deg about Y (rest 0). */
+    static int blendFor(float deg) {
+        float[] a = new float[9], b = new float[9];
+        a[6] = a[7] = a[8] = b[6] = b[7] = b[8] = 1;
+        b[4] = deg;
+        return SoldierRig.blendTicks(a, b, new boolean[]{true}, true, new float[3]);
+    }
+
+    // ---------------- SOLDIER-ANIM: gait, leg IK, layered rig ----------------
+
+    static void anim() {
+        // gait: the pelvis frame (yaw 0 faces +z; right hand is -x)
+        double[] fs = SoldierGait.local(0, 1, 0);
+        check(near(fs[0], 1, 1e-9) && near(fs[1], 0, 1e-9), "anim: moving +z facing yaw 0 is forward");
+        fs = SoldierGait.local(-1, 0, 0);
+        check(near(fs[0], 0, 1e-9) && near(fs[1], 1, 1e-9), "anim: moving -x facing yaw 0 is to the right");
+        fs = SoldierGait.local(1, 0, 90);   // yaw 90 faces -x
+        check(near(fs[0], -1, 1e-9) && near(fs[1], 0, 1e-9), "anim: moving +x facing yaw 90 is backwards");
+        // kind: folded theta, hysteresis
+        int F = SoldierGait.FORWARD, S = SoldierGait.STRAFE;
+        check(SoldierGait.kind(F, -1, 0.05) == F, "anim: walking backwards stays the forward kind (theta folded)");
+        check(SoldierGait.kind(F, 0.1, 1) == S && SoldierGait.kind(F, -0.1, -1) == S, "anim: a side step is a strafe");
+        double t50 = Math.tan(Math.toRadians(50)), t40 = Math.tan(Math.toRadians(40)), t30 = Math.tan(Math.toRadians(30)), t60 = Math.tan(Math.toRadians(60));
+        check(SoldierGait.kind(F, 1, t50) == F && SoldierGait.kind(F, 1, t60) == S, "anim: forward -> strafe only above 55 degrees");
+        check(SoldierGait.kind(S, 1, t40) == S && SoldierGait.kind(S, 1, t30) == F, "anim: strafe -> forward only below 35 degrees (hysteresis)");
+        check(SoldierGait.kind(S, 0, 0) == S && SoldierGait.kind(F, 0, 0) == F, "anim: standing keeps the kind");
+        check(SoldierGait.clip(S, 0.2, 0) == SoldierGait.CLIP_STRAFE_R && SoldierGait.clip(S, -0.2, 0) == SoldierGait.CLIP_STRAFE_L && SoldierGait.clip(F, 0.9, 2) == SoldierGait.CLIP_FORWARD, "anim: strafe side by s");
+        // phase: signed forward, |s| on a strafe, still when still, wraps
+        check(near(SoldierGait.advance(0.2, F, 0.25, 0, 1), 0.45, 1e-9), "anim: forward advances by f / stride");
+        check(near(SoldierGait.advance(0.2, F, -0.25, 0, 1), 0.95, 1e-9), "anim: backwards moves the phase back (wraps to 0.95)");
+        check(near(SoldierGait.advance(0.2, S, 0.05, -0.3, 1), 0.5, 1e-9), "anim: a strafe advances by |s|");
+        check(SoldierGait.advance(0.7, F, 0, 0, 1) == 0.7, "anim: standing freezes the phase");
+        check(SoldierGait.advance(0.7, F, 5e-5, 0, 1) == 0.7 && SoldierGait.advance(0.7, F, 0.3, 0, 0) == 0.7, "anim: a jitter under STILL and a zero stride leave the phase");
+        check(near(SoldierGait.advance(0.9, F, 0.3, 0, 1), 0.2, 1e-9), "anim: the phase wraps past 1");
+        // IK: reachable -> foot on target; knee bends back (knee forward); out of reach -> straight at the target
+        double L1 = 0.375, L2 = 0.375;
+        double[][] targets = {{0, 0.6}, {0.2, 0.55}, {-0.15, 0.5}, {0.3, 0.3}, {0, 0.1}};
+        for (double[] tg : targets) {
+            double[] a = SoldierIk.twoBone(L1, L2, tg[0], tg[1]);
+            double[] f = SoldierIk.foot(L1, L2, a[0], a[1]);
+            check(Math.hypot(f[0] - tg[0], f[1] - tg[1]) <= 0.01 && a[1] <= 0, "anim: IK foot on (" + tg[0] + ", " + tg[1] + "), knee bent back (" + String.format("%.1f %.1f", a[0], a[1]) + ")");
+            // knee point is forward of the hip-foot line
+            double ka = Math.toRadians(a[0]);
+            double kx = L1 * Math.sin(ka), ky = L1 * Math.cos(ka);
+            double cross = tg[0] * ky - tg[1] * kx;   // < 0: knee on the forward side of the line from hip to foot
+            check(cross < 1e-9, "anim: knee points forward for (" + tg[0] + ", " + tg[1] + ")");
+        }
+        double[] far = SoldierIk.twoBone(L1, L2, 0.3, 2.0);
+        check(far[1] == 0 && near(far[0], Math.toDegrees(Math.atan2(0.3, 2.0)), 1e-9), "anim: out of reach: straight toward the target");
+        // rig: layers by mask, twist clamp, kick on spine and chest only
+        float[] lower = new float[3 * SoldierRig.STRIDE], upper = new float[3 * SoldierRig.STRIDE], out = new float[3 * SoldierRig.STRIDE];
+        for (int k = 0; k < lower.length; k++) { lower[k] = 1; upper[k] = 2; }
+        SoldierRig.merge(lower, upper, new boolean[]{false, true, true}, out);
+        check(out[0] == 1 && out[8] == 1 && out[9] == 2 && out[26] == 2, "anim: each node from its own layer");
+        check(SoldierRig.twist(100, 0) == SoldierRig.TWIST_MAX && SoldierRig.twist(-100, 0) == -SoldierRig.TWIST_MAX && SoldierRig.twist(30, 0) == 30, "anim: twist clamped to +-60");
+        check(SoldierRig.twist(170, -170) == -20, "anim: twist takes the short way (wrapped)");
+        float[] f9 = new float[4 * SoldierRig.STRIDE];
+        SoldierRig.apply(f9, 1, 2, 30, 1);
+        check(f9[1 * 9 + 4] == -30 && f9[1 * 9 + 3] == SoldierRig.KICK_SPINE && f9[2 * 9 + 3] == SoldierRig.KICK_TORSO, "anim: spine turns by -twist (model Y), kick tips spine and chest back");
+        boolean others = true;
+        for (int k = 0; k < f9.length; k++) if (k != 13 && k != 12 && k != 21 && k != 20) others &= f9[k] == 0;
+        check(others && f9[2 * 9 + 2] == SoldierRig.KICK_BACK, "anim: nothing else moved by twist / kick (ANIM-P: the chest also back, weapon and arms with it)");
+        check(SoldierRig.pelvisTarget(true, 40, 10) == 40 && SoldierRig.pelvisTarget(false, 40, 10) == 10, "anim: pelvis faces the aim while aiming, else the body");
+        // layer blend: only this layer's nodes, rotations the short way, w >= 1 / no snapshot -> as it is
+        float[] cur = new float[2 * 9], fr = new float[2 * 9], bo = new float[2 * 9];
+        cur[3] = 10; fr[3] = 350; cur[0] = 1; fr[0] = 0; cur[9] = 5; fr[9] = -5;
+        java.util.Arrays.fill(bo, 99);
+        SoldierRig.blend(fr, cur, 0.5f, new boolean[]{false, true}, false, bo);
+        check(near(SoldierBlend.wrap(bo[3]), 0, 1e-4) && near(bo[0], 0.5, 1e-6) && bo[9] == 99, "anim: lower blend the short way (350 -> 10 half way = 0), upper node untouched");
+        SoldierRig.blend(null, cur, 0.2f, new boolean[]{false, true}, true, bo);
+        check(bo[9] == 5 && near(SoldierBlend.wrap(bo[3]), 0, 1e-4), "anim: no snapshot: the clip as it is, only the upper layer written");
+        // clip plan
+        int P_HOLD = SoldierPose.HOLD, P_WALK = SoldierPose.WALK, P_AIM = SoldierPose.AIM, P_REL = SoldierPose.RELOAD, P_CR = SoldierPose.CROUCH;
+        check(SoldierRigPlan.lower(P_WALK, P_HOLD, true, SoldierGait.CLIP_FORWARD) == SoldierRigPlan.RUN && SoldierRigPlan.lower(P_WALK, P_HOLD, false, 0) == SoldierRigPlan.STAND, "anim: walk: run, stopped (settle) stand");
+        check(SoldierRigPlan.lower(P_AIM, P_HOLD, true, SoldierGait.CLIP_STRAFE_L) == SoldierRigPlan.STRAFE_L && SoldierRigPlan.lower(P_AIM, P_HOLD, true, SoldierGait.CLIP_FORWARD) == SoldierRigPlan.WALK_LOW, "anim: aiming on the move: strafe or walk low by the gait");
+        check(SoldierRigPlan.lower(P_REL, P_CR, false, 0) == SoldierRigPlan.CROUCH && SoldierRigPlan.lower(P_AIM, P_HOLD, false, 0) == SoldierRigPlan.STAND, "anim: still after a crouch: crouched, else standing");
+        check(SoldierRigPlan.lower(P_CR, P_HOLD, false, 0) == SoldierRigPlan.CROUCH && SoldierRigPlan.lower(P_HOLD, P_HOLD, false, 0) == SoldierRigPlan.STAND, "anim: crouch / hold");
+        // SOLDIER-ANIM2 (card 4.2): this sample-era check ("prone / signal not covered") is superseded - every pose is drawn
+        check(SoldierRigPlan.covers(SoldierPose.SIGNAL) && SoldierRigPlan.lower(SoldierPose.PRONE, P_HOLD, false, 0) == SoldierRigPlan.STAND, "anim: prone / signal covered (ANIM2)");
+        check(SoldierRigPlan.upper(P_AIM) == SoldierRigPlan.AIM && SoldierRigPlan.upper(P_WALK) == SoldierRigPlan.LOW_READY && SoldierRigPlan.aims(SoldierRigPlan.RELOAD) && !SoldierRigPlan.aims(SoldierRigPlan.LOW_READY), "anim: upper clips");
+        check(SoldierRigPlan.model("rifle", SoldierRigPlan.STRAFE_R).equals("soldier_rifle_rigs_strafer") && SoldierRigPlan.loops(SoldierRigPlan.RUN) && !SoldierRigPlan.loops(SoldierRigPlan.CROUCH), "anim: model names match build_soldier_rig.py");
+    }
+
+    // ---------------- SOLDIER-ANIM-P: easing, the peek as the client tells it, kneel turns ----------------
+
+    static void animPeek() {
+        // curves: end points; quads monotone; the mount rises to its peak by 5 ticks, then down to 1 by 7
+        check(SoldierRig.ease(SoldierRig.OUT_QUAD, 0) == 0 && SoldierRig.ease(SoldierRig.OUT_QUAD, 1) == 1 && SoldierRig.ease(SoldierRig.IN_OUT_QUAD, 0) == 0
+                && SoldierRig.ease(SoldierRig.IN_OUT_QUAD, 1) == 1 && SoldierRig.ease(SoldierRig.MOUNT, 0) == 0 && SoldierRig.ease(SoldierRig.MOUNT, 7) == 1, "animp: curve end points");
+        boolean mono = true;
+        float a = 0, b = 0;
+        for (int k = 1; k <= 100; k++) {
+            float x = k / 100f, oa = SoldierRig.ease(SoldierRig.OUT_QUAD, x), ob = SoldierRig.ease(SoldierRig.IN_OUT_QUAD, x);
+            mono &= oa >= a && ob >= b;
+            a = oa; b = ob;
+        }
+        check(mono && SoldierRig.ease(SoldierRig.OUT_QUAD, 0.5f) > 0.5f + 0.2f, "animp: quads monotone; out-quad front-loaded (not linear)");
+        float peak = 0, peakT = 0, prev = -1;
+        boolean up = true, down = true;
+        for (int k = 0; k <= 80; k++) {
+            float t = k / 10f, v = SoldierRig.ease(SoldierRig.MOUNT, t);
+            if (v > peak) { peak = v; peakT = t; }
+            if (t <= SoldierRig.MOUNT_PEAK_T && prev >= 0) up &= v >= prev - 1e-6f;
+            if (t > SoldierRig.MOUNT_PEAK_T && t <= SoldierRig.MOUNT_END) down &= v <= prev + 1e-6f;
+            prev = v;
+        }
+        check(up && down && peak >= 1.06f && peak <= 1.10f && Math.abs(peakT - 5) <= 0.5f, "animp: mount curve up to " + peak + " at " + peakT + ", then down to 1");
+        // review (foot slip): the legs turn toward the movement so it runs along the clip's axis, within +-55
+        check(Math.abs(SoldierGait.legOffset(SoldierGait.FORWARD, 1, 0)) < 1e-6 && Math.abs(SoldierGait.legOffset(SoldierGait.FORWARD, 1, Math.tan(Math.toRadians(30))) - 30) < 1e-3
+                && Math.abs(SoldierGait.legOffset(SoldierGait.FORWARD, -1, Math.tan(Math.toRadians(30))) + 30) < 1e-3, "animp: forward legs turn by the movement's angle (backwards mirrored)");
+        check(Math.abs(SoldierGait.legOffset(SoldierGait.STRAFE, 0, 1)) < 1e-6 && Math.abs(SoldierGait.legOffset(SoldierGait.STRAFE, 0.5, 1) - (Math.toDegrees(Math.atan2(1, 0.5)) - 90)) < 1e-3
+                && Math.abs(SoldierGait.legOffset(SoldierGait.STRAFE, 0.5, -1) - (Math.toDegrees(Math.atan2(-1, 0.5)) + 90)) < 1e-3, "animp: strafing legs turn so the step is square to them");
+        check(SoldierGait.legOffset(SoldierGait.FORWARD, 0.1, 1) == (float) SoldierGait.LEG_MAX && SoldierGait.legOffset(SoldierGait.STRAFE, 1, 0.1) == (float) -SoldierGait.LEG_MAX
+                && SoldierGait.legOffset(SoldierGait.STRAFE, 0, 0) == 0, "animp: leg turn within +-55; none standing");
+        {   // in the turned legs' frame a diagonal slide is a pure side step (the phase then follows the whole step)
+            float o = SoldierGait.legOffset(SoldierGait.STRAFE, 0.1, 0.2);
+            double[] w = {0, 0};   // world step for (f 0.1, s 0.2) at pelvis yaw 20: right hand (-cos, -sin), facing (-sin, cos)
+            double ya = Math.toRadians(20);
+            w[0] = 0.1 * -Math.sin(ya) + 0.2 * -Math.cos(ya); w[1] = 0.1 * Math.cos(ya) + 0.2 * -Math.sin(ya);
+            double[] fl = SoldierGait.local(w[0], w[1], 20 + o);
+            check(Math.abs(fl[0]) < 1e-6 && Math.abs(fl[1] - Math.hypot(0.1, 0.2)) < 1e-6, "animp: turned legs see a pure side step " + fl[0] + " " + fl[1]);
+        }
+        {   // turnLegs: the pelvis turns, the spine's world rotation (pelvis * spine) is unchanged - lean, twist and kick kept
+            float[] fr = new float[3 * 9];
+            int pel = 0, spi = 1, leg = 2;
+            fr[spi * 9 + 3] = 4; fr[spi * 9 + 4] = -25; fr[spi * 9 + 5] = 12;
+            double[][] before = SoldierRig.mul(SoldierRig.rotZ(fr[spi * 9 + 5]), SoldierRig.mul(SoldierRig.rotY(fr[spi * 9 + 4]), SoldierRig.rotX(fr[spi * 9 + 3])));
+            SoldierRig.turnLegs(fr, pel, spi, 30);
+            double[][] pr = SoldierRig.rotY(fr[pel * 9 + 4]);
+            double[][] after = SoldierRig.mul(pr, SoldierRig.mul(SoldierRig.rotZ(fr[spi * 9 + 5]), SoldierRig.mul(SoldierRig.rotY(fr[spi * 9 + 4]), SoldierRig.rotX(fr[spi * 9 + 3]))));
+            double err = 0;
+            for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) err = Math.max(err, Math.abs(after[i][j] - before[i][j]));
+            check(fr[pel * 9 + 4] == -30 && err < 1e-5 && fr[leg * 9 + 4] == 0, "animp: legs turned, spine kept in place (err " + err + ")");
+        }
+        for (float sgn : new float[]{1, -1}) {   // review r2 S1: the gimbal-lock branch (the spine ends at y = +-90)
+            float[] fr = new float[2 * 9];
+            fr[9 + 3] = 10; fr[9 + 4] = sgn * 90 - 25; fr[9 + 5] = 7;
+            double[][] before = SoldierRig.mul(SoldierRig.rotZ(fr[9 + 5]), SoldierRig.mul(SoldierRig.rotY(fr[9 + 4]), SoldierRig.rotX(fr[9 + 3])));
+            // the pelvis turn that brings Ry to +-90 exactly when Rz = 0: here Rz != 0, so check the whole product only
+            SoldierRig.turnLegs(fr, 0, 1, 25);
+            double[][] after = SoldierRig.mul(SoldierRig.rotY(fr[4]), SoldierRig.mul(SoldierRig.rotZ(fr[9 + 5]), SoldierRig.mul(SoldierRig.rotY(fr[9 + 4]), SoldierRig.rotX(fr[9 + 3]))));
+            double err = 0;
+            for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) err = Math.max(err, Math.abs(after[i][j] - before[i][j]));
+            float[] g = new float[2 * 9];
+            g[9 + 3] = 10; g[9 + 4] = sgn * 90 - 25;   // Rz = 0: Ry(25) * Ry(+-90 - 25) = Ry(+-90): the lock itself
+            double[][] gb = SoldierRig.mul(SoldierRig.rotY(g[9 + 4]), SoldierRig.rotX(g[9 + 3]));
+            SoldierRig.turnLegs(g, 0, 1, 25);
+            double[][] ga = SoldierRig.mul(SoldierRig.rotY(g[4]), SoldierRig.mul(SoldierRig.rotZ(g[9 + 5]), SoldierRig.mul(SoldierRig.rotY(g[9 + 4]), SoldierRig.rotX(g[9 + 3]))));
+            double gerr = 0;
+            for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) gerr = Math.max(gerr, Math.abs(ga[i][j] - gb[i][j]));
+            check(err < 1e-5 && gerr < 1e-5 && Math.abs(Math.abs(g[9 + 4]) - 90) < 1e-3, "animp: turnLegs exact at and near the gimbal lock (" + err + ", " + gerr + ", y " + g[9 + 4] + ")");
+        }
+        // blend: w > 1 carries on past the target (the overshoot); w == 1 is the target
+        float[] fr = {0, 0, 0, 0, 0, 0, 1, 1, 1}, cur = {0, 0, 0, 10, 0, 0, 1, 1, 1}, out = new float[9];
+        SoldierRig.blend(fr, cur, 1.08f, new boolean[]{true}, true, out);
+        float[] out1 = new float[9];
+        SoldierRig.blend(fr, cur, 1f, new boolean[]{true}, true, out1);
+        check(Math.abs(out[3] - 10.8f) < 1e-4 && out1[3] == 10, "animp: blend extrapolates past 1 (overshoot), exact at 1");
+        // the peek as the client tells it
+        SoldierPeekView v = new SoldierPeekView();
+        v.frame(SoldierPose.CROUCH, 0, 0);
+        v.frame(SoldierPose.AIM, 10, 0);
+        v.frame(SoldierPose.AIM, 11, 0);
+        check(!v.peek, "animp: AIM without sideways motion: no peek");
+        v.frame(SoldierPose.AIM, 12, 0.2);
+        check(v.peek && v.side == 1 && v.count == 1 && v.raisedForIt(), "animp: AIM then a step right within 4 ticks: a peek to the right (raised for it)");
+        check(v.lean(12) == 0 && v.lean(15) >= SoldierPeekView.LEAN_MAX - 1e-4 && v.lean(13.5f) > 0.5f * SoldierPeekView.LEAN_MAX, "animp: the lean grows to 12 in 3 ticks (out-quad)");
+        v.frame(SoldierPose.AIM, 16, 0);
+        check(Math.abs(v.lean(19) - SoldierPeekView.LEAN_AT) < 1e-4, "animp: stopped at the spot: back to 4 degrees");
+        v.frame(SoldierPose.CROUCH, 25, -0.3);
+        check(!v.peek && Math.abs(v.lean(25) - SoldierPeekView.LEAN_AT) < 1e-4 && v.lean(28) == 0, "animp: the way back: the lean to 0 in 3 ticks");
+        v.frame(SoldierPose.AIM, 50, 0);
+        v.frame(SoldierPose.AIM, 51, 0.2);
+        check(v.peek && v.count == 2, "animp: a second peek to the same side counts 2");
+        v.frame(SoldierPose.CROUCH, 60, 0);
+        v.frame(SoldierPose.AIM, 80, 0);
+        v.frame(SoldierPose.AIM, 81, -0.2);
+        check(v.peek && v.side == -1 && v.count == 1, "animp: the other side starts counting again");
+        SoldierPeekView g = new SoldierPeekView();
+        g.frame(SoldierPose.AIM, 0, 0);
+        g.frame(SoldierPose.AIM, 30, 0.2);
+        check(!g.peek, "animp: one tick of sideways motion long after the aim began (a knock-back): not a peek");
+        g.frame(SoldierPose.AIM, 31, 0.2);
+        g.frame(SoldierPose.AIM, 32, 0.2);
+        check(g.peek && !g.raisedForIt(), "animp: a sustained step while already aiming (from holding an angle): a peek, no new raise");
+        // kneel turns: settled at the spot, the even-numbered peek to a side kneels; moving: the strafe step; not peeking: as before
+        check(SoldierRigPlan.lowerPeek(SoldierPose.AIM, SoldierPose.CROUCH, false, 0, true, 1) == SoldierRigPlan.STAND
+                && SoldierRigPlan.lowerPeek(SoldierPose.AIM, SoldierPose.CROUCH, false, 0, true, 2) == SoldierRigPlan.CROUCH
+                && SoldierRigPlan.lowerPeek(SoldierPose.AIM, SoldierPose.CROUCH, true, SoldierGait.CLIP_STRAFE_R, true, 2) == SoldierRigPlan.STRAFE_R
+                && SoldierRigPlan.lowerPeek(SoldierPose.AIM, SoldierPose.CROUCH, false, 0, false, 0) == SoldierRigPlan.CROUCH, "animp: stand / kneel take turns at the spot");
+        check(SoldierRigPlan.model("rifle", SoldierRigPlan.HIGH_READY).equals("soldier_rifle_rigs_highready"), "animp: the high-ready clip's name matches build_soldier_rig.py");
+        check(SoldierRigPlan.lower(SoldierPose.CROUCH, SoldierPose.AIM, true, SoldierGait.CLIP_STRAFE_L) == SoldierRigPlan.STRAFE_L
+                && SoldierRigPlan.lower(SoldierPose.CROUCH, SoldierPose.AIM, true, SoldierGait.CLIP_FORWARD) == SoldierRigPlan.WALK_LOW, "animp: a crouched sideways step (the way back) strafes; forward still walks low");
+    }
+    // ---------------- SOLDIER-ANIM-P: the peek tempo (riflemen) ----------------
+
+    /** A brain of this kind that saw a target one step ago (its lost counter small), then lost it. */
+    static SoldierBrain sawJustNow(int kind, SoldierSense sn, Random rng) {
+        SoldierBrain b = new SoldierBrain(kind);
+        sn.target = true; sn.seen = true;
+        b.step(sn, rng);
+        sn.target = false; sn.seen = false;
+        return b;
+    }
+
+    /** From the step that entered PEEK (t = 0): the target shows at tick k (settled at the spot); the tick of the first round, -1 if none by 40. */
+    static int firstShot(SoldierBrain b, SoldierSense sn, Random rng, int k) {
+        for (int t = 1; t <= 40; t++) {
+            sn.target = t >= k; sn.seen = sn.target;
+            sn.atPeek = true; sn.peekReady = true;
+            b.step(sn, rng);
+            if (b.fire) return t;
+        }
+        return -1;
+    }
+
+    /** A rifleman brought into its cycle's WAIT (a peek with nothing seen, back home). */
+    static SoldierBrain inWait(SoldierSense sn, Random rng) {
+        SoldierBrain b = sawJustNow(SoldierKind.RIFLE, sn, rng);
+        b.state = SoldierBrain.COVER;
+        sn.peek = SoldierDuel.SHOULDER;
+        b.step(sn, rng);   // -> PEEK
+        sn.atPeek = true;
+        for (int t = 0; t < 30 && b.state == SoldierBrain.PEEK; t++) b.step(sn, rng);
+        sn.atPeek = false; sn.atOrigin = true;
+        b.step(sn, rng);   // RETURN home -> WAIT
+        return b;
+    }
+
+    static void peekTempo() {
+        Random rng = new Random(47);
+        // integration 11-18: no hand sign while peeking or coming back (the call-out still sounds); elsewhere as before
+        check(SoldierBrain.shownPose(SoldierPose.AIM, SoldierBrain.PEEK, true) == SoldierPose.AIM && SoldierBrain.shownPose(SoldierPose.CROUCH, SoldierBrain.RETURN, true) == SoldierPose.CROUCH
+                && SoldierBrain.shownPose(SoldierPose.AIM, SoldierBrain.RETURN, true) == SoldierPose.AIM, "peek: no SIGNAL pose in PEEK / RETURN");
+        check(SoldierBrain.shownPose(SoldierPose.AIM, SoldierBrain.ENGAGE, true) == SoldierPose.SIGNAL && SoldierBrain.shownPose(SoldierPose.AIM, SoldierBrain.ENGAGE, false) == SoldierPose.AIM
+                && SoldierBrain.shownPose(SoldierPose.CROUCH, SoldierBrain.COVER, true) == SoldierPose.CROUCH, "peek: SIGNAL over AIM elsewhere as before");
+        {   // full review: the peek's first round starts the peek's own burst - one round left over from an earlier fight does
+            // not end the burst after one round (and its pause would outlast the peek)
+            SoldierSense c = new SoldierSense();
+            c.stoppedTicks = 10;
+            SoldierBrain cb = sawJustNow(SoldierKind.RIFLE, c, rng);
+            cb.state = SoldierBrain.COVER;
+            c.peek = SoldierDuel.SHOULDER;
+            cb.step(c, rng);
+            cb.gun.burstLeft = 1;
+            int first = firstShot(cb, c, rng, 1), rounds = first >= 0 ? 1 : 0;
+            for (int t = 0; t < 8 && cb.state == SoldierBrain.PEEK; t++) { cb.step(c, rng); if (cb.fire) rounds++; }
+            check(first >= 0 && rounds >= SoldierDuel.PEEK_BURST[0], "peek: a burst left over does not cut the peek's burst (" + rounds + " rounds)");
+        }
+        int bound2 = Math.max(SoldierDuel.MOUNT, 2 + SoldierDuel.REACT_PREAIM) + 1, bound6 = Math.max(SoldierDuel.MOUNT, 6 + SoldierDuel.REACT_PREAIM) + 1;
+        // 1 three ways into a peek, the target at k: the first round by max(MOUNT, k + REACT_PREAIM) + 1
+        for (int k : new int[]{2, 6}) {
+            int bound = k == 2 ? bound2 : bound6;
+            SoldierSense a = new SoldierSense();
+            a.goal = true; a.atGoal = true; a.watchPeek = true; a.stoppedTicks = 10;
+            SoldierBrain ab = new SoldierBrain(SoldierKind.RIFLE);
+            ab.step(a, rng);
+            a.watchPeek = false;
+            check(ab.state == SoldierBrain.PEEK, "peek: a watch look from HOLD");
+            int f1 = firstShot(ab, a, rng, k);
+            check(f1 >= 0 && f1 <= bound, "peek: HOLD-watch -> PEEK, target at " + k + ": first round " + f1 + " <= " + bound);
+            SoldierSense c = new SoldierSense();
+            c.stoppedTicks = 10;
+            SoldierBrain cb = sawJustNow(SoldierKind.RIFLE, c, rng);
+            cb.state = SoldierBrain.COVER;
+            c.peek = SoldierDuel.SHOULDER;
+            cb.step(c, rng);
+            check(cb.state == SoldierBrain.PEEK, "peek: COVER at the spot -> PEEK");
+            int f2 = firstShot(cb, c, rng, k);
+            check(f2 >= 0 && f2 <= bound, "peek: COVER -> PEEK, target at " + k + ": first round " + f2 + " <= " + bound);
+            SoldierSense w = new SoldierSense();
+            w.stoppedTicks = 10;
+            SoldierBrain wb = inWait(w, rng);
+            check(wb.state == SoldierBrain.WAIT, "peek: home -> WAIT (not ANGLE)");
+            w.atOrigin = true;
+            for (int t = 0; t < 45 && wb.state == SoldierBrain.WAIT; t++) wb.step(w, rng);
+            check(wb.state == SoldierBrain.PEEK, "peek: WAIT -> PEEK");
+            int f3 = firstShot(wb, w, rng, k);
+            check(f3 >= 0 && f3 <= bound, "peek: WAIT -> PEEK, target at " + k + ": first round " + f3 + " <= " + bound);
+        }
+        // control: the MG (unchanged) seeing a target from a peek turns to ENGAGE and needs the full raise
+        SoldierSense m = new SoldierSense();
+        m.stoppedTicks = 10;
+        SoldierBrain mb = sawJustNow(SoldierKind.LMG, m, rng);
+        mb.state = SoldierBrain.COVER;
+        m.peek = SoldierDuel.SHOULDER;
+        mb.step(m, rng);
+        int mRaised = mb.gun.raised;
+        int fm = firstShot(mb, m, rng, 2);
+        check(mb.state == SoldierBrain.ENGAGE && mRaised < SoldierKind.RAISE - SoldierDuel.MOUNT && (fm < 0 || fm >= 20), "peek: the MG unchanged (ENGAGE, no pre-raise, first round " + fm + ")");
+        SoldierSense sn2 = new SoldierSense();
+        SoldierBrain sb = sawJustNow(SoldierKind.SNIPER, sn2, rng);
+        sb.state = SoldierBrain.COVER;
+        sn2.peek = SoldierDuel.SHOULDER;
+        sb.step(sn2, rng);
+        check(sb.state == SoldierBrain.PEEK && sb.gun.raised < SoldierKind.RAISE - SoldierDuel.MOUNT, "peek: the marksman unchanged (no pre-raise)");
+        // 2 burst then back; seen then lost then back; never seen: not back early; PEEK_MAX
+        SoldierSense bs = new SoldierSense();
+        bs.stoppedTicks = 10;
+        SoldierBrain bb = inWait(bs, rng);
+        bs.atOrigin = true;
+        for (int t = 0; t < 45 && bb.state == SoldierBrain.WAIT; t++) bb.step(bs, rng);
+        bs.atOrigin = false;
+        int shots = 0, t2 = 0;
+        for (; t2 < 30 && (bb.state == SoldierBrain.PEEK || t2 == 0); t2++) {
+            bs.target = true; bs.seen = true; bs.atPeek = true; bs.peekReady = true;
+            bb.step(bs, rng);
+            if (bb.fire) shots++;
+        }
+        check(bb.state == SoldierBrain.RETURN && shots >= 2 && shots <= 3, "peek: a burst of 2-3 (" + shots + ") then back");
+        SoldierSense ls = new SoldierSense();
+        SoldierBrain lb = inWait(ls, rng);
+        ls.atOrigin = true;
+        for (int t = 0; t < 45 && lb.state == SoldierBrain.WAIT; t++) lb.step(ls, rng);
+        ls.atOrigin = false; ls.atPeek = false;
+        ls.target = true; ls.seen = true; ls.shotRay = () -> false;
+        lb.step(ls, rng);
+        ls.target = false; ls.seen = false;
+        int back = -1;
+        for (int t = 1; t <= 10 && back < 0; t++) { lb.step(ls, rng); if (lb.state == SoldierBrain.RETURN) back = t; }
+        check(back == SoldierDuel.PEEK_LOST, "peek: seen, then 4 ticks unseen: back (" + back + ")");
+        SoldierSense ns = new SoldierSense();
+        SoldierBrain nb = inWait(ns, rng);
+        ns.atOrigin = true;
+        for (int t = 0; t < 45 && nb.state == SoldierBrain.WAIT; t++) nb.step(ns, rng);
+        ns.atOrigin = false; ns.atPeek = false;
+        int nback = -1;
+        for (int t = 1; t <= 40 && nback < 0; t++) { nb.step(ns, rng); if (nb.state == SoldierBrain.RETURN) nback = t; }
+        check(nback >= SoldierDuel.PEEK_MAX_SHOULDER - 1 && nback <= SoldierDuel.PEEK_MAX_SHOULDER + 1, "peek: never seen, not at the spot: back at PEEK_MAX only (" + nback + ")");
+        // 3 hits: a new one in the peek -> back (not cover); an old one remembered does not cut the peek short
+        SoldierSense hs = new SoldierSense();
+        hs.stoppedTicks = 10;
+        SoldierBrain hb = inWait(hs, rng);
+        hs.atOrigin = true;
+        for (int t = 0; t < 45 && hb.state == SoldierBrain.WAIT; t++) hb.step(hs, rng);
+        hs.atOrigin = false; hs.target = true; hs.seen = true; hs.atPeek = true; hs.peekReady = true; hs.shotRay = () -> false;
+        hb.step(hs, rng);
+        hs.newHit = true; hs.hurt = true; hs.coverNear = true;
+        hb.step(hs, rng);
+        hs.newHit = false;
+        hb.step(hs, rng);
+        check(hb.state == SoldierBrain.RETURN, "peek: hit while peeking: back home, not a cover run (" + hb.stateName() + ")");
+        SoldierSense os = new SoldierSense();
+        os.stoppedTicks = 10;
+        SoldierBrain ob = inWait(os, rng);
+        os.atOrigin = true; os.hurt = true;
+        for (int t = 0; t < 70 && ob.state == SoldierBrain.WAIT; t++) ob.step(os, rng);
+        os.hurt = false;
+        for (int t = 0; t < 45 && ob.state == SoldierBrain.WAIT; t++) ob.step(os, rng);
+        check(ob.state == SoldierBrain.PEEK || ob.state != SoldierBrain.WAIT, "peek: a remembered hit: the wait ends by WAIT_MAX");
+        // 4 empty magazine: back, reload at home, then waiting again; a friendly in the line: back
+        SoldierSense es = new SoldierSense();
+        es.stoppedTicks = 10;
+        SoldierBrain eb = inWait(es, rng);
+        es.atOrigin = true;
+        for (int t = 0; t < 45 && eb.state == SoldierBrain.WAIT; t++) eb.step(es, rng);
+        es.atOrigin = false;
+        eb.gun.rounds = 1;
+        boolean sawReturn = false, reloadOut = false, waitAfter = false;
+        for (int t = 0; t < 200; t++) {
+            es.target = eb.state == SoldierBrain.PEEK; es.seen = es.target; es.atPeek = true; es.peekReady = true;
+            es.atOrigin = eb.state == SoldierBrain.RETURN && sawReturn;
+            eb.step(es, rng);
+            if (eb.state == SoldierBrain.RETURN) sawReturn = true;
+            if (eb.state == SoldierBrain.RELOAD && !sawReturn) reloadOut = true;
+            if (eb.state == SoldierBrain.WAIT && sawReturn && !eb.gun.reloading()) { waitAfter = true; break; }
+        }
+        check(sawReturn && !reloadOut && waitAfter, "peek: empty while peeking: back first, the reload at home, then waiting");
+        SoldierSense fs = new SoldierSense();
+        fs.stoppedTicks = 10;
+        SoldierBrain fb = inWait(fs, rng);
+        fs.atOrigin = true;
+        for (int t = 0; t < 45 && fb.state == SoldierBrain.WAIT; t++) fb.step(fs, rng);
+        fs.atOrigin = false; fs.target = true; fs.seen = true; fs.friendlyInLine = true;
+        fb.step(fs, rng);
+        fb.step(fs, rng);
+        check(fb.state == SoldierBrain.RETURN, "peek: a friendly in the line: back, no waiting about");
+        // 5 waits: home -> WAIT, 20-40 both sides, 30-40 one side; a target seen while waiting ends the cycle, weapon nearly up
+        int lo = 99, hi = -1, lo1 = 99;
+        for (int r = 0; r < 30; r++) {
+            Random rr = new Random(500 + r);
+            SoldierSense ws = new SoldierSense();
+            ws.oneSide = r % 2 == 1;
+            SoldierBrain wb = inWait(ws, rr);
+            ws.atOrigin = true;
+            int n = 0;
+            while (wb.state == SoldierBrain.WAIT && n < 80) { wb.step(ws, rr); n++; }
+            if (ws.oneSide) lo1 = Math.min(lo1, n); else { lo = Math.min(lo, n); hi = Math.max(hi, n); }
+            hi = Math.max(hi, n);
+        }
+        check(lo >= 20 && hi <= 41 && lo1 >= 30, "peek: waits " + lo + ".." + hi + " (one side from " + lo1 + ")");
+        SoldierSense tw = new SoldierSense();
+        SoldierBrain tb = inWait(tw, rng);
+        tw.target = true; tw.seen = true;
+        tb.step(tw, rng);
+        check(tb.state != SoldierBrain.WAIT && tb.state != SoldierBrain.PEEK && tb.gun.raised >= SoldierKind.RAISE - SoldierDuel.MOUNT, "peek: a target seen while waiting ends the cycle (" + tb.stateName() + "), weapon nearly up");
+        SoldierSense hw = new SoldierSense();
+        hw.stoppedTicks = 10;
+        SoldierBrain hwb = inWait(hw, rng);
+        hw.atOrigin = true;
+        for (int t = 0; t < 45 && hwb.state == SoldierBrain.WAIT; t++) hwb.step(hw, rng);
+        hw.atOrigin = false; hw.target = true; hw.seen = true; hw.atPeek = true; hw.peekReady = true; hw.shotRay = () -> false;
+        hwb.step(hw, rng);
+        hw.newHit = true;
+        hwb.step(hw, rng);
+        hw.newHit = false; hw.target = false; hw.seen = false;
+        // full review: the hit is taken in after this tick's choice - the peek turns back on the next tick; step on to WAIT
+        for (int t = 0; t < 20 && hwb.state != SoldierBrain.WAIT; t++) { if (hwb.state == SoldierBrain.RETURN) { hw.atPeek = false; hw.atOrigin = true; } hwb.step(hw, rng); }
+        check(hwb.state == SoldierBrain.WAIT, "peek: hit this round: back home and waiting (" + hwb.stateName() + ")");
+        hw.target = true; hw.seen = true;
+        hwb.step(hw, rng);
+        check(hwb.state != SoldierBrain.WAIT, "peek: hit this round and a target seen while waiting: out of the cycle (" + hwb.stateName() + ")");
+        SoldierSense nh = new SoldierSense();
+        SoldierBrain nhb = inWait(nh, rng);
+        nh.newHit = true;
+        nhb.step(nh, rng);
+        check(nhb.state != SoldierBrain.WAIT && nhb.state != SoldierBrain.PEEK, "peek: a new hit while waiting (shooter unseen): out of the cycle (" + nhb.stateName() + ")");
+        // review M5: an old hit remembered, a target seen in the peek, no new hit: it stays out and fires its burst
+        SoldierSense oh = new SoldierSense();
+        oh.stoppedTicks = 10;
+        SoldierBrain ohb = inWait(oh, rng);
+        oh.atOrigin = true;
+        for (int t = 0; t < 45 && ohb.state == SoldierBrain.WAIT; t++) ohb.step(oh, rng);
+        oh.atOrigin = false; oh.hurt = true;
+        int ohShot = firstShot(ohb, oh, rng, 2);
+        check(ohShot >= 0 && ohShot <= bound2, "peek: an old hit remembered does not cut a peek short - it fires (" + ohShot + ")");
+        // review M5: a hit remembered all along: the wait ends by WAIT_MAX (60)
+        SoldierSense hm = new SoldierSense();
+        SoldierBrain hmb = inWait(hm, rng);
+        hm.atOrigin = true; hm.hurt = true;
+        int inWait = 0;
+        while (hmb.state == SoldierBrain.WAIT && inWait < 100) { hmb.step(hm, rng); inWait++; }
+        check(inWait >= SoldierDuel.WAIT_MAX - 1 && inWait <= SoldierDuel.WAIT_MAX + 1, "peek: a remembered hit waits on, at most WAIT_MAX (" + inWait + ")");
+        // review M2: the squad falls back - out of the cycle (no peek from the wait), a peek comes home first
+        SoldierSense fq = new SoldierSense();
+        SoldierBrain fqb = inWait(fq, rng);
+        fq.fallback = true; fq.retreating = true; fq.goal = true;
+        fqb.step(fq, rng);
+        check(fqb.state != SoldierBrain.WAIT && fqb.state != SoldierBrain.PEEK, "peek: falling back ends the cycle (" + fqb.stateName() + ")");
+        SoldierSense fp = new SoldierSense();
+        SoldierBrain fpb = inWait(fp, rng);
+        fp.atOrigin = true;
+        for (int t = 0; t < 45 && fpb.state == SoldierBrain.WAIT; t++) fpb.step(fp, rng);
+        fp.atOrigin = false; fp.fallback = true; fp.retreating = true;
+        fpb.step(fp, rng);
+        check(fpb.state == SoldierBrain.RETURN, "peek: falling back while peeking: home first (" + fpb.stateName() + ")");
+        // review r2 N1: home reached -> out of the cycle (the fall-back walk); never home (a mate on the cell, no path) -> out by COVER_RUN
+        fp.atOrigin = true;
+        fpb.step(fp, rng);
+        check(fpb.state != SoldierBrain.RETURN && fpb.state != SoldierBrain.WAIT && fpb.state != SoldierBrain.PEEK, "peek: falling back, home reached: the fall-back runs (" + fpb.stateName() + ")");
+        SoldierSense fn = new SoldierSense();
+        SoldierBrain fnb = inWait(fn, rng);
+        fn.atOrigin = true;
+        for (int t = 0; t < 45 && fnb.state == SoldierBrain.WAIT; t++) fnb.step(fn, rng);
+        fn.atOrigin = false; fn.fallback = true; fn.retreating = true; fn.goal = true;
+        int fnT = 0;
+        while (fnb.state != SoldierBrain.PEEK && fnb.state == SoldierBrain.RETURN || fnT == 0) { fnb.step(fn, rng); fnT++; if (fnT > 200) break; }
+        check(fnT >= SoldierBrain.COVER_RUN - 1 && fnT <= SoldierBrain.COVER_RUN + 2 && fnb.state != SoldierBrain.RETURN, "peek: falling back, never home: out of RETURN by COVER_RUN (" + fnT + ", " + fnb.stateName() + ")");
+        // review M4: both lean-out cells taken by mates - it waits (up to WAIT_MAX), not out of the cycle
+        SoldierSense bl = new SoldierSense();
+        SoldierBrain blb = inWait(bl, rng);
+        bl.atOrigin = true; bl.peek = SoldierDuel.NONE; bl.peekBlocked = true;
+        int blWait = 0;
+        while (blb.state == SoldierBrain.WAIT && blWait < 100) { blb.step(bl, rng); blWait++; }
+        check(blWait >= SoldierDuel.WAIT_MAX - 1 && blWait <= SoldierDuel.WAIT_MAX + 1, "peek: both lean-out cells taken: waits for the next round (" + blWait + ")");
+        // review S4: three peeks seeing the target and unable to fire: the cycle ends
+        SoldierSense dr = new SoldierSense();
+        dr.stoppedTicks = 10;
+        SoldierBrain drb = inWait(dr, rng);
+        dr.shotRay = () -> false;
+        boolean ended = false;
+        for (int t = 0; t < 600 && !ended; t++) {
+            dr.atOrigin = drb.state == SoldierBrain.RETURN || drb.state == SoldierBrain.WAIT;
+            dr.target = drb.state == SoldierBrain.PEEK; dr.seen = dr.target; dr.atPeek = true; dr.peekReady = true;
+            drb.step(dr, rng);
+            ended = drb.state != SoldierBrain.PEEK && drb.state != SoldierBrain.RETURN && drb.state != SoldierBrain.WAIT && t > 5;
+        }
+        check(ended, "peek: three dry peeks (no shot ray) end the cycle (" + drb.stateName() + ")");
+        String gl = code(src("campaign/soldier/SoldierMoveControl.java"));
+        check(gl.contains("if (Math.hypot(mob.getX() - x, mob.getZ() - z) <= SoldierSlide.ARRIVE) { if (sliding) stopSlide(); return; }")
+                && gl.contains("if (lastStep > 0) mob.hasImpulse = true;"), "peek: contract: no slide re-armed at the spot; the impulse only while it moves");
+        String gg = code(src("campaign/soldier/SoldierBrainGoal.java"));
+        check(gg.contains("boolean walking = sense.moving || brain.tempo && slideActive();") && gg.contains("m.sliding() && m.lastStep() > 0"), "peek: contract: 'walking' only for a slide that moved the soldier (spread unchanged at the spot)");
+        // 6 the gun's burst and pause do not carry into the next peek: a real burst from a peek (the gun's own burst 3-5 leaves rounds,
+        // its pause 20-40 starts), home, the shortest wait, the next peek - its first round in time and a second one after it
+        boolean allOk = true;
+        String why = "";
+        for (int r = 0; r < 10; r++) {
+            Random rr = new Random(700 + r);
+            SoldierSense cs = new SoldierSense();
+            cs.stoppedTicks = 10;
+            SoldierBrain cb2 = inWait(cs, rr);
+            cs.atOrigin = true;
+            for (int n = 0; n < 45 && cb2.state == SoldierBrain.WAIT; n++) cb2.step(cs, rr);
+            cs.atOrigin = false;
+            int f0 = firstShot(cb2, cs, rr, 1);
+            for (int n = 0; n < 20 && cb2.state == SoldierBrain.PEEK; n++) cb2.step(cs, rr);
+            cs.target = false; cs.seen = false; cs.atOrigin = true;
+            for (int n = 0; n < 10 && cb2.state == SoldierBrain.RETURN; n++) cb2.step(cs, rr);
+            for (int n = 0; n < 45 && cb2.state == SoldierBrain.WAIT; n++) cb2.step(cs, rr);
+            cs.atOrigin = false;
+            int f = firstShot(cb2, cs, rr, 2);
+            int more = 0;
+            for (int t = 0; t < 8; t++) { cs.target = true; cs.seen = true; cb2.step(cs, rr); if (cb2.fire) more++; }
+            boolean ok = f0 >= 0 && f >= 0 && f <= bound2 && more >= 1;
+            if (!ok) why += " seed " + r + ": " + f0 + "/" + f + "/" + more;
+            allOk &= ok;
+        }
+        check(allOk, "peek: after a real burst and the shortest wait: the next peek's first round in time, a 2nd round follows" + why);
+        // 7 sides: the other one when both are open; next(): a wide swing only to an open run, else a shoulder peek
+        check(SoldierDuel.pickSide(1, true, true) == -1 && SoldierDuel.pickSide(-1, true, true) == 1 && SoldierDuel.pickSide(1, true, false) == -1
+                && SoldierDuel.pickSide(-1, false, true) == 1 && SoldierDuel.pickSide(1, false, false) == 0, "peek: pickSide alternates over two open sides");
+        int same = 0, last = 1;
+        for (int k = 0; k < 10; k++) { int sd = SoldierDuel.next(true, false, false, SoldierDuel.NONE, last, true, true, false, false, 0.1)[1]; if (sd == last) same++; last = sd; }
+        check(same == 0, "peek: consecutive shoulder peeks with both sides open never repeat a side (" + same + ")");
+        int[] wOne = SoldierDuel.next(true, true, false, SoldierDuel.NONE, -1, true, true, false, true, 0.1);
+        int[] wNone = SoldierDuel.next(true, true, false, SoldierDuel.NONE, -1, true, true, false, false, 0.1);
+        check(wOne[0] == SoldierDuel.WIDE && wOne[1] == 1 && wNone[0] == SoldierDuel.SHOULDER, "peek: a wide swing only to an open run; none open: a shoulder peek");
+        // 8 the slide: decelerates onto the point, never past it; a straight run through a wall is not passable
+        double x = 0;
+        int steps = 0;
+        boolean over = false;
+        while (steps < 10) { double[] st = SoldierSlide.step(x, 0, 1, 0, SoldierSlide.PEEK_SPEED); x += st[0]; steps++; over |= x > 1 + 1e-9; if (st[2] > 0) break; }
+        check(steps == 4 && !over && Math.abs(x - 1) < 1e-9, "peek: slide 1 block at 0.25: 4 steps, onto the point (" + steps + ", " + x + ")");
+        double[] r3 = SoldierSlide.step(0, 0, 1, 0, SoldierSlide.RETURN_SPEED);
+        check(Math.abs(r3[0] - SoldierSlide.RETURN_SPEED) < 1e-12 && SoldierSlide.step(0.9, 0, 1, 0, SoldierSlide.RETURN_SPEED)[0] < 0.1 + 1e-9, "peek: the last step is what is left");
+        SoldierGround wallG = grid(wall2(new int[][]{{2, 0}}));
+        check(SoldierSlide.passable(grid(Set.of()), 1, 0.5, 0.5, 4.5, 0.5) && !SoldierSlide.passable(wallG, 1, 0.5, 0.5, 4.5, 0.5) && !SoldierSlide.passable(grid(Set.of()), 1, 0.5, 0.5, 6.5, 0.5),
+                "peek: a straight run: open passes, a wall or over 4.5 blocks does not");
+        // 9 goal contracts: the next peek computed while not peeking (so while waiting); home: a look at once
+        String g = code(src("campaign/soldier/SoldierBrainGoal.java"));
+        check(g.contains("if (brain.tempo) { nextPeek(l, now, squad, trade, holding, watchAt); return; }") && g.contains("int[] nx = SoldierDuel.next("),
+                "peek: contract: duel computes the next peek by SoldierDuel.next whenever not peeking");
+        String home = g.substring(g.indexOf("if (brain.state == SoldierBrain.WAIT && lastState != SoldierBrain.WAIT) {"));
+        check(home.substring(0, home.indexOf('}')).contains("nextLook = now;") && home.substring(0, home.indexOf('}')).contains("aim = null;"), "peek: contract: home - a look at once, the old target dropped");
+        check(g.contains("mc.slideTo(to.x, to.z, go == SoldierBrain.GO_PEEK ? SoldierSlide.PEEK_SPEED : SoldierSlide.RETURN_SPEED);"), "peek: contract: peeks slide");
     }
 }

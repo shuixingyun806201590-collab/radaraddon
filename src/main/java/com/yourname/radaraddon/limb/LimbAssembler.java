@@ -111,12 +111,15 @@ public final class LimbAssembler {
 	}
 
 	/**
-	 * Every part back at rest (deepest first). A part whose anchor chunk is not loaded refuses the whole thing (no half
-	 * limb) unless {@code force} (the base was broken: whatever is present goes back); a part whose chunk is loaded but
-	 * whose entity is gone counts as lost and is skipped.
+	 * Every part back at rest (deepest first). A part that cannot be found while the entities of the chunk it stands in
+	 * ({@code pose}: the base's current pose, base-relative; null: at rest) or of its rest chunk are not loaded refuses the
+	 * whole thing (no half limb; the base keeps those chunks loading, LimbPartChunks - try again) unless {@code force} (the
+	 * base was broken: whatever is present goes back). Only a part missing with both chunks' entities loaded is gone and
+	 * skipped (LB-2: the rest chunk alone was checked - always loaded on the hull - and a part out over an unloaded ship
+	 * chunk was skipped as gone and its blocks lost for good).
 	 */
 	public static LimbAssembly disassemble(ServerLevel level, BlockPos base, Direction facing, List<UUID> parts, int[][] hinges,
-			Map<UUID, CranePartEntity> bound, boolean force) {
+			Map<UUID, CranePartEntity> bound, double[][] pose, boolean force) {
 		int f2 = facing.get2DDataValue();
 		double[][] rest = LimbKinematics.rest(f2, hinges);
 		CranePartEntity[] present = new CranePartEntity[parts.size()];
@@ -130,12 +133,14 @@ public final class LimbAssembler {
 			}
 			int[] a = LimbKinematics.anchorCell(f2, hinges[i]);
 			BlockPos pivot = base.offset(a[0], a[1], a[2]);
+			BlockPos now = pose != null && i < pose.length ? LimbPartChunks.anchor(base, pose[i]) : pivot;
 			if (e != null) {
 				present[i] = e;
-			} else if (!level.isLoaded(pivot)) {
-				missing.add(pivot.toShortString());
+			} else if (!LimbPartChunks.entitiesLoaded(level, now) || !LimbPartChunks.entitiesLoaded(level, pivot)) {
+				missing.add(now.toShortString());
 			} else {
-				LOG.warn("[limb] part {} of base {} is gone (pivot {} loaded): skipped", id, base.toShortString(), pivot.toShortString());
+				LOG.warn("[limb] part {} of base {} is gone (entities loaded at {} and rest {}): skipped", id, base.toShortString(),
+						now.toShortString(), pivot.toShortString());
 			}
 		}
 		if (!missing.isEmpty() && !force) {

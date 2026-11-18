@@ -26,11 +26,5 @@ public final class ShipCoreRegistry {
 		BLOCKS.register(bus);
 		ITEMS.register(bus);
 		BES.register(bus);
-		bus.addListener(ShipCoreRegistry::tab);
-	}
-
-	/** Listed in the fleet tab (blueprint builders place it; players have no use for it outside the campaign). */
-	private static void tab(net.minecraftforge.event.BuildCreativeModeTabContentsEvent e) {
-		if (e.getTabKey().equals(com.yourname.radaraddon.fleet.FleetRegistry.TAB.getKey())) e.accept(CORE_ITEM.get());
 	}
 }

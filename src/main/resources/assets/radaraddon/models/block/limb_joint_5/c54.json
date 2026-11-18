@@ -1,97 +1,10 @@
 {
- "parent": "block/block",
+ "parent": "minecraft:block/block",
+ "loader": "radaraddon:limb_hinge",
+ "kind": "std",
  "textures": {
-  "body": "create:block/industrial_iron_block",
-  "hub": "create:block/brass_block",
-  "axle": "create:block/railway_casing",
-  "plate": "create:block/andesite_casing",
-  "particle": "create:block/industrial_iron_block"
+  "particle": "radaraddon:block/limb/plate"
  },
- "elements": [
-  {
-   "from": [
-    11,
-    0,
-    0
-   ],
-   "to": [
-    11,
-    14,
-    16
-   ],
-   "faces": {
-    "east": {
-     "texture": "#body"
-    }
-   }
-  },
-  {
-   "from": [
-    11,
-    14,
-    2
-   ],
-   "to": [
-    11,
-    15,
-    16
-   ],
-   "faces": {
-    "east": {
-     "texture": "#body"
-    }
-   }
-  },
-  {
-   "from": [
-    0,
-    14,
-    0
-   ],
-   "to": [
-    11,
-    14,
-    2
-   ],
-   "faces": {
-    "up": {
-     "texture": "#body"
-    }
-   }
-  },
-  {
-   "from": [
-    0,
-    15,
-    2
-   ],
-   "to": [
-    11,
-    15,
-    16
-   ],
-   "faces": {
-    "up": {
-     "texture": "#body"
-    }
-   }
-  },
-  {
-   "from": [
-    0,
-    14,
-    2
-   ],
-   "to": [
-    11,
-    15,
-    2
-   ],
-   "faces": {
-    "north": {
-     "texture": "#body"
-    }
-   }
-  }
- ]
+ "size": 5,
+ "cell": 54
 }

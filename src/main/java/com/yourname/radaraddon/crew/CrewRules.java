@@ -39,6 +39,43 @@ public final class CrewRules {
     /** The approach point sits this far outside the vehicle's world box. */
     public static final double APPROACH_MARGIN = 2.0;
 
+    /**
+     * User 11-18 ("1.5 格高的既无法攀爬又没法跳跃"): a route's one-cell step up is a jump, but the real rise from where the mob stands
+     * can be more than a cell - the hull floats above the ground it stands on (a station is taken while its floor is up to 1.1
+     * off the ground) - and a mob's jump tops out near 1.25. A step up whose rise is over {@link #JUMP_RISE} is climbed (carried,
+     * the CLIMB key frames) when it is at most {@link #CLIMB_RISE_MAX} and the mob is beside it ({@link #CLIMB_REACH}); higher
+     * stays a jump (the route re-plans when it fails), never a lift through a wall.
+     */
+    public static final double JUMP_RISE = 1.0, CLIMB_RISE_MAX = 2.5, CLIMB_REACH = 1.6;
+
+    /**
+     * User 11-18 ("下车会掉进地里"): getting out, the last carried move ends on the real ground beside the hull - lifted / lowered to
+     * the standable point found there by up to {@link #EXIT_LIFT_MAX} (was 1.2: a hull sitting deeper left the body at the
+     * station cell's floor, inside the ground); NaN = no standable point that close (the caller sets the mob down beside the
+     * vehicle instead, never at the raw cell floor).
+     */
+    public static final double EXIT_LIFT_MAX = 2.5;
+
+    public static double exitLift(double cellFloorY, double standY) {
+        if (!Double.isFinite(cellFloorY) || !Double.isFinite(standY)) return Double.NaN;
+        double d = standY - cellFloorY;
+        return Math.abs(d) <= EXIT_LIFT_MAX ? d : Double.NaN;
+    }
+
+    /**
+     * User 11-18: a point a crew member is put down at must be outside the vehicle's world box widened by half a body (VS would
+     * push a body that overlaps the hull out, possibly down into the ground). Box = {min, max} world corners.
+     */
+    public static boolean outsideHull(double[] min, double[] max, double x, double y, double z, double halfWidth) {
+        if (min == null || max == null) return true;
+        return x <= min[0] - halfWidth || x >= max[0] + halfWidth || z <= min[2] - halfWidth || z >= max[2] + halfWidth
+                || y >= max[1] || y + 1.8 <= min[1];
+    }
+
+    public static boolean stepNeedsClimb(double rise, double horiz) {
+        return rise > JUMP_RISE && rise <= CLIMB_RISE_MAX && horiz <= CLIMB_REACH;
+    }
+
     /** Following the owner. */
     public static final double FOLLOW_STOP = 3.0;
     public static final double FOLLOW_START = 6.0;

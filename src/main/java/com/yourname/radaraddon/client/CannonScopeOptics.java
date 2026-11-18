@@ -300,4 +300,40 @@ public final class CannonScopeOptics {
         g.fill(cx, cy, cx + s + 1, cy + 1, color);
         g.fill(cx - 1, cy - s, cx + 1, cy, color);
     }
+    /**
+     * CREW-P3S (card 3.1: shared scope rendering, only added to): the scope's vignette alone, the geometry {@link #renderBattery}
+     * draws it with.
+     */
+    public static void renderVignette(GuiGraphics g, Minecraft mc) {
+        int sw = mc.getWindow().getGuiScaledWidth();
+        int sh = mc.getWindow().getGuiScaledHeight();
+        drawVignette(g, sw, sh, sw / 2, sh / 2, Math.min(sw, sh) * 46 / 100);
+    }
+
+    /**
+     * CREW-P3S (card 3.1, only added): {@link #renderBattery}'s reticle and range marks without its vignette, so the crew sight
+     * can draw them at its own shader colour (mouse aim: dimmed, review M4') - the vignette resets the shader colour to opaque,
+     * and the reticle's fills / text flush batch by batch as their render type changes. Same drawing as renderBattery.
+     */
+    public static void renderBatteryReticle(GuiGraphics g, Minecraft mc, String reticleId,
+                                            float[] table, float zeroMil, float fovDeg, int rangeZero) {
+        int sw = mc.getWindow().getGuiScaledWidth();
+        int sh = mc.getWindow().getGuiScaledHeight();
+        int cx = sw / 2;
+        int cy = sh / 2;
+        int radius = Math.min(sw, sh) * 46 / 100;
+        int aimOy = CannonScopeBallistics.aimOffsetPx(zeroMil, sh, fovDeg);
+        String id = CannonScopeSettings.normalizeReticle(reticleId);
+        if (id.startsWith("tex:")) {
+            tryDrawCustom(g, cx, cy + aimOy, radius, id.substring(4));
+            return;
+        }
+        switch (id) {
+            case CannonScopeSettings.RETICLE_DE_88 -> drawGerman88(g, mc.font, cx, cy, radius, table, rangeZero, aimOy);
+            case CannonScopeSettings.RETICLE_SU_TSH -> drawSovietTsh(g, mc.font, cx, cy, sh, fovDeg, table, rangeZero, aimOy);
+            case CannonScopeSettings.RETICLE_US_M70 -> drawUsM70(g, mc.font, cx, cy, sh, fovDeg, radius, table, rangeZero, aimOy);
+            case CannonScopeSettings.RETICLE_US_TEL -> drawUsTel(g, mc.font, cx, cy, radius, aimOy);
+            default -> drawGermanTzf(g, mc.font, cx, cy, radius, table, rangeZero, aimOy);
+        }
+    }
 }

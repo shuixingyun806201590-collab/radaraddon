@@ -19,7 +19,8 @@ import net.minecraft.util.Mth;
  * game's own villager head, {@link ParaVillagerHeadLayer}): steel pot helmet with a brim and chin straps, jump jacket with
  * slanted chest pockets, web belt with pouches, trousers with cargo pockets, laced jump boots; the T-5 pack is the PC-7 layer
  * (worn in the chest slot). Humanoid skeleton: walking / looking / riding come from {@link HumanoidModel}. On the cabin carrier
- * (he is its passenger but walks / climbs, not sits) the carrier's synced action drives the legs and arms. Texture 128x64
+ * (he is its passenger but walks / climbs, not sits) the carrier's walk along the cabin drives the legs (ParaWalkAnim) and
+ * its synced action the ladder pose. Texture 128x64
  * painted by tools/ai/para/gen_paratrooper_texture.py, whose UV map must match the boxes here. Client only. Top-level.
  */
 public final class ParatrooperModel extends HumanoidModel<ParatrooperEntity> {
@@ -35,13 +36,9 @@ public final class ParatrooperModel extends HumanoidModel<ParatrooperEntity> {
         byte act = t.getVehicle() instanceof ParaCarrierEntity c ? c.action() : -1;
         if (act >= 0) {
             riding = false;
-            // the carrier moves him: the walk cycle is driven by the carrier's action, not by his own (passenger) motion
-            if (act == ParaCarrierEntity.ACT_WALK) {
-                limbSwing = age * 0.62F;
-                limbSwingAmount = 0.7F;
-            } else {
-                limbSwingAmount = 0F;
-            }
+            // the carrier moves him: the legs swing with the carrier's own walk along the cabin floor (ParatrooperEntity
+            // .updateWalkAnimation, user 11-18), still while it stands (queue, door); the ladder has its own pose below
+            if (act == ParaCarrierEntity.ACT_CLIMB) limbSwingAmount = 0F;
         }
         super.setupAnim(t, limbSwing, limbSwingAmount, age, headYaw, headPitch);
         if (act == ParaCarrierEntity.ACT_CLIMB) {
@@ -58,6 +55,7 @@ public final class ParatrooperModel extends HumanoidModel<ParatrooperEntity> {
             head.xRot = -0.25F;
             hat.copyFrom(head);
         }
+        ParatrooperPoses.apply(this, t, age);
     }
 
     public static LayerDefinition createLayer() {

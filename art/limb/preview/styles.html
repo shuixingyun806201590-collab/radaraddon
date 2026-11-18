@@ -1,0 +1,513 @@
+<title>步行机铰链与脚掌</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* 布局：上方 3D 视口（整机 / 部件），下方方案卡片与说明；深色车间底，橙色只给管线与选中态 */
+:root {
+  --bg: #16181b; --panel: #1f2226; --line: #33373d; --fg: #e4e6e8; --muted: #9aa0a6;
+  --accent: #e8822e; --ok: #6fbf73; --warn: #e0b040; --bad: #e0574a;
+  --f-ui: "IBM Plex Sans", "Noto Sans SC", system-ui, sans-serif;
+  --f-head: "Chakra Petch", "Noto Sans SC", system-ui, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font-family: var(--f-ui); line-height: 1.55;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 16px 40px; }
+.wrap { max-width: 1080px; margin: 0 auto; display: grid; gap: 16px; }
+h1 { font-family: var(--f-head); font-weight: 600; font-size: 1.5rem; margin: 0; letter-spacing: .02em; text-wrap: balance; }
+.sub { color: var(--muted); margin: 4px 0 0; max-width: 70ch; }
+.view { position: relative; width: 100%; aspect-ratio: 16 / 9; max-height: 70vh; background: #0d0f11; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.view canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.hud { position: absolute; left: 10px; top: 10px; font-family: var(--f-mono); font-size: 12px; color: var(--muted); background: rgba(13,15,17,.7); padding: 4px 8px; border-radius: 4px; pointer-events: none; }
+.bar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.seg button { font: inherit; font-size: 14px; color: var(--fg); background: var(--panel); border: 0; border-right: 1px solid var(--line); padding: 7px 12px; cursor: pointer; min-height: 36px; }
+.seg button:last-child { border-right: 0; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: #1a1208; font-weight: 600; }
+.seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.lbl { font-size: 12px; color: var(--muted); letter-spacing: .06em; }
+.cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 760px) { .cards { grid-template-columns: 1fr; } }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; min-width: 0; cursor: pointer; }
+.card[aria-current="true"] { border-color: var(--accent); }
+.card h2 { font-family: var(--f-head); font-size: 1.05rem; margin: 0 0 6px; font-weight: 600; }
+.card h2 b { color: var(--accent); margin-right: 6px; }
+.card ul { margin: 0; padding-left: 1.1em; color: var(--muted); font-size: 13.5px; }
+.card li { margin: 2px 0; }
+.swatches { display: flex; gap: 4px; margin: 8px 0 0; }
+.swatches i { width: 18px; height: 18px; border-radius: 3px; border: 1px solid rgba(255,255,255,.15); }
+.notes { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; font-size: 13.5px; color: var(--muted); }
+.notes h3 { font-family: var(--f-head); color: var(--fg); font-size: 1rem; margin: 0 0 6px; font-weight: 600; }
+.notes p { margin: 4px 0; max-width: 75ch; }
+
+.swgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 12px; margin-top: 10px; }
+.sw { margin: 0; display: grid; gap: 4px; justify-items: start; }
+.sw canvas { width: 96px; height: 96px; image-rendering: pixelated; border: 1px solid var(--line); }
+.sw figcaption { font-size: 12.5px; color: var(--fg); }
+.ramp { display: flex; } .ramp i { width: 24px; height: 10px; }
+.k { font-family: var(--f-mono); color: var(--fg); font-size: 12.5px; }
+@media (prefers-reduced-motion: reduce) { .card { transition: none; } }
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600&family=IBM+Plex+Mono&family=IBM+Plex+Sans:wght@400;600&family=Noto+Sans+SC:wght@400;600&display=swap">
+
+<div class="wrap">
+  <header>
+    <h1>步行机铰链与脚掌：两套风格</h1>
+    <p class="sub">只做两样：<b>铰链</b>（1x1 / 2x2 / 3x3 / 5x5 和大角度铰链）和<b>接地的脚掌</b>。腿的其余部分和车体都是玩家自己搭的，预览里用原版铁块代替。两个方向：黑暗工业、机械动力；全是方块元件，圆的部分做成八边形。拖动旋转，滚轮或双指缩放。</p>
+  </header>
+
+  <section class="notes">
+    <h3>第一步：材质小样（原尺寸 16 px，放大 6 倍，最近邻）</h3>
+    <p>照建模技术卡 TK-ART-001：每种材质一条四阶色（深缝 / 暗面 / 基色 / 亮边），大面留基色，亮边只在转折处；靠纹理方向区分材质（木板竖纹、管子按圆柱分列明暗、角钢带铆钉），不铺随机噪点。小样先过，再定模型。</p>
+    <div class="swgrid" id="swatchGrid"></div>
+  </section>
+  <div class="view" id="view"><canvas id="cv" aria-label="步行机三维预览"></canvas><div class="hud" id="hud"></div></div>
+
+  <div class="bar">
+    <div><div class="lbl">方案</div><div class="seg" id="segStyle"></div></div>
+    <div><div class="lbl">看什么</div><div class="seg" id="segMode"></div></div>
+    <div><div class="lbl">损伤（右前腿）</div><div class="seg" id="segDmg"></div></div>
+    <div><div class="lbl">贴图</div><div class="seg" id="segGrey"></div></div>
+  </div>
+
+  <div class="cards" id="cards"></div>
+
+  <div class="notes">
+    <h3>说明</h3>
+    <p>2x2 / 3x3 / 5x5 铰链按同一套样式放大（盖、齿轮、限位块按格数放大，贴图密度保持 16 px 一格）。脚掌是新加的装饰方块，放在腿的最末一格，玩家可以不用它（随便什么方块都能当脚）。</p>
+    <p>受损外观：拨到“受损”看裂纹、焦痕、火花和烟；“打坏”：被打中的铰链以外的部分掉到地上变成实体，其余腿停下站住。</p>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(function () {
+'use strict';
+// ---------- pixel textures (16x16, nearest) ----------
+function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
+function hex(c) { return [(c >> 16) & 255, (c >> 8) & 255, c & 255]; }
+function tex(draw, seed) {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 16;
+  const g = cv.getContext('2d'); const img = g.createImageData(16, 16); const r = rng(seed || 7);
+  const px = (x, y, c, a) => { if (x < 0 || y < 0 || x > 15 || y > 15) return; const i = (y * 16 + x) * 4; img.data[i] = c[0]; img.data[i + 1] = c[1]; img.data[i + 2] = c[2]; img.data[i + 3] = a == null ? 255 : a; };
+  draw(px, r);
+  g.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(cv); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+function shade(c, k) { return c.map(v => Math.max(0, Math.min(255, Math.round(v * k)))); }
+function noisy(base, amp) { return (px, r) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) px(x, y, shade(base, 1 + (r() - .5) * amp)); }; }
+function panel(base, amp) { return (px, r) => { noisy(base, amp)(px, r); for (let i = 0; i < 16; i++) { px(i, 0, shade(base, 1.18)); px(0, i, shade(base, 1.18)); px(i, 15, shade(base, .7)); px(15, i, shade(base, .7)); } }; }
+function rivets(base, amp) { return (px, r) => { panel(base, amp)(px, r); [[3, 3], [12, 3], [3, 12], [12, 12]].forEach(([x, y]) => { px(x, y, shade(base, 1.35)); px(x + 1, y + 1, shade(base, .55)); }); }; }
+function pipe(base) { return (px, r) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const b = [1.25, 1.1, 1, .92, .82, .72][x % 6] * (1 + (r() - .5) * .06); px(x, y, shade(base, b)); } }; }
+function stripes(a, b) { return (px) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) px(x, y, ((x + y) >> 2) % 2 ? a : b); }; }
+// dark industrial: blackened steel with rust specks and rust running down; optional rivet border
+function rust(base, riveted) { return (px, r) => {
+  noisy(base, .16)(px, r);
+  for (let k = 0; k < 2; k++) { const x = r() * 16 | 0; let y = r() * 8 | 0; const n = 2 + (r() * 6 | 0); for (let j = 0; j < n && y < 16; j++, y++) px(x, y, shade([112, 58, 30], .8 + r() * .4)); }
+  for (let k = 0; k < 2; k++) px(r() * 16 | 0, r() * 16 | 0, [118, 62, 32]);
+  if (riveted) { for (let i = 0; i < 16; i++) { px(i, 0, shade(base, .65)); px(0, i, shade(base, .65)); } for (const [x, y] of [[2, 2], [8, 2], [13, 2], [2, 13], [8, 13], [13, 13]]) { px(x, y, shade(base, 1.6)); px(x + 1, y + 1, shade(base, .5)); } }
+}; }
+function rivetRing(base) { return (px, r) => { noisy(base, .14)(px, r); for (let a = 0; a < 8; a++) { const x = Math.round(7.5 + 5.5 * Math.cos(a * Math.PI / 4)), y = Math.round(7.5 + 5.5 * Math.sin(a * Math.PI / 4)); px(x, y, shade(base, 1.8)); px(x + 1, y + 1, shade(base, .45)); } }; }
+function glow() { return (px, r) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const d = Math.hypot(x - 7.5, y - 7.5) / 8; px(x, y, [Math.round(230 - 120 * d), Math.round(110 - 80 * d), Math.round(30 - 20 * d)].map(v => Math.max(10, v * (0.9 + r() * .2)))); } }; }
+// Create style: andesite casing (stone panel in a wooden frame) and wood grain
+// Create casings: a WOOD centre in a metal frame with corner bolts (andesite: grey frame / light wood; brass: brass frame / dark wood)
+function casingTex(frame, frameD, dark) { return (px, r) => {
+  const wood = dark ? [92, 60, 36] : [160, 118, 72];
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) px(x, y, shade(wood, (y % 4 === 3 ? .82 : 1) * (1 + (r() - .5) * .1)));
+  for (let i = 0; i < 16; i++) for (const j of [0, 1, 14, 15]) { const c = shade(j === 0 || j === 14 ? frame : frameD, 1 + (r() - .5) * .06); px(i, j, c); px(j, i, c); }
+  for (const [x, y] of [[2, 2], [13, 2], [2, 13], [13, 13]]) { px(x, y, shade(frame, 1.15)); }
+}; }
+// Create shaft: andesite alloy rod, light with darker grooves
+function shaftTex() { return (px, r) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) px(x, y, shade([176, 178, 168], ([1.1, 1, .9, .75][x % 4]) * (1 + (r() - .5) * .05))); }; }
+function woodGrain() { return (px, r) => { for (let y = 0; y < 16; y++) { const k = 1 + Math.sin(y * 1.3) * .08; for (let x = 0; x < 16; x++) px(x, y, shade([141, 102, 56], k * (1 + (r() - .5) * .1))); } }; }
+function crack(drawBase, seed) {
+  return (px, r) => {
+    drawBase(px, r);
+    // scorch: darken a blob, then two jagged cracks
+    const cx = 4 + r() * 8, cy = 4 + r() * 8;
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const d = Math.hypot(x - cx, y - cy); if (d < 6 && r() < 1 - d / 7) px(x, y, [40, 34, 30], 200); }
+    for (let k = 0; k < 2; k++) { let x = r() * 16 | 0, y = 0; while (y < 16) { px(x, y, [18, 16, 15]); if (r() < .4) px(x + 1, y, [70, 40, 25]); x += (r() * 3 | 0) - 1; y++; } }
+  };
+}
+// ---------- styles ----------
+let STATE = { style: 'A', mode: 'walk', dmg: 'ok', grey: false };
+const STY = {
+  A: { name: '黑暗工业', tag: 'A', sw: [0x2e3034, 0x474a50, 0xa84c1c, 0xd85a14],
+    pts: ['铰链：发黑钢铆钉机壳，轴两端八角厚盖，盖心一块阶梯状暗红热光', '大角度铰链：盖更大，上下两块限位挡块', '脚掌：铸铁重掌 + 三根钩爪，胶垫底，脚踝一截油管'] },
+  B: { name: '机械动力', tag: 'B', sw: [0x9c9f9a, 0x9a6f42, 0xdca43a, 0xb3b6b0],
+    pts: ['铰链 = 齿轮箱：安山机壳（木芯灰框角螺栓），轴两端各一个方齿木齿轮，传动杆头从中间穿出', '大角度铰链：齿轮更大，上下两块黄铜限位块', '脚掌：黄铜机壳座 + 深色木底，脚踝一截传动杆'] }
+};
+// ---------- TK-ART-001: every material = one 4-step ramp (0 seam, 1 dark, 2 base, 3 light); patterns are drawn, not noise ----------
+const R = {
+  black: [0x121214, 0x1f2023, 0x2e3034, 0x474a50], grime: [0x3a1a0c, 0x5e2b12, 0x86401a, 0xa85a28],
+  oil: [0x4a1c0a, 0x7a3212, 0xa84c1c, 0xcf6e2c], glow: [0x3a0e04, 0x8a2a08, 0xd85a14, 0xffa040], tread: [0x0e0e0f, 0x18181a, 0x232326, 0x313136],
+  andesite: [0x4a4c4a, 0x737673, 0x9c9f9a, 0xc6c8c2], oak: [0x5a3d20, 0x7a5530, 0x9a6f42, 0xb88c58], brass: [0x6a4512, 0xa8721e, 0xdca43a, 0xf8d675],
+  dark: [0x2a1a0e, 0x3e2918, 0x543a22, 0x6c4e30], copper: [0x5a2a14, 0x9a4c26, 0xc8723e, 0xeaa274], alloy: [0x5e605c, 0x8c8f8a, 0xb3b6b0, 0xdcded8]
+};
+const H = (x, y) => ((x * 73856093) ^ (y * 19349663)) >>> 0;   // fixed per-pixel hash for hand-placed grain
+function paint(fn) { return (px) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const [ramp, i] = fn(x, y); px(x, y, hex(R[ramp][i])); } }; }
+// fills
+const planks = (ramp) => (x, y) => [ramp, x % 4 === 0 ? 0 : x % 4 === 1 ? 3 : (H(x, y >> 2) % 7 === 0 && (y & 3) !== 0) ? 1 : 2];
+const planksH = (ramp) => (x, y) => [ramp, y % 4 === 0 ? 0 : y % 4 === 1 ? 3 : (H(y, x >> 2) % 7 === 0 && (x & 3) !== 0) ? 1 : 2];
+const plate = (x, y) => (x === 5 || x === 11) && (H(x, y) % 3 !== 0) && y > 3 ? ['grime', H(x, y) % 2 ? 1 : 0] : ['black', (H(x >> 2, y >> 2) % 5 === 0) ? 1 : 2];
+// a casing: dark outer pixel, 2 px frame lit top-left, 1 px inner seam, fill; bolts in the frame corners
+function casingFn(frame, fill, rivetsAll) {
+  return (x, y) => {
+    const d = Math.min(x, y, 15 - x, 15 - y);
+    if (d === 0) return [frame, 1];
+    if (d <= 2) {
+      const bolt = ((x === 2 || x === 13) && (y === 2 || y === 13)) || (rivetsAll && d === 1 && (x + y) % 4 === 0);
+      if (bolt) return [frame, 3];
+      if (d === 1 && (x === 1 || y === 1) && x < 15 && y < 15) return [frame, 3];
+      return [frame, 2];
+    }
+    if (d === 3) return [frame, 0];
+    return fill(x, y);
+  };
+}
+// a tube running along the texture's v axis: column shading light-base-base-dark, a band every 8 px
+const tube = (ramp) => (x, y) => [ramp, y % 8 === 7 ? 0 : y % 8 === 0 ? 3 : [3, 2, 2, 1][x % 4]];
+const angleIron = (x, y) => (x % 4 === 1 && y % 4 === 2) ? ['black', 3] : (x % 4 === 1 && y % 4 === 3) ? ['black', 0] : ['black', [3, 2, 1, 1][x % 4]];
+const stepGlow = (x, y) => { const d = Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5)); return ['glow', d < 2 ? 3 : d < 4 ? 2 : d < 6 ? 1 : 0]; };
+const treadFn = (x, y) => ['tread', y % 4 === 0 ? 0 : y % 4 === 1 ? 3 : 1];
+const bevel = (ramp) => (x, y) => [ramp, x === 0 || y === 0 ? 3 : x === 15 || y === 15 ? 0 : (x + y) % 8 === 0 ? 3 : 2];
+const solid = (ramp, i) => () => [ramp, i];
+const MATSET = {
+  A: { steel: ['铰链本体（发黑钢）', angleIron, 'black'], steelD: ['铰链芯 / 脚踝（钢 + 油污）', plate, 'black'], pipe: ['脚踝油管', tube('oil'), 'oil'],
+       clamp: ['卡箍', bevel('black'), 'black'], cap: ['关节盖（铆钉框）', casingFn('black', plate, true), 'black'], ring: ['热光芯', stepGlow, 'glow'],
+       bolt: ['螺栓', solid('black', 0), 'black'], rubber: ['脚底胶垫', treadFn, 'tread'], 
+       plate: ['脚掌底板（锈）', casingFn('black', (x, y) => ['grime', (H(x, y) % 4 === 0) ? 1 : 2]), 'grime'] },
+  B: { steel: ['铰链：安山机壳（齿轮箱）', casingFn('andesite', planks('oak')), 'andesite'], steelD: ['传动杆（安山合金）', tube('alloy'), 'alloy'], pipe: ['（未用）', tube('copper'), 'copper', true],
+       clamp: ['黄铜件', bevel('brass'), 'brass'], cap: ['齿轮（木）', planksH('oak'), 'oak'], ring: ['黄铜', bevel('brass'), 'brass'],
+       bolt: ['安山深缝', solid('andesite', 0), 'andesite'], rubber: ['脚底（深色木）', planks('dark'), 'dark'], 
+       plate: ['脚掌：黄铜机壳', casingFn('brass', planks('dark')), 'brass'], wood: ['木板', planks('oak'), 'oak', true] }
+};
+const vanillaIron = (x, y) => ['iron', (x === 0 || y === 0) ? 3 : (x === 15 || y === 15) ? 1 : (y % 8 === 7) ? 1 : (H(x, y) % 9 === 0) ? 3 : 2];
+R.iron = [0x8f8f8f, 0xb8b8b8, 0xd6d6d6, 0xeeeeee];
+for (const k of ['A', 'B']) MATSET[k].vanilla = ['（玩家自己搭的方块，示意用铁块）', vanillaIron, 'iron', true];
+const SHOW = ['steel', 'steelD', 'cap', 'ring', 'bolt', 'clamp', 'plate', 'rubber', 'pipe'];
+const MAT = {};
+const GREY = new THREE.MeshLambertMaterial({ color: 0x9a9a9a });
+function mats(key) {
+  if (MAT[key]) return MAT[key];
+  const out = {}, set = MATSET[key.charAt(0)];
+  for (const k in set) {
+    if (STATE.grey) { out[k] = GREY; continue; }
+    const draw = paint(set[k][1]);
+    out[k] = new THREE.MeshLambertMaterial({ map: tex(key.endsWith('!') ? crack(draw) : draw, 1) });
+  }
+  if (!STATE.grey) MAT[key] = out;
+  return out;
+}
+function swatches() {
+  const box = document.getElementById('swatchGrid'); box.innerHTML = '';
+  const set = MATSET[STATE.style];
+  for (const k in set) {
+    if (set[k][3]) continue;
+    const [name, fn, ramp] = set[k];
+    const cell = document.createElement('figure'); cell.className = 'sw';
+    const c = document.createElement('canvas'); c.width = c.height = 16; const g = c.getContext('2d'); const img = g.createImageData(16, 16);
+    paint(fn)((x, y, col) => { const i = (y * 16 + x) * 4; img.data[i] = col[0]; img.data[i + 1] = col[1]; img.data[i + 2] = col[2]; img.data[i + 3] = 255; });
+    g.putImageData(img, 0, 0);
+    const strip = '<div class="ramp">' + R[ramp].map(h => '<i style="background:#' + h.toString(16).padStart(6, '0') + '"></i>').join('') + '</div>';
+    cell.appendChild(c); cell.insertAdjacentHTML('beforeend', strip + '<figcaption>' + name + '</figcaption>');
+    box.appendChild(cell);
+  }
+}
+// ---------- Minecraft-style cuboid elements ----------
+// element: {f:[x,y,z], t:[x,y,z], m:'steel', r:{axis:'x'|'y'|'z', a:45, o:[x,y,z]}} in px, block 0..16, centred at 8
+function boxGeo(f, t) {
+  const g = new THREE.BufferGeometry(); const P = [], N = [], U = [], I = [];
+  const faces = [ // normal, 4 corners (as functions of f/t), uv axes
+    { n: [1, 0, 0], c: [[t[0], f[1], t[2]], [t[0], f[1], f[2]], [t[0], t[1], f[2]], [t[0], t[1], t[2]]], uv: [2, 1], fl: [true, false] },
+    { n: [-1, 0, 0], c: [[f[0], f[1], f[2]], [f[0], f[1], t[2]], [f[0], t[1], t[2]], [f[0], t[1], f[2]]], uv: [2, 1], fl: [false, false] },
+    { n: [0, 1, 0], c: [[f[0], t[1], t[2]], [t[0], t[1], t[2]], [t[0], t[1], f[2]], [f[0], t[1], f[2]]], uv: [0, 2], fl: [false, true] },
+    { n: [0, -1, 0], c: [[f[0], f[1], f[2]], [t[0], f[1], f[2]], [t[0], f[1], t[2]], [f[0], f[1], t[2]]], uv: [0, 2], fl: [false, false] },
+    { n: [0, 0, 1], c: [[f[0], f[1], t[2]], [t[0], f[1], t[2]], [t[0], t[1], t[2]], [f[0], t[1], t[2]]], uv: [0, 1], fl: [false, false] },
+    { n: [0, 0, -1], c: [[t[0], f[1], f[2]], [f[0], f[1], f[2]], [f[0], t[1], f[2]], [t[0], t[1], f[2]]], uv: [0, 1], fl: [true, false] }
+  ];
+  let b = 0;
+  for (const F of faces) {
+    for (const c of F.c) { P.push((c[0] - 8) / 16, (c[1] - 8) / 16, (c[2] - 8) / 16); N.push(...F.n); U.push(c[F.uv[0]] / 16, c[F.uv[1]] / 16); }
+    I.push(b, b + 1, b + 2, b, b + 2, b + 3); b += 4;
+  }
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+  g.setIndex(I); return g;
+}
+function build(els, M) {
+  const grp = new THREE.Group();
+  for (const e of els) {
+    const mesh = new THREE.Mesh(boxGeo(e.f, e.t), M[e.m]);
+    if (e.r) {
+      const o = new THREE.Vector3((e.r.o[0] - 8) / 16, (e.r.o[1] - 8) / 16, (e.r.o[2] - 8) / 16);
+      const pivot = new THREE.Group(); pivot.position.copy(o);
+      mesh.position.sub(o); pivot.add(mesh);
+      pivot.rotation[e.r.axis] = THREE.MathUtils.degToRad(e.r.a);
+      grp.add(pivot);
+    } else grp.add(mesh);
+  }
+  return grp;
+}
+// octagon disc on the ±x face (hinge axis = x): two squares, one turned 45° about x
+function oct(x0, x1, cy, cz, r, m) {
+  const s = r * 0.83;
+  return [{ f: [x0, cy - s, cz - s], t: [x1, cy + s, cz + s], m },
+          { f: [x0, cy - s, cz - s], t: [x1, cy + s, cz + s], m, r: { axis: 'x', a: 45, o: [8, cy, cz] } }];
+}
+// ---------- part models: local +Y runs along the leg (toward the tip), hinge axis = x ----------
+// cog on a ±x face: octagonal disc + 8 square teeth (4 straight, 4 turned 45°) - all blocks, no smooth circles
+function cog(x0, x1, R, m, tm) {
+  const E = oct(x0, x1, 8, 8, R, m);
+  const T = [{ f: [x0, 8 + R - 1, 6.5], t: [x1, 8 + R + 1.5, 9.5] }, { f: [x0, 8 - R - 1.5, 6.5], t: [x1, 8 - R + 1, 9.5] },
+             { f: [x0, 6.5, 8 + R - 1], t: [x1, 9.5, 8 + R + 1.5] }, { f: [x0, 6.5, 8 - R - 1.5], t: [x1, 9.5, 8 - R + 1] }];
+  for (const t of T) { E.push({ f: t.f, t: t.t, m: tm }); E.push({ f: t.f, t: t.t, m: tm, r: { axis: 'x', a: 45, o: [8, 8, 8] } }); }
+  return E;
+}
+// ---------- part models: local +Y runs along the leg (toward the tip), hinge axis = x ----------
+function segment(k) { return [{ f: [0, 0, 0], t: [16, 16, 16], m: 'vanilla' }]; }
+function segmentOld(k) {
+  if (k === 'A') {
+    const E = [];
+    // heavy angle irons (L-section) at the four corners
+    for (const [x, z, dx, dz] of [[1, 1, 1, 1], [12, 1, -1, 1], [1, 12, 1, -1], [12, 12, -1, -1]]) {
+      E.push({ f: [x, 0, z], t: [x + 3, 16, z + 3], m: 'steel' });
+    }
+    // X bracing on the two broad faces, single brace on the narrow ones
+    for (const z of [1.75, 12.75]) for (const a of [45, -45]) E.push({ f: [7.25, 1.5, z], t: [8.75, 14.5, z + 1.5], m: 'steelD', r: { axis: 'z', a, o: [8, 8, z + .75] } });
+    E.push({ f: [1.75, 1.5, 7.25], t: [3.25, 14.5, 8.75], m: 'steelD', r: { axis: 'x', a: 45, o: [2.5, 8, 8] } });
+    E.push({ f: [12.75, 1.5, 7.25], t: [14.25, 14.5, 8.75], m: 'steelD', r: { axis: 'x', a: -45, o: [13.5, 8, 8] } });
+    // gusset plates where the braces meet the block ends
+    E.push({ f: [4, 0, 1.5], t: [12, 2, 3.5], m: 'plate' }, { f: [4, 0, 12.5], t: [12, 2, 14.5], m: 'plate' });
+    // rusted oil line on the outer side + black clamps
+    E.push({ f: [10, 0, 15], t: [12.5, 16, 17.5], m: 'pipe' });
+    E.push({ f: [9.5, 2, 14.5], t: [13, 4, 18], m: 'clamp' }, { f: [9.5, 10, 14.5], t: [13, 12, 18], m: 'clamp' });
+    return E;
+  }
+  // B: andesite casing beam (12x12, wood centre / grey frame), a Create shaft along the outer face on brass brackets,
+  // a copper fluid pipe with brass flanges on the other side
+  return [{ f: [2, 0, 2], t: [14, 16, 14], m: 'steel' },
+    { f: [6, 0, 14], t: [10, 16, 18], m: 'steelD' },
+    { f: [5, 3, 13.5], t: [11, 5, 18.5], m: 'clamp' }, { f: [5, 11, 13.5], t: [11, 13, 18.5], m: 'clamp' },
+    { f: [6, 0, -1.5], t: [10, 16, 2], m: 'pipe' }, { f: [5.5, 0, -2], t: [10.5, 2, 2], m: 'clamp' }];
+}
+function joint(k, wide) {
+  const E = [];
+  if (k === 'A') {
+    const R = wide ? 8 : 7;
+    E.push({ f: [3, 1.5, 1.5], t: [13, 14.5, 14.5], m: 'steelD' });
+    for (const [x0, x1, g0, g1] of [[0, 3, -0.25, 0.01], [13, 16, 15.99, 16.25]]) {
+      E.push(...oct(x0, x1, 8, 8, R, 'cap'));
+      E.push(...oct(g0, g1, 8, 8, R * 0.35, 'ring'));
+    }
+    if (wide) E.push({ f: [2, 13.5, 5.5], t: [14, 16.5, 10.5], m: 'clamp' }, { f: [2, -0.5, 5.5], t: [14, 2.5, 10.5], m: 'clamp' });
+    return E;
+  }
+  // B: a gearbox (andesite casing) with a cogwheel on each end of the hinge axis and the shaft end showing through
+  const R = wide ? 7 : 6;
+  E.push({ f: [2.5, 1, 1], t: [13.5, 15, 15], m: 'steel' });
+  for (const [x0, x1, s0, s1] of [[0, 2.5, -1, 2.5], [13.5, 16, 13.5, 17]]) {
+    E.push(...cog(x0, x1, R, 'cap', 'cap'));
+    E.push({ f: [s0, 6, 6], t: [s1, 10, 10], m: 'steelD' });
+  }
+  if (wide) E.push({ f: [2.5, 14, 5], t: [13.5, 16.5, 11], m: 'plate' }, { f: [2.5, -0.5, 5], t: [13.5, 2, 11], m: 'plate' });
+  return E;
+}
+function foot(k) {
+  if (k === 'A') return [{ f: [4, 6, 4], t: [12, 16, 12], m: 'steel' }, { f: [0.5, 2, 0.5], t: [15.5, 6, 15.5], m: 'plate' },
+    { f: [1, 0, 1], t: [15, 2, 15], m: 'rubber' },
+    { f: [1.5, 0, 15], t: [4.5, 4, 19], m: 'steelD' }, { f: [6.5, 0, 15], t: [9.5, 4, 19.5], m: 'steelD' }, { f: [11.5, 0, 15], t: [14.5, 4, 19], m: 'steelD' },
+    { f: [1.5, 0, 18], t: [4.5, 2, 20], m: 'bolt' }, { f: [6.5, 0, 18.5], t: [9.5, 2, 20.5], m: 'bolt' }, { f: [11.5, 0, 18], t: [14.5, 2, 20], m: 'bolt' },
+    { f: [6, 8, 12], t: [10, 10, 14], m: 'pipe' }];
+  return [{ f: [6, 6, 6], t: [10, 16, 10], m: 'steelD' }, { f: [3, 5, 3], t: [13, 8, 13], m: 'clamp' },
+    { f: [0, 0, 0], t: [16, 5, 16], m: 'plate' }, { f: [0.5, -0.5, 0.5], t: [15.5, 0.5, 15.5], m: 'rubber' }];
+}
+function hip(k) {
+  if (k === 'A') return [{ f: [0, 0, 0], t: [16, 4, 16], m: 'plate' }, { f: [2, 4, 2], t: [14, 12, 14], m: 'steelD' },
+    ...[[1, 1], [13, 1], [1, 13], [13, 13]].map(([x, z]) => ({ f: [x, 4, z], t: [x + 2, 5.5, z + 2], m: 'bolt' })),
+    { f: [1, 12, 1], t: [15, 16, 15], m: 'cap' }, { f: [1, 12, 1], t: [15, 16, 15], m: 'cap', r: { axis: 'y', a: 45, o: [8, 14, 8] } },
+    { f: [5.5, 15.9, 5.5], t: [10.5, 16.4, 10.5], m: 'ring' }];
+  // brass casing with a mechanical-bearing style turntable on top
+  return [{ f: [0, 0, 0], t: [16, 12, 16], m: 'plate' },
+    { f: [1, 12, 1], t: [15, 15, 15], m: 'wood' }, { f: [5, 15, 5], t: [11, 16, 11], m: 'steelD' }];
+}
+function hullBlock() { return [{ f: [0, 0, 0], t: [16, 16, 16], m: 'vanilla' }]; }
+// ---------- scene ----------
+const cv = document.getElementById('cv'), view = document.getElementById('view'), hud = document.getElementById('hud');
+const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x9fb4c8); scene.fog = new THREE.Fog(0x9fb4c8, 30, 70);
+const cam = new THREE.PerspectiveCamera(45, 16 / 9, 0.1, 200); cam.position.set(13, 9, 14);
+const ctl = new THREE.OrbitControls(cam, cv); ctl.target.set(0, 3, 0); ctl.enableDamping = true; ctl.maxPolarAngle = 1.5;
+scene.add(new THREE.HemisphereLight(0xdfe9f5, 0x5a5040, 0.75));
+const sun = new THREE.DirectionalLight(0xffffff, 0.75); sun.position.set(6, 12, 4); scene.add(sun);
+const groundTex = tex((px, r) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) px(x, y, shade([118, 146, 74], 1 + (r() - .5) * .22)); }, 5);
+groundTex.repeat.set(80, 80);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshLambertMaterial({ map: groundTex }));
+ground.rotation.x = -Math.PI / 2; scene.add(ground);
+let root = new THREE.Group(); scene.add(root);
+// ---------- walker kinematics (illustrative) ----------
+const L1 = 2, L2 = 3, L3 = 5, HIP_Y = 4.0, BODY = { w: 5, h: 2, l: 8 };
+const LEGS = [{ s: 1, z: -3 }, { s: -1, z: -3 }, { s: 1, z: 3 }, { s: -1, z: 3 }];
+const V = new THREE.Vector3();
+function solveLeg(base, s, F) {
+  const dir = new THREE.Vector3(F.x - base.x, 0, F.z - base.z).normalize();
+  const J0 = base.clone().addScaledVector(dir, 1);
+  const a1 = THREE.MathUtils.degToRad(-35);
+  const J1 = J0.clone().addScaledVector(dir, L1 * Math.cos(a1)); J1.y += L1 * Math.sin(a1);
+  const vr = new THREE.Vector3(F.x - J1.x, 0, F.z - J1.z).dot(dir), vy = F.y - J1.y;
+  const D = Math.min(L2 + L3 - 1e-3, Math.max(Math.abs(L3 - L2) + 1e-3, Math.hypot(vr, vy)));
+  const a = Math.atan2(vy, vr), b = Math.acos((L2 * L2 + D * D - L3 * L3) / (2 * L2 * D));
+  const c1 = a + b, c2 = a - b, c = Math.sin(c1) > Math.sin(c2) ? c1 : c2;
+  const J2 = J1.clone().addScaledVector(dir, L2 * Math.cos(c)); J2.y += L2 * Math.sin(c);
+  const d3 = new THREE.Vector3(F.x - J2.x, F.y - J2.y, F.z - J2.z).setLength(L3);
+  return { dir, J0, J1, J2, tip: J2.clone().add(d3) };
+}
+function place(grp, at, along, axis) { // orient a block: local +Y = along, local +X = axis
+  const y = along.clone().normalize(), x = axis.clone().sub(y.clone().multiplyScalar(axis.dot(y))).normalize(), z = new THREE.Vector3().crossVectors(x, y);
+  grp.matrixAutoUpdate = false; grp.matrix.makeBasis(x, y, z).setPosition(at); return grp;
+}
+
+let legSlots = [], debris = null, fx = null;
+function legBlocks(M, Mh) { // per leg: reusable groups
+  const k = STATE.style;
+  return { hip: build(hip(k), M), j0: build(joint(k), Mh), j1: build(joint(k), Mh), j2: build(joint(k, true), Mh),
+    s1: [build(segment(k), Mh)], s2: [0, 1].map(() => build(segment(k), Mh)), s3: [0, 1, 2, 3].map(() => build(segment(k), Mh)), ft: build(foot(k), Mh) };
+}
+function rebuild() {
+  scene.remove(root); root = new THREE.Group(); scene.add(root); legSlots = []; debris = null; fx = null;
+  const k = STATE.style, M = mats(k), MD = mats(k + '!');
+  if (STATE.mode === 'parts') { buildParts(M, MD); return; }
+  const body = new THREE.Group(); root.add(body); body.userData.body = true;
+  for (let x = 0; x < BODY.w; x++) for (let y = 0; y < BODY.h; y++) for (let z = 0; z < BODY.l; z++) {
+    const b = build(hullBlock(), M); b.position.set(x - 2, HIP_Y + y, z - 3.5); body.add(b);
+  }
+  // orange stripe along the hull
+  const stripe = build([{ f: [0, 6, -0.3], t: [16, 9, 16.3], m: 'pipe' }], M);
+  stripe.scale.set(BODY.w, 1, BODY.l / 1); stripe.position.set(0, HIP_Y + 1, 0); body.add(stripe);
+  LEGS.forEach((L, i) => {
+    const hurt = i === 0 && STATE.dmg !== 'ok';
+    const slot = legBlocks(M, hurt ? MD : M); slot.leg = L; slot.i = i;
+    for (const kk of ['hip', 'j0', 'j1', 'j2', 'ft']) body.add(slot[kk]);
+    [...slot.s1, ...slot.s2, ...slot.s3].forEach(g => body.add(g));
+    legSlots.push(slot);
+  });
+  if (STATE.dmg !== 'ok') fx = makeFx(body);
+}
+function buildParts(M, MD) {
+  const k = STATE.style, Mx = STATE.dmg === 'ok' ? M : MD;
+  const items = [['原版方块（尺度参照）', segment(k), M], ['铰链 1x1', joint(k), Mx], ['大角度铰链', joint(k, true), Mx], ['脚掌', foot(k), Mx]];
+  items.forEach(([n, els, mm], i) => {
+    const g = new THREE.Group(); g.position.set((i - 1.5) * 2.4, 1.5, 0); root.add(g); g.userData.spin = true;
+    if (els) { const b = build(els, mm); g.add(b); }
+    else for (let j = 0; j < 3; j++) { const b = build(segment(k), mm); b.position.y = j - 1; g.add(b); }
+    g.scale.setScalar(1.6);
+  });
+  cam.position.set(0, 3.2, 7.5); ctl.target.set(0, 1.5, 0);
+}
+function makeFx(body) {
+  const sparks = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ color: 0xffb040, size: 0.12 }));
+  const N = 60, pos = new Float32Array(N * 3), vel = new Float32Array(N * 3), life = new Float32Array(N);
+  sparks.geometry.setAttribute('position', new THREE.BufferAttribute(pos, 3)); body.add(sparks);
+  const smokeTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'); const gr = g.createRadialGradient(16, 16, 2, 16, 16, 16); gr.addColorStop(0, 'rgba(70,70,72,0.85)'); gr.addColorStop(1, 'rgba(70,70,72,0)'); g.fillStyle = gr; g.fillRect(0, 0, 32, 32); return new THREE.CanvasTexture(c); })();
+  const puffs = []; for (let i = 0; i < 14; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeTex, transparent: true, depthWrite: false })); s.visible = false; scene.add(s); puffs.push({ s, t: -i * 0.25 }); }
+  return { sparks, pos, vel, life, puffs, at: new THREE.Vector3(), timer: 0 };
+}
+// ---------- animation ----------
+let t0 = performance.now(), walkPhase = 0;
+const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+function footTarget(L, i, ph) {
+  const base = new THREE.Vector3(L.s * 3, HIP_Y + 0.5, L.z);
+  const home = new THREE.Vector3(L.s * 6.2, 0.5, L.z);
+  if (STATE.mode !== 'walk' || STATE.dmg === 'broken') return { base, F: home };
+  const p = (ph + (i === 0 || i === 3 ? 0 : 0.5)) % 1, stride = 1.6;
+  let dz, lift = 0;
+  if (p < 0.5) { dz = stride * (0.5 - 2 * p); } else { const q = (p - 0.5) * 2; dz = stride * (q - 0.5); lift = Math.sin(q * Math.PI) * 0.8; }
+  return { base, F: new THREE.Vector3(home.x, home.y + lift, home.z - dz) };
+}
+function poseLeg(slot, ph) {
+  const { base, F } = footTarget(slot.leg, slot.i, ph);
+  const s = slot.leg.s, k = solveLeg(base, s, F);
+  const axis = new THREE.Vector3(-k.dir.z, 0, k.dir.x);
+  place(slot.hip, base, new THREE.Vector3(0, 1, 0), new THREE.Vector3(1, 0, 0));
+  const broken = slot.i === 0 && STATE.dmg === 'broken';
+  const link = (A, B, arr, n) => { const d = B.clone().sub(A); arr.forEach((g, j) => { place(g, A.clone().addScaledVector(d, (j + 1) / n), d, axis); g.visible = true; }); };
+  place(slot.j0, k.J0, k.J1.clone().sub(k.J0), axis);
+  link(k.J0, k.J1, slot.s1, L1);
+  place(slot.j1, k.J1, k.J2.clone().sub(k.J1), axis);
+  if (broken) {
+    for (const g of [slot.j2, slot.ft, ...slot.s2, ...slot.s3]) g.visible = false;
+    if (!debris) debris = makeDebris(slot);
+    if (fx) fx.at.copy(k.J1);
+    return;
+  }
+  place(slot.j2, k.J2, k.tip.clone().sub(k.J2), axis);
+  link(k.J1, k.J2, slot.s2, L2);
+  const d3 = k.tip.clone().sub(k.J2);
+  slot.s3.forEach((g, j) => { place(g, k.J2.clone().addScaledVector(d3, (j + 1) / L3), d3, axis); });
+  place(slot.ft, k.tip, new THREE.Vector3(0, 1, 0), new THREE.Vector3(1, 0, 0));
+  if (fx && slot.i === 0) fx.at.copy(k.J2);
+}
+function makeDebris(slot) { // the lost part lies on the ground beside the walker
+  const g = new THREE.Group(); root.add(g);
+  const k = STATE.style, MD = mats(k + '!');
+  const pieces = [build(joint(k, true), MD), build(segment(k), MD), build(segment(k), MD), build(segment(k), MD), build(segment(k), MD), build(foot(k), MD)];
+  pieces.forEach((p, j) => { p.rotation.z = Math.PI / 2; p.position.set(4.5 + j, 0.5, -6.5); g.add(p); });
+  g.rotation.y = 0.5; g.position.x = 2.5;
+  return g;
+}
+function stepFx(dt) {
+  if (!fx) return;
+  fx.timer -= dt;
+  const { pos, vel, life } = fx;
+  if (fx.timer <= 0) { fx.timer = 0.5 + Math.random() * 0.7; for (let n = 0, i = 0; i < life.length && n < 14; i++) if (life[i] <= 0) { life[i] = 0.4 + Math.random() * 0.4; pos.set([fx.at.x, fx.at.y, fx.at.z], i * 3); vel.set([(Math.random() - .5) * 4, Math.random() * 3, (Math.random() - .5) * 4], i * 3); n++; } }
+  for (let i = 0; i < life.length; i++) { if (life[i] > 0) { life[i] -= dt; vel[i * 3 + 1] -= 9 * dt; for (let a = 0; a < 3; a++) pos[i * 3 + a] += vel[i * 3 + a] * dt; } else pos.set([0, -99, 0], i * 3); }
+  fx.sparks.geometry.attributes.position.needsUpdate = true;
+  const wp = fx.at.clone(); fx.sparks.parent.localToWorld(wp);
+  for (const p of fx.puffs) { p.t += dt; if (p.t > 3.5) p.t = 0; const on = p.t > 0; p.s.visible = on; if (!on) continue; const q = p.t / 3.5; p.s.position.set(wp.x + q * 0.8, wp.y + q * 3, wp.z); p.s.scale.setScalar(0.5 + q * 2.2); p.s.material.opacity = (STATE.dmg === 'broken' ? 0.9 : 0.55) * (1 - q); }
+}
+function resize() { const w = view.clientWidth, h = view.clientHeight; renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
+window.addEventListener('resize', resize);
+function frame(now) {
+  const dt = Math.min(0.05, (now - t0) / 1000); t0 = now;
+  if (STATE.mode === 'walk' && STATE.dmg !== 'broken' && !reduce) { walkPhase = (walkPhase + dt / 1.4) % 1; groundTex.offset.y = (groundTex.offset.y - dt * 1.6 / 1.4 * 1.0 / 1) % 1; }
+  if (STATE.mode !== 'parts') {
+    legSlots.forEach(sl => poseLeg(sl, walkPhase));
+    const body = legSlots.length ? legSlots[0].hip.parent : null;
+    if (body) body.position.y = STATE.mode === 'walk' && STATE.dmg !== 'broken' ? Math.abs(Math.sin(walkPhase * Math.PI * 2)) * 0.06 : 0;
+  } else root.children.forEach(g => { if (g.userData.spin && !reduce) g.rotation.y += dt * 0.6; });
+  stepFx(dt);
+  ctl.update(); renderer.render(scene, cam);
+  hud.textContent = STY[STATE.style].tag + ' ' + STY[STATE.style].name + ' · ' + { walk: '走路', stand: '站立', parts: '部件' }[STATE.mode] + ' · ' + { ok: '完好', hurt: '受损', broken: '打坏' }[STATE.dmg];
+  requestAnimationFrame(frame);
+}
+// ---------- UI ----------
+function seg(id, opts, key) {
+  const el = document.getElementById(id);
+  opts.forEach(([v, label]) => { const b = document.createElement('button'); b.type = 'button'; b.id = id + '-' + v; b.textContent = label; b.setAttribute('aria-pressed', String(STATE[key] === v)); b.onclick = () => set(key, v); el.appendChild(b); });
+}
+function set(key, v) {
+  for (const p of scene.children.filter(c => c.isSprite)) scene.remove(p);
+  STATE[key] = v; STATE.grey = STATE.greyMode === 'grey'; swatches();
+  document.querySelectorAll('.seg button').forEach(b => { const [id, val] = [b.id.split('-')[0], b.id.split('-').slice(1).join('-')]; const k2 = { segStyle: 'style', segMode: 'mode', segDmg: 'dmg', segGrey: 'greyMode' }[id]; b.setAttribute('aria-pressed', String(STATE[k2] === val)); });
+  document.querySelectorAll('.card').forEach(c => c.setAttribute('aria-current', String(c.dataset.k === STATE.style)));
+  if (key === 'mode' && v !== 'parts') { cam.position.set(13, 9, 14); ctl.target.set(0, 3, 0); }
+  rebuild();
+}
+seg('segStyle', [['A', 'A 黑暗工业'], ['B', 'B 机械动力']], 'style');
+seg('segMode', [['walk', '走路'], ['stand', '站立'], ['parts', '部件']], 'mode');
+seg('segDmg', [['ok', '完好'], ['hurt', '受损'], ['broken', '打坏']], 'dmg');
+seg('segGrey', [['tex', '贴图'], ['grey', '灰模']], 'greyMode');
+const cards = document.getElementById('cards');
+for (const k of ['A', 'B']) {
+  const s = STY[k], c = document.createElement('div'); c.className = 'card'; c.dataset.k = k; c.tabIndex = 0; c.setAttribute('role', 'button');
+  c.innerHTML = '<h2><b>' + k + '</b>' + s.name + '</h2><ul>' + s.pts.map(p => '<li>' + p + '</li>').join('') + '</ul><div class="swatches">' + s.sw.map(h => '<i style="background:#' + h.toString(16).padStart(6, '0') + '"></i>').join('') + '</div>';
+  c.onclick = () => set('style', k); c.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); set('style', k); } };
+  c.setAttribute('aria-current', String(k === STATE.style)); cards.appendChild(c);
+}
+STATE.greyMode = 'tex'; swatches(); resize(); rebuild(); requestAnimationFrame(frame);
+})();
+</script>

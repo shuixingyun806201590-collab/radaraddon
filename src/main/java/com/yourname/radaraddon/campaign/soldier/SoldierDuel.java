@@ -27,6 +27,39 @@ public final class SoldierDuel {
     public static final double SHOULDER_OFF = 1.3, WIDE_OFF = 4.0, WIDE_FORWARD = 1.5;
     /** Last seen standing within this many blocks of where it was seen before: holding an angle. */
     public static final double STILL = 1.5;
+    /**
+     * SOLDIER-ANIM-P (riflemen): entering a peek the weapon is MOUNT ticks from the shoulder; a burst of PEEK_BURST rounds then
+     * back; seen this peek and then PEEK_LOST ticks without: back; a peek lasts at most PEEK_MAX (shoulder / wide); the wait at
+     * home WAIT_BOTH (two sides) / WAIT_ONE (one side, or after a wide swing), at most WAIT_MAX with a hit still remembered.
+     */
+    public static final int MOUNT = 5, PEEK_LOST = 4, PEEK_MAX_SHOULDER = 24, PEEK_MAX_WIDE = 48, WAIT_MAX = 60;
+    public static final int[] PEEK_BURST = {2, 3}, WAIT_BOTH = {20, 40}, WAIT_ONE = {30, 40};
+
+    /** SOLDIER-ANIM-P: the side of the next peek (+1 / -1): the other one when both are open, else the open one, 0 when none. */
+    public static int pickSide(int lastSide, boolean leftOk, boolean rightOk) {
+        if (leftOk && rightOk) return lastSide == -1 ? 1 : -1;
+        if (rightOk) return 1;
+        if (leftOk) return -1;
+        return 0;
+    }
+
+    /**
+     * SOLDIER-ANIM-P: the next peek {type, side} (type NONE: none). The type as choose(); a wide swing only to a side whose straight
+     * run is open (wideL / wideR), picked by pickSide among those - none open: a shoulder peek; a shoulder peek to a side picked
+     * among the open shoulder sides (shoulderL / shoulderR).
+     */
+    public static int[] next(boolean inCover, boolean trade, boolean holding, int lastPeek, int lastSide, boolean shoulderL, boolean shoulderR,
+                             boolean wideL, boolean wideR, double r) {
+        int type = choose(inCover, true, trade, holding, lastPeek, r);
+        if (type == WIDE) {
+            int side = pickSide(lastSide, wideL, wideR);
+            if (side != 0) return new int[]{WIDE, side};
+            type = SHOULDER;
+        }
+        if (type == NONE) return new int[]{NONE, 0};
+        int side = pickSide(lastSide, shoulderL, shoulderR);
+        return side == 0 ? new int[]{NONE, 0} : new int[]{SHOULDER, side};
+    }
 
     private SoldierDuel() {}
 

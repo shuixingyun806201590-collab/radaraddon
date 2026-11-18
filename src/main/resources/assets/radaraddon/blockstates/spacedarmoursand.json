@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "radaraddon:block/spacedarmoursand"
+    },
+    "facing=east": {
+      "model": "radaraddon:block/spacedarmoursand",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "radaraddon:block/spacedarmoursand",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "radaraddon:block/spacedarmoursand",
+      "y": 270
+    }
+  }
+}

@@ -1,0 +1,916 @@
+id	facing	state	collision	lightBlock	skylight
+ceramicarmourblack	HORIZONTAL	east	full	-	-
+ceramicarmourblack	HORIZONTAL	north	full	-	-
+ceramicarmourblack	HORIZONTAL	south	full	-	-
+ceramicarmourblack	HORIZONTAL	west	full	-	-
+ceramicarmourblue	HORIZONTAL	east	full	-	-
+ceramicarmourblue	HORIZONTAL	north	full	-	-
+ceramicarmourblue	HORIZONTAL	south	full	-	-
+ceramicarmourblue	HORIZONTAL	west	full	-	-
+ceramicarmourbrown	HORIZONTAL	east	full	-	-
+ceramicarmourbrown	HORIZONTAL	north	full	-	-
+ceramicarmourbrown	HORIZONTAL	south	full	-	-
+ceramicarmourbrown	HORIZONTAL	west	full	-	-
+ceramicarmourchartreuse	HORIZONTAL	east	full	-	-
+ceramicarmourchartreuse	HORIZONTAL	north	full	-	-
+ceramicarmourchartreuse	HORIZONTAL	south	full	-	-
+ceramicarmourchartreuse	HORIZONTAL	west	full	-	-
+ceramicarmourdarkchartreuse	HORIZONTAL	east	full	-	-
+ceramicarmourdarkchartreuse	HORIZONTAL	north	full	-	-
+ceramicarmourdarkchartreuse	HORIZONTAL	south	full	-	-
+ceramicarmourdarkchartreuse	HORIZONTAL	west	full	-	-
+ceramicarmourdarksand	HORIZONTAL	east	full	-	-
+ceramicarmourdarksand	HORIZONTAL	north	full	-	-
+ceramicarmourdarksand	HORIZONTAL	south	full	-	-
+ceramicarmourdarksand	HORIZONTAL	west	full	-	-
+ceramicarmourdirt	HORIZONTAL	east	full	-	-
+ceramicarmourdirt	HORIZONTAL	north	full	-	-
+ceramicarmourdirt	HORIZONTAL	south	full	-	-
+ceramicarmourdirt	HORIZONTAL	west	full	-	-
+ceramicarmourgray	HORIZONTAL	east	full	-	-
+ceramicarmourgray	HORIZONTAL	north	full	-	-
+ceramicarmourgray	HORIZONTAL	south	full	-	-
+ceramicarmourgray	HORIZONTAL	west	full	-	-
+ceramicarmourgraygreen	HORIZONTAL	east	full	-	-
+ceramicarmourgraygreen	HORIZONTAL	north	full	-	-
+ceramicarmourgraygreen	HORIZONTAL	south	full	-	-
+ceramicarmourgraygreen	HORIZONTAL	west	full	-	-
+ceramicarmourgreen	HORIZONTAL	east	full	-	-
+ceramicarmourgreen	HORIZONTAL	north	full	-	-
+ceramicarmourgreen	HORIZONTAL	south	full	-	-
+ceramicarmourgreen	HORIZONTAL	west	full	-	-
+ceramicarmourlightblue	HORIZONTAL	east	full	-	-
+ceramicarmourlightblue	HORIZONTAL	north	full	-	-
+ceramicarmourlightblue	HORIZONTAL	south	full	-	-
+ceramicarmourlightblue	HORIZONTAL	west	full	-	-
+ceramicarmourlightgray	HORIZONTAL	east	full	-	-
+ceramicarmourlightgray	HORIZONTAL	north	full	-	-
+ceramicarmourlightgray	HORIZONTAL	south	full	-	-
+ceramicarmourlightgray	HORIZONTAL	west	full	-	-
+ceramicarmourlightgreen	HORIZONTAL	east	full	-	-
+ceramicarmourlightgreen	HORIZONTAL	north	full	-	-
+ceramicarmourlightgreen	HORIZONTAL	south	full	-	-
+ceramicarmourlightgreen	HORIZONTAL	west	full	-	-
+ceramicarmoursand	HORIZONTAL	east	full	-	-
+ceramicarmoursand	HORIZONTAL	north	full	-	-
+ceramicarmoursand	HORIZONTAL	south	full	-	-
+ceramicarmoursand	HORIZONTAL	west	full	-	-
+ceramicarmourwhite	HORIZONTAL	east	full	-	-
+ceramicarmourwhite	HORIZONTAL	north	full	-	-
+ceramicarmourwhite	HORIZONTAL	south	full	-	-
+ceramicarmourwhite	HORIZONTAL	west	full	-	-
+commanders_scope_type_1_green	HORIZONTAL	east	2.0, 0.0, 2.0, 14.0, 12.0, 14.0	-	-
+commanders_scope_type_1_green	HORIZONTAL	north	2.0, 0.0, 2.0, 14.0, 12.0, 14.0	-	-
+commanders_scope_type_1_green	HORIZONTAL	south	2.0, 0.0, 2.0, 14.0, 12.0, 14.0	-	-
+commanders_scope_type_1_green	HORIZONTAL	west	2.0, 0.0, 2.0, 14.0, 12.0, 14.0	-	-
+commanders_scope_type_1_green_small	HORIZONTAL	east	1.0, 0.0, 1.0, 15.0, 10.0, 15.0	-	-
+commanders_scope_type_1_green_small	HORIZONTAL	north	1.0, 0.0, 1.0, 15.0, 10.0, 15.0	-	-
+commanders_scope_type_1_green_small	HORIZONTAL	south	1.0, 0.0, 1.0, 15.0, 10.0, 15.0	-	-
+commanders_scope_type_1_green_small	HORIZONTAL	west	1.0, 0.0, 1.0, 15.0, 10.0, 15.0	-	-
+commanders_scope_type_1_sand	HORIZONTAL	east	2.0, 0.0, 2.0, 14.0, 12.0, 14.0	-	-
+commanders_scope_type_1_sand	HORIZONTAL	north	2.0, 0.0, 2.0, 14.0, 12.0, 14.0	-	-
+commanders_scope_type_1_sand	HORIZONTAL	south	2.0, 0.0, 2.0, 14.0, 12.0, 14.0	-	-
+commanders_scope_type_1_sand	HORIZONTAL	west	2.0, 0.0, 2.0, 14.0, 12.0, 14.0	-	-
+commanders_scope_type_1_sand_small	HORIZONTAL	east	1.0, 0.0, 1.0, 15.0, 10.0, 15.0	-	-
+commanders_scope_type_1_sand_small	HORIZONTAL	north	1.0, 0.0, 1.0, 15.0, 10.0, 15.0	-	-
+commanders_scope_type_1_sand_small	HORIZONTAL	south	1.0, 0.0, 1.0, 15.0, 10.0, 15.0	-	-
+commanders_scope_type_1_sand_small	HORIZONTAL	west	1.0, 0.0, 1.0, 15.0, 10.0, 15.0	-	-
+commanders_scope_type_2_green	HORIZONTAL	east	2.0, 0.0, 2.0, 14.0, 11.0, 14.0	-	-
+commanders_scope_type_2_green	HORIZONTAL	north	2.0, 0.0, 2.0, 14.0, 11.0, 14.0	-	-
+commanders_scope_type_2_green	HORIZONTAL	south	2.0, 0.0, 2.0, 14.0, 11.0, 14.0	-	-
+commanders_scope_type_2_green	HORIZONTAL	west	2.0, 0.0, 2.0, 14.0, 11.0, 14.0	-	-
+commanders_scope_type_2_sand	HORIZONTAL	east	2.0, 0.0, 2.0, 14.0, 11.0, 14.0	-	-
+commanders_scope_type_2_sand	HORIZONTAL	north	2.0, 0.0, 2.0, 14.0, 11.0, 14.0	-	-
+commanders_scope_type_2_sand	HORIZONTAL	south	2.0, 0.0, 2.0, 14.0, 11.0, 14.0	-	-
+commanders_scope_type_2_sand	HORIZONTAL	west	2.0, 0.0, 2.0, 14.0, 11.0, 14.0	-	-
+compositearmourblack	HORIZONTAL	east	full	-	-
+compositearmourblack	HORIZONTAL	north	full	-	-
+compositearmourblack	HORIZONTAL	south	full	-	-
+compositearmourblack	HORIZONTAL	west	full	-	-
+compositearmourblue	HORIZONTAL	east	full	-	-
+compositearmourblue	HORIZONTAL	north	full	-	-
+compositearmourblue	HORIZONTAL	south	full	-	-
+compositearmourblue	HORIZONTAL	west	full	-	-
+compositearmourbrown	HORIZONTAL	east	full	-	-
+compositearmourbrown	HORIZONTAL	north	full	-	-
+compositearmourbrown	HORIZONTAL	south	full	-	-
+compositearmourbrown	HORIZONTAL	west	full	-	-
+compositearmourchartreuse	HORIZONTAL	east	full	-	-
+compositearmourchartreuse	HORIZONTAL	north	full	-	-
+compositearmourchartreuse	HORIZONTAL	south	full	-	-
+compositearmourchartreuse	HORIZONTAL	west	full	-	-
+compositearmourdarkchartreuse	HORIZONTAL	east	full	-	-
+compositearmourdarkchartreuse	HORIZONTAL	north	full	-	-
+compositearmourdarkchartreuse	HORIZONTAL	south	full	-	-
+compositearmourdarkchartreuse	HORIZONTAL	west	full	-	-
+compositearmourdarksand	HORIZONTAL	east	full	-	-
+compositearmourdarksand	HORIZONTAL	north	full	-	-
+compositearmourdarksand	HORIZONTAL	south	full	-	-
+compositearmourdarksand	HORIZONTAL	west	full	-	-
+compositearmourdirt	HORIZONTAL	east	full	-	-
+compositearmourdirt	HORIZONTAL	north	full	-	-
+compositearmourdirt	HORIZONTAL	south	full	-	-
+compositearmourdirt	HORIZONTAL	west	full	-	-
+compositearmourgray	HORIZONTAL	east	full	-	-
+compositearmourgray	HORIZONTAL	north	full	-	-
+compositearmourgray	HORIZONTAL	south	full	-	-
+compositearmourgray	HORIZONTAL	west	full	-	-
+compositearmourgraygreen	HORIZONTAL	east	full	-	-
+compositearmourgraygreen	HORIZONTAL	north	full	-	-
+compositearmourgraygreen	HORIZONTAL	south	full	-	-
+compositearmourgraygreen	HORIZONTAL	west	full	-	-
+compositearmourgreen	HORIZONTAL	east	full	-	-
+compositearmourgreen	HORIZONTAL	north	full	-	-
+compositearmourgreen	HORIZONTAL	south	full	-	-
+compositearmourgreen	HORIZONTAL	west	full	-	-
+compositearmourlightblue	HORIZONTAL	east	full	-	-
+compositearmourlightblue	HORIZONTAL	north	full	-	-
+compositearmourlightblue	HORIZONTAL	south	full	-	-
+compositearmourlightblue	HORIZONTAL	west	full	-	-
+compositearmourlightgray	HORIZONTAL	east	full	-	-
+compositearmourlightgray	HORIZONTAL	north	full	-	-
+compositearmourlightgray	HORIZONTAL	south	full	-	-
+compositearmourlightgray	HORIZONTAL	west	full	-	-
+compositearmourlightgreen	HORIZONTAL	east	full	-	-
+compositearmourlightgreen	HORIZONTAL	north	full	-	-
+compositearmourlightgreen	HORIZONTAL	south	full	-	-
+compositearmourlightgreen	HORIZONTAL	west	full	-	-
+compositearmoursand	HORIZONTAL	east	full	-	-
+compositearmoursand	HORIZONTAL	north	full	-	-
+compositearmoursand	HORIZONTAL	south	full	-	-
+compositearmoursand	HORIZONTAL	west	full	-	-
+compositearmourwhite	HORIZONTAL	east	full	-	-
+compositearmourwhite	HORIZONTAL	north	full	-	-
+compositearmourwhite	HORIZONTAL	south	full	-	-
+compositearmourwhite	HORIZONTAL	west	full	-	-
+electronic_jaming_pod	HORIZONTAL	east	0.0, 10.0, 6.0, 16.0, 16.0, 10.0;-16.0, 1.0, 3.0, 32.0, 10.0, 13.0	0	true
+electronic_jaming_pod	HORIZONTAL	north	6.0, 10.0, 0.0, 10.0, 16.0, 16.0;3.0, 1.0, -16.0, 13.0, 10.0, 32.0	0	true
+electronic_jaming_pod	HORIZONTAL	south	6.0, 10.0, 0.0, 10.0, 16.0, 16.0;3.0, 1.0, -16.0, 13.0, 10.0, 32.0	0	true
+electronic_jaming_pod	HORIZONTAL	west	0.0, 10.0, 6.0, 16.0, 16.0, 10.0;-16.0, 1.0, 3.0, 32.0, 10.0, 13.0	0	true
+electroopticalpod	HORIZONTAL	east	full	0	true
+electroopticalpod	HORIZONTAL	north	full	0	true
+electroopticalpod	HORIZONTAL	south	full	0	true
+electroopticalpod	HORIZONTAL	west	full	0	true
+fencearmourblack	HORIZONTAL	east	full	0	true
+fencearmourblack	HORIZONTAL	north	full	0	true
+fencearmourblack	HORIZONTAL	south	full	0	true
+fencearmourblack	HORIZONTAL	west	full	0	true
+fencearmourblue	HORIZONTAL	east	full	0	true
+fencearmourblue	HORIZONTAL	north	full	0	true
+fencearmourblue	HORIZONTAL	south	full	0	true
+fencearmourblue	HORIZONTAL	west	full	0	true
+fencearmourbrown	HORIZONTAL	east	full	0	true
+fencearmourbrown	HORIZONTAL	north	full	0	true
+fencearmourbrown	HORIZONTAL	south	full	0	true
+fencearmourbrown	HORIZONTAL	west	full	0	true
+fencearmourchartreuse	HORIZONTAL	east	full	0	true
+fencearmourchartreuse	HORIZONTAL	north	full	0	true
+fencearmourchartreuse	HORIZONTAL	south	full	0	true
+fencearmourchartreuse	HORIZONTAL	west	full	0	true
+fencearmourdarkchartreuse	HORIZONTAL	east	full	0	true
+fencearmourdarkchartreuse	HORIZONTAL	north	full	0	true
+fencearmourdarkchartreuse	HORIZONTAL	south	full	0	true
+fencearmourdarkchartreuse	HORIZONTAL	west	full	0	true
+fencearmourdarksand	HORIZONTAL	east	full	0	true
+fencearmourdarksand	HORIZONTAL	north	full	0	true
+fencearmourdarksand	HORIZONTAL	south	full	0	true
+fencearmourdarksand	HORIZONTAL	west	full	0	true
+fencearmourdirt	HORIZONTAL	east	full	0	true
+fencearmourdirt	HORIZONTAL	north	full	0	true
+fencearmourdirt	HORIZONTAL	south	full	0	true
+fencearmourdirt	HORIZONTAL	west	full	0	true
+fencearmourgray	HORIZONTAL	east	full	0	true
+fencearmourgray	HORIZONTAL	north	full	0	true
+fencearmourgray	HORIZONTAL	south	full	0	true
+fencearmourgray	HORIZONTAL	west	full	0	true
+fencearmourgraygreen	HORIZONTAL	east	full	0	true
+fencearmourgraygreen	HORIZONTAL	north	full	0	true
+fencearmourgraygreen	HORIZONTAL	south	full	0	true
+fencearmourgraygreen	HORIZONTAL	west	full	0	true
+fencearmourgreen	HORIZONTAL	east	full	0	true
+fencearmourgreen	HORIZONTAL	north	full	0	true
+fencearmourgreen	HORIZONTAL	south	full	0	true
+fencearmourgreen	HORIZONTAL	west	full	0	true
+fencearmourlightblue	HORIZONTAL	east	full	0	true
+fencearmourlightblue	HORIZONTAL	north	full	0	true
+fencearmourlightblue	HORIZONTAL	south	full	0	true
+fencearmourlightblue	HORIZONTAL	west	full	0	true
+fencearmourlightgray	HORIZONTAL	east	full	0	true
+fencearmourlightgray	HORIZONTAL	north	full	0	true
+fencearmourlightgray	HORIZONTAL	south	full	0	true
+fencearmourlightgray	HORIZONTAL	west	full	0	true
+fencearmourlightgreen	HORIZONTAL	east	full	0	true
+fencearmourlightgreen	HORIZONTAL	north	full	0	true
+fencearmourlightgreen	HORIZONTAL	south	full	0	true
+fencearmourlightgreen	HORIZONTAL	west	full	0	true
+fencearmoursand	HORIZONTAL	east	full	0	true
+fencearmoursand	HORIZONTAL	north	full	0	true
+fencearmoursand	HORIZONTAL	south	full	0	true
+fencearmoursand	HORIZONTAL	west	full	0	true
+fencearmourtopblack	HORIZONTAL	east	full	0	true
+fencearmourtopblack	HORIZONTAL	north	full	0	true
+fencearmourtopblack	HORIZONTAL	south	full	0	true
+fencearmourtopblack	HORIZONTAL	west	full	0	true
+fencearmourtopblue	HORIZONTAL	east	full	0	true
+fencearmourtopblue	HORIZONTAL	north	full	0	true
+fencearmourtopblue	HORIZONTAL	south	full	0	true
+fencearmourtopblue	HORIZONTAL	west	full	0	true
+fencearmourtopbrown	HORIZONTAL	east	full	0	true
+fencearmourtopbrown	HORIZONTAL	north	full	0	true
+fencearmourtopbrown	HORIZONTAL	south	full	0	true
+fencearmourtopbrown	HORIZONTAL	west	full	0	true
+fencearmourtopchartreuse	HORIZONTAL	east	full	0	true
+fencearmourtopchartreuse	HORIZONTAL	north	full	0	true
+fencearmourtopchartreuse	HORIZONTAL	south	full	0	true
+fencearmourtopchartreuse	HORIZONTAL	west	full	0	true
+fencearmourtopdarkchartreuse	HORIZONTAL	east	full	0	true
+fencearmourtopdarkchartreuse	HORIZONTAL	north	full	0	true
+fencearmourtopdarkchartreuse	HORIZONTAL	south	full	0	true
+fencearmourtopdarkchartreuse	HORIZONTAL	west	full	0	true
+fencearmourtopdarksand	HORIZONTAL	east	full	0	true
+fencearmourtopdarksand	HORIZONTAL	north	full	0	true
+fencearmourtopdarksand	HORIZONTAL	south	full	0	true
+fencearmourtopdarksand	HORIZONTAL	west	full	0	true
+fencearmourtopdirt	HORIZONTAL	east	full	0	true
+fencearmourtopdirt	HORIZONTAL	north	full	0	true
+fencearmourtopdirt	HORIZONTAL	south	full	0	true
+fencearmourtopdirt	HORIZONTAL	west	full	0	true
+fencearmourtopgray	HORIZONTAL	east	full	0	true
+fencearmourtopgray	HORIZONTAL	north	full	0	true
+fencearmourtopgray	HORIZONTAL	south	full	0	true
+fencearmourtopgray	HORIZONTAL	west	full	0	true
+fencearmourtopgraygreen	HORIZONTAL	east	full	0	true
+fencearmourtopgraygreen	HORIZONTAL	north	full	0	true
+fencearmourtopgraygreen	HORIZONTAL	south	full	0	true
+fencearmourtopgraygreen	HORIZONTAL	west	full	0	true
+fencearmourtopgreen	HORIZONTAL	east	full	0	true
+fencearmourtopgreen	HORIZONTAL	north	full	0	true
+fencearmourtopgreen	HORIZONTAL	south	full	0	true
+fencearmourtopgreen	HORIZONTAL	west	full	0	true
+fencearmourtoplightblue	HORIZONTAL	east	full	0	true
+fencearmourtoplightblue	HORIZONTAL	north	full	0	true
+fencearmourtoplightblue	HORIZONTAL	south	full	0	true
+fencearmourtoplightblue	HORIZONTAL	west	full	0	true
+fencearmourtoplightgray	HORIZONTAL	east	full	0	true
+fencearmourtoplightgray	HORIZONTAL	north	full	0	true
+fencearmourtoplightgray	HORIZONTAL	south	full	0	true
+fencearmourtoplightgray	HORIZONTAL	west	full	0	true
+fencearmourtoplightgreen	HORIZONTAL	east	full	0	true
+fencearmourtoplightgreen	HORIZONTAL	north	full	0	true
+fencearmourtoplightgreen	HORIZONTAL	south	full	0	true
+fencearmourtoplightgreen	HORIZONTAL	west	full	0	true
+fencearmourtopsand	HORIZONTAL	east	full	0	true
+fencearmourtopsand	HORIZONTAL	north	full	0	true
+fencearmourtopsand	HORIZONTAL	south	full	0	true
+fencearmourtopsand	HORIZONTAL	west	full	0	true
+fencearmourtopwhite	HORIZONTAL	east	full	0	true
+fencearmourtopwhite	HORIZONTAL	north	full	0	true
+fencearmourtopwhite	HORIZONTAL	south	full	0	true
+fencearmourtopwhite	HORIZONTAL	west	full	0	true
+fencearmourwhite	HORIZONTAL	east	full	0	true
+fencearmourwhite	HORIZONTAL	north	full	0	true
+fencearmourwhite	HORIZONTAL	south	full	0	true
+fencearmourwhite	HORIZONTAL	west	full	0	true
+fenceglassarmourblack	HORIZONTAL	east	full	0	true
+fenceglassarmourblack	HORIZONTAL	north	full	0	true
+fenceglassarmourblack	HORIZONTAL	south	full	0	true
+fenceglassarmourblack	HORIZONTAL	west	full	0	true
+fenceglassarmourblue	HORIZONTAL	east	full	0	true
+fenceglassarmourblue	HORIZONTAL	north	full	0	true
+fenceglassarmourblue	HORIZONTAL	south	full	0	true
+fenceglassarmourblue	HORIZONTAL	west	full	0	true
+fenceglassarmourbrown	HORIZONTAL	east	full	0	true
+fenceglassarmourbrown	HORIZONTAL	north	full	0	true
+fenceglassarmourbrown	HORIZONTAL	south	full	0	true
+fenceglassarmourbrown	HORIZONTAL	west	full	0	true
+fenceglassarmourchartreuse	HORIZONTAL	east	full	0	true
+fenceglassarmourchartreuse	HORIZONTAL	north	full	0	true
+fenceglassarmourchartreuse	HORIZONTAL	south	full	0	true
+fenceglassarmourchartreuse	HORIZONTAL	west	full	0	true
+fenceglassarmourdarkchartreuse	HORIZONTAL	east	full	0	true
+fenceglassarmourdarkchartreuse	HORIZONTAL	north	full	0	true
+fenceglassarmourdarkchartreuse	HORIZONTAL	south	full	0	true
+fenceglassarmourdarkchartreuse	HORIZONTAL	west	full	0	true
+fenceglassarmourdarksand	HORIZONTAL	east	full	0	true
+fenceglassarmourdarksand	HORIZONTAL	north	full	0	true
+fenceglassarmourdarksand	HORIZONTAL	south	full	0	true
+fenceglassarmourdarksand	HORIZONTAL	west	full	0	true
+fenceglassarmourdirt	HORIZONTAL	east	full	0	true
+fenceglassarmourdirt	HORIZONTAL	north	full	0	true
+fenceglassarmourdirt	HORIZONTAL	south	full	0	true
+fenceglassarmourdirt	HORIZONTAL	west	full	0	true
+fenceglassarmourgray	HORIZONTAL	east	full	0	true
+fenceglassarmourgray	HORIZONTAL	north	full	0	true
+fenceglassarmourgray	HORIZONTAL	south	full	0	true
+fenceglassarmourgray	HORIZONTAL	west	full	0	true
+fenceglassarmourgraygreen	HORIZONTAL	east	full	0	true
+fenceglassarmourgraygreen	HORIZONTAL	north	full	0	true
+fenceglassarmourgraygreen	HORIZONTAL	south	full	0	true
+fenceglassarmourgraygreen	HORIZONTAL	west	full	0	true
+fenceglassarmourgreen	HORIZONTAL	east	full	0	true
+fenceglassarmourgreen	HORIZONTAL	north	full	0	true
+fenceglassarmourgreen	HORIZONTAL	south	full	0	true
+fenceglassarmourgreen	HORIZONTAL	west	full	0	true
+fenceglassarmourlightblue	HORIZONTAL	east	full	0	true
+fenceglassarmourlightblue	HORIZONTAL	north	full	0	true
+fenceglassarmourlightblue	HORIZONTAL	south	full	0	true
+fenceglassarmourlightblue	HORIZONTAL	west	full	0	true
+fenceglassarmourlightgray	HORIZONTAL	east	full	0	true
+fenceglassarmourlightgray	HORIZONTAL	north	full	0	true
+fenceglassarmourlightgray	HORIZONTAL	south	full	0	true
+fenceglassarmourlightgray	HORIZONTAL	west	full	0	true
+fenceglassarmourlightgreen	HORIZONTAL	east	full	0	true
+fenceglassarmourlightgreen	HORIZONTAL	north	full	0	true
+fenceglassarmourlightgreen	HORIZONTAL	south	full	0	true
+fenceglassarmourlightgreen	HORIZONTAL	west	full	0	true
+fenceglassarmoursand	HORIZONTAL	east	full	0	true
+fenceglassarmoursand	HORIZONTAL	north	full	0	true
+fenceglassarmoursand	HORIZONTAL	south	full	0	true
+fenceglassarmoursand	HORIZONTAL	west	full	0	true
+fenceglassarmourwhite	HORIZONTAL	east	full	0	true
+fenceglassarmourwhite	HORIZONTAL	north	full	0	true
+fenceglassarmourwhite	HORIZONTAL	south	full	0	true
+fenceglassarmourwhite	HORIZONTAL	west	full	0	true
+fightercockpit_1	HORIZONTAL	east	full	15	-
+fightercockpit_1	HORIZONTAL	north	full	15	-
+fightercockpit_1	HORIZONTAL	south	full	15	-
+fightercockpit_1	HORIZONTAL	west	full	15	-
+fightercockpit_2	HORIZONTAL	east	full	15	-
+fightercockpit_2	HORIZONTAL	north	full	15	-
+fightercockpit_2	HORIZONTAL	south	full	15	-
+fightercockpit_2	HORIZONTAL	west	full	15	-
+fightercockpitsecond	HORIZONTAL	east	full	0	true
+fightercockpitsecond	HORIZONTAL	north	full	0	true
+fightercockpitsecond	HORIZONTAL	south	full	0	true
+fightercockpitsecond	HORIZONTAL	west	full	0	true
+fightercockpitsecond_2	HORIZONTAL	east	full	0	true
+fightercockpitsecond_2	HORIZONTAL	north	full	0	true
+fightercockpitsecond_2	HORIZONTAL	south	full	0	true
+fightercockpitsecond_2	HORIZONTAL	west	full	0	true
+flag_france	DIRECTIONAL	down	empty	-	-
+flag_france	DIRECTIONAL	east	empty	-	-
+flag_france	DIRECTIONAL	north	empty	-	-
+flag_france	DIRECTIONAL	south	empty	-	-
+flag_france	DIRECTIONAL	up	empty	-	-
+flag_france	DIRECTIONAL	west	empty	-	-
+flag_germany	DIRECTIONAL	down	empty	-	-
+flag_germany	DIRECTIONAL	east	empty	-	-
+flag_germany	DIRECTIONAL	north	empty	-	-
+flag_germany	DIRECTIONAL	south	empty	-	-
+flag_germany	DIRECTIONAL	up	empty	-	-
+flag_germany	DIRECTIONAL	west	empty	-	-
+flag_russia	DIRECTIONAL	down	empty	-	-
+flag_russia	DIRECTIONAL	east	empty	-	-
+flag_russia	DIRECTIONAL	north	empty	-	-
+flag_russia	DIRECTIONAL	south	empty	-	-
+flag_russia	DIRECTIONAL	up	empty	-	-
+flag_russia	DIRECTIONAL	west	empty	-	-
+flag_uk	DIRECTIONAL	down	empty	-	-
+flag_uk	DIRECTIONAL	east	empty	-	-
+flag_uk	DIRECTIONAL	north	empty	-	-
+flag_uk	DIRECTIONAL	south	empty	-	-
+flag_uk	DIRECTIONAL	up	empty	-	-
+flag_uk	DIRECTIONAL	west	empty	-	-
+flag_usa	DIRECTIONAL	down	empty	-	-
+flag_usa	DIRECTIONAL	east	empty	-	-
+flag_usa	DIRECTIONAL	north	empty	-	-
+flag_usa	DIRECTIONAL	south	empty	-	-
+flag_usa	DIRECTIONAL	up	empty	-	-
+flag_usa	DIRECTIONAL	west	empty	-	-
+forestcamoblock	HORIZONTAL	east	full	-	-
+forestcamoblock	HORIZONTAL	north	full	-	-
+forestcamoblock	HORIZONTAL	south	full	-	-
+forestcamoblock	HORIZONTAL	west	full	-	-
+glassarmourblack	HORIZONTAL	east	full	0	true
+glassarmourblack	HORIZONTAL	north	full	0	true
+glassarmourblack	HORIZONTAL	south	full	0	true
+glassarmourblack	HORIZONTAL	west	full	0	true
+glassarmourblue	HORIZONTAL	east	full	0	true
+glassarmourblue	HORIZONTAL	north	full	0	true
+glassarmourblue	HORIZONTAL	south	full	0	true
+glassarmourblue	HORIZONTAL	west	full	0	true
+glassarmourbrown	HORIZONTAL	east	full	0	true
+glassarmourbrown	HORIZONTAL	north	full	0	true
+glassarmourbrown	HORIZONTAL	south	full	0	true
+glassarmourbrown	HORIZONTAL	west	full	0	true
+glassarmourchartreuse	HORIZONTAL	east	full	0	true
+glassarmourchartreuse	HORIZONTAL	north	full	0	true
+glassarmourchartreuse	HORIZONTAL	south	full	0	true
+glassarmourchartreuse	HORIZONTAL	west	full	0	true
+glassarmourdarkchartreuse	HORIZONTAL	east	full	0	true
+glassarmourdarkchartreuse	HORIZONTAL	north	full	0	true
+glassarmourdarkchartreuse	HORIZONTAL	south	full	0	true
+glassarmourdarkchartreuse	HORIZONTAL	west	full	0	true
+glassarmourdarksand	HORIZONTAL	east	full	0	true
+glassarmourdarksand	HORIZONTAL	north	full	0	true
+glassarmourdarksand	HORIZONTAL	south	full	0	true
+glassarmourdarksand	HORIZONTAL	west	full	0	true
+glassarmourdirt	HORIZONTAL	east	full	0	true
+glassarmourdirt	HORIZONTAL	north	full	0	true
+glassarmourdirt	HORIZONTAL	south	full	0	true
+glassarmourdirt	HORIZONTAL	west	full	0	true
+glassarmourgray	HORIZONTAL	east	full	0	true
+glassarmourgray	HORIZONTAL	north	full	0	true
+glassarmourgray	HORIZONTAL	south	full	0	true
+glassarmourgray	HORIZONTAL	west	full	0	true
+glassarmourgraygreen	HORIZONTAL	east	full	0	true
+glassarmourgraygreen	HORIZONTAL	north	full	0	true
+glassarmourgraygreen	HORIZONTAL	south	full	0	true
+glassarmourgraygreen	HORIZONTAL	west	full	0	true
+glassarmourgreen	HORIZONTAL	east	full	0	true
+glassarmourgreen	HORIZONTAL	north	full	0	true
+glassarmourgreen	HORIZONTAL	south	full	0	true
+glassarmourgreen	HORIZONTAL	west	full	0	true
+glassarmourlightblue	HORIZONTAL	east	full	0	true
+glassarmourlightblue	HORIZONTAL	north	full	0	true
+glassarmourlightblue	HORIZONTAL	south	full	0	true
+glassarmourlightblue	HORIZONTAL	west	full	0	true
+glassarmourlightgray	HORIZONTAL	east	full	0	true
+glassarmourlightgray	HORIZONTAL	north	full	0	true
+glassarmourlightgray	HORIZONTAL	south	full	0	true
+glassarmourlightgray	HORIZONTAL	west	full	0	true
+glassarmourlightgreen	HORIZONTAL	east	full	0	true
+glassarmourlightgreen	HORIZONTAL	north	full	0	true
+glassarmourlightgreen	HORIZONTAL	south	full	0	true
+glassarmourlightgreen	HORIZONTAL	west	full	0	true
+glassarmoursand	HORIZONTAL	east	full	0	true
+glassarmoursand	HORIZONTAL	north	full	0	true
+glassarmoursand	HORIZONTAL	south	full	0	true
+glassarmoursand	HORIZONTAL	west	full	0	true
+glassarmourwhite	HORIZONTAL	east	full	0	true
+glassarmourwhite	HORIZONTAL	north	full	0	true
+glassarmourwhite	HORIZONTAL	south	full	0	true
+glassarmourwhite	HORIZONTAL	west	full	0	true
+gunners_scope_type_1_green	HORIZONTAL	east	0.0, 0.0, 0.0, 12.5, 8.0, 16.0	-	-
+gunners_scope_type_1_green	HORIZONTAL	north	0.0, 0.0, 3.5, 16.0, 8.0, 16.0	-	-
+gunners_scope_type_1_green	HORIZONTAL	south	0.0, 0.0, 0.0, 16.0, 8.0, 12.5	-	-
+gunners_scope_type_1_green	HORIZONTAL	west	3.5, 0.0, 0.0, 16.0, 8.0, 16.0	-	-
+gunners_scope_type_1_green_small	HORIZONTAL	east	4.0, 0.0, 4.0, 12.0, 10.0, 12.0	-	-
+gunners_scope_type_1_green_small	HORIZONTAL	north	4.0, 0.0, 4.0, 12.0, 10.0, 12.0	-	-
+gunners_scope_type_1_green_small	HORIZONTAL	south	4.0, 0.0, 4.0, 12.0, 10.0, 12.0	-	-
+gunners_scope_type_1_green_small	HORIZONTAL	west	4.0, 0.0, 4.0, 12.0, 10.0, 12.0	-	-
+gunners_scope_type_1_sand	HORIZONTAL	east	0.0, 0.0, 0.0, 12.5, 8.0, 16.0	-	-
+gunners_scope_type_1_sand	HORIZONTAL	north	0.0, 0.0, 3.5, 16.0, 8.0, 16.0	-	-
+gunners_scope_type_1_sand	HORIZONTAL	south	0.0, 0.0, 0.0, 16.0, 8.0, 12.5	-	-
+gunners_scope_type_1_sand	HORIZONTAL	west	3.5, 0.0, 0.0, 16.0, 8.0, 16.0	-	-
+gunners_scope_type_1_sand_small	HORIZONTAL	east	4.0, 0.0, 4.0, 12.0, 10.0, 12.0	-	-
+gunners_scope_type_1_sand_small	HORIZONTAL	north	4.0, 0.0, 4.0, 12.0, 10.0, 12.0	-	-
+gunners_scope_type_1_sand_small	HORIZONTAL	south	4.0, 0.0, 4.0, 12.0, 10.0, 12.0	-	-
+gunners_scope_type_1_sand_small	HORIZONTAL	west	4.0, 0.0, 4.0, 12.0, 10.0, 12.0	-	-
+gunners_scope_type_2_green	HORIZONTAL	east	0.0, 0.0, 1.0, 11.0, 8.0, 15.0	-	-
+gunners_scope_type_2_green	HORIZONTAL	north	1.0, 0.0, 5.0, 15.0, 8.0, 16.0	-	-
+gunners_scope_type_2_green	HORIZONTAL	south	1.0, 0.0, 0.0, 15.0, 8.0, 11.0	-	-
+gunners_scope_type_2_green	HORIZONTAL	west	5.0, 0.0, 1.0, 16.0, 8.0, 15.0	-	-
+gunners_scope_type_2_sand	HORIZONTAL	east	0.0, 0.0, 1.0, 11.0, 8.0, 15.0	-	-
+gunners_scope_type_2_sand	HORIZONTAL	north	1.0, 0.0, 5.0, 15.0, 8.0, 16.0	-	-
+gunners_scope_type_2_sand	HORIZONTAL	south	1.0, 0.0, 0.0, 15.0, 8.0, 11.0	-	-
+gunners_scope_type_2_sand	HORIZONTAL	west	5.0, 0.0, 1.0, 16.0, 8.0, 15.0	-	-
+heavymachinegun_2standhigh	HORIZONTAL	east	-16.0, 14.0, 4.0, 32.0, 23.0, 12.0;3.0, 0.0, 6.0, 7.0, 14.0, 10.0	-	-
+heavymachinegun_2standhigh	HORIZONTAL	north	4.0, 14.0, -16.0, 12.0, 23.0, 32.0;6.0, 0.0, 9.0, 10.0, 14.0, 13.0	-	-
+heavymachinegun_2standhigh	HORIZONTAL	south	4.0, 14.0, -16.0, 12.0, 23.0, 32.0;6.0, 0.0, 3.0, 10.0, 14.0, 7.0	-	-
+heavymachinegun_2standhigh	HORIZONTAL	west	-16.0, 14.0, 4.0, 32.0, 23.0, 12.0;9.0, 0.0, 6.0, 13.0, 14.0, 10.0	-	-
+heavymachinegun_2standlow	HORIZONTAL	east	-16.0, 2.0, 4.0, 32.0, 11.0, 12.0;3.0, 0.0, 6.0, 7.0, 2.0, 10.0	-	-
+heavymachinegun_2standlow	HORIZONTAL	north	4.0, 2.0, -16.0, 12.0, 11.0, 32.0;6.0, 0.0, 9.0, 10.0, 2.0, 13.0	-	-
+heavymachinegun_2standlow	HORIZONTAL	south	4.0, 2.0, -16.0, 12.0, 11.0, 32.0;6.0, 0.0, 3.0, 10.0, 2.0, 7.0	-	-
+heavymachinegun_2standlow	HORIZONTAL	west	-16.0, 2.0, 4.0, 32.0, 11.0, 12.0;9.0, 0.0, 6.0, 13.0, 2.0, 10.0	-	-
+heavymachinegun_3standhigh	HORIZONTAL	east	-13.0, 14.0, 4.0, 32.0, 23.0, 12.0;1.0, 0.0, 6.0, 5.0, 14.0, 10.0	-	-
+heavymachinegun_3standhigh	HORIZONTAL	north	4.0, 14.0, -16.0, 12.0, 23.0, 29.0;6.0, 0.0, 11.0, 10.0, 14.0, 15.0	-	-
+heavymachinegun_3standhigh	HORIZONTAL	south	4.0, 14.0, -13.0, 12.0, 23.0, 32.0;6.0, 0.0, 1.0, 10.0, 14.0, 5.0	-	-
+heavymachinegun_3standhigh	HORIZONTAL	west	-16.0, 14.0, 4.0, 29.0, 23.0, 12.0;11.0, 0.0, 6.0, 15.0, 14.0, 10.0	-	-
+heavymachinegun_3standlow	HORIZONTAL	east	-16.0, 2.0, 4.0, 32.0, 11.0, 12.0;1.0, 0.0, 6.0, 5.0, 2.0, 10.0	-	-
+heavymachinegun_3standlow	HORIZONTAL	north	4.0, 2.0, -16.0, 12.0, 11.0, 32.0;6.0, 0.0, 11.0, 10.0, 2.0, 15.0	-	-
+heavymachinegun_3standlow	HORIZONTAL	south	4.0, 2.0, -16.0, 12.0, 11.0, 32.0;6.0, 0.0, 1.0, 10.0, 2.0, 5.0	-	-
+heavymachinegun_3standlow	HORIZONTAL	west	-16.0, 2.0, 4.0, 32.0, 11.0, 12.0;11.0, 0.0, 6.0, 15.0, 2.0, 10.0	-	-
+heavymachinegunstandhigh	HORIZONTAL	east	-12.0, 14.0, 4.0, 32.0, 23.0, 12.0;1.0, 0.0, 6.0, 5.0, 14.0, 10.0	-	-
+heavymachinegunstandhigh	HORIZONTAL	north	4.0, 14.0, -16.0, 12.0, 23.0, 28.0;6.0, 0.0, 11.0, 10.0, 14.0, 15.0	-	-
+heavymachinegunstandhigh	HORIZONTAL	south	4.0, 14.0, -12.0, 12.0, 23.0, 32.0;6.0, 0.0, 1.0, 10.0, 14.0, 5.0	-	-
+heavymachinegunstandhigh	HORIZONTAL	west	-16.0, 14.0, 4.0, 28.0, 23.0, 12.0;11.0, 0.0, 6.0, 15.0, 14.0, 10.0	-	-
+heavymachinegunstandlow	HORIZONTAL	east	-12.0, 2.0, 4.0, 32.0, 11.0, 12.0;1.0, 0.0, 6.0, 5.0, 2.0, 10.0	-	-
+heavymachinegunstandlow	HORIZONTAL	north	4.0, 2.0, -16.0, 12.0, 11.0, 28.0;6.0, 0.0, 11.0, 10.0, 2.0, 15.0	-	-
+heavymachinegunstandlow	HORIZONTAL	south	4.0, 2.0, -12.0, 12.0, 11.0, 32.0;6.0, 0.0, 1.0, 10.0, 2.0, 5.0	-	-
+heavymachinegunstandlow	HORIZONTAL	west	-16.0, 2.0, 4.0, 28.0, 11.0, 12.0;11.0, 0.0, 6.0, 15.0, 2.0, 10.0	-	-
+highhardnessarmourblack	HORIZONTAL	east	full	-	-
+highhardnessarmourblack	HORIZONTAL	north	full	-	-
+highhardnessarmourblack	HORIZONTAL	south	full	-	-
+highhardnessarmourblack	HORIZONTAL	west	full	-	-
+highhardnessarmourblue	HORIZONTAL	east	full	-	-
+highhardnessarmourblue	HORIZONTAL	north	full	-	-
+highhardnessarmourblue	HORIZONTAL	south	full	-	-
+highhardnessarmourblue	HORIZONTAL	west	full	-	-
+highhardnessarmourbrown	HORIZONTAL	east	full	-	-
+highhardnessarmourbrown	HORIZONTAL	north	full	-	-
+highhardnessarmourbrown	HORIZONTAL	south	full	-	-
+highhardnessarmourbrown	HORIZONTAL	west	full	-	-
+highhardnessarmourchartreuse	HORIZONTAL	east	full	-	-
+highhardnessarmourchartreuse	HORIZONTAL	north	full	-	-
+highhardnessarmourchartreuse	HORIZONTAL	south	full	-	-
+highhardnessarmourchartreuse	HORIZONTAL	west	full	-	-
+highhardnessarmourdarkchartreuse	HORIZONTAL	east	full	-	-
+highhardnessarmourdarkchartreuse	HORIZONTAL	north	full	-	-
+highhardnessarmourdarkchartreuse	HORIZONTAL	south	full	-	-
+highhardnessarmourdarkchartreuse	HORIZONTAL	west	full	-	-
+highhardnessarmourdarksand	HORIZONTAL	east	full	-	-
+highhardnessarmourdarksand	HORIZONTAL	north	full	-	-
+highhardnessarmourdarksand	HORIZONTAL	south	full	-	-
+highhardnessarmourdarksand	HORIZONTAL	west	full	-	-
+highhardnessarmourdirt	HORIZONTAL	east	full	-	-
+highhardnessarmourdirt	HORIZONTAL	north	full	-	-
+highhardnessarmourdirt	HORIZONTAL	south	full	-	-
+highhardnessarmourdirt	HORIZONTAL	west	full	-	-
+highhardnessarmourgray	HORIZONTAL	east	full	-	-
+highhardnessarmourgray	HORIZONTAL	north	full	-	-
+highhardnessarmourgray	HORIZONTAL	south	full	-	-
+highhardnessarmourgray	HORIZONTAL	west	full	-	-
+highhardnessarmourgraygreen	HORIZONTAL	east	full	-	-
+highhardnessarmourgraygreen	HORIZONTAL	north	full	-	-
+highhardnessarmourgraygreen	HORIZONTAL	south	full	-	-
+highhardnessarmourgraygreen	HORIZONTAL	west	full	-	-
+highhardnessarmourgreen	HORIZONTAL	east	full	-	-
+highhardnessarmourgreen	HORIZONTAL	north	full	-	-
+highhardnessarmourgreen	HORIZONTAL	south	full	-	-
+highhardnessarmourgreen	HORIZONTAL	west	full	-	-
+highhardnessarmourlightblue	HORIZONTAL	east	full	-	-
+highhardnessarmourlightblue	HORIZONTAL	north	full	-	-
+highhardnessarmourlightblue	HORIZONTAL	south	full	-	-
+highhardnessarmourlightblue	HORIZONTAL	west	full	-	-
+highhardnessarmourlightgray	HORIZONTAL	east	full	-	-
+highhardnessarmourlightgray	HORIZONTAL	north	full	-	-
+highhardnessarmourlightgray	HORIZONTAL	south	full	-	-
+highhardnessarmourlightgray	HORIZONTAL	west	full	-	-
+highhardnessarmourlightgreen	HORIZONTAL	east	full	-	-
+highhardnessarmourlightgreen	HORIZONTAL	north	full	-	-
+highhardnessarmourlightgreen	HORIZONTAL	south	full	-	-
+highhardnessarmourlightgreen	HORIZONTAL	west	full	-	-
+highhardnessarmoursand	HORIZONTAL	east	full	-	-
+highhardnessarmoursand	HORIZONTAL	north	full	-	-
+highhardnessarmoursand	HORIZONTAL	south	full	-	-
+highhardnessarmoursand	HORIZONTAL	west	full	-	-
+highhardnessarmourwhite	HORIZONTAL	east	full	-	-
+highhardnessarmourwhite	HORIZONTAL	north	full	-	-
+highhardnessarmourwhite	HORIZONTAL	south	full	-	-
+highhardnessarmourwhite	HORIZONTAL	west	full	-	-
+junglecamo	FACE_ATTACHED	east/ceiling	empty	-	-
+junglecamo	FACE_ATTACHED	north/ceiling	empty	-	-
+junglecamo	FACE_ATTACHED	south/ceiling	empty	-	-
+junglecamo	FACE_ATTACHED	west/ceiling	empty	-	-
+junglecamo	FACE_ATTACHED	east/floor	empty	-	-
+junglecamo	FACE_ATTACHED	north/floor	empty	-	-
+junglecamo	FACE_ATTACHED	south/floor	empty	-	-
+junglecamo	FACE_ATTACHED	west/floor	empty	-	-
+junglecamo	FACE_ATTACHED	east/wall	empty	-	-
+junglecamo	FACE_ATTACHED	north/wall	empty	-	-
+junglecamo	FACE_ATTACHED	south/wall	empty	-	-
+junglecamo	FACE_ATTACHED	west/wall	empty	-	-
+junglecamoblock	NONE	none	full	-	-
+nerablack	HORIZONTAL	east	full	-	-
+nerablack	HORIZONTAL	north	full	-	-
+nerablack	HORIZONTAL	south	full	-	-
+nerablack	HORIZONTAL	west	full	-	-
+nerablue	HORIZONTAL	east	full	-	-
+nerablue	HORIZONTAL	north	full	-	-
+nerablue	HORIZONTAL	south	full	-	-
+nerablue	HORIZONTAL	west	full	-	-
+nerabrown	HORIZONTAL	east	full	-	-
+nerabrown	HORIZONTAL	north	full	-	-
+nerabrown	HORIZONTAL	south	full	-	-
+nerabrown	HORIZONTAL	west	full	-	-
+nerachartreuse	HORIZONTAL	east	full	-	-
+nerachartreuse	HORIZONTAL	north	full	-	-
+nerachartreuse	HORIZONTAL	south	full	-	-
+nerachartreuse	HORIZONTAL	west	full	-	-
+neradirt	HORIZONTAL	east	full	-	-
+neradirt	HORIZONTAL	north	full	-	-
+neradirt	HORIZONTAL	south	full	-	-
+neradirt	HORIZONTAL	west	full	-	-
+neragray	HORIZONTAL	east	full	-	-
+neragray	HORIZONTAL	north	full	-	-
+neragray	HORIZONTAL	south	full	-	-
+neragray	HORIZONTAL	west	full	-	-
+neragraygreen	HORIZONTAL	east	full	-	-
+neragraygreen	HORIZONTAL	north	full	-	-
+neragraygreen	HORIZONTAL	south	full	-	-
+neragraygreen	HORIZONTAL	west	full	-	-
+neragreen	HORIZONTAL	east	full	-	-
+neragreen	HORIZONTAL	north	full	-	-
+neragreen	HORIZONTAL	south	full	-	-
+neragreen	HORIZONTAL	west	full	-	-
+neralightblue	HORIZONTAL	east	full	-	-
+neralightblue	HORIZONTAL	north	full	-	-
+neralightblue	HORIZONTAL	south	full	-	-
+neralightblue	HORIZONTAL	west	full	-	-
+neralightgray	HORIZONTAL	east	full	-	-
+neralightgray	HORIZONTAL	north	full	-	-
+neralightgray	HORIZONTAL	south	full	-	-
+neralightgray	HORIZONTAL	west	full	-	-
+neralightgreen	HORIZONTAL	east	full	-	-
+neralightgreen	HORIZONTAL	north	full	-	-
+neralightgreen	HORIZONTAL	south	full	-	-
+neralightgreen	HORIZONTAL	west	full	-	-
+nerasand	HORIZONTAL	east	full	-	-
+nerasand	HORIZONTAL	north	full	-	-
+nerasand	HORIZONTAL	south	full	-	-
+nerasand	HORIZONTAL	west	full	-	-
+nerawhite	HORIZONTAL	east	full	-	-
+nerawhite	HORIZONTAL	north	full	-	-
+nerawhite	HORIZONTAL	south	full	-	-
+nerawhite	HORIZONTAL	west	full	-	-
+nonhomogeneousarmourblack	HORIZONTAL	east	full	-	-
+nonhomogeneousarmourblack	HORIZONTAL	north	full	-	-
+nonhomogeneousarmourblack	HORIZONTAL	south	full	-	-
+nonhomogeneousarmourblack	HORIZONTAL	west	full	-	-
+nonhomogeneousarmourblue	HORIZONTAL	east	full	-	-
+nonhomogeneousarmourblue	HORIZONTAL	north	full	-	-
+nonhomogeneousarmourblue	HORIZONTAL	south	full	-	-
+nonhomogeneousarmourblue	HORIZONTAL	west	full	-	-
+nonhomogeneousarmourbrown	HORIZONTAL	east	full	-	-
+nonhomogeneousarmourbrown	HORIZONTAL	north	full	-	-
+nonhomogeneousarmourbrown	HORIZONTAL	south	full	-	-
+nonhomogeneousarmourbrown	HORIZONTAL	west	full	-	-
+nonhomogeneousarmourchartreuse	HORIZONTAL	east	full	-	-
+nonhomogeneousarmourchartreuse	HORIZONTAL	north	full	-	-
+nonhomogeneousarmourchartreuse	HORIZONTAL	south	full	-	-
+nonhomogeneousarmourchartreuse	HORIZONTAL	west	full	-	-
+nonhomogeneousarmourdarkchartreuse	HORIZONTAL	east	full	-	-
+nonhomogeneousarmourdarkchartreuse	HORIZONTAL	north	full	-	-
+nonhomogeneousarmourdarkchartreuse	HORIZONTAL	south	full	-	-
+nonhomogeneousarmourdarkchartreuse	HORIZONTAL	west	full	-	-
+nonhomogeneousarmourdarksand	HORIZONTAL	east	full	-	-
+nonhomogeneousarmourdarksand	HORIZONTAL	north	full	-	-
+nonhomogeneousarmourdarksand	HORIZONTAL	south	full	-	-
+nonhomogeneousarmourdarksand	HORIZONTAL	west	full	-	-
+nonhomogeneousarmourdirt	HORIZONTAL	east	full	-	-
+nonhomogeneousarmourdirt	HORIZONTAL	north	full	-	-
+nonhomogeneousarmourdirt	HORIZONTAL	south	full	-	-
+nonhomogeneousarmourdirt	HORIZONTAL	west	full	-	-
+nonhomogeneousarmourgray	HORIZONTAL	east	full	-	-
+nonhomogeneousarmourgray	HORIZONTAL	north	full	-	-
+nonhomogeneousarmourgray	HORIZONTAL	south	full	-	-
+nonhomogeneousarmourgray	HORIZONTAL	west	full	-	-
+nonhomogeneousarmourgraygreen	HORIZONTAL	east	full	-	-
+nonhomogeneousarmourgraygreen	HORIZONTAL	north	full	-	-
+nonhomogeneousarmourgraygreen	HORIZONTAL	south	full	-	-
+nonhomogeneousarmourgraygreen	HORIZONTAL	west	full	-	-
+nonhomogeneousarmourgreen	HORIZONTAL	east	full	-	-
+nonhomogeneousarmourgreen	HORIZONTAL	north	full	-	-
+nonhomogeneousarmourgreen	HORIZONTAL	south	full	-	-
+nonhomogeneousarmourgreen	HORIZONTAL	west	full	-	-
+nonhomogeneousarmourlightblue	HORIZONTAL	east	full	-	-
+nonhomogeneousarmourlightblue	HORIZONTAL	north	full	-	-
+nonhomogeneousarmourlightblue	HORIZONTAL	south	full	-	-
+nonhomogeneousarmourlightblue	HORIZONTAL	west	full	-	-
+nonhomogeneousarmourlightgray	HORIZONTAL	east	full	-	-
+nonhomogeneousarmourlightgray	HORIZONTAL	north	full	-	-
+nonhomogeneousarmourlightgray	HORIZONTAL	south	full	-	-
+nonhomogeneousarmourlightgray	HORIZONTAL	west	full	-	-
+nonhomogeneousarmourlightgreen	HORIZONTAL	east	full	-	-
+nonhomogeneousarmourlightgreen	HORIZONTAL	north	full	-	-
+nonhomogeneousarmourlightgreen	HORIZONTAL	south	full	-	-
+nonhomogeneousarmourlightgreen	HORIZONTAL	west	full	-	-
+nonhomogeneousarmoursand	HORIZONTAL	east	full	-	-
+nonhomogeneousarmoursand	HORIZONTAL	north	full	-	-
+nonhomogeneousarmoursand	HORIZONTAL	south	full	-	-
+nonhomogeneousarmoursand	HORIZONTAL	west	full	-	-
+nonhomogeneousarmourwhite	HORIZONTAL	east	full	-	-
+nonhomogeneousarmourwhite	HORIZONTAL	north	full	-	-
+nonhomogeneousarmourwhite	HORIZONTAL	south	full	-	-
+nonhomogeneousarmourwhite	HORIZONTAL	west	full	-	-
+rivetedrolledhomogeneousarmourblack	HORIZONTAL	east	full	-	-
+rivetedrolledhomogeneousarmourblack	HORIZONTAL	north	full	-	-
+rivetedrolledhomogeneousarmourblack	HORIZONTAL	south	full	-	-
+rivetedrolledhomogeneousarmourblack	HORIZONTAL	west	full	-	-
+rivetedrolledhomogeneousarmourblue	HORIZONTAL	east	full	-	-
+rivetedrolledhomogeneousarmourblue	HORIZONTAL	north	full	-	-
+rivetedrolledhomogeneousarmourblue	HORIZONTAL	south	full	-	-
+rivetedrolledhomogeneousarmourblue	HORIZONTAL	west	full	-	-
+rivetedrolledhomogeneousarmourbrown	HORIZONTAL	east	full	-	-
+rivetedrolledhomogeneousarmourbrown	HORIZONTAL	north	full	-	-
+rivetedrolledhomogeneousarmourbrown	HORIZONTAL	south	full	-	-
+rivetedrolledhomogeneousarmourbrown	HORIZONTAL	west	full	-	-
+rivetedrolledhomogeneousarmourchartreuse	HORIZONTAL	east	full	-	-
+rivetedrolledhomogeneousarmourchartreuse	HORIZONTAL	north	full	-	-
+rivetedrolledhomogeneousarmourchartreuse	HORIZONTAL	south	full	-	-
+rivetedrolledhomogeneousarmourchartreuse	HORIZONTAL	west	full	-	-
+rivetedrolledhomogeneousarmourdarkchartreuse	HORIZONTAL	east	full	-	-
+rivetedrolledhomogeneousarmourdarkchartreuse	HORIZONTAL	north	full	-	-
+rivetedrolledhomogeneousarmourdarkchartreuse	HORIZONTAL	south	full	-	-
+rivetedrolledhomogeneousarmourdarkchartreuse	HORIZONTAL	west	full	-	-
+rivetedrolledhomogeneousarmourdarksand	HORIZONTAL	east	full	-	-
+rivetedrolledhomogeneousarmourdarksand	HORIZONTAL	north	full	-	-
+rivetedrolledhomogeneousarmourdarksand	HORIZONTAL	south	full	-	-
+rivetedrolledhomogeneousarmourdarksand	HORIZONTAL	west	full	-	-
+rivetedrolledhomogeneousarmourdirt	HORIZONTAL	east	full	-	-
+rivetedrolledhomogeneousarmourdirt	HORIZONTAL	north	full	-	-
+rivetedrolledhomogeneousarmourdirt	HORIZONTAL	south	full	-	-
+rivetedrolledhomogeneousarmourdirt	HORIZONTAL	west	full	-	-
+rivetedrolledhomogeneousarmourgray	HORIZONTAL	east	full	-	-
+rivetedrolledhomogeneousarmourgray	HORIZONTAL	north	full	-	-
+rivetedrolledhomogeneousarmourgray	HORIZONTAL	south	full	-	-
+rivetedrolledhomogeneousarmourgray	HORIZONTAL	west	full	-	-
+rivetedrolledhomogeneousarmourgraygreen	HORIZONTAL	east	full	-	-
+rivetedrolledhomogeneousarmourgraygreen	HORIZONTAL	north	full	-	-
+rivetedrolledhomogeneousarmourgraygreen	HORIZONTAL	south	full	-	-
+rivetedrolledhomogeneousarmourgraygreen	HORIZONTAL	west	full	-	-
+rivetedrolledhomogeneousarmourgreen	HORIZONTAL	east	full	-	-
+rivetedrolledhomogeneousarmourgreen	HORIZONTAL	north	full	-	-
+rivetedrolledhomogeneousarmourgreen	HORIZONTAL	south	full	-	-
+rivetedrolledhomogeneousarmourgreen	HORIZONTAL	west	full	-	-
+rivetedrolledhomogeneousarmourlightblue	HORIZONTAL	east	full	-	-
+rivetedrolledhomogeneousarmourlightblue	HORIZONTAL	north	full	-	-
+rivetedrolledhomogeneousarmourlightblue	HORIZONTAL	south	full	-	-
+rivetedrolledhomogeneousarmourlightblue	HORIZONTAL	west	full	-	-
+rivetedrolledhomogeneousarmourlightgray	HORIZONTAL	east	full	-	-
+rivetedrolledhomogeneousarmourlightgray	HORIZONTAL	north	full	-	-
+rivetedrolledhomogeneousarmourlightgray	HORIZONTAL	south	full	-	-
+rivetedrolledhomogeneousarmourlightgray	HORIZONTAL	west	full	-	-
+rivetedrolledhomogeneousarmourlightgreen	HORIZONTAL	east	full	-	-
+rivetedrolledhomogeneousarmourlightgreen	HORIZONTAL	north	full	-	-
+rivetedrolledhomogeneousarmourlightgreen	HORIZONTAL	south	full	-	-
+rivetedrolledhomogeneousarmourlightgreen	HORIZONTAL	west	full	-	-
+rivetedrolledhomogeneousarmoursand	HORIZONTAL	east	full	-	-
+rivetedrolledhomogeneousarmoursand	HORIZONTAL	north	full	-	-
+rivetedrolledhomogeneousarmoursand	HORIZONTAL	south	full	-	-
+rivetedrolledhomogeneousarmoursand	HORIZONTAL	west	full	-	-
+rivetedrolledhomogeneousarmourwhite	HORIZONTAL	east	full	-	-
+rivetedrolledhomogeneousarmourwhite	HORIZONTAL	north	full	-	-
+rivetedrolledhomogeneousarmourwhite	HORIZONTAL	south	full	-	-
+rivetedrolledhomogeneousarmourwhite	HORIZONTAL	west	full	-	-
+rolledhomogeneousarmourblack	HORIZONTAL	east	full	-	-
+rolledhomogeneousarmourblack	HORIZONTAL	north	full	-	-
+rolledhomogeneousarmourblack	HORIZONTAL	south	full	-	-
+rolledhomogeneousarmourblack	HORIZONTAL	west	full	-	-
+rolledhomogeneousarmourblue	HORIZONTAL	east	full	-	-
+rolledhomogeneousarmourblue	HORIZONTAL	north	full	-	-
+rolledhomogeneousarmourblue	HORIZONTAL	south	full	-	-
+rolledhomogeneousarmourblue	HORIZONTAL	west	full	-	-
+rolledhomogeneousarmourbrown	HORIZONTAL	east	full	-	-
+rolledhomogeneousarmourbrown	HORIZONTAL	north	full	-	-
+rolledhomogeneousarmourbrown	HORIZONTAL	south	full	-	-
+rolledhomogeneousarmourbrown	HORIZONTAL	west	full	-	-
+rolledhomogeneousarmourchartreuse	HORIZONTAL	east	full	-	-
+rolledhomogeneousarmourchartreuse	HORIZONTAL	north	full	-	-
+rolledhomogeneousarmourchartreuse	HORIZONTAL	south	full	-	-
+rolledhomogeneousarmourchartreuse	HORIZONTAL	west	full	-	-
+rolledhomogeneousarmourdarkchartreuse	HORIZONTAL	east	full	-	-
+rolledhomogeneousarmourdarkchartreuse	HORIZONTAL	north	full	-	-
+rolledhomogeneousarmourdarkchartreuse	HORIZONTAL	south	full	-	-
+rolledhomogeneousarmourdarkchartreuse	HORIZONTAL	west	full	-	-
+rolledhomogeneousarmourdarksand	HORIZONTAL	east	full	-	-
+rolledhomogeneousarmourdarksand	HORIZONTAL	north	full	-	-
+rolledhomogeneousarmourdarksand	HORIZONTAL	south	full	-	-
+rolledhomogeneousarmourdarksand	HORIZONTAL	west	full	-	-
+rolledhomogeneousarmourdirt	HORIZONTAL	east	full	-	-
+rolledhomogeneousarmourdirt	HORIZONTAL	north	full	-	-
+rolledhomogeneousarmourdirt	HORIZONTAL	south	full	-	-
+rolledhomogeneousarmourdirt	HORIZONTAL	west	full	-	-
+rolledhomogeneousarmourgray	HORIZONTAL	east	full	-	-
+rolledhomogeneousarmourgray	HORIZONTAL	north	full	-	-
+rolledhomogeneousarmourgray	HORIZONTAL	south	full	-	-
+rolledhomogeneousarmourgray	HORIZONTAL	west	full	-	-
+rolledhomogeneousarmourgraygreen	HORIZONTAL	east	full	-	-
+rolledhomogeneousarmourgraygreen	HORIZONTAL	north	full	-	-
+rolledhomogeneousarmourgraygreen	HORIZONTAL	south	full	-	-
+rolledhomogeneousarmourgraygreen	HORIZONTAL	west	full	-	-
+rolledhomogeneousarmourgreen	HORIZONTAL	east	full	-	-
+rolledhomogeneousarmourgreen	HORIZONTAL	north	full	-	-
+rolledhomogeneousarmourgreen	HORIZONTAL	south	full	-	-
+rolledhomogeneousarmourgreen	HORIZONTAL	west	full	-	-
+rolledhomogeneousarmourlightblue	HORIZONTAL	east	full	-	-
+rolledhomogeneousarmourlightblue	HORIZONTAL	north	full	-	-
+rolledhomogeneousarmourlightblue	HORIZONTAL	south	full	-	-
+rolledhomogeneousarmourlightblue	HORIZONTAL	west	full	-	-
+rolledhomogeneousarmourlightgray	HORIZONTAL	east	full	-	-
+rolledhomogeneousarmourlightgray	HORIZONTAL	north	full	-	-
+rolledhomogeneousarmourlightgray	HORIZONTAL	south	full	-	-
+rolledhomogeneousarmourlightgray	HORIZONTAL	west	full	-	-
+rolledhomogeneousarmourlightgreen	HORIZONTAL	east	full	-	-
+rolledhomogeneousarmourlightgreen	HORIZONTAL	north	full	-	-
+rolledhomogeneousarmourlightgreen	HORIZONTAL	south	full	-	-
+rolledhomogeneousarmourlightgreen	HORIZONTAL	west	full	-	-
+rolledhomogeneousarmoursand	HORIZONTAL	east	full	-	-
+rolledhomogeneousarmoursand	HORIZONTAL	north	full	-	-
+rolledhomogeneousarmoursand	HORIZONTAL	south	full	-	-
+rolledhomogeneousarmoursand	HORIZONTAL	west	full	-	-
+rolledhomogeneousarmourwhite	HORIZONTAL	east	full	-	-
+rolledhomogeneousarmourwhite	HORIZONTAL	north	full	-	-
+rolledhomogeneousarmourwhite	HORIZONTAL	south	full	-	-
+rolledhomogeneousarmourwhite	HORIZONTAL	west	full	-	-
+rotarycannonbarrel	HORIZONTAL	east	empty	-	-
+rotarycannonbarrel	HORIZONTAL	north	empty	-	-
+rotarycannonbarrel	HORIZONTAL	south	empty	-	-
+rotarycannonbarrel	HORIZONTAL	west	empty	-	-
+rotarygunbarrel	HORIZONTAL	east	empty	-	-
+rotarygunbarrel	HORIZONTAL	north	empty	-	-
+rotarygunbarrel	HORIZONTAL	south	empty	-	-
+rotarygunbarrel	HORIZONTAL	west	empty	-	-
+sandcamoblock	NONE	none	full	-	-
+snowcamoblock	NONE	none	full	-	-
+spacedarmourblack	HORIZONTAL	east	full	-	-
+spacedarmourblack	HORIZONTAL	north	full	-	-
+spacedarmourblack	HORIZONTAL	south	full	-	-
+spacedarmourblack	HORIZONTAL	west	full	-	-
+spacedarmourblue	HORIZONTAL	east	full	-	-
+spacedarmourblue	HORIZONTAL	north	full	-	-
+spacedarmourblue	HORIZONTAL	south	full	-	-
+spacedarmourblue	HORIZONTAL	west	full	-	-
+spacedarmourbrown	HORIZONTAL	east	full	-	-
+spacedarmourbrown	HORIZONTAL	north	full	-	-
+spacedarmourbrown	HORIZONTAL	south	full	-	-
+spacedarmourbrown	HORIZONTAL	west	full	-	-
+spacedarmourchartreuse	HORIZONTAL	east	full	-	-
+spacedarmourchartreuse	HORIZONTAL	north	full	-	-
+spacedarmourchartreuse	HORIZONTAL	south	full	-	-
+spacedarmourchartreuse	HORIZONTAL	west	full	-	-
+spacedarmourdarkchartreuse	HORIZONTAL	east	full	-	-
+spacedarmourdarkchartreuse	HORIZONTAL	north	full	-	-
+spacedarmourdarkchartreuse	HORIZONTAL	south	full	-	-
+spacedarmourdarkchartreuse	HORIZONTAL	west	full	-	-
+spacedarmourdarksand	HORIZONTAL	east	full	-	-
+spacedarmourdarksand	HORIZONTAL	north	full	-	-
+spacedarmourdarksand	HORIZONTAL	south	full	-	-
+spacedarmourdarksand	HORIZONTAL	west	full	-	-
+spacedarmourdirt	HORIZONTAL	east	full	-	-
+spacedarmourdirt	HORIZONTAL	north	full	-	-
+spacedarmourdirt	HORIZONTAL	south	full	-	-
+spacedarmourdirt	HORIZONTAL	west	full	-	-
+spacedarmourgray	HORIZONTAL	east	full	-	-
+spacedarmourgray	HORIZONTAL	north	full	-	-
+spacedarmourgray	HORIZONTAL	south	full	-	-
+spacedarmourgray	HORIZONTAL	west	full	-	-
+spacedarmourgraygreen	HORIZONTAL	east	full	-	-
+spacedarmourgraygreen	HORIZONTAL	north	full	-	-
+spacedarmourgraygreen	HORIZONTAL	south	full	-	-
+spacedarmourgraygreen	HORIZONTAL	west	full	-	-
+spacedarmourgreen	HORIZONTAL	east	full	-	-
+spacedarmourgreen	HORIZONTAL	north	full	-	-
+spacedarmourgreen	HORIZONTAL	south	full	-	-
+spacedarmourgreen	HORIZONTAL	west	full	-	-
+spacedarmourlightblue	HORIZONTAL	east	full	-	-
+spacedarmourlightblue	HORIZONTAL	north	full	-	-
+spacedarmourlightblue	HORIZONTAL	south	full	-	-
+spacedarmourlightblue	HORIZONTAL	west	full	-	-
+spacedarmourlightgray	HORIZONTAL	east	full	-	-
+spacedarmourlightgray	HORIZONTAL	north	full	-	-
+spacedarmourlightgray	HORIZONTAL	south	full	-	-
+spacedarmourlightgray	HORIZONTAL	west	full	-	-
+spacedarmourlightgreen	HORIZONTAL	east	full	-	-
+spacedarmourlightgreen	HORIZONTAL	north	full	-	-
+spacedarmourlightgreen	HORIZONTAL	south	full	-	-
+spacedarmourlightgreen	HORIZONTAL	west	full	-	-
+spacedarmoursand	HORIZONTAL	east	full	-	-
+spacedarmoursand	HORIZONTAL	north	full	-	-
+spacedarmoursand	HORIZONTAL	south	full	-	-
+spacedarmoursand	HORIZONTAL	west	full	-	-
+spacedarmourwhite	HORIZONTAL	east	full	-	-
+spacedarmourwhite	HORIZONTAL	north	full	-	-
+spacedarmourwhite	HORIZONTAL	south	full	-	-
+spacedarmourwhite	HORIZONTAL	west	full	-	-
+symbol_arasaka_red	DIRECTIONAL	down	empty	-	-
+symbol_arasaka_red	DIRECTIONAL	east	empty	-	-
+symbol_arasaka_red	DIRECTIONAL	north	empty	-	-
+symbol_arasaka_red	DIRECTIONAL	south	empty	-	-
+symbol_arasaka_red	DIRECTIONAL	up	empty	-	-
+symbol_arasaka_red	DIRECTIONAL	west	empty	-	-
+symbol_arasaka_white	DIRECTIONAL	down	empty	-	-
+symbol_arasaka_white	DIRECTIONAL	east	empty	-	-
+symbol_arasaka_white	DIRECTIONAL	north	empty	-	-
+symbol_arasaka_white	DIRECTIONAL	south	empty	-	-
+symbol_arasaka_white	DIRECTIONAL	up	empty	-	-
+symbol_arasaka_white	DIRECTIONAL	west	empty	-	-
+symbol_militech	DIRECTIONAL	down	empty	-	-
+symbol_militech	DIRECTIONAL	east	empty	-	-
+symbol_militech	DIRECTIONAL	north	empty	-	-
+symbol_militech	DIRECTIONAL	south	empty	-	-
+symbol_militech	DIRECTIONAL	up	empty	-	-
+symbol_militech	DIRECTIONAL	west	empty	-	-
+tankperiscope_1	HORIZONTAL	east	2.0, -6.0, 3.0, 6.0, 4.0, 13.0	-	-
+tankperiscope_1	HORIZONTAL	north	3.0, -6.0, 10.0, 13.0, 4.0, 14.0	-	-
+tankperiscope_1	HORIZONTAL	south	3.0, -6.0, 2.0, 13.0, 4.0, 6.0	-	-
+tankperiscope_1	HORIZONTAL	west	10.0, -6.0, 3.0, 14.0, 4.0, 13.0	-	-
+tankperiscope_2	HORIZONTAL	east	2.0, -6.0, 3.0, 6.0, 4.0, 13.0	-	-
+tankperiscope_2	HORIZONTAL	north	3.0, -6.0, 10.0, 13.0, 4.0, 14.0	-	-
+tankperiscope_2	HORIZONTAL	south	3.0, -6.0, 2.0, 13.0, 4.0, 6.0	-	-
+tankperiscope_2	HORIZONTAL	west	10.0, -6.0, 3.0, 14.0, 4.0, 13.0	-	-
+tankperiscope_3	HORIZONTAL	east	2.0, -6.0, 3.0, 6.0, 4.0, 13.0	-	-
+tankperiscope_3	HORIZONTAL	north	3.0, -6.0, 10.0, 13.0, 4.0, 14.0	-	-
+tankperiscope_3	HORIZONTAL	south	3.0, -6.0, 2.0, 13.0, 4.0, 6.0	-	-
+tankperiscope_3	HORIZONTAL	west	10.0, -6.0, 3.0, 14.0, 4.0, 13.0	-	-
+weapon_station_type_1_green	HORIZONTAL	east	0.0, 0.0, 0.0, 16.0, 24.0, 16.0	-	-
+weapon_station_type_1_green	HORIZONTAL	north	0.0, 0.0, 0.0, 16.0, 24.0, 16.0	-	-
+weapon_station_type_1_green	HORIZONTAL	south	0.0, 0.0, 0.0, 16.0, 24.0, 16.0	-	-
+weapon_station_type_1_green	HORIZONTAL	west	0.0, 0.0, 0.0, 16.0, 24.0, 16.0	-	-
+weapon_station_type_1_sand	HORIZONTAL	east	0.0, 0.0, 0.0, 16.0, 24.0, 16.0	-	-
+weapon_station_type_1_sand	HORIZONTAL	north	0.0, 0.0, 0.0, 16.0, 24.0, 16.0	-	-
+weapon_station_type_1_sand	HORIZONTAL	south	0.0, 0.0, 0.0, 16.0, 24.0, 16.0	-	-
+weapon_station_type_1_sand	HORIZONTAL	west	0.0, 0.0, 0.0, 16.0, 24.0, 16.0	-	-
+weapon_station_type_2_green	HORIZONTAL	east	0.0, 0.0, 0.0, 16.0, 23.0, 16.0	0	true
+weapon_station_type_2_green	HORIZONTAL	north	0.0, 0.0, 0.0, 16.0, 23.0, 16.0	0	true
+weapon_station_type_2_green	HORIZONTAL	south	0.0, 0.0, 0.0, 16.0, 23.0, 16.0	0	true
+weapon_station_type_2_green	HORIZONTAL	west	0.0, 0.0, 0.0, 16.0, 23.0, 16.0	0	true
+weapon_station_type_2_sand	HORIZONTAL	east	0.0, 0.0, 0.0, 16.0, 23.0, 16.0	0	true
+weapon_station_type_2_sand	HORIZONTAL	north	0.0, 0.0, 0.0, 16.0, 23.0, 16.0	0	true
+weapon_station_type_2_sand	HORIZONTAL	south	0.0, 0.0, 0.0, 16.0, 23.0, 16.0	0	true
+weapon_station_type_2_sand	HORIZONTAL	west	0.0, 0.0, 0.0, 16.0, 23.0, 16.0	0	true
+weaponboxlong	HORIZONTAL	east	1.0, 0.0, -16.0, 15.0, 8.0, 32.0	-	-
+weaponboxlong	HORIZONTAL	north	-16.0, 0.0, 1.0, 32.0, 8.0, 15.0	-	-
+weaponboxlong	HORIZONTAL	south	-16.0, 0.0, 1.0, 32.0, 8.0, 15.0	-	-
+weaponboxlong	HORIZONTAL	west	1.0, 0.0, -16.0, 15.0, 8.0, 32.0	-	-

@@ -57,7 +57,8 @@ public final class CrewSeats {
     /** A block's centre as a world point (through its ship when it is on one); null if not convertible. */
     @Nullable
     public static Vec3 blockWorld(ServerLevel level, BlockPos pos) {
-        Vec3 c = Vec3.atCenterOf(pos);
+        // user 11-18: a seat (any live block) on an active turret is where the turret carries its cell now (unchanged otherwise)
+        Vec3 c = com.yourname.radaraddon.turret.TurretFrames.point(level, pos, Vec3.atCenterOf(pos), 1f);
         if (CrewRules.inWorld(c.x, c.z)) return c;
         Object ship = VsPhysics.shipAt(level, pos);
         Vec3 w = ship == null ? null : VsPhysics.pointToWorld(ship, c, false);
@@ -176,8 +177,11 @@ public final class CrewSeats {
 
     /** One rider off, alive, at a safe world point beside the vehicle; false (stays seated) when there is none. */
     public static boolean standOne(ServerLevel level, CrewSeatEntity seat, Entity rider) {
-        Vec3 at = rider instanceof LivingEntity le ? dismountPoint(level, seat, le) : null;
-        if (at == null) {
+        // user 11-18 ("下车会掉进地里"): only a point outside the hull (no "at the seat" fallback inside it - VS pushes a body that
+        // overlaps the hull out, possibly down into the ground); none -> stays seated (returns false)
+        Vec3 at = rider instanceof LivingEntity le ? dismountOutside(level, seat, le) : null;
+        boolean onShip = seat.seatPos != null && VsPhysics.shipAt(level, seat.seatPos) != null;
+        if (at == null && !onShip) {
             Vec3 sw = seat.seatPos == null ? null : blockWorld(level, seat.seatPos);
             if (sw != null) for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {2, 0}, {-2, 0}, {0, 2}, {0, -2}}) {
                 at = stand(level, sw.x + d[0], sw.y, sw.z + d[1]);
@@ -193,6 +197,7 @@ public final class CrewSeats {
             releasing = false;
         }
         log("%s got off seat %s at (%.1f, %.1f, %.1f)", rider.getStringUUID(), seat.seatId, at.x, at.y, at.z);
+        watchLanding(rider, "got off seat " + seat.seatId);
         return true;
     }
 
@@ -479,6 +484,16 @@ public final class CrewSeats {
     /** World point beside the vehicle for a rider getting off; null = let vanilla decide (seat on the ground). */
     @Nullable
     static Vec3 dismountPoint(ServerLevel level, CrewSeatEntity seat, LivingEntity rider) {
+        Vec3 v = dismountOutside(level, seat, rider);
+        if (v != null || seat.seatPos == null || VsPhysics.shipAt(level, seat.seatPos) == null) return v;
+        // vanilla's own dismount (a player, a rider whose seat goes away) still needs a world point: standing up at the seat
+        Vec3 sw = blockWorld(level, seat.seatPos);
+        return sw == null ? lastKnown(level, seat) : new Vec3(sw.x, sw.y + 0.6, sw.z);
+    }
+
+    /** A standable world point outside the vehicle's hull for {@code rider} (user 11-18), else null; as before off a ship. */
+    @Nullable
+    static Vec3 dismountOutside(ServerLevel level, CrewSeatEntity seat, LivingEntity rider) {
         if (seat.seatPos == null) return lastKnown(level, seat);
         Object ship = VsPhysics.shipAt(level, seat.seatPos);
         if (ship == null) {
@@ -491,15 +506,58 @@ public final class CrewSeats {
         if (box != null) {
             double[] mn = {box.minX, box.minY, box.minZ}, mx = {box.maxX, box.maxY, box.maxZ};
             double[] ap = CrewApproach.approach(mn, mx, arr(sw));
+            double hw = rider.getBbWidth() / 2;
             Vec3 v = ap == null ? null : stand(level, ap[0], box.minY, ap[1]);
-            if (v != null) return v;
+            if (v != null && CrewRules.outsideHull(mn, mx, v.x, v.y, v.z, hw)) return v;
             double[][] cs = CrewApproach.candidates(mn, mx);
             if (cs != null) for (double[] c : cs) {
                 v = stand(level, c[0], box.minY, c[1]);
-                if (v != null) return v;
+                if (v != null && CrewRules.outsideHull(mn, mx, v.x, v.y, v.z, hw)) return v;
             }
         }
-        return new Vec3(sw.x, sw.y + 0.6, sw.z);
+        return null;
+    }
+
+    // ------------------------------------------------------------------ landing watch (user 11-18 "下车会掉进地里")
+
+    private static final java.util.Map<UUID, Object[]> LANDINGS = new java.util.HashMap<>();
+    static final int LANDING_WATCH_TICKS = 40;
+
+    /**
+     * A crew member just put down / leaving a hull: for {@link #LANDING_WATCH_TICKS} its body is checked against the world; one
+     * found inside a solid block is set on the standable ground above it and the path that put it there is logged (the cause
+     * of the user's case is not reproduced yet - the log names it). Server thread.
+     */
+    public static void watchLanding(Entity e, String why) {
+        if (e instanceof LivingEntity && !(e instanceof Player) && e.level() instanceof ServerLevel sl)
+            LANDINGS.put(e.getUUID(), new Object[]{sl.getGameTime() + LANDING_WATCH_TICKS, why});
+    }
+
+    /** Server tick END. */
+    static void tickLandings(net.minecraft.server.MinecraftServer server) {
+        if (LANDINGS.isEmpty()) return;
+        java.util.Iterator<java.util.Map.Entry<UUID, Object[]>> it = LANDINGS.entrySet().iterator();
+        while (it.hasNext()) {
+            java.util.Map.Entry<UUID, Object[]> en = it.next();
+            Entity e = null;
+            for (ServerLevel l : server.getAllLevels()) if ((e = l.getEntity(en.getKey())) != null) break;
+            if (!(e instanceof LivingEntity le) || !le.isAlive() || !(le.level() instanceof ServerLevel sl)) {
+                it.remove();
+                continue;
+            }
+            if (le.isPassenger() || CrewRoutes.get(le.getUUID()) != null) continue;   // still seated / on its route: later
+            BlockPos f = le.blockPosition();
+            BlockState st = LoadedBlocks.state(sl, f);
+            if (st != null && CrewRules.inWorld(le.getX(), le.getZ()) && !st.getCollisionShape(sl, f).isEmpty()) {
+                Vec3 up = stand(sl, le.getX(), le.getY() + 1, le.getZ());
+                log("%s was in the ground after '%s' at (%.2f, %.2f, %.2f) in %s%s", le.getStringUUID(), en.getValue()[1], le.getX(), le.getY(),
+                        le.getZ(), st.getBlock(), up == null ? ": no standable point above" : String.format(java.util.Locale.ROOT, " -> set on (%.1f, %.1f, %.1f)", up.x, up.y, up.z));
+                if (up != null) le.teleportTo(up.x, up.y, up.z);
+                it.remove();
+                continue;
+            }
+            if (sl.getGameTime() > (Long) en.getValue()[0]) it.remove();
+        }
     }
 
     /**

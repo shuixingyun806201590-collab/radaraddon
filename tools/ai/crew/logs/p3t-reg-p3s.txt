@@ -1,0 +1,93 @@
+13:18:46 [CREW] gun back end: TurretGunBackend (priority 1, 1 registered)
+13:19:03 [P3S] CHECK PASS the CBC mount assembled in the shipyard (gun entity 3)
+13:19:03 [P3S] CHECK PASS hang the T0 scope on the mount (use-on): attached true, side -1, reticle su_tsh
+13:19:03 [P3S] CHECK PASS flip the scope with a wrench: side -1 -> 1
+13:19:03 [P3S] CHECK PASS take the scope off (Shift + empty hand): attached false, back in the inventory true
+13:19:04 [P3S] CHECK PASS hang it again: attached true
+13:19:07 [P3S] CHECK PASS S1 the client's right click reached the server as a request to enter (1)
+13:19:07 [P3S] CHECK PASS S1 entry refused: EnterCannonScopePacket sent 0, received on the client 0, scope occupant null
+13:19:07 [P3S] CHECK PASS S1 the scope is still hung after the refusal
+13:19:08 [CREW] gun back end: BenchGunBackend (priority 0, 1 registered)
+13:19:09 [CREW] gun ship 3: gun chosen from the seat at -28669941, -59, 12290053
+13:19:09 [CREW] gun ship 3: optics T0 scope su_tsh x4.0-8.0 zero 250 side -1 (gun entity 3, pitch -30..60)
+13:19:09 [CREW] gun ship 3: state 5 (gun true, owner 0, gunner 1, sight -)
+13:19:09 [CREW] gun ship 3: crew takes the gun (owner 0)
+13:19:09 [CREW] gun sight optics (ship 3): T0 scope reticle su_tsh, x4.0 (x1.0..x8.0), zero 250, side -1, gun entity 3
+13:19:10 [CREW] gun sight open (ship 3, T0 scope su_tsh)
+13:19:10 [CREW] gun ship 3: state 0 (gun true, owner 0, gunner 1, sight Tester)
+13:19:10 [CREW] gun ship 3: Tester at the sight (seat role 2)
+13:19:10 [P3S] CHECK PASS client sight = the T0 scope: reticle su_tsh (the HUD draws scope().reticle()), zoom 4.0 = default 4
+13:19:10 [CREW] gun ship 3: laying (sight 11.9 -53.4 4.8)
+13:19:10 [P3S] CHECK PASS optics from the hung scope: present, reticle su_tsh, mag 4 / 8, zero 250, gun entity 3, side -1
+13:19:10 [P3S] CHECK PASS sight open: nobody in CannonScopeOccupancy for this mount (occupant null, the player false)
+13:19:10 [P3S] CHECK PASS crew state GUN with the sight open (0)
+13:19:11 [P3S] CHECK PASS gun at rest: camera vs the server's eyepiece 0.0000, vs eyeWorldOnPoce on the client gun 0.0000 (<= 0.05; 9 frames)
+13:19:16 [P3S] CHECK PASS gun turning 30 deg/s: camera vs the same tick's server eyepiece max 0.0293 (<= 0.3; 77 frames)
+13:19:18 [P3S] CHECK PASS wheel up x15: zoom max 8.00 = magMax 8, never above (false)
+13:19:20 [P3S] CHECK PASS wheel down x15: zoom min 1.00 = magMin 1, never below (false)
+13:19:22 [P3S] CHECK PASS S2 mouse aim: the lay point follows the range under the cross - wall at 100 -> 99.1
+13:19:23 [P3S] CHECK PASS S2 mouse aim: wall at 400 -> lay point 399.1 (the elevation follows the range, P3)
+13:19:23 [CREW] gun sight: manual traverse (local yaw -90.0 pitch 0.0, 0.4 deg/tick)
+13:19:23 [CREW] gun ship 3: Tester traverses by hand (zero range along the sight line)
+13:19:23 [P3S] CHECK PASS S2 manual, wall at 400: lay point 250.000 from the sight (zero range 250 +-0.01)
+13:19:24 [P3S] CHECK PASS S2 manual, wall at 100 in the line: lay point 250.000 (still 250 +-0.01: no range correction by hand)
+13:19:25 [P3S] CHECK PASS S2 manual: W held 20 t -> local pitch +8.000 deg (20 x 0.40 = 8.00, +-0.1)
+13:19:25 [P3S] CHECK PASS S2 manual: no drive input while W traverses (max |throttle|+|steer| 0.00; mouse-mode W before: 0.63)
+13:19:26 [CREW] gun sight: mouse aim (local yaw -90.0 pitch 8.0, 0.4 deg/tick)
+13:19:26 [CREW] gun ship 3: Tester aims by the mouse
+13:19:26 [P3S] CHECK PASS S2 back to mouse: lay point vs line of sight 0.002 deg (<= 0.5), vs the last manual direction 0.000 deg
+13:19:27 [P3S] CHECK PASS occupancy: sight open, crew gunner not in CannonScopeOccupancy (null)
+13:19:27 [CREW] gun ship 3: state 3 (gun true, owner 2, gunner 1, sight Tester)
+13:19:27 [CREW] gun ship 3: released (state 3, taken over: nothing written)
+13:19:27 [CREW] gun ship 3: crew lets the gun go
+13:19:27 [CREW] gun sight closed (crew.radaraddon.gun_state.3)
+13:19:27 [P3S] CHECK PASS someone holds the scope -> owner HAND, state HAND_OWNED (2, 3)
+13:19:27 [CREW] gun ship 3: state 5 (gun true, owner 0, gunner 1, sight -)
+13:19:27 [CREW] gun ship 3: crew takes the gun (owner 0)
+13:19:28 [P3S] CHECK PASS released -> the crew lays again (state 5)
+13:19:28 [CREW] gun sight open (ship 3, T0 scope su_tsh)
+13:19:28 [CREW] gun ship 3: state 0 (gun true, owner 0, gunner 1, sight Tester)
+13:19:28 [CREW] gun ship 3: Tester at the sight (seat role 2)
+13:19:28 [CREW] gun ship 3: laying (sight 11.9 -53.4 4.8)
+13:19:29 [P3S] CHECK PASS forged CannonScopeFirePacket / CannonScopeRangeZeroPacket (received 1 / 1): no shot (0 -> 0), rounds 3/2/4 -> 3/2/4, zero 250 -> 250, crew gunner not the scope's occupant
+13:19:30 [CREW] gun sight: manual traverse (local yaw -90.0 pitch 0.0, 0.4 deg/tick)
+13:19:30 [CREW] gun ship 3: Tester traverses by hand (zero range along the sight line)
+13:19:35 [P3S] CHECK PASS hull 12.0 deg nose down, S held: local pitch -30.00 vs the mount's lower limit -30.00 (+-0.5); world pitch -42.00
+13:19:36 [CREW] gun ship 3: zero 250 -> 300 (Tester at the sight, asked 300)
+13:19:36 [CREW] gun ship 3: optics T0 scope su_tsh x4.0-8.0 zero 300 side -1 (gun entity 3, pitch -30..60)
+13:19:36 [CREW] gun sight optics (ship 3): T0 scope reticle su_tsh, x4.0 (x1.0..x8.0), zero 300, side -1, gun entity 3
+13:19:36 [P3S] CHECK PASS Z1 X + wheel one notch: attachment RangeZero 300 (250 -> 300), optics 300, manual lay point 300.000 (300 +-0.01), back end writes 1
+13:19:37 [P3S] CHECK PASS Z1 client: optics zero 300 (300) 1 ticks after the notch (<= 20; the HUD's zero line reads it), X was down true
+13:19:38 [P3S] CHECK PASS Z1 wheel without X: the zoom moved (4.00 -> 3.50), zero kept 300
+13:19:38 [P3S] CHECK PASS Z1 wheel without X: zoom only, attachment zero still 300
+13:19:38 [CREW] gun ship 3: zero 300 -> 500 (Tester at the sight, asked 9999)
+13:19:38 [CREW] gun ship 3: optics T0 scope su_tsh x4.0-8.0 zero 500 side -1 (gun entity 3, pitch -30..60)
+13:19:38 [CREW] gun sight optics (ship 3): T0 scope reticle su_tsh, x3.5 (x1.0..x8.0), zero 500, side -1, gun entity 3
+13:19:39 [P3S] CHECK PASS Z1 forged CrewGunZeroPacket(GUN, 9999) from the gunner at the sight: clamped -> attachment 500, optics 500
+13:19:39 [CREW] gun sight closed
+13:19:39 [CREW] gun ship 3: Tester aims by the mouse
+13:19:39 [CREW] gun ship 3: state 5 (gun true, owner 0, gunner 1, sight -)
+13:19:39 [CREW] gun ship 3: released (state 5, mount stopped)
+13:19:39 [CREW] gun scope zero refused: Tester, target 0, value 100 (why 3)
+13:19:40 [P3S] CHECK PASS Z1 sight closed (state 5): CrewGunZeroPacket(GUN, 100) refused - attachment 500 (500), back end calls 2 -> 2
+13:19:40 [CREW] gun scope item: Tester set the zero of the T0 scope in his main hand to 350 (asked 350)
+13:19:41 [P3S] CHECK PASS Z2 item screen (+ x7): main-hand T0 scope RangeZero 350 (350), accepted 1
+13:19:41 [P3S] CHECK PASS Z2 that item hung on the mount: installed true, attachment RangeZero 350 (350; the old scope off: zero 500)
+13:19:41 [CREW] gun scope zero refused: Tester, target 1, value 300 (why 7)
+13:19:41 [CREW] gun ship 3: optics T0 scope de_tzf x2.5-5.0 zero 350 side 1 (gun entity 3, pitch -30..60)
+13:19:41 [CREW] gun sight optics (ship 3): T0 scope reticle de_tzf, x2.5 (x1.0..x5.0), zero 350, side 1, gun entity 3
+13:19:42 [P3S] CHECK PASS Z2 hand item swapped to dirt after the screen opened: refused (refusals 1), dirt NBT null, the T0 scope (slot 8) still 350; crew optics now 350 (350, cache 20 t)
+13:19:42 [P3S] CHECK PASS Z2 empty off hand: CrewGunZeroPacket(HAND, off, 200) refused (refusals 2), off hand 0 air
+13:19:43 [CREW] gun scope item: Tester set the zero of the T0 scope in his main hand to 100 (asked 100)
+13:19:43 [CREW] gun scope item: Tester set the zero of the T0 scope in his main hand to 150 (asked 150)
+13:19:43 [CREW] gun scope item: Tester set the zero of the T0 scope in his main hand to 100 (asked 100)
+13:19:43 [CREW] gun scope item: Tester set the zero of the T0 scope in his main hand to 150 (asked 150)
+13:19:43 [CREW] gun scope zero refused: Tester, target 1, value 100 (why 5) - 1 more refused since the last line
+13:19:43 [P3S] CHECK PASS Z2 50 HAND packets in one client tick: 4 accepted (limit 4 a tick), item zero 150
+13:19:44 [CREW] gun ship 3: released (no player in a crew seat, mount stopped)
+13:19:44 [CREW] gun ship 3: crew lets the gun go
+13:19:44 [P3S] CHECK PASS off the seat: sight closed true, manual false, optics state null (L4' exit clears it)
+13:19:44 [CREW] gun scope zero refused: Tester, target 0, value 450 (why 1) - 45 more refused since the last line
+13:19:44 [P3S] CHECK PASS got off (true)
+13:19:45 [P3S] CHECK PASS Z1 off the seat: a CrewGunZeroPacket(GUN, 450) refused - attachment 350 (350), back end calls 2 -> 2
+13:19:46 [P3S] RESULT mode gun: PASS [PASS the CBC mount assembled in the shipyard (gun entity 3), PASS hang the T0 scope on the mount (use-on): attached true, side -1, reticle su_tsh, PASS flip the scope with a wrench: side -1 -> 1, PASS take the scope off (Shift + empty hand): attached false, back in the inventory true, PASS hang it again: attached true, PASS S1 the client's right click reached 

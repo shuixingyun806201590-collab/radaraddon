@@ -1,0 +1,21 @@
+package com.yourname.radaraddon.block.entity;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+
+/** scope-m1 bench stand-in: the legacy placed T0 scope block is not on the bench (never registered); instanceof + these calls. */
+public abstract class CannonScopeBlockEntity extends net.minecraft.world.level.block.entity.BlockEntity {
+    protected CannonScopeBlockEntity(net.minecraft.world.level.block.entity.BlockEntityType<?> t, BlockPos p, net.minecraft.world.level.block.state.BlockState s) { super(t, p, s); }
+    /** The real worldPos (verbatim): a block on a ship -> world through the ship. */
+    public static Vec3 worldPos(Level level, BlockPos pos) {
+        Object ship = com.yourname.radaraddon.vs2.VS2ReflectionHelper.getShipManagingPos(level, pos);
+        if (ship != null) {
+            Vec3 w = com.yourname.radaraddon.vs2.VS2ReflectionHelper.shipyardPosToWorld(ship, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
+            if (w != null) return w;
+        }
+        return new Vec3(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
+    }
+    public java.util.UUID getUser() { return null; }
+    public void setUser(java.util.UUID u) {}
+}

@@ -1,0 +1,810 @@
+package com.yourname.radaraddon.selftest;
+
+import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.block.entity.ModernCannonScopeBlockEntity;
+import com.yourname.radaraddon.cannon.CannonScopeAim;
+import com.yourname.radaraddon.cannon.CannonScopeAttachments;
+import com.yourname.radaraddon.cannon.CannonScopeGps;
+import com.yourname.radaraddon.cannon.CannonScopeOccupancy;
+import com.yourname.radaraddon.cannon.ModernCannonScopeOps;
+import com.yourname.radaraddon.cannon.ScopeAloneGuard;
+import com.yourname.radaraddon.cannon.ScopeAloneRules;
+import com.yourname.radaraddon.crew.CrewGun;
+import com.yourname.radaraddon.crew.CrewGunOptics;
+import com.yourname.radaraddon.crew.CrewGunRules;
+import com.yourname.radaraddon.crew.CrewMember;
+import com.yourname.radaraddon.crew.CrewSeatEntity;
+import com.yourname.radaraddon.crew.CrewSeats;
+import com.yourname.radaraddon.crew.backend.CrewScopeRead;
+import com.yourname.radaraddon.network.EnterModernCannonScopePacket;
+import com.yourname.radaraddon.network.RadarAddonNetwork;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import rbasamoyai.createbigcannons.cannon_control.cannon_mount.CannonMountBlockEntity;
+import rbasamoyai.createbigcannons.cannon_control.contraption.PitchOrientedContraptionEntity;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentLinkedQueue;
+
+/**
+ * SCOPE-M1 container scenario (-Dcrew.m1=run, with -Dcrew.p3s=m1 so CrewP3SScope builds the P3S tank: CBC mount F + cast-iron
+ * gun on the turret roof, assembled in the shipyard, T0 scope hung). Card docs/ai/tasks/2026-11-18-scope-m1-abrams-gps.md §4.2:
+ * a real cannonscope_2 (II, thermal) block on the tank bound to F, a cannonscope_1 rcws=true block bound to F at a lower
+ * coordinate (#13 / 8b), a second CBC gun G on the ground with a cannonscope_1 block B beside it (review 8.6 C1).
+ * #13 rcws block -> station path; #1a lone entry through the block; #2b forged packets (occupant near, rate, 30 blocks away,
+ * unoccupied); C1 (F and G both occupied, standing at B); crew: #1b M1 sight (kind 3), #2 / #2d mutex both orders, #2b crew-held;
+ * #3 ranging 10 / 150 / 300 / 1200 + X + wheel after FAR; #4 multi-return (fences 150, wall 300); lead (moving wall at 150,
+ * BenchGunBackend velMps); #7 three shots after a lase; #2c key swallow; #8 thermal shots + ROI; #11 frame times (M1 day vs
+ * P3); #12 leave cleans up. The client half (CrewM1Client) runs commands from {@link #CMD} with real keys (xkey.py, XTest).
+ * Bench only. Top-level.
+ */
+@Mod.EventBusSubscriber(modid = "radaraddon")
+public final class CrewM1Test {
+    private CrewM1Test() {}
+
+    public static boolean on() {
+        return System.getProperty("crew.m1") != null;
+    }
+
+    /** Server -> client commands (single-player: one JVM). */
+    public static final ConcurrentLinkedQueue<String> CMD = new ConcurrentLinkedQueue<>();
+    /** Client reports. */
+    public static volatile boolean clientSightOpen, clientM1Open, clientLoneOpen, framesDone, clientIdle = true;
+    public static volatile String clientScreen = "";
+    public static volatile int clientLases;
+    /** The look the client holds every tick (NaN = free). */
+    public static volatile float lookYaw = Float.NaN, lookPitch = Float.NaN;
+
+    static ServerLevel lvl;
+    static long brokeAt;
+    static long m = -1, startT = -1, holdSince = -1;
+    static BenchGunBackend rec;
+    static CrewMember gunnerMan, driverMan;
+    static BlockPos S2, R, G, B, mountF;
+    static Vec3 deck, origin, dir, side;
+    static int dropsBase;
+    static long[] snap;
+    static float[] angF;
+    static int takesAt;
+    static Vec3[] wallNow;
+    static List<BlockPos> placed = new ArrayList<>();
+    static Vec3 moveC0;
+    static int moveK;
+    static Vec3 moveLast;
+    static net.minecraft.world.entity.Entity cow;
+    static long frameWaitFrom;
+    static int lasesBefore;
+
+    static void say(String s) {
+        CrewP3SScope.say("M1 " + s);
+    }
+
+    static void check(String name, boolean ok) {
+        CrewP3SScope.check("M1 " + name, ok);
+    }
+
+    static void cmd(String c) {
+        say("CMD " + c);
+        CMD.add(c);
+    }
+
+    @SubscribeEvent
+    public static void onServerTick(TickEvent.ServerTickEvent e) {
+        if (!on() || CrewP3SScope.stopped || e.phase != TickEvent.Phase.END || CrewP3SScope.t0 < 0) return;
+        MinecraftServer server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+        if (server == null || server.getPlayerList().getPlayers().isEmpty()) return;
+        ServerLevel level = server.overworld();
+        ServerPlayer player = server.getPlayerList().getPlayers().get(0);
+        long t = level.getGameTime() - CrewP3SScope.t0;
+        if (t <= CrewP3SScope.S1_END + 5) return;
+        try {
+            if (m < 0) m = 0;
+            if (!waiting(level)) {
+                m++;
+                step(server, level, player);
+            }
+            if (moveC0 != null) moveTarget(level);
+        } catch (Throwable ex) {
+            say("EXCEPTION m=" + m + ": " + ex);
+            for (StackTraceElement s : ex.getStackTrace()) say("   at " + s);
+            CrewP3SScope.finish(server);
+        }
+    }
+
+    /** Hold the timeline: frame measurements, the sight opening, the optics switching. */
+    static String waitFor;
+
+    static boolean waiting(ServerLevel level) {
+        if (waitFor == null) return false;
+        long now = level.getGameTime();
+        if (holdSince < 0) holdSince = now;
+        boolean done = switch (waitFor) {
+            case "frames" -> framesDone && clientIdle;
+            case "sight" -> clientSightOpen;
+            case "nosight" -> !clientSightOpen;
+            case "idle" -> clientIdle && CMD.isEmpty();
+            case "guardquiet" -> now - guardLog(uuid)[0] >= 101;      // the next drop logs a line of its own (one line per 100 ticks)
+            case "p3view" -> clientSightOpen && !clientM1Open && rec.optics(level, ship(level)) != null && !rec.optics(level, ship(level)).present();
+            case "m1view" -> clientM1Open;
+            default -> true;
+        };
+        long limit = "frames".equals(waitFor) ? 4000 : 400;
+        if (done || now - holdSince > limit) {
+            say("wait " + waitFor + (done ? " done" : " TIMED OUT") + " after " + (now - holdSince) + " t");
+            if (!done) check("wait " + waitFor + " reached", false);
+            waitFor = null;
+            holdSince = -1;
+            return false;
+        }
+        return true;
+    }
+
+    static Object ship(ServerLevel level) {
+        return CrewP3SScope.ship(level);
+    }
+
+    static Vec3 world(ServerLevel level, BlockPos yard) {
+        return VsPhysics.pointToWorld(ship(level), Vec3.atCenterOf(yard), false);
+    }
+
+    static float[] angles(ServerLevel level, BlockPos mount) {
+        return level.getBlockEntity(mount) instanceof CannonMountBlockEntity cm ? new float[]{cm.getYawOffset(1f), cm.getPitchOffset(1f)} : new float[]{Float.NaN, Float.NaN};
+    }
+
+    /** ScopeAloneGuard's per-player drop log state {tick of the last line, dropped since} (read by reflection, bench only). */
+    @SuppressWarnings("unchecked")
+    static long[] guardLog(UUID u) {
+        try {
+            java.lang.reflect.Field f = ScopeAloneGuard.class.getDeclaredField("LOGGED");
+            f.setAccessible(true);
+            long[] v = ((Map<UUID, long[]>) f.get(null)).get(u);
+            return v == null ? new long[]{Long.MIN_VALUE / 4, 0} : v.clone();   // none: never logged (or forgotten on a release)
+        } catch (ReflectiveOperationException ex) {
+            say("guard log unreadable " + ex);
+            return new long[]{Long.MIN_VALUE / 4, 0};
+        }
+    }
+
+    /** Drops between two snapshots (one log line resets the count: that line is one drop). */
+    static long drops(long[] a, long[] b) {
+        return a[0] == b[0] ? b[1] - a[1] : 1 + b[1];
+    }
+
+    static void use(ServerLevel level, ServerPlayer player, BlockPos at) {
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        var r = player.gameMode.useItemOn(player, level, ItemStack.EMPTY, InteractionHand.MAIN_HAND, new BlockHitResult(Vec3.atCenterOf(at), Direction.UP, at, false));
+        say("use-on (empty hand) " + level.getBlockState(at).getBlock() + " at " + at + " -> " + r);
+    }
+
+    static BlockPos free(ServerLevel level, BlockPos base, int[][] offs, BlockPos avoid) {
+        for (int[] o : offs) {
+            BlockPos p = base.offset(o[0], o[1], o[2]);
+            if (level.getBlockState(p).isAir() && !p.equals(avoid)) return p;
+        }
+        return null;
+    }
+
+    static void placeScope(ServerLevel level, BlockPos at, boolean ii, BlockPos mount, boolean rcws) {
+        BlockState s = (ii ? RadarAddonMod.CANNONSCOPE_2_BLOCK : RadarAddonMod.CANNONSCOPE_1_BLOCK).get().defaultBlockState();
+        level.setBlock(at, s, 3);
+        if (level.getBlockEntity(at) instanceof ModernCannonScopeBlockEntity be) {
+            be.setRcws(rcws);
+            be.setMount(mount);
+            be.setCam(0, 1);
+            say("placed " + (ii ? "cannonscope_2" : "cannonscope_1") + " at " + at + " bound to " + be.mountPos() + " rcws " + be.rcws());
+        } else {
+            say("NO block entity at " + at + " (" + level.getBlockState(at) + ")");
+        }
+    }
+
+    /** A second CBC gun on the ground (world): mount at {@code g}, cast-iron gun two above, assembled as CrewP3SScope does. */
+    static void buildG(ServerLevel level, BlockPos g) throws Exception {
+        for (BlockPos p : BlockPos.betweenClosed(g.offset(-2, 0, -2), g.offset(4, 3, 2))) level.setBlock(p, Blocks.AIR.defaultBlockState(), 3);
+        level.setBlock(g, CrewP3SScope.with(CrewP3SScope.with(CrewP3SScope.block("createbigcannons:cannon_mount").defaultBlockState(), "facing", "east"), "vertical_direction", "down"), 3);
+        level.setBlock(g.offset(-1, 2, 0), CrewP3SScope.with(CrewP3SScope.block("createbigcannons:cast_iron_cannon_end").defaultBlockState(), "facing", "east"), 3);
+        level.setBlock(g.offset(0, 2, 0), CrewP3SScope.with(CrewP3SScope.block("createbigcannons:cast_iron_cannon_chamber").defaultBlockState(), "facing", "east"), 3);
+        for (int k = 1; k <= 3; k++) level.setBlock(g.offset(k, 2, 0), CrewP3SScope.with(CrewP3SScope.block("createbigcannons:cast_iron_cannon_barrel").defaultBlockState(), "facing", "east"), 3);
+        for (int dx = -1; dx <= 3; dx++) {
+            BlockPos p = g.offset(dx, 2, 0);
+            if (!(level.getBlockEntity(p) instanceof rbasamoyai.createbigcannons.cannons.big_cannons.IBigCannonBlockEntity bc)) continue;
+            for (Direction d : new Direction[]{Direction.EAST, Direction.WEST})
+                if (level.getBlockEntity(p.relative(d)) instanceof rbasamoyai.createbigcannons.cannons.big_cannons.IBigCannonBlockEntity) bc.cannonBehavior().setConnectedFace(d, true);
+            level.getBlockEntity(p).setChanged();
+        }
+        var be = level.getBlockEntity(g);
+        java.lang.reflect.Method asm = Class.forName("rbasamoyai.createbigcannons.cannon_control.cannon_mount.CannonMountBlockEntity").getDeclaredMethod("assemble");
+        asm.setAccessible(true);
+        try {
+            asm.invoke(be);
+        } catch (java.lang.reflect.InvocationTargetException ex) {
+            say("G assemble threw " + ex.getCause());
+        }
+        PitchOrientedContraptionEntity poce = CannonScopeAim.contraptionOf(be);
+        say("gun G at " + g + " assembled " + (poce != null) + " (gun entity " + (poce == null ? -1 : poce.getId()) + ")");
+    }
+
+    /** A wall square to {@code d} at {@code dist} from {@code o}: (2 h + 1) wide / high, its chunk force-loaded. */
+    static Vec3 wall(ServerLevel level, Vec3 o, Vec3 d, double dist, int h, boolean place) {
+        Vec3 c = o.add(d.normalize().scale(dist));
+        int cx = ((int) Math.floor(c.x)) >> 4, cz = ((int) Math.floor(c.z)) >> 4;
+        level.setChunkForced(cx, cz, place);
+        level.getChunk(cx, cz);
+        Vec3 sd = new Vec3(-d.z, 0, d.x).normalize();
+        for (int a = -h; a <= h; a++) for (int v = -h; v <= h; v++) {
+            BlockPos p = BlockPos.containing(c.add(sd.scale(a)).add(0, v, 0));
+            level.setBlock(p, place ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState(), 3);
+        }
+        say(String.format(Locale.ROOT, "wall %s at %.0f (%dx%d, chunk %d,%d forced %b): centre (%.2f, %.2f, %.2f)", place ? "placed" : "removed", dist, 2 * h + 1, 2 * h + 1, cx, cz, place, c.x, c.y, c.z));
+        return c;
+    }
+
+    /** True distance along the line from the sight point (vanilla clip, blocks only). */
+    static double trueDist(ServerLevel level, Vec3 o, Vec3 d) {
+        BlockHitResult h = level.clip(new ClipContext(o, o.add(d.normalize().scale(2000)), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, null));
+        return h.getType() == HitResult.Type.MISS ? Double.NaN : h.getLocation().distanceTo(o);
+    }
+
+    static void sightLine(ServerLevel level) {
+        if (rec.lastSight == null || rec.lastAim == null) return;
+        origin = rec.lastSight;
+        dir = rec.lastAim.subtract(rec.lastSight).normalize();
+        side = new Vec3(-dir.z, 0, dir.x).normalize();
+    }
+
+    static float[] lookAt(Vec3 o, Vec3 p) {
+        Vec3 d = p.subtract(o);
+        return new float[]{(float) Math.toDegrees(Math.atan2(-d.x, d.z)), (float) -Math.toDegrees(Math.atan2(d.y, Math.hypot(d.x, d.z)))};
+    }
+
+    static int zeroBefore, rangeSentBefore;
+
+    static int attZero(ServerLevel level, BlockPos mount) {
+        CannonScopeAttachments.Attachment a = CannonScopeAttachments.peek(level, mount);
+        return a == null || a.isEmpty() ? -1 : com.yourname.radaraddon.cannon.CannonScopeSettings.readRangeZero(a.stack());
+    }
+
+    /** Forged-packet outcome: guard drops, the T0 attachment's zero unchanged, no lone lase reply, the mount's angles unchanged. */
+    static void forgedCheck(ServerLevel level, String name, BlockPos mount, long wantDrops) {
+        long d = drops(snap, guardLog(CrewM1Test.uuid));
+        float[] a2 = angles(level, mount);
+        int z = attZero(level, mount), rs = RadarAddonNetwork.serverSent(com.yourname.radaraddon.network.ModernCannonScopeRangePacket.class) - rangeSentBefore;
+        check(String.format(Locale.ROOT, "%s: [ScopeGuard] drops %d (want %d: %s), T0 zero %d -> %d, lone lase replies %d, mount yaw / pitch %.2f / %.2f -> %.2f / %.2f",
+                        name, d, wantDrops, "fire / steer / zero / lase", zeroBefore, z, rs,
+                        angF[0], angF[1], a2[0], a2[1]),
+                d == wantDrops && z == zeroBefore && rs == 0 && a2[0] == angF[0] && a2[1] == angF[1]);
+    }
+
+    static UUID uuid;
+
+    static void forged(String why, BlockPos mount) {
+        zeroBefore = attZero(CrewM1Test.lvl, mount);
+        rangeSentBefore = RadarAddonNetwork.serverSent(com.yourname.radaraddon.network.ModernCannonScopeRangePacket.class);
+        String p = mount.getX() + " " + mount.getY() + " " + mount.getZ();
+        cmd("pkt fire " + p);
+        cmd("pkt steer " + p);
+        cmd("pkt zero " + p);
+        cmd("pkt lase " + p);
+        say("forged fire / steer / zero / lase (OP_LASE) for mount " + mount + ": " + why);
+    }
+
+    static final int[] RANGES = {10, 150, 300, 1200};
+    static final long RANGE0 = 640;
+
+    static void step(MinecraftServer server, ServerLevel level, ServerPlayer player) throws Exception {
+        Object ship = ship(level);
+        mountF = CrewP3SScope.mountYard;
+        UUID u = player.getUUID();
+        uuid = u;
+        lvl = level;
+        if (m == 1) {
+            rec = new BenchGunBackend();
+            rec.mountYard = mountF;
+            CrewGun.setBackend(rec);
+            CrewP3Gun.chestYard = CrewP3SScope.chestYard;
+            CrewP3Gun.fillChest(level);
+            driverMan = CrewP3Gun.crew(level, player, 10.5);
+            gunnerMan = CrewP3Gun.crew(level, player, 11.5);
+            int[][] offs = {{0, 0, -1}, {0, 0, 1}, {1, 0, 0}, {-1, 0, 0}, {0, 1, -1}, {0, 1, 1}, {1, 1, 0}, {-1, 1, -1}, {0, -1, -1}, {0, -1, 1}};
+            S2 = free(level, mountF, offs, null);
+            R = null;
+            for (int[] o : new int[][]{{-1, 0, -1}, {-1, 0, 1}, {-1, 1, -1}, {-1, 1, 1}, {-1, -1, -1}, {-2, 0, 0}, {-1, 0, 0}}) {
+                BlockPos p = mountF.offset(o[0], o[1], o[2]);
+                if (level.getBlockState(p).isAir() && S2 != null && com.yourname.radaraddon.crew.CrewScopePick.before(p.getX(), p.getY(), p.getZ(), S2.getX(), S2.getY(), S2.getZ())) { R = p; break; }
+            }
+            if (S2 != null) placeScope(level, S2, true, mountF, false);
+            if (R != null) placeScope(level, R, false, mountF, true);
+            say("mount F (shipyard) " + mountF + ", II scope S2 " + S2 + ", rcws block R " + R + " (sorts before S2: " + (R != null && com.yourname.radaraddon.crew.CrewScopePick.before(R.getX(), R.getY(), R.getZ(), S2.getX(), S2.getY(), S2.getZ())) + ")");
+            BlockPos o = CrewP1bTest.o;
+            G = new BlockPos(o.getX() - 30, o.getY(), o.getZ() + 2);
+            buildG(level, G);
+            B = G.offset(0, 0, -2);
+            placeScope(level, B, false, G, false);
+            deck = VsPhysics.pointToWorld(ship, Vec3.atLowerCornerOf(mountF).add(2.5, 0.0, -0.5), false);
+            player.teleportTo(level, deck.x, deck.y, deck.z, player.getYRot(), player.getXRot());
+            CrewP1bTest.cap("SCOPE-M1：坦克炮塔上放 II 型现代炮镜（cannonscope_2）绑定炮座；旁边 rcws=true 的 I 型方块；地面第二门 CBC 炮 G 和它旁边的炮镜方块 B");
+        }
+        if (m == 8) {
+            Vec3 s2w = world(level, S2), bw = Vec3.atCenterOf(B);
+            say(String.format(Locale.ROOT, "S2 world (%.1f, %.1f, %.1f), B (%.1f, %.1f, %.1f): %.1f apart (C1 needs > 24)", s2w.x, s2w.y, s2w.z, bw.x, bw.y, bw.z, s2w.distanceTo(bw)));
+            check("setup: S2 bound to F, R rcws bound to F (sorts first), G assembled, B bound to G, S2-B > 24",
+                    level.getBlockEntity(S2) instanceof ModernCannonScopeBlockEntity a && mountF.equals(a.mountPos())
+                            && R != null && level.getBlockEntity(R) instanceof ModernCannonScopeBlockEntity r && r.rcws()
+                            && CannonScopeAim.isAssembled(level.getBlockEntity(G)) && level.getBlockEntity(B) instanceof ModernCannonScopeBlockEntity
+                            && s2w.distanceTo(bw) > 24);
+        }
+        // ---- 4.2#13: right-click the rcws block -> the weapon-station path, no M1
+        if (m == 10) {
+            com.yourname.radaraddon.rcws.RcwsStationOpener.opened = 0;
+            use(level, player, R);
+        }
+        if (m == 16) {
+            check("4.2#13 rcws block right-click -> RcwsStationOpener.openFromBlock (" + com.yourname.radaraddon.rcws.RcwsStationOpener.opened + "), not occupied ("
+                            + CannonScopeOccupancy.occupant(level, mountF) + "), no lone view on the client (" + clientLoneOpen + ")",
+                    com.yourname.radaraddon.rcws.RcwsStationOpener.opened == 1 && CannonScopeOccupancy.occupant(level, mountF) == null && !clientLoneOpen);
+        }
+        // ---- 4.2#1a: lone entry through the block (real CannonScope1Block.use -> enterFromBlock)
+        if (m == 20) {
+            dropsBase = RadarAddonNetwork.serverSent(EnterModernCannonScopePacket.class);
+            use(level, player, S2);
+        }
+        if (m == 26) {
+            check("4.2#1a lone entry (click the II block): occupied by the player " + CannonScopeOccupancy.isOccupiedBy(level, mountF, u) + ", EnterModernCannonScopePacket sent "
+                    + (RadarAddonNetwork.serverSent(EnterModernCannonScopePacket.class) - dropsBase), CannonScopeOccupancy.isOccupiedBy(level, mountF, u)
+                    && RadarAddonNetwork.serverSent(EnterModernCannonScopePacket.class) - dropsBase == 1);
+        }
+        if (m == 44) {
+            check("4.2#1a the client opened the lone M1 view (CannonScopeClientController.isModernOpen " + clientLoneOpen + ")", clientLoneOpen);
+            cmd("shot m1-lone.png");
+        }
+        // ---- 4.2#2b positive: the occupant beside the gun - steer passes (GPS hold notes it), fire passes the guard
+        if (m == 50) {
+            snap = guardLog(u);
+            cmd("pkt steer " + mountF.getX() + " " + mountF.getY() + " " + mountF.getZ());
+        }
+        if (m == 56) {
+            var hold = CannonScopeGps.get(u);
+            long d = drops(snap, guardLog(u));
+            boolean fireOk = ScopeAloneGuard.allow(player, level, mountF, ScopeAloneRules.FIRE);
+            check("4.2#2b occupant beside the gun: steer packet passed (GPS hold " + (hold == null ? null : hold.mount) + ", drops " + d + "), fire passes the guard (" + fireOk + ")",
+                    hold != null && mountF.equals(hold.mount) && d == 0 && fireOk);
+        }
+        // ---- 4.2#2b (c): one fire packet a tick for 20 ticks -> at most 5 through (FIRE_GAP 4)
+        if (m == 62) {
+            cmd("pkt fire " + G.getX() + " " + G.getY() + " " + G.getZ());     // not occupied: one logged line opens a 100-tick window
+        }
+        if (m == 66) {
+            snap = guardLog(u);
+            cmd("burst fire " + mountF.getX() + " " + mountF.getY() + " " + mountF.getZ() + " 20");
+        }
+        if (m == 95) {
+            long d = drops(snap, guardLog(u));
+            check("4.2#2b (c) 20 fire packets in 20 ticks from the occupant: dropped " + d + ", through " + (20 - d) + " (<= 5; the game times they were handled at: [P3S-MAIN] server handles lines)", d >= 15 && 20 - d <= 5 && 20 - d >= 1);
+        }
+        if (m == 168 || m == 289 || m == 399 || m == 519) waitFor = "guardquiet";
+        // ---- 4.2#2b (b): occupied, 30 blocks from the anchor (the block S2)
+        if (m == 170) {
+            angF = angles(level, mountF);
+            cmd("dropLoneLocal");                                // a forging client keeps the occupancy: no exit packet when it walks off
+            Vec3 a = world(level, S2), far = a.add(-30, 0, 0);
+            player.teleportTo(level, far.x, CrewP1bTest.o.getY() + 1, far.z, player.getYRot(), player.getXRot());
+            snap = guardLog(u);
+            forged("(b) occupant 30 blocks from the anchor", mountF);
+        }
+        if (m == 182) {
+            forgedCheck(level, "4.2#2b (b) occupied, 30 from the anchor", mountF, 4);
+            player.teleportTo(level, deck.x, deck.y, deck.z, player.getYRot(), player.getXRot());
+            CannonScopeOccupancy.releasePlayer(u);               // the client closed its view locally (no exit packet): the server lets go
+        }
+        if (m == 196) check("lone released (server releasePlayer): occupant " + CannonScopeOccupancy.occupant(level, mountF), CannonScopeOccupancy.occupant(level, mountF) == null);
+        // ---- 4.2#2b (a): not occupied
+        if (m == 290) {
+            angF = angles(level, mountF);
+            snap = guardLog(u);
+            forged("(a) not occupied", mountF);
+        }
+        if (m == 302) forgedCheck(level, "4.2#2b (a) not occupied", mountF, 4);
+        // ---- review 8.6 C1: F (anchor S2) and G (anchor B) both occupied, standing at B: F's packets judged from S2
+        if (m == 310) {
+            ModernCannonScopeOps.enterAt(player, level, mountF, null, 0, 1, false, S2);
+            say("C1: enterAt(F, anchor S2) -> occupant " + CannonScopeOccupancy.occupant(level, mountF));
+        }
+        if (m == 312) {
+            ModernCannonScopeOps.enterAt(player, level, G, null, 0, 1, false, B);
+            Vec3 b = Vec3.atCenterOf(B).add(0, 0, -1.5);
+            player.teleportTo(level, b.x, b.y, b.z, player.getYRot(), player.getXRot());
+            say("C1: enterAt(G, anchor B) -> occupant " + CannonScopeOccupancy.occupant(level, G) + "; F occupied by the player " + CannonScopeOccupancy.isOccupiedBy(level, mountF, u)
+                    + ", G " + CannonScopeOccupancy.isOccupiedBy(level, G, u) + "; the player now beside B, " + String.format(Locale.ROOT, "%.1f", player.position().distanceTo(world(level, S2))) + " from S2");
+        }
+        if (m == 400) {
+            angF = angles(level, mountF);
+            snap = guardLog(u);
+            cmd("pkt fire " + mountF.getX() + " " + mountF.getY() + " " + mountF.getZ());
+            cmd("pkt steer " + mountF.getX() + " " + mountF.getY() + " " + mountF.getZ());
+        }
+        if (m == 406) {
+            long[] s2 = guardLog(u);
+            long dF = drops(snap, s2);
+            snap = s2;
+            say("C1: F packets dropped " + dF);
+            dropsBase = (int) dF;
+            cmd("pkt fire " + G.getX() + " " + G.getY() + " " + G.getZ());
+            cmd("pkt steer " + G.getX() + " " + G.getY() + " " + G.getZ());
+        }
+        if (m == 412) {
+            long dG = drops(snap, guardLog(u));
+            var hold = CannonScopeGps.get(u);
+            float[] a2 = angles(level, mountF);
+            boolean allowG = ScopeAloneGuard.allow(player, level, G, ScopeAloneRules.STEER), allowF = ScopeAloneGuard.allow(player, level, mountF, ScopeAloneRules.STEER);
+            check(String.format(Locale.ROOT, "C1 F + G both held, player at B: F fire / steer dropped %d of 2 (F yaw / pitch %.2f / %.2f -> %.2f / %.2f); G fire / steer dropped %d, G steer noted (GPS %s); guard F %b G %b",
+                            dropsBase, angF[0], angF[1], a2[0], a2[1], dG, hold == null ? null : hold.mount, allowF, allowG),
+                    dropsBase == 2 && dG == 0 && hold != null && G.equals(hold.mount) && !allowF && allowG && a2[0] == angF[0] && a2[1] == angF[1]);
+            cmd("exitLone");
+        }
+        if (m == 424) {
+            CannonScopeOccupancy.releasePlayer(u);
+            ScopeAloneGuard.release(u, mountF);
+            ScopeAloneGuard.release(u, G);
+            say("C1 done: occupant F " + CannonScopeOccupancy.occupant(level, mountF) + ", G " + CannonScopeOccupancy.occupant(level, G));
+        }
+        // ---- crew: driver + gunner seated, the player in the commander's seat, Shift tap -> the M1 sight
+        if (m == 430) {
+            Vec3 at = VsPhysics.pointToWorld(ship, Vec3.atCenterOf(CrewP3SScope.cmdYard).add(0, 1, -3), false);
+            player.teleportTo(level, at.x, at.y, at.z, player.getYRot(), player.getXRot());
+        }
+        if (m == 434) say("driver seated: " + CrewSeats.sit(level, CrewP3SScope.driverYard, driverMan) + ", gunner seated: " + CrewSeats.sit(level, CrewP3SScope.gunnerYard, gunnerMan));
+        if (m == 440) {
+            say("player seated in the commander seat: " + CrewSeats.sit(level, CrewP3SScope.cmdYard, player));
+            cmd("wait 10");
+            cmd("shift");
+            waitFor = "sight";
+        }
+        if (m == 470) {
+            CrewGunOptics o = rec.optics(level, ship);
+            say("optics " + o);
+            check("4.2#1b crew entry: optics kind " + (o == null ? -1 : o.kind()) + " (3 = M1 thermal), reticle " + (o == null ? null : o.reticle()) + " (" + CrewScopeRead.M1_RETICLE
+                            + "), m1 " + (o != null && o.m1()) + " - the II block wins over the T0 scope hung on the same mount and over the rcws block R (lower coordinate)",
+                    o != null && o.kind() == 3 && CrewScopeRead.M1_RETICLE.equals(o.reticle()) && o.m1());
+            check("4.2#1b client: M1 HUD open (CrewGunView.m1Open " + clientM1Open + ")", clientM1Open);
+            check("crew holds F (CrewGun.crewHolds " + CrewGun.crewHolds(level, mountF) + ", state " + CrewGun.state(CrewP3SScope.shipId) + ")", CrewGun.crewHolds(level, mountF));
+            cmd("look hull");
+            cmd("wait 10");
+            cmd("shot m1-day.png");
+        }
+        // ---- 4.2#2 / #2d order 2: the crew holds F, then a lone entry -> refused
+        if (m == 490) {
+            ModernCannonScopeOps.enterAt(player, level, mountF, null, 0, 1, false, S2);
+            check("4.2#2d (take, then lone entry): enterAt refused - occupant " + CannonScopeOccupancy.occupant(level, mountF) + ", crew holds " + CrewGun.crewHolds(level, mountF)
+                    + ", owner " + rec.owner(level, ship) + ", state " + CrewGun.state(CrewP3SScope.shipId), CannonScopeOccupancy.occupant(level, mountF) == null && CrewGun.crewHolds(level, mountF));
+        }
+        // ---- 4.2#2b crew-held: the seated player's forged lone packets
+        if (m == 520) {
+            angF = angles(level, mountF);
+            snap = guardLog(u);
+            forged("crew holds the gun (the seated player is not the scope's occupant)", mountF);
+        }
+        if (m == 532) forgedCheck(level, "4.2#2b crew holds F, the seated player not the occupant", mountF, 4);
+        // ---- 4.2#2d order 1: sight closed (crew not holding), lone occupancy first, then the crew view -> HAND, no take
+        if (m == 536) {
+            cmd("shift");
+            waitFor = "nosight";
+        }
+        if (m == 546) {
+            boolean before = CrewGun.crewHolds(level, mountF);
+            boolean occ = CannonScopeOccupancy.tryOccupy(level, mountF, u);
+            ScopeAloneGuard.anchor(u, mountF, S2);
+            takesAt = rec.takes;
+            say("2d order 1: sight closed, crew holds " + before + "; lone occupancy (tryOccupy + anchor, enterAt's own two steps, no client view) " + occ);
+            cmd("shift");                                        // P3 (card 3.1.3 "不改"): HAND_OWNED -> the view stays shut, the state line shows
+        }
+        if (m == 576) {
+            check("4.2#2d (lone first, then the crew view): owner " + rec.owner(level, ship) + " (HAND " + CrewGunRules.OWNER_HAND + "), state " + CrewGun.state(CrewP3SScope.shipId)
+                            + " (HAND_OWNED " + CrewGunRules.HAND_OWNED + "), crew holds " + CrewGun.crewHolds(level, mountF) + ", takes +" + (rec.takes - takesAt) + ", occupant " + CannonScopeOccupancy.occupant(level, mountF),
+                    rec.owner(level, ship) == CrewGunRules.OWNER_HAND && CrewGun.state(CrewP3SScope.shipId) == CrewGunRules.HAND_OWNED && !CrewGun.crewHolds(level, mountF)
+                            && rec.takes == takesAt && u.equals(CannonScopeOccupancy.occupant(level, mountF)));
+            CannonScopeOccupancy.release(level, mountF, u);
+            ScopeAloneGuard.release(u, mountF);
+            say("2d order 1: lone released; Shift tap to reopen the crew sight (it stayed closed: state HAND_OWNED refuses the view)");
+            cmd("wait 10");
+            cmd("shift");
+            waitFor = "sight";
+        }
+        if (m == 600) check("lone released -> the crew holds F again (" + CrewGun.crewHolds(level, mountF) + ", state " + CrewGun.state(CrewP3SScope.shipId) + ")", CrewGun.crewHolds(level, mountF));
+        // ---- 4.2#3 ranging: walls at 10 / 150 / 300 / 1200, three real E presses each
+        if (m == 610 && !clientSightOpen) {
+            cmd("shift");
+            waitFor = "sight";
+        }
+        if (m == 620) sightLine(level);
+        for (int i = 0; i < RANGES.length; i++) {
+            long b = RANGE0 + i * 70L;
+            int h = RANGES[i] == 10 ? 1 : 3;
+            if (m == b) {
+                sightLine(level);
+                wallNow = new Vec3[]{origin, dir, new Vec3(RANGES[i], h, 0)};
+                wall(level, origin, dir, RANGES[i], h, true);
+            }
+            if (m == b + 6) say(String.format(Locale.ROOT, "RANGE wall %d: true distance from the sight point %.2f (sight (%.2f, %.2f, %.2f) dir (%.4f, %.4f, %.4f))",
+                    RANGES[i], trueDist(level, origin, dir), origin.x, origin.y, origin.z, dir.x, dir.y, dir.z));
+            if (m == b + 8 || m == b + 22 || m == b + 36) {
+                say("RANGE wall " + RANGES[i] + ": real E press");
+                cmd("key E");
+                if (RANGES[i] == 300 && m == b + 36) cmd("shots3");
+            }
+            if (RANGES[i] == 1200 && m == b + 52) {
+                say("RANGE (a): after the FAR reading - real X held + wheel down one notch");
+                cmd("keydown X");
+                cmd("wait 2");
+                cmd("scroll -1");
+                cmd("wait 2");
+                cmd("keyup X");
+            }
+            if (m == b + 66) wall(level, wallNow[0], wallNow[1], wallNow[2].x, (int) wallNow[2].y, false);
+        }
+        // ---- 4.2#4 multi-return: fence row at 150 (the line grazes its top), wall at 300
+        long mr = RANGE0 + RANGES.length * 70L + 10;
+        if (m == mr) {
+            sightLine(level);
+            wall(level, origin, dir, 300, 3, true);
+            fence(level, true);
+        }
+        if (m == mr + 8 || m == mr + 16) aimAtFence(level);
+        if (m == mr + 26) {
+            sightLine(level);
+            Vec3 up = dir.add(0, 0.0005, 0).normalize();
+            BlockPos f = fences.get(4);
+            Vec3 tgt = new Vec3(origin.add(dir.scale(150)).x, f.getY() + 0.97, origin.add(dir.scale(150)).z);
+            say(String.format(Locale.ROOT, "MULTI true distances: line %.2f, the spot's upper ray (+0.5 mrad) %.2f, straight at the fence top -0.03 %.2f; dir (%.5f, %.6f, %.5f), line height at 150 %.3f; fence %s = %s",
+                    trueDist(level, origin, dir), trueDist(level, origin, up), trueDist(level, origin, tgt.subtract(origin)), dir.x, dir.y, dir.z, origin.add(dir.scale(150)).y, f, level.getBlockState(f)));
+            cmd("key E");
+        }
+        if (m == mr + 40) {
+            cmd("lastret true");
+            cmd("key E");
+        }
+        if (m == mr + 56) {
+            cmd("lastret false");
+            lookYaw = Float.NaN;
+            lookPitch = Float.NaN;
+            cmd("look hull");
+        }
+        if (m == mr + 60) {
+            fence(level, false);
+            wall(level, origin, dir, 300, 3, false);
+        }
+        // ---- lead: a 3 x 5 wall at 150 moving sideways at 8 m/s, the sight tracking it; lase after 30 ticks
+        long ld = mr + 70;
+        if (m == ld) {
+            sightLine(level);
+            moveC0 = origin.add(dir.scale(150)).add(side.scale(-6));
+            moveK = 0;
+            say("LEAD: target wall 3 x 5 at 150 moving along " + side + " at 8 m/s (0.4 / tick)");
+        }
+        if (m == ld + 32) {
+            say("LEAD: real E press while tracking");
+            cmd("key E");
+        }
+        if (m == ld + 44) {
+            double[] v = rec.lastVel;
+            double along = v[0] * side.x + v[1] * side.y + v[2] * side.z, mag = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+            say(String.format(Locale.ROOT, "LEAD: BenchGunBackend last aim (%.1f, %.1f, %.1f), velMps (%.3f, %.3f, %.3f) |v| %.3f, along the target's motion %.3f (truth 8.000)",
+                    rec.lastAim.x, rec.lastAim.y, rec.lastAim.z, v[0], v[1], v[2], mag, along));
+            check(String.format(Locale.ROOT, "lead (info, card 4.2#5 not on the bench): velMps along the target's motion %.2f vs 8.00 (within 1.0)", along), Math.abs(along - 8) <= 1.0);
+            moveC0 = null;
+            clearMove(level);
+            lookYaw = Float.NaN;
+            lookPitch = Float.NaN;
+            cmd("look hull");
+            cmd("wait 6");
+        }
+        // ---- 4.2#2c key swallow + 4.2#8 thermal
+        long ks = ld + 60;
+        if (m == ks) {
+            sightLine(level);
+            Vec3 c = origin.add(dir.scale(25));
+            BlockPos base = BlockPos.containing(c.x, CrewP1bTest.o.getY(), c.z);
+            int top = (int) Math.floor(c.y) - 1;
+            for (int y = base.getY(); y < top; y++) level.setBlock(new BlockPos(base.getX(), y, base.getZ()), Blocks.STONE.defaultBlockState(), 3);
+            cow = EntityType.COW.create(level);
+            cow.moveTo(base.getX() + 0.5, top, base.getZ() + 0.5, 90, 0);
+            ((net.minecraft.world.entity.Mob) cow).setNoAi(true);
+            cow.setYBodyRot(90);                                 // facing the tank (-x): its model then fills its bounding box across the view
+            cow.setYHeadRot(90);
+            level.addFreshEntity(cow);
+            say(String.format(Locale.ROOT, "THERMAL: a cow (no AI) on a pillar 25 ahead at (%.1f, %d, %.1f), id %d", base.getX() + 0.5, top, base.getZ() + 0.5, cow.getId()));
+            lasesBefore = clientLases;
+            cmd("closescreen");
+            cmd("wait 2");
+            cmd("screen before-E");
+            cmd("key E");
+            cmd("wait 4");
+            cmd("screen after-E-in-sight");
+        }
+        if (m == ks + 20) {
+            check("4.2#2c E in the M1 sight: a lase went out (client readings " + lasesBefore + " -> " + clientLases + "), screen " + clientScreen + " (null)",
+                    clientLases > lasesBefore && "null".equals(clientScreen));
+            cmd("key T");
+            cmd("wait 4");
+            cmd("screen after-T-in-sight");
+        }
+        if (m == ks + 30) check("4.2#2c T in the M1 sight: no chat (screen " + clientScreen + "), thermal on (see CLIENT m1Thermal)", "null".equals(clientScreen));
+        if (m == ks + 100) {
+            cmd("roi");
+            cmd("shot m1-thermal-white.png");
+            cmd("wait 6");
+            cmd("roi");
+            cmd("shot m1-thermal-white-2.png");
+            cmd("wait 6");
+            cmd("keydown Control_L");
+            cmd("wait 2");
+            cmd("key T");
+            cmd("wait 2");
+            cmd("keyup Control_L");
+            cmd("wait 8");
+            cmd("roi");
+            cmd("shot m1-thermal-black.png");
+            cmd("wait 6");
+            cmd("roi");
+            cmd("shot m1-thermal-black-2.png");
+            cmd("wait 4");
+            cmd("keydown Control_L");
+            cmd("wait 2");
+            cmd("key T");
+            cmd("wait 2");
+            cmd("keyup Control_L");
+            cmd("wait 4");
+            cmd("key T");
+            cmd("wait 4");
+            cmd("key Escape");
+            cmd("wait 4");
+            cmd("screen after-Esc-in-sight");
+            cmd("closescreen");
+            cmd("wait 4");
+            waitFor = "idle";
+        }
+        // ---- 4.2#11 frame times: M1 day sight, then the P3 sight (no modern scope, no T0 scope) at the same camera
+        long fr = ks + 110;
+        if (m == fr) {
+            cmd("frames m1day");
+            framesDone = false;
+            waitFor = "frames";
+        }
+        if (m == fr + 1) {
+            level.setBlock(S2, Blocks.AIR.defaultBlockState(), 3);
+            brokeAt = level.getGameTime();
+            ItemStack t0 = CannonScopeAttachments.remove(level, mountF);
+            say("P3 view / 4.2#1: the II block S2 broken (setBlock air), the T0 scope taken off (" + t0 + ") - ticks until the crew sight leaves M1 follow");
+            waitFor = "p3view";
+        }
+        if (m == fr + 2) {
+            say("P3 view reached (optics " + rec.optics(level, ship) + ")");
+            long dt = level.getGameTime() - brokeAt;
+            check("4.2#1 II block broken -> the client's crew sight left M1 (P3 view, no scope) after " + dt + " ticks (<= 20)", dt <= 21);
+            cmd("wait 20");
+            cmd("shot p3-generic-sight.png");
+            cmd("frames p3");
+            framesDone = false;
+            waitFor = "frames";
+        }
+        // ---- 4.2#12: M1 thermal on, then /radar_crew leave -> the M1 state cleaned up
+        if (m == fr + 3) {
+            placeScope(level, S2, true, mountF, false);
+            say("S2 placed again and bound to F");
+            waitFor = "m1view";
+        }
+        if (m == fr + 4) {
+            cmd("key T");
+            cmd("wait 6");
+            cmd("state before-leave");
+        }
+        if (m == fr + 20) {
+            server.getCommands().performPrefixedCommand(player.createCommandSourceStack(), "radar_crew leave");
+            say("leave command; riding " + player.getVehicle());
+            cmd("wait 4");
+            cmd("state after-leave");
+        }
+        if (m == fr + 26) {
+            cmd("closescreen");
+            cmd("wait 4");
+            cmd("screen before-E-off-sight");
+        }
+        if (m == fr + 30) {
+            check("4.2#12 /radar_crew leave: off the seat " + !(player.getVehicle() instanceof CrewSeatEntity) + ", crew state " + CrewGun.state(CrewP3SScope.shipId)
+                            + ", crew holds " + CrewGun.crewHolds(level, mountF) + " (client lines: CLIENT state after-leave)",
+                    !(player.getVehicle() instanceof CrewSeatEntity) && !CrewGun.crewHolds(level, mountF));
+            // 4.2#2c out of the sight: E opens the inventory, T the chat
+            cmd("key E");
+            cmd("wait 4");
+            cmd("screen after-E-off-sight");
+            cmd("closescreen");
+            cmd("wait 4");
+            cmd("key T");
+            cmd("wait 4");
+            cmd("screen after-T-off-sight");
+            cmd("closescreen");
+            waitFor = "idle";
+        }
+        if (m == fr + 31) CrewP3SScope.finish(server);
+    }
+
+    static List<BlockPos> fences = new ArrayList<>();
+
+    /** A row of 9 single fences across the line at 150, one below the line's block (top edge = floor(h) + 0.5). */
+    static void fence(ServerLevel level, boolean place) {
+        if (place) {
+            Vec3 c = origin.add(dir.scale(150));
+            int cx = ((int) Math.floor(c.x)) >> 4, cz = ((int) Math.floor(c.z)) >> 4;
+            level.setChunkForced(cx, cz, true);
+            level.getChunk(cx, cz);
+            fences.clear();
+            int y = (int) Math.floor(c.y) - 1;
+            for (int a = -4; a <= 4; a++) {
+                BlockPos p = BlockPos.containing(c.add(side.scale(a)));
+                p = new BlockPos(p.getX(), y, p.getZ());
+                level.setBlock(p, Blocks.OAK_FENCE.defaultBlockState(), 3);
+                fences.add(p);
+            }
+            for (BlockPos p : fences) level.getBlockState(p).updateShape(Direction.NORTH, Blocks.AIR.defaultBlockState(), level, p, p.north());
+            say(String.format(Locale.ROOT, "fence row (9 oak fences) at 150, block y %d (collision top %.2f), line height there %.3f", y, y + 1.5, c.y));
+        } else {
+            for (BlockPos p : fences) level.setBlock(p, Blocks.AIR.defaultBlockState(), 3);
+            say("fence row removed");
+        }
+    }
+
+    /** Point the line 0.03 below the top of the fence's own block cell at 150 (the spot's upper ray passes over it, the rest hit). */
+    static void aimAtFence(ServerLevel level) {
+        sightLine(level);
+        BlockPos f = fences.get(4);
+        Vec3 c = origin.add(dir.scale(150));
+        Vec3 target = new Vec3(c.x, f.getY() + 1.0 - 0.03, c.z);   // 0.03 below the fence cell's top: rays test only the cells they cross
+        float[] yp = lookAt(origin, target);
+        lookYaw = yp[0];
+        lookPitch = yp[1];
+        say(String.format(Locale.ROOT, "MULTI: look %.4f / %.4f at (%.2f, %.3f, %.2f) from the sight (%.3f, %.3f, %.3f)", yp[0], yp[1], target.x, target.y, target.z, origin.x, origin.y, origin.z));
+    }
+
+    static List<BlockPos> moving = new ArrayList<>();
+
+    static void clearMove(ServerLevel level) {
+        for (BlockPos p : moving) level.setBlock(p, Blocks.AIR.defaultBlockState(), 3);
+        moving.clear();
+    }
+
+    /** The lead target: re-placed every tick 0.4 further along {@link #side}; the client keeps the line on its centre. */
+    static void moveTarget(ServerLevel level) {
+        Vec3 c = moveC0.add(side.scale(0.4 * moveK++));
+        int cx = ((int) Math.floor(c.x)) >> 4, cz = ((int) Math.floor(c.z)) >> 4;
+        level.setChunkForced(cx, cz, true);
+        level.getChunk(cx, cz);
+        List<BlockPos> now = new ArrayList<>();
+        for (int a = -1; a <= 1; a++) for (int v = -2; v <= 2; v++) now.add(BlockPos.containing(c.add(side.scale(a)).add(0, v, 0)));
+        for (BlockPos p : moving) if (!now.contains(p)) level.setBlock(p, Blocks.AIR.defaultBlockState(), 3);
+        for (BlockPos p : now) if (!moving.contains(p)) level.setBlock(p, Blocks.STONE.defaultBlockState(), 3);
+        moving = now;
+        Vec3 sl = rec.lastSight != null ? rec.lastSight : origin;
+        float[] yp = lookAt(sl, c);
+        lookYaw = yp[0];
+        lookPitch = yp[1];
+        if (moveK % 10 == 1) say(String.format(Locale.ROOT, "LEAD target centre (%.2f, %.2f, %.2f) k %d, look %.3f / %.3f", c.x, c.y, c.z, moveK, yp[0], yp[1]));
+    }
+}

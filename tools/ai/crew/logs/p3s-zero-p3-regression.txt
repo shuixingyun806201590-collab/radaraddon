@@ -1,0 +1,23 @@
+# CREW-P3S zero increment: P3 scenario (-Dcrew.p3=gun) on the same bench jar, CHECK / RESULT lines; cut at 240
+CREWP1B [P3] CHECK PASS rounds counted from the double chest once: ap 3 / he 2 / carts 4 (3 / 2 / 4)
+CREWP1B [P3] CHECK PASS Shift tap kept the player seated
+CREWP1B [P3] CHECK PASS the gun is laid along the line of sight (0.43 deg)
+CREWP1B [P3] CHECK PASS 8.5-C the sight's intent reached the gun every tick: 100 of 100 t
+CREWP1B [P3] CHECK PASS one trigger press -> one round (1)
+CREWP1B [P3] CHECK PASS R -> next round HE (true)
+CREWP1B [P3] CHECK PASS reload took real rounds: HE / cartridge out of the chest (ap 3 he 1 carts 3)
+CREWP1B [P3] CHECK PASS takeover -> state HAND_OWNED, released without a write (3, releases 1, stops 0)
+CREWP1B [P3] CHECK PASS gunner dead -> state NO_GUNNER (4)
+CREWP1B [P3] CHECK PASS after the gunner died: one more release, this one stopping the mount (2 / 1)
+CREWP1B [P3] CHECK PASS no round after the gunner died (1 vs 1)
+CREWP1B [P3] CHECK PASS 8.5-D a 10-tick Shift press kept the player seated (server)
+CREWP1B [P3] CHECK PASS Shift held 0.6 s -> got off
+CREWP1B [P3] CHECK PASS /radar_crew leave -> got off (seated before: true)
+CREWP1B [P3] CHECK PASS 8.5-B Shift in a boat (not a crew seat) gets off at once
+CREWP1B [P3] CHECK PASS Q9 AI gun, player at the commander's seat -> AI_OWNED, not taken (2, takes 195)
+CREWP1B [P3] CHECK PASS Q9 player in the gunner's seat takes the AI's gun -> IDLE held, take every tick, nothing laid (5, takes +15, aims 146, stops 1)
+CREWP1B [P3] CHECK PASS Q9 TAOV controller never taken over -> TAOV_OWNED, let go, nothing stopped (6, let go 3, stops 1)
+CREWP1B [P3] CHECK PASS Q9 back to our AI with the player still in the gunner's seat -> taken again (5, takes +7)
+CREWP1B [P3] CHECK PASS campaign unit with a player in the gunner's seat -> CAMPAIGN_OWNED, not taken, let go, nothing stopped (7, takes +0, let go 4, stops 1)
+CREWP1B [P3] CHECK PASS Q9 player left the gunner's seat -> AI_OWNED or crew session over (state -1: no player left in a crew seat), let go (the AI lays again), no stop written (-1, let go 5, stops 1, riding null)
+CREWP1B [P3] RESULT mode gun: PASS [PASS rounds counted from the double chest once: ap 3 / he 2 / carts 4 (3 / 2 / 4), PASS Shift tap kept the player seated, PASS the gun is laid along the line of sight (0.43 deg), PASS 8.5-C the sight's in

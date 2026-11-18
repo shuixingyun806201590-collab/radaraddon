@@ -16,18 +16,18 @@
    "y": 270
   },
   "bend=up,facing=south": {
-   "model": "radaraddon:block/limb_joint_wide"
+   "model": "radaraddon:block/limb_joint_wide_up"
   },
   "bend=up,facing=west": {
-   "model": "radaraddon:block/limb_joint_wide",
+   "model": "radaraddon:block/limb_joint_wide_up",
    "y": 90
   },
   "bend=up,facing=north": {
-   "model": "radaraddon:block/limb_joint_wide",
+   "model": "radaraddon:block/limb_joint_wide_up",
    "y": 180
   },
   "bend=up,facing=east": {
-   "model": "radaraddon:block/limb_joint_wide",
+   "model": "radaraddon:block/limb_joint_wide_up",
    "y": 270
   }
  }

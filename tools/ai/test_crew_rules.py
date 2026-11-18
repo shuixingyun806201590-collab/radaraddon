@@ -6,6 +6,10 @@ CrewBoardState, CrewSeatCheck; no Minecraft types) with a Java test main and run
   --mutate   : apply each source mutation to a copy, recompile, run -> every mutation must be KILLED (some check fails)
   --only=NAME: run just the mutation(s) whose name contains NAME (shows the failing checks = regression demo, acceptance 3)
 Source contract (9c): inside crew/, only CrewTaovBridge may import com.verr1 (TAOV).
+CREW-P3S (docs/ai/tasks/2026-11-18-crew-p3s-scope.md 4.1): manual traverse in mount-local angles, the manual lay point
+(sight + dir x RangeZero), the optics clamp, the four sight-state exits; layer contract: crew/client may use only
+cannon.CannonScopeAttachments / cannon.CannonScopeBallistics / client.CannonScopeOptics of the scope classes, and nothing
+under crew/ ever occupies the scope (CannonScopeOccupancy.tryOccupy / CannonScopeClientController never referenced).
 Offline harness only: "harness passes", never "game verified".
 """
 import os
@@ -20,10 +24,17 @@ PKG = os.path.join(ROOT, "src", "main", "java", "com", "yourname", "radaraddon",
 REAL = ["CrewRules.java", "CrewApproach.java", "CrewSeatAssign.java", "CrewBoardState.java", "CrewSeatCheck.java",
         "CrewSeatCandidate.java", "CrewSeatVerdict.java", "CrewAssignSeat.java", "CrewAssignCrew.java", "CrewAssignPick.java",
         "CrewBoardIn.java", "CrewBoardOut.java", "CrewMoves.java", "CrewDriveIntent.java", "CrewDriveRules.java",
-        "CrewCommandRules.java", "CrewWheelModel.java", "CrewGunIntent.java", "CrewGunRules.java", "CrewAmmoRules.java"]
+        "CrewCommandRules.java", "CrewWheelModel.java", "CrewGunIntent.java", "CrewGunRules.java", "CrewAmmoRules.java",
+        "CrewGunOptics.java", "CrewGunOpticsCache.java", "CrewGunSightBook.java",
+        # CREW-P3T part B: the turret gunner's pure rules / hold (crew/backend) and TURRET's lease they run over (pure)
+        "backend/TurretCrewRules.java", "backend/TurretCrewHold.java", "../turret/TurretLease.java", "../turret/TurretLeaseRules.java"]
 
 HARNESS = r'''
 import com.yourname.radaraddon.crew.*;
+import com.yourname.radaraddon.crew.backend.TurretCrewHold;
+import com.yourname.radaraddon.crew.backend.TurretCrewRules;
+import com.yourname.radaraddon.turret.TurretLease;
+import com.yourname.radaraddon.turret.TurretLeaseRules;
 import java.util.*;
 
 public class CrewChecks {
@@ -49,6 +60,21 @@ public class CrewChecks {
     return new CrewBoardIn(now, 900, 9, 0, 30, speed, true, true, false, true, true, true, true, lastProgress, queued, replans, false, false, false, false, false, false);
   }
   static CrewBoardIn walk(long now, double horiz, double toSeat){ return in(now, 0, horiz, 0, toSeat, 0, true, true, false, true, true, true, true); }
+
+  /** CREW-P3T: a stand-in turret (its own real TurretLease) and the calls the hold makes on it, in order. */
+  static final class T {
+    final String name; final TurretLease lease = new TurretLease(); boolean removed, gun = true, active = true, stowing;
+    T(String n){ name = n; }
+  }
+  static final List<String> CALLS = new ArrayList<>();
+  static final TurretCrewHold.Ops<T> OPS = new TurretCrewHold.Ops<T>() {
+    public boolean gone(T r){ return r.removed; }
+    public boolean hasGun(T r){ return r.gun; }
+    public void hold(T r, long now){ CALLS.add("hold " + r.name); TurretLeaseRules.hold(r.lease, TurretLease.CREW, now, r.active, r.stowing); }
+    public void haltRing(T r){ CALLS.add("haltRing " + r.name); r.lease.release(TurretLease.CREW); }
+    public void haltGun(T r){ CALLS.add("haltGun " + r.name); r.lease.release(TurretLease.CREW); }
+  };
+  static int count(String c){ int n = 0; for (String x : CALLS) if (x.equals(c)) n++; return n; }
 
   public static void main(String[] a){
     // ---------------- CrewRules
@@ -528,6 +554,202 @@ public class CrewChecks {
     ok(CrewBoardState.step(CrewBoardState.ROUTE, rt(1300, 0, 1000, CrewRules.queueHolds(1300, 1150), 0, true, true, false, true, true)).action() == CrewBoardState.A_WAIT, "C1: queued 150 t at a hatch -> wait");
     ok(CrewBoardState.step(CrewBoardState.ROUTE, rt(1300, 0, 1000, CrewRules.queueHolds(1300, 1050), 0, true, true, false, true, true)).action() == CrewBoardState.A_REPLAN, "C1: queued 250 t -> stuck, re-plan (no endless mutual wait)");
 
+    // ---------------- CREW-P3S T0 gun scope for the crew (card 4.1)
+    double[] st;
+    st = CrewGunRules.steer(0, 0, CrewGunRules.K_UP, 0.4, -10, 20);
+    ok(near(st[0], 0) && near(st[1], 0.4), "P3S steer W: pitch + sensitivity");
+    st = CrewGunRules.steer(0, 0, CrewGunRules.K_DOWN, 0.4, -10, 20);
+    ok(near(st[1], -0.4) && near(st[0], 0), "P3S steer S: pitch - sensitivity");
+    st = CrewGunRules.steer(0, 0, CrewGunRules.K_LEFT, 0.4, -10, 20);
+    ok(near(st[0], -0.4) && near(st[1], 0), "P3S steer A: yaw - sensitivity (left)");
+    st = CrewGunRules.steer(0, 0, CrewGunRules.K_RIGHT, 1.5, -10, 20);
+    ok(near(st[0], 1.5) && near(st[1], 0), "P3S steer D: yaw + sensitivity (right, step = the sensitivity set)");
+    st = CrewGunRules.steer(12, 3, 0, 0.4, -10, 20);
+    ok(near(st[0], 12) && near(st[1], 3), "P3S steer: no key, no move");
+    st = CrewGunRules.steer(0, 0, CrewGunRules.K_UP | CrewGunRules.K_DOWN | CrewGunRules.K_LEFT | CrewGunRules.K_RIGHT, 0.4, -10, 20);
+    ok(near(st[0], 0) && near(st[1], 0), "P3S steer: opposite keys cancel");
+    double[] w20 = {0, 0};
+    for (int i = 0; i < 20; i++) w20 = CrewGunRules.steer(w20[0], w20[1], CrewGunRules.K_UP, 0.4, -10, 20);
+    ok(Math.abs(w20[1] - 8.0) < 1e-9, "P3S W held 20 ticks = 20 x sensitivity (4.2 S2): " + w20[1]);
+    st = CrewGunRules.steer(0, 19.9, CrewGunRules.K_UP, 0.4, -10, 20);
+    ok(near(st[1], 20), "P3S steer: pitch stops at the mount's pitchMax");
+    st = CrewGunRules.steer(0, -9.9, CrewGunRules.K_DOWN, 0.4, -10, 20);
+    ok(near(st[1], -10), "P3S steer: pitch stops at the mount's pitchMin");
+    st = CrewGunRules.steer(179.8, 0, CrewGunRules.K_RIGHT, 0.4, -10, 20);
+    ok(near(st[0], -179.8), "P3S steer: yaw wraps through 180");
+    st = CrewGunRules.steer(0, 50, CrewGunRules.K_UP, 0.4, Double.NaN, Double.NaN);
+    ok(near(st[1], 50.4) && near(CrewGunRules.steer(0, 89.9, CrewGunRules.K_UP, 0.4, Double.NaN, Double.NaN)[1], 90), "P3S steer: pitch range unknown -> +-90");
+    ok(CrewGunRules.steer(Double.NaN, 0, CrewGunRules.K_UP, 0.4, -10, 20) == null, "P3S steer: non-finite -> null");
+    ok(near(CrewGunRules.steer(0, 0, CrewGunRules.K_UP, 99, -90, 90)[1], CrewGunRules.SENS_MAX) && near(CrewGunRules.steer(0, 0, CrewGunRules.K_UP, Double.NaN, -90, 90)[1], 0.4), "P3S steer: sensitivity kept in range");
+    // review M2': a hull pitched 10 deg nose down, S pressed to the stop -> the LOCAL pitch ends at pitchMin, the world line 10 deg lower
+    double t10 = Math.toRadians(10);
+    double[] nose = {1, 0, 0,  0, Math.cos(t10), Math.sin(t10),  0, -Math.sin(t10), Math.cos(t10)};   // ship x, y, z axes in the world
+    double[] lp = {0, 0};
+    for (int i = 0; i < 200; i++) lp = CrewGunRules.steer(lp[0], lp[1], CrewGunRules.K_DOWN, 0.4, -10, 20);
+    double[] wl = CrewGunRules.localToWorld(lp[0], lp[1], nose);
+    ok(near(lp[1], -10), "P3S M2': hull 10 deg nose down, pressed down to the stop -> local pitch = pitchMin (-10), not stopped early");
+    ok(wl != null && Math.abs(wl[1] - 20) < 1e-6 && Math.abs(wl[0]) < 1e-6, "P3S M2': ... and the world line is 20 deg down (local -10 + hull 10): " + (wl == null ? "null" : wl[1]));
+    double[] wl0 = CrewGunRules.localToWorld(0, 0, nose);
+    ok(wl0 != null && Math.abs(wl0[1] - 10) < 1e-6, "P3S M2': local level on a nose-down hull looks 10 deg down (the camera tilts with the hull)");
+    double[] yawed = {0, 0, -1,  0, 1, 0,  1, 0, 0};                    // ship turned: its z axis points +x in the world
+    double[] wy = CrewGunRules.localToWorld(0, 0, yawed);
+    ok(wy != null && Math.abs(wy[0] + 90) < 1e-6, "P3S M2': local ahead on a hull facing +x = world yaw -90 (follows the hull)");
+    double[] back = CrewGunRules.worldToLocal(wl[0], wl[1], nose);
+    ok(back != null && Math.abs(back[0] - lp[0]) < 1e-6 && Math.abs(back[1] - lp[1]) < 1e-6, "P3S world <-> local round trip");
+    double[] scaled = {2, 0, 0,  0, 2 * Math.cos(t10), 2 * Math.sin(t10),  0, -2 * Math.sin(t10), 2 * Math.cos(t10)};
+    double[] ws = CrewGunRules.localToWorld(lp[0], lp[1], scaled);
+    ok(ws != null && Math.abs(ws[1] - 20) < 1e-6, "P3S a scaled ship's basis is normalised");
+    ok(CrewGunRules.localToWorld(0, 0, new double[]{0, 0, 0, 0, 1, 0, 0, 0, 1}) == null && CrewGunRules.localToWorld(0, 0, null) == null, "P3S bad basis -> null");
+    // review M4' / 8.7: by hand the lay point is the sight + dir x RangeZero, whatever is under the cross
+    double[] o0 = {10, 64, 10}, d0 = {0, 0, 2};
+    double[] m100 = CrewGunRules.layPoint(true, o0, d0, 100, 400), m400 = CrewGunRules.layPoint(true, o0, d0, 400, 400), mMiss = CrewGunRules.layPoint(true, o0, d0, Double.NaN, 400);
+    ok(Math.abs(m100[2] - 410) < 0.01 && Math.abs(m100[0] - 10) < 0.01 && Math.abs(m100[1] - 64) < 0.01, "P3S manual lay point = sight + dir x RangeZero (+-0.01)");
+    ok(Math.abs(m100[2] - m400[2]) < 1e-9 && Math.abs(m400[2] - mMiss[2]) < 1e-9, "P3S manual lay point does not change with the target's range (100 / 400 / miss)");
+    double[] a100 = CrewGunRules.layPoint(false, o0, d0, 100, 400), a400 = CrewGunRules.layPoint(false, o0, d0, 400, 400);
+    ok(near(a100[2], 110) && near(a400[2], 410), "P3S mouse aim lays on the range under the cross (P3 unchanged)");
+    double[] mz = CrewGunRules.manualAim(o0, new double[]{1, 0, 0}, 250);
+    ok(Math.abs(mz[0] - 260) < 0.01 && near(mz[2], 10), "P3S manualAim: another zero (250) along +x");
+    ok(Math.abs(CrewGunRules.manualAim(o0, d0, 0)[2] - (10 + CrewGunRules.MANUAL_MIN_RANGE)) < 0.01 && CrewGunRules.manualZero(0) == 50 && CrewGunRules.manualZero(300) == 300, "P3S zero 0 (unset) crosses at 50 (a point at the sight cannot be laid on)");
+    ok(CrewGunRules.manualAim(new double[]{Double.NaN, 0, 0}, d0, 100) == null && CrewGunRules.manualAim(o0, new double[]{0, 0, 0}, 100) == null, "P3S manualAim: non-finite / zero direction -> null");
+    // sensitivity (Ctrl + wheel) and scope zoom (wheel)
+    ok(near(CrewGunRules.SENS_DEFAULT, 0.4) && near(CrewGunRules.sens(0.4, 1), 0.45) && near(CrewGunRules.sens(0.4, -1), 0.35), "P3S sensitivity: default 0.4, step 0.05");
+    ok(near(CrewGunRules.sens(4.0, 1), 4.0) && near(CrewGunRules.sens(0.05, -1), 0.05) && near(CrewGunRules.sens(Double.NaN, 1), 0.45), "P3S sensitivity: 0.05..4.0");
+    ok(near(CrewGunRules.mag(2.5, 1, 1, 5), 3.0) && near(CrewGunRules.mag(5, 1, 1, 5), 5) && near(CrewGunRules.mag(1, -1, 1, 5), 1) && near(CrewGunRules.mag(1.2, -1, 1, 5), 1), "P3S zoom: 0.5 steps within magMin..magMax");
+    // review L1': optics clamped to legal values (also when decoded)
+    CrewGunOptics op = new CrewGunOptics(true, "de_88", 4f, 12f, 900, 7, 0, -10f, 20f, 4f, -0.05f, 0.01f, false);
+    ok(op.magMax() == 4f && op.magDefault() == 4f && op.rangeZero() == 500 && op.side() == 1, "P3S optics: default <= max, zero <= 500, side +-1");
+    CrewGunOptics on = new CrewGunOptics(true, null, Float.NaN, Float.POSITIVE_INFINITY, -5, 7, -3, Float.NaN, 20f, Float.NaN, 0f, -1f, true);
+    ok(on.magMax() == CrewGunOptics.MAG_MIN && on.magDefault() == CrewGunOptics.MAG_MIN && on.rangeZero() == 0 && on.side() == -1 && on.reticle().isEmpty(), "P3S optics: non-finite magnification -> magMin, zero >= 0");
+    ok(!on.pitchKnown() && on.charge() == CrewGunOptics.CHARGE_DEFAULT && on.gravity() == CrewGunOptics.GRAVITY_DEFAULT && on.drag() == CrewGunOptics.DRAG_DEFAULT, "P3S optics: unknown pitch range / ballistics -> NaN / defaults");
+    CrewGunOptics big = new CrewGunOptics(true, "us_tel", 30f, 0.2f, 100, 7, 1, 20f, -10f, 4f, -0.05f, 0.01f, false);
+    ok(big.magMax() == CrewGunOptics.MAG_CAP && big.magDefault() == CrewGunOptics.MAG_MIN && !big.pitchKnown(), "P3S optics: max <= 10, default >= magMin, inverted pitch range unknown");
+    ok(!CrewGunOptics.NONE.present() && CrewGunOptics.NONE.poceId() < 0, "P3S NONE = no scope");
+    ok(new CrewGunOptics(true, "x".repeat(400), 5f, 2f, 0, 1, 1, -10f, 20f, 4f, -0.05f, 0.01f, false).reticle().length() == CrewGunOptics.RETICLE_MAX, "P3S optics: reticle id bounded for the packet");
+    // another player's hands on the scope (modern scope) -> HAND, the crew keeps off; nothing of the crew occupies it (review B1)
+    ok(CrewGunRules.decide(true, CrewGunRules.OWNER_HAND, true, true, true) == CrewGunRules.HAND_OWNED && !CrewGunRules.holdsMount(CrewGunRules.HAND_OWNED), "P3S somebody holds the scope -> HAND, not held by the crew");
+    ok(new CrewGunIntent(true, 10, 5, 0, 0, 1, true).manual() && !new CrewGunIntent(true, 10, 5, 0, 0, 1).manual() && !new CrewGunIntent(true, 10, 95, 0, 0, 1, true).valid(), "P3S intent: manual flag, same checks (no new validation)");
+    // review L4': the four exits clear each player's sight state (optics sent / manual) and the back end's optics, once each
+    UUID pa = u(31), pb = u(32), pc = u(33);
+    CrewGunOptics oa = new CrewGunOptics(true, "de_tzf", 5f, 2.5f, 100, 7, 1, -10f, 20f, 4f, -0.05f, 0.01f, false);
+    CrewGunSightBook bk = new CrewGunSightBook();
+    ok(bk.needsSend(pa, 1, oa), "P3S optics go to a player who never got them");
+    bk.sent(pa, 1, oa);
+    ok(!bk.needsSend(pa, 1, oa) && bk.needsSend(pa, 1, CrewGunOptics.NONE) && bk.needsSend(pa, 2, oa), "P3S optics resent only when changed / another ship");
+    bk.opened(pa);
+    ok(bk.needsSend(pa, 1, oa), "P3S optics resent when the sight opens (card 3.2)");
+    ok(bk.manual(pa, 1, true) && !bk.manual(pa, 1, true) && bk.manual(pa) && bk.manual(pa, 1, false) && !bk.manual(pa), "P3S manual flag: change seen once each way");
+    // exit 1: off the seat (got off / died / other dimension / logged out / unloaded)
+    bk.sent(pa, 1, oa); bk.manual(pa, 1, true); bk.sent(pb, 1, oa); bk.manual(pb, 1, true);
+    ok(bk.retain(java.util.List.of(pb)) == 1 && !bk.has(pa) && bk.has(pb) && bk.manual(pb), "P3S exit 1 (off the seat): that player's optics / manual dropped, the other kept");
+    ok(bk.retain(java.util.List.of(pb)) == 0, "P3S exit 1 clears exactly once");
+    ok(bk.forget(pb) == 1 && bk.forget(pb) == 0 && !bk.has(pb), "P3S exit 1 (logout / dimension): once");
+    // exit 2: ship deleted / pooled
+    bk.sent(pa, 1, oa); bk.manual(pa, 1, true); bk.sent(pc, 2, oa); bk.manual(pc, 2, true);
+    ok(bk.shipGone(1) == 1 && !bk.has(pa) && bk.has(pc) && bk.shipGone(1) == 0, "P3S exit 2 (ship gone): its players' state dropped once, another ship's kept");
+    // exit 4: back end changed (mount broken / disassembled)
+    bk.sent(pa, 1, oa); bk.manual(pa, 1, true);
+    ok(bk.backendChanged(1) == 1 && !bk.manual(pa) && bk.needsSend(pa, 1, oa) && bk.backendChanged(1) == 0 && bk.has(pc), "P3S exit 4 (back end changed): optics resent / manual off, once");
+    // exit 3: server stopping
+    bk.sent(pa, 1, oa); bk.manual(pa, 1, true);
+    ok(bk.clear() == 2 && !bk.has(pa) && !bk.has(pc) && bk.clear() == 0, "P3S exit 3 (server stop): everything once");
+    // the back end's optics cache: 20 ticks, dropped by ship gone / pooled / server stop
+    CrewGunOpticsCache oc = new CrewGunOpticsCache();
+    oc.put(1, oa, 100); oc.put(2, oa, 100);
+    ok(oc.fresh(1, 100) == oa && oc.fresh(1, 119) == oa && oc.fresh(1, 120) == null && oc.last(1) == oa, "P3S optics cache: read again after 20 ticks (scope off / flipped within 20 t)");
+    ok(oc.forget(1) && !oc.forget(1) && oc.last(1) == null && oc.last(2) == oa, "P3S optics cache: ship gone / pooled drops it once");
+    ok(oc.clear() == 1 && oc.clear() == 0 && oc.size() == 0, "P3S optics cache: server stop drops all once");
+
+    // ---------------- CREW-P3T part B (card 4.5): the turret gunner
+    // owner: the turret's lease holder -> the crew's owner (CREW is free to the crew, review H1)
+    ok(TurretCrewRules.owner(TurretLease.FREE) == CrewGunRules.OWNER_FREE && TurretCrewRules.owner(TurretLease.CREW) == CrewGunRules.OWNER_FREE
+        && TurretCrewRules.owner(TurretLease.AI) == CrewGunRules.OWNER_AI && TurretCrewRules.owner(TurretLease.HAND) == CrewGunRules.OWNER_HAND, "P3T owner: FREE / CREW -> free, AI -> AI, HAND -> HAND");
+    ok(CrewGunRules.decide(true, TurretCrewRules.owner(TurretLease.CREW), true, true, true) == CrewGunRules.GUN
+        && CrewGunRules.decide(true, TurretCrewRules.owner(TurretLease.HAND), true, true, true) == CrewGunRules.HAND_OWNED, "P3T owner: the crew's own lease keeps it laying, /radar_turret makes it yield");
+    // renewal (H1): on target (no command) and idle alike, 60 ticks - the lease stays the crew's; its expiry is real
+    T tA = new T("A"), tB = new T("B");
+    TurretCrewHold<T> th = new TurretCrewHold<>();
+    CALLS.clear();
+    for (long t = 1000; t < 1060; t++) th.take(tA, t, OPS);
+    ok(tA.lease.holder(1060) == TurretLease.CREW && count("hold A") == 60, "P3T renewal: 60 ticks laid / idle, only hold() - the lease is still the crew's");
+    ok(!tA.lease.claim(TurretLease.AI, 1060) && tA.lease.claim(TurretLease.HAND, 1060), "P3T renewal: the AI cannot write meanwhile, a hand can");
+    TurretLease quiet = new TurretLease();
+    quiet.claim(TurretLease.CREW, 1000);
+    ok(quiet.holder(1041) == TurretLease.FREE, "P3T renewal: without hold() the lease runs out after 40 ticks (what renewal prevents)");
+    // hand-over (M4): the gunner moves to a seat nearer B - A let go first, then B held, in one tick; never both the crew's
+    tA = new T("A"); th = new TurretCrewHold<>(); CALLS.clear();
+    th.take(tA, 2000, OPS);
+    CALLS.clear();
+    ok(th.take(tB, 2001, OPS) && th.held() == tB, "P3T hand-over: the held turret changes");
+    ok(CALLS.equals(List.of("haltRing A", "haltGun A", "hold B")), "P3T hand-over: old let go first, then the new held (" + CALLS + ")");
+    ok(tA.lease.holder(2001) == TurretLease.FREE && tB.lease.holder(2001) == TurretLease.CREW, "P3T hand-over: never two turrets with the crew's lease");
+    boolean both = false;
+    for (long t = 2002; t < 2100; t++) { th.take(t % 20 < 10 ? tA : tB, t, OPS); both |= tA.lease.holder(t) == TurretLease.CREW && tB.lease.holder(t) == TurretLease.CREW; }
+    ok(!both, "P3T hand-over: 100 ticks of switching back and forth, no tick with both");
+    // nearest to the gunner's seat (user 11-18, Q-T2); ties: shipyard order (y, z, x)
+    int[][] rings = {{10, 64, 10}, {20, 64, 10}, {10, 64, 30}};
+    ok(TurretCrewRules.nearest(rings, new int[]{12, 64, 10}) == 0 && TurretCrewRules.nearest(rings, new int[]{19, 64, 11}) == 1 && TurretCrewRules.nearest(rings, new int[]{10, 64, 28}) == 2, "P3T nearest: the turret nearest to the seat");
+    ok(TurretCrewRules.nearest(rings, new int[]{15, 64, 10}) == 0 && TurretCrewRules.nearest(new int[][]{{20, 64, 10}, {10, 64, 10}}, new int[]{15, 64, 10}) == 1, "P3T nearest: equally near -> the first in shipyard order, whatever the list order");
+    ok(TurretCrewRules.nearest(new int[][]{{0, 65, 0}, {0, 64, 1}}, new int[]{0, 64, 0}) == 1 && TurretCrewRules.nearest(new int[][]{{10, 64, 20}, {10, 64, 0}}, new int[]{10, 64, 10}) == 1, "P3T nearest: ties broken by y, then z");
+    ok(TurretCrewRules.nearest(new int[0][], new int[]{0, 0, 0}) == -1 && TurretCrewRules.nearest(rings, null) == -1, "P3T nearest: none");
+    // the seat the gun is chosen from: the controller's; none open: the last controller's while seated; else the first seat
+    int[][] gseats = {{30, 64, 10}, {12, 64, 10}};
+    ok(CrewGunRules.gunSeat(1, 0, gseats) == 1 && CrewGunRules.gunSeat(-1, 0, gseats) == 0 && CrewGunRules.gunSeat(-1, -1, gseats) == 1 && CrewGunRules.gunSeat(-1, -1, new int[0][]) == -1, "P3T gun seat: controller, last controller, first in shipyard order");
+    int was = TurretCrewRules.nearest(rings, gseats[CrewGunRules.gunSeat(1, -1, gseats)]), now2 = TurretCrewRules.nearest(rings, gseats[CrewGunRules.gunSeat(0, 1, gseats)]);
+    ok(was == 0 && now2 == 1, "P3T the controller changes seat -> the turret nearest to the new seat");
+    // back ends (registration order = priority): turret > mount > none
+    ok(CrewGunRules.pickIndex(-1, new boolean[]{true, true}) == 0 && CrewGunRules.pickIndex(-1, new boolean[]{false, true}) == 1 && CrewGunRules.pickIndex(-1, new boolean[]{false, false}) == -1, "P3T back end: turret > CBC mount > none");
+    // user 11-18: a step up higher than a jump from where the mob stands is climbed (carried), up to 2.5 m, from beside it
+    ok(!CrewRules.stepNeedsClimb(1.0, 1.0) && CrewRules.stepNeedsClimb(1.5, 1.0) && CrewRules.stepNeedsClimb(2.5, 1.0)
+        && !CrewRules.stepNeedsClimb(2.6, 1.0) && !CrewRules.stepNeedsClimb(1.5, 1.7) && !CrewRules.stepNeedsClimb(-0.5, 0.5),
+        "climb assist: 1.5 m step climbed, a jumpable 1.0 / over 2.5 m / from 1.7 m away / a step down is not");
+    // user 11-18 "下车会掉进地里": the exit's last move is lifted onto the ground up to 2.5 m (was 1.2); none -> NaN (set down beside)
+    ok(near(CrewRules.exitLift(64, 65.8), 1.8) && near(CrewRules.exitLift(64, 63), -1) && Double.isNaN(CrewRules.exitLift(64, 67))
+        && Double.isNaN(CrewRules.exitLift(64, Double.NaN)), "exit lift: 1.8 m up onto the ground, 1 m down; 3 m / no ground -> NaN");
+    double[] hmn = {0, 64, 0}, hmx = {4, 67, 6};
+    ok(CrewRules.outsideHull(hmn, hmx, -0.4, 64, 3, 0.3) && !CrewRules.outsideHull(hmn, hmx, -0.2, 64, 3, 0.3) && !CrewRules.outsideHull(hmn, hmx, 2, 64, 3, 0.3)
+        && CrewRules.outsideHull(hmn, hmx, 2, 67, 3, 0.3) && CrewRules.outsideHull(hmn, hmx, 2, 62, 3, 0.3),
+        "put down outside the hull: half a body clear of its sides, or above / below it; at its edge or inside: no");
+    // releases, each path exactly once (card 3.2 lifecycle table, review M1)
+    T r1 = new T("R"); th = new TurretCrewHold<>(); CALLS.clear();
+    th.take(r1, 3000, OPS);
+    ok(count("hold R") == 1, "P3T lifecycle activation: the next pick takes it (hold)");
+    CALLS.clear(); r1.stowing = true; th.stop(OPS); th.letGo(OPS);
+    ok(count("haltRing R") == 1 && count("haltGun R") == 1 && th.held() == null, "P3T lifecycle stow begins: release + letGo in one tick halt once");
+    CALLS.clear(); th.letGo(OPS);
+    ok(CALLS.isEmpty(), "P3T lifecycle stowed: nothing more");
+    T r2 = new T("C"); th = new TurretCrewHold<>(); th.take(r2, 3000, OPS); CALLS.clear(); r2.removed = true; th.stop(OPS); th.letGo(OPS);
+    ok(CALLS.isEmpty() && th.held() == null, "P3T lifecycle cook-off / wreck: a removed block entity is never called");
+    T r3 = new T("D"); th = new TurretCrewHold<>(); th.take(r3, 3000, OPS); CALLS.clear(); r3.gun = false; th.stop(OPS); th.letGo(OPS);
+    ok(CALLS.equals(List.of("haltRing D")), "P3T lifecycle gun stripped: the ring's halt only (" + CALLS + ")");
+    T r4 = new T("E"); th = new TurretCrewHold<>(); th.take(r4, 3000, OPS); CALLS.clear(); th.forget(); th.letGo(OPS);
+    ok(CALLS.isEmpty() && th.held() == null, "P3T lifecycle ship gone / chunk unloaded / server stop: nothing written");
+    T r5 = new T("F"); th = new TurretCrewHold<>(); th.take(r5, 3000, OPS); r5.lease.claim(TurretLease.HAND, 3001); CALLS.clear(); th.lost(); th.letGo(OPS);
+    ok(CALLS.isEmpty() && r5.lease.holder(3001) == TurretLease.HAND, "P3T lifecycle a hand took it: nothing written, the hand keeps it");
+    T r6 = new T("G"); th = new TurretCrewHold<>(); th.take(r6, 3000, OPS); CALLS.clear(); th.stop(OPS); th.take(r6, 3001, OPS); th.letGo(OPS);
+    ok(CALLS.equals(List.of("haltRing G", "haltGun G", "hold G", "haltRing G", "haltGun G")), "P3T sight closed then reopened then let go: each path halts once (" + CALLS + ")");
+    // the rounds: the turret's stores first, then the vehicle's
+    ok(TurretCrewRules.source(2, 5) == TurretCrewRules.SRC_TURRET && TurretCrewRules.source(0, 5) == TurretCrewRules.SRC_SHIP && TurretCrewRules.source(0, 0) == TurretCrewRules.SRC_NONE, "P3T rounds: the turret's stores first, then the vehicle's");
+    int[] tot = TurretCrewRules.total(new int[]{1, 2, 3}, new int[]{10, 0, 4});
+    ok(tot[0] == 11 && tot[1] == 2 && tot[2] == 7 && TurretCrewRules.total(null, new int[]{1, 1, 1})[2] == 1, "P3T rounds: the sight counts both");
+    ok(TurretCrewRules.shotsBetween(5, 9) == 4 && TurretCrewRules.shotsBetween(9, 2) == 0, "P3T autocannon: rounds of a burst from the monotonic counter, a reloaded counter counts none");
+    // CREW-P3S user 11-18 "两种都要" (card 3.6): the zero range from the crew view (X + wheel) and from the item screen
+    oc.put(3, oa, 200);
+    ok(oc.stale(3) && oc.fresh(3, 201) == null && oc.last(3) == oa && !oc.stale(3), "P3S zero: the cache read again the same tick, the last read (ballistics) kept");
+    ok(CrewGunRules.zeroValue(9999) == 500 && CrewGunRules.zeroValue(-7) == 0 && CrewGunRules.zeroValue(300) == 300 && CrewGunRules.zeroValue(Integer.MIN_VALUE) == 0, "P3S zero: clamped 0..500");
+    ok(CrewGunRules.zeroGun(true, true, CrewGunRules.GUN, true) == CrewGunRules.Z_OK, "P3S zero: the gunner at the sight of a GUN session may set it");
+    ok(CrewGunRules.zeroGun(false, true, CrewGunRules.GUN, true) == CrewGunRules.Z_NO_SEAT && CrewGunRules.zeroGun(true, false, CrewGunRules.GUN, true) == CrewGunRules.Z_NO_SESSION, "P3S zero: not seated / no session -> refused");
+    ok(CrewGunRules.zeroGun(true, true, CrewGunRules.GUN, false) == CrewGunRules.Z_NOT_GUNNER && CrewGunRules.zeroGun(true, true, CrewGunRules.HAND_OWNED, true) == CrewGunRules.Z_NOT_GUNNER
+            && CrewGunRules.zeroGun(true, true, CrewGunRules.IDLE, true) == CrewGunRules.Z_NOT_GUNNER, "P3S zero: another seat / gun not laid by the crew -> refused");
+    int acc = 0;
+    for (int i = 0; i < 50; i++) if (CrewGunRules.zeroRate(i) == CrewGunRules.Z_OK) acc++;
+    ok(acc == CrewGunRules.ZERO_PER_TICK && CrewGunRules.ZERO_PER_TICK == 4 && CrewGunRules.zeroRate(4) == CrewGunRules.Z_RATE, "P3S zero: 50 packets in a tick -> 4 accepted");
+    ok(CrewGunRules.zeroBase(250, 300, 100, 105) == 300 && CrewGunRules.zeroBase(300, 300, 100, 105) == 300 && CrewGunRules.zeroBase(250, 300, 100, 120) == 250
+            && CrewGunRules.zeroBase(250, -1, 100, 101) == 250 && CrewGunRules.zeroBase(250, 300, 100, 99) == 250, "P3S zero: two notches before the optics answer step on from the request; stale after 20 t");
+    ok(CrewGunRules.wheel(false, true, false, true) == CrewGunRules.W_ZERO && CrewGunRules.wheel(false, true, true, true) == CrewGunRules.W_ZERO, "P3S wheel: X + wheel with a T0 scope = zero (mouse and by hand)");
+    ok(CrewGunRules.wheel(true, true, true, true) == CrewGunRules.W_SENS && CrewGunRules.wheel(true, false, true, false) == CrewGunRules.W_SENS, "P3S wheel: Ctrl + wheel by hand stays the traverse speed");
+    ok(CrewGunRules.wheel(false, true, false, false) == CrewGunRules.W_ZOOM && CrewGunRules.wheel(false, false, false, true) == CrewGunRules.W_MAG
+            && CrewGunRules.wheel(true, false, false, true) == CrewGunRules.W_MAG, "P3S wheel: no scope -> P3 zoom (X ignored); scope -> magnification; Ctrl in mouse aim -> magnification");
+
     System.out.println("RESULT pass=" + pass + " fail=" + fail);
     System.exit(fail == 0 ? 0 : 1);
   }
@@ -612,6 +834,10 @@ MUTATIONS = [
     ("unloaded-not-released", "CrewBoardState.java", "if (!in.alive() || !in.ownerOk() || !in.loaded() || !in.mine())", "if (!in.alive() || !in.ownerOk() || !in.mine())"),
     ("no-spot-never-direct", "CrewBoardState.java", "if (in.toSeat() <= CrewRules.DIRECT_BOARD_RADIUS) return new CrewBoardOut(CLIMB, A_NONE, true);\n                return new CrewBoardOut(rest, A_GIVE_UP_NO_SPOT, true);", "return new CrewBoardOut(rest, A_GIVE_UP_NO_SPOT, true);"),
     ("no-spot-ignores-distance", "CrewBoardState.java", "if (in.toSeat() <= CrewRules.DIRECT_BOARD_RADIUS) return new CrewBoardOut(CLIMB, A_NONE, true);\n                return new CrewBoardOut(rest, A_GIVE_UP_NO_SPOT, true);", "return new CrewBoardOut(CLIMB, A_NONE, true);"),
+    ("climb-any-rise", "CrewRules.java", "return rise > JUMP_RISE && rise <= CLIMB_RISE_MAX && horiz <= CLIMB_REACH;", "return rise > JUMP_RISE && horiz <= CLIMB_REACH;"),
+    ("climb-from-afar", "CrewRules.java", "return rise > JUMP_RISE && rise <= CLIMB_RISE_MAX && horiz <= CLIMB_REACH;", "return rise > JUMP_RISE && rise <= CLIMB_RISE_MAX;"),
+    ("exit-lift-old-window", "CrewRules.java", "return Math.abs(d) <= EXIT_LIFT_MAX ? d : Double.NaN;", "return Math.abs(d) <= 1.2 ? d : Double.NaN;"),
+    ("outside-hull-no-margin", "CrewRules.java", "return x <= min[0] - halfWidth || x >= max[0] + halfWidth", "return x <= min[0] || x >= max[0]"),
     ("join-deletes-unlisted", "CrewRules.java", "return rosterCount < MAX_CREW_PER_PLAYER ? JOIN_READD : JOIN_REMOVE;", "return JOIN_REMOVE;"),
     ("join-ignores-cap", "CrewRules.java", "return rosterCount < MAX_CREW_PER_PLAYER ? JOIN_READD : JOIN_REMOVE;", "return JOIN_READD;"),
     ("join-ignores-dismissed", "CrewRules.java", "if (dismissed) return JOIN_REMOVE;", ""),
@@ -653,13 +879,62 @@ MUTATIONS = [
     ("p1b-troop-seat-accepted", "CrewRules.java", "|| \"radaraddon:crew_seat_commander\".equals(blockId);", "|| \"radaraddon:crew_seat_commander\".equals(blockId) || blockId != null && blockId.startsWith(\"radaraddon:\");"),
     ("p1b-no-renew", "CrewRules.java", "return now - lastRenew >= RESERVE_RENEW_TICKS;", "return now - lastRenew >= RESERVATION_TICKS;"),
     ("shipyard-reference-accepted", "CrewSeatCheck.java", "if (candidates != null && CrewRules.inWorld(reference)) {", "if (candidates != null) {"),
+    ("p3s-steer-no-pitch-clamp", "CrewGunRules.java", "double p = Math.max(lo, Math.min(hi, pitch + dp));", "double p = pitch + dp;"),
+    ("p3s-steer-ws-swapped", "CrewGunRules.java", "double dp = ((keys & K_UP) != 0 ? s : 0) - ((keys & K_DOWN) != 0 ? s : 0);", "double dp = ((keys & K_DOWN) != 0 ? s : 0) - ((keys & K_UP) != 0 ? s : 0);"),
+    ("p3s-steer-step-not-sens", "CrewGunRules.java", "double s = Double.isFinite(sens) ? Math.max(SENS_MIN, Math.min(SENS_MAX, sens)) : SENS_DEFAULT;", "double s = SENS_DEFAULT;"),
+    ("p3s-steer-ad-swapped", "CrewGunRules.java", "double dy = ((keys & K_RIGHT) != 0 ? s : 0) - ((keys & K_LEFT) != 0 ? s : 0);", "double dy = ((keys & K_LEFT) != 0 ? s : 0) - ((keys & K_RIGHT) != 0 ? s : 0);"),
+    ("p3s-no-local-conversion", "CrewGunRules.java", "for (int i = 0; i < 3; i++) w[i] = b[0][i] * l[0] + b[1][i] * l[1] + b[2][i] * l[2];", "for (int i = 0; i < 3; i++) w[i] = l[i];"),
+    ("p3s-manual-uses-cross-range", "CrewGunRules.java", "return manual ? manualAim(origin, dir, rangeZero) : aimPoint(origin, dir, hitDist);", "return aimPoint(origin, dir, hitDist);"),
+    ("p3s-manual-aim-far", "CrewGunRules.java", "return aimPoint(origin, dir, Math.max(r, MANUAL_MIN_RANGE));", "return aimPoint(origin, dir, AIM_FAR);"),
+    ("p3s-manual-zero-at-sight", "CrewGunRules.java", "double r = Double.isFinite(rangeZero) && rangeZero > 0 ? rangeZero : MANUAL_MIN_RANGE;\n        return aimPoint(origin, dir, Math.max(r, MANUAL_MIN_RANGE));", "return aimPoint(origin, dir, rangeZero);"),
+    ("p3s-sens-unbounded", "CrewGunRules.java", "return Math.max(SENS_MIN, Math.min(SENS_MAX, next));", "return next;"),
+    ("p3s-zoom-below-min", "CrewGunRules.java", "return Math.max(lo, Math.min(hi, c + Integer.signum(dir) * MAG_STEP));", "return Math.min(hi, c + Integer.signum(dir) * MAG_STEP);"),
+    ("p3s-optics-default-above-max", "CrewGunOptics.java", "magDefault = Float.isFinite(magDefault) ? Math.min(magMax, Math.max(MAG_MIN, magDefault)) : MAG_MIN;", "magDefault = Float.isFinite(magDefault) ? Math.max(MAG_MIN, magDefault) : MAG_MIN;"),
+    ("p3s-optics-nan-mag", "CrewGunOptics.java", "magMax = Float.isFinite(magMax) ? Math.min(MAG_CAP, Math.max(MAG_MIN, magMax)) : MAG_MIN;", "magMax = Math.min(MAG_CAP, Math.max(MAG_MIN, magMax));"),
+    ("p3s-optics-zero-unclamped", "CrewGunOptics.java", "rangeZero = Math.max(0, Math.min(RANGE_MAX, rangeZero));", ""),
+    ("p3s-book-seat-exit-keeps-manual", "CrewGunSightBook.java", "        sentShip.remove(p);\n        sent.remove(p);\n        manual.remove(p);\n    }\n}", "        sentShip.remove(p);\n        sent.remove(p);\n    }\n}"),
+    ("p3s-book-backend-change-noop", "CrewGunSightBook.java", "    public int backendChanged(long shipId) {\n        return dropShip(shipId);", "    public int backendChanged(long shipId) {\n        return 0;"),
+    ("p3s-book-ship-gone-noop", "CrewGunSightBook.java", "    public int shipGone(long shipId) {\n        return dropShip(shipId);", "    public int shipGone(long shipId) {\n        return 0;"),
+    ("p3s-book-no-resend-on-open", "CrewGunSightBook.java", "    public void opened(UUID p) {\n        sentShip.remove(p);\n        sent.remove(p);", "    public void opened(UUID p) {"),
+    ("p3s-cache-never-expires", "CrewGunOpticsCache.java", "return t != null && now - t < TICKS && now >= t ? optics.get(shipId) : null;", "return optics.get(shipId);"),
+    ("p3s-zero-cache-stale-noop", "CrewGunOpticsCache.java", "        return at.remove(shipId) != null;", "        return at.containsKey(shipId);"),
+    ("p3s-zero-cache-stale-drops-last", "CrewGunOpticsCache.java", "    public boolean stale(long shipId) {\n        return at.remove(shipId) != null;", "    public boolean stale(long shipId) {\n        optics.remove(shipId);\n        return at.remove(shipId) != null;"),
+    ("p3s-zero-unclamped", "CrewGunRules.java", "return Math.max(0, Math.min(CrewGunOptics.RANGE_MAX, rangeZero));", "return Math.max(0, rangeZero);"),
+    ("p3s-zero-any-seat", "CrewGunRules.java", "if (state != GUN || !atSight) return Z_NOT_GUNNER;", "if (state != GUN) return Z_NOT_GUNNER;"),
+    ("p3s-zero-any-state", "CrewGunRules.java", "if (state != GUN || !atSight) return Z_NOT_GUNNER;", "if (!atSight) return Z_NOT_GUNNER;"),
+    ("p3s-zero-unseated", "CrewGunRules.java", "if (!seatedOnShip) return Z_NO_SEAT;", ""),
+    ("p3s-zero-no-rate", "CrewGunRules.java", "return countedThisTick >= ZERO_PER_TICK ? Z_RATE : Z_OK;", "return Z_OK;"),
+    ("p3s-zero-rate-off-by-one", "CrewGunRules.java", "return countedThisTick >= ZERO_PER_TICK ? Z_RATE : Z_OK;", "return countedThisTick > ZERO_PER_TICK ? Z_RATE : Z_OK;"),
+    ("p3s-zero-base-ignores-pending", "CrewGunRules.java", "now - pendingAt < ZERO_PENDING_TICKS ? pending : opticsZero;", "now - pendingAt < 0 ? pending : opticsZero;"),
+    ("p3s-zero-base-pending-forever", "CrewGunRules.java", "now - pendingAt >= 0 && now - pendingAt < ZERO_PENDING_TICKS ? pending", "now - pendingAt >= 0 ? pending"),
+    ("p3s-wheel-x-beats-ctrl", "CrewGunRules.java", "        if (manual && ctrl) return W_SENS;\n        if (x && scope) return W_ZERO;", "        if (x && scope) return W_ZERO;\n        if (manual && ctrl) return W_SENS;"),
+    ("p3s-wheel-x-without-scope", "CrewGunRules.java", "if (x && scope) return W_ZERO;", "if (x) return W_ZERO;"),
+    ("p3s-wheel-x-ignored", "CrewGunRules.java", "if (x && scope) return W_ZERO;", ""),
+    ("p3s-cache-forget-noop", "CrewGunOpticsCache.java", "        at.remove(shipId);\n        return optics.remove(shipId) != null;", "        return optics.containsKey(shipId);"),
+    # CREW-P3T part B
+    ("p3t-no-renewal", "backend/TurretCrewHold.java", "            ops.hold(held, now);\n            freed = false;", "            freed = false;"),
+    ("p3t-crew-owner-not-free", "backend/TurretCrewRules.java", "        if (leaseHolder == TurretLease.AI) return CrewGunRules.OWNER_AI;", "        if (leaseHolder == TurretLease.AI || leaseHolder == TurretLease.CREW) return CrewGunRules.OWNER_AI;"),
+    ("p3t-hand-not-hand", "backend/TurretCrewRules.java", "        if (leaseHolder == TurretLease.HAND) return CrewGunRules.OWNER_HAND;", ""),
+    ("p3t-handover-keeps-old", "backend/TurretCrewHold.java", "        if (changed) {\n            free(ops);", "        if (changed) {"),
+    ("p3t-handover-new-first", "backend/TurretCrewHold.java", "        if (changed) {\n            free(ops);\n            held = wanted;\n            freed = false;\n        }", "        if (changed) {\n            if (wanted != null) ops.hold(wanted, now);\n            free(ops);\n            held = wanted;\n            freed = false;\n        }"),
+    ("p3t-nearest-farthest", "backend/TurretCrewRules.java", "if (d < bestD || d == bestD && before(c, cells[best])) {", "if (best < 0 || d > bestD || d == bestD && before(c, cells[best])) {"),
+    ("p3t-nearest-tie-last", "backend/TurretCrewRules.java", "if (d < bestD || d == bestD && before(c, cells[best])) {", "if (d <= bestD) {"),
+    ("p3t-tie-x-before-y", "backend/TurretCrewRules.java", "        if (a[1] != b[1]) return a[1] < b[1];\n", ""),
+    ("p3t-release-twice", "backend/TurretCrewHold.java", "        if (held == null || freed) return;", "        if (held == null) return;"),
+    ("p3t-release-calls-removed", "backend/TurretCrewHold.java", "        if (ops.gone(held)) return;\n", ""),
+    ("p3t-release-gun-stripped", "backend/TurretCrewHold.java", "        if (ops.hasGun(held)) ops.haltGun(held);", "        ops.haltGun(held);"),
+    ("p3t-forget-keeps-turret", "backend/TurretCrewHold.java", "    public void forget() {\n        held = null;", "    public void forget() {"),
+    ("p3t-lost-writes", "backend/TurretCrewHold.java", "    public void lost() {\n        if (held != null) freed = true;", "    public void lost() {"),
+    ("p3t-ship-first", "backend/TurretCrewRules.java", "        if (inTurret > 0) return SRC_TURRET;\n        return aboard > 0 ? SRC_SHIP : SRC_NONE;", "        if (aboard > 0) return SRC_SHIP;\n        return inTurret > 0 ? SRC_TURRET : SRC_NONE;"),
+    ("p3t-seat-ignores-controller", "CrewGunRules.java", "        if (ctl >= 0 && ctl < seats.length) return ctl;\n", ""),
+    ("p3t-seat-forgets-last", "CrewGunRules.java", "        if (last >= 0 && last < seats.length) return last;\n", ""),
 ]
 
 
 def run(src_dir, label):
     out = tempfile.mkdtemp(prefix="crew_")
     try:
-        files = [os.path.join(src_dir, f) for f in REAL]
+        files = [os.path.normpath(os.path.join(src_dir, f)) for f in REAL]
         h = os.path.join(out, "CrewChecks.java")
         with open(h, "w", encoding="utf-8") as f:
             f.write(HARNESS)
@@ -711,8 +986,21 @@ def source_contract():
     return bad
 
 
+# CREW-P3S card 4.1 / review N2: the gun scope classes crew/client may use (the real packages: CannonScopeOptics is in client/)
+# SCOPE-M1 (card 3.7 #9c): + cannon.ModernScopeEye, the modern scope's eyepiece geometry (read-only, no occupancy)
+SCOPE_ALLOWED_CLIENT = {"cannon.CannonScopeAttachments", "cannon.CannonScopeBallistics", "client.CannonScopeOptics", "cannon.ModernScopeEye"}
+
+
+def code_only(txt):
+    """Java source without comments (the contracts are about references, not prose)."""
+    txt = re.sub(r"/\*.*?\*/", " ", txt, flags=re.S)
+    return re.sub(r"//[^\n]*", " ", txt)
+
+
 def layer_contract():
-    """CREW-P2 / TK-018 4b: the role layer (crew/, crew/client/) never imports track / ground-AI types; only crew/backend/ may."""
+    """CREW-P2 / TK-018 4b: the role layer (crew/, crew/client/) never imports track / ground-AI / TAOV types; only crew/backend/
+    may. CREW-P3S: crew/ uses no scope class, crew/client/ only SCOPE_ALLOWED_CLIENT; nothing under crew/ occupies the scope or
+    touches the scope's own client controller (review B1 (b'))."""
     bad = []
     for sub in ("", "client"):
         d = os.path.join(PKG, sub)
@@ -720,18 +1008,52 @@ def layer_contract():
             if not name.endswith(".java"):
                 continue
             with open(os.path.join(d, name), encoding="utf-8") as f:
-                txt = f.read()
-            if re.search(r"com\.yourname\.radaraddon\.(vehicle\.wheel|ai\.ground)\b", txt):
+                txt = code_only(f.read())
+            if re.search(r"com\.yourname\.radaraddon\.(vehicle\.wheel|ai\.ground)\b", txt) or re.search(r"\bcom\.verr1\.", txt) and name != "CrewTaovBridge.java":
                 bad.append(os.path.join(sub, name))
-    return bad
+            for m in re.finditer(r"com\.yourname\.radaraddon\.((?:cannon|client)\.\w*(?:Scope|Optics)\w*)", txt):
+                if sub != "client" or m.group(1) not in SCOPE_ALLOWED_CLIENT:
+                    bad.append(os.path.join(sub, name) + " -> " + m.group(1))
+    # CREW-P3S: the scope reads shared by every CBC-mount back end (and the container bench) stay ground-AI / TAOV free
+    with open(os.path.join(PKG, "backend", "CrewScopeRead.java"), encoding="utf-8") as f:
+        txt = code_only(f.read())
+    if re.search(r"com\.yourname\.radaraddon\.(vehicle\.wheel|ai\.ground)\b|\bcom\.verr1\.", txt):
+        bad.append("backend/CrewScopeRead.java -> ground AI / TAOV")
+    # CREW-P3T: the turret gunner's rules / hold are pure (the turret's lease only); its back end never reaches TAOV or the
+    # CBC-mount AI's lease (review H1: GroundGunHold is not the turret's)
+    for name in ("TurretCrewRules.java", "TurretCrewHold.java"):
+        with open(os.path.join(PKG, "backend", name), encoding="utf-8") as f:
+            txt = code_only(f.read())
+        for m in re.finditer(r"^\s*import\s+([\w.]+);", txt, re.M):
+            if not re.match(r"java\.|com\.yourname\.radaraddon\.(crew\.CrewGunRules|turret\.TurretLease)$", m.group(1)):
+                bad.append("backend/" + name + " -> " + m.group(1) + " (must stay pure)")
+    with open(os.path.join(PKG, "backend", "TurretGunBackend.java"), encoding="utf-8") as f:
+        txt = code_only(f.read())
+    if re.search(r"\bcom\.verr1\.|ScopeTaovBridge|GroundGunHold|GroundGunBackend", txt):
+        bad.append("backend/TurretGunBackend.java -> TAOV / the CBC-mount AI's lease / GroundGunBackend")
+    # user 11-18: the turret's optics keep the sight kind (a modern scope bound to the trunnion is the M1 sight, not T0)
+    for m in re.finditer(r"new CrewGunOptics\(([^;]*)\);", txt, re.S):
+        if "o.kind()" not in m.group(1):
+            bad.append("backend/TurretGunBackend.java -> CrewGunOptics rebuilt without o.kind() (M1 sight lost on a turret)")
+    for root, _, files in os.walk(PKG):
+        for name in files:
+            if name.endswith(".java"):
+                with open(os.path.join(root, name), encoding="utf-8") as f:
+                    txt = code_only(f.read())
+                if re.search(r"\btryOccupy\b|CannonScopeClientController", txt):
+                    bad.append(os.path.relpath(os.path.join(root, name), PKG) + " -> occupies the scope / its controller")
+    return sorted(set(bad))
 
 
 def mutated_copy(mut):
     name, fname, old, new = mut
     d = tempfile.mkdtemp(prefix="crewmut_")
     for f in REAL:
-        shutil.copy(os.path.join(PKG, f), d)
-    p = os.path.join(d, fname)
+        dst = os.path.normpath(os.path.join(d, "crew", f))
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        shutil.copy(os.path.join(PKG, f), dst)
+    d = os.path.join(d, "crew")
+    p = os.path.normpath(os.path.join(d, fname))
     with open(p, encoding="utf-8") as f:
         s = f.read()
     if old not in s:
@@ -751,7 +1073,7 @@ def main():
         try:
             good, text = run(d, OLD_SHIFT[0])
         finally:
-            shutil.rmtree(d, ignore_errors=True)
+            shutil.rmtree(os.path.dirname(d), ignore_errors=True)
         print("\n".join(l for l in text.splitlines() if l.startswith("FAIL") or l.startswith("RESULT")))
         print("REGRESSION Shift tap gets off at once (before P3):", "PASSES (bad)" if good else "fails as expected")
         sys.exit(0 if not good else 1)
@@ -763,7 +1085,7 @@ def main():
             try:
                 good, text = run(d, m[0])
             finally:
-                shutil.rmtree(d, ignore_errors=True)
+                shutil.rmtree(os.path.dirname(d), ignore_errors=True)
             status = "SURVIVED" if good else "KILLED"
             killed += 0 if good else 1
             print(f"{status} {m[0]}")
@@ -776,7 +1098,7 @@ def main():
     bad = source_contract()
     print("SOURCE crew/ imports com.verr1 outside CrewTaovBridge: " + (", ".join(bad) if bad else "none"))
     lay = layer_contract()
-    print("LAYER crew/ + crew/client/ use track / ground-AI types: " + (", ".join(lay) if lay else "none"))
+    print("LAYER crew/ + crew/client/ use track / ground-AI / TAOV types or scope classes beyond the allowed: " + (", ".join(lay) if lay else "none"))
     bad = bad or lay
     stubs = stub_consistency()
     print("STUBS TAOV stand-ins vs decompiled 0.7.21: " + stubs)

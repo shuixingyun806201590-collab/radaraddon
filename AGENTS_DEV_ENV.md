@@ -4,6 +4,7 @@
 
 ## 路径与依赖
 - `build.gradle` 是编译依赖来源；`libs/` 存本地 jar（多项 compileOnly），不要把整库复制到游戏 mods。
+- CTAB-1 起 `libs/` 需要 `jei-1.20.1-forge-15.3.0.4.jar`（整合包同版本，SHA256 `908a41f6…18829d17`，compileOnly，不打包）。
 - `src/main/java/com/yourname/radaraddon/` 是主源码；`src/main/resources/` 是随包资源；bread 是仍在使用的遗留实现。
 - 2026-10-12 记录：编译 Java 17、Forge 47.2.0、VS 2.3 beta.10、Create 0.5.1.j、CBC 5.8.3edited、TAOV 0.7.2、ControlCraft 2.24.13、CBCMS 0.2.23。
 - 同日海猴实际日志/文件：Java 21.0.7、Forge 47.3.32、TAOV 文件名 0.7.21、ControlCraft 2.25.6、CBCMS 0.3.7；这是待管理的基线差异，不代表已证明不兼容。不得无测试一次性升级/降级依赖。
