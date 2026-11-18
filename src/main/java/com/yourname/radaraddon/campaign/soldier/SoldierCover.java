@@ -49,4 +49,48 @@ public final class SoldierCover {
         }
         return best;
     }
+
+    /** SOLDIER-4B1: at most this many columns looked at by one fan search; its half angle (degrees). */
+    public static final int FAN_CELLS = 80;
+    public static final double FAN_HALF = 45;
+
+    /**
+     * SOLDIER-4B1 (PL-022 #4): the best cover cell {x, y, z} against (tx, tz) among the columns whose centre is within FAN_HALF
+     * degrees of the direction (dirX, dirZ) from (x, z) and rMin..rMax away; or null. Every such column (at most FAN_CELLS) is
+     * looked at - same floor, one up, one down - and the one nearest the ideal spot ((rMin + rMax) / 2 along the direction)
+     * wins. used[0]: columns looked at. rMax < rMin: null, nothing looked at.
+     */
+    public static int[] fan(SoldierGround g, int x, int y, int z, double dirX, double dirZ, double rMin, double rMax, double tx, double tz, int[] used) {
+        used[0] = 0;
+        double dl = Math.hypot(dirX, dirZ);
+        if (rMax < rMin || !(dl > 0)) return null;
+        double ux = dirX / dl, uz = dirZ / dl, cosHalf = Math.cos(Math.toRadians(FAN_HALF)), mid = (rMin + rMax) / 2;
+        double ix = x + .5 + ux * mid, iz = z + .5 + uz * mid;
+        int r = (int) Math.ceil(rMax), looked = 0;
+        int[] best = null;
+        double bestScore = Double.MAX_VALUE;
+        for (int ox = -r; ox <= r && looked < FAN_CELLS; ox++) {
+            for (int oz = -r; oz <= r && looked < FAN_CELLS; oz++) {
+                double d = Math.sqrt(ox * ox + oz * oz);
+                if (d < rMin || d > rMax || (ox * ux + oz * uz) < d * cosHalf) continue;
+                looked++;
+                for (int oy : FLOORS) {
+                    int cx = x + ox, cy = y + oy, cz = z + oz;
+                    if (!g.standable(cx, cy, cz) || !covered(g, cx, cy, cz, tx, tz)) continue;
+                    double score = Math.hypot(cx + .5 - ix, cz + .5 - iz) + Math.abs(oy);
+                    if (score < bestScore) { bestScore = score; best = new int[]{cx, cy, cz}; }
+                    break;
+                }
+            }
+        }
+        used[0] = looked;
+        return best;
+    }
+
+    /** SOLDIER-4B1: the fan's cover, else the old search round (aheadX, y, aheadZ). */
+    public static int[] ahead(SoldierGround g, int x, int y, int z, double dirX, double dirZ, double rMin, double rMax, double tx, double tz,
+                              int aheadX, int aheadZ, int[] used) {
+        int[] c = fan(g, x, y, z, dirX, dirZ, rMin, rMax, tx, tz, used);
+        return c != null ? c : find(g, aheadX, y, aheadZ, tx, tz, false, 0, 0);
+    }
 }

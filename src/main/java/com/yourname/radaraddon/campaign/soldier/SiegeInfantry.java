@@ -342,6 +342,7 @@ public final class SiegeInfantry {
         q.tradeY = at.y;
         q.tradeZ = at.z;
         q.tradeAt = now;
+        q.tradeKnown = known;   // SOLDIER-4B1: a fall-back runs away from a real killer's spot only
         if (player && known) sighted(s, at.x, at.z, now);
         // SOLDIER-4A #5 / #11: the nearest squad mate within 24 blocks calls "man down" (no slower fire: user 11-17)
         List<SiegeSoldier> mates = new ArrayList<>();
@@ -407,8 +408,11 @@ public final class SiegeInfantry {
         for (SoldierSquad q : SQUADS.values()) {
             List<SiegeSoldier> m = members.get(q.id);
             SiegeSectors sec = SECTORS.get(q.town);
-            if (m != null && !m.isEmpty() && sec != null) patrolAndSearch(q, m, sec, now);
+            // SOLDIER-4B1: falling back / holding the fall-back point - before the patrol and the REPICK gate; no pick meanwhile
+            boolean back = m != null && !m.isEmpty() && sec != null && fallBack(l, q, m, sec, now);
+            if (!back && m != null && !m.isEmpty() && sec != null) patrolAndSearch(q, m, sec, now);
             if (m != null && !m.isEmpty()) SoldierThreatEvents.air(l, q, m, now);   // SOLDIER-4A #14
+            if (back) continue;
             if (m == null || m.isEmpty() || sec == null || now - q.lastPick < SoldierObjective.REPICK) continue;
             q.lastPick = now;
             int n = sec.zones.size();
@@ -431,7 +435,8 @@ public final class SiegeInfantry {
                 if (at >= 0) inside[at]++;
             }
             int pick = SoldierObjective.pick(holder, inside, dist, q.ordered);
-            if (pick < 0 || pick >= n || pick == q.objective && q.lastPick > 0 && m.get(0).hasGoal) continue;
+            if (pick < 0 || pick >= n || pick == q.objective && q.lastPick > 0 && m.get(0).hasGoal && !q.forcePick) continue;
+            q.forcePick = false;   // SOLDIER-4B1: back from the fall-back point - the goals are written again
             q.objective = pick;
             q.route = null;   // a new sector: a new patrol loop
             q.goalX = sec.zones.get(pick).x + .5;
@@ -444,6 +449,95 @@ public final class SiegeInfantry {
             }
             RadarAddonMod.LOGGER.debug("[Siege] town {} squad {} objective -> sector {}", q.town, q.id, pick);
         }
+    }
+
+    /**
+     * SOLDIER-4B1 (PL-022 #10): a squad that has lost more than half its men in a fight falls back about 24 blocks away from the
+     * threat (the real killer's spot, else the latest own sighting of a member) to a standable point in town, the member nearest
+     * the threat throwing a smoke toward it and the leader calling "fall back!"; there (or after SoldierRetreat.MAX_RUN) it holds
+     * SoldierRetreat.HOLD ticks, then picks its objective again (forcePick). True while it falls back or holds (no pick, no patrol).
+     */
+    private static boolean fallBack(ServerLevel l, SoldierSquad q, List<SiegeSoldier> m, SiegeSectors sec, long now) {
+        double cx = 0, cy = 0, cz = 0;
+        for (SiegeSoldier s : m) { cx += s.getX(); cy += s.getY(); cz += s.getZ(); }
+        cx /= m.size();
+        cy /= m.size();
+        cz /= m.size();
+        if (q.retreatSince != Long.MIN_VALUE / 2 && q.holdUntil == Long.MIN_VALUE / 2) {   // on the way back (a run past MAX_RUN ends here too)
+            if (SoldierRetreat.over(now - q.retreatSince, Math.hypot(cx - q.retreatX, cz - q.retreatZ))) {
+                q.hold(now);
+                if (SiegeSoldier.DEBUG) RadarAddonMod.LOGGER.info("[Soldier] squad {} holds its fall-back point until {}", q.id, q.holdUntil);
+            }
+            return true;
+        }
+        if (q.holding(now)) return true;
+        if (q.holdUntil != Long.MIN_VALUE / 2) {
+            // the hold is over: back to the objective (the next pass writes every goal again)
+            q.holdUntil = Long.MIN_VALUE / 2;
+            q.retreatSince = Long.MIN_VALUE / 2;
+            q.lastPick = Long.MIN_VALUE / 2;
+            q.forcePick = true;
+            if (SiegeSoldier.DEBUG) RadarAddonMod.LOGGER.info("[Soldier] squad {} leaves its fall-back point", q.id);
+            return false;
+        }
+        if (!SoldierRetreat.trigger(m.size(), q.size, now - q.lastContact, q.retreatDone)) return false;
+        q.retreatDone = true;
+        double tx = 0, tz = 0;
+        boolean known = q.tradeKnown && q.tradeAt > Long.MIN_VALUE / 2;
+        if (known) { tx = q.tradeX; tz = q.tradeZ; }
+        else {
+            long best = Long.MIN_VALUE / 2;
+            for (SiegeSoldier s : m) {
+                net.minecraft.world.phys.Vec3 t = s.threat();
+                if (t != null && s.threatAt() > best) { best = s.threatAt(); tx = t.x; tz = t.z; known = true; }
+            }
+        }
+        if (!known) {
+            RadarAddonMod.LOGGER.debug("[Soldier] squad {} would fall back but knows no threat", q.id);
+            return false;
+        }
+        double[][] cands = SoldierRetreat.candidates(cx, cz, tx, tz);
+        SoldierWorld w = new SoldierWorld(l);
+        final double fy = cy;
+        int pick = SoldierRetreat.choose(cands, i -> {
+            int x = Mth.floor(cands[i][0]), z = Mth.floor(cands[i][1]);
+            if (l.getChunkSource().getChunkNow(x >> 4, z >> 4) == null || sec.at(x, z) < 0) return false;
+            int y = ground(l, cands[i][0], fy, cands[i][1]);
+            return Math.abs(y - fy) <= 4 && w.standable(x, y, z);   // not a roof
+        });
+        if (pick < 0) {
+            RadarAddonMod.LOGGER.debug("[Soldier] squad {} would fall back but finds no point", q.id);
+            return false;
+        }
+        q.retreatX = cands[pick][0];
+        q.retreatZ = cands[pick][1];
+        q.retreatSince = now;
+        q.holdUntil = Long.MIN_VALUE / 2;
+        q.route = null;
+        q.goalX = q.retreatX;
+        q.goalZ = q.retreatZ;
+        SiegeSoldier nearest = null;
+        for (SiegeSoldier s : m) {
+            double[] off = SoldierSquads.offset(s.member, Math.max(m.size(), SoldierSquads.MIN));
+            s.goalX = q.retreatX + off[0];
+            s.goalZ = q.retreatZ + off[1];
+            s.hasGoal = true;
+            if (nearest == null || Math.hypot(s.getX() - tx, s.getZ() - tz) < Math.hypot(nearest.getX() - tx, nearest.getZ() - tz)) nearest = s;
+        }
+        // the member nearest the threat smokes the way back: 6 blocks from the squad's centre toward the threat
+        double d = Math.max(1e-3, Math.hypot(tx - cx, tz - cz)), sx = cx + (tx - cx) / d * 6, sz = cz + (tz - cz) / d * 6;
+        if (nearest != null && !q.throwPending && Math.hypot(nearest.getX() - sx, nearest.getZ() - sz) <= SoldierSmoke.THROW_MAX)
+            q.startThrow(nearest.member, now, sx, ground(l, sx, cy, sz), sz);
+        int[] mem = new int[m.size()];
+        boolean[] mg = new boolean[mem.length], alive = new boolean[mem.length];
+        for (int i = 0; i < mem.length; i++) { mem[i] = m.get(i).member; mg[i] = m.get(i).kind() == SoldierKind.LMG; alive[i] = true; }
+        int lead = SoldierSquad.leader(mem, mg, alive);
+        SiegeSoldier who = null;
+        for (SiegeSoldier s : m) if (s.member == lead) who = s;
+        call(q, m, who, SoldierShout.FALL_BACK, now);
+        if (SiegeSoldier.DEBUG) RadarAddonMod.LOGGER.info("[Soldier] squad {} falls back to {} {} (alive {}/{}, threat {} {}, smoke by {})",
+                q.id, (int) q.retreatX, (int) q.retreatZ, m.size(), q.size, (int) tx, (int) tz, q.throwPending ? q.throwBy : -1);
+        return true;
     }
 
     /**
@@ -545,7 +639,10 @@ public final class SiegeInfantry {
         s.goalX = o.x + off[0];
         s.goalZ = o.z + off[1];
         s.hasGoal = true;
-        return l.addFreshEntity(s);
+        if (!l.addFreshEntity(s)) return false;
+        SoldierSquad q = SQUADS.get(squad);
+        if (q != null) q.size++;   // SOLDIER-4B1: the squad's strength (its fall-back counts losses against it)
+        return true;
     }
 
     /**
