@@ -19,8 +19,12 @@ public final class SoldierPose {
     public static final float SIGNAL_LEN = 20, CROUCH_LOOP = 16, RUSH_LOOP = 10, DRAG_LOOP = 20, PRONE_DROP = 12, THROW_LEN = 18;
     public static final float HOLD_LOOP = 48, WALK_LOOP = 24, AIM_LEN = 72, RELOAD_LEN = 64;
     public static final float RAISE_END = 24, LOWER_START = 48, SHOULDERED = 36;
-    /** Lowering out of aim: normally the clip's own 24 ticks; before a reload only this many (three times as fast). */
-    public static final float LOWER = 24, LOWER_FAST = 8;
+    /**
+     * Lowering out of aim: normally the clip's own 24 ticks; before a reload only this many. SOLDIER-4A-S: 14 (was 8): at three
+     * times speed the MG's lowering swung a limb 52 deg a tick (the clip's own 17.2 deg/tick at 1x); at 24/14 it is under 30,
+     * and the reload after it (64 ticks in all, the server's) plays at 64/50 of its speed.
+     */
+    public static final float LOWER = 24, LOWER_FAST = 14;
     /** Vanilla walk animation units per stride cycle (limb swing 0.6662 rad per unit). */
     public static final float STRIDE = (float) (2 * Math.PI / 0.6662);
 
