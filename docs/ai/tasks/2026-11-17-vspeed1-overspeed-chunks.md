@@ -395,3 +395,16 @@
 **另外两处（执行者自己加的）**
 - “不在列表里的船用 `loadedShipById` 找回来再撤限速”：没问题。
 - 10 s 过期保底：见 C5。
+
+### 8.4 复核 8.3 的修复（Opus 5.5，审 19f54731 + ac3902a3）
+**结论：C1–C5 已修好，代码这一侧没有遗留问题。** 只剩两件事：C6 交付前把整合线合进来；第 4 段的数据，那一轮单独出结论。
+
+- **C1 已修。**
+  - 服务端：`OverspeedGuard.java:284` 发布 `VsPhysics.tickPositionInWorld`（tick 变换的 positionInWorld）。
+  - 物理线程：`VsOverspeedInducer.java:144` 用当步的 `getPositionInWorld`，经 `OverspeedMath.roomMoved` 计算。两边是同一个点（质心）。
+  - 取不到位置时撤销限速，不会发出错误的快照。
+- **C2 已修。** `OverspeedGuard.rides`（`:333-339`）按 `CampaignPlayerShip` 的顺序判断：脚下 → 骑乘链 → `VsPhysics.entityShip`，再加上包围盒外扩。乘员判定保留 40 tick 滞回。驱动新加了 SEATED 场景，结果等数据。
+- **C3、C4、C5 已修**，逐处看过。
+- **19f54731 补得对。** 原来全局在途上限没减去本船自己在途的块，现在改为 `newTickets(perShip, inflight, globalLeft − inflight, …)`。
+- 本机：`python3 tools/ai/test_vspeed_overspeed.py` → HARNESS 29/0，合计 63 passed、0 failed。
+- 共享文件：`VsPhysics` 又追加了 1 个方法（`tickPositionInWorld`，只是转调已有的 `VS2ReflectionHelper.getTickPositionInWorld`），仍然只追加。
