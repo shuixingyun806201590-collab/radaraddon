@@ -5,7 +5,7 @@ PASS T pitch: command 30 deg accepted
 PASS T pitch: elevation 30.00, the bore points south and 30 up (0.000 0.500 0.866)
 PASS T pitch: a command past the limit is clamped (target 60.0)
 shot turret-0-ground-gun
-PASS T fire: CBC's fireShot launched one round from the elevated gun (rounds 1, velocity -0.00 1.00 1.73, 30.0 deg up)
+PASS T fire: CBC's fireShot launched one round from the elevated gun (rounds 1, velocity 0.00 1.00 1.73, 30.0 deg up)
 PASS T put back: the cannon is blocks again where it was built (4 of 4)
 PASS A assemble: three CBC autocannons (breech + barrel, 32 rounds in the magazine) on trunnions - two alone, one in a turret [32 32 32]
 PASS A cease fire (review H2): every breech's fire rate is 0 from assembly [0 0 0]
@@ -161,7 +161,7 @@ PASS C1 landed: the wreck came down 5.5 blocks from its ring and stays (y -59.9)
 PASS C1: a ring at another place gets nothing from the wreck (never fitted to another vehicle)
 PASS C3 put back: after 40 wrench clicks the turret is blocks on its ring again, the shot-away chest's cell empty (40 clicks)
 PASS C2 taken over: the new ring holds the jammed turret, still at yaw 30.0, and turns it
-PASS C1 put back: the real use key held with a wrench on the new ring put the turret back as blocks (held 8.3 s)
+PASS C1 put back: the real use key held with a wrench on the new ring put the turret back as blocks (held 7.9 s)
 PASS C1: the put-back turret activates again (3 blocks)
 PASS C2: the taken-over turret stows as usual
 PASS M: four ground turrets and the ship's turret active
@@ -175,7 +175,7 @@ PASS C11: a jammed wreck stands where its ring was shot away (no owner on the se
 C11 client: the part's owner on the client is BlockPos{x=-100, y=-60, z=0} (the server's is null)
 PASS C11 client: the synced wreck flag is set on the client's entity
 PASS C1 client: the part of an active turret (put back and activated again) is no wreck on the client
-PASS C11 real wrench (final review): the real use key held on the wreck entity took it apart (held 7.9 s, planks 2 on the ground + 0 picked up)
+PASS C11 real wrench (final review): the real use key held on the wreck entity took it apart (held 7.8 s, planks 2 on the ground + 0 picked up)
 PASS P3T A3 set-up: the ship's turret is active again with a gun; nearest() from a seat on the hull finds it [gun MountedBigCannonContraption, breech facing north]
 PASS P3T A3 probe: a quick-firing steel cannon (breech + chamber + 2 barrels) assembles on the trunnion and groundPort wraps it [MountedBigCannonContraption]
 PASS P3T A3 (a): a shot through the breech - the bore reads EMPTY before and SHOT in the same tick [0 -> 1]
@@ -191,9 +191,8 @@ PASS P3T A3 (d): fire() on the empty gun is false and counts nothing
 PASS P3T ammo: units read; nothing taken when nothing matches
 PASS P3T takeAmmo (AM3): 5 shot in the active turret's chest, one asked for - one shot handed out, 4 left [before 5, got 1 solid_shot, after 4]
 PASS P3T takeAmmo (AM3): the active part saved and read back holds 4 shot and the 5 charges - nothing duplicated, nothing lost [4 shot, 5 charges]
-PASS Q5: the block's own use with an empty hand on an active ring - the turret stays active, not stowing
-PASS Q5: the same click with a wrench stows it
+PASS Q5 (user 11-18): the block's own use with an empty hand on an active ring stows the turret
 PASS P3T takeAmmo (AM3): stowed - the chest in the world holds 4 shot and 5 charges [active false, 4 shot, 5 charges]
 PASS X: a ring with nothing on it stays stowed
 PASS X: a ring with another ring in its turret refuses, the world untouched
-TURRET_TEST done: 163 pass, 0 fail
+TURRET_TEST done: 162 pass, 0 fail
