@@ -1,0 +1,62 @@
+package com.yourname.radaraddon.selftest;
+
+import com.yourname.radaraddon.RadarAddonMod;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.GameType;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+/**
+ * Server test only (-Ddhtest.fly=<blocks a second>): twenty seconds after a player has joined it is moved along +x at
+ * that speed, 264 high, looking a little down, a step every tick; the rough-ground status every 5 s. There is no ship
+ * on this server: what is under test is the channel and the two ends of it on a real dedicated server.
+ */
+@Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+public final class DhTestFly {
+	private static final double SPEED = Integer.getInteger("dhtest.fly", 0);
+	private static int since, stayed;
+	private static double x = Double.NaN, z;
+
+	private DhTestFly() {
+	}
+
+	@SubscribeEvent
+	public static void onTick(TickEvent.ServerTickEvent e) {
+		if (e.phase != TickEvent.Phase.END) return;
+		if (e.getServer().getTickCount() % 100 == 0) RadarAddonMod.LOGGER.info("[DHTEST] tick {} ms; {}", String.format("%.1f", e.getServer().getAverageTickTime()), com.yourname.radaraddon.dhground.DhGroundServer.status());
+		// -Ddhtest.netherAt=<seconds after a player joined>: that player is put into the Nether, a world with a roof
+		int nether = Integer.getInteger("dhtest.netherAt", 0);
+		if (nether > 0 && !e.getServer().getPlayerList().getPlayers().isEmpty() && ++stayed == nether * 20) {
+			ServerPlayer q = e.getServer().getPlayerList().getPlayers().get(0);
+			q.setGameMode(GameType.SPECTATOR);
+			q.teleportTo(e.getServer().getLevel(net.minecraft.world.level.Level.NETHER), q.getX() / 8, 100, q.getZ() / 8, -90f, 22f);
+			RadarAddonMod.LOGGER.info("[DHTEST] {} put into the Nether", q.getGameProfile().getName());
+		}
+		if (e.getServer().getPlayerList().getPlayers().isEmpty()) {
+			since = 0;
+			x = Double.NaN;
+			return;
+		}
+		ServerPlayer p = e.getServer().getPlayerList().getPlayers().get(0);
+		if (SPEED <= 0 || ++since < 400) return;
+		if (Double.isNaN(x)) {
+			x = p.getX();
+			z = p.getZ();
+			p.setGameMode(GameType.SPECTATOR);
+			// (no ship and none of the mod's own protection for fast flight on this server: a spectator that makes no chunks stands in for "no new chunks while fast"; and daylight, to see by)
+			e.getServer().getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_SPECTATORSGENERATECHUNKS).set(false, e.getServer());
+			e.getServer().getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DAYLIGHT).set(false, e.getServer());
+			e.getServer().overworld().setDayTime(6000);
+			RadarAddonMod.LOGGER.info("[DHTEST] flying {} from {} {} at {} blocks a second", p.getGameProfile().getName(), (int) x, (int) z, SPEED);
+		}
+		x += SPEED / 20;
+		// (-Ddhtest.hop=<seconds of flight>: after that, on into the Nether, a world with a roof, and flying there too)
+		int hop = Integer.getInteger("dhtest.hop", 0);
+		if (hop > 0 && since == 400 + hop * 20) {
+			p.changeDimension(e.getServer().getLevel(net.minecraft.world.level.Level.NETHER));
+			RadarAddonMod.LOGGER.info("[DHTEST] on into the Nether at {} {}", (int) x, (int) z);
+		}
+		p.connection.teleport(x, p.level().dimensionType().hasCeiling() ? 100 : 264, z, -90f, 22f);
+	}
+}

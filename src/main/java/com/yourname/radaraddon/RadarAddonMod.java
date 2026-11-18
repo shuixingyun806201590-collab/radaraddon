@@ -2415,6 +2415,12 @@ public class RadarAddonMod {
          net.minecraftforge.fml.config.ModConfig.Type.COMMON,
          com.yourname.radaraddon.vs2.VsAheadConfig.SPEC,
          com.yourname.radaraddon.vs2.VsAheadConfig.FILE);
+      // PL-024 B: rough ground ahead of fast aircraft, drawn by Distant Horizons (config/radaraddon-dhground.toml; own channel).
+      net.minecraftforge.fml.ModLoadingContext.get().registerConfig(
+         net.minecraftforge.fml.config.ModConfig.Type.COMMON,
+         com.yourname.radaraddon.dhground.DhGroundConfig.SPEC,
+         com.yourname.radaraddon.dhground.DhGroundConfig.FILE);
+      com.yourname.radaraddon.dhground.DhGroundNetwork.init();
       // PL-014 D3: per-world server switches for tactical radio / Milu support (serverconfig/radaraddon-radio-server.toml).
       net.minecraftforge.fml.ModLoadingContext.get().registerConfig(
          net.minecraftforge.fml.config.ModConfig.Type.SERVER,

@@ -1,0 +1,211 @@
+package com.yourname.radaraddon.dhground;
+
+import com.yourname.radaraddon.RadarAddonMod;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
+import net.minecraft.commands.Commands;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.event.RegisterCommandsEvent;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.network.PacketDistributor;
+
+/**
+ * PL-024 B, the server's part: rough ground for clients that ask for it.
+ * <p>
+ * A client that flies fast with Distant Horizons installed asks for the tiles ahead of it that it has nothing for
+ * ({@link DhGroundAskPacket}). The server works each out once from the world generator ({@link DhGroundMaker}; no chunk
+ * is made or loaded, on threads of its own) and sends heights and biomes back; the client has Distant Horizons draw
+ * them. The server knows nothing of Distant Horizons and needs none installed.
+ * <p>
+ * What a client may cost: `tilesPerSecond` tiles a player, only within `rangeBlocks` of where the player is, never more
+ * than WAITING tiles in the making for all together. What is over that is not answered; the client asks again later.
+ */
+@Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+public final class DhGroundServer {
+	/** Tiles in the making for one player, and for all, at the most. */
+	private static final int WAITING_EACH = 160, WAITING = 640;
+	private static final Map<ServerPlayer, DhGroundAsker> ASKERS = new HashMap<>();
+	private static final Map<ResourceKey<Level>, DhGroundWorld> WORLDS = new HashMap<>();
+	private static final AtomicInteger waiting = new AtomicInteger();
+	private static final AtomicLong made = new AtomicLong(), nanos = new AtomicLong(), failed = new AtomicLong();
+	private static long sent, known, overBudget, outOfRange, noGround, tick;
+	private static ExecutorService pool;
+	private static boolean saidFailed;
+
+	private DhGroundServer() {
+	}
+
+	/** Server thread: a client asks for these tiles of the world its player is in. */
+	public static void asked(ServerPlayer player, long[] tiles) {
+		if (!DhGroundConfig.server() || !(player.level() instanceof ServerLevel level)) return;
+		DhGroundWorld world = WORLDS.get(level.dimension());
+		if (world == null) WORLDS.put(level.dimension(), world = new DhGroundWorld(level.dimension().location().hashCode(), DhGroundMaker.of(level)));
+		if (world.maker == null) {
+			noGround += tiles.length;
+			return;
+		}
+		DhGroundAsker asker = ASKERS.get(player);
+		if (asker == null) ASKERS.put(player, asker = new DhGroundAsker());
+		if (asker.world != world.name) {
+			asker.ready.clear();
+			asker.world = world.name;
+		}
+		// Where the player is: itself, and the ship that carries it (one that sits in a seat of a ship can be at the ship's
+		// own far-off blocks, not where the ship flies).
+		double x = player.getX(), z = player.getZ(), sx = x, sz = z;
+		Vec3 ship = com.yourname.radaraddon.vs2.VsPhysics.worldPos(com.yourname.radaraddon.vs2.VsPhysics.entityShip(player));
+		if (ship != null) {
+			sx = ship.x;
+			sz = ship.z;
+		}
+		double range = DhGroundConfig.range();
+		int perSecond = DhGroundConfig.perSecond();
+		long now = System.nanoTime();
+		for (long key : tiles) {
+			double cx = DhGroundTile.keyX(key) * (double) DhGroundTile.SIZE + DhGroundTile.SIZE / 2.0, cz = DhGroundTile.keyZ(key) * (double) DhGroundTile.SIZE + DhGroundTile.SIZE / 2.0;
+			if (Math.max(Math.abs(cx - x), Math.abs(cz - z)) > range && Math.max(Math.abs(cx - sx), Math.abs(cz - sz)) > range) {
+				outOfRange++;
+				continue;
+			}
+			if (!asker.budget.take(now, perSecond)) {
+				overBudget++;
+				continue;
+			}
+			CompletableFuture<DhGroundTile> tile = world.tiles.get(key);
+			if (tile != null && tile.isDone()) {
+				DhGroundTile t = tile.getNow(null);
+				if (t != null) {
+					asker.ready.add(t);
+					known++;
+					continue;
+				}
+				// (failed last time: once more)
+				world.tiles.remove(key, tile);
+				tile = null;
+			}
+			if (asker.waiting.get() >= WAITING_EACH) {
+				overBudget++;
+				continue;
+			}
+			if (tile == null) {
+				if (waiting.get() >= WAITING) {
+					overBudget++;
+					continue;
+				}
+				if (world.tiles.size() > DhGroundWorld.TILES_KEPT) world.tiles.values().removeIf(CompletableFuture::isDone);
+				tile = make(world, key);
+			}
+			DhGroundAsker to = asker;
+			int of = world.name;
+			asker.waiting.incrementAndGet();
+			tile.whenComplete((t, error) -> {
+				to.waiting.decrementAndGet();
+				if (t != null && to.world == of) to.ready.add(t);
+			});
+		}
+	}
+
+	private static CompletableFuture<DhGroundTile> make(DhGroundWorld world, long key) {
+		if (pool == null) {
+			int threads = DhGroundConfig.threads();
+			AtomicInteger n = new AtomicInteger();
+			pool = Executors.newFixedThreadPool(threads, r -> {
+				Thread t = new Thread(r, "radaraddon-dh-ground-" + n.incrementAndGet());
+				t.setDaemon(true);
+				t.setPriority(Thread.NORM_PRIORITY - 1);
+				return t;
+			});
+		}
+		CompletableFuture<DhGroundTile> tile = new CompletableFuture<>();
+		world.tiles.put(key, tile);
+		waiting.incrementAndGet();
+		pool.execute(() -> {
+			long t0 = System.nanoTime();
+			DhGroundTile t = null;
+			try {
+				t = world.maker.make(DhGroundTile.keyX(key), DhGroundTile.keyZ(key));
+				made.incrementAndGet();
+				nanos.addAndGet(System.nanoTime() - t0);
+			} catch (Throwable error) {
+				failed.incrementAndGet();
+				if (!saidFailed) {
+					saidFailed = true;
+					RadarAddonMod.LOGGER.warn("[DhGround] a tile of rough ground could not be worked out (said once; /radar_dhground counts them)", error);
+				}
+			} finally {
+				waiting.decrementAndGet();
+				tile.complete(t);
+			}
+		});
+		return tile;
+	}
+
+	@SubscribeEvent
+	public static void onServerTick(TickEvent.ServerTickEvent e) {
+		if (e.phase != TickEvent.Phase.END || ASKERS.isEmpty()) return;
+		tick++;
+		List<DhGroundTile> batch = new ArrayList<>(DhGroundTilesPacket.MOST);
+		for (Iterator<Map.Entry<ServerPlayer, DhGroundAsker>> it = ASKERS.entrySet().iterator(); it.hasNext(); ) {
+			Map.Entry<ServerPlayer, DhGroundAsker> at = it.next();
+			ServerPlayer p = at.getKey();
+			DhGroundAsker asker = at.getValue();
+			if (p.hasDisconnected() || p.isRemoved() && tick % 200 == 0) {
+				// (removed and not disconnected: died, or on its way to another world; the player object of a respawn is another one)
+				it.remove();
+				continue;
+			}
+			if (asker.ready.isEmpty()) continue;
+			int here = p.level().dimension().location().hashCode();
+			// (four packets a tick at the most: 32 tiles, about 11 KB)
+			for (int packets = 0; packets < 4 && !asker.ready.isEmpty(); packets++) {
+				batch.clear();
+				DhGroundTile t;
+				while (batch.size() < DhGroundTilesPacket.MOST && (t = asker.ready.poll()) != null) batch.add(t);
+				if (asker.world != here) continue;
+				DhGroundNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(() -> p), new DhGroundTilesPacket(here, batch.toArray(new DhGroundTile[0])));
+				sent += batch.size();
+			}
+		}
+	}
+
+	@SubscribeEvent
+	public static void onServerStopped(ServerStoppedEvent e) {
+		ASKERS.clear();
+		WORLDS.clear();
+		if (pool != null) pool.shutdownNow();
+		pool = null;
+	}
+
+	@SubscribeEvent
+	public static void onCommands(RegisterCommandsEvent e) {
+		e.getDispatcher().register(Commands.literal("radar_dhground").requires(s -> s.hasPermission(2)).executes(c -> {
+			c.getSource().sendSuccess(() -> Component.literal(status()), false);
+			return 1;
+		}));
+	}
+
+	public static String status() {
+		long n = made.get();
+		int kept = 0;
+		for (DhGroundWorld w : WORLDS.values()) kept += w.tiles.size();
+		return String.format(Locale.ROOT, "[DhGround] %s; tiles worked out %d (%.1f ms each, failed %d, in the making %d, kept %d); sent %d (%d of them known already); not answered: over the allowance %d, out of range %d, no ground to be had in that world %d; players asking %d",
+			DhGroundConfig.server() ? "on" : "off (server.enabled = false)", n, n == 0 ? 0 : nanos.get() / 1e6 / n, failed.get(), waiting.get(), kept, sent, known, overBudget, outOfRange, noGround, ASKERS.size());
+	}
+}
