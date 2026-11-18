@@ -49,6 +49,23 @@ public final class SoldierRetreat {
         return best;
     }
 
+    public static final int TACTIC_NONE = 0, TACTIC_KEEP = 1, TACTIC_BACK = 2, TACTIC_FORWARD = 3;
+
+    /**
+     * Where a soldier's next bound goes (SoldierBrainGoal.nextTactic): a bound on its way keeps its spot; falling back (on the way
+     * only - not while holding): away from the threat, every kind; otherwise SOLDIER-2's rule (riflemen and marksmen only).
+     */
+    public static int tacticMode(boolean advancing, boolean hasTactic, boolean retreating, boolean gunnerOrLauncher) {
+        if (advancing && hasTactic) return TACTIC_KEEP;
+        if (retreating) return TACTIC_BACK;
+        return gunnerOrLauncher ? TACTIC_NONE : TACTIC_FORWARD;
+    }
+
+    /** The trade spot counts as the threat only when it is the real killer's and from this fight (not an old death). */
+    public static boolean tradeFresh(boolean tradeKnown, long sinceTrade) {
+        return tradeKnown && sinceTrade >= 0 && sinceTrade <= CONTACT_WINDOW;
+    }
+
     /** The first candidate ok takes, or -1. */
     public static int choose(double[][] cands, IntPredicate ok) {
         for (int i = 0; i < cands.length; i++) if (ok.test(i)) return i;

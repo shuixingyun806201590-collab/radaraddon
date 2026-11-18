@@ -480,7 +480,7 @@ public final class SiegeInfantry {
             seen[i] = t == null ? null : new double[]{t.x, t.z};
             seenAt[i] = m.get(i).threatAt();
         }
-        double[] th = SoldierRetreat.threat(q.tradeKnown && q.tradeAt > Long.MIN_VALUE / 2, q.tradeX, q.tradeZ, seen, seenAt);
+        double[] th = SoldierRetreat.threat(SoldierRetreat.tradeFresh(q.tradeKnown, now - q.tradeAt), q.tradeX, q.tradeZ, seen, seenAt);
         if (th == null) {
             if (SiegeSoldier.DEBUG) RadarAddonMod.LOGGER.info("[Soldier] squad {} would fall back but knows no threat", q.id);
             return false;
@@ -510,7 +510,7 @@ public final class SiegeInfantry {
         }
         // the member nearest the threat smokes the way back: 6 blocks from the squad's centre toward the threat
         double d = Math.max(1e-3, Math.hypot(tx - cx, tz - cz)), sx = cx + (tx - cx) / d * 6, sz = cz + (tz - cz) / d * 6;
-        if (nearest != null && !q.throwPending && Math.hypot(nearest.getX() - sx, nearest.getZ() - sz) <= SoldierSmoke.THROW_MAX)
+        if (nearest != null && !q.pending(now) && Math.hypot(nearest.getX() - sx, nearest.getZ() - sz) <= SoldierSmoke.THROW_MAX)
             q.startThrow(nearest.member, now, sx, ground(l, sx, cy, sz), sz);
         int[] mem = new int[m.size()];
         boolean[] mg = new boolean[mem.length], alive = new boolean[mem.length];

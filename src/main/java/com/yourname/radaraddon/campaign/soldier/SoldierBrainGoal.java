@@ -448,9 +448,14 @@ public final class SoldierBrainGoal extends Goal {
      */
     private Vec3 nextTactic(ServerLevel l, SoldierSquad squad, long now, int kind) {
         if (aim == null) return null;
-        if (brain.state == SoldierBrain.ADVANCE && tactic != null) return tactic;
-        if (squad != null && squad.retreating(now)) return retreatSpot(l, aim, squad);
-        return kind != SoldierKind.LMG && !SoldierKind.launcher(kind) ? tacticSpot(l, aim) : null;
+        int mode = SoldierRetreat.tacticMode(brain.state == SoldierBrain.ADVANCE, tactic != null, squad != null && squad.retreating(now),
+                kind == SoldierKind.LMG || SoldierKind.launcher(kind));
+        return switch (mode) {
+            case SoldierRetreat.TACTIC_KEEP -> tactic;
+            case SoldierRetreat.TACTIC_BACK -> retreatSpot(l, aim, squad);
+            case SoldierRetreat.TACTIC_FORWARD -> tacticSpot(l, aim);
+            default -> null;
+        };
     }
 
     /**
@@ -613,14 +618,14 @@ public final class SoldierBrainGoal extends Goal {
      * Yes: the throw is set on the squad (SoldierSquad.startThrow) and the thrower is returned; no: null.
      */
     private SoldierBody planSmoke(ServerLevel l, long now, SoldierSquad squad) {
-        if (squad.throwPending || now - squad.smokeAt < SoldierSmoke.SQUAD_GAP) return null;
+        if (squad.pending(now) || now - squad.smokeAt < SoldierSmoke.SQUAD_GAP) return null;
         int bx = s.getBlockX(), by = s.getBlockY(), bz = s.getBlockZ(), tx = Mth.floor(tactic.x), tz = Mth.floor(tactic.z);
         int cells = Math.max(Math.abs(tx - bx), Math.abs(tz - bz));
         if (cells < SoldierSmoke.OPEN_RUN || SoldierPathBudget.flood(now, cells) < cells) return null;
         int open = SoldierSmoke.openRun(world, bx, by, bz, tx, tz);
         SoldierPathBudget.usedFlood(now, cells);
         double[] sp = SoldierSmoke.screenPoint(s.getX(), s.getZ(), tactic.x, tactic.z, aim.x, aim.z);
-        SoldierBody thrower = leader();
+        SoldierBody thrower = leader(false);   // not the bounder itself: its bound would stand for the throw
         if (thrower == null) return null;
         var t = thrower.mob();
         if (!SoldierSmoke.want(open, Math.hypot(aim.x - sp[0], aim.z - sp[1]), Math.hypot(t.getX() - sp[0], t.getZ() - sp[1]), now - squad.smokeAt)) return null;
@@ -629,10 +634,10 @@ public final class SoldierBrainGoal extends Goal {
         return thrower;
     }
 
-    /** SOLDIER-4B1: the squad's thrower (SoldierSquad.leader) among this soldier and its living squad mates; null if none. */
-    private SoldierBody leader() {
+    /** SOLDIER-4B1: the squad's thrower (SoldierSquad.leader) among its living squad mates (and this soldier: self); null if none. */
+    private SoldierBody leader(boolean self) {
         List<SoldierBody> all = new ArrayList<>();
-        all.add(body);
+        if (self) all.add(body);
         for (SoldierBody o : body.group().mates(body)) if (o != body && o.mob().isAlive() && o.squad() == body.squad()) all.add(o);
         int[] m = new int[all.size()];
         boolean[] mg = new boolean[m.length], alive = new boolean[m.length];

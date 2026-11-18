@@ -1896,6 +1896,20 @@ public final class SoldierChecks {
         t2.startThrow(1, 1000, 5, 1, 5);
         long b2 = t2.smokeAt;
         check(t2.throwStep(1041, 1) == SoldierSquad.CANCEL && !t2.throwPending && t2.smokeAt == b2, "4b1: throw: first asked at +41 -> dropped (late first), no gap");
+        // review M1: a thrower who never releases (died) frees the squad after the timeout
+        SoldierSquad t3 = new SoldierSquad(14, 0, 0, 0, 0);
+        t3.startThrow(1, 1000, 5, 1, 5);
+        check(t3.pending(1040) && !t3.pending(1041) && t3.throwPending, "4b1: a throw nobody steps is stale after 40 ticks (pending false, a new throw may start)");
+        // review M3: where the next bound goes
+        check(SoldierRetreat.tacticMode(true, true, false, false) == SoldierRetreat.TACTIC_KEEP && SoldierRetreat.tacticMode(true, true, true, true) == SoldierRetreat.TACTIC_KEEP, "4b1: a bound on its way keeps its spot");
+        check(SoldierRetreat.tacticMode(false, false, true, true) == SoldierRetreat.TACTIC_BACK && SoldierRetreat.tacticMode(true, false, true, false) == SoldierRetreat.TACTIC_BACK, "4b1: falling back: every kind bounds away");
+        check(SoldierRetreat.tacticMode(false, true, false, false) == SoldierRetreat.TACTIC_FORWARD && SoldierRetreat.tacticMode(false, true, false, true) == SoldierRetreat.TACTIC_NONE, "4b1: holding / normal: riflemen forward, MG and launchers none (never backwards)");
+        // review L6: an old killer spot is not the threat
+        check(SoldierRetreat.tradeFresh(true, 0) && SoldierRetreat.tradeFresh(true, 200) && !SoldierRetreat.tradeFresh(true, 201) && !SoldierRetreat.tradeFresh(false, 10), "4b1: the trade spot counts only fresh (200 ticks) and known");
+        // review L5: no one-tick gap when a run times out before the pass writes the hold
+        SoldierSquad g2 = new SoldierSquad(15, 0, 0, 0, 0);
+        g2.startRetreat(0, 0, -24);
+        check(!g2.retreating(SoldierRetreat.MAX_RUN) && g2.skipPick(SoldierRetreat.MAX_RUN), "4b1: a run past MAX_RUN still skips the pick until the hold is written");
         // throwing: no shot, nothing taken
         SoldierSense ts = new SoldierSense();
         SoldierBrain tb = fought(SoldierKind.RIFLE, ts, rng);

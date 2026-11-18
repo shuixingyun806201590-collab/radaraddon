@@ -96,7 +96,7 @@ MUTANTS = [
     ('soldier/SoldierCover.java', 'return c != null ? c : find(g, aheadX, y, aheadZ, tx, tz, false, 0, 0);', 'return c;', "soldier4b1"),
     ('soldier/SoldierRetreat.java', 'alive * 2 < size', 'alive * 2 <= size', "soldier4b1"),
     ('soldier/SoldierRetreat.java', 'if (tradeKnown) return', 'if (true) return', "soldier4b1"),
-    ('soldier/SoldierSquad.java', 'return retreating(now) || holding(now);', 'return retreating(now);', "soldier4b1"),
+    ('soldier/SoldierSquad.java', 'return retreating(now) || holding(now) || retreatSince', 'return retreating(now) || retreatSince', "soldier4b1"),
     ('soldier/SoldierSquad.java', 'if (mg && !retreating) return false;', 'if (mg) return false;', "soldier4b1"),
     ('soldier/SoldierSquad.java', 'if (now - throwFrom > SoldierSmoke.THROW_TIMEOUT) { throwPending = false; return CANCEL; }\n        if (now >= throwFrom + SoldierSmoke.RELEASE) { throwPending = false; return RELEASE_NOW; }', 'if (now >= throwFrom + SoldierSmoke.RELEASE) { throwPending = false; return RELEASE_NOW; }\n        if (now - throwFrom > SoldierSmoke.THROW_TIMEOUT) { throwPending = false; return CANCEL; }', "soldier4b1"),
     ('soldier/SoldierSquad.java', '{ throwPending = false; return RELEASE_NOW; }', '{ throwPending = false; smokeAt = now; return RELEASE_NOW; }', "soldier4b1"),
@@ -108,6 +108,11 @@ MUTANTS = [
     ('soldier/SoldierBrain.java', '!s.friendlyInLine && !s.throwing && gun.ready() && s.shotRay.getAsBoolean()) {\n                    suppress = !s.target;', '!s.friendlyInLine && gun.ready() && s.shotRay.getAsBoolean()) {\n                    suppress = !s.target;', "soldier4b1"),
     ('soldier/SoldierShout.java', ' || line == FALL_BACK;', ';', "soldier4b1"),
     ('soldier/SoldierShout.java', 'if (smoke && after == SoldierBrain.ADVANCE', 'if (false && after == SoldierBrain.ADVANCE', "soldier4b1"),
+    ('soldier/SoldierSquad.java', 'return throwPending && now - throwFrom <= SoldierSmoke.THROW_TIMEOUT;', 'return throwPending;', "soldier4b1"),
+    ('soldier/SoldierRetreat.java', '        if (retreating) return TACTIC_BACK;\n', '        if (false) return TACTIC_BACK;\n', "soldier4b1"),
+    ('soldier/SoldierRetreat.java', 'return gunnerOrLauncher ? TACTIC_NONE : TACTIC_FORWARD;', 'return TACTIC_FORWARD;', "soldier4b1"),
+    ('soldier/SoldierRetreat.java', '&& sinceTrade <= CONTACT_WINDOW;', ';', "soldier4b1"),
+    ('soldier/SoldierSquad.java', ' || retreatSince != Long.MIN_VALUE / 2 && holdUntil == Long.MIN_VALUE / 2;', ';', "soldier4b1"),
 ]
 
 

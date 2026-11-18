@@ -138,9 +138,12 @@ public final class SoldierSquad {
         return now < holdUntil;
     }
 
-    /** No objective pick, patrol or search for this squad now. */
+    /**
+     * No objective pick, patrol or search for this squad now: falling back, holding, or a run just past MAX_RUN whose hold the
+     * next objective pass writes (no one-tick gap).
+     */
     public boolean skipPick(long now) {
-        return retreating(now) || holding(now);
+        return retreating(now) || holding(now) || retreatSince != Long.MIN_VALUE / 2 && holdUntil == Long.MIN_VALUE / 2;
     }
 
     /** Arrived (or ran long enough): hold HOLD ticks from now. */
@@ -214,6 +217,11 @@ public final class SoldierSquad {
         if (now - throwFrom > SoldierSmoke.THROW_TIMEOUT) { throwPending = false; return CANCEL; }
         if (now >= throwFrom + SoldierSmoke.RELEASE) { throwPending = false; return RELEASE_NOW; }
         return HOLD_THROW;
+    }
+
+    /** A throw is on and not stale: a thrower who died or stopped thinking frees the squad after THROW_TIMEOUT (review M1). */
+    public boolean pending(long now) {
+        return throwPending && now - throwFrom <= SoldierSmoke.THROW_TIMEOUT;
     }
 
     /** The round is out (its entity added): the squad's smoke gap starts now. */

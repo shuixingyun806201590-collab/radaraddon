@@ -30,6 +30,9 @@ public final class SoldierSmokeThrow {
         if (d < 1.5) return false;
         double ox = eye.x + hx / d * AHEAD, oz = eye.z + hz / d * AHEAD;
         double oy = eye.y + UP;
+        // a low ceiling (eaves, a door frame) over the thrower: released at eye height instead (an arrow made in a block sticks there)
+        net.minecraft.core.BlockPos at = net.minecraft.core.BlockPos.containing(ox, oy, oz);
+        if (!l.getBlockState(at).getCollisionShape(l, at).isEmpty()) oy = eye.y;
         double[] lob = SoldierSmoke.lob(d - AHEAD, y - oy);
         if (lob == null) {
             if (SoldierMob.DEBUG) RadarAddonMod.LOGGER.info("[Soldier] smoke by {}: no lob to {} {} {} ({} blocks)", thrower.getId(), x, y, z, d);
@@ -47,8 +50,8 @@ public final class SoldierSmokeThrow {
             if (!l.addFreshEntity(round)) return false;
             if (SoldierMob.DEBUG) RadarAddonMod.LOGGER.info("[Soldier] smoke thrown by {} to {} {} {} (speed {}, {} ticks)", thrower.getId(), x, y, z, lob[0], lob[1]);
             return true;
-        } catch (Throwable t) {
-            RadarAddonMod.LOGGER.warn("[Soldier] smoke by {} not thrown: {}", thrower.getId(), t.toString());
+        } catch (RuntimeException e) {
+            RadarAddonMod.LOGGER.warn("[Soldier] smoke by {} not thrown", thrower.getId(), e);
             return false;
         }
     }
