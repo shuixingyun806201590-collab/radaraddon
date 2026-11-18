@@ -192,6 +192,12 @@ public final class TurretPureTest {
 			check(TurretLeaseRules.triggerLost(s, CREW, 12, true, true) && TurretLeaseRules.triggerLost(s, CREW, 12, false, false)
 					&& !TurretLeaseRules.triggerLost(s, CREW, 12, true, false) && TurretLeaseRules.triggerLost(s, AI, 12, true, false)
 					&& TurretLeaseRules.triggerLost(s, CREW, 12 + 41, true, false), "P3T trigger (L3): let go when the turret stows, is off, or the lease is no longer the trigger's writer's");
+			// review AM1 / AM2: what counts as a shot
+			check(TurretLeaseRules.bigShots(0) == 0 && TurretLeaseRules.bigShots(1) == 1 && TurretLeaseRules.bigShots(9) == 1, "P3T shots (AM1): a big cannon's firing call is one shot however many projectiles it makes, none when nothing left");
+			check(TurretLeaseRules.autoShots(10, 7, 100, 100) == 3 && TurretLeaseRules.autoShots(10, 7, 100 + TurretLeaseRules.COUNT_GRACE, 100 + TurretLeaseRules.COUNT_GRACE) == 3
+					&& TurretLeaseRules.autoShots(10, 0, 101, 100) == 0 && TurretLeaseRules.autoShots(10, 0, 50, Long.MIN_VALUE) == 0,
+					"P3T shots (AM2): an autocannon's magazine drop counts while the trigger is or just was held; a magazine taken off with no trigger is not a shot");
+			check(TurretLeaseRules.autoShots(-1, 5, 1, 9) == 0 && TurretLeaseRules.autoShots(5, 8, 1, 9) == 0 && TurretLeaseRules.autoShots(5, -1, 1, 9) == 0, "P3T shots: a first reading, a reload and a gun that is no autocannon count nothing");
 		}
 		{
 			// ship rotations about +Y by a (JOML: q = (0, sin(a/2), 0, cos(a/2)) turns +Z toward +X)

@@ -56,5 +56,9 @@ PY
   mutate TurretBearing.java 'double x = -q[0], y = -q[1], z = -q[2], w = q[3];' 'double x = q[0], y = q[1], z = q[2], w = q[3];' 'P3T bearing: the ship rotation applied the wrong way round'
   mutate TurretBearing.java 'return Math.toDegrees(Math.atan2(-x, z));' 'return Math.toDegrees(Math.atan2(x, z));' 'P3T bearing: yaw counted anticlockwise'
   mutate TurretBearing.java 'return Math.toDegrees(Math.atan2(y, Math.sqrt(x * x + z * z)));' 'return Math.toDegrees(Math.atan2(y, Math.abs(z)));' 'P3T bearing: elevation ignores the sideways part'
-  echo "mutants caught: $n of 29"
+  # CREW-P3T part A code review (AM1, AM2)
+  mutate TurretLeaseRules.java 'return newProjectiles > 0 ? 1 : 0;' 'return Math.max(0, newProjectiles);' 'AM1: grapeshot counted as many shots'
+  mutate TurretLeaseRules.java '&& ammo < lastAmmo && now <= countUntil ? lastAmmo - ammo : 0;' '&& ammo < lastAmmo ? lastAmmo - ammo : 0;' 'AM2: a magazine taken off by hand counted as fire'
+  mutate TurretLeaseRules.java 'return lastAmmo >= 0 && ammo >= 0 && ammo < lastAmmo' 'return ammo < lastAmmo' 'AM2: the first reading counted as shots'
+  echo "mutants caught: $n of 32"
 fi

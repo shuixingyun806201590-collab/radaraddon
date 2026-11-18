@@ -759,6 +759,7 @@ public final class TurretGameTest {
 						if (n == 20) {
 							check(f1 && f2 && !a2.command(TurretLease.AI, 5.0, 10.0) && !a2.fire(TurretLease.AI) && !r2.command(TurretLease.AI, 10.0, 30.0)
 									&& a2.command(TurretLease.CREW, 3.0, 20.0), "P3T lease (container): while the crew holds a turret's trigger the AI can neither lay its gun, fire it nor turn its ring; the crew can");
+							liveUseCounterexample(r2, A2.above(2));
 						}
 					});
 					memo.put("p3tN", n + 1);
@@ -2079,7 +2080,52 @@ public final class TurretGameTest {
 				}
 				case 126 -> {
 					if (!wait(t, 0.5)) return;
-					srv(() -> refusals(level()));
+					srv(() -> {
+						refusals(level());
+						// review AM3: a turret with 5 shot + 5 charges in its chest
+						cookoffSet(level(), new BlockPos[] {KT}, 5);
+					});
+					step = 127;
+				}
+				case 127 -> {
+					if (!wait(t, 2.0)) return;
+					srv(() -> {
+						TurretRingBlockEntity ring = (TurretRingBlockEntity) level().getBlockEntity(KT);
+						net.minecraft.world.item.Item shot = rbasamoyai.createbigcannons.index.CBCBlocks.SOLID_SHOT.get().asItem();
+						int n0 = countIn(com.yourname.radaraddon.turret.TurretGunPort.ammoStacks(ring), shot);
+						net.minecraft.world.item.ItemStack got = com.yourname.radaraddon.turret.TurretGunPort.takeAmmo(ring, st -> st.is(shot), 1);
+						int n1 = countIn(com.yourname.radaraddon.turret.TurretGunPort.ammoStacks(ring), shot);
+						check(ring.active() && n0 == 5 && got.is(shot) && got.getCount() == 1 && n1 == 4,
+								"P3T takeAmmo (AM3): 5 shot in the active turret's chest, one asked for - one shot handed out, 4 left [before " + n0 + ", got " + got + ", after " + n1 + "]");
+						// the part saved and read back (what a save and re-entry does to the entity), not added to the world
+						net.minecraft.nbt.CompoundTag tag = new net.minecraft.nbt.CompoundTag();
+						ring.part().saveWithoutId(tag);
+						net.minecraft.world.entity.Entity copy = ring.part().getType().create(level());
+						copy.load(tag);
+						int n2 = 0, c2 = 0;
+						for (net.minecraftforge.items.IItemHandlerModifiable h : com.yourname.radaraddon.turret.TurretStorageDrops.storages((CranePartEntity) copy).values()) {
+							for (int i = 0; i < h.getSlots(); i++) {
+								if (h.getStackInSlot(i).is(shot)) n2 += h.getStackInSlot(i).getCount();
+								if (h.getStackInSlot(i).is(rbasamoyai.createbigcannons.index.CBCBlocks.POWDER_CHARGE.get().asItem())) c2 += h.getStackInSlot(i).getCount();
+							}
+						}
+						copy.discard();
+						check(n2 == 4 && c2 == 5, "P3T takeAmmo (AM3): the active part saved and read back holds 4 shot and the 5 charges - nothing duplicated, nothing lost [" + n2 + " shot, " + c2 + " charges]");
+						ring.requestToggle(null);
+					});
+					step = 128;
+				}
+				case 128 -> {
+					if (!wait(t, 4.0)) return;
+					srv(() -> {
+						TurretRingBlockEntity ring = (TurretRingBlockEntity) level().getBlockEntity(KT);
+						int shotLeft = -1, chargeLeft = -1;
+						if (level().getBlockEntity(KT.above(2).east()) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity chest) {
+							shotLeft = chest.countItem(rbasamoyai.createbigcannons.index.CBCBlocks.SOLID_SHOT.get().asItem());
+							chargeLeft = chest.countItem(rbasamoyai.createbigcannons.index.CBCBlocks.POWDER_CHARGE.get().asItem());
+						}
+						check(!ring.active() && shotLeft == 4 && chargeLeft == 5, "P3T takeAmmo (AM3): stowed - the chest in the world holds 4 shot and 5 charges [active " + ring.active() + ", " + shotLeft + " shot, " + chargeLeft + " charges]");
+					});
 					step = 23;
 				}
 				case 23 -> {
@@ -2167,6 +2213,52 @@ public final class TurretGameTest {
 	/** C: three ground turrets (pivot plank, a plank on it, a chest beside that): C1 12 units of ammunition, C2 none, C3 the cap. */
 	private static final BlockPos C11 = new BlockPos(-100, Y, 0);
 	private static final BlockPos C7 = new BlockPos(-80, Y, -20), C8 = new BlockPos(-80, Y, 0), C9 = new BlockPos(-80, Y, 20), C10 = new BlockPos(-80, Y, -40);
+
+	/** Review AM3: the turret whose chest the gunner's port takes a round from. */
+	private static final BlockPos KT = new BlockPos(-100, Y, 40);
+
+	private static int countIn(java.util.List<net.minecraft.world.item.ItemStack> stacks, net.minecraft.world.item.Item item) {
+		int n = 0;
+		for (net.minecraft.world.item.ItemStack st : stacks) {
+			if (st.is(item)) n += st.getCount();
+		}
+		return n;
+	}
+
+	/**
+	 * Review AH1: a block item used on a live block of an active turret must put nothing into the world (the turret's
+	 * cells are empty while it is active and are written back to when it stows). The same click handed to the item's own
+	 * useOn - what the first version did for every item - is shown to place a block, then undone.
+	 */
+	private static void liveUseCounterexample(TurretRingBlockEntity ring, BlockPos real) {
+		ServerPlayer sp = Minecraft.getInstance().getSingleplayerServer().getPlayerList().getPlayers().get(0);
+		net.minecraft.world.item.ItemStack old = sp.getMainHandItem().copy();
+		sp.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COBBLESTONE, 8));
+		java.util.Map<BlockPos, BlockState> before = new java.util.HashMap<>();
+		for (BlockPos q : BlockPos.betweenClosed(real.offset(-2, -2, -2), real.offset(2, 2, 2))) {
+			before.put(q.immutable(), level().getBlockState(q));
+		}
+		BlockPos local = real.subtract(com.yourname.radaraddon.turret.TurretAssembler.pivot(ring.getBlockPos()));
+		boolean handled = com.yourname.radaraddon.turret.TurretLiveInteraction.INSTANCE.handlePlayerInteraction(sp, net.minecraft.world.InteractionHand.MAIN_HAND, local, ring.part());
+		int changed = 0;
+		for (java.util.Map.Entry<BlockPos, BlockState> e : before.entrySet()) {
+			if (level().getBlockState(e.getKey()) != e.getValue()) changed++;
+		}
+		int held = sp.getMainHandItem().getCount();
+		check(handled && changed == 0 && held == 8, "P3T live use (AH1): cobblestone used on the trunnion of an active turret - no block appears around it and the stack is whole [handled " + handled + ", cells changed " + changed + ", held " + held + "]");
+		// the counterexample has teeth: the item's own useOn at the same hit does place a block
+		net.minecraft.world.phys.BlockHitResult hit = new net.minecraft.world.phys.BlockHitResult(Vec3.atCenterOf(real), net.minecraft.core.Direction.UP, real, false);
+		sp.getMainHandItem().useOn(new net.minecraft.world.item.context.UseOnContext(sp, net.minecraft.world.InteractionHand.MAIN_HAND, hit));
+		int placed = 0;
+		for (java.util.Map.Entry<BlockPos, BlockState> e : before.entrySet()) {
+			if (level().getBlockState(e.getKey()) != e.getValue()) {
+				placed++;
+				level().setBlock(e.getKey(), e.getValue(), 3);
+			}
+		}
+		check(placed == 1, "P3T live use (AH1, the wrong version): the item's own useOn at that click puts a block into the turret's space [" + placed + "] - undone");
+		sp.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, old);
+	}
 
 	/** Ground turrets as in scene C, each with {@code n} solid shot and {@code n} powder charges in its chest. */
 	private static void cookoffSet(ServerLevel level, BlockPos[] rings, int n) {

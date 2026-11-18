@@ -39,4 +39,20 @@ public final class TurretLeaseRules {
 	public static boolean triggerLost(TurretLease lease, int triggerWho, long now, boolean active, boolean stowing) {
 		return !active || stowing || lease.holder(now) != triggerWho;
 	}
+
+	/** Ticks after the trigger was last held in which a drop of the magazine still counts as rounds fired (the round in the breech leaves a tick late). */
+	public static final int COUNT_GRACE = 2;
+
+	/**
+	 * Rounds an autocannon fired between two ticks (review AM2): the drop of its ammunition, counted only while the
+	 * trigger is or just was held ({@code now <= countUntil}) - a magazine taken off by hand is not a shot.
+	 */
+	public static int autoShots(int lastAmmo, int ammo, long now, long countUntil) {
+		return lastAmmo >= 0 && ammo >= 0 && ammo < lastAmmo && now <= countUntil ? lastAmmo - ammo : 0;
+	}
+
+	/** Rounds a big cannon fired in one firing call (review AM1): one, however many projectiles the round turns into (grapeshot, shrapnel). */
+	public static int bigShots(int newProjectiles) {
+		return newProjectiles > 0 ? 1 : 0;
+	}
 }
