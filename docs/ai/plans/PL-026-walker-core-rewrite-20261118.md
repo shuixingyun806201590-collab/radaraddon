@@ -146,6 +146,55 @@
 
 ## 8 回顾（实测后补）
 
+## 9 审查（Opus 5.5 独立审查会话，11-18，审 `feat/mech-limb-core@3168347e`）
+**结论：修后通过。** 方向 B 可行，问题都在“写成 7a 任务卡之前要补的约束和验收口径”，不需要重新策划。策划会话把下列高/中项落进 7a/7b 卡头和验收后即可开 7a，不再复审本卡；7a 卡由我按卡审。
+
+**对照已推的 [LIMB-7a](../tasks/2026-11-18-limb7a-core-prototype.md)（`b580f9e5`，与本审查同时推上）**：
+- 已覆盖：H3 离线部分（第 12 项对照表）、M3 容差部分（第 8 项 0.02 格³）、M5 力上限（第 7 项 `JUMP_PEAK`）。
+- **未覆盖**：
+  - H1：§3.9 离线台仍只有“规划器读滞后姿态”，没有建模“地面快照按旧姿态采”；
+  - H2：没有出力条件，也没有承重脚间隙这一验收项；
+  - H4：没有失败退路；
+  - M3：没写豁免对；
+  - M6：§7 打算试腾空步态，30 m/s 时快照格子按 R = 1 + ⌊v·0.1⌋ 最大 4，要核算是否够用。
+- 建议策划在 7a 开工前**追加**验收（不改原 1–12 项）：
+  - 13 地面快照滞后建模，统计“该有接触却没有力”的计数；
+  - 14 出力条件与承重脚间隙 ≤ ε；
+  - 15 失败即停、回报用户。
+- 不追加的话，我审 7a 时按上面的高项单独核对。
+
+**已核对的事实（源码，feat/mech-limb-art 基线）**
+- `VsFootInducer` **已存在**，不是新建：`vs2/VsFootInducer.java:35`，只经 `VsPhysics.footController / footControllerIfPresent`（`VsPhysics.java:552/558`）取得，attachment 不存档、随船卸载消失（:22）；物理线程状态 `seen/since/anchors` 只在物理线程用（:39-42），主线程→物理线程靠不可变 `LimbFootSpec` + `ConcurrentHashMap`（:38），超 `STALE_NANOS` 丢弃（:148）。这套模式本身合格，重写应沿用。
+- 物理线程**不读世界**：地面由主线程经 `WheelLevelProbe`（`getChunkNow`，未加载 = NaN，`vehicle/wheel/WheelLevelProbe.java:13/28`）采样，打成 3×3（高速放大）格子放进 `LimbFootSpec`，物理线程只查 `s.window(...)`（`VsFootInducer.java:197-198`）。
+- 卡里第 3 段的现状：`LimbWalkPlan.SIDEWAYS`（`LimbWalkPlan.java:29/195`）、铰链偏航 ±20°（`LimbKinematics.java:27` `YAW_MAX = 20`）、`limb_drive` 协议 "1"（`LimbDriveNetwork.java:16`，包只有 keys+seq，`LimbDrivePacket.java:21-26`）属实。
+- LIMB-4 接口都在：`LimbWalk.legLost`（`LimbWalk.java:338`）、`damage()/legUsable()`（`LimbBaseBlockEntity.java:193/198`）、`CranePartEntity.renderPoint`（`crane/rig/CranePartEntity.java:169`，`LimbHingeRender.java:133-136` 在用）；`wSpan` 在探针 `tools/probe/radarprobe`，不在模组里。
+- 实测数据：LIMB-5 卡 :126-127 有“0–3 步时延离线 21 m/s 以上 17–53° 或翻”“实机转弯/刹车 4–5 轮 1 轮侧倾 13–31°”。**卡里的 25.6°/58 of 60、W-R2 2 败 5 胜、SH-1b 14° 在仓库里没找到出处**（见 L1）。
+
+**高**
+- H1 **7a 离线台复现不了实机真正的失效机制**。高速翻车的已证根因是“主线程按旧姿态取地面格子、物理线程按新姿态用”，脚出格就没力（[步行机高速](../../../工作经验/lessons/walker-sprint.md)：出格 157 次；无效试法里明写“离线控制读姿态加 1–2 tick 延迟：复现不了”）。7a 只注入“0–3 物理步姿态时延”，正是那条无效试法。→ 7a 离线台必须按“地面快照用主线程那一刻的姿态采、物理按自己的姿态查”建模，并在离线和实机都统计“该有接触却没有力”（出格/无地面/太深/在空中）计数，作为验收诊断项。卡里也要写明不变量：物理线程只读主线程快照（沿用 `LimbFootSpec.window/windowAt/reach`），绝不读 `Level`。
+- H2 **“哪只脚可以出力”没有定义，B 会退化成 C（气垫车）**。控制器按目标高度算总力再分给“着地脚”；如果着地只按规划器的标记算，脚悬空、够不着地或地面被炸掉时仍会出力，车身照样悬着，视觉上就是脚不沾地/穿进地面。→ 7a 写死出力条件：按物理姿态算的脚点在快照格子内、离地 ≤ ε（建议 0.1 格），而且髋到脚点 ≤ 腿可达长度（IK 有解）；不满足就不出力，车身该沉就沉。验收补一条：承重脚与地面间隙 ≤ ε，悬空脚承重 = 0。
+- H3 **实机验收没有数值，跟旧核心比也没有可量化口径**。R1 的刹停侧倾只在实机出现（LIMB-5 :127），离线复现不了；7b 只写了“真客户端全量场景重跑、录像”。→ 7b 验收写死：TK-017 真客户端 K 场景最高挡松手刹停倾斜 < 10°，**至少 3 轮**（经验：单轮不可靠），另加转弯刹车、W-R2 路线、SH-1b 趴下，阈值同 7a。7a 改成“新旧核心同一离线台、同种子、同时延”的对照表：每个场景 × 种子报最大倾斜、翻车数、站住用时、刹停距离、最高速、穿模计数，旧核心数字由 `tools/ai/test_limb_walk.py` 现有场景跑出。
+- H4 **没有失败退路**。→ 写明：7a 不达标就停，带数据回用户，不进 7b；7b 期间旧核心保留为开关（配置或 `/radar_limb core old|new`，默认旧），真客户端验收过了再把默认切新，删旧代码另开一张卡。`feat/mech-limb-art` 始终是可交付基线。
+
+**中**
+- M1 把“新增 `vs2/VsFootInducer`”改成“重写现有 `VsFootInducer`”，列出保留或要改的公开方法（`putFoot/removeFoot/load/groundAlong/footCount`，调用方 `LimbBaseBlockEntity.java:1012-1059`、`LimbGroundProbe`）。船体目标（高度、姿态、速度、角速度）每船一份，也走不可变快照 + 过期丢弃。规划器 20 Hz 换着地脚，物理线程一 tick 3 步成串跑（`VsFootInducer.java:27`），抬脚、落脚的力要在物理步上渐变，否则每 tick 一跳。步长用 `VsWheelInducer.physicsDt`（:506-531），不能写死 1/60。现有 `logOnce` 只打 `toString` 到 `System.err`（:260-263），重写时改成带堆栈的 LOGGER（REVIEW §4）。
+- M2 **按船号缓存的静态状态**：`LimbDrive.BY_SHIP / NO_LEGS`（`LimbDrive.java:28-30`）只在停服（`LimbDriveEvents.java:22`）和超时清理。TK-018 不变量 1 要求在回池（`VsPhysics.onShipPooled`，`VsPhysics.java:495`）和删船时清掉，LIMB-6 一接乘员就会碰到。→ 7b 新增的按船号状态，要么挂在 attachment 上，要么注册回池/删船清理；LIMB-6 卡头抄 TK-018 不变量。
+- M3 “穿模 = 0”要写可判定的口径：容差多少；哪些成对检查豁免（腿段与自己的底座/相邻段、脚与它站的那块方块）；用哪个姿态判（服务端物理姿态，还是客户端插值后的渲染姿态）。否则要么必然不过，要么没法验。
+- M4 **客户端 IK 的数据从哪来**。“服务端、客户端同算”需要把落点、弯向同步到客户端。现在 `limb_drive` 只有客户端→服务端按键包；加服务端→客户端包就是协议 1→2。走 BE 更新 NBT 也要写明“只加键”和同步频率。客户端用自己的地形做穿模检查，可能和服务端选的弯向不一致。→ 建议弯向和落点由服务端定、同步下去，客户端只解 IK。渲染沿用 `LimbHingeRender` 的自有 buffer 路径。
+- M5 **跳 10 格的定义和力的量级**。“质心升高 ≥ 10 格”和用户说的“跳高到 10 格以上”（可能指能跳上 10 格的墙或障碍）不一定是一回事。起跳要 v ≈ 14 m/s；按 2 格腿行程算约 5 g，即总推力约 6 倍体重；落地缓冲同量级。单脚法向力上限要按这个量级定，摩擦与倾翻余量也要核算。→ 列为 U7 让用户确认口径。
+- M6 **最高挡 ≥ 20 m/s 时每 tick 走 1 格**，一步只有 2–4 tick，规划器分辨率吃紧。经验里飞行小跑（占空比 0.41）全速时倾斜 8.5°，卡里引用的时延论文也说腾空步态最怕延迟。→ 7a 写明不允许腾空相（占空比 ≥ 0.5），快照格子半径沿用按速度放大的规则。刹停验收“3 s 内站住”对应约 6 m/s² 减速，μ = 0.9（`LimbFootContact.java:24`）够用，但要核对质心高度和支撑长度下不前翻（旧核心实机滑出 64 m/6.65 s，LIMB-5 :134，新验收严很多，属合理目标）。
+- M7 基线 `feat/mech-limb-art` 上**没有 crew/\***（`CrewDriveBackend` 只在 `integrate-20261014` 和 `feat/crew-p2-drive`），也没有 TK-017、TK-018 文件，所以卡里这两条链接在本分支上打不开。LIMB-6 开工前要先合入整合线。`CrewDriveBackend.drive(..., Direction forward, ...)` 只给四向，正好对得上 U4；7c 的“座椅定前进”要和它用同一个 forward 来源。
+
+**低**
+- L1 第 2 段实测（25.6°、58/60、W-R2、SH-1b）补上出处链接或日志位置。
+- L2 旧步态键（`LimbBaseBlockEntity.java:1223-1241` 的 `g` 子标签）：读档时忽略可以；新版本还写不写要定。不写就意味着退回旧 jar 后步态状态丢失，可以接受，但要在卡里写明。
+- L3 U2 新增“腿部转台”只加新 Registry ID，要在 7c 卡头写死，并说明组装器（`LimbAssembler`）怎么识别它。
+
+**拍板项补充（第 7 段之外）**
+- U7 “跳 10 格”指质心升高 10 格，还是能跳上 10 格高的墙？（M5）
+- U8 7b 期间是否保留旧核心作开关、默认用哪个，旧代码什么时候删？（H4）
+- U9 新核心手感是否接受刹停距离大幅缩短、更“急停”？（旧核心最高挡滑 64 m，新验收 3 s 站住）
+
 出处：
 - [Godot 程序化蜘蛛](https://80.lv/articles/ik-driven-procedural-spider-locomotion-in-godot-4-5)
 - [Vulkan 落脚教程](https://docs.vulkan.org/tutorial/latest/Advanced_glTF/Procedural_Animation_IK/04_foot_placement.html)
