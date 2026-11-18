@@ -1,0 +1,13 @@
+# regression on 87631d17 + anim f3bf453b + reel (pa3-new2.jar), one RESULT line each
+pa3-r4-boat-30: RESULT mode boat: PASS [PASS acc3 all 6 boarded and seated i
+pa3-r4-chuteA-30: (saves and quits mid-run by design; checked by the B run)
+pa3-r4-chuteB-30: RESULT mode chuteB: PASS [PASS acc5 after the load all 6 the
+pa3-r4-full-40: RESULT mode full: PASS [PASS acc3 all 6 boarded and seated i
+pa3-r4-lost-30: RESULT mode lost: PASS [PASS acc3 all 6 boarded and seated i
+pa3-r4-ownerwater-30: RESULT mode ownerwater: PASS [PASS acc3 all 6 boarded and se
+pa3-r4-pause-30: RESULT mode pause: PASS [PASS acc3 all 6 boarded and seated 
+pa3-r4-reloadA-30: (saves and quits mid-run by design; checked by the B run)
+pa3-r4-reloadB-30: RESULT mode reloadB: PASS [PASS acc5 after the load all 6 th
+pa3-r4-stay-30: RESULT mode stay: PASS [PASS acc3 all 6 boarded and seated i
+pa3-r4-staycmd-30: RESULT mode staycmd: PASS [PASS acc3 all 6 boarded and seate
+pa3-r4-water-30: RESULT mode water: PASS [PASS acc3 all 6 boarded and seated 
