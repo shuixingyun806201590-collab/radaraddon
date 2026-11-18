@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：草稿 r2（审卡 r1 有条件通过，H1–H5、M1–M7、低项已改入，待复核）
+- 状态：已审（审卡 r2 有条件通过，N1–N4 和低项已改入，可开工）
 - 来源：用户 11-18（经整合会话转达）："需要双方小队互打"。整合会话定的范围：用 4D1 已有的 `SoldierSide` / `SoldierGroup`，把友方步兵（4D2）提前到 4B 之前做，至少做到：
   - 友方班和敌方班互相识别、互相射击、互相压制、各自找掩体、有伤亡、会喊话；
   - 寻路和性能预算照 PL-022；
@@ -128,7 +128,9 @@
   - `searchSpot`：null；`visited`：空；`searchOf`：null。没有城镇记忆。
   - `relocate`：false。卡住了不重放，靠原有的 `SoldierStuck` 绕行。
   - `sighted`：**空实现**（PL-022 #4：不写城镇记忆，不报 GV-21 共享视野）。
-  - `friendInLine(b, eye, aim)`：同主人的友方兵和**同一世界的所有玩家**（包括主人），任何一个离线段 1 m 以内就返回真（PL-022 #2）。判断用纯函数 `SoldierShot.nearLine(eye, aim, 点列, 1.0)`。
+  - `friendInLine(b, eye, aim)`：同主人的友方兵和**同一世界的所有玩家**（包括主人），任何一个离线段 1 m 以内就返回真（PL-022 #2）。
+    - 玩家用 `SoldierPlayers.of(l)` 列出（排除假玩家），位置用 `SoldierPlayers.at(l, p)`（世界坐标，TK-004）；不用 `l.players()`。
+    - 判断用纯函数 `SoldierShot.nearLine(eye, aim, 点列, 1.0)`。
   - `referenceDistance`：同 `SiegeGroup`，最近玩家的世界坐标距离（FIX1 写法）。
   - `mayThink(b)`：`!idle`。
 - **`down(s, killer, now)`**（审卡 M2）：
@@ -150,7 +152,11 @@
     - 只取活着、`SoldierSide.hostile` 为真、水平距离 ≤ range 的，按距离取最近 max 个。
   - 纯函数 `static int[] nearest(double[] dist, double range, int max)`：返回下标，离线测。
 - **`look`** 拆成两个方法（审卡 M7）：
-  - `lookEnemy`：原有 `look` 的正文逐字不变，末尾再加最近 4 个友方兵（`SoldierPathBudget.NPC_CANDIDATES`）。
+  - `lookEnemy`：原有 `look` 的正文不变，只有下面几处允许改（审卡 N3）：
+    - `keep` 那句（`:296`）改用 `SoldierTargets.keepId(...)`；
+    - 清空目标那组（`:317`）加 `npc = null`；
+    - `ref instanceof UUID` 之前（`:329`）插入 `if (ref instanceof SoldierMob m) npc = m.getUUID(); else` 分支，否则 NPC 的 ref 会走到 `(Long) ref` 抛类型转换异常；
+    - 末尾加最近 4 个友方兵（`SoldierPathBudget.NPC_CANDIDATES`）。
   - `lookFriendly`：**只看敌兵**。不遍历玩家，不调 `CampaignCiws.pickGround` / `pickAir`，不调 `CampaignIntel`。
   - 按 `body.side()` 分派。
   - NPC 视线用同一个 `clear(l, eye, chest, 0L)`；胸口 = 位置 + 碰撞箱高 × 0.62。
@@ -168,10 +174,12 @@
   - NPC 候选是 `SoldierBodies.hostiles(l, 开枪者, 射程, 8)`。每发最多比较 8 个 NPC 碰撞箱（inflate 0.1），用已有的 `SoldierShot.enter`。
 - **NPC 伤害表**：新数组 `SoldierKind.NPC_DAMAGE = {4.5f, 3.4f, 8.0f, 0f, 0f}`。数值和玩家表相同（4–5 发打死一个 20 血的兵），但单独成表（PL-022 #2）。伤害来源 `l.damageSources().mobAttack(开枪者)`，NPC 的护甲（2）照算。
 - **友方打到船体**：按方块处理，**不碎块**（`RcwsGuns.chipSoft` 只给 ENEMY 开枪者用）。
-- **Musket Mod 装了时**（审卡 M1）：`SoldierDamage.attack`（`LivingAttackEvent`）按纯函数 `SoldierSide.musket(shooterSide, targetIsPlayer, targetSide)` 处理士兵发出的 Musket 子弹：
+- **Musket Mod 装了时**（审卡 M1、N4）：`SoldierDamage.attack`（`LivingAttackEvent`）按纯函数 `SoldierSide.musket(shooterSide, targetKind, targetSide)` 处理士兵发出的 Musket 子弹，`targetKind` 是 玩家 / 假玩家 / 士兵 / 其他：
+  - **假玩家**（Forge / TAOV 的 AI 座位，`FarCoordEntityGuard.isForgeFakePlayer`）：保持原样不处理，照受 Musket 原伤害，同原过滤句；
   - ENEMY 子弹打玩家：原规则不变（取消，改用玩家表重打）；
   - 任一方的子弹打到 `hittable` 为真的 `SoldierMob`：取消，改用 `NPC_DAMAGE` + `mobAttack(开枪者)` 重打，两条路伤害一致；
   - `hittable` 为假的目标（友方子弹打玩家、宠物、乘员，或打到己方兵）：取消，不造成伤害。
+  - 敌兵子弹打"其他"（乘员、伞兵、宠物）：也取消。这是敌兵行为的改变，和不装 Musket 时的命中判定对齐（不装时射线本来就只和玩家求交），写进第 7 段。
   - 原 `:1340` 的过滤句因此要改写（见 4.7 授权）。
 - 开火声、曳光、飞过声照旧。
 
@@ -184,17 +192,21 @@
 - `/campaign squad follow`：`hold = null`，`attack = null`。
 - `/campaign squad attack`（审卡 M4）：
   - 主人坐着时拒绝；不坐时眼睛位置就是世界坐标（TK-004）。
-  - 沿视线每 0.5 格走一步，最多 64 格。每一步先查区块已加载（`getChunkNow`），没加载就停、拒绝；方块用 `SoldierWorld.solid` 判断，只读已加载块，不用 `level.clip`。纯函数 `SoldierShot.march(…)` 返回第一个实心格。
+  - 沿视线每 0.5 格走一步，最多 64 格。每一步先查区块已加载（`getChunkNow`），没加载就停、拒绝；方块用 `SoldierWorld.solid` 判断，只读已加载块，不用 `level.clip`。
+  - 纯函数 `SoldierShot.march(…)` 返回撞上实心格**之前的最后一个空格**，打在墙的侧面也不会落进墙里。
   - 命中点要过 `SoldierWhere.inWorld`；射线不碰 VS 船（船的方块在船坞坐标）。
-  - 通过后 `attack = 命中格上方`，`hold = null`。
+  - 通过后 `attack` = 这个空格，`hold = null`。
 - `/campaign squad dismiss`：主人所有已加载的友方兵 `discard()`。
 - 回执全用翻译键（zh_cn / en_us）。
 
 ### 3.6 寻路配额（审卡 M5）
-- `SoldierPathBudget.take(now, boolean follow)`：
-  - `follow` 为真时，本 tick 的 4 次用完后还能再多用 1 次（每 tick 最多 5 次）。这样友方跟随不会被敌兵挤掉，敌兵原来的 4 次也不受影响。
-  - 原来的 `take(now)` 等于 `take(now, false)`。
-- `follow` 的条件：友方兵、班处在跟随状态、离主人 > 12 格。由胶水算出后传给 `SoldierBody.followPriority()`：新增 default 方法，返回 false；`FriendlySoldier` 覆写。
+- 原来的 `take(now)` **逐字不动**。新增 `takeFollow(now)`：
+  - 每 tick 给跟随单独留 1 个名额（`FOLLOW_PER_TICK = 1`，独立计数，和 `used` 一起在 `roll` 里清零）；
+  - 先用这 1 个，用完再走 `take(now)` 的共用名额。
+  - 这样友方先拿也挤不掉敌兵的 4 次，跟随每 tick 至少有 1 次。
+- 什么时候走 `takeFollow`：友方兵、班处在跟随状态、离主人 > 12 格，**并且大脑这一 tick 正在走向 goal**（`brain.go == GO_GOAL`）。交火时的机动不走它。
+  - 条件由 `SoldierBody.followPriority()` 给出：新增 default 方法，返回 false；`FriendlySoldier` 覆写。
+  - 大脑侧再与上 `brain.go == GO_GOAL`。
 
 ### 3.7 喊话、威胁和其他
 - 喊话、手势、交替跃进、压制、换掩体、对枪都走同一个大脑，不另写；友方的班级数据就是 `SoldierSquad`，限频规则相同。
@@ -231,7 +243,7 @@
 1. **阵营规则**（离线，纯函数）：
    - `SoldierSide.immune`：FRIENDLY 目标被 ENEMY / NONE（玩家）/ 带标记的弹打到都不免，被 FRIENDLY 打到才免；ENEMY 目标被 FRIENDLY 打到不免；`stamp(FRIENDLY) == 0`。
    - `hittable` 九种组合（开枪方 ENEMY / FRIENDLY × 目标 玩家 / ENEMY 兵 / FRIENDLY 兵）按 3.4 写死；其他实体为假。
-   - `musket` 的每种结果至少一个用例。
+   - `musket` 的每种结果至少一个用例，包括"假玩家保持原样"和"敌兵子弹打其他实体取消"。
    - 变异体（至少）：友方免玩家伤害；友方能打中玩家；ENEMY 能打中 ENEMY 兵；Musket 友方子弹打玩家不取消。
 2. **选目标**：
    - `allowed`：步枪、机枪、狙击可选 `SOLDIER`；对空兵、火箭筒兵不可选。
@@ -245,10 +257,13 @@
    - `nextSquadId` 从 1_000_000 起递增，不重复；
    - `SoldierKind.friendly`：机枪 → 机枪，步枪、狙击、对空、火箭筒、越界值 → 步枪；
    - `SoldierShot.nearLine`：点在线段 1 m 内为真，在起点后方、目标后方、1 m 外为假；
-   - `SoldierShot.march`：前方 10 格有实心格时返回它；途中遇到未加载区块返回 null；64 格内没有实心格返回 null。
+   - `SoldierShot.march`：前方 10 格有实心格时，返回它前面最后一个空格；途中遇到未加载区块返回 null；64 格内没有实心格返回 null。
 5. **限额和配额**：
    - `FriendGroup.room`：(0, 0, 4) → 4；(6, 0, 4) → 2；(0, 30, 4) → 2；(8, 0, 1) → 0；n 超过 8 夹到 8。
-   - `SoldierPathBudget.take(now, true)`：同一 tick 前 4 次之后还能成功 1 次，第 6 次失败；`take(now, false)` 第 5 次失败。
+   - `takeFollow`：同一 tick 里 `takeFollow` 先拿 5 次（1 次专用 + 4 次共用）后，第 6 次失败；
+   - 先 `takeFollow` 1 次，再 `take` 4 次都成功，第 5 次 `take` 失败（敌兵的 4 次不被专用名额占）；
+   - `take` 第 5 次失败（原规则不变）；
+   - 变异体：专用名额不独立计数。
 6. **合同**（源码断言，离线；只用于结构，不冒充行为测试）：
    - `FriendlySoldier.addAdditionalSaveData` 先调 `super`，只出现 `FsOwner`、`FsKind`、`FsHold` 三个键；
    - `FriendlySoldier` 覆盖了 `removeWhenFarAway`（返回 false）、`checkDespawn`、`canBeLeashed`、`canChangeDimensions`；
@@ -265,13 +280,18 @@
 7. **4D1 等价不坏**：
    - 新写 `tools/ai/soldier/equiv_4d2a.py`，以 `c4914ce9a` 为基线：
      - 旧 `SiegeSoldier` 的每个方法，在新 `SiegeSoldier` 或 `SoldierMob` 里找到同名方法，规范化空白后逐字相等；
-     - 只允许两处不同：`hurt` 里 `friendly(source)` → `immuneTo(source)`；`shout` 调试日志的 `town` → `side()`、`squad()`；
-     - `SoldierFire.shoot`、`SoldierDamage`、`look` 的敌兵分支：只允许本卡列出的新增句；其余逐句相同。
+     - 只允许三处不同：
+       - `hurt` 里 `friendly(source)` → `immuneTo(source)`；
+       - `shout` 调试日志的 `town` → `side()`、`squad()`；
+       - 构造函数拆成两段：导航和寻路惩罚那几句搬到 `SoldierMob` 的构造函数，`xpReward = 5` 留在 `SiegeSoldier`；两段拼起来和旧的逐句相同；
+     - `SoldierFire.shoot`、`SoldierDamage`、`look` 的敌兵分支（`lookEnemy`）：只允许本卡列出的改动句（3.3 那四处、3.4 的候选和 `musket`）；其余逐句相同。
    - **允许改写的旧断言**（意思不变，逐条列出，其余旧断言一律不许改）：
      - `SoldierChecks.java:959`、`:1330`：`SiegeSoldier` 改为断言 `extends SoldierMob`，并新增断言 `SoldierMob extends PathfinderMob implements SoldierBody`；
      - `:1349-1350`：那四个公开方法改在 `SoldierMob.java` 里查；
      - `:1340`：Musket 过滤句改为断言 `SoldierSide.musket(` 的调用，敌兵打玩家那一支的行为由验收 1 的纯函数测试兜底；
-     - `test_soldier_rules.py:37`：变异体锚点从 `SiegeSoldier.java` 移到 `SoldierMob.java` 的 `extends PathfinderMob`。
+     - `test_soldier_rules.py:37`：变异体锚点从 `SiegeSoldier.java` 移到 `SoldierMob.java` 的 `extends PathfinderMob`；
+     - `SoldierPathBudget` 的旧变异体：`take(now)` 逐字不动，它的锚点 `if (used >= PER_TICK) return false;` 原样保留，不需要改；如果实现时这句出现两次，锚点改成带上下文的唯一一段，意思不变。
+   - 另外新增：960-961 那组"不是 Raider / Monster"的合同，同样对 `SoldierMob` 和 `FriendlySoldier` 检查。
    - 其余原有段（brain … soldier4as）全过，旧变异体全杀。
    - 跑 `test_siege_*`：失败的要和基线对比，只许有基线已有的失败（`test_siege_tank_rebuild` 编译失败、预览图改写为基线已知）。
 8. **回归**：新增测试在基线代码上失败（缺类或断言失败，贴输出）。
@@ -318,6 +338,7 @@
 - 友方兵不躲爆炸和飞机（3.9），表现上比敌兵"傻"一截，4D2b 补。
 - `SiegeSoldier` 改成继承 `SoldierMob` 后，实体数据编号的顺序不变（四个都还在同一条继承链上、同样的定义顺序）。敌兵不存档，没有旧档兼容问题。
 - 超额 idle 的兵仍占内存、能被打，只是不动。日志里会记一行，靠管理员遣散。
+- **敌兵行为变化（装了 Musket Mod 时）**：敌兵的 Musket 子弹以后打不伤乘员、伞兵、宠物等非士兵 NPC，和不装 Musket 时的命中判定对齐（不装时本来就只打玩家）。假玩家（TAOV 的 AI 座位）不受影响，照旧。
 
 ## 8 审查结论（审查者填，见 [REVIEW](../REVIEW.md)）
 - **审卡 r1（Opus 5.5 子会话，最高强度）：有条件通过**。r2 已改入：
@@ -326,3 +347,9 @@
   - M1 Musket 统一 `NPC_DAMAGE`、友方子弹只打敌兵；M2 交换点只认敌对 `SoldierMob`；M3 同世界过滤，`canChangeDimensions` 返回 false；
   - M4 准星射线只读已加载块，`#5` 部分推迟写入 3.9；M5 跟随寻路 +1；M6 超额 idle、班号用全局计数；M7 纯函数加变异体，`look` 拆成两个方法；
   - 低项：语言键、台架先 hold、删掉恒真的验收、同轴机枪的措辞、友方 `lookRays`、`canBeLeashed`、`shout` 日志。
+- **审卡 r2：有条件通过**。已改入：
+  - N1：跟随单独留 1 个名额，`take` 逐字不动，只在走向 goal 时用；
+  - N2：等价脚本允许构造函数拆分；
+  - N3：`lookEnemy` 列明四处允许改动句；
+  - N4：Musket 规则加假玩家一列，敌兵行为变化写进第 7 段；
+  - 低项：`friendInLine` 用 `SoldierPlayers`；非 Raider 合同扩到新类；`march` 取撞墙前的最后一个空格。
