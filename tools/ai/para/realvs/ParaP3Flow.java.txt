@@ -1630,10 +1630,15 @@ public final class ParaP3Flow {
                 lp.append(String.format(Locale.ROOT, " %s loose t=%d pulled %s (%d t, %.1f over the ground, landing hurt %s)", id(en.getKey()), en.getValue(),
                         p == null ? "never" : "t=" + p, dt, pullAlt.getOrDefault(en.getKey(), Double.NaN), landDamage.get(en.getKey())));
             }
-            check("H1 off the line in the air -> pulled within 3 t:" + lp, quick);
-            float worstHurt = 0;
-            for (UUID u : looseFrom.keySet()) worstHurt = Math.max(worstHurt, landDamage.getOrDefault(u, 99f));
-            check(String.format(Locale.ROOT, "H1 those pulled landed unhurt (worst %.1f)", worstHurt), !looseFrom.isEmpty() && worstHurt == 0);
+            if (looseFrom.isEmpty()) {                                       // review 8.7: nobody loose (PC-7 armed them) - nothing to count
+                say("CHECK SKIP H1 off the line in the air -> pulled within 3 t: nobody went loose (see task4)");
+                say("CHECK SKIP H1 those pulled landed unhurt: nobody pulled by H1");
+            } else {
+                check("H1 off the line in the air -> pulled within 3 t:" + lp, quick);
+                float worstHurt = 0;
+                for (UUID u : looseFrom.keySet()) worstHurt = Math.max(worstHurt, landDamage.getOrDefault(u, 99f));
+                check(String.format(Locale.ROOT, "H1 those pulled landed unhurt (worst %.1f)", worstHurt), worstHurt == 0);
+            }
             // task 4: with fix/pc7-line-lost a jumper whose line went with the plane is armed by PC-7 (opens after his free fall);
             // H1's pullLoose is for the ones nobody armed - exactly one of them may open him, one canopy each, opened high enough
             StringBuilder t4 = new StringBuilder();
