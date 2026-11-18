@@ -26,14 +26,35 @@ public final class LimbKinematics {
 	/** Joint limits (degrees): bend up / down, small sideways. */
 	public static final double PITCH_MAX = 90.0, YAW_MAX = 20.0;
 	/**
-	 * R3e (user 11-17 「那就尝试额外做一个关节方块」): the wide-angle joint ({@code limb_joint_wide}) pitches this far either way
-	 * - a leg's last joint folding its foot link back under the body (the reference picture's arched leg: about 150°).
+	 * R3e (user 11-17 「那就尝试额外做一个关节方块」): the wide-angle joint ({@code limb_joint_wide}) pitches this far - a leg's
+	 * last joint folding its foot link back under the body (the reference picture's arched leg). R3h (user 11-18 「我要求改成130度
+	 * 无非就是让玩家自己正放反放铰链」): one way only, 0..130 - which way the player sets by how the block is placed
+	 * ({@link LimbBend}: hinge[4] {@link #WIDE_DOWN} / {@link #WIDE_UP}; R3e had ±150).
 	 */
-	public static final double PITCH_WIDE = 150.0;
+	public static final double PITCH_WIDE = 130.0;
+	/** R3h: hinge[4] - 0 a plain hinge (±PITCH_MAX), a wide-angle joint bending down (−PITCH_WIDE..0; R3e's saved 1) or up (0..PITCH_WIDE). */
+	public static final int WIDE_DOWN = 1, WIDE_UP = 2;
 
-	/** A hinge's pitch limit (degrees): {@link #PITCH_WIDE} for a wide-angle joint (hinge[4] != 0), else {@link #PITCH_MAX}. */
+	/** R3h: hinge[4] of this hinge row (0 when none). */
+	public static int wide(int[] hinge) {
+		return hinge != null && hinge.length > 4 ? hinge[4] : 0;
+	}
+
+	/** A hinge's pitch limit either way at most (degrees): {@link #PITCH_WIDE} for a wide-angle joint (hinge[4] != 0), else {@link #PITCH_MAX}. */
 	public static double pitchLimit(int[] hinge) {
-		return hinge != null && hinge.length > 4 && hinge[4] != 0 ? PITCH_WIDE : PITCH_MAX;
+		return wide(hinge) != 0 ? PITCH_WIDE : PITCH_MAX;
+	}
+
+	/** R3h: a hinge's lowest pitch (degrees): a wide-angle joint bending up stops at 0, one bending down at −PITCH_WIDE. */
+	public static double pitchMin(int[] hinge) {
+		int w = wide(hinge);
+		return w == WIDE_UP ? 0.0 : w != 0 ? -PITCH_WIDE : -PITCH_MAX;
+	}
+
+	/** R3h: a hinge's highest pitch (degrees): a wide-angle joint bending down stops at 0, one bending up at PITCH_WIDE. */
+	public static double pitchMax(int[] hinge) {
+		int w = wide(hinge);
+		return w == WIDE_UP ? PITCH_WIDE : w != 0 ? 0.0 : PITCH_MAX;
 	}
 
 	private LimbKinematics() {}
@@ -102,7 +123,7 @@ public final class LimbKinematics {
 				w[2] += d[2];
 			}
 			prev = p;
-			double pitch = clamp(value(values, 2 * j), pitchLimit(hinges[j])), yaw = clamp(value(values, 2 * j + 1), YAW_MAX);
+			double pitch = clamp(value(values, 2 * j), pitchMin(hinges[j]), pitchMax(hinges[j])), yaw = clamp(value(values, 2 * j + 1), YAW_MAX);
 			q = CraneRigMath.normalize(CraneRigMath.mul(q, CraneRigMath.mul(CraneRigMath.axisAngle(0.0, 1.0, 0.0, -yaw),
 					CraneRigMath.axisAngle(s[0], s[1], s[2], pitch))));
 			int[] a = anchorCell(facing2d, hinges[j]);
@@ -139,6 +160,11 @@ public final class LimbKinematics {
 
 	static double value(double[] v, int i) {
 		return v != null && i < v.length && Double.isFinite(v[i]) ? v[i] : 0.0;
+	}
+
+	/** R3h: {@code v} within [lo, hi]. */
+	public static double clamp(double v, double lo, double hi) {
+		return Math.max(lo, Math.min(hi, v));
 	}
 
 	static double clamp(double v, double lim) {

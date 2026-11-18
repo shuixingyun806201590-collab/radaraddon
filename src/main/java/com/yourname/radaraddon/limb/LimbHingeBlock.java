@@ -57,9 +57,14 @@ public abstract class LimbHingeBlock extends Block {
 	/** Cells across. */
 	public abstract int size();
 
-	/** R3e: a wide-angle joint (pitch ±LimbKinematics#PITCH_WIDE instead of ±PITCH_MAX). */
+	/** R3e: a wide-angle joint (pitch to LimbKinematics#PITCH_WIDE instead of ±PITCH_MAX; R3h: one way). */
 	public boolean wide() {
 		return false;
+	}
+
+	/** R3h: this state's hinge[4] - 0 plain, LimbKinematics#WIDE_DOWN / #WIDE_UP for a wide-angle joint ({@link LimbWideJointBlock#BEND}). */
+	public int wideCode(BlockState state) {
+		return wide() ? LimbKinematics.WIDE_DOWN : 0;
 	}
 
 	/** This state's cell index ({@link LimbHingeShape#cell}); 0 for a 1x1. */
@@ -75,7 +80,7 @@ public abstract class LimbHingeBlock extends Block {
 		return state.getValue(FACING);
 	}
 
-	/** {size, ik, ia, ib, wide (R3e: 1 / 0)} of a hinge cell, null for anything else. */
+	/** {size, ik, ia, ib, wide (R3e: 1 / 0; R3h: LimbKinematics#WIDE_DOWN 1 / #WIDE_UP 2 / 0)} of a hinge cell, null for anything else. */
 	@Nullable
 	public static int[] hingeOf(BlockState state) {
 		if (!(state.getBlock() instanceof LimbHingeBlock h)) {
@@ -83,7 +88,7 @@ public abstract class LimbHingeBlock extends Block {
 		}
 		int n = h.size();
 		int[] c = LimbHingeShape.cellCoords(n, h.cell(state));
-		return new int[] {n, c[0], c[1], c[2], h.wide() ? 1 : 0};
+		return new int[] {n, c[0], c[1], c[2], h.wideCode(state)};
 	}
 
 	/** World position of cell (ik, ia, ib) of a hinge whose first cell is {@code origin}. */
