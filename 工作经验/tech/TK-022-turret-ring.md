@@ -38,6 +38,14 @@ turret_ring（方块 + 方块实体，唯一 tick 源，存档只追加 Turret* 
 ## 炮手接口（CREW-P3T A 段，11-18）
 `TurretGunPort` 是车组后端唯一入口。一座炮塔一个租约（座圈方位 + 耳轴俯仰 / 扳机共用，`TurretLeaseRules`）；外部写者都带 who，炮塔自己的写入（收起放平炮）走 `lay`、不进租约；收起中只拒 `command / fire`，`halt / ceaseFire` 照常；对准后没有新命令也要每刻 `hold`，否则 40 刻丢租约。`groundPort` 只包大炮，读回的是 CBC 炮实体的炮膛方向；装填靠 `GroundGunLoader`，只认闭合的速射炮闩（容器已证在耳轴上成立）。`shots()` 不存档。
 
+## 补重（TURRET-P5，11-18）
+激活后炮塔方块 / 炮件离开船坞，VS 不再算它们的质量。`VsTurretLoadInducer`（一条船多键）在物理线程把这份重量按当步姿态压回去；入口只有 `VsPhysics.turretLoad`。算术在纯类 `TurretBallast`，读数 / 说 / 撤在 `TurretBallastLoad`。
+- 量法：动作前后各读一次 `inertiaMassOrNaN` + `centerOfMassInShip`（VS 惯性数据同步更新，实测），差分得质量和相对枢轴的重心；不逐块称。重力 10（实测）。
+- 谁说哪份：座圈说部件那份（键 = 座圈格，装炮**之前**量）；耳轴说炮那份（键 = 耳轴格，只补在激活炮塔里装上的炮，`disassembleGun` 当场撤）；卡死残骸续说部件那份（`TurretWrecks.JAMMED` 表，键仍是座圈格）。
+- 不补：船上有车轮 / 履带 / 腿 / 起落架控制器（悬挂按 VS 质量自调，补了会下沉偏倾）；地面座圈；旧档里已激活的炮塔（收起再激活才开始）。
+- 撤：座圈只在 `clearTable`；卡死交接时座圈先清零再由 `jam` 当场说；崩飞 / 扳手拆 / 入库落回当场撤；实体丢失 200 刻撤；2 秒过期只兜底。
+- 只补重力，不补惯性质量：TAOV 池船判死不受益（TK-010）。
+
 ## 不变量
 - 炮的姿态只有耳轴伺服 + 炮塔伺服两个来源，都在服务端；拆炮前必须先摆回搭建姿态（CBC 按实体当前姿态写回方块）。
 - 炮件不进炮塔构件（搜索跳过 `CannonContraptionProviderBlock`）；开火只调 CBC 的 `fireShot`。

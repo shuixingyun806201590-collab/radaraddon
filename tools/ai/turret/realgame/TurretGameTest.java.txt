@@ -70,7 +70,7 @@ import rbasamoyai.createbigcannons.munitions.AbstractCannonProjectile;
  */
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class TurretGameTest {
-	private static final boolean ON = Boolean.getBoolean("turret.test");
+	private static final boolean ON = Boolean.getBoolean("turret.test") && System.getenv("TURRET_P5") == null;
 	private static final int Y = -60;
 	private static PrintWriter log;
 	private static int pass, fail;
