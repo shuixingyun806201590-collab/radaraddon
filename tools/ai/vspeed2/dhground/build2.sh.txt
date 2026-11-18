@@ -1,0 +1,35 @@
+#!/bin/bash
+# builds the test mod for both ends: the real dh/ (A) and dhground/ (B) sources of the work trees with stand-ins for RadarAddonMod and VsPhysics
+set -e
+export JAVA_TOOL_OPTIONS=
+S=/tmp/claude-0/-home-user-radaraddon/d6e13dd8-bfaf-5a21-9cac-06bb916f78e6/scratchpad
+T=$S/dhsrv; R=$S/wtd/src/main/java/com/yourname/radaraddon
+rm -rf $T/pkg $T/out $T/jar && mkdir -p $T/pkg/com/yourname/radaraddon/selftest $T/pkg/com/yourname/radaraddon/vs2 $T/jar/META-INF && cp $T/extra2/selftest/*.java $T/pkg/com/yourname/radaraddon/selftest/ && cp $T/extra2/vs2/*.java $T/pkg/com/yourname/radaraddon/vs2/
+cat > $T/pkg/com/yourname/radaraddon/RadarAddonMod.java <<'J'
+package com.yourname.radaraddon;
+
+import net.minecraftforge.fml.common.Mod;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+
+/** Server test stand-in: the mod id, the logger, and the one config file of dh/. */
+@Mod(RadarAddonMod.MOD_ID)
+public final class RadarAddonMod {
+	public static final String MOD_ID = "radaraddon";
+	public static final Logger LOGGER = LogManager.getLogger("radaraddon");
+
+	public RadarAddonMod() {
+		net.minecraftforge.fml.ModLoadingContext.get().registerConfig(net.minecraftforge.fml.config.ModConfig.Type.COMMON, com.yourname.radaraddon.dh.DhConfig.SPEC, com.yourname.radaraddon.dh.DhConfig.FILE);
+		net.minecraftforge.fml.ModLoadingContext.get().registerConfig(net.minecraftforge.fml.config.ModConfig.Type.COMMON, com.yourname.radaraddon.dhground.DhGroundConfig.SPEC, com.yourname.radaraddon.dhground.DhGroundConfig.FILE);
+		com.yourname.radaraddon.dhground.DhGroundNetwork.init();
+	}
+}
+J
+$S/mcdev/compile.sh $T/out $T/pkg/com/yourname/radaraddon/RadarAddonMod.java $R/dh/*.java $(find $T/pkg -name "*.java" ! -name RadarAddonMod.java) $(find $S/wtb/src/main/java/com/yourname/radaraddon/dhground -name "*.java") $S/wtb/src/main/java/com/yourname/radaraddon/network/SafeClientDispatch.java 2>&1 | grep -v "^Note:" || true
+[ -f $T/out/com/yourname/radaraddon/dh/DhCompanion.class ] || { echo "BUILD FAILED"; exit 1; }
+cp -r $T/out/* $T/jar/
+printf 'modLoader="javafml"\nloaderVersion="[47,)"\nlicense="self-test"\n[[mods]]\nmodId="radaraddon"\nversion="0.0.0-dh-test"\ndisplayName="DH companion test"\ndescription="PL-024 A on a dedicated server"\n' > $T/jar/META-INF/mods.toml
+printf '{"pack":{"description":"dh test","pack_format":15}}' > $T/jar/pack.mcmeta
+(cd $T/jar && jar cf ../dhtest-official.jar .)
+java -jar $S/run/server/libraries/net/minecraftforge/ForgeAutoRenamingTool/0.1.22/ForgeAutoRenamingTool-0.1.22-all.jar --input $T/dhtest-official.jar --output $T/dhtest.jar --names $S/run/official2srg.tsrg --lib $S/mcdev/mc-forge-official.jar 2>&1 | tail -1
+ls -la $T/dhtest.jar

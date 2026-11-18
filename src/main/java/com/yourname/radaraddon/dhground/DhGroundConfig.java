@@ -1,0 +1,82 @@
+package com.yourname.radaraddon.dhground;
+
+import net.minecraftforge.common.ForgeConfigSpec;
+
+/**
+ * PL-024 B: rough ground far ahead of a fast aircraft, drawn by Distant Horizons on the client
+ * (config/radaraddon-dhground.toml; the same file on both ends, each end reads its own part).
+ */
+public final class DhGroundConfig {
+	public static final String FILE = "radaraddon-dhground.toml";
+	public static final ForgeConfigSpec SPEC;
+	private static final ForgeConfigSpec.BooleanValue SERVER_ON, CLIENT_ON;
+	private static final ForgeConfigSpec.IntValue PER_SECOND, THREADS, RANGE, MIN_SPEED, HALF, AHEAD;
+
+	static {
+		ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
+		b.push("server");
+		SERVER_ON = b.comment("The server works out rough ground (a height and a biome every 16 blocks, straight from the world generator; no chunks are made or loaded) for clients that ask for it. Off: it answers nothing.").define("enabled", true);
+		PER_SECOND = b.comment("Tiles (128 x 128 blocks, about 350 bytes) worked out and sent to one player in a second at the most.").defineInRange("tilesPerSecond", 60, 4, 400);
+		THREADS = b.comment("Threads that work them out.").defineInRange("threads", 2, 1, 8);
+		RANGE = b.comment("A player is answered only for ground within this many blocks of where it (or the ship that carries it) is.").defineInRange("rangeBlocks", 6144, 512, 32768);
+		b.pop();
+		b.push("client");
+		CLIENT_ON = b.comment("With Distant Horizons installed: flying faster than minSpeed, the ground ahead is asked of the server and drawn by Distant Horizons as plain coloured blocks 16 wide, where neither chunks nor Distant Horizons' own far terrain are there yet. Off: nothing is asked or drawn.").define("enabled", true);
+		MIN_SPEED = b.comment("Speed over the ground (blocks a second) from which that happens.").defineInRange("minSpeed", 30, 0, 1000);
+		HALF = b.comment("Tiles (of 128 blocks) to either side of the way one flies.").defineInRange("halfWidthTiles", 6, 1, 16);
+		AHEAD = b.comment("Tiles ahead.").defineInRange("aheadTiles", 14, 2, 32);
+		b.pop();
+		SPEC = b.build();
+	}
+
+	private DhGroundConfig() {
+	}
+
+	private static boolean on(ForgeConfigSpec.BooleanValue v, boolean or) {
+		try {
+			return v.get();
+		} catch (IllegalStateException e) {
+			return or;
+		}
+	}
+
+	private static int of(ForgeConfigSpec.IntValue v, int or) {
+		try {
+			return v.get();
+		} catch (IllegalStateException e) {
+			return or;
+		}
+	}
+
+	public static boolean server() {
+		return on(SERVER_ON, true);
+	}
+
+	public static boolean client() {
+		return on(CLIENT_ON, true);
+	}
+
+	public static int perSecond() {
+		return of(PER_SECOND, 60);
+	}
+
+	public static int threads() {
+		return of(THREADS, 2);
+	}
+
+	public static int range() {
+		return of(RANGE, 6144);
+	}
+
+	public static int minSpeed() {
+		return of(MIN_SPEED, 30);
+	}
+
+	public static int half() {
+		return of(HALF, 6);
+	}
+
+	public static int ahead() {
+		return of(AHEAD, 14);
+	}
+}
