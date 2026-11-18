@@ -258,6 +258,14 @@ public final class LimbLegControl {
 		return landing && jumpFell && jumpTouched && Double.isFinite(vy) && vy >= -LimbPose.SETTLE_VY;
 	}
 
+	/**
+	 * R3g: lying down (LimbPose#lieHeight) - the height set straight to {@code h}, within the leg's band; the ground is not
+	 * followed (left to it, the legs held their height under a tipping body and pushed it over).
+	 */
+	public void lower(LimbGaitParams g, double h, double reach, LimbLeg leg) {
+		jump(g, h, false, reach, Double.NaN, 0.0, leg);
+	}
+
 	/** Puts the kept control into {@code g} (the client: from the server's last values). */
 	public void apply(LimbGaitParams g) {
 		if (Double.isFinite(height)) {
