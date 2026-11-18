@@ -11,7 +11,7 @@ rm -rf $P/out $P/jar && mkdir -p $P/out $P/jar
 javac -nowarn -encoding UTF-8 --release 17 -proc:none -cp "$(cat $S/grpb/cp.txt)" -sourcepath "$P/src:$P/stubs:$R" -d $P/out \
   $(find $P/src -name "*.java") $J/parachute/*.java $J/client/StaticLineCableRenderer.java $J/client/T5PackLayer.java $J/client/T5PackHumanoidLayer.java \
   $J/client/ParachutePose.java $J/client/ParachuteRenderer.java $J/client/ParachuteClientSetup.java $J/client/ParachuteClientEvents.java \
-  $J/client/LandingRollRender.java $J/mixin/client/MixinHumanoidModelParachute.java 2>&1 | grep -v "^Note:" || true
+  $J/client/LandingRollRender.java $J/mixin/client/MixinHumanoidModelParachute.java $(ls $J/client/ParachuteSkippedDraw.java 2>/dev/null) 2>&1 | grep -v "^Note:" || true
 test -f $P/out/com/yourname/radaraddon/selftest/Pc7DoorTest.class
 cp -r $P/out/* $P/jar/ && cp -r $P/res/* $P/jar/
 mkdir -p $P/jar/assets && (cd $REPO/src/main/resources/assets && tar cf - --exclude=radaraddon/sounds radaraddon) | (cd $P/jar/assets && tar xf -)
