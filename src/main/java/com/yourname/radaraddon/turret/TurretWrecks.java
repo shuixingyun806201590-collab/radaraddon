@@ -171,6 +171,101 @@ public final class TurretWrecks {
 		return null;
 	}
 
+	// ---- review M9: no wreck is ever lost -----------------------------------------------------------------------------------
+
+	/**
+	 * A click on a part without an owner. Client: true for a wrench in the main hand (the click is sent; the marker lives
+	 * on the server). Server: a wreck (jammed or blown off, at rest) is taken apart one step per click - a held use
+	 * repeats every 4 ticks, {@link TurretCookoff#REATTACH_CLICKS} steps, progress kept as for putting it back - and at
+	 * the last step drops as items: every block by its own loot table, what its storages hold, its glue is gone. This is
+	 * the way out for every wreck its ring cannot take back (the ship was stored and has a new id, the wreck lies out of
+	 * reach, the ring's place is gone). False: not a wrench, or not a wreck - Create's own click.
+	 */
+	public static boolean wrenchOnWreck(CranePartEntity part, net.minecraft.world.entity.player.Player player, net.minecraft.world.InteractionHand hand) {
+		if (hand != net.minecraft.world.InteractionHand.MAIN_HAND || !com.simibubi.create.AllItems.WRENCH.isIn(player.getItemInHand(hand))) {
+			return false;
+		}
+		if (!(part.level() instanceof ServerLevel level)) {
+			return true;
+		}
+		CompoundTag t = marker(part);
+		if (t == null || !part.isAlive()) {
+			return false;
+		}
+		if (t.getBoolean("Fly")) {
+			player.displayClientMessage(TurretAssembler.msg("wreck_flying"), true);
+			return true;
+		}
+		int step = TurretCookoff.reattachStep(t.getInt("Scrap"), t.getLong("ScrapAt"), level.getGameTime());
+		t.putInt("Scrap", step);
+		t.putLong("ScrapAt", level.getGameTime());
+		if (step < TurretCookoff.REATTACH_CLICKS) {
+			player.displayClientMessage(TurretAssembler.msg("scrapping", step * 100 / TurretCookoff.REATTACH_CLICKS), true);
+			return true;
+		}
+		int n = scrap(level, part, player.position());
+		player.displayClientMessage(TurretAssembler.msg("scrapped", n), true);
+		return true;
+	}
+
+	/** The wreck as items at {@code at}; the entity is gone. Returns how many blocks it was. */
+	public static int scrap(ServerLevel level, CranePartEntity part, Vec3 at) {
+		com.simibubi.create.content.contraptions.Contraption c = part.getContraption();
+		int n = 0;
+		if (c != null) {
+			for (BlockPos cell : new ArrayList<>(TurretStorageDrops.storages(part).keySet())) {
+				TurretStorageDrops.spill(level, part, cell, at);
+			}
+			BlockPos where = BlockPos.containing(at);
+			for (net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate.StructureBlockInfo info : c.getBlocks().values()) {
+				if (info.state().isAir()) {
+					continue;
+				}
+				n++;
+				for (net.minecraft.world.item.ItemStack drop : net.minecraft.world.level.block.Block.getDrops(info.state(), level, where, null)) {
+					net.minecraft.world.Containers.dropItemStack(level, at.x, at.y, at.z, drop);
+				}
+			}
+		}
+		LOG.info("[turret] wreck (part {}) taken apart into items at {}: {} blocks", part.getUUID(), at, n);
+		clear(part);
+		part.discard();
+		return n;
+	}
+
+	/**
+	 * Before a ship is captured (stored, copied): every wreck still in that ship's shipyard - a turret jammed where it
+	 * stood - goes back as blocks, as built, at its ring's place, so it is stored as part of the hull and not as an
+	 * entity that could never be taken back (the ship gets a new id). A wreck that was blown off lies in the world, not
+	 * on the ship: it stays there and can be taken apart with a wrench. Returns how many were put back.
+	 */
+	public static int settleForCapture(@Nullable ServerLevel yardLevel, @Nullable Object ship, @Nullable AABB yardAabb) {
+		if (yardLevel == null || ship == null || yardAabb == null) {
+			return 0;
+		}
+		long shipId = VsPhysics.shipId(ship);
+		int n = 0;
+		for (CranePartEntity p : yardLevel.getEntitiesOfClass(CranePartEntity.class, yardAabb.inflate(16.0))) {
+			CompoundTag t = marker(p);
+			if (t == null || !p.isAlive() || t.getBoolean("Fly") || t.getLong("Ship") != shipId || t.getInt("Kind") != JAM) {
+				continue;
+			}
+			try {
+				BlockPos ring = BlockPos.of(t.getLong("Ring"));
+				List<AABB> g = glue(p);
+				clear(p);
+				TurretAssembler.disassemble(yardLevel, ring, p, g, List.of(), true);
+				n++;
+			} catch (RuntimeException e) {
+				LOG.error("[turret] putting a jammed turret back before its ship is captured failed (part {})", p.getUUID(), e);
+			}
+		}
+		if (n > 0) {
+			LOG.info("[turret] {} jammed turret(s) put back as blocks before the ship {} is captured", n, shipId);
+		}
+		return n;
+	}
+
 	// ---- the flight -------------------------------------------------------------------------------------------------------
 
 	@SubscribeEvent

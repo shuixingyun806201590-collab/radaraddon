@@ -118,6 +118,9 @@ public final class TurretHits {
 				continue;
 			}
 			try {
+				if (kind == KIND_AUTO) {
+					markRing(level, ring, start, end);
+				}
 				collect(level, ring, start, end, hits);
 			} catch (RuntimeException e) {
 				warnOnce("collect", e);
@@ -137,6 +140,27 @@ public final class TurretHits {
 			warnOnce("strike", e);
 		}
 		return false;
+	}
+
+	/**
+	 * Review M8: CBC's autocannon rounds break a block through their partial-damage table and never call the block's
+	 * onProjectileHit, so the ring would not know it was shot away. A round whose segment of this tick meets the ring's
+	 * own cell marks it; the mark is good for this tick only (the ring cooks off only when it is removed in it).
+	 */
+	private static void markRing(ServerLevel level, TurretRingBlockEntity ring, Vec3 start, Vec3 end) {
+		Object ship = VsPhysics.shipAt(level, ring.getBlockPos());
+		Vec3 a = start, b = end;
+		if (ship != null) {
+			a = VsPhysics.pointToLocal(ship, start, false);
+			b = VsPhysics.pointToLocal(ship, end, false);
+			if (a == null || b == null) {
+				return;
+			}
+		}
+		net.minecraft.world.phys.AABB cell = new net.minecraft.world.phys.AABB(ring.getBlockPos()).inflate(0.05);
+		if (cell.contains(a) || cell.contains(b) || cell.clip(a, b).isPresent()) {
+			ring.markHit();
+		}
 	}
 
 	/** Where {@code c}'s calculateBlockPenetration is declared: CBC's big-cannon base, its autocannon base, or elsewhere. */

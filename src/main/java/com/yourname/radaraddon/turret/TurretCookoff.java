@@ -44,6 +44,14 @@ public final class TurretCookoff {
 		return roll < storeChance(bigRound, units);
 	}
 
+	/**
+	 * Review M7: a ring's removal counts as "destroyed by fire" only in the very tick a cannon round, an explosion or
+	 * the destruction service marked it ({@code hitTick}; {@link Long#MIN_VALUE}: never).
+	 */
+	public static boolean byFire(long hitTick, long now) {
+		return hitTick != Long.MIN_VALUE && hitTick == now;
+	}
+
 	/** Reattachment progress after one more click at {@code now}; a pause over {@link #REATTACH_KEEP} starts over. */
 	public static int reattachStep(int progress, long lastClick, long now) {
 		if (progress > 0 && (now < lastClick || now - lastClick > REATTACH_KEEP)) {

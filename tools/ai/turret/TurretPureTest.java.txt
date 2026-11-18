@@ -136,6 +136,9 @@ public final class TurretPureTest {
 					&& com.yourname.radaraddon.turret.TurretCookoff.storeCooksOff(true, 1, 0.9999) && !com.yourname.radaraddon.turret.TurretCookoff.storeCooksOff(false, 1, 0.25)
 					&& com.yourname.radaraddon.turret.TurretCookoff.storeCooksOff(false, 1, 0.2499), "store: goes off below the chance, spills at or above it");
 		}
+		check(com.yourname.radaraddon.turret.TurretCookoff.byFire(100, 100) && !com.yourname.radaraddon.turret.TurretCookoff.byFire(99, 100)
+				&& !com.yourname.radaraddon.turret.TurretCookoff.byFire(98, 100) && !com.yourname.radaraddon.turret.TurretCookoff.byFire(101, 100)
+				&& !com.yourname.radaraddon.turret.TurretCookoff.byFire(Long.MIN_VALUE, Long.MIN_VALUE), "ring: destroyed by fire only in the tick it was marked (review M7)");
 		check(com.yourname.radaraddon.turret.TurretCookoff.power(0) == 0 && com.yourname.radaraddon.turret.TurretCookoff.power(-3) == 0
 				&& com.yourname.radaraddon.turret.TurretCookoff.power(Double.NaN) == 0, "cook-off: no ammunition, no blast");
 		check(com.yourname.radaraddon.turret.TurretCookoff.power(1) == 3.0 && com.yourname.radaraddon.turret.TurretCookoff.power(12) == 8.5

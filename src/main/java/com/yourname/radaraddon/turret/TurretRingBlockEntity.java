@@ -84,6 +84,11 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 	private long hitTick = Long.MIN_VALUE;
 	/** §10: an ammunition store of the turret was shot through - the ammunition goes off from the next tick. */
 	private boolean cookoffNextTick;
+	/** The store whose piercing set the cook-off going, and where it was hit (its other content drops there after the blast). */
+	@Nullable
+	private BlockPos storeCell;
+	@Nullable
+	private Vec3 storeAt;
 	/** §10.1: clicks of a wrench held on the ring toward putting the blown-off turret back, and when the last one came. */
 	private int reattach;
 	private long reattachAt = Long.MIN_VALUE;
@@ -388,7 +393,7 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 	public void remove() {
 		super.remove();
 		if (level instanceof ServerLevel sl && active && VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
-			if (sl.getGameTime() - hitTick <= 2L && hitTick != Long.MIN_VALUE) {
+			if (TurretCookoff.byFire(hitTick, sl.getGameTime())) {
 				// §10 (user 11-18): the ring was shot away - with ammunition in the turret it goes off and the turret is
 				// blown off; without, the turret jams where it stands
 				try {
@@ -448,6 +453,8 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 			// §10 (user 11-18 "2 也要能殉爆", option "乙"): an ammunition store shot through - nothing spills, the turret's
 			// ammunition goes off. A big round: always; an autocannon: by chance, else the ammunition spills below
 			cookoffNextTick = true;
+			storeCell = local.immutable();
+			storeAt = dropAt;
 		} else {
 			TurretStorageDrops.spill((ServerLevel) level, p, local, dropAt != null ? dropAt : dropPoint());
 		}
@@ -470,7 +477,10 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 
 	// ---- §10 cook-off, §10.1 putting a blown-off turret back ------------------------------------------------------------------
 
-	/** The ring block was struck by a round or caught in an explosion (from the block; see {@link #remove()}). */
+	/**
+	 * The ring block was struck by a cannon round, caught in an explosion or is being broken by the destruction service
+	 * (from the block, {@link TurretHits}, DestructionBreaker; see {@link #remove()}): good for this tick only.
+	 */
 	public void markHit() {
 		if (level != null) {
 			hitTick = level.getGameTime();
@@ -483,15 +493,15 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 	 * turret is blown off ({@link TurretWrecks}). Guns go back as blocks first; live blocks stay on the hull, their
 	 * stand-ins leave the part.
 	 */
-	private void cookoff(ServerLevel sl, boolean ringGone) {
+	private boolean cookoff(ServerLevel sl, boolean ringGone) {
 		CranePartEntity p = part();
 		if (p == null) {
-			return;
+			return false;
 		}
 		double units = TurretAmmo.units(p);
 		double power = TurretCookoff.power(units);
 		if (power <= 0.0 && !ringGone) {
-			return;
+			return false;
 		}
 		for (TurretTrunnionBlockEntity t : trunnions()) {
 			t.disassembleGun();
@@ -512,13 +522,14 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 		double yaw = yaw();
 		if (power <= 0.0) {
 			TurretWrecks.jam(sl, worldPosition, p, yaw, glue);
-			return;
+			return true;
 		}
 		Vec3 centre = dropPoint();
 		TurretAmmo.consume(p);
 		TurretWrecks.blowOff(sl, worldPosition, p, yaw, glue, sl.getGameTime() ^ worldPosition.asLong());
 		LOG.info("[turret] ring {}: {} units of ammunition went off, power {} at {}", worldPosition.toShortString(), units, power, centre);
 		TurretBlast.at(sl, centre, power);
+		return true;
 	}
 
 	/**
@@ -751,11 +762,25 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 		}
 		if (cookoffNextTick && level instanceof ServerLevel sl) {
 			cookoffNextTick = false;
+			BlockPos spillCell = storeCell;
+			Vec3 spillAt = storeAt;
+			storeCell = null;
+			storeAt = null;
 			if (active) {
+				boolean went = false;
+				CranePartEntity p = part();
 				try {
-					cookoff(sl, false);
+					went = cookoff(sl, false);
+					// what else the pierced store held (the ammunition is gone with the blast) drops where it was hit
+					if (p != null && spillCell != null) {
+						TurretStorageDrops.spill(sl, p, spillCell, spillAt != null ? spillAt : dropPoint());
+					}
 				} catch (RuntimeException e) {
 					LOG.error("[turret] cook-off at {} failed", worldPosition.toShortString(), e);
+				}
+				if (!went) {
+					// pre-review low item: nothing went off (the part is not loaded, the ammunition is gone) - the turret stays this ring's
+					return;
 				}
 				clearTable();
 				commanded();

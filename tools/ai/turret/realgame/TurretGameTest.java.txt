@@ -1292,6 +1292,11 @@ public final class TurretGameTest {
 						check(level().getBlockState(C3).is(TurretRegistry.RING.get()) && !((TurretRingBlockEntity) level().getBlockEntity(C3)).active() && near3 == 1 && Math.abs(pw3 - 24.0) < 1.0e-6
 								&& com.yourname.radaraddon.turret.TurretWrecks.marker(p3) != null,
 								f("C3 store shot through: the turret's ammunition went off (power %.1f = the cap 24), the turret is blown off, the ring stands", pw3) + " [" + near3 + "]");
+						int iron3 = 0;
+						for (net.minecraft.world.entity.item.ItemEntity ie : level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new AABB(C3).inflate(8.0))) {
+							if (ie.getItem().is(net.minecraft.world.item.Items.IRON_INGOT)) iron3 += ie.getItem().getCount();
+						}
+						check(iron3 == 5 && ammoItems(level(), C3) == 0, "C3: what else the pierced store held (5 iron ingots) dropped, its ammunition did not [" + iron3 + " ingots, " + ammoItems(level(), C3) + " ammunition items]");
 						int near4 = 0, near5 = 0, near6 = 0;
 						double pw5 = 0;
 						for (double[] bl : blasts) {
@@ -1383,6 +1388,96 @@ public final class TurretGameTest {
 						TurretRingBlockEntity r1 = (TurretRingBlockEntity) level().getBlockEntity(C1), r2 = (TurretRingBlockEntity) level().getBlockEntity(C2);
 						check(r1.active() && r1.part() != null && r1.part().getContraption().getBlocks().size() == 3, "C1: the put-back turret activates again (3 blocks)");
 						check(!r2.active() && level().getBlockState(C2.above(2)).is(Blocks.OAK_PLANKS), "C2: the taken-over turret stows as usual");
+						// pre-review M7 / M8 / M9: four more ground turrets with 12 units of ammunition each, and the ship's turret active again
+						cookoffSet(level(), new BlockPos[] {C7, C8, C9, C10}, 6);
+						ring().requestToggle(null);
+					});
+					step = 117;
+				}
+				case 117 -> {
+					if (!wait(t, 2.5)) return;
+					srv(() -> {
+						com.yourname.radaraddon.destruction.WeaponDestruction.BLASTS.clear();
+						boolean all = ring().active();
+						for (BlockPos r : new BlockPos[] {C7, C8, C9, C10}) all &= ((TurretRingBlockEntity) level().getBlockEntity(r)).active();
+						check(all, "M: four ground turrets and the ship's turret active");
+						// C7 (M7): a snowball on the ring, the ring broken in the same tick (creative instant break, a drill)
+						BlockState rs = level().getBlockState(C7);
+						rs.onProjectileHit(level(), rs, new net.minecraft.world.phys.BlockHitResult(Vec3.atCenterOf(C7), Direction.UP, C7, false),
+								new net.minecraft.world.entity.projectile.Snowball(level(), C7.getX() + 0.5, C7.getY() + 2.0, C7.getZ() + 0.5));
+						level().destroyBlock(C7, false);
+						// C8 (M7): marked as a cannon round would, broken a second later
+						((TurretRingBlockEntity) level().getBlockEntity(C8)).markHit();
+						// C9 (M8): real CBC autocannon rounds until the ring is gone
+						for (int i = 0; i < 80; i++) {
+							fire(level(), CBCEntityTypes.AP_AUTOCANNON.get(), Vec3.atCenterOf(C9), new Vec3(0, 0, 1), 8.0, 4.0);
+						}
+						// C10 (M8): the destruction service's own block break (the real DestructionBreaker)
+						com.yourname.radaraddon.destruction.WeaponDestruction.breakForTest(level(), C10);
+						// the ship's turret (M9): its ring shot away, no ammunition aboard -> a jammed wreck in the shipyard
+						memo.put("shipPart", ring().part());
+						ring().markHit();
+						level().destroyBlock(ringYard, false);
+					});
+					step = 118;
+				}
+				case 118 -> {
+					if (!wait(t, 1.0)) return;
+					srv(() -> {
+						List<double[]> blasts = new ArrayList<>(com.yourname.radaraddon.destruction.WeaponDestruction.BLASTS);
+						int[] near = new int[4];
+						BlockPos[] rs = {C7, C8, C9, C10};
+						for (double[] bl : blasts) {
+							for (int i = 0; i < 4; i++) if (new Vec3(bl[0], bl[1], bl[2]).distanceTo(Vec3.atCenterOf(rs[i].above())) < 1.0) near[i]++;
+						}
+						check(near[0] == 0 && level().getBlockState(C7).isAir() && level().getBlockState(C7.above()).is(Blocks.OAK_PLANKS) && level().getBlockState(C7.above(2).east()).is(Blocks.CHEST),
+								"C7 (review M7): a snowball on the ring and the ring broken in the same tick - no cook-off, the turret is back as blocks [" + near[0] + " blasts]");
+						check(near[2] == 1 && level().getBlockState(C9).isAir() && !level().getBlockState(C9.above()).is(Blocks.OAK_PLANKS),
+								"C9 (review M8): CBC autocannon rounds shot the ring away - the ammunition went off [" + near[2] + " blasts, ring " + level().getBlockState(C9).getBlock() + "]");
+						check(near[3] == 1 && level().getBlockState(C10).isAir() && !level().getBlockState(C10.above()).is(Blocks.OAK_PLANKS),
+								"C10 (review M8): the destruction service broke the ring - the ammunition went off [" + near[3] + " blasts]");
+						memo.put("near8", near[1]);
+						level().destroyBlock(C8, false);
+						// M9: the ship is about to be captured - its jammed turret goes back as blocks first
+						CranePartEntity sp0 = (CranePartEntity) memo.get("shipPart");
+						net.minecraft.nbt.CompoundTag mk = com.yourname.radaraddon.turret.TurretWrecks.marker(sp0);
+						boolean jam = sp0 != null && sp0.isAlive() && mk != null && mk.getInt("Kind") == com.yourname.radaraddon.turret.TurretWrecks.JAM;
+						int n = com.yourname.radaraddon.turret.TurretWrecks.settleForCapture(level(), ship, new AABB(ringYard).inflate(8.0));
+						check(jam && n == 1 && !sp0.isAlive() && !level().getBlockState(ringYard.above()).isAir() && level().getBlockState(ringYard).isAir(),
+								"M9 capture: the ship's jammed turret (ring shot away, no ammunition) is put back as blocks before the ship is captured [jam " + jam + ", put back " + n
+										+ ", pivot cell " + level().getBlockState(ringYard.above()).getBlock() + "]");
+					});
+					step = 119;
+				}
+				case 119 -> {
+					if (!wait(t, 1.0)) return;
+					srv(() -> {
+						List<double[]> blasts = new ArrayList<>(com.yourname.radaraddon.destruction.WeaponDestruction.BLASTS);
+						int near8 = (Integer) memo.get("near8");
+						for (double[] bl : blasts) if (new Vec3(bl[0], bl[1], bl[2]).distanceTo(Vec3.atCenterOf(C8.above())) < 1.0) near8++;
+						check(near8 == 0 && level().getBlockState(C8).isAir() && level().getBlockState(C8.above()).is(Blocks.OAK_PLANKS),
+								"C8 (review M7): a ring marked as hit and broken a second later (dug out) - no cook-off, the turret is back as blocks [" + near8 + " blasts]");
+						// M9: a wreck nobody can take back is taken apart with a wrench (the entry Create's click reaches on the server)
+						CranePartEntity w = null;
+						for (CranePartEntity c : level().getEntitiesOfClass(CranePartEntity.class, new AABB(C5).inflate(24.0))) {
+							net.minecraft.nbt.CompoundTag mk = com.yourname.radaraddon.turret.TurretWrecks.marker(c);
+							if (mk != null && mk.getLong("Ring") == C5.asLong()) w = c;
+						}
+						ServerPlayer sp = Minecraft.getInstance().getSingleplayerServer().getPlayerList().getPlayers().get(0);
+						sp.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(Blocks.STONE));
+						boolean bare = w != null && !com.yourname.radaraddon.turret.TurretWrecks.wrenchOnWreck(w, sp, net.minecraft.world.InteractionHand.MAIN_HAND);
+						sp.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(com.simibubi.create.AllItems.WRENCH.get()));
+						int clicks = 0;
+						while (w != null && w.isAlive() && clicks < 60) {
+							com.yourname.radaraddon.turret.TurretWrecks.wrenchOnWreck(w, sp, net.minecraft.world.InteractionHand.MAIN_HAND);
+							clicks++;
+						}
+						int planks = 0;
+						for (net.minecraft.world.entity.item.ItemEntity ie : level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, sp.getBoundingBox().inflate(6.0))) {
+							if (ie.getItem().is(Blocks.OAK_PLANKS.asItem())) planks += ie.getItem().getCount();
+						}
+						check(w != null && bare && clicks == 40 && !w.isAlive() && planks == 2,
+								"M9 scrap: C5's blown-off turret taken apart with 40 wrench clicks - gone as an entity, its 2 planks lie as items (another item in hand does nothing) [clicks " + clicks + ", planks " + planks + "]");
 						refusals(level());
 					});
 					step = 23;
@@ -1470,6 +1565,23 @@ public final class TurretGameTest {
 	}
 
 	/** C: three ground turrets (pivot plank, a plank on it, a chest beside that): C1 12 units of ammunition, C2 none, C3 the cap. */
+	private static final BlockPos C7 = new BlockPos(-80, Y, -20), C8 = new BlockPos(-80, Y, 0), C9 = new BlockPos(-80, Y, 20), C10 = new BlockPos(-80, Y, -40);
+
+	/** Ground turrets as in scene C, each with {@code n} solid shot and {@code n} powder charges in its chest. */
+	private static void cookoffSet(ServerLevel level, BlockPos[] rings, int n) {
+		for (BlockPos r : rings) {
+			level.setBlock(r, TurretRegistry.RING.get().defaultBlockState(), 3);
+			level.setBlock(r.above(), Blocks.OAK_PLANKS.defaultBlockState(), 3);
+			level.setBlock(r.above(2), Blocks.OAK_PLANKS.defaultBlockState(), 3);
+			level.setBlock(r.above(2).east(), Blocks.CHEST.defaultBlockState(), 3);
+			net.minecraft.world.level.block.entity.ChestBlockEntity chest = (net.minecraft.world.level.block.entity.ChestBlockEntity) level.getBlockEntity(r.above(2).east());
+			chest.setItem(0, new net.minecraft.world.item.ItemStack(rbasamoyai.createbigcannons.index.CBCBlocks.SOLID_SHOT.get(), n));
+			chest.setItem(1, new net.minecraft.world.item.ItemStack(rbasamoyai.createbigcannons.index.CBCBlocks.POWDER_CHARGE.get(), n));
+			level.addFreshEntity(new SuperGlueEntity(level, new AABB(r.getX(), r.getY() + 1, r.getZ(), r.getX() + 2, r.getY() + 3, r.getZ() + 1)));
+			((TurretRingBlockEntity) level.getBlockEntity(r)).requestToggle(null);
+		}
+	}
+
 	private static void cookoffScenes(ServerLevel level) {
 		int k = 0;
 		for (BlockPos r : new BlockPos[] {C1, C2, C3, C4, C5, C6}) {
@@ -1479,6 +1591,9 @@ public final class TurretGameTest {
 			level.setBlock(r.above(2).east(), Blocks.CHEST.defaultBlockState(), 3);
 			net.minecraft.world.level.block.entity.ChestBlockEntity chest = (net.minecraft.world.level.block.entity.ChestBlockEntity) level.getBlockEntity(r.above(2).east());
 			int n = k == 0 ? 6 : k == 1 ? 0 : 64;   // C3..C6: 128 units
+			if (k == 2) {
+				chest.setItem(5, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_INGOT, 5));
+			}
 			if (n > 0) {
 				chest.setItem(0, new net.minecraft.world.item.ItemStack(rbasamoyai.createbigcannons.index.CBCBlocks.SOLID_SHOT.get(), n));
 				chest.setItem(1, new net.minecraft.world.item.ItemStack(rbasamoyai.createbigcannons.index.CBCBlocks.POWDER_CHARGE.get(), n));

@@ -63,13 +63,15 @@ public class TurretRingBlock extends Block implements IBE<TurretRingBlockEntity>
 		return InteractionResult.SUCCESS;
 	}
 
-	// §10: a round or an explosion on the ring is remembered - a ring removed right after was destroyed by fire (a ring
-	// broken by a player, moved by Create or copied into a ship by VS was not: no positive sign, so no cook-off)
+	// §10: a cannon round or an explosion on the ring is remembered - a ring removed in that same tick was destroyed by
+	// fire (a ring broken by a player, moved by Create or copied into a ship by VS was not: no positive sign, so no
+	// cook-off). Review M7: only CBC's cannon rounds count here (a snowball or an arrow is no fire); our own weapons
+	// tell the ring through the destruction service (DestructionBreaker), autocannon rounds through TurretHits.
 
 	@Override
 	@SuppressWarnings("deprecation")
 	public void onProjectileHit(Level level, BlockState state, BlockHitResult hit, net.minecraft.world.entity.projectile.Projectile projectile) {
-		if (!level.isClientSide()) {
+		if (!level.isClientSide() && projectile instanceof rbasamoyai.createbigcannons.munitions.AbstractCannonProjectile) {
 			withBlockEntityDo(level, hit.getBlockPos(), TurretRingBlockEntity::markHit);
 		}
 		super.onProjectileHit(level, state, hit, projectile);

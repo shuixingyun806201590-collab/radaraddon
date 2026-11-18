@@ -2931,6 +2931,8 @@
   "message.radaraddon.turret_ring.no_gun": "这座炮塔上没有装好火炮的耳轴",
   "message.radaraddon.turret_ring.reattaching": "正在把炮塔接回座圈：%s%%（按住扳手右键）",
   "message.radaraddon.turret_ring.reattached": "炮塔已接回：%s 个方块落回座圈上，右键激活",
+  "message.radaraddon.turret_ring.scrapping": "正在拆解炮塔残骸：%s%%（按住扳手右键）",
+  "message.radaraddon.turret_ring.scrapped": "炮塔残骸已拆成物品：%s 个方块",
   "message.radaraddon.turret_ring.wreck_flying": "炮塔还没落地",
   "message.radaraddon.turret_ring.unjammed": "卡死的炮塔已由新座圈接管"
 }

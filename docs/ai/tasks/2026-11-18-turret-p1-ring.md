@@ -1,6 +1,6 @@
 # TURRET-P1 炮塔座圈最小切片：激活 / 转方位 / 构件交互 / CBC 炮弹按格受击 / 收起
 
-- 状态：**审查 11-18：P1 及返修可合（8.9）；P1b 可合；P2 驳回返修（1 阻断 / 1 高 / 1 中，见 8.10）→ 已返修待复审（9.2），整条分支待 P2 复审后合线**；初审（第 8 段）2 阻断 / 1 高 / 4 中已修；原报：`feat/turret-loader` 已推；离线 28 项 + 4 变异过；容器真客户端全过，见第 6 段；整模组未 gradle 编译，用户整合包运行待验
+- 状态：**审查 11-18：P1 及返修可合（8.9）；P1b 可合；P2 驳回返修（1 阻断 / 1 高 / 1 中，见 8.10）→ 已返修待复审（9.2）；P4 预审 3 中已修待终审（9.3），整条分支待 P2 复审后合线**；初审（第 8 段）2 阻断 / 1 高 / 4 中已修；原报：`feat/turret-loader` 已推；离线 28 项 + 4 变异过；容器真客户端全过，见第 6 段；整模组未 gradle 编译，用户整合包运行待验
 - 来源：策划卡 [PL-023](../plans/PL-023-turret-loader-20261118.md) P1；用户 11-18 "直接把这个做了"（先策划后任务卡的顺序因此压缩：本卡由执行会话自己写，**事后**交审卡 + 审代码）
 - 执行：本会话（turret-loader 会话）；允许替代：无
 - 准入：推送 GitHub；能跑容器真客户端（`tools/ai/turret/realgame/`）
@@ -9,7 +9,8 @@
 - 部署：本卡不部署
 - 相关技术卡：[TK-022](../../../工作经验/tech/TK-022-turret-ring.md)（本卡新建）；TK-005、TK-010、TK-013（CBC / 吊机）、TK-016、TK-018、TK-017
 - P1b 另动 `rcws/RcwsStationBlockEntity`（1 处）、`rcws/RcwsMountPose`（3 处）、`rcws/MgRcwsBlock`（形状）、`client/RcwsStationRenderer`（1 处），新增 `rcws/RcwsTurretFrame`——**需与 rcws owner 协调**，见 6b
-- 审查 B1 的修法动两处 blueprint 共享文件：`blueprint/BlueprintControlCraft.looksLikeHullContraption`、`blueprint/BlueprintContraptionPrep.disassembleBeforeCapture`——整合会话 11-18 批准并登记（`FullShipIO` 不动）。审查 8.10 L15：后者无调用者，不生效
+- 审查 B1 的修法动两处 blueprint 共享文件：`blueprint/BlueprintControlCraft.looksLikeHullContraption`、`blueprint/BlueprintContraptionPrep.disassembleBeforeCapture`——整合会话 11-18 批准并登记（`FullShipIO` 不动）。审查 8.10 L15：后者无调用者，已删（9.2），该函数恢复原样
+- P4 预审返修（9.3）另动三处共享文件，各只加一个窄口子、原有行为不变：`destruction/DestructionBreaker.breakBlock`（遇座圈先通知，整合会话 11-18 批准）、`blueprint/BlueprintContraptionPrep.disassembleControlCraftFlaps`（开头调一次 `TurretWrecks.settleForCapture`，整合会话 11-18 定的方向 ①）、`crane/rig/CranePartEntity.handlePlayerInteraction`（新覆写：无主部件 + 扳手 → `TurretWrecks.wrenchOnWreck`，其余走 Create 原逻辑；方向 ② 的入口，**crane owner 待整合会话登记**）
 - 共享文件（各一行）：`RadarAddonMod`（注册 `TurretRegistry`）、`mixins.radaraddon.json`（一条混入）、`pickaxe.json`（一个 id）、`lang/zh_cn.json` `lang/en_us.json`（文件末尾追加 11 键）
 - 不许碰：`crane/*`、`limb/*`、`crew/*`、`ai/ground/*`、`GroundTurretArmor` 与它的混入、VS 物理、主通道、既有 Registry ID / NBT
 
@@ -342,6 +343,19 @@
 - 容器真客户端第 20 轮（运行已验·容器，[日志](evidence/turret-p1/turret-test-run20-p2-fixes-log.txt)）：`TURRET_TEST done: 106 pass, 0 fail`。
 - 反查：去掉 B3 那一行重跑（第 19 轮）→ 1 项失败（拆回后炮闩射速不是 7）。**弹数那条在去掉后仍过**：H2 的停火调用本身会走 CBC 的 `writeAndSyncSingleBlockData` 把炮闩写回方块表，所以机关炮的刷弹同时被 H2 的改法盖住；B3 那一行仍保留（射速还原、以及把状态放在活方块实体里的附属模组火炮靠它）。
 - 没验：附属模组的炮；速射炮闩；读档后扳机状态；L10 / L11 / L14 的运行效果；整模组编译。
+
+### 9.3 P4 预审返修（执行会话，11-18；针对 8.11，方向由整合会话 11-18 定）
+| 项 | 改法 | 验证 |
+|---|---|---|
+| **M7** 触发太宽 | 座圈的 `onProjectileHit` 只认 CBC 炮弹（`AbstractCannonProjectile`）；"被火力打掉"只认**同一刻**的移除（`TurretCookoff.byFire`） | 离线 + 2 变异；容器 C7：雪球打座圈并同刻破坏 → 不爆、炮塔落回方块；C8：记过命中、1 秒后才被挖 → 不爆、落回 |
+| **M8** 我们的武器 / CBC 机炮打掉座圈不殉爆 | `DestructionBreaker.breakBlock` 破坏前遇座圈先 `markHit()`（只加这一句）；CBC 机炮弹的本刻线段碰到座圈那一格时由 `TurretHits.markRing` 记一次 | 容器 C10：调**真** `DestructionBreaker.breakBlock` 打掉座圈 → 爆 1 次；C9：真 CBC 机炮弹把座圈打掉 → 爆 1 次 |
+| **M9** 残骸会丢 | ① 入库前：`disassembleControlCraftFlaps` 开头把这条船船坞里的卡死残骸按搭建朝向落回成方块（`TurretWrecks.settleForCapture`）。船坞、飞机库、自动修复都经 `FullShipIO` 走到这里（读码）。② 兜底：扳手对着残骸按住右键，40 次（约 8 秒）拆成物品——每个方块按自己的掉落表、箱里的东西一并掉出，实体消失；飞行中不能拆。③ 接回规则不变，只认本车同格 | 容器：船上炮塔座圈被打掉（无弹药）→ 卡死残骸 → `settleForCapture` 返回 1、实体消失、枢轴格是木板；C5 的崩飞残骸 40 次扳手点击拆掉，2 块木板成物品，手里不是扳手时无效 |
+| 低：击穿弹药箱里的其他物品 | 殉爆后把那格存储剩下的东西掉在命中点（弹药已随爆炸消耗） | 容器 C3：箱里另放 5 个铁锭 → 掉出 5 个、弹药 0 |
+| 低：`cookoffNextTick` 提前返回也清表 | 没炸成就不清表，炮塔仍归座圈 | 读码 |
+| 低（未改） | 卡死接管后 `live=[]`（收起再激活恢复）；飞行遇未加载区块 / 满 400 刻停在半空、落地只查一格；崩服时序少量刷弹药 | 记 TK-022 待办 |
+- 新 lang 键：`turret_ring.scrapping` / `scrapped`。残骸标记多两个键 `Scrap` / `ScrapAt`（实体持久数据，只追加）。
+- 离线：`test_turret_pure.sh --mutate` → 50 过，变异 22 / 22。容器真客户端第 21 轮（运行已验·容器，[日志](evidence/turret-p1/turret-test-run21-p4-prereview-log.txt)）：`TURRET_TEST done: 114 pass, 0 fail`。
+- **没验**：玩家在真客户端对着残骸实体点扳手这条路（Create 的构件点击包 → `handlePlayerInteraction`；容器里是直接调服务端入口，客户端按"部件无主 + 主手扳手"发包只读过代码）；真入库流程里 ① 的效果（容器里直接调 `settleForCapture`）；真破坏服务整段爆炸打掉座圈（容器只调了它的拆块函数）；崩飞后落在自己船甲板上的残骸不会随船入库，只能扳手拆。
 
 ## 10 P4a / P4b 殉爆、崩飞与接回（用户 11-18："崩飞 但是玩家可以像履带一样接回去"；"1 封顶 2 也要能殉爆 3 不能"；方案 PL-023 §10 / §10.1）
 - **触发**：① 座圈方块被炮弹打掉或被爆炸炸掉（方块的 `onProjectileHit` / `onBlockExploded` 记一刻，紧接着被移除才算；玩家拆、Create 搬、VS 建船没有这个记号 → 仍是落回方块）；② 炮塔里装有弹药的箱子（Create 挂载存储）被打穿。

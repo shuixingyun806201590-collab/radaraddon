@@ -45,6 +45,8 @@ PY
   mutate TurretCookoff.java 'return bigRound ? 1.0 : Math.min(STORE_MAX, STORE_BASE + STORE_PER_UNIT * units);' 'return Math.min(STORE_MAX, STORE_BASE + STORE_PER_UNIT * units);' 'store: a big round only by chance'
   mutate TurretCookoff.java 'return bigRound ? 1.0 : Math.min(STORE_MAX, STORE_BASE + STORE_PER_UNIT * units);' 'return bigRound ? 1.0 : STORE_BASE + STORE_PER_UNIT * units;' 'store: no 80 % cap'
   mutate TurretCookoff.java 'return roll < storeChance(bigRound, units);' 'return roll <= storeChance(bigRound, units);' 'store: goes off at the chance itself'
+  mutate TurretCookoff.java 'return hitTick != Long.MIN_VALUE && hitTick == now;' 'return hitTick != Long.MIN_VALUE && now - hitTick <= 2L && now >= hitTick;' 'M7: a ring dug out a tick after a hit cooks off'
+  mutate TurretCookoff.java 'return hitTick != Long.MIN_VALUE && hitTick == now;' 'return hitTick == now;' 'M7: a never-marked ring counts as hit'
   mutate TurretCookoff.java 'now - lastClick > REATTACH_KEEP' 'now - lastClick > REATTACH_KEEP * 100' 'reattach: progress never lapses'
-  echo "mutants caught: $n of 20"
+  echo "mutants caught: $n of 22"
 fi

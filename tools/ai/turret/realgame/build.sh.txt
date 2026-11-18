@@ -52,7 +52,7 @@ REAL="$J/turret/*.java $J/mixin/cbc/MixinAbstractCannonProjectileTurretBlocks.ja
  $J/crane/rig/CranePartEntity.java $J/crane/rig/CranePartOwner.java $J/crane/rig/CranePartContraption.java $J/crane/rig/CraneSearchContraption.java
  $J/crane/rig/CranePartLighter.java $J/crane/rig/CraneRigLightMath.java $J/crane/rig/CraneRigServo.java $J/crane/rig/CraneRigFollow.java
  $J/crane/rig/CraneRigMath.java $J/crane/rig/CraneRigLayout.java $J/crane/CraneHoistMath.java $J/crane/TelescopicBoomMath.java
- $J/client/CranePartRenderer.java $J/client/FlwLightVolumeMove.java"
+ $J/client/CranePartRenderer.java $J/client/FlwLightVolumeMove.java $J/destruction/DestructionBreaker.java"
 export JAVA_TOOL_OPTIONS= _JAVA_OPTIONS=
 # org.jetbrains.annotations.Nullable (compile only; source retention is enough for javac)
 printf 'package org.jetbrains.annotations;\npublic @interface Nullable {}\n' > $T/annsrc/org/jetbrains/annotations/Nullable.java

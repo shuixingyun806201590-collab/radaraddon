@@ -2869,6 +2869,8 @@
   "message.radaraddon.turret_ring.no_gun": "No trunnion with an assembled cannon on this turret",
   "message.radaraddon.turret_ring.reattaching": "Putting the turret back on the ring: %s%% (hold the wrench)",
   "message.radaraddon.turret_ring.reattached": "Turret put back: %s blocks on the ring again; right-click to activate",
+  "message.radaraddon.turret_ring.scrapping": "Taking the turret wreck apart: %s%% (hold use with the wrench)",
+  "message.radaraddon.turret_ring.scrapped": "Turret wreck taken apart into items: %s blocks",
   "message.radaraddon.turret_ring.wreck_flying": "The turret has not come down yet",
   "message.radaraddon.turret_ring.unjammed": "The jammed turret is taken over by the new ring"
 }

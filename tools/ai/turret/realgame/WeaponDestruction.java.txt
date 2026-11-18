@@ -19,4 +19,9 @@ public final class WeaponDestruction {
 		BLASTS.add(new double[] {x, y, z, power});
 		return true;
 	}
+
+	/** The real {@code DestructionBreaker.breakBlock} (package-private), as the service's blast calls it. */
+	public static boolean breakForTest(net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos) {
+		return DestructionBreaker.breakBlock(level, pos, false);
+	}
 }
