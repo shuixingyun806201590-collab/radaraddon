@@ -1,0 +1,39 @@
+#!/bin/bash
+# CREW-P3 bench jar: the crew test mod + the real crew (less crew/backend: the bench records instead) / hullwalk / para /
+# parachute sources of the crewp3wt checkout (pa2files.sh with PA2SRC), + CameraPositions and the crew Shift mixin.
+set -e
+W=/tmp/claude-0/-home-user-radaraddon/98683cb5-a104-5fe3-bc48-a40250506a74/scratchpad/realgame
+P=${P3SRC:-/tmp/claude-0/-home-user-radaraddon/98683cb5-a104-5fe3-bc48-a40250506a74/scratchpad/crewp3wt}
+R=$P/src/main/java/com/yourname/radaraddon
+M=$W/build/p3mod
+rm -rf $M && mkdir -p $M/java
+cp -r $W/testmods/crew/java/. $M/java/ && find $M/java -name T5PackHumanoidLayer.java -delete
+[ -d $W/p3test ] && cp -r $W/p3test/. $M/java/
+# integrate has no PA-2 yet: its bench driver and probe hook stay out of this jar
+rm -f $M/java/com/yourname/radaraddon/selftest/ParaP2Jump.java && cp $W/p3test/com/yourname/radaraddon/selftest/ParaP2Jump.java $M/java/com/yourname/radaraddon/selftest/
+sed -i 's/com\.yourname\.radaraddon\.para\.client\.ParatrooperRenderer\.staleCarrier(pt)/false/' $M/java/com/yourname/radaraddon/selftest/CrewTestClient.java
+cp -r $W/testmods/crew/resources $M/resources
+python3 $W/pa2assets.py $P/src/main/resources/assets/radaraddon $M/resources/assets/radaraddon
+python3 - "$P" "$M" <<'PY'
+import json, sys
+P, M = sys.argv[1], sys.argv[2]
+for f in ("zh_cn", "en_us"):
+    real = json.load(open(f"{P}/src/main/resources/assets/radaraddon/lang/{f}.json", encoding="utf-8"))
+    p = f"{M}/resources/assets/radaraddon/lang/{f}.json"
+    d = json.load(open(p, encoding="utf-8"))
+    for k, v in real.items():
+        if k.startswith(("para.radaraddon", "crew.radaraddon", "key.radaraddon.crew")) or "parachute" in k or "static_line" in k or "jump_light" in k: d[k] = v
+    json.dump(d, open(p, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+m = f"{M}/resources/mixins.crewtest.json"
+d = json.load(open(m))
+for mx in ("vs.MixinVSGameUtilsKtLaserPodCamera", "MixinPlayerCrewShift"):
+    if mx not in d["mixins"]: d["mixins"].append(mx)
+json.dump(d, open(m, "w"), indent=1)
+PY
+cd $W && rm -f testmods/p3.jar && MIXIN_CONFIGS=mixins.crewtest.json bash build_mod.sh $M testmods/p3.jar $(PA2SRC=$R $W/pa2files.sh | grep -v '/build/pa2patch/NpcParachutes.java') $R/parachute/NpcParachutes.java \
+  $R/client/CameraPositions.java $R/client/DetachedWorldCamera.java $R/mixin/MixinPlayerCrewShift.java $R/mixin/vs/MixinVSGameUtilsKtLaserPodCamera.java \
+  $(find $R/client/vehcam -name '*.java') $(find $W/p3stub -name '*.java') $W/camstub/com/yourname/radaraddon/client/TrackDriveFx.java \
+  $(find $W/camstub/com/yourname/radaraddon/client/observer $W/camstub/com/yourname/radaraddon/vehicle -name '*.java') \
+  $W/camtest/com/yourname/radaraddon/selftest/CamTestWheel.java 2>&1 | grep -E "error|COMPILE|warning: \[" -A3 | head -60
+zip -q -d testmods/p3.jar 'com/verr1/*' || true
+ls -la testmods/p3.jar

@@ -16,7 +16,7 @@ REC0=$(date +%s%3N)
 ffmpeg -loglevel error -y -f x11grab -framerate 30 -video_size 1280x720 -i ${XD:-:99} -c:v libx264 -preset ultrafast -pix_fmt yuv420p $RG/soldier-run.mp4 &
 FPID=$!
 echo "rec_start $REC0" > $RG/rec.txt
-export JVM_EXTRA="-Dradaraddon.soldier.debug=true"
+export JVM_EXTRA="-Dradaraddon.soldier.debug=true ${SCENE:+-Dsoldier.scene=$SCENE}"   # SCENE=battle: SOLDIER-4D2a squad fight
 START=$(date +%s)
 (cd $RG/game && LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe timeout ${TIMEOUT:-600} bash $RG/launch.sh > $RG/run.out 2>&1)
 rc=$?

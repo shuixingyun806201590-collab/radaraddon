@@ -1,0 +1,10 @@
+{
+  "textures": [
+    "radaraddon:hit_decal_scrape",
+    "radaraddon:hit_decal_dent",
+    "radaraddon:hit_decal_hole",
+    "radaraddon:hit_decal_chip",
+    "radaraddon:hit_decal_splinter",
+    "radaraddon:hit_glow"
+  ]
+}

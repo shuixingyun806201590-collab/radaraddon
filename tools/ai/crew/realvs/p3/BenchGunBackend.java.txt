@@ -1,0 +1,111 @@
+package com.yourname.radaraddon.selftest;
+
+import com.yourname.radaraddon.crew.CrewAmmoRules;
+import com.yourname.radaraddon.crew.CrewAmmoStore;
+import com.yourname.radaraddon.crew.CrewGunBackend;
+import com.yourname.radaraddon.crew.CrewGunReadout;
+import com.yourname.radaraddon.crew.CrewGunRules;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.Locale;
+
+/**
+ * CREW-P3 bench only (no TAOV on the bench, as P2's recording drive back end): records what the crew layer asks of the gun.
+ * Laid 10 ticks after laying began; a shot empties the breech, 60 ticks later a real AP / HE shot and a full cartridge are
+ * taken out of the vehicle's containers through the real CrewAmmoStore (nothing aboard: it stays empty). Top-level.
+ */
+public final class BenchGunBackend implements CrewGunBackend {
+    public int aims, releases, stops, fires, heCalls, takes, letGos;
+    public volatile Vec3 lastAim;
+    public long aimSince = -1, reloadAt = -1;
+    public boolean loaded = true, he;
+    /** The driver hands the gun to "a player's own hands" for a few ticks (card review 8.2 H3 / 8.1 B1 takeover). */
+    public volatile int ownerOverride = CrewGunRules.OWNER_FREE;
+
+    @Override
+    public boolean present(ServerLevel level, Object ship) {
+        return true;
+    }
+
+    @Override
+    public int owner(ServerLevel level, Object ship) {
+        return ownerOverride;
+    }
+
+    @Override
+    public Vec3 sightLocal(ServerLevel level, Object ship) {
+        AABB b = VsPhysics.localBounds(ship);
+        return b == null ? null : new Vec3(b.getCenter().x, b.maxY + 0.8, b.getCenter().z);
+    }
+
+    @Override
+    public void aim(ServerLevel level, Object ship, Vec3 worldPoint, long tick) {
+        if (aimSince < 0) aimSince = tick;
+        aims++;
+        lastAim = worldPoint;
+        if (aims % 20 == 1) CrewP3Gun.say(String.format(Locale.ROOT, "BACKEND aim #%d at (%.1f, %.1f, %.1f)", aims, worldPoint.x, worldPoint.y, worldPoint.z));
+    }
+
+    @Override
+    public boolean fire(ServerLevel level, Object ship, long tick) {
+        if (!ready(level, ship, tick)) return false;
+        fires++;
+        loaded = false;
+        reloadAt = tick + 60;
+        CrewP3Gun.say("BACKEND FIRED #" + fires + " (" + (he ? "HE" : "AP") + ") at t=" + tick);
+        return true;
+    }
+
+    boolean ready(ServerLevel level, Object ship, long tick) {
+        return aimSince >= 0 && tick - aimSince >= 10 && loaded;
+    }
+
+    @Override
+    public void he(ServerLevel level, Object ship, boolean he) {
+        this.he = he;
+        heCalls++;
+        CrewP3Gun.say("BACKEND next round " + (he ? "HE" : "AP"));
+    }
+
+    @Override
+    public CrewGunReadout readout(ServerLevel level, Object ship) {
+        long now = level.getGameTime();
+        if (!loaded && reloadAt >= 0 && now >= reloadAt) {
+            int[] n = CrewAmmoStore.counts(level, ship, now, true);
+            int shot = CrewAmmoRules.pick(false, he, n[0], n[1], n[2]), cart = CrewAmmoRules.pick(true, he, n[0], n[1], n[2]);
+            if (shot != CrewAmmoRules.NONE && cart != CrewAmmoRules.NONE) {
+                ItemStack a = CrewAmmoStore.take(level, ship, shot), c = CrewAmmoStore.take(level, ship, cart);
+                loaded = !a.isEmpty() && !c.isEmpty();
+                CrewP3Gun.say("BACKEND reloaded from the vehicle: " + a + " + " + c + " -> loaded " + loaded);
+            }
+            reloadAt = loaded ? -1 : now + 20;
+        }
+        boolean laid = aimSince >= 0 && now - aimSince >= 10;
+        int reason = !laid ? CrewGunRules.R_LAYING : loaded ? CrewGunRules.R_NONE : CrewGunRules.R_RELOADING;
+        return new CrewGunReadout(laid, loaded, he, reason);
+    }
+
+    /** User 11-18 Q9: the crew holds the gun this tick (the real back end quiets the AI through GroundGunHold). */
+    @Override
+    public void take(ServerLevel level, Object ship, long tick) {
+        if (takes++ == 0 || takes % 40 == 0) CrewP3Gun.say("BACKEND take #" + takes + " at t=" + tick);
+    }
+
+    @Override
+    public void letGo(ServerLevel level, Object ship, long tick) {
+        letGos++;
+        CrewP3Gun.say("BACKEND let go #" + letGos + " at t=" + tick + " (the AI writes again)");
+    }
+
+    @Override
+    public void release(ServerLevel level, Object ship, long tick, boolean stopMount) {
+        releases++;
+        if (stopMount) stops++;
+        aimSince = -1;
+        CrewP3Gun.say("BACKEND released #" + releases + " at t=" + tick + (stopMount ? " (mount stopped)" : " (taken over: nothing written)"));
+    }
+}

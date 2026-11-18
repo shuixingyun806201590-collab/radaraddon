@@ -224,6 +224,8 @@ public final class BlueprintContraptionPrep {
         if (ship == null) return 0;
         int n = 0;
         Set<UUID> done = new HashSet<>();
+        // PL-023 §10 M9：座圈被打掉后卡死在船上的炮塔残骸（无控制器的部件实体）先落回成方块，随船体入库
+        com.yourname.radaraddon.turret.TurretWrecks.settleForCapture(yardLevel, ship, yardAabb);
         if (yardAabb != null && yardLevel != null) {
             n += disassembleFlapBlockEntities(yardLevel, yardAabb, ship, assembledControllers);
         }

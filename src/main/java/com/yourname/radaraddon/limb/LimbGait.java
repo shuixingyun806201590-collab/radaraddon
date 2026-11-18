@@ -364,6 +364,16 @@ public final class LimbGait {
 		double[] turned = turnAbout(f[0], Double.isFinite(g.out) ? g.out : 0.0, walking ? LimbKinematics.clamp(g.yaw * ramp, LimbKinematics.YAW_MAX) : 0.0,
 				TURN_OUT_FREE * leg.size());
 		f[0] = turned[0];
+		// R3i: standing over the feet a lost leg left (LimbWalkPlan#standShift): the foot held off its stand point - along its
+		// facing, and across by the hip's yaw
+		double yawOut = turned[1];
+		if (!walking && (g.holdAlong != 0.0 || g.holdSide != 0.0)) {
+			f[0] += g.holdAlong;
+			if (g.holdSide != 0.0) {
+				yawOut = LimbKinematics.clamp(Math.toDegrees(Math.atan2(g.holdSide, f[0])), LimbKinematics.YAW_MAX);
+				f[0] = Math.hypot(f[0], g.holdSide);
+			}
+		}
 		// never quite straight: a target past REACH_TARGET of the leg comes in along its line from the hip (the knee turns
 		// fastest as the leg straightens - offline a foot out from under the hip stood at 5.7 of a 6 leg, the knee jumping 0 to 56°)
 		double d = Math.hypot(f[0], f[1]), dMax = REACH_TARGET * leg.length();
@@ -375,7 +385,7 @@ public final class LimbGait {
 		double[] a = leg.joints(f[0], f[1], tucked(posture(g, walking, ramp), swing, g.lift * ramp, g.liftPower));
 		double[] out = new double[2 * Math.max(1, joints)];
 		out[0] = a[0];
-		out[1] = turned[1];
+		out[1] = yawOut;
 		if (joints > 1) {
 			out[2] = a[1];
 		}

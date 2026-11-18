@@ -27,6 +27,7 @@ public final class HitSfxClient {
     static final boolean LOG = Boolean.getBoolean("radaraddon.hitsfx.log");
     private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger("radaraddon");
     private static final RandomSource RANDOM = RandomSource.create();
+    private static int vfxFailures;
 
     private HitSfxClient() {}
 
@@ -37,6 +38,13 @@ public final class HitSfxClient {
         Vec3 cam = mc.gameRenderer.getMainCamera().getPosition();
         long now = mc.level.getGameTime();
         for (HitSfxEvent e : p.events) {
+            // VFX-HIT-1: the visuals, whatever the sound switches say; a failure there must not cost this batch its sounds
+            // (review 8.1-4): logged with its stack (first five, then every 200th), never silently dropped
+            try {
+                HitVfxClient.spawn(mc, e);
+            } catch (RuntimeException ex) {
+                if (vfxFailures++ < 5 || vfxFailures % 200 == 0) LOGGER.error("[HITSFX] hit visuals failed ({} so far) for {} {}", vfxFailures, e.kind, e.material, ex);
+            }
             double d = cam.distanceTo(new Vec3(e.x, e.y, e.z));
             // switched off (or flybys off for a flyby event): the old sound this event replaced, if any
             if (!HitSfxClientConfig.enabled() || (e.kind.flyby() && !HitSfxClientConfig.flyby())) {

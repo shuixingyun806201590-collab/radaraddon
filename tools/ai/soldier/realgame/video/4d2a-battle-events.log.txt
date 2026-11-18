@@ -1,0 +1,112 @@
+04:05:30 [Soldier] shout contact by 464 side 1 squad 1000000
+04:05:30 [Soldier] shout contact by 346 side 0 squad 1
+04:05:31 [Soldier] npc hit 346 side 0 -> 464 side 1 dmg 4.5 hurt true health 15.5720005
+04:05:33 [Soldier] npc hit 346 side 0 -> 464 side 1 dmg 4.5 hurt true health 11.144001
+04:05:33 [Soldier] npc hit 346 side 0 -> 464 side 1 dmg 4.5 hurt false health 11.144001
+04:05:34 [Soldier] npc hit 464 side 1 -> 346 side 0 dmg 4.5 hurt true health 15.5720005
+04:05:34 [Soldier] shout flank by 464 side 1 squad 1000000
+04:05:41 [Soldier] npc hit 464 side 1 -> 346 side 0 dmg 4.5 hurt true health 11.144001
+04:05:41 [Soldier] npc hit 464 side 1 -> 346 side 0 dmg 4.5 hurt false health 11.144001
+04:05:41 [Soldier] npc hit 464 side 1 -> 346 side 0 dmg 4.5 hurt false health 11.144001
+04:05:42 [Soldier] npc hit 346 side 0 -> 464 side 1 dmg 4.5 hurt true health 6.716001
+04:05:42 [Soldier] npc hit 346 side 0 -> 464 side 1 dmg 4.5 hurt false health 6.716001
+04:05:42 [Soldier] npc hit 346 side 0 -> 464 side 1 dmg 4.5 hurt false health 6.716001
+04:05:42 [Soldier] npc hit 346 side 0 -> 464 side 1 dmg 4.5 hurt false health 6.716001
+04:05:43 [Soldier] npc hit 346 side 0 -> 464 side 1 dmg 4.5 hurt true health 2.288001
+04:05:43 [Soldier] npc hit 346 side 0 -> 464 side 1 dmg 4.5 hurt false health 2.288001
+04:05:43 [Soldier] npc hit 346 side 0 -> 464 side 1 dmg 4.5 hurt false health 2.288001
+04:05:44 [Soldier] shout flank by 346 side 0 squad 1
+04:05:46 [Soldier] shout man_down by 461 side 1 squad 1000000
+04:05:46 [Soldier] npc hit 346 side 0 -> 464 side 1 dmg 4.5 hurt true health 0.0
+04:05:49 [Soldier] npc hit 461 side 1 -> 346 side 0 dmg 3.4 hurt true health 7.798401
+04:05:49 [Soldier] npc hit 461 side 1 -> 346 side 0 dmg 3.4 hurt false health 7.798401
+04:05:49 [Soldier] npc hit 461 side 1 -> 346 side 0 dmg 3.4 hurt false health 7.798401
+04:05:49 [Soldier] npc hit 461 side 1 -> 346 side 0 dmg 3.4 hurt false health 7.798401
+04:05:49 [Soldier] npc hit 461 side 1 -> 346 side 0 dmg 3.4 hurt false health 7.798401
+04:05:49 [Soldier] npc hit 461 side 1 -> 346 side 0 dmg 3.4 hurt true health 4.4528008
+04:05:49 [Soldier] npc hit 461 side 1 -> 346 side 0 dmg 3.4 hurt false health 4.4528008
+04:05:49 [Soldier] npc hit 461 side 1 -> 346 side 0 dmg 3.4 hurt false health 4.4528008
+04:05:49 [Soldier] npc hit 461 side 1 -> 346 side 0 dmg 3.4 hurt false health 4.4528008
+04:05:51 [Soldier] npc hit 463 side 1 -> 346 side 0 dmg 4.5 hurt true health 0.024800777
+04:05:51 [Soldier] npc hit 463 side 1 -> 346 side 0 dmg 4.5 hurt false health 0.024800777
+04:05:52 [Soldier] npc hit 463 side 1 -> 346 side 0 dmg 4.5 hurt false health 0.024800777
+04:05:52 [Soldier] npc hit 461 side 1 -> 346 side 0 dmg 3.4 hurt false health 0.024800777
+04:05:56 [Soldier] shout flank by 462 side 1 squad 1000000
+04:05:56 [Soldier] npc hit 343 side 0 -> 461 side 1 dmg 3.4 hurt true health 16.6544
+04:05:56 [Soldier] npc hit 343 side 0 -> 462 side 1 dmg 3.4 hurt true health 16.6544
+04:05:56 [Soldier] npc hit 343 side 0 -> 462 side 1 dmg 3.4 hurt false health 16.6544
+04:05:56 [Soldier] npc hit 343 side 0 -> 462 side 1 dmg 3.4 hurt false health 16.6544
+04:05:56 [Soldier] npc hit 343 side 0 -> 461 side 1 dmg 3.4 hurt false health 16.6544
+04:05:56 [Soldier] npc hit 345 side 0 -> 461 side 1 dmg 4.5 hurt true health 15.6182
+04:05:56 [Soldier] npc hit 346 side 0 -> 462 side 1 dmg 4.5 hurt true health 15.6182
+04:05:56 [Soldier] npc hit 343 side 0 -> 462 side 1 dmg 3.4 hurt false health 15.6182
+04:05:56 [Soldier] npc hit 343 side 0 -> 462 side 1 dmg 3.4 hurt true health 12.2726
+04:05:57 [Soldier] npc hit 343 side 0 -> 462 side 1 dmg 3.4 hurt false health 12.2726
+04:05:57 [Soldier] npc hit 343 side 0 -> 462 side 1 dmg 3.4 hurt false health 12.2726
+04:05:57 [Soldier] npc hit 343 side 0 -> 462 side 1 dmg 3.4 hurt false health 12.2726
+04:05:58 [Soldier] npc hit 345 side 0 -> 462 side 1 dmg 4.5 hurt true health 7.8446
+04:05:59 [Soldier] npc hit 461 side 1 -> 343 side 0 dmg 3.4 hurt true health 16.6544
+04:05:59 [Soldier] npc hit 461 side 1 -> 343 side 0 dmg 3.4 hurt false health 16.6544
+04:05:59 [Soldier] shout moving by 345 side 0 squad 1
+04:05:59 [Soldier] shout covering by 344 side 0 squad 1
+04:05:59 [Soldier] npc hit 346 side 0 -> 461 side 1 dmg 4.5 hurt true health 11.190201
+04:05:59 [Soldier] npc hit 346 side 0 -> 461 side 1 dmg 4.5 hurt false health 11.190201
+04:06:01 [Soldier] shout man_down by 345 side 0 squad 1
+04:06:01 [Soldier] npc hit 461 side 1 -> 346 side 0 dmg 3.4 hurt true health 0.0
+04:06:02 [Soldier] npc hit 461 side 1 -> 343 side 0 dmg 3.4 hurt true health 13.3088
+04:06:02 [Soldier] npc hit 461 side 1 -> 343 side 0 dmg 3.4 hurt true health 9.9632
+04:06:03 [Soldier] npc hit 461 side 1 -> 343 side 0 dmg 3.4 hurt false health 9.9632
+04:06:03 [Soldier] npc hit 461 side 1 -> 343 side 0 dmg 3.4 hurt true health 6.6175995
+04:06:04 [Soldier] npc hit 345 side 0 -> 462 side 1 dmg 4.5 hurt true health 3.4166002
+04:06:05 [Soldier] npc hit 461 side 1 -> 345 side 0 dmg 3.4 hurt true health 16.6544
+04:06:05 [Soldier] npc hit 462 side 1 -> 345 side 0 dmg 4.5 hurt true health 15.6182
+04:06:05 [Soldier] npc hit 461 side 1 -> 345 side 0 dmg 3.4 hurt false health 15.6182
+04:06:05 [Soldier] npc hit 462 side 1 -> 345 side 0 dmg 4.5 hurt false health 15.6182
+04:06:05 [Soldier] npc hit 461 side 1 -> 345 side 0 dmg 3.4 hurt false health 15.6182
+04:06:05 [Soldier] shout flank by 462 side 1 squad 1000000
+04:06:07 [Soldier] npc hit 344 side 0 -> 461 side 1 dmg 4.5 hurt true health 6.762201
+04:06:07 [Soldier] npc hit 344 side 0 -> 461 side 1 dmg 4.5 hurt false health 6.762201
+04:06:07 [Soldier] npc hit 344 side 0 -> 461 side 1 dmg 4.5 hurt false health 6.762201
+04:06:07 [Soldier] npc hit 345 side 0 -> 461 side 1 dmg 4.5 hurt true health 2.3342009
+04:06:07 [Soldier] npc hit 345 side 0 -> 461 side 1 dmg 4.5 hurt false health 2.3342009
+04:06:08 [Soldier] npc hit 345 side 0 -> 461 side 1 dmg 4.5 hurt false health 2.3342009
+04:06:09 [Soldier] shout man_down by 461 side 1 squad 1000000
+04:06:09 [Soldier] npc hit 345 side 0 -> 462 side 1 dmg 4.5 hurt true health 0.0
+04:06:12 [Soldier] npc hit 344 side 0 -> 463 side 1 dmg 4.5 hurt true health 15.5720005
+04:06:12 [Soldier] npc hit 344 side 0 -> 463 side 1 dmg 4.5 hurt false health 15.5720005
+04:06:12 [Soldier] npc hit 344 side 0 -> 463 side 1 dmg 4.5 hurt false health 15.5720005
+04:06:12 [Soldier] npc hit 344 side 0 -> 463 side 1 dmg 4.5 hurt false health 15.5720005
+04:06:15 [Soldier] npc hit 343 side 0 -> 461 side 1 dmg 3.4 hurt true health 0.0
+04:06:17 [Soldier] npc hit 463 side 1 -> 344 side 0 dmg 4.5 hurt true health 15.5720005
+04:06:17 [Soldier] npc hit 463 side 1 -> 344 side 0 dmg 4.5 hurt false health 15.5720005
+04:06:17 [Soldier] npc hit 463 side 1 -> 344 side 0 dmg 4.5 hurt false health 15.5720005
+04:06:18 [Soldier] npc hit 345 side 0 -> 463 side 1 dmg 4.5 hurt true health 11.144001
+04:06:18 [Soldier] npc hit 345 side 0 -> 463 side 1 dmg 4.5 hurt false health 11.144001
+04:06:18 [Soldier] npc hit 345 side 0 -> 463 side 1 dmg 4.5 hurt false health 11.144001
+04:06:18 [Soldier] npc hit 345 side 0 -> 463 side 1 dmg 4.5 hurt false health 11.144001
+04:06:18 [Soldier] npc hit 463 side 1 -> 345 side 0 dmg 4.5 hurt true health 11.190201
+04:06:19 [Soldier] npc hit 463 side 1 -> 345 side 0 dmg 4.5 hurt false health 11.190201
+04:06:19 [Soldier] npc hit 463 side 1 -> 345 side 0 dmg 4.5 hurt false health 11.190201
+04:06:19 [Soldier] shout moving by 463 side 1 squad 1000000
+04:06:20 [Soldier] npc hit 463 side 1 -> 345 side 0 dmg 4.5 hurt true health 6.762201
+04:06:20 [Soldier] npc hit 463 side 1 -> 345 side 0 dmg 4.5 hurt false health 6.762201
+04:06:21 [Soldier] npc hit 463 side 1 -> 345 side 0 dmg 4.5 hurt false health 6.762201
+04:06:21 [Soldier] npc hit 463 side 1 -> 345 side 0 dmg 4.5 hurt false health 6.762201
+04:06:22 [Soldier] npc hit 463 side 1 -> 344 side 0 dmg 4.5 hurt true health 11.144001
+04:06:22 [Soldier] npc hit 463 side 1 -> 344 side 0 dmg 4.5 hurt false health 11.144001
+04:06:22 [Soldier] npc hit 463 side 1 -> 345 side 0 dmg 4.5 hurt true health 2.3342009
+04:06:22 [Soldier] npc hit 463 side 1 -> 345 side 0 dmg 4.5 hurt false health 2.3342009
+04:06:23 [Soldier] npc hit 345 side 0 -> 463 side 1 dmg 4.5 hurt true health 6.716001
+04:06:23 [Soldier] npc hit 345 side 0 -> 463 side 1 dmg 4.5 hurt false health 6.716001
+04:06:23 [Soldier] npc hit 345 side 0 -> 463 side 1 dmg 4.5 hurt false health 6.716001
+04:06:23 [Soldier] npc hit 345 side 0 -> 463 side 1 dmg 4.5 hurt false health 6.716001
+04:06:23 [Soldier] npc hit 345 side 0 -> 463 side 1 dmg 4.5 hurt false health 6.716001
+04:06:25 [Soldier] shout reload by 345 side 0 squad 1
+04:06:26 [Soldier] npc hit 344 side 0 -> 463 side 1 dmg 4.5 hurt true health 2.288001
+04:06:26 [Soldier] npc hit 344 side 0 -> 463 side 1 dmg 4.5 hurt false health 2.288001
+04:06:26 [Soldier] npc hit 344 side 0 -> 463 side 1 dmg 4.5 hurt false health 2.288001
+04:06:31 [Soldier] npc hit 463 side 1 -> 344 side 0 dmg 4.5 hurt true health 6.716001
+04:06:31 [Soldier] npc hit 463 side 1 -> 344 side 0 dmg 4.5 hurt false health 6.716001
+04:06:32 [Soldier] npc hit 463 side 1 -> 344 side 0 dmg 4.5 hurt false health 6.716001
+04:06:32 [Soldier] npc hit 463 side 1 -> 344 side 0 dmg 4.5 hurt false health 6.716001
+04:06:32 [Soldier] npc hit 345 side 0 -> 463 side 1 dmg 4.5 hurt true health 0.0

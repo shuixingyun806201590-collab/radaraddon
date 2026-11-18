@@ -2,7 +2,8 @@ package com.yourname.radaraddon.campaign.soldier.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
-import com.yourname.radaraddon.campaign.soldier.SiegeSoldier;
+import com.yourname.radaraddon.campaign.soldier.SoldierMob;
+import com.yourname.radaraddon.campaign.soldier.SoldierSide;
 import com.yourname.radaraddon.campaign.soldier.SoldierKind;
 import com.yourname.radaraddon.campaign.soldier.SoldierLod;
 import com.yourname.radaraddon.campaign.soldier.SoldierBlend;
@@ -29,7 +30,7 @@ import net.minecraft.util.Mth;
  * the ground; the collision box itself is unchanged) and lowered for CROUCH. Call-outs: the translated line above the head,
  * within 32 blocks, drawn in normal mode (hidden by walls).
  */
-public final class SiegeSoldierRenderer extends EntityRenderer<SiegeSoldier> {
+public final class SiegeSoldierRenderer extends EntityRenderer<SoldierMob> {
     /** Soldier models present in the resources (set on each resource reload). */
     static final boolean[][] AVAILABLE = new boolean[SoldierKind.COUNT][SoldierPose.LAST + 1];
 
@@ -56,18 +57,18 @@ public final class SiegeSoldierRenderer extends EntityRenderer<SiegeSoldier> {
     }
 
     @Override
-    public ResourceLocation getTextureLocation(SiegeSoldier soldier) {
+    public ResourceLocation getTextureLocation(SoldierMob soldier) {
         return SamModels.texture(SoldierKind.model(soldier.kind(), SoldierPose.HOLD));
     }
 
     /** Not drawn past SoldierLod.MAX (vanilla's own cut for a body this size is about 67 blocks). */
     @Override
-    public boolean shouldRender(SiegeSoldier soldier, net.minecraft.client.renderer.culling.Frustum frustum, double x, double y, double z) {
+    public boolean shouldRender(SoldierMob soldier, net.minecraft.client.renderer.culling.Frustum frustum, double x, double y, double z) {
         return SoldierLod.drawn(soldier.distanceToSqr(x, y, z)) && super.shouldRender(soldier, frustum, x, y, z);
     }
 
     /** SOLDIER-4A: the current call-out above the head (32 blocks, normal mode: walls hide it). */
-    private void shout(SiegeSoldier soldier, PoseStack pose, MultiBufferSource buffers, int light) {
+    private void shout(SoldierMob soldier, PoseStack pose, MultiBufferSource buffers, int light) {
         int code = soldier.shoutCode();
         if (!com.yourname.radaraddon.campaign.soldier.SoldierShout.showing(code, soldier.level().getGameTime())) return;
         if (entityRenderDispatcher.distanceToSqr(soldier) > com.yourname.radaraddon.campaign.soldier.SoldierShout.RANGE * com.yourname.radaraddon.campaign.soldier.SoldierShout.RANGE) return;
@@ -84,8 +85,27 @@ public final class SiegeSoldierRenderer extends EntityRenderer<SiegeSoldier> {
         pose.popPose();
     }
 
+    /**
+     * SOLDIER-4D2a: a blue "friend" mark above a player's soldier (32 blocks, normal mode: walls hide it), above a call-out when
+     * one shows - until the friendly look comes with SOLDIER-4F.
+     */
+    private void friendlyTag(SoldierMob soldier, PoseStack pose, MultiBufferSource buffers, int light) {
+        if (entityRenderDispatcher.distanceToSqr(soldier) > com.yourname.radaraddon.campaign.soldier.SoldierShout.RANGE * com.yourname.radaraddon.campaign.soldier.SoldierShout.RANGE) return;
+        boolean shouting = com.yourname.radaraddon.campaign.soldier.SoldierShout.showing(soldier.shoutCode(), soldier.level().getGameTime());
+        net.minecraft.network.chat.Component text = net.minecraft.network.chat.Component.translatable("radaraddon.soldier.friendly_tag");
+        pose.pushPose();
+        pose.translate(0, soldier.getBbHeight() + (shouting ? 0.65 : 0.35), 0);
+        pose.mulPose(entityRenderDispatcher.cameraOrientation());
+        pose.scale(-0.025f, -0.025f, 0.025f);
+        net.minecraft.client.gui.Font font = getFont();
+        float x = -font.width(text) / 2f;
+        int bg = (int) (net.minecraft.client.Minecraft.getInstance().options.getBackgroundOpacity(0.25f) * 255f) << 24;
+        font.drawInBatch(text, x, 0, 0xFF55AAFF, false, pose.last().pose(), buffers, net.minecraft.client.gui.Font.DisplayMode.NORMAL, bg, light);
+        pose.popPose();
+    }
+
     @Override
-    public void render(SiegeSoldier soldier, float yaw, float partial, PoseStack pose, MultiBufferSource buffers, int light) {
+    public void render(SoldierMob soldier, float yaw, float partial, PoseStack pose, MultiBufferSource buffers, int light) {
         int kind = soldier.kind();
         float since = soldier.tickCount - soldier.clientChanged() + partial;
         int want = soldier.clientPose(), before = soldier.clientBefore();
@@ -161,6 +181,7 @@ public final class SiegeSoldierRenderer extends EntityRenderer<SiegeSoldier> {
         soldier.blendChanged = soldier.clientChanged();
         pose.popPose();
         shout(soldier, pose, buffers, light);
+        if (soldier.side() == SoldierSide.FRIENDLY) friendlyTag(soldier, pose, buffers, light);
         super.render(soldier, yaw, partial, pose, buffers, light);
     }
 }

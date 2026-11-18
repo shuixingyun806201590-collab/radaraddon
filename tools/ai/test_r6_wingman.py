@@ -652,6 +652,16 @@ def _ga8(rel, old, added):
     return new is not None and any(a.strip() == new for a in added)
 
 
+VSPEED2_TACSENSE = (
+    {'if (!CampaignChunks.loaded(l, col)) return l.getSeaLevel();'},
+    {'if (!CampaignChunks.loaded(l, col)) {',
+     '// VSPEED-2: no chunk, but a fast hull\'s physics may have been given the generator\'s ground here: read that (NaN otherwise)',
+     'double known = VsPhysics.groundAhead(l, x, z);',
+     'return known > l.getSeaLevel() ? known : l.getSeaLevel();',
+     '}'},
+)
+
+
 def pin_existing_lines():
     """Every line GaPilot/GaDriver had before R6 is still there, or replaced by the same line plus a support clause (or a GA-8 rewrite)."""
     for rel in ('ai/tac/GaPilot.java', 'ai/tac/GaDriver.java', 'ai/tac/GaSense.java', 'ai/tac/GaPlanner.java'):
@@ -687,7 +697,9 @@ def pin_existing_lines():
         removed = [l[1:].strip() for l in diff.splitlines() if l.startswith('-') and not l.startswith('---')]
         added = [l[1:].strip() for l in diff.splitlines() if l.startswith('+') and not l.startswith('+++')]
         if 'Driver' not in rel and 'Pilot' not in rel:
-            assert not removed and not added, rel + ' must not change'
+            # VSPEED-2 (11-18, reviewed and merged): TacSense.ground reads VsPhysics.groundAhead when the column is not loaded
+            allowed = VSPEED2_TACSENSE if rel == 'ai/tac/TacSense.java' else (set(), set())
+            assert set(removed) <= allowed[0] and set(added) <= allowed[1], rel + ' must not change'
             continue
         for old in removed:
             assert old in rewrites and rewrites[old] in added, rel + ' changed a pre-R6-4 line: ' + old

@@ -1,0 +1,20 @@
+package com.yourname.radaraddon.client;
+
+/** CREW-P3 bench stand-in: no other camera controllers on the bench; detachedWorldCamera keeps the real CAM-1 and P3 lines. */
+public final class CameraOwnership {
+    private CameraOwnership() {}
+
+    public static boolean observerBlocked() {
+        return false;
+    }
+
+    public static boolean feedCapturing() {
+        return false;
+    }
+
+    public static boolean detachedWorldCamera() {
+        if (com.yourname.radaraddon.client.vehcam.VehicleChaseCam.active()) return true;   // CAM-1 ground-vehicle third person
+        if (com.yourname.radaraddon.crew.client.CrewGunView.active()) return true;         // CREW-P3 gun sight
+        return false;
+    }
+}

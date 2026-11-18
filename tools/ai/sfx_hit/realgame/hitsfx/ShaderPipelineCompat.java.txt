@@ -1,0 +1,9 @@
+package com.yourname.radaraddon.client;
+/** TEST STAND-IN (no Oculus in the container): no shader pack is ever in use. */
+public final class ShaderPipelineCompat {
+  private ShaderPipelineCompat() {}
+  public static boolean packInUse() { return Boolean.getBoolean("sfx.fakepack"); }
+  /** -Dsfx.fakepack=true: pretend BSL is on (exercises the NEW_ENTITY / eyes path of HitVfxRenderType without a pack). */
+  public static boolean emissivePack() { return packInUse(); }
+  public static boolean shadowPass() { return false; }
+}

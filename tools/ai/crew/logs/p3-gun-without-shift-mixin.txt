@@ -1,0 +1,36 @@
+# CREW-P3 regression + review 8.2 H2 degrade: the same run with MixinPlayerCrewShift left out of the bench mixin config (the hook never runs: warning, vanilla Shift dismount)
+04:32:15.793 [CREW] gun back end: BenchGunBackend
+04:32:15.796 [P3] built tank, ship 3
+04:32:16.770 [P3] chest at BlockPos{x=-28669947, y=-59, z=12290051} filled
+04:32:17.093 [P3] driver seated: true, gunner seated: true
+04:32:17.097 [P3] rounds aboard: ap 3 he 2 carts 4
+04:32:17.098 [P3] CHECK PASS rounds counted from the chest: ap 3 / he 2 / carts 4 (3 / 2 / 4)
+04:32:17.483 [P3] player seated in the commander seat: true
+04:32:17.516 [CREW] gun ship 3: state 5 (gun true, owner 0, gunner true, sight -)
+04:32:18.270 [CREW] the Shift hold hook (MixinPlayerCrewShift) is not woven: in crew seats Shift gets off at once (vanilla); bind the gun sight key to open the sight
+04:32:19.233 [P3] CLIENT before the sight: chase camera active true, sight false
+04:32:19.233 [P3] CLIENT status r=30: state 5 flags 10 ap 3 he 2 carts 4 reason 1
+04:32:19.770 [P3] BACKEND released #1 at t=148 (mount stopped)
+04:32:19.770 [CREW] gun ship 3: released (no player in a crew seat, mount stopped)
+04:32:20.548 [P3] CHECK FAIL Shift tap kept the player seated
+04:32:25.018 [P3] CHECK FAIL 8.5-C the sight's intent reached the gun every tick: 0 of 100 t
+04:32:26.530 [P3] CHECK FAIL one trigger press -> one round (0)
+04:32:26.530 [P3] CHECK FAIL R -> next round HE (false)
+04:32:26.530 [P3] CHECK FAIL reload took real rounds: HE / cartridge out of the chest (ap 3 he 2 carts 4)
+04:32:26.619 [P3] TAKEOVER: a player's own hands on the gun at t=252
+04:32:26.868 [P3] CHECK FAIL takeover -> state HAND_OWNED, released without a write (-1, releases 1, stops 1)
+04:32:27.039 [P3] GUNNER KILLED at t=260
+04:32:30.023 [P3] CHECK FAIL gunner dead -> state NO_GUNNER (-1)
+04:32:30.025 [P3] CHECK FAIL after the gunner died: one more release, this one stopping the mount (1 / 1)
+04:32:30.025 [P3] CHECK PASS no round after the gunner died (0 vs 0)
+04:32:31.520 [P3] CHECK FAIL 8.5-D a 10-tick Shift press kept the player seated (server)
+04:32:34.023 [P3] CHECK PASS Shift held 0.6 s -> got off
+04:32:34.516 [P3] player seated again: true
+04:32:34.516 [CREW] gun ship 3: state 4 (gun true, owner 0, gunner false, sight -)
+04:32:35.527 [CREW] Tester left a crew seat by command
+04:32:35.528 [P3] CHECK PASS /radar_crew leave -> got off (seated before: true)
+04:32:36.031 [P3] player in a boat: true
+04:32:36.592 [P3] CLIENT Shift tap in a boat
+04:32:38.021 [P3] CHECK PASS 8.5-B Shift in a boat (not a crew seat) gets off at once
+04:32:38.516 [P3] RESULT mode gun: FAIL [PASS rounds counted from the chest: ap 3 / he 2 / carts 4 (3 / 2 / 4), FAIL Shift tap kept the player seated, FAIL 8.5-C the sight's intent reached the gun every tick: 0 of 100 t, FAIL one trigger...
+04:32:38.516 [P3] END

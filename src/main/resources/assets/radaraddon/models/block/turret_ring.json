@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "create:block/brass_casing",
+    "north": "create:block/brass_casing",
+    "south": "create:block/brass_casing",
+    "east": "create:block/brass_casing",
+    "west": "create:block/brass_casing",
+    "up": "create:block/bearing_top",
+    "down": "create:block/brass_casing"
+  }
+}

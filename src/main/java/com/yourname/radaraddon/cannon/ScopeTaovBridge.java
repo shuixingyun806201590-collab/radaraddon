@@ -33,6 +33,29 @@ public final class ScopeTaovBridge {
         return dim + "|" + controller.asLong();
     }
 
+    /** CREW-P3 (card review 8.2 H3): {@link #taovHold} results. */
+    public static final int TAOV_FREE = 0, TAOV_AI = 1, TAOV_HELD = 2;
+    private static volatile boolean taovHoldWarned;
+
+    /**
+     * CREW-P3 (card review 8.2 H3, TK-018 #6): does a TAOV cannon controller near this mount (shipyard level, loaded chunks only)
+     * write it? An AI / auto controller linked to it → TAOV_AI; a player's controller linked and running, or a linked controller of
+     * a kind not known here → TAOV_HELD; anything unreadable → TAOV_HELD (rather not lay a gun than lay it twice). No TAOV → FREE.
+     */
+    public static int taovHold(ServerLevel yard, BlockPos mount) {
+        if (!isPresent() || yard == null || mount == null) return TAOV_FREE;
+        try {
+            return ScopeTaovBridgeInner.taovHold(yard, mount);
+        } catch (Throwable t) {
+            // code review r1 M3: keep off the gun, but say why once (a TAOV class / signature change would otherwise be silent)
+            if (!taovHoldWarned) {
+                taovHoldWarned = true;
+                org.slf4j.LoggerFactory.getLogger("radaraddon").warn("[CREW-P3] TAOV cannon controller check failed - the crew keeps off every gun with a TAOV controller near it", t);
+            }
+            return TAOV_HELD;
+        }
+    }
+
     public static boolean tryClaim(ServerPlayer player, ServerLevel level, BlockPos mount) {
         if (!isPresent() || player == null || level == null || mount == null) return false;
         return ScopeTaovBridgeInner.tryClaim(player, level, mount);

@@ -29,7 +29,10 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 GUN = REPO / "src/main/java/com/yourname/radaraddon/ai/ground/gun"
 FC = REPO / "src/main/java/com/yourname/radaraddon/firecontrol"
-PURE = ["GroundGunFrame", "GroundGunSpec", "GroundTurretPort", "GroundGunnery", "GroundMountServo"]
+# CREW-P3 (card 4-2): the crew port's ammo choice is the real pure class; the harness port counts a vehicle's containers with it
+CREW = REPO / "src/main/java/com/yourname/radaraddon/crew"
+CREW_FILES = ["CrewAmmoRules", "CrewLoadOps", "CrewLoadStep"]
+PURE = ["GroundGunFrame", "GroundGunSpec", "GroundTurretPort", "GroundGunnery", "GroundMountServo", "GroundGunHold"]
 FC_FILES = ["FireControlSolver", "FireControlSolution", "FireControlPitchResult", "FireControlSimHit",
             "FireControlWarmStart", "FireControlWarmEntry"]
 
@@ -557,8 +560,282 @@ public class GroundGunSimProbe {
   for (double[] s : sim.shots) System.out.println("D shot hit=" + s[8] + " miss=" + s[9]);
  }
 
+ // ---------------- CREW-P3: real ammo from the vehicle (CrewAmmoRules over counted containers, as CrewAmmoPort does) ----------------
+ static final int SPENT = 99;                                      // a spent cartridge case (not a round)
+ /**
+  * The vehicle's containers and a CBC QF breech around the real {@code CrewLoadStep} (code review r1 M2: the port's sequence
+  * itself runs here, not a rewrite). Items are int[]{kind} objects (identity = "the same stack").
+  */
+ static class CrewSim extends Sim implements com.yourname.radaraddon.crew.CrewLoadOps<int[]> {
+  int ap, he, carts, spent, lastKind = -1, cancels, takes, dryRuns;
+  /** How each CrewLoadStep.load call ended (index = result code). */
+  final int[] results = new int[8];
+  /** CBC refuses every insert (its loading cooldown never ends); cancelLoads: a mixin cancels the load after CBC "took" it
+   * (CBC hands our round back, the bore stays); cancelPushesCase: cancelled, and CBC hands back the spent case instead. */
+  boolean refuseAll, cancelLoads, cancelPushesCase;
+  /** A spent case sits in the breech after a shot; the next shot pushed in hands it back. */
+  boolean caseInBreech;
+  com.yourname.radaraddon.crew.CrewLoadStep<int[]> step = new com.yourname.radaraddon.crew.CrewLoadStep<>();
+  final List<Integer> firedKinds = new ArrayList<>();               // the kind of each round that left the barrel
+  CrewSim(Hull h, long seed) { super(h, seed); }
+  @Override public boolean fire() { boolean f = super.fire(); if (f) { firedKinds.add(lastKind); caseInBreech = true; } return f; }
+  @Override public boolean insert(boolean cartridge, boolean wantHe) {
+   int r = step.load(this, cartridge, wantHe, tick);
+   results[r]++;
+   boolean ok = r == com.yourname.radaraddon.crew.CrewLoadStep.LOADED;
+   if (ok && !cartridge) lastKind = step.lastShotKind;
+   return ok;
+  }
+  // ---- CrewLoadOps
+  public int[] counts() { return new int[] {ap, he, carts}; }
+  public int[] peek(int kind) { return count(kind) > 0 ? new int[] {kind} : null; }
+  public int[] take(int kind) { if (count(kind) <= 0) return null; takes++; add(kind, -1); return new int[] {kind}; }
+  public int[] insert(int[] item, boolean simulate) {
+   if (simulate) dryRuns++;
+   if (refuseAll || cooldown > 0) return item;                      // refused: the very same stack back
+   boolean cart = item[0] == com.yourname.radaraddon.crew.CrewAmmoRules.CARTRIDGE;
+   if (bore != com.yourname.radaraddon.crew.CrewAmmoRules.needs(cart)) return item;
+   if (simulate) return new int[0];
+   if (cancelPushesCase && caseInBreech) { cancels++; caseInBreech = false; cancelPushesCase = false; return new int[] {SPENT}; }
+   if (cancelLoads) { cancels++; return new int[] {item[0]}; }      // our round handed back as another stack
+   super.insert(cart);
+   if (!cart && caseInBreech) { caseInBreech = false; return new int[] {SPENT}; }
+   return new int[0];
+  }
+  public boolean empty(int[] item) { return item == null || item.length == 0; }
+  public boolean sameKind(int[] a, int[] b) { return a != null && b != null && a.length > 0 && b.length > 0 && a[0] == b[0]; }
+  public int[] copy(int[] item) { return item.clone(); }
+  public void keep(int[] item) { add(item[0], +1); }
+  int count(int kind) {
+   return kind == com.yourname.radaraddon.crew.CrewAmmoRules.CARTRIDGE ? carts : kind == com.yourname.radaraddon.crew.CrewAmmoRules.HE ? he
+     : kind == com.yourname.radaraddon.crew.CrewAmmoRules.AP ? ap : spent;
+  }
+  void add(int kind, int d) {
+   if (kind == com.yourname.radaraddon.crew.CrewAmmoRules.CARTRIDGE) carts += d;
+   else if (kind == com.yourname.radaraddon.crew.CrewAmmoRules.HE) he += d;
+   else if (kind == com.yourname.radaraddon.crew.CrewAmmoRules.AP) ap += d;
+   else spent += d;
+  }
+ }
+
+ /** One crew gun for {@code ticks}: steady far aim, the trigger pulled whenever ready; returns rounds fired. */
+ static int crewRun(CrewSim sim, GroundGunnery g, int ticks, double azDeg) {
+  int fired = 0;
+  for (int k = 0; k < ticks; k++) {
+   sim.tick = k; sim.beTick();
+   double[] o = sim.hull.origin(k * DT);
+   g.aimAt(new double[] {o[0] + 250 * Math.sin(Math.toRadians(-azDeg)), 1.25, o[2] + 250 * Math.cos(Math.toRadians(azDeg))}, new double[3]);
+   g.tick();
+   if (g.ready() && g.fire()) fired++;
+  }
+  return fired;
+ }
+
+ static void crewAmmo() {
+  GroundGunSpec spec = GroundGunSpec.t72(null);
+  // a: 2 AP shots + 2 cartridges in the vehicle, bore empty: exactly 2 rounds in 60 s, then out of ammo with nothing made up
+  CrewSim a = new CrewSim(new Hull("static", 26, 501, 0), 501); a.spec = spec; a.bore = Sim.BORE_EMPTY; a.ap = 2; a.carts = 2;
+  GroundGunnery ga = new GroundGunnery(a, spec, 501, Integer.MAX_VALUE);
+  int fa = crewRun(a, ga, 20 * 60, 0);
+  check("crew-real-ammo-two-rounds", fa == 2 && a.ap == 0 && a.carts == 0 && a.shots.size() == 2, "fired " + fa + ", left ap " + a.ap + " carts " + a.carts);
+  check("crew-real-ammo-then-stops", !ga.ready() && a.bore == Sim.BORE_EMPTY, "ready " + ga.ready() + ", bore " + a.bore + ", reason " + ga.blockReason());
+  // a2: 3 AP shots but 1 cartridge: 1 round, the cartridge is what runs out (no cartridge made up)
+  CrewSim a2 = new CrewSim(new Hull("static", 26, 505, 0), 505); a2.spec = spec; a2.bore = Sim.BORE_EMPTY; a2.ap = 3; a2.carts = 1;
+  GroundGunnery ga2 = new GroundGunnery(a2, spec, 505, Integer.MAX_VALUE);
+  int fa2 = crewRun(a2, ga2, 20 * 60, 0);
+  check("crew-real-cartridges-run-out", fa2 == 1 && a2.carts == 0 && a2.ap == 2 && a2.bore == Sim.BORE_EMPTY && a2.shots.size() == 1,
+    "fired " + fa2 + ", left ap " + a2.ap + " carts " + a2.carts + ", bore " + a2.bore + " (review M1: no shot taken without a cartridge)");
+  // b (review H6 / Q8a): HE chosen, none aboard, 1 AP: nothing loads - no AP in its place, no HE made up
+  CrewSim b = new CrewSim(new Hull("static", 26, 502, 0), 502); b.spec = spec; b.bore = Sim.BORE_EMPTY; b.ap = 1; b.he = 0; b.carts = 1;
+  GroundGunnery gb = new GroundGunnery(b, spec, 502, Integer.MAX_VALUE); gb.loadHe(true);
+  int fb = crewRun(b, gb, 20 * 30, 0);
+  check("crew-he-none-loads-nothing", fb == 0 && b.ap == 1 && b.carts == 1 && b.he == 0 && b.bore == Sim.BORE_EMPTY
+    && b.results[com.yourname.radaraddon.crew.CrewLoadStep.NONE_ABOARD] > 0 && b.results[com.yourname.radaraddon.crew.CrewLoadStep.DRY_RUN_REFUSED] == 0,
+    "fired " + b.firedKinds + ", ap " + b.ap + " carts " + b.carts + ", load results " + Arrays.toString(b.results));
+  // c: HE chosen and aboard: HE goes in
+  CrewSim c = new CrewSim(new Hull("static", 26, 503, 0), 503); c.spec = spec; c.bore = Sim.BORE_EMPTY; c.ap = 3; c.he = 1; c.carts = 1;
+  GroundGunnery gc = new GroundGunnery(c, spec, 503, Integer.MAX_VALUE); gc.loadHe(true);
+  int fc = crewRun(c, gc, 20 * 30, 0);
+  check("crew-he-loads-he", fc == 1 && c.firedKinds.equals(List.of(com.yourname.radaraddon.crew.CrewAmmoRules.HE)) && c.he == 0 && c.ap == 3, "fired " + c.firedKinds + ", ap " + c.ap);
+  // d: the fire gate is the AI's own: loaded, target swung 120 deg away -> no round leaves until laid and steady
+  CrewSim d = new CrewSim(new Hull("static", 26, 504, 0), 504); d.spec = spec; d.bore = Sim.BORE_READY; d.ap = 0; d.carts = 0;
+  GroundGunnery gd = new GroundGunnery(d, spec, 504, Integer.MAX_VALUE);
+  int early = 0, firstAt = -1;
+  for (int k = 0; k < 20 * 20; k++) {
+   d.tick = k; d.beTick();
+   double[] o = d.hull.origin(k * DT);
+   gd.aimAt(new double[] {o[0] + 250 * Math.sin(Math.toRadians(-120)), 1.25, o[2] + 250 * Math.cos(Math.toRadians(120))}, new double[3]);
+   gd.tick();
+   double err = gd.aimError();
+   boolean f = gd.fire();
+   if (f && firstAt < 0) firstAt = k;
+   if (f && !(err <= gd.errLimit())) early++;
+  }
+  check("crew-fire-gate-unchanged", early == 0 && firstAt > 20, "first round at tick " + firstAt + ", fired unlaid " + early);
+  // e (review H5): CBC refuses every insert (loading cooldown): nothing leaves the containers
+  CrewSim e5 = new CrewSim(new Hull("static", 26, 506, 0), 506); e5.spec = spec; e5.bore = Sim.BORE_EMPTY; e5.ap = 2; e5.carts = 2; e5.refuseAll = true;
+  GroundGunnery ge5 = new GroundGunnery(e5, spec, 506, Integer.MAX_VALUE);
+  int fe5 = crewRun(e5, ge5, 20 * 20, 0);
+  check("crew-cbc-refuse-keeps-count", fe5 == 0 && e5.ap == 2 && e5.carts == 2 && e5.bore == Sim.BORE_EMPTY && e5.takes == 0
+    && e5.dryRuns <= 400 / com.yourname.radaraddon.crew.CrewLoadStep.RETRY_TICKS + 1,
+    "fired " + fe5 + ", ap " + e5.ap + " carts " + e5.carts + ", taken " + e5.takes + ", dry runs " + e5.dryRuns + " in 400 t");
+  // f (review H5): a mixin cancels the load after CBC "took" it (bigCannonInsert hands back another stack, the bore stays):
+  // the taken item goes back - nothing eaten, the bore unchanged
+  CrewSim f6 = new CrewSim(new Hull("static", 26, 507, 0), 507); f6.spec = spec; f6.bore = Sim.BORE_EMPTY; f6.ap = 2; f6.carts = 2; f6.cancelLoads = true;
+  GroundGunnery gf6 = new GroundGunnery(f6, spec, 507, Integer.MAX_VALUE);
+  int ff6 = crewRun(f6, gf6, 20 * 20, 0);
+  check("crew-load-cancel-keeps-count", ff6 == 0 && f6.cancels > 0 && f6.ap == 2 && f6.carts == 2 && f6.bore == Sim.BORE_EMPTY
+    && f6.results[com.yourname.radaraddon.crew.CrewLoadStep.LOADED] == 0 && f6.results[com.yourname.radaraddon.crew.CrewLoadStep.NOT_TAKEN] == f6.cancels,
+    "fired " + ff6 + ", cancelled " + f6.cancels + ", ap " + f6.ap + " carts " + f6.carts + ", load results " + Arrays.toString(f6.results));
+  // h: a shot already seated, no cartridge aboard: it waits (no cartridge made up)
+  CrewSim h8 = new CrewSim(new Hull("static", 26, 508, 0), 508); h8.spec = spec; h8.bore = Sim.BORE_SHOT; h8.ap = 0; h8.carts = 0;
+  GroundGunnery gh8 = new GroundGunnery(h8, spec, 508, Integer.MAX_VALUE);
+  int fh8 = crewRun(h8, gh8, 20 * 20, 0);
+  // code review r1 L2: a load cancelled while CBC pushes the spent case out: our round and the case both stay aboard
+  CrewSim k9 = new CrewSim(new Hull("static", 26, 509, 0), 509); k9.spec = spec; k9.bore = Sim.BORE_EMPTY; k9.ap = 2; k9.carts = 2;
+  k9.caseInBreech = true; k9.cancelPushesCase = true;
+  int k = 0;
+  for (; k < 400 && k9.cancels == 0; k++) { k9.tick = k; k9.beTick(); k9.insert(false, false); }
+  check("crew-cancel-keeps-pushed-case", k9.cancels == 1 && k9.takes == 1 && k9.ap == 2 && k9.spent == 1 && k9.bore == Sim.BORE_EMPTY,
+    "cancelled " + k9.cancels + " at tick " + (k - 1) + ", taken " + k9.takes + ", ap " + k9.ap + ", spent cases aboard " + k9.spent);
+  // a normal load after a shot: the case CBC pushes out stays aboard (one per shot fired before the last load)
+  CrewSim m10 = new CrewSim(new Hull("static", 26, 510, 0), 510); m10.spec = spec; m10.bore = Sim.BORE_EMPTY; m10.ap = 2; m10.carts = 2;
+  GroundGunnery gm10 = new GroundGunnery(m10, spec, 510, Integer.MAX_VALUE);
+  int fm10 = crewRun(m10, gm10, 20 * 60, 0);
+  check("crew-spent-case-stays-aboard", fm10 == 2 && m10.spent == 1 && m10.caseInBreech, "fired " + fm10 + ", cases aboard " + m10.spent + ", one in the breech " + m10.caseInBreech);
+  check("crew-seated-shot-waits-for-cartridge", fh8 == 0 && h8.carts == 0 && h8.bore == Sim.BORE_SHOT
+    && h8.results[com.yourname.radaraddon.crew.CrewLoadStep.NONE_ABOARD] > 0 && h8.results[com.yourname.radaraddon.crew.CrewLoadStep.DRY_RUN_REFUSED] == 0,
+    "fired " + fh8 + ", carts " + h8.carts + ", bore " + h8.bore + ", load results " + Arrays.toString(h8.results));
+  // g (review 8.5-A): a released mount (commands cleared) is driven at zero speed whatever its angles - a later read cannot
+  // put the old command back
+  GroundMountServo idle = new GroundMountServo();
+  boolean zero = true;
+  for (double yaw = -170; yaw <= 170; yaw += 34) for (double pitch = -20; pitch <= 30; pitch += 10) {
+   double[] v = idle.step(yaw, pitch, 3.0, (int) yaw % 2 == 0);
+   if (v[0] != 0 || v[1] != 0) zero = false;
+  }
+  check("crew-released-mount-zero-speed", zero && Double.isNaN(idle.cmdYaw) && Double.isNaN(idle.cmdPitch), "");
+ }
+
+ // CREW-P3 (user 11-18 Q9): a player gunner holds the AI's gun - the AI's fire control writes nothing; let go, it lays again
+ static double FAR = 250;
+ static double[] aimPointAt(Sim s, int k, double azDeg) {
+  double[] o = s.hull.origin(k * DT);
+  return new double[] {o[0] + FAR * Math.sin(Math.toRadians(-azDeg)), 1.25, o[2] + FAR * Math.cos(Math.toRadians(azDeg))};
+ }
+
+ static void aiHold() {
+  GroundGunSpec spec = GroundGunSpec.t72(null);
+  long id = 901;
+  GroundGunHold.clear();
+  // a far target (3 km): turning the gun 20 deg off moves its line of sight from the muzzle by less than SEND_STEP_DEG, so only
+  // the resync on let-go makes the AI command again (else the TEL would stay where the crew left it)
+  FAR = 3000;
+  Sim s = new Sim(new Hull("static", 26, 901, 0), 901); s.spec = spec; s.bore = Sim.BORE_EMPTY;
+  GroundGunnery g = new GroundGunnery(s, spec, id, 10);
+  int k = 0;
+  for (; k < 200; k++) { s.tick = k; s.beTick(); g.aimAt(aimPointAt(s, k, 0), new double[3]); g.tick(); if (g.ready()) g.fire(); }
+  // held 300 ticks: the AI keeps getting its target (az 0) while the crew turns the same TEL to az 20 through its own port
+  // (front arc: no sweep lift, so the AI's own angles are unchanged - only the resync makes it command again)
+  s.bore = Sim.BORE_EMPTY;                       // the crew fired: an empty breech the AI must not reload while held
+  int cmd0 = s.commands, shots0 = s.shots.size(), bore0 = s.bore; boolean readyHeld = false; String why = "";
+  for (; k < 500; k++) {
+   s.tick = k; s.beTick();
+   GroundGunHold.hold(id, k);
+   s.yawTarget = 20;
+   g.aimAt(aimPointAt(s, k, 0), new double[3]); g.tick();
+   if (g.ready()) readyHeld = true;
+   g.fire();
+   why = g.blockReason();
+  }
+  check("q9-ai-quiet-while-held", s.commands == cmd0 && s.shots.size() == shots0 && s.bore == bore0 && !readyHeld && "crew has the gun".equals(why),
+    "commands +" + (s.commands - cmd0) + ", shots +" + (s.shots.size() - shots0) + ", bore " + bore0 + "->" + s.bore + ", ready " + readyHeld + ", reason " + why);
+  // let go: the AI commands at once from the gun's own pose (az 20 now) and is laid on its target (az 0) again
+  GroundGunHold.release(id);
+  int firstCmd = -1, laidAt = -1, cmd1 = s.commands;
+  for (; k < 900; k++) {
+   s.tick = k; s.beTick(); g.aimAt(aimPointAt(s, k, 0), new double[3]); g.tick();
+   if (firstCmd < 0 && s.commands > cmd1) firstCmd = k;
+   if (laidAt < 0 && g.aimError() <= g.errLimit() && Math.abs(GroundGunFrame.wrap(s.yaw - 20)) > 10) laidAt = k;
+  }
+  check("q9-ai-resumes-after-release", firstCmd == 500 && laidAt > 500 && laidAt < 900, "first AI command at " + firstCmd + ", laid again at " + laidAt);
+  // a lease not renewed lapses after LEASE_TICKS: held once at 1000 -> quiet to 1040, the AI writes again at 1041
+  k = 1000; s.tick = k; s.beTick(); GroundGunHold.hold(id, k); g.aimAt(aimPointAt(s, k, 0), new double[3]); g.tick();
+  int cmd2 = s.commands, backAt = -1;
+  for (k = 1001; k < 1100; k++) {
+   s.tick = k; s.beTick(); s.yawTarget = -20;
+   g.aimAt(aimPointAt(s, k, 0), new double[3]); g.tick();
+   if (backAt < 0 && s.commands > cmd2) backAt = k;
+  }
+  check("q9-lease-expires", backAt == 1000 + GroundGunHold.LEASE_TICKS + 1, "AI writes again at " + backAt);
+  FAR = 250;
+  // the crew's own fire control (crewOwned) keeps laying while held
+  Sim c = new Sim(new Hull("static", 26, 902, 0), 902); c.spec = spec; c.bore = Sim.BORE_READY;
+  GroundGunnery gc = new GroundGunnery(c, spec, id, 10).crewOwned();
+  for (k = 0; k < 100; k++) { c.tick = k; c.beTick(); GroundGunHold.hold(id, k); gc.aimAt(aimPointAt(c, k, 90), new double[3]); gc.tick(); }
+  check("q9-crew-gunnery-not-quieted", c.commands > 0 && gc.aimError() < 5, "crew commands " + c.commands + ", aim error " + gc.aimError());
+  // a stamp from the future (another world's clock) does not hold
+  GroundGunHold.hold(id, 5000);
+  check("q9-future-stamp-not-held", !GroundGunHold.held(id, 4000) && GroundGunHold.held(id, 5040) && !GroundGunHold.held(id, 5041), "");
+  GroundGunHold.clear();
+ }
+
+ /** The AI's view of the same breech: its loader fills it from its virtual magazine (Sim.insert), not from the vehicle. */
+ static final class AiPort implements GroundTurretPort {
+  final CrewSim s;
+  AiPort(CrewSim s) { this.s = s; }
+  public boolean alive() { return s.alive(); }
+  public long gameTime() { return s.gameTime(); }
+  public double[] shipRotation() { return s.shipRotation(); }
+  public double[] shipOmega() { return s.shipOmega(); }
+  public double[] shipWorld() { return s.shipWorld(); }
+  public double[] pointVelocity(double[] p) { return s.pointVelocity(p); }
+  public double[] trunnionWorld() { return s.trunnionWorld(); }
+  public double gunYawLocal() { return s.gunYawLocal(); }
+  public double gunPitchLocal() { return s.gunPitchLocal(); }
+  public void command(double y, double p, double sl, boolean u) { s.command(y, p, sl, u); }
+  public int bore() { return s.bore(); }
+  public boolean insert(boolean cartridge) { return s.insert(cartridge); }
+  public boolean insert(boolean cartridge, boolean he) { return s.insert(cartridge); }
+  public boolean fire() { return s.fire(); }
+ }
+
+ // CREW-P3 code review r2 H2: the AI loads its breech from its virtual magazine; a player takes the gun, fires that round, gets
+ // up, the AI loads again... every round the crew did not load is charged to the AI's magazine (GroundGunBackend.fire does
+ // exactly this: CrewLoadStep.takeOwnShot false -> GroundGunnery.chargeRound), so 10 cycles fire only the 3 it holds
+ static void aiMagazineCycle() {
+  GroundGunSpec spec = GroundGunSpec.t72(null);
+  long id = 903;
+  GroundGunHold.clear();
+  CrewSim s = new CrewSim(new Hull("static", 26, 903, 0), 903); s.spec = spec; s.bore = Sim.BORE_EMPTY; s.ap = 0; s.carts = 0;
+  GroundGunnery ai = new GroundGunnery(new AiPort(s), spec, id, 3);
+  int k = 0, charged = 0;
+  for (int c = 0; c < 10; c++) {
+   for (int n = 0; n < 400 && s.bore != Sim.BORE_READY; n++, k++) { s.tick = k; s.beTick(); ai.hold(); ai.tick(); }
+   s.step = new com.yourname.radaraddon.crew.CrewLoadStep<>();      // a new crew fire control per takeover, as in the game
+   GroundGunnery crew = new GroundGunnery(s, spec, id, Integer.MAX_VALUE).crewOwned();
+   boolean shot = false;
+   for (int n = 0; n < 300 && !shot; n++, k++) {
+    s.tick = k; s.beTick(); GroundGunHold.hold(id, k);
+    ai.hold(); ai.tick();
+    crew.aimAt(aimPointAt(s, k, 0), new double[3]); crew.tick();
+    if (crew.ready() && crew.fire()) {
+     shot = true;
+     if (!s.step.takeOwnShot()) { ai.chargeRound(); charged++; }
+    }
+   }
+   GroundGunHold.release(id);
+  }
+  check("q9-ai-rounds-charged", s.shots.size() == 3 && charged == 3 && ai.ammo() == 0 && s.ap == 0 && s.carts == 0,
+    "10 takeovers: rounds fired " + s.shots.size() + ", charged to the AI " + charged + ", AI magazine left " + ai.ammo());
+  GroundGunHold.clear();
+ }
+
  public static void main(String[] a) {
   if (Boolean.getBoolean("debug")) { debug(); return; }
+  crewAmmo();
+  aiHold();
+  aiMagazineCycle();
   frames();
   reload();
   swing();
@@ -651,6 +928,39 @@ GATES = [
 
 # 变异：(名, 文件, 原文, 替换, 必须失败的门（场景:指标）中至少一个)
 MUTATIONS = [
+    ("q9-hold-ignored-in-tick", "GroundGunnery.java", "if (!crew && GroundGunHold.held(tankId, port.gameTime())) {\n\t\t\tcrewHeld = true;",
+     "if (false) {\n\t\t\tcrewHeld = true;", ["C:q9-ai-quiet-while-held"]),
+    ("q9-hold-ignored-in-fire", "GroundGunnery.java", "if (!crew && GroundGunHold.held(tankId, port.gameTime())) {\n\t\t\treturn \"crew has the gun\";",
+     "if (false) {\n\t\t\treturn \"crew has the gun\";", ["C:q9-ai-quiet-while-held"]),
+    ("q9-no-resync-on-resume", "GroundGunnery.java", "\t\t\tsentYaw = Double.NaN;\n\t\t\tsentPitch = Double.NaN;\n\t\t\tnextSolve", "\t\t\tnextSolve",
+     ["C:q9-ai-resumes-after-release", "C:q9-lease-expires"]),
+    ("q9-crew-quieted-too", "GroundGunnery.java", "if (!crew && GroundGunHold.held(tankId, port.gameTime())) {\n\t\t\tcrewHeld",
+     "if (GroundGunHold.held(tankId, port.gameTime())) {\n\t\t\tcrewHeld", ["C:q9-crew-gunnery-not-quieted"]),
+    ("q9-ai-round-fired-free", "GroundGunnery.java", "public void chargeRound() {\n\t\tif (ammo > 0) ammo--;", "public void chargeRound() {\n\t\tif (false) ammo--;",
+     ["C:q9-ai-rounds-charged"]),
+    ("load-every-shot-own", "CrewLoadStep.java", "        boolean own = ownShot;", "        boolean own = true;", ["C:q9-ai-rounds-charged"]),
+    ("q9-unheld-resync-every-tick", "GroundGunnery.java", "if (crewHeld) {\n\t\t\tcrewHeld = false;", "if (true) {\n\t\t\tcrewHeld = false;",
+     ["static:q9-unheld-ai-bitwise-identical"]),
+    ("q9-unheld-why-changed", "GroundGunnery.java", "if (!crew && GroundGunHold.held(tankId, port.gameTime())) {\n\t\t\treturn \"crew has the gun\";",
+     "if (!crew && !GroundGunHold.held(tankId, port.gameTime()) && port.gameTime() % 97 == 0) {\n\t\t\treturn \"crew has the gun\";",
+     ["static:q9-unheld-ai-bitwise-identical"]),
+    ("q9-lease-never-expires", "GroundGunHold.java", "return age >= 0 && age <= LEASE_TICKS;", "return age >= 0;", ["C:q9-lease-expires"]),
+    ("q9-future-stamp-held", "GroundGunHold.java", "return age >= 0 && age <= LEASE_TICKS;", "return age <= LEASE_TICKS;", ["C:q9-future-stamp-not-held"]),
+    ("crew-port-makes-up-cartridges", "CrewAmmoRules.java", "if (cartridge) return carts > 0 ? CARTRIDGE : NONE;", "if (cartridge) return CARTRIDGE;",
+     ["C:crew-real-ammo-two-rounds", "C:crew-real-cartridges-run-out", "C:crew-seated-shot-waits-for-cartridge"]),
+    ("crew-port-makes-up-he", "CrewAmmoRules.java", "if (he) return heCount > 0 ? HE : NONE;", "if (he) return HE;", ["C:crew-he-none-loads-nothing"]),
+    ("crew-he-falls-back-to-ap", "CrewAmmoRules.java", "if (he) return heCount > 0 ? HE : NONE;", "if (he && heCount > 0) return HE;", ["C:crew-he-none-loads-nothing"]),
+    ("crew-shot-without-cartridge", "CrewAmmoRules.java", "if (carts <= 0) return NONE;", "if (false) return NONE;", ["C:crew-real-cartridges-run-out"]),
+    ("load-round-and-copy-both-kept", "CrewLoadStep.java", "                ops.keep(back);                                     // CBC handed our round back",
+     "                ops.keep(back);\n                ops.keep(copy);", ["C:crew-load-cancel-keeps-count"]),
+    ("load-drops-pushed-case", "CrewLoadStep.java", "                if (other) ops.keep(back);                          // review r1 L2", "", ["C:crew-cancel-keeps-pushed-case"]),
+    ("load-drops-spent-case", "CrewLoadStep.java", "        if (other) ops.keep(back);                                  // the spent cartridge (real) stays aboard", "",
+     ["C:crew-spent-case-stays-aboard"]),
+    ("load-no-dry-run", "CrewLoadStep.java", "|| ops.insert(probe, true) == probe) return retry", ") return retry", ["C:crew-cbc-refuse-keeps-count"]),
+    ("load-no-retry-wait", "CrewLoadStep.java", "        if (now < retryAt) return WAIT;", "", ["C:crew-cbc-refuse-keeps-count"]),
+    ("crew-accept-any-reply", "CrewAmmoRules.java",
+     "return cartridge ? before == BORE_SHOT && after == BORE_READY : before == BORE_EMPTY && after == BORE_SHOT;", "return true;",
+     ["C:crew-load-cancel-keeps-count"]),
     ("no-stab-prediction", "GroundGunnery.java", "static final double LEAD_S = 0.05;", "static final double LEAD_S = 0.0;",
      ["stab_pivot:errP50", "stab_turning:errP95", "stab_rough:errP50"]),
     ("world-dir-as-ship-dir", "GroundGunFrame.java",
@@ -706,6 +1016,11 @@ def run(javac, java, overrides=None, n=60, extra=()):
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text(overrides.get(name + ".java", (GUN / f"{name}.java").read_text(encoding="utf-8")), encoding="utf-8")
             files.append(p)
+        for name in CREW_FILES:
+            p = src / "com/yourname/radaraddon/crew" / f"{name}.java"
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(overrides.get(name + ".java", (CREW / f"{name}.java").read_text(encoding="utf-8")), encoding="utf-8")
+            files.append(p)
         for name in FC_FILES:
             p = src / "com/yourname/radaraddon/firecontrol" / f"{name}.java"
             p.parent.mkdir(parents=True, exist_ok=True)
@@ -726,6 +1041,106 @@ def run(javac, java, overrides=None, n=60, extra=()):
         r = subprocess.run([java, f"-Dn={n}", *extra, "-cp", str(out), "com.yourname.radaraddon.ai.ground.gun.GroundGunSimProbe"],
                            capture_output=True, text=True)
         return r.stdout, r.stderr, nested
+
+
+# CREW-P3 (integration's condition for the R2-H1 GroundGunnery change): never held, the AI's fire control must behave
+# bit for bit as before. One deterministic trajectory (yawing hull, moving target, a target jump, a spell without target,
+# reloads and shots) is traced through the GroundGunnery of origin/integrate-20261014 and through this tree's; every command,
+# insert, shot and the block reason every 25 ticks must be the same text. The trace main uses only the old API.
+TRACE_SOURCE = r'''package com.yourname.radaraddon.ai.ground.gun;
+public final class GroundGunTrace implements GroundTurretPort {
+ long tick; double yaw, yawTarget, slew = 24, pitch; int bore = BORE_EMPTY, cooldown;
+ final StringBuilder out = new StringBuilder();
+ static final double W = Math.toRadians(4.0);
+ double a() { return W * tick / 20.0; }
+ public boolean alive() { return true; }
+ public long gameTime() { return tick; }
+ public double[] shipRotation() { double h = a() / 2; return new double[] {0, Math.sin(h), 0, Math.cos(h)}; }
+ public double[] shipOmega() { return new double[] {0, W, 0}; }
+ public double[] shipWorld() { return new double[] {0, 0, 0}; }
+ public double[] pointVelocity(double[] p) { return new double[] {W * p[2], 0, -W * p[0]}; }
+ public double[] trunnionWorld() { return GroundGunFrame.rotate(shipRotation(), new double[] {0, 2.0, 0}); }
+ public double gunYawLocal() { return yaw; }
+ public double gunPitchLocal() { return pitch; }
+ public void command(double y, double p, double s, boolean u) { yawTarget = y; pitch = p; slew = s; out.append("C ").append(tick).append(' ').append(y).append(' ').append(p).append(' ').append(s).append(' ').append(u).append('\n'); }
+ public int bore() { return bore; }
+ public boolean insert(boolean cartridge) {
+  out.append("I ").append(tick).append(' ').append(cartridge).append('\n');
+  if (cooldown > 0) return false;
+  if (!cartridge && bore == BORE_EMPTY) { bore = BORE_SHOT; cooldown = 40; return true; }
+  if (cartridge && bore == BORE_SHOT) { bore = BORE_READY; cooldown = 40; return true; }
+  return false;
+ }
+ public boolean fire() { boolean ok = bore == BORE_READY; if (ok) bore = BORE_EMPTY; out.append("F ").append(tick).append(' ').append(ok).append('\n'); return ok; }
+ public static void main(String[] args) {
+  GroundGunTrace port = new GroundGunTrace();
+  GroundGunSpec spec = GroundGunSpec.t72(null);
+  GroundGunnery g = new GroundGunnery(port, spec, 911, 6);
+  for (int k = 0; k < 2400; k++) {
+   port.tick = k;
+   double d = GroundGunFrame.wrap(port.yawTarget - port.yaw), st = port.slew / 20.0;
+   port.yaw = GroundGunFrame.wrap(port.yaw + Math.max(-st, Math.min(st, d)));
+   if (port.cooldown > 0) port.cooldown--;
+   double t = k / 20.0, r = k < 900 ? 280 : 420, w = k < 900 ? 0.05 : -0.08;
+   if (k >= 1500 && k < 1650) g.hold();
+   else g.aimAt(new double[] {r * Math.sin(w * t + 0.4), 1.25, r * Math.cos(w * t + 0.4)}, new double[] {r * w * Math.cos(w * t + 0.4), 0, -r * w * Math.sin(w * t + 0.4)}, 1.5);
+   if (k == 1200) g.loadHe(true);
+   g.tick();
+   if (g.ready()) g.fire();
+   if (k % 25 == 0) port.out.append("R ").append(k).append(' ').append(g.blockReason()).append(' ').append(g.aimError()).append(' ').append(g.ammo()).append('\n');
+  }
+  System.out.print(port.out);
+  System.out.println("DONE");
+ }
+}
+'''
+
+
+def trace(javac, java, gunnery_src):
+    """Runs the trace main against the given GroundGunnery source (the rest of PURE / FC from this tree); returns its text."""
+    with tempfile.TemporaryDirectory(prefix="radar-gv3-trace-") as folder:
+        src = Path(folder) / "src"
+        files = []
+        for name in PURE:
+            p = src / "com/yourname/radaraddon/ai/ground/gun" / f"{name}.java"
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(gunnery_src if name == "GroundGunnery" else (GUN / f"{name}.java").read_text(encoding="utf-8"), encoding="utf-8")
+            files.append(p)
+        for name in FC_FILES:
+            p = src / "com/yourname/radaraddon/firecontrol" / f"{name}.java"
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text((FC / f"{name}.java").read_text(encoding="utf-8"), encoding="utf-8")
+            files.append(p)
+        v = src / "net/minecraft/world/phys/Vec3.java"
+        v.parent.mkdir(parents=True, exist_ok=True)
+        v.write_text(VEC3, encoding="utf-8")
+        h = src / "com/yourname/radaraddon/ai/ground/gun/GroundGunTrace.java"
+        h.write_text(TRACE_SOURCE, encoding="utf-8")
+        out = Path(folder) / "out"
+        cp = subprocess.run([javac, "-encoding", "UTF-8", "-d", str(out), str(v), *map(str, files), str(h)], capture_output=True, text=True)
+        if cp.returncode != 0:
+            return None
+        r = subprocess.run([java, "-cp", str(out), "com.yourname.radaraddon.ai.ground.gun.GroundGunTrace"], capture_output=True, text=True)
+        return r.stdout if "DONE" in r.stdout else None
+
+
+def unheld_identity_row(javac, java, gunnery_src=None):
+    # pinned to the last integrate before CREW-P3 (its GroundGunnery has no Q9 gate); origin/integrate now holds P3 itself
+    base = "46177db41"
+    old = subprocess.run(["git", "show", base + ":src/main/java/com/yourname/radaraddon/ai/ground/gun/GroundGunnery.java"],
+                         cwd=REPO, capture_output=True, text=True)
+    name = "static:q9-unheld-ai-bitwise-identical"
+    if old.returncode != 0:
+        return (False, name, "no " + base + " to compare with: " + old.stderr.strip())
+    a = trace(javac, java, old.stdout)
+    b = trace(javac, java, gunnery_src if gunnery_src is not None else (GUN / "GroundGunnery.java").read_text(encoding="utf-8"))
+    if a is None or b is None:
+        return (False, name, "trace did not compile / run")
+    la, lb = a.splitlines(), b.splitlines()
+    first = next((i for i in range(min(len(la), len(lb))) if la[i] != lb[i]), None if len(la) == len(lb) else min(len(la), len(lb)))
+    kinds = {k: sum(1 for l in la if l.startswith(k + " ")) for k in "CIFR"}
+    return (a == b, name, f"never held: {len(la)} trace lines vs {base} (commands {kinds['C']}, inserts {kinds['I']}, shots {kinds['F']}, reasons {kinds['R']})"
+            + ("" if a == b else f"; first difference at line {first}: {la[first] if first is not None and first < len(la) else '-'} | {lb[first] if first is not None and first < len(lb) else '-'}"))
 
 
 def parse(out):
@@ -830,6 +1245,7 @@ def main():
     rows = evaluate(metrics, checks)
     rows.append((not nested, "static:no-nested-classes", " ".join(nested)))
     rows += static_checks()
+    rows.append(unheld_identity_row(javac, java))
     fails = [r for r in rows if not r[0]]
     for ok, name, info in rows:
         if a.verbose or not ok:
@@ -844,7 +1260,7 @@ def main():
         return 0
     killed = 0
     for name, fname, old, new, must in MUTATIONS:
-        src = (GUN / fname).read_text(encoding="utf-8")
+        src = ((CREW if fname[:-5] in CREW_FILES else GUN) / fname).read_text(encoding="utf-8")
         if old not in src:
             print(f"MUTATION {name}: anchor missing in {fname}")
             return 1
@@ -855,6 +1271,9 @@ def main():
             continue
         mm, mc = parse(mout)
         mrows = {r[1]: r for r in evaluate(mm, mc)}
+        if fname == "GroundGunnery.java" and any(m.startswith("static:q9-unheld") for m in must):
+            r = unheld_identity_row(javac, java, src.replace(old, new, 1))
+            mrows[r[1]] = r
         broke = [m for m in must if m in mrows and not mrows[m][0]]
         print(f"MUTATION {name}: " + ("killed by " + ", ".join(broke) if broke else "SURVIVED " + str({m: mrows.get(m) for m in must})))
         killed += 1 if broke else 0

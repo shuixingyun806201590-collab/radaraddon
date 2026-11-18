@@ -184,7 +184,10 @@ public final class BlueprintControlCraft {
                 || n.contains("HosePulley")
                 || n.contains("GantryCarriage")
                 || n.contains("ElevatorPulley")
-                || n.contains("PumpjackBearing");
+                || n.contains("PumpjackBearing")
+                // PL-023：激活的炮塔座圈 / 装了炮的耳轴，入库前收起、放出后重新激活（isAssembled / disassemble / assemble）
+                || n.contains("TurretRingBlockEntity")
+                || n.contains("TurretTrunnionBlockEntity");
     }
 
     public static boolean looksLikeCannonMount(BlockEntity be) {

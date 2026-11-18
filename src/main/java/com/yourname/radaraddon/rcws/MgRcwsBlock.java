@@ -36,7 +36,10 @@ public class MgRcwsBlock extends Block implements EntityBlock {
 
     public MgRcwsBlock() {
         super(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_GREEN).strength(10.0F, 10.0F)
-                .sound(SoundType.METAL).noOcclusion());
+                .sound(SoundType.METAL).noOcclusion()
+                // PL-023 P1b: the shape depends on whether a turret carries the station (getShape below); a block state
+                // caches its shapes unless told they are dynamic
+                .dynamicShape());
         registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH));
     }
 
@@ -53,6 +56,23 @@ public class MgRcwsBlock extends Block implements EntityBlock {
     @Override
     public @NotNull RenderShape getRenderShape(@NotNull BlockState state) {
         return RenderShape.INVISIBLE;
+    }
+
+    /** PL-023 P1b: on an active turret the station is carried away from this cell; the turret part has its stand-in. */
+    @Override
+    @SuppressWarnings("deprecation")
+    public @NotNull net.minecraft.world.phys.shapes.VoxelShape getShape(@NotNull BlockState state, @NotNull net.minecraft.world.level.BlockGetter level,
+            @NotNull BlockPos pos, @NotNull net.minecraft.world.phys.shapes.CollisionContext context) {
+        if (com.yourname.radaraddon.turret.TurretFrames.live(level, pos)) return net.minecraft.world.phys.shapes.Shapes.empty();
+        return super.getShape(state, level, pos, context);
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public @NotNull net.minecraft.world.phys.shapes.VoxelShape getCollisionShape(@NotNull BlockState state,
+            @NotNull net.minecraft.world.level.BlockGetter level, @NotNull BlockPos pos, @NotNull net.minecraft.world.phys.shapes.CollisionContext context) {
+        if (com.yourname.radaraddon.turret.TurretFrames.live(level, pos)) return net.minecraft.world.phys.shapes.Shapes.empty();
+        return super.getCollisionShape(state, level, pos, context);
     }
 
     @Override
