@@ -179,6 +179,19 @@ public final class SoldierRig {
     }
 
     /**
+     * SOLDIER-ANIM2 (review S2): the rig did not draw the frame before this one (drawnAge is the age it last drew at; a second pass in
+     * the same frame - shadows - has drawnAge == age): its state is stale and the frame is drawn as a first one. Float ages: 0.02.
+     */
+    public static boolean resumed(float drawnAge, float age, float dt) {
+        return Float.isNaN(drawnAge) || Math.abs(drawnAge - (age - dt)) > 0.02f && Math.abs(drawnAge - age) > 0.02f;
+    }
+
+    /** SOLDIER-ANIM2 (review S4): an upper blend's nominal length - the MOUNT / OUT_QUAD curve's own, else its blend length. */
+    public static float upperSpan(int curve, int blendTicks) {
+        return Math.max(curve == MOUNT ? MOUNT_END : curve == OUT_QUAD ? SoldierPeekView.LEAN_IN : 0, blendTicks);
+    }
+
+    /**
      * SOLDIER-ANIM2 (r8): the slew's reference for a blend whose source plays on (SoldierRigPlan.liveSource) - both clips mixed at
      * this frame's weight, now and the frame before; the turn the two clips make by themselves is not added, only the weight's
      * change is. outNow / outPrev get the layer's nodes.

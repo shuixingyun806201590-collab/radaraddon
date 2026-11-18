@@ -160,7 +160,7 @@ MUTANTS = [
     ('soldier/SoldierRig.java', 'if (torso >= 0) out[torso * STRIDE + 3] += kick * KICK_TORSO;', '', "anim"),
     ('soldier/SoldierRigPlan.java', 'return moving ? step : before == SoldierPose.CROUCH ? CROUCH : STAND;', 'return moving ? WALK_LOW : STAND;', "anim"),
     ('soldier/SoldierRig.java', 'out[o + k] = k >= 3 && k < 6 ? f + SoldierBlend.wrap(c - f) * w : f + (c - f) * w;', 'out[o + k] = f + (c - f) * w;', "anim"),
-    ('soldier/SoldierRig.java', '            if (isUpper[n] != upper) continue;\n', '', "anim"),
+    ('soldier/SoldierRig.java', '            if (isUpper[n] != upper) continue;\n            int o = n * STRIDE;\n            for (int k = 0; k < STRIDE; k++) {', '            int o = n * STRIDE;\n            for (int k = 0; k < STRIDE; k++) {', "anim"),
     # SOLDIER-ANIM-P (client)
     ('soldier/SoldierRig.java', 'case OUT_QUAD: { float x = clamp01(t); return 1 - (1 - x) * (1 - x); }', 'case OUT_QUAD: { float x = clamp01(t); return x; }', "animp"),
     ('soldier/SoldierRig.java', 'public static final float MOUNT_PEAK = 1.08f,', 'public static final float MOUNT_PEAK = 1.0f,', "animp"),
@@ -201,8 +201,15 @@ MUTANTS = [
     ('soldier/SoldierRig.java', 'if (!ok) System.arraycopy(last, o, out, o, STRIDE);', '', "anim2"),
     ('soldier/SoldierRig.java', 'double[] e = eulerNear(slerp(qa, qb, f), rests, q, want);', 'double[] e = {last[o + 3] + SoldierBlend.wrap(want[3] - last[o + 3]) * (float) f, last[o + 4] + SoldierBlend.wrap(want[4] - last[o + 4]) * (float) f, last[o + 5] + SoldierBlend.wrap(want[5] - last[o + 5]) * (float) f};', "anim2"),
     ('soldier/SoldierRig.java', 'float step = Math.max(-SoldierBlend.YAW_MAX * dt, Math.min(SoldierBlend.YAW_MAX * dt, target - current));', 'float step = target - current;', "anim2"),
-    ('soldier/SoldierRig.java', 'float allowed = (float) (nodeAngle(refPrev, refNow, n, rests) + maxAdd * Math.max(0f, dt));', 'float allowed = (float) (maxAdd * Math.max(0f, dt));', "anim2"),
-    ('soldier/SoldierRig.java', 'float allowed = (float) (nodeAngle(refPrev, refNow, n, rests) + maxAdd * Math.max(0f, dt));', 'float allowed = (float) (nodeAngle(refPrev, refNow, n, rests) + maxAdd);', "anim2"),
+    ('soldier/SoldierRig.java', 'double allowed = nodeAngle(refPrev, refNow, n, rests) + maxAdd * Math.max(0f, dt);', 'double allowed = maxAdd * Math.max(0f, dt);', "anim2"),
+    ('soldier/SoldierRig.java', 'double allowed = nodeAngle(refPrev, refNow, n, rests) + maxAdd * Math.max(0f, dt);', 'double allowed = nodeAngle(refPrev, refNow, n, rests) + maxAdd;', "anim2"),
+    ('soldier/SoldierRigPlan.java', 'if (prevLower == lower) return phase;', '', "anim2"),
+    ('soldier/SoldierRig.java', 'return Float.isNaN(drawnAge) || Math.abs(drawnAge - (age - dt)) > 0.02f && Math.abs(drawnAge - age) > 0.02f;', 'return Float.isNaN(drawnAge);', "anim2"),
+    ('soldier/client/SoldierRigRenderer.java', 'int peekPose = want == SoldierPose.SIGNAL ? SoldierPose.AIM : want;', 'int peekPose = want;', "anim2"),
+    ('soldier/client/SoldierRigRenderer.java', 'if (pv.peek && peekPose == SoldierPose.AIM && !stepping) r.carried = SoldierRigPlan.stanceOf(lowerClip);', '', "anim2"),
+    ('soldier/client/SoldierRigRenderer.java', 'SoldierGait.advance(r.phase, legKind,', 'SoldierGait.advance(r.phase, r.gaitKind,', "anim2"),
+    ('soldier/client/SoldierRigRenderer.java', 'r.lowerFromClip = SoldierRigPlan.liveSource(first, r.lowerFrom != null, r.lowerClip);', 'r.lowerFromClip = -1;', "anim2"),
+    ('soldier/client/SoldierRigRenderer.java', 'boolean first = dt < 0 || s.rig != null && SoldierRig.resumed(s.rig.drawnAge, age, dt);', 'boolean first = dt < 0;', "anim2"),
     ('soldier/SoldierRigPlan.java', 'if (clipFor(kind, clip) == LOW_READY && clip != LOW_READY) tick = SoldierPose.mod(age, SoldierPose.HOLD_LOOP);', '', "anim2"),
 ]
 

@@ -2290,8 +2290,31 @@ public final class SoldierChecks {
                 && SoldierRigPlan.startPhase(SoldierRigPlan.RUN, SoldierRigPlan.WALK_LOW, 0.6) == 0.6
                 && Math.abs(SoldierRigPlan.startPhase(SoldierRigPlan.STRAFE_L, SoldierRigPlan.STRAFE_R, 0.6) - 0.9125) < 1e-9
                 && Math.abs(SoldierRigPlan.startPhase(SoldierRigPlan.STRAFE_R, SoldierRigPlan.STRAFE_L, 0.8) - 0.1125) < 1e-9
-                && SoldierRigPlan.startPhase(SoldierRigPlan.RUN, SoldierRigPlan.RUN, 0.6) == 0.6,
+                && SoldierRigPlan.startPhase(SoldierRigPlan.RUN, SoldierRigPlan.RUN, 0.6) == 0.6
+                && SoldierRigPlan.startPhase(SoldierRigPlan.STRAFE_L, SoldierRigPlan.STRAFE_L, 0.4) == 0.4,   // code review M3: called every frame
                 "anim2: a loop from standing starts at phase 0; between loops the phase carries on, shifted (sideways / left-right)");
+        // code review S2 / S4: a frame after one the rig did not draw starts afresh; an upper blend's nominal length
+        check(!SoldierRig.resumed(10f, 10.5f, 0.5f) && !SoldierRig.resumed(10.5f, 10.5f, 0f) && SoldierRig.resumed(9f, 10.5f, 0.5f)
+                && SoldierRig.resumed(Float.NaN, 10.5f, 0.5f), "anim2: the rig resumes afresh after a frame it did not draw");
+        check(SoldierRig.upperSpan(SoldierRig.MOUNT, 4) == SoldierRig.MOUNT_END && SoldierRig.upperSpan(SoldierRig.OUT_QUAD, 4) == 4
+                && SoldierRig.upperSpan(SoldierRig.OUT_QUAD, 2) == SoldierPeekView.LEAN_IN && SoldierRig.upperSpan(-1, 5) == 5,
+                "anim2: an upper blend's nominal length - its curve's or its own");
+        // code review M2: the renderer's glue (not compiled here) - the source contract
+        String rig = src("campaign/soldier/client/SoldierRigRenderer.java");
+        int lastAt = rig.indexOf("System.arraycopy(r.frame, 0, r.last, 0, r.frame.length)");
+        check(rig.contains("int peekPose = want == SoldierPose.SIGNAL ? SoldierPose.AIM : want;")
+                && rig.contains("SoldierRigPlan.lowerPeek(peekPose,"), "anim2 contract: a hand sign over the peek's aim is the aim (lowerPeek gets AIM)");
+        check(rig.contains("if (pv.peek && peekPose == SoldierPose.AIM && !stepping) r.carried = SoldierRigPlan.stanceOf(lowerClip);"),
+                "anim2 contract: a peek's settled stand / kneel is the stance carried");
+        check(lastAt > 0 && rig.indexOf("SoldierRig.slew(r.last, r.frame") < lastAt && lastAt < rig.indexOf("SoldierRig.extras(")
+                && rig.indexOf("SoldierRig.extras(") < rig.indexOf("SoldierRig.turnLegs(r.frame"),
+                "anim2 contract: the blend base copied after the slew, before twist / lean / kick / legs");
+        check(rig.contains("int legKind = SoldierRigPlan.legKind(lowerClip);") && rig.contains("SoldierGait.advance(r.phase, legKind,")
+                && rig.contains("r.flat, legKind, fs[0], fs[1])"), "anim2 contract: the legs' turn and phase by the drawn clip (r8)");
+        check(rig.contains("r.lowerFromClip = SoldierRigPlan.liveSource(first, r.lowerFrom != null, r.lowerClip);")
+                && rig.contains("SoldierRig.liveRef(r.lowerFrom, r.lowerFromPrev, r.lower, refPrev, wl,"), "anim2 contract: the live source and its reference (r8)");
+        check(rig.contains("SoldierRig.resumed(s.rig.drawnAge, age, dt)") && rig.contains("SoldierRigPlan.has(kind, SoldierRigPlan.HIGH_READY)"),
+                "anim2 contract: resumed afresh; high ready only for the kinds that have it");
         // r8: a loop source not itself in a blend keeps playing under the lower blend; frozen otherwise
         check(SoldierRigPlan.liveSource(false, false, SoldierRigPlan.RUN) == SoldierRigPlan.RUN && SoldierRigPlan.liveSource(false, false, SoldierRigPlan.STRAFE_L) == SoldierRigPlan.STRAFE_L
                 && SoldierRigPlan.liveSource(true, false, SoldierRigPlan.RUN) == -1 && SoldierRigPlan.liveSource(false, true, SoldierRigPlan.RUN) == -1

@@ -259,10 +259,11 @@ def player(kind_clips, name, speed=None, start=0.0, from_aim=False):
     return lambda t: 0.0   # stand, crouch, highready
 
 
-def live_source(frm, t0, speed):
-    """Card r8 (SoldierRigPlan.liveSource): a loop source keeps playing under the lower blend, advanced by the same body speed as
-    the target; None - frozen (a static source, or no movement)."""
-    if frm not in LOOPS or not speed:
+def live_source(frm, t0, speed, to=None):
+    """Card r8 (SoldierRigPlan.liveSource): a loop source keeps playing under the lower blend, advanced as the renderer does - by the
+    movement along its own axis in the legs' frame (the legs turned to the target's axis: the same speed forward <-> forward and
+    left <-> right; across, forward <-> sideways, none - code review S5); None - frozen (a static source, or no movement)."""
+    if frm not in LOOPS or not speed or (to in LOOPS and switch_class(frm, to) == 'side'):
         return None
     rate = speed / STRIDE[frm] * CYCLE_TICKS
     return lambda t: (t0 + rate * t) % CYCLE_TICKS
@@ -405,7 +406,7 @@ def transitions(kind, clips, rests, masks, kind_has):
                     limit = LIMIT_CURVE if curve else LIMIT
                     cap = SIGNAL_MAX if to == 'signal' else TABLE_MAX
                     use = T
-                    src = live_source(frm, t0, speed) if layer == 'lower' else None
+                    src = live_source(frm, t0, speed, to) if layer == 'lower' else None
                     while True:
                         pk = peak_added(clips, rests, mask, frm, to, t0, speed, use, curve, src)
                         if pk <= limit or curve or use >= cap:
@@ -434,7 +435,7 @@ def transitions(kind, clips, rests, masks, kind_has):
                     T = max(blend_ticks(rests, mask, snap, values(clips[to]['nodes'], tick_of(0.0))), need.get((frm, to), 0))
                     if to == 'signal':
                         T = min(T, SIGNAL_MAX)
-                    src = live_source(frm, t0, speed) if layer == 'lower' else None
+                    src = live_source(frm, t0, speed, to) if layer == 'lower' else None
                     pk, _, out = slewed_blend(clips, rests, mask, snap, to, tick_of, T, curve, LIMIT_CURVE if curve else LIMIT, frm, src)
                     worst_s, outs = max(worst_s, pk), outs + out
     cw, cout, cn = chains(clips, rests, masks['lower']) if kind == 'rifle' else (0.0, 0, 0)
@@ -522,8 +523,9 @@ def event_slip(clips, rests, pivots, parents, idx, mask, frm, to, t0, v_from, v_
         body = body + vel * DT
         if to in LOOPS:
             phase_tick = (phase_tick + float(np.linalg.norm(vel)) * DT / STRIDE[to] * CYCLE_TICKS) % CYCLE_TICKS
-        if frm in LOOPS:
-            src_tick = (src_tick + float(np.linalg.norm(vel)) * DT / STRIDE[frm] * CYCLE_TICKS) % CYCLE_TICKS
+        if frm in LOOPS:   # the renderer: the movement along the source's own axis in the legs' frame (code review S5)
+            along = float(np.dot(vel, AXIS[frm]))
+            src_tick = (src_tick + (abs(along) if frm in ('strafel', 'strafer') else along) * DT / STRIDE[frm] * CYCLE_TICKS) % CYCLE_TICKS
         if kind == 'start':
             leg = approach(leg, 0.0, DT)
         t += DT

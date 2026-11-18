@@ -94,7 +94,8 @@ public final class SoldierRigRenderer {
         if (n < 0) { READY[kind] = false; return false; }   // cleared by a reset after all: parse again (kindReady)
         SoldierRigState r = s.rig == null ? (s.rig = new SoldierRigState()) : s.rig;
         // review r4 S1: the first frame is the rig's own (no state yet, or a gap) - not the old path's array allocation
-        boolean first = dt < 0;
+        // review S2: also when the rig did not draw the frame before (a kind not ready after F3+T, a failed sample): its state is stale
+        boolean first = dt < 0 || s.rig != null && SoldierRig.resumed(s.rig.drawnAge, age, dt);
         int want = s.clientPose(), before = s.clientBefore();
         if (r.isUpper == null || r.isUpper.length != n || r.kind != kind) {
             r.isUpper = SamModels.soldierLayer(base, "spine");
@@ -145,7 +146,8 @@ public final class SoldierRigRenderer {
         SoldierPeekView pv = r.peek;
         if (dt > 0) pv.frame(peekPose, age, fs[1] / dt);   // review S2: a second pass in the same frame (shadows) does not count as standing still
         float sinceReturn = age - pv.returnAge;
-        if (want == SoldierPose.CROUCH && !Float.isNaN(pv.returnAge) && (sinceReturn < SoldierPeekView.LEAN_IN || moving && sinceReturn < 20)) {
+        if (want == SoldierPose.CROUCH && SoldierRigPlan.has(kind, SoldierRigPlan.HIGH_READY) && !Float.isNaN(pv.returnAge)
+                && (sinceReturn < SoldierPeekView.LEAN_IN || moving && sinceReturn < 20)) {   // review S1: launchers have no high ready
             upperClip = SoldierRigPlan.HIGH_READY;   // S3: the way back only
             upperTick = 0;
         }
@@ -243,7 +245,7 @@ public final class SoldierRigRenderer {
             float lim = r.upperCurve == SoldierRig.MOUNT || r.upperCurve == SoldierRig.OUT_QUAD ? SoldierRig.CURVE_LIMIT : SoldierRig.SLEW_LIMIT;
             float left = SoldierRig.slew(r.last, r.frame, r.upper, r.upperPrev == null ? r.upper : r.upperPrev, r.isUpper, true, r.rests, dt, lim);
             if (upperDone && left <= SoldierRig.SLEW_DONE) r.upperFrom = null;
-            else if (tu > Math.max(SoldierRig.MOUNT_END, r.upperT) + SoldierRig.SLEW_TICKS) { r.upperFrom = null; r.slewTimeouts++; }
+            else if (tu > SoldierRig.upperSpan(r.upperCurve, r.upperT) + SoldierRig.SLEW_TICKS) { r.upperFrom = null; r.slewTimeouts++; }
         }
         if (r.lowerPrev == null || r.lowerPrev.length != r.lower.length) r.lowerPrev = new float[r.lower.length];
         if (r.upperPrev == null || r.upperPrev.length != r.upper.length) r.upperPrev = new float[r.upper.length];
