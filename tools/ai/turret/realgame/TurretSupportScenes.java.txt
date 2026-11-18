@@ -27,6 +27,7 @@ final class TurretSupportScenes {
 	private static final int Y = -60;
 	private static final TurretSupport[] ARMS = {TurretSupport.RIGHT, TurretSupport.RIGHT_BACK, TurretSupport.RIGHT_FRONT, TurretSupport.LEFT, TurretSupport.LEFT_BACK, TurretSupport.LEFT_FRONT};
 	private static final BlockPos FAR = new BlockPos(150, Y, 170), BOTH = new BlockPos(158, Y, 170), RING = new BlockPos(170, Y, 170);
+	private static final BlockPos RACK = new BlockPos(180, Y, 170), RACK2 = new BlockPos(190, Y, 170);
 	private static int step;
 
 	private static BlockPos lone(int i) {
@@ -66,6 +67,17 @@ final class TurretSupportScenes {
 					level.setBlock(RING.above(2), trunnion(), 3);
 					level.setBlock(RING.above(3).west(), Blocks.IRON_BARS.defaultBlockState(), 3);
 					level.addFreshEntity(new SuperGlueEntity(level, new AABB(RING.getX(), RING.getY() + 1, RING.getZ(), RING.getX() + 1, RING.getY() + 3, RING.getZ() + 1)));
+					// RACK: a turret with a live block that has an item store (stands in for the ammunition rack): 5 solid shot, 3 iron ingots
+					for (BlockPos r : new BlockPos[] {RACK, RACK2}) {
+						level.setBlock(r, TurretRegistry.RING.get().defaultBlockState(), 3);
+						level.setBlock(r.above(), Blocks.OAK_PLANKS.defaultBlockState(), 3);
+						level.setBlock(r.above(2), com.yourname.radaraddon.RadarAddonMod.TEST_LIVE.get().defaultBlockState(), 3);
+						TestLiveBlockEntity be = (TestLiveBlockEntity) level.getBlockEntity(r.above(2));
+						be.items.setStackInSlot(0, new net.minecraft.world.item.ItemStack(rbasamoyai.createbigcannons.index.CBCBlocks.SOLID_SHOT.get(), 5));
+						be.items.setStackInSlot(1, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_INGOT, 3));
+						level.addFreshEntity(new SuperGlueEntity(level, new AABB(r.getX(), r.getY() + 1, r.getZ(), r.getX() + 1, r.getY() + 3, r.getZ() + 1)));
+						((TurretRingBlockEntity) level.getBlockEntity(r)).requestToggle(null);
+					}
 				});
 				step = 1;
 			}
@@ -82,6 +94,27 @@ final class TurretSupportScenes {
 					TurretBallastGameTest.checkP(arm(FAR) == TurretSupport.NONE, "support: a tagged block two cells to the side, one beside the trunnion itself and one a layer above the gun's give no arm [" + arm(FAR) + "]");
 					TurretBallastGameTest.checkP(arm(BOTH) == TurretSupport.RIGHT, "support: sights on both sides - the right one (level) is held [" + arm(BOTH) + "]");
 					TurretBallastGameTest.checkP(arm(RING.above(2)) == TurretSupport.RIGHT, "support: the turret's trunnion has its arm before activation [" + arm(RING.above(2)) + "]");
+				});
+				TurretBallastGameTest.srvP(() -> {
+					TurretRingBlockEntity ring = (TurretRingBlockEntity) level.getBlockEntity(RACK);
+					TestLiveBlockEntity be = (TestLiveBlockEntity) level.getBlockEntity(RACK.above(2));
+					net.minecraft.world.item.Item shot = rbasamoyai.createbigcannons.index.CBCBlocks.SOLID_SHOT.get().asItem();
+					double units = com.yourname.radaraddon.turret.TurretGunPort.ammoUnits(ring);
+					int stacks = com.yourname.radaraddon.turret.TurretGunPort.ammoStacks(ring).size();
+					net.minecraft.world.item.ItemStack got = com.yourname.radaraddon.turret.TurretGunPort.takeAmmo(ring, st -> st.is(shot), 2);
+					TurretBallastGameTest.checkP(ring.active() && ring.liveCells().contains(RACK.above(2)) && units == 5.0 && stacks == 1 && got.is(shot) && got.getCount() == 2
+							&& be.items.getStackInSlot(0).getCount() == 3 && be.items.getStackInSlot(1).getCount() == 3 && com.yourname.radaraddon.turret.TurretGunPort.ammoUnits(ring) == 3.0,
+							"rack: a live block's item store on an active turret counts as the turret's ammunition (5 shot = 5 units, the ingots not), two rounds taken leave 3 in the block's own store [units " + units + ", stacks " + stacks
+									+ ", got " + got + ", left " + be.items.getStackInSlot(0) + "]");
+					// the other turret's ring shot away: its rack's ammunition makes it a cook-off, and is used up by it
+					TurretRingBlockEntity r2 = (TurretRingBlockEntity) level.getBlockEntity(RACK2);
+					com.yourname.radaraddon.crane.rig.CranePartEntity p2 = r2.part();
+					r2.markHit();
+					level.destroyBlock(RACK2, false);
+					TestLiveBlockEntity be2 = level.getBlockEntity(RACK2.above(2)) instanceof TestLiveBlockEntity t2 ? t2 : null;
+					boolean blown = p2 != null && com.yourname.radaraddon.turret.TurretWrecks.marker(p2) != null && com.yourname.radaraddon.turret.TurretWrecks.marker(p2).getInt("Kind") == com.yourname.radaraddon.turret.TurretWrecks.BLOWN;
+					TurretBallastGameTest.checkP(blown && (be2 == null || be2.items.getStackInSlot(0).isEmpty() && be2.items.getStackInSlot(1).getCount() == 3),
+							"rack: the ring shot away with ammunition only in the live block's store - the turret is blown off (not jammed), the rounds are used up, the ingots stay [blown " + blown + ", block entity " + (be2 == null ? "gone with the blast" : "left " + be2.items.getStackInSlot(0) + " / " + be2.items.getStackInSlot(1)) + "]");
 				});
 				Minecraft mc = Minecraft.getInstance();
 				Screenshot.grab(mc.gameDirectory, "support-arms.png", mc.getMainRenderTarget(), c -> {});

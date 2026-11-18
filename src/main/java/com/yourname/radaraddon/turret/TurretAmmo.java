@@ -61,6 +61,17 @@ public final class TurretAmmo {
 		return units(TurretStorageDrops.storages(part).get(local));
 	}
 
+	/** The ammunition in one store used up (a live block's store: taken out through its own extractItem, slot rules and all). */
+	public static void consume(IItemHandler h) {
+		for (int i = 0; h != null && i < h.getSlots(); i++) {
+			for (int guard = 0; guard < 64 && units(h.getStackInSlot(i)) > 0.0; guard++) {
+				if (h.extractItem(i, Integer.MAX_VALUE, false).isEmpty()) {
+					break;
+				}
+			}
+		}
+	}
+
 	/** The ammunition is consumed by the blast: removed from every storage of the part. */
 	public static void consume(CranePartEntity part) {
 		for (net.minecraftforge.items.IItemHandlerModifiable h : TurretStorageDrops.storages(part).values()) {

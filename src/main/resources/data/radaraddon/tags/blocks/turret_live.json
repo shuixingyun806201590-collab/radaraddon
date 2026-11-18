@@ -2,6 +2,7 @@
   "replace": false,
   "values": [
     "radaraddon:weaponcontrolsystem_2",
-    "radaraddon:turret_trunnion"
+    "radaraddon:turret_trunnion",
+    "radaraddon:ammo_magazine"
   ]
 }

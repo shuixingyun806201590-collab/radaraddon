@@ -594,7 +594,13 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 		if (p == null) {
 			return false;
 		}
+		// the turret's storages and its live blocks' stores (the ammunition rack stays a block on the hull, but it is the
+		// turret's ammunition: it goes off with it and is used up by the blast - not once more by the rack's own rules)
+		List<net.minecraftforge.items.IItemHandler> racks = TurretGunPort.liveStores(this);
 		double units = TurretAmmo.units(p);
+		for (net.minecraftforge.items.IItemHandler h : racks) {
+			units += TurretAmmo.units(h);
+		}
 		double power = TurretCookoff.power(units);
 		if (power <= 0.0 && !ringGone) {
 			return false;
@@ -631,6 +637,9 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 		}
 		Vec3 centre = dropPoint();
 		TurretAmmo.consume(p);
+		for (net.minecraftforge.items.IItemHandler h : racks) {
+			TurretAmmo.consume(h);
+		}
 		TurretWrecks.blowOff(sl, worldPosition, p, yaw, glue, sl.getGameTime() ^ worldPosition.asLong());
 		LOG.info("[turret] ring {}: {} units of ammunition went off, power {} at {}", worldPosition.toShortString(), units, power, centre);
 		TurretBlast.at(sl, centre, power);
