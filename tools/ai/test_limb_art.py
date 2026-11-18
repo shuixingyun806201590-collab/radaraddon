@@ -40,9 +40,9 @@ def check(cond, msg):
         print("FAIL", msg)
 
 
-def harness(art, poses):
-    c = art["kinds"]["std"]["cfg"]
-    ya = art["kinds"]["std"].get("yawCyl", [])
+def harness(art, poses, kind="std"):
+    c = art["kinds"][kind]["cfg"]
+    ya = art["kinds"][kind].get("yawCyl", [])
     arr = lambda v: "new double[] {" + ", ".join(repr(float(x)) for x in v) + "}"
     a = "new double[][] {" + ", ".join(arr(k["A"]) for k in ya) + "}"
     b = "new double[][] {" + ", ".join(arr(k["B"]) for k in ya) + "}"
@@ -50,11 +50,12 @@ def harness(art, poses):
     return f'''
 package com.yourname.radaraddon.limb.art;
 public final class LimbArtHarness {{
- static final LimbHingePose H = new LimbHingePose({arr(c["F"])}, {float(c["rM"])!r}, {float(c["phi0"])!r}, {float(c["rod"])!r}, {a}, {b}, {float(art["kinds"]["std"].get("yawRodLen", 0))!r}, {"true" if c.get("flip") else "false"});
+ static final LimbHingePose H = new LimbHingePose({arr(c["F"])}, {float(c["rM"])!r}, {float(c["phi0"])!r}, {float(c["rod"])!r}, {a}, {b}, {float(art["kinds"][kind].get("yawRodLen", 0))!r}, {"true" if c.get("flip") else "false"});
  static void p(double pitch, double yaw) {{
   double[][] m = H.bodies(pitch, yaw);
   StringBuilder s = new StringBuilder("M " + pitch + " " + yaw + " " + H.cylinderLength(pitch));
   for (int i = 0; i < LimbHingePose.COUNT; i++) {{
+   if (m[i] == null) continue;
    s.append(" ").append(LimbHingePose.NAMES[i]);
    for (double v : m[i]) s.append(",").append(v);
   }}
@@ -63,6 +64,11 @@ public final class LimbArtHarness {{
   double[] back = LimbHingePose.mul(m[LimbHingePose.L], c[LimbHingePose.F]);
   double e = 0; for (int i = 0; i < 16; i++) e = Math.max(e, Math.abs(back[i] - m[LimbHingePose.F][i]));
   System.out.println("C " + pitch + " " + yaw + " " + e);
+  // R3h: turned over at the negated angles, the joint frame (the link) is the same one
+  double[] r = {{-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1}};
+  double[] lu = LimbHingePose.mul(LimbHingePose.turnedOver(H.bodies(-pitch, -yaw))[LimbHingePose.L], r);
+  double u = 0; for (int i = 0; i < 16; i++) u = Math.max(u, Math.abs(lu[i] - m[LimbHingePose.L][i]));
+  System.out.println("U " + pitch + " " + yaw + " " + u);
  }}
  public static void main(String[] a) {{
 {chr(10).join(lines)}
@@ -71,10 +77,10 @@ public final class LimbArtHarness {{
 '''
 
 
-def run(javac, java, src, art, poses):
+def run(javac, java, src, art, poses, kind="std"):
     with tempfile.TemporaryDirectory(prefix="radar-limb-art-") as d:
         files = []
-        for rel, text in ((POSE, src), ("limb/art/LimbArtHarness.java", harness(art, poses))):
+        for rel, text in ((POSE, src), ("limb/art/LimbArtHarness.java", harness(art, poses, kind))):
             p = Path(d, "src", rel)
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text(text, encoding="utf-8")
@@ -91,6 +97,7 @@ def run(javac, java, src, art, poses):
 
 def parse(out):
     M, C = {}, {}
+    U = parse.U = {}
     for line in out.splitlines():
         f = line.split()
         if f[0] == "M":
@@ -102,6 +109,8 @@ def parse(out):
             M[key] = (float(f[3]), bodies)
         elif f[0] == "C":
             C[(float(f[1]), float(f[2]))] = float(f[3])
+        elif f[0] == "U":
+            U[(float(f[1]), float(f[2]))] = float(f[3])
     return M, C
 
 
@@ -134,8 +143,8 @@ EPS = 0.1 / 16
 RIGID = {"LEVER": "L"}
 
 
-def rigid_for(art):
-    return {"LEVER": "F"} if art["kinds"]["std"]["cfg"].get("flip") else {"LEVER": "L"}
+def rigid_for(art, kind="std"):
+    return {"LEVER": "F"} if art["kinds"][kind]["cfg"].get("flip") else {"LEVER": "L"}
 BODY_KEYS = [("P", "parent"), ("F", "fork"), ("L", "link"), ("LEVER", "lever"), ("BARREL_L", ("barrel", "-1")), ("BARREL_R", ("barrel", "1")),
              ("ROD_L", ("rod", "-1")), ("ROD_R", ("rod", "1")), ("YB0", "yawBarrel"), ("YR0", "yawRod"), ("YB1", "yawBarrel"), ("YR1", "yawRod")]
 
@@ -204,9 +213,9 @@ def depth(A, B):
     return best
 
 
-def parts(art):
+def parts(art, kind="std"):
     """Every element per body, with the players' blocks the preview checks against (the previous one in P, the next in L)."""
-    k = art["kinds"]["std"]
+    k = art["kinds"][kind]
     out = []
     for body, key in BODY_KEYS:
         els = k[key[0]][key[1]] if isinstance(key, tuple) else k.get(key, [])
@@ -217,14 +226,16 @@ def parts(art):
     return out
 
 
-def clipping(art, mats):
-    """{pair: (count, worst px)} of boxes of different bodies sunk into each other past 0.1 px (the preview's checkRig)."""
+def clipping(art, mats, kind="std"):
+    """{pair: (count, worst px)} of boxes of different bodies sunk into each other past 0.1 px (the preview's checkRig).
+    Past 90° the next block itself runs into the previous one (a 1x1 joint's geometry, R3h's wide joint): the previous block
+    is not counted there, as in the preview."""
     hits = {}
-    ps = parts(art)
+    ps = parts(art, kind)
     RIGID.clear()
-    RIGID.update(rigid_for(art))
+    RIGID.update(rigid_for(art, kind))
     for key, bodies in mats.items():
-        boxes = [(b, e, obb(e, bodies[b])) for b, e in ps]
+        boxes = [(b, e, obb(e, bodies[b])) for b, e in ps if b in bodies and not (abs(key[0]) > 90 and e["n"] == "parentBlock")]
         for i in range(len(boxes)):
             for j in range(i + 1, len(boxes)):
                 bi, ei, A = boxes[i]
@@ -262,9 +273,9 @@ def clip(poly, nx, ny, lim):
     return out
 
 
-def zfight(art, bodies):
+def zfight(art, bodies, kind="std"):
     """Faces of different boxes in one plane, facing one way, overlapping and not hidden (the preview's zfight)."""
-    boxes = [(e, obb(e, bodies[b])) for b, e in parts(art)]
+    boxes = [(e, obb(e, bodies[b])) for b, e in parts(art, kind) if b in bodies]
     faces = []
     for bi, (e, b) in enumerate(boxes):
         for k in range(3):
@@ -479,6 +490,49 @@ def main():
         off = {n_: t / (rest_area * n_ * n_) for n_, t in totals.items()}
         check(len(off) == 4 and all(abs(v - 1) < 1e-9 for v in off.values()),
               f"every hinge size: the cells' shares add up to exactly the whole, scaled (area ratio {off})")
+    # R3h's wide-angle joint (1x1, one way: pitch -130..0 placed down; user 11-18): the same checks over its range
+    wfix = json.loads(FIX.read_text(encoding="utf-8"))["kinds"].get("wide", {}).get("poses", [])
+    check(bool(wfix) and "wide" in art["kinds"], "the wide-angle joint's look and its reference poses are there")
+    if wfix and "wide" in art["kinds"]:
+        wo, err = run(javac, java, src, art, [(float(p["pitch"]), float(p["yaw"])) for p in wfix], "wide")
+        check(wo is not None, "wide pose harness runs" + ("" if wo else ": " + err[-500:]))
+        if wo:
+            WM = parse(wo)[0]
+            WU = parse.U
+            worst, where = compare(WM, wfix)
+            check(worst < 1e-6, f"wide: LimbHingePose = the preview's hingeRig()/pose() at {len(wfix)} poses (worst {worst:.2e} {where})")
+            check(WU and max(WU.values()) < 1e-9, "wide placed up (turned over about the leg, negated angles): the same joint frame (LimbHingePose#turnedOver)")
+            anchor = "double[] r = {-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1};"
+            mo, _ = run(javac, java, src.replace(anchor, "double[] r = {-1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};", 1), art,
+                        [(float(p["pitch"]), float(p["yaw"])) for p in wfix], "wide") if anchor in src else (None, "")
+            check(anchor in src and (mo is None or max(parse(mo) and parse.U.values() or [1.0]) > 1e-6),
+                  "mutant caught: turned over about the wrong axis (z instead of the leg)")
+            lo, hi = 1e9, -1e9
+            for b_, e in parts(art, "wide"):
+                if e["m"] == "block" or b_ not in WM[(0.0, 0.0)][1]:
+                    continue
+                c, ax, h = obb(e, WM[(0.0, 0.0)][1][b_])
+                for sx in (-1, 1):
+                    for sy in (-1, 1):
+                        for sz in (-1, 1):
+                            p = [c[k] + ax[0][k] * sx * h[0] + ax[1][k] * sy * h[1] + ax[2][k] * sz * h[2] for k in range(3)]
+                            for q in (p, [-p[0], p[1], -p[2]]):   # down, and up (turned over about the leg)
+                                lo, hi = min(lo, *q), max(hi, *q)
+            check(lo * 16 + 8 >= -16 - 1e-6 and hi * 16 + 8 <= 32 + 1e-6, f"wide (down and up): the block model at rest inside -16..32 px ({lo * 16 + 8:.2f}..{hi * 16 + 8:.2f})")
+        wsweep = [(float(p), float(y)) for p in range(-130, 1, 10) for y in (-20, 0, 20)]
+        wso, err = run(javac, java, src, art, wsweep, "wide")
+        check(wso is not None, "wide sweep harness runs" + ("" if wso else ": " + err[-500:]))
+        if wso:
+            wmats = {k: v[1] for k, v in parse(wso)[0].items()}
+            hits = clipping(art, wmats, "wide")
+            check(not hits, f"wide: no clipping between bodies at {len(wmats)} poses, -130..0 (past 90° the next block running into the previous one not counted, as in the preview)"
+                  + ("" if not hits else ": " + "; ".join(f"{k} {n}x {w:.2f}px" for k, (n, w) in sorted(hits.items())[:6])))
+            zh = {}
+            for key in ((-130.0, 0.0), (0.0, 0.0), (0.0, 20.0)):
+                for k2, n in zfight(art, wmats[key], "wide").items():
+                    if not (abs(key[0]) > 90 and k2 == "childBlock / parentBlock"):
+                        zh[f"{k2} ({key[0]:.0f}/{key[1]:.0f})"] = n
+            check(not zh, "wide: no flicker at the limits and at rest" + ("" if not zh else ": " + "; ".join(list(zh)[:6])))
     for n_, bid in ((1, "limb_joint"), (2, "limb_joint_2"), (3, "limb_joint_3"), (5, "limb_joint_5")):
         ok_ = True
         for c_ in range(n_ ** 3):
@@ -490,17 +544,26 @@ def main():
     check(tex.returncode == 0, "hinge textures are what tools/ai/limb/hinge_textures.py writes")
     jm = json.loads((RES / "assets/radaraddon/models/block/limb_joint.json").read_text(encoding="utf-8"))
     check(jm.get("loader") == "radaraddon:limb_hinge" and jm.get("kind") == "std", "limb_joint's block model is the approved look (radaraddon:limb_hinge, std)")
+    # R3h (user 11-18): the wide-angle joint is a 1x1 block bending one way - the approved style's 1x1 look (kind wide); placed
+    # to bend up, the same turned over about the leg
     wm = json.loads((RES / "assets/radaraddon/models/block/limb_joint_wide.json").read_text(encoding="utf-8"))
-    check("loader" not in wm, "the wide joint keeps its placeholder until its own look is approved")
+    wu = json.loads((RES / "assets/radaraddon/models/block/limb_joint_wide_up.json").read_text(encoding="utf-8"))
+    ws = json.loads((RES / "assets/radaraddon/blockstates/limb_joint_wide.json").read_text(encoding="utf-8"))["variants"]
+    check(wm.get("loader") == "radaraddon:limb_hinge" and wm.get("kind") == "wide" and wm.get("bend", "down") == "down"
+          and wu.get("loader") == "radaraddon:limb_hinge" and wu.get("kind") == "wide" and wu.get("bend") == "up"
+          and len(ws) == 8 and all(v["model"].endswith("limb_joint_wide" + ("_up" if k.startswith("bend=up") else "")) for k, v in ws.items()),
+          "the wide-angle joint: its own look (loader, kind wide), bend=up its turned-over model, every bend x facing variant")
     rd = lambda rel: (J / rel).read_text(encoding="utf-8")
     loader, model, render, cpr = rd("limb/art/LimbHingeLoader.java"), rd("limb/art/LimbHingeModel.java"), rd("limb/art/LimbHingeRender.java"), rd("client/CranePartRenderer.java")
     check('event.register("limb_hinge", new LimbHingeLoader())' in loader and "Dist.CLIENT" in loader and "Bus.MOD" in loader,
           "loader registered on the client's mod bus")
     check("data.derive().with(IN_CONTRAPTION, true)" in model and "VirtualRenderWorld" in model and "Boolean.TRUE.equals(data.get(IN_CONTRAPTION))" in model,
           "inside a contraption the block model draws nothing (the hinge is drawn per joint angle)")
-    check("art.pose.inChild(servo.value(2 * j, pt), servo.value(2 * j + 1, pt))" in render and "parts.get(0) != part" in render
+    check("double pitch = servo.value(2 * j, pt), yaw = servo.value(2 * j + 1, pt);" in render
+          and "up(hinge) ? LimbHingePose.turnedOver(art.pose.inChild(-pitch, -yaw)) : art.pose.inChild(pitch, yaw)" in render
+          and 'LimbHingeArt.get(hb.wide() ? "wide" : "std")' in render and "parts.get(0) != part" in render
           and "partFrame(p, pt, origin, pivot(p))" in render and "scale(n)" in render,
-          "assembled: each hinge (any size, about its cube's centre) drawn from its joint's interpolated angles, by the leg's first part")
+          "assembled: each hinge (any size, about its cube's centre; the wide joint either way up) drawn from its joint's interpolated angles, by the leg's first part")
     check("LimbHingeRender.render(entity, partialTicks, ms, buffers, overlay);   // LIMB-4" in cpr and "LimbHingeRender.cullBox(entity);   // LIMB-4" in cpr,
           "CranePartRenderer: the hinge drawing and the first part's cull box (LIMB-4 hooks)")
     for f in sorted((J / "limb/art").glob("*.java")):

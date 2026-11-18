@@ -213,12 +213,14 @@ def files():
                                                                   "random_sequence": f"radaraddon:blocks/{bid}"}
     # R3e: the wide-angle joint (one cell, as the 1x1 hinge)
     tag.append(f"radaraddon:{WIDE_ID}")
-    out[f"assets/radaraddon/models/block/{WIDE_ID}.json"] = model(mesh(cell_local(1, 0), 1), tex=WIDE_TEX)
+    # LIMB-4: the approved style's 1x1 wide-angle look (loader kind wide); bend=up: the same turned over about the leg
+    out[f"assets/radaraddon/models/block/{WIDE_ID}.json"] = dict(HINGE_ART, kind="wide")
+    out[f"assets/radaraddon/models/block/{WIDE_ID}_up.json"] = dict(HINGE_ART, kind="wide", bend="up")
     variants = {}
-    # R3h (user 11-18): bend=down / up - which way it bends (LimbWideJointBlock#BEND); one placeholder model for both (LIMB-4's art)
+    # R3h (user 11-18): bend=down / up - which way it bends (LimbWideJointBlock#BEND)
     for bend in ("down", "up"):
         for facing, y in FACING_Y.items():
-            v = {"model": f"radaraddon:block/{WIDE_ID}"}
+            v = {"model": f"radaraddon:block/{WIDE_ID}" + ("_up" if bend == "up" else "")}   # LIMB-4: its own model per bend
             if y:
                 v["y"] = y
             variants[f"bend={bend},facing={facing}"] = v

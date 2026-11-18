@@ -13,7 +13,7 @@ const from = html.indexOf('// regular octagon = union of 4 equal bars');
 const to = html.indexOf('// ---------- scenes:');
 if (from < 0 || to < 0) throw new Error('hinge.html: part definitions not found');
 const src = html.slice(from, to);
-const api = new Function(src + '\nreturn { CFG, LAYER, YAWCYL, YAWBARREL, YAWROD, partsParent, partsFork, partsLink, partsLever, barrelParts, rodParts, oct };')();
+const api = new Function(src + '\nreturn { CFG, LAYER, YAWCYL, YAWBARREL, YAWROD, yawCyls, partsParent, partsFork, partsLink, partsLever, barrelParts, rodParts, oct };')();
 
 const keep = els => els.filter(e => e.m !== 'block').map(e => {
   const o = { f: e.f.map(v => +v.toFixed(4)), t: e.t.map(v => +v.toFixed(4)), m: e.m, n: e.n || '' };
@@ -23,7 +23,9 @@ const keep = els => els.filter(e => e.m !== 'block').map(e => {
 });
 const out = { source: 'art/limb/preview/hinge.html', layer: api.LAYER, kinds: {} };
 for (const key of Object.keys(api.CFG)) {
-  const c = api.CFG[key], wide = key === 'wide';
+  // the game's kinds: std and (R3h, 1x1) wide; the first 1x1x4 wide-angle design (its bucket linkage) is the preview's only
+  const c = api.CFG[key], wide = !!c.big;
+  if (c.big) continue;
   const k = {
     cfg: c,
     parent: keep(api.partsParent(c)), fork: keep(api.partsFork(c, wide)), link: keep(api.partsLink(c)),
@@ -32,7 +34,7 @@ for (const key of Object.keys(api.CFG)) {
     rod: { '-1': keep(api.rodParts(c.rod, -1)), '1': keep(api.rodParts(c.rod, 1)) },
   };
   if (c.yaw) {
-    k.yawCyl = api.YAWCYL;
+    k.yawCyl = api.yawCyls(c);
     k.yawBarrel = keep(api.oct('y', 8, 8 + api.YAWBARREL, 8, 8, 1.0, 'barrel', 'ybarrel'));
     k.yawRod = keep(api.oct('y', 8, 8 + api.YAWROD, 8, 8, 0.55, 'rod', 'yrod'));
     k.yawRodLen = api.YAWROD;

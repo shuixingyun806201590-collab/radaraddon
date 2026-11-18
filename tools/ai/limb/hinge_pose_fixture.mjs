@@ -19,9 +19,10 @@ const floor = () => {};`;
 const api = new Function('THREE', stubs + defs + rig + '\nreturn { hingeRig, pose, CFG };')(THREE);
 
 const st = { sc: new THREE.Scene(), cam: { position: { set() {} } }, ctl: { target: { set() {} } } };
-const POSES = [[0, 0], [45, 0], [-60, 10], [90, -20], [-90, 20], [30, 15], [-30, -12], [75, 5]];
+const POSES = { std: [[0, 0], [45, 0], [-60, 10], [90, -20], [-90, 20], [30, 15], [-30, -12], [75, 5]],
+  wide: [[0, 0], [-45, 0], [-60, 10], [-90, -20], [-122, 0], [-130, 20], [-30, 15], [-110, -12]] };
 const out = { source: 'art/limb/preview/hinge.html', three: THREE.REVISION, units: 'blocks from the pivot, preview frame', kinds: {} };
-for (const key of ['std']) {
+for (const key of ['std', 'wide']) {
   const r = api.hingeRig(st, key);
   // the crank's group: on the link, or (v14, flipped) on the fork - the group turned by phi0
   const phi0 = r.c.phi0 * Math.PI / 180;
@@ -30,7 +31,7 @@ for (const key of ['std']) {
     BARREL_L: r.cyl[0].barrel, ROD_L: r.cyl[0].rod, BARREL_R: r.cyl[1].barrel, ROD_R: r.cyl[1].rod };
   r.ycyl.forEach((y, i) => { bodies['YB' + i] = y.barrel; bodies['YR' + i] = y.rod; });
   const poses = [];
-  for (const [p, y] of POSES) {
+  for (const [p, y] of POSES[key]) {
     const len = api.pose(r, p, y);
     r.root.updateMatrixWorld(true);
     const m = {};

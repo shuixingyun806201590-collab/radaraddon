@@ -104,6 +104,20 @@ public final class LimbHingePose {
 		return Math.hypot(rM * Math.cos(phi) - fy, rM * Math.sin(phi) - fz);
 	}
 
+	/**
+	 * LIMB-4 (R3h, user 11-18 「让玩家自己正放反放铰链」): a wide-angle joint placed to bend up is the one bending down turned over
+	 * about the leg (+y, through the pivot): its bodies are {@code R(y, π) · m} for {@code m} at the negated angles
+	 * ({@link #bodies} / {@link #inChild} at −pitch, −yaw) - the same joint frame, the mechanism on the other side.
+	 */
+	public static double[][] turnedOver(double[][] m) {
+		double[] r = {-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1};
+		double[][] out = new double[m.length][];
+		for (int i = 0; i < m.length; i++) {
+			out[i] = m[i] == null ? null : mul(r, m[i]);
+		}
+		return out;
+	}
+
 	/** The preview's frame into a south-authored block model's (blocks from the cell centre): x → −x, y → z, z → y. */
 	public static double[] toModel() {
 		return new double[] {-1, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1};

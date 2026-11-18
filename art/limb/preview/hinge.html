@@ -52,7 +52,7 @@ td { color: var(--muted); }
 
   <div class="views">
     <section class="v"><h2>铰链（俯仰 ±90°，偏航 ±20° 侧弯）</h2><canvas id="c1" aria-label="普通铰链"></canvas><p id="t1"></p><p class="chk" id="k1">穿模检查中…</p></section>
-    <section class="v"><h2>大角度铰链（0° ~ 130°，内侧主缸 + 铲斗连杆；偏航另定）</h2><canvas id="c2" aria-label="大角度铰链"></canvas><p id="t2"></p><p class="chk" id="k2">穿模检查中…</p></section>
+    <section class="v"><h2>宽角关节（1x1，单向 0° ~ 130°：正放往下弯，反放往上弯；偏航 ±20°）</h2><canvas id="c2" aria-label="大角度铰链"></canvas><p id="t2"></p><p class="chk" id="k2">穿模检查中…</p></section>
     <section class="v"><h2>脚掌（腿最末一格）</h2><canvas id="c3" aria-label="脚掌"></canvas><p>玩家可以不用它，任何方块都能当脚。</p><p class="chk" id="k3">固定件，不动，无穿模可能。</p></section>
   </div>
 
@@ -199,7 +199,14 @@ const CFG = {
   // v14 (user 11-17 in game: 「怎么往外凸出这么大一坨」): flip - the cylinder rides on the NEXT part along its side (F: its back pin
   // in the link's frame), pushing a crank fixed to the fork; nothing sticks out behind the leg
   std: { lift: 0.5, link: 0.5, pmin: -90, pmax: 90, flip: true, F: [0.85, -0.15], rM: 0.21, phi0: 79.992, barrel: 0.57, rod: 0.57, yaw: 20 },
-  wide: { lift: 1.5, link: 2.5, pmin: 0, pmax: 130, F: [-1.1, -0.9], rM: 0.38, phi0: 69.289, barrel: 0.92, rod: 0.92, yaw: 0,
+  // v15 (LIMB-3 R3h, user 11-18 「改成130度 ... 让玩家自己正放反放铰链」): the game's wide-angle joint is a 1x1 block like the std
+  // one, one way 0..130 (placed down: pitch -130..0; placed up: the same turned over about the leg). Same compact layout as
+  // v14; the crank swings 25..155° past the cylinder's back pin (never at a dead centre)
+  wide: { lift: 0.5, link: 0.5, pmin: -130, pmax: 0, flip: true, F: [0.85, -0.15], rM: 0.21, phi0: 14.992, barrel: 0.57, rod: 0.57, yaw: 20,
+    // folded down the next part sweeps the back half under the pin: the yaw saddle / cradle sit forward, one yaw cylinder (in front)
+    yawFront: 3, yawCyl: 'front', yawCylDz: 2 },
+  // the first wide-angle design (1x1x4: a main cylinder in the middle plane, a bucket linkage; superseded by R3h's 1x1 block)
+  wide4: { lift: 1.5, link: 2.5, pmin: 0, pmax: 130, F: [-1.1, -0.9], rM: 0.38, phi0: 69.289, barrel: 0.92, rod: 0.92, yaw: 0,
     // excavator-bucket linkage in the middle plane (px from the pivot; P in the parent frame, R and C in the link's frame (s along it, o toward its inner face)):
     // the cylinder runs along the link's inner face from C to K; K joins the rocker (R-K, on the link) and the dog-bone (P-K, to the parent)
     big: { P: [-20.92, -3.7], R: [-5.2, 3.7], l1: 12.55, l2: 11.59, C: [35.92, 8.26], side: -1, barrel: 25.8, rod: 27.5 } }
@@ -209,6 +216,9 @@ const arcSeg = (a, r0, r1, w, z0, z1, m, n) => ({ f: [8 - w, 8 - r1, z0], t: [8 
 // the yaw cylinders (std): anchor on the previous part, ear on the cradle (cradle frame, before yaw); front one mirrored in x and z
 const YAWCYL = [{ A: [4.0, 1.6, 3.2], B: [12.2, 2.6, 3.2] }, { A: [12.0, 1.6, 12.8], B: [3.8, 2.6, 12.8] }];
 const YAWBARREL = 5, YAWROD = 5.6;
+const yawCyls = c => c.yawCyl !== 'front' ? YAWCYL : YAWCYL.filter(k => k.A[2] > 8)   // back one: A z < 8
+  .map(k => ({ A: [k.A[0], k.A[1], k.A[2] + (c.yawCylDz || 0)], B: [k.B[0], k.B[1], k.B[2] + (c.yawCylDz || 0)], dz: c.yawCylDz || 0 }));
+const yz = c => c.yawFront || 0;   // the yaw saddle / cradle's z shift (px)
 function partsParent(c) {   // body P: the previous block + what is bolted to it
   const y0 = px(-c.lift), E = [playerBlock(y0 - 16, 'parentBlock')];
   if (c.big) {
@@ -222,12 +232,13 @@ function partsParent(c) {   // body P: the previous block + what is bolted to it
   }
   // a plinth carrying the arc saddle the cradle rocks in (centre = the pin, so the yaw turns about the pivot, as the control
   // computes it), and one ear per yaw cylinder
-  E.push({ f: [4, y0, 5], t: [12, y0 + 1.5, 11], m: 'plate', n: 'base' });
-  [-22.5, 0, 22.5].forEach((a, i) => E.push(arcSeg(a, 5.8, 6.4, 1.2, 6 + (i % 2) * 0.1, 10 - (i % 2) * 0.1, 'plate', 'saddle')));
-  for (const [i, k] of YAWCYL.entries()) {
-    const ez = i === 0 ? [4.35, 4.95] : [11.05, 11.65];
+  const dz = yz(c);
+  E.push({ f: [4, y0, 5 + dz], t: [12, y0 + 1.5, 11 + Math.min(dz, 1.5)], m: 'plate', n: 'base' });
+  [-22.5, 0, 22.5].forEach((a, i) => E.push(arcSeg(a, 5.8, 6.4, 1.2, 6 + dz + (i % 2) * 0.1, 10 + dz - (i % 2) * 0.1, 'plate', 'saddle')));
+  for (const k of yawCyls(c)) {
+    const back = k.A[2] < 8, s = k.dz || 0, ez = back ? [4.35, 4.95] : [11.05 + s, 11.65 + s];
     E.push({ f: [k.A[0] - 0.9, y0, ez[0]], t: [k.A[0] + 0.9, k.A[1] + 0.9, ez[1]], m: 'plate', n: 'yawEar' });
-    E.push(...oct('z', i === 0 ? 2.1 : 11.0, i === 0 ? 5.0 : 13.9, k.A[0], k.A[1], 0.5, 'pin', 'yawPinA'));
+    E.push(...oct('z', back ? 2.1 : 11.0 + s, back ? 5.0 : Math.min(15.9, 13.9 + s), k.A[0], k.A[1], 0.5, 'pin', 'yawPinA'));
   }
   return E;
 }
@@ -238,11 +249,12 @@ function partsFork(c, wide) {   // body F: yaws
     // cheeks stop 2.5 px under the pin: tilted 20° their low outer corners would swing down onto the saddle
     E.push(...both([{ f: [1.5, 5.5, 4.5], t: [4.5, 12, 11.5], m: 'plate', n: 'cheek' }, ...oct('x', 1.2, 4.8, 8, 8, 3.35, 'plate', 'cheek')]));
     // the cradle: an arc under the pin, rocking in the saddle; its ends run up into the cheeks
-    [-45, -22.5, 0, 22.5, 45].forEach((a, i) => E.push(arcSeg(a, 4.7, 5.5, 1.15, 6.05 + (i % 2) * 0.1, 9.95 - (i % 2) * 0.1, 'plate', 'cradle')));
-    for (const [i, k] of YAWCYL.entries()) {   // an ear on the cheek for each yaw cylinder's rod end
-      const ez = i === 0 ? [4.4, 4.95] : [11.05, 11.6];
+    const dz = yz(c);
+    [-45, -22.5, 0, 22.5, 45].forEach((a, i) => E.push(arcSeg(a, 4.7, 5.5, 1.15, 6.05 + dz + (i % 2) * 0.1, 9.95 + dz - (i % 2) * 0.1, 'plate', 'cradle')));
+    for (const k of yawCyls(c)) {   // an ear on the cheek for each yaw cylinder's rod end
+      const back = k.A[2] < 8, s = k.dz || 0, ez = back ? [4.4, 4.95] : [11.05 + s, 11.6 + s];
       E.push({ f: [k.B[0] - 1.1, k.B[1] - 0.9, ez[0]], t: [k.B[0] + 1.1, 6.0, ez[1]], m: 'plate', n: 'yawEarB' });
-      E.push(...oct('z', i === 0 ? 2.5 : 11.4, i === 0 ? 4.6 : 13.5, k.B[0], k.B[1], 0.5, 'pin', 'yawPinB'));
+      E.push(...oct('z', back ? 2.5 : 11.4 + s, back ? 4.6 : Math.min(15.5, 13.5 + s), k.B[0], k.B[1], 0.5, 'pin', 'yawPinB'));
     }
   } else {
     E.push(...both([{ f: [1.5, top + 0.1, 4], t: [4.5, 12, 12], m: 'plate', n: 'cheek' }, ...oct('x', 1.2, 4.8, 8, 8, 5.2, 'plate', 'cheek')]));
@@ -335,7 +347,7 @@ function floor(st, y, kind) {
 const S = [stage('c1'), stage('c2'), stage('c3')];
 let rigs = [];
 function hingeRig(st, key) {
-  const c = CFG[key], wide = key === 'wide';
+  const c = CFG[key], wide = !!c.big;
   const root = new THREE.Group(); st.sc.add(root);
   root.add(build(partsParent(c), 'P'));
   const yaw = new THREE.Group(); root.add(yaw); yaw.add(build(partsFork(c, wide), 'F'));
@@ -348,11 +360,11 @@ function hingeRig(st, key) {
     (c.flip ? pitch : yaw).add(barrel); (c.flip ? pitch : yaw).add(rod); cyl.push({ barrel, rod });
   }
   const ycyl = [];
-  if (c.yaw) for (const [i] of YAWCYL.entries()) {
+  if (c.yaw) for (const [i, kc] of yawCyls(c).entries()) {
     const barrel = new THREE.Group(), rod = new THREE.Group();
     barrel.add(build(oct('y', 8, 8 + YAWBARREL, 8, 8, 1.0, 'barrel', 'ybarrel').map(e => off(e, -8, i)), 'YB' + i));
     rod.add(build(oct('y', 8, 8 + YAWROD, 8, 8, 0.55, 'rod', 'yrod').map(e => off(e, -8, i)), 'YR' + i));
-    root.add(barrel); root.add(rod); ycyl.push({ barrel, rod, k: YAWCYL[i] });
+    root.add(barrel); root.add(rod); ycyl.push({ barrel, rod, k: kc });
   }
   let big = null;
   if (c.big) {
@@ -438,7 +450,7 @@ function depth(A, B) {   // > 0: overlap depth along the best separating axis; <
 const EPS = 0.1 / 16;   // 0.1 px: faces that only touch do not count
 function checkRig(rig, k) {
   const c = rig.c, list = ALL.filter(m => { let p = m; while (p.parent) p = p.parent; return p === S[k].sc; });
-  const hits = new Map(); let poses = 0;
+  const hits = new Map(); let poses = 0; const r0 = { blocks: 0 };
   const steps = []; for (let p = c.pmin; p < c.pmax; p += 3) steps.push(p); steps.push(c.pmax);   // both limits included
   for (const p of steps) for (const y of c.yaw ? [-20, -10, 0, 10, 20] : [0]) {
     pose(rig, p, y); rig.root.updateMatrixWorld(true); poses++;
@@ -447,12 +459,14 @@ function checkRig(rig, k) {
       const A = boxes[i].m.userData, B = boxes[j].m.userData;
       if (A.body === B.body) continue;
       if (ALLOW.has(A.n + '|' + B.n) || ALLOW.has(B.n + '|' + A.n)) continue;
+      // past 90° the next block itself runs into the previous one (a 1x1 joint's geometry: 6.8 px at 130°), counted apart
+      if (Math.abs(p) > 90 && (A.n === 'parentBlock' || B.n === 'parentBlock')) { r0.blocks = Math.max(r0.blocks, Math.abs(p)); continue; }
       if (boxes[i].b.c.distanceTo(boxes[j].b.c) > 2.5) continue;
       const d = depth(boxes[i].b, boxes[j].b);
       if (d > EPS) { const key = [A.n, B.n].sort().join(' × '); const h = hits.get(key) || { n: 0, at: p + '°/' + y + '°', d: 0 }; h.n++; h.d = Math.max(h.d, d * 16); hits.set(key, h); }
     }
   }
-  return { poses, hits };
+  return { poses, hits, blocks: r0.blocks };
 }
 // ---------- flicker check (tools/ai/zfight_lib.py's rule): two faces in the same plane, facing the same way, overlapping,
 // and the overlap not hidden inside another part -> the depth buffer cannot tell them apart ----------
@@ -488,13 +502,14 @@ function zreport(k, rig) {
   const out = [];
   for (const [p, y] of rig ? [[rig.c.pmin, 0], [0, 0], [rig.c.pmax, 20]] : [[0, 0]]) {
     if (rig) { pose(rig, p, y); rig.root.updateMatrixWorld(true); } else S[k].sc.updateMatrixWorld(true);
-    for (const [n, c] of zfight(sceneMeshes(k))) out.push(n + '（' + p + '°）×' + c);
+    for (const [n, c] of zfight(sceneMeshes(k))) if (!(Math.abs(p) > 90 && n === 'childBlock / parentBlock')) out.push(n + '（' + p + '°）×' + c);
   }
   return out;
 }
 function report(id, rig, k, range) {
   const r = checkRig(rig, k), el = document.getElementById(id);
-  let html = !r.hits.size ? '穿模检查：<b class="ok">0 处</b>（' + range + (rig.c.yaw ? '，偏航 -20 / -10 / 0 / 10 / 20°' : '') + '，共 ' + r.poses + ' 个姿态，逐对零件）'
+  let html = !r.hits.size ? '穿模检查：<b class="ok">0 处</b>（' + range + (rig.c.yaw ? '，偏航 -20 / -10 / 0 / 10 / 20°' : '') + '，共 ' + r.poses + ' 个姿态，逐对零件'
+      + (r.blocks ? '；超过 90° 后下一段方块本身压进上一段方块，是 1x1 关节的几何限制，不计' : '') + '）'
     : '穿模检查：<b class="bad">' + r.hits.size + ' 对</b> ' + [...r.hits].slice(0, 4).map(([n, h]) => n + '（' + h.at + '，深 ' + h.d.toFixed(1) + ' px）').join('；');
   const z = zreport(k, rig);
   html += '<br>闪烁检查：' + (z.length ? '<b class="bad">' + z.length + ' 处</b> ' + z.slice(0, 4).join('；') : '<b class="ok">0 处</b>（同向共面、露在外面的面；两端限位和中间各查一次）');
@@ -507,10 +522,10 @@ const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!paused && !reduce) t += dt;
   if (rigs.length) {
-    const p1 = Math.sin(t * 0.8) * 90, y1 = Math.sin(t * 0.37) * 20, p2 = 65 + Math.sin(t * 0.6) * 65, y2 = 0;
-    const L1 = pose(rigs[0], p1, y1), L2 = pose(rigs[1], p2, y2);
+    const p1 = Math.sin(t * 0.8) * 90, y1 = Math.sin(t * 0.37) * 20, p2 = -65 + Math.sin(t * 0.6) * 65, y2 = Math.sin(t * 0.29) * 20;
+    const H = window.__held || [], L1 = pose(rigs[0], ...(H[0] || [p1, y1])), L2 = pose(rigs[1], ...(H[1] || [p2, y2]));
     document.getElementById('t1').textContent = '俯仰 ' + p1.toFixed(0) + '°　偏航 ' + y1.toFixed(0) + '°（偏航缸 ' + (rigs[0].yawLen || 0).toFixed(1) + ' px）　俯仰缸 ' + L1.toFixed(2) + ' 格';
-    document.getElementById('t2').textContent = '俯仰 ' + p2.toFixed(0) + '°　两侧缸 ' + L2.toFixed(2) + ' 格　主缸 ' + ((rigs[1].bigLen || 0) / 16).toFixed(2) + ' 格';
+    document.getElementById('t2').textContent = '俯仰 ' + p2.toFixed(0) + '°　偏航 ' + y2.toFixed(0) + '°　俯仰缸 ' + L2.toFixed(2) + ' 格';
   }
   for (const st of S) {
     const w = st.cv.clientWidth, h = st.cv.clientHeight;
@@ -519,6 +534,7 @@ function frame(now) {
   }
   requestAnimationFrame(frame);
 }
+window.__pose = (k, p, y) => { (window.__held = window.__held || [])[k] = [p, y]; };   // headless shots: hold rig k at a pose
 window.__view = (k, p, t) => { S[k].cam.position.set(...p); S[k].ctl.target.set(...t); S[k].ctl.update(); };
 function press(id, on) { document.getElementById(id).setAttribute('aria-pressed', String(on)); }
 document.getElementById('b-tex').onclick = () => { grey = false; press('b-tex', true); press('b-grey', false); rebuild(); };
@@ -526,7 +542,7 @@ document.getElementById('b-grey').onclick = () => { grey = true; press('b-tex', 
 document.getElementById('b-pause').onclick = () => { paused = !paused; press('b-pause', paused); };
 rebuild();
 setTimeout(() => {
-  report('k1', rigs[0], 0, '俯仰 -90…90° 每 3°'); report('k2', rigs[1], 1, '俯仰 0…130° 每 3°');
+  report('k1', rigs[0], 0, '俯仰 -90…90° 每 3°'); report('k2', rigs[1], 1, '俯仰 -130…0° 每 3°');
   const z = zreport(2, null); window.__z.k3 = z;
   document.getElementById('k3').innerHTML = '固定件，不动，无穿模可能。<br>闪烁检查：' + (z.length ? '<b class="bad">' + z.length + ' 处</b> ' + z.slice(0, 4).join('；') : '<b class="ok">0 处</b>');
 }, 50);

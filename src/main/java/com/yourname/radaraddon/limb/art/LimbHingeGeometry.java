@@ -32,11 +32,14 @@ public final class LimbHingeGeometry implements IUnbakedGeometry<LimbHingeGeomet
 	private final String kind;
 	/** Hinge size (cells across) and which of its cells this model is (LimbHingeShape's index). */
 	private final int size, cell;
+	/** R3h: a wide-angle joint placed to bend up (LimbHingePose#turnedOver). */
+	private final boolean up;
 
-	public LimbHingeGeometry(String kind, int size, int cell) {
+	public LimbHingeGeometry(String kind, int size, int cell, boolean up) {
 		this.kind = kind;
 		this.size = Math.max(1, size);
 		this.cell = cell;
+		this.up = up;
 	}
 
 	@Override
@@ -47,7 +50,8 @@ public final class LimbHingeGeometry implements IUnbakedGeometry<LimbHingeGeomet
 		List<BakedQuad> quads = new ArrayList<>();
 		if (art != null) {
 			// at rest, in the south-authored model, the cell's own share (n x n x n hinges: LimbHingeMesh#cellQuads)
-			List<LimbHingeQuad> mine = LimbHingeMesh.cellQuads(LimbHingeMesh.restModel(art.bodies, art.pose.bodies(0.0, 0.0)), size, cell);
+			double[][] rest = art.pose.bodies(0.0, 0.0);
+			List<LimbHingeQuad> mine = LimbHingeMesh.cellQuads(LimbHingeMesh.restModel(art.bodies, up ? LimbHingePose.turnedOver(rest) : rest), size, cell);
 			Transformation turn = state.getRotation();
 			Matrix4f rot = turn.getMatrix();
 			Matrix3f nrot = turn.getNormalMatrix();

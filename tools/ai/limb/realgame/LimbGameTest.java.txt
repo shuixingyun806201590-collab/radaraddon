@@ -2652,7 +2652,15 @@ public final class LimbGameTest {
 			server.execute(() -> wSample(t));
 			double[] r = wLastSample();
 			Vec3 k = xFocus;
-			if (s >= 23) {
+			if (s >= 32) {
+				// LIMB-4: the wide-angle joints (two 1x1 limbs at x 340, z 84 placed down / 88 placed up, reaching east): the one
+				// placed down from the north, the one placed up from the south
+				if (xWideFocus == 0) {
+					camera(345.5, wGround + 10.0, 78.0, 344.0, wGround + 8.2, 84.5);
+				} else {
+					camera(345.5, wGround + 10.0, 94.5, 344.0, wGround + 8.2, 88.5);
+				}
+			} else if (s >= 23) {
 				// the 2x2 / 3x3 / 5x5 limbs (base x 340, z 40 / 52 / 68, in the air, reaching east): one at a time from the south
 				int kb = Math.max(0, xBigFocus), n = BIG_N[kb];
 				double mx = 340 + 1 + (n + 1) + n / 2.0, cy = wGround + 8 + n / 2.0, z = BIG_Z[kb] + n / 2.0;
@@ -3054,7 +3062,76 @@ public final class LimbGameTest {
 				if (!wait(t, s == 28 ? 4.0 : 1.2)) return true;
 				shot("X-11-big-bent-" + BIG_N[s - 28] + "x" + BIG_N[s - 28]);
 			}
+			// ---- LIMB-4 (R3h, user 11-18 「让玩家自己正放反放铰链」): the wide-angle joint's 1x1 look, placed down and placed up ----
 			case 31 -> {
+				if (!wait(t, 1.0)) return true;
+				server.execute(() -> {
+					int g = wGround;
+					xWide[0] = build(level, new BlockPos(340, g + 8, 84), Direction.EAST, new int[] {-1, -1}, new int[] {2, 2}, 1);
+					xWide[1] = build(level, new BlockPos(340, g + 8, 88), Direction.EAST, new int[] {-1, -1}, new int[] {2, 2}, 1);
+					Map<BlockPos, BlockState> built = builtOf(xWide[1]);
+					int up = 0;
+					for (BlockPos p : List.copyOf(built.keySet())) {
+						BlockState st = built.get(p);
+						if (st.getBlock() instanceof com.yourname.radaraddon.limb.LimbWideJointBlock) {
+							st = st.setValue(com.yourname.radaraddon.limb.LimbWideJointBlock.BEND, com.yourname.radaraddon.limb.LimbBend.UP);
+							level.setBlock(p, st, 2 | 16);
+							built.put(p, st);
+							up++;
+						}
+					}
+					say("X wide joints built: placed down at z 84, placed up at z 88 (" + up + " turned up), east");
+				});
+			}
+			case 32 -> {
+				xWideFocus = 0;
+				if (!wait(t, 3.0)) return true;
+				shot("X-12-wide-built-down");
+				xWideFocus = 1;
+			}
+			case 33 -> {
+				if (!wait(t, 1.2)) return true;
+				shot("X-12-wide-built-up");
+				server.execute(() -> {
+					for (int i : xWide) toggle(server, i);
+				});
+			}
+			case 34 -> {
+				if (!wait(t, 2.5)) return true;
+				server.execute(() -> {
+					int ok = 0;
+					for (int i : xWide) {
+						LimbBaseBlockEntity b = be(level, baseOf(i));
+						if (b != null && b.assembled()) ok++;
+					}
+					check(ok == 2, "X wide joints: both limbs assembled, placed down and placed up (" + ok + ")");
+					command(server, xWide[0], new double[] {-60, 10, -122, -10});
+					command(server, xWide[1], new double[] {60, 10, 122, -10});
+				});
+			}
+			case 35 -> {
+				if (!wait(t, 8.0)) return true;
+				server.execute(() -> {
+					// each bends its own way only (R3h): the down one to -60 / -122, the up one to +60 / +122
+					double worst = 0;
+					double[][] want = {{-60, 10, -122, -10}, {60, 10, 122, -10}};
+					for (int k = 0; k < 2; k++) {
+						LimbBaseBlockEntity b = be(level, baseOf(xWide[k]));
+						for (int j = 0; j < 4; j++) {
+							worst = Math.max(worst, b == null || b.servo() == null ? 999 : Math.abs(b.servo().value(j) - want[k][j]));
+						}
+					}
+					check(worst < 1.0, String.format(Locale.ROOT, "X wide joints bent their own way (down -60 / -122, up +60 / +122; worst off %.2f deg)", worst));
+				});
+				clientMatches(server, baseOf(xWide[1]), "X wide placed up, bent");
+				shot("X-13-wide-bent-up");
+				xWideFocus = 0;
+			}
+			case 36 -> {
+				if (!wait(t, 1.2)) return true;
+				shot("X-13-wide-bent-down");
+			}
+			case 37 -> {
 				if (!wait(t, 1.0)) return true;
 				return false;
 			}
@@ -3065,6 +3142,8 @@ public final class LimbGameTest {
 		return true;
 	}
 
+	private static final int[] xWide = new int[2];
+	private static volatile int xWideFocus;
 	private static int xLone = -1, xLoneGround;
 	private static final boolean X_LONE_ONLY = "1".equals(System.getenv("LIMB_X_LONE"));
 	private static final boolean X_BIG_ONLY = "1".equals(System.getenv("LIMB_X_BIG"));

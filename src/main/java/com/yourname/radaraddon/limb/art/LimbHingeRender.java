@@ -5,7 +5,9 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.yourname.radaraddon.crane.rig.CranePartEntity;
 import com.yourname.radaraddon.crane.rig.CraneRigServo;
 import com.yourname.radaraddon.limb.LimbBaseBlockEntity;
+import com.yourname.radaraddon.limb.LimbBend;
 import com.yourname.radaraddon.limb.LimbHingeBlock;
+import com.yourname.radaraddon.limb.LimbWideJointBlock;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
@@ -27,7 +29,7 @@ import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 
 /**
- * LIMB-4 (client): an assembled leg's standard hinges (any size), drawn per joint angle - the hinge block itself draws nothing inside the
+ * LIMB-4 (client): an assembled leg's hinges (standard, any size; the wide-angle joint, either way up), drawn per joint angle - the hinge block itself draws nothing inside the
  * contraption ({@link LimbHingeModel}). Each hinge belongs to the part it turns (its child: the block sits in that part, at
  * its pivot cell); its bodies are drawn in that part's frame with {@link LimbHingePose#inChild} - the link and crank as they
  * are, the clevis, cradle and the cylinders' barrels taken back by the joint's own angles (CraneRigServo, interpolated), so
@@ -45,8 +47,7 @@ public final class LimbHingeRender {
 		}
 		List<CranePartEntity> parts = be.boundParts();
 		CraneRigServo servo = be.servo();
-		LimbHingeArt art = LimbHingeArt.get("std");
-		if (parts.isEmpty() || parts.get(0) != part || servo == null || art == null) {
+		if (parts.isEmpty() || parts.get(0) != part || servo == null) {
 			return;
 		}
 		Vec3 origin = new Vec3(Mth.lerp(pt, part.xo, part.getX()), Mth.lerp(pt, part.yo, part.getY()), Mth.lerp(pt, part.zo, part.getZ()));
@@ -60,8 +61,15 @@ public final class LimbHingeRender {
 			if (hinge == null) {
 				continue;
 			}
-			int n = ((LimbHingeBlock) hinge.getBlock()).size();
-			double[][] rel = art.pose.inChild(servo.value(2 * j, pt), servo.value(2 * j + 1, pt));
+			LimbHingeBlock hb = (LimbHingeBlock) hinge.getBlock();
+			LimbHingeArt art = LimbHingeArt.get(hb.wide() ? "wide" : "std");
+			if (art == null) {
+				continue;
+			}
+			int n = hb.size();
+			double pitch = servo.value(2 * j, pt), yaw = servo.value(2 * j + 1, pt);
+			// R3h: a wide-angle joint placed to bend up is the one bending down turned over about the leg, at the negated angles
+			double[][] rel = up(hinge) ? LimbHingePose.turnedOver(art.pose.inChild(-pitch, -yaw)) : art.pose.inChild(pitch, yaw);
 			// part frame at the pivot (the hinge cube's centre), the block state's turn, the hinge's size, the preview's frame
 			double[] g = LimbHingePose.mul(partFrame(p, pt, origin, pivot(p)), LimbHingePose.mul(facingTurn(hinge),
 					LimbHingePose.mul(scale(n), LimbHingePose.toModel())));
@@ -82,18 +90,23 @@ public final class LimbHingeRender {
 		return be;
 	}
 
-	/** The part's own standard hinge, any size (not the wide joint: its look is still to come), or null. */
+	/** The part's own hinge (any size, or the wide-angle joint), or null. */
 	static BlockState hingeOf(CranePartEntity p) {
 		if (p.getContraption() == null) {
 			return null;
 		}
 		for (Map.Entry<BlockPos, StructureTemplate.StructureBlockInfo> e : p.getContraption().getBlocks().entrySet()) {
 			BlockState s = e.getValue().state();
-			if (s.getBlock() instanceof LimbHingeBlock h && !h.wide()) {
+			if (s.getBlock() instanceof LimbHingeBlock) {
 				return s;
 			}
 		}
 		return null;
+	}
+
+	/** R3h: a wide-angle joint placed to bend up (LimbWideJointBlock#BEND). */
+	static boolean up(BlockState s) {
+		return s.hasProperty(LimbWideJointBlock.BEND) && s.getValue(LimbWideJointBlock.BEND) == LimbBend.UP;
 	}
 
 	/** The hinge's pivot in the part (blocks): the centre of its cells (the n-cube's centre). */
@@ -101,7 +114,7 @@ public final class LimbHingeRender {
 		double x = 0, y = 0, z = 0;
 		int c = 0;
 		for (Map.Entry<BlockPos, StructureTemplate.StructureBlockInfo> e : p.getContraption().getBlocks().entrySet()) {
-			if (e.getValue().state().getBlock() instanceof LimbHingeBlock h && !h.wide()) {
+			if (e.getValue().state().getBlock() instanceof LimbHingeBlock) {
 				x += e.getKey().getX() + 0.5;
 				y += e.getKey().getY() + 0.5;
 				z += e.getKey().getZ() + 0.5;
