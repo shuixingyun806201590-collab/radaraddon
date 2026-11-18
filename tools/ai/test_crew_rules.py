@@ -25,10 +25,16 @@ REAL = ["CrewRules.java", "CrewApproach.java", "CrewSeatAssign.java", "CrewBoard
         "CrewSeatCandidate.java", "CrewSeatVerdict.java", "CrewAssignSeat.java", "CrewAssignCrew.java", "CrewAssignPick.java",
         "CrewBoardIn.java", "CrewBoardOut.java", "CrewMoves.java", "CrewDriveIntent.java", "CrewDriveRules.java",
         "CrewCommandRules.java", "CrewWheelModel.java", "CrewGunIntent.java", "CrewGunRules.java", "CrewAmmoRules.java",
-        "CrewGunOptics.java", "CrewGunOpticsCache.java", "CrewGunSightBook.java"]
+        "CrewGunOptics.java", "CrewGunOpticsCache.java", "CrewGunSightBook.java",
+        # CREW-P3T part B: the turret gunner's pure rules / hold (crew/backend) and TURRET's lease they run over (pure)
+        "backend/TurretCrewRules.java", "backend/TurretCrewHold.java", "../turret/TurretLease.java", "../turret/TurretLeaseRules.java"]
 
 HARNESS = r'''
 import com.yourname.radaraddon.crew.*;
+import com.yourname.radaraddon.crew.backend.TurretCrewHold;
+import com.yourname.radaraddon.crew.backend.TurretCrewRules;
+import com.yourname.radaraddon.turret.TurretLease;
+import com.yourname.radaraddon.turret.TurretLeaseRules;
 import java.util.*;
 
 public class CrewChecks {
@@ -54,6 +60,21 @@ public class CrewChecks {
     return new CrewBoardIn(now, 900, 9, 0, 30, speed, true, true, false, true, true, true, true, lastProgress, queued, replans, false, false, false, false, false, false);
   }
   static CrewBoardIn walk(long now, double horiz, double toSeat){ return in(now, 0, horiz, 0, toSeat, 0, true, true, false, true, true, true, true); }
+
+  /** CREW-P3T: a stand-in turret (its own real TurretLease) and the calls the hold makes on it, in order. */
+  static final class T {
+    final String name; final TurretLease lease = new TurretLease(); boolean removed, gun = true, active = true, stowing;
+    T(String n){ name = n; }
+  }
+  static final List<String> CALLS = new ArrayList<>();
+  static final TurretCrewHold.Ops<T> OPS = new TurretCrewHold.Ops<T>() {
+    public boolean gone(T r){ return r.removed; }
+    public boolean hasGun(T r){ return r.gun; }
+    public void hold(T r, long now){ CALLS.add("hold " + r.name); TurretLeaseRules.hold(r.lease, TurretLease.CREW, now, r.active, r.stowing); }
+    public void haltRing(T r){ CALLS.add("haltRing " + r.name); r.lease.release(TurretLease.CREW); }
+    public void haltGun(T r){ CALLS.add("haltGun " + r.name); r.lease.release(TurretLease.CREW); }
+  };
+  static int count(String c){ int n = 0; for (String x : CALLS) if (x.equals(c)) n++; return n; }
 
   public static void main(String[] a){
     // ---------------- CrewRules
@@ -638,6 +659,69 @@ public class CrewChecks {
     ok(oc.forget(1) && !oc.forget(1) && oc.last(1) == null && oc.last(2) == oa, "P3S optics cache: ship gone / pooled drops it once");
     ok(oc.clear() == 1 && oc.clear() == 0 && oc.size() == 0, "P3S optics cache: server stop drops all once");
 
+    // ---------------- CREW-P3T part B (card 4.5): the turret gunner
+    // owner: the turret's lease holder -> the crew's owner (CREW is free to the crew, review H1)
+    ok(TurretCrewRules.owner(TurretLease.FREE) == CrewGunRules.OWNER_FREE && TurretCrewRules.owner(TurretLease.CREW) == CrewGunRules.OWNER_FREE
+        && TurretCrewRules.owner(TurretLease.AI) == CrewGunRules.OWNER_AI && TurretCrewRules.owner(TurretLease.HAND) == CrewGunRules.OWNER_HAND, "P3T owner: FREE / CREW -> free, AI -> AI, HAND -> HAND");
+    ok(CrewGunRules.decide(true, TurretCrewRules.owner(TurretLease.CREW), true, true, true) == CrewGunRules.GUN
+        && CrewGunRules.decide(true, TurretCrewRules.owner(TurretLease.HAND), true, true, true) == CrewGunRules.HAND_OWNED, "P3T owner: the crew's own lease keeps it laying, /radar_turret makes it yield");
+    // renewal (H1): on target (no command) and idle alike, 60 ticks - the lease stays the crew's; its expiry is real
+    T tA = new T("A"), tB = new T("B");
+    TurretCrewHold<T> th = new TurretCrewHold<>();
+    CALLS.clear();
+    for (long t = 1000; t < 1060; t++) th.take(tA, t, OPS);
+    ok(tA.lease.holder(1060) == TurretLease.CREW && count("hold A") == 60, "P3T renewal: 60 ticks laid / idle, only hold() - the lease is still the crew's");
+    ok(!tA.lease.claim(TurretLease.AI, 1060) && tA.lease.claim(TurretLease.HAND, 1060), "P3T renewal: the AI cannot write meanwhile, a hand can");
+    TurretLease quiet = new TurretLease();
+    quiet.claim(TurretLease.CREW, 1000);
+    ok(quiet.holder(1041) == TurretLease.FREE, "P3T renewal: without hold() the lease runs out after 40 ticks (what renewal prevents)");
+    // hand-over (M4): the gunner moves to a seat nearer B - A let go first, then B held, in one tick; never both the crew's
+    tA = new T("A"); th = new TurretCrewHold<>(); CALLS.clear();
+    th.take(tA, 2000, OPS);
+    CALLS.clear();
+    ok(th.take(tB, 2001, OPS) && th.held() == tB, "P3T hand-over: the held turret changes");
+    ok(CALLS.equals(List.of("haltRing A", "haltGun A", "hold B")), "P3T hand-over: old let go first, then the new held (" + CALLS + ")");
+    ok(tA.lease.holder(2001) == TurretLease.FREE && tB.lease.holder(2001) == TurretLease.CREW, "P3T hand-over: never two turrets with the crew's lease");
+    boolean both = false;
+    for (long t = 2002; t < 2100; t++) { th.take(t % 20 < 10 ? tA : tB, t, OPS); both |= tA.lease.holder(t) == TurretLease.CREW && tB.lease.holder(t) == TurretLease.CREW; }
+    ok(!both, "P3T hand-over: 100 ticks of switching back and forth, no tick with both");
+    // nearest to the gunner's seat (user 11-18, Q-T2); ties: shipyard order (y, z, x)
+    int[][] rings = {{10, 64, 10}, {20, 64, 10}, {10, 64, 30}};
+    ok(TurretCrewRules.nearest(rings, new int[]{12, 64, 10}) == 0 && TurretCrewRules.nearest(rings, new int[]{19, 64, 11}) == 1 && TurretCrewRules.nearest(rings, new int[]{10, 64, 28}) == 2, "P3T nearest: the turret nearest to the seat");
+    ok(TurretCrewRules.nearest(rings, new int[]{15, 64, 10}) == 0 && TurretCrewRules.nearest(new int[][]{{20, 64, 10}, {10, 64, 10}}, new int[]{15, 64, 10}) == 1, "P3T nearest: equally near -> the first in shipyard order, whatever the list order");
+    ok(TurretCrewRules.nearest(new int[][]{{0, 65, 0}, {0, 64, 1}}, new int[]{0, 64, 0}) == 1 && TurretCrewRules.nearest(new int[][]{{10, 64, 20}, {10, 64, 0}}, new int[]{10, 64, 10}) == 1, "P3T nearest: ties broken by y, then z");
+    ok(TurretCrewRules.nearest(new int[0][], new int[]{0, 0, 0}) == -1 && TurretCrewRules.nearest(rings, null) == -1, "P3T nearest: none");
+    // the seat the gun is chosen from: the controller's; none open: the last controller's while seated; else the first seat
+    int[][] gseats = {{30, 64, 10}, {12, 64, 10}};
+    ok(CrewGunRules.gunSeat(1, 0, gseats) == 1 && CrewGunRules.gunSeat(-1, 0, gseats) == 0 && CrewGunRules.gunSeat(-1, -1, gseats) == 1 && CrewGunRules.gunSeat(-1, -1, new int[0][]) == -1, "P3T gun seat: controller, last controller, first in shipyard order");
+    int was = TurretCrewRules.nearest(rings, gseats[CrewGunRules.gunSeat(1, -1, gseats)]), now2 = TurretCrewRules.nearest(rings, gseats[CrewGunRules.gunSeat(0, 1, gseats)]);
+    ok(was == 0 && now2 == 1, "P3T the controller changes seat -> the turret nearest to the new seat");
+    // back ends (registration order = priority): turret > mount > none
+    ok(CrewGunRules.pickIndex(-1, new boolean[]{true, true}) == 0 && CrewGunRules.pickIndex(-1, new boolean[]{false, true}) == 1 && CrewGunRules.pickIndex(-1, new boolean[]{false, false}) == -1, "P3T back end: turret > CBC mount > none");
+    // releases, each path exactly once (card 3.2 lifecycle table, review M1)
+    T r1 = new T("R"); th = new TurretCrewHold<>(); CALLS.clear();
+    th.take(r1, 3000, OPS);
+    ok(count("hold R") == 1, "P3T lifecycle activation: the next pick takes it (hold)");
+    CALLS.clear(); r1.stowing = true; th.stop(OPS); th.letGo(OPS);
+    ok(count("haltRing R") == 1 && count("haltGun R") == 1 && th.held() == null, "P3T lifecycle stow begins: release + letGo in one tick halt once");
+    CALLS.clear(); th.letGo(OPS);
+    ok(CALLS.isEmpty(), "P3T lifecycle stowed: nothing more");
+    T r2 = new T("C"); th = new TurretCrewHold<>(); th.take(r2, 3000, OPS); CALLS.clear(); r2.removed = true; th.stop(OPS); th.letGo(OPS);
+    ok(CALLS.isEmpty() && th.held() == null, "P3T lifecycle cook-off / wreck: a removed block entity is never called");
+    T r3 = new T("D"); th = new TurretCrewHold<>(); th.take(r3, 3000, OPS); CALLS.clear(); r3.gun = false; th.stop(OPS); th.letGo(OPS);
+    ok(CALLS.equals(List.of("haltRing D")), "P3T lifecycle gun stripped: the ring's halt only (" + CALLS + ")");
+    T r4 = new T("E"); th = new TurretCrewHold<>(); th.take(r4, 3000, OPS); CALLS.clear(); th.forget(); th.letGo(OPS);
+    ok(CALLS.isEmpty() && th.held() == null, "P3T lifecycle ship gone / chunk unloaded / server stop: nothing written");
+    T r5 = new T("F"); th = new TurretCrewHold<>(); th.take(r5, 3000, OPS); r5.lease.claim(TurretLease.HAND, 3001); CALLS.clear(); th.lost(); th.letGo(OPS);
+    ok(CALLS.isEmpty() && r5.lease.holder(3001) == TurretLease.HAND, "P3T lifecycle a hand took it: nothing written, the hand keeps it");
+    T r6 = new T("G"); th = new TurretCrewHold<>(); th.take(r6, 3000, OPS); CALLS.clear(); th.stop(OPS); th.take(r6, 3001, OPS); th.letGo(OPS);
+    ok(CALLS.equals(List.of("haltRing G", "haltGun G", "hold G", "haltRing G", "haltGun G")), "P3T sight closed then reopened then let go: each path halts once (" + CALLS + ")");
+    // the rounds: the turret's stores first, then the vehicle's
+    ok(TurretCrewRules.source(2, 5) == TurretCrewRules.SRC_TURRET && TurretCrewRules.source(0, 5) == TurretCrewRules.SRC_SHIP && TurretCrewRules.source(0, 0) == TurretCrewRules.SRC_NONE, "P3T rounds: the turret's stores first, then the vehicle's");
+    int[] tot = TurretCrewRules.total(new int[]{1, 2, 3}, new int[]{10, 0, 4});
+    ok(tot[0] == 11 && tot[1] == 2 && tot[2] == 7 && TurretCrewRules.total(null, new int[]{1, 1, 1})[2] == 1, "P3T rounds: the sight counts both");
+    ok(TurretCrewRules.shotsBetween(5, 9) == 4 && TurretCrewRules.shotsBetween(9, 2) == 0, "P3T autocannon: rounds of a burst from the monotonic counter, a reloaded counter counts none");
+
     System.out.println("RESULT pass=" + pass + " fail=" + fail);
     System.exit(fail == 0 ? 0 : 1);
   }
@@ -782,13 +866,30 @@ MUTATIONS = [
     ("p3s-book-no-resend-on-open", "CrewGunSightBook.java", "    public void opened(UUID p) {\n        sentShip.remove(p);\n        sent.remove(p);", "    public void opened(UUID p) {"),
     ("p3s-cache-never-expires", "CrewGunOpticsCache.java", "return t != null && now - t < TICKS && now >= t ? optics.get(shipId) : null;", "return optics.get(shipId);"),
     ("p3s-cache-forget-noop", "CrewGunOpticsCache.java", "        at.remove(shipId);\n        return optics.remove(shipId) != null;", "        return optics.containsKey(shipId);"),
+    # CREW-P3T part B
+    ("p3t-no-renewal", "backend/TurretCrewHold.java", "            ops.hold(held, now);\n            freed = false;", "            freed = false;"),
+    ("p3t-crew-owner-not-free", "backend/TurretCrewRules.java", "        if (leaseHolder == TurretLease.AI) return CrewGunRules.OWNER_AI;", "        if (leaseHolder == TurretLease.AI || leaseHolder == TurretLease.CREW) return CrewGunRules.OWNER_AI;"),
+    ("p3t-hand-not-hand", "backend/TurretCrewRules.java", "        if (leaseHolder == TurretLease.HAND) return CrewGunRules.OWNER_HAND;", ""),
+    ("p3t-handover-keeps-old", "backend/TurretCrewHold.java", "        if (changed) {\n            free(ops);", "        if (changed) {"),
+    ("p3t-handover-new-first", "backend/TurretCrewHold.java", "        if (changed) {\n            free(ops);\n            held = wanted;\n            freed = false;\n        }", "        if (changed) {\n            if (wanted != null) ops.hold(wanted, now);\n            free(ops);\n            held = wanted;\n            freed = false;\n        }"),
+    ("p3t-nearest-farthest", "backend/TurretCrewRules.java", "if (d < bestD || d == bestD && before(c, cells[best])) {", "if (best < 0 || d > bestD || d == bestD && before(c, cells[best])) {"),
+    ("p3t-nearest-tie-last", "backend/TurretCrewRules.java", "if (d < bestD || d == bestD && before(c, cells[best])) {", "if (d <= bestD) {"),
+    ("p3t-tie-x-before-y", "backend/TurretCrewRules.java", "        if (a[1] != b[1]) return a[1] < b[1];\n", ""),
+    ("p3t-release-twice", "backend/TurretCrewHold.java", "        if (held == null || freed) return;", "        if (held == null) return;"),
+    ("p3t-release-calls-removed", "backend/TurretCrewHold.java", "        if (ops.gone(held)) return;\n", ""),
+    ("p3t-release-gun-stripped", "backend/TurretCrewHold.java", "        if (ops.hasGun(held)) ops.haltGun(held);", "        ops.haltGun(held);"),
+    ("p3t-forget-keeps-turret", "backend/TurretCrewHold.java", "    public void forget() {\n        held = null;", "    public void forget() {"),
+    ("p3t-lost-writes", "backend/TurretCrewHold.java", "    public void lost() {\n        if (held != null) freed = true;", "    public void lost() {"),
+    ("p3t-ship-first", "backend/TurretCrewRules.java", "        if (inTurret > 0) return SRC_TURRET;\n        return aboard > 0 ? SRC_SHIP : SRC_NONE;", "        if (aboard > 0) return SRC_SHIP;\n        return inTurret > 0 ? SRC_TURRET : SRC_NONE;"),
+    ("p3t-seat-ignores-controller", "CrewGunRules.java", "        if (ctl >= 0 && ctl < seats.length) return ctl;\n", ""),
+    ("p3t-seat-forgets-last", "CrewGunRules.java", "        if (last >= 0 && last < seats.length) return last;\n", ""),
 ]
 
 
 def run(src_dir, label):
     out = tempfile.mkdtemp(prefix="crew_")
     try:
-        files = [os.path.join(src_dir, f) for f in REAL]
+        files = [os.path.normpath(os.path.join(src_dir, f)) for f in REAL]
         h = os.path.join(out, "CrewChecks.java")
         with open(h, "w", encoding="utf-8") as f:
             f.write(HARNESS)
@@ -872,6 +973,18 @@ def layer_contract():
         txt = code_only(f.read())
     if re.search(r"com\.yourname\.radaraddon\.(vehicle\.wheel|ai\.ground)\b|\bcom\.verr1\.", txt):
         bad.append("backend/CrewScopeRead.java -> ground AI / TAOV")
+    # CREW-P3T: the turret gunner's rules / hold are pure (the turret's lease only); its back end never reaches TAOV or the
+    # CBC-mount AI's lease (review H1: GroundGunHold is not the turret's)
+    for name in ("TurretCrewRules.java", "TurretCrewHold.java"):
+        with open(os.path.join(PKG, "backend", name), encoding="utf-8") as f:
+            txt = code_only(f.read())
+        for m in re.finditer(r"^\s*import\s+([\w.]+);", txt, re.M):
+            if not re.match(r"java\.|com\.yourname\.radaraddon\.(crew\.CrewGunRules|turret\.TurretLease)$", m.group(1)):
+                bad.append("backend/" + name + " -> " + m.group(1) + " (must stay pure)")
+    with open(os.path.join(PKG, "backend", "TurretGunBackend.java"), encoding="utf-8") as f:
+        txt = code_only(f.read())
+    if re.search(r"\bcom\.verr1\.|ScopeTaovBridge|GroundGunHold|GroundGunBackend", txt):
+        bad.append("backend/TurretGunBackend.java -> TAOV / the CBC-mount AI's lease / GroundGunBackend")
     for root, _, files in os.walk(PKG):
         for name in files:
             if name.endswith(".java"):
@@ -886,8 +999,11 @@ def mutated_copy(mut):
     name, fname, old, new = mut
     d = tempfile.mkdtemp(prefix="crewmut_")
     for f in REAL:
-        shutil.copy(os.path.join(PKG, f), d)
-    p = os.path.join(d, fname)
+        dst = os.path.normpath(os.path.join(d, "crew", f))
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        shutil.copy(os.path.join(PKG, f), dst)
+    d = os.path.join(d, "crew")
+    p = os.path.normpath(os.path.join(d, fname))
     with open(p, encoding="utf-8") as f:
         s = f.read()
     if old not in s:
@@ -907,7 +1023,7 @@ def main():
         try:
             good, text = run(d, OLD_SHIFT[0])
         finally:
-            shutil.rmtree(d, ignore_errors=True)
+            shutil.rmtree(os.path.dirname(d), ignore_errors=True)
         print("\n".join(l for l in text.splitlines() if l.startswith("FAIL") or l.startswith("RESULT")))
         print("REGRESSION Shift tap gets off at once (before P3):", "PASSES (bad)" if good else "fails as expected")
         sys.exit(0 if not good else 1)
@@ -919,7 +1035,7 @@ def main():
             try:
                 good, text = run(d, m[0])
             finally:
-                shutil.rmtree(d, ignore_errors=True)
+                shutil.rmtree(os.path.dirname(d), ignore_errors=True)
             status = "SURVIVED" if good else "KILLED"
             killed += 0 if good else 1
             print(f"{status} {m[0]}")

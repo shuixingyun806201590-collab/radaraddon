@@ -58,6 +58,23 @@ public final class CrewGunRules {
     }
 
     /**
+     * CREW-P3T (card 3.2, user 11-18 Q-T2): of the occupied crew seats {x, y, z} (shipyard), the one a ship's gun is chosen from -
+     * the sight's controller's ({@code ctl}); none open: the last controller's while he still sits ({@code last}); else the
+     * first seat in shipyard order (y, z, x). -1: no seat.
+     */
+    public static int gunSeat(int ctl, int last, int[][] seats) {
+        if (seats == null || seats.length == 0) return -1;
+        if (ctl >= 0 && ctl < seats.length) return ctl;
+        if (last >= 0 && last < seats.length) return last;
+        int best = 0;
+        for (int i = 1; i < seats.length; i++) {
+            int[] a = seats[i], b = seats[best];
+            if (a[1] != b[1] ? a[1] < b[1] : a[2] != b[2] ? a[2] < b[2] : a[0] < b[0]) best = i;
+        }
+        return best;
+    }
+
+    /**
      * Shift this tick: {@code heldTicks} = how many ticks it has been down (counting this one if down), {@code released} = it
      * went up this tick. Held to {@link #SHIFT_HOLD_TICKS} → HOLD (once, on that tick); released before → TAP.
      */
@@ -127,7 +144,7 @@ public final class CrewGunRules {
 
     /** Why the gun would not fire now (status packet {@code reason} byte, lang key {@code crew.radaraddon.gun_why.<n>}; append only). */
     public static final int R_NONE = 0, R_LAYING = 1, R_RELOADING = 2, R_REACH = 3, R_HULL = 4, R_NO_AMMO = 5, R_DAMAGED = 6, R_NO_GUN = 7, R_OTHER = 8,
-            R_NO_HE = 9;
+            R_NO_HE = 9, R_BREECH = 10, R_MAG_EMPTY = 11;
 
     /**
      * The fire control's own reason (GroundGunnery.blockReason, English) → a reason index. Running dry is read from the rounds

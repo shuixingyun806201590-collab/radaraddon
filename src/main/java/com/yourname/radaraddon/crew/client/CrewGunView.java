@@ -185,7 +185,21 @@ public final class CrewGunView {
         while (CrewGunKeys.AMMO.consumeClick()) if (active) ammoSeq++;
         while (CrewGunKeys.AIM_MODE.consumeClick()) if (active()) setManual(mc, !manual);
         if (active() && manual) steer(mc);
+        // CREW-P3T: an autocannon fires while the button is held - the press repeats every tick (the server renews its trigger)
+        if (active() && mc.screen == null && mc.options.keyAttack.isDown() && autoGun(mc)) fireSeq++;
         if (active) send(mc, true);
+    }
+
+    /**
+     * CREW-P3T (card 1.1: an autocannon "按住连发"): the sight's gun is a CBC autocannon - its entity, by the id the optics carry
+     * (no wire change), is a mounted autocannon. A big cannon keeps one shot per click (P3).
+     */
+    static boolean autoGun(Minecraft mc) {
+        CrewGunOptics o = optics;
+        CrewGunStatusPacket s = last;
+        if (o == null || o.poceId() < 0 || s == null || s.shipId != opticsShip || mc.level == null) return false;
+        return mc.level.getEntity(o.poceId()) instanceof PitchOrientedContraptionEntity p
+                && p.getContraption() instanceof rbasamoyai.createbigcannons.cannon_control.contraption.MountedAutocannonContraption;
     }
 
     static void toggle(Minecraft mc) {

@@ -200,11 +200,7 @@ public final class GroundGunBackend implements CrewGunBackend {
      * only: {@code DimensionDataStorage.get} never creates the data; no contact-id lookups, those could collide with a ship id).
      */
     static boolean campaignUnit(ServerLevel level, long id) {
-        if (id <= 0) return false;
-        if (com.yourname.radaraddon.campaign.CampaignGroundTanks.byShip(id) != null) return true;
-        ServerLevel ow = level.getServer().overworld();
-        com.yourname.radaraddon.campaign.CampaignSavedData d = ow.getDataStorage().get(com.yourname.radaraddon.campaign.CampaignSavedData::load, "radaraddon_campaign");
-        return d != null && d.byShip(id) != null;
+        return CrewCampaignUnits.campaignUnit(level, id);           // CREW-P3T: shared with the turret back end, unchanged
     }
 
     @Nullable
@@ -219,6 +215,13 @@ public final class GroundGunBackend implements CrewGunBackend {
         if (t == null) return null;
         Vec3 local = VsPhysics.pointToLocal(ship, new Vec3(t[0], t[1], t[2]), false);
         return local == null ? null : local.add(0, SIGHT_UP, 0);
+    }
+
+    /** CREW-P3T: the mount the crew lays on this ship (read-only, as {@link #present}). */
+    @Nullable
+    @Override
+    public BlockPos heldMount(ServerLevel level, Object ship) {
+        return mountAt(level, ship);
     }
 
     /** CREW-P3S (card 3.1 back end): the T0 scope hung on this mount ({@link CrewScopeRead#optics}). Null = no mount. */

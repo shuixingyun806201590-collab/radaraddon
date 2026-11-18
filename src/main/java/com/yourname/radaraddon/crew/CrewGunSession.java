@@ -27,4 +27,7 @@ final class CrewGunSession {
     /** CREW-P3S: the gun's optics this tick (the back end's read; NONE = no scope) and its log line. */
     CrewGunOptics optics = CrewGunOptics.NONE;
     @Nullable String opticsLine;
+    /** CREW-P3T: the seat the gun is chosen from this tick (CrewGun.gunSeat) and the last sight controller (kept while he sits). */
+    @Nullable net.minecraft.core.BlockPos seat;
+    @Nullable UUID seatPlayer;
 }

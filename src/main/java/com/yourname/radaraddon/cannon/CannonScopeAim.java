@@ -179,11 +179,22 @@ public final class CannonScopeAim {
     public static PitchOrientedContraptionEntity contraptionOf(@Nullable BlockEntity be) {
         if (be instanceof CannonMountBlockEntity mount) return mount.getContraption();
         if (be instanceof FixedCannonMountBlockEntity fixed) return fixed.getContraption();
+        // CREW-P3T card 3.3: a turret trunnion's gun is a POCE as well (its yaw includes the turret's turn)
+        if (be instanceof com.yourname.radaraddon.turret.TurretTrunnionBlockEntity trunnion) return trunnion.gun();
         return null;
     }
 
     public static boolean isMount(@Nullable BlockEntity be) {
         return be instanceof CannonMountBlockEntity || be instanceof FixedCannonMountBlockEntity;
+    }
+
+    /**
+     * CREW-P3T card 3.3 (only added to): where the T0 scope item may be hung - a CBC mount ({@link #isMount}) or a turret's
+     * trunnion ({@code radaraddon:turret_trunnion}). The other scope paths keep {@link #isMount}: a scope on a trunnion is the
+     * crew's sight only (P3S S1).
+     */
+    public static boolean isScopeMount(@Nullable BlockEntity be) {
+        return isMount(be) || be instanceof com.yourname.radaraddon.turret.TurretTrunnionBlockEntity;
     }
 
     public static boolean isAssembled(@Nullable BlockEntity be) {
