@@ -1,9 +1,21 @@
 #!/usr/bin/env python3
-"""PA-3 card 3.7, the first part (card 0): para/ParaJumpPoses, the durations the server reads (LAND_ROLL_TICKS, GATHER_TICKS)
-and the client will. The angle functions and the client classes come later and add their own checks here.
-  1  the class alone through javac (pure: no Minecraft import), every duration > 0 read back from the compiled class;
+"""PA-3 card 3.7 (the paratrooper's jump animation), the pure part: para/ParaJumpPoses - the durations the server reads
+(LAND_ROLL_TICKS, GATHER_TICKS) and the client's poses.
+  1  the class alone through javac (no Minecraft import); every duration > 0;
   2  each duration equals the card's 3.7 table (and the 30-tick sway, the 3-tick blend);
-  3  mutants, each must fail a check here.
+  3  a harness through javac on the poses:
+     - continuity: each pose starts where the one before it in a jump ends (STAND_UP from vanilla's sitting pose ... the
+       count into PC-7's canopy pose, the risers into the roll ... GATHER back to standing), within 0.05 rad;
+     - no joint, lean or roll moves more than 0.35 rad a tick inside any pose (CLIMB over 200 ticks of age);
+     - the follow (the blend): a jump through every pose shown tick by tick, out of the model's walk into HOOK_UP and
+       out of standing into CLIMB and back: never more than 0.35 a tick, a small gap closes within BLEND_TICKS, a joint
+       handed back to the model is let go;
+     - which(): carrier -> off it -> EXIT for EXIT_TICKS -> FREEFALL -> canopy -> the synced LAND_ROLL; pushed out of a
+       cabin never on a carrier -> FREEFALL; the door states kept while on the carrier and dropped once out; standing
+       up in the seat; LAND_ROLL / GATHER / CLIMB always win;
+  4  the shared numbers on the source: the count and the round canopy's grip are client.ParachutePose's, CLIMB is
+     ParatrooperModel's ladder pose, the sitting pose vanilla's;
+  5  mutants (card 3.7: the inference taken out, a duration 0, the blend taken out; and more), each must fail a check.
 Run: python tools/ai/para/test_para_jump_poses.py
 """
 import re
@@ -14,20 +26,164 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-SRC = ROOT / "src/main/java/com/yourname/radaraddon/para/ParaJumpPoses.java"
+J = ROOT / "src/main/java/com/yourname/radaraddon"
+SRC = J / "para/ParaJumpPoses.java"
 CARD = ROOT / "docs/ai/tasks/2026-11-18-para-p3-flow.md"
-NAMES = ["STAND_UP_TICKS", "HOOK_UP_TICKS", "EXIT_TICKS", "LAND_ROLL_TICKS", "GATHER_TICKS", "CANOPY_SWAY_TICKS", "BLEND_TICKS"]
+CHUTE_POSE = J / "client/ParachutePose.java"
+TROOPER_MODEL = J / "para/client/ParatrooperModel.java"
+NAMES = ["STAND_UP_TICKS", "HOOK_UP_TICKS", "EXIT_TICKS", "LAND_ROLL_TICKS", "GATHER_TICKS", "CANOPY_SWAY_TICKS", "BLEND_TICKS",
+         "IN_DOOR_TICKS", "KNEEL_TICKS"]
 
-PRINT = r'''
-public class PrintPoses {
-  public static void main(String[] a) throws Exception {
-    for (String n : a) System.out.println(n + "=" + com.yourname.radaraddon.para.ParaJumpPoses.class.getField(n).getInt(null));
+HARNESS = r'''
+import com.yourname.radaraddon.para.ParaJumpPoses;
+import static com.yourname.radaraddon.para.ParaJumpPoses.*;
+public class PoseHarness {
+  static void ok(boolean c, String n) { System.out.println((c ? "ok   " : "FAIL ") + n); }
+  static float[] at(int pose, float t) { return target(pose, t, 0F); }
+  /** Largest difference over the slots both define (NaN in one but not the other: infinite). */
+  static double gap(float[] a, float[] b, int from, int to) {
+    double g = 0;
+    for (int i = from; i < to; i++) {
+      if (i == PIVOT) continue;
+      boolean na = Float.isNaN(a[i]), nb = Float.isNaN(b[i]);
+      if (na && nb) continue;
+      if (na != nb) return Double.POSITIVE_INFINITY;
+      g = Math.max(g, Math.abs(a[i] - b[i]));
+    }
+    return g;
+  }
+  static float[] standing() { float[] p = blank(); java.util.Arrays.fill(p, 0, JOINTS, 0F); return p; }
+  static float[] vanillaSit() {
+    float[] p = standing();
+    p[RA_X] = p[LA_X] = (float) (-Math.PI / 5.0);
+    p[RL_X] = p[LL_X] = -1.4137167F; p[RL_Y] = (float) (Math.PI / 10.0); p[LL_Y] = -p[RL_Y];
+    p[RL_Z] = 0.07853982F; p[LL_Z] = -p[RL_Z];
+    return p;
+  }
+  /** client.ParachutePose: the count (round canopy, nothing filled yet) and the grip (full, no bank, no sway). */
+  static float[] chuteCount() {
+    float[] p = standing();
+    p[RA_X] = p[LA_X] = -0.78F; p[RA_Z] = -0.4F; p[LA_Z] = 0.4F; p[RL_X] = p[LL_X] = -0.38F; p[HEAD_X] = 0.45F;
+    return p;
+  }
+  static float[] chuteGrip() {
+    float[] p = standing();
+    p[RA_X] = p[LA_X] = -2.95F; p[RA_Z] = 0.10F; p[LA_Z] = -0.10F; p[RL_X] = p[LL_X] = 0.04F;
+    return p;
+  }
+  static double maxStep(int pose, int from, int to, boolean byAge) {
+    double m = 0;
+    float[] prev = byAge ? target(pose, 0, from) : at(pose, from);
+    for (int t = from + 1; t <= to; t++) {
+      float[] cur = byAge ? target(pose, 0, t) : at(pose, t);
+      for (int i = 0; i < N; i++) {
+        if (i == PIVOT || Float.isNaN(cur[i]) || Float.isNaN(prev[i])) continue;
+        double lim = i == DROP ? MAX_DROP_STEP : 0.35;
+        m = Math.max(m, Math.abs(cur[i] - prev[i]) / lim * 0.35);
+      }
+      prev = cur;
+    }
+    return m;
+  }
+  public static void main(String[] a) {
+    double e = 0.05;
+    // continuity along a jump
+    double[] g = {
+      gap(at(STAND_UP, 0), vanillaSit(), 0, N),
+      gap(at(STAND_UP, STAND_UP_TICKS), standing(), 0, N),
+      gap(at(HOOK_UP, 0), standing(), 0, N),
+      gap(at(HOOK_UP, HOOK_UP_TICKS), at(IN_DOOR, 0), 0, N),
+      gap(at(IN_DOOR, IN_DOOR_TICKS), at(EXIT, 0), 0, N),
+      gap(at(EXIT, EXIT_TICKS), at(FREEFALL, 0), 0, N),
+      gap(at(FREEFALL, 50), chuteCount(), 0, N),
+      gap(at(CANOPY, 0), at(FREEFALL, 0), JOINTS, N),
+      gap(at(CANOPY, CANOPY_SWAY_TICKS), standing(), JOINTS, N),
+      gap(at(LAND_ROLL, 0), chuteGrip(), 0, N),
+      gap(at(LAND_ROLL, LAND_ROLL_TICKS), at(GATHER, 0), 0, N),
+      gap(at(GATHER, 0), standing(), 0, N),
+      gap(at(GATHER, GATHER_TICKS), standing(), 0, N),
+    };
+    String[] gn = {"vanilla sitting -> STAND_UP", "STAND_UP -> standing", "standing -> HOOK_UP", "HOOK_UP -> IN_DOOR",
+      "IN_DOOR -> EXIT", "EXIT -> FREEFALL", "FREEFALL = PC-7's count", "FREEFALL -> CANOPY (body)", "the sway dies out",
+      "PC-7's grip -> LAND_ROLL", "LAND_ROLL -> GATHER", "GATHER starts standing", "GATHER ends standing"};
+    double worst = 0; String where = "";
+    for (int i = 0; i < g.length; i++) if (g[i] > worst) { worst = g[i]; where = gn[i]; }
+    System.out.printf("  continuity: worst %.4f rad (%s)%n", worst, where);
+    for (int i = 0; i < g.length; i++) ok(g[i] <= e, "3 continuity " + gn[i] + String.format(" (%.4f)", g[i]));
+    // no more than 0.35 a tick inside a pose
+    int[][] spans = {{STAND_UP, STAND_UP_TICKS + 3}, {HOOK_UP, HOOK_UP_TICKS + 5}, {IN_DOOR, IN_DOOR_TICKS + 5},
+      {EXIT, EXIT_TICKS}, {FREEFALL, 20}, {CANOPY, CANOPY_SWAY_TICKS + 5}, {LAND_ROLL, LAND_ROLL_TICKS}, {GATHER, GATHER_TICKS}};
+    String[] sn = {"STAND_UP", "HOOK_UP", "IN_DOOR", "EXIT", "FREEFALL", "CANOPY", "LAND_ROLL", "GATHER"};
+    for (int i = 0; i < spans.length; i++) {
+      double m = maxStep(spans[i][0], 0, spans[i][1], false);
+      ok(m <= 0.35 + 1e-6, "3 a tick inside " + sn[i] + String.format(" <= 0.35 (%.3f)", m));
+    }
+    double mc = maxStep(CLIMB, 0, 200, true);
+    ok(mc <= 0.35 + 1e-6, String.format("3 a tick inside CLIMB <= 0.35 (%.3f)", mc));
+    // the follow: a whole jump tick by tick, with the model's own values where a pose leaves a joint to it
+    float[] shown = blank(); java.util.Arrays.fill(shown, 0, JOINTS, Float.NaN);
+    float[] model = standing();
+    int[][] seq = {{NONE, 12}, {STAND_UP, STAND_UP_TICKS}, {NONE, 20}, {HOOK_UP, 25}, {IN_DOOR, 8}, {EXIT, EXIT_TICKS},
+      {FREEFALL, 30}, {CANOPY, 60}, {LAND_ROLL, LAND_ROLL_TICKS}, {GATHER, GATHER_TICKS}, {NONE, 15}, {CLIMB, 30}, {NONE, 20}};
+    double worstFollow = 0; int tick = 0; boolean released = false, walkTaken = false;
+    float[] prev = shown.clone();
+    for (int[] s : seq) {
+      for (int t = 0; t < s[1]; t++, tick++) {
+        // the model: sitting before STAND_UP, a walk cycle on the carrier, PC-7's canopy pose under the canopy
+        if (s[0] == NONE && tick < 12) model = vanillaSit();
+        else if (s[0] == CANOPY) model = chuteGrip();
+        else if (s[0] == NONE) { model = standing(); float w = 0.7F * (float) Math.cos(tick * 0.6662F * 0.62F) * 1.4F;
+          model[RA_X] = w * 0.5F; model[LA_X] = -w * 0.5F; model[RL_X] = -w; model[LL_X] = w; }
+        float[] tg = target(s[0], t, tick);
+        float[] m = model.clone();
+        if (s[0] == CANOPY && t == 0) m = chuteCount();
+        step(shown, tg, m);
+        for (int i = 0; i < N; i++) {
+          if (i == PIVOT || Float.isNaN(shown[i]) || Float.isNaN(prev[i])) continue;
+          double lim = i == DROP ? MAX_DROP_STEP : 0.35;
+          worstFollow = Math.max(worstFollow, Math.abs(shown[i] - prev[i]) / lim * 0.35);
+        }
+        if (s[0] == NONE && tick > 140 && Float.isNaN(shown[RA_X])) released = true;
+        prev = shown.clone();
+      }
+    }
+    System.out.printf("  follow over a whole jump: worst %.3f rad a tick, %d ticks%n", worstFollow, tick);
+    ok(worstFollow <= 0.35 + 1e-6, String.format("3 the follow never moves more than 0.35 a tick (%.3f)", worstFollow));
+    ok(released, "3 joints handed back to the model are let go");
+    // a small gap closes within BLEND_TICKS
+    float[] s2 = at(FREEFALL, 0); float[] tg2 = at(FREEFALL, 0); tg2[RA_X] += 0.9F;
+    for (int k = 0; k < BLEND_TICKS; k++) step(s2, tg2, standing());
+    ok(Math.abs(s2[RA_X] - tg2[RA_X]) < 1e-5, "3 a gap of BLEND_TICKS * MAX_STEP closes within BLEND_TICKS");
+    // a joint taken from the model starts at the model's value
+    float[] s3 = blank(); float[] m3 = standing(); m3[RA_X] = -0.5F;
+    step(s3, at(HOOK_UP, 0), m3);
+    ok(Math.abs(s3[RA_X] - (-0.5F + 0.35F)) < 1e-5, "3 a joint taken from the model starts at its value");
+    // which()
+    int[] w = new int[12];
+    w[0] = which(NONE, true, false, false, 0, -1);              // on the carrier
+    w[1] = which(NONE, false, false, false, -0.02, 0);          // first tick off it, not falling yet
+    w[2] = which(NONE, false, false, false, -0.5, EXIT_TICKS - 1);
+    w[3] = which(NONE, false, false, false, -0.5, EXIT_TICKS);
+    w[4] = which(NONE, false, true, false, -0.3, 30);           // the canopy
+    w[5] = which(LAND_ROLL, false, false, true, 0, 200);
+    w[6] = which(NONE, false, false, false, -0.4, -1);          // pushed out of a cabin, never on a carrier
+    w[7] = which(IN_DOOR, true, false, false, 0, -1);           // in the door, on the carrier
+    w[8] = which(IN_DOOR, false, false, false, -0.1, 1);        // out: the clear has not come yet
+    w[9] = which(STAND_UP, false, false, false, 0, -1);         // still in the seat (riding it, not falling)
+    w[10] = which(GATHER, false, false, true, 0, 300);
+    w[11] = which(CLIMB, false, false, false, 0.15, -1);
+    int[] want = {NONE, EXIT, EXIT, FREEFALL, CANOPY, LAND_ROLL, FREEFALL, IN_DOOR, EXIT, STAND_UP, GATHER, CLIMB};
+    String[] wn = {"on the carrier: NONE", "first tick off the carrier: EXIT", "EXIT for EXIT_TICKS", "then FREEFALL",
+      "riding the canopy: CANOPY", "landed: the synced LAND_ROLL", "pushed out, never on a carrier: FREEFALL",
+      "IN_DOOR on the carrier: kept", "IN_DOOR once out: dropped for EXIT", "STAND_UP in the seat: kept",
+      "GATHER: kept", "CLIMB: kept"};
+    for (int i = 0; i < want.length; i++) ok(w[i] == want[i], "3 which " + wn[i] + " (" + w[i] + ")");
   }
 }
 '''
 
 
-def compiled(src):
+def compile_run(src):
     jc, jv = shutil.which("javac"), shutil.which("java")
     if not jc or not jv:
         raise SystemExit("javac / java not found")
@@ -36,19 +192,28 @@ def compiled(src):
         pk = t / "src/com/yourname/radaraddon/para"
         pk.mkdir(parents=True)
         (pk / "ParaJumpPoses.java").write_text(src, encoding="utf-8")
-        (t / "src/PrintPoses.java").write_text(PRINT, encoding="utf-8")
+        (t / "src/PoseHarness.java").write_text(HARNESS, encoding="utf-8")
+        (t / "src/PrintPoses.java").write_text(
+            "public class PrintPoses { public static void main(String[] a) throws Exception { for (String n : a) "
+            "System.out.println(n + \"=\" + com.yourname.radaraddon.para.ParaJumpPoses.class.getField(n).getInt(null)); } }",
+            encoding="utf-8")
         c = subprocess.run([jc, "-d", str(t / "out"), *map(str, (t / "src").rglob("*.java"))], capture_output=True, text=True)
         if c.returncode:
-            return None
+            return None, {}
         r = subprocess.run([jv, "-cp", str(t / "out"), "PrintPoses", *NAMES], capture_output=True, text=True, timeout=60)
-        if r.returncode:
-            return None
-        return {k: int(v) for k, v in (l.split("=") for l in r.stdout.split())}
+        v = {k: int(x) for k, x in (l.split("=") for l in r.stdout.split())} if r.returncode == 0 else None
+        h = subprocess.run([jv, "-cp", str(t / "out"), "PoseHarness"], capture_output=True, text=True, timeout=120)
+        res = {"3 harness ran": h.returncode == 0}
+        for line in h.stdout.splitlines():
+            if line.startswith("  "):
+                res.setdefault("_print", []).append(line)
+            if line.startswith(("ok ", "FAIL ")):
+                res[line[5:].split(" (")[0].strip()] = line.startswith("ok")
+        return v, res
 
 
 def card_table(card):
-    """The 3.7 state table: state -> duration cell; plus the sway and blend sentences."""
-    sec = card[card.find("### 3.7"):]
+    sec = card[card.find("### 3.7"):card.find("### 3.8")]
     rows = {}
     for line in sec.splitlines():
         m = re.match(r"\|\s*([A-Z_]+)\s*\|[^|]*\|\s*([^|]+?)\s*\|", line)
@@ -59,41 +224,89 @@ def card_table(card):
     return rows, sway and int(sway.group(1)), blend and int(blend.group(1))
 
 
+def num(src, name):
+    m = re.search(r"\b" + name + r"\s*=\s*(-?[\d.]+)F?", src)
+    return float(m.group(1)) if m else None
+
+
+def shared(src):
+    """4: the numbers shared with ParachutePose (the count, the round grip), ParatrooperModel (the ladder)."""
+    chute, model = CHUTE_POSE.read_text(encoding="utf-8"), TROOPER_MODEL.read_text(encoding="utf-8")
+    res = {}
+    for n in ("COUNT_ARM_X", "COUNT_ARM_IN", "COUNT_LEG_X", "COUNT_HEAD_X"):
+        res[f"4 {n} = ParachutePose's"] = num(src, n) is not None and num(src, n) == num(chute, n)
+    grip = re.search(r"float up = \(round \? (-?[\d.]+)F", chute), re.search(r"float out = \(round \? ([\d.]+)F", chute)
+    res["4 the grip = ParachutePose.arms, round"] = bool(grip[0] and grip[1]) and num(src, "GRIP_ARM_X") == float(grip[0].group(1)) \
+        and num(src, "GRIP_ARM_OUT") == float(grip[1].group(1)) and "round ? 0.04F + sway" in chute and num(src, "GRIP_LEG_X") == 0.04
+    climb = model[model.find("ACT_CLIMB) {"):]
+    nums = {k: re.search(p, climb) for k, p in {
+        "rate": r"Mth\.sin\(age \* ([\d.]+)F\)", "arm": r"rightArm\.xRot = (-[\d.]+)F \+ s \* ([\d.]+)F",
+        "out": r"rightArm\.zRot = ([\d.]+)F", "leg": r"rightLeg\.xRot = (-[\d.]+)F - s \* ([\d.]+)F", "head": r"head\.xRot = (-[\d.]+)F"}.items()}
+    res["4 CLIMB = ParatrooperModel's ladder pose"] = all(nums.values()) \
+        and num(src, "CLIMB_RATE") == float(nums["rate"].group(1)) and num(src, "CLIMB_ARM_X") == float(nums["arm"].group(1)) \
+        and num(src, "CLIMB_SWING") == float(nums["arm"].group(2)) == float(nums["leg"].group(2)) \
+        and num(src, "CLIMB_ARM_OUT") == float(nums["out"].group(1)) and num(src, "CLIMB_LEG_X") == float(nums["leg"].group(1)) \
+        and num(src, "CLIMB_HEAD_X") == float(nums["head"].group(1))
+    res["4 the sitting pose is vanilla's (PI / 5, 1.4137167, PI / 10, 0.07853982)"] = (
+        "SIT_ARM_X = (float) (-Math.PI / 5.0)" in src and "SIT_LEG_X = -1.4137167F" in src
+        and "SIT_LEG_Y = (float) (Math.PI / 10.0)" in src and "SIT_LEG_Z = 0.07853982F" in src)
+    return res
+
+
 def checks(src, card):
-    v = compiled(src)
-    res = {"1 compiles alone, no Minecraft import": v is not None and "import net.minecraft" not in src}
+    v, h = compile_run(src)
+    res = {"1 compiles alone, no Minecraft import": v is not None and "import net.minecraft" not in src and "net.minecraft." not in src}
     if v is None:
         return res
     res["1 every duration > 0 (" + ", ".join(f"{k}={v[k]}" for k in NAMES) + ")"] = all(v[k] > 0 for k in NAMES)
     rows, sway, blend = card_table(card)
     for state in ("STAND_UP", "HOOK_UP", "EXIT", "LAND_ROLL", "GATHER"):
         cell = rows.get(state, "")
-        num = re.match(r"(\d+)", cell)
-        res[f"2 {state}_TICKS = card 3.7 ({cell!r})"] = bool(num) and v[state + "_TICKS"] == int(num.group(1))
+        n = re.match(r"(\d+)", cell)
+        res[f"2 {state}_TICKS = card 3.7 ({cell!r})"] = bool(n) and v[state + "_TICKS"] == int(n.group(1))
     res[f"2 CANOPY_SWAY_TICKS = card 3.7 ({sway})"] = sway is not None and v["CANOPY_SWAY_TICKS"] == sway
     res[f"2 BLEND_TICKS = card 3.7 ({blend})"] = blend is not None and v["BLEND_TICKS"] == blend
+    pr = h.pop("_print", [])
+    res.update(h)
+    res.update(shared(src))
+    res["_print"] = pr
     return res
 
 
 MUTANTS = [
-    ("a zero duration", "LAND_ROLL_TICKS = 16;", "LAND_ROLL_TICKS = 0;"),
+    ("card 3.7: the inference taken out", "        boolean out = onChute || leftCarrier || falling;\n        if (act == LAND_ROLL",
+     "        boolean out = onChute || leftCarrier || falling;\n        if (true) return act;\n        if (act == LAND_ROLL"),
+    ("card 3.7: a duration 0", "STAND_UP_TICKS = 10;", "STAND_UP_TICKS = 0;"),
+    ("card 3.7: the blend taken out", "shown[i] = approach(Float.isNaN(s) ? (Float.isNaN(m) ? t : m) : s, t, limit(i));", "shown[i] = t;"),
     ("off the card", "GATHER_TICKS = 40;", "GATHER_TICKS = 20;"),
     ("a client import", "package com.yourname.radaraddon.para;", "package com.yourname.radaraddon.para;\nimport net.minecraft.client.Minecraft;"),
+    ("no EXIT", "        if (leftCarrier) {\n            return EXIT;", "        if (false) {\n            return EXIT;"),
+    ("the door states kept once out", "&& !out) {", ") {"),
+    ("the exit lean thrown too far", "EXIT_LEAN = (float) Math.toRadians(35.0)", "EXIT_LEAN = (float) Math.toRadians(80.0)"),
+    ("the count off PC-7's", "COUNT_ARM_X = -0.78F", "COUNT_ARM_X = -0.9F"),
+    ("the roll not squeezed into LAND_ROLL", "double s = t * PC6_ROLL_TICKS / LAND_ROLL_TICKS;", "double s = t;"),
+    ("never let go", "shown[i] = Math.abs(n - m) <= RELEASE ? Float.NaN : n;", "shown[i] = n;"),
+    ("faster than 0.35", "MAX_STEP = 0.35F", "MAX_STEP = 0.6F"),
+    ("the pulls do not come back to the kneel", "PULL_TICKS = 12.0F", "PULL_TICKS = 10.0F"),
 ]
 
 
 def main():
     src, card = SRC.read_text(encoding="utf-8"), CARD.read_text(encoding="utf-8")
     res = checks(src, card)
+    for line in res.pop("_print", []):
+        print(line)
     caught = []
     for name, a, b in MUTANTS:
         if src.count(a) != 1:
-            res[f"3 mutant anchor unique: {name}"] = False
+            res[f"5 mutant anchor unique: {name} ({src.count(a)})"] = False
             continue
-        caught.append(not all(checks(src.replace(a, b), card).values()))
+        m = checks(src.replace(a, b), card)
+        m.pop("_print", None)
+        caught.append(not all(m.values()))
         if not caught[-1]:
             print("  mutant missed:", name)
-    res[f"3 mutants caught {sum(caught)}/{len(MUTANTS)}"] = len(caught) == len(MUTANTS) and all(caught)
+    res[f"5 mutants caught {sum(caught)}/{len(MUTANTS)}"] = len(caught) == len(MUTANTS) and all(caught)
     bad = [k for k, ok in res.items() if not ok]
     for k, ok in res.items():
         print(("ok   " if ok else "FAIL ") + k)
