@@ -370,6 +370,8 @@ public class RouteChecks {
     ok(ParaRules.stationGround(0.0, 0.5) && !ParaRules.stationGround(0.0, 0.7), "station: a 0.6 bump under the feet, not more");
     // user 11-18 (PA-3 revision 3): single file and the queue by order number
     ok(ParaRules.fileHold(1.9) && !ParaRules.fileHold(2.0) && !ParaRules.fileHold(5) && !ParaRules.fileHold(Double.NaN), "file: stand while the one ahead is within 2.0; none ahead -> walk");
+    ok(ParaRules.countsStill(false, false, 0) && !ParaRules.countsStill(true, false, 0) && !ParaRules.countsStill(false, true, 0) && !ParaRules.countsStill(false, false, 2),
+       "8.5 N4: world-leg clock counts only a free walk with the plane still (not the plane moving, not standing in file, not queued)");
     ok(ParaRules.QUEUE_STEP >= ParaRules.FILE_GAP, "file: queue points no closer than the file gap");
     ok(ParaRules.queuePlace(new long[]{}, 7) == 0, "queue: alone -> next in");
     ok(ParaRules.queuePlace(new long[]{3, 4, 5, 9}, 6) == 3, "queue: three sent before him");
@@ -393,6 +395,9 @@ public class RouteChecks {
 
 # (name, file, old, new): each must make some check fail
 MUTATIONS = [
+    ("n4-file-counts", "ParaRules.java", "return !planeMoving && !fileHold && queuePlace <= 0;", "return !planeMoving && queuePlace <= 0;"),
+    ("n4-queue-counts", "ParaRules.java", "return !planeMoving && !fileHold && queuePlace <= 0;", "return !planeMoving && !fileHold;"),
+    ("n4-k9-lost", "ParaRules.java", "return !planeMoving && !fileHold && queuePlace <= 0;", "return !fileHold && queuePlace <= 0;"),
     ("u1118-file-never-holds", "ParaRules.java", "return Double.isFinite(distToAhead) && distToAhead < FILE_GAP;", "return false;"),
     ("u1118-file-gap-small", "ParaRules.java", "public static final double FILE_GAP = 2.0;", "public static final double FILE_GAP = 1.0;"),
     ("u1118-queue-step-old", "ParaRules.java", "public static final double QUEUE_STEP = 2.0,", "public static final double QUEUE_STEP = 1.5,"),

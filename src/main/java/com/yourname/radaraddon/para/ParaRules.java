@@ -68,6 +68,15 @@ public final class ParaRules {
     }
 
     /**
+     * A tick that counts towards {@link #WORLD_LEG_TICKS}: the plane stands still (K9) and he is not waiting his turn in the
+     * line - standing for the one ahead (single file) or queued behind earlier orders at his entry (PA-3 code review 8.5 N4:
+     * a stick of 12 or a long walk would otherwise time out in the line).
+     */
+    public static boolean countsStill(boolean planeMoving, boolean fileHold, int queuePlace) {
+        return !planeMoving && !fileHold && queuePlace <= 0;
+    }
+
+    /**
      * Single file (user 11-18): stand while the nearest walker ahead of him at the same entry is closer than
      * {@link #FILE_GAP}; none ahead (not a number): walk.
      */

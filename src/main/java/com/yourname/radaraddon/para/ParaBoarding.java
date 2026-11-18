@@ -400,7 +400,7 @@ public final class ParaBoarding {
         // K7: the station itself must be clear of carriers (any order, in or out) by the carrier gap
         if (carrierNear(level, o.snap.yardFeet(st[0], st[1], st[2]))) entryBusy = true;
         boolean moving = VsPhysics.linearVelocity(ship).length() > ParaRules.MAX_BOARD_SPEED;
-        if (!moving) o.stillTicks++;                                         // K9: waiting for the plane does not count
+        if (ParaRules.countsStill(moving, o.fileHold, q)) o.stillTicks++;    // K9 / 8.5 N4: waiting for the plane or in line does not count
         if (ParaRules.worldLegTimedOut(o.stillTicks)) {
             end(level, t, o, ship, null);
             tell(level, o.owner, "para.radaraddon.too_far", t.getDisplayName());
