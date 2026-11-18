@@ -277,3 +277,14 @@
 - **L1** A1 的 `bearing` 测试再加一组：车体前倾 10°、侧倾 10°，炮塔转 30°。座圈轴随车体倾斜，只测船偏航覆盖不到。
 - **L2** T0 炮镜挂到耳轴上：要写明激活状态下点耳轴是走 `TurretLiveInteraction` 还是只能在收起时挂；收起、再激活之后挂件仍按同一个耳轴 BlockPos 认得到（耳轴是“留位方块”，位置不变）。§4.8 加一条“收起、再激活后炮镜仍在”。
 - **L3** 机关炮的扳机也要受 P3 的 `mayWrite`（接管当刻不写）和租约约束；“按住连发”每刻续的 `fire(CREW)` 在租约丢失时要立即 `ceaseFire`，免得 CBC 按 `TRIGGER_TICKS` 继续打完一串（`TurretTrunnionBlockEntity.fire` L198-216）。
+
+### 8.4 复看（11-18，Opus 5.5 审卡会话；差异 `0afcc1c94..5c0e2d8ff`，只改了卡，`15545bc7b` 的 ROSTER 例外保留）
+- H1：已改。新增 `hold(ring, who, now)` 只续租；`take()` 在 GUN 和 IDLE 都每刻调；`letGo` 写明；不碰 `GroundGunHold`；CREW 映射到 `OWNER_FREE`；A1 / §4.5 加了续租测试和变异。
+- H2：已改。三点写死：只有 `/radar_turret` 算 HAND、内部写入不进租约；耳轴的 who 版本在 `!active || stowing` 时拒绝；`nearest / all` 只返回激活且没在收起的座圈。A1 加了收起中的反例。
+- M1：已改。8 行生命周期事件表；殉爆 / 残骸先查 `isRemoved()`、只丢缓存；§4.5 按表逐行列。
+- M2：已改。`gunYawLocal / gunPitchLocal` 从 POCE 读炮膛实际朝向，并写明原因。
+- M3：已改。A3 拆成 (a)–(d) 四项，全过才并入；不过就按规矩申请改 §4.6 第 4 小项；§7 统一为“按 A3 机械判定，结果告知用户”。
+- M4：已改。改选时先 `letGo` 旧的、再 `take` 新的，§4.5 加了测试。
+- L1–L3：已改。
+- **低（建议，不阻塞）**：H2 第 2 点只拒绝 `command / fire`，这是对的。实施时注意 `halt(who)` 和 `ceaseFire(who)` 在收起中**不能**一起被拒：它们要照常放掉租约、松开扳机，收起中的 `halt` 本来就不写目标。§3.2 表中“开始收起 → 这一刻 `letGo`”依赖这一点。
+- **结论：通过，可以开工**（A 段先行，或 A 推送后 B 合入 A 的分支）。ROSTER 例外已在卡头写明。
