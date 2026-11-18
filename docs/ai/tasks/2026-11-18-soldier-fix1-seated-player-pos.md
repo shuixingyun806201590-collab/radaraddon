@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：已审（r2 复审有条件通过，N1–N4 和 B1–B5 已在卡上改，代码审查时核对）；等 4D1 代码审查通过后开工
+- 状态：代码 r1 已推（未编译），待代码审查
 - 来源：紧急 bug。4D1 审卡（S2）发现，用户 11-18 拍板：
   - 单开一张卡；
   - 改用 `CampaignIntel.playerPos` 并检查 inWorld；
@@ -12,7 +12,7 @@
 - 执行：soldier 会话（session_01AcTM7NHRCTVq31fGTHdZyN），Claude Opus 5.5 / 高；允许替代：无
 - 准入：能推送 GitHub；能跑 `tools/ai/test_soldier_rules.py`、`test_siege_*`
 - 审查：审卡和代码审查都用 Claude Opus 5.5 子会话（用户 11-18 指定），不能是执行会话
-- 基线：开工时写死提交号（4D1 代码审查通过后的 `feat/soldier-3` 头）｜分支名：`feat/soldier-3`
+- 基线：`feat/soldier-3@bcb6d0b52`（4D1 代码头，审查通过）｜分支名：`feat/soldier-3`
 - 部署：本卡不部署；合线后由 Grok 4.6 部署
 - 相关技术卡：[TK-004](../../../工作经验/tech/TK-004-campaign-seated-player-position.md)，不变量见 2.1
 - 文件范围：
@@ -168,6 +168,39 @@
 - [ ] 接口通知：GV-21（CZ-G 反攻改按世界坐标，第 5 段第 8 条）
 
 ## 7 结果（执行者填）
+**r1 实现（soldier 会话，11-18）**：
+- **新增纯类**：`SoldierWhere`（`pick`、`nearest`、`count`、`inWorld`、`WORLD_LIMIT`）和 `SoldierWhereCache`，都加进了 `PURE`。
+- **MC 侧**：`SoldierPlayers.at` / `points`，缓存放在静态字段 `WHERE`，`SiegeInfantry.unload` 时清掉。
+- **2.3 的 9 处都已改**：
+  1. `referenceDistance`；
+  2. `spawnSquad`，成功日志加了 `players` / `flying` / `vehicles`；
+  3. `objectives` 改用 `SiegeTally.sectorOf`，`ground` 按同一口径加了重载；
+  4. `spawnPoint`；
+  5. `testSquad`：
+     - 用世界坐标；
+     - 视线方向用 `directionToWorld` 换算，运行待验；
+     - 从载具包围盒外 2 格起找落脚点；
+     - 找不到时落到已加载区块的地面，区块未加载就不刷，并提示玩家；
+  6. `spawnContest` 的三处；
+  7. 听觉：先做便宜的过滤再换算，船上的声音用 `worldOrNull` 换算后再过一次 inWorld；
+  8. `down`：真玩家用 `at()`，其他击杀者要过 inWorld，不知道位置时不记搜索，报复点退回兵自己的位置；
+  9. `contact`。
+- **白名单**（2.4 加上本卡新增的两处，合同检查里逐项列出）：
+  - `down` 里 `var k = killer.position();`，紧接着过 inWorld；
+  - `testSquad` 里 `SoldierWhere.inWorld(p.getX(), p.getZ())`，用来判断玩家是否坐在船上；
+  - BrainGoal 的 `chest()` 和 `lookRays` 里的 `p.distanceToSqr(s)`，只用于步行玩家。
+- **测试**（`test_soldier_rules.py --no-mutants`）：15729 项通过，0 失败。soldierfix1 段覆盖：
+  - 只有坐车玩家的场景：醒着、看目标间隔 5 tick、算城内人数 1；
+  - 旧做法对照：睡着、城内 0 人；
+  - 反例：换算结果仍在船坞、NaN、为 null；
+  - 步行玩家不调用换算；
+  - 缓存：同一 tick 只算一次、失败结果也缓存、换 tick 重算、clear 后重算；
+  - `sectorOf` 三个用例；
+  - `WORLD_LIMIT` 等于 `CrewRules.WORLD_LIMIT`；
+  - 合同：4 个文件里没有读原始坐标，白名单除外。
+- **回归**（4.2）：复制当前树，把 `SiegeInfantry`、`SiegeGroup`、`SoldierHearing`、`SoldierPlayers` 用 `git show bcb6d0b52:` 还原，跑 soldierfix1 段：18 项通过、6 项失败，退出码 1。失败的是 3 个文件的"读原始坐标"检查，以及缓存清理、声音换算、扇区口径三条合同。符合"在旧代码上失败"。
+- **编译**：未编译，容器里没有 Gradle。
+- **完整变异与 SIEGE 测试**：结果见下一行。
 
 ## 8 风险与未知
 - 修后坐车进城会明显变难（第 5 段），需要用户实跑确认能不能接受。

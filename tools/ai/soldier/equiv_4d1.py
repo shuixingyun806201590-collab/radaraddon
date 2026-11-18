@@ -6,7 +6,9 @@ For each touched file: strip comments, imports and whitespace from the working-t
 split both into statements and diff them. Every statement that still differs must match a whitelisted, reasoned pattern.
 The three blocks moved out of SoldierBrainGoal into SiegeGroup (sighted / soldierInLine / nearestPlayer) are compared
 against the old blocks the same way. Prints "equivalent" or the differing statements; exit 1 on any unexplained difference.
-Usage: python tools/ai/soldier/equiv_4d1.py [base]"""
+Usage: python tools/ai/soldier/equiv_4d1.py [base]
+Valid for the 4D1 head (bcb6d0b52) only: later cards change behaviour on purpose (SOLDIER-FIX1: referenceDistance, spawn, hearing),
+so a later tree reports NOT EQUIVALENT by design."""
 import difflib
 import pathlib
 import re

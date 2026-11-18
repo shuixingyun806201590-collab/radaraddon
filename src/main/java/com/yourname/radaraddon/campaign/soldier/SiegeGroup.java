@@ -89,14 +89,15 @@ public final class SiegeGroup implements SoldierGroup {
         return false;
     }
 
-    /** Nearest player's horizontal distance (raw position: see the 4D1 card's TK-004 note - kept as it was). */
+    /** Nearest player's horizontal distance - SOLDIER-FIX1: world positions (a seated player counts where the hull is). */
     @Override
     public double referenceDistance(SoldierBody b, ServerLevel l) {
         SiegeSoldier s = of(b);
         double best = Double.MAX_VALUE;
         for (ServerPlayer p : SoldierPlayers.of(l)) {
             if (p.isSpectator()) continue;
-            best = Math.min(best, Math.hypot(p.getX() - s.getX(), p.getZ() - s.getZ()));
+            Vec3 w = SoldierPlayers.at(l, p);
+            if (w != null) best = Math.min(best, Math.hypot(w.x - s.getX(), w.z - s.getZ()));
         }
         return best;
     }

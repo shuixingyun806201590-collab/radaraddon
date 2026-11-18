@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SOLDIER-4D1 code review probes (reviewer, 11-18): planted differences equiv_4d1.py must catch. Usage: python tools/ai/soldier/equiv_4d1_probes.py <repo root>
+# SOLDIER-4D1 code review probes (reviewer, 11-18): planted differences equiv_4d1.py must catch. Usage (only in a throwaway clone at the 4D1 head bcb6d0b52: git clone --shared, git checkout bcb6d0b52): python tools/ai/soldier/equiv_4d1_probes.py <clone root>
 """Apply one mutation at a time to the scratch clone, run equiv_4d1.py, report caught / MISSED, restore."""
 import pathlib, subprocess, sys
 REPO = pathlib.Path(sys.argv[1])
@@ -31,6 +31,12 @@ M = [
  ("I1", "SiegeInfantry.java", "s.member() < who.member()", "s.member() > who.member()", "call(): leader order (should be caught)"),
 ]
 only = set(sys.argv[2:])
+# guards (4D1 review r3): edits files in place - never on a tree with uncommitted work; and the untouched tree must be EQUIVALENT
+# first, else every probe would report "caught" for nothing
+if subprocess.run(["git", "status", "--porcelain"], cwd=REPO, capture_output=True, text=True).stdout.strip():
+    sys.exit("refusing: the tree has uncommitted changes (run in a throwaway clone at bcb6d0b52)")
+if subprocess.run([sys.executable, "tools/ai/soldier/equiv_4d1.py"], cwd=REPO, capture_output=True, text=True).returncode != 0:
+    sys.exit("refusing: equiv_4d1.py is not EQUIVALENT on the untouched tree (only valid at the 4D1 head bcb6d0b52)")
 for mid, f, old, new, note in M:
     if only and mid not in only: continue
     p = PKG / f

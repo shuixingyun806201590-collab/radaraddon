@@ -42,6 +42,7 @@ public final class SoldierChecks {
         if (only.isEmpty() || only.contains("soldier3")) soldier3();
         if (only.isEmpty() || only.contains("soldier4a")) soldier4a();
         if (only.isEmpty() || only.contains("soldier4d1")) soldier4d1();
+        if (only.isEmpty() || only.contains("soldierfix1")) soldierfix1();
         System.out.println("soldier checks: " + pass + " passed, " + fail + " failed");
         System.exit(fail == 0 ? 0 : 1);
     }
@@ -1371,5 +1372,71 @@ public final class SoldierChecks {
     /** Source without comments (contract checks look at code only). */
     static String code(String s) {
         return s.replaceAll("(?s)/\\*.*?\\*/", "").replaceAll("//[^\\n]*", "");
+    }
+
+    // ---------------- SOLDIER-FIX1: seated players' shipyard coordinates (TK-004) ----------------
+
+    static void soldierfix1() {
+        check(SoldierWhere.WORLD_LIMIT == com.yourname.radaraddon.crew.CrewRules.WORLD_LIMIT, "fix1: world limit = CrewRules.WORLD_LIMIT");
+        int[] calls = {0};
+        double[] town = {100, 64, 100};
+        // only a seated player: raw position in the shipyard, converted 20 blocks from the town's centre
+        java.util.function.Supplier<double[]> conv = () -> { calls[0]++; return new double[]{120, 70, 100}; };
+        double[] seated = SoldierWhere.pick(2.87e7, 64, 2.87e7, conv);
+        check(seated != null && seated[0] == 120 && seated[2] == 100 && calls[0] == 1, "fix1: a seated player is where the hull is");
+        double[][] pts = {seated};
+        double near = SoldierWhere.nearest(pts, town[0], town[2]);
+        check(near == 20 && !SoldierPathBudget.asleep(near) && SoldierPathBudget.look(near) == 5, "fix1: soldiers near a seated player are awake, looking every 5 ticks");
+        check(SoldierWhere.count(pts, town[0], town[2], 30) == 1, "fix1: the seated player counts in town");
+        // the old way (raw shipyard position) - what the card fixes
+        double[][] raw = {{2.87e7, 64, 2.87e7}};
+        check(SoldierPathBudget.asleep(SoldierWhere.nearest(raw, town[0], town[2])) && SoldierWhere.count(raw, town[0], town[2], 30) == 0,
+                "fix1: (old way) raw shipyard position: asleep, nobody in town");
+        // conversion fails (still shipyard / NaN / null): skipped
+        check(SoldierWhere.pick(2.87e7, 64, 2.87e7, () -> new double[]{2.87e7, 64, 2.87e7}) == null, "fix1: conversion still in the shipyard -> skipped");
+        check(SoldierWhere.pick(2.87e7, 64, 2.87e7, () -> new double[]{Double.NaN, 64, 0}) == null, "fix1: conversion NaN -> skipped");
+        check(SoldierWhere.pick(2.87e7, 64, 2.87e7, () -> null) == null, "fix1: no conversion -> skipped");
+        double[][] none = {};
+        check(SoldierPathBudget.asleep(SoldierWhere.nearest(none, 0, 0)) && SoldierWhere.count(none, 0, 0, 30) == 0, "fix1: nobody: asleep, none in town");
+        // a walking player: raw, no conversion
+        calls[0] = 0;
+        double[] walk = SoldierWhere.pick(10, 64, -20, conv);
+        check(walk != null && walk[0] == 10 && walk[1] == 64 && walk[2] == -20 && calls[0] == 0, "fix1: a walking player: raw position, never converted");
+        // cache: once per tick per player, failures cached, new tick recomputes, clear recomputes
+        SoldierWhereCache c = new SoldierWhereCache();
+        java.util.UUID a = new java.util.UUID(1, 2), b = new java.util.UUID(3, 4);
+        c.get(5, a, () -> new double[]{1, 2, 3});
+        c.get(5, a, () -> new double[]{9, 9, 9});
+        check(c.computed() == 1 && c.get(5, a, () -> null)[0] == 1, "fix1: one conversion per tick");
+        c.get(5, b, () -> null);
+        c.get(5, b, () -> null);
+        check(c.computed() == 2 && c.get(5, b, () -> new double[]{1, 1, 1}) == null, "fix1: a failed conversion is cached too");
+        check(c.get(6, a, () -> new double[]{7, 7, 7})[0] == 7 && c.computed() == 3, "fix1: next tick recomputes");
+        c.clear();
+        check(c.get(6, a, () -> new double[]{8, 8, 8})[0] == 8 && c.computed() == 4, "fix1: clear recomputes");
+        // sectors by the siege's own rule (SiegeTally.sectorOf): tank near the ground in, aircraft 30 up out, walker 25 under the roof out
+        java.util.Set<Long> cells = new java.util.HashSet<>();
+        for (int x = -30; x <= 30; x++) for (int z = -30; z <= 30; z++) cells.add(com.yourname.radaraddon.campaign.city.CityPlan.cell(x, z));
+        com.yourname.radaraddon.campaign.siege.SiegeSectors sec = com.yourname.radaraddon.campaign.siege.SiegeSectors.cut(
+                java.util.List.of(new com.yourname.radaraddon.campaign.siege.SiegeZone(com.yourname.radaraddon.campaign.siege.SiegeZone.SQUARE, "A", 0, 0, 64)), cells);
+        check(com.yourname.radaraddon.campaign.siege.SiegeTally.sectorOf(sec, 5, 66, 5, 64, false) == 0, "fix1: tank driver near the ground: in the sector");
+        check(com.yourname.radaraddon.campaign.siege.SiegeTally.sectorOf(sec, 5, 94, 5, 64, true) == -1, "fix1: aircraft 30 above the ground: not taking the sector");
+        check(com.yourname.radaraddon.campaign.siege.SiegeTally.sectorOf(sec, 5, 64, 5, 89, false) == -1, "fix1: walker 25 under the roof top: not taking the sector");
+        // contract: the soldier package reads world positions (raw reads only on the whitelist, card 2.4)
+        String[][] files = {{"campaign/soldier/SiegeInfantry.java", "var k = killer.position();", "SoldierWhere.inWorld(p.getX(), p.getZ())"},
+                {"campaign/soldier/SiegeGroup.java"}, {"campaign/soldier/SoldierHearing.java"},
+                {"campaign/soldier/SoldierBrainGoal.java", "p.position().add(0, p.getBbHeight() * 0.62, 0)", "p.distanceToSqr(s) <= r * r"}};
+        java.util.regex.Pattern rawRead = java.util.regex.Pattern.compile("\\b(p|killer)\\.(getX|getZ|position|blockPosition|distanceToSqr|getEyePosition)\\(");
+        for (String[] f : files) {
+            String code = code(src(f[0]));
+            for (int i = 1; i < f.length; i++) code = code.replace(f[i], "");
+            java.util.regex.Matcher m = rawRead.matcher(code);
+            boolean found = m.find();
+            check(!found, "fix1: " + f[0] + " reads no raw player position" + (found ? " (found: " + code.substring(Math.max(0, m.start() - 40), Math.min(code.length(), m.end() + 30)).replace('\n', ' ') + ")" : ""));
+        }
+        String inf = code(src("campaign/soldier/SiegeInfantry.java")), hear = code(src("campaign/soldier/SoldierHearing.java"));
+        check(inf.contains("SoldierPlayers.WHERE.clear();"), "fix1: the cache is cleared on unload");
+        check(hear.contains("BlastWorldPoint.worldOrNull(l, at)") && hear.contains("if (at == null || !SoldierWhere.inWorld(at.x, at.z)) return;"), "fix1: a hull sound is put in the world and checked again");
+        check(inf.contains("SiegeTally.sectorOf(sec, w.x, w.y, w.z, ground(l, w.x, w.y, w.z), CampaignIntel.airborne(l, p))"), "fix1: objectives use the siege's capture rule");
     }
 }

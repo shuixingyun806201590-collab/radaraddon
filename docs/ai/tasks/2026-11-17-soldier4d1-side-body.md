@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：代码审查 r2 修后合，r3 已修（只动 tools 和卡），待复审确认 R2-1 到 R2-3
+- 状态：**代码审查 r3 通过**（11-18），已报整合会话合线 `cecafa556`；未编译，游戏内运行待验
 - 来源：策划卡 [PL-022](../plans/PL-022-infantry-drama-friendly-20261117.md) 第 6 段 4D1；审卡 M5 / M13（"阵营参数化"实际要重写三条链路，先单独抽一层）
 - 执行：soldier 会话（session_01AcTM7NHRCTVq31fGTHdZyN），Claude Opus 5.5 / 高；允许替代：无
 - 准入：能推送 GitHub；能跑 `tools/ai/test_soldier_rules.py`、`test_siege_*` 和本卡的等价检查脚本
@@ -235,7 +235,7 @@
 - [x] 已推送。代码头：r1 `4acb79484`；r2 `948d0fe80`、`d9af3ca5c`；r3 `bcb6d0b52`。r2 和 r3 只动 tools、两段死代码和卡。
 - [x] 编译：未编译，容器里没有 Gradle。审查者逐处核对了 1.20.1 的 API，交整合会话构建。
 - [x] `equiv_4d1.py` 输出 `EQUIVALENT`。用审查者的 23 个故意改动复核，r2 全部抓到（r1 漏 13 个）。真值表、转调合同测试都通过。
-- [x] 旁证：`test_soldier_rules` r2 跑了 15698 项，0 失败；SIM_GATES 两次输出逐行 diff 为空；SIEGE 测试全过，预览图已还原。
+- [x] 旁证：`test_soldier_rules` r3 跑了 15699 项，0 失败（r2 时是 15698）；SIM_GATES 两次输出逐行 diff 为空；SIEGE 测试全过，预览图已还原。
 - [x] 回归：`4d1: regression - old formula immune, new rule not (FRIENDLY hit by ENEMY)` 通过。
 - [x] 无吞异常；没有新增静态状态（`SiegeGroup` 无状态）。
 - [x] 协议、存档键、注册 ID 都没改；2.4 列出的 public 签名都没改，有合同检查守着。
@@ -291,6 +291,10 @@
 - `SoldierGroup` 的方法每兵每 tick 都通过接口调用一次。只有一个实现时 JIT 会内联掉，开销远小于 HashMap 查找和射线。
 
 ## 8 审查结论（审查者填，见 [REVIEW](../REVIEW.md)）
+- **代码审查 r3 复审**（同一子会话）：**通过**。R2-1 到 R2-3 已核实；`equiv_4d1.py` 输出 EQUIVALENT，探针 30/30 全部抓到，15699 项通过，变异体 40/40 被杀。三条低优先级建议已在 FIX1 的提交里改：
+  - 探针脚本加了保护：工作树有未提交改动时拒绝运行；先在未改动的树上跑一遍，必须是 EQUIVALENT 才继续；用法写明只在 `bcb6d0b52` 的临时克隆里跑。
+  - 等价脚本的说明写明只适用于 4D1 头（FIX1 起是有意改变行为）。
+  - 卡第 5 段的测试计数更正为 15699。
 - **代码审查 r2 复审**（同一子会话）：修后合。生产代码可以合；r2 在 src 里只删了两段死代码。r3（`bcb6d0b52`）已改：
   - R2-1（中，r2 引入的回归）：`__SIGHTED__;` 的白名单删掉了。脚本改为断言新旧两边各有一个标记、新代码里 `group().sighted(` 只出现一次，并由 diff 钉住位置。审查者的 H1–H7 探针（挪位置、多调、删掉后在别处补上等）和原来 23 个探针全部抓到。两个探针脚本收进仓库：`tools/ai/soldier/equiv_4d1_probes.py`、`equiv_4d1_probes2.py`。
   - R2-2（低）：第 5 段补上 r2、r3 的提交号和 r3 头的 merge-tree tree；合同补上 `mob()`，现在钉住的是 9 个 getter 加 `stamped` 那一行，与第 8 段 r2 的措辞一致。
