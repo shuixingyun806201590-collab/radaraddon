@@ -1,6 +1,6 @@
 # TURRET-P1 炮塔座圈最小切片：激活 / 转方位 / 构件交互 / CBC 炮弹按格受击 / 收起
 
-- 状态：**审查 11-18：不可合（驳回返修，2 阻断 / 1 高 / 4 中，见第 8 段）**；原报：`feat/turret-loader` 已推；离线 28 项 + 4 变异过；容器真客户端全过，见第 6 段；整模组未 gradle 编译，用户整合包运行待验
+- 状态：**审查 11-18：P1 及返修可合（8.9）；P1b 可合；P2 驳回返修（1 阻断 / 1 高 / 1 中，见 8.10），整条分支待 P2 复审后合线**；初审（第 8 段）2 阻断 / 1 高 / 4 中已修；原报：`feat/turret-loader` 已推；离线 28 项 + 4 变异过；容器真客户端全过，见第 6 段；整模组未 gradle 编译，用户整合包运行待验
 - 来源：策划卡 [PL-023](../plans/PL-023-turret-loader-20261118.md) P1；用户 11-18 "直接把这个做了"（先策划后任务卡的顺序因此压缩：本卡由执行会话自己写，**事后**交审卡 + 审代码）
 - 执行：本会话（turret-loader 会话）；允许替代：无
 - 准入：推送 GitHub；能跑容器真客户端（`tools/ai/turret/realgame/`）
@@ -9,7 +9,7 @@
 - 部署：本卡不部署
 - 相关技术卡：[TK-022](../../../工作经验/tech/TK-022-turret-ring.md)（本卡新建）；TK-005、TK-010、TK-013（CBC / 吊机）、TK-016、TK-018、TK-017
 - P1b 另动 `rcws/RcwsStationBlockEntity`（1 处）、`rcws/RcwsMountPose`（3 处）、`rcws/MgRcwsBlock`（形状）、`client/RcwsStationRenderer`（1 处），新增 `rcws/RcwsTurretFrame`——**需与 rcws owner 协调**，见 6b
-- 审查 B1 的修法动两处 blueprint 共享文件：`blueprint/BlueprintControlCraft.looksLikeHullContraption`、`blueprint/BlueprintContraptionPrep.disassembleBeforeCapture`——整合会话 11-18 批准并登记（`FullShipIO` 不动）
+- 审查 B1 的修法动两处 blueprint 共享文件：`blueprint/BlueprintControlCraft.looksLikeHullContraption`、`blueprint/BlueprintContraptionPrep.disassembleBeforeCapture`——整合会话 11-18 批准并登记（`FullShipIO` 不动）。审查 8.10 L15：后者无调用者，不生效
 - 共享文件（各一行）：`RadarAddonMod`（注册 `TurretRegistry`）、`mixins.radaraddon.json`（一条混入）、`pickaxe.json`（一个 id）、`lang/zh_cn.json` `lang/en_us.json`（文件末尾追加 11 键）
 - 不许碰：`crane/*`、`limb/*`、`crew/*`、`ai/ground/*`、`GroundTurretArmor` 与它的混入、VS 物理、主通道、既有 Registry ID / NBT
 
@@ -205,6 +205,57 @@
 - 复跑说明：`evidence/turret-p1/review-mutants.sh.txt` 的 R8 在新代码上显示"存活"，是目标原文被返修改写、替换没生效，不是真存活；执行会话的套件已含 R8 并抓到。
 - 新发现，低：入库时若部件实体还没随区块加载上来（实体比区块晚加载），`disassemble()` 会按"部件不在"清表，炮塔方块会丢。入库的船一般正在加载，概率低；建议此时只 WARN、不清表。P2 审查时一并看：座圈和耳轴在入库钩子里的先后顺序（激活且转过角度时先收炮还是先收炮塔）。
 - 仍运行待验：真入库 / 取回 / 物理排障往返、崩服、复制座圈、CBC 5.8.3edited 两个字段的 javap（第 8.5 段）。
+
+### 8.10 P1b 留位方块 + P2 炮耳轴审查（审查会话，11-18，`feat/turret-loader@bee922a6`；代码与 `ec8d3e65` 相同）
+**结论：P1b 可合；P2 不可合（驳回返修：1 阻断 / 1 高 / 1 中，都是局部改）。P1、P1b、P2 改的是同几个文件，整条分支等 P2 返修、本会话复审后再合线。**
+依据：CBC 5.8.2 jar 的 CFR 反编译（行号同 8 段约定）；耳轴用到的 CBC 接口在 5.8.2 与 5.9.0 的 `javap` 签名完全相同（`ControlPitchContraption(.Block)`、`PitchOrientedContraptionEntity.create(…, Block)`、`initialOrientation`、`fireShot`），5.8.3edited 在两者之间，接口风险低。代码自 `ec8d3e65` 未改，纯测试按 8.9 记（39 过、变异 13/13），未重跑。
+
+**P1b（`rcws/*` 四处 + `RcwsTurretFrame`）**
+- 不在激活炮塔上时原值返回，逐位成立：`TurretFrames.point / direction / directionToBuilt` 查不到座圈时返回**传入的同一对象**；`RcwsMountPose` 的 128 / 136 / 149 / 158 行只是在原表达式外包一层；`RcwsStationBlockEntity:651` 的 `RcwsTurretFrame.wrap` 不在炮塔上时返回原 carrier；`RcwsStationRenderer:44` 的 `renderTurn` 为 null 时不改姿态。站的其他使用方（`GroundRcwsGun`、`EcsRcwsShooter`、`DsMountedGuns`、`RcwsStationScreen`、`AiGunStrafe`）都经这几个入口取点和方向，瞄准、开火、渲染没有旁路，不退化。
+- 唯一的非逐位改动：`MgRcwsBlock:42` 的 `dynamicShape()` 对所有状态关掉形状缓存（数值相同，每次现算，光照 / 遮挡判定稍慢）——低，可接受。
+- 低：留位方块原格仍在 VS 的体素里（VS 按方块状态取碰撞），船对船、船对地形的物理仍把那一格当实心；`TurretFrames` 只按 `BlockPos` 作键，别的维度同坐标查一次会把表项挤掉，留位方块 1 刻内形状不空、姿态不转（下一刻座圈重登）；孤儿 / 实体晚加载时占位格的处理沿用吊机路径，未单独验。
+- 中（P4 前已知）：爆炸 / 毁伤服务按世界格打方块，会打到留位方块的**原格**（炮塔转开后那里已经空了），反过来炸到占位格却伤不到真方块。
+- 运行待验：整模组编译（rcws 这几处容器里编不了）、真武器站上炮塔的两层旋转、远程进入、AI / ECS 使用。rcws 无活跃 owner，由整合会话登记。Q16 已由整合会话认可。
+
+**P2 炮耳轴**
+- **B3 阻断（刷弹）**：`TurretTrunnionBlockEntity.disassembleGun:268` 直接 `g.disassemble()`，**拆前没把构件里活的方块实体数据写回方块表**。Create 拆构件按 `blocks` 里的 NBT 放方块（Create `Contraption.addBlocksToWorld`:1017）；CBC 只在构件存档 / 发出生成包时同步（`AbstractMountedCannonContraption.writeNBT`:103–111）。所以 CBC 自己的炮座拆炮前专门存一次（`CannonMountBlockEntity.disassemble`:383 `mountedContraption.m_20223_(new CompoundTag())`），耳轴漏了这一步。CBC 机关炮开火只改活的炮闩方块实体（`MountedAutocannonContraption.fireShot`:362–366 → `extractNextInput`），只有打出弹匣最后一发才同步（`AbstractAutocannonBreechBlockEntity`:256–270）。
+  - 场景：机关炮装弹匣 32 发（装弹时 CBC 会同步）→ 在耳轴上打掉 20 发 → 扳手拆炮 / 炮塔收起 / 入库收起 → 炮闩拿回 32 发，可无限重复。中间若碰上自动存档或有新玩家进入追踪范围才不刷。大炮每消耗一块都会同步（`MountedBigCannonContraption`:598–608），所以容器 T / P 用大炮没暴露。
+  - 修法：在 `g.disassemble()` 前加 `g.saveWithoutId(new CompoundTag());`，照 CBC 炮座的写法。附属模组把状态放在活方块实体里的炮也一并覆盖。
+  - 验收：容器里装 CBC 机关炮（炮闩 + 炮管 + 弹匣），打 k 发后分别用扳手拆、炮塔收起、`disassemble()` 三条路径拆回，断言弹匣剩 n − k。
+- **H2 高（机关炮射击失控）**：耳轴从不调 `onRedstoneUpdate`。CBC 机关炮构件每刻都会自己调 `fireShot`，条件只是 `canBeFiredOnController`（对耳轴为真：不是握把式，也没有载具，:570–573）和 `breech.canFire()`（射速 > 0 且冷却到了，:154–156）。新炮闩默认射速 7（:66），存档里也带着这个值。
+  - 结果：装好弹的机关炮一装上耳轴就自己连发到打空（约 50 发/分），没有办法停（船上会误伤）。若炮闩存的射速是 0，则反过来永远不开火，`/radar_turret fire` 直接调 `fireShot` 也被 `canFire()` 挡掉。
+  - 修法：装炮后立即 `cannon.onRedstoneUpdate(sl, e, true, 0, this)`，默认停火；开火走同一接口设射速，停时置 0。机关炮的 `fire()` 语义（单发还是按住连发）写进卡里。
+  - 验收：同上，机关炮装上 10 秒内弹数不变；`fire` 后弹数减少。
+  - 本条是读码结论，运行待验。卡 6c 已写"机关炮…未逐个验"。
+- **M5 中（入库 / 出库时耳轴和座圈抢着管炮）**：
+  - 原因：
+    - 炮塔上的耳轴 `isAssembled()` 也为真，入库钩子按方块实体遍历顺序处理。若耳轴排在座圈前，两者都被记成"拆过"。
+    - 出库时两者都被调 `assemble()`。耳轴的 `assemble()`:106 只是排一个**切换**（:382–388），不是"没装才装"。
+  - 后果：同一刻若座圈先激活并装好炮，耳轴接着切换，就把炮拆回原格。炮塔在转，炮却留在原地。要等延迟那轮 `hullAsmFinal` 再装回，结果取决于 tick 顺序。拆的方向两种顺序都安全，因为都是按搭建状态放回。
+  - 修法：
+    - `isAssembled()` 在 `TurretFrames.ringAt(level, worldPosition) != null` 时返回 false，炮塔上的炮全由座圈管。
+    - `assemble()` 改用单独的"没装才装"标志，不复用切换。
+    - 座圈的 `assemble()`（`TurretRingBlockEntity:200`）同理。
+- 低：
+  - L10：`TurretTrunnionBlock.use:87` 主手拿非扳手物品时返回 PASS，原版接着试副手，副手空就会切换装 / 拆炮。建议只认主手，或按 Q5 只认扳手。
+  - L11：拆炮时炮实体还没加载（`gun()` 为空且 48 格内没找到），照样置 `running=false`；之后实体加载上来又 `attach` 回去。入库时这门炮会漏收，与 8.9 的低项同类，修法也一样：只 WARN、不改状态。
+  - L12：CBC 握把式机关炮（`isHandle`）由乘员转动，耳轴每刻 `pose()` 又覆盖回去，两边打架。应照 `canBeTurnedByController(this)` 为假时不摆姿态，或者拒装这类炮。
+  - L13：炮的枢轴离耳轴原格两个区块以上时（大半径炮塔），在加载边缘 CBC 的 `getController()` 会因区块未加载返回空，炮就在**当前转角 / 仰角**被 CBC 自己拆进世界（`PitchOrientedContraptionEntity.tickContraption`:144–147）。VS 船一般整船加载，概率低。
+  - L14：`TurretSearchContraption:49` 跳过**所有**炮件，包括没装在耳轴上的、或因轴向 / 没找到炮而装失败的。这些炮件留在原格，炮塔转走后悬空，只发聊天提示。建议激活时有未被任何耳轴接走的炮件就拒绝，或明确警告。
+  - L15：蓝图第 0.5 步（`BlueprintContraptionPrep:88–91`）所在的 `disassembleBeforeCapture` **在本分支和 integrate 上都没有调用者**，是死代码。实际生效的只有 `looksLikeHullContraption` 加的两个类名，由 `FullShipIO:92` 和 `BlueprintControlCraft:508` 走 `disassembleControlCraftFlaps`。这一处改动正确，`clearAssembleNextTick` 的反射字段名也不撞。第 9 段"蓝图路径在第 1 步前先收"实际不生效；建议删掉这 4 行，或在卡头注明"无调用者"。
+  - L16：试合并到 `integrate-20261014@46177db4`，`lang/en_us.json`、`lang/zh_cn.json` 末尾追加键冲突（士兵键 vs 炮塔键），两边都保留即可。
+- 必查项：
+  - 新存档键 `TrunnionRunning / TrunnionPitch`（`TrunnionTime` 只进客户端包）属于新方块实体，没有旧档问题；炮实体自己存 `ControllerRelative`，读档后按自身位置还原控制器格，转过角度也对。
+  - 耳轴没有静态状态；`TurretFrames` 停服时由 `TurretHits` 清。
+  - 没有新网络包，用方块实体更新包同步。
+  - 坐标：姿态用留位方块自己的坐标（船坞）。
+  - 异常都带堆栈。
+  - tick 里不扫全表：`gunsLevel()` 只在收起时调。
+  - 命令需要权限 2。
+- 运行待验：机关炮 / 速射炮闩 / 附属模组的炮上耳轴、5.8.3edited 实机、耳轴被打掉时炮落回原格的观感（6c 已列），以及 B3 / H2 的修后容器验证。
+- 审查期间新到：
+  - `e6e2b5b0`：8.9 低项按建议改为"部件未加载就只 WARN、不收起"。若是会删原船的入库，这座炮塔仍会漏存，要靠入库流程预加载实体或中止入库；这属于 P4 / 入库议题，不阻塞。
+  - `2d6cabf8`（P4a / P4b 殉爆、炮塔被掀飞、扳手放回）：新范围，**本审查未覆盖**，需另行指定审查。它没有改耳轴、蓝图、rcws 文件，上面的结论不受影响。
 
 ## 9 返修（执行会话，11-18；针对第 8 段，代码基线 = 审查提交之上的 `306eb634`）
 证据：[第 13 轮容器日志](evidence/turret-p1/turret-test-run13-review-fixes-log.txt) `TURRET_TEST done: 72 pass, 0 fail`、GL 错误 0；离线 `test_turret_pure.sh --mutate` 39 过、变异 13 / 13（含审查的 R1–R8）。日志此前被 `.gitignore` 的 `*.log` 吃掉，全部改名 `.txt` 入库（第 4、6、10、13 轮）。整模组仍未 gradle 编译。
