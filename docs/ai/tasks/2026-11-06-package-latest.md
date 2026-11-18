@@ -321,3 +321,10 @@
 - 构建提交 6fc67c9ba0696c38682da8824837850718c5f795。离线 reobfJar 与 sealCores 通过，2m40s。版本、CRC、封存、Registrate 未随包打入及安装哈希验证通过。日志 D:/5-package-20261118-final-build.log。
 - crew_rules、grapple、vspeed2_ahead 通过。pc7_npc_parachute 达 150 秒上限。VS 接线、NPC 降落伞等游戏待验，专服未同步。
 - 产物 build/release-candidates/0.1.6.5-6fc67c9ba/early-warning-0.1.6.5.jar，SHA256 B911D8ECD774C8428BADA2B3FF1D58553F55B0870DACFB4CBAF850983BAC9BCF。海猴仅保留新版，旧 0.1.6.4 备份 radaraddon-backups/20261118-193523。
+
+
+## 11-18 整合 081c296e1，海猴 0.1.6.5
+
+- 构建提交 a183b5eeb7e8154b463d23bfed5b02287843418c。打包工作树缺 JEI 15.3.0.4，首轮编译失败。按 CTAB-1 卡校验 SHA-256 后，从海猴复制同版依赖到被 Git 忽略的 libs。只用于编译，检查确认 JEI 类未入包。
+- 重试离线 reobfJar 与 sealCores 通过，2m33s。包版本、提交、CRC、封存和安装哈希通过。瞄具火控、瞄具显示、乘员动作与远景地形四专项通过。证据 D:/5-package-20261118-r2-build.log、D:/5-package-20261118-r2-final-build.log、D:/5-package-20261118-r2-tests.json。
+- 产物 build/release-candidates/0.1.6.5-a183b5eeb/early-warning-0.1.6.5.jar，SHA256 2CC66496912A6587285295D2376DAAB00AB0A45BA4C7D8C7F53C95C94A7E86F0。已覆盖海猴，旧包备份 radaraddon-backups/20261118-231538。乘员协议升至 4，各端同包重启。游戏待验，专服未同步。
