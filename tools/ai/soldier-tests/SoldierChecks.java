@@ -2315,6 +2315,13 @@ public final class SoldierChecks {
                 && rig.contains("SoldierRig.liveRef(r.lowerFrom, r.lowerFromPrev, r.lower, refPrev, wl,"), "anim2 contract: the live source and its reference (r8)");
         check(rig.contains("SoldierRig.resumed(s.rig.drawnAge, age, dt)") && rig.contains("SoldierRigPlan.has(kind, SoldierRigPlan.HIGH_READY)"),
                 "anim2 contract: resumed afresh; high ready only for the kinds that have it");
+        // r8 (card review M2): a one-frame stand between runs is not drawn; a stand wanted a tick is
+        check(SoldierRigPlan.settle(SoldierRigPlan.RUN, SoldierRigPlan.STAND, 0.5f) == SoldierRigPlan.RUN && SoldierRigPlan.settle(SoldierRigPlan.RUN, SoldierRigPlan.STAND, 1f) == SoldierRigPlan.STAND
+                && SoldierRigPlan.settle(SoldierRigPlan.STRAFE_L, SoldierRigPlan.CROUCH, 0f) == SoldierRigPlan.STRAFE_L && SoldierRigPlan.settle(SoldierRigPlan.STAND, SoldierRigPlan.RUN, 0f) == SoldierRigPlan.RUN
+                && SoldierRigPlan.settle(SoldierRigPlan.RUN, SoldierRigPlan.WALK_LOW, 0f) == SoldierRigPlan.WALK_LOW && SoldierRigPlan.settle(SoldierRigPlan.STAND, SoldierRigPlan.CROUCH, 0f) == SoldierRigPlan.CROUCH,
+                "anim2: a loop goes to a static clip only once wanted a tick");
+        check(rig.contains("lowerClip = SoldierRigPlan.settle(r.lowerClip, lowerClip,") && rig.indexOf("if (first) { r.lowerFrom = null; r.upperFrom = null; }") > 0
+                && rig.indexOf("if (first) { r.lowerFrom = null; r.upperFrom = null; }") < rig.indexOf("float wl = "), "anim2 contract: settle drawn; a gap ends the blends before the weights");
         // r8: a loop source not itself in a blend keeps playing under the lower blend; frozen otherwise
         check(SoldierRigPlan.liveSource(false, false, SoldierRigPlan.RUN) == SoldierRigPlan.RUN && SoldierRigPlan.liveSource(false, false, SoldierRigPlan.STRAFE_L) == SoldierRigPlan.STRAFE_L
                 && SoldierRigPlan.liveSource(true, false, SoldierRigPlan.RUN) == -1 && SoldierRigPlan.liveSource(false, true, SoldierRigPlan.RUN) == -1

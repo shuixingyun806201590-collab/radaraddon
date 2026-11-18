@@ -48,6 +48,8 @@ public final class SoldierRigState {
     public float[] lowerFromPrev, refNow, refPrev;
     /** Harness read-back: the live source drawn this frame (-1 none), its tick, the lower layer's weight. */
     public int lastFromClip = -1;
+    /** r8: the age a standing / kneeling lower clip began to be wanted while a loop was drawn (SoldierRigPlan.settle). */
+    public float staticSince = Float.NaN;
     public float lastFromTick, lastLowerW = 1;
     public float twist = Float.NaN;
     public float[] rests;

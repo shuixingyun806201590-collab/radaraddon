@@ -63,16 +63,21 @@ def kind_of(frm, to):
 
 def close_event(events, e):
     """An event closed: its group by the first source and the last target (start / stop / switch / other, start also by the
-    legs' turn and kind), its slip (the larger foot's sum, T1) and its limit (card r8: start min(0.9, 0.6 + 0.35 rad(turn - 55)));
-    a chain (r8 request): the sum of its blends' own limits (each by its own source -> target, a start with the event's turn)."""
+    legs' turn and kind), its slip (the larger foot's sum, T1) and its limit (card r8: start min(0.9, 0.6 + 0.35 rad(turn - 55)),
+    the turn summed over the event's frames, its last included). A chain (card review r8-2 M2): each of its blends (segment)
+    against its own kind's limit with its own slip and turn; the event passes when every segment does.
+    Entry: (slip, label, limit, passes, segments)."""
     frm, to = e['frm'], e['to']
     kind_ev = kind_of(frm, to)
-    one = lambda k: sim.start_limit(e['turn']) if k == 'start' else sim.EVENT_LIMIT[k]
-    lim = one(kind_ev) if not e['chain'] else sum(one(k) for k in e['parts'])
+    lim = sim.start_limit(e['turn']) if kind_ev == 'start' else sim.EVENT_LIMIT[kind_ev]
+    segs = [(g['kind'], round(max(g['acc']), 3), round(sim.start_limit(g['turn']) if g['kind'] == 'start' else sim.EVENT_LIMIT[g['kind']], 3),
+             round(g['turn'])) for g in e['segs']]
+    ok = all(v <= l for _, v, l, _ in segs) if e['chain'] else max(e['acc']) <= lim
     group = kind_ev + (' (legs turn > 55)' if kind_ev == 'start' and e['turn'] > 55 else '')
-    what = f"{CLIPS[frm]}->{CLIPS[to]} {ART[e['kindId']]} turn {e['turn']:.0f}" + (f" chain {e['chain']} ({'+'.join(e['parts'])})" if e['chain'] else '') + f" @{e['t0']} #{e['sid']}"
-    events[group].append((max(e['acc']), what, lim))
-    events[f'{group} [{ART[e["kindId"]]}]'].append((max(e['acc']), what, lim))
+    what = f"{CLIPS[frm]}->{CLIPS[to]} {ART[e['kindId']]} turn {e['turn']:.0f}" + (f" chain {e['chain']} {segs}" if e['chain'] else '') + f" @{e['t0']} #{e['sid']}"
+    entry = (max(e['acc']), what, lim, ok, segs)
+    events[group].append(entry)
+    events[f'{group} [{ART[e["kindId"]]}]'].append(entry)
 
 
 class Tree:
@@ -344,15 +349,18 @@ def main():
                             # card r8: a blend started inside another is one event, the first source to the last target
                             open_events[key] = open_events.pop(chained[0])
                             open_events[key]['chain'] += 1
-                            open_events[key]['parts'].append(kind_of(frm, lc))
+                            open_events[key]['segs'].append({'kind': kind_of(frm, lc), 'acc': [0.0, 0.0], 'turn': 0.0})
                         else:
                             open_events[key] = {'frm': frm, 'acc': [0.0, 0.0], 't0': round(fr['t'], 1), 'turn': 0.0, 'chain': 0, 'kindId': kind, 'sid': sid,
-                                                 'parts': [kind_of(frm, lc)]}
+                                                 'segs': [{'kind': kind_of(frm, lc), 'acc': [0.0, 0.0], 'turn': 0.0}]}
                     open_events[key]['to'] = lc
                     if d is not None:
                         open_events[key]['acc'][low] += d
+                        open_events[key]['segs'][-1]['acc'][low] += d
                     if p['r'] is not None:
-                        open_events[key]['turn'] += abs(wrap(r['pelvisYaw'] + r['legOffset'] - p['r']['pelvisYaw'] - p['r']['legOffset']))
+                        dturn = abs(wrap(r['pelvisYaw'] + r['legOffset'] - p['r']['pelvisYaw'] - p['r']['legOffset']))
+                        open_events[key]['turn'] += dturn
+                        open_events[key]['segs'][-1]['turn'] += dturn
                 for k2 in [k for k in open_events if k[0] == sid and k != key or (k == key and not in_event)]:
                     close_event(events, open_events.pop(k2))
                 legyaw = r['pelvisYaw'] + r['legOffset']
@@ -446,7 +454,18 @@ def main():
                     ptl = Tree.of(f'soldier_{ART[kind]}_rigs_{CLIPS[int(p["r"]["lowerClip"])]}')
                     ptu = Tree.of(f'soldier_{ART[kind]}_rigs_{CLIPS[int(p["r"]["upperClip"])]}')
                     same = r.get('fromClip', -1) >= 0 and p['r'].get('fromClip', -1) == r['fromClip'] and p['r']['lowerAt'] == r['lowerAt']
-                    ref, pref = reference(tl, tu, r, kind, rests), reference(ptl, ptu, p['r'], kind, rests, r['lowerW'] if same else None)
+                    # card review r8-2 S4: on the frame a layer's clip changes, the reference's frame before is the renderer's - the new
+                    # target at this frame's tick (no own turn), a live source at the tick it was drawn at, mixed at this frame's weight;
+                    # the extras (twist, lean, kick, legs) the frame before's
+                    rp = dict(p['r'])
+                    if int(r['lowerClip']) != int(p['r']['lowerClip']):
+                        rp.update(lowerClip=r['lowerClip'], lowerTick=r['lowerTick'], lowerW=r['lowerW'],
+                                  fromClip=p['r']['lowerClip'] if r.get('fromClip', -1) >= 0 else -1, fromTick=p['r']['lowerTick'])
+                        ptl, same = tl, True
+                    if int(r['upperClip']) != int(p['r']['upperClip']):
+                        rp.update(upperClip=r['upperClip'], upperTick=r['upperTick'])
+                        ptu = tu
+                    ref, pref = reference(tl, tu, r, kind, rests), reference(ptl, ptu, rp, kind, rests, r['lowerW'] if same else None)
                     for i in range(len(rests)):
                         wd = sim.angle(sim.rot(rests[i], p['vals'][i][3:6]), sim.rot(rests[i], vals[i][3:6])) / dt
                         wr = sim.angle(sim.rot(rests[i], pref[i][3:6]), sim.rot(rests[i], ref[i][3:6])) / dt
@@ -467,10 +486,10 @@ def main():
     res = {'frames': {'rig': rig_frames, 'old': old_frames}, 'excluded': dict(excl),
            'foot slip (blocks/tick)': {g: dict(summary(v), frames=gframes[g]) for g, v in sorted(slip.items())},
            'pose changes (switch windows)': dict(changes),
-           'lower transitions (blocks per event)': {k: dict(summary([x for x, _, _ in v]), worst=max(v)[1] if v else None,
-                                                         over_limit=[(round(x, 3), w, round(lim, 3)) for x, w, lim in v if x > lim])
+           'lower transitions (blocks per event)': {k: dict(summary([x[0] for x in v]), worst=max(v)[1] if v else None,
+                                                         over_limit=[(round(x[0], 3), x[1], round(x[2], 3)) for x in v if not x[3]])
                                                     for k, v in sorted(events.items())},
-           'lower transitions merged from chains': sum(1 for k, v in events.items() if '[' not in k for _, w, _ in v if ' chain ' in w),
+           'lower transitions merged from chains': sum(1 for k, v in events.items() if '[' not in k for x in v if x[4] and len(x[4]) > 1),
            'in-place turns (blocks/tick)': summary(turns),
            f'running turns > {RUN_TURN} deg/tick (blocks/tick)': {k: summary(v) for k, v in sorted(run_turns.items())},
            'blends ended by the time limit': sum(timeouts.values()),
@@ -479,13 +498,16 @@ def main():
            'switch: added angular speed (deg/tick)': summary(added), 'switch: over 32': len([x for x in added if x > 32]),
            'switch: worst frames': sorted(added_worst, reverse=True)[:10],
            'switch: raw angular speed (deg/tick)': summary(raw), 'pelvis yaw speed in switches (deg/tick)': summary(pelvis_rate),
-           '|twist| (deg)': summary(twist)}
+           'pelvis over 30 (+0.05 float tolerance)': len([x for x in pelvis_rate if x > 30.05]),
+           '|twist| (deg)': summary(twist), 'twist over 60 (+0.05)': len([x for x in twist if x > 60.05])}
     if cost:
         res['render cost per frame (ns)'] = {'n': len(cost), 'median': statistics.median(cost), 'p99': q(cost, 0.99)}
     if lod:
         res['LOD levels (soldier-frames)'] = dict(lod)
-    if '--json' in opt:
-        pathlib.Path(opt['--json']).write_text(json.dumps(res, indent=1, default=str))
+    if '--json' in opt:   # card 4: every event's value too
+        full = dict(res, **{'lower transitions, every event': {k: [(round(x[0], 4), x[1], round(x[2], 3), x[3]) for x in v]
+                                                                for k, v in sorted(events.items()) if '[' not in k}})
+        pathlib.Path(opt['--json']).write_text(json.dumps(full, indent=1, default=str))
     for k, v in res.items():
         if isinstance(v, dict) and all(isinstance(x, dict) for x in v.values()):
             print(k)

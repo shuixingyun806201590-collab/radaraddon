@@ -158,6 +158,11 @@ public final class SoldierRigRenderer {
         int lowerClip = SoldierRigPlan.lowerPeek(peekPose, r.carried, pv.peek ? stepping : moving, r.gaitClip, pv.peek, pv.count);
         // SOLDIER-ANIM2 (review r4 S3): a peek's settled stand / kneel is the stance a reload from it keeps
         if (pv.peek && peekPose == SoldierPose.AIM && !stepping) r.carried = SoldierRigPlan.stanceOf(lowerClip);
+        // r8 (card review M2): a loop goes to a standing / kneeling clip only once that has been wanted a tick (an AI soldier's
+        // one-frame flick run -> stand -> run is not two blends)
+        if (SoldierRigPlan.loops(lowerClip) || !SoldierRigPlan.loops(r.lowerClip)) r.staticSince = Float.NaN;
+        else if (Float.isNaN(r.staticSince)) r.staticSince = age;
+        lowerClip = SoldierRigPlan.settle(r.lowerClip, lowerClip, Float.isNaN(r.staticSince) ? 0 : age - r.staticSince);
         // SOLDIER-ANIM-P (review: foot slip): the legs turn toward the movement (within +-55) so that it runs along the clip's
         // axis; held while standing (a planted foot must not pivot), none while lying (SoldierGait.legTarget); the gait's phase
         // then advances in the legs' own frame
@@ -188,6 +193,13 @@ public final class SoldierRigRenderer {
             r.lowerFromClip = SoldierRigPlan.liveSource(first, r.lowerFrom != null, r.lowerClip);
             r.lowerFromPhase = phaseBefore;
             r.lowerFrom = first ? null : r.last.clone();
+            // card review S6: a live source starts from its own sample at the phase it was drawn at (a residue left by a time-out or
+            // a gap in r.last goes through the slew, not past it as the source's own turn)
+            if (r.lowerFromClip >= 0 && !SamModels.sampleSoldier(SoldierRigPlan.model(kind, r.lowerClip),
+                    (float) (phaseBefore * SoldierRigPlan.CYCLE_TICKS), r.lowerFrom)) {
+                r.lowerFrom = r.last.clone();
+                r.lowerFromClip = -1;
+            }
             r.lowerAt = age;
             r.lowerT = Math.min(SoldierRig.BLEND_CAP, Math.max(SoldierRig.blendTicks(r.lowerFrom, r.lower, r.isUpper, false, r.rests),
                     SoldierRigPlan.minBlend(kind, false, r.lowerClip, lowerDrawn)));
@@ -205,6 +217,9 @@ public final class SoldierRigRenderer {
             r.upperT = upperDrawn == SoldierRigPlan.SIGNAL ? Math.min(t, SoldierRigPlan.SIGNAL_BLEND_MAX) : t;   // the hand sign holds >= 4 ticks
             r.upperClip = upperDrawn;
         }
+        // review r8 S4 / card review M5: a gap (or a frame after one the rig did not draw) - drawn as it is, no blend carried over;
+        // before the weights, so this frame is the target's and the next has nothing left to jump
+        if (first) { r.lowerFrom = null; r.upperFrom = null; }
         if (r.lowerFrom != null && r.lowerFromClip >= 0) {
             int src = r.lowerFromClip;
             if (r.lowerFromPrev == null || r.lowerFromPrev.length != r.lowerFrom.length) r.lowerFromPrev = new float[r.lowerFrom.length];
@@ -225,7 +240,6 @@ public final class SoldierRigRenderer {
         SoldierRig.blend(r.upperFrom, r.upper, wu, r.isUpper, true, r.frame);
         // SOLDIER-ANIM2 (card r8): a blend's nodes turn at most the target's own turn + 30 (32 on the MOUNT / OUT_QUAD curves) a
         // tick beyond it; the blend ends at full weight once the drawn pose is on the target (or SLEW_TICKS past its length)
-        if (dt < 0) { r.lowerFrom = null; r.upperFrom = null; }   // review r8 S4: a gap - drawn as it is, no blend carried over
         r.lastFromClip = r.lowerFrom != null ? r.lowerFromClip : -1;   // harness read-back (r8: the reference rebuilt)
         r.lastFromTick = (float) (r.lowerFromPhase * SoldierRigPlan.CYCLE_TICKS);
         r.lastLowerW = r.lowerFrom == null ? 1f : wl;

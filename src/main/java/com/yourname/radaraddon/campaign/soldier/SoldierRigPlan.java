@@ -151,6 +151,16 @@ public final class SoldierRigPlan {
     }
 
     /**
+     * SOLDIER-ANIM2 (r8, card review M2: 28 of battle2's 91 chained transitions had a one-frame stand / kneel in the middle - run ->
+     * stand -> run): the lower clip drawn - a loop drawn goes to a static clip only once that has been wanted STATIC_HOLD ticks.
+     */
+    public static int settle(int drawn, int want, float wantedFor) {
+        return loops(drawn) && !loops(want) && wantedFor < STATIC_HOLD ? drawn : want;
+    }
+
+    public static final float STATIC_HOLD = 1;
+
+    /**
      * SOLDIER-ANIM2 (r8, battle2: a stop or a gait switch at running speed slid the planted foot by the body's whole travel over
      * the blend - the source frame stood frozen while the body moved on): the lower blend's source keeps playing when it is a loop
      * not itself in a blend; -1 (the frame drawn last, frozen) for the first frame, a static source, or a blend begun inside

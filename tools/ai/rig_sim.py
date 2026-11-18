@@ -532,6 +532,35 @@ def event_slip(clips, rests, pivots, parents, idx, mask, frm, to, t0, v_from, v_
     return max(acc), t > T + SLEW_TICKS
 
 
+def live_ref_bound(clips, rests, mask, n_ticks=40):
+    """Card review r8-2 M1: the live source's reference (SoldierRig.liveRef: both lower clips mixed at a fixed weight) must not
+    itself jump - for every loop source and other lower target over a tick grid: no Euler component of a lower node differs by
+    150 degrees or more (the per-component mix would flip), and the fixed-weight mix's own turn between neighbouring frames is at
+    most the larger of the two clips' own turns (+0.05). Returns (ok, largest difference, largest excess)."""
+    lower = ('stand', 'run', 'walklow', 'strafel', 'strafer', 'crouch')
+    low = [i for i in range(len(mask)) if mask[i]]
+    cache = {c: [values(clips[c]['nodes'], k * CYCLE_TICKS / n_ticks) for k in range(n_ticks)] for c in lower}
+    diff = excess = 0.0
+    for a in LOOPS:
+        for b in lower:
+            if a == b:
+                continue
+            for i in range(n_ticks):
+                a0, a1 = cache[a][i], cache[a][(i + 1) % n_ticks]
+                for j in range(0, n_ticks, 2):
+                    b0, b1 = cache[b][j], cache[b][(j + 1) % n_ticks] if b in LOOPS else cache[b][j]
+                    for n in low:
+                        diff = max(diff, max(abs(wrap(b0[n, k] - a0[n, k])) for k in range(3, 6)))
+                    for w in (0.25, 0.5, 0.75):
+                        m0, m1 = mix(a0, b0, w, mask), mix(a1, b1, w, mask)
+                        for n in low:
+                            own = angle(rot(rests[n], m0[n, 3:6]), rot(rests[n], m1[n, 3:6]))
+                            sa = angle(rot(rests[n], a0[n, 3:6]), rot(rests[n], a1[n, 3:6]))
+                            sb = angle(rot(rests[n], b0[n, 3:6]), rot(rests[n], b1[n, 3:6]))
+                            excess = max(excess, own - max(sa, sb))
+    return diff < 150 and excess <= 0.05, diff, excess
+
+
 def lower_events(clips, rests, pivots, parents, idx, mask, shift=None, quiet=False):
     """Every lower transition at the rated speeds; starts with the legs turning back from 0..180 degrees."""
     shift = SWITCH_PHASE if shift is None else shift
@@ -592,6 +621,10 @@ def run(every, rig):
         if kind == 'rifle':   # the lower clips are the same for every kind (same legs); the chains run with the rifle's transitions
             good &= loop_check(clips, rests)
             good &= lower_events(clips, rests, pivots, parents, idx, masks['lower'])[0]
+            lr_ok, lr_diff, lr_excess = live_ref_bound(clips, rests, masks['lower'])
+            print(f"  live source reference: largest component difference {lr_diff:.1f} (< 150), fixed-weight mix's own turn over the "
+                  f"larger clip's {lr_excess:.2f} (<= 0.05) {'ok' if lr_ok else 'FAIL'}")
+            good &= lr_ok
         ok, t = transitions(kind, clips, rests, masks, lambda c, k=kind: rig.has(k, c))
         good &= ok
         table += t

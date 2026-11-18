@@ -204,6 +204,7 @@ MUTANTS = [
     ('soldier/SoldierRig.java', 'double allowed = nodeAngle(refPrev, refNow, n, rests) + maxAdd * Math.max(0f, dt);', 'double allowed = maxAdd * Math.max(0f, dt);', "anim2"),
     ('soldier/SoldierRig.java', 'double allowed = nodeAngle(refPrev, refNow, n, rests) + maxAdd * Math.max(0f, dt);', 'double allowed = nodeAngle(refPrev, refNow, n, rests) + maxAdd;', "anim2"),
     ('soldier/SoldierRigPlan.java', 'if (prevLower == lower) return phase;', '', "anim2"),
+    ('soldier/SoldierRigPlan.java', 'return loops(drawn) && !loops(want) && wantedFor < STATIC_HOLD ? drawn : want;', 'return want;', "anim2"),
     ('soldier/SoldierRig.java', 'return Float.isNaN(drawnAge) || Math.abs(drawnAge - (age - dt)) > 0.02f && Math.abs(drawnAge - age) > 0.02f;', 'return Float.isNaN(drawnAge);', "anim2"),
     ('soldier/client/SoldierRigRenderer.java', 'int peekPose = want == SoldierPose.SIGNAL ? SoldierPose.AIM : want;', 'int peekPose = want;', "anim2"),
     ('soldier/client/SoldierRigRenderer.java', 'if (pv.peek && peekPose == SoldierPose.AIM && !stepping) r.carried = SoldierRigPlan.stanceOf(lowerClip);', '', "anim2"),
