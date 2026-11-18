@@ -133,6 +133,8 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 	 * {@code thrFrom} at game time {@code thrAt} (−1: none, full) toward {@code thrTo} at {@code thrRate} a tick.
 	 */
 	private long thrAt = -1L;
+	/** LIMB-5 R1: game time a driver's walk ended here (both sides; not saved): the joints back at LimbPose#RETURN_SERVO. */
+	private long walkEnded = Long.MIN_VALUE / 2;
 	private double thrFrom = 1.0, thrTo = 1.0, thrRate;
 	private long gaitStart, gaitStop = -1L;
 	private double gaitCycle = Double.POSITIVE_INFINITY, gaitPhase, gaitStride, gaitLift, gaitHeight, gaitDuty = LimbGait.duty(LimbGait.TROT);
@@ -616,6 +618,11 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		return true;
 	}
 
+	/** LIMB-5 R1: the walk's planned speed (m/s; what the legs allow of the speed asked). */
+	public double gaitSpeed() {
+		return gaitSpeed;
+	}
+
 	/** LIMB-5: this walk's throttle at game time {@code now} (0..1; 1 when no driver asked). */
 	public double throttleNow(long now) {
 		return thrAt < 0L ? 1.0 : LimbDriveMath.throttleAt(thrAt, thrFrom, thrTo, thrRate, now);
@@ -632,7 +639,8 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		thrFrom = throttleNow(now);
 		thrAt = now;
 		thrTo = LimbDriveMath.clamp(to);
-		thrRate = LimbDriveMath.rate(gaitSpeed);
+		// R1: down (braking) faster than up; each change keeps its own rate (TR), so the clients reckon the same
+		thrRate = thrTo < thrFrom ? LimbDriveMath.rateDown(gaitSpeed, gaitRamp) : LimbDriveMath.rate(gaitSpeed, gaitRamp);
 		commanded();
 		return true;
 	}
@@ -649,7 +657,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		thrAt = now;
 		thrFrom = 1.0;
 		thrTo = 1.0;
-		thrRate = LimbDriveMath.rate(gaitSpeed);
+		thrRate = LimbDriveMath.rate(gaitSpeed, gaitRamp);
 		commanded();
 	}
 
@@ -799,18 +807,29 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		int pattern = gait;
 		boolean walk = pattern == LimbGait.TROT || pattern == LimbGait.CRAWL;
 		// LIMB-5: a driver's walk (#driven) whose ship has no driver - the server restarted, the chunks unloaded and came back,
-		// the driver let go long ago (LimbDrive#ORPHAN_TICKS) - stops as /radar_limb stop does: no one else would ever stop it
+		// the driver let go long ago (LimbDrive#ORPHAN_TICKS) - stops: no one else would ever stop it. R1: braking as a driver
+		// letting go does (the throttle down, then it stands at none) - the gait's own stop ramps down as slowly as it started
+		// (5 m/s: 3.4 s, then 0.3 m/s on); a turn on the spot stops as /radar_limb stop does
 		if (server && walk && thrAt >= 0L && gaitStop < 0L && now >= gaitStart && level instanceof ServerLevel own
 				&& !LimbDrive.drives(VsPhysics.shipId(VsPhysics.shipAt(own, worldPosition)))) {
-			stopGait(now);
+			if (spinning() || throttleNow(now) <= 0.0) {
+				stopGait(now);
+			} else if (thrTo > 0.0) {
+				setThrottle(now, 0.0);
+			}
 		}
 		double ticks = now - gaitStart, stopTicks = gaitStop >= 0L ? now - gaitStop : -1.0;
 		// LIMB-5: a walk at no throttle steps in place (no stride, LimbLegControl#steer); stopped so, it ends at once - no stride
-		// to ramp down (the stop's ramp would step on in place for a cycle)
-		boolean idle = walk && throttleNow(now) <= 0.0;
+		// to ramp down (the stop's ramp would step on in place for a cycle). R1: each leg once its foot is down - ended in its
+		// swing, the lifted leg took the stand's speed (LimbGait#STAND_SPEED) to come down, and a turn on the spot asked then
+		// waited for it (real game after 5 m/s: 2.5 s)
+		boolean idle = walk && throttleNow(now) <= 0.0 && (gaitStop < 0L || now < gaitStart || !stepping(ticks));
 		if (walk && (now < gaitStart || gaitStop >= 0L && (idle || LimbGait.stopped(stopTicks, gaitRamp)))) {
 			pattern = LimbGait.STAND;
 			if (server && gaitStop >= 0L) {
+				if (thrAt >= 0L) {
+					walkEnded = now;   // R1: a driver's walk (the client sees it end in #read)
+				}
 				gait = LimbGait.STAND;
 				gaitStop = -1L;
 				thrAt = -1L;   // LIMB-5: the walk's throttle goes with it
@@ -853,11 +872,18 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		double speed = pattern == LimbGait.STAND ? LimbPose.standServo(jumping, poseMoving(now), LimbPose.gap(s.values(), t)) : LimbGait.walkSpeed(g, l);
 		if (pattern == LimbGait.STAND && (lieStart >= 0L || holdStart >= 0L && now - holdStart < LimbPose.HOLD_TICKS)) {
 			speed = LimbPose.standServo(true, false, 0.0);   // R3g: lying down's as a jump's; R3i: moving over the feet left too
+		} else if (pattern == LimbGait.STAND && !jumping && now - walkEnded < LimbPose.RETURN_TICKS) {
+			speed = Math.max(speed, LimbPose.RETURN_SERVO);   // LIMB-5 R1: a driver's walk just ended
 		}
 		for (int i = 0; i < s.size(); i++) {
 			s.setSpeed(i, speed);
 			s.setTarget(i, i < t.length ? t[i] : 0.0);
 		}
+	}
+
+	/** LIMB-5 R1: this leg's foot in its swing {@code ticks} into the walk (LimbLegControl#phaseOf). */
+	private boolean stepping(double ticks) {
+		return LimbLegControl.phaseOf(params(gait), ticks)[1] > 0.5;
 	}
 
 	/** This leg's gait as saved ({@code pattern}: this tick's - standing before a walk's start / after its stop). */
@@ -1299,7 +1325,12 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		foot = assembled && ft != null && ft.length == 3 ? ft : null;
 		leg = null;
 		CompoundTag g = compound.contains(NBT_GAIT, Tag.TAG_COMPOUND) ? compound.getCompound(NBT_GAIT) : null;
+		int gaitWas = gait;
+		long thrWas = thrAt;
 		gait = g == null ? LimbGait.OFF : Math.max(LimbGait.OFF, Math.min(LimbGait.CRAWL, g.getInt("M")));
+		if (clientPacket && level != null && (gaitWas == LimbGait.TROT || gaitWas == LimbGait.CRAWL) && thrWas >= 0L && gait == LimbGait.STAND) {
+			walkEnded = level.getGameTime();   // LIMB-5 R1: as the server's #gaitTargets - a driver's walk ended
+		}
 		feet = g != null && g.getBoolean("F");
 		relaxing = g != null && g.getBoolean("R");
 		gaitStart = g == null ? 0L : g.getLong("S0");

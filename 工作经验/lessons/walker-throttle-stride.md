@@ -2,7 +2,7 @@
 
 - 状态：离线已验（`tools/ai/test_limb_walk.py` 油门用例）；容器真客户端见 [LIMB-5](../../docs/ai/tasks/2026-11-18-limb5-walker-driver.md) 结果段
 - 适用范围：步态中途改速度而不重新规划（驾驶员油门 `LimbGaitParams.throttle`）；同类“行走中把某量渐变到 0”的做法（停步 ramp 也有同样的溜行）
-- 检索词：油门、throttle、ramp、步幅、溜行、对角两腿、原地踏步、停不住、松开 W、偏航、steer、LimbLegControl
+- 检索词：油门、throttle、ramp、步幅、溜行、对角两腿、原地踏步、停不住、松开 W、偏航、steer、LimbLegControl、高速转向、侧向加速度、LAT_MAX、档位、刹车、20 m/s
 - 来源：LIMB-5 驾驶（用户 11-18：“那现在能否让驾驶员去操作了？”）
 
 ## 事实与根因
@@ -16,9 +16,17 @@
 - 油门为 0 时收到停止：步行立即结束（没有步幅可收），否则停步 ramp 还要原地踏一个周期。
 - 无效：油门 0 时把步态切成站立目标（同参数）——模拟器里结果与 ramp 0 完全相同，溜行照旧；停步后能刹住是因为换成了站立计划的参数，不是“站立”本身。
 
+## R1：高速档（用户 11-18 要 ≥ 20 m/s，看过证据后定 18）
+- 转向按速度限：侧向加速度 ≤ 1.31 m/s²（18 m/s 4.2°/s，5 m/s 仍 15°/s）。并按 1 m/s³ 渐入渐出（`LimbDriveLogic.turnStep`），实机 23 m/s 一 tick 切入切出倾 10.9° / 13.5°。速度取腿上的规划速度。
+- 油门升不慢于步行起步（23 m/s 4 s 倾 7.4°，3 s 几乎翻）；刹车按 3 m/s²。
+- 停步每腿等脚落地；驾驶员步行停后关节 60°/s 回站姿。5 m/s 小跑踝关节离站姿 31°，按 20°/s 收回时原地转要等 1.85 s。
+- 20 m/s 以上的根因：冲刺步态对“控制看到的车身落后物理、且每 tick 落后不同”很敏感。离线每 tick 随机落后 0–3 物理步：18 m/s ≤ 4.3°，20 一次 13.5°，21+ 翻；实机 23 m/s 转弯 / 刹车约 1/4 次侧倾 13–31°（一侧两腿被压短）。
+- 无效 / 未采用：姿态按速度往前推 2 步（固定滞后有效，随机滞后无效，实机无改善）；单改调平增益 / 站立变化率；刹车更快（5 m/s 0.3–1.4 s 刹，停稳 1.25–2.4 s 乱跳）。
+
 ## 下次如何验证
-1. `python tools/ai/test_limb_walk.py`：`throttle*` 五个用例（直走 / 拱腿 / 5 m/s / 转弯中松开 ×2）、`unit throttle_stride`、变异“油门不乘步幅”。
+1. `python tools/ai/test_limb_walk.py`：`throttle*` 用例（直走 / 拱腿 / 5 m/s / 18 m/s / 转弯中松开 ×2）、`*turnstop` 驾驶员松开流程、`topturn*`、`unit throttle_stride` / `drive_gears` / `drive_table` / `throttle_rate_ramp`、变异“油门不乘步幅”“高速转向不限”“最高挡油门按跑的加速度”“转向一 tick 切到位”。
 2. 诊断：`THR_TRACE=1` 跑模拟器打印每 2 tick 的油门与速度（`THR` 行）。
+3. 高速稳定性：模拟器参数 `lagjit=3 seed=N`（每 tick 随机落后 0–3 物理步），例：`standwalk 2 18 40000 32 legs3 turn=4.170@13 straight=18 thr=0@18 idlestop jerk lagjit=3 seed=1`。
 
 ## 定位入口
 `limb/LimbLegControl#steer`、`limb/LimbDriveMath`、`limb/LimbBaseBlockEntity#setThrottle` / `#gaitTargets`、`limb/LimbDriveLogic#decide`（WALKING 分支）。
