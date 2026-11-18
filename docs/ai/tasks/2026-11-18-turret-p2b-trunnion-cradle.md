@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：草稿（待审卡；11-18 按整合会话正式派工的范围改过一次：加两种涂装）
+- 状态：草稿（审卡 11-18：修后可开工，见第 8 段；8.1 四条必改已改进卡，等审查会话复核卡面放行；8.1 第 2 条"只装炮口朝耳轴朝向的炮"**待整合会话批**）
 - 来源：策划卡 [PL-023](../plans/PL-023-turret-loader-20261118.md) Q4；用户 11-18 对 v3 "就这样吧"；涂装"可能两个颜色都保留"→ 两种都上，默认沙色（整合会话 11-18 正式派工）
 - 执行：turret-loader 执行会话（写 P1 / P2 的同一会话）；允许替代：无
 - 准入：推送 GitHub；能跑容器真客户端并录像（`tools/ai/turret/realgame/`，TK-017）
@@ -10,7 +10,7 @@
 - 基线：`feat/turret-loader@d537192d`｜分支名：`feat/turret-loader`（继续同一分支）
 - 部署：本卡不部署；合并整合线后由 Grok 4.6 部署
 - 相关技术卡：[TK-022](../../../工作经验/tech/TK-022-turret-ring.md)（炮塔 / 耳轴）、[TK-ART-001](../../../工作经验/tech/TK-ART-001-minecraft-pixel-materials.md)（像素材质；邻面剔除教训）、TK-017（容器真客户端）、TK-005（两层旋转不嵌套）
-- 不许碰：Registry ID、存档键、网络包；`TurretTrunnionBlockEntity` 的装炮 / 开火 / 姿态逻辑；blueprint、rcws、crane、destruction 下的文件；`turret_trunnion_carried` 空模型；`campaign/CampaignStateNames`（JRN-1，只核对不改）；`RadarPartialModels`、`ClientSetup`（共享文件，本卡用自己的客户端类，不往里加）
+- 不许碰：Registry ID、存档键、网络包；`TurretTrunnionBlockEntity` 的装炮 / 开火 / 姿态逻辑（例外：`assembleGun` 的方向判定一行，见第 3 段，待整合会话批）；blueprint、rcws、crane、destruction 下的文件；`turret_trunnion_carried` 空模型；`campaign/CampaignStateNames`（JRN-1，只核对不改）；`RadarPartialModels`、`ClientSetup`（共享文件，本卡用自己的客户端类，不往里加）
 
 ## 1 目标与玩家可见结果
 耳轴从"Create 外壳贴图的占位整块"换成 v3 模型：一格里是沙色的固定炮架（底板、两根轴承座立柱、高低机齿轮箱、液压站）；枪炮钢灰色的摇架夹着炮，**炮仰多少摇架就仰多少**，炮塔转动时摇架跟着炮塔走。没装炮时摇架水平停在耳轴朝向上。放下是沙色；手持绿色染料右键变绿色，黄色或棕色染料右键变回沙色，消耗一份染料（创造模式不消耗）。摇架两种涂装下都是同一个灰色模型。
@@ -19,11 +19,13 @@
 - 现有方块：`R/turret/TurretTrunnionBlock.java:38-43`（`strength(4,12)`、`dynamicShape()`，没有 `noOcclusion`）；形状 `:71-79`：在激活炮塔上（`TurretFrames.live`）为空，否则整块。
 - 方块状态 `A/blockstates/turret_trunnion.json`：`facing × carried`；`carried=true` 用空模型 `turret_trunnion_carried`（炮塔转起来时由构件里的占位格画 `turret_trunnion`）。模型朝北 = 炮口方向，其余朝向靠 `y` 旋转。
 - 仰角：`TurretTrunnionBlockEntity.pitch()`（度，上为正，服务端伺服为准，客户端 `CraneRigFollow` 跟随）；伺服有带插值的 `CraneRigServo.value(0, partialTicks)`（座圈的 `yaw(float)` 就是这么取的，`R/turret/TurretRingBlockEntity.java:139-142`）。耳轴目前**没有**带插值的取值方法。
-- 炮的方向：装炮只要求炮身轴线与耳轴朝向同轴（`TurretTrunnionBlockEntity.assembleGun` 的 `along.getAxis() != facing().getAxis()` 判定），**炮口可以与耳轴朝向相反**。CBC 仰角符号见 `pitchSign(along)`。炮的枢轴 = 耳轴上方一格的中心（方块内坐标 0.5, 1.5, 0.5）；美术 README 的炮轴 y 24 px、z 8 px 与此一致。
+- 炮的方向：装炮只要求炮身轴线与耳轴朝向同轴（`TurretTrunnionBlockEntity.assembleGun` 的 `along.getAxis() != facing().getAxis()` 判定），**炮口可以与耳轴朝向相反**；竖直搭的炮（`along` 为 UP / DOWN）因为 `isHorizontal()` 为假，这条判定被跳过，也装得上（审卡 8.1 第 2 条查出；P2 的 `pose()` 没为竖直炮设计）。CBC 仰角符号见 `pitchSign(along)`。炮的枢轴 = 耳轴上方一格的中心（方块内坐标 0.5, 1.5, 0.5）；美术 README 的炮轴 y 24 px、z 8 px 与此一致。
 - 炮塔转动时的画法：`TurretFrames.renderTurn(level, pos, partial)` 返回 `{枢轴相对本格的 x, y, z, 转角}` 或 null（`R/turret/TurretFrames.java:130-137`）；用法见 `R/client/RcwsStationRenderer.java:44-49`（平移到枢轴、绕 +Y 转 −角度、平移回来）。
 - 美术：`tools/ai/gen_turret_trunnion_art.py --mod` 一次写三个模型各配一张贴图：`turret_trunnion`（沙色，沿用原名）、`turret_trunnion_green`、`turret_trunnion_cradle`；涂装名里沙色 = `tan`。方块状态、物品模型、渲染器归本卡。README 的建议做法：一个方块一个物品、加状态 `paint`、染料换色、不新增注册 ID。
 - 现有状态定义：`R/turret/TurretTrunnionBlock.java:44-49`（`FACING`、`TurretRegistry.CARRIED`）。激活炮塔时构件里的占位格取的是真方块当时的状态（`R/turret/TurretAssembler.java:95-97` 只把世界里那份改成 `carried=true`），所以占位格会带着当时的涂装。
 - 存档兼容（要核对的点）：原版读方块状态时，存档里没有的属性取默认值，所以已放下的耳轴读回来是默认沙色；JRN-1 的名字表（`R/campaign/CampaignStateNames.java`，[经验](../../../工作经验/lessons/campaign-state-names-1117.md)）用 `BlockStateParser` 按名字读写，旧名字里没有 `paint` 同样落到默认值；反过来旧版 jar 读到带 `paint` 的名字会解析失败、读成空气——只能往前部署，与 JRN-1 已写明的限制相同。细节与避让尺寸见 [美术 README](../assets/turret_trunnion_20261118/README.md)：固定件不高于 8 px；立柱左右各伸出 3 px；摇架前颈伸进炮管格 6 px、炮尾防护伸进炮尾格 5 px；齿弧和减重孔靠 cutout。
+- 构件里的占位格不会再画一份摇架：Create 只在方块带 NBT 时才在客户端建方块实体（`Contraption.readBlocksCompound`），`TurretContraption.addStandIn` 的 NBT 为空（审卡 8.3）。
+- `ModelBlockRenderer.renderModel` 不按面方向乘亮度，配区块层的 `RenderType.cutout()` 画出来顶面和侧面一样亮（审卡 8.1 第 3 条）。
 - 抄来的不变量：
   - TK-ART-001：不是整块的模型必须 `noOcclusion()`，否则邻块贴着它的面被剔掉，透视世界。
   - TK-022：炮的姿态只有耳轴伺服 + 炮塔伺服两个来源；两层旋转都绕竖轴相加，不嵌套（TK-005）。本卡只读这两个值来画，不写。
@@ -41,14 +43,15 @@
   2. 取烘焙模型：`Minecraft.getInstance().getModelManager().getModel(CRADLE)`；是缺失模型就不画（WARN 一次）。
   3. 姿态（`PoseStack`，顺序定死）：
      - `turn = TurretFrames.renderTurn(level, pos, partial)`，非空则照 `RcwsStationRenderer:44-49` 叠上炮塔转角；
-     - 平移到 (0.5, 0, 0.5)，绕 +Y 转到炮的方向：装了炮用 `gun().getInitialOrientation()`，没装炮用 `facing()`（模型朝北，转角 = 180 − `toYRot()`，与方块状态的 `y` 旋转同一约定，实现时用四个朝向的截图核对）；平移回来；
+     - 平移到 (0.5, 0, 0.5)，绕 +Y 转到 `facing()`（模型朝北，与方块状态的 `y` 旋转同一约定，用四个朝向的截图核对）；平移回来。装炮只接受炮口朝 `facing()` 的炮（见"修改"），所以"按炮的方向"和"按耳轴朝向"是同一回事，齿弧始终在齿轮箱一侧；
      - 平移到枢轴 (0.5, 1.5, 0.5)，绕模型的左右轴（X）转仰角 `be.pitch(partial)`，上为正对应炮口抬起；平移回来。
-  4. 画：`blockRenderer.getModelRenderer().renderModel(pose.last(), buffer.getBuffer(RenderType.cutout()), null, model, 1, 1, 1, light, OverlayTexture.NO_OVERLAY, ModelData.EMPTY, RenderType.cutout())`。
-  5. 光照：不在炮塔上用传入的 `light`；在激活炮塔上改取被带到的位置的光照——`LevelRenderer.getLightColor(level, BlockPos.containing(TurretFrames.point(level, pos, 枢轴点, partial)))`（原格可能已被车体挡住）。
-  - `shouldRenderOffScreen` 返回 true；`getViewDistance` 用默认。
+  4. 画：用实体格式的 `Sheets.cutoutBlockSheet()`（实体着色器按法线算分面明暗，与原版在区块外画方块模型同法），`blockRenderer.getModelRenderer().renderModel(pose.last(), buffer.getBuffer(Sheets.cutoutBlockSheet()), null, model, 1, 1, 1, light, OverlayTexture.NO_OVERLAY, ModelData.EMPTY, null)`。若截图里顶面与侧面仍一样亮，改成自己按面乘亮度（上 1.0、南北 0.8、东西 0.6、下 0.5，按转过之后的法线取），并写进第 6 段。
+  5. 光照：不用传进来的本格光照。不在炮塔上：取炮那一格 `LevelRenderer.getLightColor(level, be.gunCell())`（摇架大部分在那一格，与炮实体一致）。在激活炮塔上：取 `BlockPos.containing(TurretFrames.point(level, pos, Vec3.atCenterOf(be.gunCell()), partial))` 的光照（船上这个点与炮实体同在船坞坐标）。
+  - `shouldRenderOffScreen`：只在被炮塔带着时（`TurretFrames.live(level, pos)`）返回 true，其余 false（否则所有耳轴都进全局列表，每帧都画、不做遮挡剔除）；`getViewDistance` 用默认 64。
 
 **修改**
 - `TurretTrunnionBlockEntity`：
+  - **`assembleGun` 的方向判定改成 `along != facing()` 就拒装**（现在只拒不同轴），提示改为"炮口要朝耳轴指向的方向"（沿用 `axis` 这条 lang 键，改文案）；一行判定同时排除反向和竖直的炮。**待整合会话批**；不批则退回"按炮的方向画"，并在第 6 段写明反向时齿弧不咬合、竖直炮不画摇架，作为已知限制交用户。
   - 加 `public double pitch(float partialTicks)`（`servo.value(0, partialTicks)`），只读；
   - 覆写 `getRenderBoundingBox()`：不在炮塔上 = 本格外扩 2 格；在激活炮塔上（`TurretFrames.live`）= `INFINITE_EXTENT_AABB`（被带着转，原格的盒子不再代表它在哪）。
   - 其余逻辑不动。
@@ -69,16 +72,16 @@
 
 ## 4 验收（不许删改；要改先在卡上申请）
 容器真客户端（TK-017，无光影），每条附截图或日志行：
-1. **模型换上**：单独耳轴（没装炮）四个朝向各一张截图 → 沙色固定炮架 + 水平的灰色摇架，摇架朝向 = 耳轴朝向；贴着耳轴四周和上下放整块方块，邻块朝耳轴的面都在（`noOcclusion` 生效，没有透视）。
+1. **模型换上**：单独耳轴（没装炮）四个朝向各一张截图 → 沙色固定炮架 + 水平的灰色摇架，摇架朝向 = 耳轴朝向；截图里摇架顶面和侧面明暗不同；贴着耳轴四周和上下放整块方块，邻块朝耳轴的面都在（`noOcclusion` 生效，没有透视）。
 2. **摇架随炮俯仰**：装 CBC 钢制炮，命令仰到 +25°、再到 −10°，各停稳后截图：摇架夹着药室、与炮管同一条线；日志里渲染用的仰角 = `pitch()`（差 < 0.1°）。
-3. **炮口与耳轴朝向相反**：把炮反着搭（同轴、炮口朝耳轴背面）→ 摇架朝炮口方向，仰起时与炮同向抬起（截图）。这是回归点：只按 `facing()` 画会前后颠倒。
-4. **在炮塔上**：耳轴在激活炮塔里，炮塔转到 37°、炮仰 20° → 截图里固定炮架（构件占位格画的）、摇架（渲染器画的）、CBC 炮三者对齐，摇架没有留在原格；炮塔收起后回到原格。
+3. **反着搭 / 竖着搭的炮拒装**：炮口朝耳轴背面（同轴反向）→ 拒装并提示，炮件方块原样不动；炮竖直搭在耳轴上 → 同样拒装。炮口朝耳轴朝向 → 照常装上（正例）。这是回归点。
+4. **在炮塔上**：耳轴在激活炮塔里，炮塔转到 37°、炮仰 20° → 截图里固定炮架（构件占位格画的）、摇架（渲染器画的）、CBC 炮三者对齐，摇架没有留在原格，且只有一份摇架（占位格不另画）；炮塔收起后回到原格。在倾斜的 VS 船上做（现有 P 场景）；另加：玩家走开 40 格再回来，摇架还在（截图）。
 5. **形状**：不在炮塔上时，准星对着耳轴上半格（y > 8 px）点不到耳轴，对着下半格点得到；玩家能站在 8 px 高的面上（日志：`getShape` 的上界 = 0.5）。
-6. **回归测试在旧代码上失败**：第 3 条在"朝向只取 `facing()`"的改错版本上失败（贴输出）；第 1 条的"没有透视"在去掉 `noOcclusion` 的版本上失败。
+6. **回归测试在旧代码上失败**：第 3 条在"只判同轴"的版本（即现在的代码）上失败（贴输出）；第 1 条的"没有透视"在去掉 `noOcclusion` 的版本上失败。
 9. **涂装**：放下的耳轴是沙色（截图）；真使用键 + 绿色染料 → 变绿、手里少 1 个（截图 + 日志：状态 `paint=green`、数量 n−1）；再点一次绿色染料 → 不变、不消耗；棕色染料 → 变回沙色；创造模式不消耗；在激活炮塔上点染料 → 提示、不变、不消耗。换色前后 `facing`、装着的炮、仰角都不变。
 10. **涂装进炮塔**：绿色耳轴所在的炮塔激活后，转起来的固定炮架仍是绿色（占位格带着涂装）；收起后原格仍是绿色。
-11. **旧存档默认值**：用不带 `paint` 的状态 NBT（`{Name:"radaraddon:turret_trunnion",Properties:{facing:"east",carried:"false"}}`）经 `NbtUtils.readBlockState` 读入 → `paint=tan`、`facing=east`；用不带 `paint` 的名字经 `BlockStateParser`（JRN-1 名字表用的那条路）解析 → 同样结果；带 `paint=green` 的状态序列化再解析回来不变。日志各一行。
-7. **不退化**：现有容器全套（基线 118 项）仍全过；`test_turret_pure.sh --mutate` 仍 22 / 22。
+11. **旧存档默认值**：用不带 `paint` 的状态 NBT（`{Name:"radaraddon:turret_trunnion",Properties:{facing:"east",carried:"false"}}`）经 `NbtUtils.readBlockState` 读入 → `paint=tan`、`facing=east`；用不带 `paint` 的名字经 `BlockStateParser`（JRN-1 名字表用的那条路）解析 → 同样结果；带 `paint=green` 的状态序列化再解析回来不变。日志各一行。（审卡要求"离线测试"：`BlockStateParser` 要游戏的方块注册表，纯 Java 离线跑不了，所以放在容器真客户端里调真解析器；`TurretPaint.ofDye` 之外没有可离线测的纯逻辑。）
+7. **不退化**：现有容器全套（基线 = 第 23 轮 118 项）仍全过；`test_turret_pure.sh --mutate` 仍 22 / 22。
 8. **录像**：一段容器真客户端录像——单独耳轴装炮后从 −10° 仰到 +60° 再放平；用染料换成绿色再换回沙色；随后在炮塔上边转边仰。入库到 `docs/ai/tasks/evidence/turret-p2b/`。
 - 游戏内检查项（交整合卡清单）：开光影看摇架明暗是否与炮一致；远处（> 64 格）摇架是否还在；耳轴两侧贴着方块时立柱穿进邻块 3 px 是否可接受。
 
@@ -96,7 +99,9 @@
 
 ## 7 风险与未知
 - 模型朝北时"绕 X 转正角"是抬起还是压低、以及朝向转角的正负，要靠第 2 / 3 条的截图定，不凭推算；卡里只定"上为正 = 炮口抬起"。
-- `renderModel` 画出的面按模型自带的分面明暗，可能与 CBC 炮（构件渲染）的明暗略有差别；软件渲染的容器里看不出光影差别，留给游戏内检查。
+- 实体着色器算出的分面明暗可能与 CBC 炮（构件渲染）、固定炮架（区块网格）略有差别；光影包下的差别留给游戏内检查。
+- 改方向判定后，原来能装上的反向 / 竖直炮（P2 行为）不再能装；已在世界里装着的这类炮不受影响（判定只在装炮时），但它们的摇架会按 `facing()` 画、与炮对不上——只影响容器测试世界，用户包里 P2 还没部署。
+- 船上的耳轴在船坞坐标里进全局渲染列表，加上 VS 的距离判定是新组合（审卡 8.2），由第 4 条"走开 40 格再回来"覆盖。
 - 在激活炮塔上用 `INFINITE_EXTENT_AABB` 意味着这类耳轴不做视锥剔除；一座炮塔通常一两个，代价可忽略，但要写明。
 - 立柱和摇架伸出本格的部分不参与碰撞和选择；玩家可能觉得"看得见点不到"。
 - 方块状态数从 8 变 16；构件里的占位格、蓝图 / 入库里存的状态都会带 `paint`，旧蓝图里没有它时按默认沙色读入（第 11 条只验了原版和 JRN-1 两条读法，蓝图自己的读法若不同要在执行时补查并写进第 6 段）。
