@@ -128,6 +128,12 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 	 */
 	private long holdStart = -1L;
 	private double gaitHoldAlong, gaitHoldSide;
+	/**
+	 * LIMB-5 (user 11-18 「那现在能否让驾驶员去操作了」): a driver's throttle on this walk (LimbDriveMath#throttleAt): from
+	 * {@code thrFrom} at game time {@code thrAt} (−1: none, full) toward {@code thrTo} at {@code thrRate} a tick.
+	 */
+	private long thrAt = -1L;
+	private double thrFrom = 1.0, thrTo = 1.0, thrRate;
 	private long gaitStart, gaitStop = -1L;
 	private double gaitCycle = Double.POSITIVE_INFINITY, gaitPhase, gaitStride, gaitLift, gaitHeight, gaitDuty = LimbGait.duty(LimbGait.TROT);
 	private int gaitDir = 1;
@@ -473,6 +479,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		lieStart = -1L;   // R3g: a new gait ends lying down
 		holdStart = -1L;   // R3i: and standing over the feet a lost leg left
 		gaitHoldAlong = gaitHoldSide = 0.0;
+		thrAt = -1L;   // LIMB-5: a new walk goes at its own speed until a driver asks otherwise
 		if (mode == LimbGait.STAND) {
 			ctl.reset();
 		}
@@ -532,6 +539,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		lieStart = -1L;
 		holdStart = -1L;
 		gaitHoldAlong = gaitHoldSide = 0.0;
+		thrAt = -1L;
 		gait = LimbGait.OFF;
 		gaitStop = -1L;
 		relaxing = feet;
@@ -591,6 +599,43 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		return true;
 	}
 
+	/** LIMB-5: this walk's throttle at game time {@code now} (0..1; 1 when no driver asked). */
+	public double throttleNow(long now) {
+		return thrAt < 0L ? 1.0 : LimbDriveMath.throttleAt(thrAt, thrFrom, thrTo, thrRate, now);
+	}
+
+	/**
+	 * LIMB-5, server: a driver's throttle on this walk - from where it is now toward {@code to} (0..1) at the gait's own
+	 * acceleration (LimbDriveMath#rate of the walk's speed). False when not walking or turning on the spot.
+	 */
+	public boolean setThrottle(long now, double to) {
+		if (!walking() || spinning()) {
+			return false;
+		}
+		thrFrom = throttleNow(now);
+		thrAt = now;
+		thrTo = LimbDriveMath.clamp(to);
+		thrRate = LimbDriveMath.rate(gaitSpeed);
+		commanded();
+		return true;
+	}
+
+	/**
+	 * LIMB-5, server: this walk (or turn on the spot) is a driver's - its throttle recorded at full when none yet (TA..TR, so it
+	 * is saved): without a driver for its ship later (the server restarted, the chunks unloaded and came back) it stops itself
+	 * ({@link #gaitTargets}); a walk asked by command (none recorded) walks on as ever.
+	 */
+	public void driven(long now) {
+		if (!walking() || thrAt >= 0L) {
+			return;
+		}
+		thrAt = now;
+		thrFrom = 1.0;
+		thrTo = 1.0;
+		thrRate = LimbDriveMath.rate(gaitSpeed);
+		commanded();
+	}
+
 	/** R3i: standing over the feet a lost leg left (LimbWalk#legLost). */
 	public boolean holding() {
 		return holdStart >= 0L;
@@ -616,6 +661,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		lieStart = -1L;
 		holdStart = -1L;
 		gaitHoldAlong = gaitHoldSide = 0.0;
+		thrAt = -1L;
 		gait = LimbGait.OFF;
 		gaitStop = -1L;
 		relaxing = false;
@@ -735,12 +781,22 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		}
 		int pattern = gait;
 		boolean walk = pattern == LimbGait.TROT || pattern == LimbGait.CRAWL;
+		// LIMB-5: a driver's walk (#driven) whose ship has no driver - the server restarted, the chunks unloaded and came back,
+		// the driver let go long ago (LimbDrive#ORPHAN_TICKS) - stops as /radar_limb stop does: no one else would ever stop it
+		if (server && walk && thrAt >= 0L && gaitStop < 0L && now >= gaitStart && level instanceof ServerLevel own
+				&& !LimbDrive.drives(VsPhysics.shipId(VsPhysics.shipAt(own, worldPosition)))) {
+			stopGait(now);
+		}
 		double ticks = now - gaitStart, stopTicks = gaitStop >= 0L ? now - gaitStop : -1.0;
-		if (walk && (now < gaitStart || gaitStop >= 0L && LimbGait.stopped(stopTicks, gaitRamp))) {
+		// LIMB-5: a walk at no throttle steps in place (no stride, LimbLegControl#steer); stopped so, it ends at once - no stride
+		// to ramp down (the stop's ramp would step on in place for a cycle)
+		boolean idle = walk && throttleNow(now) <= 0.0;
+		if (walk && (now < gaitStart || gaitStop >= 0L && (idle || LimbGait.stopped(stopTicks, gaitRamp)))) {
 			pattern = LimbGait.STAND;
 			if (server && gaitStop >= 0L) {
 				gait = LimbGait.STAND;
 				gaitStop = -1L;
+				thrAt = -1L;   // LIMB-5: the walk's throttle goes with it
 				commanded();
 			}
 		}
@@ -754,6 +810,9 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 			return;
 		}
 		LimbGaitParams g = params(pattern);
+		if (walk) {
+			g.throttle = throttleNow(now);   // LIMB-5: the driver's throttle (1 for a walk asked by command)
+		}
 		if (pattern == LimbGait.STAND && holdStart >= 0L) {
 			// R3i: standing over the feet a lost leg left - each foot held off its stand point, eased in (LimbPose#holdShare)
 			double share = LimbPose.holdShare(now - holdStart);
@@ -1142,6 +1201,12 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 			g.putDouble("NO", gaitSpinOut);
 			g.putDouble("NA", gaitSpinAlong);
 			g.putDouble("NS", gaitSpinSide);
+			if (thrAt >= 0L) {   // LIMB-5 (add-only): a driver's throttle
+				g.putLong("TA", thrAt);
+				g.putDouble("TF", thrFrom);
+				g.putDouble("TT", thrTo);
+				g.putDouble("TR", thrRate);
+			}
 			if (holdStart >= 0L) {   // R3i (add-only): standing over the feet a lost leg left
 				g.putLong("HT", holdStart);
 				g.putDouble("HA", gaitHoldAlong);
@@ -1242,6 +1307,10 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		gaitSpinOut = finite(g, "NO");
 		gaitSpinAlong = finite(g, "NA");
 		gaitSpinSide = finite(g, "NS");
+		thrAt = g != null && g.contains("TA", Tag.TAG_LONG) ? g.getLong("TA") : -1L;   // LIMB-5 (absent: no driver's throttle, full)
+		thrFrom = thrAt >= 0L ? LimbDriveMath.clamp(g.getDouble("TF")) : 1.0;
+		thrTo = thrAt >= 0L ? LimbDriveMath.clamp(g.getDouble("TT")) : 1.0;
+		thrRate = thrAt >= 0L ? finite(g, "TR") : 0.0;
 		holdStart = g != null && g.contains("HT", Tag.TAG_LONG) ? g.getLong("HT") : -1L;   // R3i (absent: not holding)
 		gaitHoldAlong = holdStart >= 0L ? finite(g, "HA") : 0.0;
 		gaitHoldSide = holdStart >= 0L ? finite(g, "HS") : 0.0;

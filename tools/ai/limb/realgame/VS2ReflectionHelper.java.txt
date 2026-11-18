@@ -5,7 +5,8 @@ import net.minecraft.world.level.Level;
 
 /**
  * Self-test stand-in: isLiveMinecraftLevel (copied from the real class) and, for the walker's feet (VsFootInducer),
- * asLoadedServerShip on VS's own API (the real one: the ship itself when loaded, else the loaded ship with its id).
+ * asLoadedServerShip on VS's own API (the real one: the ship itself when loaded, else the loaded ship with its id);
+ * isOfficialShipyardChunk for the part lighter (SH-1), on VS's own API too.
  */
 public final class VS2ReflectionHelper {
 	private VS2ReflectionHelper() {}
@@ -28,6 +29,11 @@ public final class VS2ReflectionHelper {
 			}
 		}
 		return null;
+	}
+
+	/** SH-1: CranePartLighter (a part on a ship evens out its light volume); the real one asks VS the same. */
+	public static boolean isOfficialShipyardChunk(Level level, int chunkX, int chunkZ) {
+		return level != null && org.valkyrienskies.mod.common.VSGameUtilsKt.isChunkInShipyard(level, chunkX, chunkZ);
 	}
 
 	public static boolean isLiveMinecraftLevel(Level level) {
