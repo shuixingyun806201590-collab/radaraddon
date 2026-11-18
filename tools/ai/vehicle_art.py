@@ -134,11 +134,8 @@ def hull(m: Model, bmpt=False):
             m.put(r, 0, f, TRACK, {"facing": "south", "side": "right" if side > 0 else "left",
                                    "front": str(f < F_FRONT).lower(), "back": str(f > F_REAR).lower(), "skirt": "false"})
             # 挡泥板上一排储物箱 / 油箱（半格上下，三材质 × 三高度轮换），两头只留挡泥板
-            if F_REAR + 1 <= f <= F_FRONT - 1:
-                k = f % 3
-                m.cc(r, 1, f, "copycat_layer", (RHA, BOX, PANEL)[k], facing="up", layers=(3, 2, 3)[k])
-            else:
-                m.cc(r, 1, f, "copycat_layer", RHA, facing="up", layers=1)
+            # v9（用户“炮塔嵌在车体里”）：挡泥板只留 2 px 薄板，不放储物箱，炮塔四周一片平
+            m.cc(r, 1, f, "copycat_layer", RHA, facing="up", layers=1)
             # 侧裙：贴履带外侧 4 px 薄条盖上段履带；T-72B3 中前段浅灰爆反块（高低错落），BMPT 最前两格深色爆反
             if bmpt:
                 mat = NERA if f >= F_FRONT - 1 else RHA
@@ -153,7 +150,7 @@ def hull(m: Model, bmpt=False):
         m.cc(r, 0, F_FRONT + 1, "copycat_slice", RIV, facing="north", half="bottom", layers=3)
         # 车尾：竖板；上沿两侧附加油桶，中间自救木
         m.cc(r, 0, F_REAR - 1, "copycat_beam", LOG if r == 0 else BOX, axis="x")       # 贴车尾的油桶 / 自救木
-    # 甲板（u=1 底部 4 px），炮塔转动范围留空；发动机舱格栅（铁活板门）
+    # 车体顶 = u=0 顶面（平的，离地 ≈ 1.3 m）；只有发动机舱格栅（铁活板门 3 px）
     for r in (-1, 0, 1):
         for f in range(F_REAR, F_FRONT):
             if (r, f) in m.deck_free:
@@ -161,8 +158,6 @@ def hull(m: Model, bmpt=False):
             if f in (F_REAR, F_REAR + 1):
                 m.put(r, 1, f, GRATE, {"facing": "north", "half": "bottom", "open": "false", "powered": "false",
                                        "waterlogged": "false"})
-            else:
-                m.cc(r, 1, f, "copycat_layer", RHA, facing="up", layers=2)
     m.put(0, 0, m.ring_f, RING)
 
 
