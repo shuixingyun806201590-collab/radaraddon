@@ -51,8 +51,9 @@
   - 挡泥板上一排储物箱 / 油箱盖住车体侧壁；T-72B3 侧裙前段外挂一排浅灰爆反块；
   - 炮塔：一层本体 + 两侧 45° 斜面收窄，前缘竖直楔块 + 12 px 顶板（炮从炮塔里伸出），烟幕弹 / 机枪 / 瞄准镜 / 天线；
   - 装甲换纹理更素的 `highhardnessarmourlightgreen`；去掉车尾两层格栅墙、炮塔尾部格栅笼。
+- v2 用户评“还是不行”，选定问题：方块格子感太重、炮塔 / 车体形状不像。v3：大面积改纯色材质（车体 / copycat 材质 `minecraft:green_terracotta`，楔块 `lime_terracotta`，储物箱 `green_concrete`，推土铲 `gray_concrete`），本模组 / 面包方块只留爆反块、格栅、伪装网、武器挂件；炮塔前缘楔块俯视呈 V 形。
 - 预览：copycat 按 `copycat_shapes` 真斜面画（OBJ）；履带 = 方块静态模型 + `geo/track_heavy.geo.json` 的负重轮 / 诱导轮 / 主动轮 / 履带板静止姿态。
-- 文件：`structures/vehicle_art/mbt_t72b3.nbt`（273 块）、`bmpt_terminator.nbt`（238 块）；预览 `docs/ai/previews/vart1/*-{iso,side}.png`。
+- 文件：`structures/vehicle_art/mbt_t72b3.nbt`（269 块）、`bmpt_terminator.nbt`（238 块）；预览 `docs/ai/previews/vart1/*-{iso,side}.png`。
 - 离线已验：`vehicle_art.py check` 12 项 PASS。未编译 / 未部署；运行待验同上（放置、座圈激活、耳轴组炮）。
 
 ## 7 风险与未知

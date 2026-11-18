@@ -35,9 +35,12 @@ BS_DIR = REPO / "src/main/resources/assets/radaraddon/blockstates"
 DATA_VERSION = 3465  # 1.20.1
 
 M = "radaraddon:"
-RHA = M + "highhardnessarmourlightgreen"
-RIV = M + "rivetedrolledhomogeneousarmourlightgreen"
-SPACED = M + "spacedarmourlightgreen"
+# 大面积用纯色材质（用户 11-18：装甲块边框纹理“格子感太重”）：车体深橄榄、楔块浅橄榄；本模组 / 面包方块留给爆反、格栅、伪装网、挂件
+RHA = "minecraft:green_terracotta"
+LIGHT = "minecraft:lime_terracotta"
+BOX = "minecraft:green_concrete"
+RIV = "minecraft:gray_concrete"
+PLAIN = {RHA, LIGHT, BOX, RIV}
 NERA = M + "neralightgreen"
 ERA_LIGHT = M + "neralightgray"
 CHAIN = "minecraft:chain"
@@ -55,7 +58,7 @@ CBC = "createbigcannons:"
 CC = "copycats:"
 
 # 外部模组方块白名单（不在本模组 blockstates 里的 ID 只许这些）
-EXTERNAL = {CHAIN, CBC + "steel_quickfiring_breech", CBC + "steel_cannon_chamber", CBC + "steel_cannon_barrel",
+EXTERNAL = PLAIN | {CHAIN, CBC + "steel_quickfiring_breech", CBC + "steel_cannon_chamber", CBC + "steel_cannon_barrel",
             CBC + "steel_autocannon_breech", CBC + "steel_autocannon_recoil_spring", CBC + "steel_autocannon_barrel",
             CC + "copycat_slope", CC + "copycat_slope_layer", CC + "copycat_layer", CC + "copycat_slice"}
 
@@ -74,7 +77,7 @@ class Model:
         self.glue = []    # [((r0,u0,f0),(r1,u1,f1))] 含两端格
 
     def put(self, r, u, f, name, props=None, nbt=None):
-        self.cells[(r, u, f)] = B(name, props, nbt)
+        self.cells[(r, u, f)] = B(name, None if name in PLAIN else props, nbt)
 
     def face(self, r, u, f, name, facing="south", **kw):
         self.put(r, u, f, name, {"facing": facing, **kw})
@@ -100,7 +103,7 @@ def hull(m: Model, bmpt=False):
                                    "front": str(f < F_FRONT).lower(), "back": str(f > F_REAR).lower(), "skirt": "true"})
             # 挡泥板上一排储物箱 / 油箱（同 T-72，盖住车体侧壁）
             if F_REAR + 1 <= f <= F_FRONT - 2:
-                m.cc(r, 1, f, "copycat_layer", SPACED if f % 2 else RHA, facing="up", layers=6)
+                m.cc(r, 1, f, "copycat_layer", BOX if f % 2 else RHA, facing="up", layers=6)
             # T-72B3：侧裙前段外挂一排浅色爆反块（贴在履带侧裙上半，6 px 厚）
             if not bmpt and f >= -1:
                 m.cc(4 * side, 0, f, "copycat_slice", ERA_LIGHT, facing=SIDES[-side], half="top", layers=3)
@@ -114,8 +117,8 @@ def hull(m: Model, bmpt=False):
         # u=1 上车体；车首上装甲 = 两格 26.6° 楔（2 + 6 层），覆爆反
         for f in range(F_REAR, F_FRONT - 1):
             m.put(r, 1, f, RHA, {"facing": "south"})
-        m.cc(r, 1, F_FRONT, "copycat_slope_layer", NERA, facing="north", layers=2)
-        m.cc(r, 1, F_FRONT - 1, "copycat_slope_layer", NERA, facing="north", layers=6)
+        m.cc(r, 1, F_FRONT, "copycat_slope_layer", RHA, facing="north", layers=2)
+        m.cc(r, 1, F_FRONT - 1, "copycat_slope_layer", RHA, facing="north", layers=6)
         # 车尾斜板
         m.cc(r, 1, F_REAR - 1, "copycat_slope_layer", RHA, facing="south", layers=6)
         m.cc(r, 0, F_REAR - 1, "copycat_layer", RHA, facing="south", layers=3)
@@ -158,22 +161,25 @@ def build_mbt():
         m.cc(2, 2, f, "copycat_slope", RHA, facing="east")
         m.cc(-2, 2, f, "copycat_slope", RHA, facing="west")
     m.face(0, 2, 1, TRUNNION, carried="false", paint="green")
-    # 前缘楔块爆反（Kontakt-5 式）：前脸竖直前伸一格；炮下留防盾
-    for r in (-2, -1, 1, 2):
-        m.face(r, 2, 3, NERA)
+    # 前缘楔块爆反（Kontakt-5 式，浅橄榄）：俯视呈 V 形——炮两侧前伸到 f=3，外侧退到 f=2，各自前低后高
+    for side in (1, -1):
+        m.cc(side, 2, 3, "copycat_slope", LIGHT, facing="north")
+        m.cc(2 * side, 2, 2, "copycat_slope", LIGHT, facing="north")
+        m.cc(side, 3, 2, "copycat_slope_layer", LIGHT, facing="north", layers=3)
+        m.cc(2 * side, 3, 1, "copycat_slope_layer", LIGHT, facing="north", layers=3)
     m.cc(0, 2, 3, "copycat_slope_layer", RHA, facing="north", layers=6)
-    # 炮塔顶 u=3：顶板 12 px（炮从炮塔里伸出），两侧与前缘低斜面收口
+    # 炮塔顶 u=3：顶板 12 px（炮从炮塔里伸出），两侧低斜面收口
     for f in range(-2, 2):
         for r in (-1, 1):
-            m.cc(r, 3, f, "copycat_layer", RHA, facing="up", layers=6)
+            if (r, f) != (0, 2):
+                m.cc(r, 3, f, "copycat_layer", RHA, facing="up", layers=6)
+    for f in range(-2, 1):
         m.cc(2, 3, f, "copycat_slope_layer", RHA, facing="east", layers=3)
         m.cc(-2, 3, f, "copycat_slope_layer", RHA, facing="west", layers=3)
-    for r in (-2, -1, 1, 2):
-        m.cc(r, 3, 2, "copycat_slope_layer", NERA, facing="north", layers=3)
     m.cc(0, 3, -2, "copycat_slope_layer", RHA, facing="south", layers=3)
     # 尾舱储物筐 + 伪装网
     for r in range(-2, 3):
-        m.cc(r, 2, -3, "copycat_layer", SPACED, facing="up", layers=5)
+        m.cc(r, 2, -3, "copycat_layer", BOX, facing="up", layers=5)
     for r in (-1, 0, 1):
         m.put(r, 3, -3, NET, {"face": "floor", "facing": "south"})
     # 主炮：125 mm 级，耳轴 (0,2,1) 正上方起，炮管伸出车首约 7 格
@@ -184,8 +190,8 @@ def build_mbt():
     # 炮塔顶：车长机枪、炮长瞄准镜箱、烟幕弹发射器、天线
     m.face(-1, 4, -1, MG)
     m.face(1, 4, 0, SIGHT)
-    m.face(2, 3, 3, SMOKE, pitch="0")
-    m.face(-2, 3, 3, SMOKE, pitch="0")
+    m.face(2, 3, 2, SMOKE, pitch="0")
+    m.face(-2, 3, 2, SMOKE, pitch="0")
     m.put(1, 4, -1, CHAIN, {"axis": "y"})
     glue_turret(m)
     return m
@@ -200,7 +206,7 @@ def build_bmpt():
     for r in (-1, 0, 1):
         for f in range(-2, 3):
             m.put(r, 2, f, RHA, {"facing": "south"})
-        m.cc(r, 2, 3, "copycat_slope", NERA, facing="north")
+        m.cc(r, 2, 3, "copycat_slope", LIGHT, facing="north")
         m.cc(r, 2, -3, "copycat_slope_layer", RHA, facing="south", layers=4)
     for side in (1, -1):
         for f in range(-2, 3):
@@ -216,7 +222,7 @@ def build_bmpt():
     for r in (-1, 1):
         for f in (-2, -1):
             m.cc(r, 3, f, "copycat_layer", RHA, facing="up", layers=5)
-        m.cc(r, 3, 0, "copycat_slope_layer", NERA, facing="north", layers=5)
+        m.cc(r, 3, 0, "copycat_slope_layer", LIGHT, facing="north", layers=5)
     # 炮座两侧导弹发射筒（各两组双联，上下叠）
     for side in (1, -1):
         m.face(2 * side, 3, -1, ATGM)
