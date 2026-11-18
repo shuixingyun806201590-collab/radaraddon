@@ -1,0 +1,53 @@
+package com.yourname.radaraddon.mixin;
+
+import com.yourname.radaraddon.selftest.VSpeedGate;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.server.level.ServerChunkCache;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.biome.Biomes;
+import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.ChunkStatus;
+import net.minecraft.world.level.chunk.EmptyLevelChunk;
+import net.minecraft.world.level.chunk.LevelChunk;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+/**
+ * Prototype (bench only): a read of a chunk that is not there, made on the server's own thread, does not make that
+ * thread load or generate the chunk and wait for it: it sees an empty chunk (air), as a client does past what it has
+ * been sent. A player carried at 250 m/s is in a chunk that is not made yet most of the time, and everything it does
+ * in its tick (the fluid at its eyes, the block under its feet, its collisions) asked for that chunk and waited.
+ */
+@Mixin(ServerChunkCache.class)
+public abstract class MixinServerChunkCacheNoSync {
+	private static EmptyLevelChunk vspeed$last;
+
+	@Inject(method = {"getChunk(IILnet/minecraft/world/level/chunk/ChunkStatus;Z)Lnet/minecraft/world/level/chunk/ChunkAccess;",
+			"m_7587_(IILnet/minecraft/world/level/chunk/ChunkStatus;Z)Lnet/minecraft/world/level/chunk/ChunkAccess;"}, at = @At("HEAD"), cancellable = true, remap = false, require = 0)
+	private void vspeed$noSync(int x, int z, ChunkStatus status, boolean create, CallbackInfoReturnable<ChunkAccess> cir) {
+		if (!VSpeedGate.active || status != ChunkStatus.FULL) return;
+		ServerChunkCache self = (ServerChunkCache) (Object) this;
+		if (!(self.getLevel() instanceof ServerLevel level) || !level.getServer().isSameThread()) return;
+		LevelChunk now = self.getChunkNow(x, z);
+		if (now != null) {
+			cir.setReturnValue(now);
+			return;
+		}
+		// (asked without making it: a chunk already on its way was waited for all the same; here it is just not there yet)
+		if (!create) {
+			VSpeedGate.skipped++;
+			cir.setReturnValue(null);
+			return;
+		}
+		EmptyLevelChunk e = vspeed$last;
+		if (e == null || e.getPos().x != x || e.getPos().z != z || e.getLevel() != level) {
+			e = new EmptyLevelChunk(level, new ChunkPos(x, z), level.registryAccess().registryOrThrow(Registries.BIOME).getHolderOrThrow(Biomes.PLAINS));
+			vspeed$last = e;
+		}
+		VSpeedGate.skipped++;
+		cir.setReturnValue(e);
+	}
+}
