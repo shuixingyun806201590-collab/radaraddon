@@ -1964,6 +1964,9 @@ public final class SoldierChecks {
         b.take(130);
         b.add(9, 3f, 131, false);
         check(b.due(131, true), "4b3: another target is not held by that wait");
+        b.take(131);   // 9 dealt at 131; 7 at 130
+        b.add(7, 3f, 133, false);
+        check(!b.due(135, true) && b.due(141, true), "4b3: a burst spraying targets in turn: 7's next sum still waits GAP after 7's own deal");
         b.clear();
         b.add(7, 3f, 200, false);
         check(b.add(8, 3f, 202, false) && b.target() == 7, "4b3: another target: settle the old one first");

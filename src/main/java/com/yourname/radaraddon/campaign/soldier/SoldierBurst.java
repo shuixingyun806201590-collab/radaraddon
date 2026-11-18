@@ -11,9 +11,11 @@ package com.yourname.radaraddon.campaign.soldier;
 public final class SoldierBurst {
     public static final int GAP = 11, HOLD_MAX = 40, STALE = 100;
     private int target = -1, hits;
-    /** The last sum dealt: its target and tick - the next sum on that target waits GAP after it (the cooldown is 10 ticks). */
-    private int dealtTarget = -1;
-    private long dealtAt = Long.MIN_VALUE / 2;
+    /**
+     * When each target last had a sum dealt (kept GAP ticks): the next sum on that target waits GAP after it (the cooldown is 10
+     * ticks) - also when a burst sprays several targets in turn (batch r2: 435 -> 436 -> 434 -> 435 within 6 ticks).
+     */
+    private final java.util.Map<Integer, Long> dealt = new java.util.HashMap<>();
     private float total;
     private long first, last;
     private boolean projectile;
@@ -40,7 +42,8 @@ public final class SoldierBurst {
     public boolean due(long now, boolean burstOver) {
         if (!pending()) return false;
         // batch r1: a sum dealt by GAP mid-burst and the burst's last hits dealt at its end 2 ticks later fell in the cooldown
-        if (target == dealtTarget && now - dealtAt < GAP) return false;
+        Long at = dealt.get(target);
+        if (at != null && now - at < GAP) return false;
         if (burstOver && !projectile) return true;
         return now - last >= GAP || now - first >= HOLD_MAX;
     }
@@ -53,8 +56,8 @@ public final class SoldierBurst {
     public float[] take(long now) {
         if (!pending()) return null;
         float[] out = {target, total, hits};
-        dealtTarget = target;
-        dealtAt = now;
+        dealt.values().removeIf(t -> now - t >= GAP);
+        dealt.put(target, now);
         clear();
         return out;
     }

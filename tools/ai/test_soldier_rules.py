@@ -116,7 +116,8 @@ MUTANTS = [
     # SOLDIER-4B3
     ('soldier/SoldierBurst.java', 'public static final int GAP = 11,', 'public static final int GAP = 10,', "soldier4b3"),
     ('soldier/SoldierBurst.java', 'if (burstOver && !projectile) return true;', 'if (burstOver) return true;', "soldier4b3"),
-    ('soldier/SoldierBurst.java', '        if (target == dealtTarget && now - dealtAt < GAP) return false;\n', '', "soldier4b3"),
+    ('soldier/SoldierBurst.java', '        if (at != null && now - at < GAP) return false;\n', '', "soldier4b3"),
+    ('soldier/SoldierBurst.java', '        dealt.values().removeIf(t -> now - t >= GAP);\n        dealt.put(target, now);', '        dealt.clear();\n        dealt.put(target, now);', "soldier4b3"),
     ('soldier/SoldierBurst.java', ' || now - first >= HOLD_MAX;', ';', "soldier4b3"),
     ('soldier/SoldierBurst.java', 'if (pending() && targetId != target) return true;', '', "soldier4b3"),
     ('soldier/SoldierBurst.java', 'return pending() && now - last > STALE;', 'return pending() && now - last >= STALE;', "soldier4b3"),
