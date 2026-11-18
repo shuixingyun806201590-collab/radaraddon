@@ -43,6 +43,13 @@ public final class LimbPose {
 	public static final double REACH_BAND = 0.35;
 	/** Standing servos during a pitch move (deg/s; the stand's own 20 would lag the legs' heights). */
 	public static final double PITCH_SERVO = 150.0;
+	/**
+	 * LIMB-5 R1: a driver's walk just ended, its joints back to the stand this fast (deg/s) for RETURN_TICKS: the 5 m/s
+	 * trot's stance holds the ankle 31 deg off the stand's, at the stand's own 20 deg/s 1.6 s - a turn on the spot asked
+	 * then waited for it (real game 1.85 s). A walk asked by command keeps the stand's speed.
+	 */
+	public static final double RETURN_SERVO = 60.0;
+	public static final int RETURN_TICKS = 40;
 
 	private LimbPose() {}
 
