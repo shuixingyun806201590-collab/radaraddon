@@ -1,0 +1,165 @@
+package com.yourname.radaraddon.selftest;
+
+import com.yourname.radaraddon.crew.CrewContent;
+import com.yourname.radaraddon.crew.CrewSeats;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import org.valkyrienskies.core.api.ships.ServerShip;
+import org.valkyrienskies.core.util.datastructures.DenseBlockPosSet;
+import org.valkyrienskies.mod.common.assembly.ShipAssemblyKt;
+
+import java.io.FileWriter;
+import java.io.IOException;
+import java.util.Locale;
+
+/**
+ * CAM-1 container scenario (-Dcam.test=rock). A hovering 5x2x9 hull with a driver seat and a (stand-in) wheel, rocking like
+ * rough ground (CamRockInducer). Phases (CamTestClient switches the view and measures every frame):
+ * 1 third person while driving at 3 m/s; 2 stopped, a stone wall 3 blocks behind the hull; 3 first person (VS as before);
+ * 4 third person again; 5 the player stands up (the camera must go back to him). Top-level.
+ */
+@Mod.EventBusSubscriber(modid = "radaraddon")
+public final class CamTest {
+    private CamTest() {}
+
+    public static volatile boolean stopped;
+    public static volatile int phase;
+    public static volatile long t;
+    public static volatile long shipId = -1;
+    public static volatile String shot;
+    static long t0 = -1;
+    static BlockPos o;
+    static CamRockInducer rock;
+    static AABB wall;
+
+    public static boolean on() {
+        return System.getProperty("cam.test") != null;
+    }
+
+    @SubscribeEvent
+    public static void onServerTick(TickEvent.ServerTickEvent e) {
+        if (!on() || stopped || e.phase != TickEvent.Phase.END) return;
+        MinecraftServer server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+        if (server == null || server.getPlayerList().getPlayers().isEmpty()) return;
+        ServerLevel level = server.overworld();
+        ServerPlayer player = server.getPlayerList().getPlayers().get(0);
+        if (t0 < 0) t0 = level.getGameTime();
+        t = level.getGameTime() - t0;
+        try {
+            step(level, player);
+        } catch (Throwable ex) {
+            say("EXCEPTION t=" + t + ": " + ex);
+            for (StackTraceElement s : ex.getStackTrace()) say("   at " + s);
+            stopped = true;
+            server.halt(false);
+        }
+    }
+
+    static Object ship(ServerLevel level) {
+        return VsPhysics.loadedShipById(level, shipId);
+    }
+
+    static void step(ServerLevel level, ServerPlayer player) {
+        if (t == 20) {
+            level.setDayTime(5000);
+            level.setWeatherParameters(6000, 0, false, false);
+            int x = (int) Math.floor(player.getX()) + 4, z = (int) Math.floor(player.getZ()) + 4;
+            o = new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) + 2, z);
+            DenseBlockPosSet set = new DenseBlockPosSet();
+            BlockState plank = Blocks.SPRUCE_PLANKS.defaultBlockState();
+            for (int i = 0; i <= 4; i++) for (int k = 0; k <= 8; k++) {
+                put(level, set, i, 0, k, plank);
+                if (i == 0 || i == 4) put(level, set, i, 1, k, Blocks.DARK_OAK_PLANKS.defaultBlockState());
+            }
+            put(level, set, 2, 1, 4, CrewContent.SEAT_DRIVER.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.SOUTH));
+            put(level, set, 2, 1, 8, CamTestWheel.BLOCK.defaultBlockState());
+            ServerShip s = ShipAssemblyKt.createNewShipWithBlocks(o.offset(2, 0, 4), set, level);
+            shipId = s.getId();
+            rock = new CamRockInducer();
+            rock.holdY = o.getY() + 0.5;
+            s.saveAttachment(CamRockInducer.class, rock);
+            say("built hull at " + o.toShortString() + ", ship " + shipId);
+            cap("CAM-1：5×2×9 车体悬浮，模拟越野：横滚 ±4° 3 Hz、俯仰 ±2° 2.2 Hz、上下 ±0.25 m");
+        }
+        if (t == 40) {
+            Object s = ship(level);
+            AABB lb = VsPhysics.localBounds(s);
+            BlockPos seat = null;
+            for (BlockPos p : BlockPos.betweenClosed((int) lb.minX, (int) lb.minY, (int) lb.minZ, (int) lb.maxX, (int) lb.maxY, (int) lb.maxZ))
+                if (level.getBlockState(p).getBlock() == CrewContent.SEAT_DRIVER) seat = p.immutable();
+            CrewSeats.playerUse(level, seat, player);
+            say("seat " + seat.toShortString() + " block " + level.getBlockState(seat).getBlock() + ", player riding " + (player.getVehicle() == null ? "none" : player.getVehicle().getType().toShortString()));
+        }
+        if (t == 60) {
+            phase = 1;
+            cap("① 第三人称（F5）边开边晃：镜头应水平、不跟车身横滚、竖直方向平滑");
+        }
+        if (t == 120) shot = "cam1_third";
+        if (t == 180) {
+            rock.speed = 0;
+            phase = 2;
+        }
+        if (t == 200) {
+            AABB b = VsPhysics.worldBounds(ship(level));
+            int z = (int) Math.floor(b.minZ) - 3;
+            for (int x = (int) Math.floor(b.minX) - 8; x <= (int) Math.ceil(b.maxX) + 8; x++)
+                for (int y = o.getY() - 3; y <= o.getY() + 12; y++) level.setBlock(new BlockPos(x, y, z), Blocks.STONE.defaultBlockState(), 2);
+            wall = new AABB(b.minX - 8, o.getY() - 3, z, b.maxX + 8, o.getY() + 12, z + 1);
+            say(String.format(Locale.ROOT, "wall at z=%d, hull z %.1f..%.1f", z, b.minZ, b.maxZ));
+            cap("② 停车，车后 3 格立一面石墙：镜头应拉近到墙前，不穿墙");
+        }
+        if (t == 250) shot = "cam1_wall";
+        if (t == 270) {
+            for (int x = (int) wall.minX; x <= (int) wall.maxX; x++)
+                for (int y = (int) wall.minY; y <= (int) wall.maxY; y++) level.setBlock(new BlockPos(x, y, (int) wall.minZ), Blocks.AIR.defaultBlockState(), 2);
+            phase = 3;
+            cap("③ 第一人称：照 VS 原样（镜头随车身）");
+        }
+        if (t == 320) shot = "cam1_first";
+        if (t == 350) {
+            phase = 4;
+            cap("④ 再切回第三人称");
+        }
+        if (t == 400) {
+            player.stopRiding();
+            phase = 5;
+            cap("⑤ 起身下车：镜头回到玩家身上");
+        }
+        if (t == 460) {
+            say("END rock");
+            stopped = true;
+            level.getServer().halt(false);
+        }
+    }
+
+    static void put(ServerLevel level, DenseBlockPosSet set, int x, int y, int z, BlockState s) {
+        BlockPos p = o.offset(x, y, z);
+        level.setBlock(p, s, 2 | 16);
+        set.add(p.getX(), p.getY(), p.getZ());
+    }
+
+    static void cap(String s) {
+        say("CAP " + System.currentTimeMillis() + " " + s);
+    }
+
+    public static synchronized void say(String s) {
+        com.yourname.radaraddon.RadarAddonMod.LOGGER.info("CAMT " + s);
+        try (FileWriter f = new FileWriter("cam-test.log", true)) {
+            f.write("CAMT " + s + "\n");
+        } catch (IOException ignored) {
+        }
+    }
+}

@@ -227,19 +227,29 @@ public final class TrackDriveFx {
 		return id > 0 ? SHIPS.get(id) : null;
 	}
 
-	/** 镜头抖动（只动镜头）：颠簸 + 换档一晃 + 中弹。 */
+	/** CAM-1：这条船是不是客户端已知的履带车（{@code GroundVehicles} 判地面载具用）。 */
+	public static boolean isTrackShip(long id) {
+		return SHIPS.containsKey(id);
+	}
+
+	/**
+	 * 镜头抖动（只动镜头）：颠簸 + 换档一晃 + 中弹。CAM-1（用户 11-17 晕 3D）：路面颠簸改 {@code VehicleCamRules.roadBump}
+	 * （≤ 0.25°、2.6 Hz，原 1.2°、7.5 Hz）；换档 / 中弹减半；战雷式第三人称（{@code VehicleChaseCam}）时不加路面颠簸。
+	 */
 	@SubscribeEvent
 	public static void camera(ViewportEvent.ComputeCameraAngles e) {
 		Minecraft mc = Minecraft.getInstance();
 		TrackDriveState st = riding(mc);
 		if (st == null || mc.options.getCameraType().isMirrored()) return;
 		double t = (mc.level.getGameTime() + e.getPartialTick()) * 0.05;
-		double bump = Math.min(1.2, st.rough * 0.6) + 0.04 * st.engine;
-		double kick = st.shiftKick * 0.7 * Math.signum(st.gear - st.prevGear);
-		double hit = st.hitPulse * 2.5;
-		e.setPitch((float) (e.getPitch() + bump * Math.sin(t * 47.0) - kick + hit * Math.sin(t * 31.0)));
-		e.setYaw((float) (e.getYaw() + 0.5 * bump * Math.sin(t * 39.0) + hit * 0.7 * Math.sin(t * 27.0)));
-		e.setRoll((float) (e.getRoll() + 0.6 * bump * Math.sin(t * 33.0) + hit * 0.8 * Math.sin(t * 23.0)));
+		double bump = com.yourname.radaraddon.client.vehcam.VehicleChaseCam.active() ? 0
+				: com.yourname.radaraddon.client.vehcam.VehicleCamRules.roadBump(st.rough, st.engine);
+		double[] b = com.yourname.radaraddon.client.vehcam.VehicleCamRules.roadShake(bump, t);
+		double kick = st.shiftKick * 0.7 * Math.signum(st.gear - st.prevGear) * com.yourname.radaraddon.client.vehcam.VehicleCamRules.KICK_SCALE;
+		double hit = st.hitPulse * 2.5 * com.yourname.radaraddon.client.vehcam.VehicleCamRules.HIT_SCALE;
+		e.setPitch((float) (e.getPitch() + b[0] - kick + hit * Math.sin(t * 31.0)));
+		e.setYaw((float) (e.getYaw() + b[1] + hit * 0.7 * Math.sin(t * 27.0)));
+		e.setRoll((float) (e.getRoll() + b[2] + hit * 0.8 * Math.sin(t * 23.0)));
 	}
 
 	/** 驾驶 HUD：左下角，档位 / 转速条 / 车速 / 左右履带状态。 */

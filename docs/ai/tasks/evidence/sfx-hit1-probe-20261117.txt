@@ -1,0 +1,195 @@
+# SFX-HIT-1 real-game probe 2026-11-17: Forge 47.2.0 + Create 0.5.1.j + CBC 5.8.2 (Modrinth), xvfb llvmpipe, ALSOFT_DRIVERS=null
+# kit: tools/ai/sfx_hit/realgame/ ; full log 1061 lines, first 120 HIT/FLUID/SOUND lines below after summary
+probe loaded mute=false
+SETUP done; observer at 25.5,-60,-4.5
+SHOT A ap_shot head-on thin iron v=8
+FLYBY type=ap_shot id=153 speed=7.80 closest=5.01
+SHOT B ap_shot head-on thick iron v=4
+FLYBY type=ap_shot id=161 speed=3.94 closest=15.00
+SHOT C ap_shot grazing 8deg iron floor v=8
+FLYBY type=ap_shot id=167 speed=7.96 closest=25.00
+SHOT C ap_shot grazing 8deg iron floor v=8
+FLYBY type=ap_shot id=169 speed=7.96 closest=25.00
+SHOT C ap_shot grazing 8deg iron floor v=8
+FLYBY type=ap_shot id=173 speed=7.96 closest=25.00
+SHOT C ap_shot grazing 8deg iron floor v=8
+FLYBY type=ap_shot id=177 speed=7.96 closest=25.00
+SHOT C ap_shot grazing 8deg iron floor v=8
+FLYBY type=ap_shot id=181 speed=7.96 closest=25.00
+SHOT C ap_shot grazing 8deg iron floor v=8
+FLYBY type=ap_shot id=188 speed=7.96 closest=25.00
+SHOT C ap_shot grazing 8deg iron floor v=8
+FLYBY type=ap_shot id=193 speed=7.96 closest=25.00
+SHOT C ap_shot grazing 8deg iron floor v=8
+FLYBY type=ap_shot id=195 speed=7.96 closest=25.00
+SHOT C ap_shot grazing 8deg iron floor v=8
+FLYBY type=ap_shot id=197 speed=7.96 closest=25.00
+SHOT C ap_shot grazing 8deg iron floor v=8
+FLYBY type=ap_shot id=199 speed=7.96 closest=25.00
+SHOT D ap_shot head-on dirt v=6
+FLYBY type=ap_shot id=201 speed=5.97 closest=35.00
+SHOT E ap_shot grazing 6deg water v=8
+FLYBY type=ap_shot id=207 speed=7.96 closest=45.03
+SHOT E ap_shot grazing 6deg water v=8
+FLYBY type=ap_shot id=209 speed=7.96 closest=45.03
+SHOT E ap_shot grazing 6deg water v=8
+SHOT E ap_shot grazing 6deg water v=8
+FLYBY type=ap_shot id=211 speed=7.89 closest=45.03
+FLYBY type=ap_shot id=213 speed=1.94 closest=45.03
+SHOT E ap_shot grazing 6deg water v=8
+FLYBY type=ap_shot id=215 speed=7.96 closest=45.03
+SHOT F ap_autocannon burst 5/tick x20 ticks iron
+SHOT G machine_gun_bullet x10 planks
+SHOT H ap_shot head-on stone v=8
+SHOT I ap_autocannon flyby 3 blocks from observer v=6
+FLYBY type=ap_autocannon id=454 speed=5.79 closest=3.01
+SUMMARY totalServerEvents=359 maxPerTick=9
+COUNT C AUTO BOUNCE = 19
+COUNT C AUTO STOP = 114
+COUNT C BIG BOUNCE = 18
+COUNT C BIG STOP = 31
+COUNT C CBC_HIT_SOUND createbigcannons:wood_splinters = 10
+COUNT C CBC_HIT_SOUND minecraft:block.netherite_block.break = 81
+COUNT C FLUID bounced=false = 3
+COUNT C FLUID bounced=true = 2
+COUNT C FLYBY_CANDIDATE = 19
+COUNT C SOUND createbigcannons:autocannon_round_flyby = 1
+COUNT C SOUND createbigcannons:projectile_impact = 54
+COUNT C SOUND createbigcannons:projectile_splash = 5
+COUNT C SOUND createbigcannons:shell_flying = 18
+COUNT C SOUND createbigcannons:wood_splinters = 10
+COUNT C SOUND minecraft:block.grass.break = 27
+COUNT C SOUND minecraft:block.gravel.break = 1
+COUNT C SOUND minecraft:block.metal.break = 10
+COUNT C SOUND minecraft:block.netherite_block.break = 81
+COUNT C SOUND minecraft:block.stone.break = 9
+COUNT S AUTO BOUNCE = 115
+COUNT S AUTO BOUNCE broke = 9
+COUNT S AUTO STOP = 65
+COUNT S AUTO STOP broke = 35
+COUNT S BIG BOUNCE = 37
+COUNT S BIG BOUNCE broke = 15
+COUNT S BIG PENETRATE broke = 58
+COUNT S BIG STOP = 20
+COUNT S FLUID bounced=true = 5
+---
+SOUND createbigcannons:shell_flying at=-49.8,-58.1,0.5 dist=75.4
+HIT BIG side=C type=createbigcannons:ap_shot block=minecraft:iron_block sound=METAL outcome=STOP shatter=false broke=false speed=7.69 mass=6.82 at=40.0,-59.0,0.5
+HIT BIG side=S type=createbigcannons:ap_shot block=minecraft:iron_block sound=METAL outcome=PENETRATE shatter=false broke=true speed=7.69 mass=6.82 at=40.0,-59.0,0.5
+CBC_HIT_SOUND minecraft:block.netherite_block.break at=40.0,-59.0,0.5 muted=false
+SOUND minecraft:block.netherite_block.break at=40.0,-59.0,0.5 dist=15.4
+HIT BIG side=S type=createbigcannons:ap_shot block=minecraft:grass_block sound=GRASS outcome=BOUNCE shatter=false broke=true speed=7.46 mass=5.26 at=64.8,-60.0,0.5
+SOUND minecraft:block.grass.break at=64.8,-60.0,0.5 dist=39.6
+HIT BIG side=C type=createbigcannons:ap_shot block=minecraft:grass_block sound=GRASS outcome=STOP shatter=false broke=false speed=5.69 mass=5.16 at=65.0,-60.0,0.5
+HIT BIG side=S type=createbigcannons:ap_shot block=minecraft:grass_block sound=GRASS outcome=BOUNCE shatter=false broke=true speed=6.68 mass=3.13 at=138.3,-60.0,0.5
+SOUND minecraft:block.grass.break at=138.3,-60.0,0.5 dist=113.0
+HIT BIG side=C type=createbigcannons:ap_shot block=minecraft:grass_block sound=GRASS outcome=BOUNCE shatter=false broke=false speed=6.68 mass=3.02 at=138.3,-60.0,0.5
+HIT BIG side=C type=createbigcannons:ap_shot block=minecraft:grass_block sound=GRASS outcome=STOP shatter=false broke=false speed=3.35 mass=2.84 at=139.0,-60.0,0.5
+SOUND createbigcannons:shell_flying at=8.3,-58.3,10.5 dist=22.8
+HIT BIG side=S type=createbigcannons:ap_shot block=minecraft:grass_block sound=GRASS outcome=BOUNCE shatter=false broke=true speed=6.16 mass=0.20 at=186.8,-60.0,0.5
+HIT BIG side=S type=createbigcannons:ap_shot block=minecraft:iron_block sound=METAL outcome=PENETRATE shatter=false broke=true speed=3.81 mass=5.61 at=40.0,-59.2,10.5
+HIT BIG side=S type=createbigcannons:ap_shot block=minecraft:iron_block sound=METAL outcome=PENETRATE shatter=false broke=true speed=3.81 mass=3.22 at=41.0,-59.2,10.5
+HIT BIG side=S type=createbigcannons:ap_shot block=minecraft:iron_block sound=METAL outcome=PENETRATE shatter=false broke=true speed=3.81 mass=0.83 at=42.0,-59.3,10.5
+HIT BIG side=S type=createbigcannons:ap_shot block=minecraft:iron_block sound=METAL outcome=STOP shatter=false broke=false speed=3.81 mass=0.00 at=43.0,-59.4,10.5
+CBC_HIT_SOUND minecraft:block.netherite_block.break at=40.0,-59.2,10.5 muted=false
+SOUND minecraft:block.netherite_block.break at=40.0,-59.2,10.5 dist=20.9
+CBC_HIT_SOUND minecraft:block.netherite_block.break at=41.0,-59.2,10.5 muted=false
+SOUND minecraft:block.netherite_block.break at=41.0,-59.2,10.5 dist=21.6
+CBC_HIT_SOUND minecraft:block.netherite_block.break at=42.0,-59.3,10.5 muted=false
+SOUND minecraft:block.netherite_block.break at=42.0,-59.3,10.5 dist=22.3
+CBC_HIT_SOUND minecraft:block.netherite_block.break at=43.0,-59.4,10.5 muted=false
+SOUND minecraft:block.netherite_block.break at=43.0,-59.4,10.5 dist=23.1
+HIT BIG side=C type=createbigcannons:ap_shot block=minecraft:iron_block sound=METAL outcome=STOP shatter=false broke=false speed=3.81 mass=5.61 at=40.0,-59.2,10.5
+HIT BIG side=S type=createbigcannons:ap_shot block=minecraft:grass_block sound=GRASS outcome=BOUNCE shatter=false broke=false speed=5.80 mass=0.00 at=219.5,-60.0,0.5
+HIT BIG side=S type=createbigcannons:ap_shot block=minecraft:grass_block sound=GRASS outcome=BOUNCE shatter=false broke=false speed=5.52 mass=0.00 at=243.5,-60.0,0.5
+HIT BIG side=S type=createbigcannons:ap_shot block=minecraft:grass_block sound=GRASS outcome=BOUNCE shatter=false broke=false speed=5.30 mass=0.00 at=263.0,-60.0,0.5
+HIT BIG side=S type=createbigcannons:ap_shot block=minecraft:grass_block sound=GRASS outcome=BOUNCE shatter=false broke=false speed=5.14 mass=0.00 at=276.1,-60.0,0.5
+HIT BIG side=S type=createbigcannons:ap_shot block=minecraft:grass_block sound=GRASS outcome=BOUNCE shatter=false broke=false speed=5.04 mass=0.00 at=284.4,-60.0,0.5
+HIT BIG side=S type=createbigcannons:ap_shot block=minecraft:coarse_dirt sound=GRAVEL outcome=STOP shatter=false broke=false speed=4.99 mass=0.00 at=284.4,-60.0,0.5
+SOUND createbigcannons:shell_flying at=-34.3,-50.0,20.5 dist=65.3
+HIT BIG side=C type=createbigcannons:ap_shot block=minecraft:iron_block sound=METAL outcome=BOUNCE shatter=false broke=false speed=7.93 mass=0.44 at=33.5,-60.0,20.5
+HIT BIG side=S type=createbigcannons:ap_shot block=minecraft:iron_block sound=METAL outcome=BOUNCE shatter=false broke=true speed=7.93 mass=0.44 at=33.5,-60.0,20.5
+CBC_HIT_SOUND minecraft:block.netherite_block.break at=33.5,-60.0,20.5 muted=false
+SOUND minecraft:block.netherite_block.break at=33.5,-60.0,20.5 dist=26.3
+HIT BIG side=C type=createbigcannons:ap_shot block=minecraft:iron_block sound=METAL outcome=STOP shatter=false broke=false speed=7.93 mass=6.84 at=34.0,-60.1,20.5
+SOUND createbigcannons:shell_flying at=-34.3,-50.0,20.5 dist=65.3
+HIT BIG side=C type=createbigcannons:ap_shot block=minecraft:iron_block sound=METAL outcome=STOP shatter=false broke=false speed=8.00 mass=6.85 at=35.0,-60.2,20.5
+HIT BIG side=S type=createbigcannons:ap_shot block=minecraft:iron_block sound=METAL outcome=PENETRATE shatter=false broke=true speed=7.93 mass=6.84 at=34.0,-60.1,20.5
+HIT BIG side=S type=createbigcannons:ap_shot block=minecraft:iron_block sound=METAL outcome=PENETRATE shatter=false broke=true speed=7.93 mass=5.68 at=35.0,-60.2,20.5
+CBC_HIT_SOUND minecraft:block.netherite_block.break at=34.0,-60.1,20.5 muted=false
+SOUND minecraft:block.netherite_block.break at=34.0,-60.1,20.5 dist=26.5
+CBC_HIT_SOUND minecraft:block.netherite_block.break at=35.0,-60.2,20.5 muted=false
+SOUND minecraft:block.netherite_block.break at=35.0,-60.2,20.5 dist=26.8
+HIT BIG side=S type=createbigcannons:ap_shot block=minecraft:iron_block sound=METAL outcome=PENETRATE shatter=false broke=true speed=7.86 mass=4.51 at=36.0,-60.4,20.5
+HIT BIG side=S type=createbigcannons:ap_shot block=minecraft:iron_block sound=METAL outcome=PENETRATE shatter=false broke=true speed=7.86 mass=3.34 at=37.0,-60.5,20.5
+HIT BIG side=S type=createbigcannons:ap_shot block=minecraft:iron_block sound=METAL outcome=PENETRATE shatter=false broke=true speed=7.86 mass=2.17 at=38.0,-60.7,20.5
+HIT BIG side=S type=createbigcannons:ap_shot block=minecraft:iron_block sound=METAL outcome=PENETRATE shatter=false broke=true speed=7.86 mass=1.00 at=39.0,-60.8,20.5
+HIT BIG side=S type=createbigcannons:ap_shot block=minecraft:iron_block sound=METAL outcome=PENETRATE shatter=false broke=true speed=7.86 mass=0.00 at=40.0,-61.0,20.5
+HIT BIG side=C type=createbigcannons:ap_shot block=minecraft:iron_block sound=METAL outcome=STOP shatter=false broke=false speed=7.86 mass=4.51 at=36.0,-60.4,20.5
+SOUND createbigcannons:shell_flying at=-34.3,-50.0,20.5 dist=65.3
+HIT BIG side=S type=createbigcannons:ap_shot block=minecraft:dirt sound=GRAVEL outcome=STOP shatter=false broke=false speed=7.86 mass=0.00 at=40.0,-61.0,20.5
+CBC_HIT_SOUND minecraft:block.netherite_block.break at=36.0,-60.4,20.5 muted=false
+SOUND minecraft:block.netherite_block.break at=36.0,-60.4,20.5 dist=27.2
+CBC_HIT_SOUND minecraft:block.netherite_block.break at=37.0,-60.5,20.5 muted=false
+SOUND minecraft:block.netherite_block.break at=37.0,-60.5,20.5 dist=27.6
+CBC_HIT_SOUND minecraft:block.netherite_block.break at=38.0,-60.7,20.5 muted=false
+SOUND minecraft:block.netherite_block.break at=38.0,-60.7,20.5 dist=28.0
+CBC_HIT_SOUND minecraft:block.netherite_block.break at=39.0,-60.8,20.5 muted=false
+SOUND minecraft:block.netherite_block.break at=39.0,-60.8,20.5 dist=28.5
+CBC_HIT_SOUND minecraft:block.netherite_block.break at=40.0,-61.0,20.5 muted=false
+SOUND minecraft:block.netherite_block.break at=40.0,-61.0,20.5 dist=29.0
+SOUND createbigcannons:projectile_impact at=40.0,-61.0,20.5 dist=29.0
+SOUND createbigcannons:shell_flying at=-34.3,-50.0,20.5 dist=65.3
+HIT BIG side=S type=createbigcannons:ap_shot block=minecraft:coarse_dirt sound=GRAVEL outcome=BOUNCE shatter=false broke=true speed=7.86 mass=7.59 at=40.0,-61.0,20.5
+SOUND minecraft:block.gravel.break at=40.0,-61.0,20.5 dist=29.0
+HIT BIG side=C type=createbigcannons:ap_shot block=minecraft:coarse_dirt sound=GRAVEL outcome=BOUNCE shatter=false broke=false speed=7.86 mass=7.59 at=40.0,-61.0,20.5
+HIT BIG side=S type=createbigcannons:ap_shot block=minecraft:iron_block sound=METAL outcome=PENETRATE shatter=false broke=true speed=7.73 mass=6.41 at=41.0,-60.9,20.5
+HIT BIG side=S type=createbigcannons:ap_shot block=minecraft:iron_block sound=METAL outcome=PENETRATE shatter=false broke=true speed=7.73 mass=5.23 at=42.0,-60.8,20.5
+HIT BIG side=S type=createbigcannons:ap_shot block=minecraft:iron_block sound=METAL outcome=PENETRATE shatter=false broke=true speed=7.73 mass=4.05 at=43.0,-60.7,20.5
+HIT BIG side=S type=createbigcannons:ap_shot block=minecraft:iron_block sound=METAL outcome=PENETRATE shatter=false broke=true speed=7.73 mass=2.86 at=44.0,-60.6,20.5
+HIT BIG side=S type=createbigcannons:ap_shot block=minecraft:iron_block sound=METAL outcome=PENETRATE shatter=false broke=true speed=7.73 mass=1.68 at=45.0,-60.5,20.5
+HIT BIG side=S type=createbigcannons:ap_shot block=minecraft:iron_block sound=METAL outcome=PENETRATE shatter=false broke=true speed=7.73 mass=0.50 at=46.0,-60.4,20.5
+HIT BIG side=S type=createbigcannons:ap_shot block=minecraft:iron_block sound=METAL outcome=STOP shatter=false broke=false speed=7.73 mass=0.00 at=47.0,-60.3,20.5
+CBC_HIT_SOUND minecraft:block.netherite_block.break at=41.0,-60.9,20.5 muted=false
+SOUND minecraft:block.netherite_block.break at=41.0,-60.9,20.5 dist=29.5
+CBC_HIT_SOUND minecraft:block.netherite_block.break at=42.0,-60.8,20.5 muted=false
+SOUND minecraft:block.netherite_block.break at=42.0,-60.8,20.5 dist=30.1
+CBC_HIT_SOUND minecraft:block.netherite_block.break at=43.0,-60.7,20.5 muted=false
+SOUND minecraft:block.netherite_block.break at=43.0,-60.7,20.5 dist=30.6
+CBC_HIT_SOUND minecraft:block.netherite_block.break at=44.0,-60.6,20.5 muted=false
+SOUND minecraft:block.netherite_block.break at=44.0,-60.6,20.5 dist=31.2
+CBC_HIT_SOUND minecraft:block.netherite_block.break at=45.0,-60.5,20.5 muted=false
+SOUND minecraft:block.netherite_block.break at=45.0,-60.5,20.5 dist=31.8
+CBC_HIT_SOUND minecraft:block.netherite_block.break at=46.0,-60.4,20.5 muted=false
+SOUND minecraft:block.netherite_block.break at=46.0,-60.4,20.5 dist=32.4
+CBC_HIT_SOUND minecraft:block.netherite_block.break at=47.0,-60.3,20.5 muted=false
+SOUND minecraft:block.netherite_block.break at=47.0,-60.3,20.5 dist=33.0
+HIT BIG side=C type=createbigcannons:ap_shot block=minecraft:dirt sound=GRAVEL outcome=STOP shatter=false broke=false speed=4.41 mass=7.48 at=44.0,-61.7,20.5
+SOUND createbigcannons:shell_flying at=-34.3,-50.0,20.5 dist=65.3
+HIT BIG side=S type=createbigcannons:ap_shot block=minecraft:coarse_dirt sound=GRAVEL outcome=PENETRATE shatter=false broke=true speed=7.78 mass=7.93 at=44.0,-61.6,20.5
+HIT BIG side=S type=createbigcannons:ap_shot block=minecraft:dirt sound=GRAVEL outcome=PENETRATE shatter=false broke=true speed=7.78 mass=7.87 at=45.0,-61.8,20.5
+HIT BIG side=S type=createbigcannons:ap_shot block=minecraft:dirt sound=GRAVEL outcome=PENETRATE shatter=false broke=true speed=7.78 mass=7.80 at=46.0,-61.9,20.5
+HIT BIG side=S type=createbigcannons:ap_shot block=minecraft:dirt sound=GRAVEL outcome=PENETRATE shatter=false broke=true speed=7.78 mass=7.41 at=46.3,-62.0,20.5
+HIT BIG side=S type=createbigcannons:ap_shot block=minecraft:dirt sound=GRAVEL outcome=PENETRATE shatter=false broke=true speed=7.78 mass=7.34 at=47.0,-62.1,20.5
+HIT BIG side=S type=createbigcannons:ap_shot block=minecraft:dirt sound=GRAVEL outcome=PENETRATE shatter=false broke=true speed=7.78 mass=7.28 at=48.0,-62.3,20.5
+HIT BIG side=S type=createbigcannons:ap_shot block=minecraft:dirt sound=GRAVEL outcome=PENETRATE shatter=false broke=true speed=7.78 mass=7.21 at=49.0,-62.4,20.5
+HIT BIG side=S type=createbigcannons:ap_shot block=minecraft:dirt sound=GRAVEL outcome=PENETRATE shatter=false broke=true speed=7.78 mass=7.15 at=50.0,-62.6,20.5
+HIT BIG side=S type=createbigcannons:ap_shot block=minecraft:dirt sound=GRAVEL outcome=PENETRATE shatter=false broke=true speed=7.78 mass=7.08 at=51.0,-62.8,20.5
+HIT BIG side=C type=createbigcannons:ap_shot block=minecraft:coarse_dirt sound=GRAVEL outcome=STOP shatter=false broke=false speed=7.78 mass=7.93 at=44.0,-61.6,20.5
+HIT BIG side=S type=createbigcannons:ap_shot block=minecraft:dirt sound=GRAVEL outcome=PENETRATE shatter=false broke=true speed=7.71 mass=7.01 at=52.0,-62.9,20.5
+HIT BIG side=S type=createbigcannons:ap_shot block=minecraft:bedrock sound=STONE outcome=STOP shatter=false broke=false speed=7.71 mass=0.00 at=52.4,-63.0,20.5
+SOUND createbigcannons:projectile_impact at=44.0,-61.6,20.5 dist=31.3
+SOUND createbigcannons:projectile_impact at=45.0,-61.8,20.5 dist=31.9
+SOUND createbigcannons:projectile_impact at=46.0,-61.9,20.5 dist=32.5
+SOUND createbigcannons:projectile_impact at=46.3,-62.0,20.5 dist=32.7
+SOUND createbigcannons:projectile_impact at=47.0,-62.1,20.5 dist=33.2
+SOUND createbigcannons:projectile_impact at=48.0,-62.3,20.5 dist=33.9
+SOUND createbigcannons:projectile_impact at=49.0,-62.4,20.5 dist=34.6
+SOUND createbigcannons:projectile_impact at=50.0,-62.6,20.5 dist=35.3
+SOUND createbigcannons:projectile_impact at=51.0,-62.8,20.5 dist=36.0
+SOUND createbigcannons:projectile_impact at=52.0,-62.9,20.5 dist=36.7
+SOUND createbigcannons:projectile_impact at=52.4,-63.0,20.5 dist=37.0
+SOUND createbigcannons:shell_flying at=-34.3,-50.0,20.5 dist=65.3
+HIT BIG side=C type=createbigcannons:ap_shot block=minecraft:bedrock sound=STONE outcome=STOP shatter=false broke=false speed=1.40 mass=0.00 at=52.4,-63.0,20.5
+SOUND createbigcannons:shell_flying at=-34.3,-50.0,20.5 dist=65.3
+HIT BIG side=S type=createbigcannons:ap_shot block=minecraft:bedrock sound=STONE outcome=BOUNCE shatter=false broke=false speed=7.71 mass=0.00 at=52.4,-63.0,20.5

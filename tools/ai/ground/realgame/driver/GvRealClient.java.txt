@@ -1,0 +1,128 @@
+package gvreal;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.gui.screens.GenericDirtMessageScreen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+import java.util.Locale;
+import java.util.function.Consumer;
+
+/**
+ * Client side of the driver: gets past the start screens into the world, says when it is drawing ({@link GvRealBus#clientReady}),
+ * points the view at the camera marker, takes the screenshots, and at the end leaves the world the way the pause menu does (the
+ * integrated server saves) and quits. Client thread; top-level.
+ */
+@Mod.EventBusSubscriber(modid = GvRealMod.ID, value = Dist.CLIENT)
+public final class GvRealClient {
+    private static long frames, inWorldAt = -1, lastFrames;
+    private static int quitStage;
+    private static final Consumer<Component> QUIET = GvRealClient::ignore;
+
+    private GvRealClient() {}
+
+    private static void ignore(Component c) {
+    }
+
+    @SubscribeEvent
+    public static void onRender(TickEvent.RenderTickEvent e) {
+        if (GvRealMod.ON && e.phase == TickEvent.Phase.END) frames++;
+    }
+
+    @SubscribeEvent
+    public static void onTick(TickEvent.ClientTickEvent e) {
+        if (!GvRealMod.ON || e.phase != TickEvent.Phase.END) return;
+        Minecraft mc = Minecraft.getInstance();
+        try {
+            if (mc.level == null || mc.player == null) {
+                if (quitStage > 0) {
+                    if (quitStage == 2) {
+                        quitStage = 3;
+                        GvRealLog.say("client: world closed, quitting");
+                        GvRealLog.close();
+                        mc.stop();
+                    }
+                    return;
+                }
+                pressThrough(mc);
+                return;
+            }
+            if (inWorldAt < 0) {
+                inWorldAt = System.currentTimeMillis();
+                mc.options.hideGui = true;
+                mc.options.pauseOnLostFocus = false;
+                GvRealLog.say("client: in the world");
+            }
+            if (!GvRealBus.clientReady && System.currentTimeMillis() - inWorldAt > 8000 && frames > 60) {
+                GvRealBus.clientReady = true;
+                GvRealLog.say("client: ready (" + frames + " frames)");
+            }
+            camera(mc);
+            String shot = GvRealBus.SHOTS.poll();
+            if (shot != null) shot(mc, shot);
+            else if (GvRealBus.quit && quitStage == 0) {
+                quitStage = 1;
+                GvRealLog.say("client: leaving the world");
+                mc.level.disconnect();
+                mc.clearLevel(new GenericDirtMessageScreen(Component.literal("gvreal: saving")));
+                quitStage = 2;
+            }
+            if (System.currentTimeMillis() / 10000 != lastFrames) {
+                lastFrames = System.currentTimeMillis() / 10000;
+                GvRealLog.say("client: frames " + frames + ", fps " + mc.getFps());
+            }
+        } catch (Throwable x) {
+            GvRealLog.say("FAIL client: " + x);
+            x.printStackTrace();
+            GvRealLog.close();
+            mc.stop();
+        }
+    }
+
+    /** The screens between the title and the world (experimental-settings warnings and the like). */
+    private static void pressThrough(Minecraft mc) {
+        if (mc.screen == null) return;
+        for (GuiEventListener l : mc.screen.children()) {
+            if (l instanceof Button b) {
+                String t = b.getMessage().getString();
+                if (t.contains("Know What") || t.contains("Proceed") || t.equals("Yes")) {
+                    GvRealLog.say("client: pressing '" + t + "' on " + mc.screen.getClass().getSimpleName());
+                    b.onPress();
+                    return;
+                }
+            }
+        }
+    }
+
+    private static void camera(Minecraft mc) {
+        Entity want = mc.player;
+        if ("marker".equals(GvRealBus.camera)) {
+            for (Entity en : mc.level.entitiesForRendering()) {
+                if (en instanceof ArmorStand && en.hasCustomName() && "gvreal_cam".equals(en.getCustomName().getString())) {
+                    want = en;
+                    break;
+                }
+            }
+        }
+        if (mc.getCameraEntity() != want) {
+            mc.setCameraEntity(want);
+            GvRealLog.say("client: view from " + (want == mc.player ? "the player" : "the camera marker"));
+        }
+    }
+
+    private static void shot(Minecraft mc, String name) {
+        Vec3 c = mc.gameRenderer.getMainCamera().getPosition();
+        GvRealLog.say(String.format(Locale.ROOT, "shot %s: camera %.1f %.1f %.1f yaw %.0f pitch %.0f fps %d", name, c.x, c.y, c.z,
+                mc.gameRenderer.getMainCamera().getYRot(), mc.gameRenderer.getMainCamera().getXRot(), mc.getFps()));
+        Screenshot.grab(mc.gameDirectory, name + ".png", mc.getMainRenderTarget(), QUIET);
+    }
+}

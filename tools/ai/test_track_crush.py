@@ -26,6 +26,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "src/main/java/com/yourname/radaraddon"
 WHEEL = SRC / "vehicle/wheel"
+# TC-1 碾树：TrackCrushPlan 认树用的纯 Java 类（vehicle/tree，不引 MC），编译 TrackCrushPlan 要带上
+TREE_DIR = SRC / "vehicle/tree"
+TREE_PURE = ["TreePart", "TreeWorld", "TreeShape", "TreeLimits", "TreeIntList", "TreeScan", "TreeFell", "TreeVerdict", "TreeFallSim", "TreeFall", "TreeTouch"]
+TREE_SOURCES = [TREE_DIR / f"{n}.java" for n in TREE_PURE]
 CRUSH = ["TrackCrush", "TrackCrushTier", "TrackCrushBlock", "TrackCrushVerdict", "TrackCrushCandidate", "TrackCrushQueue", "TrackCrushScan",
          "TrackCrushWorld", "TrackCrushPlan", "TrackHullShape", "TrackHullFace"]
 
@@ -763,7 +767,7 @@ def run(jdk=None):
     with tempfile.TemporaryDirectory(prefix="radar-track-crush-") as folder:
         (Path(folder) / "TrackSimProbe.java").write_text(sim.SOURCE, encoding="utf-8")
         (Path(folder) / "CrushProbe.java").write_text(HARNESS, encoding="utf-8")
-        cp = subprocess.run([javac, "-nowarn", "-encoding", "UTF-8", "-d", folder, *[str(WHEEL / f"{n}.java") for n in pure],
+        cp = subprocess.run([javac, "-nowarn", "-encoding", "UTF-8", "-d", folder, *[str(WHEEL / f"{n}.java") for n in pure], *map(str, TREE_SOURCES),
                              str(Path(folder) / "TrackSimProbe.java"), str(Path(folder) / "CrushProbe.java")], capture_output=True, text=True)
         if cp.returncode != 0:
             results.append((False, "TrackCrush 测试编译失败：\n" + (cp.stdout + cp.stderr)[-3000:]))

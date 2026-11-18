@@ -1,0 +1,94 @@
+package com.yourname.radaraddon.client;
+
+import com.yourname.radaraddon.sfx.hit.*;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.client.resources.sounds.SoundInstance;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+/**
+ * SFX-HIT-1 client playback (render thread): each event picks its layer and gain from the camera distance
+ * ({@link HitSfxRules}), is delayed by the distance (17 blocks/tick) and played positioned but without vanilla attenuation
+ * (the falloff is in the gain). {@link HitSfxClientGate} caps it. With the switch off, events whose old sound the server no
+ * longer plays get it back ({@link HitSfxFallback}); CBC's own sounds come back because the mute needs the switch.
+ */
+@Mod.EventBusSubscriber(modid = "radaraddon", value = Dist.CLIENT)
+public final class HitSfxClient {
+    static final HitSfxClientGate GATE = new HitSfxClientGate();
+    static final boolean LOG = Boolean.getBoolean("radaraddon.hitsfx.log");
+    private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger("radaraddon");
+    private static final RandomSource RANDOM = RandomSource.create();
+
+    private HitSfxClient() {}
+
+    /** Packet entry (SafeClientDispatch). */
+    public static void receive(HitSfxBatchPacket p) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || p == null) return;
+        Vec3 cam = mc.gameRenderer.getMainCamera().getPosition();
+        long now = mc.level.getGameTime();
+        for (HitSfxEvent e : p.events) {
+            double d = cam.distanceTo(new Vec3(e.x, e.y, e.z));
+            // switched off (or flybys off for a flyby event): the old sound this event replaced, if any
+            if (!HitSfxClientConfig.enabled() || (e.kind.flyby() && !HitSfxClientConfig.flyby())) {
+                HitSfxFallbackSound f = HitSfxFallback.of(e.origin, e.kind);
+                if (f != null) playFallback(mc, f, e);
+                continue;
+            }
+            HitSfxLayer layer = HitSfxRules.layer(e.kind, e.caliber, d);
+            int delay = e.kind.flyby() ? 0 : HitSfxRules.delayTicks(d);
+            if (layer == HitSfxLayer.NONE || !GATE.allowPlay(e.kind, e.x, e.y, e.z, now + delay)) continue;   // R4: counted at the start tick
+            play(mc, HitSfxRules.eventName(e.kind, e.caliber, e.material, layer), e.kind, e.caliber, d, e.count(), e.x, e.y, e.z, delay);
+        }
+    }
+
+    static void play(Minecraft mc, String name, HitSfxKind kind, HitSfxCaliber caliber, double distance, int count,
+                     double x, double y, double z, int delay) {
+        SoundEvent ev = HitSfxSounds.get(name);
+        if (ev == null) return;
+        float gain = HitSfxRules.gain(kind, caliber, distance, count) * HitSfxClientConfig.volume();
+        if (gain <= 0.01f) return;
+        float pitch = 0.94f + RANDOM.nextFloat() * 0.12f;
+        SoundSource src = kind.flyby() ? SoundSource.NEUTRAL : SoundSource.BLOCKS;
+        SimpleSoundInstance s = new SimpleSoundInstance(ev.getLocation(), src, gain, pitch, RANDOM, false, 0, SoundInstance.Attenuation.NONE, x, y, z, false);
+        if (delay > 0) mc.getSoundManager().playDelayed(s, delay);
+        else mc.getSoundManager().play(s);
+        if (LOG) LOGGER.info("[HITSFX] client play {} gain={} dist={} delay={}", name, String.format("%.2f", gain), String.format("%.1f", distance), delay);
+    }
+
+    private static void playFallback(Minecraft mc, HitSfxFallbackSound f, HitSfxEvent e) {
+        SoundEvent ev = BuiltInRegistries.SOUND_EVENT.get(new ResourceLocation(f.id));
+        if (ev == null || mc.level == null) return;
+        float pitch = f.pitch * (0.9f + RANDOM.nextFloat() * 0.2f);
+        mc.level.playLocalSound(e.x, e.y, e.z, ev, e.kind.flyby() ? SoundSource.HOSTILE : SoundSource.HOSTILE, f.volume, pitch, false);
+        if (LOG) LOGGER.info("[HITSFX] client fallback {} for {}", f.id, e.kind);
+    }
+
+    /** Mixin entry (MixinBlockHitEffectSfxMute / MixinBackupHitEffectSfxMute): inside playBlockHitEffect for one of our rounds? */
+    public static boolean muteCbcHitSoundInContext() {
+        if (!HitSfxMuteContext.replaced()) return false;   // lava / honey / molten metal: we report only water, keep CBC's sound
+        return muteFor(HitSfxMuteContext.namespace());
+    }
+
+    /** StrafeImpactFx (M1) and the mixins: mute CBC's hit sound for a round of this namespace? */
+    public static boolean muteFor(String namespace) {
+        boolean m = HitSfxMute.cbcHitSound(HitSfxClientConfig.enabled(), HitSfxClientConfig.replaceCbc(), namespace);
+        if (m && LOG) LOGGER.info("[HITSFX] client muted CBC hit sound ns={}", namespace);
+        return m;
+    }
+
+    @SubscribeEvent
+    public static void onLogout(ClientPlayerNetworkEvent.LoggingOut e) {
+        GATE.clear();
+        HitSfxMuteContext.exit();
+    }
+}

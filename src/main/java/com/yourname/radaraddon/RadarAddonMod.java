@@ -2315,6 +2315,7 @@ public class RadarAddonMod {
       com.yourname.radaraddon.cannon.lance.LanceRegistry.register(bus); // LANCE-1 CBC light lance (own channel radaraddon:light_lance)
       com.yourname.radaraddon.rappel.RappelRegistry.register(bus); // RP-1 helicopter rappel anchor
       com.yourname.radaraddon.parachute.ParachuteRegistry.register(bus); // PC-1 parachute
+      com.yourname.radaraddon.vehicle.tree.TreeFallRegistry.register(bus); // TC-1 falling tree entity (new id: falling_tree)
       com.yourname.radaraddon.ai.ship.core.ShipCoreRegistry.register(bus); // SH-2 ship AI core block
       com.yourname.radaraddon.ai.ground.core.GroundCoreRegistry.register(bus); // GV-1 ground AI core block (PL-007)
       com.yourname.radaraddon.vehicle.ladder.BoardingLadderRegistry.register(bus);
@@ -2327,6 +2328,7 @@ public class RadarAddonMod {
       com.yourname.radaraddon.limb.LimbRegistry.register(bus); // LIMB-1 mechanical limb (new ids: limb_base, limb_joint)
       ModParticles.PARTICLE_TYPES.register(bus);
       ModSounds.SOUND_EVENTS.register(bus);
+      com.yourname.radaraddon.sfx.hit.HitSfxSounds.SOUND_EVENTS.register(bus); // SFX-HIT-1: 81 new hit / flyby sound ids
       BLOCKS.register(bus);
       ITEMS.register(bus);
       // IB-1 大号交错负重轮：VS 方块质量按叠的层数（只管这个方块，其余照 VS 数据包 / 默认）
@@ -2379,6 +2381,10 @@ public class RadarAddonMod {
             net.minecraftforge.fml.config.ModConfig.Type.CLIENT,
             com.yourname.radaraddon.client.vsr.ShipRenderHealConfig.SPEC,
             com.yourname.radaraddon.client.vsr.ShipRenderHealConfig.FILE);
+         net.minecraftforge.fml.ModLoadingContext.get().registerConfig(
+            net.minecraftforge.fml.config.ModConfig.Type.CLIENT,
+            com.yourname.radaraddon.client.HitSfxClientConfig.SPEC,
+            com.yourname.radaraddon.client.HitSfxClientConfig.FILE); // SFX-HIT-1
       }
       com.yourname.radaraddon.vs2.RadarShipForceInducer.register();
       bus.addListener((net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent event) -> event.enqueueWork(
@@ -2392,6 +2398,7 @@ public class RadarAddonMod {
                   com.yourname.radaraddon.compat.create.RadarCreateMovement.boot();
                   RadarAddonNetwork.register();
                   com.yourname.radaraddon.network.RcwsNetwork.register();
+                  com.yourname.radaraddon.sfx.hit.HitSfxNetwork.register(); // SFX-HIT-1: radaraddon:hitsfx protocol 1
                   com.yourname.radaraddon.network.RadioNetChannel.register(); // PL-014 R2/D7: radaraddon:radionet (protocol in RadioNetChannel)
                   com.yourname.radaraddon.network.ExtNetwork.register();
                   com.yourname.radaraddon.network.CatapultNetwork.register();

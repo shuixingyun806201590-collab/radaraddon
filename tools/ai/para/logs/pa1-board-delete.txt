@@ -1,0 +1,22 @@
+# excerpt (code review 8.7 R4): conclusion / event lines kept, per-second state lines 1 in 5, station probes dropped, long lines cut at 240
+PARAB built cabin at 8, -60, -2, ship 3
+PARAB CAP 1794935893791 PA-1：停放的机舱（VS 船，玻璃便于看）。橡木尾门关着、侧门敞开；梯子 + 木活板门舱口通上层；6 个运兵座（下 4 上 2）
+PARAB cabin corner in the shipyard -28669944, -60, 12290046 block Block{minecraft:spruce_planks}, seat (6,1,1): Block{radaraddon:troop_seat}
+PARAB spawn 6 -> 6
+PARAB CAP 1794935894800 在机舱另一侧（离尾门最远）/radar_para spawn 6 → 6 名伞兵
+PARAB board -> 6 sent
+PARAB CAP 1794935895160 /radar_para board → 派出 6 人（最里面的座位先走；世界段绕机身到入口，机身段载体带着走）
+PARAB deleting the ship with 2 carriers in the cabin
+PARAB CAP 1794935898294 验收 13：机身段有 2 个载体时删船
+PARAB t=140 orders=0 carriers=0 | eefb foot - w(17.7,-60.0,7.0) | cb26 foot - w(18.5,-60.0,3.9) | ce22 foot - w(17.1,-60.0,8.4) | 4ff0 foot - w(17.2,-60.0,7.8) | 8df7 foot - w(16.3,-60.0,8.4) | 5a76 foot - w(16.6,-60.0,8.7)
+PARAB after delete eefb8011 at (15.5, -60.0, 13.4) vehicle=none
+PARAB after delete cb267d0f at (15.7, -60.0, 12.3) vehicle=none
+PARAB after delete ce22bafc at (16.7, -60.0, 13.9) vehicle=none
+PARAB after delete 4ff07946 at (16.7, -60.0, 13.2) vehicle=none
+PARAB after delete 8df7b01d at (16.0, -60.0, 14.0) vehicle=none
+PARAB after delete 5a761eaf at (15.3, -60.0, 14.9) vehicle=none
+PARAB DELETED alive 6, on world points 6, orders 0, carriers 0, breach false
+PARAB CAP 1794935903297 删船后：活着 6 人，都在世界点 6，登机单 0，载体 0，逐刻越界 false
+PARAB t=240 orders=0 carriers=0 | eefb foot - w(15.5,-60.0,13.4) | cb26 foot - w(15.7,-60.0,12.3) | ce22 foot - w(16.7,-60.0,13.9) | 4ff0 foot - w(16.7,-60.0,13.2) | 8df7 foot - w(15.7,-60.0,14.3) | 5a76 foot - w(15.1,-60.0,15.1)
+PARAB END delete
+PARAB AFTER STOP orders 0 carriers 0

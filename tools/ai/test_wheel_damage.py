@@ -818,14 +818,14 @@ def part_b(root, javac, java, verbose):
           and "@Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT)" in fx
           and "private static final Map<Long, Double> PULSE = new HashMap<>();" in fx and "DECAY = 0.86" in fx
           and "if (Minecraft.getInstance().level == null) {\n\t\t\tPULSE.clear();" in tick and "PULSE.replaceAll((id, p) -> p * DECAY);" in tick
-          and "PULSE.clear();" in method(fx, "public static void loggingOut(") and "double hit = p * 2.5;" in cam
+          and "PULSE.clear();" in method(fx, "public static void loggingOut(") and "double hit = p * 2.5 * com.yourname.radaraddon.client.vehcam.VehicleCamRules.HIT_SCALE;" in cam
           and "hit * Math.sin(t * 31.0)" in cam and "hit * 0.7 * Math.sin(t * 27.0)" in cam and "hit * 0.8 * Math.sin(t * 23.0)" in cam
           and "isLiveMinecraftLevel(level)" in method(fx, "public static void hit("),
           "WheelHitFx：顶层客户端类、按船 id 存脉冲（不复用 TrackDriveState）、自订 ComputeCameraAngles、衰减 0.86 / tick、幅度同 TrackDriveFx 中弹；"
           "没有世界 / 登出清表；先判活")
     tdf = read(root, "client/TrackDriveFx.java")
-    check("st.hitPulse *= 0.86;" in tdf and "double hit = st.hitPulse * 2.5;" in tdf and "hit * 0.7 * Math.sin(t * 27.0)" in tdf
-          and "hit * 0.8 * Math.sin(t * 23.0)" in tdf, "对照：TrackDriveFx 中弹衰减 / 幅度还是 0.86 / 2.5 / 0.7 / 0.8（WheelHitFx 照抄的那份没变）")
+    check("st.hitPulse *= 0.86;" in tdf and "double hit = st.hitPulse * 2.5 * com.yourname.radaraddon.client.vehcam.VehicleCamRules.HIT_SCALE;" in tdf and "hit * 0.7 * Math.sin(t * 27.0)" in tdf
+          and "hit * 0.8 * Math.sin(t * 23.0)" in tdf, "对照：TrackDriveFx 中弹衰减 / 幅度还是 0.86 / 2.5×HIT_SCALE / 0.7 / 0.8（CAM-1 两边同减半；WheelHitFx 照抄的那份没变）")
     nc = method(base, "private void noteClientHit()")
     rwd = method(base, "private void readWheelDamage(")
     check("noteClientHit();" in rwd and "seenWheelHp >= 0 && hp < seenWheelHp - 1e-6 && level != null && level.isClientSide" in nc

@@ -76,9 +76,10 @@ public final class LimbGroundProbe {
 			return Double.NaN;
 		}
 		double gNow = top(fw.x, fw.z);
-		double[] land = LimbLegControl.landing(g), lh = ctl.landingHeld(g);
+		double[] land = LimbLegControl.landing(g), lh = ctl.landingHeld(g, ramp, secondsLeft);   // R3f: turning on the spot, on its arc
 		double hLand = Double.isFinite(ctl.height) ? ctl.height : hNom, lead = Math.max(0.0, secondsLeft);
-		double[] o = LimbLegControl.outAt(g, ramp, leg);   // R3: the foot out from under the hip (the ramp does not scale it)
+		// R3: the foot out from under the hip (the ramp does not scale it); R3f: turning on the spot, where it lands on its arc
+		double[] o = g.spinMax > 0.0 ? LimbLegControl.outAt(g, ramp, leg, secondsLeft) : LimbLegControl.outAt(g, ramp, leg);
 		Vec3 lw = toWorld(ship, hx, hy, hz, fx, fz, rx, rz, lh[0] * ramp + o[0], lh[1] * ramp + o[1], -hLand);
 		if (lw == null) {
 			clear(gr);

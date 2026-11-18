@@ -1,0 +1,18 @@
+来源：用户 11-17 指定“基本上用 GPT 给的网站拿取音效”——The Bizarchivist Sound Project（Steam 社区）
+“Sound Collection: Post Scriptum & Squad 44 (Various Versions)”
+https://steamcommunity.com/groups/bizarchivistsoundproject/discussions/2/2638497042767952957/
+所用版本：Squad 44 v2.2（作者标注提取日期 2025-06-25），与巨炮音效先例 art/naval_audio 同一版本。
+下载：帖内 MediaFire 链接 mediafire.com/file/vm6tg1en369v94u/（Squad_44_(v2.2)_Sound,_VO_&_Music.zip），2026-11-17 下载。
+压缩包 sha256：0422f52f8e4c55df2eafd8a7c19ee98ec8d5cdfe591c188573383f92b4f1f280（393,241,941 字节，内容全部为 .ogg）。
+核对：先例 manifest 中 8 个源文件 sha256 在本包内 8/8 一致。
+用到的原文件 141 个（路径、sha256、音量、延迟）与 216 个输出（滤镜、增益、限幅、响度、峰值、sha256）全部在 manifest.json；
+事件 → 文件对照在 sound_events.json；重建：python3 -I art/hit_audio/build_hit_audio.py <压缩包> （输出逐字节可复现）。
+原始素材属于商业游戏资产，不代表获得其他项目发布授权；按用户要求本地制作，原包与解包文件不入库。是否随整合包分发由用户决定。
+
+处理（每个输出，参数逐个写在 manifest.json）：
+- 44.1 kHz 单声道（3D 定位用）；多层混合用 amix（不归一化）；按事件组低通作中/远层；
+- silenceremove 去首尾 -55 dB 以下静音；
+- 响度：近层 -20、中层 -22、远层 -24 LUFS（瞬态组：超音速啪声、小/中口径材质命中、小口径未击穿再低 3 dB，客户端增益补回）；
+  测量为积分响度（尾部补 2 s 静音以便测短片段，静音块被 -70 LUFS 门限排除）；
+- 4 倍过采样 alimiter（上限 -4…-6 dBFS，搜索第一档同时满足峰值 ≤ -2.6 dBFS 与响度 ±1 LU 的），末尾 50 ms 淡出；
+- libvorbis q5，bitexact。

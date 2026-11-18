@@ -1,0 +1,14 @@
+# excerpt (code review 8.7 R4): conclusion / event lines kept, per-second state lines 1 in 5, station probes dropped, long lines cut at 240
+PARAB built cabin at 4, -60, 7, ship 3
+PARAB CAP 1794936024125 PA-1：停放的机舱（VS 船，玻璃便于看）。橡木尾门关着、侧门敞开；梯子 + 木活板门舱口通上层；6 个运兵座（下 4 上 2）
+PARAB cabin corner in the shipyard -28669948, -60, 12290055 block Block{minecraft:spruce_planks}, seat (6,1,1): Block{radaraddon:troop_seat}
+PARAB spawn 6 -> 6
+PARAB CAP 1794936025526 在机舱另一侧（离尾门最远）/radar_para spawn 6 → 6 名伞兵
+PARAB board -> 6 sent
+PARAB CAP 1794936025813 /radar_para board → 派出 6 人（最里面的座位先走；世界段绕机身到入口，机身段载体带着走）
+PARAB t=140 orders=6 carriers=2 | 0013 foot in phase 1 step 0/17 -> (10,1,6) along 0.00 q0 w(15.0,-60.0,14.4) | 2a97 CARRIER1 in phase 2 step 3/9 -> (8,1,5) along 0.90 q0 w(12.7,-59.0,12.5) | 6f04 CARRIER1 in phase 2 step 0/8 -> (10,1,6) al …
+PARAB 2a97c715 seated at t=170 (5.5 s after board)
+PARAB 6f043c5d seated at t=184 (6.2 s after board)
+PARAB BEFORE SAVE troopers 6 (seated 2, on carriers 3, on foot 1, on foot in shipyard 0, duplicate UUIDs 0), carriers 4, orders 4
+PARAB CAP 1794936031750 验收 9：有人已坐下、有人在载体上时存档退出：troopers 6 (seated 2, on carriers 3, on foot 1, on foot in shipyard 0, duplicate UUIDs 0), carriers 4, orders 4
+PARAB AFTER STOP orders 0 carriers 0

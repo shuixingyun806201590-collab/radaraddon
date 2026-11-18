@@ -10,6 +10,7 @@
 - 基线：`integrate-20261014@b76003c7`｜分支名：`perf/vs-overspeed`（只推这个分支，不推 integrate、不开 PR、不动 main）
 - 部署：本卡不部署｜合并整合线后由 Grok 4.6 部署
 - 相关技术卡：TK-017（容器真游戏，本卡的测试方法）、TK-015（远射只测已加载、异步租约不同步加载）、TK-016 不变量 16（钉哈希的 5 个物理侧类）；经验：perf4-sync-chunk-loads、ai-terrain-tickets、walker-sprint、airc-real-vs-run、server-perf-patches
+- owner / 文件范围：`vs2/Overspeed*`、`vs2/VsOverspeedInducer`、`tools/ai/vspeed/*`、`tools/ai/test_vspeed_overspeed.py`；共享只追加见 3.3b（交接文件合并 integrate 后已在预算边上，本卡条目移到这里，待整合会话归档后再登记）
 - 不许碰：`vs2/CraneLoadRegistry`、`CraneLoadLink`、`CraneLoadStep`、`VsCraneLoadInducer`、`VsDeckInducer`（钉哈希）；Registry ID、NBT、SavedData；玩家船尺寸上限；对 VS 施力只走 `VsPhysics`
 
 ## 1 目标与玩家可见结果

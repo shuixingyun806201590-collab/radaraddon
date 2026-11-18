@@ -14,11 +14,13 @@ import java.util.Random;
  */
 public final class SoldierBrain {
     public static final int MOVE = 0, HOLD = 1, ENGAGE = 2, RELOAD = 3, COVER = 4, YIELD = 5, ADVANCE = 6, HUNT = 7, PATROL = 8,
-            ANGLE = 9, PEEK = 10, RETURN = 11;
-    static final String[] NAMES = {"move", "hold", "engage", "reload", "cover", "yield", "advance", "hunt", "patrol", "angle", "peek", "return"};
+            ANGLE = 9, PEEK = 10, RETURN = 11, DUCK = 12;
+    static final String[] NAMES = {"move", "hold", "engage", "reload", "cover", "yield", "advance", "hunt", "patrol", "angle", "peek", "return", "duck"};
     /** Moves the brain asks for (the goal turns them into points). */
     public static final int GO_NONE = 0, GO_GOAL = 1, GO_COVER = 2, GO_ASIDE = 3, GO_TACTIC = 4, GO_SEARCH = 5, GO_PATROL = 6,
-            GO_PEEK = 7, GO_RETURN = 8;
+            GO_PEEK = 7, GO_RETURN = 8, GO_DUCK = 9;
+    /** SOLDIER-4A #3 (user 11-17 agreed): a rifleman covering a bounding squad mate fires a 3-round burst every 30 ticks at its own fresh sighting. */
+    public static final int RIFLE_SUPPRESS_EVERY = 30, RIFLE_SUPPRESS_ROUNDS = 3;
     /** Ticks a lost target keeps the weapon up before the soldier goes hunting. */
     public static final int AIM_HOLD = 20;
     /** Ticks the MG keeps firing at the last seen point after losing sight. */
@@ -43,6 +45,10 @@ public final class SoldierBrain {
     /** Outputs of the last step. */
     public int pose = SoldierPose.HOLD, go = GO_NONE;
     public boolean fire, suppress, aiming;
+    /** SOLDIER-4A: this step's shot was the first of a rifle suppression (the goal calls SUPPRESS). */
+    public boolean suppressStart;
+    int supT, supLeft;
+    boolean rifleSup, supFired;
     /** Ticks since the current target was first seen (spread settles over SoldierShot.SETTLE). */
     public int onTarget;
     int lost = Integer.MAX_VALUE / 2, coverT, coverRest, lockT;
@@ -60,6 +66,7 @@ public final class SoldierBrain {
     public SoldierBrain step(SoldierSense s, Random rng) {
         fire = false;
         suppress = false;
+        suppressStart = false;
         if (coverRest > 0) coverRest--;
         if (advanceRest > 0) advanceRest--;
         boolean had = lost == 0;
@@ -71,32 +78,59 @@ public final class SoldierBrain {
         lockT = s.target && s.locked ? lockT + 1 : 0;
         if (s.target) huntT = 0;
         int before = state;
+        // SOLDIER-4A #3: rifle suppression cadence - a burst of 3 every 30 ticks while it lasts
+        boolean sup = rifleSuppress(s);
+        if (sup) { if (supT % RIFLE_SUPPRESS_EVERY == 0) supLeft = RIFLE_SUPPRESS_ROUNDS; supT++; } else { supT = 0; supLeft = 0; supFired = false; }
+        rifleSup = sup;
         state = choose(s);
         if (state != before) entered(before, rng);
         aiming = state == ENGAGE || state == ANGLE || state == PEEK;
         gun.tick(aiming);
         switch (state) {
             case YIELD: pose = SoldierPose.WALK; go = GO_ASIDE; break;
+            case DUCK: {
+                // SOLDIER-4A: flat after a blast, then run to cover away from it; under an aircraft crouch at a roof / tree
+                boolean run = s.duckSpot && !s.atDuckSpot && !s.duckProne;
+                go = run ? GO_DUCK : GO_NONE;
+                pose = s.duckProne ? SoldierPose.PRONE : run && s.duck == SoldierThreats.BLAST ? SoldierPose.RUSH : SoldierPose.CROUCH;
+                break;
+            }
             case RELOAD: pose = SoldierPose.RELOAD; go = s.hurt && !s.inCover && s.coverNear ? GO_COVER : GO_NONE; break;
-            case COVER: pose = SoldierPose.WALK; go = GO_COVER; coverT++; break;
-            case ADVANCE: pose = SoldierPose.WALK; go = GO_TACTIC; advanceT++; break;
+            case COVER: pose = s.moving ? SoldierPose.WALK : SoldierPose.CROUCH; go = GO_COVER; coverT++; break;
+            case ADVANCE: pose = SoldierPose.RUSH; go = GO_TACTIC; advanceT++; break;
             case HUNT: pose = SoldierPose.WALK; go = GO_SEARCH; huntT++; break;
             case PATROL: pose = SoldierPose.WALK; go = GO_PATROL; patrolT++; break;
-            case ANGLE: pose = SoldierPose.AIM; go = GO_NONE; angleT++; break;
+            case ANGLE: {
+                pose = SoldierPose.AIM;
+                go = GO_NONE;
+                angleT++;
+                // SOLDIER-4A #3: holding the angle while a squad mate bounds - suppress from it (the stance the player reads stays)
+                if (sup && supLeft > 0 && !s.friendlyInLine && gun.ready() && s.shotRay.getAsBoolean()) {
+                    suppress = true;
+                    gun.fire(rng);
+                    fire = true;
+                    supLeft--;
+                    suppressStart = !supFired;
+                    supFired = true;
+                }
+                break;
+            }
             case PEEK: pose = SoldierPose.AIM; go = GO_PEEK; peekT++; break;
-            case RETURN: pose = SoldierPose.WALK; go = GO_RETURN; returnT++; break;
+            case RETURN: pose = SoldierPose.CROUCH; go = GO_RETURN; returnT++; break;
             case ENGAGE: {
                 pose = SoldierPose.AIM;
                 go = GO_NONE;
                 engageT++;
                 boolean seekerOk = !SoldierKind.antiAir(kind) || lockT >= SoldierKind.VERBA_LOCK;
-                boolean sight = s.target || suppressing();
+                boolean rifle = !s.target && !suppressing() && sup;
+                boolean sight = s.target || suppressing() || rifle && supLeft > 0;
                 // SOLDIER-3: no round before the reaction time on a fresh target, and none while still moving (counter-strafe)
                 boolean reacted = !s.target || onTarget >= react;
-                if (sight && seekerOk && reacted && SoldierDuel.mayFire(s.stoppedTicks) && !s.friendlyInLine && gun.ready()) {
+                if (sight && seekerOk && reacted && SoldierDuel.mayFire(s.stoppedTicks) && !s.friendlyInLine && gun.ready() && s.shotRay.getAsBoolean()) {
                     suppress = !s.target;
                     gun.fire(rng);
                     fire = true;
+                    if (rifle) { supLeft--; suppressStart = !supFired; supFired = true; }
                 }
                 break;
             }
@@ -124,6 +158,8 @@ public final class SoldierBrain {
 
     private int choose(SoldierSense s) {
         if (s.yieldTank) return YIELD;
+        // SOLDIER-4A: a squad duck (aircraft / blast) - only while nothing is in sight: a soldier who sees a target fights on
+        if (s.duck != SoldierThreats.NONE && !s.seen) return DUCK;
         if (gun.reloading()) return RELOAD;
         boolean anti = SoldierKind.antiAir(kind), launcher = SoldierKind.launcher(kind);
         if (s.target) {
@@ -144,6 +180,8 @@ public final class SoldierBrain {
         if (state == RETURN && returnT < COVER_RUN && !s.atOrigin) return RETURN;
         boolean angleOk = !anti && s.searchPoint && s.inCover && lost < SoldierDuel.ANGLE_MAX + AIM_HOLD;
         if (angleOk && (state == ENGAGE || state == ANGLE && angleT < SoldierDuel.ANGLE_MAX || state == RETURN)) return ANGLE;
+        if (rifleSup && state == ANGLE) return ANGLE;
+        if (rifleSup) return ENGAGE;
         if (!launcher && s.peek != SoldierDuel.NONE && peekRest == 0 && lost < SoldierDuel.PEEK_WINDOW) { peekType = s.peek; return PEEK; }
         if (gun.low()) { gun.reload(); return RELOAD; }
         // lost the target: go and look where it was last seen, then get on with the objective
@@ -158,6 +196,11 @@ public final class SoldierBrain {
     /** The MG fires on at the last seen point for a moment after the target ducks. */
     private boolean suppressing() {
         return kind == SoldierKind.LMG && lost > 0 && lost <= SUPPRESS && gun.shouldered();
+    }
+
+    /** SOLDIER-4A #3: a rifleman covering a bounding squad mate, weapon up, the target gone but seen with its own eyes lately. */
+    private boolean rifleSuppress(SoldierSense s) {
+        return kind == SoldierKind.RIFLE && !s.target && s.overwatch && s.seenFresh && gun.shouldered() && !gun.reloading();
     }
 
     static int between(Random rng, int[] range) {

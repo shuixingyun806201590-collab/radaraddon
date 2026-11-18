@@ -1,0 +1,20 @@
+package com.yourname.radaraddon.client;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.model.geom.EntityModelSet;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.entity.RenderLayerParent;
+import net.minecraft.client.renderer.entity.layers.RenderLayer;
+import net.minecraft.world.entity.LivingEntity;
+
+/** Bench stub: the test bench does not carry parachute/*; the real PC-7 layer draws the T-5 in the full mod. */
+public class T5PackHumanoidLayer<T extends LivingEntity, M extends HumanoidModel<T>> extends RenderLayer<T, M> {
+    public T5PackHumanoidLayer(RenderLayerParent<T, M> parent, EntityModelSet models) {
+        super(parent);
+    }
+
+    @Override
+    public void render(PoseStack ms, MultiBufferSource buffers, int light, T e, float a, float b, float pt, float age, float hy, float hp) {
+    }
+}

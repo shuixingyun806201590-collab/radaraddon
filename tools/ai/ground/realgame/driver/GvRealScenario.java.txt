@@ -1,0 +1,64 @@
+package gvreal;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * The scenario: one step a line, "<seconds> <verb> <args>", in time order; '#' starts a comment. Seconds count from the moment the
+ * player is in the world and the client draws (GvRealServer.start). Verbs:
+ * <ul>
+ * <li>{@code cmd <command>} - a server command (permission 4, its output into the log);</li>
+ * <li>{@code player <x> <y> <z> <yaw> <pitch> <survival|creative|spectator>} - puts the player (the AI's target) there;</li>
+ * <li>{@code spawn <radar_gv3 spawn args> @ <x> <y> <z> <yaw>} - a marker at that ground spot, facing yaw, runs
+ * {@code /radar_gv3 spawn <args>} (the tank comes SPAWN_AHEAD blocks in front of it), then goes;</li>
+ * <li>{@code cam <x> <y> <z> <yaw> <pitch>} - the view comes from a marker there (the player stays where he is); {@code cam player}
+ * - back to the player's eyes;</li>
+ * <li>{@code shot <name>} - a screenshot screenshots/name.png; {@code film <name> <every s> <count>} - a numbered series;</li>
+ * <li>{@code mark <text>} - a line in the log; {@code end} - saves and quits.</li>
+ * </ul>
+ */
+public final class GvRealScenario {
+    public static final class Step {
+        public final double at;
+        public final String verb, args;
+        public final int line;
+
+        Step(double at, String verb, String args, int line) {
+            this.at = at;
+            this.verb = verb;
+            this.args = args;
+            this.line = line;
+        }
+    }
+
+    private GvRealScenario() {}
+
+    public static Path path() {
+        return inGame(System.getProperty("gvreal.scenario", "gvreal/scenario.txt"));
+    }
+
+    /** A path relative to the game directory (absolute paths as they are). */
+    public static Path inGame(String p) {
+        Path q = Path.of(p);
+        return q.isAbsolute() ? q : net.minecraftforge.fml.loading.FMLPaths.GAMEDIR.get().resolve(q);
+    }
+
+    public static List<Step> load() throws IOException {
+        List<Step> out = new ArrayList<>();
+        List<String> lines = Files.readAllLines(path(), StandardCharsets.UTF_8);
+        for (int i = 0; i < lines.size(); i++) {
+            String l = lines.get(i).strip();
+            if (l.isEmpty() || l.startsWith("#")) continue;
+            String[] p = l.split("\\s+", 3);
+            if (p.length < 2) throw new IOException("scenario line " + (i + 1) + ": '" + l + "'");
+            out.add(new Step(Double.parseDouble(p[0]), p[1], p.length > 2 ? p[2] : "", i + 1));
+        }
+        for (int i = 1; i < out.size(); i++)
+            if (out.get(i).at < out.get(i - 1).at) throw new IOException("scenario line " + out.get(i).line + ": time goes back");
+        return out;
+    }
+}

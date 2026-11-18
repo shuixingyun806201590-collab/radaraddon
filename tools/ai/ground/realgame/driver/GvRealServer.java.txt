@@ -1,0 +1,159 @@
+package gvreal;
+
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.GameType;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.server.ServerLifecycleHooks;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * Server side of the driver: once the client is in and drawing ({@link GvRealBus#clientReady}), runs the scenario steps by game time
+ * (server ticks / 20, so a lagging server slows the scenario with it) and writes one status line a second: game time, tick time,
+ * the player, every VS ship. Server thread; top-level; no lambdas.
+ */
+@Mod.EventBusSubscriber(modid = GvRealMod.ID)
+public final class GvRealServer {
+    private static List<GvRealScenario.Step> steps;
+    private static int next;
+    private static long startTick = -1, lastSecond = -1;
+    private static boolean ended;
+    /** Running film series: name, every (s), shots left, next time (s). */
+    private static final List<Object[]> FILMS = new ArrayList<>();
+
+    private GvRealServer() {}
+
+    @SubscribeEvent
+    public static void onTick(TickEvent.ServerTickEvent e) {
+        if (!GvRealMod.ON || e.phase != TickEvent.Phase.END || ended) return;
+        MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+        if (server == null) return;
+        try {
+            if (steps == null) {
+                steps = GvRealScenario.load();
+                GvRealLog.say("scenario: " + steps.size() + " steps, last at " + (steps.isEmpty() ? 0 : steps.get(steps.size() - 1).at) + " s");
+            }
+            List<ServerPlayer> players = server.getPlayerList().getPlayers();
+            if (players.isEmpty()) return;
+            ServerPlayer p = players.get(0);
+            if (startTick < 0) {
+                if (!GvRealBus.clientReady) return;
+                startTick = server.getTickCount();
+                GvRealLog.say("start: tick " + startTick + ", mods " + mods());
+                command(server, "gamerule doDaylightCycle false", "setup");
+                command(server, "gamerule doWeatherCycle false", "setup");
+                command(server, "gamerule doMobSpawning false", "setup");
+                command(server, "time set noon", "setup");
+                command(server, "weather clear", "setup");
+            }
+            double t = (server.getTickCount() - startTick) / 20.0;
+            while (next < steps.size() && steps.get(next).at <= t) run(server, p, steps.get(next++), t);
+            films(t);
+            long sec = (long) Math.floor(t);
+            if (sec != lastSecond) {
+                lastSecond = sec;
+                status(server, p, t);
+            }
+        } catch (Throwable x) {
+            GvRealLog.say("FAIL driver: " + x);
+            x.printStackTrace();
+            ended = true;
+            GvRealBus.quit = true;
+        }
+    }
+
+    private static String mods() {
+        StringBuilder b = new StringBuilder();
+        for (String id : new String[] {"radaraddon", "valkyrienskies", "create", "createbigcannons", "taov_core", "cbcmoreshells", "shaolib"}) {
+            String v = net.minecraftforge.fml.ModList.get().getModContainerById(id).map(GvRealServer::version).orElse("-");
+            b.append(id).append(' ').append(v).append("; ");
+        }
+        return b.toString();
+    }
+
+    private static String version(net.minecraftforge.fml.ModContainer c) {
+        return c.getModInfo().getVersion().toString();
+    }
+
+    private static void run(MinecraftServer server, ServerPlayer p, GvRealScenario.Step s, double t) {
+        GvRealLog.say(String.format(Locale.ROOT, "step %.1f (line %d) %s %s", t, s.line, s.verb, s.args));
+        String[] a = s.args.isEmpty() ? new String[0] : s.args.split("\\s+");
+        switch (s.verb) {
+            case "cmd" -> command(server, s.args, "cmd");
+            case "player" -> {
+                p.setGameMode(GameType.byName(a.length > 5 ? a[5] : "survival"));
+                p.teleportTo(server.overworld(), d(a[0]), d(a[1]), d(a[2]), (float) d(a[3]), (float) d(a[4]));
+                p.setHealth(p.getMaxHealth());
+            }
+            case "spawn" -> spawn(server, s.args);
+            case "cam" -> {
+                if (a.length == 1 && a[0].equals("player")) {
+                    GvRealBus.camera = "player";
+                } else {
+                    command(server, "kill @e[type=armor_stand,tag=gvreal_cam]", "cam");
+                    command(server, String.format(Locale.ROOT,
+                            "summon armor_stand %s %s %s {Tags:[\"gvreal_cam\"],CustomName:'\"gvreal_cam\"',Invisible:1b,NoGravity:1b,Marker:1b,Rotation:[%sf,%sf]}",
+                            a[0], a[1], a[2], a[3], a[4]), "cam");
+                    GvRealBus.camera = "marker";
+                }
+            }
+            case "shot" -> GvRealBus.SHOTS.add(s.args.strip());
+            case "film" -> FILMS.add(new Object[] {a[0], d(a[1]), Integer.parseInt(a[2]), t});
+            case "mark" -> GvRealLog.say("MARK " + s.args);
+            case "end" -> {
+                status(server, p, t);
+                GvRealLog.say("END at " + String.format(Locale.ROOT, "%.1f", t) + " s");
+                ended = true;
+                GvRealBus.quit = true;
+            }
+            default -> GvRealLog.say("FAIL unknown verb '" + s.verb + "' on line " + s.line);
+        }
+    }
+
+    /** "<radar_gv3 spawn args> @ x y z yaw": a marker on the ground spot facing yaw runs the spawn command, then goes. */
+    private static void spawn(MinecraftServer server, String args) {
+        int at = args.indexOf('@');
+        String what = args.substring(0, at).strip();
+        String[] q = args.substring(at + 1).strip().split("\\s+");
+        command(server, String.format(Locale.ROOT, "summon armor_stand %s %s %s {Tags:[\"gvreal_sp\"],Invisible:1b,NoGravity:1b,Marker:1b,Rotation:[%sf,0f]}", q[0],
+                q[1], q[2], q[3]), "spawn");
+        command(server, "execute as @e[type=armor_stand,tag=gvreal_sp,limit=1] at @s run radar_gv3 spawn " + what, "spawn");
+        command(server, "kill @e[type=armor_stand,tag=gvreal_sp]", "spawn");
+    }
+
+    private static void films(double t) {
+        for (int i = FILMS.size() - 1; i >= 0; i--) {
+            Object[] f = FILMS.get(i);
+            int left = (Integer) f[2];
+            if (t < (Double) f[3]) continue;
+            GvRealBus.SHOTS.add(String.format(Locale.ROOT, "%s-%04d", f[0], left));
+            f[2] = left - 1;
+            f[3] = (Double) f[3] + (Double) f[1];
+            if (left - 1 <= 0) FILMS.remove(i);
+        }
+    }
+
+    static int command(MinecraftServer server, String c, String tag) {
+        CommandSourceStack src = server.createCommandSourceStack().withSource(new GvRealOutput(tag)).withPermission(4);
+        int r = server.getCommands().performPrefixedCommand(src, c);
+        GvRealLog.say("  " + tag + " /" + c + " -> " + r);
+        return r;
+    }
+
+    private static void status(MinecraftServer server, ServerPlayer p, double t) {
+        ServerLevel l = server.overworld();
+        GvRealLog.say(String.format(Locale.ROOT, "S t %.0f tick %d mspt %.1f player %.1f %.1f %.1f hp %.1f %s %s", t, server.getTickCount(), server.getAverageTickTime(),
+                p.getX(), p.getY(), p.getZ(), p.getHealth(), p.gameMode.getGameModeForPlayer().getName(), GvRealShips.describe(l)));
+    }
+
+    private static double d(String s) {
+        return Double.parseDouble(s);
+    }
+}

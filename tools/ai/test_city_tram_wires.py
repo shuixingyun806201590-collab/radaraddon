@@ -29,7 +29,8 @@ RULE_MUTANTS = {
     # any chain over a street: the contact wires along the rails taken for loose spans
     'any-chain': ('return lev != null && y == lev + 8;', 'return lev != null && y >= lev + 7;', 'never a contact wire'),
     # the planner strings the span as before (v40 too)
-    'planner-loose': ('if (p.version < 40 || p.mut(CityParams.MUT_LOOSE_SPAN)) return true;', 'if (true) return true;', 'no span wire hangs on nothing'),
+    # (from v51 its loose links taken down at the end by the same rule: the mutant strings and leaves them as before v40)
+    'planner-loose': ('private boolean spansAsBefore() { return p.version < 40 || p.mut(CityParams.MUT_LOOSE_SPAN); }', 'private boolean spansAsBefore() { return true; }', 'no span wire hangs on nothing'),
 }
 
 

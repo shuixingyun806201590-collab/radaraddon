@@ -217,6 +217,7 @@ public final class RcwsRoundService {
                 RcwsShellFlight.impact(level, round, hit);
             }
             byte kind = hit.kind() == WorldShipRayKind.SHIP ? RcwsImpactPacket.SHIP : RcwsImpactPacket.BLOCK;
+            hitSfx(level, round, hit);
             sendImpact(level, round, hit.location(), kind);
             return false;
         }
@@ -233,6 +234,21 @@ public final class RcwsRoundService {
             return false;
         }
         return true;
+    }
+
+    /** SFX-HIT-1 card 3.2-8: MG = SMALL, logical cannon = MEDIUM (its GENERIC_EXPLODE stays on top, L8); steel = NONPEN, else SURFACE. */
+    private static void hitSfx(ServerLevel level, RcwsRound round, WorldShipRayHit hit) {
+        com.yourname.radaraddon.sfx.hit.HitSfxMaterial m = com.yourname.radaraddon.sfx.hit.HitSfxProbe.material(level, hit.blockPos(), null);
+        if (m == null) return;   // not loaded / no block: nothing
+        com.yourname.radaraddon.sfx.hit.HitSfxService.report(level, hit.location(),
+                m == com.yourname.radaraddon.sfx.hit.HitSfxMaterial.STEEL ? com.yourname.radaraddon.sfx.hit.HitSfxKind.NONPEN
+                        : com.yourname.radaraddon.sfx.hit.HitSfxKind.SURFACE, m,
+                round.weapon == RcwsRound.MG ? com.yourname.radaraddon.sfx.hit.HitSfxCaliber.SMALL : com.yourname.radaraddon.sfx.hit.HitSfxCaliber.MEDIUM,
+                com.yourname.radaraddon.sfx.hit.HitSfxEvent.ORIGIN_GENERIC, speedBpt(round), null);
+    }
+
+    private static double speedBpt(RcwsRound round) {
+        return round.velMps == null ? 0.0 : round.velMps.length() / 20.0;   // m/s -> blocks/tick
     }
 
     private static WorldShipRayHit sweptShip(ServerLevel level, RcwsRound round, Vec3 p0, Vec3 p1) {

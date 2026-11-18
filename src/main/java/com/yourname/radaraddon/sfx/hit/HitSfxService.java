@@ -1,0 +1,98 @@
+package com.yourname.radaraddon.sfx.hit;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.level.LevelEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+/**
+ * SFX-HIT-1 server side: collects impact / pass events per level, merges them per tick ({@link HitSfxThrottle}),
+ * gates each round ({@link HitSfxShotGate}) and sends each player the ones within earshot (at most 24 per tick),
+ * in world coordinates (shipyard points converted; failed conversion = dropped). Server thread only.
+ * Log lines "[HITSFX]" when -Dradaraddon.hitsfx.log=true (container real-game test, card 4.5).
+ */
+@Mod.EventBusSubscriber(modid = "radaraddon")
+public final class HitSfxService {
+	public static final int PER_PLAYER_PER_TICK = HitSfxBatchPacket.MAX;
+	static final boolean LOG = Boolean.getBoolean("radaraddon.hitsfx.log");
+	private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger("radaraddon");
+
+	private static final Map<String, HitSfxThrottle> THROTTLES = new HashMap<>();
+	private static final HitSfxShotGate SHOTS = new HitSfxShotGate();
+
+	private HitSfxService() {}
+
+	static String dim(Level level) { return level.dimension().location().toString(); }
+
+	/**
+	 * @param at    hit point; may be in shipyard coordinates
+	 * @param round the projectile (per-round gate), or null (no gate)
+	 */
+	public static void report(ServerLevel level, Vec3 at, HitSfxKind kind, HitSfxMaterial material, HitSfxCaliber caliber, int origin,
+	                          double speed, Entity round) {
+		if (level == null || at == null || kind == null || material == null || caliber == null) return;
+		if (!Double.isFinite(at.x) || !Double.isFinite(at.y) || !Double.isFinite(at.z)) return;
+		if (!com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(level)) return;
+		Vec3 world = com.yourname.radaraddon.destruction.BlastWorldPoint.worldOrNull(level, at);
+		if (world == null) return;
+		long now = level.getGameTime();
+		if (round != null && !SHOTS.allow(dim(level), round.getId(), kind, speed, now)) {
+			if (LOG) LOGGER.info("[HITSFX] gated {} {} {} round={} speed={}", kind, material, caliber, round.getId(), String.format("%.2f", speed));
+			return;
+		}
+		THROTTLES.computeIfAbsent(dim(level), k -> new HitSfxThrottle())
+				.add(new HitSfxEvent(kind, material, caliber, origin, 1, world.x, world.y, world.z, (float) speed));
+		if (LOG) LOGGER.info("[HITSFX] report {} {} {} origin={} at={},{},{} speed={}", kind, material, caliber, origin,
+				String.format("%.1f", world.x), String.format("%.1f", world.y), String.format("%.1f", world.z), String.format("%.2f", speed));
+	}
+
+	@SubscribeEvent
+	public static void onLevelTick(TickEvent.LevelTickEvent e) {
+		if (e.phase != TickEvent.Phase.END || !(e.level instanceof ServerLevel level)) return;
+		HitSfxThrottle t = THROTTLES.get(dim(level));
+		if (level.getGameTime() % 100 == 0) SHOTS.prune(level.getGameTime());
+		if (t == null || t.pending() == 0) return;
+		List<HitSfxEvent> events = t.drain();
+		int sent = 0;
+		for (ServerPlayer p : level.players()) {
+			Vec3 eye = p.getEyePosition();
+			List<HitSfxEvent> mine = new ArrayList<>();
+			for (HitSfxEvent ev : events) {
+				double r = HitSfxRules.maxRange(ev.kind, ev.caliber);
+				if (eye.distanceToSqr(ev.x, ev.y, ev.z) < r * r) mine.add(ev);
+			}
+			if (mine.isEmpty()) continue;
+			mine.sort(Comparator.comparingInt(HitSfxEvent::priority).reversed()
+					.thenComparingDouble(ev -> eye.distanceToSqr(ev.x, ev.y, ev.z)));
+			if (mine.size() > PER_PLAYER_PER_TICK) mine = new ArrayList<>(mine.subList(0, PER_PLAYER_PER_TICK));
+			HitSfxNetwork.send(p, new HitSfxBatchPacket(mine));
+			sent += mine.size();
+		}
+		if (LOG) LOGGER.info("[HITSFX] tick {} dim={} events={} sentEntries={}", level.getGameTime(), dim(level), events.size(), sent);
+	}
+
+	@SubscribeEvent
+	public static void onUnload(LevelEvent.Unload e) {
+		if (e.getLevel() instanceof ServerLevel level) {
+			THROTTLES.remove(dim(level));
+			SHOTS.clearDimension(dim(level));
+		}
+	}
+
+	@SubscribeEvent
+	public static void onStopped(ServerStoppedEvent e) {
+		THROTTLES.clear();
+		SHOTS.clear();
+	}
+}

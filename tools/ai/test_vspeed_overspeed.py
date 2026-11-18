@@ -21,7 +21,16 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "src/main/java/com/yourname/radaraddon"
-BASE = "b76003c7"
+BASE_FALLBACK = "b76003c7"
+
+
+def base():
+    """This branch's base: where it meets the integration line (after merging integrate into it, that merge's integrate side)."""
+    for ref in ("origin/integrate-20261014", "integrate-20261014"):
+        r = subprocess.run(["git", "-C", str(ROOT), "merge-base", "HEAD", ref], capture_output=True, text=True)
+        if r.returncode == 0 and r.stdout.strip():
+            return r.stdout.strip()
+    return BASE_FALLBACK
 PASS = FAIL = 0
 
 
@@ -216,6 +225,8 @@ def contracts():
         empties = re.findall(r"catch\s*\([^)]*\)\s*\{\s*\}", text)
         check(not empties, name + ": no empty catch")
     # against the base commit: no new Mixin, pinned physics classes unchanged
+    BASE = base()
+    print("base:", BASE[:10])
     try:
         diff = subprocess.run(["git", "-C", str(ROOT), "diff", "--name-only", BASE, "--", "src/main"], capture_output=True, text=True, check=True).stdout.split()
         check(not any("/mixin/" in f for f in diff), "no Mixin added or changed")

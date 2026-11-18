@@ -129,20 +129,34 @@ public final class LimbWalk {
 		int walkFacing = from.facing().get2DDataValue();
 		LimbWalkPlan plan = plan(legs, pattern, speed, walkFacing);
 		if (!plan.ok()) {
-			return switch (plan.error) {
-				case LimbWalkPlan.SIDEWAYS -> "[limb] leg at " + legs.get(plan.errorLeg).getBlockPos().toShortString()
-						+ " faces sideways: legs must face the walking direction or straight back";
-				case LimbWalkPlan.MIDDLE_LEG -> "[limb] leg at " + legs.get(plan.errorLeg).getBlockPos().toShortString()
-						+ " is on a centre line: walking needs legs clearly front / back and left / right";
-				case LimbWalkPlan.CORNERS -> "[limb] walking needs a leg at each corner (front left, front right, back left, back right)";
-				case LimbWalkPlan.FEW_LEGS -> "[limb] " + legs.size() + " legs: walking needs at least four (two or three: not yet)";
-				case LimbWalkPlan.UNSTABLE -> Double.isFinite(plan.support) && plan.support < LimbWalkPlan.STAND_MIN
-						? String.format(Locale.ROOT, "[limb] the body's mass is %.1f blocks %s its feet: put legs around it", Math.abs(plan.support),
-								plan.support < 0 ? "outside" : "inside the edge of")
-						: "[limb] no order of lifting the legs keeps the body over its feet: spread the legs around the body";
-				default -> "[limb] no legs";
-			};
+			return planError(plan, legs);
 		}
+		return begin(level, pos, legs, from, plan, pattern, Double.NaN);
+	}
+
+	/** Why the legs cannot walk {@code plan} (not ok), for the chat. */
+	static String planError(LimbWalkPlan plan, List<LimbBaseBlockEntity> legs) {
+		return switch (plan.error) {
+			case LimbWalkPlan.SIDEWAYS -> "[limb] leg at " + legs.get(plan.errorLeg).getBlockPos().toShortString()
+					+ " faces sideways: legs must face the walking direction or straight back";
+			case LimbWalkPlan.MIDDLE_LEG -> "[limb] leg at " + legs.get(plan.errorLeg).getBlockPos().toShortString()
+					+ " is on a centre line: walking needs legs clearly front / back and left / right";
+			case LimbWalkPlan.CORNERS -> "[limb] walking needs a leg at each corner (front left, front right, back left, back right)";
+			case LimbWalkPlan.FEW_LEGS -> "[limb] " + legs.size() + " legs: walking needs at least four (two or three: not yet)";
+			case LimbWalkPlan.UNSTABLE -> Double.isFinite(plan.support) && plan.support < LimbWalkPlan.STAND_MIN
+					? String.format(Locale.ROOT, "[limb] the body's mass is %.1f blocks %s its feet: put legs around it", Math.abs(plan.support),
+							plan.support < 0 ? "outside" : "inside the edge of")
+					: "[limb] no order of lifting the legs keeps the body over its feet: spread the legs around the body";
+			default -> "[limb] no legs";
+		};
+	}
+
+	/**
+	 * Every leg begins {@code plan} ({@code pattern}) once the slowest could stand in its stand; R3f: a turn on the spot
+	 * ({@code turn} deg/s; NaN: a walk) is asked from now.
+	 */
+	private static String begin(ServerLevel level, BlockPos pos, List<LimbBaseBlockEntity> legs, LimbBaseBlockEntity from, LimbWalkPlan plan,
+			int pattern, double turn) {
 		long now = level.getGameTime();
 		int delay = 0;
 		for (int i = 0; i < legs.size(); i++) {
@@ -156,7 +170,10 @@ public final class LimbWalk {
 			LimbGaitParams g = plan.params(i);
 			g.pattern = LimbGait.STAND;
 			double[] t = LimbGait.targets(g, 0, -1, leg, b.jointCount());
-			delay = Math.max(delay, LimbGait.startDelay(s.values(), t, LimbGait.STAND_SPEED));
+			// R3f: a turn on the spot from a settled stand does not wait for the body to stop bouncing (LimbGait#SETTLE_TICKS:
+			// real client, 360 deg 16.1 s after the command at 24 deg/s, 15.0 of it turning)
+			int settle = Double.isFinite(turn) && b.gait() == LimbGait.STAND && b.settled() ? LimbGait.SETTLE_TICKS : 0;
+			delay = Math.max(delay, LimbGait.startDelay(s.values(), t, LimbGait.STAND_SPEED) - settle);
 		}
 		long start = now + delay;
 		// R3c: a pitch held standing goes on walking, at most what a walk allows (LimbPose#pitchMax)
@@ -166,20 +183,41 @@ public final class LimbWalk {
 			if (Math.abs(held) > most) {
 				legs.get(i).setPose(LimbPose.HOLD, Math.signum(held) * most, now);
 			}
+			if (Double.isFinite(turn)) {
+				legs.get(i).setTurn(turn, now);   // R3f: the heading runs on from where the ship is when the legs set off
+			}
 		}
 		VsPhysics.wake(VsPhysics.shipAt(level, pos));
+		if (Double.isFinite(turn)) {
+			return String.format(Locale.ROOT, "[limb] %d legs: turning on the spot %.1f deg/s %s - %s, cycle %.2f s, up to %.1f deg/s%s - in %.1f s",
+					legs.size(), Math.abs(turn), turn > 0.0 ? "right" : "left", gaitName(plan), plan.cycleTicks / 20.0, plan.spinMax,
+					Math.abs(turn) > plan.spinMax + 1.0e-9 ? " (the legs allow less than asked)" : "", delay / 20.0);
+		}
 		return String.format(Locale.ROOT, "[limb] %d legs: %s at %.2f m/s (cycle %.2f s, stride %.2f, duty %.2f) in %.1f s", legs.size(),
 				gaitName(plan), plan.speed, plan.cycleTicks / 20.0, plan.stride, plan.duty, delay / 20.0);
 	}
 
 	/**
 	 * R2: the walking legs turn at {@code degPerSecond} (+ right, 0 = straight on): the heading the walk holds runs on at
-	 * that rate; a sharp turn at speed turns slower than asked (the outer legs' strides, LimbAdapt#fit).
+	 * that rate; a sharp turn at speed turns slower than asked (the outer legs' strides, LimbAdapt#fit). R3f (user 11-17
+	 * 「原地转向 大概要是15秒左右就能转360°」): standing legs turn on the spot ({@link #spin}); turning on the spot, 0 stops
+	 * them (they stand).
 	 */
 	public static String turn(ServerLevel level, BlockPos pos, double degPerSecond) {
 		List<LimbBaseBlockEntity> legs = legs(level, pos);
 		if (legs.isEmpty()) {
 			return none(level, pos);
+		}
+		boolean walking = false, spinning = false;
+		for (LimbBaseBlockEntity b : legs) {
+			walking |= b.walking();
+			spinning |= b.spinning();
+		}
+		if (!walking) {
+			return degPerSecond == 0.0 ? "[limb] standing: not turning" : spin(level, pos, legs, degPerSecond);
+		}
+		if (spinning && degPerSecond == 0.0) {
+			return stop(level, pos);
 		}
 		long now = level.getGameTime();
 		int n = 0;
@@ -191,6 +229,31 @@ public final class LimbWalk {
 		return n == 0 ? "[limb] not walking: /radar_limb walk first"
 				: String.format(Locale.ROOT, "[limb] %d legs turning %.1f deg/s (%s)", n, degPerSecond,
 						degPerSecond == 0.0 ? "straight on" : degPerSecond > 0.0 ? "right" : "left");
+	}
+
+	/**
+	 * R3f: standing legs turn on the spot at {@code degPerSecond} (+ right): a walk's gait (trot, or one leg at a time when no
+	 * two groups hold the body) with no speed, each foot running along its arc about the centre of mass (LimbWalkPlan#spin,
+	 * LimbGait#spinFoot) - at most what the legs allow (LimbWalkPlan#spinMax). The walking direction (the plan's frame): where
+	 * the base at {@code pos} faces.
+	 */
+	static String spin(ServerLevel level, BlockPos pos, List<LimbBaseBlockEntity> legs, double degPerSecond) {
+		for (LimbBaseBlockEntity b : legs) {
+			if (b.jumping()) {
+				return "[limb] jumping: wait for the landing";
+			}
+			if (b.gait() != LimbGait.STAND || !b.feet()) {
+				return "[limb] not standing: /radar_limb stand first";
+			}
+		}
+		if (!(level.getBlockEntity(pos) instanceof LimbBaseBlockEntity from)) {
+			return none(level, pos);
+		}
+		LimbWalkPlan plan = plan(legs, LimbGait.TROT, degPerSecond, from.facing().get2DDataValue(), true);
+		if (!plan.ok()) {
+			return planError(plan, legs);
+		}
+		return begin(level, pos, legs, from, plan, plan.pattern(), degPerSecond);
 	}
 
 	/** The walk slows down over one cycle and the legs stand. */
@@ -341,6 +404,11 @@ public final class LimbWalk {
 	}
 
 	static LimbWalkPlan plan(List<LimbBaseBlockEntity> legs, int pattern, double speed, int walkFacing) {
+		return plan(legs, pattern, speed, walkFacing, false);
+	}
+
+	/** R3f: as above; {@code spin}: a turn on the spot (LimbWalkPlan#spin) at {@code speed} deg/s. */
+	static LimbWalkPlan plan(List<LimbBaseBlockEntity> legs, int pattern, double speed, int walkFacing, boolean spin) {
 		int n = legs.size();
 		int[] facing = new int[n];
 		double[][] hips = new double[n][];
@@ -356,6 +424,9 @@ public final class LimbWalk {
 		// R3d: the gait's support around the ship's own centre of mass (shipyard; unknown: the hips' centroid)
 		Vec3 com = legs.isEmpty() || !(legs.get(0).getLevel() instanceof ServerLevel sl) ? null
 				: VsPhysics.centerOfMassInShip(VsPhysics.shipAt(sl, legs.get(0).getBlockPos()));
+		if (spin) {
+			return LimbWalkPlan.spin(pattern, walkFacing, facing, hips, geometry, com == null ? null : new double[] {com.x, com.z}, speed);
+		}
 		return LimbWalkPlan.of(pattern, speed, walkFacing, facing, hips, geometry, com == null ? null : new double[] {com.x, com.z});
 	}
 

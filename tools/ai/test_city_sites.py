@@ -18,7 +18,7 @@ FAILS = []
 MUTANTS = {
     'no-sites': (51, 'plain', 'a building site in a town with lots for one'),
     'loose-scaffold': (52, 'plain', 'boards on no post'),
-    'unshored-pit': (53, 'estuary', 'pits open'),
+    'unshored-pit': (53, 'hill', 'pits open'),   # CITY-46: v51's estuary has no site; hill two pits
 }
 
 

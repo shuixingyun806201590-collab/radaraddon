@@ -1,0 +1,68 @@
+# excerpt (code review 8.7 R4): conclusion / event lines kept, per-second state lines 1 in 5, station probes dropped, long lines cut at 240
+16:58:05.246 PARAB built cabin at 1, -60, 0, ship 3
+16:58:05.261 PARAB CAP 1794934685246 PA-1：停放的机舱（VS 船，玻璃便于看）。橡木尾门关着、侧门敞开；梯子 + 木活板门舱口通上层；6 个运兵座（下 4 上 2）
+16:58:05.983 PARAB cabin corner in the shipyard -28669951, -60, 12290048 block Block{minecraft:spruce_planks}, seat (6,1,1): Block{radaraddon:troop_seat}
+16:58:06.358 [PARA] spawn 6 by Tester at (-3.5, -60.0, 3.5): 6 made
+16:58:06.359 PARAB spawn 6 -> 6
+16:58:06.359 PARAB CAP 1794934686359 在机舱另一侧（离尾门最远）/radar_para spawn 6 → 6 名伞兵
+16:58:06.450 [System] [CHAT] 刷出 6 名伞兵
+16:58:06.543 PARAB 8b: taxiing at 2.5 m/s
+16:58:07.340 [PARA] board by Tester: ship 3, 6 free troop seats, 2 stations, 6 sent, 0 without a seat
+16:58:07.340 PARAB board -> 6 sent
+16:58:07.341 PARAB CAP 1794934687341 /radar_para board → 派出 6 人（最里面的座位先走；世界段绕机身到入口，机身段载体带着走）
+16:58:07.341 PARAB CAP 1794934687341 验收 8b：飞机以 2.5 m/s 滑行时下 board → 世界段等待（不上载体、不计时）
+16:58:07.387 [PARA] 2902fb9a-f4ee-4484-bd11-31ce10131726 route in to seat -28669950, -55, 12290049: [(10,1,7), (10,1,6), (10,1,5), (9,1,5), (8,1,5), (7,1,5), (6,1,5), (5,1,5), (5,1,4), (4,1,4), (4,1,3), (4,2,3)L^, (4,3,3)L^+open, (4,4,3)L^+ …
+16:58:07.389 [PARA] fcef54ae-b88e-4cba-b9b3-55d63c65f1b5 route in to seat -28669949, -55, 12290049: [(10,1,7), (10,1,6), (10,1,5), (9,1,5), (8,1,5), (7,1,5), (6,1,5), (5,1,5), (5,1,4), (4,1,4), (4,1,3), (4,2,3)L^, (4,3,3)L^+open, (4,4,3)L^+ …
+16:58:07.389 [PARA] c6ddd748-6f76-40c6-8fbe-ee878225157c route in to seat -28669945, -59, 12290049: [(10,1,7), (10,1,6), (10,1,5), (9,1,5), (8,1,5), (7,1,5), (7,1,4), (7,1,3), (7,1,2), (6,1,2), (6,1,1)]
+16:58:07.389 [PARA] f5ae8552-97fc-4206-9b51-830139d27c91 route in to seat -28669944, -59, 12290049: [(10,1,7), (10,1,6), (10,1,5), (9,1,5), (8,1,5), (7,1,5), (7,1,4), (7,1,3), (7,1,2), (7,1,1)]
+16:58:07.390 [System] [CHAT] 伞兵登机：出发 6 人，没座位 0 人
+16:58:07.440 [PARA] b8cebf2d-3a0b-451a-bc7d-a82367139903 route in to seat -28669943, -59, 12290049: [(10,1,7), (10,1,6), (10,1,5), (10,1,4), (10,1,3), (10,1,2), (9,1,2), (8,1,2), (8,1,1)]
+16:58:07.441 [PARA] 15e22210-467f-41f3-b101-e9cd491ffe0c route in to seat -28669942, -59, 12290049: [(10,1,7), (10,1,6), (10,1,5), (10,1,4), (10,1,3), (10,1,2), (10,1,1), (9,1,1)]
+16:58:10.538 PARAB t=140 orders=6 carriers=0 | 2902 foot in phase 1 step 0/18 -> (10,1,6) along 0.00 q0 w(3.6,-60.0,7.3) | f5ae foot in phase 1 step 0/9 -> (10,1,6) along 0.00 q0 w(4.2,-60.0,7.3) | b8ce foot in phase 1 step 0/8 -> (10,1,6)  …
+16:58:15.534 PARAB t=240 orders=6 carriers=0 | 2902 foot in phase 1 step 0/18 -> (10,1,6) along 0.00 q0 w(-8.5,-60.0,7.3) | f5ae foot in phase 1 step 0/9 -> (10,1,6) along 0.00 q0 w(-7.9,-60.0,7.3) | b8ce foot in phase 1 step 0/8 -> (10,1,6 …
+16:58:17.284 PARAB 8b: after 10 s of taxiing (speed 2.50): carriers seen 0, orders 6, seated 0
+16:58:17.285 PARAB CAP 1794934697285 滑行 10 s：上过载体 0 人（应 0）、登机单 6（都在等）
+16:58:17.285 PARAB CAP 1794934697285 停车 → 伞兵继续上机
+16:58:17.639 [PARA] 2902fb9a-f4ee-4484-bd11-31ce10131726 on carrier 3e1945f9-602c-4cb8-98b0-621c6e776e44 at (10,1,7) (boarding)
+16:58:18.187 [PARA] fcef54ae-b88e-4cba-b9b3-55d63c65f1b5 on carrier 77985f31-1448-4479-8a08-658a90ff1d91 at (10,1,7) (boarding)
+16:58:18.187 PARAB 8a: 2 on carriers in the cabin, taxiing again at 2.5 m/s
+16:58:18.187 PARAB CAP 1794934698187 验收 8a：已有人在机身段后飞机又滑行 2.5 m/s → 全部坐下，不掉出机舱
+16:58:20.544 PARAB t=340 orders=6 carriers=2 | 2902 CARRIER1 in phase 2 step 8/18 -> (4,1,4) along 0.30 q0 w(-24.5,-58.9,4.5) | f5ae foot in phase 1 step 0/9 -> (10,1,6) along 0.00 q0 w(-18.4,-60.0,7.3) | b8ce foot in phase 1 step 0/8 -> (1 …
+16:58:21.736 [PARA] 2902fb9a-f4ee-4484-bd11-31ce10131726 opened -28669947, -56, 12290051
+16:58:22.285 [PARA] 2902fb9a-f4ee-4484-bd11-31ce10131726 opened -28669947, -56, 12290051
+16:58:23.055 [PARA] fcef54ae-b88e-4cba-b9b3-55d63c65f1b5 opened -28669947, -56, 12290051
+16:58:23.593 [PARA] fcef54ae-b88e-4cba-b9b3-55d63c65f1b5 opened -28669947, -56, 12290051
+16:58:24.246 [PARA] 2902fb9a-f4ee-4484-bd11-31ce10131726 seated at -28669950, -55, 12290049 after 17.0 s
+16:58:24.246 PARAB 2902fb9a seated at t=414 (17.0 s after board)
+16:58:25.190 [PARA] fcef54ae-b88e-4cba-b9b3-55d63c65f1b5 seated at -28669949, -55, 12290049 after 17.9 s
+16:58:25.193 PARAB fcef54ae seated at t=433 (17.9 s after board)
+16:58:25.534 PARAB t=440 orders=4 carriers=0 | 2902 SEAT - w(-40.5,-54.4,1.5) | f5ae foot in phase 1 step 0/9 -> (10,1,6) along 0.00 q0 w(-30.5,-60.0,7.3) | b8ce foot in phase 1 step 0/8 -> (10,1,6) along 0.00 q0 w(-31.0,-60.0,7.9) | fcef S …
+16:58:30.530 PARAB t=540 orders=4 carriers=0 | 2902 SEAT - w(-52.8,-54.4,1.5) | f5ae foot in phase 1 step 0/9 -> (10,1,6) along 0.00 q0 w(-42.8,-60.0,7.3) | b8ce foot in phase 1 step 0/8 -> (10,1,6) along 0.00 q0 w(-43.4,-60.0,7.9) | fcef S …
+16:58:35.528 PARAB t=640 orders=4 carriers=0 | 2902 SEAT - w(-65.1,-54.4,1.5) | f5ae foot in phase 1 step 0/9 -> (10,1,6) along 0.00 q0 w(-55.2,-60.0,7.3) | b8ce foot in phase 1 step 0/8 -> (10,1,6) along 0.00 q0 w(-55.6,-60.0,7.9) | fcef S …
+16:58:40.536 PARAB t=740 orders=4 carriers=0 | 2902 SEAT - w(-77.4,-54.4,1.5) | f5ae foot in phase 1 step 0/9 -> (10,1,6) along 0.00 q0 w(-67.4,-60.0,7.3) | b8ce foot in phase 1 step 0/8 -> (10,1,6) along 0.00 q0 w(-67.9,-60.0,7.9) | fcef S …
+16:58:45.533 PARAB t=840 orders=4 carriers=0 | 2902 SEAT - w(-89.7,-54.4,1.5) | f5ae foot in phase 1 step 0/9 -> (10,1,6) along 0.00 q0 w(-79.7,-60.0,7.3) | b8ce foot in phase 1 step 0/8 -> (10,1,6) along 0.00 q0 w(-80.3,-60.0,8.0) | fcef S …
+16:58:50.533 PARAB t=940 orders=4 carriers=0 | 2902 SEAT - w(-102.0,-54.4,1.5) | f5ae foot in phase 1 step 0/9 -> (10,1,6) along 0.00 q0 w(-92.0,-60.0,7.3) | b8ce foot in phase 1 step 0/8 -> (10,1,6) along 0.00 q0 w(-92.5,-60.0,7.9) | fcef  …
+16:58:55.552 PARAB t=1040 orders=4 carriers=0 | 2902 SEAT - w(-114.2,-54.4,1.5) | f5ae foot in phase 1 step 0/9 -> (10,1,6) along 0.00 q0 w(-104.2,-60.0,7.3) | b8ce foot in phase 1 step 0/8 -> (10,1,6) along 0.00 q0 w(-104.8,-60.0,7.9) | fc …
+16:59:00.533 PARAB t=1140 orders=4 carriers=0 | 2902 SEAT - w(-126.5,-54.4,1.5) | f5ae foot in phase 1 step 0/9 -> (10,1,6) along 0.00 q0 w(-116.5,-60.0,7.3) | b8ce foot in phase 1 step 0/8 -> (10,1,6) along 0.00 q0 w(-117.1,-60.0,8.0) | fc …
+16:59:05.528 PARAB t=1240 orders=4 carriers=0 | 2902 SEAT - w(-138.8,-54.4,1.5) | f5ae foot in phase 1 step 0/9 -> (10,1,6) along 0.00 q0 w(-128.8,-60.0,7.3) | b8ce foot in phase 1 step 0/8 -> (10,1,6) along 0.00 q0 w(-129.4,-60.0,7.9) | fc …
+16:59:10.531 PARAB t=1340 orders=4 carriers=0 | 2902 SEAT - w(-151.1,-54.4,1.5) | f5ae foot in phase 1 step 0/9 -> (10,1,6) along 0.00 q0 w(-141.0,-60.0,7.3) | b8ce foot in phase 1 step 0/8 -> (10,1,6) along 0.00 q0 w(-141.7,-60.0,8.0) | fc …
+16:59:15.533 PARAB t=1440 orders=4 carriers=0 | 2902 SEAT - w(-163.5,-54.4,1.5) | f5ae foot in phase 1 step 0/9 -> (10,1,6) along 0.00 q0 w(-153.4,-60.0,7.3) | b8ce foot in phase 1 step 0/8 -> (10,1,6) along 0.00 q0 w(-154.0,-60.0,7.9) | fc …
+16:59:20.528 PARAB t=1540 orders=4 carriers=0 | 2902 SEAT - w(-175.8,-54.4,1.5) | f5ae foot in phase 1 step 0/9 -> (10,1,6) along 0.00 q0 w(-165.8,-60.0,7.3) | b8ce foot in phase 1 step 0/8 -> (10,1,6) along 0.00 q0 w(-166.4,-60.0,8.0) | fc …
+16:59:25.529 PARAB t=1640 orders=4 carriers=0 | 2902 SEAT - w(-188.1,-54.4,1.5) | f5ae foot in phase 1 step 0/9 -> (10,1,6) along 0.00 q0 w(-178.1,-60.0,7.3) | b8ce foot in phase 1 step 0/8 -> (10,1,6) along 0.00 q0 w(-178.7,-60.0,8.0) | fc …
+16:59:26.329 [PARA] c6ddd748-6f76-40c6-8fbe-ee878225157c on carrier 57296424-a737-4a2f-8d4b-2c59c82553f9 at (10,1,7) (boarding)
+16:59:26.885 [PARA] f5ae8552-97fc-4206-9b51-830139d27c91 on carrier aa50b74c-f8f4-4f8e-9412-6406817b8b7d at (10,1,7) (boarding)
+16:59:27.937 [PARA] b8cebf2d-3a0b-451a-bc7d-a82367139903 on carrier d962ee66-d4e3-4737-b692-771684d5ea91 at (10,1,7) (boarding)
+16:59:28.981 [PARA] 15e22210-467f-41f3-b101-e9cd491ffe0c on carrier a722ef72-2600-4c1e-875f-1c3ae8367cdc at (10,1,7) (boarding)
+16:59:29.532 [PARA] c6ddd748-6f76-40c6-8fbe-ee878225157c seated at -28669945, -59, 12290049 after 82.3 s
+16:59:29.532 PARAB c6ddd748 seated at t=1720 (82.3 s after board)
+16:59:30.230 [PARA] f5ae8552-97fc-4206-9b51-830139d27c91 seated at -28669944, -59, 12290049 after 83.0 s
+16:59:30.230 PARAB f5ae8552 seated at t=1734 (83.0 s after board)
+16:59:30.528 PARAB t=1740 orders=2 carriers=2 | 2902 SEAT - w(-190.0,-54.4,1.5) | f5ae SEAT - w(-184.0,-58.4,1.5) | b8ce CARRIER1 in phase 2 step 6/8 -> (8,1,2) along 0.00 q0 w(-181.9,-58.9,2.5) | fcef SEAT - w(-189.0,-54.4,1.5) | c6dd SEAT …
+16:59:30.935 [PARA] b8cebf2d-3a0b-451a-bc7d-a82367139903 seated at -28669943, -59, 12290049 after 83.7 s
+16:59:30.935 PARAB b8cebf2d seated at t=1748 (83.7 s after board)
+16:59:31.634 [PARA] 15e22210-467f-41f3-b101-e9cd491ffe0c seated at -28669942, -59, 12290049 after 84.4 s
+16:59:31.634 PARAB 15e22210 seated at t=1762 (84.4 s after board)
+16:59:31.634 PARAB TAXI seated 6/6 73.5 s after taxiing again (speed 0.00); client probe 载体上 333 帧、画到机舱外 0 帧（最远 0.00 格）、位置与载体不一致不画 0 帧; breach false; orders 0 carriers 1
+16:59:31.634 PARAB CAP 1794934771634 滑行中 6/6 坐下；客户端：载体上 333 帧、画到机舱外 0 帧（最远 0.00 格）、位置与载体不一致不画 0 帧；越界 false
+16:59:33.627 PARAB END taxi
+16:59:35.932 PARAB AFTER STOP orders 0 carriers 0

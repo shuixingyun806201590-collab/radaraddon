@@ -1,0 +1,43 @@
+package gvreal;
+
+import net.minecraft.server.level.ServerLevel;
+import net.minecraftforge.fml.ModList;
+import org.joml.Quaterniondc;
+import org.joml.Vector3d;
+import org.joml.Vector3dc;
+import org.joml.primitives.AABBdc;
+import org.valkyrienskies.core.api.ships.Ship;
+import org.valkyrienskies.mod.common.VSGameUtilsKt;
+
+import java.util.Locale;
+
+/**
+ * Every VS ship of a level, one compact text per ship: id, slug, world centre, speed (m/s), heading (deg, MC yaw of the ship's +z),
+ * world box size. Only touches VS classes when VS is loaded (the driver runs without it too).
+ */
+public final class GvRealShips {
+    private GvRealShips() {}
+
+    public static boolean present() {
+        return ModList.get() != null && ModList.get().isLoaded("valkyrienskies");
+    }
+
+    public static String describe(ServerLevel level) {
+        if (!present()) return "ships: no VS";
+        StringBuilder b = new StringBuilder();
+        int n = 0;
+        for (Ship s : VSGameUtilsKt.getAllShips(level)) {
+            n++;
+            Vector3dc p = s.getTransform().getPositionInWorld();
+            Vector3dc v = s.getVelocity();
+            Quaterniondc q = s.getTransform().getShipToWorldRotation();
+            Vector3d fwd = q.transform(new Vector3d(0, 0, 1));
+            double yaw = Math.toDegrees(Math.atan2(-fwd.x, fwd.z));
+            double up = q.transform(new Vector3d(0, 1, 0)).y;
+            AABBdc box = s.getWorldAABB();
+            b.append(String.format(Locale.ROOT, " | ship %d %s at %.1f %.1f %.1f v %.2f yaw %.0f up %.2f box %.0fx%.0fx%.0f", s.getId(), s.getSlug(), p.x(), p.y(),
+                    p.z(), Math.sqrt(v.x() * v.x() + v.z() * v.z()), yaw, up, box.maxX() - box.minX(), box.maxY() - box.minY(), box.maxZ() - box.minZ()));
+        }
+        return "ships " + n + b;
+    }
+}

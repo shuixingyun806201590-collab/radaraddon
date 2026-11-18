@@ -168,6 +168,8 @@ public final class SiegeInfantry {
             return;
         }
         tanks = lanes(l, d);
+        // SOLDIER-4A: spark baseline helper - the peak rays per tick over the last second (debug switch only)
+        if (SiegeSoldier.DEBUG) RadarAddonMod.LOGGER.info("[Soldier] rays peak/tick {} (budget {}), soldiers {}", SoldierPathBudget.peakRays(), SoldierPathBudget.RAYS_PER_TICK, countAlive());
         List<CampaignSiegeInfantryOrder> dropped = new ArrayList<>();
         int spawned = 0;
         for (CampaignSiegeInfantryOrder o : SoldierRoster.take(CampaignCitySiege.infantryOrders, d.clock, SoldierRoster.ORDER_TTL, dropped)) {
@@ -311,6 +313,46 @@ public final class SiegeInfantry {
         q.tradeZ = at.z;
         q.tradeAt = now;
         if (killer instanceof ServerPlayer) sighted(s, at.x, at.z, now);
+        // SOLDIER-4A #5 / #11: the nearest squad mate within 24 blocks calls "man down" (no slower fire: user 11-17)
+        List<SiegeSoldier> mates = new ArrayList<>();
+        for (SiegeSoldier o : of(s.town)) if (o != s && o.isAlive() && o.squad == s.squad) mates.add(o);
+        double[] dist = new double[mates.size()];
+        for (int i = 0; i < dist.length; i++) dist[i] = mates.get(i).distanceTo(s);
+        int i = SoldierShout.nearestWithin(dist, SoldierShout.MAN_DOWN_RANGE);
+        if (i >= 0 && q.shout(SoldierShout.MAN_DOWN, now)) mates.get(i).shout(SoldierShout.MAN_DOWN, now);
+    }
+
+    static int countAlive() {
+        int n = 0;
+        for (Set<SiegeSoldier> set : BY_TOWN.values()) for (SiegeSoldier s : set) if (s.isAlive()) n++;
+        return n;
+    }
+
+    /** SOLDIER-4A: any soldier alive (threat events return at once otherwise). */
+    static boolean anyAlive() {
+        for (Set<SiegeSoldier> set : BY_TOWN.values()) for (SiegeSoldier s : set) if (s.isAlive()) return true;
+        return false;
+    }
+
+    /** SOLDIER-4A #15: a blast at a world point: every squad with a living member within 24 blocks (3-D) ducks; its leader calls ARTY. */
+    static void blast(ServerLevel l, net.minecraft.world.phys.Vec3 w, long now, String via) {
+        Map<Integer, List<SiegeSoldier>> hit = new HashMap<>();
+        for (Set<SiegeSoldier> set : BY_TOWN.values())
+            for (SiegeSoldier s : set)
+                if (s.isAlive() && SoldierThreats.blastHits(s.getX() - w.x, s.getY() + 0.9 - w.y, s.getZ() - w.z)) hit.computeIfAbsent(s.squad, k -> new ArrayList<>()).add(s);
+        for (Map.Entry<Integer, List<SiegeSoldier>> e : hit.entrySet()) {
+            SoldierSquad q = SQUADS.get(e.getKey());
+            if (q == null) continue;
+            boolean fresh = q.duck.blast(now, w.x, w.y, w.z);
+            if (SiegeSoldier.DEBUG) RadarAddonMod.LOGGER.info("[Soldier] blast at {} {} {} via {} -> squad {} duck until {} (fresh {})", (int) w.x, (int) w.y, (int) w.z, via, q.id, q.duck.until, fresh);
+            if (fresh) call(q, e.getValue(), null, SoldierShout.ARTY, now);
+        }
+    }
+
+    /** SOLDIER-4A: the squad calls a line (rate-checked) through one member - who, else its leader. */
+    static void call(SoldierSquad q, java.util.Collection<SiegeSoldier> members, SiegeSoldier who, int line, long now) {
+        if (who == null) for (SiegeSoldier s : members) if (s.isAlive() && (who == null || s.member < who.member)) who = s;
+        if (who != null && q.shout(line, now)) who.shout(line, now);
     }
 
     /** SOLDIER-2: squad state (bounding turns, objective) by squad number. */
@@ -336,6 +378,7 @@ public final class SiegeInfantry {
             List<SiegeSoldier> m = members.get(q.id);
             SiegeSectors sec = SECTORS.get(q.town);
             if (m != null && !m.isEmpty() && sec != null) patrolAndSearch(q, m, sec, now);
+            if (m != null && !m.isEmpty()) SoldierThreatEvents.air(l, q, m, now);   // SOLDIER-4A #14
             if (m == null || m.isEmpty() || sec == null || now - q.lastPick < SoldierObjective.REPICK) continue;
             q.lastPick = now;
             int n = sec.zones.size();
