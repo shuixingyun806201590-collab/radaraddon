@@ -121,3 +121,77 @@ jar 以注册类字节码为准（javap 取字符串常量），每个方块另�
 - 交易删除、菜单清单、按键处理都已由用户确认（11-18）。
 
 ## 8 审查结论（审查者填，见 [REVIEW](../REVIEW.md)）
+
+### 审卡 r1（审卡会话；对象 `feat/bread-full@7519ea73c`，2026-11-18）
+**结论：修后可开工**。无阻断，6 高（含补充里升级的 H6）、4 中、2 低。总卡改 r2 后我复审一次；B1 批次卡等总卡 r2 通过再开。
+核对：分支基线 `4eba64a88` = 整合线含 CTAB-1 ✓；jar SHA256 `1642fbd6…0deb4` 与 vendor 分支 `SHA256.txt` 一致 ✓。
+
+**盘点数字（独立复核）**
+- 我对 init 类用 javap 数 `RegistryObject` 字段，并和脚本取的 ID 字符串比对：
+  - 方块 596/596、实体 133/133、方块实体 151/151、声音 64/64、粒子 99/99、菜单 17/17、效果 11/11，全部一致 ✓。
+  - 物品：字段 727 = 131 个物品字符串 + 596 个方块物品 ✓（MCreator 给每个方块都注册了方块物品）。
+- jar 侧总数可信。**分类有错**，见 H1。
+
+**高**
+- H1 "主模组已注册"按名字跨类型匹配，误判方块实体和实体。`repo_sets()` 把仓库里任意 `register("x")` 都算进 `all_reg`，不分注册表。
+  - 方块实体 `main 13` 里，只有 `targetpointerblock` 真有同名 BE 注册。其余 12 个只是同名**方块**已在 `bread/init` 注册，BE 本身没注册：`antitankmine`、`gasmine`、`atgm_missilemixedlauncher(_2)`、`farrocketslaunchertail`、`littilebombblock`、`medicalkitsbenti(_1,_2)`、`mixedglidebomb_1..3`。
+  - 实体 `ciws` 同理，主模组没有叫 `ciws` 的实体。
+  - 方块/物品 `radio` 判成 main，是因为 `bread/init/...Sounds` 注册了**声音** `radio`。实际是 `BreadDecoBlocks` 的装饰块 `radio`（`:255`），见 M1。
+  - 后果：按卡执行，"不得再注册"会让这 13 项永远不移植，验收 1 也会把它们算作已处理。
+  - 修法：按注册表类型判定。解析 `DeferredRegister<类型>` 变量名加 `变量.register("x")`，或者直接用游戏内各注册表的转储（把 `/radar_ctab dump` 扩成按注册表输出）。重跑盘点，表 2.1 更新。
+- H2 盘点漏了几大块非注册内容，§3 没有方案，§3.2 分批也没有归属：
+  - 15 个 Mixin（`mianbaos_modernwarfare.mixins.json`）：通用 2 个，`HxgEntityMixin`、`HxgLivingEntityMixin` 作用于所有实体；客户端 13 个，包括相机、`GameRenderer`、`LevelRenderer`、`ItemInHandRenderer`、`LocalPlayer`、界面叠加层、玩家动画。原配置 `defaultRequire: 1`。会和本模组已有的相机/渲染 Mixin 冲突，必须逐个列出"保留/改写/删除"，并核对冲突。
+  - `META-INF/accesstransformer.cfg` 3 条：`ArmorItem` 修饰符 UUID、`PlayerRenderer.setupRotations`、`PlayerModel.slim`。要并进本模组 AT，这会改共享的构建配置。
+  - jar-in-jar 带 `mixinextras-forge-0.5.0`：需确认本模组是否需要、版本，以及是否与整合包已有的冲突。
+  - `gravity/HxgGravityNet`：**第二个网络通道**，加上 `network/` 下 34 个消息类，都要写进 §3.1-7。
+  - 9 个 Forge biome modifier：主世界**自然刷出** 9 种无人机或敌对实体。这是玩法变化，进 §3.3 交用户定。
+  - 2 个命令：`DronespawncommandCommand`、`ExplosionblastcommandCommand`。权限等级和是否保留，进 §3.3。
+  - `data/minecraft/tags/worldgen/biome/is_overworld.json` 覆盖原版标签（虽然 `replace:false`）；还有 `damage_type` 标签。
+- H3 玩家能力和 SavedData 的旧存档兼容没写，碰的正是"NBT、SavedData 只增不改"这条不变量。
+  - jar 里 `PlayerVariables` 能力的键是 `mianbaos_modernwarfare:player_variables`。仓库已移植的版本是 `radaraddon:player_variables`（`bread/network/MianbaosModernwarfareModVariables.java:97`），旧档玩家变量现在就读不回来。
+  - `MapVariables` SavedData 的文件名是 `mianbaos_modernwarfare_mapvars`，里面有 `drone_spawn`、`explosion_block_change` 开关，仓库还没移植。
+  - 修法：§3.1 写死——SavedData 沿用原文件名，旧档才能直接读到；能力键在加载时同时认旧键（读旧写新），或者干脆保持旧键。决定后进验收 3。
+- H4 菜单和方块实体在旧存档里不靠 MissingMappings。
+  - Forge 对 `MENU_TYPES`、`BLOCK_ENTITY_TYPES`、`PARTICLE_TYPES` 设了 `disableSaving`（1.16 起如此，1.20.1 的 `GameData` 请执行者核实）。这几类的映射根本不写进存档，`MissingMappingsEvent` 永远不会为它们触发。
+  - 所以：给菜单加 remap 没有意义（菜单也不进存档）；验收 3 里"打开过的菜单"和"去掉菜单 remap 后报缺失"做不出来。
+  - 更要紧的是方块实体：区块 NBT 里 BE 的 `id` 是字符串 `mianbaos_modernwarfare:x`，读档时查不到会被跳过，**BE 内的数据会丢**（方块被 remap 后只会新建一个空 BE）。
+  - 修法：核实上述 Forge 行为。若属实，方块实体旧档兼容另写方案：区块加载时改写 BE 的 `id` 命名空间（例如 `ChunkDataEvent.Load`，或对 `BlockEntity.loadStatic` 加 Mixin，挂在 bread 包，require=0）。验收 3 加一条：挂架装弹数、库存等 BE 数据在旧档里保留。药水效果是存档注册表，加 remap 正确，保留。
+- H5 网络通道写得含糊。§3.1-7 写的是"并入现有通道前先核主通道数量"，但仓库已有面包独立通道 `bread/MianbaosModernwarfareMod.java:63` `PACKET_HANDLER`。
+  - 修法：写死"面包的包一律进 `PACKET_HANDLER`（或 HxgGravity 自己的通道），不进主通道 `RadarAddonNetwork`"；每批写明新增消息的编号和协议版本号变化。
+
+**中**
+- M1 `radio` 的说法与现状不符：`radaraddon:radio` 已作为装饰块注册，`MianbaoMissingMappings.resolve` 同 path 优先，所以旧档 `radio` 现在映射到装饰块，`radio→company_hall` 这条别名已经失效。§2.1 和 §3.3 删除 `radioworkgui` 的理由要改，并请用户确认旧档 `radio` 该落到哪里。
+- M2 按键冲突清单不全。本模组已占的默认键：
+  - X：`KeyBindings.java:159`、`:166`，其中一个是 `portableantiairmissilelauncherlockbutton`；
+  - Y：`:52`；
+  - V：`:174`、`CrewGunKeys.AIM_MODE`；
+  - R：`:286`、`CrewGunKeys.AMMO`。
+  - 面包的 4 个 X 键、Y 键都和本模组冲突，不只 V 和 R。§3.3 的按键表补上冲突对象。
+- M3 分批边界还不可验证。B1 说"约 400 纯方块"，但未移植的方块里有多少带 BE 没有列。
+  - 修法：盘点脚本给 csv 加 `batch` 列，规则写死（带 BE 或带过程类的进 B2/B3，其余进 B1）。每批验收就能写成"该批 csv 行全部变为 ported"。批次依赖：B1 先做 MissingMappings 修正和 H4 的 BE 改写，B2 依赖它。
+- M4 许可边界没写全：
+  - 授权凭据的存放位置（截图或聊天记录放哪里）没写；
+  - 原 `mods.toml` 写的是 `license="Not specified"`；
+  - 只能使用作者本人的内容：jar 里第三方的东西（mixinextras、可能来自其他模组的模型/贴图/声音）不在授权范围内，要按文件逐个确认来源，记进 `assets-manifest.csv` 的"来源/授权"列；
+  - 反编译代码只用作移植参考，同时以作者源码为准；本模组发布物里不放原 jar，也不放反编译出的整份文件。
+- M5 交易：建议删除，同意，理由成立。补两点给用户：
+  - 16 组交易里若有村民**收购**本模组物品换绿宝石的，同样会绕过"避免无限增发"；
+  - 9 个 biome modifier 刷出的敌对无人机若会掉落物品，也要按掉落量走经济审查。
+
+**低**
+- L1 "只出现字面量" 22 个里，很多是 CTAB-1 规则表 `CreativeSubTabRules` 里的字符串（`tnt`、`mortar`、`c4_item`、`magicalstick` 等），不代表有注册冲突。脚本扫描时排除 `ctab/` 和 lang，才能减少误报。
+- L2 `missile_explode`：本模组 `init/ModSounds.java` 自己注册了同名声音，内容不同。旧档没有影响（声音不进存档），但 §2.1 应注明"同名不同内容，保留本模组版本"。
+
+**补充（看了审查期间推送的 `a1a2b08b9`、`5e8cc9650`、`552c7b069`，即用户 11-18 的决定）**
+- M2 升为**高**（H6）：按键决定的前提不成立。§3.3 写"X、Y 本模组未占用"，实际都被占用：
+  - X：`KeyBindings.HUD_FIRE`（`client/KeyBindings.java:159`）、`MANPADS_AIM`（`:166`）；
+  - Y：`HUD_RADAR_RANGE`（`:52`）。
+  - 请整合会话带着这条事实再问用户一次。可选方案：
+    1. 合并键也默认不绑定；
+    2. 换一个空闲键；
+    3. 保留 X，但给合并键和 HUD 键设不同的 Forge `IKeyConflictContext`（手持物品时 / 驾驶载具时），并实测不会两个同时触发。
+- §3.3b 菜单 `mapping.ignore()`：如果 H4 属实（菜单注册表不存盘），旧档里根本没有这 3 个菜单的快照，这条验收做不出来，`ignore()` 也只是无害的空操作。§3.3b 请按核实结果改写，重点放到 H4 的方块实体数据上。
+- 改为"直接反编译 jar"后，M4 的边界更要写清：反编译输出不入库（卡里已写 ✓），授权凭据存放位置、第三方资源排除这两点仍缺。
+- 交易删除、菜单清单：已由用户定，没有新的冲突。
+
+**复审只看**：H1–H6、M1、M3、M4 改卡后的文字，以及重跑后的盘点表。
