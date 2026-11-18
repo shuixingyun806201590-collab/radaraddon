@@ -47,8 +47,15 @@ public final class LimbHingeGeometry implements IUnbakedGeometry<LimbHingeGeomet
 			ItemOverrides overrides, ResourceLocation location) {
 		TextureAtlasSprite particle = sprites.apply(tile("plate"));
 		LimbHingeArt art = LimbHingeArt.get(kind);
+		List<LimbHingeQuad> still = LimbHingeArt.fixedPart(kind);
 		List<BakedQuad> quads = new ArrayList<>();
-		if (art != null) {
+		if (art == null && still != null) {
+			// a fixed block (the leg's base): its boxes as they are, the block state's turn
+			Transformation turn = state.getRotation();
+			for (LimbHingeQuad q : LimbHingeMesh.cellQuads(LimbHingeMesh.restModel(List.of(still), new double[][] {LimbHingePose.identity()}), 1, 0)) {
+				quads.add(bake(q, turn.getMatrix(), turn.getNormalMatrix(), sprites.apply(tile(q.tile))));
+			}
+		} else if (art != null) {
 			// at rest, in the south-authored model, the cell's own share (n x n x n hinges: LimbHingeMesh#cellQuads)
 			double[][] rest = art.pose.bodies(0.0, 0.0);
 			List<LimbHingeQuad> mine = LimbHingeMesh.cellQuads(LimbHingeMesh.restModel(art.bodies, up ? LimbHingePose.turnedOver(rest) : rest), size, cell);

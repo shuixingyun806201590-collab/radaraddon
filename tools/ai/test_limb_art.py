@@ -553,6 +553,25 @@ def main():
           and wu.get("loader") == "radaraddon:limb_hinge" and wu.get("kind") == "wide" and wu.get("bend") == "up"
           and len(ws) == 8 and all(v["model"].endswith("limb_joint_wide" + ("_up" if k.startswith("bend=up") else "")) for k, v in ws.items()),
           "the wide-angle joint: its own look (loader, kind wide), bend=up its turned-over model, every bend x facing variant")
+    # the leg's base (user 11-18 「这个像机械动力的方块的方块还没美化吧」): a fixed block in the same style, inside its own cell,
+    # turned as the hinges (south-authored)
+    base = art.get("fixed", {}).get("base", [])
+    I4 = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+    lo, hi = 1e9, -1e9
+    for e in base:
+        c, ax, h = obb(e, I4)
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                for sz in (-1, 1):
+                    p_ = [c[k] + ax[0][k] * sx * h[0] + ax[1][k] * sy * h[1] + ax[2][k] * sz * h[2] for k in range(3)]
+                    lo, hi = min(lo, *p_), max(hi, *p_)
+    check(bool(base) and lo * 16 + 8 >= -1e-6 and hi * 16 + 8 <= 16 + 1e-6, f"the leg's base: its boxes inside its own cell ({lo * 16 + 8:.2f}..{hi * 16 + 8:.2f} px)")
+    bm = json.loads((RES / "assets/radaraddon/models/block/limb_base.json").read_text(encoding="utf-8"))
+    bv = json.loads((RES / "assets/radaraddon/blockstates/limb_base.json").read_text(encoding="utf-8"))["variants"]
+    fy = {"south": 0, "west": 90, "north": 180, "east": 270}
+    check(bm.get("loader") == "radaraddon:limb_hinge" and bm.get("kind") == "base" and "create:" not in json.dumps(bm)
+          and all(bv[f"facing={f}"].get("y", 0) == y and bv[f"facing={f}"]["model"] == "radaraddon:block/limb_base" for f, y in fy.items()),
+          "the leg's base model: the style's own (loader, kind base, no Create textures), turned per facing as the hinges")
     rd = lambda rel: (J / rel).read_text(encoding="utf-8")
     loader, model, render, cpr = rd("limb/art/LimbHingeLoader.java"), rd("limb/art/LimbHingeModel.java"), rd("limb/art/LimbHingeRender.java"), rd("client/CranePartRenderer.java")
     check('event.register("limb_hinge", new LimbHingeLoader())' in loader and "Dist.CLIENT" in loader and "Bus.MOD" in loader,

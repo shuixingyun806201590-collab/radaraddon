@@ -2655,7 +2655,10 @@ public final class LimbGameTest {
 			if (s >= 32) {
 				// LIMB-4: the wide-angle joints (two 1x1 limbs at x 340, z 84 placed down / 88 placed up, reaching east): the one
 				// placed down from the north, the one placed up from the south
-				if (xWideFocus == 0) {
+				if (xWideFocus == 2) {
+					// the base of the one placed down (340, z 84; the leg out of its east face), close from the north-west
+					camera(338.3, wGround + 9.6, 82.3, 340.6, wGround + 8.4, 84.5);
+				} else if (xWideFocus == 0) {
 					camera(345.5, wGround + 10.0, 78.0, 344.0, wGround + 8.2, 84.5);
 				} else {
 					camera(345.5, wGround + 10.0, 94.5, 344.0, wGround + 8.2, 88.5);
@@ -3130,8 +3133,14 @@ public final class LimbGameTest {
 			case 36 -> {
 				if (!wait(t, 1.2)) return true;
 				shot("X-13-wide-bent-down");
+				xWideFocus = 2;
 			}
 			case 37 -> {
+				// LIMB-4 (user 11-18 「这个像机械动力的方块的方块还没美化吧」): the leg's base, close up
+				if (!wait(t, 1.2)) return true;
+				shot("X-14-base");
+			}
+			case 38 -> {
 				if (!wait(t, 1.0)) return true;
 				return false;
 			}

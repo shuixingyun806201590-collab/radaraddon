@@ -229,6 +229,17 @@ def files():
     out[f"data/radaraddon/loot_tables/blocks/{WIDE_ID}.json"] = {"type": "minecraft:block", "pools": [
         {"rolls": 1.0, "bonus_rolls": 0.0, "entries": [{"type": "minecraft:item", "name": f"radaraddon:{WIDE_ID}"}],
          "conditions": [{"condition": "minecraft:survives_explosion"}]}], "random_sequence": f"radaraddon:blocks/{WIDE_ID}"}
+    # LIMB-4 (user 11-18 「这个像机械动力的方块的方块还没美化吧」): the leg's base in the same style (loader kind base, a fixed block;
+    # south-authored: the leg out of its south face, turned as the hinges)
+    out["assets/radaraddon/models/block/limb_base.json"] = dict(HINGE_ART, kind="base")
+    base_variants = {}
+    for facing in ("north", "east", "south", "west"):
+        v = {"model": "radaraddon:block/limb_base"}
+        if FACING_Y[facing]:
+            v["y"] = FACING_Y[facing]
+        base_variants[f"facing={facing}"] = v
+    out["assets/radaraddon/blockstates/limb_base.json"] = {"variants": base_variants}
+    out["assets/radaraddon/models/item/limb_base.json"] = {"parent": "radaraddon:block/limb_base"}
     return out, tag
 
 

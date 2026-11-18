@@ -15,7 +15,7 @@ body { background: var(--bg); color: var(--fg); font-family: var(--f-ui); line-h
 .wrap { max-width: 1120px; margin: 0 auto; display: grid; gap: 16px; }
 h1 { font-family: var(--f-head); font-weight: 600; font-size: 1.45rem; margin: 0; text-wrap: balance; }
 .sub { color: var(--muted); margin: 4px 0 0; max-width: 78ch; }
-.views { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.views { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 @media (max-width: 800px) { .views { grid-template-columns: 1fr; } }
 .v { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; min-width: 0; }
 .v canvas { display: block; width: 100%; aspect-ratio: 1 / 1; touch-action: none; }
@@ -54,6 +54,7 @@ td { color: var(--muted); }
     <section class="v"><h2>铰链（俯仰 ±90°，偏航 ±20° 侧弯）</h2><canvas id="c1" aria-label="普通铰链"></canvas><p id="t1"></p><p class="chk" id="k1">穿模检查中…</p></section>
     <section class="v"><h2>宽角关节（1x1，单向 0° ~ 130°：正放往下弯，反放往上弯；偏航 ±20°）</h2><canvas id="c2" aria-label="大角度铰链"></canvas><p id="t2"></p><p class="chk" id="k2">穿模检查中…</p></section>
     <section class="v"><h2>脚掌（腿最末一格）</h2><canvas id="c3" aria-label="脚掌"></canvas><p>玩家可以不用它，任何方块都能当脚。</p><p class="chk" id="k3">固定件，不动，无穿模可能。</p></section>
+    <section class="v"><h2>腿底座（装在车身上，腿从朝外那面长出来）</h2><canvas id="c4" aria-label="腿底座"></canvas><p>朝外一面是轴承座：深灰轴承圈 + 一圈螺栓 + 中间轴毂，第一个铰链就装在这面上；背面整块底板贴车身，两侧两根管线。整块都在自己格子里。</p><p class="chk" id="k4">固定件，不动。</p></section>
   </div>
 
   <div class="why">
@@ -330,6 +331,21 @@ function barrelParts(len, side) {   // along +y from the back pin: back cap, bar
   return [...oct('y', 8, 9.6, x, 8, 2.4, 'barrel', 'barrel'), ...oct('y', 8.3, 8 + L - 0.3, x, 8, 2.15, 'barrel', 'barrel'), ...oct('y', 8 + L - 1.8, 8 + L, x, 8, 2.4, 'pin', 'barrel')];
 }
 function rodParts(len, side) { return oct('y', 8, 8 + len * 16, cylX(side), 8, 1.15, 'rod', 'rod'); }
+// ---------- the leg's base (LIMB-4, user 11-18 「这个像机械动力的方块的方块还没美化吧」): a fixed block on the body, the leg out of
+// its +y face (the hinge's frame: +y toward the leg); everything inside its own cell ----------
+function partsBase() {
+  const bolts = [];
+  for (let k = 0; k < 8; k++) { const a = (k + 0.5) * Math.PI / 4, x = 8 + 5.9 * Math.cos(a), z = 8 + 5.9 * Math.sin(a);
+    bolts.push({ f: [x - 0.6, 14.5, z - 0.6], t: [x + 0.6, 15.1, z + 0.6], m: 'pin', n: 'ringBolt' }); }
+  return [
+    { f: [0, 0, 0], t: [16, 2, 16], m: 'plate', n: 'footPlate' },                 // on the body: the whole back face
+    ...bolts4(2, 2.6, 0.8, 'footBolt'),
+    { f: [0.6, 2, 0.6], t: [15.4, 12, 15.4], m: 'plate', n: 'housing' },          // the housing
+    ...oct('y', 12, 14.5, 8, 8, 7.4, 'armor', 'ring'), ...bolts,                   // the bearing ring with its bolt circle
+    ...oct('y', 13.5, 16, 8, 8, 3.6, 'pin', 'hub'),                                // the hub the first hinge mounts on
+    ...[1.3, 14.7].flatMap(x => oct('y', 2.4, 11.6, x, 8, 1.0, 'barrel', 'line')),   // a line down each side (proud of the housing)
+  ];
+}
 // ---------- scenes: Minecraft face shading (no lights, no cast shadows), sky colour, a floor of blocks ----------
 function stage(id) {
   const cv = document.getElementById(id); const r = new THREE.WebGLRenderer({ canvas: cv, antialias: true }); r.setPixelRatio(Math.min(2, devicePixelRatio || 1));
@@ -344,7 +360,7 @@ function floor(st, y, kind) {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(16, 16), shaded(t, 1));
   m.rotation.x = -Math.PI / 2; m.position.set(0.5, y, 0.5); m.userData.floor = true; st.sc.add(m);
 }
-const S = [stage('c1'), stage('c2'), stage('c3')];
+const S = [stage('c1'), stage('c2'), stage('c3'), stage('c4')];
 let rigs = [];
 function hingeRig(st, key) {
   const c = CFG[key], wide = !!c.big;
@@ -423,10 +439,18 @@ function footRig(st) {   // flange on the last block, an octagonal column with a
   st.cam.position.set(2.2, 0.9, 2.6); st.ctl.target.set(0, -0.05, 0);
   return { root };
 }
+function baseRig(st) {   // the base on a body block (below), the leg's first block above it
+  const root = new THREE.Group(); st.sc.add(root);
+  root.add(build([playerBlock(-16, 'body'), ...partsBase(), playerBlock(16, 'leg')], 'base'));
+  root.position.y = -0.5;
+  floor(st, -1.5, 'stone');
+  st.cam.position.set(2.3, 0.7, 2.4); st.ctl.target.set(0, -0.1, 0);
+  return { root };
+}
 function rebuild() {
   ALL.length = 0;
   S.forEach(st => st.sc.children.filter(c => c.type === 'Group' || c.userData.floor).forEach(c => st.sc.remove(c)));
-  rigs = [hingeRig(S[0], 'std'), hingeRig(S[1], 'wide'), footRig(S[2])];
+  rigs = [hingeRig(S[0], 'std'), hingeRig(S[1], 'wide'), footRig(S[2]), baseRig(S[3])];
 }
 // ---------- clipping check: oriented boxes, separating axis test, every pair of parts on different rigid bodies ----------
 const ALLOW = new Set(['mainPin|lever', 'pinP|dogbone', 'pinR|rocker', 'pinK|dogbone', 'pinK|bigRod', 'pinC|bigBarrel', 'bigBarrel|bigRod', 'mainPin|cheek', 'pinF|barrel', 'pinM|rod', 'barrel|rod', 'yawPinA|ybarrel', 'yawPinB|yrod', 'ybarrel|yrod', 'cradle|saddle']);
@@ -545,6 +569,8 @@ setTimeout(() => {
   report('k1', rigs[0], 0, '俯仰 -90…90° 每 3°'); report('k2', rigs[1], 1, '俯仰 -130…0° 每 3°');
   const z = zreport(2, null); window.__z.k3 = z;
   document.getElementById('k3').innerHTML = '固定件，不动，无穿模可能。<br>闪烁检查：' + (z.length ? '<b class="bad">' + z.length + ' 处</b> ' + z.slice(0, 4).join('；') : '<b class="ok">0 处</b>');
+  const z4 = zreport(3, null); window.__z.k4 = z4;
+  document.getElementById('k4').innerHTML = '固定件，不动。<br>闪烁检查：' + (z4.length ? '<b class="bad">' + z4.length + ' 处</b> ' + z4.slice(0, 4).join('；') : '<b class="ok">0 处</b>');
 }, 50);
 requestAnimationFrame(frame);
 })();

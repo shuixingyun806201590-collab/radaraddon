@@ -22,6 +22,8 @@ import net.minecraft.server.packs.resources.Resource;
 public final class LimbHingeArt {
 	public static final ResourceLocation FILE = new ResourceLocation("radaraddon", "limb/hinge_art.json");
 	private static volatile Map<String, LimbHingeArt> kinds = Map.of();
+	/** Fixed blocks' quads (no joint; preview frame, as a body at rest): the leg's base (user 11-18). */
+	private static volatile Map<String, List<LimbHingeQuad>> fixed = Map.of();
 
 	public final LimbHingePose pose;
 	/** Quads per body (LimbHingePose index); null for a body this kind has not. */
@@ -35,6 +37,11 @@ public final class LimbHingeArt {
 	/** The kind ({@code "std"}), or null when the file did not load. */
 	public static LimbHingeArt get(String kind) {
 		return kinds.get(kind);
+	}
+
+	/** A fixed block's quads ({@code "base"}), or null. */
+	public static List<LimbHingeQuad> fixedPart(String name) {
+		return fixed.get(name);
 	}
 
 	/** Reads the file again (client, the resource manager's thread). A broken file leaves the old one and logs why. */
@@ -53,7 +60,14 @@ public final class LimbHingeArt {
 			for (Map.Entry<String, JsonElement> k : root.getAsJsonObject("kinds").entrySet()) {
 				out.put(k.getKey(), parse(k.getValue().getAsJsonObject()));
 			}
+			Map<String, List<LimbHingeQuad>> still = new HashMap<>();
+			if (root.has("fixed")) {
+				for (Map.Entry<String, JsonElement> k : root.getAsJsonObject("fixed").entrySet()) {
+					still.put(k.getKey(), quads(k.getValue().getAsJsonArray()));
+				}
+			}
 			kinds = Map.copyOf(out);
+			fixed = Map.copyOf(still);
 		} catch (Exception e) {
 			RadarAddonMod.LOGGER.error("[LIMB-4] {} did not load", FILE, e);
 		}

@@ -11,7 +11,7 @@ import net.minecraftforge.fml.common.Mod;
 
 /**
  * LIMB-4 (client): the {@code radaraddon:limb_hinge} model loader ({@code {"loader": "radaraddon:limb_hinge", "kind": "std", "size": n, "cell": c}}; the wide-angle joint: kind
- * {@code "wide"}, {@code "bend": "up"} for one placed to bend up;
+ * {@code "wide"}, {@code "bend": "up"} for one placed to bend up; the leg's base: kind {@code "base"} (a fixed block);
  * written by tools/ai/limb/hinge_models.py). Reloads the hinge data with the models. Top-level class (mod bus).
  */
 @Mod.EventBusSubscriber(modid = "radaraddon", bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)

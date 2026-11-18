@@ -13,7 +13,7 @@ const from = html.indexOf('// regular octagon = union of 4 equal bars');
 const to = html.indexOf('// ---------- scenes:');
 if (from < 0 || to < 0) throw new Error('hinge.html: part definitions not found');
 const src = html.slice(from, to);
-const api = new Function(src + '\nreturn { CFG, LAYER, YAWCYL, YAWBARREL, YAWROD, yawCyls, partsParent, partsFork, partsLink, partsLever, barrelParts, rodParts, oct };')();
+const api = new Function(src + '\nreturn { CFG, LAYER, YAWCYL, YAWBARREL, YAWROD, yawCyls, partsBase, partsParent, partsFork, partsLink, partsLever, barrelParts, rodParts, oct };')();
 
 const keep = els => els.filter(e => e.m !== 'block').map(e => {
   const o = { f: e.f.map(v => +v.toFixed(4)), t: e.t.map(v => +v.toFixed(4)), m: e.m, n: e.n || '' };
@@ -41,5 +41,7 @@ for (const key of Object.keys(api.CFG)) {
   }
   out.kinds[key] = k;
 }
+// fixed blocks (no joint): the leg's base (user 11-18)
+out.fixed = { base: keep(api.partsBase()) };
 const text = JSON.stringify(out, null, 1) + '\n';
 if (process.argv[2]) writeFileSync(process.argv[2], text); else process.stdout.write(text);
