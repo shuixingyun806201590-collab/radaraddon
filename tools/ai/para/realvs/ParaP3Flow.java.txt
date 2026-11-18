@@ -1,0 +1,1507 @@
+package com.yourname.radaraddon.selftest;
+
+import com.yourname.radaraddon.crew.CrewSeatEntity;
+import com.yourname.radaraddon.crew.CrewSeats;
+import com.yourname.radaraddon.para.ParaCarrierEntity;
+import com.yourname.radaraddon.para.ParaContent;
+import com.yourname.radaraddon.para.ParaJumpPlan;
+import com.yourname.radaraddon.para.ParaJumpRules;
+import com.yourname.radaraddon.para.ParaJumps;
+import com.yourname.radaraddon.para.ParaRules;
+import com.yourname.radaraddon.para.ParatrooperEntity;
+import com.yourname.radaraddon.parachute.JumpLightBlock;
+import com.yourname.radaraddon.parachute.ParachuteEntity;
+import com.yourname.radaraddon.parachute.ParachuteLandEvent;
+import com.yourname.radaraddon.parachute.ParachutePacks;
+import com.yourname.radaraddon.parachute.ParachuteRegistry;
+import com.yourname.radaraddon.parachute.StaticLineCableBlock;
+import com.yourname.radaraddon.parachute.StaticLineCableBlockEntity;
+import com.yourname.radaraddon.parachute.StaticLineHooks;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.living.LivingDeathEvent;
+import net.minecraftforge.event.entity.living.LivingHurtEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import org.joml.Vector3dc;
+import org.valkyrienskies.core.api.ships.ServerShip;
+import org.valkyrienskies.core.util.datastructures.DenseBlockPosSet;
+import org.valkyrienskies.mod.common.assembly.ShipAssemblyKt;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * PA-3 container scenarios (-Dpara.flow=MODE [-Dpara.speed=30|40]), production code end to end (card 3.6 / 4). The PA-2
+ * glass transport (18 x 7, tail door (17,1..2,3), 6 troop seats (5..10,1,1), static line cable (11..16,4,3), jump light
+ * (16,3,0)) parked with its floor on the ground; 6 paratroopers spawned 12 blocks behind the tail door; /radar_para board;
+ * the zone set 800 ahead along -x (the player is taken there to set it, before the spawn); ParaFlyInducer flies in place of
+ * a pilot - speed ramped at 4 m/s^2 to V, past 15 m/s holdY ramped at 3 m/s to ground + 70. PA-2 red / green / out of the
+ * door; PA-3 gather. Modes:
+ *   full      : 20 t after the 6th the player (survival, T-5 worn) is hooked to the cable and put out of the door (PC-6
+ *               opens him); acceptance 3 / 6 / 10, then the 6 follow him
+ *   stay      : the player stays aboard (the plane circles r 60 over the drop to keep it loaded); acc 4 - at the close all IDLE
+ *               at the rally point, then he walks in from 20 blocks away -> FOLLOW within 8
+ *   staycmd   : as stay, then he types /radar_para follow 100 blocks away (acc 4, 13) and then walks 40 off (PA-1 follow)
+ *   pause     : as stay; mid-gather he flies 640 off for 400 t (nobody ticked) and back (acc 14): no LOST, then all at slots
+ *   lost      : as stay; the 3rd walled in 6 high when he sets off (no climb -> LOST, owner told), the 5th killed on his way
+ *   water     : as stay; a pond (3 deep, banks 3 over the water) under the 1st -> rally from the 2nd, he climbs out; the 4th
+ *               walled in 3 high -> climbs over (acc 11, 12)
+ *   boat      : as stay; a small ship parked on the ground under the 1st -> rally from the 2nd (acc 11)
+ *   k4        : the plane deleted in flight after 2 are out (acc 15): head count every tick, the pulled ones gather too
+ *   reloadA/B : save and quit mid-gather, load (acc 5): all there, IDLE, nobody moved, `follow` -> they walk to him
+ *   chuteA/B  : save and quit with one under a canopy, load (acc 5): PC-7 brings the canopy back, he lands IDLE in place
+ * Every tick: head count (7 exclusive groups), never on foot in shipyard coordinates / past the border, no teleport (one
+ * tick on foot to the next > 4 blocks), hurt; every JUMP_ACT / gather phase change logged; the client probe's JUMP_ACT
+ * (ParaP3Client) compared at the end. Top-level.
+ */
+@Mod.EventBusSubscriber(modid = "radaraddon")
+public final class ParaP3Flow {
+    private ParaP3Flow() {}
+
+    static final int LEN = 18, WID = 7;
+    static final int CABLE_X0 = 11, CABLE_X1 = 16, CABLE_Y = 4, CABLE_Z = 3;
+    static final double R = 48, ZONE_D = 800, CLIMB_TO = 70, CIRCLE_R = 60, CIRCLE_V = 20;
+    static final int NONE = 0, STAND_UP = 1, HOOK_UP = 2, IN_DOOR = 3, LAND_ROLL = 4, GATHER = 5, CLIMB = 6;
+    static final int AIR = 0, ROLL = 1, GATHERING = 2, MOVE = 3, AT = 4, LOST = 5, DEAD = 6, GONE = 7;
+    static final String[] PHASES = {"AIR", "ROLL", "GATHER", "MOVE", "AT", "LOST", "DEAD", "GONE"};
+    static final String[] ACTS = {"NONE", "STAND_UP", "HOOK_UP", "IN_DOOR", "LAND_ROLL", "GATHER", "CLIMB"};
+    static final int ROLL_T = P3Api.intConst("ParaJumpPoses", "LAND_ROLL_TICKS", 16), GATHER_T = P3Api.intConst("ParaJumpPoses", "GATHER_TICKS", 40);
+    static final double AT_R = P3Api.doubleConst("ParaRallyRules", "AT_R", 0.8);
+    static final List<String> FULL_ACTS = List.of("STAND_UP", "HOOK_UP", "IN_DOOR", "NONE", "LAND_ROLL", "GATHER", "NONE");
+
+    public static volatile boolean stopped;
+    public static volatile long shipId = -1;
+    /** JUMP_ACT changes {nanoTime, game time, act}: the server's (this driver, END of each tick) and the client probe's. */
+    public static final Map<UUID, List<long[]>> serverActs = new ConcurrentHashMap<>(), clientActs = new ConcurrentHashMap<>();
+    public static final List<String> chat = Collections.synchronizedList(new ArrayList<>());
+
+    static long t0 = -1, endAt = -1;
+    static BlockPos o, yardO;
+    static ServerShip ship;
+    static ParaFlyInducer fly;
+    static double speed, ground, zoneX, zoneZ, startY, maxSill = Double.NEGATIVE_INFINITY, cx, cz;
+    static UUID playerId;
+    static final List<UUID> stick = new ArrayList<>(), exitOrder = new ArrayList<>();
+    static final Map<UUID, Long> outAt = new LinkedHashMap<>(), chuteAt = new HashMap<>(), landedAt = new HashMap<>(), inDoorAt = new HashMap<>(), lastMove = new HashMap<>();
+    static final Map<UUID, Vec3> landPos = new HashMap<>(), lastFoot = new HashMap<>(), rollFrom = new HashMap<>(), lastCarrier = new HashMap<>(), lostPos = new HashMap<>();
+    static final Map<UUID, Double> rollMax = new HashMap<>();
+    static final Map<UUID, Boolean> aliveAtLanding = new HashMap<>(), landWater = new HashMap<>();
+    static final Map<UUID, Float> landDamage = new HashMap<>();
+    static final Map<UUID, Integer> lastAct = new HashMap<>(), lastPhase = new HashMap<>(), lastState = new HashMap<>();
+    static final Map<UUID, List<String>> actSeq = new HashMap<>(), phaseSeq = new HashMap<>();
+    static final Map<UUID, long[]> phaseFirst = new HashMap<>();
+    static final Map<String, Float> hurtBefore = new LinkedHashMap<>(), hurtAir = new LinkedHashMap<>(), hurtLanding = new LinkedHashMap<>(), hurtPlayer = new LinkedHashMap<>();
+    static final Map<Long, Double> etaAt = new HashMap<>();
+    static final Set<UUID> dead = new HashSet<>(), climbSeen = new HashSet<>();
+    static final List<String> results = new ArrayList<>();
+    static boolean failed, breach, conserveOff, planeGone;
+    static int teleports, conserveBad, planState = -1;
+    static long boardAt = -1, seatedAt = -1, takeoffAt = -1, redAt = -1, greenAt = -1, allOutAt = -1, doneAt = -1, circleFrom = -1;
+    static long playerOutAt = -1, playerChuteAt = -1, playerLandedAt = -1, k4At = -1, lastLandingAt = -1, rallySeenAt = -1;
+    static float playerLandDamage = -1;
+
+    public static String mode() {
+        return System.getProperty("para.flow");
+    }
+
+    public static boolean on() {
+        return mode() != null;
+    }
+
+    static boolean stayFamily() {
+        return !mode().equals("full") && !mode().equals("k4");
+    }
+
+    @SubscribeEvent
+    public static void onServerTick(TickEvent.ServerTickEvent e) {
+        if (!on() || stopped || e.phase != TickEvent.Phase.END) return;
+        MinecraftServer server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+        if (server == null || server.getPlayerList().getPlayers().isEmpty()) return;
+        ServerLevel level = server.overworld();
+        ServerPlayer player = server.getPlayerList().getPlayers().get(0);
+        playerId = player.getUUID();
+        if (t0 < 0) t0 = level.getGameTime();
+        long t = level.getGameTime() - t0;
+        try {
+            step(level, player, t);
+        } catch (Throwable ex) {
+            say("EXCEPTION t=" + t + ": " + ex);
+            for (StackTraceElement s : ex.getStackTrace()) say("   at " + s);
+            stopped = true;
+            server.halt(false);
+        }
+    }
+
+    // ------------------------------------------------------------------ the run
+    static void step(ServerLevel level, ServerPlayer player, long t) throws Exception {
+        String m = mode();
+        if (m.equals("reloadB") || m.equals("chuteB")) {
+            afterLoad(level, player, t);
+            return;
+        }
+        setup(level, player, t);
+        if (t < 42) return;
+        Object s = shipId < 0 || planeGone ? null : VsPhysics.loadedShipById(level, shipId);
+        perTick(level, player, s, t);
+        flight(level, player, s, t);
+        if (allOutAt < 0 && !stick.isEmpty() && exitOrder.size() == stick.size()) {
+            allOutAt = t;
+            say("all " + exitOrder.size() + " out at t=" + t);
+        }
+        switch (m) {
+            case "full" -> full(level, player, s, t);
+            case "k4" -> k4(level, player, s, t);
+            default -> stay(level, player, s, t);
+        }
+        if (endAt < 0 && t > 16000) {
+            say("TIMEOUT t=" + t);
+            endAt = t;
+        }
+        if (endAt >= 0 && t >= endAt) finish(level, player, t);
+    }
+
+    static int command(ServerPlayer p, String c) {
+        return p.server.getCommands().performPrefixedCommand(p.createCommandSourceStack().withPermission(4), c);
+    }
+
+    static void setup(ServerLevel level, ServerPlayer player, long t) {
+        if (t == 20) {
+            speed = mode().equals("full") ? Double.parseDouble(System.getProperty("para.speed", "30")) : 30;
+            level.setDayTime(5000);
+            level.setWeatherParameters(6000, 0, false, false);
+            player.setGameMode(GameType.CREATIVE);
+            int x = (int) Math.floor(player.getX()) + 6, z = (int) Math.floor(player.getZ()) + 6;
+            ground = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
+            o = new BlockPos(x, (int) ground, z);                     // the floor on the ground: parked
+            build(level);
+            say(String.format(Locale.ROOT, "mode %s speed %.0f (rally code %s): built the transport at %s (ground feet %.0f), ship %d", mode(), speed,
+                    P3Api.NEW ? "PA-3" : "absent - old code", o.toShortString(), ground, shipId));
+        }
+        if (t == 30) {
+            ship = loaded(level);
+            AABB lb = VsPhysics.localBounds(ship);
+            yardO = BlockPos.containing(lb.minX, lb.minY, lb.minZ);
+            if (!level.getBlockState(yardO).is(Blocks.SPRUCE_PLANKS)) throw new IllegalStateException("corner " + yardO.toShortString() + " is " + level.getBlockState(yardO));
+            fly = new ParaFlyInducer();
+            Vector3dc c = ship.getTransform().getPositionInWorld();
+            fly.holdY = c.y();
+            startY = c.y();
+            ship.saveAttachment(ParaFlyInducer.class, fly);
+            zoneX = c.x() - ZONE_D;
+            zoneZ = c.z();
+            player.getAbilities().flying = true;
+            player.onUpdateAbilities();
+            player.teleportTo(level, zoneX, ground + 2, zoneZ, 0f, 0f);
+        }
+        if (t == 34) say(String.format(Locale.ROOT, "/radar_para zone set 48 at (%.1f, %.1f) -> %d; %.0f ahead of the plane", zoneX, zoneZ,
+                command(player, "radar_para zone set 48"), ZONE_D));
+        if (t == 38) {
+            player.getAbilities().flying = false;
+            player.onUpdateAbilities();
+            player.teleportTo(level, o.getX() + 29.5, ground, o.getZ() + 3.5, 90f, 12f);   // 12 behind the tail door, facing the plane
+            player.setItemSlot(EquipmentSlot.CHEST, new ItemStack(ParachuteRegistry.PACK.get()));
+            cap("PA-3：玻璃运输机（VS 船）停在地面；尾门、舱顶一段静力绳钢索、墙上跳伞灯、6 个运兵座");
+        }
+        if (t == 40) say("/radar_para spawn 6 -> " + command(player, "radar_para spawn 6"));
+        if (t == 42) {
+            for (Entity e : level.getAllEntities()) {
+                if (!(e instanceof ParatrooperEntity tr) || !tr.isAlive() || stick.contains(tr.getUUID())) continue;
+                if (!ParachutePacks.worn(tr)) tr.setItemSlot(EquipmentSlot.CHEST, new ItemStack(ParachuteRegistry.PACK.get()));
+                stick.add(tr.getUUID());
+                phaseFirst.put(tr.getUUID(), new long[]{-1, -1, -1, -1, -1, -1, -1, -1});
+            }
+            say("stick: " + stick.size() + " " + ids(stick));
+            cap("尾门外 12 格 /radar_para spawn 6（背 T-5 伞包）");
+        }
+        if (t == 60) {
+            boardAt = t;
+            say("/radar_para board -> " + command(player, "radar_para board"));
+            cap("/radar_para board：6 人走到尾门、上机入座");
+        }
+    }
+
+    // ------------------------------------------------------------------ hull
+    static void put(ServerLevel level, DenseBlockPosSet set, int x, int y, int z, BlockState s) {
+        BlockPos p = o.offset(x, y, z);
+        level.setBlock(p, s, 2 | 16);
+        set.add(p.getX(), p.getY(), p.getZ());
+    }
+
+    static void build(ServerLevel level) {
+        DenseBlockPosSet set = new DenseBlockPosSet();
+        BlockState floor = Blocks.SPRUCE_PLANKS.defaultBlockState(), glass = Blocks.GLASS.defaultBlockState();
+        for (int x = 0; x < LEN; x++) for (int z = 0; z < WID; z++) {
+            put(level, set, x, 0, z, floor);
+            put(level, set, x, 5, z, glass);
+            for (int y = 1; y <= 4; y++) if (x == 0 || x == LEN - 1 || z == 0 || z == WID - 1) put(level, set, x, y, z, glass);
+        }
+        for (int y = 1; y <= 2; y++) level.setBlock(o.offset(17, y, 3), Blocks.AIR.defaultBlockState(), 2 | 16);   // tail door
+        BlockState seat = ParaContent.TROOP_SEAT.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.SOUTH);
+        for (int x = 5; x <= 10; x++) put(level, set, x, 1, 1, seat);
+        BlockState cable = ParachuteRegistry.STATIC_LINE_CABLE.get().defaultBlockState().setValue(StaticLineCableBlock.AXIS, Direction.Axis.X);
+        for (int x = CABLE_X0; x <= CABLE_X1; x++) put(level, set, x, CABLE_Y, CABLE_Z, cable);
+        put(level, set, 16, 3, 0, ParachuteRegistry.JUMP_LIGHT.get().defaultBlockState().setValue(JumpLightBlock.FACING, Direction.SOUTH));
+        ServerShip made = ShipAssemblyKt.createNewShipWithBlocks(o.offset(9, 0, 3), set, level);
+        shipId = made.getId();
+    }
+
+    static ServerShip loaded(ServerLevel level) {
+        for (var sh : org.valkyrienskies.mod.common.VSGameUtilsKt.getShipObjectWorld(level).getLoadedShips())
+            if (sh.getId() == shipId) return sh;
+        throw new IllegalStateException("no loaded ship " + shipId);
+    }
+
+    static BlockPos yard(int x, int y, int z) {
+        return yardO.offset(x, y, z);
+    }
+
+    /** A cabin point (blocks from the hull corner) in the world now. */
+    static Vec3 cabin(Object s, double x, double y, double z) {
+        return VsPhysics.pointToWorld(s, new Vec3(yardO.getX() + x, yardO.getY() + y, yardO.getZ() + z), false);
+    }
+
+    static void deletePlane(ServerLevel level, String why) throws ReflectiveOperationException {
+        if (planeGone) return;
+        Object w = org.valkyrienskies.mod.common.VSGameUtilsKt.getShipObjectWorld(level);
+        w.getClass().getMethod("deleteShip", ServerShip.class).invoke(w, loaded(level));
+        planeGone = true;
+        say("plane deleted (" + why + ")");
+    }
+
+    static ParatrooperEntity trooper(ServerLevel level, UUID u) {
+        return level.getEntity(u) instanceof ParatrooperEntity t ? t : null;
+    }
+
+    static String id(UUID u) {
+        int k = exitOrder.indexOf(u);
+        return u.toString().substring(0, 4) + (k >= 0 ? "#" + (k + 1) : "");
+    }
+
+    static String ids(List<UUID> l) {
+        StringBuilder sb = new StringBuilder();
+        for (UUID u : l) sb.append(' ').append(id(u));
+        return sb.toString();
+    }
+
+    static String actName(int a) {
+        return a >= 0 && a < ACTS.length ? ACTS[a] : String.valueOf(a);
+    }
+
+    static String phaseName(int p) {
+        return p >= 0 && p < PHASES.length ? PHASES[p] : "-";
+    }
+
+    static double eta(Object s) {
+        AABB wb = VsPhysics.worldBounds(s);
+        if (wb == null) return Double.NaN;
+        Vec3 c = wb.getCenter(), v = VsPhysics.linearVelocity(s);
+        return ParaJumpRules.eta(c.x, c.z, v.x, v.z, zoneX, zoneZ, R);
+    }
+
+    // ------------------------------------------------------------------ every tick
+    static void perTick(ServerLevel level, ServerPlayer player, Object s, long t) {
+        double e = s == null ? Double.NaN : eta(s);
+        etaAt.put(t, e);
+        int seated = 0;
+        for (UUID u : stick) {
+            // the gather phase (by id: also while he is not loaded)
+            int ph = P3Api.phase(u);
+            Integer lp = lastPhase.put(u, ph);
+            if (lp == null || lp != ph) {
+                if (ph >= 0) {
+                    phaseSeq.computeIfAbsent(u, k -> new ArrayList<>()).add(phaseName(ph));
+                    long[] f = phaseFirst.get(u);
+                    if (f != null && f[ph] < 0) f[ph] = t;
+                }
+                if (lp != null) say(String.format(Locale.ROOT, "PHASE t=%d %s %s -> %s", t, id(u), phaseName(lp), phaseName(ph)));
+            }
+            ParatrooperEntity tr = trooper(level, u);
+            if (tr == null) {
+                lastFoot.remove(u);
+                continue;
+            }
+            if (ph == LOST && !lostPos.containsKey(u)) lostPos.put(u, tr.position());
+            if (tr.getVehicle() instanceof CrewSeatEntity) seated++;
+            if (!tr.isPassenger() && !ParaRules.inWorld(tr.getX(), tr.getZ())) {
+                breach = true;
+                say(String.format(Locale.ROOT, "BREACH t=%d %s on foot at (%.1f, %.1f)", t, id(u), tr.getX(), tr.getZ()));
+            }
+            Vec3 w = CrewSeats.worldPos(tr);
+            if (w != null && !ParaRules.inWorld(w.x, w.z)) {
+                breach = true;
+                say(String.format(Locale.ROOT, "BREACH t=%d %s world point (%.1f, %.1f)", t, id(u), w.x, w.z));
+            }
+            // no teleport: one tick on foot to the next, at most 4 blocks
+            if (tr.getVehicle() == null && tr.isAlive()) {
+                Vec3 p = tr.position(), was = lastFoot.put(u, p);
+                if (was != null && was.distanceTo(p) > 4) {
+                    teleports++;
+                    say(String.format(Locale.ROOT, "TELEPORT t=%d %s %.1f blocks in a tick: (%.1f, %.1f, %.1f) -> (%.1f, %.1f, %.1f)", t, id(u), was.distanceTo(p),
+                            was.x, was.y, was.z, p.x, p.y, p.z));
+                }
+            } else {
+                lastFoot.remove(u);
+            }
+            if (tr.getVehicle() instanceof ParaCarrierEntity c) {
+                Vec3 p = c.position(), was = lastCarrier.put(u, p);
+                if (was == null || was.distanceTo(p) > 0.01) lastMove.put(u, t);
+            } else {
+                lastCarrier.remove(u);
+            }
+            if (!outAt.containsKey(u) && ParaJumps.jumping(u)) {
+                outAt.put(u, t);
+                exitOrder.add(u);
+                say(String.format(Locale.ROOT, "%s out at t=%d (%d/%d), eta %.1f, world (%.1f, %.1f, %.1f), %.1f over the ground", id(u), t, exitOrder.size(), stick.size(), e,
+                        tr.getX(), tr.getY(), tr.getZ(), tr.getY() - ground));
+            }
+            if (outAt.containsKey(u) && !chuteAt.containsKey(u) && tr.getVehicle() instanceof ParachuteEntity) {
+                chuteAt.put(u, t);
+                say(String.format(Locale.ROOT, "%s canopy open at t=%d (%.2f s out), %.1f over the ground", id(u), t, (t - outAt.get(u)) / 20.0, tr.getY() - ground));
+                if (chuteAt.size() == 1) cap(String.format(Locale.ROOT, "静力绳拉开伞：出门 %.1f 秒，离地约 %.0f 格", (t - outAt.get(u)) / 20.0, tr.getY() - ground));
+            }
+            Long out0 = outAt.get(u);
+            if (out0 != null && t - out0 <= 10) exitTrace(level, s, tr, t - out0);
+            if (out0 != null && !caught.contains(u) && !landedAt.containsKey(u) && t - out0 >= 60 && tr.getVehicle() == null && tr.onGround() && tr.getY() - ground > 20) {
+                caught.add(u);
+                say(String.format(Locale.ROOT, "CAUGHT t=%d %s out at t=%d but on his feet %.1f over the ground at (%.1f, %.1f, %.1f) - back aboard the plane", t, id(u), out0,
+                        tr.getY() - ground, tr.getX(), tr.getY(), tr.getZ()));
+                check("out of the door and not caught again by the plane: " + id(u), false);
+                endAt = t + 5;
+            }
+            int a = P3Api.act(tr);
+            Integer la = lastAct.put(u, a);
+            if (la == null || la != a) {
+                serverActs.computeIfAbsent(u, k -> Collections.synchronizedList(new ArrayList<>())).add(new long[]{System.nanoTime(), level.getGameTime(), a});
+                actSeq.computeIfAbsent(u, k -> new ArrayList<>()).add(actName(a));
+                if (la != null) say(String.format(Locale.ROOT, "ACT t=%d %s %s -> %s", t, id(u), actName(la), actName(a)));
+                if (a == IN_DOOR && !inDoorAt.containsKey(u)) inDoorAt.put(u, t);
+                if (a == CLIMB) climbSeen.add(u);
+            }
+            // still after the landing: from the tick after LANDED, LAND_ROLL + GATHER ticks (card 3.8 M7)
+            Long ld = landedAt.get(u);
+            if (ld != null && t > ld && t <= ld + ROLL_T + GATHER_T) {
+                Vec3 f = rollFrom.computeIfAbsent(u, k -> tr.position());
+                rollMax.merge(u, Math.hypot(tr.getX() - f.x, tr.getZ() - f.z), Math::max);
+            }
+        }
+        if (boardAt >= 0 && seatedAt < 0 && !stick.isEmpty() && seated == stick.size()) {
+            seatedAt = t;
+            check(String.format(Locale.ROOT, "acc3 all %d boarded and seated in %.1f s (<= 60)", seated, (t - boardAt) / 20.0), t - boardAt <= 1200);
+            cap(String.format(Locale.ROOT, "%d 人全部登机入座（%.1f 秒）", seated, (t - boardAt) / 20.0));
+        }
+        if (boardAt >= 0 && seatedAt < 0 && t - boardAt == 1800) {
+            check("acc3 all boarded and seated within 90 s (" + seated + ")", false);
+            endAt = t;
+        }
+        if (!conserveOff) conserve(level, t, s);
+        if (rallySeenAt < 0 && P3Api.NEW && !exitOrder.isEmpty() && P3Api.rally(exitOrder.get(0)) != null) {
+            rallySeenAt = t;
+            cap("第 1 个落在平地上的人的落点 = 集合点；每人收完伞后走到集合点周围自己的站位");
+        }
+        if (doneAt < 0 && P3Api.NEW && exitOrder.size() > 0 && allDone()) {
+            doneAt = t;
+            if (mode().equals("full")) cap("6 人全部到站位：集合完毕");
+            say("GATHER CLOSED at t=" + t + ": " + P3Api.describe());
+            atClose(level);
+        }
+        if (t % 40 == 0) status(level, player, s, t, e);
+    }
+
+    static final Set<UUID> caught = new HashSet<>();
+
+    /** The first 10 ticks after the door (server END): world / cabin point, speed, deck, VS drag memory, the PC-7 line. */
+    static void exitTrace(ServerLevel level, Object s, ParatrooperEntity tr, long k) {
+        Vec3 p = tr.position(), v = tr.getDeltaMovement();
+        Vec3 l = s == null ? null : VsPhysics.pointToLocal(s, p, false);
+        String drag = "?";
+        if (tr instanceof org.valkyrienskies.mod.common.util.IEntityDraggingInformationProvider dp) {
+            var d = dp.getDraggingInformation();
+            drag = d.getLastShipStoodOn() + "/" + d.getTicksSinceStoodOnShip() + (d.getMountedToEntity() ? "/mounted" : "") + (d.isEntityBeingDraggedByAShip() ? "/DRAGGED" : "");
+        }
+        say(String.format(Locale.ROOT, "EXIT+%d %s world (%.2f, %.2f, %.2f) cabin %s v (%.2f, %.2f, %.2f) ground %s vehicle %s drag %s hooked %s armed %s", k, id(tr.getUUID()),
+                p.x, p.y, p.z, l == null ? "-" : String.format(Locale.ROOT, "(%.2f, %.2f, %.2f)", l.x - yardO.getX(), l.y - yardO.getY(), l.z - yardO.getZ()), v.x, v.y, v.z,
+                tr.onGround(), tr.getVehicle() == null ? "-" : tr.getVehicle().getType().toShortString(), drag,
+                com.yourname.radaraddon.parachute.NpcParachutes.hooked(tr), com.yourname.radaraddon.parachute.NpcParachutes.armed(tr)));
+    }
+
+    static boolean allDone() {
+        for (UUID u : stick) {
+            if (dead.contains(u) && P3Api.phase(u) < 0) continue;
+            if (P3Api.phase(u) < AT || P3Api.busy(u)) return false;
+        }
+        return true;
+    }
+
+    /** Card 3.8 M1: each one in exactly one group (dead / carrier / seat / gathering / jumped / air / ground); nobody missing. */
+    static void conserve(ServerLevel level, long t, Object s) {
+        int[] g = new int[7];
+        int bad = 0;
+        StringBuilder other = new StringBuilder();
+        for (UUID u : stick) {
+            ParatrooperEntity tr = trooper(level, u);
+            if (tr == null || !tr.isAlive()) {
+                if (dead.contains(u)) g[0]++;
+                else {
+                    bad++;
+                    other.append(' ').append(id(u)).append(" missing");
+                }
+                continue;
+            }
+            Entity v = tr.getVehicle();
+            boolean member = P3Api.phase(u) >= 0, jumped = ParaJumps.jumping(u);
+            if (v instanceof ParaCarrierEntity) g[1]++;
+            else if (v instanceof CrewSeatEntity) g[2]++;
+            else if (member) g[3]++;
+            else if (jumped) g[4]++;
+            else if (v == null && !tr.onGround()) g[5]++;
+            else if (v == null) g[6]++;
+            else {
+                bad++;
+                other.append(' ').append(id(u)).append(" on ").append(v.getType().toShortString());
+            }
+            if (v instanceof ParachuteEntity && !member && !jumped) {
+                bad++;
+                other.append(' ').append(id(u)).append(" under a canopy in no table");
+            }
+        }
+        int sum = g[0] + g[1] + g[2] + g[3] + g[4] + g[5] + g[6];
+        if (bad > 0 || sum != stick.size()) {
+            conserveBad++;
+            say(String.format(Locale.ROOT, "CONSERVE FAIL t=%d dead %d carrier %d seat %d gather %d jumped %d air %d ground %d = %d of %d:%s", t, g[0], g[1], g[2], g[3], g[4],
+                    g[5], g[6], sum, stick.size(), other));
+        } else if (t % 200 == 0) {
+            say(String.format(Locale.ROOT, "conserve t=%d dead %d carrier %d seat %d gather %d jumped %d air %d ground %d = %d", t, g[0], g[1], g[2], g[3], g[4], g[5], g[6], sum));
+        }
+    }
+
+    static void status(ServerLevel level, ServerPlayer player, Object s, long t, double e) {
+        StringBuilder sb = new StringBuilder();
+        Vec3 v = s == null ? Vec3.ZERO : VsPhysics.linearVelocity(s);
+        AABB wb = s == null ? null : VsPhysics.worldBounds(s);
+        sb.append(String.format(Locale.ROOT, "t=%d plan %s eta %.1f speed %.1f sill %.1f over ground; player (%.1f, %.1f, %.1f)%s", t, planState < 0 ? "-" : planName(planState), e,
+                Math.hypot(v.x, v.z), wb == null ? Double.NaN : wb.minY - ground, player.getX(), player.getY(), player.getZ(),
+                player.getVehicle() == null ? "" : " on " + player.getVehicle().getType().toShortString()));
+        for (UUID u : stick) {
+            ParatrooperEntity tr = trooper(level, u);
+            String where = tr == null ? (dead.contains(u) ? "dead" : "unloaded") : !tr.isAlive() ? "dead" : tr.getVehicle() instanceof CrewSeatEntity ? "SEAT"
+                    : tr.getVehicle() instanceof ParaCarrierEntity ? "CARRIER" : tr.getVehicle() instanceof ParachuteEntity ? "CANOPY" : "foot";
+            sb.append(" | ").append(id(u)).append(' ').append(where).append(' ').append(phaseName(P3Api.phase(u)));
+            if (tr != null) {
+                sb.append(' ').append(actName(P3Api.act(tr))).append(" st").append(tr.paraState());
+                if (tr.getVehicle() == null || tr.getVehicle() instanceof ParachuteEntity)
+                    sb.append(String.format(Locale.ROOT, " (%.1f, %.1f, %.1f)", tr.getX(), tr.getY() - ground, tr.getZ()));
+                Vec3 sl = P3Api.slot(u);
+                if (sl != null) sb.append(String.format(Locale.ROOT, " slot %.1f off", Math.hypot(sl.x - tr.getX(), sl.z - tr.getZ())));
+            }
+        }
+        say(sb.toString());
+    }
+
+    static String planName(int st) {
+        return st < 0 || st >= 6 ? String.valueOf(st) : new String[]{"IDLE", "RED", "GREEN", "HOLD", "BACK", "DONE"}[st];
+    }
+
+    // ------------------------------------------------------------------ takeoff, flight, red / green
+    static void flight(ServerLevel level, ServerPlayer player, Object s, long t) {
+        if (s == null) return;
+        if (seatedAt >= 0 && t == seatedAt + 20) {
+            // the player in the cabin by the cable, out of the aisle, facing the tail door
+            Vec3 w = cabin(s, 13.5, 1.02, 5.5);
+            player.teleportTo(level, w.x, w.y, w.z, -90f, 8f);
+            cap("玩家进舱（站在钢索旁，面向尾门）");
+        }
+        if (seatedAt >= 0 && t == seatedAt + 40) {
+            takeoffAt = t;
+            fly.holdY = startY + 0.5;
+            say(String.format(Locale.ROOT, "takeoff run at t=%d: speed ramped 4 m/s^2 to %.0f, past 15 m/s the climb at 3 m/s to ground + %.0f", t, speed, CLIMB_TO));
+            cap(String.format(Locale.ROOT, "起飞：加速到 %.0f m/s，过 15 m/s 后爬升到离地 70 格；空投区在前方 800 格", speed));
+        }
+        if (takeoffAt >= 0 && circleFrom < 0 && playerOutAt < 0) {
+            if (fly.speed < speed) fly.speed = Math.min(speed, fly.speed + 0.2);
+            if (fly.lastSpeed > 15 && fly.holdY < startY + CLIMB_TO) fly.holdY = Math.min(startY + CLIMB_TO, fly.holdY + 0.15);
+        }
+        if (takeoffAt >= 0) {
+            AABB wb = VsPhysics.worldBounds(s);
+            if (wb != null) maxSill = Math.max(maxSill, wb.minY - ground);
+        }
+        int st = ParaJumps.stateOf(shipId);
+        if (st != planState) {
+            say("plan state " + (st < 0 ? "none" : planName(st)) + " at t=" + t);
+            if (st == ParaJumpPlan.RED && redAt < 0) {
+                redAt = t;
+                cap(String.format(Locale.ROOT, "红灯：离空投区约 %.0f 秒，伞兵起身、挂钩、在尾门排队", eta(s)));
+            }
+            if (st == ParaJumpPlan.GREEN && greenAt < 0) {
+                greenAt = t;
+                cap("进区、离地 ≥ 40 格 → 绿灯：门口那人站门 ≥ 6 刻后出门，之后每秒一人");
+                inPlaceReport(t);
+            }
+            planState = st;
+        }
+    }
+
+    /** At green: when each one stopped moving in the queue, and the seconds to the zone then (must be > 0). */
+    static void inPlaceReport(long t) {
+        int ok = 0, n = 0;
+        for (UUID u : stick) {
+            Long at = lastMove.get(u);
+            if (at == null) {
+                say(id(u) + " not on a carrier at green");
+                continue;
+            }
+            n++;
+            Double e = etaAt.get(at);
+            if (e != null && e > 0) ok++;
+            say(String.format(Locale.ROOT, "%s in place at t=%d (%.1f s after red), %.1f s before the zone", id(u), at, (at - redAt) / 20.0, e == null ? Double.NaN : e));
+        }
+        check("acc3 red: up and queued before the zone (" + ok + " of " + n + " in place with eta > 0)", n == stick.size() && ok == n);
+    }
+
+    // ------------------------------------------------------------------ full: the player jumps after the stick
+    static long followFrom = -1;
+
+    static void full(ServerLevel level, ServerPlayer player, Object s, long t) {
+        if (allOutAt >= 0 && t == allOutAt + 20 && s != null) {
+            player.setGameMode(GameType.SURVIVAL);
+            player.getAbilities().flying = false;
+            player.onUpdateAbilities();
+            player.setHealth(player.getMaxHealth());
+            BlockEntity be = level.getBlockEntity(yard(13, CABLE_Y, CABLE_Z));
+            if (be instanceof StaticLineCableBlockEntity c) StaticLineHooks.hook(player, c);
+            say("player (survival, T-5 " + ParachutePacks.worn(player) + ") hooked to the cable: " + (StaticLineHooks.of(player) != null) + ", on the deck " + player.onGround());
+            cap("第 6 人出门 20 刻后：玩家（生存模式、背 T-5）挂上钢索");
+        }
+        if (allOutAt >= 0 && t == allOutAt + 26 && s != null) {
+            // 6 behind the tail wall, not the cell outside the door: the client draws a 30 m/s ship ~3 ticks late, and a
+            // player put 0.6 out of the door (server frame) stood on its floor on the client (container 11-18, first run)
+            Vec3 w = cabin(s, 24.0, 1.05, 3.5);
+            player.teleportTo(level, w.x, w.y, w.z, -90f, FILM ? 22f : 35f);
+            playerOutAt = t;
+            say(String.format(Locale.ROOT, "player put out of the door at t=%d (%.1f, %.1f, %.1f), %.1f over the ground", t, w.x, w.y, w.z, w.y - ground));
+            cap("玩家出门（代替自己走出门）：静力绳拉开伞（PC-6）");
+        }
+        if (playerOutAt >= 0 && t == playerOutAt + 2) fly.speed = 0;
+        if (playerOutAt >= 0 && playerChuteAt < 0 && player.getVehicle() instanceof ParachuteEntity) {
+            playerChuteAt = t;
+            say(String.format(Locale.ROOT, "player canopy open at t=%d, %.1f over the ground", t, player.getY() - ground));
+        }
+        film(level, player, t);
+        if (followFrom < 0 && doneAt >= 0 && playerLandedAt >= 0) {
+            followFrom = t;
+            say("gather closed and the player down: the stick should follow him (t=" + t + ")");
+            if (!FILM) cap("集合完毕、玩家落地 → 6 人跟随玩家");
+        }
+        if (followFrom >= 0 && endAt < 0) {
+            int near = near(level, player, 6);
+            if (near == aliveCount(level) || t - followFrom > 2400) {
+                endAt = t + 60;
+                cap("6 人都走到玩家身边（6 格内）：全程走路，没有瞬移");
+            }
+        }
+        if (!P3Api.NEW && playerLandedAt >= 0 && endAt < 0 && t - playerLandedAt > 1200) endAt = t;   // the old code: no gather to wait for
+    }
+
+    /**
+     * -Dpara.film=true (the video only, card 3.6): after his own landing (the owner's jump is counted then) the player - the
+     * camera - hovers over the rally point to film the gather, and after the close lands beside it for the follow.
+     */
+    static final boolean FILM = Boolean.getBoolean("para.film");
+    static long filmAt = -1, filmLandAt = -1;
+
+    static void film(ServerLevel level, ServerPlayer player, long t) {
+        if (!FILM || exitOrder.isEmpty()) return;
+        Vec3 r = P3Api.rally(exitOrder.get(0));
+        if (r == null) return;
+        if (filmAt < 0 && playerLandedAt >= 0 && t >= playerLandedAt + 20) {
+            filmAt = t;
+            player.setGameMode(GameType.CREATIVE);
+            player.getAbilities().flying = true;
+            player.onUpdateAbilities();
+            look(level, player, r.x + 20, ground + 14, r.z + 12, r);
+            cap("镜头飞到集合点上空：每人收完伞，走到集合点（第 1 个落在平地上的人的落点）周围自己的站位");
+        }
+        if (filmAt >= 0 && filmLandAt < 0 && doneAt >= 0 && t >= doneAt + 30) {
+            filmLandAt = t;
+            player.getAbilities().flying = false;
+            player.onUpdateAbilities();
+            look(level, player, r.x + 16, ground, r.z + 6, new Vec3(r.x, ground + 1.2, r.z));
+            cap("镜头回到地面：主人跟着这一趟跳了 → 6 人走过来跟随主人");
+        }
+    }
+
+    static void look(ServerLevel level, ServerPlayer player, double x, double y, double z, Vec3 at) {
+        double dx = at.x - x, dz = at.z - z, dy = at.y - (y + 1.62);
+        float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz)), pitch = (float) -Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz)));
+        player.teleportTo(level, x, y, z, yaw, pitch);
+    }
+
+    static int near(ServerLevel level, ServerPlayer player, double r) {
+        int n = 0;
+        for (UUID u : stick) {
+            ParatrooperEntity tr = trooper(level, u);
+            if (tr != null && tr.isAlive() && tr.distanceTo(player) <= r) n++;
+        }
+        return n;
+    }
+
+    static int aliveCount(ServerLevel level) {
+        int n = 0;
+        for (UUID u : stick) {
+            ParatrooperEntity tr = trooper(level, u);
+            if (tr != null && tr.isAlive()) n++;
+        }
+        return n;
+    }
+
+    // ------------------------------------------------------------------ k4: the plane deleted in flight
+    static long k4Prep = -1;
+    static final Set<UUID> aboardAtK4 = new HashSet<>();
+    static boolean k4ActsOk = true;
+
+    static void k4(ServerLevel level, ServerPlayer player, Object s, long t) throws ReflectiveOperationException {
+        if (k4Prep < 0 && exitOrder.size() >= 2 && s != null) {
+            k4Prep = t;
+            Vec3 w = cabin(s, 9, 1, 3).add(0, 0, 14);
+            player.getAbilities().flying = true;
+            player.onUpdateAbilities();
+            player.teleportTo(level, w.x, w.y, w.z, 180f, 20f);
+        }
+        if (k4Prep >= 0 && t == k4Prep + 2 && k4At < 0) {
+            for (UUID u : stick) if (!exitOrder.contains(u)) aboardAtK4.add(u);
+            deletePlane(level, "K4: in flight, " + exitOrder.size() + " out, " + aboardAtK4.size() + " aboard");
+            k4At = t;
+            cap("K4：2 人出门后，飞行中删掉飞机 → 机上的人直接开伞，也去集合");
+        }
+        if (k4At >= 0 && t >= k4At + 25) {
+            for (UUID u : aboardAtK4) {
+                ParatrooperEntity tr = trooper(level, u);
+                if (tr == null) continue;
+                int a = P3Api.act(tr);
+                if (a != NONE && a != LAND_ROLL && a != GATHER && a != CLIMB) {
+                    if (k4ActsOk) say(String.format(Locale.ROOT, "K4 ACT FAIL t=%d %s still %s", t, id(u), actName(a)));
+                    k4ActsOk = false;
+                }
+            }
+        }
+        if (k4At >= 0 && (t - k4At) % 200 == 40) hover(level, player);
+        if (doneAt >= 0 && endAt < 0) endAt = doneAt + 40;
+    }
+
+    /** The player flying 30 over the middle of the stick (keeps them loaded). */
+    static void hover(ServerLevel level, ServerPlayer player) {
+        double sx = 0, sz = 0;
+        int k = 0;
+        for (UUID u : stick) {
+            ParatrooperEntity tr = trooper(level, u);
+            if (tr == null) continue;
+            sx += tr.getX();
+            sz += tr.getZ();
+            k++;
+        }
+        if (k == 0) return;
+        player.getAbilities().flying = true;
+        player.onUpdateAbilities();
+        player.teleportTo(level, sx / k + 20, ground + 30, sz / k, 90f, 45f);
+    }
+
+    // ------------------------------------------------------------------ the player stays aboard: circle, then per mode
+    static long pondAt = -1, wallAt = -1, killAt = -1, boatAt = -1, pauseAt = -1, backAt = -1, saveAt = -1;
+    static Vec3 pondC, killFrom;
+    static boolean landedOnBoat;
+    static int lostWhileAway = 0;
+
+    static void stay(ServerLevel level, ServerPlayer player, Object s, long t) throws Exception {
+        String m = mode();
+        if (allOutAt >= 0 && circleFrom < 0 && t >= allOutAt + 20 && s != null) {
+            double sx = 0, sz = 0;
+            for (UUID u : exitOrder) {
+                ParatrooperEntity tr = trooper(level, u);
+                sx += tr == null ? 0 : tr.getX();
+                sz += tr == null ? 0 : tr.getZ();
+            }
+            cx = sx / exitOrder.size() - 15;
+            cz = sz / exitOrder.size();
+            circleFrom = t;
+            say(String.format(Locale.ROOT, "the plane circles r %.0f at %.0f m/s round (%.1f, %.1f) (the drop stays loaded)", CIRCLE_R, CIRCLE_V, cx, cz));
+            cap("玩家不跳：飞机在空投区上空盘旋（保持区块加载）");
+        }
+        if (circleFrom >= 0 && s != null) circle(s);
+        switch (m) {
+            case "water" -> water(level, t);
+            case "boat" -> boat(level, t);
+            case "lost" -> lost(level, t);
+            case "pause" -> pause(level, player, t);
+            case "reloadA", "chuteA" -> save(level, player, t);
+            default -> { }
+        }
+        if (m.equals("stay")) walkIn(level, player, t);
+        else if (m.equals("staycmd")) followCmd(level, player, t);
+        else if (!m.equals("reloadA") && !m.equals("chuteA") && doneAt >= 0 && endAt < 0) endAt = doneAt + 40;
+        if (endAt < 0 && allOutAt < 0 && t > 7000) endAt = t;
+    }
+
+    static void circle(Object s) {
+        AABB wb = VsPhysics.worldBounds(s);
+        if (wb == null) return;
+        Vec3 c = wb.getCenter();
+        double rx = c.x - cx, rz = c.z - cz, r = Math.max(1e-3, Math.hypot(rx, rz));
+        double tx = -rz / r, tz = rx / r, k = Math.max(-1, Math.min(1, (r - CIRCLE_R) / 40));
+        double dx = tx - k * rx / r, dz = tz - k * rz / r;
+        fly.yawDeg = Math.toDegrees(Math.atan2(dz, -dx));
+        fly.speed = CIRCLE_V;
+    }
+
+    /** Where he will come down: under his canopy, its drift to the ground. */
+    static Vec3 landingGuess(ParatrooperEntity tr) {
+        Entity ch = tr.getVehicle();
+        Vec3 v = ch == null ? tr.getDeltaMovement() : ch.getDeltaMovement();
+        double ticks = (tr.getY() - ground) / Math.max(0.1, -v.y);
+        return new Vec3(tr.getX() + v.x * ticks, ground, tr.getZ() + v.z * ticks);
+    }
+
+    static void ring(ServerLevel level, BlockPos c, int r, int h) {
+        for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) {
+            if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue;
+            for (int y = 0; y < h; y++) level.setBlock(c.offset(dx, y, dz), Blocks.STONE_BRICKS.defaultBlockState(), 3);
+        }
+    }
+
+    static void water(ServerLevel level, long t) {
+        UUID first = exitOrder.isEmpty() ? null : exitOrder.get(0);
+        ParatrooperEntity f = first == null ? null : trooper(level, first);
+        if (pondAt < 0 && f != null && f.getVehicle() instanceof ParachuteEntity && f.getY() - ground <= 15) {
+            pondC = landingGuess(f);
+            int px = (int) Math.floor(pondC.x), pz = (int) Math.floor(pondC.z), sy = (int) ground;
+            for (int dx = -5; dx <= 5; dx++) for (int dz = -5; dz <= 5; dz++)
+                for (int y = sy - 3; y <= sy - 1; y++) level.setBlock(new BlockPos(px + dx, y, pz + dz), Blocks.WATER.defaultBlockState(), 3);
+            for (int dx = -7; dx <= 7; dx++) for (int dz = -7; dz <= 7; dz++) {
+                int c = Math.max(Math.abs(dx), Math.abs(dz));
+                if (c < 6) continue;
+                for (int y = sy; y <= sy + 2; y++) level.setBlock(new BlockPos(px + dx, y, pz + dz), Blocks.STONE_BRICKS.defaultBlockState(), 3);
+            }
+            pondAt = t;
+            say(String.format(Locale.ROOT, "POND t=%d under %s (%.1f over the ground): water 11 x 11 x 3 at (%d, %d), banks 3 over the water, 2 thick", t, id(first),
+                    f.getY() - ground, px, pz));
+            cap("第 1 人落点下面挖成水塘（深 3 格、岸壁高出水面 3 格）");
+        }
+        UUID fourth = exitOrder.size() >= 4 ? exitOrder.get(3) : null;
+        ParatrooperEntity q = fourth == null ? null : trooper(level, fourth);
+        if (wallAt < 0 && q != null && P3Api.phase(fourth) == MOVE) {
+            ring(level, q.blockPosition(), 2, 3);
+            wallAt = t;
+            say(String.format(Locale.ROOT, "WALL3 t=%d round %s at %s: 3 high, 2 out", t, id(fourth), q.blockPosition().toShortString()));
+            cap("第 4 人收完伞：四周围 3 格高的墙 → 他爬过去");
+        }
+    }
+
+    static void boat(ServerLevel level, long t) {
+        UUID first = exitOrder.isEmpty() ? null : exitOrder.get(0);
+        ParatrooperEntity f = first == null ? null : trooper(level, first);
+        if (boatAt < 0 && f != null && f.getVehicle() instanceof ParachuteEntity && f.getY() - ground <= 15) {
+            Vec3 g = landingGuess(f);
+            int px = (int) Math.floor(g.x), pz = (int) Math.floor(g.z), sy = (int) ground;
+            DenseBlockPosSet set = new DenseBlockPosSet();
+            for (int dx = -4; dx <= 4; dx++) for (int dz = -4; dz <= 4; dz++) {
+                BlockPos p = new BlockPos(px + dx, sy, pz + dz);
+                level.setBlock(p, Blocks.OAK_PLANKS.defaultBlockState(), 2 | 16);
+                set.add(p.getX(), p.getY(), p.getZ());
+            }
+            ServerShip b = ShipAssemblyKt.createNewShipWithBlocks(new BlockPos(px, sy, pz), set, level);
+            boatAt = t;
+            say(String.format(Locale.ROOT, "BOAT t=%d under %s (%.1f over the ground): a 9 x 9 deck ship %d parked at (%d, %d)", t, id(first), f.getY() - ground, b.getId(), px, pz));
+            cap("第 1 人落点下面停一艘小船（VS 船，停在地面）");
+        }
+    }
+
+    static void lost(ServerLevel level, long t) {
+        UUID third = exitOrder.size() >= 3 ? exitOrder.get(2) : null;
+        ParatrooperEntity c = third == null ? null : trooper(level, third);
+        if (wallAt < 0 && c != null && P3Api.phase(third) == MOVE) {
+            ring(level, c.blockPosition(), 2, 6);
+            wallAt = t;
+            say(String.format(Locale.ROOT, "WALL6 t=%d round %s at %s: 6 high (over MAX_CLIMB 4), 2 out", t, id(third), c.blockPosition().toShortString()));
+            cap("第 3 人收完伞：四周围 6 格高的墙（高于可爬的 4 格）");
+        }
+        UUID fifth = exitOrder.size() >= 5 ? exitOrder.get(4) : null;
+        ParatrooperEntity v = fifth == null ? null : trooper(level, fifth);
+        if (killAt < 0 && v != null && P3Api.phase(fifth) == MOVE) {
+            if (killFrom == null) killFrom = v.position();
+            Vec3 sl = P3Api.slot(fifth);
+            if (v.position().distanceTo(killFrom) >= 3 && sl != null && Math.hypot(sl.x - v.getX(), sl.z - v.getZ()) > 4) {
+                v.kill();
+                killAt = t;
+                say(String.format(Locale.ROOT, "KILL t=%d %s on his way, %.1f from his slot", t, id(fifth), Math.hypot(sl.x - v.getX(), sl.z - v.getZ())));
+                cap("第 5 人走向集合点途中被 kill");
+            }
+        }
+    }
+
+    static void pause(ServerLevel level, ServerPlayer player, long t) throws ReflectiveOperationException {
+        int moving = 0;
+        Vec3 rally = null;
+        for (UUID u : stick) {
+            if (P3Api.phase(u) == MOVE) moving++;
+            if (rally == null) rally = P3Api.rally(u);
+        }
+        if (pauseAt < 0 && rally != null && moving >= 3) {
+            pauseAt = t;
+            conserveOff = true;
+            deletePlane(level, "pause: nobody aboard");
+            player.getAbilities().flying = true;
+            player.onUpdateAbilities();
+            player.teleportTo(level, cx, ground + 40, cz + 640, 0f, 0f);
+            say("PAUSE t=" + t + ": the player flies 640 off for 400 t, " + moving + " on their way: " + P3Api.describe());
+            cap("集合途中玩家飞到 640 格外 20 秒：伞兵所在区块不 tick → 集合暂停、不判走丢");
+        }
+        if (pauseAt >= 0 && backAt < 0 && t > pauseAt) {
+            for (UUID u : stick) if (P3Api.phase(u) == LOST) lostWhileAway++;
+            if (t == pauseAt + 200) say("away t=" + t + ": " + P3Api.describe());
+        }
+        if (pauseAt >= 0 && backAt < 0 && t == pauseAt + 400) {
+            backAt = t;
+            player.teleportTo(level, rally == null ? cx : rally.x + 12, ground + 25, rally == null ? cz : rally.z, 90f, 50f);
+            say("BACK t=" + t + ": " + P3Api.describe());
+            cap("玩家回来：集合继续");
+        }
+        if (backAt >= 0 && t == backAt + 60) conserveOff = false;
+    }
+
+    /** reloadA / chuteA: save and quit mid-gather / with one under a canopy; the troopers' state goes to a file for B. */
+    static void save(ServerLevel level, ServerPlayer player, long t) throws Exception {
+        String m = mode();
+        if (saveAt < 0) {
+            int at = 0, moving = 0, canopy = 0;
+            Vec3 rally = null;
+            for (UUID u : stick) {
+                int ph = P3Api.phase(u);
+                if (ph == AT) at++;
+                if (ph == MOVE) moving++;
+                ParatrooperEntity tr = trooper(level, u);
+                if (tr != null && tr.getVehicle() instanceof ParachuteEntity && tr.getY() - ground > 20) canopy++;
+                if (rally == null) rally = P3Api.rally(u);
+            }
+            boolean now = m.equals("reloadA") ? rally != null && at >= 1 && moving >= 1 : allOutAt >= 0 && canopy >= 1 && !landedAt.isEmpty();
+            if (now) {
+                saveAt = t;
+                deletePlane(level, "save: nobody aboard");
+                if (m.equals("reloadA")) {
+                    player.getAbilities().flying = false;
+                    player.onUpdateAbilities();
+                    player.teleportTo(level, rally.x, ground, rally.z + 15, 180f, 15f);
+                } else {
+                    hover(level, player);
+                }
+                say("SAVE POINT t=" + t + ": " + P3Api.describe());
+            }
+        }
+        if (saveAt >= 0 && t == saveAt + 10) {
+            StringBuilder sb = new StringBuilder();
+            for (UUID u : stick) {
+                ParatrooperEntity tr = trooper(level, u);
+                String v = tr == null ? "none" : tr.getVehicle() instanceof ParachuteEntity ? "canopy" : tr.getVehicle() == null ? "foot" : "other";
+                sb.append(String.format(Locale.ROOT, "%s %s %.3f %.3f %.3f %s %d %d%n", u, exitOrder.indexOf(u), tr == null ? 0 : tr.getX(), tr == null ? 0 : tr.getY(),
+                        tr == null ? 0 : tr.getZ(), v, P3Api.phase(u), tr == null ? -1 : tr.paraState()));
+            }
+            Files.writeString(saveFile(level), sb.toString(), StandardCharsets.UTF_8);
+            say("BEFORE SAVE t=" + t + ":\n" + sb);
+            cap("存档退出：" + (m.equals("reloadA") ? "集合进行到一半" : "有人还在伞下"));
+            stopped = true;
+            level.getServer().halt(false);
+        }
+    }
+
+    static Path saveFile(ServerLevel level) {
+        return level.getServer().getServerDirectory().toPath().resolve("pa3_save.txt");
+    }
+
+    // ------------------------------------------------------------------ stay: IDLE at the close, wake by walking in
+    static final Map<UUID, Vec3> donePos = new HashMap<>();
+    static final Map<UUID, Double> doneDrift = new HashMap<>(), wakeDist = new HashMap<>();
+    static long walkFrom = -1, walkEnd = -1, cmdAt = -1, arrive1 = -1, move2At = -1, arrive2 = -1;
+    static Vec3 rallyAtDone;
+    static int cmdN = -1;
+
+    static void doneChecks(ServerLevel level, long t) {
+        int idle = 0, near = 0, alive = 0;
+        double r = P3Api.NEW ? P3Api.doubleConst("ParaRallyRules", "SLOT_R_MIN", 2.0) : 2.0;
+        r = Math.max(r, stick.size() * P3Api.doubleConst("ParaRallyRules", "SLOT_GAP", 1.5) / (2 * Math.PI));
+        for (UUID u : stick) {
+            if (rallyAtDone == null) rallyAtDone = P3Api.rally(u);
+            ParatrooperEntity tr = trooper(level, u);
+            if (tr == null || !tr.isAlive()) continue;
+            alive++;
+            donePos.put(u, tr.position());
+            if (tr.paraState() == ParatrooperEntity.IDLE) idle++;
+            if (rallyAtDone != null && Math.hypot(tr.getX() - rallyAtDone.x, tr.getZ() - rallyAtDone.z) <= r + AT_R) near++;
+        }
+        check(String.format(Locale.ROOT, "acc4 at the close (player aboard, never jumped) all IDLE: %d of %d", idle, alive), idle == alive && alive == stick.size());
+        check(String.format(Locale.ROOT, "acc4 all within slot radius %.2f + AT_R %.1f of the rally point: %d of %d", r, AT_R, near, alive), near == alive && alive == stick.size());
+        cap("集合完毕（玩家没跳）：6 人 IDLE，站在集合点周围待命");
+    }
+
+    static void walkIn(ServerLevel level, ServerPlayer player, long t) throws ReflectiveOperationException {
+        if (doneAt < 0) return;
+        if (t == doneAt + 1) doneChecks(level, t);
+        if (t > doneAt + 1 && t <= doneAt + 200) {
+            for (UUID u : stick) {
+                ParatrooperEntity tr = trooper(level, u);
+                Vec3 p0 = donePos.get(u);
+                if (tr != null && p0 != null) doneDrift.merge(u, tr.position().distanceTo(p0), Math::max);
+            }
+        }
+        if (t == doneAt + 200) {
+            double mx = doneDrift.values().stream().mapToDouble(Double::doubleValue).max().orElse(0);
+            check(String.format(Locale.ROOT, "acc4 they do not chase the plane: moved at most %.2f in the 10 s after the close", mx), mx <= 1.0);
+            deletePlane(level, "the player gets off");
+            player.getAbilities().flying = false;
+            player.onUpdateAbilities();
+            player.teleportTo(level, rallyAtDone.x, ground, rallyAtDone.z + 20, 180f, 10f);
+            walkFrom = t + 20;
+            say("the player on the ground 20 from the rally point; walks in from t=" + walkFrom);
+            cap("玩家落到集合点 20 格外的地面，一步步走近");
+        }
+        if (walkFrom >= 0 && t >= walkFrom && walkEnd < 0) {
+            double dz = player.getZ() - rallyAtDone.z, dx = player.getX() - rallyAtDone.x, d = Math.hypot(dx, dz);
+            if (d <= 0.6) {
+                walkEnd = t;
+                say("the player at the rally point at t=" + t);
+            } else {
+                double k = Math.min(0.2, d) / d;
+                player.teleportTo(level, player.getX() - dx * k, ground, player.getZ() - dz * k, 180f, 10f);
+            }
+        }
+        if (walkFrom >= 0) {
+            for (UUID u : stick) {
+                ParatrooperEntity tr = trooper(level, u);
+                if (tr == null || wakeDist.containsKey(u) || tr.paraState() != ParatrooperEntity.FOLLOW) continue;
+                wakeDist.put(u, tr.distanceTo(player) * 1.0);
+                say(String.format(Locale.ROOT, "WAKE t=%d %s FOLLOW with the player %.2f away", t, id(u), tr.distanceTo(player)));
+            }
+        }
+        if (walkEnd >= 0 && t == walkEnd + 100) {
+            double mx = wakeDist.values().stream().mapToDouble(Double::doubleValue).max().orElse(Double.NaN);
+            check(String.format(Locale.ROOT, "acc4 walking in woke all %d (FOLLOW), each with the player <= 8 away (farthest %.2f)", wakeDist.size(), mx),
+                    wakeDist.size() == stick.size() && mx <= 8.0 + 1e-6);
+            check("acc4 all within 6 of the player after (" + near(level, player, 6) + ")", near(level, player, 6) == stick.size());
+            endAt = t + 10;
+        }
+    }
+
+    static void followCmd(ServerLevel level, ServerPlayer player, long t) throws ReflectiveOperationException {
+        if (doneAt < 0) return;
+        if (t == doneAt + 1) doneChecks(level, t);
+        if (t == doneAt + 40) {
+            deletePlane(level, "the player gets off");
+            player.getAbilities().flying = false;
+            player.onUpdateAbilities();
+            player.teleportTo(level, rallyAtDone.x, ground, rallyAtDone.z + 100, 180f, 10f);
+            say("the player on the ground 100 from the rally point");
+            cap("玩家在集合点 100 格外的地面上");
+        }
+        if (t == doneAt + 80) {
+            cmdN = command(player, "radar_para follow");
+            cmdAt = t;
+            int follow = 0;
+            for (UUID u : stick) {
+                ParatrooperEntity tr = trooper(level, u);
+                if (tr != null && tr.paraState() == ParatrooperEntity.FOLLOW) follow++;
+            }
+            check("acc4 /radar_para follow from 100 away -> " + cmdN + " follow (" + follow + " FOLLOW)", cmdN == stick.size() && follow == stick.size());
+            cap("输入 /radar_para follow：6 人一路走过来（不瞬移）");
+        }
+        if (cmdAt >= 0 && arrive1 < 0) {
+            if (near(level, player, 6) == stick.size()) {
+                arrive1 = t;
+                check(String.format(Locale.ROOT, "acc13 from 100 blocks all walked within 6 of the player in %.1f s, %d teleports", (t - cmdAt) / 20.0, teleports), teleports == 0);
+            } else if (t - cmdAt > 3600) {
+                check("acc13 from 100 blocks all within 6 of the player in 180 s (" + near(level, player, 6) + ")", false);
+                arrive1 = t;
+            }
+        }
+        if (arrive1 >= 0 && move2At < 0 && t == arrive1 + 40) {
+            move2At = t;
+            player.teleportTo(level, player.getX() + 40, ground, player.getZ(), 90f, 10f);
+            say("the player 40 off on the ground (PA-1 follow, nothing typed)");
+            cap("玩家再走开 40 格（PA-1 原有跟随）：照样走过来，不瞬移");
+        }
+        if (move2At >= 0 && arrive2 < 0) {
+            int tp = teleports;
+            if (near(level, player, 6) == stick.size()) {
+                arrive2 = t;
+                check(String.format(Locale.ROOT, "acc13 PA-1 follow from 40 blocks: all within 6 in %.1f s, %d teleports", (t - move2At) / 20.0, tp), tp == 0);
+                endAt = t + 20;
+            } else if (t - move2At > 2400) {
+                check("acc13 PA-1 follow from 40 blocks: all within 6 in 120 s (" + near(level, player, 6) + ")", false);
+                arrive2 = t;
+                endAt = t;
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ B: after the load
+    static final Map<UUID, Vec3> savedPos = new HashMap<>(), firstSeen = new HashMap<>();
+    static final Set<UUID> savedCanopy = new HashSet<>(), seenOnCanopy = new HashSet<>();
+    static long followAt = -1, censusAt = -1;
+
+    static void afterLoad(ServerLevel level, ServerPlayer player, long t) throws Exception {
+        boolean chute = mode().equals("chuteB");
+        if (t == 1) {
+            for (String line : Files.readAllLines(saveFile(level), StandardCharsets.UTF_8)) {
+                String[] f = line.trim().split(" ");
+                if (f.length < 8) continue;
+                UUID u = UUID.fromString(f[0]);
+                stick.add(u);
+                int k = Integer.parseInt(f[1]);
+                while (exitOrder.size() <= k && k >= 0) exitOrder.add(null);
+                if (k >= 0) exitOrder.set(k, u);
+                savedPos.put(u, new Vec3(Double.parseDouble(f[2]), Double.parseDouble(f[3]), Double.parseDouble(f[4])));
+                if (f[5].equals("canopy")) savedCanopy.add(u);
+                phaseFirst.put(u, new long[]{-1, -1, -1, -1, -1, -1, -1, -1});
+            }
+            ground = level.getHeight(Heightmap.Types.MOTION_BLOCKING, (int) Math.floor(player.getX()), (int) Math.floor(player.getZ()));
+            say("loaded: " + stick.size() + " in the save file; " + savedCanopy.size() + " were under a canopy; gather tables " + P3Api.describe());
+        }
+        if (t < 2) return;
+        for (UUID u : stick) {
+            ParatrooperEntity tr = trooper(level, u);
+            if (tr == null) continue;
+            if (!firstSeen.containsKey(u)) {
+                firstSeen.put(u, tr.position());
+                Vec3 sp = savedPos.get(u);
+                say(String.format(Locale.ROOT, "%s first seen t=%d at (%.2f, %.2f, %.2f), %.2f from where it was saved, on %s, act %s, state %d", id(u), t, tr.getX(), tr.getY(),
+                        tr.getZ(), sp == null ? Double.NaN : sp.distanceTo(tr.position()), tr.getVehicle() == null ? "foot" : tr.getVehicle().getType().toShortString(),
+                        actName(P3Api.act(tr)), tr.paraState()));
+            }
+            if (tr.getVehicle() instanceof ParachuteEntity) seenOnCanopy.add(u);
+            if (tr.getVehicle() == null && tr.isAlive()) {
+                Vec3 p = tr.position(), was = lastFoot.put(u, p);
+                if (was != null && was.distanceTo(p) > 4) {
+                    teleports++;
+                    say(String.format(Locale.ROOT, "TELEPORT t=%d %s %.1f blocks in a tick", t, id(u), was.distanceTo(p)));
+                }
+            } else {
+                lastFoot.remove(u);
+            }
+            int a = P3Api.act(tr);
+            Integer la = lastAct.put(u, a);
+            if (la != null && la != a) say(String.format(Locale.ROOT, "ACT t=%d %s %s -> %s", t, id(u), actName(la), actName(a)));
+            Long ld = landedAt.get(u);
+            if (ld != null && t > ld && t <= ld + 200) {
+                Vec3 f = rollFrom.computeIfAbsent(u, k -> tr.position());
+                rollMax.merge(u, Math.hypot(tr.getX() - f.x, tr.getZ() - f.z), Math::max);
+            }
+        }
+        // far entity sections load a while after the chunks (container: the last one first seen at t=55): the census when all
+        // of them are there, or at t=200 whoever is
+        if (censusAt < 0 && (firstSeen.size() == stick.size() || t == 200)) {
+            censusAt = t;
+            int present = 0, idle = 0, none = 0, moved = 0;
+            for (UUID u : stick) {
+                ParatrooperEntity tr = trooper(level, u);
+                if (tr == null) continue;
+                present++;
+                if (tr.paraState() == ParatrooperEntity.IDLE) idle++;
+                if (P3Api.act(tr) == NONE) none++;
+                Vec3 sp = savedPos.get(u), fs = firstSeen.get(u);
+                if (!savedCanopy.contains(u) && sp != null && fs != null && sp.distanceTo(fs) > 1.5) moved++;
+            }
+            check("acc5 after the load all " + stick.size() + " there (" + present + ", the last first seen at t=" + t + ")", present == stick.size());
+            check("acc5 after the load all IDLE (" + idle + ") and JUMP_ACT NONE (" + none + ")", idle == present && none == present);
+            check("acc5 after the load nobody on foot moved from where he was saved (" + moved + " > 1.5)", moved == 0);
+            check("acc5 no gather after the load (tables " + P3Api.describe() + ")", P3Api.describe().isEmpty());
+            if (chute) check("acc5 PC-7: the ones under a canopy at the save are under one after the load (" + seenOnCanopy.size() + " of " + savedCanopy.size() + ")",
+                    seenOnCanopy.containsAll(savedCanopy) && !savedCanopy.isEmpty());
+            cap("读档后：6 人都在、IDLE、没人瞬移" + (chute ? "；伞下那人的伞恢复（PC-7）" : ""));
+        }
+        if (!chute && censusAt >= 0 && t == censusAt + 20) {
+            int n = command(player, "radar_para follow");
+            followAt = t;
+            check("acc5 after the load /radar_para follow -> " + n + " follow", n == stick.size());
+            cap("输 /radar_para follow → 跟随");
+        }
+        if (!chute && followAt >= 0 && endAt < 0) {
+            if (near(level, player, 6) == stick.size()) {
+                check(String.format(Locale.ROOT, "acc5 after the load they walked to the player in %.1f s, %d teleports", (t - followAt) / 20.0, teleports), teleports == 0);
+                endAt = t + 20;
+            } else if (t - followAt > 2400) {
+                check("acc5 after the load all within 6 of the player in 120 s (" + near(level, player, 6) + ")", false);
+                endAt = t;
+            }
+        }
+        if (chute && endAt < 0) {
+            boolean allDown = !savedCanopy.isEmpty();
+            for (UUID u : savedCanopy) {
+                Long ld = landedAt.get(u);
+                if (ld == null || t < ld + 200) allDown = false;
+            }
+            if (allDown || t > 2400) {
+                int idle = 0;
+                double mx = 0;
+                for (UUID u : savedCanopy) {
+                    ParatrooperEntity tr = trooper(level, u);
+                    if (tr != null && tr.paraState() == ParatrooperEntity.IDLE) idle++;
+                    mx = Math.max(mx, rollMax.getOrDefault(u, Double.NaN));
+                }
+                check(String.format(Locale.ROOT, "acc5 the ones under a canopy landed (%d of %d), IDLE (%d), stayed put after (moved at most %.2f in 10 s)", landedCount(savedCanopy),
+                        savedCanopy.size(), idle, mx), allDown && idle == savedCanopy.size() && mx <= 1.0);
+                check("acc5 after the load no teleports (" + teleports + ")", teleports == 0);
+                endAt = t + 10;
+            }
+        }
+        if (t % 40 == 0) status(level, player, null, t, Double.NaN);
+        if (endAt >= 0 && t >= endAt) finishB(level);
+    }
+
+    static int landedCount(Set<UUID> s) {
+        int n = 0;
+        for (UUID u : s) if (landedAt.containsKey(u)) n++;
+        return n;
+    }
+
+    static void finishB(ServerLevel level) {
+        say("RESULT mode " + mode() + ": " + (failed ? "FAIL" : "PASS") + " " + results);
+        say("END");
+        stopped = true;
+        level.getServer().halt(false);
+    }
+
+    // ------------------------------------------------------------------ events
+    @SubscribeEvent
+    public static void onLand(ParachuteLandEvent e) {
+        if (!on() || t0 < 0) return;
+        long t = e.chute.level().getGameTime() - t0;
+        UUID u = e.jumperId != null ? e.jumperId : e.jumper == null ? null : e.jumper.getUUID();
+        if (u == null) return;
+        if (stick.contains(u)) {
+            landedAt.put(u, t);
+            landPos.put(u, e.at);
+            landDamage.put(u, e.damage);
+            lastLandingAt = Math.max(lastLandingAt, t);
+            aliveAtLanding.put(u, e.jumper != null && e.jumper.isAlive());
+            // the water at his landing point (block and the one under it): isInWater is not yet updated in the chute's tick
+            BlockPos bp = BlockPos.containing(e.at);
+            boolean wet = !e.chute.level().getFluidState(bp).isEmpty() || !e.chute.level().getFluidState(bp.below()).isEmpty();
+            landWater.put(u, wet);
+            if (landedAt.size() == 1) cap("第 1 人落地（伤害 0）：原地翻滚 16 刻、收伞 40 刻，不动");
+            say(String.format(Locale.ROOT, "%s LANDED event t=%d outcome %d hurt %.1f at (%.1f, %.1f, %.1f)%s alive %s%s", id(u), t, e.outcome, e.damage, e.at.x, e.at.y, e.at.z,
+                    e.jumper == null ? "" : String.format(Locale.ROOT, " himself at (%.1f, %.1f, %.1f)", e.jumper.getX(), e.jumper.getY(), e.jumper.getZ()),
+                    e.jumper != null && e.jumper.isAlive(), wet ? " IN WATER" : ""));
+        } else if (u.equals(playerId)) {
+            playerLandedAt = t;
+            playerLandDamage = e.damage;
+            say(String.format(Locale.ROOT, "PLAYER LANDED event t=%d outcome %d hurt %.1f at (%.1f, %.1f, %.1f)", t, e.outcome, e.damage, e.at.x, e.at.y, e.at.z));
+            cap(String.format(Locale.ROOT, "玩家落地（伤害 %.0f），在这一趟的最远端；伞兵在后面集合", e.damage));
+        }
+    }
+
+    @SubscribeEvent
+    public static void onHurt(LivingHurtEvent e) {
+        if (!on() || t0 < 0) return;
+        String type = e.getSource().typeHolder().unwrapKey().map(k -> k.location().getPath()).orElse("?");
+        if (e.getEntity() instanceof ServerPlayer p && p.getUUID().equals(playerId)) {
+            hurtPlayer.merge(type, e.getAmount(), Float::sum);
+            say(String.format(Locale.ROOT, "HURT player %s %.1f", type, e.getAmount()));
+            return;
+        }
+        if (!(e.getEntity() instanceof ParatrooperEntity tr) || !stick.contains(tr.getUUID())) return;
+        if (type.equals("generic_kill")) return;                                             // the bench's own kill (lost)
+        UUID u = tr.getUUID();
+        boolean out = outAt.containsKey(u), air = out && !chuteAt.containsKey(u);
+        (air ? hurtAir : out ? hurtLanding : hurtBefore).merge(type, e.getAmount(), Float::sum);
+        say(String.format(Locale.ROOT, "HURT %s %s %.1f (%s)", id(u), type, e.getAmount(), air ? "out of the door, no canopy yet" : out ? "under / after the canopy" : "aboard"));
+    }
+
+    @SubscribeEvent
+    public static void onDeath(LivingDeathEvent e) {
+        if (!on() || !(e.getEntity() instanceof ParatrooperEntity tr) || !stick.contains(tr.getUUID())) return;
+        dead.add(tr.getUUID());
+        say("DEATH " + id(tr.getUUID()) + " " + e.getSource().getMsgId());
+    }
+
+    // ------------------------------------------------------------------ the end
+    static void check(String what, boolean ok) {
+        results.add((ok ? "PASS " : "FAIL ") + what);
+        if (!ok) failed = true;
+        say("CHECK " + (ok ? "PASS " : "FAIL ") + what);
+    }
+
+    static List<String> collapse(List<String> l) {
+        List<String> out = new ArrayList<>();
+        for (String s : l) if (out.isEmpty() || !out.get(out.size() - 1).equals(s)) out.add(s);
+        while (!out.isEmpty() && out.get(0).equals("NONE")) out.remove(0);
+        return out;
+    }
+
+    static void finish(ServerLevel level, ServerPlayer player, long t) {
+        String m = mode();
+        boolean drop = !m.equals("k4");
+        check("never on foot in shipyard coordinates / past the border", !breach);
+        check("head count every tick: 7 exclusive groups = " + stick.size() + ", nobody missing (" + conserveBad + " bad ticks)", conserveBad == 0);
+        check("no teleport: never more than 4 blocks in a tick on foot (" + teleports + ")", teleports == 0);
+        check("no hurt aboard (" + hurtBefore + ")", hurtBefore.isEmpty());
+        int expectOut = m.equals("k4") ? 2 : stick.size();
+        check("out of the door " + exitOrder.size() + " (" + expectOut + ")", exitOrder.size() == expectOut);
+        if (drop) {
+            check(String.format(Locale.ROOT, "acc3 the sill rose to %.1f over the ground (>= 60)", maxSill), maxSill >= 60);
+            // exits: the first stood in the door >= 6 t; from the 2nd on every gap is 20 t (H1)
+            StringBuilder gaps = new StringBuilder();
+            boolean gap20 = true, gapMin = true;
+            for (int i = 1; i < exitOrder.size(); i++) {
+                long g = outAt.get(exitOrder.get(i)) - outAt.get(exitOrder.get(i - 1));
+                gaps.append(' ').append(g);
+                if (g != 20) gap20 = false;
+                if (g < 20) gapMin = false;
+            }
+            UUID first = exitOrder.isEmpty() ? null : exitOrder.get(0);
+            long stood = first == null || !inDoorAt.containsKey(first) ? -1 : outAt.get(first) - inDoorAt.get(first);
+            check("acc3 exit gaps >= 20 t:" + gaps, gapMin && exitOrder.size() == stick.size());
+            check("acc10 exit gaps from the 2nd on all 20 t:" + gaps, gap20 && exitOrder.size() == stick.size());
+            check("acc3/acc10 the first stood in the door " + stood + " t (>= 6) and went " + (first == null ? "?" : (outAt.get(first) - greenAt)) + " t after green", stood >= 6);
+            for (UUID u : exitOrder) {
+                long sd = inDoorAt.containsKey(u) ? outAt.get(u) - inDoorAt.get(u) : -1;
+                if (sd < 6) say(id(u) + " stood in the door " + sd + " t");
+            }
+        }
+        int alive = 0, deadOut = 0;
+        float landHurt = 0;
+        for (UUID u : landedAt.keySet()) {
+            ParatrooperEntity tr = trooper(level, u);
+            if (tr != null && tr.isAlive()) alive++;
+            if (!aliveAtLanding.getOrDefault(u, false)) deadOut++;
+            landHurt += landDamage.getOrDefault(u, 0f);
+        }
+        int expectLand = m.equals("lost") ? stick.size() : stick.size();
+        check("acc3 canopies open " + chuteAt.size() + " / LANDED " + landedAt.size() + " (" + expectLand + ")" + (m.equals("k4") ? " (out of the door only; the pulled ones below)" : ""),
+                m.equals("k4") ? landedAt.size() == stick.size() : chuteAt.size() == expectLand && landedAt.size() == expectLand);
+        check(String.format(Locale.ROOT, "acc3 landing hurt %.1f (events) + %s, %d dead at landing", landHurt, hurtLanding, deadOut), landHurt == 0 && deadOut == 0
+                && (m.equals("lost") ? hurtLanding.keySet().stream().allMatch(k -> k.equals("generic_kill")) : hurtLanding.isEmpty()));
+        check("no hurt out of the door before the canopy (" + hurtAir + ")", hurtAir.isEmpty());
+        // still on the spot after LANDED
+        double still = 0;
+        for (UUID u : landedAt.keySet()) still = Math.max(still, rollMax.getOrDefault(u, 0.0));
+        check(String.format(Locale.ROOT, "acc3 still for LAND_ROLL + GATHER = %d t from the tick after LANDED: moved at most %.3f (<= 0.3)", ROLL_T + GATHER_T, still),
+                still <= 0.3 && rollMax.size() == landedAt.size() && !landedAt.isEmpty());
+        // the gather
+        int at = 0, lostN = 0, deadN = 0;
+        double farthest = 0, worstSlot = 0, closest = Double.MAX_VALUE;
+        List<Vec3> atPos = new ArrayList<>(), atRally = new ArrayList<>();
+        for (UUID u : stick) {
+            int ph = P3Api.phase(u);
+            if (ph == AT) at++;
+            if (ph == LOST) lostN++;
+            if (ph == DEAD) deadN++;
+            Vec3 lp = landPos.get(u), sl = P3Api.slot(u);
+            ParatrooperEntity tr = trooper(level, u);
+            if (lp != null && sl != null) farthest = Math.max(farthest, Math.hypot(sl.x - lp.x, sl.z - lp.z));
+            if (ph == AT && tr != null && sl != null && doneAt >= 0) {
+                worstSlot = Math.max(worstSlot, slotOffAtDone.getOrDefault(u, Double.NaN));
+                atPos.add(donePosAll.getOrDefault(u, tr.position()));
+                atRally.add(P3Api.rally(u));
+            }
+        }
+        // pairwise within a gather (the same rally point): K4's pulled ones each gather on their own (card re-review R4)
+        for (int i = 0; i < atPos.size(); i++) for (int j = i + 1; j < atPos.size(); j++)
+            if (java.util.Objects.equals(atRally.get(i), atRally.get(j)))
+                closest = Math.min(closest, Math.hypot(atPos.get(i).x - atPos.get(j).x, atPos.get(i).z - atPos.get(j).z));
+        int expectAt = m.equals("lost") ? stick.size() - 2 : stick.size();
+        check(String.format(Locale.ROOT, "acc3 gather closed (t=%d): at %d, lost %d, dead %d (at %d expected)", doneAt, at, lostN, deadN, expectAt), doneAt >= 0 && at == expectAt);
+        check(String.format(Locale.ROOT, "acc3 at the close: each within AT_R %.1f of his slot (worst %.2f), pairwise in a gather >= 0.8 apart (closest %.2f)", AT_R, worstSlot,
+                        closest == Double.MAX_VALUE ? Double.NaN : closest), doneAt >= 0 && worstSlot <= AT_R + 1e-6 && (closest == Double.MAX_VALUE || closest >= 0.8));
+        if (doneAt >= 0 && lastLandingAt >= 0) {
+            double took = (doneAt - lastLandingAt) / 20.0, limit = farthest / 2.0 + 20;
+            check(String.format(Locale.ROOT, "acc3 last landing to the close %.1f s <= farthest %.1f / 2 + 20 = %.1f s", took, farthest, limit), took <= limit);
+        }
+        // modes
+        if (m.equals("full")) {
+            check(String.format(Locale.ROOT, "acc3 the player out, canopy (t=%d), LANDED (t=%d) hurt %.1f, hurt events %s", playerChuteAt, playerLandedAt, playerLandDamage, hurtPlayer),
+                    playerOutAt >= 0 && playerChuteAt >= 0 && playerLandedAt >= 0 && playerLandDamage == 0 && hurtPlayer.isEmpty());
+            int near = near(level, player, 6);
+            check("acc3 after the close all follow the player and stand within 6 of him (" + near + " of " + aliveCount(level) + ")", near == stick.size());
+            for (UUID u : stick) {
+                List<String> seq = collapse(actSeq.getOrDefault(u, List.of()));
+                boolean ok = seq.equals(FULL_ACTS);
+                if (!ok || exitOrder.indexOf(u) == 0) say(id(u) + " act sequence " + seq);
+                if (!ok) {
+                    check("acc6 " + id(u) + " JUMP_ACT " + seq, false);
+                }
+            }
+            check("acc6 every jumper STAND_UP -> HOOK_UP -> IN_DOOR -> NONE -> LAND_ROLL -> GATHER -> NONE (server)", stick.stream().allMatch(u -> collapse(actSeq.getOrDefault(u, List.of())).equals(FULL_ACTS)));
+        }
+        if (m.equals("lost")) {
+            UUID third = exitOrder.size() > 2 ? exitOrder.get(2) : null, fifth = exitOrder.size() > 4 ? exitOrder.get(4) : null;
+            long lostAt = third == null ? -1 : phaseFirst.get(third)[LOST];
+            Vec3 lp = third == null ? null : lostPos.get(third);
+            String want = lp == null ? "?" : (int) Math.floor(lp.x) + ", " + (int) Math.floor(lp.y) + ", " + (int) Math.floor(lp.z);
+            boolean told = false;
+            synchronized (chat) {
+                for (String c : chat) if (lp != null && c.contains(want)) told = true;
+            }
+            check(String.format(Locale.ROOT, "acc5/acc12 the 3rd walled in 6 high at t=%d -> LOST at t=%d (%d t later; 200 ticked ticks of no way)", wallAt, lostAt, lostAt - wallAt),
+                    wallAt >= 0 && lostAt >= 0 && lostAt - wallAt >= 195 && lostAt - wallAt <= 300);
+            check("acc5 the owner told: a chat line with his place (" + want + ")", told);
+            check("acc5 the 5th killed on his way at t=" + killAt + " -> " + (fifth == null ? "?" : phaseName(P3Api.phase(fifth))), fifth != null && P3Api.phase(fifth) == DEAD);
+            long lastAt = -1;
+            for (UUID u : stick) if (P3Api.phase(u) == AT) lastAt = Math.max(lastAt, phaseFirst.get(u)[AT]);
+            check(String.format(Locale.ROOT, "acc5 the close did not wait for them: closed t=%d, last AT t=%d, LOST t=%d", doneAt, lastAt, lostAt),
+                    doneAt >= 0 && doneAt <= Math.max(lastAt, lostAt) + 1);
+            synchronized (chat) {
+                say("chat: " + chat);
+            }
+        }
+        if (m.equals("water")) {
+            UUID first = exitOrder.isEmpty() ? null : exitOrder.get(0), second = exitOrder.size() > 1 ? exitOrder.get(1) : null, fourth = exitOrder.size() > 3 ? exitOrder.get(3) : null;
+            Vec3 rally = first == null ? null : P3Api.rally(first), l2 = second == null ? null : landPos.get(second);
+            check("acc11 the 1st came down in the pond (" + (first == null ? "?" : landWater.get(first)) + ")", first != null && Boolean.TRUE.equals(landWater.get(first)));
+            check(String.format(Locale.ROOT, "acc11 the rally point is the 2nd's landing (%.1f off)", rally == null || l2 == null ? Double.NaN : Math.hypot(rally.x - l2.x, rally.z - l2.z)),
+                    rally != null && l2 != null && Math.hypot(rally.x - l2.x, rally.z - l2.z) <= 1.5);
+            check("acc12 the 1st climbed out of the water (CLIMB seen " + (first != null && climbSeen.contains(first)) + ") and reached his slot ("
+                    + (first == null ? "?" : phaseName(P3Api.phase(first))) + ")", first != null && climbSeen.contains(first) && P3Api.phase(first) == AT);
+            check("acc12 the 4th climbed the 3-high wall (CLIMB seen " + (fourth != null && climbSeen.contains(fourth)) + ") and reached his slot ("
+                    + (fourth == null ? "?" : phaseName(P3Api.phase(fourth))) + ")", fourth != null && climbSeen.contains(fourth) && P3Api.phase(fourth) == AT && wallAt >= 0);
+            for (UUID u : new UUID[]{first, fourth}) {
+                if (u == null) continue;
+                List<String> seq = collapse(actSeq.getOrDefault(u, List.of()));
+                int c = seq.indexOf("CLIMB");
+                check("acc12 " + id(u) + " CLIMB then back to NONE: " + seq, c >= 0 && c + 1 < seq.size() && seq.get(c + 1).equals("NONE"));
+            }
+        }
+        if (m.equals("boat")) {
+            UUID first = exitOrder.isEmpty() ? null : exitOrder.get(0), second = exitOrder.size() > 1 ? exitOrder.get(1) : null;
+            Vec3 rally = first == null ? null : P3Api.rally(first), l1 = first == null ? null : landPos.get(first), l2 = second == null ? null : landPos.get(second);
+            check(String.format(Locale.ROOT, "acc11 the 1st came down on the parked ship's deck (landing y %.2f over the ground)", l1 == null ? Double.NaN : l1.y - ground),
+                    l1 != null && l1.y - ground > 0.5 && boatAt >= 0);
+            check(String.format(Locale.ROOT, "acc11 the rally point is the 2nd's landing (%.1f off)", rally == null || l2 == null ? Double.NaN : Math.hypot(rally.x - l2.x, rally.z - l2.z)),
+                    rally != null && l2 != null && Math.hypot(rally.x - l2.x, rally.z - l2.z) <= 1.5);
+        }
+        if (m.equals("pause")) {
+            check("acc14 the gather paused while nobody was ticked: no LOST while away (" + lostWhileAway + "), paused at t=" + pauseAt + ", back t=" + backAt,
+                    pauseAt >= 0 && backAt >= 0 && lostWhileAway == 0);
+        }
+        if (m.equals("k4")) {
+            check("acc15 K4 at t=" + k4At + ": " + aboardAtK4.size() + " aboard; their JUMP_ACT all NONE from 25 t after", k4At >= 0 && k4ActsOk && !aboardAtK4.isEmpty());
+            int joined = 0;
+            for (UUID u : aboardAtK4) if (phaseFirst.get(u)[AIR] >= 0 || phaseFirst.get(u)[ROLL] >= 0) joined++;
+            check("acc15 the pulled ones joined a gather too (" + joined + " of " + aboardAtK4.size() + ")", joined == aboardAtK4.size());
+        }
+        // the client probe (acceptance 6): every change the server made, seen by the client, at most 2 ticks late
+        int changes = 0, seen = 0, reentry = 0, untracked = 0, untrackedEdge = 0;
+        long worstTicks = 0;
+        double worstMs = 0;
+        for (UUID u : stick) {
+            List<long[]> sv = serverActs.getOrDefault(u, List.of()), cl = clientActs.getOrDefault(u, List.of());
+            synchronized (cl) {
+                for (int i = 1; i < sv.size(); i++) {
+                    long[] s = sv.get(i);
+                    // the client did not have him at the change (never yet, or out of its tracking range since): not a sync case
+                    long[] before = null;
+                    for (long[] c : cl) if (c[0] <= s[0]) before = c;
+                    if (before == null || before.length > 3 && before[3] == 2) {
+                        untracked++;
+                        say(String.format(Locale.ROOT, "PROBE %s %s at server t=%d while the client was not tracking him", id(u), actName((int) s[2]), s[1] - t0));
+                        continue;
+                    }
+                    changes++;
+                    boolean hit = false;
+                    for (long[] c : cl) {
+                        // sent at once since B6: in this one JVM the client may take the packet before this driver's END handler
+                        // stamps the change - the same game tick counts too
+                        if (c[2] == s[2] && (c[0] >= s[0] - 5_000_000L || c[1] >= s[1])) {
+                            seen++;
+                            hit = true;
+                            if (c.length > 3 && c[3] == 1) {                         // he was out of the client's range at the change
+                                reentry++;
+                                say(String.format(Locale.ROOT, "PROBE %s %s at server t=%d seen when he came back into the client's range (t=%d)", id(u), actName((int) s[2]),
+                                        s[1] - t0, c[1] - t0));
+                                break;
+                            }
+                            worstTicks = Math.max(worstTicks, c[1] - s[1]);
+                            worstMs = Math.max(worstMs, Math.max(0, c[0] - s[0]) / 1e6);
+                            if (c[1] - s[1] > 2) say(String.format(Locale.ROOT, "PROBE late %s %s: server t=%d, client t=%d (%.0f ms)", id(u), actName((int) s[2]), s[1] - t0, c[1] - t0, (c[0] - s[0]) / 1e6));
+                            break;
+                        }
+                    }
+                    if (!hit) {
+                        // the client lost him within 3 ticks of the change (out of its tracking range before the packet came)
+                        boolean left = false;
+                        for (long[] c : cl) if (c.length > 3 && c[3] == 2 && c[0] >= s[0] - 5_000_000L && c[1] <= s[1] + 3) left = true;
+                        if (left) {
+                            changes--;                                   // not a case the client could have seen
+                            untrackedEdge++;
+                            say(String.format(Locale.ROOT, "PROBE %s %s at server t=%d: he left the client's range within 3 t", id(u), actName((int) s[2]), s[1] - t0));
+                            continue;
+                        }
+                        long next = i + 1 < sv.size() ? sv.get(i + 1)[1] - s[1] : -1;
+                        StringBuilder cs = new StringBuilder();
+                        for (long[] c : cl) if (Math.abs(c[1] - s[1]) <= 200) cs.append(String.format(Locale.ROOT, " t%d:%s", c[1] - t0, c.length > 3 && c[3] == 2 ? "gone" : actName((int) c[2])));
+                        say(String.format(Locale.ROOT, "PROBE missed %s %s at server t=%d (held %d t); client around it:%s", id(u), actName((int) s[2]), s[1] - t0, next, cs));
+                    }
+                }
+            }
+        }
+        if (P3Api.NEW) check(String.format(Locale.ROOT, "acc6 client probe: %d of %d server JUMP_ACT changes made while the client tracked him seen (%d of them first on coming back into "
+                + "its range; not counted: %d as he left its range, %d while it did not track him), worst %d ticks late (game time), %.0f ms wall clock", seen, changes, reentry, untrackedEdge,
+                untracked, worstTicks, worstMs), changes > 0 && seen == changes && worstTicks <= 2);
+        // the run for the cross-run comparison (acceptance 3: two 30 m/s runs alike)
+        for (int i = 0; i < exitOrder.size(); i++) {
+            UUID u = exitOrder.get(i);
+            say("SEQ #" + (i + 1) + " phases " + phaseSeq.getOrDefault(u, List.of()) + " acts " + collapse(actSeq.getOrDefault(u, List.of())));
+        }
+        say(String.format(Locale.ROOT, "SUMMARY mode %s speed %.0f seated@%d takeoff@%d red@%d green@%d allOut@%d lastLanding@%d closed@%d playerLanded@%d end@%d", m, speed,
+                seatedAt, takeoffAt, redAt, greenAt, allOutAt, lastLandingAt, doneAt, playerLandedAt, t));
+        say("RESULT mode " + m + ": " + (failed ? "FAIL" : "PASS") + " " + results);
+        say("END");
+        stopped = true;
+        level.getServer().halt(false);
+    }
+
+    static final Map<UUID, Double> slotOffAtDone = new HashMap<>();
+    static final Map<UUID, Vec3> donePosAll = new HashMap<>();
+
+    /** At the close (perTick): each one's place and his distance to his slot then. */
+    static void atClose(ServerLevel level) {
+        for (UUID u : stick) {
+            ParatrooperEntity tr = trooper(level, u);
+            Vec3 sl = P3Api.slot(u);
+            if (tr == null || sl == null) continue;
+            donePosAll.put(u, tr.position());
+            slotOffAtDone.put(u, Math.hypot(sl.x - tr.getX(), sl.z - tr.getZ()));
+        }
+    }
+
+    static void cap(String s) {
+        say("CAP " + System.currentTimeMillis() + " " + s);
+    }
+
+    static void say(String s) {
+        com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[PA3] " + s);
+    }
+}

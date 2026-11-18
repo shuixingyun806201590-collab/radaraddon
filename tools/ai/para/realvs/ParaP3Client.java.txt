@@ -1,0 +1,57 @@
+package com.yourname.radaraddon.selftest;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.entity.Entity;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.ClientChatReceivedEvent;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * PA-3 bench, client side (-Dpara.flow): HUD hidden (test account, no name on screen); the JUMP_ACT probe - every change of
+ * the synced byte the client sees on a paratrooper, with the wall clock and the client's game time, for the server driver
+ * to compare (acceptance 6: equal, at most 2 ticks late); the chat lines the player gets (acceptance 5: the LOST notice).
+ * Top-level.
+ */
+@Mod.EventBusSubscriber(modid = "radaraddon", value = Dist.CLIENT)
+public final class ParaP3Client {
+    private ParaP3Client() {}
+
+    private static final Map<UUID, Integer> LAST = new HashMap<>();
+
+    @SubscribeEvent
+    public static void onClientTick(TickEvent.ClientTickEvent e) {
+        if (!ParaP3Flow.on() || e.phase != TickEvent.Phase.END) return;
+        Minecraft mc = Minecraft.getInstance();
+        mc.options.hideGui = true;
+        if (mc.level != null) {
+            long now = System.nanoTime(), gt = mc.level.getGameTime();
+            java.util.Set<UUID> here = new java.util.HashSet<>();
+            for (Entity en : mc.level.entitiesForRendering()) {
+                if (!(en instanceof com.yourname.radaraddon.para.ParatrooperEntity)) continue;
+                here.add(en.getUUID());
+                int a = P3Api.act(en);
+                Integer was = LAST.put(en.getUUID(), a);
+                // {wall clock, game time, act, 1 = he came (back) into the client's tracking range with this value}
+                if (was == null || was != a)
+                    ParaP3Flow.clientActs.computeIfAbsent(en.getUUID(), k -> Collections.synchronizedList(new ArrayList<>())).add(new long[]{now, gt, a, was == null ? 1 : 0});
+            }
+            for (UUID u : LAST.keySet())                                     // out of tracking range: {.., -2, 2}; the next sight is a fresh one
+                if (!here.contains(u)) ParaP3Flow.clientActs.computeIfAbsent(u, k -> Collections.synchronizedList(new ArrayList<>())).add(new long[]{now, gt, -2, 2});
+            LAST.keySet().retainAll(here);
+        }
+        if (ParaP3Flow.stopped) mc.stop();
+    }
+
+    @SubscribeEvent
+    public static void onChat(ClientChatReceivedEvent e) {
+        if (ParaP3Flow.on()) ParaP3Flow.chat.add(e.getMessage().getString());
+    }
+}

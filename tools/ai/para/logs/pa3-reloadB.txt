@@ -1,0 +1,54 @@
+# excerpt: [PA3] driver lines (state lines every 40 t, 1 in 8 kept; EXIT+k traces of #1/#2 and any on a deck or dragged), [jump] production lines, exceptions; cut at 260
+java.lang.IllegalStateException: Failed to open OpenAL device
+	at com.mojang.blaze3d.audio.Library.m_193472_(Library.java:283) ~[client-1.20.1-20230612.114412-srg.jar%23154!/:?]
+	at com.mojang.blaze3d.audio.Library.m_231084_(Library.java:153) ~[client-1.20.1-20230612.114412-srg.jar%23154!/:?]
+	at net.minecraft.client.sounds.SoundEngine.m_120323_(SoundEngine.java:104) ~[client-1.20.1-20230612.114412-srg.jar%23154!/:?]
+	at net.minecraft.client.sounds.SoundEngine.m_120239_(SoundEngine.java:96) ~[client-1.20.1-20230612.114412-srg.jar%23154!/:?]
+	at net.minecraft.client.sounds.SoundManager.m_5787_(SoundManager.java:125) ~[client-1.20.1-20230612.114412-srg.jar%23154!/:?]
+	at net.minecraft.client.sounds.SoundManager.m_5787_(SoundManager.java:40) ~[client-1.20.1-20230612.114412-srg.jar%23154!/:?]
+	at net.minecraft.server.packs.resources.SimplePreparableReloadListener.m_10789_(SimplePreparableReloadListener.java:13) ~[client-1.20.1-20230612.114412-srg.jar%23154!/:?]
+	at java.util.concurrent.CompletableFuture$UniAccept.tryFire(CompletableFuture.java:718) ~[?:?]
+	at java.util.concurrent.CompletableFuture$Completion.run(CompletableFuture.java:482) ~[?:?]
+	at net.minecraft.server.packs.resources.SimpleReloadInstance.m_143940_(SimpleReloadInstance.java:69) ~[client-1.20.1-20230612.114412-srg.jar%23154!/:?]
+	at net.minecraft.util.thread.BlockableEventLoop.m_6367_(BlockableEventLoop.java:156) ~[client-1.20.1-20230612.114412-srg.jar%23154!/:?]
+	at net.minecraft.util.thread.ReentrantBlockableEventLoop.m_6367_(ReentrantBlockableEventLoop.java:23) ~[client-1.20.1-20230612.114412-srg.jar%23154!/:?]
+	at net.minecraft.util.thread.BlockableEventLoop.m_7245_(BlockableEventLoop.java:130) ~[client-1.20.1-20230612.114412-srg.jar%23154!/:?]
+	at net.minecraft.util.thread.BlockableEventLoop.m_18699_(BlockableEventLoop.java:115) ~[client-1.20.1-20230612.114412-srg.jar%23154!/:?]
+	at net.minecraft.client.Minecraft.m_91383_(Minecraft.java:1106) ~[client-1.20.1-20230612.114412-srg.jar%23154!/:?]
+	at net.minecraft.client.Minecraft.m_91374_(Minecraft.java:718) ~[client-1.20.1-20230612.114412-srg.jar%23154!/:?]
+	at net.minecraft.client.main.Main.main(Main.java:218) ~[client-1.20.1-20230612.114412-srg.jar%23154!/:?]
+	at jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103) ~[?:?]
+	at java.lang.reflect.Method.invoke(Method.java:580) ~[?:?]
+	at net.minecraftforge.fml.loading.targets.CommonLaunchHandler.runTarget(CommonLaunchHandler.java:111) ~[fmlloader-1.20.1-47.2.0.jar:?]
+	at net.minecraftforge.fml.loading.targets.CommonLaunchHandler.clientService(CommonLaunchHandler.java:99) ~[fmlloader-1.20.1-47.2.0.jar:?]
+	at net.minecraftforge.fml.loading.targets.CommonClientLaunchHandler.lambda$makeService$0(CommonClientLaunchHandler.java:25) ~[fmlloader-1.20.1-47.2.0.jar:?]
+	at cpw.mods.modlauncher.LaunchServiceHandlerDecorator.launch(LaunchServiceHandlerDecorator.java:30) ~[modlauncher-10.0.9.jar:?]
+	at cpw.mods.modlauncher.LaunchServiceHandler.launch(LaunchServiceHandler.java:53) ~[modlauncher-10.0.9.jar:?]
+	at cpw.mods.modlauncher.LaunchServiceHandler.launch(LaunchServiceHandler.java:71) ~[modlauncher-10.0.9.jar:?]
+	at cpw.mods.modlauncher.Launcher.run(Launcher.java:108) ~[modlauncher-10.0.9.jar:?]
+	at cpw.mods.modlauncher.Launcher.main(Launcher.java:78) ~[modlauncher-10.0.9.jar:?]
+	at cpw.mods.modlauncher.BootstrapLaunchConsumer.accept(BootstrapLaunchConsumer.java:26) ~[modlauncher-10.0.9.jar:?]
+	at cpw.mods.modlauncher.BootstrapLaunchConsumer.accept(BootstrapLaunchConsumer.java:23) ~[modlauncher-10.0.9.jar:?]
+	at cpw.mods.bootstraplauncher.BootstrapLauncher.main(BootstrapLauncher.java:141) ~[bootstraplauncher-1.1.2.jar:?]
+08:36:21.829 [PA3] loaded: 6 in the save file; 1 were under a canopy; gather tables []
+08:36:22.358 [PA3] e745#2 first seen t=2 at (-778.00, -60.00, 19.50), 0.00 from where it was saved, on foot, act NONE, state 0
+08:36:22.359 [PA3] b9b8#3 first seen t=2 at (-811.53, -60.00, 19.50), 0.00 from where it was saved, on foot, act NONE, state 0
+08:36:22.359 [PA3] 6b04#1 first seen t=2 at (-752.80, -60.00, 19.50), 0.00 from where it was saved, on foot, act NONE, state 0
+08:36:22.809 [PA3] 1599#4 first seen t=12 at (-840.09, -60.00, 19.50), 0.00 from where it was saved, on foot, act NONE, state 0
+08:36:23.272 [PA3] 732d#5 first seen t=21 at (-869.09, -60.00, 19.50), 0.00 from where it was saved, on foot, act NONE, state 0
+08:36:24.522 [PA3] e3e6#6 first seen t=46 at (-898.07, -57.95, 19.50), 0.00 from where it was saved, on parachute, act NONE, state 0
+08:36:24.525 [PA3] CHECK PASS acc5 after the load all 6 there (6, the last first seen at t=46)
+08:36:24.525 [PA3] CHECK PASS acc5 after the load all IDLE (6) and JUMP_ACT NONE (6)
+08:36:24.525 [PA3] CHECK PASS acc5 after the load nobody on foot moved from where he was saved (0 > 1.5)
+08:36:24.525 [PA3] CHECK PASS acc5 no gather after the load (tables [])
+08:36:24.526 [PA3] CAP 1794990984525 读档后：6 人都在、IDLE、没人瞬移
+08:36:25.503 [PARA] [jump] Tester: follow -> 6 paratroopers
+08:36:25.504 [PA3] CHECK PASS acc5 after the load /radar_para follow -> 6 follow
+08:36:25.504 [PA3] CAP 1794990985504 输 /radar_para follow → 跟随
+08:36:25.606 [PA3] CAP 1794990985606 第 1 人落地（伤害 0）：原地翻滚 16 刻、收伞 40 刻，不动
+08:36:25.607 [PA3] e3e6#6 LANDED event t=67 outcome 1 hurt 0.0 at (-897.7, -59.7, 19.5) himself at (-897.7, -59.7, 19.5) alive true
+08:36:38.183 [PA3] t=320 plan - eta NaN speed 0.0 sill NaN over ground; player (-754.5, -60.0, 34.5) | e3e6#6 foot - NONE st1 (-832.8, 0.0, 19.5) | 1599#4 foot - NONE st1 (-776.0, 0.0, 27.7) | e745#2 foot - NONE st1 (-756.2, 0.0, 33.5) | 732d#5 foot - NONE ...
+08:36:53.383 [PA3] CHECK PASS acc5 after the load they walked to the player in 27.9 s, 0 teleports
+08:36:54.187 [PA3] t=640 plan - eta NaN speed 0.0 sill NaN over ground; player (-754.5, -60.0, 34.5) | e3e6#6 foot - NONE st1 (-757.1, 0.0, 33.6) | 1599#4 foot - NONE st1 (-757.1, 0.0, 32.8) | e745#2 foot - NONE st1 (-755.6, 0.0, 33.5) | 732d#5 foot - NONE ...
+08:36:54.388 [PA3] RESULT mode reloadB: PASS [PASS acc5 after the load all 6 there (6, the last first seen at t=46), PASS acc5 after the load all IDLE (6) and JUMP_ACT NONE (6), PASS acc5 after the load nobody on foot moved from where he was saved (0 > 1.5)...
+08:36:54.388 [PA3] END
