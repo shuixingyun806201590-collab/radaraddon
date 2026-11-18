@@ -28,6 +28,7 @@ public class SmokelauncherammogoEntity extends AbstractArrow {
     private static final List<double[]> CLOUDS = new ArrayList<>();
     private int life;
     private boolean burst;
+    private String why = "?";
 
     public SmokelauncherammogoEntity(EntityType<? extends SmokelauncherammogoEntity> type, Level world) {
         super(type, world);
@@ -46,12 +47,14 @@ public class SmokelauncherammogoEntity extends AbstractArrow {
 
     @Override
     protected void onHitEntity(EntityHitResult r) {
+        why = "hit entity " + r.getEntity().getId();
         burst();
     }
 
     @Override
     protected void onHitBlock(BlockHitResult r) {
         super.onHitBlock(r);
+        why = "hit block " + r.getBlockPos().toShortString();
         burst();
     }
 
@@ -60,7 +63,7 @@ public class SmokelauncherammogoEntity extends AbstractArrow {
         super.tick();
         int fuse = getPersistentData().getInt("ai_smoke_life");
         int cap = fuse > 0 ? Math.max(4, Math.min(120, fuse)) : 25;
-        if (++life >= cap) burst();
+        if (++life >= cap) { why = "fuse " + life; burst(); }
     }
 
     private void burst() {
@@ -69,7 +72,7 @@ public class SmokelauncherammogoEntity extends AbstractArrow {
         OpticalObscurants.smoke(this, 0);
         Vec3 p = position();
         CLOUDS.add(new double[]{p.x, p.y, p.z, l.getGameTime()});
-        RadarAddonMod.LOGGER.info("[Soldier] smoke registered at {} {} {}", (int) Math.floor(p.x), (int) Math.floor(p.y), (int) Math.floor(p.z));
+        RadarAddonMod.LOGGER.info("[Soldier] smoke registered at {} {} {} ({})", (int) Math.floor(p.x), (int) Math.floor(p.y), (int) Math.floor(p.z), why);
         discard();
     }
 
