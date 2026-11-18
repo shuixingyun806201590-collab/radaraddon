@@ -95,18 +95,21 @@ F_REAR, F_FRONT = -6, 5      # 履带排 12 格（≈ 7.2 m）
 
 
 def hull(m: Model, bmpt=False):
-    """履带用本模组 track_heavy 原样（自带侧裙 / 挡泥板，负重轮 / 诱导轮 / 主动轮 / 环带由 GeckoLib 画）。"""
+    """履带用本模组 track_heavy（负重轮 / 诱导轮 / 主动轮 / 环带由 GeckoLib 画）；自带沙色侧裙关掉，
+    外挂车体同色侧裙（同参考图：从挡泥板盖到上段履带，负重轮露出），T-72B3 前段挂浅色爆反块，BMPT 前段挂深色爆反。"""
     for side in (1, -1):
         r = 3 * side
+        hug = SIDES[-side]
         for f in range(F_REAR, F_FRONT + 1):
             m.put(r, 0, f, TRACK, {"facing": "south", "side": "right" if side > 0 else "left",
-                                   "front": str(f < F_FRONT).lower(), "back": str(f > F_REAR).lower(), "skirt": "true"})
-            # 挡泥板上一排储物箱 / 油箱（同 T-72，盖住车体侧壁）
-            if F_REAR + 1 <= f <= F_FRONT - 2:
-                m.cc(r, 1, f, "copycat_layer", BOX if f % 2 else RHA, facing="up", layers=6)
-            # T-72B3：侧裙前段外挂一排浅色爆反块（贴在履带侧裙上半，6 px 厚）
-            if not bmpt and f >= -1:
-                m.cc(4 * side, 0, f, "copycat_slice", ERA_LIGHT, facing=SIDES[-side], half="top", layers=3)
+                                   "front": str(f < F_FRONT).lower(), "back": str(f > F_REAR).lower(), "skirt": "false"})
+            m.cc(r, 1, f, "copycat_layer", RHA, facing="down", layers=1)        # 挡泥板，与车体顶齐平
+            if bmpt:
+                mat = NERA if f >= F_FRONT - 1 else RHA
+            else:
+                mat = ERA_LIGHT if f >= -2 else RHA
+            m.cc(4 * side, 1, f, "copycat_layer", mat, facing=hug, layers=3)
+            m.cc(4 * side, 0, f, "copycat_slice", mat, facing=hug, half="top", layers=2)   # 只盖上段履带，负重轮露出
     for r in range(-2, 3):
         # u=0 下车体；车首下装甲 = 倒挂楔（后侧满高，斜面朝前下）
         for f in range(F_REAR, F_FRONT):
@@ -119,9 +122,9 @@ def hull(m: Model, bmpt=False):
             m.put(r, 1, f, RHA, {"facing": "south"})
         m.cc(r, 1, F_FRONT, "copycat_slope_layer", RHA, facing="north", layers=2)
         m.cc(r, 1, F_FRONT - 1, "copycat_slope_layer", RHA, facing="north", layers=6)
-        # 车尾斜板
-        m.cc(r, 1, F_REAR - 1, "copycat_slope_layer", RHA, facing="south", layers=6)
-        m.cc(r, 0, F_REAR - 1, "copycat_layer", RHA, facing="south", layers=3)
+        # 车尾竖板
+        m.cc(r, 1, F_REAR - 1, "copycat_layer", RHA, facing="south", layers=2)
+        m.cc(r, 0, F_REAR - 1, "copycat_layer", RHA, facing="south", layers=2)
     # 发动机舱格栅（只露顶面：格栅块嵌在车体里）
     for r in (-1, 0, 1):
         for f in (-5, -4):
@@ -154,32 +157,35 @@ def cannon_line(m: Model, u, parts):
 def build_mbt():
     m = Model("mbt_t72b3")
     hull(m)
-    # 炮塔本体 u=2（一层高，扁平铸造炮塔）：中间 3 列实心，两侧 45° 斜面收窄，后角斜切
-    for f in range(-2, 3):
+    # 炮塔：u=2 本体（中间 3 列实心，两侧 45° 斜面收窄）+ u=3 顶层 12 px；炮在 u=3 从两块楔形装甲之间的凹槽伸出
+    for f in range(-2, 2):
         for r in (-1, 0, 1):
-            m.put(r, 2, f, RHA, {"facing": "south"})
+            m.put(r, 2, f, RHA)
         m.cc(2, 2, f, "copycat_slope", RHA, facing="east")
         m.cc(-2, 2, f, "copycat_slope", RHA, facing="west")
-    m.face(0, 2, 1, TRUNNION, carried="false", paint="green")
-    # 前缘楔块爆反（Kontakt-5 式，浅橄榄）：俯视呈 V 形——炮两侧前伸到 f=3，外侧退到 f=2，各自前低后高
-    for side in (1, -1):
-        m.cc(side, 2, 3, "copycat_slope", LIGHT, facing="north")
-        m.cc(2 * side, 2, 2, "copycat_slope", LIGHT, facing="north")
-        m.cc(side, 3, 2, "copycat_slope_layer", LIGHT, facing="north", layers=3)
-        m.cc(2 * side, 3, 1, "copycat_slope_layer", LIGHT, facing="north", layers=3)
-    m.cc(0, 2, 3, "copycat_slope_layer", RHA, facing="north", layers=6)
-    # 炮塔顶 u=3：顶板 12 px（炮从炮塔里伸出），两侧低斜面收口
-    for f in range(-2, 2):
         for r in (-1, 1):
-            if (r, f) != (0, 2):
-                m.cc(r, 3, f, "copycat_layer", RHA, facing="up", layers=6)
-    for f in range(-2, 1):
-        m.cc(2, 3, f, "copycat_slope_layer", RHA, facing="east", layers=3)
-        m.cc(-2, 3, f, "copycat_slope_layer", RHA, facing="west", layers=3)
-    m.cc(0, 3, -2, "copycat_slope_layer", RHA, facing="south", layers=3)
+            m.cc(r, 3, f, "copycat_layer", RHA, facing="up", layers=6)
+        if f <= 0:
+            m.cc(2, 3, f, "copycat_slope_layer", RHA, facing="east", layers=3)
+            m.cc(-2, 3, f, "copycat_slope_layer", RHA, facing="west", layers=3)
+    m.put(0, 2, 2, RHA)
+    m.face(0, 2, 1, TRUNNION, carried="false", paint="green")
+    # 前缘楔块爆反（Kontakt-5 式，浅橄榄）：前脸竖直、俯视 V 形（炮两侧前伸到 f=3，外侧退到 f=2）；
+    # 顶面两段斜面（0→12 px→16 px）成一道比炮塔顶略高的眉沿
+    for side in (1, -1):
+        for r, f in ((side, 3), (2 * side, 2)):
+            m.put(r, 2, f, LIGHT)
+            m.cc(r, 3, f, "copycat_slope_layer", LIGHT, facing="north", layers=3)
+            m.cc(r, 3, f - 1, "copycat_slope_layer", LIGHT, facing="north", layers=7)
+        m.put(side, 2, 2, LIGHT)
+    m.cc(0, 2, 3, "copycat_slope_layer", RHA, facing="north", layers=6)       # 炮下防盾
+    m.cc(0, 3, -2, "copycat_slope_layer", RHA, facing="south", layers=3)      # 炮尾上方后斜
+    # 车长指挥塔、炮长瞄准镜座（垫高一整格）
+    m.put(-1, 3, -1, RHA)
+    m.put(1, 3, 0, RHA)
     # 尾舱储物筐 + 伪装网
     for r in range(-2, 3):
-        m.cc(r, 2, -3, "copycat_layer", BOX, facing="up", layers=5)
+        m.cc(r, 2, -3, "copycat_layer", BOX, facing="up", layers=6)
     for r in (-1, 0, 1):
         m.put(r, 3, -3, NET, {"face": "floor", "facing": "south"})
     # 主炮：125 mm 级，耳轴 (0,2,1) 正上方起，炮管伸出车首约 7 格
@@ -187,13 +193,14 @@ def build_mbt():
              (0, CBC + "steel_cannon_chamber", {}), (1, CBC + "steel_cannon_chamber", {})]
     parts += [(f, CBC + "steel_cannon_barrel", {}) for f in range(2, 11)]
     cannon_line(m, 3, parts)
-    # 炮塔顶：车长机枪、炮长瞄准镜箱、烟幕弹发射器、天线
+    # 炮塔顶（u=4 贴顶）：车长机枪、炮长瞄准镜箱、烟幕弹发射器、天线
     m.face(-1, 4, -1, MG)
     m.face(1, 4, 0, SIGHT)
-    m.face(2, 3, 2, SMOKE, pitch="0")
-    m.face(-2, 3, 2, SMOKE, pitch="0")
-    m.put(1, 4, -1, CHAIN, {"axis": "y"})
-    glue_turret(m)
+    m.put(1, 4, -2, CHAIN, {"axis": "y"})
+    m.put(1, 5, -2, CHAIN, {"axis": "y"})
+    for side in (1, -1):                                                        # 烟幕弹：炮塔顶后部两侧（嵌在顶层里）
+        m.face(side, 3, -2, SMOKE, pitch="0")
+    glue_turret(m, top=5)
     return m
 
 
@@ -202,40 +209,37 @@ def build_mbt():
 def build_bmpt():
     m = Model("bmpt_terminator")
     hull(m, bmpt=True)
-    # 低矮武器站底座 u=2：3 宽 × 5 长，前缘斜楔，两侧斜裙
+    # 紧凑武器站（车体中后部）：u=2 底座 3 宽 × 4 长 + 前斜楔；u=3 炮两侧炮架；两侧导弹发射筒上下两层
     for r in (-1, 0, 1):
-        for f in range(-2, 3):
-            m.put(r, 2, f, RHA, {"facing": "south"})
-        m.cc(r, 2, 3, "copycat_slope", LIGHT, facing="north")
-        m.cc(r, 2, -3, "copycat_slope_layer", RHA, facing="south", layers=4)
-    for side in (1, -1):
-        for f in range(-2, 3):
-            m.cc(2 * side, 2, f, "copycat_slope_layer", RHA, facing=SIDES[-side], layers=4)
+        for f in range(-3, 1):
+            m.put(r, 2, f, RHA)
+        m.cc(r, 2, 1, "copycat_slope", LIGHT, facing="north")
     m.face(0, 2, -1, TRUNNION, carried="false", paint="green")
-    # 30 mm 机关炮（耳轴正上方起：炮闩、复进簧、6 节炮管）
     parts = [(-2, CBC + "steel_autocannon_breech", {"handle": "false"}),
              (-1, CBC + "steel_autocannon_recoil_spring", {})]
     parts += [(f, CBC + "steel_autocannon_barrel", {"assembled": "false", "end": "flanged" if f == 5 else "nothing"})
               for f in range(0, 6)]
     cannon_line(m, 3, parts)
-    # 炮两侧装甲罩
     for r in (-1, 1):
-        for f in (-2, -1):
-            m.cc(r, 3, f, "copycat_layer", RHA, facing="up", layers=5)
-        m.cc(r, 3, 0, "copycat_slope_layer", LIGHT, facing="north", layers=5)
-    # 炮座两侧导弹发射筒（各两组双联，上下叠）
+        for f in (-3, -2, -1):
+            m.put(r, 3, f, RHA)
+        m.cc(r, 3, 0, "copycat_slope", LIGHT, facing="north")
+    m.cc(0, 3, -3, "copycat_slope", RHA, facing="south")
     for side in (1, -1):
-        m.face(2 * side, 3, -1, ATGM)
-        m.face(2 * side, 3, 0, ATGM)
-    # 观瞄、烟幕、天线
-    m.face(1, 4, -2, SIGHT)
-    m.face(-1, 4, -2, SMOKE, pitch="0")
-    m.put(0, 3, -3, CHAIN, {"axis": "y"})
-    m.put(0, 4, -3, CHAIN, {"axis": "y"})
+        for f in (-2, -1):
+            m.put(2 * side, 2, f, RHA)
+            m.face(2 * side, 3, f, ATGM)
+            m.face(2 * side, 4, f, ATGM)
+    # 车长瞄准镜（高杆）、烟幕、天线
+    m.put(-1, 4, -3, CHAIN, {"axis": "y"})
+    m.face(-1, 5, -3, SIGHT)
+    m.face(1, 4, -3, SMOKE, pitch="0")
+    m.put(1, 4, -2, CHAIN, {"axis": "y"})
+    m.put(1, 5, -2, CHAIN, {"axis": "y"})
+    glue_turret(m, top=5)
     # 车首两侧挡泥板上的榴弹发射器
     for side in (1, -1):
-        m.face(3 * side, 1, 4, AGS)
-    glue_turret(m)
+        m.face(3 * side, 2, 4, AGS)
     return m
 
 
