@@ -1,0 +1,243 @@
+package com.yourname.radaraddon.selftest;
+
+import com.seibel.distanthorizons.api.DhApi;
+import com.seibel.distanthorizons.api.interfaces.world.IDhApiLevelWrapper;
+import com.seibel.distanthorizons.api.objects.DhApiResult;
+import net.minecraft.core.Holder;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.ChunkGenerator;
+import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.chunk.PalettedContainer;
+import net.minecraft.world.level.chunk.ProtoChunk;
+import net.minecraft.world.level.chunk.UpgradeData;
+import net.minecraft.world.level.levelgen.DensityFunction;
+import net.minecraft.world.level.levelgen.RandomState;
+
+import java.util.HashSet;
+import java.util.Locale;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
+
+/**
+ * PL-024 card 1, a first look only (bench): rough ground for Distant Horizons ahead of a fast ship, where nothing has
+ * ever been generated. The height of the ground is asked of the world's generator the cheap way (its "initial density",
+ * the two-dimensional part of the terrain: no caves, no jaggedness), nine places a chunk and the rest in between; the
+ * biome once a chunk. From that a chunk of our own that belongs to no world is put together (stone, a top layer by the
+ * biome, water up to the sea, a few blobs of leaves where the biome has trees) and handed to DH's own "take this chunk"
+ * call; DH makes its far terrain of it as of any chunk.
+ */
+final class VSpeedDhCoarse {
+	static final boolean ON = Boolean.getBoolean("vspeed.coarse");
+	private static final int HALF = Integer.getInteger("vspeed.coarseHalf", 24), AHEAD = Integer.getInteger("vspeed.coarseAhead", 96), THREADS = Integer.getInteger("vspeed.coarseThreads", 2);
+	private static final Set<Long> ASKED = new HashSet<>();
+	private static final ConcurrentHashMap<Long, Integer> HEIGHTS = new ConcurrentHashMap<>();
+	private static final AtomicInteger pending = new AtomicInteger();
+	private static final AtomicLong made = new AtomicLong(), failed = new AtomicLong(), nanos = new AtomicLong(), dhNanos = new AtomicLong();
+	private static ExecutorService pool;
+	private static volatile IDhApiLevelWrapper wrapper;
+	private static volatile String said = "";
+
+	private VSpeedDhCoarse() {
+	}
+
+	/** Once a tick: the ship at (x, z) going (vx, vz) m/s. */
+	static void tick(ServerLevel level, double x, double z, double vx, double vz) {
+		double v = Math.hypot(vx, vz);
+		if (v < 30) return;
+		if (pool == null) {
+			pool = Executors.newFixedThreadPool(THREADS, r -> {
+				Thread t = new Thread(r, "vspeed-dh-coarse");
+				t.setDaemon(true);
+				t.setPriority(Thread.NORM_PRIORITY - 1);
+				return t;
+			});
+		}
+		if (wrapper == null) {
+			try {
+				for (IDhApiLevelWrapper w : DhApi.Delayed.worldProxy.getAllLoadedLevelWrappers()) {
+					said += " [" + w.getDimensionName() + " " + w.getLevelType() + "]";
+					if (w.getDimensionName().contains("overworld") && (wrapper == null || String.valueOf(w.getLevelType()).contains("SERVER"))) wrapper = w;
+				}
+				VSpeedTest.say("DHCOARSE level wrappers:" + said + " -> " + (wrapper == null ? "none" : wrapper.getLevelType()));
+			} catch (Throwable t) {
+				VSpeedTest.say("DHCOARSE no DH world: " + t);
+				return;
+			}
+			if (wrapper == null) return;
+		}
+		double ux = vx / v, uz = vz / v;
+		int cx = (int) Math.floor(x) >> 4, cz = (int) Math.floor(z) >> 4, asked = 0;
+		// nearest rows first
+		for (int along = -2; along <= AHEAD && asked < 96 && pending.get() < 600; along++) {
+			for (int side = -HALF; side <= HALF; side++) {
+				int px = cx + (int) Math.round(along * ux - side * uz), pz = cz + (int) Math.round(along * uz + side * ux);
+				long key = ChunkPos.asLong(px, pz);
+				if (!ASKED.add(key)) continue;
+				if (level.getChunkSource().getChunkNow(px, pz) != null) continue;
+				asked++;
+				pending.incrementAndGet();
+				pool.execute(() -> make(level, px, pz));
+			}
+		}
+	}
+
+	private static void make(ServerLevel level, int cx, int cz) {
+		long t0 = System.nanoTime();
+		try {
+			ProtoChunk chunk = build(level, cx, cz);
+			long t1 = System.nanoTime();
+			DhApiResult<Void> res = DhApi.Delayed.terrainRepo.overwriteChunkDataAsync(wrapper, new Object[]{chunk, level});
+			long t2 = System.nanoTime();
+			nanos.addAndGet(t1 - t0);
+			dhNanos.addAndGet(t2 - t1);
+			if (res.success) made.incrementAndGet();
+			else if (failed.incrementAndGet() == 1) VSpeedTest.say("DHCOARSE DH did not take a chunk: " + res.message);
+		} catch (Throwable t) {
+			if (failed.incrementAndGet() == 1) {
+				java.io.StringWriter w = new java.io.StringWriter();
+				t.printStackTrace(new java.io.PrintWriter(w));
+				VSpeedTest.say("DHCOARSE failed: " + w.toString().replace('\n', ' ').substring(0, Math.min(900, w.toString().length())));
+			}
+		} finally {
+			pending.decrementAndGet();
+		}
+	}
+
+	/**
+	 * The other way in: this stands in for DH's own generator of far terrain in the overworld, and DH asks it for whatever
+	 * chunk it wants next, on its own threads and in its own order.
+	 */
+	static void register(ServerLevel level) {
+		try {
+			IDhApiLevelWrapper found = null;
+			for (IDhApiLevelWrapper w : DhApi.Delayed.worldProxy.getAllLoadedLevelWrappers()) {
+				if (w.getDimensionName().contains("overworld") && (found == null || String.valueOf(w.getLevelType()).contains("SERVER"))) found = w;
+			}
+			if (found == null) return;
+			DhApiResult<Void> res = DhApi.worldGenOverrides.registerWorldGeneratorOverride(found, Boolean.getBoolean("vspeed.coarseLod") ? new VSpeedDhLod(level, found) : new VSpeedDhGen(level));
+			registered = true;
+			VSpeedTest.say("DHCOARSE generator registered for " + found.getDimensionName() + " " + found.getLevelType() + ": " + res.success + " " + res.message);
+		} catch (Throwable t) {
+			// (no DH world yet: asked again next tick)
+		}
+	}
+
+	static volatile boolean registered;
+
+	static void count(long ns) {
+		made.incrementAndGet();
+		nanos.addAndGet(ns);
+	}
+
+	static ProtoChunk build(ServerLevel level, int cx, int cz) {
+		{
+			ChunkGenerator generator = level.getChunkSource().getGenerator();
+			RandomState random = level.getChunkSource().randomState();
+			DensityFunction density = random.router().initialDensityWithoutJaggedness();
+			Registry<Biome> biomes = level.registryAccess().registryOrThrow(Registries.BIOME);
+			int minY = level.getMinBuildHeight(), maxY = level.getMaxBuildHeight(), sea = generator.getSeaLevel(), x0 = cx << 4, z0 = cz << 4;
+			// the ground at nine places, shared with the chunks next door
+			int[][] g = new int[3][3];
+			for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) g[i][j] = ground(density, x0 + 8 * i, z0 + 8 * j, minY, maxY);
+			int[] h = new int[256];
+			int low = Integer.MAX_VALUE, high = Integer.MIN_VALUE;
+			for (int z = 0; z < 16; z++) {
+				for (int x = 0; x < 16; x++) {
+					int i = x >> 3, j = z >> 3;
+					double fx = (x & 7) / 8.0, fz = (z & 7) / 8.0;
+					double y = g[i][j] * (1 - fx) * (1 - fz) + g[i + 1][j] * fx * (1 - fz) + g[i][j + 1] * (1 - fx) * fz + g[i + 1][j + 1] * fx * fz;
+					int v = (int) Math.round(y);
+					h[x + 16 * z] = v;
+					low = Math.min(low, v);
+					high = Math.max(high, v);
+				}
+			}
+			int mid = h[8 + 16 * 8];
+			Holder<Biome> biome = generator.getBiomeSource().getNoiseBiome((x0 + 8) >> 2, Math.max(mid, sea) >> 2, (z0 + 8) >> 2, random.sampler());
+			String name = biome.unwrapKey().map(k -> k.location().getPath()).orElse("");
+			BlockState stone = Blocks.STONE.defaultBlockState(), water = Blocks.WATER.defaultBlockState();
+			BlockState top = name.contains("desert") || name.contains("beach") ? Blocks.SAND.defaultBlockState()
+					: name.contains("badlands") ? Blocks.RED_SAND.defaultBlockState()
+					: name.contains("snowy") || name.contains("frozen") || name.contains("ice") || name.contains("grove") || name.contains("slopes") ? Blocks.SNOW_BLOCK.defaultBlockState()
+					: name.contains("peaks") || name.contains("stony") || name.contains("windswept") ? stone
+					: Blocks.GRASS_BLOCK.defaultBlockState();
+			BlockState bed = name.contains("ocean") || name.contains("river") ? Blocks.GRAVEL.defaultBlockState() : Blocks.SAND.defaultBlockState();
+			BlockState leaves = name.contains("taiga") || name.contains("grove") ? Blocks.SPRUCE_LEAVES.defaultBlockState() : name.contains("jungle") ? Blocks.JUNGLE_LEAVES.defaultBlockState()
+					: name.contains("birch") ? Blocks.BIRCH_LEAVES.defaultBlockState() : name.contains("dark") ? Blocks.DARK_OAK_LEAVES.defaultBlockState() : Blocks.OAK_LEAVES.defaultBlockState();
+			int trees = name.contains("forest") || name.contains("taiga") || name.contains("jungle") || name.contains("grove") ? 6 : name.contains("savanna") || name.contains("swamp") || name.contains("meadow") ? 1 : 0;
+
+			ProtoChunk chunk = new ProtoChunk(new ChunkPos(cx, cz), UpgradeData.EMPTY, level, biomes, null);
+			LevelChunkSection[] sections = chunk.getSections();
+			int topY = Math.max(Math.max(high, sea) + (trees > 0 ? 8 : 1), minY + 16);
+			for (int s = 0; s < sections.length; s++) {
+				int sy = minY + 16 * s;
+				PalettedContainer<Holder<Biome>> where = new PalettedContainer<>(biomes.asHolderIdMap(), biome, PalettedContainer.Strategy.SECTION_BIOMES);
+				// wholly under the ground: one kind for the whole section, nothing to fill
+				if (sy + 15 < low) sections[s] = new LevelChunkSection(new PalettedContainer<>(Block.BLOCK_STATE_REGISTRY, stone, PalettedContainer.Strategy.SECTION_STATES), where);
+				else sections[s] = new LevelChunkSection(new PalettedContainer<>(Block.BLOCK_STATE_REGISTRY, Blocks.AIR.defaultBlockState(), PalettedContainer.Strategy.SECTION_STATES), where);
+				if (sy + 15 < low || sy > topY) continue;
+				LevelChunkSection sec = sections[s];
+				for (int z = 0; z < 16; z++) {
+					for (int x = 0; x < 16; x++) {
+						int col = h[x + 16 * z];
+						for (int y = sy; y <= Math.min(sy + 15, Math.max(col, sea)); y++) {
+							BlockState put = y < col ? stone : y == col ? (col < sea ? bed : top) : water;
+							sec.setBlockState(x, y & 15, z, put, false);
+						}
+					}
+				}
+			}
+			// a few blobs of leaves where the biome has trees: from far off a forest is its canopy
+			java.util.Random r = new java.util.Random(ChunkPos.asLong(cx, cz) * 0x9E3779B97F4A7C15L);
+			for (int t = 0; t < trees; t++) {
+				int tx = 2 + r.nextInt(12), tz = 2 + r.nextInt(12), ty = h[tx + 16 * tz];
+				if (ty < sea) continue;
+				for (int dy = 3; dy <= 6; dy++) {
+					int rad = dy == 6 ? 0 : dy == 5 ? 1 : 2;
+					for (int dx = -rad; dx <= rad; dx++) {
+						for (int dz = -rad; dz <= rad; dz++) {
+							int y = ty + dy, x = tx + dx, z = tz + dz;
+							if (x < 0 || x > 15 || z < 0 || z > 15 || y >= maxY) continue;
+							sections[(y - minY) >> 4].setBlockState(x, y & 15, z, leaves, false);
+						}
+					}
+				}
+			}
+			// (a chunk that says it is not that far yet is refused its biomes by vanilla, and DH reads them)
+			chunk.setStatus(net.minecraft.world.level.chunk.ChunkStatus.FULL);
+			return chunk;
+		}
+	}
+
+	/** The height at which the ground ends at (x, z), to two blocks: the generator's two-dimensional terrain only. */
+	private static int ground(DensityFunction density, int x, int z, int minY, int maxY) {
+		long key = ((long) x & 0xFFFFFFFFL) << 32 | ((long) z & 0xFFFFFFFFL);
+		Integer was = HEIGHTS.get(key);
+		if (was != null) return was;
+		int lo = minY, hi = maxY - 1;
+		while (hi - lo > 2) {
+			int m = (lo + hi) >> 1;
+			if (density.compute(new DensityFunction.SinglePointContext(x, m, z)) > 0) lo = m;
+			else hi = m;
+		}
+		if (HEIGHTS.size() > 2_000_000) HEIGHTS.clear();
+		HEIGHTS.put(key, lo);
+		return lo;
+	}
+
+	static String status() {
+		long n = made.get();
+		return String.format(Locale.ROOT, "coarse chunks given to DH %d (failed %d, waiting %d); %.2f ms to make one, %.2f ms for DH to take it", n, failed.get(), pending.get(), n == 0 ? 0 : nanos.get() / 1e6 / n, n == 0 ? 0 : dhNanos.get() / 1e6 / n);
+	}
+}
