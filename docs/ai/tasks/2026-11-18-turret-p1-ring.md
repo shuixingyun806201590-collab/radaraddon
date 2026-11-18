@@ -348,7 +348,7 @@
   - `DestructionBreaker.breakBlock` 只多一句：要破坏的是座圈时先 `markHit()`，其余方块逐位不变。
   - CBC 机炮弹由 `TurretHits.markRing` 检查本刻线段是否穿过座圈格（船上先换到船坞坐标）。
   - 容器 C9（真 CBC 机炮打掉座圈，殉爆）、C10（破坏服务打掉，殉爆）。
-  - C10 用的是容器里的破坏服务替身，真 `DestructionBreaker` 那一句要在整模组里运行验证。
+  - 更正：容器编的是真 `DestructionBreaker.java`（`realgame/build.sh.txt:55`），C10 走的就是那一句；替身只是外层的 `WeaponDestruction` 服务，所以爆炸范围和伤害没有验。
 - **M9（残骸会丢）已修**：
   - 入库前落回：`TurretWrecks.settleForCapture` 挂在 `disassembleControlCraftFlaps` 开头，把本船的卡死残骸按搭建朝向放回成方块。
     - 已查到三条路径都经 `FullShipIO.captureKeepItems` 走到这里：入库 / 机库 `ShipYardOps:674 / 1312 / 1378`、自动排障 `PhysAutoRemediation:261`；蓝图 `BlueprintControlCraft:508` 也经过这里。
@@ -361,7 +361,19 @@
 - **预审低项也一并修了**：
   - 被击穿弹药箱里的非弹药物品，炸后在命中点掉出；
   - `cookoff()` 没炸成时不再 `clearTable()`，炮塔仍归这个座圈。
-- **证据**：本环境在含 `6d0376a2` 的分支头上跑 `test_turret_pure.sh --mutate`：50 过，变异 22 / 22；第 21 轮容器日志 `turret-test-run21-p4-prereview-log.txt` 114 过、0 失败，M7 / M8 / M9 各条已读。
+- **终审后补查到，中，建议合线前修**：扳手拆残骸在真客户端上点不动。
+  - 原因：
+    - 部件实体的主人（`CraneRigOwner`）只在实体首次发给客户端时同步（`CranePartEntity.writeAdditional`），之后不再同步。
+    - 炮塔卡死或被掀飞时，服务端 `setOwner(null)`，但已在追踪的客户端还认为它有主人。
+    - 客户端调新覆写时走 `owner == null` 之外的分支，交给 Create 原逻辑：残骸上的普通方块没有交互、没有储存，返回 false。
+    - 而 Create 只在客户端返回 true 时才发 `ContraptionInteractionPacket`（`ContraptionHandlerClient:131–132`）。
+  - 结果：服务端收不到这次点击。要等玩家重进世界、或离开后再回来（实体重新发给客户端）才能拆；点到残骸里的箱子例外。
+  - 第 21 轮 M9 那条是直接调服务端入口，测不出这个；执行会话自己也把"真客户端点扳手"列在未验里。
+  - 修法二选一：
+    - 客户端主手拿扳手就返回 true（让服务端决定；服务端非残骸照旧走 Create 的处理）；
+    - 或者把"是残骸 / 无主"放进同步的实体数据。
+  - 修完要在真客户端用使用键点一次验证。
+ `test_turret_pure.sh --mutate`：50 过，变异 22 / 22；第 21 轮容器日志 `turret-test-run21-p4-prereview-log.txt` 114 过、0 失败，M7 / M8 / M9 各条已读。
 - **仍是低项，记 TK-022 即可**：
   - 飞行碰到未加载区块或满 400 刻会停在半空；落地只检测锚点一格。
   - 崩服时序下可能少量刷弹药。
