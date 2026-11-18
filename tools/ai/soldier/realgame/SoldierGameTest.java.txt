@@ -34,7 +34,8 @@ import java.util.Set;
  *  S2 30-55  BLAST: the player is "hidden" (exempt, stub) so nobody has a target; a TNT 14 blocks east of the squad at 37 s -
  *            ARTY, flat, then to cover away from the blast. Camera 12 blocks west.
  *  S3 55-85  AIRCRAFT: a stand-in aircraft (block display + box, "ship" 7001 seen by the CampaignCiws stub) crosses 10 blocks
- *            above from the squad's spawn on, 55-79 s - DRONE, crouch under the hut roofs / the tree. Camera 16 blocks west.
+ *            above from the squad's spawn on, 55-79 s - DRONE, crouch under the roof (a long awning x -8..8, z 9..13 is added
+ *            for this scene so the spots 5 blocks apart fit the 64-cell search). Camera 16 blocks west.
  *  S4 85-116 SUPPRESSION: the player shows for 2 s (riflemen still aiming) 28 blocks south over the wall (own sighting), hides again and the camera moves to the side;
  *            the driver marks the other fireteam as bounding (SoldierSquad.bounding - the stand-in for a mate's ADVANCE) - the
  *            covering rifleman fires bursts at the last seen spot (SUPPRESS).
@@ -85,7 +86,8 @@ public final class SoldierGameTest {
         long t = l.getGameTime() - start;
         // a fresh squad: the old one goes and the player steps to the origin one tick before the spawn (SoldierPlayers caches
         // the player's spot per tick, so a spawn in the teleport's own tick would use the old spot)
-        if (t == 19 || t == 30 * 20 - 1 || t == 55 * 20 - 1 || t == 85 * 20 - 1) prep(l, p);
+        if (t == 19 || t == 30 * 20 - 1 || t == 85 * 20 - 1) prep(l, p, 0.5);
+        if (t == 55 * 20 - 1) prep(l, p, -1.5);   // S3: the squad 2-3 blocks short of the long roof
         if (t == 20) s1(l, p);
         if (t == 30 * 20) s2(l, p);
         if (t == 37 * 20) tnt(l);
@@ -162,13 +164,15 @@ public final class SoldierGameTest {
     private static void s3(ServerLevel l, ServerPlayer p) {
         scene = "S3";
         hidden = true;
+        // a long roof (a market awning) joining the huts: x -8..8, z 9..13, 3 up - room for the spots 5 blocks apart
+        for (int x = -8; x <= 8; x++) for (int z = 9; z <= 13; z++) set(l, x, y + 3, z, Blocks.SPRUCE_PLANKS.defaultBlockState());
         fresh(l, p);
         airZ = 10;
         side(l, p, 16, 3);
         p.teleportTo(l, p.getX(), p.getY(), p.getZ(), p.getYRot(), -6f);
         cmd(l, "summon minecraft:block_display -30 " + (y + AIR_H) + " " + (int) airZ + " {Tags:[\"fakeair\"],block_state:{Name:\"minecraft:gray_concrete\"},"
                 + "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[-3f,0f,-1f],scale:[6f,1f,2f]}}");
-        log("S3 AIRCRAFT fresh squad 2-4 blocks south of the huts; a stand-in aircraft crosses " + AIR_H + " blocks above (block display + box, CampaignCiws stub)");
+        log("S3 AIRCRAFT fresh squad 2-3 blocks south of a long roof (x -8..8, z 9..13); a stand-in aircraft crosses " + AIR_H + " blocks above (block display + box, CampaignCiws stub)");
     }
 
     private static void fly(ServerLevel l, long t, long len) {
@@ -196,9 +200,9 @@ public final class SoldierGameTest {
         return SiegeInfantry.testSquad(p, 4);
     }
 
-    private static void prep(ServerLevel l, ServerPlayer p) {
+    private static void prep(ServerLevel l, ServerPlayer p, double z) {
         for (SiegeSoldier s : new java.util.ArrayList<>(SiegeInfantry.of(0))) s.discard();
-        p.teleportTo(l, 0.5, y, 0.5, 0f, 0f);
+        p.teleportTo(l, 0.5, y, z, 0f, 0f);
     }
 
     /** Marks the fireteam opposite a rifleman as bounding (the stand-in for a squad mate's ADVANCE). */
