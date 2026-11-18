@@ -43,6 +43,7 @@ public final class SoldierChecks {
         if (only.isEmpty() || only.contains("soldier4a")) soldier4a();
         if (only.isEmpty() || only.contains("soldier4d1")) soldier4d1();
         if (only.isEmpty() || only.contains("soldierfix1")) soldierfix1();
+        if (only.isEmpty() || only.contains("soldier4as")) soldier4as();
         System.out.println("soldier checks: " + pass + " passed, " + fail + " failed");
         System.exit(fail == 0 ? 0 : 1);
     }
@@ -994,7 +995,8 @@ public final class SoldierChecks {
         check(fire.contains("RcwsGuns.chipSoft") && fire.contains("VEHICLE_CHIP"), "contract: VS hulls only get soft chips");
         check(!fire.contains("new ResourceLocation(\"radaraddon\", \"soldier"), "contract: no new sound ids");
         String rend = src("campaign/soldier/client/SiegeSoldierRenderer.java");
-        check(rend.contains("if (!SamModels.rawSoldier(") && rend.contains("SoldierPose.HOLD") && rend.contains("SoldierLod.level("), "contract: renderer draws as soon as this frame's clip (or hold) is parsed");
+        // SOLDIER-4A-S (card: the one old assertion allowed to change, same meaning): this frame's clip first, hold while parsing
+        check(rend.contains("SamModels.rawSoldierBlend(") && rend.contains("SoldierPose.HOLD") && rend.contains("SoldierLod.level("), "contract: renderer draws as soon as this frame's clip (or hold) is parsed");
         String cl = src("campaign/soldier/client/SoldierClient.java");
         check(cl.contains("value = Dist.CLIENT") && cl.contains("EntityRenderersEvent.RegisterRenderers") && cl.contains("registerEntityRenderer(SoldierContent.SOLDIER"), "contract: renderer registered on the client mod bus");
         check(!src("campaign/soldier/SoldierContent.java").contains("Dist.CLIENT"), "contract: the entity type itself registers on both sides");
@@ -1375,6 +1377,96 @@ public final class SoldierChecks {
     }
 
     // ---------------- SOLDIER-FIX1: seated players' shipyard coordinates (TK-004) ----------------
+
+    // ---------------- SOLDIER-4A-S: smooth motion ----------------
+
+    static boolean near(double a, double b, double eps) {
+        return Math.abs(a - b) <= eps;
+    }
+
+    static void soldier4as() {
+        // 1 blend weight: smoothstep over 4 ticks
+        float[] at = {0, 1, 2, 3, 4, 5};
+        float[] want = {0, 0.15625f, 0.5f, 0.84375f, 1, 1};
+        for (int i = 0; i < at.length; i++) check(near(SoldierBlend.weight(at[i]), want[i], 1e-6), "4as: weight(" + at[i] + ") = " + want[i]);
+        check(SoldierBlend.weight(-1) == 0 && SoldierBlend.weight(Float.NaN) == 0, "4as: weight of a negative / NaN time is 0");
+        // 2 angles by the short way
+        float a = SoldierBlend.angle(170, -170, 0.5f);
+        check(near(Math.abs(SoldierBlend.wrap(a)), 180, 1e-3), "4as: 170 -> -170 halfway is 180, not 0");
+        check(near(SoldierBlend.angle(10, 30, 0.25f), 15, 1e-4), "4as: 10 -> 30 a quarter way is 15");
+        // 3 drawn yaw
+        float y = SoldierBlend.approachYaw(0, 90, 1, SoldierBlend.YAW_MAX, SoldierBlend.YAW_TAU);
+        check(y > 0 && y <= 30 + 1e-4, "4as: a 90 deg turn moves at most 30 deg in a tick");
+        float small = SoldierBlend.approachYaw(0, 5, 1, SoldierBlend.YAW_MAX, SoldierBlend.YAW_TAU);
+        check(near(small, 5 * (1 - Math.exp(-2)), 0.01), "4as: a 5 deg turn follows 5(1-e^-2) in a tick");
+        float wrapTurn = SoldierBlend.approachYaw(170, -170, 1, SoldierBlend.YAW_MAX, SoldierBlend.YAW_TAU);
+        check(wrapTurn > 170, "4as: 170 -> -170 turns the short way (through 180)");
+        check(SoldierBlend.approachYaw(12, 80, 0, 30, 0.5f) == 12 && SoldierBlend.approachYaw(12, 80, -1, 30, 0.5f) == 12, "4as: no time, no turn");
+        float tgt = 0, cur = 0, err = 0;
+        for (int t = 0; t < 40; t++) { tgt += 20; cur = SoldierBlend.approachYaw(cur, tgt, 1, SoldierBlend.YAW_MAX, SoldierBlend.YAW_TAU); err = Math.abs(SoldierBlend.wrap(tgt - cur)); }
+        check(err <= 25, "4as: a steady 20 deg/tick turn is followed within 25 deg (got " + err + ")");
+        // 4 prone / crouch amounts
+        float f = 0;
+        for (int t = 0; t < 6; t++) f = SoldierBlend.amount(f, true, 1, SoldierBlend.FLAT_DOWN, SoldierBlend.FLAT_UP);
+        check(near(f, 0.5, 1e-5), "4as: lying down is half way after 6 ticks");
+        for (int t = 0; t < 6; t++) f = SoldierBlend.amount(f, true, 1, SoldierBlend.FLAT_DOWN, SoldierBlend.FLAT_UP);
+        check(near(f, 1, 1e-5), "4as: flat after 12 ticks");
+        for (int t = 0; t < 4; t++) f = SoldierBlend.amount(f, false, 1, SoldierBlend.FLAT_DOWN, SoldierBlend.FLAT_UP);
+        check(near(f, 0.5, 1e-5), "4as: getting up is half way after 4 ticks");
+        float c = SoldierBlend.amount(SoldierBlend.amount(0, true, 1, SoldierBlend.CROUCH_DOWN, SoldierBlend.CROUCH_UP), true, 1, SoldierBlend.CROUCH_DOWN, SoldierBlend.CROUCH_UP);
+        check(near(c, 0.5, 1e-5), "4as: half crouched after 2 ticks");
+        // 5 recoil
+        check(SoldierBlend.kick(0, 0) == 0 && near(SoldierBlend.kick(0.5f, 0), 0.5, 1e-6) && near(SoldierBlend.kick(1, 0), 1, 1e-6), "4as: kick rises to full over a tick");
+        float mid = SoldierBlend.kick(2.5f, 0);
+        check(mid > 0 && mid < 1 && SoldierBlend.kick(4, 0) == 0 && SoldierBlend.kick(5, 0) == 0, "4as: kick falls back to none by 4 ticks");
+        // a burst: a shot every 2 ticks, each from the value it finds - never back to 0 between shots
+        int shotAt = -1000;
+        float from = 0, low = 1;
+        for (int t = 0; t <= 11; t++) {
+            if (t % 2 == 0) { from = SoldierBlend.kick(t - shotAt, from); shotAt = t; }
+            if (t >= 2 && t <= 10) {
+                for (float sub = 0; sub < 1; sub += 0.25f) low = Math.min(low, SoldierBlend.kick(t + sub - shotAt, from));
+            }
+        }
+        check(low >= 0.4f, "4as: a 6-round burst keeps the kick at or above 0.4 between rounds (low " + low + ")");
+        check(SoldierBlend.kick(0 - (-1000), 0) == 0 && SoldierBlend.kick(3 - (-1000), 0) == 0, "4as: a new soldier (last shot -1000) has no kick");
+        check(!SoldierBlend.shot(0) && SoldierBlend.shot(1), "4as: the fired count that comes with the spawn (tick 0) is not a shot");
+        // 6 frame gap
+        check(near(SoldierBlend.clampDt(10, 9.5f), 0.5, 1e-6), "4as: dt 0.5");
+        check(SoldierBlend.clampDt(0.3f, Float.NaN) == -1, "4as: never drawn -> first frame");
+        check(SoldierBlend.clampDt(5, 9) == -1, "4as: entity rebuilt (age went back) -> first frame");
+        check(SoldierBlend.clampDt(20, 10) == -1, "4as: a hitch over 4 ticks -> first frame");
+        // 7 anti-flicker: only stopping waits
+        check(SoldierPose.settle(SoldierPose.WALK, SoldierPose.HOLD, 5) == SoldierPose.WALK && SoldierPose.settle(SoldierPose.WALK, SoldierPose.HOLD, 6) == SoldierPose.HOLD,
+                "4as: walk -> hold waits until the walk lasted 6 ticks");
+        check(SoldierPose.settle(SoldierPose.RUSH, SoldierPose.CROUCH, 5) == SoldierPose.RUSH && SoldierPose.settle(SoldierPose.RUSH, SoldierPose.CROUCH, 6) == SoldierPose.CROUCH,
+                "4as: rush -> crouch waits the same");
+        check(SoldierPose.settle(SoldierPose.HOLD, SoldierPose.WALK, 0) == SoldierPose.WALK && SoldierPose.settle(SoldierPose.CROUCH, SoldierPose.WALK, 0) == SoldierPose.WALK
+                && SoldierPose.settle(SoldierPose.AIM, SoldierPose.WALK, 0) == SoldierPose.WALK, "4as: starting to move goes at once");
+        check(SoldierPose.settle(SoldierPose.CROUCH, SoldierPose.PRONE, 0) == SoldierPose.PRONE && SoldierPose.settle(SoldierPose.HOLD, SoldierPose.AIM, 0) == SoldierPose.AIM
+                && SoldierPose.settle(SoldierPose.WALK, SoldierPose.AIM, 0) == SoldierPose.AIM && SoldierPose.settle(SoldierPose.WALK, SoldierPose.PRONE, 0) == SoldierPose.PRONE,
+                "4as: aim, prone go at once");
+        // glue (source contract): the goal writes poses through settle and keeps its clock with the sleep branch; fired() at the
+        // three places a weapon goes off; the renderer draws through the blend with its own state on the soldier
+        String goal = src("campaign/soldier/SoldierBrainGoal.java");
+        check(goal.contains("int next = SoldierPose.settle(poseNow, want, poseHeld);") && goal.contains("body.setSoldierPose(next);")
+                && goal.contains("poseNow = SoldierPose.HOLD;"), "4as: contract: poses written through settle; sleep keeps the clock");
+        String fire = src("campaign/soldier/SoldierFire.java");
+        check(fire.split("soldier\\.fired\\(\\);", -1).length - 1 == 3, "4as: contract: fired() where a round, a missile and a rocket leave");
+        String rend = src("campaign/soldier/client/SiegeSoldierRenderer.java");
+        check(rend.contains("SoldierBlend.clampDt(age, soldier.lastAge)") && rend.contains("SamModels.ready(target)") && rend.contains("soldier.blendLast.clone()")
+                && rend.contains("SoldierBlend.approachYaw(") && rend.contains("SoldierBlend.kick(age - soldier.clientShotAt"), "4as: contract: the renderer blends, eases yaw and kicks");
+        // the drawn blend's own short-way wrap (fleet/client SamNode, which may not use the soldier package) is SoldierBlend.wrap's
+        String node = src("fleet/client/SamNode.java");
+        check(node.contains("private static float wrapDeg(float a){float r=(a+180f)%360f;if(r<0)r+=360f;return r-180f;}")
+                && node.contains("rx=from[o+3]+wrapDeg(rx-from[o+3])*w;ry=from[o+4]+wrapDeg(ry-from[o+4])*w;rz=from[o+5]+wrapDeg(rz-from[o+5])*w;"),
+                "4as: contract: SamNode blends rotations the short way with SoldierBlend.wrap's formula");
+        for (float v : new float[]{-540, -181, -180, -1, 0, 179.9f, 180, 359, 725}) {
+            float r = (v + 180f) % 360f;
+            if (r < 0) r += 360f;
+            check(SoldierBlend.wrap(v) == r - 180f, "4as: SamNode.wrapDeg formula == SoldierBlend.wrap at " + v);
+        }
+    }
 
     static void soldierfix1() {
         check(SoldierWhere.WORLD_LIMIT == com.yourname.radaraddon.crew.CrewRules.WORLD_LIMIT, "fix1: world limit = CrewRules.WORLD_LIMIT");

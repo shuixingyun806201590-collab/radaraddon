@@ -13,7 +13,7 @@ XPID=$!
 sleep 2
 export DISPLAY=${XD:-:99}
 REC0=$(date +%s%3N)
-ffmpeg -loglevel error -y -f x11grab -framerate 20 -video_size 1280x720 -i ${XD:-:99} -c:v libx264 -preset ultrafast -pix_fmt yuv420p $RG/soldier-run.mp4 &
+ffmpeg -loglevel error -y -f x11grab -framerate 30 -video_size 1280x720 -i ${XD:-:99} -c:v libx264 -preset ultrafast -pix_fmt yuv420p $RG/soldier-run.mp4 &
 FPID=$!
 echo "rec_start $REC0" > $RG/rec.txt
 export JVM_EXTRA="-Dradaraddon.soldier.debug=true"

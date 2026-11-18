@@ -80,6 +80,8 @@ public final class SoldierBrainGoal extends Goal {
     private int duckSerial = -1, duckIgnore = -1, proneLen;
     private Vec3 duckSpot;
     private boolean duckSearched, inPosition;
+    /** SOLDIER-4A-S: the pose last written and for how many ticks (SoldierPose.settle). */
+    private int poseNow = SoldierPose.HOLD, poseHeld;
 
     public SoldierBrainGoal(SoldierBody body) {
         this.body = body;
@@ -117,6 +119,8 @@ public final class SoldierBrainGoal extends Goal {
         if (SoldierPathBudget.asleep(near)) {
             s.getNavigation().stop();
             body.setSoldierPose(SoldierPose.HOLD);
+            poseNow = SoldierPose.HOLD;   // SOLDIER-4A-S: keep the settle clock in step with what was written
+            poseHeld = 0;
             return;
         }
         if (s.isInWater() && rng.nextFloat() < 0.8f) s.getJumpControl().jump();
@@ -188,7 +192,12 @@ public final class SoldierBrainGoal extends Goal {
         lastState = brain.state;
         unstick(l, now);
 
-        body.setSoldierPose(now < signalUntil && brain.pose == SoldierPose.AIM ? SoldierPose.SIGNAL : brain.pose);
+        // SOLDIER-4A-S: a walk is not stopped before it has lasted SoldierPose.DWELL ticks (no walk-stop-walk flicker)
+        int want = now < signalUntil && brain.pose == SoldierPose.AIM ? SoldierPose.SIGNAL : brain.pose;
+        int next = SoldierPose.settle(poseNow, want, poseHeld);
+        if (next == poseNow) poseHeld++;
+        else { poseNow = next; poseHeld = 0; }
+        body.setSoldierPose(next);
         move(l, now, near, aside);
         face(threat);
         if (brain.fire) {

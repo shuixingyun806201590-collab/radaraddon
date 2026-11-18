@@ -19,12 +19,31 @@ public final class SoldierPose {
     public static final float SIGNAL_LEN = 20, CROUCH_LOOP = 16, RUSH_LOOP = 10, DRAG_LOOP = 20, PRONE_DROP = 12, THROW_LEN = 18;
     public static final float HOLD_LOOP = 48, WALK_LOOP = 24, AIM_LEN = 72, RELOAD_LEN = 64;
     public static final float RAISE_END = 24, LOWER_START = 48, SHOULDERED = 36;
-    /** Lowering out of aim: normally the clip's own 24 ticks; before a reload only this many (three times as fast). */
-    public static final float LOWER = 24, LOWER_FAST = 8;
+    /**
+     * Lowering out of aim: normally the clip's own 24 ticks; before a reload only this many. SOLDIER-4A-S: 16 (was 8): at three
+     * times speed the MG's lowering swung a limb about 57 deg a tick (measured; the clip's own peak is about 19 deg/tick at 1x);
+     * at 24/16 it stays under 30, and the reload after it (64 ticks in all, the server's) plays at 64/48 of its speed.
+     */
+    public static final float LOWER = 24, LOWER_FAST = 16;
     /** Vanilla walk animation units per stride cycle (limb swing 0.6662 rad per unit). */
     public static final float STRIDE = (float) (2 * Math.PI / 0.6662);
 
     private SoldierPose() {}
+
+    /** SOLDIER-4A-S: a walk / rush must last this many ticks before it may stop to hold / crouch (no walk-stop-walk flicker). */
+    public static final int DWELL = 6;
+
+    /**
+     * SOLDIER-4A-S: the pose to write this tick. Only stopping is held back: from WALK or RUSH to HOLD or CROUCH while the walk
+     * has lasted under {@link #DWELL} ticks; starting to move and every change into or out of the other poses (aim, reload,
+     * prone, sign, throw, drag, downed) goes through at once.
+     */
+    public static int settle(int current, int wanted, int heldTicks) {
+        current = clamp(current);
+        wanted = clamp(wanted);
+        boolean moving = current == WALK || current == RUSH, stopping = wanted == HOLD || wanted == CROUCH;
+        return moving && stopping && heldTicks < DWELL ? current : wanted;
+    }
 
     public static int clamp(int pose) {
         return pose >= HOLD && pose <= LAST ? pose : HOLD;
