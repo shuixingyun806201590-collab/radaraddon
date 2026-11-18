@@ -1,7 +1,10 @@
 """pa2excerpt.py <latest.log> <out.txt>: PA-2 run log excerpt - driver [PA2] lines (status lines 1 in 5), production [jump] lines,
+the boarding side's [PARA] lines on waiting / orphans / set-downs,
 the client probe's last summary and its out / lag frames; timestamps cut to the time, long lines to 240."""
 import re, sys
 src, out = sys.argv[1], sys.argv[2]
+# review 8.3 M3: the boarding side's lines that show where each one ended up (waiting, orphan / stay order, set down, remount)
+PARA = re.compile(r"^\[PARA\] .*(orphan|waiting on the carrier|stays on|could not get back|order ended|set down|unboard|in_air)")
 keep, k, probe = [], 0, None
 for line in open(src, encoding="utf-8", errors="replace"):
     m = re.match(r"\[\d+\w+\d+ (\d\d:\d\d:\d\d\.\d+)\] \[[^\]]+\] \[[^\]]*\]: (.*)$", line.rstrip("\n"))
@@ -15,7 +18,7 @@ for line in open(src, encoding="utf-8", errors="replace"):
     elif msg.startswith("PA2-PROBE carrier"):
         probe = ts + " " + msg
         continue
-    elif not (msg.startswith("[PA2]") or "[jump]" in msg or msg.startswith("PA2-PROBE") or "Exception" in msg):
+    elif not (msg.startswith("[PA2]") or "[jump]" in msg or msg.startswith("PA2-PROBE") or "Exception" in msg or PARA.search(msg)):
         continue
     s = ts + " " + msg
     keep.append(s if len(s) <= 240 else s[:237] + "...")

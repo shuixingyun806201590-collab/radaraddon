@@ -217,8 +217,9 @@ public final class ParaBoarding {
             BlockPos seat = se.seatPos();
             Object ship = VsPhysics.shipAt(level, seat);
             if (ship == null) continue;
-            if (VsPhysics.linearVelocity(ship).length() > ParaRules.MAX_BOARD_SPEED) {
-                tell(level, p.getUUID(), "para.radaraddon.moving");
+            // PA-2 code review 8.3 M1: moving or hovering (a sill > 3 over the ground) - nobody gets off; jumping is PA-2's
+            if (ParaJumps.inFlight(level, ship)) {
+                tell(level, p.getUUID(), VsPhysics.linearVelocity(ship).length() > ParaRules.MAX_BOARD_SPEED ? "para.radaraddon.moving" : "para.radaraddon.in_air");
                 return n;
             }
             long id = VsPhysics.shipId(ship);
@@ -436,11 +437,12 @@ public final class ParaBoarding {
             ParaCarrierTicker.move(c, c.position(), ParaCarrierEntity.ACT_STAND, now);
             return;
         }
-        // PA-1 re-review L4: getting off while the plane moves waits inside the door, not on the outside station
-        if (o.exit && !o.jump && o.i == r.size() - 2 && o.along == 0 && VsPhysics.linearVelocity(ship).length() > ParaRules.MAX_BOARD_SPEED) {
+        // PA-1 re-review L4 / PA-2 code review 8.3 M1: getting off while the plane flies (moving, or hovering over 3 blocks up)
+        // waits inside the door, not on the outside station
+        if (o.exit && !o.jump && o.i == r.size() - 2 && o.along == 0 && ParaJumps.inFlight(level, ship)) {
             if (o.waitSince < 0) {
                 o.waitSince = now;
-                log("%s inside the door but the plane moves (%.1f m/s): waiting on the carrier", t.getStringUUID(), VsPhysics.linearVelocity(ship).length());
+                log("%s inside the door but the plane is in flight (%.1f m/s): waiting on the carrier", t.getStringUUID(), VsPhysics.linearVelocity(ship).length());
             }
             ParaCarrierTicker.move(c, c.position(), ParaCarrierEntity.ACT_STAND, now);
             return;
@@ -451,11 +453,12 @@ public final class ParaBoarding {
             return;
         }
         if (o.exit && o.i >= r.size() - 1) {
-            // code review 8.7 R2 / TK-019 invariant 3: the plane started moving while he walked out -> wait on the carrier
-            if (VsPhysics.linearVelocity(ship).length() > ParaRules.MAX_BOARD_SPEED) {
+            // code review 8.7 R2 / TK-019 invariant 3 / PA-2 code review 8.3 M1: the plane started moving or lifted off while he
+            // walked out -> wait on the carrier (never off into the air)
+            if (ParaJumps.inFlight(level, ship)) {
                 if (o.waitSince < 0) {
                     o.waitSince = now;
-                    log("%s at the station but the plane moves (%.1f m/s): waiting on the carrier", t.getStringUUID(), VsPhysics.linearVelocity(ship).length());
+                    log("%s at the station but the plane is in flight (%.1f m/s): waiting on the carrier", t.getStringUUID(), VsPhysics.linearVelocity(ship).length());
                 }
                 ParaCarrierTicker.move(c, c.position(), ParaCarrierEntity.ACT_STAND, now);
                 return;
@@ -539,6 +542,8 @@ public final class ParaBoarding {
         double meToNext = mine.position().distanceTo(next);
         for (ParaOrder other : ORDERS.values()) {
             if (other == o || other.shipId != o.shipId || other.phase != ParaOrder.CARRIER || other.carrier == null) continue;
+            // PA-2 code review 8.3 L2: a jumper does not queue behind one who stays on his carrier in the cabin (no seat for him)
+            if (o.jump && other.stay) continue;
             if (!(l.getEntity(other.carrier) instanceof ParaCarrierEntity oc)) continue;
             double d = oc.position().distanceTo(next);
             // ahead = clearly nearer my next cell; or about as near and leading (its own next cell takes it away from mine); about
@@ -687,7 +692,9 @@ public final class ParaBoarding {
                 if (seatBack(level, ship, t, c, now)) continue;
                 // PA-1 re-review L5 / PA-2 B1: in flight never to the outside station - a stay order keeps him in the cabin
                 if (ParaJumps.inFlight(level, ship)) {
-                    if (stayOrder(level, t, c, ship, now)) continue;
+                    // the carrier is kept either way: his stay order drives it now, or the orphan check retries next tick
+                    // (review 8.3 M3 container lostorders: discarding it here dropped him on foot in the cabin)
+                    stayOrder(level, t, c, ship, now);
                     all = false;
                     continue;
                 }

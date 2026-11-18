@@ -2824,6 +2824,8 @@
   "para.radaraddon.jump.why.not_ticking": "the area outside the door is not running",
   "para.radaraddon.jump.why.down": "the plane is down",
   "para.radaraddon.jump.why.timeout": "waited 60 s",
+  "para.radaraddon.in_air": "The plane is in the air (hovering too): nobody gets off; set a drop zone to jump",
+  "para.radaraddon.jump.why.sinking": "the plane is sinking too fast",
   "para.radaraddon.zone.set": "Drop zone: (%s, %s) radius %s (memory only, cleared when the server stops)",
   "para.radaraddon.zone.cleared": "Cleared %s drop zones",
   "para.radaraddon.zone.none": "No drop zones in this dimension",

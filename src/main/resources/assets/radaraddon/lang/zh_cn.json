@@ -2886,6 +2886,8 @@
   "para.radaraddon.jump.why.not_ticking": "门外区块不运行",
   "para.radaraddon.jump.why.down": "飞机已落地",
   "para.radaraddon.jump.why.timeout": "等了 60 秒",
+  "para.radaraddon.in_air": "飞机在空中（悬停也算），不能下机；要下去请设空投区跳伞",
+  "para.radaraddon.jump.why.sinking": "飞机下沉太快",
   "para.radaraddon.zone.set": "空投区：(%s, %s) 半径 %s（只在内存，停服清空）",
   "para.radaraddon.zone.cleared": "清掉了 %s 个空投区",
   "para.radaraddon.zone.none": "这个维度没有空投区",

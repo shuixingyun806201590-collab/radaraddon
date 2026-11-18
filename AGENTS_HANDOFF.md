@@ -32,7 +32,7 @@
 - 物理气室 / Fable（AIRC，session_01AcTM7RwTmU4xiUJQxVQZV1）：分支 `feat/airc-p1`，用户 11-16 免复审、授权本会话自己合线。状态、共享文件清单、逐条运行待验都在 [AIRC-3 卡](docs/ai/tasks/2026-11-16-airc3a-dry-cabins.md)（含舱底泵 `airc_pump`、气室浮力）；容器真 VS 已验部分场景（[TK-017](工作经验/tech/TK-017-real-game-test-in-container.md)），整合包运行待验。
 
 - 机械肢 / Claude 履带会话：[LIMB-1](docs/ai/tasks/2026-11-16-limb1-finger.md)+[LIMB-2](docs/ai/tasks/2026-11-16-limb2-hinges.md)+[LIMB-3](docs/ai/tasks/2026-11-17-limb3-walker.md) R3a–R3f 已合 integrate（实机待验）；下一步 R3g 断腿站稳、R3h 宽角单向130°；外观/损毁 [LIMB-4](docs/ai/tasks/2026-11-17-limb4-walker-art-damage.md) `feat/mech-limb-art`。
-- CREW/Opus（session_01AcTM7PVjPjDZbNL42FkLrE）：P1→P2、UI1、PA-1、CAM-1 已合，实机待验；[PA-2 跳伞](docs/ai/tasks/2026-11-17-para-p2-jump.md) `feat/para-p2-jump` 容器 8 场景过，待审（owner `para/*`，只调 `NpcParachutes` 公开接口）。
+- CREW/Opus（session_01AcTM7PVjPjDZbNL42FkLrE）：P1→P2、UI1、PA-1、CAM-1 已合，实机待验；[PA-2 跳伞](docs/ai/tasks/2026-11-17-para-p2-jump.md) `feat/para-p2-jump` 代码审查 8.3 修后合，M1–M3 已修、11 场景过，待复审（owner `para/*`，只调 `NpcParachutes` 公开接口）。
 - SFX-HIT/Opus：[SFX-HIT-1](docs/ai/tasks/2026-11-17-sfx-hit1-impact-audio.md)已合；通道 hitsfx=1；部署前按卡§7 javap+5 行`[HITSFX] active`。
 - soldier/Opus：[PL-022](docs/ai/plans/PL-022-infantry-drama-friendly-20261117.md) 4A 已合 integrate（未编译、实机待验）；owner campaign/soldier/*；共享 CbcExplosionHooks 1 行、lang；下一张 4D1。
 

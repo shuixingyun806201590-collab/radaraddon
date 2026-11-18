@@ -67,6 +67,11 @@ import java.util.concurrent.ConcurrentHashMap;
  *   block         : 4d / 6 door cell blocked while queued -> everyone in the cabin, back after the timeout
  *   uncable       : 6 cable removed while queued -> same
  *   nopack        : 7 the one in the door loses his T-5 -> 3 refusals on his carrier, back to his seat; the rest jump
+ *   hookfail      : 7 / review 8.3 M3 the one in the door keeps his T-5 but the (bench) hookAtDoor refuses him -> back on his carrier
+ *                   the same tick, 3 refusals, back to his seat; the rest jump
+ *   hooknoseat    : review 8.3 L2 as hookfail with every troop seat taken by stand-ins -> he stays on his carrier; the rest jump
+ *   takeoff       : review 8.3 M3 / M1 parked, getting off, the plane lifts 20 -> nobody set down in the air, all off after landing
+ *   lostorders    : review 8.3 M3 40 m/s queued, orders and plans dropped, all seats taken -> orphans stay on carriers, off after landing
  *   descend       : 9 after 2 out the plane goes below MIN_ALT -> HOLD, light not green, timeout -> back; own seats taken
  */
 @Mod.EventBusSubscriber(modid = "radaraddon")
@@ -183,8 +188,9 @@ public final class ParaP2Jump {
     static void step(ServerLevel level, ServerPlayer player, long t) {
         String m = mode();
         if (t == 20) {
-            speed = m.equals("fly20") || m.equals("nopack") || m.equals("descend") ? 20 : 40;
-            alt = m.equals("descend") ? 45 : 60;                        // descend: 5 over MIN_ALT, a short way down to the hold
+            speed = m.equals("takeoff") ? 0 : m.equals("fly20") || m.equals("nopack") || m.equals("hookfail") || m.equals("hooknoseat") || m.equals("descend") ? 20 : 40;
+            // descend: 5 over MIN_ALT, a short way down to the hold; takeoff: parked, the floor on the ground
+            alt = m.equals("descend") ? 45 : m.equals("takeoff") ? 1 : 60;
             level.setDayTime(5000);
             level.setWeatherParameters(6000, 0, false, false);
             player.setGameMode(GameType.CREATIVE);
@@ -214,7 +220,7 @@ public final class ParaP2Jump {
             player.onUpdateAbilities();
             player.teleportTo(level, zoneX, ground + 2, zoneZ, 0f, 0f);
         }
-        if (t == 34) {
+        if (t == 34 && !m.equals("takeoff")) {
             int n = ParaCommands.zoneSet(player, R);
             say(String.format(Locale.ROOT, "zone set at (%.1f, %.1f) r %.0f -> %d; distance from the plane %.0f", zoneX, zoneZ, R, n, 120 + 16 * speed));
         }
@@ -238,17 +244,19 @@ public final class ParaP2Jump {
                 say(String.format(Locale.ROOT, "%s T-5 %s seated in %s: %s", tr.getStringUUID().substring(0, 4), ParachutePacks.worn(tr), s.toShortString(), sat));
                 if (++k == 6) break;
             }
-            // the observer: in the aisle at the nose, looking aft along the cabin to the tail door
+            // the observer: in the aisle at the nose, looking aft along the cabin to the tail door (takeoff: on the ground, the
+            // owner who orders them off, behind the tail)
             Vec3 w = VsPhysics.pointToWorld(vsShip(level), Vec3.atBottomCenterOf(yard(2, 1, 3)), false);
             player.getAbilities().flying = false;
             player.onUpdateAbilities();
-            player.teleportTo(level, w.x, w.y + 0.05, w.z, -90f, 12f);
+            if (m.equals("takeoff")) player.teleportTo(level, o.getX() + 24.5, ground, o.getZ() + 3.5, 90f, 15f);
+            else player.teleportTo(level, w.x, w.y + 0.05, w.z, -90f, 12f);
             cap("6 名伞兵（背 T-5 伞包）坐好；空投区 /radar_para zone set 48 设在航线前方 " + Math.round(120 + 16 * speed) + " 格");
         }
         if (t == 80) {
             fly.speed = speed;
             say("flying: target " + speed + " m/s along -x");
-            cap(String.format(Locale.ROOT, "起飞：平飞 %.0f m/s（视角在机头过道，朝机尾看）", speed));
+            if (speed > 0) cap(String.format(Locale.ROOT, "起飞：平飞 %.0f m/s（视角在机头过道，朝机尾看）", speed));
         }
         if (t < 81) return;
         Object s = vsShip(level);
@@ -277,9 +285,12 @@ public final class ParaP2Jump {
             case "block", "uncable" -> blockOrUncable(level, s, t, state);
             case "nopack" -> nopack(level, s, t, state);
             case "descend" -> descend(level, s, t, state);
+            case "hookfail", "hooknoseat" -> nopack(level, s, t, state);
+            case "takeoff" -> takeoff(level, player, s, t);
+            case "lostorders" -> lostorders(level, s, t);
             default -> { }
         }
-        if (m.startsWith("fly") || m.equals("nopack")) flyEnd(level, player, t);
+        if (m.startsWith("fly") || m.equals("nopack") || m.equals("hookfail") || m.equals("hooknoseat")) flyEnd(level, player, t);
         if (endAt >= 0 && t >= endAt || t > 9000) finish(level, t);
     }
 
@@ -353,7 +364,7 @@ public final class ParaP2Jump {
         }
         maxUp = Math.max(maxUp, up);
         if (state == ParaJumpPlan.GREEN && lightGreenSeen < 0 && s != null) lightGreenSeen = StaticLineHooks.light(level, yard(CABLE_X1, CABLE_Y, CABLE_Z));
-        if (t % 10 == 0) conserve(level, t);
+        if (t % 10 == 0) conserve(level, t, s);
         if (t % 20 == 0) status(level, s, t, state, e);
     }
 
@@ -379,8 +390,9 @@ public final class ParaP2Jump {
     }
 
     /** 3.2-7: out + seated + on a carrier + dead = n, nobody anything else (asserted). */
-    static void conserve(ServerLevel level, long t) {
-        int j = 0, se = 0, c = 0, d = 0, x = 0;
+    static void conserve(ServerLevel level, long t, Object ship) {
+        boolean flying = ship != null && ParaJumps.inFlight(level, ship);
+        int j = 0, se = 0, c = 0, d = 0, x = 0, g = 0;
         StringBuilder other = new StringBuilder();
         for (UUID u : stick) {
             ParatrooperEntity tr = trooper(level, u);
@@ -388,14 +400,15 @@ public final class ParaP2Jump {
             else if (tr == null || !tr.isAlive()) d++;
             else if (tr.getVehicle() instanceof CrewSeatEntity) se++;
             else if (tr.getVehicle() instanceof ParaCarrierEntity) c++;
+            else if (tr.getVehicle() == null && ParaRules.inWorld(tr.getX(), tr.getZ()) && (!flying || tr.onGround())) g++;   // off, on the ground
             else {
                 x++;
                 other.append(' ').append(u.toString(), 0, 4).append(tr.getVehicle() == null ? " on foot" : " on " + tr.getVehicle().getType());
             }
         }
-        if (x > 0 || j + se + c + d != stick.size()) {
+        if (x > 0 || j + se + c + d + g != stick.size()) {
             conserveBad++;
-            say(String.format(Locale.ROOT, "CONSERVE FAIL t=%d out %d seated %d carrier %d dead %d other %d:%s", t, j, se, c, d, x, other));
+            say(String.format(Locale.ROOT, "CONSERVE FAIL t=%d out %d seated %d carrier %d dead %d ground %d other %d (flying %s):%s", t, j, se, c, d, g, x, flying, other));
         }
     }
 
@@ -443,7 +456,7 @@ public final class ParaP2Jump {
     static boolean watching;
 
     static void flyEnd(ServerLevel level, ServerPlayer player, long t) {
-        int expected = mode().equals("nopack") ? stick.size() - 1 : stick.size();
+        int expected = mode().equals("nopack") || mode().equals("hookfail") || mode().equals("hooknoseat") ? stick.size() - 1 : stick.size();
         if (allOutAt < 0 && outAt.size() >= expected) {
             allOutAt = t;
             fly.speed = 0;
@@ -560,8 +573,27 @@ public final class ParaP2Jump {
                 ParatrooperEntity tr = trooper(level, u);
                 if (tr != null && tr.getVehicle() instanceof ParaCarrierEntity c && c.position().distanceTo(door) < 0.3) {
                     victim = u;
-                    tr.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
-                    say("T-5 taken off " + u.toString().substring(0, 4) + " standing in the door at t=" + t);
+                    if (mode().equals("hookfail") || mode().equals("hooknoseat")) {
+                        // review 8.3 M3: he keeps his T-5 (the pre-check passes); the bench's NpcParachutes refuses his hook-up
+                        tr.addTag("pa2_refuse");
+                        say("hook-up will be refused for " + u.toString().substring(0, 4) + " (T-5 worn " + ParachutePacks.worn(tr) + ") standing in the door at t=" + t);
+                        if (mode().equals("hooknoseat")) {
+                            // review 8.3 L2: no seat to go back to - every troop seat (his kept one too) taken by a stand-in
+                            for (BlockPos p : seatOf.values()) {
+                                Villager v = EntityType.VILLAGER.create(level);
+                                v.setNoAi(true);
+                                Vec3 w = VsPhysics.pointToWorld(s, Vec3.atBottomCenterOf(p.above()), false);
+                                v.moveTo(w.x, w.y, w.z, 0, 0);
+                                level.addFreshEntity(v);
+                                boolean sat = CrewSeats.sit(level, p, v);
+                                standIns.add(v);
+                                say("stand-in (crew) in seat " + p.toShortString() + ": " + sat);
+                            }
+                        }
+                    } else {
+                        tr.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
+                        say("T-5 taken off " + u.toString().substring(0, 4) + " standing in the door at t=" + t);
+                    }
                 }
             }
         }
@@ -577,8 +609,26 @@ public final class ParaP2Jump {
             ParatrooperEntity tr = trooper(level, victim);
             boolean own = tr != null && tr.getVehicle() instanceof CrewSeatEntity se && seatOf.get(victim).equals(se.seatPos());
             check("acc7 the one without a pack: every tick on his carrier (or seated), never on foot", victimOk);
-            check("acc7 back in his own seat after the refusals", own);
+            if (mode().equals("hooknoseat")) {
+                var vo = ParaBoarding.get(victim);
+                boolean stays = tr != null && tr.getVehicle() instanceof ParaCarrierEntity && vo != null && stayOf(vo);
+                check("L2 no seat: after the refusals on his carrier in the cabin on a stay order (" + (vo == null ? "no order" : vo.toString()) + ")", stays);
+            } else {
+                check("acc7 back in his own seat after the refusals", own);
+            }
             check("acc7 the other " + (stick.size() - 1) + " jumped (" + outAt.size() + ")", outAt.size() == stick.size() - 1 && !outAt.containsKey(victim));
+        }
+    }
+
+    /** ParaOrder.stay is package-private: read it by reflection (bench only). */
+    static boolean stayOf(Object order) {
+        try {
+            java.lang.reflect.Field f = order.getClass().getDeclaredField("stay");
+            f.setAccessible(true);
+            return f.getBoolean(order);
+        } catch (ReflectiveOperationException e) {
+            say("cannot read ParaOrder.stay: " + e);
+            return false;
         }
     }
 
@@ -640,6 +690,118 @@ public final class ParaP2Jump {
         }
     }
 
+    // ------------------------------------------------------------------ review 8.3 M3: takeoff while getting off
+    static long takeoffAt = -1, landAt = -1;
+    static int offAtTakeoff = -1, offInFlight, unboarded;
+    static double highest = Double.NEGATIVE_INFINITY;
+
+    static int onFoot(ServerLevel level) {
+        int n = 0;
+        for (UUID u : stick) {
+            ParatrooperEntity tr = trooper(level, u);
+            if (tr != null && tr.isAlive() && tr.getVehicle() == null) n++;
+        }
+        return n;
+    }
+
+    static void takeoff(ServerLevel level, ServerPlayer player, Object s, long t) {
+        if (t == 90) {
+            unboarded = ParaBoarding.unboard(level, player);
+            say("unboard -> " + unboarded);
+            cap("PA-2 复审 M3：停在地面的飞机，/radar_para unboard 下机（" + unboarded + " 人）");
+        }
+        if (s == null || t <= 90) return;
+        int off = onFoot(level);
+        if (takeoffAt < 0) {
+            Vec3 door = Vec3.atBottomCenterOf(yard(DOOR_IN[0], DOOR_IN[1], DOOR_IN[2]));
+            for (UUID u : stick) {
+                ParatrooperEntity tr = trooper(level, u);
+                if (tr != null && tr.getVehicle() instanceof ParaCarrierEntity c && c.position().distanceTo(door) < 0.3) {
+                    fly.holdY += 20;
+                    takeoffAt = t;
+                    offAtTakeoff = off;
+                    say("first carrier in the door at t=" + t + " (" + off + " already off): the plane lifts off 20 and hovers");
+                    cap("第一个人走到门内：飞机起飞、悬停 20 格（下机中途起飞）");
+                    break;
+                }
+            }
+            return;
+        }
+        AABB wb = VsPhysics.worldBounds(s);
+        if (wb != null) highest = Math.max(highest, wb.minY - ground);
+        boolean flying = ParaJumps.inFlight(level, s);
+        if (landAt < 0 || flying) {
+            if (off > offAtTakeoff) {
+                offInFlight = Math.max(offInFlight, off - offAtTakeoff);
+                if (t % 20 == 0) say("OFF IN FLIGHT t=" + t + ": " + (off - offAtTakeoff) + " got off while the plane flies");
+            }
+        }
+        if (landAt < 0 && t - takeoffAt >= 240) {
+            fly.holdY -= 20;
+            landAt = t;
+            say("the plane comes down at t=" + t);
+            cap("悬停 12 秒后落回地面：门内等着的人这时才下机");
+        }
+        if (landAt >= 0 && endAt < 0 && !flying && (off == stick.size() || t - landAt > 900)) {
+            check(String.format(Locale.ROOT, "M3a takeoff while getting off: up %.1f over the ground; nobody off while in flight (%d already off at takeoff, %d more in flight)",
+                    highest, offAtTakeoff, offInFlight), offInFlight == 0 && highest > 10);
+            check("M3a after landing all " + stick.size() + " off (" + off + ")", off == stick.size());
+            endAt = t + 40;
+        }
+    }
+
+    // ------------------------------------------------------------------ review 8.3 M3: orders lost in flight, every seat taken
+    static long clearedAt = -1, downAt = -1;
+    static int footInFlight;
+
+    static void lostorders(ServerLevel level, Object s, long t) {
+        if (s == null) return;
+        if (clearedAt < 0 && redAt >= 0 && maxUp >= stick.size() && t - redAt >= 120) {
+            int taken = 0;
+            for (BlockPos p : seatOf.values()) {
+                Villager v = EntityType.VILLAGER.create(level);
+                v.setNoAi(true);
+                Vec3 w = VsPhysics.pointToWorld(s, Vec3.atBottomCenterOf(p.above()), false);
+                v.moveTo(w.x, w.y, w.z, 0, 0);
+                level.addFreshEntity(v);
+                if (CrewSeats.sit(level, p, v)) taken++;
+                standIns.add(v);
+            }
+            // what a reload loses: the boarding orders and the drop plans live in memory only; carriers and riders are entities
+            ParaBoarding.clear();
+            ParaJumps.clear();
+            clearedAt = t;
+            say("in flight at " + String.format(Locale.ROOT, "%.1f", VsPhysics.linearVelocity(s).length()) + " m/s: " + taken
+                    + " troop seats taken by stand-ins, boarding orders and drop plans cleared (as after a reload) at t=" + t);
+            cap("飞行中“读档”：单子全丢（只在内存），运兵座全被占 → 孤儿载体只能留在机舱里");
+        }
+        boolean flying = ParaJumps.inFlight(level, s);
+        if (clearedAt >= 0 && flying) {
+            int foot = onFoot(level);
+            if (foot > 0) {
+                footInFlight = Math.max(footInFlight, foot);
+                if (t % 20 == 0) say("ON FOOT IN FLIGHT t=" + t + ": " + foot);
+            }
+        }
+        if (clearedAt >= 0 && downAt < 0 && t - clearedAt >= 300) {
+            fly.speed = 0;
+            fly.holdY -= alt - 1;
+            downAt = t;
+            say("the plane comes down to the ground at t=" + t);
+            cap("飞机降到地面停稳：留在载体上的人在最近的门外站点下机");
+        }
+        if (downAt >= 0 && endAt < 0 && !flying && (onFoot(level) == stick.size() || t - downAt > 1500)) {
+            int carriers = 0;
+            for (UUID u : stick) {
+                ParatrooperEntity tr = trooper(level, u);
+                if (tr != null && tr.getVehicle() instanceof ParaCarrierEntity) carriers++;
+            }
+            check("M3b orders lost in flight, all seats taken: nobody on foot while in flight (" + footInFlight + ")", footInFlight == 0);
+            check("M3b after landing all " + stick.size() + " off at a station (" + onFoot(level) + ", still on carriers " + carriers + ")", onFoot(level) == stick.size());
+            endAt = t + 40;
+        }
+    }
+
     // ------------------------------------------------------------------ events / end
     @SubscribeEvent
     public static void onLand(ParachuteLandEvent e) {
@@ -678,8 +840,8 @@ public final class ParaP2Jump {
             if (landedAt.containsKey(u) && (!aliveAtLanding.get(u) || tr != null && !tr.isAlive())) deadOut++;
         }
         check("every jumper that landed is alive (" + deadOut + " dead; landing hurt " + hurtLanding + ")", deadOut == 0);
-        if (m.startsWith("fly") || m.equals("nopack")) {
-            int n = m.equals("nopack") ? stick.size() - 1 : stick.size();
+        if (m.startsWith("fly") || m.equals("nopack") || m.equals("hookfail") || m.equals("hooknoseat")) {
+            int n = m.equals("nopack") || m.equals("hookfail") || m.equals("hooknoseat") ? stick.size() - 1 : stick.size();
             int alive = 0;
             for (UUID u : outAt.keySet()) {
                 ParatrooperEntity tr = trooper(level, u);

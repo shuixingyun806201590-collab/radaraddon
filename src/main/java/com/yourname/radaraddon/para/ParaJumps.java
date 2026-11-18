@@ -65,6 +65,8 @@ public final class ParaJumps {
     static final long JUMPED_TIMEOUT = 1200;
     /** A canopy pulled for a trooper left in the air (B1) is tried this many ticks. */
     static final long PULL_TRIES = 20;
+    /** No jump while the plane sinks faster than this (m/s = 0.3 blocks a tick; code review 8.3 M2). */
+    static final double SINK_LIMIT = 6.0;
 
     private static final Map<Long, ParaJumpPlan> PLANS = new LinkedHashMap<>();
     private static final Map<Long, Long> COOLDOWN = new HashMap<>();
@@ -436,6 +438,8 @@ public final class ParaJumps {
         int[] aft = aftLocal(ship, wb == null ? out : wb.getCenter(), VsPhysics.linearVelocity(ship));
         if (!ParaDoors.clearBehind(p.snap.cells, p.door, aft[0], aft[1])) return "clearance";
         if (!level.isPositionEntityTicking(BlockPos.containing(out))) return "not_ticking";
+        // PA-2 code review 8.3 M2: sinking faster than a jumper falls in his first ticks keeps him above the deck and unarmed
+        if (VsPhysics.linearVelocity(ship).y < -SINK_LIMIT) return "sinking";
         return "";
     }
 
@@ -519,7 +523,7 @@ public final class ParaJumps {
         Vec3 sill = p.snap.yardFeet(in.x, in.y, in.z);
         t.stopRiding();
         if (!NpcParachutes.hookAtDoor(t, cable, sill)) {
-            t.startRiding(c, true);
+            remount(level, t, c, ship, "hook refused");
             refused(level, p, ship, t, o, c, "para.radaraddon.jump.hook_failed");
             return;
         }
@@ -567,8 +571,8 @@ public final class ParaJumps {
         t.stopRiding();
         boolean sat = CrewSeats.sit(level, o.seat, t);
         if (!sat) {
-            if (!t.isPassenger()) t.startRiding(c, true);
-            sat = ParaBoarding.seatBack(level, ship, t, c, now);
+            if (!t.isPassenger()) remount(level, t, c, ship, "own seat refused");
+            sat = t.getVehicle() == c && ParaBoarding.seatBack(level, ship, t, c, now);
         }
         if (sat) {
             c.discard();
@@ -578,11 +582,22 @@ public final class ParaJumps {
             log("%s back in a seat from the door", t.getStringUUID());
             return;
         }
-        if (!t.isPassenger()) t.startRiding(c, true);
+        if (!t.isPassenger()) remount(level, t, c, ship, "no seat");
         o.jump = false;
         o.stay = true;
         for (UUID owner : p.owners) ParaBoarding.tell(level, owner, "para.radaraddon.seat_taken_air", t.getDisplayName());
         log("%s: no free seat - stays on his carrier in the door until the plane is down", t.getStringUUID());
+    }
+
+    /**
+     * Back on his carrier after leaving it in this call (code review 8.3 L3). Refused (should not happen: the carrier takes one
+     * rider and he just left it): said in the log, and in flight his pack is opened rather than letting him fall.
+     */
+    static void remount(ServerLevel level, ParatrooperEntity t, ParaCarrierEntity c, Object ship, String why) {
+        if (t.startRiding(c, true)) return;
+        log("%s could not get back on carrier %s (%s) - at (%.1f, %.1f, %.1f)%s", t.getStringUUID(), c.getStringUUID(), why, t.getX(), t.getY(), t.getZ(),
+                inFlight(level, ship) ? ", in flight: pack opened" : "");
+        if (inFlight(level, ship)) pullNow(t);
     }
 
     /** BACK (3.2-6): the drop is off; everyone up walks back to his seat (kept for him), else stays on his carrier. */
