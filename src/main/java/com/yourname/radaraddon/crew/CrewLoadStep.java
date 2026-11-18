@@ -23,6 +23,18 @@ public final class CrewLoadStep<T> {
     public int lastShotKind = -1;
     /** Kind tried by the last call that got as far as picking one (-1 = none). */
     public int lastKind = -1;
+    /** Code review r2 H2: the shot now in the breech was pushed in by this crew (from the vehicle's rounds). */
+    private boolean ownShot;
+
+    /**
+     * A round just left the barrel: was its shot the crew's own? False = it was in the breech when the crew took the gun (the
+     * AI's, from its virtual magazine: the caller charges that magazine). Reset either way.
+     */
+    public boolean takeOwnShot() {
+        boolean own = ownShot;
+        ownShot = false;
+        return own;
+    }
 
     public int load(CrewLoadOps<T> ops, boolean cartridge, boolean he, long now) {
         if (now < retryAt) return WAIT;
@@ -50,7 +62,10 @@ public final class CrewLoadStep<T> {
             return retry(now, NOT_TAKEN);
         }
         if (other) ops.keep(back);                                  // the spent cartridge (real) stays aboard
-        if (kind != CrewAmmoRules.CARTRIDGE) lastShotKind = kind;
+        if (kind != CrewAmmoRules.CARTRIDGE) {
+            lastShotKind = kind;
+            ownShot = true;
+        }
         return LOADED;
     }
 

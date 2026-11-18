@@ -10,7 +10,7 @@
 - 基线：`integrate-20261014@959a12920`（含 P1→P2、UI1、CAM-1）｜分支：`feat/crew-p3-gunner`
 - 部署：本卡不部署；合线后由 Grok 构建部署
 - 相关技术卡：[TK-018](../../../工作经验/tech/TK-018-crew-control.md)（不变量 0、1、3、4b、6、10–17）、[TK-010](../../../工作经验/tech/TK-010-taov-tank-turret.md)、[TK-013](../../../工作经验/tech/TK-013-cbc-cannons.md)、[TK-017](../../../工作经验/tech/TK-017-real-game-test-in-container.md)；经验 [地面炮塔](../../../工作经验/lessons/ground-turret.md)、[GV-12 船号复用](../../../工作经验/lessons/ground-reuse.md)、[GV-21](../../../工作经验/lessons/ground-wot-duel.md)、[GV-15 IFV](../../../工作经验/lessons/ground-ifv.md)
-- 不许碰：已有 Registry ID / NBT / SavedData；主通道 `RadarAddonNetwork`；`GroundGunnery` 的稳像与开火闸（GV-17 定为不改）；`GroundTactician` / `GroundPlanner`；`GroundDriver` / `GroundPilots` 行为；TAOV（不写 Mixin）
+- 不许碰：已有 Registry ID / NBT / SavedData；主通道 `RadarAddonNetwork`；`GroundGunnery` 的稳像与开火闸（GV-17 定为不改；用户 11-18 Q9 后只加被 hold 时的门和 `chargeRound`，见 §4 末申请）；`GroundTactician` / `GroundPlanner`；`GroundDriver` / `GroundPilots` 行为；TAOV（不写 Mixin）
 
 ## 1 玩家可见结果
 1. 坐在本模组任一乘员座（驾驶 / 炮手 / 车长）上，车上有炮（CBC 炮座，经 TAOV 结构炮塔或 GV-3 同款炮座），炮手座有活着的炮手（我们的乘员、TAOV 乘员或玩家本人）→ **轻按 Shift** 进炮手视角，再轻按回到本座视角。
@@ -60,6 +60,7 @@
   - Q8a：HE 打光不自动改装 AP，只提示按 R 换弹种。与现实现一致（§3.4 H6）。
   - Q8b：**没装引信的 HE 也算可用弹**，照常装、照常打。与审卡建议相反，按用户的来：`CrewAmmoStore.kind` 不再看 `BlockEntityTag.Fuze`（§3.4 M2 相应改）。
   - Q9：**带 AI 核心的车，玩家坐上炮手座就由玩家接管炮**。与审卡建议相反，按用户的来，设计见 §3.5。
+  - 接管范围（11-18 05:31，整合会话转达）：**战役单位一律不可接管**，只有玩家自己放了 AI 核心的车才行；**驾驶位维持原状**，仍让位 AI，不开 P2b。审查 R2-M1 要的“待用户确认”两题就此定了。
 - 本卡**不做** NPC 炮手自己找目标或自动开火（Q7 属 P4：车长指示 + 开火权限），不做并列机枪。
 
 ### 3.1 分层（TK-018 4b）
@@ -141,9 +142,13 @@ NPC 炮手自主交战、车长指示目标、开火权限（P4）；并列机�
 
 ### 3.5 用户 11-18 Q9：玩家坐炮手座接管 AI 的炮（单写者交接）
 **谁算“AI”、谁能被接管**
-- 我们自己的 AI（`GroundPilots` 有驾驶员，即 AI 核心车；或 `GroundGunRegistry` 有这门炮，即 GV 火控 / 战役坦克 / `adopt`）→ `OWNER_AI`。车上**玩家**坐在炮手座（任一 `ROLE_GUNNER` 座）→ 车组接管。只有 NPC 坐炮手座，或玩家坐车长 / 驾驶座开着瞄准镜 → AI 继续用炮，状态 `AI_OWNED`，提示“坐到炮手座上即可接管”。
-- TAOV 自己的 AI / 自动炮控器（`ScopeTaovBridge.taovHold` = AI）→ 新的 `OWNER_TAOV` / 状态 `TAOV_OWNED`，**不接管**：它的写入在 TAOV 里，我们关不掉，接管就会两个写者。玩家亲手（炮镜 / 正在用的 TAOV 玩家炮控器）→ `HAND_OWNED`，也不接管（TK-018 #6）。
-- 判定（纯函数）：`CrewGunRules.decide(gunPresent, owner, gunnerAlive, controllerPresent, playerGunner)`：HAND → HAND_OWNED；TAOV → TAOV_OWNED；AI 且没有玩家炮手 → AI_OWNED；之后同前（无炮手 → NO_GUNNER；有人开镜 → GUN，否则 IDLE）。
+- **战役单位**（用户 11-18）→ `OWNER_CAMPAIGN` / 状态 `CAMPAIGN_OWNED`，永不接管，车上有乘员座也一样。按战役身份认，不按“有没有乘员座”推断：
+  - `CampaignGroundTanks.byShip(船号)`：运行中的战役坦克表；
+  - 主世界存档里绑定这个船号的战役单位：`DimensionDataStorage.get(CampaignSavedData::load, "radaraddon_campaign").byShip(船号)`，只读，不会新建数据；不查 contact 号，以免和船号撞号。
+- 其余我们自己的 AI（`GroundPilots` 有驾驶员，即玩家放的 AI 核心车；或 `GroundGunRegistry` 有这门炮，即 GV 火控 / `adopt`）→ `OWNER_AI`。车上**玩家**坐在炮手座（任一 `ROLE_GUNNER` 座）→ 车组接管。只有 NPC 坐炮手座，或玩家坐车长 / 驾驶座开着瞄准镜 → AI 继续用炮，状态 `AI_OWNED`，提示“坐到炮手座上即可接管”。用户原话是“玩家坐上炮手座时由玩家接管”，只认炮手座。
+- TAOV 自己的 AI / 自动炮控器（`ScopeTaovBridge.taovHold` = AI）→ 新的 `OWNER_TAOV` / 状态 `TAOV_OWNED`，**不接管**：它的写入在 TAOV 里，我们关不掉，接管就会两个写者。
+- 玩家亲手 → `HAND_OWNED`，也不接管（TK-018 #6）。包括：炮镜 TAOV 认领；**单独占用光学炮镜**（审查 R1-M5：光学镜不认领也能发红石开火；`CannonScopeOccupancy.occupant` 新增的只读查询，占用者须在线）；正在用的 TAOV 玩家炮控器。这些都每刻现查，不缓存。
+- 判定（纯函数）：`CrewGunRules.decide(gunPresent, owner, gunnerAlive, controllerPresent, playerGunner)`：HAND → HAND_OWNED；TAOV → TAOV_OWNED；CAMPAIGN → CAMPAIGN_OWNED；AI 且没有玩家炮手 → AI_OWNED；之后同前（无炮手 → NO_GUNNER；有人开镜 → GUN，否则 IDLE）。
 
 **AI 怎么交出写权**（新增共享类 `ai/ground/gun/GroundGunHold`，纯，按船号的租约）
 - 车组持炮（`holdsMount`：GUN / IDLE）的每一刻，`CrewGunBackend.take` → `GroundGunHold.hold(船号, 当刻)`。玩家坐上炮手座、还没开镜（IDLE）也算持炮，AI 当刻起就不写。
@@ -152,7 +157,11 @@ NPC 炮手自主交战、车长指示目标、开火权限（P4）；并列机�
   - AI 的 `GroundTurretMount.resolve` 不再每刻驱动炮座（不 `layMount`、不改 TEL 转速）。
   - 战术层的同轴机枪 `GroundTacGun.coax` 不打。
   - 车组自己那一套 `GroundTurretMount` / `GroundGunnery` 用 `crewOwned()` 标记，不受 hold 影响，是唯一写者。
-- 接管第一刻：车组那套先 `idle()`（命令清成 NaN、转速写 0、TEL 停在当前角度），AI 留下的转速不会继续转。之后照 GUN / IDLE 的老路走。
+- **同一刻只有一个写者**（审查复审要点 1）：
+  - 车组的 `CrewGun.tickEnd` 和 AI 的 `GroundGunRegistry` 都在服务端刻 END，先后不定。
+  - 所以接管那一刻 T，车组只登记租约，**什么都不写**（`CrewGunRules.mayWrite(takenAt, now)`：now > takenAt 才写；`aim` / `fire` 都受它管）。T 这一刻 AI 可能已经写过；从 T+1 起，不管谁先跑，AI 都已停。
+  - T+1：车组先 `idle()`（命令清成 NaN、转速写 0、TEL 停在当前角度），AI 留下的转速不会继续转，之后照 GUN / IDLE 的老路走。
+  - 不用 `GroundGunRegistry.external`：那个开关只停注册表自己的瞄准和开火，`gunnery.tick` 照跑、照写炮座；而且它属于 GV-4 战术层，车组不该改它。
 
 **AI 怎么无缝收回**
 - 玩家离开炮手座（下车、阵亡、登出、换维度）→ 状态回到 AI_OWNED（或会话结束）→ 车组 `release(stop=false)`，什么都不写；然后 `CrewGunBackend.letGo` → `GroundGunHold.release`。
@@ -163,20 +172,35 @@ NPC 炮手自主交战、车长指示目标、开火权限（P4）；并列机�
   - 离线台：目标在 3 km 外，车组把炮转开 20°。放手当刻 AI 就发命令，17 刻后重新瞄上。
   - 如果不清上次发送的角度，AI 想要的角度只差约 0.03°，小于 0.05° 的发送阈值，AI 就一直不发，TEL 停在车组留下的角度上（变异 `q9-no-resync-on-resume` 证）。
 - 兜底：`hold` 是租约，40 刻（`LEASE_TICKS`）没续就自动失效（车组会话异常消失时 AI 2 s 后收回）；时间戳来自别的存档（比当前时间还晚）不算 hold。停服 `GroundGunHold.clear()`。
-- 写者顺序：车组的 `CrewGun.tickEnd` 和 AI 的 `GroundGunRegistry` 都在服务端刻 END，先后不定。接管当刻两边可能各写一次，后写的生效，下一刻起只剩车组；放手当刻同理。没有持续的双写。
-- AI 自己的弹药计数和装填节奏不动：收回后按炮膛实际状态由 AI 自己装填，不继承车组选的弹种。
+- 放手那一刻：车组 `release(stop=false)` 不写，`letGo` 放租约；AI 当刻（若排在后面）或下一刻写，同一刻仍只有一个写者。
+- 交回的全部路径（#3）：
+  - 玩家离开炮手座、阵亡、登出、换维度：状态回 AI_OWNED（或会话结束），`release(stop=false)` + `letGo`；
+  - 会话结束时，上一刻的 owner 是 AI → 也按“交回 AI”处理，不写停转；
+  - 删船 / 回池：`shipGone` → 后端 `forget` → `GroundGunHold.release`；
+  - 停服：`clear`；
+  - 兜底：租约 40 刻不续自动失效。
+  - 关镜（IDLE）不交回：玩家还坐在炮手座上，炮仍归他。
+- 车组的火控状态不留给 AI：车组用的是自己那一套 `GroundGunnery` / `GroundTurretMount`，交回时丢掉；AI 一直用它自己那一套，只是被 hold 期间不写。
 
-**战役 AI 的车**（建议，交整合会话问用户）
-- 规则只看船号，不分来源：战役坦克只要车上有我们的乘员座、玩家坐进炮手座，就同样接管，离座即还。
-- 战役坦克是蓝图生成的，敌方车上不会有玩家放的乘员座，所以实际上只影响玩家放了乘员座的友方 / 缴获车辆。若用户要“战役单位一律不可接管”，在 `owner()` 里对战役单位返回 `OWNER_TAOV` 式的“不可接管”即可，一行。
+**两套弹药的边界**（审查复审要点 3、R2-H2）
+- 接管期间，车组只从车上容器装实物（`CrewLoadStep`）；AI 被 hold 时不装填，它的虚拟弹匣（`GroundGunnery.ammo`）不动。
+- 膛里那一发归打出它的人：
+  - 车组打出一发，若弹丸不是这次接管里车组自己装的（`CrewLoadStep.takeOwnShot` 为假，即接管时膛里已有 AI 装的弹），记到 AI 弹匣上（`GroundGunnery.chargeRound`，减 1，到 0 为止）。反复坐下、打、离座，白打的发数以 AI 本来的弹匣为上限。离线台：AI 弹匣 3 发、车上没有实物，接管 / 放开 10 次，只打出 3 发，AI 弹匣剩 0（变异：不记账、每发都算自己装的，都被杀）。
+  - 车组装的实物弹，交回后被 AI 打出去：AI 弹匣照它自己的规则减 1，玩家亏一件实物。审查认为可以接受。
+- 车组选的弹种不交给 AI：收回后 AI 按炮膛实际状态、用自己的弹种设置装填。
+- `GroundTactician` / 战役 AI 不改：
+  - 战役单位根本不会被接管；
+  - 对玩家的 AI 核心车，战术层被 hold 期间照常调 `aimAt / fire / loadHe`：`aimAt` 只记目标，`fire` 因 “crew has the gun” 被拒、不减弹匣，同轴不打；
+  - 装填只发生在 `tick` 里，已被关住。
 
-**和 P2 驾驶位“车组让位”的不一致**（建议，交整合会话问用户）
-- 现在：炮手位接管 AI（Q9），驾驶位仍让位 AI 核心（P2 `CrewDriveRules.decide`：有 AI 核心 → `AI_CORE`）。
-- 建议**只改炮手位**：AI 核心开车、玩家当炮手是合理组合（GHPC 里玩家当炮手、AI 开车就是常见玩法），而驾驶位接管要把 AI 核心的导航 / 编队一起停掉，牵涉 `GroundPilots` 和战役调度，范围大得多。
-- 若用户要驾驶位也接管，另开 P2b：同样的租约门放在 `GroundPilots.post` 上，玩家坐驾驶座时 AI 不发驾驶意图。
+**战役单位**：用户 11-18 定为一律不可接管，见上。
+
+**驾驶位**：用户 11-18 定为维持原状，仍让位 AI 核心（P2 `CrewDriveRules.decide`：有 AI 核心 → `AI_CORE`），不开 P2b。这样 AI 核心开车、玩家当炮手是一种合法组合。TK-018 #6 已加注：炮手位按 Q9 接管，驾驶位让位，战役单位都不接管。
 
 **后端可挂多个**（TURRET 会话请求）
-- `CrewGun.register(backend, priority)`：可注册多个后端；每条船选优先级最高、`present` 为真的那个，仍 present 就一直用它，不再 present 就先放开再换。`setBackend` 只留给测试台，作用是替换全部。
+- `CrewGun.register(backend, priority)`：可注册多个后端。每条船的会话只挂一个后端，所以每门炮只有一个后端在写。
+- 选法是纯函数 `CrewGunRules.pickIndex(current, present[])`：正在用的后端仍 present 就一直用它；否则按优先级取第一个 present 的；换后端前先 release + letGo 旧的。有纯测试和变异。
+- `setBackend` 只留给测试台，作用是替换全部。
 - `GroundGunBackend` 优先级 0；TURRET 的新炮塔后端用更高的优先级注册即可。
 - 会话里的数据类型改为顶层类：`CrewGunSession`、`CrewGunLast`、`CrewGunCand`（项目约束：tick 数据用顶层类）。
 
@@ -201,6 +225,16 @@ NPC 炮手自主交战、车长指示目标、开火权限（P4）；并列机�
 - **R1-L2** 没收下时，CBC 交回的若是我们那发弹就放回它（不再另放拷贝，免得多出一发）；交回的是别的东西（推出的空药筒）就和拷贝一起留在车上。在 `CrewLoadStep` 里，台架门 `crew-cancel-keeps-pushed-case`。
 - **R1-L3** 见 §6.2：门在刻 START 计数，第 12 刻放行下车；测试台在刻 END 只数“仍在座且按着”的刻，所以日志写 11。阈值仍是 12，离线 11 / 12 边界已覆盖。
 - **R1-L4** 已并入整合线 `7fbac5b7d`，交接文件冲突已手工合并。
+
+### 3.7 代码审查 r2（§8.8）与用户接管范围后的修改（11-18，执行者）
+- **R2-H1** 卡头“不许碰”加注；§4 末尾申请改第 4 条，代码不变。
+- **R2-H2** 白打 AI 的弹：车组打出非自己装的弹 → 记到 AI 弹匣（§3.5“两套弹药的边界”）。共享改动只多 `GroundGunnery.chargeRound()`。
+- **R2-M1** 两题已由用户 11-18 定下（§3.0），不再是“建议”。
+- **审查复审要点 1**：接管那一刻车组不写（`mayWrite`），见 §3.5。
+- **审查复审要点 2、3、4** 见 §3.5：交回路径、弹药边界、只认炮手座、驾驶位让位。
+- **R1-M5** 单独占用光学炮镜也算亲手：新增只读的 `CannonScopeOccupancy.occupant`，原有方法不动。
+- **用户接管范围**：战役单位 `OWNER_CAMPAIGN` / `CAMPAIGN_OWNED`（新语言键 `gun_state.7`）。
+- **后端选择**：抽成 `CrewGunRules.pickIndex`，有纯测试和变异。
 
 ## 4 验收（不许删改；要改先在卡上申请）
 1. 纯测试 `tools/ai/test_crew_rules.py`（真实 `crew/` 纯类经 javac）：
@@ -227,10 +261,14 @@ NPC 炮手自主交战、车长指示目标、开火权限（P4）；并列机�
     - **C**：瞄准点方向与视线夹角 ≤ 0.5°；100 刻内意图到达 ≥ 95 次。
     - **D**：轻按 10 刻两端都仍骑乘（服务端日志记录看到的连续刻数）。
     - 另：GV 台架补 H5 两条，CBC 拒收 → 容器数不变；装填被取消 → 容器数、膛都不变。
+  - **审查 R2-H1 申请**：第 4 条里“`GroundGunnery` 零改动”改为：“`GroundGunnery` 只允许 Q9 的改动：被 `GroundGunHold` hold 时不瞄、不装、不发（`tick` 提前返回、`why` 给 ‘crew has the gun’）；存 `tankId`；`crewOwned()`；`chargeRound()`。没被 hold 时行为不变，台架原有各门照过。” 原文保留，交整合会话认可。
   - **用户 11-18 Q8b / Q9 后新增**：
     - **E**：没装引信的 HE 计入可用 HE、照常装填（容器：箱里 1 发有引信 + 1 发无引信，计数 HE = 2）。
     - **F**：AI 的炮，NPC 炮手或玩家只坐车长座 → AI_OWNED、不接管；玩家坐炮手座 → 接管（IDLE / GUN），每刻 `take`；TAOV 炮控器 → TAOV_OWNED，不接管；玩家离开炮手座 → AI_OWNED，`letGo`，不写停转（容器 + 纯测试）。
     - **G**：离线台：被 hold 时 AI 火控 0 条命令、0 次装填、0 发；放开当刻 AI 立即发命令并重新瞄上；租约 40 刻未续自动失效；车组自己的火控不受影响；未来时间戳不算 hold。
+    - **H**（用户 11-18 接管范围）：战役单位上玩家坐炮手座 → CAMPAIGN_OWNED，不接管、不 `take`，不写停转（纯测试 + 容器）。
+    - **I**（R2-H2）：接管 / 放开循环 10 次，车组打出的 AI 弹不超过 AI 弹匣余量，AI 弹匣相应减少；不记账的变异要被杀（离线台）。
+    - **J**（复审要点 1）：接管那一刻车组不写炮座（纯测试 `mayWrite` + 变异）。
   - 不改的地方：第 3 条“`release` 正好 1 次”是指炮手阵亡那一次停转；本次场景另加了“接管”，所以总计 2 次 release、其中 1 次停转，§6.2 照实写。
 
 ## 5 自检（交付前逐条勾）
@@ -269,16 +307,17 @@ NPC 炮手自主交战、车长指示目标、开火权限（P4）；并列机�
 - 测试台用 CBC 5.8.2（Modrinth，自带 RPL），没有降级。
 
 ### 6.1 离线（编译通过 + 台架；`tools/ai/crew/logs/p3-offline.txt`；审卡修改后重跑）
-- `test_crew_rules.py`：245/245（P3 新增 39 条，含 Q9 4 条、r1 2 条）。变异 112/112 全杀，P3 新增 28 条：
+- `test_crew_rules.py`：248/248（P3 新增 42 条，含 Q9 4 条、r1 2 条、r2 / 战役 3 条）。变异 115/115 全杀，P3 新增 31 条：
   - Shift 轻按 / 按住边界；AI / 亲手优先；无炮手；炮手优先；
   - 未中点；方向未归一；yaw 符号；开火窗口超时 / 未就绪 / 无按键；
   - 弹种切换；HE / 药筒凭空出；HE 用完改装 AP；无药筒先取弹；
   - 膛状态判收下；`holdsMount` / `stopOnRelease`；“没有高爆”原因；意图俯仰限位；
   - Q9：玩家炮手不接管、TAOV 被接管、玩家炮手压过亲手；
-  - r1：俯仰限位原因落到“暂时不能开火”、用炮时 owner 缓存仍 20 刻。
+  - r1：俯仰限位原因落到“暂时不能开火”、用炮时 owner 缓存仍 20 刻；
+  - r2：战役单位被接管、接管当刻就写、后端仍在时也换。
   - 层契约通过：`crew/`、`crew/client/` 不引用 `ai.ground` / `vehicle.wheel`，`crew/` 不引用 TAOV。
 - `--old-shift`（一按即下车）：失败 1 条，符合预期。
-- `test_ground_gunnery.py`：ALL PASSED (116 gates)。新增 17 门（Q9 5 门、r1 2 门见下）。装填一律经真的 `CrewLoadStep`（R1-M2），台架只模拟容器与 CBC 炮闩：
+- `test_ground_gunnery.py`：ALL PASSED (117 gates)。新增 18 门（Q9 6 门、r1 2 门见下）。装填一律经真的 `CrewLoadStep`（R1-M2），台架只模拟容器与 CBC 炮闩：
   - 2 发弹 + 2 个药筒正好 2 发；弹 3 个、药筒 1 个只打 1 发，不多取弹；
   - HE 用完不装；HE 有就装 HE；
   - 未对准不发（第一发在第 101 刻，未对准就打出的 0 发）；
@@ -291,14 +330,16 @@ NPC 炮手自主交战、车长指示目标、开火权限（P4）；并列机�
     - 放开当刻 AI 发命令，17 刻后重新瞄上（目标 3 km，车组转开 20°）；
     - 租约只续 1 次 → 第 41 刻 AI 重新写；
     - 车组自己的火控（`crewOwned`）被 hold 时照常瞄准；
-    - 未来时间戳不算 hold。
-  - 变异 32/32，新增 16 条都被杀：
+    - 未来时间戳不算 hold；
+    - R2-H2：AI 弹匣 3 发、车上没有实物，接管 / 放开 10 次 → 只打出 3 发，全记到 AI 弹匣上，剩 0。
+  - 变异 34/34，新增 18 条都被杀：
     - 造药筒、造 HE、HE 改 AP、无药筒取弹、任何回包都算收下（这几条改由装填结果码杀：库存本身挡住了凭空造弹，计数看不出差别）；
     - r1：弹和拷贝都放回、丢推出的空药筒、丢正常的空药筒、不做预检、不按 5 刻重试；
-    - Q9：tick 不看 hold、fire 不看 hold、放开不重新起算、车组也被 hold、租约不过期、未来时间戳算 hold。
+    - Q9：tick 不看 hold、fire 不看 hold、放开不重新起算、车组也被 hold、租约不过期、未来时间戳算 hold；
+    - r2：AI 的弹白打（不记账）、每发都算车组自己装的。
 
 ### 6.2 容器真客户端（运行已验，TK-017；`tools/ai/crew/logs/p3-gun.txt`，测试台 `tools/ai/crew/realvs/p3/`；审卡修改后重跑）
-场景：P1c 仿真坦克，车内**双箱子**（R1-M1）放 3 发穿甲、2 发高爆（1 发有引信、1 发没有）、4 个满药筒；驾驶员、炮手乘员入座，玩家坐车长座；镜头为第三人称（CAM-1 跟车镜头在工作）。测试客户端按真键位。炮用记录用后端，弹药计数与取弹走真实的 `CrewAmmoStore`。**20 项全部 PASS**：
+场景：P1c 仿真坦克，车内**双箱子**（R1-M1）放 3 发穿甲、2 发高爆（1 发有引信、1 发没有）、4 个满药筒；驾驶员、炮手乘员入座，玩家坐车长座；镜头为第三人称（CAM-1 跟车镜头在工作）。测试客户端按真键位。炮用记录用后端，弹药计数与取弹走真实的 `CrewAmmoStore`。**21 项全部 PASS**：
 - 箱子计数 3 / 2 / 4，与状态包、HUD 一致；无引信那发也算 HE（Q8b，验收 E）。
 - **R1-M1 回归**：同一驱动换回修前的 `CrewAmmoStore`，双箱子计成 6 / 4 / 8，判 FAIL（`tools/ai/crew/logs/p3-gun-double-chest-before-fix.txt`）。
 - 另有一轮与火控变异测试同时跑、CPU 被抢：首次轻按服务端只看到 1 刻，开火推迟，“意图到达”92/100、“换弹取实物”比检查晚 66 ms，两项 FAIL。单独重跑 20/20 PASS（即上面这轮）。
@@ -313,7 +354,8 @@ NPC 炮手自主交战、车长指示目标、开火权限（P4）；并列机�
   - 玩家坐车长座 → AI_OWNED，不接管；
   - 坐炮手座 → IDLE，15 刻里 `take` 15 次，不瞄准，不写停转；
   - 换成 TAOV 炮控器 → TAOV_OWNED，`letGo`，不写停转；换回 AI → 又接管；
-  - `/radar_crew leave` 离座 → 车上已没有玩家，会话结束（日志里状态 −1；检查项标题写的是 AI_OWNED，驱动已改成“AI_OWNED 或会话结束”）；`letGo`，不写停转。
+  - 换成战役单位（用户 11-18，验收 H），玩家仍坐炮手座 → CAMPAIGN_OWNED，`take` 0 次，`letGo`，不写停转；换回 AI → 又接管；
+  - `/radar_crew leave` 离座 → 车上已没有玩家，会话结束（状态 −1）；`letGo`，不写停转。
 - HUD 截图：`tools/ai/crew/realvs/p3/p3-sight.jpg`（第一版实现时截，HUD 布局没变）。
 - **回归 + H2 降级**：同一驱动，测试台 mixin 配置去掉 `MixinPlayerCrewShift`。服务端 WARN“Shift hold hook is not woven”；轻按 Shift 直接下车，之后瞄准、开火、换弹、接管、炮手阵亡、10 刻轻按各项随之 FAIL（`tools/ai/crew/logs/p3-gun-without-shift-mixin.txt`）。
 
@@ -338,7 +380,9 @@ NPC 炮手自主交战、车长指示目标、开火权限（P4）；并列机�
 - **必查（R1-M4）**：正常装填时容器少 1，膛状态在同一刻变化，日志里没有 `not taken by the breech`。若 CBC 延后一刻才改膛，`CrewLoadStep` 改成挂起一刻再判。
 - 两格以上的 Create 保险库只计一次（R1-M1；容器台只测了双箱子）。
 - `crew/backend` 与 `GroundTurretMount` / `GroundGunLoader` / `GroundGunnery` / `GroundTacGun` 改动的整模组编译（Grok）。
-- Q9 真 AI：带 AI 核心 / GV 火控的车，玩家坐炮手座后 AI 不再转炮、不开火、同轴不打；离座后 AI 立即重新瞄准。注册表与车组在刻 END 的先后不定，接管 / 放开当刻可能各写一次（§3.5）。
+- Q9 真 AI：带 AI 核心 / GV 火控的车，玩家坐炮手座后 AI 不再转炮、不开火、同轴不打；接管那一刻车组不写，下一刻停住炮座再瞄；离座后 AI 立即重新瞄准；车组打出 AI 装的那发后 AI 弹匣减 1。
+- 战役单位识别（`CampaignGroundTanks.byShip` + 存档只读查询）：在真战役坦克上坐炮手座，不接管。
+- 单独占用光学炮镜时，车组让位（R1-M5）。
 
 ## 7 风险与未知
 - 用户 11-18：炮塔判定以后改用自制“炮塔装载器”，不再用 CBC 原装炮座，由新会话 TURRET-1 做（session_01AcTM7NnnYVpQoXMGdj6qam，分支 `feat/turret-loader`）。本卡职能层只经 `CrewGunBackend` 接口，到时加一个后端即可；`GroundGunBackend` 是过渡后端。

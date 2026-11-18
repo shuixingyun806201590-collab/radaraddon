@@ -575,7 +575,7 @@ public class GroundGunSimProbe {
   boolean refuseAll, cancelLoads, cancelPushesCase;
   /** A spent case sits in the breech after a shot; the next shot pushed in hands it back. */
   boolean caseInBreech;
-  final com.yourname.radaraddon.crew.CrewLoadStep<int[]> step = new com.yourname.radaraddon.crew.CrewLoadStep<>();
+  com.yourname.radaraddon.crew.CrewLoadStep<int[]> step = new com.yourname.radaraddon.crew.CrewLoadStep<>();
   final List<Integer> firedKinds = new ArrayList<>();               // the kind of each round that left the barrel
   CrewSim(Hull h, long seed) { super(h, seed); }
   @Override public boolean fire() { boolean f = super.fire(); if (f) { firedKinds.add(lastKind); caseInBreech = true; } return f; }
@@ -780,10 +780,62 @@ public class GroundGunSimProbe {
   GroundGunHold.clear();
  }
 
+ /** The AI's view of the same breech: its loader fills it from its virtual magazine (Sim.insert), not from the vehicle. */
+ static final class AiPort implements GroundTurretPort {
+  final CrewSim s;
+  AiPort(CrewSim s) { this.s = s; }
+  public boolean alive() { return s.alive(); }
+  public long gameTime() { return s.gameTime(); }
+  public double[] shipRotation() { return s.shipRotation(); }
+  public double[] shipOmega() { return s.shipOmega(); }
+  public double[] shipWorld() { return s.shipWorld(); }
+  public double[] pointVelocity(double[] p) { return s.pointVelocity(p); }
+  public double[] trunnionWorld() { return s.trunnionWorld(); }
+  public double gunYawLocal() { return s.gunYawLocal(); }
+  public double gunPitchLocal() { return s.gunPitchLocal(); }
+  public void command(double y, double p, double sl, boolean u) { s.command(y, p, sl, u); }
+  public int bore() { return s.bore(); }
+  public boolean insert(boolean cartridge) { return s.insert(cartridge); }
+  public boolean insert(boolean cartridge, boolean he) { return s.insert(cartridge); }
+  public boolean fire() { return s.fire(); }
+ }
+
+ // CREW-P3 code review r2 H2: the AI loads its breech from its virtual magazine; a player takes the gun, fires that round, gets
+ // up, the AI loads again... every round the crew did not load is charged to the AI's magazine (GroundGunBackend.fire does
+ // exactly this: CrewLoadStep.takeOwnShot false -> GroundGunnery.chargeRound), so 10 cycles fire only the 3 it holds
+ static void aiMagazineCycle() {
+  GroundGunSpec spec = GroundGunSpec.t72(null);
+  long id = 903;
+  GroundGunHold.clear();
+  CrewSim s = new CrewSim(new Hull("static", 26, 903, 0), 903); s.spec = spec; s.bore = Sim.BORE_EMPTY; s.ap = 0; s.carts = 0;
+  GroundGunnery ai = new GroundGunnery(new AiPort(s), spec, id, 3);
+  int k = 0, charged = 0;
+  for (int c = 0; c < 10; c++) {
+   for (int n = 0; n < 400 && s.bore != Sim.BORE_READY; n++, k++) { s.tick = k; s.beTick(); ai.hold(); ai.tick(); }
+   s.step = new com.yourname.radaraddon.crew.CrewLoadStep<>();      // a new crew fire control per takeover, as in the game
+   GroundGunnery crew = new GroundGunnery(s, spec, id, Integer.MAX_VALUE).crewOwned();
+   boolean shot = false;
+   for (int n = 0; n < 300 && !shot; n++, k++) {
+    s.tick = k; s.beTick(); GroundGunHold.hold(id, k);
+    ai.hold(); ai.tick();
+    crew.aimAt(aimPointAt(s, k, 0), new double[3]); crew.tick();
+    if (crew.ready() && crew.fire()) {
+     shot = true;
+     if (!s.step.takeOwnShot()) { ai.chargeRound(); charged++; }
+    }
+   }
+   GroundGunHold.release(id);
+  }
+  check("q9-ai-rounds-charged", s.shots.size() == 3 && charged == 3 && ai.ammo() == 0 && s.ap == 0 && s.carts == 0,
+    "10 takeovers: rounds fired " + s.shots.size() + ", charged to the AI " + charged + ", AI magazine left " + ai.ammo());
+  GroundGunHold.clear();
+ }
+
  public static void main(String[] a) {
   if (Boolean.getBoolean("debug")) { debug(); return; }
   crewAmmo();
   aiHold();
+  aiMagazineCycle();
   frames();
   reload();
   swing();
@@ -884,6 +936,9 @@ MUTATIONS = [
      ["C:q9-ai-resumes-after-release", "C:q9-lease-expires"]),
     ("q9-crew-quieted-too", "GroundGunnery.java", "if (!crew && GroundGunHold.held(tankId, port.gameTime())) {\n\t\t\tcrewHeld",
      "if (GroundGunHold.held(tankId, port.gameTime())) {\n\t\t\tcrewHeld", ["C:q9-crew-gunnery-not-quieted"]),
+    ("q9-ai-round-fired-free", "GroundGunnery.java", "public void chargeRound() {\n\t\tif (ammo > 0) ammo--;", "public void chargeRound() {\n\t\tif (false) ammo--;",
+     ["C:q9-ai-rounds-charged"]),
+    ("load-every-shot-own", "CrewLoadStep.java", "        boolean own = ownShot;", "        boolean own = true;", ["C:q9-ai-rounds-charged"]),
     ("q9-lease-never-expires", "GroundGunHold.java", "return age >= 0 && age <= LEASE_TICKS;", "return age >= 0;", ["C:q9-lease-expires"]),
     ("q9-future-stamp-held", "GroundGunHold.java", "return age >= 0 && age <= LEASE_TICKS;", "return age <= LEASE_TICKS;", ["C:q9-future-stamp-not-held"]),
     ("crew-port-makes-up-cartridges", "CrewAmmoRules.java", "if (cartridge) return carts > 0 ? CARTRIDGE : NONE;", "if (cartridge) return CARTRIDGE;",

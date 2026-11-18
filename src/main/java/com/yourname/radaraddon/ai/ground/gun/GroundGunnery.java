@@ -99,6 +99,14 @@ public final class GroundGunnery {
 		this.ammo = Math.max(0, ammo);
 	}
 
+	/**
+	 * CREW-P3 (code review r2 H2): a player gunner fired a round the AI had loaded from this magazine (it was in the breech when
+	 * he took the gun) - count it as spent, so taking the gun over and over never gives free rounds beyond the magazine.
+	 */
+	public void chargeRound() {
+		if (ammo > 0) ammo--;
+	}
+
 	/** CREW-P3 Q9: marks the crew back end's own fire control (not quieted by {@link GroundGunHold}). */
 	public GroundGunnery crewOwned() {
 		crew = true;

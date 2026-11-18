@@ -4,12 +4,14 @@ import com.simibubi.create.content.contraptions.Contraption;
 import com.yourname.radaraddon.ai.ground.GroundPilots;
 import com.yourname.radaraddon.ai.ground.body.GroundTankBuild;
 import com.yourname.radaraddon.ai.ground.body.GroundTaovTurret;
+import com.yourname.radaraddon.ai.ground.gun.GroundGunEntry;
 import com.yourname.radaraddon.ai.ground.gun.GroundGunHold;
 import com.yourname.radaraddon.ai.ground.gun.GroundGunRegistry;
 import com.yourname.radaraddon.ai.ground.gun.GroundGunSpec;
 import com.yourname.radaraddon.ai.ground.gun.GroundGunnery;
 import com.yourname.radaraddon.ai.ground.gun.GroundTurretMount;
 import com.yourname.radaraddon.cannon.CannonScopeAttachments;
+import com.yourname.radaraddon.cannon.CannonScopeOccupancy;
 import com.yourname.radaraddon.cannon.ScopeTaovBridge;
 import com.yourname.radaraddon.crew.CrewAmmoRules;
 import com.yourname.radaraddon.crew.CrewAmmoStore;
@@ -77,6 +79,8 @@ public final class GroundGunBackend implements CrewGunBackend {
     /** Mount position per ship (read-only lookups). */
     private final Map<Long, BlockPos> mounts = new HashMap<>();
     private final Map<Long, long[]> owners = new HashMap<>();        // {tick, owner, from a TAOV scan}
+    /** Tick the crew took each ship's gun (single writer: nothing written that tick). */
+    private final Map<Long, Long> takenAt = new HashMap<>();
 
     @SubscribeEvent
     public static void setup(FMLCommonSetupEvent e) {
@@ -159,7 +163,9 @@ public final class GroundGunBackend implements CrewGunBackend {
     @Override
     public int owner(ServerLevel level, Object ship) {
         long id = VsPhysics.shipId(ship);
-        // our AI (AI core / GV fire control / campaign): a player in the gunner's seat may take it (user 11-18 Q9, GroundGunHold)
+        // user 11-18: a campaign unit's gun is never taken over (its campaign identity, not whether it has crew seats)
+        if (campaignUnit(level, id)) return CrewGunRules.OWNER_CAMPAIGN;
+        // our AI (a player's AI core / GV fire control): a player in the gunner's seat may take it (user 11-18 Q9, GroundGunHold)
         if (GroundPilots.pilot(id) != null || GroundGunRegistry.get(id) != null) return CrewGunRules.OWNER_AI;
         BlockPos at = mountAt(level, ship);
         if (at == null) return CrewGunRules.OWNER_FREE;
@@ -185,9 +191,26 @@ public final class GroundGunBackend implements CrewGunBackend {
         return who;
     }
 
-    /** A player lays this very mount by the gun scope (their own hands beat the crew). */
+    /**
+     * User 11-18: a campaign unit - its runtime tank table, or a unit bound to this ship id in the campaign's saved data (read
+     * only: {@code DimensionDataStorage.get} never creates the data; no contact-id lookups, those could collide with a ship id).
+     */
+    static boolean campaignUnit(ServerLevel level, long id) {
+        if (id <= 0) return false;
+        if (com.yourname.radaraddon.campaign.CampaignGroundTanks.byShip(id) != null) return true;
+        ServerLevel ow = level.getServer().overworld();
+        com.yourname.radaraddon.campaign.CampaignSavedData d = ow.getDataStorage().get(com.yourname.radaraddon.campaign.CampaignSavedData::load, "radaraddon_campaign");
+        return d != null && d.byShip(id) != null;
+    }
+
+    /**
+     * A player lays this very mount by his own hands (they beat the crew): a TAOV-bridged scope claim, or (code review r1 M5) the
+     * gun scope occupied alone - the optical scope fires by redstone without a claim.
+     */
     private static boolean scopeHeld(ServerLevel level, Object ship, BlockPos mountYard) {
         Level yl = VsPhysics.shipLevel(level, ship);
+        if (CannonScopeOccupancy.occupant(level, mountYard) != null) return true;
+        if (yl instanceof ServerLevel yard && yard != level && CannonScopeOccupancy.occupant(yard, mountYard) != null) return true;
         String dim = CannonScopeAttachments.dimKey(yl == null ? level : yl);
         for (ServerPlayer p : level.getServer().getPlayerList().getPlayers()) {
             ScopeTaovBridge.Claim c = ScopeTaovBridge.claimForPlayer(p.getUUID());
@@ -209,6 +232,7 @@ public final class GroundGunBackend implements CrewGunBackend {
 
     @Override
     public void aim(ServerLevel level, Object ship, Vec3 worldPoint, long tick) {
+        if (!CrewGunRules.mayWrite(takenAt.getOrDefault(VsPhysics.shipId(ship), Long.MIN_VALUE), tick)) return;   // the takeover tick
         Gun g = gun(level, ship);
         if (g == null) return;
         g.gunnery.aimAt(new double[]{worldPoint.x, worldPoint.y, worldPoint.z}, new double[3], 1.5);
@@ -217,8 +241,18 @@ public final class GroundGunBackend implements CrewGunBackend {
 
     @Override
     public boolean fire(ServerLevel level, Object ship, long tick) {
+        long id = VsPhysics.shipId(ship);
+        if (!CrewGunRules.mayWrite(takenAt.getOrDefault(id, Long.MIN_VALUE), tick)) return false;
         Gun g = gun(level, ship);
-        return g != null && g.gunnery.fire();
+        if (g == null || !g.gunnery.fire()) return false;
+        // code review r2 H2: a shot the crew did not push in was the AI's (in the breech when the gun was taken) - it costs the
+        // AI's magazine, so sitting down / getting up over and over never fires more than that magazine holds
+        if (!g.port.takeOwnShot()) {
+            GroundGunEntry ai = GroundGunRegistry.get(id);
+            if (ai != null) ai.gunnery().chargeRound();
+            CrewSeats.log("gun ship %d: fired a round the crew did not load%s", id, ai == null ? "" : " - charged to the AI's magazine (" + ai.gunnery().ammo() + " left)");
+        }
+        return true;
     }
 
     @Override
@@ -248,10 +282,15 @@ public final class GroundGunBackend implements CrewGunBackend {
     @Override
     public void take(ServerLevel level, Object ship, long tick) {
         long id = VsPhysics.shipId(ship);
-        boolean first = !GroundGunHold.held(id, tick - 1);
         GroundGunHold.hold(id, tick);
-        if (!first) return;
-        Gun g = gun(level, ship);
+        Long at = takenAt.get(id);
+        if (at == null) {                                    // the takeover tick: the lease only, nothing written (single writer)
+            takenAt.put(id, tick);
+            CrewSeats.log("gun ship %d: crew takes the gun at t=%d (AI quiet from the next tick)", id, tick);
+            return;
+        }
+        if (at != tick - 1) return;
+        Gun g = gun(level, ship);                            // the next tick: stop what the previous writer left running
         if (g != null) {
             g.gunnery.hold();
             g.mount.idle();
@@ -262,7 +301,9 @@ public final class GroundGunBackend implements CrewGunBackend {
     /** The crew no longer holds the gun: the AI (where there is one) lays it again from the next tick. */
     @Override
     public void letGo(ServerLevel level, Object ship, long tick) {
-        GroundGunHold.release(VsPhysics.shipId(ship));
+        long id = VsPhysics.shipId(ship);
+        takenAt.remove(id);
+        GroundGunHold.release(id);
     }
 
     @Override
@@ -276,6 +317,7 @@ public final class GroundGunBackend implements CrewGunBackend {
     @Override
     public void forget(long shipId) {
         GroundGunHold.release(shipId);
+        takenAt.remove(shipId);
         guns.remove(shipId);
         missedAt.remove(shipId);
         mounts.remove(shipId);
@@ -285,6 +327,7 @@ public final class GroundGunBackend implements CrewGunBackend {
     @Override
     public void clear() {
         GroundGunHold.clear();
+        takenAt.clear();
         guns.clear();
         missedAt.clear();
         mounts.clear();

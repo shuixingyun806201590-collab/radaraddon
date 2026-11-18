@@ -43,6 +43,11 @@ public final class CrewAmmoPort implements GroundTurretPort, CrewLoadOps<ItemSta
         return step.lastShotKind;
     }
 
+    /** Code review r2 H2: the round just fired had a shot the crew pushed in (CrewLoadStep.takeOwnShot). */
+    boolean takeOwnShot() {
+        return step.takeOwnShot();
+    }
+
     @Override
     public boolean insert(boolean cartridge) {
         return insert(cartridge, false);

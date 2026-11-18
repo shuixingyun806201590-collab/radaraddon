@@ -442,6 +442,12 @@ public class CrewChecks {
     // code review r1 L1 / H1
     ok(CrewGunRules.reason("above elevation limit", true, false, 1, 0, 1) == CrewGunRules.R_REACH && CrewGunRules.reason("below depression limit", true, false, 1, 0, 1) == CrewGunRules.R_REACH, "P3 r1 L1: elevation / depression limit -> out of reach");
     ok(CrewGunRules.ownerCacheTicks(true) <= 2 && CrewGunRules.ownerCacheTicks(false) == 20, "P3 r1 H1: the TAOV owner scan is kept <= 2 t while the crew lays the gun");
+    // user 11-18: a campaign unit's gun is never taken over, even with a player in a crew gunner seat on it
+    ok(CrewGunRules.decide(true, CrewGunRules.OWNER_CAMPAIGN, true, true, true) == CrewGunRules.CAMPAIGN_OWNED && !CrewGunRules.holdsMount(CrewGunRules.CAMPAIGN_OWNED) && !CrewGunRules.stopOnRelease(CrewGunRules.CAMPAIGN_OWNED), "P3 campaign: a player gunner on a campaign tank does not take its gun");
+    // single writer: nothing written on the takeover tick, from the next one on
+    ok(!CrewGunRules.mayWrite(100, 100) && CrewGunRules.mayWrite(100, 101) && !CrewGunRules.mayWrite(Long.MIN_VALUE, 5), "P3 Q9: the takeover tick writes nothing (the AI may have written it)");
+    // one back end per gun: keep the one laying it while it has it, else the first (highest priority) that has it
+    ok(CrewGunRules.pickIndex(1, new boolean[]{true, true}) == 1 && CrewGunRules.pickIndex(1, new boolean[]{true, false}) == 0 && CrewGunRules.pickIndex(-1, new boolean[]{false, true}) == 1 && CrewGunRules.pickIndex(0, new boolean[]{false, false}) == -1, "P3 back ends: kept while present, else first present, else none");
     // user 11-18 Q9: a player in the gunner's seat takes the gun from our AI; never from a player's hands or a TAOV controller
     ok(CrewGunRules.decide(true, CrewGunRules.OWNER_AI, true, true, true) == CrewGunRules.GUN && CrewGunRules.decide(true, CrewGunRules.OWNER_AI, true, false, true) == CrewGunRules.IDLE, "P3 Q9: player gunner takes the AI's gun (sight open -> GUN, closed -> IDLE: held, AI quiet)");
     ok(CrewGunRules.decide(true, CrewGunRules.OWNER_AI, true, true, false) == CrewGunRules.AI_OWNED, "P3 Q9: an NPC gunner with a player at the commander's sight -> the AI keeps the gun");
@@ -537,6 +543,9 @@ MUTATIONS = [
     ("p3-crew-over-ai", "CrewGunRules.java", "if (owner == OWNER_AI && !playerGunner) return AI_OWNED;", ""),
     ("p3-r1-limits-other", "CrewGunRules.java", 'case "out of reach", "above elevation limit", "below depression limit" -> R_REACH;', 'case "out of reach" -> R_REACH;'),
     ("p3-r1-owner-cache-long-while-laying", "CrewGunRules.java", "return laying ? OWNER_TICKS_LAYING : OWNER_TICKS;", "return OWNER_TICKS;"),
+    ("p3-campaign-taken-over", "CrewGunRules.java", "if (owner == OWNER_CAMPAIGN) return CAMPAIGN_OWNED;", ""),
+    ("p3-q9-writes-on-takeover-tick", "CrewGunRules.java", "return takenAt != Long.MIN_VALUE && now > takenAt;", "return takenAt != Long.MIN_VALUE && now >= takenAt;"),
+    ("p3-backend-switches-while-present", "CrewGunRules.java", "if (current >= 0 && current < presentInOrder.length && presentInOrder[current]) return current;", ""),
     ("p3-q9-no-takeover", "CrewGunRules.java", "if (owner == OWNER_AI && !playerGunner) return AI_OWNED;", "if (owner == OWNER_AI) return AI_OWNED;"),
     ("p3-q9-taov-taken-over", "CrewGunRules.java", "if (owner == OWNER_TAOV) return TAOV_OWNED;", ""),
     ("p3-q9-player-gunner-beats-hand", "CrewGunRules.java", "if (owner == OWNER_HAND) return HAND_OWNED;", "if (owner == OWNER_HAND && !playerGunner) return HAND_OWNED;"),

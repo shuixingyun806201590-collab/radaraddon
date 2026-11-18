@@ -240,14 +240,29 @@ public final class CrewP3Gun {
         if (seatedAt >= 0 && t == seatedAt + 468) {
             check("Q9 back to our AI with the player still in the gunner's seat -> taken again (" + CrewGun.state(shipId) + ", takes +" + (rec.takes - takesAt) + ")",
                     CrewGun.state(shipId) == CrewGunRules.IDLE && rec.takes > takesAt);
-            server.getCommands().performPrefixedCommand(player.createCommandSourceStack(), "radar_crew leave");
+            // user 11-18: a campaign unit's gun is never taken over, with the player still in the gunner's seat
+            rec.ownerOverride = CrewGunRules.OWNER_CAMPAIGN;
+            say("Q9: the gun is a campaign unit's at t=" + t);
+        }
+        if (seatedAt >= 0 && t == seatedAt + 474) {
+            takesAt = rec.takes;
         }
         if (seatedAt >= 0 && t == seatedAt + 478) {
+            check("campaign unit with a player in the gunner's seat -> CAMPAIGN_OWNED, not taken, let go, nothing stopped (" + CrewGun.state(shipId)
+                    + ", takes +" + (rec.takes - takesAt) + ", let go " + rec.letGos + ", stops " + rec.stops + ")",
+                    CrewGun.state(shipId) == CrewGunRules.CAMPAIGN_OWNED && rec.takes == takesAt && rec.letGos == letGosAt + 2 && rec.stops == 1);
+            rec.ownerOverride = CrewGunRules.OWNER_AI;
+        }
+        if (seatedAt >= 0 && t == seatedAt + 484) {
+            letGosAt = rec.letGos;
+            server.getCommands().performPrefixedCommand(player.createCommandSourceStack(), "radar_crew leave");
+        }
+        if (seatedAt >= 0 && t == seatedAt + 494) {
             check("Q9 player left the gunner's seat -> AI_OWNED or crew session over (state -1: no player left in a crew seat), let go (the AI lays again), no stop written (" + CrewGun.state(shipId)
                     + ", let go " + rec.letGos + ", stops " + rec.stops + ", riding " + player.getVehicle() + ")",
-                    !(player.getVehicle() instanceof CrewSeatEntity) && rec.letGos == letGosAt + 2 && rec.stops == 1);
+                    !(player.getVehicle() instanceof CrewSeatEntity) && rec.letGos == letGosAt + 1 && rec.stops == 1);
         }
-        if (seatedAt >= 0 && t == seatedAt + 490) {
+        if (seatedAt >= 0 && t == seatedAt + 504) {
             say("RESULT mode gun: " + (failed ? "FAIL" : "PASS") + " " + results);
             say("END");
             stopped = true;

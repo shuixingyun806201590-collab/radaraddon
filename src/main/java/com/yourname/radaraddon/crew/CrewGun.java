@@ -77,9 +77,11 @@ public final class CrewGun {
 
     /** The back end for this ship's gun now: the session's own while still present, else the first present; NONE if none. */
     static CrewGunBackend pickBackend(CrewGunSession s, ServerLevel level, Object ship) {
-        if (s.backend != CrewGunBackend.NONE && s.backend.present(level, ship)) return s.backend;
-        for (CrewGunBackend b : BACKENDS) if (b != s.backend && b.present(level, ship)) return b;
-        return CrewGunBackend.NONE;
+        List<CrewGunBackend> order = BACKENDS;
+        boolean[] present = new boolean[order.size()];
+        for (int i = 0; i < present.length; i++) present[i] = order.get(i).present(level, ship);
+        int i = CrewGunRules.pickIndex(order.indexOf(s.backend), present);
+        return i < 0 ? CrewGunBackend.NONE : order.get(i);
     }
 
     /** A sight intent from a client: kept only from a player in one of our crew seats on a ship, newer than the last. */

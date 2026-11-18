@@ -35,10 +35,10 @@ public final class CrewGunRules {
     public static final int SHIFT_NONE = 0, SHIFT_TAP = 1, SHIFT_HOLD = 2;
 
     /** Gun states (also the status packet's {@code state} byte; append only). */
-    public static final int GUN = 0, NO_GUN = 1, AI_OWNED = 2, HAND_OWNED = 3, NO_GUNNER = 4, IDLE = 5, TAOV_OWNED = 6;
+    public static final int GUN = 0, NO_GUN = 1, AI_OWNED = 2, HAND_OWNED = 3, NO_GUNNER = 4, IDLE = 5, TAOV_OWNED = 6, CAMPAIGN_OWNED = 7;
 
     /** Who holds the gun besides the crew (CrewGunBackend.owner). */
-    public static final int OWNER_FREE = 0, OWNER_AI = 1, OWNER_HAND = 2, OWNER_TAOV = 3;
+    public static final int OWNER_FREE = 0, OWNER_AI = 1, OWNER_HAND = 2, OWNER_TAOV = 3, OWNER_CAMPAIGN = 4;
 
     /** Who aims: by the seat role of the player (CrewSeatAssign.ROLE_*: 0 driver, 1 gunner, 2 commander). */
     public static int controlRank(int role) {
@@ -77,6 +77,7 @@ public final class CrewGunRules {
         if (!gunPresent) return NO_GUN;
         if (owner == OWNER_HAND) return HAND_OWNED;
         if (owner == OWNER_TAOV) return TAOV_OWNED;
+        if (owner == OWNER_CAMPAIGN) return CAMPAIGN_OWNED;          // user 11-18: a campaign unit's gun is never taken over
         if (owner == OWNER_AI && !playerGunner) return AI_OWNED;
         if (!gunnerAlive) return NO_GUNNER;
         return controllerPresent ? GUN : IDLE;
@@ -151,6 +152,24 @@ public final class CrewGunRules {
      * Card review 8.1 B1: the crew holds (reads or writes through) the turret mount only in these states - the gun is the
      * crew's (no AI, nobody's own hands) and a session is on; in every other state its reads go the side-effect-free way.
      */
+    /**
+     * Code review r2 / single writer (user 11-18 Q9): the crew holds the gun from tick {@code takenAt}; on that tick it only takes
+     * the lease (the AI may still have written this tick, whichever event ran first), it writes the mount from the next one.
+     */
+    public static boolean mayWrite(long takenAt, long now) {
+        return takenAt != Long.MIN_VALUE && now > takenAt;
+    }
+
+    /**
+     * Which gun back end lays a ship's gun (one writer per gun): the one already laying it while it still has the gun ({@code
+     * current}), else the first in registration order (highest priority first) that has it; -1 = none.
+     */
+    public static int pickIndex(int current, boolean[] presentInOrder) {
+        if (current >= 0 && current < presentInOrder.length && presentInOrder[current]) return current;
+        for (int i = 0; i < presentInOrder.length; i++) if (presentInOrder[i]) return i;
+        return -1;
+    }
+
     /** Code review r1 H1: ticks a TAOV controller scan is kept - 20, only 2 while the crew lays the gun. */
     public static final long OWNER_TICKS = 20, OWNER_TICKS_LAYING = 2;
 
