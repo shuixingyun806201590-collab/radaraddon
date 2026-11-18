@@ -43,7 +43,6 @@ public final class RiderChunkGate {
 	/** See the player loop: how long after it was last fast a player whose own chunk is not there keeps the gate open; and how long "too fast for new chunks" lasts. */
 	private static final long LONG = 30_000_000_000L, TOO_FAST_LINGER = 2_000_000_000L;
 	private static final int SUSTAINED = 3;
-	private static final double JUMP = 16.0;
 	private static final Map<Entity, long[]> OTHERS = new IdentityHashMap<>();
 	private static final int NEAR = 12, NEAR_SHIP = 14;
 	/** Where the fast ships are: dimension (its key's hash), chunk x, chunk z, three numbers a ship. Replaced whole every tick by whoever knows the ships. */
@@ -110,23 +109,23 @@ public final class RiderChunkGate {
 				double[] was = PLAYERS.get(p);
 				int dim = l.dimension().hashCode();
 				if (was == null) {
-					PLAYERS.put(p, new double[]{p.getX(), p.getZ(), Double.NEGATIVE_INFINITY, dim, now, Double.NEGATIVE_INFINITY, Double.NEGATIVE_INFINITY, p.getLastSectionPos().x(), p.getLastSectionPos().z(), 0, 0, 0, 0});
+					PLAYERS.put(p, new double[]{p.getX(), p.getZ(), Double.NEGATIVE_INFINITY, dim, now, Double.NEGATIVE_INFINITY, Double.NEGATIVE_INFINITY, p.getLastSectionPos().x(), p.getLastSectionPos().z(), 0, 0, 0});
 					continue;
 				}
 				double dx = p.getX() - was[0], dz = p.getZ() - was[1], d2 = dx * dx + dz * dz, dt = (now - was[4]) / 1.0e9;
 				// (another world: a journey, not a speed; a jump of kilometres: a teleport)
 				boolean same = was[3] == dim && d2 < 1.0e6;
-				// SUSTAINED ticks running: one long step is a teleport, a pearl, a command, and whoever arrives that way is to
-				// find the ground loaded under it as vanilla has it, not air. A step far longer than the speed so far accounts
-				// for (three times it, and JUMP blocks; a tick that came late is given its time) is such a step, however fast
-				// the player was: the gate shuts at once, and its view is no longer one to hold chunks back from.
-				double step = Math.sqrt(d2);
-				if (!same || step > was[12] * Math.max(dt, 0.05) * 3.0 + JUMP) {
-					was[9] = was[10] = was[11] = was[12] = 0;
-					was[2] = was[6] = Double.NEGATIVE_INFINITY;
+				// SUSTAINED ticks running: one long step is a teleport, a pearl, a command, not speed, and whoever arrives that
+				// way finds its chunks asked for and waited for as vanilla has it. (A tick run right upon the last one, catching
+				// up, proves nothing either way if it is not fast: the count stands.)
+				// Not tried again: telling a teleport made in flight from the flight by the length of the step. A player's place
+				// on the server goes back and forth between its own packets and whatever carries it (seen in the container: the
+				// gate shut every other second at a steady 250 m/s, and the work piled up again). It would buy little: a player
+				// is moved by its client, which holds still where it has no chunk, so air under it for a second and a half after
+				// a teleport does not make it fall.
+				if (!same) {
+					was[9] = was[10] = was[11] = 0;
 				} else {
-					if (dt >= 0.02) was[12] = Math.min(2000.0, step / dt);
-					// (a tick run right upon the last one, catching up, proves nothing either way if it is not fast: the count stands)
 					was[9] = faster(d2, dt, speed) ? was[9] + 1 : dt > 0.02 ? 0 : was[9];
 					was[10] = faster(d2, dt, tooFast) ? was[10] + 1 : dt > 0.02 ? 0 : was[10];
 				}
@@ -144,7 +143,7 @@ public final class RiderChunkGate {
 				was[8] = p.getLastSectionPos().z();
 				// Stopped where nothing is loaded yet: shut then, the gate would have the player's own next tick wait for the
 				// chunk under it, behind everything else that is being made. It stays open until that chunk is there, once (and
-				// no longer than LONG after the player was last fast; a jump elsewhere ends it).
+				// no longer than LONG after the player was last fast).
 				if (was[11] != 0 && now - was[2] > LINGER / 2) {
 					if (now - was[5] > LONG || l.getChunkSource().getChunkNow(p.getBlockX() >> 4, p.getBlockZ() >> 4) != null) was[11] = 0;
 					else was[2] = now - LINGER / 2;

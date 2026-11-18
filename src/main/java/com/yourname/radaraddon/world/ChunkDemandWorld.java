@@ -14,6 +14,15 @@ public final class ChunkDemandWorld {
 	public Object tracker;
 	/** View chunks vanilla wants a player ticket on and has not been given one for. */
 	public final LongOpenHashSet held = new LongOpenHashSet();
+	/**
+	 * View chunks another mod's own view tickets (C2ME's "no tick" view distance) were to be put on and were not: the ticket of
+	 * each, to be put there after all once the reason is gone. And the world's distance manager, once such a ticket was seen.
+	 */
+	public final it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<Object> heldView = new it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<>();
+	public Object manager;
+	/** Handing those back, nearest first: how far from a player's view centre they may be this turn. */
+	public int ring;
+	public long heldViewEver, releasedViewEver;
 	/** Chunks known to be saved whole (or loaded whole): for good. */
 	public final LongOpenHashSet whole = new LongOpenHashSet();
 	/** Chunks known not to be, and until which tick that is taken for true. */

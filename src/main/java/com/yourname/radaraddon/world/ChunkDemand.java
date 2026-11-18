@@ -10,6 +10,8 @@ import net.minecraft.nbt.visitors.CollectFields;
 import net.minecraft.nbt.visitors.FieldSelector;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.Ticket;
+import net.minecraft.server.level.TicketType;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraftforge.event.level.LevelEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
@@ -55,7 +57,10 @@ public final class ChunkDemand {
 	private static final Map<Object, ChunkDemandWorld> BY_MANAGER = new IdentityHashMap<>(), BY_TRACKER = new IdentityHashMap<>();
 	private static ChunkDemandWorld now;
 	private static boolean replaying, broken, said;
-	private static Method again;
+	private static Method again, put;
+	private static boolean handing, brokenView;
+	private static final int HAND_BACK = 48;
+	private static final Map<Object, Boolean> VIEW_TYPES = new IdentityHashMap<>();
 	private static java.lang.reflect.Field viewField;
 	private static boolean noView;
 
@@ -107,6 +112,86 @@ public final class ChunkDemand {
 		w.held.add(pos);
 		w.heldEver++;
 		return true;
+	}
+
+	/**
+	 * Any ticket is about to be put on a chunk (`add`) or taken off it, at the world's distance manager. A view ticket of
+	 * another mod's own kind (C2ME's no-tick view distance: its "c2me_no_tick_vd" covers the view beyond the simulation
+	 * distance, a ticket a chunk, a few at a time, taken back when the chunk leaves the view, and so leaves the same work
+	 * behind as vanilla's does) is held back by the same rule as vanilla's player ticket, and put on after all when the
+	 * reason is gone. True: leave it be. (C2ME, 0.2.0 alpha 12 read: with no ticket there is no chunk holder, and its own
+	 * wait for the chunk ends at once; when it takes the ticket back, there is none to take.) Vanilla's own player ticket
+	 * is not handled here: see {@link #intercept}.
+	 */
+	public static boolean interceptView(Object manager, long pos, Ticket<?> ticket, boolean add) {
+		if (handing || ticket == null) return false;
+		Object type = ticket.getType();
+		if (type == TicketType.PLAYER) return false;
+		Boolean view = VIEW_TYPES.get(type);
+		if (view == null) {
+			String name = String.valueOf(type).toLowerCase(java.util.Locale.ROOT);
+			VIEW_TYPES.put(type, view = name.contains("no_tick") || name.contains("notick"));
+		}
+		if (!view || !RiderChunkGate.onServerThread()) return false;
+		ChunkDemandWorld w = BY_MANAGER.get(manager);
+		if (w == null) w = find(manager);
+		if (w == null) return false;
+		if (!add) return w.heldView.remove(pos) != null;
+		if (brokenView || !holds(w, ChunkPos.getX(pos), ChunkPos.getZ(pos))) return false;
+		if (put == null && !resolvePut()) return false;
+		w.manager = manager;
+		w.heldView.put(pos, ticket);
+		w.heldViewEver++;
+		return true;
+	}
+
+	/** Vanilla's own "put this ticket on this chunk" of the distance manager (package-private; named differently in the game as shipped). */
+	private static boolean resolvePut() {
+		for (String name : new String[]{"m_140784_", "addTicket"}) {
+			try {
+				Method m = net.minecraft.server.level.DistanceManager.class.getDeclaredMethod(name, long.class, Ticket.class);
+				m.setAccessible(true);
+				put = m;
+				return true;
+			} catch (ReflectiveOperationException | RuntimeException e) {
+				// the other name
+			}
+		}
+		brokenView = true;
+		RadarAddonMod.LOGGER.warn("[ChunkDemand] vanilla's ticket method was not found; other mods' view tickets are not held back");
+		return false;
+	}
+
+	/** What of another mod's view tickets was held back and need not be any more: put on, nearest first, a ring of chunks a turn. */
+	private static void handBackView(ChunkDemandWorld w) {
+		if (w.heldView.isEmpty() || w.manager == null || put == null) return;
+		int done = 0, waiting = 0;
+		for (it.unimi.dsi.fastutil.objects.ObjectIterator<it.unimi.dsi.fastutil.longs.Long2ObjectMap.Entry<Object>> it = w.heldView.long2ObjectEntrySet().fastIterator(); it.hasNext(); ) {
+			it.unimi.dsi.fastutil.longs.Long2ObjectMap.Entry<Object> e = it.next();
+			long pos = e.getLongKey();
+			int cx = ChunkPos.getX(pos), cz = ChunkPos.getZ(pos);
+			if (holds(w, cx, cz)) continue;
+			if (done >= HAND_BACK || (RiderChunkGate.viewers(w.dimension, cx, cz, 64) >> 2) > w.ring) {
+				waiting++;
+				continue;
+			}
+			Object ticket = e.getValue();
+			it.remove();
+			w.releasedViewEver++;
+			done++;
+			handing = true;
+			try {
+				put.invoke(w.manager, pos, ticket);
+			} catch (ReflectiveOperationException | RuntimeException x) {
+				brokenView = true;
+				RadarAddonMod.LOGGER.error("[ChunkDemand] could not put a held view ticket on its chunk; other mods' view tickets are no longer held back in this run", x);
+			} finally {
+				handing = false;
+			}
+			if (brokenView) return;
+		}
+		// (nothing left to hand back: start from the players again next time; some left further out: a ring further)
+		w.ring = waiting == 0 ? 0 : done < HAND_BACK ? Math.min(64, w.ring + 1) : w.ring;
 	}
 
 	/** Is the ticket of this view chunk to be held back now? */
@@ -269,6 +354,7 @@ public final class ChunkDemand {
 			if (w.whole.size() > 400_000) w.whole.clear();
 			if (w.areaWhole.size() > 400_000) w.areaWhole.clear();
 		}
+		if ((tick & 1) == 0) handBackView(w);
 		if (w.held.isEmpty() || (tick & 1) != 0 || w.tracker == null || again == null) return;
 		for (LongIterator it = w.held.iterator(); it.hasNext(); ) {
 			long pos = it.nextLong();
@@ -330,13 +416,17 @@ public final class ChunkDemand {
 		again = null;
 		viewField = null;
 		noView = false;
+		put = null;
+		handing = false;
+		brokenView = false;
+		VIEW_TYPES.clear();
 	}
 
 	/** One line for /radar_vsahead and the bench, a world; null if the world has not been seen. */
 	public static String status(ServerLevel level) {
 		ChunkDemandWorld w = BY_MANAGER.get(level.getChunkSource().chunkMap.getDistanceManager());
 		if (w == null) return null;
-		return String.format(java.util.Locale.ROOT, "view chunks held back now %d (ever %d, handed back %d); looked up on disk %d (%d waiting, %d failed), known saved whole %d%s",
-				w.held.size(), w.heldEver, w.releasedEver, w.lookedUp, w.asked.size(), w.lookUpsFailed, w.whole.size(), broken ? "; OFF: vanilla's ticket method not found" : "");
+		return String.format(java.util.Locale.ROOT, "view chunks held back now %d (ever %d, handed back %d), of other mods' view tickets %d (ever %d, handed back %d); looked up on disk %d (%d waiting, %d failed), known saved whole %d%s",
+				w.held.size(), w.heldEver, w.releasedEver, w.heldView.size(), w.heldViewEver, w.releasedViewEver, w.lookedUp, w.asked.size(), w.lookUpsFailed, w.whole.size(), broken || brokenView ? "; OFF in part: a vanilla ticket method was not found" : "");
 	}
 }
