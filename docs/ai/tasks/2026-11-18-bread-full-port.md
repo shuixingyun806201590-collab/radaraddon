@@ -2,10 +2,10 @@
 
 > 给执行者：这张卡是总卡，定盘点结论、兼容方案、移植规则和分批；每一批另开批次卡（先审卡再写代码）。第 4 段验收不许删改。
 
-- 状态：草稿 r2（按审卡 r1 的 H1–H6、M1、M3、M4、L1、L2 修改，待复审）
+- 状态：草稿 r3（审卡 r1 意见 + 用户 11-18 对追问的答复，待复审）
 - 来源：用户 11-18（整合会话 session_01SwoeVDMmcxhb1tnsJRg9fP 转述 + 本会话直接答复）：把面包军火库（mianbao's ModernWarfare 2.7.0，modId `mianbaos_modernwarfare`）所有东西并进本模组，在创造页按 CTAB-1 分类给出。
-- 授权：用户 11-18 确认作者 45185 同意合并与分发，并向用户提供过源码；原 jar 在孤儿分支 `origin/vendor/mianbao-2.7.0`（只读，永不合并）。授权凭据（作者原话）由用户保存，仓库不存原文，本卡只记“用户 11-18 确认”（审卡 r1 M4）。
-- 第三方内容排除（M4）：jar 里不属于作者原创的部分不移植，除非另有许可——jarjar 的 `mixinextras-forge-0.5.0`（MIT 依赖库，不从面包 jar 带入，需要时本模组另行声明）；`takeaseat` 包（座椅，疑似参考同名模组）、`MianbaosModernwarfareModPlayerAnimationAPI`（MCreator 插件生成）、`gravity/Hxg*` 与 `Hxg*Mixin`（前缀非作者）三组列为“来源待确认”，相应批次开工前请用户向作者确认。
+- 授权：用户 11-18 确认作者 45185 同意合并与分发，并向用户提供过源码；原 jar 在孤儿分支 `origin/vendor/mianbao-2.7.0`（只读，永不合并）。作者授权给用户（11-18 用户确认）；授权凭据由用户保存，仓库不存原文（审卡 r1 M4）。
+- 第三方内容排除（M4）：jar 里不属于作者原创的部分不移植，除非另有许可——jarjar 的 `mixinextras-forge-0.5.0`（MIT 依赖库，不从面包 jar 带入，需要时本模组另行声明）；`takeaseat` 包（座椅，疑似参考同名模组）、`MianbaosModernwarfareModPlayerAnimationAPI`（MCreator 插件生成）、`gravity/Hxg*` 与 `Hxg*Mixin`（前缀非作者）三组逐个记来源，不在作者授权范围内的不移植；Hxg 重力系统已定不移植（§3.3c）。
 - 执行：Claude Opus 5.5 / 高（session_01AcTM7SJaWMzLVzCG6nTwts）；允许替代：无
 - 准入：能推送 GitHub；能跑离线脚本和 TK-017 容器真客户端；全模组编译由整合会话做。
 - 审查：Claude Opus 5.5 / 高（审查子会话，审卡、审代码分开）
@@ -37,7 +37,7 @@ jar 以注册类字节码为准（javap 取字符串常量），每个方块另�
 其他：按键 7、村民交易 16 组（涉及 16 种物品）、标签 46（含 `create`、`createbigcannons`、`c`、`forge`、`da` 命名空间）、战利品表 596、配方 0、MCreator 过程类 695。
 
 - “97 个字面引用”核清（r2 按注册表重算）：主模组按同一注册表注册的方块/物品 89 个（多为装饰块，**不得再注册**）；方块/物品里未注册、只作为字符串出现的 6 个（`bomb`、`electroopticalpod`、`medium_bomb`、`mortar`、`nuke`、`radar`），移植前用 `/radar_ctab dump` 的真注册表再核。
-- M1：`radaraddon:radio` 已是装饰块（`BreadDecoBlocks`），`MianbaoMissingMappings.resolve` 先找同 path，所以旧档 `radio → company_hall` 的别名**已失效**，旧档 `radio` 落到装饰块。ID 不动；B1 里把这条别名删掉或注明“只在无同名时生效”。
+- M1：`radaraddon:radio` 已是装饰块（`BreadDecoBlocks`），`MianbaoMissingMappings.resolve` 先找同 path，所以旧档 `radio → company_hall` 的别名**已失效**，旧档 `radio` 落到装饰块。ID 不动；用户 11-18 认可旧档 `radio` 落到装饰电台。B1 里把这条别名删掉或注明“只在无同名时生效”。
 - L2：声音 `missile_explode` 本模组已有同名（`init/ModSounds.java:17`）但内容不同，保留本模组版本，不导入面包音频。
 - `MianbaoMissingMappings`（`bread/MianbaoMissingMappings.java:24`）只重映射方块、物品、实体、方块实体、声音、粒子；同 path 优先，另有 `radio→company_hall`、`seatblock_2→seatblock`、烟幕发射器几条别名。**菜单、药水效果没覆盖。**
 - 已有移植范围：弹药与航空挂架（`bread/BREAD_PORT_README.txt`）；移植脚本 `D:\5\_ia_tmp\port_bread_racks.py` 不在仓库。
@@ -89,11 +89,11 @@ jar 以注册类字节码为准（javap 取字符串常量），每个方块另�
 | antitankmissilelaunchermode、portableantitankrocketgui | 未移植 | 保留（B2 反坦克发射器） |
 | mortarchange、firesurpportsmokegrenadeguirework | 未移植 | 保留（迫击炮/烟幕呼叫） |
 | targetpointergui | 未移植 | 合并：面包目标指示器方块的交互改走本模组目标指示器的配置界面（本模组那边是网络包配置，没有 MenuType），面包这个菜单类型不再注册 |
-| radioworkgui | 未移植 | 删除：旧存档 `radio` 已别名到 `company_hall`，呼叫支援功能由本模组电台承担 |
+| radioworkgui | 未移植 | 删除：`radaraddon:radio` 已是装饰电台（审卡 r1 M1），旧档 `radio` 同 path 落到装饰电台（用户 11-18 认可），装饰块没有界面；呼叫支援功能由本模组电台承担 |
 | radargui | 未移植 | 删除：面包雷达方块改为装饰/保留外形，雷达功能用本模组雷达；旧档 `radar` 方块保持同名、去掉界面 |
 | autocannongui、heavymachinegungui、autoreloadsystemgui | 未移植 | 先保留（B3）；之后评估并入 TURRET 装填（PL-023）的可能 |
 
-**按键（7）**——用户 11-18 定（经整合会话再确认，覆盖之前“全部不绑定”的写法）：**合并 + 去冲突**。4 个默认 X 的键合并为一个“手持装备动作”键；弹药类型配置保留；切换放大倍率（V）、RPG 装填（R）默认不绑定或并入本模组已有装填键（B3 卡核实）。**事实更正（审卡 r1 H6）**：本模组 X（`HUD_FIRE`、`MANPADS_AIM`）、Y（`HUD_RADAR_RANGE`）、V（`HUD_EW`）、R（`TEL_HOIST_UP`）都已占用，所以合并后的动作键和弹药类型键默认放在 X、Y 也会冲突；在用户再定之前，按“全部默认不绑定”实现（整合会话已转问用户）。下表为原始数据：
+**按键（7）**——用户 11-18 定（经整合会话再确认，覆盖之前“全部不绑定”的写法）：**合并 + 去冲突**。4 个默认 X 的键合并为一个“手持装备动作”键；弹药类型配置保留；切换放大倍率（V）、RPG 装填（R）默认不绑定或并入本模组已有装填键（B3 卡核实）。**审卡 r1 H6 与用户 11-18 答复**：本模组 X（`HUD_FIRE`、`MANPADS_AIM`）、Y（`HUD_RADAR_RANGE`）、V（`HUD_EW`）、R（`TEL_HOIST_UP`）都已占用。用户：“HUD 是要在机载雷达开启后才使用，地面装备用不了机载雷达”——**保留默认 X（手持装备动作）和 Y（弹药类型）**，按场合分开：合并后的“手持装备动作”键、弹药类型键只在手持面包装备时生效；`HUD_FIRE`、`HUD_RADAR_RANGE` 只在机载雷达开启时生效；`MANPADS_AIM` 按手持便携防空导弹判定。实现用各键自己的 `KeyConflictContext`（判定函数：手持物 / 机载雷达状态），使 Forge 不报冲突、按键只派给当前场合那一个。V、R 照旧默认不绑定或并入已有装填键。B3 验收：容器真客户端三种场景（机载 HUD 开、手持便携防空导弹、手持面包装备）各按 X、Y，只触发对应那一个。下表为原始数据：
 | 键 | 默认 | 建议 |
 |---|---|---|
 | 激光指示器工作、目标指示器工作、坐标设置器远程设置、弹簧刀无人机空爆 | 都是 X | 合并为一个“手持装备动作”键（X），按手持物品分派 |
@@ -119,8 +119,8 @@ jar 以注册类字节码为准（javap 取字符串常量），每个方块另�
 | AT `ArmorItem.ARMOR_MODIFIER_UUID_PER_TYPE` | 需要时加进本模组 AT（护甲物品） | B4 |
 | mixinextras | 不从面包 jar 带；改写后的 Mixin 用到再单独声明依赖 | — |
 | 消息类 26 个 | 一律走面包的 `PACKET_HANDLER`（`radaraddon:bread_mw`），**不进主通道**（H5）；每批写明新增消息编号；`bread_mw` 协议版本每批加 1 | B2–B4 |
-| 9 个生物群系修改器（无人机自然刷出） | **待用户定**：建议不移植（敌对无人机会出现在所有整合包世界），保留刷怪蛋与命令 | B2 |
-| `mianbao` 命令 | 保留，改到本模组命令注册，只给管理员 | B4 |
+| 9 个生物群系修改器（无人机自然刷出） | **不移植**（用户 11-18）；刷怪蛋保留 | — |
+| `mianbao` 命令（刷无人机、制造爆炸） | **不移植**（用户 11-18） | — |
 | 原版/第三方命名空间空标签 | 不移植 | — |
 
 ### 3.4 明确不做
