@@ -14,8 +14,8 @@ import java.util.Random;
  */
 public final class SoldierBrain {
     public static final int MOVE = 0, HOLD = 1, ENGAGE = 2, RELOAD = 3, COVER = 4, YIELD = 5, ADVANCE = 6, HUNT = 7, PATROL = 8,
-            ANGLE = 9, PEEK = 10, RETURN = 11, DUCK = 12;
-    static final String[] NAMES = {"move", "hold", "engage", "reload", "cover", "yield", "advance", "hunt", "patrol", "angle", "peek", "return", "duck"};
+            ANGLE = 9, PEEK = 10, RETURN = 11, DUCK = 12, WAIT = 13;
+    static final String[] NAMES = {"move", "hold", "engage", "reload", "cover", "yield", "advance", "hunt", "patrol", "angle", "peek", "return", "duck", "wait"};
     /** Moves the brain asks for (the goal turns them into points). */
     public static final int GO_NONE = 0, GO_GOAL = 1, GO_COVER = 2, GO_ASIDE = 3, GO_TACTIC = 4, GO_SEARCH = 5, GO_PATROL = 6,
             GO_PEEK = 7, GO_RETURN = 8, GO_DUCK = 9;
@@ -61,10 +61,21 @@ public final class SoldierBrain {
     public int peekType;
     /** SOLDIER-4B3: the running peek is a watch look (from HOLD); its RETURN goes back to the same hold. */
     boolean watchCycle;
+    /**
+     * SOLDIER-ANIM-P (riflemen, `tempo`): in the peek cycle PEEK -> RETURN -> WAIT -> PEEK; this peek's rounds and burst, whether it
+     * saw the target and the ticks since, ticks settled at the spot, a direct hit since it started; the wait's length and ticks;
+     * the last peek's type (a wide swing waits longer).
+     */
+    public final boolean tempo;
+    boolean cycle, peekSeen, cycleHit;
+    int peekShots, peekBurst, peekLostT, atPeekT, waitT, waitLen, cycleType;
+    private boolean oneSideWait;
+    private int dryPeeks;
 
     public SoldierBrain(int kind) {
         this.kind = SoldierKind.clamp(kind);
         gun = new SoldierGun(this.kind);
+        tempo = this.kind == SoldierKind.RIFLE;
     }
 
     public SoldierBrain step(SoldierSense s, Random rng) {
@@ -82,12 +93,22 @@ public final class SoldierBrain {
         lockT = s.target && s.locked ? lockT + 1 : 0;
         if (s.target) huntT = 0;
         int before = state;
+        oneSideWait = s.oneSide;
+        // SOLDIER-ANIM-P: this peek so far (counted before the decision: 4 unseen ticks -> back on the 4th)
+        if (state == PEEK) {
+            if (s.target) { peekSeen = true; peekLostT = 0; } else if (peekSeen) peekLostT++;
+            atPeekT = s.atPeek ? atPeekT + 1 : 0;
+        }
         // SOLDIER-4A #3: rifle suppression cadence - a burst of 3 every 30 ticks while it lasts
         boolean sup = rifleSuppress(s);
         if (sup) { if (supT % RIFLE_SUPPRESS_EVERY == 0) supLeft = RIFLE_SUPPRESS_ROUNDS; supT++; } else { supT = 0; supLeft = 0; supFired = false; }
         rifleSup = sup;
         state = choose(s);
         if (state != before) entered(before, rng);
+        // SOLDIER-ANIM-P: a target found while peeking - the weapon is already on the known spot
+        if (tempo && state == PEEK && s.target && !had) react = SoldierDuel.REACT_PREAIM;
+        if ((state == PEEK || state == RETURN) && s.newHit) cycleHit = true;
+        if (state == WAIT) waitT++;
         aiming = state == ENGAGE || state == ANGLE || state == PEEK;
         gun.tick(aiming);
         switch (state) {
@@ -119,8 +140,22 @@ public final class SoldierBrain {
                 }
                 break;
             }
-            case PEEK: pose = SoldierPose.AIM; go = GO_PEEK; peekT++; break;
+            case PEEK: {
+                pose = SoldierPose.AIM;
+                go = GO_PEEK;
+                peekT++;
+                // SOLDIER-ANIM-P: the rifleman fires its short burst from the peek itself (settled at the spot, reacted)
+                if (tempo && cycle && s.target && onTarget >= react && s.peekReady && !s.friendlyInLine && !s.throwing && peekShots < peekBurst
+                        && gun.ready() && s.shotRay.getAsBoolean()) {
+                    if (peekShots == 0) gun.burstLeft = peekBurst;
+                    gun.fire(rng);
+                    fire = true;
+                    peekShots++;
+                }
+                break;
+            }
             case RETURN: pose = SoldierPose.CROUCH; go = GO_RETURN; returnT++; break;
+            case WAIT: pose = SoldierPose.CROUCH; go = GO_NONE; break;
             case ENGAGE: {
                 pose = SoldierPose.AIM;
                 go = GO_NONE;
@@ -161,15 +196,66 @@ public final class SoldierBrain {
         if (state == ANGLE) angleT = 0;
         if (state == PEEK) peekT = 0;
         if (from == PEEK) peekRest = SoldierDuel.PEEK_REST;
+        // SOLDIER-ANIM-P: a rifleman's peek - the weapon MOUNT ticks from the shoulder, a fresh burst; leaving it, the gun's own
+        // burst and its pause do not carry into the next peek
+        if (tempo && state == PEEK) {
+            gun.raised = Math.max(gun.raised, SoldierKind.RAISE - SoldierDuel.MOUNT);
+            if (!watchCycle) cycle = true;
+            peekShots = 0;
+            peekBurst = between(rng, SoldierDuel.PEEK_BURST);
+            peekSeen = false;
+            peekLostT = 0;
+            atPeekT = 0;
+            cycleHit = false;
+            cycleType = peekType;
+        }
+        if (tempo && from == PEEK) {
+            // review S4: three peeks in a row that saw the target and could not fire (no shot ray, a mate in the line): end the cycle
+            dryPeeks = peekSeen && peekShots == 0 ? dryPeeks + 1 : 0;
+            if (dryPeeks >= 3) { cycle = false; dryPeeks = 0; }
+            gun.burstLeft = 0;
+            gun.cooldown = Math.min(gun.cooldown, SoldierKind.INTERVAL[kind]);
+        }
+        if (state == WAIT) {
+            waitT = 0;
+            waitLen = between(rng, oneSideWait || cycleType == SoldierDuel.WIDE ? SoldierDuel.WAIT_ONE : SoldierDuel.WAIT_BOTH);
+        }
+        if (cycle && state != PEEK && state != RETURN && state != WAIT && state != RELOAD) cycle = false;
         if (state == RETURN) returnT = 0;
+    }
+
+    /**
+     * The pose written to the entity: the brain's, or SIGNAL over an AIM while a contact call-out's hand sign runs. SOLDIER-ANIM-P
+     * (integration 11-18): not while peeking or on the way back - the peek fires as it shows itself (the call-out still sounds).
+     */
+    public static int shownPose(int pose, int state, boolean signalling) {
+        return signalling && pose == SoldierPose.AIM && state != PEEK && state != RETURN ? SoldierPose.SIGNAL : pose;
     }
 
     private int choose(SoldierSense s) {
         if (s.yieldTank) return YIELD;
         // SOLDIER-4A: a squad duck (aircraft / blast) - only while nothing is in sight: a soldier who sees a target fights on
         if (s.duck != SoldierThreats.NONE && !s.seen) return DUCK;
+        // SOLDIER-ANIM-P (review M2): the squad falls back - a peek comes home first, then the cycle ends (the old rules run on)
+        if (cycle && (s.fallback || s.retreating)) {
+            if (state == PEEK || state == RETURN && !s.atOrigin && returnT < COVER_RUN) return RETURN;   // review r2 N1: capped as the cycle's own
+            cycle = false;
+        }
+        // SOLDIER-ANIM-P: a magazine run dry while peeking - back home first, the reload there
+        if (cycle && gun.reloading() && (state == PEEK || state == RETURN && !s.atOrigin)) return RETURN;
         if (gun.reloading()) return RELOAD;
         boolean anti = SoldierKind.antiAir(kind), launcher = SoldierKind.launcher(kind);
+        if (cycle && s.target) {
+            // SOLDIER-ANIM-P: (0) hit since this peek began: back (before the hurt -> cover rule); (1) the burst from the peek;
+            // (2) done or too long: back; (3) back home: wait. A target seen while waiting ends the cycle (the old rules below).
+            int max = cycleType == SoldierDuel.WIDE ? SoldierDuel.PEEK_MAX_WIDE : SoldierDuel.PEEK_MAX_SHOULDER;
+            if (state == PEEK && cycleHit) return RETURN;
+            if (state == PEEK && peekShots < peekBurst && peekT < max && !s.friendlyInLine) return PEEK;
+            if (state == PEEK) return RETURN;
+            if (state == RETURN) return s.atOrigin || returnT >= COVER_RUN ? WAIT : RETURN;
+            if (state == WAIT) { cycle = false; gun.raised = Math.max(gun.raised, SoldierKind.RAISE - SoldierDuel.MOUNT); }
+        }
+        if (s.target && tempo && watchCycle && state == PEEK) { watchCycle = false; cycle = true; return PEEK; }   // a watch look met a target
         if (s.target) {
             // hit in the open with cover close by: run there first (once in a while), then fight from it
             if (state == COVER && coverT < COVER_RUN && !s.inCover) return COVER;
@@ -184,6 +270,24 @@ public final class SoldierBrain {
             // a fire fight from one spot for a while: change cover (a peek from somewhere else)
             if (!anti && state == ENGAGE && engageT >= repositionAt && s.coverNear && coverRest == 0) return COVER;
             return ENGAGE;
+        }
+        if (cycle) {
+            // SOLDIER-ANIM-P: the peek cycle with nothing in sight - look out, back, wait crouched, out again from the other side
+            int max = cycleType == SoldierDuel.WIDE ? SoldierDuel.PEEK_MAX_WIDE : SoldierDuel.PEEK_MAX_SHOULDER;
+            if (state == PEEK) {
+                boolean lookedOut = atPeekT >= SoldierDuel.SHOULDER_LOOK;
+                return cycleHit || peekSeen && peekLostT >= SoldierDuel.PEEK_LOST || !peekSeen && lookedOut || peekT >= max ? RETURN : PEEK;
+            }
+            if (state == RETURN) return s.atOrigin || returnT >= COVER_RUN ? WAIT : RETURN;
+            if (state == RELOAD) return WAIT;   // the reload done: back to waiting
+            if (state == WAIT) {
+                if (s.newHit || waitT >= SoldierDuel.WAIT_MAX) cycle = false;   // a new hit unseen, or too long: the old rules
+                else if (gun.low()) { gun.reload(); return RELOAD; }               // topped up while waiting, then back to waiting
+                else if (waitT < waitLen || s.hurt) return WAIT;                     // a hit still remembered waits on (WAIT_MAX)
+                else if (s.peek != SoldierDuel.NONE && lost < SoldierDuel.PEEK_WINDOW) { peekType = s.peek; return PEEK; }
+                else if (s.peekBlocked && lost < SoldierDuel.PEEK_WINDOW) return WAIT;   // review M4: mates on both lean-out cells (WAIT_MAX caps)
+                else cycle = false;
+            }
         }
         if (suppressing() || (state == ENGAGE || state == ADVANCE) && lost < AIM_HOLD) return ENGAGE;
         // SOLDIER-4B1: falling back / holding the fall-back point: no hunt, angle, peek or patrol - the walk to the point only

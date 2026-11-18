@@ -9,7 +9,7 @@ import com.yourname.radaraddon.RadarAddonMod;
  */
 public final class SoldierCost {
     private static long second = Long.MIN_VALUE, total, max;
-    private static int ticks, cells;
+    private static int ticks, cells, denied;
 
     private SoldierCost() {}
 
@@ -26,15 +26,23 @@ public final class SoldierCost {
         cells += n;
     }
 
+    /** SOLDIER-ANIM-P: a peek's per-tick look refused by the ray budget. */
+    public static void peekDenied(long now) {
+        if (!SoldierMob.DEBUG) return;
+        roll(now);
+        denied++;
+    }
+
     private static void roll(long now) {
         long sec = now / 20;
         if (sec == second) return;
         if (second != Long.MIN_VALUE && ticks > 0)
-            RadarAddonMod.LOGGER.info("[Soldier] cost goalNs {}/{} coverCells {}", total / ticks, max, cells);
+            RadarAddonMod.LOGGER.info("[Soldier] cost goalNs {}/{} coverCells {} peekLookDenied {}", total / ticks, max, cells, denied);
         second = sec;
         total = 0;
         max = 0;
         ticks = 0;
         cells = 0;
+        denied = 0;
     }
 }

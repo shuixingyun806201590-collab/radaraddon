@@ -50,6 +50,7 @@ public final class SoldierChecks {
         if (only.isEmpty() || only.contains("anim")) anim();
         if (only.isEmpty() || only.contains("animp")) animPeek();
         if (only.isEmpty() || only.contains("anim2")) anim2(root);
+        if (only.isEmpty() || only.contains("peek")) peekTempo();
         System.out.println("soldier checks: " + pass + " passed, " + fail + " failed");
         System.exit(fail == 0 ? 0 : 1);
     }
@@ -2621,5 +2622,348 @@ public final class SoldierChecks {
         check(SoldierRigPlan.model("rifle", SoldierRigPlan.HIGH_READY).equals("soldier_rifle_rigs_highready"), "animp: the high-ready clip's name matches build_soldier_rig.py");
         check(SoldierRigPlan.lower(SoldierPose.CROUCH, SoldierPose.AIM, true, SoldierGait.CLIP_STRAFE_L) == SoldierRigPlan.STRAFE_L
                 && SoldierRigPlan.lower(SoldierPose.CROUCH, SoldierPose.AIM, true, SoldierGait.CLIP_FORWARD) == SoldierRigPlan.WALK_LOW, "animp: a crouched sideways step (the way back) strafes; forward still walks low");
+    }
+    // ---------------- SOLDIER-ANIM-P: the peek tempo (riflemen) ----------------
+
+    /** A brain of this kind that saw a target one step ago (its lost counter small), then lost it. */
+    static SoldierBrain sawJustNow(int kind, SoldierSense sn, Random rng) {
+        SoldierBrain b = new SoldierBrain(kind);
+        sn.target = true; sn.seen = true;
+        b.step(sn, rng);
+        sn.target = false; sn.seen = false;
+        return b;
+    }
+
+    /** From the step that entered PEEK (t = 0): the target shows at tick k (settled at the spot); the tick of the first round, -1 if none by 40. */
+    static int firstShot(SoldierBrain b, SoldierSense sn, Random rng, int k) {
+        for (int t = 1; t <= 40; t++) {
+            sn.target = t >= k; sn.seen = sn.target;
+            sn.atPeek = true; sn.peekReady = true;
+            b.step(sn, rng);
+            if (b.fire) return t;
+        }
+        return -1;
+    }
+
+    /** A rifleman brought into its cycle's WAIT (a peek with nothing seen, back home). */
+    static SoldierBrain inWait(SoldierSense sn, Random rng) {
+        SoldierBrain b = sawJustNow(SoldierKind.RIFLE, sn, rng);
+        b.state = SoldierBrain.COVER;
+        sn.peek = SoldierDuel.SHOULDER;
+        b.step(sn, rng);   // -> PEEK
+        sn.atPeek = true;
+        for (int t = 0; t < 30 && b.state == SoldierBrain.PEEK; t++) b.step(sn, rng);
+        sn.atPeek = false; sn.atOrigin = true;
+        b.step(sn, rng);   // RETURN home -> WAIT
+        return b;
+    }
+
+    static void peekTempo() {
+        Random rng = new Random(47);
+        // integration 11-18: no hand sign while peeking or coming back (the call-out still sounds); elsewhere as before
+        check(SoldierBrain.shownPose(SoldierPose.AIM, SoldierBrain.PEEK, true) == SoldierPose.AIM && SoldierBrain.shownPose(SoldierPose.CROUCH, SoldierBrain.RETURN, true) == SoldierPose.CROUCH
+                && SoldierBrain.shownPose(SoldierPose.AIM, SoldierBrain.RETURN, true) == SoldierPose.AIM, "peek: no SIGNAL pose in PEEK / RETURN");
+        check(SoldierBrain.shownPose(SoldierPose.AIM, SoldierBrain.ENGAGE, true) == SoldierPose.SIGNAL && SoldierBrain.shownPose(SoldierPose.AIM, SoldierBrain.ENGAGE, false) == SoldierPose.AIM
+                && SoldierBrain.shownPose(SoldierPose.CROUCH, SoldierBrain.COVER, true) == SoldierPose.CROUCH, "peek: SIGNAL over AIM elsewhere as before");
+        {   // full review: the peek's first round starts the peek's own burst - one round left over from an earlier fight does
+            // not end the burst after one round (and its pause would outlast the peek)
+            SoldierSense c = new SoldierSense();
+            c.stoppedTicks = 10;
+            SoldierBrain cb = sawJustNow(SoldierKind.RIFLE, c, rng);
+            cb.state = SoldierBrain.COVER;
+            c.peek = SoldierDuel.SHOULDER;
+            cb.step(c, rng);
+            cb.gun.burstLeft = 1;
+            int first = firstShot(cb, c, rng, 1), rounds = first >= 0 ? 1 : 0;
+            for (int t = 0; t < 8 && cb.state == SoldierBrain.PEEK; t++) { cb.step(c, rng); if (cb.fire) rounds++; }
+            check(first >= 0 && rounds >= SoldierDuel.PEEK_BURST[0], "peek: a burst left over does not cut the peek's burst (" + rounds + " rounds)");
+        }
+        int bound2 = Math.max(SoldierDuel.MOUNT, 2 + SoldierDuel.REACT_PREAIM) + 1, bound6 = Math.max(SoldierDuel.MOUNT, 6 + SoldierDuel.REACT_PREAIM) + 1;
+        // 1 three ways into a peek, the target at k: the first round by max(MOUNT, k + REACT_PREAIM) + 1
+        for (int k : new int[]{2, 6}) {
+            int bound = k == 2 ? bound2 : bound6;
+            SoldierSense a = new SoldierSense();
+            a.goal = true; a.atGoal = true; a.watchPeek = true; a.stoppedTicks = 10;
+            SoldierBrain ab = new SoldierBrain(SoldierKind.RIFLE);
+            ab.step(a, rng);
+            a.watchPeek = false;
+            check(ab.state == SoldierBrain.PEEK, "peek: a watch look from HOLD");
+            int f1 = firstShot(ab, a, rng, k);
+            check(f1 >= 0 && f1 <= bound, "peek: HOLD-watch -> PEEK, target at " + k + ": first round " + f1 + " <= " + bound);
+            SoldierSense c = new SoldierSense();
+            c.stoppedTicks = 10;
+            SoldierBrain cb = sawJustNow(SoldierKind.RIFLE, c, rng);
+            cb.state = SoldierBrain.COVER;
+            c.peek = SoldierDuel.SHOULDER;
+            cb.step(c, rng);
+            check(cb.state == SoldierBrain.PEEK, "peek: COVER at the spot -> PEEK");
+            int f2 = firstShot(cb, c, rng, k);
+            check(f2 >= 0 && f2 <= bound, "peek: COVER -> PEEK, target at " + k + ": first round " + f2 + " <= " + bound);
+            SoldierSense w = new SoldierSense();
+            w.stoppedTicks = 10;
+            SoldierBrain wb = inWait(w, rng);
+            check(wb.state == SoldierBrain.WAIT, "peek: home -> WAIT (not ANGLE)");
+            w.atOrigin = true;
+            for (int t = 0; t < 45 && wb.state == SoldierBrain.WAIT; t++) wb.step(w, rng);
+            check(wb.state == SoldierBrain.PEEK, "peek: WAIT -> PEEK");
+            int f3 = firstShot(wb, w, rng, k);
+            check(f3 >= 0 && f3 <= bound, "peek: WAIT -> PEEK, target at " + k + ": first round " + f3 + " <= " + bound);
+        }
+        // control: the MG (unchanged) seeing a target from a peek turns to ENGAGE and needs the full raise
+        SoldierSense m = new SoldierSense();
+        m.stoppedTicks = 10;
+        SoldierBrain mb = sawJustNow(SoldierKind.LMG, m, rng);
+        mb.state = SoldierBrain.COVER;
+        m.peek = SoldierDuel.SHOULDER;
+        mb.step(m, rng);
+        int mRaised = mb.gun.raised;
+        int fm = firstShot(mb, m, rng, 2);
+        check(mb.state == SoldierBrain.ENGAGE && mRaised < SoldierKind.RAISE - SoldierDuel.MOUNT && (fm < 0 || fm >= 20), "peek: the MG unchanged (ENGAGE, no pre-raise, first round " + fm + ")");
+        SoldierSense sn2 = new SoldierSense();
+        SoldierBrain sb = sawJustNow(SoldierKind.SNIPER, sn2, rng);
+        sb.state = SoldierBrain.COVER;
+        sn2.peek = SoldierDuel.SHOULDER;
+        sb.step(sn2, rng);
+        check(sb.state == SoldierBrain.PEEK && sb.gun.raised < SoldierKind.RAISE - SoldierDuel.MOUNT, "peek: the marksman unchanged (no pre-raise)");
+        // 2 burst then back; seen then lost then back; never seen: not back early; PEEK_MAX
+        SoldierSense bs = new SoldierSense();
+        bs.stoppedTicks = 10;
+        SoldierBrain bb = inWait(bs, rng);
+        bs.atOrigin = true;
+        for (int t = 0; t < 45 && bb.state == SoldierBrain.WAIT; t++) bb.step(bs, rng);
+        bs.atOrigin = false;
+        int shots = 0, t2 = 0;
+        for (; t2 < 30 && (bb.state == SoldierBrain.PEEK || t2 == 0); t2++) {
+            bs.target = true; bs.seen = true; bs.atPeek = true; bs.peekReady = true;
+            bb.step(bs, rng);
+            if (bb.fire) shots++;
+        }
+        check(bb.state == SoldierBrain.RETURN && shots >= 2 && shots <= 3, "peek: a burst of 2-3 (" + shots + ") then back");
+        SoldierSense ls = new SoldierSense();
+        SoldierBrain lb = inWait(ls, rng);
+        ls.atOrigin = true;
+        for (int t = 0; t < 45 && lb.state == SoldierBrain.WAIT; t++) lb.step(ls, rng);
+        ls.atOrigin = false; ls.atPeek = false;
+        ls.target = true; ls.seen = true; ls.shotRay = () -> false;
+        lb.step(ls, rng);
+        ls.target = false; ls.seen = false;
+        int back = -1;
+        for (int t = 1; t <= 10 && back < 0; t++) { lb.step(ls, rng); if (lb.state == SoldierBrain.RETURN) back = t; }
+        check(back == SoldierDuel.PEEK_LOST, "peek: seen, then 4 ticks unseen: back (" + back + ")");
+        SoldierSense ns = new SoldierSense();
+        SoldierBrain nb = inWait(ns, rng);
+        ns.atOrigin = true;
+        for (int t = 0; t < 45 && nb.state == SoldierBrain.WAIT; t++) nb.step(ns, rng);
+        ns.atOrigin = false; ns.atPeek = false;
+        int nback = -1;
+        for (int t = 1; t <= 40 && nback < 0; t++) { nb.step(ns, rng); if (nb.state == SoldierBrain.RETURN) nback = t; }
+        check(nback >= SoldierDuel.PEEK_MAX_SHOULDER - 1 && nback <= SoldierDuel.PEEK_MAX_SHOULDER + 1, "peek: never seen, not at the spot: back at PEEK_MAX only (" + nback + ")");
+        // 3 hits: a new one in the peek -> back (not cover); an old one remembered does not cut the peek short
+        SoldierSense hs = new SoldierSense();
+        hs.stoppedTicks = 10;
+        SoldierBrain hb = inWait(hs, rng);
+        hs.atOrigin = true;
+        for (int t = 0; t < 45 && hb.state == SoldierBrain.WAIT; t++) hb.step(hs, rng);
+        hs.atOrigin = false; hs.target = true; hs.seen = true; hs.atPeek = true; hs.peekReady = true; hs.shotRay = () -> false;
+        hb.step(hs, rng);
+        hs.newHit = true; hs.hurt = true; hs.coverNear = true;
+        hb.step(hs, rng);
+        hs.newHit = false;
+        hb.step(hs, rng);
+        check(hb.state == SoldierBrain.RETURN, "peek: hit while peeking: back home, not a cover run (" + hb.stateName() + ")");
+        SoldierSense os = new SoldierSense();
+        os.stoppedTicks = 10;
+        SoldierBrain ob = inWait(os, rng);
+        os.atOrigin = true; os.hurt = true;
+        for (int t = 0; t < 70 && ob.state == SoldierBrain.WAIT; t++) ob.step(os, rng);
+        os.hurt = false;
+        for (int t = 0; t < 45 && ob.state == SoldierBrain.WAIT; t++) ob.step(os, rng);
+        check(ob.state == SoldierBrain.PEEK || ob.state != SoldierBrain.WAIT, "peek: a remembered hit: the wait ends by WAIT_MAX");
+        // 4 empty magazine: back, reload at home, then waiting again; a friendly in the line: back
+        SoldierSense es = new SoldierSense();
+        es.stoppedTicks = 10;
+        SoldierBrain eb = inWait(es, rng);
+        es.atOrigin = true;
+        for (int t = 0; t < 45 && eb.state == SoldierBrain.WAIT; t++) eb.step(es, rng);
+        es.atOrigin = false;
+        eb.gun.rounds = 1;
+        boolean sawReturn = false, reloadOut = false, waitAfter = false;
+        for (int t = 0; t < 200; t++) {
+            es.target = eb.state == SoldierBrain.PEEK; es.seen = es.target; es.atPeek = true; es.peekReady = true;
+            es.atOrigin = eb.state == SoldierBrain.RETURN && sawReturn;
+            eb.step(es, rng);
+            if (eb.state == SoldierBrain.RETURN) sawReturn = true;
+            if (eb.state == SoldierBrain.RELOAD && !sawReturn) reloadOut = true;
+            if (eb.state == SoldierBrain.WAIT && sawReturn && !eb.gun.reloading()) { waitAfter = true; break; }
+        }
+        check(sawReturn && !reloadOut && waitAfter, "peek: empty while peeking: back first, the reload at home, then waiting");
+        SoldierSense fs = new SoldierSense();
+        fs.stoppedTicks = 10;
+        SoldierBrain fb = inWait(fs, rng);
+        fs.atOrigin = true;
+        for (int t = 0; t < 45 && fb.state == SoldierBrain.WAIT; t++) fb.step(fs, rng);
+        fs.atOrigin = false; fs.target = true; fs.seen = true; fs.friendlyInLine = true;
+        fb.step(fs, rng);
+        fb.step(fs, rng);
+        check(fb.state == SoldierBrain.RETURN, "peek: a friendly in the line: back, no waiting about");
+        // 5 waits: home -> WAIT, 20-40 both sides, 30-40 one side; a target seen while waiting ends the cycle, weapon nearly up
+        int lo = 99, hi = -1, lo1 = 99;
+        for (int r = 0; r < 30; r++) {
+            Random rr = new Random(500 + r);
+            SoldierSense ws = new SoldierSense();
+            ws.oneSide = r % 2 == 1;
+            SoldierBrain wb = inWait(ws, rr);
+            ws.atOrigin = true;
+            int n = 0;
+            while (wb.state == SoldierBrain.WAIT && n < 80) { wb.step(ws, rr); n++; }
+            if (ws.oneSide) lo1 = Math.min(lo1, n); else { lo = Math.min(lo, n); hi = Math.max(hi, n); }
+            hi = Math.max(hi, n);
+        }
+        check(lo >= 20 && hi <= 41 && lo1 >= 30, "peek: waits " + lo + ".." + hi + " (one side from " + lo1 + ")");
+        SoldierSense tw = new SoldierSense();
+        SoldierBrain tb = inWait(tw, rng);
+        tw.target = true; tw.seen = true;
+        tb.step(tw, rng);
+        check(tb.state != SoldierBrain.WAIT && tb.state != SoldierBrain.PEEK && tb.gun.raised >= SoldierKind.RAISE - SoldierDuel.MOUNT, "peek: a target seen while waiting ends the cycle (" + tb.stateName() + "), weapon nearly up");
+        SoldierSense hw = new SoldierSense();
+        hw.stoppedTicks = 10;
+        SoldierBrain hwb = inWait(hw, rng);
+        hw.atOrigin = true;
+        for (int t = 0; t < 45 && hwb.state == SoldierBrain.WAIT; t++) hwb.step(hw, rng);
+        hw.atOrigin = false; hw.target = true; hw.seen = true; hw.atPeek = true; hw.peekReady = true; hw.shotRay = () -> false;
+        hwb.step(hw, rng);
+        hw.newHit = true;
+        hwb.step(hw, rng);
+        hw.newHit = false; hw.target = false; hw.seen = false;
+        // full review: the hit is taken in after this tick's choice - the peek turns back on the next tick; step on to WAIT
+        for (int t = 0; t < 20 && hwb.state != SoldierBrain.WAIT; t++) { if (hwb.state == SoldierBrain.RETURN) { hw.atPeek = false; hw.atOrigin = true; } hwb.step(hw, rng); }
+        check(hwb.state == SoldierBrain.WAIT, "peek: hit this round: back home and waiting (" + hwb.stateName() + ")");
+        hw.target = true; hw.seen = true;
+        hwb.step(hw, rng);
+        check(hwb.state != SoldierBrain.WAIT, "peek: hit this round and a target seen while waiting: out of the cycle (" + hwb.stateName() + ")");
+        SoldierSense nh = new SoldierSense();
+        SoldierBrain nhb = inWait(nh, rng);
+        nh.newHit = true;
+        nhb.step(nh, rng);
+        check(nhb.state != SoldierBrain.WAIT && nhb.state != SoldierBrain.PEEK, "peek: a new hit while waiting (shooter unseen): out of the cycle (" + nhb.stateName() + ")");
+        // review M5: an old hit remembered, a target seen in the peek, no new hit: it stays out and fires its burst
+        SoldierSense oh = new SoldierSense();
+        oh.stoppedTicks = 10;
+        SoldierBrain ohb = inWait(oh, rng);
+        oh.atOrigin = true;
+        for (int t = 0; t < 45 && ohb.state == SoldierBrain.WAIT; t++) ohb.step(oh, rng);
+        oh.atOrigin = false; oh.hurt = true;
+        int ohShot = firstShot(ohb, oh, rng, 2);
+        check(ohShot >= 0 && ohShot <= bound2, "peek: an old hit remembered does not cut a peek short - it fires (" + ohShot + ")");
+        // review M5: a hit remembered all along: the wait ends by WAIT_MAX (60)
+        SoldierSense hm = new SoldierSense();
+        SoldierBrain hmb = inWait(hm, rng);
+        hm.atOrigin = true; hm.hurt = true;
+        int inWait = 0;
+        while (hmb.state == SoldierBrain.WAIT && inWait < 100) { hmb.step(hm, rng); inWait++; }
+        check(inWait >= SoldierDuel.WAIT_MAX - 1 && inWait <= SoldierDuel.WAIT_MAX + 1, "peek: a remembered hit waits on, at most WAIT_MAX (" + inWait + ")");
+        // review M2: the squad falls back - out of the cycle (no peek from the wait), a peek comes home first
+        SoldierSense fq = new SoldierSense();
+        SoldierBrain fqb = inWait(fq, rng);
+        fq.fallback = true; fq.retreating = true; fq.goal = true;
+        fqb.step(fq, rng);
+        check(fqb.state != SoldierBrain.WAIT && fqb.state != SoldierBrain.PEEK, "peek: falling back ends the cycle (" + fqb.stateName() + ")");
+        SoldierSense fp = new SoldierSense();
+        SoldierBrain fpb = inWait(fp, rng);
+        fp.atOrigin = true;
+        for (int t = 0; t < 45 && fpb.state == SoldierBrain.WAIT; t++) fpb.step(fp, rng);
+        fp.atOrigin = false; fp.fallback = true; fp.retreating = true;
+        fpb.step(fp, rng);
+        check(fpb.state == SoldierBrain.RETURN, "peek: falling back while peeking: home first (" + fpb.stateName() + ")");
+        // review r2 N1: home reached -> out of the cycle (the fall-back walk); never home (a mate on the cell, no path) -> out by COVER_RUN
+        fp.atOrigin = true;
+        fpb.step(fp, rng);
+        check(fpb.state != SoldierBrain.RETURN && fpb.state != SoldierBrain.WAIT && fpb.state != SoldierBrain.PEEK, "peek: falling back, home reached: the fall-back runs (" + fpb.stateName() + ")");
+        SoldierSense fn = new SoldierSense();
+        SoldierBrain fnb = inWait(fn, rng);
+        fn.atOrigin = true;
+        for (int t = 0; t < 45 && fnb.state == SoldierBrain.WAIT; t++) fnb.step(fn, rng);
+        fn.atOrigin = false; fn.fallback = true; fn.retreating = true; fn.goal = true;
+        int fnT = 0;
+        while (fnb.state != SoldierBrain.PEEK && fnb.state == SoldierBrain.RETURN || fnT == 0) { fnb.step(fn, rng); fnT++; if (fnT > 200) break; }
+        check(fnT >= SoldierBrain.COVER_RUN - 1 && fnT <= SoldierBrain.COVER_RUN + 2 && fnb.state != SoldierBrain.RETURN, "peek: falling back, never home: out of RETURN by COVER_RUN (" + fnT + ", " + fnb.stateName() + ")");
+        // review M4: both lean-out cells taken by mates - it waits (up to WAIT_MAX), not out of the cycle
+        SoldierSense bl = new SoldierSense();
+        SoldierBrain blb = inWait(bl, rng);
+        bl.atOrigin = true; bl.peek = SoldierDuel.NONE; bl.peekBlocked = true;
+        int blWait = 0;
+        while (blb.state == SoldierBrain.WAIT && blWait < 100) { blb.step(bl, rng); blWait++; }
+        check(blWait >= SoldierDuel.WAIT_MAX - 1 && blWait <= SoldierDuel.WAIT_MAX + 1, "peek: both lean-out cells taken: waits for the next round (" + blWait + ")");
+        // review S4: three peeks seeing the target and unable to fire: the cycle ends
+        SoldierSense dr = new SoldierSense();
+        dr.stoppedTicks = 10;
+        SoldierBrain drb = inWait(dr, rng);
+        dr.shotRay = () -> false;
+        boolean ended = false;
+        for (int t = 0; t < 600 && !ended; t++) {
+            dr.atOrigin = drb.state == SoldierBrain.RETURN || drb.state == SoldierBrain.WAIT;
+            dr.target = drb.state == SoldierBrain.PEEK; dr.seen = dr.target; dr.atPeek = true; dr.peekReady = true;
+            drb.step(dr, rng);
+            ended = drb.state != SoldierBrain.PEEK && drb.state != SoldierBrain.RETURN && drb.state != SoldierBrain.WAIT && t > 5;
+        }
+        check(ended, "peek: three dry peeks (no shot ray) end the cycle (" + drb.stateName() + ")");
+        String gl = code(src("campaign/soldier/SoldierMoveControl.java"));
+        check(gl.contains("if (Math.hypot(mob.getX() - x, mob.getZ() - z) <= SoldierSlide.ARRIVE) { if (sliding) stopSlide(); return; }")
+                && gl.contains("if (lastStep > 0) mob.hasImpulse = true;"), "peek: contract: no slide re-armed at the spot; the impulse only while it moves");
+        String gg = code(src("campaign/soldier/SoldierBrainGoal.java"));
+        check(gg.contains("boolean walking = sense.moving || brain.tempo && slideActive();") && gg.contains("m.sliding() && m.lastStep() > 0"), "peek: contract: 'walking' only for a slide that moved the soldier (spread unchanged at the spot)");
+        // 6 the gun's burst and pause do not carry into the next peek: a real burst from a peek (the gun's own burst 3-5 leaves rounds,
+        // its pause 20-40 starts), home, the shortest wait, the next peek - its first round in time and a second one after it
+        boolean allOk = true;
+        String why = "";
+        for (int r = 0; r < 10; r++) {
+            Random rr = new Random(700 + r);
+            SoldierSense cs = new SoldierSense();
+            cs.stoppedTicks = 10;
+            SoldierBrain cb2 = inWait(cs, rr);
+            cs.atOrigin = true;
+            for (int n = 0; n < 45 && cb2.state == SoldierBrain.WAIT; n++) cb2.step(cs, rr);
+            cs.atOrigin = false;
+            int f0 = firstShot(cb2, cs, rr, 1);
+            for (int n = 0; n < 20 && cb2.state == SoldierBrain.PEEK; n++) cb2.step(cs, rr);
+            cs.target = false; cs.seen = false; cs.atOrigin = true;
+            for (int n = 0; n < 10 && cb2.state == SoldierBrain.RETURN; n++) cb2.step(cs, rr);
+            for (int n = 0; n < 45 && cb2.state == SoldierBrain.WAIT; n++) cb2.step(cs, rr);
+            cs.atOrigin = false;
+            int f = firstShot(cb2, cs, rr, 2);
+            int more = 0;
+            for (int t = 0; t < 8; t++) { cs.target = true; cs.seen = true; cb2.step(cs, rr); if (cb2.fire) more++; }
+            boolean ok = f0 >= 0 && f >= 0 && f <= bound2 && more >= 1;
+            if (!ok) why += " seed " + r + ": " + f0 + "/" + f + "/" + more;
+            allOk &= ok;
+        }
+        check(allOk, "peek: after a real burst and the shortest wait: the next peek's first round in time, a 2nd round follows" + why);
+        // 7 sides: the other one when both are open; next(): a wide swing only to an open run, else a shoulder peek
+        check(SoldierDuel.pickSide(1, true, true) == -1 && SoldierDuel.pickSide(-1, true, true) == 1 && SoldierDuel.pickSide(1, true, false) == -1
+                && SoldierDuel.pickSide(-1, false, true) == 1 && SoldierDuel.pickSide(1, false, false) == 0, "peek: pickSide alternates over two open sides");
+        int same = 0, last = 1;
+        for (int k = 0; k < 10; k++) { int sd = SoldierDuel.next(true, false, false, SoldierDuel.NONE, last, true, true, false, false, 0.1)[1]; if (sd == last) same++; last = sd; }
+        check(same == 0, "peek: consecutive shoulder peeks with both sides open never repeat a side (" + same + ")");
+        int[] wOne = SoldierDuel.next(true, true, false, SoldierDuel.NONE, -1, true, true, false, true, 0.1);
+        int[] wNone = SoldierDuel.next(true, true, false, SoldierDuel.NONE, -1, true, true, false, false, 0.1);
+        check(wOne[0] == SoldierDuel.WIDE && wOne[1] == 1 && wNone[0] == SoldierDuel.SHOULDER, "peek: a wide swing only to an open run; none open: a shoulder peek");
+        // 8 the slide: decelerates onto the point, never past it; a straight run through a wall is not passable
+        double x = 0;
+        int steps = 0;
+        boolean over = false;
+        while (steps < 10) { double[] st = SoldierSlide.step(x, 0, 1, 0, SoldierSlide.PEEK_SPEED); x += st[0]; steps++; over |= x > 1 + 1e-9; if (st[2] > 0) break; }
+        check(steps == 4 && !over && Math.abs(x - 1) < 1e-9, "peek: slide 1 block at 0.25: 4 steps, onto the point (" + steps + ", " + x + ")");
+        double[] r3 = SoldierSlide.step(0, 0, 1, 0, SoldierSlide.RETURN_SPEED);
+        check(Math.abs(r3[0] - SoldierSlide.RETURN_SPEED) < 1e-12 && SoldierSlide.step(0.9, 0, 1, 0, SoldierSlide.RETURN_SPEED)[0] < 0.1 + 1e-9, "peek: the last step is what is left");
+        SoldierGround wallG = grid(wall2(new int[][]{{2, 0}}));
+        check(SoldierSlide.passable(grid(Set.of()), 1, 0.5, 0.5, 4.5, 0.5) && !SoldierSlide.passable(wallG, 1, 0.5, 0.5, 4.5, 0.5) && !SoldierSlide.passable(grid(Set.of()), 1, 0.5, 0.5, 6.5, 0.5),
+                "peek: a straight run: open passes, a wall or over 4.5 blocks does not");
+        // 9 goal contracts: the next peek computed while not peeking (so while waiting); home: a look at once
+        String g = code(src("campaign/soldier/SoldierBrainGoal.java"));
+        check(g.contains("if (brain.tempo) { nextPeek(l, now, squad, trade, holding, watchAt); return; }") && g.contains("int[] nx = SoldierDuel.next("),
+                "peek: contract: duel computes the next peek by SoldierDuel.next whenever not peeking");
+        String home = g.substring(g.indexOf("if (brain.state == SoldierBrain.WAIT && lastState != SoldierBrain.WAIT) {"));
+        check(home.substring(0, home.indexOf('}')).contains("nextLook = now;") && home.substring(0, home.indexOf('}')).contains("aim = null;"), "peek: contract: home - a look at once, the old target dropped");
+        check(g.contains("mc.slideTo(to.x, to.z, go == SoldierBrain.GO_PEEK ? SoldierSlide.PEEK_SPEED : SoldierSlide.RETURN_SPEED);"), "peek: contract: peeks slide");
     }
 }
