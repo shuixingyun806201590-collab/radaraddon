@@ -193,6 +193,9 @@ public final class NpcParachutes {
 				forget(level.getServer(), id);              // gone without a leave event: drop him, his cable's hook too
 				continue;
 			}
+			if (lineLostInAir(mob, ref, level)) {
+				continue;                                   // armed: off the line, falling free
+			}
 			if (ticking(level, mob)) {
 				deckAfterExit(mob, ref, level);
 				tickHooked(mob, ref, level);
@@ -249,6 +252,35 @@ public final class NpcParachutes {
 		if (below > inFrame) {
 			ref.deck = new Vec3(ref.deck.x, feet.y + below, ref.deck.z);
 		}
+	}
+
+	/**
+	 * PA-3 (CREW 11-18, TK-019 7c): his line lost in the air outside the aircraft - its cable gone (the aircraft deleted,
+	 * the cable broken), the cable's ship gone, or the cable's chunk not there; the rule NpcJumpRules.armsOnLostLine. His
+	 * pack is armed as at the door instead of him coming off the line with nothing to open (it opens after his free fall,
+	 * StaticLineFall), as a jumper pulls his reserve. Otherwise (and frozen in an unticked chunk) nothing here: tickHooked
+	 * lets him go or waits as before. Run before tickHooked, kept out of it (pinned by PA-2 P1). True: armed, off the line.
+	 */
+	static boolean lineLostInAir(LivingEntity mob, StaticLineRef ref, ServerLevel level) {
+		if (mob.onGround() || mob.isPassenger() || !ticking(level, mob)) {
+			return false;
+		}
+		boolean lost = level.getChunkSource().getChunkNow(ref.cable.getX() >> 4, ref.cable.getZ() >> 4) == null
+				|| !(level.getBlockEntity(ref.cable) instanceof StaticLineCableBlockEntity)
+				|| VsPhysics.shipAt(level, ref.cable) == null && VsPhysics.isShipyardBlock(level, ref.cable);
+		if (!lost) {
+			return false;
+		}
+		double below = ref.exited ? Double.POSITIVE_INFINITY : StaticLineHooks.groundBelow(level, mob.position(), NpcJumpRules.EXIT_CLEAR + 1.0);
+		if (!NpcJumpRules.armsOnLostLine(true, mob.onGround(), mob.isPassenger(), ParachutePacks.worn(mob) && ParachuteItem.canDeploy(mob),
+				ref.exited, below)) {
+			return false;
+		}
+		double exitY = Double.isFinite(ref.exitY) ? Math.max(ref.exitY, mob.getY()) : mob.getY();
+		forget(level.getServer(), mob.getUUID());
+		armAgain(mob, level, exitY);
+		save(mob, NpcJumpRules.PHASE_ARMED, level.dimension(), ref.cable, exitY);
+		return true;
 	}
 
 	/** One tick of a hooked NPC, as StaticLineHooks.tick for a player; the decision NpcJumpRules.hooked. No messages. */
