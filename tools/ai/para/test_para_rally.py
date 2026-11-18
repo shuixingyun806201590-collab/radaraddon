@@ -36,6 +36,27 @@ public class RallyTest {
         ok(!ParaRallyRules.flat(false, false, false, 66, 60, level), "not flat: on a VS deck (world block under him is air, ground far below)");
         ok(!ParaRallyRules.flat(true, false, false, 64, 64, new int[]{64, 64, 66, 64, 64, 64, 64, 64}), "not flat: a neighbour 2 up (slope / pit)");
         ok(ParaRallyRules.flat(true, false, false, 64, 65, new int[]{65, 64, 63, 64, 64, 64, 64, 64}), "flat: steps of 1 round are fine");
+        // ---------------- user 11-18: the owner jumped -> rally at his point
+        ok(ParaRallyRules.rallyFrom(true) == ParaRallyRules.RALLY_OWNER && ParaRallyRules.rallyFrom(false) == ParaRallyRules.RALLY_FIRST, "rally from: owner jumped -> his point; stayed aboard -> first flat lander");
+        ok(ParaRallyRules.ownerRallyNow(true, 0), "owner: landed on flat ground -> his landing point at once");
+        ok(!ParaRallyRules.ownerRallyNow(false, ParaRallyRules.STEADY_TICKS - 1) && ParaRallyRules.ownerRallyNow(false, ParaRallyRules.STEADY_TICKS), "owner in water / tree / ship: his point once steady " + ParaRallyRules.STEADY_TICKS + " t");
+        {   // in water 30 t, ashore on flat ground 25 t: steady counts only ashore, the point is fixed on the 20th tick ashore
+            int st = 0, fixedAt = -1;
+            for (int k = 0; k < 55; k++) {
+                boolean ashore = k >= 30;
+                st = ParaRallyRules.steady(st, ashore || k % 3 == 0, !ashore, ashore);
+                if (fixedAt < 0 && ParaRallyRules.ownerRallyNow(false, st)) fixedAt = k;
+            }
+            ok(fixedAt == 30 + ParaRallyRules.STEADY_TICKS - 1, "owner: 30 t in the water, then ashore -> point fixed 20 t after he stands ashore (tick " + fixedAt + ")");
+        }
+        ok(ParaRallyRules.steady(15, true, false, false) == 0 && ParaRallyRules.steady(15, false, false, true) == 0 && ParaRallyRules.steady(15, true, true, true) == 0, "steady: off flat ground / in the air / in liquid -> starts again");
+        ok(ParaRallyRules.steady(4, true, false, true) == 5, "steady: on flat ground, out of liquid -> +1");
+        // ---------------- landing event (code review 8.4 M2)
+        ok(ParaRallyRules.onLanding(false, false, false) == ParaRallyRules.LAND_WAIT, "landing: CUT with the jumper not in the event -> wait (step() looks him up), not DEAD");
+        ok(ParaRallyRules.onLanding(false, false, true) == ParaRallyRules.LAND_WAIT, "landing: no jumper in the event at all -> wait");
+        ok(ParaRallyRules.onLanding(true, false, true) == ParaRallyRules.LAND_DEAD, "landing: jumper there and dead -> DEAD");
+        ok(ParaRallyRules.onLanding(true, true, true) == ParaRallyRules.LAND_ROLL, "landing: LANDED alive -> roll");
+        ok(ParaRallyRules.onLanding(true, true, false) == ParaRallyRules.LAND_WAIT, "landing: CUT alive -> no roll, wait for the ground");
         // ---------------- rally point
         ok(ParaRallyRules.pickRally(new boolean[]{true, true, true}, new boolean[]{true, true, true}, new long[]{30, 10, 20}) == 1, "rally: the earliest lander");
         ok(ParaRallyRules.pickRally(new boolean[]{true, false, true}, new boolean[]{true, true, true}, new long[]{30, 10, 20}) == 2, "rally: a dead first lander is skipped");
@@ -159,6 +180,11 @@ public class RallyTest {
 '''
 
 MUT = [
+    ("u1118 owner never decides", "ParaRallyRules.java", "return ownerJumped ? RALLY_OWNER : RALLY_FIRST;", "return RALLY_FIRST;"),
+    ("u1118 owner's water landing counts", "ParaRallyRules.java", "return landedFlat || steadyTicks >= STEADY_TICKS;", "return true;"),
+    ("u1118 steady ignores liquid", "ParaRallyRules.java", "return onGround && !inLiquid && flat ? ticks + 1 : 0;", "return onGround && flat ? ticks + 1 : 0;"),
+    ("m2 unknown jumper is dead (old)", "ParaRallyRules.java", "if (!jumperKnown) return LAND_WAIT;", "if (!jumperKnown) return LAND_DEAD;"),
+    ("m2 dead jumper waits", "ParaRallyRules.java", "if (!alive) return LAND_DEAD;", "if (!alive) return LAND_WAIT;"),
     ("rally-latest-lander", "ParaRallyRules.java", "landedAt[i] < landedAt[best]", "landedAt[i] > landedAt[best]"),
     ("rally-dead-not-skipped", "ParaRallyRules.java", "if (!alive[i] || !flat[i] ||", "if (!flat[i] ||"),
     ("rally-not-flat-taken", "ParaRallyRules.java", "if (!alive[i] || !flat[i] ||", "if (!alive[i] ||"),

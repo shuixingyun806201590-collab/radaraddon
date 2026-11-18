@@ -84,6 +84,9 @@ public class ParaFollowGoal extends Goal {
         } else {
             sinceProgress++;
         }
+        // code review 8.4 L3: a climb that ended while following is not looked at here (a failed one leaves him stuck: the
+        // stuck path below stops him and tells the owner) - taken so it does not stay in ParaClimb's table
+        ParaClimb.takeResult(mob.getUUID());
         if (sinceProgress >= ParaRallyRules.CLIMB_AFTER) {
             if (sinceProgress % 10 == 0 && ParaClimb.tryStart(level, mob, w.x, w.z)) return;
             if (!ParaRallyRules.stuck(sinceProgress) && ParaClimb.swimTo(mob, w.x, w.z)) return;

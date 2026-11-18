@@ -32,6 +32,13 @@ final class ParaRallyStick {
     int expected = 1, ring = 1, nextSlot;
     @Nullable Vec3 rally;
     @Nullable UUID rallyBy;
+    /**
+     * User 11-18: the owner who jumped with this stick (first seen under a canopy / down after the first exit), else null; the
+     * rally point is then his point ({@link ParaRallyRules#RALLY_OWNER}). His steady ticks, ticks gone, his point fixed.
+     */
+    @Nullable UUID ownerJumped;
+    int ownerSteady, ownerGone;
+    boolean ownerRally;
     long doneAt = -1;
     long lastTicked = Long.MIN_VALUE;
 
@@ -57,6 +64,7 @@ final class ParaRallyStick {
         return "gather " + id + " of " + members.size() + ": air " + n[ParaRallyRules.AIR] + " roll/gather " + (n[ParaRallyRules.ROLL] + n[ParaRallyRules.GATHER])
                 + " moving " + n[ParaRallyRules.MOVE] + " at " + n[ParaRallyRules.AT] + " lost " + n[ParaRallyRules.LOST] + " dead " + n[ParaRallyRules.DEAD]
                 + " gone " + n[ParaRallyRules.GONE] + (rally == null ? ", no rally point yet" : String.format(java.util.Locale.ROOT, ", rally (%.0f, %.0f, %.0f)", rally.x, rally.y, rally.z))
+                + (ownerJumped == null ? "" : ownerRally ? ", at the owner's point" : ", waiting for the owner to stand steady")
                 + (doneAt >= 0 ? ", closed" : "");
     }
 }

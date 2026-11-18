@@ -66,6 +66,24 @@ public final class ParaJumpRules {
         return Math.min(EXIT_CLEAR_MAX, EXIT_CLEAR_TICKS * speedPerTick);
     }
 
+    /**
+     * PA-3 code review 8.4 M1: through a side door the push stays inside what {@code ParaDoors.clearBehind} swept for that door
+     * (the outside cell and one more column out): pushed further (3-4 at 30-40 m/s) he could drift aft into a wing or tailplane
+     * the sweep never looked at.
+     */
+    public static final double SIDE_EXIT_MAX = 1.0;
+
+    /** A door opening across the flight (its way out square to the aft direction); no flight (aft 0, 0): not a side door. */
+    public static boolean sideDoor(int doorDx, int doorDz, int aftX, int aftZ) {
+        return (doorDx != 0 || doorDz != 0) && (aftX != 0 || aftZ != 0) && doorDx * aftX + doorDz * aftZ == 0;
+    }
+
+    /** {@link #exitClear}, capped at {@link #SIDE_EXIT_MAX} through a side door. */
+    public static double exitPush(double speedPerTick, boolean sideDoor) {
+        double k = exitClear(speedPerTick);
+        return sideDoor ? Math.min(k, SIDE_EXIT_MAX) : k;
+    }
+
     /** Seconds from the red light until the last of {@code n} jumpers is queued ({@code lastRouteSec}: his walk). */
     public static double redLead(int n, double lastRouteSec) {
         int k = Math.max(1, n);

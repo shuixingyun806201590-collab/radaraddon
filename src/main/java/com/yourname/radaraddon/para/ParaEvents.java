@@ -45,6 +45,17 @@ public final class ParaEvents {
         }
     }
 
+    /**
+     * PA-3 code review 8.4 L3: a climber discarded / killed / moved to another level keeps no climb entry (unloaded with
+     * his chunk he stays paused: that is the H3 pause).
+     */
+    @SubscribeEvent
+    public static void onLeave(net.minecraftforge.event.entity.EntityLeaveLevelEvent e) {
+        if (!(e.getEntity() instanceof ParatrooperEntity t) || e.getLevel().isClientSide()) return;
+        net.minecraft.world.entity.Entity.RemovalReason r = t.getRemovalReason();
+        if (r != null && (r.shouldDestroy() || r == net.minecraft.world.entity.Entity.RemovalReason.CHANGED_DIMENSION)) ParaClimb.forget(t.getUUID());
+    }
+
     @SubscribeEvent
     public static void onLand(ParachuteLandEvent e) {
         ParaJumps.landed(e);

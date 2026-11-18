@@ -94,14 +94,17 @@ public final class ParaRally {
         if (s0 != null && m0 != null && m0.phase == ParaRallyRules.AIR) {
             ParaRallyStick s = s0;
             ParaRallyMember m = m0;
-            if (!(e.jumper instanceof ParatrooperEntity t) || !t.isAlive()) {
+            boolean known = e.jumper != null, alive = e.jumper != null && e.jumper.isAlive();
+            int what = ParaRallyRules.onLanding(known, alive, e.outcome == ParachuteEntity.LANDED);
+            if (what == ParaRallyRules.LAND_DEAD || known && !(e.jumper instanceof ParatrooperEntity)) {
                 m.phase = ParaRallyRules.DEAD;
                 return;
             }
-            if (e.outcome != ParachuteEntity.LANDED) {
-                m.cut = true;                                            // no roll: he waits to be on the ground
+            if (what == ParaRallyRules.LAND_WAIT) {
+                m.cut = true;                                            // no roll: he waits to be on the ground (step() finds him)
                 return;
             }
+            ParatrooperEntity t = (ParatrooperEntity) e.jumper;
             land(level, s, m, t, now);
             m.phase = ParaRallyRules.ROLL;
             m.since = now;
@@ -118,6 +121,11 @@ public final class ParaRally {
                 s.ownerLandedAt.put(u, now);
                 s.ownerLandedPos.put(u, p.position());
                 s.ownerLandedFlat.put(u, flatAt(level, p.position()));
+                if (s.doneAt < 0) {                                          // user 11-18: he jumped -> his point is the rally point
+                    if (s.ownerJumped == null) ownerJumps(level, s, u);
+                    if (u.equals(s.ownerJumped) && !s.ownerRally && ParaRallyRules.ownerRallyNow(s.ownerLandedFlat.get(u), 0))
+                        setOwnerRally(level, s, p.position(), u, "came down on flat ground");
+                }
                 ParaJumps.log("owner %s down with gather %d at (%.1f, %.1f, %.1f)%s", p.getGameProfile().getName(), s.id, p.getX(), p.getY(), p.getZ(),
                         s.doneAt >= 0 ? " - after it closed: his men follow him" : "");
                 if (s.doneAt >= 0) {
@@ -165,7 +173,7 @@ public final class ParaRally {
 
     /** The rally point, once a flat-ground lander (or owner) is known; then every member's slot (M6: one he can stand on). */
     static void tryRally(ServerLevel level, ParaRallyStick s) {
-        if (s.rally != null) return;
+        if (s.rally != null || ParaRallyRules.rallyFrom(s.ownerJumped != null) == ParaRallyRules.RALLY_OWNER) return;   // user 11-18
         List<UUID> who = new ArrayList<>();
         List<Vec3> where = new ArrayList<>();
         List<Boolean> alive = new ArrayList<>(), flat = new ArrayList<>();
@@ -196,6 +204,75 @@ public final class ParaRally {
         for (ParaRallyMember m : s.members.values()) assignSlot(level, s, m);
         ParaJumps.log("gather %d: rally point (%.1f, %.1f, %.1f) where %s came down; %d slots for %d members so far", s.id, p.x, p.y, p.z, by, s.ring,
                 s.members.size());
+    }
+
+    /**
+     * User 11-18: the owner jumped with this stick. A rally point already taken from a trooper's landing is dropped (slots
+     * cleared, those at their slot walk again); until the owner's own point is fixed the ones down walk towards him.
+     */
+    static void ownerJumps(ServerLevel level, ParaRallyStick s, UUID owner) {
+        s.ownerJumped = owner;
+        s.ownerSteady = 0;
+        s.ownerGone = 0;
+        if (s.rally != null) {
+            ParaJumps.log("gather %d: the owner %s jumped - the rally point (%.1f, %.1f, %.1f) from %s is dropped, it will be where he comes down",
+                    s.id, owner, s.rally.x, s.rally.y, s.rally.z, s.rallyBy);
+            s.rally = null;
+            s.rallyBy = null;
+        } else {
+            ParaJumps.log("gather %d: the owner %s jumped - the rally point will be where he comes down", s.id, owner);
+        }
+        for (ParaRallyMember m : s.members.values()) {
+            m.slotSet = false;
+            m.best = Double.MAX_VALUE;
+            m.sinceProgress = 0;
+            if (m.phase == ParaRallyRules.AT) m.phase = ParaRallyRules.MOVE;
+        }
+    }
+
+    /** User 11-18: the owner's point (flat landing, or where he first stood steady) is the rally point; slots round it. */
+    static void setOwnerRally(ServerLevel level, ParaRallyStick s, Vec3 p, UUID owner, String why) {
+        s.ownerRally = true;
+        ParaJumps.log("gather %d: the owner %s %s at (%.1f, %.1f, %.1f) - the rally point", s.id, owner, why, p.x, p.y, p.z);
+        for (ParaRallyMember m : s.members.values()) {
+            m.best = Double.MAX_VALUE;
+            m.sinceProgress = 0;
+        }
+        setRally(level, s, p, owner);
+    }
+
+    /**
+     * User 11-18, every tick of an open gather: the owner seen under a canopy after the first exit has jumped; once down, his
+     * steady count (on the ground, out of liquid, on flat ground) fixes his point; gone for OWNER_GONE_TICKS -> the first flat
+     * lander again.
+     */
+    static void ownerTick(ServerLevel level, ParaRallyStick s, long now) {
+        if (s.ownerRally) return;
+        if (s.ownerJumped == null) {
+            if (now < s.firstExitAt) return;
+            for (UUID o : s.owners) {
+                ServerPlayer p = level.getServer().getPlayerList().getPlayer(o);
+                if (p != null && p.level() == level && p.getVehicle() instanceof ParachuteEntity) {
+                    ownerJumps(level, s, o);
+                    break;
+                }
+            }
+            return;
+        }
+        ServerPlayer p = level.getServer().getPlayerList().getPlayer(s.ownerJumped);
+        if (p == null || !p.isAlive() || p.level() != level) {
+            if (++s.ownerGone > ParaRallyRules.OWNER_GONE_TICKS) {
+                ParaJumps.log("gather %d: the owner %s who jumped is gone for %d t - back to the first lander on flat ground", s.id, s.ownerJumped, s.ownerGone);
+                s.ownerJumped = null;
+                s.ownerGone = 0;
+                tryRally(level, s);
+            }
+            return;
+        }
+        s.ownerGone = 0;
+        boolean down = !p.isPassenger() && p.onGround();
+        s.ownerSteady = ParaRallyRules.steady(s.ownerSteady, down, p.isInWater() || p.isInLava(), down && flatAt(level, p.position()));
+        if (ParaRallyRules.ownerRallyNow(false, s.ownerSteady)) setOwnerRally(level, s, p.position(), p.getUUID(), "stood steady " + s.ownerSteady + " t");
     }
 
     /** The next slot of the ring (M6: one he can stand on, else the next angle, else the rally point itself). */
@@ -244,12 +321,13 @@ public final class ParaRally {
                 }
                 continue;
             }
+            ownerTick(level, s, now);                                                 // user 11-18
             boolean anyAir = false;
             for (ParaRallyMember m : s.members.values()) {
                 step(level, s, m, now);
                 if (m.phase == ParaRallyRules.AIR) anyAir = true;
             }
-            if (s.rally == null && !anyAir) fallbackRally(level, s, now);           // H3-1
+            if (s.rally == null && !anyAir && s.ownerJumped == null) fallbackRally(level, s, now);   // H3-1 (not while the owner's point is pending)
             if (ParaRallyRules.done(s.phases())) finish(level, s, now);
             else if (ParaRallyRules.stale(s.lastTicked, now)) {                      // H3-3
                 ParaJumps.log("gather %d closed: nobody of it ticked for %d t (they stand by where they are)", s.id, ParaRallyRules.RALLY_KEEP);
@@ -306,7 +384,20 @@ public final class ParaRally {
     }
 
     static void move(ServerLevel level, ParaRallyStick s, ParaRallyMember m, ParatrooperEntity t, long now) {
-        if (!m.slotSet) return;                                                      // no rally point yet: he waits
+        // user 11-18: no slot yet but the owner jumped -> towards the owner (stops OWNER_NEAR from him); else he waits
+        boolean toOwner = !m.slotSet;
+        double tx, ty, tz;
+        if (toOwner) {
+            ServerPlayer p = s.ownerJumped == null ? null : level.getServer().getPlayerList().getPlayer(s.ownerJumped);
+            if (p == null || p.level() != level || !p.isAlive()) return;             // no rally point yet: he waits
+            tx = p.getX();
+            ty = p.getY();
+            tz = p.getZ();
+        } else {
+            tx = m.slotX;
+            ty = m.slotY;
+            tz = m.slotZ;
+        }
         if (!ParaRules.inWorld(t.getX(), t.getZ())) {
             lose(level, s, m, t, "on a ship");
             return;
@@ -317,8 +408,14 @@ public final class ParaRally {
             return;
         }
         if (ParaClimb.climbing(m.id)) return;                                        // R3: the walk and its clocks wait
-        double d = Math.hypot(m.slotX - t.getX(), m.slotZ - t.getZ());
-        if (ParaRallyRules.arrived(d)) {
+        double d = Math.hypot(tx - t.getX(), tz - t.getZ());
+        if (toOwner && d <= ParaRallyRules.OWNER_NEAR) {                             // near the owner: wait for his point
+            t.getNavigation().stop();
+            m.best = Double.MAX_VALUE;
+            m.sinceProgress = 0;
+            return;
+        }
+        if (!toOwner && ParaRallyRules.arrived(d)) {
             m.phase = ParaRallyRules.AT;
             t.getNavigation().stop();
             float yaw = (float) Math.toDegrees(s.trackYaw);
@@ -334,22 +431,22 @@ public final class ParaRally {
             m.sinceProgress++;
         }
         if (ParaRallyRules.stuck(m.sinceProgress)) {
-            lose(level, s, m, t, "no way to his slot");
+            lose(level, s, m, t, toOwner ? "no way to his owner" : "no way to his slot");
             return;
         }
         if (m.sinceProgress >= ParaRallyRules.CLIMB_AFTER) {
-            if (m.sinceProgress % 10 == 0 && ParaClimb.tryStart(level, t, m.slotX, m.slotZ)) return;
-            if (ParaClimb.swimTo(t, m.slotX, m.slotZ)) return;                    // in water: on to the bank, then climb
+            if (m.sinceProgress % 10 == 0 && ParaClimb.tryStart(level, t, tx, tz)) return;
+            if (ParaClimb.swimTo(t, tx, tz)) return;                              // in water: on to the bank, then climb
         }
-        if (ParaRallyRules.finalApproach(d)) {                                       // straight at the slot, not to its block's centre
+        if (!toOwner && ParaRallyRules.finalApproach(d)) {                           // straight at the slot, not to its block's centre
             t.getNavigation().stop();
             t.getMoveControl().setWantedPosition(m.slotX, m.slotY, m.slotZ, ParaRallyRules.JOG);
             return;
         }
         if (now < m.nextMove && t.getNavigation().isInProgress()) return;
         m.nextMove = now + ParaRallyRules.MOVE_EVERY;
-        double[] l = ParaRallyRules.leg(t.getX(), t.getZ(), m.slotX, m.slotZ);
-        double y = l[0] == m.slotX && l[1] == m.slotZ ? m.slotY : groundY(level, l[0], l[1], t.getY());
+        double[] l = ParaRallyRules.leg(t.getX(), t.getZ(), tx, tz);
+        double y = l[0] == tx && l[1] == tz && !toOwner ? ty : groundY(level, l[0], l[1], t.getY());
         t.getNavigation().moveTo(l[0], y, l[1], ParaRallyRules.JOG);
     }
 

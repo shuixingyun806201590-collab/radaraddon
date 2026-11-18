@@ -29,9 +29,14 @@ import java.util.Set;
  * ~10) he is skipped until that empty sky section gets compiled (~3 ticks under llvmpipe): 396 of 947 in-view frames, and in all
  * 396 the section was uncompiled and the dispatcher said "render".
  * <p>
- * Fix: a trooper riding a carrier / troop seat that the dispatcher wants drawn (frustum, his renderer's own hide rules) but vanilla
- * skipped this frame is drawn here, right after the entity pass, with the same transform vanilla uses. Nothing else is drawn
- * twice: a trooper vanilla drew (RenderLivingEvent.Post seen) is left alone. Client only, top-level.
+ * The same hit a jumper in his first ticks out of the door (29 frames after the cabin fix): he is in the plane's slipstream,
+ * in the same never-compiled sky sections.
+ * <p>
+ * Fix: a trooper riding a carrier / troop seat, or in the air (not on the ground, not in water: out of the door, under a canopy),
+ * that the dispatcher wants drawn (frustum, his renderer's own hide rules) but vanilla skipped this frame because his section is
+ * uncompiled is drawn here, right after the entity pass, with the same transform vanilla uses. Nothing is drawn twice: a trooper
+ * vanilla drew (RenderLivingEvent.Post seen) is left alone; one skipped for any other reason too. On the ground an uncompiled
+ * section means the terrain is not drawn either - left to vanilla. Client only, top-level.
  */
 @Mod.EventBusSubscriber(modid = "radaraddon", value = Dist.CLIENT)
 public final class ParatrooperShipDraw {
@@ -51,9 +56,11 @@ public final class ParatrooperShipDraw {
         if (e.getEntity() instanceof ParatrooperEntity) DRAWN.add(e.getEntity().getId());
     }
 
-    /** A trooper this fix may draw: riding a cabin carrier or a troop seat (both in the shipyard). */
-    static boolean onShipRide(Entity en) {
-        return en instanceof ParatrooperEntity && (en.getVehicle() instanceof ParaCarrierEntity || en.getVehicle() instanceof CrewSeatEntity);
+    /** A trooper this fix may draw: riding a cabin carrier or a troop seat (both in the shipyard), or in the air. */
+    static boolean mayDraw(Entity en) {
+        if (!(en instanceof ParatrooperEntity)) return false;
+        if (en.getVehicle() instanceof ParaCarrierEntity || en.getVehicle() instanceof CrewSeatEntity) return true;
+        return !en.onGround() && !en.isInWater();
     }
 
     @SubscribeEvent
@@ -73,7 +80,7 @@ public final class ParatrooperShipDraw {
         float pt = e.getPartialTick();
         MultiBufferSource.BufferSource buf = null;
         for (Entity en : mc.level.entitiesForRendering()) {
-            if (!onShipRide(en) || DRAWN.contains(en.getId())) continue;
+            if (!mayDraw(en) || DRAWN.contains(en.getId())) continue;
             if (!d.shouldRender(en, e.getFrustum(), cam.x, cam.y, cam.z)) continue;
             if (mc.levelRenderer.isChunkCompiled(en.blockPosition())) continue;   // skipped for another reason: leave it
             if (buf == null) buf = mc.renderBuffers().bufferSource();

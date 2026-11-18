@@ -168,4 +168,51 @@ public final class ParaRallyRules {
     public static boolean stale(long lastTickedAt, long now) {
         return lastTickedAt != Long.MIN_VALUE && now - lastTickedAt > RALLY_KEEP;
     }
+
+    /** Code review 8.4 M2: what a landing event (LANDED / CUT) does to a member still in the air. */
+    public static final int LAND_ROLL = 0, LAND_WAIT = 1, LAND_DEAD = 2;
+
+    /**
+     * {@code jumperKnown}: the event carries the entity (a CUT can come with him already out of this level - then step() looks
+     * him up: found on the ground he gathers, really dead he is DEAD; before the fix he was marked DEAD here). Known and dead:
+     * DEAD. LANDED: the roll. CUT: no roll, he waits to be on the ground.
+     */
+    public static int onLanding(boolean jumperKnown, boolean alive, boolean landedOutcome) {
+        if (!jumperKnown) return LAND_WAIT;
+        if (!alive) return LAND_DEAD;
+        return landedOutcome ? LAND_ROLL : LAND_WAIT;
+    }
+
+    // ------------------------------------------------------------------ user 11-18: the owner jumped -> rally at his point
+
+    /** Where the rally point comes from: the first lander on flat ground (owner stayed aboard), or the owner (he jumped). */
+    public static final int RALLY_FIRST = 0, RALLY_OWNER = 1;
+    /** The owner stands steady this many ticks running (on the ground, out of liquid, on flat ground) before his point counts. */
+    public static final int STEADY_TICKS = 20;
+    /** The owner who jumped gone (dead, logged out, another level) this long: back to the first flat lander. */
+    public static final int OWNER_GONE_TICKS = 200;
+    /** Walking towards the owner before his point is fixed: they stop this close to him (no crowding). */
+    public static final double OWNER_NEAR = 6.0;
+
+    /**
+     * User 11-18: "the owner jumped -> gather at the owner's landing point; the ones down first walk to him; the owner did not
+     * jump -> the first lander on flat ground as before". He jumped = seen under a canopy (or landed) after the stick's first exit
+     * while its gather is open.
+     */
+    public static int rallyFrom(boolean ownerJumped) {
+        return ownerJumped ? RALLY_OWNER : RALLY_FIRST;
+    }
+
+    /** The owner's steady count this tick: on the ground, out of liquid, on flat ground -> +1, else back to 0. */
+    public static int steady(int ticks, boolean onGround, boolean inLiquid, boolean flat) {
+        return onGround && !inLiquid && flat ? ticks + 1 : 0;
+    }
+
+    /**
+     * His point is fixed now: he landed on flat ground (his landing point), or - landed in water / a tree / on a ship - he has
+     * since stood steady {@link #STEADY_TICKS} running (the point where he first stood steady).
+     */
+    public static boolean ownerRallyNow(boolean landedFlat, int steadyTicks) {
+        return landedFlat || steadyTicks >= STEADY_TICKS;
+    }
 }
