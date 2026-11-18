@@ -453,6 +453,14 @@ public final class ParaBoarding {
             end(level, t, o, ship, "fell off the carrier");
             return;
         }
+        // K4 (container k4low 11-18): his last world point every tick he rides, not only while the carrier moves along the
+        // route - a jumper waiting in the door queue stands still in the cabin while the plane flies on (his point was 253
+        // blocks behind when the plane was deleted: set down out of the simulated area, frozen there 43 ticks)
+        Vec3 lw0 = VsPhysics.pointToWorld(ship, c.position(), false);
+        if (lw0 != null && ParaRules.inWorld(lw0.x, lw0.z)) {
+            o.lastWorld = lw0;
+            c.rememberWorld(lw0);
+        }
         List<ShipRouteStep> r = o.route;
         // PA-2 B1: a stay order holds him in the cabin until the plane is down, then the usual ending (off at the station)
         if (o.stay) {
