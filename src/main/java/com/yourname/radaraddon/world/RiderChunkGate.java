@@ -44,6 +44,15 @@ public final class RiderChunkGate {
 	/** See the player loop: how long after it was last fast a player whose own chunk is not there keeps the gate open; and how long "too fast for new chunks" lasts. */
 	private static final long LONG = 30_000_000_000L, TOO_FAST_LINGER = 2_000_000_000L;
 	private static final int NEAR = 12, NEAR_SHIP = 14;
+	/**
+	 * The same lingering counted in server ticks: either holds. By the clock alone, a server that stood still for longer
+	 * than the linger (one read that waited ten seconds for a chunk did it) came back to find nobody fast any more, shut
+	 * the gate, handed every held view back at once, and waited for chunks from then on: it never got out of that again
+	 * (11-18, container). A tick that never ran cannot have seen anybody slow down.
+	 */
+	private static final int LINGER_TICKS = 30, TOO_FAST_TICKS = 40;
+	/** m/s over the ground: a ship from this on is in motion, and what it carries does not wait for chunks in its own reads. */
+	private static final double CARRIED = 2.0;
 	/** Where the fast ships are: dimension (its key's hash), chunk x, chunk z, three numbers a ship. Replaced whole every tick by whoever knows the ships. */
 	private static volatile int[] HOT = new int[0];
 
@@ -93,6 +102,7 @@ public final class RiderChunkGate {
 			top = 0;
 			depth = 0;
 			strict = 0;
+			FastPlayerPlace.tickStart();
 			tick++;
 			if (TRACE && tick % 100 == 0) sayWaits();
 			return;
@@ -120,22 +130,44 @@ public final class RiderChunkGate {
 				// tick, the gate shut in just those ticks, the server waited for chunks again, fell further behind, and so on:
 				// seconds-long halts in the container.)
 				was.add(now, p.getX(), p.getZ());
-				if (was.faster(speed)) {
+				// (the ship that carries the player, as VS has it this moment: right in the first tick of a take-off and after
+				// a tick that took seconds, when what is measured over the last half second is not)
+				double carried = com.yourname.radaraddon.vs2.VsPhysics.carrierSpeed2(p);
+				if (was.faster(speed) || carried >= speed * speed) {
 					was.gate = was.fast = now;
+					was.gateTick = tick;
 					was.waitsForGround = true;
+					was.waitsOwnOnly = false;
 				}
-				if (was.faster(tooFast)) was.tooFast = now;
+				if (was.faster(tooFast) || carried >= tooFast * tooFast) {
+					was.tooFast = now;
+					was.tooFastTick = tick;
+				}
+				// Carried by a ship in motion at all: the player's own reads, and VS dragging it along, do not wait for a chunk
+				// (Forge has whatever is moved into a chunk load it at once). Nothing is answered "by place" for that; and when
+				// the ship has stopped where the chunk under the player is not there yet, as for one that was fast.
+				if (carried >= CARRIED * CARRIED) {
+					was.own = now;
+					was.ownTick = tick;
+					if (!was.waitsForGround || was.waitsOwnOnly) {
+						was.fast = now;
+						was.waitsForGround = true;
+						was.waitsOwnOnly = true;
+					}
+				}
 				// (where vanilla has this player's view centred: it follows the player's own packets, and can be chunks behind)
 				was.viewX = p.getLastSectionPos().x();
 				was.viewZ = p.getLastSectionPos().z();
 				// Stopped where nothing is loaded yet: shut then, the gate would have the player's own next tick wait for the
 				// chunk under it, behind everything else that is being made. It stays open until that chunk is there, once (and
 				// no longer than LONG after the player was last fast).
-				if (was.waitsForGround && now - was.gate > LINGER / 2) {
+				if (was.waitsForGround && now - (was.waitsOwnOnly ? was.own : was.gate) > LINGER / 2) {
 					if (now - was.fast > LONG || l.getChunkSource().getChunkNow(p.getBlockX() >> 4, p.getBlockZ() >> 4) != null) was.waitsForGround = false;
+					// (one that was only carried slowly: its own reads only, as while it was carried)
+					else if (was.waitsOwnOnly) was.own = now - LINGER / 2;
 					else was.gate = now - LINGER / 2;
 				}
-				if (now - was.gate <= LINGER) fast++;
+				if (gateOn(was, now)) fast++;
 			}
 		}
 		fastNow = fast;
@@ -171,10 +203,24 @@ public final class RiderChunkGate {
 			if (p.dimension != dimension) continue;
 			int d = Math.max(Math.abs(cx - p.viewX), Math.abs(cz - p.viewZ));
 			if (d < least) least = d;
-			if (now - p.tooFast <= TOO_FAST_LINGER) bits |= 1;
+			if (tooFastOn(p, now)) bits |= 1;
 			else if (d <= range) bits |= 2;
 		}
 		return bits | least << 2;
+	}
+
+	/** Is this player too fast for chunks to be made about it (and TOO_FAST_LINGER after)? As of the last tick's end. */
+	public static boolean tooFast(ServerPlayer p) {
+		RiderTrack was = PLAYERS.get(p);
+		return was != null && tooFastOn(was, System.nanoTime());
+	}
+
+	private static boolean gateOn(RiderTrack p, long now) {
+		return now - p.gate <= LINGER || tick - p.gateTick <= LINGER_TICKS;
+	}
+
+	private static boolean tooFastOn(RiderTrack p, long now) {
+		return now - p.tooFast <= TOO_FAST_LINGER || tick - p.tooFastTick <= TOO_FAST_TICKS;
 	}
 
 	public static long ticks() {
@@ -191,7 +237,10 @@ public final class RiderChunkGate {
 		if (e == null || !VsAheadConfig.riders()) return false;
 		if (e instanceof ServerPlayer p) {
 			RiderTrack was = PLAYERS.get(p);
-			if (was != null && System.nanoTime() - was.gate <= LINGER) return true;
+			if (was != null) {
+				long now = System.nanoTime();
+				if (gateOn(was, now) || now - was.own <= LINGER || tick - was.ownTick <= LINGER_TICKS) return true;
+			}
 		}
 		Entity on = e.getVehicle();
 		return on != null && on != e && fast(on);
@@ -267,7 +316,7 @@ public final class RiderChunkGate {
 		if (fastNow == 0) return false;
 		long now = System.nanoTime();
 		for (RiderTrack p : PLAYERS.values()) {
-			if (now - p.gate > LINGER || p.dimension != dim) continue;
+			if (!gateOn(p, now) || p.dimension != dim) continue;
 			int px = (int) Math.floor(p.x) >> 4, pz = (int) Math.floor(p.z) >> 4;
 			if (Math.abs(cx - px) <= NEAR && Math.abs(cz - pz) <= NEAR) return true;
 		}

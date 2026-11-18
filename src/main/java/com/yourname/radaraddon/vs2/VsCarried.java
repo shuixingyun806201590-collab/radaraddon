@@ -1,0 +1,48 @@
+package com.yourname.radaraddon.vs2;
+
+import com.yourname.radaraddon.RadarAddonMod;
+import net.minecraft.world.entity.Entity;
+import org.joml.Vector3dc;
+import org.valkyrienskies.core.api.ships.LoadedShip;
+import org.valkyrienskies.mod.common.VSGameUtilsKt;
+import org.valkyrienskies.mod.common.util.EntityDraggingInformation;
+import org.valkyrienskies.mod.common.util.IEntityDraggingInformationProvider;
+
+/**
+ * VSPEED-2b: the ship that carries an entity right now, as VS itself has it, and how fast that ship goes. What stands on
+ * a ship is dragged along by VS (its record of the ship last stood on); what sits in a seat rides an entity that lives
+ * in the ship's own chunks. Read at the moment it is asked, not worked out from where the entity has been: so it is
+ * right in the first tick of a take-off and after a tick that took seconds, when a speed measured over the last half
+ * second is not (11-18, container: six ships taking off a second after they had stopped over land never seen; one
+ * player dragged over a chunk border at 20 m/s had the server wait ten seconds for that chunk, and nothing after that
+ * counted as fast any more).
+ */
+public final class VsCarried {
+	private static boolean said;
+
+	private VsCarried() {
+	}
+
+	/** The square of the speed over the ground (m/s) of the ship that carries this entity; -1: none does, or it is not loaded. Server thread. */
+	public static double speed2(Entity e) {
+		try {
+			LoadedShip ship = null;
+			Entity root = e.getRootVehicle();
+			if (root != e) ship = VSGameUtilsKt.getShipObjectManagingPos(e.level(), root.blockPosition());
+			if (ship == null && e instanceof IEntityDraggingInformationProvider p) {
+				EntityDraggingInformation d = p.getDraggingInformation();
+				Long id = d == null || !d.isEntityBeingDraggedByAShip() ? null : d.getLastShipStoodOn();
+				if (id != null) ship = VSGameUtilsKt.getShipObjectWorld(e.level()).getLoadedShips().getById(id);
+			}
+			if (ship == null) return -1;
+			Vector3dc v = ship.getVelocity();
+			return v.x() * v.x() + v.z() * v.z();
+		} catch (Throwable t) {
+			if (!said) {
+				said = true;
+				RadarAddonMod.LOGGER.warn("[VsCarried] could not read which ship carries an entity; players on ships count as fast by their own speed only", t);
+			}
+			return -1;
+		}
+	}
+}

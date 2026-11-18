@@ -102,6 +102,8 @@ public class ServerLevel { public final ServerChunkCache cache=new ServerChunkCa
     "com/yourname/radaraddon/RadarAddonMod.java": """package com.yourname.radaraddon; public class RadarAddonMod { public static final String MOD_ID="radaraddon"; public static final Log LOGGER=new Log();
  public static class Log { public int warns, errors; public void warn(String s,Object... a){warns++;} public void error(String s,Object... a){errors++;} public void info(String s,Object... a){} } }""",
     "com/yourname/radaraddon/vs2/VsAheadConfig.java": "package com.yourname.radaraddon.vs2; public class VsAheadConfig { public static boolean on=true; public static boolean noNewChunks(){return on;} }",
+    # (its own test: tools/ai/test_vspeed2_place.py)
+    "com/yourname/radaraddon/world/FastPlayerPlace.java": "package com.yourname.radaraddon.world; public class FastPlayerPlace { public static int settles; public static void settle(Object manager){settles++;} }",
     # who has a chunk in view: a too-fast player anywhere in the world (bit 1), slow players' view centres (bit 2 within range)
     "com/yourname/radaraddon/world/RiderChunkGate.java": """package com.yourname.radaraddon.world; import java.util.*;
 public class RiderChunkGate { public static long tick; public static boolean tooFast; public static int fastX, fastZ; public static final List<int[]> slow=new ArrayList<>(); public static int lastRange;

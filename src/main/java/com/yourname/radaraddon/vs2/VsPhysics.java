@@ -568,6 +568,14 @@ public final class VsPhysics {
    }
 
    /**
+    * VSPEED-2b: the square of the speed over the ground (m/s) of the ship that carries this entity right now (it stands on
+    * it, or sits in a seat of it), or -1 when none does. Server thread.
+    */
+   public static double carrierSpeed2(net.minecraft.world.entity.Entity entity) {
+      return entity == null ? -1 : VsCarried.speed2(entity);
+   }
+
+   /**
     * VSPEED-2: the ground at (x, z) as the physics of a fast ship was given it ahead of the chunks (VsTerrainAhead.groundKnown):
     * the first free y over the generator's bare ground, or NaN where nothing is known. For AI ground readings where no chunk
     * is loaded. Server thread.
