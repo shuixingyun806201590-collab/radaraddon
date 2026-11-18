@@ -124,3 +124,28 @@
 - 别的模组若按 ID 引用 `radaraddon:bread_deco` 等创造页（极少见）会失效；目前未知有此依赖。
 
 ## 8 审查结论（审查者填，见 [REVIEW](../REVIEW.md)）
+
+### 审卡 r1（Claude Opus 5.5 / 高，审卡会话；对象 `feat/ctab1-subtabs@b338e099`，2026-11-18）
+**结论：修后可开工**。无阻断；2 条高、5 条中、4 条低，均为卡面问题，由执行者改卡（r4），审查者复审一次后开工。
+核对：基线 `34369cf6` 是 HEAD 祖先 ✓；分支只动本卡与交接 ✓；`merge-tree` 对 `origin/integrate-20261014@6a31b6f6` 无冲突；整合线自基线后在本卡涉及文件中只改了 `mixins.radaraddon.json` 一行（不影响本设计）。§2 行号逐条对过源码属实；`models/item` 实数 1554 ✓。
+
+**高**
+- H1 §3.6 漏了 7 个按页 key 往三页塞物品的事件监听：`GroundCoreRegistry.java:35`、`ShipCoreRegistry.java:34`、`BeamPdCreative.java:14`、`LineChargeRegistry.java:29`、`AmCreative.java:14` 引 `FleetRegistry.TAB`；`KgBombCreative.java:14`、`NordenSightRegistry.java:39` 引 `HeavyBombRegistry.TAB`。场景：照卡删 `TAB` → 编译失败；若执行者顺手把它们改指主页 → 与 `appendLeftovers` 重复加同一物品（Forge 事件与 displayItems 去重行为未核实，有崩溃/重复显示风险）。修法：§3.6 写死"删除这 7 处对三页的 `accept` 分支（物品都在 `radaraddon` 命名空间、不在 `hidden()`，已由 `appendLeftovers` 收进主页）"，并加验收子项：这些物品在"全部"里各出现且只出现一次。
+- H2 手持物品点按钮会被扔出（验收 11 有，设计没写怎么做到）。原版 `CreativeModeInventoryScreen.hasClickedOutside` 对 GUI 外区域（按钮就在 GUI 左外侧）返回 true，`slotClicked(null,-999,…)` 在非物品栏页会 `player.drop(carried)`；按下时按钮虽先消费点击，但 `mouseReleased` 路径与拖拽分堆（quickCraft）结束仍走 `hasClickedOutside`。修法：§3.1 加一项 Mixin：`hasClickedOutside` RETURN 处若坐标落在任一**可见**子分类按钮矩形内则改为 false（矩形由 `CreativeSubTabState` 提供，与 JEI 让位共用一份）；验收 11 补"左/右键、按下与松开都在按钮上、从物品格拖拽分堆松开在按钮上"三种，日志均无掉落实体。
+
+**中**
+- M1 Mixin 降级没写。本仓库 `mixins.radaraddon.json` `defaultRequire: 1`，签名对不上会直接崩客户端；仓库惯例见 `MixinScreenShaderGui.java:20`（`method = {"官方名","m_xxx_"}, remap = false, require = 0`）。修法：卡里写死照此惯例，两处注入都 `require = 0`；SRG 名由 javap 核对写进 §6；`selectTab` 注入未生效时 `ourTabSelected` 永远 false → 按钮不出现 = 功能整体关闭（安全降级），并在 `ScreenEvent.Init.Post` 首次打开创造背包时打一条 WARN；`refreshCurrentTabContents` 未生效时只在页内容重建后显示未过滤列表，下次点按钮自愈，记入 §7。另加：javap 确认 `selectTab` 只有一个 RETURN（TAIL 只注入最后一个 RETURN 前）。
+- M2 退让布局按卡上的条件永远不触发，验收 12 也测不出来。MC 的 GUI 缩放会自动压到界面宽 ≥320、高 ≥240，创造背包 `leftPos = (width-195)/2 ≥ 62`；两列只需 `leftPos ≥ 39`，所以 `leftPos < 44` 不可能成立。854×480 时缩放 4 会被压到 2（界面 427×240，`leftPos=116`）。修法：删除横排退让和"只画两个"的分支（死代码），改为断言最小界面下两列不越屏；验收 12 按 §4 规则在卡上申请改成"界面 320×240（如 960×720 缩放 3）和 854×480 最大缩放下，按钮全部在屏内、不压页签行/物品栏，日志打印按钮矩形与 `width/height/leftPos/topPos`"。不申请改就保留原文，但执行者须在 §6 说明为何退让分支从不触发。
+- M3 卡内前后矛盾，执行者会照错的一段做：§3.4 末两条仍写"本卡不加 JEI/EMI 编译依赖…另开小卡"，与 §3.7 冲突；§2 "build.gradle 无 JEI…（§7 问题 2）"已过时；§3.1 类表缺 `CtabJeiPlugin` 和 H2 的 Mixin；§3.3 一边说"按表的顺序"（SENSORS→MISSILES→LAUNCHERS…）一边说"LAUNCHERS 在 MISSILES 之前判断"；状态行写 r2，提交是 r3；§5 截图写 7–12，漏了 13–15。修法：统一成一份，§3.3 给出明确的判定顺序列表。
+- M4 覆盖率的数据源是 `models/item/*.json`，不等于实际注册的物品：有注册但模型是代码生成的物品会漏掉，残留/模板模型又会把 OTHER 撑大。修法：验收 1 的 harness 同时读一份 TK-017 跑出来的注册表转储（`radaraddon:*` 全部物品 path，进证据目录），两边求差集并打印；以注册表为准判 PASS。
+- M5 关键词太宽，会误伤：`kh`、`fab`（会命中 fabric）、`cell`、`esm`、`star`、`light`、`mine`（会命中 minecart）这类短词。修法：短词改成按 `_` 切词后整词匹配，或写进显式表；验收 3 的抽样里要有这些短词的反例各 1 条。
+
+**低**
+- L1 `build.gradle`：`compileOnly fg.deobf(files('libs/jei-…'))` 和现有 libs 写法一致，不用加条件判断——jar 缺了 `CtabJeiPlugin` 本身也编不过，容器本来就靠整合会话编。只做 compileOnly，`mods.toml` 不加 JEI 依赖 = 运行时不硬依赖 ✓。建议：把 jar 名和 SHA 登记到 `AGENTS_DEV_ENV.md` 的 libs 清单；卡里写明"除 JEI 外没有任何类引用 `CtabJeiPlugin`"、"`mods.toml` 不改"。
+- L2 JEI：`getGuiExtraAreas` 要每次现算可见按钮的矩形，不缓存；`getPluginUid` 用 `radaraddon:ctab`；原版 JEI 插件可能已经给创造背包注册过处理器，验收 15 要截图确认两个处理器都生效（书签栏让位，药水效果区不受影响）。
+- L3 三个页撤掉后，"建筑装饰"里不会混进技术方块：`BreadDecoBlocks.track()` 里 `IDS` 和 `TAB` 是同一批物品（`:81-83`），去掉 `isDeco` 只会放出原来装饰页里的东西；`hidden()` 其他条目（如 `laser_targeting_pod`、`jetradar`）照旧隐藏，不受影响。创造页不进存档，旧档物品的风险由验收 14 兜底 ✓。§1 说"服务端不换 jar 也能进"是靠创造页注册表不同步，目前只列在游戏内检查项里，建议在 §6 注明是推断还是实测。
+- L4 刷物品/经济：创造背包本来就无限取物，过滤 `menu.items` 后都要 `scrollTo` 才能刷新 45 格容器，否则会显示旧格子（错位，但不会多给物品，也不会删快捷栏，那是物品栏页的销毁格）。卡里已有 `scrollTo(0)` ✓；验收 8 截图时顺带核一下：首屏格子和过滤结果对得上。
+
+**测试设计评价**：验收 1–6 能量化（按 path 判 PASS/FAIL、≥30 条断言、≥5 个变异、`--old` 回归、OTHER ≤2%），加上 M4、M5 后覆盖够用；验收 7–15 有截图加日志计数，加上 H2 的三种点击和 M2 的改写后，界面风险基本覆盖。
+
+**复审只看**：H1、H2、M1–M5 改卡后的文字；低档执行时顺手处理即可。
