@@ -1524,7 +1524,10 @@ public final class ParaP3Flow {
             if (java.util.Objects.equals(atRally.get(i), atRally.get(j)))
                 closest = Math.min(closest, Math.hypot(atPos.get(i).x - atPos.get(j).x, atPos.get(i).z - atPos.get(j).z));
         int expectAt = m.equals("lost") ? stick.size() - 2 : stick.size();
-        check(String.format(Locale.ROOT, "acc3 gather closed (t=%d): at %d, lost %d, dead %d (at %d expected)", doneAt, at, lostN, deadN, expectAt), doneAt >= 0 && at == expectAt);
+        if (m.equals("ownerboat"))                                            // 8.5 N2: the owner's point is on the parked ship - slots under its deck
+            check(String.format(Locale.ROOT, "8.5 N2 gather closed (t=%d): at %d, lost %d (slots under the parked ship's deck), dead %d - all accounted for", doneAt, at, lostN, deadN),
+                    doneAt >= 0 && at + lostN == stick.size() && deadN == 0);
+        else check(String.format(Locale.ROOT, "acc3 gather closed (t=%d): at %d, lost %d, dead %d (at %d expected)", doneAt, at, lostN, deadN, expectAt), doneAt >= 0 && at == expectAt);
         check(String.format(Locale.ROOT, "acc3 at the close: each within AT_R %.1f of his slot (worst %.2f), pairwise in a gather >= 0.8 apart (closest %.2f)", AT_R, worstSlot,
                         closest == Double.MAX_VALUE ? Double.NaN : closest), doneAt >= 0 && worstSlot <= AT_R + 1e-6 && (closest == Double.MAX_VALUE || closest >= 0.8));
         if (doneAt >= 0 && lastLandingAt >= 0) {

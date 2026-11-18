@@ -55,6 +55,17 @@ public final class ParaP3Probe {
     static int standFrames, standOff;
     static int cabinHookFrames, cabinHookInBe, cabinHookSkipped, outLineFrames, outLineInBe, outLineSkipped;
     static boolean printed;
+    /** The parachute session's cabin line (feat/static-line-cabin): frames a cabin trooper had a cable block drawing his line. */
+    static int cabinLineFrames;
+    static final java.lang.reflect.Method CABIN_ON = cabinOn();
+
+    static java.lang.reflect.Method cabinOn() {
+        try {
+            return Class.forName("com.yourname.radaraddon.client.StaticLineCabinHooks").getMethod("on", net.minecraft.core.BlockPos.class, long.class);
+        } catch (ReflectiveOperationException ex) {
+            return null;
+        }
+    }
 
     @SubscribeEvent
     public static void onClientTick(TickEvent.ClientTickEvent e) {
@@ -131,9 +142,16 @@ public final class ParaP3Probe {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || ParaP3Flow.yardO == null) return;
         List<Object> hooks = new ArrayList<>();
-        for (int cx = ParaP3Flow.CABLE_X0; cx <= ParaP3Flow.CABLE_X1; cx++)
-            if (mc.level.getBlockEntity(ParaP3Flow.yardO.offset(cx, ParaP3Flow.CABLE_Y, ParaP3Flow.CABLE_Z)) instanceof com.yourname.radaraddon.parachute.StaticLineCableBlockEntity cb)
-                hooks.addAll(cb.hooks());
+        List<Object> cabinLines = new ArrayList<>();                     // StaticLineCabinHooks.on(cable, now) of every cable block
+        long now = mc.level.getGameTime();
+        for (int cx = ParaP3Flow.CABLE_X0; cx <= ParaP3Flow.CABLE_X1; cx++) {
+            net.minecraft.core.BlockPos cp = ParaP3Flow.yardO.offset(cx, ParaP3Flow.CABLE_Y, ParaP3Flow.CABLE_Z);
+            if (mc.level.getBlockEntity(cp) instanceof com.yourname.radaraddon.parachute.StaticLineCableBlockEntity cb) hooks.addAll(cb.hooks());
+            if (CABIN_ON != null) try {
+                Object l = CABIN_ON.invoke(null, cp, now);
+                if (l instanceof java.util.Collection<?> c) cabinLines.addAll(c);
+            } catch (ReflectiveOperationException ex) { /* bench probe */ }
+        }
         for (Entity en : mc.level.entitiesForRendering()) {
             if (!(en instanceof com.yourname.radaraddon.para.ParatrooperEntity t)) continue;
             boolean onLine = false;
@@ -144,6 +162,7 @@ public final class ParaP3Probe {
                     && (act == com.yourname.radaraddon.para.ParaJumpAct.HOOK_UP || act == com.yourname.radaraddon.para.ParaJumpAct.IN_DOOR);
             if (cabin) {
                 cabinHookFrames++;
+                if (cabinLines.contains(t.getId())) cabinLineFrames++;
                 if (onLine) cabinHookInBe++;
                 if (onLine && t.isPassenger()) cabinHookSkipped++;
             } else if (onLine) {
@@ -168,8 +187,8 @@ public final class ParaP3Probe {
         for (Map.Entry<String, int[]> en : by.entrySet()) sb.append(' ').append(en.getKey()).append(' ').append(en.getValue()[1]).append('/').append(en.getValue()[0]);
         sb.append(String.format(Locale.ROOT, "; standing >= 10 t on a carrier: %d frames, legs off rest (> 0.15 rad) %d", standFrames, standOff));
         out.add(sb.toString());
-        out.add(String.format(Locale.ROOT, "P3-CABLE summary: in the cabin with HOOK_UP / IN_DOOR on a carrier %d frames, a hook for him on the cable %d, of those skipped as a rider %d; out of the door on the line %d frames, skipped as a rider %d",
-                cabinHookFrames, cabinHookInBe, cabinHookSkipped, outLineFrames, outLineSkipped));
+        out.add(String.format(Locale.ROOT, "P3-CABLE summary: in the cabin with HOOK_UP / IN_DOOR on a carrier %d frames, a hook for him on the cable %d, of those skipped as a rider %d; a cabin line drawn for him (StaticLineCabinHooks %s) %d; out of the door on the line %d frames, skipped as a rider %d",
+                cabinHookFrames, cabinHookInBe, cabinHookSkipped, CABIN_ON == null ? "absent" : "present", cabinLineFrames, outLineFrames, outLineSkipped));
         return out;
     }
 }
