@@ -55,6 +55,7 @@ public final class ParatrooperModel extends HumanoidModel<ParatrooperEntity> {
             head.xRot = -0.25F;
             hat.copyFrom(head);
         }
+        ParatrooperPoses.apply(this, t, age);
     }
 
     public static LayerDefinition createLayer() {
