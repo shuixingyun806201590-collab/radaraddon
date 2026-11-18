@@ -325,7 +325,7 @@ public final class SoldierGameTest {
      * then goes back to the cover cell; the target - one of the player's riflemen without its brain, invulnerable - stands 19
      * blocks north and moves 2 blocks every 5 s (not "holding an angle"). 60 s: the rifleman is moved to the wall end while it
      * waits. 100 s: the target leaves, the player (survival, resistance) takes its place (PH lines). The camera (the player,
-     * hidden) 12 blocks west. A P line a second: the rifleman's spot, pose and brain state.
+     * hidden) 8 blocks south-west (side steps run across the view). A P line a second: the rifleman's spot, pose and brain state.
      */
     private static void peekScene(ServerLevel l, ServerPlayer p, long t) {
         if (t == 1) {
@@ -355,7 +355,7 @@ public final class SoldierGameTest {
         SoldierSquad q = SiegeInfantry.squad(peekS);
         if (q != null) q.lastContact = l.getGameTime();   // contact all along: no patrol
         if (t == 5) { peekS.moveTo(-6.5, y, -9.5, 0f, 0f); log("Q first sighting from the lean-out cell (-7,-10)"); }
-        if (t == 25) { peekS.moveTo(-5.5, y, -9.5, 0f, 0f); cam(l, p, -17.5, 3, -9.5, -90f, 6f); log("Q back to the pillar's cover cell; camera west"); }
+        if (t == 25) { peekS.moveTo(-5.5, y, -9.5, 0f, 0f); cam(l, p, -11.5, 2.5, -15.5, -40f, 10f); log("Q back to the pillar's cover cell; camera south-west, 8 blocks"); }
         if (t > 25 && t < 100 * 20 && peekT != null && peekT.isAlive() && t % 100 == 0) {
             boolean west = peekT.getX() > -4.5;
             peekT.moveTo(west ? -5.5 : -3.5, y, 9.5, 180f, 0f);
