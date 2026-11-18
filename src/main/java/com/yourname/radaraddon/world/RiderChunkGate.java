@@ -113,8 +113,9 @@ public final class RiderChunkGate {
 					continue;
 				}
 				double dx = p.getX() - was[0], dz = p.getZ() - was[1], d2 = dx * dx + dz * dz, dt = (now - was[4]) / 1.0e9;
-				// (another world: a journey, not a speed; a jump of kilometres: a teleport)
-				boolean same = was[3] == dim && d2 < 1.0e6;
+				// (another world: a journey, not a speed, and the end of whatever speed there was; a step of a kilometre: a
+				// teleport, or a place gone astray for a tick, which says nothing either way: the counts stand)
+				boolean same = was[3] == dim, counts = d2 < 1.0e6;
 				// SUSTAINED ticks running: one long step is a teleport, a pearl, a command, not speed, and whoever arrives that
 				// way finds its chunks asked for and waited for as vanilla has it. (A tick run right upon the last one, catching
 				// up, proves nothing either way if it is not fast: the count stands.)
@@ -125,7 +126,7 @@ public final class RiderChunkGate {
 				// a teleport does not make it fall.
 				if (!same) {
 					was[9] = was[10] = was[11] = 0;
-				} else {
+				} else if (counts) {
 					was[9] = faster(d2, dt, speed) ? was[9] + 1 : dt > 0.02 ? 0 : was[9];
 					was[10] = faster(d2, dt, tooFast) ? was[10] + 1 : dt > 0.02 ? 0 : was[10];
 				}

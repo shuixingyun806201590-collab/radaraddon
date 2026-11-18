@@ -172,16 +172,16 @@ public class DemandProbe {
 }
 
 MUTATIONS = [
-    ("a slow player's view is ignored", "if ((v & 1) == 0 || (v & 2) != 0) return false;", "if ((v & 1) == 0) return false;", "SLOWTOO"),
-    ("held although nobody is too fast", "if ((v & 1) == 0 || (v & 2) != 0) return false;", "if ((v & 2) != 0) return false;", "NOBODY"),
-    ("saved land is held back all the same", "return !saved(w, cx, cz, AREA);", "return true;", "SAVED"),
+    ("a slow player's view is ignored", "if ((v & 2) != 0) return 3;", "", "SLOWTOO"),
+    ("held although nobody is too fast", "if ((v & 1) == 0) return 2;", "", "NOBODY"),
+    ("saved land is held back all the same", "return saved(w, cx, cz, AREA) ? 4 : 0;", "return 0;", "SAVED"),
     ("the neighbourhood is not looked at", "if (own > 0) {\n\t\t\taround:", "if (own > 0 && radius < 0) {\n\t\t\taround:", "EDGE"),
     ("a ticket never given is taken back by vanilla", "if (!give) return w.held.remove(pos);", "if (!give) { w.held.remove(pos); return false; }", "NEVER"),
     ("the priority is not kept to vanilla's levels", "Math.max(0, Math.min(near, 32))", "near", "SLOWS"),
     ("every ticket type is taken for a view ticket", 'VIEW_TYPES.put(type, view = name.contains("no_tick") || name.contains("notick"));', "VIEW_TYPES.put(type, view = true);", "VIEW"),
     ("held view tickets all go back in one turn", "if (done >= HAND_BACK || (RiderChunkGate.viewers(w.dimension, cx, cz, 64) >> 2) > w.ring) {", "if (false) {", "VIEW"),
     ("land without a region file is asked of the storage", "if (!region(w, cx >> 5, cz >> 5, tick)) {", "if (false) {", "NEVER"),
-    ("the switch is not looked at", "if (!VsAheadConfig.noNewChunks()) return false;", "", "SWITCH"),
+    ("the switch is not looked at", "if (!VsAheadConfig.noNewChunks()) return 1;", "", "SWITCH"),
 ]
 
 

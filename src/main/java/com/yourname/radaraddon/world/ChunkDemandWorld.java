@@ -41,6 +41,8 @@ public final class ChunkDemandWorld {
 	public int view;
 	public int askedThisTick;
 	public long heldEver, releasedEver, lookedUp, lookUpsFailed;
+	/** Why what was held back was handed back, counted: see ChunkDemand.why. */
+	public final long[] releasedWhy = new long[5];
 
 	public ChunkDemandWorld(ServerLevel level) {
 		this.level = level;

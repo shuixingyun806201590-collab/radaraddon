@@ -171,7 +171,8 @@ public final class ChunkDemand {
 			it.unimi.dsi.fastutil.longs.Long2ObjectMap.Entry<Object> e = it.next();
 			long pos = e.getLongKey();
 			int cx = ChunkPos.getX(pos), cz = ChunkPos.getZ(pos);
-			if (holds(w, cx, cz)) continue;
+			int why = why(w, cx, cz);
+			if (why == 0) continue;
 			if (done >= HAND_BACK || (RiderChunkGate.viewers(w.dimension, cx, cz, 64) >> 2) > w.ring) {
 				waiting++;
 				continue;
@@ -179,6 +180,7 @@ public final class ChunkDemand {
 			Object ticket = e.getValue();
 			it.remove();
 			w.releasedViewEver++;
+			w.releasedWhy[why]++;
 			done++;
 			handing = true;
 			try {
@@ -197,11 +199,16 @@ public final class ChunkDemand {
 
 	/** Is the ticket of this view chunk to be held back now? */
 	private static boolean holds(ChunkDemandWorld w, int cx, int cz) {
-		if (!VsAheadConfig.noNewChunks()) return false;
+		return why(w, cx, cz) == 0;
+	}
+
+	/** 0: the ticket of this view chunk is to be held back now. Or why not: 1 the switch is off, 2 nobody is too fast, 3 a player that is not fast has it in view, 4 it is saved whole with all about it. */
+	private static int why(ChunkDemandWorld w, int cx, int cz) {
+		if (!VsAheadConfig.noNewChunks()) return 1;
 		int v = RiderChunkGate.viewers(w.dimension, cx, cz, view(w));
-		// (nobody too fast has it in view; or somebody who is not fast has)
-		if ((v & 1) == 0 || (v & 2) != 0) return false;
-		return !saved(w, cx, cz, AREA);
+		if ((v & 1) == 0) return 2;
+		if ((v & 2) != 0) return 3;
+		return saved(w, cx, cz, AREA) ? 4 : 0;
 	}
 
 	/**
@@ -360,9 +367,11 @@ public final class ChunkDemand {
 		for (LongIterator it = w.held.iterator(); it.hasNext(); ) {
 			long pos = it.nextLong();
 			int cx = ChunkPos.getX(pos), cz = ChunkPos.getZ(pos);
-			if (holds(w, cx, cz)) continue;
+			int why = why(w, cx, cz);
+			if (why == 0) continue;
 			it.remove();
 			w.releasedEver++;
+			w.releasedWhy[why]++;
 			// vanilla's own way from here: through its throttle, nearest first, taken back by vanilla when the view moves on
 			// (the number is the throttle's priority, one of vanilla's ticket levels: it has a list for each and no more)
 			int near = RiderChunkGate.viewers(w.dimension, cx, cz, 64) >> 2;
@@ -427,7 +436,8 @@ public final class ChunkDemand {
 	public static String status(ServerLevel level) {
 		ChunkDemandWorld w = BY_MANAGER.get(level.getChunkSource().chunkMap.getDistanceManager());
 		if (w == null) return null;
-		return String.format(java.util.Locale.ROOT, "view chunks held back now %d (ever %d, handed back %d), of other mods' view tickets %d (ever %d, handed back %d); looked up on disk %d (%d waiting, %d failed), known saved whole %d%s",
-				w.held.size(), w.heldEver, w.releasedEver, w.heldView.size(), w.heldViewEver, w.releasedViewEver, w.lookedUp, w.asked.size(), w.lookUpsFailed, w.whole.size(), broken || brokenView ? "; OFF in part: a vanilla ticket method was not found" : "");
+		return String.format(java.util.Locale.ROOT, "view chunks held back now %d (ever %d, handed back %d), of other mods' view tickets %d (ever %d, handed back %d); handed back because: switched off %d, nobody too fast any more %d, a slow player looks %d, saved %d; looked up on disk %d (%d waiting, %d failed), known saved whole %d%s",
+				w.held.size(), w.heldEver, w.releasedEver, w.heldView.size(), w.heldViewEver, w.releasedViewEver, w.releasedWhy[1], w.releasedWhy[2], w.releasedWhy[3], w.releasedWhy[4],
+				w.lookedUp, w.asked.size(), w.lookUpsFailed, w.whole.size(), broken || brokenView ? "; OFF in part: a vanilla ticket method was not found" : "");
 	}
 }
