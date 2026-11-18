@@ -439,6 +439,9 @@ public class CrewChecks {
     ok(CrewGunRules.decide(true, CrewGunRules.OWNER_AI, true, true, false) == CrewGunRules.AI_OWNED && CrewGunRules.decide(true, CrewGunRules.OWNER_HAND, true, true, true) == CrewGunRules.HAND_OWNED, "P3 decide: AI (NPC gunner) / a player's own hands on the gun win");
     ok(CrewGunRules.decide(true, CrewGunRules.OWNER_FREE, false, true, false) == CrewGunRules.NO_GUNNER && CrewGunRules.decide(true, CrewGunRules.OWNER_AI, false, true, false) == CrewGunRules.AI_OWNED, "P3 decide: no live gunner -> nothing (after the owners)");
     ok(CrewGunRules.decide(true, CrewGunRules.OWNER_FREE, true, true, false) == CrewGunRules.GUN && CrewGunRules.decide(true, CrewGunRules.OWNER_FREE, true, false, false) == CrewGunRules.IDLE, "P3 decide: gun / idle without anybody at the sight");
+    // code review r1 L1 / H1
+    ok(CrewGunRules.reason("above elevation limit", true, false, 1, 0, 1) == CrewGunRules.R_REACH && CrewGunRules.reason("below depression limit", true, false, 1, 0, 1) == CrewGunRules.R_REACH, "P3 r1 L1: elevation / depression limit -> out of reach");
+    ok(CrewGunRules.ownerCacheTicks(true) <= 2 && CrewGunRules.ownerCacheTicks(false) == 20, "P3 r1 H1: the TAOV owner scan is kept <= 2 t while the crew lays the gun");
     // user 11-18 Q9: a player in the gunner's seat takes the gun from our AI; never from a player's hands or a TAOV controller
     ok(CrewGunRules.decide(true, CrewGunRules.OWNER_AI, true, true, true) == CrewGunRules.GUN && CrewGunRules.decide(true, CrewGunRules.OWNER_AI, true, false, true) == CrewGunRules.IDLE, "P3 Q9: player gunner takes the AI's gun (sight open -> GUN, closed -> IDLE: held, AI quiet)");
     ok(CrewGunRules.decide(true, CrewGunRules.OWNER_AI, true, true, false) == CrewGunRules.AI_OWNED, "P3 Q9: an NPC gunner with a player at the commander's sight -> the AI keeps the gun");
@@ -532,6 +535,8 @@ MUTATIONS = [
     ("p3-shift-tap-boundary", "CrewGunRules.java", "heldTicks < SHIFT_HOLD_TICKS ? SHIFT_TAP", "heldTicks <= SHIFT_HOLD_TICKS ? SHIFT_TAP"),
     ("p3-shift-hold-repeats", "CrewGunRules.java", "return heldTicks == SHIFT_HOLD_TICKS ? SHIFT_HOLD : SHIFT_NONE;", "return heldTicks >= SHIFT_HOLD_TICKS ? SHIFT_HOLD : SHIFT_NONE;"),
     ("p3-crew-over-ai", "CrewGunRules.java", "if (owner == OWNER_AI && !playerGunner) return AI_OWNED;", ""),
+    ("p3-r1-limits-other", "CrewGunRules.java", 'case "out of reach", "above elevation limit", "below depression limit" -> R_REACH;', 'case "out of reach" -> R_REACH;'),
+    ("p3-r1-owner-cache-long-while-laying", "CrewGunRules.java", "return laying ? OWNER_TICKS_LAYING : OWNER_TICKS;", "return OWNER_TICKS;"),
     ("p3-q9-no-takeover", "CrewGunRules.java", "if (owner == OWNER_AI && !playerGunner) return AI_OWNED;", "if (owner == OWNER_AI) return AI_OWNED;"),
     ("p3-q9-taov-taken-over", "CrewGunRules.java", "if (owner == OWNER_TAOV) return TAOV_OWNED;", ""),
     ("p3-q9-player-gunner-beats-hand", "CrewGunRules.java", "if (owner == OWNER_HAND) return HAND_OWNED;", "if (owner == OWNER_HAND && !playerGunner) return HAND_OWNED;"),

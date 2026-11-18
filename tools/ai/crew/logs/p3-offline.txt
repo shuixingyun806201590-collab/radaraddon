@@ -1,30 +1,32 @@
-# CREW-P3 offline after card review 8 + user 11-18 Q8b / Q9
-RESULT pass=243 fail=0
+# CREW-P3 offline after card review 8 + user 11-18 Q8b / Q9 + code review r1
+RESULT pass=245 fail=0
 SOURCE crew/ imports com.verr1 outside CrewTaovBridge: none
 LAYER crew/ + crew/client/ use track / ground-AI types: none
 STUBS TAOV stand-ins vs decompiled 0.7.21: PASS 7/7
 FAIL P3 vanilla Shift gets off a crew seat only once held 12 t (0.6 s)
-RESULT pass=242 fail=1
+RESULT pass=244 fail=1
 REGRESSION Shift tap gets off at once (before P3): fails as expected
-MUTATIONS (test_crew_rules --mutate): killed=110/110
+MUTATIONS (test_crew_rules --mutate): killed=112/112
 
-# GV gunnery bench (tools/ai/test_ground_gunnery.py --verbose): crew + Q9 gates, totals, mutations
+# GV gunnery bench (tools/ai/test_ground_gunnery.py --verbose): crew (real CrewLoadStep) + Q9 gates, totals, mutations
 PASS C:crew-real-ammo-two-rounds  fired 2, left ap 0 carts 0
 PASS C:crew-real-ammo-then-stops  ready false, bore 0, reason reloading
 PASS C:crew-real-cartridges-run-out  fired 1, left ap 2 carts 0, bore 0 (review M1: no shot taken without a cartridge)
-PASS C:crew-he-none-loads-nothing  fired [], ap 1 carts 1
+PASS C:crew-he-none-loads-nothing  fired [], ap 1 carts 1, load results [0, 480, 0, 120, 0, 0, 0, 0]
 PASS C:crew-he-loads-he  fired [2], ap 3
 PASS C:crew-fire-gate-unchanged  first round at tick 101, fired unlaid 0
-PASS C:crew-cbc-refuse-keeps-count  fired 0, ap 2 carts 2
-PASS C:crew-load-cancel-keeps-count  fired 0, cancelled 400, ap 2 carts 2
-PASS C:crew-seated-shot-waits-for-cartridge  fired 0, carts 0, bore 1
+PASS C:crew-cbc-refuse-keeps-count  fired 0, ap 2 carts 2, taken 0, dry runs 80 in 400 t
+PASS C:crew-load-cancel-keeps-count  fired 0, cancelled 80, ap 2 carts 2, load results [0, 320, 0, 0, 0, 0, 80, 0]
+PASS C:crew-cancel-keeps-pushed-case  cancelled 1 at tick 0, taken 1, ap 2, spent cases aboard 1
+PASS C:crew-spent-case-stays-aboard  fired 2, cases aboard 1, one in the breech true
+PASS C:crew-seated-shot-waits-for-cartridge  fired 0, carts 0, bore 1, load results [0, 320, 0, 80, 0, 0, 0, 0]
 PASS C:crew-released-mount-zero-speed
 PASS C:q9-ai-quiet-while-held  commands +0, shots +0, bore 0->0, ready false, reason crew has the gun
 PASS C:q9-ai-resumes-after-release  first AI command at 500, laid again at 517
 PASS C:q9-lease-expires  AI writes again at 1041
 PASS C:q9-crew-gunnery-not-quieted  crew commands 28, aim error 1.7958534546859439E-7
 PASS C:q9-future-stamp-not-held
-ALL PASSED (114 gates)
+ALL PASSED (116 gates)
 MUTATION q9-hold-ignored-in-tick: killed by C:q9-ai-quiet-while-held
 MUTATION q9-hold-ignored-in-fire: killed by C:q9-ai-quiet-while-held
 MUTATION q9-no-resync-on-resume: killed by C:q9-ai-resumes-after-release, C:q9-lease-expires
@@ -35,5 +37,10 @@ MUTATION crew-port-makes-up-cartridges: killed by C:crew-seated-shot-waits-for-c
 MUTATION crew-port-makes-up-he: killed by C:crew-he-none-loads-nothing
 MUTATION crew-he-falls-back-to-ap: killed by C:crew-he-none-loads-nothing
 MUTATION crew-shot-without-cartridge: killed by C:crew-real-cartridges-run-out
+MUTATION load-round-and-copy-both-kept: killed by C:crew-load-cancel-keeps-count
+MUTATION load-drops-pushed-case: killed (does not compile/run)
+MUTATION load-drops-spent-case: killed by C:crew-spent-case-stays-aboard
+MUTATION load-no-dry-run: killed by C:crew-cbc-refuse-keeps-count
+MUTATION load-no-retry-wait: killed by C:crew-cbc-refuse-keeps-count
 MUTATION crew-accept-any-reply: killed by C:crew-load-cancel-keeps-count
-MUTATIONS killed 27/27
+MUTATIONS killed 32/32

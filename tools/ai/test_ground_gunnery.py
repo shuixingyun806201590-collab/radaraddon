@@ -31,7 +31,7 @@ GUN = REPO / "src/main/java/com/yourname/radaraddon/ai/ground/gun"
 FC = REPO / "src/main/java/com/yourname/radaraddon/firecontrol"
 # CREW-P3 (card 4-2): the crew port's ammo choice is the real pure class; the harness port counts a vehicle's containers with it
 CREW = REPO / "src/main/java/com/yourname/radaraddon/crew"
-CREW_FILES = ["CrewAmmoRules"]
+CREW_FILES = ["CrewAmmoRules", "CrewLoadOps", "CrewLoadStep"]
 PURE = ["GroundGunFrame", "GroundGunSpec", "GroundTurretPort", "GroundGunnery", "GroundMountServo", "GroundGunHold"]
 FC_FILES = ["FireControlSolver", "FireControlSolution", "FireControlPitchResult", "FireControlSimHit",
             "FireControlWarmStart", "FireControlWarmEntry"]
@@ -561,31 +561,60 @@ public class GroundGunSimProbe {
  }
 
  // ---------------- CREW-P3: real ammo from the vehicle (CrewAmmoRules over counted containers, as CrewAmmoPort does) ----------------
- static class CrewSim extends Sim {
-  int ap, he, carts, lastKind = -1, cancels;
-  /** CBC refuses every insert (its loading cooldown never ends); cancelLoads: a mixin cancels the load after CBC "took" it. */
-  boolean refuseAll, cancelLoads;
+ static final int SPENT = 99;                                      // a spent cartridge case (not a round)
+ /**
+  * The vehicle's containers and a CBC QF breech around the real {@code CrewLoadStep} (code review r1 M2: the port's sequence
+  * itself runs here, not a rewrite). Items are int[]{kind} objects (identity = "the same stack").
+  */
+ static class CrewSim extends Sim implements com.yourname.radaraddon.crew.CrewLoadOps<int[]> {
+  int ap, he, carts, spent, lastKind = -1, cancels, takes, dryRuns;
+  /** How each CrewLoadStep.load call ended (index = result code). */
+  final int[] results = new int[8];
+  /** CBC refuses every insert (its loading cooldown never ends); cancelLoads: a mixin cancels the load after CBC "took" it
+   * (CBC hands our round back, the bore stays); cancelPushesCase: cancelled, and CBC hands back the spent case instead. */
+  boolean refuseAll, cancelLoads, cancelPushesCase;
+  /** A spent case sits in the breech after a shot; the next shot pushed in hands it back. */
+  boolean caseInBreech;
+  final com.yourname.radaraddon.crew.CrewLoadStep<int[]> step = new com.yourname.radaraddon.crew.CrewLoadStep<>();
   final List<Integer> firedKinds = new ArrayList<>();               // the kind of each round that left the barrel
   CrewSim(Hull h, long seed) { super(h, seed); }
-  @Override public boolean fire() { boolean f = super.fire(); if (f) firedKinds.add(lastKind); return f; }
-  /** CrewAmmoPort's steps with the real CrewAmmoRules: bore check, simulate, take, insert, bore-change test, put back. */
+  @Override public boolean fire() { boolean f = super.fire(); if (f) { firedKinds.add(lastKind); caseInBreech = true; } return f; }
   @Override public boolean insert(boolean cartridge, boolean wantHe) {
-   int before = bore;
-   if (before != com.yourname.radaraddon.crew.CrewAmmoRules.needs(cartridge)) return false;
-   int kind = com.yourname.radaraddon.crew.CrewAmmoRules.pick(cartridge, wantHe, ap, he, carts);
-   if (kind == com.yourname.radaraddon.crew.CrewAmmoRules.NONE) return false;
-   if (refuseAll || cooldown > 0) return false;                     // simulate refuses: nothing taken
-   take(kind, -1);
-   if (cancelLoads) cancels++; else super.insert(cartridge);        // a cancelled load leaves the bore as it was
-   if (!com.yourname.radaraddon.crew.CrewAmmoRules.accepted(before, bore, cartridge)) { take(kind, +1); return false; }
-   if (kind != com.yourname.radaraddon.crew.CrewAmmoRules.CARTRIDGE) lastKind = kind;
-   return true;
+   int r = step.load(this, cartridge, wantHe, tick);
+   results[r]++;
+   boolean ok = r == com.yourname.radaraddon.crew.CrewLoadStep.LOADED;
+   if (ok && !cartridge) lastKind = step.lastShotKind;
+   return ok;
   }
-  /** One item of {@code kind} out of (d = -1) or back into (d = +1) the vehicle's containers. */
-  void take(int kind, int d) {
+  // ---- CrewLoadOps
+  public int[] counts() { return new int[] {ap, he, carts}; }
+  public int[] peek(int kind) { return count(kind) > 0 ? new int[] {kind} : null; }
+  public int[] take(int kind) { if (count(kind) <= 0) return null; takes++; add(kind, -1); return new int[] {kind}; }
+  public int[] insert(int[] item, boolean simulate) {
+   if (simulate) dryRuns++;
+   if (refuseAll || cooldown > 0) return item;                      // refused: the very same stack back
+   boolean cart = item[0] == com.yourname.radaraddon.crew.CrewAmmoRules.CARTRIDGE;
+   if (bore != com.yourname.radaraddon.crew.CrewAmmoRules.needs(cart)) return item;
+   if (simulate) return new int[0];
+   if (cancelPushesCase && caseInBreech) { cancels++; caseInBreech = false; cancelPushesCase = false; return new int[] {SPENT}; }
+   if (cancelLoads) { cancels++; return new int[] {item[0]}; }      // our round handed back as another stack
+   super.insert(cart);
+   if (!cart && caseInBreech) { caseInBreech = false; return new int[] {SPENT}; }
+   return new int[0];
+  }
+  public boolean empty(int[] item) { return item == null || item.length == 0; }
+  public boolean sameKind(int[] a, int[] b) { return a != null && b != null && a.length > 0 && b.length > 0 && a[0] == b[0]; }
+  public int[] copy(int[] item) { return item.clone(); }
+  public void keep(int[] item) { add(item[0], +1); }
+  int count(int kind) {
+   return kind == com.yourname.radaraddon.crew.CrewAmmoRules.CARTRIDGE ? carts : kind == com.yourname.radaraddon.crew.CrewAmmoRules.HE ? he
+     : kind == com.yourname.radaraddon.crew.CrewAmmoRules.AP ? ap : spent;
+  }
+  void add(int kind, int d) {
    if (kind == com.yourname.radaraddon.crew.CrewAmmoRules.CARTRIDGE) carts += d;
    else if (kind == com.yourname.radaraddon.crew.CrewAmmoRules.HE) he += d;
-   else ap += d;
+   else if (kind == com.yourname.radaraddon.crew.CrewAmmoRules.AP) ap += d;
+   else spent += d;
   }
  }
 
@@ -620,7 +649,9 @@ public class GroundGunSimProbe {
   CrewSim b = new CrewSim(new Hull("static", 26, 502, 0), 502); b.spec = spec; b.bore = Sim.BORE_EMPTY; b.ap = 1; b.he = 0; b.carts = 1;
   GroundGunnery gb = new GroundGunnery(b, spec, 502, Integer.MAX_VALUE); gb.loadHe(true);
   int fb = crewRun(b, gb, 20 * 30, 0);
-  check("crew-he-none-loads-nothing", fb == 0 && b.ap == 1 && b.carts == 1 && b.he == 0 && b.bore == Sim.BORE_EMPTY, "fired " + b.firedKinds + ", ap " + b.ap + " carts " + b.carts);
+  check("crew-he-none-loads-nothing", fb == 0 && b.ap == 1 && b.carts == 1 && b.he == 0 && b.bore == Sim.BORE_EMPTY
+    && b.results[com.yourname.radaraddon.crew.CrewLoadStep.NONE_ABOARD] > 0 && b.results[com.yourname.radaraddon.crew.CrewLoadStep.DRY_RUN_REFUSED] == 0,
+    "fired " + b.firedKinds + ", ap " + b.ap + " carts " + b.carts + ", load results " + Arrays.toString(b.results));
   // c: HE chosen and aboard: HE goes in
   CrewSim c = new CrewSim(new Hull("static", 26, 503, 0), 503); c.spec = spec; c.bore = Sim.BORE_EMPTY; c.ap = 3; c.he = 1; c.carts = 1;
   GroundGunnery gc = new GroundGunnery(c, spec, 503, Integer.MAX_VALUE); gc.loadHe(true);
@@ -645,18 +676,36 @@ public class GroundGunSimProbe {
   CrewSim e5 = new CrewSim(new Hull("static", 26, 506, 0), 506); e5.spec = spec; e5.bore = Sim.BORE_EMPTY; e5.ap = 2; e5.carts = 2; e5.refuseAll = true;
   GroundGunnery ge5 = new GroundGunnery(e5, spec, 506, Integer.MAX_VALUE);
   int fe5 = crewRun(e5, ge5, 20 * 20, 0);
-  check("crew-cbc-refuse-keeps-count", fe5 == 0 && e5.ap == 2 && e5.carts == 2 && e5.bore == Sim.BORE_EMPTY, "fired " + fe5 + ", ap " + e5.ap + " carts " + e5.carts);
+  check("crew-cbc-refuse-keeps-count", fe5 == 0 && e5.ap == 2 && e5.carts == 2 && e5.bore == Sim.BORE_EMPTY && e5.takes == 0
+    && e5.dryRuns <= 400 / com.yourname.radaraddon.crew.CrewLoadStep.RETRY_TICKS + 1,
+    "fired " + fe5 + ", ap " + e5.ap + " carts " + e5.carts + ", taken " + e5.takes + ", dry runs " + e5.dryRuns + " in 400 t");
   // f (review H5): a mixin cancels the load after CBC "took" it (bigCannonInsert hands back another stack, the bore stays):
   // the taken item goes back - nothing eaten, the bore unchanged
   CrewSim f6 = new CrewSim(new Hull("static", 26, 507, 0), 507); f6.spec = spec; f6.bore = Sim.BORE_EMPTY; f6.ap = 2; f6.carts = 2; f6.cancelLoads = true;
   GroundGunnery gf6 = new GroundGunnery(f6, spec, 507, Integer.MAX_VALUE);
   int ff6 = crewRun(f6, gf6, 20 * 20, 0);
-  check("crew-load-cancel-keeps-count", ff6 == 0 && f6.cancels > 0 && f6.ap == 2 && f6.carts == 2 && f6.bore == Sim.BORE_EMPTY, "fired " + ff6 + ", cancelled " + f6.cancels + ", ap " + f6.ap + " carts " + f6.carts);
+  check("crew-load-cancel-keeps-count", ff6 == 0 && f6.cancels > 0 && f6.ap == 2 && f6.carts == 2 && f6.bore == Sim.BORE_EMPTY
+    && f6.results[com.yourname.radaraddon.crew.CrewLoadStep.LOADED] == 0 && f6.results[com.yourname.radaraddon.crew.CrewLoadStep.NOT_TAKEN] == f6.cancels,
+    "fired " + ff6 + ", cancelled " + f6.cancels + ", ap " + f6.ap + " carts " + f6.carts + ", load results " + Arrays.toString(f6.results));
   // h: a shot already seated, no cartridge aboard: it waits (no cartridge made up)
   CrewSim h8 = new CrewSim(new Hull("static", 26, 508, 0), 508); h8.spec = spec; h8.bore = Sim.BORE_SHOT; h8.ap = 0; h8.carts = 0;
   GroundGunnery gh8 = new GroundGunnery(h8, spec, 508, Integer.MAX_VALUE);
   int fh8 = crewRun(h8, gh8, 20 * 20, 0);
-  check("crew-seated-shot-waits-for-cartridge", fh8 == 0 && h8.carts == 0 && h8.bore == Sim.BORE_SHOT, "fired " + fh8 + ", carts " + h8.carts + ", bore " + h8.bore);
+  // code review r1 L2: a load cancelled while CBC pushes the spent case out: our round and the case both stay aboard
+  CrewSim k9 = new CrewSim(new Hull("static", 26, 509, 0), 509); k9.spec = spec; k9.bore = Sim.BORE_EMPTY; k9.ap = 2; k9.carts = 2;
+  k9.caseInBreech = true; k9.cancelPushesCase = true;
+  int k = 0;
+  for (; k < 400 && k9.cancels == 0; k++) { k9.tick = k; k9.beTick(); k9.insert(false, false); }
+  check("crew-cancel-keeps-pushed-case", k9.cancels == 1 && k9.takes == 1 && k9.ap == 2 && k9.spent == 1 && k9.bore == Sim.BORE_EMPTY,
+    "cancelled " + k9.cancels + " at tick " + (k - 1) + ", taken " + k9.takes + ", ap " + k9.ap + ", spent cases aboard " + k9.spent);
+  // a normal load after a shot: the case CBC pushes out stays aboard (one per shot fired before the last load)
+  CrewSim m10 = new CrewSim(new Hull("static", 26, 510, 0), 510); m10.spec = spec; m10.bore = Sim.BORE_EMPTY; m10.ap = 2; m10.carts = 2;
+  GroundGunnery gm10 = new GroundGunnery(m10, spec, 510, Integer.MAX_VALUE);
+  int fm10 = crewRun(m10, gm10, 20 * 60, 0);
+  check("crew-spent-case-stays-aboard", fm10 == 2 && m10.spent == 1 && m10.caseInBreech, "fired " + fm10 + ", cases aboard " + m10.spent + ", one in the breech " + m10.caseInBreech);
+  check("crew-seated-shot-waits-for-cartridge", fh8 == 0 && h8.carts == 0 && h8.bore == Sim.BORE_SHOT
+    && h8.results[com.yourname.radaraddon.crew.CrewLoadStep.NONE_ABOARD] > 0 && h8.results[com.yourname.radaraddon.crew.CrewLoadStep.DRY_RUN_REFUSED] == 0,
+    "fired " + fh8 + ", carts " + h8.carts + ", bore " + h8.bore + ", load results " + Arrays.toString(h8.results));
   // g (review 8.5-A): a released mount (commands cleared) is driven at zero speed whatever its angles - a later read cannot
   // put the old command back
   GroundMountServo idle = new GroundMountServo();
@@ -842,6 +891,13 @@ MUTATIONS = [
     ("crew-port-makes-up-he", "CrewAmmoRules.java", "if (he) return heCount > 0 ? HE : NONE;", "if (he) return HE;", ["C:crew-he-none-loads-nothing"]),
     ("crew-he-falls-back-to-ap", "CrewAmmoRules.java", "if (he) return heCount > 0 ? HE : NONE;", "if (he && heCount > 0) return HE;", ["C:crew-he-none-loads-nothing"]),
     ("crew-shot-without-cartridge", "CrewAmmoRules.java", "if (carts <= 0) return NONE;", "if (false) return NONE;", ["C:crew-real-cartridges-run-out"]),
+    ("load-round-and-copy-both-kept", "CrewLoadStep.java", "                ops.keep(back);                                     // CBC handed our round back",
+     "                ops.keep(back);\n                ops.keep(copy);", ["C:crew-load-cancel-keeps-count"]),
+    ("load-drops-pushed-case", "CrewLoadStep.java", "                if (other) ops.keep(back);                          // review r1 L2", "", ["C:crew-cancel-keeps-pushed-case"]),
+    ("load-drops-spent-case", "CrewLoadStep.java", "        if (other) ops.keep(back);                                  // the spent cartridge (real) stays aboard", "",
+     ["C:crew-spent-case-stays-aboard"]),
+    ("load-no-dry-run", "CrewLoadStep.java", "|| ops.insert(probe, true) == probe) return retry", ") return retry", ["C:crew-cbc-refuse-keeps-count"]),
+    ("load-no-retry-wait", "CrewLoadStep.java", "        if (now < retryAt) return WAIT;", "", ["C:crew-cbc-refuse-keeps-count"]),
     ("crew-accept-any-reply", "CrewAmmoRules.java",
      "return cartridge ? before == BORE_SHOT && after == BORE_READY : before == BORE_EMPTY && after == BORE_SHOT;", "return true;",
      ["C:crew-load-cancel-keeps-count"]),

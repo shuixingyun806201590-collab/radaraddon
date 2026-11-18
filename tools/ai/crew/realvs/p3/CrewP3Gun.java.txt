@@ -98,7 +98,11 @@ public final class CrewP3Gun {
             CrewP1bTest.o = new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z), z);
             DenseBlockPosSet set = new DenseBlockPosSet();
             CrewP1bTest.buildReal(level, set);
-            CrewP1bTest.put(level, set, 1, 1, 3, Blocks.CHEST.defaultBlockState());          // rounds aboard
+            // rounds aboard, in a double chest (code review r1 M1: both halves hand out the merged chest - counted once)
+            CrewP1bTest.put(level, set, 1, 1, 3, Blocks.CHEST.defaultBlockState().setValue(net.minecraft.world.level.block.ChestBlock.FACING, net.minecraft.core.Direction.NORTH)
+                    .setValue(net.minecraft.world.level.block.ChestBlock.TYPE, net.minecraft.world.level.block.state.properties.ChestType.LEFT));
+            CrewP1bTest.put(level, set, 2, 1, 3, Blocks.CHEST.defaultBlockState().setValue(net.minecraft.world.level.block.ChestBlock.FACING, net.minecraft.core.Direction.NORTH)
+                    .setValue(net.minecraft.world.level.block.ChestBlock.TYPE, net.minecraft.world.level.block.state.properties.ChestType.RIGHT));
             CrewP1bTest.put(level, set, 0, 0, 0, CamTestWheel.BLOCK.defaultBlockState());   // stand-in wheel: a ground vehicle for CAM-1
             shipId = ShipAssemblyKt.createNewShipWithBlocks(CrewP1bTest.o.offset(4, 0, 2), set, level).getId();
             rec = new BenchGunBackend();
@@ -128,7 +132,7 @@ public final class CrewP3Gun {
             say("driver seated: " + CrewSeats.sit(level, driverYard, driverMan) + ", gunner seated: " + CrewSeats.sit(level, gunnerYard, gunnerMan));
             int[] n = CrewAmmoStore.counts(level, ship(level), level.getGameTime(), true);
             say(String.format(Locale.ROOT, "rounds aboard: ap %d he %d carts %d", n[0], n[1], n[2]));
-            check("rounds counted from the chest: ap 3 / he 2 / carts 4 (" + n[0] + " / " + n[1] + " / " + n[2] + ")", n[0] == 3 && n[1] == 2 && n[2] == 4);
+            check("rounds counted from the double chest once: ap 3 / he 2 / carts 4 (" + n[0] + " / " + n[1] + " / " + n[2] + ")", n[0] == 3 && n[1] == 2 && n[2] == 4);
         }
         if (t == 60) {
             say("player seated in the commander seat: " + CrewSeats.sit(level, cmdYard, player));

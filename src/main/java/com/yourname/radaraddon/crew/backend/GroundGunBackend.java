@@ -71,14 +71,12 @@ public final class GroundGunBackend implements CrewGunBackend {
     /** Registration order among gun back ends (CrewGun.register): the generic CBC / TAOV mount one, after any specific one. */
     public static final int PRIORITY = 0;
 
-    /** Owner reads (TAOV controllers scan nearby chunks) are kept this many ticks. */
-    static final long OWNER_TICKS = 20;
 
     private final Map<Long, Gun> guns = new HashMap<>();
     private final Map<Long, Long> missedAt = new HashMap<>();
     /** Mount position per ship (read-only lookups). */
     private final Map<Long, BlockPos> mounts = new HashMap<>();
-    private final Map<Long, long[]> owners = new HashMap<>();        // {tick, owner}
+    private final Map<Long, long[]> owners = new HashMap<>();        // {tick, owner, from a TAOV scan}
 
     @SubscribeEvent
     public static void setup(FMLCommonSetupEvent e) {
@@ -167,17 +165,23 @@ public final class GroundGunBackend implements CrewGunBackend {
         if (at == null) return CrewGunRules.OWNER_FREE;
         long now = level.getGameTime();
         long[] o = owners.get(id);
-        if (o != null && now - o[0] < OWNER_TICKS) return (int) o[1];
+        // code review r1 H1: a player's gun scope is looked at every tick (online players only); the TAOV controller scan is
+        // kept OWNER_TICKS, only 2 while the crew lays this gun (a controller started then takes over within 2 ticks)
+        if (scopeHeld(level, ship, at)) {
+            if (o == null || o[1] != CrewGunRules.OWNER_HAND) CrewSeats.log("gun ship %d: owner %d", id, CrewGunRules.OWNER_HAND);
+            owners.put(id, new long[]{now, CrewGunRules.OWNER_HAND, 0});
+            return CrewGunRules.OWNER_HAND;
+        }
+        if (o != null && o[2] == 1 && now - o[0] < CrewGunRules.ownerCacheTicks(guns.containsKey(id))) return (int) o[1];
         int who = CrewGunRules.OWNER_FREE;
         Level yl = VsPhysics.shipLevel(level, ship);
-        if (scopeHeld(level, ship, at)) who = CrewGunRules.OWNER_HAND;
-        else if (yl instanceof ServerLevel yard) {
+        if (yl instanceof ServerLevel yard) {
             int t = ScopeTaovBridge.taovHold(yard, at);
             // TAOV's own AI / auto controller cannot be quieted from here: never taken over (OWNER_TAOV, unlike our AI)
             who = t == ScopeTaovBridge.TAOV_AI ? CrewGunRules.OWNER_TAOV : t == ScopeTaovBridge.TAOV_HELD ? CrewGunRules.OWNER_HAND : CrewGunRules.OWNER_FREE;
         }
         if (o == null || o[1] != who) CrewSeats.log("gun ship %d: owner %d", id, who);
-        owners.put(id, new long[]{now, who});
+        owners.put(id, new long[]{now, who, 1});            // {tick, owner, 1 = a TAOV scan result (cacheable)}
         return who;
     }
 
@@ -232,7 +236,7 @@ public final class GroundGunBackend implements CrewGunBackend {
         boolean loaded = g.gunnery.loaded();
         boolean laid = g.gunnery.aimError() <= g.gunnery.errLimit();
         int[] n = CrewAmmoStore.counts((ServerLevel) VsPhysics.shipLevel(level, ship), ship, level.getGameTime(), false);
-        return new CrewGunReadout(laid, loaded, g.port.lastShotKind == CrewAmmoRules.HE,
+        return new CrewGunReadout(laid, loaded, g.port.lastShotKind() == CrewAmmoRules.HE,
                 CrewGunRules.reason(g.gunnery.ready() ? "" : g.gunnery.blockReason(), loaded, g.he, n[0], n[1], n[2]));
     }
 

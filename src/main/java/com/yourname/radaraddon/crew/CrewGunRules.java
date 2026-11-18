@@ -138,7 +138,7 @@ public final class CrewGunRules {
         return switch (why) {
             case "laying", "no target" -> R_LAYING;
             case "reloading" -> R_RELOADING;
-            case "out of reach" -> R_REACH;
+            case "out of reach", "above elevation limit", "below depression limit" -> R_REACH;
             case "hull rolling" -> R_HULL;
             case "out of ammo" -> R_NO_AMMO;
             case "gun damaged" -> R_DAMAGED;
@@ -151,6 +151,13 @@ public final class CrewGunRules {
      * Card review 8.1 B1: the crew holds (reads or writes through) the turret mount only in these states - the gun is the
      * crew's (no AI, nobody's own hands) and a session is on; in every other state its reads go the side-effect-free way.
      */
+    /** Code review r1 H1: ticks a TAOV controller scan is kept - 20, only 2 while the crew lays the gun. */
+    public static final long OWNER_TICKS = 20, OWNER_TICKS_LAYING = 2;
+
+    public static long ownerCacheTicks(boolean laying) {
+        return laying ? OWNER_TICKS_LAYING : OWNER_TICKS;
+    }
+
     public static boolean holdsMount(int state) {
         return state == GUN || state == IDLE;
     }

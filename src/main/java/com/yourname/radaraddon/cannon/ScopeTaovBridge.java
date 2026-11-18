@@ -35,6 +35,7 @@ public final class ScopeTaovBridge {
 
     /** CREW-P3 (card review 8.2 H3): {@link #taovHold} results. */
     public static final int TAOV_FREE = 0, TAOV_AI = 1, TAOV_HELD = 2;
+    private static volatile boolean taovHoldWarned;
 
     /**
      * CREW-P3 (card review 8.2 H3, TK-018 #6): does a TAOV cannon controller near this mount (shipyard level, loaded chunks only)
@@ -46,6 +47,11 @@ public final class ScopeTaovBridge {
         try {
             return ScopeTaovBridgeInner.taovHold(yard, mount);
         } catch (Throwable t) {
+            // code review r1 M3: keep off the gun, but say why once (a TAOV class / signature change would otherwise be silent)
+            if (!taovHoldWarned) {
+                taovHoldWarned = true;
+                org.slf4j.LoggerFactory.getLogger("radaraddon").warn("[CREW-P3] TAOV cannon controller check failed - the crew keeps off every gun with a TAOV controller near it", t);
+            }
             return TAOV_HELD;
         }
     }

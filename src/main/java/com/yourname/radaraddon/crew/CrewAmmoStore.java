@@ -125,8 +125,18 @@ public final class CrewAmmoStore {
         return out;
     }
 
+    /**
+     * Code review r1 M1: each container counted once. A vanilla container through its own slots only (a double chest's
+     * capability on either half is the merged chest: both halves would count it twice); a Create vault through its
+     * controller only (every block of it hands out the whole vault).
+     */
     private static void handler(@Nullable BlockEntity be, List<IItemHandler> out) {
         if (be == null || be.isRemoved() || !storage(be)) return;
+        if (be instanceof net.minecraft.world.Container c) {
+            out.add(new net.minecraftforge.items.wrapper.InvWrapper(c));
+            return;
+        }
+        if (be instanceof com.simibubi.create.content.logistics.vault.ItemVaultBlockEntity v && !v.isController()) return;
         be.getCapability(ForgeCapabilities.ITEM_HANDLER, (Direction) null).ifPresent(out::add);
     }
 
