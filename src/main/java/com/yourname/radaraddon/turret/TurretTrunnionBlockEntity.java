@@ -85,6 +85,15 @@ public class TurretTrunnionBlockEntity extends SmartBlockEntity implements Contr
 	private long triggerUntil = Long.MIN_VALUE;
 	/** Game time up to which a drop of the magazine counts as rounds fired (AM2: only while the trigger is or just was held). */
 	private long countUntil = Long.MIN_VALUE;
+	/**
+	 * TURRET-P5: the mass (kg) of this trunnion's gun that left the ship's shipyard when it was put together inside an
+	 * active turret, and its centre from that turret's pivot as built. 0: nothing put back (a gun put together on a trunnion
+	 * standing alone - as CBC's own mount; no ship; a ship on wheels or legs).
+	 */
+	private double gunMass;
+	private double[] gunRel = new double[3];
+	private boolean gunSaid;
+	private long gunMissing = -1L;
 	@Nullable
 	private UUID toggleBy;
 	private int syncAge;
@@ -403,7 +412,18 @@ public class TurretTrunnionBlockEntity extends SmartBlockEntity implements Contr
 			if (!cannon.canBeTurnedByController(this)) {
 				return msg("handle");   // review L12: a handle autocannon is aimed by its rider; the trunnion would fight it
 			}
+			// P5: only a gun put together while an active turret carries this trunnion is weighed (before / after its blocks leave)
+			TurretRingBlockEntity carrier = TurretFrames.ringAt(level, worldPosition);
+			Object ballastShip = carrier == null ? null : com.yourname.radaraddon.vs2.VsPhysics.shipAt(sl, worldPosition);
+			double[] weighed = TurretBallastLoad.applies(ballastShip) ? TurretBallastLoad.reading(ballastShip) : null;
 			cannon.removeBlocksFromWorld(sl, BlockPos.ZERO);
+			double[] left = weighed == null ? null : TurretBallastLoad.removed(weighed, TurretBallastLoad.reading(ballastShip), carrier.getBlockPos());
+			gunMass = left == null ? 0.0 : left[0];
+			gunRel = left == null ? new double[3] : new double[] {left[1], left[2], left[3]};
+			gunMissing = -1L;
+			if (left != null) {
+				LOG.info("[turret] trunnion {}: {} kg of gun put back as weight, centre {} / {} / {} from the turret's pivot", worldPosition.toShortString(), gunMass, gunRel[0], gunRel[1], gunRel[2]);
+			}
 			PitchOrientedContraptionEntity e = PitchOrientedContraptionEntity.create(sl, cannon, along, this);
 			// review H2: an autocannon fires by itself while its breech's rate is above 0 - cease fire before its first tick
 			AbstractAutocannonBreechBlockEntity b = breech(cannon);
@@ -458,6 +478,7 @@ public class TurretTrunnionBlockEntity extends SmartBlockEntity implements Contr
 			}
 		}
 		running = false;
+		dropGunLoad();   // P5: the gun's blocks are mass in the shipyard again from here on - whichever way it came to this
 		if (g != null) {
 			try {
 				servo.snapTo(0, 0.0);
@@ -494,6 +515,50 @@ public class TurretTrunnionBlockEntity extends SmartBlockEntity implements Contr
 		if (level instanceof ServerLevel && running && VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
 			disassembleGun();
 		}
+		if (level instanceof ServerLevel && gunSaid) {
+			dropGunLoad();
+		}
+	}
+
+	/** P5: this gun's share taken back now and forgotten. */
+	private void dropGunLoad() {
+		if (gunSaid || gunMass > 0.0) {
+			TurretBallastLoad.drop(level, worldPosition, worldPosition.asLong());
+		}
+		gunSaid = false;
+		gunMass = 0.0;
+		gunRel = new double[3];
+		gunMissing = -1L;
+		setChanged();
+	}
+
+	/**
+	 * P5, every server tick while a gun is on: its share said on the ship while an active turret carries this trunnion and
+	 * the gun's entity is there (or has been missing for less than 10 s), else taken back at once.
+	 */
+	private void gunBallastTick(ServerLevel sl, @Nullable PitchOrientedContraptionEntity g) {
+		if (!(gunMass > 0.0)) {
+			return;
+		}
+		long now = sl.getGameTime();
+		if (g != null) {
+			gunMissing = -1L;
+		} else if (gunMissing < 0L) {
+			gunMissing = now;
+		}
+		TurretRingBlockEntity ring = TurretFrames.ringAt(level, worldPosition);
+		boolean say = ring != null && TurretBallast.say(g != null, gunMissing < 0L ? 0L : now - gunMissing);
+		if (say && TurretBallastLoad.say(sl, ring.getBlockPos(), worldPosition.asLong(), gunMass, gunRel, 1, 1, ring.yaw())) {
+			gunSaid = true;
+		} else if (gunSaid) {
+			TurretBallastLoad.drop(sl, worldPosition, worldPosition.asLong());
+			gunSaid = false;
+		}
+	}
+
+	/** P5 (tests, logs): {mass kg, rel x, y, z}. */
+	public double[] gunBallast() {
+		return new double[] {gunMass, gunRel[0], gunRel[1], gunRel[2]};
 	}
 
 	// ---- pose -----------------------------------------------------------------------------------------------------------
@@ -632,6 +697,9 @@ public class TurretTrunnionBlockEntity extends SmartBlockEntity implements Contr
 		if (client) {
 			return;
 		}
+		if (level instanceof ServerLevel sl) {
+			gunBallastTick(sl, g);
+		}
 		if (g != null && level instanceof ServerLevel sl && g.getContraption() instanceof AbstractMountedCannonContraption cannon) {
 			// P3T L3: a held trigger whose writer lost the turret (a higher writer took it, it stows) is let go at once
 			if (triggerUntil != Long.MIN_VALUE) {
@@ -668,6 +736,14 @@ public class TurretTrunnionBlockEntity extends SmartBlockEntity implements Contr
 		compound.putBoolean(NBT_RUNNING, running);
 		if (running && !clientPacket) {
 			compound.putInt(NBT_RATE, builtRateRaw);
+			if (gunMass > 0.0) {
+				compound.putDouble("GunBallastMass", gunMass);
+				net.minecraft.nbt.ListTag rel = new net.minecraft.nbt.ListTag();
+				for (double v : gunRel) {
+					rel.add(net.minecraft.nbt.DoubleTag.valueOf(v));
+				}
+				compound.put("GunBallastRel", rel);
+			}
 		}
 		if (running) {
 			CompoundTag t = new CompoundTag();
@@ -684,6 +760,13 @@ public class TurretTrunnionBlockEntity extends SmartBlockEntity implements Contr
 		super.read(compound, clientPacket);
 		boolean was = running;
 		running = compound.getBoolean(NBT_RUNNING);
+		if (!clientPacket) {
+			net.minecraft.nbt.ListTag rel = compound.getList("GunBallastRel", Tag.TAG_DOUBLE);
+			double m = running ? compound.getDouble("GunBallastMass") : 0.0;
+			boolean ok = m > 0.0 && Double.isFinite(m) && rel.size() == 3 && Double.isFinite(rel.getDouble(0) + rel.getDouble(1) + rel.getDouble(2));
+			gunMass = ok ? m : 0.0;
+			gunRel = ok ? new double[] {rel.getDouble(0), rel.getDouble(1), rel.getDouble(2)} : new double[3];
+		}
 		if (!running) {
 			servo = freshServo(ELEVATE);
 			follow = null;

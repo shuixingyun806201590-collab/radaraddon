@@ -84,4 +84,68 @@ public final class VsPhysics {
 	public static boolean isShipInDimension(Level level, @Nullable Object ship) {
 		return ship instanceof Ship && level != null;
 	}
+
+	// ---- TURRET-P5: mass, centre of mass (as the real class: reflection on the inertia data), the turret load ------------------
+
+	public static double inertiaMassOrNaN(@Nullable Object ship) {
+		if (ship == null) return Double.NaN;
+		try {
+			Object in = ship.getClass().getMethod("getInertiaData").invoke(ship);
+			java.lang.reflect.Method gm;
+			try {
+				gm = in.getClass().getMethod("getMass");
+			} catch (NoSuchMethodException e) {
+				gm = in.getClass().getMethod("getShipMass");
+			}
+			Object m = gm.invoke(in);
+			if (m instanceof Number n && n.doubleValue() > 0 && Double.isFinite(n.doubleValue())) return n.doubleValue();
+		} catch (ReflectiveOperationException | RuntimeException e) {
+			com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[VsPhysics stand-in] inertiaMassOrNaN unreadable", e);
+		}
+		return Double.NaN;
+	}
+
+	/** As the real one: VS's centre of mass + 0.5 (the same frame as the transform's positionInShip). */
+	@Nullable
+	public static Vec3 centerOfMassInShip(@Nullable Object ship) {
+		if (ship == null) return null;
+		try {
+			Object in = ship.getClass().getMethod("getInertiaData").invoke(ship);
+			Object c = in.getClass().getMethod("getCenterOfMassInShip").invoke(in);
+			if (c instanceof org.joml.Vector3dc v) return new Vec3(v.x() + 0.5, v.y() + 0.5, v.z() + 0.5);
+		} catch (ReflectiveOperationException | RuntimeException e) {
+			com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[VsPhysics stand-in] centerOfMassInShip unreadable", e);
+		}
+		return null;
+	}
+
+	/** Test switch: the version of the code that does not call turretLoad. */
+	public static volatile boolean TEST_NO_LOAD;
+
+	/** The real method, word for word (after the test switch). */
+	public static boolean turretLoad(@Nullable Object ship, long key, double weightNewtons, double x, double y, double z) {
+		if (TEST_NO_LOAD) {
+			// the wrong version for the regression checks: the load is never put on the ship
+			VsTurretLoadInducer off = VsTurretLoadInducer.peek(ship);
+			if (off != null) off.load(key, 0.0, 0.0, 0.0, 0.0);
+			return ship instanceof Ship;
+		}
+		VsTurretLoadInducer f = weightNewtons > 0 ? VsTurretLoadInducer.getOrCreate(ship) : VsTurretLoadInducer.peek(ship);
+		if (f == null) return false;
+		f.load(key, weightNewtons, x, y, z);
+		return true;
+	}
+
+	/** Test switch in place of the wheel / foot inducers (the vehicle packages are not in the test mod): ship ids said to carry one. */
+	public static final java.util.Set<Long> TEST_WHEELED = java.util.concurrent.ConcurrentHashMap.newKeySet(), TEST_FOOTED = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+	@Nullable
+	public static Object wheelControllerIfPresent(@Nullable Object ship) {
+		return ship instanceof Ship s && TEST_WHEELED.contains(s.getId()) ? Boolean.TRUE : null;
+	}
+
+	@Nullable
+	public static Object footControllerIfPresent(@Nullable Object ship) {
+		return ship instanceof Ship s && TEST_FOOTED.contains(s.getId()) ? Boolean.TRUE : null;
+	}
 }

@@ -48,7 +48,8 @@ import org.slf4j.Logger;
 public class TurretRingBlockEntity extends SmartBlockEntity implements CranePartOwner {
 	private static final Logger LOG = com.mojang.logging.LogUtils.getLogger();
 	static final String NBT_ACTIVE = "TurretActive", NBT_PART = "TurretPart", NBT_YAW = "TurretYaw", NBT_GLUE = "TurretGlue",
-			NBT_STOW = "TurretStow", NBT_LOST = "TurretLost", NBT_DMG = "TurretDmg", NBT_TIME = "TurretTime", NBT_LIVE = "TurretLiveCells";
+			NBT_STOW = "TurretStow", NBT_LOST = "TurretLost", NBT_DMG = "TurretDmg", NBT_TIME = "TurretTime", NBT_LIVE = "TurretLiveCells",
+			NBT_BALLAST_MASS = "TurretBallastMass", NBT_BALLAST_REL = "TurretBallastRel", NBT_BALLAST_BLOCKS = "TurretBallastBlocks";
 	/** Default traverse (deg/s) and the fastest a command may ask for. */
 	public static final double SLEW_DEFAULT = 24.0, SLEW_MAX = 90.0;
 	static final int SYNC_TICKS = 10, REBIND_TICKS = 10;
@@ -93,6 +94,17 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 	private int reattach;
 	private long reattachAt = Long.MIN_VALUE;
 	private long missingSince = -1L;
+	/**
+	 * TURRET-P5: the mass (kg) of the turret's blocks that left the ship's shipyard when it was activated, its centre from
+	 * the pivot as built, and how many blocks that was (0: not counted yet). 0 mass: nothing is put back (no ship, a ship on
+	 * wheels or legs, an old save). The guns' share is their trunnions'.
+	 */
+	private double ballastMass;
+	private double[] ballastRel = new double[3];
+	private int ballastBlocks, ballastNow;
+	/** Transient: this ring has a load said on its ship; since when the part is missing (−1: it is there). */
+	private boolean ballastSaid;
+	private long ballastMissing = -1L;
 	private boolean missingLogged, mixedLogged;
 
 	public TurretRingBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
@@ -307,6 +319,9 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 		if (adoptJammed(sl, player)) {
 			return;
 		}
+		// P5: the ship weighed before the turret's blocks leave its shipyard
+		Object ballastShip = com.yourname.radaraddon.vs2.VsPhysics.shipAt(sl, worldPosition);
+		double[] weighed = TurretBallastLoad.reading(ballastShip);
 		TurretAssembly o;
 		try {
 			o = TurretAssembler.assemble(sl, worldPosition);
@@ -326,6 +341,7 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 			stowing = false;
 			lost = 0;
 			partial.clear();
+			measureBallast(ballastShip, weighed);   // P5: before the guns - each trunnion weighs its own
 			// P2: every trunnion in the turret puts its cannon together (CBC's own assembly); a miss is told, the turret stays
 			for (TurretTrunnionBlockEntity t : trunnions()) {
 				net.minecraft.network.chat.Component said = t.assembleGun();
@@ -375,7 +391,83 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 		commanded();
 	}
 
+	/**
+	 * P5: what the turret's blocks took off the ship, from the reading before the assembly and one now (VS's inertia data
+	 * follows a block change within the call - measured, card §2). Nothing on a ship that rides on wheels or legs.
+	 */
+	private void measureBallast(@Nullable Object ship, @Nullable double[] before) {
+		ballastMass = 0.0;
+		ballastRel = new double[3];
+		ballastBlocks = 0;
+		ballastNow = 0;
+		ballastMissing = -1L;
+		if (ship == null) {
+			return;
+		}
+		if (!TurretBallastLoad.applies(ship)) {
+			LOG.info("[turret] ring {}: no weight put back - the ship rides on wheels, tracks or legs (its suspension goes by VS's own mass)", worldPosition.toShortString());
+			return;
+		}
+		double[] after = TurretBallastLoad.reading(ship);
+		double[] r = TurretBallastLoad.removed(before, after, worldPosition);
+		if (r == null) {
+			LOG.info("[turret] ring {}: no weight put back - the ship's mass could not be read or nothing left it (before {}, after {})", worldPosition.toShortString(),
+					before == null ? "unreadable" : String.valueOf(before[0]), after == null ? "unreadable" : String.valueOf(after[0]));
+			return;
+		}
+		ballastMass = r[0];
+		ballastRel = new double[] {r[1], r[2], r[3]};
+		LOG.info("[turret] ring {}: ship {} kg -> {} kg; {} kg of turret put back as weight, centre {} / {} / {} from the pivot", worldPosition.toShortString(), before[0], after[0],
+				ballastMass, ballastRel[0], ballastRel[1], ballastRel[2]);
+		setChanged();
+	}
+
+	/** P5, every server tick: this turret's share said on its ship, or taken back the moment it no longer holds. */
+	private void ballastTick(ServerLevel sl) {
+		if (!active || !(ballastMass > 0.0)) {
+			return;
+		}
+		CranePartEntity p = part();
+		long now = sl.getGameTime();
+		if (p != null) {
+			ballastMissing = -1L;
+			if (ballastBlocks <= 0 || now % 5L == 0L || ballastNow <= 0) {
+				ballastNow = TurretBallastLoad.blocks(p, TurretAssembler.pivot(worldPosition), live);
+				if (ballastBlocks <= 0 && ballastNow > 0) {
+					ballastBlocks = ballastNow;
+					setChanged();
+				}
+			}
+		} else if (ballastMissing < 0L) {
+			ballastMissing = now;
+		}
+		// the part not bound yet (just activated, just loaded): whole; missing for 10 s: no longer said
+		boolean whole = ballastBlocks <= 0 || p == null;
+		boolean say = TurretBallast.say(p != null, ballastMissing < 0L ? 0L : now - ballastMissing);
+		if (say && TurretBallastLoad.say(sl, worldPosition, worldPosition.asLong(), ballastMass, ballastRel, whole ? 1 : ballastNow, whole ? 1 : ballastBlocks, yaw())) {
+			ballastSaid = true;
+		} else if (ballastSaid) {
+			TurretBallastLoad.drop(sl, worldPosition, worldPosition.asLong());
+			ballastSaid = false;
+		}
+	}
+
+	/** P5 (tests, logs): {mass kg, rel x, y, z, blocks at activation, blocks now}. */
+	public double[] ballast() {
+		return new double[] {ballastMass, ballastRel[0], ballastRel[1], ballastRel[2], ballastBlocks, ballastNow};
+	}
+
 	private void clearTable() {
+		// P5: the one place this ring takes its load back - and only while it still holds it (a jam hands it to the wreck first)
+		if (ballastMass > 0.0 || ballastSaid) {
+			TurretBallastLoad.drop(level, worldPosition, worldPosition.asLong());
+		}
+		ballastMass = 0.0;
+		ballastRel = new double[3];
+		ballastBlocks = 0;
+		ballastNow = 0;
+		ballastSaid = false;
+		ballastMissing = -1L;
 		active = false;
 		partId = null;
 		servo = null;
@@ -522,7 +614,16 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 		p.getContraption().invalidateColliders();
 		double yaw = yaw();
 		if (power <= 0.0) {
-			TurretWrecks.jam(sl, worldPosition, p, yaw, glue);
+			// P5: the wreck goes on carrying the turret's weight - handed over without a gap: the ring lets go of its
+			// figures first (so clearTable takes nothing back), jam() says the load in this very call
+			double mass = ballastMass;
+			double[] rel = ballastRel;
+			int blocks = ballastBlocks > 0 ? ballastBlocks : TurretBallastLoad.blocks(p, pivot, List.of());
+			ballastMass = 0.0;
+			ballastRel = new double[3];
+			ballastBlocks = 0;
+			ballastSaid = false;
+			TurretWrecks.jam(sl, worldPosition, p, yaw, glue, mass, rel, blocks);
 			return true;
 		}
 		Vec3 centre = dropPoint();
@@ -578,6 +679,7 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 		}
 		double yaw = TurretWrecks.yaw(wreck);
 		glue = List.copyOf(TurretWrecks.glue(wreck));
+		double[] carried = TurretWrecks.ballast(wreck);   // P5: {mass, rel x, y, z, blocks}, before the marker goes
 		TurretWrecks.clear(wreck);
 		wreck.setOwner(worldPosition);
 		active = true;
@@ -594,6 +696,14 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 			player.displayClientMessage(TurretAssembler.msg("unjammed"), true);
 		}
 		LOG.info("[turret] ring {} took over its jammed turret (part {}) at yaw {}", worldPosition.toShortString(), partId, yaw);
+		// P5: the wreck's load is this ring's again, under the same key (never twice), said in this very call
+		ballastMass = carried[0];
+		ballastRel = new double[] {carried[1], carried[2], carried[3]};
+		ballastBlocks = (int) carried[4];
+		ballastNow = 0;
+		ballastMissing = -1L;
+		ballastSaid = false;
+		ballastTick(sl);
 		commanded();
 		return true;
 	}
@@ -788,6 +898,9 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 				return;
 			}
 		}
+		if (level instanceof ServerLevel sl) {
+			ballastTick(sl);
+		}
 		CraneRigServo s = servo;
 		if (!active || s == null) {
 			return;
@@ -864,6 +977,15 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 		}
 		compound.putBoolean(NBT_STOW, stowing);
 		compound.putInt(NBT_LOST, lost);
+		if (!clientPacket && ballastMass > 0.0) {
+			compound.putDouble(NBT_BALLAST_MASS, ballastMass);
+			ListTag rel = new ListTag();
+			for (double v : ballastRel) {
+				rel.add(net.minecraft.nbt.DoubleTag.valueOf(v));
+			}
+			compound.put(NBT_BALLAST_REL, rel);
+			compound.putInt(NBT_BALLAST_BLOCKS, ballastBlocks);
+		}
 		if (!live.isEmpty()) {
 			long[] cells = new long[live.size()];
 			for (int i = 0; i < cells.length; i++) {
@@ -906,6 +1028,16 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 		active = compound.getBoolean(NBT_ACTIVE) && partId != null;
 		stowing = active && compound.getBoolean(NBT_STOW);
 		lost = active ? compound.getInt(NBT_LOST) : 0;
+		if (!clientPacket) {
+			// P5: an old save has none of these - no load until the turret is stowed and activated again
+			ListTag rel = compound.getList(NBT_BALLAST_REL, Tag.TAG_DOUBLE);
+			double m = active ? compound.getDouble(NBT_BALLAST_MASS) : 0.0;
+			boolean ok = m > 0.0 && Double.isFinite(m) && rel.size() == 3 && Double.isFinite(rel.getDouble(0) + rel.getDouble(1) + rel.getDouble(2));
+			ballastMass = ok ? m : 0.0;
+			ballastRel = ok ? new double[] {rel.getDouble(0), rel.getDouble(1), rel.getDouble(2)} : new double[3];
+			ballastBlocks = ok ? Math.max(0, compound.getInt(NBT_BALLAST_BLOCKS)) : 0;
+			ballastNow = 0;
+		}
 		List<BlockPos> cells = new ArrayList<>();
 		if (active) {
 			for (long c : compound.getLongArray(NBT_LIVE)) {
