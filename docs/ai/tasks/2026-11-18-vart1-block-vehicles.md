@@ -1,0 +1,48 @@
+# VART-1 多方块载具美术资产（T-72B3 类 + BMPT 类）
+
+- 状态：草稿（等用户拍板第 5 段）
+- 来源：用户 11-18 需求（整合会话 session_01SwoeVDMmcxhb1tnsJRg9fP 转派）
+- 执行：Claude（本会话 VART-1）；审查：用户 11-18 省 token 约束，不开审查
+- 基线：`card/vehicle-art@1d68577` ｜ 分支 `feat/vehicle-art`
+- 部署：不部署；不改 Registry ID / NBT 键 / SavedData；不新增注册；不碰 main
+- 相关技术卡：TK-022（座圈/耳轴）、TK-010（TAOV 坦克）、lessons/copycat-shapes.md、lessons/tracks.md
+
+## 1 目标
+用**已注册**方块拼两台写实外形的多方块坦克，作为新一类美术资产：玩家可一键放置；以后可选导出给战役/TAOV 刷出。参考图（`docs/ai/assets/vehicle-art/`）只取风格比例，按真车外形自己设计。
+
+## 2 已证事实
+- 现有程序生成链：`tools/ai/ground_blueprint.py`（`gb.encode` 写原版结构 NBT + gv 元数据，`t72.nbt`）、`tools/ai/ifv_blueprint.py`（copycat + `taov_schematic()` 导出 TAOV 蓝图）。
+- copycat：Copycats+（`copycats:copycat_*`），方块实体必须写同材质 `Item`，否则空 X 框（lessons/copycat-shapes.md）。
+- 出图：`tools/ai/mc-render/mc_render.py`（真实方块模型，WebGL 离线）。
+- 炮塔：`radaraddon:turret_ring` 上方**胶粘**结构激活成部件；`turret_trunnion` 装真 CBC 炮（TK-022）。
+
+## 3 设计（默认方案）
+- **资产形式**：原版结构模板 `data/radaraddon/structures/vehicle_art/<名>.nbt`，`/place template radaraddon:vehicle_art/t72b3 ~ ~ ~` 或结构方块放置；静态展示可直接用，VS 物理化由玩家照常组装。战役刷出（TAOV 蓝图导出）放第二步，见题 4。
+- **生成器**：新脚本 `tools/ai/vehicle_art.py`（复用 `ground_blueprint` 编码与 `copycat_shapes`），`gen` 写 NBT，`render` 出预览到 `docs/ai/previews/vart1/`。不手工逐块写。
+- **比例**：约 1 格 ≈ 0.6 m（真车 ×1.6）。T-72B3 类：车体 11×6（含履带 7 宽）×3 高，炮塔 6×5×2，炮管伸出 6，总长约 17。BMPT 类：同车体，矮平炮塔 + 双 30 mm + 两侧 2 联导弹筒。
+- **方块清单**（只用已注册 ID）：
+  - 主体装甲：`radaraddon:rolledhomogeneousarmourlightgreen`、`compositearmourlightgreen`、`spacedarmourlightgreen`
+  - 爆反/附加：`neralightgreen`（楔形炮塔、车首、侧裙挂块）；车尾格栅：`fencearmourlightgreen` / `fencearmourtoplightgreen`
+  - 伪装：`forestcamo`（网）/`forestcamoblock`，沙漠涂装换 `sand*`
+  - 外形细节：Copycats+ `copycat_slope/slope_layer/layer/beam/slab`（材质见题 2）
+  - 灯/观瞄：`frontlightlvse`、`backlightlvse`、`tankperiscope_1..3`、`periscope`
+  - 武器挂件：`heavymachinegunstandlow`（顶置机枪）、`multiplesmokelauncherfuhe`/`smokelaunchersanxing`（烟幕）、`antitankmissilelaunchersixing`（BMPT 导弹筒）、`sandbag_*`（可选车顶杂物）
+  - 履带：`radaraddon:track_heavy_interleave` 或 `track_heavy`（每侧一排 7–9 格），端轮 `track_big_sprocket` / `track_big_idler`
+  - 炮：CBC 大炮钢管 + 炮闩（T-72）；CBC 机炮管 ×2（BMPT）
+- **可动部件接法**：履带 = 本模组履带格直接成排（同 t72.nbt 朝向/属性）；炮塔 = 车体顶 `turret_ring`，其上炮塔方块**在结构里预置强力胶实体**（激活即转）；炮 = 炮塔前 `turret_trunnion` + CBC 炮。只放方块，不改任何 Java。
+- **明确不做**：新方块/贴图、改履带/座圈代码、AI 驾驶接入、部署。
+
+## 4 验收
+- `vehicle_art.py check`：两份 NBT 存在；所有方块 ID 在本模组 blockstates / 已知外部模组白名单内；copycat 都带同材质 `Item`；尺寸符合第 3 段。
+- 每台 1–2 张离线预览图（iso + 侧视）入 `docs/ai/previews/vart1/`。
+- 游戏内（交整合，运行待验）：`/place template` 放出不缺块、无 X 框；激活座圈炮塔可转。
+
+## 5 待用户拍板（每题带默认）
+1. **比例**：默认 1 格 ≈ 0.6 m（总长约 17 格）；可选 1:1（约 10 格，细节少）或 ≈0.4 m（约 25 格，更精细）。
+2. **copycat 主材质**：默认本模组 `rolledhomogeneousarmourlightgreen`（与装甲同色）；可选 Steam 'n' Rails 绿色机车钢。
+3. **涂装**：默认森林绿 + `forestcamo` 网；可另出沙漠版。
+4. **用途**：默认先只做可放置结构模板（展示/玩家组装）；要不要同时导出 TAOV 蓝图供战役刷出（只外形，不接 AI 驾驶）？
+5. **可动程度**：默认装座圈 + 耳轴 + 真 CBC 炮且预置胶（能转能打）；可选纯静态（全装饰方块，最省事）。
+
+## 6 结果
+（拍板后填）
