@@ -1,5 +1,5 @@
---- a/VSpeedTest.java
-+++ b/VSpeedTest.java
+--- /tmp/claude-0/-home-user-radaraddon/d6e13dd8-bfaf-5a21-9cac-06bb916f78e6/scratchpad/base-VSpeedTest.java	2026-11-18 03:35:28.846516329 +0000
++++ /tmp/claude-0/-home-user-radaraddon/d6e13dd8-bfaf-5a21-9cac-06bb916f78e6/scratchpad/vspeed/src/VSpeedTest.java	2026-11-18 09:56:57.223340206 +0000
 @@ -59,18 +59,6 @@
  	static final int VD = Integer.getInteger("vspeed.vd", 10);
  	static final double ALT = Double.parseDouble(System.getProperty("vspeed.alt", "200"));
@@ -28,7 +28,20 @@
  	private static int sec = -1, ticksThisSec;
  	private static long tickSumNs, tickMaxNs;
  	/** Where the run is: 0 settle, 1 out, 2 hold, 3 back, 4 end, 5 done. */
-@@ -140,17 +130,35 @@
+@@ -101,6 +91,12 @@
+ 	private static final List<double[]> sources = new ArrayList<>();
+ 	private static final List<ChunkPos> ticketAt = new ArrayList<>();
+ 	static volatile boolean exitClient;
++	/** Seconds into the outbound leg, or -1: for the client's screenshots. */
++	static volatile double outFor = -1;
++	private static boolean leaveSaid;
++	/** Seconds since the bench began, while it waits for the start to settle (phase 0), or -1. */
++	static volatile double preFor = -1;
++	static final float PITCH = Float.parseFloat(System.getProperty("vspeed.pitch", "10"));
+ 	private static int stableSecs;
+ 	private static int aheadFullMin = 99, aheadVsMin = 99;
+ 	static double lastSign = 1;
+@@ -140,17 +136,35 @@
  		if (!ON) return;
  		if (e.phase == TickEvent.Phase.START) {
  			tickStartNs = System.nanoTime();
@@ -71,16 +84,22 @@
  		ServerLevel level = server.overworld();
  		List<ServerPlayer> players = server.getPlayerList().getPlayers();
  		if (players.isEmpty()) return;
-@@ -170,7 +178,7 @@
+@@ -170,7 +184,13 @@
  		// the integrated server follows the client's (small) render distance; the bench wants the server's VD
  		cache.setViewDistance(VD);
  		step(server, level, player, wall);
 -		if ((phase == 1 || phase == 3) && !sources.isEmpty() && !CIRCLE) horizon(level, phase == 1 ? 1 : -1);
++		outFor = phase == 1 ? wall - legStartWall : -1;
++		if (Boolean.getBoolean("vspeed.leave") && !leaveSaid && phase == 1 && wall - legStartWall >= 20) {
++			leaveSaid = true;
++			VSpeedSources.leaveCheck(level);
++		}
++		preFor = phase == 0 ? wall : -1;
 +		if ((phase == 1 || phase == 3) && !sources.isEmpty()) horizon(level, phase == 1 ? 1 : -1);
  		if (now - secStart >= 1_000_000_000L) {
  			sec++;
  			report(server, level, player, (now - secStart) / 1e9);
-@@ -184,7 +192,6 @@
+@@ -184,7 +204,6 @@
  	private static void step(MinecraftServer server, ServerLevel level, ServerPlayer player, double wall) {
  		switch (phase) {
  			case 0 -> {
@@ -88,12 +107,16 @@
  				if (wall >= 2 && pos0 == null) {
  					player.setGameMode(GameType.CREATIVE);
  					player.getAbilities().flying = true;
-@@ -199,12 +206,8 @@
- 					player.teleportTo(level, pos0[0], ALT + 3, pos0[1], -90f, 10f);
+@@ -196,15 +215,11 @@
+ 						ticketAt.add(null);
+ 					}
+ 					if ("ship".equals(MODE)) VSpeedShip.build(level, sources);
+-					player.teleportTo(level, pos0[0], ALT + 3, pos0[1], -90f, 10f);
++					player.teleportTo(level, pos0[0], ALT + 3, pos0[1], -90f, PITCH);
  				}
  				boolean held = pos0 != null && ("tp".equals(MODE) || VSpeedShip.ready());
 -				if (pos0 != null && !seatedDone) player.teleportTo(level, pos0[0], ALT + 3, pos0[1], -90f, 10f);
-+				if (pos0 != null) player.teleportTo(level, pos0[0], ALT + 3, pos0[1], -90f, 10f);
++				if (pos0 != null) player.teleportTo(level, pos0[0], ALT + 3, pos0[1], -90f, PITCH);
  				// start once the spawn area has settled: 3 s in a row with nothing waiting to become FULL and ~20 TPS
 -				if (held && SEATED && !seatedDone) {
 -					seatedDone = VSpeedShip.seat(level, player);
@@ -102,7 +125,7 @@
  				if (held && wall >= SETTLE && (stableSecs >= 3 || wall >= 90)) {
  					say(String.format(Locale.ROOT, "settled after %.1f s (stable %d s)", wall, stableSecs));
  					begin(server, 1, wall, "out over fresh terrain (+heading)");
-@@ -216,12 +219,30 @@
+@@ -216,12 +231,43 @@
  				move(level, player, wall, sign);
  				// BACK stops where OUT started, so that all of it is over terrain generated on the way out
  				double[] s0 = sources.get(0);
@@ -129,12 +152,25 @@
 +					say("GATECHECK chunk " + cx + " " + cz + " (loaded: " + (level.getChunkSource().getChunkNow(cx, cz) != null) + "): by place " + none + ", while an arrow is ticked " + a + ", while a pig is ticked " + g
 +							+ "; the arrow is a munition " + com.yourname.radaraddon.world.RiderChunkGate.munition(arrow) + ", the pig " + com.yourname.radaraddon.world.RiderChunkGate.munition(pig));
 +				}
++				// a player that does not move, on the ground under ship 0's path: its view is to load as vanilla has it while the
++				// fast ones fly over (a chunk in a slow player's view is never held back)
++				if (WATCHER > 0) {
++					double wx = pos0[0] + sources.get(0)[2] * WATCHER, wz = pos0[1] + sources.get(0)[3] * WATCHER;
++					VSpeedSources.aboard(level, 99, wx, 120, wz, true);
++					if (wall - watcherSaid >= 5) {
++						watcherSaid = wall;
++						int cx = ((int) Math.floor(wx)) >> 4, cz = ((int) Math.floor(wz)) >> 4, loaded = 0;
++						for (int dx = -VD; dx <= VD; dx++) for (int dz = -VD; dz <= VD; dz++) if (level.getChunkSource().getChunkNow(cx + dx, cz + dz) != null) loaded++;
++						say(String.format(Locale.ROOT, "WATCHER at %.0f %.0f, t %.0f s: %d of %d chunks of its view loaded; ship 0 is %.0f blocks from it", wx, wz, wall - legStartWall, loaded, (2 * VD + 1) * (2 * VD + 1),
++								Math.hypot(sources.get(0)[0] - wx, sources.get(0)[1] - wz)));
++					}
++				}
  				if (LEAD_S > 0 && tickNo++ % 5 == 0) lead(level, sign);
 +				if (LOD_S > 0 && "ship".equals(MODE)) VSpeedLod.feed(level, sources, sign, SPEED, LOD_S, LOD_W, Integer.getInteger("vspeed.lodMargin", 8));
  				if (GOV && "ship".equals(MODE)) govern(level, sign);
  			}
  			case 2 -> {
-@@ -229,24 +250,24 @@
+@@ -229,24 +275,24 @@
  				move(level, player, wall, 0);
  				if (wall - legStartWall >= HOLD) begin(server, 3, wall, "back over the same, generated, terrain (-heading)");
  			}
@@ -160,7 +196,7 @@
 +				if (JUMP > 0 && jumpAt < 0 && wall - legStartWall >= 12) {
 +					jumpAt = wall;
 +					jumpAnswered = com.yourname.radaraddon.world.RiderChunkGate.answered();
-+					player.teleportTo(level, player.getX(), ALT + 3, player.getZ() + JUMP, 0f, 10f);
++					player.teleportTo(level, player.getX(), ALT + 3, player.getZ() + JUMP, 0f, PITCH);
 +				}
 +				if (jumpAt >= 0 && !jumpSaid && wall - jumpAt >= 4) {
 +					jumpSaid = true;
@@ -174,7 +210,7 @@
  					say("done");
  					exitClient = true;
  				}
-@@ -260,6 +281,7 @@
+@@ -260,6 +306,7 @@
  		if (SPARK && (phase == 1 || phase == 3)) command(server, "spark profiler stop --save-to-file");
  		phase = next;
  		legStartWall = wall;
@@ -182,12 +218,12 @@
  		say(String.format(Locale.ROOT, "phase %d at %.1f s: %s", next, wall, what));
  		if (SPARK && (next == 1 || next == 3)) command(server, "spark profiler start --thread * --interval 4");
  	}
-@@ -283,41 +305,29 @@
+@@ -283,41 +330,29 @@
  			double[] ns = new double[]{x, z, s[2], s[3], wall};
  			sources.set(i, ns);
  			if (i == 0) {
 -				if (!SEATED) player.teleportTo(level, x, ALT + 3, z + CREW_OFFSET, sign >= 0 ? -90f : 90f, 10f);
-+				player.teleportTo(level, x, ALT + 3, z, sign >= 0 ? -90f : 90f, 10f);
++				player.teleportTo(level, x, ALT + 3, z, sign >= 0 ? -90f : 90f, PITCH);
  			} else {
 +				if ("ai".equals(VSpeedSources.KIND)) { VSpeedSources.aboard(level, i, x, ALT + 3, z, false); VSpeedSources.ai(level, i, x, z); continue; }
 +				if ("player".equals(VSpeedSources.KIND)) { VSpeedSources.aboard(level, i, x, ALT + 3, z, true); continue; }
@@ -238,12 +274,14 @@
  	/** Option A prototype: tickets on every chunk of a lane (half-width LEAD_W chunks) from the source to LEAD_S seconds ahead. */
  	private static void lead(ServerLevel level, double sign) {
  		int added = 0;
-@@ -337,8 +347,18 @@
+@@ -337,8 +372,20 @@
  	}
  
  	static int leadAdds;
 +	static final double JUMP = Double.parseDouble(System.getProperty("vspeed.jump", "0"));
 +	private static boolean gateSaid;
++	static final double WATCHER = Double.parseDouble(System.getProperty("vspeed.watcher", "0"));
++	private static double watcherSaid = -100;
 +	static final int END_WAIT = Integer.getInteger("vspeed.endWait", 18);
 +	private static double jumpAt = -1;
 +	private static long jumpAnswered;
@@ -257,7 +295,7 @@
  	static final boolean GOV = Boolean.getBoolean("vspeed.gov");
  	static final int BAKE_TICKS = Integer.getInteger("vspeed.bake", 10);
  	private static final it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap FIRST_KNOWN = new it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap();
-@@ -431,20 +451,23 @@
+@@ -431,20 +478,23 @@
  			byType.put("ERR " + ex, 1);
  		}
  		double mean = ticksThisSec == 0 ? 0 : tickSumNs / 1e6 / ticksThisSec;
@@ -274,9 +312,9 @@
 +		if (VSpeedGate.WANTED) { ship += " | nosync " + VSpeedGate.skipped; VSpeedGate.skipped = 0; }
 +		{
 +			com.yourname.radaraddon.vs2.VsAheadWorld aw = com.yourname.radaraddon.vs2.VsTerrainAhead.peek(level);
-+			ship += aw == null ? " | ahead -" : String.format(Locale.ROOT, " | ahead fast %d held %d pending %d asked %d given %d empty %d dense %d removed %d vs %d failed %d ms %.2f", aw.fastShips, aw.held.size(), aw.pending, aw.asked, aw.given,
-+					aw.sectionsEmpty, aw.sectionsDense, aw.removed, aw.takenByVs, aw.failed, aw.jobs == 0 ? 0 : aw.jobNanos / 1.0e6 / aw.jobs);
-+			ship += " | riders " + com.yourname.radaraddon.world.RiderChunkGate.answered() + " fastPlayers " + com.yourname.radaraddon.world.RiderChunkGate.fastPlayers() + " hooks " + com.yourname.radaraddon.world.RiderChunkGate.hooksSeen() + " offThread " + com.yourname.radaraddon.world.RiderChunkGate.offThreadNow() + " shutBy " + com.yourname.radaraddon.world.RiderChunkGate.offThreadShut() + " | demand " + com.yourname.radaraddon.world.ChunkDemand.status(level);
++			ship += aw == null ? " | ahead -" : String.format(Locale.ROOT, " | ahead fast %d held %d pending %d asked %d given %d empty %d dense %d removed %d vs %d failed %d ms %.2f full %d msEach %.1f worst %.0f", aw.fastShips, aw.held.size(), aw.pending, aw.asked, aw.given,
++					aw.sectionsEmpty, aw.sectionsDense, aw.removed, aw.takenByVs, aw.failed, aw.jobs == 0 ? 0 : aw.jobNanos / 1.0e6 / aw.jobs, aw.fullJobs, aw.fullJobs == 0 ? 0 : aw.fullNanos / 1.0e6 / aw.fullJobs, aw.worstNanos / 1.0e6);
++			ship += " | riders " + com.yourname.radaraddon.world.RiderChunkGate.answered() + " fastPlayers " + com.yourname.radaraddon.world.RiderChunkGate.fastPlayers() + " hooks " + com.yourname.radaraddon.world.RiderChunkGate.hooksSeen() + " offThread " + com.yourname.radaraddon.world.RiderChunkGate.offThreadNow() + " shutBy " + com.yourname.radaraddon.world.RiderChunkGate.offThreadShut() + " | demand " + com.yourname.radaraddon.world.ChunkDemand.status(level) + " | place " + com.yourname.radaraddon.world.FastPlayerPlace.status();
 +		}
  		Runtime rt = Runtime.getRuntime();
  		String ahead = aheadFullMin == 99 ? "ahead -" : "aheadFull " + aheadFullMin + " aheadVs " + aheadVsMin;

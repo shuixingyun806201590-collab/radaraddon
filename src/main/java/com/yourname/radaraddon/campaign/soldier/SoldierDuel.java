@@ -67,4 +67,9 @@ public final class SoldierDuel {
     public static boolean mayFire(int stoppedTicks) {
         return stoppedTicks >= STOP_TICKS;
     }
+
+    /** SOLDIER-4B3: a stand-off (both sides behind a corner): the target lost under 10 s ago, its last spot within 8 blocks, no sight for 5 s. */
+    public static boolean standoff(int lostTicks, double distToLastSeen, int noSightTicks) {
+        return lostTicks < 200 && distToLastSeen <= 8 && noSightTicks >= 100;
+    }
 }

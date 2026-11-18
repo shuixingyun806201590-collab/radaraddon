@@ -69,6 +69,14 @@ public final class LimbGaitParams {
 	 * (LimbWalkPlan#standShift). 0 / 0: where the stand puts it.
 	 */
 	public double holdAlong, holdSide;
+	/**
+	 * LIMB-5 (user 11-18 「那现在能否让驾驶员去操作了」): the driver's throttle, 0..1 - the stride at this share
+	 * (LimbLegControl#steer: the targets and the ground sampled where the feet land alike), the cadence and the lift as
+	 * planned: at 0 the feet step in place and hold the body (offline, the whole ramp scaled - the lift too - the trot
+	 * rocked onto a diagonal pair and coasted 0.4 m/s for seconds). The speed changes without a new plan or a jump in the
+	 * legs' phase (LimbDriveMath#throttleAt). 1 for a walk asked by command.
+	 */
+	public double throttle = 1.0;
 
 	public LimbGaitParams copy() {
 		LimbGaitParams c = new LimbGaitParams();
@@ -105,6 +113,7 @@ public final class LimbGaitParams {
 		c.spinSide = spinSide;
 		c.holdAlong = holdAlong;
 		c.holdSide = holdSide;
+		c.throttle = throttle;
 		return c;
 	}
 }

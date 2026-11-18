@@ -1,0 +1,4 @@
+[Soldier] smoke registered at 2 -60 0 (hit block 2, -61, -1)
+[Soldier] smoke registered at -4 -60 -2 (fuse 4)
+[Soldier] squad 3 falls back to 8 33 (alive 2/6, threat -8 -14, smoke by 0)
+[Soldier] smoke registered at -2 -60 5 (hit block -2, -61, 5)

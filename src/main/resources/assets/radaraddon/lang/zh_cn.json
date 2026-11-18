@@ -2981,5 +2981,15 @@
   "message.radaraddon.turret_ring.scrapping": "正在拆解炮塔残骸：%s%%（按住扳手右键）",
   "message.radaraddon.turret_ring.scrapped": "炮塔残骸已拆成物品：%s 个方块",
   "message.radaraddon.turret_ring.wreck_flying": "炮塔还没落地",
-  "message.radaraddon.turret_ring.unjammed": "卡死的炮塔已由新座圈接管"
+  "message.radaraddon.turret_ring.unjammed": "卡死的炮塔已由新座圈接管",
+  "message.radaraddon.limb_drive.stand": "步行机：站起",
+  "message.radaraddon.limb_drive.walk": "步行机：前进（慢档 %s m/s，松开 W 减速停下，S 刹车）",
+  "message.radaraddon.limb_drive.walk_fast": "步行机：前进（快档 %s m/s，松开 W 减速停下，S 刹车）",
+  "message.radaraddon.limb_drive.spin_left": "步行机：原地左转",
+  "message.radaraddon.limb_drive.spin_right": "步行机：原地右转",
+  "message.radaraddon.limb_drive.spin_stop": "步行机：停止原地转",
+  "message.radaraddon.limb_drive.stop": "步行机：停下",
+  "message.radaraddon.limb_drive.jump": "步行机：起跳",
+  "message.radaraddon.limb_drive.lie": "步行机：趴下（W / A / D 站起）",
+  "message.radaraddon.limb_drive.refused": "步行机：%s"
 }

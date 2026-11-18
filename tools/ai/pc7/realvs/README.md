@@ -21,6 +21,8 @@ PA-2 前置 P1 的运行验证：伞兵在 VS 飞机舱门门槛上挂钩，出�
 | `record-pc7vs.sh.txt` | 用 `grpsea-clean` 平海存档，在 Xvfb 下跑客户端，ffmpeg 每秒 15 帧录屏 |
 | `record-pc6dive.sh.txt` | PC-6 玩家俯冲：`record-pc6dive.sh <jar> <标签>`。环境变量 `WAIT`：在门槛上挂着站几 tick 再出门，默认 10，0 表示挂钩同 tick 出门；`HOP=true`：舱内跳检查。启动参数在 `launch-pc7dive.sh` 的基础上加 `-Dpc7.player=true`，存成 `launch-pc7pdive.sh` |
 | `cut_pc6.py.txt` | 按日志里的毫秒时间剪片：0.5 倍速，中文标注 |
+| `record-pc7mode.sh.txt` | 按模式录：`record-pc7mode.sh <jar> <标签> "<-D 参数>"`，例如 `-Dpc7.lost=true`、`-Dpc7.cut=true`；日志另存为 `vid/pc7mode-<标签>.log` |
+| `cut_pc7mode.py.txt` | 剪 `pc7mode` 录像，从删船（或拆钢索）前 2 秒到结果后 1.5 秒 |
 | `pc7-door-log.txt` | 逐 tick 日志（仓库忽略 `*.log`，所以用 .txt。11-18 第 2 轮那份没进库，已用同一份代码重跑补上） |
 | `video/` | 两段剪好的录像（0.5 倍速，带中文标注） |
 
@@ -96,3 +98,21 @@ PA-2 实测发现，出门那一刻飞机若开始俯冲，伞兵会摔死（`fe
 运行待验：
 - 多人、高延迟下的玩家；
 - 真门面 `WorldShipRayClip`（这里用的是替身加 VS 的 `clip_replace`）。
+
+## 空中失去静力绳（11-18，`fix/pc7-line-lost`；CREW 在 PA-3 发现，TK-019 7c）
+飞行中删掉飞机（K4）时，钢索随船消失，还挂在绳上的人会被摘钩、不开伞。修法见 PC-7 卡 §6 "空中失去静力绳时上保险"。
+- `-Dpc7.lost=true`：
+  - A 用 `hookAtDoor` 出门，C 用普通 `hook` 站在舱内离门两格处；
+  - A 出门 3 刻后，`deleteShip` 删掉机舱的船；
+  - 跟拍 A，A、C 都跟到落地或死亡。
+- `-Dpc7.cut=true`（反例）：C 站在舱内地板上挂着绳，10 刻后把钢索方块换成空气，观察 40 刻。
+
+修复前用 integrate 09904ea42 的伞降源码，修复后用本分支。
+
+| 组 | 修复前 | 修复后 |
+|---|---|---|
+| `lost`：A 已出门 | 删船后下一刻离绳，不上保险，不开伞，摔死 | 上保险，开伞，落地，活着 |
+| `lost`：C 在舱内挂着 | 同上：离绳，不开伞，摔死 | 上保险，开伞，落地，活着 |
+| `cut`：C 站在地板上 | 未录（修复没改这条路径） | 只离绳，没上保险，没开伞，仍站在地板上 |
+
+日志：`pc7-lost-old-log.txt`、`pc7-lost-fix-log.txt`、`pc7-cut-fix-log.txt`。录像：`video/pc7-lost-old.mp4`、`video/pc7-lost-fix.mp4`。

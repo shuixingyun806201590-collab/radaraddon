@@ -343,6 +343,8 @@ public final class SiegeInfantry {
         q.tradeZ = at.z;
         q.tradeAt = now;
         q.tradeKnown = known;   // SOLDIER-4B1: a fall-back runs away from a real killer's spot only
+        q.tradeSoldier = known && killer instanceof SoldierMob;   // SOLDIER-4B3: trade offsets only against a soldier
+        q.claims.release(s.member);
         if (player && known) sighted(s, at.x, at.z, now);
         // SOLDIER-4A #5 / #11: the nearest squad mate within 24 blocks calls "man down" (no slower fire: user 11-17)
         List<SiegeSoldier> mates = new ArrayList<>();

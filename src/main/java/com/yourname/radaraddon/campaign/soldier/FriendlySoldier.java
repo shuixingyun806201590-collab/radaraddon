@@ -23,6 +23,8 @@ import java.util.UUID;
  */
 public final class FriendlySoldier extends SoldierMob {
     static final String OWNER = "FsOwner", KIND = "FsKind", HOLD = "FsHold";
+    /** SOLDIER-4B3 (card r1 approved): the way a held spot faces (degrees, Minecraft yaw); written only with FsHold. */
+    static final String HOLD_YAW = "FsHoldYaw";
 
     /** Server: whose it is, its squad (FriendGroup's id, -1 = none) and place in it, its point. */
     UUID owner;
@@ -31,6 +33,8 @@ public final class FriendlySoldier extends SoldierMob {
     boolean hasGoal;
     /** Hold here (null: follow the owner); move on this point (null: none; not saved). */
     BlockPos hold;
+    /** SOLDIER-4B3: the way it watches while holding (the owner's look at the hold order, owner -> point at the attack order). */
+    float holdYaw;
     Vec3 attack;
     /** Over the owner's 8 / the server's 32 when it joined: does not think (FriendGroup). */
     boolean idle;
@@ -101,6 +105,19 @@ public final class FriendlySoldier extends SoldierMob {
         return catchingUp;
     }
 
+    @Override
+    public Vec3 watchPoint(ServerLevel l) {
+        float yaw;
+        if (hold != null) yaw = holdYaw;
+        else {
+            net.minecraft.world.entity.player.Player p = owner == null ? null : l.getPlayerByUUID(owner);
+            if (p == null) return null;
+            yaw = p.getYRot();
+        }
+        double a = Math.toRadians(yaw);
+        return new Vec3(getX() - Math.sin(a) * 20, getEyeY(), getZ() + Math.cos(a) * 20);
+    }
+
     public UUID owner() {
         return owner;
     }
@@ -123,6 +140,7 @@ public final class FriendlySoldier extends SoldierMob {
         if (owner != null) tag.putUUID(OWNER, owner);
         tag.putByte(KIND, (byte) SoldierKind.friendly(kind()));
         if (hold != null) tag.putLong(HOLD, hold.asLong());
+        if (hold != null) tag.putFloat(HOLD_YAW, holdYaw);
     }
 
     @Override
@@ -140,6 +158,8 @@ public final class FriendlySoldier extends SoldierMob {
         }
         setKind(SoldierKind.friendly(tag.getByte(KIND)));
         hold = tag.contains(HOLD) ? BlockPos.of(tag.getLong(HOLD)) : null;
+        // an older save: the body's way (Entity.load set yBodyRot from the saved yRot before this)
+        holdYaw = tag.contains(HOLD_YAW) ? tag.getFloat(HOLD_YAW) : yBodyRot;
     }
 
     @Override
@@ -163,6 +183,7 @@ public final class FriendlySoldier extends SoldierMob {
 
     @Override
     public void die(DamageSource source) {
+        SoldierFire.flush(this);   // SOLDIER-4B3: its pending burst lands first
         super.die(source);
         if (level() instanceof ServerLevel l) FriendGroup.down(this, source == null ? null : source.getEntity(), l.getGameTime());
     }

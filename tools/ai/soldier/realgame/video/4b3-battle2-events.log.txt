@@ -1,0 +1,506 @@
+08:35:36 [Soldier] rays peak/tick 0 (budget 48), soldiers 0
+08:35:38 [Soldier] rays peak/tick 0 (budget 48), soldiers 0
+08:35:38 [Soldier] rays peak/tick 0 (budget 48), soldiers 0
+08:35:39 [Soldier] rays peak/tick 0 (budget 48), soldiers 0
+08:35:40 [Soldier] rays peak/tick 0 (budget 48), soldiers 0
+08:35:41 [Soldier] rays peak/tick 0 (budget 48), soldiers 0
+08:35:42 [Soldier] rays peak/tick 0 (budget 48), soldiers 0
+08:35:43 [Soldier] rays peak/tick 0 (budget 48), soldiers 0
+08:35:44 [Soldier] rays peak/tick 0 (budget 48), soldiers 0
+08:35:45 [Soldier] rays peak/tick 0 (budget 48), soldiers 0
+08:35:46 [Soldier] rays peak/tick 0 (budget 48), soldiers 0
+08:35:47 [Soldier] rays peak/tick 0 (budget 48), soldiers 0
+08:35:48 [Soldier] cost goalNs 3899282/65500341 coverCells 0
+08:35:48 [Soldier] rays peak/tick 28 (budget 48), soldiers 4
+08:35:49 [Soldier] cost goalNs 241773/11992008 coverCells 0
+08:35:49 [Soldier] rays peak/tick 28 (budget 48), soldiers 4
+08:35:50 [Soldier] cost goalNs 57430/821709 coverCells 0
+08:35:50 [Soldier] rays peak/tick 28 (budget 48), soldiers 4
+08:35:51 [Soldier] cost goalNs 117995/4303703 coverCells 0
+08:35:51 [Soldier] rays peak/tick 28 (budget 48), soldiers 4
+08:35:52 [Soldier] cost goalNs 66079/2103268 coverCells 0
+08:35:52 [Soldier] rays peak/tick 28 (budget 48), soldiers 4
+08:35:53 [Soldier] cost goalNs 80057/2797912 coverCells 0
+08:35:53 [Soldier] rays peak/tick 28 (budget 48), soldiers 4
+08:35:54 [Soldier] blocked 453 -> 326 29.8
+08:35:54 [Soldier] blocked 326 -> 453 29.4
+08:35:54 [Soldier] cost goalNs 45058/1617254 coverCells 0
+08:35:54 [Soldier] blocked 454 -> 326 30.0
+08:35:54 [Soldier] rays peak/tick 28 (budget 48), soldiers 4
+08:35:55 [Soldier] blocked 455 -> 326 29.6
+08:35:55 [Soldier] cost goalNs 52681/1655842 coverCells 0
+08:35:55 [Soldier] blocked 327 -> 453 29.9
+08:35:55 [Soldier] rays peak/tick 28 (budget 48), soldiers 4
+08:35:56 [Soldier] blocked 456 -> 326 29.7
+08:35:56 [Soldier] blocked 328 -> 453 29.6
+08:35:56 [Soldier] blocked 453 -> 326 22.3
+08:35:56 [Soldier] blocked 325 -> 453 29.7
+08:35:56 [Soldier] blocked 326 -> 453 21.9
+08:35:56 [Soldier] cost goalNs 70177/4935993 coverCells 0
+08:35:56 [Soldier] blocked 454 -> 326 22.8
+08:35:56 [Soldier] rays peak/tick 28 (budget 48), soldiers 4
+08:35:57 [Soldier] blocked 455 -> 326 22.3
+08:35:57 [Soldier] cost goalNs 111854/4855983 coverCells 0
+08:35:57 [Soldier] blocked 327 -> 453 23.5
+08:35:57 [Soldier] rays peak/tick 28 (budget 48), soldiers 4
+08:35:58 [Soldier] blocked 456 -> 326 22.7
+08:35:58 [Soldier] blocked 328 -> 453 25.3
+08:35:58 [Soldier] blocked 453 -> 326 18.1
+08:35:58 [Soldier] blocked 325 -> 455 25.3
+08:35:58 [Soldier] blocked 326 -> 455 17.7
+08:35:58 [Soldier] cost goalNs 68991/1045053 coverCells 0
+08:35:58 [Soldier] blocked 454 -> 326 19.5
+08:35:58 [Soldier] shout contact by 455 side 1 squad 1000000
+08:35:58 [Soldier] rays peak/tick 28 (budget 48), soldiers 4
+08:35:59 [Soldier] shout contact by 328 side 0 squad 1
+08:35:59 [Soldier] cost goalNs 238205/9248868 coverCells 808
+08:35:59 [Soldier] blocked 327 -> 455 23.3
+08:35:59 [Soldier] rays peak/tick 28 (budget 48), soldiers 4
+08:36:00 [Soldier] blocked 455 -> 326 18.2
+08:36:00 [Soldier] blocked 328 -> 455 22.4
+08:36:00 [Soldier] blocked 453 -> 326 23.4
+08:36:00 [Soldier] blocked 326 -> 455 19.5
+08:36:00 [Soldier] blocked 456 -> 326 21.3
+08:36:00 [Soldier] blocked 325 -> 455 26.7
+08:36:00 [Soldier] cost goalNs 152643/11033988 coverCells 909
+08:36:00 [Soldier] blocked 454 -> 326 23.5
+08:36:00 [Soldier] rays peak/tick 28 (budget 48), soldiers 4
+08:36:01 [Soldier] shot 453 kind 1
+08:36:01 [Soldier] shot 453 kind 1
+08:36:01 [Soldier] shot 453 kind 1
+08:36:01 [Soldier] shot 453 kind 1
+08:36:01 [Soldier] shot 325 kind 1
+08:36:01 [Soldier] shot 453 kind 1
+08:36:01 [Soldier] shot 453 kind 1
+08:36:01 [Soldier] cost goalNs 148984/4713039 coverCells 343
+08:36:01 [Soldier] blocked 327 -> 455 29.4
+08:36:01 [Soldier] shot 328 kind 0
+08:36:01 [Soldier] rays peak/tick 29 (budget 48), soldiers 4
+08:36:01 [Soldier] shot 456 kind 0
+08:36:02 [Soldier] shot 328 kind 0
+08:36:02 [Soldier] shot 456 kind 0
+08:36:02 [Soldier] shot 328 kind 0
+08:36:02 [Soldier] blocked 455 -> 328 22.7
+08:36:02 [Soldier] shot 456 kind 0
+08:36:02 [Soldier] shot 328 kind 0
+08:36:02 [Soldier] shot 456 kind 0
+08:36:02 [Soldier] shot 328 kind 0
+08:36:02 [Soldier] npc hit 456 side 1 -> 328 side 0 dmg 4.5 hits 1 dealt 4.4279995 hurt true health 15.5720005
+08:36:02 [Soldier] npc hit 328 side 0 -> 456 side 1 dmg 18.0 hits 4 dealt 17.712 hurt true health 2.288
+08:36:02 [Soldier] blocked 453 -> 328 26.4
+08:36:02 [Soldier] blocked 326 -> 455 26.6
+08:36:02 [Soldier] blocked 325 -> 455 27.4
+08:36:02 [Soldier] cost goalNs 202079/3924453 coverCells 1150
+08:36:02 [Soldier] blocked 454 -> 328 29.6
+08:36:02 [Soldier] rays peak/tick 29 (budget 48), soldiers 4
+08:36:03 [Soldier] shot 328 kind 0
+08:36:03 [Soldier] cost goalNs 119444/2991623 coverCells 2047
+08:36:03 [Soldier] shot 328 kind 0
+08:36:03 [Soldier] shot 456 kind 0
+08:36:03 [Soldier] shot 328 kind 0
+08:36:03 [Soldier] rays peak/tick 28 (budget 48), soldiers 4
+08:36:03 [Soldier] shout man_down by 455 side 1 squad 1000000
+08:36:03 [Soldier] npc hit 328 side 0 -> 456 side 1 dmg 9.0 hits 2 dealt 2.288 hurt true health 0.0
+08:36:04 [Soldier] blocked 328 -> 455 24.7
+08:36:04 [Soldier] blocked 455 -> 328 24.7
+08:36:04 [Soldier] blocked 453 -> 328 26.6
+08:36:04 [Soldier] cost goalNs 100740/2652722 coverCells 887
+08:36:04 [Soldier] blocked 326 -> 454 29.9
+08:36:04 [Soldier] blocked 454 -> 328 25.3
+08:36:04 [Soldier] rays peak/tick 28 (budget 48), soldiers 4
+08:36:05 [Soldier] cost goalNs 127749/8338010 coverCells 0
+08:36:05 [Soldier] rays peak/tick 24 (budget 48), soldiers 4
+08:36:06 [Soldier] blocked 325 -> 455 29.8
+08:36:06 [Soldier] blocked 328 -> 455 24.8
+08:36:06 [Soldier] blocked 455 -> 328 24.8
+08:36:06 [Soldier] blocked 453 -> 328 29.0
+08:36:06 [Soldier] cost goalNs 38697/610257 coverCells 47
+08:36:06 [Soldier] blocked 326 -> 454 28.6
+08:36:06 [Soldier] blocked 454 -> 328 26.9
+08:36:06 [Soldier] rays peak/tick 24 (budget 48), soldiers 4
+08:36:07 [Soldier] cost goalNs 37461/470238 coverCells 0
+08:36:07 [Soldier] rays peak/tick 24 (budget 48), soldiers 4
+08:36:08 [Soldier] blocked 325 -> 455 28.9
+08:36:08 [Soldier] blocked 328 -> 455 25.5
+08:36:08 [Soldier] blocked 455 -> 328 25.5
+08:36:08 [Soldier] blocked 327 -> 455 29.2
+08:36:08 [Soldier] blocked 453 -> 326 28.4
+08:36:08 [Soldier] cost goalNs 53987/1054438 coverCells 0
+08:36:08 [Soldier] blocked 326 -> 454 24.6
+08:36:08 [Soldier] blocked 454 -> 326 24.3
+08:36:08 [Soldier] rays peak/tick 24 (budget 48), soldiers 4
+08:36:09 [Soldier] shot 455 kind 0
+08:36:09 [Soldier] shot 455 kind 0
+08:36:09 [Soldier] shot 455 kind 0
+08:36:09 [Soldier] shot 455 kind 0
+08:36:09 [Soldier] npc hit 455 side 1 -> 326 side 0 dmg 4.5 hits 1 dealt 4.4279995 hurt true health 15.5720005
+08:36:09 [Soldier] cost goalNs 88811/2315046 coverCells 767
+08:36:09 [Soldier] rays peak/tick 24 (budget 48), soldiers 4
+08:36:10 [Soldier] blocked 328 -> 455 26.9
+08:36:10 [Soldier] blocked 327 -> 454 27.1
+08:36:10 [Soldier] cost goalNs 111219/8647032 coverCells 1273
+08:36:10 [Soldier] blocked 454 -> 326 28.0
+08:36:10 [Soldier] rays peak/tick 24 (budget 48), soldiers 4
+08:36:11 [Soldier] blocked 326 -> 454 28.5
+08:36:11 [Soldier] blocked 455 -> 328 28.4
+08:36:11 [Soldier] cost goalNs 75374/3859096 coverCells 747
+08:36:11 [Soldier] rays peak/tick 24 (budget 48), soldiers 4
+08:36:12 [Soldier] cost goalNs 44104/410659 coverCells 761
+08:36:12 [Soldier] shot 455 kind 0
+08:36:12 [Soldier] blocked 454 -> 328 29.1
+08:36:12 [Soldier] shot 455 kind 0
+08:36:12 [Soldier] rays peak/tick 25 (budget 48), soldiers 4
+08:36:12 [Soldier] shot 455 kind 0
+08:36:13 [Soldier] npc hit 455 side 1 -> 327 side 0 dmg 4.5 hits 1 dealt 4.4279995 hurt true health 15.5720005
+08:36:13 [Soldier] blocked 328 -> 455 28.3
+08:36:13 [Soldier] blocked 455 -> 328 28.3
+08:36:13 [Soldier] cost goalNs 73158/914235 coverCells 1037
+08:36:13 [Soldier] rays peak/tick 24 (budget 48), soldiers 4
+08:36:14 [Soldier] shot 455 kind 0
+08:36:14 [Soldier] shot 455 kind 0
+08:36:14 [Soldier] shot 455 kind 0
+08:36:14 [Soldier] cost goalNs 107828/6526370 coverCells 558
+08:36:14 [Soldier] blocked 454 -> 328 29.4
+08:36:14 [Soldier] rays peak/tick 25 (budget 48), soldiers 4
+08:36:15 [Soldier] blocked 328 -> 455 28.3
+08:36:15 [Soldier] shot 325 kind 1
+08:36:15 [Soldier] shot 325 kind 1
+08:36:15 [Soldier] shot 325 kind 1
+08:36:15 [Soldier] shot 325 kind 1
+08:36:15 [Soldier] cost goalNs 69036/1872535 coverCells 109
+08:36:15 [Soldier] shot 325 kind 1
+08:36:15 [Soldier] shot 325 kind 1
+08:36:15 [Soldier] rays peak/tick 25 (budget 48), soldiers 4
+08:36:16 [Soldier] shot 325 kind 1
+08:36:16 [Soldier] shot 325 kind 1
+08:36:16 [Soldier] shot 325 kind 1
+08:36:16 [Soldier] cost goalNs 85912/4052129 coverCells 568
+08:36:16 [Soldier] shot 455 kind 0
+08:36:16 [Soldier] blocked 454 -> 328 29.4
+08:36:16 [Soldier] shot 328 kind 0
+08:36:16 [Soldier] rays peak/tick 25 (budget 48), soldiers 4
+08:36:17 [Soldier] shot 328 kind 0
+08:36:17 [Soldier] shot 328 kind 0
+08:36:17 [Soldier] shot 328 kind 0
+08:36:17 [Soldier] shot 328 kind 0
+08:36:17 [Soldier] npc hit 328 side 0 -> 455 side 1 dmg 9.0 hits 2 dealt 8.856 hurt true health 11.144
+08:36:17 [Soldier] cost goalNs 74494/800747 coverCells 908
+08:36:17 [Soldier] shout moving by 455 side 1 squad 1000000
+08:36:17 [Soldier] shout covering by 454 side 1 squad 1000000
+08:36:17 [Soldier] rays peak/tick 25 (budget 48), soldiers 4
+08:36:18 [Soldier] blocked 455 -> 328 26.1
+08:36:18 [Soldier] cost goalNs 109711/2744570 coverCells 1109
+08:36:18 [Soldier] blocked 326 -> 455 29.2
+08:36:18 [Soldier] blocked 328 -> 455 25.8
+08:36:18 [Soldier] rays peak/tick 24 (budget 48), soldiers 4
+08:36:19 [Soldier] cost goalNs 79964/1768509 coverCells 387
+08:36:19 [Soldier] rays peak/tick 24 (budget 48), soldiers 4
+08:36:20 [Soldier] blocked 325 -> 455 29.1
+08:36:20 [Soldier] cost goalNs 80302/2371376 coverCells 142
+08:36:20 [Soldier] blocked 326 -> 455 27.1
+08:36:20 [Soldier] rays peak/tick 24 (budget 48), soldiers 4
+08:36:21 [Soldier] shot 328 kind 0
+08:36:21 [Soldier] cost goalNs 107761/3394608 coverCells 593
+08:36:21 [Soldier] blocked 328 -> 455 23.5
+08:36:21 [Soldier] blocked 455 -> 328 23.2
+08:36:21 [Soldier] rays peak/tick 24 (budget 48), soldiers 4
+08:36:22 [Soldier] blocked 453 -> 328 29.4
+08:36:22 [Soldier] npc hit 328 side 0 -> 455 side 1 dmg 4.5 hits 1 dealt 4.428 hurt true health 6.716
+08:36:22 [Soldier] shot 328 kind 0
+08:36:22 [Soldier] shot 328 kind 0
+08:36:22 [Soldier] shot 328 kind 0
+08:36:22 [Soldier] cost goalNs 189126/19060857 coverCells 718
+08:36:22 [Soldier] blocked 326 -> 455 29.2
+08:36:22 [Soldier] npc hit 328 side 0 -> 455 side 1 dmg 4.5 hits 1 dealt 4.428 hurt true health 2.288
+08:36:22 [Soldier] rays peak/tick 24 (budget 48), soldiers 4
+08:36:23 [Soldier] shot 455 kind 0
+08:36:23 [Soldier] shot 455 kind 0
+08:36:23 [Soldier] shot 455 kind 0
+08:36:23 [Soldier] cost goalNs 70326/3670747 coverCells 1737
+08:36:23 [Soldier] npc hit 455 side 1 -> 328 side 0 dmg 4.5 hits 1 dealt 4.4279995 hurt true health 11.144001
+08:36:23 [Soldier] rays peak/tick 25 (budget 48), soldiers 4
+08:36:24 [Soldier] blocked 453 -> 326 29.6
+08:36:24 [Soldier] blocked 455 -> 326 28.3
+08:36:24 [Soldier] blocked 328 -> 455 29.0
+08:36:24 [Soldier] shout reload by 328 side 0 squad 1
+08:36:24 [Soldier] blocked 454 -> 326 29.2
+08:36:24 [Soldier] cost goalNs 143328/10076661 coverCells 2112
+08:36:24 [Soldier] blocked 326 -> 455 27.4
+08:36:24 [Soldier] rays peak/tick 24 (budget 48), soldiers 4
+08:36:25 [Soldier] cost goalNs 138661/10247722 coverCells 727
+08:36:25 [Soldier] rays peak/tick 24 (budget 48), soldiers 4
+08:36:26 [Soldier] cost goalNs 47674/334397 coverCells 1176
+08:36:26 [Soldier] blocked 326 -> 455 29.5
+08:36:26 [Soldier] blocked 455 -> 326 29.5
+08:36:26 [Soldier] rays peak/tick 24 (budget 48), soldiers 4
+08:36:27 [Soldier] cost goalNs 87906/4053305 coverCells 1009
+08:36:27 [Soldier] shot 455 kind 0
+08:36:27 [Soldier] shot 455 kind 0
+08:36:27 [Soldier] rays peak/tick 24 (budget 48), soldiers 4
+08:36:28 [Soldier] shot 455 kind 0
+08:36:28 [Soldier] cost goalNs 82243/3111635 coverCells 1136
+08:36:28 [Soldier] rays peak/tick 25 (budget 48), soldiers 4
+08:36:29 [Soldier] shot 328 kind 0
+08:36:29 [Soldier] shot 455 kind 0
+08:36:29 [Soldier] shot 328 kind 0
+08:36:29 [Soldier] shot 454 kind 0
+08:36:29 [Soldier] shot 455 kind 0
+08:36:29 [Soldier] shot 328 kind 0
+08:36:29 [Soldier] shot 454 kind 0
+08:36:29 [Soldier] shot 455 kind 0
+08:36:29 [Soldier] shot 326 kind 0
+08:36:29 [Soldier] npc hit 455 side 1 -> 328 side 0 dmg 9.0 hits 2 dealt 8.856 hurt true health 2.288001
+08:36:29 [Soldier] shout man_down by 453 side 1 squad 1000000
+08:36:29 [Soldier] npc hit 328 side 0 -> 455 side 1 dmg 4.5 hits 1 dealt 2.288 hurt true health 0.0
+08:36:29 [Soldier] shot 454 kind 0
+08:36:29 [Soldier] shot 326 kind 0
+08:36:29 [Soldier] shot 326 kind 0
+08:36:29 [Soldier] shot 326 kind 0
+08:36:29 [Soldier] cost goalNs 139551/3004030 coverCells 1516
+08:36:29 [Soldier] shot 326 kind 0
+08:36:29 [Soldier] rays peak/tick 27 (budget 48), soldiers 4
+08:36:30 [Soldier] blocked 453 -> 326 29.9
+08:36:30 [Soldier] cost goalNs 167181/7133423 coverCells 1320
+08:36:30 [Soldier] shot 454 kind 0
+08:36:30 [Soldier] rays peak/tick 24 (budget 48), soldiers 4
+08:36:31 [Soldier] shot 454 kind 0
+08:36:31 [Soldier] shot 454 kind 0
+08:36:31 [Soldier] shot 454 kind 0
+08:36:31 [Soldier] blocked 328 -> 453 29.7
+08:36:31 [Soldier] shot 454 kind 0
+08:36:31 [Soldier] npc hit 454 side 1 -> 326 side 0 dmg 4.5 hits 1 dealt 4.4279995 hurt true health 11.144001
+08:36:31 [Soldier] cost goalNs 157993/5980056 coverCells 1320
+08:36:31 [Soldier] shout flank by 326 side 0 squad 1
+08:36:31 [Soldier] shout flank by 454 side 1 squad 1000000
+08:36:31 [Soldier] rays peak/tick 21 (budget 48), soldiers 4
+08:36:32 [Soldier] blocked 453 -> 328 29.0
+08:36:32 [Soldier] blocked 454 -> 328 29.3
+08:36:32 [Soldier] cost goalNs 120882/4193608 coverCells 854
+08:36:32 [Soldier] rays peak/tick 20 (budget 48), soldiers 4
+08:36:33 [Soldier] blocked 328 -> 454 28.5
+08:36:33 [Soldier] blocked 326 -> 454 28.4
+08:36:33 [Soldier] cost goalNs 107923/7404401 coverCells 510
+08:36:33 [Soldier] rays peak/tick 20 (budget 48), soldiers 4
+08:36:34 [Soldier] blocked 327 -> 454 29.8
+08:36:34 [Soldier] blocked 453 -> 326 28.2
+08:36:34 [Soldier] cost goalNs 31323/415658 coverCells 560
+08:36:34 [Soldier] rays peak/tick 20 (budget 48), soldiers 4
+08:36:35 [Soldier] blocked 328 -> 454 24.0
+08:36:35 [Soldier] cost goalNs 117695/5719433 coverCells 761
+08:36:35 [Soldier] rays peak/tick 20 (budget 48), soldiers 4
+08:36:36 [Soldier] blocked 327 -> 454 28.1
+08:36:36 [Soldier] blocked 453 -> 328 29.0
+08:36:36 [Soldier] shot 454 kind 0
+08:36:36 [Soldier] shot 454 kind 0
+08:36:36 [Soldier] shot 454 kind 0
+08:36:36 [Soldier] shot 454 kind 0
+08:36:36 [Soldier] shot 454 kind 0
+08:36:36 [Soldier] cost goalNs 82563/1783947 coverCells 985
+08:36:36 [Soldier] blocked 326 -> 454 23.7
+08:36:36 [Soldier] shout man_down by 327 side 0 squad 1
+08:36:36 [Soldier] npc hit 454 side 1 -> 326 side 0 dmg 13.5 hits 3 dealt 11.144001 hurt true health 0.0
+08:36:36 [Soldier] shot 328 kind 0
+08:36:36 [Soldier] rays peak/tick 21 (budget 48), soldiers 3
+08:36:37 [Soldier] shot 328 kind 0
+08:36:37 [Soldier] shot 328 kind 0
+08:36:37 [Soldier] shot 328 kind 0
+08:36:37 [Soldier] npc hit 328 side 0 -> 454 side 1 dmg 4.5 hits 1 dealt 4.4279995 hurt true health 15.5720005
+08:36:37 [Soldier] cost goalNs 130818/6498176 coverCells 1074
+08:36:37 [Soldier] rays peak/tick 16 (budget 48), soldiers 3
+08:36:38 [Soldier] blocked 327 -> 454 29.9
+08:36:38 [Soldier] blocked 453 -> 328 29.0
+08:36:38 [Soldier] shot 454 kind 0
+08:36:38 [Soldier] shot 454 kind 0
+08:36:38 [Soldier] shot 454 kind 0
+08:36:38 [Soldier] shot 454 kind 0
+08:36:38 [Soldier] cost goalNs 89261/4131460 coverCells 1320
+08:36:38 [Soldier] shot 454 kind 0
+08:36:38 [Soldier] npc hit 454 side 1 -> 328 side 0 dmg 9.0 hits 2 dealt 2.288001 hurt true health 0.0
+08:36:38 [Soldier] blocked 454 -> 327 29.9
+08:36:38 [Soldier] rays peak/tick 16 (budget 48), soldiers 2
+08:36:39 [Soldier] cost goalNs 57699/2795409 coverCells 467
+08:36:39 [Soldier] shout reload by 454 side 1 squad 1000000
+08:36:39 [Soldier] rays peak/tick 10 (budget 48), soldiers 2
+08:36:40 [Soldier] blocked 327 -> 454 29.9
+08:36:40 [Soldier] cost goalNs 38052/281249 coverCells 680
+08:36:40 [Soldier] rays peak/tick 10 (budget 48), soldiers 2
+08:36:41 [Soldier] cost goalNs 29501/318287 coverCells 680
+08:36:41 [Soldier] rays peak/tick 10 (budget 48), soldiers 2
+08:36:42 [Soldier] cost goalNs 65484/2688239 coverCells 680
+08:36:42 [Soldier] rays peak/tick 10 (budget 48), soldiers 2
+08:36:43 [Soldier] cost goalNs 75074/2263778 coverCells 250
+08:36:43 [Soldier] rays peak/tick 10 (budget 48), soldiers 2
+08:36:44 [Soldier] blocked 325 -> 454 28.8
+08:36:44 [Soldier] cost goalNs 33874/524863 coverCells 587
+08:36:44 [Soldier] shot 454 kind 0
+08:36:44 [Soldier] shot 454 kind 0
+08:36:44 [Soldier] rays peak/tick 11 (budget 48), soldiers 2
+08:36:44 [Soldier] shot 454 kind 0
+08:36:45 [Soldier] shot 454 kind 0
+08:36:45 [Soldier] npc hit 454 side 1 -> 327 side 0 dmg 9.0 hits 2 dealt 8.856 hurt true health 6.7160006
+08:36:45 [Soldier] cost goalNs 160291/5274344 coverCells 1045
+08:36:45 [Soldier] rays peak/tick 10 (budget 48), soldiers 2
+08:36:46 [Soldier] blocked 454 -> 325 27.5
+08:36:46 [Soldier] blocked 327 -> 454 28.3
+08:36:46 [Soldier] blocked 325 -> 454 29.4
+08:36:46 [Soldier] cost goalNs 201575/5644097 coverCells 978
+08:36:46 [Soldier] rays peak/tick 10 (budget 48), soldiers 2
+08:36:47 [Soldier] blocked 453 -> 327 29.6
+08:36:47 [Soldier] cost goalNs 74468/821770 coverCells 340
+08:36:47 [Soldier] rays peak/tick 10 (budget 48), soldiers 2
+08:36:48 [Soldier] blocked 454 -> 327 26.8
+08:36:48 [Soldier] blocked 327 -> 454 27.1
+08:36:48 [Soldier] cost goalNs 65182/446113 coverCells 0
+08:36:48 [Soldier] rays peak/tick 10 (budget 48), soldiers 2
+08:36:49 [Soldier] cost goalNs 54551/278433 coverCells 0
+08:36:49 [Soldier] rays peak/tick 10 (budget 48), soldiers 2
+08:36:50 [Soldier] cost goalNs 35678/444735 coverCells 0
+08:36:50 [Soldier] rays peak/tick 10 (budget 48), soldiers 2
+08:36:51 [Soldier] cost goalNs 40889/1810535 coverCells 0
+08:36:51 [Soldier] rays peak/tick 10 (budget 48), soldiers 2
+08:36:52 [Soldier] cost goalNs 59829/3239575 coverCells 0
+08:36:52 [Soldier] rays peak/tick 10 (budget 48), soldiers 2
+08:36:53 [Soldier] cost goalNs 17955/178747 coverCells 0
+08:36:53 [Soldier] rays peak/tick 10 (budget 48), soldiers 2
+08:36:54 [Soldier] blocked 327 -> 453 29.9
+08:36:54 [Soldier] blocked 453 -> 327 29.4
+08:36:54 [Soldier] cost goalNs 44417/296822 coverCells 0
+08:36:54 [Soldier] blocked 454 -> 327 29.1
+08:36:54 [Soldier] rays peak/tick 10 (budget 48), soldiers 2
+08:36:55 [Soldier] cost goalNs 73433/1625107 coverCells 0
+08:36:55 [Soldier] rays peak/tick 10 (budget 48), soldiers 2
+08:36:56 [Soldier] blocked 327 -> 454 22.9
+08:36:56 [Soldier] blocked 453 -> 327 23.2
+08:36:56 [Soldier] cost goalNs 79893/2479445 coverCells 0
+08:36:56 [Soldier] blocked 454 -> 327 21.7
+08:36:56 [Soldier] rays peak/tick 10 (budget 48), soldiers 2
+08:36:57 [Soldier] cost goalNs 27790/408433 coverCells 0
+08:36:57 [Soldier] rays peak/tick 10 (budget 48), soldiers 2
+08:36:58 [Soldier] blocked 327 -> 454 16.6
+08:36:58 [Soldier] blocked 453 -> 327 19.6
+08:36:58 [Soldier] cost goalNs 22389/305003 coverCells 0
+08:36:58 [Soldier] blocked 454 -> 327 15.4
+08:36:58 [Soldier] rays peak/tick 10 (budget 48), soldiers 2
+08:36:59 [Soldier] shout contact by 327 side 0 squad 1
+08:36:59 [Soldier] shout contact by 454 side 1 squad 1000000
+08:36:59 [Soldier] cost goalNs 48632/869991 coverCells 101
+08:36:59 [Soldier] rays peak/tick 10 (budget 48), soldiers 2
+08:37:00 [Soldier] blocked 453 -> 327 17.9
+08:37:00 [Soldier] cost goalNs 36657/435685 coverCells 606
+08:37:00 [Soldier] rays peak/tick 10 (budget 48), soldiers 2
+08:37:01 [Soldier] blocked 327 -> 454 19.3
+08:37:01 [Soldier] cost goalNs 43535/613991 coverCells 526
+08:37:01 [Soldier] rays peak/tick 10 (budget 48), soldiers 2
+08:37:02 [Soldier] blocked 453 -> 327 21.5
+08:37:02 [Soldier] shot 327 kind 0
+08:37:02 [Soldier] cost goalNs 62206/487221 coverCells 568
+08:37:02 [Soldier] shot 327 kind 0
+08:37:02 [Soldier] shot 327 kind 0
+08:37:02 [Soldier] rays peak/tick 11 (budget 48), soldiers 2
+08:37:03 [Soldier] cost goalNs 98468/3750289 coverCells 568
+08:37:03 [Soldier] rays peak/tick 10 (budget 48), soldiers 2
+08:37:04 [Soldier] shot 327 kind 0
+08:37:04 [Soldier] shot 327 kind 0
+08:37:04 [Soldier] shot 327 kind 0
+08:37:04 [Soldier] shot 327 kind 0
+08:37:04 [Soldier] npc hit 327 side 0 -> 454 side 1 dmg 13.5 hits 3 dealt 13.284 hurt true health 2.288
+08:37:04 [Soldier] blocked 453 -> 327 26.1
+08:37:04 [Soldier] cost goalNs 135717/4583989 coverCells 908
+08:37:04 [Soldier] rays peak/tick 11 (budget 48), soldiers 2
+08:37:05 [Soldier] shot 454 kind 0
+08:37:05 [Soldier] shot 454 kind 0
+08:37:05 [Soldier] shot 454 kind 0
+08:37:05 [Soldier] shot 454 kind 0
+08:37:05 [Soldier] shot 454 kind 0
+08:37:05 [Soldier] shout man_down by 325 side 0 squad 1
+08:37:05 [Soldier] npc hit 454 side 1 -> 327 side 0 dmg 13.5 hits 3 dealt 6.7160006 hurt true health 0.0
+08:37:05 [Soldier] cost goalNs 74762/1551851 coverCells 1215
+08:37:05 [Soldier] rays peak/tick 11 (budget 48), soldiers 1
+08:37:05 [Soldier] shout fall_back by 325 side 0 squad 1
+08:37:05 [Soldier] squad 1 falls back to -6 40 (alive 1/4, threat 2 -17, smoke by 0)
+08:37:06 [Soldier] smoke thrown by 325 to 4.125032691950678 -56.0 13.363639326326348 (speed 0.7134553802758459, 9.647521003091178 ticks)
+08:37:06 [Soldier] smoke registered at 4 -57 15 (hit block 4, -57, 14)
+08:37:06 [Soldier] cost goalNs 143378/4015882 coverCells 340
+08:37:06 [Soldier] rays peak/tick 6 (budget 48), soldiers 1
+08:37:07 [Soldier] cost goalNs 158450/2606421 coverCells 0
+08:37:07 [Soldier] rays peak/tick 6 (budget 48), soldiers 1
+08:37:08 [Soldier] cost goalNs 37277/297478 coverCells 0
+08:37:08 [Soldier] rays peak/tick 6 (budget 48), soldiers 1
+08:37:09 [Soldier] cost goalNs 32155/227163 coverCells 0
+08:37:09 [Soldier] rays peak/tick 6 (budget 48), soldiers 1
+08:37:10 [Soldier] cost goalNs 35033/212705 coverCells 0
+08:37:10 [Soldier] rays peak/tick 6 (budget 48), soldiers 1
+08:37:11 [Soldier] cost goalNs 41735/767548 coverCells 0
+08:37:11 [Soldier] rays peak/tick 6 (budget 48), soldiers 1
+08:37:11 [Soldier] squad 1 holds its fall-back point until 2503
+08:37:12 [Soldier] cost goalNs 29079/204051 coverCells 0
+08:37:12 [Soldier] rays peak/tick 6 (budget 48), soldiers 1
+08:37:13 [Soldier] cost goalNs 33418/201607 coverCells 0
+08:37:13 [Soldier] rays peak/tick 6 (budget 48), soldiers 1
+08:37:14 [Soldier] cost goalNs 29558/222736 coverCells 0
+08:37:14 [Soldier] rays peak/tick 6 (budget 48), soldiers 1
+08:37:15 [Soldier] cost goalNs 28934/131301 coverCells 0
+08:37:15 [Soldier] rays peak/tick 6 (budget 48), soldiers 1
+08:37:16 [Soldier] cost goalNs 28894/180076 coverCells 0
+08:37:16 [Soldier] rays peak/tick 6 (budget 48), soldiers 1
+08:37:17 [Soldier] cost goalNs 22791/74028 coverCells 0
+08:37:17 [Soldier] rays peak/tick 6 (budget 48), soldiers 1
+08:37:18 [Soldier] cost goalNs 31507/183958 coverCells 0
+08:37:18 [Soldier] rays peak/tick 6 (budget 48), soldiers 1
+08:37:19 [Soldier] cost goalNs 27355/104442 coverCells 0
+08:37:19 [Soldier] rays peak/tick 6 (budget 48), soldiers 1
+08:37:20 [Soldier] cost goalNs 45881/909735 coverCells 0
+08:37:20 [Soldier] rays peak/tick 6 (budget 48), soldiers 1
+08:37:21 [Soldier] cost goalNs 29433/90929 coverCells 0
+08:37:21 [Soldier] rays peak/tick 6 (budget 48), soldiers 1
+08:37:22 [Soldier] cost goalNs 93628/3671546 coverCells 0
+08:37:22 [Soldier] rays peak/tick 6 (budget 48), soldiers 1
+08:37:23 [Soldier] cost goalNs 27077/143484 coverCells 0
+08:37:23 [Soldier] rays peak/tick 6 (budget 48), soldiers 1
+08:37:24 [Soldier] cost goalNs 30289/124798 coverCells 0
+08:37:24 [Soldier] rays peak/tick 6 (budget 48), soldiers 1
+08:37:25 [Soldier] cost goalNs 27291/181873 coverCells 0
+08:37:25 [Soldier] rays peak/tick 6 (budget 48), soldiers 1
+08:37:26 [Soldier] cost goalNs 35222/274031 coverCells 0
+08:37:26 [Soldier] rays peak/tick 6 (budget 48), soldiers 1
+08:37:27 [Soldier] cost goalNs 28344/121948 coverCells 0
+08:37:27 [Soldier] rays peak/tick 6 (budget 48), soldiers 1
+08:37:28 [Soldier] cost goalNs 35193/218506 coverCells 0
+08:37:28 [Soldier] rays peak/tick 6 (budget 48), soldiers 1
+08:37:29 [Soldier] cost goalNs 22805/107437 coverCells 0
+08:37:29 [Soldier] rays peak/tick 6 (budget 48), soldiers 1
+08:37:30 [Soldier] cost goalNs 25485/160064 coverCells 0
+08:37:30 [Soldier] rays peak/tick 6 (budget 48), soldiers 1
+08:37:31 [Soldier] cost goalNs 23162/188665 coverCells 0
+08:37:31 [Soldier] rays peak/tick 6 (budget 48), soldiers 1
+08:37:32 [Soldier] cost goalNs 26828/116179 coverCells 0
+08:37:32 [Soldier] rays peak/tick 6 (budget 48), soldiers 1
+08:37:33 [Soldier] cost goalNs 30243/305955 coverCells 0
+08:37:33 [Soldier] rays peak/tick 6 (budget 48), soldiers 1
+08:37:34 [Soldier] cost goalNs 34988/373217 coverCells 0
+08:37:34 [Soldier] rays peak/tick 6 (budget 48), soldiers 1
+08:37:35 [Soldier] cost goalNs 35906/210271 coverCells 0
+08:37:35 [Soldier] rays peak/tick 6 (budget 48), soldiers 1
+08:37:36 [Soldier] cost goalNs 32020/281572 coverCells 0
+08:37:36 [Soldier] rays peak/tick 6 (budget 48), soldiers 1
+08:37:37 [Soldier] cost goalNs 26973/137574 coverCells 0
+08:37:37 [Soldier] rays peak/tick 6 (budget 48), soldiers 1
+08:37:38 [Soldier] cost goalNs 23049/99995 coverCells 0
+08:37:38 [Soldier] rays peak/tick 6 (budget 48), soldiers 1
+08:37:39 [Soldier] cost goalNs 30413/316842 coverCells 0
+08:37:39 [Soldier] rays peak/tick 6 (budget 48), soldiers 1
+08:37:40 [Soldier] cost goalNs 34185/237886 coverCells 0
+08:37:40 [Soldier] rays peak/tick 6 (budget 48), soldiers 1
+08:37:41 [Soldier] cost goalNs 24967/92804 coverCells 0
+08:37:41 [Soldier] rays peak/tick 6 (budget 48), soldiers 1
+08:37:41 [Soldier] squad 1 leaves its fall-back point
+08:37:42 [Soldier] cost goalNs 120786/4405383 coverCells 0
+08:37:42 [Soldier] rays peak/tick 6 (budget 48), soldiers 1
+08:37:43 [Soldier] cost goalNs 39092/193561 coverCells 0
+08:37:43 [Soldier] rays peak/tick 6 (budget 48), soldiers 1
+08:37:44 [Soldier] cost goalNs 29719/145536 coverCells 0
+08:37:44 [Soldier] rays peak/tick 6 (budget 48), soldiers 1
+08:37:45 [Soldier] cost goalNs 76711/2406763 coverCells 0
+08:37:45 [Soldier] rays peak/tick 6 (budget 48), soldiers 1
+08:37:46 [Soldier] cost goalNs 40697/391793 coverCells 0
+08:37:46 [Soldier] rays peak/tick 6 (budget 48), soldiers 1

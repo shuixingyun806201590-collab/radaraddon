@@ -2919,5 +2919,15 @@
   "message.radaraddon.turret_ring.scrapping": "Taking the turret wreck apart: %s%% (hold use with the wrench)",
   "message.radaraddon.turret_ring.scrapped": "Turret wreck taken apart into items: %s blocks",
   "message.radaraddon.turret_ring.wreck_flying": "The turret has not come down yet",
-  "message.radaraddon.turret_ring.unjammed": "The jammed turret is taken over by the new ring"
+  "message.radaraddon.turret_ring.unjammed": "The jammed turret is taken over by the new ring",
+  "message.radaraddon.limb_drive.stand": "Walker: standing up",
+  "message.radaraddon.limb_drive.walk": "Walker: forward (slow, %s m/s; let go of W to slow and stop, S brakes)",
+  "message.radaraddon.limb_drive.walk_fast": "Walker: forward (fast, %s m/s; let go of W to slow and stop, S brakes)",
+  "message.radaraddon.limb_drive.spin_left": "Walker: turning left on the spot",
+  "message.radaraddon.limb_drive.spin_right": "Walker: turning right on the spot",
+  "message.radaraddon.limb_drive.spin_stop": "Walker: stops turning",
+  "message.radaraddon.limb_drive.stop": "Walker: stopping",
+  "message.radaraddon.limb_drive.jump": "Walker: jump",
+  "message.radaraddon.limb_drive.lie": "Walker: lying down (W / A / D stand it up)",
+  "message.radaraddon.limb_drive.refused": "Walker: %s"
 }

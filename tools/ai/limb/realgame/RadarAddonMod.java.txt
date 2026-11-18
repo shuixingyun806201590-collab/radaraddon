@@ -33,6 +33,7 @@ public class RadarAddonMod {
 		IEventBus bus = FMLJavaModLoadingContext.get().getModEventBus();
 		ENTITIES.register(bus);
 		com.yourname.radaraddon.limb.LimbRegistry.register(bus);
+		com.yourname.radaraddon.limb.LimbDriveNetwork.register();   // LIMB-5: as the real one's common setup
 		LOGGER.info("[LIMB self-test] mod constructed, contraption type {}",
 				com.yourname.radaraddon.bread.cannon.RadarAddonContraptionTypes.CRANE_PART);
 	}

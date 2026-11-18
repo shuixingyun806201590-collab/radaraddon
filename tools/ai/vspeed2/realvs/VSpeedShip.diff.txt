@@ -1,5 +1,5 @@
---- a/VSpeedShip.java
-+++ b/VSpeedShip.java
+--- /tmp/claude-0/-home-user-radaraddon/d6e13dd8-bfaf-5a21-9cac-06bb916f78e6/scratchpad/base-VSpeedShip.java	2026-11-18 03:35:28.862516330 +0000
++++ /tmp/claude-0/-home-user-radaraddon/d6e13dd8-bfaf-5a21-9cac-06bb916f78e6/scratchpad/vspeed/src/VSpeedShip.java	2026-11-18 07:45:32.913657625 +0000
 @@ -27,8 +27,6 @@
   */
  final class VSpeedShip {
@@ -75,7 +75,7 @@
  			double[] s = sources.get(i);
  			int[] d = VSpeedTest.SIZE;
 -			int x0 = (int) Math.floor(s[0]) + 8, y0 = (int) VSpeedTest.ALT, z0 = (int) Math.floor(s[1]) + (d[2] + 8) * i;
-+			int x0 = (int) Math.floor(s[0]) + 8, y0 = (int) VSpeedTest.ALT + 8 * i, z0 = (int) Math.floor(s[1]) + (d[2] + 8) * i;
++			int x0 = (int) Math.floor(s[0]) + 8, y0 = (int) VSpeedTest.ALT + Integer.getInteger("vspeed.altStep", 8) * i, z0 = (int) Math.floor(s[1]) + (d[2] + 8) * i;
  			DenseBlockPosSet set = new DenseBlockPosSet();
  			for (int a = 0; a < d[0]; a++) for (int b = 0; b < d[1]; b++) for (int c = 0; c < d[2]; c++) {
  				BlockPos p = new BlockPos(x0 + a, y0 + b, z0 + c);
@@ -122,7 +122,29 @@
  	static void target(double signedSpeed) {
  		for (Hold h : holds) h.speed = signedSpeed;
  	}
-@@ -196,7 +160,25 @@
+@@ -187,6 +151,21 @@
+ 		return new double[]{p.x(), p.y(), p.z()};
+ 	}
+ 
++	/** Bench only: how the columns about a ship stand with VS and with "terrain ahead", right after a stop. */
++	static void about(ServerLevel level, int ship) {
++		Vector3dc at = made.get(ship).getTransform().getPositionInWorld();
++		com.yourname.radaraddon.vs2.VsAheadWorld aw = com.yourname.radaraddon.vs2.VsTerrainAhead.peek(level);
++		StringBuilder b = new StringBuilder(String.format(Locale.ROOT, "ship%d now at %.1f %.1f %.1f; columns about it (x,z chunk: VS knows / we hold from section / loaded):", ship, at.x(), at.y(), at.z()));
++		int cx0 = ((int) Math.floor(at.x())) >> 4, cz0 = ((int) Math.floor(at.z())) >> 4;
++		for (int cx = cx0 - 3; cx <= cx0 + 3; cx++) {
++			for (int cz = cz0 - 3; cz <= cz0 + 3; cz++) {
++				com.yourname.radaraddon.vs2.VsAheadHeld hd = aw == null ? null : aw.held.get(net.minecraft.world.level.ChunkPos.asLong(cx, cz));
++				b.append(String.format(Locale.ROOT, " %d,%d:%s/%s/%s", cx, cz, VSpeedVs.known(level, cx, cz) ? "vs" : "-", hd == null ? "none" : (hd.pending ? "p" : "") + hd.have, level.getChunkSource().getChunkNow(cx, cz) != null ? "L" : "-"));
++			}
++		}
++		VSpeedTest.say(b.toString());
++	}
++
+ 	static String line(ServerLevel level) {
+ 		if (made.isEmpty()) return "ship -";
+ 		Hold h = holds.get(0);
+@@ -196,7 +175,12 @@
  		h.limitedSteps = 0;
  		long gap = h.maxGapNs;
  		h.maxGapNs = 0;
@@ -132,24 +154,11 @@
 +			VSpeedTest.say("ship0 " + ev);
 +			stopped = true;
 +		}
-+		if (stopped) {
-+			// bench only: how the columns about the ship stand with VS and with "terrain ahead", right after a stop
-+			Vector3dc at = made.get(0).getTransform().getPositionInWorld();
-+			com.yourname.radaraddon.vs2.VsAheadWorld aw = com.yourname.radaraddon.vs2.VsTerrainAhead.peek(level);
-+			StringBuilder b = new StringBuilder("columns about the stop (x chunk: VS knows / we hold from section / loaded):");
-+			int cz = ((int) Math.floor(at.z())) >> 4;
-+			for (int cx = (((int) Math.floor(at.x())) >> 4) - 4; cx <= (((int) Math.floor(at.x())) >> 4) + 4; cx++) {
-+				for (int dz = -1; dz <= 1; dz++) {
-+					com.yourname.radaraddon.vs2.VsAheadHeld hd = aw == null ? null : aw.held.get(net.minecraft.world.level.ChunkPos.asLong(cx, cz + dz));
-+					b.append(String.format(Locale.ROOT, " %d,%d:%s/%s/%s", cx, cz + dz, VSpeedVs.known(level, cx, cz + dz) ? "vs" : "-", hd == null ? "none" : (hd.pending ? "p" : "") + hd.have, level.getChunkSource().getChunkNow(cx, cz + dz) != null ? "L" : "-"));
-+				}
-+			}
-+			VSpeedTest.say(b.toString());
-+		}
++		if (stopped) about(level, 0);
  		Vector3dc p = made.get(0).getTransform().getPositionInWorld();
  		BlockPos b = BlockPos.containing(p.x(), p.y(), p.z());
  		LevelChunk c = level.getChunkSource().getChunkNow(b.getX() >> 4, b.getZ() >> 4);
-@@ -204,7 +186,15 @@
+@@ -204,7 +188,20 @@
  		int others = 0;
  		for (int i = 1; i < holds.size(); i++) others += holds.get(i).steps;
  		for (int i = 1; i < holds.size(); i++) holds.get(i).steps = 0;
@@ -158,7 +167,12 @@
 +		for (int i = 0; i < holds.size(); i++) {
 +			Hold o = holds.get(i);
 +			int stops = 0;
-+			if (i > 0) for (String ev; (ev = o.events.poll()) != null; ) stops++;
++			if (i > 0) for (String ev; (ev = o.events.poll()) != null; ) {
++				if (stops++ == 0) {
++					VSpeedTest.say("ship" + i + " " + ev);
++					about(level, i);
++				}
++			}
 +			all.append(String.format(Locale.ROOT, " %.0f", Math.hypot(o.vx, o.vz))).append(stops > 0 ? "!" + stops : "");
 +		}
  		return String.format(Locale.ROOT, "ship x %.0f y %.1f z %.0f v %.1f %.1f %.1f physSteps %d limited %d maxGap %.0f ms others %d ground %s", p.x(), p.y(), p.z(), h.vx, h.vy, h.vz, steps, limited,

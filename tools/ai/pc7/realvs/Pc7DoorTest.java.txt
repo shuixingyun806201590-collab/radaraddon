@@ -58,6 +58,15 @@ public final class Pc7DoorTest {
 	static final boolean HOP = Boolean.getBoolean("pc7.playerHop");
 	static boolean hopExitTaken;
 	static double hopMaxAbove = Double.NEGATIVE_INFINITY;
+	/**
+	 * PC-7 line lost (CREW 11-18, TK-019 7c): A out of the door (hookAtDoor) and C hooked standing two blocks inside; three
+	 * ticks after A is out the cabin's ship is deleted. Both must come down under a canopy.
+	 */
+	static final boolean LOST = Boolean.getBoolean("pc7.lost");
+	/** The control: C hooked standing inside, the cable block taken away 10 ticks later - he just comes off it, nothing armed. */
+	static final boolean CUT = Boolean.getBoolean("pc7.cut");
+	static UUID cId;
+	static boolean armedC, chuteC, landedC, aDone, cDone;
 	static int playerStep = -1;
 	static final int START = 300;                 // VS bakes terrain and water late: build 15 s after the player is in
 	static PrintWriter out;
@@ -86,6 +95,7 @@ public final class Pc7DoorTest {
 				e.outcome == ParachuteEntity.LANDED ? "LANDED" : "CUT", e.damage, e.at.x, e.at.y, e.at.z, e.jumperId, e.jumper != null && e.jumper.isAlive()));
 		if (e.jumperId.equals(aId)) landedA = e.outcome == ParachuteEntity.LANDED;
 		if (e.jumperId.equals(bId)) landedB = e.outcome == ParachuteEntity.LANDED;
+		if (e.jumperId.equals(cId)) landedC = e.outcome == ParachuteEntity.LANDED;
 	}
 
 	@SubscribeEvent
@@ -158,7 +168,13 @@ public final class Pc7DoorTest {
 		if (t == START) build(l);
 		if (t > START && t <= START + 60 && t % 10 == 1) doorCamera(p, l);
 		if (t == START + 40) fitOut(l);
-		if (t == START + 60) { if (PLAYER) playerOnSill(l, p); else jump(l, p, true); }
+		if (t == START + 60) {
+			if (PLAYER) playerOnSill(l, p);
+			else if (CUT) { inside(l); phase = 5; phaseAt = t; }
+			else { jump(l, p, true); if (LOST) inside(l); }
+		}
+		if (LOST && phase == 1) { lostFollow(l, p); return; }
+		if (CUT && phase == 5) { cutFollow(l, p); return; }
 		if (PLAYER && phase == 0 && playerStep == 0 && t - phaseAt == 20) playerHook(l, p);
 		if (PLAYER && phase == 0 && playerStep == 1 && t - phaseAt == PLAYER_WAIT) playerOut(l, p);
 		if (PLAYER && phase == 1) { playerFollow(l, p); return; }
@@ -359,6 +375,70 @@ public final class Pc7DoorTest {
 		phaseAt = t;
 		doorCamera(p, l);
 		shot = atDoor ? "pc7door-a-door" : "pc7door-b-door";
+	}
+
+	/** C: hooked with the plain hook, standing on the floor two blocks in from the door. */
+	static void inside(ServerLevel l) {
+		Vec3 in = world(new Vec3(sillYard.getX() + 0.5, sillYard.getY() + 1.0, sillYard.getZ() - 1.5));
+		Zombie z = zombie(l, in);
+		boolean hooked = l.getBlockEntity(cableYard) instanceof StaticLineCableBlockEntity cable && NpcParachutes.hook(z, cable);
+		cId = z.getUUID();
+		log("C plain hook, standing inside at " + fmt(in) + " -> " + hooked + " | " + state(l, cId));
+	}
+
+	/** Three ticks after A is out the ship is deleted; A and C followed to the ground (or 700 ticks). */
+	static void lostFollow(ServerLevel l, ServerPlayer p) {
+		if (t - phaseAt == 3) {
+			org.valkyrienskies.mod.common.VSGameUtilsKt.getShipObjectWorld(l).deleteShip(ship);
+			log("the cabin's ship deleted (in flight: K4) | A " + state(l, aId) + " | C " + state(l, cId));
+		}
+		if (!aDone) follow(l, p, aId, true);
+		Entity c = l.getEntity(cId);
+		if (c instanceof LivingEntity m) {
+			if (NpcParachutes.armed(m)) armedC = true;
+			if (m.getVehicle() instanceof ParachuteEntity) chuteC = true;
+		}
+		if ((t - phaseAt) % 5 == 0 || t - phaseAt < 30) log("C " + state(l, cId));
+		aDone |= landedA || down(l, aId);
+		cDone |= landedC || down(l, cId);
+		if (aDone && cDone || t - phaseAt > 700) {
+			log(String.format(Locale.ROOT, "RESULT lost line: A (out of the door) armed %b, canopy %b, landed %b, alive %b  |  C (inside) armed %b, canopy %b, landed %b, alive %b",
+					armedA, chuteA, landedA, alive(l, aId), armedC, chuteC, landedC, alive(l, cId)));
+			shot = "pc7-lost";
+			phase = 4;
+			phaseAt = t;
+		}
+	}
+
+	/** The control: 10 ticks in, the cable block is taken away under C standing inside; 40 ticks of him. */
+	static void cutFollow(ServerLevel l, ServerPlayer p) {
+		if (t - phaseAt == 10) {
+			l.setBlock(cableYard, Blocks.AIR.defaultBlockState(), 3);
+			log("the cable block taken away | C " + state(l, cId));
+		}
+		Entity c = l.getEntity(cId);
+		if (c instanceof LivingEntity m) {
+			if (NpcParachutes.armed(m)) armedC = true;
+			if (m.getVehicle() instanceof ParachuteEntity) chuteC = true;
+		}
+		log("C " + state(l, cId));
+		if (t - phaseAt == 50) {
+			Entity e = l.getEntity(cId);
+			boolean hooked = e instanceof LivingEntity m && NpcParachutes.hooked(m), ground = e != null && e.onGround();
+			log(String.format(Locale.ROOT, "RESULT cut on the floor: C hooked %b, armed ever %b, canopy ever %b, on the floor %b, alive %b",
+					hooked, armedC, chuteC, ground, alive(l, cId)));
+			phase = 4;
+			phaseAt = t;
+		}
+	}
+
+	static boolean down(ServerLevel l, UUID id) {
+		Entity e = l.getEntity(id);
+		return !(e instanceof LivingEntity m) || !m.isAlive() || m.onGround() && t - phaseAt > 20 && !(m.getVehicle() instanceof ParachuteEntity);
+	}
+
+	static boolean alive(ServerLevel l, UUID id) {
+		return l.getEntity(id) instanceof LivingEntity m && m.isAlive();
 	}
 
 	static void follow(ServerLevel l, ServerPlayer p, UUID id, boolean a) {

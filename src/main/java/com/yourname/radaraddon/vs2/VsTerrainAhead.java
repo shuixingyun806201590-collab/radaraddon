@@ -58,6 +58,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class VsTerrainAhead {
 	private static final Map<ResourceKey<Level>, VsAheadWorld> WORLDS = new HashMap<>();
+	private static final int WAITING = 1024;
 	private static final AtomicInteger COMPLAINTS = new AtomicInteger();
 	/** A ship that was fast is followed for this many ticks after (its own surroundings only). */
 	/** A ship that was fast and is not is followed this long (its own surroundings): with keepTicks at its 200 and the sweep once a second, what was given for it is taken back within 40 s of its stop. */
@@ -116,6 +117,11 @@ public final class VsTerrainAhead {
 			w.pending--;
 			w.jobs++;
 			w.jobNanos += r.nanos;
+			if (r.dense.length > 0) {
+				w.fullJobs++;
+				w.fullNanos += r.nanos;
+			}
+			if (r.nanos > w.worstNanos) w.worstNanos = r.nanos;
 			VsAheadHeld h = w.held.get(ChunkPos.asLong(r.cx, r.cz));
 			if (h == null) continue;
 			h.pending = false;
@@ -197,11 +203,13 @@ public final class VsTerrainAhead {
 			if (ships >= w.laneCount.length) {
 				w.laneCount = java.util.Arrays.copyOf(w.laneCount, ships * 2 + 8);
 				w.laneLow = java.util.Arrays.copyOf(w.laneLow, ships * 2 + 8);
+				w.laneFast = java.util.Arrays.copyOf(w.laneFast, ships * 2 + 8);
 			}
 			// (not fast now: no heading to go by, the hull's box with two chunks about it)
 			int n = isFast ? VsAheadMath.lane(box.minX(), box.minZ(), box.maxX(), box.maxZ(), v.x(), v.z(), seconds, 64, most, 6, w.lanes.get(ships))
 					: VsAheadMath.lane(box.minX(), box.minZ(), box.maxX(), box.maxZ(), 0, 0, 0, 0, 0, 32, w.lanes.get(ships));
 			w.laneCount[ships] = n;
+			w.laneFast[ships] = isFast;
 			w.laneLow[ships] = VsAheadMath.lowestSection(box.minY(), v.y(), seconds, 24, bottom);
 			longest = Math.max(longest, n);
 			ships++;
@@ -225,7 +233,12 @@ public final class VsTerrainAhead {
 					h.have = top + 1;
 					continue;
 				}
-				if (h.have <= low || h.pending || tick < h.retry || allowance <= 0 || w.pending >= 1024) continue;
+				if (h.have <= low || h.pending || tick < h.retry || allowance <= 0) continue;
+				// When its ship is there: the lane is `seconds` of flight long, its columns the nearest first. (A ship that is
+				// not fast stands in what it asks for: at once.) No more than WAITING are out at a time, but for those due
+				// within a second: they may not be kept back by a far end waiting.
+				long due = w.laneFast[k] ? tick + (long) (i * seconds * 20.0 / Math.max(1, w.laneCount[k])) : tick;
+				if (w.pending >= (due - tick <= 20 ? 2 * WAITING : WAITING)) continue;
 				h.pending = true;
 				w.pending++;
 				w.asked++;
@@ -233,7 +246,7 @@ public final class VsTerrainAhead {
 				VsAheadProxy proxy = w.proxy;
 				VsAheadWorld to = w;
 				int have = h.have;
-				pool().execute(() -> to.ready.add(proxy.column(cx, cz, low, have, margin)));
+				pool().execute(new VsAheadJob(due, w.jobs2++, () -> to.ready.add(proxy.column(cx, cz, low, have, margin))));
 			}
 		}
 		if (tick % 200 == 0) {
@@ -310,7 +323,9 @@ public final class VsTerrainAhead {
 		if (pool == null || poolThreads != want) {
 			if (pool != null) pool.shutdown();
 			AtomicInteger n = new AtomicInteger();
-			pool = Executors.newFixedThreadPool(want, r -> {
+			// (short jobs a ship is waiting on, a little over the world generation's long ones: where the machine heeds it.
+			// The queue hands out what is due first: see VsAheadJob.)
+			pool = new java.util.concurrent.ThreadPoolExecutor(want, want, 0L, java.util.concurrent.TimeUnit.MILLISECONDS, new java.util.concurrent.PriorityBlockingQueue<>(), r -> {
 				Thread t = new Thread(r, "radaraddon-terrain-ahead-" + n.incrementAndGet());
 				t.setDaemon(true);
 				t.setPriority(Thread.NORM_PRIORITY - 1);
@@ -359,10 +374,11 @@ public final class VsTerrainAhead {
 		if (WORLDS.isEmpty()) src.sendSuccess(() -> Component.literal("[VsAhead] no world has a fast ship"), false);
 		String demand = com.yourname.radaraddon.world.ChunkDemand.status(src.getLevel());
 		src.sendSuccess(() -> Component.literal(String.format(Locale.ROOT, "[VsAhead] no new chunks while fast %s (from %.0f m/s): %s", VsAheadConfig.noNewChunks() ? "on" : "off", VsAheadConfig.noNewSpeed(), demand == null ? "nothing held back in this world yet" : demand)), false);
+		src.sendSuccess(() -> Component.literal("[VsAhead] " + com.yourname.radaraddon.world.FastPlayerPlace.status() + (VsAheadConfig.coarsePlace() ? "" : " (switched off)")), false);
 		for (Map.Entry<ResourceKey<Level>, VsAheadWorld> en : WORLDS.entrySet()) {
 			VsAheadWorld w = en.getValue();
-			String line = String.format(Locale.ROOT, "[VsAhead] %s: %d fast ships; %d columns followed, %d being worked out; asked %d, given %d (%d empty and %d dense sections), taken back %d, taken over by VS %d, failed %d; %.2f ms a column",
-					en.getKey().location(), w.fastShips, w.held.size(), w.pending, w.asked, w.given, w.sectionsEmpty, w.sectionsDense, w.removed, w.takenByVs, w.failed, w.jobs == 0 ? 0 : w.jobNanos / 1.0e6 / w.jobs);
+			String line = String.format(Locale.ROOT, "[VsAhead] %s: %d fast ships; %d columns followed, %d being worked out; asked %d, given %d (%d empty and %d dense sections), taken back %d, taken over by VS %d, failed %d; %.2f ms a column (%d of them block by block, %.1f ms each; the longest %.0f ms)",
+					en.getKey().location(), w.fastShips, w.held.size(), w.pending, w.asked, w.given, w.sectionsEmpty, w.sectionsDense, w.removed, w.takenByVs, w.failed, w.jobs == 0 ? 0 : w.jobNanos / 1.0e6 / w.jobs, w.fullJobs, w.fullJobs == 0 ? 0 : w.fullNanos / 1.0e6 / w.fullJobs, w.worstNanos / 1.0e6);
 			src.sendSuccess(() -> Component.literal(line), false);
 		}
 		return 1;

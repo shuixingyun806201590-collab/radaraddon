@@ -2462,6 +2462,7 @@ public class RadarAddonMod {
                   com.yourname.radaraddon.airc.game.AircNetwork.register(); // AIRC-3: radaraddon:airc protocol 1 (the water in ships' pools, server to client)
                   com.yourname.radaraddon.parachute.DragChuteNetwork.register(); // PC-5 r5: radaraddon:drag_chute protocol 1 (HUD drag chute key)
                   com.yourname.radaraddon.parachute.ParachuteNetwork.register(); // PC-6: radaraddon:parachute protocol 1 (pull the worn T-5 pack)
+                  com.yourname.radaraddon.limb.LimbDriveNetwork.register(); // LIMB-5: radaraddon:limb_drive protocol 1 (a walker driver's keys)
                   com.yourname.radaraddon.ecs2.Ecs2Network.register();
                   com.yourname.radaraddon.munition.runtime.net.MunitionNetwork.register();
                   com.yourname.radaraddon.observer.net.ObserverNetwork.register();

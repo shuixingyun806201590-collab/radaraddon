@@ -61,6 +61,14 @@ public interface SoldierBody {
         return Long.MIN_VALUE / 2;
     }
 
+    /**
+     * SOLDIER-4B3: where to watch from cover with no threat known (null: no watch) - the player's soldier: its held spot's way or
+     * its owner's look; the campaign's: none.
+     */
+    default net.minecraft.world.phys.Vec3 watchPoint(net.minecraft.server.level.ServerLevel l) {
+        return null;
+    }
+
     /** CampaignSource value its rounds carry; 0 = none (SoldierSide.stamp). */
     long stamp();
 

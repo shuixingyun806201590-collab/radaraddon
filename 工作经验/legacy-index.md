@@ -42,3 +42,5 @@
 ## 自索引移入（11-18，预算）
 - `机载雷达自锁 附属船 AESA 串台 ANT 光栅`→[本机](lessons/airborne-own-airframe.md)/[AR-ANT](lessons/airborne-ant-crosstalk.md)/[AR-1](lessons/airborne-radar-raster.md)
 - [回放/模型/交战/天空](lessons/replay-quality.md)/[补录](lessons/replay-server-feed.md)/[服录](lessons/replay-server-record.md)/[跟弹](lessons/observer-weapon-cam.md) · [GPS补绘](lessons/gps-shared-atlas.md)；[帧序](lessons/vs-render-frame-timing.md)/[音爆/BSL](lessons/sonic-boom-game-scale.md)/[光影落点](lessons/shader-pack-draw-landing.md)；隐形/F3+A→[VSR-1](lessons/vs-ship-render-heal.md)
+- `阵面朝向 收放卡住 BB动画 倾斜拼接 紫黑缺材质`→[阵面](lessons/fixed-array-modeling.md)
+- `缺面 负缩放 开翼 挂架 红石 垂发 翻转 黑影`→[占位](lessons/fleet-model-rendering.md)；[贴图闪](lessons/zfight.md)；`透缝 孤立灰板 省面`→[封闭](lessons/block-model-closed-hull.md)；`操作台走线 3D部件`→[A3](lessons/console-3d-backwire.md)
