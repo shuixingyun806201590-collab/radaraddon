@@ -360,7 +360,10 @@ def source_contract():
     if not has_base:
         print("NOTE OP-01 check skipped: %s is not a git checkout with ee661765d" % ROOT)
     else:
+        # TURRET PL-023 M8 (approved shared change, merged 11-18): DestructionBreaker gained a turret-ring markHit notice -
+        # not an OP-01 file; the OP-01 contract is the backface path, so that one file is excluded by pathspec
         r = subprocess.run(["git", "-C", ROOT, "diff", "--quiet", "ee661765d", "--", "src/main/java/com/yourname/radaraddon/destruction",
+                            ":(exclude)src/main/java/com/yourname/radaraddon/destruction/DestructionBreaker.java",
                             "src/main/java/com/yourname/radaraddon/client/fx/BackfaceFx.java", "src/main/java/com/yourname/radaraddon/client/fx/BackfaceBurst.java",
                             "src/main/java/com/yourname/radaraddon/client/particle/BackfaceChipParticle.java"], capture_output=True)
         if r.returncode != 0:
