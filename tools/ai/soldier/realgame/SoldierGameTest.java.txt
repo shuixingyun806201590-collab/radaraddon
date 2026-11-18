@@ -35,7 +35,7 @@ import java.util.Set;
  *            ARTY, flat, then to cover away from the blast. Camera 12 blocks west.
  *  S3 55-85  AIRCRAFT: a stand-in aircraft (block display + box, "ship" 7001 seen by the CampaignCiws stub) crosses 10 blocks
  *            above, 57-79 s - DRONE, crouch under the hut roofs / the tree. Camera 16 blocks west.
- *  S4 85-116 SUPPRESSION: the player shows for 3 s 14 blocks south (own sighting), hides again and the camera moves to the side;
+ *  S4 85-116 SUPPRESSION: the player shows for 3 s 28 blocks south over the wall (own sighting), hides again and the camera moves to the side;
  *            the driver marks the other fireteam as bounding (SoldierSquad.bounding - the stand-in for a mate's ADVANCE) - the
  *            covering rifleman fires bursts at the last seen spot (SUPPRESS).
  * Top-level class (project rule).
@@ -125,9 +125,10 @@ public final class SoldierGameTest {
             log("SETUP FAILED " + ex);
         }
         // three roofed huts and a tree north of the squad, a wall between the squad and the player
-        hut(l, -7, 13);
-        hut(l, 0, 16);
-        hut(l, 7, 13);
+        // within reach of the squad's roof search (SoldierThreats.ROOF_NODES = 64 cells, about 5 blocks) from its spawn at z 8-10
+        hut(l, -6, 12);
+        hut(l, 0, 13);
+        hut(l, 6, 12);
         tree(l, 13, 4);
         for (int x = -6; x <= 6; x++) for (int dy = 0; dy < 3; dy++) set(l, x, y + dy, -9, Blocks.STONE_BRICKS.defaultBlockState());
         log("SETUP town 0 sectors " + sec.zones.size() + " ground y " + y);
@@ -186,8 +187,8 @@ public final class SoldierGameTest {
         scene = "S4";
         hidden = false;
         fresh(l, p);
-        view(l, p, 0.5, -5.5, 0f, 10f);
-        log("S4 SUPPRESSION fresh squad; player shows for 3 s 14 blocks south");
+        view(l, p, 0.5, -19.5, 0f, 8f);
+        log("S4 SUPPRESSION fresh squad; player shows for 3 s 28 blocks south, over the wall");
     }
 
     /** A fresh 4-man squad 6-8 blocks north of the origin, in front of the player put there a tick before by prep. */
