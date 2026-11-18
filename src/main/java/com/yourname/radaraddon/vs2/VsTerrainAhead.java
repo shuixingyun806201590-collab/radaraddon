@@ -328,7 +328,7 @@ public final class VsTerrainAhead {
 			pool = new java.util.concurrent.ThreadPoolExecutor(want, want, 0L, java.util.concurrent.TimeUnit.MILLISECONDS, new java.util.concurrent.PriorityBlockingQueue<>(), r -> {
 				Thread t = new Thread(r, "radaraddon-terrain-ahead-" + n.incrementAndGet());
 				t.setDaemon(true);
-				t.setPriority(Thread.NORM_PRIORITY + 1);
+				t.setPriority(Thread.NORM_PRIORITY - 1);
 				return t;
 			});
 			poolThreads = want;

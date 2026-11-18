@@ -78,7 +78,11 @@ public final class RiderChunkGate {
 	}
 	private static final Map<ServerPlayer, RiderTrack> PLAYERS = new IdentityHashMap<>();
 	private static final byte[] STACK = new byte[64];
-	private static final byte FAST = 1, MUNITION = 2;
+	private static final byte FAST = 1, MUNITION = 2, OWN = 3;
+	/** For OWN: the chunk the entity was in when its tick began, by its place in STACK; and how far about it the answer holds. */
+	private static final int[] OWN_X = new int[64], OWN_Z = new int[64];
+	private static final int OWN_NEAR = 2;
+	private static int ownDepth;
 	private static final net.minecraft.tags.TagKey<net.minecraft.world.entity.EntityType<?>> WEAPONS = net.minecraft.tags.TagKey.create(Registries.ENTITY_TYPE, new net.minecraft.resources.ResourceLocation(RadarAddonMod.MOD_ID, "chunkload_weapons"));
 	private static final java.util.concurrent.atomic.AtomicInteger OFF_THREAD = new java.util.concurrent.atomic.AtomicInteger();
 	private static volatile long offThreadAt;
@@ -101,6 +105,7 @@ public final class RiderChunkGate {
 			// (a tick that threw between an enter and its leave must not leave the gate open)
 			top = 0;
 			depth = 0;
+			ownDepth = 0;
 			strict = 0;
 			FastPlayerPlace.tickStart();
 			tick++;
@@ -186,7 +191,7 @@ public final class RiderChunkGate {
 		HOT = new int[0];
 		java.util.Arrays.fill(EMPTY, null);
 		server = null;
-		top = depth = strict = fastNow = 0;
+		top = depth = strict = fastNow = ownDepth = 0;
 	}
 
 	/**
@@ -234,27 +239,44 @@ public final class RiderChunkGate {
 	 * ship is covered by where it is: see {@link #open(ServerLevel, int, int)}.)
 	 */
 	public static boolean fast(Entity e) {
-		if (e == null || !VsAheadConfig.riders()) return false;
+		return carried(e) != 0;
+	}
+
+	/**
+	 * FAST: carried fast. OWN: only carried by a ship in motion, slower than that. The second opens the gate for the chunks
+	 * right about the entity alone while it is ticked, not for whatever is read wherever in that tick (another mod's code
+	 * that runs in a player's tick and reads a place far off is to get the real chunk there, as vanilla has it).
+	 */
+	private static byte carried(Entity e) {
+		if (e == null || !VsAheadConfig.riders()) return 0;
 		if (e instanceof ServerPlayer p) {
 			RiderTrack was = PLAYERS.get(p);
 			if (was != null) {
 				long now = System.nanoTime();
-				if (gateOn(was, now) || now - was.own <= LINGER || tick - was.ownTick <= LINGER_TICKS) return true;
+				if (gateOn(was, now)) return FAST;
+				if (now - was.own <= LINGER || tick - was.ownTick <= LINGER_TICKS) return OWN;
 			}
 		}
 		Entity on = e.getVehicle();
-		return on != null && on != e && fast(on);
+		return on != null && on != e ? carried(on) : 0;
 	}
 
 	/** Before an entity is ticked or moved by its player's packet; always paired with {@link #leave}. */
 	public static void enter(Entity e, int hook) {
 		if (Thread.currentThread() != server) return;
 		hooks |= hook;
-		byte kind = munition(e) ? MUNITION : fast(e) ? FAST : 0;
-		if (top < STACK.length) STACK[top] = kind;
+		byte kind = munition(e) ? MUNITION : carried(e);
+		if (top < STACK.length) {
+			STACK[top] = kind;
+			if (kind == OWN) {
+				OWN_X[top] = e.getBlockX() >> 4;
+				OWN_Z[top] = e.getBlockZ() >> 4;
+			}
+		} else if (kind == OWN) kind = 0;
 		top++;
 		if (kind == FAST) depth++;
 		else if (kind == MUNITION) strict++;
+		else if (kind == OWN) ownDepth++;
 	}
 
 	public static void leave() {
@@ -263,6 +285,7 @@ public final class RiderChunkGate {
 		if (top >= STACK.length) return;
 		if (STACK[top] == FAST) depth--;
 		else if (STACK[top] == MUNITION) strict--;
+		else if (STACK[top] == OWN) ownDepth--;
 	}
 
 	/**
@@ -299,6 +322,11 @@ public final class RiderChunkGate {
 	public static boolean open(ServerLevel level, int cx, int cz) {
 		if (Thread.currentThread() != server || strict > 0) return false;
 		if (depth > 0) return true;
+		if (ownDepth > 0) {
+			for (int i = Math.min(top, STACK.length) - 1; i >= 0; i--) {
+				if (STACK[i] == OWN && Math.abs(cx - OWN_X[i]) <= OWN_NEAR && Math.abs(cz - OWN_Z[i]) <= OWN_NEAR) return true;
+			}
+		}
 		// (see offThread; a count that has stood for ten seconds was left by a request that never came back)
 		if (OFF_THREAD.get() > 0) {
 			if (System.nanoTime() - offThreadAt < 10_000_000_000L) {

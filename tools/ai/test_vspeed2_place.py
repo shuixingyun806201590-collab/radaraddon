@@ -9,7 +9,9 @@ Checked: in flight the manager is told a fraction of the chunk borders, its plac
 REACH chunks off and is put REACH ahead the way the player goes; a player that slows down is put where it is, whether
 it stays in its chunk (settle) or moves on; one that leaves, or turns spectator, is taken out of where it really was
 put; a journey (teleport) is told as it is; with the switch off, and for a player that is not too fast, every call
-goes through as vanilla made it. Then each rule is broken in a copy of the source (mutations) and the checks must notice.
+goes through as vanilla made it. All of it three times: without this mod's older guard on the same call
+(MixinDistanceManagerNullPlayerSet: a player taken out of a chunk that holds nobody is not taken out), with it asked
+before FastPlayerPlace, and after. Then each rule is broken in a copy of the source (mutations) and the checks must notice.
 Run: python tools/ai/test_vspeed2_place.py
 """
 from pathlib import Path
@@ -40,9 +42,11 @@ public class ServerPlayer { public boolean spectator, fast; public SectionPos la
     # who is in which chunk, as vanilla keeps it; FastPlayerPlace asked first, as the mixin does
     "net/minecraft/server/level/DistanceManager.java": """package net.minecraft.server.level; import java.util.*; import net.minecraft.core.SectionPos; import com.yourname.radaraddon.world.FastPlayerPlace;
 public class DistanceManager { public final Map<Long,Set<ServerPlayer>> in=new HashMap<>(); public int told; public final List<String> calls=new ArrayList<>();
+ /** The mod's older guard on the same call (a player taken out of a chunk that holds nobody: call it off), as MixinDistanceManagerNullPlayerSet has it; 0: not there, 1: asked before FastPlayerPlace, 2: after. */
+ public static int guard; boolean guarded(SectionPos at, ServerPlayer p){ return in.get(key(at))==null && !FastPlayerPlace.placed(this,p); }
  static long key(SectionPos p){return (long)p.x()&0xFFFFFFFFL|((long)p.z()&0xFFFFFFFFL)<<32;}
  public void addPlayer(SectionPos at, ServerPlayer p){ if(FastPlayerPlace.add(this,at,p))return; told++; calls.add("+"+at.x()+","+at.z()); in.computeIfAbsent(key(at),k->new HashSet<>()).add(p); }
- public void removePlayer(SectionPos at, ServerPlayer p){ if(FastPlayerPlace.remove(this,at,p))return; told++; calls.add("-"+at.x()+","+at.z()); Set<ServerPlayer> s=in.get(key(at));
+ public void removePlayer(SectionPos at, ServerPlayer p){ if(guard==1&&guarded(at,p))return; if(FastPlayerPlace.remove(this,at,p))return; if(guard==2&&guarded(at,p))return; told++; calls.add("-"+at.x()+","+at.z()); Set<ServerPlayer> s=in.get(key(at));
   if(s==null||!s.remove(p)) throw new IllegalStateException("not in "+at.x()+","+at.z()); if(s.isEmpty())in.remove(key(at)); }
  /** The chunk this player is in, by the manager; null: in none; throws: in more than one. */
  public int[] where(ServerPlayer p){ int[] at=null; for(Map.Entry<Long,Set<ServerPlayer>> e:in.entrySet()) if(e.getValue().contains(p)){ if(at!=null)throw new IllegalStateException("twice");
@@ -68,41 +72,41 @@ public class PlaceProbe {
  static void off(ServerPlayer p){ try { int[] at=m.where(p); if(at==null){worst=Math.max(worst,999);return;} worst=Math.max(worst,Math.max(Math.abs(at[0]-p.last.x()),Math.abs(at[1]-p.last.z()))); } catch(IllegalStateException e){ threw=true; } }
  static void fresh(){ FastPlayerPlace.onServerStopped(null); m=new DistanceManager(); worst=0; threw=false; VsAheadConfig.on=true; com.yourname.radaraddon.RadarAddonMod.LOGGER.errors=0; }
  static String at(ServerPlayer p){ try { int[] a=m.where(p); return a==null?"none":a[0]+","+a[1]; } catch(IllegalStateException e){ return "twice"; } }
- public static void main(String[] a){
+ public static void main(String[] a){ for(int g=0;g<3;g++){ DistanceManager.guard=g; String G=g==0?"":g==1?"1":"2";
   // FLIGHT: 200 chunks one way, a chunk a move
   fresh(); ServerPlayer p=join(0,0); p.fast=true; int t0=m.told; int ahead=-99;
   for(int i=1;i<=200;i++){ int before=m.told; move(p,i,4,0,false); if(m.told!=before){ int[] w=m.where(p); ahead=w[0]-i; } }
-  System.out.println("FLIGHT told="+(m.told-t0)+" worst="+worst+" threw="+threw+" ahead="+ahead+" errors="+com.yourname.radaraddon.RadarAddonMod.LOGGER.errors);
+  System.out.println("FLIGHT"+G+" told="+(m.told-t0)+" worst="+worst+" threw="+threw+" ahead="+ahead+" errors="+com.yourname.radaraddon.RadarAddonMod.LOGGER.errors);
   // TURNS: steps of 1 to 3 chunks, the way changing all the time
   fresh(); p=join(0,0); p.fast=true; Random r=new Random(7); int x=0,z=0; t0=m.told;
   for(int i=0;i<3000;i++){ x+=r.nextInt(7)-3; z+=r.nextInt(7)-3; move(p,x,4+(i&3),z,false); }
-  System.out.println("TURNS told="+(m.told-t0)+" worst="+worst+" threw="+threw);
+  System.out.println("TURNS"+G+" told="+(m.told-t0)+" worst="+worst+" threw="+threw);
   // SLOW: slows down and stays in its chunk; the tick's settle puts it where it is
   fresh(); p=join(0,0); p.fast=true; for(int i=1;i<=7;i++)move(p,i,4,0,false); String placed=at(p); p.fast=false; FastPlayerPlace.settle(m); String after=at(p);
   ServerPlayer q=join(50,50); q.fast=true; for(int i=1;i<=7;i++)move(q,50+i,4,50,false); FastPlayerPlace.settle(m);
-  System.out.println("SLOW placed="+placed+" after="+after+" stillFast="+at(q)+" threw="+threw);
+  System.out.println("SLOW"+G+" placed="+placed+" after="+after+" stillFast="+at(q)+" threw="+threw);
   // SLOWMOVE: slows down and moves on before any settle
   fresh(); p=join(0,0); p.fast=true; for(int i=1;i<=7;i++)move(p,i,4,0,false); p.fast=false; move(p,8,4,0,false);
-  System.out.println("SLOWMOVE at="+at(p)+" threw="+threw);
+  System.out.println("SLOWMOVE"+G+" at="+at(p)+" threw="+threw);
   // LEAVE: logs out while placed off its own chunk (vanilla takes it out of its last section, outside any move)
   fresh(); p=join(0,0); p.fast=true; for(int i=1;i<=7;i++)move(p,i,4,0,false); String was=at(p); boolean ok=true; try { m.removePlayer(p.last,p); } catch(IllegalStateException e){ ok=false; }
-  System.out.println("LEAVE was="+was+" at="+at(p)+" ok="+ok+" left="+m.in.size());
+  System.out.println("LEAVE"+G+" was="+was+" at="+at(p)+" ok="+ok+" left="+m.in.size());
   // SPECTATOR: turns spectator in flight, near where the manager has it: vanilla takes it out and does not put it in again
   fresh(); p=join(0,0); p.fast=true; for(int i=1;i<=7;i++)move(p,i,4,0,false); p.spectator=true; move(p,7,5,0,true);
-  System.out.println("SPECTATOR at="+at(p)+" threw="+threw+" left="+m.in.size());
+  System.out.println("SPECTATOR"+G+" at="+at(p)+" threw="+threw+" left="+m.in.size());
   // JUMP: a journey of 100 chunks while fast is told as it is
   fresh(); p=join(0,0); p.fast=true; for(int i=1;i<=7;i++)move(p,i,4,0,false); move(p,107,4,3,false);
-  System.out.println("JUMP at="+at(p)+" threw="+threw);
+  System.out.println("JUMP"+G+" at="+at(p)+" threw="+threw);
   // OFF: the switch off: every move told; what was placed is put back by settle
   fresh(); p=join(0,0); p.fast=true; for(int i=1;i<=7;i++)move(p,i,4,0,false); VsAheadConfig.on=false; FastPlayerPlace.settle(m); String back=at(p); t0=m.told; for(int i=8;i<=27;i++)move(p,i,4,0,false);
-  System.out.println("OFF back="+back+" told="+(m.told-t0)+" worst="+worst+" threw="+threw);
+  System.out.println("OFF"+G+" back="+back+" told="+(m.told-t0)+" worst="+worst+" threw="+threw);
   // WALK: a player that is not too fast: every call as vanilla made it
   fresh(); p=join(0,0); m.calls.clear(); for(int i=1;i<=5;i++)move(p,i,4,0,false);
-  System.out.println("WALK calls="+String.join("", m.calls)+" worst="+worst);
+  System.out.println("WALK"+G+" calls="+String.join("", m.calls)+" worst="+worst);
   // TWO: a fast and a slow player from the same chunk
   fresh(); p=join(0,0); q=join(0,0); p.fast=true; for(int i=1;i<=30;i++){ move(p,i,4,0,false); move(q,0,4,i,false); }
-  System.out.println("TWO fast="+at(p)+" slow="+at(q)+" worst="+worst+" threw="+threw);
- } }""",
+  System.out.println("TWO"+G+" fast="+at(p)+" slow="+at(q)+" worst="+worst+" threw="+threw);
+ } } }""",
 }
 
 MUTATIONS = [
@@ -114,6 +118,7 @@ MUTATIONS = [
     ("a player that is not too fast is placed like one that is", "VsAheadConfig.coarsePlace() && RiderChunkGate.tooFast(player)) {", "VsAheadConfig.coarsePlace()) {", "WALK"),
     ("the player is put behind where it goes", "SectionPos.of(at.x() + lx, at.y(), at.z() + lz)", "SectionPos.of(at.x() - lx, at.y(), at.z() - lz)", "FLIGHT"),
     ("a journey is taken for flight", "if (far <= JUMP) {", "if (far <= 100000) {", "JUMP"),
+    ("the older guard is not told who is placed elsewhere", "\t\treturn has != null && has.manager == manager;\n\t}\n\n\t/** The manager is asked to take", "\t\treturn false;\n\t}\n\n\t/** The manager is asked to take", "FLIGHT"),
 ]
 
 
@@ -157,8 +162,15 @@ def num(out, line, key, default=10 ** 9):
 
 
 def verdicts(out):
-    f = lambda line, key: field(out, line, key)
-    n = lambda line, key: num(out, line, key)
+    one = lambda g: verdicts_of(out, g)
+    all3 = [one(""), one("1"), one("2")]
+    return {k: all(v[k] for v in all3) for k in all3[0]}
+
+
+def verdicts_of(out, g):
+    """With the mod's older guard not there (""), asked before FastPlayerPlace ("1"), asked after ("2")."""
+    f = lambda line, key: field(out, line + g, key)
+    n = lambda line, key: num(out, line + g, key)
     return {
         # 200 borders: told at most every fifth (out and in: two calls each time), never more than 2 chunks off, 2 ahead when told
         "FLIGHT": 0 < n("FLIGHT", "told") <= 2 * (200 // 5 + 2) and n("FLIGHT", "worst") <= 2 and f("FLIGHT", "threw") == "false" and f("FLIGHT", "ahead") == "2" and f("FLIGHT", "errors") == "0",

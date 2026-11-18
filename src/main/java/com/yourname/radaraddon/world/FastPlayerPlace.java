@@ -69,6 +69,16 @@ public final class FastPlayerPlace {
 		skipAdd = relocate = false;
 	}
 
+	/**
+	 * Has this manager the player somewhere else than vanilla believes? (This mod's own guard against a player taken out of a
+	 * chunk that holds nobody, MixinDistanceManagerNullPlayerSet, asks: it is woven into the same call and must not call the
+	 * taking-out off before it is turned to where the player really is.)
+	 */
+	public static boolean placed(Object manager, ServerPlayer player) {
+		FastPlayerPlaced has = PLACED.get(player);
+		return has != null && has.manager == manager;
+	}
+
 	/** The manager is asked to take a player out of the chunk `at`. True: leave it be, it is seen to here. */
 	public static boolean remove(Object manager, SectionPos at, ServerPlayer player) {
 		if (pass || !RiderChunkGate.onServerThread()) return false;

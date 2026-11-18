@@ -11,6 +11,7 @@
     "MixinServerGamePacketRiderScope",
     "MixinPlayerTicketTrackerNoNewWhileFast",
     "MixinDistanceManagerDemandScope",
+    "MixinDistanceManagerNullPlayerSet",
     "MixinChunkMapFastPlayerMove"
   ],
   "injectors": {

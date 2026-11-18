@@ -117,6 +117,7 @@ public final class VSpeedSources {
 	 * as this mod's own AI hulls have theirs (MixinChunkMapSkipAiPilot) while AiFarKeep keeps their chunks.
 	 */
 	static void aboard(ServerLevel sl, int id, double x, double y, double z, boolean view) {
+		if (GONE.contains(id)) return;
 		ServerPlayer fp = fakes.get(id);
 		if (fp == null) {
 			fp = FakePlayerFactory.get(sl, new GameProfile(UUID.nameUUIDFromBytes(("vspeed" + id).getBytes()), "vspeed" + id));
@@ -148,6 +149,65 @@ public final class VSpeedSources {
 			}
 		}
 		throw new IllegalStateException("PlayerList.players not found");
+	}
+
+	private static final java.util.Set<Integer> GONE = new java.util.HashSet<>();
+
+	/** In how many chunks this world's distance manager has the player. */
+	private static int inManager(ServerLevel sl, ServerPlayer p) {
+		Object manager = sl.getChunkSource().chunkMap.getDistanceManager();
+		for (String name : new String[]{"f_140760_", "playersPerChunk"}) {
+			try {
+				java.lang.reflect.Field f = net.minecraft.server.level.DistanceManager.class.getDeclaredField(name);
+				f.setAccessible(true);
+				int n = 0;
+				for (Object set : ((it.unimi.dsi.fastutil.longs.Long2ObjectMap<?>) f.get(manager)).values()) if (((java.util.Set<?>) set).contains(p)) n++;
+				return n;
+			} catch (ReflectiveOperationException e) {
+				// the other name
+			}
+		}
+		return -1;
+	}
+
+	/**
+	 * In flight: the players of the last three ships leave the world each its own way (gone, spectator, another world).
+	 * Said: in how many chunks the overworld's distance manager had each before and has each after (1 1 1, then 0 0 0).
+	 */
+	static void leaveCheck(ServerLevel sl) {
+		java.util.List<Integer> ids = new java.util.ArrayList<>();
+		for (int id : fakes.keySet()) if (id < 99) ids.add(id);
+		java.util.Collections.sort(ids);
+		if (ids.size() < 3) {
+			VSpeedTest.say("LEAVECHECK needs three extra ships");
+			return;
+		}
+		Object manager = sl.getChunkSource().chunkMap.getDistanceManager();
+		ServerPlayer a = fakes.get(ids.get(ids.size() - 1)), b = fakes.get(ids.get(ids.size() - 2)), c = fakes.get(ids.get(ids.size() - 3));
+		String before = inManager(sl, a) + " " + inManager(sl, b) + " " + inManager(sl, c) + " (placed elsewhere than vanilla has it: "
+				+ com.yourname.radaraddon.world.FastPlayerPlace.placed(manager, a) + " " + com.yourname.radaraddon.world.FastPlayerPlace.placed(manager, b) + " " + com.yourname.radaraddon.world.FastPlayerPlace.placed(manager, c) + ")";
+		for (int i = 1; i <= 3; i++) GONE.add(ids.get(ids.size() - i));
+		String err = "";
+		try {
+			sl.removePlayerImmediately(a, net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
+		} catch (Throwable t) {
+			err += " leave: " + t;
+		}
+		try {
+			b.setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+			b.setPos(b.getX() + 40, b.getY(), b.getZ());
+			sl.getChunkSource().move(b);
+		} catch (Throwable t) {
+			err += " spectator: " + t;
+		}
+		try {
+			ServerLevel nether = sl.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+			c.teleportTo(nether, c.getX() / 8, 100, c.getZ() / 8, 0f, 0f);
+		} catch (Throwable t) {
+			err += " other world: " + t;
+		}
+		VSpeedTest.say("LEAVECHECK in the manager before: " + before + "; after (left, spectator, other world): " + inManager(sl, a) + " " + inManager(sl, b) + " " + inManager(sl, c)
+				+ "; " + com.yourname.radaraddon.world.FastPlayerPlace.status() + (err.isEmpty() ? "" : "; ERRORS" + err));
 	}
 
 	static void end(ServerLevel sl) {
