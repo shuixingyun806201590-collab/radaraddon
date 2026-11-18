@@ -75,7 +75,10 @@ public final class SoldierRigRenderer {
         pv.frame(want, age, dt > 0 ? fs[1] / dt : 0);
         if (want == SoldierPose.CROUCH && !Float.isNaN(pv.returnAge) && (age - pv.returnAge < SoldierPeekView.LEAN_IN || moving)) upperClip = SoldierRigPlan.HIGH_READY;
         float upperTick = upperClip == SoldierRigPlan.LOW_READY ? SoldierPose.mod(age, SoldierPose.HOLD_LOOP) : upperClip == SoldierRigPlan.HIGH_READY ? 0 : f[1];
-        int lowerClip = SoldierRigPlan.lowerPeek(want, before, moving, r.gaitClip, pv.peek, pv.count);
+        // in a peek "moving" is this frame's own step (the walk animation decays for ticks after a slide: the strafe clip stayed on
+        // at the spot and the stand / kneel turn never showed)
+        boolean stepping = dt > 0 && Math.hypot(fs[0], fs[1]) / dt > SoldierPeekView.SIDE_MOVE;
+        int lowerClip = SoldierRigPlan.lowerPeek(want, before, pv.peek ? stepping : moving, r.gaitClip, pv.peek, pv.count);
         if (SoldierRigPlan.loops(lowerClip)) r.phase = SoldierGait.advance(r.phase, r.gaitKind, fs[0], fs[1], SoldierRigPlan.STRIDE[lowerClip]);
         float lowerTick = SoldierRigPlan.loops(lowerClip) ? (float) (r.phase * SoldierRigPlan.CYCLE_TICKS) : 0;
         String lowerId = SoldierRigPlan.model(art, lowerClip), upperId = SoldierRigPlan.model(art, upperClip);
