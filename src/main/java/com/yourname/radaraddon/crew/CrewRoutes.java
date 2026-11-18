@@ -356,7 +356,14 @@ public final class CrewRoutes {
             r.blocked = true;
             return;
         }
-        if (needsScript(level, r, ship, a, b)) {
+        // user 11-18: a step up that is higher than a jump from where the mob really stands is climbed (CrewRules.stepNeedsClimb)
+        // (decided once per step: the rise shrinks while the climb carries the body up)
+        if (r.climbAt != r.i && r.scriptTick < 0 && b.action == ShipRoute.STEP_UP
+                && CrewRules.stepNeedsClimb(target.y - mob.getY(), Math.hypot(target.x - mob.getX(), target.z - mob.getZ()))) {
+            r.climbAt = r.i;
+            CrewSeats.log("%s climbs a %.2f m step up at (%d,%d,%d)", mob.getStringUUID(), target.y - mob.getY(), b.x, b.y, b.z);
+        }
+        if (needsScript(level, r, ship, a, b) || r.climbAt == r.i) {
             script(level, mob, r, ship, a, b);
             return;
         }
@@ -423,7 +430,10 @@ public final class CrewRoutes {
             if (r.exit && r.i == r.route.size() - 1) {
                 Vec3 tw = world(ship, r.snap, b.x + 0.5, b.y, b.z + 0.5);
                 Vec3 g = tw == null ? null : CrewSeats.stand(level, tw.x, tw.y, tw.z);
-                if (g != null && Math.abs(g.y - tw.y) <= 1.2) r.endLift = g.y - tw.y;
+                double lift = tw == null || g == null ? Double.NaN : CrewRules.exitLift(tw.y, g.y);
+                if (Double.isFinite(lift)) r.endLift = lift;
+                // user 11-18: every exit's landing is checked once the run is over (logged and lifted if inside the ground)
+                CrewSeats.watchLanding(mob, Double.isFinite(lift) ? "route exit" : "route exit without ground near the station");
             }
         }
         r.scriptTick++;

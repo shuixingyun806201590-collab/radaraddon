@@ -698,6 +698,17 @@ public class CrewChecks {
     ok(was == 0 && now2 == 1, "P3T the controller changes seat -> the turret nearest to the new seat");
     // back ends (registration order = priority): turret > mount > none
     ok(CrewGunRules.pickIndex(-1, new boolean[]{true, true}) == 0 && CrewGunRules.pickIndex(-1, new boolean[]{false, true}) == 1 && CrewGunRules.pickIndex(-1, new boolean[]{false, false}) == -1, "P3T back end: turret > CBC mount > none");
+    // user 11-18: a step up higher than a jump from where the mob stands is climbed (carried), up to 2.5 m, from beside it
+    ok(!CrewRules.stepNeedsClimb(1.0, 1.0) && CrewRules.stepNeedsClimb(1.5, 1.0) && CrewRules.stepNeedsClimb(2.5, 1.0)
+        && !CrewRules.stepNeedsClimb(2.6, 1.0) && !CrewRules.stepNeedsClimb(1.5, 1.7) && !CrewRules.stepNeedsClimb(-0.5, 0.5),
+        "climb assist: 1.5 m step climbed, a jumpable 1.0 / over 2.5 m / from 1.7 m away / a step down is not");
+    // user 11-18 "下车会掉进地里": the exit's last move is lifted onto the ground up to 2.5 m (was 1.2); none -> NaN (set down beside)
+    ok(near(CrewRules.exitLift(64, 65.8), 1.8) && near(CrewRules.exitLift(64, 63), -1) && Double.isNaN(CrewRules.exitLift(64, 67))
+        && Double.isNaN(CrewRules.exitLift(64, Double.NaN)), "exit lift: 1.8 m up onto the ground, 1 m down; 3 m / no ground -> NaN");
+    double[] hmn = {0, 64, 0}, hmx = {4, 67, 6};
+    ok(CrewRules.outsideHull(hmn, hmx, -0.4, 64, 3, 0.3) && !CrewRules.outsideHull(hmn, hmx, -0.2, 64, 3, 0.3) && !CrewRules.outsideHull(hmn, hmx, 2, 64, 3, 0.3)
+        && CrewRules.outsideHull(hmn, hmx, 2, 67, 3, 0.3) && CrewRules.outsideHull(hmn, hmx, 2, 62, 3, 0.3),
+        "put down outside the hull: half a body clear of its sides, or above / below it; at its edge or inside: no");
     // releases, each path exactly once (card 3.2 lifecycle table, review M1)
     T r1 = new T("R"); th = new TurretCrewHold<>(); CALLS.clear();
     th.take(r1, 3000, OPS);
@@ -823,6 +834,10 @@ MUTATIONS = [
     ("unloaded-not-released", "CrewBoardState.java", "if (!in.alive() || !in.ownerOk() || !in.loaded() || !in.mine())", "if (!in.alive() || !in.ownerOk() || !in.mine())"),
     ("no-spot-never-direct", "CrewBoardState.java", "if (in.toSeat() <= CrewRules.DIRECT_BOARD_RADIUS) return new CrewBoardOut(CLIMB, A_NONE, true);\n                return new CrewBoardOut(rest, A_GIVE_UP_NO_SPOT, true);", "return new CrewBoardOut(rest, A_GIVE_UP_NO_SPOT, true);"),
     ("no-spot-ignores-distance", "CrewBoardState.java", "if (in.toSeat() <= CrewRules.DIRECT_BOARD_RADIUS) return new CrewBoardOut(CLIMB, A_NONE, true);\n                return new CrewBoardOut(rest, A_GIVE_UP_NO_SPOT, true);", "return new CrewBoardOut(CLIMB, A_NONE, true);"),
+    ("climb-any-rise", "CrewRules.java", "return rise > JUMP_RISE && rise <= CLIMB_RISE_MAX && horiz <= CLIMB_REACH;", "return rise > JUMP_RISE && horiz <= CLIMB_REACH;"),
+    ("climb-from-afar", "CrewRules.java", "return rise > JUMP_RISE && rise <= CLIMB_RISE_MAX && horiz <= CLIMB_REACH;", "return rise > JUMP_RISE && rise <= CLIMB_RISE_MAX;"),
+    ("exit-lift-old-window", "CrewRules.java", "return Math.abs(d) <= EXIT_LIFT_MAX ? d : Double.NaN;", "return Math.abs(d) <= 1.2 ? d : Double.NaN;"),
+    ("outside-hull-no-margin", "CrewRules.java", "return x <= min[0] - halfWidth || x >= max[0] + halfWidth", "return x <= min[0] || x >= max[0]"),
     ("join-deletes-unlisted", "CrewRules.java", "return rosterCount < MAX_CREW_PER_PLAYER ? JOIN_READD : JOIN_REMOVE;", "return JOIN_REMOVE;"),
     ("join-ignores-cap", "CrewRules.java", "return rosterCount < MAX_CREW_PER_PLAYER ? JOIN_READD : JOIN_REMOVE;", "return JOIN_READD;"),
     ("join-ignores-dismissed", "CrewRules.java", "if (dismissed) return JOIN_REMOVE;", ""),
@@ -1016,6 +1031,10 @@ def layer_contract():
         txt = code_only(f.read())
     if re.search(r"\bcom\.verr1\.|ScopeTaovBridge|GroundGunHold|GroundGunBackend", txt):
         bad.append("backend/TurretGunBackend.java -> TAOV / the CBC-mount AI's lease / GroundGunBackend")
+    # user 11-18: the turret's optics keep the sight kind (a modern scope bound to the trunnion is the M1 sight, not T0)
+    for m in re.finditer(r"new CrewGunOptics\(([^;]*)\);", txt, re.S):
+        if "o.kind()" not in m.group(1):
+            bad.append("backend/TurretGunBackend.java -> CrewGunOptics rebuilt without o.kind() (M1 sight lost on a turret)")
     for root, _, files in os.walk(PKG):
         for name in files:
             if name.endswith(".java"):

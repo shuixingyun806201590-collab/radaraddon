@@ -3242,5 +3242,6 @@
   "block.radaraddon.weapon_station_type_1_sand": "Weapon Station",
   "block.radaraddon.weapon_station_type_2_green": "Weapon Station",
   "block.radaraddon.weapon_station_type_2_sand": "Weapon Station",
-  "block.radaraddon.weaponboxlong": "Weapon box"
+  "block.radaraddon.weaponboxlong": "Weapon box",
+  "radaraddon.scope_m1.turret_crew_only": "Modern scope on a turret: sit in a crew seat and tap Shift to use it"
 }

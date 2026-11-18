@@ -1,8 +1,31 @@
 {
   "variants": {
-    "facing=north": { "model": "radaraddon:block/cannonscope_1" },
-    "facing=east": { "model": "radaraddon:block/cannonscope_1", "y": 90 },
-    "facing=south": { "model": "radaraddon:block/cannonscope_1", "y": 180 },
-    "facing=west": { "model": "radaraddon:block/cannonscope_1", "y": 270 }
+    "carried=false,facing=north": {
+      "model": "radaraddon:block/cannonscope_1"
+    },
+    "carried=true,facing=north": {
+      "model": "radaraddon:block/cannonscope_carried"
+    },
+    "carried=false,facing=east": {
+      "model": "radaraddon:block/cannonscope_1",
+      "y": 90
+    },
+    "carried=true,facing=east": {
+      "model": "radaraddon:block/cannonscope_carried"
+    },
+    "carried=false,facing=south": {
+      "model": "radaraddon:block/cannonscope_1",
+      "y": 180
+    },
+    "carried=true,facing=south": {
+      "model": "radaraddon:block/cannonscope_carried"
+    },
+    "carried=false,facing=west": {
+      "model": "radaraddon:block/cannonscope_1",
+      "y": 270
+    },
+    "carried=true,facing=west": {
+      "model": "radaraddon:block/cannonscope_carried"
+    }
   }
 }

@@ -53,6 +53,9 @@
 15. 事件、Screen、tick、渲染、网络字段用到的类型全部顶层类；客户端类不进专用服路径；FakeLevel 先 `isLiveMinecraftLevel()`；世界渲染用自有 buffer。
 16. 新按键走 `KeyMapping` 可改键；与原版潜行/下车（Shift）的冲突必须有明确方案（澄清 Q6），不得悄悄吞掉原版下车导致玩家下不了车（要有兜底：死亡、离车、命令）。
 17. AI 感知公平（BOUNDARIES PL-004）：NPC 炮手自动交战的“发现目标”不得读服务端全知表；只用车长指示或与 GV-14 同款视线/发现时间规则；武器弹药以车上实物为准，不凭空生成。
+18. 炮塔上的乘员座走 TURRET 的 `radaraddon:turret_live`（TK-022）：激活时座位留在原格当真方块；座位实体与乘员每刻两端过 `TurretFrames.point / direction` 跟转；`blockWorld` 也过它；方块激活时无形状、`carried` 态不画（替身画）。不得把座位放进构件（会触发“被构件带走 → 下车”）（用户 11-18）。
+19. 放下乘员的点必须在车体世界框外（加半个身宽）且可站；按命令下车找不到这样的点就留在座上，不用“座位处起身”兜底（VS 会把与车体重叠的身体顶出，可能顶进地里）。下车着地后 40 刻内查身体是否在实心方块里，在就抬到上方可站处并记 `was in the ground after '<路径>'`（用户 11-18 掉地根因未复现，见日志定位）。
+20. 路线的一格上台阶若离脚下实际高差 > 1.0 m（车体悬在地面上方），改走搬运爬（CLIMB 关键帧），上限 2.5 m、水平 ≤ 1.6 m；更高仍是跳，失败就重规划，不穿墙（用户 11-18）。
 
 ## 无效试法 / 已知坑（不得重复）
 - 用 `VsPhysics.mass` / `VSCompat.getShipMass` 读质量（VS 2.3 恒 100000，TK-010）——车组若要碰 TAOV 血条/质量线，只用 `inertiaMass`。
@@ -76,6 +79,8 @@
 - （CREW-P2 11-17）玩家输入不用新包：原版客户端坐在载具上每刻发乘客输入包，服务端 `xxa / zza` 公开、`jumping` 私有（SRG `f_20899_`，官方→SRG 表核对）。测试台用 `KeyMapping.setDown` 按真键位可复现全链。
 
 - （CREW-P2 GV 台架 11-17）给履带两侧都高于实际车速的目标 = 两侧都满力、车不转；无油门目标 0 履带不会自己减速。车组映射已按实际车速限领先、松油门轻刹（`CrewDriveRules.TURN_LEAD / COAST_BRAKE`）；以后改映射先跑 `test_ground_ai.py` 的 `crew_tank / crew_car`。
+
+- 炮塔上的现代炮镜只给车组用（坐车组座位轻按 Shift）；单人进镜只操 CBC 炮座，绑在炮塔耳轴上的会被拒绝并提示（用户 11-18，已知限制）。
 
 ## 回归保护
 `python tools/ai/test_crew_rules.py`（纯规则 + `--mutate`）；容器真 VS 小样 `tools/ai/crew/realvs/`（A 装船 / 8d 窒息对照 / B 拆船 / C 拆座 / D 删船）。

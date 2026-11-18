@@ -53,7 +53,7 @@ public final class ModernCannonScopeOps {
         if (player == null || level == null || mount == null || stack == null || stack.isEmpty()) return false;
         if (!VS2ReflectionHelper.isLiveMinecraftLevel(level)) return false;
         BlockEntity be = ExistingBlockEntities.sensorAt(level, mount);
-        if (!CannonScopeAim.isMount(be)) {
+        if (!CannonScopeAim.isScopeMount(be)) {                                // user 11-18: a turret trunnion binds too
             player.displayClientMessage(Component.literal("§c请对准火炮底座绑定"), true);
             return false;
         }
@@ -134,6 +134,11 @@ public final class ModernCannonScopeOps {
         BlockEntity be = ExistingBlockEntities.sensorAt(level, mount);
         if (be instanceof com.yourname.radaraddon.rcws.RcwsStationBlockEntity) {
             player.displayClientMessage(Component.literal("§e把炮镜放在地上，再右键那块炮镜"), true);
+            return;
+        }
+        if (be instanceof com.yourname.radaraddon.turret.TurretTrunnionBlockEntity) {
+            // user 11-18: the lone scope path steers / fires CBC mounts only; on a turret the modern scope is the crew's sight
+            player.displayClientMessage(net.minecraft.network.chat.Component.translatable("radaraddon.scope_m1.turret_crew_only"), true);
             return;
         }
         if (!CannonScopeAim.isMount(be)) {

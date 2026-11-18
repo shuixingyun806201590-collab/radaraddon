@@ -328,7 +328,7 @@ public final class TurretGunBackend implements CrewGunBackend {
         if (t == null) return o;
         double[] pr = t.pitchRange();
         return new CrewGunOptics(o.present(), o.reticle(), o.magMax(), o.magDefault(), o.rangeZero(), o.poceId(), o.side(), (float) pr[0], (float) pr[1],
-                o.charge(), o.gravity(), o.drag(), o.quadratic());
+                o.charge(), o.gravity(), o.drag(), o.quadratic(), o.kind(), o.camSide(), o.camFwd());   // user 11-18: keep the M1 kind (modern scope on a turret)
     }
 
     /** CREW-P3S zero (card 3.4, Z1) for a T0 scope on the turret's trunnion ({@link CrewScopeRead#setZero}). */

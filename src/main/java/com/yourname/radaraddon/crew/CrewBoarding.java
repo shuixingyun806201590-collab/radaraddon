@@ -313,6 +313,7 @@ public final class CrewBoarding {
         if (at != null) {
             mob.teleportTo(at.x, at.y, at.z);
             CrewSeats.log("%s set down beside the vehicle at (%.1f, %.1f, %.1f)", mob.getStringUUID(), at.x, at.y, at.z);
+            CrewSeats.watchLanding(mob, "set down beside the vehicle");
         }
     }
 
