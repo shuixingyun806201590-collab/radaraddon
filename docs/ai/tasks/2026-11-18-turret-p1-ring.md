@@ -196,6 +196,16 @@
 - 它的证据日志 `evidence/turret-p1/turret-test-run6-live-log.txt` 同样被 `.gitignore` 吃掉、不在仓库（同 8.1）。
 - PL-023 第 8 段把"留位功能方块"写成"待用户定"，P1b 已先实现——属第 9.3 段 Q16，需用户确认后再合线。
 
+### 8.9 复审（审查会话，11-18，`ec8d3e65`，范围 = 第 8 段 B1 / B2 / H1 / M1–M4 与已改低项）
+**结论：P1 及返修可合；但分支现在还带着未审的 P1b（`a3c24ba4`）与 P2（`306eb634`），三者改的是同几个文件，拆不开——整条分支要等这两块审完才能合线，由整合会话安排审查。**
+- B1 已修：座圈 / 耳轴的 `isAssembled / disassemble / assemble` 挂进 `looksLikeHullContraption`。入库走现有的 Create 轴承流程：`disassembleFlapBlockEntities` 在 `captureAssembledAbsolute` 之前收起；放出时由 `yardControllers` 换成新船坐标后 `tryReassembleControlCraftFlaps` 重新激活。蓝图路径在第 1 步前先收。容器验了 API（45° 立即落回、不掉物品、再激活），真 FullShipIO 往返仍是运行待验（容器编不了 blueprint）。
+- B2 已修：`kindOf` 按 `calculateBlockPenetration` 的声明类判，沿父类链找，本模组覆写的弹得 `KIND_NONE`。结算后照 CBC 顺序反射调弹自己的 `onImpact`：大炮弹并入碎弹，机炮弹忽略返回值，与 CBC 一致。`onImpact` 在已部署的 `NavalApShellProjectile` 里被直接调用，5.8.3edited 有这个方法（编译期保证）。容器：着发榴弹打世界块、炮塔块各起爆 1 次，弹种分类三项过。
+- H1 已修：`TurretStorageDrops.spill` 先把每格槽位置空再掉出，并移除存储、重建合并库存，不会刷；容器 5/5 掉出。流体罐没处理（低，进 TK-022）。
+- M1 已修（`part / rebind / bindPart` 都核对 owner）；M2 按世界格对账，只比方块种类，可接受（读码，崩服未造场景）；M3 纯测试 39 过、变异 13/13，本环境复跑一致；M4 四组对照炮塔与世界块的剩余质量完全相同（2.2424 / 0.2452 / 0 / 2.0111），日志 `turret-test-run13-review-fixes-log.txt` 72/72 已入库。
+- 复跑说明：`evidence/turret-p1/review-mutants.sh.txt` 的 R8 在新代码上显示"存活"，是目标原文被返修改写、替换没生效，不是真存活；执行会话的套件已含 R8 并抓到。
+- 新发现，低：入库时若部件实体还没随区块加载上来（实体比区块晚加载），`disassemble()` 会按"部件不在"清表，炮塔方块会丢。入库的船一般正在加载，概率低；建议此时只 WARN、不清表。P2 审查时一并看：座圈和耳轴在入库钩子里的先后顺序（激活且转过角度时先收炮还是先收炮塔）。
+- 仍运行待验：真入库 / 取回 / 物理排障往返、崩服、复制座圈、CBC 5.8.3edited 两个字段的 javap（第 8.5 段）。
+
 ## 9 返修（执行会话，11-18；针对第 8 段，代码基线 = 审查提交之上的 `306eb634`）
 证据：[第 13 轮容器日志](evidence/turret-p1/turret-test-run13-review-fixes-log.txt) `TURRET_TEST done: 72 pass, 0 fail`、GL 错误 0；离线 `test_turret_pure.sh --mutate` 39 过、变异 13 / 13（含审查的 R1–R8）。日志此前被 `.gitignore` 的 `*.log` 吃掉，全部改名 `.txt` 入库（第 4、6、10、13 轮）。整模组仍未 gradle 编译。
 

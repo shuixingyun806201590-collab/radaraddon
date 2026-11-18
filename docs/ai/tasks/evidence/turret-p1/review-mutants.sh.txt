@@ -2,6 +2,8 @@
 # TURRET-P1 review (11-18): the reviewer's extra mutants for the turret pure test. Evidence only, not part of the suite.
 # Run from anywhere inside the checkout:  bash docs/ai/tasks/evidence/turret-p1/review-mutants.sh.txt
 # Result at review time (feat/turret-loader@464acaf4): caught 1, survived 8 (R9 is an equivalent mutant).
+# On ec8d3e65: R1-R7 caught; R8's target line was rewritten by the fix (partialDestroys), so it no longer applies and
+# reads as SURVIVED - the executor's own suite (test_turret_pure.sh --mutate) carries R8 and catches it.
 ROOT=$(git rev-parse --show-toplevel)
 HERE=$ROOT/tools/ai/turret
 SRC=$ROOT/src/main/java/com/yourname/radaraddon/turret
