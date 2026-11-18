@@ -55,9 +55,15 @@ public class TurretRingBlock extends Block implements IBE<TurretRingBlockEntity>
 			withBlockEntityDo(level, pos, be -> {
 				// §10.1: a wrench held on the ring puts its blown-off turret back (one step per click); otherwise the click
 				// activates / stows in the block entity's own tick (as Create's bearing: assembleNextTick)
-				if (!(wrench && be.repairClick(sp))) {
-					be.requestToggle(sp);
+				if (wrench && be.repairClick(sp)) {
+					return;
 				}
+				if (!wrench && be.active()) {
+					// PL-023 Q5: stowing puts the turret back as blocks - a slip of an empty hand in a fight must not do that
+					sp.displayClientMessage(Component.translatable("message.radaraddon.turret_ring.stow_wrench"), true);
+					return;
+				}
+				be.requestToggle(sp);
 			});
 		}
 		return InteractionResult.SUCCESS;

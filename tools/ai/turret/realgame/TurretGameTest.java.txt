@@ -2114,7 +2114,24 @@ public final class TurretGameTest {
 						}
 						copy.discard();
 						check(n2 == 4 && c2 == 5, "P3T takeAmmo (AM3): the active part saved and read back holds 4 shot and the 5 charges - nothing duplicated, nothing lost [" + n2 + " shot, " + c2 + " charges]");
-						ring.requestToggle(null);
+						ringClick(KT, net.minecraft.world.item.ItemStack.EMPTY);   // Q5: an empty hand on an active ring does not stow it
+					});
+					step = 1275;
+				}
+				case 1275 -> {
+					if (!wait(t, 0.5)) return;
+					srv(() -> {
+						TurretRingBlockEntity ring = (TurretRingBlockEntity) level().getBlockEntity(KT);
+						check(ring.active() && !ring.stowing(), "Q5: the block's own use with an empty hand on an active ring - the turret stays active, not stowing");
+						ringClick(KT, com.simibubi.create.AllItems.WRENCH.asStack());
+					});
+					step = 1276;
+				}
+				case 1276 -> {
+					if (!wait(t, 0.3)) return;
+					srv(() -> {
+						TurretRingBlockEntity ring = (TurretRingBlockEntity) level().getBlockEntity(KT);
+						check(ring.stowing() || !ring.active(), "Q5: the same click with a wrench stows it");
 					});
 					step = 128;
 				}
@@ -2219,6 +2236,16 @@ public final class TurretGameTest {
 
 	/** Review AM3: the turret whose chest the gunner's port takes a round from. */
 	private static final BlockPos KT = new BlockPos(-100, Y, 40);
+
+	/** The first player uses the ring block at {@code ring} through the block's own use, holding {@code held}; the hand is given back. */
+	private static void ringClick(BlockPos ring, net.minecraft.world.item.ItemStack held) {
+		ServerPlayer sp = Minecraft.getInstance().getSingleplayerServer().getPlayerList().getPlayers().get(0);
+		net.minecraft.world.item.ItemStack old = sp.getMainHandItem().copy();
+		sp.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, held);
+		level().getBlockState(ring).use(level(), sp, net.minecraft.world.InteractionHand.MAIN_HAND,
+				new net.minecraft.world.phys.BlockHitResult(Vec3.atCenterOf(ring), Direction.UP, ring, false));
+		sp.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, old);
+	}
 
 	private static int countIn(java.util.List<net.minecraft.world.item.ItemStack> stacks, net.minecraft.world.item.Item item) {
 		int n = 0;

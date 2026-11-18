@@ -551,6 +551,8 @@ public class TurretTrunnionBlockEntity extends SmartBlockEntity implements Contr
 		long now = sl.getGameTime();
 		if (g != null) {
 			gunMissing = -1L;
+		} else if (!sl.areEntitiesLoaded(net.minecraft.world.level.ChunkPos.asLong(BlockPos.containing(TurretFrames.point(level, worldPosition, Vec3.atBottomCenterOf(gunCell()), 1.0F))))) {
+			gunMissing = -1L;   // as the ring: entities not loaded there yet is not "missing"
 		} else if (gunMissing < 0L) {
 			gunMissing = now;
 		}

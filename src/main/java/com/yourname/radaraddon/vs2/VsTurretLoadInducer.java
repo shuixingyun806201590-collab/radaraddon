@@ -145,6 +145,8 @@ public final class VsTurretLoadInducer implements ShipForcesInducer {
 	}
 
 	private static void logOnce(String where, Throwable t) {
-		if (ERRORS.getAndIncrement() < 5) System.err.println("[RadarTurretLoad] " + where + " failed: " + t);
+		long n = ERRORS.getAndIncrement();
+		if (n < 5) System.err.println("[RadarTurretLoad] " + where + " failed: " + t);
+		if (n == 0) t.printStackTrace();   // the first one in full: a physics-thread failure is otherwise only a class name
 	}
 }
