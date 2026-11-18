@@ -229,7 +229,7 @@ public final class SoldierBrainGoal extends Goal {
         sense.noPatrol = SoldierChase.noPatrol(watch, squad != null && squad.lastContactSoldier);
         // crouched while waiting, and through a watch look's way back (review S7: no stand-up flicker between looks)
         boolean wantCrouch = watch && (brain.state == SoldierBrain.HOLD && !sense.moving || brain.watchCycle);
-        if (wantCrouch == sense.crouchWait) crouchFor = 0;
+        if (wantCrouch == sense.crouchWait || brain.watchCycle) crouchFor = 0;   // review S11: no flip during a watch look
         else if (++crouchFor >= CROUCH_HYST) { sense.crouchWait = wantCrouch; crouchFor = 0; }
         duel(l, now, squad, watch ? watchAt : null);
         duck(l, now, squad);
@@ -307,7 +307,8 @@ public final class SoldierBrainGoal extends Goal {
         sense.watchPeek = false;
         if (aim == null && squad != null && now - squad.tradeAt <= 60 && Math.hypot(squad.tradeX - s.getX(), squad.tradeZ - s.getZ()) <= 24) {
             trade = true;
-            if ((lastSeen == null || seenAt < squad.tradeAt) && tradeTaken != squad.tradeAt) {
+            // review N1: only a soldier's kill is written once; a player's is rewritten as before (its hunt unchanged)
+            if ((lastSeen == null || seenAt < squad.tradeAt) && !(squad.tradeSoldier && tradeTaken == squad.tradeAt)) {
                 lastSeen = new Vec3(squad.tradeX, squad.tradeY, squad.tradeZ);
                 seenAt = squad.tradeAt;
                 seenOwn = false;
@@ -597,7 +598,7 @@ public final class SoldierBrainGoal extends Goal {
         int best = -1;
         for (int i = 0; i < contacts.size(); i++) {
             SoldierContact c = contacts.get(i);
-            if ((c.type == SoldierContact.SOLDIER || c.type == SoldierContact.PERSON) && c.dist <= 30 && (best < 0 || c.dist < contacts.get(best).dist)) best = i;
+            if ((c.type == SoldierContact.SOLDIER || c.type == SoldierContact.PERSON) && !c.protectedSide && c.dist <= 30 && (best < 0 || c.dist < contacts.get(best).dist)) best = i;
         }
         if (best < 0 || contacts.get(best).visible) return;
         blockedLogAt = now;

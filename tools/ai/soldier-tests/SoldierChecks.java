@@ -2168,6 +2168,7 @@ public final class SoldierChecks {
                 && body(code(src("campaign/soldier/FriendlySoldier.java")), "public void die(DamageSource source)").replaceAll("\\s+", " ").contains("{ SoldierFire.flush(this); super.die(source);"), "4b3: contract: a dying shooter's burst lands first");
         String goal = code(src("campaign/soldier/SoldierBrainGoal.java"));
         check(goal.indexOf("SoldierFire.settle(l, m, burstOver())") >= 0 && goal.indexOf("SoldierFire.settle(l, m, burstOver())") < goal.indexOf("SoldierPathBudget.asleep(near)"), "4b3: contract: a due sum settles before the sleep check");
+        check(goal.contains("&& !(squad.tradeSoldier && tradeTaken == squad.tradeAt))"), "4b3: contract: a player's kill is rewritten as the trade spot as before (review N1)");
         check(goal.contains("if (squad != null && squad.tradeSoldier && seenAt == squad.tradeAt)"), "4b3: contract: trade offsets only on a soldier's kill");
         String fsl = code(src("campaign/soldier/FriendlySoldier.java"));
         check(body(fsl, "public void readAdditionalSaveData(CompoundTag tag)").contains("holdYaw = tag.contains(HOLD_YAW) ? tag.getFloat(HOLD_YAW) : yBodyRot;"), "4b3: contract: FsHoldYaw read, an older save takes the body's way");
