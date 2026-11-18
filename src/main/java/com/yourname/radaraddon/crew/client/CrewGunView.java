@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.crew.client;
 
+import com.yourname.radaraddon.crew.backend.TurretEye;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.cannon.CannonScopeAttachments;
 import com.yourname.radaraddon.cannon.CannonScopeBallistics;
@@ -504,18 +505,38 @@ public final class CrewGunView {
         PitchOrientedContraptionEntity poce = o == null ? null : gunEntity(mc);
         Vec3 look = poce == null ? null : bore(poce, pt);
         if (look == null) return null;
+        Vec3 eye;
         if (o.m1()) {                                            // SCOPE-M1 (3.7 #9c): the modern scope's offsets on the gun
-            Vec3 eye = com.yourname.radaraddon.cannon.ModernScopeEye.inGunFrame(poce, o.camSide(), o.camFwd(), pt);
-            if (eye == null) return null;
-            if (!CannonScopeAttachments.looksShipyard(eye)) return eye;
-            Object ship = ship(mc);
-            return ship == null ? null : VsPhysics.pointToWorld(ship, eye, true);
+            eye = com.yourname.radaraddon.cannon.ModernScopeEye.inGunFrame(poce, o.camSide(), o.camFwd(), pt);
+        } else {
+            Vec3 attach = poce.toGlobalVector(CannonScopeAttachments.localAttachOnPoce(poce.getInitialOrientation(), o.side()), pt);
+            eye = attach.add(look.scale(CannonScopeAttachments.EYE_FORWARD));
         }
-        Vec3 attach = poce.toGlobalVector(CannonScopeAttachments.localAttachOnPoce(poce.getInitialOrientation(), o.side()), pt);
-        Vec3 eye = attach.add(look.scale(CannonScopeAttachments.EYE_FORWARD));
-        if (!CannonScopeAttachments.looksShipyard(eye)) return eye;
+        // user 11-18: on a turret the modern scope's offsets do not apply (they sat inside the turret) and a T0 eyepiece is
+        // kept only while clear of the turret's cells - else where the barrel leaves the turret (the server's sight point too)
+        com.yourname.radaraddon.turret.TurretRingBlockEntity ring = TurretEye.ringOf(poce);
+        if (ring != null && (o.m1() || eye == null || !TurretEye.clear(ring, eye, pt))) {
+            Vec3 auto = TurretEye.eye(ring, poce, pt);
+            if (auto != null) eye = auto;
+        }
+        return gunFrameToWorld(mc, eye);
+    }
+
+    /** A point in the gun entity's frame (shipyard when it lives on a ship) through the client ship's render transform. */
+    @Nullable
+    static Vec3 gunFrameToWorld(Minecraft mc, @Nullable Vec3 p) {
+        if (p == null) return null;
+        if (!CannonScopeAttachments.looksShipyard(p)) return p;
         Object ship = ship(mc);
-        return ship == null ? null : VsPhysics.pointToWorld(ship, eye, true);
+        return ship == null ? null : VsPhysics.pointToWorld(ship, p, true);
+    }
+
+    /** User 11-18: no scope on a turret gun - the eye where the barrel leaves the turret, this frame; null off a turret. */
+    @Nullable
+    static Vec3 turretEye(Minecraft mc, float pt) {
+        PitchOrientedContraptionEntity poce = gunEntity(mc);
+        com.yourname.radaraddon.turret.TurretRingBlockEntity ring = TurretEye.ringOf(poce);
+        return ring == null ? null : gunFrameToWorld(mc, TurretEye.eye(ring, poce, pt));
     }
 
     /** The sight's world point this frame: the scope's eyepiece, else the status's ship-local point through the client ship's render transform. */
@@ -527,6 +548,8 @@ public final class CrewGunView {
     @Nullable
     public static Vec3 sightWorld(Minecraft mc, float pt) {
         Vec3 eye = eyepiece(mc, pt);
+        if (eye != null) return eye;
+        eye = turretEye(mc, pt);
         if (eye != null) return eye;
         CrewGunStatusPacket s = last;
         if (s == null || mc.player == null || mc.level == null || !(mc.player.getVehicle() instanceof CrewSeatEntity se)) return null;
