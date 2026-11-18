@@ -395,3 +395,34 @@
 - R1 认可。执行者选择旧的 `layFromHit + applySteer` 作为唯一写炮路径。我核对过：`CannonScopeSteerPacket:43` 的每次转炮都经 `CannonScopeGps.gunPitch` 叠加 GPS 保持的超高，所以测距写入后不会被下一包转炮冲掉。这是单独使用的旧用法，两端自洽，比我在 8.1.1 提的“客户端设 rangeZero”改动更小。R2（8d）、8c 已补 ✓。
 - **审卡结论：可开工。** 剩余前提：用户回复 Q4；CREW-P3S 合线并写死代码基线。卡上已没有待改项。
 - Q4 同步（11-18）：用户重拍战斗距离 = **200 m**（整合会话回问后），已写进 §3.3 `laseRange` 初值与 §7 Q4；开工前提只剩 CREW-P3S 合线并写死代码基线。
+
+### 8.6 M1a 代码审查（审卡子会话 session_01AcTM7NgFsqhDjPcHCzwJK5，11-18；`feat/scope-m1@b4b9adb1`，范围 `41ef3cb69..b4b9adb1`）
+- **交付物**：分支已推，基线 `41ef3cb69`（P3S 合并）与 §6.1 一致；`merge-base` 核对无误。
+- **复跑**（审查环境）：`test_scope_m1` 67/67，变异 19/19 全杀；`test_crew_rules` 308/308，分层与 TAOV 替身检查 PASS。`git merge-tree` 对最新 `integrate-20261014`（多 19 个提交）无冲突，重叠文件只有两份 lang。整模组 `compileJava` 未在本环境跑；执行者在测试台编译时 `ModernCannonScopeBlockEntity` / `CampaignIntel` 用的是替身，所以**编译待合线时 Grok 确认**。
+- **结论：修后合。** 0 阻断、0 高、1 中、4 低。中项 C1 由执行者修，修完我复核一次。合线前须先跑完 M1a 自己的服务端场景（见“分段”）。
+
+**逐项（整合会话点名的 5 点）**
+1. **改他人文件：都是最小改动，旧行为不变。**
+   - 4 个主通道包各加一行守卫，包字段、id、协议都没动；`RangeZero` 包的守卫放在原占用检查之后。
+   - `CannonScopeOccupancy.releasePlayer` 只加一行 `forget`。
+   - `ModernCannonScopeOps`：7 参 `enterAt` 委托给 8 参（带锚点），开头加 `crewHolds` 拒绝，占用成功后记锚点。`laseOccupied` 改调 `laseM1`，只有 OK 才走旧的 `layFromHit + applySteer`，写炮路径仍只有一条，符合 R1。`laseMount / laseSight` 未动，CC 仍可用。
+   - `GroundGunBackend`：spec 常量只是起了名字，数值没变；三参 `aim` 现在委托四参、传零速度，和原来的调用逐位相同，`mayWrite` 守卫和 `gunnery.tick()` 都保留。`GroundGunnery` 零改动，**P3 的“AI 逐位不变”门仍过**。
+   - `CrewScopeRead`：只读已有方块实体（`forEachBox`）；`readFor` 在 `forget` / `clear` 时清。
+   - 偏差可接受：炮管指向点改由客户端按自己的炮实体算，少一个协议字段；`ScopeKind` 并入 `CrewScopePick`；R2 的前提我说错了，`lastShotKind` 确实在装填时写入（`CrewLoadStep:66`），改成“已装填才显示字母”是对的。
+2. **守卫与吞键**
+   - **C1（中）锚点按玩家记、不按炮座记，多占用时可远程开炮。** `tryOccupy` 不会释放同一玩家已占的其他炮座（`CannonScopeOccupancy:15-24`）；`ExitCannonScopePacket` 有只放一个 `scopePos` 的分支（:58）。改过的客户端可以这样做：先在炮 F 旁的方块进镜，不发退出包，再到炮 G 旁的方块 B 进镜。此时锚点 = B，但 F 的占用还在。于是站在 B 旁发 `CannonScopeFirePacket(F)` / `SteerPacket(F)` 都能通过：占用 ✓，到锚点 ≤ 24 ✓。远处的 F 就被开了炮，而且 F 的残留占用会让车组一直判 HAND。修法二选一：(a) 锚点按（玩家, 炮座）存，`allow` 只认该炮座自己的锚点，没有就算 NO_ANCHOR；(b) 单独进镜占用新炮座前，先放掉该玩家的其他占用。§4.1.7 加一例：占 F、锚点在 B → 对 F 的包被拒。
+   - 其余守卫正确：判定顺序为占用 → 存活 → 车组持炮 → 锚点距离（船上锚点 / 玩家都换成世界坐标，换不了就算 NO_ANCHOR，按拒绝处理）→ 速率。速率表按玩家，在服务端线程，停服 / 释放时清。日志每人每 5 秒最多 1 行。单独占用的来源只有 `ModernCannonScopeOps.enterAt` 一处（T0 的单独进镜 P3S 已关），所以“没有锚点就拒”不会误伤。
+   - 车组侧伪造：测距 / 清提前量只是意图位，由服务端锁存，每次测距之间至少隔 `LASE_COOLDOWN` 10 刻，刷包也只能每 10 刻测 1 次；车组开火仍走 P3 的开火闸和弹药记账 ✓。
+   - 吞键不会把人卡在镜里：只吞背包 / 聊天 / 命令三个键，而且只在它们和测距 / 热像键同键、镜开着、没有界面时才吞；Esc、F 键、Shift 都不碰；镜一关当刻就停。测距 / 热像按 `isDown` 的按下沿判，`reset` 防止重进镜时把还按着的键当成一次按下。死亡、下车、掉线时 `m1Open` 随视角一起关（P3 的出口），单独使用走旧的退出路径。
+3. **协议**：`CrewNetwork` 两端都用 `PROTOCOL::equals`，值为 `"4"`，2 / 3 / 4 混用在握手时就拒连 ✓。`CrewGunPacket` 加了 bit2–4，状态位加 16 / 32 / 64，`CrewLaseResultPacket` = id 5；注释里的下一个空号改为 6 ✓。主通道零改动 ✓。
+4. **数学与变异**：
+   - `CrewLaser.evaluate` 的聚类、首 / 末回波、`< 20` INVALID、`> maxRange` FAR、超出 `LASE_MAX` 的读数丢弃，都与 §4.1.1 一致；`store` 只有 OK 才覆盖已存距离。
+   - `maxRange` 用 CBC 同一套步进积分（线性阻力），结果 505，与我离线算的约 510 一致。
+   - `CrewLeadTracker`：对世界方向做最小二乘求变化率，乘距离，加回本车速度，再去掉沿镜线的分量，H4 已修对；少于 8 个样本或中间断档就不给提前量；手动模式速度为 0。
+   - 变异：“去掉提前量 / INVALID 覆盖 / 手动也带提前量 / 不加回本车速度”四个关键分支都被杀，我复跑确认。
+5. **分段**：M1 专属的 §4.2 场景放到 M1b / M1c 一起跑，**我只接受一部分**。
+   - 守卫拦截（2b）、互斥与抢炮时序（2、2d）、吞键（2c）、测距精度与多回波（3、4）、RCWS 回归（13）都是 M1a 自己的服务端或输入行为，而且 2b 是安全项。它们不依赖 HUD，**合线前须在 TK-017 台上跑完并附日志**。
+   - 提前量命中、行进间打静止靶、弹种（5、5b、6）以及画面 / 热像类（7–12）可以随 M1b / M1c 一起跑。
+   - 另外，M1a 一合进整合线，用户就会碰到这些变化：单独使用的键位从 N / R 改成 E / T，微光档没了；车组 M1 镜暂时还没有七段数码 HUD。只从整合线部署，所以**建议 M1a 修完 C1、跑完上面这组场景后再合线；如果整合线在 M1b 合入前要部署，就先别合 M1a**。
+
+**低**：L1 `ScopeKeyRules` 只比较键码，不区分键盘键 / 鼠标键，键码会撞的范围几乎为空，加一句注释即可。L2 若方块所在区块时载时不载，`optics.m1()` 会来回翻，每翻一次都把距离和提前量重置成 200 m（`CrewGun.step` 的 m1 切换处）；不阻塞，可在 M1b 改为“连续 N 次读不到才切换”。L3 `sendLase` 每次都遍历全服玩家来找本船乘员，只在测距 / 打开视角等事件时触发，可接受。L4 `ExitCannonScopePacket` 按 `scopePos` 只放一个炮座时不清锚点，锚点会残留，但没有占用的话无害；C1 选 (a) 后这一条自然解决。
