@@ -21,4 +21,6 @@ public final class SoldierRigState {
     public float lastUpperW = 1, lastLean;
     /** The last frame's own step in a peek (a same-frame second pass keeps it). */
     public boolean stepping;
+    /** Harness read-back: the lower clip's tick drawn last (foot slip from the clip data). */
+    public float lastLowerTick;
 }

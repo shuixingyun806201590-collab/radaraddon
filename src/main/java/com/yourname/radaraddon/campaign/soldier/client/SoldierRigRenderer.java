@@ -83,6 +83,7 @@ public final class SoldierRigRenderer {
         int lowerClip = SoldierRigPlan.lowerPeek(want, before, pv.peek ? stepping : moving, r.gaitClip, pv.peek, pv.count);
         if (SoldierRigPlan.loops(lowerClip)) r.phase = SoldierGait.advance(r.phase, r.gaitKind, fs[0], fs[1], SoldierRigPlan.STRIDE[lowerClip]);
         float lowerTick = SoldierRigPlan.loops(lowerClip) ? (float) (r.phase * SoldierRigPlan.CYCLE_TICKS) : 0;
+        r.lastLowerTick = lowerTick;
         String lowerId = SoldierRigPlan.model(art, lowerClip), upperId = SoldierRigPlan.model(art, upperClip);
         if (!SamModels.sampleSoldier(lowerId, lowerTick, r.lower) || !SamModels.sampleSoldier(upperId, upperTick, r.upper)) return false;
         // each layer blends from what was last drawn when its clip changes
