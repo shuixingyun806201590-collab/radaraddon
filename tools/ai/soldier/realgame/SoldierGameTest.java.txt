@@ -53,6 +53,8 @@ public final class SoldierGameTest {
     private static FileWriter log;
     private static int display = -1;
     private static boolean pinged;
+    private static double airZ = 8;
+    private static final int AIR_H = 10;
 
     private SoldierGameTest() {}
 
@@ -84,9 +86,10 @@ public final class SoldierGameTest {
         if (t == 37 * 20) tnt(l);
         if (t == 55 * 20) s3(l, p);
         if (t >= 57 * 20 && t < 79 * 20) fly(l, t - 57 * 20, 22 * 20);
+        if (t % 20 == 0) poses(l, t / 20);
         if (t == 79 * 20) land(l);
         if (t == 85 * 20) s4(l, p);
-        if (t == 88 * 20) { hidden = true; log("S4 player hides again (last seen spot fresh)"); }
+        if (t == 88 * 20) { hidden = true; side(l, p, 13, 2); log("S4 player hides again (last seen spot fresh); camera to the side"); }
         if (t >= 88 * 20 && t < 113 * 20) bound(l);
         if (t == 116 * 20) { log("DONE"); done = true; }   // the client closes the game (SoldierTestClient)
     }
@@ -131,7 +134,7 @@ public final class SoldierGameTest {
         // spawn the squad 6-8 blocks ahead of a player standing at the origin facing north (+z), then step back south
         p.teleportTo(l, 0.5, y, 0.5, 0f, 0f);
         String r = SiegeInfantry.testSquad(p, 4);
-        view(l, p, 0.5, -18.5, 0f, 18f);
+        view(l, p, 0.5, -3.5, 0f, 12f);
         // the squad's point: hold where it is (no walking off to the sector seed)
         log("S1 CONTACT squad: " + r.replaceAll("§.", ""));
     }
@@ -139,30 +142,36 @@ public final class SoldierGameTest {
     private static void s2(ServerLevel l, ServerPlayer p) {
         scene = "S2";
         hidden = true;
-        view(l, p, -14.5, -4.5, -60f, 25f);
+        side(l, p, 14, 4);
         log("S2 BLAST player hidden (nobody has a target); TNT in 7 s");
     }
 
     private static void tnt(ServerLevel l) {
         double[] c = squadCentre(l);
         PrimedTnt t = new PrimedTnt(EntityType.TNT, l);
-        t.setPos(c[0] + 10, y, c[1]);
+        t.setPos(c[0] + 14, y, c[1]);
         t.setFuse(30);
         l.addFreshEntity(t);
-        log("S2 TNT at " + (int) (c[0] + 10) + " " + y + " " + (int) c[1] + " (10 blocks east of the squad)");
+        log("S2 TNT at " + (int) (c[0] + 14) + " " + y + " " + (int) c[1] + " (14 blocks east of the squad centre)");
     }
 
     private static void s3(ServerLevel l, ServerPlayer p) {
         scene = "S3";
         hidden = true;
-        view(l, p, 0.5, -14.5, 0f, 5f);
-        cmd(l, "summon minecraft:block_display -40 " + (y + 14) + " 8 {Tags:[\"fakeair\"],block_state:{Name:\"minecraft:gray_concrete\"},"
+        double[] c = squadCentre(l);
+        airZ = c[1];
+        // two roofs 4 blocks either side of the squad (posts skip soldiers)
+        hut(l, (int) Math.floor(c[0]) - 4, (int) Math.floor(c[1]) + 2);
+        hut(l, (int) Math.floor(c[0]) + 4, (int) Math.floor(c[1]) + 2);
+        side(l, p, 18, 3);
+        p.teleportTo(l, p.getX(), p.getY(), p.getZ(), p.getYRot(), -4f);
+        cmd(l, "summon minecraft:block_display -40 " + (y + AIR_H) + " " + (int) airZ + " {Tags:[\"fakeair\"],block_state:{Name:\"minecraft:gray_concrete\"},"
                 + "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[-3f,0f,-1f],scale:[6f,1f,2f]}}");
-        log("S3 AIRCRAFT a stand-in aircraft crosses 14 blocks above the squad (block display + box, CampaignCiws stub)");
+        log("S3 AIRCRAFT roofs at squad +-4; a stand-in aircraft crosses " + AIR_H + " blocks above the squad (block display + box, CampaignCiws stub)");
     }
 
     private static void fly(ServerLevel l, long t, long len) {
-        double x = -40 + 80.0 * t / len, h = y + 14, z = 8;
+        double x = -40 + 80.0 * t / len, h = y + AIR_H, z = airZ;
         airBox = new AABB(x - 3, h, z - 1, x + 3, h + 1, z + 1);
         if (t % 2 == 0) cmd(l, "tp @e[tag=fakeair] " + String.format(java.util.Locale.ROOT, "%.2f %.2f %.2f", x, h, z));
     }
@@ -176,7 +185,8 @@ public final class SoldierGameTest {
     private static void s4(ServerLevel l, ServerPlayer p) {
         scene = "S4";
         hidden = false;
-        view(l, p, 0.5, -16.5, 0f, 18f);
+        double[] c = squadCentre(l);
+        view(l, p, c[0], c[1] - 14, 0f, 12f);
         log("S4 SUPPRESSION player shows for 3 s");
     }
 
@@ -199,6 +209,23 @@ public final class SoldierGameTest {
         p.teleportTo(l, x, y + 5, z, yaw, pitch);
     }
 
+    /** The camera beside the squad: dist blocks west of its centre, h up, looking at it. */
+    private static void side(ServerLevel l, ServerPlayer p, double dist, double h) {
+        double[] c = squadCentre(l);
+        p.getAbilities().flying = true;
+        p.onUpdateAbilities();
+        float pitch = (float) Math.toDegrees(Math.atan2(h, dist));
+        p.teleportTo(l, c[0] - dist, y + h, c[1], -90f, pitch);
+    }
+
+    /** One line a second: every soldier's pose (0 hold 1 walk 2 aim 3 reload 4 signal 5 crouch 6 rush 7 prone) and spot. */
+    private static void poses(ServerLevel l, long sec) {
+        StringBuilder b = new StringBuilder("P " + sec + "s");
+        for (SiegeSoldier s : SiegeInfantry.of(0))
+            b.append(String.format(java.util.Locale.ROOT, " | %d k%d p%d %.1f,%.1f%s", s.getId(), s.kind(), s.pose(), s.getX(), s.getZ(), s.isAlive() ? "" : " dead"));
+        log(b.toString());
+    }
+
     private static double[] squadCentre(ServerLevel l) {
         double x = 0, z = 0;
         int n = 0;
@@ -209,7 +236,10 @@ public final class SoldierGameTest {
     private static void hut(ServerLevel l, int cx, int cz) {
         BlockState post = Blocks.OAK_LOG.defaultBlockState(), roof = Blocks.SPRUCE_PLANKS.defaultBlockState();
         for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) set(l, cx + dx, y + 3, cz + dz, roof);
-        for (int[] c : new int[][]{{-2, -2}, {2, -2}, {-2, 2}, {2, 2}}) for (int dy = 0; dy < 3; dy++) set(l, cx + c[0], y + dy, cz + c[1], post);
+        for (int[] c : new int[][]{{-2, -2}, {2, -2}, {-2, 2}, {2, 2}}) {
+            if (!l.getEntities((net.minecraft.world.entity.Entity) null, new AABB(cx + c[0], y, cz + c[1], cx + c[0] + 1, y + 3, cz + c[1] + 1), en -> true).isEmpty()) continue;
+            for (int dy = 0; dy < 3; dy++) set(l, cx + c[0], y + dy, cz + c[1], post);
+        }
     }
 
     private static void tree(ServerLevel l, int cx, int cz) {
