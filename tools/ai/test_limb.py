@@ -91,6 +91,10 @@ public class LimbHarness {
   }
  }
  static long sum(java.util.BitSet b) { long s = 0; for (int i = b.nextSetBit(0); i >= 0; i = b.nextSetBit(i + 1)) s = (s + (long) (i + 1) * (i % 97 + 1)) % 2147483647L; return s; }
+ static void seg(String k, Table t, int[] h, int next) {
+  LimbChain c = LimbChain.segment(t, h, next);
+  System.out.println("G " + k + " " + c.error + " " + c.errorAt + " " + (c.ok() ? c.cells.get(0).length : -1) + " " + (c.ok() ? c.hinges.length : -1));
+ }
  static void chain(String k, int... cells) {
   LimbChain c = LimbChain.parse(cells);
   StringBuilder sb = new StringBuilder("C " + k + " " + c.error + " " + c.errorAt + " j=" + Arrays.toString(c.joints).replace(" ", "") + " f=" + Arrays.toString(c.fixed).replace(" ", ""));
@@ -117,6 +121,14 @@ public class LimbHarness {
   chain3("gap", new Table().block(1, 0, 0).hinge(2, -1, -1, 3).slab(5, -1, -1, 3).slab(7, -1, -1, 3));
   Table br = new Table().block(1, 0, 0).hinge(2, -1, -1, 3).slab(5, -1, -1, 3); br.m.remove(Table.key(3, 1, 1));
   chain3("broken", br);
+  // LIMB-8: one segment read again (the next segment a part entity: nothing at its cells)
+  int[] h3 = {7, -1, -1, 3, 0};
+  seg("s_mid", new Table().hinge(7, -1, -1, 3).slab(10, -1, -1, 3).slab(11, -1, -1, 3).block(11, 2, 0), h3, 12);
+  seg("s_gap", new Table().hinge(7, -1, -1, 3).slab(10, -1, -1, 3), h3, 12);
+  seg("s_last", new Table().hinge(7, -1, -1, 3).slab(10, -1, -1, 3).slab(11, -1, -1, 3).block(12, 0, 0), h3, -1);
+  seg("s_size", new Table().hinge(7, 0, 0, 1).block(8, 0, 0), h3, -1);
+  seg("s_newjoint", new Table().hinge(7, -1, -1, 3).slab(10, -1, -1, 3).hinge(11, 0, 0, 1), h3, -1);
+  seg("s_edit", new Table().hinge(7, -1, -1, 3).slab(10, -1, -1, 3).block(11, -1, 1).block(11, 0, 0), h3, 12);
   chain3("badface", new Table().block(1, 0, 0).cube(2, -1, -1, 3, LimbChain.BAD_JOINT).slab(5, -1, -1, 3));
   chain3("offline", new Table().block(1, 0, 0).hinge(2, -1, -1, 3).slab(5, -1, -1, 3).block(6, 0, 0).hinge(6, 1, 1, 1));
   Table cr = new Table().block(1, 0, 0).hinge(2, -1, -1, 3); cr.m.put(Table.key(2, 0, 0), new int[] {LimbChain.JOINT, 3, 1, 1, 1});
@@ -218,6 +230,9 @@ def parse(out):
         if line.startswith("H "):
             f = line.split()
             C["H:" + f[1]] = {"err": int(f[2]), "at": int(f[3]), "h": f[4][2:], "n": f[5][2:], "f": f[6][2:]}
+        elif line.startswith("G "):
+            f = line.split()
+            C["G:" + f[1]] = (int(f[2]), int(f[3]), int(f[4]), int(f[5]))
         elif line.startswith("M "):
             f = line.split()
             C["M:" + f[1]] = f[2]
@@ -404,6 +419,13 @@ def main():
     check(H("stray")["n"] == "37", f"blocks outside the hinge's cross-section are not taken; a slice with only the line block is - {H('stray')}")
     check(H("gap")["err"] == 0 and H("gap")["n"] == "36", f"an empty slice of the cross-section ends the limb - {H('gap')}")
     check(H("broken")["err"] == 5 and H("broken")["at"] == 3, f"a hinge with a cell missing: refused at that slice - {H('broken')}")
+    G = lambda k: C.get("G:" + k)
+    check(G("s_mid") == (0, 0, 27 + 18, 1), f"LIMB-8: a middle segment read again up to the next hinge, its prism only (a block outside it stays) - {G('s_mid')}")
+    check(G("s_gap") == (8, 11, -1, -1), f"LIMB-8: a middle segment that no longer reaches the next hinge is refused at the gap - {G('s_gap')}")
+    check(G("s_last") == (0, 0, 27 + 18 + 1, 1), f"LIMB-8: the last segment read to its first empty slice - {G('s_last')}")
+    check(G("s_size") is not None and G("s_size")[0] == 5, f"LIMB-8: a hinge of another size is refused (the whole leg goes back for that) - {G('s_size')}")
+    check(G("s_newjoint") == (6, 11, -1, -1), f"LIMB-8: a new joint in the segment is refused - {G('s_newjoint')}")
+    check(G("s_edit") == (0, 0, 27 + 9 + 2, 1), f"LIMB-8: an edited segment (blocks taken off / added in its prism) is read as it is now - {G('s_edit')}")
     check(H("badface")["err"] == 2 and H("badface")["at"] == 2, f"a hinge facing the wrong way: refused - {H('badface')}")
     check(H("offline")["err"] == 6 and H("offline")["at"] == 6, f"a hinge beside the line inside a segment: refused - {H('offline')}")
     check(H("corrupt")["err"] == 5 and H("corrupt")["at"] == 2, f"the line entering a hinge anywhere but its first slice: refused - {H('corrupt')}")
@@ -522,7 +544,69 @@ def main():
           < asm_d.index("e.disassemble();") and "if (!missing.isEmpty() && !force)" in asm_d,
           "putting back: deepest first, snapped to rest, no half limb unless the base was broken")
     rm = base[base.index("public void remove() {"):]
-    check("LimbAssembler.disassemble(sl, worldPosition, facing(), parts, hinges, boundNow(), true)" in rm[:800], "base broken: the parts go back (forced)")
+    check("LimbAssembler.disassemble(sl, worldPosition, facing(), parts, hinges, boundNow(), currentPose(), out, true)" in rm[:800], "base broken: the parts go back (forced)")
+    # LB-2 (user 11-18: outer parts lost on putting back, assembling again did not help): a part out over a ship chunk VS
+    # does not load was skipped as gone (only its rest chunk was checked) - now it is gone only with the entities of the
+    # chunk it stands in loaded, and the base keeps those chunks loaded while the leg is assembled
+    pc = rd("limb/LimbPartChunks.java")
+    check("LimbPartChunks.entitiesLoaded(level, now)" in asm_d and "LimbPartChunks.entitiesLoaded(level, pivot)" in asm_d
+          and "LimbPartChunks.anchor(base, pose[i])" in asm_d and "level.isLoaded(pivot)" not in asm_d,
+          "LB-2: putting back counts a part gone only when the entities of its current and rest chunks are loaded")
+    tk = base[base.index("public void tick() {"):base.index("private void rebind(")]
+    check("LimbPartChunks.keep((ServerLevel) level, worldPosition, pose," in tk and "!client" in tk[tk.index("LimbPartChunks.keep") - 200:tk.index("LimbPartChunks.keep")]
+          and tk.index("LimbPartChunks.keep") < tk.index("rebind(pose);"),
+          "LB-2: the server base keeps its parts' chunks loaded every few ticks, before looking parts up")
+    check("addRegionTicket(TICKET, c, 0," in pc and "TicketType.create(\"radaraddon_limb_part\"" in pc and "LIFE = 100" in pc
+          and "areEntitiesLoaded(" in pc,
+          "LB-2: a lapsing level-33 ticket per part chunk (lapses once the base stops ticking), entities-loaded check")
+    check("LimbAssembler.disassemble(sl, worldPosition, facing(), parts, hinges, boundNow(), currentPose(), false)" in base,
+          "LB-2: the click passes the parts' current pose")
+    # LIMB-8: one segment edited on its own
+    eo = base[base.index("private void editOut("):base.index("public boolean editIn(")]
+    check(eo.index("gait == LimbGait.TROT || gait == LimbGait.CRAWL") < eo.index("s.snapTo(i, 0.0);") < eo.index("p.snapPose(")
+          < eo.index("e.disassemble();") < eo.index("out[j] = true;") and "!damage.usable()" in eo and "dropFoot(sl);" in eo
+          and "if (e.isAlive()) {" in eo,
+          "LIMB-8: out - not walking, not broken; the leg straight (servo and parts at rest), then that segment's blocks; refused if Create keeps it")
+    ei = base[base.index("public boolean editIn("):base.index("public boolean editIn(") + 1600]
+    check("LimbAssembler.assembleSegment(sl, worldPosition, facing(), hinges[j], next)" in ei and "parts.set(j, o.parts.get(0));" in ei
+          and "out[j] = false;" in ei and "next < 0 && o.foot != null" in ei,
+          "LIMB-8: in - that segment read again from the world into a new part entity in its place (the last one's foot again)")
+    tg8 = base[base.index("private void toggle("):base.index("private void clearTable()")]
+    check(tg8.index("if (assembled && anyOut())") < tg8.index("LimbAssembler.disassemble("), "LIMB-8: a click on the base with segments out puts them back on first")
+    pf = base[base.index("private void publishFoot("):base.index("private void publishFoot(") + 700]
+    check("return damage.usable() && !anyOut();" in base and pf.index("damage.usable() ? VsPhysics.shipAt(") < pf.index("if (anyOut()) {") < pf.index("if (ship == null)"),
+          "LIMB-8: a leg with a segment out leaves the walk and pushes nothing")
+    tk8 = base[base.index("public void tick() {"):base.index("private void rebind(")]
+    check(tk8.index("if (anyOut()) {") < tk8.index("double[][] pose = LimbKinematics.solve(") and "editOut(j," in tk8,
+          "LIMB-8: the wrench's request runs in the base's tick; the leg holds straight while a segment is out")
+    check("compound.putIntArray(NBT_OUT," in base and "compound.contains(NBT_OUT, Tag.TAG_INT_ARRAY)" in base and 'NBT_OUT = "LimbOut"' in base,
+          "LIMB-8: the segments out are saved (add-only key)")
+    check("LimbAssembler.disassemble(sl, worldPosition, facing(), parts, hinges, boundNow(), currentPose(), out, true);" in base
+          and "if (out != null && i < out.length && out[i]) {" in asm,
+          "LIMB-8: the base broken - the segments out are in the world already, the rest go back")
+    ji, se, hb8 = rd("limb/LimbJointInteraction.java"), rd("limb/LimbSegmentEdit.java"), rd("limb/LimbHingeBlock.java")
+    check("AllItems.WRENCH.isIn(player.getItemInHand(hand))" in ji and "be.requestEditOut(j, sp);" in ji and "!player.level().isClientSide()" in ji
+          and "AllInteractionBehaviours.registerBehaviour(r.get(), b);" in se and "LimbSegmentEdit::commonSetup" in rd("limb/LimbRegistry.java"),
+          "LIMB-8: a wrench on a joint of the moving leg asks its base (server); every hinge block registered")
+    check("player.isShiftKeyDown() || !AllItems.WRENCH.isIn(" in se and "be.outAt(pos)" in se and "LimbSegmentEdit.fromJoint(level, pos, state, player, hand)" in hb8
+          and "super.use(state, level, pos, player, hand, hit)" in hb8,
+          "LIMB-8: a wrench on the joint in the world puts its segment back on; anything else is the block's own use")
+    # LIMB-8b: glued decorations outside the cross-section go with their segment; the base keeps the glue
+    gd = asm[asm.index("static void glued("):asm.index("static void glueOf(")]
+    check("taken.contains(t)" in gd and "k < k0 || k > k1" in gd and "a0 - GLUE_SIDE" in gd and "cell(level, t, facing) != LimbChain.BLOCK" in gd
+          and "SuperGlueEntity.isGlued(level, p, d, cache)" in gd and "GLUE_SIDE = 4" in asm,
+          "LIMB-8b: glued blocks join a segment only inside its slices and 4 cells of its cross-section, never another segment / the base / a joint")
+    asm_a2 = asm[asm.index("public static LimbAssembly assemble("):asm.index("public static LimbAssembly assembleSegment(")]
+    check(asm_a2.index("taken.add(base);") < asm_a2.index("glued(level, base, facing, ps, chain.hinges[j],") < asm_a2.index("c.fillFromWorld(")
+          < asm_a2.index("c.removeBlocksFromWorld(") < asm_a2.index("takeGlue(base, glue)") and "total > LimbChain.MAX_BLOCKS" in asm_a2
+          and "LimbLeg.footCell(chain.cells.get(last)" in asm_a2,
+          "LIMB-8b: decorations found before capture, glue taken after the blocks; the foot from the chain's own cells")
+    check("glued(level, base, facing, ps, hinge, next >= 0 ? next - 1 : k1, taken);" in asm and "glueOf(level, ps, -1, glue);" in asm,
+          "LIMB-8b: one segment put back on takes its glued decorations too")
+    check("LimbAssembler.putGlue(sl, worldPosition, glue, -1);   // LIMB-8b" in base and "LimbAssembler.putGlue(sl, worldPosition, glue, seg);" in base
+          and "glue.removeIf(g -> (int) g[0] == seg);" in base and "glue.addAll(o.glue);" in base and 'NBT_GLUE = "LimbGlue"' in base
+          and "!clientPacket && !glue.isEmpty()" in base,
+          "LIMB-8b: the base keeps the glue (saved, add-only), puts a segment's back when it goes out, all of it when the leg goes back")
     check("isMovementAllowed" in asm and "getDestroySpeed(level, p) < 0.0F" in asm and "instanceof LimbBaseBlock" in asm,
           "cells: unbreakable / immovable blocks and another base end the limb (Create's movement rules)")
     check("LimbJointBlock.along(st, facing)" in asm and "instanceof LimbHingeBlock" in asm, "a joint (any size) must face along the limb")

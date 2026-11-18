@@ -19,6 +19,7 @@ import java.util.Map;
 import java.util.UUID;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
+import com.yourname.radaraddon.crane.rig.CraneRigMath;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -61,6 +62,8 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 	private static final Logger LOG = com.mojang.logging.LogUtils.getLogger();
 	static final String NBT_ASSEMBLED = "LimbAssembled", NBT_PARTS = "LimbParts", NBT_JOINTS = "LimbJoints", NBT_TIME = "LimbGt",
 			NBT_REDSTONE = "LimbRedstone", NBT_FOOT = "LimbFoot", NBT_GAIT = "LimbGait", NBT_CTL = "LimbCtl";
+	/** LIMB-8 (add-only): the segments in the world being edited (part indices); LIMB-8b: the glue taken off with the parts. */
+	static final String NBT_OUT = "LimbOut", NBT_GLUE = "LimbGlue";
 	/** R2: the control's results go to the client at most this often (ticks) while they change by more than {@link #CTL_EPS}. */
 	static final int CTL_SYNC_TICKS = 2;
 	static final double CTL_EPS = 0.02;
@@ -104,6 +107,13 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 	private boolean toggleNextTick;
 	@Nullable
 	private UUID toggleBy;
+	/** LIMB-8: segments put back into blocks to be edited (part index; saved, in the client packet); one asked for by a wrench. */
+	private boolean[] out = new boolean[0];
+	/** LIMB-8b: the super glue taken off with the parts, {segment, box relative to the base} (server; saved, not sent). */
+	private final List<double[]> glue = new ArrayList<>();
+	private int editNextTick = -1;
+	@Nullable
+	private UUID editBy;
 	/** Redstone in: up (top), down (back / bottom), left, right. */
 	private final int[] redstone = new int[4];
 	private int syncAge;
@@ -194,9 +204,151 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		return damage;
 	}
 
-	/** LIMB-4: whether the walk may use this leg (not destroyed / disabled). */
+	/** LIMB-4: whether the walk may use this leg (not destroyed / disabled; LIMB-8: no segment out being edited). */
 	public boolean legUsable() {
-		return damage.usable();
+		return damage.usable() && !anyOut();
+	}
+
+	// ---- LIMB-8: one segment edited on its own ----------------------------------------------------------------------------
+
+	/** Whether a segment is in the world being edited (the leg holds still at rest meanwhile). */
+	public boolean anyOut() {
+		for (boolean b : out) {
+			if (b) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** The part index of part entity {@code id} (-1: not this leg's). */
+	public int partIndex(UUID id) {
+		return parts.indexOf(id);
+	}
+
+	/** A wrench on segment {@code j}'s joint on the moving leg: it goes back into blocks in this block entity's next tick. */
+	public void requestEditOut(int j, ServerPlayer player) {
+		editNextTick = j;
+		editBy = player.getUUID();
+	}
+
+	/** The segment out whose hinge has a cell at {@code p} (-1: none). */
+	public int outAt(BlockPos p) {
+		Direction f = facing();
+		Direction r = f.getClockWise();
+		int dx = p.getX() - worldPosition.getX(), dy = p.getY() - worldPosition.getY(), dz = p.getZ() - worldPosition.getZ();
+		int k = dx * f.getStepX() + dz * f.getStepZ(), a = dx * r.getStepX() + dz * r.getStepZ();
+		for (int j = 0; j < out.length && j < hinges.length; j++) {
+			int[] h = hinges[j];
+			if (out[j] && k >= h[0] && k < h[0] + h[3] && a >= h[1] && a < h[1] + h[3] && dy >= h[2] && dy < h[2] + h[3]) {
+				return j;
+			}
+		}
+		return -1;
+	}
+
+	private void say(@Nullable ServerPlayer player, net.minecraft.network.chat.Component m) {
+		if (player != null) {
+			player.displayClientMessage(m, true);
+		}
+	}
+
+	/**
+	 * Segment {@code j} back into blocks, the rest of the leg held straight (at rest: the blocks sit on the grid where they
+	 * were built) as part entities. Not while walking, not on a broken leg.
+	 */
+	private void editOut(int j, @Nullable ServerPlayer player) {
+		if (!(level instanceof ServerLevel sl) || !assembled || j < 0 || j >= parts.size() || j >= hinges.length) {
+			return;
+		}
+		if (!damage.usable()) {
+			say(player, LimbAssembler.msg("broken"));
+			return;
+		}
+		if (gait == LimbGait.TROT || gait == LimbGait.CRAWL) {
+			say(player, LimbAssembler.msg("segment_walking"));
+			return;
+		}
+		endGait();   // standing on its feet: the leg lets go of the ground and holds still
+		if (out.length != parts.size()) {
+			out = java.util.Arrays.copyOf(out, parts.size());
+		}
+		if (out[j]) {
+			return;
+		}
+		CranePartEntity e = boundNow().get(parts.get(j));
+		if (e == null || !e.isAlive()) {
+			say(player, LimbAssembler.msg("parts_missing", String.valueOf(j + 1)));
+			return;
+		}
+		// the whole leg straight, then this segment's blocks back where they were built
+		CraneRigServo s = servo;
+		if (s != null) {
+			for (int i = 0; i < s.size(); i++) {
+				s.snapTo(i, 0.0);
+			}
+		}
+		dropFoot(sl);
+		double[][] rest = LimbKinematics.rest(facing().get2DDataValue(), hinges);
+		Map<UUID, CranePartEntity> now = boundNow();
+		for (int i = 0; i < parts.size() && i < rest.length; i++) {
+			CranePartEntity p = now.get(parts.get(i));
+			if (p != null && p.isAlive()) {
+				p.snapPose(new net.minecraft.world.phys.Vec3(worldPosition.getX() + rest[i][0], worldPosition.getY() + rest[i][1],
+						worldPosition.getZ() + rest[i][2]), CraneRigMath.IDENTITY);
+			}
+		}
+		e.setOwner(null);
+		e.disassemble();
+		if (e.isAlive()) {
+			e.setOwner(worldPosition);
+			say(player, LimbAssembler.msg("segment_refused", String.valueOf(j + 1)));
+			return;
+		}
+		bound.remove(parts.get(j));
+		out[j] = true;
+		final int seg = j;
+		LimbAssembler.putGlue(sl, worldPosition, glue, seg);   // LIMB-8b: its glue back with its blocks
+		glue.removeIf(g -> (int) g[0] == seg);
+		LOG.info("[limb] segment {} of base {} out for editing", j + 1, worldPosition.toShortString());
+		say(player, LimbAssembler.msg("segment_out", String.valueOf(j + 1)));
+		syncAge = 0;
+		setChanged();
+		sendData();
+	}
+
+	/** Segment {@code j} (out) read again from the world and made a part entity; true if it is back on. */
+	public boolean editIn(int j, @Nullable ServerPlayer player) {
+		if (!(level instanceof ServerLevel sl) || !assembled || j < 0 || j >= out.length || !out[j] || j >= hinges.length) {
+			return false;
+		}
+		int next = j + 1 < hinges.length ? hinges[j + 1][0] : -1;
+		LimbAssembly o;
+		try {
+			o = LimbAssembler.assembleSegment(sl, worldPosition, facing(), hinges[j], next);
+		} catch (RuntimeException ex) {
+			LOG.error("[limb] putting segment {} back on at {} failed", j + 1, worldPosition.toShortString(), ex);
+			o = LimbAssembly.failed(LimbAssembler.msg("internal_error"));
+		}
+		if (!o.ok()) {
+			say(player, o.message);
+			return false;
+		}
+		parts.set(j, o.parts.get(0));
+		out[j] = false;
+		for (double[] g : o.glue) {
+			g[0] = j;
+			glue.add(g);
+		}
+		if (next < 0 && o.foot != null) {
+			foot = o.foot.clone();
+		}
+		leg = null;
+		say(player, LimbAssembler.msg("segment_in", String.valueOf(j + 1)));
+		syncAge = 0;
+		setChanged();
+		sendData();
+		return true;
 	}
 
 	public int jointCount() {
@@ -267,6 +419,13 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		return true;
 	}
 
+	/** The parts' pose now (base-relative anchors, LimbKinematics#solve; null: no servo). */
+	@Nullable
+	private double[][] currentPose() {
+		CraneRigServo s = servo;
+		return s == null || s.size() != 2 * hinges.length ? null : LimbKinematics.solve(facing().get2DDataValue(), hinges, s.values());
+	}
+
 	private Map<UUID, CranePartEntity> boundNow() {
 		Map<UUID, CranePartEntity> out = new HashMap<>();
 		for (Map.Entry<UUID, WeakReference<CranePartEntity>> e : bound.entrySet()) {
@@ -306,9 +465,18 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 			}
 			return;
 		}
+		if (assembled && anyOut()) {
+			// LIMB-8: the segments being edited go back on first (a second click puts the whole leg back)
+			for (int j = 0; j < out.length; j++) {
+				if (out[j] && !editIn(j, player)) {
+					return;
+				}
+			}
+			return;
+		}
 		LimbAssembly o;
 		try {
-			o = assembled ? LimbAssembler.disassemble(sl, worldPosition, facing(), parts, hinges, boundNow(), false)
+			o = assembled ? LimbAssembler.disassemble(sl, worldPosition, facing(), parts, hinges, boundNow(), currentPose(), false)
 					: LimbAssembler.assemble(sl, worldPosition, facing());
 		} catch (RuntimeException e) {
 			// a throw here must not take the server down with the click; logged in full
@@ -318,8 +486,11 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		if (o.ok()) {
 			if (assembled) {
 				dropFoot(sl);
+				LimbAssembler.putGlue(sl, worldPosition, glue, -1);   // LIMB-8b: the glue back with the blocks
 				clearTable();
 			} else {
+				glue.clear();
+				glue.addAll(o.glue);
 				parts.clear();
 				parts.addAll(o.parts);
 				hinges = o.hinges.clone();
@@ -340,6 +511,8 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 	}
 
 	private void clearTable() {
+		out = new boolean[0];
+		glue.clear();
 		parts.clear();
 		hinges = new int[0][];
 		assembled = false;
@@ -364,7 +537,8 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 			dropFoot(sl);
 			damage.restore(this);   // LIMB-4: broken-off parts back first, so their blocks come back too
 			try {
-				LimbAssembler.disassemble(sl, worldPosition, facing(), parts, hinges, boundNow(), true);
+				LimbAssembler.disassemble(sl, worldPosition, facing(), parts, hinges, boundNow(), currentPose(), out, true);
+				LimbAssembler.putGlue(sl, worldPosition, glue, -1);
 			} catch (RuntimeException e) {
 				LOG.error("[limb] putting back (base broken) at {} failed", worldPosition.toShortString(), e);
 			}
@@ -1005,6 +1179,9 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		LimbLeg l = leg();
 		// LIMB-4: a broken leg has no foot (its foot part fell off): the physics must not stand on it
 		Object ship = feet && l != null && damage.usable() ? VsPhysics.shipAt(sl, worldPosition) : null;
+		if (anyOut()) {
+			ship = null;   // LIMB-8: a segment out being edited - the leg holds still off the ground
+		}
 		if (ship == null) {
 			dropFoot(sl);
 			return;
@@ -1074,6 +1251,12 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 			toggle(toggleBy == null ? null : sl.getServer().getPlayerList().getPlayer(toggleBy));
 			toggleBy = null;
 		}
+		if (editNextTick >= 0 && level instanceof ServerLevel sl) {
+			int j = editNextTick;
+			editNextTick = -1;
+			editOut(j, editBy == null ? null : sl.getServer().getPlayerList().getPlayer(editBy));
+			editBy = null;
+		}
 		CraneRigServo s = servo;
 		if (!assembled || s == null || s.size() != 2 * hinges.length) {
 			return;
@@ -1088,7 +1271,17 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 			// the server, or a client running the same gait from the same game time
 			s.step();
 		}
+		if (anyOut()) {
+			// LIMB-8: a segment is out being edited - the rest of the leg holds still, straight (its blocks were put back there)
+			for (int i = 0; i < s.size(); i++) {
+				s.snapTo(i, 0.0);
+			}
+		}
 		double[][] pose = LimbKinematics.solve(facing().get2DDataValue(), hinges, s.values());
+		if (!client && level.getGameTime() % LimbPartChunks.EVERY == 0L) {
+			// LB-2: the chunks the parts stand in load with the base (on a ship VS loads only the ship chunks with blocks)
+			LimbPartChunks.keep((ServerLevel) level, worldPosition, pose, LimbKinematics.rest(facing().get2DDataValue(), hinges));
+		}
 		rebind(pose);
 		for (int i = 0; i < parts.size() && i < pose.length; i++) {
 			WeakReference<CranePartEntity> ref = bound.get(parts.get(i));
@@ -1191,6 +1384,26 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 			rows.add(t);
 		}
 		compound.put(NBT_PARTS, rows);
+		if (!clientPacket && !glue.isEmpty()) {
+			ListTag gl = new ListTag();
+			for (double[] g : glue) {
+				ListTag t = new ListTag();
+				for (double d : g) {
+					t.add(net.minecraft.nbt.DoubleTag.valueOf(d));
+				}
+				gl.add(t);
+			}
+			compound.put(NBT_GLUE, gl);
+		}
+		if (anyOut()) {
+			List<Integer> o = new ArrayList<>();
+			for (int j = 0; j < out.length; j++) {
+				if (out[j]) {
+					o.add(j);
+				}
+			}
+			compound.putIntArray(NBT_OUT, o.stream().mapToInt(Integer::intValue).toArray());
+		}
 		CraneRigServo s = servo;
 		if (s != null) {
 			ListTag l = new ListTag();
@@ -1315,6 +1528,26 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		}
 		hinges = hs.toArray(new int[0][]);
 		assembled = compound.getBoolean(NBT_ASSEMBLED) && !parts.isEmpty();
+		if (!clientPacket) {
+			glue.clear();
+			ListTag gl = compound.contains(NBT_GLUE, Tag.TAG_LIST) ? compound.getList(NBT_GLUE, Tag.TAG_LIST) : new ListTag();
+			for (int i = 0; i < gl.size(); i++) {
+				ListTag t = gl.getList(i);
+				if (t.size() == 7) {
+					double[] g = new double[7];
+					for (int c = 0; c < 7; c++) {
+						g[c] = t.getDouble(c);
+					}
+					glue.add(g);
+				}
+			}
+		}
+		out = new boolean[parts.size()];
+		for (int j : compound.contains(NBT_OUT, Tag.TAG_INT_ARRAY) ? compound.getIntArray(NBT_OUT) : new int[0]) {
+			if (j >= 0 && j < out.length) {
+				out[j] = true;
+			}
+		}
 		damage.read(compound.contains(LimbDamage.NBT, Tag.TAG_COMPOUND) ? compound.getCompound(LimbDamage.NBT) : new CompoundTag());
 		bound.keySet().removeIf(id -> !parts.contains(id));
 		if (!clientPacket && compound.contains(NBT_REDSTONE, Tag.TAG_INT_ARRAY)) {
