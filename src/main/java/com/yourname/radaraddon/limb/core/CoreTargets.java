@@ -23,6 +23,8 @@ public final class CoreTargets {
 	public final double[] readyTol;
 	/** A foot planted now stops pushing at {@code liftAt} and reaches for its ground from {@code readyAt} (+inf: no step planned). */
 	public final double[] liftAt, readyAt;
+	/** LIMB-9: each planted foot's surface normal (world unit; null, or a null row: up). Set by the planner. */
+	public double[][] normal;
 
 	public CoreTargets(int mode, double yRef, double[] upT, double[] vT, double wyT, double vTakeoff, double yLandMin, int[] foot,
 			double[][] anchor, double[][] hipB, double[] reach, double[][] readyB, double[] ground, double[] readyTol,

@@ -6,7 +6,10 @@ package com.yourname.radaraddon.limb.core;
  * friction (μ times its normal). Weighted least squares on the six totals (vertical force and roll / pitch torque weigh
  * most), a little of each foot's own force (so a redundant stance shares its load), solved by projected block
  * Gauss-Seidel - fixed sweeps, n ≤ a few feet. A wrench the feet cannot give (the mass outside their support) is given
- * as far as they can: no foot pulls, none slides past its friction - the body then tips as it would. Pure. Top-level.
+ * as far as they can: no foot pulls, none slides past its friction - the body then tips as it would. LIMB-9 (U12, every
+ * foot grips; U14, within a limit): each foot has its own contact normal and grip - its force along the normal from
+ * minus its grip (pulling) to its most, across within μ (normal + grip): the grip presses the foot on as a load would
+ * (magnetic / suction climbing robots). Pure. Top-level.
  */
 public final class CoreForces {
 	/** Friction coefficient (LimbFootContact's). */
@@ -26,6 +29,12 @@ public final class CoreForces {
 	 * the forces), {@code lever} the torques (blocks).
 	 */
 	public static void split(int n, double[][] r, double[] F, double[] tau, double[] nMax, double mu, double weight, double lever, double[][] f) {
+		split(n, r, F, tau, nMax, null, null, mu, weight, lever, f);
+	}
+
+	/** As above, foot {@code i} on a surface of unit normal {@code nrm[i]} (null: world up) gripping up to {@code grip[i]} (null: none). */
+	public static void split(int n, double[][] r, double[] F, double[] tau, double[] nMax, double[][] nrm, double[] grip, double mu, double weight,
+			double lever, double[][] f) {
 		if (n <= 0) {
 			return;
 		}
@@ -100,7 +109,11 @@ public final class CoreForces {
 				double x = m[0] * rhs[0] + m[1] * rhs[1] + m[2] * rhs[2];
 				double y = m[3] * rhs[0] + m[4] * rhs[1] + m[5] * rhs[2];
 				double z = m[6] * rhs[0] + m[7] * rhs[1] + m[8] * rhs[2];
-				project(x, y, z, nMax[i], mu, f[i]);
+				if (nrm == null && grip == null) {
+					project(x, y, z, nMax[i], mu, f[i]);
+				} else {
+					project(x, y, z, nrm == null ? UP : nrm[i], grip == null ? 0.0 : grip[i], nMax[i], mu, f[i]);
+				}
 			}
 		}
 	}
@@ -113,6 +126,23 @@ public final class CoreForces {
 		out[0] = Double.isFinite(x) ? x * s : 0.0;
 		out[1] = ny;
 		out[2] = Double.isFinite(z) ? z * s : 0.0;
+	}
+
+	static final double[] UP = {0.0, 1.0, 0.0};
+
+	/** (x, y, z) into the gripping foot's cone on a surface of normal {@code n}: −grip ≤ normal ≤ nMax, across ≤ μ (normal + grip). */
+	static void project(double x, double y, double z, double[] n, double grip, double nMax, double mu, double[] out) {
+		if (!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)) {
+			x = y = z = 0.0;
+		}
+		double fn = x * n[0] + y * n[1] + z * n[2];
+		double tx = x - fn * n[0], ty = y - fn * n[1], tz = z - fn * n[2];
+		fn = Math.max(-grip, Math.min(nMax, fn));
+		double t = Math.sqrt(tx * tx + ty * ty + tz * tz), lim = mu * (fn + grip);
+		double s = t > lim && t > 0.0 ? Math.max(0.0, lim) / t : 1.0;
+		out[0] = fn * n[0] + tx * s;
+		out[1] = fn * n[1] + ty * s;
+		out[2] = fn * n[2] + tz * s;
 	}
 
 	/** Inverse of a 3 x 3 (row-major); a singular one: zero. */

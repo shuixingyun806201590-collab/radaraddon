@@ -23,6 +23,8 @@ public final class CoreHull {
 	public static final double PEAK = 3.0, JUMP_PEAK = 6.0;
 	/** A planted foot further than its reach plus this from its hip pushes nothing (blocks). */
 	public static final double REACH_SLACK = 0.1;
+	/** LIMB-9 (U12 / U14): each foot grips its surface up to this times its share of the weight (it may pull that hard). */
+	public static final double GRIP = 2.5;
 	/** How far outside the pushing feet the zero-moment point may go (blocks: a foot's contact patch). */
 	public static final double ZMP_PAD = 0.25;
 
@@ -192,7 +194,14 @@ public final class CoreHull {
 			lever = Math.max(lever, Math.hypot(r[j][0], r[j][2]));
 		}
 		double[][] f = new double[k][3];
-		CoreForces.split(k, r, F, tau, nMax, CoreForces.MU, mg, Math.max(1.0, lever), f);
+		double[] grip = new double[k];
+		double[][] nrm = new double[k][];
+		for (int j = 0; j < k; j++) {
+			int i = idx[j];
+			grip[j] = GRIP * mg / Math.max(1, alive);
+			nrm[j] = t.normal != null && t.normal[i] != null ? t.normal[i] : CoreForces.UP;
+		}
+		CoreForces.split(k, r, F, tau, nMax, nrm, grip, CoreForces.MU, mg, Math.max(1.0, lever), f);
 		clearLast();
 		for (int j = 0; j < k; j++) {
 			int i = idx[j];
