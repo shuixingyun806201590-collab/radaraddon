@@ -344,7 +344,7 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 			measureBallast(ballastShip, weighed);   // P5: before the guns - each trunnion weighs its own
 			// P2: every trunnion in the turret puts its cannon together (CBC's own assembly); a miss is told, the turret stays
 			for (TurretTrunnionBlockEntity t : trunnions()) {
-				net.minecraft.network.chat.Component said = t.assembleGun();
+				net.minecraft.network.chat.Component said = t.assembleGun(this);
 				if (!t.running() && player != null) {
 					player.sendSystemMessage(said);
 				}

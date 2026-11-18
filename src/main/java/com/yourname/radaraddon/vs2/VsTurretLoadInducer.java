@@ -62,6 +62,7 @@ public final class VsTurretLoadInducer implements ShipForcesInducer {
 
 	/** The share under {@code key} weighs {@code weight} newtons at (x, y, z) of the shipyard; no weight (or not finite): taken back at once. */
 	public void load(long key, double weight, double x, double y, double z) {
+		prune();
 		if (!(weight > 0) || !Double.isFinite(weight) || !Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)) {
 			loads.remove(key);
 			return;
@@ -69,8 +70,21 @@ public final class VsTurretLoadInducer implements ShipForcesInducer {
 		loads.put(key, new double[] {weight, x, y, z, System.nanoTime()});
 	}
 
+	/**
+	 * Words that ran out are dropped here too, not only in a physics step: a static ship gets no physics steps, and a word
+	 * left on it must not look alive (it could never act: the first step after the ship is let go drops it before any force).
+	 */
+	private void prune() {
+		if (loads.isEmpty()) return;
+		long now = System.nanoTime();
+		for (Map.Entry<Long, double[]> e : loads.entrySet()) {
+			if (now - (long) e.getValue()[4] > EXPIRE_NS) loads.remove(e.getKey(), e.getValue());
+		}
+	}
+
 	/** The weight said under {@code key} (newtons), 0 when none. Read only; for logs and tests. */
 	public double weight(long key) {
+		prune();
 		double[] l = loads.get(key);
 		return l == null ? 0.0 : l[0];
 	}
@@ -78,15 +92,18 @@ public final class VsTurretLoadInducer implements ShipForcesInducer {
 	/** A copy of what is said under {@code key}: {weight, x, y, z}; null when none. */
 	@Nullable
 	public double[] said(long key) {
+		prune();
 		double[] l = loads.get(key);
 		return l == null ? null : new double[] {l[0], l[1], l[2], l[3]};
 	}
 
 	public boolean has(long key) {
+		prune();
 		return loads.containsKey(key);
 	}
 
 	public int count() {
+		prune();
 		return loads.size();
 	}
 

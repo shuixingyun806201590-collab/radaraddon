@@ -36,8 +36,8 @@ import org.valkyrienskies.mod.common.VSGameUtilsKt;
 import org.valkyrienskies.mod.common.assembly.ShipAssemblyKt;
 
 /**
- * TURRET-P5 scenes (card §4). F: a 9 x 2 x 9 plank hull afloat in a pool, a turret built off its centre line (planks, two
- * iron blocks, a trunnion with a cast-iron cannon). G: a held (static) deck on the ground with two such turrets, for what
+ * TURRET-P5 scenes (card §4). F: an 11 x 3 x 11 plank hull afloat in a pool, a turret built one cell off its centre line
+ * (planks, three iron blocks, a trunnion with a cast-iron cannon). G: a held (static) deck on the ground with two such turrets, for what
  * needs no floating. Test-only file.
  */
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
@@ -69,7 +69,7 @@ final class TurretBallastScenes {
 		TurretBallastGameTest.put(level, set, r.above(2), Blocks.OAK_PLANKS.defaultBlockState());
 		TurretBallastGameTest.put(level, set, r.above(2).east(), Blocks.IRON_BLOCK.defaultBlockState());
 		TurretBallastGameTest.put(level, set, r.above(2).west(), Blocks.IRON_BLOCK.defaultBlockState());
-		TurretBallastGameTest.put(level, set, r.above(2).north(), Blocks.OAK_PLANKS.defaultBlockState());
+		TurretBallastGameTest.put(level, set, r.above(2).north(), Blocks.IRON_BLOCK.defaultBlockState());
 		BlockPos trun = r.above(3);
 		if (gun) {
 			TurretBallastGameTest.put(level, set, trun, TurretRegistry.TRUNNION.get().defaultBlockState().setValue(TurretTrunnionBlock.FACING, Direction.SOUTH));
@@ -95,18 +95,18 @@ final class TurretBallastScenes {
 	}
 
 	private static void build(ServerLevel level) {
-		// F: hull x 100..108, z 100..108, two layers; the turret's ring on the deck two cells east and south of the middle
+		// F: hull x 100..110, z 100..110, three layers; the turret's ring on the deck one cell east of the middle
 		DenseBlockPosSet set = new DenseBlockPosSet();
-		for (int x = 0; x < 9; x++) for (int z = 0; z < 9; z++) for (int y = 0; y < 2; y++) {
+		for (int x = 0; x < 11; x++) for (int z = 0; z < 11; z++) for (int y = 0; y < 3; y++) {
 			TurretBallastGameTest.put(level, set, new BlockPos(100 + x, Y + y, 100 + z), Blocks.OAK_PLANKS.defaultBlockState());
 		}
-		BlockPos rF = new BlockPos(106, Y + 2, 106);
+		BlockPos rF = new BlockPos(106, Y + 3, 105);
 		turret(level, set, rF, true);
-		shipF = ShipAssemblyKt.createNewShipWithBlocks(new BlockPos(104, Y, 104), set, level);
+		shipF = ShipAssemblyKt.createNewShipWithBlocks(new BlockPos(105, Y, 105), set, level);
 		shipF.setStatic(true);
 		ringF = TurretBallastGameTest.find(level, shipF, TurretRegistry.RING.get());
 		BlockPos off = ringF.subtract(rF);
-		refF = new Vec3(104 + off.getX() + 0.5, Y + off.getY() + 1.0, 104 + off.getZ() + 0.5);
+		refF = new Vec3(105 + off.getX() + 0.5, Y + off.getY() + 1.5, 105 + off.getZ() + 0.5);
 		finish(level, ringF, true);
 		// G: a 13 x 1 x 7 iron deck, two turrets
 		DenseBlockPosSet gs = new DenseBlockPosSet();
@@ -147,6 +147,16 @@ final class TurretBallastScenes {
 	private static boolean has(ServerShip ship, BlockPos key) {
 		VsTurretLoadInducer i = ind(ship);
 		return i != null && i.has(key.asLong());
+	}
+
+	/** {total N, x, y, z}: the common centre of the ring's and its gun's loads; null when the ring's is not said. */
+	private static double[] centre(ServerShip ship, BlockPos ringYard) {
+		VsTurretLoadInducer i = ind(ship);
+		double[] a = i == null ? null : i.said(ringYard.asLong()), g = i == null ? null : i.said(ringYard.above(3).asLong());
+		if (a == null) return null;
+		if (g == null) return a;
+		double w = a[0] + g[0];
+		return new double[] {w, (a[0] * a[1] + g[0] * g[1]) / w, (a[0] * a[2] + g[0] * g[2]) / w, (a[0] * a[3] + g[0] * g[3]) / w};
 	}
 
 	private static int count(ServerShip ship) {
@@ -193,7 +203,7 @@ final class TurretBallastScenes {
 	private static void settle() {
 		samples.clear();
 		sampleLeft = 200;
-		dampLeft = 160;
+		dampLeft = 300;
 	}
 
 	/** {mean h, mean leanX, mean leanZ, sd h, sd leanX, sd leanZ} of the last 200 samples. */
@@ -210,8 +220,20 @@ final class TurretBallastScenes {
 		return f("%s: height %.4f (sd %.4f), lean +x %.3f deg (sd %.3f), lean +z %.3f deg (sd %.3f), %d samples", name, s[0], s[3], s[1], s[4], s[2], s[5], samples.size());
 	}
 
+	private static int resettled;
+
+	/** Done sampling, and quiet: with a spread above a third of the absolute tolerance it settles and samples once more (up to 3 times; said). */
 	private static boolean settled() {
-		return dampLeft == 0 && sampleLeft == 0;
+		if (dampLeft != 0 || sampleLeft != 0) return false;
+		double[] s = stats();
+		if ((s[3] > H_ABS / 3 || s[4] > A_ABS / 3 || s[5] > A_ABS / 3) && resettled < 3) {
+			resettled++;
+			say(f("not quiet yet (sd height %.4f, lean %.3f / %.3f deg): settling once more [%d]", s[3], s[4], s[5], resettled));
+			settle();
+			return false;
+		}
+		resettled = 0;
+		return true;
 	}
 
 	private static double[] tol() {
@@ -245,9 +267,9 @@ final class TurretBallastScenes {
 				if (!wait(t, 2.0)) return;
 				srv(() -> {
 					double m = VsPhysics.inertiaMassOrNaN(shipF);
-					// afloat: 1000 kg of water per block of hull under it (81 blocks a layer)
-					double draught = m / 81000.0;
-					VSGameUtilsKt.getShipObjectWorld(level()).teleportShip(shipF, new ShipTeleportDataImpl(new Vector3d(210.5, Y + 6.0 - draught + (shipF.getTransform().getPositionInShip().y() - (refF.y - 1.0)), 210.5),
+					// afloat: 1000 kg of water per block of hull under it (121 blocks a layer)
+					double draught = m / 121000.0;
+					VSGameUtilsKt.getShipObjectWorld(level()).teleportShip(shipF, new ShipTeleportDataImpl(new Vector3d(210.5, Y + 6.0 - draught + (shipF.getTransform().getPositionInShip().y() - (refF.y - 1.5)), 210.5),
 							new Quaterniond(), new Vector3d(), new Vector3d(), null, null));
 					shipF.setStatic(false);
 					VsTurretLoadInducer.DEBUG = true;
@@ -329,15 +351,14 @@ final class TurretBallastScenes {
 				say(show("B (active, yaw 0)", b));
 				check(within(b, a, tol()), "P5 (card 4.2): active at yaw 0 the ship rides as it did stowed - B - A: " + diff(b, a));
 				srv(() -> {
-					VsTurretLoadInducer i = ind(shipF);
-					memo().put("pB", i.said(ringF.asLong()));
+					memo().put("pB", centre(shipF, ringF));
 					ring(ringF).command(TurretLease.HAND, 90.0, 45.0);
 				});
 				step = 8;
 			}
 			case 8 -> {
 				if (!wait(t, 3.0)) return;
-				srv(() -> memo().put("pC", ind(shipF).said(ringF.asLong())));
+				srv(() -> memo().put("pC", centre(shipF, ringF)));
 				settle();
 				step = 9;
 			}
@@ -347,7 +368,7 @@ final class TurretBallastScenes {
 				say(show("C (active, yaw 90)", c));
 				double dx = pC[1] - pB[1], dz = pC[3] - pB[3];
 				boolean okX = Math.abs(dx) < 0.3 || Math.signum(c[1] - b[1]) == Math.signum(dx), okZ = Math.abs(dz) < 0.3 || Math.signum(c[2] - b[2]) == Math.signum(dz);
-				check(okX && okZ && (Math.abs(dx) >= 0.3 || Math.abs(dz) >= 0.3), f("P5 (card 4.2): turned to yaw 90 the ring's load moved %+.2f toward +x and %+.2f toward +z; the hull leaned %+.3f deg toward +x and %+.3f deg toward +z - the same way", dx, dz,
+				check(okX && okZ && (Math.abs(dx) >= 0.3 || Math.abs(dz) >= 0.3), f("P5 (card 4.2): turned to yaw 90 the two loads' common centre moved %+.2f toward +x and %+.2f toward +z; the hull leaned %+.3f deg toward +x and %+.3f deg toward +z - the same way", dx, dz,
 						c[1] - b[1], c[2] - b[2]));
 				srv(() -> {
 					watchKey = null;
@@ -504,7 +525,7 @@ final class TurretBallastScenes {
 					check(r1.active() && r2.active() && has(shipG, ringG1) && has(shipG, ringG2) && has(shipG, ringG1.above(3)), "P5 two turrets (card 4.5): both active on one ship - each ring's load is there, and the first one's gun's [" + count(shipG) + " loads]");
 					check(trunnion(ringG2).running() && !has(shipG, ringG2.above(3)) && trunnion(ringG2).gunBallast()[0] == 0.0 && count(shipG) == 3,
 							"P5 (card 8.4-2): a gun put together before its turret was activated gets no load (it was off the ship's mass before, as on CBC's own mount)");
-					check(shipG.isStatic() && Double.isNaN(i.lastApplied()), "P5 held ship (card 4.6): the ship is still static with three loads said, no force was put on it [lastApplied " + i.lastApplied() + "]");
+					check(shipG.isStatic() && Double.isNaN(i.lastApplied()), "P5 held ship (card 4.6): the ship is still static with its loads said, no force was put on it [lastApplied " + i.lastApplied() + "]");
 					// save and read back (the block entities' own tags)
 					double[] before = i.said(ringG1.asLong()), gBefore = i.said(ringG1.above(3).asLong());
 					r1.load(r1.saveWithFullMetadata());
@@ -593,8 +614,9 @@ final class TurretBallastScenes {
 				if (!wait(t, 7.0)) return;
 				srv(() -> {
 					long dt = level().getGameTime() - (Long) memo().get("killAt");
-					if (dt < 190) check(has(shipG, ringG1.above(3)), "P5 lost gun (card 8.4-1): " + dt + " ticks after its entity was killed the gun's load is still said (it may only be late)");
-					else say("P5 lost gun: the 7 s look came " + dt + " ticks after the kill - too late to see the load still there");
+					TurretTrunnionBlockEntity g = trunnion(ringG1);
+					say("P5 lost gun: " + dt + " ticks after its entity was killed - trunnion running " + g.running() + ", gun's load said " + has(shipG, ringG1.above(3)));
+					if (dt < 190) check(has(shipG, ringG1.above(3)) == g.running(), "P5 lost gun (card 8.4-1): the gun's load is said exactly while the trunnion still counts a gun on it (once it has found the gun gone, the load goes with it)");
 				});
 				step = 33;
 			}

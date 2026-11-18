@@ -384,6 +384,15 @@ public class TurretTrunnionBlockEntity extends SmartBlockEntity implements Contr
 	 * untouched when it fails.
 	 */
 	public Component assembleGun() {
+		return assembleGun(TurretFrames.ringAt(level, worldPosition));
+	}
+
+	/**
+	 * {@link #assembleGun()} with the turret that carries this trunnion named by the caller: a ring that has just been
+	 * activated is not in the frame table yet (P5: the gun's weight is only put back for a gun put together inside an
+	 * active turret). Null: the trunnion stands alone.
+	 */
+	public Component assembleGun(@Nullable TurretRingBlockEntity carrier) {
 		if (!(level instanceof ServerLevel sl) || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
 			return msg("internal_error");
 		}
@@ -413,7 +422,6 @@ public class TurretTrunnionBlockEntity extends SmartBlockEntity implements Contr
 				return msg("handle");   // review L12: a handle autocannon is aimed by its rider; the trunnion would fight it
 			}
 			// P5: only a gun put together while an active turret carries this trunnion is weighed (before / after its blocks leave)
-			TurretRingBlockEntity carrier = TurretFrames.ringAt(level, worldPosition);
 			Object ballastShip = carrier == null ? null : com.yourname.radaraddon.vs2.VsPhysics.shipAt(sl, worldPosition);
 			double[] weighed = TurretBallastLoad.applies(ballastShip) ? TurretBallastLoad.reading(ballastShip) : null;
 			cannon.removeBlocksFromWorld(sl, BlockPos.ZERO);
