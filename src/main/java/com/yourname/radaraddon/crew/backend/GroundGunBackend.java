@@ -217,11 +217,12 @@ public final class GroundGunBackend implements CrewGunBackend {
         return local == null ? null : local.add(0, SIGHT_UP, 0);
     }
 
-    /** CREW-P3T: the mount the crew lays on this ship (read-only, as {@link #present}). */
+    /** SCOPE-M1 (3.7 #8c): the mount the crew lays - this ship's mount while the crew's fire control is on it. */
     @Nullable
     @Override
     public BlockPos heldMount(ServerLevel level, Object ship) {
-        return mountAt(level, ship);
+        Gun g = guns.get(VsPhysics.shipId(ship));
+        return g == null ? null : g.mountYard;
     }
 
     /** CREW-P3S (card 3.1 back end): the T0 scope hung on this mount ({@link CrewScopeRead#optics}). Null = no mount. */

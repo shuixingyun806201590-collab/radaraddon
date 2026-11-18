@@ -38,15 +38,6 @@ public interface CrewGunBackend {
     }
 
     /**
-     * CREW-P3T: the block (shipyard) of the gun the crew lays on this ship - a CBC mount, a turret's trunnion - or null (none /
-     * not known; the default). Read-only, like {@link #present}. For a query "does the crew hold this gun" (SCOPE-M1).
-     */
-    @Nullable
-    default net.minecraft.core.BlockPos heldMount(ServerLevel level, Object ship) {
-        return null;
-    }
-
-    /**
      * CREW-P3T (card 3.2): {ap, he, carts} this gun can be loaded from (the sight's counts, the ammo key's choice) when it has
      * stores of its own (a turret's); null (the default): the vehicle's containers ({@code CrewAmmoStore}). Read-only.
      */
@@ -57,6 +48,15 @@ public interface CrewGunBackend {
 
     /** Lay on a world point this tick (rate-limited by the mount's own law; the fire control sets the range). */
     void aim(ServerLevel level, Object ship, Vec3 worldPoint, long tick);
+
+    /**
+     * SCOPE-M1 (card 3.7 #8c): the mount the crew lays now (shipyard), for {@code CrewGun.crewHolds}; null = unknown (then
+     * never "held"). CREW-P3T: on a turret, its trunnion (the gun's control block).
+     */
+    @Nullable
+    default net.minecraft.core.BlockPos heldMount(ServerLevel level, Object ship) {
+        return null;
+    }
 
     /** Fire if laid, loaded and steady; true = a round left the barrel. */
     boolean fire(ServerLevel level, Object ship, long tick);

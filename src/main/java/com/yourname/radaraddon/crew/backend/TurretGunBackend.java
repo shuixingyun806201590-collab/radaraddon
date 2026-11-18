@@ -270,12 +270,23 @@ public final class TurretGunBackend implements CrewGunBackend {
         return holds.computeIfAbsent(id, k -> new TurretCrewHold<>());
     }
 
+    /** The trunnion (shipyard) of the turret picked for the crew now (read-only): where its scope hangs. Null: none. */
     @Nullable
-    @Override
-    public BlockPos heldMount(ServerLevel level, Object ship) {
+    BlockPos pickedTrunnion(ServerLevel level, Object ship) {
         TurretRingBlockEntity r = pick(level, ship);
         TurretTrunnionBlockEntity t = r == null ? null : TurretGunPort.gun(r);
         return t == null ? null : t.getBlockPos();
+    }
+
+    /**
+     * SCOPE-M1 (3.7 #8c): the mount the crew lays - on a turret its trunnion (shipyard; the gun's control block, where a scope's
+     * mount would point), while the crew's fire control is on it; null otherwise.
+     */
+    @Nullable
+    @Override
+    public BlockPos heldMount(ServerLevel level, Object ship) {
+        Gun g = guns.get(VsPhysics.shipId(ship));
+        return g == null || g.trunnion.isRemoved() ? null : g.trunnion.getBlockPos();
     }
 
     @Nullable
@@ -306,7 +317,7 @@ public final class TurretGunBackend implements CrewGunBackend {
     @Nullable
     @Override
     public CrewGunOptics optics(ServerLevel level, Object ship) {
-        BlockPos at = heldMount(level, ship);
+        BlockPos at = pickedTrunnion(level, ship);
         CrewGunOptics o = scope.optics(level, ship, at);
         TurretTrunnionBlockEntity t = o == null || at == null ? null : (level.getBlockEntity(at) instanceof TurretTrunnionBlockEntity x ? x : null);
         if (t == null) {
@@ -322,7 +333,7 @@ public final class TurretGunBackend implements CrewGunBackend {
     /** CREW-P3S zero (card 3.4, Z1) for a T0 scope on the turret's trunnion ({@link CrewScopeRead#setZero}). */
     @Override
     public boolean zero(ServerLevel level, Object ship, int rangeZero) {
-        return scope.setZero(level, ship, heldMount(level, ship), rangeZero);
+        return scope.setZero(level, ship, pickedTrunnion(level, ship), rangeZero);
     }
 
     /** CREW-P3S zero (card 3.4, Z2): the T0 scope item in a hand, as the CBC-mount back end ({@link CrewScopeRead#setHandZero}). */
