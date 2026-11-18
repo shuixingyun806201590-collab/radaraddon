@@ -31,7 +31,6 @@
 - `VarInt too big 锁定掉线 256 registerMessage 协议`→[网络容量](lessons/network-capacity.md)
 - `Block.getId stateById 方块编号 存档格式 换模组 撤销放错方块`→[存档按名字](lessons/campaign-state-names-1117.md)
 - `武器栏合并 舰空绑垂发 rackKind`→[自有kind](lessons/fleet-rack-kinds.md)
-- `机载雷达自锁 附属船 AESA 串台 ANT 光栅`→[本机](lessons/airborne-own-airframe.md)/[AR-ANT](lessons/airborne-ant-crosstalk.md)/[AR-1](lessons/airborne-radar-raster.md)
 
 ## 旧笔记
 [历史](legacy-index.md)：tick/火控/飞行弹/远距
@@ -54,3 +53,4 @@
 - `原地转向 绕质心圆弧 偏航跟脚 摆动腿坐标插值 脚外伸 转速上限 跨弧落脚点 停转坡道 站立慢偏`→[原地转向](lessons/walker-spin-in-place.md)；离线已验
 - `断腿 翻车 剩腿撑不住 按高度放平 趴平后脚离地 残段跟着回0 修好后起身 stand 拒绝`→[步行机断腿](lessons/walker-leg-loss.md)；离线已验，实机趴平已过
 - Krunch：[计数](tech/TK-ACM-native-lifetime.md)/[快照](lessons/vs-krunch-voxel-remove.md)/[互卡](lessons/vs-collision-budget.md)；待验
+- `静力绳 俯冲出门 不解锁 VS拖带20tick 甲板没记下`→[静力绳俯冲](lessons/static-line-dive-exit.md)；真 VS 已验
