@@ -84,7 +84,7 @@
   - `allowed = OverspeedMath.allowed(room − margin, decel)`；`v_h > allowed + 0.5` 时沿 `−v_h` 方向施加 `m·a`：`a = min((v_h − allowed)/dt, decel + max(0, aOther))`，其中 `aOther` 是上一步扣掉本类施力后测得的沿向加速度（推进器），总和 ≤ `aMax`；`room ≤ 0`（已压到未就绪列）时上限直接 `aMax`。玩家感到的净减速度 ≤ `decel`（H4），推进器弱于 `aMax − decel` 时压得住。
   - **不靠 room 判过期（M1）**：传送后船在快照外 → 按“未就绪”刹车，服务端下一 tick 重发新快照（≤ 1 tick）。
   - `physShip.isStatic()` 跳过；速度 / 质量 / 步长用 `VsWheelInducer.kinematics / massOf / physicsDt`（只调用，不改那个类）；异常记一次日志后本步跳过（不吞成静默）；NaN 防护：任何非有限数本步不施力（TK-019：NaN 力会崩 VS 物理线程）。
-- `OverspeedConfig`（`config/radaraddon-overspeed.toml`，COMMON）及默认值：**`enabled=false`（用户 11-18）**、`lane=true`、`governor=true`（两者只在 `enabled` 时生效）、`onSpeed=40`（**待用户定**）、`offSpeed=15`、`offTicks=60`、`laneSeconds=3.0`、`laneMaxAhead=1024`、`lanePerShipMax=320`、`inflightPerShip=12`、`inflightGlobal=0`（0 = 2×worker）、`msptSoft=40`、`msptHard=55`、`decel=50`、`aMax=80`、`margin=4`、`bakeTicks=10`、`notice=true`。
+- `OverspeedConfig`（`config/radaraddon-overspeed.toml`，COMMON）及默认值：**`enabled=false`（总开关，用户 11-18 选“默认关闭”，选项原文“代码装上但不生效…默认行为和现在一样”，未选“只开走廊票不限速”，故 A、E 都默认关）**、`lane=true`、`limit=true`（两个子开关只在 `enabled=true` 时生效；8.1 补记把 E 叫 `limit`，此处统一。是否单独让 A 默认开，交付报告里请用户确认）、`onSpeed=40`（**待用户定**）、`offSpeed=15`、`offTicks=60`、`laneSeconds=3.0`、`laneMaxAhead=1024`、`lanePerShipMax=320`、`inflightPerShip=12`、`inflightGlobal=0`（0 = 2×worker）、`msptSoft=40`、`msptHard=55`、`decel=50`、`aMax=80`、`margin=4`、`bakeTicks=10`、`notice=true`。
   - 参数依据：原型 A+E（decel 30、走廊 2 s）回程 144 m/s，因为 `sqrt(2·30·500 m) = 173`；250 m/s 需要 `v²/(2·decel)` = 625 m 就绪距离（decel 50），走廊 3 s = 750 m。是否达到 4.2 的 180 m/s 由 6.3 的 m3 原型先验（M3），未达标则在第 4 段追加申请。
 
 ### 3.3 线程与数据流
@@ -103,7 +103,7 @@
 不改存档、NBT、SavedData、注册 ID、网络协议（提示用原版动作栏消息）。新增 1 个票类型、1 个配置文件、1 条命令、语言键。
 
 ### 3.5 明确不做
-不改原版 / C2ME 的玩家视距加载；不改 VS / Krunch；不改钉哈希的 5 个物理类；不提高船尺寸上限；不加预生成命令（写进经验，推荐服务器用预生成）；不管 AI 机与无人船（3.1）。
+默认全部关闭（`enabled=false`）；不改原版 / C2ME 的玩家视距加载；不改 VS / Krunch；不改钉哈希的 5 个物理类；不提高船尺寸上限；不加预生成命令（写进经验，推荐服务器用预生成）；不管 AI 机与无人船（3.1）。
 
 ## 4 验收（不许删改；要改先在卡上申请）
 容器场景同 6.1（真 Forge 47.2.0 + VS 2.3.0-beta.10 + Create + spark，seed 12345，VD 10，5×3×3 铁船，测试推进最大 30 m/s²），出航 120 s，回程回到起点；**测试模组编入本卡真源码**（`build.sh FIX=...`），不用驱动里的原型。每格 3 轮，取 3 轮均值，同时列每轮。撞墙 = 物理步间沿航向速度降 > 20 m/s 且非指令。对照 = 同驱动、`overspeed.enabled=false`。
@@ -135,7 +135,9 @@
 | 4.16 | AI 船（H3）：`holdsChunksFor` 为真的船（驱动替身返回真） | 本类票 = 0、限速步 = 0 | — |
 | 4.17 | 绕圈（H4）：已生成地形上 250 m/s 绕半径 400 m 的圆 60 s | 撞墙 ≤ 5；物理线程测得最大净减速度 ≤ `decel` + 5 | — |
 | 4.18 | 退出再进（M6）：单人退出存档再进 | `/radar_overspeed` 为空，无本类票、无限速 | — |
-| 4.19 | 默认关闭（用户 11-18）：不写配置直接跑 ship 250 | 本类票 = 0、限速步 = 0，数据与对照同形态 | 对照 |
+| 4.19 | 默认关闭（用户 11-18）：不写配置直接跑 ship 250 | 本类票 = 0、限速步 = 0、不发动作栏提示，数据与对照同形态 | 对照 |
+| 4.23 | 只开 A（`enabled=true, lane=true, limit=false`，按 8.1 M4 补记）：ship 250 | 限速步 = 0、不发动作栏提示；撞墙数、回程速度照列（不设阈值） | 对照 |
+| 4.24 | 说明：4.1–4.7、4.7b、4.10、4.13–4.18、4.20 都在 `enabled=true, lane=true, limit=true` 下跑 | — | — |
 | 4.20 | 强推进器（L4，只记录）：推进 120 m/s² | 不出 NaN、物理线程不崩；记下撞墙数 | — |
 | 4.21 | 4.11 补（L3 / L6 / M5）：离线测试带“只挂中心列”的反例实现，必须被覆盖断言抓到；快照外算未就绪；`OverspeedGuard` 不 import VS 类、不调 `VSCompat`；inducer 用 `getPositionInWorld` | — |
 | 4.22 | spark（L2）：4.1 / 4.7b 交付时附服务端线程 VS `postTick`、`ChunkMap` 卸载存盘、本模组 `OverspeedGuard` 占比，与对照对比 | — |
