@@ -701,7 +701,7 @@ public final class SiegeInfantry {
             }
         if (at == null) {
             int gx = Mth.floor(me.x + look.x * out), gz = Mth.floor(me.z + look.z * out);
-            if (l.getChunkSource().getChunkNow(gx >> 4, gz >> 4) == null) return "§c[攻城] 你脚下的区块未加载，无法刷兵";
+            if (l.getChunkSource().getChunkNow(gx >> 4, gz >> 4) == null) return "§c[攻城] 刷兵点的区块未加载（载具外侧），无法刷兵";
             at = new BlockPos(gx, l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, gx, gz), gz);
         }
         int sector = sec.at(at.getX(), at.getZ());
