@@ -45,3 +45,13 @@
 | `4b3-battle2.mp4` | 110 s / 3.4 MB | 墙端侧身探出、缩回；"连发合计"字幕对应日志 `npc hit … hits N dealt D` 一次结算；残血兵不再跃进；追丢的士兵只追到最近的射击位 |
 
 批量对比（修复前 12 轮 / 修复后 10 轮，不录像）：`4b3-batch.txt`（`../../beh_batch.py` 输出）。4B1 回归：`4b3-smoke-regression.txt`（`SCENE=smoke` 一轮的 falls back / smoke registered 行）。
+# SOLDIER-ANIM 样片预览（结构，非成品）
+`anim-sample-preview.mp4`：台架 `SCENE=anim`，同一脚本跑两遍。左边是开关关闭的现版本，右边是 `-Dradaraddon.soldier.animSample=true` 的新做法（只限步枪兵）。剪辑脚本是 `../compare_anim.py`。
+
+新做法的骨架和动作：
+- 骨架由 `tools/ai/build_soldier_rig.py` 从现有模型派生，新增膝盖、骨盆、脊柱，枪改挂到躯干下；
+- 腿部片段（站、跑、低姿走、左右横移、蹲）是按脚步轨迹用 IK 生成的占位关键帧，着地脚零滑动；
+- 上身沿用现有的 hold、aim、reload 片段；
+- 上下身分层播放，骨盆朝向瞄准方向，脊柱扭转，后坐作用在脊柱和胸部。
+
+动作的观感最终要靠 4F 美术。卡里的逐帧指标（脚滑、上下身分离、切换跳变、渲染耗时）还没做，留给第一阶段交付。日志见 `anim-sample-new.log.txt`。

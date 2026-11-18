@@ -39,6 +39,7 @@ public final class SiegeSoldierRenderer extends EntityRenderer<SoldierMob> {
         shadowRadius = 0.5f;
         // built on every resource (re)load: say whether the soldier art is there, and start parsing it off the render thread
         java.util.List<String> missing = new java.util.ArrayList<>();
+        java.util.List<String> holds = new java.util.ArrayList<>();
         int found = 0, extra = 0;
         for (boolean[] row : AVAILABLE) java.util.Arrays.fill(row, false);
         for (int k = 0; k < SoldierKind.COUNT; k++)
@@ -47,11 +48,14 @@ public final class SiegeSoldierRenderer extends EntityRenderer<SoldierMob> {
                 if (SoldierKind.launcher(k) && p == SoldierPose.RELOAD) continue;   // launchers show hold for reload
                 boolean json = context.getResourceManager().getResource(new ResourceLocation("radaraddon", "sam_models/" + id + ".json")).isPresent();
                 boolean png = context.getResourceManager().getResource(SamModels.texture(id)).isPresent();
-                if (json && png) { AVAILABLE[k][p] = true; SamModels.ready(id); if (p <= SoldierPose.RELOAD) found++; else extra++; }
+                // SOLDIER-ANIM2: with the rig on, only each kind's hold is parsed ahead (the fallback while a kind's rig parses), and
+                // after the reload's model reset (SoldierRigRenderer.reload); off: as before
+                if (json && png) { AVAILABLE[k][p] = true; if (!SoldierRigRenderer.ON) SamModels.ready(id); else if (p == SoldierPose.HOLD) holds.add(id); if (p <= SoldierPose.RELOAD) found++; else extra++; }
                 // SOLDIER-4A: a new pose without art is not an error (drawn as its fallback) and is never loaded
                 else if (p <= SoldierPose.RELOAD) missing.add(id + (json ? "" : " json") + (png ? "" : " png"));
             }
         com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[Siege] soldier renderer: {} new-pose models present (others drawn as fallback poses)", extra);
+        SoldierRigRenderer.reload(context.getResourceManager(), holds);
         if (missing.isEmpty()) com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[Siege] soldier renderer ready: {} soldier models found, parsing in the background", found);
         else com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[Siege] soldier renderer: {} models found, MISSING {} - those soldiers will not show", found, missing);
     }
@@ -150,6 +154,14 @@ public final class SiegeSoldierRenderer extends EntityRenderer<SoldierMob> {
         soldier.drawCrouch = first ? (crouchOn ? 1f : 0f) : SoldierBlend.amount(soldier.drawCrouch, crouchOn, dt, SoldierBlend.CROUCH_DOWN, SoldierBlend.CROUCH_UP);
         float kick = soldier.drawFlat > 0 || soldier.deathTime > 0 ? 0f : SoldierBlend.kick(age - soldier.clientShotAt, soldier.clientKickFrom);
         soldier.drawKick = kick;
+        // SOLDIER-ANIM2 (on unless -Dradaraddon.soldier.rig=false): the layered rig draws every pose of a kind once its clips are
+        // parsed; else the path below, unchanged
+        if (SoldierRigRenderer.render(soldier, partial, age, dt, kick, level, pose, buffers, light, LivingEntityRenderer.getOverlayCoords(soldier, 0f))) {
+            shout(soldier, pose, buffers, light);
+            if (soldier.side() == SoldierSide.FRIENDLY) friendlyTag(soldier, pose, buffers, light);
+            super.render(soldier, yaw, partial, pose, buffers, light);
+            return;
+        }
         pose.pushPose();
         pose.mulPose(Axis.YP.rotationDegrees(180f - soldier.drawYaw));
         if (soldier.deathTime > 0) {

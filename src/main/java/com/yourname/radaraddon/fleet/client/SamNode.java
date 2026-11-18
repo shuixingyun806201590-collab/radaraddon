@@ -150,4 +150,59 @@ public final class SamNode {
   for(SamNode child:children)child.drawSoldier(p,out,light,overlay,t,level,s);
   if(!still)p.popPose();
  }
+
+ /** SOLDIER-ANIM: this node's (and its children's) launch tracks at t seconds into out (9 floats a node at soldierIndex). */
+ void sampleSoldier(float t,float[] s,float[] out){
+  int o=soldierIndex*9;
+  if(o>=0&&o+9<=out.length){
+   float px=0,py=0,pz=0,rx=0,ry=0,rz=0,sx=1,sy=1,sz=1;
+   if(!launch[0].empty()||!launch[1].empty()||!launch[2].empty()){
+    launch[0].sample3(t,0,s);px=s[0];py=s[1];pz=s[2];
+    launch[1].sample3(t,0,s);rx=s[0];ry=s[1];rz=s[2];
+    launch[2].sample3(t,1,s);sx=s[0];sy=s[1];sz=s[2];
+   }
+   out[o]=px;out[o+1]=py;out[o+2]=pz;out[o+3]=rx;out[o+4]=ry;out[o+5]=rz;out[o+6]=sx;out[o+7]=sy;out[o+8]=sz;
+  }
+  for(SamNode child:children)child.sampleSoldier(t,s,out);
+ }
+ /** SOLDIER-ANIM: draws with the given track values (9 floats a node at soldierIndex) on the rest; same transform as drawSoldier. */
+ void drawSoldierArray(PoseStack p,VertexConsumer out,int light,int overlay,int level,float[] v){
+  int o=soldierIndex*9;
+  float px=0,py=0,pz=0,rx=0,ry=0,rz=0,sx=1,sy=1,sz=1;
+  if(o>=0&&o+9<=v.length){px=v[o];py=v[o+1];pz=v[o+2];rx=v[o+3];ry=v[o+4];rz=v[o+5];sx=v[o+6];sy=v[o+7];sz=v[o+8];}
+  if(Math.min(sx,Math.min(sy,sz))<.001)return;
+  float az=rotation[2]+rz,ay=rotation[1]+ry,ax=rotation[0]+rx;
+  boolean still=px==0&&py==0&&pz==0&&az==0&&ay==0&&ax==0&&sx==1&&sy==1&&sz==1;
+  if(!still){
+   p.pushPose();p.translate(pivot[0]+px,pivot[1]+py,pivot[2]+pz);
+   if(az!=0)p.mulPose(Axis.ZP.rotationDegrees(az));
+   if(ay!=0)p.mulPose(Axis.YP.rotationDegrees(ay));
+   if(ax!=0)p.mulPose(Axis.XP.rotationDegrees(ax));
+   if(sx!=1||sy!=1||sz!=1)p.scale(sx,sy,sz);
+   p.translate(-pivot[0],-pivot[1],-pivot[2]);
+  }
+  var pose=p.last();
+  List<float[]> list=soldierQuads!=null&&level>=0&&level<soldierQuads.length?soldierQuads[level]:quads;
+  for(float[] q:list)for(int i=0;i<32;i+=8)out.vertex(pose.pose(),q[i],q[i+1],q[i+2]).color(1f,1f,1f,1f).uv(q[i+3],q[i+4]).overlayCoords(overlay).uv2(light).normal(pose.normal(),q[i+5],q[i+6],q[i+7]).endVertex();
+  for(SamNode child:children)child.drawSoldierArray(p,out,light,overlay,level,v);
+  if(!still)p.popPose();
+ }
+ /** SOLDIER-ANIM: this node and its children are the spine's subtree (the upper layer); marks by soldierIndex. */
+ void markSoldier(String top,boolean inside,boolean[] upper){
+  boolean in=inside||name.equals(top);
+  if(soldierIndex>=0&&soldierIndex<upper.length)upper[soldierIndex]=in;
+  for(SamNode child:children)child.markSoldier(top,in,upper);
+ }
+ /** SOLDIER-ANIM2: this node's (and its children's) rest rotation (degrees x, y, z) into out (3 floats a node at soldierIndex). */
+ void restSoldier(float[] out){
+  int o=soldierIndex*3;
+  if(o>=0&&o+3<=out.length){out[o]=rotation[0];out[o+1]=rotation[1];out[o+2]=rotation[2];}
+  for(SamNode child:children)child.restSoldier(out);
+ }
+ /** SOLDIER-ANIM: soldierIndex of the node with this name, or -1. */
+ int findSoldier(String n){
+  if(name.equals(n))return soldierIndex;
+  for(SamNode child:children){int f=child.findSoldier(n);if(f>=0)return f;}
+  return -1;
+ }
 }

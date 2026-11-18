@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.campaign.soldier.client;
 
 import com.yourname.radaraddon.campaign.soldier.SiegeSoldier;
+import com.yourname.radaraddon.campaign.soldier.SoldierMob;
 import com.yourname.radaraddon.campaign.soldier.SoldierKind;
 import com.yourname.radaraddon.campaign.soldier.SoldierPose;
 import net.minecraft.client.Minecraft;
@@ -30,6 +31,13 @@ public final class SoldierTestClient {
     private static final java.util.Map<Integer, float[]> PREV = new java.util.HashMap<>();
     private static final java.util.Map<Integer, Long> PREV_FRAME = new java.util.HashMap<>();
     private static long frameNo;
+    /** SOLDIER-ANIM2: -Dsoldier.frames.lite=true - only the frame's soldier render cost and LOD levels (rigperf); -Dsoldier.reloadAt=N:
+     *  a resource reload (F3+T) N client ticks into the world, once. */
+    private static final boolean LITE = Boolean.getBoolean("soldier.frames.lite");
+    private static final int RELOAD_AT = Integer.getInteger("soldier.reloadAt", -1);
+    private static int worldTicks;
+    private static java.lang.reflect.Field costNs, costN;
+    private static boolean costLooked;
 
     private SoldierTestClient() {}
 
@@ -38,6 +46,10 @@ public final class SoldierTestClient {
         if (e.phase != TickEvent.Phase.END || !Boolean.getBoolean("soldier.test")) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.player != null) { mc.options.hideGui = true; mc.options.renderDebug = false; }
+        if (mc.level != null && ++worldTicks == RELOAD_AT) {
+            com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[SoldierTest] resource reload (F3+T)");
+            mc.reloadResourcePacks();
+        }
         if (com.yourname.radaraddon.campaign.soldier.SoldierGameTest.done) {
             try { if (frames != null) frames.close(); } catch (IOException ignored) { }
             mc.stop();
@@ -53,8 +65,34 @@ public final class SoldierTestClient {
         frameNo++;
         StringBuilder b = new StringBuilder();
         b.append(System.currentTimeMillis()).append(" F ").append(mc.level.getGameTime()).append(String.format(Locale.ROOT, " %.3f %d", pt, mc.getFps()));
+        // SOLDIER-ANIM2: this frame's soldier render time (base-rigcost.patch.txt's counters, when the jar has them)
+        if (!costLooked) {
+            costLooked = true;
+            try {
+                costNs = SiegeSoldierRenderer.class.getField("costNs");
+                costN = SiegeSoldierRenderer.class.getField("costN");
+            } catch (NoSuchFieldException ignored) { }
+        }
+        if (costNs != null) {
+            try {
+                b.append(" C ").append(costNs.getLong(null)).append(' ').append(costN.getInt(null));
+                costNs.setLong(null, 0);
+                costN.setInt(null, 0);
+            } catch (IllegalAccessException ignored) { }
+        }
+        if (LITE) {
+            StringBuilder lv = new StringBuilder(" L");
+            for (Entity en : mc.level.entitiesForRendering())
+                if (en instanceof SoldierMob s) lv.append(' ').append(com.yourname.radaraddon.campaign.soldier.SoldierLod.level(mc.getEntityRenderDispatcher().distanceToSqr(s)));
+            b.append(lv);
+            try {
+                if (frames == null) frames = new FileWriter("soldier-frames.log", false);
+                frames.write(b.append('\n').toString());
+            } catch (IOException ignored) { }
+            return;
+        }
         for (Entity en : mc.level.entitiesForRendering()) {
-            if (!(en instanceof SiegeSoldier s) || s.distanceTo(mc.player) > 48) continue;
+            if (!(en instanceof SoldierMob s) || s.distanceTo(mc.player) > 48) continue;   // SOLDIER-ANIM2: both sides
             int kind = s.kind(), want = s.clientPose(), before = s.clientBefore();
             boolean own = SiegeSoldierRenderer.AVAILABLE[SoldierKind.clamp(kind)][SoldierPose.clamp(want)];
             int drawPose = own ? want : SoldierPose.fallback(want);
@@ -75,6 +113,22 @@ public final class SoldierTestClient {
                 }
             }
             if (nodes != null) { PREV.put(s.getId(), nodes.clone()); PREV_FRAME.put(s.getId(), frameNo); }
+            // SOLDIER-ANIM-P: the layered rig's own state (sample renderer): lower / upper clip, upper weight, lean, peek, side, count
+            // SOLDIER-ANIM2: drawn by the rig this frame (path 1) - the rig's read-back and the nodes it drew; else the old path's nodes
+            boolean rigDrawn = s.rig != null && Math.abs(s.rig.drawnAge - (s.tickCount + pt)) < 1e-3f;
+            if (rigDrawn) {
+                b.append(String.format(Locale.ROOT, " | R%d %d %d %.3f %.2f %d %d %d %.3f %.2f %d %.2f", s.getId(), s.rig.lowerClip, s.rig.upperClip,
+                        s.rig.lastUpperW, s.rig.lastLean, s.rig.peek.peek ? 1 : 0, s.rig.peek.side, s.rig.peek.count, s.rig.lastLowerTick, s.rig.pelvisYaw,
+                        s.rig.lowerFrom == null ? 0 : 1, s.rig.legOffset));
+                b.append(String.format(Locale.ROOT, " %d %d %.3f %d %.3f %d %d %.2f %.3f %d %.3f %.3f", s.kind(), s.side(), s.rig.flat, s.deathTime, s.rig.lastUpperTick,
+                        s.rig.lowerT, s.rig.upperT, s.rig.lastTwist, s.rig.lastKick, s.rig.upperFrom == null ? 0 : 1, s.rig.lowerAt, s.rig.upperAt));
+                b.append(' ').append(s.rig.slewTimeouts);
+                b.append(String.format(Locale.ROOT, " %d %.3f %.4f", s.rig.lastFromClip, s.rig.lastFromTick, s.rig.lastLowerW));
+                nodesOut(b, "V", s.getId(), s.rig.frame);
+            } else if (drawn && nodes != null) {
+                b.append(String.format(Locale.ROOT, " | O%d %d %d %d", s.getId(), s.kind(), s.side(), s.deathTime));
+                nodesOut(b, "V", s.getId(), nodes);
+            }
             b.append(String.format(Locale.ROOT, " | %d %.3f %.3f %.3f %.1f %.1f %d %d %.2f %.3f %.2f %.3f %.3f %.3f %.3f %d %.2f %.4f %d",
                     s.getId(), Mth.lerp(pt, s.xo, s.getX()), Mth.lerp(pt, s.yo, s.getY()), Mth.lerp(pt, s.zo, s.getZ()),
                     Mth.rotLerp(pt, s.yBodyRotO, s.yBodyRot), Mth.rotLerp(pt, s.yHeadRotO, s.yHeadRot), want, (int) f[0], f[1], s.walkAnimation.speed(pt),
@@ -85,5 +139,13 @@ public final class SoldierTestClient {
             frames.write(b.append('\n').toString());
         } catch (IOException ignored) {
         }
+    }
+
+    /** " | V<id> <n> px py pz rx ry rz ..." - six of each node's nine values (the scale is never animated). */
+    private static void nodesOut(StringBuilder b, String tag, int id, float[] v) {
+        int n = v.length / 9;
+        b.append(" | ").append(tag).append(id).append(' ').append(n);
+        for (int i = 0; i < n; i++)
+            for (int k = 0; k < 6; k++) b.append(' ').append(String.format(Locale.ROOT, k < 3 ? "%.4f" : "%.2f", v[i * 9 + k]));
     }
 }
