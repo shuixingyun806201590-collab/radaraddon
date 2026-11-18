@@ -1,0 +1,55 @@
+# CAM-1b acceptance numbers (tools/ai/cam/cam_jitter.py <csv> --accept), container 11-18, same driver before / after
+== before (integrate e9d574b6a, CAM-1 camera)
+A1 J3 horizontal shake RMS 0.0274 m (limit 0.012) FAIL
+A1 J4 horizontal shake RMS 0.0799 m (limit 0.035) FAIL
+A1 J5 horizontal shake RMS 0.0759 m (limit 0.03) FAIL
+A1 J6 horizontal shake RMS 0.0774 m (limit 0.035) FAIL
+A2 J7 distance shake RMS 0.3711 m (limit 0.12) FAIL
+A3 J8 largest frame-to-frame camera jump 1.747 m (limit 0.35) FAIL
+A4 J4 mean camera-hull offset vs stopped 0.000 m (limit 0.15) PASS
+A4 J5 mean camera-hull offset vs stopped 0.000 m (limit 0.15) PASS
+A4 J9 step, instantaneous (includes the hull's own drawing jitter): largest camera-hull deviation 0.000 m, 1 s after each change 0.000 m
+A4 J9 step, trailing (0.6 s trend of the offset): largest 0.000 m (limit 1.0), 1 s after each change 0.000 m (limit 0.15) PASS
+   J9 hull drawing jitter (z, shake RMS) 0.043 m
+A5 J1 stopped still camera movement 0.0000 m (limit 0)
+A5 J2 vertical shake 0.0212 m (limit 0.025) PASS
+A5 yaw / pitch range over all phases 0.0145 / 0.0000 deg (limit 0)
+
+== after (this branch)
+A1 J3 horizontal shake RMS 0.0064 m (limit 0.012) PASS
+A1 J4 horizontal shake RMS 0.0241 m (limit 0.035) PASS
+A1 J5 horizontal shake RMS 0.0213 m (limit 0.03) PASS
+A1 J6 horizontal shake RMS 0.0192 m (limit 0.035) PASS
+A2 J7 distance shake RMS 0.0746 m (limit 0.12) PASS
+A3 J8 largest frame-to-frame camera jump 0.212 m (limit 0.35) PASS
+A4 J4 mean camera-hull offset vs stopped 0.008 m (limit 0.15) PASS
+A4 J5 mean camera-hull offset vs stopped 0.004 m (limit 0.15) PASS
+A4 J9 step, instantaneous (includes the hull's own drawing jitter): largest camera-hull deviation 0.475 m, 1 s after each change 0.186 m
+A4 J9 step, trailing (0.6 s trend of the offset): largest 0.438 m (limit 1.0), 1 s after each change 0.083 m (limit 0.15) PASS
+   J9 hull drawing jitter (z, shake RMS) 0.037 m
+A5 J1 stopped still camera movement 0.0000 m (limit 0)
+A5 J2 vertical shake 0.0228 m (limit 0.025) PASS
+A5 yaw / pitch range over all phases 0.0035 / 0.0000 deg (limit 0)
+
+== in-block / behind-wall frames per jitter phase (after; CamTestClient)
+J11 frames 158 behind-wall 0 in-block 0
+J12 frames 187 behind-wall 0 in-block 0
+J13 frames 181 behind-wall 0 in-block 0
+J14 frames 175 behind-wall 0 in-block 0
+J15 frames 192 behind-wall 0 in-block 0
+J16 frames 185 behind-wall 0 in-block 0
+J17 frames 171 behind-wall 0 in-block 0
+J18 frames 187 behind-wall 0 in-block 0
+J19 frames 185 behind-wall 0 in-block 0
+
+== -Dcam.test=wall with this branch (CamTestClient PHASE lines)
+02:31:35.122 PHASE 4 frames 63 chaseActive 63 | camera roll mean 0.00 max 0.00 deg | hull roll mean 1.03 max 1.80 deg | camera y std 0.025 m, hull centre y std 0.074 m | pivot distance 11.60..11.60 (rule 11.60) | frames behind the wall 0 | frames with the camera in a block 0 | camera-to-player 13.39 | pitch std camera 0.000 deg, hull 0.820 deg
+02:31:45.128 PHASE 2 frames 241 chaseActive 241 | camera roll mean 0.00 max 0.00 deg | hull roll mean 1.08 max 1.98 deg | camera y std 0.096 m, hull centre y std 0.076 m | pivot distance 6.73..11.60 (rule 11.60) | frames behind the wall 0 | frames with the camera in a block 0 | camera-to-player 9.18 | pitch std camera 0.000 deg, hull 0.846 deg
+02:31:56.104 PHASE 8 frames 265 chaseActive 265 | camera roll mean 0.00 max 0.00 deg | hull roll mean 1.06 max 1.96 deg | camera y std 0.028 m, hull centre y std 0.074 m | pivot distance 6.32..7.36 (rule 11.60) | frames behind the wall 0 | frames with the camera in a block 0 | camera-to-player 8.26 | pitch std camera 0.000 deg, hull 0.813 deg
+
+== -Dcam.test=rock with this branch (CamTestClient PHASE lines)
+02:32:38.397 PHASE 1 frames 108 chaseActive 108 | camera roll mean 0.00 max 0.00 deg | hull roll mean 1.09 max 1.99 deg | camera y std 0.024 m, hull centre y std 0.072 m | pivot distance 11.60..11.60 (rule 11.60) | frames behind the wall 0 | frames with the camera in a block 0 | camera-to-player 11.45 | pitch std camera 0.000 deg, hull 0.790 deg
+02:32:42.911 PHASE 2 frames 108 chaseActive 108 | camera roll mean 0.00 max 0.00 deg | hull roll mean 1.05 max 1.90 deg | camera y std 0.461 m, hull centre y std 0.074 m | pivot distance 7.24..11.60 (rule 11.60) | frames behind the wall 0 | frames with the camera in a block 0 | camera-to-player 8.13 | pitch std camera 0.000 deg, hull 0.819 deg
+02:32:46.886 PHASE 3 frames 97 chaseActive 0 | camera roll mean 1.04 max 1.85 deg | hull roll mean 1.04 max 1.85 deg | camera y std 0.073 m, hull centre y std 0.073 m | pivot distance NaN..-1.00 (rule NaN) | frames behind the wall 0 | frames with the camera in a block 0 | camera-to-player 0.00 | pitch std camera 0.811 deg, hull 0.811 deg
+02:32:49.395 PHASE 4 frames 61 chaseActive 61 | camera roll mean 0.00 max 0.00 deg | hull roll mean 1.05 max 1.90 deg | camera y std 0.030 m, hull centre y std 0.074 m | pivot distance 11.60..11.60 (rule 11.60) | frames behind the wall 0 | frames with the camera in a block 0 | camera-to-player 11.58 | pitch std camera 0.000 deg, hull 0.817 deg
+02:32:52.399 PHASE 5 frames 76 chaseActive 1 | camera roll mean 0.00 max 0.00 deg | hull roll mean 1.04 max 1.87 deg | camera y std 0.532 m, hull centre y std 0.073 m | pivot distance 11.60..11.60 (rule 11.60) | frames behind the wall 0 | frames with the camera in a block 0 | camera-to-player 4.10 | pitch std camera 0.000 deg, hull 0.828 deg

@@ -42,6 +42,8 @@ public final class CamTest {
     public static volatile String shot;
     /** Video modes, first person road shake: 0 none, 1 the formula before CAM-1, 2 CAM-1's (CamShakeDemo). */
     public static volatile int shakeMode;
+    /** Mouse pitch the client holds (deg). */
+    public static volatile float lookPitch = 15;
     static long t0 = -1;
     static BlockPos o;
     static CamRockInducer rock;
@@ -195,6 +197,7 @@ public final class CamTest {
     }
 
     static AABB trees;
+    static BlockPos bar;
 
     static void video(ServerLevel level, ServerPlayer player) {
         String m = mode();
@@ -275,6 +278,7 @@ public final class CamTest {
                 }
                 if (t == 560) end();
             }
+            case "jitter" -> jitter(level, player);
             case "exit" -> {
                 if (t == 60) {
                     phase = 4;
@@ -296,6 +300,54 @@ public final class CamTest {
             }
             default -> end();
         }
+    }
+
+    /**
+     * CAM-1b (user 11-18 "third person still shakes a little"): eight seconds each - 11 stopped, still; 12 stopped, rocking;
+     * 13 3 m/s rocking; 14 10 m/s rocking; 15 10 m/s smooth; 16 10 m/s rocking + hull yaw wobble +-1.5 deg 1.7 Hz;
+     * 17 stopped, rocking, looking up (camera low) over plants and fences behind. CamJitterProbe logs every frame.
+     */
+    static void jitter(ServerLevel level, ServerPlayer player) {
+        int[] at = {60, 220, 380, 540, 700, 860, 1020, 1180, 1340, 1500};
+        if (t == at[0]) set(11, 0, 0, 0, 0, 0, 15, "J1 停车、不晃");
+        if (t == at[1]) set(12, 0, 4, 2, 0.25, 0, 15, "J2 停车、越野晃（横滚 ±4° 3 Hz、俯仰 ±2°、上下 ±0.25 m）");
+        if (t == at[2]) set(13, 3, 4, 2, 0.25, 0, 15, "J3 3 m/s 越野晃");
+        if (t == at[3]) set(14, 10, 4, 2, 0.25, 0, 15, "J4 10 m/s 越野晃");
+        if (t == at[4]) set(15, 10, 0, 0, 0, 0, 15, "J5 10 m/s 平路");
+        if (t == at[5]) set(16, 10, 4, 2, 0.25, 1.5, 15, "J6 10 m/s 越野晃 + 车头左右摆 ±1.5° 1.7 Hz");
+        if (t == at[6]) {
+            // bumpy ground: 1-high cobblestone on every 4th cell all along the way, the camera low enough for its ray to graze them
+            AABB b = VsPhysics.worldBounds(ship(level));
+            int g = level.getHeight(Heightmap.Types.MOTION_BLOCKING, (int) b.getCenter().x, (int) b.minZ - 6);
+            for (int x = (int) b.minX - 10; x <= (int) b.maxX + 10; x++)
+                for (int z = (int) b.minZ - 30; z <= (int) b.maxZ + 40; z++)
+                    if (Math.floorMod(x * 7 + z * 13, 4) == 0) level.setBlock(new BlockPos(x, g, z), Blocks.COBBLESTONE.defaultBlockState(), 2);
+            set(17, 3, 4, 2, 0.25, 0, -21, "J7 3 m/s 越野晃，镜头压到地面高度，车后地面有一格高的碎石包");
+        }
+        if (t == at[7]) set(18, 0, 0, 0, 0, 0, 15, "J8 停车不晃，车头每 1.5 秒加 / 去一排 4 格方块（包围盒变）");
+        if (t > at[7] && t <= at[7] + 120 && (t - at[7]) % 30 == 0) {          // on, off, on, off: J9 starts with the plain hull
+            boolean on = ((t - at[7]) / 30) % 2 == 1;
+            if (on) {
+                AABB lb = VsPhysics.localBounds(ship(level));
+                bar = new BlockPos((int) Math.floor(lb.getCenter().x), (int) Math.floor(lb.minY), (int) Math.floor(lb.maxZ));
+            }
+            if (bar != null) for (int k = 0; k < 4; k++) level.setBlock(bar.offset(0, 0, k), on ? Blocks.IRON_BLOCK.defaultBlockState() : Blocks.AIR.defaultBlockState(), 3);
+            say("J8 bar " + (on ? "on" : "off") + " at " + (bar == null ? "-" : bar.toShortString()));
+        }
+        if (t == at[8]) set(19, 0, 0, 0, 0, 0, 15, "J9 不晃，起步 / 刹车：0 → 10 → 0 m/s 每 3 秒");
+        if (t > at[8] && t < at[9] && (t - at[8]) % 60 == 0) rock.speed = rock.speed > 0 ? 0 : 10;
+        if (t == at[9]) end();
+    }
+
+    static void set(int ph, double speed, double roll, double pitch, double heave, double yaw, float look, String what) {
+        rock.speed = speed;
+        rock.rollDeg = roll;
+        rock.pitchDeg = pitch;
+        rock.heave = heave;
+        rock.yawDeg = yaw;
+        lookPitch = look;
+        phase = ph;
+        cap(what);
     }
 
     static void end() {
