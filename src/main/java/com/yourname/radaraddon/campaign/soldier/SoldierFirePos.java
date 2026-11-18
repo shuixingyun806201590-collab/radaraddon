@@ -16,43 +16,46 @@ public final class SoldierFirePos {
 
     /** The lean-out cell {x, y, z} of the firing position at (x, y, z) against (tx, tz), or null when it is none. */
     public static int[] side(SoldierGround g, int x, int y, int z, double tx, double tz) {
-        if (!SoldierCover.covered(g, x, y, z, tx, tz)) return null;
-        double dx = tx - (x + .5), dz = tz - (z + .5);
-        int sx = (int) Math.signum(Math.abs(dx) >= Math.abs(dz) * 0.4 ? dx : 0), sz = (int) Math.signum(Math.abs(dz) >= Math.abs(dx) * 0.4 ? dz : 0);
-        boolean wallX = sx != 0 && g.solid(x + sx, y + 1, z), wallZ = sz != 0 && g.solid(x, y + 1, z + sz);
-        int[][] cands = new int[4][];
-        int n = 0;
-        if (wallX) { cands[n++] = new int[]{x, z + 1}; cands[n++] = new int[]{x, z - 1}; }
-        if (wallZ) { cands[n++] = new int[]{x + 1, z}; cands[n++] = new int[]{x - 1, z}; }
+        int[][] cells = leanCells(g, x, y, z, tx, tz);
         int[] best = null;
         double bestD = Double.MAX_VALUE;
-        for (int i = 0; i < n; i++) {
-            int cx = cands[i][0], cz = cands[i][1];
-            for (int oy : FLOORS) {
-                int cy = y + oy;
-                if (!g.standable(cx, cy, cz)) continue;
-                if (!SoldierCover.covered(g, cx, cy, cz, tx, tz) && clearLine(g, cx + .5, cy + 1.5, cz + .5, tx, tz, LINE)) {
-                    double d = Math.hypot(tx - (cx + .5), tz - (cz + .5));
-                    if (d < bestD) { bestD = d; best = new int[]{cx, cy, cz}; }
-                }
-                break;
-            }
+        for (int[] c : cells) {
+            if (c == null) break;
+            double d = Math.hypot(tx - (c[0] + .5), tz - (c[2] + .5));
+            if (d < bestD) { bestD = d; best = c; }
         }
         return best;
     }
 
     /**
      * SOLDIER-ANIM-P: both lean-out cells of the firing position at (x, y, z) against (tx, tz), by the side of the line to the
-     * threat they lie on: {left, right} (left = -1: the peekPoint side -1), each {x, y, z} or null. Same rules as side().
+     * threat they lie on: {left, right} (left = -1: the peekPoint side -1), each {x, y, z} or null. Same cells as side().
      */
     public static int[][] sides(SoldierGround g, int x, int y, int z, double tx, double tz) {
         int[][] out = new int[2][];
-        if (!SoldierCover.covered(g, x, y, z, tx, tz)) return out;
+        double dx = tx - (x + .5), dz = tz - (z + .5);
+        for (int[] c : leanCells(g, x, y, z, tx, tz)) {
+            if (c == null) break;
+            // peekPoint's side: offset (-uz * side, ux * side) from the soldier, u toward the threat
+            double ox = c[0] - x, oz = c[2] - z, cross = -dz * ox + dx * oz;
+            int k = cross >= 0 ? 1 : 0;
+            if (out[k] == null) out[k] = c;
+        }
+        return out;
+    }
+
+    /**
+     * The lean-out cells of a firing position, in the order tried (null after the last): beside the wall square to the threat,
+     * the first standable floor of each column (same, one up, one down) that is out of cover with a clear chest-high line.
+     */
+    private static int[][] leanCells(SoldierGround g, int x, int y, int z, double tx, double tz) {
+        int[][] found = new int[4][];
+        if (!SoldierCover.covered(g, x, y, z, tx, tz)) return found;
         double dx = tx - (x + .5), dz = tz - (z + .5);
         int sx = (int) Math.signum(Math.abs(dx) >= Math.abs(dz) * 0.4 ? dx : 0), sz = (int) Math.signum(Math.abs(dz) >= Math.abs(dx) * 0.4 ? dz : 0);
         boolean wallX = sx != 0 && g.solid(x + sx, y + 1, z), wallZ = sz != 0 && g.solid(x, y + 1, z + sz);
         int[][] cands = new int[4][];
-        int n = 0;
+        int n = 0, m = 0;
         if (wallX) { cands[n++] = new int[]{x, z + 1}; cands[n++] = new int[]{x, z - 1}; }
         if (wallZ) { cands[n++] = new int[]{x + 1, z}; cands[n++] = new int[]{x - 1, z}; }
         for (int i = 0; i < n; i++) {
@@ -61,15 +64,12 @@ public final class SoldierFirePos {
                 int cy = y + oy;
                 if (!g.standable(cx, cy, cz)) continue;
                 if (!SoldierCover.covered(g, cx, cy, cz, tx, tz) && clearLine(g, cx + .5, cy + 1.5, cz + .5, tx, tz, LINE)) {
-                    // peekPoint's side: offset (-uz * side, ux * side) from the soldier, u toward the threat
-                    double ox = cx - x, oz = cz - z, cross = -dz * ox + dx * oz;
-                    int k = cross >= 0 ? 1 : 0;
-                    if (out[k] == null) out[k] = new int[]{cx, cy, cz};
+                    found[m++] = new int[]{cx, cy, cz};
                 }
                 break;
             }
         }
-        return out;
+        return found;
     }
 
     public static boolean is(SoldierGround g, int x, int y, int z, double tx, double tz) {

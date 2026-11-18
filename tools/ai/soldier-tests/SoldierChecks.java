@@ -2234,6 +2234,19 @@ public final class SoldierChecks {
 
     static void peekTempo() {
         Random rng = new Random(47);
+        {   // full review: the peek's first round starts the peek's own burst - one round left over from an earlier fight does
+            // not end the burst after one round (and its pause would outlast the peek)
+            SoldierSense c = new SoldierSense();
+            c.stoppedTicks = 10;
+            SoldierBrain cb = sawJustNow(SoldierKind.RIFLE, c, rng);
+            cb.state = SoldierBrain.COVER;
+            c.peek = SoldierDuel.SHOULDER;
+            cb.step(c, rng);
+            cb.gun.burstLeft = 1;
+            int first = firstShot(cb, c, rng, 1), rounds = first >= 0 ? 1 : 0;
+            for (int t = 0; t < 8 && cb.state == SoldierBrain.PEEK; t++) { cb.step(c, rng); if (cb.fire) rounds++; }
+            check(first >= 0 && rounds >= SoldierDuel.PEEK_BURST[0], "peek: a burst left over does not cut the peek's burst (" + rounds + " rounds)");
+        }
         int bound2 = Math.max(SoldierDuel.MOUNT, 2 + SoldierDuel.REACT_PREAIM) + 1, bound6 = Math.max(SoldierDuel.MOUNT, 6 + SoldierDuel.REACT_PREAIM) + 1;
         // 1 three ways into a peek, the target at k: the first round by max(MOUNT, k + REACT_PREAIM) + 1
         for (int k : new int[]{2, 6}) {
@@ -2391,7 +2404,9 @@ public final class SoldierChecks {
         hw.newHit = true;
         hwb.step(hw, rng);
         hw.newHit = false; hw.target = false; hw.seen = false;
-        for (int t = 0; t < 10 && hwb.state == SoldierBrain.RETURN; t++) { hw.atOrigin = true; hwb.step(hw, rng); }
+        // full review: the hit is taken in after this tick's choice - the peek turns back on the next tick; step on to WAIT
+        for (int t = 0; t < 20 && hwb.state != SoldierBrain.WAIT; t++) { if (hwb.state == SoldierBrain.RETURN) { hw.atPeek = false; hw.atOrigin = true; } hwb.step(hw, rng); }
+        check(hwb.state == SoldierBrain.WAIT, "peek: hit this round: back home and waiting (" + hwb.stateName() + ")");
         hw.target = true; hw.seen = true;
         hwb.step(hw, rng);
         check(hwb.state != SoldierBrain.WAIT, "peek: hit this round and a target seen while waiting: out of the cycle (" + hwb.stateName() + ")");
