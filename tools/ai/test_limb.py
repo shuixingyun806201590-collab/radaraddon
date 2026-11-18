@@ -883,6 +883,15 @@ def main():
           f"manual joint, the client's heights every tick while it lasts - {gkeys}")
     hs3 = body(bee, "public void holdStub()")
     check("endGait();" in hs3 and "s.setTarget(i, s.value(i));" in hs3, "R3g: a lost leg's stub stops where it is (it swung on with the gait)")
+    # ---- R3g-fix (LIMB-4 11-18 scene X: repaired after lying down, the stub's stand angle came back with it - 56° over) ----
+    lost2, rlx2 = body(lwk, "public static String legLost(ServerLevel level, BlockPos pos)"), body(lwk, "public static String relax(ServerLevel level, BlockPos pos)")
+    check("return onShip(level, pos, false);" in body(lwk, "public static List<LimbBaseBlockEntity> stubs(ServerLevel level, BlockPos pos)")
+          and "return onShip(level, pos, true);" in body(lwk, "public static List<LimbBaseBlockEntity> legs(ServerLevel level, BlockPos pos)")
+          and "b.legUsable() == usable" in lwk
+          and 0 <= lost2.find("legs.get(i).lieDown(now, from[i], to[i], ticks);") < lost2.find("for (LimbBaseBlockEntity stub : stubs(level, pos)) {")
+          < lost2.find("stub.relax(LimbGait.LIE_SPEED);") and "stub.relax();" in rlx2 and "stubs(level, pos)" in rlx2,
+          "R3g-fix: lying down (a leg lost, or /radar_limb relax) every lost leg's stub folds back to 0 with the rest - repaired, the leg "
+          "comes back as the others are")
     print(f"limb: {PASS}/{PASS + FAIL} checks passed")
     return 1 if FAIL else 0
 
