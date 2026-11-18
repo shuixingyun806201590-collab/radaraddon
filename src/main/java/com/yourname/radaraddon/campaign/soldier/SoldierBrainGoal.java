@@ -318,8 +318,10 @@ public final class SoldierBrainGoal extends Goal {
             }
         }
         if (brain.state == SoldierBrain.PEEK || brain.state == SoldierBrain.RETURN) {
-            sense.atPeek = peekSpot != null && Math.hypot(s.getX() - peekSpot.x, s.getZ() - peekSpot.z) <= 0.8;
-            sense.atOrigin = peekOrigin == null || Math.hypot(s.getX() - peekOrigin.x, s.getZ() - peekOrigin.z) <= 1.0;
+            // SOLDIER-4B3 (review of ANIM-P, N1): in the cell, not within a radius - a lean-out cell is exactly 1 block from the
+            // cover cell, so "within 1.0" counted the soldier home while still out (it stayed exposed); navigation ends in the cell
+            sense.atPeek = peekSpot != null && sameCell(peekSpot);
+            sense.atOrigin = peekOrigin == null || sameCell(peekOrigin);
             return;
         }
         sense.atPeek = false;
@@ -346,6 +348,11 @@ public final class SoldierBrainGoal extends Goal {
             sense.peek = type;
             return;
         }
+    }
+
+    /** The soldier stands in the block cell (x, z) of this point. */
+    private boolean sameCell(Vec3 p) {
+        return s.getBlockX() == Mth.floor(p.x) && s.getBlockZ() == Mth.floor(p.z);
     }
 
     /** SOLDIER-4B3: a watch's shoulder look - every 60-100 ticks from HOLD, to the lean-out cell of this cover against watchAt. */
