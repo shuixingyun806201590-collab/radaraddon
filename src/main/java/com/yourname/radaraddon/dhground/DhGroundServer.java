@@ -44,7 +44,7 @@ public final class DhGroundServer {
 	private static final Map<ServerPlayer, DhGroundAsker> ASKERS = new HashMap<>();
 	private static final Map<ResourceKey<Level>, DhGroundWorld> WORLDS = new HashMap<>();
 	private static final AtomicInteger waiting = new AtomicInteger();
-	private static final AtomicLong made = new AtomicLong(), nanos = new AtomicLong(), failed = new AtomicLong();
+	private static final AtomicLong made = new AtomicLong(), nanos = new AtomicLong(), failed = new AtomicLong(), empty = new AtomicLong();
 	private static long sent, known, overBudget, outOfRange, noGround, tick;
 	private static ExecutorService pool;
 	private static boolean saidFailed;
@@ -142,6 +142,7 @@ public final class DhGroundServer {
 			try {
 				t = world.maker.make(DhGroundTile.keyX(key), DhGroundTile.keyZ(key));
 				made.incrementAndGet();
+				if (t.empty()) empty.incrementAndGet();
 				nanos.addAndGet(System.nanoTime() - t0);
 			} catch (Throwable error) {
 				failed.incrementAndGet();
@@ -205,7 +206,7 @@ public final class DhGroundServer {
 		long n = made.get();
 		int kept = 0;
 		for (DhGroundWorld w : WORLDS.values()) kept += w.tiles.size();
-		return String.format(Locale.ROOT, "[DhGround] %s; tiles worked out %d (%.1f ms each, failed %d, in the making %d, kept %d); sent %d (%d of them known already); not answered: over the allowance %d, out of range %d, no ground to be had in that world %d; players asking %d",
-			DhGroundConfig.server() ? "on" : "off (server.enabled = false)", n, n == 0 ? 0 : nanos.get() / 1e6 / n, failed.get(), waiting.get(), kept, sent, known, overBudget, outOfRange, noGround, ASKERS.size());
+		return String.format(Locale.ROOT, "[DhGround] %s; tiles worked out %d (%.1f ms each, failed %d, in the making %d, kept %d, %d of them with no ground at all: the bottom of the world is not solid there); sent %d (%d of them known already); not answered: over the allowance %d, out of range %d, no ground to be had in that world %d; players asking %d",
+			DhGroundConfig.server() ? "on" : "off (server.enabled = false)", n, n == 0 ? 0 : nanos.get() / 1e6 / n, failed.get(), waiting.get(), kept, empty.get(), sent, known, overBudget, outOfRange, noGround, ASKERS.size());
 	}
 }

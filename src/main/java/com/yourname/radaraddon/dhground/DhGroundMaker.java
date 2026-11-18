@@ -16,9 +16,15 @@ import net.minecraft.world.level.levelgen.RandomState;
  * two-dimensional part: no caves, no jagged peaks) turns from solid to air, found by halving; a biome is the
  * generator's own answer for that place. No chunk is made, loaded or looked at, and nothing of the world is touched:
  * any thread may ask.
+ * <p>
+ * Halving finds the ground only where a column is solid below and air above. Where the bottom of the world is not
+ * solid (the End: void between the islands, and air under every island) it would answer anything, the floor of the
+ * world or some place in an island; so a column whose bottom is air has no ground ({@link DhGroundTile#NONE}), and
+ * nothing is drawn for it.
  */
 public final class DhGroundMaker {
-	private static final int HEIGHTS_KEPT = 1_000_000;
+	/** (neighbouring tiles are worked out close together in time: a hundred thousand heights, some megabytes, serve) */
+	private static final int HEIGHTS_KEPT = 100_000;
 	private final ChunkGenerator generator;
 	private final RandomState random;
 	private final DensityFunction density;
@@ -37,6 +43,9 @@ public final class DhGroundMaker {
 		this.sea = generator.getSeaLevel();
 	}
 
+	/** How far above the world's lowest y a column is looked at for being solid at the bottom. */
+	private static final int BOTTOM = 8;
+
 	/** Null for a world whose ground cannot be had this way: not made from noise, or with a roof (the first solid from the top is no ground there). */
 	public static DhGroundMaker of(ServerLevel level) {
 		if (level.dimensionType().hasCeiling()) return null;
@@ -49,6 +58,10 @@ public final class DhGroundMaker {
 		for (int i = -1; i <= n; i++) for (int j = -1; j <= n; j++) h[DhGroundTile.at(i, j)] = ground(DhGroundTile.middle(tx, i), DhGroundTile.middle(tz, j));
 		for (int i = 0; i < n; i++) {
 			for (int j = 0; j < n; j++) {
+				if (h[DhGroundTile.at(i, j)] == DhGroundTile.NONE) {
+					b[i * n + j] = -1;
+					continue;
+				}
 				int top = Math.max(h[DhGroundTile.at(i, j)], sea);
 				Holder<Biome> biome = generator.getBiomeSource().getNoiseBiome(DhGroundTile.middle(tx, i) >> 2, top >> 2, DhGroundTile.middle(tz, j) >> 2, random.sampler());
 				b[i * n + j] = (short) biomes.getId(biome.value());
@@ -62,6 +75,7 @@ public final class DhGroundMaker {
 		Short was = heights.get(key);
 		if (was != null) return was;
 		int lo = minY, hi = maxY - 1;
+		if (!(density.compute(new DensityFunction.SinglePointContext(x, minY + BOTTOM, z)) > 0)) lo = hi = DhGroundTile.NONE;
 		while (hi - lo > 2) {
 			int m = (lo + hi) >> 1;
 			if (density.compute(new DensityFunction.SinglePointContext(x, m, z)) > 0) lo = m;

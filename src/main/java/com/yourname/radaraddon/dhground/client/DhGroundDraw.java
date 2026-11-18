@@ -104,13 +104,17 @@ public final class DhGroundDraw {
 		}
 	}
 
-	/** Has Distant Horizons draw this tile; the group's number, or -1 when it could not. Any thread. */
+	/** Nothing of this tile has ground: there is nothing to draw, and no group was made. */
+	public static final long NOTHING = -2;
+
+	/** Has Distant Horizons draw this tile; the group's number, -1 when it could not, {@link #NOTHING} when the tile has no ground. Any thread. */
 	public static long show(Object level, DhGroundTile t, DhGroundLook[] looks) {
 		try {
 			int n = DhGroundTile.N, cell = DhGroundTile.CELL, x0 = t.tx * DhGroundTile.SIZE, z0 = t.tz * DhGroundTile.SIZE;
 			List<Object> boxes = new ArrayList<>(n * n);
 			for (int i = 0; i < n; i++) {
 				for (int j = 0; j < n; j++) {
+					if (!t.has(i, j)) continue;
 					DhGroundLook look = looks[i * n + j];
 					int x = x0 + i * cell, z = z0 + j * cell, top = t.height(i, j), foot = t.foot(i, j), rgb;
 					String m;
@@ -128,6 +132,7 @@ public final class DhGroundDraw {
 					boxes.add(box.newInstance(vec.newInstance((double) x, (double) foot, (double) z), vec.newInstance((double) (x + cell), (double) top, (double) (z + cell)), new Color(rgb), material(m)));
 				}
 			}
+			if (boxes.isEmpty()) return NOTHING;
 			Object group = createGroup.invoke(factory.get(null), "radaraddon:rough_ground_" + t.tx + "_" + t.tz, boxes);
 			skyLight.invoke(group, 15);
 			blockLight.invoke(group, 0);
@@ -148,11 +153,13 @@ public final class DhGroundDraw {
 		}
 	}
 
-	public static void remove(Object level, long group) {
+	/** False: Distant Horizons would not (the world the group was drawn in is gone, and the group with it; or something else: counted by the caller). */
+	public static boolean remove(Object level, long group) {
 		try {
 			remove.invoke(register.invoke(level), group);
-		} catch (Throwable ignored) {
-			// (the world it was drawn in is gone: so is the group)
+			return true;
+		} catch (Throwable t) {
+			return false;
 		}
 	}
 }

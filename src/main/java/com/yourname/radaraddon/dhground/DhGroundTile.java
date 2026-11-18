@@ -12,6 +12,8 @@ package com.yourname.radaraddon.dhground;
 public final class DhGroundTile {
 	/** Blocks a side, blocks a cell, cells a side, heights a side. */
 	public static final int SIZE = 128, CELL = 16, N = SIZE / CELL, LATTICE = N + 2;
+	/** A height that says: no ground here (nothing solid at the bottom of the world: the void, or under a floating island). Such a cell is not drawn. */
+	public static final short NONE = Short.MIN_VALUE;
 	public final int tx, tz;
 	/** The world's sea level and its lowest y. */
 	public final short sea, floor;
@@ -60,10 +62,25 @@ public final class DhGroundTile {
 		return heights[at(i, j)];
 	}
 
-	/** How far down cell (i, j) is drawn: under the lowest of the four next to it and under itself. */
+	/** Is there ground in cell (i, j)? */
+	public boolean has(int i, int j) {
+		return heights[at(i, j)] != NONE;
+	}
+
+	/** How far down cell (i, j) is drawn: under the lowest of the four next to it and under itself. (One next to it that has no ground says nothing: the cell is not drawn down into the void for it.) */
 	public int foot(int i, int j) {
-		int low = Math.min(Math.min(height(i - 1, j), height(i + 1, j)), Math.min(height(i, j - 1), height(i, j + 1)));
-		return Math.max(floor, Math.min(low, height(i, j)) - 2);
+		int low = height(i, j);
+		if (has(i - 1, j)) low = Math.min(low, height(i - 1, j));
+		if (has(i + 1, j)) low = Math.min(low, height(i + 1, j));
+		if (has(i, j - 1)) low = Math.min(low, height(i, j - 1));
+		if (has(i, j + 1)) low = Math.min(low, height(i, j + 1));
+		return Math.max(floor, low - 2);
+	}
+
+	/** Has no cell of it any ground? */
+	public boolean empty() {
+		for (int i = 0; i < N; i++) for (int j = 0; j < N; j++) if (has(i, j)) return false;
+		return true;
 	}
 
 	public int biome(int i, int j) {

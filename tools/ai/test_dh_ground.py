@@ -78,6 +78,13 @@ public class Probe {
   DhGroundTile tile=new DhGroundTile(-5,7,(short)63,(short)-64,h,new short[64]);
   System.out.println("TILE x="+DhGroundTile.keyX(k)+" z="+DhGroundTile.keyZ(k)+" x2="+DhGroundTile.keyX(k2)+" z2="+DhGroundTile.keyZ(k2)+" key="+(tile.key()==k)+" middle="+DhGroundTile.middle(-5,0)+","+DhGroundTile.middle(2,7)+","+DhGroundTile.middle(0,-1)
    +" foot="+tile.foot(3,4)+","+tile.foot(0,0)+","+tile.foot(7,7)+","+tile.foot(5,5)+" slots="+new HashSet<>(Arrays.asList(DhGroundTile.at(-1,-1),DhGroundTile.at(8,8),DhGroundTile.at(0,0))).size()+" last="+DhGroundTile.at(8,8));
+  // cells without ground (the void): not drawn, and no reason to draw the one next to them down to the world's floor
+  short[] hv=new short[DhGroundTile.LATTICE*DhGroundTile.LATTICE]; Arrays.fill(hv,(short)70); hv[DhGroundTile.at(4,3)]=DhGroundTile.NONE; hv[DhGroundTile.at(3,2)]=DhGroundTile.NONE;
+  DhGroundTile tv=new DhGroundTile(0,0,(short)63,(short)-64,hv,new short[64]);
+  short[] hn=new short[DhGroundTile.LATTICE*DhGroundTile.LATTICE]; Arrays.fill(hn,DhGroundTile.NONE); hn[DhGroundTile.at(-1,3)]=70;
+  System.out.println("VOID foot="+tv.foot(3,3)+" has="+tv.has(4,3)+","+tv.has(3,3)+" empty="+tv.empty()+" allEmpty="+new DhGroundTile(0,0,(short)63,(short)-64,hn,new short[64]).empty());
+  short[] h1=hn.clone(); h1[DhGroundTile.at(0,5)]=70;
+  System.out.println("VOID1 empty="+new DhGroundTile(0,0,(short)63,(short)-64,h1,new short[64]).empty());
   boolean threw=false; try{ new DhGroundTile(0,0,(short)0,(short)0,new short[99],new short[64]); }catch(IllegalArgumentException e){ threw=true; }
   System.out.println("SHAPE threw="+threw);
  } }
@@ -96,8 +103,10 @@ MUTATIONS = [
     ("speed from one step, not over a stretch of time", "if (now - at[i] >= SPAN) break;", "break;", "DhGroundMotion", "BUNCHED"),
     ("an idle client saves up without end", "Math.min(perSecond * 2.0, have", "Math.min(perSecond * 2000.0, have", "DhGroundBudget", "BUDGET"),
     ("nothing is taken from the allowance", "have -= 1;", "", "DhGroundBudget", "BUDGET"),
-    ("a cell is drawn down to itself only (gaps on a slope)", "return Math.max(floor, Math.min(low, height(i, j)) - 2);", "return Math.max(floor, height(i, j) - 2);", "DhGroundTile", "TILE"),
-    ("a cell is drawn down below the world", "return Math.max(floor, Math.min(low, height(i, j)) - 2);", "return Math.min(low, height(i, j)) - 2;", "DhGroundTile", "TILE"),
+    ("a cell is not drawn down to a lower one next to it (gaps on a slope)", "if (has(i - 1, j)) low = Math.min(low, height(i - 1, j));", "", "DhGroundTile", "TILE"),
+    ("a cell is drawn down below the world", "return Math.max(floor, low - 2);", "return low - 2;", "DhGroundTile", "TILE"),
+    ("a cell next to the void is drawn down to the world's floor", "if (has(i + 1, j)) low = Math.min(low, height(i + 1, j));", "low = Math.min(low, height(i + 1, j));", "DhGroundTile", "VOID"),
+    ("a tile with one cell of ground counts as empty", "for (int i = 0; i < N; i++) for (int j = 0; j < N; j++) if (has(i, j)) return false;", "for (int i = 1; i < N; i++) for (int j = 0; j < N; j++) if (has(i, j)) return false;", "DhGroundTile", "VOID"),
 ]
 
 
@@ -146,6 +155,7 @@ def verdicts(out):
         "TILE": f("TILE", "x") == "-5" and f("TILE", "z") == "7" and f("TILE", "x2") == "-2147483648" and f("TILE", "z2") == "2147483647" and f("TILE", "key") == "true"
         and f("TILE", "middle") == "-632,376,-8" and f("TILE", "foot") == "38,-64,28,68" and f("TILE", "slots") == "3" and f("TILE", "last") == "99",
         "SHAPE": f("SHAPE", "threw") == "true",
+        "VOID": f("VOID", "foot") == "68" and f("VOID", "has") == "false,true" and f("VOID", "empty") == "false" and f("VOID", "allEmpty") == "true" and f("VOID1", "empty") == "false",
     }
 
 
@@ -166,6 +176,7 @@ if out is not None:
         "BUDGET": "a second's worth at once, then at the rate, never more than two seconds' worth saved up; a clock that steps back gives nothing",
         "TILE": "tile keys there and back (negative, extreme), the middle of a cell, how far down a cell is drawn (never below the world)",
         "SHAPE": "a tile of the wrong size is refused",
+        "VOID": "a cell without ground is known as such; the one next to it is not drawn down to the world's floor for it; a tile with none at all is empty",
     }
     for k, text in names.items():
         check(v.get(k), text)

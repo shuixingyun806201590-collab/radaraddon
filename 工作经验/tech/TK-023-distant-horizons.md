@@ -22,7 +22,10 @@
 4. 读 DH 数据库的调用（`terrainRepo.get…`）不上客户端主线程，也**不放在要抢时间的路上等它**：DH 忙的时候它要等几秒。
 5. 地面高度由服务端算（客户端没有生成器），颜色由客户端定（专用服没有草色表）；服务端只调生成器的函数，不生成、不加载区块。
 6. 服务端替客户端做的事都要有额度、范围和总量上限；新包走独立通道，不占主通道。
-7. 用 DH 的客户端世界句柄：在已加载的句柄里找包着 `Minecraft.level` 的那个，找不到再用 `getSinglePlayerLevel()`（单人里列表中只有服务端世界）。
+7. 从生成器直接找地面的二分只在“下面实、上面空”的列上成立；列底不实心（末地、浮岛世界）= 没有地面，不画。
+8. 对 DH 的阻塞调用要有看门狗：`terrainRepo` 的查询在 2.4.5 上抓到过永远不返回（栈在 `DhApiTerrainDataRepo.java:241`，等它的 `getAsync`）。
+9. 换世界 / 关功能时，正在做的方块组要用做它时那个世界的句柄撤掉。
+10. 用 DH 的客户端世界句柄：在已加载的句柄里找包着 `Minecraft.level` 的那个，找不到再用 `getSinglePlayerLevel()`（单人里列表中只有服务端世界）。
 
 ## 无效试法
 - 把粗糙区块塞给 DH（`overwriteChunkDataAsync`）→ 接口都返回成功，3 万个区块 250 m/s 时画面里一个没有 → 这条通道离玩家近的先处理、每个重算光照，每秒一两百个，其余丢弃。（区块还必须 `setStatus(FULL)`，否则“Asking for biomes before we have biomes”。）
@@ -35,7 +38,7 @@
 
 ## 回归保护
 - `tools/ai/test_dh_settings.py`（17 项）：设值只走 `setApiValue`、不允许的项不碰、停服收回、数值夹在上下限内。
-- `tools/ai/test_dh_ground.py`（23 项）：航道 52 个方向不漏不重、速度估计、额度、片的几何。
+- `tools/ai/test_dh_ground.py`（26 项）：航道 52 个方向不漏不重、速度估计、额度、片的几何、没有地面的格。
 - 容器台架：`tools/ai/vspeed2/dhground/README.md`。日志行：`[DhCompanion] looking after…`、`[DhGround] Distant Horizons found…`；命令 `/radar_dh`、`/radar_dhground`、`/radar_dhground_client`。
 
 ## 复发记录

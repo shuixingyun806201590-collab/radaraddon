@@ -13,7 +13,7 @@ public final class DhTestClient {
 	private static long joined = -1;
 	private static int shot, said;
 	private static net.minecraft.world.entity.Entity camera;
-	private static double camX;
+	private static double camX, camZ;
 	private static long camAt;
 
 	private DhTestClient() {
@@ -45,15 +45,19 @@ public final class DhTestClient {
 			if (camera == null || camera.level() != mc.level) {
 				camera = new net.minecraft.world.entity.decoration.ArmorStand(mc.level, mc.player.getX(), 264, mc.player.getZ());
 				camX = mc.player.getX();
+				camZ = mc.player.getZ();
 				camAt = System.nanoTime();
 				mc.setCameraEntity(camera);
 				RadarAddonMod.LOGGER.info("[DHTEST] the camera flies from {} {} at {} blocks a second", (int) camX, mc.player.getBlockZ(), cam);
 			}
 			long now = System.nanoTime();
-			camX += cam * (now - camAt) / 1e9;
+			// (-Ddhtest.camDeg=<degrees>: the heading, 0 is +x, 90 is +z)
+			double deg = Integer.getInteger("dhtest.camDeg", 0);
+			camX += Math.cos(Math.toRadians(deg)) * cam * (now - camAt) / 1e9;
+			camZ += Math.sin(Math.toRadians(deg)) * cam * (now - camAt) / 1e9;
 			camAt = now;
 			camera.setOldPosAndRot();
-			camera.moveTo(camX, mc.level.dimensionType().hasCeiling() ? 100 : 264, mc.player.getZ(), -90f, 22f);
+			camera.moveTo(camX, mc.level.dimensionType().hasCeiling() ? 100 : 264, camZ, (float) (deg - 90), Integer.getInteger("dhtest.camPitch", 22));
 		}
 		if (s >= Integer.getInteger("dhtest.stay", 110)) mc.stop();
 	}
