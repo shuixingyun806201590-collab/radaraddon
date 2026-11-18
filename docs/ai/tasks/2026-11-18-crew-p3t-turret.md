@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：草稿，待审卡。Q-T2 用户 11-18 已定（离炮手座位最近的那座，§3.1 / §3.2 已写死）；Q-T1 按 A3 结果定，不挡开工；Q-T3 交整合会话另派。
+- 状态：审卡修后可开工（§8，`0afcc1c94`）；H1、H2、M1–M4、L1–L3 已改卡（11-18），待审卡会话复看差异。Q-T2 用户 11-18 已定（离炮手座位最近的那座，§3.1 / §3.2 已写死）；Q-T1 按 A3 机械判定，不挡开工；Q-T3 已由整合会话派给 TURRET 作 P5。
 - 来源：
   - 用户 11-18 原话：“炮手的相关 炮塔 和炮镜应该都在做了 你整合他们的工作”。由 CREW 牵头整合。
   - [PL-023](../plans/PL-023-turret-loader-20261118.md) P3：“`CrewGunBackend` 后端、租约”。
@@ -89,22 +89,32 @@
 - `static Vec3 sightLocal(ring, gun)`：炮枢轴上方一点，船本地坐标，随炮塔转角变化。
 - 耳轴加 who 版本：`boolean command(int who, double deg, double rateDps)`、`void halt(int who)`、`boolean fire(int who)`、`void ceaseFire(int who)`。
   - 炮塔上的耳轴和座圈**共用一个租约**（一座炮塔一个写者）；
-  - 不带 who 的旧方法保留，按 HAND 走（`/radar_turret` 不变）。
+  - 审卡 H2，写死三点：
+    1. 只有 `/radar_turret`（`TurretCommands`）按 HAND 进租约。炮塔内部的写入（收起时放平炮 `t.command(0, NaN)`，`TurretRingBlockEntity` L297；以后的殉爆、残骸、修理）走**不进租约**的内部方法，不计为 HAND；
+    2. 耳轴的 who 版本 `command / fire` 在所属座圈 `!active || stowing` 时一律拒绝；
+    3. `nearest / all` 只返回 `active && !stowing` 的座圈。
+- 续租（审卡 H1）：`static void hold(TurretRingBlockEntity ring, int who, long now)`。只 `claim` 租约，不改转向和俯仰的目标。车组持炮期间每刻都调，GUN 和 IDLE 状态都调（`GroundGunnery` 对端口的 `command` 有节流，IDLE 时又不发命令，只靠 `command` 续租会在 40 刻后丢掉）。
+- 机关炮扳机（审卡 L3）：`fire(CREW)` 每刻续扳机。租约一丢（holder 不是 CREW 或座圈收起），A 立即 `ceaseFire`，不让 CBC 按 `TRIGGER_TICKS` 打完一串（`TurretTrunnionBlockEntity.fire` L198-216）。
 - `long shots()`：单调递增的出膛计数（逐刻累计炮闩、弹匣、缓冲的减少量）。大炮的 `fire(who)` 返回 true 也表示这一发真出膛。
 - 弹药：`ammoUnits(ring)`、`ammoStacks(ring)`（只读）、`ItemStack takeAmmo(ring, Predicate<ItemStack>, int n)`（从炮塔挂载存储取出）。
+- 炮镜挂件（审卡 L2）：耳轴是“留位方块”，炮塔激活时仍是原位真方块。拿 T0 炮镜点耳轴时，激活状态下的点击经 `TurretLiveInteraction` 转给原方块（`CannonScopeItem.useOn` 拿到耳轴真实的 BlockPos），收起状态下直接点。挂件按耳轴 BlockPos 索引，收起、再激活后位置不变，仍然认得到。A 段在实现时核对 `TurretLiveInteraction` 现有的转发是否已覆盖这种情况，不够就补。
 - **新增（CREW 提议，TURRET 核签名）**：`static GroundTurretPort groundPort(ServerLevel level, Object ship, TurretRingBlockEntity ring, TurretTrunnionBlockEntity gun)`。让 P3 的 `GroundGunnery` 原样驱动耳轴炮：
   - `command(yawLocal, pitchLocal, slew, urgent)` → `ring.command(CREW, …)` + `gun.command(CREW, …)`，船本地 → 座圈搭建朝向的换算在 A 内；
   - `bore / insert` → `GroundGunLoader.bore / insert(cannon, poce, …)`，与 `GroundTurretMount` 同一套 CBC 速射炮闩装填。A 要在容器里证明它对耳轴上的 POCE 有效（§4 A3）；
   - `insertItem(stack, simulate)`：同 `GroundTurretMount.insertItem`，给车组装填用；
   - `fire()` → `gun.fire(CREW)`，出膛才 true；
-  - `pitchRange()` → `gun.pitchRange()`；`trunnionWorld / gunYawLocal / gunPitchLocal` 读耳轴与座圈；
+  - `pitchRange()` → `gun.pitchRange()`；`trunnionWorld` 读耳轴；
+  - `gunYawLocal / gunPitchLocal`（审卡 M2）：从 POCE 读**炮膛实际朝向**，换成船本地角，不读伺服设定值或座圈的 `yaw()`。`GroundGunnery` 的“已对准”开火闸靠读回角与想要角的差，读设定值的话命令一下就算对准，开火闸形同虚设；
   - `alive()` → 座圈激活、炮已装、船在本 level。
 
 ### 3.2 B 段：`crew/backend/TurretGunBackend`（CREW）
 - 注册优先级 1，高于 `GroundGunBackend` 的 0。一条船同时有 CBC 炮座和自制炮塔时，取炮塔。
 - 选哪座（用户 11-18，Q-T2）：P3 的当前控制者（`CrewGun` 会话里的 `ctl`）所坐的乘员座 → `TurretGunPort.nearest(level, ship, 座位)`。控制者换人或换座、座圈收起 / 激活时重选，其余时间按船缓存；没有控制者时用船上第一个乘员座（只为 `present` 判定）。
+- 改选交接（审卡 M4）：改选的同一刻，先对旧炮塔 `letGo`（停转、放租约），再对新炮塔 `take`，同一刻不能两座都持有 CREW 租约。
 - `present`：`nearest(...) != null && gun(ring) != null`。
-- `owner`：映射 `ring.lease().holder(gameTime)`：FREE → FREE，AI → AI，CREW → 车组，HAND → HAND。战役单位照 P3 规则不接管（复用 `GroundGunBackend.campaignUnit` 的判定，抽成共用静态方法）。
+- `owner`：映射 `ring.lease().holder(gameTime)`：FREE → `OWNER_FREE`，AI → AI，**CREW → `OWNER_FREE`**（P3 的 `CrewGunRules` 没有“车组”这个 owner 值，审卡 H1），HAND → HAND。战役单位照 P3 规则不接管（复用 `GroundGunBackend.campaignUnit` 的判定，抽成共用静态方法）。
+- `take()`（审卡 H1）：每刻调 `TurretGunPort.hold(ring, CREW, now)`，GUN 和 IDLE 都调。`letGo()` = `ring.halt(CREW)` + `gun.halt(CREW)` + `gun.ceaseFire(CREW)`（holder 已不是 CREW 时，`halt` 本来就不写）。`TurretGunBackend.take / letGo` **不碰** `GroundGunHold`：那是 P3 给 CBC 炮座上的 AI 用的，同船若还有 AI 的 CBC 炮，车组接管炮塔时不能让那门炮也静音。
+- 机关炮扳机受 P3 的 `mayWrite`（接管当刻不写）和租约约束（审卡 L3）。
 - 火控：`new GroundGunnery(new CrewTurretAmmoPort(level, groundPort), spec, id, MAX).crewOwned()`，与 P3 同一条路径，弹道修正和装填照旧。
   - `spec`：从耳轴炮的 CBC 类型读口径和初速，与 `GroundGunBackend.spec` 同法。
 - 装填：
@@ -116,6 +126,18 @@
 - `release(stopMount)`：`ring.halt(CREW)`、`gun.halt(CREW)`、`gun.ceaseFire(CREW)`，每条释放路径恰好一次（TK-018 #3）。
 - `sightLocal`：`TurretGunPort.sightLocal(ring, gun)`；挂了炮镜时用目镜点（§3.3）。
 - 缓存：按船号缓存 `ring / gun / gunnery`，20 刻复核一次；回池、删船、座圈收起（`!active`）、停服时清（TK-018 #1）。
+- 生命周期事件表（审卡 M1；§4.5 的“释放路径每条恰好一次”按此逐行列）：
+
+| 事件 | 车组看到的状态 | 调用 | 碰不碰已失效的方块实体 |
+|---|---|---|---|
+| 激活（`present` 由假变真） | 可接管 | 下一次 `pickBackend` 选中，`take` | — |
+| 开始收起（`stowing`） | `present = false` | 这一刻 `letGo`（收起中座圈的 `halt` 本来就不写） | 方块实体还在，可调用 |
+| 收起完成 | `present = false` | 已 `letGo`，不再调 | — |
+| 殉爆 / 残骸（座圈或耳轴方块实体被移除） | `present = false` | 只丢缓存，**不调** `letGo` | 先查 `isRemoved()`，不调用已移除方块实体的任何方法 |
+| 炮被拆（`gun() == null`） | `present = false` | 座圈还在 → `ring.halt(CREW)`；耳轴已无炮 → 不调 | 只调座圈 |
+| 入库 / 删船 | 会话结束 | `shipGone → forget`，不写 | 不碰 |
+| 区块卸载 | 会话暂停或结束（P3 出口） | `forget`，不写 | 不碰 |
+| 停服 | 全清 | `clear`，不写 | 不碰 |
 
 ### 3.3 B 段：T0 炮镜挂到耳轴炮上（接 P3S，共享文件只加不改）
 - `CannonScopeItem.useOn` / `CannonScopeAim`：可挂的方块多认一种 `turret_trunnion`。挂件仍按“维度 + 方块 BlockPos”索引，存档格式不变。
@@ -140,18 +162,27 @@
 **A 段（TURRET）**
 1. 纯测试（`tools/ai/turret/test_turret_pure.sh`）：
    - 座圈 + 耳轴共用租约：CREW 写入时 AI 写不进，HAND 抢占后 CREW 写不进，40 刻后让出；
-   - `bearing` 在船转 0 / 90 / 180°、炮塔转 30° 时的换算；
+   - `hold` 续租：只调 `hold`、不发命令 60 刻，租约仍归 CREW（审卡 H1）；
+   - 收起过程中 CREW 的耳轴命令被拒，租约不变成 HAND（审卡 H2）；
+   - `bearing` 在船转 0 / 90 / 180°、炮塔转 30° 时的换算；另加一组车体前倾 10°、侧倾 10°、炮塔转 30°（审卡 L1）；
    - 变异 ≥ 4 全杀。
 2. 容器：`/radar_turret` 手动（HAND）照旧，旧行为回归通过。
 3. 容器：`groundPort` 对耳轴上的 CBC 大炮完成 `insert`（弹 + 药筒）→ `bore() == BORE_READY` → `fire()` 为 true，同一刻 `shots()` +1。日志写明炮型。
+   审卡 M3 拆成 4 个可判子项，全部通过才并入车组装填（Q-T1）：
+   - (a) 弹丸 `insert` 后同一刻 `bore()` 由 EMPTY 变 SHOT，药筒同理 SHOT → READY（顺带在容器里证掉 P3 留下的必查项 R1-M4：同刻判膛）；
+   - (b) CBC 冷却中 `insertItem(simulate)` 返回原栈；
+   - (c) 车组装填一次后，车上实物恰好 −1；
+   - (d) `fire(CREW)` 为真时，同一刻 `shots()` +1。
 4. 容器：机关炮按住扳机 40 刻，`shots()` 增量 = 弹匣实际减少的发数。
 
 **B 段（CREW）**
 5. 纯测试（`tools/ai/test_crew_rules.py`，真实 `crew/` 类）：
-   - owner 映射四种；
+   - owner 映射四种（CREW → `OWNER_FREE`）；
+   - 续租：瞄准静止 60 刻后、IDLE 状态 60 刻后，租约仍归 CREW；去掉续期的变异要被杀（审卡 H1）；
+   - 改选交接：同一刻先 `letGo` 旧炮塔再 `take` 新炮塔，任何一刻两座都持有 CREW 租约的情况都不出现（审卡 M4）；
    - 多座炮塔选离控制者座位最近的那座，距离相等取船坞坐标最小的；控制者换座后重选（用户 11-18，Q-T2）；
    - 选后端：炮塔 > 炮座 > 无；
-   - 释放路径每条恰好一次；
+   - 释放路径每条恰好一次，按 §3.2 生命周期事件表逐行列（审卡 M1）；
    - 弹源顺序：先炮塔存储，再车上箱子；
    - 变异 ≥ 6 全杀，P3 原用例照过。
 6. 容器真客户端（TK-017，台上用真 `turret/*`）。车上一座自制炮塔，耳轴装 CBC 大炮：
@@ -161,7 +192,7 @@
    - 弹从炮塔存储扣，存储空了再从车上箱子扣（日志计数）；
    - `/radar_turret` 介入 → 车组让位（HAND），屏上提示；放开 40 刻后车组可再接。
 7. 容器：耳轴装机关炮，按住左键 2 秒 → 发数 = `shots()` 增量，屏上计数一致。
-8. 容器：耳轴挂 T0 炮镜 → 视角眼点与 `eyeWorldOnPoce` 距离 ≤ 0.05 格；手动转炮的俯仰限位 = `pitchRange()`。
+8. 容器：耳轴挂 T0 炮镜 → 视角眼点与 `eyeWorldOnPoce` 距离 ≤ 0.05 格；手动转炮的俯仰限位 = `pitchRange()`。炮塔收起、再激活后，炮镜仍在、仍认得到（审卡 L2）。
 9. 回归：只有 CBC 炮座的车 → P3 的 16 项照跑全过（`GroundGunBackend` 不受影响）。删掉 `TurretGunBackend` 的注册 → 第 6 项失败（旧代码失败演示）。
 10. 源码检查：Registry ID、NBT、存档格式零改动；`GroundGunBackend` 的行为零改动（`GroundTurretMount` 只加 `implements CrewBreech`）。
 
@@ -183,9 +214,9 @@
 ## 6 结果（执行者填）
 
 ## 7 风险与未知（含待用户定）
-- **Q-T1（用户定，不挡开工）**：大炮的装填。
-  - 本卡用 P3 的车组装填：弹从炮塔存储或车上箱子取，推进 CBC 速射炮闩。前提是 A3 证明 `GroundGunLoader` 对耳轴炮有效；
-  - 无效时，这次只能打掉膛里已装的那一发，装填另开卡（TURRET 建议单独卡，涉及 CBC 构件里的活方块实体）。
+- **Q-T1（按 A3 机械判定，结果告知用户；审卡 M3 二选一取前者）**：大炮的装填。
+  - A3 的 (a)–(d) 四项全过：并入车组装填。弹先从炮塔存储取，再从车上箱子取，推进 CBC 速射炮闩；
+  - 任一项不过：B 段删去装填，按 §4 的规矩申请把 §4.6 第 4 小项（“弹从炮塔存储扣……”）改为“只打膛内已装的一发”，装填另开卡（TURRET 建议单独卡，涉及 CBC 构件里的活方块实体）。
 - **Q-T2（用户 11-18 已定）**：一条船上有多座炮塔时，炮手操**离他座位最近的那座**。TURRET 原先的默认提议（船坞坐标最小的那座）不用，只在距离相等时用来决胜负。
 - **Q-T3（整合会话派）**：炮塔方块不计船质量。
   - 炮塔激活后，这部分质量从 VS 船上消失（T72 例约 41%）：悬挂会变，TAOV 池船有 2 秒判死的风险；
