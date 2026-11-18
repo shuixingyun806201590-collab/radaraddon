@@ -41,6 +41,9 @@ public final class VsOverspeedInducer implements ShipForcesInducer {
 	// physics thread only
 	private transient boolean havePrev;
 	private transient double prevVx, prevVz, prevH, prevBrake;
+	/** N2 (review 8.2): the thrust estimate is the mean of the last 5 steps (a blast or a bump in one step does not double the brake). */
+	private final transient double[] aRing = new double[5];
+	private transient int aCount;
 
 	public VsOverspeedInducer() {
 	}
@@ -95,6 +98,7 @@ public final class VsOverspeedInducer implements ShipForcesInducer {
 		OverspeedSnapshot s = snap;
 		if (s == null) {
 			havePrev = false;
+			aCount = 0;
 			lastAllowed = Double.POSITIVE_INFINITY;
 			return;
 		}
@@ -122,7 +126,11 @@ public final class VsOverspeedInducer implements ShipForcesInducer {
 			if (havePrev && prevH > 0.5) {
 				double alongNow = (vx * prevVx + vz * prevVz) / prevH;
 				double change = alongNow - prevH; // from all forces, ours included
-				aOther = change / dt + prevBrake; // ours was -prevBrake along the old direction
+				aRing[aCount++ % aRing.length] = change / dt + prevBrake; // ours was -prevBrake along the old direction
+				double sum = 0;
+				int n = Math.min(aCount, aRing.length);
+				for (int i = 0; i < n; i++) sum += aRing[i];
+				aOther = sum / n;
 				if (-change - prevBrake * dt > WALL_DROP) walls.incrementAndGet();
 				if (prevBrake > 0) maxNetDecel = Math.max(maxNetDecel, -change / dt);
 			}

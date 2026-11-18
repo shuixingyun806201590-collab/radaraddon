@@ -11,7 +11,7 @@ public final class OverspeedShipState {
 	public final long id;
 	final Map<Long, Long> held = new HashMap<>();
 	int slowTicks, inflight, laneSize, newThisSecond, newPerSecond, wallsPerSecond, notices;
-	long lastRefresh = Long.MIN_VALUE / 2, lastSecond = Long.MIN_VALUE / 2;
+	long lastRefresh = Long.MIN_VALUE / 2, lastSecond = Long.MIN_VALUE / 2, lastCrew = Long.MIN_VALUE / 2;
 	double speed, allowed = Double.POSITIVE_INFINITY, room = Double.POSITIVE_INFINITY, limitedShare, maxNetDecel;
 
 	OverspeedShipState(long id) {

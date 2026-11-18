@@ -60,7 +60,7 @@ public final class OverspeedGuard {
 	static final int LANE_R = 1;
 	/** Columns round the hull also checked for readiness (not ticketed): the footprint grown by this many metres. */
 	static final double AROUND = 32.0;
-	static final int REFRESH_TICKS = 5, NOTICE_TICKS = 20;
+	static final int REFRESH_TICKS = 5, NOTICE_TICKS = 20, CREW_HOLD = 40;
 
 	private static final Map<ResourceKey<Level>, Map<Long, OverspeedShipState>> STATE = new ConcurrentHashMap<>();
 	/** Per world: the game tick each chunk was first seen ticking with a ticket (pruned after 200 ticks unseen). */
@@ -173,7 +173,11 @@ public final class OverspeedGuard {
 			double vh = Math.hypot(v.x, v.z);
 			if (s == null && !(vh >= on)) continue;
 			AABB box = VsPhysics.worldBounds(ship);
-			boolean crewed = box != null && hasCrew(crew, box) && !AiFarKeep.holdsChunksFor(level, id);
+			// N1 (review 8.2): at 250 m/s the player's and the ship's server poses differ by metres; the box is grown with the speed
+			// and a ship stays crewed for CREW_HOLD ticks after the last tick it was seen crewed
+			boolean crewedNow = box != null && hasCrew(crew, box, vh);
+			if (crewedNow && s != null) s.lastCrew = now;
+			boolean crewed = box != null && !AiFarKeep.holdsChunksFor(level, id) && (crewedNow || s != null && now - s.lastCrew <= CREW_HOLD);
 			if (!crewed) {
 				if (s != null) {
 					RadarAddonMod.LOGGER.info("[Overspeed] {} ship {} no longer crewed: limit lifted", dim.location(), id);
@@ -183,6 +187,7 @@ public final class OverspeedGuard {
 			}
 			if (s == null) {
 				states.put(id, s = new OverspeedShipState(id));
+				s.lastCrew = now;
 				RadarAddonMod.LOGGER.info("[Overspeed] {} ship {} is fast and crewed ({} m/s)", dim.location(), id, String.format(Locale.ROOT, "%.0f", vh));
 			}
 			if (vh >= on) s.slowTicks = 0;
@@ -291,7 +296,8 @@ public final class OverspeedGuard {
 		}
 		if (OverspeedConfig.limit() && OverspeedConfig.notice() && s.limitedShare > 0.1 && Double.isFinite(s.allowed)) {
 			Component msg = Component.translatable("radaraddon.overspeed.notice", (int) Math.floor(s.allowed));
-			AABB near = box.inflate(2, 3, 2);
+			double h = Math.max(2, s.speed * 0.1);
+			AABB near = box.inflate(h, 3, h);
 			for (ServerPlayer p : crew) {
 				if (p.getBoundingBox().intersects(near)) p.displayClientMessage(msg, true);
 			}
@@ -299,8 +305,9 @@ public final class OverspeedGuard {
 		}
 	}
 
-	private static boolean hasCrew(List<ServerPlayer> crew, AABB box) {
-		AABB near = box.inflate(2, 3, 2);
+	private static boolean hasCrew(List<ServerPlayer> crew, AABB box, double speed) {
+		double h = Math.max(2, speed * 0.1);
+		AABB near = box.inflate(h, 3, h);
 		for (ServerPlayer p : crew) {
 			if (p.getBoundingBox().intersects(near)) return true;
 		}
