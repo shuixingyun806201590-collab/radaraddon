@@ -41,6 +41,8 @@ public final class SoldierChecks {
         if (only.isEmpty() || only.contains("soldier2b")) soldier2b();
         if (only.isEmpty() || only.contains("soldier3")) soldier3();
         if (only.isEmpty() || only.contains("soldier4a")) soldier4a();
+        if (only.isEmpty() || only.contains("soldier4d1")) soldier4d1();
+        if (only.isEmpty() || only.contains("soldierfix1")) soldierfix1();
         System.out.println("soldier checks: " + pass + " passed, " + fail + " failed");
         System.exit(fail == 0 ? 0 : 1);
     }
@@ -723,13 +725,13 @@ public final class SoldierChecks {
 
         // contract: both shot paths deal the player table as soldier_shot; the spawn search checks reachability
         String fire = src("campaign/soldier/SoldierFire.java"), dmg = src("campaign/soldier/SoldierDamage.java"), inf = src("campaign/soldier/SiegeInfantry.java");
-        check(fire.contains("SoldierDamage.source(l, s), SoldierKind.PLAYER_DAMAGE[kind]"), "contract: hitscan hits players with soldier_shot and the player table");
+        check(fire.contains("SoldierDamage.source(l, soldier), SoldierKind.PLAYER_DAMAGE[kind]"), "contract: hitscan hits players with soldier_shot and the player table");
         check(dmg.contains("LivingAttackEvent") && dmg.contains("ewewukek.musketmod") && dmg.contains("PLAYER_DAMAGE[s.kind()]"), "contract: Musket Mod bullets on players become soldier_shot");
         check(Files.exists(root.resolve("src/main/resources/data/radaraddon/damage_type/soldier_shot.json"))
                 && src2("src/main/resources/data/minecraft/tags/damage_type/bypasses_armor.json").contains("radaraddon:soldier_shot")
                 && src2("src/main/resources/data/minecraft/tags/damage_type/bypasses_enchantments.json").contains("radaraddon:soldier_shot"), "contract: soldier_shot bypasses armour and enchantments");
         check(inf.contains("SoldierReach.check(") && inf.contains("openOnly"), "contract: the spawn search needs a way out and prefers the open");
-        check(src("campaign/soldier/SoldierBrainGoal.java").contains("SiegeInfantry.relocate("), "contract: a shut-in soldier is placed again");
+        check(src("campaign/soldier/SoldierBrainGoal.java").contains("group().relocate(") && src("campaign/soldier/SiegeGroup.java").contains("SiegeInfantry.relocate("), "contract: a shut-in soldier is placed again (via its group, 4D1)");
     }
 
     static void soldier2b() {
@@ -803,7 +805,9 @@ public final class SoldierChecks {
         // contract: hearing and sightings feed the town's memory; patrol loop and search drive the squads
         String inf = src("campaign/soldier/SiegeInfantry.java"), goal = src("campaign/soldier/SoldierBrainGoal.java"), hear = src("campaign/soldier/SoldierHearing.java");
         check(hear.contains("PlayLevelSoundEvent.AtEntity") && hear.contains("PlayLevelSoundEvent.AtPosition") && hear.contains("SiegeInfantry.heard("), "contract: loud player sounds are heard");
-        check(goal.contains("SiegeInfantry.sighted(") && goal.contains("SiegeInfantry.visited(") && goal.contains("SiegeInfantry.searchSpot("), "contract: soldiers report, search and are assigned cells");
+        String grp = src("campaign/soldier/SiegeGroup.java");
+        check(goal.contains("group().sighted(") && goal.contains("group().visited(") && goal.contains("group().searchSpot(")
+                && grp.contains("SiegeInfantry.sighted(") && grp.contains("SiegeInfantry.visited(") && grp.contains("SiegeInfantry.searchSpot("), "contract: soldiers report, search and are assigned cells (via SiegeGroup, 4D1)");
         check(inf.contains("SoldierPatrol.route(") && inf.contains("patrolStep(") && inf.contains("q.searching ="), "contract: squads patrol their loop or search");
         check(Files.exists(root.resolve("docs/ai/reference/soldier-ai-research.md")), "contract: the research note is in the repo");
     }
@@ -1005,7 +1009,7 @@ public final class SoldierChecks {
         check(src("campaign/soldier/SoldierPlayers.java").contains("isForgeFakePlayer"), "contract: SoldierPlayers drops fake players (TAOV AiBoundFakePlayer)");
         String goal = src("campaign/soldier/SoldierBrainGoal.java");
         check(goal.contains("SoldierPathBudget.take(") && goal.contains("SoldierPathBudget.asleep("), "contract: path budget and sleep used");
-        check(goal.contains("CampaignGepardGun.friendlyInLine") && goal.contains("soldierInLine"), "contract: holds fire over friendlies (soldiers and campaign hulls)");
+        check(goal.contains("CampaignGepardGun.friendlyInLine") && goal.contains("group().friendInLine(") && src("campaign/soldier/SiegeGroup.java").contains("Another soldier of the town stands within a metre of the line of fire"), "contract: holds fire over friendlies (soldiers via the group, campaign hulls)");
     }
 
     // ---------------- SOLDIER-4A: call-outs, new poses, ducking (aircraft / blast), rifle suppression, ray budget ----------------
@@ -1063,7 +1067,7 @@ public final class SoldierChecks {
         // aircraft rule
         check(SoldierThreats.airQualifies(48, 6) && SoldierThreats.airQualifies(10, 39), "4a: low close aircraft qualifies");
         check(!SoldierThreats.airQualifies(49, 20) && !SoldierThreats.airQualifies(10, 5) && !SoldierThreats.airQualifies(10, 40), "4a: far / parked / high do not");
-        check(SoldierThreats.ownSource(true, false) && SoldierThreats.ownSource(false, true) && !SoldierThreats.ownSource(false, false), "4a: the campaign's own rounds do not count");
+        check(SoldierSide.own(SoldierSide.ENEMY, SoldierSide.ENEMY, false) && SoldierSide.own(SoldierSide.ENEMY, SoldierSide.NONE, true) && !SoldierSide.own(SoldierSide.ENEMY, SoldierSide.NONE, false), "4a: the campaign's own rounds do not count (SoldierSide.own, 4D1)");
         // duck: blast idempotent, cap, aircraft cooldown, blast overrides aircraft
         SoldierDuck d = new SoldierDuck();
         check(d.blast(100, 1, 2, 3) && d.kind == SoldierThreats.BLAST && d.until == 100 + SoldierThreats.BLAST_HOLD, "4a: blast starts a duck");
@@ -1276,5 +1280,180 @@ public final class SoldierChecks {
             if (b.suppressStart) starts++;
         }
         return new int[]{b.gun.fired - before, starts};
+    }
+
+    // ---------------- SOLDIER-4D1: side / body / group (behaviour unchanged) ----------------
+
+    /** The baseline rule for the campaign's soldiers (SiegeSoldier.friendly / SoldierThreats.ownSource at 52fbe4d6f; ownSource removed in 4D1 review). */
+    static boolean baseline(boolean fromSoldier, boolean stamped) {
+        return fromSoldier || stamped;
+    }
+
+    static void soldier4d1() {
+        int[] sides = {SoldierSide.NONE, SoldierSide.ENEMY, SoldierSide.FRIENDLY};
+        // truth tables: for an ENEMY target / listener every cell equals the baseline (fromSoldier = the source is an ENEMY soldier)
+        for (int src : sides)
+            for (boolean st : new boolean[]{false, true}) {
+                boolean base = baseline(src == SoldierSide.ENEMY, st);
+                check(SoldierSide.immune(SoldierSide.ENEMY, src, st) == base, "4d1: immune(ENEMY, " + src + ", " + st + ") = baseline");
+                check(SoldierSide.own(SoldierSide.ENEMY, src, st) == base, "4d1: own(ENEMY, " + src + ", " + st + ") = baseline");
+                check(!SoldierSide.immune(SoldierSide.NONE, src, st) && !SoldierSide.own(SoldierSide.NONE, src, st), "4d1: a non-soldier target is never immune");
+                check(SoldierSide.immune(SoldierSide.FRIENDLY, src, st) == (src == SoldierSide.FRIENDLY), "4d1: FRIENDLY spared only by its own side (" + src + ", " + st + ")");
+                check(SoldierSide.own(SoldierSide.FRIENDLY, src, st) == (src == SoldierSide.FRIENDLY), "4d1: FRIENDLY listener: own blasts only (" + src + ", " + st + ")");
+            }
+        // pinned for 4D2
+        check(!SoldierSide.immune(SoldierSide.FRIENDLY, SoldierSide.NONE, true), "4d1: campaign fire (stamped) hurts the player's soldiers");
+        check(!SoldierSide.immune(SoldierSide.FRIENDLY, SoldierSide.NONE, false), "4d1: a player hurts their own soldiers (user 11-17)");
+        check(SoldierSide.immune(SoldierSide.FRIENDLY, SoldierSide.FRIENDLY, false), "4d1: friendly soldiers do not hurt each other");
+        // regression: the old formula spares a FRIENDLY target hit by an ENEMY soldier; the new rule does not
+        boolean old = baseline(true, false);
+        check(old && !SoldierSide.immune(SoldierSide.FRIENDLY, SoldierSide.ENEMY, false), "4d1: regression - old formula immune, new rule not (FRIENDLY hit by ENEMY)");
+        // hostile
+        check(SoldierSide.hostile(SoldierSide.ENEMY, SoldierSide.FRIENDLY) && SoldierSide.hostile(SoldierSide.FRIENDLY, SoldierSide.ENEMY), "4d1: different sides hostile");
+        check(!SoldierSide.hostile(SoldierSide.ENEMY, SoldierSide.ENEMY) && !SoldierSide.hostile(SoldierSide.FRIENDLY, SoldierSide.FRIENDLY), "4d1: same side not hostile");
+        for (int a : sides) for (int b : sides) check(SoldierSide.hostile(a, b) == (a != SoldierSide.NONE && b != SoldierSide.NONE && a != b), "4d1: hostile(" + a + ", " + b + ")");
+        // stamp
+        for (int t : new int[]{-1, 0, 3, 1002}) {
+            long st = SoldierSide.stamp(SoldierSide.ENEMY, t);
+            check(st == -870000L - Math.max(0, t) && st < 0, "4d1: ENEMY stamp = SOURCE - town (" + t + ")");
+            check(SoldierSide.stamp(SoldierSide.FRIENDLY, t) == 0 && SoldierSide.stamp(SoldierSide.NONE, t) == 0, "4d1: no stamp off the campaign side");
+        }
+        check(SoldierSide.SOURCE == -870000L, "4d1: SOURCE unchanged");
+
+        // contracts (code only, comments stripped)
+        String goal = code(src("campaign/soldier/SoldierBrainGoal.java"));
+        check(!goal.contains("SiegeSoldier") && !goal.contains("SiegeInfantry") && !goal.contains("SiegeSightings"), "4d1: the brain goal knows only SoldierBody / SoldierGroup");
+        check(!code(src("campaign/soldier/SoldierThreatEvents.java")).contains("SiegeSightings") && !code(src("campaign/soldier/SoldierThreatEvents.java")).contains("instanceof SiegeSoldier"), "4d1: threat events go by side");
+        String ss = src("campaign/soldier/SiegeSoldier.java");
+        check(ss.contains("extends PathfinderMob implements SoldierBody"), "4d1: SiegeSoldier is a SoldierBody");
+        String ssc = code(ss).replaceAll("\\s+", " ");
+        for (String g : new String[]{"public PathfinderMob mob() { return this; }", "public int side() { return SoldierSide.ENEMY; }", "public int squad() { return squad; }", "public int member() { return member; }",
+                "public boolean hasGoal() { return hasGoal; }", "public double goalX() { return goalX; }", "public double goalZ() { return goalZ; }",
+                "public long stamp() { return SoldierSide.stamp(SoldierSide.ENEMY, town); }", "public SoldierGroup group() { return SiegeGroup.INSTANCE; }",
+                "boolean stamped = direct != null && direct.getPersistentData().contains(\"CampaignSource\");"})
+            check(ssc.contains(g), "4d1: SiegeSoldier pins " + g);
+        String te = code(src("campaign/soldier/SoldierThreatEvents.java")).replaceAll("\\s+", " ");
+        check(te.contains("return e != null && SoldierSide.own(SoldierSide.ENEMY, e instanceof SoldierBody b ? b.side() : SoldierSide.NONE, e.getPersistentData().contains(\"CampaignSource\"));"), "4d1: own() pinned");
+        String dm = code(src("campaign/soldier/SoldierDamage.java")).replaceAll("\\s+", " ");
+        check(dm.contains("if (isShot(d) || !(d.getEntity() instanceof SoldierBody s) || s.side() != SoldierSide.ENEMY || FarCoordEntityGuard.isForgeFakePlayer(p)) return;"), "4d1: Musket attack filter pinned");
+        String gi = code(src("campaign/soldier/SoldierGroup.java")).replaceAll("\\s+", " ");
+        check(gi.contains("default boolean mayThink(SoldierBody b) { return true; }") && !src("campaign/soldier/SiegeGroup.java").contains("mayThink"), "4d1: mayThink default true, not overridden for the town");
+        String gc = code(src("campaign/soldier/SiegeGroup.java"));
+        check(gc.contains("for (SiegeSoldier o : SiegeInfantry.of(s.town())) {") && gc.contains("if (o == s || !o.isAlive()) continue;")
+                && gc.contains("if (along < 0.5 || along > len) continue;") && gc.contains("if (r.subtract(u.scale(along)).lengthSqr() < 1.0) return true;"), "4d1: friendInLine keeps the town-wide line check (code, whole statements)");
+        check(code(ss).contains("return SoldierSide.immune(SoldierSide.ENEMY, from, stamped);")
+                && code(ss).contains("int from = source.getEntity() instanceof SoldierBody b ? b.side() : direct instanceof SoldierBody d ? d.side() : SoldierSide.NONE;"),
+                "4d1: friendly() is only the adapter onto SoldierSide.immune (side of the source, stamp)");
+        for (String m : new String[]{"public void setSoldierPose(int pose)", "public void shout(int line, long now)", "public boolean hitDirectlySince(int ticks)", "public boolean recentlyHurt()"})
+            check(ss.contains(m), "4d1: public " + m);
+        String fire = src("campaign/soldier/SoldierFire.java"), mus = src("campaign/soldier/SoldierMusket.java"), dmg = src("campaign/soldier/SoldierDamage.java");
+        check(fire.contains("shoot(ServerLevel l, SoldierBody soldier,") && fire.contains("rocket(ServerLevel l, SoldierBody soldier,") && fire.contains("launch(ServerLevel l, SoldierBody soldier,")
+                && mus.contains("fire(ServerLevel l, SoldierBody soldier,") && dmg.contains("source(ServerLevel l, SoldierBody soldier)"), "4d1: fire / musket / damage take a SoldierBody");
+        check(fire.split("if \\(soldier\\.stamp\\(\\) != 0\\)", -1).length - 1 == 2 && mus.contains("if (soldier.stamp() != 0)") && !code(fire).contains("Math.max(0, s.town())"), "4d1: stamps written only when non-zero, from the body");
+        // SiegeGroup forwards one line each, to the named SiegeInfantry method
+        String grp = src("campaign/soldier/SiegeGroup.java");
+        String[][] fwd = {{"squad(SoldierBody b)", "return SiegeInfantry.squad(of(b));"}, {"mates(SoldierBody b)", "return SiegeInfantry.of(of(b).town());"},
+                {"aside(SoldierBody b)", "return SiegeInfantry.aside(of(b));"}, {"searchSpot(SoldierBody b, long now)", "return SiegeInfantry.searchSpot(of(b), now);"},
+                {"visited(SoldierBody b)", "SiegeInfantry.visited(of(b));"}, {"searchOf(SoldierBody b)", "return SiegeInfantry.searchOf(of(b).town());"},
+                {"relocate(ServerLevel l, SoldierBody b)", "return SiegeInfantry.relocate(l, of(b));"}};
+        for (String[] f : fwd) {
+            int at = grp.indexOf(f[0]);
+            String body = at < 0 ? "" : grp.substring(grp.indexOf('{', at) + 1, grp.indexOf('}', at)).trim();
+            check(body.equals(f[1]), "4d1: SiegeGroup." + f[0] + " forwards in one line (" + body + ")");
+        }
+        check(!grp.contains("SiegeInfantry.search("), "4d1: searchOf never creates a memory");
+        // frozen public signatures used outside the package
+        String inf = src("campaign/soldier/SiegeInfantry.java");
+        for (String sig : new String[]{"public static void clear(int town)", "public static int aliveInSquad(int key, int squad)", "public static int spawnContest(", "public static final String[] WHY", "public static void reported(int town, double x, double z, long now)"})
+            check(inf.contains(sig), "4d1: frozen signature " + sig);
+        check(src("campaign/soldier/SoldierThreatEvents.java").contains("public static void blast(Level level, Explosion x)"), "4d1: frozen CBC hook signature");
+    }
+
+    /** Source without comments (contract checks look at code only). */
+    static String code(String s) {
+        return s.replaceAll("(?s)/\\*.*?\\*/", "").replaceAll("//[^\\n]*", "");
+    }
+
+    // ---------------- SOLDIER-FIX1: seated players' shipyard coordinates (TK-004) ----------------
+
+    static void soldierfix1() {
+        check(SoldierWhere.WORLD_LIMIT == com.yourname.radaraddon.crew.CrewRules.WORLD_LIMIT, "fix1: world limit = CrewRules.WORLD_LIMIT");
+        int[] calls = {0};
+        double[] town = {100, 64, 100};
+        // only a seated player: raw position in the shipyard, converted 20 blocks from the town's centre
+        java.util.function.Supplier<double[]> conv = () -> { calls[0]++; return new double[]{120, 70, 100}; };
+        double[] seated = SoldierWhere.pick(2.87e7, 64, 2.87e7, conv);
+        check(seated != null && seated[0] == 120 && seated[2] == 100 && calls[0] == 1, "fix1: a seated player is where the hull is");
+        double[][] pts = {seated};
+        double near = SoldierWhere.nearest(pts, town[0], town[2]);
+        check(near == 20 && !SoldierPathBudget.asleep(near) && SoldierPathBudget.look(near) == 5, "fix1: soldiers near a seated player are awake, looking every 5 ticks");
+        check(SoldierWhere.count(pts, town[0], town[2], 30) == 1, "fix1: the seated player counts in town");
+        // the old way (raw shipyard position) - what the card fixes
+        double[][] raw = {{2.87e7, 64, 2.87e7}};
+        check(SoldierPathBudget.asleep(SoldierWhere.nearest(raw, town[0], town[2])) && SoldierWhere.count(raw, town[0], town[2], 30) == 0,
+                "fix1: (old way) raw shipyard position: asleep, nobody in town");
+        // conversion fails (still shipyard / NaN / null): skipped
+        check(SoldierWhere.pick(2.87e7, 64, 2.87e7, () -> new double[]{2.87e7, 64, 2.87e7}) == null, "fix1: conversion still in the shipyard -> skipped");
+        check(SoldierWhere.pick(2.87e7, 64, 2.87e7, () -> new double[]{Double.NaN, 64, 0}) == null, "fix1: conversion NaN -> skipped");
+        check(SoldierWhere.pick(2.87e7, 64, 2.87e7, () -> null) == null, "fix1: no conversion -> skipped");
+        double[][] none = {};
+        check(SoldierPathBudget.asleep(SoldierWhere.nearest(none, 0, 0)) && SoldierWhere.count(none, 0, 0, 30) == 0, "fix1: nobody: asleep, none in town");
+        // a walking player: raw, no conversion
+        calls[0] = 0;
+        double[] walk = SoldierWhere.pick(10, 64, -20, conv);
+        check(walk != null && walk[0] == 10 && walk[1] == 64 && walk[2] == -20 && calls[0] == 0, "fix1: a walking player: raw position, never converted");
+        // cache: once per tick per player, failures cached, new tick recomputes, clear recomputes
+        SoldierWhereCache c = new SoldierWhereCache();
+        java.util.UUID a = new java.util.UUID(1, 2), b = new java.util.UUID(3, 4);
+        c.get(5, a, () -> new double[]{1, 2, 3});
+        c.get(5, a, () -> new double[]{9, 9, 9});
+        check(c.computed() == 1 && c.get(5, a, () -> null)[0] == 1, "fix1: one conversion per tick");
+        c.get(5, b, () -> null);
+        c.get(5, b, () -> null);
+        check(c.computed() == 2 && c.get(5, b, () -> new double[]{1, 1, 1}) == null, "fix1: a failed conversion is cached too");
+        check(c.get(6, a, () -> new double[]{7, 7, 7})[0] == 7 && c.computed() == 3, "fix1: next tick recomputes");
+        c.clear();
+        check(c.get(6, a, () -> new double[]{8, 8, 8})[0] == 8 && c.computed() == 4, "fix1: clear recomputes");
+        // sectors by the siege's own rule (SiegeTally.sectorOf): tank near the ground in, aircraft 30 up out, walker 25 under the roof out
+        java.util.Set<Long> cells = new java.util.HashSet<>();
+        for (int x = -30; x <= 30; x++) for (int z = -30; z <= 30; z++) cells.add(com.yourname.radaraddon.campaign.city.CityPlan.cell(x, z));
+        com.yourname.radaraddon.campaign.siege.SiegeSectors sec = com.yourname.radaraddon.campaign.siege.SiegeSectors.cut(
+                java.util.List.of(new com.yourname.radaraddon.campaign.siege.SiegeZone(com.yourname.radaraddon.campaign.siege.SiegeZone.SQUARE, "A", 0, 0, 64)), cells);
+        check(com.yourname.radaraddon.campaign.siege.SiegeTally.sectorOf(sec, 5, 66, 5, 64, false) == 0, "fix1: tank driver near the ground: in the sector");
+        check(com.yourname.radaraddon.campaign.siege.SiegeTally.sectorOf(sec, 5, 94, 5, 64, true) == -1, "fix1: aircraft 30 above the ground: not taking the sector");
+        check(com.yourname.radaraddon.campaign.siege.SiegeTally.sectorOf(sec, 5, 76, 5, 64, true) == -1
+                && com.yourname.radaraddon.campaign.siege.SiegeTally.sectorOf(sec, 5, 76, 5, 64, false) == 0, "fix1: 12 up: aboard an aircraft out (FLY), on a roof in (review L4)");
+        check(com.yourname.radaraddon.campaign.siege.SiegeTally.sectorOf(sec, 5, 64, 5, 89, false) == -1, "fix1: walker 25 under the roof top: not taking the sector");
+        // hull exit (review L1): from inside a 10 x 4 box looking +x, leaves after 5; outside: 0
+        check(Math.abs(SoldierWhere.exit(0, 0, 1, 0, -5, -2, 5, 2) - 5) < 1e-9 && Math.abs(SoldierWhere.exit(0, 0, 0, -1, -5, -2, 5, 2) - 2) < 1e-9
+                && SoldierWhere.exit(9, 0, 1, 0, -5, -2, 5, 2) == 0 && SoldierWhere.exit(9, 0, -1, 0, -5, -2, 5, 2) == 0, "fix1: hull exit distance along the look (outside, even facing the hull: 0)");
+        // contract: the soldier package reads world positions (raw reads only on the whitelist, card 2.4; each exactly once - review M2)
+        String[][] files = {{"campaign/soldier/SiegeInfantry.java", "var k = killer.position();", "SoldierWhere.inWorld(p.getX(), p.getZ())"},
+                {"campaign/soldier/SiegeGroup.java"}, {"campaign/soldier/SoldierHearing.java"},
+                {"campaign/soldier/SoldierBrainGoal.java", "p.position().add(0, p.getBbHeight() * 0.62, 0)", "p.distanceToSqr(s) <= r * r"}};
+        java.util.regex.Pattern rawRead = java.util.regex.Pattern.compile("(\\b(p|killer|sp)|\\(\\(ServerPlayer\\)\\s*\\w+\\))\\.(getX|getY|getZ|position|getPosition|blockPosition|distanceToSqr|getEyePosition)\\(");
+        for (String[] f : files) {
+            String code = code(src(f[0]));
+            check(!code.contains("CampaignIntel.playerPos("), "fix1: " + f[0] + " goes through SoldierPlayers.at, never playerPos directly");
+            for (int i = 1; i < f.length; i++) {
+                check(code.split(java.util.regex.Pattern.quote(f[i]), -1).length - 1 == 1, "fix1: whitelist entry exactly once: " + f[i]);
+                code = code.replace(f[i], "");
+            }
+            java.util.regex.Matcher m = rawRead.matcher(code);
+            boolean found = m.find();
+            check(!found, "fix1: " + f[0] + " reads no raw player position" + (found ? " (found: " + code.substring(Math.max(0, m.start() - 40), Math.min(code.length(), m.end() + 30)).replace('\n', ' ') + ")" : ""));
+        }
+        String inf = code(src("campaign/soldier/SiegeInfantry.java")), hear = code(src("campaign/soldier/SoldierHearing.java"));
+        String sp = code(src("campaign/soldier/SoldierPlayers.java"));
+        check(inf.contains("if (SoldierWhere.inWorld(k.x, k.z)) at = k;") && inf.contains("if (player && known) sighted(s, at.x, at.z, now);"), "fix1: down() pinned (other killers in-world only; memory only when known)");
+        check(sp.contains("SoldierWhere.pick(p.getX(), p.getY(), p.getZ(), () -> {") && sp.contains("Vec3 c = CampaignIntel.playerPos(p);"), "fix1: SoldierPlayers.at converts through playerPos inside pick");
+        check(inf.split("double\\[\\]\\[\\] pts = SoldierPlayers\\.points\\(l, near\\);", -1).length - 1 == 2, "fix1: spawnPoint and spawnContest take the players' world points");
+        check(hear.contains("private static long lastTick = Long.MIN_VALUE / 2;") && hear.split("lastTick = Long\\.MIN_VALUE / 2;", -1).length - 1 == 2
+                && inf.contains("SoldierHearing.clear();"), "fix1: hearing throttle starts at MIN_VALUE / 2 and resets to it on unload (review H1)");
+        check(inf.contains("if (hull != null) {") && inf.contains("int gx = Mth.floor(me.x + look.x * out), gz = Mth.floor(me.z + look.z * out);")
+                && inf.contains("if (box != null && SoldierWhere.inWorld(box.minX, box.minZ))"), "fix1: testSquad pushes off any hull, fallback past it (review M1 / L1)");
+        check(inf.contains("SoldierPlayers.WHERE.clear();"), "fix1: the cache is cleared on unload");
+        check(hear.contains("BlastWorldPoint.worldOrNull(l, at)") && hear.contains("if (at == null || !SoldierWhere.inWorld(at.x, at.z)) return;"), "fix1: a hull sound is put in the world and checked again");
+        check(inf.contains("SiegeTally.sectorOf(sec, w.x, w.y, w.z, ground(l, w.x, w.y, w.z), CampaignIntel.airborne(l, p))"), "fix1: objectives use the siege's capture rule");
     }
 }

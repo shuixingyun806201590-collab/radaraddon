@@ -24,7 +24,7 @@ import net.minecraft.world.level.pathfinder.BlockPathTypes;
  * Ignores damage from other soldiers and campaign-sourced rounds (friendly fire). Pose and kind ride vanilla entity data, so
  * no packet of this mod's is involved. Top-level class.
  */
-public final class SiegeSoldier extends PathfinderMob {
+public final class SiegeSoldier extends PathfinderMob implements SoldierBody {
     static final EntityDataAccessor<Byte> DATA_KIND = SynchedEntityData.defineId(SiegeSoldier.class, EntityDataSerializers.BYTE);
     static final EntityDataAccessor<Byte> DATA_POSE = SynchedEntityData.defineId(SiegeSoldier.class, EntityDataSerializers.BYTE);
     /** SOLDIER-4A: the last call-out (SoldierShout.encode: line << 24 | tick); appended after the others, 0 = none. */
@@ -84,6 +84,7 @@ public final class SiegeSoldier extends PathfinderMob {
         goalSelector.addGoal(1, new SoldierBrainGoal(this));
     }
 
+    @Override
     public int kind() {
         return SoldierKind.clamp(entityData.get(DATA_KIND));
     }
@@ -96,13 +97,15 @@ public final class SiegeSoldier extends PathfinderMob {
         return SoldierPose.clamp(entityData.get(DATA_POSE));
     }
 
-    void setSoldierPose(int pose) {
+    @Override
+    public void setSoldierPose(int pose) {
         byte b = (byte) SoldierPose.clamp(pose);
         if (entityData.get(DATA_POSE) != b) entityData.set(DATA_POSE, b);
     }
 
     /** SOLDIER-4A: says a line (server; the squad's rate is checked by the caller). Debug log behind -Dradaraddon.soldier.debug=true. */
-    void shout(int line, long now) {
+    @Override
+    public void shout(int line, long now) {
         entityData.set(DATA_SHOUT, SoldierShout.encode(line, now));
         if (DEBUG) com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[Soldier] shout {} by {} town {} squad {}", SoldierShout.KEYS[SoldierShout.clamp(line)], getId(), town, squad);
         net.minecraft.sounds.SoundEvent sound = line == SoldierShout.CONTACT || line == SoldierShout.SUPPRESS || line == SoldierShout.FLANK
@@ -118,8 +121,56 @@ public final class SiegeSoldier extends PathfinderMob {
         return entityData.get(DATA_SHOUT);
     }
 
-    boolean hitDirectlySince(int ticks) {
+    @Override
+    public boolean hitDirectlySince(int ticks) {
         return tickCount - lastDirectHit < ticks;
+    }
+
+    // ---- SOLDIER-4D1: SoldierBody (the campaign's side; its group is the town) ----
+
+    @Override
+    public PathfinderMob mob() {
+        return this;
+    }
+
+    @Override
+    public int side() {
+        return SoldierSide.ENEMY;
+    }
+
+    @Override
+    public int squad() {
+        return squad;
+    }
+
+    @Override
+    public int member() {
+        return member;
+    }
+
+    @Override
+    public boolean hasGoal() {
+        return hasGoal;
+    }
+
+    @Override
+    public double goalX() {
+        return goalX;
+    }
+
+    @Override
+    public double goalZ() {
+        return goalZ;
+    }
+
+    @Override
+    public long stamp() {
+        return SoldierSide.stamp(SoldierSide.ENEMY, town);
+    }
+
+    @Override
+    public SoldierGroup group() {
+        return SiegeGroup.INSTANCE;
     }
 
     public int town() {
@@ -139,7 +190,8 @@ public final class SiegeSoldier extends PathfinderMob {
         return clientChanged;
     }
 
-    boolean recentlyHurt() {
+    @Override
+    public boolean recentlyHurt() {
         return tickCount - lastHurt < HURT_MEMORY;
     }
 
@@ -176,9 +228,11 @@ public final class SiegeSoldier extends PathfinderMob {
     /** Fire from the campaign's own side: another soldier (its rounds or its missile), or a round stamped CampaignSource. */
     static boolean friendly(DamageSource source) {
         if (source == null) return false;
-        if (source.getEntity() instanceof SiegeSoldier) return true;
+        // SOLDIER-4D1: the rule is SoldierSide.immune (for this ENEMY target: a soldier of ours, or a stamped round - as before)
         Entity direct = source.getDirectEntity();
-        return direct != null && (direct instanceof SiegeSoldier || direct.getPersistentData().contains("CampaignSource"));
+        int from = source.getEntity() instanceof SoldierBody b ? b.side() : direct instanceof SoldierBody d ? d.side() : SoldierSide.NONE;
+        boolean stamped = direct != null && direct.getPersistentData().contains("CampaignSource");
+        return SoldierSide.immune(SoldierSide.ENEMY, from, stamped);
     }
 
     @Override

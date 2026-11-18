@@ -10,7 +10,8 @@ PKG = "src/main/java/com/yourname/radaraddon/campaign"
 PURE = ["SoldierKind", "SoldierPose", "SoldierGun", "SoldierShot", "SoldierContact", "SoldierTargets", "SoldierSense", "SoldierBrain",
         "SoldierGround", "SoldierCover", "SoldierYield", "SoldierPathBudget", "SoldierSquads", "SoldierRoster",
         "SoldierReach", "SoldierObjective", "SoldierSquad", "SoldierStuck", "SoldierSearch", "SoldierPatrol", "SoldierDuel", "SoldierRocket",
-        "SoldierShout", "SoldierThreats", "SoldierDuck", "SoldierRoof"]
+        "SoldierShout", "SoldierThreats", "SoldierDuck", "SoldierRoof", "SoldierSide",
+        "SoldierWhere", "SoldierWhereCache"]
 
 # (file under campaign/, old text, new text, section that must fail)
 MUTANTS = [
@@ -47,6 +48,22 @@ MUTANTS = [
     ("soldier/SoldierSquad.java", "return now <= boundingUntil && boundTeam >= 0 && team(member) != boundTeam;", "return now <= boundingUntil;", "soldier4a"),
     ("soldier/SoldierThreats.java", "!(duckKind == AIR && antiAir)", "true", "soldier4a"),
     ("soldier/SoldierShout.java", "return line == MOVING ? COVERING : NONE;", "return NONE;", "soldier4a"),
+    # SOLDIER-4D1
+    ("soldier/SoldierSide.java", "if (targetSide == FRIENDLY) return sourceSide == FRIENDLY;", "if (targetSide == FRIENDLY) return sourceSide == ENEMY || stamped;", "soldier4d1"),
+    ("soldier/SoldierSide.java", "if (listenerSide == ENEMY) return sourceSide == ENEMY || stamped;", "if (listenerSide == ENEMY) return sourceSide == ENEMY;", "soldier4d1"),
+    ("soldier/SoldierSide.java", "return side == ENEMY ? SOURCE - Math.max(0, town) : 0L;", "return SOURCE - Math.max(0, town);", "soldier4d1"),
+    ("soldier/SiegeGroup.java", "return SiegeInfantry.searchOf(of(b).town());", "return SiegeInfantry.search(of(b).town());", "soldier4d1"),
+    ("soldier/SiegeSoldier.java", "return SoldierSide.immune(SoldierSide.ENEMY, from, stamped);", "return stamped;", "soldier4d1"),
+    ("soldier/SiegeSoldier.java", "return SoldierSide.stamp(SoldierSide.ENEMY, town);", "return 0L;", "soldier4d1"),
+    ("soldier/SoldierThreatEvents.java", "SoldierSide.NONE, e.getPersistentData().contains(\"CampaignSource\"));", "SoldierSide.NONE, false);", "soldier4d1"),
+    ("soldier/SiegeGroup.java", "if (along < 0.5 || along > len) continue;", "if (along < 0.5 || along > len) return false;", "soldier4d1"),
+    # SOLDIER-FIX1
+    ("soldier/SoldierWhere.java", "return inWorld(c) ? new double[]{c[0], c[1], c[2]} : null;", "return c == null ? null : new double[]{c[0], c[1], c[2]};", "soldierfix1"),
+    ("soldier/SoldierWhereCache.java", "if (now != tick) { map.clear(); tick = now; }", "tick = now;", "soldierfix1"),
+    ("soldier/SiegeGroup.java", "if (w != null) best = Math.min(best, Math.hypot(w.x - s.getX(), w.z - s.getZ()));", "best = Math.min(best, Math.hypot(p.getX() - s.getX(), p.getZ() - s.getZ()));", "soldierfix1"),
+    ("soldier/SiegeInfantry.java", "if (player) at = SoldierPlayers.at((ServerLevel) s.level(), (ServerPlayer) killer);", "if (player) at = killer.position();", "soldierfix1"),
+    ("soldier/SoldierHearing.java", "private static long lastTick = Long.MIN_VALUE / 2;", "private static long lastTick = Long.MIN_VALUE;", "soldierfix1"),
+    ("soldier/SoldierWhere.java", "if (lx > 1e-9) t = Math.min(t, (maxX - px) / lx);", "", "soldierfix1"),
 ]
 
 
@@ -57,6 +74,7 @@ def compile_and_run(root: pathlib.Path, sections, quiet=False) -> int:
         sources = [str(src / "soldier" / (n + ".java")) for n in PURE] + [str(src / "CampaignSiegeInfantryOrder.java")]
         sources += [str(p) for p in sorted((src / "siege").glob("*.java")) + sorted((src / "city").glob("*.java")) + sorted((src / "rail").glob("*.java"))]
         sources += [str(p) for p in sorted((ROOT / "tools/ai/soldier-tests").glob("*.java"))]
+        sources.append(str(ROOT / "src/main/java/com/yourname/radaraddon/crew/CrewRules.java"))   # SOLDIER-FIX1: WORLD_LIMIT pinned against it (read only)
         javac = subprocess.run(["javac", "-encoding", "UTF-8", "-d", str(out), *sources], capture_output=True, text=True)
         if javac.returncode != 0:
             if not quiet: sys.stdout.write(javac.stdout + javac.stderr)
@@ -115,6 +133,7 @@ def main() -> int:
             sources = [str(src / "soldier" / (n + ".java")) for n in PURE] + [str(src / "CampaignSiegeInfantryOrder.java")]
             sources += [str(p) for p in sorted((src / "siege").glob("*.java")) + sorted((src / "city").glob("*.java")) + sorted((src / "rail").glob("*.java"))]
             sources += [str(p) for p in sorted((ROOT / "tools/ai/soldier-tests").glob("*.java"))]
+            sources.append(str(ROOT / "src/main/java/com/yourname/radaraddon/crew/CrewRules.java"))
             subprocess.run(["javac", "-encoding", "UTF-8", "-d", str(out), *sources], check=True, capture_output=True)
             rr = subprocess.run(["java", "-cp", str(out), "SoldierChecks", str(tmp), "contract"], capture_output=True, text=True)
             fails = [l for l in rr.stdout.splitlines() if l.startswith("FAIL")]
