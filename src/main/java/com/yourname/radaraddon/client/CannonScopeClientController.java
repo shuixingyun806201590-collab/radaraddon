@@ -96,8 +96,6 @@ public final class CannonScopeClientController {
     private static int laseRange = 0;
     private static boolean laseHit = false;
     private static boolean modernReady = false;
-    private static boolean nWasDown = false;
-    private static boolean rWasDown = false;
     private static boolean taovSteer = false;
     private static float steerYaw;
     private static float steerPitch;
@@ -275,8 +273,7 @@ public final class CannonScopeClientController {
         laseHit = false;
         laseRange = 0;
         modernReady = false;
-        nWasDown = false;
-        rWasDown = false;
+        M1_KEYS.reset(true, true, true);                         // SCOPE-M1: keys held on exit do not press next time
         if (wasThermal) LaserPodFlirEffects.onFlirChanged(false);
         if (wasNv) ModernCannonScopeNvEffects.onNvChanged(false);
     }
@@ -473,26 +470,64 @@ public final class CannonScopeClientController {
         lmbHeld = down;
     }
 
+    /**
+     * SCOPE-M1 (card 3.1.5 / 3.5, user 11-18 Q2 / Q3): the lone modern scope's keys are the M1 sight's mappings, read by their
+     * held edge - E lase, T thermal (II type only; the old night-vision step is gone), LCtrl+T white / black hot. The vanilla
+     * inventory / chat clicks on the same keys are eaten by {@link ScopeKeySwallow} while this scope is open.
+     */
     private static void tickModernKeys() {
-        long win = mc.getWindow().getWindow();
-        boolean n = InputConstants.isKeyDown(win, GLFW.GLFW_KEY_N);
-        if (n && !nWasDown) {
-            int prev = viewMode;
-            viewMode = (viewMode + 1) % 3;
-            if (prev == VIEW_TIS || viewMode == VIEW_TIS) {
+        boolean l = com.yourname.radaraddon.crew.client.CrewGunKeys.LASE.isDown();
+        boolean t = com.yourname.radaraddon.crew.client.CrewGunKeys.THERMAL.isDown();
+        int a = M1_KEYS.step(l, t, false, net.minecraft.client.gui.screens.Screen.hasControlDown());
+        if (mc.screen != null) return;
+        if (com.yourname.radaraddon.crew.client.ScopeM1Keys.has(a, com.yourname.radaraddon.crew.client.ScopeM1Keys.THERMAL)) {
+            if (loneThermalType()) {
+                int prev = viewMode;
+                viewMode = viewMode == VIEW_TIS ? VIEW_DAY : VIEW_TIS;
                 LaserPodFlirEffects.onFlirChanged(viewMode == VIEW_TIS);
-            }
-            if (prev == VIEW_NV || viewMode == VIEW_NV) {
-                ModernCannonScopeNvEffects.onNvChanged(viewMode == VIEW_NV);
+                if (prev == VIEW_NV) ModernCannonScopeNvEffects.onNvChanged(false);
+            } else if (mc.player != null) {
+                mc.player.displayClientMessage(net.minecraft.network.chat.Component.translatable("crew.radaraddon.m1_no_thermal"), true);
             }
         }
-        nWasDown = n;
-        boolean r = InputConstants.isKeyDown(win, GLFW.GLFW_KEY_R);
-        if (r && !rWasDown && mc.getConnection() != null) {
+        if (com.yourname.radaraddon.crew.client.ScopeM1Keys.has(a, com.yourname.radaraddon.crew.client.ScopeM1Keys.POLARITY) && viewMode == VIEW_TIS) {
+            loneBlackHot = !loneBlackHot;
+        }
+        if (com.yourname.radaraddon.crew.client.ScopeM1Keys.has(a, com.yourname.radaraddon.crew.client.ScopeM1Keys.LASE) && mc.getConnection() != null) {
             RadarAddonNetwork.sendToServer(ModernCannonScopeActionPacket.lase(
                     net.minecraft.world.InteractionHand.MAIN_HAND, camFwd, camSide));
         }
-        rWasDown = r;
+    }
+
+    private static final com.yourname.radaraddon.crew.client.ScopeM1Keys M1_KEYS = new com.yourname.radaraddon.crew.client.ScopeM1Keys();
+    /** SCOPE-M1: the lone M1 scope's black-hot choice (M1c applies it). */
+    private static boolean loneBlackHot;
+
+    public static boolean loneBlackHot() {
+        return loneBlackHot;
+    }
+
+    /** SCOPE-M1: a lone modern scope (M1 sight) is open now. */
+    public static boolean isModernOpen() {
+        return isActive && modern;
+    }
+
+    /**
+     * SCOPE-M1 (card 7 Q3): the lone scope is the II type (thermal) - the scope block it was entered from, else the bound modern
+     * scope item in hand (the server does not send the type; the main channel is not changed).
+     */
+    static boolean loneThermalType() {
+        if (mc.level != null && activeScopePos != null) {
+            net.minecraft.resources.ResourceLocation k = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(
+                    mc.level.getBlockState(activeScopePos).getBlock());
+            if (k != null && ("cannonscope_2".equals(k.getPath()) || "cannonscope_1".equals(k.getPath()))) return "cannonscope_2".equals(k.getPath());
+        }
+        if (mc.player == null) return false;
+        for (net.minecraft.world.item.ItemStack st : new net.minecraft.world.item.ItemStack[]{mc.player.getMainHandItem(), mc.player.getOffhandItem()}) {
+            net.minecraft.resources.ResourceLocation k = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(st.getItem());
+            if (k != null && "cannonscope_2".equals(k.getPath())) return true;
+        }
+        return false;
     }
 
     @SubscribeEvent

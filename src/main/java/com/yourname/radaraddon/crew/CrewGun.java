@@ -51,6 +51,12 @@ public final class CrewGun {
     private static final Map<UUID, int[]> PER_TICK = new HashMap<>();
     /** CREW-P3S: each seated player's optics sent / manual traverse (cleared by the four exits, review L4'). */
     private static final CrewGunSightBook BOOK = new CrewGunSightBook();
+    /**
+     * SCOPE-M1 (card 3.3): rangefinder / lead-dump presses latched until the player's next tick at the sight (a press rides one
+     * intent packet; several packets a tick must not lose it); sights that just opened get the stored range again. Cleared with
+     * the other per-player state (forgetPlayer / tickEnd's retain / clear).
+     */
+    private static final Set<UUID> LASE_PRESS = new HashSet<>(), DUMP_PRESS = new HashSet<>(), LASE_RESEND = new HashSet<>();
     static final int STATUS_EVERY = 5, MAX_PER_TICK = 3;
     private static long dropped, droppedLogged;
 
@@ -113,7 +119,12 @@ public final class CrewGun {
         if (prev != null && prev.shipId() == id && prev.intent().view() && in.seq() <= prev.intent().seq()) return;
         INTENTS.put(p.getUUID(), new CrewGunLast(in, now, id));
         // CREW-P3S card 3.2: the optics go out again when a sight opens
-        if (in.view() && (prev == null || !prev.intent().view() || prev.shipId() != id)) BOOK.opened(p.getUUID());
+        if (in.view() && (prev == null || !prev.intent().view() || prev.shipId() != id)) {
+            BOOK.opened(p.getUUID());
+            LASE_RESEND.add(p.getUUID());                                     // SCOPE-M1: the stored range shows at once
+        }
+        if (in.view() && in.lase()) LASE_PRESS.add(p.getUUID());
+        if (in.view() && in.dump()) DUMP_PRESS.add(p.getUUID());
         boolean manual = in.view() && in.manual();
         if (BOOK.manual(p.getUUID(), id, manual)) {
             CrewSeats.log("gun ship %d: %s %s", id, p.getGameProfile().getName(), manual ? "traverses by hand (zero range along the sight line)" : "aims by the mouse");
@@ -164,6 +175,14 @@ public final class CrewGun {
             long id = ship == null ? -1 : VsPhysics.shipId(ship);
             CrewGunSession s = ship == null ? null : SESSIONS.get(id);
             code = CrewGunRules.zeroGun(ship != null, s != null, s == null ? -1 : s.lastState, s != null && p.getUUID().equals(s.controller));
+            // SCOPE-M1 (card 3.7.1 #10): in the M1 sight X + wheel sets the stored range by hand (the lead stays), not a zero
+            if (code == CrewGunRules.Z_OK && s.optics != null && s.optics.m1() && s.level != null && s.ship != null) {
+                int was = s.laseRange;
+                s.laseRange = CrewLaser.routeZero(true, v, s.laseRange, s.optics.rangeZero(), s.backend.maxRange(s.level, s.ship))[0];
+                CrewSeats.log("gun ship %d: M1 range by hand %d -> %d (%s, asked %d)", id, was, s.laseRange, who, value);
+                sendLase(id, s, p.server, false);
+                return;
+            }
             if (code == CrewGunRules.Z_OK && (s.level == null || s.ship == null || !s.backend.zero(s.level, s.ship, v))) code = CrewGunRules.Z_NO_SCOPE;
             if (code == CrewGunRules.Z_OK) {
                 int was = s.optics == null ? -1 : s.optics.rangeZero();
@@ -206,6 +225,9 @@ public final class CrewGun {
         ZERO_TICK.remove(player);
         ZERO_REFUSED_LOGGED.remove(player);
         BOOK.forget(player);
+        LASE_PRESS.remove(player);
+        DUMP_PRESS.remove(player);
+        LASE_RESEND.remove(player);
     }
 
     public static void tickEnd(MinecraftServer server) {
@@ -228,6 +250,9 @@ public final class CrewGun {
         PER_TICK.keySet().retainAll(seated);
         ZERO_TICK.clear();                                                    // per tick only (also the item screen's, unseated)
         BOOK.retain(seated);                                                  // CREW-P3S exit 1 (off the seat / dead / gone)
+        LASE_PRESS.retainAll(seated);                                         // SCOPE-M1: same exit
+        DUMP_PRESS.retainAll(seated);
+        LASE_RESEND.retainAll(seated);
         for (Map.Entry<Long, List<CrewGunCand>> en : byShip.entrySet()) step(en.getKey(), en.getValue(), now);
         SESSIONS.entrySet().removeIf(en -> {
             if (byShip.containsKey(en.getKey())) return false;
@@ -277,6 +302,20 @@ public final class CrewGun {
         boolean present = b != CrewGunBackend.NONE;                                 // b.present was true (read-only, 8.1 B1)
         int owner = present ? b.owner(any.level(), any.ship()) : CrewGunRules.OWNER_FREE;
         optics(shipId, s, b, present, cands);
+        boolean m1 = s.optics != null && s.optics.m1();
+        if (m1 != s.m1) {                                                     // SCOPE-M1: a new sight starts at battlesight
+            s.m1 = m1;
+            s.laseRange = CrewLaser.BATTLESIGHT;
+            s.leadVel = new double[3];
+            s.lastLase = null;
+            s.tracker.clear();
+            if (m1) CrewSeats.log("gun ship %d: M1 sight - battlesight %d", shipId, s.laseRange);
+        }
+        if (m1) {
+            boolean resend = false;
+            for (CrewGunCand c : cands) resend |= LASE_RESEND.remove(c.player().getUUID());
+            if (resend) sendLase(shipId, s, any.player().server, false);
+        }
         int gunner = gunnerKind(any.level(), any.seat());
         int state = CrewGunRules.decide(present, owner, gunner != GUNNER_NONE, ctl != null, gunner == GUNNER_PLAYER);
         if (state != s.lastState) {
@@ -327,6 +366,10 @@ public final class CrewGun {
         Vec3 origin = local == null ? null : VsPhysics.pointToWorld(ship, local, false);
         double[] dir = CrewGunRules.dir(in.yawDeg(), in.pitchDeg());
         if (origin == null || dir == null || !CrewRules.inWorld(origin.x, origin.z)) return CrewGunRules.R_NO_GUN;
+        CrewGunOptics o = s.optics == null ? CrewGunOptics.NONE : s.optics;
+        if (o.m1()) return layM1(shipId, s, ctl, in, origin, dir, rounds, now);
+        LASE_PRESS.remove(ctl.player().getUUID());                                // not an M1 sight: presses mean nothing
+        DUMP_PRESS.remove(ctl.player().getUUID());
         double hitDist = Double.NaN;
         if (!in.manual()) {                                  // mouse aim (P3): the range under the cross
             Vec3 far = origin.add(dir[0] * CrewGunRules.AIM_RAY, dir[1] * CrewGunRules.AIM_RAY, dir[2] * CrewGunRules.AIM_RAY);
@@ -334,12 +377,84 @@ public final class CrewGun {
             hitDist = hit == null || hit.miss() ? Double.NaN : origin.distanceTo(hit.location());
         }
         // CREW-P3S review M4': by hand the gun lays for the scope's zero range along the sight line (no range correction)
-        CrewGunOptics o = s.optics == null ? CrewGunOptics.NONE : s.optics;
         double[] pt = CrewGunRules.layPoint(in.manual(), new double[]{origin.x, origin.y, origin.z}, dir, hitDist, o.rangeZero());
         if (pt == null || !CrewRules.inWorld(pt[0], pt[2])) return CrewGunRules.R_NO_GUN;
         b.aim(level, ship, new Vec3(pt[0], pt[1], pt[2]), now);
         if (!s.active) CrewSeats.log("gun ship %d: laying (sight %.1f %.1f %.1f)", shipId, origin.x, origin.y, origin.z);
         s.active = true;
+        return triggerAndAmmo(shipId, s, ctl, in, rounds, now);
+    }
+
+    /**
+     * SCOPE-M1 (card 3.3): one tick at the M1 sight. The sight line is tracked (with the hull's own velocity at the sight point,
+     * review H4); a lead dump clears the lead; a lase ({@link CrewLaser#LASE_COOLDOWN} apart) casts the spot's rays (own hull
+     * skipped; blocks and ships only; loaded chunks only) - OK sets the stored range and the lead from the tracking, INVALID /
+     * FAR keep the stored range (review B1). The gun lays on the sight line at the stored range, with the lead's velocity by
+     * mouse aim and none by hand (CREW 3.7.1 #2b); the fire control (the back end's) adds superelevation and lead.
+     */
+    private static int layM1(long shipId, CrewGunSession s, CrewGunCand ctl, CrewGunIntent in, Vec3 origin, double[] dir, int[] rounds, long now) {
+        CrewGunBackend b = s.backend;
+        ServerLevel level = ctl.level();
+        Object ship = ctl.ship();
+        UUID u = ctl.player().getUUID();
+        Vec3 own = VsPhysics.pointVelocity(ship, origin);
+        s.tracker.add(now, dir, own == null ? null : new double[]{own.x, own.y, own.z});
+        if (DUMP_PRESS.remove(u) && CrewLaser.leadOn(s.leadVel)) {
+            s.leadVel = new double[3];
+            CrewSeats.log("gun ship %d: M1 lead dumped (%s)", shipId, ctl.player().getGameProfile().getName());
+            sendLase(shipId, s, ctl.player().server, false);
+        }
+        if (LASE_PRESS.remove(u) && now - s.lastLaseAt >= CrewLaser.LASE_COOLDOWN) lase(shipId, s, level, ship, origin, dir, in.lastReturn(), now, ctl);
+        double[] pt = CrewGunRules.aimPoint(new double[]{origin.x, origin.y, origin.z}, dir, s.laseRange);
+        if (pt == null || !CrewRules.inWorld(pt[0], pt[2])) return CrewGunRules.R_NO_GUN;
+        b.aim(level, ship, new Vec3(pt[0], pt[1], pt[2]), CrewLaser.layVelocity(in.manual(), s.leadVel), now);
+        if (!s.active) CrewSeats.log("gun ship %d: laying with the M1 sight (sight %.1f %.1f %.1f, range %d)", shipId, origin.x, origin.y, origin.z, s.laseRange);
+        s.active = true;
+        return triggerAndAmmo(shipId, s, ctl, in, rounds, now);
+    }
+
+    /** SCOPE-M1: one lase from the sight point (the spot's {@link CrewLaser#RAYS} rays, {@link CrewLaser#LASE_MAX} long). */
+    private static void lase(long shipId, CrewGunSession s, ServerLevel level, Object ship, Vec3 origin, double[] dir, boolean lastReturn,
+                             long now, CrewGunCand ctl) {
+        s.lastLaseAt = now;
+        double[] d = new double[CrewLaser.RAYS];
+        for (int i = 0; i < d.length; i++) {
+            double[] sd = CrewLaser.spotDir(dir, i);
+            Vec3 far = origin.add(sd[0] * CrewLaser.LASE_MAX, sd[1] * CrewLaser.LASE_MAX, sd[2] * CrewLaser.LASE_MAX);
+            WorldShipRayHit hit = WorldShipRayClip.clip(level, origin, far, shipId);
+            d[i] = hit == null || hit.miss() ? Double.NaN : origin.distanceTo(hit.location());
+        }
+        double maxR = s.backend.maxRange(level, ship);
+        CrewLaseResult r = CrewLaser.evaluate(d, maxR, lastReturn);
+        s.lastLase = r;
+        s.laseRange = CrewLaser.store(s.laseRange, r);
+        if (r.ok()) s.leadVel = s.tracker.leadVelocity(r.range());
+        double lv = Math.sqrt(s.leadVel[0] * s.leadVel[0] + s.leadVel[1] * s.leadVel[1] + s.leadVel[2] * s.leadVel[2]);
+        CrewSeats.log("gun ship %d: M1 lase %s range %d (%d return(s)%s, max %.0f) -> stored %d, lead %.2f m/s over %d samples (%s)",
+                shipId, r.status() == CrewLaser.OK ? "OK" : r.status() == CrewLaser.FAR ? "FAR" : "INVALID", r.range(), r.returns(),
+                lastReturn ? ", last return" : "", maxR, s.laseRange, lv, s.tracker.samples(), ctl.player().getGameProfile().getName());
+        sendLase(shipId, s, ctl.player().server, true);
+    }
+
+    /** SCOPE-M1: the M1 rangefinder reading to the ship's seated players ({@link CrewLaseResultPacket}). */
+    private static void sendLase(long shipId, CrewGunSession s, MinecraftServer server, boolean fresh) {
+        CrewLaseResult r = s.lastLase;
+        int status = fresh && r != null ? r.status() : CrewLaser.OK;
+        int shown = fresh && r != null && !r.ok() ? r.range() : s.laseRange;
+        boolean multi = fresh && r != null && r.multi();
+        CrewLaseResultPacket pkt = new CrewLaseResultPacket(shipId, shown, status, multi, CrewLaser.leadOn(s.leadVel), fresh);
+        for (ServerPlayer q : server.getPlayerList().getPlayers()) {
+            if (!q.isAlive() || !(q.getVehicle() instanceof CrewSeatEntity se) || se.seatPos() == null) continue;
+            Object sh = VsPhysics.shipAt(q.serverLevel(), se.seatPos());
+            if (sh != null && VsPhysics.shipId(sh) == shipId) CrewNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(() -> q), pkt);
+        }
+    }
+
+    /** The ammo key and the trigger (P3), shared by the P3 / T0 sight and the M1 sight. */
+    private static int triggerAndAmmo(long shipId, CrewGunSession s, CrewGunCand ctl, CrewGunIntent in, int[] rounds, long now) {
+        CrewGunBackend b = s.backend;
+        ServerLevel level = ctl.level();
+        Object ship = ctl.ship();
         // the ammo key: switch the next round only to a kind aboard
         if (CrewGunRules.pressed(s.ammoSeen, in.ammoSeq())) {
             s.ammoSeen = in.ammoSeq();
@@ -400,7 +515,9 @@ public final class CrewGun {
         @Nullable Vec3 local = hold ? b.sightLocal(s.level, s.ship) : null;
         CrewGunReadout r = hold ? b.readout(s.level, s.ship) : CrewGunReadout.NONE;
         int flags = (r.laid() ? CrewGunStatusPacket.F_LAID : 0) | (r.loaded() ? CrewGunStatusPacket.F_LOADED : 0)
-                | (s.wantHe ? CrewGunStatusPacket.F_HE : 0) | (local != null ? CrewGunStatusPacket.F_SIGHT : 0);
+                | (s.wantHe ? CrewGunStatusPacket.F_HE : 0) | (local != null ? CrewGunStatusPacket.F_SIGHT : 0)
+                | (r.shotKnown() ? CrewGunStatusPacket.F_SHOT_KNOWN : 0) | (r.shotKnown() && r.he() ? CrewGunStatusPacket.F_SHOT_HE : 0)
+                | (s.m1 && CrewLaser.leadOn(s.leadVel) ? CrewGunStatusPacket.F_LEAD : 0);
         int why = reason != CrewGunRules.R_NONE ? reason : r.reason();
         for (CrewGunCand c : cands) {
             // card review 8.2 H4: the sight as an offset from this player's seat entity's block (small: float keeps it exact);
@@ -477,8 +594,25 @@ public final class CrewGun {
         ZERO_TICK.clear();
         ZERO_REFUSED_LOGGED.clear();
         BOOK.clear();                                                         // CREW-P3S exit 3
+        LASE_PRESS.clear();
+        DUMP_PRESS.clear();
+        LASE_RESEND.clear();
         CrewAmmoStore.clear();
         for (CrewGunBackend b : BACKENDS) b.clear();
+    }
+
+    /**
+     * SCOPE-M1 (card 3.1.3, 3.7 #8, CREW 11-18): the crew lays the gun on the mount at {@code mountYard} (shipyard) this tick -
+     * its session is GUN, holds the gun ({@code take}) and its back end's {@link CrewGunBackend#heldMount} is that mount.
+     * Read-only (never creates a session); server thread. Used to refuse a modern scope's lone entry and its packets.
+     */
+    public static boolean crewHolds(ServerLevel level, @Nullable BlockPos mountYard) {
+        if (level == null || mountYard == null) return false;
+        Object ship = VsPhysics.shipAt(level, mountYard);
+        if (ship == null) return false;
+        CrewGunSession s = SESSIONS.get(VsPhysics.shipId(ship));
+        if (s == null || s.lastState != CrewGunRules.GUN || !s.taking || s.level == null || s.ship == null) return false;
+        return mountYard.equals(s.backend.heldMount(s.level, s.ship));
     }
 
     /** Tests / debug: the state of a ship's gun session, or -1. */

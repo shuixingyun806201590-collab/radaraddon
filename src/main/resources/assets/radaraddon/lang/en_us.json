@@ -2941,5 +2941,13 @@
   "crew.radaraddon.scope_zero_why.4": "no T0 scope on the gun",
   "crew.radaraddon.scope_zero_why.5": "too fast",
   "crew.radaraddon.scope_zero_why.6": "invalid request",
-  "crew.radaraddon.scope_zero_why.7": "not a T0 optical scope in that hand"
+  "crew.radaraddon.scope_zero_why.7": "not a T0 optical scope in that hand",
+  "key.radaraddon.scope_m1_lase": "M1 sight: laser rangefinder (Ctrl + key dumps the lead)",
+  "key.radaraddon.scope_m1_thermal": "M1 sight: thermal (Ctrl + key: white / black hot)",
+  "key.radaraddon.scope_m1_last_return": "M1 sight: first / last return",
+  "radaraddon.scope_m1.crew_busy": "The crew is using this sight",
+  "crew.radaraddon.m1_last_return": "Rangefinder: last return",
+  "crew.radaraddon.m1_first_return": "Rangefinder: first return",
+  "crew.radaraddon.m1_no_thermal": "This sight has no thermal channel (type II only)",
+  "crew.radaraddon.m1_key_conflict_note": "The M1 sight's E / T share keys with inventory / chat: while the sight is open they work the sight, afterwards as usual"
 }

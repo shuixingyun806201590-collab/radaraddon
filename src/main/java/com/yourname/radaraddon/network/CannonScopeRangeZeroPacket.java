@@ -39,6 +39,7 @@ public class CannonScopeRangeZeroPacket {
             if (mount == null) return;
             // 仅占用中的用户可改
             if (!CannonScopeOccupancy.isOccupiedBy(sl, mount, sp.getUUID())) return;
+            if (!com.yourname.radaraddon.cannon.ScopeAloneGuard.allow(sp, sl, mount, com.yourname.radaraddon.cannon.ScopeAloneRules.ZERO)) return;   // SCOPE-M1 3.1.2
             int rz = CannonScopeBallistics.clampRange(pkt.rangeZero);
             if (CannonScopeAttachments.updateRangeZero(sl, mount, rz)) return;
             for (net.minecraft.world.InteractionHand h : net.minecraft.world.InteractionHand.values()) {

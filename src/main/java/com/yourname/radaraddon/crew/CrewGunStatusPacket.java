@@ -20,7 +20,12 @@ public final class CrewGunStatusPacket {
     public final short ap, he, carts;
     public final float sx, sy, sz;
 
-    public static final int F_LAID = 1, F_LOADED = 2, F_HE = 4, F_SIGHT = 8;
+    /**
+     * SCOPE-M1 (card 3.3, review R2): F_SHOT_KNOWN / F_SHOT_HE = the shot in the breech is known / is HE (the M1 ammo letter);
+     * F_LEAD = the M1 fire control lays with a lead now. Protocol 4. (The barrel mark is drawn from the client's own gun entity,
+     * {@code CrewGunView.barrelWorld}: no barrel angles in here - card 6.)
+     */
+    public static final int F_LAID = 1, F_LOADED = 2, F_HE = 4, F_SIGHT = 8, F_SHOT_KNOWN = 16, F_SHOT_HE = 32, F_LEAD = 64;
 
     public CrewGunStatusPacket(long shipId, byte state, byte flags, short ap, short he, short carts, float sx, float sy, float sz, byte reason) {
         this.shipId = shipId;

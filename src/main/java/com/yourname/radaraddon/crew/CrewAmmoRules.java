@@ -37,4 +37,13 @@ public final class CrewAmmoRules {
     public static boolean accepted(int before, int after, boolean cartridge) {
         return cartridge ? before == BORE_SHOT && after == BORE_READY : before == BORE_EMPTY && after == BORE_SHOT;
     }
+
+    /**
+     * SCOPE-M1 (review R2, acceptance 4.1 #8d): the ammo letter's kind - the shot last pushed into the breech
+     * ({@code CrewLoadStep.lastShotKind}, set when it is loaded, so a pending AP / HE switch does not show) while the gun is
+     * loaded; {@link #NONE} for an empty breech or nothing pushed in yet.
+     */
+    public static int chambered(boolean loaded, int lastShotKind) {
+        return loaded && (lastShotKind == AP || lastShotKind == HE) ? lastShotKind : NONE;
+    }
 }

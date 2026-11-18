@@ -107,7 +107,7 @@ public final class ModernCannonScopeOps {
             player.displayClientMessage(Component.literal("§e离炮镜太远"), true);
             return;
         }
-        enterAt(player, level, mount, null, be.camFwd(), be.camSide(), false);
+        enterAt(player, level, mount, null, be.camFwd(), be.camSide(), false, scopePos);   // SCOPE-M1 H1: the block is the anchor
     }
 
     public static void enterAt(ServerPlayer player, ServerLevel level, BlockPos mount, @Nullable ItemStack stack,
@@ -117,7 +117,20 @@ public final class ModernCannonScopeOps {
 
     public static void enterAt(ServerPlayer player, ServerLevel level, BlockPos mount, @Nullable ItemStack stack,
                                int camFwd, int camSide, boolean checkMountDist) {
+        enterAt(player, level, mount, stack, camFwd, camSide, checkMountDist, mount);
+    }
+
+    /**
+     * SCOPE-M1 (card 3.1.2 / 3.1.3): {@code anchor} = where the lone packets are judged from afterwards (the scope block for a
+     * block entry, else the mount); refused while the crew lays this gun (user 11-18 Q1: the two paths never share a gun).
+     */
+    public static void enterAt(ServerPlayer player, ServerLevel level, BlockPos mount, @Nullable ItemStack stack,
+                               int camFwd, int camSide, boolean checkMountDist, BlockPos anchor) {
         if (player == null || level == null || mount == null) return;
+        if (com.yourname.radaraddon.crew.CrewGun.crewHolds(level, mount)) {
+            player.displayClientMessage(net.minecraft.network.chat.Component.translatable("radaraddon.scope_m1.crew_busy"), true);
+            return;
+        }
         BlockEntity be = ExistingBlockEntities.sensorAt(level, mount);
         if (be instanceof com.yourname.radaraddon.rcws.RcwsStationBlockEntity) {
             player.displayClientMessage(Component.literal("§e把炮镜放在地上，再右键那块炮镜"), true);
@@ -145,6 +158,7 @@ public final class ModernCannonScopeOps {
             player.displayClientMessage(Component.literal("§c炮镜正在被其他玩家使用"), true);
             return;
         }
+        ScopeAloneGuard.anchor(player.getUUID(), anchor);
         CannonScopeSettings.Data mag = ModernCannonScopeBind.magOrDefault(stack);
         int rangeZero = CannonScopeSettings.readRangeZero(stack);
         boolean taovSteer = ScopeTaovBridge.tryClaim(player, level, mount);
@@ -166,12 +180,10 @@ public final class ModernCannonScopeOps {
         BlockPos mount = CannonScopeOccupancy.mountHeldBy(level, player.getUUID());
         if (mount == null) return;
         CannonScopeGpsHold gps = CannonScopeGps.get(player.getUUID());
-        ModernCannonScopeLase hit;
-        if (gps != null && gps.hasSight) {
-            hit = laseSight(level, mount, camSide, camFwd, gps.sightYaw, gps.sightPitch);
-        } else {
-            hit = laseMount(level, mount, camSide, camFwd);
-        }
+        // SCOPE-M1 (card 3.1.5, review M1): the M1 rangefinder (CrewLaser: the spot's rays, multi-return, MC-scale gates);
+        // laseMount / laseSight stay as they were (CC turrets use laseMount)
+        ModernCannonScopeLase hit = laseM1(level, mount, camSide, camFwd, gps);
+        // SCOPE-M1 (review 8.1.1 / R1): only an OK lase lays the gun (the single gun-write path: the GPS hold's superelevation)
         if (hit.ok) {
             CannonScopeAimSample samp = gps != null && gps.hasSight
                     ? CannonScopeAim.sampleModernSight(level, mount, 1f, camSide, camFwd, gps.sightYaw, gps.sightPitch)
@@ -220,6 +232,35 @@ public final class ModernCannonScopeOps {
         int range = (int) Math.round(from.distanceTo(loc));
         if (range < 1) range = 1;
         return new ModernCannonScopeLase(true, range, loc.x, loc.y, loc.z);
+    }
+
+    /**
+     * SCOPE-M1 (card 3.1.5): a lone M1 scope's lase - from the sight point along the sight line (the GPS hold's when it has
+     * one, else the gun's), {@link com.yourname.radaraddon.crew.CrewLaser#RAYS} rays to its LASE_MAX (own ship skipped), judged by
+     * {@link com.yourname.radaraddon.crew.CrewLaser#evaluate} against the scope's zero range limit. Only OK is a hit (the point on
+     * the sight line at the range read); INVALID / FAR are a miss (nothing laid).
+     */
+    public static ModernCannonScopeLase laseM1(ServerLevel level, BlockPos mount, int camSide, int camFwd, @Nullable CannonScopeGpsHold gps) {
+        if (level == null || mount == null || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) return ModernCannonScopeLase.MISS;
+        CannonScopeAimSample samp = gps != null && gps.hasSight
+                ? CannonScopeAim.sampleModernSight(level, mount, 1f, camSide, camFwd, gps.sightYaw, gps.sightPitch)
+                : CannonScopeAim.sampleModern(level, mount, 1f, camSide, camFwd);
+        if (samp == null || samp.look() == null) return ModernCannonScopeLase.MISS;
+        Vec3 from = samp.tip();
+        Vec3 look = samp.look().normalize();
+        Object ship = VS2ReflectionHelper.getShipManagingPos(level, mount);
+        long skip = ship == null ? 0L : VS2ReflectionHelper.getShipId(ship);
+        double[] d = new double[com.yourname.radaraddon.crew.CrewLaser.RAYS];
+        for (int i = 0; i < d.length; i++) {
+            double[] sd = com.yourname.radaraddon.crew.CrewLaser.spotDir(new double[]{look.x, look.y, look.z}, i);
+            double far = com.yourname.radaraddon.crew.CrewLaser.LASE_MAX;
+            WorldShipRayHit clip = WorldShipRayClip.clip(level, from, from.add(sd[0] * far, sd[1] * far, sd[2] * far), skip);
+            d[i] = clip == null || clip.miss() ? Double.NaN : from.distanceTo(clip.location());
+        }
+        com.yourname.radaraddon.crew.CrewLaseResult r = com.yourname.radaraddon.crew.CrewLaser.evaluate(d, CannonScopeBallistics.RANGE_MAX, false);
+        if (!r.ok()) return new ModernCannonScopeLase(false, r.range(), 0, 0, 0);
+        Vec3 at = from.add(look.scale(r.range()));
+        return new ModernCannonScopeLase(true, r.range(), at.x, at.y, at.z);
     }
 
     public static ModernCannonScopeLase laseSight(ServerLevel level, BlockPos mount, int camSide, int camFwd,

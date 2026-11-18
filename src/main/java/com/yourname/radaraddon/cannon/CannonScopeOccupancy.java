@@ -44,6 +44,7 @@ public final class CannonScopeOccupancy {
 
     public static void releasePlayer(UUID user) {
         if (user == null) return;
+        ScopeAloneGuard.forget(user);                                  // SCOPE-M1: the lone entry's anchor and rates go too
         for (Map<Long, UUID> map : OCCUPIED.values()) {
             map.entrySet().removeIf(e -> user.equals(e.getValue()));
         }
