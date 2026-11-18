@@ -188,6 +188,7 @@ MC 适配类：
 - 飞越：本机炮口附近（弹龄 <3 刻）不判，免得自己开炮听到“啪”。RCWS 机枪逻辑弹的客户端飞越**未做**（3.1 写的 `RcwsTracerRenderer` 接入留待后续）；入水跳弹音量 ×0.8 **未做**（包里没有音量字段）；服务端配置 `hitSfx.maxEventsPerTick` **未做**（常量 48）。
 - r5（审查 8.6 N1/N2/低）：机炮“STOP 且块变空气 → 击穿”只给动能弹（`APAutocannonProjectile`、`MachineGunProjectile` 及子类），规则移进纯类 `HitSfxRules.autocannonOutcome(…, kineticRound, …)`，台架加一例+变异；5 个混入 `require = 0` + active 日志（真游戏 5/5 行）；`HitSfxCallTag` 只在服务端写（Redirect 的 begin/take 与 `NavalApImpact` 都有 `!isClientSide`），集成服客户端线程不碰它。
 - r6（代码审查 8.8 R1–R4 + 低）：调用点 Redirect 的混入 `priority = 500`（别的模组在同点 Redirect 时对方生效、我们静默让位）；部署检查改为服务端 2 行 + 客户端 3 行、开炮后才打印、5 行齐全才部署，并加整合包 CBC jar 的 javap 核对（`@Shadow` 不受 require 管）；客户端闸按**开始播放的刻**计数（延迟命中不再扎堆），飞越也走同一上限；熔岩/蜂蜜/熔融金属入液不再静音 CBC 原声（`HitSfxMuteContext.replaced`）；关飞越开关时步兵飞越回退原 musket 声；主通道包数检查改为真实断言 251。自定义 SoundType 落 CONCRETE 照旧（记风险）。台架 182/182、变异 19/19；真游戏复跑 5 行 active，客户端每刻起播峰值 12。
+- r7（用户 11-18：“改吧，保留第一次落地”）：录像发现击穿后的弹在平地上连跳，每跳一次响一次落地声（A 道击穿后 6 次）。`HitSfxShotGate` 改为：同一发弹同一刻只报一次（连穿多块合成一声）；有过跳弹/击穿/未击穿的弹之后只保留**第一次落地**；第一下就是材质命中（土/石/水）的弹保留该命中 + 第一次落地；之后的弹跳不响；新的主命中（如跳弹后又击穿）重新给一次落地。台架 188/188、变异 22/22；容器真游戏重录：我们的声音 110 → 52 次，A/D/H 每发恰好命中 + 1 次落地。已知：一发从没打中东西、只在地上跳的弹（I 道机炮弹）会响前两次落地。
 - 混入成员名：织进同一目标类的混入，`@Unique` 静态字段同名会串用——真游戏里入水桥接因此静默失效，已改为每个混入独有前缀，台架加源码检查（经验 `工作经验/lessons/mixin-unique-static-clash.md`）。
 
 ## 4 验收（不许删改）
@@ -208,7 +209,7 @@ MC 适配类：
 ## 5 自检（交付前逐条勾）
 - [x] 已推送，提交号：见 `feat/sfx-hit-1` 最新提交（r6 代码修改提交号写在 8.9；首版代码 `8fe108fa6`）
 - [ ] 编译：Forge 全量编译待 Grok（容器无 `libs/`）。已做：新代码 39 个类对 MC 1.20.1 官方名 + Forge 47.2.0 + CBC 5.8.2 + Create 0.5.1.j 编译通过；全树 javac（缺 VS/TAOV/5.8.3edited 等 jar，5783 个无关错误）中，落在本次新增行和新文件上的错误 0 个。
-- [x] 相关测试全跑：`test_hit_sfx.py` 182/182 + 源码约束 ok；`--mutate` 19/19 杀死；`verify_hit_audio.py` PASS（216 文件、3.78 MB、81 事件）；`workspace.py check` PASS。
+- [x] 相关测试全跑：`test_hit_sfx.py` 188/188 + 源码约束 ok；`--mutate` 22/22 杀死；`verify_hit_audio.py` PASS（216 文件、3.78 MB、81 事件）；`workspace.py check` PASS。
 - [x] 回归在旧代码上失败：`--only=bounce-maps` → `FAIL 1b steel bounce`、`FAIL L7 tag default`；混入同名字段：临时改回同名，源码检查报 `shares ['radar$hsfxHitLooked']`，改回后 ok。
 - [x] 无吞异常：桥接失败记一次 WARN 带堆栈后停用；节流器/单弹闸在 `ServerStoppedEvent`、`LevelEvent.Unload` 清；客户端闸登出清。
 - [x] 协议/存档/注册：新通道 `radaraddon:hitsfx`=1；主通道 377/251、ext 13 未改；无 NBT/SavedData；只新增 81 个 SoundEvent ID。
