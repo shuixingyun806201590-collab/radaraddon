@@ -28,6 +28,11 @@ import org.valkyrienskies.mod.common.world.RaycastUtilsKt;
  * set by the hull's size ({@link VehicleCamRules#distance}), aimed by the mouse in world space, horizon level (no hull roll /
  * pitch), the pivot's vertical bounce smoothed, pulled in in front of blocks and other ships (own hull ignored).
  * <p>
+ * CAM-1b (user 11-18 "third person still shakes a little"; card {@code 2026-11-18-cam1b-chase-steady}, measured first): the
+ * pivot's horizontal position runs through a Holt tracker ({@link VehicleCamRules#holt}) instead of following VS's uneven
+ * drawing of the moving hull; occlusion uses five rays, pulls in at once and lets out after a hold ({@link VehicleCamRules#clip});
+ * the hull box's centre (ship-local) and the rule distance are eased; every filter steps once a rendered frame.
+ * <p>
  * While active, {@link CameraOwnership#detachedWorldCamera()} is true, so VS stops pinning the camera to the seat (the shared
  * {@code MixinVSGameUtilsKtLaserPodCamera} path every detached camera uses); the pose is set in {@code ComputeCameraAngles}
  * (position via {@link CameraPositions}). State is refreshed once per frame (render tick start), cheap to ask from the mixin.
@@ -39,10 +44,14 @@ public final class VehicleChaseCam {
 
     private static volatile boolean active;
     private static Object ship;
-    private static long shipId;
-    private static double pivotY = Double.NaN;
-    private static long lastNanos;
+    private static long shipId, stateShip;
     private static boolean broken;
+    // filters (render thread): reset whenever the camera stops or the ship changes
+    private static double pivotY = Double.NaN, px = Double.NaN, pvx, pz = Double.NaN, pvz;
+    private static double cx = Double.NaN, cy = Double.NaN, cz = Double.NaN, ruleDist = Double.NaN, camDist = Double.NaN, hold;
+    private static long lastFrameNanos;
+    private static double frameDt, realDt;
+    private static boolean stepped;
 
     /** This frame the ground-vehicle chase camera owns the view. */
     public static boolean active() {
@@ -52,12 +61,25 @@ public final class VehicleChaseCam {
     @SubscribeEvent
     public static void frame(TickEvent.RenderTickEvent e) {
         if (e.phase != TickEvent.Phase.START) return;
+        long now = System.nanoTime();
+        double[] fd = VehicleCamRules.frameDt(lastFrameNanos, now);       // review 8.4: real time for the tracker, capped for the rest
+        realDt = fd[0];
+        frameDt = fd[1];
+        lastFrameNanos = now;
+        stepped = false;
         Object s = eligibleShip(Minecraft.getInstance());
-        boolean now = s != null;
-        if (!now) pivotY = Double.NaN;
+        boolean on = s != null;
+        long id = on ? VsPhysics.shipId(s) : 0;
+        if (!on || id != stateShip) reset();
+        stateShip = id;
         ship = s;
-        shipId = now ? VsPhysics.shipId(s) : 0;
-        active = now;
+        shipId = id;
+        active = on;
+    }
+
+    static void reset() {
+        pivotY = px = pz = cx = cy = cz = ruleDist = camDist = Double.NaN;
+        pvx = pvz = hold = 0;
     }
 
     static Object eligibleShip(Minecraft mc) {
@@ -81,27 +103,36 @@ public final class VehicleChaseCam {
         if (mc.player == null || mc.level == null || s == null || CameraOwnership.feedCapturing()) return;
         AABB lb = VsPhysics.localBounds(s);
         if (lb == null) return;
-        Vec3 c = VsPhysics.pointToWorld(s, lb.getCenter(), true);
+        // filters advance once a rendered frame (a second ComputeCameraAngles in the same frame reuses them)
+        double dt = stepped ? 0 : frameDt, rdt = stepped ? 0 : realDt;
+        stepped = true;
+        Vec3 lc = lb.getCenter();
+        cx = VehicleCamRules.follow(cx, lc.x, dt, VehicleCamRules.TAU_BOUNDS);
+        cy = VehicleCamRules.follow(cy, lc.y, dt, VehicleCamRules.TAU_BOUNDS);
+        cz = VehicleCamRules.follow(cz, lc.z, dt, VehicleCamRules.TAU_BOUNDS);
+        ruleDist = VehicleCamRules.follow(ruleDist, VehicleCamRules.distance(lb.getXsize(), lb.getYsize(), lb.getZsize()), dt, VehicleCamRules.TAU_BOUNDS);
+        Vec3 c = VsPhysics.pointToWorld(s, new Vec3(cx, cy, cz), true);
         if (c == null) return;
-        long t = System.nanoTime();
-        double dt = lastNanos == 0 ? 0 : Math.min(0.1, Math.max(0, (t - lastNanos) / 1e9));
-        lastNanos = t;
+        // review 8.4: the tracker steps over the real frame time (a stall is no lunge) and stays within MAX_LEAD (no overshoot)
+        double[] tk = VehicleCamRules.track(px, pvx, pz, pvz, c.x, c.z, rdt);
+        px = tk[0];
+        pvx = tk[1];
+        pz = tk[2];
+        pvz = tk[3];
         pivotY = VehicleCamRules.follow(pivotY, c.y + VehicleCamRules.pivotLift(lb.getYsize()), dt, VehicleCamRules.TAU_VERTICAL);
-        Vec3 pivot = new Vec3(c.x, pivotY, c.z);
+        Vec3 pivot = new Vec3(px, pivotY, pz);
         float pt = (float) e.getPartialTick();
         float yaw = mc.player.getViewYRot(pt);
         float pitch = (float) VehicleCamRules.pitch(mc.player.getViewXRot(pt));
         Vec3 look = Vec3.directionFromRotation(pitch, yaw);
-        double dist = VehicleCamRules.distance(lb.getXsize(), lb.getYsize(), lb.getZsize());
-        Vec3 want = pivot.subtract(look.scale(dist));
         try {
-            BlockHitResult hit = RaycastUtilsKt.clipIncludeShips(mc.level,
-                    new ClipContext(pivot, want, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, mc.player), true, shipId);
-            if (hit != null && hit.getType() != HitResult.Type.MISS) {
-                double d = Math.max(0.5, pivot.distanceTo(hit.getLocation()) - VehicleCamRules.CLIP_MARGIN);
-                want = pivot.subtract(look.scale(d));
-            }
+            double allowed = Math.max(VehicleCamRules.CLIP_MIN, Math.min(ruleDist, nearestHit(mc, pivot, look, ruleDist)));
+            double[] cd = VehicleCamRules.clip(camDist, hold, allowed, dt);
+            camDist = cd[0];
+            hold = cd[1];
+            Vec3 want = pivot.subtract(look.scale(camDist));
             CameraPositions.set(e.getCamera(), want);
+            last = want;
         } catch (ReflectiveOperationException | RuntimeException | LinkageError ex) {
             // no camera position method / VS API changed: give the view back to VS for the rest of the session, say why once
             broken = true;
@@ -112,8 +143,26 @@ public final class VehicleChaseCam {
         e.setYaw(yaw);
         e.setPitch(pitch);
         e.setRoll(0);
-        last = want;
         lastPivot = pivot;
+    }
+
+    /**
+     * Distance from the pivot to the nearest block / other ship along the camera line, less the margin (own hull ignored): five
+     * rays - the centre one and RAY_SPREAD up / down / left / right of it - so a ray grazing an edge does not flicker. +inf: clear.
+     */
+    static double nearestHit(Minecraft mc, Vec3 pivot, Vec3 look, double dist) {
+        Vec3 right = look.cross(new Vec3(0, 1, 0));
+        right = right.lengthSqr() < 1e-6 ? new Vec3(1, 0, 0) : right.normalize();
+        Vec3 up = right.cross(look).normalize();
+        double sp = VehicleCamRules.RAY_SPREAD, best = Double.POSITIVE_INFINITY;
+        Vec3[] offs = {Vec3.ZERO, up.scale(sp), up.scale(-sp), right.scale(sp), right.scale(-sp)};
+        for (Vec3 o : offs) {
+            Vec3 from = pivot.add(o), to = pivot.subtract(look.scale(dist)).add(o);
+            BlockHitResult hit = RaycastUtilsKt.clipIncludeShips(mc.level, new ClipContext(from, to, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, mc.player),
+                    true, shipId);
+            if (hit != null && hit.getType() != HitResult.Type.MISS) best = Math.min(best, from.distanceTo(hit.getLocation()) - VehicleCamRules.CLIP_MARGIN);
+        }
+        return best;
     }
 
     /** Last pose (tests / debug overlay). */
@@ -123,7 +172,7 @@ public final class VehicleChaseCam {
     public static void loggingOut(ClientPlayerNetworkEvent.LoggingOut e) {
         active = false;
         ship = null;
-        pivotY = Double.NaN;
+        reset();
         GroundVehicles.clear();
     }
 }

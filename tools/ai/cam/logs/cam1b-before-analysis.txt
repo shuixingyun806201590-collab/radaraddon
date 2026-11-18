@@ -1,0 +1,109 @@
+CAM-1b jitter before - 1642 frames
+
+J1 stopped, still: 135 frames 21.7 fps, hull ground speed 0.0 m/s, ComputeCameraAngles calls/frame 1..1, final yaw - camera yaw max 0.0000 deg, final roll max 0.0000
+  cam x (world)   shake RMS   0.0000 m  p-p  0.0000  main  6.4 Hz  corr(pt) +0.00
+  cam y (world)   shake RMS   0.0000 m  p-p  0.0000  main  0.2 Hz  corr(pt) -0.02
+  cam z (world)   shake RMS   0.0000 m  p-p  0.0000  main  4.0 Hz  corr(pt) +0.10
+  cam-hull x      shake RMS   0.0000 m  p-p  0.0000  main  0.0 Hz  corr(pt) +0.00
+  cam-hull y      shake RMS   0.0000 m  p-p  0.0000  main  0.2 Hz  corr(pt) -0.02
+  cam-hull z      shake RMS   0.0000 m  p-p  0.0000  main  4.2 Hz  corr(pt) -0.08
+  distance        shake RMS   0.0000 m  p-p  0.0000  main  4.2 Hz  corr(pt) +0.09
+  yaw             shake RMS   0.0000 deg  p-p  0.0000  main  0.0 Hz  corr(pt) +0.00
+  pitch           shake RMS   0.0000 deg  p-p  0.0000  main  5.8 Hz  corr(pt) +0.00
+  hull yaw        shake RMS   0.0000 deg  p-p  0.0000  main  0.0 Hz  corr(pt) +0.00
+
+J2 stopped, rocking: 167 frames 24.7 fps, hull ground speed 0.0 m/s, ComputeCameraAngles calls/frame 1..1, final yaw - camera yaw max 0.0000 deg, final roll max 0.0000
+  cam x (world)   shake RMS   0.0024 m  p-p  0.0083  main  2.9 Hz  corr(pt) -0.02
+  cam y (world)   shake RMS   0.0212 m  p-p  0.0700  main  2.9 Hz  corr(pt) +0.06
+  cam z (world)   shake RMS   0.0008 m  p-p  0.0033  main  2.2 Hz  corr(pt) +0.00
+  cam-hull x      shake RMS   0.0000 m  p-p  0.0000  main  0.0 Hz  corr(pt) +0.00
+  cam-hull y      shake RMS   0.0633 m  p-p  0.2032  main  2.9 Hz  corr(pt) -0.04
+  cam-hull z      shake RMS   0.0000 m  p-p  0.0000  main  3.2 Hz  corr(pt) +0.01
+  distance        shake RMS   0.0000 m  p-p  0.0000  main  2.8 Hz  corr(pt) -0.01
+  yaw             shake RMS   0.0000 deg  p-p  0.0000  main  0.0 Hz  corr(pt) +0.00
+  pitch           shake RMS   0.0000 deg  p-p  0.0000  main  1.9 Hz  corr(pt) +0.00
+  hull yaw        shake RMS   0.0087 deg  p-p  0.0354  main  5.1 Hz  corr(pt) +0.21
+
+J3 3 m/s rocking: 152 frames 22.8 fps, hull ground speed 2.9 m/s, ComputeCameraAngles calls/frame 1..1, final yaw - camera yaw max 0.0000 deg, final roll max 0.0000
+  cam x (world)   shake RMS   0.0023 m  p-p  0.0078  main  3.0 Hz  corr(pt) +0.21
+  cam y (world)   shake RMS   0.0212 m  p-p  0.0724  main  3.0 Hz  corr(pt) +0.07
+  cam z (world)   shake RMS   0.0274 m  p-p  0.1483  main  3.0 Hz  corr(pt) -0.03
+  cam-hull x      shake RMS   0.0000 m  p-p  0.0000  main  0.0 Hz  corr(pt) +0.00
+  cam-hull y      shake RMS   0.0630 m  p-p  0.2258  main  3.0 Hz  corr(pt) +0.14
+  cam-hull z      shake RMS   0.0000 m  p-p  0.0000  main  2.7 Hz  corr(pt) -0.12
+  distance        shake RMS   0.0000 m  p-p  0.0000  main  2.7 Hz  corr(pt) +0.10
+  yaw             shake RMS   0.0000 deg  p-p  0.0000  main  0.0 Hz  corr(pt) +0.00
+  pitch           shake RMS   0.0000 deg  p-p  0.0000  main  0.6 Hz  corr(pt) +0.00
+  hull yaw        shake RMS   0.0086 deg  p-p  0.0347  main  5.2 Hz  corr(pt) -0.06
+
+J4 10 m/s rocking: 146 frames 21.4 fps, hull ground speed 9.6 m/s, ComputeCameraAngles calls/frame 1..1, final yaw - camera yaw max 0.0000 deg, final roll max 0.0000
+  cam x (world)   shake RMS   0.0022 m  p-p  0.0084  main  3.1 Hz  corr(pt) +0.02
+  cam y (world)   shake RMS   0.0214 m  p-p  0.0711  main  3.1 Hz  corr(pt) -0.05
+  cam z (world)   shake RMS   0.0799 m  p-p  0.4999  main  3.5 Hz  corr(pt) -0.01
+  cam-hull x      shake RMS   0.0000 m  p-p  0.0000  main  0.0 Hz  corr(pt) +0.00
+  cam-hull y      shake RMS   0.0593 m  p-p  0.1989  main  3.1 Hz  corr(pt) +0.05
+  cam-hull z      shake RMS   0.0000 m  p-p  0.0000  main  6.9 Hz  corr(pt) +0.01
+  distance        shake RMS   0.0000 m  p-p  0.0000  main  6.7 Hz  corr(pt) +0.02
+  yaw             shake RMS   0.0000 deg  p-p  0.0000  main  0.0 Hz  corr(pt) +0.00
+  pitch           shake RMS   0.0000 deg  p-p  0.0000  main  7.7 Hz  corr(pt) +0.00
+  hull yaw        shake RMS   0.0081 deg  p-p  0.0351  main  5.3 Hz  corr(pt) -0.22
+
+J5 10 m/s smooth: 158 frames 23.9 fps, hull ground speed 9.8 m/s, ComputeCameraAngles calls/frame 1..1, final yaw - camera yaw max 0.0000 deg, final roll max 0.0000
+  cam x (world)   shake RMS   0.0000 m  p-p  0.0000  main  4.4 Hz  corr(pt) +0.00
+  cam y (world)   shake RMS   0.0000 m  p-p  0.0000  main  3.5 Hz  corr(pt) -0.13
+  cam z (world)   shake RMS   0.0759 m  p-p  0.4291  main  3.5 Hz  corr(pt) -0.02
+  cam-hull x      shake RMS   0.0000 m  p-p  0.0000  main  0.0 Hz  corr(pt) +0.00
+  cam-hull y      shake RMS   0.0000 m  p-p  0.0000  main  3.5 Hz  corr(pt) -0.13
+  cam-hull z      shake RMS   0.0000 m  p-p  0.0000  main  5.3 Hz  corr(pt) -0.01
+  distance        shake RMS   0.0000 m  p-p  0.0000  main  5.3 Hz  corr(pt) +0.01
+  yaw             shake RMS   0.0000 deg  p-p  0.0000  main  0.0 Hz  corr(pt) +0.00
+  pitch           shake RMS   0.0000 deg  p-p  0.0000  main  3.5 Hz  corr(pt) +0.00
+  hull yaw        shake RMS   0.0000 deg  p-p  0.0000  main  0.0 Hz  corr(pt) +0.00
+
+J6 10 m/s rocking + yaw wobble: 165 frames 24.5 fps, hull ground speed 9.8 m/s, ComputeCameraAngles calls/frame 1..1, final yaw - camera yaw max 0.0000 deg, final roll max 0.0000
+  cam x (world)   shake RMS   0.0024 m  p-p  0.0086  main  3.0 Hz  corr(pt) +0.13
+  cam y (world)   shake RMS   0.0219 m  p-p  0.0737  main  3.0 Hz  corr(pt) +0.03
+  cam z (world)   shake RMS   0.0774 m  p-p  0.3331  main  3.0 Hz  corr(pt) -0.09
+  cam-hull x      shake RMS   0.0000 m  p-p  0.0000  main  0.0 Hz  corr(pt) +0.00
+  cam-hull y      shake RMS   0.0646 m  p-p  0.2151  main  3.0 Hz  corr(pt) +0.10
+  cam-hull z      shake RMS   0.0000 m  p-p  0.0000  main  4.3 Hz  corr(pt) -0.07
+  distance        shake RMS   0.0000 m  p-p  0.0000  main  4.3 Hz  corr(pt) +0.08
+  yaw             shake RMS   0.0000 deg  p-p  0.0000  main  0.0 Hz  corr(pt) +0.00
+  pitch           shake RMS   0.0000 deg  p-p  0.0000  main  2.1 Hz  corr(pt) +0.00
+  hull yaw        shake RMS   0.2078 deg  p-p  0.8114  main  1.6 Hz  corr(pt) -0.16
+
+J7 3 m/s rocking, camera low over 1-high bumps: 139 frames 20.9 fps, hull ground speed 2.9 m/s, ComputeCameraAngles calls/frame 1..1, final yaw - camera yaw max 0.0000 deg, final roll max 0.0000
+  cam x (world)   shake RMS   0.0023 m  p-p  0.0087  main  3.0 Hz  corr(pt) +0.05
+  cam y (world)   shake RMS   0.1282 m  p-p  0.8977  main  3.6 Hz  corr(pt) +0.08
+  cam z (world)   shake RMS   0.3477 m  p-p  2.3311  main  2.8 Hz  corr(pt) +0.06
+  cam-hull x      shake RMS   0.0000 m  p-p  0.0000  main  0.0 Hz  corr(pt) +0.00
+  cam-hull y      shake RMS   0.1439 m  p-p  0.8942  main  3.0 Hz  corr(pt) +0.05
+  cam-hull z      shake RMS   0.3465 m  p-p  2.3606  main  2.8 Hz  corr(pt) +0.06
+  distance        shake RMS   0.3711 m  p-p  2.5285  main  2.8 Hz  corr(pt) -0.06
+  yaw             shake RMS   0.0000 deg  p-p  0.0000  main  0.0 Hz  corr(pt) +0.00
+  pitch           shake RMS   0.0000 deg  p-p  0.0000  main  3.1 Hz  corr(pt) +0.00
+  hull yaw        shake RMS   0.0085 deg  p-p  0.0328  main  5.2 Hz  corr(pt) -0.13
+
+J8 stopped, hull bounds change every 1.5 s: 170 frames 25.4 fps, hull ground speed 1.2 m/s, ComputeCameraAngles calls/frame 1..1, final yaw - camera yaw max 0.0000 deg, final roll max 0.0000
+  cam x (world)   shake RMS   0.0000 m  p-p  0.0000  main  6.4 Hz  corr(pt) +0.00
+  cam y (world)   shake RMS   0.1089 m  p-p  0.8362  main  3.0 Hz  corr(pt) +0.02
+  cam z (world)   shake RMS   0.1749 m  p-p  1.3420  main  3.0 Hz  corr(pt) -0.02
+  cam-hull x      shake RMS   0.0000 m  p-p  0.0000  main  0.0 Hz  corr(pt) +0.00
+  cam-hull y      shake RMS   0.1118 m  p-p  0.8690  main  3.7 Hz  corr(pt) +0.03
+  cam-hull z      shake RMS   0.4117 m  p-p  3.1585  main  3.0 Hz  corr(pt) -0.02
+  distance        shake RMS   0.4262 m  p-p  3.2699  main  3.0 Hz  corr(pt) +0.02
+  yaw             shake RMS   0.0000 deg  p-p  0.0000  main  0.0 Hz  corr(pt) +0.00
+  pitch           shake RMS   0.0000 deg  p-p  0.0000  main  0.9 Hz  corr(pt) +0.00
+  hull yaw        shake RMS   0.0000 deg  p-p  0.0000  main  0.0 Hz  corr(pt) +0.00
+
+J9 0 -> 10 -> 0 m/s steps: 168 frames 24.3 fps, hull ground speed 4.2 m/s, ComputeCameraAngles calls/frame 1..1, final yaw - camera yaw max 0.0000 deg, final roll max 0.0000
+  cam x (world)   shake RMS   0.0000 m  p-p  0.0000  main  9.8 Hz  corr(pt) +0.00
+  cam y (world)   shake RMS   0.0000 m  p-p  0.0000  main  9.8 Hz  corr(pt) +0.00
+  cam z (world)   shake RMS   0.0465 m  p-p  0.4117  main  3.7 Hz  corr(pt) -0.10
+  cam-hull x      shake RMS   0.0000 m  p-p  0.0000  main  0.0 Hz  corr(pt) +0.00
+  cam-hull y      shake RMS   0.0000 m  p-p  0.0000  main  1.2 Hz  corr(pt) +0.00
+  cam-hull z      shake RMS   0.0000 m  p-p  0.0000  main  3.3 Hz  corr(pt) +0.08
+  distance        shake RMS   0.0000 m  p-p  0.0000  main  3.3 Hz  corr(pt) -0.08
+  yaw             shake RMS   0.0000 deg  p-p  0.0000  main  0.0 Hz  corr(pt) +0.00
+  pitch           shake RMS   0.0000 deg  p-p  0.0000  main  9.8 Hz  corr(pt) +0.00
+  hull yaw        shake RMS   0.0000 deg  p-p  0.0000  main  0.0 Hz  corr(pt) +0.00
