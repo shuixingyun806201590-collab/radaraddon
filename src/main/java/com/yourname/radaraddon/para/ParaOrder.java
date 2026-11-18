@@ -57,9 +57,9 @@ public final class ParaOrder {
      */
     final long seq;
     private static long nextSeq;
-    /** Single file (user 11-18): the walker ahead of him at the same entry is closer than ParaRules.FILE_GAP - stand. */
+    /** Single file (user 11-18): a walker ahead of him at the same entry is closer than ParaRules.FILE_GAP - stand. */
     boolean fileHold;
-    /** That walker (looked at while standing), or null. */
+    /** The nearest walker ahead (looked at while standing), or null. */
     @Nullable UUID ahead;
 
     ParaOrder(UUID trooper, UUID owner, ResourceKey<Level> dim, long shipId, HullSnapshot snap, boolean exit, BlockPos seat, int[] seatL,

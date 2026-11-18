@@ -25,8 +25,8 @@ public final class ParaRules {
      */
     public static final double QUEUE_STEP = 2.0, ARRIVE = 1.0, DETOUR_MARGIN = 2.0;
     /**
-     * User 11-18 (PA-3 revision 3): boarding walkers go in single file - a walker stands while the one ahead of him at the
-     * same entry (the next lower place in the queue, K7) is closer than this, and starts again once he is this far off.
+     * User 11-18 (PA-3 revision 3): boarding walkers go in single file - a walker stands while any walker ahead of him at
+     * the same entry (a lower place in the queue, K7) is closer than this, and starts again once they are all this far off.
      */
     public static final double FILE_GAP = 2.0;
     /**
@@ -68,8 +68,8 @@ public final class ParaRules {
     }
 
     /**
-     * Single file (user 11-18): stand while the walker ahead of him at the same entry is closer than {@link #FILE_GAP};
-     * none ahead (not a number): walk.
+     * Single file (user 11-18): stand while the nearest walker ahead of him at the same entry is closer than
+     * {@link #FILE_GAP}; none ahead (not a number): walk.
      */
     public static boolean fileHold(double distToAhead) {
         return Double.isFinite(distToAhead) && distToAhead < FILE_GAP;
