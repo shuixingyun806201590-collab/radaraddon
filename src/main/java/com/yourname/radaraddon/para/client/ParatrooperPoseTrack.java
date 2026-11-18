@@ -16,8 +16,10 @@ public final class ParatrooperPoseTrack {
     long since;
     /** Last game tick stepped, -1 before the first. */
     long tick = -1;
-    /** Last game tick he was seen riding a carrier, -1 never. */
+    /** Last game tick he was seen aboard (riding a carrier or a troop seat), -1 never. */
     long onCarrierAt = -1;
+    /** His renderer's own drop at the last tick stepped (the troop seat's, else 0); NaN not known. */
+    float lastOwnDrop = Float.NaN;
     /** The shown pose at the last tick and the one before it (drawn between them). */
     final float[] shown = ParaJumpPoses.blank(), prev = ParaJumpPoses.blank();
     /** The model's own values, read each frame before any are overridden. */
