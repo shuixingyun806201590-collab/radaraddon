@@ -376,3 +376,56 @@
   - **N1（中）手动模式“不加弹道修正”在接口上没落点。** `CrewGunBackend` 只有 `aim(level, ship, worldPoint, tick)`（`CrewGunBackend.java:29`），后端经 `GroundGunnery.aimAt` 按点解弹道。**`7b74dbbbe` 已按此改（`manualAim`），与 §8.7 原审建议一致，已关闭：**手动模式下胶水取 **瞄准点 = 目镜 + 镜线方向 × `RangeZero`**（世界坐标、过 `inWorld`）走原 `aim`，弹道解自然给出归零抬高角；不新增后端方法、不绕开 `GroundGunnery`（GV-17）。`zeroElevation` 已从 `crew/` 去掉。
   - **N2（低）客户端合成目镜的坐标与分层。** 客户端炮实体在船坞坐标，`eyeWorldOnPoce` 的结果要再经船的渲染变换到世界（同 P3 `CrewGunView` 处理 sight 的做法）；`crew/client/` 引 `cannon.CannonScopeAttachments` 时，在 §4.1 层契约里写明允许（只引这一个公共静态算式），或经 `CrewGunBackend` 一侧的客户端适配类转一手。
 - **结论：可开工。** 抽查方与原审卡方（§8.7）一致；§4 三条改写申请抽查方同意。N2 由执行者开工时在卡上写定。
+
+### 8.8 代码审查（11-18，Opus 5.5 审卡会话；`feat/crew-p3s-scope@ba522c457`）
+- 交付物：基线是整合线 `773ba11ce`，也就是当前整合线头；`git merge-tree` 无冲突。
+- 本审查环境复跑：
+  - `test_crew_rules.py`：298/298，变异 134/134（`--mutate`）；
+  - 层契约：`crew/`、`crew/client/` 不引用地面 AI、TAOV，也不越界引用炮镜类。
+  - 容器 30/30 和 P3 回归 21/21 是执行者在 TK-017 台上的结果，日志在 `tools/ai/crew/logs/p3s-*.txt`，本环境没有复跑。
+- **结论：通过，可以合线。** 没有阻断、高、中问题；有 1 条需用户拍板（不挡合线）、2 条低。
+
+**逐项核对**
+1. **S1**：
+   - `CannonScopeInteract.tryEnter` 开头拒绝。客户端请求、炮实体交互、炮的构件三条进镜路径都经过它。拒绝时只发提示和一行日志，不发 `EnterCannonScopePacket`。
+   - `CannonScopeBlock.use`：保留存档里旧占用者自己退出的分支，其余进镜一律拒绝；绑定分支（潜行右键）没动。
+   - 挂上、取下、扳手翻面在 `CannonScopeInteract` 的其他分支里，没改。
+   - 现代炮镜没碰。
+2. **B1 (b′)**：
+   - 全分支没有任何 `tryOccupy` / 占用写入。
+   - 我核了两条主通道包的服务端拦截：`ScopeTaovBridgeInner.tryFire` 第一行就查 `isOccupiedBy`（L105），`CannonScopeRangeZeroPacket` 也查（handle L41 附近）。车组从不占用，所以车组炮手伪造这两个包都会在第一行被拒。按代码已证，“真 TAOV 路径拦截”这一条的运行待验可以降为一般游戏内检查。
+   - 手动瞄点 `layPoint / manualAim`：原点 + 方向 × max(RangeZero, 50)，交给 P3 原有的火控去解，**同一个弹道解**（采纳 §8.7 的建议）。
+   - `steer` 在炮座本地角上累加并夹限位；`localToWorld / worldToLocal` 用船的三根轴做基，归一化后可以容许缩放的船。
+3. **`CrewScopeRead` 抽取**：
+   - `handHeld` 与原 `GroundGunBackend.scopeHeld` 逐行相同（占用者在船所在维度或船坞维度、TAOV 认领）。
+   - 新增的 optics 读取符合要求：20 刻缓存；炮膛空时沿用上次弹道，第一次读不到则用默认值；读弹异常和读眼点失败都按船只记一次日志；`forget / clear` 会清这些表。
+   - 不引用地面 AI 和 TAOV（`ScopeTaovBridge.claimForPlayer` 只读静态表，不会加载 `ScopeTaovBridgeInner`）。
+4. **协议 / 包**：
+   - `crew` 协议 3；optics 包 id 3（S2C）；`CrewGunPacket` 的 flags 第 1 位为 manual，原字节不变；
+   - `CrewGunOptics` 紧凑构造器做全量夹取：分划名截断、倍率、归零 0–500、侧边 ±1、俯仰范围、弹道参数；网络解码同样经过夹取；
+   - 服务端校验沿用 P3。客户端伪造 `manual` 位也只是改用归零距离当瞄准点，不会多出任何能力。
+5. **客户端**：
+   - 手动模式经 `MovementInputUpdateEvent` 清零移动输入，转炮读的是按键本身，不受影响；
+   - 切回鼠标模式时，把玩家视角对到期望方向；
+   - `CannonScopeOptics` 只新增两个方法，原 `renderBattery` 没动；
+   - `CrewGunSightBook` 按四个出口清理（离座类、删船 / 回池、停服、后端变了）。
+6. **§6.4 的七条偏离**：
+   - 1、2、4、5、7 认可。第 7 条是火控在默认弹道射程边缘时低弧解不单调，与本卡无关，我同意不在本卡改。
+   - 第 6 条（旧放置方块的拒绝分支只过了编译）列入运行待验即可，这个分支只是两行。
+   - **第 3 条须用户拍板，见下。**
+
+**须用户拍板（不挡合线）**
+- **U1 归零距离改不了**：S1 之后没有任何地方能改 T0 炮镜的归零，手动模式就固定按挂上时的归零（未设为 50 格）。两种做法：
+  - (a) 车组视角里加一个“调归零”键，`radaraddon:crew` 新增一个 C2S 包（协议升 4），服务端校验这名玩家是这条船的炮手、这座炮座上确实挂着炮镜，再写回挂件；
+  - (b) 在 T0 炮镜物品的设置界面里加归零，挂上之前设好，不动协议，但改的时候要取下来重挂。
+  - 我倾向 (a)，手感接近原来的炮镜；可作为一张小卡。
+
+**低**
+- **L1** `CannonScopeInteract` 里 `ALONE_ENTRY=false` 之后保留了整段旧进镜代码“供参考”，成了死代码。建议删掉，在注释里指向本卡和提交号即可；不删也不影响行为。
+- **L2** `refuseAlone` 每次点击都打一行 INFO 日志，玩家连点会刷屏。改成按玩家每 5 秒最多一次，或降为 DEBUG。
+
+**运行待验（整模组构建后）**：
+- 真 TAOV 炮上手动模式的抬高角；
+- 旧放置方块的拒绝提示；
+- 专用服启动不加载客户端类；
+- 夜视 / 热像不涉及（只做 T0）。
