@@ -32,6 +32,7 @@ public final class CreativeSubTabState {
 	private static boolean selectHookSeen;
 	private static boolean outsideHookSeen;
 	private static boolean pressedOnce;
+	private static long switchedAt;
 	private static final Map<CreativeSubTab, Integer> COUNTS = new EnumMap<>(CreativeSubTab.class);
 	private static final Map<Item, CreativeSubTab> CACHE = new IdentityHashMap<>();
 	private static CreativeSubTabDropdown dropdown;
@@ -71,6 +72,9 @@ public final class CreativeSubTabState {
 	/** Button press: switch sub-category and let vanilla re-select the tab (resets the scroll bar too). */
 	static void select(CreativeSubTab sub) {
 		pressedOnce = true;
+		if (sub != current) {
+			switchedAt = System.currentTimeMillis();
+		}
 		current = sub;
 		if (!(Minecraft.getInstance().screen instanceof CreativeModeInventoryScreen screen) || !ourTabSelected) {
 			return;
@@ -202,6 +206,11 @@ public final class CreativeSubTabState {
 			}
 		}
 		return false;
+	}
+
+	/** When the sub-category last changed (drives the grid re-scan sweep). */
+	static long switchedAt() {
+		return switchedAt;
 	}
 
 	static boolean selectHookSeen() {

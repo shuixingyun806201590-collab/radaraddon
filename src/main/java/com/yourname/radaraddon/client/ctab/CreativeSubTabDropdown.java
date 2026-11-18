@@ -32,9 +32,14 @@ public class CreativeSubTabDropdown extends AbstractWidget {
 	static final int C_ROW_HOVER = 0x333CFF6A;
 	static final int C_ROW_SEL = 0x5530A050;
 
+	/** Unfold / fold time in ms (ease-out cubic); rows "print" in order while it unfolds. */
+	static final float OPEN_MS = 180F;
+	static final float CLOSE_MS = 120F;
+
 	private final int rightEdge;
 	private boolean expanded;
 	private boolean showCounts = true;
+	private long animStart;
 
 	/** @param rightEdge x the box ends at (2 px left of the GUI); @param maxWidth room between screen edge and GUI */
 	public CreativeSubTabDropdown(int rightEdge, int y, int maxWidth) {
@@ -70,12 +75,35 @@ public class CreativeSubTabDropdown extends AbstractWidget {
 		if (expanded) {
 			expanded = false;
 			height = HEADER_H;
+			animStart = System.currentTimeMillis();
 		}
 	}
 
 	private void toggle() {
 		expanded = !expanded;
-		height = expanded ? HEADER_H + CreativeSubTab.values().length * ROW_H + 2 : HEADER_H;
+		height = expanded ? HEADER_H + listHeight() : HEADER_H;
+		animStart = System.currentTimeMillis();
+	}
+
+	private static int listHeight() {
+		return CreativeSubTab.values().length * ROW_H + 2;
+	}
+
+	/** 0 = folded, 1 = fully open; eases while animating. Hit-testing uses the final size at once. */
+	float openFraction() {
+		float t = (System.currentTimeMillis() - animStart) / (expanded ? OPEN_MS : CLOSE_MS);
+		t = Math.max(0F, Math.min(1F, t));
+		float e = 1F - (1F - t) * (1F - t) * (1F - t);
+		return expanded ? e : 1F - e;
+	}
+
+	private static float pulse() {
+		return 0.5F + 0.5F * (float) Math.sin(System.currentTimeMillis() / 420.0);
+	}
+
+	private static int withAlpha(int rgb, float a) {
+		int alpha = Math.max(0x08, Math.min(0xFF, (int) (((rgb >>> 24) & 0xFF) * a)));
+		return (alpha << 24) | (rgb & 0xFFFFFF);
 	}
 
 	@Override
@@ -100,17 +128,32 @@ public class CreativeSubTabDropdown extends AbstractWidget {
 		int w = width;
 		CreativeSubTab cur = CreativeSubTabState.current();
 		setMessage(Component.translatable(cur.langKey()));
+		float open = openFraction();
+		int listH = Math.round(listHeight() * open);
+		int boxH = HEADER_H + listH;
+		long now = System.currentTimeMillis();
+		float pulse = pulse();
 
 		// box: drop shadow, gradient body, border, accent corners (RadarGuiTheme.drawWindow in small)
-		g.fill(x + 2, y + 2, x + w + 2, y + height + 2, 0x50000000);
-		g.fillGradient(x, y, x + w, y + height, C_BG, C_BG_LIGHT);
+		g.fill(x + 2, y + 2, x + w + 2, y + boxH + 2, 0x50000000);
+		g.fillGradient(x, y, x + w, y + boxH, C_BG, C_BG_LIGHT);
 		g.fill(x, y, x + w, y + HEADER_H, C_HEADER);
+		g.fillGradient(x, y, x + w, y + HEADER_H, 0x223CFF6A, 0x00000000);
 		boolean headHover = mx >= x && mx < x + w && my >= y && my < y + HEADER_H;
 		if (headHover) g.fill(x + 1, y + 1, x + w - 1, y + HEADER_H - 1, C_ROW_HOVER);
-		border(g, x, y, w, height, headHover || expanded ? C_ACCENT_DIM : C_BORDER);
-		corners(g, x, y, w, height, C_ACCENT);
+		// CRT: scanlines + a slow sweep line over the whole box
+		for (int yy = y + 1; yy < y + boxH - 1; yy += 2) g.fill(x + 1, yy, x + w - 1, yy + 1, 0x14000000);
+		int sweep = (int) ((now / 28) % (boxH + 24)) - 12;
+		if (sweep > 0 && sweep < boxH - 2) {
+			g.fill(x + 1, y + sweep, x + w - 1, y + sweep + 1, 0x283CFF6A);
+			g.fill(x + 1, Math.max(y + 1, y + sweep - 3), x + w - 1, y + sweep, 0x0C3CFF6A);
+		}
+		// pulsing accent underline under the header (same rhythm as RadarGuiTheme windows)
+		g.fill(x + 1, y + HEADER_H - 1, x + w - 1, y + HEADER_H, withAlpha(C_ACCENT, 0.30F + 0.30F * pulse));
+		border(g, x, y, w, boxH, headHover || expanded ? C_ACCENT_DIM : C_BORDER);
+		corners(g, x, y, w, boxH, C_ACCENT);
 
-		// header: current category, its count, arrow
+		// header: current category, its count, arrow (flips half way through the animation)
 		int textY = y + (HEADER_H - 8) / 2;
 		int arrowX = x + w - PAD - 5;
 		String countText = showCounts ? String.valueOf(CreativeSubTabState.count(cur)) : "";
@@ -118,30 +161,42 @@ public class CreativeSubTabDropdown extends AbstractWidget {
 		String name = font.plainSubstrByWidth(Component.translatable(cur.langKey()).getString(), Math.max(1, arrowX - 2 - countW - (x + PAD)));
 		g.drawString(font, name, x + PAD, textY, C_ACCENT, false);
 		if (!countText.isEmpty()) g.drawString(font, countText, arrowX - 2 - font.width(countText), textY, C_MUTED, false);
-		arrow(g, arrowX, y + HEADER_H / 2, expanded, C_ACCENT);
+		arrow(g, arrowX, y + HEADER_H / 2, open > 0.5F, C_ACCENT);
 
-		if (!expanded) return;
-		g.fill(x + 1, y + HEADER_H, x + w - 1, y + HEADER_H + 1, C_BORDER);
+		if (listH <= 0) return;
+		g.enableScissor(x, y + HEADER_H, x + w, y + boxH);
 		CreativeSubTab[] all = CreativeSubTab.values();
+		float printed = open * all.length * 1.25F; // rows light up one after another while unfolding
 		for (int i = 0; i < all.length; i++) {
 			CreativeSubTab t = all[i];
 			int ry = y + HEADER_H + 1 + i * ROW_H;
+			float a = Math.max(0F, Math.min(1F, printed - i));
+			if (a <= 0F) break;
 			boolean sel = t == cur;
-			boolean hover = mx >= x && mx < x + w && my >= ry && my < ry + ROW_H;
+			boolean hover = expanded && mx >= x && mx < x + w && my >= ry && my < ry + ROW_H;
 			if (sel) {
-				g.fill(x + 1, ry, x + w - 1, ry + ROW_H, C_ROW_SEL);
-				g.fill(x + 1, ry, x + 3, ry + ROW_H, C_ACCENT);
+				g.fill(x + 1, ry, x + w - 1, ry + ROW_H, withAlpha(C_ROW_SEL, a));
+				g.fill(x + 1, ry, x + 3, ry + ROW_H, withAlpha(C_ACCENT, (0.65F + 0.35F * pulse) * a));
 			} else if (hover) {
 				g.fill(x + 1, ry, x + w - 1, ry + ROW_H, C_ROW_HOVER);
+				g.fill(x + 1, ry, x + 2, ry + ROW_H, C_ACCENT_DIM);
 			}
 			int n = CreativeSubTabState.count(t);
 			int color = sel ? C_ACCENT : n == 0 ? C_MUTED : C_TEXT;
 			String c = showCounts ? String.valueOf(n) : "";
 			int cw = c.isEmpty() ? 0 : font.width(c) + 4;
-			String label = font.plainSubstrByWidth(Component.translatable(t.langKey()).getString(), Math.max(1, w - 2 * PAD - cw));
-			g.drawString(font, label, x + PAD + 1, ry + 2, color, false);
-			if (!c.isEmpty()) g.drawString(font, c, x + w - PAD - font.width(c), ry + 2, C_MUTED, false);
+			String full = font.plainSubstrByWidth(Component.translatable(t.langKey()).getString(), Math.max(1, w - 2 * PAD - cw));
+			// terminal "typing": the label prints character by character, the count appears when the row is done
+			int chars = a >= 1F ? full.length() : (int) Math.ceil(full.length() * a);
+			String label = full.substring(0, Math.max(0, Math.min(full.length(), chars)));
+			g.drawString(font, label, x + PAD + 1, ry + 2, withAlpha(color, Math.max(0.35F, a)), false);
+			if (a < 1F && chars < full.length()) {
+				int cx = x + PAD + 1 + font.width(label);
+				g.fill(cx + 1, ry + 2, cx + 5, ry + 10, withAlpha(C_ACCENT, 0.8F)); // block cursor
+			}
+			if (!c.isEmpty() && a >= 1F) g.drawString(font, c, x + w - PAD - font.width(c), ry + 2, C_MUTED, false);
 		}
+		g.disableScissor();
 	}
 
 	private static void border(GuiGraphics g, int x, int y, int w, int h, int c) {

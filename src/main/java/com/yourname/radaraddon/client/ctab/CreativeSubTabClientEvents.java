@@ -4,6 +4,7 @@ import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.ctab.CreativeSubTab;
 import com.mojang.brigadier.Command;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
@@ -89,6 +90,32 @@ public final class CreativeSubTabClientEvents {
 				event.setCanceled(true);
 			}
 		}
+	}
+
+	/** Grid "re-scan" after a category switch: a green bar sweeps down the item grid, unscanned rows stay dimmed. */
+	static final float SCAN_MS = 350F;
+
+	@SubscribeEvent
+	public static void onRenderPost(ScreenEvent.Render.Post event) {
+		if (!(event.getScreen() instanceof CreativeModeInventoryScreen screen) || !CreativeSubTabState.buttonsVisible()) {
+			return;
+		}
+		float t = (System.currentTimeMillis() - CreativeSubTabState.switchedAt()) / SCAN_MS;
+		if (t < 0F || t >= 1F) {
+			return;
+		}
+		float e = 1F - (1F - t) * (1F - t);
+		// item grid of the creative screen: 9 x 5 slots of 18 px from (9, 18)
+		int gx = screen.getGuiLeft() + 8, gy = screen.getGuiTop() + 17, gw = 9 * 18, gh = 5 * 18;
+		int bar = gy + Math.round(gh * e);
+		GuiGraphics g = event.getGuiGraphics();
+		g.pose().pushPose();
+		g.pose().translate(0, 0, 400); // above the item icons
+		int fade = (int) (0x30 * (1F - t));
+		if (bar > gy) g.fillGradient(gx, Math.max(gy, bar - 24), gx + gw, bar, 0x003CFF6A, (fade << 24) | 0x3CFF6A);
+		if (bar < gy + gh) g.fill(gx, bar, gx + gw, gy + gh, 0x70000000);
+		g.fill(gx, Math.max(gy, bar - 1), gx + gw, Math.min(gy + gh, bar + 1), 0xC03CFF6A);
+		g.pose().popPose();
 	}
 
 	@SubscribeEvent

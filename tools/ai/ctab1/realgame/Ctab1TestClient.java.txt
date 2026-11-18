@@ -39,6 +39,8 @@ public final class Ctab1TestClient {
 	private static final boolean ON = Boolean.getBoolean("ctab1.test");
 	private static int ticks = -1;
 	private static int lastSec = -1;
+	private static int shotIn = -1;
+	private static String shotName;
 
 	private Ctab1TestClient() {}
 
@@ -52,6 +54,7 @@ public final class Ctab1TestClient {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.player == null || mc.level == null) return;
 		ticks++;
+		if (shotIn > 0 && --shotIn == 0) shot(mc, shotName);
 		int sec = ticks / 20;
 		if (ticks % 20 != 0 || sec == lastSec) return;
 		lastSec = sec;
@@ -192,6 +195,7 @@ public final class Ctab1TestClient {
 				CreativeSubTabDropdown d = dropdown(s);
 				double[] h = at(d, -1);
 				press(s, h[0], h[1], 0); release(s, h[0], h[1], 0);
+				shotIn = 2; shotName = "ctab1_anim_unfold";
 				log("item7 expanded=" + d.expanded() + " rect=" + d.getX() + "," + d.getY() + " " + d.getWidth() + "x" + d.getHeight());
 			}
 			case 8 -> {
@@ -206,6 +210,7 @@ public final class Ctab1TestClient {
 			case 9 -> {
 				CreativeModeInventoryScreen s = screen(mc);
 				pick(s, CreativeSubTab.ARMOR);
+				shotIn = 3; shotName = "ctab1_anim_rescan";
 				boolean allArmor = s.getMenu().items.stream().allMatch(st -> CreativeSubTabState.subOf(st) == CreativeSubTab.ARMOR);
 				StringBuilder first = new StringBuilder();
 				for (int i = 0; i < 5; i++) first.append(BuiltInRegistries.ITEM.getKey(s.getMenu().getSlot(i).getItem().getItem()).getPath()).append(' ');

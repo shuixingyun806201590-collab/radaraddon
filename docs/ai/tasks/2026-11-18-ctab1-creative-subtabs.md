@@ -77,6 +77,7 @@
 - 一个收纳栏，右边缘在 `leftPos - 2`，顶在 `topPos + 4`。收起时只有一行（高 14）：当前分类名 + 件数 + ▾；点开向下展开 11 行（每行 12），选中后自动收起；点别处也收起（那次点击照常生效）。
 - 宽度 = 最长“名称 + 件数”；放不下（左侧空间不够）时去掉件数、名称按宽度截断。最小界面 320×240 时 `leftPos = 62`，收纳栏宽 52，展开后底边 `56 + 148 = 204 < 240`，不越屏，所以不做退让布局（M2）。
 - 外观：配色抄 `client/screen/RadarGuiTheme`（深绿底渐变 `C_BG→C_BG_LIGHT`、边框 `C_BORDER`、荧光绿 `C_ACCENT` 四角、文字 `C_TEXT`、件数 `C_MUTED`、选中行 `C_ROW_SEL` + 左侧 2 px 荧光条、悬停 `C_ROW_HOVER`、投影）。颜色是复制常量，不引用 `RadarGuiTheme` 类（那个类连着别的模块）。
+- 动画（r6，用户 11-18：“差点沉浸感，做点动画”）：展开 180 ms / 收起 120 ms（ease-out），各行像终端一样逐行、逐字打出（带方块光标），打完再显示件数；面板有扫描线和缓慢下行的扫描亮线；标题下沿和选中行左侧荧光条按 `RadarGuiTheme` 的节奏呼吸；切换分类后，物品格上有一道绿色扫描条在 350 ms 内从上扫到下，没扫到的行先压暗（`ScreenEvent.Render.Post`，z+400 画在物品图标上面）。点击判定按最终大小立即生效，不等动画。只画矩形，没有新贴图，每帧开销是几十个 fill。
 - 和 JEI：收纳栏在左，JEI 通过 §3.7 让开它当前的矩形（展开时更大）。
 - 语言：`ctab.radaraddon.*` 写进 `zh_cn.json`、`en_us.json`（新增键，不改旧键）。
 
@@ -150,6 +151,8 @@
 - SRG 名（javap 核对）：`selectTab` = `m_98560_`（只有 1 个 RETURN）、`refreshCurrentTabContents` = `m_257687_`、`hasClickedOutside` = `m_7467_`；`selectTab` 反射调用同样用 `m_98560_`。
 
 - 复审 r2 落实：M6 加 `classify(path, deco)`，装饰判定排在显式表之后、关键词之前；客户端传 `BreadDecoBlocks.isDeco`，离线从 `BreadDecoBlocks.java` 的 `boot()` 抽 167 个 ID。L5 规则词全部带标记（`#` 整词 / `^` 前缀 / `$` 后缀 / 无标记子串），由标记决定、不看长度（类注释已写）。L6 加 `night_vision`。L7 短词 `ur`、`rim` 代码里本来没有，§3.3 清单删掉。
+
+- r6 动画：容器里在动画中途截图：`ctab1_anim_unfold.png`（展开到一半，逐行打出）、`ctab1_anim_rescan.png`（扫描条扫到第 3 行，下方压暗）；动画加上后，验收 7–12、15 重跑全过（日志 `realgame-log-excerpt.txt`）。
 
 ### 6.3 没做 / 待验
 - 13、14（三页撤掉后的旧档读入、7 个监听物品只出现一次）：替身里没有真注册表，容器测不了 → 运行待验（整合包）。源码上已删掉 7 处监听，物品仍由 `appendLeftovers` 收进主页。

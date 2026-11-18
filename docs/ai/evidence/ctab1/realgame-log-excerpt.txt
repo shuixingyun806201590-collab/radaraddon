@@ -4,7 +4,7 @@
 [CTAB1T] item7 window=1280x720 scale=2.0 screen=640x360 leftPos=222 topPos=112 buttons=1 bbox=[138,116-220,130] onScreen=true leftOfGui=true
 [CTAB1T] item7 expanded=true rect=138,116 82x148
 [CTAB1T] item7 click elsewhere expanded=false
-[11:45:24] [Render thread/INFO] [radaraddon/]: [CTAB1] sub=ARMOR shown=380 total=1530
+[11:49:44] [Render thread/INFO] [radaraddon/]: [CTAB1] sub=ARMOR shown=380 total=1530
 [CTAB1T] item8 sub=ARMOR shown=380 allArmor=true firstSlots=ap_sammo aps aps_1rounds aps_1roundson aps_1roundsonshase
 [CTAB1T] item9 vanilla tab visible=false rects=0 shown=348
 [CTAB1T] item9 back sub=ARMOR shown=380 visible=true
@@ -26,6 +26,6 @@
 [CTAB1T] item15 1280x720 scale2 window=1280x720 scale=2.0 screen=640x360 leftPos=222 topPos=112 buttons=1 bbox=[138,116-220,130] onScreen=true leftOfGui=true
 [CTAB1T] item15 jei exclusionAreas=1 ourButtons=1 matched=1
 [CTAB1T] item15 vanilla tab jei exclusionAreas=0
-[11:45:55] [Render thread/INFO] [radaraddon/]: [CTAB1] items=1530 {SENSORS=120, MISSILES=192, LAUNCHERS=370, GUNS=110, VEHICLES=108, SHIPYARD=16, ARMOR=380, INFANTRY=56, DECOR=178} -> ctab1-registry-items.txt
+[11:50:15] [Render thread/INFO] [radaraddon/]: [CTAB1] items=1530 {SENSORS=120, MISSILES=192, LAUNCHERS=370, GUNS=110, VEHICLES=108, SHIPYARD=16, ARMOR=380, INFANTRY=56, DECOR=178} -> ctab1-registry-items.txt
 [CTAB1T] dump command ok=true
 [CTAB1T] DONE
