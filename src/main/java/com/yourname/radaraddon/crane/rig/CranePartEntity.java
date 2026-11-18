@@ -324,13 +324,14 @@ public class CranePartEntity extends AbstractContraptionEntity {
 	}
 
 	/**
-	 * PL-023 §10 (review M9): a wrench on a part nobody owns that is a turret wreck takes it apart into items
+	 * PL-023 §10 (review M9): a wrench on a part nobody owns (server) / nobody poses (client) that is a turret wreck takes it apart into items
 	 * ({@code turret.TurretWrecks}); every other click is Create's, unchanged.
 	 */
 	@Override
 	public boolean handlePlayerInteraction(net.minecraft.world.entity.player.Player player, BlockPos localPos, net.minecraft.core.Direction side,
 			net.minecraft.world.InteractionHand hand) {
-		if (owner == null && com.yourname.radaraddon.turret.TurretWrecks.wrenchOnWreck(this, player, hand)) {
+		// the owner is sent to a client only with the entity's spawn: a client may still hold the old one, so it asks too
+		if ((owner == null || level().isClientSide()) && com.yourname.radaraddon.turret.TurretWrecks.wrenchOnWreck(this, player, hand)) {
 			return true;
 		}
 		return super.handlePlayerInteraction(player, localPos, side, hand);

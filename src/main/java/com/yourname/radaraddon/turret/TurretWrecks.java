@@ -186,7 +186,7 @@ public final class TurretWrecks {
 			return false;
 		}
 		if (!(part.level() instanceof ServerLevel level)) {
-			return true;
+			return clientMayBeWreck(part);
 		}
 		CompoundTag t = marker(part);
 		if (t == null || !part.isAlive()) {
@@ -206,6 +206,25 @@ public final class TurretWrecks {
 		int n = scrap(level, part, player.position());
 		player.displayClientMessage(TurretAssembler.msg("scrapped", n), true);
 		return true;
+	}
+
+	/**
+	 * Client (final review): the marker and the cleared owner live on the server only - a client that was already
+	 * tracking the part still holds the owner it got with the entity's spawn. So the client sends the click whenever no
+	 * owner it can see is holding this part: no owner, nothing (or no part owner) at the owner's place, or a turret ring
+	 * there that is not active with this very part. A part its crane base or an active ring holds: Create's own click.
+	 */
+	static boolean clientMayBeWreck(CranePartEntity part) {
+		BlockPos owner = part.owner();
+		net.minecraft.world.level.Level level = part.level();
+		if (owner == null || level == null || !level.isLoaded(owner)) {
+			return true;
+		}
+		net.minecraft.world.level.block.entity.BlockEntity be = level.getBlockEntity(owner);
+		if (be instanceof TurretRingBlockEntity ring) {
+			return !(ring.active() && ring.part() == part);
+		}
+		return !(be instanceof com.yourname.radaraddon.crane.rig.CranePartOwner || be instanceof com.yourname.radaraddon.crane.rig.CraneBaseBlockEntity);
 	}
 
 	/** The wreck as items at {@code at}; the entity is gone. Returns how many blocks it was. */
