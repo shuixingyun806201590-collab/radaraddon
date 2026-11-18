@@ -55,19 +55,25 @@ public final class LimbAssembler {
 		return LimbChain.BLOCK;
 	}
 
+	/** The player's message for a chain that did not lay out. */
+	static Component error(LimbChain chain, BlockPos base, Direction facing) {
+		BlockPos at = base.relative(facing, chain.errorAt);
+		return switch (chain.error) {
+			case LimbChain.JOINT_AXIS -> msg("joint_axis", at.toShortString());
+			case LimbChain.TOO_MANY_JOINTS -> msg("too_many_joints", LimbChain.MAX_JOINTS);
+			case LimbChain.TOO_LONG -> msg("too_long", chain.errorAt - 1);
+			case LimbChain.BROKEN_HINGE -> msg("broken_hinge", at.toShortString());
+			case LimbChain.JOINT_OFF_LINE -> msg("joint_off_line", at.toShortString());
+			case LimbChain.TOO_MANY_BLOCKS -> msg("too_many_blocks", LimbChain.MAX_BLOCKS);
+			case LimbChain.SEGMENT_GAP -> msg("segment_gap", at.toShortString());
+			default -> msg("no_joint", Component.translatable("radaraddon.direction." + facing.getName()));
+		};
+	}
+
 	public static LimbAssembly assemble(ServerLevel level, BlockPos base, Direction facing) {
 		LimbChain chain = LimbChain.parse(new LimbWorldCells(level, base, facing));
 		if (!chain.ok()) {
-			BlockPos at = base.relative(facing, chain.errorAt);
-			return LimbAssembly.failed(switch (chain.error) {
-				case LimbChain.JOINT_AXIS -> msg("joint_axis", at.toShortString());
-				case LimbChain.TOO_MANY_JOINTS -> msg("too_many_joints", LimbChain.MAX_JOINTS);
-				case LimbChain.TOO_LONG -> msg("too_long", chain.errorAt - 1);
-				case LimbChain.BROKEN_HINGE -> msg("broken_hinge", at.toShortString());
-				case LimbChain.JOINT_OFF_LINE -> msg("joint_off_line", at.toShortString());
-				case LimbChain.TOO_MANY_BLOCKS -> msg("too_many_blocks", LimbChain.MAX_BLOCKS);
-				default -> msg("no_joint", Component.translatable("radaraddon.direction." + facing.getName()));
-			});
+			return LimbAssembly.failed(error(chain, base, facing));
 		}
 		int f2 = facing.get2DDataValue();
 		// every part captures its own blocks first (nothing leaves the world if one cannot)
@@ -111,6 +117,38 @@ public final class LimbAssembler {
 	}
 
 	/**
+	 * LIMB-8: segment {@code hinge} (the next hinge's first slice {@code next}; -1: the last segment) read again from the
+	 * world (LimbChain#segment) and made one part entity at rest, as #assemble makes each (capture, then remove, then the
+	 * entity). The assembly's parts: that one; its foot: the last segment's.
+	 */
+	public static LimbAssembly assembleSegment(ServerLevel level, BlockPos base, Direction facing, int[] hinge, int next) {
+		LimbChain chain = LimbChain.segment(new LimbWorldCells(level, base, facing), hinge, next);
+		if (!chain.ok()) {
+			return LimbAssembly.failed(error(chain, base, facing));
+		}
+		int f2 = facing.get2DDataValue();
+		List<BlockPos> ps = new ArrayList<>();
+		for (int[] c : chain.cells.get(0)) {
+			ps.add(at(base, facing, c[0], c[1], c[2]));
+		}
+		int[] a = LimbKinematics.anchorCell(f2, hinge);
+		BlockPos anchor = base.offset(a[0], a[1], a[2]);
+		CranePartContraption c = new CranePartContraption();
+		if (!c.fillFromWorld(level, anchor, ps)) {
+			return LimbAssembly.failed(msg("capture_failed", anchor.toShortString()));
+		}
+		c.removeBlocksFromWorld(level, BlockPos.ZERO);
+		Vec3 av = Vec3.atLowerCornerOf(anchor);
+		CranePartEntity e = CranePartEntity.create(level, c, av);
+		e.setOwner(base);
+		e.setPose(av, CraneRigMath.IDENTITY);
+		level.addFreshEntity(e);
+		int[] foot = next < 0 ? LimbLeg.footCell(chain.cells.get(0), hinge) : null;
+		LOG.info("[limb] segment at {} of base {} put back on ({} blocks)", anchor.toShortString(), base.toShortString(), ps.size());
+		return new LimbAssembly(List.of(e.getUUID()), chain.hinges, foot, msg("assembled", 1));
+	}
+
+	/**
 	 * Every part back at rest (deepest first). A part that cannot be found while the entities of the chunk it stands in
 	 * ({@code pose}: the base's current pose, base-relative; null: at rest) or of its rest chunk are not loaded refuses the
 	 * whole thing (no half limb; the base keeps those chunks loading, LimbPartChunks - try again) unless {@code force} (the
@@ -120,11 +158,20 @@ public final class LimbAssembler {
 	 */
 	public static LimbAssembly disassemble(ServerLevel level, BlockPos base, Direction facing, List<UUID> parts, int[][] hinges,
 			Map<UUID, CranePartEntity> bound, double[][] pose, boolean force) {
+		return disassemble(level, base, facing, parts, hinges, bound, pose, null, force);
+	}
+
+	/** As above; segments {@code out} (LIMB-8: in the world already, being edited) are skipped. */
+	public static LimbAssembly disassemble(ServerLevel level, BlockPos base, Direction facing, List<UUID> parts, int[][] hinges,
+			Map<UUID, CranePartEntity> bound, double[][] pose, @javax.annotation.Nullable boolean[] out, boolean force) {
 		int f2 = facing.get2DDataValue();
 		double[][] rest = LimbKinematics.rest(f2, hinges);
 		CranePartEntity[] present = new CranePartEntity[parts.size()];
 		List<String> missing = new ArrayList<>();
 		for (int i = 0; i < parts.size() && i < hinges.length; i++) {
+			if (out != null && i < out.length && out[i]) {
+				continue;
+			}
 			UUID id = parts.get(i);
 			CranePartEntity e = bound.get(id);
 			if (e == null || !e.isAlive()) {

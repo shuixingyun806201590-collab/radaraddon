@@ -3304,5 +3304,10 @@
   "block.radaraddon.weapon_station_type_2_green": "遥控武器站",
   "block.radaraddon.weapon_station_type_2_sand": "遥控武器站",
   "block.radaraddon.weaponboxlong": "武器箱",
-  "radaraddon.scope_m1.turret_crew_only": "炮塔上的现代炮镜请坐车组座位，轻按 Shift 使用"
+  "radaraddon.scope_m1.turret_crew_only": "炮塔上的现代炮镜请坐车组座位，轻按 Shift 使用",
+  "message.radaraddon.limb_base.segment_out": "第 %s 节已变回方块：改好后用扳手点这节的关节（或点基座）装回",
+  "message.radaraddon.limb_base.segment_in": "第 %s 节已装回",
+  "message.radaraddon.limb_base.segment_walking": "先停下再单独修改一节",
+  "message.radaraddon.limb_base.segment_refused": "第 %s 节现在变不回方块",
+  "message.radaraddon.limb_base.segment_gap": "这一节没有连到下一个关节（%s 处断开）"
 }
