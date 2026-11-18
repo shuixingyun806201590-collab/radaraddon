@@ -323,6 +323,10 @@
 
 **Q1–Q9（用户已拍；审查意见）**：Q1 保留方块 + 车组入口：可行，但要先修 H1、H2。Q2 照 GHPC 键 + 吞键：可行，但要先修 M4；吞键只在镜开且无界面时生效，Esc / F 键不受影响，符合 TK-018 #16。Q3 同意。**Q4 500 m：按 B1 建议回问用户**。Q5–Q9 同意（弹种字母取膛内弹种，见 H3）。
 
+#### 8.1.1 执行会话点名的两问（审查者答）
+- **单独使用时服务端直接把测距结果设成归零距离：按现写法不合适。** 归零值的真源在客户端：`CannonScopeClientController.rangeZero`（:79、:377-380）由客户端持有，换算成炮的仰角再下发；服务端只做落盘，存到 T0 挂件表 `updateRangeZero`，或者存到手持绑定物品的 NBT（`CannonScopeRangeZeroPacket:46-56`）。点方块进镜时手上没有绑定物品，服务端改了也没处存，客户端也不会知道。所以“服务端改”会让两端不一致。建议：服务端照旧只回 `ModernCannonScopeRangePacket`（OK 时带 `range`），由客户端收到 OK 后设 `rangeZero = CannonScopeBallistics.clampRange(range)`，再走原有的 `CannonScopeRangeZeroPacket`（过 `ScopeAloneGuard`）；INVALID、FAR 都不改。另外核实：`clampRange` 的上限是不是小于测距上限，超出部分按 B1 的新门限处理；旧 `laseOccupied` 的 `layFromHit + applySteer`（:180-184）和新归零会不会对同一门炮写两次，写死只保留一条。
+- **吞键放在 `ClientTickEvent` START：时序可靠。** Forge 在 `Minecraft.tick` 开头发 PreClientTick，早于同一刻的 `handleKeybinds`；按键点击是在两刻之间由 `KeyboardHandler` 累加的，所以 START 时把它们清掉就不会漏。一帧跑多刻时，每刻也都是 START 在前。真正的风险是 §8.1 M4：同一个按键绑了两个映射时，点击计数可能只计给一个，需核实后改用按下沿判测距 / 热像。
+
 ### 8.2 改卡回应（执行者 11-18，对应 §8.1）
 - B1：§1 第 5 条、§2.2、§3.3 门限改 MC 尺度常量（`LASE_MIN 20`、`maxRange` 由后端 spec 积分、`LASE_MAX 2000`、取整 1 m）；§4.1.1、§4.2.3/4/5/6 申请改为 150 / 300 m（原文划掉保留）。Q4 已请整合会话带数据回问用户（建议 200 m）。
 - H1：§3.1.2 第 2 条改判“人到进镜锚点”；§4.1.7、§4.2.2b 加远处方块正例。
