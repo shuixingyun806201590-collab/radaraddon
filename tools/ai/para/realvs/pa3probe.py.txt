@@ -1,0 +1,77 @@
+#!/usr/bin/env python3
+"""PA-3 probe analysis (user 11-18): pa3probe.py <latest.log>
+  boarding: per server tick, walkers (no vehicle, before seated) - pairwise distance once both have walked >= 1 block from
+            where they stood at the board command; the order they get on their carriers
+  cabin:    per rendered frame, troopers on a seat / carrier - in view but not drawn, drawn outside the cabin, frame-to-frame jumps
+"""
+import collections
+import math
+import re
+import sys
+
+L = sys.argv[1]
+lines = open(L, encoding="utf-8", errors="replace").read().splitlines()
+
+tick = re.compile(r"P3-TICK gt=(\d+) t=(\d+) (\S+) act=(\S+) veh=(\S+) og=(\d) vy=(\S+) cabin=\(([-\d.]+),([-\d.]+),([-\d.]+)\) world=\(([-\d.]+),([-\d.]+),([-\d.]+)\)")
+by_t = collections.defaultdict(dict)
+first = {}
+boarded_at = {}
+for l in lines:
+    m = tick.search(l)
+    if not m:
+        continue
+    gt, t, u, act, veh = int(m.group(1)), int(m.group(2)), m.group(3), m.group(4), m.group(5)
+    wx, wz = float(m.group(11)), float(m.group(13))
+    if t > 600:          # boarding window only (well before the flight)
+        continue
+    if u not in first:
+        first[u] = (wx, wz)
+    if veh != "-" and u not in boarded_at:
+        boarded_at[u] = t
+    if veh == "-":
+        by_t[t][u] = (wx, wz)
+
+worst = (99, None)
+close_ticks = 0
+for t in sorted(by_t):
+    w = by_t[t]
+    moved = [u for u in w if math.dist(w[u], first[u]) >= 1.0]
+    for i in range(len(moved)):
+        for j in range(i + 1, len(moved)):
+            d = math.dist(w[moved[i]], w[moved[j]])
+            if d < worst[0]:
+                worst = (d, (t, moved[i], moved[j]))
+            if d < 1.5:
+                close_ticks += 1
+print(f"boarding: walkers' closest pair once both moved >= 1 block: {worst[0]:.2f} at {worst[1]}; pair-ticks under 1.5: {close_ticks}")
+order = sorted(boarded_at.items(), key=lambda kv: kv[1])
+print("boarding: on the carrier in order:", ", ".join(f"{u}@t{t}" for u, t in order),
+      " gaps:", [order[i + 1][1] - order[i][1] for i in range(len(order) - 1)])
+
+seg = re.compile(r"\| (\S+) (\S+) (\S+) drawn=\(([-\d.]+),([-\d.]+),([-\d.]+)\) v(\d) d(\d) w(\d)")
+cnt = collections.Counter()
+ex = []
+for l in lines:
+    if "P3-FRAME gt=" not in l:
+        continue
+    gt = int(re.search(r"gt=(\d+)", l).group(1))
+    for m in seg.finditer(l):
+        u, veh, act = m.group(1), m.group(2), m.group(3)
+        v, d, w = m.group(7) == "1", m.group(8) == "1", m.group(9) == "1"
+        k = "car" if veh.startswith("car") else veh
+        cnt[(k, "frames")] += 1
+        if v:
+            cnt[(k, "in view")] += 1
+            if not d:
+                cnt[(k, "in view NOT DRAWN")] += 1
+                if len(ex) < 25:
+                    ex.append(l[l.index("P3-FRAME"):][:60] + " " + m.group(0))
+            if not w:
+                cnt[(k, "in view dispatcher NO")] += 1
+for k in sorted(cnt):
+    print("frames", k, cnt[k])
+for e in ex:
+    print("  ", e)
+for l in lines:
+    if "P3-FRAME summary" in l or "RESULT mode" in l:
+        print(l[l.index("[PA3]"):][:400])

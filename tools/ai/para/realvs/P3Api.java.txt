@@ -89,6 +89,33 @@ public final class P3Api {
         return v == null ? List.of() : (List<String>) v;
     }
 
+    private static Method POSE;
+    private static boolean poseLooked;
+
+    /** The client pose shown (ParatrooperPoses.pose, the anim session's class), -2 when that class is absent. */
+    public static int pose(Entity e) {
+        if (!poseLooked) {
+            poseLooked = true;
+            try {
+                POSE = Class.forName("com.yourname.radaraddon.para.client.ParatrooperPoses")
+                        .getMethod("pose", Class.forName("com.yourname.radaraddon.para.ParatrooperEntity"));
+            } catch (ReflectiveOperationException ex) {
+                POSE = null;
+            }
+        }
+        Object v = POSE == null ? null : call(POSE, null, e);
+        return v == null ? -2 : ((Number) v).intValue();
+    }
+
+    /** ParatrooperShipDraw.extraDraws() (user 11-18 flicker fix), "absent" on code without it. */
+    public static String shipDrawExtra() {
+        try {
+            return String.valueOf(Class.forName("com.yourname.radaraddon.para.client.ParatrooperShipDraw").getMethod("extraDraws").invoke(null));
+        } catch (ReflectiveOperationException ex) {
+            return "absent";
+        }
+    }
+
     /** A public static int of a production class (ParaJumpPoses / ParaRallyRules), else the given value (old code). */
     public static int intConst(String cls, String field, int dflt) {
         try {
