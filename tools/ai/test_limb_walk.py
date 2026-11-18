@@ -125,6 +125,9 @@ public class WalkSim {
   int poseKind = LimbPose.NONE; double poseAmp = 0, poseSec = Double.NaN, jumpRise = Double.NaN, jumpSec = Double.NaN;
   int lag = 0;
   int loseLeg = -1; double loseSec = Double.NaN;   // R3g: leg loseLeg is lost (shot off) at second loseSec of the run
+  // R3g-fix (LIMB-4 scene X): the lost leg repaired at second repairSec, then every leg stands up (LimbWalk#stand); stubhold:
+  // lying down the stub held where it was (R3g as pushed: the repaired leg came back so and pried its corner up)
+  double repairSec = Double.NaN; boolean stubHold = false;
   boolean noSteerArg = false, spinArg = false;
   for (int k = 5; k < a.length; k++) {
    if (a[k].equals("lying")) lying = true;
@@ -136,6 +139,8 @@ public class WalkSim {
    else if (a[k].startsWith("straight=")) straightAt = Double.parseDouble(a[k].substring(9));   // straight on again from this walk second
    else if (a[k].startsWith("stop=")) stopSec = Double.parseDouble(a[k].substring(5));
    else if (a[k].startsWith("lose=")) { String[] p = a[k].substring(5).split("@"); loseLeg = Integer.parseInt(p[0]); loseSec = Double.parseDouble(p[1]); }
+   else if (a[k].startsWith("repair=")) repairSec = Double.parseDouble(a[k].substring(7));
+   else if (a[k].equals("stubhold")) stubHold = true;
    else if (a[k].startsWith("steady=")) steadySec = Double.parseDouble(a[k].substring(7));
    else if (a[k].startsWith("pitch=")) { String[] p = a[k].substring(6).split("@"); poseKind = LimbPose.HOLD; poseAmp = Double.parseDouble(p[0]); poseSec = Double.parseDouble(p[1]); }
    else if (a[k].startsWith("rock=")) {
@@ -267,6 +272,9 @@ public class WalkSim {
   // R3g: the lost leg (its stub held, its foot gone); the legs left lying down (LimbBaseBlockEntity#relax), their feet off once
   // there; the most the body leant after the loss, its lowest, the margin the legs left had (LimbWalkPlan#standMargin)
   int loseTick = loseLeg >= 0 ? (int) Math.round(loseSec * 20) : Integer.MAX_VALUE;
+  int repairTick = loseLeg >= 0 && Double.isFinite(repairSec) ? (int) Math.round(repairSec * 20) : Integer.MAX_VALUE;
+  double repTilt = 0, repHMax = 0, repLoadMin = 0;   // R3g-fix: after the repair - the most it leant, its highest, the least a foot bore over the last second (share)
+  double[] repLoad = new double[n];
   boolean[] lost = new boolean[n], relaxed = new boolean[n], off = new boolean[n], lieDown = new boolean[n];
   double[] lieFrom = new double[n], lieTo = new double[n];   // R3g: lying down - each leg's height from / to (LimbPose#lieHeight)
   int lieTick = -1; double lieTicks = 0, hFold = 0;   // hFold: the highest fold of the legs lying down (their hips' height then)
@@ -303,6 +311,10 @@ public class WalkSim {
     hOff = cnt > 0 ? sum / cnt : Double.NaN;
    }
    if (lieTick >= 0 && tk - lieTick >= lieTicks) for (int i = 0; i < n; i++) if (lieDown[i]) { lieDown[i] = false; relaxed[i] = off[i] = true; }   // down: feet off
+   if (tk == repairTick) {   // R3g-fix: repaired as its stub is; every leg stands up from where it is (LimbWalk#stand: a fresh stand)
+    lost[loseLeg] = false;
+    for (int i = 0; i < n; i++) { relaxed[i] = off[i] = lieDown[i] = false; ctl[i] = new LimbLegControl(); }
+   }
    boolean done = tk >= stopAt && LimbGait.stopped(tk - stopAt, plan.rampTicks);
    // as the walk command: every leg starts the same tick, when the slowest could stand (LimbGait.startDelay)
    if (tk == walkAsked) {
@@ -363,7 +375,8 @@ public class WalkSim {
      // R3g: a lost leg's stub holds where it was (LimbBaseBlockEntity#holdStub); a leg left lies down (#relax at
      // LimbGait#LIE_SPEED): every joint to 0, the foot off once there
      for (int r = 0; r < servo[i].size(); r++) {
-      if (lost[i]) servo[i].setTarget(r, servo[i].value(r));
+      // R3g-fix: lying down, the stub folds back to 0 with the rest (LimbWalk#legLost / #relax: #stubs)
+      if (lost[i] && (lieTick < 0 || stubHold)) servo[i].setTarget(r, servo[i].value(r));
       else { servo[i].setSpeed(r, LimbGait.LIE_SPEED); servo[i].setTarget(r, 0.0); }
      }
      footPrev[i] = footNow[i];
@@ -530,6 +543,15 @@ public class WalkSim {
    }
    if (tk == walkFrom) { startZ = pos[2]; startX = pos[0]; }
    if (tk == loseTick) bellyAtLoss = bellyHits;
+   if (tk > repairTick) {   // R3g-fix
+    repTilt = Math.max(repTilt, tilt); repHMax = Math.max(repHMax, pos[1] - ground(pos[0], pos[2]));
+    if (tk >= ticks - 20) for (int i = 0; i < n; i++) repLoad[i] += footLoad[i];   // the last second
+    if (tk == ticks - 1) {
+     double sum = 0, least = Double.POSITIVE_INFINITY;
+     for (int i = 0; i < n; i++) { sum += repLoad[i]; least = Math.min(least, repLoad[i]); }
+     repLoadMin = sum > 0 ? least / sum : 0.0;
+    }
+   }
    if (tk > loseTick) { lossTilt = Math.max(lossTilt, tilt); lossH = Math.min(lossH, pos[1] - ground(pos[0], pos[2])); }
    if (tk >= loseTick && (tk - loseTick) % 10 == 0 && System.getenv("LOSS_TRACE") != null) {   // R3g: every half second after the loss
     StringBuilder lt = new StringBuilder(String.format(java.util.Locale.ROOT, "LT %.1f tilt %.1f h %.2f |", (tk - loseTick) / 20.0, tilt, pos[1] - ground(pos[0], pos[2])));
@@ -565,6 +587,9 @@ public class WalkSim {
    System.out.println(String.format(java.util.Locale.ROOT, "L %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f", lossTilt, lossH,
      Math.toDegrees(Math.acos(Math.max(-1, Math.min(1, upE[1])))), pos[1] - ground(pos[0], pos[2]), lossMargin, Double.isNaN(touchVy) ? 0.0 : touchVy,
      Double.isNaN(hOff) ? 0.0 : hOff, hFold));
+  }
+  if (repairTick < Integer.MAX_VALUE) {   // R3g-fix: after the repair - the most it leant, its highest, the least foot's share at the end
+   System.out.println(String.format(java.util.Locale.ROOT, "X %.4f %.4f %.4f", repTilt, repHMax, repLoadMin));
   }
   double walked = startZ - pos[2];
   double vSteady = posSteady == null ? 0 : Math.hypot(pos[0] - posSteady[0], pos[2] - posSteady[1]) / steadySec;
@@ -1136,6 +1161,9 @@ def run(javac, java, args):
     lo = [l for l in out.stdout.splitlines() if l.startswith("L ")]
     if lo:
         res.update(zip(["lossTilt", "lossH", "tiltEnd", "hEnd", "lossMargin", "touchVy", "hOff", "hFold"], [float(x) for x in lo[-1].split()[1:]]))
+    xr = [l for l in out.stdout.splitlines() if l.startswith("X ")]
+    if xr:
+        res.update(zip(["repTilt", "repHMax", "repLoadMin"], [float(x) for x in xr[-1].split()[1:]]))
     y = [l for l in out.stdout.splitlines() if l.startswith("Y ")]
     if y:
         res.update(zip(["t360", "yawStop", "yawStood"], [float(x) for x in y[-1].split()[1:]]))
@@ -1555,6 +1583,22 @@ LOSSES = {"loststand": ("lie", 12.0), "losttrot": ("lie", 25.0), "lostcrawl": ("
           "losttwo": ("fall", 25.0), "losthex": ("stand", 8.0), "losthexcorner": ("stand", 8.0), "lostoct": ("stand", 8.0)}
 
 
+# R3g-fix (LIMB-4 11-18, scene X: repaired after lying down on three legs, the quadruped stood up 56° over, one foot bearing):
+# lost, lying down, repaired, standing up again - every leg as the rest (the stub folded with them); offline the stub held
+# where it was (stubhold, R3g as pushed) put the repaired leg's foot under the ground: 45° over, ending 43.7°, that foot bearing
+# nothing (two-link legs, the stub held near 0 anyway: 3.3°); folded: 0.15-0.85°, level, every foot bearing its share
+REPAIRS = {"lostrepair": 8.0, "losttrotrepair": 8.0, "lostarchrepair": 8.0, "losttworepair": 8.0, "losthexrepair": 8.0}
+
+
+def repair_ok(s, name):
+    """R3g-fix: a leg lost, then repaired, every leg standing up: never leaning past REPAIRS, ending level at its stand
+    height (not flung up past it), every foot bearing at least a tenth over the last second."""
+    if "repTilt" not in s or "standH" not in s:
+        return False
+    return (s["repTilt"] < REPAIRS[name] and s["tiltEnd"] < 2.0 and abs(s["hEnd"] - s["standH"]) < 0.5 and s["repHMax"] < s["standH"] + 0.6
+            and s["repLoadMin"] > 0.1)
+
+
 def loss_ok(s, name):
     """R3g: a leg lost's gate (LOSSES): the most the body leans after it, how it ends (lying level on its belly / standing)."""
     kind, limit = LOSSES[name]
@@ -1620,6 +1664,8 @@ def walking_ok(s, name, stand_h):
         return arch_ok(s, name)
     if name in SPINS:
         return spin_ok(s, name)
+    if name in REPAIRS:
+        return repair_ok(s, name)
     if name in LOSSES:
         return loss_ok(s, name)
     return plain_ok(s, name, stand_h)
@@ -1798,6 +1844,13 @@ def main():
             "losthex": ["standwalk", "2", "1.0", "60000", "16", "legs3", "layout=hex", "lose=2@8"],
             "losthexcorner": ["stand", "2", "0", "60000", "12", "legs3", "layout=hex", "lose=0@4"],
             "lostoct": ["standwalk", "2", "1.0", "80000", "16", "legs3", "layout=oct", "lose=3@8"],
+            # R3g-fix: lost, lying down, repaired (its stub as the rest), standing up - quadrupeds of each leg kind, trotting
+            # when lost, a hexapod that stood on
+            "lostrepair": ["stand", "2", "0", "40000", "20", "legs3", "lose=0@4", "repair=9"],
+            "losttrotrepair": ["standwalk", "2", "1.0", "40000", "22", "legs3", "lose=0@8", "repair=13"],
+            "lostarchrepair": ["stand", "2", "0", "40000", "24", "legsarch", "lose=0@4", "repair=9"],
+            "losttworepair": ["stand", "2", "0", "40000", "20", "lose=0@4", "repair=9"],
+            "losthexrepair": ["stand", "2", "0", "60000", "20", "legs3", "layout=hex", "lose=0@4", "repair=9"],
         }
         CASE_ARGS.update(cases)
         R = {}
@@ -1895,6 +1948,10 @@ def main():
             check(loss_ok(s, name), f"R3g {name}: {' '.join(cases[name][1:3] + cases[name][5:])} - a leg lost: "
                   + (f"too few left to stand, lies down level (leant under {LOSSES[name][1]} deg), never over" if LOSSES[name][0] in ("lie", "fall")
                      else f"enough left, stands on (leant under {LOSSES[name][1]} deg)") + f" - {s}")
+        for name in REPAIRS:
+            s = R[name]
+            check(repair_ok(s, name), f"R3g-fix {name}: {' '.join(cases[name][1:3] + cases[name][5:])} - a leg lost, repaired, standing "
+                  f"up again: leant under {REPAIRS[name]} deg, level at its stand height, every foot bearing - {s}")
         ap, an, af = variants(javac, java, "legsarch")
         check(ap >= ARCH_VARIANTS_MIN * an, f"R3e arched terrain variants (5 courses x 3 speeds x 2 masses): {ap}/{an} through, at least "
               f"{ARCH_VARIANTS_MIN:.0%} - failed {af}")

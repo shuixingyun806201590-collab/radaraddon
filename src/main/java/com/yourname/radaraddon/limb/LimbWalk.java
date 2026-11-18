@@ -29,6 +29,20 @@ public final class LimbWalk {
 
 	/** The legs on the ship of the base at {@code pos} (sorted by position); empty = not on a ship / no legs. */
 	public static List<LimbBaseBlockEntity> legs(ServerLevel level, BlockPos pos) {
+		return onShip(level, pos, true);
+	}
+
+	/**
+	 * R3g-fix: the lost legs' stubs on the ship of the base at {@code pos} (LIMB-4 LimbDamage: unusable; sorted by position) -
+	 * they lie down with the rest (LIMB-4 scene X: a stub held at its stand angle, the hip into the ground, came back so
+	 * when repaired; standing up, that leg pried its corner up and the walker went over 56°).
+	 */
+	public static List<LimbBaseBlockEntity> stubs(ServerLevel level, BlockPos pos) {
+		return onShip(level, pos, false);
+	}
+
+	/** The usable legs (or the stubs) on the ship of the base at {@code pos}, sorted by position. */
+	private static List<LimbBaseBlockEntity> onShip(ServerLevel level, BlockPos pos, boolean usable) {
 		List<LimbBaseBlockEntity> out = new ArrayList<>();
 		Object ship = VsPhysics.shipAt(level, pos);
 		AABB box = ship == null ? null : VsPhysics.localBounds(ship);
@@ -49,7 +63,7 @@ public final class LimbWalk {
 					continue;
 				}
 				for (BlockEntity be : chunk.getBlockEntities().values()) {
-					if (be instanceof LimbBaseBlockEntity b && b.assembled() && b.leg() != null && b.legUsable() && box.contains(b.getBlockPos().getCenter())
+					if (be instanceof LimbBaseBlockEntity b && b.assembled() && b.leg() != null && b.legUsable() == usable && box.contains(b.getBlockPos().getCenter())
 							&& VsPhysics.shipId(VsPhysics.shipAt(level, b.getBlockPos())) == id) {
 						out.add(b);
 					}
@@ -286,7 +300,8 @@ public final class LimbWalk {
 
 	/**
 	 * LIMB-4 calls this (server) after the leg whose base is at {@code pos} became unusable (LimbDamage#usable). R3g: that
-	 * leg's stub stops where it is (LimbBaseBlockEntity#holdStub). The legs left stand on their own feet if those keep the
+	 * leg's stub stops where it is (LimbBaseBlockEntity#holdStub); lying down, every stub folds back to 0 with the rest
+	 * (R3g-fix, {@link #stubs}). The legs left stand on their own feet if those keep the
 	 * centre of mass {@link LimbWalkPlan#STAND_MIN} inside them (a walk stops; walking again re-plans on the rest); otherwise
 	 * they lie the body down by their heights (LimbBaseBlockEntity#lieDown, LimbPose#LIE_RATE; LIMB-4 scene X: a quadruped
 	 * left standing on three legs tipped toward the lost corner and rolled onto its back - the legs kept their height and
@@ -320,6 +335,9 @@ public final class LimbWalk {
 			long now = level.getGameTime();
 			for (int i = 0; i < n; i++) {
 				legs.get(i).lieDown(now, from[i], to[i], ticks);
+			}
+			for (LimbBaseBlockEntity stub : stubs(level, pos)) {
+				stub.relax(LimbGait.LIE_SPEED);   // R3g-fix: the stubs fold as the body comes down (held, the hip went into the ground)
 			}
 			return String.format(Locale.ROOT, "[limb] %d legs left, too few to stand (the mass %s): lying down in %.1f s", n, massSays(margin), ticks / 20.0);
 		}
@@ -360,6 +378,9 @@ public final class LimbWalk {
 		List<LimbBaseBlockEntity> legs = legs(level, pos);
 		for (LimbBaseBlockEntity b : legs) {
 			b.relax();
+		}
+		for (LimbBaseBlockEntity stub : stubs(level, pos)) {
+			stub.relax();   // R3g-fix: a lost leg's stub too (repaired, it comes back as it is: as the rest)
 		}
 		return legs.isEmpty() ? none(level, pos) : "[limb] " + legs.size() + " legs lying down";
 	}
