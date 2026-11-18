@@ -6,7 +6,7 @@ import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
-/** SOLDIER-4A harness, client side: hides the HUD for a clean recording (-Dsoldier.test=1). Top-level. */
+/** SOLDIER-4A harness, client side: hides the HUD for a clean recording (-Dsoldier.test=true). Top-level. */
 @Mod.EventBusSubscriber(modid = "radaraddon", value = Dist.CLIENT)
 public final class SoldierTestClient {
     private SoldierTestClient() {}

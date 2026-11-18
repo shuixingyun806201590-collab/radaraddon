@@ -16,7 +16,6 @@ import net.minecraft.world.phys.AABB;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.server.ServerLifecycleHooks;
 
 import java.io.FileWriter;
 import java.io.IOException;
@@ -25,7 +24,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * SOLDIER-4A real-game harness driver (-Dsoldier.test=1). Lives in the soldier package to reach SiegeInfantry's package members
+ * SOLDIER-4A real-game harness driver (-Dsoldier.test=true). Lives in the soldier package to reach SiegeInfantry's package members
  * (test town, squads). A flat world: one test town (town 0, one square sector around the origin, besieged via the stub), three
  * roofed huts and a tree north of the squad, a wall between the squad and the player. Scenes (seconds from the start, written to
  * soldier-test.log with wall-clock ms so the recording can be cut):
@@ -69,8 +68,9 @@ public final class SoldierGameTest {
     public static void tick(TickEvent.ServerTickEvent e) {
         if (!pinged) { pinged = true; log("driver tick alive, soldier.test=" + System.getProperty("soldier.test")); }
         if (!ON || e.phase != TickEvent.Phase.END) return;
-        MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+        MinecraftServer server = e.getServer();
         ServerLevel l = server == null ? null : server.overworld();
+        if (server != null && server.getTickCount() % 600 == 0) log("tick " + server.getTickCount() + " level " + (l != null) + " players " + (l == null ? -1 : l.players().size()) + " seen " + seen + " start " + start + " time " + (l == null ? -1 : l.getGameTime()));
         if (l == null || l.players().isEmpty()) return;
         ServerPlayer p = l.players().get(0);
         if (seen < 0) seen = l.getGameTime();
