@@ -59,7 +59,7 @@ public final class ChunkDemand {
 	private static boolean replaying, broken, said;
 	private static Method again, put;
 	private static boolean handing, brokenView;
-	private static final int HAND_BACK = 48;
+	private static final int OUT_MOST = 24, OUT_TICKS = 600;
 	private static final Map<Object, Boolean> VIEW_TYPES = new IdentityHashMap<>();
 	private static java.lang.reflect.Field viewField;
 	private static boolean noView;
@@ -121,7 +121,7 @@ public final class ChunkDemand {
 	 * another mod's own kind (C2ME's no-tick view distance: its "c2me_no_tick_vd" covers the view beyond the simulation
 	 * distance, a ticket a chunk, a few at a time, taken back when the chunk leaves the view, and so leaves the same work
 	 * behind as vanilla's does) is held back by the same rule as vanilla's player ticket, and put on after all when the
-	 * reason is gone. True: leave it be. (C2ME, 0.2.0 alpha 12 read: with no ticket there is no chunk holder, and its own
+	 * reason is gone, a few at a time. True: leave it be. (C2ME, 0.2.0 alpha 12 read: with no ticket there is no chunk holder, and its own
 	 * wait for the chunk ends at once; when it takes the ticket back, there is none to take.) Vanilla's own player ticket
 	 * is not handled here: see {@link #intercept}.
 	 */
@@ -139,7 +139,10 @@ public final class ChunkDemand {
 		ChunkDemandWorld w = BY_MANAGER.get(manager);
 		if (w == null) w = find(manager);
 		if (w == null) return false;
-		if (!add) return w.heldView.remove(pos) != null;
+		if (!add) {
+			w.handedAt.remove(pos);
+			return w.heldView.remove(pos) != null;
+		}
 		if (brokenView || !holds(w, ChunkPos.getX(pos), ChunkPos.getZ(pos))) return false;
 		if (put == null && !resolvePut()) return false;
 		w.manager = manager;
@@ -165,9 +168,22 @@ public final class ChunkDemand {
 		return false;
 	}
 
-	/** What of another mod's view tickets was held back and need not be any more: put on, nearest first, a ring of chunks a turn. */
+	/** What of another mod's view tickets was held back and need not be any more: put on, nearest first, a few at a time. */
 	private static void handBackView(ChunkDemandWorld w) {
 		if (w.heldView.isEmpty() || w.manager == null || put == null) return;
+		// No more than OUT_MOST out at a time, a chunk counting until it is loaded (or OUT_TICKS have gone by): the mod whose
+		// tickets these are gives them a few at a time for a reason, and all of a view put on at once is the very pile of
+		// work this is here to prevent (seen in the container with C2ME: six players stopped for eight seconds and flew
+		// on, 1 400 tickets were handed back in three seconds, and 2 100 chunks were left to be made to the end).
+		long tick = RiderChunkGate.ticks();
+		if (!w.handedAt.isEmpty()) {
+			for (it.unimi.dsi.fastutil.longs.LongIterator out = w.handedAt.keySet().iterator(); out.hasNext(); ) {
+				long pos = out.nextLong();
+				if (tick - w.handedAt.get(pos) > OUT_TICKS || w.level.getChunkSource().getChunkNow(ChunkPos.getX(pos), ChunkPos.getZ(pos)) != null) out.remove();
+			}
+		}
+		int room = OUT_MOST - w.handedAt.size();
+		if (room <= 0) return;
 		int done = 0, waiting = 0;
 		for (it.unimi.dsi.fastutil.objects.ObjectIterator<it.unimi.dsi.fastutil.longs.Long2ObjectMap.Entry<Object>> it = w.heldView.long2ObjectEntrySet().fastIterator(); it.hasNext(); ) {
 			it.unimi.dsi.fastutil.longs.Long2ObjectMap.Entry<Object> e = it.next();
@@ -175,7 +191,7 @@ public final class ChunkDemand {
 			int cx = ChunkPos.getX(pos), cz = ChunkPos.getZ(pos);
 			int why = why(w, cx, cz);
 			if (why == 0) continue;
-			if (done >= HAND_BACK || (RiderChunkGate.viewers(w.dimension, cx, cz, 64) >> 2) > w.ring) {
+			if (done >= room || (RiderChunkGate.viewers(w.dimension, cx, cz, 64) >> 2) > w.ring) {
 				waiting++;
 				continue;
 			}
@@ -184,6 +200,7 @@ public final class ChunkDemand {
 			w.releasedViewEver++;
 			w.releasedWhy[why]++;
 			done++;
+			w.handedAt.put(pos, tick);
 			handing = true;
 			try {
 				put.invoke(w.manager, pos, ticket);
@@ -196,7 +213,7 @@ public final class ChunkDemand {
 			if (brokenView) return;
 		}
 		// (nothing left to hand back: start from the players again next time; some left further out: a ring further)
-		w.ring = waiting == 0 ? 0 : done < HAND_BACK ? Math.min(64, w.ring + 1) : w.ring;
+		w.ring = waiting == 0 ? 0 : done < room ? Math.min(64, w.ring + 1) : w.ring;
 	}
 
 	/** Is the ticket of this view chunk to be held back now? */

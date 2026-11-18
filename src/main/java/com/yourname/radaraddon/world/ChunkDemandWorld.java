@@ -23,6 +23,8 @@ public final class ChunkDemandWorld {
 	/** Handing those back, nearest first: how far from a player's view centre they may be this turn. */
 	public int ring;
 	public long heldViewEver, releasedViewEver;
+	/** Those handed back and not loaded yet, and the tick each was handed back at: no more than a few are out at a time. */
+	public final Long2LongOpenHashMap handedAt = new Long2LongOpenHashMap();
 	/** Chunks known to be saved whole (or loaded whole): for good. */
 	public final LongOpenHashSet whole = new LongOpenHashSet();
 	/** Chunks known not to be, and until which tick that is taken for true. */

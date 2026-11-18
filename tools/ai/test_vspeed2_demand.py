@@ -42,7 +42,10 @@ public class LongOpenHashSet { final LinkedHashSet<Long> s=new LinkedHashSet<>()
  public LongIterator iterator(){Iterator<Long> i=s.iterator();return new LongIterator(){public boolean hasNext(){return i.hasNext();} public long nextLong(){return i.next();} public void remove(){i.remove();}};} }""",
     FU + "longs/Long2LongOpenHashMap.java": """package it.unimi.dsi.fastutil.longs; import java.util.*;
 public class Long2LongOpenHashMap { final HashMap<Long,Long> m=new HashMap<>(); public long get(long k){Long v=m.get(k);return v==null?0L:v;} public long put(long k,long v){Long o=m.put(k,v);return o==null?0L:o;}
- public long remove(long k){Long o=m.remove(k);return o==null?0L:o;} public int size(){return m.size();} public void clear(){m.clear();} public Collection<Long> values(){return m.values();} }""",
+ public long remove(long k){Long o=m.remove(k);return o==null?0L:o;} public int size(){return m.size();} public void clear(){m.clear();} public Collection<Long> values(){return m.values();}
+ public boolean isEmpty(){return m.isEmpty();}
+ public class Keys { public LongIterator iterator(){Iterator<Long> i=m.keySet().iterator();return new LongIterator(){public boolean hasNext(){return i.hasNext();} public long nextLong(){return i.next();} public void remove(){i.remove();}};} }
+ public Keys keySet(){return new Keys();} }""",
     FU + "longs/Long2ObjectMap.java": "package it.unimi.dsi.fastutil.longs; public interface Long2ObjectMap<V> { interface Entry<V> { long getLongKey(); V getValue(); } }",
     FU + "objects/ObjectIterator.java": "package it.unimi.dsi.fastutil.objects; public interface ObjectIterator<T> extends java.util.Iterator<T> {}",
     FU + "longs/Long2ObjectOpenHashMap.java": """package it.unimi.dsi.fastutil.longs; import java.util.*; import it.unimi.dsi.fastutil.objects.ObjectIterator;
@@ -157,7 +160,10 @@ public class DemandProbe {
   for(int x=480;x<=520;x++)for(int z=-20;z<=20;z++)ChunkDemand.interceptView(dm,ChunkPos.asLong(x,z),new Ticket<>(c2me),true);
   turn(4); int putFast=dm.put.size(); RiderChunkGate.tooFast=false; RiderChunkGate.slow.add(new int[]{500,0}); turn(2); int firstTurn=dm.put.size();
   boolean nearFirst=true; for(long p:dm.put)nearFirst&=Math.max(Math.abs(ChunkPos.getX(p)-500),Math.abs(ChunkPos.getZ(p)))<=1;
-  turn(400); System.out.println("VIEW held="+v+" player="+vp+" other="+vo+" taken="+vt+" takenAgain="+vt2+" putWhileFast="+putFast+" firstTurn="+firstTurn+" nearFirst="+nearFirst+" all="+dm.put.size());
+  // none of them loads: no more than a few are out; then each loads the turn after it was put on: all go back in the end
+  turn(60); int out=dm.put.size();
+  for(int i=0;i<400;i++){for(long p:dm.put)level.getChunkSource().loaded.add(p);turn(1);}
+  System.out.println("VIEW held="+v+" player="+vp+" other="+vo+" taken="+vt+" takenAgain="+vt2+" putWhileFast="+putFast+" firstTurn="+firstTurn+" nearFirst="+nearFirst+" out="+out+" all="+dm.put.size());
   RiderChunkGate.slow.clear();
   // 9. the switch off: nothing held, what was held goes back
   RiderChunkGate.tooFast=true; RiderChunkGate.fastX=700; boolean on=give(700,0); com.yourname.radaraddon.vs2.VsAheadConfig.on=false; boolean off=give(701,0); turn(2);
@@ -179,7 +185,8 @@ MUTATIONS = [
     ("a ticket never given is taken back by vanilla", "if (!give) return w.held.remove(pos);", "if (!give) { w.held.remove(pos); return false; }", "NEVER"),
     ("the priority is not kept to vanilla's levels", "Math.max(0, Math.min(near, 32))", "near", "SLOWS"),
     ("every ticket type is taken for a view ticket", 'VIEW_TYPES.put(type, view = name.contains("no_tick") || name.contains("notick"));', "VIEW_TYPES.put(type, view = true);", "VIEW"),
-    ("held view tickets all go back in one turn", "if (done >= HAND_BACK || (RiderChunkGate.viewers(w.dimension, cx, cz, 64) >> 2) > w.ring) {", "if (false) {", "VIEW"),
+    ("held view tickets all go back in one turn", "if (done >= room || (RiderChunkGate.viewers(w.dimension, cx, cz, 64) >> 2) > w.ring) {", "if (false) {", "VIEW"),
+    ("there is no limit to how many are out", "if (room <= 0) return;", "room = 1000;", "VIEW"),
     ("land without a region file is asked of the storage", "if (!region(w, cx >> 5, cz >> 5, tick)) {", "if (false) {", "NEVER"),
     ("the switch is not looked at", "if (!VsAheadConfig.noNewChunks()) return 1;", "", "SWITCH"),
 ]
@@ -229,8 +236,8 @@ def verdicts(out):
         "SLOWS": f("SLOWS", "held") == "true" and f("SLOWS", "whileFast") == "0" and f("SLOWS", "back") == "true" and f("SLOWS", "backFar") == "true"
                  and (f("SLOWS", "topLevel") or "99").isdigit() and int(f("SLOWS", "topLevel") or 99) <= 32,
         "VIEW": f("VIEW", "held") == "true" and f("VIEW", "player") == "false" and f("VIEW", "other") == "false" and f("VIEW", "taken") == "true"
-                and f("VIEW", "takenAgain") == "false" and f("VIEW", "putWhileFast") == "0" and 0 < int(f("VIEW", "firstTurn") or 0) <= 48
-                and f("VIEW", "nearFirst") == "true" and f("VIEW", "all") == str(41 * 41),
+                and f("VIEW", "takenAgain") == "false" and f("VIEW", "putWhileFast") == "0" and 0 < int(f("VIEW", "firstTurn") or 0) <= 24
+                and f("VIEW", "nearFirst") == "true" and 0 < int(f("VIEW", "out") or 99) <= 24 and f("VIEW", "all") == str(41 * 41),
         "SWITCH": f("SWITCH", "on") == "true" and f("SWITCH", "off") == "false" and f("SWITCH", "back") == "true",
         "ASK": f("ASK", "inside") == "true" and f("ASK", "edge") == "false" and f("ASK", "never") == "false",
         "FAILS": f("FAILS", "held") == "true" and f("FAILS", "back") == "false" and f("FAILS", "warned") == "1",
@@ -251,7 +258,7 @@ if out is not None:
         "EDGE": "the edge of saved land (something within 4 not saved): held, not handed back; one chunk further in: given",
         "LOADED": "loaded whole counts as saved",
         "SLOWS": "held chunks are handed back when the player slows, not before, with a priority of at most 32",
-        "VIEW": "another mod's view tickets (c2me_no_tick_vd): held and handed back by the same rule, nearest first, at most 48 a turn, all in the end; player and other types untouched",
+        "VIEW": "another mod's view tickets (c2me_no_tick_vd): held and handed back by the same rule, nearest first, at most 24 out at a time, all in the end; player and other types untouched",
         "SWITCH": "the switch off: nothing held, what was held goes back",
         "ASK": "saved(level, x, z, radius): yes inside saved land, no at its edge, no over land never saved",
         "FAILS": "a look-up that fails counts as not saved and is said once",
