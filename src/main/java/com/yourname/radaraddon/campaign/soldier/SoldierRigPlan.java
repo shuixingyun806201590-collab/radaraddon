@@ -151,6 +151,15 @@ public final class SoldierRigPlan {
     }
 
     /**
+     * SOLDIER-ANIM2 (r8, battle2: a soldier walking low stopped for a tick and walked on - the new start began at phase 0 while the
+     * stop's blend still played the walk underneath; 0.79 blocks slid): when the lower clip goes back to the loop the running blend
+     * plays as its live source (liveFrom), that source's phase carries on; else the phase as startPhase gave it.
+     */
+    public static double backTo(int liveFrom, int lower, double livePhase, double phase) {
+        return liveFrom >= 0 && liveFrom == lower ? livePhase : phase;
+    }
+
+    /**
      * SOLDIER-ANIM2 (r8, card review M2: 28 of battle2's 91 chained transitions had a one-frame stand / kneel in the middle - run ->
      * stand -> run): the lower clip drawn - a loop drawn goes to a static clip only once that has been wanted STATIC_HOLD ticks.
      */

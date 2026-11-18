@@ -177,6 +177,9 @@ public final class SoldierRigRenderer {
         // SOLDIER-ANIM2: a loop started from standing starts with the left foot down (the transition simulation's start)
         double phaseBefore = r.phase;   // the source loop's phase when the lower clip changes (r8: its blend source keeps playing)
         r.phase = SoldierRigPlan.startPhase(r.lowerClip, SoldierRigPlan.clipFor(kind, lowerClip), r.phase);
+        // r8 (battle2: walk low -> stand -> walk low within a blend): back to the loop a running blend still plays as its source -
+        // its phase carries on
+        if (r.lowerFrom != null) r.phase = SoldierRigPlan.backTo(r.lowerFromClip, SoldierRigPlan.clipFor(kind, lowerClip), r.lowerFromPhase, r.phase);
         double[] fl = SoldierGait.local(dx, dz, r.pelvisYaw + r.legOffset);
         if (SoldierRigPlan.loops(lowerClip)) r.phase = SoldierGait.advance(r.phase, legKind, fl[0], fl[1], SoldierRigPlan.STRIDE[lowerClip]);
         float lowerTick = SoldierRigPlan.loops(lowerClip) ? (float) (r.phase * SoldierRigPlan.CYCLE_TICKS) : 0;

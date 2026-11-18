@@ -2315,6 +2315,9 @@ public final class SoldierChecks {
                 && rig.contains("SoldierRig.liveRef(r.lowerFrom, r.lowerFromPrev, r.lower, refPrev, wl,"), "anim2 contract: the live source and its reference (r8)");
         check(rig.contains("SoldierRig.resumed(s.rig.drawnAge, age, dt)") && rig.contains("SoldierRigPlan.has(kind, SoldierRigPlan.HIGH_READY)"),
                 "anim2 contract: resumed afresh; high ready only for the kinds that have it");
+        check(SoldierRigPlan.backTo(SoldierRigPlan.WALK_LOW, SoldierRigPlan.WALK_LOW, 0.7, 0) == 0.7 && SoldierRigPlan.backTo(-1, SoldierRigPlan.WALK_LOW, 0.7, 0) == 0
+                && SoldierRigPlan.backTo(SoldierRigPlan.RUN, SoldierRigPlan.WALK_LOW, 0.7, 0.2) == 0.2, "anim2: back to the loop a blend still plays - its phase carries on");
+        check(rig.contains("if (r.lowerFrom != null) r.phase = SoldierRigPlan.backTo(r.lowerFromClip,"), "anim2 contract: backTo applied while a blend runs");
         // r8 (card review M2): a one-frame stand between runs is not drawn; a stand wanted a tick is
         check(SoldierRigPlan.settle(SoldierRigPlan.RUN, SoldierRigPlan.STAND, 0.5f) == SoldierRigPlan.RUN && SoldierRigPlan.settle(SoldierRigPlan.RUN, SoldierRigPlan.STAND, 1f) == SoldierRigPlan.STAND
                 && SoldierRigPlan.settle(SoldierRigPlan.STRAFE_L, SoldierRigPlan.CROUCH, 0f) == SoldierRigPlan.STRAFE_L && SoldierRigPlan.settle(SoldierRigPlan.STAND, SoldierRigPlan.RUN, 0f) == SoldierRigPlan.RUN
