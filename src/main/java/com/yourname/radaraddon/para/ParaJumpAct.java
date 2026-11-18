@@ -15,4 +15,12 @@ public final class ParaJumpAct {
     public static boolean valid(byte a) {
         return a >= NONE && a <= CLIMB;
     }
+
+    /**
+     * Rolling or gathering his canopy he holds his ground: no other mob pushes him (container 11-18: a comrade walking to his
+     * slot shoved a gathering one 0.46 blocks; acceptance 3 asks <= 0.3 and the pose would slide). Both sides read it.
+     */
+    public static boolean holdsGround(byte a) {
+        return a == LAND_ROLL || a == GATHER;
+    }
 }

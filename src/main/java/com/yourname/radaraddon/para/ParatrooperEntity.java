@@ -107,7 +107,7 @@ public class ParatrooperEntity extends PathfinderMob {
 
     @Override
     public boolean isPushable() {
-        return !isPassenger() && super.isPushable();
+        return !isPassenger() && !ParaJumpAct.holdsGround(jumpAct()) && super.isPushable();
     }
 
     @Override

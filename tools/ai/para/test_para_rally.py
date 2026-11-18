@@ -72,6 +72,9 @@ public class RallyTest {
         while (Math.hypot(400 - x, -300 - z) > ParaRallyRules.AT_R && steps < 100) { double[] l = ParaRallyRules.leg(x, z, 400, -300); x = l[0]; z = l[1]; steps++; }
         ok(steps <= 21 && steps > 1, "leg: 500 blocks reached in " + steps + " legs");
         ok(ParaRallyRules.arrived(0.8) && !ParaRallyRules.arrived(0.81), "arrived within AT_R 0.8");
+        // container 11-18: a comrade walking past shoved a gathering one 0.46 blocks -> not pushable while rolling / gathering
+        ok(ParaJumpAct.holdsGround(ParaJumpAct.LAND_ROLL) && ParaJumpAct.holdsGround(ParaJumpAct.GATHER) && !ParaJumpAct.holdsGround(ParaJumpAct.NONE)
+                && !ParaJumpAct.holdsGround(ParaJumpAct.CLIMB) && !ParaJumpAct.holdsGround(ParaJumpAct.IN_DOOR), "holds his ground (not pushed) only rolling / gathering");
         // container 11-18: a path ends anywhere in the slot's block (0.9-1.2 off seen) -> the last 2 blocks straight at the slot
         ok(ParaRallyRules.finalApproach(1.2) && ParaRallyRules.finalApproach(2.0) && !ParaRallyRules.finalApproach(2.01) && !ParaRallyRules.finalApproach(0.8),
                 "final approach: AT_R < d <= 2 walks straight at the slot (path legs farther, arrived within AT_R)");
@@ -173,6 +176,7 @@ MUT = [
     ("door-waits-whole-gap", "ParaRallyRules.java", "now - lastJumpAt >= jumpGap - ParaJumpAct.DOOR_MIN_TICKS", "now - lastJumpAt >= jumpGap"),
     ("hookup-cuts-standup", "ParaRallyRules.java", "&& now - since >= ParaJumpPoses.STAND_UP_TICKS", ""),
     ("sweep-keeps-door", "ParaRallyRules.java", "&& !(jumpOrder && onCarrier)) return ParaJumpAct.NONE;", "&& false) return ParaJumpAct.NONE;"),
+    ("pushed-while-gathering", "ParaJumpAct.java", "return a == LAND_ROLL || a == GATHER;", "return a == LAND_ROLL;"),
     ("approach-never", "ParaRallyRules.java", "return d > AT_R && d <= APPROACH;", "return false;"),
     ("approach-whole-way", "ParaRallyRules.java", "return d > AT_R && d <= APPROACH;", "return d > AT_R;"),
     ("ring-members-only", "ParaRallyRules.java", "return Math.max(1, Math.max(expected, members));", "return Math.max(1, members);"),
