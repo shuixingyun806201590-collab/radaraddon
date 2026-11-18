@@ -216,6 +216,28 @@ public class HitVfxChecks {
       ok(s1.halfU <= m1.halfU && m1.halfU <= l1.halfU && s1.halfV <= m1.halfV && m1.halfV <= l1.halfV && s1.total() <= m1.total() && m1.total() <= l1.total(), "2-4a mark calibre order " + k);
     }
     ok(hl.total() == 2 + 1 + 55 + 12 + 16 + 2, "2-4a marks total " + hl.total());
+    // review 8.1-4: only a penetration throws spall, whatever exit comes with the event
+    ok(!HitVfxMarks.of(HitSfxKind.NONPEN, HitSfxMaterial.STEEL, HitSfxCaliber.LARGE, 1, 2.0, 10, 0, 1).spall()
+       && !HitVfxMarks.of(HitSfxKind.RICOCHET, HitSfxMaterial.STEEL, HitSfxCaliber.LARGE, 1, 2.0, 10, 0, 1).spall()
+       && !HitVfxMarks.of(HitSfxKind.SURFACE, HitSfxMaterial.STEEL, HitSfxCaliber.LARGE, 1, 2.0, 10, 0, 1).spall(), "2-4a non-pen / ricochet / landing: no spall even with an exit");
+    // review 8.1-2: the struck face from block + point (RCWS, soldiers)
+    double c40 = Math.cos(Math.toRadians(40)), s40 = Math.sin(Math.toRadians(40));
+    ok(HitVfxMath.nearestFace(10.5, 65.0, 0.3, 10, 64, 0, v(c40, -s40, 0)) == 1 && HitVfxMath.dominantFace(v(-c40, s40, 0), 0.6) == 4,
+       "2-4a 40 deg down onto a top face = up (the direction guess would say west)");
+    ok(HitVfxMath.nearestFace(10.0, 64.5, 0.5, 10, 64, 0, v(1, 0, 0)) == 4 && HitVfxMath.nearestFace(10.6, 64.4, 1.0, 10, 64, 0, v(0, 0, -1)) == 3
+       && HitVfxMath.nearestFace(10.5, 64.0, 0.5, 10, 64, 0, v(0, 1, 0)) == 0, "2-4a nearest face: west / south / down");
+    ok(HitVfxMath.nearestFace(28000124.0, 64.6, 12000456.4, 28000123, 64, 12000456, v(-1, 0, 0)) == 5, "2-4a nearest face at shipyard coordinates");
+    ok(HitVfxMath.nearestFace(10.0, 65.0, 0.5, 10, 64, 0, v(1, 0, 0)) == 4 && HitVfxMath.nearestFace(10.0, 65.0, 0.5, 10, 64, 0, v(0, -1, 0)) == 1,
+       "2-4a edge: the face the round came in through");
+    ok(HitVfxMath.nearestFace(10.02, 64.5, 0.5, 10, 64, 0, null) == 4, "2-4a nearest face without a direction");
+    ok(HitVfxMath.nearestFace(10.5, 64.5, 0.5, 10, 64, 0, v(1, 0, 0)) == -1 && HitVfxMath.nearestFace(Double.NaN, 64.5, 0.5, 10, 64, 0, null) == -1,
+       "2-4a point off every face / not finite = unknown");
+    // review 8.1-1: turret armour sphere, back side
+    ok(near(HitVfxMath.sphereExit(v(-0.75, 0, 0), v(0, 0, 0), v(1, 0, 0), 0.75), 1.5, 1e-9)
+       && near(HitVfxMath.sphereExit(v(-0.6, 0.45, 0), v(0, 0, 0), v(1, 0, 0), 0.75), 1.2, 1e-9), "2-4a sphere exit: chord through the struck block");
+    ok(near(HitVfxMath.sphereExit(v(5, 5, 5), v(5, 5, 5), v(0, 0, 2), 0.75), 0.75, 1e-9), "2-4a sphere exit from inside");
+    ok(HitVfxMath.sphereExit(v(-1, 1, 0), v(0, 0, 0), v(1, 0, 0), 0.75) == -1 && HitVfxMath.sphereExit(v(1, 0, 0), v(0, 0, 0), v(1, 0, 0), 0.75) == -1
+       && HitVfxMath.sphereExit(v(-0.75, 0, 0), v(0, 0, 0), v(0, 0, 0), 0.75) == -1, "2-4a sphere exit: miss / behind / no direction = none");
     System.out.println("CHECKS pass=" + pass + " fail=" + fail);
     System.exit(fail == 0 ? 0 : 1);
   }
@@ -262,6 +284,12 @@ MUTATIONS = [
     ("deck-dent-full", "HitVfxMarks.java", "(kind == HitSfxKind.SURFACE ? 0.7f : 1f)", "(kind == HitSfxKind.SURFACE ? 1f : 1f)"),
     ("dominant-face-no-threshold", "HitVfxMath.java", "if (ay >= ax && ay >= az) return ay >= min ? (u[1] > 0 ? 1 : 0) : FACE_UNKNOWN;", "if (ay >= ax && ay >= az) return u[1] > 0 ? 1 : 0;"),
     ("dominant-face-sign", "HitVfxMath.java", "return ax >= min ? (u[0] > 0 ? 5 : 4) : FACE_UNKNOWN;", "return ax >= min ? (u[0] > 0 ? 4 : 5) : FACE_UNKNOWN;"),
+    ("spall-any-kind", "HitVfxMarks.java", "if (steel && kind == HitSfxKind.PENETRATE && exit >= 0", "if (steel && exit >= 0"),
+    ("nearest-face-no-dir-filter", "HitVfxMath.java", "if (kd && dot(faceNormal(f), d) >= 0) continue;", ""),
+    ("nearest-face-no-snap", "HitVfxMath.java", "return bd <= FACE_SNAP ? best : FACE_UNKNOWN;", "return best;"),
+    ("nearest-face-up-down", "HitVfxMath.java", "{py - by, by + 1 - py,", "{by + 1 - py, py - by,"),
+    ("sphere-exit-near-root", "HitVfxMath.java", "double t = -b + Math.sqrt(disc);", "double t = -b - Math.sqrt(disc);"),
+    ("sphere-exit-behind", "HitVfxMath.java", "return t >= 0 ? t : -1;", "return t;"),
 ]
 
 
@@ -327,11 +355,21 @@ def source_contract():
         out.append("packet does not carry anchor + 6 quantised components both ways")
     if "HitVfxMath.qExit(e.exit)" not in pkt or "HitVfxMath.dqExit(buf.readUnsignedByte())" not in pkt or "e.face >= 0 ? e.face : 255" not in pkt:
         out.append("packet does not carry face + exit both ways (VFX-HIT-2)")
-    r = subprocess.run(["git", "-C", ROOT, "diff", "--quiet", "ee661765d", "--", "src/main/java/com/yourname/radaraddon/destruction",
-                        "src/main/java/com/yourname/radaraddon/client/fx/BackfaceFx.java", "src/main/java/com/yourname/radaraddon/client/fx/BackfaceBurst.java",
-                        "src/main/java/com/yourname/radaraddon/client/particle/BackfaceChipParticle.java"], capture_output=True)
-    if r.returncode not in (0, 128):
-        out.append("OP-01 files changed (VFX-HIT-2 must not touch them)")
+    # review 8.1-3: only compare when ROOT is a git work tree that has the baseline; an exported tree skips (said so, not a pass)
+    has_base = subprocess.run(["git", "-C", ROOT, "cat-file", "-e", "ee661765d^{commit}"], capture_output=True).returncode == 0
+    if not has_base:
+        print("NOTE OP-01 check skipped: %s is not a git checkout with ee661765d" % ROOT)
+    else:
+        r = subprocess.run(["git", "-C", ROOT, "diff", "--quiet", "ee661765d", "--", "src/main/java/com/yourname/radaraddon/destruction",
+                            "src/main/java/com/yourname/radaraddon/client/fx/BackfaceFx.java", "src/main/java/com/yourname/radaraddon/client/fx/BackfaceBurst.java",
+                            "src/main/java/com/yourname/radaraddon/client/particle/BackfaceChipParticle.java"], capture_output=True)
+        if r.returncode != 0:
+            out.append("OP-01 files changed (VFX-HIT-2 must not touch them)")
+    for f in ["rcws/RcwsRoundService.java", "campaign/soldier/SoldierFire.java"]:
+        if "HitSfxService.faceNormal(" not in read(f):
+            out.append(f + " does not send the struck face (VFX-HIT-2 review 8.1-2)")
+    if "HitVfxMath.sphereExit(" not in read("ai/ground/gun/GroundTurretArmor.java"):
+        out.append("turret penetration has no fixed exit (VFX-HIT-2 review 8.1-1)")
     for f in ["client/HitVfxClient.java", "client/HitVfxRenderType.java", "client/particle/HitSparkParticle.java",
               "client/particle/HitGlowParticle.java", "client/particle/HitSparkParticleProvider.java", "client/particle/HitGlowParticleProvider.java"]:
         try:

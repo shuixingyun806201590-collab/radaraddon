@@ -185,6 +185,49 @@ public final class HitVfxMath {
 		return Math.max(cell + h, Math.min(cell + 1 - h, coord));
 	}
 
+	/** How far a point may lie off a face plane and still count as on it ({@link #nearestFace}). */
+	public static final double FACE_SNAP = 0.1;
+
+	/**
+	 * VFX-HIT-2 review 8.1-2: the face of block cell (bx, by, bz) a hit point lies on, for sources that know the struck block but
+	 * not the face (RCWS, soldiers). The closest of the six face planes, among the faces turned against the incoming direction
+	 * when that is known, if within {@link #FACE_SNAP} of the point; else {@link #FACE_UNKNOWN}. Point, cell and direction in one
+	 * frame (the shipyard on a ship).
+	 */
+	public static int nearestFace(double px, double py, double pz, int bx, int by, int bz, double[] dir) {
+		if (!Double.isFinite(px) || !Double.isFinite(py) || !Double.isFinite(pz)) return FACE_UNKNOWN;
+		double[] d = dir == null ? new double[]{0, 0, 0} : unit(dir[0], dir[1], dir[2]);
+		boolean kd = known(d);
+		double[] off = {py - by, by + 1 - py, pz - bz, bz + 1 - pz, px - bx, bx + 1 - px};   // distance to each face plane, face order
+		int best = FACE_UNKNOWN;
+		double bd = Double.POSITIVE_INFINITY;
+		for (int f = 0; f < 6; f++) {
+			if (kd && dot(faceNormal(f), d) >= 0) continue;   // a face the round could not have come in through
+			double a = Math.abs(off[f]);
+			if (a < bd) {
+				bd = a;
+				best = f;
+			}
+		}
+		return bd <= FACE_SNAP ? best : FACE_UNKNOWN;
+	}
+
+	/**
+	 * VFX-HIT-2 review 8.1-1: the far side of a sphere (centre c, radius r) along a ray from p, as a distance; -1 when the ray misses
+	 * it or has no direction. The ground-turret armour is a sphere of radius 0.75 per contraption block, and those blocks are not in
+	 * any level the exit walk can read, so a turret penetration's spall starts at the back of the struck block's sphere.
+	 */
+	public static double sphereExit(double[] p, double[] c, double[] dir, double r) {
+		double[] u = unit(dir[0], dir[1], dir[2]);
+		if (!known(u) || !(r > 0)) return -1;
+		double[] f = {p[0] - c[0], p[1] - c[1], p[2] - c[2]};
+		double b = dot(f, u), cc = dot(f, f) - r * r;
+		double disc = b * b - cc;
+		if (!(disc >= 0)) return -1;
+		double t = -b + Math.sqrt(disc);
+		return t >= 0 ? t : -1;
+	}
+
 	/** a + (b - a) t, normalised (t in [0, 1]). */
 	public static double[] blend(double[] a, double[] b, double t) {
 		return unit(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t);

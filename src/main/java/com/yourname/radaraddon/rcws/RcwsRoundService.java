@@ -241,12 +241,14 @@ public final class RcwsRoundService {
         com.yourname.radaraddon.sfx.hit.HitSfxMaterial m = com.yourname.radaraddon.sfx.hit.HitSfxProbe.material(level, hit.blockPos(), null);
         if (m == null) return;   // not loaded / no block: nothing
         // VFX-HIT-1 review 8.1-1: the ray hit is a world point; on a ship send its shipyard point so the hit carries the ship anchor
-        com.yourname.radaraddon.sfx.hit.HitSfxService.report(level, com.yourname.radaraddon.vs2.ShipAnchor.storagePoint(level, hit.shipId(), hit.location()),
+        net.minecraft.world.phys.Vec3 at = com.yourname.radaraddon.vs2.ShipAnchor.storagePoint(level, hit.shipId(), hit.location());
+        net.minecraft.world.phys.Vec3 dir = round.velMps == null ? null : new net.minecraft.world.phys.Vec3(round.velMps.x(), round.velMps.y(), round.velMps.z());
+        com.yourname.radaraddon.sfx.hit.HitSfxService.report(level, at,
                 m == com.yourname.radaraddon.sfx.hit.HitSfxMaterial.STEEL ? com.yourname.radaraddon.sfx.hit.HitSfxKind.NONPEN
                         : com.yourname.radaraddon.sfx.hit.HitSfxKind.SURFACE, m,
                 round.weapon == RcwsRound.MG ? com.yourname.radaraddon.sfx.hit.HitSfxCaliber.SMALL : com.yourname.radaraddon.sfx.hit.HitSfxCaliber.MEDIUM,
                 com.yourname.radaraddon.sfx.hit.HitSfxEvent.ORIGIN_GENERIC, speedBpt(round), null,
-                round.velMps == null ? null : new net.minecraft.world.phys.Vec3(round.velMps.x(), round.velMps.y(), round.velMps.z()), null);   // VFX-HIT-1
+                dir, com.yourname.radaraddon.sfx.hit.HitSfxService.faceNormal(level, at, hit.blockPos(), dir));   // VFX-HIT-2 review 8.1-2: the struck face
     }
 
     private static double speedBpt(RcwsRound round) {

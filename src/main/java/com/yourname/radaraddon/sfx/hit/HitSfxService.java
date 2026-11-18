@@ -51,6 +51,15 @@ public final class HitSfxService {
 	 */
 	public static void report(ServerLevel level, Vec3 at, HitSfxKind kind, HitSfxMaterial material, HitSfxCaliber caliber, int origin,
 	                          double speed, Entity round, Vec3 dir, Vec3 storageNormal) {
+		report(level, at, kind, material, caliber, origin, speed, round, dir, storageNormal, Double.NaN);
+	}
+
+	/**
+	 * VFX-HIT-2 review 8.1-1: as above with the armour's back face given by the caller ({@code fixedExit} blocks along the shot,
+	 * negative = none) instead of walked through the level; NaN = walk. For armour that is not made of level blocks (ground turrets).
+	 */
+	public static void report(ServerLevel level, Vec3 at, HitSfxKind kind, HitSfxMaterial material, HitSfxCaliber caliber, int origin,
+	                          double speed, Entity round, Vec3 dir, Vec3 storageNormal, double fixedExit) {
 		if (level == null || at == null || kind == null || material == null || caliber == null) return;
 		if (!Double.isFinite(at.x) || !Double.isFinite(at.y) || !Double.isFinite(at.z)) return;
 		if (!com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(level)) return;
@@ -75,7 +84,9 @@ public final class HitSfxService {
 		int face = storageNormal == null ? HitVfxMath.FACE_UNKNOWN
 				: HitVfxMath.face(HitVfxMath.unit(storageNormal.x, storageNormal.y, storageNormal.z));
 		double exit = -1;
-		if (kind == HitSfxKind.PENETRATE && dir != null && dir.lengthSqr() > 1.0e-9) {
+		if (kind == HitSfxKind.PENETRATE && !Double.isNaN(fixedExit)) {
+			exit = fixedExit >= 0 && Double.isFinite(fixedExit) ? fixedExit : -1;
+		} else if (kind == HitSfxKind.PENETRATE && dir != null && dir.lengthSqr() > 1.0e-9) {
 			Vec3 local = com.yourname.radaraddon.vs2.ShipAnchor.directionToLocal(level, at, dir);
 			if (local != null) exit = HitVfxMath.exitDistance(at.x, at.y, at.z, new double[]{local.x, local.y, local.z}, (x, y, z) -> cell(level, x, y, z));
 		}
@@ -86,6 +97,20 @@ public final class HitSfxService {
 		if (LOG) LOGGER.info("[HITSFX] report {} {} {} origin={} at={},{},{} speed={} face={} exit={}", kind, material, caliber, origin,
 				String.format("%.1f", world.x), String.format("%.1f", world.y), String.format("%.1f", world.z), String.format("%.2f", speed),
 				face, String.format("%.2f", exit));
+	}
+
+	/**
+	 * VFX-HIT-2 review 8.1-2: the struck face's normal for a source that knows the block and the point but not the face (RCWS,
+	 * soldiers): {@link HitVfxMath#nearestFace} in the frame of {@code at} (shipyard on a ship; the world direction is turned into
+	 * that frame). Null = unknown (the client then guesses from the direction).
+	 */
+	public static Vec3 faceNormal(Level level, Vec3 at, net.minecraft.core.BlockPos block, Vec3 worldDir) {
+		if (level == null || at == null || block == null) return null;
+		Vec3 local = worldDir == null || worldDir.lengthSqr() < 1.0e-12 ? null
+				: com.yourname.radaraddon.vs2.ShipAnchor.directionToLocal(level, at, worldDir);
+		double[] n = HitVfxMath.faceNormal(HitVfxMath.nearestFace(at.x, at.y, at.z, block.getX(), block.getY(), block.getZ(),
+				local == null ? null : new double[]{local.x, local.y, local.z}));
+		return n == null ? null : new Vec3(n[0], n[1], n[2]);
 	}
 
 	/** {@link HitVfxCells} over the server level: unloaded chunks are never read (AGENTS: scans read loaded chunks only). */

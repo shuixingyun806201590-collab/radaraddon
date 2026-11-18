@@ -22,3 +22,8 @@ CBC 5.8.2, Create 0.5.1.j; no VS / TAOV / JSR305 / other mod jars).
    tools/ai/test_hit_vfx_wire.py      WIRE pass=16 fail=0 (real FriendlyByteBuf, --cp=<kit cp.txt>)
    tools/ai/test_hit_sfx.py           CHECKS pass=188 fail=0, SOURCE contract ok; --mutate 22/22 killed
    tools/ai/sfx_hit/vfx_textures.py --check   ok
+
+4) After the review 8.1 rework (GroundTurretArmor, RcwsRoundService, SoldierFire, HitSfxService, HitVfxMath):
+   whole changed set again (26 files since 39f892206): 12964 errors in total, on added lines the same 4 as in 2) and nothing else;
+   test mod rebuilt with the real HitSfxService / HitVfxMath: 0 errors.
+   test_hit_vfx.py 109/109, --mutate 45/45 killed; test_hit_sfx.py 188/188.

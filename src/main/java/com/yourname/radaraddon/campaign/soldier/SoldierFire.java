@@ -114,10 +114,12 @@ public final class SoldierFire {
         com.yourname.radaraddon.sfx.hit.HitSfxMaterial m = com.yourname.radaraddon.sfx.hit.HitSfxProbe.material(l, hit.blockPos(), null);
         if (m == null) return;
         // VFX-HIT-1 review 8.1-1: world point -> shipyard point on a ship (ship anchor)
-        com.yourname.radaraddon.sfx.hit.HitSfxService.report(l, com.yourname.radaraddon.vs2.ShipAnchor.storagePoint(l, hit.shipId(), at),
+        Vec3 yard = com.yourname.radaraddon.vs2.ShipAnchor.storagePoint(l, hit.shipId(), at);
+        com.yourname.radaraddon.sfx.hit.HitSfxService.report(l, yard,
                 m == com.yourname.radaraddon.sfx.hit.HitSfxMaterial.STEEL ? com.yourname.radaraddon.sfx.hit.HitSfxKind.NONPEN
                         : com.yourname.radaraddon.sfx.hit.HitSfxKind.SURFACE, m, com.yourname.radaraddon.sfx.hit.HitSfxCaliber.SMALL,
-                com.yourname.radaraddon.sfx.hit.HitSfxEvent.ORIGIN_GENERIC, 40.0, null, dir, null);   // VFX-HIT-1: direction
+                com.yourname.radaraddon.sfx.hit.HitSfxEvent.ORIGIN_GENERIC, 40.0, null, dir,
+                com.yourname.radaraddon.sfx.hit.HitSfxService.faceNormal(l, yard, hit.blockPos(), dir));   // VFX-HIT-2 review 8.1-2: the struck face
     }
 
     /** The existing fly-by crack where a missed round passes within 3 blocks of a player. */
