@@ -2,20 +2,31 @@ package com.yourname.radaraddon.crew.backend;
 
 /**
  * CREW-L1 (PL-027, user 11-18 1–4): the T-72-style carousel autoloader's load cycle, pure (no Minecraft types; tested in
- * tools/ai/test_crew_rules.py on this class). One cycle ≈ 7 s: SELECT (the carousel turns the next round of the chosen kind
- * under the lift) → TO_ANGLE (the gun goes to the fixed loading angle) → LIFT → RAM_SHOT (projectile into the breech) →
- * RAM_CHARGE (cartridge) → RETURN (the gun is the gunner's again) → IDLE. Nothing leaves the carousel before its ram
- * succeeds, so an abort at any point loses or duplicates nothing; a bore with only the projectile in (a charge refused)
- * starts a charge-only cycle. Top-level.
+ * tools/ai/test_crew_rules.py on this class). User 11-18 "完全参考 t90 的自动装弹机": every carousel position is a two-tier
+ * CASSETTE (projectile lying in the lower tier, its charge in the upper); the carousel turns cassettes; an elevator carriage
+ * lifts the whole cassette to the breech line; a chain rammer rams the projectile, the carriage steps the cassette one tier
+ * (down: the charge rides above the projectile) to bring the charge to the line, the chain rams the charge, the empty cassette
+ * goes back down into the carousel. One cycle ≈ 7 s: SELECT → TO_ANGLE → LIFT_CASSETTE → RAM_PROJECTILE → STEP_TIER →
+ * RAM_CHARGE → LOWER_CASSETTE → RETURN → IDLE. Nothing leaves a cassette before its ram is taken (the bore moved on), so an
+ * abort loses or duplicates nothing; an abort with the cassette up lowers it first (rounds stay in it). A bore with only the
+ * projectile in starts a charge-only cycle (its cassette: SELECT → TO_ANGLE → LIFT → STEP → RAM_CHARGE → LOWER → RETURN).
+ * Top-level.
  */
 public final class CrewAutoloaderRules {
     private CrewAutoloaderRules() {}
 
-    public static final int IDLE = 0, SELECT = 1, TO_ANGLE = 2, LIFT = 3, RAM_SHOT = 4, RAM_CHARGE = 5, RETURN = 6;
-    /** Rounds the carousel holds: 22 projectile cells over 22 charge cells (T-72 AZ). */
-    public static final int SLOTS = 16;   // slot UNITS (user 11-18: 16 units; a big round takes 2, a standard 1)
-    /** Carousel turn per cell, lift, each ram, the hand-back (ticks); waiting for the loading angle gives up after ANGLE_MAX. */
-    public static final int TICKS_PER_CELL = 2, LIFT_TICKS = 35, RAM_TICKS = 25, RETURN_TICKS = 20, ANGLE_MAX = 80;
+    public static final int IDLE = 0, SELECT = 1, TO_ANGLE = 2, LIFT_CASSETTE = 3, RAM_PROJECTILE = 4, STEP_TIER = 5, RAM_CHARGE = 6,
+            LOWER_CASSETTE = 7, RETURN = 8;
+    /** The names before the T-90 rework (same phases). */
+    public static final int LIFT = LIFT_CASSETTE, RAM_SHOT = RAM_PROJECTILE;
+    /** Slot UNITS (user 11-18: 16 units; a big round takes 2, a standard 1); a cassette per round. */
+    public static final int SLOTS = 16;
+    /**
+     * Carousel turn per unit; the elevator lift (~1.5 s); each chain ram, out and back (~0.8 s); the one-tier step; the lowering
+     * (~1 s); the hand-back (ticks). Waiting for the loading angle gives up after ANGLE_MAX.
+     */
+    public static final int TICKS_PER_CELL = 2, LIFT_TICKS = 30, RAM_TICKS = 16, STEP_TICKS = 8, LOWER_TICKS = 20, RETURN_TICKS = 10,
+            ANGLE_MAX = 80;
     /**
      * Demo run 11-18: right after the projectile the QF breech refuses the cartridge for ~15 ticks (its cooldown) - a ram the
      * breech refuses is tried again every {@code RAM_RETRY} ticks in the same phase, and only after {@code RAM_WAIT} ticks
@@ -31,9 +42,14 @@ public final class CrewAutoloaderRules {
     /** What the block entity does this tick (besides moving the parts). */
     public static final int A_NONE = 0, A_RAM_SHOT = 1, A_RAM_CHARGE = 2, A_ABORT = 3, A_DONE = 4;
 
-    /** The gun's elevation is the autoloader's (the gunner's pitch suppressed) in these phases; RETURN hands it back. */
+    /** The gun's elevation is the autoloader's (the gunner's pitch suppressed) from TO_ANGLE until the charge is in. */
     public static boolean holdsPitch(int phase) {
-        return phase == TO_ANGLE || phase == LIFT || phase == RAM_SHOT || phase == RAM_CHARGE;
+        return phase == TO_ANGLE || raised(phase);
+    }
+
+    /** The cassette is up on the elevator (an abort lowers it before the cycle ends). */
+    public static boolean raised(int phase) {
+        return phase == LIFT_CASSETTE || phase == RAM_PROJECTILE || phase == STEP_TIER || phase == RAM_CHARGE;
     }
 
     /** A cycle is running (the gunner's HUD: "autoloading"). */
@@ -84,9 +100,9 @@ public final class CrewAutoloaderRules {
         return bore == BORE_SHOT;
     }
 
-    /** The first phase of a cycle for this bore: a full cycle starts by turning the carousel, a charge-only one goes to the angle. */
+    /** Every cycle starts by turning the carousel to its cassette (a charge-only cycle too: the charge rides in its cassette). */
     public static int firstPhase(int bore) {
-        return bore == BORE_SHOT ? TO_ANGLE : SELECT;
+        return SELECT;
     }
 
     /**
@@ -112,37 +128,76 @@ public final class CrewAutoloaderRules {
      * {@code selectTicks} = how long SELECT takes this cycle; {@code ok} = turret up, crew's lease, not stowing; {@code atAngle} =
      * the gun is at the loading angle; {@code bore} = the bore now; {@code ramAge} = in a ram phase, ticks since the breech
      * took the round ({@link #taken}), -1 while not yet (the ram is tried again every {@link #RAM_RETRY} ticks until
-     * {@link #RAM_WAIT}). Abort leaves every round in its cell.
+     * {@link #RAM_WAIT}). An abort leaves every round in its cassette; with the cassette up it goes to LOWER_CASSETTE first.
      */
     public static int[] step(int phase, int ticks, int selectTicks, boolean ok, boolean atAngle, int bore, int ramAge) {
         if (phase == IDLE) return new int[]{IDLE, A_NONE};
-        if (!ok) return new int[]{IDLE, A_ABORT};
+        if (!ok && phase != LOWER_CASSETTE && phase != RETURN) return abort(phase);
         switch (phase) {
             case SELECT:
-                if (bore != BORE_EMPTY) return new int[]{IDLE, A_ABORT};          // someone loaded by hand meanwhile
+                if (bore != BORE_EMPTY && bore != BORE_SHOT) return abort(phase);          // loaded meanwhile / unknown breech
                 return ticks + 1 >= selectTicks ? new int[]{TO_ANGLE, A_NONE} : new int[]{SELECT, A_NONE};
             case TO_ANGLE:
-                if (atAngle) return bore == BORE_SHOT ? new int[]{RAM_CHARGE, A_RAM_CHARGE} : new int[]{LIFT, A_NONE};
-                return ticks + 1 >= ANGLE_MAX ? new int[]{IDLE, A_ABORT} : new int[]{TO_ANGLE, A_NONE};
-            case LIFT:
-                if (bore != BORE_EMPTY) return new int[]{IDLE, A_ABORT};
-                return ticks + 1 >= LIFT_TICKS ? new int[]{RAM_SHOT, A_RAM_SHOT} : new int[]{LIFT, A_NONE};
-            case RAM_SHOT:
+                if (bore != BORE_EMPTY && bore != BORE_SHOT) return abort(phase);
+                if (atAngle) return new int[]{LIFT_CASSETTE, A_NONE};
+                return ticks + 1 >= ANGLE_MAX ? abort(phase) : new int[]{TO_ANGLE, A_NONE};
+            case LIFT_CASSETTE:
+                if (ticks + 1 < LIFT_TICKS) return new int[]{LIFT_CASSETTE, A_NONE};
+                if (bore == BORE_EMPTY) return new int[]{RAM_PROJECTILE, A_RAM_SHOT};
+                if (bore == BORE_SHOT) return new int[]{STEP_TIER, A_NONE};                 // charge-only (or a shell loaded by hand meanwhile)
+                return abort(phase);
+            case RAM_PROJECTILE:
             case RAM_CHARGE: {
-                int act = phase == RAM_SHOT ? A_RAM_SHOT : A_RAM_CHARGE;
+                boolean shot = phase == RAM_PROJECTILE;
+                int act = shot ? A_RAM_SHOT : A_RAM_CHARGE;
                 if (ramAge < 0) {                                                   // not taken yet: wait out the breech
-                    if (bore != (phase == RAM_SHOT ? BORE_EMPTY : BORE_SHOT)) return new int[]{IDLE, A_ABORT};   // loaded by someone else
-                    if (ticks + 1 >= RAM_WAIT) return new int[]{IDLE, A_ABORT};    // refused too long: rounds stay in their cells
+                    if (bore != (shot ? BORE_EMPTY : BORE_SHOT)) return abort(phase);   // loaded by someone else
+                    if (ticks + 1 >= RAM_WAIT) return abort(phase);                 // refused too long: rounds stay in the cassette
                     return (ticks + 1) % RAM_RETRY == 0 ? new int[]{phase, act} : new int[]{phase, A_NONE};
                 }
-                if (ramAge + 1 < RAM_TICKS) return new int[]{phase, A_NONE};
-                return phase == RAM_SHOT ? new int[]{RAM_CHARGE, A_RAM_CHARGE} : new int[]{RETURN, A_NONE};
+                if (ramAge + 1 < RAM_TICKS) return new int[]{phase, A_NONE};          // the chain goes out and back
+                return shot ? new int[]{STEP_TIER, A_NONE} : new int[]{LOWER_CASSETTE, A_NONE};
             }
+            case STEP_TIER:
+                if (bore != BORE_SHOT) return abort(phase);
+                return ticks + 1 >= STEP_TICKS ? new int[]{RAM_CHARGE, A_RAM_CHARGE} : new int[]{STEP_TIER, A_NONE};
+            case LOWER_CASSETTE:
+                return ticks + 1 >= LOWER_TICKS ? new int[]{RETURN, A_NONE} : new int[]{LOWER_CASSETTE, A_NONE};
             case RETURN:
                 return ticks + 1 >= RETURN_TICKS ? new int[]{IDLE, A_DONE} : new int[]{RETURN, A_NONE};
             default:
                 return new int[]{IDLE, A_ABORT};
         }
+    }
+
+    /** Abort from {@code phase}: the cassette up -> lower it first (the cycle then ends through RETURN), else straight to IDLE. */
+    static int[] abort(int phase) {
+        return new int[]{raised(phase) ? LOWER_CASSETTE : IDLE, A_ABORT};
+    }
+
+    /**
+     * The carriage's height (blocks above its rest in the carousel) in {@code phase} at {@code t} ticks (partial ok), for the
+     * renderer: {@code line} = the lift that puts the lower (projectile) tier on the breech line, {@code tier} = one tier's
+     * height (STEP_TIER steps down by it so the upper tier - the charge - comes to the line). A charge-only cycle lifts straight
+     * to the charge's height.
+     */
+    public static double carriage(int phase, double t, double line, double tier, boolean chargeOnly) {
+        double top = chargeOnly ? line - tier : line;
+        switch (phase) {
+            case LIFT_CASSETTE: return top * Math.min(1, Math.max(0, t / LIFT_TICKS));
+            case RAM_PROJECTILE: return line;
+            case STEP_TIER: return chargeOnly ? line - tier : line - tier * Math.min(1, Math.max(0, t / STEP_TICKS));
+            case RAM_CHARGE: return line - tier;
+            case LOWER_CASSETTE: return (line - tier) * Math.max(0, 1 - t / LOWER_TICKS);
+            default: return 0;
+        }
+    }
+
+    /** The chain's reach (0..1 of its stroke) in a ram phase {@code age} ticks after the breech took the round: out, then back. */
+    public static double chain(double age) {
+        if (age < 0) return 0.35;                                                   // pressing a round the breech still refuses
+        double f = Math.min(1, age / RAM_TICKS);
+        return f < 0.5 ? f * 2 : (1 - f) * 2;
     }
 
     // ---- the footprint (user 11-18: "这种起码都有3x3x1那么大"; then "3.5x3.5 之类的 然后再做一个 4x4 的") ---------------
@@ -301,10 +356,19 @@ public final class CrewAutoloaderRules {
         return (start + (units - 1) / 2.0) * 360.0 / SLOTS - carouselDeg;
     }
 
-    /** The outward (nose) direction {x, z} of a round: (0, 0, -1) turned by {@link #unitDeg} (its FACING north lies along -z). */
-    public static double[] noseDir(int start, int units, double carouselDeg) {
+    /**
+     * T-90 (user 11-18): a round lies radially with its NOSE INWARD (toward the carousel's centre), so at the loading position
+     * (behind the breech) it points at the gun. Its outward direction {x, z} = (0, 0, +1) turned by {@link #unitDeg} (the
+     * renderer's frame, +z = behind the gun at 0 deg); the nose is the opposite.
+     */
+    public static double[] outDir(int start, int units, double carouselDeg) {
         double t = Math.toRadians(unitDeg(start, units, carouselDeg));
-        return new double[]{-Math.sin(t), -Math.cos(t)};
+        return new double[]{Math.sin(t), Math.cos(t)};
+    }
+
+    public static double[] noseDir(int start, int units, double carouselDeg) {
+        double[] o = outDir(start, units, carouselDeg);
+        return new double[]{-o[0], -o[1]};
     }
 
     /** A round of {@code length} at real size: its centre's radius, its outer end on the ring's edge (3 x 3). */

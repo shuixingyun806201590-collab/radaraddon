@@ -81,6 +81,18 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
      * to its ram, the charge in its ram), -1 none; synced so the client draws that real stack on the tray, not in the ring.
      */
     int tray = -1;
+    /** T-90 (user 11-18): the cycle had an abort (it ends through LOWER_CASSETTE / RETURN with the rounds left in the cassette). */
+    boolean aborted;
+    /** The round the chain is pushing into the breech now (taken out of its cassette) and the phase tick it was taken; synced. */
+    ItemStack fly = ItemStack.EMPTY;
+    /** The spent cartridge the breech pushed out and the game time it did (client: drawn dropping into the catcher); synced. */
+    ItemStack eject = ItemStack.EMPTY;
+    long ejectAt = Long.MIN_VALUE / 2;
+    /** Client only: the carousel's drawn angle and where the running SELECT started from (no jump when a turn starts). */
+    public float clientDeg = Float.NaN, clientFrom, clientTo = Float.NaN;
+    /** This cycle only brings the charge (the projectile was already in): the elevator lifts straight to the charge tier; synced. */
+    boolean chargeOnly;
+    public int clientPhaseSeen = -1;
 
     public CrewAutoloaderBlockEntity(BlockPos pos, BlockState state) {
         super(CrewContent.AUTOLOADER_BE, pos, state);
@@ -160,13 +172,16 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
         int bore = port == null ? CrewAutoloaderRules.BORE_UNKNOWN : port.bore();
         if (phase == CrewAutoloaderRules.IDLE) {
             if (!ok) return;
-            boolean[] want = wanted(he ? CrewAmmoRules.HE : CrewAmmoRules.AP);
-            int c = CrewAutoloaderRules.nextCell(want, under);
-            if (!CrewAutoloaderRules.mayStart(true, bore, c >= 0, chargeCell() >= 0)) return;
+            boolean chargeOnly = bore == CrewAutoloaderRules.BORE_SHOT;
+            // T-90 cassettes: a full cycle takes a cassette holding the chosen kind AND its charge; a charge-only one any cassette with a charge
+            int c = CrewAutoloaderRules.nextCell(chargeOnly ? charges() : wanted(he ? CrewAmmoRules.HE : CrewAmmoRules.AP), under);
+            if (!CrewAutoloaderRules.mayStart(true, bore, c >= 0 && !chargeOnly, c >= 0)) return;
             double[] pr = gun.pitchRange();
             angle = CrewAutoloaderRules.loadAngle(pr[0], pr[1]);
-            cell = bore == CrewAutoloaderRules.BORE_SHOT ? -1 : c;
-            selectTicks = cell < 0 ? 1 : CrewAutoloaderRules.selectTicks(under, cell);
+            cell = c;
+            selectTicks = CrewAutoloaderRules.selectTicks(under, cell);
+            aborted = false;
+            this.chargeOnly = chargeOnly;
             enter(CrewAutoloaderRules.firstPhase(bore));
             CrewSeats.log("autoloader %s: cycle starts (%s, bore %d, cell %d, loading angle %.1f)", worldPosition.toShortString(),
                     bore == CrewAutoloaderRules.BORE_SHOT ? "charge only" : he ? "HE" : "AP", bore, cell, angle);
@@ -178,7 +193,15 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
         int ramAge = ramAt < 0 ? -1 : ticks - ramAt;
         int[] r = CrewAutoloaderRules.step(phase, ticks, selectTicks, ok, at, bore, ramAge);
         if (r[1] == CrewAutoloaderRules.A_ABORT) {
-            end(!ok ? "the turret is not the crew's / stowing" : "phase " + phase + " gave up (bore " + bore + ", " + tries + " ram tries)", true);
+            String why = !ok ? "the turret is not the crew's / stowing" : "phase " + phase + " gave up (bore " + bore + ", " + tries + " ram tries)";
+            if (r[0] == CrewAutoloaderRules.IDLE) {
+                end(why, true);
+                return;
+            }
+            CrewSeats.log("autoloader %s: cycle aborted - %s; the cassette goes back down, its rounds stay in it", worldPosition.toShortString(), why);
+            aborted = true;
+            under = cell >= 0 ? cell : under;
+            enter(r[0]);
             return;
         }
         if (r[0] != phase) {
@@ -189,16 +212,19 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
         }
         if (r[1] == CrewAutoloaderRules.A_RAM_SHOT || r[1] == CrewAutoloaderRules.A_RAM_CHARGE) {
             boolean charge = r[1] == CrewAutoloaderRules.A_RAM_CHARGE;
-            if (ram(port, ring, charge ? chargeCell() : cell, charge)) ramAt = ticks;
+            if (ram(port, ring, charge ? chargeCell() : cell, charge)) {
+                ramAt = ticks;
+                sync();                                                     // the client's chain strokes from here
+            }
         }
-        else if (r[1] == CrewAutoloaderRules.A_DONE) end("loaded (bore " + bore + ")", false);
+        else if (r[1] == CrewAutoloaderRules.A_DONE) end(aborted ? "aborted, cassette lowered (bore " + bore + ")" : "loaded (bore " + bore + ")", aborted);
     }
 
     private void enter(int p) {
         phase = p;
-        tray = p == CrewAutoloaderRules.LIFT ? (cell >= 0 && filled(cell) ? cell : chargeCell())
-                : p == CrewAutoloaderRules.RAM_SHOT ? (cell >= 0 && filled(cell) ? cell : -1)
-                : p == CrewAutoloaderRules.RAM_CHARGE ? chargeCell() : -1;
+        // T-90 (user 11-18): the selected cassette is on the elevator from LIFT_CASSETTE until it is back down
+        tray = CrewAutoloaderRules.raised(p) || p == CrewAutoloaderRules.LOWER_CASSETTE ? cell : -1;
+        if (p != CrewAutoloaderRules.RAM_PROJECTILE && p != CrewAutoloaderRules.RAM_CHARGE) fly = ItemStack.EMPTY;
         ticks = 0;
         ramAt = -1;
         tries = 0;
@@ -214,6 +240,8 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
         tries = 0;
         cell = -1;
         tray = -1;
+        aborted = false;
+        fly = ItemStack.EMPTY;
         setChanged();
         sync();
     }
@@ -241,7 +269,7 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
                     worldPosition.toShortString(), s.getItem(), slot, after, CrewAutoloaderRules.RAM_RETRY, CrewAutoloaderRules.RAM_WAIT);
             return false;
         }
-        if (slot == tray) tray = -1;                                       // into the breech: off the tray (synced by the slot change)
+        fly = s.copy();                                                     // the chain carries it the rest of the way (drawn)
         inv.setStackInSlot(slot, ItemStack.EMPTY);
         CrewSeats.log("autoloader %s: rammed %s from cell %d (bore %d -> %d)%s%s", worldPosition.toShortString(), s.getItem(), slot, before, after,
                 tries > 1 ? " after " + tries + " tries" : "", other ? ", kept the " + back.getItem() + " it pushed out" : "");
@@ -250,6 +278,11 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
 
     /** A stack the breech pushed out (a spent cartridge): into the turret's stores (not this carousel), else dropped at the trunnion. */
     private void keep(ItemStack back, TurretRingBlockEntity ring, TurretGroundPort port) {
+        if (level != null) {                                                // T-90 (user 11-18): drawn dropping into the catcher
+            eject = back.copy();
+            ejectAt = level.getGameTime();
+            sync();
+        }
         ItemStack left = back;
         for (IItemHandler h : TurretGunPort.stores(ring)) {
             if (h == inv) continue;
@@ -333,20 +366,16 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
         return p.isEmpty() ? 0 : CrewAutoloaderRules.units(bigItem(p));
     }
 
-    /** Projectile cells holding {@code kind}. */
+    /** Cassettes (by start unit) holding {@code kind} together with its charge (T-90: the cycle rams both from one cassette). */
     private boolean[] wanted(int kind) {
         boolean[] w = new boolean[CrewAutoloaderRules.SLOTS];
-        for (int i = 0; i < w.length; i++) w[i] = CrewAmmoStore.kind(inv.getStackInSlot(i)) == kind;
+        for (int i = 0; i < w.length; i++) w[i] = CrewAmmoStore.kind(inv.getStackInSlot(i)) == kind && filled(CrewAutoloaderRules.SLOTS + i);
         return w;
     }
 
-    /** The charge cell the lift takes from: the selected round's own (its pair) if filled, else the next filled one; -1 none. */
+    /** The charge the chain rams: the lifted cassette's own (upper tier); -1 none (the ram waits, then the cycle aborts). */
     private int chargeCell() {
-        if (cell >= 0 && cell < CrewAutoloaderRules.SLOTS && filled(CrewAutoloaderRules.SLOTS + cell)) return CrewAutoloaderRules.SLOTS + cell;
-        boolean[] w = new boolean[CrewAutoloaderRules.SLOTS];
-        for (int i = 0; i < w.length; i++) w[i] = !inv.getStackInSlot(CrewAutoloaderRules.SLOTS + i).isEmpty();
-        int c = CrewAutoloaderRules.nextCell(w, under);
-        return c < 0 ? -1 : CrewAutoloaderRules.SLOTS + c;
+        return cell >= 0 && cell < CrewAutoloaderRules.SLOTS && filled(CrewAutoloaderRules.SLOTS + cell) ? CrewAutoloaderRules.SLOTS + cell : -1;
     }
 
     /** Slow refill from the turret's other stores (never from itself, by handler identity). */
@@ -446,9 +475,31 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
         return inv.getStackInSlot(slot);
     }
 
-    /** The slot whose round rides the lift tray now, -1 none ({@link #tray}). */
+    /** The cassette (start unit) on the elevator now, -1 none ({@link #tray}). */
     public int trayCell() {
         return tray;
+    }
+
+    /** The round the chain is pushing into the breech (empty: none). Do not modify. */
+    public ItemStack flying() {
+        return fly;
+    }
+
+    /** The phase tick the breech took the round (-1: still refusing), for the chain's stroke. */
+    public int ramTakenAt() {
+        return ramAt;
+    }
+
+    public boolean chargeOnly() {
+        return chargeOnly;
+    }
+
+    public ItemStack ejected() {
+        return eject;
+    }
+
+    public long ejectedAt() {
+        return ejectAt;
     }
 
     private void sync() {
@@ -471,6 +522,14 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
         tag.putInt("AlFacing", gunFacing.get3DDataValue());
         if (gunOff != null) tag.putIntArray("AlGunOff", gunOff);
         tag.putInt("AlTray", tray);
+        tag.putBoolean("AlAbort", aborted);
+        tag.putBoolean("AlCOnly", chargeOnly);
+        tag.putInt("AlRamAt", ramAt);
+        if (!fly.isEmpty()) tag.put("AlFly", fly.save(new CompoundTag()));
+        if (!eject.isEmpty()) {
+            tag.put("AlEject", eject.save(new CompoundTag()));
+            tag.putLong("AlEjectAt", ejectAt);
+        }
     }
 
     @Override
@@ -492,6 +551,12 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
         int[] off = tag.getIntArray("AlGunOff");
         gunOff = off.length == 3 ? off : null;
         tray = tag.contains("AlTray") ? tag.getInt("AlTray") : -1;
+        aborted = tag.getBoolean("AlAbort");
+        chargeOnly = tag.getBoolean("AlCOnly");
+        ramAt = tag.contains("AlRamAt") ? tag.getInt("AlRamAt") : -1;
+        fly = tag.contains("AlFly") ? ItemStack.of(tag.getCompound("AlFly")) : ItemStack.EMPTY;
+        eject = tag.contains("AlEject") ? ItemStack.of(tag.getCompound("AlEject")) : ItemStack.EMPTY;
+        ejectAt = tag.contains("AlEjectAt") ? tag.getLong("AlEjectAt") : Long.MIN_VALUE / 2;
     }
 
     @Override

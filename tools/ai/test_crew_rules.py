@@ -784,8 +784,8 @@ public class CrewChecks {
         int alE = CrewAutoloaderRules.BORE_EMPTY, alSH = CrewAutoloaderRules.BORE_SHOT, alRD = CrewAutoloaderRules.BORE_READY, alUN = CrewAutoloaderRules.BORE_UNKNOWN;
         ok(CrewAutoloaderRules.mayStart(true, alE, true, true) && !CrewAutoloaderRules.mayStart(true, alE, false, true)
                 && !CrewAutoloaderRules.mayStart(true, alE, true, false) && !CrewAutoloaderRules.mayStart(false, alE, true, true), "L1 start: empty albore + round + charge + crew's turret");
-        ok(CrewAutoloaderRules.mayStart(true, alSH, false, true) && CrewAutoloaderRules.firstPhase(alSH) == alTA && CrewAutoloaderRules.firstPhase(alE) == alSEL,
-                "L1 start: projectile already in -> charge-only cycle straight to the angle");
+        ok(CrewAutoloaderRules.mayStart(true, alSH, false, true) && CrewAutoloaderRules.firstPhase(alSH) == alSEL && CrewAutoloaderRules.firstPhase(alE) == alSEL,
+                "L1 start: projectile already in -> charge-only cycle, which also turns to its cassette first (T-90)");
         ok(!CrewAutoloaderRules.mayStart(true, alRD, true, true) && !CrewAutoloaderRules.mayStart(true, alUN, true, true), "L1 start: never on a loaded albore or an unknown breech");
         ok(CrewAutoloaderRules.nextCell(new boolean[]{false, false, true, false, true}, 3) == 4 && CrewAutoloaderRules.nextCell(new boolean[]{false, true, false}, 2) == 1
                 && CrewAutoloaderRules.nextCell(new boolean[3], 0) == -1, "L1 carousel: next wanted cell turning one way (wraps)");
@@ -926,39 +926,97 @@ public class CrewChecks {
                 double[] nd = CrewAutoloaderRules.noseDir(u, un, cd);
                 double tr = Math.toRadians(CrewAutoloaderRules.unitDeg(u, un, cd));
                 double rc = CrewAutoloaderRules.centreRadius(1.0);
-                double px = -Math.sin(tr) * rc, pz2 = -Math.cos(tr) * rc;         // the round's centre: the renderer's (0, 0, -rc) turned
-                noseOk &= Math.abs(Math.hypot(nd[0], nd[1]) - 1) < 1e-9 && (nd[0] * px + nd[1] * pz2) > 0.99 * rc;
+                double px = Math.sin(tr) * rc, pz2 = Math.cos(tr) * rc;           // the round's centre: the renderer's (0, 0, +rc) turned
+                double[] od = CrewAutoloaderRules.outDir(u, un, cd);
+                noseOk &= Math.abs(Math.hypot(nd[0], nd[1]) - 1) < 1e-9 && (nd[0] * px + nd[1] * pz2) < -0.99 * rc   // T-90: nose inward
+                        && (od[0] * px + od[1] * pz2) > 0.99 * rc;
             }
             ok(noseOk && near(CrewAutoloaderRules.unitDeg(2, 2, 0), 2.5 * 22.5) && near(CrewAutoloaderRules.unitDeg(3, 1, 22.5), 2 * 22.5)
                     && near(CrewAutoloaderRules.centreRadius(1.0) + 0.5, CrewAutoloaderRules.RING_EDGE),
-                    "L1 ring: noses outward, a big round centred on its two units, outer ends on the ring's edge, turning with the carousel");
+                    "L1 ring: noses inward (T-90), a big round centred on its two units, outer ends on the ring's edge, turning with the carousel");
             double cr = CrewAutoloaderRules.clearRadius(0.625, 2);
             ok(cr > 0.8 && cr < 0.84, "L1 ring: real-size CBC rounds touch inside r " + cr + " (the drum covers that)");
         }
         ok(CrewAutoloaderRules.keepBack(true, true, false) && CrewAutoloaderRules.keepBack(true, true, true) && !CrewAutoloaderRules.keepBack(false, true, true)
                 && CrewAutoloaderRules.keepBack(false, true, false) && !CrewAutoloaderRules.keepBack(true, false, false),
                 "L1 a stack handed back: kept unless it is our refused round (the cell still holds it)");
-        ok(CrewAutoloaderRules.holdsPitch(alTA) && CrewAutoloaderRules.holdsPitch(alRC) && !CrewAutoloaderRules.holdsPitch(alSEL) && !CrewAutoloaderRules.holdsPitch(alRE)
-                && !CrewAutoloaderRules.holdsPitch(alI), "L1 the gunner's pitch suppressed TO_ANGLE..RAM_CHARGE only");
+        int alST = CrewAutoloaderRules.STEP_TIER, alLO = CrewAutoloaderRules.LOWER_CASSETTE;
+        ok(CrewAutoloaderRules.holdsPitch(alTA) && CrewAutoloaderRules.holdsPitch(alRC) && CrewAutoloaderRules.holdsPitch(alST) && !CrewAutoloaderRules.holdsPitch(alSEL)
+                && !CrewAutoloaderRules.holdsPitch(alRE) && !CrewAutoloaderRules.holdsPitch(alLO) && !CrewAutoloaderRules.holdsPitch(alI),
+                "L1 the gunner's pitch suppressed TO_ANGLE..RAM_CHARGE only (the cassette goes down with the gun already free)");
         int[] alab = CrewAutoloaderRules.step(alLI, 5, 1, false, true, alE, -1);
-        ok(alab[0] == alI && alab[1] == CrewAutoloaderRules.A_ABORT, "L1 abort when the turret is no longer the crew's / stowing");
+        int[] alab0 = CrewAutoloaderRules.step(alTA, 5, 1, false, false, alE, -1);
+        int[] alabL = CrewAutoloaderRules.step(alLO, 5, 1, false, false, alE, -1);
+        ok(alab[0] == alLO && alab[1] == CrewAutoloaderRules.A_ABORT && alab0[0] == alI && alab0[1] == CrewAutoloaderRules.A_ABORT
+                && alabL[0] == alLO && alabL[1] == CrewAutoloaderRules.A_NONE,
+                "L1 abort (turret no longer the crew's / stowing): the cassette up -> lowered first; not up -> idle; lowering goes on");
         int[] alrf = CrewAutoloaderRules.step(alRS, 0, 1, true, true, alE, -1);
         int[] alrf2 = CrewAutoloaderRules.step(alRS, CrewAutoloaderRules.RAM_RETRY - 1, 1, true, true, alE, -1);
         int[] alrf3 = CrewAutoloaderRules.step(alRS, CrewAutoloaderRules.RAM_WAIT - 1, 1, true, true, alE, -1);
         ok(alrf[0] == alRS && alrf[1] == CrewAutoloaderRules.A_NONE && alrf2[0] == alRS && alrf2[1] == CrewAutoloaderRules.A_RAM_SHOT
-                && alrf3[0] == alI && alrf3[1] == CrewAutoloaderRules.A_ABORT, "L1 projectile refused: wait, retry every RAM_RETRY, give up after RAM_WAIT");
+                && alrf3[0] == alLO && alrf3[1] == CrewAutoloaderRules.A_ABORT, "L1 projectile refused: wait, retry every RAM_RETRY, give up after RAM_WAIT (cassette lowered)");
         int[] alrc = CrewAutoloaderRules.step(alRC, 0, 1, true, true, alSH, -1);
         int[] alrc3 = CrewAutoloaderRules.step(alRC, CrewAutoloaderRules.RAM_WAIT - 1, 1, true, true, alSH, -1);
-        ok(alrc[0] == alRC && alrc[1] == CrewAutoloaderRules.A_NONE && alrc3[0] == alI && alrc3[1] == CrewAutoloaderRules.A_ABORT,
+        ok(alrc[0] == alRC && alrc[1] == CrewAutoloaderRules.A_NONE && alrc3[0] == alLO && alrc3[1] == CrewAutoloaderRules.A_ABORT,
                 "L1 charge refused (breech cooldown): stays in RAM_CHARGE, aborts only after RAM_WAIT (projectile in -> next cycle charge-only)");
         int[] alrx = CrewAutoloaderRules.step(alRC, 3, 1, true, true, alRD, -1);
-        ok(alrx[0] == alI && alrx[1] == CrewAutoloaderRules.A_ABORT, "L1 waiting on the charge but the bore was loaded by someone else: abort");
+        ok(alrx[0] == alLO && alrx[1] == CrewAutoloaderRules.A_ABORT, "L1 waiting on the charge but the bore was loaded by someone else: abort, cassette lowered");
         int[] alta = CrewAutoloaderRules.step(alTA, CrewAutoloaderRules.ANGLE_MAX - 1, 1, true, false, alE, -1);
         ok(alta[0] == alI && alta[1] == CrewAutoloaderRules.A_ABORT, "L1 gives up when the gun never reaches the loading angle");
         int[] alco = CrewAutoloaderRules.step(alTA, 3, 1, true, true, alSH, -1);
-        ok(alco[0] == alRC && alco[1] == CrewAutoloaderRules.A_RAM_CHARGE, "L1 charge-only cycle rams the charge on reaching the angle");
-        int[] alhand = CrewAutoloaderRules.step(alSEL, 0, 5, true, false, alSH, -1);
-        ok(alhand[0] == alI && alhand[1] == CrewAutoloaderRules.A_ABORT, "L1 someone loaded by alhand during SELECT: abort");
+        int[] alco2 = CrewAutoloaderRules.step(alLI, CrewAutoloaderRules.LIFT_TICKS - 1, 1, true, true, alSH, -1);
+        int[] alco3 = CrewAutoloaderRules.step(alST, CrewAutoloaderRules.STEP_TICKS - 1, 1, true, true, alSH, -1);
+        ok(alco[0] == alLI && alco[1] == CrewAutoloaderRules.A_NONE && alco2[0] == alST && alco2[1] == CrewAutoloaderRules.A_NONE
+                && alco3[0] == alRC && alco3[1] == CrewAutoloaderRules.A_RAM_CHARGE,
+                "L1 charge-only cycle: lift the cassette, step to the charge tier (no projectile ram), ram the charge");
+        int[] alhand = CrewAutoloaderRules.step(alSEL, 0, 5, true, false, alRD, -1);
+        int[] alhand2 = CrewAutoloaderRules.step(alSEL, 0, 5, true, false, alSH, -1);
+        ok(alhand[0] == alI && alhand[1] == CrewAutoloaderRules.A_ABORT && alhand2[0] == alSEL && alhand2[1] == CrewAutoloaderRules.A_NONE,
+                "L1 loaded during SELECT: abort; a shell put in by hand: go on (the charge tier will be rammed)");
+        {   // user 11-18 "完全参考 t90 的自动装弹机": the phase order, full and charge-only; an abort with the cassette up ends lowered
+            String[] seqs = new String[2];
+            for (int sq = 0; sq < 2; sq++) {
+                int ph = alSEL, tk = 0, bore = sq == 0 ? alE : alSH, ramAt = -1, guard = 0;
+                StringBuilder sb = new StringBuilder();
+                sb.append(ph);
+                while (ph != alI && guard++ < 1000) {
+                    int[] sr = CrewAutoloaderRules.step(ph, tk, 6, true, ph == alTA && tk >= 3, bore, ramAt < 0 ? -1 : tk - ramAt);
+                    if (sr[0] != ph) { ph = sr[0]; tk = 0; ramAt = -1; sb.append(',').append(ph); } else tk++;
+                    if (sr[1] == CrewAutoloaderRules.A_RAM_SHOT) { bore = alSH; ramAt = tk; }
+                    else if (sr[1] == CrewAutoloaderRules.A_RAM_CHARGE) { bore = alRD; ramAt = tk; }
+                }
+                seqs[sq] = sb.toString();
+            }
+            String full = alSEL + "," + alTA + "," + alLI + "," + alRS + "," + alST + "," + alRC + "," + alLO + "," + alRE + "," + alI;
+            String chargeOnly = alSEL + "," + alTA + "," + alLI + "," + alST + "," + alRC + "," + alLO + "," + alRE + "," + alI;
+            ok(full.equals(seqs[0]) && chargeOnly.equals(seqs[1]),
+                    "L1 T-90 order: SELECT, TO_ANGLE, LIFT_CASSETTE, RAM_PROJECTILE, STEP_TIER, RAM_CHARGE, LOWER_CASSETTE, RETURN (" + seqs[0] + " / " + seqs[1] + ")");
+            // the carriage: up to the line (projectile tier), one tier down for the charge, back to rest; charge-only straight to the charge tier
+            double ln = 2.0, tr = 0.66;
+            ok(near(CrewAutoloaderRules.carriage(alLI, CrewAutoloaderRules.LIFT_TICKS, ln, tr, false), ln)
+                    && near(CrewAutoloaderRules.carriage(alRS, 3, ln, tr, false), ln)
+                    && near(CrewAutoloaderRules.carriage(alST, CrewAutoloaderRules.STEP_TICKS, ln, tr, false), ln - tr)
+                    && near(CrewAutoloaderRules.carriage(alRC, 3, ln, tr, false), ln - tr)
+                    && near(CrewAutoloaderRules.carriage(alLO, CrewAutoloaderRules.LOWER_TICKS, ln, tr, false), 0)
+                    && near(CrewAutoloaderRules.carriage(alLI, CrewAutoloaderRules.LIFT_TICKS, ln, tr, true), ln - tr)
+                    && CrewAutoloaderRules.carriage(alLI, 0, ln, tr, false) == 0 && CrewAutoloaderRules.carriage(alI, 5, ln, tr, false) == 0,
+                    "L1 T-90 carriage: lift to the projectile tier, step one tier for the charge, lower to rest");
+            ok(near(CrewAutoloaderRules.chain(0), 0) && near(CrewAutoloaderRules.chain(CrewAutoloaderRules.RAM_TICKS / 2.0), 1)
+                    && near(CrewAutoloaderRules.chain(CrewAutoloaderRules.RAM_TICKS), 0) && CrewAutoloaderRules.chain(-1) > 0 && CrewAutoloaderRules.chain(-1) < 1,
+                    "L1 T-90 chain: out to full reach and back within one ram; pressing (part way) while refused");
+            // abort with the cassette up: down, then RETURN ends it - no ram after the abort
+            int ph = alRS, tk = 0, rams = 0, guard = 0;
+            int[] ar = CrewAutoloaderRules.step(ph, CrewAutoloaderRules.RAM_WAIT - 1, 1, true, true, alE, -1);
+            boolean lowered = ar[0] == alLO && ar[1] == CrewAutoloaderRules.A_ABORT, done = false;
+            ph = ar[0];
+            while (ph != alI && guard++ < 200) {
+                ar = CrewAutoloaderRules.step(ph, tk, 1, true, false, alE, -1);
+                if (ar[1] == CrewAutoloaderRules.A_RAM_SHOT || ar[1] == CrewAutoloaderRules.A_RAM_CHARGE) rams++;
+                if (ar[1] == CrewAutoloaderRules.A_DONE) done = true;
+                if (ar[0] != ph) { ph = ar[0]; tk = 0; } else tk++;
+            }
+            ok(lowered && done && rams == 0 && ph == alI, "L1 T-90 abort: the cassette goes down with its rounds, no ram after");
+        }
         ok(CrewAutoloaderRules.refillNow(40, 3) && !CrewAutoloaderRules.refillNow(41, 3) && !CrewAutoloaderRules.refillNow(40, 0), "L1 slow refill only with a free cell");
     }
     System.out.println("RESULT pass=" + pass + " fail=" + fail);
