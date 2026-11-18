@@ -425,6 +425,7 @@ def render(models, jars: Path, out: Path):
                ",".join([str(tmp)] + [str(s) for s in srcs]), "--blocks", str(bl), "--out", str(dst),
                "--view", "iso,iso2", "--size", "1400x900", "--zoom", "0.85"]
         subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        shutil.rmtree(out / f"{m.key}.scene", ignore_errors=True)   # 渲染器中间文件，不入库
         written += sorted(out.glob(m.key + "*.png"))
     shutil.rmtree(tmp, ignore_errors=True)
     return written
