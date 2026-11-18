@@ -83,6 +83,14 @@ public final class BlueprintContraptionPrep {
 
         Set<UUID> done = new HashSet<>();
 
+        // 0.5) PL-023：激活的炮塔先由座圈自己收起（第 1 步直接拆部件实体不会剔掉被打掉的格、不放回胶；非整 90° 还会被拒）
+        if (yardAabb != null) {
+            forEachExistingShipBe(yardLevel, yardAabb, ship, be -> {
+                if (be instanceof com.yourname.radaraddon.turret.TurretRingBlockEntity ring && ring.isAssembled()) ring.disassemble();
+                if (be instanceof com.yourname.radaraddon.turret.TurretTrunnionBlockEntity trunnion && trunnion.isAssembled()) trunnion.disassemble();
+            });
+        }
+
         // 1) 大范围抓 Contraption 实体并拆（炮管可伸出船体数十格）
         AABB worldBox = VS2ReflectionHelper.getShipAABB(ship);
         if (worldBox != null) {

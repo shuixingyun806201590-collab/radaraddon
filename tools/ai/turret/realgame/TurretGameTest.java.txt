@@ -944,14 +944,14 @@ public final class TurretGameTest {
 						check(!ring().active() && bad == 0, "S again: stowed from -90, every cell as before (" + bad + " differ)");
 						ground(level());
 					});
-					camera(new Vec3(30.5 - 6, Y + 6, 30.5 - 8), new Vec3(30.5, Y + 2, 30.5));
+					camera(new Vec3(30.5 - 7, Y + 7, 30.5 - 9), new Vec3(30.5, Y + 2, 30.5));
 					step++;
 				}
 				case 19 -> {
 					if (!wait(t, 2.0)) return;
 					srv(() -> {
-						TurretRingBlockEntity g = (TurretRingBlockEntity) level().getBlockEntity(G);
-						check(g.active() && g.part() != null && g.part().getContraption().getBlocks().size() == 3, "G: a ring on the ground activated its 3-block column");
+						TurretRingBlockEntity g = gRing();
+						check(g.active() && g.part() != null && g.part().getContraption().getBlocks().size() == 8, "G: a ring on the ground activated its turret (pivot + a row of 6 planks and a chest)");
 						g.command(TurretLease.HAND, 45.0, 90.0);
 					});
 					step++;
@@ -959,10 +959,31 @@ public final class TurretGameTest {
 				case 20 -> {
 					if (!wait(t, 2.0)) return;
 					srv(() -> {
-						TurretRingBlockEntity g = (TurretRingBlockEntity) level().getBlockEntity(G);
-						CranePartEntity p = g.part();
-						Vec3 c = p.toGlobalVector(new Vec3(0.5, 2.5, 0.5), 1.0F), d = p.applyRotation(new Vec3(1, 0, 0), 1.0F);
-						fire(level(), CBCEntityTypes.SHOT.get(), c, d, 4.0, 4.0);
+						// review M4: the same shots at a turret block and at a world block (CBC's own path), compared by what is
+						// left of the block AND of the round; bounces off so the comparison is not a dice roll
+						rbasamoyai.createbigcannons.config.CBCConfigs.SERVER.munitions.projectilesCanBounce.set(false);
+						double tp = toughness(Blocks.OAK_PLANKS.defaultBlockState());
+						AbstractCannonProjectile probe = CBCEntityTypes.SHOT.get().create(level());
+						double m = probe.getProjectileMass();
+						probe.discard();
+						double[] speed = {4.0, 1.10 * tp / m, 0.90 * tp / m, 4.0};
+						double[] dist = {4.0, 1.3, 1.3, 3.0};
+						int[] cell = {-2, -1, 1, 2};
+						CranePartEntity p = gRing().part();
+						for (int k = 0; k < 4; k++) {
+							Vec3 n = new Vec3(0, 0, 1);
+							if (k == 3) {
+								double a = Math.toRadians(40.0);   // 40 deg off the normal, rising
+								n = new Vec3(0, Math.sin(a), Math.cos(a));
+							}
+							BlockPos c = new BlockPos(20 + 5 * k, Y + 3, 50);
+							level().setBlock(c, Blocks.OAK_PLANKS.defaultBlockState(), 3);
+							pairWorld[k] = fire(level(), CBCEntityTypes.SHOT.get(), Vec3.atCenterOf(c), n, speed[k], dist[k]);
+							pairTurret[k] = fire(level(), CBCEntityTypes.SHOT.get(), p.toGlobalVector(Vec3.atCenterOf(new BlockPos(cell[k], 1, 0)), 1.0F),
+									p.applyRotation(n, 1.0F), speed[k], dist[k]);
+						}
+						say(f("G pairs: solid shot mass %.2f, planks toughness %.2f; speeds %.3f / %.3f / %.3f / %.3f (fast, 1.10 x threshold, 0.90 x threshold, 40 deg oblique)",
+								m, tp, speed[0], speed[1], speed[2], speed[3]));
 					});
 					step++;
 				}
@@ -970,25 +991,96 @@ public final class TurretGameTest {
 					if (!wait(t, 2.5)) return;
 					shot("turret-8-ground");
 					srv(() -> {
-						TurretRingBlockEntity g = (TurretRingBlockEntity) level().getBlockEntity(G);
-						StructureBlockInfo top = g.part().getContraption().getBlocks().get(new BlockPos(0, 2, 0));
-						boolean gone = top == null || top.state().isAir();
-						check(gone == (Boolean) memo.get("h1"), "G hit: the top plank of the ground turret gone=" + gone + " (deck control gone=" + memo.get("h1") + ")");
-						memo.put("gGone", gone);
-						g.requestToggle(null);
+						CranePartEntity p = gRing().part();
+						int[] cell = {-2, -1, 1, 2};
+						String[] name = {"fast, square on", "1.10 x threshold", "0.90 x threshold", "40 deg oblique"};
+						boolean[] goneT = new boolean[4], goneW = new boolean[4];
+						for (int k = 0; k < 4; k++) {
+							StructureBlockInfo info = p.getContraption().getBlocks().get(new BlockPos(cell[k], 1, 0));
+							goneT[k] = info == null || info.state().isAir();
+							BlockPos c = new BlockPos(20 + 5 * k, Y + 3, 50);
+							goneW[k] = level().getBlockState(c).isAir();
+							double mt = pairTurret[k].getProjectileMass(), mw = pairWorld[k].getProjectileMass();
+							check(goneT[k] == goneW[k] && Math.abs(mt - mw) < 1.0e-4,
+									f("G pair %s: turret block gone=%s, world block gone=%s; round mass left %.4f / %.4f", name[k], goneT[k], goneW[k], mt, mw));
+							level().setBlock(c, Blocks.AIR.defaultBlockState(), 3);
+						}
+						check(goneT[1] && !goneT[2], "G pairs: the two threshold shots straddle the threshold (1.10 pierced, 0.90 stopped)");
+						rbasamoyai.createbigcannons.config.CBCConfigs.SERVER.munitions.projectilesCanBounce.set(true);
+						// review H1: the chest in the turret, with 5 iron ingots in it
+						for (Entity it : level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new AABB(G).inflate(12))) it.discard();
+						fire(level(), CBCEntityTypes.SHOT.get(), p.toGlobalVector(Vec3.atCenterOf(new BlockPos(-3, 1, 0)), 1.0F), p.applyRotation(new Vec3(0, 0, 1), 1.0F), 4.0, 4.0);
 					});
 					step++;
 				}
 				case 22 -> {
-					if (!wait(t, 3.0)) return;
+					if (!wait(t, 2.0)) return;
 					srv(() -> {
-						TurretRingBlockEntity g = (TurretRingBlockEntity) level().getBlockEntity(G);
-						boolean gone = (Boolean) memo.get("gGone");
-						check(!g.active() && level().getBlockState(G.above()).is(Blocks.OAK_PLANKS) && level().getBlockState(G.above(2)).is(Blocks.OAK_PLANKS)
-								&& level().getBlockState(G.above(3)).isAir() == gone, "G stow: the column is back (top " + level().getBlockState(G.above(3)).getBlock() + ")");
+						TurretRingBlockEntity g = gRing();
+						StructureBlockInfo chest = g.part().getContraption().getBlocks().get(new BlockPos(-3, 1, 0));
+						int ingots = 0;
+						for (net.minecraft.world.entity.item.ItemEntity it : level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new AABB(G).inflate(12))) {
+							if (it.getItem().is(net.minecraft.world.item.Items.IRON_INGOT)) ingots += it.getItem().getCount();
+						}
+						check((chest == null || chest.state().isAir()) && ingots == 5, "G chest (review H1): the chest shot off the turret dropped what it held (" + ingots + " of 5 ingots on the ground)");
+						// review B1: stowed at once from yaw 45 through the entry the ship store / blueprint code calls, then activated again
+						check(g.isAssembled() && Math.abs(g.yaw() - 45.0) < 0.1, f("G store: active at yaw %.1f before the capture", g.yaw()));
+						g.disassemble();
+						int[] gone = {-3, -2, -1, 2};
+						boolean ok = !g.isAssembled() && level().getBlockState(G.above()).is(Blocks.OAK_PLANKS);
+						for (int x = -3; x <= 3; x++) {
+							boolean wantGone = x == -3 || x == -2 || x == -1 || x == 2;
+							ok &= level().getBlockState(G.above(2).offset(x, 0, 0)).isAir() == wantGone;
+						}
+						int parts = level().getEntitiesOfClass(CranePartEntity.class, new AABB(G).inflate(8)).size();
+						int glue = level().getEntitiesOfClass(SuperGlueEntity.class, new AABB(G).inflate(6)).size();
+						check(ok && parts == 0 && glue == 1, "G store: disassemble() put the turret back as built at once (cells right: " + ok + ", parts left " + parts + ", glue " + glue + ")");
+						int items = level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new AABB(G).inflate(12), it -> !it.getItem().is(net.minecraft.world.item.Items.IRON_INGOT)).size();
+						check(items == 0, "G store: nothing dropped as an item by the stow (" + items + ")");
+						g.assemble();
+					});
+					step = 100;
+				}
+				case 100 -> {
+					if (!wait(t, 1.5)) return;
+					srv(() -> {
+						TurretRingBlockEntity g = gRing();
+						check(g.isAssembled() && g.part() != null && g.part().getContraption().getBlocks().size() == 3,
+								"G store: assemble() activated it again (3 blocks: the pivot and the two planks still joined to it; the plank beyond the gap stays in the world)");
+						// review B2: a CBC HE shell with an impact fuze - it must detonate on the turret as on a world block, once
+						rbasamoyai.createbigcannons.config.CBCConfigs.SERVER.munitions.impactFuzeDetonationChance.set(1.0);
+						DETONATIONS.clear();
+						BlockPos c = new BlockPos(60, Y + 3, 60);
+						level().setBlock(c, Blocks.OAK_PLANKS.defaultBlockState(), 3);
+						memo.put("heWorld", Vec3.atCenterOf(c));
+						check(partHasOf(g, new BlockPos(1, 1, 0)), "G HE: the target is a block of the active turret");
+						Vec3 tc = g.part().toGlobalVector(Vec3.atCenterOf(new BlockPos(1, 1, 0)), 1.0F);
+						memo.put("heTurret", tc);
+						heRound(Vec3.atCenterOf(c));
+						heRound(tc);
+					});
+					step = 101;
+				}
+				case 101 -> {
+					if (!wait(t, 2.0)) return;
+					srv(() -> {
+						Vec3 w = (Vec3) memo.get("heWorld"), tc = (Vec3) memo.get("heTurret");
+						int nw = 0, nt = 0;
+						double dw = 99, dt = 99;
+						for (Vec3 d : DETONATIONS) {
+							if (d.distanceTo(w) < 4.0) { nw++; dw = Math.min(dw, d.distanceTo(w)); }
+							if (d.distanceTo(tc) < 4.0) { nt++; dt = Math.min(dt, d.distanceTo(tc)); }
+						}
+						check(nw == 1 && nt == 1 && dt < 1.2 && dw < 1.2,
+								f("G HE (review B2): an impact-fuzed CBC HE shell detonated once on the world block (%.2f from its centre) and once on the turret block (%.2f)", dw, dt) + " [" + nw + " / " + nt + "]");
+						// a round class that settles block hits its own way passes through the turret (kindOf)
+						check(com.yourname.radaraddon.turret.TurretHits.kindOf(TestOwnRound.class) == 0
+								&& com.yourname.radaraddon.turret.TurretHits.kindOf(rbasamoyai.createbigcannons.munitions.big_cannon.he_shell.HEShellProjectile.class) == 1
+								&& com.yourname.radaraddon.turret.TurretHits.kindOf(rbasamoyai.createbigcannons.munitions.autocannon.flak.FlakAutocannonProjectile.class) == 2,
+								"G kinds (review B2): CBC's HE shell is settled as a big round, its flak round as an autocannon round, a class with its own block-hit code is left alone");
 						refusals(level());
 					});
-					step++;
+					step = 23;
 				}
 				case 23 -> {
 					if (!wait(t, 2.0)) return;
@@ -1017,13 +1109,43 @@ public final class TurretGameTest {
 
 	private static final BlockPos G = new BlockPos(30, Y, 30), X1 = new BlockPos(40, Y, 30), X2 = new BlockPos(44, Y, 30);
 
+	private static final AbstractCannonProjectile[] pairWorld = new AbstractCannonProjectile[4], pairTurret = new AbstractCannonProjectile[4];
+	/** Server: where explosions went off (review B2). */
+	private static final List<Vec3> DETONATIONS = java.util.Collections.synchronizedList(new ArrayList<>());
+
+	@SubscribeEvent
+	public static void onDetonate(net.minecraftforge.event.level.ExplosionEvent.Detonate e) {
+		if (ON && !e.getLevel().isClientSide()) {
+			DETONATIONS.add(e.getExplosion().getPosition());
+		}
+	}
+
+	private static boolean partHasOf(TurretRingBlockEntity ring, BlockPos localCell) {
+		StructureBlockInfo i = ring.part() == null ? null : ring.part().getContraption().getBlocks().get(localCell);
+		return i != null && !i.state().isAir();
+	}
+
+	private static TurretRingBlockEntity gRing() {
+		return (TurretRingBlockEntity) level().getBlockEntity(G);
+	}
+
+	private static void heRound(Vec3 target) {
+		AbstractCannonProjectile r = fire(level(), CBCEntityTypes.HE_SHELL.get(), target, new Vec3(0, 0, 1), 4.0, 4.0);
+		((rbasamoyai.createbigcannons.munitions.big_cannon.FuzedBigCannonProjectile) r)
+				.setFuze(new net.minecraft.world.item.ItemStack(rbasamoyai.createbigcannons.index.CBCItems.IMPACT_FUZE.get()));
+	}
+
+	/** G: a ring on the ground, a pivot plank, a row of planks one up (x -3..3; a chest with 5 iron ingots at -3), glued. */
 	private static void ground(ServerLevel level) {
 		level.setBlock(G, TurretRegistry.RING.get().defaultBlockState(), 3);
-		for (int i = 1; i <= 3; i++) {
-			level.setBlock(G.above(i), Blocks.OAK_PLANKS.defaultBlockState(), 3);
+		level.setBlock(G.above(), Blocks.OAK_PLANKS.defaultBlockState(), 3);
+		for (int x = -3; x <= 3; x++) {
+			level.setBlock(G.above(2).offset(x, 0, 0), x == -3 ? Blocks.CHEST.defaultBlockState() : Blocks.OAK_PLANKS.defaultBlockState(), 3);
 		}
-		level.addFreshEntity(new SuperGlueEntity(level, new AABB(G.above(), G.above(4).offset(1, 0, 1))));
-		((TurretRingBlockEntity) level.getBlockEntity(G)).requestToggle(null);
+		((net.minecraft.world.level.block.entity.ChestBlockEntity) level.getBlockEntity(G.above(2).offset(-3, 0, 0)))
+				.setItem(4, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_INGOT, 5));
+		level.addFreshEntity(new SuperGlueEntity(level, new AABB(G.getX() - 3, G.getY() + 1, G.getZ(), G.getX() + 4, G.getY() + 3, G.getZ() + 1)));
+		gRing().requestToggle(null);
 	}
 
 	private static void refusals(ServerLevel level) {

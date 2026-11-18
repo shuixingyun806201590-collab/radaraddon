@@ -1,6 +1,6 @@
 # TK-022 炮塔座圈：让 Create 构件炮塔"像 VS 结构"（按格受击、可交互），不用 CBC 炮座、不做 VS 子船
 
-- 状态：P1 已实现（座圈、转方位、Create 自带交互、CBC 炮弹按格受击、收起守恒）+ P1b 留位功能方块（机枪武器站接线未编译）+ P2 炮耳轴（真 CBC 炮装炮 / 俯仰 / 随炮塔转 / 开火）；容器真客户端 61 项过；整模组未 gradle 编译，用户整合包运行待验｜首次：2026-11-18｜最近复发：—
+- 状态：P1 已实现（座圈、转方位、Create 自带交互、CBC 炮弹按格受击、收起守恒）+ P1b 留位功能方块（机枪武器站接线未编译）+ P2 炮耳轴（真 CBC 炮装炮 / 俯仰 / 随炮塔转 / 开火）；容器真客户端 72 项过（含审查返修场景）；整模组未 gradle 编译，用户整合包运行待验｜首次：2026-11-18｜最近复发：—
 - 关键词：炮塔 座圈 装载器 turret_ring 强力胶 激活 收起 按方块摧毁 逐格 穿甲 onClip calculateBlockPenetration 拉杆 活板门 构件交互 CranePartEntity TurretHits TurretPen 机炮累积伤害 回落 租约 GroundTurretPort CrewGunBackend
 - 牵涉模块：`turret/*`、`mixin/cbc/MixinAbstractCannonProjectileTurretBlocks`、复用 `crane/rig`（CranePartEntity / CranePartContraption / CraneSearchContraption / CraneRigServo / CraneRigFollow）
 - 相关：[PL-023](../../docs/ai/plans/PL-023-turret-loader-20261118.md)、[P1 卡](../../docs/ai/tasks/2026-11-18-turret-p1-ring.md)、[TK-005](TK-005-nested-contraption.md)、[TK-010](TK-010-taov-tank-turret.md)、[TK-013 CBC](TK-013-cbc-cannons.md)、[TK-013 吊机](TK-013-crane-flat-rig.md)、[TK-016](TK-016-vs-contraption-transition.md)、[TK-018](TK-018-crew-control.md)；容器台 `tools/ai/turret/realgame/`
@@ -51,11 +51,20 @@ turret_ring（方块 + 方块实体，唯一 tick 源，存档只追加 Turret* 
 - 留位方块只覆写 `getCollisionShape` 不加 `dynamicShape()`：方块状态缓存了形状，覆写不被调用（容器第 5 轮）。
 - 方案 B（炮塔做 VS 子船 + 约束）、C（沿用 TAOV 结构炮塔）：见 PL-023 §4，未做。
 
+## 审查返修后新增的不变量（11-18）
+- 按格结算只对"`calculateBlockPenetration` 声明在 CBC 大炮 / 机炮基类"的弹（`TurretHits.kindOf`）；其余弹不碰。结算后必须调弹自己的 `onImpact`（引信在那里起爆），顺序同 CBC：先定方块与质量，再 `onImpact`。
+- 激活的炮塔不能被当实体快照存取：存船 / 蓝图前由座圈 `disassemble()`、放出后 `assemble()`（`BlueprintControlCraft.looksLikeHullContraption` 按类名认；`BlueprintContraptionPrep` 第 1 步之前先收）。座圈只认 `owner` 指向自己的部件。
+- 被打掉的格要先清它在 Create 里挂的东西（挂载存储掉出、交互行为、座椅乘客），再置空。
+- 崩服后"方块与部件两份都在"时不放回（会刷）：`bindPart` 按世界格对账。
+
+## 待办（审查低项，不挡合线）
+射线先裁到部件包围盒再走；每刻缓存世界系包围球做预筛；被挡下的弹多飞一刻才消失；过穿爆炸 / 崩落爆炸、`onProjectileHit`、命中音、弹药库扣 HP 未镜像；座圈被毁 = 立即落回（待用户定"卡死"）；实体晚于区块加载时点收起的提示文案；合成表；收起只认扳手；转动挡块探测（有炮管后必须）。仿形类装甲在炮塔上按默认值。
+
 ## P1 没做（PL-023 P2–P6）
 `GroundTurretPort` / `CrewGunBackend` 实现；跳弹改向（现在跳弹 = 弹被挡下）；过穿爆炸、榴弹 / 我们自己的武器打炮塔；悬空碎块；座圈被毁的后果；非 Create 自带的交互（按钮、铁活板门、其他模组舱门）；炮塔等效配重（激活后炮塔不计入船质量，TK-010）；带方块实体的格被打掉后的存储 / 实体清理；红石激活。
 
 ## 回归保护
-- `tools/ai/turret/test_turret_pure.sh --mutate`：28 项 + 4 变异。
+- `tools/ai/turret/test_turret_pure.sh --mutate`：39 项 + 13 变异（含审查的 R1–R8）。
 - `tools/ai/turret/realgame/`：容器真客户端 S / G / X 三场景，末行 `TURRET_TEST done: N pass, 0 fail`。
 - 日志：`[turret] activated at …`、`[turret] stowed at …`、`[turret] hit … failed`（每类一次）。
 

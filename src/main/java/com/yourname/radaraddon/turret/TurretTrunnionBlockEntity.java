@@ -97,6 +97,19 @@ public class TurretTrunnionBlockEntity extends SmartBlockEntity implements Contr
 		return running;
 	}
 
+	/** For the ship store / blueprint code (review B1; found by name, as on Create's bearings): a gun is assembled. */
+	public boolean isAssembled() {
+		return running;
+	}
+
+	/** For the ship store / blueprint code: the gun assembled again from this block entity's next tick (nothing when it is). */
+	public void assemble() {
+		if (!running) {
+			toggleNextTick = true;
+			toggleBy = null;
+		}
+	}
+
 	/** The assembled gun; null when none (or its entity is not loaded / not attached yet). */
 	@Nullable
 	public PitchOrientedContraptionEntity gun() {

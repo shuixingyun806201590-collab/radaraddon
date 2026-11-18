@@ -62,6 +62,9 @@ public final class TurretPen {
 
 	/** CBC's partial damage rule: true when {@code total} accumulated damage destroys a block of this toughness. */
 	public static boolean partialDestroys(int total, double toughness) {
-		return toughness > 0.0 && (int) Math.floor(total / toughness) >= PARTIAL_PARTS;
+		if (!(toughness > 0.0)) {
+			return total > 0;   // CBC multiplies by 1 / toughness: a block of toughness 0 goes at any damage
+		}
+		return (int) Math.floor(total / toughness) >= PARTIAL_PARTS;
 	}
 }

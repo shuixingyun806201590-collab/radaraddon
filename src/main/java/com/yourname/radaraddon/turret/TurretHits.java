@@ -38,6 +38,7 @@ import rbasamoyai.createbigcannons.config.CBCConfigs;
 import rbasamoyai.createbigcannons.munitions.AbstractCannonProjectile;
 import rbasamoyai.createbigcannons.munitions.ProjectileContext;
 import rbasamoyai.createbigcannons.munitions.autocannon.AbstractAutocannonProjectile;
+import rbasamoyai.createbigcannons.munitions.big_cannon.AbstractBigCannonProjectile;
 import rbasamoyai.createbigcannons.munitions.config.components.BallisticPropertiesComponent;
 import rbasamoyai.createbigcannons.network.ClientboundPlayBlockHitEffectPacket;
 
@@ -51,8 +52,10 @@ import rbasamoyai.createbigcannons.network.ClientboundPlayBlockHitEffectPacket;
  * hit by CBC's own arithmetic and CBC's own armour numbers ({@link TurretPen}): pierced → the block is gone from the
  * turret and the round flies on with what is left of it; not pierced → the round stops there.
  * <p>
+ * Only rounds whose class settles block hits with CBC's own big-cannon / autocannon code are handled ({@link #kindOf});
+ * after the block is settled the round's own {@code onImpact} runs, as in CBC, so fuzes detonate as on a hull.
  * P1 limits (PL-023 P4): a bounce off a turret block ends the round (CBC would send it on a new course); no
- * over-penetration blast; no shell explosions against turret blocks. CBC's own rounds are never moved or pinned
+ * over-penetration blast; an explosion does not break turret blocks. CBC's own rounds are never moved or pinned
  * (TK-018 #13): only their mass and "last penetrated" state change, as CBC changes them. Server thread. Top-level class.
  */
 @Mod.EventBusSubscriber(modid = "radaraddon")
@@ -64,9 +67,12 @@ public final class TurretHits {
 	/** Most cells walked per turret per segment (a round flies at most a few tens of blocks a tick). */
 	static final int MAX_CELLS = 256;
 
+	/** Review B2: how a round class is settled (by where its calculateBlockPenetration is declared), found once per class. */
+	public static final int KIND_NONE = 0, KIND_BIG = 1, KIND_AUTO = 2;
+	private static final Map<Class<?>, Integer> KINDS = new ConcurrentHashMap<>();
 	private static boolean resolved;
 	@Nullable
-	private static Method ballistics, forces;
+	private static Method ballistics, forces, onImpact;
 	@Nullable
 	private static Field lastPenetrated, penetrationTime;
 
@@ -95,6 +101,13 @@ public final class TurretHits {
 				|| !(ctx instanceof ProjectileContext pc) || ACTIVE.isEmpty() || start == null || end == null) {
 			return false;
 		}
+		// Review B2: only rounds that settle block hits with CBC's own big-cannon / autocannon arithmetic. A round whose
+		// class settles them its own way (our landing pod, nuke shell, grapple hook, naval AP ...) passes through the turret
+		// as before P1 and meets the hull by its own rules (PL-023 P4).
+		int kind = KINDS.computeIfAbsent(round.getClass(), TurretHits::kindOf);
+		if (kind == KIND_NONE) {
+			return false;
+		}
 		List<TurretRingBlockEntity> rings;
 		synchronized (ACTIVE) {
 			rings = new ArrayList<>(ACTIVE.keySet());
@@ -116,7 +129,7 @@ public final class TurretHits {
 		hits.sort(Comparator.comparingDouble(h -> h.t));
 		try {
 			for (TurretHit h : hits) {
-				if (strike(level, round, pc, h)) {
+				if (strike(level, round, pc, h, kind == KIND_AUTO)) {
 					return true;
 				}
 			}
@@ -124,6 +137,21 @@ public final class TurretHits {
 			warnOnce("strike", e);
 		}
 		return false;
+	}
+
+	/** Where {@code c}'s calculateBlockPenetration is declared: CBC's big-cannon base, its autocannon base, or elsewhere. */
+	public static int kindOf(Class<?> c) {
+		for (Class<?> k = c; k != null && k != Object.class; k = k.getSuperclass()) {
+			try {
+				k.getDeclaredMethod("calculateBlockPenetration", ProjectileContext.class, BlockState.class, BlockHitResult.class);
+			} catch (NoSuchMethodException e) {
+				continue;
+			} catch (RuntimeException | LinkageError e) {
+				return KIND_NONE;
+			}
+			return k == AbstractBigCannonProjectile.class ? KIND_BIG : k == AbstractAutocannonProjectile.class ? KIND_AUTO : KIND_NONE;
+		}
+		return KIND_NONE;
 	}
 
 	/** Every solid block of {@code ring}'s turret the segment meets, with where and on which face. */
@@ -176,12 +204,18 @@ public final class TurretHits {
 					continue;
 				}
 			}
+			// a ship's transform may carry a scale: the incidence wants a unit normal (review L2)
+			if (!(normal.lengthSqr() > 1.0e-12)) {
+				continue;
+			}
+			normal = normal.normalize();
 			out.add(new TurretHit(ring, part, ship, pos, info.state(), hit.getLocation().distanceTo(la) / len, point, normal));
 		}
 	}
 
 	/** One block takes the round. True: the round ends here. */
-	private static boolean strike(ServerLevel level, AbstractCannonProjectile round, ProjectileContext pc, TurretHit h) throws ReflectiveOperationException {
+	private static boolean strike(ServerLevel level, AbstractCannonProjectile round, ProjectileContext pc, TurretHit h, boolean auto)
+			throws ReflectiveOperationException {
 		// the block may have been shot away by an earlier hit of this same segment list
 		StructureBlockInfo now = h.part.getContraption().getBlocks().get(h.cell);
 		if (now == null || now.state().isAir()) {
@@ -202,12 +236,16 @@ public final class TurretHits {
 			return false;
 		}
 		double incidence = Math.max(0.0, vel.normalize().dot(h.normal.reverse()));
+		// the armour tables take a position (providers that read a block entity); the hit point's cell stands in - never
+		// one that is not loaded (review L1: such providers then read their defaults, see TK-022)
 		BlockPos at = BlockPos.containing(h.world);
+		if (!level.isLoaded(at)) {
+			at = round.blockPosition();
+		}
 		BlockArmorPropertiesProvider armor = BlockArmorPropertiesHandler.getProperties(state);
 		double toughness = armor.toughness(level, state, at, true), hardness = armor.hardness(level, state, at, true);
 		boolean unbreakable = pc.griefState() == CBCCfgMunitions.GriefState.NO_DAMAGE || state.getBlock().defaultDestroyTime() < 0.0F;
 		BlockState last = (BlockState) lastPenetrated.get(round);
-		boolean auto = round instanceof AbstractAutocannonProjectile;
 		// CBC: a big round's canHitSurface() also wants penetrationTime == 0; an autocannon round only the last block
 		boolean surface = (last == null || last.isAir()) && (auto || penetrationTime.getInt(round) == 0);
 		double minVel = CBCConfigs.SERVER.munitions.minVelocityForPenetrationBonus.getF();
@@ -234,15 +272,29 @@ public final class TurretHits {
 			round.setProjectileMass((float) r.mass);
 		}
 		if (broken) {
-			h.ring.breakBlock(h.cell);
+			h.ring.breakBlock(h.cell, h.world);
 			SoundType sound = state.getSoundType();
 			level.playSound(null, h.world.x, h.world.y, h.world.z, sound.getBreakSound(), SoundSource.BLOCKS, sound.getVolume(), sound.getPitch());
+		}
+		// Review B2: the round's own impact, in CBC's order (after the block and the mass are settled): this is where a
+		// fuze decides to detonate (FuzedBigCannonProjectile.onImpact) - without it a shell would just vanish on the turret
+		boolean shatter = r.shatter;
+		if (onImpact != null) {
+			AbstractCannonProjectile.ImpactResult.KinematicOutcome outcome = r.outcome == TurretPen.BOUNCE
+					? AbstractCannonProjectile.ImpactResult.KinematicOutcome.BOUNCE
+					: r.outcome == TurretPen.PENETRATE ? AbstractCannonProjectile.ImpactResult.KinematicOutcome.PENETRATE
+							: AbstractCannonProjectile.ImpactResult.KinematicOutcome.STOP;
+			BlockHitResult hit = new BlockHitResult(h.world, Direction.getNearest(h.normal.x, h.normal.y, h.normal.z), at, false);
+			boolean detonated = Boolean.TRUE.equals(onImpact.invoke(round, hit, new AbstractCannonProjectile.ImpactResult(outcome, shatter), pc));
+			if (!auto) {
+				shatter |= detonated;   // CBC: big rounds take onImpact's word; autocannon rounds ignore it
+			}
 		}
 		if (r.outcome == TurretPen.PENETRATE) {
 			lastPenetrated.set(round, state);
 			penetrationTime.setInt(round, 2);
-			// CBC removes a round that shatters on the block it pierces
-			return r.shatter;
+			// CBC removes a round that shatters (or detonates) on the block it pierces
+			return shatter;
 		}
 		if (r.outcome == TurretPen.STOP && !broken) {
 			SoundType sound = state.getSoundType();
@@ -268,6 +320,15 @@ public final class TurretHits {
 		} catch (ReflectiveOperationException | RuntimeException e) {
 			warnOnce("resolve", e);
 			ballistics = null;
+		}
+		try {
+			onImpact = AbstractCannonProjectile.class.getDeclaredMethod("onImpact", net.minecraft.world.phys.HitResult.class,
+					AbstractCannonProjectile.ImpactResult.class, ProjectileContext.class);
+			onImpact.setAccessible(true);
+		} catch (ReflectiveOperationException | RuntimeException e) {
+			// without it fuzed shells do not detonate on a turret block: logged, plain rounds still work
+			warnOnce("onImpact", e);
+			onImpact = null;
 		}
 		try {
 			forces = AbstractCannonProjectile.class.getDeclaredMethod("getForces", Vec3.class, Vec3.class);

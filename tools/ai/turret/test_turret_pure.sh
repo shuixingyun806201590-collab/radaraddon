@@ -29,5 +29,15 @@ PY
   mutate TurretPen.java 'toughnessPenalty < 0.01 && !unbreakable' 'toughnessPenalty < 0.01' 'unbreakable blocks break'
   mutate TurretPen.java 'surfaceImpact && canBounce && roll < bounceChance ? BOUNCE : broken' 'canBounce && roll < bounceChance ? BOUNCE : broken' 'bounces inside armour'
   mutate TurretLease.java 'if (who < holder(now))' 'if (false)' 'a lower writer takes the lease'
-  echo "mutants caught: $n of 4"
+  # the reviewer's mutants (TURRET-P1 review 8.3, R1-R8): all survived the first version of this test
+  mutate TurretLease.java 'if (who < holder(now))' 'if (who <= holder(now))' 'R1 lease: the same writer cannot renew'
+  mutate TurretPen.java 'float durabilityPenalty = ((float) Math.max(0.0, hardnessPenalty) + 1.0F) * (float) toughness / (float) incidentVel;' 'float durabilityPenalty = ((float) Math.max(0.0, hardnessPenalty) + 1.0F) * (float) toughness / (float) velMag;' 'R2 big: mass loss by whole speed, not normal speed'
+  mutate TurretPen.java ': Math.max(baseBounce, 1.0 - incidence / deflection) * bounceBonus;' ': Math.max(baseBounce, 1.0 - incidence / deflection);' 'R3 big: bounce chance loses the hardness bonus'
+  mutate TurretPen.java 'momentum * Math.max(0.25, 1.0 - hardnessPenalty / roundToughness)' 'momentum * (1.0 - hardnessPenalty / roundToughness)' 'R4 auto: damage floor 0.25 dropped'
+  mutate TurretPen.java 'boolean shatter = surfaceImpact && outcome != BOUNCE && hardnessPenalty > roundToughness;' 'boolean shatter = outcome != BOUNCE && hardnessPenalty > roundToughness;' 'R5 shatters inside armour'
+  mutate TurretPen.java 'double momentum = mass * velMag * incidence * bonus;' 'double momentum = mass * velMag * bonus;' 'R6 auto: incidence ignored'
+  mutate TurretPen.java 'double bounceChance = deflection < 0.01 || incidence > deflection ? 0.0 : Math.max(baseBounce, 1.0 - incidence / deflection);' 'double bounceChance = deflection < 0.01 || incidence > deflection ? 0.0 : Math.max(baseBounce, 1.0 - incidence / deflection) * Math.max(1.0 - (hardness - penetration), 0.0);' 'R7 auto: big-cannon bounce bonus applied'
+  mutate TurretPen.java 'return (int) Math.floor(total / toughness) >= PARTIAL_PARTS;' 'return (int) Math.floor(total / toughness) >= PARTIAL_PARTS - 1;' 'R8 partial: destroyed one toughness early'
+  mutate TurretPen.java 'return total > 0;   // CBC' 'return false;   // CBC' 'toughness 0 never breaks'
+  echo "mutants caught: $n of 13"
 fi

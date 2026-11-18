@@ -21,12 +21,12 @@
     "radaraddon:light_lance_muzzle",
     "radaraddon:beam_pd",
     "radaraddon:limb_base",
-    "radaraddon:turret_ring",
-    "radaraddon:turret_trunnion",
     "radaraddon:limb_joint",
     "radaraddon:limb_joint_2",
     "radaraddon:limb_joint_3",
     "radaraddon:limb_joint_5",
-    "radaraddon:limb_joint_wide"
+    "radaraddon:limb_joint_wide",
+    "radaraddon:turret_ring",
+    "radaraddon:turret_trunnion"
   ]
 }

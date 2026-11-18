@@ -70,6 +70,20 @@ public final class TurretPureTest {
 		r = TurretPen.big(10, 4, 1, 100, 0.1, 5, 6, 1, 2, 0.5, 0.05, true, true, false, 0.5);
 		check(r.shatter && Math.abs(r.mass - (10 - 6 * 5 / 4.0)) < 1e-5, "big: hardness 6 against penetration 1, round toughness 2: shatters, mass 10 - 6*5/4");
 
+		// review M3 (R2): oblique - the mass a piercing round loses is by its speed along the normal, not its whole speed
+		r = TurretPen.big(10, 4, 0.5, 100, 0.1, 5, 1, 1, 1, 0.2, 0.05, true, true, false, 0.5);
+		check(r.outcome == TurretPen.PENETRATE && Math.abs(r.mass - (10 - 1 * 5 / 2.0)) < 1e-5, "big: 60 deg off the normal (incidence 0.5) - momentum 20 pierces 5, mass 10 - 5/(4*0.5)");
+		r = TurretPen.big(10, 4, Math.cos(Math.toRadians(30)), 100, 0.1, 5, 1, 1, 1, 0.2, 0.05, true, true, false, 0.5);
+		check(Math.abs(r.mass - (10 - 5 / (4 * Math.cos(Math.toRadians(30))))) < 1e-4, "big: 30 deg off the normal - mass 10 - 5/(4 cos 30)");
+		// (R3) hardness over penetration lowers the bounce chance: hardness 1.5, penetration 1 -> bonus 0.5 -> chance 0.4 * 0.5 = 0.2
+		r = TurretPen.big(10, 4, 0.3, 100, 0.1, 500, 1.5, 1, 1, 0.5, 0.05, true, true, false, 0.25);
+		check(r.outcome == TurretPen.STOP, "big: hardness over penetration halves the bounce chance (roll 0.25 no longer bounces)");
+		r = TurretPen.big(10, 4, 0.3, 100, 0.1, 500, 1.5, 1, 1, 0.5, 0.05, true, true, false, 0.15);
+		check(r.outcome == TurretPen.BOUNCE, "big: ... and a roll of 0.15 still does");
+		// (R5) a round shatters only on a surface impact
+		r = TurretPen.big(10, 4, 1, 100, 0.1, 5, 6, 1, 2, 0.5, 0.05, false, true, false, 0.5);
+		check(!r.shatter, "big: no shatter inside armour (not a surface impact)");
+
 		// ---- autocannon rounds
 		r = TurretPen.auto(2, 3, 1, 100, 0.1, 1, 1, 1, 0.5, 0.05, true, true, false, 0.5);
 		check(r.outcome == TurretPen.STOP && r.partialDamage == 6 && !r.blockBroken, "auto: stops, damage ceil(2*3) = 6");
@@ -77,7 +91,21 @@ public final class TurretPureTest {
 		check(r.partialDamage == 3, "auto: hardness 3 over penetration 1 with round toughness 4 halves the damage");
 		r = TurretPen.auto(2, 3, 1, 100, 0.1, 1, 1, 1, 0.5, 0.05, true, true, true, 0.5);
 		check(r.partialDamage == 0, "auto: no damage to an unbreakable block");
-		check(!TurretPen.partialDestroys(29, 3) && TurretPen.partialDestroys(30, 3) && !TurretPen.partialDestroys(100, 0), "partial: destroyed at 10 toughnesses");
+		// review M3 (R4): the 0.25 floor on the damage a hard block lets through (hardness 9 over penetration 1, round toughness 4)
+		r = TurretPen.auto(2, 3, 1, 100, 0.1, 9, 1, 4, 0.5, 0.05, true, true, false, 0.5);
+		check(r.partialDamage == 2, "auto: a very hard block still takes a quarter of the damage (ceil(6 * 0.25) = 2)");
+		// (R6) the angle counts for an autocannon round too
+		r = TurretPen.auto(2, 3, 0.5, 100, 0.1, 1, 1, 1, 0.2, 0.05, true, true, false, 0.5);
+		check(r.partialDamage == 3, "auto: at incidence 0.5 the damage halves (ceil(2*3*0.5) = 3)");
+		// (R7) an autocannon round's bounce chance has no hardness bonus: 0.4 whatever the hardness
+		r = TurretPen.auto(2, 3, 0.3, 100, 0.1, 5, 1, 1, 0.5, 0.05, true, true, false, 0.39);
+		check(r.outcome == TurretPen.BOUNCE, "auto: a glancing hit bounces on a roll under 0.4 however hard the block");
+		// (R5) and shatters only on the surface
+		r = TurretPen.auto(2, 3, 1, 100, 0.1, 9, 1, 4, 0.5, 0.05, false, true, false, 0.5);
+		check(!r.shatter && TurretPen.auto(2, 3, 1, 100, 0.1, 9, 1, 4, 0.5, 0.05, true, true, false, 0.5).shatter, "auto: shatters on a surface impact only");
+		// CBC divides by the toughness: a block of toughness 0 (slime, honey, TNT) goes at any damage
+		check(TurretPen.partialDestroys(1, 0) && !TurretPen.partialDestroys(0, 0), "partial: toughness 0 falls to any damage, as in CBC");
+		check(!TurretPen.partialDestroys(29, 3) && TurretPen.partialDestroys(30, 3), "partial: destroyed at 10 toughnesses");
 
 		// ---- lease
 		TurretLease l = new TurretLease();
@@ -85,6 +113,9 @@ public final class TurretPureTest {
 		check(l.claim(TurretLease.CREW, 2) && !l.claim(TurretLease.AI, 3), "lease: the crew gunner takes it from the AI and keeps it");
 		check(l.claim(TurretLease.HAND, 4) && !l.claim(TurretLease.CREW, 5), "lease: a hand takes it from the crew gunner");
 		check(l.holder(44) == TurretLease.HAND && l.holder(45) == TurretLease.FREE && l.claim(TurretLease.AI, 46), "lease: quiet for more than 40 ticks frees it");
+		// review M3 (R1): the holder keeps writing - every later claim of its own is granted
+		TurretLease k = new TurretLease();
+		check(k.claim(TurretLease.AI, 0) && k.claim(TurretLease.AI, 1) && k.claim(TurretLease.AI, 30) && k.holder(31) == TurretLease.AI, "lease: the same writer renews its own lease");
 		l.release(TurretLease.CREW);
 		check(l.holder(47) == TurretLease.AI, "lease: only the holder can release");
 		l.release(TurretLease.AI);

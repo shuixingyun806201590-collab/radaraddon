@@ -78,6 +78,9 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 	private final TurretLease lease = new TurretLease();
 	private int syncAge;
 	private boolean wasMoving;
+	/** Server: game time since which the active turret's part could not be found (-1: found); logged once past a while. */
+	private long missingSince = -1L;
+	private boolean missingLogged, mixedLogged;
 
 	public TurretRingBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
 		super(type, pos, state);
@@ -148,7 +151,7 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 		if (e != null && e.isAlive()) {
 			return e;
 		}
-		if (active && partId != null && level instanceof ServerLevel sl && sl.getEntity(partId) instanceof CranePartEntity p && p.isAlive()) {
+		if (active && partId != null && level instanceof ServerLevel sl && sl.getEntity(partId) instanceof CranePartEntity p && p.isAlive() && mine(p)) {
 			bound = new WeakReference<>(p);
 			return p;
 		}
@@ -166,6 +169,39 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 			}
 		}
 		return out;
+	}
+
+	/**
+	 * Review M1: a part is this ring's only when it names this ring its owner - a copied ring (same saved part id: /clone,
+	 * a creative pick with NBT, a blueprint copy) must not take the original's turret.
+	 */
+	private boolean mine(CranePartEntity p) {
+		return worldPosition.equals(p.owner());
+	}
+
+	// ---- for the ship store / blueprint code (review B1) --------------------------------------------------------------------
+	// BlueprintContraptionPrep finds these by name (isAssembled / disassemble / assemble), as on Create's bearings: an
+	// active turret is stowed before its ship is captured (its part is an entity; a captured and re-spawned entity gets a
+	// new id and its owner position does not move with the ship - the ring would never find it again) and activated again
+	// after the ship is put back.
+
+	public boolean isAssembled() {
+		return active;
+	}
+
+	/** Stowed at once, as built: no turning back first (the caller is about to capture the ship's blocks). */
+	public void disassemble() {
+		if (level instanceof ServerLevel sl && active && VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
+			putBack(sl, true, null);
+		}
+	}
+
+	/** Activated from this block entity's next tick (nothing when already active). */
+	public void assemble() {
+		if (!active) {
+			toggleNextTick = true;
+			toggleBy = null;
+		}
 	}
 
 	/** Local → world (shipyard) rotation of the turret at {@code yawDeg}: about +Y by −yaw (Minecraft's yaw turns the other way). */
@@ -343,6 +379,15 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 	 * through Create's own block-change packet; the part's collision is rebuilt. False when there was nothing there.
 	 */
 	public boolean breakBlock(BlockPos local) {
+		return breakBlock(local, null);
+	}
+
+	/**
+	 * As {@link #breakBlock(BlockPos)}; what the block held (Create's mounted storage: a chest, a barrel) drops at
+	 * {@code dropAt} (world; null: the turret's pivot) as it does when the same block is shot off a hull, and whoever sat
+	 * on a seat there is put down (review H1).
+	 */
+	public boolean breakBlock(BlockPos local, @Nullable Vec3 dropAt) {
 		CranePartEntity p = part();
 		if (p == null || level == null || level.isClientSide()) {
 			return false;
@@ -352,6 +397,7 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 		if (info == null || info.state().isAir()) {
 			return false;
 		}
+		TurretStorageDrops.spill((ServerLevel) level, p, local, dropAt != null ? dropAt : dropPoint());
 		p.setBlock(local.immutable(), new StructureBlockInfo(info.pos(), Blocks.AIR.defaultBlockState(), null));
 		c.invalidateColliders();
 		// P1b: a live block's stand-in was shot away - the real block goes with it
@@ -367,6 +413,14 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 		lost++;
 		setChanged();
 		return true;
+	}
+
+	/** The pivot centre in the world (through the ship when the ring stands on one). */
+	private Vec3 dropPoint() {
+		Vec3 c = pivotCentre();
+		Object ship = com.yourname.radaraddon.vs2.VsPhysics.shipAt(level, worldPosition);
+		Vec3 w = ship == null ? null : com.yourname.radaraddon.vs2.VsPhysics.pointToWorld(ship, c, false);
+		return w == null ? c : w;
 	}
 
 	private void dropLive(BlockPos real) {
@@ -426,11 +480,50 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 
 	@Override
 	public boolean bindPart(CranePartEntity part) {
-		if (!active || partId == null || !partId.equals(part.getUUID())) {
-			return false;
+		if (active && partId != null && partId.equals(part.getUUID()) && mine(part)) {
+			bound = new WeakReference<>(part);
+			missingSince = -1L;
+			return true;
 		}
-		bound = new WeakReference<>(part);
-		return true;
+		// Review M2 (TK-016 pit 14): entities and chunks are saved in separate files. After a crash the chunk can be the
+		// older one: the turret's blocks are in the world again AND its part entity exists. Saying "not mine" makes the
+		// part put itself back over those blocks (Create drops what is in the way: everything twice). Decide by the cells:
+		// all still hold the part's blocks -> the part is the duplicate, discarded; none do -> not ours, it puts itself
+		// back (false); mixed -> kept where it is, never posed, and logged - nothing is written either way.
+		if (!active && level instanceof ServerLevel && mine(part) && part.getContraption() != null) {
+			int same = 0, other = 0;
+			BlockPos pivot = TurretAssembler.pivot(worldPosition);
+			for (Map.Entry<BlockPos, StructureBlockInfo> en : part.getContraption().getBlocks().entrySet()) {
+				if (en.getValue().state().isAir()) {
+					continue;
+				}
+				BlockPos at = pivot.offset(en.getKey());
+				if (!level.isLoaded(at)) {
+					return true;   // cannot tell yet: held, asked again next tick
+				}
+				if (level.getBlockState(at).getBlock() == en.getValue().state().getBlock()) {
+					same++;
+				} else {
+					other++;
+				}
+			}
+			if (same > 0 && other == 0) {
+				LOG.warn("[turret] ring {}: a part entity of this stowed ring found with all {} of its blocks still in the world (a crash between saves?): the duplicate entity is removed, the blocks stay",
+						worldPosition.toShortString(), same);
+				part.setOwner(null);
+				part.discard();
+				return true;
+			}
+			if (same > 0) {
+				if (!mixedLogged) {
+					mixedLogged = true;
+					LOG.warn("[turret] ring {}: a part entity of this stowed ring overlaps blocks in the world ({} cells the same, {} different): left as it is, nothing put back - remove it by hand",
+							worldPosition.toShortString(), same, other);
+				}
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/** RIG-S1 (as the crane / limb base): a part in a chunk this side has not loaded does not tick, so it never claims us. */
@@ -443,14 +536,24 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 			return;
 		}
 		if (level instanceof ServerLevel sl) {
-			if (sl.getEntity(partId) instanceof CranePartEntity e && e.isAlive()) {
+			if (sl.getEntity(partId) instanceof CranePartEntity e && e.isAlive() && mine(e)) {
 				bound = new WeakReference<>(e);
+				missingSince = -1L;
+			} else if (level.isLoaded(TurretAssembler.pivot(worldPosition))) {
+				// review M2: active, the pivot chunk loaded, no part - said once (not put right by itself: no second copy)
+				if (missingSince < 0L) {
+					missingSince = level.getGameTime();
+				} else if (!missingLogged && level.getGameTime() - missingSince > 200L) {
+					missingLogged = true;
+					LOG.warn("[turret] ring {} is active but its part {} has not been found for 10 s (lost in a crash between saves, or removed): stowing will only put the glue back",
+							worldPosition.toShortString(), partId);
+				}
 			}
 			return;
 		}
 		BlockPos pivot = TurretAssembler.pivot(worldPosition);
 		UUID id = partId;
-		for (CranePartEntity e : level.getEntitiesOfClass(CranePartEntity.class, new AABB(pivot).inflate(REBIND_REACH), c -> c.isAlive() && id.equals(c.getUUID()))) {
+		for (CranePartEntity e : level.getEntitiesOfClass(CranePartEntity.class, new AABB(pivot).inflate(REBIND_REACH), c -> c.isAlive() && id.equals(c.getUUID()) && mine(c))) {
 			bound = new WeakReference<>(e);
 			break;
 		}
