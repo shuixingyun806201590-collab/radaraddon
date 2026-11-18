@@ -1456,6 +1456,16 @@ public final class SoldierChecks {
         String rend = src("campaign/soldier/client/SiegeSoldierRenderer.java");
         check(rend.contains("SoldierBlend.clampDt(age, soldier.lastAge)") && rend.contains("SamModels.ready(target)") && rend.contains("soldier.blendLast.clone()")
                 && rend.contains("SoldierBlend.approachYaw(") && rend.contains("SoldierBlend.kick(age - soldier.clientShotAt"), "4as: contract: the renderer blends, eases yaw and kicks");
+        // the drawn blend's own short-way wrap (fleet/client SamNode, which may not use the soldier package) is SoldierBlend.wrap's
+        String node = src("fleet/client/SamNode.java");
+        check(node.contains("private static float wrapDeg(float a){float r=(a+180f)%360f;if(r<0)r+=360f;return r-180f;}")
+                && node.contains("rx=from[o+3]+wrapDeg(rx-from[o+3])*w;ry=from[o+4]+wrapDeg(ry-from[o+4])*w;rz=from[o+5]+wrapDeg(rz-from[o+5])*w;"),
+                "4as: contract: SamNode blends rotations the short way with SoldierBlend.wrap's formula");
+        for (float v : new float[]{-540, -181, -180, -1, 0, 179.9f, 180, 359, 725}) {
+            float r = (v + 180f) % 360f;
+            if (r < 0) r += 360f;
+            check(SoldierBlend.wrap(v) == r - 180f, "4as: SamNode.wrapDeg formula == SoldierBlend.wrap at " + v);
+        }
     }
 
     static void soldierfix1() {

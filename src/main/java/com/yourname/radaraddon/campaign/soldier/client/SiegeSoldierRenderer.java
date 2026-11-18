@@ -112,6 +112,7 @@ public final class SiegeSoldierRenderer extends EntityRenderer<SiegeSoldier> {
             soldier.blendFrom = null;
             soldier.blendModel = null;
             first = true;
+            soldier.lastDt = -1;   // drawn as a first frame (the harness leaves it out)
         }
         // a new blend from what was last drawn: another model, or a pose change (the same model's clip may restart)
         if (!first && soldier.blendModel != null && (!id.equals(soldier.blendModel) || soldier.clientChanged() != soldier.blendChanged)) {

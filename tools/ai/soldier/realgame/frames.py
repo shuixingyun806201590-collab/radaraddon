@@ -169,11 +169,13 @@ def main():
     print(f'head yaw jump per frame: median {statistics.median(head):.1f} p99 {pct(head, .99):.1f} max {max(head):.1f} deg; over 30 deg {sum(1 for x in head if x > 30)}')
     print(f'speed blocks/tick: p50 {pct(speed, .5):.3f} p95 {pct(speed, .95):.3f}; speed change per frame while moving p50 {pct(moving, .5):.3f} p95 {pct(moving, .95):.3f}; '
           f'stalls (feet animating, no motion) {stalls}')
-    print(f'model swaps (drawn as snaps) {swapCount}: ' + ', '.join(f'{a}->{b} {n}' for (a, b), n in swaps.most_common(12)))
+    drawnRun = any('yaw' in s for f in fr for s in f[3].values())
+    swapLabel = 'model swaps (blended by the renderer)' if drawnRun else 'model swaps (drawn as snaps)'
+    print(f'{swapLabel} {swapCount}: ' + ', '.join(f'{a}->{b} {n}' for (a, b), n in swaps.most_common(12)))
     if swapRot:
-        print(f'node jump at a model swap (one frame): rotation median {statistics.median(swapRot):.0f} max {max(swapRot):.0f} deg; '
+        print(f'node jump between the two clips at a model swap (a snap before the fix; blended over 4 ticks after it): rotation median {statistics.median(swapRot):.0f} max {max(swapRot):.0f} deg; '
               f'position median {statistics.median(swapPos):.2f} max {max(swapPos):.2f} model units')
-    print(f'clip tick jumps inside one model {clipJumps}; flat on/off snaps {flatSnaps}; crouch on/off snaps {crouchSnaps}')
+    print(f'clip tick jumps inside one model {clipJumps}; flat on/off {flatSnaps}; crouch on/off {crouchSnaps} ' + ('(eased by the renderer)' if drawnRun else '(snaps)'))
     print(f'server pose changes {changes}, held under 5 ticks {short}')
     stops = sum(1 for runs in poseRuns.values() for (p, t0), (q, t1) in zip(runs, runs[1:]) if p in (1, 6) and q in (0, 5) and t1 - t0 < 6)
     holdMoving = 0
