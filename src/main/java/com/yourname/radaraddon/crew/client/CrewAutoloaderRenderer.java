@@ -17,7 +17,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.client.model.data.ModelData;
 
 /**
- * CREW-L1 (PL-027): the carousel autoloader drawn by its block entity (placeholder until ART-AL1: a part's model
+ * CREW-L1 (PL-027): the carousel autoloader (3 x 3 x 1 since user 11-18; drawn from the centre cell only) drawn by its block entity (placeholder until ART-AL1: a part's model
  * {@code radaraddon:block/crew_autoloader_<base|carousel|lift|rammer>} is used when that file exists, else simple boxes).
  * Base still; carousel turns cell by cell in SELECT; the lift arm rises in LIFT and stays up through the rams; the rammer
  * pushes toward the gun in each ram. Turns with the turret (TurretFrames.renderTurn) and faces the gun as built. Draws
@@ -28,6 +28,8 @@ public final class CrewAutoloaderRenderer implements BlockEntityRenderer<CrewAut
     private static final BlockState BASE = Blocks.GRAY_CONCRETE.defaultBlockState(), METAL = Blocks.IRON_BLOCK.defaultBlockState(),
             ROUND = Blocks.CUT_COPPER.defaultBlockState(), CHARGE = Blocks.WAXED_EXPOSED_CUT_COPPER.defaultBlockState();
     static final float LIFT_UP = 70f, RAM_STROKE = 0.9f;
+    /** The 3 x 3 x 1 footprint (user 11-18): ring half-width (2.8 across) and the carousel's top. */
+    static final float RING_R = 1.4f, RING_H = 0.6f;
     /** Rammer rod (demo run 11-18: it used to sit under the breech): tip at rest this far behind the breech cell's centre, rod length. */
     static final float RAM_REST = 1.1f, ROD = 0.9f;
 
@@ -48,54 +50,73 @@ public final class CrewAutoloaderRenderer implements BlockEntityRenderer<CrewAut
         }
         int phase = be.phase();
         float facingDeg = 180f - be.gunFacing().toYRot();
-        pose.pushPose();
-        pose.translate(0.5, 0, 0.5);                                   // the gun's way as built is the parts' north
-        pose.mulPose(Axis.YP.rotationDegrees(facingDeg));
-        pose.translate(-0.5, 0, -0.5);
         float t = be.phaseTicks() + (phase == CrewAutoloaderRules.IDLE ? 0f : pt);
         float carousel = carouselDeg(be, phase, t);
-        float lift = liftDeg(phase, t);
+        float liftF = liftDeg(phase, t) / LIFT_UP;                        // 0 down on the ring .. 1 up behind the breech
         float ram = ramOut(phase, t);
-
-        if (!model(pose, buf, "base", light, overlay)) box(pose, buf, BASE, 0, 0, 0, 1, 0.22f, 1, light, overlay);
-        pose.pushPose();                                                // carousel about the block's vertical centre line
+        // user 11-18 "起码 3x3x1": everything about the footprint's centre (this cell's centre), the gun's way = the parts' north
+        pose.pushPose();
         pose.translate(0.5, 0, 0.5);
+        pose.mulPose(Axis.YP.rotationDegrees(facingDeg));
+        if (!model(pose, buf, "base", light, overlay, -0.5f)) {
+            box(pose, buf, BASE, -RING_R, 0, -RING_R, RING_R, 0.12f, RING_R, light, overlay);           // floor plate 2.8 across
+            box(pose, buf, BASE, -0.35f, 0.12f, -0.35f, 0.35f, RING_H, 0.35f, light, overlay);        // hub
+        }
+        pose.pushPose();                                                    // carousel: turns about the centre
         pose.mulPose(Axis.YP.rotationDegrees(-carousel));
-        pose.translate(-0.5, 0, -0.5);
-        if (!model(pose, buf, "carousel", light, overlay)) {
-            box(pose, buf, METAL, 0.08f, 0.22f, 0.08f, 0.92f, 0.3f, 0.92f, light, overlay);
-            for (int i = 0; i < CrewAutoloaderRules.SLOTS; i++) {     // the rounds aboard, a cell each
-                double a = Math.toRadians(i * 360.0 / CrewAutoloaderRules.SLOTS);
-                float x = (float) (0.5 + 0.34 * Math.sin(a)), z = (float) (0.5 - 0.34 * Math.cos(a));
-                if (be.filled(CrewAutoloaderRules.SLOTS + i)) box(pose, buf, CHARGE, x - 0.04f, 0.3f, z - 0.04f, x + 0.04f, 0.38f, z + 0.04f, light, overlay);
-                if (be.filled(i)) box(pose, buf, ROUND, x - 0.03f, 0.38f, z - 0.03f, x + 0.03f, 0.46f, z + 0.03f, light, overlay);
+        if (!model(pose, buf, "carousel", light, overlay, -0.5f)) {
+            for (int i = 0; i < CrewAutoloaderRules.SLOTS; i++) {          // 22 cells: a tray each, charge below, projectile above, lying radially
+                pose.pushPose();
+                pose.mulPose(Axis.YP.rotationDegrees(i * 360f / CrewAutoloaderRules.SLOTS));
+                box(pose, buf, METAL, -0.08f, 0.12f, -1.32f, 0.08f, 0.16f, -0.62f, light, overlay);
+                if (be.filled(CrewAutoloaderRules.SLOTS + i)) box(pose, buf, CHARGE, -0.07f, 0.16f, -1.25f, 0.07f, 0.3f, -0.7f, light, overlay);
+                if (be.filled(i)) box(pose, buf, ROUND, -0.05f, 0.3f, -1.28f, 0.05f, 0.4f, -0.74f, light, overlay);
+                pose.popPose();
             }
         }
         pose.popPose();
-        pose.pushPose();                                                // lift arm: hinged at the back edge, rises toward the gun
-        pose.translate(0.5, 0.3, 0.85);
-        pose.mulPose(Axis.XP.rotationDegrees(lift));
-        pose.translate(-0.5, -0.3, -0.85);
-        if (!model(pose, buf, "lift", light, overlay)) box(pose, buf, METAL, 0.42f, 0.3f, 0.3f, 0.58f, 0.36f, 0.85f, light, overlay);
         pose.popPose();
+        // lift: a tray from the ring's edge nearest the breech's rear up to the rammer's start behind the breech, along the gun
         int[] g = be.gunOffset();
-        if (g == null) {                                                // gun not seen yet: the old spot on the block
-            pose.pushPose();
-            pose.translate(0, 0, -ram);
-            if (!model(pose, buf, "rammer", light, overlay)) box(pose, buf, METAL, 0.46f, 0.62f, 0.55f, 0.54f, 0.7f, 1.0f, light, overlay);
-            pose.popPose();
+        double fx = be.gunFacing().getStepX(), fz = be.gunFacing().getStepZ();       // the gun's way (built frame)
+        double rx, ry, rz;                                                  // the rammer's start: behind the breech centre
+        if (g != null) {
+            rx = g[0] + 0.5 - fx * RAM_REST;
+            ry = g[1] + 1.5;
+            rz = g[2] + 0.5 - fz * RAM_REST;
+        } else {                                                            // gun not seen yet: above the ring's front edge
+            rx = 0.5 + fx * (RING_R - 0.3);
+            ry = 1.5;
+            rz = 0.5 + fz * (RING_R - 0.3);
+        }
+        double hx = rx - 0.5, hz = rz - 0.5, hl = Math.hypot(hx, hz);
+        if (hl < 0.3) { hx = -fx; hz = -fz; hl = 1; }                        // the breech right above the centre: rise behind it
+        double sx = 0.5 + hx / hl * (RING_R - 0.35), sz = 0.5 + hz / hl * (RING_R - 0.35), sy = RING_H;   // tray start on the ring
+        double tx = sx + (rx - sx) * liftF, ty = sy + (ry - 0.12 - sy) * liftF, tz = sz + (rz - sz) * liftF;
+        pose.pushPose();
+        pose.translate(tx, ty, tz);
+        pose.mulPose(Axis.YP.rotationDegrees(facingDeg));
+        if (!model(pose, buf, "lift", light, overlay, 0f)) {
+            box(pose, buf, METAL, -0.15f, -0.06f, -0.3f, 0.15f, 0f, 0.3f, light, overlay);           // the tray
+            if ((phase == CrewAutoloaderRules.LIFT) || (phase == CrewAutoloaderRules.RAM_SHOT && ram < RAM_STROKE * 0.5f))
+                box(pose, buf, ROUND, -0.05f, 0f, -0.27f, 0.05f, 0.1f, 0.27f, light, overlay);       // the round riding up
         }
         pose.popPose();
-        if (g != null) {
-            // rammer (demo run 11-18): along the gun's axis into the breech, the cell above the trunnion (TK-022: the gun sits
-            // on top of it); the loading angle is level, so the stroke is horizontal toward the muzzle
+        float armTop = (float) (ty - 0.06), armX = (float) tx, armZ = (float) tz;
+        if (armTop > RING_H + 0.05f) {                                      // the arm under the tray, down to the floor plate
             pose.pushPose();
-            pose.translate(g[0] + 0.5, g[1] + 1.5, g[2] + 0.5);
-            pose.mulPose(Axis.YP.rotationDegrees(facingDeg));
-            float tip = RAM_REST - ram;                                 // + = behind the breech centre (the gun points to -z here)
-            if (!model(pose, buf, "rammer", light, overlay)) box(pose, buf, METAL, -0.05f, -0.05f, tip, 0.05f, 0.05f, tip + ROD, light, overlay);
+            pose.translate(armX, 0, armZ);
+            box(pose, buf, METAL, -0.05f, 0.12f, -0.05f, 0.05f, armTop, 0.05f, light, overlay);
             pose.popPose();
         }
+        // rammer (demo run 11-18): along the gun's axis into the breech, the cell above the trunnion (TK-022: the gun sits on
+        // top of it); the loading angle is level, so the stroke is horizontal toward the muzzle
+        pose.pushPose();
+        pose.translate(rx + fx * RAM_REST, ry, rz + fz * RAM_REST);
+        pose.mulPose(Axis.YP.rotationDegrees(facingDeg));
+        float tip = RAM_REST - ram;                                         // + = behind the breech centre (the gun points to -z here)
+        if (!model(pose, buf, "rammer", light, overlay, 0f)) box(pose, buf, METAL, -0.05f, -0.05f, tip, 0.05f, 0.05f, tip + ROD, light, overlay);
+        pose.popPose();
         pose.popPose();
     }
 
@@ -121,13 +142,19 @@ public final class CrewAutoloaderRenderer implements BlockEntityRenderer<CrewAut
         return RAM_STROKE * (f < 0.5f ? f * 2f : (1f - f) * 2f);     // out and back each ram
     }
 
-    /** ART-AL1's part model when its file exists (registered by CrewClient); false: draw the placeholder. */
-    private static boolean model(PoseStack pose, MultiBufferSource buf, String name, int light, int overlay) {
+    /**
+     * ART-AL1's part model when its file exists (registered by CrewClient); false: draw the placeholder. {@code shift}: the
+     * frame here is centred (the footprint's centre / the tray), the model's 0..16 is the centre cell (its -16..32 the 3 x 3).
+     */
+    private static boolean model(PoseStack pose, MultiBufferSource buf, String name, int light, int overlay, float shift) {
         Minecraft mc = Minecraft.getInstance();
         BakedModel m = mc.getModelManager().getModel(part(name));
         if (m == null || m == mc.getModelManager().getMissingModel()) return false;
+        pose.pushPose();
+        pose.translate(shift, 0, shift);
         mc.getBlockRenderer().getModelRenderer().renderModel(pose.last(), buf.getBuffer(RenderType.cutout()), null, m, 1f, 1f, 1f,
                 light, overlay, ModelData.EMPTY, RenderType.cutout());
+        pose.popPose();
         return true;
     }
 

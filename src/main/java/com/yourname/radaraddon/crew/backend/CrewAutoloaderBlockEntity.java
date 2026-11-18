@@ -79,6 +79,7 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
 
     public CrewAutoloaderBlockEntity(BlockPos pos, BlockState state) {
         super(CrewContent.AUTOLOADER_BE, pos, state);
+        if (state.hasProperty(CrewAutoloaderBlock.FACING)) gunFacing = state.getValue(CrewAutoloaderBlock.FACING);   // placed facing the gun's way
     }
 
     // ---- the gunner back end's view --------------------------------------------------------------------------------

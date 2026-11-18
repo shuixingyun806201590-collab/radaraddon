@@ -832,6 +832,21 @@ public class CrewChecks {
             }
             ok(dupeFree, "L1 dupe guard: bore moved to loaded <=> the round leaves its cell (all bore before/after x shot/charge)");
         }
+        {   // user 11-18 "起码 3x3x1": the footprint
+            boolean fpOk = CrewAutoloaderRules.PARTS == 9 && CrewAutoloaderRules.partAt(0, 0) == CrewAutoloaderRules.CENTER
+                    && CrewAutoloaderRules.partAt(2, 0) == -1 && CrewAutoloaderRules.partAt(0, -2) == -1;
+            java.util.Set<String> fpseen = new java.util.HashSet<>();
+            for (int fpp = 0; fpp < 9; fpp++) {
+                int[] fpo = CrewAutoloaderRules.partOffset(fpp);
+                fpOk &= Math.abs(fpo[0]) <= 1 && Math.abs(fpo[1]) <= 1 && CrewAutoloaderRules.partAt(fpo[0], fpo[1]) == fpp && fpseen.add(fpo[0] + "," + fpo[1]);
+            }
+            boolean[] fpall = new boolean[9];
+            java.util.Arrays.fill(fpall, true);
+            boolean[] fpone = fpall.clone();
+            fpone[7] = false;
+            ok(fpOk && fpseen.size() == 9 && CrewAutoloaderRules.footprintFree(fpall) && !CrewAutoloaderRules.footprintFree(fpone)
+                    && !CrewAutoloaderRules.footprintFree(new boolean[8]), "L1 3x3x1 footprint: nine distinct cells round the centre, placing needs all nine free");
+        }
         ok(CrewAutoloaderRules.keepBack(true, true, false) && CrewAutoloaderRules.keepBack(true, true, true) && !CrewAutoloaderRules.keepBack(false, true, true)
                 && CrewAutoloaderRules.keepBack(false, true, false) && !CrewAutoloaderRules.keepBack(true, false, false),
                 "L1 a stack handed back: kept unless it is our refused round (the cell still holds it)");

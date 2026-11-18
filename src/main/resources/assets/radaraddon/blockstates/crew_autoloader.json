@@ -1,7 +1,9 @@
 {
-  "variants": {
-    "": {
-      "model": "radaraddon:block/crew_autoloader"
+  "multipart": [
+    {
+      "apply": {
+        "model": "radaraddon:block/crew_autoloader"
+      }
     }
-  }
+  ]
 }

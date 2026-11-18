@@ -145,6 +145,28 @@ public final class CrewAutoloaderRules {
         }
     }
 
+    // ---- the 3 x 3 x 1 footprint (user 11-18: "这种起码都有3x3x1那么大") -----------------------------------------------
+
+    /** Cells of the footprint (one block, a part state each); the centre one is the controller (storage, cycle, drawing). */
+    public static final int PARTS = 9, CENTER = 4;
+
+    /** {dx, dz} of {@code part} from the centre, world axes (a square, so the gun's facing does not move it). */
+    public static int[] partOffset(int part) {
+        return new int[]{part % 3 - 1, part / 3 - 1};
+    }
+
+    /** The part at {dx, dz} from the centre; -1 outside the 3 x 3. */
+    public static int partAt(int dx, int dz) {
+        return dx < -1 || dx > 1 || dz < -1 || dz > 1 ? -1 : (dz + 1) * 3 + dx + 1;
+    }
+
+    /** Placing it needs all nine cells free / replaceable ({@code free} by part index); else refused with a hint. */
+    public static boolean footprintFree(boolean[] free) {
+        if (free == null || free.length != PARTS) return false;
+        for (boolean f : free) if (!f) return false;
+        return true;
+    }
+
     /** Slow auto refill: one item every {@code REFILL_TICKS} while a cell of that ring is free. */
     public static final int REFILL_TICKS = 20;
 
