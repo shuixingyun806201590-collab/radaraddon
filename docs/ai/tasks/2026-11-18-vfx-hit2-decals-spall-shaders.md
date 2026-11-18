@@ -186,3 +186,32 @@
 - ③ 问题 3：OP-01 比对改为先 `git cat-file -e ee661765d^{commit}`，不是带基线的 git 检出就跳过，并打印 NOTE（不算通过）。问题 4：加断言“未击穿、跳弹、落地带出口也不出崩落”。红热层随上限移除的问题按审查意见不改，写进第 7 段。
 - 新增变异 6 条：spall-any-kind、nearest-face-no-dir-filter、nearest-face-no-snap、nearest-face-up-down、sphere-exit-near-root、sphere-exit-behind。源码约定新增两条：RCWS、士兵调用 `faceNormal`；炮塔调用 `sphereExit`。
 - 验证：test_hit_vfx 109/109、变异 45/45；test_hit_sfx 188/188；容器全量编译只在改动行上剩原来 4 条假错（AT / JSR305），改到的 5 个文件没有新错误；测试模组重编 0 错误；容器原版第 6 轮（含 L 道）复跑：CBC 路径的出口与之前一致（A 0.50、B 4.05、F 4.05/3.05），56 个痕迹，本模组无 WARN/ERROR。炮塔、RCWS、士兵三条路径容器里没有（无 VS / TAOV），**运行待验**。
+
+### 8.3 复审（Claude Opus 5.5 审查子会话，11-18）
+范围：返修提交 `cd8591b6c`（已含审查提交 `e3b175f11`），只看 8.1 返修清单列的几处：`HitSfxService/HitVfxMath/GroundTurretArmor/RcwsRoundService/SoldierFire`、`test_hit_vfx.py`，以及卡的第 6、7 段。
+
+**结论：通过。** 两条中等问题都修对了，建议项也都做了。可以和 VFX-HIT-1 一起合线，部署时双端同 jar（hitsfx 协议 3）。
+
+逐条核对：
+- ① 炮塔**已修**。
+  - `report(..., fixedExit)` 重载（`HitSfxService.java:57-62`）：NaN 表示照旧步进，负数或非有限值表示没有出口（`:87-88`）。原来的 10 参数入口转调时传 NaN，CBC 路径行为不变；执行者第 6 轮的出口值 A 0.50、B 4.05、F 4.05/3.05 与之前一致，可以佐证。
+  - `GroundTurretArmor.struck` 收到被击块中心（`:88`）。中心、命中点和 `dir` 都在世界系，`sphereExit` 返回的是沿弹道的距离，刚体变换下与坐标系无关，客户端用世界 `at + d×(exit+0.1)` 算起点是对的。正面命中时出口 1.5 格，崩落在被击块背面外约 0.35 格。命中点在球内（`sphereT` 返回 0）的情况也有断言（“from inside”）。
+  - 只有大口径动能弹才算出口；跳弹和 HE 不走这条。
+  - 第 6、7 段已如实改为：炮塔不留痕，4e 黑洞“只闪现”。
+- ② RCWS 和士兵**已修**。
+  - `HitVfxMath.nearestFace`（`:197`）：6 个面到命中点的距离按 Direction 顺序排列，我逐项核对过（下 `py−by`、上 `by+1−py`、北、南、西、东）。只考虑迎着来弹方向的面，且距离要在 0.1 格以内。
+  - 坐标系一致：`WorldShipRayHit.blockPos()` 在船上就是 VS 体素命中的船坞方块（`WorldShipRayClip.java:72,190,452`），命中点也已经换回船坞点，`faceNormal` 又把世界方向换到同一坐标系（`HitSfxService.java:107-113`）。命中点经过两次物理变换往返的误差远小于 0.1 格。
+  - 断言覆盖了 40° 俯射打顶面得“上”（而方向猜测会得“西”）、船坞量级坐标、棱上取来弹那一面、没有方向、未知。变异里 no-dir-filter、no-snap、up-down 都被杀死。
+- ③ OP-01 检查先用 `git cat-file -e` 判断是不是带基线的检出，不是就打印 NOTE 并跳过，不再误报。我在导出的合并树上复跑，打印了 NOTE，没有误报。
+- ④ 加了“未击穿、跳弹、落地带出口也不出崩落”的断言和对应变异 `spall-any-kind`。红热层随上限移除的问题不改，已写进第 7 段。
+
+复跑（本审查容器，`cd8591b6c`）：
+- test_hit_vfx 109/109，源码约定 ok，变异 45/45。
+- test_hit_sfx 188/188，变异 22/22。
+- `vfx_textures.py --check` 通过。
+- 回归：用新测试跑 `ebf8d58c4`，编译不过（没有 `nearestFace`），退出 1。
+- `test_hit_vfx_wire.py` 本环境仍未跑（没有类路径），本次返修没动线格式。
+
+试合并 `origin/integrate-20261014`：仍然只有 `AGENTS_HANDOFF.md`、`工作经验/INDEX.md` 两个文档冲突。合并树上 test_hit_vfx 109/109、test_hit_sfx 188/188。
+
+运行待验（交整合，已列在第 6 段）：炮塔崩落位置；RCWS 和士兵斜射时痕迹贴的面；VS 船上痕迹和热斑跟车。这三条容器里没有 VS/TAOV，只能在整合包里看。
